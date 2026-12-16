@@ -37,20 +37,29 @@ const SILENT: Telemetry = {
   suspension: 0, brake: 0, scrape: 0, front: 0, distance: 9,
 };
 
+/** Heard after a landing, on top of the blow itself. */
+type Layer = 'weight' | 'rattle' | 'shower';
+
 // Struck objects ring at a few frequencies: [Hz, share, seconds to fade].
-const MODES: Record<HitKind, [number, number, number][]> = {
+const MODES: Record<HitKind | Layer, [number, number, number][]> = {
   landing: [[51, 0.95, 0.12], [94, 0.65, 0.075], [184, 0.4, 0.05], [410, 0.18, 0.03]],
   bottom: [[72, 0.72, 0.085], [155, 0.45, 0.065], [610, 0.17, 0.04], [1370, 0.14, 0.05], [2240, 0.08, 0.04]],
   metal: [[64, 0.9, 0.12], [233, 0.35, 0.075], [517, 0.28, 0.09], [1130, 0.2, 0.068], [1870, 0.12, 0.055], [3150, 0.07, 0.04]],
   crate: [[154, 0.8, 0.047], [318, 0.56, 0.038], [586, 0.48, 0.029], [1040, 0.42, 0.02], [2080, 0.33, 0.012]],
   soft: [[52, 0.94, 0.115], [104, 0.54, 0.065], [168, 0.25, 0.04]],
+  weight: [[41, 1.1, 0.16], [67, 0.9, 0.13], [118, 0.75, 0.09], [196, 0.4, 0.06]], // the last two are for small speakers
+  rattle: [[268, 0.3, 0.05], [731, 0.3, 0.035], [1490, 0.26, 0.028], [2630, 0.16, 0.02]],
+  shower: [],
 };
-const THUMP: Record<HitKind, [number, number, number]> = { // noise: low-pass Hz, level, fade in s
+const THUMP: Record<HitKind | Layer, [number, number, number]> = { // noise: low-pass Hz, level, fade in s
   landing: [1450, 0.85, 0.085],
   bottom: [1900, 0.56, 0.045],
   metal: [3100, 0.75, 0.065],
   crate: [4200, 0.94, 0.022],
   soft: [720, 0.72, 0.18],
+  weight: [300, 1.1, 0.12],
+  rattle: [3400, 0.3, 0.03],
+  shower: [3000, 0.3, 0.32],
 };
 
 interface Voice {
@@ -109,26 +118,43 @@ export class VehicleSynth {
 
   hit({ kind, strength, pan }: Hit): void {
     const s = clamp(strength, 0, 1);
+    if (kind === 'landing' || kind === 'soft') {
+      this.land(kind, s, pan);
+      return;
+    }
     this.strike(kind, s, pan, 0);
     // The boards clatter against one another just after the box takes the blow.
     if (kind === 'crate' && s > 0.32) this.strike(kind, s * 0.53, pan, 0.024 + 0.03 * this.noise.unit());
   }
 
-  private strike(kind: HitKind, s: number, pan: number, delay: number): void {
+  /** The harder the fall, the longer and the richer: tires, then the weight, the sand falling back, the bodywork. */
+  private land(kind: HitKind, s: number, pan: number): void {
+    this.strike(kind, Math.sqrt(s) * 0.9, pan, 0, 0.8 + 1.2 * s);
+    this.strike('weight', s ** 0.7 * 1.1, pan, 0.035, 0.7 + 1.9 * s);
+    const hard = clamp((s - 0.2) / 0.8, 0, 1);
+    if (!hard) return;
+    if (kind === 'soft') this.strike('shower', hard, pan, 0.13, 0.7 + 0.8 * hard);
+    // Everything loose jumps as the springs throw the body back up, then once more.
+    this.strike('rattle', hard * 0.9, pan, 0.07);
+    this.strike('rattle', hard * 0.7, pan, 0.3 + 0.05 * this.noise.unit());
+    this.strike('rattle', hard * 0.4, pan, 0.42 + 0.1 * this.noise.unit());
+  }
+
+  private strike(kind: HitKind | Layer, s: number, pan: number, delay: number, stretch = 1): void {
     const detune = 1 + (kind === 'crate' ? 0.18 : 0.08) * this.noise.next();
     const [cutoff, level, fade] = THUMP[kind];
     // Harder blows are louder and brighter.
     this.voices.push({
       modes: MODES[kind].map(([f, share, seconds]) => ({
-        phase: 0, step: (f * detune * 2 * Math.PI) / this.rate, level: share * s * (f > 300 ? s : 1), keep: 1 - 1 / (seconds * this.rate),
+        phase: 0, step: (f * detune * 2 * Math.PI) / this.rate, level: share * s * (f > 300 ? s : 1), keep: 1 - 1 / (seconds * stretch * this.rate),
       })),
       noise: level * s,
-      keep: 1 - 1 / (fade * this.rate),
+      keep: 1 - 1 / (fade * stretch * this.rate),
       filter: new Filter(this.rate, cutoff * (0.5 + 0.8 * s), 0.7),
       pan,
       age: -Math.round(delay * this.rate),
-      duration: this.rate * (kind === 'crate' ? 0.32 : 1.1),
-      bend: kind === 'landing' || kind === 'soft' ? 0.72 * s : 0,
+      duration: this.rate * (kind === 'crate' ? 0.32 : 1.8),
+      bend: kind === 'landing' || kind === 'soft' || kind === 'weight' ? 0.72 * s : 0,
     });
     if (this.voices.length > 14) this.voices.shift();
   }

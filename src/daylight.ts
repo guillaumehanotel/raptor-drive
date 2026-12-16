@@ -5,12 +5,19 @@ import { SUN, sunDirection } from './sun';
 
 /** Game hours per real second. The night is shorter than it should be: there is less to see. */
 const PACE = { day: 0.7 / 60, night: 2.2 / 60 };
-const START_HOUR = 8;
+const DAY = { from: 5.3, to: 18.7, share: 0.8 }; // the sun is up, and this much of the playing time
 const STEP = 0.1; // degrees the sun turns between two updates: shadows then hold still in between
 const DISTANCE = 58; // m, where the shadow camera stands
 const SHADOW_SIZE = 25; // m around the truck
 const MOON = { color: new THREE.Color(0x9fb9ea), intensity: 1.5 };
 const DEG = 180 / Math.PI;
+
+/** Night comes as often as it lasts on screen, not as often as on the clock. */
+export function randomHour(): number {
+  const length = DAY.to - DAY.from;
+  if (Math.random() < DAY.share) return DAY.from + Math.random() * length;
+  return (DAY.to + Math.random() * (24 - length)) % 24;
+}
 
 interface Mood {
   at: number; // elevation of the sun, degrees
@@ -55,7 +62,7 @@ export class Daylight {
     private readonly scene: THREE.Scene,
     private readonly fog: THREE.Fog,
     private readonly renderer: THREE.WebGLRenderer,
-    startHour = START_HOUR,
+    startHour: number,
   ) {
     this.hour = startHour;
     const { shadow } = this.light;

@@ -52,6 +52,8 @@ export function dimSun(fragmentShader: string, factor: string): string {
   );
 }
 
+const isCabin = (material: THREE.Material): boolean => material.name.startsWith('Interieur');
+
 /** Let the truck darken when it drives into the shade of a dune or a cliff, and gather dust. */
 export function shadeTruck(model: THREE.Object3D, sunlight: THREE.IUniform<number>, dirt: Dirt): void {
   model.traverse((o) => {
@@ -61,8 +63,14 @@ export function shadeTruck(model: THREE.Object3D, sunlight: THREE.IUniform<numbe
         shader.uniforms.uSunlight = sunlight;
         shader.fragmentShader = `uniform float uSunlight;\n${dimSun(shader.fragmentShader, 'uSunlight')}`;
         dirt.apply(shader, material);
+        // The roof hides most of the sky from the seats.
+        if (isCabin(material)) {
+          shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>
+            reflectedLight.indirectDiffuse *= 0.5;
+            reflectedLight.indirectSpecular *= 0.15;`);
+        }
       };
-      material.customProgramCacheKey = () => (Dirt.takes(material) ? 'truck-dirt' : 'truck');
+      material.customProgramCacheKey = () => `truck${Dirt.takes(material) ? '-dirt' : ''}${isCabin(material) ? '-cabin' : ''}`;
     }
   });
 }

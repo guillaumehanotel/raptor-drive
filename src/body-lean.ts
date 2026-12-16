@@ -3,6 +3,9 @@ import { MathUtils } from 'three';
 const DEG = Math.PI / 180;
 const ROLL = { gain: 0.42 * DEG, max: 6.5 * DEG };  // per m/s² of cornering
 const PITCH = { gain: 0.33 * DEG, max: 4 * DEG };   // per m/s² of acceleration or braking
+// A landing, per m/s of fall: the body keeps falling onto its springs, then bounces back.
+const LANDING = { sink: 0.3, max: 0.24, nod: 0.07, tip: 0.05 }; // m/s, m, then rad/s when one end or one side lands first
+const BOUNCE = { frequency: 1.35, damping: 0.3 };
 const FREQUENCY = 1.5; // Hz
 const DAMPING = 0.42;  // under 1: one visible swing back after a turn or a stop
 const MAX_ACCELERATION = 20; // m/s², hits are not cornering
@@ -14,6 +17,9 @@ const MAX_ACCELERATION = 20; // m/s², hits are not cornering
 export class BodyLean {
   roll = 0;  // rad, leaning right
   pitch = 0; // rad, nose up
+  heave = 0; // m, up
+  private travel = 0; // m, before the springs reach their end
+  private heaveRate = 0;
   private rollRate = 0;
   private pitchRate = 0;
 
@@ -26,9 +32,20 @@ export class BodyLean {
     this.pitchRate += (w * w * (load(forward, PITCH) - this.pitch) - 2 * DAMPING * w * this.pitchRate) * dt;
     this.roll += this.rollRate * dt;
     this.pitch += this.pitchRate * dt;
+    const b = 2 * Math.PI * BOUNCE.frequency;
+    this.heaveRate -= (b * b * this.travel + 2 * BOUNCE.damping * b * this.heaveRate) * dt;
+    this.travel += this.heaveRate * dt;
+    this.heave = LANDING.max * Math.tanh(this.travel / LANDING.max); // stiffer and stiffer, never through the wheels
+  }
+
+  /** `speed` into the ground (m/s), `nose` and `left`: -1..1, which end and which side touched first. */
+  land(speed: number, nose: number, left: number): void {
+    this.heaveRate -= LANDING.sink * speed;
+    this.pitchRate -= LANDING.nod * speed * nose;
+    this.rollRate -= LANDING.tip * speed * left;
   }
 
   reset(): void {
-    this.roll = this.pitch = this.rollRate = this.pitchRate = 0;
+    this.heave = this.travel = this.heaveRate = this.roll = this.pitch = this.rollRate = this.pitchRate = 0;
   }
 }

@@ -6,6 +6,7 @@ const LAMPS = {
   reverse: { color: 0xfff2dc, halo: 0.6, glow: { Feux_blanc: 5 } },
   head: { color: 0xfff0d2, halo: 1.1, glow: { Phare_blanc: 5, Phare_optique: 1.5 } },
 };
+const GAUGES = { materials: ['Interieur_speed', 'Interieur_consol'], day: 0.25, night: 0.6 };
 const TAIL = 0.35; // brake lamps at night, when nobody brakes
 const BEAM = { intensity: 75, reach: 160, angle: 0.55, decay: 1 };
 
@@ -23,6 +24,7 @@ export class Lights {
   /** 0 = day, 1 = night: the headlights come on at dusk. */
   night = 0;
   private readonly head: Lamp;
+  private readonly gauges: THREE.MeshStandardMaterial[];
   private readonly beam = new THREE.SpotLight(LAMPS.head.color, 0, BEAM.reach, BEAM.angle, 0.8, BEAM.decay);
 
   constructor(model: THREE.Object3D) {
@@ -31,6 +33,11 @@ export class Lights {
       if (o instanceof THREE.Mesh) materials.add(o.material);
     });
     const texture = haloTexture();
+    this.gauges = [...materials].filter((m) => GAUGES.materials.includes(m.name));
+    for (const material of this.gauges) {
+      material.emissiveMap = material.map;
+      material.emissive.setHex(0xffffff);
+    }
     const lamp = (color: number, size: number, glow: Record<string, number>, front = false): Lamp => {
       const bulbs = [...materials].filter((m) => m.name in glow).map((material) => ({ material, glow: glow[material.name] }));
       for (const { material } of bulbs) {
@@ -64,6 +71,7 @@ export class Lights {
       lamp.halo.opacity = 0.55 * level;
       for (const { material, glow } of lamp.bulbs) material.emissiveIntensity = glow * level;
     }
+    for (const material of this.gauges) material.emissiveIntensity = THREE.MathUtils.lerp(GAUGES.day, GAUGES.night, this.head.level);
     this.beam.intensity = BEAM.intensity * this.head.level;
   }
 }

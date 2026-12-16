@@ -1,10 +1,11 @@
 import type { Command } from './input';
 
 // Button numbers of the "standard" layout, which browsers give to every Xbox controller.
-const BUTTON = { A: 0, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, RIGHT_STICK: 11, UP: 12, DOWN: 13, RIGHT: 15 };
+const BUTTON = { A: 0, B: 1, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, RIGHT_STICK: 11, UP: 12, DOWN: 13, RIGHT: 15 };
 const COMMANDS: [number, Command][] = [
   [BUTTON.Y, 'reset'],
   [BUTTON.RIGHT_STICK, 'recenter'],
+  [BUTTON.B, 'view'],
   [BUTTON.VIEW, 'newWorld'],
   [BUTTON.MENU, 'help'],
   [BUTTON.RIGHT, 'mute'],

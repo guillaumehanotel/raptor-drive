@@ -7,6 +7,7 @@ import { Drivetrain } from './drivetrain';
 import type { Hit, HitKind, Telemetry } from './synth';
 
 const TRUCK_MASS = 2200;
+const FALL = { silent: 0.8, full: 14 }; // m/s into the ground: 14 is a drop of 7 m
 const HIT_PAUSE = 0.09; // s between two blows of the same kind, otherwise a pile of crates is a machine gun
 
 /** Listens to the physics: turns what happens to the truck into sound telemetry. */
@@ -49,7 +50,7 @@ export class Ears {
     this.suspension += (moving - this.suspension) * 0.35;
 
     const { firm } = this.ground();
-    if (vehicle.impact > 1.2) this.hit(firm > 0.5 ? 'landing' : 'soft', (vehicle.impact - 0.5) / 9);
+    if (vehicle.impact > 1.2) this.hit(firm > 0.5 ? 'landing' : 'soft', (vehicle.impact - FALL.silent) / (FALL.full - FALL.silent));
     if (vehicle.bottomed > 2.5) this.hit('bottom', vehicle.bottomed / 11);
 
     this.scrape *= Math.exp(-dt / 0.07);

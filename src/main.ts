@@ -12,7 +12,7 @@ import { Ears } from './audio/ears';
 import { FollowCamera } from './camera';
 import { Hud } from './hud';
 import { Controls } from './input';
-import { Daylight } from './daylight';
+import { Daylight, randomHour } from './daylight';
 import { Debris } from './debris';
 import { bakeDirtMap, Dirt } from './dirt';
 import { Props } from './props';
@@ -39,15 +39,16 @@ function worldSeed(): number {
   return seed;
 }
 
-/** `?hour=19` starts in the evening. */
-function startHour(): number | undefined {
+/** Any time of the day, unless the URL asks for one: `?hour=19` starts in the evening. */
+function startHour(): number {
   const hour = Number.parseFloat(new URL(location.href).searchParams.get('hour') ?? '');
-  return hour >= 0 && hour < 24 ? hour : undefined;
+  return hour >= 0 && hour < 24 ? hour : randomHour();
 }
 
 function newWorld(): void {
   const url = new URL(location.href);
   url.searchParams.delete('seed');
+  url.searchParams.delete('hour');
   location.href = url.href;
 }
 
@@ -96,6 +97,7 @@ async function main(): Promise<void> {
   const controls = new Controls({
     reset: () => { vehicle.reset(); dirt.wash(); },
     recenter: () => follow.recenter(),
+    view: () => follow.toggle(),
     newWorld,
     mute: () => audio.toggle(),
     help: () => hud.toggleHelp(),
@@ -172,7 +174,9 @@ async function main(): Promise<void> {
     vehicle.sync(alpha);
     debris.sync(alpha);
     follow.steer(tuning ? { x: 0, y: 0 } : look, tuning ? 0 : zoom, elapsed);
-    follow.update(vehicle.body, vehicle.viewHeading, vehicle.speed, dt);
+    vehicle.clearWindows(follow.inside);
+    if (follow.inside) follow.ride(vehicle.shell, vehicle.viewHeading - vehicle.drawnHeading, vehicle.speed, dt);
+    else follow.update(vehicle.body, vehicle.viewHeading, vehicle.speed, dt);
     const { telemetry, hits } = ears.listen(input, camera);
     audio.update(telemetry, hits);
     const rough = Math.min(1, telemetry.speed / 40) * telemetry.contact * (0.1 + 0.25 * telemetry.gravel + 0.1 * telemetry.firm);

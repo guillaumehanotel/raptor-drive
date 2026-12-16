@@ -81,6 +81,10 @@ const UP = new THREE.Vector3(0, 1, 0);
 const AXLE = new THREE.Vector3(1, 0, 0);
 const LEAN_CENTER = new THREE.Vector3(0, 0.6, 0); // the body swings around this point, at sill height
 
+/** Center of the steering wheel, and its axis toward the driver: measured on the model. */
+const STEERING = { center: new THREE.Vector3(0.504, 1.362, 0.744), axis: new THREE.Vector3(0, 0.37, -0.929).normalize(), radius: 0.265, rim: 0.17 };
+const GLASS = { outside: 0.34, inside: 0.05 }; // opacity of the front windows
+
 interface Snapshot {
   position: THREE.Vector3;
   rotation: THREE.Quaternion;
@@ -88,6 +92,8 @@ interface Snapshot {
   slip: number;
   roll: number; // of the body on its springs
   pitch: number;
+  heave: number;
+  handwheel: number; // rad, left positive
 }
 
 const emptySnapshot = (): Snapshot => ({
@@ -97,6 +103,8 @@ const emptySnapshot = (): Snapshot => ({
   slip: 0,
   roll: 0,
   pitch: 0,
+  heave: 0,
+  handwheel: 0,
 });
 
 type Belongs = (material: string, corner: THREE.Vector3, hub: THREE.Vector3) => boolean;
@@ -107,6 +115,14 @@ const isRimDetail: Belongs = (material, corner, hub) => {
   const reach = Math.hypot(corner.y - hub.y, corner.z - hub.z);
   if (material === 'Metal_noir') return Math.abs(corner.x) > 0.91 && reach < 0.14;
   return ['Black', 'Metal_alu', 'Plastique_noir'].includes(material) && Math.abs(corner.x) > 1.04 && reach < 0.3;
+};
+
+const isSteeringWheel: Belongs = (_, corner, hub) => {
+  const offset = corner.clone().sub(hub);
+  const along = offset.dot(STEERING.axis);
+  const reach = offset.addScaledVector(STEERING.axis, -along).length();
+  // The rim is thick; the column behind the hub stays still.
+  return along > (reach > STEERING.rim ? -0.085 : -0.05) && along < 0.12 && reach < STEERING.radius;
 };
 
 /** Takes parts out of the body: one group per wheel, centered on its hub. Left and right share a mesh in the model. */
@@ -154,7 +170,10 @@ export class Vehicle {
   readonly controller: RAPIER.DynamicRayCastVehicleController;
   readonly body = new THREE.Group();
   /** Everything but the wheels and brakes. */
-  private readonly shell = new THREE.Group();
+  private readonly handwheel: THREE.Group;
+  private windows: THREE.Material[] = [];
+  /** The body without its wheels, leaning on its springs. */
+  readonly shell = new THREE.Group();
   private readonly lean = new BodyLean();
   private readonly lastVelocity = new THREE.Vector3();
   private readonly wheels: THREE.Object3D[] = [];
@@ -209,12 +228,18 @@ export class Vehicle {
       details.quaternion.copy(this.wheelBaseQuat[i]).invert();
       this.wheels[i].add(details);
     });
-    this.shell.add(model);
+    [this.handwheel] = detach(model, [STEERING.center], isSteeringWheel);
+    this.handwheel.position.copy(STEERING.center);
+    this.shell.add(model, this.handwheel);
     this.body.add(this.shell, ...this.brakes);
     this.lights = new Lights(model);
     // The wheels are no longer part of the model.
     this.body.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true;
+      if (!(o instanceof THREE.Mesh)) return;
+      o.castShadow = o.receiveShadow = true;
+      if (o.material.name !== 'Vitres') return;
+      o.castShadow = false; // the sun comes in
+      this.windows.push(o.material);
     });
     scene.add(this.body);
 
@@ -269,6 +294,11 @@ export class Vehicle {
     this.write(this.current);
   }
 
+  /** The tint looks right from outside, but it would dim the whole desert for the driver. */
+  clearWindows(inside: boolean): void {
+    for (const glass of this.windows) glass.opacity = inside ? GLASS.inside : GLASS.outside;
+  }
+
   /** Ground speed in m/s (negative when reversing). */
   get speed(): number {
     const { forward, planar } = this.motion();
@@ -292,6 +322,9 @@ export class Vehicle {
       if (this.airborne) {
         this.slide = Math.max(this.slide, TUNING.landingSlide);
         this.impact = Math.max(0, -this.speedOffGround());
+        const [fl, fr, rl, rr] = this.wheelContacts.map(Number);
+        const touching = fl + fr + rl + rr;
+        this.lean.land(this.impact, (fl + fr - rl - rr) / touching, (fl + rl - fr - rr) / touching);
       }
       this.airTime = 0;
     } else {
@@ -568,6 +601,8 @@ export class Vehicle {
     const { lerp } = THREE.MathUtils;
     this.shell.rotation.set(-lerp(a.pitch, b.pitch, alpha), 0, lerp(a.roll, b.roll, alpha));
     this.shell.position.copy(LEAN_CENTER).applyEuler(this.shell.rotation).negate().add(LEAN_CENTER);
+    this.shell.position.y += lerp(a.heave, b.heave, alpha);
+    this.handwheel.quaternion.setFromAxisAngle(STEERING.axis, lerp(a.handwheel, b.handwheel, alpha));
 
     const nose = new THREE.Vector3(0, 0, 1).applyQuaternion(this.body.quaternion);
     this.drawnHeading = Math.atan2(nose.x, nose.z);
@@ -595,6 +630,8 @@ export class Vehicle {
     s.slip = this.slip;
     s.roll = this.lean.roll;
     s.pitch = this.lean.pitch;
+    s.heave = this.lean.heave;
+    s.handwheel = this.steerShare * 1.2 + this.steer * 2.5; // mostly what the driver asks, plus the counter-steering
     s.wheels.forEach((w, i) => {
       w.length = this.controller.wheelSuspensionLength(i) ?? TUNING.suspensionRest;
       w.steer = this.controller.wheelSteering(i) ?? 0;

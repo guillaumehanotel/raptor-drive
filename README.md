@@ -10,7 +10,7 @@ npm run dev      # http://localhost:5173
 
 Commandes : Z/↑ accélérer · S/↓ freiner puis reculer · Q/D ou ←/→ tourner · Espace frein à main · R remettre sur ses roues.
 
-Caméra (comme dans Blender) : clic molette orbiter · Maj + clic molette déplacer · molette zoomer · C recentrer.
+Caméra (comme dans Blender) : clic molette orbiter · Maj + clic molette déplacer · molette zoomer · C recentrer · V (ou B à la manette) vue conducteur.
 
 ## Désert
 
@@ -36,7 +36,7 @@ demande de simuler l'eau sur toute une région, ce qui ne se découpe pas en mor
 - `src/ground.ts` : aspect des sols, ombres précalculées, relief des ornières.
 - `src/sun.ts` : place du soleil par calcul astronomique (latitude, jour, heure ; nord = -Z).
 - `src/daylight.ts` : l'heure avance (`PACE` : environ 20 min de jour et 5 min de nuit en temps réel) et entraîne le ciel, la
-  lumière, la brume, les reflets, la lune et les phares. Départ à 8 h, ou `?hour=19` dans l'adresse.
+  lumière, la brume, les reflets, la lune et les phares. Départ à une heure au hasard, ou `?hour=19` dans l'adresse.
 - Ombres du relief : chaque point du sol garde l'heure où le soleil l'atteint et celle où il le quitte (`bakeLight` dans
   `src/worldgen.ts`). Les ombres tournent ainsi toute la journée sans rien recalculer.
 - `src/tracks.ts` : traces de pneus sur 160 m, visuelles seulement. `src/spray.ts` : projections. `src/sky.ts` : ciel.
@@ -79,6 +79,11 @@ aux chocs, en glisse et sur le gravier (pas dans Firefox). L'aide affiche les bo
 
 `src/body-lean.ts` fait pencher la caisse seule sur ses ressorts (roulis, plongée, cabrage), au-dessus de roues qui restent au
 sol. Purement visuel : la physique garde son centre de gravité bas, donc le pick-up ne se retourne pas plus facilement.
+
+À l'atterrissage, la caisse continue de tomber sur ses ressorts puis rebondit, et le choc s'entend. Les deux dépendent de la
+vitesse de chute au contact du sol (`LANDING` dans `body-lean.ts`, `FALL` dans `audio/ears.ts`) et des roues qui touchent en premier.
+
+Le volant est détaché du modèle au chargement et tourne avec la direction. L'œil du conducteur est `SEAT` dans `src/camera.ts`.
 
 ## Poussière
 

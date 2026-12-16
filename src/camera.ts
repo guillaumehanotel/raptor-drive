@@ -6,6 +6,10 @@ const ORBIT_SPEED = 0.006; // rad per pixel
 const FOLLOW_RATE = 5; // 1/s, how fast the view catches up with the truck heading
 const FOV = { still: 60, fast: 80, speed: 60 }; // degrees, widest at that speed (m/s)
 const GLANCE = { yaw: 2.4, pitch: 0.6 }; // rad at full stick
+/** The driver: eye in the axes of the truck, and a head that turns by itself toward where a slide goes. */
+const SEAT = { eye: new THREE.Vector3(0.47, 1.65, 0.06), pitch: -0.09, fov: 68, fast: 80, maxYaw: 2.5 };
+const NEAR = { outside: 0.2, inside: 0.08 }; // m
+const STORAGE_KEY = 'raptor-drive:inside';
 const UP = new THREE.Vector3(0, 1, 0);
 
 /**
@@ -21,6 +25,10 @@ export class FollowCamera {
   private heading: number | null = null;
   private lift = 0;
   private glance = { x: 0, y: 0 };
+  private head = { yaw: 0, pitch: 0 };
+  private drift = 0;
+  /** Seen by the driver. */
+  inside = localStorage.getItem(STORAGE_KEY) === '1';
 
   constructor(
     private readonly camera: THREE.PerspectiveCamera,
@@ -40,7 +48,8 @@ export class FollowCamera {
     });
     element.addEventListener('pointermove', (e) => {
       if (!dragging) return;
-      if (e.shiftKey) this.panBy(e.movementX, e.movementY, element.clientHeight);
+      if (this.inside) this.turnHead(e.movementX, e.movementY);
+      else if (e.shiftKey) this.panBy(e.movementX, e.movementY, element.clientHeight);
       else this.orbitBy(e.movementX, e.movementY);
     });
     const stop = () => { dragging = false; };
@@ -57,7 +66,13 @@ export class FollowCamera {
 
   recenter(): void {
     Object.assign(this, DEFAULTS);
+    this.head = { yaw: 0, pitch: 0 };
     this.pan.copy(DEFAULT_PAN);
+  }
+
+  toggle(): void {
+    this.inside = !this.inside;
+    localStorage.setItem(STORAGE_KEY, this.inside ? '1' : '0');
   }
 
   /** Gamepad: the stick turns the view while it is held, then the view comes back. `zoom` is -1..1. */
@@ -68,12 +83,36 @@ export class FollowCamera {
     this.distance = THREE.MathUtils.clamp(this.distance * Math.exp(-1.2 * zoom * dt), 3, 60);
   }
 
+  /** From the driver's seat: the view is bolted to the cabin, so every lean and landing is felt. */
+  ride(cabin: THREE.Object3D, towardTravel: number, speed: number, dt: number): void {
+    const rush = THREE.MathUtils.smoothstep(Math.abs(speed), 12, FOV.speed);
+    this.lens(SEAT.fov + (SEAT.fast - SEAT.fov) * rush, NEAR.inside, 1);
+    this.drift += (towardTravel - this.drift) * (1 - Math.exp(-4 * dt));
+    const yaw = THREE.MathUtils.clamp(this.head.yaw - this.glance.x * GLANCE.yaw + this.drift, -SEAT.maxYaw, SEAT.maxYaw);
+    const pitch = THREE.MathUtils.clamp(SEAT.pitch + this.head.pitch - this.glance.y * GLANCE.pitch, -1.1, 0.9);
+    cabin.updateWorldMatrix(true, false);
+    this.camera.position.copy(SEAT.eye).applyMatrix4(cabin.matrixWorld);
+    // Cameras look along -Z, the truck along +Z.
+    cabin.getWorldQuaternion(this.camera.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw + Math.PI, 0, 'YXZ')));
+    this.heading = null; // back outside, start right behind the truck
+  }
+
+  private lens(fov: number, near: number, share: number): void {
+    this.camera.near = near;
+    this.camera.fov += (fov - this.camera.fov) * share;
+    this.camera.updateProjectionMatrix();
+  }
+
+  private turnHead(dx: number, dy: number): void {
+    this.head.yaw = THREE.MathUtils.clamp(this.head.yaw - dx * ORBIT_SPEED, -SEAT.maxYaw, SEAT.maxYaw);
+    this.head.pitch = THREE.MathUtils.clamp(this.head.pitch - dy * ORBIT_SPEED, -0.9, 0.9);
+  }
+
   /** The target is locked to the truck; only the heading is eased, so the truck never shakes on screen. */
   update(target: THREE.Object3D, heading: number, speed: number, dt: number): void {
     // A wider view makes the ground rush by: without it 200 km/h looks like 100.
     const rush = THREE.MathUtils.smoothstep(Math.abs(speed), 12, FOV.speed);
-    this.camera.fov += (FOV.still + (FOV.fast - FOV.still) * rush - this.camera.fov) * (1 - Math.exp(-3 * dt));
-    this.camera.updateProjectionMatrix();
+    this.lens(FOV.still + (FOV.fast - FOV.still) * rush, NEAR.outside, this.heading === null ? 1 : 1 - Math.exp(-3 * dt));
     if (this.heading === null) this.heading = heading;
     const delta = Math.atan2(Math.sin(heading - this.heading), Math.cos(heading - this.heading));
     this.heading += delta * (1 - Math.exp(-FOLLOW_RATE * dt));
