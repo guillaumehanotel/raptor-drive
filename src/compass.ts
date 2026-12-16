@@ -56,7 +56,8 @@ export class Compass {
       c.font = `${point?.length === 1 ? '700 21px' : point ? '700 17px' : '600 14px'} "Barlow Condensed", sans-serif`;
       c.fillText(label, x, 17);
     }
-    this.sun(at(bearing(SUN.x, SUN.z)), fade);
+    if (SUN.y > -0.02) this.sun(at(bearing(SUN.x, SUN.z)), fade);
+    else this.moon(at(bearing(-SUN.x, -SUN.z)), fade);
 
     c.font = '600 14px "Barlow Condensed", sans-serif';
     const labelled: number[] = [];
@@ -85,6 +86,16 @@ export class Compass {
     c.strokeStyle = GRAPHITE;
     c.stroke();
     c.fillStyle = BONE;
+    c.fill();
+  }
+
+  private moon(x: number, fade: (x: number) => number): void {
+    const c = this.context;
+    c.globalAlpha = fade(x);
+    c.fillStyle = '#cfdcf5';
+    c.beginPath();
+    c.arc(x, ICONS, 6.5, 0.25 * Math.PI, 1.55 * Math.PI);
+    c.arc(x + 3.2, ICONS - 2.2, 5.2, 1.45 * Math.PI, 0.35 * Math.PI, true);
     c.fill();
   }
 

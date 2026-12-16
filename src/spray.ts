@@ -3,6 +3,17 @@ import * as THREE from 'three';
 const MAX = 1800;
 const GRAVITY = 7;
 
+// The truck as two boxes, in its own axes: half width, bottom, top, rear, front (m). The bed stays open.
+const BODY = [1.0, 0.4, 1.25, -2.85, 2.85];
+const CAB = [0.9, 1.25, 1.95, -0.95, 1.35];
+const inside = (x: number, y: number, z: number, [w, bottom, top, rear, front]: number[]): boolean =>
+  Math.abs(x) < w && y > bottom && y < top && z > rear && z < front;
+const boxDistance = (box: number[]): string => {
+  const [w, bottom, top, rear, front] = box;
+  const v = (...n: number[]) => `vec3(${n.map((m) => m.toFixed(3)).join(', ')})`;
+  return `boxDistance(onTruck - ${v(0, (bottom + top) / 2, (rear + front) / 2)}, ${v(w, (top - bottom) / 2, (front - rear) / 2)})`;
+};
+
 /** Sand thrown by the tires: soft round puffs, simulated on the CPU and drawn in one call. */
 export class Spray {
   private readonly position = new THREE.BufferAttribute(new Float32Array(MAX * 3), 3);
@@ -13,6 +24,8 @@ export class Spray {
   private readonly life = new Float32Array(MAX).fill(1);
   private readonly size = new Float32Array(MAX);
   private readonly uniforms: Record<string, THREE.IUniform>;
+  private readonly toTruck = new THREE.Matrix4();
+  private readonly local = new THREE.Vector3();
   private next = 0;
 
   constructor(scene: THREE.Scene, private readonly fog: THREE.Fog) {
@@ -24,6 +37,7 @@ export class Spray {
       uFogColor: { value: fog.color },
       uFogRange: { value: new THREE.Vector2(fog.near, fog.far) },
       uScale: { value: 1 },
+      uViewToTruck: { value: new THREE.Matrix4() },
     };
     const points = new THREE.Points(geometry, new THREE.ShaderMaterial({
       uniforms: this.uniforms,
@@ -36,9 +50,11 @@ export class Spray {
         uniform float uScale;
         varying float vOpacity;
         varying float vDepth;
+        varying vec4 vCenter;
         void main() {
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
           vDepth = -mv.z;
+          vCenter = vec4(mv.xyz, look.x);
           vTint = tint;
           vOpacity = look.y * smoothstep(0.5, 2.5, vDepth);
           gl_Position = projectionMatrix * mv;
@@ -50,9 +66,19 @@ export class Spray {
         uniform vec2 uFogRange;
         varying float vOpacity;
         varying float vDepth;
+        varying vec4 vCenter; // in view space, then the width
+        uniform mat4 uViewToTruck;
+        float boxDistance(vec3 p, vec3 halfSize) {
+          vec3 q = abs(p) - halfSize;
+          return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0);
+        }
         void main() {
           float d = length(gl_PointCoord - 0.5) * 2.0;
           float alpha = vOpacity * smoothstep(1.0, 0.1, d);
+          // A puff is a flat disc: cut the part that would show inside the cabin.
+          vec2 offset = (gl_PointCoord - 0.5) * vec2(1.0, -1.0) * vCenter.w;
+          vec3 onTruck = (uViewToTruck * vec4(vCenter.xy + offset, vCenter.z, 1.0)).xyz;
+          alpha *= smoothstep(0.0, 0.2, min(${boxDistance(BODY)}, ${boxDistance(CAB)}));
           if (alpha < 0.004) discard;
           gl_FragColor = vec4(mix(vTint, uFogColor, smoothstep(uFogRange.x, uFogRange.y, vDepth)), alpha);
           #include <tonemapping_fragment>
@@ -79,7 +105,12 @@ export class Spray {
     }
   }
 
-  update(dt: number, camera: THREE.PerspectiveCamera, pixelHeight: number): void {
+  /** `truck` is solid: the sand goes around it or under it. */
+  update(dt: number, camera: THREE.PerspectiveCamera, pixelHeight: number, truck: THREE.Object3D): void {
+    truck.updateWorldMatrix(true, false);
+    camera.updateWorldMatrix(true, false);
+    this.toTruck.copy(truck.matrixWorld).invert();
+    this.uniforms.uViewToTruck.value.multiplyMatrices(this.toTruck, camera.matrixWorld);
     this.uniforms.uFogRange.value.set(this.fog.near, this.fog.far);
     this.uniforms.uScale.value = pixelHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     const drag = Math.exp(-1.8 * dt);
@@ -99,6 +130,12 @@ export class Spray {
         this.position.getY(i) + this.velocity[k + 1] * dt,
         this.position.getZ(i) + this.velocity[k + 2] * dt,
       );
+      const { x, y, z } = this.local.fromBufferAttribute(this.position, i).applyMatrix4(this.toTruck);
+      if (inside(x, y, z, BODY) || inside(x, y, z, CAB)) {
+        this.age[i] = this.life[i]; // stopped by the truck
+        this.look.setXY(i, 0, 0);
+        continue;
+      }
       const t = Math.min(this.age[i] / this.life[i], 1);
       this.look.setXY(i, this.size[i] * (1 + 3 * t), 0.5 * (1 - t) ** 1.5);
     }

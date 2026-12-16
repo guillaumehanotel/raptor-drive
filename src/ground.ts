@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { Dirt } from './dirt';
+import { PENUMBRA } from './sun';
 import type { Surface } from './terrain';
 import { TRACK_SIZE, type Tracks } from './tracks';
 import { WIND } from './worldgen';
@@ -31,6 +33,16 @@ export function dustColor(s: Surface, target: THREE.Color): THREE.Color {
   return target.setRGB(r, g, b).multiplyScalar(0.92);
 }
 
+/** Time of day for the baked shadows. */
+export const SUN_HOUR: THREE.IUniform<number> = { value: 12 };
+/** Same as `sunlit` in sun.ts. */
+export const SUNLIT_GLSL = `
+  uniform float uSunHour;
+  float sunlit(vec2 hours) {
+    const float p = ${PENUMBRA.toFixed(3)};
+    return smoothstep(hours.x - p, hours.x + p, uSunHour) * (1.0 - smoothstep(hours.y - p, hours.y + p, uSunHour));
+  }`;
+
 /** Cut the sun (and only the sun) with a factor: the shadows baked into the terrain. */
 export function dimSun(fragmentShader: string, factor: string): string {
   const call = 'getDirectionalLightInfo( directionalLight, directLight );';
@@ -40,16 +52,17 @@ export function dimSun(fragmentShader: string, factor: string): string {
   );
 }
 
-/** Let the truck darken when it drives into the shade of a dune or a cliff. */
-export function shadeWithTerrain(model: THREE.Object3D, sunlight: THREE.IUniform<number>): void {
+/** Let the truck darken when it drives into the shade of a dune or a cliff, and gather dust. */
+export function shadeTruck(model: THREE.Object3D, sunlight: THREE.IUniform<number>, dirt: Dirt): void {
   model.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     for (const material of [o.material].flat() as THREE.Material[]) {
       material.onBeforeCompile = (shader) => {
         shader.uniforms.uSunlight = sunlight;
         shader.fragmentShader = `uniform float uSunlight;\n${dimSun(shader.fragmentShader, 'uSunlight')}`;
+        dirt.apply(shader, material);
       };
-      material.customProgramCacheKey = () => 'terrain-shade';
+      material.customProgramCacheKey = () => (Dirt.takes(material) ? 'truck-dirt' : 'truck');
     }
   });
 }
@@ -59,31 +72,33 @@ export function createGroundMaterial(tracks: Tracks): THREE.Material {
   const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
+      uSunHour: SUN_HOUR,
       uTracks: { value: tracks.target.texture },
       uTrackCenter: { value: tracks.center },
       uWind: { value: new THREE.Vector2(WIND.x, WIND.z) },
     });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute float shade;
+        attribute vec2 light;
         attribute vec4 surface;
         varying vec3 vGroundPos;
         varying vec3 vGroundNormal;
-        varying float vShade;
+        varying vec2 vLight;
         varying vec4 vSurface;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vGroundPos = (modelMatrix * vec4(position, 1.0)).xyz;
         vGroundNormal = normal;
-        vShade = shade;
+        vLight = light;
         vSurface = surface;`);
-    shader.fragmentShader = dimSun(shader.fragmentShader, 'vShade')
+    shader.fragmentShader = dimSun(shader.fragmentShader, 'sunlit(vLight)')
       .replace('#include <common>', `#include <common>
+        ${SUNLIT_GLSL}
         uniform sampler2D uTracks;
         uniform vec2 uTrackCenter;
         uniform vec2 uWind;
         varying vec3 vGroundPos;
         varying vec3 vGroundNormal;
-        varying float vShade;
+        varying vec2 vLight;
         varying vec4 vSurface; // rock, salt, gravel, heat
 
         float hash(vec2 p) {

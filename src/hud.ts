@@ -3,7 +3,6 @@ import { Minimap } from './minimap';
 import { Offroad, type OffroadState } from './offroad';
 import { Regions } from './regions';
 import { Speedometer } from './speedometer';
-import { SOLAR_HOUR } from './sun';
 import type { Terrain } from './terrain';
 
 const SIGHT_RANGE = 700; // m, landmarks worth a mark on the compass
@@ -13,6 +12,7 @@ const ACTIONS_TIME = 6; // s without touching the mouse or the keyboard shortcut
 const RESULT_TIME = 1.4; // s a finished jump or drift stays on screen
 
 export interface HudState extends OffroadState {
+  hour: number;
   x: number;
   z: number;
   view: number; // rad, direction shown upward on the map
@@ -36,7 +36,11 @@ function setText(element: HTMLElement, text: string): boolean {
   return true;
 }
 
-const clock = `${Math.floor(SOLAR_HOUR)} h ${String(Math.round((SOLAR_HOUR % 1) * 60)).padStart(2, '0')}`;
+/** By steps of five minutes: the minutes of the game fly by. */
+const clock = (hour: number) => {
+  const minutes = Math.floor((hour * 60) / 5) * 5;
+  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
+};
 const decimal = (n: number) => n.toFixed(1).replace('.', ',');
 const degrees = (rad: number) => `${Math.round((rad * 180) / Math.PI) || 0}°`.replace('-', '−');
 
@@ -130,7 +134,7 @@ export class Hud {
         this.settleTitle();
       }
     }
-    setText($('details'), home > 60 ? `${clock} · ${formatDistance(home)} du départ` : clock);
+    setText($('details'), home > 60 ? `${clock(s.hour)} · ${formatDistance(home)} du départ` : clock(s.hour));
   }
 
   /** The big title flies to the corner where the name of the region stays. */

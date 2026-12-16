@@ -130,18 +130,20 @@ body.pad .keys, body:not(.pad) .buttons { display: none !important; }
 #gear { font: 700 46px/1 var(--display); }
 
 /* Radio: the whole card when something changes, then one line. */
-#playing { position: fixed; right: var(--margin); top: 356px; display: flex; justify-content: flex-end; align-items: center; gap: 10px;
-  max-width: 340px; box-sizing: border-box; text-align: right; text-shadow: var(--shadow); }
+#playing { position: fixed; right: var(--margin); top: 356px; display: flex; justify-content: flex-end; align-items: center; gap: 12px;
+  max-width: 400px; box-sizing: border-box; text-align: right; text-shadow: var(--shadow); }
 #playing[hidden] { display: none; }
 #playing.full { gap: 14px; padding: 12px 12px 12px 18px; background: var(--panel); clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%, 0 var(--cut)); text-shadow: none; }
 #playing-text { min-width: 0; }
-#playing-logo { flex: none; width: 34px; height: 34px; clip-path: polygon(22% 0, 100% 0, 100% 100%, 0 100%, 0 22%); }
-.full #playing-logo { width: 72px; height: 72px; }
+#playing-logo { flex: none; width: 56px; height: 56px; clip-path: polygon(22% 0, 100% 0, 100% 100%, 0 100%, 0 22%); }
+.full #playing-logo { width: 84px; height: 84px; }
 #playing-logo[hidden] { display: none; }
-#playing-station { font: 700 17px/1 var(--display); text-transform: uppercase; letter-spacing: 0.02em; }
-.full #playing-station { margin-bottom: 5px; color: var(--amber); font-size: 20px; }
+#playing-station { font: 700 23px/1 var(--display); text-transform: uppercase; letter-spacing: 0.02em; }
+.full #playing-station { margin-bottom: 5px; color: var(--amber); font-size: 25px; }
+.full #playing-title { font-size: 18px; }
+.full #playing-artist { font-size: 16px; }
 #playing-title, #playing-artist { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#playing:not(.full) #playing-title { font-size: 14px; font-weight: 600; }
+#playing:not(.full) #playing-title { margin-top: 3px; font-size: 17px; font-weight: 600; }
 #playing-title:empty, #playing-artist:empty, #playing:not(.full) :is(#playing-artist, #waves) { display: none; }
 #waves { display: flex; align-items: center; gap: 3px; height: 30px; margin-right: auto; }
 #waves[hidden] { display: none; }
@@ -188,6 +190,7 @@ body.pad .keys, body:not(.pad) .buttons { display: none !important; }
   transition: display 0.5s, opacity 0.5s; transition-behavior: allow-discrete; }
 #loading.hidden { display: none; opacity: 0; }
 #logo { display: flex; align-items: flex-end; font: italic 700 150px/0.78 var(--display); }
+#motto { margin-bottom: 18px; font: 600 30px/1 var(--display); text-transform: uppercase; letter-spacing: 0.06em; }
 #logo i { width: 26px; height: 26px; margin-left: 8px; background: var(--amber); transform: skewX(-12deg); }
 
 @media (max-width: 1400px) { #actions { flex-wrap: wrap; row-gap: 4px; max-width: 420px; } }

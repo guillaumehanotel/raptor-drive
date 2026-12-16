@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Debris, FALLEN, type Loose } from './debris';
-import { dimSun, groundColor } from './ground';
+import { dimSun, groundColor, SUN_HOUR, SUNLIT_GLSL } from './ground';
 import { abandoned, type Item, type Junk, type Kind, scatter } from './scatter';
-import { SUN } from './sun';
+import { SUN, sunlit } from './sun';
 import { type Terrain, VIEW_DISTANCE } from './terrain';
 import type { Vehicle } from './vehicle';
 import type { ChunkData } from './worldgen';
@@ -22,11 +22,12 @@ const JUNK_SCALE = { barrel: 1.05, tire: 1.35, jerrycan: 1.2, crate: 1.45 };
 const CAPACITY = { near: 220, far: 1600, shadow: 1600 };
 
 const UP = new THREE.Vector3(0, 1, 0);
-const SUN_FLAT = Math.hypot(SUN.x, SUN.z);
+const SUN_STEP = 0.1; // hours between two updates of the shadows on the ground
+const LONGEST_SHADOW = 7; // times the height
 
 interface Batch {
   meshes: THREE.InstancedMesh[]; // one per material, sharing the same instances
-  shade: THREE.InstancedBufferAttribute;
+  light: THREE.InstancedBufferAttribute;
   ground: THREE.InstancedBufferAttribute;
   count: number;
   capacity: number;
@@ -58,6 +59,7 @@ export class Props {
   private close: Item[] = [];
   private readonly last = new THREE.Vector2(Infinity, Infinity);
   private lastChunks = 0;
+  private lastHour = Infinity;
 
   static async load(scene: THREE.Scene, world: RAPIER.World, terrain: Terrain, debris: Debris): Promise<Props> {
     const { scene: models } = await new GLTFLoader().loadAsync('/models/props.glb');
@@ -142,7 +144,9 @@ export class Props {
   update(x: number, z: number): void {
     let chunks = 0;
     for (const _ of this.terrain.loadedChunks()) chunks++;
-    if (Math.hypot(x - this.last.x, z - this.last.y) < REFRESH && chunks === this.lastChunks) return;
+    const settled = chunks === this.lastChunks && Math.abs(SUN_HOUR.value - this.lastHour) < SUN_STEP;
+    if (settled && Math.hypot(x - this.last.x, z - this.last.y) < REFRESH) return;
+    this.lastHour = SUN_HOUR.value;
     this.last.set(x, z);
     this.lastChunks = chunks;
 
@@ -192,26 +196,28 @@ export class Props {
     const n = batch.count++;
     for (const mesh of batch.meshes) mesh.setMatrixAt(n, matrix);
     batch.meshes[0].setColorAt(n, color.setScalar(item.tint));
-    batch.shade.setX(n, item.shade);
+    batch.light.setXY(n, ...item.light);
     const k = nearestVertex(item, data);
     const [rock, salt, gravel, heat] = data.surface.subarray(k, k + 4);
     const [r, g, b] = groundColor(rock, salt, gravel, heat);
     batch.ground.setXYZ(n, r, g, b);
   }
 
-  /** The long shadow of the late afternoon, laid on the slope. */
+  /** The long shadow of the morning or the evening, laid on the slope. */
   private patch(n: number, item: Item, model: Model, d: number, grow: number): void {
     const height = model.size.y * item.scale * grow;
     const width = Math.max(model.size.x, model.size.z) * item.scale * (item.kind === 'tree' ? 0.75 : 1.15);
-    const length = height * (SUN_FLAT / SUN.y) + width * 0.7;
+    const flat = Math.hypot(SUN.x, SUN.z);
+    const length = height * Math.min(flat / Math.max(SUN.y, 0.01), LONGEST_SHADOW) + width * 0.7;
     const back = length / 2 - width * 0.35;
-    position.set(item.x - (SUN.x / SUN_FLAT) * back, 0, item.z - (SUN.z / SUN_FLAT) * back);
+    position.set(item.x - (SUN.x / flat) * back, 0, item.z - (SUN.z / flat) * back);
     position.y = this.terrain.height(position.x, position.z) + 0.07;
     this.terrain.normal(position.x, position.z, normal);
     turn.setFromUnitVectors(UP, normal).multiply(yaw.setFromAxisAngle(UP, Math.atan2(SUN.x, SUN.z)));
     this.shadows.setMatrixAt(n, matrix.compose(position, turn, scale.set(width, 1, length)));
+    const shown = sunlit(...item.light, SUN_HOUR.value) * THREE.MathUtils.smoothstep(SUN.y, 0, 0.12);
     const density = item.kind === 'boulder' ? 0.62 : item.kind === 'tree' ? 0.42 : 0.4;
-    this.shadowAlpha.setX(n, density * item.shade * THREE.MathUtils.smoothstep(d, 18, 27));
+    this.shadowAlpha.setX(n, density * shown * THREE.MathUtils.smoothstep(d, 18, 27));
   }
 
   private solidify(wanted: Set<Item>): void {
@@ -357,7 +363,7 @@ function nearestVertex(item: Item, data: ChunkData): number {
 }
 
 function createBatch(scene: THREE.Scene, parts: THREE.Mesh[], capacity: number, casts: boolean): Batch {
-  const shade = new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1);
+  const light = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 2), 2);
   const ground = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
   const colors = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
   const meshes = parts.map((part) => {
@@ -365,7 +371,7 @@ function createBatch(scene: THREE.Scene, parts: THREE.Mesh[], capacity: number, 
     const geometry = new THREE.BufferGeometry();
     geometry.setIndex(part.geometry.index);
     for (const [name, attribute] of Object.entries(part.geometry.attributes)) geometry.setAttribute(name, attribute);
-    geometry.setAttribute('instanceShade', shade);
+    geometry.setAttribute('instanceLight', light);
     geometry.setAttribute('instanceGround', ground);
     const mesh = new THREE.InstancedMesh(geometry, part.material, capacity);
     mesh.instanceColor = colors;
@@ -376,7 +382,7 @@ function createBatch(scene: THREE.Scene, parts: THREE.Mesh[], capacity: number, 
     scene.add(mesh);
     return mesh;
   });
-  return { meshes, shade, ground, count: 0, capacity };
+  return { meshes, light, ground, count: 0, capacity };
 }
 
 function flush(batch: Batch): void {
@@ -386,29 +392,30 @@ function flush(batch: Batch): void {
     mesh.instanceMatrix.needsUpdate = true;
     mesh.instanceColor!.needsUpdate = true;
   }
-  batch.shade.needsUpdate = batch.ground.needsUpdate = true;
+  batch.light.needsUpdate = batch.ground.needsUpdate = true;
 }
 
 /** Baked sun shade, like the terrain, and sand gathered around the foot. */
 function blendWithGround(material: THREE.Material): void {
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.uSunHour = SUN_HOUR;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         #ifdef USE_INSTANCING
-          attribute float instanceShade;
+          attribute vec2 instanceLight;
           attribute vec3 instanceGround;
         #endif
-        varying float vPropShade;
+        varying vec2 vPropLight;
         varying vec4 vPropGround;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         #ifdef USE_INSTANCING
-          vPropShade = instanceShade;
+          vPropLight = instanceLight;
           vPropGround = vec4(instanceGround, position.y * length(instanceMatrix[1].xyz));
         #else
-          vPropShade = 1.0;
+          vPropLight = vec2(0.0, 24.0);
           vPropGround = vec4(0.0, 0.0, 0.0, 9.0);
         #endif`);
-    shader.fragmentShader = `varying float vPropShade;\nvarying vec4 vPropGround;\n${dimSun(shader.fragmentShader, 'vPropShade')}`
+    shader.fragmentShader = `varying vec2 vPropLight;\nvarying vec4 vPropGround;\n${SUNLIT_GLSL}\n${dimSun(shader.fragmentShader, 'sunlit(vPropLight)')}`
       .replace('#include <color_fragment>', `#include <color_fragment>
         diffuseColor.rgb = mix(vPropGround.rgb, diffuseColor.rgb, smoothstep(0.02, 0.42, vPropGround.a) * 0.8 + 0.2);`);
   };

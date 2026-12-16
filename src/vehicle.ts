@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { DriveInput } from './input';
 import { Lights } from './lights';
+import { BodyLean } from './body-lean';
 import type { Terrain } from './terrain';
 import type { TireMark } from './tracks';
 
 // Model space (three.js, from the Blender export): front = +Z, left = +X, up = +Y,
 // origin on the ground under the middle of the truck.
-const WHEEL_NAMES = ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'] as const;
+export const WHEEL_NAMES = ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'] as const;
 const FRONT = [true, true, false, false];
 
 export const GRAVITY = 14; // m/s², above 9.81 so jumps feel heavy instead of floaty
@@ -78,12 +79,15 @@ const TUNING = {
 
 const UP = new THREE.Vector3(0, 1, 0);
 const AXLE = new THREE.Vector3(1, 0, 0);
+const LEAN_CENTER = new THREE.Vector3(0, 0.6, 0); // the body swings around this point, at sill height
 
 interface Snapshot {
   position: THREE.Vector3;
   rotation: THREE.Quaternion;
   wheels: { length: number; steer: number; spin: number }[];
   slip: number;
+  roll: number; // of the body on its springs
+  pitch: number;
 }
 
 const emptySnapshot = (): Snapshot => ({
@@ -91,6 +95,8 @@ const emptySnapshot = (): Snapshot => ({
   rotation: new THREE.Quaternion(),
   wheels: WHEEL_NAMES.map(() => ({ length: 0, steer: 0, spin: 0 })),
   slip: 0,
+  roll: 0,
+  pitch: 0,
 });
 
 type Belongs = (material: string, corner: THREE.Vector3, hub: THREE.Vector3) => boolean;
@@ -147,6 +153,10 @@ export class Vehicle {
   readonly chassis: RAPIER.RigidBody;
   readonly controller: RAPIER.DynamicRayCastVehicleController;
   readonly body = new THREE.Group();
+  /** Everything but the wheels and brakes. */
+  private readonly shell = new THREE.Group();
+  private readonly lean = new BodyLean();
+  private readonly lastVelocity = new THREE.Vector3();
   private readonly wheels: THREE.Object3D[] = [];
   /** They follow the hub and the steering, but do not spin with the rim. */
   private readonly brakes: THREE.Group[];
@@ -199,9 +209,11 @@ export class Vehicle {
       details.quaternion.copy(this.wheelBaseQuat[i]).invert();
       this.wheels[i].add(details);
     });
-    this.body.add(model, ...this.brakes);
+    this.shell.add(model);
+    this.body.add(this.shell, ...this.brakes);
     this.lights = new Lights(model);
-    model.traverse((o) => {
+    // The wheels are no longer part of the model.
+    this.body.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true;
     });
     scene.add(this.body);
@@ -308,6 +320,16 @@ export class Vehicle {
       this.catchLanding();
       this.dragInSand(dt);
     }
+    this.swing(dt);
+  }
+
+  /** The body leans against the acceleration really felt since the last step. */
+  private swing(dt: number): void {
+    const { x, y, z } = this.chassis.linvel();
+    const felt = new THREE.Vector3(x, y, z).sub(this.lastVelocity).divideScalar(dt).applyQuaternion(this.rotation().invert());
+    this.lastVelocity.set(x, y, z);
+    if (this.airborne) this.lean.update(0, 0, dt);
+    else this.lean.update(felt.x, felt.z, dt);
   }
 
   /** Bump stops: the springs alone would let a big landing push the truck through the ground. */
@@ -543,6 +565,10 @@ export class Vehicle {
     this.body.position.lerpVectors(a.position, b.position, alpha);
     this.body.quaternion.slerpQuaternions(a.rotation, b.rotation, alpha);
 
+    const { lerp } = THREE.MathUtils;
+    this.shell.rotation.set(-lerp(a.pitch, b.pitch, alpha), 0, lerp(a.roll, b.roll, alpha));
+    this.shell.position.copy(LEAN_CENTER).applyEuler(this.shell.rotation).negate().add(LEAN_CENTER);
+
     const nose = new THREE.Vector3(0, 0, 1).applyQuaternion(this.body.quaternion);
     this.drawnHeading = Math.atan2(nose.x, nose.z);
     this.viewHeading = this.drawnHeading - 0.6 * THREE.MathUtils.lerp(a.slip, b.slip, alpha);
@@ -567,6 +593,8 @@ export class Vehicle {
     s.position.set(t.x, t.y, t.z);
     s.rotation.set(r.x, r.y, r.z, r.w);
     s.slip = this.slip;
+    s.roll = this.lean.roll;
+    s.pitch = this.lean.pitch;
     s.wheels.forEach((w, i) => {
       w.length = this.controller.wheelSuspensionLength(i) ?? TUNING.suspensionRest;
       w.steer = this.controller.wheelSteering(i) ?? 0;
@@ -584,6 +612,8 @@ export class Vehicle {
     this.chassis.setLinvel({ x: 0, y: 0, z: 0 }, true);
     this.chassis.setAngvel({ x: 0, y: 0, z: 0 }, true);
     this.steer = this.steerShare = this.driftSide = this.slide = this.slip = this.airTime = 0;
+    this.lean.reset();
+    this.lastVelocity.set(0, 0, 0);
     // Teleport: nothing to interpolate from.
     this.write(this.previous);
     this.write(this.current);

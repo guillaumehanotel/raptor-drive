@@ -1,5 +1,5 @@
 import { type Landmark, landmarkDistance, landmarkInCell, type LandmarkMesh, LANDMARK_RADIUS, meshLandmark } from './landmarks';
-import { SUN } from './sun';
+import { hoursFromNoon, sunDirection } from './sun';
 import { fbm, lerp, perlin, random, smoothstep, spline, worleyBorder } from './noise';
 
 /**
@@ -13,6 +13,7 @@ import { fbm, lerp, perlin, random, smoothstep, spline, worleyBorder } from './n
  *   - weirdness: folded around 0 into dry river beds, which cut canyons through the rock
  *   - heat: pale or red sand
  */
+const DEG = Math.PI / 180;
 export const CHUNK = 128; // m
 export const CELLS = 64; // per chunk side
 export const CELL = CHUNK / CELLS;
@@ -25,6 +26,9 @@ const EROSION_STEPS = 12;
 const PAD = EROSION_STEPS * 2; // what happens further away cannot reach the chunk: borders match exactly
 const REPOSE = 0.64 * CELL; // sand slides above about 33°
 const LANDMARK_CELL = 520; // m
+const LANDMARK_SHADOW = 130; // m, how far it can fall
+/** Elevations (degrees) where the shadow of a landmark is looked for, the last one is the horizon. */
+const SUN_STOPS = [80, 64, 50, 38, 28, 20, 13, 7, 2];
 const START = { flat: 16, blend: 60 }; // m, level ground at the start
 
 const ALTITUDE = spline([[-0.8, -20], [-0.4, -9], [-0.12, -1], [0.12, 2], [0.28, 15], [0.6, 22], [0.9, 34]]);
@@ -49,7 +53,7 @@ export interface ChunkData {
   heights: Float32Array; // SIDE × SIDE, rows along z
   normals: Float32Array;
   trail: Float32Array;
-  shade: Float32Array; // 1 = in the sun
+  light: Float32Array; // hours when the sun comes over the relief, then goes behind it
   surface: Float32Array; // rock, salt, gravel, heat
   landmark: (LandmarkMesh & Landmark) | null;
 }
@@ -156,14 +160,14 @@ export class World {
     const own = landmarks.find((l) => Math.floor(l.x / CHUNK) === cx && Math.floor(l.z / CHUNK) === cz);
     return {
       cx, cz, heights: out, normals, surface, trail,
-      shade: this.bakeShade(cx, cz, heights, grid, landmarks),
+      light: this.bakeLight(cx, cz, heights, grid, landmarks),
       landmark: own ? { ...own, ...meshLandmark(own) } : null,
     };
   }
 
   private landmarksNear(cx: number, cz: number): Landmark[] {
     const found: Landmark[] = [];
-    const reach = 90; // m, their shadow can fall this far
+    const reach = LANDMARK_SHADOW; // m
     const cells = (c: number) => [Math.floor((c * CHUNK - reach) / LANDMARK_CELL), Math.floor(((c + 1) * CHUNK + reach) / LANDMARK_CELL)];
     const [x0, x1] = cells(cx);
     const [z0, z1] = cells(cz);
@@ -195,11 +199,12 @@ export class World {
     return { y: (low + p.height) / 2, kind: roll < 0.6 ? 'arch' : 'mushroom' };
   }
 
-  /** Sun or shade per vertex: the realtime shadow map only covers the surroundings of the truck. */
-  private bakeShade(cx: number, cz: number, fine: Float32Array, grid: number, landmarks: Landmark[]): Float32Array {
-    const flat = Math.hypot(SUN.x, SUN.z);
-    const [dx, dz, rise] = [SUN.x / flat, SUN.z / flat, SUN.y / flat];
-    const reach = 150; // m: a 60 m cliff reaches about 115 m
+  /**
+   * When the sun reaches each vertex, morning and evening: the realtime shadow map only covers the
+   * surroundings of the truck. The horizon is measured where the sun rises and where it sets.
+   */
+  private bakeLight(cx: number, cz: number, fine: Float32Array, grid: number, landmarks: Landmark[]): Float32Array {
+    const reach = 260; // m
     const coarse = 8;
     const [x0, z0] = [cx * CHUNK - reach - coarse, cz * CHUNK - reach - coarse];
     const n = Math.ceil((CHUNK + 2 * (reach + coarse)) / coarse) + 2;
@@ -214,31 +219,70 @@ export class World {
       const [i, j] = [Math.floor(gx), Math.floor(gz)];
       return lerp(lerp(farAt(i, j), farAt(i + 1, j), gx - i), lerp(farAt(i, j + 1), farAt(i + 1, j + 1), gx - i), gz - j);
     };
-    const casters = landmarks.filter((l) => Math.hypot(l.x - (cx + 0.5) * CHUNK, l.z - (cz + 0.5) * CHUNK) < 190);
+    const casters = landmarks.filter((l) => Math.hypot(l.x - (cx + 0.5) * CHUNK, l.z - (cz + 0.5) * CHUNK) < LANDMARK_SHADOW + 100);
 
-    const shade = new Float32Array(SIDE * SIDE);
+    /** Elevation of the relief (rad) toward the sun as it stands at `hour`. */
+    const horizon = (u: number, v: number, hour: number): number => {
+      const sun = sunDirection(hour);
+      const flat = Math.hypot(sun.x, sun.z);
+      const [dx, dz] = [sun.x / flat, sun.z / flat];
+      const h = fine[(v + PAD) * grid + u + PAD];
+      const [x, z] = [cx * CHUNK + u * CELL, cz * CHUNK + v * CELL];
+      let slope = 0;
+      for (let d = 3; d < reach; d *= 1.16) {
+        let ground: number;
+        if (d < PAD * CELL * 0.95) {
+          const [gx, gz] = [u + PAD + (dx * d) / CELL, v + PAD + (dz * d) / CELL];
+          const [i, j] = [Math.floor(gx), Math.floor(gz)];
+          const k = j * grid + i;
+          ground = lerp(lerp(fine[k], fine[k + 1], gx - i), lerp(fine[k + grid], fine[k + grid + 1], gx - i), gz - j);
+        } else {
+          ground = farHeight(x + dx * d, z + dz * d);
+        }
+        slope = Math.max(slope, (ground - h) / d);
+      }
+      return Math.atan(slope);
+    };
+    const hidden = (x: number, y: number, z: number, hour: number): boolean => {
+      const sun = sunDirection(hour);
+      const flat = Math.hypot(sun.x, sun.z);
+      return casters.some((l) => landmarkShade(l, x, y, z, sun.x / flat, sun.y / flat, sun.z / flat) < 0.5);
+    };
+
+    const light = new Float32Array(SIDE * SIDE * 2);
     for (let v = 0; v < SIDE; v++) {
       for (let u = 0; u < SIDE; u++) {
-        const h = fine[(v + PAD) * grid + u + PAD];
         const [x, z] = [cx * CHUNK + u * CELL, cz * CHUNK + v * CELL];
-        let lit = 1;
-        for (let d = 3; d < reach && lit > 0; d *= 1.14) {
-          let ground: number;
-          if (d < PAD * CELL * 0.95) {
-            const [gx, gz] = [u + PAD + (dx * d) / CELL, v + PAD + (dz * d) / CELL];
-            const [i, j] = [Math.floor(gx), Math.floor(gz)];
-            const k = j * grid + i;
-            ground = lerp(lerp(fine[k], fine[k + 1], gx - i), lerp(fine[k + grid], fine[k + grid + 1], gx - i), gz - j);
-          } else {
-            ground = farHeight(x + dx * d, z + dz * d);
+        const y = fine[(v + PAD) * grid + u + PAD] + 0.2;
+        for (const side of [-1, 1]) {
+          // The sun climbs almost straight up: one look around 12° is enough, a second one corrects high horizons.
+          let edge = horizon(u, v, 12 + side * hoursFromNoon(12 * DEG));
+          if (edge > 22 * DEG) edge = horizon(u, v, 12 + side * hoursFromNoon(edge));
+          let away = hoursFromNoon(edge);
+          if (casters.length) {
+            let seen = 0;
+            for (const stop of SUN_STOPS) {
+              const hours = hoursFromNoon(stop * DEG);
+              if (hours > away) break;
+              if (!hidden(x, y, z, 12 + side * hours)) {
+                seen = hours;
+                continue;
+              }
+              let blocked = hours;
+              for (let n = 0; n < 4; n++) {
+                const middle = (seen + blocked) / 2;
+                if (hidden(x, y, z, 12 + side * middle)) blocked = middle;
+                else seen = middle;
+              }
+              away = seen;
+              break;
+            }
           }
-          lit = Math.min(lit, (h + rise * d - ground) / (0.07 * d) + 0.5); // penumbra widens with distance
+          light[(v * SIDE + u) * 2 + (side + 1) / 2] = 12 + side * away;
         }
-        for (const l of casters) lit = Math.min(lit, landmarkShade(l, x, h + 0.2, z, dx, rise, dz));
-        shade[v * SIDE + u] = Math.max(0, lit);
       }
     }
-    return shade;
+    return light;
   }
 
   /** Move the origin to a good place to begin: sand, level, with several regions close by. */
@@ -307,7 +351,7 @@ function duneProfile(phase: number, lee: number): number {
 function landmarkShade(l: Landmark, x: number, y: number, z: number, dx: number, rise: number, dz: number): number {
   const along = (l.x - x) * dx + (l.z - z) * dz;
   const radius = LANDMARK_RADIUS * l.size;
-  if (along < -radius || along > 90) return 1;
+  if (along < -radius || along > LANDMARK_SHADOW) return 1;
   if (Math.abs((l.x - x) * dz - (l.z - z) * dx) > radius) return 1;
   const len = Math.hypot(1, rise);
   let lit = 1;

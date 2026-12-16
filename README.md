@@ -34,8 +34,11 @@ demande de simuler l'eau sur toute une région, ce qui ne se découpe pas en mor
 - `src/worldgen.worker.ts`, `src/terrain.ts` : calcul en arrière-plan jusqu'à 2 000 m (`VIEW_DISTANCE`), sol simplifié au loin (`DETAIL`), brume qui cache ce qui charge encore, recyclage derrière le camion,
   collisions créées seulement à moins de 100 m.
 - `src/ground.ts` : aspect des sols, ombres précalculées, relief des ornières.
-- `src/sun.ts` : soleil placé par calcul astronomique (latitude, jour, heure ; nord = -Z). Il ne bouge pas : les ombres
-  des dunes sont précalculées.
+- `src/sun.ts` : place du soleil par calcul astronomique (latitude, jour, heure ; nord = -Z).
+- `src/daylight.ts` : l'heure avance (`PACE` : environ 20 min de jour et 5 min de nuit en temps réel) et entraîne le ciel, la
+  lumière, la brume, les reflets, la lune et les phares. Départ à 8 h, ou `?hour=19` dans l'adresse.
+- Ombres du relief : chaque point du sol garde l'heure où le soleil l'atteint et celle où il le quitte (`bakeLight` dans
+  `src/worldgen.ts`). Les ombres tournent ainsi toute la journée sans rien recalculer.
 - `src/tracks.ts` : traces de pneus sur 160 m, visuelles seulement. `src/spray.ts` : projections. `src/sky.ts` : ciel.
 - Effet du sol sur la conduite : `sandDrag*`, `firmGroundDrag`, `sideGrip*`, `climbSlope` et `wallSlope` dans `TUNING`.
 
@@ -71,6 +74,17 @@ aux chocs, en glisse et sur le gravier (pas dans Firefox). L'aide affiche les bo
 - `src/regions.ts` : découpe le désert en régions nommées d'après leur terrain (erg, reg, sebkha, canyon…).
 - L'aide s'affiche au départ, se cache après 9 s de conduite et revient avec `H`.
 - Polices Barlow et Barlow Condensed (licence OFL), servies par le projet.
+
+## Caisse
+
+`src/body-lean.ts` fait pencher la caisse seule sur ses ressorts (roulis, plongée, cabrage), au-dessus de roues qui restent au
+sol. Purement visuel : la physique garde son centre de gravité bas, donc le pick-up ne se retourne pas plus facilement.
+
+## Poussière
+
+`src/dirt.ts` peint la poussière par calcul sur le pick-up, sans texture : bas de caisse, derrière les roues, hayon. Elle monte
+en roulant et surtout en glissant, prend la couleur du sol traversé et ternit la peinture. `R` nettoie. Rythme : `ROLLING` et
+`SLIDING` en tête de fichier.
 
 ## Son
 

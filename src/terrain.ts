@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { CELL, CELLS, CHUNK, type ChunkData, SIDE, World } from './worldgen';
+import { SUN_HOUR } from './ground';
+import { sunlit } from './sun';
 import GeneratorWorker from './worldgen.worker?worker';
 
 /** How far the world is drawn, in meters. */
@@ -154,7 +156,7 @@ export class Terrain {
   /** 1 in the sun, 0 in the shadow of a dune or a cliff. */
   sunlight(x: number, z: number): number {
     const { chunk, k } = this.nearestVertex(x, z);
-    return chunk ? chunk.data.shade[k] : 1;
+    return chunk ? sunlit(chunk.data.light[k * 2], chunk.data.light[k * 2 + 1], SUN_HOUR.value) : 1;
   }
 
   private nearestVertex(x: number, z: number): { chunk: Chunk | undefined; k: number } {
@@ -170,12 +172,12 @@ export class Terrain {
     if (existing) return existing;
 
     const mesh = this.spare.pop() ?? this.newMesh();
-    const { position, normal, shade, surface } = mesh.geometry.attributes as Record<string, THREE.BufferAttribute>;
+    const { position, normal, light, surface } = mesh.geometry.attributes as Record<string, THREE.BufferAttribute>;
     for (let k = 0; k < SIDE * SIDE; k++) position.setY(k, data.heights[k]);
     (normal.array as Float32Array).set(data.normals);
-    (shade.array as Float32Array).set(data.shade);
+    (light.array as Float32Array).set(data.light);
     (surface.array as Float32Array).set(data.surface);
-    position.needsUpdate = normal.needsUpdate = shade.needsUpdate = surface.needsUpdate = true;
+    position.needsUpdate = normal.needsUpdate = light.needsUpdate = surface.needsUpdate = true;
     mesh.geometry.computeBoundingSphere();
     mesh.position.set(data.cx * CHUNK, 0, data.cz * CHUNK);
     this.scene.add(mesh);
@@ -193,7 +195,9 @@ export class Terrain {
       const rock = new Float32Array(count * 4);
       for (let i = 0; i < count; i++) rock.set([1, 0, 0, heat], i * 4);
       geometry.setAttribute('surface', new THREE.BufferAttribute(rock, 4));
-      geometry.setAttribute('shade', new THREE.BufferAttribute(new Float32Array(count).fill(1), 1));
+      const always = new Float32Array(count * 2);
+      for (let i = 0; i < count; i++) always[i * 2 + 1] = 24;
+      geometry.setAttribute('light', new THREE.BufferAttribute(always, 2));
       chunk.landmark = new THREE.Mesh(geometry, this.material);
       chunk.landmark.position.set(x, y, z);
       chunk.landmark.castShadow = chunk.landmark.receiveShadow = true;
@@ -212,7 +216,7 @@ export class Terrain {
     }
     geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
     geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(SIDE * SIDE * 3), 3));
-    geometry.setAttribute('shade', new THREE.BufferAttribute(new Float32Array(SIDE * SIDE), 1));
+    geometry.setAttribute('light', new THREE.BufferAttribute(new Float32Array(SIDE * SIDE * 2), 2));
     geometry.setAttribute('surface', new THREE.BufferAttribute(new Float32Array(SIDE * SIDE * 4), 4));
     const mesh = new THREE.Mesh(geometry, this.material);
     mesh.receiveShadow = true;

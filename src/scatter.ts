@@ -18,7 +18,7 @@ export interface Item {
   tilt: number; // rad
   scale: number;
   tint: number; // brightness
-  shade: number; // 1 = in the sun
+  light: [number, number]; // hours between which the sun reaches it
   /** Bushes: driven over. Trees and branches: knocked away, no longer drawn here. */
   state: 'standing' | 'flat' | 'gone';
 }
@@ -39,7 +39,7 @@ const CAMPS = 0.015; // share of the chunks where somebody left things
 const CLEAR_START = 32; // m
 
 export function scatter(data: ChunkData, terrain: Terrain): Item[] {
-  const { cx, cz, surface, normals, trail, shade, landmark } = data;
+  const { cx, cz, surface, normals, trail, light, landmark } = data;
   const seed = terrain.generator.seed * 1000 + 800;
   const items: Item[] = [];
   for (let n = 0; n < CANDIDATES; n++) {
@@ -72,7 +72,7 @@ export function scatter(data: ChunkData, terrain: Terrain): Item[] {
     const item = (kind: Kind, prop: string, scale: number, tilt: number, sink: number, tint = 0.85 + 0.3 * rnd()): void => {
       items.push({
         kind, prop, scale, x, z, y: terrain.height(x, z) - sink, yaw: rnd() * Math.PI * 2, tilt: (rnd() - 0.5) * 2 * tilt,
-        tint, shade: shade[k], state: 'standing',
+        tint, light: [light[k * 2], light[k * 2 + 1]], state: 'standing',
       });
     };
     if ((roll -= boulder) < 0) {

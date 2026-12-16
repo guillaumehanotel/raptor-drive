@@ -4,7 +4,10 @@ const FADE = 0.06; // s
 const LAMPS = {
   brake: { color: 0xff0500, halo: 0.75, glow: { Feux_red_chrome: 1.1, Feux_red_light: 0.9, Feux_red_glass: 0.12, Feux_stop: 1.6 } },
   reverse: { color: 0xfff2dc, halo: 0.6, glow: { Feux_blanc: 5 } },
+  head: { color: 0xfff0d2, halo: 1.1, glow: { Phare_blanc: 5, Phare_optique: 1.5 } },
 };
+const TAIL = 0.35; // brake lamps at night, when nobody brakes
+const BEAM = { intensity: 75, reach: 160, angle: 0.55, decay: 1 };
 
 interface Lamp {
   lit: boolean;
@@ -13,10 +16,14 @@ interface Lamp {
   bulbs: { material: THREE.MeshStandardMaterial; glow: number }[];
 }
 
-/** The rear lamps of the model, which have their own materials: they only need to glow. */
+/** The lamps of the model, which have their own materials: they only need to glow. At night the headlights light the way. */
 export class Lights {
   readonly brake: Lamp;
   readonly reverse: Lamp;
+  /** 0 = day, 1 = night: the headlights come on at dusk. */
+  night = 0;
+  private readonly head: Lamp;
+  private readonly beam = new THREE.SpotLight(LAMPS.head.color, 0, BEAM.reach, BEAM.angle, 0.8, BEAM.decay);
 
   constructor(model: THREE.Object3D) {
     const materials = new Set<THREE.MeshStandardMaterial>();
@@ -24,7 +31,7 @@ export class Lights {
       if (o instanceof THREE.Mesh) materials.add(o.material);
     });
     const texture = haloTexture();
-    const lamp = (color: number, size: number, glow: Record<string, number>): Lamp => {
+    const lamp = (color: number, size: number, glow: Record<string, number>, front = false): Lamp => {
       const bulbs = [...materials].filter((m) => m.name in glow).map((material) => ({ material, glow: glow[material.name] }));
       for (const { material } of bulbs) {
         material.emissive.setHex(color);
@@ -32,7 +39,7 @@ export class Lights {
       }
       // A soft halo, without which a small lamp is lost in full daylight.
       const halo = new THREE.SpriteMaterial({ map: texture, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 });
-      for (const at of haloPlaces(model, Object.keys(glow)[0])) {
+      for (const at of haloPlaces(model, Object.keys(glow)[0], front)) {
         const sprite = new THREE.Sprite(halo);
         sprite.position.copy(at);
         sprite.scale.setScalar(size);
@@ -42,19 +49,27 @@ export class Lights {
     };
     this.brake = lamp(LAMPS.brake.color, LAMPS.brake.halo, LAMPS.brake.glow);
     this.reverse = lamp(LAMPS.reverse.color, LAMPS.reverse.halo, LAMPS.reverse.glow);
+    this.head = lamp(LAMPS.head.color, LAMPS.head.halo, LAMPS.head.glow, true);
+    // Always in the scene, even by day: adding a light would recompile every material.
+    this.beam.position.set(0, 1.1, 3);
+    this.beam.target.position.set(0, 0.3, 22);
+    model.add(this.beam, this.beam.target);
   }
 
   update(dt: number): void {
-    for (const lamp of [this.brake, this.reverse]) {
+    this.head.lit = this.night > 0.15;
+    for (const lamp of [this.brake, this.reverse, this.head]) {
       lamp.level = THREE.MathUtils.clamp(lamp.level + (lamp.lit ? dt : -dt) / FADE, 0, 1);
-      lamp.halo.opacity = 0.55 * lamp.level;
-      for (const { material, glow } of lamp.bulbs) material.emissiveIntensity = glow * lamp.level;
+      const level = lamp === this.brake ? Math.max(lamp.level, TAIL * this.head.level) : lamp.level;
+      lamp.halo.opacity = 0.55 * level;
+      for (const { material, glow } of lamp.bulbs) material.emissiveIntensity = glow * level;
     }
+    this.beam.intensity = BEAM.intensity * this.head.level;
   }
 }
 
-/** Just behind the left and right lamps made of this material. */
-function haloPlaces(model: THREE.Object3D, name: string): THREE.Vector3[] {
+/** Just outside the left and right lamps made of this material. */
+function haloPlaces(model: THREE.Object3D, name: string, front: boolean): THREE.Vector3[] {
   model.updateMatrixWorld(true);
   const box = new THREE.Box3();
   const right = new THREE.Box3();
@@ -67,7 +82,7 @@ function haloPlaces(model: THREE.Object3D, name: string): THREE.Vector3[] {
       (p.x > 0 ? box : right).expandByPoint(p);
     }
   });
-  return [box, right].map((b) => b.getCenter(new THREE.Vector3()).setZ(b.min.z - 0.06));
+  return [box, right].map((b) => b.getCenter(new THREE.Vector3()).setZ(front ? b.max.z + 0.06 : b.min.z - 0.06));
 }
 
 function haloTexture(): THREE.Texture {
