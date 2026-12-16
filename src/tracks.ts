@@ -82,6 +82,12 @@ export class Tracks {
     this.last[wheel] = { x: mark.x, z: mark.z, along };
   }
 
+  /** The next drawing starts from a blank ground. */
+  clear(): void {
+    this.tile = null;
+    this.last.fill(null);
+  }
+
   render(renderer: THREE.WebGLRenderer, x: number, z: number): void {
     this.center.set(x, z);
     const first = this.tile === null;

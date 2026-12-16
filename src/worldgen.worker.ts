@@ -13,5 +13,5 @@ scope.onmessage = ({ data: { seed, cx, cz } }) => {
   const chunk = world.generate(cx, cz);
   const arrays = [chunk.heights, chunk.normals, chunk.light, chunk.surface, chunk.trail];
   if (chunk.landmark) arrays.push(chunk.landmark.position, chunk.landmark.normal);
-  scope.postMessage(chunk, arrays.map((a) => a.buffer as ArrayBuffer));
+  scope.postMessage({ seed, chunk }, arrays.map((a) => a.buffer as ArrayBuffer));
 };

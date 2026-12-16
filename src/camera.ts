@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Head } from './head';
 
 const DEFAULTS = { yaw: Math.PI, pitch: 0.21, distance: 9.2 };
 const DEFAULT_PAN = new THREE.Vector3(0, 1.5, 1);
@@ -7,7 +8,8 @@ const FOLLOW_RATE = 5; // 1/s, how fast the view catches up with the truck headi
 const FOV = { still: 60, fast: 80, speed: 60 }; // degrees, widest at that speed (m/s)
 const GLANCE = { yaw: 2.4, pitch: 0.6 }; // rad at full stick
 /** The driver: eye in the axes of the truck, and a head that turns by itself toward where a slide goes. */
-const SEAT = { eye: new THREE.Vector3(0.47, 1.65, 0.06), pitch: -0.09, fov: 68, fast: 80, maxYaw: 2.5 };
+// A little higher and further forward than a real driver, as racing games do: the desert comes first, the cabin frames it.
+const SEAT = { eye: new THREE.Vector3(0.42, 1.71, 0.27), pitch: -0.07, fov: 60, fast: 67, maxYaw: 2.5 };
 const NEAR = { outside: 0.2, inside: 0.08 }; // m
 const STORAGE_KEY = 'raptor-drive:inside';
 const UP = new THREE.Vector3(0, 1, 0);
@@ -86,14 +88,14 @@ export class FollowCamera {
   }
 
   /** From the driver's seat: the view is bolted to the cabin, so every lean and landing is felt. */
-  ride(cabin: THREE.Object3D, towardTravel: number, speed: number, dt: number): void {
+  ride(cabin: THREE.Object3D, head: Head, towardTravel: number, speed: number, dt: number): void {
     const rush = THREE.MathUtils.smoothstep(Math.abs(speed), 12, FOV.speed);
     this.lens(SEAT.fov + (SEAT.fast - SEAT.fov) * rush, NEAR.inside, 1);
     this.drift += (towardTravel - this.drift) * (1 - Math.exp(-4 * dt));
     const yaw = THREE.MathUtils.clamp(this.head.yaw - this.glance.x * GLANCE.yaw + this.drift, -SEAT.maxYaw, SEAT.maxYaw);
-    const pitch = THREE.MathUtils.clamp(SEAT.pitch + this.head.pitch - this.glance.y * GLANCE.pitch, -1.1, 0.9);
+    const pitch = THREE.MathUtils.clamp(SEAT.pitch + this.head.pitch + head.nod - this.glance.y * GLANCE.pitch, -1.1, 0.9);
     cabin.updateWorldMatrix(true, false);
-    this.camera.position.copy(SEAT.eye).applyMatrix4(cabin.matrixWorld);
+    this.camera.position.copy(SEAT.eye).add(head.offset).applyMatrix4(cabin.matrixWorld);
     // Cameras look along -Z, the truck along +Z.
     cabin.getWorldQuaternion(this.camera.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw + Math.PI, 0, 'YXZ')));
     this.heading = null; // back outside, start right behind the truck

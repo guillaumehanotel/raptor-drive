@@ -3,4 +3,4 @@ dist/
 assets/*.blend1
 
 # Commercial recordings, kept on this machine only
-radio/
+/radio/

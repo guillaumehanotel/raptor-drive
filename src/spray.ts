@@ -127,14 +127,19 @@ export class Spray {
     this.weight[i] = 0;
   }
 
+  /** Before each drawing with another camera. */
+  aim(camera: THREE.PerspectiveCamera, pixelHeight: number): void {
+    camera.updateWorldMatrix(true, false);
+    this.uniforms.uViewToTruck.value.multiplyMatrices(this.toTruck, camera.matrixWorld);
+    this.uniforms.uScale.value = pixelHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+  }
+
   /** `truck` is solid: the sand goes around it or under it. */
   update(dt: number, camera: THREE.PerspectiveCamera, pixelHeight: number, truck: THREE.Object3D): void {
     truck.updateWorldMatrix(true, false);
-    camera.updateWorldMatrix(true, false);
     this.toTruck.copy(truck.matrixWorld).invert();
-    this.uniforms.uViewToTruck.value.multiplyMatrices(this.toTruck, camera.matrixWorld);
     this.uniforms.uFogRange.value.set(this.fog.near, this.fog.far);
-    this.uniforms.uScale.value = pixelHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    this.aim(camera, pixelHeight);
     for (let i = 0; i < MAX; i++) {
       if (this.age[i] >= this.life[i]) {
         this.look.setXY(i, 0, 0);

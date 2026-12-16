@@ -77,6 +77,7 @@ const TUNING = {
   landingSlide: 0.5,          // grip given up on touchdown, so a crooked landing slides instead of flipping
 };
 
+const MAX_FELT = 60; // m/s²
 const UP = new THREE.Vector3(0, 1, 0);
 const AXLE = new THREE.Vector3(1, 0, 0);
 const LEAN_CENTER = new THREE.Vector3(0, 0.6, 0); // the body swings around this point, at sill height
@@ -175,6 +176,8 @@ export class Vehicle {
   /** The body without its wheels, leaning on its springs. */
   readonly shell = new THREE.Group();
   readonly lean = new BodyLean();
+  /** Acceleration in the axes of the truck, m/s², smoothed over a few steps: what the driver feels. */
+  readonly felt = new THREE.Vector3();
   private readonly lastVelocity = new THREE.Vector3();
   private readonly wheels: THREE.Object3D[] = [];
   /** They follow the hub and the steering, but do not spin with the rim. */
@@ -361,6 +364,7 @@ export class Vehicle {
     const { x, y, z } = this.chassis.linvel();
     const felt = new THREE.Vector3(x, y, z).sub(this.lastVelocity).divideScalar(dt).applyQuaternion(this.rotation().invert());
     this.lastVelocity.set(x, y, z);
+    this.felt.lerp(felt.clone().clampLength(0, MAX_FELT), 0.25);
     if (this.airborne) this.lean.update(0, 0, dt);
     else this.lean.update(felt.x, felt.z, dt);
   }
@@ -640,17 +644,27 @@ export class Vehicle {
   }
 
   reset(): void {
-    const t = this.chassis.translation();
+    const { x, z } = this.chassis.translation();
+    this.place(x, z, 0);
+  }
+
+  /** At the start of another desert, still rolling. */
+  arrive(): void {
+    this.place(0, 0, this.speed);
+  }
+
+  private place(x: number, z: number, speed: number): void {
     // Keep the heading, drop the roll and pitch, lift it back on its wheels.
     const q = new THREE.Quaternion().setFromAxisAngle(UP, this.motion().heading);
-    const pos = this.nearestSafeSpot(t.x, t.z);
+    const pos = this.nearestSafeSpot(x, z);
     this.chassis.setTranslation(pos, true);
     this.chassis.setRotation(q, true);
-    this.chassis.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    const velocity = new THREE.Vector3(0, 0, speed).applyQuaternion(q);
+    this.chassis.setLinvel(velocity, true);
     this.chassis.setAngvel({ x: 0, y: 0, z: 0 }, true);
     this.steer = this.steerShare = this.driftSide = this.slide = this.slip = this.airTime = 0;
     this.lean.reset();
-    this.lastVelocity.set(0, 0, 0);
+    this.lastVelocity.copy(velocity);
     // Teleport: nothing to interpolate from.
     this.write(this.previous);
     this.write(this.current);

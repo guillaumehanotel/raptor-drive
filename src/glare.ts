@@ -34,6 +34,11 @@ export class Glare {
     scene.add(this.sprites);
   }
 
+  /** Placed for the eye of the player: the mirrors do without. */
+  set hidden(hidden: boolean) {
+    this.sprites.visible = !hidden && this.level > 0.005;
+  }
+
   update(camera: THREE.PerspectiveCamera, truck: THREE.Object3D, inside: boolean, dt: number): void {
     const low = SKY.uLow.value;
     const wanted = low > 0 && SUN.y > -0.03 ? low * this.visible(camera.position, truck, inside) : 0;

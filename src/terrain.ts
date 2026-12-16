@@ -39,7 +39,7 @@ export interface Surface {
  * behind are recycled. Rendering and physics share the same height grid.
  */
 export class Terrain {
-  readonly generator: World;
+  generator: World;
   /** Something solid stands here. Set by the props. */
   blocked: (x: number, z: number) => boolean = () => false;
   /** Everything closer than this is loaded. */
@@ -51,6 +51,7 @@ export class Terrain {
   private readonly spare: THREE.Mesh[] = [];
   private readonly indices = DETAIL.map(({ stride }) => gridIndex(stride));
   private complete: (() => void) | null = null;
+  private wanted = START_DISTANCE;
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -62,8 +63,8 @@ export class Terrain {
     const count = THREE.MathUtils.clamp((navigator.hardwareConcurrency || 4) - 2, 1, 6);
     for (let i = 0; i < count; i++) {
       const worker = new GeneratorWorker();
-      worker.onmessage = ({ data }: MessageEvent<ChunkData>) => {
-        this.arrived.push(data);
+      worker.onmessage = ({ data }: MessageEvent<{ seed: number; chunk: ChunkData }>) => {
+        if (data.seed === this.generator.seed) this.arrived.push(data.chunk); // else asked for the desert left behind
         this.idle.push(worker);
       };
       worker.onerror = (e) => console.error('Terrain worker failed', e.message);
@@ -72,7 +73,8 @@ export class Terrain {
   }
 
   /** Resolves once the surroundings are there. Needs `follow` to be called meanwhile. */
-  ready(): Promise<void> {
+  ready(distance = START_DISTANCE): Promise<void> {
+    this.wanted = distance;
     return new Promise((resolve) => { this.complete = resolve; });
   }
 
@@ -105,7 +107,7 @@ export class Terrain {
     // Closest first.
     missing.sort((a, b) => a.d - b.d);
     this.loadedDistance = Math.min(missing[0]?.d ?? Infinity, VIEW_DISTANCE);
-    if (this.complete && this.loadedDistance >= START_DISTANCE) {
+    if (this.complete && this.loadedDistance >= this.wanted) {
       this.complete();
       this.complete = null;
     }
@@ -116,6 +118,15 @@ export class Terrain {
       this.pending.add(key);
       this.idle.pop()!.postMessage({ seed: this.generator.seed, cx, cz });
     }
+  }
+
+  /** Another desert: forgets everything about this one. */
+  change(seed: number): void {
+    for (const [key, chunk] of this.chunks) this.remove(key, chunk);
+    this.pending.clear();
+    this.arrived.length = 0;
+    this.loadedDistance = 0;
+    this.generator = new World(seed);
   }
 
   *loadedChunks(): Iterable<ChunkData> {

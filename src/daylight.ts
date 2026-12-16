@@ -95,6 +95,13 @@ export class Daylight {
     this.light.position.copy(p).add(this.offset);
   }
 
+  /** Hurries toward another hour, the shortest way around the clock. `share` of what is left, 1 = there. */
+  hurry(hour: number, share: number): void {
+    const left = ((((hour - this.hour) % 24) + 36) % 24) - 12;
+    this.hour = (this.hour + left * share + 24) % 24;
+    this.turn();
+  }
+
   private turn(): void {
     this.drawnHour = this.hour;
     sunDirection(this.hour, SUN);

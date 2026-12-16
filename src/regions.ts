@@ -28,9 +28,18 @@ export class Regions {
   private readonly known = new Map<string, Region>();
   private current: Region | null = null;
 
-  constructor(private readonly world: World) {}
+  private world: World;
+
+  constructor(private readonly terrain: { readonly generator: World }) {
+    this.world = terrain.generator;
+  }
 
   at(x: number, z: number): string {
+    if (this.world !== this.terrain.generator) {
+      this.world = this.terrain.generator;
+      this.known.clear();
+      this.current = null;
+    }
     const [cx, cz] = [Math.floor(x / CELL), Math.floor(z / CELL)];
     let best: Region | null = null;
     let nearest = Infinity;

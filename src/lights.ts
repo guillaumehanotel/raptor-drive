@@ -6,7 +6,7 @@ const LAMPS = {
   reverse: { color: 0xfff2dc, halo: 0.6, glow: { Feux_blanc: 5 } },
   head: { color: 0xfff0d2, halo: 1.1, glow: { Phare_blanc: 5, Phare_optique: 1.5 } },
 };
-const GAUGES = { materials: ['Interieur_speed', 'Interieur_consol'], day: 0.25, night: 0.6 };
+const GAUGES = { materials: ['Interieur_speed', 'Interieur_consol'], day: 0.85, night: 0.6 };
 const TAIL = 0.35; // brake lamps at night, when nobody brakes
 const BEAM = { intensity: 75, reach: 160, angle: 0.55, decay: 1 };
 

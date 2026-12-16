@@ -19,8 +19,7 @@ export interface HudState extends OffroadState {
   heading: number; // rad, where the truck points
   speed: number; // m/s, negative in reverse
   rpm: number;
-  gear: number;
-  reversing: boolean;
+  gear: string;
   upright: number; // 1 = on its wheels, -1 = on its roof
   drifting: boolean;
   slip: number; // rad, nose on the left of the path when positive
@@ -63,10 +62,16 @@ export class Hud {
 
   constructor(private readonly terrain: Terrain) {
     this.minimap = new Minimap($<HTMLCanvasElement>('minimap'), $('scale'), terrain);
-    this.regions = new Regions(terrain.generator);
+    this.regions = new Regions(terrain);
     $('help-button').addEventListener('click', () => this.toggleHelp());
     window.addEventListener('pointermove', () => { this.quiet = 0; });
     window.addEventListener('keydown', (e) => { if (e.code === 'Tab') this.quiet = 0; });
+  }
+
+  /** Another desert: its name is announced again. */
+  arrive(): void {
+    this.discovered.clear();
+    this.region = '';
   }
 
   toggleHelp(): void {
@@ -77,7 +82,7 @@ export class Hud {
   }
 
   update(s: HudState, dt: number): void {
-    this.speedometer.update(s.speed, s.rpm, s.reversing ? 'R' : String(s.gear));
+    this.speedometer.update(s.speed, s.rpm, s.gear);
     this.offroad.update(s, dt);
     this.navigation(s, dt);
     this.tricks(s, dt);

@@ -55,6 +55,7 @@ export class Props {
   private readonly boulders = new Map<Item, RAPIER.Collider>();
   private readonly junk = new Map<ChunkData, Loose[]>();
   private readonly fallen: Loose[] = [];
+  private start: Loose[] = [];
   private readonly shadows: THREE.InstancedMesh;
   private readonly shadowAlpha: THREE.InstancedBufferAttribute;
   private close: Item[] = [];
@@ -63,7 +64,7 @@ export class Props {
   private lastHour = Infinity;
 
   static async load(scene: THREE.Scene, world: RAPIER.World, terrain: Terrain, debris: Debris): Promise<Props> {
-    const { scene: models } = await new GLTFLoader().loadAsync('/models/props.glb');
+    const { scene: models } = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/props.glb`);
     return new Props(scene, world, terrain, debris, models);
   }
 
@@ -110,6 +111,18 @@ export class Props {
     scene.add(this.shadows);
 
     terrain.blocked = (x, z) => this.close.some((o) => o.kind === 'boulder' && Math.hypot(o.x - x, o.z - z) < this.width(o) / 2 + 3.2);
+    this.buildStart();
+  }
+
+  /** Another desert is loaded: nothing is left of the last one. */
+  reset(): void {
+    for (const loose of [...this.start, ...this.fallen, ...Array.from(this.junk.values()).flat()]) this.debris.remove(loose);
+    this.start = [];
+    this.fallen.length = 0;
+    this.junk.clear();
+    this.solidify(new Set());
+    this.close = [];
+    this.last.set(Infinity, Infinity);
     this.buildStart();
   }
 
@@ -301,7 +314,7 @@ export class Props {
     const length = this.models.get('crate')!.size.z * JUNK_SCALE.crate + 0.06;
     for (let level = 0; level < 4; level++) {
       for (let i = 0; i < 4 - level; i++) {
-        this.drop({ prop: 'crate', x: -14 + (i + level / 2) * length, z: 13, yaw: Math.PI / 2, level, lying: false });
+        this.start.push(this.drop({ prop: 'crate', x: -14 + (i + level / 2) * length, z: 13, yaw: Math.PI / 2, level, lying: false }));
       }
     }
   }

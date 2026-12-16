@@ -37,6 +37,7 @@ async function serveRadio(req, res, next) {
 }
 
 export default defineConfig({
+  base: './', // GitHub Pages serves the game from a subfolder
   server: { watch: { ignored: ['**/radio/source/**'] } },
   plugins: [{
     name: 'radio',

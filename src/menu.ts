@@ -7,15 +7,9 @@ import type { Regions } from './regions';
 const SOFT = 0.45; // share of the radio volume while nothing happens
 const DEPARTURE = { time: 3, arrival: 2.1 }; // s: the camera travels, the HUD and the pedals come a little earlier
 const PLACE_REFRESH = 0.5; // s
-const SKIP_KEY = 'raptor-drive:keep-driving';
 
 const $ = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!;
 type Panel = 'entries' | 'settings' | 'credits';
-
-/** Changing desert while driving goes straight back to driving. */
-export function keepDriving(): void {
-  sessionStorage.setItem(SKIP_KEY, '1');
-}
 
 /** The title screen, laid over the running game. */
 export class Menu {
@@ -68,15 +62,6 @@ export class Menu {
 
   /** The desert is loaded. */
   open(): void {
-    if (sessionStorage.getItem(SKIP_KEY)) {
-      sessionStorage.removeItem(SKIP_KEY);
-      this.leaving = DEPARTURE.time;
-      $('menu').hidden = true;
-      this.onLeave();
-      this.arrive();
-      this.progress = 1;
-      return;
-    }
     this.player?.setSoftness(SOFT);
     $('loading-text').hidden = true;
     this.show('entries');

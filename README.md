@@ -8,6 +8,8 @@ npm install
 npm run dev      # http://localhost:5173
 ```
 
+En ligne : https://guillaumehanotel.github.io/raptor-drive/. Chaque push sur `main` republie le jeu (`.github/workflows/pages.yml`).
+
 Commandes : Z/↑ accélérer · S/↓ freiner puis reculer · Q/D ou ←/→ tourner · Espace frein à main · R remettre sur ses roues.
 
 Caméra (comme dans Blender) : clic molette orbiter · Maj + clic molette déplacer · molette zoomer · C recentrer · V (ou B à la manette) vue conducteur.
@@ -15,7 +17,8 @@ Caméra (comme dans Blender) : clic molette orbiter · Maj + clic molette dépla
 ## Désert
 
 Monde infini généré par morceaux de 128 m, à partir d'une graine (`?seed=42` dans l'adresse). Recharger garde le même
-désert, `N` en tire un nouveau.
+désert, `N` en tire un nouveau sans recharger la page : une tempête de sable cache la vue (`src/sandstorm.ts`), le terrain et
+l'heure changent derrière, et le pick-up ressort à la même vitesse dans un autre désert.
 
 `src/worldgen.ts` suit la méthode de Minecraft 1.18 :
 
@@ -77,7 +80,7 @@ aux chocs, en glisse et sur le gravier (pas dans Firefox). L'aide affiche les bo
 - `src/menu.ts` et `src/menu-camera.ts` : menu d'accueil posé sur le vrai désert. La caméra tourne lentement autour du
   Raptor garé (angle de départ au hasard), puis « Jouer » démarre le moteur et l'emmène sans coupure jusqu'à la vue de
   conduite (par la portière en vue conducteur). Les commandes sont rendues à 2,1 s, la caméra arrive à 3 s.
-  « Paramètres » règle les volumes et la vue. « Autre désert » en roulant ne repasse pas par le menu.
+  « Paramètres » règle les volumes et la vue.
 - `src/regions.ts` : découpe le désert en régions nommées d'après leur terrain (erg, reg, sebkha, canyon…).
 - L'aide s'affiche au départ, se cache après 9 s de conduite et revient avec `H`.
 - Polices Barlow et Barlow Condensed (licence OFL), servies par le projet.
@@ -91,6 +94,15 @@ sol. Purement visuel : la physique garde son centre de gravité bas, donc le pic
 vitesse de chute au contact du sol (`LANDING` dans `body-lean.ts`, `FALL` dans `audio/ears.ts`) et des roues qui touchent en premier.
 
 Le volant est détaché du modèle au chargement et tourne avec la direction. L'œil du conducteur est `SEAT` dans `src/camera.ts`.
+
+## Habitacle
+
+- `src/cabin.ts` : compte-tours, vitesse et rapport sur les cadrans, station, morceau et heure sur l'écran central (dessinés sur les
+  textures du modèle).
+- `src/mirrors.ts` : les trois rétroviseurs filment l'arrière en basse définition, un seul redessiné par image. Orientation : `VIEWS`.
+- `src/head.ts` : la tête du conducteur retarde sur le siège, plonge aux réceptions et tremble avec le sol. Coupé si le système
+  demande moins d'animations.
+- Dans cette vue, le HUD ne garde que la boussole, la carte et la vitesse en petit (règles `.cockpit` de `src/style.css`).
 
 ## Poussière
 
@@ -125,6 +137,16 @@ stick droit choisit, la molette ou la croix ↑ ↓ règle le volume, la radio s
 
 ```bash
 rsync -a rasp:Workspaces/raspberry/selfhosted/data/gta6/ radio/source/ && node tools/build-radio.mjs
+```
+
+En ligne, le jeu ne peut pas embarquer les morceaux : il les lit sur le Pi, à `https://radio.guiguihub.ovh/`
+(`VITE_RADIO_URL` dans `.env.production` ; en local, rien ne change). Le conteneur `gta6-radio` du Pi sert
+`stations.json` et `source/<station>/…` en lecture seule, avec CORS ouvert à `https://guillaumehanotel.github.io` seulement
+(à changer dans `selfhosted/media/gta6-radio/conf/default.conf` si le jeu est publié ailleurs). Après un
+`build-radio.mjs`, recopier la liste :
+
+```bash
+rsync -a radio/stations.json rasp:Workspaces/raspberry/selfhosted/data/gta6-radio/
 ```
 
 Un sous-dossier de `radio/source/` = une station, un fichier `01 - Artiste - Titre.mp3` = un morceau, `cover.jpg` = son logo. Le script mesure la
