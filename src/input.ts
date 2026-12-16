@@ -8,7 +8,7 @@ export interface DriveInput {
   handbrake: boolean;
 }
 
-export type Command = 'reset' | 'recenter' | 'view' | 'newWorld' | 'mute' | 'help';
+export type Command = 'reset' | 'recenter' | 'view' | 'newWorld' | 'help';
 
 // Read by physical key position (e.code) so ZQSD on AZERTY and WASD on QWERTY both work.
 const DRIVE_KEYS = {
@@ -18,7 +18,7 @@ const DRIVE_KEYS = {
   right: ['KeyD', 'ArrowRight'],
   handbrake: ['Space'],
 };
-const COMMAND_KEYS: Record<string, Command> = { KeyR: 'reset', KeyC: 'recenter', KeyV: 'view', KeyN: 'newWorld', KeyM: 'mute', KeyH: 'help' };
+const COMMAND_KEYS: Record<string, Command> = { KeyR: 'reset', KeyC: 'recenter', KeyV: 'view', KeyN: 'newWorld', KeyH: 'help' };
 const RADIO_KEY = 'KeyE';
 const held = new Set(Object.values(DRIVE_KEYS).flat()).add(RADIO_KEY);
 
@@ -29,17 +29,21 @@ export class Controls {
   /** The radio button is down. */
   radio = false;
   private radioTapped = false; // since the last poll: a quick press may start and end between two frames
+  /** The menu is open: it has the keys and the buttons. */
+  enabled = false;
   private readonly down = new Set<string>();
   private usingPad = false;
 
   constructor(private readonly commands: Record<Command, () => void>, private readonly onDevice: (pad: boolean) => void) {
     window.addEventListener('keydown', (e) => {
       this.use(false);
+      const command = COMMAND_KEYS[e.code];
+      if (!this.enabled && command !== 'newWorld') return;
       if (held.has(e.code)) {
         this.down.add(e.code);
         if (e.code === RADIO_KEY && !e.repeat) this.radioTapped = true;
         e.preventDefault();
-      } else if (!e.repeat && COMMAND_KEYS[e.code]) this.commands[COMMAND_KEYS[e.code]]();
+      } else if (!e.repeat && command) this.commands[command]();
     });
     window.addEventListener('keyup', (e) => this.down.delete(e.code));
     window.addEventListener('blur', () => this.down.clear());
@@ -50,6 +54,10 @@ export class Controls {
     const { pad, drive } = this;
     const pressed = pad.poll();
     if (pad.active) this.use(true);
+    if (!this.enabled) {
+      Object.assign(drive, { throttle: 0, reverse: 0, steer: 0, handbrake: true });
+      return;
+    }
     for (const command of pressed) this.commands[command]();
 
     const key = (name: keyof typeof DRIVE_KEYS) => (DRIVE_KEYS[name].some((code) => this.down.has(code)) ? 1 : 0);

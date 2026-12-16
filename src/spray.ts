@@ -23,6 +23,8 @@ export class Spray {
   private readonly age = new Float32Array(MAX).fill(1);
   private readonly life = new Float32Array(MAX).fill(1);
   private readonly size = new Float32Array(MAX);
+  private readonly opacity = new Float32Array(MAX);
+  private readonly weight = new Float32Array(MAX); // 1 = falls like sand, 0 = floats
   private readonly uniforms: Record<string, THREE.IUniform>;
   private readonly toTruck = new THREE.Matrix4();
   private readonly local = new THREE.Vector3();
@@ -102,7 +104,27 @@ export class Spray {
       this.age[i] = 0;
       this.life[i] = 0.5 + Math.random() * 0.9;
       this.size[i] = 0.25 + Math.random() * 0.45;
+      this.opacity[i] = 0.5;
+      this.weight[i] = 1;
     }
+  }
+
+  clear(): void {
+    this.age.set(this.life);
+  }
+
+  /** A wide, faint veil carried by the wind, close to the ground. */
+  drift(at: THREE.Vector3, velocity: THREE.Vector3, color: THREE.Color): void {
+    const i = this.next;
+    this.next = (this.next + 1) % MAX;
+    this.position.setXYZ(i, at.x, at.y + 0.3 + 0.4 * Math.random(), at.z);
+    this.velocity.set([velocity.x, velocity.y, velocity.z], i * 3);
+    this.color.setXYZ(i, color.r, color.g, color.b);
+    this.age[i] = 0;
+    this.life[i] = 2 + Math.random() * 2;
+    this.size[i] = 0.7 + Math.random() * 0.8;
+    this.opacity[i] = 0.1;
+    this.weight[i] = 0;
   }
 
   /** `truck` is solid: the sand goes around it or under it. */
@@ -113,7 +135,6 @@ export class Spray {
     this.uniforms.uViewToTruck.value.multiplyMatrices(this.toTruck, camera.matrixWorld);
     this.uniforms.uFogRange.value.set(this.fog.near, this.fog.far);
     this.uniforms.uScale.value = pixelHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-    const drag = Math.exp(-1.8 * dt);
     for (let i = 0; i < MAX; i++) {
       if (this.age[i] >= this.life[i]) {
         this.look.setXY(i, 0, 0);
@@ -121,8 +142,9 @@ export class Spray {
       }
       this.age[i] += dt;
       const k = i * 3;
+      const drag = Math.exp(-1.8 * this.weight[i] * dt);
       this.velocity[k] *= drag;
-      this.velocity[k + 1] = this.velocity[k + 1] * drag - GRAVITY * dt;
+      this.velocity[k + 1] = this.velocity[k + 1] * drag - GRAVITY * this.weight[i] * dt;
       this.velocity[k + 2] *= drag;
       this.position.setXYZ(
         i,
@@ -137,7 +159,7 @@ export class Spray {
         continue;
       }
       const t = Math.min(this.age[i] / this.life[i], 1);
-      this.look.setXY(i, this.size[i] * (1 + 3 * t), 0.5 * (1 - t) ** 1.5);
+      this.look.setXY(i, this.size[i] * (1 + 3 * t), this.opacity[i] * (1 - t) ** 1.5 * (this.weight[i] || Math.min(1, 5 * t)));
     }
     this.position.needsUpdate = this.color.needsUpdate = this.look.needsUpdate = true;
   }

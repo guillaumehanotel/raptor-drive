@@ -45,6 +45,11 @@ export class BodyLean {
     this.rollRate -= LANDING.tip * speed * left;
   }
 
+  /** The engine starts: it rocks the body on its mounts. */
+  shudder(): void {
+    this.rollRate += 0.16;
+  }
+
   reset(): void {
     this.heave = this.travel = this.heaveRate = this.roll = this.pitch = this.rollRate = this.pitchRate = 0;
   }

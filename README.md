@@ -35,11 +35,14 @@ demande de simuler l'eau sur toute une région, ce qui ne se découpe pas en mor
   collisions créées seulement à moins de 100 m.
 - `src/ground.ts` : aspect des sols, ombres précalculées, relief des ornières.
 - `src/sun.ts` : place du soleil par calcul astronomique (latitude, jour, heure ; nord = -Z).
-- `src/daylight.ts` : l'heure avance (`PACE` : environ 20 min de jour et 5 min de nuit en temps réel) et entraîne le ciel, la
+- `src/daylight.ts` : l'heure avance (`PACE` : environ 29 min pour un jour complet, ralenti autour du lever et du coucher : `GOLDEN`) et entraîne le ciel, la
   lumière, la brume, les reflets, la lune et les phares. Départ à une heure au hasard, ou `?hour=19` dans l'adresse.
 - Ombres du relief : chaque point du sol garde l'heure où le soleil l'atteint et celle où il le quitte (`bakeLight` dans
   `src/worldgen.ts`). Les ombres tournent ainsi toute la journée sans rien recalculer.
-- `src/tracks.ts` : traces de pneus sur 160 m, visuelles seulement. `src/spray.ts` : projections. `src/sky.ts` : ciel.
+- `src/tracks.ts` : traces de pneus sur 160 m, visuelles seulement. `src/spray.ts` : projections. `src/sky.ts` : ciel
+  dont les couleurs dépendent du côté du soleil (palettes par hauteur du soleil : `MOODS` dans `daylight.ts`), nuages
+  d'altitude, et brume de la même couleur que le ciel derrière elle (`linkSky` sur chaque matière du décor).
+  `src/glare.ts` : éblouissement du soleil bas, coupé par le relief et le camion.
 - Effet du sol sur la conduite : `sandDrag*`, `firmGroundDrag`, `sideGrip*`, `climbSlope` et `wallSlope` dans `TUNING`.
 
 ## Décor
@@ -71,6 +74,10 @@ aux chocs, en glisse et sur le gravier (pas dans Firefox). L'aide affiche les bo
 - `src/offroad.ts` : silhouettes qui penchent avec le pick-up, roues au sol, adhérence ; visible en pente, en glisse, en l'air
   ou quand le sol change (seuils en tête de fichier).
 - `src/minimap.ts` : carte topographique orientée vers l'avant, qui montre plus loin quand on va vite, une courbe tous les 7 m, lits de rivière en clair.
+- `src/menu.ts` et `src/menu-camera.ts` : menu d'accueil posé sur le vrai désert. La caméra tourne lentement autour du
+  Raptor garé (angle de départ au hasard), puis « Jouer » démarre le moteur et l'emmène sans coupure jusqu'à la vue de
+  conduite (par la portière en vue conducteur). Les commandes sont rendues à 2,1 s, la caméra arrive à 3 s.
+  « Paramètres » règle les volumes et la vue. « Autre désert » en roulant ne repasse pas par le menu.
 - `src/regions.ts` : découpe le désert en régions nommées d'après leur terrain (erg, reg, sebkha, canyon…).
 - L'aide s'affiche au départ, se cache après 9 s de conduite et revient avec `H`.
 - Polices Barlow et Barlow Condensed (licence OFL), servies par le projet.
@@ -93,7 +100,7 @@ en roulant et surtout en glissant, prend la couleur du sol traversé et ternit l
 
 ## Son
 
-Tout est calculé en direct, sans aucun enregistrement (`src/audio/`). `M` coupe le son.
+Tout est calculé en direct, sans aucun enregistrement (`src/audio/`).
 
 - `drivetrain.ts` calcule le régime, la charge et le rapport de la boîte automatique à 10 vitesses pour le son
   et le tableau de bord. La physique arcade garde sa propre poussée.
@@ -109,7 +116,7 @@ Tout est calculé en direct, sans aucun enregistrement (`src/audio/`). `M` coupe
 ## Radio
 
 `E` (ou `LB`) passe à la station suivante ; maintenu, il ouvre la roue des stations et ralentit le temps. La souris ou le
-stick droit choisit, la molette ou la croix ↑ ↓ règle le volume, la radio se coupe en bas de la roue. `M` coupe tout.
+stick droit choisit, la molette ou la croix ↑ ↓ règle le volume, la radio se coupe en bas de la roue.
 
 - Chaque station diffuse en continu, calée sur l'horloge : on arrive au milieu d'un morceau, et il a avancé quand on revient.
 - `src/radio/player.ts` : lecture, grésillement au changement. `wheel.ts` : roue et fiche du morceau.

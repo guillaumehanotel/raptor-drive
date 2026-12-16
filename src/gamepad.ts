@@ -1,14 +1,13 @@
 import type { Command } from './input';
 
 // Button numbers of the "standard" layout, which browsers give to every Xbox controller.
-const BUTTON = { A: 0, B: 1, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, RIGHT_STICK: 11, UP: 12, DOWN: 13, RIGHT: 15 };
+const BUTTON = { A: 0, B: 1, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, RIGHT_STICK: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 const COMMANDS: [number, Command][] = [
   [BUTTON.Y, 'reset'],
   [BUTTON.RIGHT_STICK, 'recenter'],
   [BUTTON.B, 'view'],
   [BUTTON.VIEW, 'newWorld'],
   [BUTTON.MENU, 'help'],
-  [BUTTON.RIGHT, 'mute'],
 ];
 const STICK_DEADZONE = 0.14; // worn sticks do not come back exactly to the center
 const TRIGGER_DEADZONE = 0.05;
@@ -26,6 +25,9 @@ export class XboxPad {
   radio = false; // held
   look = { x: 0, y: 0 }; // right stick, y positive = pulled down
   zoom = 0; // 1 = closer, -1 = farther
+  /** One step per press, for the title screen. */
+  menu = { move: 0, change: 0, confirm: false, back: false };
+  private leaned = { x: 0, y: 0 };
   /** Something is pressed or tilted right now. */
   active = false;
   private pad: Gamepad | null = null;
@@ -55,6 +57,17 @@ export class XboxPad {
     this.pad?.buttons.forEach((b, i) => { if (b.value > 0.5) down.add(i); });
     this.active = down.size > 0 || this.throttle > 0 || this.brake > 0 || Math.abs(stick) > 0.1 || Math.hypot(this.look.x, this.look.y) > 0.1;
     const pressed = COMMANDS.filter(([button]) => down.has(button) && !this.before.has(button)).map(([, command]) => command);
+    const fresh = (button: number) => Number(down.has(button) && !this.before.has(button));
+    const lean = (v: number) => (Math.abs(v) > 0.5 ? Math.sign(v) : 0);
+    const [x, y] = [lean(stick), lean(axis(1))];
+    this.menu = {
+      move: fresh(BUTTON.DOWN) - fresh(BUTTON.UP) || (y === this.leaned.y ? 0 : y),
+      change: fresh(BUTTON.RIGHT) - fresh(BUTTON.LEFT) || (x === this.leaned.x ? 0 : x),
+      confirm: fresh(BUTTON.A) > 0,
+      back: fresh(BUTTON.B) > 0,
+    };
+    this.leaned = { x, y };
+    this.active ||= y !== 0;
     this.before = down;
     return pressed;
   }

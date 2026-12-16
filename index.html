@@ -6,7 +6,7 @@
     <title>JPL · Jantes, poussière &amp; liberté</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
-  <body>
+  <body class="menu">
     <canvas id="scene"></canvas>
 
     <div id="place" class="reveal" hidden>
@@ -56,7 +56,6 @@
       <div id="actions" class="reveal">
         <button id="help-button" type="button"><kbd class="keys">H</kbd><kbd class="buttons">Menu</kbd> Commandes</button>
         <button id="new-world" type="button"><kbd class="keys">N</kbd><kbd class="buttons">Affichage</kbd> Autre désert</button>
-        <button id="sound" type="button"><kbd class="keys">M</kbd><kbd class="buttons">Croix →</kbd> <span id="sound-state"></span></button>
         <button id="radio-button" type="button" hidden><kbd class="keys">E</kbd><kbd class="buttons">LB</kbd> Radio</button>
       </div>
       <div id="offroad" class="panel drive reveal" hidden>
@@ -93,7 +92,41 @@
       </div>
     </div>
 
-    <div id="loading"><div id="logo">JPL<i></i></div><div id="motto">Jantes, poussière &amp; liberté</div><div id="loading-text">Chargement…</div></div>
+    <div id="loading"></div>
+    <main id="menu">
+      <h1 id="logo">JPL<i></i></h1>
+      <p id="motto">Jantes, poussière &amp; liberté</p>
+      <p id="loading-text">Chargement…</p>
+
+      <nav id="entries" aria-label="Menu" hidden>
+        <button id="play" type="button"><svg viewBox="0 0 16 18" aria-hidden="true"><path d="M0 0L16 9L0 18Z" /></svg>Jouer</button>
+        <button id="open-settings" type="button">Paramètres</button>
+        <button id="open-credits" type="button">Crédits</button>
+      </nav>
+
+      <section id="settings" aria-label="Paramètres" hidden>
+        <label class="setting" for="truck-volume">Véhicule</label><input id="truck-volume" type="range" min="0" max="10" />
+        <div id="music-row"><label class="setting" for="music-volume">Radio</label><input id="music-volume" type="range" min="0" max="10" /></div>
+        <fieldset>
+          <legend class="setting">Vue</legend>
+          <label><input type="radio" name="view" value="outside" /><span>Extérieure</span></label>
+          <label><input type="radio" name="view" value="inside" /><span>Conducteur</span></label>
+        </fieldset>
+        <button class="back" type="button">Retour</button>
+      </section>
+
+      <section id="credits" aria-label="Crédits" hidden>
+        <dl>
+          <dt>Ford F150 Raptor</dt><dd><a href="https://sketchfab.com/David_Holiday" target="_blank" rel="noopener">David_Holiday</a>, Sketchfab, CC BY 4.0</dd>
+          <dt>Arbres, rochers, objets</dt><dd><a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a>, CC0</dd>
+          <dt>Son du moteur</dt><dd><a href="/licenses/rawcommit.txt" target="_blank">RawCommit</a>, MIT</dd>
+          <dt>Icônes</dt><dd><a href="/licenses/tabler-icons.txt" target="_blank">Tabler Icons</a>, MIT</dd>
+          <dt>Polices</dt><dd>Barlow, OFL</dd>
+        </dl>
+        <button class="back" type="button">Retour</button>
+      </section>
+    </main>
+    <div id="menu-place"><div id="menu-region"></div><div id="menu-hour"></div></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

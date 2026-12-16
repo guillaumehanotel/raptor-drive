@@ -1,24 +1,84 @@
 import * as THREE from 'three';
 
-/** Shared by every sky, set by the daylight. */
+const color = () => ({ value: new THREE.Color() });
+
+/** Shared by the sky, the haze and the sand, set by the daylight. */
 export const SKY = {
   uSun: { value: new THREE.Vector3(0, 1, 0) },
-  uZenith: { value: new THREE.Color() },
-  uMiddle: { value: new THREE.Color() },
-  uHaze: { value: new THREE.Color() },
-  uGlow: { value: new THREE.Color() },
+  uZenith: color(),
+  uMiddle: color(),
+  uHaze: color(), // horizon, to the sides
+  uNear: color(), // horizon, below the sun
+  uFar: color(), // horizon, opposite the sun
+  uEmber: color(), // a little higher, on the side of the sun
+  uBelt: color(), // a little higher, on the other side
+  uCloudNear: color(),
+  uCloudFar: color(),
+  uGlow: color(),
   uNight: { value: 0 },
+  uLow: { value: 0 }, // 1 = the sun is on the horizon
+  uTime: { value: 0 }, // s
 };
 
-/** Clear desert sky: haze on the horizon (same color as the fog), soft sun, then the moon and the stars. */
-export function createSky(): THREE.Mesh {
+/** Color of the sky right above the horizon, the same for the sky and for the haze in front of it. */
+const HORIZON_GLSL = `
+  uniform vec3 uSun, uHaze, uNear, uFar, uGlow;
+  uniform float uLow;
+  // 0 = opposite the sun, 1 = on its side.
+  float sunside(vec3 d) {
+    vec2 a = d.xz, b = uSun.xz;
+    return 0.5 + 0.5 * dot(a, b) / max(length(a) * length(b), 0.0001);
+  }
+  vec3 sides(vec3 far, vec3 middle, vec3 near, float side) {
+    return side < 0.5 ? mix(far, middle, smoothstep(0.0, 0.5, side)) : mix(middle, near, smoothstep(0.5, 1.0, side));
+  }
+  vec3 wideGlow(vec3 d) { return uGlow * 0.16 * pow(max(dot(d, uSun), 0.0), 8.0); }
+  vec3 horizon(vec3 d) { return sides(uFar, uHaze, uNear, sunside(d)) + wideGlow(d); }`;
+
+// The haze takes the color of the sky behind it instead of a single one. A material takes part once `linkSky` has run on it.
+THREE.ShaderChunk.fog_pars_vertex += `
+#ifdef USE_FOG
+  varying vec3 vFogRay;
+#endif`;
+THREE.ShaderChunk.fog_vertex += `
+#ifdef USE_FOG
+  vFogRay = (vec4(mvPosition.xyz, 0.0) * viewMatrix).xyz;
+#endif`;
+THREE.ShaderChunk.fog_pars_fragment += `
+#ifdef USE_FOG
+  varying vec3 vFogRay;
+  uniform float uSkyLinked;
+  ${HORIZON_GLSL}
+#endif`;
+THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );', `
+  vec3 haze = fogColor;
+  if (uSkyLinked > 0.5) {
+    vec3 ray = normalize(vFogRay);
+    haze = horizon(ray);
+    #ifdef TONE_MAPPING
+      haze = toneMapping(haze);
+    #endif
+    haze = linearToOutputTexel(vec4(haze, 1.0)).rgb;
+    // Backlit dust shows more.
+    fogFactor = mix(fogFactor, sqrt(fogFactor), 0.6 * uLow * pow(sunside(ray), 4.0));
+  }
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, haze, fogFactor);`);
+
+/** Call from `onBeforeCompile`. */
+export function linkSky(shader: { uniforms: Record<string, THREE.IUniform> }): void {
+  const { uSun, uHaze, uNear, uFar, uGlow, uLow } = SKY;
+  Object.assign(shader.uniforms, { uSun, uHaze, uNear, uFar, uGlow, uLow, uSkyLinked: { value: 1 } });
+}
+
+/** Desert sky: bands of color which depend on where the sun is, high thin clouds, then the moon and the stars. */
+export function createSky(uniforms: typeof SKY = SKY): THREE.Mesh {
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(1, 48, 32),
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
       depthTest: false,
-      uniforms: SKY,
+      uniforms,
       vertexShader: `
         varying vec3 vDirection;
         void main() {
@@ -27,30 +87,74 @@ export function createSky(): THREE.Mesh {
           gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
         }`,
       fragmentShader: `
-        uniform vec3 uSun, uHaze, uZenith, uMiddle, uGlow;
-        uniform float uNight;
+        ${HORIZON_GLSL}
+        uniform vec3 uZenith, uMiddle, uEmber, uBelt, uCloudNear, uCloudFar;
+        uniform float uNight, uTime;
         varying vec3 vDirection;
         vec3 hash3(vec3 p) {
           p = fract(p * vec3(0.1031, 0.1030, 0.0973));
           p += dot(p, p.yxz + 33.33);
           return fract((p.xxy + p.yxx) * p.zyx);
         }
+        float hash(vec2 p) {
+          vec3 q = fract(p.xyx * 0.1031);
+          q += dot(q, q.yzx + 33.33);
+          return fract((q.x + q.y) * q.z);
+        }
+        float noise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y);
+        }
+        float fbm(vec2 p) {
+          float sum = 0.0, share = 0.5;
+          for (int i = 0; i < 5; i++) {
+            sum += share * noise(p);
+            p = mat2(1.6, 1.2, -1.2, 1.6) * p + 17.0;
+            share *= 0.5;
+          }
+          return sum;
+        }
+        // Ice clouds, very high: combed by the wind into long curved streaks, in banks with open sky between them.
+        float cirrus(vec3 d) {
+          vec2 p = d.xz / (d.y + 0.1) + vec2(0.0021, 0.0046) * uTime;
+          vec2 q = vec2(0.91 * p.x - 0.414 * p.y, 0.414 * p.x + 0.91 * p.y); // across and along the wind
+          vec2 bend = vec2(fbm(q * 0.7 + 3.0), fbm(q * 0.7 + 41.0)) - 0.47;
+          float streaks = fbm(vec2(q.x * 2.6, q.y * 0.75) + bend * 3.2);
+          float banks = smoothstep(0.4, 0.66, fbm(q * vec2(0.55, 0.34) + bend + 70.0));
+          return smoothstep(0.3, 0.78, streaks) * banks * smoothstep(0.015, 0.12, d.y);
+        }
         void main() {
           vec3 d = normalize(vDirection);
           float h = max(d.y, 0.0);
-          vec3 color = mix(uMiddle, uZenith, smoothstep(0.12, 0.75, h));
-          color = mix(uHaze, color, smoothstep(0.0, 0.2, h));
-          float s = max(dot(d, uSun), 0.0);
-          color += uGlow * (pow(s, 8.0) * 0.18 + pow(s, 900.0) * 6.0 * smoothstep(-0.02, 0.01, d.y));
+          float side = sunside(d);
+          vec3 color = mix(horizon(d), mix(uBelt, uEmber, smoothstep(0.1, 0.9, side)) + wideGlow(d), smoothstep(0.0, 0.11, h));
+          color = mix(color, uMiddle + wideGlow(d), smoothstep(0.08, 0.34, h));
+          color = mix(color, uZenith + wideGlow(d), smoothstep(0.22, 0.85, h));
+
+          // The sun: a small dazzling spot by day; low, a large red disc flattened by the air, darker at its foot.
+          vec3 offset = d - uSun;
+          offset.y *= 1.0 + 0.22 * uLow;
+          float away = length(offset);
+          float radius = mix(0.012, 0.024, uLow);
+          float disc = (1.0 - smoothstep(radius * 0.92, radius * 1.04, away)) * smoothstep(-0.004, 0.002, d.y);
+          vec3 face = uGlow * mix(vec3(6.0), mix(vec3(2.2, 0.75, 0.2), vec3(5.0, 3.4, 1.7), smoothstep(-radius, radius, offset.y)), uLow);
+          color += uGlow * (mix(0.35, 0.1, uLow) * exp(-away * 8.0) + mix(2.2, 0.12, uLow) * exp(-away * 45.0)) * smoothstep(-0.03, 0.01, d.y);
+
+          float cloud = cirrus(d);
+          vec3 lit = mix(uCloudFar, uCloudNear, smoothstep(0.15, 0.95, side));
+          lit += uGlow * mix(0.9, 0.35, uLow) * exp(-away * 5.0); // thin ice glows around the sun
+          color = mix(color, lit, cloud * mix(0.5, 0.85, uLow) * (1.0 - 0.6 * uNight));
+          color = mix(color, face, disc * (1.0 - 0.35 * cloud));
           if (uNight > 0.01) {
             vec3 cell = floor(d * 110.0);
             vec3 star = hash3(cell + 200.0);
             float spot = 1.0 - smoothstep(0.0, 0.16, length(fract(d * 110.0) - 0.25 - 0.5 * star));
             float moon = dot(d, -uSun);
-            float disc = smoothstep(0.99966, 0.99974, moon);
+            float moonDisc = smoothstep(0.99966, 0.99974, moon);
             float seas = 0.75 + 0.25 * smoothstep(-0.3, 0.5, sin(d.x * 160.0 + 1.0) * sin(d.y * 210.0) + 0.5 * sin(d.z * 330.0));
-            color += uNight * smoothstep(0.03, 0.25, h) * (1.0 - disc) * spot * step(0.93, star.z) * (0.3 + star.x) * vec3(0.85, 0.92, 1.0);
-            color += uNight * vec3(0.75, 0.85, 1.0) * (disc * 1.6 * seas + pow(max(moon, 0.0), 220.0) * 0.07) * smoothstep(-0.01, 0.02, d.y);
+            color += uNight * smoothstep(0.03, 0.25, h) * (1.0 - cloud) * (1.0 - moonDisc) * spot * step(0.93, star.z) * (0.3 + star.x) * vec3(0.85, 0.92, 1.0);
+            color += uNight * vec3(0.75, 0.85, 1.0) * (moonDisc * 1.6 * seas + pow(max(moon, 0.0), 220.0) * 0.07) * smoothstep(-0.01, 0.02, d.y);
           }
           gl_FragColor = vec4(color, 1.0);
           #include <tonemapping_fragment>
@@ -66,6 +170,7 @@ export function createSky(): THREE.Mesh {
 /** Reflections on the paint and soft light in the shade: that same sky above, lit sand below. */
 export class EnvironmentMaker {
   private readonly scene = new THREE.Scene();
+  private readonly sky = THREE.UniformsUtils.clone(SKY) as typeof SKY;
   private readonly ground = new THREE.MeshBasicMaterial();
   private readonly generator: THREE.PMREMGenerator;
   private target: THREE.WebGLRenderTarget | null = null;
@@ -75,11 +180,20 @@ export class EnvironmentMaker {
     const ground = new THREE.Mesh(new THREE.CircleGeometry(50, 48), this.ground);
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -1;
-    this.scene.add(createSky(), ground);
+    this.scene.add(createSky(this.sky), ground);
   }
 
   draw(brightness: number): THREE.Texture {
-    this.ground.color.setHex(0xb98450).multiplyScalar(brightness);
+    // The ground faces the whole sky, mostly blue: with the true share of red, red sand would turn to blood at dusk.
+    const { uZenith, uMiddle } = SKY;
+    const cool = uZenith.value.clone().lerp(uMiddle.value, 0.5);
+    for (const key of Object.keys(SKY) as (keyof typeof SKY)[]) {
+      const [from, to] = [SKY[key].value, this.sky[key]];
+      if (from instanceof THREE.Color) (to.value as THREE.Color).copy(from).lerp(cool, ['uZenith', 'uMiddle', 'uBelt', 'uFar'].includes(key) ? 0 : 0.6 * SKY.uLow.value);
+      else if (from instanceof THREE.Vector3) (to.value as THREE.Vector3).copy(from);
+      else to.value = from;
+    }
+    this.ground.color.setHex(0xb98450).multiplyScalar(brightness).lerp(cool, 0.45 * SKY.uLow.value);
     const old = this.target;
     this.target = this.generator.fromScene(this.scene, 0.02, 0.1, 100);
     old?.dispose();

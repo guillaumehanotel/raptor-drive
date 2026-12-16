@@ -37,7 +37,7 @@ function setText(element: HTMLElement, text: string): boolean {
 }
 
 /** By steps of five minutes: the minutes of the game fly by. */
-const clock = (hour: number) => {
+export const clock = (hour: number) => {
   const minutes = Math.floor((hour * 60) / 5) * 5;
   return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
 };

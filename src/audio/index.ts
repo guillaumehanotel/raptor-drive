@@ -2,18 +2,20 @@ import type { RadioPlayer } from '../radio/player';
 import type { Hit, Telemetry } from './synth';
 import workletUrl from './synth.worklet.ts?worker&url';
 
-const STORAGE_KEY = 'raptor-drive:muted';
+const VOLUME_KEY = 'raptor-drive:truck-volume';
 const VOLUME = 0.68; // leaves room for the radio
 
 /** Runs the synthesizer on the audio thread and feeds it from the game. */
 export class GameAudio {
-  muted = localStorage.getItem(STORAGE_KEY) === '1';
+  /** 0..1, of the truck alone: the radio has its own. */
+  volume: number;
   private context: AudioContext | null = null;
   private node: AudioWorkletNode | null = null;
   private gain: GainNode | null = null;
 
-  constructor(private readonly radio: RadioPlayer | null, private readonly onChange: (muted: boolean) => void) {
-    onChange(this.muted);
+  constructor(private readonly radio: RadioPlayer | null) {
+    const volume = Number.parseFloat(localStorage.getItem(VOLUME_KEY) ?? '');
+    this.volume = volume >= 0 && volume <= 1 ? volume : 1;
     // Browsers only allow sound after a key press or a click.
     window.addEventListener('keydown', () => this.wake());
     window.addEventListener('pointerdown', () => this.wake());
@@ -26,10 +28,9 @@ export class GameAudio {
     else if (this.context.state === 'suspended' && !document.hidden) void this.context.resume();
   }
 
-  toggle(): void {
-    this.muted = !this.muted;
-    localStorage.setItem(STORAGE_KEY, this.muted ? '1' : '0');
-    this.onChange(this.muted);
+  setVolume(volume: number): void {
+    this.volume = volume;
+    localStorage.setItem(VOLUME_KEY, String(volume));
     this.refresh();
   }
 
@@ -52,12 +53,12 @@ export class GameAudio {
     this.refresh();
   }
 
-  /** Silent when muted, and asleep when the tab is hidden: the game is paused there. */
+  /** Asleep when the tab is hidden: the game is paused there. */
   private refresh(): void {
     if (!this.context || !this.gain) return;
-    this.radio?.setActive(!this.muted && !document.hidden);
+    this.radio?.setActive(!document.hidden);
     if (document.hidden) void this.context.suspend();
     else void this.context.resume();
-    this.gain.gain.setTargetAtTime(this.muted ? 0 : VOLUME, this.context.currentTime, 0.05);
+    this.gain.gain.setTargetAtTime(VOLUME * this.volume ** 1.5, this.context.currentTime, 0.05);
   }
 }

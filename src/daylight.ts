@@ -5,6 +5,7 @@ import { SUN, sunDirection } from './sun';
 
 /** Game hours per real second. The night is shorter than it should be: there is less to see. */
 const PACE = { day: 0.7 / 60, night: 2.2 / 60 };
+const GOLDEN = { at: 2, full: 6, none: 11, pace: 0.42 }; // degrees around sunrise and sunset, when time slows down
 const DAY = { from: 5.3, to: 18.7, share: 0.8 }; // the sun is up, and this much of the playing time
 const STEP = 0.1; // degrees the sun turns between two updates: shadows then hold still in between
 const DISTANCE = 58; // m, where the shadow camera stands
@@ -19,27 +20,26 @@ export function randomHour(): number {
   return (DAY.to + Math.random() * (24 - length)) % 24;
 }
 
-interface Mood {
+const COLORS = ['zenith', 'middle', 'haze', 'light', 'near', 'far', 'ember', 'belt', 'cloudNear', 'cloudFar'] as const;
+type Mood = Record<(typeof COLORS)[number], THREE.Color> & {
   at: number; // elevation of the sun, degrees
-  zenith: THREE.Color;
-  middle: THREE.Color;
-  haze: THREE.Color;
-  light: THREE.Color;
   sun: number; // intensity
   bounce: number; // how bright the ground is, 1 = in the afternoon
-}
+};
 
-const mood = (at: number, zenith: number, middle: number, haze: number, light: number, sun: number, bounce: number): Mood => ({
-  at, zenith: new THREE.Color(zenith), middle: new THREE.Color(middle), haze: new THREE.Color(haze), light: new THREE.Color(light), sun, bounce,
+/** Colors in the order of COLORS. What they paint is told in sky.ts. */
+const mood = (at: number, sun: number, bounce: number, ...colors: number[]): Mood => ({
+  at, sun, bounce, ...(Object.fromEntries(COLORS.map((name, i) => [name, new THREE.Color(colors[i] ?? 0)])) as Record<(typeof COLORS)[number], THREE.Color>),
 });
 const MOODS = [
-  mood(-14, 0x0b1430, 0x18254c, 0x24304f, 0xff7a3c, 0, 0.1),
-  mood(-7, 0x1a2b5c, 0x3c4678, 0x73597a, 0xff7a3c, 0, 0.2),
-  mood(-1, 0x274479, 0x7d6c92, 0xdc8560, 0xff7a3c, 0, 0.5),
-  mood(3, 0x2f5590, 0xa897a6, 0xf0a36c, 0xff9a52, 1.8, 0.65),
-  mood(12, 0x2f66aa, 0x9db4cc, 0xedc190, 0xffc98a, 2.7, 0.85),
-  mood(30, 0x2f6fb8, 0x8fbbe0, 0xe6cda6, 0xffe2b8, 3.2, 1),
-  mood(75, 0x2a69b6, 0x86b8e4, 0xe2d2b4, 0xfff0d6, 3.5, 1.15),
+  //             zenith    middle    haze      light     near      far       ember     belt      clouds: near, far
+  mood(-14, 0, 0.1, 0x0b1430, 0x142046, 0x202b4a, 0xff7a3c, 0x2e3450, 0x1a2342, 0x1b274d, 0x16224a, 0x202a48, 0x1a2340),
+  mood(-7, 0, 0.2, 0x15244f, 0x2f3d70, 0x574a70, 0xff6a34, 0xc25a38, 0x2b3560, 0x8f5568, 0x3e4274, 0x9c4a56, 0x3c3d68),
+  mood(-1, 0, 0.5, 0x233f7a, 0x6a669c, 0xc07a74, 0xff6a30, 0xff6a24, 0x565c8c, 0xf2955a, 0xb3799c, 0xff5f3e, 0xd87792),
+  mood(3, 1.8, 0.65, 0x2b5290, 0x8d8fb8, 0xe0a07e, 0xff9048, 0xff8c34, 0x8580a6, 0xf8b76c, 0xd49db0, 0xff9a5c, 0xeca2a6),
+  mood(12, 2.7, 0.85, 0x2f66aa, 0x93b2d2, 0xedc190, 0xffc98a, 0xf8c27a, 0xd4bdb0, 0xe6cfac, 0xbac0ce, 0xffe4bc, 0xf2ded2),
+  mood(30, 3.2, 1, 0x2f6fb8, 0x86b6e0, 0xe6cda6, 0xffe2b8, 0xe9cfa4, 0xe2ceae, 0xc2c9c8, 0xb8c7d0, 0xfff8ec, 0xf6f4f0),
+  mood(75, 3.5, 1.15, 0x2a69b6, 0x7fb4e4, 0xe2d2b4, 0xfff0d6, 0xe2d2b4, 0xe2d2b4, 0xb9cbd4, 0xb9cbd4, 0xffffff, 0xffffff),
 ];
 
 /** Time goes by: the sun and the moon turn, and everything they light follows. */
@@ -54,7 +54,8 @@ export class Daylight {
   private readonly offset = new THREE.Vector3();
   private readonly rotation = new THREE.Quaternion();
   private readonly inverse = new THREE.Quaternion();
-  private readonly now = mood(0, 0, 0, 0, 0, 0, 0);
+  private readonly now = mood(0, 0, 0);
+  private elevation = 90; // of the sun, degrees
   private drawnHour = Infinity;
   private reflected = Infinity; // elevation of the sun in the current reflections
 
@@ -79,7 +80,10 @@ export class Daylight {
   }
 
   update(dt: number, around: THREE.Vector3): void {
-    this.hour = (this.hour + dt * THREE.MathUtils.lerp(PACE.day, PACE.night, this.night)) % 24;
+    const { lerp, smoothstep } = THREE.MathUtils;
+    const golden = 1 - smoothstep(Math.abs(this.elevation - GOLDEN.at), GOLDEN.full, GOLDEN.none);
+    this.hour = (this.hour + dt * lerp(PACE.day, PACE.night, this.night) * lerp(1, GOLDEN.pace, golden)) % 24;
+    SKY.uTime.value += dt;
     if (Math.abs(this.hour - this.drawnHour) * 15 > STEP) this.turn();
 
     // Move the shadow camera by whole shadow-map texels, otherwise shadow edges shimmer while driving.
@@ -95,12 +99,13 @@ export class Daylight {
     this.drawnHour = this.hour;
     sunDirection(this.hour, SUN);
     const elevation = Math.asin(SUN.y) * DEG;
+    this.elevation = elevation;
     const { now } = this;
     let k = 1;
     while (k < MOODS.length - 1 && MOODS[k].at < elevation) k++;
     const [a, b] = [MOODS[k - 1], MOODS[k]];
     const t = THREE.MathUtils.clamp((elevation - a.at) / (b.at - a.at), 0, 1);
-    for (const key of ['zenith', 'middle', 'haze', 'light'] as const) now[key].lerpColors(a[key], b[key], t);
+    for (const key of COLORS) now[key].lerpColors(a[key], b[key], t);
     for (const key of ['sun', 'bounce'] as const) now[key] = THREE.MathUtils.lerp(a[key], b[key], t);
     this.night = THREE.MathUtils.smoothstep(-elevation, 0, 10);
 
@@ -117,6 +122,13 @@ export class Daylight {
     SKY.uZenith.value.copy(now.zenith);
     SKY.uMiddle.value.copy(now.middle);
     SKY.uHaze.value.copy(now.haze);
+    SKY.uNear.value.copy(now.near);
+    SKY.uFar.value.copy(now.far);
+    SKY.uEmber.value.copy(now.ember);
+    SKY.uBelt.value.copy(now.belt);
+    SKY.uCloudNear.value.copy(now.cloudNear);
+    SKY.uCloudFar.value.copy(now.cloudFar);
+    SKY.uLow.value = THREE.MathUtils.smoothstep(elevation, -9, -1) * (1 - THREE.MathUtils.smoothstep(elevation, 5, 17));
     SKY.uGlow.value.copy(now.light).multiplyScalar(THREE.MathUtils.smoothstep(elevation, -8, 3));
     SKY.uNight.value = this.night;
     this.fog.color.copy(now.haze);

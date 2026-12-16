@@ -11,6 +11,7 @@ const REVERSE_RATIO = 4.866;
 const FINAL_DRIVE = 4.1;
 const WHEEL_RADIUS = 0.4675;
 const SHIFT_TIME = 0.16; // s, torque is cut while the gears swap
+const CRANK = { time: 0.75, rpm: 220, catch: 1900 }; // s, then the revs jump before they settle
 const MIN_GEAR_TIME = 0.45; // s
 
 export interface DriveState {
@@ -26,9 +27,13 @@ export interface DriveState {
 }
 
 export class Drivetrain {
-  rpm = IDLE_RPM;
+  rpm = 0;
   gear = 1;
   load = 0; // 0 = foot off, 1 = full throttle
+  /** The starter motor turns the engine. */
+  cranking = false;
+  running = false;
+  private crank = 0; // s
   private wheelSpeed = 0;
   private intent = 0; // slow memory of the pedal: gears are not swapped at every tap
   private sinceShift = 1;
@@ -37,7 +42,19 @@ export class Drivetrain {
     return this.sinceShift < SHIFT_TIME;
   }
 
+  start(): void {
+    if (!this.running) this.cranking = true;
+  }
+
   update(s: DriveState, dt: number): void {
+    if (!this.running) {
+      if (!this.cranking) return;
+      this.rpm += (CRANK.rpm - this.rpm) * (1 - Math.exp(-12 * dt));
+      if ((this.crank += dt) < CRANK.time) return;
+      this.cranking = false;
+      this.running = true;
+      this.rpm = CRANK.catch;
+    }
     const ahead = s.forward > -1;
     const pedal = Math.max(ahead ? s.throttle : 0, s.forward < 1 ? s.reverse : 0);
     this.sinceShift += dt;
@@ -70,7 +87,7 @@ export class Drivetrain {
     // The torque converter slips: the engine can rev above the wheels at low speed, never stall.
     const coupled = inGear(this.gear);
     const target = clamp(Math.max(coupled, IDLE_RPM + pedal * 1500), IDLE_RPM, LIMITER_RPM);
-    const rate = this.shifting ? 16 : coupled > IDLE_RPM + 400 ? 22 : 7;
+    const rate = this.shifting ? 16 : this.crank > 0 && (this.crank -= dt * 0.5) > 0 ? 3.5 : coupled > IDLE_RPM + 400 ? 22 : 7;
     this.rpm += (target - this.rpm) * (1 - Math.exp(-rate * dt));
   }
 

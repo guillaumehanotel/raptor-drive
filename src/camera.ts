@@ -24,6 +24,8 @@ export class FollowCamera {
   private readonly pan = DEFAULT_PAN.clone();
   private heading: number | null = null;
   private lift = 0;
+  /** The point looked at from outside. */
+  readonly look = new THREE.Vector3();
   private glance = { x: 0, y: 0 };
   private head = { yaw: 0, pitch: 0 };
   private drift = 0;
@@ -117,7 +119,7 @@ export class FollowCamera {
     const delta = Math.atan2(Math.sin(heading - this.heading), Math.cos(heading - this.heading));
     this.heading += delta * (1 - Math.exp(-FOLLOW_RATE * dt));
 
-    const look = this.pan.clone().applyAxisAngle(UP, this.heading).add(target.position);
+    const look = this.look.copy(this.pan).applyAxisAngle(UP, this.heading).add(target.position);
     const angle = this.heading + this.yaw - this.glance.x * GLANCE.yaw;
     const pitch = THREE.MathUtils.clamp(this.pitch + this.glance.y * GLANCE.pitch, -0.1, 1.54);
     const flat = Math.cos(pitch) * this.distance;

@@ -9,6 +9,8 @@ const GROUND_LEVEL = 0.45; // tires rolling and sliding
 /** Everything the sound needs to know, sent once per frame by the game. */
 export interface Telemetry {
   rpm: number;
+  running: number; // 0 = engine off
+  cranking: number; // 1 = starter motor
   load: number;
   gear: number;
   shifting: boolean;
@@ -33,7 +35,7 @@ export interface Hit {
 }
 
 const SILENT: Telemetry = {
-  rpm: IDLE_RPM, load: 0, gear: 1, shifting: false, speed: 0, contact: 1, slide: 0, sand: 1, gravel: 0, firm: 0,
+  rpm: IDLE_RPM, running: 0, cranking: 0, load: 0, gear: 1, shifting: false, speed: 0, contact: 1, slide: 0, sand: 1, gravel: 0, firm: 0,
   suspension: 0, brake: 0, scrape: 0, front: 0, distance: 9,
 };
 
@@ -86,6 +88,8 @@ export class VehicleSynth {
   private readonly wind: Filter[];
   private readonly stone: Filter[];
   private readonly damper: Filter;
+  private readonly starter: Filter;
+  private starterTurn = 0;
   private readonly pads: Filter;
   private readonly rub: Filter;
   private readonly rumbleCut: Filter[];
@@ -107,6 +111,7 @@ export class VehicleSynth {
     this.wind = pair(400, 0.6);
     this.stone = pair(2600, 4);
     this.damper = new Filter(rate, 240, 0.8);
+    this.starter = new Filter(rate, 900, 1.6);
     this.pads = new Filter(rate, 2100, 3);
     this.rub = new Filter(rate, 1300, 1.2);
     this.rumbleCut = [new Filter(rate, 28, 0.7), new Filter(rate, 28, 0.7)];
@@ -167,6 +172,8 @@ export class VehicleSynth {
     this.engine.render(left.length, t.rpm, t.load, t.gear, t.shifting);
     for (let i = 0; i < left.length; i++) {
       now.rpm += (t.rpm - now.rpm) * ease;
+      now.running += (t.running - now.running) * ease;
+      now.cranking += (t.cranking - now.cranking) * ease;
       now.load += (t.load - now.load) * ease;
       now.speed += (t.speed - now.speed) * ease;
       now.contact += (t.contact - now.contact) * ease;
@@ -205,6 +212,15 @@ export class VehicleSynth {
 
       this.damper.run(noise.next());
       const damping = this.damper.band * Math.min(now.suspension, 2.5) * 0.07;
+      let cranking = 0;
+      if (now.cranking > 0.001) {
+        // A small electric motor that labors at each compression: whine and gear noise, about eleven beats a second.
+        this.starterTurn = (this.starterTurn + 11 / rate) % 1;
+        const effort = Math.sin(this.starterTurn * 2 * Math.PI);
+        const whine = (this.starterTurn * 21 + 0.12 * effort) % 1;
+        this.starter.run((whine * 2 - 1) * 0.7 + noise.next() * 0.5);
+        cranking = (this.starter.band * 0.5 + this.starter.low * 0.35) * (0.55 + 0.45 * effort) * now.cranking * 0.3;
+      }
       this.pads.run(noise.next());
       const braking = this.pads.band * now.brake * now.contact * Math.min(now.speed / 7, 1) * 0.085;
       this.rub.run(noise.next() * (0.5 + 0.5 * Math.abs(noise.next())));
@@ -235,7 +251,7 @@ export class VehicleSynth {
       const stoneRate = now.gravel * (now.speed * now.contact + 24 * slip) / rate;
       const closeness = 1 / (1 + Math.max(0, now.distance - 9) / 16);
       // Keep the idle quiet and ease the gain up with the tachometer.
-      const engineGain = ENGINE_LEVEL * (0.58 + 0.84 * clamp((now.rpm - IDLE_RPM) / 2700, 0, 1));
+      const engineGain = now.running * ENGINE_LEVEL * (0.58 + 0.84 * clamp((now.rpm - IDLE_RPM) / 2700, 0, 1));
       for (let c = 0; c < 2; c++) {
         // Pebbles thrown against the floor and the wheel arches, one by one.
         if (noise.unit() < stoneRate) {
@@ -256,7 +272,7 @@ export class VehicleSynth {
           + this.stone[c].band * 0.86;
         const air = this.wind[c].low * (0.024 + 0.26 * pace * pace * (1 + 2.5 * this.gust));
         this.engineFar[c].run(this.engine.sample(c, i, now.front) * engineGain);
-        const truck = this.engineFar[c].low * (1 - 0.48 * this.duck) + GROUND_LEVEL * (ground + hum) + damping + braking + rubbing + blows[c];
+        const truck = this.engineFar[c].low * (1 - 0.48 * this.duck) + GROUND_LEVEL * (ground + hum) + damping + cranking + braking + rubbing + blows[c];
         const mixed = this.rumbleCut[c].run(truck * closeness + air * lerp(0.6, 1, closeness));
         // Loud moments are squeezed, as an ear would: never a hard clip.
         out[c][i] = Math.tanh(mixed * 1.15) * 0.8;

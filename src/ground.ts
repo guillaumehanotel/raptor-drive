@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Dirt } from './dirt';
 import { PENUMBRA } from './sun';
+import { linkSky } from './sky';
 import type { Surface } from './terrain';
 import { TRACK_SIZE, type Tracks } from './tracks';
 import { WIND } from './worldgen';
@@ -60,6 +61,7 @@ export function shadeTruck(model: THREE.Object3D, sunlight: THREE.IUniform<numbe
     if (!(o instanceof THREE.Mesh)) return;
     for (const material of [o.material].flat() as THREE.Material[]) {
       material.onBeforeCompile = (shader) => {
+        linkSky(shader);
         shader.uniforms.uSunlight = sunlight;
         shader.fragmentShader = `uniform float uSunlight;\n${dimSun(shader.fragmentShader, 'uSunlight')}`;
         dirt.apply(shader, material);
@@ -79,6 +81,7 @@ export function shadeTruck(model: THREE.Object3D, sunlight: THREE.IUniform<numbe
 export function createGroundMaterial(tracks: Tracks): THREE.Material {
   const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   material.onBeforeCompile = (shader) => {
+    linkSky(shader);
     Object.assign(shader.uniforms, {
       uSunHour: SUN_HOUR,
       uTracks: { value: tracks.target.texture },
@@ -115,13 +118,44 @@ export function createGroundMaterial(tracks: Tracks): THREE.Material {
           return fract((q.x + q.y) * q.z);
         }
         // "cells" noise cells per pattern: a whole number, so it repeats without a seam.
-        float noise(vec2 p, float cells) {
+        float noise(vec2 p, vec2 cells) {
           p *= cells / ${PATTERN.toFixed(1)};
           vec2 i = floor(p), f = fract(p);
           f = f * f * (3.0 - 2.0 * f);
           vec2 a = mod(i, cells), b = mod(i + 1.0, cells);
           return mix(mix(hash(a), hash(vec2(b.x, a.y)), f.x),
                      mix(hash(vec2(a.x, b.y)), hash(b), f.x), f.y);
+        }
+        float noise(vec2 p, float cells) { return noise(p, vec2(cells)); }
+        // One size of relief, centered on 0. It fades out before its cells get smaller than a pixel.
+        float relief(vec2 q, vec2 cells, float pixel) {
+          float shown = 1.0 - smoothstep(0.35, 0.9, pixel * max(cells.x, cells.y) / ${PATTERN.toFixed(1)});
+          return shown > 0.0 ? (noise(q, cells) - 0.5) * shown : 0.0;
+        }
+        // Sandstone seen from the front, q = meters along and up the cliff: bulges, thin beds, then grain.
+        float sandstone(vec2 q, float pixel) {
+          vec2 turned = vec2(q.x + 2.0 * q.y, 2.0 * q.x - q.y); // whole factors: the pattern still repeats without a seam
+          return relief(q, vec2(150.0, 330.0), pixel)
+            + 0.55 * relief(turned, vec2(260.0), pixel * 2.2)
+            + 0.5 * relief(q, vec2(70.0, 4100.0), pixel)
+            + 0.35 * relief(q, vec2(1300.0, 2700.0), pixel)
+            + 0.22 * relief(turned, vec2(2300.0), pixel * 2.2)
+            + 0.13 * relief(q, vec2(11000.0), pixel);
+        }
+        // Shade of one side of a cliff, and the slope of its relief along and up.
+        vec3 cliffSide(vec2 q, float pixel, float wall) {
+          float h = sandstone(q, pixel);
+          float varnish = smoothstep(0.5, 0.85, noise(q, vec2(560.0, 24.0))) * smoothstep(0.35, 0.7, noise(q, vec2(60.0, 50.0)));
+          float crack = 1.0 - smoothstep(0.0, 0.03 + pixel * 0.35, abs(noise(q, vec2(300.0, 34.0)) - 0.5));
+          crack *= smoothstep(0.45, 0.7, noise(q, vec2(110.0, 90.0))) * (1.0 - smoothstep(0.1, 0.5, pixel));
+          float shade = (1.0 + 0.55 * h) * (1.0 - 0.32 * varnish * wall) * (1.0 - 0.4 * crack * wall);
+          vec2 slope = vec2(0.0);
+          if (pixel < 0.35) {
+            float e = max(0.03, pixel);
+            slope = vec2(sandstone(q + vec2(e, 0.0), pixel) - h, sandstone(q + vec2(0.0, e), pixel) - h) / e;
+            slope *= 0.2 * (1.0 - smoothstep(0.15, 0.35, pixel));
+          }
+          return vec3(shade, slope);
         }
         // Worley noise: distance to the edge of a cell, for the polygons of dry salt.
         float cellEdge(vec2 p, float cells) {
@@ -146,7 +180,7 @@ export function createGroundMaterial(tracks: Tracks): THREE.Material {
         // Noise on the borders, so that grounds interlock instead of fading evenly.
         float ragged = (noise(p, 300.0) + noise(p, 1400.0) * 0.5 - 0.75) * 0.7;
         // Sand cannot rest on a cliff: too steep means rock.
-        float steep = 1.0 - smoothstep(0.66, 0.78, normalize(vGroundNormal).y);
+        float steep = 1.0 - smoothstep(0.62, 0.8, normalize(vGroundNormal).y + ragged * 0.22);
         float rock = max(steep, smoothstep(0.35, 0.65, vSurface.x + ragged * 0.5));
         float salt = smoothstep(0.3, 0.7, vSurface.y + ragged * 0.6) * (1.0 - rock);
         float gravel = smoothstep(0.25, 0.75, vSurface.z + ragged) * (1.0 - rock) * (1.0 - salt);
@@ -173,12 +207,22 @@ export function createGroundMaterial(tracks: Tracks): THREE.Material {
 
         // Strata: each layer of rock has its own tint, and bends a little.
         float bed = vGroundPos.y + (large - 0.5) * 2.2;
-        float layer = bed * 0.75;
+        float layer = bed * 0.6 + 0.9 * sin(bed * 0.23) + 0.45 * sin(bed * 0.61); // thick and thin
         float tint = mix(hash(vec2(floor(layer), 3.7)), hash(vec2(floor(layer) + 1.0, 3.7)), smoothstep(0.55, 1.0, fract(layer)));
+        vec3 rockSlope = vec3(0.0);
         if (rock > 0.01) {
           vec3 stone = mix(mix(vec3(0.33, 0.15, 0.075), vec3(0.3, 0.09, 0.04), vSurface.w),
                            mix(vec3(0.6, 0.36, 0.2), vec3(0.56, 0.22, 0.1), vSurface.w), tint);
-          stone *= 0.8 + 0.4 * noise(vec2(p.x + p.y, mod(vGroundPos.y * 3.0, ${PATTERN.toFixed(1)})), 900.0);
+          // Drawn on the two vertical planes, each where the cliff faces it.
+          vec2 facing = pow(abs(normalize(vGroundNormal).xz) + 0.001, vec2(4.0));
+          facing /= facing.x + facing.y;
+          float wall = 1.0 - smoothstep(0.35, 0.6, normalize(vGroundNormal).y);
+          float up = mod(vGroundPos.y, ${PATTERN.toFixed(1)});
+          float pixel = length(fwidth(vGroundPos)) * 0.7;
+          vec3 alongZ = facing.x > 0.02 ? cliffSide(vec2(p.y, up), pixel, wall) : vec3(1.0, 0.0, 0.0);
+          vec3 alongX = facing.y > 0.02 ? cliffSide(vec2(p.x, up), pixel, wall) : vec3(1.0, 0.0, 0.0);
+          stone *= alongZ.x * facing.x + alongX.x * facing.y;
+          rockSlope = vec3(alongX.y * facing.y, alongZ.z * facing.x + alongX.z * facing.y, alongZ.y * facing.x);
           // Blown sand settles on the flat parts.
           float dusted = smoothstep(0.86, 0.97, vGroundNormal.y) * (0.35 + 0.5 * fine);
           ground = mix(ground, mix(stone, ground, dusted), rock);
@@ -208,9 +252,19 @@ export function createGroundMaterial(tracks: Tracks): THREE.Material {
           vec3 worldNormal = normalize(vGroundNormal);
           // Cliffs: ledges catch the light, joints below them stay dark.
           float cliff = rock * (1.0 - smoothstep(0.55, 0.85, worldNormal.y));
-          worldNormal.y += cliff * (0.5 - fract(layer)) * 0.7;
-          worldNormal = normalize(worldNormal - vec3(slope.x, 0.0, slope.y));
+          float level = fract(layer);
+          float joint = smoothstep(1.0 - clamp(fwidth(layer) * 1.5, 0.08, 0.5), 1.0, level);
+          worldNormal.y += cliff * mix(0.5 - level, 0.5, joint) * 0.55 * (1.0 - smoothstep(0.3, 1.0, fwidth(layer)));
+          worldNormal = normalize(worldNormal - vec3(slope.x, 0.0, slope.y) * (1.0 - cliff) - rockSlope * cliff);
           normal = normalize((viewMatrix * vec4(worldNormal, 0.0)).xyz);
+        }`)
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+        {
+          // Looking at the low sun, its light comes through the edges of the dunes.
+          vec3 toEye = (vec4(normalize(vViewPosition), 0.0) * viewMatrix).xyz;
+          float edgeOn = pow(1.0 - max(dot(normalize(vViewPosition), normal), 0.0), 4.0);
+          float against = pow(max(dot(-toEye, uSun), 0.0), 3.0);
+          reflectedLight.directDiffuse += uGlow * diffuseColor.rgb * (1.3 * uLow * edgeOn * against * sunlit(vLight) * (1.0 - rock));
         }`);
   };
   return material;

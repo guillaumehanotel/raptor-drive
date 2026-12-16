@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Debris, FALLEN, type Loose } from './debris';
 import { dimSun, groundColor, SUN_HOUR, SUNLIT_GLSL } from './ground';
 import { abandoned, type Item, type Junk, type Kind, scatter } from './scatter';
+import { linkSky } from './sky';
 import { SUN, sunlit } from './sun';
 import { type Terrain, VIEW_DISTANCE } from './terrain';
 import type { Vehicle } from './vehicle';
@@ -395,15 +396,23 @@ function flush(batch: Batch): void {
   batch.light.needsUpdate = batch.ground.needsUpdate = true;
 }
 
-/** Baked sun shade, like the terrain, and sand gathered around the foot. */
+/** Seconds, makes the plants move. */
+export const WIND_TIME: THREE.IUniform<number> = { value: 0 };
+const SUPPLE = /quiver_tree|searsia|rooibos/;
+
+/** Baked sun shade, like the terrain, wind in the plants, and sand gathered around the foot. */
 function blendWithGround(material: THREE.Material): void {
+  const supple = SUPPLE.test(material.name);
   material.onBeforeCompile = (shader) => {
+    linkSky(shader);
     shader.uniforms.uSunHour = SUN_HOUR;
+    shader.uniforms.uWindTime = WIND_TIME;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         #ifdef USE_INSTANCING
           attribute vec2 instanceLight;
           attribute vec3 instanceGround;
+          uniform float uWindTime;
         #endif
         varying vec2 vPropLight;
         varying vec4 vPropGround;`)
@@ -411,6 +420,14 @@ function blendWithGround(material: THREE.Material): void {
         #ifdef USE_INSTANCING
           vPropLight = instanceLight;
           vPropGround = vec4(instanceGround, position.y * length(instanceMatrix[1].xyz));
+          ${supple ? `{
+            // Gusts cross the desert: neighbors bend one after the other. The foot does not move.
+            float phase = uWindTime * 1.7 - dot(instanceMatrix[3].xz, vec2(0.05, 0.11));
+            float gust = 0.6 + 0.4 * sin(uWindTime * 0.31 + phase * 0.2);
+            float bend = 0.02 * gust * min(position.y * position.y, 6.0 * position.y);
+            transformed.x += bend * (0.5 + sin(phase));
+            transformed.z += bend * (0.5 * sin(phase * 1.37) + 0.12 * sin(phase * 5.0 + position.x * 4.0));
+          }` : ''}
         #else
           vPropLight = vec2(0.0, 24.0);
           vPropGround = vec4(0.0, 0.0, 0.0, 9.0);
@@ -419,7 +436,7 @@ function blendWithGround(material: THREE.Material): void {
       .replace('#include <color_fragment>', `#include <color_fragment>
         diffuseColor.rgb = mix(vPropGround.rgb, diffuseColor.rgb, smoothstep(0.02, 0.42, vPropGround.a) * 0.8 + 0.2);`);
   };
-  material.customProgramCacheKey = () => 'props';
+  material.customProgramCacheKey = () => (supple ? 'props-supple' : 'props');
 }
 
 function patchMaterial(): THREE.Material {

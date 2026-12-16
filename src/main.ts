@@ -13,19 +13,25 @@ import { FollowCamera } from './camera';
 import { Hud } from './hud';
 import { Controls } from './input';
 import { Daylight, randomHour } from './daylight';
+import { keepDriving, Menu } from './menu';
+import { MenuCamera } from './menu-camera';
 import { Debris } from './debris';
 import { bakeDirtMap, Dirt } from './dirt';
-import { Props } from './props';
+import { Props, WIND_TIME } from './props';
 import { RadioPlayer, type Station } from './radio/player';
 import { RadioWheel } from './radio/wheel';
 import { createGroundMaterial, dustColor, shadeTruck } from './ground';
+import { Regions } from './regions';
 import { Spray } from './spray';
 import { Terrain, VIEW_DISTANCE } from './terrain';
 import { Tracks } from './tracks';
+import { Glare } from './glare';
 import { GRAVITY, Vehicle } from './vehicle';
+import { WIND } from './worldgen';
 
 const FIXED_DT = 1 / 60;
 const TUNING_SPEED = 0.25; // the world slows down while a station is being chosen
+const BREEZE = { rate: 45, reach: 14, speed: 3.5 }; // puffs per second, m around the parked truck, m/s
 const FRONT_SPRAY = 2.2; // m/s, sideways
 
 /** The world seed lives in the URL: reloading keeps the same desert, sharing the link shares it. */
@@ -94,24 +100,26 @@ async function main(): Promise<void> {
   const dirt = new Dirt();
   const vehicle = new Vehicle(gltf.scene, world, scene, terrain);
   const follow = new FollowCamera(camera, canvas, (x, z) => terrain.height(x, z));
+  const leaveWorld = () => {
+    if (menu.started) keepDriving();
+    newWorld();
+  };
+  const glare = new Glare(scene, (x, z) => terrain.height(x, z));
   const controls = new Controls({
     reset: () => { vehicle.reset(); dirt.wash(); },
     recenter: () => follow.recenter(),
     view: () => follow.toggle(),
-    newWorld,
-    mute: () => audio.toggle(),
+    newWorld: leaveWorld,
     help: () => hud.toggleHelp(),
   }, (pad) => document.body.classList.toggle('pad', pad));
   const input = controls.drive;
   const ears = new Ears(vehicle, world, terrain);
   props.onKnock = (strength, at) => ears.hit('crate', strength, at);
-  const soundState = document.querySelector('#sound-state')!;
   const stations = await loadStations();
   const player = stations.length ? new RadioPlayer(stations) : null;
   const radio = player && new RadioWheel(player);
-  const audio = new GameAudio(player, (muted) => { soundState.textContent = muted ? 'Son coupé' : 'Son activé'; });
-  document.querySelector('#sound')!.addEventListener('click', () => audio.toggle());
-  document.querySelector('#new-world')!.addEventListener('click', newWorld);
+  const audio = new GameAudio(player);
+  document.querySelector('#new-world')!.addEventListener('click', leaveWorld);
   // A focused button would be pressed again by the space bar, which is the handbrake.
   document.querySelector('#actions')!.addEventListener('click', (e) => (e.target as HTMLElement).closest('button')?.blur());
   const sunlight = { value: 1 };
@@ -120,6 +128,10 @@ async function main(): Promise<void> {
   // The canvases need these before their first drawing; the page alone would load them later.
   await Promise.all(['700', '600'].map((weight) => document.fonts.load(`${weight} 16px "Barlow Condensed"`)));
   const hud = new Hud(terrain);
+  const menu = new Menu(controls.pad, new Regions(terrain.generator), player, audio, {
+    get inside() { return follow.inside; },
+    toggle: () => follow.toggle(),
+  }, () => ears.drivetrain.start(), () => { controls.enabled = true; });
 
   const dust = new THREE.Color();
   const touchSand = () => {
@@ -144,46 +156,81 @@ async function main(): Promise<void> {
     vehicle.impact = vehicle.bottomed = 0;
   };
 
+  /** Sand carried by the wind around the parked truck. */
+  let puffs = 0;
+  const breeze = (dt: number) => {
+    const { x, z } = vehicle.body.position;
+    for (puffs += BREEZE.rate * dt; puffs >= 1; puffs--) {
+      const around = () => (Math.random() - 0.5) * 2 * BREEZE.reach;
+      const [px, pz] = [x + around() - WIND.x * 5, z + around() - WIND.z * 5];
+      const surface = terrain.surface(px, pz);
+      if (Math.random() < surface.rock + surface.salt) continue;
+      dustColor(surface, dust).multiplyScalar(0.35 + 0.65 * terrain.sunlight(px, pz)).multiply(daylight.tint);
+      const speed = BREEZE.speed * (0.7 + 0.6 * Math.random());
+      spray.drift(new THREE.Vector3(px, terrain.height(px, pz), pz), new THREE.Vector3(WIND.x * speed, 0.1, WIND.z * speed), dust);
+    }
+  };
+
+  const step = () => {
+    vehicle.update(input, FIXED_DT);
+    world.step(ears.events);
+    vehicle.capture();
+    ears.step(input, FIXED_DT);
+    touchSand();
+    const { x, z } = vehicle.chassis.translation();
+    debris.capture(x, z);
+    props.step(vehicle);
+  };
+
   let last: number | null = null;
   let acc = 0;
   let pace = 1;
+  let wasRunning = false;
   const frame = (now: number) => {
     const elapsed = last === null ? 0 : THREE.MathUtils.clamp((now - last) / 1000, 0, 0.1);
     last = now;
     controls.poll();
     const { look, zoom } = controls.pad;
-    radio?.update(controls.radio, look, zoom, elapsed);
+    if (menu.started) radio?.update(controls.radio, look, zoom, elapsed);
     const tuning = radio?.isOpen ?? false;
     pace += ((tuning ? TUNING_SPEED : 1) - pace) * (1 - Math.exp(-12 * elapsed));
     const dt = elapsed * pace;
     acc += dt;
     if (controls.pad.active) audio.wake();
     while (acc >= FIXED_DT) {
-      vehicle.update(input, FIXED_DT);
-      world.step(ears.events);
-      vehicle.capture();
-      ears.step(input, FIXED_DT);
-      touchSand();
-      const { x, z } = vehicle.chassis.translation();
-      debris.capture(x, z);
-      props.step(vehicle);
+      step();
       acc -= FIXED_DT;
     }
     // Physics runs at 60 Hz whatever the screen does: draw in between the last two steps.
     const alpha = acc / FIXED_DT;
     vehicle.sync(alpha);
     debris.sync(alpha);
-    follow.steer(tuning ? { x: 0, y: 0 } : look, tuning ? 0 : zoom, elapsed);
-    vehicle.clearWindows(follow.inside);
-    if (follow.inside) follow.ride(vehicle.shell, vehicle.viewHeading - vehicle.drawnHeading, vehicle.speed, dt);
+    const { x, z } = vehicle.body.position;
+    menu.update(x, z, daylight.hour, elapsed);
+    const driving = menu.progress >= 1;
+    const { inside } = follow;
+    const idle = tuning || !menu.started;
+    follow.steer(idle ? { x: 0, y: 0 } : look, idle ? 0 : zoom, elapsed);
+    vehicle.clearWindows(inside && menu.progress > 0.6);
+    if (inside) follow.ride(vehicle.shell, vehicle.viewHeading - vehicle.drawnHeading, vehicle.speed, dt);
     else follow.update(vehicle.body, vehicle.viewHeading, vehicle.speed, dt);
+    if (!driving) {
+      if (inside) menuCamera.enter(vehicle.body, menu.progress, elapsed);
+      else menuCamera.update(vehicle.body.position, follow.look, menu.progress, elapsed);
+      breeze(dt);
+    }
+    WIND_TIME.value += dt;
+    if (ears.drivetrain.running && !wasRunning) {
+      wasRunning = true;
+      vehicle.lean.shudder();
+    }
     const { telemetry, hits } = ears.listen(input, camera);
     audio.update(telemetry, hits);
     const rough = Math.min(1, telemetry.speed / 40) * telemetry.contact * (0.1 + 0.25 * telemetry.gravel + 0.1 * telemetry.firm);
     controls.rumble(Math.max(0, ...hits.map((hit) => hit.strength)), rough + 0.35 * telemetry.slide * telemetry.contact, dt);
     daylight.update(dt, vehicle.body.position);
     vehicle.lights.night = daylight.night;
-    const { x, z } = vehicle.body.position;
+    glare.update(camera, vehicle.body, inside && driving, dt);
     terrain.follow(x, z);
     props.update(x, z);
     // The haze hides what is not loaded yet, and draws back as the desert comes in.
@@ -196,7 +243,7 @@ async function main(): Promise<void> {
     const nose = new THREE.Vector3(0, 0, 1).applyQuaternion(vehicle.body.quaternion);
     const left = new THREE.Vector3(1, 0, 0).applyQuaternion(vehicle.body.quaternion);
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(vehicle.body.quaternion);
-    hud.update({
+    if (menu.started) hud.update({
       hour: daylight.hour,
       x, z, view: vehicle.viewHeading, heading: vehicle.drawnHeading,
       speed: vehicle.speed, rpm: ears.drivetrain.rpm, gear: ears.drivetrain.gear,
@@ -214,11 +261,16 @@ async function main(): Promise<void> {
   const waiting = setInterval(() => terrain.follow(0, 0), 16);
   await terrain.ready();
   clearInterval(waiting);
+  for (let i = 0; i < 90; i++) step(); // settled on its wheels before anybody looks
+  ears.silence();
+  spray.clear();
+  const menuCamera = new MenuCamera(camera, (x, z) => terrain.height(x, z), vehicle.drawnHeading);
   document.querySelector('#loading')!.classList.add('hidden');
+  menu.open();
   renderer.setAnimationLoop(frame);
 
   // Hooks for automated checks (headless browser).
-  (window as unknown as { __game: unknown }).__game = { daylight, vehicle, dirt, controls, input, world, camera, renderer, frame, terrain, tracks, follow, ears, audio, hud, props, debris, scene, radio, player, RAPIER };
+  (window as unknown as { __game: unknown }).__game = { glare, menu, daylight, vehicle, dirt, controls, input, world, camera, renderer, frame, terrain, tracks, follow, ears, audio, hud, props, debris, scene, radio, player, RAPIER };
 }
 
 main().catch((err) => {

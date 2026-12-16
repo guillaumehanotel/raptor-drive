@@ -174,7 +174,7 @@ export class Vehicle {
   private windows: THREE.Material[] = [];
   /** The body without its wheels, leaning on its springs. */
   readonly shell = new THREE.Group();
-  private readonly lean = new BodyLean();
+  readonly lean = new BodyLean();
   private readonly lastVelocity = new THREE.Vector3();
   private readonly wheels: THREE.Object3D[] = [];
   /** They follow the hub and the steering, but do not spin with the rim. */

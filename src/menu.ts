@@ -1,0 +1,160 @@
+import type { GameAudio } from './audio';
+import type { XboxPad } from './gamepad';
+import { clock } from './hud';
+import type { RadioPlayer } from './radio/player';
+import type { Regions } from './regions';
+
+const SOFT = 0.45; // share of the radio volume while nothing happens
+const DEPARTURE = { time: 3, arrival: 2.1 }; // s: the camera travels, the HUD and the pedals come a little earlier
+const PLACE_REFRESH = 0.5; // s
+const SKIP_KEY = 'raptor-drive:keep-driving';
+
+const $ = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!;
+type Panel = 'entries' | 'settings' | 'credits';
+
+/** Changing desert while driving goes straight back to driving. */
+export function keepDriving(): void {
+  sessionStorage.setItem(SKIP_KEY, '1');
+}
+
+/** The title screen, laid over the running game. */
+export class Menu {
+  /** 0 = parked behind the menu, 1 = the normal view. */
+  progress = 0;
+  /** The player drives. */
+  started = false;
+  private leaving = -1; // s since "Jouer", -1 = still in the menu
+  private panel: Panel = 'entries';
+  private wait = 0;
+
+  constructor(
+    private readonly pad: XboxPad,
+    private readonly regions: Regions,
+    private readonly player: RadioPlayer | null,
+    audio: GameAudio,
+    view: { inside: boolean; toggle: () => void },
+    private readonly onLeave: () => void,
+    private readonly onArrive: () => void,
+  ) {
+    $('play').addEventListener('click', () => this.play());
+    $('open-settings').addEventListener('click', () => this.show('settings'));
+    $('open-credits').addEventListener('click', () => this.show('credits'));
+    for (const back of Array.from(document.querySelectorAll('#menu .back'))) back.addEventListener('click', () => this.show('entries'));
+
+    const slider = (id: string, value: number, change: (value: number) => void) => {
+      const input = $<HTMLInputElement>(id);
+      input.valueAsNumber = value * 10;
+      const draw = () => input.style.setProperty('--value', `${input.valueAsNumber * 10}%`);
+      draw();
+      input.addEventListener('input', () => { change(input.valueAsNumber / 10); draw(); });
+    };
+    slider('truck-volume', audio.volume, (volume) => audio.setVolume(volume));
+    if (player) slider('music-volume', player.volume, (volume) => player.setVolume(volume));
+    $('music-row').hidden = !player;
+    for (const radio of Array.from(document.querySelectorAll<HTMLInputElement>('input[name="view"]'))) {
+      radio.checked = (radio.value === 'inside') === view.inside;
+      radio.addEventListener('change', () => { if ((radio.value === 'inside') !== view.inside) view.toggle(); });
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (this.leaving >= 0) return;
+      if (e.code === 'Escape') this.show('entries');
+      else if ((e.code === 'ArrowDown' || e.code === 'ArrowUp') && !(e.target as HTMLElement).matches?.('input[type="radio"]')) {
+        e.preventDefault(); // a slider moves with left and right only
+        this.move(e.code === 'ArrowDown' ? 1 : -1);
+      }
+    });
+  }
+
+  /** The desert is loaded. */
+  open(): void {
+    if (sessionStorage.getItem(SKIP_KEY)) {
+      sessionStorage.removeItem(SKIP_KEY);
+      this.leaving = DEPARTURE.time;
+      $('menu').hidden = true;
+      this.onLeave();
+      this.arrive();
+      this.progress = 1;
+      return;
+    }
+    this.player?.setSoftness(SOFT);
+    $('loading-text').hidden = true;
+    this.show('entries');
+  }
+
+  play(): void {
+    if (this.leaving >= 0) return;
+    this.leaving = 0;
+    $('menu').hidden = true;
+    (document.activeElement as HTMLElement | null)?.blur();
+    this.onLeave();
+  }
+
+  /** Once per drawn frame. */
+  update(x: number, z: number, hour: number, dt: number): void {
+    if (this.progress >= 1) return;
+    if (this.leaving >= 0) {
+      this.leaving += dt;
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      this.progress = still ? 1 : Math.min(1, this.leaving / DEPARTURE.time);
+      if (!this.started && (still || this.leaving >= DEPARTURE.arrival)) this.arrive();
+      return;
+    }
+    const { menu } = this.pad;
+    if (menu.move) this.move(menu.move);
+    if (menu.change) this.change(menu.change);
+    if (menu.confirm) this.focused()?.click();
+    if (menu.back) this.show('entries');
+    if ((this.wait -= dt) > 0) return;
+    this.wait = PLACE_REFRESH;
+    $('menu-region').textContent = this.regions.at(x, z);
+    $('menu-hour').textContent = clock(hour);
+  }
+
+  private arrive(): void {
+    this.started = true;
+    this.player?.setSoftness(1);
+    document.body.classList.remove('menu');
+    document.body.classList.add('arriving');
+    setTimeout(() => document.body.classList.remove('arriving'), 1000);
+    this.onArrive();
+  }
+
+  private show(panel: Panel): void {
+    const from = this.panel;
+    this.panel = panel;
+    for (const id of ['entries', 'settings', 'credits']) $(id).hidden = id !== panel;
+    // Back on the entry that was opened.
+    const target = panel === 'entries' && from !== 'entries' ? $(`open-${from}`) : this.choices()[0];
+    target?.focus({ preventScroll: true });
+  }
+
+  private choices(): HTMLElement[] {
+    return Array.from($(this.panel).querySelectorAll<HTMLElement>('button, a, input'))
+      .filter((e) => e.offsetParent && !(e instanceof HTMLInputElement && e.type === 'radio' && !e.checked));
+  }
+
+  private focused(): HTMLElement | undefined {
+    return this.choices().find((e) => e === document.activeElement);
+  }
+
+  private move(step: number): void {
+    const choices = this.choices();
+    const now = choices.indexOf(document.activeElement as HTMLElement);
+    choices[now < 0 ? 0 : (now + step + choices.length) % choices.length]?.focus({ focusVisible: true } as FocusOptions);
+  }
+
+  /** Left and right on a gamepad. */
+  private change(step: number): void {
+    const input = this.focused();
+    if (!(input instanceof HTMLInputElement)) return;
+    if (input.type === 'range') {
+      input.valueAsNumber += step;
+      input.dispatchEvent(new Event('input'));
+    } else {
+      const other = document.querySelector<HTMLInputElement>(`input[name="${input.name}"]:not(:checked)`)!;
+      other.click();
+      other.focus({ focusVisible: true } as FocusOptions);
+    }
+  }
+}

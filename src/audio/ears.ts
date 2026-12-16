@@ -3,7 +3,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import type { DriveInput } from '../input';
 import type { Terrain } from '../terrain';
 import type { Vehicle } from '../vehicle';
-import { Drivetrain } from './drivetrain';
+import { Drivetrain, IDLE_RPM } from './drivetrain';
 import type { Hit, HitKind, Telemetry } from './synth';
 
 const TRUCK_MASS = 2200;
@@ -112,7 +112,9 @@ export class Ears {
     return {
       hits,
       telemetry: {
-        rpm: drivetrain.rpm,
+        rpm: Math.max(drivetrain.rpm, IDLE_RPM),
+        running: drivetrain.running ? 1 : 0,
+        cranking: drivetrain.cranking ? 1 : 0,
         load: drivetrain.load,
         gear: drivetrain.gear,
         shifting: drivetrain.shifting,
@@ -129,6 +131,11 @@ export class Ears {
         distance,
       },
     };
+  }
+
+  /** Forget what was not heard yet. */
+  silence(): void {
+    this.hits.clear();
   }
 
   private ground(): ReturnType<Terrain['surface']> {
