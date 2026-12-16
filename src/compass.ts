@@ -1,0 +1,107 @@
+import { BONE, GRAPHITE } from './palette';
+import { drawPictogram, type Sight } from './pictograms';
+import { SUN } from './sun';
+
+const WIDTH = 480;
+const HEIGHT = 74;
+const FIELD = 130; // degrees across the strip
+const ICONS = 46; // px from the top
+const LABEL_GAP = 52; // px between two distances
+const LABELS: Record<number, string> = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SO', 270: 'O', 315: 'NO' };
+const DEG = 180 / Math.PI;
+
+export interface Mark {
+  sight: Sight;
+  bearing: number; // degrees
+  distance: number; // m
+}
+
+/** Clockwise from north (-Z), in degrees, of a direction on the ground. */
+export const bearing = (x: number, z: number): number => (Math.atan2(x, -z) * DEG + 360) % 360;
+
+export const formatDistance = (m: number): string =>
+  m < 995 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`;
+
+/** Heading strip: the sun, the start and the sights in range slide along with the points. */
+export class Compass {
+  private readonly context: CanvasRenderingContext2D;
+
+  constructor(canvas: HTMLCanvasElement) {
+    const ratio = Math.min(window.devicePixelRatio, 2);
+    canvas.width = WIDTH * ratio;
+    canvas.height = HEIGHT * ratio;
+    this.context = canvas.getContext('2d')!;
+    this.context.scale(ratio, ratio);
+  }
+
+  /** `sights` from the nearest to the farthest. */
+  draw(heading: number, sights: Mark[]): void {
+    const c = this.context;
+    const at = (angle: number) => WIDTH / 2 + ((((angle - heading + 540) % 360) - 180) / FIELD) * WIDTH;
+    const fade = (x: number) => Math.min(1, Math.max(0, (WIDTH / 2 - Math.abs(x - WIDTH / 2)) / 70));
+    c.clearRect(0, 0, WIDTH, HEIGHT);
+    c.textAlign = 'center';
+    // The strip has almost no background: the shadow keeps it readable on a pale sky.
+    c.shadowColor = 'rgb(0 0 0 / 0.55)';
+    c.shadowBlur = 3;
+    c.fillStyle = BONE;
+    for (let angle = 0; angle < 360; angle += 5) {
+      const x = at(angle);
+      if (x < 0 || x > WIDTH) continue;
+      const point = LABELS[angle];
+      const label = point ?? (angle % 30 === 0 ? String(angle) : null);
+      c.globalAlpha = fade(x) * (label ? 1 : 0.7);
+      c.fillRect(x - 0.75, label ? 23 : 26, 1.5, label ? 10 : 5);
+      if (!label) continue;
+      c.font = `${point?.length === 1 ? '700 21px' : point ? '700 17px' : '600 14px'} "Barlow Condensed", sans-serif`;
+      c.fillText(label, x, 17);
+    }
+    this.sun(at(bearing(SUN.x, SUN.z)), fade);
+
+    c.font = '600 14px "Barlow Condensed", sans-serif';
+    const labelled: number[] = [];
+    const shown = sights.map((mark) => ({ ...mark, x: at(mark.bearing) })).filter(({ x }) => x > 0 && x < WIDTH);
+    for (const { x, distance } of shown) {
+      if (labelled.some((other) => Math.abs(other - x) < LABEL_GAP)) continue; // the nearest one keeps its distance
+      labelled.push(x);
+      c.globalAlpha = fade(x);
+      c.fillStyle = BONE;
+      c.fillText(formatDistance(distance), x, ICONS + 24);
+    }
+    c.shadowColor = 'transparent';
+    for (const { x, sight } of shown.reverse()) {
+      c.globalAlpha = fade(x);
+      drawPictogram(c, sight, x, ICONS, 15);
+    }
+
+    // Straight ahead.
+    c.globalAlpha = 1;
+    c.beginPath();
+    c.moveTo(WIDTH / 2, 28);
+    c.lineTo(WIDTH / 2 + 6, 37);
+    c.lineTo(WIDTH / 2 - 6, 37);
+    c.closePath();
+    c.lineWidth = 3;
+    c.strokeStyle = GRAPHITE;
+    c.stroke();
+    c.fillStyle = BONE;
+    c.fill();
+  }
+
+  private sun(x: number, fade: (x: number) => number): void {
+    const c = this.context;
+    c.globalAlpha = fade(x);
+    c.fillStyle = c.strokeStyle = '#ffd98a';
+    c.lineWidth = 1.5;
+    c.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const [dx, dy] = [Math.cos(i * Math.PI / 4), Math.sin(i * Math.PI / 4)];
+      c.moveTo(x + dx * 5.5, ICONS + dy * 5.5);
+      c.lineTo(x + dx * 8, ICONS + dy * 8);
+    }
+    c.stroke();
+    c.beginPath();
+    c.arc(x, ICONS, 3.8, 0, Math.PI * 2);
+    c.fill();
+  }
+}

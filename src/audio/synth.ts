@@ -1,0 +1,243 @@
+import { EngineSound } from './engine';
+import { IDLE_RPM } from './drivetrain';
+import { clamp, Filter, lerp, Noise } from './math';
+
+// Against the wind and the blows.
+const ENGINE_LEVEL = 0.6;
+const GROUND_LEVEL = 0.45; // tires rolling and sliding
+
+/** Everything the sound needs to know, sent once per frame by the game. */
+export interface Telemetry {
+  rpm: number;
+  load: number;
+  gear: number;
+  shifting: boolean;
+  speed: number; // m/s
+  contact: number; // share of the wheels on the ground
+  slide: number; // 0..1, sideways or digging
+  sand: number; // ground under the wheels, the three add up to about 1
+  gravel: number;
+  firm: number; // rock and salt
+  suspension: number; // m/s, how fast the dampers move
+  brake: number; // 0..1, on wheels that still turn
+  scrape: number; // 0..1, bodywork rubbing
+  front: number; // 0 = heard from behind, 1 = from the front
+  distance: number; // m from the listener
+}
+
+export type HitKind = 'landing' | 'bottom' | 'metal' | 'crate' | 'soft';
+export interface Hit {
+  kind: HitKind;
+  strength: number; // 0..1
+  pan: number; // negative on the left of the screen
+}
+
+const SILENT: Telemetry = {
+  rpm: IDLE_RPM, load: 0, gear: 1, shifting: false, speed: 0, contact: 1, slide: 0, sand: 1, gravel: 0, firm: 0,
+  suspension: 0, brake: 0, scrape: 0, front: 0, distance: 9,
+};
+
+// Struck objects ring at a few frequencies: [Hz, share, seconds to fade].
+const MODES: Record<HitKind, [number, number, number][]> = {
+  landing: [[51, 0.95, 0.12], [94, 0.65, 0.075], [184, 0.4, 0.05], [410, 0.18, 0.03]],
+  bottom: [[72, 0.72, 0.085], [155, 0.45, 0.065], [610, 0.17, 0.04], [1370, 0.14, 0.05], [2240, 0.08, 0.04]],
+  metal: [[64, 0.9, 0.12], [233, 0.35, 0.075], [517, 0.28, 0.09], [1130, 0.2, 0.068], [1870, 0.12, 0.055], [3150, 0.07, 0.04]],
+  crate: [[154, 0.8, 0.047], [318, 0.56, 0.038], [586, 0.48, 0.029], [1040, 0.42, 0.02], [2080, 0.33, 0.012]],
+  soft: [[52, 0.94, 0.115], [104, 0.54, 0.065], [168, 0.25, 0.04]],
+};
+const THUMP: Record<HitKind, [number, number, number]> = { // noise: low-pass Hz, level, fade in s
+  landing: [1450, 0.85, 0.085],
+  bottom: [1900, 0.56, 0.045],
+  metal: [3100, 0.75, 0.065],
+  crate: [4200, 0.94, 0.022],
+  soft: [720, 0.72, 0.18],
+};
+
+interface Voice {
+  modes: { phase: number; step: number; level: number; keep: number }[];
+  noise: number;
+  keep: number;
+  filter: Filter;
+  pan: number;
+  age: number;
+  duration: number;
+  bend: number;
+}
+
+export class VehicleSynth {
+  private target: Telemetry = { ...SILENT };
+  private readonly now: Telemetry = { ...SILENT };
+  private readonly engine: EngineSound;
+  private readonly noise = new Noise(7331);
+  private readonly voices: Voice[] = [];
+  private readonly engineFar: Filter[];
+  private readonly roll: Filter[];
+  private readonly hiss: Filter[];
+  private readonly plough: Filter[];
+  private readonly wind: Filter[];
+  private readonly stone: Filter[];
+  private readonly damper: Filter;
+  private readonly pads: Filter;
+  private readonly rub: Filter;
+  private readonly rumbleCut: Filter[];
+  private tread = 0;
+  private gust = 0;
+  private churn = 0;
+  private duck = 0;
+  private readonly stones = new Float64Array(2);
+  private readonly blows = new Float64Array(2);
+  private control = 0;
+
+  constructor(private readonly rate: number) {
+    const pair = (f: number, q: number) => [new Filter(rate, f, q), new Filter(rate, f * 1.07, q)];
+    this.engine = new EngineSound(rate);
+    this.engineFar = pair(9000, 0.6);
+    this.roll = pair(300, 0.6);
+    this.hiss = pair(2400, 0.7);
+    this.plough = pair(420, 0.9);
+    this.wind = pair(400, 0.6);
+    this.stone = pair(2600, 4);
+    this.damper = new Filter(rate, 240, 0.8);
+    this.pads = new Filter(rate, 2100, 3);
+    this.rub = new Filter(rate, 1300, 1.2);
+    this.rumbleCut = [new Filter(rate, 28, 0.7), new Filter(rate, 28, 0.7)];
+  }
+
+  set(t: Telemetry): void {
+    this.target = t;
+  }
+
+  hit({ kind, strength, pan }: Hit): void {
+    const s = clamp(strength, 0, 1);
+    this.strike(kind, s, pan, 0);
+    // The boards clatter against one another just after the box takes the blow.
+    if (kind === 'crate' && s > 0.32) this.strike(kind, s * 0.53, pan, 0.024 + 0.03 * this.noise.unit());
+  }
+
+  private strike(kind: HitKind, s: number, pan: number, delay: number): void {
+    const detune = 1 + (kind === 'crate' ? 0.18 : 0.08) * this.noise.next();
+    const [cutoff, level, fade] = THUMP[kind];
+    // Harder blows are louder and brighter.
+    this.voices.push({
+      modes: MODES[kind].map(([f, share, seconds]) => ({
+        phase: 0, step: (f * detune * 2 * Math.PI) / this.rate, level: share * s * (f > 300 ? s : 1), keep: 1 - 1 / (seconds * this.rate),
+      })),
+      noise: level * s,
+      keep: 1 - 1 / (fade * this.rate),
+      filter: new Filter(this.rate, cutoff * (0.5 + 0.8 * s), 0.7),
+      pan,
+      age: -Math.round(delay * this.rate),
+      duration: this.rate * (kind === 'crate' ? 0.32 : 1.1),
+      bend: kind === 'landing' || kind === 'soft' ? 0.72 * s : 0,
+    });
+    if (this.voices.length > 14) this.voices.shift();
+  }
+
+  process(left: Float32Array, right: Float32Array): void {
+    const { noise, rate, now, blows } = this;
+    const ease = 1 - Math.exp(-1 / (0.018 * rate));
+    const out = [left, right];
+    const t = this.target;
+    this.engine.render(left.length, t.rpm, t.load, t.gear, t.shifting);
+    for (let i = 0; i < left.length; i++) {
+      now.rpm += (t.rpm - now.rpm) * ease;
+      now.load += (t.load - now.load) * ease;
+      now.speed += (t.speed - now.speed) * ease;
+      now.contact += (t.contact - now.contact) * ease;
+      now.slide += (t.slide - now.slide) * ease;
+      now.sand += (t.sand - now.sand) * ease;
+      now.gravel += (t.gravel - now.gravel) * ease;
+      now.firm += (t.firm - now.firm) * ease;
+      now.suspension += (t.suspension - now.suspension) * ease;
+      now.brake += (t.brake - now.brake) * ease;
+      now.scrape += (t.scrape - now.scrape) * ease;
+      now.front += (t.front - now.front) * ease;
+      now.distance += (t.distance - now.distance) * ease;
+
+      const raw = now.speed / 30;
+      const pace = raw < 1.4 ? raw : Math.min(1.4 + (raw - 1.4) * 0.5, 1.8); // still rises past 150 km/h, but less
+      if (this.control-- <= 0) {
+        this.control = 63;
+        // Slow random swells: steady noise sounds like a radio, not like a desert.
+        this.gust += (noise.next() - this.gust) * 0.004;
+        this.churn += (noise.next() - this.churn) * 0.03;
+        const far = clamp(14000 / (1 + now.distance / 14), 1500, 14000);
+        for (const f of this.engineFar) f.set(far, 0.6);
+        for (const f of this.roll) f.set(110 + 330 * pace + 260 * now.gravel, 0.6);
+        for (const f of this.hiss) f.set(940 + 1050 * pace + now.gravel * 1800, 0.8);
+        // Loose material rasps over a broad band. Rubber on rock approaches a squeal.
+        const scrape = (320 + 370 * pace + 270 * now.gravel) * (1 + 1.8 * this.churn);
+        const squeal = 670 + 410 * now.slide + 160 * pace + 560 * this.churn;
+        for (const f of this.plough) f.set(lerp(scrape, squeal, now.firm), 0.95 + 12 * now.firm * now.slide);
+        for (const f of this.wind) f.set(240 + 520 * pace * (1 + 2 * this.gust), 0.6);
+        this.damper.set(150 + 260 * Math.min(now.suspension, 2), 0.8);
+      }
+
+      // Chunky tires hum on hard ground: one beat per tread block.
+      this.tread = (this.tread + now.speed * (1 + this.churn * 0.32) / 0.085 / rate) % 1;
+      const hum = Math.sin(this.tread * 2 * Math.PI) * now.firm * pace * now.contact * (1 - now.slide) * 0.028;
+
+      this.damper.run(noise.next());
+      const damping = this.damper.band * Math.min(now.suspension, 2.5) * 0.07;
+      this.pads.run(noise.next());
+      const braking = this.pads.band * now.brake * now.contact * Math.min(now.speed / 7, 1) * 0.085;
+      this.rub.run(noise.next() * (0.5 + 0.5 * Math.abs(noise.next())));
+      const rubbing = this.rub.band * now.scrape * 0.3;
+
+      blows[0] = blows[1] = 0;
+      for (const v of this.voices) {
+        if (++v.age <= 0) continue;
+        v.noise *= v.keep;
+        v.filter.run(noise.next());
+        let y = v.filter.low * v.noise * 1.6 * Math.min(1, v.age / (0.001 * rate));
+        v.bend *= 1 - 52 / rate;
+        for (const m of v.modes) {
+          m.phase += m.step * (1 + v.bend);
+          m.level *= m.keep;
+          y += Math.sin(m.phase) * m.level * 0.55;
+        }
+        blows[0] += y * (1 - v.pan);
+        blows[1] += y * (1 + v.pan);
+      }
+      // Make room for a hard hit without turning down the whole scene.
+      const impact = Math.min(1, Math.max(Math.abs(blows[0]), Math.abs(blows[1])) * 2);
+      this.duck += (impact - this.duck) * (impact > this.duck ? 620 : 10) / rate;
+
+      const rolling = pace * now.contact;
+      const slip = now.slide * now.contact * Math.min(1, now.speed / 7 + 0.4 * now.load);
+      const spray = slip * (1 + 2.4 * this.churn);
+      const stoneRate = now.gravel * (now.speed * now.contact + 24 * slip) / rate;
+      const closeness = 1 / (1 + Math.max(0, now.distance - 9) / 16);
+      // Keep the idle quiet and ease the gain up with the tachometer.
+      const engineGain = ENGINE_LEVEL * (0.58 + 0.84 * clamp((now.rpm - IDLE_RPM) / 2700, 0, 1));
+      for (let c = 0; c < 2; c++) {
+        // Pebbles thrown against the floor and the wheel arches, one by one.
+        if (noise.unit() < stoneRate) {
+          this.stones[c] += 0.45 + 1.9 * noise.unit() ** 3;
+          this.stone[c].set(820 + 3000 * noise.unit(), 4);
+        }
+        this.stone[c].run(this.stones[c] * noise.next());
+        this.stones[c] *= 1 - 215 / rate;
+
+        this.roll[c].run(noise.next());
+        this.hiss[c].run(noise.next());
+        this.plough[c].run(noise.next());
+        this.wind[c].run(noise.next());
+        const ground = this.roll[c].low * rolling * (0.5 + 0.25 * now.gravel)
+          + this.hiss[c].band * (rolling * (0.09 * now.sand + 0.13 * now.gravel + 0.04 * now.firm)
+            + spray * (0.17 * now.sand + 0.13 * now.gravel + 0.08 * now.firm))
+          + this.plough[c].band * spray * (0.67 * now.sand + 0.41 * now.gravel + 1.15 * now.firm)
+          + this.stone[c].band * 0.86;
+        const air = this.wind[c].low * (0.024 + 0.26 * pace * pace * (1 + 2.5 * this.gust));
+        this.engineFar[c].run(this.engine.sample(c, i, now.front) * engineGain);
+        const truck = this.engineFar[c].low * (1 - 0.48 * this.duck) + GROUND_LEVEL * (ground + hum) + damping + braking + rubbing + blows[c];
+        const mixed = this.rumbleCut[c].run(truck * closeness + air * lerp(0.6, 1, closeness));
+        // Loud moments are squeezed, as an ear would: never a hard clip.
+        out[c][i] = Math.tanh(mixed * 1.15) * 0.8;
+      }
+    }
+    for (let v = this.voices.length - 1; v >= 0; v--) {
+      if (this.voices[v].age > this.voices[v].duration) this.voices.splice(v, 1);
+    }
+  }
+}

@@ -1,0 +1,604 @@
+import * as THREE from 'three';
+import RAPIER from '@dimforge/rapier3d-compat';
+import type { DriveInput } from './input';
+import { Lights } from './lights';
+import type { Terrain } from './terrain';
+import type { TireMark } from './tracks';
+
+// Model space (three.js, from the Blender export): front = +Z, left = +X, up = +Y,
+// origin on the ground under the middle of the truck.
+const WHEEL_NAMES = ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'] as const;
+const FRONT = [true, true, false, false];
+
+export const GRAVITY = 14; // m/s², above 9.81 so jumps feel heavy instead of floaty
+
+const DEG = Math.PI / 180;
+
+const TUNING = {
+  mass: 2200,                 // kg, a real Raptor is ~2 600 kg
+
+  suspensionRest: 0.42,       // m
+  suspensionTravel: 0.4,      // m
+  bumpStop: 0.1,              // m of extra sink before a hard landing is caught
+  bumpStopKeep: 0.3,          // share of the falling speed kept per step past that point
+  suspensionStiffness: 24,
+  suspensionCompression: 2.2, // damping while compressing
+  suspensionRelaxation: 3.0,  // damping while extending
+  maxSuspensionForce: 1e6,
+
+  engineForce: 6600,          // N per wheel (four-wheel drive)
+  reverseForce: 2600,
+  brakeForce: 120,
+  handbrakeForce: 160,        // rear wheels only
+  idleBrake: 8,               // engine braking
+  parkingBrake: 120,          // holds the truck on a slope when nothing is pressed
+  sandDrag: 0.9,              // m/s², lost to soft sand whatever the speed
+  sandDragSpeed: 0.02,        // 1/s, extra loss per m/s
+  topSpeed: 80,               // m/s, where the engine stops pushing: the sand holds the truck well below
+
+  maxSteer: 0.6,              // rad, at low speed
+  cornering: 15,              // m/s², lateral acceleration asked at full lock (sets the lock at speed)
+  steerInRate: 4.5,           // 1/s, share of the lock applied per second
+  steerOutRate: 9,            // 1/s, the wheel centers faster than it turns
+
+  frictionSlip: 1.6,          // grip limit
+  sideGrip: 0.16,             // share of the sideways speed cancelled per step: sand gives a little
+  sideGripFirm: 0.32,         // same on rock, salt and gravel
+  firmGroundDrag: 0.25,       // share of the sand drag left on hard ground
+  maxGroundTilt: 35 * DEG,    // steeper ground (cliffs) is not used to orient the truck
+  climbSlope: 0.72,           // upward part of the ground normal: full traction above (about 44°)
+  wallSlope: 0.6,             // no traction below (about 53°)
+  sideGripStill: 1.0,         // same near standstill, so the truck does not creep down a slope
+  sideGripSliding: 0.012,     // same, sliding
+
+  driftMinSpeed: 7,           // m/s
+  driftMinSteer: 0.2,         // share of the lock needed to start or leave a slide
+  driftAngle: 28 * DEG,       // nose angle held with no steering
+  driftAngleIn: 42 * DEG,     // steering into the slide
+  driftAngleOut: 8 * DEG,     // counter-steering
+  driftIn: 1.3,               // 1/s, how fast the grip lets go: the angle builds up with it
+  driftOut: 1.8,              // 1/s, how fast it comes back
+  driftFollow: 3.5,           // 1/s, how fast the nose goes to the wanted angle
+  driftAssist: 10,            // 1/s, strength of the spin-out protection
+  driftMaxYawRate: 1.7,       // rad/s
+  driftCurve: 6,              // m/s², how tightly a slide turns with no steering
+  driftCurveIn: 10,           // steering into the slide
+  driftCurveOut: 0,           // counter-steering
+  driftEngine: 0.42,          // share of the engine force, so a held slide settles at a steady speed
+
+  airDelay: 0.08,             // s without any wheel on the ground
+  airNoseDown: 6 * DEG,       // tilts are relative to the slope below
+  airNoseUp: 20 * DEG,
+  airRoll: 18 * DEG,
+  airStiffness: 14,
+  airDamping: 5,
+  airSpinStop: 9,             // 1/s, a truck that takes off mid-slide keeps its angle instead of spinning
+  landingSlide: 0.5,          // grip given up on touchdown, so a crooked landing slides instead of flipping
+};
+
+const UP = new THREE.Vector3(0, 1, 0);
+const AXLE = new THREE.Vector3(1, 0, 0);
+
+interface Snapshot {
+  position: THREE.Vector3;
+  rotation: THREE.Quaternion;
+  wheels: { length: number; steer: number; spin: number }[];
+  slip: number;
+}
+
+const emptySnapshot = (): Snapshot => ({
+  position: new THREE.Vector3(),
+  rotation: new THREE.Quaternion(),
+  wheels: WHEEL_NAMES.map(() => ({ length: 0, steer: 0, spin: 0 })),
+  slip: 0,
+});
+
+type Belongs = (material: string, corner: THREE.Vector3, hub: THREE.Vector3) => boolean;
+
+const isBrake: Belongs = (material) => material === 'Frein';
+/** Hub cover, badge, its letters and the tire valve: the model leaves them in the body. */
+const isRimDetail: Belongs = (material, corner, hub) => {
+  const reach = Math.hypot(corner.y - hub.y, corner.z - hub.z);
+  if (material === 'Metal_noir') return Math.abs(corner.x) > 0.91 && reach < 0.14;
+  return ['Black', 'Metal_alu', 'Plastique_noir'].includes(material) && Math.abs(corner.x) > 1.04 && reach < 0.3;
+};
+
+/** Takes parts out of the body: one group per wheel, centered on its hub. Left and right share a mesh in the model. */
+function detach(model: THREE.Object3D, hubs: THREE.Vector3[], belongs: Belongs): THREE.Group[] {
+  const groups = hubs.map(() => new THREE.Group());
+  const sources: THREE.Mesh[] = [];
+  model.updateMatrixWorld(true);
+  model.traverse((o) => {
+    if (o instanceof THREE.Mesh) sources.push(o);
+  });
+  const corner = new THREE.Vector3();
+  for (const source of sources) {
+    const { index, attributes } = source.geometry as THREE.BufferGeometry;
+    if (!index) continue;
+    const { name: material } = source.material as THREE.Material;
+    const kept: number[] = [];
+    const triangles: number[][] = hubs.map(() => []);
+    for (let t = 0; t < index.count; t += 3) {
+      corner.fromBufferAttribute(attributes.position as THREE.BufferAttribute, index.getX(t)).applyMatrix4(source.matrixWorld);
+      const nearest = hubs.reduce((best, hub, i) => (hub.distanceTo(corner) < hubs[best].distanceTo(corner) ? i : best), 0);
+      (belongs(material, corner, hubs[nearest]) ? triangles[nearest] : kept).push(index.getX(t), index.getX(t + 1), index.getX(t + 2));
+    }
+    if (kept.length === index.count) continue;
+    triangles.forEach((list, i) => {
+      if (!list.length) return;
+      const geometry = new THREE.BufferGeometry();
+      for (const [name, attribute] of Object.entries(attributes)) geometry.setAttribute(name, attribute);
+      geometry.setIndex(list);
+      const part = new THREE.Mesh(geometry, source.material);
+      part.castShadow = part.receiveShadow = true;
+      part.applyMatrix4(source.matrixWorld);
+      part.position.sub(hubs[i]);
+      groups[i].add(part);
+    });
+    if (kept.length) source.geometry.setIndex(kept);
+    else source.removeFromParent();
+  }
+  return groups;
+}
+
+const wrapAngle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+
+export class Vehicle {
+  readonly chassis: RAPIER.RigidBody;
+  readonly controller: RAPIER.DynamicRayCastVehicleController;
+  readonly body = new THREE.Group();
+  private readonly wheels: THREE.Object3D[] = [];
+  /** They follow the hub and the steering, but do not spin with the rim. */
+  private readonly brakes: THREE.Group[];
+  readonly lights: Lights;
+  private readonly wheelBaseQuat: THREE.Quaternion[] = [];
+  private readonly connections: { x: number; y: number; z: number }[] = [];
+  private readonly wheelbase: number;
+  private readonly steerQuat = new THREE.Quaternion();
+  private readonly spinQuat = new THREE.Quaternion();
+  private previous = emptySnapshot();
+  private current = emptySnapshot();
+  private steer = 0;       // rad, front wheels
+  private steerShare = 0;  // -1..1, eased keyboard steering
+  private driftSide = 0;   // 1 = sliding through a left turn, -1 = right, 0 = not drifting
+  private slide = 0;       // 0 = full grip, 1 = fully sliding
+  private slip = 0;        // rad, nose angle relative to the direction of travel (positive = nose to the left)
+  private travelHeading = 0;
+  private airTime = 0;
+  /** Speed into the ground at the last touchdown, in m/s. Read and cleared by the effects. */
+  impact = 0;
+  /** Speed at which the suspension hit its stops, in m/s. Read and cleared by the effects. */
+  bottomed = 0;
+  /** Heading for the camera: partly the direction of travel, so a slide is seen from the side. */
+  viewHeading = 0;
+  /** Direction the truck points to, as drawn. */
+  drawnHeading = 0;
+
+  constructor(model: THREE.Object3D, world: RAPIER.World, scene: THREE.Scene, private readonly terrain: Terrain) {
+    const spawn = new THREE.Vector3(0, terrain.height(0, 0) + 1, 0);
+
+    // Pull the wheels out of the model: the rest becomes the body that follows the chassis.
+    const hubs: THREE.Vector3[] = [];
+    let radius = 0.47;
+    for (const name of WHEEL_NAMES) {
+      const node = model.getObjectByName(name);
+      if (!node) throw new Error(`Missing ${name} in raptor.glb`);
+      model.updateMatrixWorld(true);
+      const hub = new THREE.Vector3().setFromMatrixPosition(node.matrixWorld);
+      hubs.push(hub);
+      const box = new THREE.Box3().setFromObject(node);
+      radius = (box.max.y - box.min.y) / 2;
+      node.removeFromParent();
+      node.position.set(0, 0, 0);
+      this.wheelBaseQuat.push(node.quaternion.clone());
+      this.wheels.push(node);
+      this.body.add(node);
+    }
+    this.brakes = detach(model, hubs, isBrake);
+    detach(model, hubs, isRimDetail).forEach((details, i) => {
+      details.quaternion.copy(this.wheelBaseQuat[i]).invert();
+      this.wheels[i].add(details);
+    });
+    this.body.add(model, ...this.brakes);
+    this.lights = new Lights(model);
+    model.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true;
+    });
+    scene.add(this.body);
+
+    // Chassis collider: a box over the wheels, from the sills to the roof.
+    const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+    this.chassis = world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic()
+        .setTranslation(spawn.x, spawn.y, spawn.z)
+        .setCanSleep(false)
+        .setLinearDamping(0.05)
+        .setAngularDamping(0.4),
+    );
+    const halfX = Math.min(size.x, 2.2) / 2;
+    const halfZ = size.z / 2 - 0.1;
+    const bottom = radius + 0.1;
+    const top = size.y - 0.05;
+    const halfY = (top - bottom) / 2;
+    // Box inertia, but the center of mass sits at axle height (collider-local), so the
+    // truck does not roll over on every turn.
+    const m = TUNING.mass;
+    const [w, h, l] = [2 * halfX, 2 * halfY, 2 * halfZ];
+    const inertia = { x: (m / 12) * (h * h + l * l), y: (m / 12) * (w * w + l * l), z: (m / 12) * (w * w + h * h) };
+    world.createCollider(
+      RAPIER.ColliderDesc.cuboid(halfX, halfY, halfZ)
+        .setTranslation(0, bottom + halfY, 0)
+        .setMassProperties(m, { x: 0, y: radius - (bottom + halfY), z: 0 }, inertia, { x: 0, y: 0, z: 0, w: 1 })
+        .setFriction(0.4)
+        .setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS)
+        .setContactForceEventThreshold(3000),
+      this.chassis,
+    );
+
+    this.controller = world.createVehicleController(this.chassis);
+    this.controller.indexUpAxis = 1;
+    this.controller.setIndexForwardAxis = 2;
+    // The springs sink by this much under the weight: wheels then sit where the model has them.
+    const sag = GRAVITY / (4 * TUNING.suspensionStiffness);
+    this.wheelbase = hubs[0].z - hubs[2].z;
+    hubs.forEach((hub, i) => {
+      const connection = { x: hub.x, y: hub.y + TUNING.suspensionRest - sag, z: hub.z };
+      this.connections.push(connection);
+      this.controller.addWheel(connection, { x: 0, y: -1, z: 0 }, { x: -1, y: 0, z: 0 }, TUNING.suspensionRest, radius);
+      this.controller.setWheelMaxSuspensionTravel(i, TUNING.suspensionTravel);
+      this.controller.setWheelSuspensionStiffness(i, TUNING.suspensionStiffness);
+      this.controller.setWheelSuspensionCompression(i, TUNING.suspensionCompression);
+      this.controller.setWheelSuspensionRelaxation(i, TUNING.suspensionRelaxation);
+      this.controller.setWheelMaxSuspensionForce(i, TUNING.maxSuspensionForce);
+      this.controller.setWheelFrictionSlip(i, TUNING.frictionSlip);
+      this.controller.setWheelSideFrictionStiffness(i, TUNING.sideGrip);
+    });
+    this.write(this.previous);
+    this.write(this.current);
+  }
+
+  /** Ground speed in m/s (negative when reversing). */
+  get speed(): number {
+    const { forward, planar } = this.motion();
+    return planar * (forward < -0.2 ? -1 : 1);
+  }
+
+  get drifting(): boolean {
+    return this.driftSide !== 0;
+  }
+
+  get airborne(): boolean {
+    return this.airTime > TUNING.airDelay;
+  }
+
+  update(input: DriveInput, dt: number): void {
+    const turn = input.steer;
+    const { forward, planar, heading } = this.motion();
+
+    const grounded = [0, 1, 2, 3].some((i) => this.controller.wheelIsInContact(i));
+    if (grounded) {
+      if (this.airborne) {
+        this.slide = Math.max(this.slide, TUNING.landingSlide);
+        this.impact = Math.max(0, -this.speedOffGround());
+      }
+      this.airTime = 0;
+    } else {
+      this.airTime += dt;
+    }
+
+    // Nose angle relative to the direction of travel, and how fast that direction turns.
+    let travelRate = 0;
+    if (forward > 2) {
+      const v = this.chassis.linvel();
+      const travel = Math.atan2(v.x, v.z);
+      travelRate = THREE.MathUtils.clamp(wrapAngle(travel - this.travelHeading) / dt, -3, 3);
+      this.travelHeading = travel;
+      this.slip = wrapAngle(heading - travel);
+    } else {
+      this.travelHeading = heading;
+      this.slip = 0;
+    }
+
+    this.updateDrift(input, turn, forward, grounded, dt);
+    if (this.airborne) this.levelInAir(input, turn, dt);
+    else if (grounded && forward > 2 && this.slide > 0.01) this.holdSlide(turn, travelRate, dt);
+    this.updateSteering(turn, planar, dt);
+    this.drive(input, forward, planar, dt);
+    if (grounded) {
+      this.catchLanding();
+      this.dragInSand(dt);
+    }
+  }
+
+  /** Bump stops: the springs alone would let a big landing push the truck through the ground. */
+  private catchLanding(): void {
+    const loaded = TUNING.suspensionRest - GRAVITY / (4 * TUNING.suspensionStiffness);
+    const length = [0, 1, 2, 3].reduce((sum, i) => sum + (this.controller.wheelSuspensionLength(i) ?? loaded), 0) / 4;
+    const into = this.speedOffGround();
+    if (into < -1 && length < loaded - TUNING.bumpStop) {
+      this.bottomed = Math.max(this.bottomed, -into);
+      const v = this.chassis.linvel();
+      const push = -into * (1 - TUNING.bumpStopKeep);
+      const n = this.groundNormal();
+      this.chassis.setLinvel({ x: v.x + n.x * push, y: v.y + n.y * push, z: v.z + n.z * push }, true);
+    }
+  }
+
+  private dragInSand(dt: number): void {
+    const v = this.chassis.linvel();
+    const speed = Math.hypot(v.x, v.y, v.z);
+    if (speed < 0.5) return;
+    const share = THREE.MathUtils.lerp(1, TUNING.firmGroundDrag, this.firmness());
+    const keep = Math.max(0, 1 - ((TUNING.sandDrag + TUNING.sandDragSpeed * speed) * share * dt) / speed);
+    this.chassis.setLinvel({ x: v.x * keep, y: v.y * keep, z: v.z * keep }, true);
+  }
+
+  private groundNormal(): THREE.Vector3 {
+    const t = this.chassis.translation();
+    return this.drivableNormal(t.x, t.z);
+  }
+
+  private drivableNormal(x: number, z: number): THREE.Vector3 {
+    const n = this.terrain.normal(x, z);
+    const tilt = Math.acos(Math.min(n.y, 1));
+    return tilt <= TUNING.maxGroundTilt ? n : n.lerpVectors(UP, n, TUNING.maxGroundTilt / tilt).normalize();
+  }
+
+  private firmness(): number {
+    const t = this.chassis.translation();
+    return this.terrain.surface(t.x, t.z).firm;
+  }
+
+  /** Speed away from the ground surface (negative when falling into it), whatever the slope. */
+  private speedOffGround(): number {
+    const v = this.chassis.linvel();
+    const n = this.groundNormal();
+    return v.x * n.x + v.y * n.y + v.z * n.z;
+  }
+
+  private updateDrift(input: DriveInput, turn: number, forward: number, grounded: boolean, dt: number): void {
+    if (grounded && input.handbrake && Math.abs(turn) > TUNING.driftMinSteer && forward > TUNING.driftMinSpeed) {
+      this.driftSide = Math.sign(turn); // also flips a running slide to the other side
+    } else if (this.drifting) {
+      const straightened = turn * this.driftSide < -TUNING.driftMinSteer && this.slip * this.driftSide < 12 * DEG;
+      const released = input.throttle < 0.1 && !input.handbrake;
+      if (straightened || released || forward < TUNING.driftMinSpeed * 0.6) this.driftSide = 0;
+    }
+    if (this.drifting) this.slide = Math.min(1, this.slide + TUNING.driftIn * dt);
+    else if (grounded) this.slide = Math.max(0, this.slide - TUNING.driftOut * dt);
+  }
+
+  /** Steer the nose toward the wanted slide angle: the player picks the angle, the truck never spins out. */
+  private holdSlide(turn: number, travelRate: number, dt: number): void {
+    let wanted = 0;
+    if (this.drifting) {
+      const into = turn * this.driftSide;
+      const pick = (inside: number, neutral: number, outside: number) => THREE.MathUtils.lerp(neutral, into > 0 ? inside : outside, Math.abs(into));
+      wanted = this.driftSide * this.slide * pick(TUNING.driftAngleIn, TUNING.driftAngle, TUNING.driftAngleOut);
+
+      // Bend the path without losing speed: sliding tires alone would let the truck run wide.
+      const v = this.chassis.linvel();
+      const curve = pick(TUNING.driftCurveIn, TUNING.driftCurve, TUNING.driftCurveOut);
+      const bend = (this.driftSide * this.slide * curve * dt) / Math.max(Math.hypot(v.x, v.z), TUNING.driftMinSpeed);
+      const bent = new THREE.Vector3(v.x, v.y, v.z).applyAxisAngle(UP, bend);
+      this.chassis.setLinvel(bent, true);
+    }
+    const rate = THREE.MathUtils.clamp(
+      travelRate + TUNING.driftFollow * (wanted - this.slip), -TUNING.driftMaxYawRate, TUNING.driftMaxYawRate,
+    );
+    const w = this.chassis.angvel();
+    const up = UP.clone().applyQuaternion(this.rotation()); // turn around the truck's own axis, also on slopes
+    const turnRate = w.x * up.x + w.y * up.y + w.z * up.z;
+    const add = (rate - turnRate) * Math.min(1, TUNING.driftAssist * dt * this.slide);
+    this.chassis.setAngvel({ x: w.x + up.x * add, y: w.y + up.y * add, z: w.z + up.z * add }, true);
+  }
+
+  /** In the air the truck lines up with the slope it is about to meet; the keys tilt it from there. */
+  private levelInAir(input: DriveInput, turn: number, dt: number): void {
+    const q = this.rotation();
+    const pitch = input.reverse ? -TUNING.airNoseUp * input.reverse : TUNING.airNoseDown * input.throttle;
+    const wanted = new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(pitch, this.motion().heading, -turn * TUNING.airRoll, 'YXZ'),
+    );
+    const t = this.chassis.translation();
+    const v = this.chassis.linvel();
+    const slope = this.drivableNormal(t.x + v.x * 0.35, t.z + v.z * 0.35).lerp(UP, 0.25).normalize();
+    wanted.premultiply(new THREE.Quaternion().setFromUnitVectors(UP, slope));
+    const error = wanted.multiply(q.invert());
+    if (error.w < 0) error.set(-error.x, -error.y, -error.z, -error.w);
+    const w = this.chassis.angvel();
+    const pull = (e: number, rate: number) => rate + (TUNING.airStiffness * 2 * e - TUNING.airDamping * rate) * dt;
+    this.chassis.setAngvel({ x: pull(error.x, w.x), y: w.y * (1 - (1 + TUNING.airSpinStop * this.slide) * dt), z: pull(error.z, w.z) }, true);
+  }
+
+  private updateSteering(turn: number, planar: number, dt: number): void {
+    const centering = turn * this.steerShare < 0 || Math.abs(turn) < Math.abs(this.steerShare);
+    const step = (centering ? TUNING.steerOutRate : TUNING.steerInRate) * dt;
+    this.steerShare += THREE.MathUtils.clamp(turn - this.steerShare, -step, step);
+
+    // Full lock always asks for the same cornering force: sharp when slow, stable when fast.
+    const lock = Math.min(TUNING.maxSteer, Math.atan((this.wheelbase * TUNING.cornering) / Math.max(planar * planar, 1)));
+    const gripping = this.steerShare * lock;
+    // In a slide the front wheels point where the truck is going, like a driver counter-steering.
+    const sliding = THREE.MathUtils.clamp(-this.slip + this.steerShare * 0.12, -TUNING.maxSteer, TUNING.maxSteer);
+    this.steer = THREE.MathUtils.lerp(gripping, sliding, this.drifting ? this.slide : 0);
+  }
+
+  private drive(input: DriveInput, forward: number, planar: number, dt: number): void {
+    // One pedal per direction: "forward" brakes while rolling backward, "reverse" brakes while rolling forward.
+    const speedRatio = Math.min(Math.abs(forward) / TUNING.topSpeed, 1);
+    let engine = 0;
+    let brake = 0;
+    if (input.throttle && input.throttle >= input.reverse) {
+      if (forward < -1) brake = TUNING.brakeForce * input.throttle;
+      else engine = TUNING.engineForce * input.throttle * (1 - speedRatio ** 2) * (this.drifting ? THREE.MathUtils.lerp(1, TUNING.driftEngine, this.slide) : 1);
+    } else if (input.reverse) {
+      if (forward > 1) brake = TUNING.brakeForce * input.reverse;
+      else engine = -TUNING.reverseForce * input.reverse * Math.max(0, 1 + forward / 12);
+    } else {
+      brake = planar < 1.5 ? TUNING.parkingBrake : TUNING.idleBrake;
+    }
+
+    const pedal = Math.max(input.throttle, input.reverse);
+    this.lights.brake.lit = input.handbrake || (pedal > 0.05 && brake > 0);
+    if (engine) this.lights.reverse.lit = engine < 0;
+    else if (pedal || planar < 0.5) this.lights.reverse.lit = false;
+    this.lights.update(dt);
+
+    // Grip is blended on a log scale, otherwise it would all come back in the last instant.
+    const moving = THREE.MathUtils.lerp(TUNING.sideGrip, TUNING.sideGripFirm, this.firmness());
+    const grip = THREE.MathUtils.lerp(TUNING.sideGripStill, moving, THREE.MathUtils.smoothstep(planar, 1, 6));
+    const sideGrip = grip * (TUNING.sideGripSliding / grip) ** this.slide;
+    for (let i = 0; i < 4; i++) {
+      // Once sliding, the handbrake no longer slows the truck: it only keeps the slide going.
+      const locked = input.handbrake && !FRONT[i] && !this.drifting;
+      this.controller.setWheelSteering(i, FRONT[i] ? this.steer : 0);
+      // A wheel against a cliff spins without climbing: the truck slides back down.
+      const steepness = this.controller.wheelContactNormal(i)?.y ?? 1;
+      const hold = THREE.MathUtils.smoothstep(steepness, TUNING.wallSlope, TUNING.climbSlope);
+      this.controller.setWheelFrictionSlip(i, TUNING.frictionSlip * Math.max(hold, 0.1));
+      this.controller.setWheelEngineForce(i, locked ? 0 : engine * hold);
+      this.controller.setWheelBrake(i, locked ? TUNING.handbrakeForce : brake);
+      this.controller.setWheelSideFrictionStiffness(i, sideGrip);
+    }
+    this.controller.updateVehicle(dt);
+  }
+
+  private rotation(): THREE.Quaternion {
+    const r = this.chassis.rotation();
+    return new THREE.Quaternion(r.x, r.y, r.z, r.w);
+  }
+
+  private motion(): { forward: number; planar: number; heading: number } {
+    const v = this.chassis.linvel();
+    const nose = new THREE.Vector3(0, 0, 1).applyQuaternion(this.rotation());
+    return {
+      forward: v.x * nose.x + v.y * nose.y + v.z * nose.z,
+      planar: Math.hypot(v.x, v.z),
+      heading: Math.atan2(nose.x, nose.z),
+    };
+  }
+
+  /** Nose angle relative to the direction of travel, in radians. */
+  get slipAngle(): number {
+    return this.slip;
+  }
+
+  /** Share of the best possible hold: ground, wheels touching it, and slide. */
+  get grip(): number {
+    const touching = [0, 1, 2, 3].filter((i) => this.controller.wheelIsInContact(i)).length / 4;
+    const hold = THREE.MathUtils.lerp(TUNING.sideGrip, TUNING.sideGripFirm, this.firmness()) / TUNING.sideGripFirm;
+    return hold * touching * (1 - this.slide * (1 - TUNING.sideGripSliding / TUNING.sideGrip));
+  }
+
+  /** Front left, front right, rear left, rear right. */
+  get wheelContacts(): boolean[] {
+    return [0, 1, 2, 3].map((i) => this.controller.wheelIsInContact(i));
+  }
+
+  /** Where the front wheels point, in radians, left positive. */
+  get steering(): number {
+    return this.steer;
+  }
+
+  /** How much the truck travels sideways: 0 = straight, 1 = fully across. */
+  get sideways(): number {
+    return this.airborne ? 0 : Math.abs(Math.sin(this.slip));
+  }
+
+  /** Where a wheel presses the sand, or null when it is off the ground. */
+  contact(wheel: number): (TireMark & { y: number }) | null {
+    if (!this.controller.wheelIsInContact(wheel)) return null;
+    const p = this.controller.wheelContactPoint(wheel);
+    return p && { x: p.x, y: p.y, z: p.z, heading: this.motion().heading };
+  }
+
+  /** How hard the tires throw sand (0 = rolling slowly, about 2 = full slide) and which way it goes. */
+  churn(input: DriveInput): { amount: number; velocity: THREE.Vector3 } {
+    const { planar } = this.motion();
+    const v = this.chassis.linvel();
+    const nose = new THREE.Vector3(0, 0, 1).applyQuaternion(this.rotation());
+    const sideways = Math.abs(Math.sin(this.slip)) * Math.min(planar / 15, 1.5);
+    const spinning = input.throttle * 0.9 * Math.max(0, 1 - planar / 14);
+    const t = this.chassis.translation();
+    const ground = this.terrain.surface(t.x, t.z);
+    const loose = 1 - Math.max(ground.rock * 0.92, ground.salt * 0.55, ground.gravel * 0.3);
+    const amount = (Math.min(planar / 45, 0.6) + sideways * 2 + spinning) * loose;
+    const back = spinning * 5 + Math.min(planar, 20) * 0.08;
+    return {
+      amount,
+      velocity: new THREE.Vector3(v.x * 0.45 - nose.x * back, Math.max(v.y, 0) * 0.4 + 1.2 + amount * 1.8, v.z * 0.45 - nose.z * back),
+    };
+  }
+
+  /** Record the state after a physics step. The previous one is kept for interpolation. */
+  capture(): void {
+    [this.previous, this.current] = [this.current, this.previous];
+    this.write(this.current);
+  }
+
+  /** Place the meshes between the last two physics steps (alpha: 0 = previous, 1 = current). */
+  sync(alpha: number): void {
+    const { previous: a, current: b } = this;
+    this.body.position.lerpVectors(a.position, b.position, alpha);
+    this.body.quaternion.slerpQuaternions(a.rotation, b.rotation, alpha);
+
+    const nose = new THREE.Vector3(0, 0, 1).applyQuaternion(this.body.quaternion);
+    this.drawnHeading = Math.atan2(nose.x, nose.z);
+    this.viewHeading = this.drawnHeading - 0.6 * THREE.MathUtils.lerp(a.slip, b.slip, alpha);
+
+    for (let i = 0; i < 4; i++) {
+      const c = this.connections[i];
+      const [wa, wb] = [a.wheels[i], b.wheels[i]];
+      const steer = THREE.MathUtils.lerp(wa.steer, wb.steer, alpha);
+      const spin = THREE.MathUtils.lerp(wa.spin, wb.spin, alpha);
+      this.wheels[i].position.set(c.x, c.y - THREE.MathUtils.lerp(wa.length, wb.length, alpha), c.z);
+      this.steerQuat.setFromAxisAngle(UP, steer);
+      this.brakes[i].position.copy(this.wheels[i].position);
+      this.brakes[i].quaternion.copy(this.steerQuat);
+      this.spinQuat.setFromAxisAngle(AXLE, spin);
+      this.wheels[i].quaternion.copy(this.steerQuat).multiply(this.spinQuat).multiply(this.wheelBaseQuat[i]);
+    }
+  }
+
+  private write(s: Snapshot): void {
+    const t = this.chassis.translation();
+    const r = this.chassis.rotation();
+    s.position.set(t.x, t.y, t.z);
+    s.rotation.set(r.x, r.y, r.z, r.w);
+    s.slip = this.slip;
+    s.wheels.forEach((w, i) => {
+      w.length = this.controller.wheelSuspensionLength(i) ?? TUNING.suspensionRest;
+      w.steer = this.controller.wheelSteering(i) ?? 0;
+      w.spin = this.controller.wheelRotation(i) ?? 0;
+    });
+  }
+
+  reset(): void {
+    const t = this.chassis.translation();
+    // Keep the heading, drop the roll and pitch, lift it back on its wheels.
+    const q = new THREE.Quaternion().setFromAxisAngle(UP, this.motion().heading);
+    const pos = this.nearestSafeSpot(t.x, t.z);
+    this.chassis.setTranslation(pos, true);
+    this.chassis.setRotation(q, true);
+    this.chassis.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    this.chassis.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    this.steer = this.steerShare = this.driftSide = this.slide = this.slip = this.airTime = 0;
+    // Teleport: nothing to interpolate from.
+    this.write(this.previous);
+    this.write(this.current);
+  }
+
+  /** The current place, or the closest one that is not on a cliff, searched in a spiral. */
+  private nearestSafeSpot(x: number, z: number): THREE.Vector3 {
+    for (let r = 0; r <= 80; r += 4) {
+      for (let k = 0; k < (r ? 12 : 1); k++) {
+        const px = x + Math.cos(k * 0.5236) * r;
+        const pz = z + Math.sin(k * 0.5236) * r;
+        const level = [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].every(([dx, dz]) => this.terrain.normal(px + dx, pz + dz).y > 0.85) && !this.terrain.blocked(px, pz);
+        if (level) return new THREE.Vector3(px, this.terrain.height(px, pz) + 1, pz);
+      }
+    }
+    return new THREE.Vector3(x, this.terrain.height(x, z) + 1, z);
+  }
+}

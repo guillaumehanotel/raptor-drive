@@ -1,0 +1,444 @@
+import * as THREE from 'three';
+import RAPIER from '@dimforge/rapier3d-compat';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Debris, FALLEN, type Loose } from './debris';
+import { dimSun, groundColor } from './ground';
+import { abandoned, type Item, type Junk, type Kind, scatter } from './scatter';
+import { SUN } from './sun';
+import { type Terrain, VIEW_DISTANCE } from './terrain';
+import type { Vehicle } from './vehicle';
+import type { ChunkData } from './worldgen';
+
+const REFRESH = 6; // m driven between two updates of what is drawn
+const NEAR = 48; // m, detailed meshes, which also cast real shadows
+const SOLID = 90; // m, boulders with collisions
+const REACH: Record<Kind, number> = { boulder: Infinity, tree: Infinity, bush: 260, branch: 200 }; // m, within the view
+const PATCH_REACH = 560; // m, shadows on the ground
+const JUNK_IN = 240; // m, left-behind objects appear
+const JUNK_OUT = 300;
+const SOLID_BOULDER = 0.6; // m tall: the truck rolls over anything lower
+const TRUCK = { halfWidth: 1.1, halfLength: 3 }; // m
+const JUNK_SCALE = { barrel: 1.05, tire: 1.35, jerrycan: 1.2, crate: 1.45 };
+const CAPACITY = { near: 220, far: 1600, shadow: 1600 };
+
+const UP = new THREE.Vector3(0, 1, 0);
+const SUN_FLAT = Math.hypot(SUN.x, SUN.z);
+
+interface Batch {
+  meshes: THREE.InstancedMesh[]; // one per material, sharing the same instances
+  shade: THREE.InstancedBufferAttribute;
+  ground: THREE.InstancedBufferAttribute;
+  count: number;
+  capacity: number;
+}
+
+interface Model {
+  size: THREE.Vector3;
+  near: THREE.Mesh[];
+  hull: Float32Array;
+  batches: { near: Batch; far: Batch } | null;
+}
+
+interface Area {
+  items: Item[];
+  junk: Junk[];
+}
+
+/** Draws the scattered plants and stones, gives them a body, and lets the truck wreck them. */
+export class Props {
+  /** A tree or a branch was hit: strength 0..1. */
+  onKnock: (strength: number, at: THREE.Vector3) => void = () => {};
+  private readonly models = new Map<string, Model>();
+  private readonly areas = new WeakMap<ChunkData, Area>();
+  private readonly boulders = new Map<Item, RAPIER.Collider>();
+  private readonly junk = new Map<ChunkData, Loose[]>();
+  private readonly fallen: Loose[] = [];
+  private readonly shadows: THREE.InstancedMesh;
+  private readonly shadowAlpha: THREE.InstancedBufferAttribute;
+  private close: Item[] = [];
+  private readonly last = new THREE.Vector2(Infinity, Infinity);
+  private lastChunks = 0;
+
+  static async load(scene: THREE.Scene, world: RAPIER.World, terrain: Terrain, debris: Debris): Promise<Props> {
+    const { scene: models } = await new GLTFLoader().loadAsync('/models/props.glb');
+    return new Props(scene, world, terrain, debris, models);
+  }
+
+  private constructor(
+    scene: THREE.Scene,
+    private readonly world: RAPIER.World,
+    private readonly terrain: Terrain,
+    private readonly debris: Debris,
+    source: THREE.Group,
+  ) {
+    const materials = new Set<THREE.Material>();
+    const meshesOf = (name: string): THREE.Mesh[] => {
+      const found: THREE.Mesh[] = [];
+      source.getObjectByName(name)?.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        o.castShadow = o.receiveShadow = true;
+        materials.add(o.material);
+        found.push(o);
+      });
+      return found;
+    };
+    const names = source.children.map((o) => o.name).filter((name) => name.endsWith('_near')).map((name) => name.slice(0, -5));
+    for (const name of names) {
+      const near = meshesOf(`${name}_near`);
+      const far = meshesOf(`${name}_far`);
+      const box = new THREE.Box3();
+      for (const mesh of near) box.union(mesh.geometry.computeBoundingBox() ?? mesh.geometry.boundingBox!);
+      this.models.set(name, {
+        near,
+        size: box.getSize(new THREE.Vector3()),
+        hull: outline((far[0] ?? near[0]).geometry.getAttribute('position')),
+        batches: far.length ? { near: createBatch(scene, near, CAPACITY.near, true), far: createBatch(scene, far, CAPACITY.far, false) } : null,
+      });
+    }
+    for (const material of materials) blendWithGround(material);
+
+    // The real shadows stop about 25 m from the truck: beyond, a soft dark patch holds things on the ground.
+    const quad = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    this.shadowAlpha = new THREE.InstancedBufferAttribute(new Float32Array(CAPACITY.shadow), 1);
+    quad.setAttribute('alpha', this.shadowAlpha);
+    this.shadows = new THREE.InstancedMesh(quad, patchMaterial(), CAPACITY.shadow);
+    this.shadows.frustumCulled = false;
+    this.shadows.renderOrder = 1;
+    scene.add(this.shadows);
+
+    terrain.blocked = (x, z) => this.close.some((o) => o.kind === 'boulder' && Math.hypot(o.x - x, o.z - z) < this.width(o) / 2 + 3.2);
+    this.buildStart();
+  }
+
+  /** Once per physics step: what does the truck run over? */
+  step(vehicle: Vehicle): void {
+    const t = vehicle.chassis.translation();
+    const heading = vehicle.drawnHeading;
+    const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+    let changed = false;
+    for (const item of this.close) {
+      if (item.state !== 'standing' || item.kind === 'boulder') continue;
+      const [dx, dz] = [item.x - t.x, item.z - t.z];
+      const margin = item.kind === 'tree' ? 0.12 * item.scale : 0.1 * item.scale;
+      if (Math.abs(dx * cos - dz * sin) > TRUCK.halfWidth + margin || Math.abs(dx * sin + dz * cos) > TRUCK.halfLength + margin) continue;
+      if (t.y > item.y + this.models.get(item.prop)!.size.y * item.scale) continue; // flying over it
+      const v = vehicle.chassis.linvel();
+      const speed = Math.hypot(v.x, v.z);
+      if (item.kind === 'bush') item.state = 'flat';
+      else if (speed > 1.5) {
+        item.state = 'gone';
+        this.fell(item, v, speed);
+        // Wood is light next to the truck: a jolt, not a wall.
+        const keep = item.kind === 'tree' ? 1 - 0.035 * item.scale : 0.99;
+        vehicle.chassis.setLinvel({ x: v.x * keep, y: v.y, z: v.z * keep }, true);
+        this.onKnock(Math.min(1, (speed / 30) * (item.kind === 'tree' ? 1 : 0.4)), new THREE.Vector3(item.x, item.y + 1, item.z));
+      } else continue;
+      changed = true;
+    }
+    if (changed) this.last.set(Infinity, Infinity);
+  }
+
+  /** Once per drawn frame. */
+  update(x: number, z: number): void {
+    let chunks = 0;
+    for (const _ of this.terrain.loadedChunks()) chunks++;
+    if (Math.hypot(x - this.last.x, z - this.last.y) < REFRESH && chunks === this.lastChunks) return;
+    this.last.set(x, z);
+    this.lastChunks = chunks;
+
+    for (const { batches } of this.models.values()) if (batches) batches.near.count = batches.far.count = 0;
+    this.close = [];
+    let patches = 0;
+    const solid = new Set<Item>();
+    const loaded = new Set<ChunkData>();
+    for (const data of this.terrain.loadedChunks()) {
+      loaded.add(data);
+      for (const item of this.area(data).items) {
+        if (item.state === 'gone') continue;
+        const d = Math.hypot(item.x - x, item.z - z);
+        const reach = Math.min(REACH[item.kind], VIEW_DISTANCE);
+        if (d > reach) continue;
+        const model = this.models.get(item.prop)!;
+        const grow = 1 - THREE.MathUtils.smoothstep(d, reach * 0.85, reach); // rises from the ground instead of popping up
+        place(item, grow);
+        this.put(d < NEAR ? model.batches!.near : model.batches!.far, item, data);
+        if (d > 18 && d < PATCH_REACH && patches < CAPACITY.shadow && item.state === 'standing') this.patch(patches++, item, model, d, grow);
+        if (d < 24) this.close.push(item);
+        if (item.kind === 'boulder' && d < SOLID && model.size.y * item.scale > SOLID_BOULDER) solid.add(item);
+      }
+    }
+    for (const { batches } of this.models.values()) if (batches) [batches.near, batches.far].forEach(flush);
+    this.shadows.count = patches;
+    this.shadows.instanceMatrix.needsUpdate = this.shadowAlpha.needsUpdate = true;
+
+    this.solidify(solid);
+    this.leaveJunk(loaded, x, z);
+  }
+
+  private area(data: ChunkData): Area {
+    let area = this.areas.get(data);
+    if (!area) this.areas.set(data, (area = { items: scatter(data, this.terrain), junk: abandoned(data, this.terrain) }));
+    return area;
+  }
+
+  private width(item: Item): number {
+    const { size } = this.models.get(item.prop)!;
+    return Math.max(size.x, size.z) * item.scale;
+  }
+
+  /** Uses the matrix left by `place`. */
+  private put(batch: Batch, item: Item, data: ChunkData): void {
+    if (batch.count >= batch.capacity) return;
+    const n = batch.count++;
+    for (const mesh of batch.meshes) mesh.setMatrixAt(n, matrix);
+    batch.meshes[0].setColorAt(n, color.setScalar(item.tint));
+    batch.shade.setX(n, item.shade);
+    const k = nearestVertex(item, data);
+    const [rock, salt, gravel, heat] = data.surface.subarray(k, k + 4);
+    const [r, g, b] = groundColor(rock, salt, gravel, heat);
+    batch.ground.setXYZ(n, r, g, b);
+  }
+
+  /** The long shadow of the late afternoon, laid on the slope. */
+  private patch(n: number, item: Item, model: Model, d: number, grow: number): void {
+    const height = model.size.y * item.scale * grow;
+    const width = Math.max(model.size.x, model.size.z) * item.scale * (item.kind === 'tree' ? 0.75 : 1.15);
+    const length = height * (SUN_FLAT / SUN.y) + width * 0.7;
+    const back = length / 2 - width * 0.35;
+    position.set(item.x - (SUN.x / SUN_FLAT) * back, 0, item.z - (SUN.z / SUN_FLAT) * back);
+    position.y = this.terrain.height(position.x, position.z) + 0.07;
+    this.terrain.normal(position.x, position.z, normal);
+    turn.setFromUnitVectors(UP, normal).multiply(yaw.setFromAxisAngle(UP, Math.atan2(SUN.x, SUN.z)));
+    this.shadows.setMatrixAt(n, matrix.compose(position, turn, scale.set(width, 1, length)));
+    const density = item.kind === 'boulder' ? 0.62 : item.kind === 'tree' ? 0.42 : 0.4;
+    this.shadowAlpha.setX(n, density * item.shade * THREE.MathUtils.smoothstep(d, 18, 27));
+  }
+
+  private solidify(wanted: Set<Item>): void {
+    for (const [item, collider] of this.boulders) {
+      if (wanted.has(item)) continue;
+      this.world.removeCollider(collider, false);
+      this.boulders.delete(item);
+    }
+    for (const item of wanted) {
+      if (this.boulders.has(item)) continue;
+      const points = this.models.get(item.prop)!.hull.map((v) => v * item.scale);
+      const hull = RAPIER.ColliderDesc.convexHull(points);
+      if (!hull) continue;
+      place(item, 1);
+      this.boulders.set(item, this.world.createCollider(hull.setTranslation(item.x, item.y, item.z).setRotation(turn).setFriction(0.6)));
+    }
+  }
+
+  private fell(item: Item, v: { x: number; y: number; z: number }, speed: number): void {
+    const model = this.models.get(item.prop)!;
+    place(item, 1);
+    const height = model.size.y * item.scale;
+    const radius = 0.09 * item.scale;
+    // The body turns around the middle of the trunk, the mesh hangs from its foot.
+    const middle = new THREE.Vector3(0, height / 2, 0);
+    const mesh = this.copy(model, item.scale, middle);
+    const at = new THREE.Vector3(item.x, item.y, item.z).add(middle.clone().applyQuaternion(turn));
+    at.y += 0.15;
+    const shape = RAPIER.ColliderDesc.capsule(Math.max(height / 2 - radius, 0.1), radius).setDensity(300).setCollisionGroups(FALLEN);
+    const loose = this.debris.add(mesh, shape, at, turn.clone());
+    const push = Math.min(speed, 30);
+    const [dx, dz] = [v.x / speed, v.z / speed];
+    // Hit at the foot: it flies forward while the crown falls back over the hood.
+    loose.body.setLinvel({ x: dx * push * 0.75, y: 2 + push * 0.16, z: dz * push * 0.75 }, true);
+    const spin = Math.min(5, 1 + push * 0.14);
+    loose.body.setAngvel({ x: -dz * spin, y: (item.yaw % 1) * 2 - 1, z: dx * spin }, true);
+    this.fallen.push(loose);
+    if (this.fallen.length > 24) this.debris.remove(this.fallen.shift()!);
+  }
+
+  private leaveJunk(loaded: Set<ChunkData>, x: number, z: number): void {
+    for (const [data, things] of this.junk) {
+      const [j] = this.area(data).junk;
+      if (loaded.has(data) && Math.hypot(j.x - x, j.z - z) < JUNK_OUT) continue;
+      things.forEach((loose) => this.debris.remove(loose));
+      this.junk.delete(data);
+    }
+    for (const data of loaded) {
+      const { junk } = this.area(data);
+      if (!junk.length || this.junk.has(data) || Math.hypot(junk[0].x - x, junk[0].z - z) > JUNK_IN) continue;
+      this.junk.set(data, junk.map((j) => this.drop(j)));
+    }
+  }
+
+  private drop(j: Junk): Loose {
+    const model = this.models.get(j.prop)!;
+    const s = JUNK_SCALE[j.prop];
+    const half = model.size.clone().multiplyScalar(s / 2);
+    const q = new THREE.Quaternion().setFromAxisAngle(UP, j.yaw);
+    let rise = half.y;
+    let shape: RAPIER.ColliderDesc;
+    if (j.prop === 'barrel') {
+      shape = RAPIER.ColliderDesc.cylinder(half.y, half.x).setDensity(45);
+      if (j.lying) {
+        q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2));
+        rise = half.x;
+      }
+    } else if (j.prop === 'tire') {
+      // Modelled standing, with its axle along z: laid flat here.
+      shape = RAPIER.ColliderDesc.cylinder(half.z, half.x).setRotation(LAID).setDensity(90);
+      q.multiply(LAID);
+      rise = half.z;
+    } else shape = RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z).setDensity(j.prop === 'crate' ? 45 : 150);
+    const at = new THREE.Vector3(j.x, this.terrain.height(j.x, j.z) + rise * (1 + 2 * j.level) + 0.03, j.z);
+    return this.debris.add(this.copy(model, s, new THREE.Vector3(0, j.prop === 'tire' ? 0 : half.y, 0)), shape, at, q);
+  }
+
+  /** A pyramid of crates to drive through, on the level ground next to the start. */
+  private buildStart(): void {
+    const length = this.models.get('crate')!.size.z * JUNK_SCALE.crate + 0.06;
+    for (let level = 0; level < 4; level++) {
+      for (let i = 0; i < 4 - level; i++) {
+        this.drop({ prop: 'crate', x: -14 + (i + level / 2) * length, z: 13, yaw: Math.PI / 2, level, lying: false });
+      }
+    }
+  }
+
+  private copy(model: Model, size: number, origin: THREE.Vector3): THREE.Object3D {
+    const group = new THREE.Group();
+    for (const mesh of model.near) {
+      const part = new THREE.Mesh(mesh.geometry, mesh.material);
+      part.castShadow = part.receiveShadow = true;
+      part.scale.setScalar(size);
+      part.position.copy(origin).negate();
+      group.add(part);
+    }
+    return group;
+  }
+}
+
+const LAID = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+
+// Scratch objects: thousands of instances are placed at once.
+const matrix = new THREE.Matrix4();
+const position = new THREE.Vector3();
+const scale = new THREE.Vector3();
+const normal = new THREE.Vector3();
+const turn = new THREE.Quaternion();
+const yaw = new THREE.Quaternion();
+const tiltAxis = new THREE.Vector3(1, 0, 0);
+const color = new THREE.Color();
+
+/** The farthest points of a mesh in 40 directions. The full mesh has near-duplicate points, which crash Rapier's convex hull. */
+function outline(points: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): Float32Array {
+  const found: THREE.Vector3[] = [];
+  for (let k = 0; k < 40; k++) {
+    const y = 1 - (2 * k + 1) / 40;
+    const ring = Math.sqrt(1 - y * y);
+    const [dx, dz] = [Math.cos(k * 2.39996) * ring, Math.sin(k * 2.39996) * ring];
+    let best = 0;
+    let far = -Infinity;
+    for (let i = 0; i < points.count; i++) {
+      const d = points.getX(i) * dx + points.getY(i) * y + points.getZ(i) * dz;
+      if (d > far) [far, best] = [d, i];
+    }
+    const p = new THREE.Vector3().fromBufferAttribute(points, best);
+    if (found.every((o) => o.distanceTo(p) > 0.06)) found.push(p);
+  }
+  return new Float32Array(found.flatMap((p) => p.toArray()));
+}
+
+/** Fills `matrix` and `turn`. */
+function place(item: Item, grow: number): void {
+  turn.setFromAxisAngle(tiltAxis, item.tilt).multiply(yaw.setFromAxisAngle(UP, item.yaw));
+  const s = item.scale * grow;
+  matrix.compose(position.set(item.x, item.y, item.z), turn, scale.set(s, item.state === 'flat' ? s * 0.22 : s, s));
+}
+
+function nearestVertex(item: Item, data: ChunkData): number {
+  const side = Math.sqrt(data.heights.length);
+  const cell = 128 / (side - 1);
+  return (Math.round((item.z - data.cz * 128) / cell) * side + Math.round((item.x - data.cx * 128) / cell)) * 4;
+}
+
+function createBatch(scene: THREE.Scene, parts: THREE.Mesh[], capacity: number, casts: boolean): Batch {
+  const shade = new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1);
+  const ground = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
+  const colors = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
+  const meshes = parts.map((part) => {
+    // Own geometry object, same buffers: the loose copies must not carry instance data.
+    const geometry = new THREE.BufferGeometry();
+    geometry.setIndex(part.geometry.index);
+    for (const [name, attribute] of Object.entries(part.geometry.attributes)) geometry.setAttribute(name, attribute);
+    geometry.setAttribute('instanceShade', shade);
+    geometry.setAttribute('instanceGround', ground);
+    const mesh = new THREE.InstancedMesh(geometry, part.material, capacity);
+    mesh.instanceColor = colors;
+    mesh.castShadow = casts;
+    mesh.receiveShadow = casts;
+    mesh.frustumCulled = false; // they are all around the truck
+    mesh.count = 0;
+    scene.add(mesh);
+    return mesh;
+  });
+  return { meshes, shade, ground, count: 0, capacity };
+}
+
+function flush(batch: Batch): void {
+  for (const mesh of batch.meshes) {
+    mesh.count = batch.count;
+    mesh.visible = batch.count > 0;
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor!.needsUpdate = true;
+  }
+  batch.shade.needsUpdate = batch.ground.needsUpdate = true;
+}
+
+/** Baked sun shade, like the terrain, and sand gathered around the foot. */
+function blendWithGround(material: THREE.Material): void {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+        #ifdef USE_INSTANCING
+          attribute float instanceShade;
+          attribute vec3 instanceGround;
+        #endif
+        varying float vPropShade;
+        varying vec4 vPropGround;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vPropShade = instanceShade;
+          vPropGround = vec4(instanceGround, position.y * length(instanceMatrix[1].xyz));
+        #else
+          vPropShade = 1.0;
+          vPropGround = vec4(0.0, 0.0, 0.0, 9.0);
+        #endif`);
+    shader.fragmentShader = `varying float vPropShade;\nvarying vec4 vPropGround;\n${dimSun(shader.fragmentShader, 'vPropShade')}`
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        diffuseColor.rgb = mix(vPropGround.rgb, diffuseColor.rgb, smoothstep(0.02, 0.42, vPropGround.a) * 0.8 + 0.2);`);
+  };
+  material.customProgramCacheKey = () => 'props';
+}
+
+function patchMaterial(): THREE.Material {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
+    vertexShader: `
+      attribute float alpha;
+      varying vec2 vAt;
+      varying float vAlpha;
+      void main() {
+        vAt = uv * 2.0 - 1.0;
+        vec4 view = viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0);
+        vAlpha = alpha * (1.0 - smoothstep(80.0, ${PATCH_REACH.toFixed(1)}, -view.z));
+        gl_Position = projectionMatrix * view;
+      }`,
+    fragmentShader: `
+      varying vec2 vAt;
+      varying float vAlpha;
+      void main() {
+        float a = vAlpha * (1.0 - smoothstep(0.35, 1.0, length(vAt)));
+        if (a < 0.01) discard;
+        gl_FragColor = vec4(0.07, 0.045, 0.05, a);
+      }`,
+  });
+}

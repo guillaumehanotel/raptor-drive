@@ -1,0 +1,77 @@
+import type { Command } from './input';
+
+// Button numbers of the "standard" layout, which browsers give to every Xbox controller.
+const BUTTON = { A: 0, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, RIGHT_STICK: 11, UP: 12, DOWN: 13, RIGHT: 15 };
+const COMMANDS: [number, Command][] = [
+  [BUTTON.Y, 'reset'],
+  [BUTTON.RIGHT_STICK, 'recenter'],
+  [BUTTON.VIEW, 'newWorld'],
+  [BUTTON.MENU, 'help'],
+  [BUTTON.RIGHT, 'mute'],
+];
+const STICK_DEADZONE = 0.14; // worn sticks do not come back exactly to the center
+const TRIGGER_DEADZONE = 0.05;
+const STEER_CURVE = 1.5; // above 1: finer around the center, same full lock
+const RUMBLE_PERIOD = 0.1; // s between two orders to the motors
+
+const rescale = (value: number, deadzone: number): number =>
+  Math.sign(value) * Math.min(1, Math.max(0, (Math.abs(value) - deadzone) / (1 - deadzone)));
+
+export class XboxPad {
+  throttle = 0;
+  brake = 0;
+  steer = 0; // positive = right
+  handbrake = false;
+  radio = false; // held
+  look = { x: 0, y: 0 }; // right stick, y positive = pulled down
+  zoom = 0; // 1 = closer, -1 = farther
+  /** Something is pressed or tilted right now. */
+  active = false;
+  private pad: Gamepad | null = null;
+  private before = new Set<number>();
+  private hit = 0;
+  private wait = 0;
+  private humming = false;
+
+  /** Reads the controller and returns the commands pressed since last time. */
+  poll(): Command[] {
+    // The browser gives a snapshot: it has to be asked again every time.
+    const pads = navigator.getGamepads().filter((p): p is Gamepad => p !== null && p.connected && p.mapping === 'standard');
+    this.pad = pads.reduce<Gamepad | null>((latest, p) => (latest && latest.timestamp >= p.timestamp ? latest : p), null);
+    const value = (button: number) => this.pad?.buttons[button]?.value ?? 0;
+    const axis = (index: number) => rescale(this.pad?.axes[index] ?? 0, STICK_DEADZONE);
+
+    const stick = axis(0);
+    this.steer = Math.sign(stick) * Math.abs(stick) ** STEER_CURVE;
+    this.throttle = rescale(value(BUTTON.RT), TRIGGER_DEADZONE);
+    this.brake = rescale(value(BUTTON.LT), TRIGGER_DEADZONE);
+    this.handbrake = value(BUTTON.A) > 0.5 || value(BUTTON.RB) > 0.5;
+    this.radio = value(BUTTON.LB) > 0.5;
+    this.look = { x: axis(2), y: axis(3) };
+    this.zoom = value(BUTTON.UP) - value(BUTTON.DOWN);
+
+    const down = new Set<number>();
+    this.pad?.buttons.forEach((b, i) => { if (b.value > 0.5) down.add(i); });
+    this.active = down.size > 0 || this.throttle > 0 || this.brake > 0 || Math.abs(stick) > 0.1 || Math.hypot(this.look.x, this.look.y) > 0.1;
+    const pressed = COMMANDS.filter(([button]) => down.has(button) && !this.before.has(button)).map(([, command]) => command);
+    this.before = down;
+    return pressed;
+  }
+
+  /** `hit`: a knock, fades by itself. `buzz`: kept up for as long as it is asked. Both 0..1. */
+  rumble(hit: number, buzz: number, dt: number): void {
+    this.hit = Math.max(this.hit * Math.exp(-dt / 0.12), Math.min(hit, 1));
+    this.wait -= dt;
+    if (this.wait > 0 && hit < 0.2) return;
+    const strong = this.hit > 0.04 ? this.hit : 0;
+    const weak = Math.max(Math.min(buzz, 1), strong * 0.6);
+    const silent = weak < 0.03;
+    if (silent && !this.humming) return;
+    this.wait = RUMBLE_PERIOD;
+    this.humming = !silent;
+    // Missing in Firefox. Orders overlap a little, and stop by themselves if the game does.
+    this.pad?.vibrationActuator
+      ?.playEffect('dual-rumble', { duration: silent ? 0 : 160, strongMagnitude: strong, weakMagnitude: silent ? 0 : weak })
+      .catch(() => {});
+  }
+}

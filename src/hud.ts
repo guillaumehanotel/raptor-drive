@@ -1,0 +1,173 @@
+import { bearing, Compass, formatDistance, type Mark } from './compass';
+import { Minimap } from './minimap';
+import { Offroad, type OffroadState } from './offroad';
+import { Regions } from './regions';
+import { Speedometer } from './speedometer';
+import { SOLAR_HOUR } from './sun';
+import type { Terrain } from './terrain';
+
+const SIGHT_RANGE = 700; // m, landmarks worth a mark on the compass
+const HELP_TIME = 9; // s after pulling away
+const TITLE_TIME = 3.2; // s
+const ACTIONS_TIME = 6; // s without touching the mouse or the keyboard shortcuts
+const RESULT_TIME = 1.4; // s a finished jump or drift stays on screen
+
+export interface HudState extends OffroadState {
+  x: number;
+  z: number;
+  view: number; // rad, direction shown upward on the map
+  heading: number; // rad, where the truck points
+  speed: number; // m/s, negative in reverse
+  rpm: number;
+  gear: number;
+  reversing: boolean;
+  upright: number; // 1 = on its wheels, -1 = on its roof
+  drifting: boolean;
+  slip: number; // rad, nose on the left of the path when positive
+  driving: boolean; // a pedal is pressed
+}
+
+const $ = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!;
+
+/** Write only what changed: the browser then has nothing to lay out on most frames. */
+function setText(element: HTMLElement, text: string): boolean {
+  if (element.textContent === text) return false;
+  element.textContent = text;
+  return true;
+}
+
+const clock = `${Math.floor(SOLAR_HOUR)} h ${String(Math.round((SOLAR_HOUR % 1) * 60)).padStart(2, '0')}`;
+const decimal = (n: number) => n.toFixed(1).replace('.', ',');
+const degrees = (rad: number) => `${Math.round((rad * 180) / Math.PI) || 0}°`.replace('-', '−');
+
+export class Hud {
+  private readonly compass = new Compass($<HTMLCanvasElement>('compass'));
+  private readonly minimap: Minimap;
+  private readonly regions: Regions;
+  private readonly speedometer = new Speedometer($('speedometer'));
+  private readonly offroad = new Offroad();
+  private readonly discovered = new Set<string>();
+  private quiet = 0;
+  private region = '';
+  private titleLeft = 0;
+  private helpLeft = Infinity;
+  private helpSeen = false;
+  private still = 0;
+  private stuck = 0;
+  private air = { time: 0, left: 0 };
+  private drift = { time: 0, left: 0, angle: 0 };
+
+  constructor(private readonly terrain: Terrain) {
+    this.minimap = new Minimap($<HTMLCanvasElement>('minimap'), $('scale'), terrain);
+    this.regions = new Regions(terrain.generator);
+    $('help-button').addEventListener('click', () => this.toggleHelp());
+    window.addEventListener('pointermove', () => { this.quiet = 0; });
+    window.addEventListener('keydown', (e) => { if (e.code === 'Tab') this.quiet = 0; });
+  }
+
+  toggleHelp(): void {
+    const help = $('help');
+    help.hidden = !help.hidden;
+    this.helpLeft = Infinity; // opened by hand: it stays until closed by hand
+    this.helpSeen = true;
+  }
+
+  update(s: HudState, dt: number): void {
+    this.speedometer.update(s.speed, s.rpm, s.reversing ? 'R' : String(s.gear));
+    this.offroad.update(s, dt);
+    this.navigation(s, dt);
+    this.tricks(s, dt);
+
+    if (s.driving && this.helpLeft === Infinity && !this.helpSeen) {
+      this.helpSeen = true;
+      this.helpLeft = HELP_TIME;
+    }
+    this.helpLeft -= dt;
+    if (this.helpLeft <= 0) {
+      $('help').hidden = true;
+      this.helpLeft = Infinity;
+    }
+
+    this.quiet = $('help').hidden ? this.quiet + dt : 0;
+    $('actions').hidden = this.quiet > ACTIONS_TIME;
+
+    const stopped = Math.abs(s.speed) < 0.5;
+    this.still = stopped && !s.driving ? this.still + dt : 0;
+    document.body.classList.toggle('parked', this.still > 3);
+    const helpless = s.upright < 0.45 || (stopped && s.driving);
+    this.stuck = helpless && !s.airborne ? this.stuck + dt : 0;
+    $('rescue').hidden = this.stuck < (s.upright < 0.45 ? 0.8 : 2);
+  }
+
+  private navigation(s: HudState, dt: number): void {
+    const home = Math.hypot(s.x, s.z);
+    const sights: Mark[] = home > 60 ? [{ sight: 'start', bearing: bearing(-s.x, -s.z), distance: home }] : [];
+    for (const { landmark } of this.terrain.loadedChunks()) {
+      if (!landmark) continue;
+      const [dx, dz] = [landmark.x - s.x, landmark.z - s.z];
+      const distance = Math.hypot(dx, dz);
+      if (distance < SIGHT_RANGE) sights.push({ sight: landmark.kind, bearing: bearing(dx, dz), distance });
+    }
+    this.compass.draw(bearing(Math.sin(s.view), Math.cos(s.view)), sights.sort((a, b) => a.distance - b.distance));
+    this.minimap.update(s.x, s.z, s.view, s.heading, s.speed, dt);
+
+    const region = this.regions.at(s.x, s.z);
+    if (region !== this.region) {
+      this.region = region;
+      setText($('region'), region);
+      if (!this.discovered.has(region)) {
+        this.discovered.add(region);
+        setText($('title-name'), region);
+        $('title').hidden = false;
+        $('place').hidden = true; // the big title speaks first
+        this.titleLeft = TITLE_TIME;
+      }
+    }
+    if (this.titleLeft > 0) {
+      this.titleLeft -= dt;
+      if (this.titleLeft <= 0) {
+        $('place').hidden = false;
+        this.settleTitle();
+      }
+    }
+    setText($('details'), home > 60 ? `${clock} · ${formatDistance(home)} du départ` : clock);
+  }
+
+  /** The big title flies to the corner where the name of the region stays. */
+  private settleTitle(): void {
+    const name = $('title-name');
+    const from = name.getBoundingClientRect();
+    const to = $('region').getBoundingClientRect();
+    $('title').hidden = true;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !from.width) return;
+    name.animate([
+      { transform: 'none' },
+      { transform: `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.height / from.height})` },
+    ], { duration: 600, easing: 'cubic-bezier(0.6, 0, 0.2, 1)' });
+  }
+
+  private tricks(s: HudState, dt: number): void {
+    const { air, drift } = this;
+    if (s.airborne) {
+      if (air.left > 0) air.time = air.left = 0;
+      air.time += dt;
+    } else if (air.time > 0 && air.left <= 0) air.left = RESULT_TIME;
+    if (!s.airborne && air.left > 0 && (air.left -= dt) <= 0) air.time = 0;
+    const flying = air.time > 0.45;
+    $('air').hidden = !flying;
+    if (flying) setText($('air-value'), `${decimal(air.time)} s`);
+    $('air').classList.toggle('done', !s.airborne);
+
+    if (s.drifting) {
+      if (drift.left > 0) drift.time = drift.left = drift.angle = 0;
+      drift.time += dt;
+      drift.angle = Math.abs(s.slip);
+    } else if (drift.time > 0 && drift.left <= 0) drift.left = RESULT_TIME;
+    if (!s.drifting && drift.left > 0 && (drift.left -= dt) <= 0) drift.time = 0;
+    const sliding = drift.time > 0.35;
+    $('drift').hidden = !sliding;
+    if (s.drifting) $('drift-needle').setAttribute('transform', `rotate(${((-s.slip * 180) / Math.PI).toFixed(1)})`);
+    if (sliding) setText($('drift-value'), s.drifting ? degrees(drift.angle) : `${decimal(drift.time)} s`);
+    $('drift').classList.toggle('done', !s.drifting);
+  }
+}

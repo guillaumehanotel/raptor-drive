@@ -1,0 +1,46 @@
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { defineConfig } from 'vite';
+
+const TYPES = { '.mp3': 'audio/mpeg', '.jpg': 'image/jpeg', '.json': 'application/json' };
+const RADIO = new URL('./radio/', import.meta.url).pathname;
+
+/**
+ * Serves the tracks and logos from radio/, outside of public/: they must never end up in a build.
+ * Byte ranges are needed to join a station in the middle of a song.
+ */
+async function serveRadio(req, res, next) {
+  const path = normalize(decodeURIComponent(new URL(req.url, 'http://localhost').pathname));
+  const type = TYPES[extname(path)];
+  if (!type || path.includes('..')) return next();
+  const file = join(RADIO, path);
+  const size = await stat(file).then((s) => s.size, () => null);
+  if (size === null) {
+    res.statusCode = 404;
+    return res.end();
+  }
+  res.setHeader('Content-Type', type);
+  res.setHeader('Accept-Ranges', 'bytes');
+  const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '');
+  const start = range ? Number(range[1]) : 0;
+  const end = range?.[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+  if (start > end) {
+    res.writeHead(416, { 'Content-Range': `bytes */${size}` });
+    return res.end();
+  }
+  if (range) res.setHeader('Content-Range', `bytes ${start}-${end}/${size}`);
+  res.writeHead(range ? 206 : 200, { 'Content-Length': end - start + 1 });
+  const stream = createReadStream(file, { start, end });
+  res.on('close', () => stream.destroy());
+  stream.pipe(res);
+}
+
+export default defineConfig({
+  server: { watch: { ignored: ['**/radio/source/**'] } },
+  plugins: [{
+    name: 'radio',
+    configureServer: (server) => { server.middlewares.use('/radio', serveRadio); },
+    configurePreviewServer: (server) => { server.middlewares.use('/radio', serveRadio); },
+  }],
+});

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>JPL</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+
+    <div id="place" class="reveal" hidden>
+      <div id="region"></div>
+      <div id="details"></div>
+    </div>
+    <canvas id="compass" class="drive" aria-label="Boussole"></canvas>
+    <div id="title" class="reveal" role="status" hidden><span id="title-name"></span></div>
+
+    <div id="tricks">
+      <div id="air" class="trick reveal" hidden><span>Saut</span><b id="air-value"></b></div>
+      <div id="drift" class="trick reveal" hidden><span>Drift</span><svg id="drift-gauge" viewBox="-50 -50 100 54" aria-hidden="true"><path d="M-45 0A45 45 0 0 1 45 0" /><path id="drift-needle" d="M0 -46L6 -31H-6Z" /></svg><b id="drift-value"></b></div>
+    </div>
+    <div id="rescue" class="reveal" role="status" hidden><kbd class="keys">R</kbd><kbd class="buttons">Y</kbd> Replacer le véhicule</div>
+
+    <div id="map" class="drive">
+      <canvas id="minimap" aria-label="Carte"></canvas>
+      <div id="scale">250 m</div>
+    </div>
+
+    <div id="playing" class="reveal" role="status" hidden>
+      <div id="waves" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <div id="playing-text">
+        <div id="playing-station"></div>
+        <b id="playing-title"></b>
+        <div id="playing-artist"></div>
+      </div>
+      <img id="playing-logo" alt="" hidden />
+    </div>
+
+    <div id="left">
+      <div id="help" class="panel reveal">
+        <dl>
+          <div><dt class="keys"><kbd>Z</kbd><kbd>S</kbd></dt><dt class="buttons"><kbd>RT</kbd><kbd>LT</kbd></dt><dd>Accélérer, freiner</dd></div>
+          <div><dt class="keys"><kbd>Q</kbd><kbd>D</kbd></dt><dt class="buttons"><kbd>Stick gauche</kbd></dt><dd>Tourner</dd></div>
+          <div><dt class="keys"><kbd>Espace</kbd></dt><dt class="buttons"><kbd>A</kbd></dt><dd>Frein à main, drift</dd></div>
+          <div><dt class="keys"><kbd>Z</kbd><kbd>S</kbd></dt><dt class="buttons"><kbd>RT</kbd><kbd>LT</kbd></dt><dd>Incliner en l’air</dd></div>
+          <div><dt class="keys"><kbd>E</kbd></dt><dt class="buttons"><kbd>LB</kbd></dt><dd>Station suivante, maintenir pour choisir</dd></div>
+          <div><dt class="keys"><kbd>R</kbd></dt><dt class="buttons"><kbd>Y</kbd></dt><dd>Replacer le véhicule</dd></div>
+          <div><dt class="keys"><kbd>C</kbd></dt><dt class="buttons"><kbd>Clic stick droit</kbd></dt><dd>Recentrer la caméra</dd></div>
+          <div><dt class="keys"><kbd>Molette</kbd></dt><dt class="buttons"><kbd>Croix ↑</kbd><kbd>↓</kbd></dt><dd>Zoomer</dd></div>
+          <div><dt class="keys"><kbd>Clic molette</kbd></dt><dt class="buttons"><kbd>Stick droit</kbd></dt><dd>Tourner la caméra</dd></div>
+          <div class="keys"><dt><kbd>Maj</kbd><kbd>Clic molette</kbd></dt><dd>Déplacer la caméra</dd></div>
+        </dl>
+      </div>
+      <div id="actions" class="reveal">
+        <button id="help-button" type="button"><kbd class="keys">H</kbd><kbd class="buttons">Menu</kbd> Commandes</button>
+        <button id="new-world" type="button"><kbd class="keys">N</kbd><kbd class="buttons">Affichage</kbd> Autre désert</button>
+        <button id="sound" type="button"><kbd class="keys">M</kbd><kbd class="buttons">Croix →</kbd> <span id="sound-state"></span></button>
+        <button id="radio-button" type="button" hidden><kbd class="keys">E</kbd><kbd class="buttons">LB</kbd> Radio</button>
+      </div>
+      <div id="offroad" class="panel drive reveal" hidden>
+        <div class="row"><span id="truck-name">F-150 Raptor</span><span id="ground"></span></div>
+        <div id="gauges">
+          <div><svg id="pitch-gauge" viewBox="-50 -58 100 62" aria-hidden="true"></svg><b id="pitch"></b><span class="label">Inclinaison</span></div>
+          <div><svg id="roll-gauge" viewBox="-50 -58 100 62" aria-hidden="true"></svg><b id="roll"></b><span class="label">Dévers</span></div>
+          <div><svg id="drive-gauge" viewBox="-50 -58 100 62" aria-hidden="true"></svg><b>4×4</b><span class="label">Transmission</span></div>
+        </div>
+        <div id="traction">
+          <div class="row"><span class="label">Adhérence</span><b id="grip"></b></div>
+          <div id="grip-track"><i id="grip-bar"></i></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="speedometer" class="drive">
+      <svg viewBox="-140 -140 280 250" aria-hidden="true"></svg>
+      <div id="speed">0</div>
+      <div id="unit">km/h</div>
+      <div id="gear-badge"><b id="gear"></b></div>
+    </div>
+
+    <div id="credit">« Ford F150 Raptor » par David_Holiday (Sketchfab), CC BY 4.0</div>
+    <div id="radio" class="reveal" role="group" aria-label="Stations de radio" hidden>
+      <div id="stations"></div>
+      <i id="needle"></i>
+      <div id="tuned">
+        <div id="radio-name"></div>
+        <div id="radio-host"></div>
+        <b id="radio-title"></b>
+        <div id="radio-artist"></div>
+        <div id="radio-volume"><kbd class="keys">Molette</kbd><kbd class="buttons">Croix ↑ ↓</kbd><span id="radio-steps"></span></div>
+      </div>
+    </div>
+
+    <div id="loading"><div id="logo">JPL<i></i></div><div id="loading-text">Chargement…</div></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

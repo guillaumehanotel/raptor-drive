@@ -1,0 +1,146 @@
+import * as THREE from 'three';
+import RAPIER from '@dimforge/rapier3d-compat';
+import type { DriveInput } from '../input';
+import type { Terrain } from '../terrain';
+import type { Vehicle } from '../vehicle';
+import { Drivetrain } from './drivetrain';
+import type { Hit, HitKind, Telemetry } from './synth';
+
+const TRUCK_MASS = 2200;
+const HIT_PAUSE = 0.09; // s between two blows of the same kind, otherwise a pile of crates is a machine gun
+
+/** Listens to the physics: turns what happens to the truck into sound telemetry. */
+export class Ears {
+  readonly drivetrain = new Drivetrain();
+  readonly events = new RAPIER.EventQueue(true);
+  private readonly hits = new Map<HitKind, { strength: number; source?: RAPIER.Vector }>();
+  private readonly lastHit = new Map<HitKind, number>();
+  private readonly lengths: number[] = [];
+  private suspension = 0;
+  private scrape = 0;
+  private clock = 0;
+
+  constructor(
+    private readonly vehicle: Vehicle,
+    private readonly world: RAPIER.World,
+    private readonly terrain: Terrain,
+  ) {}
+
+  /** After each physics step, before the effects clear `impact` and `bottomed`. */
+  step(input: DriveInput, dt: number): void {
+    const { vehicle } = this;
+    this.clock += dt;
+    this.drivetrain.update({
+      forward: vehicle.speed,
+      throttle: input.throttle,
+      reverse: input.reverse,
+      wheelspin: 5 * Math.max(0, 1 - Math.abs(vehicle.speed) / 14) + 7 * vehicle.sideways,
+      airborne: vehicle.airborne,
+      sliding: vehicle.drifting,
+    }, dt);
+
+    let moving = 0;
+    for (let i = 0; i < 4; i++) {
+      const length = vehicle.controller.wheelSuspensionLength(i);
+      if (length == null) continue;
+      moving += Math.abs(length - (this.lengths[i] ?? length)) / dt / 4;
+      this.lengths[i] = length;
+    }
+    this.suspension += (moving - this.suspension) * 0.35;
+
+    const { firm } = this.ground();
+    if (vehicle.impact > 1.2) this.hit(firm > 0.5 ? 'landing' : 'soft', (vehicle.impact - 0.5) / 9);
+    if (vehicle.bottomed > 2.5) this.hit('bottom', vehicle.bottomed / 11);
+
+    this.scrape *= Math.exp(-dt / 0.07);
+    const own = vehicle.chassis.collider(0).handle;
+    this.events.drainContactForceEvents((event) => {
+      const impulse = event.totalForceMagnitude() * dt;
+      const [a, b] = [event.collider1(), event.collider2()];
+      const other = this.world.getCollider(a === own ? b : a);
+      if (!other) return;
+      if (a !== own && b !== own) {
+        // Either collider can be the terrain. Its chunk origin is not the impact point.
+        const crate = other.parent() ? other : this.world.getCollider(b);
+        if (!crate?.parent()) return;
+        const t = vehicle.chassis.translation();
+        const p = crate.translation();
+        const distance = Math.hypot(p.x - t.x, p.y - t.y, p.z - t.z);
+        this.hit('crate', (impulse / 480) / (1 + (distance / 9) ** 2), p);
+        return;
+      }
+      if (other.parent()) {
+        const p = other.translation();
+        this.hit('crate', impulse / 520, p);
+        if (impulse > 250) this.hit('metal', impulse / 2600, p);
+        return;
+      }
+      const rock = firm > 0.5 || other.shapeType() !== RAPIER.ShapeType.HeightField;
+      // Two thirds of the weight resting on the bodywork is no blow: it only rubs.
+      const blow = impulse / TRUCK_MASS - 0.4;
+      if (blow > 0) this.hit(rock ? 'metal' : 'soft', blow / 6);
+      this.scrape = Math.max(this.scrape, Math.min(Math.abs(vehicle.speed) / 10, 1) * (rock ? 1 : 0.45));
+    });
+  }
+
+  /** Once per drawn frame. */
+  listen(input: DriveInput, camera: THREE.Camera): { telemetry: Telemetry; hits: Hit[] } {
+    const { vehicle, drivetrain } = this;
+    const speed = Math.abs(vehicle.speed);
+    const contact = [0, 1, 2, 3].filter((i) => vehicle.controller.wheelIsInContact(i)).length / 4;
+    const ground = this.ground();
+    const braking = vehicle.speed > 1 ? input.reverse : vehicle.speed < -1 ? input.throttle : 0;
+    // Locked by the handbrake, half of the wheels no longer rub their pads.
+    const brake = braking * (input.handbrake ? 0.5 : 1);
+    const digging = !braking ? Math.max(input.throttle, input.reverse) * Math.max(0, 1 - speed / 12) * 0.65 : 0;
+
+    const toCamera = camera.position.clone().sub(vehicle.body.position);
+    const distance = toCamera.length();
+    const ahead = new THREE.Vector3(0, 0, 1).applyQuaternion(vehicle.body.quaternion).dot(toCamera) / Math.max(distance, 0.1);
+
+    const hits: Hit[] = [];
+    if (this.hits.size) {
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+      for (const [kind, { strength, source }] of this.hits) {
+        const offset = new THREE.Vector3().copy(source ?? vehicle.body.position).sub(camera.position);
+        const pan = THREE.MathUtils.clamp(1.7 * offset.dot(right) / Math.max(1, offset.length()), -0.75, 0.75);
+        hits.push({ kind, strength, pan });
+      }
+      this.hits.clear();
+    }
+    return {
+      hits,
+      telemetry: {
+        rpm: drivetrain.rpm,
+        load: drivetrain.load,
+        gear: drivetrain.gear,
+        shifting: drivetrain.shifting,
+        speed,
+        contact,
+        slide: Math.min(1, vehicle.sideways * 1.6 + digging + (input.handbrake && speed > 2 ? 0.35 : 0) + braking * 0.25),
+        sand: Math.max(0, 1 - ground.gravel - Math.max(ground.rock, ground.salt)),
+        gravel: ground.gravel,
+        firm: Math.max(ground.rock, ground.salt),
+        suspension: contact > 0 ? this.suspension : 0,
+        brake,
+        scrape: this.scrape,
+        front: (ahead + 1) / 2,
+        distance,
+      },
+    };
+  }
+
+  private ground(): ReturnType<Terrain['surface']> {
+    const t = this.vehicle.chassis.translation();
+    return this.terrain.surface(t.x, t.z);
+  }
+
+  hit(kind: HitKind, strength: number, source?: RAPIER.Vector): void {
+    // Keep the strongest contact of a pile-up, regardless of Rapier's callback order.
+    const pending = this.hits.get(kind);
+    if (strength < 0.05 || (pending && pending.strength >= strength)) return;
+    if (!pending && this.clock - (this.lastHit.get(kind) ?? -1) < HIT_PAUSE) return;
+    this.lastHit.set(kind, this.clock);
+    this.hits.set(kind, { strength: Math.min(strength, 1), source });
+  }
+}
