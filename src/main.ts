@@ -23,7 +23,7 @@ import { RadioWheel } from './radio/wheel';
 import { createGroundMaterial, dustColor, shadeTruck } from './ground';
 import { Regions } from './regions';
 import { Spray } from './spray';
-import { Terrain, VIEW_DISTANCE } from './terrain';
+import { Terrain } from './terrain';
 import { Tracks } from './tracks';
 import { Cabin } from './cabin';
 import { Glare } from './glare';
@@ -93,7 +93,7 @@ async function main(): Promise<void> {
   scene.fog = fog;
   const daylight = new Daylight(scene, fog, renderer, startHour());
 
-  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, VIEW_DISTANCE * 1.4);
+  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 2000); // far: set with the view distance
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
@@ -104,6 +104,12 @@ async function main(): Promise<void> {
   const tracks = new Tracks();
   const spray = new Spray(scene, fog);
   const terrain = new Terrain(scene, world, createGroundMaterial(tracks), worldSeed());
+  const setViewDistance = (distance: number) => {
+    terrain.setViewDistance(distance);
+    camera.far = terrain.viewDistance * 1.4;
+    camera.updateProjectionMatrix();
+  };
+  setViewDistance(terrain.viewDistance);
   terrain.follow(0, 0);
   const debris = new Debris(scene, world);
   const props = await Props.load(scene, world, terrain, debris);
@@ -152,6 +158,9 @@ async function main(): Promise<void> {
   const menu = new Menu(controls.pad, new Regions(terrain), player, audio, {
     get inside() { return follow.inside; },
     toggle: () => follow.toggle(),
+  }, {
+    get value() { return terrain.viewDistance; },
+    set: setViewDistance,
   }, () => ears.drivetrain.start(), () => { controls.enabled = true; });
 
   const dust = new THREE.Color();

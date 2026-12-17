@@ -5,8 +5,9 @@ import { SUN_HOUR } from './ground';
 import { sunlit } from './sun';
 import GeneratorWorker from './worldgen.worker?worker';
 
-/** How far the world is drawn, in meters. */
-export const VIEW_DISTANCE = 2000;
+/** How far the world is drawn, in meters: a setting, within these bounds. */
+export const VIEW_DISTANCES = { min: 600, max: 2000, step: 200, default: 1200 };
+const VIEW_DISTANCE_KEY = 'raptor-drive:view-distance';
 const START_DISTANCE = 620; // m, loaded before the game starts, the rest comes out of the haze
 /** Distance from which a chunk is drawn with one vertex out of 1, 2, 4. Collisions always use them all. */
 const DETAIL = [{ from: 0, stride: 1 }, { from: 280, stride: 2 }, { from: 560, stride: 4 }];
@@ -44,6 +45,8 @@ export class Terrain {
   blocked: (x: number, z: number) => boolean = () => false;
   /** Everything closer than this is loaded. */
   loadedDistance = 0;
+  /** How far the world is drawn, in meters. */
+  viewDistance = clampViewDistance(Number.parseFloat(localStorage.getItem(VIEW_DISTANCE_KEY) ?? ''));
   private readonly chunks = new Map<string, Chunk>();
   private readonly pending = new Set<string>();
   private readonly arrived: ChunkData[] = [];
@@ -74,8 +77,14 @@ export class Terrain {
 
   /** Resolves once the surroundings are there. Needs `follow` to be called meanwhile. */
   ready(distance = START_DISTANCE): Promise<void> {
-    this.wanted = distance;
+    this.wanted = Math.min(distance, this.viewDistance); // never more than what can be loaded
     return new Promise((resolve) => { this.complete = resolve; });
+  }
+
+  setViewDistance(distance: number): void {
+    this.viewDistance = clampViewDistance(distance);
+    this.wanted = Math.min(this.wanted, this.viewDistance);
+    localStorage.setItem(VIEW_DISTANCE_KEY, String(this.viewDistance));
   }
 
   follow(x: number, z: number): void {
@@ -83,7 +92,7 @@ export class Terrain {
 
     for (const [key, chunk] of this.chunks) {
       const d = distanceTo(chunk.data.cx, chunk.data.cz, x, z);
-      if (d > VIEW_DISTANCE + AHEAD + CHUNK) {
+      if (d > this.viewDistance + AHEAD + CHUNK) {
         this.remove(key, chunk);
         continue;
       }
@@ -93,7 +102,7 @@ export class Terrain {
     }
 
     const missing: { cx: number; cz: number; d: number }[] = [];
-    const reach = Math.ceil((VIEW_DISTANCE + AHEAD) / CHUNK);
+    const reach = Math.ceil((this.viewDistance + AHEAD) / CHUNK);
     const [cx0, cz0] = [Math.floor(x / CHUNK), Math.floor(z / CHUNK)];
     for (let cz = cz0 - reach; cz <= cz0 + reach; cz++) {
       for (let cx = cx0 - reach; cx <= cx0 + reach; cx++) {
@@ -101,12 +110,12 @@ export class Terrain {
         if (this.chunks.has(key)) continue;
         const d = distanceTo(cx, cz, x, z);
         if (d < URGENT_DISTANCE) this.solidify(this.install(this.generator.generate(cx, cz)));
-        else if (d < VIEW_DISTANCE + AHEAD) missing.push({ cx, cz, d });
+        else if (d < this.viewDistance + AHEAD) missing.push({ cx, cz, d });
       }
     }
     // Closest first.
     missing.sort((a, b) => a.d - b.d);
-    this.loadedDistance = Math.min(missing[0]?.d ?? Infinity, VIEW_DISTANCE);
+    this.loadedDistance = Math.min(missing[0]?.d ?? Infinity, this.viewDistance);
     if (this.complete && this.loadedDistance >= this.wanted) {
       this.complete();
       this.complete = null;
@@ -321,4 +330,10 @@ function gridIndex(stride: number): THREE.BufferAttribute {
     }
   }
   return new THREE.BufferAttribute(new Uint16Array(index), 1);
+}
+
+function clampViewDistance(distance: number): number {
+  const { min, max, step } = VIEW_DISTANCES;
+  if (!Number.isFinite(distance)) return VIEW_DISTANCES.default;
+  return THREE.MathUtils.clamp(Math.round(distance / step) * step, min, max);
 }

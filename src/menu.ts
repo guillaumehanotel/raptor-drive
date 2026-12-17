@@ -2,6 +2,7 @@ import type { GameAudio } from './audio';
 import type { XboxPad } from './gamepad';
 import { clock } from './hud';
 import type { RadioPlayer } from './radio/player';
+import { VIEW_DISTANCES } from './terrain';
 import type { Regions } from './regions';
 
 const SOFT = 0.45; // share of the radio volume while nothing happens
@@ -27,6 +28,7 @@ export class Menu {
     private readonly player: RadioPlayer | null,
     audio: GameAudio,
     view: { inside: boolean; toggle: () => void },
+    distance: { value: number; set: (distance: number) => void },
     private readonly onLeave: () => void,
     private readonly onArrive: () => void,
   ) {
@@ -45,6 +47,16 @@ export class Menu {
     slider('truck-volume', audio.volume, (volume) => audio.setVolume(volume));
     if (player) slider('music-volume', player.volume, (volume) => player.setVolume(volume));
     $('music-row').hidden = !player;
+    const range = $<HTMLInputElement>('view-distance');
+    const { min, max, step } = VIEW_DISTANCES;
+    Object.assign(range, { min: String(min), max: String(max), step: String(step) });
+    range.valueAsNumber = distance.value;
+    const drawRange = () => {
+      range.style.setProperty('--value', `${((range.valueAsNumber - min) / (max - min)) * 100}%`);
+      $('view-distance-value').textContent = `${range.valueAsNumber.toLocaleString('fr-FR')} m`;
+    };
+    drawRange();
+    range.addEventListener('input', () => { distance.set(range.valueAsNumber); drawRange(); });
     for (const radio of Array.from(document.querySelectorAll<HTMLInputElement>('input[name="view"]'))) {
       radio.checked = (radio.value === 'inside') === view.inside;
       radio.addEventListener('change', () => { if ((radio.value === 'inside') !== view.inside) view.toggle(); });
@@ -134,7 +146,7 @@ export class Menu {
     const input = this.focused();
     if (!(input instanceof HTMLInputElement)) return;
     if (input.type === 'range') {
-      input.valueAsNumber += step;
+      if (step > 0) input.stepUp(); else input.stepDown(); // += would be rounded back on a coarse step
       input.dispatchEvent(new Event('input'));
     } else {
       const other = document.querySelector<HTMLInputElement>(`input[name="${input.name}"]:not(:checked)`)!;

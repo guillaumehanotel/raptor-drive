@@ -6,7 +6,7 @@ import { dimSun, groundColor, SUN_HOUR, SUNLIT_GLSL } from './ground';
 import { abandoned, type Item, type Junk, type Kind, scatter } from './scatter';
 import { linkSky } from './sky';
 import { SUN, sunlit } from './sun';
-import { type Terrain, VIEW_DISTANCE } from './terrain';
+import type { Terrain } from './terrain';
 import type { Vehicle } from './vehicle';
 import type { ChunkData } from './worldgen';
 
@@ -174,7 +174,7 @@ export class Props {
       for (const item of this.area(data).items) {
         if (item.state === 'gone') continue;
         const d = Math.hypot(item.x - x, item.z - z);
-        const reach = Math.min(REACH[item.kind], VIEW_DISTANCE);
+        const reach = Math.min(REACH[item.kind], this.terrain.viewDistance);
         if (d > reach) continue;
         const model = this.models.get(item.prop)!;
         const grow = 1 - THREE.MathUtils.smoothstep(d, reach * 0.85, reach); // rises from the ground instead of popping up

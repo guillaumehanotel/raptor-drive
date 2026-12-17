@@ -34,7 +34,7 @@ craqueler le sel, érosion thermique (le sable trop raide glisse jusqu'à enviro
 rochers-champignons (`src/landmarks.ts`), impossibles avec une simple carte de hauteurs. Pas d'érosion hydraulique : elle
 demande de simuler l'eau sur toute une région, ce qui ne se découpe pas en morceaux indépendants.
 
-- `src/worldgen.worker.ts`, `src/terrain.ts` : calcul en arrière-plan jusqu'à 2 000 m (`VIEW_DISTANCE`), sol simplifié au loin (`DETAIL`), brume qui cache ce qui charge encore, recyclage derrière le camion,
+- `src/worldgen.worker.ts`, `src/terrain.ts` : calcul en arrière-plan jusqu'à la distance de vue (`VIEW_DISTANCES` : 1 200 m par défaut, de 600 à 2 000 m dans « Paramètres »), sol simplifié au loin (`DETAIL`), brume qui cache ce qui charge encore, recyclage derrière le camion,
   collisions créées seulement à moins de 100 m.
 - `src/ground.ts` : aspect des sols, ombres précalculées, relief des ornières.
 - `src/sun.ts` : place du soleil par calcul astronomique (latitude, jour, heure ; nord = -Z).
@@ -80,7 +80,7 @@ aux chocs, en glisse et sur le gravier (pas dans Firefox). L'aide affiche les bo
 - `src/menu.ts` et `src/menu-camera.ts` : menu d'accueil posé sur le vrai désert. La caméra tourne lentement autour du
   Raptor garé (angle de départ au hasard), puis « Jouer » démarre le moteur et l'emmène sans coupure jusqu'à la vue de
   conduite (par la portière en vue conducteur). Les commandes sont rendues à 2,1 s, la caméra arrive à 3 s.
-  « Paramètres » règle les volumes et la vue.
+  « Paramètres » règle les volumes, la vue et la distance de vue (mémorisée).
 - `src/regions.ts` : découpe le désert en régions nommées d'après leur terrain (erg, reg, sebkha, canyon…).
 - L'aide s'affiche au départ, se cache après 9 s de conduite et revient avec `H`.
 - Polices Barlow et Barlow Condensed (licence OFL), servies par le projet.
