@@ -117,8 +117,9 @@ export class Atlas {
     const remote = !origin && roll(16) < 0.27;
     if (!remote) {
       const bank = roll(27) < 0.5 ? -1 : 1;
-      const setback = width + 32 + roll(28) ** 2 * 54;
-      const yaw = (bank < 0 ? Math.PI : 0) + (roll(29) - 0.5) * 0.85;
+      // The apron reaches 20 m toward the road: its edge stays 4 to 15 m from the shoulder, like a real stop.
+      const setback = width + 27 + roll(28) ** 2 * 10;
+      const yaw = (bank < 0 ? Math.PI : 0) + (roll(29) - 0.5) * 0.3;
       const stopAt = { x: x + bank * setback, z: z + approach, y };
       site(stop, stopAt.x, y, stopAt.z, 29, yaw);
       // The parking apron is on the local -X side. Connect its ends, clear of the totem.

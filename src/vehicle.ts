@@ -17,7 +17,7 @@ export const GRAVITY = 14; // m/s², above 9.81 so jumps feel heavy instead of f
 
 const DEG = Math.PI / 180;
 
-const TUNING = {
+export const TUNING = {
   mass: 2200,                 // kg, a real Raptor is ~2 600 kg
 
   suspensionRest: 0.42,       // m
@@ -43,6 +43,9 @@ const TUNING = {
   cornering: 15,              // m/s², lateral acceleration asked at full lock (sets the lock at speed)
   steerInRate: 4.5,           // 1/s, share of the lock applied per second
   steerOutRate: 9,            // 1/s, the wheel centers faster than it turns
+  cornerAssist: 8,            // m/s², extra turn at full lock where the tires saturate on sand (arcade)...
+  cornerAssistFrom: 15,       // m/s: none below...
+  cornerAssistFull: 35,       // m/s: all of it above
 
   frictionSlip: 1.6,          // grip limit
   sideGrip: 0.16,             // share of the sideways speed cancelled per step: sand gives a little
@@ -57,15 +60,15 @@ const TUNING = {
   driftMinSpeed: 7,           // m/s
   driftMinSteer: 0.2,         // share of the lock needed to start or leave a slide
   driftAngle: 28 * DEG,       // nose angle held with no steering
-  driftAngleIn: 42 * DEG,     // steering into the slide
+  driftAngleIn: 50 * DEG,     // steering into the slide
   driftAngleOut: 8 * DEG,     // counter-steering
   driftIn: 1.3,               // 1/s, how fast the grip lets go: the angle builds up with it
   driftOut: 1.8,              // 1/s, how fast it comes back
   driftFollow: 3.5,           // 1/s, how fast the nose goes to the wanted angle
   driftAssist: 10,            // 1/s, strength of the spin-out protection
-  driftMaxYawRate: 1.7,       // rad/s
-  driftCurve: 6,              // m/s², how tightly a slide turns with no steering
-  driftCurveIn: 10,           // steering into the slide
+  driftMaxYawRate: 2.3,       // rad/s
+  driftCurve: 8,              // m/s², how tightly a slide turns with no steering
+  driftCurveIn: 17,           // steering into the slide
   driftCurveOut: 0,           // counter-steering
   driftEngine: 0.42,          // share of the engine force, so a held slide settles at a steady speed
 
@@ -380,6 +383,7 @@ export class Vehicle {
     }
     else if (grounded && forward > 2 && this.slide > 0.01) this.holdSlide(turn, travelRate, dt);
     this.updateSteering(turn, planar, dt);
+    if (grounded && !this.drifting && !this.righting && forward > 2) this.assistCorner(planar, dt);
     this.drive(input, forward, planar, dt);
     if (grounded) {
       this.catchLanding();
@@ -581,6 +585,18 @@ export class Vehicle {
       if (!touching) this.world.contactPair(this.collider, other, (manifold) => { touching ||= manifold.numContacts() > 0; });
     });
     return touching;
+  }
+
+  /** Fast on sand the tires give up before the lock: turn the path and the nose together by what they miss. */
+  private assistCorner(planar: number, dt: number): void {
+    const share = this.steerShare * THREE.MathUtils.smoothstep(planar, TUNING.cornerAssistFrom, TUNING.cornerAssistFull);
+    if (Math.abs(share) < 0.01) return;
+    const bend = (share * TUNING.cornerAssist * dt) / planar;
+    const v = this.chassis.linvel();
+    this.chassis.setLinvel(new THREE.Vector3(v.x, v.y, v.z).applyAxisAngle(UP, bend), true);
+    const r = this.chassis.rotation();
+    const turned = new THREE.Quaternion().setFromAxisAngle(UP, bend).multiply(new THREE.Quaternion(r.x, r.y, r.z, r.w));
+    this.chassis.setRotation(turned, true);
   }
 
   private updateSteering(turn: number, planar: number, dt: number): void {
