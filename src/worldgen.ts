@@ -1,3 +1,4 @@
+import { Atlas, type Site } from './atlas';
 import { type Landmark, landmarkDistance, landmarkInCell, type LandmarkMesh, LANDMARK_RADIUS, meshLandmark } from './landmarks';
 import { hoursFromNoon, sunDirection } from './sun';
 import { fbm, lerp, perlin, random, smoothstep, spline, worleyBorder } from './noise';
@@ -34,6 +35,9 @@ const START = { flat: 16, blend: 60 }; // m, level ground at the start
 const ALTITUDE = spline([[-0.8, -20], [-0.4, -9], [-0.12, -1], [0.12, 2], [0.28, 15], [0.6, 22], [0.9, 34]]);
 const RUGGED = spline([[-0.45, 1], [-0.22, 0.75], [-0.02, 0], [1, 0]]);
 const WORN = spline([[0.08, 0], [0.32, 1]]);
+// Sahara, Mojave, Outback, Atacama, Namib and Arizona.
+const SAND_BIAS = [0.2, -0.05, -0.1, -0.15, 0.18, -0.08];
+const HEAT_BIAS = [-0.28, -0.06, 0.36, -0.16, 0.26, 0.32];
 const SAND = spline([[-0.4, 0], [-0.12, 0.45], [0.15, 0.9], [0.4, 1]]);
 // Talus at the foot, cliff, ledge, second cliff, flat top.
 const MESA = spline([[0.16, 0], [0.3, 6], [0.335, 9], [0.39, 27], [0.56, 31], [0.6, 47], [1.1, 52]]);
@@ -44,12 +48,21 @@ export interface Place {
   salt: number;
   gravel: number;
   heat: number; // 0 = pale sand, 1 = red sand
+  road: number;
+  axis: number;
+  width: number;
+  mud: number;
+  reserve: number;
   trail: number; // dry river bed: the natural way through
 }
 
 export interface ChunkData {
   cx: number;
   cz: number;
+  // Empty outside the network and special soils. Otherwise coverage, lateral offset, signed half-width and mud or negative basalt.
+  routes: Float32Array;
+  reserved: Uint8Array;
+  sites: Site[];
   heights: Float32Array; // SIDE × SIDE, rows along z
   normals: Float32Array;
   trail: Float32Array;
@@ -64,8 +77,15 @@ export class World {
   private startHeight = 0;
   private readonly landmarks = new Map<string, Landmark | null>();
 
+  readonly atlas: Atlas;
+
   constructor(readonly seed: number) {
     this.findStart();
+    this.atlas = new Atlas(seed, (x, z) => {
+      if (!x && !z) return this.startHeight;
+      const h = this.raw(x + this.offsetX, z + this.offsetZ).height;
+      return Math.max(-18, Math.min(60, h));
+    });
   }
 
   /** Terrain before sand slides, with the level start area. */
@@ -73,6 +93,7 @@ export class World {
     const p = this.raw(x + this.offsetX, z + this.offsetZ);
     const r = Math.hypot(x, z);
     if (r < START.blend) p.height = lerp(this.startHeight, p.height, smoothstep(START.flat, START.blend, r));
+    this.atlas.shape(p, x, z);
     return p;
   }
 
@@ -84,31 +105,48 @@ export class World {
 
     const altitude = fbm(wx / 1900, wz / 1900, 3, s + 10) * 1.7;
     const erosion = fbm(wx / 1050, wz / 1050, 3, s + 20) * 1.5;
-    const sand = SAND(fbm(wx / 1250, wz / 1250, 3, s + 30) * 1.5);
+    const climate = ((this.seed % 6) + 6) % 6;
+    // Opposite tails of one broad noise field. Exceptional dunes and ranges occur in
+    // isolated groups, with several kilometres of ordinary desert between them.
+    const relief = perlin(x / 2800, z / 2800, s + 55);
+    const alpine = smoothstep(0.44, 0.8, relief);
+    const erg = smoothstep(0.43, 0.78, -relief);
+    const sand = SAND(fbm(wx / 1250, wz / 1250, 3, s + 30) * 1.5 + SAND_BIAS[climate]);
     const weirdness = fbm(wx / 820, wz / 820, 3, s + 40) * 1.6;
-    const heat = smoothstep(-0.35, 0.35, fbm(x / 2300, z / 2300, 2, s + 50) * 1.6);
+    const heat = smoothstep(-0.35, 0.35, fbm(x / 2300, z / 2300, 2, s + 50) * 1.6 + HEAT_BIAS[climate]);
 
     const rugged = RUGGED(erosion);
     const worn = WORN(erosion);
     const river = Math.abs(weirdness); // 0 in the middle of a river bed
-    const basin = smoothstep(-0.12, -0.34, altitude);
+    const basin = smoothstep(-0.12, -0.34, altitude - (climate === 3 ? 0.12 : 0));
     const salt = worn * basin * smoothstep(0.75, 0.5, sand);
 
     // Mesas: fractal outline, split into blocks by Worley cracks, opened by the rivers.
     const crack = smoothstep(0.15, 0.03, worleyBorder(wx / 190, wz / 190, s + 60));
-    const outline = fbm(wx / 330, wz / 330, 4, s + 70) * 1.3 + (rugged - 0.62) * 0.75 - crack * 0.4;
+    const outline = fbm(wx / 330, wz / 330, 4, s + 70) * 1.3 + (rugged - 0.62) * 0.75 - crack * 0.4 - 0.075 * (1 - alpine);
     let mesa = MESA(outline) * smoothstep(0.05, 0.1, river);
     // Strata: hard layers stand out as small steps.
     const layer = mesa / 5.5;
     mesa = lerp(mesa, 5.5 * (Math.floor(layer) + smoothstep(0.1, 0.7, layer - Math.floor(layer))), 0.6);
     const rock = smoothstep(5, 9, mesa);
+    const volcanic = climate === 3 ? smoothstep(0, 0.33, erosion * -1 + altitude * 0.45) : 0;
+    const massif = alpine * (climate === 3 || climate === 5 ? 155 : 105)
+      * (0.72 + 0.28 * rugged) * (0.78 + 0.22 * smoothstep(0.02, 0.35, river)) * (1 - basin);
+    const badlands = 0.76 + (climate === 5 || climate === 1 ? 0.68 : 0.32) * alpine;
+    const sea = climate === 0 || climate === 4 ? 1 : 0.38;
+    const greatDune = erg * sea * 98 * duneProfile((x * WIND.x + z * WIND.z) / 620 + wx / 3100, 0.31)
+      * smoothstep(0.4, 0.95, sand) * (1 - worn) * (1 - salt);
 
     const bed = smoothstep(0.085, 0.02, river) * (1 - 0.85 * sand * (1 - rugged)) * (1 - basin);
     const dunes = this.dunes(x, z, s) * sand * (1 - worn * 0.93) * (1 - rugged * 0.7) * (1 - rock) * (1 - 0.8 * bed) * (1 - salt);
     const gravel = Math.max((1 - smoothstep(0.1, 0.5, sand)) * (1 - salt), bed * 0.8) * (1 - rock);
     const detail = fbm(x / 48, z / 48, 4, s + 80) * (0.5 + 1.3 * rugged + 0.8 * gravel + 1.2 * rock) * (1 - 0.95 * salt);
 
-    return { height: ALTITUDE(altitude) + dunes + mesa - bed * 7 + detail, rock, salt, gravel, heat, trail: bed };
+    return {
+      height: ALTITUDE(altitude) + 0.86 * dunes + greatDune + massif + mesa * badlands
+        - bed * (6 + 10 * alpine) + detail * (0.85 + 0.32 * volcanic),
+      rock, salt, gravel, heat, trail: bed, road: 0, axis: 0, width: 0, reserve: 0, mud: -volcanic,
+    };
   }
 
   /** Height of the dunes where sand is plentiful. Three sizes, whose mix changes from place to place. */
@@ -130,15 +168,26 @@ export class World {
     const hard = new Float32Array(grid * grid);
     const surface = new Float32Array(SIDE * SIDE * 4);
     const trail = new Float32Array(SIDE * SIDE);
+    let routes: Float32Array | undefined;
+    const reserved = new Uint8Array(SIDE * SIDE);
     for (let j = 0; j < grid; j++) {
       for (let i = 0; i < grid; i++) {
         const p = this.place(cx * CHUNK + (i - PAD) * CELL, cz * CHUNK + (j - PAD) * CELL);
         heights[j * grid + i] = p.height;
-        hard[j * grid + i] = p.rock;
+        hard[j * grid + i] = p.reserve === 1 ? 2 : Math.max(p.rock, p.reserve);
         const [u, v] = [i - PAD, j - PAD];
         if (u < 0 || v < 0 || u >= SIDE || v >= SIDE) continue;
         surface.set([p.rock, p.salt, p.gravel, p.heat], (v * SIDE + u) * 4);
-        trail[v * SIDE + u] = p.trail;
+        const k = v * SIDE + u;
+        trail[k] = p.trail;
+        if (p.width || p.mud) {
+          routes ??= new Float32Array(SIDE * SIDE * 4);
+          routes[k * 4] = p.road;
+          routes[k * 4 + 1] = p.axis;
+          routes[k * 4 + 2] = p.width;
+          routes[k * 4 + 3] = p.mud;
+        }
+        reserved[k] = p.reserve > 0.01 ? 1 : 0;
       }
     }
     slideSand(heights, hard, grid);
@@ -159,7 +208,7 @@ export class World {
     }
     const own = landmarks.find((l) => Math.floor(l.x / CHUNK) === cx && Math.floor(l.z / CHUNK) === cz);
     return {
-      cx, cz, heights: out, normals, surface, trail,
+      cx, cz, heights: out, normals, surface, trail, routes: routes ?? new Float32Array(0), reserved, sites: this.atlas.sites(cx, cz),
       light: this.bakeLight(cx, cz, heights, grid, landmarks),
       landmark: own ? { ...own, ...meshLandmark(own) } : null,
     };
@@ -188,7 +237,7 @@ export class World {
   private landmarkSpot(x: number, z: number, roll: number): { y: number; kind: Landmark['kind'] } | null {
     if (Math.hypot(x, z) < 110) return null;
     const p = this.place(x, z);
-    if (p.rock > 0.02 || p.salt > 0.5) return null;
+    if (p.reserve > 0 || Math.abs(p.width) > 0 || p.rock > 0.02 || p.salt > 0.5) return null;
     let [low, high] = [p.height, p.height];
     for (let k = 0; k < 8; k++) {
       const h = this.place(x + Math.cos(k * 0.785) * 15, z + Math.sin(k * 0.785) * 15).height;
@@ -292,7 +341,7 @@ export class World {
       const x = (random(k, 1, this.seed) - 0.5) * 9000;
       const z = (random(k, 2, this.seed) - 0.5) * 9000;
       const here = this.raw(x, z);
-      if (here.rock + here.salt + here.gravel > 0.15) continue;
+      if (here.rock + here.salt + here.gravel > 0.15 || here.height > 29) continue;
       let [rock, salt, sand, spread] = [0, 0, 0, 0];
       for (let i = 0; i < 16; i++) {
         const reach = i < 4 ? 30 : i < 10 ? 170 : 380;
@@ -304,7 +353,8 @@ export class World {
           sand += Math.max(0, 1 - p.rock - p.salt - p.gravel);
         }
       }
-      const score = Math.min(rock, 2.5) + Math.min(salt, 2) + Math.min(sand, 6) * 0.6 - spread * 0.15;
+      const score = Math.min(rock, 2.5) + Math.min(salt, 2) + Math.min(sand, 6) * 0.6 - spread * 0.15
+        - Math.abs(this.raw(x, z + 640).height - here.height) * 0.035;
       if (score > best) {
         best = score;
         [this.offsetX, this.offsetZ, this.startHeight] = [x, z, here.height];
@@ -324,6 +374,8 @@ function slideSand(heights: Float32Array, hard: Float32Array, grid: number): voi
         const k = j * grid + i;
         if (hard[k] > 0.98) continue;
         for (const o of around) {
+          // Graded surfaces cannot receive material from an adjacent dune.
+          if (hard[k + o] > 1) continue;
           const excess = heights[k] - heights[k + o] - REPOSE;
           if (excess <= 0) continue;
           const moved = excess * 0.22 * (1 - hard[k]);

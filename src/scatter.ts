@@ -49,7 +49,7 @@ export function scatter(data: ChunkData, terrain: Terrain): Item[] {
     const [i, j] = [Math.round(u / CELL), Math.round(v / CELL)];
     const k = j * SIDE + i;
     const [x, z] = [cx * CHUNK + u, cz * CHUNK + v];
-    if (normals[k * 3 + 1] < 0.84 || Math.hypot(x, z) < CLEAR_START) continue;
+    if (data.reserved[k] || normals[k * 3 + 1] < 0.84 || Math.hypot(x, z) < CLEAR_START) continue;
     if (landmark && Math.hypot(x - landmark.x, z - landmark.z) < 16 * landmark.size) continue;
 
     const [rock, salt, gravel] = surface.subarray(k * 4, k * 4 + 3);
@@ -61,7 +61,7 @@ export function scatter(data: ChunkData, terrain: Terrain): Item[] {
     const bed = trail[k];
     // Small groups with wide empty stretches in between, rather than an even sprinkle.
     const clump = 0.1 + 2 * smoothstep(0.05, 0.45, perlin(x / 85, z / 85, seed));
-    const bare = 1 - 0.97 * smoothstep(0.1, 0.4, salt);
+    const bare = (1 - 0.97 * smoothstep(0.1, 0.4, salt)) * [0.43, 1, 1.3, 0.23, 0.36, 0.85][terrain.generator.atlas.climate];
     // River beds are the roads of this desert: no boulder in the middle.
     const boulder = (0.4 * cliff * (1 - rock * 0.7) + 0.07 * gravel + 0.006) * (1 - 0.92 * smoothstep(0.2, 0.6, bed)) * bare;
     const tree = (0.07 * gravel + 0.14 * bed + 0.007) * clump * (1 - rock) * bare;
@@ -103,7 +103,7 @@ export function abandoned(data: ChunkData, terrain: Terrain): Junk[] {
   if (rnd() > CAMPS) return [];
   const [x, z] = [(cx + 0.2 + 0.6 * rnd()) * CHUNK, (cz + 0.2 + 0.6 * rnd()) * CHUNK];
   const k = Math.round((z - cz * CHUNK) / CELL) * SIDE + Math.round((x - cx * CHUNK) / CELL);
-  if (Math.hypot(x, z) < 90 || data.normals[k * 3 + 1] < 0.95 || data.surface[k * 4] > 0.3) return [];
+  if (data.reserved[k] || Math.hypot(x, z) < 90 || data.normals[k * 3 + 1] < 0.95 || data.surface[k * 4] > 0.3) return [];
   const junk: Junk[] = [];
   const props = ['barrel', 'barrel', 'crate', 'tire', 'jerrycan'] as const;
   const spots = 4 + Math.floor(rnd() * 4);

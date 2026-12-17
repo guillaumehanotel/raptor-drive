@@ -35,12 +35,9 @@ export function bakeDirtMap(model: THREE.Object3D): void {
     const facing = new Int8Array(position.count * 4);
     toNormal.getNormalMatrix(o.matrixWorld);
     const wheel = wheels.findIndex((w) => w === o || w.getObjectById(o.id));
-    const fixed = (o.material as THREE.Material).name === 'Frein';
-    // Hub covers and badges are still part of the body at this point.
-    const hubAt = (p: THREE.Vector3) => hubs.find((hub) => Math.abs(p.x) > 0.9 && Math.hypot(p.y - hub.y, p.z - hub.z) < 0.3);
+    const hub = hubs[wheel];
     for (let i = 0; i < position.count; i++) {
       v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
-      const hub = wheel >= 0 ? hubs[wheel] : fixed ? undefined : hubAt(v);
       if (hub) v.set(v.x, v.y - hub.y, v.z - hub.z);
       v.divideScalar(REACH).clampScalar(-1, 1).multiplyScalar(32767);
       place.set([v.x, v.y, v.z, hub ? 32767 : 0], i * 4);
@@ -156,7 +153,7 @@ const FUNCTIONS = `
   }
   float dirtAmount(vec3 p, vec3 n) {
     float low = smoothstep(1.25, 0.2, p.y);
-    float spray = max(dirtSpray(p, 1.9), dirtSpray(p, -1.8));
+    float spray = max(dirtSpray(p, 1.8), dirtSpray(p, -1.45));
     float tail = smoothstep(-0.3, -0.9, n.z) * smoothstep(-1.0, -2.6, p.z); // the truck drags its own cloud
     float settled = smoothstep(0.35, 1.0, n.y);
     float exposed = 0.22 + 0.75 * low + 0.55 * spray + 0.6 * tail + 0.3 * settled;

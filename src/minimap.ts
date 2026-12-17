@@ -1,3 +1,4 @@
+import { minor, type Site } from './atlas';
 import type { Landmark } from './landmarks';
 import { BONE, GRAPHITE } from './palette';
 import { drawPictogram } from './pictograms';
@@ -59,17 +60,33 @@ export class Minimap {
     c.fillRect(-RADIUS, -RADIUS, SIZE, SIZE);
     c.save();
     c.transform(-cos, -sin, sin, -cos, 0, 0); // meters from the truck, along the world axes
+    const sites: Site[] = [];
     const sights: { kind: Landmark['kind']; dx: number; dz: number }[] = [];
     for (const data of this.terrain.loadedChunks()) {
       const [left, top] = [data.cx * CHUNK - x, data.cz * CHUNK - z];
       if (Math.hypot(left + CHUNK / 2, top + CHUNK / 2) > this.range + CHUNK) continue;
       c.drawImage(this.tile(data), left, top, CHUNK + 2, CHUNK + 2); // the overlap hides the joints
+      for (const site of data.sites) if (!minor(site)) sites.push(site);
       if (data.landmark) sights.push({ kind: data.landmark.kind, dx: data.landmark.x - x, dz: data.landmark.z - z });
     }
     c.restore();
 
     const toScreen = (dx: number, dz: number): [number, number] => [-dx * cos + dz * sin, -dx * sin - dz * cos];
     for (const { kind, dx, dz } of sights) drawPictogram(c, kind, ...toScreen(dx, dz), 18);
+    for (const site of sites) {
+      const [px, py] = toScreen(site.x - x, site.z - z);
+      c.fillStyle = site.kind === 'oasis' ? '#237878' : '#9d4228';
+      c.strokeStyle = '#fff1d0';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.moveTo(px, py - 7);
+      c.lineTo(px + 6, py);
+      c.lineTo(px, py + 7);
+      c.lineTo(px - 6, py);
+      c.closePath();
+      c.fill();
+      c.stroke();
+    }
     // The start stays on the rim when it is out of range.
     const [sx, sy] = toScreen(-x, -z);
     const inside = Math.min(1, (RADIUS - 14) / Math.max(Math.hypot(sx, sy), 1));
@@ -134,7 +151,7 @@ export class Minimap {
     canvas.width = canvas.height = size;
     const context = canvas.getContext('2d')!;
     const image = context.createImageData(size, size);
-    const { heights, normals, surface, trail } = data;
+    const { heights, normals, surface, trail, routes } = data;
     for (let j = 0; j < size; j++) {
       for (let i = 0; i < size; i++) {
         const k = j * SIDE + i;
@@ -149,6 +166,11 @@ export class Minimap {
           v += (SALT[n] - v) * surface[k * 4 + 1];
           v += (TRAIL[n] - v) * Math.min(1, trail[k] * 1.6);
           if (rock) v = ROCK[n];
+          const wet = routes[k * 4 + 3] ?? 0;
+          if (wet > 0) v += ([78, 144, 136][n] - v) * wet;
+          else v *= 1 + wet * 0.45;
+          const road = routes[k * 4];
+          if (road > 0) v += ((routes[k * 4 + 2] > 0 ? 70 : INK[n] + 30) - v) * (0.45 + road * 0.55);
           v *= relief;
           if (line) v += (INK[n] - v) * (rock ? 0.5 : 0.38);
           image.data[(j * size + i) * 4 + n] = v;

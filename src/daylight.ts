@@ -1,6 +1,7 @@
+import { render } from './benchmark';
 import * as THREE from 'three';
 import { SUN_HOUR } from './ground';
-import { createSky, EnvironmentMaker, SKY } from './sky';
+import { cloudMask, createSky, EnvironmentMaker, SKY } from './sky';
 import { SUN, sunDirection } from './sun';
 
 /** Game hours per real second. The night is shorter than it should be: there is less to see. */
@@ -67,15 +68,16 @@ export class Daylight {
   ) {
     this.hour = startHour;
     const { shadow } = this.light;
-    this.light.castShadow = true;
-    shadow.mapSize.set(2048, 2048);
+    this.light.castShadow = !!render.shadows;
+    shadow.mapSize.setScalar(render.shadows || 2048);
     shadow.camera.left = shadow.camera.bottom = -SHADOW_SIZE;
     shadow.camera.right = shadow.camera.top = SHADOW_SIZE;
     shadow.camera.near = 1;
     shadow.camera.far = 130;
     shadow.normalBias = 0.03;
-    scene.add(createSky(), this.light, this.light.target);
-    this.environment = new EnvironmentMaker(renderer);
+    const mask = cloudMask(renderer);
+    scene.add(createSky(mask), this.light, this.light.target);
+    this.environment = new EnvironmentMaker(renderer, mask);
     this.turn();
   }
 

@@ -8,6 +8,7 @@ import type { Terrain } from './terrain';
 const SIGHT_RANGE = 700; // m, landmarks worth a mark on the compass
 const HELP_TIME = 9; // s after pulling away
 const TITLE_TIME = 3.2; // s
+const TITLE_GAP = 150; // s between two big titles, regions go by fast
 const ACTIONS_TIME = 6; // s without touching the mouse or the keyboard shortcuts
 const RESULT_TIME = 1.4; // s a finished jump or drift stays on screen
 
@@ -53,6 +54,7 @@ export class Hud {
   private quiet = 0;
   private region = '';
   private titleLeft = 0;
+  private sinceTitle = Infinity;
   private helpLeft = Infinity;
   private helpSeen = false;
   private still = 0;
@@ -72,6 +74,7 @@ export class Hud {
   arrive(): void {
     this.discovered.clear();
     this.region = '';
+    this.sinceTitle = Infinity;
   }
 
   toggleHelp(): void {
@@ -121,11 +124,16 @@ export class Hud {
     this.minimap.update(s.x, s.z, s.view, s.heading, s.speed, dt);
 
     const region = this.regions.at(s.x, s.z);
+    this.sinceTitle += dt;
     if (region !== this.region) {
       this.region = region;
       setText($('region'), region);
-      if (!this.discovered.has(region)) {
-        this.discovered.add(region);
+      // Sites only change the corner. A new region gets the big title only if the last one is old.
+      const site = this.terrain.generator.atlas.nearby(s.x, s.z);
+      const fresh = !this.discovered.has(region);
+      this.discovered.add(region);
+      if (!site && fresh && this.sinceTitle > TITLE_GAP && this.titleLeft <= 0) {
+        this.sinceTitle = 0;
         setText($('title-name'), region);
         $('title').hidden = false;
         $('place').hidden = true; // the big title speaks first

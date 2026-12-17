@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 const FADE = 0.06; // s
 const LAMPS = {
-  brake: { color: 0xff0500, halo: 0.75, glow: { Feux_red_chrome: 1.1, Feux_red_light: 0.9, Feux_red_glass: 0.12, Feux_stop: 1.6 } },
+  brake: { color: 0xff0500, halo: 0.75, glow: { Feux_red_light: 1.6, Feux_stop: 1.6 } },
   reverse: { color: 0xfff2dc, halo: 0.6, glow: { Feux_blanc: 5 } },
   head: { color: 0xfff0d2, halo: 1.1, glow: { Phare_blanc: 5, Phare_optique: 1.5 } },
 };
@@ -58,7 +58,7 @@ export class Lights {
     this.reverse = lamp(LAMPS.reverse.color, LAMPS.reverse.halo, LAMPS.reverse.glow);
     this.head = lamp(LAMPS.head.color, LAMPS.head.halo, LAMPS.head.glow, true);
     // Always in the scene, even by day: adding a light would recompile every material.
-    this.beam.position.set(0, 1.1, 3);
+    this.beam.position.set(0, 0.95, 2.75);
     this.beam.target.position.set(0, 0.3, 22);
     model.add(this.beam, this.beam.target);
   }

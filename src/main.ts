@@ -20,11 +20,15 @@ import { bakeDirtMap, Dirt } from './dirt';
 import { Props, WIND_TIME } from './props';
 import { RADIO_URL, RadioPlayer, type Station } from './radio/player';
 import { RadioWheel } from './radio/wheel';
-import { createGroundMaterial, dustColor, shadeTruck } from './ground';
+import { GroundMaterials, dustColor, shadeTruck } from './ground';
 import { Regions } from './regions';
 import { Spray } from './spray';
 import { Terrain } from './terrain';
+import { loadSiteModels } from './site-models';
+import { bench, render } from './benchmark';
+import { random } from './noise';
 import { Perf } from './perf';
+import { Reconstruction } from './reconstruction';
 import { Resolution } from './resolution';
 import { Tracks } from './tracks';
 import { Cabin } from './cabin';
@@ -83,18 +87,19 @@ async function main(): Promise<void> {
   await RAPIER.init();
 
   const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: render.msaa });
   renderer.setSize(window.innerWidth, window.innerHeight);
+  const reconstruction = render.sharpen ? new Reconstruction() : null;
   const perf = new Perf(renderer);
   const resolution = new Resolution(renderer, (scale) => { perf.scale = scale; });
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !!render.shadows;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
   const scene = new THREE.Scene();
   const fog = new THREE.Fog(0, 80, 600);
   scene.fog = fog;
-  const daylight = new Daylight(scene, fog, renderer, startHour());
+  const daylight = new Daylight(scene, fog, renderer, bench?.hour ?? startHour());
 
   const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 2000); // far: set with the view distance
   window.addEventListener('resize', () => {
@@ -105,19 +110,22 @@ async function main(): Promise<void> {
 
   const world = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 });
   const tracks = new Tracks();
-  const spray = new Spray(scene, fog);
-  const terrain = new Terrain(scene, world, createGroundMaterial(tracks), worldSeed());
+  const seed = bench?.seed ?? worldSeed();
+  let dustSample = 0;
+  const spray = new Spray(scene, fog, bench ? () => random(dustSample++, 0, seed) : Math.random);
+  await loadSiteModels();
+  const terrain = new Terrain(scene, world, new GroundMaterials(tracks, renderer), seed);
   const setViewDistance = (distance: number) => {
     terrain.setViewDistance(distance);
     camera.far = terrain.viewDistance * 1.4;
     camera.updateProjectionMatrix();
   };
-  setViewDistance(terrain.viewDistance);
+  setViewDistance(bench ? 1200 : terrain.viewDistance);
   terrain.follow(0, 0);
   const debris = new Debris(scene, world);
   const props = await Props.load(scene, world, terrain, debris);
 
-  const gltf = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/raptor.glb`);
+  const gltf = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/ranger.glb`);
   bakeDirtMap(gltf.scene);
   const dirt = new Dirt();
   const vehicle = new Vehicle(gltf.scene, world, scene, terrain);
@@ -142,7 +150,7 @@ async function main(): Promise<void> {
   const input = controls.drive;
   const ears = new Ears(vehicle, world, terrain);
   props.onKnock = (strength, at) => ears.hit('crate', strength, at);
-  const stations = await loadStations();
+  const stations = bench ? [] : await loadStations();
   const player = stations.length ? new RadioPlayer(stations) : null;
   const radio = player && new RadioWheel(player);
   const audio = new GameAudio(player);
@@ -164,27 +172,30 @@ async function main(): Promise<void> {
   }, {
     get value() { return terrain.viewDistance; },
     set: setViewDistance,
-  }, resolution, () => ears.drivetrain.start(), () => { controls.enabled = true; });
+  }, resolution, {
+    get value() { return vehicle.handling; },
+    set: (handling) => vehicle.setHandling(handling),
+  }, () => ears.drivetrain.start(), () => { controls.enabled = true; }, () => { controls.enabled = false; });
 
   const dust = new THREE.Color();
   const touchSand = () => {
     const { amount, velocity } = vehicle.churn(input);
     const t = vehicle.chassis.translation();
-    const surface = terrain.surface(t.x, t.z);
+    const surface = terrain.surface(t.x, t.z, t.y);
     dustColor(surface, dust);
     dirt.spin(vehicle.speed);
-    if (!vehicle.airborne) dirt.gather(amount, vehicle.speed, 1 - Math.max(surface.rock, 0.6 * surface.salt), dust, FIXED_DT);
+    if (!vehicle.airborne) dirt.gather(amount, vehicle.speed, 1 - Math.max(surface.asphalt, surface.rock, 0.6 * surface.salt), dust, FIXED_DT);
     dust.multiplyScalar(0.35 + 0.65 * sunlight.value).multiply(daylight.tint);
     const toLeft = new THREE.Vector3(1, 0, 0).applyQuaternion(vehicle.body.quaternion);
     for (let i = 0; i < 4; i++) {
       const contact = vehicle.contact(i);
-      tracks.mark(i, contact);
+      if (render.tracks) tracks.mark(i, surface.asphalt < 0.7 || input.handbrake || vehicle.sideways > 0.2 ? contact : null);
       if (!contact) continue;
       const at = new THREE.Vector3(contact.x, contact.y, contact.z);
       // The front wheels throw it outward: the flares keep it off the doors.
       const thrown = i < 2 ? velocity.clone().addScaledVector(toLeft, (i === 0 ? 1 : -1) * FRONT_SPRAY) : velocity;
       spray.emit(at, thrown, amount * (i < 2 ? 0.5 : 1.6), 0.5 + amount, dust);
-      if (vehicle.impact > 3) spray.emit(at, velocity.clone().setY(1 + vehicle.impact * 0.3), vehicle.impact * 4, 4, dust);
+      if (vehicle.impact > 3 && surface.asphalt < 0.6) spray.emit(at, velocity.clone().setY(1 + vehicle.impact * 0.3), vehicle.impact * 4, 4, dust);
     }
     vehicle.impact = vehicle.bottomed = 0;
   };
@@ -197,7 +208,7 @@ async function main(): Promise<void> {
       const around = () => (Math.random() - 0.5) * 2 * BREEZE.reach;
       const [px, pz] = [x + around() - WIND.x * 5, z + around() - WIND.z * 5];
       const surface = terrain.surface(px, pz);
-      if (Math.random() < surface.rock + surface.salt) continue;
+      if (Math.random() < surface.rock + surface.salt + surface.asphalt + surface.mud) continue;
       dustColor(surface, dust).multiplyScalar(0.35 + 0.65 * terrain.sunlight(px, pz)).multiply(daylight.tint);
       const speed = BREEZE.speed * (0.7 + 0.6 * Math.random());
       spray.drift(new THREE.Vector3(px, terrain.height(px, pz), pz), new THREE.Vector3(WIND.x * speed, 0.1, WIND.z * speed), dust);
@@ -220,13 +231,25 @@ async function main(): Promise<void> {
   let acc = 0;
   let pace = 1;
   let wasRunning = false;
+  const prepareView = (eye: THREE.Camera) => {
+    eye.updateWorldMatrix(true, false);
+    if (render.cullProps) props.aim(eye);
+    if (render.terrainVariants) terrain.aim(eye);
+  };
+  let tick = 0;
   const frame = (now: number) => {
     const real = last === null ? 0 : (now - last) / 1000;
-    const elapsed = THREE.MathUtils.clamp(real, 0, 0.1);
+    const elapsed = bench ? FIXED_DT : THREE.MathUtils.clamp(real, 0, 0.1);
     last = now;
+    if (!perf.frame(real)) return;
     resolution.update(real);
-    perf.frame(real);
-    controls.poll();
+    if (bench) {
+      // Replay one fixed simulation step per image even when a variant is much slower.
+      tick++;
+      input.throttle = bench.scene === 'drive' || bench.scene === 'cabin' ? 1 : 0;
+      input.handbrake = !input.throttle;
+      if (bench.scene === 'storm' && tick % 300 === 1) storm.blow(daylight.hour, async () => {}, () => {});
+    } else controls.poll();
     const { look, zoom } = controls.pad;
     if (menu.started) radio?.update(controls.radio, look, zoom, elapsed);
     const tuning = radio?.isOpen ?? false;
@@ -273,19 +296,22 @@ async function main(): Promise<void> {
     const rough = Math.min(1, telemetry.speed / 40) * telemetry.contact * (0.1 + 0.25 * telemetry.gravel + 0.1 * telemetry.firm);
     head.update(vehicle.felt, rough * 3, ears.drivetrain.rpm / 6000, dt);
     controls.rumble(Math.max(0, ...hits.map((hit) => hit.strength)), rough + 0.35 * telemetry.slide * telemetry.contact, dt);
-    daylight.update(dt, vehicle.body.position);
+    perf.pass('daylight', () => daylight.update(dt, vehicle.body.position));
     vehicle.lights.night = daylight.night;
     glare.update(camera, vehicle.body, inside && driving, dt);
     perf.time('terrain', () => terrain.follow(x, z));
     perf.time('props', () => props.update(x, z));
     // The haze hides what is not loaded yet, and draws back as the desert comes in.
-    const clear = Math.max(terrain.loadedDistance, 300) - 10;
+    const visibility = [0.86, 1, 0.96, 1, 0.72, 0.95][terrain.generator.atlas.climate];
+    const clear = Math.max(terrain.loadedDistance * visibility, 300) - 10;
     fog.far = clear < fog.far ? clear : Math.min(clear, fog.far + 500 * dt);
-    storm.update(elapsed);
+    // While blind, the storm advances the sky and can redraw reflections.
+    if (storm.blind) perf.pass('storm', () => storm.update(elapsed));
+    else storm.update(elapsed);
     sunlight.value += (terrain.sunlight(x, z) - sunlight.value) * (1 - Math.exp(-10 * dt));
-    spray.update(dt, camera, renderer.domElement.height, vehicle.body);
-    perf.gpuBegin();
-    tracks.render(renderer, x, z);
+    const pixels = reconstruction ? Math.floor(renderer.domElement.height * resolution.scale) : renderer.domElement.height;
+    spray.update(dt, camera, pixels, vehicle.body);
+    if (render.tracks) perf.pass('tracks', () => tracks.render(renderer, x, z));
 
     const nose = new THREE.Vector3(0, 0, 1).applyQuaternion(vehicle.body.quaternion);
     const left = new THREE.Vector3(1, 0, 0).applyQuaternion(vehicle.body.quaternion);
@@ -295,33 +321,42 @@ async function main(): Promise<void> {
       x, z, view: vehicle.viewHeading, heading: vehicle.drawnHeading,
       speed: vehicle.speed, rpm: ears.drivetrain.rpm, gear,
       pitch: Math.asin(THREE.MathUtils.clamp(nose.y, -1, 1)), roll: Math.asin(THREE.MathUtils.clamp(left.y, -1, 1)), upright: up.y,
-      grip: vehicle.grip, surface: terrain.surface(x, z),
+      grip: vehicle.grip, surface: terrain.surface(x, z, vehicle.body.position.y),
       drifting: vehicle.drifting, slip: vehicle.slipAngle, airborne: vehicle.airborne,
       steer: vehicle.steering, contacts: vehicle.wheelContacts,
       driving: input.throttle > 0 || input.reverse > 0,
     }, dt));
-    mirrors.update(renderer, scene, camera, seated, (eye, pixels) => {
+    if (seated && render.mirrors) perf.pass('mirrors', () => mirrors.update(renderer, scene, camera, true, (eye, height) => {
+      if (eye !== camera) prepareView(eye);
       glare.hidden = eye !== camera;
-      spray.aim(eye, pixels);
+      spray.aim(eye, eye === camera ? pixels : height);
       storm.aim(seated && eye === camera);
-    });
+    }));
+    else mirrors.update(renderer, scene, camera, false, () => {});
+    perf.time('cull', () => prepareView(camera));
     storm.aim(seated);
-    perf.time('render', () => renderer.render(scene, camera));
-    perf.gpuEnd();
+    reconstruction?.begin(renderer, resolution.scale);
+    perf.pass('scene', () => renderer.render(scene, camera));
+    if (reconstruction) perf.pass('upscale', () => reconstruction.present(renderer));
   };
 
   // Wait for the whole view, otherwise the first seconds show the desert popping up.
   const waiting = setInterval(() => terrain.follow(0, 0), 16);
-  await terrain.ready();
+  await terrain.ready(bench ? terrain.viewDistance : undefined);
   clearInterval(waiting);
   for (let i = 0; i < 90; i++) step(); // settled on its wheels before anybody looks
   ears.silence();
   spray.clear();
   vehicle.sync(1);
-  mirrors.warmUp(renderer, scene);
+  if (render.mirrors) mirrors.warmUp(renderer, scene);
   const menuCamera = new MenuCamera(camera, (x, z) => terrain.height(x, z), vehicle.drawnHeading);
   document.querySelector('#loading')!.classList.add('hidden');
-  menu.open();
+  if (bench) {
+    follow.inside = bench.scene === 'cabin';
+    fog.far = terrain.viewDistance - 10;
+    menu.play();
+    menu.update(0, 0, daylight.hour, 10);
+  } else menu.open();
   renderer.setAnimationLoop(frame);
 
   // Hooks for automated checks (headless browser).

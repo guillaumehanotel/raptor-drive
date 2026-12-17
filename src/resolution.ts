@@ -1,6 +1,7 @@
+import { bench, render } from './benchmark';
 import type * as THREE from 'three';
 
-/** Share of the screen's pixels drawn: the GPU cost grows with it, the rest of the page stays sharp. */
+/** Scale along each axis: the GPU cost grows with it, the rest of the page stays sharp. */
 export type ResolutionChoice = 'auto' | '1' | '0.75' | '0.5';
 export const RESOLUTION_CHOICES: ResolutionChoice[] = ['auto', '1', '0.75', '0.5'];
 const STORAGE_KEY = 'raptor-drive:resolution';
@@ -26,7 +27,7 @@ export class Resolution {
 
   constructor(private readonly renderer: THREE.WebGLRenderer, private readonly onChange: (scale: number) => void = () => {}) {
     const stored = localStorage.getItem(STORAGE_KEY) as ResolutionChoice | null;
-    this.choice = stored && RESOLUTION_CHOICES.includes(stored) ? stored : 'auto';
+    this.choice = bench ? String(bench.scale) as ResolutionChoice : stored && RESOLUTION_CHOICES.includes(stored) ? stored : 'auto';
     this.apply();
   }
 
@@ -46,7 +47,8 @@ export class Resolution {
   update(elapsed: number): void {
     if (this.choice !== 'auto' || elapsed <= 0 || document.hidden) return;
     if ((this.wait -= elapsed) > 0) return;
-    this.sum += elapsed;
+    // A single reflection update or a tab switch should not lower the scale.
+    this.sum += Math.min(elapsed, 0.1);
     this.count++;
     if (this.sum < WINDOW) return;
     const mean = this.sum / this.count;
@@ -54,7 +56,10 @@ export class Resolution {
     if (mean > SLOW && this.step < STEPS.length - 1) {
       this.failures[this.step]++;
       this.fastFor = 0;
-      this.move(1);
+      // When far over budget, even the next size would be too slow at a
+      // purely pixel-bound cost. Skip it on the way down, retest on recovery.
+      const ratio = STEPS[this.step + 1] / this.scale;
+      this.move(this.step + 2 < STEPS.length && mean * ratio * ratio > SLOW * 1.5 ? 2 : 1);
     } else if (mean < FAST && this.step > 0) {
       this.fastFor += WINDOW;
       const above = this.failures[this.step - 1];
@@ -69,7 +74,8 @@ export class Resolution {
   }
 
   private apply(): void {
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2) * this.scale);
+    this.renderer.setPixelRatio((bench ? 1 : Math.min(window.devicePixelRatio, 2)) * (render.sharpen ? 1 : this.scale));
+    this.sum = this.count = 0;
     this.wait = SETTLE;
     this.onChange(this.scale);
   }

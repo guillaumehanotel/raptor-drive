@@ -6,10 +6,10 @@ const DEG = Math.PI / 180;
 
 /** Where each mirror looks from, in truck axes, and how it is set. Aimed by hand, as a driver does. */
 const VIEWS = [
-  { side: 1, eye: new THREE.Vector3(1.24, 1.5, 0.85), yaw: -4 * DEG, pitch: -5 * DEG, fov: 24 },
-  { side: -1, eye: new THREE.Vector3(-1.24, 1.5, 0.85), yaw: 4 * DEG, pitch: -5 * DEG, fov: 24 },
+  { side: 1, eye: new THREE.Vector3(1.05, 1.34, 0.72), yaw: -4 * DEG, pitch: -5 * DEG, fov: 24 },
+  { side: -1, eye: new THREE.Vector3(-1.05, 1.34, 0.72), yaw: 4 * DEG, pitch: -5 * DEG, fov: 24 },
   // From behind the cab: the seats and the tinted rear window would fill it.
-  { side: 0, eye: new THREE.Vector3(0, 1.8, -1.15), yaw: 0, pitch: -6 * DEG, fov: 16 },
+  { side: 0, eye: new THREE.Vector3(0, 1.62, -1.1), yaw: 0, pitch: -5 * DEG, fov: 20 },
 ];
 
 interface Mirror {
@@ -33,7 +33,7 @@ export class Mirrors {
     shell.traverse((o) => {
       if (o instanceof THREE.Mesh && o.material.name === 'Miroir') found = o;
     });
-    if (!found) throw new Error('Missing mirrors in raptor.glb');
+    if (!found) throw new Error('Missing mirrors in ranger.glb');
     this.plain = found;
     shell.updateWorldMatrix(true, true);
     const toShell = shell.matrixWorld.clone().invert().multiply(found.matrixWorld);

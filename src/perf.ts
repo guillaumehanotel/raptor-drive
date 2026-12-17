@@ -1,101 +1,168 @@
 import type * as THREE from 'three';
+import { bench, render } from './benchmark';
 
-const REPORT_EVERY = 1; // s
+type Times = Record<string, number>;
+type Sample = { ms: number; js: Times; gpu: Times; calls: number; triangles: number };
+type Batch = { sample: Sample; queries: [string, WebGLQuery][] };
+const round = (n: number) => Math.round(n * 100) / 100;
+function stats(values: number[]) {
+  values.sort((a, b) => a - b);
+  const p = (fraction: number) => round(values[Math.ceil(values.length * fraction) - 1]);
+  return { mean: round(values.reduce((a, b) => a + b, 0) / values.length), p50: p(0.5), p95: p(0.95), p99: p(0.99), max: p(1) };
+}
+function sections(frames: Sample[], key: 'gpu' | 'js') {
+  const totals: Times = {};
+  for (const f of frames) for (const [k, ms] of Object.entries(f[key])) totals[k] = (totals[k] ?? 0) + ms;
+  return Object.fromEntries(Object.entries(totals).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, round(v / frames.length)]));
+}
 
-/**
- * `?perf` in the URL: time per frame, real GPU time (when the browser gives it) and JS time per section,
- * averaged over a second, in a corner and in `window.__perf` for automated checks.
- */
+/** Attribute delayed GPU results to the frame that submitted them. Never wait on the driver. */
 export class Perf {
-  readonly enabled = new URLSearchParams(location.search).has('perf');
-  private readonly sections = new Map<string, number>();
-  private readonly starts = new Map<string, number>();
+  readonly enabled = !!bench || new URLSearchParams(location.search).has('perf');
   private readonly gl: WebGL2RenderingContext;
   private readonly timer: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null = null;
-  private readonly queries: WebGLQuery[] = [];
-  private query: WebGLQuery | null = null;
-  private gpu = 0;
-  private gpuFrames = 0;
-  private frames = 0;
-  private frameTime = 0;
-  private since = 0;
   private readonly panel: HTMLPreElement | null = null;
+  private peakTextures = 0;
+  private peakGeometries = 0;
+  private readonly pool: WebGLQuery[] = [];
+  private readonly pending: Batch[] = [];
+  private batch?: Batch;
+  private samples: Sample[] = [];
+  private readonly starts: Times = {};
+  private since = 0;
+  private frameIndex = 0;
   scale = 1;
 
-  constructor(renderer: THREE.WebGLRenderer) {
+  constructor(private readonly renderer: THREE.WebGLRenderer) {
     this.gl = renderer.getContext() as WebGL2RenderingContext;
     if (!this.enabled) return;
+    renderer.info.autoReset = false;
     this.timer = this.gl.getExtension('EXT_disjoint_timer_query_webgl2');
     this.panel = document.createElement('pre');
     this.panel.id = 'perf';
     document.body.append(this.panel);
   }
 
-  /** Measures `run` as one JS section of the frame. */
   time<T>(name: string, run: () => T): T {
     if (!this.enabled) return run();
-    const start = performance.now();
-    const result = run();
-    this.sections.set(name, (this.sections.get(name) ?? 0) + performance.now() - start);
-    return result;
+    this.begin(name);
+    const value = run();
+    this.end(name);
+    return value;
   }
 
   begin(name: string): void {
-    if (this.enabled) this.starts.set(name, performance.now());
+    if (this.enabled) this.starts[name] = performance.now();
   }
 
   end(name: string): void {
-    if (!this.enabled) return;
-    this.sections.set(name, (this.sections.get(name) ?? 0) + performance.now() - (this.starts.get(name) ?? performance.now()));
+    if (this.batch) this.batch.sample.js[name] = performance.now() - this.starts[name];
   }
 
-  /** Around everything the GPU is asked to draw in a frame. */
-  gpuBegin(): void {
-    if (!this.timer || this.query) return;
-    this.query = this.queries.pop() ?? this.gl.createQuery()!;
-    this.gl.beginQuery(this.timer.TIME_ELAPSED_EXT, this.query);
+  pass(name: string, draw: () => void): void {
+    if (!this.enabled) return draw();
+    const section = name === 'scene' ? 'render' : name;
+    if (!this.timer || !this.batch || this.pending.length >= 16) return this.time(section, draw);
+    const query = this.pool.pop() ?? this.gl.createQuery();
+    if (!query) return this.time(section, draw);
+    this.batch.queries.push([name, query]);
+    this.gl.beginQuery(this.timer.TIME_ELAPSED_EXT, query);
+    try { this.time(section, draw); } finally { this.gl.endQuery(this.timer.TIME_ELAPSED_EXT); }
   }
 
-  gpuEnd(): void {
-    if (!this.timer || !this.query) return;
-    this.gl.endQuery(this.timer.TIME_ELAPSED_EXT);
-    const query = this.query;
-    this.query = null;
-    // The answer comes a few frames later.
-    const poll = () => {
-      const gl = this.gl;
-      if (!gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) { requestAnimationFrame(poll); return; }
-      if (!gl.getParameter(this.timer!.GPU_DISJOINT_EXT)) {
-        this.gpu += gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6;
-        this.gpuFrames++;
+  private poll(): void {
+    const gl = this.gl;
+    if (!this.timer || !this.pending.length) return;
+    if (gl.getParameter(this.timer.GPU_DISJOINT_EXT)) {
+      for (const batch of this.pending.splice(0)) for (const [, q] of batch.queries) gl.deleteQuery(q);
+      return;
+    }
+    while (this.pending.length) {
+      const { queries, sample } = this.pending[0];
+      if (!gl.getQueryParameter(queries.at(-1)![1], gl.QUERY_RESULT_AVAILABLE)) break;
+      for (const [name, q] of queries) {
+        sample.gpu[name] = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6;
+        this.pool.push(q);
       }
-      this.queries.push(query);
-    };
-    requestAnimationFrame(poll);
+      this.pending.shift();
+    }
   }
 
-  /** Once per drawn frame, with the time since the previous one. */
-  frame(elapsed: number): void {
-    if (!this.enabled) return;
-    this.frames++;
-    this.frameTime += elapsed;
-    this.since += elapsed;
-    if (this.since < REPORT_EVERY) return;
-    const ms = (total: number) => Math.round((total / this.frames) * 10) / 10;
+  /** The elapsed interval and draw counters belong to the previous image. */
+  frame(elapsed: number): boolean {
+    if (!this.enabled) return true;
+    if (this.batch) {
+      const { calls, triangles } = this.renderer.info.render;
+      const sample = this.batch.sample;
+      Object.assign(sample, { calls, triangles, ms: elapsed * 1000 });
+      if (this.batch.queries.length) this.pending.push(this.batch);
+      if (this.frameIndex > (bench?.warmup ?? 0) && elapsed > 0) {
+        this.peakTextures = Math.max(this.peakTextures, this.renderer.info.memory.textures);
+        this.peakGeometries = Math.max(this.peakGeometries, this.renderer.info.memory.geometries);
+        this.samples.push(sample);
+        this.since += elapsed;
+      }
+    }
+    this.poll();
+    if (bench && this.samples.length >= bench.frames) {
+      this.renderer.setAnimationLoop(null);
+      let retries = 60;
+      const finish = () => {
+        this.poll();
+        if (this.pending.length && --retries) requestAnimationFrame(finish);
+        else this.report();
+      };
+      finish();
+      return false;
+    }
+    if (!bench && this.since >= 1) this.report();
+    this.renderer.info.reset();
+    if (bench && this.frameIndex % 60 === 0) {
+      this.panel!.textContent = `${bench.scene} · ${this.samples.length} / ${bench.frames}`;
+    }
+    this.frameIndex++;
+    this.batch = { sample: { ms: 0, js: {}, gpu: {}, calls: 0, triangles: 0 }, queries: [] };
+    return true;
+  }
+
+  private report(): void {
+    const frames = this.samples;
+    const gpuFrames = frames.filter(f => 'scene' in f.gpu);
+    const gpuMs = gpuFrames.length ? stats(gpuFrames.map(f => Object.values(f.gpu).reduce((a, b) => a + b, 0))) : null;
+    const frameMs = stats(frames.map(f => f.ms));
+    const factor = render.sharpen ? this.scale : 1;
+    const width = Math.floor(this.renderer.domElement.width * factor);
+    const height = Math.floor(this.renderer.domElement.height * factor);
+    const passes = sections(gpuFrames, 'gpu');
     const report = {
-      fps: Math.round(this.frames / this.since),
-      frame: ms(this.frameTime * 1000),
-      gpu: this.gpuFrames ? Math.round((this.gpu / this.gpuFrames) * 10) / 10 : null,
-      scale: this.scale,
-      js: Object.fromEntries([...this.sections].sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, ms(v)])),
+      bench, render, frames: frames.length, fps: round(frames.length / this.since),
+      frame: frameMs.mean, frameMs, gpu: gpuMs?.mean ?? null, gpuMs, gpuSamples: gpuFrames.length,
+      passes,
+      passMs: Object.fromEntries(Object.keys(passes).map(k =>
+        [k, stats(gpuFrames.map(f => f.gpu[k] ?? 0))])),
+      js: sections(frames, 'js'), scale: this.scale, width, height,
+      calls: Math.round(frames.reduce((sum, f) => sum + f.calls, 0) / frames.length),
+      triangles: Math.round(frames.reduce((sum, f) => sum + f.triangles, 0) / frames.length),
+      ...this.renderer.info.memory, peakTextures: this.peakTextures, peakGeometries: this.peakGeometries,
     };
-    (window as unknown as { __perf: unknown }).__perf = report;
-    this.panel!.textContent = [
-      `${report.fps} fps · ${report.frame} ms`,
-      `GPU ${report.gpu ?? '?'} ms · rendu ${Math.round(report.scale * 100)} %`,
-      ...Object.entries(report.js).map(([k, v]) => `${k} ${v}`),
+    Object.assign(window, { __perf: report });
+    if (this.panel) this.panel.textContent = [
+      `${report.fps} fps · ${report.frame} ms · ${width}×${height}`,
+      `p50/95/99 ${frameMs.p50}/${frameMs.p95}/${frameMs.p99} ms`,
+      `${report.calls} draws · ${report.triangles} tris`,
+      `GPU ${report.gpu ?? '?'} ms · ${Math.round(report.scale * 100)} %`,
+      ...Object.entries(report.passes).map(([k, v]) => `  ${k} ${v}`),
+      ...Object.entries(report.js).map(([k, v]) => `JS ${k} ${v}`),
     ].join('\n');
-    this.sections.clear();
-    this.frames = this.frameTime = this.since = this.gpu = this.gpuFrames = 0;
+    if (bench) {
+      const link = document.createElement('a');
+      link.textContent = 'Télécharger le relevé JSON';
+      link.download = `raptor-${bench.scene}.json`;
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }));
+      link.style.cssText = 'pointer-events:auto;color:inherit';
+      this.panel!.append('\n', link);
+    }
+    this.samples = [];
+    this.since = 0;
   }
 }

@@ -1,3 +1,4 @@
+import { CLIMATES, SITE_NAMES } from './atlas';
 import { random } from './noise';
 import type { World } from './worldgen';
 
@@ -40,6 +41,10 @@ export class Regions {
       this.known.clear();
       this.current = null;
     }
+    const atlas = this.world.atlas;
+    const site = atlas.nearby(x, z);
+    const climate = CLIMATES[atlas.climate];
+    if (site) return climate + ' · ' + SITE_NAMES[site.kind];
     const [cx, cz] = [Math.floor(x / CELL), Math.floor(z / CELL)];
     let best: Region | null = null;
     let nearest = Infinity;
@@ -51,7 +56,7 @@ export class Regions {
       }
     }
     this.current = best;
-    return best!.name;
+    return climate + ' · ' + best!.name;
   }
 
   private region(cx: number, cz: number): Region {

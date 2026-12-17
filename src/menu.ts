@@ -5,9 +5,11 @@ import type { RadioPlayer } from './radio/player';
 import { VIEW_DISTANCES } from './terrain';
 import type { Resolution, ResolutionChoice } from './resolution';
 import type { Regions } from './regions';
+import type { Handling } from './handling';
 
 const SOFT = 0.45; // share of the radio volume while nothing happens
 const DEPARTURE = { time: 3, arrival: 2.1 }; // s: the camera travels, the HUD and the pedals come a little earlier
+const RETURN_TIME = 1.6; // s, the same trip backward
 const PLACE_REFRESH = 0.5; // s
 
 const $ = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!;
@@ -20,6 +22,7 @@ export class Menu {
   /** The player drives. */
   started = false;
   private leaving = -1; // s since "Jouer", -1 = still in the menu
+  private played = false;
   private panel: Panel = 'entries';
   private wait = 0;
 
@@ -31,8 +34,10 @@ export class Menu {
     view: { inside: boolean; toggle: () => void },
     distance: { value: number; set: (distance: number) => void },
     resolution: Resolution,
+    handling: { value: Handling; set: (handling: Handling) => void },
     private readonly onLeave: () => void,
     private readonly onArrive: () => void,
+    private readonly onReturn: () => void,
   ) {
     $('play').addEventListener('click', () => this.play());
     $('open-settings').addEventListener('click', () => this.show('settings'));
@@ -63,12 +68,20 @@ export class Menu {
       radio.checked = radio.value === resolution.choice;
       radio.addEventListener('change', () => { if (radio.checked) resolution.set(radio.value as ResolutionChoice); });
     }
+    for (const radio of Array.from(document.querySelectorAll<HTMLInputElement>('input[name="handling"]'))) {
+      radio.checked = radio.value === handling.value;
+      radio.addEventListener('change', () => { if (radio.checked) handling.set(radio.value as Handling); });
+    }
     for (const radio of Array.from(document.querySelectorAll<HTMLInputElement>('input[name="view"]'))) {
       radio.checked = (radio.value === 'inside') === view.inside;
       radio.addEventListener('change', () => { if ((radio.value === 'inside') !== view.inside) view.toggle(); });
     }
 
     window.addEventListener('keydown', (e) => {
+      if (e.code === 'Escape' && !e.repeat) {
+        if (this.started) return this.comeBack();
+        if (this.leaving < 0 && this.panel === 'entries' && this.played) return this.play();
+      }
       if (this.leaving >= 0) return;
       if (e.code === 'Escape') this.show('entries');
       else if ((e.code === 'ArrowDown' || e.code === 'ArrowUp') && !(e.target as HTMLElement).matches?.('input[type="radio"]')) {
@@ -87,15 +100,28 @@ export class Menu {
 
   play(): void {
     if (this.leaving >= 0) return;
-    this.leaving = 0;
+    this.leaving = this.progress * DEPARTURE.time; // the camera may still be on its way back
     $('menu').hidden = true;
     (document.activeElement as HTMLElement | null)?.blur();
     this.onLeave();
   }
 
+  /** From the road to the title screen: the truck stops where it is. */
+  private comeBack(): void {
+    this.started = false;
+    this.leaving = -1;
+    this.wait = 0;
+    this.player?.setSoftness(SOFT);
+    document.body.classList.remove('arriving');
+    document.body.classList.add('menu');
+    $('menu').hidden = false;
+    this.show('entries');
+    this.onReturn();
+  }
+
   /** Once per drawn frame. */
   update(x: number, z: number, hour: number, dt: number): void {
-    if (this.progress >= 1) return;
+    if (this.progress >= 1 && this.started) return;
     if (this.leaving >= 0) {
       this.leaving += dt;
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -103,6 +129,7 @@ export class Menu {
       if (!this.started && (still || this.leaving >= DEPARTURE.arrival)) this.arrive();
       return;
     }
+    if (this.progress > 0) this.progress = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.max(0, this.progress - dt / RETURN_TIME);
     const { menu } = this.pad;
     if (menu.move) this.move(menu.move);
     if (menu.change) this.change(menu.change);
@@ -115,7 +142,7 @@ export class Menu {
   }
 
   private arrive(): void {
-    this.started = true;
+    this.started = this.played = true;
     this.player?.setSoftness(1);
     document.body.classList.remove('menu');
     document.body.classList.add('arriving');

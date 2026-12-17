@@ -1,0 +1,902 @@
+{
+ "crashed-abandoned-truck-game-ready-1e9afc.glb": {
+  "objects": [
+   {
+    "name": "ARXA FARA_0",
+    "type": "EMPTY",
+    "parent": "KUZA_11"
+   },
+   {
+    "name": "BAQAJ DOOR_1",
+    "type": "EMPTY",
+    "parent": "KUZA_11"
+   },
+   {
+    "name": "ENGINE_2",
+    "type": "EMPTY",
+    "parent": "KUZA_11"
+   },
+   {
+    "name": "GLTF_SceneRootNode",
+    "type": "EMPTY",
+    "parent": "root"
+   },
+   {
+    "name": "KAPOT_3",
+    "type": "EMPTY",
+    "parent": "KUZA_11"
+   },
+   {
+    "name": "KUZA.001_4",
+    "type": "EMPTY",
+    "parent": "KUZA_11"
+   },
+   {
+    "name": "KUZA_11",
+    "type": "EMPTY",
+    "parent": "GLTF_SceneRootNode"
+   },
+   {
+    "name": "Object_10",
+    "type": "MESH",
+    "parent": "ENGINE_2",
+    "tris": 994,
+    "min": [
+     -10.46,
+     -16.09,
+     2.56
+    ],
+    "max": [
+     0.34,
+     -8.03,
+     6.76
+    ],
+    "mats": [
+     "Material.001"
+    ]
+   },
+   {
+    "name": "Object_12",
+    "type": "MESH",
+    "parent": "KAPOT_3",
+    "tris": 300,
+    "min": [
+     -11.3,
+     -16.19,
+     3.97
+    ],
+    "max": [
+     -0.0,
+     -7.85,
+     8.15
+    ],
+    "mats": [
+     "Material.001"
+    ]
+   },
+   {
+    "name": "Object_14",
+    "type": "MESH",
+    "parent": "KUZA.001_4",
+    "tris": 22,
+    "min": [
+     -10.45,
+     -15.31,
+     2.53
+    ],
+    "max": [
+     -9.16,
+     -14.75,
+     3.46
+    ],
+    "mats": [
+     "Material"
+    ]
+   },
+   {
+    "name": "Object_16",
+    "type": "MESH",
+    "parent": "ON-BUFER_5",
+    "tris": 214,
+    "min": [
+     -11.17,
+     -16.45,
+     0.09
+    ],
+    "max": [
+     -0.92,
+     -12.89,
+     2.41
+    ],
+    "mats": [
+     "Material.001"
+    ]
+   },
+   {
+    "name": "Object_18",
+    "type": "MESH",
+    "parent": "ON-BUFER.001_6",
+    "tris": 358,
+    "min": [
+     -1.8,
+     8.26,
+     2.73
+    ],
+    "max": [
+     9.71,
+     14.32,
+     6.53
+    ],
+    "mats": [
+     "Material.001"
+    ]
+   },
+   {
+    "name": "Object_20",
+    "type": "MESH",
+    "parent": "QAPI_7",
+    "tris": 430,
+    "min": [
+     2.39,
+     -10.77,
+     1.25
+    ],
+    "max": [
+     9.49,
+     -6.85,
+     9.62
+    ],
+    "mats": [
+     "Material"
+    ]
+   },
+   {
+    "name": "Object_22",
+    "type": "MESH",
+    "parent": "QAPI.001_8",
+    "tris": 430,
+    "min": [
+     -9.56,
+     -6.32,
+     1.29
+    ],
+    "max": [
+     -6.02,
+     0.22,
+     10.19
+    ],
+    "mats": [
+     "Material"
+    ]
+   },
+   {
+    "name": "Object_24",
+    "type": "MESH",
+    "parent": "ROL_9",
+    "tris": 364,
+    "min": [
+     -0.94,
+     -8.63,
+     5.15
+    ],
+    "max": [
+     1.59,
+     -6.92,
+     6.89
+    ],
+    "mats": [
+     "Material"
+    ]
+   },
+   {
+    "name": "Object_26",
+    "type": "MESH",
+    "parent": "SALON_10",
+    "tris": 980,
+    "min": [
+     -8.53,
+     -10.14,
+     1.55
+    ],
+    "max": [
+     2.48,
+     -1.41,
+     6.47
+    ],
+    "mats": [
+     "Material"
+    ]
+   },
+   {
+    "name": "Object_28",
+    "type": "MESH",
+    "parent": "TEKER.002_12",
+    "tris": 430,
+    "min": [
+     5.37,
+     0.8,
+     -0.0
+    ],
+    "max": [
+     8.85,
+     5.71,
+     4.85
+    ],
+    "mats": [
+     "Material.001"
+    ]
+   },
+   {
+    "name": "Object_30",
+    "type": "MESH",
+    "parent": "TEKER.003_13",
+    "tris": 430,
+    "min": [
+     -12.02,
+     -12.75,
+     0.05
+    ],
+    "max": [
+     -7.26,
+     -7.93,
+     3.3
+    ],
+    "mats": [
+     "Material.001"
+    ]
+   },
+   {
+    "name": "Object_32",
+    "type": "MESH",
+    "parent": "TEKER.004_14",
+    "tris": 430,
+    "min": [
+     -4.68,
+     4.64,
+     -0.0
+    ],
+    "max": [
+     -1.81,
+     9.63,
+     4.85
+    ],
+    "mats": [
+     "Material.001"
+    ]
+   },
+   {
+    "name": "Object_4",
+    "type": "MESH",
+    "parent": "KUZA_11",
+    "tris": 3602,
+    "min": [
+     -11.35,
+     -16.37,
+     -0.18
+    ],
+    "max": [
+     9.74,
+     13.17,
+     10.85
+    ],
+    "mats": [
+     "Material"
+    ]
+   },
+   {
+    "name": "Object_6",
+    "type": "MESH",
+    "parent": "ARXA FARA_0",
+    "tris": 26,
+    "min": [
+     8.46,
+     9.59,
+     6.66
+    ],
+    "max": [
+     10.15,
+     11.08,
+     7.77
+    ],
+    "mats": [
+     "Material.001"
+    ]
+   },
+   {
+    "name": "Object_8",
+    "type": "MESH",
+    "parent": "BAQAJ DOOR_1",
+    "tris": 350,
+    "min": [
+     -1.41,
+     8.84,
+     5.19
+    ],
+    "max": [
+     10.21,
+     14.78,
+     9.23
+    ],
+    "mats": [
+     "Material"
+    ]
+   },
+   {
+    "name": "ON-BUFER.001_6",
+    "type": "EMPTY",
+    "parent": "KUZA_11"
+   },
+   {
+    "name": "ON-BUFER_5",
+    "type": "EMPTY",
+    "parent": "KUZA_11"
+   },
+   {
+    "name": "QAPI.001_8",
+    "type": "EMPTY",
+    "parent": "KUZA_11"
+   },
+   {
+    "name": "QAPI_7",
+    "type": "EMPTY",
+    "parent": "KUZA_11"
+   },
+   {
+    "name": "ROL_9",
+    "type": "EMPTY",
+    "parent": "KUZA_11"
+   },
+   {
+    "name": "root",
+    "type": "EMPTY",
+    "parent": "Sketchfab_model"
+   },
+   {
+    "name": "SALON_10",
+    "type": "EMPTY",
+    "parent": "KUZA_11"
+   },
+   {
+    "name": "Sketchfab_model",
+    "type": "EMPTY",
+    "parent": null
+   },
+   {
+    "name": "TEKER.002_12",
+    "type": "EMPTY",
+    "parent": "GLTF_SceneRootNode"
+   },
+   {
+    "name": "TEKER.003_13",
+    "type": "EMPTY",
+    "parent": "GLTF_SceneRootNode"
+   },
+   {
+    "name": "TEKER.004_14",
+    "type": "EMPTY",
+    "parent": "GLTF_SceneRootNode"
+   }
+  ],
+  "bounds": [
+   [
+    -12.02,
+    -16.45,
+    -0.18
+   ],
+   [
+    10.21,
+    14.78,
+    10.85
+   ]
+  ],
+  "materials": {
+   "Material": [
+    [
+     "TEX_IMAGE",
+     "Image_0",
+     [
+      "A"
+     ]
+    ],
+    [
+     "TEX_IMAGE",
+     "Image_1",
+     [
+      "Color"
+     ]
+    ],
+    [
+     "TEX_IMAGE",
+     "Image_2",
+     [
+      "Color"
+     ]
+    ],
+    [
+     "TEX_IMAGE",
+     "Image_1",
+     [
+      "Color"
+     ]
+    ]
+   ],
+   "Material.001": [
+    [
+     "TEX_IMAGE",
+     "Image_0",
+     [
+      "Base Color"
+     ]
+    ],
+    [
+     "TEX_IMAGE",
+     "Image_1",
+     [
+      "Color"
+     ]
+    ],
+    [
+     "TEX_IMAGE",
+     "Image_2",
+     [
+      "Color"
+     ]
+    ],
+    [
+     "TEX_IMAGE",
+     "Image_1",
+     [
+      "Color"
+     ]
+    ]
+   ]
+  }
+ },
+ "rusty-abandoned-truck-with-interior-game-ready-68f715.glb": {
+  "objects": [
+   {
+    "name": "ARXA FARA_0",
+    "type": "EMPTY",
+    "parent": "KUZA_15"
+   },
+   {
+    "name": "BAQAJ DOOR_1",
+    "type": "EMPTY",
+    "parent": "KUZA_15"
+   },
+   {
+    "name": "ENGINE_2",
+    "type": "EMPTY",
+    "parent": "KUZA_15"
+   },
+   {
+    "name": "GLTF_SceneRootNode",
+    "type": "EMPTY",
+    "parent": "root"
+   },
+   {
+    "name": "KAPOT_3",
+    "type": "EMPTY",
+    "parent": "KUZA_15"
+   },
+   {
+    "name": "KUZA.001_4",
+    "type": "EMPTY",
+    "parent": "KUZA_15"
+   },
+   {
+    "name": "KUZA_15",
+    "type": "EMPTY",
+    "parent": "GLTF_SceneRootNode"
+   },
+   {
+    "name": "Object_10",
+    "type": "MESH",
+    "parent": "ENGINE_2",
+    "tris": 952,
+    "min": [
+     -5.24,
+     -15.38,
+     5.41
+    ],
+    "max": [
+     5.07,
+     -8.4,
+     8.26
+    ],
+    "mats": [
+     "Material"
+    ]
+   },
+   {
+    "name": "Object_12",
+    "type": "MESH",
+    "parent": "KAPOT_3",
+    "tris": 232,
+    "min": [
+     -5.19,
+     -16.68,
+     7.37
+    ],
+    "max": [
+     5.19,
+     -8.7,
+     8.56
+    ],
+    "mats": [
+     "Material"
+    ]
+   },
+   {
+    "name": "Object_14",
+    "type": "MESH",
+    "parent": "KUZA.001_4",
+    "tris": 44,
+    "min": [
+     -5.17,
+     -16.17,
+     5.42
+    ],
+    "max": [
+     5.17,
+     -16.07,
+     6.42
+    ],
+    "mats": [
+     "Material"
+    ]
+   },
+   {
+    "name": "Object_16",
+    "type": "MESH",
+    "parent": "ON-BUFER_5",
+    "tris": 214,
+    "min": [
+     -6.3,
+     -16.97,
+     2.96
+    ],
+    "max": [
+     6.3,
+     -15.06,
+     4.35
+    ],
+    "mats": [
+     "Material"
+    ]
+   },
+   {
+    "name": "Object_18",
+    "type": "MESH",
+    "parent": "ON-BUFER.001_6",
+    "tris": 358,
+    "min": [
+     -6.39,
+     12.33,
+     2.87
+    ],
+    "max": [
+     6.39,
+     14.12,
+     4.32
+    ],
+    "mats": [
+     "Material"
+    ]
+   },
+   {
+    "name": "Object_20",
+    "type": "MESH",
+    "parent": "QAPI_7",
+    "tris": 430,
+    "min": [
+     4.54,
+     -7.09,
+     3.11
+    ],
+    "max": [
+     7.29,
+     -1.09,
+     11.26
+    ],
+    "mats": [
+     "Material"
+    ]
+   },
+   {
+    "name": "Object_22",
+    "type": "MESH",
+    "parent": "QAPI.001_8",
+    "tris": 430,
+    "min": [
+     -7.29,
+     -7.09,
+     3.11
+    ],
+    "max": [
+     -4.54,
+     -1.09,
+     11.26
+    ],
+    "mats": [
+     "Material"
+    ]
+   },
+   {
+    "name": "Object_24",
+    "type": "MESH",
+    "parent": "ROL_9",
+    "tris": 364,
+    "min": [
+     1.66,
+     -7.14,
+     6.78
+    ],
+    "max": [
+     4.14,
+     -5.03,
+     8.76
+    ],
+    "mats": [
+     "Material"
+    ]
+   },
+   {
+    "name": "Object_26",
+    "type": "MESH",
+    "parent": "SALON_10",
+    "tris": 980,
+    "min": [
+     -5.78,
+     -8.81,
+     3.49
+    ],
+    "max": [
+     5.78,
+     -1.07,
+     8.28
+    ],
+    "mats": [
+     "Material"
+    ]
+   },
+   {
+    "name": "Object_28",
+    "type": "MESH",
+    "parent": "TEKER.001_11",
+    "tris": 430,
+    "min": [
+     4.39,
+     -14.36,
+     -0.0
+    ],
+    "max": [
+     6.67,
+     -9.42,
+     4.85
+    ],
+    "mats": [
+     "Material"
+    ]
+   },
+   {
+    "name": "Object_30",
+    "type": "MESH",
+    "parent": "TEKER.002_12",
+    "tris": 430,
+    "min": [
+     4.58,
+     3.73,
+     -0.0
+    ],
+    "max": [
+     6.48,
+     8.58,
+     4.85
+    ],
+    "mats": [
+     "Material"
+    ]
+   },
+   {
+    "name": "Object_32",
+    "type": "MESH",
+    "parent": "TEKER.003_13",
+    "tris": 430,
+    "min": [
+     -6.67,
+     -14.41,
+     -0.0
+    ],
+    "max": [
+     -4.39,
+     -9.47,
+     4.85
+    ],
+    "mats": [
+     "Material"
+    ]
+   },
+   {
+    "name": "Object_34",
+    "type": "MESH",
+    "parent": "TEKER.004_14",
+    "tris": 430,
+    "min": [
+     -6.48,
+     3.73,
+     -0.0
+    ],
+    "max": [
+     -4.58,
+     8.58,
+     4.85
+    ],
+    "mats": [
+     "Material"
+    ]
+   },
+   {
+    "name": "Object_4",
+    "type": "MESH",
+    "parent": "KUZA_15",
+    "tris": 3602,
+    "min": [
+     -6.33,
+     -16.68,
+     1.79
+    ],
+    "max": [
+     6.33,
+     13.38,
+     12.0
+    ],
+    "mats": [
+     "Material"
+    ]
+   },
+   {
+    "name": "Object_6",
+    "type": "MESH",
+    "parent": "ARXA FARA_0",
+    "tris": 52,
+    "min": [
+     -6.07,
+     12.79,
+     6.06
+    ],
+    "max": [
+     6.07,
+     13.59,
+     6.94
+    ],
+    "mats": [
+     "Material"
+    ]
+   },
+   {
+    "name": "Object_8",
+    "type": "MESH",
+    "parent": "BAQAJ DOOR_1",
+    "tris": 350,
+    "min": [
+     -6.14,
+     12.63,
+     4.32
+    ],
+    "max": [
+     6.14,
+     13.84,
+     8.2
+    ],
+    "mats": [
+     "Material"
+    ]
+   },
+   {
+    "name": "ON-BUFER.001_6",
+    "type": "EMPTY",
+    "parent": "KUZA_15"
+   },
+   {
+    "name": "ON-BUFER_5",
+    "type": "EMPTY",
+    "parent": "KUZA_15"
+   },
+   {
+    "name": "QAPI.001_8",
+    "type": "EMPTY",
+    "parent": "KUZA_15"
+   },
+   {
+    "name": "QAPI_7",
+    "type": "EMPTY",
+    "parent": "KUZA_15"
+   },
+   {
+    "name": "ROL_9",
+    "type": "EMPTY",
+    "parent": "KUZA_15"
+   },
+   {
+    "name": "root",
+    "type": "EMPTY",
+    "parent": "Sketchfab_model"
+   },
+   {
+    "name": "SALON_10",
+    "type": "EMPTY",
+    "parent": "KUZA_15"
+   },
+   {
+    "name": "Sketchfab_model",
+    "type": "EMPTY",
+    "parent": null
+   },
+   {
+    "name": "TEKER.001_11",
+    "type": "EMPTY",
+    "parent": "KUZA_15"
+   },
+   {
+    "name": "TEKER.002_12",
+    "type": "EMPTY",
+    "parent": "KUZA_15"
+   },
+   {
+    "name": "TEKER.003_13",
+    "type": "EMPTY",
+    "parent": "KUZA_15"
+   },
+   {
+    "name": "TEKER.004_14",
+    "type": "EMPTY",
+    "parent": "KUZA_15"
+   }
+  ],
+  "bounds": [
+   [
+    -7.29,
+    -16.97,
+    -0.0
+   ],
+   [
+    7.29,
+    14.12,
+    12.0
+   ]
+  ],
+  "materials": {
+   "Material": [
+    [
+     "TEX_IMAGE",
+     "Image_0",
+     [
+      "Base Color"
+     ]
+    ],
+    [
+     "TEX_IMAGE",
+     "Image_1",
+     [
+      "Color"
+     ]
+    ],
+    [
+     "TEX_IMAGE",
+     "Image_2",
+     [
+      "Color"
+     ]
+    ],
+    [
+     "TEX_IMAGE",
+     "Image_1",
+     [
+      "Color"
+     ]
+    ]
+   ]
+  }
+ }
+}

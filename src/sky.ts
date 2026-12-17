@@ -1,3 +1,5 @@
+import { bake } from './bake';
+import { render } from './benchmark';
 import * as THREE from 'three';
 
 const color = () => ({ value: new THREE.Color() });
@@ -70,8 +72,56 @@ export function linkSky(shader: { uniforms: Record<string, THREE.IUniform> }): v
   Object.assign(shader.uniforms, { uSun, uHaze, uNear, uFar, uGlow, uLow, uSkyLinked: { value: 1 } });
 }
 
+const CLOUD_GLSL = `
+float hash(vec2 p) {
+  vec3 q = fract(p.xyx * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y);
+}
+float fbm(vec2 p) {
+  float sum = 0.0, share = 0.5;
+  for (int i = 0; i < 5; i++) {
+    sum += share * noise(p);
+    p = mat2(1.6, 1.2, -1.2, 1.6) * p + 17.0;
+    share *= 0.5;
+  }
+  return sum;
+}
+// Ice clouds, very high: combed by the wind into long curved streaks, in banks with open sky between them.
+float density(vec2 p) {
+  vec2 q = vec2(0.91 * p.x - 0.414 * p.y, 0.414 * p.x + 0.91 * p.y); // across and along the wind
+  vec2 bend = vec2(fbm(q * 0.7 + 3.0), fbm(q * 0.7 + 41.0)) - 0.47;
+  float streaks = fbm(vec2(q.x * 2.6, q.y * 0.75) + bend * 3.2);
+  float banks = smoothstep(0.4, 0.66, fbm(q * vec2(0.55, 0.34) + bend + 70.0));
+  return smoothstep(0.3, 0.78, streaks) * banks;
+}
+`;
+
+/** Wind is pure translation in cloud space. Blend opposite edges outside the visible
+ * hemisphere (|p| < 8.7) so even a long drive never crosses a hard seam. */
+export function cloudMask(renderer: THREE.WebGLRenderer): THREE.Texture | null {
+  if (!render.clouds || !render.cloudCache) return null;
+  return bake(renderer, 2048, `${CLOUD_GLSL}
+    float row(vec2 p) {
+      float a = density(p);
+      if (p.x > 9.0) a = mix(a, density(p - vec2(20.0, 0.0)), smoothstep(9.0, 10.0, p.x));
+      return a;
+    }
+    void main() {
+      vec2 p = (UV - 0.5) * 20.0;
+      float a = row(p);
+      if (p.y > 9.0) a = mix(a, row(p - vec2(0.0, 20.0)), smoothstep(9.0, 10.0, p.y));
+      gl_FragColor = vec4(a);
+    }`, THREE.RedFormat);
+}
+
 /** Desert sky: bands of color which depend on where the sun is, high thin clouds, then the moon and the stars. */
-export function createSky(uniforms: typeof SKY = SKY): THREE.Mesh {
+export function createSky(mask: THREE.Texture | null, uniforms: typeof SKY = SKY): THREE.Mesh {
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(1, 48, 32),
     new THREE.ShaderMaterial({
@@ -79,7 +129,7 @@ export function createSky(uniforms: typeof SKY = SKY): THREE.Mesh {
       depthWrite: false,
       // Drawn after the ground, on the far plane: hidden pixels are skipped before the costly clouds.
       depthTest: true,
-      uniforms,
+      uniforms: { ...uniforms, uCloudMask: { value: mask } },
       vertexShader: `
         varying vec3 vDirection;
         void main() {
@@ -97,33 +147,11 @@ export function createSky(uniforms: typeof SKY = SKY): THREE.Mesh {
           p += dot(p, p.yxz + 33.33);
           return fract((p.xxy + p.yxx) * p.zyx);
         }
-        float hash(vec2 p) {
-          vec3 q = fract(p.xyx * 0.1031);
-          q += dot(q, q.yzx + 33.33);
-          return fract((q.x + q.y) * q.z);
-        }
-        float noise(vec2 p) {
-          vec2 i = floor(p), f = fract(p);
-          f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y);
-        }
-        float fbm(vec2 p) {
-          float sum = 0.0, share = 0.5;
-          for (int i = 0; i < 5; i++) {
-            sum += share * noise(p);
-            p = mat2(1.6, 1.2, -1.2, 1.6) * p + 17.0;
-            share *= 0.5;
-          }
-          return sum;
-        }
-        // Ice clouds, very high: combed by the wind into long curved streaks, in banks with open sky between them.
+        ${mask ? 'uniform sampler2D uCloudMask;' : CLOUD_GLSL}
         float cirrus(vec3 d) {
-          vec2 p = d.xz / (d.y + 0.1) + vec2(0.0021, 0.0046) * uTime;
-          vec2 q = vec2(0.91 * p.x - 0.414 * p.y, 0.414 * p.x + 0.91 * p.y); // across and along the wind
-          vec2 bend = vec2(fbm(q * 0.7 + 3.0), fbm(q * 0.7 + 41.0)) - 0.47;
-          float streaks = fbm(vec2(q.x * 2.6, q.y * 0.75) + bend * 3.2);
-          float banks = smoothstep(0.4, 0.66, fbm(q * vec2(0.55, 0.34) + bend + 70.0));
-          return smoothstep(0.3, 0.78, streaks) * banks * smoothstep(0.015, 0.12, d.y);
+          vec2 p = d.xz / (max(d.y, 0.0) + 0.1) + vec2(0.0021, 0.0046) * uTime;
+          float cloud = ${mask ? 'texture2D(uCloudMask, p / 20.0 + 0.5).r' : 'density(p)'};
+          return cloud * smoothstep(0.015, 0.12, d.y);
         }
         void main() {
           vec3 d = normalize(vDirection);
@@ -142,7 +170,7 @@ export function createSky(uniforms: typeof SKY = SKY): THREE.Mesh {
           vec3 face = uGlow * mix(vec3(6.0), mix(vec3(2.2, 0.75, 0.2), vec3(5.0, 3.4, 1.7), smoothstep(-radius, radius, offset.y)), uLow);
           color += uGlow * (mix(0.35, 0.1, uLow) * exp(-away * 8.0) + mix(2.2, 0.12, uLow) * exp(-away * 45.0)) * smoothstep(-0.03, 0.01, d.y);
 
-          float cloud = cirrus(d);
+          float cloud = ${render.clouds ? 'cirrus(d)' : '0.0'};
           vec3 lit = mix(uCloudFar, uCloudNear, smoothstep(0.15, 0.95, side));
           lit += uGlow * mix(0.9, 0.35, uLow) * exp(-away * 5.0); // thin ice glows around the sun
           color = mix(color, lit, cloud * mix(0.5, 0.85, uLow) * (1.0 - 0.6 * uNight));
@@ -174,14 +202,16 @@ export class EnvironmentMaker {
   private readonly sky = THREE.UniformsUtils.clone(SKY) as typeof SKY;
   private readonly ground = new THREE.MeshBasicMaterial();
   private readonly generator: THREE.PMREMGenerator;
-  private target: THREE.WebGLRenderTarget | null = null;
+  private target: THREE.WebGLCubeRenderTarget | null = null;
+  private readonly capture = render.smallReflections ? new THREE.CubeCamera(0.1, 100,
+    new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType })) : null;
 
-  constructor(renderer: THREE.WebGLRenderer) {
+  constructor(private readonly renderer: THREE.WebGLRenderer, mask: THREE.Texture | null) {
     this.generator = new THREE.PMREMGenerator(renderer);
     const ground = new THREE.Mesh(new THREE.CircleGeometry(50, 48), this.ground);
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -1;
-    this.scene.add(createSky(this.sky), ground);
+    this.scene.add(createSky(mask, this.sky), ground);
   }
 
   draw(brightness: number): THREE.Texture {
@@ -195,6 +225,13 @@ export class EnvironmentMaker {
       else to.value = from;
     }
     this.ground.color.setHex(0xb98450).multiplyScalar(brightness).lerp(cool, 0.45 * SKY.uLow.value);
+    // PMREM itself is at least 256 px. A separate capture can be smaller and
+    // fromCubemap accepts an existing output, unlike fromScene.
+    if (this.capture) {
+      this.capture.update(this.renderer, this.scene);
+      this.target = this.generator.fromCubemap(this.capture.renderTarget.texture, this.target);
+      return this.target.texture;
+    }
     const old = this.target;
     this.target = this.generator.fromScene(this.scene, 0.02, 0.1, 100);
     old?.dispose();

@@ -1,0 +1,156 @@
+{
+  "kind": "wreck",
+  "generator": "assets/sites/wreck/build_wreck.py",
+  "credits": "Rashad Ibrahimli, CC BY 4.0, see assets/sketchfab/CREDITS.md",
+  "axes": "glTF +Y up = game space; pivot at the centre of the footprint on the ground, cab +Z",
+  "vertex_attributes": {
+    "_DUST": "float per corner, 0..1, dust settles here"
+  },
+  "tint": "none: the source paint (olive and rust) is baked; no accent mask",
+  "levels": {
+    "near": {
+      "target": 4400,
+      "texture": 512,
+      "normal_map": true
+    },
+    "parking": {
+      "target": 1550,
+      "texture": 512,
+      "normal_map": true
+    },
+    "mid": {
+      "target": 1150,
+      "texture": 256,
+      "normal_map": false
+    },
+    "far": {
+      "target": 190,
+      "texture": 128,
+      "normal_map": false
+    }
+  },
+  "variants": {
+    "rusty": "closed cab, all doors",
+    "crashed": "crushed front, missing door, open cab"
+  },
+  "files": {
+    "wreck_near.glb": {
+      "bytes": 1669192,
+      "nodes": [
+        {
+          "node": "wreck__rusty__near",
+          "triangles": 4123,
+          "vertices": 6068,
+          "size_game_xyz": [
+            2.92,
+            2.43,
+            6.22
+          ]
+        },
+        {
+          "node": "wreck__crashed__near",
+          "triangles": 4111,
+          "vertices": 6040,
+          "size_game_xyz": [
+            3.89,
+            2.18,
+            6.68
+          ]
+        }
+      ]
+    },
+    "wreck_parking.glb": {
+      "bytes": 2052000,
+      "nodes": [
+        {
+          "node": "wreck__rusty__parking",
+          "triangles": 1518,
+          "vertices": 733,
+          "size_game_xyz": [
+            2.66,
+            2.43,
+            6.21
+          ]
+        },
+        {
+          "node": "wreck__crashed__parking",
+          "triangles": 1390,
+          "vertices": 621,
+          "size_game_xyz": [
+            3.82,
+            2.22,
+            6.62
+          ]
+        }
+      ]
+    },
+    "wreck_mid.glb": {
+      "bytes": 456772,
+      "nodes": [
+        {
+          "node": "wreck__rusty__mid",
+          "triangles": 1114,
+          "vertices": 531,
+          "size_game_xyz": [
+            2.66,
+            2.45,
+            6.18
+          ]
+        },
+        {
+          "node": "wreck__crashed__mid",
+          "triangles": 988,
+          "vertices": 402,
+          "size_game_xyz": [
+            3.79,
+            2.21,
+            6.57
+          ]
+        }
+      ]
+    },
+    "wreck_far.glb": {
+      "bytes": 102188,
+      "nodes": [
+        {
+          "node": "wreck__rusty__far",
+          "triangles": 174,
+          "vertices": 71,
+          "size_game_xyz": [
+            2.63,
+            2.54,
+            6.04
+          ]
+        },
+        {
+          "node": "wreck__crashed__far",
+          "triangles": 120,
+          "vertices": 54,
+          "size_game_xyz": [
+            3.44,
+            2.16,
+            6.25
+          ]
+        }
+      ]
+    }
+  },
+  "normalise": {
+    "rusty": {
+      "yaw": 0.0,
+      "centre_source": [
+        0.0,
+        -1.422,
+        -0.0
+      ]
+    },
+    "crashed": {
+      "yaw": 0.425,
+      "centre_source": [
+        -0.225,
+        -2.867,
+        -0.185
+      ]
+    }
+  }
+}

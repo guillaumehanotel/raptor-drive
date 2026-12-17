@@ -1,3 +1,5 @@
+import { bake } from './bake';
+import { render } from './benchmark';
 import * as THREE from 'three';
 import { Dirt } from './dirt';
 import { PENUMBRA } from './sun';
@@ -31,7 +33,7 @@ export function groundColor(rock: number, salt: number, gravel: number, heat: nu
 /** Color of the dust thrown from a kind of ground. */
 export function dustColor(s: Surface, target: THREE.Color): THREE.Color {
   const [r, g, b] = groundColor(0, s.salt, s.gravel * 0.5, s.heat);
-  return target.setRGB(r, g, b).multiplyScalar(0.92);
+  return target.setRGB(r, g, b).multiplyScalar(0.92 - 0.62 * s.mud);
 }
 
 /** Time of day for the baked shadows. */
@@ -77,13 +79,111 @@ export function shadeTruck(model: THREE.Object3D, sunlight: THREE.IUniform<numbe
   });
 }
 
-/** Sand, gravel, salt and rock, blended by the weights of the world generator, plus tire ruts. */
-export function createGroundMaterial(tracks: Tracks): THREE.Material {
-  const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
+const NOISE = `
+float hash(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+// "cells" noise cells per pattern: a whole number, so it repeats without a seam.
+float noise(vec2 p, vec2 cells) {
+  p *= cells / ${PATTERN.toFixed(1)};
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  vec2 a = mod(i, cells), b = mod(i + 1.0, cells);
+  return mix(mix(hash(a), hash(vec2(b.x, a.y)), f.x),
+             mix(hash(vec2(a.x, b.y)), hash(b), f.x), f.y);
+}
+float noise(vec2 p, float cells) { return noise(p, vec2(cells)); }
+`;
+
+// The broad map keeps the original 1 km period. Only sub-metre relief repeats
+// over 32 m, with integral cell counts so that filtering can cross the edges.
+function groundMaps(renderer: THREE.WebGLRenderer) {
+  const broad = bake(renderer, 1024, `${NOISE}
+    void main() {
+      vec2 p = UV * ${PATTERN.toFixed(1)};
+      gl_FragColor = vec4(noise(p, 46.0), noise(p, 410.0), noise(p, 300.0), noise(p, 225.0));
+    }`, THREE.RGBAFormat);
+  const stones = bake(renderer, 1024, `${NOISE}
+    float heightAt(vec2 p) { return noise(p, 219.0) * 0.9 + noise(p, 66.0) * 2.5; }
+    void main() {
+      vec2 p = UV * ${PATTERN.toFixed(1)};
+      float d = 0.06 * 32.0;
+      vec2 slope = vec2(heightAt(p + vec2(d, 0.0)), heightAt(p + vec2(0.0, d))) - heightAt(p);
+      gl_FragColor = vec4(slope * 0.5 + 0.5, noise(p, 219.0), noise(p, 97.0));
+    }`, THREE.RGBAFormat);
+  return { broad, stones };
+}
+
+// Shader cutoffs must agree with the ends of the fades below. Only switch
+// once every fragment in a mesh has lost the corresponding detail.
+const SALT_END = 130;
+const RELIEF_END = 300;
+type Tier = 'near' | 'middle' | 'far';
+
+/** Static between installs, including when a pooled chunk is moved to a new location. */
+export class GroundMesh extends THREE.Mesh {
+  readonly bounds = new THREE.Box3();
+
+  place(x: number, y: number, z: number): void {
+    this.position.set(x, y, z);
+    this.geometry.computeBoundingSphere();
+    this.geometry.computeBoundingBox();
+    this.bounds.copy(this.geometry.boundingBox!).translate(this.position);
+  }
+
+  override intersectsFrustum(frustum: THREE.Frustum | THREE.FrustumArray): boolean {
+    // A flat 128 m tile has a sphere nearly 180 m tall. Reject those false positives too.
+    return super.intersectsFrustum(frustum) && (!render.tightBounds || frustum.intersectsBox(this.bounds));
+  }
+}
+
+export class GroundMaterials {
+  readonly near: THREE.Material;
+  private readonly middle: THREE.Material;
+  private readonly far: THREE.Material;
+
+  constructor(private readonly tracks: Tracks, renderer: THREE.WebGLRenderer) {
+    const maps = render.groundCache && render.details ? groundMaps(renderer) : null;
+    this.near = createGroundMaterial(tracks, maps, 'near');
+    this.middle = render.terrainVariants ? createGroundMaterial(tracks, maps, 'middle') : this.near;
+    this.far = render.terrainVariants ? createGroundMaterial(tracks, maps, 'far') : this.near;
+  }
+
+  /** Chunks and landmarks have translation only. The shader fades by view
+   * depth, so radial distance would cut details at the edges of a wide view. */
+  select(mesh: GroundMesh, view: THREE.Matrix4): void {
+    const { min, max } = mesh.bounds;
+    const m = view.elements;
+    // The corner with maximum camera-space Z is the closest one along the view axis.
+    const depth = -(m[2] * (m[2] > 0 ? max.x : min.x) + m[6] * (m[6] > 0 ? max.y : min.y)
+      + m[10] * (m[10] > 0 ? max.z : min.z) + m[14]);
+    // The camera can pan away from the truck. Its depth alone cannot exclude tire marks.
+    const { x, y: z } = this.tracks.center;
+    const r = TRACK_SIZE / 2;
+    const tracks = render.tracks && min.x <= x + r && max.x >= x - r && min.z <= z + r && max.z >= z - r;
+    mesh.material = tracks || depth <= SALT_END ? this.near : depth <= RELIEF_END ? this.middle : this.far;
+  }
+}
+
+function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps> | null, tier: Tier): THREE.Material {
+  const material = render.diffuse ? new THREE.MeshLambertMaterial() : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
+  material.customProgramCacheKey = () => 'ground-' + tier;
   material.onBeforeCompile = (shader) => {
     linkSky(shader);
+    shader.defines = { ...shader.defines };
+    if (maps) shader.defines.BAKED_GROUND = 1;
+    if (render.lod) shader.defines.GROUND_LOD = 1;
+    if (!render.details) shader.defines.FLAT_GROUND = 1;
+    if (tier === 'near') shader.defines.NEAR_GROUND = 1;
+    if (tier === 'far') shader.defines.FAR_GROUND = 1;
+    if (tier === 'near' && render.tracks) shader.defines.TIRE_MARKS = 1;
+    if (render.compactTracks) shader.defines.LOCAL_MARKS = 1;
     Object.assign(shader.uniforms, {
       uSunHour: SUN_HOUR,
+      uGroundMap: { value: maps?.broad },
+      uStoneMap: { value: maps?.stones },
       uTracks: { value: tracks.target.texture },
       uTrackCenter: { value: tracks.center },
       uWind: { value: new THREE.Vector2(WIND.x, WIND.z) },
@@ -92,14 +192,17 @@ export function createGroundMaterial(tracks: Tracks): THREE.Material {
       .replace('#include <common>', `#include <common>
         attribute vec2 light;
         attribute vec4 surface;
+        attribute vec4 route;
         varying vec3 vGroundPos;
         varying vec3 vGroundNormal;
         varying vec2 vLight;
+        varying vec4 vRoute;
         varying vec4 vSurface;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vGroundPos = (modelMatrix * vec4(position, 1.0)).xyz;
         vGroundNormal = normal;
         vLight = light;
+        vRoute = route;
         vSurface = surface;`);
     shader.fragmentShader = dimSun(shader.fragmentShader, 'sunlit(vLight)')
       .replace('#include <common>', `#include <common>
@@ -110,23 +213,12 @@ export function createGroundMaterial(tracks: Tracks): THREE.Material {
         varying vec3 vGroundPos;
         varying vec3 vGroundNormal;
         varying vec2 vLight;
+        varying vec4 vRoute;
         varying vec4 vSurface; // rock, salt, gravel, heat
 
-        float hash(vec2 p) {
-          vec3 q = fract(vec3(p.xyx) * 0.1031);
-          q += dot(q, q.yzx + 33.33);
-          return fract((q.x + q.y) * q.z);
-        }
-        // "cells" noise cells per pattern: a whole number, so it repeats without a seam.
-        float noise(vec2 p, vec2 cells) {
-          p *= cells / ${PATTERN.toFixed(1)};
-          vec2 i = floor(p), f = fract(p);
-          f = f * f * (3.0 - 2.0 * f);
-          vec2 a = mod(i, cells), b = mod(i + 1.0, cells);
-          return mix(mix(hash(a), hash(vec2(b.x, a.y)), f.x),
-                     mix(hash(vec2(a.x, b.y)), hash(b), f.x), f.y);
-        }
-        float noise(vec2 p, float cells) { return noise(p, vec2(cells)); }
+        ${NOISE}
+        uniform sampler2D uGroundMap, uStoneMap;
+        #ifndef FAR_GROUND
         // One size of relief, centered on 0. It fades out before its cells get smaller than a pixel.
         float relief(vec2 q, vec2 cells, float pixel) {
           float shown = 1.0 - smoothstep(0.35, 0.9, pixel * max(cells.x, cells.y) / ${PATTERN.toFixed(1)});
@@ -157,6 +249,8 @@ export function createGroundMaterial(tracks: Tracks): THREE.Material {
           }
           return vec3(shade, slope);
         }
+        #endif
+        #ifdef NEAR_GROUND
         // Worley noise: distance to the edge of a cell, for the polygons of dry salt.
         float cellEdge(vec2 p, float cells) {
           p *= cells / ${PATTERN.toFixed(1)};
@@ -169,16 +263,29 @@ export function createGroundMaterial(tracks: Tracks): THREE.Material {
           }
           return second - first;
         }
-        vec2 rutAt(vec2 p) { return texture2D(uTracks, p / ${TRACK_SIZE.toFixed(1)}).rg; }
-        float rutHeight(vec2 p) { vec2 r = rutAt(p); return r.g * 0.05 - r.r * 0.09; }`)
+        #endif
+        #ifdef TIRE_MARKS
+        // Explicit gradients remain valid inside the branch that skips distant marks.
+        vec2 trackDx, trackDy;
+        vec2 rutAt(vec2 p) { return textureGrad(uTracks, p / ${TRACK_SIZE.toFixed(1)}, trackDx, trackDy).rg; }
+        float rutHeight(vec2 p) { vec2 r = rutAt(p); return r.g * 0.05 - r.r * 0.09; }
+        #endif`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec2 p = mod(vGroundPos.xz, ${PATTERN.toFixed(1)});
         float nearby = 1.0 - smoothstep(6.0, 40.0, vViewPosition.z);
+        #ifdef BAKED_GROUND
+        vec4 field = texture2D(uGroundMap, vGroundPos.xz / ${PATTERN.toFixed(1)});
+        float large = field.x, fine = field.y;
+        float ragged = (field.z + noise(p, 1400.0) * 0.5 - 0.75) * 0.7;
+        #elif defined(FLAT_GROUND)
+        float large = 0.5, fine = 0.5, ragged = 0.0;
+        #else
         float large = noise(p, 46.0);
         float fine = noise(p, 410.0);
-        float patches = large * 0.65 + fine * 0.35;
         // Noise on the borders, so that grounds interlock instead of fading evenly.
         float ragged = (noise(p, 300.0) + noise(p, 1400.0) * 0.5 - 0.75) * 0.7;
+        #endif
+        float patches = large * 0.65 + fine * 0.35;
         // Sand cannot rest on a cliff: too steep means rock.
         float steep = 1.0 - smoothstep(0.62, 0.8, normalize(vGroundNormal).y + ragged * 0.22);
         float rock = max(steep, smoothstep(0.35, 0.65, vSurface.x + ragged * 0.5));
@@ -186,22 +293,55 @@ export function createGroundMaterial(tracks: Tracks): THREE.Material {
         float gravel = smoothstep(0.25, 0.75, vSurface.z + ragged) * (1.0 - rock) * (1.0 - salt);
         float sandy = (1.0 - rock) * (1.0 - salt) * (1.0 - gravel);
 
+        float coverage = smoothstep(0.08, 0.91, vRoute.x + ragged * min(0.6, 3.0 * vRoute.x));
+        float asphalt = vRoute.z > 0.0 ? coverage : 0.0;
+        sandy *= 1.0 - asphalt;
+        vec2 rut = vec2(0.0);
+        #ifdef TIRE_MARKS
+        trackDx = dFdx(vGroundPos.xz) / ${TRACK_SIZE.toFixed(1)};
+        trackDy = dFdy(vGroundPos.xz) / ${TRACK_SIZE.toFixed(1)};
         vec2 fromCenter = abs(vGroundPos.xz - uTrackCenter);
         float rutMask = 1.0 - smoothstep(${(TRACK_SIZE / 2 - 22).toFixed(1)}, ${(TRACK_SIZE / 2 - 11).toFixed(1)}, max(fromCenter.x, fromCenter.y));
-        rutMask *= sandy + gravel * 0.5 + salt * 0.22;
+        rutMask *= sandy + gravel * 0.5 + salt * 0.22 + asphalt * 0.44;
         // Ruts belong to the ground, not to the arch above it.
         rutMask *= smoothstep(0.3, 0.6, vGroundNormal.y);
-        vec2 rut = rutAt(vGroundPos.xz) * rutMask;
+        #ifdef LOCAL_MARKS
+        if (rutMask > 0.0)
+        #endif
+          rut = rutAt(vGroundPos.xz) * rutMask;
+        #endif
 
+        #if !defined(NEAR_GROUND)
+        float grain = 0.0;
+        #elif defined(FLAT_GROUND)
+        float grain = 0.5;
+        #else
         float grain = hash(floor(p * 60.0)) * (1.0 - smoothstep(4.0, 16.0, vViewPosition.z));
+        #endif
         vec3 ground = mix(${tones('paleSand', 'patches')}, ${tones('redSand', 'patches')}, vSurface.w) * (0.93 + 0.14 * grain);
 
+        #ifndef NEAR_GROUND
+        ground = mix(ground, ${tones('gravel', 'patches')} * 0.85, gravel);
+        #elif defined(BAKED_GROUND)
+        vec2 stoneUV = vGroundPos.xz / 32.0;
+        vec2 stoneDx = dFdx(stoneUV), stoneDy = dFdy(stoneUV);
+        vec4 stones = vec4(0.5);
+        if (nearby > 0.0 && rock + gravel > 0.0)
+          stones = textureGrad(uStoneMap, stoneUV, stoneDx, stoneDy);
+        float pebbles = smoothstep(0.58, 0.78, stones.z) * nearby;
+        ground = mix(ground, ${tones('gravel', 'patches')} * (0.85 + 0.6 * pebbles * stones.w), gravel);
+        #elif defined(FLAT_GROUND)
+        ground = mix(ground, ${tones('gravel', 'patches')}, gravel);
+        #else
         float pebbles = smoothstep(0.58, 0.78, noise(p, 7000.0)) * nearby;
         ground = mix(ground, ${tones('gravel', 'patches')} * (0.85 + 0.6 * pebbles * noise(p, 3100.0)), gravel);
-
+        #endif
         float edge = 1.0;
         if (salt > 0.01) {
-          edge = mix(1.0, smoothstep(0.0, 0.07, cellEdge(p + (fine - 0.5) * 0.8, 330.0)), 1.0 - smoothstep(30.0, 130.0, vViewPosition.z));
+          #if defined(NEAR_GROUND) && !defined(FLAT_GROUND)
+          if (vViewPosition.z < ${SALT_END.toFixed(1)})
+            edge = mix(1.0, smoothstep(0.0, 0.07, cellEdge(p + (fine - 0.5) * 0.8, 330.0)), 1.0 - smoothstep(30.0, ${SALT_END.toFixed(1)}, vViewPosition.z));
+          #endif
           ground = mix(ground, ${tones('salt', 'patches')} * (0.72 + 0.28 * edge), salt);
         }
 
@@ -210,45 +350,108 @@ export function createGroundMaterial(tracks: Tracks): THREE.Material {
         float layer = bed * 0.6 + 0.9 * sin(bed * 0.23) + 0.45 * sin(bed * 0.61); // thick and thin
         float tint = mix(hash(vec2(floor(layer), 3.7)), hash(vec2(floor(layer) + 1.0, 3.7)), smoothstep(0.55, 1.0, fract(layer)));
         vec3 rockSlope = vec3(0.0);
+        float pixel = length(fwidth(vGroundPos)) * 0.7;
+        #ifdef FLAT_GROUND
+        float detail = 0.0;
+        tint = 0.5;
+        #elif defined(GROUND_LOD)
+        float detail = 1.0 - smoothstep(160.0, ${RELIEF_END.toFixed(1)}, vViewPosition.z);
+        #else
+        float detail = 1.0;
+        #endif
         if (rock > 0.01) {
           vec3 stone = mix(mix(vec3(0.33, 0.15, 0.075), vec3(0.3, 0.09, 0.04), vSurface.w),
                            mix(vec3(0.6, 0.36, 0.2), vec3(0.56, 0.22, 0.1), vSurface.w), tint);
-          // Drawn on the two vertical planes, each where the cliff faces it.
-          vec2 facing = pow(abs(normalize(vGroundNormal).xz) + 0.001, vec2(4.0));
-          facing /= facing.x + facing.y;
-          float wall = 1.0 - smoothstep(0.35, 0.6, normalize(vGroundNormal).y);
-          float up = mod(vGroundPos.y, ${PATTERN.toFixed(1)});
-          float pixel = length(fwidth(vGroundPos)) * 0.7;
-          vec3 alongZ = facing.x > 0.02 ? cliffSide(vec2(p.y, up), pixel, wall) : vec3(1.0, 0.0, 0.0);
-          vec3 alongX = facing.y > 0.02 ? cliffSide(vec2(p.x, up), pixel, wall) : vec3(1.0, 0.0, 0.0);
-          stone *= alongZ.x * facing.x + alongX.x * facing.y;
-          rockSlope = vec3(alongX.y * facing.y, alongZ.z * facing.x + alongX.z * facing.y, alongZ.y * facing.x);
+          #ifndef FAR_GROUND
+          if (detail > 0.0) {
+            // Drawn on the two vertical planes, each where the cliff faces it.
+            vec2 facing = pow(abs(normalize(vGroundNormal).xz) + 0.001, vec2(4.0));
+            facing /= facing.x + facing.y;
+            float wall = 1.0 - smoothstep(0.35, 0.6, normalize(vGroundNormal).y);
+            float up = mod(vGroundPos.y, ${PATTERN.toFixed(1)});
+            vec3 alongZ = facing.x > 0.02 ? cliffSide(vec2(p.y, up), pixel, wall) : vec3(1.0, 0.0, 0.0);
+            vec3 alongX = facing.y > 0.02 ? cliffSide(vec2(p.x, up), pixel, wall) : vec3(1.0, 0.0, 0.0);
+            stone *= mix(1.0, alongZ.x * facing.x + alongX.x * facing.y, detail);
+            rockSlope = detail * vec3(alongX.y * facing.y, alongZ.z * facing.x + alongX.z * facing.y, alongZ.y * facing.x);
+          }
+          #endif
           // Blown sand settles on the flat parts.
           float dusted = smoothstep(0.86, 0.97, vGroundNormal.y) * (0.35 + 0.5 * fine);
           ground = mix(ground, mix(stone, ground, dusted), rock);
         }
-        ground *= 1.0 - 0.3 * rut.r + 0.06 * rut.g;
+        ground = mix(ground, vec3(0.074, 0.065, 0.062) * (0.66 + fine), max(-vRoute.w, 0.0));
+        ground = mix(ground, vec3(0.15, 0.084, 0.044) * (0.72 + fine), max(vRoute.w, 0.0));
+        if (coverage > 0.0) {
+          float across = abs(vRoute.y);
+          float width = abs(vRoute.z);
+          if (vRoute.z < 0.0) {
+            float track = 1.0 - smoothstep(0.24, 0.62 + pixel, abs(across - 1.0));
+            ground = mix(ground, vec3(0.35, 0.19, 0.09) * (0.73 + fine * 0.55 - 0.32 * track), coverage);
+          } else {
+            vec3 tar = vec3(0.105, 0.102, 0.1) * (0.64 + 0.48 * fine + 0.27 * large + 0.31 * grain);
+            #if defined(NEAR_GROUND) && !defined(FLAT_GROUND)
+            if (nearby > 0.0) {
+              float crack = abs(noise(p + (ragged + grain * 0.08) * 0.41, 320.0) - 0.5);
+              crack += 0.18 * max(0.0, 0.58 - fine);
+              tar *= 1.0 - 0.58 * (1.0 - smoothstep(0.0, 0.016 + pixel * 0.1, crack)) * nearby;
+            }
+            #endif
+            float runway = step(18.0, width);
+            float divided = step(11.0, width) * (1.0 - runway);
+            float aa = min(0.6, pixel * 0.6);
+            float lineWidth = 0.09 + 0.25 * runway;
+            float shoulder = 1.0 - smoothstep(0.04, 0.17 + aa, abs(across - width + 1.0));
+            float centre = 1.0 - smoothstep(0.03, lineWidth + aa, abs(across - 6.5 * divided));
+            float along = vGroundPos.z + 0.67 * vGroundPos.x;
+            float dash = step(0.45, fract(along / (10.0 + 14.0 * runway)));
+            vec3 paint = mix(vec3(0.88, 0.59, 0.17), vec3(0.86, 0.83, 0.76), max(runway, shoulder));
+            float wear = smoothstep(0.23, 0.63, fine + ragged + grain * 0.3);
+            float marks = max(shoulder, centre * dash) * wear * 0.83 / (1.0 + aa * 6.0);
+            ground = mix(ground, mix(tar, paint, marks), coverage);
+          }
+        }
+        ground *= 1.0 - (0.3 + 0.6 * asphalt) * rut.r + 0.06 * rut.g;
         diffuseColor.rgb = ground;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
+          vec2 slope = vec2(0.0);
+          #ifndef FAR_GROUND
           // Wind ripples, faded out before they get smaller than a pixel.
+          #ifdef BAKED_GROUND
+          float bendy = field.w * 9.0 + noise(p, 1126.0) * 1.6;
+          #else
           float bendy = noise(p, 225.0) * 9.0 + noise(p, 1126.0) * 1.6;
+          #endif
           float phase = dot(vGroundPos.xz, uWind) * 15.0 + bendy;
           float visible = 1.0 - smoothstep(0.5, 1.8, fwidth(phase));
-          float patchy = 0.35 + 0.65 * noise(p, 92.0);
-          vec2 slope = uWind * (cos(phase) + 0.35 * cos(phase * 2.0 + 0.8)) * 0.17 * visible * patchy * sandy;
-          slope *= 1.0 - max(rut.r, rut.g);
+          if (visible * sandy * detail > 0.0) {
+            float patchy = 0.35 + 0.65 * noise(p, 92.0);
+            slope = uWind * (cos(phase) + 0.35 * cos(phase * 2.0 + 0.8)) * 0.17 * visible * patchy * sandy;
+            slope *= detail * (1.0 - max(rut.r, rut.g));
+          }
+          #endif
+          #ifdef NEAR_GROUND
           // Stones and rough rock.
-          float d = 0.06;
           float rough = (gravel * 0.5 + rock * 0.7) * nearby;
+          #ifdef BAKED_GROUND
+          slope += (stones.xy * 2.0 - 1.0) * rough;
+          #elif !defined(FLAT_GROUND)
           if (rough > 0.01) {
+            float d = 0.06;
             float n0 = noise(p, 7000.0), n1 = noise(p, 2100.0);
             slope += vec2(noise(p + vec2(d, 0.0), 7000.0) - n0, noise(p + vec2(0.0, d), 7000.0) - n0) * rough * 0.9;
             slope += vec2(noise(p + vec2(d, 0.0), 2100.0) - n1, noise(p + vec2(0.0, d), 2100.0) - n1) * rough * 2.5;
           }
+          #endif
+          #endif
+          #ifdef TIRE_MARKS
           const float e = 0.085;
-          slope += vec2(rutHeight(vGroundPos.xz + vec2(e, 0.0)) - rutHeight(vGroundPos.xz - vec2(e, 0.0)),
-                        rutHeight(vGroundPos.xz + vec2(0.0, e)) - rutHeight(vGroundPos.xz - vec2(0.0, e))) / (2.0 * e) * rutMask;
+          #ifdef LOCAL_MARKS
+          if (rutMask > 0.0)
+          #endif
+            slope += vec2(rutHeight(vGroundPos.xz + vec2(e, 0.0)) - rutHeight(vGroundPos.xz - vec2(e, 0.0)),
+                          rutHeight(vGroundPos.xz + vec2(0.0, e)) - rutHeight(vGroundPos.xz - vec2(0.0, e))) / (2.0 * e) * rutMask * (1.0 - asphalt);
+          #endif
           vec3 worldNormal = normalize(vGroundNormal);
           // Cliffs: ledges catch the light, joints below them stay dark.
           float cliff = rock * (1.0 - smoothstep(0.55, 0.85, worldNormal.y));

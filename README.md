@@ -1,6 +1,6 @@
 # Raptor Drive
 
-Prototype de conduite : le Ford F150 Raptor dans un désert de dunes sans fin, avec quelques arbres, rochers et objets abandonnés à percuter.
+Explorez un désert sans fin au volant d’un Ford Ranger Raptor, entre dunes, routes ensablées et installations abandonnées.
 three.js pour l'affichage, Rapier pour la physique (véhicule à rayons : une suspension par roue).
 
 ```bash
@@ -10,7 +10,7 @@ npm run dev      # http://localhost:5173
 
 En ligne : https://guillaumehanotel.github.io/raptor-drive/. Chaque push sur `main` republie le jeu (`.github/workflows/pages.yml`).
 
-Commandes : Z/↑ accélérer · S/↓ freiner puis reculer · Q/D ou ←/→ tourner · Espace frein à main · R remettre sur ses roues.
+Commandes : Z/↑ accélérer · S/↓ freiner puis reculer · Q/D ou ←/→ tourner · Espace frein à main · R remettre sur ses roues · Échap menu.
 
 Caméra (comme dans Blender) : clic molette orbiter · Maj + clic molette déplacer · molette zoomer · C recentrer · V (ou B à la manette) vue conducteur.
 
@@ -35,7 +35,7 @@ rochers-champignons (`src/landmarks.ts`), impossibles avec une simple carte de h
 demande de simuler l'eau sur toute une région, ce qui ne se découpe pas en morceaux indépendants.
 
 - `src/worldgen.worker.ts`, `src/terrain.ts` : calcul en arrière-plan jusqu'à la distance de vue (`VIEW_DISTANCES` : 1 200 m par défaut, de 600 à 2 000 m dans « Paramètres »), sol simplifié au loin (`DETAIL`), brume qui cache ce qui charge encore, recyclage derrière le camion,
-  collisions créées seulement à moins de 100 m.
+  collisions activées à 100 m avec une marge adaptée à la taille des ouvrages.
 - `src/ground.ts` : aspect des sols, ombres précalculées, relief des ornières.
 - `src/sun.ts` : place du soleil par calcul astronomique (latitude, jour, heure ; nord = -Z).
 - `src/daylight.ts` : l'heure avance (`PACE` : environ 29 min pour un jour complet, ralenti autour du lever et du coucher : `GOLDEN`) et entraîne le ciel, la
@@ -50,10 +50,30 @@ demande de simuler l'eau sur toute une région, ce qui ne se découpe pas en mor
   `src/glare.ts` : éblouissement du soleil bas, coupé par le relief et le camion.
 - Effet du sol sur la conduite : `sandDrag*`, `firmGroundDrag`, `sideGrip*`, `climbSlope` et `wallSlope` dans `TUNING`.
 
+## Routes et lieux à explorer
+
+La graine choisit une ambiance parmi le Sahara, le Mojave, l’Outback, l’Atacama, le Namib et l’Arizona.
+Les massifs et les dunes géantes se concentrent dans de rares secteurs. Chaque départ se fait sur une
+portion droite de nationale. Les plaques de sable changent l’adhérence et masquent les marquages.
+Le bitume conserve un profil régulier, avec quelques creux de quelques centimètres. Les pistes en terre
+gardent des ornières plus marquées.
+
+- `src/atlas.ts` relie les carrefours, calcule les pentes et place les sites. Des pistes desservent les
+  installations à l’écart. Certaines mènent à des boucles de terre ou de bitume de plusieurs kilomètres.
+- `src/sites.ts` assemble les ouvrages et leur géométrie de collision. Les petits détails disparaissent
+  au loin. Les nappes d’eau des oasis recouvrent un fond boueux peu profond.
+- La mini-carte indique les routes, les pistes et les sites par des losanges. Le nom du lieu s’affiche
+  à l’approche.
+- Pour tester, suivre la route au départ de `?seed=1` pour la station et le viaduc, `?seed=2` pour
+  le pont coupé ou `?seed=16` pour le tunnel. Les graines 17 et 18 donnent accès respectivement à
+  une oasis et à un parc éolien par la piste latérale.
+- `node tools/test-maps.mjs` vérifie les raccords du relief, le profil des routes, la rareté des
+  grands reliefs et les collisions des structures.
+
 ## Décor
 
 Plantes, rochers et objets viennent de Poly Haven. Ils sont placés à partir de la graine : un même désert a toujours
-les mêmes arbres aux mêmes endroits. Le désert reste volontairement presque vide.
+les mêmes arbres aux mêmes endroits. Le générateur réserve les routes et les sites avant de répartir ces objets.
 
 - `src/scatter.ts` décide où pousse quoi. `DENSITY` règle la quantité (0.12 ; 1 est très encombré), `CAMPS` la part des
   morceaux de 128 m où traînent des objets abandonnés.
@@ -82,7 +102,8 @@ aux chocs, en glisse et sur le gravier (pas dans Firefox). L'aide affiche les bo
 - `src/menu.ts` et `src/menu-camera.ts` : menu d'accueil posé sur le vrai désert. La caméra tourne lentement autour du
   Raptor garé (angle de départ au hasard), puis « Jouer » démarre le moteur et l'emmène sans coupure jusqu'à la vue de
   conduite (par la portière en vue conducteur). Les commandes sont rendues à 2,1 s, la caméra arrive à 3 s.
-  « Paramètres » règle les volumes, la vue, la distance de vue et la résolution (mémorisées).
+  « Paramètres » règle les volumes, la physique, la vue, la distance de vue et la résolution (mémorisées).
+  Échap en conduite ramène au menu (le pick-up freine sur place), et Échap dans le menu reprend la route.
 - `src/regions.ts` : découpe le désert en régions nommées d'après leur terrain (erg, reg, sebkha, canyon…).
 - L'aide s'affiche au départ, se cache après 9 s de conduite et revient avec `H`.
 - Polices Barlow et Barlow Condensed (licence OFL), servies par le projet.
@@ -156,17 +177,20 @@ durée et le volume de chacun pour qu'ils sonnent tous aussi fort.
 
 ## Modèle
 
-- `public/models/raptor.glb` : le modèle du jeu. Carrosserie `body` + quatre roues `wheel_FL`, `wheel_FR`,
-  `wheel_RL`, `wheel_RR` (avant/arrière, gauche/droite), pivot au centre du moyeu. Avant = +Z, gauche = +X, sol à Y = 0.
-- `assets/raptor-game.blend` : la scène Blender qui produit ce .glb (roues découpées par coin).
-- `assets/raptor-source.blend` : l'import Sketchfab d'origine, mis à l'échelle réelle (5,9 m), avant découpe.
+- `public/models/ranger.glb` : le modèle du jeu, un Ranger Raptor avec l'intérieur du F-150 Raptor mis à ses dimensions.
+  Carrosserie `body` + quatre roues `wheel_FL`, `wheel_FR`, `wheel_RL`, `wheel_RR` (avant/arrière, gauche/droite),
+  pivot au centre du moyeu. Avant = +Z, gauche = +X, sol à Y = 0.
+- `assets/ranger-game.blend` : la scène Blender qui produit ce .glb.
+- `assets/ranger-detailed.blend` : la même avant allègement (1,54 million de triangles au lieu de 0,7).
+- `assets/ranger-source.blend` : l'import d'origine à l'échelle réelle, avant découpe.
+- `assets/raptor-*.blend` : le F-150 d'origine, d'où vient l'intérieur.
 
-Pour réexporter : ouvrir `raptor-game.blend`, sélectionner `body` et les quatre `wheel_*` avec leurs enfants,
+Pour réexporter : ouvrir `ranger-game.blend`, sélectionner `body` et les quatre `wheel_*` avec leurs enfants,
 File → Export → glTF 2.0, format .glb, « Selected Objects » coché.
 
-Au chargement, `src/vehicle.ts` détache de la caisse les étriers (ils suivent la suspension et le braquage, sans tourner
-avec la jante) ainsi que le cache-moyeu, le badge et la valve (ils tournent avec la roue). `src/lights.ts` allume les feux stop au freinage
-et au frein à main, et les feux de recul en marche arrière.
+Le jeu retrouve les pièces par le nom de leur matériau : `Feux_red_light` et `Feux_stop` (freins), `Feux_blanc` (recul),
+`Phare_blanc` et `Phare_optique` (phares), `Miroir` (les trois rétroviseurs), `Vitres`, `Interieur_speed` (compteurs),
+`Interieur_consol` (écran). Au chargement, `src/vehicle.ts` détache le volant, repéré par sa position (`STEERING`).
 
 ## Réglages
 
@@ -183,23 +207,123 @@ Tout le comportement du camion est dans l'objet `TUNING` de `src/vehicle.ts` (ma
   s'élargit avec la vitesse (`FOV` dans `src/camera.ts`).
 - **Direction** : le braquage maximal est calculé pour demander toujours la même force en virage (`cornering`).
 
+### Physique « Libre »
+
+Deux physiques au choix dans « Paramètres ». **Default** est celle décrite ci-dessus. **Libre** partage la même conduite au sol
+et change le reste ; ses réglages sont dans `FREE` de `src/handling.ts`.
+
+- **Figures en l'air** : S salto arrière, Z salto avant, Q/D tonneau, Espace + Q/D vrille à plat. Une pression courte incline
+  un peu (`spinUpTap`), maintenir fait tourner de plus en plus vite, le tour complet demande un très grand saut (`spinUpHeld`, `spinUpTime`, `flipRate`, `rollRate`). L'accélérateur
+  ou la direction déjà tenus sur la bosse ne comptent pas : il faut les relâcher puis rappuyer.
+- **Touches relâchées** : à moins de `assistAngle` de la pente, le pick-up s'aligne seul pour se poser ; au-delà, il continue de tourner.
+- **Retombé sur le toit ou le flanc** : il glisse un instant (`rightingDelay`, `bodyFriction`) puis roule sur ses roues, nez dans le
+  sens de la marche (`Righting`).
+
+`node tools/test-physics.mjs` joue une série de sauts et de retournements dans les deux physiques, sans affichage, et donne les
+angles parcourus. `FREE='{"flipRate":6}' node tools/test-physics.mjs` essaie d'autres valeurs.
+
 ## Performances
 
-Sur une puce graphique intégrée (Intel UHD 620, écran 1080p), le jeu est limité par le nombre de pixels à colorier,
-pas par les triangles. `src/resolution.ts` règle donc la part de pixels dessinés : en « Auto » (par défaut), elle
-descend par crans de 100 à 50 % tant qu'une image prend plus de 22 ms en moyenne, et remonte quand il reste de la marge
-(de plus en plus prudemment si le cran du dessus a déjà été trop lent). L'interface HTML reste nette.
+Les mesures initiales sur Intel UHD 620 en 1080p indiquaient un coût élevé par pixel.
+En mode Auto, le jeu réduit la résolution interne de 100 à 50 % sur chaque axe au-delà
+de 22 ms par image en moyenne. Quand la charge est très élevée, il peut descendre de
+deux crans. Il réessaie les résolutions supérieures progressivement sous 18 ms.
+L’interface HTML garde sa résolution native.
 
-`?perf` dans l'adresse affiche les images par seconde, le temps réel de la carte graphique par image (extension
-`EXT_disjoint_timer_query_webgl2`, quand le navigateur la donne), la résolution en cours et le temps JS par poste
-(`src/perf.ts`) ; le même relevé est dans `window.__perf` pour les tests automatisés.
+Le jeu calcule une fois au démarrage le masque des nuages et deux textures du sol.
+Le vent déplace le masque et la lumière continue d’évoluer avec l’heure. Les reliefs
+fins des falaises s’estompent entre 160 et 300 m, les strates restent visibles.
+Les traces utilisent les deux canaux d’une texture RG8 et le shader ignore les
+lectures hors de leur zone. Le véhicule conserve son matériau PBR.
+
+Chaque caméra filtre les instances lointaines et les ombres au sol selon son
+champ de vision. Les objets proches restent disponibles pour le calcul des ombres
+du soleil, même derrière le véhicule. Le jeu vérifie aussi la boîte englobante
+des parcelles et des formations rocheuses pour éliminer celles qui sortent du cadre.
+
+Le terrain partage trois shaders entre toutes les parcelles. Au-delà de 130 m
+de profondeur, le shader intermédiaire omet le grain, les cailloux et les fissures
+du sel. Au-delà de 300 m, le shader lointain omet aussi les rides du sable et le
+microrelief des falaises. La profondeur du point le plus proche détermine le shader
+de la parcelle entière. La zone des traces de pneus conserve le shader détaillé.
+
+### Mesurer une partie
+
+Ajouter `?perf` à l’adresse pour afficher les temps d’image en millisecondes,
+les percentiles p50, p95 et p99, la résolution interne, les appels de dessin et les
+triangles de toutes les passes. Le p95 indique le temps sous lequel se situent 95 %
+des images. Le relevé est aussi disponible dans `window.__perf`.
+
+Les temps GPU utilisent `EXT_disjoint_timer_query_webgl2`. La passe `daylight` inclut
+les mises à jour ponctuelles des reflets, `scene` inclut les ombres. Consulter
+`passMs` pour voir les pics et `gpuSamples` pour connaître le nombre de mesures valides.
+Sans extension, le temps GPU vaut `null`. Les compteurs de géométries et textures
+indiquent le nombre de ressources suivies par Three.js, sans estimation des octets de VRAM.
+
+### Rejouer une scène
+
+Ouvrir par exemple `?bench=cliffs&scale=0.75` puis télécharger le JSON à la fin.
+Les scènes sont `dunes`, `cliffs`, `salt`, `drive`, `cabin`, `sunset`, `night` et `storm`.
+Les deux scènes de conduite accélèrent en ligne droite. La tempête revient sur
+le même terrain. La distance est fixée à 1 200 m et le ratio de pixels de l’écran à 1.
+Les paramètres `seed` et `hour` permettent de changer le désert et l’heure de départ.
+
+Chaque image avance la simulation de 1/60 s pour comparer les mêmes instants.
+Par défaut, 180 images de chauffe précèdent 1 800 images mesurées, soit 30 secondes
+simulées. La durée réelle dépend de la machine. Utiliser `warmup` et `frames` pour
+raccourcir la séquence. Revenir à une adresse sans `bench` pour reprendre le jeu.
+
+| Paramètre `render` | Effet |
+|---|---|
+| `reference` | Nuages et sol procéduraux, détails complets, traces RGBA, ancien filtrage des objets |
+| `all-props` | Envoie toutes les instances du décor à chaque caméra |
+| `wide-bounds` | Utilise uniquement les sphères englobantes des parcelles |
+| `single-ground` | Utilise le shader de proximité partout en conservant les transitions existantes |
+| `live-clouds`, `live-ground`, `full-detail`, `old-tracks` | Désactive séparément chaque optimisation |
+| `no-clouds`, `flat`, `no-tracks`, `no-shadows`, `no-mirrors` | Isole le coût de chaque effet |
+| `diffuse` | Essaie un éclairage Lambert sur le terrain |
+| `small-shadows`, `small-reflections`, `linear` | Ombres en 1 024², capture des reflets en 128² ou traces sans anisotropie |
+| `no-aa`, `sharp` | Désactive le MSAA ou le remplace par une reconstruction avec accentuation adaptative |
+
+Combiner les options avec une virgule, par exemple `?bench=cabin&scale=0.75&render=sharp,diffuse`.
+Ces options fonctionnent aussi en conduite libre. Pour isoler le filtrage et les
+trois shaders, comparer `VARIANTS="all-props,wide-bounds,single-ground default"`.
+La commande `node tools/test-render.mjs` vérifie les changements de caméra,
+la réutilisation des parcelles et les seuils des shaders sans lancer de navigateur.
+
+### Comparer les variantes dans Chromium
+
+Installer le navigateur de Playwright une fois avec `npx playwright install chromium`.
+Construire le jeu avec `npm run build` avant chaque série. Exemple court sous Linux ou macOS
+
+```sh
+SCENES=cliffs SCALES=1 RUNS=1 WARMUP=30 FRAMES=120 HEADED=1 npm run bench
+```
+
+La commande `npm run bench` lance le serveur de prévisualisation local et compare
+`reference` puis `default` en 1080p sur les huit scènes aux échelles 1, 0.75 et 0.5,
+trois fois chacune. Prévoir au minimum 79 minutes à 60 images/s pour les 144 passages.
+Pour cibler un effet, utiliser par exemple `VARIANTS="default live-clouds live-ground"`.
+Les listes de scènes, variantes et échelles sont séparées par des espaces.
+`WIDTH`, `HEIGHT` et `OUT` changent les dimensions et le dossier des résultats.
+
+Le dossier `bench-results/` contient les captures sans interface du premier passage,
+les mesures JSON et un rapport Markdown. Les percentiles du rapport sont les moyennes
+des percentiles par passage. L’écart RVB compare la dernière image à celle de la
+première variante. Contrôler aussi les transitions, les traces et le scintillement
+en mouvement. Vérifier le périphérique indiqué dans le rapport avant d’interpréter
+les gains. SwiftShader et llvmpipe effectuent le rendu sur le processeur.
 
 ## Crédits
 
 Synthèse du moteur adaptée de [Engine Sound Synth](https://github.com/rawcommit-dev/engine-sound-synth)
 dans `src/audio/vendor/rawcommit.js`, © 2026 RawCommit, [licence MIT](public/licenses/rawcommit.txt).
 
-« Ford F150 Raptor » par David_Holiday, Sketchfab, licence CC BY 4.0 (crédit obligatoire, affiché dans le jeu).
+Intérieur du camion : « Ford F150 Raptor » par David_Holiday, Sketchfab, licence CC BY 4.0, modifié (crédit obligatoire, affiché dans le jeu).
+
+Carrosserie du Ranger Raptor (`assets/ford-ranger-raptor-blue.glb`) : auteur et licence à compléter, le fichier ne les contient pas.
+
+Épaves de pick-up (`assets/sites/wreck/`) : « Rusty Abandoned Truck with Interior » et « Crashed Abandoned Truck » par [Rashad Ibrahimli](https://sketchfab.com/rashad-brahimli), Sketchfab, licence [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/), mises à l'échelle, allégées et recuites (crédit obligatoire, à afficher dans le jeu). Détail dans `assets/sketchfab/CREDITS.md`.
 
 Arbres, buissons, rochers et objets : [Poly Haven](https://polyhaven.com), licence CC0 (aucun crédit exigé).
 

@@ -9,7 +9,7 @@ const FOV = { still: 60, fast: 80, speed: 60 }; // degrees, widest at that speed
 const GLANCE = { yaw: 2.4, pitch: 0.6 }; // rad at full stick
 /** The driver: eye in the axes of the truck, and a head that turns by itself toward where a slide goes. */
 // A little higher and further forward than a real driver, as racing games do: the desert comes first, the cabin frames it.
-const SEAT = { eye: new THREE.Vector3(0.42, 1.71, 0.27), pitch: -0.07, fov: 60, fast: 67, maxYaw: 2.5 };
+const SEAT = { eye: new THREE.Vector3(0.36, 1.475, 0.22), pitch: -0.07, fov: 60, fast: 67, maxYaw: 2.5 };
 const NEAR = { outside: 0.2, inside: 0.08 }; // m
 const STORAGE_KEY = 'raptor-drive:inside';
 const UP = new THREE.Vector3(0, 1, 0);

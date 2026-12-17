@@ -59,8 +59,9 @@ export class Offroad {
     this.tilted = !s.airborne && tilt > (this.tilted ? TILT.hide : TILT.show);
     this.slipping = !s.airborne && s.grip < (this.slipping ? GRIP.hide : GRIP.show);
 
-    const { rock, salt, gravel } = s.surface;
-    const ground = rock > 0.5 ? 'Roche' : salt > 0.5 ? 'Sel' : gravel > 0.5 ? 'Gravier' : 'Sable';
+    const { rock, salt, gravel, asphalt, dirt, mud } = s.surface;
+    const ground = mud > 0.35 ? 'Boue' : asphalt > 0.42 ? 'Bitume' : dirt > 0.35 ? 'Piste'
+      : rock > 0.5 ? 'Roche' : salt > 0.5 ? 'Sel' : gravel > 0.5 ? 'Gravier' : 'Sable';
     if (!s.airborne && ground !== this.ground) {
       const label = $('ground');
       label.textContent = ground;

@@ -1,3 +1,4 @@
+import { render } from './benchmark';
 import * as THREE from 'three';
 
 /** Side of the square around the truck where ruts are kept, in meters. */
@@ -23,7 +24,8 @@ export class Tracks {
     wrapT: THREE.RepeatWrapping,
     minFilter: THREE.LinearMipmapLinearFilter,
     generateMipmaps: true,
-    anisotropy: 8,
+    format: render.compactTracks ? THREE.RGFormat : THREE.RGBAFormat,
+    anisotropy: render.anisotropy,
     depthBuffer: false,
   });
   readonly center = new THREE.Vector2();

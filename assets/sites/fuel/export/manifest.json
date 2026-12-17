@@ -1,0 +1,130 @@
+{
+  "kind": "fuel",
+  "seed": 1,
+  "generator": "assets/sites/fuel/build_fuel.py",
+  "axes": "glTF +Y up, game space: X across, Y up, +Z forward; metres",
+  "atlas": {
+    "albedo": "fuel_atlas (1024^2, sRGB, embedded)",
+    "orm": "fuel_orm (256^2, linear)",
+    "albedo_alpha": "accent tint mask: 1 = repaint with the seed accent ([red, blue, rust, ochre][seed % 4]); preview painted blue (seed 1). Material is OPAQUE, alpha is never used for blending.",
+    "orm_channels": "R occlusion (1, unused), G roughness, B metalness (0)"
+  },
+  "vertex_attributes": {
+    "_DUST": "float per corner, 0..1: where desert dust settles (foot of walls, ground, upward faces above 2 m). Mix the per-desert dust tint in the shader."
+  },
+  "lod_distances_m": {
+    "near": 60,
+    "mid": 250,
+    "far": "fog"
+  },
+  "files": {
+    "fuel_near.glb": {
+      "level": "near",
+      "bytes": 1651916,
+      "atlas": 1024,
+      "nodes": [
+        {
+          "node": "fuel__static__near",
+          "pivot": "site origin",
+          "triangles": 2324,
+          "vertices": 1628,
+          "materials": 4
+        },
+        {
+          "node": "fuel__plank__a__near",
+          "pivot": "module origin",
+          "triangles": 56,
+          "vertices": 32,
+          "materials": 1
+        },
+        {
+          "node": "fuel__roofunit__a__near",
+          "pivot": "module origin",
+          "triangles": 78,
+          "vertices": 56,
+          "materials": 1
+        }
+      ],
+      "note": "node fuel__static__<lod> = fixed part at the site pivot (apron, shop shell with every bay glazed, canopy and columns, three pumps, GAS sign). The other nodes are the variable or shared modules at their own origin, placed by the engine (see rules)."
+    },
+    "fuel_mid.glb": {
+      "level": "mid",
+      "bytes": 548892,
+      "atlas": 512,
+      "nodes": [
+        {
+          "node": "fuel__static__mid",
+          "pivot": "site origin",
+          "triangles": 378,
+          "vertices": 411,
+          "materials": 1
+        },
+        {
+          "node": "fuel__plank__a__mid",
+          "pivot": "module origin",
+          "triangles": 12,
+          "vertices": 8,
+          "materials": 1
+        },
+        {
+          "node": "fuel__roofunit__a__mid",
+          "pivot": "module origin",
+          "triangles": 10,
+          "vertices": 8,
+          "materials": 1
+        }
+      ],
+      "note": "node fuel__static__<lod> = fixed part at the site pivot (apron, shop shell with every bay glazed, canopy and columns, three pumps, GAS sign). The other nodes are the variable or shared modules at their own origin, placed by the engine (see rules)."
+    },
+    "fuel_far.glb": {
+      "level": "far",
+      "bytes": 164896,
+      "atlas": 256,
+      "nodes": [
+        {
+          "node": "fuel__static__far",
+          "pivot": "site origin",
+          "triangles": 116,
+          "vertices": 96,
+          "materials": 1
+        },
+        {
+          "node": "fuel__roofunit__a__far",
+          "pivot": "module origin",
+          "triangles": 10,
+          "vertices": 8,
+          "materials": 1
+        }
+      ],
+      "note": "node fuel__static__<lod> = fixed part at the site pivot (apron, shop shell with every bay glazed, canopy and columns, three pumps, GAS sign). The other nodes are the variable or shared modules at their own origin, placed by the engine (see rules)."
+    }
+  },
+  "instances_seed1": [
+    {
+      "module": "assets/sites/wreck/export/wreck_<lod>.glb#wreck__rusty__<lod>",
+      "position": [
+        0,
+        0,
+        -13
+      ],
+      "rotation_y": 0.0
+    },
+    {
+      "module": "fuel__plank__a__<lod>",
+      "position": [
+        4.9,
+        1.9,
+        8.5
+      ],
+      "rotation_y": 0.0
+    }
+  ],
+  "rules": {
+    "wreck": "always one at (0, 0, -13): shared module of fiche 02, node wreck__rusty__<lod> of assets/sites/wreck/export/wreck_<lod>.glb (Sketchfab model, CC BY: credit required)",
+    "plank": "for each long facade dir in (-1, 1) and bay k = -L/2 + 2 + 3.6 i (k < L/2): if roll() < 0.42 place at (10 + dir * (W/2 + 0.1), 1.9, k), W = 10, L = 23. The first bay (k = -9.5) is a door in the prototype too; keep the roll order of src/sites.ts.",
+    "roofunit": "after the bays: if roll() < 0.6 place at (10 + W * 0.25, H + 0.5, 0), H = 4",
+    "accent": "[red, blue, rust, ochre][seed % 4], through the albedo alpha mask",
+    "draw_calls": "near: static (+ planks merged) + wreck = 2; mid: 2; far: 2 (the wreck has its own material and textures, shared by every site that uses it)",
+    "collision": "unchanged: keep the Rapier collider built from `block` in buildSite (204 triangles)"
+  }
+}

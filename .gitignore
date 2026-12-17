@@ -4,3 +4,13 @@ assets/*.blend1
 
 # Commercial recordings, kept on this machine only
 /radio/
+
+/bench-results/
+
+# Local secrets (Sketchfab token)
+.env
+
+# Site sources rebuilt by assets/sites/*/build_*.py, and their control renders
+assets/sites/*/*.blend
+assets/sites/*/*.blend1
+assets/sites/*/shots/

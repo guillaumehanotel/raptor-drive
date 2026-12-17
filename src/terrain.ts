@@ -1,7 +1,9 @@
+import { buildSite } from './sites';
+import { bench } from './benchmark';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { CELL, CELLS, CHUNK, type ChunkData, SIDE, World } from './worldgen';
-import { SUN_HOUR } from './ground';
+import { type GroundMaterials, GroundMesh, SUN_HOUR } from './ground';
 import { sunlit } from './sun';
 import GeneratorWorker from './worldgen.worker?worker';
 
@@ -17,13 +19,16 @@ const AHEAD = 1.5 * CHUNK; // computed beyond the view, so the haze never has to
 const SOLID_DISTANCE = 100; // m, ground with collisions around the truck
 const URGENT_DISTANCE = 24; // m, never wait for a worker this close
 const INSTALLS_PER_FRAME = 2;
+const EMPTY_ROUTE = new Float32Array(SIDE * SIDE * 4);
 
 interface Chunk {
   data: ChunkData;
-  mesh: THREE.Mesh;
+  mesh: GroundMesh;
   detail: number; // index in DETAIL
-  landmark: THREE.Mesh | null;
+  landmark: GroundMesh | null;
   colliders: RAPIER.Collider[];
+  sites: ReturnType<typeof buildSite>[];
+  reach: number;
 }
 
 export interface Surface {
@@ -31,6 +36,9 @@ export interface Surface {
   salt: number;
   gravel: number;
   heat: number;
+  asphalt: number;
+  dirt: number;
+  mud: number;
   /** 0 = soft sand, 1 = hard ground. */
   firm: number;
 }
@@ -51,7 +59,7 @@ export class Terrain {
   private readonly pending = new Set<string>();
   private readonly arrived: ChunkData[] = [];
   private readonly idle: Worker[] = [];
-  private readonly spare: THREE.Mesh[] = [];
+  private readonly spare: GroundMesh[] = [];
   private readonly indices = DETAIL.map(({ stride }) => gridIndex(stride));
   private complete: (() => void) | null = null;
   private wanted = START_DISTANCE;
@@ -59,7 +67,7 @@ export class Terrain {
   constructor(
     private readonly scene: THREE.Scene,
     private readonly world: RAPIER.World,
-    private readonly material: THREE.Material,
+    private readonly materials: GroundMaterials,
     seed: number,
   ) {
     this.generator = new World(seed);
@@ -84,12 +92,13 @@ export class Terrain {
   setViewDistance(distance: number): void {
     this.viewDistance = clampViewDistance(distance);
     this.wanted = Math.min(this.wanted, this.viewDistance);
-    localStorage.setItem(VIEW_DISTANCE_KEY, String(this.viewDistance));
+    if (!bench) localStorage.setItem(VIEW_DISTANCE_KEY, String(this.viewDistance));
   }
 
   follow(x: number, z: number): void {
     for (let n = 0; n < (this.complete ? 8 : INSTALLS_PER_FRAME) && this.arrived.length; n++) this.install(this.arrived.shift()!);
 
+    const time = performance.now() / 1000;
     for (const [key, chunk] of this.chunks) {
       const d = distanceTo(chunk.data.cx, chunk.data.cz, x, z);
       if (d > this.viewDistance + AHEAD + CHUNK) {
@@ -97,8 +106,9 @@ export class Terrain {
         continue;
       }
       this.refine(chunk, d);
-      if (d > SOLID_DISTANCE + 30) this.soften(chunk);
-      else if (d < SOLID_DISTANCE) this.solidify(chunk);
+      for (const site of chunk.sites) site.update(d, time);
+      if (d > chunk.reach + 30) this.soften(chunk);
+      else if (d < chunk.reach) this.solidify(chunk);
     }
 
     const missing: { cx: number; cz: number; d: number }[] = [];
@@ -116,7 +126,8 @@ export class Terrain {
     // Closest first.
     missing.sort((a, b) => a.d - b.d);
     this.loadedDistance = Math.min(missing[0]?.d ?? Infinity, this.viewDistance);
-    if (this.complete && this.loadedDistance >= this.wanted) {
+    // Include the prefetch ring in the benchmark so its installation cannot skew the first samples.
+    if (this.complete && this.loadedDistance >= this.wanted && (!bench || !missing.length)) {
       this.complete();
       this.complete = null;
     }
@@ -126,6 +137,14 @@ export class Terrain {
       if (this.pending.has(key)) continue;
       this.pending.add(key);
       this.idle.pop()!.postMessage({ seed: this.generator.seed, cx, cz });
+    }
+  }
+
+  /** Called after updating the camera matrices, once per rendered view. */
+  aim(camera: THREE.Camera): void {
+    for (const { mesh, landmark } of this.chunks.values()) {
+      this.materials.select(mesh, camera.matrixWorldInverse);
+      if (landmark) this.materials.select(landmark, camera.matrixWorldInverse);
     }
   }
 
@@ -167,10 +186,32 @@ export class Terrain {
     ).normalize();
   }
 
-  surface(x: number, z: number): Surface {
+  /** The deck and the gully below share XZ coordinates. Pick the layer at wheel height. */
+  deck(x: number, z: number, y: number): number | undefined {
+    const s = this.generator.atlas.nearby(x, z);
+    if (!s || y < s.y - 0.5) return;
+    const u = Math.abs(x - s.x), v = Math.abs(z - s.z);
+    if ((s.kind === 'bridge' || s.kind === 'broken') && u < 7.5 && v < 42) {
+      if (s.kind === 'broken' && v < 19) return v < 5 ? undefined : s.y + 0.05 + (19 - v) * 0.141;
+      return s.y + 0.04;
+    }
+    if (s.kind === 'interchange' && v < 7 && u < 159) {
+      const h = s.y + 9 - Math.max(0, u - 89) * 0.129;
+      if (y >= h - 0.5) return h;
+    }
+  }
+
+  surface(x: number, z: number, y?: number): Surface {
     const { chunk, k } = this.nearestVertex(x, z);
     const [rock, salt, gravel, heat] = chunk ? chunk.data.surface.subarray(k * 4, k * 4 + 4) : [0, 0, 0, 0];
-    return { rock, salt, gravel, heat, firm: Math.max(rock, salt, gravel * 0.7) };
+    const route = chunk?.data.routes;
+    const width = route?.[k * 4 + 2] ?? 0;
+    const onDeck = y !== undefined && this.deck(x, z, y) !== undefined;
+    const asphalt = onDeck ? 1 : width > 0 ? route![k * 4] : 0;
+    const dirt = width < 0 ? route![k * 4] : 0;
+    const mud = Math.max(0, route?.[k * 4 + 3] ?? 0);
+    const firm = Math.max(rock, salt, gravel * 0.7, asphalt) * (1 - mud);
+    return { rock, salt, gravel, heat, asphalt, dirt, mud, firm };
   }
 
   /** 1 in the sun, 0 in the shadow of a dune or a cliff. */
@@ -192,18 +233,21 @@ export class Terrain {
     if (existing) return existing;
 
     const mesh = this.spare.pop() ?? this.newMesh();
-    const { position, normal, light, surface } = mesh.geometry.attributes as Record<string, THREE.BufferAttribute>;
+    const { position, normal, light, surface, route } = mesh.geometry.attributes as Record<string, THREE.BufferAttribute>;
     for (let k = 0; k < SIDE * SIDE; k++) position.setY(k, data.heights[k]);
     (normal.array as Float32Array).set(data.normals);
     (light.array as Float32Array).set(data.light);
     (surface.array as Float32Array).set(data.surface);
-    position.needsUpdate = normal.needsUpdate = light.needsUpdate = surface.needsUpdate = true;
-    mesh.geometry.computeBoundingSphere();
-    mesh.position.set(data.cx * CHUNK, 0, data.cz * CHUNK);
+    route.array = data.routes.length ? data.routes : EMPTY_ROUTE;
+    route.needsUpdate = position.needsUpdate = normal.needsUpdate = light.needsUpdate = surface.needsUpdate = true;
+    mesh.place(data.cx * CHUNK, 0, data.cz * CHUNK);
     this.scene.add(mesh);
 
     mesh.geometry.setIndex(this.indices[0]);
-    const chunk: Chunk = { data, mesh, detail: 0, landmark: null, colliders: [] };
+    const sites = data.sites.map(buildSite);
+    for (const site of sites) this.scene.add(site.root);
+    const reach = SOLID_DISTANCE + data.sites.reduce((r, s) => Math.max(r, s.radius), 0);
+    const chunk: Chunk = { data, mesh, detail: 0, landmark: null, colliders: [], sites, reach };
     if (data.landmark) {
       const { position: p, normal: n, index, x, y, z } = data.landmark;
       const geometry = new THREE.BufferGeometry();
@@ -214,12 +258,13 @@ export class Terrain {
       const { heat } = this.generator.place(x, z);
       const rock = new Float32Array(count * 4);
       for (let i = 0; i < count; i++) rock.set([1, 0, 0, heat], i * 4);
+      geometry.setAttribute('route', new THREE.BufferAttribute(new Float32Array(count * 4), 4));
       geometry.setAttribute('surface', new THREE.BufferAttribute(rock, 4));
       const always = new Float32Array(count * 2);
       for (let i = 0; i < count; i++) always[i * 2 + 1] = 24;
       geometry.setAttribute('light', new THREE.BufferAttribute(always, 2));
-      chunk.landmark = new THREE.Mesh(geometry, this.material);
-      chunk.landmark.position.set(x, y, z);
+      chunk.landmark = new GroundMesh(geometry, this.materials.near);
+      chunk.landmark.place(x, y, z);
       chunk.landmark.castShadow = chunk.landmark.receiveShadow = true;
       this.scene.add(chunk.landmark);
     }
@@ -227,7 +272,7 @@ export class Terrain {
     return chunk;
   }
 
-  private newMesh(): THREE.Mesh {
+  private newMesh(): GroundMesh {
     const geometry = new THREE.BufferGeometry();
     const position = new Float32Array(SIDE * SIDE * 3);
     for (let k = 0; k < SIDE * SIDE; k++) {
@@ -238,7 +283,8 @@ export class Terrain {
     geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(SIDE * SIDE * 3), 3));
     geometry.setAttribute('light', new THREE.BufferAttribute(new Float32Array(SIDE * SIDE * 2), 2));
     geometry.setAttribute('surface', new THREE.BufferAttribute(new Float32Array(SIDE * SIDE * 4), 4));
-    const mesh = new THREE.Mesh(geometry, this.material);
+    geometry.setAttribute('route', new THREE.BufferAttribute(EMPTY_ROUTE, 4));
+    const mesh = new GroundMesh(geometry, this.materials.near);
     mesh.receiveShadow = true;
     return mesh;
   }
@@ -255,6 +301,7 @@ export class Terrain {
       this.scene.remove(chunk.landmark);
       chunk.landmark.geometry.dispose();
     }
+    for (const site of chunk.sites) site.dispose();
     this.chunks.delete(key);
   }
 
@@ -280,6 +327,13 @@ export class Terrain {
       .setTranslation((cx + 0.5) * CHUNK, 0, (cz + 0.5) * CHUNK)
       .setFriction(0.9);
     chunk.colliders.push(this.world.createCollider(ground));
+    for (const { root, vertices, indices } of chunk.sites) {
+      if (!indices.length) continue;
+      const { x, y, z } = root.position;
+      const structure = RAPIER.ColliderDesc.trimesh(vertices, indices, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES)
+        .setTranslation(x, y, z).setRotation(root.quaternion).setFriction(0.85);
+      chunk.colliders.push(this.world.createCollider(structure));
+    }
     if (landmark) {
       const rock = RAPIER.ColliderDesc
         .trimesh(landmark.position, landmark.index, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES)

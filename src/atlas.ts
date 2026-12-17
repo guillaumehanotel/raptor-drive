@@ -1,0 +1,403 @@
+import { lerp, perlin, random, smoothstep } from './noise';
+import type { Place } from './worldgen';
+
+// Neighbouring districts share the exact same road junction, even across worker boundaries.
+export const SPACING = 3072;
+const TILE = 128;
+export const CLIMATES = ['Sahara', 'Mojave', 'Outback', 'Atacama', 'Namib', 'Arizona'] as const;
+export const SITE_NAMES = {
+  fuel: 'Station-service', motel: 'Motel', checkpoint: 'Poste de contrôle', rest: 'Aire de repos',
+  village: 'Village fantôme', mine: 'Carrière', refinery: 'Raffinerie', pump: 'Champ pétrolier',
+  solar: 'Centrale solaire', wind: 'Parc éolien', airfield: 'Aérodrome', boneyard: 'Cimetière d’avions',
+  dam: 'Barrage à sec', base: 'Base militaire', observatory: 'Observatoire', port: 'Port échoué',
+  oasis: 'Oasis', race: 'Anneau d’essai', jumps: 'Terrain de motocross', canal: 'Canal de décharge',
+  bridge: 'Viaduc', broken: 'Pont effondré', tunnel: 'Tunnel', pipe: 'Oléoduc', rail: 'Train abandonné',
+  aqueduct: 'Aqueduc', interchange: 'Échangeur', wreck: 'Épave', billboard: 'Panneau',
+  power: 'Ligne électrique', sign: 'Borne', barrier: 'Glissière',
+};
+export type Kind = keyof typeof SITE_NAMES;
+export interface Site {
+  kind: Kind;
+  x: number;
+  z: number;
+  y: number;
+  seed: number;
+  radius: number;
+  yaw: number; // radians around +Y, local +Z turns towards +X
+}
+interface Point { x: number; z: number; y: number }
+interface Segment extends Point {
+  profile?: (z: number) => number;
+  dx: number; dz: number; dy: number; inverse: number; width: number; dirt: boolean; wear: number;
+}
+interface District { segments: Segment[]; sites: Site[] }
+const stops: Kind[] = ['fuel', 'motel', 'checkpoint', 'rest'];
+const local: Kind[] = ['village', 'mine', 'pump', 'solar', 'wind', 'oasis', 'race', 'jumps', 'canal'];
+const rare: Kind[] = ['airfield', 'boneyard', 'dam', 'base', 'observatory', 'port', 'refinery'];
+const crossings: Kind[] = ['bridge', 'broken', 'tunnel', 'pipe', 'rail', 'aqueduct'];
+const favoured: Kind[][] = [
+  ['oasis', 'village', 'solar'], ['jumps', 'race', 'pump'], ['mine', 'wind', 'pump'],
+  ['solar', 'mine', 'wind'], ['village', 'oasis', 'canal'], ['race', 'jumps', 'village'],
+];
+export const minor = (s: Site) => s.radius < 20;
+const square = (x: number) => x * x;
+const ease = (t: number) => 0.5 - 0.5 * Math.cos(Math.PI * t);
+const pick = (list: Kind[], roll: number) => list[Math.floor(roll * list.length)];
+
+// All footprints, including runways, are evaluated in the same frame as the site mesh.
+function offset(origin: Point, yaw: number, x: number, z: number): Point {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  return { x: origin.x + c * x + s * z, y: origin.y, z: origin.z - s * x + c * z };
+}
+
+function distanceSquared(p: Point, segment: Segment): number {
+  const u = p.x - segment.x, v = p.z - segment.z;
+  const t = Math.min(1, Math.max(0, (u * segment.dx + v * segment.dz) * segment.inverse));
+  return square(u - t * segment.dx) + square(v - t * segment.dz);
+}
+
+/** A sparse spatial index over the road network. No mutable generation order or neighbouring chunks required. */
+export class Atlas {
+  readonly climate: number;
+  private readonly districts = new Map<string, District>();
+  private readonly tiles = new Map<string, District>();
+  private lastX = Infinity;
+  private lastZ = Infinity;
+  private last!: District;
+  constructor(readonly seed: number, private readonly height: (x: number, z: number) => number) {
+    this.climate = ((seed % CLIMATES.length) + CLIMATES.length) % CLIMATES.length;
+  }
+
+  private node(i: number, j: number): Point {
+    const x = i * SPACING + (i || j ? Math.round((random(i, j, this.seed + 22) - 0.5) * 400) : 0);
+    const z = j * SPACING - 512;
+    const h = this.height(x, z);
+    // Limit the climb into a junction. The approach must be level well before the stop.
+    const y = !i && !j ? lerp(this.height(0, 0), h, 0.18) : Math.max(-6, Math.min(28, h));
+    return { x, z, y };
+  }
+
+  district(i: number, j: number): District {
+    const key = i + ',' + j;
+    const known = this.districts.get(key);
+    if (known) return known;
+    const roll = (n: number) => random(i, j, this.seed * 1000 + 300 + n);
+    const segments: Segment[] = [], sites: Site[] = [];
+    const site = (kind: Kind, x: number, y: number, z: number, radius: number, yaw = 0) => {
+      sites.push({ kind, x, y, z, radius, yaw, seed: Math.floor(roll(100 + sites.length) * 1e7) });
+    };
+    const road = (a: Point, b: Point, width: number, dirt = false, wear = 0.5, profile?: Segment['profile']) => {
+      const dx = b.x - a.x, dz = b.z - a.z;
+      segments.push({ ...a, dx, dz, dy: b.y - a.y, inverse: 1 / (dx * dx + dz * dz), width, dirt, wear, profile });
+    };
+    // A cubic driveway leaves the road obliquely and turns into the local entrance.
+    const access = (a: Point, b: Point, c: Point, end: Point, width: number) => {
+      const steps = Math.max(5, Math.ceil(Math.hypot(end.x - a.x, end.z - a.z) / 13));
+      let prev = a;
+      for (let k = 1; k <= steps; k++) {
+        const t = k / steps, u = 1 - t;
+        const next = {
+          x: u ** 3 * a.x + 3 * u * u * t * b.x + 3 * u * t * t * c.x + t ** 3 * end.x,
+          z: u ** 3 * a.z + 3 * u * u * t * b.z + 3 * u * t * t * c.z + t ** 3 * end.z,
+          y: lerp(a.y, end.y, smoothstep(0.18, 0.78, t)),
+        };
+        road(prev, next, width, true);
+        prev = next;
+      }
+    };
+    const start = this.node(i, j), north = this.node(i, j + 1), east = this.node(i + 1, j);
+    const { x, z } = start;
+    const origin = i === 0 && j === 0;
+    const y = origin ? this.height(0, 0) : Math.max(start.y - 14, Math.min(start.y + 14, this.height(x, z + 840)));
+    const width = !origin && roll(0) < 0.22 ? 12 : 5.2;
+    const wear = 0.24 + 0.7 * roll(1);
+    // Keep a straight approach through the settlement, then follow a pass in the hills.
+    const stop = pick(stops, roll(2));
+    const approach = 582 + roll(15) * 216;
+    const remote = !origin && roll(16) < 0.27;
+    if (!remote) {
+      const bank = roll(27) < 0.5 ? -1 : 1;
+      const setback = width + 32 + roll(28) ** 2 * 54;
+      const yaw = (bank < 0 ? Math.PI : 0) + (roll(29) - 0.5) * 0.85;
+      const stopAt = { x: x + bank * setback, z: z + approach, y };
+      site(stop, stopAt.x, y, stopAt.z, 29, yaw);
+      // The parking apron is on the local -X side. Connect its ends, clear of the totem.
+      for (const dir of [-1, 1]) {
+        const throat = offset(stopAt, yaw, -15, bank * dir * 17);
+        const length = 28 + setback * (0.32 + roll(31 + dir) * 0.46);
+        const start = { x, y, z: throat.z + dir * length };
+        access(start, { x: x + bank * setback * 0.22, y, z: start.z - dir * length * 0.5 },
+          offset(stopAt, yaw, -15, bank * dir * 29), throat, 3.2);
+      }
+      site('sign', x - bank * (width + 2.6 + roll(33) * 2), y, stopAt.z - 36 - roll(34) * 42, 3, bank * 0.15);
+      site('wreck', x - bank * (width + 6 + roll(35) * 24), y, stopAt.z + roll(36) * 97 - 42, 8, roll(37) * Math.PI * 2);
+      site('billboard', x + bank * (width + 10 + roll(38) * 14), y, stopAt.z + 118 + roll(39) * 38, 9, bank * (0.2 + roll(40) * 0.5));
+      site('power', x - bank * (width + 8 + roll(41) * 12), y, z + 870 - roll(42) * 135, 16, (roll(43) - 0.5) * 0.33);
+    }
+    const exceptional = roll(10) < 0.21;
+    const big = exceptional ? pick(rare, roll(3)) : pick(roll(4) < 0.42 ? favoured[this.climate] : local, roll(5));
+    const radius = big === 'airfield' ? 350 : big === 'mine' || big === 'race' ? 140 : big === 'oasis' ? 62 : 95;
+    const side = roll(6) < 0.5 ? -1 : 1;
+    const shiftX = big === 'airfield' ? 0 : -side * Math.round(roll(17) * 155);
+    const turnout = 1040 + Math.floor(roll(19) * 18) * 16;
+    const junction = { x: x + shiftX, z: z + turnout, y };
+    const crossing = pick(crossings, roll(7));
+    const crossingX = x + (big === 'airfield' ? -side * Math.round(roll(20) * 155) : Math.round(roll(20) * 310 - 155));
+    const crossingZ = 1664 + Math.floor(roll(21) * 14) * 16;
+    const rise = (crossingZ - 128 - (turnout + 40)) * 0.045;
+    const deck = y + Math.max(-rise, Math.min(rise, (north.y - y) * 0.4));
+    const skew = crossing === 'rail' || crossing === 'pipe' || crossing === 'aqueduct' ? (roll(44) - 0.5) * 0.82 : 0;
+    site(crossing, crossingX, deck, z + crossingZ, 112, skew);
+    if (width > 10) site('interchange', x, start.y, z, 165);
+    const bend = 115 + roll(8) * 170;
+    const dir = this.height(x + bend, z + 2280) < this.height(x - bend, z + 2280) ? 1 : -1;
+    const alpine = roll(9) < 0.38;
+    // One continuous vertical alignment, independent of the closest polyline segment.
+    // Even in a hairpin, both wheels sample the same gradual change in elevation.
+    const profile = (worldZ: number) => {
+      const d = worldZ - z;
+      if (d < 496) return lerp(start.y, y, smoothstep(184, 496, d));
+      if (d < crossingZ + 152) return lerp(y, deck, smoothstep(turnout + 40, crossingZ - 128, d));
+      const f = smoothstep(crossingZ + 152, SPACING - 100, d);
+      const climb = alpine ? Math.max(0, 16 - Math.abs(north.y - deck) * 0.32) : 0;
+      return lerp(deck, north.y, f) + climb * Math.sin(Math.PI * f) ** 2;
+    };
+    const mainStart = segments.length;
+    let prev = start;
+    for (let d = 16; d <= SPACING; d += 16) {
+      const hubX = x + shiftX * smoothstep(908, turnout - 24, d);
+      const entryX = lerp(hubX, crossingX, smoothstep(turnout + 32, crossingZ - 152, d));
+      const f = smoothstep(crossingZ + 152, SPACING - 100, d);
+      const turn = Math.sin(f * Math.PI) * (alpine ? Math.sin(f * Math.PI * 3) : 1);
+      const px = lerp(entryX, north.x, f) + dir * bend * turn;
+      const next = { x: px, z: z + d, y: profile(z + d) };
+      if (d === 2144 + Math.floor(roll(45) * 14) * 16 || d === 2544 + Math.floor(roll(46) * 17) * 16) {
+        const clearance = (width + 4) * Math.hypot(1, (px - prev.x) / 16);
+        site('barrier', px + clearance, next.y, next.z, 7, Math.atan2(px - prev.x, 16));
+      }
+      // Merge the two carriageways gently before a narrow deck or portal.
+      const narrow = crossing === 'bridge' || crossing === 'broken' || crossing === 'tunnel';
+      const span = narrow ? lerp(5.2, width, smoothstep(90, 248, Math.abs(d - 8 - crossingZ))) : width;
+      road(prev, next, span, false, wear, profile);
+      prev = next;
+    }
+    // Choose a clearing with a plausible grade and enough space around the whole
+    // footprint. Large facilities sit further inland. Valleys favour water and ports.
+    const airstrip = big === 'airfield';
+    const extent = airstrip ? 365 : radius;
+    const low = big === 'oasis' || big === 'port' || big === 'dam';
+    const candidates = [];
+    for (let n = 0; n < 8; n++) {
+      const index = 200 + n * 4;
+      const sign = n === 7 ? side : roll(index) < 0.5 ? -1 : 1;
+      const setback = n === 7 ? extent + 257 : extent + 58 + roll(index + 1) ** 1.6 * (airstrip ? 205 : 365);
+      const drift = (roll(index + 2) < 0.5 ? -1 : 1) * (65 + roll(index + 3) * Math.min(setback * 0.85, 285));
+      const p = { x: junction.x + sign * setback, y, z: junction.z + drift };
+      if (n < 7 && (Math.abs(p.x - x) > 720 ||
+        sites.some(s => Math.hypot(p.x - s.x, p.z - s.z) < extent + s.radius + 32) ||
+        segments.slice(mainStart).some(s => distanceSquared(p, s) < square(extent + width + 32)))) continue;
+      const ground = this.height(p.x, p.z);
+      const roughness = Math.abs(this.height(p.x + radius * 0.65, p.z) - ground)
+        + Math.abs(this.height(p.x, p.z - radius * 0.65) - ground);
+      const score = roughness * 0.55 + Math.abs(ground - y) * 0.38 + roll(240 + n) * 11
+        + (low ? ground * 0.5 : big === 'observatory' ? -ground * 0.66 : 0);
+      candidates.push({ p, ground, score, sign, drift, setback });
+    }
+    const { p: hub, ground, sign, drift, setback } = candidates.reduce((a, b) => a.score < b.score ? a : b);
+    const heading = Math.atan2(hub.x - junction.x, drift) + (roll(250) - 0.5) * 0.7;
+    // The central aisle of these structures runs along local Z, the others open on -X.
+    const axial = big === 'dam' || big === 'base' || big === 'canal' || big === 'port' || big === 'refinery';
+    const yaw = axial ? heading : heading - Math.PI / 2;
+    const apron = airstrip ? 57 : radius * (big === 'mine' ? 0.91 : big === 'race' ? 0.7 : 0.65);
+    const reach = Math.hypot(setback, drift) - (airstrip ? 80 : radius);
+    const riseLimit = Math.max(0, reach - 45) * 0.038;
+    hub.y += Math.max(-riseLimit, Math.min(riseLimit, ground - y));
+    site(big, hub.x, hub.y, hub.z, radius, yaw);
+    const approachPoint = (distance: number) => offset(hub, heading, 0, -distance);
+    const turn = Math.min(115, 0.4 * reach);
+    access(junction, { x: junction.x + sign * turn * (0.34 + roll(251) * 0.46), y,
+      z: junction.z + Math.sign(drift) * turn }, approachPoint(apron + turn * 0.8), approachPoint(apron), 4);
+
+    // Side roads connect neighbouring junctions. Their crowns are flat where the roads meet.
+    prev = start;
+    const dirt = roll(13) < 0.64;
+    const shift = (roll(14) - 0.5) * 480;
+    for (let k = 1; k <= 128; k++) {
+      const t = k / 128, f = smoothstep(0.05, 0.95, t);
+      const next = { x: lerp(x, east.x, t), z: z + shift * Math.sin(f * 2 * Math.PI), y: lerp(start.y, east.y, ease(f)) };
+      road(prev, next, dirt ? 4 : 5, dirt, 0.88);
+      // Scatter roadside objects along the tangent, leaving the central junction clear.
+      if (k > 8 && k < 120 && Math.abs(k - 64) > 5 && roll(300 + k) < 0.055) {
+        const wreck = roll(500 + k) < 0.53;
+        const heading = Math.atan2(next.x - prev.x, next.z - prev.z);
+        const gap = (roll(700 + k) < 0.5 ? -1 : 1) * (9 + roll(900 + k) * (wreck ? 24 : 4));
+        const pos = offset(next, heading, gap, 0);
+        site(wreck ? 'wreck' : 'sign', pos.x, pos.y, pos.z, 6, heading + (roll(1100 + k) - 0.5) * (wreck ? 4 : 0.5));
+      }
+      prev = next;
+    }
+    // A longer optional drive in the interior, connected to the east-west road at its midpoint.
+    if (roll(22) < 0.38) {
+      const centre = { x: lerp(x, east.x, 0.5), z: z + 1440 };
+      const rx = 320 + roll(23) * 240, rz = 450 + roll(24) * 240;
+      const base = Math.min(35, this.height(centre.x, centre.z));
+      const rally = roll(25) < 0.45;
+      const point = (angle: number): Point => ({
+        x: centre.x + rx * Math.sin(angle) * (1 + 0.24 * Math.sin(3 * angle)),
+        z: centre.z - rz * Math.cos(angle) + 60 * Math.sin(4 * angle),
+        y: base + (rally ? 12 : 5) * Math.sin(angle * 2) + (rally ? 7 : 2) * Math.sin(angle * 3),
+      });
+      const entrance = point(0);
+      prev = { x: centre.x, z, y: (start.y + east.y) / 2 };
+      for (let k = 1; k <= 48; k++) {
+        const f = k / 48;
+        const next = { x: centre.x + 82 * Math.sin(f * Math.PI) ** 2, z: lerp(z, entrance.z, f), y: lerp((start.y + east.y) / 2, base, ease(f)) };
+        road(prev, next, 4, true);
+        prev = next;
+      }
+      for (let k = 1; k <= 240; k++) {
+        const next = k === 240 ? entrance : point(k * Math.PI / 120);
+        road(prev, next, rally ? 4 : 6, rally, 0.94);
+        prev = next;
+      }
+      const hidden = pick(rare, roll(26));
+      const runway = hidden === 'airfield';
+      const inner = offset({ ...centre, y: base }, 0, (roll(61) - 0.5) * rx * (runway ? 0.12 : 0.52),
+        (roll(62) - 0.5) * rz * (runway ? 0.08 : 0.56));
+      site(hidden, inner.x, base, inner.z, runway ? 350 : 95, (roll(63) - 0.5) * (runway ? 0.24 : Math.PI * 2));
+    }
+    if (this.districts.size >= 36) this.districts.delete(this.districts.keys().next().value!);
+    const result = { segments, sites };
+    this.districts.set(key, result);
+    return result;
+  }
+
+  private tile(cx: number, cz: number): District {
+    if (cx === this.lastX && cz === this.lastZ) return this.last;
+    this.lastX = cx; this.lastZ = cz;
+    const key = cx + ',' + cz;
+    const known = this.tiles.get(key);
+    if (known) return this.last = known;
+    const x = (cx + 0.5) * TILE, z = (cz + 0.5) * TILE;
+    const segments: Segment[] = [], sites: Site[] = [];
+    const col = Math.floor(x / SPACING), row = Math.floor((z + 512) / SPACING);
+    for (let j = row - 1; j <= row + 1; j++) for (let i = col - 1; i <= col + 1; i++) {
+      const district = this.district(i, j);
+      for (const s of district.segments) {
+        if (Math.abs(s.x - x) <= 144 + Math.abs(s.dx) && Math.abs(s.z - z) <= 144 + Math.abs(s.dz)) segments.push(s);
+      }
+      for (const s of district.sites) {
+        if (Math.abs(s.x - x) <= s.radius + 155 && Math.abs(s.z - z) <= s.radius + 155) sites.push(s);
+      }
+    }
+    if (this.tiles.size >= 900) this.tiles.delete(this.tiles.keys().next().value!);
+    this.last = { segments, sites };
+    this.tiles.set(key, this.last);
+    return this.last;
+  }
+
+  sites(cx: number, cz: number): Site[] {
+    return this.tile(cx, cz).sites.filter(s => Math.floor(s.x / TILE) === cx && Math.floor(s.z / TILE) === cz);
+  }
+
+  nearby(x: number, z: number): Site | undefined {
+    return this.tile(Math.floor(x / TILE), Math.floor(z / TILE)).sites.find(s =>
+      !minor(s) && square(x - s.x) + square(z - s.z) < square(s.radius + 20));
+  }
+
+  shape(p: Place, x: number, z: number): void {
+    const { segments, sites } = this.tile(Math.floor(x / TILE), Math.floor(z / TILE));
+    let best = 6400, priority = 0, axis = 0, grade = 0, lane: Segment | undefined;
+    for (const s of segments) {
+      const u = x - s.x, v = z - s.z;
+      const t = Math.min(1, Math.max(0, (u * s.dx + v * s.dz) * s.inverse));
+      const d = square(u - t * s.dx) + square(v - t * s.dz);
+      // A dirt access track must not cut its ruts through the paved carriageway.
+      const rank = d <= square(s.width + 2) && !s.dirt ? (s.profile ? 2 : 1) : 0;
+      if (rank > priority || (rank === priority && d < best)) {
+        priority = rank;
+        best = d; lane = s; grade = s.y + t * s.dy;
+        axis = (u * s.dz - v * s.dx) * Math.sqrt(s.inverse);
+      }
+    }
+    if (lane) {
+      const d = Math.sqrt(best), w = lane.width;
+      const mix = smoothstep(w + 62, w + 5, d);
+      if (mix > 0) {
+        const a = perlin(x / 8, z / 8, this.seed + 44);
+        const patch = smoothstep(0.12, 0.46, perlin(x / 32, z / 39, this.seed + 49) + 0.13 * a);
+        const damage = smoothstep(18, 70, Math.abs(x) + Math.abs(z));
+        const sand = patch * (0.32 + lane.wear) * damage;
+        const hole = lane.wear * damage * smoothstep(0.34, 0.56, perlin(x / 5, z / 5, this.seed + 42));
+        const median = w > 10 ? smoothstep(1.7, 0.8, d) : 0;
+        const mask = smoothstep(w + 1, w - 1, d + a * 0.55) * (1 - median);
+        p.road = mask * Math.max(0, 1 - sand - hole * 0.65);
+        p.width = lane.dirt ? -w : w;
+        p.axis = axis;
+        // Sand changes grip and paint coverage. Only a thin layer accumulates on pavement.
+        // Crown the road gently for drainage and leave small isolated depressions.
+        const crown = -0.035 * Math.min(1, square(d / w));
+        const surface = lane.dirt
+          ? 0.12 * a - 0.04 * Math.cos(axis * 3) + sand * 0.22
+          : crown + 0.018 * Math.min(1, sand) - 0.045 * hole + 0.04 * median;
+        if (lane.profile) grade = lane.profile(z);
+        p.height = lerp(p.height, grade + surface, mix);
+        p.reserve = smoothstep(w + 6, w + 3, d);
+        p.gravel = lerp(p.gravel, lane.dirt ? 0.85 : 0.12, mix);
+        p.rock *= 1 - mix;
+        p.salt *= 1 - mix;
+      }
+    }
+    for (const site of sites) {
+      const dx = x - site.x, dz = z - site.z, kind = site.kind;
+      if (kind !== 'airfield' && dx * dx + dz * dz > square(site.radius + 65)) continue;
+      const c = Math.cos(site.yaw), s = Math.sin(site.yaw);
+      const u = dx * c - dz * s, v = dx * s + dz * c;
+      let d = Math.sqrt(u * u + v * v);
+      if (kind === 'airfield') d = Math.max(Math.abs(u) + 270, Math.abs(v));
+      if (d > site.radius + 65) continue;
+      const flat = smoothstep(site.radius + (minor(site) ? 7 : 52), site.radius, d);
+      if (flat === 0) continue;
+      let h = site.y;
+      const cross = kind === 'bridge' || kind === 'broken';
+      if (cross) {
+        const trench = smoothstep(40, 26, Math.abs(v));
+        h -= trench * (kind === 'broken' ? 7 : 12);
+        p.road *= 1 - trench;
+      } else if (kind === 'tunnel') {
+        h += smoothstep(86, 46, Math.abs(v)) * smoothstep(8, 21, Math.abs(u)) * 19;
+      } else if (kind === 'observatory') {
+        h += 28 * smoothstep(93, 37, d);
+      } else if (kind === 'mine') {
+        const r = Math.max(0, 125 - d);
+        const spiral = (r / 32 - Math.atan2(v, u) / (Math.PI * 2) + 10) % 1;
+        h -= r * 0.32 + smoothstep(0.13, 0.25, spiral) * smoothstep(0.42, 0.3, spiral) * 2.8 * smoothstep(0, 10, r);
+        if (spiral < 0.14) p.gravel = 1;
+      } else if (kind === 'oasis') {
+        d += 8 * perlin(u / 16, v / 16, site.seed);
+        p.mud = smoothstep(40, 28, d);
+        h -= smoothstep(35, 18, d) * 0.85;
+      } else if (kind === 'jumps') {
+        h += Math.max(0, Math.sin(v * 0.19)) ** 2 * (1.7 + 1.6 * Math.cos(u * 0.09)) * smoothstep(92, 65, d);
+      } else if (kind === 'canal') {
+        h -= 6 * smoothstep(25, 10, Math.abs(u)) * smoothstep(94, 70, Math.abs(v));
+      } else if (kind === 'race') {
+        const ring = Math.abs(d - 89);
+        h += smoothstep(84, 105, d) * smoothstep(126, 109, d) * 6;
+        p.road = smoothstep(12, 9, ring);
+        p.axis = d - 89; p.width = 10;
+      } else if (kind === 'airfield' && Math.abs(v) < 332 && Math.abs(u) < 22) {
+        p.road = smoothstep(21, 19, Math.abs(u));
+        p.axis = u; p.width = 20;
+      }
+      // Feather the apron into the shoulders without flattening the driving surface.
+      const keep = cross || kind === 'tunnel' || kind === 'race' || kind === 'airfield' ? 0
+        : lane && !lane.dirt ? smoothstep(lane.width + 6, lane.width + 3, Math.sqrt(best)) : 0;
+      p.height = lerp(p.height, h, flat * (1 - keep));
+      if (kind === 'port' || kind === 'dam') p.salt = Math.max(p.salt, 0.88 * flat);
+      else p.salt *= 1 - flat;
+      p.rock *= 1 - flat;
+      p.reserve = Math.max(p.reserve, flat);
+    }
+  }
+}

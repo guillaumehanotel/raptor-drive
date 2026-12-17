@@ -1,0 +1,73 @@
+{
+  "fuel_near.glb": {
+    "bytes": 1651916,
+    "nodes": [
+      {
+        "node": "fuel__static__near",
+        "pivot": "site origin",
+        "triangles": 2324,
+        "vertices": 1628,
+        "materials": 4
+      },
+      {
+        "node": "fuel__plank__a__near",
+        "pivot": "module origin",
+        "triangles": 56,
+        "vertices": 32,
+        "materials": 1
+      },
+      {
+        "node": "fuel__roofunit__a__near",
+        "pivot": "module origin",
+        "triangles": 78,
+        "vertices": 56,
+        "materials": 1
+      }
+    ]
+  },
+  "fuel_mid.glb": {
+    "bytes": 548892,
+    "nodes": [
+      {
+        "node": "fuel__static__mid",
+        "pivot": "site origin",
+        "triangles": 378,
+        "vertices": 411,
+        "materials": 1
+      },
+      {
+        "node": "fuel__plank__a__mid",
+        "pivot": "module origin",
+        "triangles": 12,
+        "vertices": 8,
+        "materials": 1
+      },
+      {
+        "node": "fuel__roofunit__a__mid",
+        "pivot": "module origin",
+        "triangles": 10,
+        "vertices": 8,
+        "materials": 1
+      }
+    ]
+  },
+  "fuel_far.glb": {
+    "bytes": 164896,
+    "nodes": [
+      {
+        "node": "fuel__static__far",
+        "pivot": "site origin",
+        "triangles": 116,
+        "vertices": 96,
+        "materials": 1
+      },
+      {
+        "node": "fuel__roofunit__a__far",
+        "pivot": "module origin",
+        "triangles": 10,
+        "vertices": 8,
+        "materials": 1
+      }
+    ]
+  }
+}

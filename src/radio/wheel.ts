@@ -66,7 +66,11 @@ export class RadioWheel {
       e.preventDefault();
       this.turnVolume(-Math.sign(e.deltaY));
     }, { passive: false });
-    window.addEventListener('keydown', (e) => { if (e.code === 'Escape') this.close(); });
+    window.addEventListener('keydown', (e) => {
+      if (e.code !== 'Escape' || !this.isOpen) return;
+      this.close();
+      e.stopImmediatePropagation(); // Escape also opens the menu: one thing at a time
+    });
     $('playing-logo').addEventListener('error', (e) => { (e.currentTarget as HTMLElement).hidden = true; });
     $('radio-button').hidden = false;
     $('radio-button').addEventListener('click', (e) => {

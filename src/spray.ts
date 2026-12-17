@@ -30,7 +30,7 @@ export class Spray {
   private readonly local = new THREE.Vector3();
   private next = 0;
 
-  constructor(scene: THREE.Scene, private readonly fog: THREE.Fog) {
+  constructor(scene: THREE.Scene, private readonly fog: THREE.Fog, private readonly random = Math.random) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', this.position.setUsage(THREE.DynamicDrawUsage));
     geometry.setAttribute('look', this.look.setUsage(THREE.DynamicDrawUsage));
@@ -93,17 +93,17 @@ export class Spray {
 
   /** Throw `count` puffs (a fraction becomes a chance) from a point, around a velocity. */
   emit(at: THREE.Vector3, velocity: THREE.Vector3, count: number, spread: number, color: THREE.Color): void {
-    const whole = Math.floor(count) + (Math.random() < count % 1 ? 1 : 0);
+    const whole = Math.floor(count) + (this.random() < count % 1 ? 1 : 0);
     for (let n = 0; n < whole; n++) {
       const i = this.next;
       this.next = (this.next + 1) % MAX;
-      const jitter = () => (Math.random() - 0.5) * 2 * spread;
-      this.position.setXYZ(i, at.x + (Math.random() - 0.5) * 0.4, at.y + 0.08, at.z + (Math.random() - 0.5) * 0.4);
-      this.velocity.set([velocity.x + jitter(), velocity.y * (0.5 + Math.random()), velocity.z + jitter()], i * 3);
+      const jitter = () => (this.random() - 0.5) * 2 * spread;
+      this.position.setXYZ(i, at.x + (this.random() - 0.5) * 0.4, at.y + 0.08, at.z + (this.random() - 0.5) * 0.4);
+      this.velocity.set([velocity.x + jitter(), velocity.y * (0.5 + this.random()), velocity.z + jitter()], i * 3);
       this.color.setXYZ(i, color.r, color.g, color.b);
       this.age[i] = 0;
-      this.life[i] = 0.5 + Math.random() * 0.9;
-      this.size[i] = 0.25 + Math.random() * 0.45;
+      this.life[i] = 0.5 + this.random() * 0.9;
+      this.size[i] = 0.25 + this.random() * 0.45;
       this.opacity[i] = 0.5;
       this.weight[i] = 1;
     }
@@ -117,12 +117,12 @@ export class Spray {
   drift(at: THREE.Vector3, velocity: THREE.Vector3, color: THREE.Color): void {
     const i = this.next;
     this.next = (this.next + 1) % MAX;
-    this.position.setXYZ(i, at.x, at.y + 0.3 + 0.4 * Math.random(), at.z);
+    this.position.setXYZ(i, at.x, at.y + 0.3 + 0.4 * this.random(), at.z);
     this.velocity.set([velocity.x, velocity.y, velocity.z], i * 3);
     this.color.setXYZ(i, color.r, color.g, color.b);
     this.age[i] = 0;
-    this.life[i] = 2 + Math.random() * 2;
-    this.size[i] = 0.7 + Math.random() * 0.8;
+    this.life[i] = 2 + this.random() * 2;
+    this.size[i] = 0.7 + this.random() * 0.8;
     this.opacity[i] = 0.1;
     this.weight[i] = 0;
   }

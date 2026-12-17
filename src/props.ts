@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { render } from './benchmark';
+import { InstanceFilter } from './instance-filter';
 import { Debris, FALLEN, type Loose } from './debris';
 import { dimSun, groundColor, SUN_HOUR, SUNLIT_GLSL } from './ground';
 import { abandoned, type Item, type Junk, type Kind, scatter } from './scatter';
@@ -27,6 +29,7 @@ const SUN_STEP = 0.1; // hours between two updates of the shadows on the ground
 const LONGEST_SHADOW = 7; // times the height
 
 interface Batch {
+  filter?: InstanceFilter;
   meshes: THREE.InstancedMesh[]; // one per material, sharing the same instances
   light: THREE.InstancedBufferAttribute;
   ground: THREE.InstancedBufferAttribute;
@@ -57,6 +60,9 @@ export class Props {
   private readonly fallen: Loose[] = [];
   private start: Loose[] = [];
   private readonly shadows: THREE.InstancedMesh;
+  private readonly frustum = new THREE.Frustum();
+  private readonly projection = new THREE.Matrix4();
+  private readonly shadowFilter?: InstanceFilter;
   private readonly shadowAlpha: THREE.InstancedBufferAttribute;
   private close: Item[] = [];
   private readonly last = new THREE.Vector2(Infinity, Infinity);
@@ -108,6 +114,8 @@ export class Props {
     this.shadows = new THREE.InstancedMesh(quad, patchMaterial(), CAPACITY.shadow);
     this.shadows.frustumCulled = false;
     this.shadows.renderOrder = 1;
+    this.shadows.count = 0;
+    if (render.cullProps) this.shadowFilter = new InstanceFilter([this.shadows], [this.shadowAlpha], false);
     scene.add(this.shadows);
 
     terrain.blocked = (x, z) => this.close.some((o) => o.kind === 'boulder' && Math.hypot(o.x - x, o.z - z) < this.width(o) / 2 + 3.2);
@@ -186,11 +194,21 @@ export class Props {
       }
     }
     for (const { batches } of this.models.values()) if (batches) [batches.near, batches.far].forEach(flush);
-    this.shadows.count = patches;
-    this.shadows.instanceMatrix.needsUpdate = this.shadowAlpha.needsUpdate = true;
+    if (this.shadowFilter) this.shadowFilter.capture(patches);
+    else {
+      this.shadows.count = patches;
+      this.shadows.instanceMatrix.needsUpdate = this.shadowAlpha.needsUpdate = true;
+    }
 
     this.solidify(solid);
     this.leaveJunk(loaded, x, z);
+  }
+
+  /** Each mirror and the main camera need their own selection, even at a standstill. */
+  aim(camera: THREE.Camera): void {
+    this.frustum.setFromProjectionMatrix(this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const { batches } of this.models.values()) batches?.far.filter?.select(this.frustum);
+    this.shadowFilter?.select(this.frustum);
   }
 
   private area(data: ChunkData): Area {
@@ -208,7 +226,7 @@ export class Props {
   private put(batch: Batch, item: Item, data: ChunkData): void {
     if (batch.count >= batch.capacity) return;
     const n = batch.count++;
-    for (const mesh of batch.meshes) mesh.setMatrixAt(n, matrix);
+    batch.meshes[0].setMatrixAt(n, matrix);
     batch.meshes[0].setColorAt(n, color.setScalar(item.tint));
     batch.light.setXY(n, ...item.light);
     const k = nearestVertex(item, data);
@@ -391,21 +409,32 @@ function createBatch(scene: THREE.Scene, parts: THREE.Mesh[], capacity: number, 
     mesh.instanceColor = colors;
     mesh.castShadow = casts;
     mesh.receiveShadow = casts;
-    mesh.frustumCulled = false; // they are all around the truck
+    mesh.frustumCulled = render.cullProps && casts;
+    if (mesh.frustumCulled) {
+      // Pad the local sphere once. InstancedMesh then scales it for each plant.
+      geometry.computeBoundingSphere();
+      const bounds = part.geometry.boundingBox!;
+      geometry.boundingSphere!.radius += 0.2 * Math.max(Math.abs(bounds.min.y), Math.abs(bounds.max.y));
+    }
     mesh.count = 0;
     scene.add(mesh);
     return mesh;
   });
-  return { meshes, light, ground, count: 0, capacity };
+  for (const mesh of meshes) mesh.instanceMatrix = meshes[0].instanceMatrix;
+  const filter = render.cullProps && !casts ? new InstanceFilter(meshes, [colors, light, ground], true) : undefined;
+  return { meshes, light, ground, count: 0, capacity, filter };
 }
 
 function flush(batch: Batch): void {
+  if (batch.filter) return batch.filter.capture(batch.count);
   for (const mesh of batch.meshes) {
     mesh.count = batch.count;
     mesh.visible = batch.count > 0;
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.instanceColor!.needsUpdate = true;
+    // Nearby casters must also be tested independently against the light's frustum.
+    if (mesh.frustumCulled && batch.count) mesh.computeBoundingSphere();
   }
+  batch.meshes[0].instanceMatrix.needsUpdate = true;
+  batch.meshes[0].instanceColor!.needsUpdate = true;
   batch.light.needsUpdate = batch.ground.needsUpdate = true;
 }
 

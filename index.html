@@ -52,6 +52,7 @@
           <div><dt class="keys"><kbd>C</kbd></dt><dt class="buttons"><kbd>Clic stick droit</kbd></dt><dd>Recentrer la caméra</dd></div>
           <div><dt class="keys"><kbd>Molette</kbd></dt><dt class="buttons"><kbd>Croix ↑</kbd><kbd>↓</kbd></dt><dd>Zoomer</dd></div>
           <div><dt class="keys"><kbd>Clic molette</kbd></dt><dt class="buttons"><kbd>Stick droit</kbd></dt><dd>Tourner la caméra</dd></div>
+          <div class="keys"><dt><kbd>Échap</kbd></dt><dd>Menu</dd></div>
           <div class="keys"><dt><kbd>Maj</kbd><kbd>Clic molette</kbd></dt><dd>Déplacer la caméra</dd></div>
         </dl>
       </div>
@@ -61,7 +62,7 @@
         <button id="radio-button" type="button" hidden><kbd class="keys">E</kbd><kbd class="buttons">LB</kbd> Radio</button>
       </div>
       <div id="offroad" class="panel drive reveal" hidden>
-        <div class="row"><span id="truck-name">F-150 Raptor</span><span id="ground"></span></div>
+        <div class="row"><span id="truck-name">Ranger Raptor</span><span id="ground"></span></div>
         <div id="gauges">
           <div><svg id="pitch-gauge" viewBox="-50 -58 100 62" aria-hidden="true"></svg><b id="pitch"></b><span class="label">Inclinaison</span></div>
           <div><svg id="roll-gauge" viewBox="-50 -58 100 62" aria-hidden="true"></svg><b id="roll"></b><span class="label">Dévers</span></div>
@@ -81,7 +82,7 @@
       <div id="gear-badge"><b id="gear"></b></div>
     </div>
 
-    <div id="credit">« Ford F150 Raptor » par David_Holiday (Sketchfab), CC BY 4.0</div>
+    <div id="credit">Intérieur : « Ford F150 Raptor » par David_Holiday (Sketchfab), CC BY 4.0, modifié</div>
     <div id="radio" class="reveal" role="group" aria-label="Stations de radio" hidden>
       <div id="stations"></div>
       <i id="needle"></i>
@@ -111,6 +112,11 @@
         <div id="music-row"><label class="setting" for="music-volume">Radio</label><input id="music-volume" type="range" min="0" max="10" /></div>
         <label class="setting" for="view-distance">Distance de vue <output id="view-distance-value"></output></label><input id="view-distance" type="range" />
         <fieldset>
+          <legend class="setting">Physique</legend>
+          <label><input type="radio" name="handling" value="default" /><span>Default</span></label>
+          <label><input type="radio" name="handling" value="free" /><span>Libre</span></label>
+        </fieldset>
+        <fieldset>
           <legend class="setting">Vue</legend>
           <label><input type="radio" name="view" value="outside" /><span>Extérieure</span></label>
           <label><input type="radio" name="view" value="inside" /><span>Conducteur</span></label>
@@ -127,7 +133,7 @@
 
       <section id="credits" aria-label="Crédits" hidden>
         <dl>
-          <dt>Ford F150 Raptor</dt><dd><a href="https://sketchfab.com/David_Holiday" target="_blank" rel="noopener">David_Holiday</a>, Sketchfab, CC BY 4.0</dd>
+          <dt>Intérieur (Ford F150 Raptor, modifié)</dt><dd><a href="https://sketchfab.com/David_Holiday" target="_blank" rel="noopener">David_Holiday</a>, Sketchfab, CC BY 4.0</dd>
           <dt>Arbres, rochers, objets</dt><dd><a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a>, CC0</dd>
           <dt>Son du moteur</dt><dd><a href="licenses/rawcommit.txt" target="_blank">RawCommit</a>, MIT</dd>
           <dt>Icônes</dt><dd><a href="licenses/tabler-icons.txt" target="_blank">Tabler Icons</a>, MIT</dd>

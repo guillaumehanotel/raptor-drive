@@ -19,7 +19,8 @@ export interface Telemetry {
   slide: number; // 0..1, sideways or digging
   sand: number; // ground under the wheels, the three add up to about 1
   gravel: number;
-  firm: number; // rock and salt
+  firm: number; // rock, salt and asphalt
+  wet: number;
   suspension: number; // m/s, how fast the dampers move
   brake: number; // 0..1, on wheels that still turn
   scrape: number; // 0..1, bodywork rubbing
@@ -35,7 +36,7 @@ export interface Hit {
 }
 
 const SILENT: Telemetry = {
-  rpm: IDLE_RPM, running: 0, cranking: 0, load: 0, gear: 1, shifting: false, speed: 0, contact: 1, slide: 0, sand: 1, gravel: 0, firm: 0,
+  rpm: IDLE_RPM, running: 0, cranking: 0, load: 0, gear: 1, shifting: false, speed: 0, contact: 1, slide: 0, sand: 1, gravel: 0, firm: 0, wet: 0,
   suspension: 0, brake: 0, scrape: 0, front: 0, distance: 9,
 };
 
@@ -180,6 +181,7 @@ export class VehicleSynth {
       now.slide += (t.slide - now.slide) * ease;
       now.sand += (t.sand - now.sand) * ease;
       now.gravel += (t.gravel - now.gravel) * ease;
+      now.wet += (t.wet - now.wet) * ease;
       now.firm += (t.firm - now.firm) * ease;
       now.suspension += (t.suspension - now.suspension) * ease;
       now.brake += (t.brake - now.brake) * ease;
@@ -266,8 +268,8 @@ export class VehicleSynth {
         this.plough[c].run(noise.next());
         this.wind[c].run(noise.next());
         const ground = this.roll[c].low * rolling * (0.5 + 0.25 * now.gravel)
-          + this.hiss[c].band * (rolling * (0.09 * now.sand + 0.13 * now.gravel + 0.04 * now.firm)
-            + spray * (0.17 * now.sand + 0.13 * now.gravel + 0.08 * now.firm))
+          + this.hiss[c].band * (rolling * (0.24 * now.wet + 0.09 * now.sand + 0.13 * now.gravel + 0.04 * now.firm)
+            + spray * (0.35 * now.wet + 0.17 * now.sand + 0.13 * now.gravel + 0.08 * now.firm))
           + this.plough[c].band * spray * (0.67 * now.sand + 0.41 * now.gravel + 1.15 * now.firm)
           + this.stone[c].band * 0.86;
         const air = this.wind[c].low * (0.024 + 0.26 * pace * pace * (1 + 2.5 * this.gust));

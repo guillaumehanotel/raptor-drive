@@ -121,9 +121,10 @@ export class Ears {
         speed,
         contact,
         slide: Math.min(1, vehicle.sideways * 1.6 + digging + (input.handbrake && speed > 2 ? 0.35 : 0) + braking * 0.25),
-        sand: Math.max(0, 1 - ground.gravel - Math.max(ground.rock, ground.salt)),
-        gravel: ground.gravel,
-        firm: Math.max(ground.rock, ground.salt),
+        sand: Math.max(0, 1 - ground.gravel - Math.max(ground.rock, ground.salt, ground.asphalt) - ground.mud),
+        gravel: ground.gravel * (1 - ground.asphalt) * (1 - ground.mud),
+        wet: ground.mud,
+        firm: Math.max(ground.rock, ground.salt, ground.asphalt),
         suspension: contact > 0 ? this.suspension : 0,
         brake,
         scrape: this.scrape,
@@ -140,7 +141,7 @@ export class Ears {
 
   private ground(): ReturnType<Terrain['surface']> {
     const t = this.vehicle.chassis.translation();
-    return this.terrain.surface(t.x, t.z);
+    return this.terrain.surface(t.x, t.z, t.y);
   }
 
   hit(kind: HitKind, strength: number, source?: RAPIER.Vector): void {
