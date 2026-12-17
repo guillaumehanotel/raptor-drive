@@ -22,28 +22,123 @@ export interface LandmarkMesh {
 
 export const LANDMARK_RADIUS = 20; // m, for size 1
 
+// Each landmark draws its own proportions from its seed: no two look alike.
+interface Column {
+  x: number; z: number; height: number; stem: number; flare: number; pinch: number;
+  leanX: number; leanZ: number; cap: number; capThick: number; capX: number; capZ: number; tilt: number;
+}
+interface Shape {
+  warp: number; rough: number; strata: number; strataFreq: number; strataPhase: number;
+  columns: Column[];
+  ring?: { span: number; rise: number; thick: number; topThin: number; asym: number; depth: number };
+  fin?: { length: number; height: number; width: number; holeX: number; holeY: number; holeW: number; holeH: number; slope: number };
+}
+const shapes = new Map<string, Shape>();
+
+function shapeOf(l: Landmark): Shape {
+  const key = l.kind + l.seed;
+  let shape = shapes.get(key);
+  if (shape) return shape;
+  const r = (k: number) => random(l.seed, k, 4049);
+  shape = {
+    warp: 0.8 + 1.3 * r(1), rough: 0.6 + 0.7 * r(2), strata: 0.08 + 0.24 * r(3), strataFreq: 1.3 + 1.8 * r(4),
+    strataPhase: r(5) * 9, columns: [],
+  };
+  if (l.kind === 'mushroom') {
+    // A cluster of hoodoos: one main pillar, up to three lesser ones, some only eroded spires.
+    const count = 1 + Math.floor(r(6) * 3.99);
+    for (let i = 0; i < count; i++) {
+      const angle = r(10 + i) * Math.PI * 2, far = i ? 4.5 + 5.5 * r(20 + i) : 0;
+      const stem = 1.2 + 1.1 * r(30 + i);
+      shape.columns.push({
+        x: Math.cos(angle) * far, z: Math.sin(angle) * far,
+        height: i ? 5 + 8 * r(40 + i) : 10 + 6 * r(40), stem, flare: 0.6 + 1.5 * r(50 + i), pinch: 0.1 + 0.4 * r(60 + i),
+        leanX: (r(70 + i) - 0.5) * 0.18, leanZ: (r(80 + i) - 0.5) * 0.18,
+        cap: !i || r(90 + i) < 0.7 ? stem * (1.4 + 0.9 * r(100 + i)) : 0, capThick: 1.8 + 1.4 * r(110 + i),
+        capX: (r(120 + i) - 0.5) * 1.6, capZ: (r(130 + i) - 0.5) * 1.6, tilt: (r(140 + i) - 0.5) * 0.35,
+      });
+    }
+  } else if (r(7) < 0.5) {
+    shape.ring = { span: 6.5 + 6 * r(150), rise: 7.5 + 7 * r(151), thick: 1.5 + 1.7 * r(152), topThin: 0.45 + 0.4 * r(153),
+      asym: (r(154) - 0.5) * 0.7, depth: 0.55 + 0.6 * r(155) };
+  } else {
+    // A sandstone fin with a window worn through it.
+    const height = 10 + 6 * r(160), holeH = 2.6 + 3 * r(161);
+    shape.fin = { length: 10 + 5 * r(162), height, width: 1.5 + 1.6 * r(163), holeX: (r(164) - 0.5) * 6,
+      holeY: Math.min(height - holeH - 2.2, holeH + 0.6 + 2.5 * r(165)), holeW: 3.2 + 3.5 * r(166), holeH, slope: (r(167) - 0.5) * 0.5 };
+  }
+  shapes.set(key, shape);
+  return shape;
+}
+
+const smin = (a: number, b: number, k: number) => {
+  const h = Math.max(0, Math.min(1, 0.5 + (0.5 * (b - a)) / k));
+  return b + (a - b) * h - k * h * (1 - h);
+};
+const smax = (a: number, b: number, k: number) => -smin(-a, -b, k);
+
 /** Signed distance to the rock, in meters (negative inside), at a world position. */
 export function landmarkDistance(l: Landmark, wx: number, wy: number, wz: number): number {
-  const [dx, dy, dz] = [(wx - l.x) / l.size, (wy - l.y) / l.size, (wz - l.z) / l.size];
+  const shape = shapeOf(l);
+  const [dx, dy0, dz] = [(wx - l.x) / l.size, (wy - l.y) / l.size, (wz - l.z) / l.size];
   const [c, s] = [Math.cos(l.yaw), Math.sin(l.yaw)];
-  const x = dx * c - dz * s;
-  const z = dx * s + dz * c;
-  let d: number;
-  if (l.kind === 'arch') {
-    const ring = Math.abs(Math.hypot(x / 11, (dy + 1) / 13) - 1) * 11.5;
-    const foot = smoothstep(8, -2, dy);
-    d = Math.hypot(ring, z * 0.8) - (2.1 + 1.7 * foot);
-  } else {
-    d = Infinity;
-    for (let i = 0; i < 3; i++) {
-      const [px, pz, tall] = [[0, 0, 1], [8.5, 3.5, 0.72], [-5.5, 8, 0.5]][i];
-      const y = dy / tall;
-      const radius = (1.5 + 1.9 * smoothstep(6, -2, y) + 2.6 * smoothstep(8, 10.5, y) * smoothstep(14.5, 12.5, y)) * (0.45 + 0.55 * tall);
-      d = Math.min(d, Math.max(Math.hypot(x - px, z - pz) - radius, (y - 13.5) * tall));
+  // Low-frequency warp: wind and water never carve straight lines.
+  const n = (x: number, y: number, z: number, k: number) => valueNoise3(x * 0.09, y * 0.09, z * 0.09, l.seed + k) - 0.5;
+  const x0 = dx * c - dz * s, z0 = dx * s + dz * c;
+  const x = x0 + shape.warp * 2 * n(x0, dy0, z0, 3);
+  const dy = dy0 + shape.warp * 1.2 * n(x0, dy0, z0, 5);
+  const z = z0 + shape.warp * 2 * n(x0, dy0, z0, 7);
+  let d = Infinity;
+  for (const col of shape.columns) {
+    const cx = col.x + col.leanX * dy, cz = col.z + col.leanZ * dy;
+    const t = Math.max(0, Math.min(1, dy / col.height));
+    const spire = col.cap ? 1 : 1 - 0.75 * smoothstep(0.55, 1, t);
+    const radius = col.stem * (1 + col.flare * smoothstep(0.4, -0.05, t)) * (1 - col.pinch * Math.exp(-(((t - 0.68) / 0.17) ** 2))) * spire;
+    let part = smax(Math.hypot(x - cx, z - cz) - radius, dy - col.height, 0.6);
+    if (col.cap) {
+      const [px, pz] = [x - cx - col.capX, z - cz - col.capZ];
+      const py = dy - col.height - col.capThick * 0.25 - col.tilt * px;
+      const flat = py < 0 ? 0.55 : 1; // hard underside, rounded top
+      const q = Math.hypot(px / col.cap, py / (col.capThick * flat), pz / (col.cap * 0.85));
+      part = smin(part, (Math.min(q, 2.5) - 1) * Math.min(col.cap * 0.85, col.capThick * flat), 0.7);
     }
+    d = Math.min(d, part);
   }
-  const rough = valueNoise3(x * 0.22, dy * 0.22, z * 0.22, l.seed) * 2 - 1 + (valueNoise3(x * 0.7, dy * 0.7, z * 0.7, l.seed + 9) - 0.5) * 0.8;
-  return (d + rough * 0.9 + Math.sin(dy * 2.1 + l.seed) * 0.16) * 0.8 * l.size;
+  if (shape.ring) {
+    const { span, rise, thick, topThin, asym, depth } = shape.ring;
+    const ring = Math.abs(Math.hypot(x / span, (dy + 1) / rise) - 1) * (span + rise) * 0.5;
+    const up = Math.max(0, (dy + 1) / rise);
+    const foot = smoothstep(7, -2, dy);
+    const width = thick * (1 - (1 - topThin) * smoothstep(0.3, 1, up)) * (1 + asym * Math.sign(x)) + 1.8 * foot;
+    d = Math.hypot(ring, z * depth) - width;
+  } else if (shape.fin) {
+    const f = shape.fin;
+    const top = f.height * (1 - 0.55 * (x / f.length) ** 4) + f.slope * x + 2.2 * n(x * 3, 0, 0, 11);
+    const width = f.width * (1 + 0.6 * smoothstep(3, -1, dy) - 0.25 * smoothstep(0.4, 1, dy / f.height));
+    const slab = smax(smax(Math.abs(x) - f.length, dy - top, 1.4), Math.abs(z) - width, 0.8);
+    const hole = (Math.hypot((x - f.holeX) / f.holeW, (dy - f.holeY) / f.holeH) - 1) * Math.min(f.holeW, f.holeH);
+    d = smax(slab, -hole, 0.9);
+  }
+  // Ledges of harder sandstone, then grain.
+  const ledge = Math.sin(dy * shape.strataFreq + shape.strataPhase + n(x, dy, z, 13) * 3) * shape.strata;
+  const rough = (valueNoise3(x * 0.22, dy * 0.22, z * 0.22, l.seed) * 2 - 1) * 0.9 + (valueNoise3(x * 0.7, dy * 0.7, z * 0.7, l.seed + 9) - 0.5) * 0.7;
+  // Thin overhangs (caps) get less grain, or the mesh tears them into floating flakes.
+  const grain = shape.columns.length ? 0.6 - 0.35 * smoothstep(0.75, 1, dy / Math.max(...shape.columns.map(c => c.height))) : 0.6;
+  return (d + ledge + rough * grain * shape.rough) * 0.8 * l.size;
+}
+
+/** Height of the sand banked against the foot of a landmark, 0 away from it (world metres above l.y). */
+export function landmarkSand(l: Landmark, wx: number, wz: number, windX: number, windZ: number): number {
+  const reach = 18 * l.size;
+  const [dx, dz] = [wx - l.x, wz - l.z];
+  if (Math.hypot(dx, dz) > (LANDMARK_RADIUS + 18) * l.size) return 0;
+  const rock = landmarkDistance(l, wx, l.y + 0.6 * l.size, wz);
+  if (rock > reach * 1.9) return 0;
+  // Longer tail on the lee side, as the wind drops its sand behind the rock.
+  const lee = smoothstep(-2, 12, (dx * windX + dz * windZ) / l.size);
+  const fall = smoothstep(reach * (1 + 0.9 * lee), 0, Math.max(0, rock));
+  const height = (2 + 1.8 * random(l.seed, 1, 4051)) * l.size;
+  return height * fall ** 1.6 * (0.7 + 0.6 * valueNoise3(wx * 0.12, 0, wz * 0.12, l.seed + 17));
 }
 
 /** At most one landmark per large cell, placed on a spot accepted by `pick`. */
@@ -69,7 +164,7 @@ export function meshLandmark(l: Landmark): LandmarkMesh {
   const step = 0.8 * l.size;
   const half = Math.ceil((LANDMARK_RADIUS * l.size) / step);
   const low = Math.ceil((6 * l.size) / step); // buried part
-  const high = Math.ceil((19 * l.size) / step);
+  const high = Math.ceil((23 * l.size) / step);
   const [nx, ny, nz] = [half * 2 + 1, low + high + 1, half * 2 + 1];
   const field = new Float32Array(nx * ny * nz);
   const at = (i: number, j: number, k: number) => (k * ny + j) * nx + i;

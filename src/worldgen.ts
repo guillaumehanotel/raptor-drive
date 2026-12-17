@@ -1,5 +1,5 @@
 import { Atlas, type Site } from './atlas';
-import { type Landmark, landmarkDistance, landmarkInCell, type LandmarkMesh, LANDMARK_RADIUS, meshLandmark } from './landmarks';
+import { type Landmark, landmarkDistance, landmarkInCell, type LandmarkMesh, LANDMARK_RADIUS, landmarkSand, meshLandmark } from './landmarks';
 import { hoursFromNoon, sunDirection } from './sun';
 import { fbm, lerp, perlin, random, smoothstep, spline, worleyBorder } from './noise';
 
@@ -170,9 +170,16 @@ export class World {
     const trail = new Float32Array(SIDE * SIDE);
     let routes: Float32Array | undefined;
     const reserved = new Uint8Array(SIDE * SIDE);
+    const landmarks = this.landmarksNear(cx, cz);
     for (let j = 0; j < grid; j++) {
       for (let i = 0; i < grid; i++) {
-        const p = this.place(cx * CHUNK + (i - PAD) * CELL, cz * CHUNK + (j - PAD) * CELL);
+        const [wx, wz] = [cx * CHUNK + (i - PAD) * CELL, cz * CHUNK + (j - PAD) * CELL];
+        const p = this.place(wx, wz);
+        // Sand banked against the rocks: their feet disappear into the desert instead of standing on it.
+        for (const l of landmarks) {
+          const sand = landmarkSand(l, wx, wz, WIND.x, WIND.z);
+          if (sand > 0) p.height = lerp(p.height, Math.max(p.height, l.y - 0.4 * l.size + sand), smoothstep(0, 0.6 * l.size, sand));
+        }
         heights[j * grid + i] = p.height;
         hard[j * grid + i] = p.reserve === 1 ? 2 : Math.max(p.rock, p.reserve);
         const [u, v] = [i - PAD, j - PAD];
@@ -192,7 +199,6 @@ export class World {
     }
     slideSand(heights, hard, grid);
 
-    const landmarks = this.landmarksNear(cx, cz);
     const out = new Float32Array(SIDE * SIDE);
     const normals = new Float32Array(SIDE * SIDE * 3);
     for (let v = 0; v < SIDE; v++) {

@@ -1,5 +1,4 @@
 import { minor, type Site } from './atlas';
-import type { Landmark } from './landmarks';
 import { BONE, GRAPHITE } from './palette';
 import { drawPictogram } from './pictograms';
 import type { Terrain } from './terrain';
@@ -61,18 +60,15 @@ export class Minimap {
     c.save();
     c.transform(-cos, -sin, sin, -cos, 0, 0); // meters from the truck, along the world axes
     const sites: Site[] = [];
-    const sights: { kind: Landmark['kind']; dx: number; dz: number }[] = [];
     for (const data of this.terrain.loadedChunks()) {
       const [left, top] = [data.cx * CHUNK - x, data.cz * CHUNK - z];
       if (Math.hypot(left + CHUNK / 2, top + CHUNK / 2) > this.range + CHUNK) continue;
       c.drawImage(this.tile(data), left, top, CHUNK + 2, CHUNK + 2); // the overlap hides the joints
       for (const site of data.sites) if (!minor(site)) sites.push(site);
-      if (data.landmark) sights.push({ kind: data.landmark.kind, dx: data.landmark.x - x, dz: data.landmark.z - z });
     }
     c.restore();
 
     const toScreen = (dx: number, dz: number): [number, number] => [-dx * cos + dz * sin, -dx * sin - dz * cos];
-    for (const { kind, dx, dz } of sights) drawPictogram(c, kind, ...toScreen(dx, dz), 18);
     for (const site of sites) {
       const [px, py] = toScreen(site.x - x, site.z - z);
       c.fillStyle = site.kind === 'oasis' ? '#237878' : '#9d4228';
