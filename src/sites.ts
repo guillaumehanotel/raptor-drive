@@ -110,7 +110,7 @@ function lettering(text: string) {
 export function buildSite(site: Site) {
   const root = new THREE.Group(), detail = new THREE.Group();
   root.position.set(site.x, site.y + (site.kind === 'observatory' ? 28 : 0), site.z);
-  root.rotation.y = site.yaw;
+  root.rotation.set(0, site.yaw, site.pitch ?? 0, 'YXZ');
   root.add(detail);
   const rotors: THREE.Mesh[] = [];
   const main = new Batch(), trim = new Batch(), solid = new Batch();
@@ -404,6 +404,24 @@ export function buildSite(site: Site) {
         for (const side of [-1, 1]) piece(trim, drum, iron, x + side * 5, 0.67, 0, 1.47, 3.2, 1.47, halfPi);
       }
       break;
+    case 'track': {
+      // One piece of an endless line, along local X, in step with the rails of the 'rail' crossing.
+      const length = site.length ?? 64;
+      for (const d of [-1, 1]) piece(main, cube, iron, 0, 0.08, d * 1.1, length + 0.04, 0.18, 0.18);
+      for (let x = -length / 2 + 1; x < length / 2; x += 2) line(rust, x, 0, 0, 0.44, 0.1, 3);
+      break;
+    }
+    case 'pipeline': {
+      // Same height and pipe as the 'pipe' crossing, on H-frames the truck can drive through.
+      const length = site.length ?? 58, h = 7;
+      tank(rust, 0, h + 1, 0, 2.3, length + 0.06, 0, halfPi);
+      for (const x of [-length / 2, length / 2]) piece(main, drum, iron, x, h + 1, 0, 2.54, 0.47, 2.54, 0, halfPi);
+      for (const x of [-length / 4, length / 4]) {
+        for (const d of [-1, 1]) block(iron, x, (h - 0.6) / 2, d * 2.6, 0.45, h + 0.4, 0.45);
+        block(iron, x, h - 0.05, 0, 0.5, 0.4, 5.8);
+      }
+      break;
+    }
     case 'pipe':
     case 'aqueduct':
     case 'interchange': {

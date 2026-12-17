@@ -14,6 +14,7 @@ export const SITE_NAMES = {
   bridge: 'Viaduc', broken: 'Pont effondré', tunnel: 'Tunnel', pipe: 'Oléoduc', rail: 'Train abandonné',
   aqueduct: 'Aqueduc', interchange: 'Échangeur', wreck: 'Épave', billboard: 'Panneau',
   power: 'Ligne électrique', sign: 'Borne', barrier: 'Glissière',
+  track: 'Voie ferrée', pipeline: 'Oléoduc',
 };
 export type Kind = keyof typeof SITE_NAMES;
 export interface Site {
@@ -24,6 +25,8 @@ export interface Site {
   seed: number;
   radius: number;
   yaw: number; // radians around +Y, local +Z turns towards +X
+  pitch?: number; // radians around local Z after the yaw: local +X climbs (corridor pieces)
+  length?: number; // m along local X (corridor pieces)
 }
 interface Point { x: number; z: number; y: number }
 interface Segment extends Point {
@@ -34,7 +37,11 @@ interface District { segments: Segment[]; sites: Site[] }
 const stops: Kind[] = ['fuel', 'motel', 'checkpoint', 'rest'];
 const local: Kind[] = ['village', 'mine', 'pump', 'solar', 'wind', 'oasis', 'race', 'jumps', 'canal'];
 const rare: Kind[] = ['airfield', 'boneyard', 'dam', 'base', 'observatory', 'port', 'refinery'];
-const crossings: Kind[] = ['bridge', 'broken', 'tunnel', 'pipe', 'rail', 'aqueduct'];
+// Railways and pipelines are not drawn here: a row of districts carries one for its whole length.
+const crossings: Kind[] = ['bridge', 'broken', 'tunnel', 'aqueduct'];
+const CORRIDOR_HOLD = 160;   // m each side of a crossing where the line stays at the crossing's height
+const CORRIDOR_GRADE = 0.015;
+const CORRIDOR_KNOT = 512;   // m between height samples of the line
 const favoured: Kind[][] = [
   ['oasis', 'village', 'solar'], ['jumps', 'race', 'pump'], ['mine', 'wind', 'pump'],
   ['solar', 'mine', 'wind'], ['village', 'oasis', 'canal'], ['race', 'jumps', 'village'],
@@ -66,6 +73,54 @@ export class Atlas {
   private last!: District;
   constructor(readonly seed: number, private readonly height: (x: number, z: number) => number) {
     this.climate = ((seed % CLIMATES.length) + CLIMATES.length) % CLIMATES.length;
+  }
+
+  /** The railway or pipeline running east-west through row j, if any. */
+  private corridor(j: number): 'rail' | 'pipe' | null {
+    const r = random(j, 7, this.seed * 1000 + 911);
+    return r < 0.3 ? 'rail' : r < 0.5 ? 'pipe' : null;
+  }
+
+  /** Where the main road of district (i, j) meets its crossing: the row's corridor, or a structure of its own. */
+  private crossing(i: number, j: number) {
+    const roll = (n: number) => random(i, j, this.seed * 1000 + 300 + n);
+    const start = this.node(i, j), north = this.node(i, j + 1);
+    const y = i === 0 && j === 0 ? this.height(0, 0)
+      : Math.max(start.y - 14, Math.min(start.y + 14, this.height(start.x, start.z + 840)));
+    const big = roll(10) < 0.21 ? pick(rare, roll(3)) : pick(roll(4) < 0.42 ? favoured[this.climate] : local, roll(5));
+    const side = roll(6) < 0.5 ? -1 : 1;
+    const turnout = 1040 + Math.floor(roll(19) * 18) * 16;
+    const kind: Kind = this.corridor(j) ?? pick(crossings, roll(7));
+    const x = start.x + (big === 'airfield' ? -side * Math.round(roll(20) * 155) : Math.round(roll(20) * 310 - 155));
+    const offset = 1664 + Math.floor(roll(21) * 14) * 16;
+    const rise = (offset - 128 - (turnout + 40)) * 0.045;
+    const deck = y + Math.max(-rise, Math.min(rise, (north.y - y) * 0.4));
+    const skew = kind === 'aqueduct' ? (roll(44) - 0.5) * 0.82 : 0;
+    return { kind, x, z: start.z + offset, offset, y: deck, skew };
+  }
+
+  /** Centre line of the corridor from the crossing of district (i, j) to the one of (i + 1, j). */
+  private span(i: number, j: number) {
+    const a = this.crossing(i, j), b = this.crossing(i + 1, j);
+    const x0 = a.x + CORRIDOR_HOLD, x1 = b.x - CORRIDOR_HOLD;
+    const zAt = (x: number) => lerp(a.z, b.z, smoothstep(x0, x1, x));
+    // Follow the ground at a gentle grade, pinned to both crossings.
+    const n = Math.max(1, Math.round((x1 - x0) / CORRIDOR_KNOT)), gap = (x1 - x0) / n;
+    const knots: number[] = [];
+    for (let k = 0; k <= n; k++) {
+      const kx = x0 + gap * k, slack = CORRIDOR_GRADE * gap;
+      const low = Math.max(a.y - slack * k, b.y - slack * (n - k)), high = Math.min(a.y + slack * k, b.y + slack * (n - k));
+      knots.push(k === 0 ? a.y : k === n ? b.y : Math.max(low, Math.min(high, this.height(kx, zAt(kx)))));
+    }
+    for (let k = 1; k < n; k++) knots[k] = Math.max(knots[k - 1] - CORRIDOR_GRADE * gap, Math.min(knots[k - 1] + CORRIDOR_GRADE * gap, knots[k]));
+    for (let k = n - 1; k > 0; k--) knots[k] = Math.max(knots[k + 1] - CORRIDOR_GRADE * gap, Math.min(knots[k + 1] + CORRIDOR_GRADE * gap, knots[k]));
+    const yAt = (x: number) => {
+      if (x <= x0) return a.y;
+      if (x >= x1) return b.y;
+      const f = (x - x0) / gap, k = Math.min(n - 1, Math.floor(f));
+      return lerp(knots[k], knots[k + 1], smoothstep(0, 1, f - k));
+    };
+    return { a, b, zAt, yAt };
   }
 
   private node(i: number, j: number): Point {
@@ -142,13 +197,14 @@ export class Atlas {
     const shiftX = big === 'airfield' ? 0 : -side * Math.round(roll(17) * 155);
     const turnout = 1040 + Math.floor(roll(19) * 18) * 16;
     const junction = { x: x + shiftX, z: z + turnout, y };
-    const crossing = pick(crossings, roll(7));
-    const crossingX = x + (big === 'airfield' ? -side * Math.round(roll(20) * 155) : Math.round(roll(20) * 310 - 155));
-    const crossingZ = 1664 + Math.floor(roll(21) * 14) * 16;
-    const rise = (crossingZ - 128 - (turnout + 40)) * 0.045;
-    const deck = y + Math.max(-rise, Math.min(rise, (north.y - y) * 0.4));
-    const skew = crossing === 'rail' || crossing === 'pipe' || crossing === 'aqueduct' ? (roll(44) - 0.5) * 0.82 : 0;
-    site(crossing, crossingX, deck, z + crossingZ, 112, skew);
+    const cross = this.crossing(i, j);
+    const crossing = cross.kind, crossingX = cross.x, crossingZ = cross.offset, deck = cross.y;
+    site(crossing, crossingX, deck, cross.z, 112, cross.skew);
+    // The row's railway or pipeline: from the west neighbour's crossing to ours, then on to the east one.
+    const corridor = this.corridor(j);
+    const spans = corridor ? [this.span(i - 1, j), this.span(i, j)] : [];
+    const onLine = (p: { x: number; z: number }, gap: number) =>
+      spans.some(l => p.x > l.a.x - gap && p.x < l.b.x + gap && Math.abs(p.z - l.zAt(p.x)) < gap);
     if (width > 10) site('interchange', x, start.y, z, 165);
     const bend = 115 + roll(8) * 170;
     const dir = this.height(x + bend, z + 2280) < this.height(x - bend, z + 2280) ? 1 : -1;
@@ -194,7 +250,7 @@ export class Atlas {
       const setback = n === 7 ? extent + 257 : extent + 58 + roll(index + 1) ** 1.6 * (airstrip ? 205 : 365);
       const drift = (roll(index + 2) < 0.5 ? -1 : 1) * (65 + roll(index + 3) * Math.min(setback * 0.85, 285));
       const p = { x: junction.x + sign * setback, y, z: junction.z + drift };
-      if (n < 7 && (Math.abs(p.x - x) > 720 ||
+      if (n < 7 && (Math.abs(p.x - x) > 720 || onLine(p, extent + 40) ||
         sites.some(s => Math.hypot(p.x - s.x, p.z - s.z) < extent + s.radius + 32) ||
         segments.slice(mainStart).some(s => distanceSquared(p, s) < square(extent + width + 32)))) continue;
       const ground = this.height(p.x, p.z);
@@ -238,7 +294,8 @@ export class Atlas {
       prev = next;
     }
     // A longer optional drive in the interior, connected to the east-west road at its midpoint.
-    if (roll(22) < 0.38) {
+    // Not in a row with a railway or pipeline: the loop always cuts across the line, at another height.
+    if (!corridor && roll(22) < 0.38) {
       const centre = { x: lerp(x, east.x, 0.5), z: z + 1440 };
       const rx = 320 + roll(23) * 240, rz = 450 + roll(24) * 240;
       const base = Math.min(35, this.height(centre.x, centre.z));
@@ -266,6 +323,26 @@ export class Atlas {
       const inner = offset({ ...centre, y: base }, 0, (roll(61) - 0.5) * rx * (runway ? 0.12 : 0.52),
         (roll(62) - 0.5) * rz * (runway ? 0.08 : 0.56));
       site(hidden, inner.x, base, inner.z, runway ? 350 : 95, (roll(63) - 0.5) * (runway ? 0.24 : Math.PI * 2));
+    }
+    if (corridor) {
+      // Pieces short enough to follow the line's curves, each on a gravel bed the truck can follow.
+      const line = spans[1], rail = corridor === 'rail';
+      const from = line.a.x + (rail ? 105 : 90), to = line.b.x - (rail ? 105 : 90);
+      const count = Math.max(1, Math.round((to - from) / (rail ? 64 : 58)));
+      const others = sites.filter(o => !minor(o) && o.kind !== corridor);
+      const at = (px: number) => ({ x: px, z: line.zAt(px), y: line.yAt(px) });
+      for (let k = 0; k < count; k++) {
+        const p0 = at(from + (to - from) * k / count), p1 = at(from + (to - from) * (k + 1) / count);
+        const mid = { x: (p0.x + p1.x) / 2, z: (p0.z + p1.z) / 2, y: (p0.y + p1.y) / 2 };
+        if (others.some(o => Math.hypot(mid.x - o.x, mid.z - o.z) < o.radius + 40)) continue;
+        road(p0, p1, rail ? 2.6 : 3.4, true, 0.9);
+        const run = Math.hypot(p1.x - p0.x, p1.z - p0.z);
+        sites.push({
+          kind: rail ? 'track' : 'pipeline', ...mid, radius: 6, yaw: Math.atan2(p0.z - p1.z, p1.x - p0.x),
+          pitch: Math.atan2(p1.y - p0.y, run), length: Math.hypot(run, p1.y - p0.y),
+          seed: Math.floor(roll(1300 + k) * 1e7),
+        });
+      }
     }
     if (this.districts.size >= 36) this.districts.delete(this.districts.keys().next().value!);
     const result = { segments, sites };

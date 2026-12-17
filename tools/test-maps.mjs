@@ -87,6 +87,7 @@ try {
   const physics = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   for (const s of examples.values()) {
     const model = buildSite(s);
+    if (s.kind === 'track') { assert.equal(model.indices.length, 0); continue; } // rails stay smooth to drive over
     assert.ok(model.vertices.length && model.vertices.every(Number.isFinite), s.kind);
     assert.ok(model.indices.every(n => n * 3 < model.vertices.length));
     const collider = physics.createCollider(RAPIER.ColliderDesc.trimesh(model.vertices, model.indices, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES));

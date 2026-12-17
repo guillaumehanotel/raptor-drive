@@ -194,7 +194,8 @@ async function main(): Promise<void> {
       const at = new THREE.Vector3(contact.x, contact.y, contact.z);
       // The front wheels throw it outward: the flares keep it off the doors.
       const thrown = i < 2 ? velocity.clone().addScaledVector(toLeft, (i === 0 ? 1 : -1) * FRONT_SPRAY) : velocity;
-      spray.emit(at, thrown, amount * (i < 2 ? 0.5 : 1.6), 0.5 + amount, dust);
+      // Clean pavement throws nothing: only the sand drifted over it (asphalt < 1 there) still flies.
+      spray.emit(at, thrown, amount * (i < 2 ? 0.5 : 1.6) * (1 - 0.95 * surface.asphalt), 0.5 + amount, dust);
       if (vehicle.impact > 3 && surface.asphalt < 0.6) spray.emit(at, velocity.clone().setY(1 + vehicle.impact * 0.3), vehicle.impact * 4, 4, dust);
     }
     vehicle.impact = vehicle.bottomed = 0;
