@@ -3,6 +3,7 @@ import type { XboxPad } from './gamepad';
 import { clock } from './hud';
 import type { RadioPlayer } from './radio/player';
 import { VIEW_DISTANCES } from './terrain';
+import type { Resolution, ResolutionChoice } from './resolution';
 import type { Regions } from './regions';
 
 const SOFT = 0.45; // share of the radio volume while nothing happens
@@ -29,6 +30,7 @@ export class Menu {
     audio: GameAudio,
     view: { inside: boolean; toggle: () => void },
     distance: { value: number; set: (distance: number) => void },
+    resolution: Resolution,
     private readonly onLeave: () => void,
     private readonly onArrive: () => void,
   ) {
@@ -57,6 +59,10 @@ export class Menu {
     };
     drawRange();
     range.addEventListener('input', () => { distance.set(range.valueAsNumber); drawRange(); });
+    for (const radio of Array.from(document.querySelectorAll<HTMLInputElement>('input[name="resolution"]'))) {
+      radio.checked = radio.value === resolution.choice;
+      radio.addEventListener('change', () => { if (radio.checked) resolution.set(radio.value as ResolutionChoice); });
+    }
     for (const radio of Array.from(document.querySelectorAll<HTMLInputElement>('input[name="view"]'))) {
       radio.checked = (radio.value === 'inside') === view.inside;
       radio.addEventListener('change', () => { if ((radio.value === 'inside') !== view.inside) view.toggle(); });
@@ -149,7 +155,8 @@ export class Menu {
       if (step > 0) input.stepUp(); else input.stepDown(); // += would be rounded back on a coarse step
       input.dispatchEvent(new Event('input'));
     } else {
-      const other = document.querySelector<HTMLInputElement>(`input[name="${input.name}"]:not(:checked)`)!;
+      const group = Array.from(document.querySelectorAll<HTMLInputElement>(`input[name="${input.name}"]`));
+      const other = group[(group.indexOf(input) + step + group.length) % group.length];
       other.click();
       other.focus({ focusVisible: true } as FocusOptions);
     }

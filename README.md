@@ -45,6 +45,8 @@ demande de simuler l'eau sur toute une région, ce qui ne se découpe pas en mor
 - `src/tracks.ts` : traces de pneus sur 160 m, visuelles seulement. `src/spray.ts` : projections. `src/sky.ts` : ciel
   dont les couleurs dépendent du côté du soleil (palettes par hauteur du soleil : `MOODS` dans `daylight.ts`), nuages
   d'altitude, et brume de la même couleur que le ciel derrière elle (`linkSky` sur chaque matière du décor).
+  Le ciel est dessiné après le sol, sur le plan du fond : la carte graphique saute ses nuages, coûteux, partout où le
+  sol les cache.
   `src/glare.ts` : éblouissement du soleil bas, coupé par le relief et le camion.
 - Effet du sol sur la conduite : `sandDrag*`, `firmGroundDrag`, `sideGrip*`, `climbSlope` et `wallSlope` dans `TUNING`.
 
@@ -80,7 +82,7 @@ aux chocs, en glisse et sur le gravier (pas dans Firefox). L'aide affiche les bo
 - `src/menu.ts` et `src/menu-camera.ts` : menu d'accueil posé sur le vrai désert. La caméra tourne lentement autour du
   Raptor garé (angle de départ au hasard), puis « Jouer » démarre le moteur et l'emmène sans coupure jusqu'à la vue de
   conduite (par la portière en vue conducteur). Les commandes sont rendues à 2,1 s, la caméra arrive à 3 s.
-  « Paramètres » règle les volumes, la vue et la distance de vue (mémorisée).
+  « Paramètres » règle les volumes, la vue, la distance de vue et la résolution (mémorisées).
 - `src/regions.ts` : découpe le désert en régions nommées d'après leur terrain (erg, reg, sebkha, canyon…).
 - L'aide s'affiche au départ, se cache après 9 s de conduite et revient avec `H`.
 - Polices Barlow et Barlow Condensed (licence OFL), servies par le projet.
@@ -180,6 +182,17 @@ Tout le comportement du camion est dans l'objet `TUNING` de `src/vehicle.ts` (ma
   `engineForce` et `sandDrag*` ; `topSpeed` est seulement la vitesse où le moteur ne pousse plus. Le champ de vision
   s'élargit avec la vitesse (`FOV` dans `src/camera.ts`).
 - **Direction** : le braquage maximal est calculé pour demander toujours la même force en virage (`cornering`).
+
+## Performances
+
+Sur une puce graphique intégrée (Intel UHD 620, écran 1080p), le jeu est limité par le nombre de pixels à colorier,
+pas par les triangles. `src/resolution.ts` règle donc la part de pixels dessinés : en « Auto » (par défaut), elle
+descend par crans de 100 à 50 % tant qu'une image prend plus de 22 ms en moyenne, et remonte quand il reste de la marge
+(de plus en plus prudemment si le cran du dessus a déjà été trop lent). L'interface HTML reste nette.
+
+`?perf` dans l'adresse affiche les images par seconde, le temps réel de la carte graphique par image (extension
+`EXT_disjoint_timer_query_webgl2`, quand le navigateur la donne), la résolution en cours et le temps JS par poste
+(`src/perf.ts`) ; le même relevé est dans `window.__perf` pour les tests automatisés.
 
 ## Crédits
 

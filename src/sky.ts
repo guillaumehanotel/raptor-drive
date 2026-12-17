@@ -77,14 +77,15 @@ export function createSky(uniforms: typeof SKY = SKY): THREE.Mesh {
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
-      depthTest: false,
+      // Drawn after the ground, on the far plane: hidden pixels are skipped before the costly clouds.
+      depthTest: true,
       uniforms,
       vertexShader: `
         varying vec3 vDirection;
         void main() {
           vDirection = position;
           // Rotation only: the sky stays centered on whatever camera renders it.
-          gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
+          gl_Position = (projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0)).xyww;
         }`,
       fragmentShader: `
         ${HORIZON_GLSL}
@@ -163,7 +164,7 @@ export function createSky(uniforms: typeof SKY = SKY): THREE.Mesh {
     }),
   );
   sky.frustumCulled = false;
-  sky.renderOrder = -1;
+  sky.renderOrder = 1000; // after every other opaque thing
   return sky;
 }
 

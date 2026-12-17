@@ -256,3 +256,5 @@ body.arriving :is(#place, #compass, #title, #map, #playing, #left, #speedometer)
 @media (max-width: 1400px) { #actions { flex-wrap: wrap; row-gap: 4px; max-width: 420px; } }
 @media (max-width: 1100px) { #compass { width: 320px; height: auto; } #region { font-size: 26px; } }
 @media (max-height: 640px) { #menu #motto { margin: 16px 0 22px; } #help { padding: 10px 18px; } #help dl { gap: 2px; } }
+
+#perf { position: fixed; top: 8px; right: 8px; z-index: 100; margin: 0; padding: 6px 8px; background: rgb(0 0 0 / 0.6); color: #fff; font: 12px/1.35 ui-monospace, monospace; pointer-events: none; }
