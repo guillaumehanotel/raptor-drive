@@ -1,4 +1,5 @@
-// Drives the truck through the real game physics, without drawing, and reports how it behaves.
+// Drives the truck through the real game physics, without drawing, and reports how it behaves:
+// jumps and rollovers in both handlings, then the top speeds of the boost and what a somersault earns.
 // Needs Chromium: npx playwright install chromium
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
@@ -97,9 +98,76 @@ try {
         return [name, run(time, keys)];
       }));
     }
-    return report;
+    // Boost: top speeds, a boosted jump, and the stronger boost a landed somersault gives.
+    vehicle.setHandling?.('free');
+    const { TUNING } = await import('/src/vehicle.ts');
+    const kmh = () => Math.round(vehicle.speed * 3.6);
+    const load = async () => {
+      const done = terrain.ready(250);
+      const timer = setInterval(() => { const t = vehicle.chassis.translation(); terrain.follow(t.x, t.z); }, 4);
+      await done;
+      clearInterval(timer);
+    };
+    /** Drives for `time` s while the desert loads ahead, as the game loop does. */
+    const drive = async (time, keys) => {
+      let [sunk, lowestUp, waited, n, fastest, crashed] = [0, 1, 0, 0, 0, null];
+      for (let t = 0; t < time; t += DT, n++) {
+        if (n % 15 === 0) {
+          const before = performance.now();
+          await load();
+          waited += performance.now() - before;
+        }
+        step(keys(t));
+        const p = vehicle.chassis.translation();
+        fastest = Math.max(fastest, kmh());
+        if (crashed === null && up() < 0.5) crashed = `${t.toFixed(1)} s, ${(Math.hypot(p.x, p.z) / 1000).toFixed(2)} km`;
+        sunk = Math.max(sunk, terrain.height(p.x, p.z) - p.y);
+        lowestUp = Math.min(lowestUp, up());
+      }
+      const p = vehicle.chassis.translation();
+      return { fastestKmh: fastest, crashed, kmh: kmh(), km: +(Math.hypot(p.x, p.z) / 1000).toFixed(2), deepestUnderGround: +sunk.toFixed(2), lowestUp: +lowestUp.toFixed(2), loadingShare: +(waited / 1000 / time).toFixed(2) };
+    };
+    /** Back to the start, with its ground loaded before the truck is dropped on it. */
+    const home = async (start) => {
+      vehicle.chassis.setTranslation({ x: 0, y: terrain.height(0, 0) + 3, z: 0 }, true);
+      vehicle.chassis.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      await load();
+      place(start);
+    };
+    const boost = {};
+    await home({ speed: 60 });
+    vehicle.megaLeft = 0;
+    boost['boost held 30 s'] = await drive(30, () => ({ boost: true }));
+    await home({ speed: 60 });
+    boost['mega boost held 20 s'] = await drive(20, () => { vehicle.megaLeft = 15; return { boost: true }; });
+    await home({});
+    const figures = {};
+    const jump = (name, start, time, keys) => {
+      place(start);
+      vehicle.megaLeft = 0;
+      const from = vehicle.chassis.translation().z;
+      let landedAt = null;
+      let counted = 0;
+      const result = run(time, (t) => {
+        if (Math.abs(vehicle.flipped) > Math.abs(counted)) counted = vehicle.flipped;
+        if (landedAt === null && t > 0.3 && vehicle.wheelContacts.some(Boolean)) landedAt = vehicle.chassis.translation().z - from;
+        return keys(t);
+      });
+      figures[name] = { pitch: result.pitch, finalUp: result.finalUp, flight: landedAt === null ? 'never' : `${Math.round(landedAt)} m`, megaLeft: +vehicle.megaLeft.toFixed(1), counted: Math.round(counted * 57.3) };
+    };
+    const HIGH = { height: 1, speed: 30, climb: 20 };
+    const HIGHER = { ...HIGH, climb: 28 }; // about 4 s in the air: a whole somersault takes 3.6 s
+    jump('jump, no boost', HIGH, 6, () => ({}));
+    jump('jump, boost held', HIGH, 6, () => ({ boost: true }));
+    jump('backflip, reverse held 3.6 s', HIGHER, 8, (t) => ({ reverse: t > 0.1 && t < 3.7 ? 1 : 0 }));
+    jump('backflip let go too early, reverse held 2.6 s', HIGHER, 8, (t) => ({ reverse: t > 0.1 && t < 2.7 ? 1 : 0 }));
+    jump('frontflip, throttle pressed 3.6 s in the air', HIGHER, 8, (t) => ({ throttle: t > 0.1 && t < 3.7 ? 1 : 0 }));
+    jump('half backflip, reverse held 1.4 s', { ...HIGH, climb: 11 }, 8, (t) => ({ reverse: t > 0.1 && t < 1.5 ? 1 : 0 }));
+    jump('barrel roll, left held 3 s', HIGHER, 8, (t) => ({ steer: t > 0.1 && t < 3.1 ? 1 : 0 }));
+    return { ...report, boost, figures, megaBoostTime: TUNING.megaBoostTime };
   }, JSON.parse(process.env.FREE || '{}')); // FREE='{"centerOfMass":0.5}' tries other values
-  for (const [handling, scenes] of Object.entries(report)) {
+  const { megaBoostTime, ...tables } = report;
+  for (const [handling, scenes] of Object.entries(tables)) {
     console.log(`\n${handling}`);
     console.table(scenes);
   }

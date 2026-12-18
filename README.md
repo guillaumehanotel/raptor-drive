@@ -232,15 +232,21 @@ Tout le comportement du camion est dans l'objet `TUNING` de `src/vehicle.ts` (ma
   `engineForce` et `sandDrag*` ; `topSpeed` est seulement la vitesse où le moteur ne pousse plus. Le champ de vision
   s'élargit avec la vitesse (`FOV` dans `src/camera.ts`).
 - **Boost** : illimité, tant que la touche est tenue ; environ 295 km/h. Il pousse tout le pick-up dans le sens de sa trajectoire
-  (`boostPush`), sans dépendre de l'adhérence, avec un coup au départ (`boostKick*`). Il ne pousse ni en l'air, ni contre une
-  falaise, ni pendant un freinage. Effets : `src/flames.ts` (flammes), `src/speed-blur.ts` (flou des bords, vue extérieure
+  (`boostPush`), sans dépendre de l'adhérence, avec un coup au départ (`boostKick*`). Il ne pousse ni contre une
+  falaise, ni pendant un freinage. En l'air il pousse aussi, à plat dans le sens de la trajectoire : le saut va plus loin
+  (148 m au lieu de 80 sur le saut du test), sans monter ni piquer. Effets : `src/flames.ts` (flammes), `src/speed-blur.ts` (flou des bords, vue extérieure
   seulement, réglable dans les paramètres), `BOOST` dans `src/camera.ts`, `BOOST_LEVEL` dans `src/audio/synth.ts`.
 - **Direction** : le braquage maximal est calculé pour demander toujours la même force en virage (`cornering`).
 
 ### Physique « Libre »
 
-Deux physiques au choix dans « Paramètres ». **Default** est celle décrite ci-dessus. **Libre** partage la même conduite au sol
-et change le reste ; ses réglages sont dans `FREE` de `src/handling.ts`.
+Deux physiques au choix dans « Paramètres ». **Libre** est celle de départ (tant que « Default » n'a pas été choisie). Elle
+partage la conduite au sol de **Default**, décrite ci-dessus, et change le reste ; ses réglages sont dans `FREE` de
+`src/handling.ts`.
+
+- **Méga boost** : un salto complet (avant ou arrière, à 30° près) posé sur les roues donne 15 s pendant lesquelles le boost
+  pousse plus fort et jusqu'à 500 km/h (`megaBoost*` dans `TUNING`). Le temps restant s'affiche avec les figures. Retomber sur
+  le toit ou le flanc ne donne rien, un tonneau non plus. Le tour complet demande environ 3,6 s en l'air.
 
 - **Figures en l'air** : S salto arrière, Z salto avant, Q/D tonneau, Espace + Q/D vrille à plat. Une pression courte incline
   un peu (`spinUpTap`), maintenir fait tourner de plus en plus vite, le tour complet demande un très grand saut (`spinUpHeld`, `spinUpTime`, `flipRate`, `rollRate`). L'accélérateur

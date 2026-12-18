@@ -43,6 +43,10 @@ export const TUNING = {
   boostPush: 17,              // m/s², whatever the grip of the tires
   boostKick: 9,               // m/s² more when it starts...
   boostKickTime: 0.9,         // ...fading over this many s
+  megaBoostSpeed: 146,        // m/s, same after a somersault: drag settles the truck around 500 km/h
+  megaBoostPush: 40,          // m/s²
+  megaBoostTime: 15,          // s a landed somersault gives
+  megaBoostLevel: 1.6,        // how much stronger the effects get (flames, blur, camera)
 
   maxSteer: 0.6,              // rad, at low speed
   cornering: 15,              // m/s², lateral acceleration asked at full lock (sets the lock at speed)
@@ -189,11 +193,14 @@ export class Vehicle {
   private steer = 0;       // rad, front wheels
   private steerShare = 0;  // -1..1, eased keyboard steering
   private driftSide = 0;   // 1 = sliding through a left turn, -1 = right, 0 = not drifting
-  /** The boost is held and nothing prevents it. Also true in the air, where it does not push. */
+  /** The boost is held and nothing prevents it. */
   boosting = false;
   /** Same, eased: 0..1, for the effects. */
   boostLevel = 0;
   private boostTime = 0;   // s since the boost started, runs back once released
+  /** s left of the stronger boost earned by landing a somersault. */
+  megaLeft = 0;
+  private flipped = 0;     // rad of somersault since the takeoff, forward and backward cancel out
   private slide = 0;       // 0 = full grip, 1 = fully sliding
   private slip = 0;        // rad, nose angle relative to the direction of travel (positive = nose to the left)
   private travelHeading = 0;
@@ -362,7 +369,10 @@ export class Vehicle {
         const [fl, fr, rl, rr] = this.wheelContacts.map(Number);
         const touching = fl + fr + rl + rr;
         this.lean.land(this.impact, (fl + fr - rl - rr) / touching, (fl + rl - fr - rr) / touching);
+        // The last degrees of a turn are often finished by the ground.
+        if (Math.abs(this.flipped) > 2 * Math.PI - 0.5) this.megaLeft = TUNING.megaBoostTime;
       }
+      this.flipped = 0;
       this.airTime = 0;
       this.held = 0;
       this.armed.throttle = this.armed.reverse = this.armed.steer = false;
@@ -385,13 +395,16 @@ export class Vehicle {
 
     this.boosting = input.boost && !input.reverse && !(input.handbrake && !this.drifting) && !this.righting && !this.tippedTime;
     this.boostTime = THREE.MathUtils.clamp(this.boostTime + (this.boosting ? dt : -2 * dt), 0, TUNING.boostKickTime);
-    this.boostLevel += (Number(this.boosting) - this.boostLevel) * (1 - Math.exp(-(this.boosting ? 14 : 6) * dt));
+    this.megaLeft = Math.max(0, this.megaLeft - dt);
+    const level = this.boosting ? (this.megaLeft > 0 ? TUNING.megaBoostLevel : 1) : 0;
+    this.boostLevel += (level - this.boostLevel) * (1 - Math.exp(-(this.boosting ? 14 : 6) * dt));
     // On the ground the boost is also a floored throttle. In the air that key tilts the truck: leave it alone.
     const driven = this.boosting ? { ...input, throttle: 1 } : input;
 
     this.updateDrift(driven, turn, forward, grounded, dt);
     const free = this.handling === 'free';
     if (free) this.recover(dt);
+    if (this.righting || this.tippedTime) this.flipped = 0; // a crash is not a figure
     if (this.righting) this.driftSide = 0;
     else if (this.airborne) {
       if (free) this.tumble(input, turn, dt);
@@ -401,7 +414,7 @@ export class Vehicle {
     this.updateSteering(turn, planar, dt);
     if (grounded && !this.drifting && !this.righting && forward > 2) this.assistCorner(planar, dt);
     this.drive(driven, forward, planar, dt);
-    if (grounded && this.boosting) this.boost(forward, dt);
+    if (this.boosting && (grounded || this.airborne)) this.boost(forward, grounded, dt);
     if (grounded) {
       this.catchLanding();
       this.dragInSand(dt);
@@ -434,16 +447,26 @@ export class Vehicle {
   }
 
   /** Pushes the whole truck rather than the wheels, along its path: a boosted slide keeps its line. */
-  private boost(forward: number, dt: number): void {
+  private boost(forward: number, grounded: boolean, dt: number): void {
     const v = this.chassis.linvel();
-    const speed = Math.hypot(v.x, v.y, v.z);
-    const nose = new THREE.Vector3(0, 0, 1).applyQuaternion(this.rotation());
-    const along = forward > 4 ? new THREE.Vector3(v.x, v.y, v.z).divideScalar(speed) : nose;
-    // No more than the wheels, it does not climb cliffs.
-    const hold = THREE.MathUtils.smoothstep(this.groundNormal().y, TUNING.wallSlope, TUNING.climbSlope);
-    const fade = Math.max(0, 1 - (Math.max(forward, 0) / TUNING.boostSpeed) ** 4);
+    const mega = this.megaLeft > 0;
+    let along: THREE.Vector3;
+    let pace = forward;
+    let hold = 1;
+    if (grounded) {
+      const nose = new THREE.Vector3(0, 0, 1).applyQuaternion(this.rotation());
+      along = forward > 4 ? new THREE.Vector3(v.x, v.y, v.z).normalize() : nose;
+      // No more than the wheels, it does not climb cliffs.
+      hold = THREE.MathUtils.smoothstep(this.groundNormal().y, TUNING.wallSlope, TUNING.climbSlope);
+    } else {
+      // In the air the nose may point anywhere: push flat along the path, farther but neither up nor down.
+      pace = Math.hypot(v.x, v.z);
+      const { heading } = this.motion();
+      along = pace > 4 ? new THREE.Vector3(v.x, 0, v.z).divideScalar(pace) : new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading));
+    }
+    const fade = Math.max(0, 1 - (Math.max(pace, 0) / (mega ? TUNING.megaBoostSpeed : TUNING.boostSpeed)) ** 4);
     const kick = TUNING.boostKick * (1 - this.boostTime / TUNING.boostKickTime);
-    along.multiplyScalar((TUNING.boostPush + kick) * hold * fade * dt);
+    along.multiplyScalar(((mega ? TUNING.megaBoostPush : TUNING.boostPush) + kick) * hold * fade * dt);
     this.chassis.setLinvel({ x: v.x + along.x, y: v.y + along.y, z: v.z + along.z }, true);
   }
 
@@ -558,6 +581,7 @@ export class Vehicle {
     const push = THREE.MathUtils.lerp(FREE.spinUpTap, FREE.spinUpHeld, Math.min(1, this.held / FREE.spinUpTime)) * dt;
     const chase = (now: number, wanted: number) =>
       wanted ? now + THREE.MathUtils.clamp(wanted - now, -push, push) : now * (1 - FREE.spinDown * dt);
+    this.flipped += spin.x * dt;
     spin.x = chase(spin.x, flip * FREE.flipRate);
     spin.y = chase(spin.y, input.handbrake ? sideways * FREE.spinRate : 0);
     spin.z = chase(spin.z, input.handbrake ? 0 : -sideways * FREE.rollRate);

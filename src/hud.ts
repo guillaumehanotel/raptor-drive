@@ -28,6 +28,7 @@ export interface HudState extends OffroadState {
   drifting: boolean;
   slip: number; // rad, nose on the left of the path when positive
   driving: boolean; // a pedal is pressed
+  mega: number; // s left of the stronger boost
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!;
@@ -186,5 +187,8 @@ export class Hud {
     if (s.drifting) $('drift-needle').setAttribute('transform', `rotate(${((-s.slip * 180) / Math.PI).toFixed(1)})`);
     if (sliding) setText($('drift-value'), s.drifting ? degrees(drift.angle) : `${decimal(drift.time)} s`);
     $('drift').classList.toggle('done', !s.drifting);
+
+    $('mega').hidden = s.mega <= 0;
+    if (s.mega > 0) setText($('mega-value'), `${Math.ceil(s.mega)} s`);
   }
 }

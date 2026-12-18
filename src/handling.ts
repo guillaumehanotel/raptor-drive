@@ -5,7 +5,7 @@ export type Handling = 'default' | 'free';
 
 const STORAGE_KEY = 'raptor-drive:handling';
 
-export const storedHandling = (): Handling => (localStorage.getItem(STORAGE_KEY) === 'free' ? 'free' : 'default');
+export const storedHandling = (): Handling => (localStorage.getItem(STORAGE_KEY) === 'default' ? 'default' : 'free');
 export const storeHandling = (handling: Handling): void => localStorage.setItem(STORAGE_KEY, handling);
 
 /** Everything specific to the free handling. The rest is shared: see TUNING in vehicle.ts. */

@@ -332,6 +332,7 @@ async function main(): Promise<void> {
       drifting: vehicle.drifting, slip: vehicle.slipAngle, airborne: vehicle.airborne,
       steer: vehicle.steering, contacts: vehicle.wheelContacts,
       driving: vehicle.boosting || input.throttle > 0 || input.reverse > 0,
+      mega: vehicle.megaLeft,
     }, dt));
     if (seated && render.mirrors) perf.pass('mirrors', () => mirrors.update(renderer, scene, camera, true, (eye, height) => {
       if (eye !== camera) prepareView(eye);
