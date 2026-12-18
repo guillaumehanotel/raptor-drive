@@ -6,6 +6,7 @@ const DEFAULT_PAN = new THREE.Vector3(0, 1.5, 1);
 const ORBIT_SPEED = 0.006; // rad per pixel
 const FOLLOW_RATE = 5; // 1/s, how fast the view catches up with the truck heading
 const FOV = { still: 60, fast: 80, speed: 60 }; // degrees, widest at that speed (m/s)
+const BOOST = { fov: 12, seatFov: 6, back: 1.5, shake: 0.0022 }; // degrees, degrees, m, rad
 const GLANCE = { yaw: 2.4, pitch: 0.6 }; // rad at full stick
 /** The driver: eye in the axes of the truck, and a head that turns by itself toward where a slide goes. */
 // A little higher and further forward than a real driver, as racing games do: the desert comes first, the cabin frames it.
@@ -31,6 +32,7 @@ export class FollowCamera {
   private glance = { x: 0, y: 0 };
   private head = { yaw: 0, pitch: 0 };
   private drift = 0;
+  private time = 0;
   /** Seen by the driver. */
   inside = localStorage.getItem(STORAGE_KEY) === '1';
 
@@ -88,9 +90,9 @@ export class FollowCamera {
   }
 
   /** From the driver's seat: the view is bolted to the cabin, so every lean and landing is felt. */
-  ride(cabin: THREE.Object3D, head: Head, towardTravel: number, speed: number, dt: number): void {
+  ride(cabin: THREE.Object3D, head: Head, towardTravel: number, speed: number, boost: number, dt: number): void {
     const rush = THREE.MathUtils.smoothstep(Math.abs(speed), 12, FOV.speed);
-    this.lens(SEAT.fov + (SEAT.fast - SEAT.fov) * rush, NEAR.inside, 1);
+    this.lens(SEAT.fov + (SEAT.fast - SEAT.fov) * rush + BOOST.seatFov * boost, NEAR.inside, 1);
     this.drift += (towardTravel - this.drift) * (1 - Math.exp(-4 * dt));
     const yaw = THREE.MathUtils.clamp(this.head.yaw - this.glance.x * GLANCE.yaw + this.drift, -SEAT.maxYaw, SEAT.maxYaw);
     const pitch = THREE.MathUtils.clamp(SEAT.pitch + this.head.pitch + head.nod - this.glance.y * GLANCE.pitch, -1.1, 0.9);
@@ -113,10 +115,10 @@ export class FollowCamera {
   }
 
   /** The target is locked to the truck; only the heading is eased, so the truck never shakes on screen. */
-  update(target: THREE.Object3D, heading: number, speed: number, dt: number): void {
+  update(target: THREE.Object3D, heading: number, speed: number, boost: number, dt: number): void {
     // A wider view makes the ground rush by: without it 200 km/h looks like 100.
     const rush = THREE.MathUtils.smoothstep(Math.abs(speed), 12, FOV.speed);
-    this.lens(FOV.still + (FOV.fast - FOV.still) * rush, NEAR.outside, this.heading === null ? 1 : 1 - Math.exp(-3 * dt));
+    this.lens(FOV.still + (FOV.fast - FOV.still) * rush + BOOST.fov * boost, NEAR.outside, this.heading === null ? 1 : 1 - Math.exp(-3 * dt));
     if (this.heading === null) this.heading = heading;
     const delta = Math.atan2(Math.sin(heading - this.heading), Math.cos(heading - this.heading));
     this.heading += delta * (1 - Math.exp(-FOLLOW_RATE * dt));
@@ -124,14 +126,21 @@ export class FollowCamera {
     const look = this.look.copy(this.pan).applyAxisAngle(UP, this.heading).add(target.position);
     const angle = this.heading + this.yaw - this.glance.x * GLANCE.yaw;
     const pitch = THREE.MathUtils.clamp(this.pitch + this.glance.y * GLANCE.pitch, -0.1, 1.54);
-    const flat = Math.cos(pitch) * this.distance;
+    const distance = this.distance + BOOST.back * boost; // left behind for a moment, the chosen distance is kept
+    const flat = Math.cos(pitch) * distance;
     const [x, z] = [look.x + Math.sin(angle) * flat, look.z + Math.cos(angle) * flat];
-    const wanted = look.y + Math.sin(pitch) * this.distance;
+    const wanted = look.y + Math.sin(pitch) * distance;
     // Rise above the dunes; ease the correction so the view does not jolt over a crest.
     const lift = Math.max(0, this.groundHeight(x, z) + 1 - wanted);
     this.lift += (lift - this.lift) * (1 - Math.exp(-8 * dt));
     this.camera.position.set(x, Math.max(wanted + this.lift, this.groundHeight(x, z) + 0.35), z);
     this.camera.lookAt(look);
+    this.time += dt;
+    if (boost > 0.01 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const shake = BOOST.shake * boost * (0.4 + 0.6 * rush);
+      this.camera.rotateX(shake * (Math.sin(this.time * 73) + 0.6 * Math.sin(this.time * 47 + 1)));
+      this.camera.rotateZ(shake * Math.sin(this.time * 59 + 2));
+    }
   }
 
   private orbitBy(dx: number, dy: number): void {

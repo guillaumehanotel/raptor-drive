@@ -34,6 +34,7 @@ export class Menu {
     view: { inside: boolean; toggle: () => void },
     distance: { value: number; set: (distance: number) => void },
     resolution: Resolution,
+    blur: { enabled: boolean; set: (enabled: boolean) => void },
     handling: { value: Handling; set: (handling: Handling) => void },
     private readonly onLeave: () => void,
     private readonly onArrive: () => void,
@@ -67,6 +68,10 @@ export class Menu {
     for (const radio of Array.from(document.querySelectorAll<HTMLInputElement>('input[name="resolution"]'))) {
       radio.checked = radio.value === resolution.choice;
       radio.addEventListener('change', () => { if (radio.checked) resolution.set(radio.value as ResolutionChoice); });
+    }
+    for (const radio of Array.from(document.querySelectorAll<HTMLInputElement>('input[name="speed-blur"]'))) {
+      radio.checked = (radio.value === 'on') === blur.enabled;
+      radio.addEventListener('change', () => { if (radio.checked) blur.set(radio.value === 'on'); });
     }
     for (const radio of Array.from(document.querySelectorAll<HTMLInputElement>('input[name="handling"]'))) {
       radio.checked = radio.value === handling.value;

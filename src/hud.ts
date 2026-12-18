@@ -1,4 +1,5 @@
 import { bearing, Compass, formatDistance, type Mark } from './compass';
+import { Help } from './help';
 import { Minimap } from './minimap';
 import { Offroad, type OffroadState } from './offroad';
 import { Regions } from './regions';
@@ -6,7 +7,6 @@ import { Speedometer } from './speedometer';
 import type { Terrain } from './terrain';
 
 const SIGHT_RANGE = 700; // m, landmarks worth a mark on the compass
-const HELP_TIME = 9; // s after pulling away
 const TITLE_TIME = 3.2; // s
 const TITLE_GAP = 150; // s between two big titles, regions go by fast
 const ACTIONS_TIME = 6; // s without touching the mouse or the keyboard shortcuts
@@ -45,6 +45,7 @@ const decimal = (n: number) => n.toFixed(1).replace('.', ',');
 const degrees = (rad: number) => `${Math.round((rad * 180) / Math.PI) || 0}°`.replace('-', '−');
 
 export class Hud {
+  readonly help = new Help();
   private readonly compass = new Compass($<HTMLCanvasElement>('compass'));
   private readonly minimap: Minimap;
   private readonly regions: Regions;
@@ -55,8 +56,6 @@ export class Hud {
   private region = '';
   private titleLeft = 0;
   private sinceTitle = Infinity;
-  private helpLeft = Infinity;
-  private helpSeen = false;
   private still = 0;
   private stuck = 0;
   private air = { time: 0, left: 0 };
@@ -65,7 +64,7 @@ export class Hud {
   constructor(private readonly terrain: Terrain) {
     this.minimap = new Minimap($<HTMLCanvasElement>('minimap'), $('scale'), terrain);
     this.regions = new Regions(terrain);
-    $('help-button').addEventListener('click', () => this.toggleHelp());
+    $('help-button').addEventListener('click', () => this.help.toggle());
     window.addEventListener('pointermove', () => { this.quiet = 0; });
     window.addEventListener('keydown', (e) => { if (e.code === 'Tab') this.quiet = 0; });
   }
@@ -77,30 +76,13 @@ export class Hud {
     this.sinceTitle = Infinity;
   }
 
-  toggleHelp(): void {
-    const help = $('help');
-    help.hidden = !help.hidden;
-    this.helpLeft = Infinity; // opened by hand: it stays until closed by hand
-    this.helpSeen = true;
-  }
-
   update(s: HudState, dt: number): void {
     this.speedometer.update(s.speed, s.rpm, s.gear);
     this.offroad.update(s, dt);
     this.navigation(s, dt);
     this.tricks(s, dt);
 
-    if (s.driving && this.helpLeft === Infinity && !this.helpSeen) {
-      this.helpSeen = true;
-      this.helpLeft = HELP_TIME;
-    }
-    this.helpLeft -= dt;
-    if (this.helpLeft <= 0) {
-      $('help').hidden = true;
-      this.helpLeft = Infinity;
-    }
-
-    this.quiet = $('help').hidden ? this.quiet + dt : 0;
+    this.quiet = this.help.full ? 0 : this.quiet + dt;
     $('actions').hidden = this.quiet > ACTIONS_TIME;
 
     const stopped = Math.abs(s.speed) < 0.5;

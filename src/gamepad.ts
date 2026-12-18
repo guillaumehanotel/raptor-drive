@@ -1,7 +1,9 @@
 import type { Command } from './input';
 
 // Button numbers of the "standard" layout, which browsers give to every Xbox controller.
-const BUTTON = { A: 0, B: 1, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, RIGHT_STICK: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+const BUTTON = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, RIGHT_STICK: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+const PAD_KEYS = { A: BUTTON.A, B: BUTTON.B, X: BUTTON.X, Y: BUTTON.Y, LB: BUTTON.LB, RB: BUTTON.RB, LT: BUTTON.LT, RT: BUTTON.RT,
+  RightStickClick: BUTTON.RIGHT_STICK, Up: BUTTON.UP, Down: BUTTON.DOWN };
 const COMMANDS: [number, Command][] = [
   [BUTTON.Y, 'reset'],
   [BUTTON.RIGHT_STICK, 'recenter'],
@@ -22,11 +24,14 @@ export class XboxPad {
   brake = 0;
   steer = 0; // positive = right
   handbrake = false;
+  boost = false;
   radio = false; // held
   look = { x: 0, y: 0 }; // right stick, y positive = pulled down
   zoom = 0; // 1 = closer, -1 = farther
   /** One step per press, for the title screen. */
   menu = { move: 0, change: 0, confirm: false, back: false };
+  /** What is pressed or tilted, by name, for the help. */
+  readonly held = new Set<string>();
   private leaned = { x: 0, y: 0 };
   /** Something is pressed or tilted right now. */
   active = false;
@@ -49,12 +54,17 @@ export class XboxPad {
     this.throttle = rescale(value(BUTTON.RT), TRIGGER_DEADZONE);
     this.brake = rescale(value(BUTTON.LT), TRIGGER_DEADZONE);
     this.handbrake = value(BUTTON.A) > 0.5 || value(BUTTON.RB) > 0.5;
+    this.boost = value(BUTTON.X) > 0.5;
     this.radio = value(BUTTON.LB) > 0.5;
     this.look = { x: axis(2), y: axis(3) };
     this.zoom = value(BUTTON.UP) - value(BUTTON.DOWN);
 
     const down = new Set<number>();
     this.pad?.buttons.forEach((b, i) => { if (b.value > 0.5) down.add(i); });
+    this.held.clear();
+    for (const [name, button] of Object.entries(PAD_KEYS)) if (value(button) > 0.1) this.held.add(name);
+    if (Math.abs(stick) > 0.1) this.held.add('LeftStick');
+    if (Math.hypot(this.look.x, this.look.y) > 0.1) this.held.add('RightStick');
     this.active = down.size > 0 || this.throttle > 0 || this.brake > 0 || Math.abs(stick) > 0.1 || Math.hypot(this.look.x, this.look.y) > 0.1;
     const pressed = COMMANDS.filter(([button]) => down.has(button) && !this.before.has(button)).map(([, command]) => command);
     const fresh = (button: number) => Number(down.has(button) && !this.before.has(button));

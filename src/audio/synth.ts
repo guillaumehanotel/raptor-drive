@@ -5,6 +5,7 @@ import { clamp, Filter, lerp, Noise } from './math';
 // Against the wind and the blows.
 const ENGINE_LEVEL = 0.6;
 const GROUND_LEVEL = 0.45; // tires rolling and sliding
+const BOOST_LEVEL = 0.9;
 
 /** Everything the sound needs to know, sent once per frame by the game. */
 export interface Telemetry {
@@ -24,6 +25,7 @@ export interface Telemetry {
   suspension: number; // m/s, how fast the dampers move
   brake: number; // 0..1, on wheels that still turn
   scrape: number; // 0..1, bodywork rubbing
+  boost: number; // 0..1
   front: number; // 0 = heard from behind, 1 = from the front
   distance: number; // m from the listener
 }
@@ -37,11 +39,11 @@ export interface Hit {
 
 const SILENT: Telemetry = {
   rpm: IDLE_RPM, running: 0, cranking: 0, load: 0, gear: 1, shifting: false, speed: 0, contact: 1, slide: 0, sand: 1, gravel: 0, firm: 0, wet: 0,
-  suspension: 0, brake: 0, scrape: 0, front: 0, distance: 9,
+  suspension: 0, brake: 0, scrape: 0, boost: 0, front: 0, distance: 9,
 };
 
-/** Heard after a landing, on top of the blow itself. */
-type Layer = 'weight' | 'rattle' | 'shower';
+/** Heard after a landing, on top of the blow itself, and the boost catching fire. */
+type Layer = 'weight' | 'rattle' | 'shower' | 'ignite';
 
 // Struck objects ring at a few frequencies: [Hz, share, seconds to fade].
 const MODES: Record<HitKind | Layer, [number, number, number][]> = {
@@ -53,6 +55,7 @@ const MODES: Record<HitKind | Layer, [number, number, number][]> = {
   weight: [[41, 1.1, 0.16], [67, 0.9, 0.13], [118, 0.75, 0.09], [196, 0.4, 0.06]], // the last two are for small speakers
   rattle: [[268, 0.3, 0.05], [731, 0.3, 0.035], [1490, 0.26, 0.028], [2630, 0.16, 0.02]],
   shower: [],
+  ignite: [[46, 0.8, 0.16], [83, 0.5, 0.1]],
 };
 const THUMP: Record<HitKind | Layer, [number, number, number]> = { // noise: low-pass Hz, level, fade in s
   landing: [1450, 0.85, 0.085],
@@ -63,6 +66,7 @@ const THUMP: Record<HitKind | Layer, [number, number, number]> = { // noise: low
   weight: [300, 1.1, 0.12],
   rattle: [3400, 0.3, 0.03],
   shower: [3000, 0.3, 0.32],
+  ignite: [1300, 1, 0.2],
 };
 
 interface Voice {
@@ -88,6 +92,7 @@ export class VehicleSynth {
   private readonly plough: Filter[];
   private readonly wind: Filter[];
   private readonly stone: Filter[];
+  private readonly jet: Filter[];
   private readonly damper: Filter;
   private readonly starter: Filter;
   private starterTurn = 0;
@@ -111,6 +116,7 @@ export class VehicleSynth {
     this.plough = pair(420, 0.9);
     this.wind = pair(400, 0.6);
     this.stone = pair(2600, 4);
+    this.jet = pair(260, 0.8);
     this.damper = new Filter(rate, 240, 0.8);
     this.starter = new Filter(rate, 900, 1.6);
     this.pads = new Filter(rate, 2100, 3);
@@ -119,6 +125,7 @@ export class VehicleSynth {
   }
 
   set(t: Telemetry): void {
+    if (t.boost > 0.2 && this.target.boost <= 0.2) this.strike('ignite', 0.75, 0, 0);
     this.target = t;
   }
 
@@ -186,6 +193,7 @@ export class VehicleSynth {
       now.suspension += (t.suspension - now.suspension) * ease;
       now.brake += (t.brake - now.brake) * ease;
       now.scrape += (t.scrape - now.scrape) * ease;
+      now.boost += (t.boost - now.boost) * ease;
       now.front += (t.front - now.front) * ease;
       now.distance += (t.distance - now.distance) * ease;
 
@@ -205,6 +213,7 @@ export class VehicleSynth {
         const squeal = 670 + 410 * now.slide + 160 * pace + 560 * this.churn;
         for (const f of this.plough) f.set(lerp(scrape, squeal, now.firm), 0.95 + 12 * now.firm * now.slide);
         for (const f of this.wind) f.set(240 + 520 * pace * (1 + 2 * this.gust), 0.6);
+        for (const f of this.jet) f.set(210 + 190 * now.boost + 90 * pace + 260 * this.churn, 0.8);
         this.damper.set(150 + 260 * Math.min(now.suspension, 2), 0.8);
       }
 
@@ -267,14 +276,16 @@ export class VehicleSynth {
         this.hiss[c].run(noise.next());
         this.plough[c].run(noise.next());
         this.wind[c].run(noise.next());
+        this.jet[c].run(noise.next());
         const ground = this.roll[c].low * rolling * (0.5 + 0.25 * now.gravel)
           + this.hiss[c].band * (rolling * (0.24 * now.wet + 0.09 * now.sand + 0.13 * now.gravel + 0.04 * now.firm)
             + spray * (0.35 * now.wet + 0.17 * now.sand + 0.13 * now.gravel + 0.08 * now.firm))
           + this.plough[c].band * spray * (0.67 * now.sand + 0.41 * now.gravel + 1.15 * now.firm)
           + this.stone[c].band * 0.86;
+        const burn = (this.jet[c].low * 0.8 + this.jet[c].band * 0.35) * now.boost * BOOST_LEVEL * lerp(1, 0.7, now.front);
         const air = this.wind[c].low * (0.024 + 0.26 * pace * pace * (1 + 2.5 * this.gust));
         this.engineFar[c].run(this.engine.sample(c, i, now.front) * engineGain);
-        const truck = this.engineFar[c].low * (1 - 0.48 * this.duck) + GROUND_LEVEL * (ground + hum) + damping + cranking + braking + rubbing + blows[c];
+        const truck = this.engineFar[c].low * (1 - 0.48 * this.duck) + GROUND_LEVEL * (ground + hum) + damping + cranking + braking + rubbing + burn + blows[c];
         const mixed = this.rumbleCut[c].run(truck * closeness + air * lerp(0.6, 1, closeness));
         // Loud moments are squeezed, as an ear would: never a hard clip.
         out[c][i] = Math.tanh(mixed * 1.15) * 0.8;

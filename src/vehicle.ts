@@ -39,6 +39,11 @@ export const TUNING = {
   sandDragSpeed: 0.02,        // 1/s, extra loss per m/s
   topSpeed: 80,               // m/s, where the engine stops pushing: the sand holds the truck well below
 
+  boostSpeed: 93,             // m/s, where the boost stops pushing: drag settles the truck around 300 km/h
+  boostPush: 17,              // m/s², whatever the grip of the tires
+  boostKick: 9,               // m/s² more when it starts...
+  boostKickTime: 0.9,         // ...fading over this many s
+
   maxSteer: 0.6,              // rad, at low speed
   cornering: 15,              // m/s², lateral acceleration asked at full lock (sets the lock at speed)
   steerInRate: 4.5,           // 1/s, share of the lock applied per second
@@ -184,6 +189,11 @@ export class Vehicle {
   private steer = 0;       // rad, front wheels
   private steerShare = 0;  // -1..1, eased keyboard steering
   private driftSide = 0;   // 1 = sliding through a left turn, -1 = right, 0 = not drifting
+  /** The boost is held and nothing prevents it. Also true in the air, where it does not push. */
+  boosting = false;
+  /** Same, eased: 0..1, for the effects. */
+  boostLevel = 0;
+  private boostTime = 0;   // s since the boost started, runs back once released
   private slide = 0;       // 0 = full grip, 1 = fully sliding
   private slip = 0;        // rad, nose angle relative to the direction of travel (positive = nose to the left)
   private travelHeading = 0;
@@ -373,7 +383,13 @@ export class Vehicle {
       this.slip = 0;
     }
 
-    this.updateDrift(input, turn, forward, grounded, dt);
+    this.boosting = input.boost && !input.reverse && !(input.handbrake && !this.drifting) && !this.righting && !this.tippedTime;
+    this.boostTime = THREE.MathUtils.clamp(this.boostTime + (this.boosting ? dt : -2 * dt), 0, TUNING.boostKickTime);
+    this.boostLevel += (Number(this.boosting) - this.boostLevel) * (1 - Math.exp(-(this.boosting ? 14 : 6) * dt));
+    // On the ground the boost is also a floored throttle. In the air that key tilts the truck: leave it alone.
+    const driven = this.boosting ? { ...input, throttle: 1 } : input;
+
+    this.updateDrift(driven, turn, forward, grounded, dt);
     const free = this.handling === 'free';
     if (free) this.recover(dt);
     if (this.righting) this.driftSide = 0;
@@ -384,7 +400,8 @@ export class Vehicle {
     else if (grounded && forward > 2 && this.slide > 0.01) this.holdSlide(turn, travelRate, dt);
     this.updateSteering(turn, planar, dt);
     if (grounded && !this.drifting && !this.righting && forward > 2) this.assistCorner(planar, dt);
-    this.drive(input, forward, planar, dt);
+    this.drive(driven, forward, planar, dt);
+    if (grounded && this.boosting) this.boost(forward, dt);
     if (grounded) {
       this.catchLanding();
       this.dragInSand(dt);
@@ -414,6 +431,20 @@ export class Vehicle {
       const n = this.groundNormal();
       this.chassis.setLinvel({ x: v.x + n.x * push, y: v.y + n.y * push, z: v.z + n.z * push }, true);
     }
+  }
+
+  /** Pushes the whole truck rather than the wheels, along its path: a boosted slide keeps its line. */
+  private boost(forward: number, dt: number): void {
+    const v = this.chassis.linvel();
+    const speed = Math.hypot(v.x, v.y, v.z);
+    const nose = new THREE.Vector3(0, 0, 1).applyQuaternion(this.rotation());
+    const along = forward > 4 ? new THREE.Vector3(v.x, v.y, v.z).divideScalar(speed) : nose;
+    // No more than the wheels, it does not climb cliffs.
+    const hold = THREE.MathUtils.smoothstep(this.groundNormal().y, TUNING.wallSlope, TUNING.climbSlope);
+    const fade = Math.max(0, 1 - (Math.max(forward, 0) / TUNING.boostSpeed) ** 4);
+    const kick = TUNING.boostKick * (1 - this.boostTime / TUNING.boostKickTime);
+    along.multiplyScalar((TUNING.boostPush + kick) * hold * fade * dt);
+    this.chassis.setLinvel({ x: v.x + along.x, y: v.y + along.y, z: v.z + along.z }, true);
   }
 
   private dragInSand(dt: number): void {
@@ -710,7 +741,7 @@ export class Vehicle {
     const v = this.chassis.linvel();
     const nose = new THREE.Vector3(0, 0, 1).applyQuaternion(this.rotation());
     const sideways = Math.abs(Math.sin(this.slip)) * Math.min(planar / 15, 1.5);
-    const spinning = input.throttle * 0.9 * Math.max(0, 1 - planar / 14);
+    const spinning = (this.boosting ? 1 : input.throttle) * 0.9 * Math.max(0, 1 - planar / 14);
     const t = this.chassis.translation();
     const ground = this.terrain.surface(t.x, t.z, t.y);
     const loose = 1 - Math.max(ground.asphalt, ground.rock * 0.92, ground.salt * 0.55, ground.gravel * 0.3);

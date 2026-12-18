@@ -6,6 +6,7 @@ export interface DriveInput {
   reverse: number; // 0..1, brakes first when rolling forward
   steer: number; // -1..1, positive = left
   handbrake: boolean;
+  boost: boolean;
 }
 
 export type Command = 'reset' | 'recenter' | 'view' | 'newWorld' | 'help';
@@ -17,6 +18,7 @@ const DRIVE_KEYS = {
   left: ['KeyA', 'ArrowLeft'],
   right: ['KeyD', 'ArrowRight'],
   handbrake: ['Space'],
+  boost: ['ShiftLeft', 'AltLeft'],
 };
 const COMMAND_KEYS: Record<string, Command> = { KeyR: 'reset', KeyC: 'recenter', KeyV: 'view', KeyN: 'newWorld', KeyH: 'help' };
 const RADIO_KEY = 'KeyE';
@@ -24,7 +26,7 @@ const held = new Set(Object.values(DRIVE_KEYS).flat()).add(RADIO_KEY);
 
 /** Merges the keyboard and the gamepad: both work at any time, without a setting. */
 export class Controls {
-  readonly drive: DriveInput = { throttle: 0, reverse: 0, steer: 0, handbrake: false };
+  readonly drive: DriveInput = { throttle: 0, reverse: 0, steer: 0, handbrake: false, boost: false };
   readonly pad = new XboxPad();
   /** The radio button is down. */
   radio = false;
@@ -45,7 +47,10 @@ export class Controls {
         e.preventDefault();
       } else if (!e.repeat && command) this.commands[command]();
     });
-    window.addEventListener('keyup', (e) => this.down.delete(e.code));
+    window.addEventListener('keyup', (e) => {
+      this.down.delete(e.code);
+      if (this.enabled && e.code === 'AltLeft') e.preventDefault(); // otherwise the browser goes to its own menu
+    });
     window.addEventListener('blur', () => this.down.clear());
   }
 
@@ -55,7 +60,7 @@ export class Controls {
     const pressed = pad.poll();
     if (pad.active) this.use(true);
     if (!this.enabled) {
-      Object.assign(drive, { throttle: 0, reverse: 0, steer: 0, handbrake: true });
+      Object.assign(drive, { throttle: 0, reverse: 0, steer: 0, handbrake: true, boost: false });
       return;
     }
     for (const command of pressed) this.commands[command]();
@@ -67,6 +72,7 @@ export class Controls {
     this.radio = this.down.has(RADIO_KEY) || this.radioTapped || pad.radio;
     this.radioTapped = false;
     drive.handbrake = key('handbrake') === 1 || pad.handbrake;
+    drive.boost = key('boost') === 1 || pad.boost;
   }
 
   /** Vibrates only when the gamepad is the one being used. */

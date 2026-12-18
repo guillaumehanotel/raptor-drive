@@ -40,21 +40,61 @@
     </div>
 
     <div id="left">
-      <div id="help" class="panel reveal">
-        <dl>
-          <div><dt class="keys"><kbd>Z</kbd><kbd>S</kbd></dt><dt class="buttons"><kbd>RT</kbd><kbd>LT</kbd></dt><dd>Accélérer, freiner</dd></div>
-          <div><dt class="keys"><kbd>Q</kbd><kbd>D</kbd></dt><dt class="buttons"><kbd>Stick gauche</kbd></dt><dd>Tourner</dd></div>
-          <div><dt class="keys"><kbd>Espace</kbd></dt><dt class="buttons"><kbd>A</kbd></dt><dd>Frein à main, drift</dd></div>
-          <div><dt class="keys"><kbd>Z</kbd><kbd>S</kbd></dt><dt class="buttons"><kbd>RT</kbd><kbd>LT</kbd></dt><dd>Incliner en l’air</dd></div>
-          <div><dt class="keys"><kbd>E</kbd></dt><dt class="buttons"><kbd>LB</kbd></dt><dd>Station suivante, maintenir pour choisir</dd></div>
-          <div><dt class="keys"><kbd>R</kbd></dt><dt class="buttons"><kbd>Y</kbd></dt><dd>Replacer le véhicule</dd></div>
-          <div><dt class="keys"><kbd>V</kbd></dt><dt class="buttons"><kbd>B</kbd></dt><dd>Vue conducteur</dd></div>
-          <div><dt class="keys"><kbd>C</kbd></dt><dt class="buttons"><kbd>Clic stick droit</kbd></dt><dd>Recentrer la caméra</dd></div>
-          <div><dt class="keys"><kbd>Molette</kbd></dt><dt class="buttons"><kbd>Croix ↑</kbd><kbd>↓</kbd></dt><dd>Zoomer</dd></div>
-          <div><dt class="keys"><kbd>Clic molette</kbd></dt><dt class="buttons"><kbd>Stick droit</kbd></dt><dd>Tourner la caméra</dd></div>
-          <div class="keys"><dt><kbd>Échap</kbd></dt><dd>Menu</dd></div>
-          <div class="keys"><dt><kbd>Maj</kbd><kbd>Clic molette</kbd></dt><dd>Déplacer la caméra</dd></div>
-        </dl>
+      <div id="help">
+        <section data-panel="compact" class="reveal" aria-label="Commandes de pilotage">
+          <header><h3>Pilotage</h3><button type="button"><span class="keys">H</span><span class="buttons">Menu</span> · Tout afficher</button></header>
+          <div class="essentials keys">
+            <div id="cluster"><kbd data-key="KeyW ArrowUp">Z</kbd><kbd data-key="KeyA ArrowLeft">Q</kbd><kbd data-key="KeyS ArrowDown">S</kbd><kbd data-key="KeyD ArrowRight">D</kbd></div>
+            <dl>
+              <div><dt><kbd data-key="Space">Espace</kbd></dt><dd>Drift</dd></div>
+              <div><dt><kbd data-key="ShiftLeft AltLeft">Maj</kbd></dt><dd>Boost</dd></div>
+            </dl>
+          </div>
+          <div class="essentials buttons">
+            <dl>
+              <div><dt><kbd data-key="RT">RT</kbd></dt><dd>Accélérer</dd></div>
+              <div><dt><kbd data-key="LT">LT</kbd></dt><dd>Freiner</dd></div>
+            </dl>
+            <dl>
+              <div><dt><kbd data-key="A RB">A</kbd></dt><dd>Drift</dd></div>
+              <div><dt><kbd data-key="X">X</kbd></dt><dd>Boost</dd></div>
+            </dl>
+          </div>
+        </section>
+        <section data-panel="full" class="reveal" aria-label="Commandes" hidden>
+          <header><h2>Commandes</h2><button type="button"><span class="keys">H</span><span class="buttons">Menu</span> · Masquer</button></header>
+          <div id="groups">
+            <div>
+              <h3>Pilotage</h3>
+              <dl>
+                <div><dt>Accélérer / Freiner</dt><dd class="keys"><kbd data-key="KeyW ArrowUp">Z</kbd><kbd data-key="KeyS ArrowDown">S</kbd></dd><dd class="buttons"><kbd data-key="RT">RT</kbd><kbd data-key="LT">LT</kbd></dd></div>
+                <div><dt>Direction</dt><dd class="keys"><kbd data-key="KeyA ArrowLeft">Q</kbd><kbd data-key="KeyD ArrowRight">D</kbd></dd><dd class="buttons"><kbd data-key="LeftStick">Stick gauche</kbd></dd></div>
+                <div><dt>Frein à main, drift</dt><dd class="keys"><kbd data-key="Space">Espace</kbd></dd><dd class="buttons"><kbd data-key="A RB">A</kbd></dd></div>
+                <div><dt>Boost</dt><dd class="keys"><kbd data-key="ShiftLeft">Maj</kbd><kbd data-key="AltLeft">Alt</kbd></dd><dd class="buttons"><kbd data-key="X">X</kbd></dd></div>
+                <div><dt>Inclinaison en l’air</dt><dd class="keys"><kbd data-key="KeyW ArrowUp">Z</kbd><kbd data-key="KeyS ArrowDown">S</kbd></dd><dd class="buttons"><kbd data-key="RT">RT</kbd><kbd data-key="LT">LT</kbd></dd></div>
+              </dl>
+            </div>
+            <div>
+              <h3>Caméra</h3>
+              <dl>
+                <div><dt>Vue conducteur</dt><dd class="keys"><kbd data-key="KeyV">V</kbd></dd><dd class="buttons"><kbd data-key="B">B</kbd></dd></div>
+                <div><dt>Recentrer</dt><dd class="keys"><kbd data-key="KeyC">C</kbd></dd><dd class="buttons"><kbd data-key="RightStickClick">Clic stick droit</kbd></dd></div>
+                <div><dt>Zoom</dt><dd class="keys"><kbd data-key="Wheel">Molette</kbd></dd><dd class="buttons"><kbd data-key="Up">Croix ↑</kbd><kbd data-key="Down">↓</kbd></dd></div>
+                <div><dt>Rotation</dt><dd class="keys"><kbd data-key="MiddleClick">Clic molette</kbd></dd><dd class="buttons"><kbd data-key="RightStick">Stick droit</kbd></dd></div>
+                <div class="keys"><dt>Déplacement</dt><dd><kbd data-key="ShiftLeft ShiftRight">Maj</kbd><kbd data-key="MiddleClick">Clic molette</kbd></dd></div>
+              </dl>
+            </div>
+            <div>
+              <h3>Véhicule &amp; radio</h3>
+              <dl>
+                <div><dt>Replacer le véhicule</dt><dd class="keys"><kbd data-key="KeyR">R</kbd></dd><dd class="buttons"><kbd data-key="Y">Y</kbd></dd></div>
+                <div><dt>Station suivante</dt><dd class="keys"><kbd data-key="KeyE">E</kbd></dd><dd class="buttons"><kbd data-key="LB">LB</kbd></dd></div>
+                <div><dt>Choisir une station</dt><dd class="keys">maintenir <kbd data-key="KeyE">E</kbd></dd><dd class="buttons">maintenir <kbd data-key="LB">LB</kbd></dd></div>
+                <div class="keys"><dt>Menu pause</dt><dd><kbd data-key="Escape">Échap</kbd></dd></div>
+              </dl>
+            </div>
+          </div>
+        </section>
       </div>
       <div id="actions" class="reveal">
         <button id="help-button" type="button"><kbd class="keys">H</kbd><kbd class="buttons">Menu</kbd> Commandes</button>
@@ -127,6 +167,11 @@
           <label><input type="radio" name="resolution" value="1" /><span>100 %</span></label>
           <label><input type="radio" name="resolution" value="0.75" /><span>75 %</span></label>
           <label><input type="radio" name="resolution" value="0.5" /><span>50 %</span></label>
+        </fieldset>
+        <fieldset>
+          <legend class="setting">Flou de vitesse</legend>
+          <label><input type="radio" name="speed-blur" value="on" /><span>Oui</span></label>
+          <label><input type="radio" name="speed-blur" value="off" /><span>Non</span></label>
         </fieldset>
         <button class="back" type="button">Retour</button>
       </section>

@@ -22,6 +22,8 @@ import { RADIO_URL, RadioPlayer, type Station } from './radio/player';
 import { RadioWheel } from './radio/wheel';
 import { GroundMaterials, dustColor, shadeTruck } from './ground';
 import { Regions } from './regions';
+import { Flames } from './flames';
+import { SpeedBlur } from './speed-blur';
 import { Spray } from './spray';
 import { Terrain } from './terrain';
 import { loadSiteModels } from './site-models';
@@ -145,7 +147,7 @@ async function main(): Promise<void> {
     recenter: () => follow.recenter(),
     view: () => follow.toggle(),
     newWorld: leaveWorld,
-    help: () => hud.toggleHelp(),
+    help: () => hud.help.toggle(),
   }, (pad) => document.body.classList.toggle('pad', pad));
   const input = controls.drive;
   const ears = new Ears(vehicle, world, terrain);
@@ -159,6 +161,8 @@ async function main(): Promise<void> {
   document.querySelector('#actions')!.addEventListener('click', (e) => (e.target as HTMLElement).closest('button')?.blur());
   const sunlight = { value: 1 };
   shadeTruck(vehicle.body, sunlight, dirt);
+  const flames = new Flames(vehicle.shell); // after the dust: they stay clean
+  const speedBlur = new SpeedBlur();
   const mirrors = new Mirrors(vehicle.shell);
 
   // The canvases need these before their first drawing; the page alone would load them later.
@@ -172,7 +176,7 @@ async function main(): Promise<void> {
   }, {
     get value() { return terrain.viewDistance; },
     set: setViewDistance,
-  }, resolution, {
+  }, resolution, speedBlur, {
     get value() { return vehicle.handling; },
     set: (handling) => vehicle.setHandling(handling),
   }, () => ears.drivetrain.start(), () => { controls.enabled = true; }, () => { controls.enabled = false; });
@@ -278,8 +282,8 @@ async function main(): Promise<void> {
     const seated = inside && menu.progress > 0.6;
     vehicle.clearWindows(seated);
     document.body.classList.toggle('cockpit', seated);
-    if (inside) follow.ride(vehicle.shell, head, vehicle.viewHeading - vehicle.drawnHeading, vehicle.speed, dt);
-    else follow.update(vehicle.body, vehicle.viewHeading, vehicle.speed, dt);
+    if (inside) follow.ride(vehicle.shell, head, vehicle.viewHeading - vehicle.drawnHeading, vehicle.speed, vehicle.boostLevel, dt);
+    else follow.update(vehicle.body, vehicle.viewHeading, vehicle.speed, vehicle.boostLevel, dt);
     if (!driving) {
       if (inside) menuCamera.enter(vehicle.body, menu.progress, elapsed);
       else menuCamera.update(vehicle.body.position, follow.look, menu.progress, elapsed);
@@ -295,10 +299,11 @@ async function main(): Promise<void> {
     const gear = vehicle.speed < -0.5 || (input.reverse > 0 && vehicle.speed < 1) ? 'R' : String(ears.drivetrain.gear);
     if (inside) cabin.update({ speed: vehicle.speed, rpm: ears.drivetrain.rpm, gear, hour: daylight.hour });
     const rough = Math.min(1, telemetry.speed / 40) * telemetry.contact * (0.1 + 0.25 * telemetry.gravel + 0.1 * telemetry.firm);
-    head.update(vehicle.felt, rough * 3, ears.drivetrain.rpm / 6000, dt);
-    controls.rumble(Math.max(0, ...hits.map((hit) => hit.strength)), rough + 0.35 * telemetry.slide * telemetry.contact, dt);
+    head.update(vehicle.felt, rough * 3 + 0.5 * vehicle.boostLevel, ears.drivetrain.rpm / 6000, dt);
+    controls.rumble(Math.max(0, ...hits.map((hit) => hit.strength)), rough + 0.35 * telemetry.slide * telemetry.contact + 0.4 * telemetry.boost, dt);
     perf.pass('daylight', () => daylight.update(dt, vehicle.body.position));
     vehicle.lights.night = daylight.night;
+    flames.update(vehicle.boostLevel, daylight.night, dt);
     glare.update(camera, vehicle.body, inside && driving, dt);
     perf.time('terrain', () => terrain.follow(x, z));
     perf.time('props', () => props.update(x, z));
@@ -317,6 +322,7 @@ async function main(): Promise<void> {
     const nose = new THREE.Vector3(0, 0, 1).applyQuaternion(vehicle.body.quaternion);
     const left = new THREE.Vector3(1, 0, 0).applyQuaternion(vehicle.body.quaternion);
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(vehicle.body.quaternion);
+    hud.help.update(controls.pad);
     if (menu.started && !storm.blind) perf.time('hud', () => hud.update({
       hour: daylight.hour,
       x, z, view: vehicle.viewHeading, heading: vehicle.drawnHeading,
@@ -325,7 +331,7 @@ async function main(): Promise<void> {
       grip: vehicle.grip, surface: terrain.surface(x, z, vehicle.body.position.y),
       drifting: vehicle.drifting, slip: vehicle.slipAngle, airborne: vehicle.airborne,
       steer: vehicle.steering, contacts: vehicle.wheelContacts,
-      driving: input.throttle > 0 || input.reverse > 0,
+      driving: vehicle.boosting || input.throttle > 0 || input.reverse > 0,
     }, dt));
     if (seated && render.mirrors) perf.pass('mirrors', () => mirrors.update(renderer, scene, camera, true, (eye, height) => {
       if (eye !== camera) prepareView(eye);
@@ -339,6 +345,8 @@ async function main(): Promise<void> {
     reconstruction?.begin(renderer, resolution.scale);
     perf.pass('scene', () => renderer.render(scene, camera));
     if (reconstruction) perf.pass('upscale', () => reconstruction.present(renderer));
+    const blur = seated ? 0 : speedBlur.strength(vehicle.boostLevel, vehicle.speed); // it would smear the dashboard
+    if (blur > 0.01) perf.pass('blur', () => speedBlur.render(renderer, blur));
   };
 
   // Wait for the whole view, otherwise the first seconds show the desert popping up.
@@ -361,7 +369,7 @@ async function main(): Promise<void> {
   renderer.setAnimationLoop(frame);
 
   // Hooks for automated checks (headless browser).
-  (window as unknown as { __game: unknown }).__game = { storm, cabin, head, mirrors, glare, menu, daylight, vehicle, dirt, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, props, debris, scene, radio, player, RAPIER };
+  (window as unknown as { __game: unknown }).__game = { storm, cabin, head, mirrors, glare, menu, daylight, vehicle, dirt, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, flames, speedBlur, props, debris, scene, radio, player, RAPIER };
 }
 
 main().catch((err) => {

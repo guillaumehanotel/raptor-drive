@@ -10,7 +10,7 @@ npm run dev      # http://localhost:5173
 
 En ligne : https://guillaumehanotel.github.io/raptor-drive/. Chaque push sur `main` republie le jeu (`.github/workflows/pages.yml`).
 
-Commandes : Z/↑ accélérer · S/↓ freiner puis reculer · Q/D ou ←/→ tourner · Espace frein à main · R remettre sur ses roues · Échap menu.
+Commandes : Z/↑ accélérer · S/↓ freiner puis reculer · Q/D ou ←/→ tourner · Espace frein à main · Maj ou Alt gauche boost (X à la manette) · R remettre sur ses roues · Échap menu.
 
 Caméra (comme dans Blender) : clic molette orbiter · Maj + clic molette déplacer · molette zoomer · C recentrer · V (ou B à la manette) vue conducteur.
 
@@ -102,10 +102,11 @@ aux chocs, en glisse et sur le gravier (pas dans Firefox). L'aide affiche les bo
 - `src/menu.ts` et `src/menu-camera.ts` : menu d'accueil posé sur le vrai désert. La caméra tourne lentement autour du
   Raptor garé (angle de départ au hasard), puis « Jouer » démarre le moteur et l'emmène sans coupure jusqu'à la vue de
   conduite (par la portière en vue conducteur). Les commandes sont rendues à 2,1 s, la caméra arrive à 3 s.
-  « Paramètres » règle les volumes, la physique, la vue, la distance de vue et la résolution (mémorisées).
+  « Paramètres » règle les volumes, la physique, la vue, la distance de vue, la résolution et le flou de vitesse (mémorisés).
   Échap en conduite ramène au menu (le pick-up freine sur place), et Échap dans le menu reprend la route.
 - `src/regions.ts` : découpe le désert en régions nommées d'après leur terrain (erg, reg, sebkha, canyon…).
-- L'aide s'affiche au départ, se cache après 9 s de conduite et revient avec `H`.
+- Les commandes (`src/help.ts`) ont trois états, `H` passe de l'un à l'autre et le dernier est mémorisé : essentielles, toutes,
+  masquées. Une touche pressée s'allume : elle est reconnue par son `data-key` dans `index.html`.
 - Polices Barlow et Barlow Condensed (licence OFL), servies par le projet.
 
 ## Caisse
@@ -226,6 +227,10 @@ Tout le comportement du camion est dans l'objet `TUNING` de `src/vehicle.ts` (ma
 - **Vitesse** : environ 190 km/h sur le sable et 205 sur sol dur à plat, plus en descente. C'est l'équilibre entre
   `engineForce` et `sandDrag*` ; `topSpeed` est seulement la vitesse où le moteur ne pousse plus. Le champ de vision
   s'élargit avec la vitesse (`FOV` dans `src/camera.ts`).
+- **Boost** : illimité, tant que la touche est tenue ; environ 295 km/h. Il pousse tout le pick-up dans le sens de sa trajectoire
+  (`boostPush`), sans dépendre de l'adhérence, avec un coup au départ (`boostKick*`). Il ne pousse ni en l'air, ni contre une
+  falaise, ni pendant un freinage. Effets : `src/flames.ts` (flammes), `src/speed-blur.ts` (flou des bords, vue extérieure
+  seulement, réglable dans les paramètres), `BOOST` dans `src/camera.ts`, `BOOST_LEVEL` dans `src/audio/synth.ts`.
 - **Direction** : le braquage maximal est calculé pour demander toujours la même force en virage (`cornering`).
 
 ### Physique « Libre »

@@ -33,7 +33,7 @@ export class Ears {
     this.clock += dt;
     this.drivetrain.update({
       forward: vehicle.speed,
-      throttle: input.throttle,
+      throttle: vehicle.boosting ? 1 : input.throttle,
       reverse: input.reverse,
       wheelspin: 5 * Math.max(0, 1 - Math.abs(vehicle.speed) / 14) + 7 * vehicle.sideways,
       airborne: vehicle.airborne,
@@ -93,7 +93,7 @@ export class Ears {
     const braking = vehicle.speed > 1 ? input.reverse : vehicle.speed < -1 ? input.throttle : 0;
     // Locked by the handbrake, half of the wheels no longer rub their pads.
     const brake = braking * (input.handbrake ? 0.5 : 1);
-    const digging = !braking ? Math.max(input.throttle, input.reverse) * Math.max(0, 1 - speed / 12) * 0.65 : 0;
+    const digging = !braking ? Math.max(vehicle.boosting ? 1 : input.throttle, input.reverse) * Math.max(0, 1 - speed / 12) * 0.65 : 0;
 
     const toCamera = camera.position.clone().sub(vehicle.body.position);
     const distance = toCamera.length();
@@ -127,6 +127,7 @@ export class Ears {
         firm: Math.max(ground.rock, ground.salt, ground.asphalt),
         suspension: contact > 0 ? this.suspension : 0,
         brake,
+        boost: vehicle.boostLevel,
         scrape: this.scrape,
         front: (ahead + 1) / 2,
         distance,
