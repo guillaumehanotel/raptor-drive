@@ -8,10 +8,12 @@ import playIcon from '@tabler/icons/filled/player-play.svg?raw';
 import previousIcon from '@tabler/icons/filled/player-track-prev.svg?raw';
 import volumeIcon from '@tabler/icons/outline/volume.svg?raw';
 import { logoOf, OFF, onAir, RADIO_URL, RadioPlayer, type Station } from './player';
+import { type LiveState, LivePlayer, LOFI_GIRL, pictureOf } from './live';
 import { splitName } from './wheel';
 
 const PATIENCE = 8000; // ms
 const VOLUME_STEPS = 10;
+const STREAM_KEY = 'raptor-drive:stream'; // the last one, empty after a station
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!;
 
@@ -22,17 +24,26 @@ function write(element: HTMLElement, text: string): void {
   if (element.textContent !== text) element.textContent = text;
 }
 
-/** The radio on its own, without the game: same stations, same broadcast. */
+/** The radio on its own, without the game: same stations, same broadcast, then the streams of Lofi Girl. */
 class RadioPage {
   private readonly player: RadioPlayer;
   private readonly cards: { button: HTMLButtonElement; title: HTMLElement }[] = [];
   private context: AudioContext | null = null;
   private playing = false;
+  private readonly live = new LivePlayer($('live'));
+  private stream = -1; // in LOFI_GIRL, -1 = on a station
+  private failed = false;
 
   constructor(private readonly stations: Station[]) {
     this.player = new RadioPlayer(stations);
     if (this.player.station === OFF) this.player.tune(0);
-    for (const [index, station] of stations.entries()) this.addCard(index, station);
+    this.stream = LOFI_GIRL.findIndex(({ video }) => video === localStorage.getItem(STREAM_KEY));
+    stations.forEach((station, index) => {
+      const { name, host } = splitName(station);
+      this.addCard($('stations'), index, logoOf(station), name, host);
+    });
+    LOFI_GIRL.forEach((stream, i) => this.addCard($('streams'), stations.length + i, pictureOf(stream), stream.name));
+    $('lofi').hidden = false;
 
     $('previous').innerHTML = previousIcon;
     $('next').innerHTML = nextIcon;
@@ -43,7 +54,12 @@ class RadioPage {
 
     const volume = document.querySelector<HTMLInputElement>('#volume input')!;
     volume.value = String(Math.round(this.player.volume * VOLUME_STEPS));
-    volume.addEventListener('input', () => this.player.setVolume(volume.valueAsNumber / VOLUME_STEPS));
+    volume.addEventListener('input', () => {
+      this.player.setVolume(volume.valueAsNumber / VOLUME_STEPS);
+      this.live.setVolume(this.player.volume);
+    });
+    this.live.setVolume(this.player.volume);
+    this.live.onState = (state) => this.follow(state);
 
     // A clicked button would keep the focus, and take the space bar for itself.
     document.addEventListener('click', (e) => {
@@ -58,14 +74,13 @@ class RadioPage {
     setInterval(() => this.tick(), 1000);
   }
 
-  private addCard(index: number, station: Station): void {
-    const { name, host } = splitName(station);
+  private addCard(list: HTMLElement, index: number, picture: string, name: string, host = ''): void {
     const button = document.createElement('button');
     button.type = 'button';
     const logo = new Image(600, 600);
     logo.alt = '';
     logo.loading = 'lazy';
-    logo.src = logoOf(station);
+    logo.src = picture;
     const label = document.createElement('b');
     label.textContent = name;
     const title = document.createElement('span');
@@ -78,17 +93,50 @@ class RadioPage {
     }
     button.append(title);
     button.addEventListener('click', () => {
-      this.player.tune(index);
+      this.tune(index);
       this.play();
     });
     const item = document.createElement('li');
     item.append(button);
-    $('stations').append(item);
+    list.append(item);
     this.cards.push({ button, title });
   }
 
-  /** Browsers only allow sound after a click, so the audio starts here and not on load. */
+  /** Place in the whole page: the stations, then the streams. */
+  private get index(): number {
+    return this.stream < 0 ? this.player.station : this.stations.length + this.stream;
+  }
+
+  private tune(index: number): void {
+    if (index === this.index) return;
+    const stream = index - this.stations.length;
+    this.failed = false;
+    this.stream = Math.max(-1, stream);
+    localStorage.setItem(STREAM_KEY, LOFI_GIRL[stream]?.video ?? '');
+    if (stream < 0 || !this.playing) this.live.stop();
+    if (stream < 0) this.player.tune(index);
+    else this.player.setActive(false);
+    if (this.playing) this.play();
+    this.draw();
+  }
+
+  /** The video has its own buttons, and YouTube its own troubles. */
+  private follow(state: LiveState): void {
+    this.playing = state === 'playing';
+    this.failed = state === 'failed';
+    this.draw();
+  }
+
   private play(): void {
+    if (this.stream < 0) return this.playStation();
+    this.playing = true;
+    this.failed = false;
+    void this.live.play(LOFI_GIRL[this.stream].video);
+    this.draw();
+  }
+
+  /** Browsers only allow sound after a click, so the audio starts here and not on load. */
+  private playStation(): void {
     if (!this.context) {
       this.context = new AudioContext({ latencyHint: 'playback' });
       const limiter = new DynamicsCompressorNode(this.context, { threshold: -3, knee: 0, ratio: 20, attack: 0.003, release: 0.25 });
@@ -103,7 +151,8 @@ class RadioPage {
 
   private pause(): void {
     this.playing = false;
-    this.player.setActive(false);
+    if (this.stream < 0) this.player.setActive(false);
+    else this.live.pause();
     this.draw();
   }
 
@@ -113,9 +162,9 @@ class RadioPage {
   }
 
   private step(by: number): void {
-    const { length } = this.stations;
-    this.player.tune((this.player.station + by + length) % length);
-    this.cards[this.player.station].button.scrollIntoView({ block: 'nearest' });
+    const { length } = this.cards;
+    this.tune((this.index + by + length) % length);
+    this.cards[this.index].button.scrollIntoView({ block: 'nearest' });
   }
 
   private press(e: KeyboardEvent): void {
@@ -137,14 +186,13 @@ class RadioPage {
   }
 
   private draw(): void {
-    const index = this.player.station;
-    const station = this.stations[index];
+    const { index } = this;
     this.cards.forEach(({ button }, i) => {
       button.classList.toggle('on', i === index);
       button.setAttribute('aria-pressed', String(i === index));
     });
     const logo = $<HTMLImageElement>('logo');
-    const source = logoOf(station);
+    const source = this.stream < 0 ? logoOf(this.stations[index]) : pictureOf(LOFI_GIRL[this.stream]);
     if (logo.getAttribute('src') !== source) logo.src = source;
     $('toggle').innerHTML = this.playing ? pauseIcon : playIcon;
     $('toggle').setAttribute('aria-label', this.playing ? 'Pause' : 'Lecture');
@@ -154,6 +202,8 @@ class RadioPage {
   private tick(): void {
     this.stations.forEach((station, i) => write(this.cards[i].title, station.tracks[onAir(station).track].title));
 
+    $('progress').hidden = this.stream >= 0;
+    if (this.stream >= 0) return this.describeStream();
     const station = this.stations[this.player.station];
     const live = onAir(station);
     // Around the end of a song, what is heard may be a moment away from the broadcast.
@@ -176,6 +226,20 @@ class RadioPage {
       title: track.title, artist: track.artist, album: station.name,
       artwork: [{ src: new URL(logoOf(station), location.href).href, type: 'image/jpeg' }],
     });
+  }
+
+  /** YouTube does not say which song is on; its player speaks to the lock screen by itself. */
+  private describeStream(): void {
+    const { name } = LOFI_GIRL[this.stream];
+    write($('station'), 'Lofi Girl');
+    write($('title'), name);
+    write($('artist'), this.failed ? 'Direct indisponible' : '');
+    write($('time'), 'En direct');
+    const heading = this.playing ? `${name} · Lofi Girl` : 'Radio';
+    if (document.title !== heading) document.title = heading;
+    if (!('mediaSession' in navigator)) return;
+    navigator.mediaSession.metadata = null;
+    navigator.mediaSession.playbackState = 'none';
   }
 }
 

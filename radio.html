@@ -16,9 +16,14 @@
         <p>La liste des stations ne répond pas.</p>
         <button id="retry" type="button">Réessayer</button>
       </div>
-      <ul id="stations"></ul>
+      <ul id="stations" class="stations"></ul>
+      <section id="lofi" hidden>
+        <h2>Lofi Girl</h2>
+        <ul id="streams" class="stations"></ul>
+      </section>
     </main>
 
+    <div id="live" hidden></div>
     <section id="player" aria-label="Lecteur" hidden>
       <div id="progress"><i></i></div>
       <img id="logo" alt="" />
