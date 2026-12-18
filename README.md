@@ -165,7 +165,7 @@ rsync -a rasp:Workspaces/raspberry/selfhosted/data/gta6/ radio/source/ && node t
 En ligne, le jeu ne peut pas embarquer les morceaux : il les lit sur le Pi, à `https://radio.guiguihub.ovh/`
 (`VITE_RADIO_URL` dans `.env.production` ; en local, rien ne change). Le conteneur `gta6-radio` du Pi sert
 `stations.json` et `source/<station>/…` en lecture seule, avec CORS ouvert à `https://guillaumehanotel.github.io` seulement
-(à changer dans `selfhosted/media/gta6-radio/conf/default.conf` si le jeu est publié ailleurs). Après un
+(à changer dans `selfhosted/media/gta6-radio/conf/files.inc` si le jeu est publié ailleurs). Après un
 `build-radio.mjs`, recopier la liste :
 
 ```bash
