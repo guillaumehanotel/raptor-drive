@@ -181,6 +181,11 @@ La radio s'écoute aussi sans le jeu, sur le réseau privé : https://radio.home
 `http://192.168.1.36:8800`. `radio.html` et `src/radio/web.ts` réutilisent `player.ts` : la page et le jeu jouent le même
 morceau au même instant. Pour la modifier, `npx vite -c vite.radio.config.mjs` puis `/radio.html` (morceaux lus sur le Pi).
 
+La page s'appelle DEAD AIR et imite un autoradio : `tuner.ts` (bande FM), `display.ts` (afficheur), `knob.ts` (volume). Les
+fréquences sont fictives et fixées dans `src/radio/dial.ts` ; elles donnent l'ordre des stations sur la page. Une nouvelle station
+sans fréquence se place seule dans le plus grand trou. `node tools/test-dial.mjs` vérifie le tout. Le vumètre lit le vrai son ; il
+reste éteint sur les directs, car YouTube n'y donne pas accès.
+
 Les six directs Lofi Girl viennent du lecteur YouTube intégré (`src/radio/live.ts`) : rien n'est téléchargé, et ils n'existent
 pas dans le jeu. YouTube impose que sa vidéo reste visible. Si un direct devient « indisponible », la chaîne l'a relancé sous un
 autre identifiant : le reprendre sur https://www.youtube.com/@LofiGirl/streams, puis republier.

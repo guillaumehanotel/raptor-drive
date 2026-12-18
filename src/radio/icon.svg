@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <path fill="#1b1a17" d="M0 0H64V64H0Z"/>
+  <path fill="#eee8d8" fill-rule="evenodd" d="M21 7H44L53 15L46 51L36 57H12ZM32 17L26 47H34L37 44L42 20L39 17Z"/>
+  <path stroke="#1b1a17" stroke-width="9" d="M8 41H64"/>
+  <path fill="none" stroke="#ff8a36" stroke-width="4" stroke-linejoin="bevel" d="M0 41H3L6 31L10 49L13 41H64"/>
+</svg>

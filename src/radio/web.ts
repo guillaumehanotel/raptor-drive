@@ -1,19 +1,24 @@
-import '@fontsource/barlow/latin-500.css';
-import '@fontsource/barlow/latin-700.css';
-import '@fontsource/barlow-condensed/latin-600.css';
 import '@fontsource/barlow-condensed/latin-700.css';
-import nextIcon from '@tabler/icons/filled/player-track-next.svg?raw';
-import pauseIcon from '@tabler/icons/filled/player-pause.svg?raw';
-import playIcon from '@tabler/icons/filled/player-play.svg?raw';
-import previousIcon from '@tabler/icons/filled/player-track-prev.svg?raw';
-import volumeIcon from '@tabler/icons/outline/volume.svg?raw';
+import '@fontsource/barlow-condensed/latin-800.css';
+import '@fontsource/ibm-plex-mono/latin-500.css';
+import '@fontsource/ibm-plex-sans/latin-400.css';
+import '@fontsource/ibm-plex-sans/latin-500.css';
+import { allocate } from './dial';
+import { Display, type Signal } from './display';
+import { addKnob } from './knob';
+import { LivePlayer, LOFI_GIRL, pictureOf } from './live';
+import logo from './logo.svg?raw';
 import { logoOf, OFF, onAir, RADIO_URL, RadioPlayer, type Station } from './player';
-import { type LiveState, LivePlayer, LOFI_GIRL, pictureOf } from './live';
+import { Tuner } from './tuner';
 import { splitName } from './wheel';
 
+const NAME = 'DEAD AIR';
 const PATIENCE = 8000; // ms
 const VOLUME_STEPS = 10;
+const PROGRESS_STEPS = 48;
 const STREAM_KEY = 'raptor-drive:stream'; // the last one, empty after a station
+const HISS_KEY = 'raptor-drive:hiss';
+const BANDS = 6; // of the spectrum, the first three for the bars of the playing station
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!;
 
@@ -24,30 +29,50 @@ function write(element: HTMLElement, text: string): void {
   if (element.textContent !== text) element.textContent = text;
 }
 
+interface Preset {
+  name: string;
+  host: string;
+  picture: string;
+  /** MHz, or null for a stream. */
+  frequency: number | null;
+}
+
+interface Card {
+  button: HTMLButtonElement;
+  song: HTMLElement;
+  bars: HTMLElement[];
+}
+
 /** The radio on its own, without the game: same stations, same broadcast, then the streams of Lofi Girl. */
 class RadioPage {
   private readonly player: RadioPlayer;
-  private readonly cards: { button: HTMLButtonElement; title: HTMLElement }[] = [];
-  private context: AudioContext | null = null;
-  private playing = false;
   private readonly live = new LivePlayer($('live'));
-  private stream = -1; // in LOFI_GIRL, -1 = on a station
-  private failed = false;
+  private readonly display = new Display($('display'));
+  private readonly tuner: Tuner;
+  private readonly presets: Preset[];
+  private readonly cards: Card[];
+  private readonly still = matchMedia('(prefers-reduced-motion: reduce)');
+  private context: AudioContext | null = null;
+  private signal: Signal = 'off';
+  private stream: number; // in LOFI_GIRL, -1 = on a station
+  private beating = 0; // animation frame
 
-  constructor(private readonly stations: Station[]) {
+  /** The stations come in the order of the dial. */
+  constructor(private readonly stations: Station[], dial: Map<string, number>) {
     this.player = new RadioPlayer(stations);
     if (this.player.station === OFF) this.player.tune(0);
     this.stream = LOFI_GIRL.findIndex(({ video }) => video === localStorage.getItem(STREAM_KEY));
-    stations.forEach((station, index) => {
-      const { name, host } = splitName(station);
-      this.addCard($('stations'), index, logoOf(station), name, host);
-    });
-    LOFI_GIRL.forEach((stream, i) => this.addCard($('streams'), stations.length + i, pictureOf(stream), stream.name));
+    this.presets = [
+      ...stations.map((station) => ({ ...splitName(station), picture: logoOf(station), frequency: dial.get(station.name)! })),
+      ...LOFI_GIRL.map((stream) => ({ name: stream.name, host: '', picture: pictureOf(stream), frequency: null })),
+    ];
+    this.cards = this.presets.map((preset, index) => this.addCard(preset, index));
     $('lofi').hidden = false;
 
-    $('previous').innerHTML = previousIcon;
-    $('next').innerHTML = nextIcon;
-    $('volume-icon').innerHTML = volumeIcon;
+    this.tuner = new Tuner($('tuner'), this.presets.map(({ name, host, frequency }) => ({ name: host ? `${name}, ${host}` : name, frequency })));
+    this.tuner.onTune = (index) => this.tune(index);
+    this.tuner.onPass = (index) => this.showFrequency(index);
+
     $('previous').addEventListener('click', () => this.step(-1));
     $('next').addEventListener('click', () => this.step(1));
     $('toggle').addEventListener('click', () => this.toggle());
@@ -58,48 +83,64 @@ class RadioPage {
       this.player.setVolume(volume.valueAsNumber / VOLUME_STEPS);
       this.live.setVolume(this.player.volume);
     });
+    addKnob(volume);
     this.live.setVolume(this.player.volume);
-    this.live.onState = (state) => this.follow(state);
+
+    const hiss = document.querySelector<HTMLInputElement>('#static input')!;
+    hiss.checked = localStorage.getItem(HISS_KEY) !== 'off';
+    this.player.hissing = hiss.checked;
+    hiss.addEventListener('change', () => {
+      this.player.hissing = hiss.checked;
+      localStorage.setItem(HISS_KEY, hiss.checked ? 'on' : 'off');
+    });
 
     // A clicked button would keep the focus, and take the space bar for itself.
     document.addEventListener('click', (e) => {
       if (e.detail > 0) (e.target as Element).closest('button')?.blur();
     });
     window.addEventListener('keydown', (e) => this.press(e));
+    document.addEventListener('visibilitychange', () => this.beat());
+    this.still.addEventListener('change', () => this.beat());
 
+    this.live.onState = (state) => this.receive(({ playing: 'on', paused: 'off', failed: 'lost' } as const)[state]);
     this.player.onChange = () => this.draw();
+    this.player.onStatus = (status) => {
+      if (this.stream >= 0) return;
+      if (status === 'lost') this.player.setActive(false); // the next press starts over
+      this.receive(status === 'playing' ? 'on' : status);
+    };
     this.listenToSystem();
-    $('player').hidden = false;
+    for (const id of ['tuner', 'display', 'player']) $(id).hidden = false;
     this.draw();
     setInterval(() => this.tick(), 1000);
   }
 
-  private addCard(list: HTMLElement, index: number, picture: string, name: string, host = ''): void {
+  private addCard({ name, host, picture, frequency }: Preset, index: number): Card {
     const button = document.createElement('button');
     button.type = 'button';
-    const logo = new Image(600, 600);
-    logo.alt = '';
-    logo.loading = 'lazy';
-    logo.src = picture;
-    const label = document.createElement('b');
-    label.textContent = name;
-    const title = document.createElement('span');
-    title.className = 'title';
-    button.append(logo, label);
+    button.innerHTML = `<span class="cover"><svg viewBox="0 0 16 14" aria-hidden="true"><path d="M3 0L15 7L3 14Z"/></svg></span>
+      <span class="plate"><span class="preset"></span><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span class="frequency"></span></span>
+      <b></b><span class="song"></span>`;
+    const part = (selector: string) => button.querySelector<HTMLElement>(selector)!;
+    const image = new Image(600, 600);
+    image.alt = '';
+    image.loading = 'lazy';
+    image.src = picture;
+    part('.cover').prepend(image);
+    part('.preset').textContent = String(index + 1).padStart(2, '0');
+    part('.frequency').textContent = frequency?.toFixed(1) ?? '';
+    part('b').textContent = name;
     if (host) {
       const presenter = document.createElement('span');
+      presenter.className = 'host';
       presenter.textContent = host;
-      button.append(presenter);
+      part('b').after(presenter);
     }
-    button.append(title);
-    button.addEventListener('click', () => {
-      this.tune(index);
-      this.play();
-    });
+    button.addEventListener('click', () => this.recall(index));
     const item = document.createElement('li');
     item.append(button);
-    list.append(item);
-    this.cards.push({ button, title });
+    $(frequency === null ? 'streams' : 'stations').append(item);
+    return { button, song: part('.song'), bars: Array.from(button.querySelectorAll<HTMLElement>('.bars i')) };
   }
 
   /** Place in the whole page: the stations, then the streams. */
@@ -107,32 +148,37 @@ class RadioPage {
     return this.stream < 0 ? this.player.station : this.stations.length + this.stream;
   }
 
-  private tune(index: number): void {
-    if (index === this.index) return;
-    const stream = index - this.stations.length;
-    this.failed = false;
-    this.stream = Math.max(-1, stream);
-    localStorage.setItem(STREAM_KEY, LOFI_GIRL[stream]?.video ?? '');
-    if (stream < 0 || !this.playing) this.live.stop();
-    if (stream < 0) this.player.tune(index);
-    else this.player.setActive(false);
-    if (this.playing) this.play();
-    this.draw();
+  private get playing(): boolean {
+    return this.signal === 'on' || this.signal === 'tuning';
   }
 
-  /** The video has its own buttons, and YouTube its own troubles. */
-  private follow(state: LiveState): void {
-    this.playing = state === 'playing';
-    this.failed = state === 'failed';
+  private recall(index: number): void {
+    this.tune(index);
+    if (!this.playing) this.play();
+  }
+
+  private tune(index: number): void {
+    if (index === this.index) return;
+    const { playing } = this;
+    const stream = index - this.stations.length;
+    this.stream = Math.max(-1, stream);
+    localStorage.setItem(STREAM_KEY, LOFI_GIRL[stream]?.video ?? '');
+    if (stream < 0 || !playing) this.live.stop();
+    if (stream < 0) this.player.tune(index);
+    else this.player.setActive(false);
+    if (playing) this.play();
+    else this.receive('off');
+  }
+
+  private receive(signal: Signal): void {
+    this.signal = signal;
     this.draw();
   }
 
   private play(): void {
     if (this.stream < 0) return this.playStation();
-    this.playing = true;
-    this.failed = false;
+    this.receive('tuning');
     void this.live.play(LOFI_GIRL[this.stream].video);
-    this.draw();
   }
 
   /** Browsers only allow sound after a click, so the audio starts here and not on load. */
@@ -144,16 +190,13 @@ class RadioPage {
       this.player.connect(this.context, limiter);
     }
     void this.context.resume();
-    this.playing = true;
-    this.player.setActive(true);
-    this.draw();
+    this.player.setActive(true); // says by itself that it is tuning
   }
 
   private pause(): void {
-    this.playing = false;
     if (this.stream < 0) this.player.setActive(false);
     else this.live.pause();
-    this.draw();
+    this.receive('off');
   }
 
   private toggle(): void {
@@ -168,8 +211,13 @@ class RadioPage {
   }
 
   private press(e: KeyboardEvent): void {
-    if (e.ctrlKey || e.altKey || e.metaKey || e.target instanceof HTMLInputElement) return;
-    if (e.code === 'Space' && !e.repeat && !(e.target instanceof HTMLButtonElement)) this.toggle();
+    if (e.ctrlKey || e.altKey || e.metaKey || (e.target instanceof HTMLInputElement)) return;
+    // By position: the digits of a French keyboard need no shift.
+    const preset = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+    if (preset && !e.repeat) {
+      this.recall(Number(preset[1]) - 1);
+      this.cards[this.index].button.scrollIntoView({ block: 'nearest' });
+    } else if (e.code === 'Space' && !e.repeat && !(e.target instanceof HTMLButtonElement)) this.toggle();
     else if (e.code === 'ArrowLeft') this.step(-1);
     else if (e.code === 'ArrowRight') this.step(1);
     else return;
@@ -185,38 +233,51 @@ class RadioPage {
     navigator.mediaSession.setActionHandler('nexttrack', () => this.step(1));
   }
 
+  private showFrequency(index: number): void {
+    this.display.show(this.presets[index].frequency, index - this.stations.length + 1);
+  }
+
   private draw(): void {
-    const { index } = this;
+    const { index, playing } = this;
     this.cards.forEach(({ button }, i) => {
       button.classList.toggle('on', i === index);
       button.setAttribute('aria-pressed', String(i === index));
     });
-    const logo = $<HTMLImageElement>('logo');
-    const source = this.stream < 0 ? logoOf(this.stations[index]) : pictureOf(LOFI_GIRL[this.stream]);
-    if (logo.getAttribute('src') !== source) logo.src = source;
-    $('toggle').innerHTML = this.playing ? pauseIcon : playIcon;
-    $('toggle').setAttribute('aria-label', this.playing ? 'Pause' : 'Lecture');
+    const { picture } = this.presets[index];
+    const cover = $<HTMLImageElement>('cover');
+    if (cover.getAttribute('src') !== picture) cover.src = picture;
+    this.tuner.set(index);
+    this.showFrequency(index);
+    this.display.signal(this.signal);
+    document.body.classList.toggle('playing', playing);
+    $('toggle').setAttribute('aria-label', playing ? 'Pause' : 'Lecture');
+    this.beat();
     this.tick();
   }
 
-  private tick(): void {
-    this.stations.forEach((station, i) => write(this.cards[i].title, station.tracks[onAir(station).track].title));
+  /** The meter and the bars show the real sound. YouTube does not let its own be read: they stay off. */
+  private beat(): void {
+    cancelAnimationFrame(this.beating);
+    const hearing = this.signal === 'on' && this.stream < 0 && !document.hidden && !this.still.matches;
+    this.measure(hearing ? this.player.levels(BANDS) : Array(BANDS).fill(0));
+    if (hearing) this.beating = requestAnimationFrame(() => this.beat());
+  }
 
-    $('progress').hidden = this.stream >= 0;
+  private measure(levels: number[]): void {
+    this.display.level(levels.reduce((sum, level) => sum + level, 0) / levels.length);
+    this.cards[this.index].bars.forEach((bar, i) => { bar.style.scale = `1 ${Math.max(0.2, levels[i * 2]).toFixed(2)}`; });
+  }
+
+  private tick(): void {
+    this.stations.forEach((station, i) => write(this.cards[i].song, station.tracks[onAir(station).track].title));
     if (this.stream >= 0) return this.describeStream();
+
     const station = this.stations[this.player.station];
     const live = onAir(station);
     // Around the end of a song, what is heard may be a moment away from the broadcast.
     const track = this.playing ? this.player.playing! : station.tracks[live.track];
     const at = track === station.tracks[live.track] ? live.at : 0;
-    const { name, host } = splitName(station);
-    write($('station'), host ? `${name} · ${host}` : name);
-    write($('title'), track.title);
-    write($('artist'), track.artist);
-    write($('time'), `${clock(at)} / ${clock(track.duration)}`);
-    $('progress').style.setProperty('--at', String(at / track.duration));
-    const heading = this.playing ? `${track.title} · ${track.artist}` : 'Radio';
-    if (document.title !== heading) document.title = heading;
+    this.describe(track.title, track.artist, `${clock(at)} / ${clock(track.duration)}`, at / track.duration);
 
     if (!('mediaSession' in navigator)) return;
     navigator.mediaSession.playbackState = this.playing ? 'playing' : 'paused';
@@ -230,16 +291,21 @@ class RadioPage {
 
   /** YouTube does not say which song is on; its player speaks to the lock screen by itself. */
   private describeStream(): void {
-    const { name } = LOFI_GIRL[this.stream];
-    write($('station'), 'Lofi Girl');
-    write($('title'), name);
-    write($('artist'), this.failed ? 'Direct indisponible' : '');
-    write($('time'), 'En direct');
-    const heading = this.playing ? `${name} · Lofi Girl` : 'Radio';
-    if (document.title !== heading) document.title = heading;
+    this.describe(LOFI_GIRL[this.stream].name, 'Lofi Girl', 'EN DIRECT', 0);
     if (!('mediaSession' in navigator)) return;
     navigator.mediaSession.metadata = null;
     navigator.mediaSession.playbackState = 'none';
+  }
+
+  private describe(title: string, artist: string, time: string, progress: number): void {
+    const { name, host } = this.presets[this.index];
+    write($('station'), this.stream >= 0 ? '' : host ? `${name} · ${host}` : name);
+    write($('title'), title);
+    write($('artist'), artist);
+    write($('time'), time);
+    $('progress').style.setProperty('--at', String(Math.floor(progress * PROGRESS_STEPS) / PROGRESS_STEPS));
+    const heading = this.playing ? `${title} · ${artist}` : NAME;
+    if (document.title !== heading) document.title = heading;
   }
 }
 
@@ -250,12 +316,15 @@ async function load(): Promise<void> {
     if (!response.ok) throw new Error(`stations.json: ${response.status}`);
     const stations: Station[] = await response.json();
     if (!stations.length) throw new Error('stations.json is empty');
-    new RadioPage(stations);
+    const dial = allocate(stations.map(({ name }) => name));
+    stations.sort((a, b) => dial.get(a.name)! - dial.get(b.name)!);
+    new RadioPage(stations, dial);
   } catch (err) {
     console.error('No radio', err);
     $('failure').hidden = false;
   }
 }
 
+$('logo').innerHTML = logo;
 $('retry').addEventListener('click', () => void load());
 void load();

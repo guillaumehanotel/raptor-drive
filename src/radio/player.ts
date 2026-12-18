@@ -39,6 +39,9 @@ export function onAir(station: Station, now = Date.now() / 1000): { track: numbe
   return { track: 0, at: 0 };
 }
 
+/** Looking for the track, hearing it, or unable to get it. */
+export type RadioStatus = 'tuning' | 'playing' | 'lost';
+
 /** Plays one station at a time, joining it wherever its broadcast happens to be. */
 export class RadioPlayer {
   station: number;
@@ -46,6 +49,9 @@ export class RadioPlayer {
   volume: number;
   /** Another station, or the next song. */
   onChange: () => void = () => {};
+  onStatus: (status: RadioStatus) => void = () => {};
+  /** The crackle between two stations. */
+  hissing = true;
   private readonly element = new Audio();
   private context: AudioContext | null = null;
   private level: GainNode | null = null;
@@ -142,17 +148,29 @@ export class RadioPlayer {
     this.loading = new AbortController();
     const { signal } = this.loading;
     this.fade(0, 0.015);
+    this.onStatus('tuning');
     element.src = source(this.playing!.file);
     element.addEventListener('loadedmetadata', () => {
       if (at > 1) element.currentTime = at;
-      element.play().catch((err) => { if (!signal.aborted) console.error('Radio refused to play', err); });
+      element.play().catch((err) => {
+        if (signal.aborted) return;
+        console.error('Radio refused to play', err);
+        this.onStatus('lost');
+      });
     }, { once: true, signal });
-    element.addEventListener('playing', () => this.fade(this.loudness(), 0.08), { signal });
+    element.addEventListener('playing', () => {
+      this.fade(this.loudness(), 0.08);
+      this.onStatus('playing');
+    }, { signal });
+    element.addEventListener('waiting', () => this.onStatus('tuning'), { signal });
     element.addEventListener('ended', () => {
       this.play((this.track + 1) % this.stations[this.station].tracks.length, 0);
       this.onChange();
     }, { once: true, signal });
-    element.addEventListener('error', () => console.error('Radio track unavailable', this.playing?.file), { once: true, signal });
+    element.addEventListener('error', () => {
+      console.error('Radio track unavailable', this.playing?.file);
+      this.onStatus('lost');
+    }, { once: true, signal });
   }
 
   private silence(): void {
@@ -172,7 +190,7 @@ export class RadioPlayer {
 
   private hiss(): void {
     const { context, output, noise } = this;
-    if (!context || !output) return;
+    if (!context || !output || !this.hissing) return;
     const source = new AudioBufferSourceNode(context, { buffer: noise });
     const band = new BiquadFilterNode(context, { type: 'bandpass', frequency: 1200 + Math.random() * 1800, Q: 0.7 });
     const gain = new GainNode(context, { gain: STATIC.level * this.volume });
