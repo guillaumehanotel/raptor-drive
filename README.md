@@ -94,6 +94,10 @@ aux chocs, en glisse et sur le gravier (pas dans Firefox). L'aide affiche les bo
 
 `src/hud.ts` pilote le HUD (`index.html`, `src/style.css`), toujours avec des données réelles du jeu.
 
+- `src/mission.ts` : il y a toujours une destination en cours, un lieu nommé à 10 km au moins (14 au plus). Elle est
+  écrite sous l'heure, épinglée sur la boussole (collée au bord quand elle est hors du bandeau) et sur la mini-carte
+  (collée au bord du cercle). Entrer dans le lieu affiche « Arrivé » puis tire la suivante. Ni argent, ni chrono, rien
+  n'est enregistré. `node tools/test-mission.mjs` vérifie les distances et l'enchaînement.
 - `src/compass.ts` : boussole avec le soleil, le départ (drapeau), les arches et les rochers-champignons, et leur distance.
 - `src/speedometer.ts` : compte-tours rond, vitesse et rapport.
 - `src/offroad.ts` : silhouettes qui penchent avec le pick-up, roues au sol, adhérence ; visible en pente, en glisse, en l'air

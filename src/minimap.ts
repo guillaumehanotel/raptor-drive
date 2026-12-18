@@ -35,8 +35,8 @@ export class Minimap {
     this.context.scale(ratio, ratio);
   }
 
-  /** `view` is the direction shown upward, `heading` the one the truck points to (radians). Going fast shows farther. */
-  update(x: number, z: number, view: number, heading: number, speed: number, dt: number): void {
+  /** `goal` stays on the rim until it is in range. `view` is the direction shown upward, `heading` the one the truck points to (radians). Going fast shows farther. */
+  update(x: number, z: number, view: number, heading: number, speed: number, dt: number, goal: { x: number; z: number } | null): void {
     const wanted = RANGE.still + (RANGE.fast - RANGE.still) * Math.min(1, Math.abs(speed) / FAST);
     this.range += (wanted - this.range) * (1 - Math.exp(-ZOOM_RATE * dt));
     this.wait -= dt;
@@ -87,6 +87,11 @@ export class Minimap {
     const [sx, sy] = toScreen(-x, -z);
     const inside = Math.min(1, (RADIUS - 14) / Math.max(Math.hypot(sx, sy), 1));
     drawPictogram(c, 'start', sx * inside, sy * inside, 16);
+    if (goal) {
+      const [gx, gy] = toScreen(goal.x - x, goal.z - z);
+      const within = Math.min(1, (RADIUS - 14) / Math.max(Math.hypot(gx, gy), 1));
+      drawPictogram(c, 'goal', gx * within, gy * within, 20);
+    }
 
     c.rotate(view - heading);
     c.beginPath();

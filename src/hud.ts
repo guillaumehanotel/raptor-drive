@@ -1,6 +1,8 @@
+import { SITE_NAMES } from './atlas';
 import { bearing, Compass, formatDistance, type Mark } from './compass';
 import { Help } from './help';
 import { Minimap } from './minimap';
+import { Mission } from './mission';
 import { Offroad, type OffroadState } from './offroad';
 import { Regions } from './regions';
 import { Speedometer } from './speedometer';
@@ -10,6 +12,7 @@ const SIGHT_RANGE = 700; // m, landmarks worth a mark on the compass
 const TITLE_TIME = 3.2; // s
 const TITLE_GAP = 150; // s between two big titles, regions go by fast
 const ACTIONS_TIME = 6; // s without touching the mouse or the keyboard shortcuts
+const ARRIVED_TIME = 3; // s the reached place stays written before the next one
 const RESULT_TIME = 1.4; // s a finished jump or drift stays on screen
 
 export interface HudState extends OffroadState {
@@ -49,6 +52,8 @@ export class Hud {
   private readonly compass = new Compass($<HTMLCanvasElement>('compass'));
   private readonly minimap: Minimap;
   private readonly regions: Regions;
+  private readonly mission: Mission;
+  private arrived = { name: '', left: 0 };
   private readonly speedometer = new Speedometer($('speedometer'));
   private readonly offroad = new Offroad();
   private readonly discovered = new Set<string>();
@@ -64,6 +69,7 @@ export class Hud {
   constructor(private readonly terrain: Terrain) {
     this.minimap = new Minimap($<HTMLCanvasElement>('minimap'), $('scale'), terrain);
     this.regions = new Regions(terrain);
+    this.mission = new Mission(terrain);
     $('help-button').addEventListener('click', () => this.help.toggle());
     window.addEventListener('pointermove', () => { this.quiet = 0; });
     window.addEventListener('keydown', (e) => { if (e.code === 'Tab') this.quiet = 0; });
@@ -74,6 +80,7 @@ export class Hud {
     this.discovered.clear();
     this.region = '';
     this.sinceTitle = Infinity;
+    this.arrived.left = 0;
   }
 
   update(s: HudState, dt: number): void {
@@ -102,8 +109,19 @@ export class Hud {
       const distance = Math.hypot(dx, dz);
       if (distance < SIGHT_RANGE) sights.push({ sight: landmark.kind, bearing: bearing(dx, dz), distance });
     }
+    const reached = this.mission.update(s.x, s.z);
+    if (reached) this.arrived = { name: SITE_NAMES[reached.kind], left: ARRIVED_TIME };
+    this.arrived.left -= dt;
+    const goal = this.mission.target;
+    if (goal) {
+      const [dx, dz] = [goal.x - s.x, goal.z - s.z];
+      const distance = Math.hypot(dx, dz);
+      sights.push({ sight: 'goal', bearing: bearing(dx, dz), distance, pinned: true });
+      setText($('mission'), this.arrived.left > 0 ? `Arrivé · ${this.arrived.name}` : `${SITE_NAMES[goal.kind]} · ${formatDistance(distance)}`);
+    }
+    $('mission').hidden = !goal;
     this.compass.draw(bearing(Math.sin(s.view), Math.cos(s.view)), sights.sort((a, b) => a.distance - b.distance));
-    this.minimap.update(s.x, s.z, s.view, s.heading, s.speed, dt);
+    this.minimap.update(s.x, s.z, s.view, s.heading, s.speed, dt, goal);
 
     const region = this.regions.at(s.x, s.z);
     this.sinceTitle += dt;

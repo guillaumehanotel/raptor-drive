@@ -14,6 +14,7 @@ export interface Mark {
   sight: Sight;
   bearing: number; // degrees
   distance: number; // m
+  pinned?: boolean; // stays on the edge of the strip when it is out of the field
 }
 
 /** Clockwise from north (-Z), in degrees, of a direction on the ground. */
@@ -61,18 +62,21 @@ export class Compass {
 
     c.font = '600 14px "Barlow Condensed", sans-serif';
     const labelled: number[] = [];
-    const shown = sights.map((mark) => ({ ...mark, x: at(mark.bearing) })).filter(({ x }) => x > 0 && x < WIDTH);
-    for (const { x, distance } of shown) {
-      if (labelled.some((other) => Math.abs(other - x) < LABEL_GAP)) continue; // the nearest one keeps its distance
+    const shown = sights
+      .map((mark) => ({ ...mark, x: mark.pinned ? Math.min(WIDTH - 28, Math.max(28, at(mark.bearing))) : at(mark.bearing) }))
+      .filter(({ x }) => x > 0 && x < WIDTH)
+      .sort((a, b) => Number(b.pinned ?? false) - Number(a.pinned ?? false)); // stable: the pinned one, then the nearest
+    for (const { x, distance, pinned } of shown) {
+      if (labelled.some((other) => Math.abs(other - x) < LABEL_GAP)) continue; // the first one keeps its distance
       labelled.push(x);
-      c.globalAlpha = fade(x);
+      c.globalAlpha = pinned ? 1 : fade(x);
       c.fillStyle = BONE;
       c.fillText(formatDistance(distance), x, ICONS + 24);
     }
     c.shadowColor = 'transparent';
-    for (const { x, sight } of shown.reverse()) {
-      c.globalAlpha = fade(x);
-      drawPictogram(c, sight, x, ICONS, 15);
+    for (const { x, sight, pinned } of shown.reverse()) {
+      c.globalAlpha = pinned ? 1 : fade(x);
+      drawPictogram(c, sight, x, ICONS, pinned ? 19 : 15);
     }
 
     // Straight ahead.

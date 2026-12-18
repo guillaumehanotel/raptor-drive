@@ -1,6 +1,10 @@
 # Idées pour donner un objectif au jeu
 
-Note du 18/12/2026. Rien de tout cela n'est codé.
+Note du 18/12/2026.
+
+**Fait le 18/12/2026, en version nue** : une destination toujours en cours, à 10 km au moins, montrée sous l'heure, sur
+la boussole et sur la mini-carte ; on y entre, la suivante arrive (`src/mission.ts`). Volontairement sans argent, sans
+amélioration, sans carburant et sans dégâts. Le reste de cette note n'est pas codé.
 
 Le jeu est aujourd'hui un bac à sable : on roule et on regarde, mais rien ne dit « va là » ni « tu as réussi ».
 
