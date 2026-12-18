@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#181c20" />
+    <title>Radio</title>
+    <link rel="icon" href="./public/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/radio/web.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Radio</h1>
+      <div id="failure" role="alert" hidden>
+        <p>La liste des stations ne répond pas.</p>
+        <button id="retry" type="button">Réessayer</button>
+      </div>
+      <ul id="stations"></ul>
+    </main>
+
+    <section id="player" aria-label="Lecteur" hidden>
+      <div id="progress"><i></i></div>
+      <img id="logo" alt="" />
+      <div id="now">
+        <div id="station"></div>
+        <b id="title"></b>
+        <div id="artist"></div>
+      </div>
+      <div id="time"></div>
+      <div id="controls">
+        <button id="previous" type="button" aria-label="Station précédente"></button>
+        <button id="toggle" type="button"></button>
+        <button id="next" type="button" aria-label="Station suivante"></button>
+      </div>
+      <label id="volume"><span id="volume-icon"></span><input type="range" min="0" max="10" step="1" aria-label="Volume" /></label>
+    </section>
+    <script type="module" src="/src/radio/web.ts"></script>
+  </body>
+</html>

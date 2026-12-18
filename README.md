@@ -175,6 +175,17 @@ rsync -a radio/stations.json rasp:Workspaces/raspberry/selfhosted/data/gta6-radi
 Un sous-dossier de `radio/source/` = une station, un fichier `01 - Artiste - Titre.mp3` = un morceau, `cover.jpg` = son logo. Le script mesure la
 durée et le volume de chacun pour qu'ils sonnent tous aussi fort.
 
+### Page web
+
+La radio s'écoute aussi sans le jeu, sur le réseau privé : https://radio.home.guiguihub.ovh (Tailscale) ou
+`http://192.168.1.36:8800`. `radio.html` et `src/radio/web.ts` réutilisent `player.ts` : la page et le jeu jouent le même
+morceau au même instant. Pour la modifier, `npx vite -c vite.radio.config.mjs` puis `/radio.html` (morceaux lus sur le Pi).
+Pour la publier :
+
+```bash
+npm run build:radio && rsync -a --delete dist-radio/ rasp:Workspaces/raspberry/selfhosted/data/gta6-radio/web/
+```
+
 ## Modèle
 
 - `public/models/ranger.glb` : le modèle du jeu, un Ranger Raptor avec l'intérieur du F-150 Raptor mis à ses dimensions.
