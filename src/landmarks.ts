@@ -49,13 +49,13 @@ function shapeOf(l: Landmark): Shape {
     const count = 1 + Math.floor(r(6) * 3.99);
     for (let i = 0; i < count; i++) {
       const angle = r(10 + i) * Math.PI * 2, far = i ? 4.5 + 5.5 * r(20 + i) : 0;
-      const stem = 1.2 + 1.1 * r(30 + i);
+      const stem = 1.5 + 1.0 * r(30 + i);
       shape.columns.push({
         x: Math.cos(angle) * far, z: Math.sin(angle) * far,
-        height: i ? 5 + 8 * r(40 + i) : 10 + 6 * r(40), stem, flare: 0.6 + 1.5 * r(50 + i), pinch: 0.1 + 0.4 * r(60 + i),
+        height: i ? 5 + 8 * r(40 + i) : 10 + 6 * r(40), stem, flare: 0.6 + 1.5 * r(50 + i), pinch: 0.08 + 0.24 * r(60 + i),
         leanX: (r(70 + i) - 0.5) * 0.18, leanZ: (r(80 + i) - 0.5) * 0.18,
         cap: !i || r(90 + i) < 0.7 ? stem * (1.4 + 0.9 * r(100 + i)) : 0, capThick: 1.8 + 1.4 * r(110 + i),
-        capX: (r(120 + i) - 0.5) * 1.6, capZ: (r(130 + i) - 0.5) * 1.6, tilt: (r(140 + i) - 0.5) * 0.35,
+        capX: (r(120 + i) - 0.5) * 1.0, capZ: (r(130 + i) - 0.5) * 1.0, tilt: (r(140 + i) - 0.5) * 0.35,
       });
     }
   } else if (r(7) < 0.5) {
@@ -94,13 +94,13 @@ export function landmarkDistance(l: Landmark, wx: number, wy: number, wz: number
     const t = Math.max(0, Math.min(1, dy / col.height));
     const spire = col.cap ? 1 : 1 - 0.75 * smoothstep(0.55, 1, t);
     const radius = col.stem * (1 + col.flare * smoothstep(0.4, -0.05, t)) * (1 - col.pinch * Math.exp(-(((t - 0.68) / 0.17) ** 2))) * spire;
-    let part = smax(Math.hypot(x - cx, z - cz) - radius, dy - col.height, 0.6);
+    let part = smax(Math.hypot(x - cx, z - cz) - radius, dy - col.height - (col.cap ? col.capThick * 0.4 : 0), 0.6);
     if (col.cap) {
       const [px, pz] = [x - cx - col.capX, z - cz - col.capZ];
-      const py = dy - col.height - col.capThick * 0.25 - col.tilt * px;
+      const py = dy - col.height - col.capThick * 0.1 - col.tilt * px;
       const flat = py < 0 ? 0.55 : 1; // hard underside, rounded top
       const q = Math.hypot(px / col.cap, py / (col.capThick * flat), pz / (col.cap * 0.85));
-      part = smin(part, (Math.min(q, 2.5) - 1) * Math.min(col.cap * 0.85, col.capThick * flat), 0.7);
+      part = smin(part, (q - 1) * Math.min(col.cap * 0.85, col.capThick * flat), 0.9);
     }
     d = Math.min(d, part);
   }
@@ -223,6 +223,22 @@ export function meshLandmark(l: Landmark): LandmarkMesh {
       }
     }
   }
+  // Whatever the dice gave, nothing floats: only pieces rooted in the ground are kept.
+  const parent = Int32Array.from({ length: position.length / 3 }, (_, i) => i);
+  const find = (i: number) => {
+    while (parent[i] !== i) i = parent[i] = parent[parent[i]];
+    return i;
+  };
+  for (let i = 0; i < index.length; i += 3) {
+    parent[find(index[i])] = find(index[i + 1]);
+    parent[find(index[i + 1])] = find(index[i + 2]);
+  }
+  const rooted = new Set<number>();
+  for (let v = 0; v < parent.length; v++) if (position[v * 3 + 1] < 0) rooted.add(find(v));
+  const kept = index.filter((_, i) => rooted.has(find(index[i - (i % 3)])));
+  index.length = 0;
+  for (const i of kept) index.push(i);
+
   const normal = new Float32Array(position.length);
   for (let v = 0; v < position.length; v += 3) {
     const [x, y, z] = [l.x + position[v], l.y + position[v + 1], l.z + position[v + 2]];
