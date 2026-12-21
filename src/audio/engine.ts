@@ -1,5 +1,6 @@
 import { DRIVES, type Motor, IDLE_RPM, LIMITER_RPM, RATIOS, REDLINE } from './drivetrain';
 import { EngineDSP, STEMS } from './vendor/rawcommit.js';
+import { Turbine } from './turbine';
 
 // 3.5 L EcoBoost. Use commas because RawCommit parses hyphens as minus signs.
 const V6 = {
@@ -115,28 +116,22 @@ export class EngineSound {
   private readonly fadeStep: number;
   private tracks = buffers(128);
 
-  private phase = [0, 0];
+  private readonly turbines: Turbine[];
   constructor(private rate: number) {
     // Allocate once outside the real-time render loop. Only the selected engine runs.
     const build = (params: Record<string, number | string | boolean>) =>
       new EngineDSP(rate, { params, rpm: Number(params['engine.idle']), gear: 1 });
     this.engines = { ranger: build(V6), peugeot: build(TRIPLE), harley: build(TWIN), tuktuk: build(SINGLE), vw: build(BOXER), sandshark: build(FOUR), hopper: build(RACING_V6), multipla: build(DIESEL), batmobile: build(TURBINE_V8), impala: build(V8), delorean: build(PRV), verona: null, teemto: null };
+    this.turbines = [new Turbine(rate, 0), new Turbine(rate, 1)];
     this.fadeStep = 1 / (0.025 * rate);
   }
 
-  render(motor: Motor, frames: number, rpm: number, load: number, gear: number, shifting: boolean): void {
+  render(motor: Motor, frames: number, rpm: number, load: number, gear: number, shifting: boolean, boost: number, bend: number): void {
     if (frames > this.tracks[0][0].length) this.tracks = buffers(frames);
     if (motor !== this.active && this.fade === 0) this.active = motor;
     const dsp = this.engines[this.active];
     if (this.active === 'teemto') {
-      for (let side = 0; side < 2; side++) {
-        const step = 2 * Math.PI * (39 + rpm * 0.019) * (side ? 1.027 : 1) / this.rate;
-        for (let i = 0; i < frames; i++) {
-          const p = this.phase[side] = (this.phase[side] + step) % (Math.PI * 2);
-          const whine = Math.sin(p * 7 + 1.8 * Math.sin(p * 2));
-          this.tracks[0][side][i] = (0.16 + 0.18 * load) * (Math.sin(p) + 0.45 * whine + 0.2 * Math.sin(p * 11));
-        }
-      }
+      this.turbines.forEach((turbine, side) => turbine.render(this.tracks[0][side], frames, rpm, load, boost, bend));
       return;
     }
     if (!dsp) return;

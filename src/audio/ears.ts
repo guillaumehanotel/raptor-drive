@@ -20,6 +20,8 @@ export class Ears {
   private suspension = 0;
   private scrape = 0;
   private clock = 0;
+  private away = 0; // m from the camera at the last image
+  private approach = 0;
 
   constructor(
     private vehicle: Vehicle,
@@ -93,7 +95,7 @@ export class Ears {
   }
 
   /** Once per drawn frame. */
-  listen(input: DriveInput, camera: THREE.Camera): { telemetry: Telemetry; hits: Hit[] } {
+  listen(input: DriveInput, camera: THREE.Camera, dt: number): { telemetry: Telemetry; hits: Hit[] } {
     const { vehicle, drivetrain } = this;
     const speed = Math.abs(vehicle.speed);
     const contact = [0, 1, 2, 3].filter((i) => vehicle.controller.wheelIsInContact(i)).length / 4;
@@ -105,6 +107,10 @@ export class Ears {
 
     const toCamera = camera.position.clone().sub(vehicle.body.position);
     const distance = toCamera.length();
+    const closing = dt > 0 ? (this.away - distance) / dt : 0;
+    this.away = distance;
+    // Another view is a jump, not a movement.
+    this.approach += ((Math.abs(closing) < 90 ? closing : 0) - this.approach) * (1 - Math.exp(-dt / 0.05));
     const ahead = new THREE.Vector3(0, 0, 1).applyQuaternion(vehicle.body.quaternion).dot(toCamera) / Math.max(distance, 0.1);
 
     const hits: Hit[] = [];
@@ -121,7 +127,8 @@ export class Ears {
       hits,
       telemetry: {
         motor: vehicle.car,
-        rpm: Math.max(drivetrain.rpm, DRIVES[vehicle.car].idle),
+        // The turbines are heard spooling up from nothing; the other engines have their own starter.
+        rpm: vehicle.pod ? drivetrain.rpm : Math.max(drivetrain.rpm, DRIVES[vehicle.car].idle),
         running: drivetrain.running ? 1 : 0,
         cranking: drivetrain.cranking ? 1 : 0,
         load: drivetrain.load,
@@ -140,6 +147,7 @@ export class Ears {
         scrape: this.scrape,
         front: (ahead + 1) / 2,
         distance,
+        approach: this.approach,
       },
     };
   }

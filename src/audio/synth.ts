@@ -29,6 +29,7 @@ export interface Telemetry {
   boost: number; // 0..1
   front: number; // 0 = heard from behind, 1 = from the front
   distance: number; // m from the listener
+  approach: number; // m/s toward the listener
 }
 
 export type HitKind = 'landing' | 'bottom' | 'metal' | 'crate' | 'soft';
@@ -40,11 +41,11 @@ export interface Hit {
 
 const SILENT: Telemetry = {
   motor: 'ranger', rpm: IDLE_RPM, running: 0, cranking: 0, load: 0, gear: 1, shifting: false, speed: 0, contact: 1, slide: 0, sand: 1, gravel: 0, firm: 0, wet: 0,
-  suspension: 0, brake: 0, scrape: 0, boost: 0, front: 0, distance: 9,
+  suspension: 0, brake: 0, scrape: 0, boost: 0, front: 0, distance: 9, approach: 0,
 };
 
 /** Heard after a landing, on top of the blow itself, and the boost catching fire. */
-type Layer = 'weight' | 'rattle' | 'shower' | 'ignite';
+type Layer = 'weight' | 'rattle' | 'shower' | 'ignite' | 'flare';
 
 // Struck objects ring at a few frequencies: [Hz, share, seconds to fade].
 const MODES: Record<HitKind | Layer, [number, number, number][]> = {
@@ -57,6 +58,7 @@ const MODES: Record<HitKind | Layer, [number, number, number][]> = {
   rattle: [[268, 0.3, 0.05], [731, 0.3, 0.035], [1490, 0.26, 0.028], [2630, 0.16, 0.02]],
   shower: [],
   ignite: [[46, 0.8, 0.16], [83, 0.5, 0.1]],
+  flare: [[128, 0.5, 0.09], [262, 0.3, 0.14]], // the podracer's afterburners crack open
 };
 const THUMP: Record<HitKind | Layer, [number, number, number]> = { // noise: low-pass Hz, level, fade in s
   landing: [1450, 0.85, 0.085],
@@ -68,6 +70,7 @@ const THUMP: Record<HitKind | Layer, [number, number, number]> = { // noise: low
   rattle: [3400, 0.3, 0.03],
   shower: [3000, 0.3, 0.32],
   ignite: [1300, 1, 0.2],
+  flare: [4600, 0.6, 0.07],
 };
 
 interface Voice {
@@ -127,7 +130,10 @@ export class VehicleSynth {
   }
 
   set(t: Telemetry): void {
-    if (t.boost > 0.2 && this.target.boost <= 0.2) this.strike('ignite', 0.75, 0, 0);
+    if (t.boost > 0.2 && this.target.boost <= 0.2) {
+      this.strike('ignite', 0.75, 0, 0);
+      if (t.motor === 'teemto') this.strike('flare', 0.8, 0, 0);
+    }
     this.target = t;
   }
 
@@ -179,7 +185,9 @@ export class VehicleSynth {
     const ease = 1 - Math.exp(-1 / (0.018 * rate));
     const out = [left, right];
     const t = this.target;
-    this.engine.render(t.motor, left.length, t.rpm, t.load, t.gear, t.shifting);
+    // Stronger than in the air of this world, as films do.
+    const bend = 1 / (1 - clamp(t.approach, -60, 60) / 140);
+    this.engine.render(t.motor, left.length, t.rpm, t.load, t.gear, t.shifting, t.boost, bend);
     for (let i = 0; i < left.length; i++) {
       now.rpm += (t.rpm - now.rpm) * ease;
       now.running += (t.running - now.running) * ease;

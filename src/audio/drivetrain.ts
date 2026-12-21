@@ -27,6 +27,7 @@ export type Motor = keyof typeof DRIVES;
 const SHIFT_TIME = 0.16; // s, torque is cut while the gears swap
 const CRANK = { time: 0.75, rpm: 220, catch: 1900 }; // s, then the revs jump before they settle
 const TRIAL = { wait: 0.25, time: 2 }; // s: once the player stops browsing, then how long the engine is heard
+const SPOOL = { up: 1.5, down: 1.3, trial: 3.2 }; // s, the turbines of the podracer, then how long they are tried
 const MIN_GEAR_TIME = 0.45; // s
 
 export interface DriveState {
@@ -83,6 +84,10 @@ export class Drivetrain {
     const before = this.trial;
     this.trial += dt;
     if (before < TRIAL.wait && this.trial >= TRIAL.wait) this.ignite();
+    if (this.motor === 'teemto') {
+      if (this.trial > TRIAL.wait + SPOOL.trial + SPOOL.down) this.stop();
+      return;
+    }
     if (this.trial > TRIAL.wait + CRANK.time + TRIAL.time) this.stop();
   }
 
@@ -100,7 +105,17 @@ export class Drivetrain {
     if (this.trial >= 0) this.tryOut(dt);
     if (this.motor === 'teemto') {
       this.load = Math.max(s.throttle, s.reverse);
-      const target = 990 + 2100 * this.load + Math.min(2800, Math.abs(s.forward) * 18);
+      const { idle } = DRIVES.teemto;
+      if (!this.running) return;
+      if (this.trial > TRIAL.wait + SPOOL.trial) {
+        this.rpm = Math.max(0, this.rpm - idle * dt / SPOOL.down);
+        return;
+      }
+      if (this.rpm < idle) {
+        this.rpm = Math.min(idle, this.rpm + idle * dt / SPOOL.up);
+        return;
+      }
+      const target = idle + 2100 * this.load + Math.min(2800, Math.abs(s.forward) * 18);
       this.rpm += (target - this.rpm) * (1 - Math.exp(-5 * dt));
       return;
     }

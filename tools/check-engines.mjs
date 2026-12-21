@@ -25,7 +25,7 @@ for (const [motor, idle] of [['ranger', 680], ['peugeot', 825], ['harley', 980],
     const rpm = t < 1 ? idle : t < 3 ? idle + (4900 - idle) * (t - 1) / 2 : 4900 - 3500 * (t - 3);
     const telemetry = { motor, rpm, load, running: 1, cranking: 0, gear: 1, shifting: false, speed: 0,
       contact: 1, slide: 0, sand: 0, gravel: 0, firm: 1, wet: 0, suspension: 0, brake: 0,
-      scrape: 0, boost: 0, front: 0, distance: 6 };
+      scrape: 0, boost: 0, front: 0, distance: 6, approach: 0 };
     processor.port.onmessage({ data: { telemetry, hits: [] } });
     processor.process([], [block]);
     for (let i = 0; i < 128; i++) {
