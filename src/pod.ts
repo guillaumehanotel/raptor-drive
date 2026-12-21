@@ -18,6 +18,7 @@ export interface PodMotion {
 const BANK = { gain: 0.024, max: 0.32, frequency: 1.5, damping: 0.62 }; // rad per m/s² of cornering, into the turn
 const NOSE = { yaw: 0.15, pitch: 0.007, lift: 0.1 }; // rad at full lock, rad per m/s², rad of boost
 const ENGINE = { frequency: 2.6, damping: 0.4, ground: 0.6, reach: 0.22, thrust: 0.012, kick: 2.6 }; // m, m per m/s², m/s back when the boost lights
+const SPREAD = { speed: 0.16, turn: 0.2, brake: 0.1, boost: 0.9, drift: 0.07, frequency: 1.1, damping: 0.35 }; // m outwards for each engine, m/s inwards when the boost lights
 const CABIN = { sway: 0.062, reach: 0.95, pull: 0.016, sink: 0.012, bank: 0.75, frequency: 0.85, damping: 0.34 }; // m per m/s²
 const HOVER = { height: 0.045, cabin: 0.06, shake: 0.007 }; // m
 const FLAP = { brake: 0.95, turn: 0.55, trim: 0.3, frequency: 3.2, damping: 0.7 }; // rad
@@ -57,6 +58,7 @@ interface Side {
   parentRest: THREE.Matrix4;
   center: THREE.Vector3;
   offset: THREE.Matrix4; // of the engine from its usual place
+  spread: Spring;
   rise: Spring;
   surge: Spring;
   flaps: Flap[];
@@ -140,11 +142,11 @@ export class Pod {
         sign: i ? -1 : 1, cable, hook, flaps,
         cableRest: cable.matrixWorld.clone(), hookRest: hook.matrixWorld.clone(), parentRest: cable.parent!.matrixWorld.clone(),
         center: this.model.worldToLocal(this.engines[i].getWorldPosition(new THREE.Vector3())),
-        offset: new THREE.Matrix4(), rise: new Spring(ENGINE.frequency, ENGINE.damping), surge: new Spring(1.9 + 0.25 * i, 0.38),
+        offset: new THREE.Matrix4(), spread: new Spring(SPREAD.frequency + 0.12 * i, SPREAD.damping), rise: new Spring(ENGINE.frequency, ENGINE.damping), surge: new Spring(1.9 + 0.25 * i, 0.38),
       };
     });
-    // Between the inner flanks, where the model has its two emitters.
-    const [from, to] = [370, -370].map((x) => new THREE.Vector3(x, -1223, -6082).applyMatrix4(this.sceneRest)).sort((a, b) => b.x - a.x);
+    // Inside the two emitters of the model, so that the ends never show.
+    const [from, to] = [440, -440].map((x) => new THREE.Vector3(x, -1223, -6082).applyMatrix4(this.sceneRest)).sort((a, b) => b.x - a.x);
     this.lightning = new Lightning(from, to, this.sides[0].offset, this.sides[1].offset);
     const bone = part('Bone_Timon_02');
     this.wheel = { bone, rest: bone.quaternion.clone(), axis: part('Bone_Timon_end_021').position.clone().normalize() };
@@ -195,8 +197,12 @@ export class Pod {
     this.sink.step(clamp(-felt.y * CABIN.sink, -0.3, 0.3), dt);
     this.tilt.step(bank * CABIN.bank, dt);
     this.sides.forEach((side, i) => {
-      const { sign, rise, surge, flaps } = side;
-      if (lit) surge.rate -= ENGINE.kick * (i ? 0.8 : 1.15);
+      const { sign, spread, rise, surge, flaps } = side;
+      if (lit) {
+        surge.rate -= ENGINE.kick * (i ? 0.8 : 1.15);
+        spread.rate -= SPREAD.boost;
+      }
+      spread.step(SPREAD.speed * this.power + SPREAD.turn * Math.abs(turn) - SPREAD.brake * braking, dt);
       rise.step(clamp(ground[i] * ENGINE.ground, -ENGINE.reach, ENGINE.reach), dt);
       surge.step(clamp(felt.z * ENGINE.thrust, -0.15, 0.15) + 0.12 * boost - sign * 0.14 * turn, dt); // the outer one runs ahead
       const inside = Math.max(0, sign * turn);
@@ -227,8 +233,9 @@ export class Pod {
       const { center, sign, offset, cable, hook } = side;
       const phase = sign * 1.7;
       const float = calm ? 0 : HOVER.height * (Math.sin(time * 2.7 + phase) + 0.5 * Math.sin(time * 4.3 + 2 * phase));
+      const apart = Math.max(-0.12, side.spread.at(alpha) + (calm ? 0 : SPREAD.drift * power * Math.sin(time * 1.3 + 0.8 * phase)));
       this.place.set(
-        shake * Math.sin(time * 83 + phase),
+        sign * apart + shake * Math.sin(time * 83 + phase),
         center.x * Math.tan(bank) + side.rise.at(alpha) + float + shake * Math.sin(time * 97 + 3 * phase),
         side.surge.at(alpha),
       ).add(center);
@@ -250,7 +257,7 @@ export class Pod {
       for (const { bone, rest, hinge, spring } of side.flaps) bone.quaternion.copy(rest).multiply(this.aim.setFromAxisAngle(hinge, spring.at(alpha)));
     }
     this.wheel.bone.quaternion.copy(this.wheel.rest).multiply(this.aim.setFromAxisAngle(this.wheel.axis, 3 * yaw));
-    this.lightning.update(time, Math.min(1, 0.55 * power + 0.6 * boost), 0.16 * power + 0.1 * boost, calm);
+    this.lightning.update(time, Math.min(1, 0.55 * power + 0.6 * boost), 0.05 * (power + boost), calm);
 
     for (const jet of this.jets) jet.scale.z = (0.55 + (power + boost) * 0.85) * (0.85 + Math.random() * 0.3);
   }
