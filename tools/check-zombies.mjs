@@ -1,6 +1,7 @@
 // Start Vite first. Use the actual game world with a manual clock for deterministic impacts.
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+import { GARAGE } from './garage.mjs';
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
 try {
   const page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 820, height: 510 } });
@@ -50,7 +51,7 @@ try {
   });
   console.log('Population', crowd);
   assert.ok(crowd >= 3 && crowd <= 60);
-  for (const name of ['ranger','peugeot','harley','tuktuk','verona','vw','teemto']) {
+  for (const name of GARAGE) {
     await page.waitForFunction(n => window.__game.vehicle.car === n, name);
     const result = await page.evaluate(() => {
       const g = window.__game, z = g.zombies, car = g.vehicle;

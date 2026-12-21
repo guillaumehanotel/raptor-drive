@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { Pod } from './pod';
 import type { DriveInput } from './input';
-import { Rider } from './rider';
+import { Rider, type Seat } from './rider';
 import { Lights } from './lights';
 import { BodyLean } from './body-lean';
 import { FREE, Righting, storedHandling, storeHandling, type Handling } from './handling';
@@ -12,8 +12,16 @@ import type { TireMark } from './tracks';
 
 // Model space (three.js, from the Blender export): front = +Z, left = +X, up = +Y,
 // origin on the ground under the middle of the truck.
-export const CARS = ['ranger', 'peugeot', 'harley', 'tuktuk', 'verona', 'vw', 'teemto'] as const;
-export type Car = typeof CARS[number];
+const ALL_CARS = ['ranger', 'peugeot', 'harley', 'tuktuk', 'verona', 'vw', 'teemto', 'sandshark', 'hopper'] as const;
+export type Car = typeof ALL_CARS[number];
+/** The buggies are only in the garage where their files are: they may not be published. The tools that run outside vite.config have no list. */
+export const CARS: readonly Car[] = ALL_CARS.filter((car) => typeof MODELS === 'undefined' || `${car}.glb` in MODELS);
+
+/** The two open buggies, in metres. */
+const BUGGIES: Partial<Record<Car, { halfX: number; bottom: number; top: number }>> = {
+  sandshark: { halfX: 0.85, bottom: 0.36, top: 1.24 },
+  hopper: { halfX: 0.97, bottom: 0.33, top: 1.7 },
+};
 export const WHEEL_NAMES = ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'] as const;
 const FRONT = [true, true, false, false];
 
@@ -266,13 +274,15 @@ export class Vehicle {
     const bike = car === 'harley' || car === 'verona';
     const taxi = car === 'tuktuk';
     const van = car === 'vw';
+    const buggy = BUGGIES[car];
     if (bike) this.rider = new Rider(car === 'verona' ? 'verona' : 'harley');
-    if (taxi || car === 'ranger' || peugeot || van) this.driver = new Rider(taxi ? 'tuktuk' : car as 'ranger' | 'peugeot' | 'vw');
+    if (!bike && car !== 'teemto') this.driver = new Rider(car as Seat);
     this.crank = model.getObjectByName('crank');
     const spawn = new THREE.Vector3(0, terrain.height(0, 0) + 1, 0);
 
     // Pull the wheels out of the model: the rest becomes the body that follows the chassis.
     const hubs: THREE.Vector3[] = [];
+    const radii: number[] = [];
     let radius = 0.47;
 
     // Four suspension rays support the hovercraft without visible wheels.
@@ -283,6 +293,7 @@ export class Vehicle {
         const hub = hubs[hubs.length - 1].clone();
         hub.x = -hub.x;
         hubs.push(hub);
+        radii.push(radius);
         continue;
       }
       const node = model.getObjectByName(name);
@@ -293,13 +304,14 @@ export class Vehicle {
       hubs.push(hub);
       const box = new THREE.Box3().setFromObject(node);
       radius = (box.max.y - box.min.y) / 2;
+      radii.push(radius);
       node.removeFromParent();
       node.position.set(0, 0, 0);
       this.wheelBaseQuat.push(node.quaternion.clone());
       this.wheels.push(node);
       this.body.add(node);
     }
-    const pivot = model.getObjectByName('steering308');
+    const pivot = model.getObjectByName('steering308') ?? model.getObjectByName('handwheel');
     if (bike || taxi) this.fork = model.getObjectByName('fork');
     this.handwheel = pivot ?? (car === 'ranger' ? detach(model, STEERING.center, isSteeringWheel) : new THREE.Group());
     if (!pivot) this.handwheel.position.copy(van ? VAN_WHEEL : STEERING.center);
@@ -326,10 +338,10 @@ export class Vehicle {
         .setLinearDamping(0.05)
         .setAngularDamping(0.4),
     );
-    const halfX = pod ? 1.5 : taxi ? 0.68 : van ? 0.81 : bike ? 0.235 : peugeot ? 0.93 : BODY_WIDTH / 2;
+    const halfX = pod ? 1.5 : buggy ? buggy.halfX : taxi ? 0.68 : van ? 0.81 : bike ? 0.235 : peugeot ? 0.93 : BODY_WIDTH / 2;
     const halfZ = car === 'verona' ? 0.84 : bike ? 0.96 : size.z / 2 - 0.1;
-    const bottom = pod ? 0.65 : taxi || van ? 0.23 : bike ? 0.16 : peugeot ? 0.2 : radius + 0.1;
-    const top = pod ? 2.5 : taxi ? 1.91 : van ? 1.88 : bike ? 1.22 : (peugeot ? 1.46 : ROOF) - 0.05;
+    const bottom = pod ? 0.65 : buggy ? buggy.bottom : taxi || van ? 0.23 : bike ? 0.16 : peugeot ? 0.2 : radius + 0.1;
+    const top = pod ? 2.5 : buggy ? buggy.top : taxi ? 1.91 : van ? 1.88 : bike ? 1.22 : (peugeot ? 1.46 : ROOF) - 0.05;
     const halfY = (top - bottom) / 2;
     // Box inertia, but the center of mass sits at axle height (collider-local), so the
     // truck does not roll over on every turn.
@@ -359,7 +371,7 @@ export class Vehicle {
     hubs.forEach((hub, i) => {
       const connection = { x: hub.x, y: hub.y + TUNING.suspensionRest - sag, z: hub.z };
       this.connections.push(connection);
-      this.controller.addWheel(connection, { x: 0, y: -1, z: 0 }, { x: -1, y: 0, z: 0 }, TUNING.suspensionRest, taxi && i < 2 ? 0.278 : radius);
+      this.controller.addWheel(connection, { x: 0, y: -1, z: 0 }, { x: -1, y: 0, z: 0 }, TUNING.suspensionRest, taxi && i < 2 ? 0.278 : radii[i] ?? radius);
       this.controller.setWheelMaxSuspensionTravel(i, TUNING.suspensionTravel);
       this.controller.setWheelSuspensionStiffness(i, TUNING.suspensionStiffness);
       this.controller.setWheelSuspensionCompression(i, TUNING.suspensionCompression);
@@ -751,7 +763,7 @@ export class Vehicle {
       brake = planar < 1.5 ? TUNING.parkingBrake : TUNING.idleBrake;
     }
 
-    engine *= this.car === 'teemto' ? 1.8 : this.car === 'verona' ? 0.32 : this.car === 'tuktuk' ? 0.55 : this.car === 'vw' ? 0.72 : 1;
+    engine *= this.car === 'teemto' ? 1.8 : this.car === 'verona' ? 0.32 : this.car === 'tuktuk' ? 0.55 : this.car === 'vw' ? 0.72 : this.car === 'sandshark' ? 1.2 : 1;
     const pedal = Math.max(input.throttle, input.reverse);
     this.lights.brake.lit = input.handbrake || (pedal > 0.05 && brake > 0);
     if (engine) this.lights.reverse.lit = engine < 0;

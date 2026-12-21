@@ -47,6 +47,12 @@ export class ImpactRig {
     else if (car === 'tuktuk') {
       box(x, 0.27, 1.91, -z, z - 0.58);
       box(0.36, 0.52, 1.17, z - 0.58, z - 0.21);
+    } else if (car === 'sandshark') {
+      box(x, 0.36, 0.85, -z, z);
+      box(0.5, 0.85, 1.25, -z, 0.3);
+    } else if (car === 'hopper') {
+      box(x, 0.33, 1.02, -z, z);
+      box(0.72, 1.02, 1.75, -z, 0.35);
     } else {
       const ford = car === 'ranger';
       const hood = ford ? 1.24 : 0.83;

@@ -27,6 +27,8 @@ export class Flames {
     const peugeot = car === 'peugeot';
     const tips = car === 'tuktuk' ? [new THREE.Vector3(-0.4, 0.27, -1.37)]
       : car === 'vw' ? [new THREE.Vector3(0.56, 0.31, -2.22)]
+      : car === 'sandshark' ? [new THREE.Vector3(0.17, 1.16, -1.46), new THREE.Vector3(-0.17, 1.16, -1.46)]
+      : car === 'hopper' ? [new THREE.Vector3(0.37, 1.18, -2.42), new THREE.Vector3(-0.37, 1.18, -2.42)]
       : bike ? [new THREE.Vector3(-0.174, 0.195, -1.02)] : peugeot ? [new THREE.Vector3(0.64, 0.28, -2.12), new THREE.Vector3(-0.64, 0.28, -2.12)] : TIPS;
     // `uv.y` runs from the tip of the pipe (0) to the end of the flame (1).
     const profile = Array.from({ length: 17 }, (_, i) => {

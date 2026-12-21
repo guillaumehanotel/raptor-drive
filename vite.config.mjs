@@ -60,6 +60,12 @@ export default defineConfig(({ command }) => ({
   base: './', // GitHub Pages serves the game from a subfolder
   server: { watch: { ignored: ['**/radio/source/**'] } },
   plugins: [{
+    name: 'models', // MODELS is read once: a file added, rebuilt or removed needs a new list
+    configureServer(server) {
+      const refresh = (file) => { if (file.startsWith(MODELS) && file.endsWith('.glb')) void server.restart(); };
+      for (const event of ['add', 'change', 'unlink']) server.watcher.on(event, refresh);
+    },
+  }, {
     name: 'radio',
     configureServer: (server) => { server.middlewares.use('/radio', serveRadio); },
     configurePreviewServer: (server) => { server.middlewares.use('/radio', serveRadio); },

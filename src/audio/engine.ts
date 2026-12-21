@@ -69,6 +69,18 @@ const BOXER = {
   'exhaust.length': 1.24, 'exhaust.muffler': 0.52, 'trans.ratios': DRIVES.vw.ratios.join(','),
 };
 
+// A light four with two open megaphones.
+const FOUR = {
+  ...BOXER, 'engine.idle': DRIVES.sandshark.idle, 'engine.basePitch': 72, 'engine.pitchRise': 9, 'engine.decay': 21, 'engine.idleRough': 1.4,
+  'exhaust.length': 0.8, 'exhaust.diameter': 58, 'exhaust.muffler': 0.12, 'exhaust.noise': 0.34, 'pops.backfire': 0.24, 'pops.crackle': 0.34,
+  'trans.ratios': DRIVES.sandshark.ratios.join(','),
+};
+// Six throttle bodies, no turbo, hardly any silencer.
+const RACING_V6 = {
+  ...V6, 'engine.idle': DRIVES.hopper.idle, 'engine.basePitch': 58, 'engine.decay': 24, 'engine.idleRough': 1.5, 'turbo.enabled': false, 'turbo.twin': false, 'turbo.bov': 'none',
+  'exhaust.length': 1.1, 'exhaust.muffler': 0.18, 'exhaust.noise': 0.3, 'pops.crackle': 0.3, 'trans.ratios': DRIVES.hopper.ratios.join(','),
+};
+
 const buffers = (size: number) => STEMS.map(() => [new Float32Array(size), new Float32Array(size)]);
 
 /** Render RawCommit's separate tracks in the same worklet as the road and collisions. */
@@ -84,7 +96,7 @@ export class EngineSound {
     // Allocate once outside the real-time render loop. Only the selected engine runs.
     const build = (params: Record<string, number | string | boolean>) =>
       new EngineDSP(rate, { params, rpm: Number(params['engine.idle']), gear: 1 });
-    this.engines = { ranger: build(V6), peugeot: build(TRIPLE), harley: build(TWIN), tuktuk: build(SINGLE), vw: build(BOXER), verona: null, teemto: null };
+    this.engines = { ranger: build(V6), peugeot: build(TRIPLE), harley: build(TWIN), tuktuk: build(SINGLE), vw: build(BOXER), sandshark: build(FOUR), hopper: build(RACING_V6), verona: null, teemto: null };
     this.fadeStep = 1 / (0.025 * rate);
   }
 

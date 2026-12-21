@@ -46,7 +46,7 @@ import { Sandstorm } from './sandstorm';
 import { CARS, type Car, GRAVITY, Vehicle } from './vehicle';
 import { WIND } from './worldgen';
 
-const CAR_NAMES: Record<Car, string> = { ranger: 'Ford Ranger Raptor', peugeot: 'Peugeot 308', harley: 'Harley Iron 883', tuktuk: 'Tuk-tuk', verona: 'Ardis Verona 28″', vw: 'VW Van', teemto: 'Teemto Podracer' };
+const CAR_NAMES: Record<Car, string> = { ranger: 'Ford Ranger Raptor', peugeot: 'Peugeot 308', harley: 'Harley Iron 883', tuktuk: 'Tuk-tuk', verona: 'Ardis Verona 28″', vw: 'VW Van', teemto: 'Teemto Podracer', sandshark: 'Sandshark', hopper: 'Dune Hopper' };
 const CAR_KEY = 'raptor-drive:car';
 const FIXED_DT = 1 / 60;
 const RADIO_PATIENCE = 4000; // ms, then the game starts without it
@@ -205,7 +205,7 @@ async function main(): Promise<void> {
       if (!flames) vehicle.shell.add(unlitGlow());
       const person = vehicle.rider ?? vehicle.driver;
       if (person) vehicle.shell.add(person);
-      const mirrors = pod || car === 'verona' || car === 'tuktuk' ? null : new Mirrors(vehicle.shell.getObjectByName('fork') ?? vehicle.shell, peugeot);
+      const mirrors = pod || ['verona', 'tuktuk', 'sandshark', 'hopper'].includes(car) ? null : new Mirrors(vehicle.shell.getObjectByName('fork') ?? vehicle.shell, peugeot);
       const cabin = car !== 'ranger' ? null : new Cabin(vehicle.body, player);
       const kit = { vehicle, dirt, flames, mirrors, cabin };
       garage.set(car, kit);
@@ -240,14 +240,17 @@ async function main(): Promise<void> {
     else if (car === 'verona') follow.eye.set(0, 1.63, -0.22);
     else if (car === 'vw') follow.eye.set(0.39, 1.49, 1.42);
     else if (car === 'tuktuk') follow.eye.set(0, 1.35, 0.36);
+    else if (car === 'sandshark') follow.eye.set(0, 1.32, -0.02);
+    else if (car === 'hopper') follow.eye.set(0.247, 1.33, -0.22);
     else if (follow.bike) follow.eye.set(0, 1.435, -0.24);
     else if (peugeot) follow.eye.set(0.36, 1.17, 0.06);
     else follow.eye.copy(fordEye);
     label.textContent = CAR_NAMES[car];
     switchCar.setAttribute('aria-label', label.textContent + ' — changer de véhicule');
     document.getElementById('truck-name')!.textContent = car === 'ranger' ? 'Ranger Raptor' : label.textContent;
-    const authors = { harley: 'e-restrepo1114', peugeot: 'sohyalebret', tuktuk: 'iraida', verona: 'oksana_grym', vw: 'jesseroberts', teemto: 'Rafael Fernández Calvo' };
-    credit.textContent = car === 'ranger' ? fordCredit : CAR_NAMES[car] + ' · modèle adapté de ' + authors[car] + ' (Sketchfab), CC BY 4.0';
+    const authors = { harley: 'e-restrepo1114', peugeot: 'sohyalebret', tuktuk: 'iraida', verona: 'oksana_grym', vw: 'jesseroberts', teemto: 'Rafael Fernández Calvo', sandshark: 'Lyro', hopper: 'joshuawatt811' };
+    const personal = car === 'sandshark' || car === 'hopper';
+    credit.textContent = car === 'ranger' ? fordCredit : CAR_NAMES[car] + ' · modèle adapté de ' + authors[car] + ' (Sketchfab), ' + (personal ? 'usage privé' : 'CC BY 4.0');
   }
   showCar();
   const storm = new Sandstorm(scene, fog, daylight);

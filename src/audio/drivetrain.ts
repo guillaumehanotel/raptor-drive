@@ -14,6 +14,8 @@ export const DRIVES = {
   teemto: { idle: 990, ratios: [1], reverse: 1, final: 1, radius: 0.47 },
   vw: { idle: 790, ratios: [3.8, 2.06, 1.32, 0.89], reverse: 3.8, final: 4.85, radius: 0.338 },
   ranger: { idle: IDLE_RPM, ratios: RATIOS, reverse: 4.866, final: 4.1, radius: 0.4675 },
+  sandshark: { idle: 1050, ratios: [3.4, 2.1, 1.5, 1.14, 0.92], reverse: 3.4, final: 4.7, radius: 0.53 },
+  hopper: { idle: 860, ratios: [3.3, 2.05, 1.45, 1.1, 0.88], reverse: 3.2, final: 4.6, radius: 0.565 },
   peugeot: { idle: 825, ratios: [4.1, 2.37, 1.56, 1.16, 0.86, 0.67], reverse: 3.7, final: 3.25, radius: 0.326 },
   harley: { idle: 980, ratios: [2.65, 1.89, 1.41, 1.17, 1], reverse: 2.65, final: 3.6, radius: 0.325 },
 };

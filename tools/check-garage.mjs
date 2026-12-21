@@ -1,6 +1,7 @@
 // Start Vite first. Force a switch while the next car is still downloading.
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+import { GARAGE } from './garage.mjs';
 
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
 try {
@@ -9,7 +10,7 @@ try {
   const errors = [], loads = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('request', r => {
-    const id = r.url().match(/\/(ranger|peugeot|harley|tuktuk|verona|vw|teemto)\.glb$/)?.[1];
+    const id = r.url().match(/\/(ranger|peugeot|harley|tuktuk|verona|vw|teemto|sandshark|hopper)\.glb$/)?.[1];
     if (id) loads.push(id);
   });
   const held = Promise.withResolvers();
@@ -28,12 +29,12 @@ try {
   });
   held.resolve();
   await page.waitForFunction(() => window.__game.vehicle.car === 'peugeot');
-  await page.waitForFunction(() => window.__game.garage.size === 7 && !window.__game.warming);
-  assert.deepEqual(loads, ['ranger','peugeot','harley','tuktuk','verona','vw','teemto']);
-  const results = await page.evaluate(async () => {
+  await page.waitForFunction((size) => window.__game.garage.size === size && !window.__game.warming, GARAGE.length);
+  assert.deepEqual(loads, GARAGE);
+  const results = await page.evaluate(async (count) => {
     const g = window.__game;
     const checks = [];
-    for (let i=0; i<7; i++) {
+    for (let i=0; i<count; i++) {
       const start = performance.now();
       await document.querySelector('#switch-car').onclick();
       const elapsed = performance.now()-start;
@@ -43,11 +44,11 @@ try {
         (!g.mirrors || g.mirrors.mirrors.every(m=>m.target.width>0)) });
     }
     return checks;
-  });
+  }, GARAGE.length);
   console.table(results);
   assert.ok(results.every(r=>r.valid));
-  assert.equal(new Set(results.map(r=>r.car)).size,7);
-  assert.equal(loads.length,7);
+  assert.equal(new Set(results.map(r=>r.car)).size,GARAGE.length);
+  assert.equal(loads.length,GARAGE.length);
   assert.deepEqual(errors,[]);
 } finally {
   await browser.close();

@@ -15,3 +15,6 @@ assets/*.blend1
 assets/sites/*/*.blend
 assets/sites/*/*.blend1
 assets/sites/*/shots/
+
+# Vehicles whose authors do not allow redistribution (tools/build-buggies.mjs), kept on this machine only
+/assets/private/
