@@ -104,6 +104,10 @@ export class Menu {
     this.show('entries');
   }
 
+  get canPreload() {
+    return !this.started && !this.switching && this.leaving < 0;
+  }
+
   play(): void {
     if (this.switching || this.leaving >= 0) return;
     this.leaving = this.progress * DEPARTURE.time; // the camera may still be on its way back

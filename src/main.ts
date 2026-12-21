@@ -6,6 +6,7 @@ import '@fontsource/barlow-condensed/latin-700.css';
 import '@fontsource/barlow-condensed/latin-700-italic.css';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Zombies } from './zombies';
 import { GameAudio } from './audio';
@@ -133,23 +134,49 @@ async function main(): Promise<void> {
   const player = stations.length ? new RadioPlayer(stations) : null;
   const radio = player && new RadioWheel(player);
   const sunlight = { value: 1 };
-  const loader = new GLTFLoader();
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const follow = new FollowCamera(camera, canvas, (x, z) => terrain.height(x, z));
   const fordEye = follow.eye.clone();
   const speedBlur = new SpeedBlur();
   await Promise.all(['700', '600'].map((weight) => document.fonts.load(`${weight} 16px "Barlow Condensed"`)));
 
   const cars = CARS;
-  const garage = new Map<Car, Awaited<ReturnType<typeof prepareCar>>>();
-  async function prepareCar(car: Car) {
+  type Kit = Awaited<ReturnType<typeof prepareCar>>;
+  const garage = new Map<Car, Kit>();
+  const pending = new Map<Car, Promise<Kit>>();
+  let wanted: Car | undefined;
+  let resume: (() => void) | undefined;
+
+  // There is only one speculative job. Each stage waits for a new menu frame.
+  // Selecting the car releases it immediately, even when the frame loop is paused.
+  const yieldToMenu = (id: Car) => wanted === id ? undefined :
+    new Promise<void>(resolve => { resume = resolve; });
+
+  function loadCar(id: Car) {
+    const loading = pending.get(id);
+    if (loading) return loading;
+    const job = prepareCar(id).finally(() => pending.delete(id));
+    pending.set(id, job);
+    return job;
+  }
+
+  async function prepareCar(car: Car, boot = false) {
     const peugeot = car === 'peugeot';
-    const gltf = await loader.loadAsync(`${import.meta.env.BASE_URL}models/${car}.glb`);
+    const url = `${import.meta.env.BASE_URL}models/${car}.glb`;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`${url} (HTTP ${response.status})`);
+    const bytes = await response.arrayBuffer();
+    if (!boot) await yieldToMenu(car);
+    const gltf = await loader.parseAsync(bytes, '');
+    if (!boot) await yieldToMenu(car);
     const pod = car === 'teemto' ? new Pod(gltf) : null;
     const model = pod?.model ?? gltf.scene;
-    bakeDirtMap(model);
+    await bakeDirtMap(model, boot ? undefined : () => yieldToMenu(car));
+    if (!boot) await yieldToMenu(car);
     const dirt = new Dirt();
     const vehicle = new Vehicle(model, world, terrain, car, pod);
     try {
+      if (!boot) vehicle.chassis.setEnabled(false);
       shadeTruck(vehicle.body, sunlight, dirt);
       pod?.ignite();
       const flames = pod || car === 'verona' ? null : new Flames(vehicle.shell, car);
@@ -168,7 +195,7 @@ async function main(): Promise<void> {
 
   const key = 'raptor-drive:car';
   let car: Car = bench ? 'ranger' : cars.find(id => id === localStorage.getItem(key)) ?? 'ranger';
-  let { vehicle, dirt, flames, mirrors, cabin } = await prepareCar(car);
+  let { vehicle, dirt, flames, mirrors, cabin } = await prepareCar(car, true);
   scene.add(vehicle.body);
   const switchCar = document.querySelector<HTMLButtonElement>('#switch-car')!;
   const label = document.getElementById('car-name')!;
@@ -235,6 +262,69 @@ async function main(): Promise<void> {
     set: (handling) => vehicle.setHandling(handling),
   }, () => ears.drivetrain.start(), () => { controls.enabled = true; }, () => { controls.enabled = false; });
 
+  const failed = new Set<Car>();
+  let warming = false;
+  const saveData = (navigator as Navigator & {connection?: {saveData?: boolean}}).connection?.saveData;
+  async function warm(id: Car) {
+    warming = true;
+    try {
+      const kit = await loadCar(id);
+      if (kit.vehicle === vehicle || wanted === id) return;
+      await yieldToMenu(id);
+      if (kit.vehicle === vehicle || wanted === id) return;
+      // The active vehicle already supplies one headlight to the scene.
+      // Keep that light count when compiling the parked vehicle's materials.
+      const body = kit.vehicle.body;
+      body.visible = false;
+      let compilation;
+      try {
+        if (renderer.extensions.has('KHR_parallel_shader_compile')) {
+          compilation = renderer.compileAsync(body, camera, scene);
+        } else renderer.compile(body, camera, scene);
+      } finally {
+        body.visible = true;
+      }
+      await compilation;
+      const textures = new Set<THREE.Texture>();
+      kit.vehicle.body.traverse(node => {
+        if (!(node instanceof THREE.Mesh)) return;
+        for (const material of [node.material].flat()) {
+          for (const value of Object.values(material)) {
+            if (value instanceof THREE.Texture && !value.isRenderTargetTexture) textures.add(value);
+          }
+        }
+      });
+      for (const texture of textures) {
+        await yieldToMenu(id);
+        if (kit.vehicle === vehicle || wanted === id) return;
+        renderer.initTexture(texture);
+      }
+    } catch (error) {
+      // No automatic retry loop on a bad connection. A click can always try again.
+      failed.add(id);
+      console.warn('Préchargement', id, error);
+    } finally {
+      warming = false;
+    }
+  }
+
+  function advanceGarage() {
+    if (bench || saveData || !menu.canPreload || document.hidden || (garage.size === cars.length && !warming)) return;
+    if (resume) {
+      const next = resume;
+      resume = undefined;
+      next();
+    } else if (!warming) {
+      for (let i = 1; i < cars.length; i++) {
+        const id = cars[(cars.indexOf(car) + i) % cars.length];
+        if (!garage.has(id) && !failed.has(id)) {
+          void warm(id);
+          break;
+        }
+      }
+    }
+  }
+
   switchCar.onclick = async () => {
     if (menu.switching || menu.started) return;
     const next = cars[(cars.indexOf(car) + 1) % cars.length];
@@ -242,7 +332,12 @@ async function main(): Promise<void> {
     switchCar.setAttribute('aria-busy', 'true');
     label.textContent = 'Chargement…';
     try {
-      const kit = garage.get(next) ?? await prepareCar(next);
+      wanted = next;
+      if (pending.has(next)) {
+        resume?.();
+        resume = undefined;
+      }
+      const kit = garage.get(next) ?? await loadCar(next);
       kit.vehicle.takeOver(vehicle);
       scene.remove(vehicle.body);
       ({ vehicle, dirt, flames, mirrors, cabin } = kit);
@@ -255,6 +350,7 @@ async function main(): Promise<void> {
       console.error(error);
       label.textContent = 'Échec · Réessayer';
     } finally {
+      wanted = undefined;
       switchCar.removeAttribute('aria-busy');
       menu.switching = false;
     }
@@ -437,6 +533,7 @@ async function main(): Promise<void> {
     if (reconstruction) perf.pass('upscale', () => reconstruction.present(renderer));
     const blur = seated ? 0 : speedBlur.strength(vehicle.boostLevel, vehicle.speed); // it would smear the dashboard
     if (blur > 0.01) perf.pass('blur', () => speedBlur.render(renderer, blur));
+    advanceGarage();
   };
 
   // Wait for the whole view, otherwise the first seconds show the desert popping up.
@@ -459,7 +556,7 @@ async function main(): Promise<void> {
   renderer.setAnimationLoop(frame);
 
   // Hooks for automated checks (headless browser).
-  (window as unknown as { __game: unknown }).__game = { zombies, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, debris, scene, radio, player, RAPIER };
+  (window as unknown as { __game: unknown }).__game = { garage, get warming() { return warming; }, zombies, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, debris, scene, radio, player, RAPIER };
 }
 
 main().catch((err) => {

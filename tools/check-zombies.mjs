@@ -131,6 +131,10 @@ try {
     window.reset();
     let splashes = 0, slides = 0;
     const blood = z.blood;
+    // A full-speed primary impact stays smaller than the original 137–173 drops.
+    blood.burst(position(0,0),position(0,40).setY(0),1);
+    cases.initialSpray = blood.live >= 79 && blood.live <= 100;
+    blood.clear();
     const { land, slide } = blood;
     blood.land = (...args) => { splashes++; land.apply(blood,args); };
     blood.slide = (...args) => { slides++; slide.apply(blood,args); };
@@ -146,7 +150,7 @@ try {
     const doll = z.fallen[0].doll;
     car.chassis.setLinvel({x:0,y:0,z:0},true);
     car.chassis.setTranslation(position(0,-24),true);
-    window.tick(360);
+    for (let i = 0; i < 12 && !doll.frozen; i++) window.tick(60);
     cases.asleep = doll.frozen && doll.segments.every(s=>s.body.isSleeping());
     const rest = doll.position();
     car.chassis.setTranslation(position(rest.x,rest.z-8),true);

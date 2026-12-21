@@ -38,8 +38,14 @@ export class Mirrors {
     this.plain = found;
     shell.updateWorldMatrix(true, true);
     const toShell = shell.matrixWorld.clone().invert().multiply(found.matrixWorld);
-    const whole = found.geometry.clone().applyMatrix4(toShell).toNonIndexed();
-    const points = whole.getAttribute('position');
+    // Transform into float storage. Quantized positions cannot hold shell coordinates beyond ±1.
+    const source = found.geometry.toNonIndexed().getAttribute('position');
+    const points = new THREE.Float32BufferAttribute(new Float32Array(source.count * 3), 3);
+    const point = new THREE.Vector3();
+    for (let i = 0; i < source.count; i++) {
+      point.fromBufferAttribute(source, i).applyMatrix4(toShell);
+      points.setXYZ(i, point.x, point.y, point.z);
+    }
     for (const view of VIEWS) {
       if (bike && !view.side) continue;
       const corners: number[] = [];
@@ -47,6 +53,7 @@ export class Mirrors {
         const x = (points.getX(i) + points.getX(i + 1) + points.getX(i + 2)) / 3;
         if ((!bike && Math.abs(x) < 0.5 ? 0 : Math.sign(x)) === view.side) for (let k = i; k < i + 3; k++) corners.push(points.getX(k), points.getY(k), points.getZ(k));
       }
+      if (!corners.length) continue; // The VW has only the two exterior mirrors.
       const geometry = new THREE.BufferGeometry();
       const position = new THREE.Float32BufferAttribute(corners, 3);
       geometry.setAttribute('position', position);

@@ -10,7 +10,9 @@ npm run dev      # http://localhost:5173
 
 En ligne : https://guillaumehanotel.github.io/raptor-drive/. Chaque push sur `main` republie le jeu (`.github/workflows/pages.yml`).
 
-Sous **Jouer**, cliquez sur le nom du véhicule (⇄) pour parcourir les sept véhicules dans cet ordre — Ford Ranger Raptor, Peugeot 308, Harley Iron 883, tuk-tuk, Ardis Verona 28″, VW Van orange et Teemto Podracer. Le jeu mémorise ce choix et garde la position et la mission en cours. Chaque véhicule est chargé une seule fois par session.
+Sous **Jouer**, cliquez sur le nom du véhicule (⇄) pour parcourir les sept véhicules dans cet ordre — Ford Ranger Raptor, Peugeot 308, Harley Iron 883, tuk-tuk, Ardis Verona 28″, VW Van orange et Teemto Podracer. Le jeu mémorise ce choix et garde la position et la mission en cours. Chaque véhicule est chargé une seule fois par session. Après la première image du menu, le jeu prépare les autres véhicules dans l’ordre du sélecteur. La préparation se met en pause en conduite et reste désactivée si le navigateur demande une économie de données.
+
+Après un nouvel export des véhicules, lancer `node tools/pack-cars.mjs` pour compresser les fichiers GLB de `public/models` avec Meshopt et WebP. Les véhicules déjà compressés sont ignorés.
 
 Commandes : Z/↑ accélérer · S/↓ freiner puis reculer · Q/D ou ←/→ tourner · Espace frein à main · Maj ou Alt gauche boost (X à la manette) · R remettre sur ses roues · Échap menu.
 

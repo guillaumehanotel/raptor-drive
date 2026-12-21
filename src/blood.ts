@@ -145,7 +145,7 @@ export class Blood {
   burst(at: THREE.Vector3, velocity: THREE.Vector3, strength: number, secondary = false) {
     this.active = 94;
     const heading = Math.atan2(velocity.x,velocity.z) + random(0.45);
-    const scale = (0.82 + strength + random(0.24)) * (secondary ? 0.73 : 1);
+    const scale = (0.82 + strength + random(0.24)) * (secondary ? 0.73 : 0.78);
     const jets = Array.from({ length: THREE.MathUtils.randInt(3,8) }, () => {
       const angle = heading + random(2.4);
       const ray = new V(Math.sin(angle),0,Math.cos(angle));
@@ -154,7 +154,7 @@ export class Blood {
       return ray.multiplyScalar(scale*(1+Math.random()*3));
     });
     this.pools.put(this.terrain,at,scale*1.25,scale*1.65,heading);
-    const count = Math.floor((55 + strength * 100 + random(18)) * (secondary ? 0.42 : 1));
+    const count = Math.floor((55 + strength * 100 + random(18)) * (secondary ? 0.42 : 0.58));
     for (let i = 0; i < count; i++) {
       const d = this.drops[this.live < this.drops.length ? this.live++ : this.next++ % this.drops.length];
       d.at.copy(at);
@@ -168,8 +168,14 @@ export class Blood {
       d.velocity.y += 1 + Math.random() * (5 + strength * 7);
       d.velocity.z += random(scale);
       if (secondary) d.velocity.multiplyScalar(0.56);
+      else {
+        d.velocity.x *= 0.8;
+        d.velocity.y *= 0.72;
+        d.velocity.z *= 0.8;
+      }
       d.life = d.mist ? 0.35 : 2;
       d.size = d.mist ? 0.36 : 0.018 + Math.random() * 0.046;
+      if (!secondary) d.size *= d.mist ? 0.72 : 0.85;
     }
   }
 

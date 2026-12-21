@@ -19,15 +19,17 @@ const REACH = 4; // m, the truck fits in ± this
  * the dust then turns with the wheels and does not swim over the body. Parts that spin are measured from
  * their hub and flagged, as their dust has to look the same all around.
  */
-export function bakeDirtMap(model: THREE.Object3D): void {
+export async function bakeDirtMap(model: THREE.Object3D, pause?: () => Promise<void> | undefined) {
   model.updateMatrixWorld(true);
   const v = new THREE.Vector3();
   const wheels = WHEEL_NAMES.map((name) => model.getObjectByName(name)).filter((w): w is THREE.Object3D => !!w);
   const hubs = wheels.map((wheel) => new THREE.Vector3().setFromMatrixPosition(wheel.matrixWorld));
   const toNormal = new THREE.Matrix3();
   const done = new Set<THREE.BufferGeometry>();
-  model.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) return;
+  const meshes: THREE.Mesh[] = [];
+  model.traverse(o => { if (o instanceof THREE.Mesh) meshes.push(o); });
+  let remaining = 24000;
+  for (const o of meshes) {
     if (done.has(o.geometry)) o.geometry = o.geometry.clone(); // left and right share some parts
     done.add(o.geometry);
     const { position, normal } = o.geometry.attributes;
@@ -36,17 +38,27 @@ export function bakeDirtMap(model: THREE.Object3D): void {
     toNormal.getNormalMatrix(o.matrixWorld);
     const wheel = wheels.findIndex((w) => w === o || w.getObjectById(o.id));
     const hub = hubs[wheel];
+    const axle = hub ? Math.round(hub.z / REACH * 32767) : 0;
     for (let i = 0; i < position.count; i++) {
+      if (pause && --remaining === 0) {
+        await pause();
+        remaining = 24000;
+      }
       v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
       if (hub) v.set(v.x, v.y - hub.y, v.z - hub.z);
       v.divideScalar(REACH).clampScalar(-1, 1).multiplyScalar(32767);
-      place.set([v.x, v.y, v.z, hub ? Math.round(hub.z / REACH * 32767) : 0], i * 4);
+      place[i * 4] = v.x;
+      place[i * 4 + 1] = v.y;
+      place[i * 4 + 2] = v.z;
+      place[i * 4 + 3] = axle;
       v.fromBufferAttribute(normal, i).applyMatrix3(toNormal).normalize().multiplyScalar(127);
-      facing.set([v.x, v.y, v.z], i * 4);
+      facing[i * 4] = v.x;
+      facing[i * 4 + 1] = v.y;
+      facing[i * 4 + 2] = v.z;
     }
     o.geometry.setAttribute('truckPlace', new THREE.BufferAttribute(place, 4, true));
     o.geometry.setAttribute('truckFacing', new THREE.BufferAttribute(facing, 4, true));
-  });
+  }
 }
 
 /** Dust settling on the truck, in the color of the grounds it went through. */
