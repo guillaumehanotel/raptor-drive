@@ -1,4 +1,5 @@
 // Measures how tightly the truck turns at speed, gripping and drifting, on flat ground.
+// CAR=teemto picks another vehicle, FAST=1 measures only at high speed.
 // TUNING='{"cornering":20}' node tools/measure-steering.mjs tries other values.
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
@@ -9,9 +10,10 @@ const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 try {
   const page = await browser.newPage({ viewport: { width: 320, height: 180 } });
   page.on('pageerror', (e) => console.error('page error:', e.message));
+  if (process.env.CAR) await page.addInitScript((car) => localStorage.setItem('raptor-drive:car', car), process.env.CAR);
   await page.goto(`${server.resolvedUrls.local[0]}?seed=42&hour=12`);
   await page.waitForFunction(() => window.__game, null, { timeout: 300000 });
-  const rows = await page.evaluate(async (overrides) => {
+  const rows = await page.evaluate(async ({ overrides, fast }) => {
     const { TUNING } = await import('/src/vehicle.ts');
     Object.assign(TUNING, overrides);
     const { vehicle, world, renderer, RAPIER } = window.__game;
@@ -33,7 +35,7 @@ try {
       vehicle.chassis.setLinvel({ x: Math.sin(h) * speed, y: 0, z: Math.cos(h) * speed }, true);
     };
     const out = [];
-    for (const [mode, speed] of [['grip', 15], ['grip', 25], ['grip', 35], ['grip', 45], ['drift', 20], ['drift', 30], ['drift', 40], ['boost', 45], ['boost', 80], ['boost drift', 40]]) {
+    for (const [mode, speed] of fast ? [35, 45, 60, 80, 100, 130, 160].map((v) => ['grip', v]) : [['grip', 15], ['grip', 25], ['grip', 35], ['grip', 45], ['drift', 20], ['drift', 30], ['drift', 40], ['boost', 45], ['boost', 80], ['boost drift', 40]]) {
       place(speed);
       let yaw = 0, speedSum = 0, n = 0, maxSlip = 0, air = 0, last = null;
       for (let t = 0; t < 2.5; t += DT) {
@@ -49,6 +51,7 @@ try {
       const rate = yaw / 1.5, v = speedSum / n;
       out.push({ mode, start: speed, 'km/h': Math.round(v * 3.6), 'deg/s': +(rate * 57.3).toFixed(1), 'radius m': Math.round(v / Math.abs(rate)), 'lat m/s2': +(v * Math.abs(rate)).toFixed(1), 'slip deg': Math.round(maxSlip * 57.3), 'off ground %': Math.round(100 * air / n) });
     }
+    if (fast) return out;
     // Straight ahead from a standstill, long enough to settle.
     for (const boost of [false, true]) {
       place(0);
@@ -60,7 +63,7 @@ try {
       out.push({ mode: boost ? 'straight, boost' : 'straight', start: 0, 'km/h': Math.round(vehicle.speed * 3.6), '0-200 s': to200 });
     }
     return out;
-  }, JSON.parse(process.env.TUNING || '{}'));
+  }, { overrides: JSON.parse(process.env.TUNING || '{}'), fast: !!process.env.FAST });
   console.table(rows);
 } finally {
   await browser.close();

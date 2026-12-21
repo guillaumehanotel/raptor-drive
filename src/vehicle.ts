@@ -72,6 +72,8 @@ export const TUNING = {
   cornerAssist: 8,            // m/s², extra turn at full lock where the tires saturate on sand (arcade)...
   cornerAssistFrom: 15,       // m/s: none below...
   cornerAssistFull: 35,       // m/s: all of it above
+  fastAssist: 0.25,           // m/s² more per m/s above the next speed: the same force would hardly turn a very fast vehicle
+  fastAssistFrom: 40,         // m/s
 
   frictionSlip: 1.6,          // grip limit
   sideGrip: 0.16,             // share of the sideways speed cancelled per step: sand gives a little
@@ -766,7 +768,8 @@ export class Vehicle {
   private assistCorner(planar: number, dt: number): void {
     const share = this.steerShare * THREE.MathUtils.smoothstep(planar, TUNING.cornerAssistFrom, TUNING.cornerAssistFull);
     if (Math.abs(share) < 0.01) return;
-    const bend = (share * TUNING.cornerAssist * dt) / planar;
+    const push = TUNING.cornerAssist + TUNING.fastAssist * Math.max(0, planar - TUNING.fastAssistFrom);
+    const bend = (share * push * dt) / planar;
     const v = this.chassis.linvel();
     this.chassis.setLinvel(new THREE.Vector3(v.x, v.y, v.z).applyAxisAngle(UP, bend), true);
     const r = this.chassis.rotation();

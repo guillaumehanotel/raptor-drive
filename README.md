@@ -293,7 +293,7 @@ Tout le comportement du camion est dans l'objet `TUNING` de `src/vehicle.ts` (ma
   falaise, ni pendant un freinage. En l'air il pousse aussi, à plat dans le sens de la trajectoire : le saut va plus loin
   (148 m au lieu de 80 sur le saut du test), sans monter ni piquer. Effets : `src/flames.ts` (flammes), `src/speed-blur.ts` (flou des bords, vue extérieure
   seulement, réglable dans les paramètres), `BOOST` dans `src/camera.ts`, `BOOST_LEVEL` dans `src/audio/synth.ts`.
-- **Direction** : le braquage maximal est calculé pour demander toujours la même force en virage (`cornering`).
+- **Direction** : le braquage maximal est calculé pour demander toujours la même force en virage (`cornering`). Au-delà de 40 m/s, `fastAssist` ajoute de la force avec la vitesse, sinon un véhicule très rapide ne tournerait presque plus.
 
 ### Physique « Libre »
 
