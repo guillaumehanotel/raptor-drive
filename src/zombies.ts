@@ -166,6 +166,7 @@ export class Zombies {
     const far = new Walker(this.model).root;
     far.traverse(o => { if (o instanceof THREE.SkinnedMesh) o.material = matte.get(o.material as THREE.Material) ?? o.material; });
     root.add(far);
+    root.traverse(o => { if (o instanceof THREE.SkinnedMesh) o.castShadow = true; }); // only within 25 m in the game
     return root;
   }
 

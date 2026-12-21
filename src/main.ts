@@ -580,7 +580,7 @@ async function main(): Promise<void> {
       return compile(renderer, scene, camera, extras, steps.materials);
     }),
   ]);
-  await warmUp(renderer, scene, camera, extras, steps.display);
+  await warmUp(renderer, scene, camera, [...extras, terrain.samples()], steps.display);
   zombies.onLoad = () => { void warmUp(renderer, scene, camera, [zombies.samples()]); };
   samples.dispose();
   for (let i = 0; i < 90; i++) step(); // settled on its wheels before anybody looks
@@ -609,6 +609,7 @@ async function main(): Promise<void> {
     // browser: both stay behind the loading screen.
     document.body.classList.add('rehearsal');
     const settle = hud.rehearse(vehicle.body.position.x, vehicle.body.position.z);
+    if (speedBlur.enabled) speedBlur.render(renderer, 0);
     for (let i = 0; i < 6 && !document.hidden; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
     settle();
     document.body.classList.remove('rehearsal');

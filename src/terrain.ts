@@ -94,6 +94,18 @@ export class Terrain {
     return new Promise((resolve) => { this.complete = resolve; });
   }
 
+  /** The ground at each level of detail, whatever the distances are now. Needs a loaded tile. */
+  samples(): THREE.Object3D {
+    const root = new THREE.Group(), [chunk] = this.chunks.values();
+    if (!chunk) return root;
+    for (const material of [this.materials.near, this.materials.middle, this.materials.far]) {
+      const mesh = new THREE.Mesh(chunk.mesh.geometry, material);
+      mesh.receiveShadow = chunk.mesh.receiveShadow;
+      root.add(mesh);
+    }
+    return root;
+  }
+
   /** Tiles of ground in place, out of those `ready` waits for around (x, z). */
   progress(x: number, z: number): { done: number; total: number } {
     const reach = Math.ceil(this.wanted / CHUNK), [cx0, cz0] = [Math.floor(x / CHUNK), Math.floor(z / CHUNK)];

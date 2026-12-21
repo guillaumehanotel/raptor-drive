@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { render } from './benchmark';
 import { buildSite } from './sites';
 import type { Kind } from './atlas';
 import { breathe, type Step } from './loading';
@@ -6,6 +7,10 @@ import { breathe, type Step } from './loading';
 const LAYER = 30; // lent to the objects being drawn, unused by the game
 const SLICE = 24; // objects per draw, so that the bar keeps moving
 const FRAME = 40; // ms of work between two updates of the loading screen
+
+// The mirrors draw into a texture of this kind (mirrors.ts), which takes other shaders than the screen.
+const mirror = render.mirrors ? new THREE.WebGLRenderTarget(64, 16, { type: THREE.HalfFloatType, samples: 2 }) : null;
+const VIEWS = mirror ? [null, mirror] : [null];
 
 type Drawn = THREE.Mesh | THREE.Points | THREE.Line | THREE.Sprite;
 const isDrawn = (o: THREE.Object3D): o is Drawn => 'material' in o;
@@ -24,7 +29,11 @@ export async function warmUp(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
 /** Launch every compilation at once, the driver works on several at a time, and wait for them. */
 export async function compile(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, samples: THREE.Object3D[], step?: Step): Promise<void> {
   // `compile` walks hidden and empty objects too.
-  for (const root of [scene, ...samples]) renderer.compile(root, camera, scene);
+  for (const view of VIEWS) {
+    renderer.setRenderTarget(view);
+    for (const root of [scene, ...samples]) renderer.compile(root, camera, scene);
+  }
+  renderer.setRenderTarget(null);
   const programs = renderer.info.programs!.slice() as unknown as { isReady(): boolean }[];
   const start = performance.now();
   for (;;) {
@@ -50,11 +59,16 @@ async function drawOnce(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camer
   });
   const slices = [...groups.values()].flatMap((objects) =>
     Array.from({ length: Math.ceil(objects.length / SLICE) }, (_, i) => objects.slice(i * SLICE, (i + 1) * SLICE)));
-  display?.expect(slices.reduce((sum, slice) => sum + slice.length, 0));
+  const casters = shadowCasters();
+  slices.push(casters.children as Drawn[]);
+  samples = [...samples, casters];
+  display?.expect(slices.reduce((sum, slice) => sum + slice.length, 0) * VIEWS.length);
   const gl = renderer.getContext(), pixel = new Uint8Array(4);
   let last = performance.now();
-  for (const slice of slices) {
+  for (const view of VIEWS) for (const slice of slices) {
+    renderer.setRenderTarget(view);
     drawSlice(renderer, scene, eye, samples, slice, lights);
+    renderer.setRenderTarget(null);
     display?.add(slice.length);
     if (performance.now() - last < FRAME) continue;
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); // wait for the card, or the bar would run ahead of it
@@ -62,6 +76,28 @@ async function drawOnce(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camer
     last = performance.now();
   }
   gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+}
+
+/**
+ * three.js shares one shadow material between all objects, and its shader depends on which object came
+ * before. Alternate the kinds of objects, so that each combination gets its own.
+ */
+function shadowCasters(): THREE.Group {
+  const group = new THREE.Group();
+  const geometry = new THREE.BoxGeometry(0.01, 0.01, 0.01);
+  const vertices = geometry.attributes.position.count;
+  geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Uint16Array(vertices * 4), 4));
+  geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(new Float32Array(vertices * 4).map((_, i) => (i % 4 ? 0 : 1)), 4));
+  const map = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+  map.needsUpdate = true;
+  for (const side of [THREE.FrontSide, THREE.DoubleSide] as const) for (const texture of [null, map]) {
+    const material = new THREE.MeshBasicMaterial({ side, map: texture });
+    const skinned = new THREE.SkinnedMesh(geometry, material);
+    skinned.bind(new THREE.Skeleton([new THREE.Bone()]));
+    group.add(new THREE.Mesh(geometry, material), skinned, new THREE.InstancedMesh(geometry, material, 1));
+  }
+  for (const o of group.children) o.castShadow = true;
+  return group;
 }
 
 function drawSlice(renderer: THREE.WebGLRenderer, scene: THREE.Scene, eye: THREE.Camera, samples: THREE.Object3D[], slice: Drawn[], lights: THREE.Light[]): void {

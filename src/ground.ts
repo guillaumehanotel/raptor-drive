@@ -141,8 +141,8 @@ export class GroundMesh extends THREE.Mesh {
 
 export class GroundMaterials {
   readonly near: THREE.Material;
-  private readonly middle: THREE.Material;
-  private readonly far: THREE.Material;
+  readonly middle: THREE.Material;
+  readonly far: THREE.Material;
 
   constructor(private readonly tracks: Tracks, renderer: THREE.WebGLRenderer) {
     const maps = render.groundCache && render.details ? groundMaps(renderer) : null;

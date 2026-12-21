@@ -36,6 +36,7 @@ class Batch {
   private tint = new THREE.Color();
   constructor(scene: THREE.Object3D, geometry: THREE.BufferGeometry, material: THREE.Material, size: number) {
     this.mesh = new THREE.InstancedMesh(geometry, material, size);
+    this.color(0, 0); // colours change the shader: have them before it is prepared (warmup.ts), not at the first hit
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
