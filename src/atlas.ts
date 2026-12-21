@@ -192,7 +192,7 @@ export class Atlas {
     }
     const exceptional = roll(10) < 0.21;
     // Ruined towns take over some ordinary districts: the other districts keep their usual site.
-    const big: Kind = exceptional ? pick(rare, roll(3)) : roll(64) < 0.2 ? 'ruins'
+    const big: Kind = exceptional ? pick(rare, roll(3)) : roll(64) < 0.4 ? 'ruins'
       : pick(roll(4) < 0.42 ? favoured[this.climate] : local, roll(5));
     const radius = big === 'airfield' ? 350 : big === 'mine' || big === 'race' ? 140 : big === 'oasis' ? 62 : 95;
     const side = roll(6) < 0.5 ? -1 : 1;

@@ -12,11 +12,17 @@ En ligne : https://guillaumehanotel.github.io/raptor-drive/. Chaque push sur `ma
 
 Sous **Jouer**, cliquez sur le nom du véhicule (⇄) pour parcourir les sept véhicules dans cet ordre — Ford Ranger Raptor, Peugeot 308, Harley Iron 883, tuk-tuk, Ardis Verona 28″, VW Van orange et Teemto Podracer. Le jeu mémorise ce choix et garde la position et la mission en cours. Chaque véhicule est chargé une seule fois par session. Après la première image du menu, le jeu prépare les autres véhicules dans l’ordre du sélecteur. La préparation se met en pause en conduite et reste désactivée si le navigateur demande une économie de données.
 
+**Prickly Pete** conduit les sept véhicules sauf le podracer, et reste visible dans le menu : selle des deux-roues, banquette du tuk-tuk, place du conducteur des voitures, mains au guidon ou sur le volant (`SEATS` dans `src/rider.ts`). Seuls son buste, son chapeau et son poncho viennent du modèle de [firaira](https://sketchfab.com/3d-models/prickly-pete-0bee556d2f6a45169854ba4fa344f24c) (CC BY 4.0) ; ses bras en tige et ses jambes sont dessinés par le jeu pour suivre le guidon et le pédalage. `node tools/build-pete.mjs` refait `public/models/pete.glb` depuis la source : redresse le cactus, détord les vêtements, retire le pistolet, les jambes debout et le décor, et enregistre les épaules. Sans ce fichier, le motard d'origine reprend sa place.
+
 Après un nouvel export des véhicules, lancer `node tools/pack-cars.mjs` pour compresser les fichiers GLB de `public/models` avec Meshopt et WebP. Les véhicules déjà compressés sont ignorés.
 
 Commandes : Z/↑ accélérer · S/↓ freiner puis reculer · Q/D ou ←/→ tourner · Espace frein à main · Maj ou Alt gauche boost (X à la manette) · R remettre sur ses roues · Échap menu.
 
 Caméra (comme dans Blender) : clic molette orbiter · Maj + clic molette déplacer · molette zoomer · C recentrer · V (ou B à la manette) vue conducteur.
+
+## Journal de performance
+
+Toujours actif et léger : **F8** télécharge `raptor-perf-<date>.json`. Il contient les deux dernières minutes de temps d'image, chaque à-coup de plus de 50 ms avec les sections de la boucle qui ont pris du temps (`physics`, `terrain`, `props`, `hud`, `render`…), l'état du jeu à ce moment-là (menu, départ ou conduite, véhicule, vitesse, morceaux de terrain en attente, préparation du garage) et les événements proches (Jouer, commandes rendues, changement et préparation de véhicule, envoi de texture), plus les tâches longues signalées par le navigateur et un résumé seconde par seconde. Code : `src/journal.ts`, alimenté par `Perf.onFrame` (`src/perf.ts`).
 
 ## Zombies
 
@@ -78,7 +84,7 @@ gardent des ornières plus marquées.
   au loin. Les nappes d’eau des oasis recouvrent un fond boueux peu profond.
 - La mini-carte indique les routes, les pistes et les sites par des losanges. Le nom du lieu s’affiche
   à l’approche.
-- **Ville en ruine** : environ un district ordinaire sur cinq (tirage à part, les autres districts gardent
+- **Ville en ruine** : environ deux districts ordinaires sur cinq (tirage à part, les autres districts gardent
   leur site). Jusqu’à quinze immeubles de 3 à 12 étages autour de deux rues en croix, dont les deux tiers
   penchent de 2 à 13°, d’autant plus qu’ils sont hauts. Dernier étage éventré, piliers et fers à béton,
   dalles tombées au pied. Les façades sont pleines : on bute contre, on n’entre pas (`ruin` dans `src/sites.ts`).

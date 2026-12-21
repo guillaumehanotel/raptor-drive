@@ -9,6 +9,8 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Zombies } from './zombies';
+import { Rider } from './rider';
+import { Journal } from './journal';
 import { GameAudio } from './audio';
 import { Ears } from './audio/ears';
 import { FollowCamera } from './camera';
@@ -96,6 +98,10 @@ async function main(): Promise<void> {
   renderer.setSize(window.innerWidth, window.innerHeight);
   const reconstruction = render.sharpen ? new Reconstruction() : null;
   const perf = new Perf(renderer);
+  // Filled in once the game objects exist; F8 downloads the journal.
+  let describe: () => Record<string, string | number | boolean> = () => ({ phase: 'chargement' });
+  const journal = new Journal(() => describe());
+  perf.onFrame = (ms, js) => journal.frame(ms, js);
   const resolution = new Resolution(renderer, (scale) => { perf.scale = scale; });
   renderer.shadowMap.enabled = !!render.shadows;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -180,7 +186,8 @@ async function main(): Promise<void> {
       shadeTruck(vehicle.body, sunlight, dirt);
       pod?.ignite();
       const flames = pod || car === 'verona' ? null : new Flames(vehicle.shell, car);
-      if (vehicle.rider) vehicle.shell.add(vehicle.rider);
+      const person = vehicle.rider ?? vehicle.driver;
+      if (person) vehicle.shell.add(person);
       const mirrors = pod || car === 'verona' || car === 'tuktuk' ? null : new Mirrors(vehicle.shell.getObjectByName('fork') ?? vehicle.shell, peugeot);
       const cabin = car !== 'ranger' ? null : new Cabin(vehicle.body, player);
       const kit = { vehicle, dirt, flames, mirrors, cabin };
@@ -195,6 +202,14 @@ async function main(): Promise<void> {
 
   const key = 'raptor-drive:car';
   let car: Car = bench ? 'ranger' : cars.find(id => id === localStorage.getItem(key)) ?? 'ranger';
+  // Prickly Pete rides the two-wheelers and drives the tuk-tuk. Without his file, the plain biker does.
+  try {
+    const pete = await loader.loadAsync(`${import.meta.env.BASE_URL}models/pete.glb`);
+    const { shoulders, width } = pete.scene.userData;
+    Rider.pete = { model: pete.scene, shoulders, width };
+  } catch (error) {
+    console.warn('Pete', error);
+  }
   let { vehicle, dirt, flames, mirrors, cabin } = await prepareCar(car, true);
   scene.add(vehicle.body);
   const switchCar = document.querySelector<HTMLButtonElement>('#switch-car')!;
@@ -260,15 +275,17 @@ async function main(): Promise<void> {
   }, resolution, speedBlur, {
     get value() { return vehicle.handling; },
     set: (handling) => vehicle.setHandling(handling),
-  }, () => ears.drivetrain.start(), () => { controls.enabled = true; }, () => { controls.enabled = false; });
+  }, () => { journal.event('jouer'); ears.drivetrain.start(); }, () => { journal.event('commandes rendues'); controls.enabled = true; }, () => { journal.event('retour au menu'); controls.enabled = false; });
 
   const failed = new Set<Car>();
   let warming = false;
   const saveData = (navigator as Navigator & {connection?: {saveData?: boolean}}).connection?.saveData;
   async function warm(id: Car) {
     warming = true;
+    journal.event('préparation', { car: id });
     try {
       const kit = await loadCar(id);
+      journal.event('véhicule chargé', { car: id });
       if (kit.vehicle === vehicle || wanted === id) return;
       await yieldToMenu(id);
       if (kit.vehicle === vehicle || wanted === id) return;
@@ -277,6 +294,7 @@ async function main(): Promise<void> {
       const body = kit.vehicle.body;
       body.visible = false;
       let compilation;
+      journal.event('compilation des matières', { car: id });
       try {
         if (renderer.extensions.has('KHR_parallel_shader_compile')) {
           compilation = renderer.compileAsync(body, camera, scene);
@@ -297,7 +315,7 @@ async function main(): Promise<void> {
       for (const texture of textures) {
         await yieldToMenu(id);
         if (kit.vehicle === vehicle || wanted === id) return;
-        renderer.initTexture(texture);
+        journal.measure('envoi de texture', () => renderer.initTexture(texture), { car: id, size: `${(texture.image as {width?: number})?.width}×${(texture.image as {height?: number})?.height}` }, 2);
       }
     } catch (error) {
       // No automatic retry loop on a bad connection. A click can always try again.
@@ -337,6 +355,7 @@ async function main(): Promise<void> {
         resume?.();
         resume = undefined;
       }
+      journal.event('changement de véhicule', { car: next, prêt: garage.has(next) });
       const kit = garage.get(next) ?? await loadCar(next);
       kit.vehicle.takeOver(vehicle);
       scene.remove(vehicle.body);
@@ -460,7 +479,8 @@ async function main(): Promise<void> {
     follow.steer(idle ? { x: 0, y: 0 } : look, idle ? 0 : zoom, elapsed);
     const seated = inside && menu.progress > 0.6;
     menuCamera.bike = follow.bike;
-    if (vehicle.rider) vehicle.rider.visible = !seated && menu.progress > 0.1;
+    const person = vehicle.rider ?? vehicle.driver;
+    if (person) person.visible = !seated; // on the vehicle in the menu too
     vehicle.clearWindows(seated);
     document.body.classList.toggle('cockpit', seated);
     if (inside) follow.ride(vehicle.shell, head, vehicle.viewHeading - vehicle.drawnHeading, vehicle.speed, vehicle.boostLevel, dt);
@@ -553,6 +573,11 @@ async function main(): Promise<void> {
     menu.play();
     menu.update(0, 0, daylight.hour, 10);
   } else menu.open();
+  describe = () => ({
+    phase: !menu.started ? (menu.progress > 0 ? 'départ' : 'menu') : menu.progress < 1 ? 'départ' : 'conduite',
+    car, speed: Math.round(vehicle.speed * 3.6), view: follow.inside ? 'intérieur' : 'extérieur',
+    garage: garage.size, warming, chunksPending: terrain.loading, hidden: document.hidden,
+  });
   renderer.setAnimationLoop(frame);
 
   // Hooks for automated checks (headless browser).

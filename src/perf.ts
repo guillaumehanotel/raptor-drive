@@ -31,6 +31,10 @@ export class Perf {
   private readonly starts: Times = {};
   private since = 0;
   private frameIndex = 0;
+  /** Main-thread sections of the current image, always measured (a few clock reads) for the journal. */
+  private js: Times = {};
+  /** Receives every image's interval and sections, even without ?perf. */
+  onFrame?: (ms: number, js: Times) => void;
   scale = 1;
 
   constructor(private readonly renderer: THREE.WebGLRenderer) {
@@ -44,7 +48,6 @@ export class Perf {
   }
 
   time<T>(name: string, run: () => T): T {
-    if (!this.enabled) return run();
     this.begin(name);
     const value = run();
     this.end(name);
@@ -52,17 +55,18 @@ export class Perf {
   }
 
   begin(name: string): void {
-    if (this.enabled) this.starts[name] = performance.now();
+    this.starts[name] = performance.now();
   }
 
   end(name: string): void {
-    if (this.batch) this.batch.sample.js[name] = performance.now() - this.starts[name];
+    const ms = performance.now() - this.starts[name];
+    this.js[name] = (this.js[name] ?? 0) + ms;
+    if (this.batch) this.batch.sample.js[name] = ms;
   }
 
   pass(name: string, draw: () => void): void {
-    if (!this.enabled) return draw();
     const section = name === 'scene' ? 'render' : name;
-    if (!this.timer || !this.batch || this.pending.length >= 16) return this.time(section, draw);
+    if (!this.enabled || !this.timer || !this.batch || this.pending.length >= 16) return this.time(section, draw);
     const query = this.pool.pop() ?? this.gl.createQuery();
     if (!query) return this.time(section, draw);
     this.batch.queries.push([name, query]);
@@ -90,6 +94,8 @@ export class Perf {
 
   /** The elapsed interval and draw counters belong to the previous image. */
   frame(elapsed: number): boolean {
+    this.onFrame?.(elapsed * 1000, this.js);
+    this.js = {};
     if (!this.enabled) return true;
     if (this.batch) {
       const { calls, triangles } = this.renderer.info.render;

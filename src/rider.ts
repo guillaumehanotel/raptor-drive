@@ -3,18 +3,56 @@ import * as THREE from 'three';
 const up = new THREE.Vector3(0, 1, 0);
 const point = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-/** A seated rider in the bike's local coordinates. The hands follow the grips. */
+/** Prickly Pete's upper body (tools/build-pete.mjs), seat contact at the origin, shoulder sockets from the file. */
+export interface Pete { model: THREE.Object3D; shoulders: [number, number, number][]; width: number }
+
+/** The cars' wheels turn about this axis (vehicle.ts STEERING), the same in all three cabins. */
+const WHEEL_AXIS = point(0, 0.409, -0.9125).normalize();
+const WHEEL_UP = point(1, 0, 0).cross(WHEEL_AXIS); // up along the rim, at twelve o'clock
+
+interface SeatSpec {
+  /** Moves the whole rider, drawn in the Harley's frame, onto this seat. */
+  offset: THREE.Vector3;
+  /** Right grip in the vehicle's frame, mirrored for the left (two-wheelers and tuk-tuk). */
+  hand?: THREE.Vector3;
+  /** Steering wheel centre in the vehicle's frame (cars): hands at ten to two on the rim. */
+  wheel?: THREE.Vector3;
+  /** Knee and foot in the rider's frame, when the legs do not straddle a tank. */
+  knee?: THREE.Vector3;
+  foot?: THREE.Vector3;
+}
+
+/** Where the rider sits on each vehicle. Cars: from the driver's eye in main.ts, on the left-hand side. */
+const SEATS = {
+  harley: { offset: point(0, 0, 0), hand: point(0.363, 1.025, 0.258) },
+  verona: { offset: point(0, 0.245, 0.045), hand: point(0.26, 1.15, 0.22) },
+  // The tuk-tuk's driver sits on the bench in front of the passengers, feet on the floor.
+  tuktuk: { offset: point(0, -0.07, 0.47), hand: point(0.22, 1.06, 0.63), knee: point(0.17, 0.83, 0.02), foot: point(0.17, 0.47, 0.14) },
+  ranger: { offset: point(0.36, 0.08, 0.38), wheel: point(0.398, 1.188, 0.67), knee: point(0.16, 0.86, 0.12), foot: point(0.16, 0.4, 0.33) },
+  peugeot: { offset: point(0.36, -0.27, 0.22), wheel: point(0.36, 0.81, 0.513), knee: point(0.16, 0.86, 0.12), foot: point(0.16, 0.4, 0.33) },
+  vw: { offset: point(0.39, 0.1, 1.58), wheel: point(0.39, 1.14, 1.83), knee: point(0.16, 0.86, 0.1), foot: point(0.16, 0.42, 0.26) },
+} satisfies Record<string, SeatSpec>;
+export type Seat = keyof typeof SEATS;
+
+/** A seated rider in the vehicle's local coordinates. The hands follow the grips. */
 export class Rider extends THREE.Group {
-  private readonly arms: ((fork: THREE.Object3D) => void)[] = [];
+  /** Set once before the vehicles are prepared. Without it the rider is the plain biker. */
+  static pete: Pete | null = null;
+
+  private readonly arms: ((fork: THREE.Object3D | null, turn: number) => void)[] = [];
 
   private readonly legs: ((angle: number) => void)[] = [];
 
-  constructor(cyclist = false) {
+  constructor(seat: Seat = 'harley') {
     super();
-    if (cyclist) this.position.set(0, 0.245, 0.045);
-    const leather = new THREE.MeshStandardMaterial({ color: 0x242126, roughness: 0.62 });
-    const boots = new THREE.MeshStandardMaterial({ color: 0x151619 });
-    const denim = new THREE.MeshStandardMaterial({ color: 0x293345 });
+    const spec: SeatSpec = SEATS[seat];
+    const cyclist = seat === 'verona';
+    this.position.copy(spec.offset);
+    const pete = Rider.pete;
+    // Pete wears brown trousers and gloves, and his arms are green stems.
+    const leather = new THREE.MeshStandardMaterial({ color: pete ? 0x5f7a32 : 0x242126, roughness: 0.62 });
+    const boots = new THREE.MeshStandardMaterial({ color: pete ? 0x5a321d : 0x151619 });
+    const denim = new THREE.MeshStandardMaterial({ color: pete ? 0x47321f : 0x293345 });
     const paint = new THREE.MeshStandardMaterial({ color: 0xd3541e, roughness: 0.32 });
     const glass = new THREE.MeshStandardMaterial({ color: 0x172230, metalness: 0.45, roughness: 0.16 });
     const sphere: THREE.BufferGeometry = new THREE.SphereGeometry(1, 24, 16);
@@ -36,19 +74,27 @@ export class Rider extends THREE.Group {
         mesh.quaternion.setFromUnitVectors(up, b.clone().sub(a).normalize());
       };
     };
-    shape(denim, point(0, 0.808, -0.29), 0.168, 0.12, 0.15);
-    shape(leather, point(0, 1.058, -0.215), 0.196, 0.325, 0.139).rotation.x = 0.31;
-    shape(leather, point(0, 1.244, -0.155), 0.234, 0.126, 0.142);
-    shape(boots, point(0, 1.355, -0.125), 0.085, 0.135, 0.09);
-    shape(paint, point(0, 1.5, -0.093), 0.143, 0.17, 0.164);
-    shape(glass, point(0, 1.51, -0.02), 0.141, 0.08, 0.122);
-    shape(boots, point(0, 1.392, -0.056), 0.123, 0.057, 0.15);
+    if (pete) {
+      const body = pete.model.clone();
+      body.position.set(0, 0.7, -0.27);
+      body.traverse(o => { if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true; });
+      this.add(body);
+      shape(denim, point(0, 0.79, -0.29), 0.16, 0.1, 0.14);
+    } else {
+      shape(denim, point(0, 0.808, -0.29), 0.168, 0.12, 0.15);
+      shape(leather, point(0, 1.058, -0.215), 0.196, 0.325, 0.139).rotation.x = 0.31;
+      shape(leather, point(0, 1.244, -0.155), 0.234, 0.126, 0.142);
+      shape(boots, point(0, 1.355, -0.125), 0.085, 0.135, 0.09);
+      shape(paint, point(0, 1.5, -0.093), 0.143, 0.17, 0.164);
+      shape(glass, point(0, 1.51, -0.02), 0.141, 0.08, 0.122);
+      shape(boots, point(0, 1.392, -0.056), 0.123, 0.057, 0.15);
+    }
     for (const s of [-1, 1]) {
-      const knee = point(s * 0.188, 0.675, 0.075);
+      const knee = spec.knee ? point(s * spec.knee.x, spec.knee.y, spec.knee.z) : point(s * 0.188, 0.675, 0.075);
       const hip = point(s * 0.094, 0.83, -0.302);
       const thigh = limb(denim, 0.089);
       const shin = limb(denim, 0.067);
-      const foot = shape(boots, point(s * 0.218, 0.276, 0.073), 0.063, 0.075, 0.155);
+      const foot = shape(boots, spec.foot ? point(s * spec.foot.x, spec.foot.y, spec.foot.z) : point(s * 0.218, 0.276, 0.073), 0.063, 0.075, 0.155);
       if (cyclist) this.legs.push(angle => {
         foot.position.set(s * 0.13, 0.365 + s * 0.17 * Math.sin(angle), -0.096 - s * 0.17 * Math.cos(angle)).sub(this.position);
         const ankle = foot.position.clone().add(point(0, 0.035, -0.055));
@@ -60,16 +106,31 @@ export class Rider extends THREE.Group {
       });
       else {
         thigh(hip, knee);
-        shin(knee, point(s * 0.217, 0.31, 0.009));
+        shin(knee, foot.position.clone().add(point(0, 0.035, -0.064)));
       }
-      const shoulder = point(s * 0.184, 1.25, -0.16);
-      const upper = limb(leather, 0.069);
-      const lower = limb(leather, 0.058);
+      const socket = pete?.shoulders.find(p => Math.sign(p[0]) === s);
+      const shoulder = socket ? point(socket[0], socket[1] + 0.7, socket[2] - 0.27) : point(s * 0.184, 1.25, -0.16);
+      const upper = limb(leather, pete ? 0.036 : 0.069);
+      const lower = limb(leather, pete ? 0.032 : 0.058);
       const glove = shape(boots, shoulder, 0.066, 0.055, 0.074);
-      this.arms.push(fork => {
-        const hand = cyclist ? point(s * 0.26, 1.15, 0.22) : point(s * 0.363, 1.025, 0.258);
-        hand.sub(fork.position).applyQuaternion(fork.quaternion).add(fork.position).sub(this.position);
-        const elbow = shoulder.clone().lerp(hand, 0.44).add(point(0.09 * s, -0.15, -0.033));
+      this.arms.push((fork, turn) => {
+        let hand: THREE.Vector3;
+        if (spec.wheel) {
+          // The hands go round with the rim up to a quarter turn, then the wheel slides through them.
+          const a = THREE.MathUtils.clamp(turn, -0.8, 0.8) + s * 1.05;
+          // Angle from twelve o'clock; the driver faces +Z, so his left (+X) is where the rim goes when turning left.
+          hand = spec.wheel.clone().addScaledVector(WHEEL_UP, 0.17 * Math.cos(a)).add(point(0.17 * Math.sin(a), 0, 0)).sub(this.position);
+        } else {
+          const grip = spec.hand!;
+          hand = point(s * grip.x, grip.y, grip.z);
+          if (fork) hand.sub(fork.position).applyQuaternion(fork.quaternion).add(fork.position);
+          hand.sub(this.position);
+        }
+        // Pete's sleeves open on his sides, under the poncho: the elbow goes out past the poncho before
+        // the forearm turns to the grip, otherwise the arm crosses the cloth and comes out of his chest.
+        const elbow = pete
+          ? point(s * (pete.width / 2 + 0.07), shoulder.y - 0.1, THREE.MathUtils.lerp(shoulder.z, hand.z, 0.3))
+          : shoulder.clone().lerp(hand, 0.44).add(point(0.09 * s, -0.15, -0.033));
         upper(shoulder, elbow);
         lower(elbow, hand);
         glove.position.copy(hand);
@@ -77,8 +138,9 @@ export class Rider extends THREE.Group {
     }
   }
 
-  steer(fork: THREE.Object3D, angle: number): void {
+  /** `fork` turns the grips of two-wheelers and the tuk-tuk; `turn` (rad, left positive) the cars' wheel. */
+  steer(fork: THREE.Object3D | null, angle: number, turn = 0): void {
     for (const pose of this.legs) pose(angle);
-    for (const pose of this.arms) pose(fork);
+    for (const pose of this.arms) pose(fork, turn);
   }
 }

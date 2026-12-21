@@ -179,6 +179,8 @@ export class Vehicle {
   readonly controller: RAPIER.DynamicRayCastVehicleController;
   readonly body = new THREE.Group();
   readonly rider?: Rider;
+  /** The tuk-tuk's driver: drawn like a rider, without the two-wheeler's balance and camera. */
+  readonly driver?: Rider;
   private readonly fork?: THREE.Object3D;
   private bank = 0;
   private readonly crank?: THREE.Object3D;
@@ -241,7 +243,8 @@ export class Vehicle {
     const bike = car === 'harley' || car === 'verona';
     const taxi = car === 'tuktuk';
     const van = car === 'vw';
-    if (bike) this.rider = new Rider(car === 'verona');
+    if (bike) this.rider = new Rider(car === 'verona' ? 'verona' : 'harley');
+    if (taxi || car === 'ranger' || peugeot || van) this.driver = new Rider(taxi ? 'tuktuk' : car as 'ranger' | 'peugeot' | 'vw');
     this.crank = model.getObjectByName('crank');
     const spawn = new THREE.Vector3(0, terrain.height(0, 0) + 1, 0);
 
@@ -843,7 +846,9 @@ export class Vehicle {
     this.shell.rotation.set(-lerp(a.pitch, b.pitch, alpha), 0, lerp(a.roll, b.roll, alpha));
     this.shell.position.copy(this.rider ? ORIGIN : LEAN_CENTER).applyEuler(this.shell.rotation).negate().add(this.rider ? ORIGIN : LEAN_CENTER);
     this.shell.position.y += lerp(a.heave, b.heave, alpha);
-    this.handwheel.quaternion.setFromAxisAngle(STEERING.axis, lerp(a.handwheel, b.handwheel, alpha));
+    const turn = lerp(a.handwheel, b.handwheel, alpha);
+    this.handwheel.quaternion.setFromAxisAngle(STEERING.axis, turn);
+    if (this.driver && !this.fork) this.driver.steer(null, 0, turn);
 
     const nose = new THREE.Vector3(0, 0, 1).applyQuaternion(this.body.quaternion);
     this.drawnHeading = Math.atan2(nose.x, nose.z);
@@ -876,7 +881,7 @@ export class Vehicle {
       }
       if (!i && this.fork) {
         this.fork.quaternion.copy(this.steerQuat);
-        this.rider?.steer(this.fork, this.crank?.rotation.x ?? 0);
+        (this.rider ?? this.driver)?.steer(this.fork, this.crank?.rotation.x ?? 0);
       }
     }
   }
