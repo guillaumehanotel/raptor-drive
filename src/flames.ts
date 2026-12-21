@@ -8,11 +8,17 @@ const RADIUS = 0.15; // m
 const FLARE = { size: 0.9, fade: 0.25 }; // longer at ignition, s
 const GLOW = { color: 0xff8a3c, intensity: 5, reach: 10, decay: 1.2 };
 
+/**
+ * The glow of the turbo, off. Vehicles without flames carry it too: three.js builds every material for an
+ * exact number of lights, so a vehicle with one more would recompile the whole world.
+ */
+export const unlitGlow = () => new THREE.PointLight(GLOW.color, 0, GLOW.reach, GLOW.decay);
+
 /** Boost flames: hollow shells, brighter in the middle of their outline, so they look full from any side. */
 export class Flames {
   private readonly uniforms = { uTime: { value: 0 }, uLevel: { value: 0 } };
   private readonly group = new THREE.Group();
-  private readonly light = new THREE.PointLight(GLOW.color, 0, GLOW.reach, GLOW.decay);
+  private readonly light = unlitGlow();
   private flare = 0;
   private before = 0;
 

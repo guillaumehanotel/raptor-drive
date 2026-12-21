@@ -28,12 +28,20 @@ export async function warmUp(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
 
 /** Launch every compilation at once, the driver works on several at a time, and wait for them. */
 export async function compile(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, samples: THREE.Object3D[], step?: Step): Promise<void> {
-  // `compile` walks hidden and empty objects too.
+  launch(renderer, scene, camera, [scene, ...samples]);
+  await compiled(renderer, step);
+}
+
+/** `compile` walks hidden and empty objects too. */
+function launch(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, roots: THREE.Object3D[]): void {
   for (const view of VIEWS) {
     renderer.setRenderTarget(view);
-    for (const root of [scene, ...samples]) renderer.compile(root, camera, scene);
+    for (const root of roots) renderer.compile(root, camera, scene);
   }
   renderer.setRenderTarget(null);
+}
+
+async function compiled(renderer: THREE.WebGLRenderer, step?: Step): Promise<void> {
   const programs = renderer.info.programs!.slice() as unknown as { isReady(): boolean }[];
   const start = performance.now();
   for (;;) {
@@ -44,6 +52,57 @@ export async function compile(renderer: THREE.WebGLRenderer, scene: THREE.Scene,
     await new Promise((resolve) => setTimeout(resolve, 16));
   }
   step?.done();
+}
+
+/**
+ * The same for a vehicle still in the garage, while the menu is on screen. `pause` waits for the end of an
+ * image: what is drawn there never shows.
+ */
+export async function prepareVehicle(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, body: THREE.Object3D, pause: () => Promise<void>, upload: (texture: THREE.Texture) => void): Promise<void> {
+  // The vehicle on screen already brings its lights: another count would mean other shaders.
+  const unlit = <T>(job: () => T): T => {
+    const lights: THREE.Object3D[] = [];
+    body.traverse((o) => { if (o instanceof THREE.Light && o.visible) lights.push(o); });
+    for (const light of lights) light.visible = false;
+    try {
+      return job();
+    } finally {
+      for (const light of lights) light.visible = true;
+    }
+  };
+  await pause();
+  unlit(() => launch(renderer, scene, camera, [body]));
+  await compiled(renderer);
+  for (const texture of texturesOf(body)) {
+    await pause();
+    upload(texture);
+  }
+  const objects: Drawn[] = [];
+  body.traverse((o) => { if (isDrawn(o)) objects.push(o); });
+  const eye = camera.clone();
+  eye.layers.set(LAYER);
+  for (const view of VIEWS) for (let i = 0; i < objects.length;) {
+    await pause();
+    const lights: THREE.Light[] = [];
+    scene.traverse((o) => { if (o instanceof THREE.Light) lights.push(o); });
+    const scissor = renderer.getScissor(new THREE.Vector4()), clipped = renderer.getScissorTest();
+    // The shader is prepared all the same, but the image on screen stays.
+    renderer.setScissor(0, 0, 1, 1);
+    renderer.setScissorTest(true);
+    renderer.setRenderTarget(view);
+    const autoClear = renderer.autoClear;
+    renderer.autoClear = false;
+    try {
+      for (const start = performance.now(); i < objects.length && performance.now() - start < 4; i += 4) {
+        unlit(() => drawSlice(renderer, scene, eye, [body], objects.slice(i, i + 4), lights));
+      }
+    } finally {
+      renderer.autoClear = autoClear;
+      renderer.setRenderTarget(null);
+      renderer.setScissorTest(clipped);
+      renderer.setScissor(scissor);
+    }
+  }
 }
 
 /** Draw every object of the scene and the samples, wherever they are, then put everything back. */

@@ -10,7 +10,7 @@ import { count, fetchModel, loadModel, megabytes, parseModel, prefetch, Step, ti
 import { Zombies } from './zombies';
 import { Rider } from './rider';
 import { Journal } from './journal';
-import { compile, siteSamples, texturesOf, warmUp } from './warmup';
+import { compile, prepareVehicle, siteSamples, warmUp } from './warmup';
 import { GameAudio } from './audio';
 import { Ears } from './audio/ears';
 import { FollowCamera } from './camera';
@@ -27,7 +27,7 @@ import { RadioWheel } from './radio/wheel';
 import { GroundMaterials, dustColor, shadeTruck } from './ground';
 import { Regions } from './regions';
 import { Pod } from './pod';
-import { Flames } from './flames';
+import { Flames, unlitGlow } from './flames';
 import { SpeedBlur } from './speed-blur';
 import { Spray } from './spray';
 import { Terrain } from './terrain';
@@ -202,6 +202,7 @@ async function main(): Promise<void> {
       shadeTruck(vehicle.body, sunlight, dirt);
       pod?.ignite();
       const flames = pod || car === 'verona' ? null : new Flames(vehicle.shell, car);
+      if (!flames) vehicle.shell.add(unlitGlow());
       const person = vehicle.rider ?? vehicle.driver;
       if (person) vehicle.shell.add(person);
       const mirrors = pod || car === 'verona' || car === 'tuktuk' ? null : new Mirrors(vehicle.shell.getObjectByName('fork') ?? vehicle.shell, peugeot);
@@ -294,35 +295,36 @@ async function main(): Promise<void> {
 
   const failed = new Set<Car>();
   let warming = false;
+  let preparing: Car | undefined;
+  let afterImage: (() => void) | undefined; // for a vehicle being waited for
   const saveData = (navigator as Navigator & {connection?: {saveData?: boolean}}).connection?.saveData;
+  const prepared = new Map<Car, Promise<void>>([[car, Promise.resolve()]]);
+  /** Everything the graphics card needs to show a vehicle, a little per image while the menu is up. */
+  function prepare(id: Car, body: THREE.Object3D): Promise<void> {
+    let job = prepared.get(id);
+    if (!job) {
+      journal.event('compilation des matières', { car: id });
+      const pause = () => yieldToMenu(id) ?? new Promise<void>((resolve) => {
+        afterImage = resolve;
+        setTimeout(resolve, 100); // no image comes when the loop is stopped
+      });
+      job = prepareVehicle(renderer, scene, camera, body, pause, (texture) => {
+        const { width, height } = texture.image as { width?: number; height?: number };
+        journal.measure('envoi de texture', () => renderer.initTexture(texture), { car: id, size: `${width}×${height}` }, 2);
+      }).then(() => journal.event('véhicule prêt', { car: id }), (error) => console.warn('Préparation', id, error));
+      prepared.set(id, job);
+    }
+    return job;
+  }
+
   async function warm(id: Car) {
+    preparing = id;
     warming = true;
     journal.event('préparation', { car: id });
     try {
       const kit = await loadCar(id);
       journal.event('véhicule chargé', { car: id });
-      if (kit.vehicle === vehicle || wanted === id) return;
-      await yieldToMenu(id);
-      if (kit.vehicle === vehicle || wanted === id) return;
-      // The active vehicle already supplies one headlight to the scene.
-      // Keep that light count when compiling the parked vehicle's materials.
-      const body = kit.vehicle.body;
-      body.visible = false;
-      let compilation;
-      journal.event('compilation des matières', { car: id });
-      try {
-        if (renderer.extensions.has('KHR_parallel_shader_compile')) {
-          compilation = renderer.compileAsync(body, camera, scene);
-        } else renderer.compile(body, camera, scene);
-      } finally {
-        body.visible = true;
-      }
-      await compilation;
-      for (const texture of texturesOf(kit.vehicle.body)) {
-        await yieldToMenu(id);
-        if (kit.vehicle === vehicle || wanted === id) return;
-        journal.measure('envoi de texture', () => renderer.initTexture(texture), { car: id, size: `${(texture.image as {width?: number})?.width}×${(texture.image as {height?: number})?.height}` }, 2);
-      }
+      await prepare(id, kit.vehicle.body);
     } catch (error) {
       // No automatic retry loop on a bad connection. A click can always try again.
       failed.add(id);
@@ -357,12 +359,13 @@ async function main(): Promise<void> {
     label.textContent = 'Chargement…';
     try {
       wanted = next;
-      if (pending.has(next)) {
+      if (warming && preparing === next) {
         resume?.();
         resume = undefined;
       }
       journal.event('changement de véhicule', { car: next, prêt: garage.has(next) });
       const kit = garage.get(next) ?? await loadCar(next);
+      await prepare(next, kit.vehicle.body);
       kit.vehicle.takeOver(vehicle);
       scene.remove(vehicle.body);
       ({ vehicle, dirt, flames, mirrors, cabin } = kit);
@@ -560,6 +563,9 @@ async function main(): Promise<void> {
     if (reconstruction) perf.pass('upscale', () => reconstruction.present(renderer));
     const blur = seated ? 0 : speedBlur.strength(vehicle.boostLevel, vehicle.speed); // it would smear the dashboard
     if (blur > 0.01) perf.pass('blur', () => speedBlur.render(renderer, blur));
+    const next = afterImage;
+    afterImage = undefined;
+    next?.();
     advanceGarage();
   };
 

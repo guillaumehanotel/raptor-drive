@@ -112,7 +112,7 @@ export class Journal {
     const gl = document.createElement('canvas').getContext('webgl2');
     const debug = gl?.getExtension('WEBGL_debug_renderer_info');
     return {
-      date: new Date().toISOString(), seconds: this.at(), url: location.href,
+      date: new Date().toISOString(), version: VERSION, seconds: this.at(), url: location.href,
       device: {
         userAgent: navigator.userAgent, gpu: debug ? gl!.getParameter(debug.UNMASKED_RENDERER_WEBGL) : null,
         cores: navigator.hardwareConcurrency, memory: (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? null,

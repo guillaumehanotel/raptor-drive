@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, readdirSync, readFileSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
@@ -46,8 +47,16 @@ const models = Object.fromEntries(readdirSync(MODELS, { recursive: true }).filte
     return [file.replaceAll('\\', '/'), { bytes: bytes.length, hash: createHash('sha256').update(bytes).digest('hex').slice(0, 12) }];
   }));
 
-export default defineConfig({
-  define: { MODELS: JSON.stringify(models) },
+function commit() {
+  try {
+    return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    return 'inconnue';
+  }
+}
+
+export default defineConfig(({ command }) => ({
+  define: { MODELS: JSON.stringify(models), VERSION: JSON.stringify(command === 'serve' ? 'dev' : commit()) },
   base: './', // GitHub Pages serves the game from a subfolder
   server: { watch: { ignored: ['**/radio/source/**'] } },
   plugins: [{
@@ -55,4 +64,4 @@ export default defineConfig({
     configureServer: (server) => { server.middlewares.use('/radio', serveRadio); },
     configurePreviewServer: (server) => { server.middlewares.use('/radio', serveRadio); },
   }],
-});
+}));

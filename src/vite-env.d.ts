@@ -7,3 +7,6 @@ interface ImportMetaEnv {
 
 /** Size and fingerprint of each file of public/models, by path (vite.config). */
 declare const MODELS: Record<string, { bytes: number; hash: string }>;
+
+/** Commit the game was built from (vite.config), `dev` with the development server. */
+declare const VERSION: string;
