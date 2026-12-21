@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { loadModel } from './loading';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { GameAudio } from './audio';
 import type { Dirt } from './dirt';
@@ -150,6 +151,23 @@ export class Zombies {
   private readonly view = new THREE.Frustum();
   private readonly bounds = new THREE.Sphere(new V(), 1.5);
   enabled = false;
+  /** Called when the model arrives, also when zombies are only switched on later. */
+  onLoad?: () => void;
+  /** Settles once the model is loaded, or has failed to load. */
+  ready: Promise<void> = Promise.resolve();
+
+  get loaded(): boolean { return !!this.model; }
+
+  /** A walker near and at mid distance, to prepare their materials before the first group appears. */
+  samples(): THREE.Object3D {
+    const root = new THREE.Group();
+    if (!this.model) return root;
+    root.add(new Walker(this.model).root);
+    const far = new Walker(this.model).root;
+    far.traverse(o => { if (o instanceof THREE.SkinnedMesh) o.material = matte.get(o.material as THREE.Material) ?? o.material; });
+    root.add(far);
+    return root;
+  }
 
   constructor(scene: THREE.Scene, private world: RAPIER.World, private terrain: Terrain, private audio: GameAudio,
     private washGarage: () => void) {
@@ -157,9 +175,14 @@ export class Zombies {
     this.group.name = 'Zombies';
   }
 
+  /** The setting, readable before the world exists. */
+  static wanted(benchmark: boolean): boolean {
+    return benchmark ? new URLSearchParams(location.search).has('zombies') : localStorage.getItem(KEY) !== 'off';
+  }
+
   init(benchmark: boolean) {
     const options = document.querySelectorAll<HTMLInputElement>('input[name="zombies"]');
-    const on = benchmark ? new URLSearchParams(location.search).has('zombies') : localStorage.getItem(KEY) !== 'off';
+    const on = Zombies.wanted(benchmark);
     for (const radio of Array.from(options)) {
       radio.checked = (radio.value === 'on') === on;
       radio.onchange = () => {
@@ -176,7 +199,7 @@ export class Zombies {
     if (!on) { this.clear(); return; }
     if (this.model || this.loading) return;
     this.loading = true;
-    new GLTFLoader().loadAsync(import.meta.env.BASE_URL + 'models/hazmat.glb').then(model => {
+    this.ready = loadModel('hazmat.glb').then(model => {
       prepareLod(model);
       this.crowd = new Crowd(this.group, model, distant, MAX);
       this.model = model;
@@ -185,7 +208,7 @@ export class Zombies {
       console.error('Hazmat', error);
       this.enabled = false;
       document.querySelector<HTMLInputElement>('input[name="zombies"][value="off"]')!.checked = true;
-    }).finally(() => { this.loading = false; });
+    }).finally(() => { this.loading = false; this.onLoad?.(); });
   }
 
   private recycle(actor: Walker) {

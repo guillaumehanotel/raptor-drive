@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadModel } from './loading';
 import { linkSky } from './sky';
 
 // Hand-built site models (assets/sites/*/build_*.py), three levels of detail per file.
@@ -8,6 +8,8 @@ const FILES = ['fuel', 'wreck'] as const;
 const LEVELS = [['near', 0], ['mid', 60], ['far', 250]] as const;
 // The atlas paints accent surfaces in this colour; its alpha marks them for the per-site accent.
 const PAINTED = new THREE.Color(0x437a80);
+
+export const SITE_FILES = FILES.flatMap((file) => LEVELS.map(([lod]) => `sites/${file}_${lod}.glb`));
 
 const scenes = new Map<string, THREE.Object3D>();
 const tinted = new Map<string, THREE.Material>();
@@ -24,10 +26,9 @@ function prepare(material: THREE.Material): void {
 }
 
 export async function loadSiteModels(): Promise<void> {
-  const loader = new GLTFLoader();
   try {
     await Promise.all(FILES.flatMap((file) => LEVELS.map(async ([lod]) => {
-      const gltf = await loader.loadAsync(`${import.meta.env.BASE_URL}models/sites/${file}_${lod}.glb`);
+      const gltf = await loadModel(`sites/${file}_${lod}.glb`);
       gltf.scene.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;
         o.castShadow = o.receiveShadow = true;

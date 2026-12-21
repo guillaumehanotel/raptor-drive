@@ -84,6 +84,22 @@ export class Hud {
     this.arrived.left = 0;
   }
 
+  /** Everything drawn for the first time, under the loading screen. Returns what puts it back. */
+  rehearse(x: number, z: number): () => void {
+    this.speedometer.update(0, 0, 'N');
+    this.compass.draw(0, []);
+    this.minimap.prepare(x, z, true);
+    this.minimap.update(x, z, 0, 0, 0, 1, null);
+    setText($('title-name'), this.regions.at(x, z));
+    $('title').hidden = false;
+    return () => { $('title').hidden = true; };
+  }
+
+  /** Once per menu frame. */
+  prepare(x: number, z: number): void {
+    this.minimap.prepare(x, z);
+  }
+
   update(s: HudState, dt: number): void {
     this.speedometer.update(s.speed, s.rpm, s.gear);
     this.offroad.update(s, dt);

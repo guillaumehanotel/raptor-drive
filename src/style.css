@@ -222,7 +222,17 @@ body.pad .keys, body:not(.pad) .buttons { display: none !important; }
 /* The settings need the height of the title. */
 #menu:has(#settings:not([hidden])) #logo { font-size: clamp(56px, 12vh, 130px); margin-bottom: clamp(16px, 4vh, 44px); }
 #menu:has(#settings:not([hidden])) #motto { display: none; }
-#loading-text { height: 270px; }
+#loading-text { width: 340px; height: 270px; }
+#loading-steps { display: grid; gap: 11px; margin: 0; padding: 0; list-style: none; }
+#loading-steps li { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; align-items: baseline; font: 600 19px/1 var(--display); }
+#loading-steps li span + span { color: var(--muted); font: 500 14px/1 Barlow, sans-serif; font-variant-numeric: tabular-nums; }
+#loading-steps progress { grid-column: 1 / -1; appearance: none; width: 100%; height: 6px; border: 0; background: rgb(242 239 230 / 0.17); }
+#loading-steps progress::-webkit-progress-bar { background: rgb(242 239 230 / 0.17); }
+#loading-steps progress::-webkit-progress-value { background: var(--amber); }
+#loading-steps progress::-moz-progress-bar { background: var(--amber); }
+#loading-steps .done progress::-webkit-progress-value { background: var(--bone); }
+#loading-steps .done progress::-moz-progress-bar { background: var(--bone); }
+#loading-steps .failed span + span { color: var(--red); }
 #loading-text[hidden] { display: none; }
 #menu button { display: flex; align-items: center; padding: 9px 0; border: 0; background: none; color: inherit; font: 600 27px/1 var(--display);
   text-shadow: inherit; cursor: pointer; transition: color 0.12s, translate 0.12s; }
@@ -277,6 +287,9 @@ body:has(#title:not([hidden])) #air { display: none; }
 
 /* The HUD waits for the driver. */
 body.menu :is(#place, #compass, #title, #tricks, #rescue, #map, #playing, #left, #speedometer) { visibility: hidden; opacity: 0; }
+/* Drawn once under the loading screen, which must not be opaque or the browser would skip what it covers. */
+body.rehearsal :is(#place, #compass, #title, #tricks, #rescue, #map, #playing, #left, #speedometer) { visibility: visible; opacity: 1; }
+body.rehearsal #loading { opacity: 0.999; transition: none; }
 body.arriving :is(#place, #compass, #title, #map, #playing, #left, #speedometer) { animation: arrive 0.8s backwards; }
 @keyframes arrive { from { opacity: 0; } }
 

@@ -5,17 +5,27 @@
 type Times = Record<string, number>;
 export type Context = Record<string, string | number | boolean>;
 
-const HITCH_MS = 50;       // a frame this long is visible as a stutter
+const HITCH = { ms: 25, ratio: 2 }; // a stutter: this long, and this many times the usual image
+const USUAL = 0.05;        // weight of one image in the usual time
+const DETAIL_MS = 5000;    // every image is kept this long after « Jouer »
+const KEEP_DETAILS = 3000;
 const KEEP_FRAMES = 7200;  // about two minutes at 60 fps
 const KEEP_HITCHES = 300;
 const KEEP_EVENTS = 600;
 const round = (n: number) => Math.round(n * 10) / 10;
 
+/** `other`: part of the interval outside the measured sections (browser, driver, or waiting for the screen). */
+type Image = { t: number; ms: number; js: Times; other: number; gpu: Times };
+
 export class Journal {
   private readonly start = performance.now();
   private readonly frames = new Float32Array(KEEP_FRAMES);
   private written = 0;
-  private readonly hitches: { t: number; ms: number; js: Times; context: Context; events: string[] }[] = [];
+  private usual = 1000 / 60;
+  private stutters = 0;
+  private detailUntil = 0;
+  private readonly details: Image[] = [];
+  private readonly hitches: (Image & { context: Context; events: string[] })[] = [];
   private readonly events: { t: number; name: string; data?: unknown }[] = [];
   private readonly seconds: { t: number; fps: number; p95: number; max: number }[] = [];
   private second: number[] = [];
@@ -50,6 +60,11 @@ export class Journal {
     this.push(this.events, { t: this.at(), name, ...(data === undefined ? {} : { data }) }, KEEP_EVENTS);
   }
 
+  /** Keep every image of the next seconds, stutter or not. */
+  detail(): void {
+    this.detailUntil = performance.now() + DETAIL_MS;
+  }
+
   /** Time a step of the game and record it when it is long enough to matter. */
   measure<T>(name: string, run: () => T, data?: unknown, floor = 4): T {
     const begin = performance.now();
@@ -59,8 +74,8 @@ export class Journal {
     return value;
   }
 
-  /** One displayed image: its interval (ms) and the main-thread sections measured during it. */
-  frame(ms: number, js: Times): void {
+  /** One displayed image: its interval (ms), the main-thread sections and the graphics card's passes, known later. */
+  frame(ms: number, js: Times, gpu: Times): void {
     if (!(ms > 0)) return;
     this.frames[this.written++ % KEEP_FRAMES] = ms;
     const now = performance.now();
@@ -75,11 +90,18 @@ export class Journal {
       this.second = [];
       this.secondStart = now;
     }
-    if (ms < HITCH_MS) return;
+    const hitch = ms >= HITCH.ms && ms >= this.usual * HITCH.ratio;
+    this.usual += (Math.min(ms, this.usual * HITCH.ratio) - this.usual) * USUAL;
+    const detailed = now < this.detailUntil;
+    if (hitch) this.stutters++;
+    if (!hitch && !detailed) return;
     const t = this.at();
     const recent = this.events.filter(e => e.t >= t - ms / 1000 - 0.25).map(e => e.name);
     const sections = Object.fromEntries(Object.entries(js).filter(([, v]) => v >= 0.5).map(([k, v]) => [k, round(v)]));
-    this.push(this.hitches, { t, ms: round(ms), js: sections, context: this.context(), events: recent }, KEEP_HITCHES);
+    const other = round(Math.max(0, ms - Object.values(js).reduce((a, b) => a + b, 0)));
+    const image = { t, ms: round(ms), js: sections, other, gpu };
+    if (detailed) this.push(this.details, image, KEEP_DETAILS);
+    if (hitch) this.push(this.hitches, { ...image, context: this.context(), events: recent }, KEEP_HITCHES);
   }
 
   report() {
@@ -97,8 +119,8 @@ export class Journal {
         screen: `${screen.width}×${screen.height} @${devicePixelRatio}`,
       },
       now: this.context(),
-      frames: { count, p50: p(0.5), p95: p(0.95), p99: p(0.99), max: p(1), hitches: recent.filter(ms => ms >= HITCH_MS).length },
-      hitches: this.hitches, longTasks: this.longTasks, events: this.events, perSecond: this.seconds,
+      frames: { count, p50: p(0.5), p95: p(0.95), p99: p(0.99), max: p(1), hitches: this.stutters, usual: round(this.usual) },
+      hitches: this.hitches, departures: this.details, longTasks: this.longTasks, events: this.events, perSecond: this.seconds,
     };
   }
 

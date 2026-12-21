@@ -1,4 +1,5 @@
-import { createReadStream } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createReadStream, readdirSync, readFileSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { defineConfig } from 'vite';
@@ -36,7 +37,17 @@ async function serveRadio(req, res, next) {
   stream.pipe(res);
 }
 
+// The loading screen shows megabytes: the server may compress files, and then no longer gives their size.
+// The fingerprint tells whether the copy kept by the browser is still the right one.
+const MODELS = new URL('./public/models/', import.meta.url).pathname;
+const models = Object.fromEntries(readdirSync(MODELS, { recursive: true }).filter((file) => file.endsWith('.glb'))
+  .map((file) => {
+    const bytes = readFileSync(join(MODELS, file));
+    return [file.replaceAll('\\', '/'), { bytes: bytes.length, hash: createHash('sha256').update(bytes).digest('hex').slice(0, 12) }];
+  }));
+
 export default defineConfig({
+  define: { MODELS: JSON.stringify(models) },
   base: './', // GitHub Pages serves the game from a subfolder
   server: { watch: { ignored: ['**/radio/source/**'] } },
   plugins: [{

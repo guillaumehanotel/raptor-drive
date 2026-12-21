@@ -6,11 +6,11 @@ import '@fontsource/barlow-condensed/latin-700.css';
 import '@fontsource/barlow-condensed/latin-700-italic.css';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { count, fetchModel, loadModel, megabytes, parseModel, prefetch, Step, tidyModels } from './loading';
 import { Zombies } from './zombies';
 import { Rider } from './rider';
 import { Journal } from './journal';
+import { compile, siteSamples, texturesOf, warmUp } from './warmup';
 import { GameAudio } from './audio';
 import { Ears } from './audio/ears';
 import { FollowCamera } from './camera';
@@ -31,7 +31,7 @@ import { Flames } from './flames';
 import { SpeedBlur } from './speed-blur';
 import { Spray } from './spray';
 import { Terrain } from './terrain';
-import { loadSiteModels } from './site-models';
+import { loadSiteModels, SITE_FILES } from './site-models';
 import { bench, render } from './benchmark';
 import { random } from './noise';
 import { Perf } from './perf';
@@ -46,6 +46,8 @@ import { Sandstorm } from './sandstorm';
 import { CARS, type Car, GRAVITY, Vehicle } from './vehicle';
 import { WIND } from './worldgen';
 
+const CAR_NAMES: Record<Car, string> = { ranger: 'Ford Ranger Raptor', peugeot: 'Peugeot 308', harley: 'Harley Iron 883', tuktuk: 'Tuk-tuk', verona: 'Ardis Verona 28″', vw: 'VW Van', teemto: 'Teemto Podracer' };
+const CAR_KEY = 'raptor-drive:car';
 const FIXED_DT = 1 / 60;
 const RADIO_PATIENCE = 4000; // ms, then the game starts without it
 const TRAVEL_DISTANCE = 420; // m of the next desert, loaded before the sand settles
@@ -91,6 +93,22 @@ async function loadStations(): Promise<Station[]> {
 }
 
 async function main(): Promise<void> {
+  const key = CAR_KEY;
+  let car: Car = bench ? 'ranger' : CARS.find(id => id === localStorage.getItem(key)) ?? 'ranger';
+  // Everything downloads at once, while the rest is being set up.
+  const steps = {
+    scenery: new Step('Décor', megabytes),
+    car: new Step(CAR_NAMES[car], megabytes),
+    zombies: Zombies.wanted(!!bench) ? new Step('Zombies', megabytes) : null,
+    terrain: new Step('Terrain', count('zones')),
+    materials: new Step('Matières', count('compilées')),
+    display: new Step('Premier affichage', count('objets')),
+  };
+  for (const file of ['props.glb', ...SITE_FILES]) prefetch(file, steps.scenery);
+  prefetch(`${car}.glb`, steps.car);
+  prefetch('pete.glb', steps.car);
+  if (steps.zombies) prefetch('hazmat.glb', steps.zombies);
+  const tuning = bench ? Promise.resolve([]) : loadStations();
   await RAPIER.init();
 
   const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
@@ -101,7 +119,7 @@ async function main(): Promise<void> {
   // Filled in once the game objects exist; F8 downloads the journal.
   let describe: () => Record<string, string | number | boolean> = () => ({ phase: 'chargement' });
   const journal = new Journal(() => describe());
-  perf.onFrame = (ms, js) => journal.frame(ms, js);
+  perf.onFrame = (ms, js, gpu) => journal.frame(ms, js, gpu);
   const resolution = new Resolution(renderer, (scale) => { perf.scale = scale; });
   renderer.shadowMap.enabled = !!render.shadows;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -136,11 +154,12 @@ async function main(): Promise<void> {
   const debris = new Debris(scene, world);
   const props = await Props.load(scene, world, terrain, debris);
 
-  const stations = bench ? [] : await loadStations();
+  steps.scenery.done();
+
+  const stations = await tuning;
   const player = stations.length ? new RadioPlayer(stations) : null;
   const radio = player && new RadioWheel(player);
   const sunlight = { value: 1 };
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const follow = new FollowCamera(camera, canvas, (x, z) => terrain.height(x, z));
   const fordEye = follow.eye.clone();
   const speedBlur = new SpeedBlur();
@@ -168,12 +187,9 @@ async function main(): Promise<void> {
 
   async function prepareCar(car: Car, boot = false) {
     const peugeot = car === 'peugeot';
-    const url = `${import.meta.env.BASE_URL}models/${car}.glb`;
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`${url} (HTTP ${response.status})`);
-    const bytes = await response.arrayBuffer();
+    const bytes = await fetchModel(`${car}.glb`);
     if (!boot) await yieldToMenu(car);
-    const gltf = await loader.parseAsync(bytes, '');
+    const gltf = await parseModel(bytes);
     if (!boot) await yieldToMenu(car);
     const pod = car === 'teemto' ? new Pod(gltf) : null;
     const model = pod?.model ?? gltf.scene;
@@ -200,17 +216,16 @@ async function main(): Promise<void> {
     }
   }
 
-  const key = 'raptor-drive:car';
-  let car: Car = bench ? 'ranger' : cars.find(id => id === localStorage.getItem(key)) ?? 'ranger';
   // Prickly Pete rides the two-wheelers and drives the tuk-tuk. Without his file, the plain biker does.
   try {
-    const pete = await loader.loadAsync(`${import.meta.env.BASE_URL}models/pete.glb`);
+    const pete = await loadModel('pete.glb');
     const { shoulders, width } = pete.scene.userData;
     Rider.pete = { model: pete.scene, shoulders, width };
   } catch (error) {
     console.warn('Pete', error);
   }
   let { vehicle, dirt, flames, mirrors, cabin } = await prepareCar(car, true);
+  steps.car.done();
   scene.add(vehicle.body);
   const switchCar = document.querySelector<HTMLButtonElement>('#switch-car')!;
   const label = document.getElementById('car-name')!;
@@ -227,12 +242,11 @@ async function main(): Promise<void> {
     else if (follow.bike) follow.eye.set(0, 1.435, -0.24);
     else if (peugeot) follow.eye.set(0.36, 1.17, 0.06);
     else follow.eye.copy(fordEye);
-    const names = { ranger: 'Ford Ranger Raptor', peugeot: 'Peugeot 308', harley: 'Harley Iron 883', tuktuk: 'Tuk-tuk', verona: 'Ardis Verona 28″', vw: 'VW Van', teemto: 'Teemto Podracer' };
-    label.textContent = names[car];
+    label.textContent = CAR_NAMES[car];
     switchCar.setAttribute('aria-label', label.textContent + ' — changer de véhicule');
     document.getElementById('truck-name')!.textContent = car === 'ranger' ? 'Ranger Raptor' : label.textContent;
     const authors = { harley: 'e-restrepo1114', peugeot: 'sohyalebret', tuktuk: 'iraida', verona: 'oksana_grym', vw: 'jesseroberts', teemto: 'Rafael Fernández Calvo' };
-    credit.textContent = car === 'ranger' ? fordCredit : names[car] + ' · modèle adapté de ' + authors[car] + ' (Sketchfab), CC BY 4.0';
+    credit.textContent = car === 'ranger' ? fordCredit : CAR_NAMES[car] + ' · modèle adapté de ' + authors[car] + ' (Sketchfab), CC BY 4.0';
   }
   showCar();
   const storm = new Sandstorm(scene, fog, daylight);
@@ -261,6 +275,7 @@ async function main(): Promise<void> {
     for (const kit of garage.values()) kit.dirt.clearBlood();
   });
   zombies.init(!!bench);
+  void zombies.ready.then(() => zombies.loaded ? steps.zombies?.done() : steps.zombies?.fail());
   document.querySelector('#new-world')!.addEventListener('click', leaveWorld);
   // A focused button would be pressed again by the space bar, which is the handbrake.
   document.querySelector('#actions')!.addEventListener('click', (e) => (e.target as HTMLElement).closest('button')?.blur());
@@ -275,7 +290,7 @@ async function main(): Promise<void> {
   }, resolution, speedBlur, {
     get value() { return vehicle.handling; },
     set: (handling) => vehicle.setHandling(handling),
-  }, () => { journal.event('jouer'); ears.drivetrain.start(); }, () => { journal.event('commandes rendues'); controls.enabled = true; }, () => { journal.event('retour au menu'); controls.enabled = false; });
+  }, () => { journal.event('jouer'); journal.detail(); ears.drivetrain.start(); }, () => { journal.event('commandes rendues'); controls.enabled = true; }, () => { journal.event('retour au menu'); controls.enabled = false; });
 
   const failed = new Set<Car>();
   let warming = false;
@@ -303,16 +318,7 @@ async function main(): Promise<void> {
         body.visible = true;
       }
       await compilation;
-      const textures = new Set<THREE.Texture>();
-      kit.vehicle.body.traverse(node => {
-        if (!(node instanceof THREE.Mesh)) return;
-        for (const material of [node.material].flat()) {
-          for (const value of Object.values(material)) {
-            if (value instanceof THREE.Texture && !value.isRenderTargetTexture) textures.add(value);
-          }
-        }
-      });
-      for (const texture of textures) {
+      for (const texture of texturesOf(kit.vehicle.body)) {
         await yieldToMenu(id);
         if (kit.vehicle === vehicle || wanted === id) return;
         journal.measure('envoi de texture', () => renderer.initTexture(texture), { car: id, size: `${(texture.image as {width?: number})?.width}×${(texture.image as {height?: number})?.height}` }, 2);
@@ -524,6 +530,7 @@ async function main(): Promise<void> {
     const left = new THREE.Vector3(1, 0, 0).applyQuaternion(vehicle.body.quaternion);
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(vehicle.body.quaternion);
     hud.help.update(controls.pad);
+    if (!menu.started) hud.prepare(x, z);
     if (menu.started && !storm.blind) perf.time('hud', () => hud.update({
       hour: daylight.hour,
       x, z, view: vehicle.viewHeading, heading: vehicle.drawnHeading,
@@ -557,28 +564,57 @@ async function main(): Promise<void> {
   };
 
   // Wait for the whole view, otherwise the first seconds show the desert popping up.
-  const waiting = setInterval(() => terrain.follow(0, 0), 16);
-  await terrain.ready(bench ? terrain.viewDistance : undefined);
-  clearInterval(waiting);
+  const showTerrain = () => { const { done, total } = terrain.progress(0, 0); steps.terrain.set(done, total); };
+  const waiting = setInterval(() => { terrain.follow(0, 0); showTerrain(); }, 16);
+  const samples = siteSamples();
+  let extras: THREE.Object3D[] = [];
+  // The ground keeps the processor's other cores busy, the materials the graphics driver: both at once.
+  await Promise.all([
+    terrain.ready(bench ? terrain.viewDistance : undefined).then(() => {
+      clearInterval(waiting);
+      showTerrain();
+      steps.terrain.done();
+    }),
+    zombies.ready.then(() => {
+      extras = [samples.root, props.samples(), zombies.samples()];
+      return compile(renderer, scene, camera, extras, steps.materials);
+    }),
+  ]);
+  await warmUp(renderer, scene, camera, extras, steps.display);
+  zombies.onLoad = () => { void warmUp(renderer, scene, camera, [zombies.samples()]); };
+  samples.dispose();
   for (let i = 0; i < 90; i++) step(); // settled on its wheels before anybody looks
   ears.silence();
   spray.clear();
   vehicle.sync(1);
   if (render.mirrors) mirrors?.warmUp(renderer, scene);
   const menuCamera = new MenuCamera(camera, (x, z) => terrain.height(x, z), vehicle.drawnHeading);
-  document.querySelector('#loading')!.classList.add('hidden');
+  const uncover = () => document.querySelector('#loading')!.classList.add('hidden');
+  void tidyModels().catch(() => {});
   if (bench) {
+    uncover();
     follow.inside = bench.scene === 'cabin';
     fog.far = terrain.viewDistance - 10;
     menu.play();
     menu.update(0, 0, daylight.hour, 10);
-  } else menu.open();
+  }
   describe = () => ({
-    phase: !menu.started ? (menu.progress > 0 ? 'départ' : 'menu') : menu.progress < 1 ? 'départ' : 'conduite',
+    phase: menu.departing ? 'départ' : menu.started ? 'conduite' : menu.progress > 0 ? 'retour au menu' : 'menu',
     car, speed: Math.round(vehicle.speed * 3.6), view: follow.inside ? 'intérieur' : 'extérieur',
-    garage: garage.size, warming, chunksPending: terrain.loading, hidden: document.hidden,
+    garage: garage.size, warming, chunksPending: terrain.loading, chunksInstalled: terrain.installed.chunks, sitesInstalled: terrain.installed.sites, scale: perf.scale, hidden: document.hidden,
   });
   renderer.setAnimationLoop(frame);
+  if (!bench) {
+    // The first real images still freeze a little, and so does the first drawing of the driving display by the
+    // browser: both stay behind the loading screen.
+    document.body.classList.add('rehearsal');
+    const settle = hud.rehearse(vehicle.body.position.x, vehicle.body.position.z);
+    for (let i = 0; i < 6 && !document.hidden; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+    settle();
+    document.body.classList.remove('rehearsal');
+    uncover();
+    menu.open();
+  }
 
   // Hooks for automated checks (headless browser).
   (window as unknown as { __game: unknown }).__game = { garage, get warming() { return warming; }, zombies, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, debris, scene, radio, player, RAPIER };

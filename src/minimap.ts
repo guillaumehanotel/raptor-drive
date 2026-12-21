@@ -134,6 +134,15 @@ export class Minimap {
     c.restore();
   }
 
+  /** Draw one missing tile around (x, z), or all of them, so that the first map does not have to. */
+  prepare(x: number, z: number, all = false): void {
+    for (const data of this.terrain.loadedChunks()) {
+      if (this.tiles.has(data) || Math.hypot((data.cx + 0.5) * CHUNK - x, (data.cz + 0.5) * CHUNK - z) > RANGE.still + CHUNK) continue;
+      this.tile(data);
+      if (!all) return;
+    }
+  }
+
   private ink(fill: string, line: number): void {
     const c = this.context;
     c.lineWidth = line;

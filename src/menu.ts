@@ -22,6 +22,7 @@ export class Menu {
   /** The player drives. */
   started = false;
   switching = false;
+  private opened = false;
   private leaving = -1; // s since "Jouer", -1 = still in the menu
   private played = false;
   private panel: Panel = 'entries';
@@ -99,13 +100,19 @@ export class Menu {
 
   /** The desert is loaded. */
   open(): void {
+    this.opened = true;
     this.player?.setSoftness(SOFT);
     $('loading-text').hidden = true;
     this.show('entries');
   }
 
+  /** From « Jouer » to the end of the camera move. */
+  get departing(): boolean {
+    return this.leaving >= 0 && this.progress < 1;
+  }
+
   get canPreload() {
-    return !this.started && !this.switching && this.leaving < 0;
+    return this.opened && !this.started && !this.switching && this.leaving < 0;
   }
 
   play(): void {

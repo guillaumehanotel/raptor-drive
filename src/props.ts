@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadModel } from './loading';
 import { render } from './benchmark';
 import { InstanceFilter } from './instance-filter';
 import { Debris, FALLEN, type Loose } from './debris';
@@ -70,7 +70,7 @@ export class Props {
   private lastHour = Infinity;
 
   static async load(scene: THREE.Scene, world: RAPIER.World, terrain: Terrain, debris: Debris): Promise<Props> {
-    const { scene: models } = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/props.glb`);
+    const { scene: models } = await loadModel('props.glb');
     return new Props(scene, world, terrain, debris, models);
   }
 
@@ -335,6 +335,13 @@ export class Props {
         this.start.push(this.drop({ prop: 'crate', x: -14 + (i + level / 2) * length, z: 13, yaw: Math.PI / 2, level, lying: false }));
       }
     }
+  }
+
+  /** The loose version of every object: drawn differently from the instanced one, so prepared separately. */
+  samples(): THREE.Object3D {
+    const root = new THREE.Group();
+    for (const model of this.models.values()) root.add(this.copy(model, 1, new THREE.Vector3()));
+    return root;
   }
 
   private copy(model: Model, size: number, origin: THREE.Vector3): THREE.Object3D {

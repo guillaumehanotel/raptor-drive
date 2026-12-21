@@ -22,7 +22,13 @@ Caméra (comme dans Blender) : clic molette orbiter · Maj + clic molette dépla
 
 ## Journal de performance
 
-Toujours actif et léger : **F8** télécharge `raptor-perf-<date>.json`. Il contient les deux dernières minutes de temps d'image, chaque à-coup de plus de 50 ms avec les sections de la boucle qui ont pris du temps (`physics`, `terrain`, `props`, `hud`, `render`…), l'état du jeu à ce moment-là (menu, départ ou conduite, véhicule, vitesse, morceaux de terrain en attente, préparation du garage) et les événements proches (Jouer, commandes rendues, changement et préparation de véhicule, envoi de texture), plus les tâches longues signalées par le navigateur et un résumé seconde par seconde. Code : `src/journal.ts`, alimenté par `Perf.onFrame` (`src/perf.ts`).
+Toujours actif et léger : **F8** télécharge `raptor-perf-<date>.json`. Il contient les deux dernières minutes de temps d'image, chaque à-coup (au moins 25 ms et deux fois le temps habituel), et **toutes** les images des 5 s qui suivent « Jouer » (`departures`). Pour chacune : les sections de la boucle (`physics`, `terrain`, `props`, `hud`, `render`…), le temps passé hors de ces sections (`other`), le temps de la carte graphique quand le navigateur le donne (`gpu`) ; pour les à-coups, l'état du jeu (menu, départ ou conduite, véhicule, vitesse, terrain et sites installés, échelle de résolution) et les événements proches. S'y ajoutent les tâches longues signalées par le navigateur et un résumé seconde par seconde. Code : `src/journal.ts`, alimenté par `Perf.onFrame` (`src/perf.ts`).
+
+`node tools/check-departure.mjs [url]` mesure les images entre « Jouer » et les premières secondes de conduite, sur la vraie carte graphique (depuis WSL, par `/dev/dxg` ; le script refuse le rendu logiciel). Le temps d'image dépend de ce qui tourne à côté : comparer deux versions en alternant les passages.
+
+### Chargement
+
+Une barre par étape, avec des valeurs réelles (`src/loading.ts`) : mégaoctets reçus (tailles connues à la construction, `MODELS` dans `vite.config.mjs`), zones de terrain, matières compilées, objets affichés. Les modèles sont gardés dans le navigateur (Cache API) sous l'empreinte de leur contenu : ils ne sont retéléchargés que s'ils changent. `src/warmup.ts` compile puis dessine une fois tout ce que le jeu peut montrer, et l'affichage de conduite est tracé une fois sous l'écran de chargement : sans cela, la première apparition de chaque chose gèle l'image de 50 à 350 ms. Une nouvelle matière doit donc être présente dans la scène ou dans les échantillons (`siteSamples`, `Props.samples`, `Zombies.samples`).
 
 ## Zombies
 
@@ -85,7 +91,7 @@ gardent des ornières plus marquées.
 - La mini-carte indique les routes, les pistes et les sites par des losanges. Le nom du lieu s’affiche
   à l’approche.
 - **Ville en ruine** : environ deux districts ordinaires sur cinq (tirage à part, les autres districts gardent
-  leur site). Jusqu’à quinze immeubles de 3 à 12 étages autour de deux rues en croix, dont les deux tiers
+  leur site). Jusqu’à seize immeubles de 3 à 12 étages autour de deux rues en croix, dont les deux tiers
   penchent de 2 à 13°, d’autant plus qu’ils sont hauts. Dernier étage éventré, piliers et fers à béton,
   dalles tombées au pied. Les façades sont pleines : on bute contre, on n’entre pas (`ruin` dans `src/sites.ts`).
 - Pour tester, suivre la route au départ de `?seed=1` pour la station et le viaduc, `?seed=2` pour

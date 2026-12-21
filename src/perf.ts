@@ -33,15 +33,15 @@ export class Perf {
   private frameIndex = 0;
   /** Main-thread sections of the current image, always measured (a few clock reads) for the journal. */
   private js: Times = {};
-  /** Receives every image's interval and sections, even without ?perf. */
-  onFrame?: (ms: number, js: Times) => void;
+  /** Receives every image, even without ?perf. The graphics card answers a few images later: `gpu` fills up by itself. */
+  onFrame?: (ms: number, js: Times, gpu: Times) => void;
   scale = 1;
 
   constructor(private readonly renderer: THREE.WebGLRenderer) {
     this.gl = renderer.getContext() as WebGL2RenderingContext;
+    this.timer = this.gl.getExtension('EXT_disjoint_timer_query_webgl2');
     if (!this.enabled) return;
     renderer.info.autoReset = false;
-    this.timer = this.gl.getExtension('EXT_disjoint_timer_query_webgl2');
     this.panel = document.createElement('pre');
     this.panel.id = 'perf';
     document.body.append(this.panel);
@@ -66,7 +66,7 @@ export class Perf {
 
   pass(name: string, draw: () => void): void {
     const section = name === 'scene' ? 'render' : name;
-    if (!this.enabled || !this.timer || !this.batch || this.pending.length >= 16) return this.time(section, draw);
+    if (!this.timer || !this.batch || this.pending.length >= 16) return this.time(section, draw);
     const query = this.pool.pop() ?? this.gl.createQuery();
     if (!query) return this.time(section, draw);
     this.batch.queries.push([name, query]);
@@ -94,9 +94,14 @@ export class Perf {
 
   /** The elapsed interval and draw counters belong to the previous image. */
   frame(elapsed: number): boolean {
-    this.onFrame?.(elapsed * 1000, this.js);
+    this.onFrame?.(elapsed * 1000, this.js, this.batch?.sample.gpu ?? {});
     this.js = {};
-    if (!this.enabled) return true;
+    if (!this.enabled) {
+      if (this.batch?.queries.length) this.pending.push(this.batch);
+      this.poll();
+      this.batch = { sample: { ms: 0, js: {}, gpu: {}, calls: 0, triangles: 0 }, queries: [] };
+      return true;
+    }
     if (this.batch) {
       const { calls, triangles } = this.renderer.info.render;
       const sample = this.batch.sample;
