@@ -1,6 +1,6 @@
 # Raptor Drive
 
-Explorez un désert sans fin au volant d’un Ford Ranger Raptor, entre dunes, routes ensablées et installations abandonnées.
+Explorez un désert sans fin au volant, à moto ou à vélo, entre dunes, routes ensablées et installations abandonnées.
 three.js pour l'affichage, Rapier pour la physique (véhicule à rayons : une suspension par roue).
 
 ```bash
@@ -9,6 +9,8 @@ npm run dev      # http://localhost:5173
 ```
 
 En ligne : https://guillaumehanotel.github.io/raptor-drive/. Chaque push sur `main` republie le jeu (`.github/workflows/pages.yml`).
+
+Sous **Jouer**, cliquez sur le nom du véhicule (⇄) pour parcourir les six véhicules dans cet ordre — Ford Ranger Raptor, Peugeot 308, Harley Iron 883, tuk-tuk, Ardis Verona 28″ et VW Van orange. Le jeu mémorise ce choix et garde la position et la mission en cours. Chaque véhicule est chargé une seule fois par session.
 
 Commandes : Z/↑ accélérer · S/↓ freiner puis reculer · Q/D ou ←/→ tourner · Espace frein à main · Maj ou Alt gauche boost (X à la manette) · R remettre sur ses roues · Échap menu.
 
@@ -142,11 +144,12 @@ en roulant et surtout en glissant, prend la couleur du sol traversé et ternit l
 
 Tout est calculé en direct, sans aucun enregistrement (`src/audio/`).
 
-- `drivetrain.ts` calcule le régime, la charge et le rapport de la boîte automatique à 10 vitesses pour le son
+- `drivetrain.ts` calcule le régime, la charge et le rapport de la boîte automatique (10 rapports pour le Ford, 6 pour la Peugeot, 5 pour la Harley) pour le son
   et le tableau de bord. La physique arcade garde sa propre poussée.
-- `engine.ts` configure le V6 biturbo de 3,5 l et mélange les pistes de RawCommit selon la position de la caméra.
-  Le réglage `V6` définit l'ordre d'allumage (1-4-2-5-3-6), l'échappement et les turbos. Le synthétiseur
-  distingue la coupure de couple pendant un changement de rapport du lever de pied qui décharge les turbos.
+- `engine.ts` mélange les pistes de RawCommit selon la position de la caméra. Le Ford conserve son V6 biturbo.
+  La 308 utilise un trois-cylindres turbo et la Harley un bicylindre en V avec des intervalles de 315° et 405°.
+  Le tuk-tuk a un monocylindre et le VW un quatre-cylindres à plat. Le vélo produit un cliquetis de chaîne ou de roue libre selon le pédalage. Ces profils sont des interprétations sonores. Un fondu de 25 ms de chaque côté évite un clic au changement.
+  Après `npm run build`, lancez `node tools/check-engines.mjs` pour comparer les niveaux du processeur audio compilé.
 - `synth.ts` : roulement et dérapage selon le sol, cailloux, vent, amortisseurs, freins, frottements et chocs.
   Niveaux et timbres des chocs : `MODES` et `THUMP`.
 - `ears.ts` : lit la physique et en tire les mesures envoyées au synthétiseur. Les chocs viennent des forces de contact
@@ -201,7 +204,23 @@ Pour la publier :
 npm run build:radio && rsync -a --delete dist-radio/ rasp:Workspaces/raspberry/selfhosted/data/gta6-radio/web/
 ```
 
-## Modèle
+## Modèles
+
+`node tools/build-fleet.mjs` reconstruit les trois modèles suivants à partir des fichiers originaux de `assets/sketchfab/`. Les trois auteurs les ont publiés sous [licence CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+- Le [tuk-tuk](https://sketchfab.com/3d-models/hw-xyz-school-detailed-draft-of-tuk-tuk-916b76665fb9458cac7473bd446cdd98) d’iraida a une roue directrice centrale et deux roues arrière indépendantes.
+- L’[Ardis Verona](https://sketchfab.com/3d-models/bike-ardis-verona-28-99d6dce2e49e4ba185ac108ab044524d) d’oksana_grym a une fourche et un pédalier animés. Le cycliste accompagne le mouvement des pédales et du guidon.
+- Le [VW Van](https://sketchfab.com/3d-models/vw-van-718f8f0185bb4ce1b34242796b19418c) de jesseroberts a une carrosserie orange et blanche, des vitres transparentes et des roues séparées.
+
+Les trois modèles ont été redimensionnés et réorientés. La poussée et la vitesse maximale hors boost sont réglées par véhicule. La masse de simulation reste commune.
+
+- `public/models/harley.glb` est une adaptation de [Harley Davidson Iron 883 2018](https://sketchfab.com/3d-models/harley-davidson-iron-883-2018-94c9d48a23a1407190e973001da63e50) de e-restrepo1114, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+  `node tools/build-harley.mjs` ajuste l’échelle et les axes, sépare la fourche et les roues et prépare les feux. Le pilote de `src/rider.ts` apparaît en conduite extérieure.
+  Pour la conduite arcade, deux rayons de suspension par pneu stabilisent la moto. L’inclinaison visuelle dépend de la vitesse et de l’angle de braquage. La Harley partage la force motrice du Ford et de la Peugeot.
+
+- `public/models/peugeot.glb` est une adaptation de [2022 | Peugeot 308](https://sketchfab.com/3d-models/2022-peugeot-308-0d9c9c265bec42678bfc269c1a8cebc3) de kevin (sohyalebret), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+  Lancez `node tools/build-peugeot.mjs` pour reconstruire le modèle depuis le GLB original. Le script ajuste l’échelle, sépare les roues et le volant, adapte les matériaux et réduit les textures.
+  La 308 partage la force motrice du Ford. Sa caméra, ses roues et son volume de collision suivent ses propres dimensions.
 
 - `public/models/ranger.glb` : le modèle du jeu, un Ranger Raptor avec l'intérieur du F-150 Raptor mis à ses dimensions.
   Carrosserie `body` + quatre roues `wheel_FL`, `wheel_FR`, `wheel_RL`, `wheel_RR` (avant/arrière, gauche/droite),

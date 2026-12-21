@@ -10,6 +10,7 @@ const smooth = (t: number) => t * t * t * (t * (6 * t - 15) + 10);
 /** Turns slowly around the parked truck, then flies to the driving view. */
 export class MenuCamera {
   /** Around the truck, in world axes. Starts on a random three-quarter front view. */
+  bike = false;
   private angle: number;
   private readonly distance = SHOT.distance * (0.9 + 0.25 * Math.random());
   private readonly height = SHOT.height * (0.7 + 0.8 * Math.random());
@@ -44,12 +45,12 @@ export class MenuCamera {
     const end = camera.position.clone().sub(truck);
     const turn = Math.atan2(end.x, end.z) - this.angle;
     const angle = this.angle + Math.atan2(Math.sin(turn), Math.cos(turn)) * t;
-    const distance = THREE.MathUtils.lerp(this.distance, Math.hypot(end.x, end.z), t);
+    const distance = THREE.MathUtils.lerp(this.distance * (this.bike ? 0.54 : 1), Math.hypot(end.x, end.z), t);
     const [x, z] = [truck.x + Math.sin(angle) * distance, truck.z + Math.cos(angle) * distance];
     const y = THREE.MathUtils.lerp(truck.y + this.height, camera.position.y, t);
     camera.position.set(x, Math.max(y, this.groundHeight(x, z) + 0.6), z);
     const fov = THREE.MathUtils.lerp(SHOT.fov, camera.fov, t);
-    camera.lookAt(truck.clone().setY(truck.y + SHOT.target).lerp(look, t));
+    camera.lookAt(truck.clone().setY(truck.y + (this.bike ? 0.8 : SHOT.target)).lerp(look, t));
     // The words are on the left. A narrow window has no room for both.
     const room = THREE.MathUtils.clamp(camera.aspect - 0.8, 0, 1);
     camera.rotateY(Math.atan(SIDE * room * camera.aspect * Math.tan(THREE.MathUtils.degToRad(fov / 2))) * (1 - t));

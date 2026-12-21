@@ -27,7 +27,7 @@ export class Lights {
   private readonly gauges: THREE.MeshStandardMaterial[];
   private readonly beam = new THREE.SpotLight(LAMPS.head.color, 0, BEAM.reach, BEAM.angle, 0.8, BEAM.decay);
 
-  constructor(model: THREE.Object3D) {
+  constructor(model: THREE.Object3D, bike = false) {
     const materials = new Set<THREE.MeshStandardMaterial>();
     model.traverse((o) => {
       if (o instanceof THREE.Mesh) materials.add(o.material);
@@ -58,7 +58,7 @@ export class Lights {
     this.reverse = lamp(LAMPS.reverse.color, LAMPS.reverse.halo, LAMPS.reverse.glow);
     this.head = lamp(LAMPS.head.color, LAMPS.head.halo, LAMPS.head.glow, true);
     // Always in the scene, even by day: adding a light would recompile every material.
-    this.beam.position.set(0, 0.95, 2.75);
+    this.beam.position.set(0, 0.95, bike ? 0.7 : 2.75);
     this.beam.target.position.set(0, 0.3, 22);
     model.add(this.beam, this.beam.target);
   }
@@ -90,7 +90,7 @@ function haloPlaces(model: THREE.Object3D, name: string, front: boolean): THREE.
       (p.x > 0 ? box : right).expandByPoint(p);
     }
   });
-  return [box, right].map((b) => b.getCenter(new THREE.Vector3()).setZ(front ? b.max.z + 0.06 : b.min.z - 0.06));
+  return [box, right].filter(b => !b.isEmpty()).map((b) => b.getCenter(new THREE.Vector3()).setZ(front ? b.max.z + 0.06 : b.min.z - 0.06));
 }
 
 function haloTexture(): THREE.Texture {

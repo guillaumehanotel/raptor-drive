@@ -1,0 +1,53 @@
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
+try {
+  const page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 660, height: 420 } });
+  page.setDefaultTimeout(90000);
+  const errors = [];
+  const loads = [];
+  page.on('pageerror', e => { errors.push(e.message); console.error(e); });
+  page.on('request', r => { if (/\/(ranger|peugeot|harley|tuktuk|verona|vw)\.glb$/.test(r.url())) loads.push(r.url()); });
+  await page.goto(process.argv[2] ?? 'http://localhost:5173/');
+  await page.waitForSelector('#switch-car');
+  await page.evaluate(() => {
+    const { world, terrain, hud, vehicle } = window.__game;
+    window.initial = { world, terrain, hud, vehicle };
+  });
+  for (const name of ['Peugeot 308', 'Harley Iron 883', 'Tuk-tuk', 'Ardis Verona 28″', 'VW Van', 'Ford Ranger Raptor', 'Peugeot 308']) {
+    await page.evaluate(() => document.getElementById('play').click());
+    await page.waitForFunction(() => window.__game.controls.enabled);
+    await page.keyboard.down('ArrowUp');
+    await page.waitForFunction(() => window.__game.vehicle.speed > 2);
+    await page.keyboard.up('ArrowUp');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#switch-car');
+    await page.waitForFunction(() => Math.abs(window.__game.vehicle.speed) < 0.3);
+    await page.evaluate(() => {
+      const { vehicle, hud } = window.__game;
+      window.before = { vehicle, position: vehicle.chassis.translation(), target: hud.mission.target };
+      document.getElementById('switch-car').click();
+    });
+    await page.waitForFunction(() => !window.__game.menu.switching);
+    assert.equal(await page.textContent('#car-name'), name);
+    const result = await page.evaluate(() => {
+      const g = window.__game;
+      const { initial, before } = window;
+      const pos = g.vehicle.chassis.translation();
+      return {
+        sameWorld: initial.world === g.world && initial.terrain === g.terrain,
+        sameMission: initial.hud === g.hud && !!before.target && before.target === g.hud.mission.target,
+        active: g.vehicle.chassis.isEnabled() && g.vehicle.body.parent === g.scene && g.ears.vehicle === g.vehicle,
+        parked: !before.vehicle.chassis.isEnabled() && !before.vehicle.body.parent,
+        position: Math.hypot(pos.x - before.position.x, pos.z - before.position.z) < 1,
+      };
+    });
+    console.log(name, result);
+    assert.ok(Object.values(result).every(Boolean));
+  }
+  assert.equal(loads.length, 6);
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+}

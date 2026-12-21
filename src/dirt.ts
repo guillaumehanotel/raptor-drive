@@ -22,7 +22,7 @@ const REACH = 4; // m, the truck fits in ± this
 export function bakeDirtMap(model: THREE.Object3D): void {
   model.updateMatrixWorld(true);
   const v = new THREE.Vector3();
-  const wheels = WHEEL_NAMES.map((name) => model.getObjectByName(name)!);
+  const wheels = WHEEL_NAMES.map((name) => model.getObjectByName(name)).filter((w): w is THREE.Object3D => !!w);
   const hubs = wheels.map((wheel) => new THREE.Vector3().setFromMatrixPosition(wheel.matrixWorld));
   const toNormal = new THREE.Matrix3();
   const done = new Set<THREE.BufferGeometry>();

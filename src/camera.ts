@@ -34,6 +34,8 @@ export class FollowCamera {
   private drift = 0;
   private time = 0;
   /** Seen by the driver. */
+  bike = false;
+  readonly eye = SEAT.eye.clone();
   inside = localStorage.getItem(STORAGE_KEY) === '1';
 
   constructor(
@@ -92,12 +94,12 @@ export class FollowCamera {
   /** From the driver's seat: the view is bolted to the cabin, so every lean and landing is felt. */
   ride(cabin: THREE.Object3D, head: Head, towardTravel: number, speed: number, boost: number, dt: number): void {
     const rush = THREE.MathUtils.smoothstep(Math.abs(speed), 12, FOV.speed);
-    this.lens(SEAT.fov + (SEAT.fast - SEAT.fov) * rush + BOOST.seatFov * boost, NEAR.inside, 1);
+    this.lens((this.bike ? 78 : SEAT.fov) + (SEAT.fast - SEAT.fov) * rush + BOOST.seatFov * boost, NEAR.inside, 1);
     this.drift += (towardTravel - this.drift) * (1 - Math.exp(-4 * dt));
     const yaw = THREE.MathUtils.clamp(this.head.yaw - this.glance.x * GLANCE.yaw + this.drift, -SEAT.maxYaw, SEAT.maxYaw);
-    const pitch = THREE.MathUtils.clamp(SEAT.pitch + this.head.pitch + head.nod - this.glance.y * GLANCE.pitch, -1.1, 0.9);
+    const pitch = THREE.MathUtils.clamp((this.bike ? -0.19 : SEAT.pitch) + this.head.pitch + head.nod - this.glance.y * GLANCE.pitch, -1.1, 0.9);
     cabin.updateWorldMatrix(true, false);
-    this.camera.position.copy(SEAT.eye).add(head.offset).applyMatrix4(cabin.matrixWorld);
+    this.camera.position.copy(this.eye).add(head.offset).applyMatrix4(cabin.matrixWorld);
     // Cameras look along -Z, the truck along +Z.
     cabin.getWorldQuaternion(this.camera.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw + Math.PI, 0, 'YXZ')));
     this.heading = null; // back outside, start right behind the truck
@@ -124,9 +126,10 @@ export class FollowCamera {
     this.heading += delta * (1 - Math.exp(-FOLLOW_RATE * dt));
 
     const look = this.look.copy(this.pan).applyAxisAngle(UP, this.heading).add(target.position);
+    if (this.bike) look.y -= 0.5;
     const angle = this.heading + this.yaw - this.glance.x * GLANCE.yaw;
     const pitch = THREE.MathUtils.clamp(this.pitch + this.glance.y * GLANCE.pitch, -0.1, 1.54);
-    const distance = this.distance + BOOST.back * boost; // left behind for a moment, the chosen distance is kept
+    const distance = this.distance * (this.bike ? 0.65 : 1) + BOOST.back * boost; // left behind for a moment, the chosen distance is kept
     const flat = Math.cos(pitch) * distance;
     const [x, z] = [look.x + Math.sin(angle) * flat, look.z + Math.cos(angle) * flat];
     const wanted = look.y + Math.sin(pitch) * distance;

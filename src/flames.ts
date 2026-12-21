@@ -1,3 +1,4 @@
+import type { Car } from './vehicle';
 import * as THREE from 'three';
 
 /** Exhaust tips, in the axes of the truck (m). */
@@ -15,7 +16,12 @@ export class Flames {
   private flare = 0;
   private before = 0;
 
-  constructor(truck: THREE.Object3D) {
+  constructor(truck: THREE.Object3D, car: Car) {
+    const bike = car === 'harley';
+    const peugeot = car === 'peugeot';
+    const tips = car === 'tuktuk' ? [new THREE.Vector3(-0.4, 0.27, -1.37)]
+      : car === 'vw' ? [new THREE.Vector3(0.56, 0.31, -2.22)]
+      : bike ? [new THREE.Vector3(-0.174, 0.195, -1.02)] : peugeot ? [new THREE.Vector3(0.64, 0.28, -2.12), new THREE.Vector3(-0.64, 0.28, -2.12)] : TIPS;
     // `uv.y` runs from the tip of the pipe (0) to the end of the flame (1).
     const profile = Array.from({ length: 17 }, (_, i) => {
       const t = i / 16;
@@ -67,14 +73,15 @@ export class Flames {
           gl_FragColor.a *= 0.55;
         }`,
     });
-    for (const at of TIPS) {
+    for (const at of tips) {
       const flame = new THREE.Mesh(geometry, material);
+      if (bike) flame.scale.setScalar(0.65);
       flame.position.copy(at);
       this.group.add(flame);
     }
     this.group.visible = false;
     // Always in the scene, even unlit: adding a light would recompile every material.
-    this.light.position.set(0, 0.55, TIPS[0].z - 0.7);
+    this.light.position.set(0, 0.55, tips[0].z - 0.7);
     truck.add(this.group, this.light);
   }
 

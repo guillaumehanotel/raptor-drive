@@ -21,6 +21,7 @@ export class Menu {
   progress = 0;
   /** The player drives. */
   started = false;
+  switching = false;
   private leaving = -1; // s since "Jouer", -1 = still in the menu
   private played = false;
   private panel: Panel = 'entries';
@@ -87,7 +88,7 @@ export class Menu {
         if (this.started) return this.comeBack();
         if (this.leaving < 0 && this.panel === 'entries' && this.played) return this.play();
       }
-      if (this.leaving >= 0) return;
+      if (this.switching || this.leaving >= 0) return;
       if (e.code === 'Escape') this.show('entries');
       else if ((e.code === 'ArrowDown' || e.code === 'ArrowUp') && !(e.target as HTMLElement).matches?.('input[type="radio"]')) {
         e.preventDefault(); // a slider moves with left and right only
@@ -104,7 +105,7 @@ export class Menu {
   }
 
   play(): void {
-    if (this.leaving >= 0) return;
+    if (this.switching || this.leaving >= 0) return;
     this.leaving = this.progress * DEPARTURE.time; // the camera may still be on its way back
     $('menu').hidden = true;
     (document.activeElement as HTMLElement | null)?.blur();

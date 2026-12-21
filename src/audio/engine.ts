@@ -1,4 +1,4 @@
-import { IDLE_RPM, LIMITER_RPM, RATIOS, REDLINE } from './drivetrain';
+import { DRIVES, type Motor, IDLE_RPM, LIMITER_RPM, RATIOS, REDLINE } from './drivetrain';
 import { EngineDSP, STEMS } from './vendor/rawcommit.js';
 
 // 3.5 L EcoBoost. Use commas because RawCommit parses hyphens as minus signs.
@@ -24,30 +24,93 @@ const V6 = {
   'vib.panels': 0.35, 'vib.exhaust': 0.3, 'vib.lash': 0.3,
 };
 
+// A compact turbo triple with a quieter exhaust and more intake at high rpm.
+const TRIPLE = {
+  ...V6,
+  'engine.cylinders': 3, 'engine.firingOrder': '1,3,2', 'engine.bankA': '1,2,3',
+  'engine.cylLevels': '1,0.96,1.03', 'engine.idle': DRIVES.peugeot.idle,
+  'engine.basePitch': 78, 'engine.pitchRise': 10, 'engine.decay': 17,
+  'engine.harmonics': 0.43, 'engine.click': 0.22, 'engine.idleRough': 0.6,
+  'exhaust.length': 1.85, 'exhaust.diameter': 47, 'exhaust.muffler': 0.64,
+  'exhaust.resonatorFreq': 245, 'exhaust.noise': 0.15,
+  'turbo.twin': false, 'turbo.lag': 0.24, 'turbo.level': 0.36,
+  'turbo.whistleMax': 6200, 'turbo.bovLevel': 0.31,
+  'trans.ratios': DRIVES.peugeot.ratios.join(','), 'trans.clunk': 0.22,
+  'pops.backfire': 0.02, 'pops.crackle': 0.05, 'vib.panels': 0.12,
+};
+
+// Uneven firing over two crank revolutions, with short, separate pipes.
+const TWIN = {
+  ...V6,
+  'engine.cylinders': 2, 'engine.firingOrder': '1,2', 'engine.bankA': '1',
+  'engine.intervals': '315,405', 'engine.cylLevels': '1.12,0.91', 'engine.idle': DRIVES.harley.idle,
+  'engine.basePitch': 49, 'engine.pitchRise': 5, 'engine.decay': 34,
+  'engine.sweepStart': 3.2, 'engine.idleWobble': 27, 'engine.idleRough': 2,
+  'engine.bankInterval': 1.6, 'engine.harmonics': 0.36, 'engine.click': 0.48,
+  'exhaust.length': 0.95, 'exhaust.diameter': 45, 'exhaust.muffler': 0.14,
+  'exhaust.crossover': 0, 'exhaust.resonatorFreq': 108, 'exhaust.resonatorGain': 4,
+  'exhaust.width': 0.31, 'exhaust.noise': 0.36, 'exhaust.decelGain': -4,
+  'turbo.enabled': false, 'turbo.twin': false, 'turbo.bov': 'none',
+  'trans.ratios': DRIVES.harley.ratios.join(','), 'trans.clunk': 0.68,
+  'pops.crackle': 0.32, 'acc.chain': 0.43, 'vib.panels': 0.06,
+};
+
+const SINGLE = {
+  ...TRIPLE, 'engine.cylinders': 1, 'engine.firingOrder': '1', 'engine.bankA': '1',
+  'engine.idle': DRIVES.tuktuk.idle, 'engine.basePitch': 94, 'engine.decay': 24,
+  'engine.idleWobble': 34, 'engine.click': 0.58, 'exhaust.muffler': 0.22,
+  'exhaust.length': 0.72, 'exhaust.diameter': 32, 'turbo.enabled': false,
+  'trans.ratios': DRIVES.tuktuk.ratios.join(','),
+};
+const BOXER = {
+  ...V6, 'engine.cylinders': 4, 'engine.firingOrder': '1,4,3,2', 'engine.bankA': '1,2',
+  'engine.cylLevels': '1.04,0.94,1.08,0.97', 'engine.idle': DRIVES.vw.idle,
+  'engine.basePitch': 55, 'engine.click': 0.46, 'engine.decay': 26, 'turbo.enabled': false,
+  'exhaust.length': 1.24, 'exhaust.muffler': 0.52, 'trans.ratios': DRIVES.vw.ratios.join(','),
+};
+
 const buffers = (size: number) => STEMS.map(() => [new Float32Array(size), new Float32Array(size)]);
 
 /** Render RawCommit's separate tracks in the same worklet as the road and collisions. */
 export class EngineSound {
-  private readonly dsp: EngineDSP;
+  private readonly engines: Record<Motor, EngineDSP | null>;
+  private active: Motor = 'ranger';
+  private fade = 0;
+  private readonly fadeStep: number;
   private tracks = buffers(128);
 
   constructor(rate: number) {
-    this.dsp = new EngineDSP(rate, { params: V6, rpm: IDLE_RPM, gear: 1 });
+    // Allocate once outside the real-time render loop. Only the selected engine runs.
+    const build = (params: Record<string, number | string | boolean>) =>
+      new EngineDSP(rate, { params, rpm: Number(params['engine.idle']), gear: 1 });
+    this.engines = { ranger: build(V6), peugeot: build(TRIPLE), harley: build(TWIN), tuktuk: build(SINGLE), vw: build(BOXER), verona: null };
+    this.fadeStep = 1 / (0.025 * rate);
   }
 
-  render(frames: number, rpm: number, load: number, gear: number, shifting: boolean): void {
+  render(motor: Motor, frames: number, rpm: number, load: number, gear: number, shifting: boolean): void {
     if (frames > this.tracks[0][0].length) this.tracks = buffers(frames);
-    if (shifting && gear !== this.dsp.gear) this.dsp.trigger('shift', gear);
-    else this.dsp.gear = gear;
-    this.dsp.render(this.tracks, frames, rpm, load, shifting);
+    if (motor !== this.active && this.fade === 0) this.active = motor;
+    const dsp = this.engines[this.active];
+    if (!dsp) return;
+    if (shifting && gear !== dsp.gear) dsp.trigger('shift', gear);
+    else dsp.gear = gear;
+    dsp.render(this.tracks, frames, rpm, load, shifting);
+  }
+
+  gain(motor: Motor): number {
+    this.fade = this.active === motor ? Math.min(1, this.fade + this.fadeStep) : Math.max(0, this.fade - this.fadeStep);
+    return this.fade;
   }
 
   sample(channel: number, i: number, front: number): number {
+    if (this.active === 'verona') return 0;
     // STEMS order. The supercharger track is silent on the twin-turbo V6.
     const [block, exhaust, intake, turbo, , gearbox, pops, chassis] = this.tracks;
     const bay = block[channel][i] * 0.8 + intake[channel][i] * 0.7 + turbo[channel][i] * 0.8;
     const pipes = exhaust[channel][i] + pops[channel][i];
     const mechanical = gearbox[channel][i] * 0.63 + chassis[channel][i];
+    if (this.active === 'peugeot') return bay * (1.1 + 0.38 * front) + pipes * (0.74 - 0.32 * front) + mechanical * 0.65;
+    if (this.active === 'harley') return bay * (0.82 + 0.24 * front) + pipes * (1.38 - 0.36 * front) + mechanical * 0.85;
     return bay * (0.9 + 0.4 * front) + pipes * (1 - 0.48 * front) + mechanical;
   }
 }

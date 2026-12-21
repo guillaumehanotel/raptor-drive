@@ -3,7 +3,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import type { DriveInput } from '../input';
 import type { Terrain } from '../terrain';
 import type { Vehicle } from '../vehicle';
-import { Drivetrain, IDLE_RPM } from './drivetrain';
+import { Drivetrain, DRIVES } from './drivetrain';
 import type { Hit, HitKind, Telemetry } from './synth';
 
 const TRUCK_MASS = 2200;
@@ -12,7 +12,7 @@ const HIT_PAUSE = 0.09; // s between two blows of the same kind, otherwise a pil
 
 /** Listens to the physics: turns what happens to the truck into sound telemetry. */
 export class Ears {
-  readonly drivetrain = new Drivetrain();
+  readonly drivetrain: Drivetrain;
   readonly events = new RAPIER.EventQueue(true);
   private readonly hits = new Map<HitKind, { strength: number; source?: RAPIER.Vector }>();
   private readonly lastHit = new Map<HitKind, number>();
@@ -22,10 +22,18 @@ export class Ears {
   private clock = 0;
 
   constructor(
-    private readonly vehicle: Vehicle,
+    private vehicle: Vehicle,
     private readonly world: RAPIER.World,
     private readonly terrain: Terrain,
-  ) {}
+  ) { this.drivetrain = new Drivetrain(vehicle.car); }
+
+  listenTo(vehicle: Vehicle): void {
+    this.vehicle = vehicle;
+    this.drivetrain.select(vehicle.car);
+    this.lengths.length = 0;
+    this.suspension = this.scrape = 0;
+    this.silence();
+  }
 
   /** After each physics step, before the effects clear `impact` and `bottomed`. */
   step(input: DriveInput, dt: number): void {
@@ -112,7 +120,8 @@ export class Ears {
     return {
       hits,
       telemetry: {
-        rpm: Math.max(drivetrain.rpm, IDLE_RPM),
+        motor: vehicle.car,
+        rpm: Math.max(drivetrain.rpm, DRIVES[vehicle.car].idle),
         running: drivetrain.running ? 1 : 0,
         cranking: drivetrain.cranking ? 1 : 0,
         load: drivetrain.load,

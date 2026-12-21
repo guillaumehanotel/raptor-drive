@@ -7,9 +7,16 @@ export const IDLE_RPM = 680;
 export const REDLINE = 5900;
 export const LIMITER_RPM = REDLINE + 150;
 export const RATIOS = [4.696, 2.985, 2.146, 1.769, 1.52, 1.275, 1, 0.854, 0.689, 0.636];
-const REVERSE_RATIO = 4.866;
-const FINAL_DRIVE = 4.1;
-const WHEEL_RADIUS = 0.4675;
+// Sound and tachometer only. These ratios are tuned for arcade speeds.
+export const DRIVES = {
+  tuktuk: { idle: 1280, ratios: [3.6, 2.1, 1.4, 1], reverse: 3.6, final: 5.3, radius: 0.302 },
+  verona: { idle: 0, ratios: [1], reverse: 1, final: 1, radius: 0.355 },
+  vw: { idle: 790, ratios: [3.8, 2.06, 1.32, 0.89], reverse: 3.8, final: 4.85, radius: 0.338 },
+  ranger: { idle: IDLE_RPM, ratios: RATIOS, reverse: 4.866, final: 4.1, radius: 0.4675 },
+  peugeot: { idle: 825, ratios: [4.1, 2.37, 1.56, 1.16, 0.86, 0.67], reverse: 3.7, final: 3.25, radius: 0.326 },
+  harley: { idle: 980, ratios: [2.65, 1.89, 1.41, 1.17, 1], reverse: 2.65, final: 3.6, radius: 0.325 },
+};
+export type Motor = keyof typeof DRIVES;
 const SHIFT_TIME = 0.16; // s, torque is cut while the gears swap
 const CRANK = { time: 0.75, rpm: 220, catch: 1900 }; // s, then the revs jump before they settle
 const MIN_GEAR_TIME = 0.45; // s
@@ -27,6 +34,15 @@ export interface DriveState {
 }
 
 export class Drivetrain {
+  constructor(public motor: Motor) {}
+
+  select(motor: Motor): void {
+    this.motor = motor;
+    this.gear = Math.min(this.gear, DRIVES[motor].ratios.length);
+    this.sinceShift = 1;
+    if (this.running) this.rpm = DRIVES[motor].idle;
+  }
+
   rpm = 0;
   gear = 1;
   load = 0; // 0 = foot off, 1 = full throttle
@@ -43,10 +59,17 @@ export class Drivetrain {
   }
 
   start(): void {
-    if (!this.running) this.cranking = true;
+    if (this.motor === 'verona') this.running = true;
+    else if (!this.running) this.cranking = true;
   }
 
   update(s: DriveState, dt: number): void {
+    if (this.motor === 'verona') {
+      this.rpm = 0;
+      this.load = s.throttle;
+      this.cranking = false;
+      return;
+    }
     if (!this.running) {
       if (!this.cranking) return;
       this.rpm += (CRANK.rpm - this.rpm) * (1 - Math.exp(-12 * dt));
@@ -66,13 +89,14 @@ export class Drivetrain {
     else this.wheelSpeed += (ground - this.wheelSpeed) * (1 - Math.exp(-14 * dt));
 
     const reversing = s.reverse > 0 && s.forward < 1;
+    const { idle, ratios, radius, final, reverse } = DRIVES[this.motor];
     const inGear = (gear: number) =>
-      (this.wheelSpeed / WHEEL_RADIUS) * (60 / (2 * Math.PI)) * FINAL_DRIVE * (reversing ? REVERSE_RATIO : RATIOS[gear - 1]);
+      (this.wheelSpeed / radius) * (60 / (2 * Math.PI)) * final * (reversing ? reverse : ratios[gear - 1]);
     if (reversing || (ground < 1 && !s.airborne)) this.gear = 1;
     else if (!s.airborne && this.sinceShift > MIN_GEAR_TIME) {
       const up = lerp(2300, 5600, this.intent);
       const down = lerp(1350, s.sliding ? 5200 : 4100, this.intent);
-      if (inGear(this.gear) > up && this.gear < RATIOS.length) this.shift(1);
+      if (inGear(this.gear) > up && this.gear < ratios.length) this.shift(1);
       else {
         // A kickdown skips gears, as the real 10-speed does.
         let lower = this.gear;
@@ -86,8 +110,8 @@ export class Drivetrain {
 
     // The torque converter slips: the engine can rev above the wheels at low speed, never stall.
     const coupled = inGear(this.gear);
-    const target = clamp(Math.max(coupled, IDLE_RPM + pedal * 1500), IDLE_RPM, LIMITER_RPM);
-    const rate = this.shifting ? 16 : this.crank > 0 && (this.crank -= dt * 0.5) > 0 ? 3.5 : coupled > IDLE_RPM + 400 ? 22 : 7;
+    const target = clamp(Math.max(coupled, idle + pedal * 1500), idle, LIMITER_RPM);
+    const rate = this.shifting ? 16 : this.crank > 0 && (this.crank -= dt * 0.5) > 0 ? 3.5 : coupled > idle + 400 ? 22 : 7;
     this.rpm += (target - this.rpm) * (1 - Math.exp(-rate * dt));
   }
 

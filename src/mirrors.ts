@@ -28,22 +28,24 @@ export class Mirrors {
   private turn = 0;
 
   /** `shell` is the body of the truck, without its wheels. */
-  constructor(private readonly shell: THREE.Object3D) {
+  constructor(private readonly shell: THREE.Object3D, peugeot = false) {
+    const bike = shell.name === 'fork';
     let found: THREE.Mesh | undefined;
     shell.traverse((o) => {
       if (o instanceof THREE.Mesh && o.material.name === 'Miroir') found = o;
     });
-    if (!found) throw new Error('Missing mirrors in ranger.glb');
+    if (!found) throw new Error('Missing mirrors in vehicle model');
     this.plain = found;
     shell.updateWorldMatrix(true, true);
     const toShell = shell.matrixWorld.clone().invert().multiply(found.matrixWorld);
     const whole = found.geometry.clone().applyMatrix4(toShell).toNonIndexed();
     const points = whole.getAttribute('position');
     for (const view of VIEWS) {
+      if (bike && !view.side) continue;
       const corners: number[] = [];
       for (let i = 0; i < points.count; i += 3) {
         const x = (points.getX(i) + points.getX(i + 1) + points.getX(i + 2)) / 3;
-        if ((Math.abs(x) < 0.5 ? 0 : Math.sign(x)) === view.side) for (let k = i; k < i + 3; k++) corners.push(points.getX(k), points.getY(k), points.getZ(k));
+        if ((!bike && Math.abs(x) < 0.5 ? 0 : Math.sign(x)) === view.side) for (let k = i; k < i + 3; k++) corners.push(points.getX(k), points.getY(k), points.getZ(k));
       }
       const geometry = new THREE.BufferGeometry();
       const position = new THREE.Float32BufferAttribute(corners, 3);
@@ -60,7 +62,9 @@ export class Mirrors {
       mesh.visible = false;
       shell.add(mesh);
       const camera = new THREE.PerspectiveCamera(view.fov, width / height, 0.1, REACH);
-      camera.position.copy(view.eye);
+      if (bike) camera.position.copy(geometry.boundingBox!.getCenter(new THREE.Vector3())).z -= 0.03;
+      else if (peugeot) camera.position.set(view.side * 1.04, view.side ? 1.03 : 1.24, view.side ? 0.48 : -2.1);
+      else camera.position.copy(view.eye);
       camera.rotation.set(view.pitch, view.yaw, 0, 'YXZ');
       shell.add(camera);
       this.mirrors.push({ mesh, camera, target, center: geometry.boundingBox!.getCenter(new THREE.Vector3()) });

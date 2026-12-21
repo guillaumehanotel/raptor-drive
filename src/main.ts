@@ -38,7 +38,7 @@ import { Glare } from './glare';
 import { Head } from './head';
 import { Mirrors } from './mirrors';
 import { Sandstorm } from './sandstorm';
-import { GRAVITY, Vehicle } from './vehicle';
+import { CARS, type Car, GRAVITY, Vehicle } from './vehicle';
 import { WIND } from './worldgen';
 
 const FIXED_DT = 1 / 60;
@@ -127,11 +127,65 @@ async function main(): Promise<void> {
   const debris = new Debris(scene, world);
   const props = await Props.load(scene, world, terrain, debris);
 
-  const gltf = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/ranger.glb`);
-  bakeDirtMap(gltf.scene);
-  const dirt = new Dirt();
-  const vehicle = new Vehicle(gltf.scene, world, scene, terrain);
+  const stations = bench ? [] : await loadStations();
+  const player = stations.length ? new RadioPlayer(stations) : null;
+  const radio = player && new RadioWheel(player);
+  const sunlight = { value: 1 };
+  const loader = new GLTFLoader();
   const follow = new FollowCamera(camera, canvas, (x, z) => terrain.height(x, z));
+  const fordEye = follow.eye.clone();
+  const speedBlur = new SpeedBlur();
+  await Promise.all(['700', '600'].map((weight) => document.fonts.load(`${weight} 16px "Barlow Condensed"`)));
+
+  const cars = CARS;
+  const garage = new Map<Car, Awaited<ReturnType<typeof prepareCar>>>();
+  async function prepareCar(car: Car) {
+    const peugeot = car === 'peugeot';
+    const gltf = await loader.loadAsync(`${import.meta.env.BASE_URL}models/${car}.glb`);
+    bakeDirtMap(gltf.scene);
+    const dirt = new Dirt();
+    const vehicle = new Vehicle(gltf.scene, world, terrain, car);
+    try {
+      shadeTruck(vehicle.body, sunlight, dirt);
+      const flames = car === 'verona' ? null : new Flames(vehicle.shell, car);
+      if (vehicle.rider) vehicle.shell.add(vehicle.rider);
+      const mirrors = car === 'verona' || car === 'tuktuk' ? null : new Mirrors(vehicle.shell.getObjectByName('fork') ?? vehicle.shell, peugeot);
+      const cabin = car !== 'ranger' ? null : new Cabin(vehicle.body, player);
+      const kit = { vehicle, dirt, flames, mirrors, cabin };
+      garage.set(car, kit);
+      return kit;
+    } catch (error) {
+      world.removeVehicleController(vehicle.controller);
+      world.removeRigidBody(vehicle.chassis);
+      throw error;
+    }
+  }
+
+  const key = 'raptor-drive:car';
+  let car: Car = bench ? 'ranger' : cars.find(id => id === localStorage.getItem(key)) ?? 'ranger';
+  let { vehicle, dirt, flames, mirrors, cabin } = await prepareCar(car);
+  scene.add(vehicle.body);
+  const switchCar = document.querySelector<HTMLButtonElement>('#switch-car')!;
+  const label = document.getElementById('car-name')!;
+  const credit = document.getElementById('credit')!;
+  const fordCredit = credit.textContent;
+  function showCar() {
+    const peugeot = car === 'peugeot';
+    follow.bike = !!vehicle.rider;
+    if (car === 'verona') follow.eye.set(0, 1.63, -0.22);
+    else if (car === 'vw') follow.eye.set(0.39, 1.49, 1.42);
+    else if (car === 'tuktuk') follow.eye.set(0, 1.35, 0.36);
+    else if (follow.bike) follow.eye.set(0, 1.435, -0.24);
+    else if (peugeot) follow.eye.set(0.36, 1.17, 0.06);
+    else follow.eye.copy(fordEye);
+    const names = { ranger: 'Ford Ranger Raptor', peugeot: 'Peugeot 308', harley: 'Harley Iron 883', tuktuk: 'Tuk-tuk', verona: 'Ardis Verona 28″', vw: 'VW Van' };
+    label.textContent = names[car];
+    switchCar.setAttribute('aria-label', label.textContent + ' — changer de véhicule');
+    document.getElementById('truck-name')!.textContent = car === 'ranger' ? 'Ranger Raptor' : label.textContent;
+    const authors = { harley: 'e-restrepo1114', peugeot: 'sohyalebret', tuktuk: 'iraida', verona: 'oksana_grym', vw: 'jesseroberts' };
+    credit.textContent = car === 'ranger' ? fordCredit : names[car] + ' · modèle adapté de ' + authors[car] + ' (Sketchfab), CC BY 4.0';
+  }
+  showCar();
   const storm = new Sandstorm(scene, fog, daylight);
   const leaveWorld = () => storm.blow(randomHour(), async () => {
     terrain.change(drawSeed());
@@ -152,23 +206,11 @@ async function main(): Promise<void> {
   const input = controls.drive;
   const ears = new Ears(vehicle, world, terrain);
   props.onKnock = (strength, at) => ears.hit('crate', strength, at);
-  const stations = bench ? [] : await loadStations();
-  const player = stations.length ? new RadioPlayer(stations) : null;
-  const radio = player && new RadioWheel(player);
   const audio = new GameAudio(player);
   document.querySelector('#new-world')!.addEventListener('click', leaveWorld);
   // A focused button would be pressed again by the space bar, which is the handbrake.
   document.querySelector('#actions')!.addEventListener('click', (e) => (e.target as HTMLElement).closest('button')?.blur());
-  const sunlight = { value: 1 };
-  shadeTruck(vehicle.body, sunlight, dirt);
-  const flames = new Flames(vehicle.shell); // after the dust: they stay clean
-  const speedBlur = new SpeedBlur();
-  const mirrors = new Mirrors(vehicle.shell);
-
-  // The canvases need these before their first drawing; the page alone would load them later.
-  await Promise.all(['700', '600'].map((weight) => document.fonts.load(`${weight} 16px "Barlow Condensed"`)));
   const hud = new Hud(terrain);
-  const cabin = new Cabin(vehicle.body, player);
   const head = new Head();
   const menu = new Menu(controls.pad, new Regions(terrain), player, audio, {
     get inside() { return follow.inside; },
@@ -180,6 +222,31 @@ async function main(): Promise<void> {
     get value() { return vehicle.handling; },
     set: (handling) => vehicle.setHandling(handling),
   }, () => ears.drivetrain.start(), () => { controls.enabled = true; }, () => { controls.enabled = false; });
+
+  switchCar.onclick = async () => {
+    if (menu.switching || menu.started) return;
+    const next = cars[(cars.indexOf(car) + 1) % cars.length];
+    menu.switching = true;
+    switchCar.setAttribute('aria-busy', 'true');
+    label.textContent = 'Chargement…';
+    try {
+      const kit = garage.get(next) ?? await prepareCar(next);
+      kit.vehicle.takeOver(vehicle);
+      scene.remove(vehicle.body);
+      ({ vehicle, dirt, flames, mirrors, cabin } = kit);
+      scene.add(vehicle.body);
+      ears.listenTo(vehicle);
+      car = next;
+      showCar();
+      localStorage.setItem(key, car);
+    } catch (error) {
+      console.error(error);
+      label.textContent = 'Échec · Réessayer';
+    } finally {
+      switchCar.removeAttribute('aria-busy');
+      menu.switching = false;
+    }
+  };
 
   const dust = new THREE.Color();
   const touchSand = () => {
@@ -197,7 +264,7 @@ async function main(): Promise<void> {
       if (!contact) continue;
       const at = new THREE.Vector3(contact.x, contact.y, contact.z);
       // The front wheels throw it outward: the flares keep it off the doors.
-      const thrown = i < 2 ? velocity.clone().addScaledVector(toLeft, (i === 0 ? 1 : -1) * FRONT_SPRAY) : velocity;
+      const thrown = i < 2 && !vehicle.rider && car !== 'tuktuk' ? velocity.clone().addScaledVector(toLeft, (i === 0 ? 1 : -1) * FRONT_SPRAY) : velocity;
       // Clean pavement throws nothing: only the sand drifted over it (asphalt < 1 there) still flies.
       spray.emit(at, thrown, amount * (i < 2 ? 0.5 : 1.6) * (1 - 0.95 * surface.asphalt), 0.5 + amount, dust);
       if (vehicle.impact > 3 && surface.asphalt < 0.6) spray.emit(at, velocity.clone().setY(1 + vehicle.impact * 0.3), vehicle.impact * 4, 4, dust);
@@ -280,6 +347,8 @@ async function main(): Promise<void> {
     const idle = tuning || !menu.started;
     follow.steer(idle ? { x: 0, y: 0 } : look, idle ? 0 : zoom, elapsed);
     const seated = inside && menu.progress > 0.6;
+    menuCamera.bike = follow.bike;
+    if (vehicle.rider) vehicle.rider.visible = !seated && menu.progress > 0.1;
     vehicle.clearWindows(seated);
     document.body.classList.toggle('cockpit', seated);
     if (inside) follow.ride(vehicle.shell, head, vehicle.viewHeading - vehicle.drawnHeading, vehicle.speed, vehicle.boostLevel, dt);
@@ -297,13 +366,13 @@ async function main(): Promise<void> {
     const { telemetry, hits } = ears.listen(input, camera);
     audio.update(telemetry, hits);
     const gear = vehicle.speed < -0.5 || (input.reverse > 0 && vehicle.speed < 1) ? 'R' : String(ears.drivetrain.gear);
-    if (inside) cabin.update({ speed: vehicle.speed, rpm: ears.drivetrain.rpm, gear, hour: daylight.hour });
+    if (inside) cabin?.update({ speed: vehicle.speed, rpm: ears.drivetrain.rpm, gear, hour: daylight.hour });
     const rough = Math.min(1, telemetry.speed / 40) * telemetry.contact * (0.1 + 0.25 * telemetry.gravel + 0.1 * telemetry.firm);
     head.update(vehicle.felt, rough * 3 + 0.5 * vehicle.boostLevel, ears.drivetrain.rpm / 6000, dt);
     controls.rumble(Math.max(0, ...hits.map((hit) => hit.strength)), rough + 0.35 * telemetry.slide * telemetry.contact + 0.4 * telemetry.boost, dt);
     perf.pass('daylight', () => daylight.update(dt, vehicle.body.position));
     vehicle.lights.night = daylight.night;
-    flames.update(vehicle.boostLevel, daylight.night, dt);
+    flames?.update(vehicle.boostLevel, daylight.night, dt);
     glare.update(camera, vehicle.body, inside && driving, dt);
     perf.time('terrain', () => terrain.follow(x, z));
     perf.time('props', () => props.update(x, z));
@@ -334,13 +403,13 @@ async function main(): Promise<void> {
       driving: vehicle.boosting || input.throttle > 0 || input.reverse > 0,
       mega: vehicle.megaLeft,
     }, dt));
-    if (seated && render.mirrors) perf.pass('mirrors', () => mirrors.update(renderer, scene, camera, true, (eye, height) => {
+    if (seated && render.mirrors) perf.pass('mirrors', () => mirrors?.update(renderer, scene, camera, true, (eye, height) => {
       if (eye !== camera) prepareView(eye);
       glare.hidden = eye !== camera;
       spray.aim(eye, eye === camera ? pixels : height);
       storm.aim(seated && eye === camera);
     }));
-    else mirrors.update(renderer, scene, camera, false, () => {});
+    else mirrors?.update(renderer, scene, camera, false, () => {});
     perf.time('cull', () => prepareView(camera));
     storm.aim(seated);
     reconstruction?.begin(renderer, resolution.scale);
@@ -358,7 +427,7 @@ async function main(): Promise<void> {
   ears.silence();
   spray.clear();
   vehicle.sync(1);
-  if (render.mirrors) mirrors.warmUp(renderer, scene);
+  if (render.mirrors) mirrors?.warmUp(renderer, scene);
   const menuCamera = new MenuCamera(camera, (x, z) => terrain.height(x, z), vehicle.drawnHeading);
   document.querySelector('#loading')!.classList.add('hidden');
   if (bench) {
@@ -370,7 +439,7 @@ async function main(): Promise<void> {
   renderer.setAnimationLoop(frame);
 
   // Hooks for automated checks (headless browser).
-  (window as unknown as { __game: unknown }).__game = { storm, cabin, head, mirrors, glare, menu, daylight, vehicle, dirt, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, flames, speedBlur, props, debris, scene, radio, player, RAPIER };
+  (window as unknown as { __game: unknown }).__game = { storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, debris, scene, radio, player, RAPIER };
 }
 
 main().catch((err) => {
