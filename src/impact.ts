@@ -53,6 +53,19 @@ export class ImpactRig {
     } else if (car === 'hopper') {
       box(x, 0.33, 1.02, -z, z);
       box(0.72, 1.02, 1.75, -z, 0.35);
+    } else if (car === 'multipla') {
+      box(x, 0.2, 1.0, -z, z);
+      box(0.78, 1.0, 1.64, -z + 0.1, 1.15);
+    } else if (car === 'batmobile') {
+      box(1.0, 0.3, 0.95, -z, z);
+      box(x, 0.4, 1.3, -z, -1.1);
+      box(0.6, 0.95, 1.4, -1.5, 0.9);
+    } else if (car === 'impala') {
+      box(x, 0.25, 0.92, -z, z);
+      box(0.76, 0.92, 1.35, -1.5, 0.75);
+    } else if (car === 'delorean') {
+      box(x, 0.22, 0.8, -z, z);
+      box(0.7, 0.8, 1.18, -z + 0.2, 0.7);
     } else {
       const ford = car === 'ranger';
       const hood = ford ? 1.24 : 0.83;

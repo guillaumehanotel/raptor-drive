@@ -10,7 +10,7 @@ npm run dev      # http://localhost:5173
 
 En ligne : https://guillaumehanotel.github.io/raptor-drive/. Chaque push sur `main` republie le jeu (`.github/workflows/pages.yml`).
 
-Sous **Jouer**, cliquez sur le nom du véhicule (⇄) pour parcourir les véhicules dans cet ordre — Ford Ranger Raptor, Peugeot 308, Harley Iron 883, tuk-tuk, Ardis Verona 28″, VW Van orange et Teemto Podracer, puis Sandshark et Dune Hopper là où leurs fichiers sont présents. Le jeu mémorise ce choix et garde la position et la mission en cours. Chaque véhicule est chargé une seule fois par session. Après la première image du menu, le jeu prépare les autres véhicules dans l’ordre du sélecteur. La préparation se met en pause en conduite et reste désactivée si le navigateur demande une économie de données.
+Sous **Jouer**, cliquez sur le nom du véhicule (⇄) pour parcourir les véhicules dans cet ordre — Ford Ranger Raptor, Peugeot 308, Harley Iron 883, tuk-tuk, Ardis Verona 28″, VW Van orange, Teemto Podracer, Fiat Multipla, Batmobile et Chevrolet Impala 1967, puis Sandshark, Dune Hopper et DeLorean là où leurs fichiers sont présents. Le jeu mémorise ce choix et garde la position et la mission en cours. Chaque véhicule est chargé une seule fois par session. Après la première image du menu, le jeu prépare les autres véhicules dans l’ordre du sélecteur. La préparation se met en pause en conduite et reste désactivée si le navigateur demande une économie de données.
 
 **Prickly Pete** conduit tous les véhicules sauf le podracer, et reste visible dans le menu : selle des deux-roues, banquette du tuk-tuk, place du conducteur des voitures, mains au guidon ou sur le volant (`SEATS` dans `src/rider.ts`). Seuls son buste, son chapeau et son poncho viennent du modèle de [firaira](https://sketchfab.com/3d-models/prickly-pete-0bee556d2f6a45169854ba4fa344f24c) (CC BY 4.0) ; ses bras en tige et ses jambes sont dessinés par le jeu pour suivre le guidon et le pédalage. `node tools/build-pete.mjs` refait `public/models/pete.glb` depuis la source : redresse le cactus, détord les vêtements, retire le pistolet, les jambes debout et le décor, et enregistre les épaules. Sans ce fichier, le motard d'origine reprend sa place.
 
@@ -176,7 +176,7 @@ Tout est calculé en direct, sans aucun enregistrement (`src/audio/`).
   et le tableau de bord. La physique arcade garde sa propre poussée.
 - `engine.ts` mélange les pistes de RawCommit selon la position de la caméra. Le Ford conserve son V6 biturbo.
   La 308 utilise un trois-cylindres turbo et la Harley un bicylindre en V avec des intervalles de 315° et 405°.
-  Le tuk-tuk a un monocylindre et le VW un quatre-cylindres à plat. Le vélo produit un cliquetis de chaîne ou de roue libre selon le pédalage. Ces profils sont des interprétations sonores. Un fondu de 25 ms de chaque côté évite un clic au changement.
+  Le tuk-tuk a un monocylindre et le VW un quatre-cylindres à plat. La Multipla a un quatre-cylindres diesel turbo, l’Impala un gros V8, la Batmobile un V8 suralimenté et la DeLorean un V6 sans turbo. Le vélo produit un cliquetis de chaîne ou de roue libre selon le pédalage. Ces profils sont des interprétations sonores. Un fondu de 25 ms de chaque côté évite un clic au changement.
   Après `npm run build`, lancez `node tools/check-engines.mjs` pour comparer les niveaux du processeur audio compilé.
 - `synth.ts` : roulement et dérapage selon le sol, cailloux, vent, amortisseurs, freins, frottements et chocs.
   Niveaux et timbres des chocs : `MODES` et `THUMP`.
@@ -240,6 +240,13 @@ npm run build:radio && rsync -a --delete dist-radio/ rasp:Workspaces/raspberry/s
 - Le [VW Van](https://sketchfab.com/3d-models/vw-van-718f8f0185bb4ce1b34242796b19418c) de jesseroberts a une carrosserie orange et blanche, des vitres transparentes et des roues séparées.
 
 Les trois premiers modèles ont été redimensionnés et réorientés. La poussée et la vitesse maximale hors boost sont réglées par véhicule. La masse de simulation reste commune.
+
+`node tools/build-cars.mjs [nom]` puis `node tools/pack-cars.mjs` reconstruisent les voitures suivantes. Chaque morceau du fichier d’origine est reconnu à sa place, puis rangé dans une roue, le volant ou la carrosserie.
+
+- La [Fiat Multipla 1998](https://sketchfab.com/3d-models/fiat-multipla-1998-3d-model-53cb07fa6a264cca811952c7ff3f3b38) de Betier Models (CC BY 4.0) a le volant à droite, comme le modèle. Elle passe de 1,2 million à 232 000 triangles.
+- La [Batmobile](https://sketchfab.com/3d-models/batman-v-superman-batmobile-abea4cdb296f4fafab03a404e515c109) de sam146 (CC BY 4.0) a des garde-boue avant qui tournent avec les roues.
+- La [Chevrolet Impala 1967](https://sketchfab.com/3d-models/chevrolet-impala-1967-supernatural-cb03ce730658410499f084c493f142bd) de Negrin (CC BY 4.0) garde sa texture ; ses vitres sont retrouvées par la transparence de l’image.
+- La DeLorean n’est pas publiée : l’auteur et la licence de son fichier sont inconnus. Le modèle est en vol : ses roues sont redressées pour rouler et se recouchent pendant les sauts.
 
 - `public/models/harley.glb` est une adaptation de [Harley Davidson Iron 883 2018](https://sketchfab.com/3d-models/harley-davidson-iron-883-2018-94c9d48a23a1407190e973001da63e50) de e-restrepo1114, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
   `node tools/build-harley.mjs` ajuste l’échelle et les axes, sépare la fourche et les roues et prépare les feux. Le pilote de `src/rider.ts` apparaît en conduite extérieure.

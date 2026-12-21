@@ -10,9 +10,9 @@ import { readFile, writeFile } from 'node:fs/promises';
 await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
   .registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
-for (const name of ['ranger','peugeot','harley','tuktuk','verona','vw','teemto','sandshark','hopper']) {
+for (const name of ['ranger','peugeot','harley','tuktuk','verona','vw','teemto','multipla','batmobile','impala','sandshark','hopper','delorean']) {
   const path = 'public/models/' + name + '.glb';
-  if (!existsSync(path)) continue; // the last two stay on their owner's machine
+  if (!existsSync(path)) continue; // the last three stay on their owner's machine
   const original = await readFile(path);
   const { json } = await io.binaryToJSON(original);
   if (json.extensionsUsed?.includes('EXT_meshopt_compression')) continue;

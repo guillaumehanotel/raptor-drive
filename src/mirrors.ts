@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Car } from './vehicle';
 
 const HEIGHT = 160; // px
 const REACH = 900; // m
@@ -28,7 +29,7 @@ export class Mirrors {
   private turn = 0;
 
   /** `shell` is the body of the truck, without its wheels. */
-  constructor(private readonly shell: THREE.Object3D, peugeot = false) {
+  constructor(private readonly shell: THREE.Object3D, car: Car = 'ranger') {
     const bike = shell.name === 'fork';
     let found: THREE.Mesh | undefined;
     shell.traverse((o) => {
@@ -70,7 +71,8 @@ export class Mirrors {
       shell.add(mesh);
       const camera = new THREE.PerspectiveCamera(view.fov, width / height, 0.1, REACH);
       if (bike) camera.position.copy(geometry.boundingBox!.getCenter(new THREE.Vector3())).z -= 0.03;
-      else if (peugeot) camera.position.set(view.side * 1.04, view.side ? 1.03 : 1.24, view.side ? 0.48 : -2.1);
+      else if (car === 'multipla') camera.position.set(view.side * 1.02, view.side ? 1.08 : 1.35, view.side ? 0.7 : -1.95);
+      else if (car === 'peugeot') camera.position.set(view.side * 1.04, view.side ? 1.03 : 1.24, view.side ? 0.48 : -2.1);
       else camera.position.copy(view.eye);
       camera.rotation.set(view.pitch, view.yaw, 0, 'YXZ');
       shell.add(camera);

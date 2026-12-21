@@ -80,6 +80,30 @@ const RACING_V6 = {
   ...V6, 'engine.idle': DRIVES.hopper.idle, 'engine.basePitch': 58, 'engine.decay': 24, 'engine.idleRough': 1.5, 'turbo.enabled': false, 'turbo.twin': false, 'turbo.bov': 'none',
   'exhaust.length': 1.1, 'exhaust.muffler': 0.18, 'exhaust.noise': 0.3, 'pops.crackle': 0.3, 'trans.ratios': DRIVES.hopper.ratios.join(','),
 };
+// The 1.9 JTD: a clattering turbo diesel.
+const DIESEL = {
+  ...TRIPLE, 'engine.cylinders': 4, 'engine.firingOrder': '1,3,4,2', 'engine.bankA': '1,2,3,4', 'engine.cylLevels': '1.06,0.95,1.04,0.97',
+  'engine.idle': DRIVES.multipla.idle, 'engine.basePitch': 60, 'engine.pitchRise': 6, 'engine.click': 0.72, 'engine.idleRough': 1.7,
+  'exhaust.muffler': 0.7, 'turbo.level': 0.3, 'acc.injectors': 0.6, 'trans.ratios': DRIVES.multipla.ratios.join(','),
+};
+// A big-block V8 with two long pipes: the uneven bank firing makes the burble.
+const V8 = {
+  ...V6, 'engine.cylinders': 8, 'engine.firingOrder': '1,8,4,3,6,5,7,2', 'engine.bankA': '1,3,5,7', 'engine.cylLevels': '1.12,0.9,1.06,0.94,1.1,0.88,1.02,0.96',
+  'engine.idle': DRIVES.impala.idle, 'engine.basePitch': 40, 'engine.pitchRise': 5, 'engine.decay': 27, 'engine.idleRough': 2.1, 'engine.idleWobble': 22, 'engine.bankInterval': 1.3,
+  'turbo.enabled': false, 'turbo.twin': false, 'turbo.bov': 'none', 'exhaust.length': 2.6, 'exhaust.muffler': 0.24, 'exhaust.crossover': 0.05,
+  'pops.crackle': 0.24, 'trans.ratios': DRIVES.impala.ratios.join(','),
+};
+// The same number of cylinders, supercharged by a turbine.
+const TURBINE_V8 = {
+  ...V8, 'engine.idle': DRIVES.batmobile.idle, 'engine.basePitch': 34, 'engine.decay': 20, 'engine.idleRough': 1.2, 'engine.harmonics': 0.42,
+  'turbo.enabled': true, 'turbo.twin': true, 'turbo.level': 0.62, 'turbo.lag': 0.7, 'turbo.whistleMax': 3600, 'exhaust.length': 1.3, 'exhaust.diameter': 90, 'exhaust.muffler': 0.1,
+  'pops.backfire': 0.3, 'trans.ratios': DRIVES.batmobile.ratios.join(','),
+};
+// The PRV: a plain V6 without a turbo, well silenced.
+const PRV = {
+  ...V6, 'engine.firingOrder': '1,6,3,5,2,4', 'engine.idle': DRIVES.delorean.idle, 'engine.basePitch': 52, 'engine.idleRough': 1.1, 'turbo.enabled': false, 'turbo.twin': false, 'turbo.bov': 'none',
+  'exhaust.length': 1.6, 'exhaust.muffler': 0.46, 'pops.crackle': 0.1, 'trans.ratios': DRIVES.delorean.ratios.join(','),
+};
 
 const buffers = (size: number) => STEMS.map(() => [new Float32Array(size), new Float32Array(size)]);
 
@@ -96,7 +120,7 @@ export class EngineSound {
     // Allocate once outside the real-time render loop. Only the selected engine runs.
     const build = (params: Record<string, number | string | boolean>) =>
       new EngineDSP(rate, { params, rpm: Number(params['engine.idle']), gear: 1 });
-    this.engines = { ranger: build(V6), peugeot: build(TRIPLE), harley: build(TWIN), tuktuk: build(SINGLE), vw: build(BOXER), sandshark: build(FOUR), hopper: build(RACING_V6), verona: null, teemto: null };
+    this.engines = { ranger: build(V6), peugeot: build(TRIPLE), harley: build(TWIN), tuktuk: build(SINGLE), vw: build(BOXER), sandshark: build(FOUR), hopper: build(RACING_V6), multipla: build(DIESEL), batmobile: build(TURBINE_V8), impala: build(V8), delorean: build(PRV), verona: null, teemto: null };
     this.fadeStep = 1 / (0.025 * rate);
   }
 

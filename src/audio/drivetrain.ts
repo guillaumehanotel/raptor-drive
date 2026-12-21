@@ -16,6 +16,10 @@ export const DRIVES = {
   ranger: { idle: IDLE_RPM, ratios: RATIOS, reverse: 4.866, final: 4.1, radius: 0.4675 },
   sandshark: { idle: 1050, ratios: [3.4, 2.1, 1.5, 1.14, 0.92], reverse: 3.4, final: 4.7, radius: 0.53 },
   hopper: { idle: 860, ratios: [3.3, 2.05, 1.45, 1.1, 0.88], reverse: 3.2, final: 4.6, radius: 0.565 },
+  multipla: { idle: 840, ratios: [3.9, 2.24, 1.44, 1.03, 0.77], reverse: 3.9, final: 3.7, radius: 0.31 },
+  batmobile: { idle: 720, ratios: [3.1, 2.1, 1.55, 1.2, 0.96, 0.76], reverse: 3, final: 4.2, radius: 0.66 },
+  impala: { idle: 640, ratios: [2.48, 1.48, 1], reverse: 2.08, final: 3.9, radius: 0.338 },
+  delorean: { idle: 870, ratios: [3.36, 2.06, 1.38, 1.06, 0.82], reverse: 3.18, final: 3.44, radius: 0.32 },
   peugeot: { idle: 825, ratios: [4.1, 2.37, 1.56, 1.16, 0.86, 0.67], reverse: 3.7, final: 3.25, radius: 0.326 },
   harley: { idle: 980, ratios: [2.65, 1.89, 1.41, 1.17, 1], reverse: 2.65, final: 3.6, radius: 0.325 },
 };

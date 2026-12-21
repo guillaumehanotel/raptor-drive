@@ -9,14 +9,15 @@ try {
   const errors = [];
   const loads = [];
   page.on('pageerror', e => { errors.push(e.message); console.error(e); });
-  page.on('request', r => { if (/\/(ranger|peugeot|harley|tuktuk|verona|vw|teemto|sandshark|hopper)\.glb$/.test(r.url())) loads.push(r.url()); });
+  page.on('request', r => { if (/\/(ranger|peugeot|harley|tuktuk|verona|vw|teemto|multipla|batmobile|impala|sandshark|hopper|delorean)\.glb$/.test(r.url())) loads.push(r.url()); });
   await page.goto(process.argv[2] ?? 'http://localhost:5173/');
   await page.waitForSelector('#switch-car');
   await page.evaluate(() => {
     const { world, terrain, hud, vehicle } = window.__game;
     window.initial = { world, terrain, hud, vehicle };
   });
-  for (const name of ['Peugeot 308', 'Harley Iron 883', 'Tuk-tuk', 'Ardis Verona 28″', 'VW Van', 'Teemto Podracer', ...(GARAGE.length > 7 ? ['Sandshark', 'Dune Hopper'] : []), 'Ford Ranger Raptor', 'Peugeot 308']) {
+  for (const name of ['Peugeot 308', 'Harley Iron 883', 'Tuk-tuk', 'Ardis Verona 28″', 'VW Van', 'Teemto Podracer', 'Fiat Multipla', 'Batmobile', 'Chevrolet Impala 1967',
+    ...[['sandshark', 'Sandshark'], ['hopper', 'Dune Hopper'], ['delorean', 'DeLorean']].filter(([id]) => GARAGE.includes(id)).map(([, name]) => name), 'Ford Ranger Raptor', 'Peugeot 308']) {
     await page.evaluate(() => document.getElementById('play').click());
     await page.waitForFunction(() => window.__game.controls.enabled);
     await page.keyboard.down('ArrowUp');

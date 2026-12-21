@@ -12,13 +12,17 @@ import type { TireMark } from './tracks';
 
 // Model space (three.js, from the Blender export): front = +Z, left = +X, up = +Y,
 // origin on the ground under the middle of the truck.
-const ALL_CARS = ['ranger', 'peugeot', 'harley', 'tuktuk', 'verona', 'vw', 'teemto', 'sandshark', 'hopper'] as const;
+const ALL_CARS = ['ranger', 'peugeot', 'harley', 'tuktuk', 'verona', 'vw', 'teemto', 'multipla', 'batmobile', 'impala', 'sandshark', 'hopper', 'delorean'] as const;
 export type Car = typeof ALL_CARS[number];
-/** The buggies are only in the garage where their files are: they may not be published. The tools that run outside vite.config have no list. */
+/** Some are only in the garage where their files are: they may not be published. The tools that run outside vite.config have no list. */
 export const CARS: readonly Car[] = ALL_CARS.filter((car) => typeof MODELS === 'undefined' || `${car}.glb` in MODELS);
 
-/** The two open buggies, in metres. */
-const BUGGIES: Partial<Record<Car, { halfX: number; bottom: number; top: number }>> = {
+/** The box around the body, in metres. */
+const BOXES: Partial<Record<Car, { halfX: number; bottom: number; top: number }>> = {
+  multipla: { halfX: 0.9, bottom: 0.2, top: 1.61 },
+  batmobile: { halfX: 1.68, bottom: 0.32, top: 1.4 },
+  impala: { halfX: 0.98, bottom: 0.25, top: 1.34 },
+  delorean: { halfX: 0.96, bottom: 0.23, top: 1.16 },
   sandshark: { halfX: 0.85, bottom: 0.36, top: 1.24 },
   hopper: { halfX: 0.97, bottom: 0.33, top: 1.7 },
 };
@@ -108,6 +112,9 @@ const MAX_FELT = 60; // m/s²
 const UP = new THREE.Vector3(0, 1, 0);
 const AXLE = new THREE.Vector3(1, 0, 0);
 const ORIGIN = new THREE.Vector3();
+const NOSE = new THREE.Vector3(0, 0, 1);
+const FLAT = new THREE.Vector3();
+const FOLDING = { after: 0.3, out: 3.5, back: 9 }; // s in the air, then 1/s
 const LEAN_CENTER = new THREE.Vector3(0, 0.6, 0); // the body swings around this point, at sill height
 
 /** Center of the steering wheel, and its axis toward the driver: measured on the model. */
@@ -215,6 +222,11 @@ export class Vehicle {
   private readonly fork?: THREE.Object3D;
   private bank = 0;
   private readonly crank?: THREE.Object3D;
+  /** The Batmobile's front mudguards wrap the tires: they steer with them. */
+  private readonly fenders: THREE.Object3D[] = [];
+  /** The DeLorean lays its wheels flat in the air, on these arms. */
+  private readonly struts?: THREE.Object3D;
+  private fold = 0; // 0 = on the road, 1 = in flight
   single(i: number): boolean {
     return !!this.rider || (this.car === 'tuktuk' && i < 2);
   }
@@ -274,7 +286,7 @@ export class Vehicle {
     const bike = car === 'harley' || car === 'verona';
     const taxi = car === 'tuktuk';
     const van = car === 'vw';
-    const buggy = BUGGIES[car];
+    const sized = BOXES[car];
     if (bike) this.rider = new Rider(car === 'verona' ? 'verona' : 'harley');
     if (!bike && car !== 'teemto') this.driver = new Rider(car as Seat);
     this.crank = model.getObjectByName('crank');
@@ -319,6 +331,15 @@ export class Vehicle {
     this.shell.add(model, this.handwheel);
     this.body.add(this.shell);
     this.lights = new Lights(model, bike);
+    this.struts = model.getObjectByName('struts');
+    if (this.struts) this.struts.visible = false;
+    for (const name of ['fender_FL', 'fender_FR']) {
+      const fender = model.getObjectByName(name);
+      if (!fender) continue;
+      this.fenders.push(fender);
+      // The glow of a headlight follows it.
+      for (const o of [...model.children]) if (o instanceof THREE.Sprite && o.position.z > 0 && o.position.x * fender.position.x > 0) fender.attach(o);
+    }
     // The wheels are no longer part of the model.
     this.body.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
@@ -338,10 +359,10 @@ export class Vehicle {
         .setLinearDamping(0.05)
         .setAngularDamping(0.4),
     );
-    const halfX = pod ? 1.5 : buggy ? buggy.halfX : taxi ? 0.68 : van ? 0.81 : bike ? 0.235 : peugeot ? 0.93 : BODY_WIDTH / 2;
+    const halfX = pod ? 1.5 : sized ? sized.halfX : taxi ? 0.68 : van ? 0.81 : bike ? 0.235 : peugeot ? 0.93 : BODY_WIDTH / 2;
     const halfZ = car === 'verona' ? 0.84 : bike ? 0.96 : size.z / 2 - 0.1;
-    const bottom = pod ? 0.65 : buggy ? buggy.bottom : taxi || van ? 0.23 : bike ? 0.16 : peugeot ? 0.2 : radius + 0.1;
-    const top = pod ? 2.5 : buggy ? buggy.top : taxi ? 1.91 : van ? 1.88 : bike ? 1.22 : (peugeot ? 1.46 : ROOF) - 0.05;
+    const bottom = pod ? 0.65 : sized ? sized.bottom : taxi || van ? 0.23 : bike ? 0.16 : peugeot ? 0.2 : radius + 0.1;
+    const top = pod ? 2.5 : sized ? sized.top : taxi ? 1.91 : van ? 1.88 : bike ? 1.22 : (peugeot ? 1.46 : ROOF) - 0.05;
     const halfY = (top - bottom) / 2;
     // Box inertia, but the center of mass sits at axle height (collider-local), so the
     // truck does not roll over on every turn.
@@ -450,6 +471,11 @@ export class Vehicle {
       this.armed.throttle = this.armed.reverse = this.armed.steer = false;
     } else {
       this.airTime += dt;
+    }
+    if (this.struts) {
+      const flying = this.airborne && this.airTime > FOLDING.after;
+      this.fold = THREE.MathUtils.clamp(this.fold + (flying ? FOLDING.out : -FOLDING.back) * dt, 0, 1);
+      this.struts.visible = this.fold > 0.6;
     }
 
     // Nose angle relative to the direction of travel, and how fast that direction turns.
@@ -749,7 +775,7 @@ export class Vehicle {
 
   private drive(input: DriveInput, forward: number, planar: number, dt: number): void {
     // One pedal per direction: "forward" brakes while rolling backward, "reverse" brakes while rolling forward.
-    const maxSpeed = this.car === 'teemto' ? 185 : this.car === 'verona' ? 15 : this.car === 'tuktuk' ? 28 : this.car === 'vw' ? 43 : TUNING.topSpeed;
+    const maxSpeed = this.car === 'teemto' ? 185 : this.car === 'verona' ? 15 : this.car === 'tuktuk' ? 28 : this.car === 'vw' ? 43 : this.car === 'multipla' ? 46 : this.car === 'delorean' ? 68 : this.car === 'batmobile' ? 105 : TUNING.topSpeed;
     const speedRatio = Math.min(Math.abs(forward) / maxSpeed, 1);
     let engine = 0;
     let brake = 0;
@@ -763,7 +789,7 @@ export class Vehicle {
       brake = planar < 1.5 ? TUNING.parkingBrake : TUNING.idleBrake;
     }
 
-    engine *= this.car === 'teemto' ? 1.8 : this.car === 'verona' ? 0.32 : this.car === 'tuktuk' ? 0.55 : this.car === 'vw' ? 0.72 : this.car === 'sandshark' ? 1.2 : 1;
+    engine *= this.car === 'teemto' ? 1.8 : this.car === 'verona' ? 0.32 : this.car === 'tuktuk' ? 0.55 : this.car === 'vw' ? 0.72 : this.car === 'sandshark' ? 1.2 : this.car === 'multipla' ? 0.68 : this.car === 'delorean' ? 0.9 : this.car === 'batmobile' ? 1.5 : 1;
     const pedal = Math.max(input.throttle, input.reverse);
     this.lights.brake.lit = input.handbrake || (pedal > 0.05 && brake > 0);
     if (engine) this.lights.reverse.lit = engine < 0;
@@ -911,6 +937,12 @@ export class Vehicle {
       this.steerQuat.setFromAxisAngle(UP, steer);
       this.spinQuat.setFromAxisAngle(AXLE, spin);
       wheel.quaternion.copy(this.steerQuat).multiply(this.spinQuat).multiply(this.wheelBaseQuat[index]);
+      const fender = this.fenders[i];
+      if (fender) {
+        fender.quaternion.copy(this.steerQuat);
+        fender.position.y = wheel.position.y;
+      }
+      if (this.fold) this.layFlat(wheel, i);
       if (this.rider) {
         wheel.position.applyQuaternion(this.shell.quaternion);
         wheel.quaternion.premultiply(this.shell.quaternion);
@@ -920,6 +952,17 @@ export class Vehicle {
         (this.rider ?? this.driver)?.steer(this.fork, this.crank?.rotation.x ?? 0);
       }
     }
+  }
+
+  /** Places the wheel where the arm holds it, its outer face down. */
+  private layFlat(wheel: THREE.Object3D, i: number): void {
+    const side = i % 2 ? -1 : 1;
+    const { x, z } = this.connections[i];
+    FLAT.set(x + side * 0.08, this.struts!.position.y, z);
+    wheel.position.lerp(FLAT, this.fold);
+    this.steerQuat.setFromAxisAngle(NOSE, -side * this.fold * Math.PI / 2);
+    wheel.quaternion.premultiply(this.steerQuat);
+    wheel.position.applyQuaternion(this.spinQuat.identity().slerp(this.shell.quaternion, this.fold));
   }
 
   private write(s: Snapshot): void {

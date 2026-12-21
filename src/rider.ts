@@ -13,6 +13,8 @@ const WHEEL_UP = point(1, 0, 0).cross(WHEEL_AXIS); // up along the rim, at twelv
 interface SeatSpec {
   /** Moves the whole rider, drawn in the Harley's frame, onto this seat. */
   offset: THREE.Vector3;
+  /** Smaller, under a low roof. */
+  scale?: number;
   /** Right grip in the vehicle's frame, mirrored for the left (two-wheelers and tuk-tuk). */
   hand?: THREE.Vector3;
   /** Steering wheel centre in the vehicle's frame (cars): hands at ten to two on the rim. */
@@ -33,6 +35,11 @@ const SEATS = {
   ranger: { offset: point(0.36, 0.08, 0.38), wheel: point(0.398, 1.188, 0.67), knee: point(0.16, 0.86, 0.12), foot: point(0.16, 0.4, 0.33) },
   peugeot: { offset: point(0.36, -0.27, 0.22), wheel: point(0.36, 0.81, 0.513), knee: point(0.16, 0.86, 0.12), foot: point(0.16, 0.4, 0.33) },
   vw: { offset: point(0.39, 0.1, 1.58), wheel: point(0.39, 1.14, 1.83), knee: point(0.16, 0.86, 0.1), foot: point(0.16, 0.42, 0.26) },
+  // Right-hand drive.
+  multipla: { offset: point(-0.405, -0.13, 0.32), wheel: point(-0.405, 0.955, 0.64), grip: { radius: 0.2, angle: 1.05 }, knee: point(0.16, 0.86, 0.12), foot: point(0.16, 0.42, 0.33) },
+  batmobile: { offset: point(0.285, -0.05, -0.02), scale: 0.75, wheel: point(0.285, 0.925, 0.258), grip: { radius: 0.15, angle: 1.45 }, knee: point(0.14, 0.86, 0.12), foot: point(0.14, 0.56, 0.42) },
+  impala: { offset: point(0.488, -0.146, 0.178), scale: 0.88, wheel: point(0.488, 0.943, 0.272), grip: { radius: 0.15, angle: 1.05 }, knee: point(0.16, 0.86, 0.12), foot: point(0.16, 0.54, 0.4) },
+  delorean: { offset: point(0.462, -0.125, 0.003), scale: 0.75, wheel: point(0.462, 0.69, 0.265), grip: { radius: 0.15, angle: 1.05 }, knee: point(0.16, 0.84, 0.12), foot: point(0.14, 0.58, 0.42) },
   sandshark: { offset: point(0, -0.06, 0.15), wheel: point(0, 0.843, 0.272), grip: { radius: 0.24, angle: 1.45 }, knee: point(0.15, 0.86, 0.13), foot: point(0.13, 0.6, 0.42) },
   hopper: { offset: point(0.247, -0.06, -0.07), wheel: point(0.242, 0.978, 0.136), knee: point(0.15, 0.88, 0.13), foot: point(0.13, 0.52, 0.42) },
 } satisfies Record<string, SeatSpec>;
@@ -52,6 +59,8 @@ export class Rider extends THREE.Group {
     const spec: SeatSpec = SEATS[seat];
     const cyclist = seat === 'verona';
     this.position.copy(spec.offset);
+    const scale = spec.scale ?? 1;
+    this.scale.setScalar(scale);
     const pete = Rider.pete;
     // Pete wears brown trousers and gloves, and his arms are green stems.
     const leather = new THREE.MeshStandardMaterial({ color: pete ? 0x5f7a32 : 0x242126, roughness: 0.62 });
@@ -129,7 +138,7 @@ export class Rider extends THREE.Group {
           // The hands go round with the rim up to about 45°, then the wheel slides through them.
           const a = THREE.MathUtils.clamp(turn, -Math.PI / 4, Math.PI / 4) + s * angle;
           // Angle from twelve o'clock; the driver faces +Z, so his left (+X) is where the rim goes when turning left.
-          hand = spec.wheel.clone().addScaledVector(WHEEL_UP, radius * Math.cos(a)).add(point(radius * Math.sin(a), 0, 0)).sub(this.position);
+          hand = spec.wheel.clone().addScaledVector(WHEEL_UP, radius * Math.cos(a)).add(point(radius * Math.sin(a), 0, 0)).sub(this.position).divideScalar(scale);
         } else {
           const grip = spec.hand!;
           hand = point(s * grip.x, grip.y, grip.z);
