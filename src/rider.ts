@@ -56,7 +56,8 @@ export class Rider extends THREE.Group {
     const paint = new THREE.MeshStandardMaterial({ color: 0xd3541e, roughness: 0.32 });
     const glass = new THREE.MeshStandardMaterial({ color: 0x172230, metalness: 0.45, roughness: 0.16 });
     const sphere: THREE.BufferGeometry = new THREE.SphereGeometry(1, 24, 16);
-    const capsule = new THREE.CapsuleGeometry(1, 2, 6, 14);
+    const tube = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true);
+    const ball = new THREE.SphereGeometry(1, 16, 10);
     const shape = (material: THREE.Material, at: THREE.Vector3, x: number, y: number, z: number) => {
       const mesh = new THREE.Mesh(sphere, material);
       mesh.castShadow = mesh.receiveShadow = true;
@@ -65,12 +66,16 @@ export class Rider extends THREE.Group {
       this.add(mesh);
       return mesh;
     };
-    const limb = (material: THREE.Material, radius: number) => {
+    // A tube with a ball at its start: round whatever its length, and the ball of the next limb fills the joint.
+    const limb = (material: THREE.Material, radius: number, joint = radius) => {
       const mesh = shape(material, point(0, 0, 0), radius, 1, radius);
-      mesh.geometry = capsule;
+      mesh.geometry = tube;
+      const end = shape(material, point(0, 0, 0), joint, joint, joint);
+      end.geometry = ball;
       return (a: THREE.Vector3, b: THREE.Vector3) => {
+        end.position.copy(a);
         mesh.position.lerpVectors(a, b, 0.5);
-        mesh.scale.y = (a.distanceTo(b) + radius * 1.4) / 4;
+        mesh.scale.y = a.distanceTo(b);
         mesh.quaternion.setFromUnitVectors(up, b.clone().sub(a).normalize());
       };
     };
@@ -93,7 +98,7 @@ export class Rider extends THREE.Group {
       const knee = spec.knee ? point(s * spec.knee.x, spec.knee.y, spec.knee.z) : point(s * 0.188, 0.675, 0.075);
       const hip = point(s * 0.094, 0.83, -0.302);
       const thigh = limb(denim, 0.089);
-      const shin = limb(denim, 0.067);
+      const shin = limb(denim, 0.067, 0.089);
       const foot = shape(boots, spec.foot ? point(s * spec.foot.x, spec.foot.y, spec.foot.z) : point(s * 0.218, 0.276, 0.073), 0.063, 0.075, 0.155);
       if (cyclist) this.legs.push(angle => {
         foot.position.set(s * 0.13, 0.365 + s * 0.17 * Math.sin(angle), -0.096 - s * 0.17 * Math.cos(angle)).sub(this.position);
@@ -111,13 +116,13 @@ export class Rider extends THREE.Group {
       const socket = pete?.shoulders.find(p => Math.sign(p[0]) === s);
       const shoulder = socket ? point(socket[0], socket[1] + 0.7, socket[2] - 0.27) : point(s * 0.184, 1.25, -0.16);
       const upper = limb(leather, pete ? 0.036 : 0.069);
-      const lower = limb(leather, pete ? 0.032 : 0.058);
+      const lower = limb(leather, pete ? 0.032 : 0.058, pete ? 0.036 : 0.069);
       const glove = shape(boots, shoulder, 0.066, 0.055, 0.074);
       this.arms.push((fork, turn) => {
         let hand: THREE.Vector3;
         if (spec.wheel) {
-          // The hands go round with the rim up to a quarter turn, then the wheel slides through them.
-          const a = THREE.MathUtils.clamp(turn, -0.8, 0.8) + s * 1.05;
+          // The hands go round with the rim up to about 45°, then the wheel slides through them.
+          const a = THREE.MathUtils.clamp(turn, -Math.PI / 4, Math.PI / 4) + s * 1.05;
           // Angle from twelve o'clock; the driver faces +Z, so his left (+X) is where the rim goes when turning left.
           hand = spec.wheel.clone().addScaledVector(WHEEL_UP, 0.17 * Math.cos(a)).add(point(0.17 * Math.sin(a), 0, 0)).sub(this.position);
         } else {

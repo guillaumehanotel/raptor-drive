@@ -103,6 +103,29 @@ const ORIGIN = new THREE.Vector3();
 const LEAN_CENTER = new THREE.Vector3(0, 0.6, 0); // the body swings around this point, at sill height
 
 /** Center of the steering wheel, and its axis toward the driver: measured on the model. */
+const VAN_WHEEL = new THREE.Vector3(0.39, 1.14, 1.83); // where the driver's hands are (rider.ts)
+
+/** The van's model has no steering wheel. */
+function plainWheel(): THREE.Group {
+  const wheel = new THREE.Group();
+  const material = new THREE.MeshStandardMaterial({ color: 0xe8e0cc, roughness: 0.4 });
+  const add = (geometry: THREE.BufferGeometry) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.castShadow = mesh.receiveShadow = true;
+    wheel.add(mesh);
+    return mesh;
+  };
+  add(new THREE.TorusGeometry(0.17, 0.011, 10, 40));
+  add(new THREE.CylinderGeometry(0.032, 0.032, 0.03, 20)).rotation.x = Math.PI / 2;
+  add(new THREE.CylinderGeometry(0.007, 0.007, 0.34, 8)).rotation.z = Math.PI / 2;
+  // The column goes away from the driver, down to the dashboard.
+  const column = add(new THREE.CylinderGeometry(0.014, 0.014, 0.3, 12));
+  column.rotation.x = Math.PI / 2;
+  column.position.z = -0.15;
+  wheel.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), STEERING.axis);
+  return wheel;
+}
+
 const STEERING = { center: new THREE.Vector3(0.398, 1.188, 0.67), axis: new THREE.Vector3(0, 0.409, -0.9125).normalize(), radius: 0.212, rim: 0.136 };
 const ROOF = 1.81; // m, without the aerial
 const BODY_WIDTH = 2; // m, without the mirrors
@@ -279,7 +302,8 @@ export class Vehicle {
     const pivot = model.getObjectByName('steering308');
     if (bike || taxi) this.fork = model.getObjectByName('fork');
     this.handwheel = pivot ?? (car === 'ranger' ? detach(model, STEERING.center, isSteeringWheel) : new THREE.Group());
-    if (!pivot) this.handwheel.position.copy(STEERING.center);
+    if (!pivot) this.handwheel.position.copy(van ? VAN_WHEEL : STEERING.center);
+    if (van) this.handwheel.add(plainWheel());
     this.shell.add(model, this.handwheel);
     this.body.add(this.shell);
     this.lights = new Lights(model, bike);
