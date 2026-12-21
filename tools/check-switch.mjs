@@ -1,8 +1,8 @@
-import { chromium } from 'playwright';
+import { launchOnCard } from './gpu.mjs';
 import assert from 'node:assert/strict';
 import { GARAGE } from './garage.mjs';
 
-const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
+const browser = await launchOnCard();
 try {
   const page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 660, height: 420 } });
   page.setDefaultTimeout(90000);
@@ -11,7 +11,7 @@ try {
   page.on('pageerror', e => { errors.push(e.message); console.error(e); });
   page.on('request', r => { if (/\/(ranger|peugeot|harley|tuktuk|verona|vw|teemto|multipla|batmobile|impala|sandshark|hopper|delorean)\.glb$/.test(r.url())) loads.push(r.url()); });
   await page.goto(process.argv[2] ?? 'http://localhost:5173/');
-  await page.waitForSelector('#switch-car');
+  await page.waitForSelector('#garage');
   await page.evaluate(() => {
     const { world, terrain, hud, vehicle } = window.__game;
     window.initial = { world, terrain, hud, vehicle };
@@ -24,12 +24,12 @@ try {
     await page.waitForFunction(() => window.__game.vehicle.speed > 2);
     await page.keyboard.up('ArrowUp');
     await page.keyboard.press('Escape');
-    await page.waitForSelector('#switch-car');
+    await page.waitForSelector('#garage');
     await page.waitForFunction(() => Math.abs(window.__game.vehicle.speed) < 0.3);
     await page.evaluate(() => {
       const { vehicle, hud } = window.__game;
       window.before = { vehicle, position: vehicle.chassis.translation(), target: hud.mission.target };
-      document.getElementById('switch-car').click();
+      document.getElementById('garage-next').click();
     });
     await page.waitForFunction(() => !window.__game.menu.switching);
     assert.equal(await page.textContent('#car-name'), name);

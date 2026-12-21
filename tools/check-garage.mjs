@@ -25,7 +25,7 @@ try {
   await page.evaluate(() => {
     // Skip repeated terrain rendering on software GL, keep the actual shader compilation.
     window.__game.renderer.render = () => {};
-    document.querySelector('#switch-car').click();
+    document.querySelector('#garage-next').click();
   });
   held.resolve();
   await page.waitForFunction(() => window.__game.vehicle.car === 'peugeot');
@@ -36,7 +36,8 @@ try {
     const checks = [];
     for (let i=0; i<count; i++) {
       const start = performance.now();
-      await document.querySelector('#switch-car').onclick();
+      document.querySelector('#garage-next').click();
+      while (g.menu.switching) await new Promise(resolve => setTimeout(resolve, 5));
       const elapsed = performance.now()-start;
       const active = [...g.garage.values()].filter(k => k.vehicle.chassis.isEnabled());
       checks.push({ car:g.vehicle.car, ms:elapsed, valid: active.length===1 && active[0].vehicle===g.vehicle &&

@@ -145,10 +145,19 @@
 
       <nav id="entries" aria-label="Menu" hidden>
         <button id="play" type="button"><svg viewBox="0 0 16 18" aria-hidden="true"><path d="M0 0L16 9L0 18Z" /></svg>Jouer</button>
-        <button id="switch-car" type="button" title="Changer de véhicule"><span id="car-name" aria-live="polite"></span><span aria-hidden="true">⇄</span></button>
         <button id="open-settings" type="button">Paramètres</button>
         <button id="open-credits" type="button">Crédits</button>
       </nav>
+
+      <div id="garage" role="group" aria-label="Véhicule" hidden>
+        <div id="garage-head">
+          <span id="car-name" aria-live="polite"></span>
+          <span id="car-count"></span>
+          <button id="garage-previous" type="button" tabindex="-1" aria-label="Véhicule précédent"><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2L2 8L8 14" /></svg></button>
+          <button id="garage-next" type="button" tabindex="-1" aria-label="Véhicule suivant"><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2L8 8L2 14" /></svg></button>
+        </div>
+        <div id="garage-strip"></div>
+      </div>
 
       <section id="settings" aria-label="Paramètres" hidden>
         <label class="setting" for="truck-volume">Véhicule</label><input id="truck-volume" type="range" min="0" max="10" />
@@ -195,6 +204,9 @@
           <dt>Fiat Multipla (modèle adapté)</dt><dd><a href="https://sketchfab.com/3d-models/fiat-multipla-1998-3d-model-53cb07fa6a264cca811952c7ff3f3b38" target="_blank" rel="noopener">Betier Models</a>, Sketchfab, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></dd>
           <dt>Batmobile (modèle adapté)</dt><dd><a href="https://sketchfab.com/3d-models/batman-v-superman-batmobile-abea4cdb296f4fafab03a404e515c109" target="_blank" rel="noopener">sam146</a>, Sketchfab, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></dd>
           <dt>Chevrolet Impala 1967 (modèle adapté)</dt><dd><a href="https://sketchfab.com/3d-models/chevrolet-impala-1967-supernatural-cb03ce730658410499f084c493f142bd" target="_blank" rel="noopener">Negrin</a>, Sketchfab, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></dd>
+          <dt>Sandshark (modèle adapté)</dt><dd>Lyro, Sketchfab</dd>
+          <dt>Dune Hopper (modèle adapté)</dt><dd>joshuawatt811, Sketchfab</dd>
+          <dt>DeLorean (modèle adapté)</dt><dd>Auteur inconnu</dd>
           <dt>Harley-Davidson Iron 883 (adaptée)</dt><dd><a href="https://sketchfab.com/3d-models/harley-davidson-iron-883-2018-94c9d48a23a1407190e973001da63e50" target="_blank" rel="noopener">e-restrepo1114</a>, Sketchfab, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></dd>
           <dt>Peugeot 308 (adaptée)</dt><dd><a href="https://sketchfab.com/3d-models/2022-peugeot-308-0d9c9c265bec42678bfc269c1a8cebc3" target="_blank" rel="noopener">sohyalebret</a>, Sketchfab, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></dd>
           <dt>Intérieur (Ford F150 Raptor, modifié)</dt><dd><a href="https://sketchfab.com/David_Holiday" target="_blank" rel="noopener">David_Holiday</a>, Sketchfab, CC BY 4.0</dd>

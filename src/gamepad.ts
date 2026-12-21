@@ -29,7 +29,7 @@ export class XboxPad {
   look = { x: 0, y: 0 }; // right stick, y positive = pulled down
   zoom = 0; // 1 = closer, -1 = farther
   /** One step per press, for the title screen. */
-  menu = { move: 0, change: 0, confirm: false, back: false };
+  menu = { move: 0, change: 0, page: 0, confirm: false, back: false };
   /** What is pressed or tilted, by name, for the help. */
   readonly held = new Set<string>();
   private leaned = { x: 0, y: 0 };
@@ -73,6 +73,7 @@ export class XboxPad {
     this.menu = {
       move: fresh(BUTTON.DOWN) - fresh(BUTTON.UP) || (y === this.leaned.y ? 0 : y),
       change: fresh(BUTTON.RIGHT) - fresh(BUTTON.LEFT) || (x === this.leaned.x ? 0 : x),
+      page: Math.sign(fresh(BUTTON.RB) + fresh(BUTTON.RT) - fresh(BUTTON.LB) - fresh(BUTTON.LT)),
       confirm: fresh(BUTTON.A) > 0,
       back: fresh(BUTTON.B) > 0,
     };

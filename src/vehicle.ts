@@ -14,7 +14,7 @@ import type { TireMark } from './tracks';
 // origin on the ground under the middle of the truck.
 const ALL_CARS = ['ranger', 'peugeot', 'harley', 'tuktuk', 'verona', 'vw', 'teemto', 'multipla', 'batmobile', 'impala', 'sandshark', 'hopper', 'delorean'] as const;
 export type Car = typeof ALL_CARS[number];
-/** Some are only in the garage where their files are: they may not be published. The tools that run outside vite.config have no list. */
+/** Only those whose files are there. The tools that run outside vite.config have no list. */
 export const CARS: readonly Car[] = ALL_CARS.filter((car) => typeof MODELS === 'undefined' || `${car}.glb` in MODELS);
 
 /** The box around the body, in metres. */
@@ -28,6 +28,7 @@ const BOXES: Partial<Record<Car, { halfX: number; bottom: number; top: number }>
 };
 export const WHEEL_NAMES = ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'] as const;
 const FRONT = [true, true, false, false];
+const RIDER_TOP = 1.75; // m, the hat on a two-wheeler
 
 export const GRAVITY = 14; // m/s², above 9.81 so jumps feel heavy instead of floaty
 
@@ -240,6 +241,8 @@ export class Vehicle {
   private readonly lastVelocity = new THREE.Vector3();
   private readonly wheels: THREE.Object3D[] = [];
   readonly lights: Lights;
+  /** The whole vehicle with its rider, in its own axes. */
+  readonly extent: THREE.Box3;
   private readonly wheelBaseQuat: THREE.Quaternion[] = [];
   readonly connections: { x: number; y: number; z: number }[] = [];
   private readonly wheelbase: number;
@@ -290,6 +293,8 @@ export class Vehicle {
     if (bike) this.rider = new Rider(car === 'verona' ? 'verona' : 'harley');
     if (!bike && car !== 'teemto') this.driver = new Rider(car as Seat);
     this.crank = model.getObjectByName('crank');
+    this.extent = new THREE.Box3().setFromObject(model);
+    if (bike) this.extent.max.y = Math.max(this.extent.max.y, RIDER_TOP);
     const spawn = new THREE.Vector3(0, terrain.height(0, 0) + 1, 0);
 
     // Pull the wheels out of the model: the rest becomes the body that follows the chassis.
@@ -952,6 +957,15 @@ export class Vehicle {
         (this.rider ?? this.driver)?.steer(this.fork, this.crank?.rotation.x ?? 0);
       }
     }
+  }
+
+  /** Turn the drawn wheels as if the vehicle were `distance` m further, until the next `sync`. */
+  rollWheels(distance: number): void {
+    this.spinQuat.setFromAxisAngle(AXLE, distance / this.radius);
+    this.wheels.forEach((wheel, i) => {
+      const own = this.wheelBaseQuat[i];
+      wheel.quaternion.multiply(this.steerQuat.copy(own).invert()).multiply(this.spinQuat).multiply(own);
+    });
   }
 
   /** Places the wheel where the arm holds it, its outer face down. */

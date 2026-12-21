@@ -209,7 +209,8 @@ body.pad .keys, body:not(.pad) .buttons { display: none !important; }
 /* Title screen, over the desert itself */
 #loading { position: fixed; inset: 0; background: var(--graphite); transition: display 0.9s, opacity 0.9s; transition-behavior: allow-discrete; }
 #loading.hidden { display: none; opacity: 0; }
-#menu { position: fixed; inset: 0; display: grid; align-content: center; justify-items: start; padding-left: clamp(28px, 5vw, 96px);
+#menu { position: fixed; inset: 0; display: grid; align-content: center; justify-items: start; --strip: 178px;
+  padding: 0 0 var(--strip) clamp(28px, 5vw, 96px);
   background: linear-gradient(90deg, rgb(24 28 32 / 0.82), rgb(24 28 32 / 0.5) 28%, transparent 58%); text-shadow: var(--shadow);
   transition: display 0.7s, opacity 0.7s; transition-behavior: allow-discrete; }
 #menu[hidden] { display: none; opacity: 0; pointer-events: none; }
@@ -237,12 +238,11 @@ body.pad .keys, body:not(.pad) .buttons { display: none !important; }
 #menu button { display: flex; align-items: center; padding: 9px 0; border: 0; background: none; color: inherit; font: 600 27px/1 var(--display);
   text-shadow: inherit; cursor: pointer; transition: color 0.12s, translate 0.12s; }
 #menu button:hover { color: var(--amber); }
-#menu #switch-car { width: 300px; justify-content: space-between; padding: 10px 18px; margin-bottom: 6px;
-  background: var(--panel); border-left: 4px solid var(--amber); font-size: 24px; }
-#switch-car span:last-child { color: var(--amber); }
 #menu #play { gap: 16px; width: 300px; margin-bottom: 14px; padding: 15px 22px; background: var(--amber); color: var(--graphite); font-size: 36px; font-weight: 700;
   text-shadow: none; clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px); transition: background-color 0.12s; }
 #menu #play:hover, #menu #play:focus-visible { background: var(--bone); color: var(--graphite); }
+#menu #play[aria-busy='true'] { animation: waiting 0.8s ease-in-out infinite alternate; }
+@keyframes waiting { to { opacity: 0.55; } }
 #play svg { width: 20px; height: 24px; fill: currentColor; }
 #menu :focus-visible { outline: none; }
 #menu button:not(#play):focus-visible { color: var(--amber); translate: 8px 0; }
@@ -266,7 +266,35 @@ body.pad .keys, body:not(.pad) .buttons { display: none !important; }
 #credits dl { display: grid; gap: 2px; margin: 0 0 12px; }
 #credits dt { font: 600 18px/1.1 var(--display); }
 #credits dd { margin: 0 0 7px; color: #dcdad1; }
-#menu-place { position: fixed; right: var(--margin); bottom: var(--margin); text-align: right; text-shadow: var(--shadow); font-weight: 600; font-variant-numeric: tabular-nums;
+#menu:has(> section:not([hidden])) { --strip: 0px; }
+
+/* The vehicles, side by side over the desert */
+#garage { position: absolute; inset: auto 0 0; box-sizing: border-box; height: var(--strip); padding: 14px clamp(28px, 5vw, 96px) 16px;
+  display: grid; grid-template-rows: auto 1fr; gap: 10px; background: var(--panel); clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%, 0 var(--cut)); }
+#garage[hidden] { display: none; }
+#garage-head { display: flex; align-items: center; gap: 10px; font: 700 28px/1 var(--display); text-transform: uppercase; letter-spacing: 0.02em; }
+#car-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#car-count { margin-right: 6px; color: var(--amber); font-size: 24px; font-variant-numeric: tabular-nums; }
+#menu #garage-head button { width: 34px; height: 30px; justify-content: center; padding: 0; background: rgb(242 239 230 / 0.12); }
+#menu #garage-head button:hover { background: var(--amber); color: var(--graphite); }
+#garage-head svg { width: 10px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.5; }
+#garage-strip { position: relative; display: flex; gap: 8px; min-width: 0; overflow: hidden; }
+/* The frame is the button itself, seen around the darker plate laid over it: a border would not follow the cut corner. */
+#menu #garage-strip button { --cut: 10px; --frame: 1px; position: relative; flex: 1 0 112px; max-width: 190px; min-width: 0; height: 100%; flex-direction: column;
+  justify-content: flex-end; padding: 0 4px 8px; background: rgb(242 239 230 / 0.2); color: var(--muted); font-size: 17px; text-shadow: none; translate: none;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%, 0 var(--cut)); transition: background-color 0.12s, color 0.12s; }
+#garage-strip button::before { content: ''; position: absolute; inset: var(--frame); background: #23282c; clip-path: inherit; }
+#garage-strip img { position: relative; flex: 1; min-height: 0; width: 100%; object-fit: contain; opacity: 0.75; transition: opacity 0.12s; }
+#garage-strip span { position: relative; white-space: nowrap; }
+#menu #garage-strip button:hover { background: var(--bone); color: var(--bone); }
+#menu #garage-strip button[aria-pressed='true'] { --frame: 2px; background: var(--amber); color: var(--amber); }
+#garage-strip button[aria-pressed='true']::before { background: #3a2f22; }
+#garage-strip button:is(:hover, [aria-pressed='true']) img { opacity: 1; }
+#menu #garage-strip button:focus-visible { --frame: 3px; background: var(--bone); }
+#menu #garage-strip button.failed { background: var(--red); color: var(--red); }
+#garage-strip button[aria-busy='true']::after { content: ''; position: absolute; left: 0; bottom: 0; width: 40%; height: 4px; background: var(--amber); animation: loading-car 0.9s ease-in-out infinite alternate; }
+@keyframes loading-car { to { left: 60%; } }
+#menu-place { position: fixed; right: var(--margin); top: var(--margin); text-align: right; text-shadow: var(--shadow); font-weight: 600; font-variant-numeric: tabular-nums;
   transition: opacity 0.7s; }
 #menu-region { font: 700 34px/1 var(--display); text-transform: uppercase; letter-spacing: 0.02em; }
 #menu-hour { margin-top: 5px; }
@@ -285,6 +313,8 @@ body:has(#title:not([hidden])) #air { display: none; }
 /* On the pillar, clear of the mirror. */
 .cockpit #map { right: auto; left: 16px; top: 100px; scale: 0.74; transform-origin: top left; }
 
+body.menu:has(#garage:not([hidden])) #credit { display: none; } /* behind the vehicles; also under Crédits */
+
 /* The HUD waits for the driver. */
 body.menu :is(#place, #compass, #title, #tricks, #rescue, #map, #playing, #left, #speedometer) { visibility: hidden; opacity: 0; }
 /* Drawn once under the loading screen, which must not be opaque or the browser would skip what it covers. */
@@ -299,7 +329,10 @@ body.arriving :is(#place, #compass, #title, #map, #playing, #left, #speedometer)
 .cockpit:has(#help[data-state='full']) #map { display: none; }
 /* Two columns rather than a panel reaching the top of the screen. */
 @media (max-height: 800px) { #help > [data-panel='full'] { width: 640px; } #groups { grid-template-columns: 1fr 1fr; gap: 14px 28px; align-items: start; } }
-@media (max-height: 640px) { #menu #motto { margin: 16px 0 22px; } #help[data-state='compact'] ~ #offroad { display: none; } }
+@media (max-height: 640px) { #menu #motto { margin: 16px 0 22px; } #menu > #entries { height: auto; }
+  #menu { --strip: 106px; } #garage { padding-block: 9px 10px; gap: 7px; } #garage-head { font-size: 22px; }
+  #menu #garage-strip button { flex-basis: 84px; padding-block: 3px; } #garage-strip button:not(.failed) span { display: none; }
+  #help[data-state='compact'] ~ #offroad { display: none; } }
 
 #perf { position: fixed; top: 8px; right: 8px; z-index: 100; margin: 0; padding: 6px 8px; background: rgb(0 0 0 / 0.6); color: #fff; font: 12px/1.35 ui-monospace, monospace; pointer-events: none; }
 
@@ -309,7 +342,8 @@ body.arriving :is(#place, #compass, #title, #map, #playing, #left, #speedometer)
 @media (max-height: 500px) {
   #menu #logo { font-size: 15vh; }
   #menu #motto { font-size: 20px; margin: 12px 0 16px; }
-  #menu #play, #menu #switch-car { width: min(300px, 40vw); }
-  #menu #switch-car { padding-inline: 10px; font-size: 21px; }
+  #menu #play { width: min(300px, 40vw); padding-block: 9px; margin-bottom: 6px; font-size: 28px; }
+  #menu #entries button:not(#play) { padding-block: 5px; font-size: 21px; }
+  #menu-region { font-size: 24px; }
 }
 #menu > #credits { height: auto; max-height: 90vh; overflow-y: auto; }

@@ -1,4 +1,5 @@
 import type { GameAudio } from './audio';
+import type { Carousel } from './carousel';
 import type { XboxPad } from './gamepad';
 import { clock } from './hud';
 import type { RadioPlayer } from './radio/player';
@@ -21,7 +22,8 @@ export class Menu {
   progress = 0;
   /** The player drives. */
   started = false;
-  switching = false;
+  private waiting = false; // for the chosen vehicle
+  private eager = false; // "Jouer" was pressed meanwhile
   private opened = false;
   private leaving = -1; // s since "Jouer", -1 = still in the menu
   private played = false;
@@ -30,6 +32,7 @@ export class Menu {
 
   constructor(
     private readonly pad: XboxPad,
+    private readonly carousel: Carousel,
     private readonly regions: Regions,
     private readonly player: RadioPlayer | null,
     audio: GameAudio,
@@ -89,11 +92,14 @@ export class Menu {
         if (this.started) return this.comeBack();
         if (this.leaving < 0 && this.panel === 'entries' && this.played) return this.play();
       }
-      if (this.switching || this.leaving >= 0) return;
+      if (this.leaving >= 0) return;
       if (e.code === 'Escape') this.show('entries');
       else if ((e.code === 'ArrowDown' || e.code === 'ArrowUp') && !(e.target as HTMLElement).matches?.('input[type="radio"]')) {
         e.preventDefault(); // a slider moves with left and right only
         this.move(e.code === 'ArrowDown' ? 1 : -1);
+      } else if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && this.canChoose) {
+        e.preventDefault();
+        this.carousel.step(e.code === 'ArrowRight' ? 1 : -1);
       }
     });
   }
@@ -112,11 +118,44 @@ export class Menu {
   }
 
   get canPreload() {
-    return this.opened && !this.started && !this.switching && this.leaving < 0;
+    return this.opened && !this.started && !this.waiting && this.leaving < 0;
+  }
+
+  get canChoose(): boolean {
+    return this.opened && !this.started && this.leaving < 0 && this.panel === 'entries';
+  }
+
+  /** A chosen vehicle is still loading. */
+  get switching(): boolean {
+    return this.waiting;
+  }
+
+  /** The player asked to leave: the vehicle should be in place at once. */
+  get hurried(): boolean {
+    return this.eager;
+  }
+
+  await(): void {
+    this.waiting = true;
+    this.hurry(false); // another choice: the player is still browsing
+  }
+
+  /** The chosen vehicle is there, or could not be loaded. */
+  settle(ready: boolean): void {
+    const leave = this.eager && ready;
+    this.waiting = false;
+    this.hurry(false);
+    if (leave) this.play();
+  }
+
+  private hurry(eager: boolean): void {
+    this.eager = eager;
+    $('play').ariaBusy = String(eager);
   }
 
   play(): void {
-    if (this.switching || this.leaving >= 0) return;
+    if (this.leaving >= 0) return;
+    if (this.waiting) return this.hurry(true);
     this.leaving = this.progress * DEPARTURE.time; // the camera may still be on its way back
     $('menu').hidden = true;
     (document.activeElement as HTMLElement | null)?.blur();
@@ -149,7 +188,9 @@ export class Menu {
     if (this.progress > 0) this.progress = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.max(0, this.progress - dt / RETURN_TIME);
     const { menu } = this.pad;
     if (menu.move) this.move(menu.move);
-    if (menu.change) this.change(menu.change);
+    const sideways = menu.change || menu.page;
+    if (sideways && this.canChoose) this.carousel.step(sideways);
+    else if (menu.change) this.change(menu.change);
     if (menu.confirm) this.focused()?.click();
     if (menu.back) this.show('entries');
     if ((this.wait -= dt) > 0) return;
@@ -171,6 +212,8 @@ export class Menu {
     const from = this.panel;
     this.panel = panel;
     for (const id of ['entries', 'settings', 'credits']) $(id).hidden = id !== panel;
+    $('garage').hidden = panel !== 'entries';
+    if (panel === 'entries') this.carousel.center(false);
     // Back on the entry that was opened.
     const target = panel === 'entries' && from !== 'entries' ? $(`open-${from}`) : this.choices()[0];
     target?.focus({ preventScroll: true });

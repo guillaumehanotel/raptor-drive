@@ -26,6 +26,7 @@ export const DRIVES = {
 export type Motor = keyof typeof DRIVES;
 const SHIFT_TIME = 0.16; // s, torque is cut while the gears swap
 const CRANK = { time: 0.75, rpm: 220, catch: 1900 }; // s, then the revs jump before they settle
+const TRIAL = { wait: 0.25, time: 2 }; // s: once the player stops browsing, then how long the engine is heard
 const MIN_GEAR_TIME = 0.45; // s
 
 export interface DriveState {
@@ -57,6 +58,7 @@ export class Drivetrain {
   cranking = false;
   running = false;
   private crank = 0; // s
+  private trial = -1; // s since a vehicle was chosen on the title screen, -1 = not trying one
   private wheelSpeed = 0;
   private intent = 0; // slow memory of the pedal: gears are not swapped at every tap
   private sinceShift = 1;
@@ -65,12 +67,37 @@ export class Drivetrain {
     return this.sinceShift < SHIFT_TIME;
   }
 
+  /** On the title screen: the engine starts, is heard for a moment, then stops. */
+  preview(): void {
+    this.stop();
+    this.trial = 0;
+  }
+
+  private stop(): void {
+    this.running = this.cranking = false;
+    this.rpm = this.crank = this.load = 0;
+    this.trial = -1;
+  }
+
+  private tryOut(dt: number): void {
+    const before = this.trial;
+    this.trial += dt;
+    if (before < TRIAL.wait && this.trial >= TRIAL.wait) this.ignite();
+    if (this.trial > TRIAL.wait + CRANK.time + TRIAL.time) this.stop();
+  }
+
   start(): void {
+    this.trial = -1; // an engine being tried keeps running
+    this.ignite();
+  }
+
+  private ignite(): void {
     if (this.motor === 'teemto' || this.motor === 'verona') this.running = true;
     else if (!this.running) this.cranking = true;
   }
 
   update(s: DriveState, dt: number): void {
+    if (this.trial >= 0) this.tryOut(dt);
     if (this.motor === 'teemto') {
       this.load = Math.max(s.throttle, s.reverse);
       const target = 990 + 2100 * this.load + Math.min(2800, Math.abs(s.forward) * 18);

@@ -1,0 +1,18 @@
+import type { Car } from './vehicle';
+
+/** `short` is what fits under a thumbnail. */
+export const NAMES: Record<Car, { full: string; short: string }> = {
+  ranger: { full: 'Ford Ranger Raptor', short: 'Ranger Raptor' },
+  peugeot: { full: 'Peugeot 308', short: 'Peugeot 308' },
+  harley: { full: 'Harley Iron 883', short: 'Iron 883' },
+  tuktuk: { full: 'Tuk-tuk', short: 'Tuk-tuk' },
+  verona: { full: 'Ardis Verona 28″', short: 'Verona 28″' },
+  vw: { full: 'VW Van', short: 'VW Van' },
+  teemto: { full: 'Teemto Podracer', short: 'Podracer' },
+  multipla: { full: 'Fiat Multipla', short: 'Multipla' },
+  batmobile: { full: 'Batmobile', short: 'Batmobile' },
+  impala: { full: 'Chevrolet Impala 1967', short: 'Impala 1967' },
+  sandshark: { full: 'Sandshark', short: 'Sandshark' },
+  hopper: { full: 'Dune Hopper', short: 'Dune Hopper' },
+  delorean: { full: 'DeLorean', short: 'DeLorean' },
+};

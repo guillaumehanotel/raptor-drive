@@ -18,6 +18,9 @@ import { Hud } from './hud';
 import { Controls } from './input';
 import { Daylight, randomHour } from './daylight';
 import { Menu } from './menu';
+import { Carousel } from './carousel';
+import { NAMES } from './cars';
+import { Entrance } from './entrance';
 import { MenuCamera } from './menu-camera';
 import { Debris } from './debris';
 import { bakeDirtMap, Dirt } from './dirt';
@@ -46,7 +49,6 @@ import { Sandstorm } from './sandstorm';
 import { CARS, type Car, GRAVITY, Vehicle } from './vehicle';
 import { WIND } from './worldgen';
 
-const CAR_NAMES: Record<Car, string> = { ranger: 'Ford Ranger Raptor', peugeot: 'Peugeot 308', harley: 'Harley Iron 883', tuktuk: 'Tuk-tuk', verona: 'Ardis Verona 28″', vw: 'VW Van', teemto: 'Teemto Podracer', multipla: 'Fiat Multipla', batmobile: 'Batmobile', impala: 'Chevrolet Impala 1967', sandshark: 'Sandshark', hopper: 'Dune Hopper', delorean: 'DeLorean' };
 const CAR_KEY = 'raptor-drive:car';
 const FIXED_DT = 1 / 60;
 const RADIO_PATIENCE = 4000; // ms, then the game starts without it
@@ -98,7 +100,7 @@ async function main(): Promise<void> {
   // Everything downloads at once, while the rest is being set up.
   const steps = {
     scenery: new Step('Décor', megabytes),
-    car: new Step(CAR_NAMES[car], megabytes),
+    car: new Step(NAMES[car].full, megabytes),
     zombies: Zombies.wanted(!!bench) ? new Step('Zombies', megabytes) : null,
     terrain: new Step('Terrain', count('zones')),
     materials: new Step('Matières', count('compilées')),
@@ -170,14 +172,22 @@ async function main(): Promise<void> {
   const garage = new Map<Car, Kit>();
   const pending = new Map<Car, Promise<Kit>>();
   let wanted: Car | undefined;
-  let resume: (() => void) | undefined;
+  const halted = new Map<Car, () => void>(); // vehicles stopped between two stages
 
-  // There is only one speculative job. Each stage waits for a new menu frame.
+  // One speculative job starts at a time, but a choice given up joins it. Each stage waits for a new menu frame.
   // Selecting the car releases it immediately, even when the frame loop is paused.
   const yieldToMenu = (id: Car) => wanted === id ? undefined :
-    new Promise<void>(resolve => { resume = resolve; });
+    new Promise<void>(resolve => { halted.set(id, resolve); });
 
-  function loadCar(id: Car) {
+  function release(id: Car) {
+    const next = halted.get(id);
+    halted.delete(id);
+    next?.();
+  }
+
+  function loadCar(id: Car): Promise<Kit> {
+    const kit = garage.get(id); // never build one twice
+    if (kit) return Promise.resolve(kit);
     const loading = pending.get(id);
     if (loading) return loading;
     const job = prepareCar(id).finally(() => pending.delete(id));
@@ -227,8 +237,6 @@ async function main(): Promise<void> {
   let { vehicle, dirt, flames, mirrors, cabin } = await prepareCar(car, true);
   steps.car.done();
   scene.add(vehicle.body);
-  const switchCar = document.querySelector<HTMLButtonElement>('#switch-car')!;
-  const label = document.getElementById('car-name')!;
   const credit = document.getElementById('credit')!;
   const fordCredit = credit.textContent;
   function showCar() {
@@ -248,12 +256,9 @@ async function main(): Promise<void> {
     else if (follow.bike) follow.eye.set(0, 1.435, -0.24);
     else if (peugeot) follow.eye.set(0.36, 1.17, 0.06);
     else follow.eye.copy(fordEye);
-    label.textContent = CAR_NAMES[car];
-    switchCar.setAttribute('aria-label', label.textContent + ' — changer de véhicule');
-    document.getElementById('truck-name')!.textContent = car === 'ranger' ? 'Ranger Raptor' : label.textContent;
+    document.getElementById('truck-name')!.textContent = car === 'ranger' ? 'Ranger Raptor' : NAMES[car].full;
     const authors = { harley: 'e-restrepo1114', peugeot: 'sohyalebret', tuktuk: 'iraida', verona: 'oksana_grym', vw: 'jesseroberts', teemto: 'Rafael Fernández Calvo', multipla: 'Betier Models', batmobile: 'sam146', impala: 'Negrin', sandshark: 'Lyro', hopper: 'joshuawatt811' };
-    const personal = car === 'sandshark' || car === 'hopper';
-    credit.textContent = car === 'ranger' ? fordCredit : car === 'delorean' ? 'DeLorean · auteur du modèle inconnu, usage privé' : CAR_NAMES[car] + ' · modèle adapté de ' + authors[car] + ' (Sketchfab), ' + (personal ? 'usage privé' : 'CC BY 4.0');
+    credit.textContent = car === 'ranger' ? fordCredit : car === 'delorean' ? 'DeLorean · auteur du modèle inconnu' : NAMES[car].full + ' · modèle adapté de ' + authors[car] + ' (Sketchfab)' + (car === 'sandshark' || car === 'hopper' ? '' : ', CC BY 4.0');
   }
   showCar();
   const storm = new Sandstorm(scene, fog, daylight);
@@ -288,7 +293,9 @@ async function main(): Promise<void> {
   document.querySelector('#actions')!.addEventListener('click', (e) => (e.target as HTMLElement).closest('button')?.blur());
   const hud = new Hud(terrain);
   const head = new Head();
-  const menu = new Menu(controls.pad, new Regions(terrain), player, audio, {
+  const carousel = new Carousel(cars, car, (id, direction) => void chooseCar(id, direction));
+  const entrance = new Entrance(terrain);
+  const menu = new Menu(controls.pad, carousel, new Regions(terrain), player, audio, {
     get inside() { return follow.inside; },
     toggle: () => follow.toggle(),
   }, {
@@ -301,8 +308,7 @@ async function main(): Promise<void> {
 
   const failed = new Set<Car>();
   let warming = false;
-  let preparing: Car | undefined;
-  let afterImage: (() => void) | undefined; // for a vehicle being waited for
+  let afterImage: (() => void)[] = []; // for the vehicles being prepared
   const saveData = (navigator as Navigator & {connection?: {saveData?: boolean}}).connection?.saveData;
   const prepared = new Map<Car, Promise<void>>([[car, Promise.resolve()]]);
   /** Everything the graphics card needs to show a vehicle, a little per image while the menu is up. */
@@ -311,7 +317,7 @@ async function main(): Promise<void> {
     if (!job) {
       journal.event('compilation des matières', { car: id });
       const pause = () => yieldToMenu(id) ?? new Promise<void>((resolve) => {
-        afterImage = resolve;
+        afterImage.push(resolve);
         setTimeout(resolve, 100); // no image comes when the loop is stopped
       });
       job = prepareVehicle(renderer, scene, camera, body, pause, (texture) => {
@@ -324,7 +330,6 @@ async function main(): Promise<void> {
   }
 
   async function warm(id: Car) {
-    preparing = id;
     warming = true;
     journal.event('préparation', { car: id });
     try {
@@ -341,15 +346,13 @@ async function main(): Promise<void> {
   }
 
   function advanceGarage() {
-    if (bench || saveData || !menu.canPreload || document.hidden || (garage.size === cars.length && !warming)) return;
-    if (resume) {
-      const next = resume;
-      resume = undefined;
-      next();
-    } else if (!warming) {
+    if (bench || saveData || !menu.canPreload || document.hidden) return;
+    const [first] = halted.keys();
+    if (first) release(first);
+    else if (!warming) {
       for (let i = 1; i < cars.length; i++) {
         const id = cars[(cars.indexOf(car) + i) % cars.length];
-        if (!garage.has(id) && !failed.has(id)) {
+        if (!prepared.has(id) && !failed.has(id)) {
           void warm(id);
           break;
         }
@@ -357,38 +360,57 @@ async function main(): Promise<void> {
     }
   }
 
-  switchCar.onclick = async () => {
-    if (menu.switching || menu.started) return;
-    const next = cars[(cars.indexOf(car) + 1) % cars.length];
-    menu.switching = true;
-    switchCar.setAttribute('aria-busy', 'true');
-    label.textContent = 'Chargement…';
+  /** The last choice wins: the vehicle on screen stays until then, and the others never show. */
+  async function chooseCar(id: Car, direction: number) {
+    if (!menu.canChoose) return;
+    carousel.select(id);
+    if (id === car) { // back to the one on screen before another was ready
+      wanted = undefined;
+      carousel.busy(null);
+      menu.settle(true);
+      return;
+    }
+    wanted = id;
+    carousel.busy(id);
+    menu.await();
+    release(id);
+    journal.event('changement de véhicule', { car: id, prêt: garage.has(id) });
     try {
-      wanted = next;
-      if (warming && preparing === next) {
-        resume?.();
-        resume = undefined;
-      }
-      journal.event('changement de véhicule', { car: next, prêt: garage.has(next) });
-      const kit = garage.get(next) ?? await loadCar(next);
-      await prepare(next, kit.vehicle.body);
+      const kit = await loadCar(id);
+      if (wanted !== id) return;
+      await prepare(id, kit.vehicle.body);
+      if (wanted !== id) return;
       kit.vehicle.takeOver(vehicle);
       scene.remove(vehicle.body);
       ({ vehicle, dirt, flames, mirrors, cabin } = kit);
       scene.add(vehicle.body);
       ears.listenTo(vehicle);
-      car = next;
+      ears.drivetrain.preview();
+      car = id;
       showCar();
+      menuCamera.fit(vehicle.extent);
+      menuCamera.turn(direction);
+      if (!menu.hurried) {
+        entrance.start(vehicle);
+        if (entrance.running) cloud();
+      }
       localStorage.setItem(key, car);
+      failed.delete(id);
+      finish(true);
     } catch (error) {
-      console.error(error);
-      label.textContent = 'Échec · Réessayer';
-    } finally {
-      wanted = undefined;
-      switchCar.removeAttribute('aria-busy');
-      menu.switching = false;
+      console.warn('Changement de véhicule', id, error);
+      if (wanted !== id) return;
+      carousel.mark(id, true);
+      carousel.select(car);
+      finish(false);
     }
-  };
+  }
+
+  function finish(ready: boolean) {
+    wanted = undefined;
+    carousel.busy(null);
+    menu.settle(ready);
+  }
 
   const dust = new THREE.Color();
   const touchSand = () => {
@@ -413,6 +435,35 @@ async function main(): Promise<void> {
       if (vehicle.impact > 3 && surface.asphalt < 0.6) spray.emit(at, velocity.clone().setY(1 + vehicle.impact * 0.3), vehicle.impact * 4, 4, dust);
     }
     vehicle.impact = vehicle.bottomed = 0;
+  };
+
+  const sandAt = (x: number, z: number) => {
+    const surface = terrain.surface(x, z);
+    dustColor(surface, dust).multiplyScalar(0.35 + 0.65 * terrain.sunlight(x, z)).multiply(daylight.tint);
+    return 1 - 0.8 * Math.max(surface.asphalt, surface.rock);
+  };
+
+  /** Where a vehicle leaves its place to the next one. */
+  const cloud = () => {
+    const { min, max } = vehicle.extent;
+    const { position, quaternion } = vehicle.body;
+    const loose = sandAt(position.x, position.z);
+    for (let i = 0; i < 90; i++) {
+      const at = new THREE.Vector3(THREE.MathUtils.lerp(min.x, max.x, Math.random()), 0, THREE.MathUtils.lerp(min.z, max.z, Math.random()));
+      const out = at.clone().normalize().multiplyScalar(1.5).setY(1.2 + 1.6 * Math.random());
+      spray.emit(at.applyQuaternion(quaternion).add(position), out.applyQuaternion(quaternion), loose, 0.8, dust);
+    }
+  };
+
+  /** Thrown by the wheels of a vehicle rolling to its place. */
+  const trail = (dt: number) => {
+    if (!entrance.speed || vehicle.pod) return;
+    const { position, quaternion } = vehicle.body;
+    const loose = sandAt(position.x, position.z);
+    const back = new THREE.Vector3(0, 0.8, -0.15 * entrance.speed).applyQuaternion(quaternion);
+    for (const { x, z } of vehicle.connections.slice(2)) {
+      spray.emit(new THREE.Vector3(x, 0, z).applyQuaternion(quaternion).add(position), back, 9 * entrance.speed * loose * dt, 0.7, dust);
+    }
   };
 
   /** Sand carried by the wind around the parked truck. */
@@ -485,6 +536,7 @@ async function main(): Promise<void> {
     // Physics runs at 60 Hz whatever the screen does: draw in between the last two steps.
     const alpha = acc / FIXED_DT;
     vehicle.sync(alpha);
+    entrance.update(vehicle, elapsed);
     debris.sync(alpha);
     const { x, z } = vehicle.body.position;
     menu.update(x, z, daylight.hour, elapsed);
@@ -493,7 +545,6 @@ async function main(): Promise<void> {
     const idle = tuning || !menu.started;
     follow.steer(idle ? { x: 0, y: 0 } : look, idle ? 0 : zoom, elapsed);
     const seated = inside && menu.progress > 0.6;
-    menuCamera.bike = follow.bike;
     const person = vehicle.rider ?? vehicle.driver;
     if (person) person.visible = !seated; // on the vehicle in the menu too
     vehicle.clearWindows(seated);
@@ -501,14 +552,15 @@ async function main(): Promise<void> {
     if (inside) follow.ride(vehicle.shell, head, vehicle.viewHeading - vehicle.drawnHeading, vehicle.speed, vehicle.boostLevel, dt);
     else follow.update(vehicle.body, vehicle.viewHeading, vehicle.speed, vehicle.boostLevel, dt);
     if (!driving) {
-      if (inside) menuCamera.enter(vehicle.body, menu.progress, elapsed);
-      else menuCamera.update(vehicle.body.position, follow.look, menu.progress, elapsed);
+      if (inside) menuCamera.enter(vehicle.body, entrance.home, menu.progress, elapsed);
+      else menuCamera.update(entrance.home, follow.look, menu.progress, elapsed);
       breeze(dt);
+      trail(elapsed);
     }
     WIND_TIME.value += dt;
-    if (ears.drivetrain.running && !wasRunning) {
-      wasRunning = true;
-      vehicle.lean.shudder();
+    if (ears.drivetrain.running !== wasRunning) {
+      wasRunning = ears.drivetrain.running;
+      if (wasRunning) vehicle.lean.shudder();
     }
     const { telemetry, hits } = ears.listen(input, camera);
     audio.update(telemetry, hits);
@@ -570,8 +622,8 @@ async function main(): Promise<void> {
     const blur = seated ? 0 : speedBlur.strength(vehicle.boostLevel, vehicle.speed); // it would smear the dashboard
     if (blur > 0.01) perf.pass('blur', () => speedBlur.render(renderer, blur));
     const next = afterImage;
-    afterImage = undefined;
-    next?.();
+    afterImage = [];
+    for (const go of next) go();
     advanceGarage();
   };
 
@@ -601,6 +653,8 @@ async function main(): Promise<void> {
   vehicle.sync(1);
   if (render.mirrors) mirrors?.warmUp(renderer, scene);
   const menuCamera = new MenuCamera(camera, (x, z) => terrain.height(x, z), vehicle.drawnHeading);
+  menuCamera.fit(vehicle.extent);
+  menuCamera.settle();
   const uncover = () => document.querySelector('#loading')!.classList.add('hidden');
   void tidyModels().catch(() => {});
   if (bench) {
@@ -627,10 +681,15 @@ async function main(): Promise<void> {
     document.body.classList.remove('rehearsal');
     uncover();
     menu.open();
+    const garageStrip = document.getElementById('garage')!;
+    const measure = () => { if (garageStrip.offsetHeight) menuCamera.covered = garageStrip.offsetHeight / window.innerHeight; };
+    measure();
+    new ResizeObserver(measure).observe(garageStrip);
+    window.addEventListener('resize', measure);
   }
 
   // Hooks for automated checks (headless browser).
-  (window as unknown as { __game: unknown }).__game = { garage, get warming() { return warming; }, zombies, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, debris, scene, radio, player, RAPIER };
+  (window as unknown as { __game: unknown }).__game = { garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming; }, zombies, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, debris, scene, radio, player, RAPIER };
 }
 
 main().catch((err) => {

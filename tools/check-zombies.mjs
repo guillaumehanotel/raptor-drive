@@ -93,7 +93,8 @@ try {
     await page.evaluate(() => {
       const g = window.__game;
       g.menu.started = false;
-      document.querySelector('#switch-car').click();
+      g.menu.leaving = -1;
+      g.carousel.step(1);
     });
   }
   await page.waitForFunction(() => window.__game.vehicle.car === 'ranger');

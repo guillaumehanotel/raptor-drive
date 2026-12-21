@@ -10,7 +10,11 @@ npm run dev      # http://localhost:5173
 
 En ligne : https://guillaumehanotel.github.io/raptor-drive/. Chaque push sur `main` republie le jeu (`.github/workflows/pages.yml`).
 
-Sous **Jouer**, cliquez sur le nom du véhicule (⇄) pour parcourir les véhicules dans cet ordre — Ford Ranger Raptor, Peugeot 308, Harley Iron 883, tuk-tuk, Ardis Verona 28″, VW Van orange, Teemto Podracer, Fiat Multipla, Batmobile et Chevrolet Impala 1967, puis Sandshark, Dune Hopper et DeLorean là où leurs fichiers sont présents. Le jeu mémorise ce choix et garde la position et la mission en cours. Chaque véhicule est chargé une seule fois par session. Après la première image du menu, le jeu prépare les autres véhicules dans l’ordre du sélecteur. La préparation se met en pause en conduite et reste désactivée si le navigateur demande une économie de données.
+En bas de l'accueil, un bandeau montre les 13 véhicules : clic, ← →, molette, croix, LB/RB ou LT/RT (`src/carousel.ts`). Le dernier choix gagne : le véhicule affiché reste en place jusqu'à ce que le nouveau soit prêt, et **Jouer** attend ce dernier. Il arrive alors en roulant (`src/entrance.ts`, image seulement, la physique est déjà garée), la caméra tourne et se règle sur sa taille, et son moteur se fait entendre deux secondes. Le jeu mémorise ce choix et garde la position et la mission en cours.
+
+`node tools/build-thumbnails.mjs [véhicule…]` (Vite lancé) refait les miniatures de `public/thumbnails`, photographiées dans le jeu ; à relancer après un changement de modèle. `node tools/check-carousel.mjs` vérifie le bandeau.
+
+Chaque véhicule est chargé une seule fois par session. Après la première image du menu, le jeu prépare les autres véhicules dans l’ordre du sélecteur. La préparation se met en pause en conduite et reste désactivée si le navigateur demande une économie de données.
 
 **Prickly Pete** conduit tous les véhicules sauf le podracer, et reste visible dans le menu : selle des deux-roues, banquette du tuk-tuk, place du conducteur des voitures, mains au guidon ou sur le volant (`SEATS` dans `src/rider.ts`). Seuls son buste, son chapeau et son poncho viennent du modèle de [firaira](https://sketchfab.com/3d-models/prickly-pete-0bee556d2f6a45169854ba4fa344f24c) (CC BY 4.0) ; ses bras en tige et ses jambes sont dessinés par le jeu pour suivre le guidon et le pédalage. `node tools/build-pete.mjs` refait `public/models/pete.glb` depuis la source : redresse le cactus, détord les vêtements, retire le pistolet, les jambes debout et le décor, et enregistre les épaules. Sans ce fichier, le motard d'origine reprend sa place.
 
@@ -246,7 +250,7 @@ Les trois premiers modèles ont été redimensionnés et réorientés. La pouss�
 - La [Fiat Multipla 1998](https://sketchfab.com/3d-models/fiat-multipla-1998-3d-model-53cb07fa6a264cca811952c7ff3f3b38) de Betier Models (CC BY 4.0) a le volant à droite, comme le modèle. Elle passe de 1,2 million à 232 000 triangles.
 - La [Batmobile](https://sketchfab.com/3d-models/batman-v-superman-batmobile-abea4cdb296f4fafab03a404e515c109) de sam146 (CC BY 4.0) a des garde-boue avant qui tournent avec les roues.
 - La [Chevrolet Impala 1967](https://sketchfab.com/3d-models/chevrolet-impala-1967-supernatural-cb03ce730658410499f084c493f142bd) de Negrin (CC BY 4.0) garde sa texture ; ses vitres sont retrouvées par la transparence de l’image.
-- La DeLorean n’est pas publiée : l’auteur et la licence de son fichier sont inconnus. Le modèle est en vol : ses roues sont redressées pour rouler et se recouchent pendant les sauts.
+- La DeLorean est publiée, mais l’auteur et la licence de son fichier sont inconnus. Le modèle est en vol : ses roues sont redressées pour rouler et se recouchent pendant les sauts.
 
 - `public/models/harley.glb` est une adaptation de [Harley Davidson Iron 883 2018](https://sketchfab.com/3d-models/harley-davidson-iron-883-2018-94c9d48a23a1407190e973001da63e50) de e-restrepo1114, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
   `node tools/build-harley.mjs` ajuste l’échelle et les axes, sépare la fourche et les roues et prépare les feux. Le pilote de `src/rider.ts` apparaît en conduite extérieure.

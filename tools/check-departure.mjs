@@ -4,7 +4,8 @@
 //
 // ready: every vehicle is prepared before the click. early: click two seconds after the menu appears.
 // Works on any version of the game: it only relies on window.__game and requestAnimationFrame.
-import { chromium } from 'playwright';
+import { GARAGE } from './garage.mjs';
+import { launchOnCard } from './gpu.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name, fallback) => { const i = args.indexOf('--' + name); return i < 0 ? fallback : args.splice(i, 2)[1]; };
@@ -12,10 +13,7 @@ const runs = Number(flag('runs', 5)), only = flag('case', ''), gpu = flag('gpu',
 const base = args[0] ?? 'http://localhost:5173/';
 const round = n => Math.round(n * 10) / 10;
 
-const browser = await chromium.launch({
-  args: ['--use-angle=gl', '--ignore-gpu-blocklist', '--enable-gpu'],
-  env: { ...process.env, GALLIUM_DRIVER: 'd3d12', MESA_D3D12_DEFAULT_ADAPTER_NAME: gpu, LD_LIBRARY_PATH: '/usr/lib/wsl/lib' },
-});
+const browser = await launchOnCard(gpu);
 try {
   for (const scenario of only ? [only] : ['ready', 'early']) {
     const rows = [];
@@ -36,10 +34,10 @@ try {
       });
       if (/swiftshader|llvmpipe/i.test(renderer)) throw new Error('Software rendering, the times would mean nothing: ' + renderer);
       if (!run) console.log(scenario, '·', renderer);
-      if (scenario === 'ready') await page.waitForFunction(() => {
+      if (scenario === 'ready') await page.waitForFunction(size => {
         const g = window.__game;
-        return g.warming === undefined || (g.garage.size === 7 && !g.warming); // older versions prepare nothing
-      });
+        return g.warming === undefined || (g.garage.size === size && !g.warming); // older versions prepare nothing
+      }, GARAGE.length);
       await page.waitForTimeout(2000);
       rows.push({ load, ...await page.evaluate(() => new Promise(resolve => {
         const g = window.__game, idle = [], frames = [];
