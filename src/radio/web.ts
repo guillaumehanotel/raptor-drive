@@ -316,7 +316,7 @@ async function load(): Promise<void> {
     if (!response.ok) throw new Error(`stations.json: ${response.status}`);
     const stations: Station[] = await response.json();
     if (!stations.length) throw new Error('stations.json is empty');
-    const dial = allocate(stations.map(({ name }) => name));
+    const dial = allocate(stations);
     stations.sort((a, b) => dial.get(a.name)! - dial.get(b.name)!);
     new RadioPage(stations, dial);
   } catch (err) {

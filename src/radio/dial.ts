@@ -1,42 +1,15 @@
-/** Where everything sits on the tuner of the web page. The frequencies are as fictional as the stations, except two that carry theirs in their name. */
-export const BAND = { low: 88, high: 108 }; // MHz
+import type { Station } from './player';
 
-const FREQUENCIES: Record<string, number> = {
-  'Leonida Jazz Radio': 88.5,
-  'Symphony FM': 89.3,
-  'Radio On-U': 90.1,
-  'Worldwide FM': 90.9,
-  'Kaleidoscope FM': 91.7,
-  'AfroBank FM': 92.5,
-  'Vice City FM': 93.3,
-  'Gloriana Blues Radio': 94.1,
-  'Back Country Radio': 94.9,
-  'Stockyard FM': 95.7,
-  'Flash FM': 96.5,
-  'Honey FM': 97.3,
-  'Emotion 98.3': 98.3,
-  'Radio La Ola': 99.1,
-  'Cocoteo FM': 99.9,
-  'The Vault Radio': 100.7,
-  'Dirty South Classics': 101.5,
-  'Vice City Rap Radio — VCRR': 102.3,
-  'Vice City Rap Radio — VCRR · Bodega the DJ': 103.1,
-  'Vice City Rap Radio — VCRR · DJ Stevie J': 103.9,
-  'The Sniper of La Perle': 104.7,
-  'CircoLoco Records Radio': 105.3,
-  "X'mas FM": 105.9,
-  'The Chamber 106.6': 106.6,
-  'V-Rock': 107.3,
-  'Crash FM': 107.9,
-};
+/** Where everything sits on the tuner of the web page. The Pi gives each station its frequency, from the station.json next to its tracks. */
+export const BAND = { low: 88, high: 108 }; // MHz
 
 const tenth = (frequency: number) => Math.round(frequency * 10) / 10;
 
-/** One frequency per station. A newcomer missing from the table lands in the middle of the widest gap. */
-export function allocate(names: string[]): Map<string, number> {
+/** One frequency per station. One that comes without lands in the middle of the widest gap. */
+export function allocate(stations: Pick<Station, 'name' | 'frequency'>[]): Map<string, number> {
   const dial = new Map<string, number>();
-  for (const name of names) if (name in FREQUENCIES) dial.set(name, FREQUENCIES[name]);
-  for (const name of names) {
+  for (const { name, frequency } of stations) if (frequency) dial.set(name, frequency);
+  for (const { name } of stations) {
     if (dial.has(name)) continue;
     const taken = [BAND.low, ...dial.values(), BAND.high].sort((a, b) => a - b);
     let widest = 1;

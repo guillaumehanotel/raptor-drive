@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { allocate, auxPlace, BAND, nearest, place } from '../src/radio/dial.ts';
 
 const response = await fetch('https://radio.guiguihub.ovh/stations.json');
-const names = (await response.json()).map(({ name }) => name);
-const dial = allocate(names);
+const stations = await response.json();
+const names = stations.map(({ name }) => name);
+const dial = allocate(stations);
 const sorted = [...dial.values()].sort((a, b) => a - b);
 
 assert.equal(dial.size, names.length);
@@ -13,10 +14,10 @@ for (let i = 1; i < sorted.length; i++) assert.ok(sorted[i] - sorted[i - 1] > 0.
 assert.equal(dial.get('Emotion 98.3'), 98.3);
 assert.equal(dial.get('The Chamber 106.6'), 106.6);
 
-const extended = allocate([...names, 'New A', 'New B']);
+const extended = allocate([...stations, { name: 'New A' }, { name: 'New B' }]);
 assert.equal(new Set(extended.values()).size, names.length + 2);
 for (const name of names) assert.equal(extended.get(name), dial.get(name), 'a newcomer must not move the others');
-assert.equal(allocate(['Alone']).get('Alone'), 98);
+assert.equal(allocate([{ name: 'Alone' }]).get('Alone'), 98);
 
 const places = [...sorted.map(place), ...Array.from({ length: 6 }, (_, i) => auxPlace(i, 6))];
 for (let i = 0; i < places.length; i++) {

@@ -195,21 +195,19 @@ stick droit choisit, la molette ou la croix ↑ ↓ règle le volume, la radio s
   servis par `vite.config.mjs`. Sans ce dossier, le jeu tourne sans radio. Pour le recréer :
 
 ```bash
-rsync -a rasp:Workspaces/raspberry/selfhosted/data/gta6/ radio/source/ && node tools/build-radio.mjs
+rsync -a rasp:Workspaces/raspberry/selfhosted/data/gta6/ radio/source/
+rsync -a rasp:Workspaces/raspberry/selfhosted/data/gta6-radio/stations.json radio/
 ```
 
 En ligne, le jeu ne peut pas embarquer les morceaux : il les lit sur le Pi, à `https://radio.guiguihub.ovh/`
 (`VITE_RADIO_URL` dans `.env.production` ; en local, rien ne change). Le conteneur `gta6-radio` du Pi sert
 `stations.json` et `source/<station>/…` en lecture seule, avec CORS ouvert à `https://guillaumehanotel.github.io` seulement
-(à changer dans `selfhosted/media/gta6-radio/conf/files.inc` si le jeu est publié ailleurs). Après un
-`build-radio.mjs`, recopier la liste :
+(à changer dans `selfhosted/media/gta6-radio/conf/files.inc` si le jeu est publié ailleurs).
 
-```bash
-rsync -a radio/stations.json rasp:Workspaces/raspberry/selfhosted/data/gta6-radio/
-```
-
-Un sous-dossier de `radio/source/` = une station, un fichier `01 - Artiste - Titre.mp3` = un morceau, `cover.jpg` = son logo. Le script mesure la
-durée et le volume de chacun pour qu'ils sonnent tous aussi fort.
+**Ajouter une station ne demande rien ici** : déposer son dossier sur le Pi, dans `Workspaces/raspberry/selfhosted/data/gta6/`.
+Un fichier `01 - Artiste - Titre.mp3` = un morceau, `cover.jpg` = le logo, `station.json` (facultatif) = la fréquence,
+`{ "frequency": 105.9 }`. Le Pi refait `stations.json` toutes les 5 minutes (`build-stations.mjs`, dans le dossier du
+conteneur) ; il y mesure la durée et le volume de chaque morceau pour qu'ils sonnent tous aussi fort.
 
 ### Page web
 
@@ -218,7 +216,7 @@ La radio s'écoute aussi sans le jeu, sur le réseau privé : https://radio.home
 morceau au même instant. Pour la modifier, `npx vite -c vite.radio.config.mjs` puis `/radio.html` (morceaux lus sur le Pi).
 
 La page s'appelle DEAD AIR et imite un autoradio : `tuner.ts` (bande FM), `display.ts` (afficheur), `knob.ts` (volume). Les
-fréquences sont fictives et fixées dans `src/radio/dial.ts` ; elles donnent l'ordre des stations sur la page. Une nouvelle station
+fréquences sont fictives et viennent du `station.json` de chaque station ; elles donnent l'ordre des stations sur la page. Une nouvelle station
 sans fréquence se place seule dans le plus grand trou. `node tools/test-dial.mjs` vérifie le tout. Le vumètre lit le vrai son ; il
 reste éteint sur les directs, car YouTube n'y donne pas accès.
 

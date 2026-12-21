@@ -8,6 +8,8 @@ export interface Track {
 
 export interface Station {
   name: string;
+  frequency?: number; // MHz, on the tuner of the web page
+  logo?: number; // version of cover.jpg, changes with the picture
   tracks: Track[];
 }
 
@@ -16,11 +18,10 @@ export const OFF = -1;
 /** Where the tracks are: the dev server locally, the Pi once the game is online (VITE_RADIO_URL, see .env.production). */
 export const RADIO_URL: string = import.meta.env.VITE_RADIO_URL ?? `${import.meta.env.BASE_URL}radio/`;
 
-// The apostrophe is encoded too: Cloudflare caches both spellings apart, and holds a stale 404 for the raw one.
-const source = (path: string) => `${RADIO_URL}source/${path.split('/').map((part) => encodeURIComponent(part).replaceAll("'", '%27')).join('/')}`;
+const source = (path: string) => `${RADIO_URL}source/${path.split('/').map(encodeURIComponent).join('/')}`;
 
-/** Its logo sits next to its tracks. */
-export const logoOf = (station: Station): string => source(`${station.tracks[0].file.split('/')[0]}/cover.jpg`);
+/** Its logo sits next to its tracks. Caches keep it for a week, so a new picture needs a new address. */
+export const logoOf = (station: Station): string => `${source(`${station.name}/cover.jpg`)}?v=${station.logo ?? 0}`;
 
 const STATION_KEY = 'raptor-drive:station';
 const VOLUME_KEY = 'raptor-drive:radio-volume';
