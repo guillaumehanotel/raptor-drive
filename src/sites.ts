@@ -8,6 +8,7 @@ const concrete = 0xb6a595, rust = 0x94472d, iron = 0x493d37, tar = 0x514f50, gla
 const plaster = 0xc9b79a, soot = 0x5b524b, hollow = 0x231e1b;
 const cream = 0xead8b2, red = 0xb94024, ochre = 0xe9a33a, blue = 0x437a80, green = 0x64684b;
 const cube = new THREE.BoxGeometry();
+const pane = new THREE.PlaneGeometry(); // faces +Z
 const drum = new THREE.CylinderGeometry(0.5, 0.5, 1, 12);
 const globe = new THREE.SphereGeometry(0.5, 12, 8);
 const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -53,35 +54,67 @@ water.onBeforeCompile = shader => {
 const halfPi = Math.PI / 2;
 
 // Bake each level of detail once. Only structural pieces contribute triangles to Rapier.
+const normalMatrix = new THREE.Matrix3(), tint = new THREE.Color();
+function grow<T extends Float32Array | Uint32Array>(from: T, to: T): T {
+  to.set(from);
+  return to;
+}
+
 class Batch {
-  positions: number[] = [];
-  indices: number[] = [];
-  normals: number[] = [];
-  colours: number[] = [];
+  positions = new Float32Array(3072);
+  normals = new Float32Array(3072);
+  colours = new Float32Array(3072);
+  indices = new Uint32Array(2048);
+  vertices = 0;
+  count = 0;
+
+  /** Room for `vertices` more vertices and `indices` more indices. */
+  private reserve(vertices: number, indices: number): void {
+    const wanted = (this.vertices + vertices) * 3;
+    if (wanted > this.positions.length) {
+      const size = Math.max(wanted, this.positions.length * 2);
+      this.positions = grow(this.positions, new Float32Array(size));
+      this.normals = grow(this.normals, new Float32Array(size));
+      this.colours = grow(this.colours, new Float32Array(size));
+    }
+    if (this.count + indices > this.indices.length) {
+      this.indices = grow(this.indices, new Uint32Array(Math.max(this.count + indices, this.indices.length * 2)));
+    }
+  }
 
   add(shape: THREE.BufferGeometry, matrix: THREE.Matrix4, colour?: number) {
-    const base = this.positions.length / 3;
-    const index = shape.index!.array;
-    for (let i = 0; i < index.length; i++) this.indices.push(base + index[i]);
-    const v = new THREE.Vector3(), n = new THREE.Matrix3().getNormalMatrix(matrix);
-    const c = new THREE.Color(colour);
-    const { position, normal } = shape.attributes;
-    for (let i = 0; i < position.count; i++) {
-      v.fromBufferAttribute(position, i).applyMatrix4(matrix);
-      this.positions.push(v.x, v.y, v.z);
-      if (colour === undefined) continue;
-      v.fromBufferAttribute(normal, i).applyNormalMatrix(n);
-      this.normals.push(v.x, v.y, v.z);
-      this.colours.push(c.r, c.g, c.b);
+    const index = shape.index!.array, from = shape.attributes.position.array, facing = shape.attributes.normal.array;
+    const count = from.length / 3, base = this.vertices;
+    this.reserve(count, index.length);
+    for (let i = 0; i < index.length; i++) this.indices[this.count++] = base + index[i];
+    const m = matrix.elements, n = normalMatrix.getNormalMatrix(matrix).elements;
+    const { r, g, b } = tint.set(colour ?? 0);
+    for (let i = 0; i < count; i++) {
+      const k = i * 3, o = (base + i) * 3;
+      const x = from[k], y = from[k + 1], z = from[k + 2];
+      this.positions[o] = m[0] * x + m[4] * y + m[8] * z + m[12];
+      this.positions[o + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
+      this.positions[o + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+      const nx = facing[k], ny = facing[k + 1], nz = facing[k + 2];
+      const u = n[0] * nx + n[3] * ny + n[6] * nz, v = n[1] * nx + n[4] * ny + n[7] * nz, w = n[2] * nx + n[5] * ny + n[8] * nz;
+      const scale = 1 / (Math.sqrt(u * u + v * v + w * w) || 1);
+      this.normals[o] = u * scale;
+      this.normals[o + 1] = v * scale;
+      this.normals[o + 2] = w * scale;
+      this.colours[o] = r;
+      this.colours[o + 1] = g;
+      this.colours[o + 2] = b;
     }
+    this.vertices += count;
   }
 
   mesh() {
     const g = new THREE.BufferGeometry();
-    g.setIndex(this.indices);
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.normals, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.colours, 3));
+    const size = this.vertices * 3;
+    g.setIndex(new THREE.BufferAttribute(this.indices.slice(0, this.count), 1));
+    g.setAttribute('position', new THREE.BufferAttribute(this.positions.slice(0, size), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(this.normals.slice(0, size), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(this.colours.slice(0, size), 3));
     const mesh = new THREE.Mesh(g, paint);
     mesh.castShadow = mesh.receiveShadow = true;
     return mesh;
@@ -114,6 +147,7 @@ export function buildSite(site: Site) {
   root.rotation.set(0, site.yaw, site.pitch ?? 0, 'YXZ');
   root.add(detail);
   const rotors: THREE.Mesh[] = [];
+  // `trim` is dropped far away, `main` is kept up to the view distance.
   const main = new Batch(), trim = new Batch(), solid = new Batch();
   const matrix = new THREE.Matrix4(), angles = new THREE.Euler(), size = new THREE.Vector3();
   // A leaning building is drawn upright in its own frame, then tilted around its base.
@@ -202,7 +236,7 @@ export function buildSite(site: Site) {
     block(c, 0, intact / 2, 0, w, intact, l);
     for (let f = 1; f < floors; f++) {
       const y = f * storey;
-      line(f % 4 ? concrete : soot, 0, y - 0.1, 0, w + 0.4, 0.28, l + 0.4);
+      piece(main, cube, f % 4 ? concrete : soot, 0, y - 0.1, 0, w + 0.4, 0.28, l + 0.4);
       if (f === floors - 1) break;
       for (const [across, span] of [[w, l], [l, w]] as const) {
         const count = Math.max(2, Math.floor(span / 3.4));
@@ -212,8 +246,9 @@ export function buildSite(site: Site) {
           const burnt = roll() < 0.12;
           for (const d of [-1, 1]) {
             const dark = burnt ? soot : hollow;
-            if (across === w) line(dark, d * (w / 2 + 0.02), y + 1.55, t, 0.1, 1.5, 1.5);
-            else line(dark, t, y + 1.55, d * (l / 2 + 0.02), 1.5, 1.5, 0.1);
+            // Far enough from the wall not to flicker against it at the horizon.
+            if (across === w) piece(main, pane, dark, d * (w / 2 + 0.07), y + 1.55, t, 1.5, 1.5, 1, 0, 0, d * halfPi);
+            else piece(main, pane, dark, t, y + 1.55, d * (l / 2 + 0.07), 1.5, 1.5, 1, 0, 0, d > 0 ? 0 : Math.PI);
           }
         }
       }
@@ -517,10 +552,10 @@ export function buildSite(site: Site) {
     }
   } else {
     root.add(main.mesh());
-    if (trim.indices.length) detail.add(trim.mesh());
+    if (trim.count) detail.add(trim.mesh());
   }
   return {
-    root, vertices: new Float32Array(solid.positions), indices: new Uint32Array(solid.indices),
+    root, vertices: solid.positions.slice(0, solid.vertices * 3), indices: solid.indices.slice(0, solid.count),
     update(distance: number, time: number) {
       detail.visible = distance < 320 + site.radius;
       for (let i = 0; i < rotors.length; i++) rotors[i].rotation.z = time * (0.25 + 0.04 * i) + i;
