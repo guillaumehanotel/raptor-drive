@@ -87,7 +87,7 @@ try {
       return {hit, paint, spray, joints, separation, rise, travel, struck, wheels, removed:g.world.impulseJoints.len()};
     });
     console.log(name, result);
-    assert.ok(result.hit === 1 && result.paint && result.spray && result.joints === 9 && result.removed === 0 && result.separation < 1.4 && result.struck && result.travel > 1);
+    assert.ok(result.hit === 1 && result.paint && result.spray && result.joints === 10 && result.removed === 0 && result.separation < 1.4 && result.struck && result.travel > 1);
     assert.equal(result.wheels, ({harley:2,verona:2,tuktuk:3,teemto:0})[name] ?? 4);
     await page.evaluate(() => {
       const g = window.__game;
@@ -176,7 +176,7 @@ try {
     for(let i=0;i<14;i++) z.spawn(position(0,half.z+0.2));
     car.chassis.setLinvel({x:0,y:0,z:28},true);
     window.tick(2);
-    cases.limit = z.fallen.length === 12 && g.world.impulseJoints.len() === 108;
+    cases.limit = z.fallen.length === 12 && g.world.impulseJoints.len() === 120;
     document.querySelector('input[name="zombies"][value="off"]').click();
     cases.off = !z.enabled && !g.dirt.count.value && !z.group.visible && !z.fallen.length && !g.world.impulseJoints.len() &&
       !z.blood.spray.mesh.count && !z.blood.pools.batch.mesh.count && localStorage.getItem('raptor-drive:zombies') === 'off';
