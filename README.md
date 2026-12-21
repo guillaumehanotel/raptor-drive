@@ -239,8 +239,6 @@ npm run build:radio && rsync -a --delete dist-radio/ rasp:Workspaces/raspberry/s
 - Le [Teemto Pagalies’ Podracer](https://sketchfab.com/3d-models/teemto-pagalies-podracer-4eff45899ada40bb920c5c744663db90) de Rafael Fernández Calvo (CC BY 4.0) conserve son animation. Quatre rayons de suspension simulent la lévitation et deux synthétiseurs désaccordés sonorisent les turbines.
 - Le [VW Van](https://sketchfab.com/3d-models/vw-van-718f8f0185bb4ce1b34242796b19418c) de jesseroberts a une carrosserie orange et blanche, des vitres transparentes et des roues séparées.
 
-- Le Sandshark ([Lyro](https://sketchfab.com/3d-models/none-b8dd228bde3a42e5b91c4fd0597f472f)) et le Dune Hopper ([joshuawatt811](https://sketchfab.com/3d-models/none-1119654263554c4295abc2b530fe5b8c)) **ne sont pas publiés** : leurs auteurs n'autorisent pas la redistribution. Les originaux vivent dans `assets/private/`, `node tools/build-buggies.mjs && node tools/pack-cars.mjs` en tire `public/models/{sandshark,hopper}.glb` : ne pas les committer. Sans ces fichiers, le garage a sept véhicules (`CARS` dans `src/vehicle.ts`). Le téléchargement ne contenait aucune texture : l'outil trie les pièces par leur position et leur donne des matières unies.
-
 Les trois premiers modèles ont été redimensionnés et réorientés. La poussée et la vitesse maximale hors boost sont réglées par véhicule. La masse de simulation reste commune.
 
 - `public/models/harley.glb` est une adaptation de [Harley Davidson Iron 883 2018](https://sketchfab.com/3d-models/harley-davidson-iron-883-2018-94c9d48a23a1407190e973001da63e50) de e-restrepo1114, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
