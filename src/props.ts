@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
+import type { Material } from './audio/impacts';
 import { loadModel } from './loading';
 import { render } from './benchmark';
 import { InstanceFilter } from './instance-filter';
@@ -52,7 +53,7 @@ interface Area {
 /** Draws the scattered plants and stones, gives them a body, and lets the truck wreck them. */
 export class Props {
   /** A tree or a branch was hit: strength 0..1. */
-  onKnock: (strength: number, at: THREE.Vector3) => void = () => {};
+  onKnock: (material: Material, strength: number, at: THREE.Vector3) => void = () => {};
   private readonly models = new Map<string, Model>();
   private readonly areas = new WeakMap<ChunkData, Area>();
   private readonly boulders = new Map<Item, RAPIER.Collider>();
@@ -148,14 +149,17 @@ export class Props {
       if (t.y > item.y + this.models.get(item.prop)!.size.y * item.scale) continue; // flying over it
       const v = vehicle.chassis.linvel();
       const speed = Math.hypot(v.x, v.z);
-      if (item.kind === 'bush') item.state = 'flat';
+      if (item.kind === 'bush') {
+        item.state = 'flat';
+        this.onKnock('bush', Math.min(1, speed / 25), new THREE.Vector3(item.x, item.y, item.z));
+      }
       else if (speed > 1.5) {
         item.state = 'gone';
         this.fell(item, v, speed);
         // Wood is light next to the truck: a jolt, not a wall.
         const keep = item.kind === 'tree' ? 1 - 0.035 * item.scale : 0.99;
         vehicle.chassis.setLinvel({ x: v.x * keep, y: v.y, z: v.z * keep }, true);
-        this.onKnock(Math.min(1, (speed / 30) * (item.kind === 'tree' ? 1 : 0.4)), new THREE.Vector3(item.x, item.y + 1, item.z));
+        this.onKnock('tree', Math.min(1, (speed / 30) * (item.kind === 'tree' ? 1 : 0.4)), new THREE.Vector3(item.x, item.y + 1, item.z));
       } else continue;
       changed = true;
     }
@@ -279,7 +283,7 @@ export class Props {
     const at = new THREE.Vector3(item.x, item.y, item.z).add(middle.clone().applyQuaternion(turn));
     at.y += 0.15;
     const shape = RAPIER.ColliderDesc.capsule(Math.max(height / 2 - radius, 0.1), radius).setDensity(300).setCollisionGroups(FALLEN);
-    const loose = this.debris.add(mesh, shape, at, turn.clone());
+    const loose = this.debris.add(mesh, shape, at, turn.clone(), 'tree');
     const push = Math.min(speed, 30);
     const [dx, dz] = [v.x / speed, v.z / speed];
     // Hit at the foot: it flies forward while the crown falls back over the hood.
@@ -324,7 +328,7 @@ export class Props {
       rise = half.z;
     } else shape = RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z).setDensity(j.prop === 'crate' ? 45 : 150);
     const at = new THREE.Vector3(j.x, this.terrain.height(j.x, j.z) + rise * (1 + 2 * j.level) + 0.03, j.z);
-    return this.debris.add(this.copy(model, s, new THREE.Vector3(0, j.prop === 'tire' ? 0 : half.y, 0)), shape, at, q);
+    return this.debris.add(this.copy(model, s, new THREE.Vector3(0, j.prop === 'tire' ? 0 : half.y, 0)), shape, at, q, j.prop);
   }
 
   /** A pyramid of crates to drive through, on the level ground next to the start. */

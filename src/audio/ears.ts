@@ -4,6 +4,7 @@ import type { DriveInput } from '../input';
 import type { Terrain } from '../terrain';
 import type { Vehicle } from '../vehicle';
 import { Drivetrain, DRIVES } from './drivetrain';
+import type { Material } from './impacts';
 import type { Hit, HitKind, Telemetry } from './synth';
 
 const TRUCK_MASS = 2200;
@@ -77,19 +78,22 @@ export class Ears {
         const t = vehicle.chassis.translation();
         const p = crate.translation();
         const distance = Math.hypot(p.x - t.x, p.y - t.y, p.z - t.z);
-        this.hit('crate', (impulse / 480) / (1 + (distance / 9) ** 2), p);
+        this.hit(crate.parent()!.userData as Material, (impulse / (impulse + 800)) / (1 + (distance / 9) ** 2), p);
         return;
       }
       if (other.parent()) {
         const p = other.translation();
-        this.hit('crate', impulse / 520, p);
+        this.hit(other.parent()!.userData as Material, impulse / (impulse + 700), p);
         if (impulse > 250) this.hit('metal', impulse / 2600, p);
         return;
       }
       const rock = firm > 0.5 || other.shapeType() !== RAPIER.ShapeType.HeightField;
       // Two thirds of the weight resting on the bodywork is no blow: it only rubs.
       const blow = impulse / TRUCK_MASS - 0.4;
-      if (blow > 0) this.hit(rock ? 'metal' : 'soft', blow / 6);
+      if (blow > 0) {
+        this.hit(rock ? 'metal' : 'soft', blow / 6);
+        if (rock && !this.terrain.buildings.has(other.handle)) this.hit('rock', blow / 5);
+      }
       this.scrape = Math.max(this.scrape, Math.min(Math.abs(vehicle.speed) / 10, 1) * (rock ? 1 : 0.45));
     });
   }

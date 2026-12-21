@@ -48,6 +48,8 @@ export interface Surface {
  * behind are recycled. Rendering and physics share the same height grid.
  */
 export class Terrain {
+  /** Handles of the colliders that are neither ground nor rock. */
+  readonly buildings = new Set<number>();
   generator: World;
   /** Something solid stands here. Set by the props. */
   blocked: (x: number, z: number) => boolean = () => false;
@@ -363,7 +365,9 @@ export class Terrain {
       const { x, y, z } = root.position;
       const structure = RAPIER.ColliderDesc.trimesh(vertices, indices, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES)
         .setTranslation(x, y, z).setRotation(root.quaternion).setFriction(0.85);
-      chunk.colliders.push(this.world.createCollider(structure));
+      const building = this.world.createCollider(structure);
+      this.buildings.add(building.handle);
+      chunk.colliders.push(building);
     }
     if (landmark) {
       const rock = RAPIER.ColliderDesc
@@ -375,7 +379,10 @@ export class Terrain {
   }
 
   private soften(chunk: Chunk): void {
-    for (const collider of chunk.colliders) this.world.removeCollider(collider, false);
+    for (const collider of chunk.colliders) {
+      this.buildings.delete(collider.handle); // the number is used again
+      this.world.removeCollider(collider, false);
+    }
     chunk.colliders.length = 0;
   }
 }

@@ -294,6 +294,8 @@ Tout le comportement du camion est dans l'objet `TUNING` de `src/vehicle.ts` (ma
   (148 m au lieu de 80 sur le saut du test), sans monter ni piquer. Effets : `src/flames.ts` (flammes), `src/speed-blur.ts` (flou des bords, vue extérieure
   seulement, réglable dans les paramètres), `BOOST` dans `src/camera.ts`, `BOOST_LEVEL` dans `src/audio/synth.ts`.
 - **Direction** : le braquage maximal est calculé pour demander toujours la même force en virage (`cornering`). Au-delà de 40 m/s, `fastAssist` ajoute de la force avec la vitesse, sinon un véhicule très rapide ne tournerait presque plus.
+- **Chocs** (`src/audio/impacts.ts`) : chaque matière a son son (caisse, arbre, buisson, bidon, jerrycan, pneu, roche, tôle), avec une
+  petite variation à chaque coup. `node tools/render-impacts.mjs sortie.f32` les fait entendre sans lancer le jeu.
 - **Tenue au sol** : à grande vitesse, une force plaque le véhicule au relief après une petite bosse (`hug*`), les vrais sauts sont plus
   lourds (`leapPull`, sauf pendant une figure) et la direction fait tourner en l'air au lieu de rouler sur le côté (`airTurn*`).
   Le podracer suit le relief de bien plus haut (`pod*`). `node tools/measure-bumps.mjs` mesure le temps passé en l'air.

@@ -1,5 +1,6 @@
 import { EngineSound } from './engine';
 import { DRIVES, IDLE_RPM, type Motor } from './drivetrain';
+import { Impact, type Material } from './impacts';
 import { clamp, Filter, lerp, Noise } from './math';
 
 // Against the wind and the blows.
@@ -32,7 +33,8 @@ export interface Telemetry {
   approach: number; // m/s toward the listener
 }
 
-export type HitKind = 'landing' | 'bottom' | 'metal' | 'crate' | 'soft';
+type Fall = 'landing' | 'bottom' | 'soft';
+export type HitKind = Fall | Material;
 export interface Hit {
   kind: HitKind;
   strength: number; // 0..1
@@ -48,11 +50,9 @@ const SILENT: Telemetry = {
 type Layer = 'weight' | 'rattle' | 'shower' | 'ignite' | 'flare';
 
 // Struck objects ring at a few frequencies: [Hz, share, seconds to fade].
-const MODES: Record<HitKind | Layer, [number, number, number][]> = {
+const MODES: Record<Fall | Layer, [number, number, number][]> = {
   landing: [[51, 0.95, 0.12], [94, 0.65, 0.075], [184, 0.4, 0.05], [410, 0.18, 0.03]],
   bottom: [[72, 0.72, 0.085], [155, 0.45, 0.065], [610, 0.17, 0.04], [1370, 0.14, 0.05], [2240, 0.08, 0.04]],
-  metal: [[64, 0.9, 0.12], [233, 0.35, 0.075], [517, 0.28, 0.09], [1130, 0.2, 0.068], [1870, 0.12, 0.055], [3150, 0.07, 0.04]],
-  crate: [[154, 0.8, 0.047], [318, 0.56, 0.038], [586, 0.48, 0.029], [1040, 0.42, 0.02], [2080, 0.33, 0.012]],
   soft: [[52, 0.94, 0.115], [104, 0.54, 0.065], [168, 0.25, 0.04]],
   weight: [[41, 1.1, 0.16], [67, 0.9, 0.13], [118, 0.75, 0.09], [196, 0.4, 0.06]], // the last two are for small speakers
   rattle: [[268, 0.3, 0.05], [731, 0.3, 0.035], [1490, 0.26, 0.028], [2630, 0.16, 0.02]],
@@ -60,11 +60,9 @@ const MODES: Record<HitKind | Layer, [number, number, number][]> = {
   ignite: [[46, 0.8, 0.16], [83, 0.5, 0.1]],
   flare: [[128, 0.5, 0.09], [262, 0.3, 0.14]], // the podracer's afterburners crack open
 };
-const THUMP: Record<HitKind | Layer, [number, number, number]> = { // noise: low-pass Hz, level, fade in s
+const THUMP: Record<Fall | Layer, [number, number, number]> = { // noise: low-pass Hz, level, fade in s
   landing: [1450, 0.85, 0.085],
   bottom: [1900, 0.56, 0.045],
-  metal: [3100, 0.75, 0.065],
-  crate: [4200, 0.94, 0.022],
   soft: [720, 0.72, 0.18],
   weight: [300, 1.1, 0.12],
   rattle: [3400, 0.3, 0.03],
@@ -91,6 +89,7 @@ export class VehicleSynth {
   private readonly engine: EngineSound;
   private readonly noise = new Noise(7331);
   private readonly voices: Voice[] = [];
+  private readonly impacts: Impact[] = [];
   private readonly engineFar: Filter[];
   private readonly roll: Filter[];
   private readonly hiss: Filter[];
@@ -143,13 +142,18 @@ export class VehicleSynth {
       this.land(kind, s, pan);
       return;
     }
-    this.strike(kind, s, pan, 0);
-    // The boards clatter against one another just after the box takes the blow.
-    if (kind === 'crate' && s > 0.32) this.strike(kind, s * 0.53, pan, 0.024 + 0.03 * this.noise.unit());
+    if (kind === 'bottom') {
+      this.strike(kind, s, pan, 0);
+      return;
+    }
+    if (this.impacts.length > 9) this.impacts.shift();
+    this.impacts.push(new Impact(this.rate, this.noise, kind, s, pan));
+    // Boards and sheet metal clatter once more just after the blow.
+    if ((kind === 'crate' || kind === 'metal') && s > 0.32) this.impacts.push(new Impact(this.rate, this.noise, kind, s * 0.4, pan * 0.5, 0.05 + 0.06 * this.noise.unit()));
   }
 
   /** The harder the fall, the longer and the richer: tires, then the weight, the sand falling back, the bodywork. */
-  private land(kind: HitKind, s: number, pan: number): void {
+  private land(kind: Fall, s: number, pan: number): void {
     this.strike(kind, Math.sqrt(s) * 0.9, pan, 0, 0.8 + 1.2 * s);
     this.strike('weight', s ** 0.7 * 1.1, pan, 0.035, 0.7 + 1.9 * s);
     const hard = clamp((s - 0.2) / 0.8, 0, 1);
@@ -161,8 +165,8 @@ export class VehicleSynth {
     this.strike('rattle', hard * 0.4, pan, 0.42 + 0.1 * this.noise.unit());
   }
 
-  private strike(kind: HitKind | Layer, s: number, pan: number, delay: number, stretch = 1): void {
-    const detune = 1 + (kind === 'crate' ? 0.18 : 0.08) * this.noise.next();
+  private strike(kind: Fall | Layer, s: number, pan: number, delay: number, stretch = 1): void {
+    const detune = 1 + 0.08 * this.noise.next();
     const [cutoff, level, fade] = THUMP[kind];
     // Harder blows are louder and brighter.
     this.voices.push({
@@ -174,7 +178,7 @@ export class VehicleSynth {
       filter: new Filter(this.rate, cutoff * (0.5 + 0.8 * s), 0.7),
       pan,
       age: -Math.round(delay * this.rate),
-      duration: this.rate * (kind === 'crate' ? 0.32 : 1.8),
+      duration: this.rate * 1.8,
       bend: kind === 'landing' || kind === 'soft' || kind === 'weight' ? 0.72 * s : 0,
     });
     if (this.voices.length > 14) this.voices.shift();
@@ -268,6 +272,11 @@ export class VehicleSynth {
         blows[0] += y * (1 - v.pan);
         blows[1] += y * (1 + v.pan);
       }
+      for (const hit of this.impacts) {
+        const y = hit.next();
+        blows[0] += y * (1 - hit.pan);
+        blows[1] += y * (1 + hit.pan);
+      }
       // Make room for a hard hit without turning down the whole scene.
       const impact = Math.min(1, Math.max(Math.abs(blows[0]), Math.abs(blows[1])) * 2);
       this.duck += (impact - this.duck) * (impact > this.duck ? 620 : 10) / rate;
@@ -312,6 +321,7 @@ export class VehicleSynth {
         out[c][i] = Math.tanh(mixed * 1.15) * 0.8;
       }
     }
+    for (let k = this.impacts.length - 1; k >= 0; k--) if (this.impacts[k].over) this.impacts.splice(k, 1);
     for (let v = this.voices.length - 1; v >= 0; v--) {
       if (this.voices[v].age > this.voices[v].duration) this.voices.splice(v, 1);
     }

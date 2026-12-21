@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
+import type { Material } from './audio/impacts';
 
 /** Loose things only move near the truck: further away the ground has no collisions. */
 const AWAKE_DISTANCE = 75;
@@ -23,10 +24,12 @@ export class Debris {
 
   constructor(private readonly scene: THREE.Scene, private readonly world: RAPIER.World) {}
 
-  add(mesh: THREE.Object3D, shape: RAPIER.ColliderDesc, at: THREE.Vector3, turn: THREE.Quaternion): Loose {
+  /** `material`: how it sounds when struck. */
+  add(mesh: THREE.Object3D, shape: RAPIER.ColliderDesc, at: THREE.Vector3, turn: THREE.Quaternion, material: Material): Loose {
     const body = this.world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setRotation(turn).setAngularDamping(0.5),
     );
+    body.userData = material;
     this.world.createCollider(
       shape.setFriction(0.8).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(2500), body,
     );

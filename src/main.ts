@@ -281,7 +281,7 @@ async function main(): Promise<void> {
   }, (pad) => document.body.classList.toggle('pad', pad));
   const input = controls.drive;
   const ears = new Ears(vehicle, world, terrain);
-  props.onKnock = (strength, at) => ears.hit('crate', strength, at);
+  props.onKnock = (material, strength, at) => ears.hit(material, strength, at);
   const audio = new GameAudio(player);
   const zombies = new Zombies(scene, world, terrain, audio, () => {
     for (const kit of garage.values()) kit.dirt.clearBlood();
