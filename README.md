@@ -78,9 +78,13 @@ gardent des ornières plus marquées.
   au loin. Les nappes d’eau des oasis recouvrent un fond boueux peu profond.
 - La mini-carte indique les routes, les pistes et les sites par des losanges. Le nom du lieu s’affiche
   à l’approche.
+- **Ville en ruine** : environ un district ordinaire sur cinq (tirage à part, les autres districts gardent
+  leur site). Jusqu’à quinze immeubles de 3 à 12 étages autour de deux rues en croix, dont les deux tiers
+  penchent de 2 à 13°, d’autant plus qu’ils sont hauts. Dernier étage éventré, piliers et fers à béton,
+  dalles tombées au pied. Les façades sont pleines : on bute contre, on n’entre pas (`ruin` dans `src/sites.ts`).
 - Pour tester, suivre la route au départ de `?seed=1` pour la station et le viaduc, `?seed=2` pour
-  le pont coupé ou `?seed=16` pour le tunnel. Les graines 17 et 18 donnent accès respectivement à
-  une oasis et à un parc éolien par la piste latérale.
+  le pont coupé ou `?seed=16` pour le tunnel. Les graines 17 et 27 donnent accès respectivement à
+  une oasis et à un parc éolien par la piste latérale, la graine 1 à une ville en ruine.
 - `node tools/test-maps.mjs` vérifie les raccords du relief, le profil des routes, la rareté des
   grands reliefs et les collisions des structures.
 

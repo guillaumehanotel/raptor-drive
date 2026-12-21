@@ -5,6 +5,7 @@ import { hasSiteModels, siteModel } from './site-models';
 import { linkSky, SKY } from './sky';
 
 const concrete = 0xb6a595, rust = 0x94472d, iron = 0x493d37, tar = 0x514f50, glass = 0x29414a;
+const plaster = 0xc9b79a, soot = 0x5b524b, hollow = 0x231e1b;
 const cream = 0xead8b2, red = 0xb94024, ochre = 0xe9a33a, blue = 0x437a80, green = 0x64684b;
 const cube = new THREE.BoxGeometry();
 const drum = new THREE.CylinderGeometry(0.5, 0.5, 1, 12);
@@ -115,9 +116,12 @@ export function buildSite(site: Site) {
   const rotors: THREE.Mesh[] = [];
   const main = new Batch(), trim = new Batch(), solid = new Batch();
   const matrix = new THREE.Matrix4(), angles = new THREE.Euler(), size = new THREE.Vector3();
+  // A leaning building is drawn upright in its own frame, then tilted around its base.
+  let frame: THREE.Matrix4 | null = null;
   const piece = (batch: Batch, shape: THREE.BufferGeometry, c: number, x: number, y: number, z: number,
     w: number, h: number, l: number, rx = 0, rz = 0, ry = 0, collides = false) => {
     matrix.makeRotationFromEuler(angles.set(rx, ry, rz, 'YXZ')).scale(size.set(w, h, l)).setPosition(x, y, z);
+    if (frame) matrix.premultiply(frame);
     batch.add(shape, matrix, c);
     if (collides) solid.add(shape, matrix);
   };
@@ -185,6 +189,52 @@ export function buildSite(site: Site) {
     block(cream, x, 17.7, z, 8.4, 0.5, 8.4);
     line(red, x, 20, z, 0.18, 5, 0.18);
   };
+  // Gutted concrete block of flats: floor slabs, empty windows, a top floor torn open and rebar sticking out.
+  const ruin = (x: number, z: number, w: number, l: number, floors: number, lean: number, toward: number, c: number) => {
+    const storey = 3.2, h = floors * storey;
+    // Sink the base so the raised edge of a leaning building stays in the ground.
+    const sink = Math.max(w, l) / 2 * Math.sin(lean) + 0.6;
+    frame = new THREE.Matrix4().makeRotationY(toward)
+      .multiply(new THREE.Matrix4().makeRotationZ(lean))
+      .multiply(new THREE.Matrix4().makeRotationY(roll() * 0.4 - toward))
+      .setPosition(x, -sink, z);
+    const intact = h - storey;
+    block(c, 0, intact / 2, 0, w, intact, l);
+    for (let f = 1; f < floors; f++) {
+      const y = f * storey;
+      line(f % 4 ? concrete : soot, 0, y - 0.1, 0, w + 0.4, 0.28, l + 0.4);
+      if (f === floors - 1) break;
+      for (const [across, span] of [[w, l], [l, w]] as const) {
+        const count = Math.max(2, Math.floor(span / 3.4));
+        for (let k = 0; k < count; k++) {
+          if (roll() < 0.08) continue; // bricked up
+          const t = (k + 0.5) / count * span - span / 2;
+          const burnt = roll() < 0.12;
+          for (const d of [-1, 1]) {
+            const dark = burnt ? soot : hollow;
+            if (across === w) line(dark, d * (w / 2 + 0.02), y + 1.55, t, 0.1, 1.5, 1.5);
+            else line(dark, t, y + 1.55, d * (l / 2 + 0.02), 1.5, 1.5, 0.1);
+          }
+        }
+      }
+    }
+    // The last floor: a broken slab over half the plan, bare pillars and rebar.
+    block(concrete, -w / 4, intact + 0.15, 0, w / 2, 0.3, l, 0, roll() * 0.12 - 0.06);
+    for (const px of [-1, 1]) for (const pz of [-1, 1]) {
+      if (roll() < 0.3) continue;
+      const rise = 0.8 + roll() * (storey - 0.6);
+      block(concrete, px * (w / 2 - 0.4), intact + rise / 2, pz * (l / 2 - 0.4), 0.7, rise, 0.7);
+      for (let r = 0; r < 3; r++) line(rust, px * (w / 2 - 0.4) + roll() * 0.5 - 0.25, intact + rise + 0.5,
+        pz * (l / 2 - 0.4) + roll() * 0.5 - 0.25, 0.05, 1 + roll(), 0.05, roll() * 0.6 - 0.3, roll() * 0.6 - 0.3);
+    }
+    frame = null;
+    // Fallen slabs, mostly on the side it leans to (local -X once turned by `toward`).
+    for (let k = 0, count = lean > 0.04 ? 5 : 2; k < count; k++) {
+      const a = toward + Math.PI + roll() * 1.4 - 0.7, r = w / 2 + 1 + roll() * 6;
+      block(roll() < 0.5 ? c : concrete, x + Math.cos(a) * r, 0.3, z - Math.sin(a) * r,
+        2 + roll() * 3, 0.5 + roll() * 0.7, 1.5 + roll() * 3, roll() * 0.6 - 0.3, roll() * 0.6 - 0.3, roll() * 3);
+    }
+  };
   const kind = site.kind;
   switch (kind) {
     case 'fuel':
@@ -239,6 +289,18 @@ export function buildSite(site: Site) {
         for (const side of [-1, 1]) block(green, d * 68, 1.4, side * 32, 1, 3, 48);
       }
       wreck(13, 14);
+      break;
+    case 'ruins':
+      // Two crossing streets stay clear. The lean grows with the height, so tall ones look on the verge of falling.
+      for (const x of [-58, -27, 27, 58]) for (const z of [-58, -27, 27, 58]) {
+        if (Math.hypot(x, z) > 86 || roll() < 0.12) continue;
+        const floors = 3 + Math.floor(roll() ** 0.8 * 10);
+        const lean = roll() < 0.35 ? 0 : (0.04 + roll() * 0.18) * Math.min(1, floors / 7);
+        const c = [concrete, plaster, cream, ochre, soot][Math.floor(roll() * 5)];
+        ruin(x + roll() * 4 - 2, z + roll() * 4 - 2, 11 + roll() * 6, 11 + roll() * 6, floors, lean, roll() * Math.PI * 2, c);
+      }
+      wreck(6, 33);
+      wreck(-5, -40);
       break;
     case 'solar':
     case 'wind':

@@ -7,7 +7,7 @@ const TILE = 128;
 export const CLIMATES = ['Sahara', 'Mojave', 'Outback', 'Atacama', 'Namib', 'Arizona'] as const;
 export const SITE_NAMES = {
   fuel: 'Station-service', motel: 'Motel', checkpoint: 'Poste de contrôle', rest: 'Aire de repos',
-  village: 'Village fantôme', mine: 'Carrière', refinery: 'Raffinerie', pump: 'Champ pétrolier',
+  village: 'Village fantôme', ruins: 'Ville en ruine', mine: 'Carrière', refinery: 'Raffinerie', pump: 'Champ pétrolier',
   solar: 'Centrale solaire', wind: 'Parc éolien', airfield: 'Aérodrome', boneyard: 'Cimetière d’avions',
   dam: 'Barrage à sec', base: 'Base militaire', observatory: 'Observatoire', port: 'Port échoué',
   oasis: 'Oasis', race: 'Anneau d’essai', jumps: 'Terrain de motocross', canal: 'Canal de décharge',
@@ -191,7 +191,9 @@ export class Atlas {
       site('power', x - bank * (width + 8 + roll(41) * 12), y, z + 870 - roll(42) * 135, 16, (roll(43) - 0.5) * 0.33);
     }
     const exceptional = roll(10) < 0.21;
-    const big = exceptional ? pick(rare, roll(3)) : pick(roll(4) < 0.42 ? favoured[this.climate] : local, roll(5));
+    // Ruined towns take over some ordinary districts: the other districts keep their usual site.
+    const big: Kind = exceptional ? pick(rare, roll(3)) : roll(64) < 0.2 ? 'ruins'
+      : pick(roll(4) < 0.42 ? favoured[this.climate] : local, roll(5));
     const radius = big === 'airfield' ? 350 : big === 'mine' || big === 'race' ? 140 : big === 'oasis' ? 62 : 95;
     const side = roll(6) < 0.5 ? -1 : 1;
     const shiftX = big === 'airfield' ? 0 : -side * Math.round(roll(17) * 155);
