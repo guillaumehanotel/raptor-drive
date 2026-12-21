@@ -16,7 +16,8 @@ export const OFF = -1;
 /** Where the tracks are: the dev server locally, the Pi once the game is online (VITE_RADIO_URL, see .env.production). */
 export const RADIO_URL: string = import.meta.env.VITE_RADIO_URL ?? `${import.meta.env.BASE_URL}radio/`;
 
-const source = (path: string) => `${RADIO_URL}source/${path.split('/').map(encodeURIComponent).join('/')}`;
+// The apostrophe is encoded too: Cloudflare caches both spellings apart, and holds a stale 404 for the raw one.
+const source = (path: string) => `${RADIO_URL}source/${path.split('/').map((part) => encodeURIComponent(part).replaceAll("'", '%27')).join('/')}`;
 
 /** Its logo sits next to its tracks. */
 export const logoOf = (station: Station): string => source(`${station.tracks[0].file.split('/')[0]}/cover.jpg`);
