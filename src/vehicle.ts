@@ -75,6 +75,19 @@ export const TUNING = {
   fastAssist: 0.25,           // m/s² more per m/s above the next speed: the same force would hardly turn a very fast vehicle
   fastAssistFrom: 40,         // m/s
 
+  // Fast over bumps the vehicle would hardly touch the ground: it is held close to it, and steers even in the air.
+  hugFrom: 25,                // m/s: free flight below...
+  hugFull: 60,                // m/s: held at full strength above
+  hugHeight: 5,               // m, let go above
+  hugPull: 35,                // m/s², toward the ground
+  hugClimb: 14,               // m/s away from the ground: a real jump, left alone until the landing
+  leapPull: 16,               // m/s² of extra weight in a fast jump, none during a figure
+  podHeight: 60,              // the podracer floats: it follows the relief, up and down, from much higher
+  podPull: 110,
+  podFall: 30,                // m/s, no faster toward the ground
+  airTurnFrom: 32,            // m/s: in the air the steering rolls the vehicle below...
+  airTurnFull: 48,            // m/s: and turns it above
+
   frictionSlip: 1.6,          // grip limit
   sideGrip: 0.16,             // share of the sideways speed cancelled per step: sand gives a little
   sideGripFirm: 0.32,         // same on rock, salt and gravel
@@ -111,6 +124,7 @@ export const TUNING = {
 };
 
 const BODY_FRICTION = 0.4;
+const NO_KEYS: DriveInput = { throttle: 0, reverse: 0, steer: 0, handbrake: false, boost: false };
 const MAX_FELT = 60; // m/s²
 const UP = new THREE.Vector3(0, 1, 0);
 const AXLE = new THREE.Vector3(1, 0, 0);
@@ -225,6 +239,10 @@ export class Vehicle {
   readonly driver?: Rider;
   private readonly fork?: THREE.Object3D;
   private bank = 0;
+  private skim = 0; // 0..1, off the ground but held close to it
+  private leap = false; // a real jump
+  private judged = false; // whether this flight is long enough for a figure
+  private auto = false; // a somersault from the throttle held since the ramp
   private braking = 0; // 0..1, for the airbrakes of the pod
   private readonly crank?: THREE.Object3D;
   /** The Batmobile's front mudguards wrap the tires: they steer with them. */
@@ -467,7 +485,7 @@ export class Vehicle {
     const grounded = [0, 1, 2, 3].some((i) => this.controller.wheelIsInContact(i));
     if (grounded) {
       if (this.airborne) {
-        this.slide = Math.max(this.slide, TUNING.landingSlide);
+        if (!this.skim) this.slide = Math.max(this.slide, TUNING.landingSlide);
         this.impact = Math.max(0, -this.speedOffGround());
         const [fl, fr, rl, rr] = this.wheelContacts.map(Number);
         const touching = fl + fr + rl + rr;
@@ -477,11 +495,15 @@ export class Vehicle {
       }
       this.flipped = 0;
       this.airTime = 0;
+      this.skim = 0;
+      this.leap = this.judged = this.auto = false;
       this.held = 0;
       this.armed.throttle = this.armed.reverse = this.armed.steer = false;
     } else {
+      this.hug(planar, false, dt);
       this.airTime += dt;
     }
+    if (grounded && this.pod) this.hug(planar, true, dt);
     if (this.struts) {
       const flying = this.airborne && this.airTime > FOLDING.after;
       this.fold = THREE.MathUtils.clamp(this.fold + (flying ? FOLDING.out : -FOLDING.back) * dt, 0, 1);
@@ -515,12 +537,14 @@ export class Vehicle {
     if (this.righting || this.tippedTime) this.flipped = 0; // a crash is not a figure
     if (this.righting) this.driftSide = 0;
     else if (this.airborne) {
-      if (free) this.tumble(input, turn, dt);
+      if (free) this.arm(input, turn);
+      if (this.skim) this.levelInAir(NO_KEYS, 0, dt, this.pod ? 5 : 2, 0.12);
+      else if (free) this.tumble(input, turn * (1 - this.airTurn(planar)), dt);
       else this.levelInAir(input, turn, dt);
     }
     else if (grounded && forward > 2 && this.slide > 0.01) this.holdSlide(turn, travelRate, dt);
     this.updateSteering(turn, planar, dt);
-    if (grounded && !this.drifting && !this.righting && forward > 2) this.assistCorner(planar, dt);
+    if ((grounded || this.airborne) && !this.drifting && !this.righting && forward > 2) this.assistCorner(planar, grounded ? 0 : this.airTurn(planar), dt);
     this.drive(driven, forward, planar, dt);
     if (this.boosting && (grounded || this.airborne)) this.boost(forward, grounded, dt);
     if (grounded) {
@@ -669,7 +693,7 @@ export class Vehicle {
   }
 
   /** In the air the truck lines up with the slope it is about to meet; the keys tilt it from there. */
-  private levelInAir(input: DriveInput, turn: number, dt: number): void {
+  private levelInAir(input: DriveInput, turn: number, dt: number, firm = 1, ahead = 0.35): void {
     const q = this.rotation();
     const pitch = input.reverse ? -TUNING.airNoseUp * input.reverse : TUNING.airNoseDown * input.throttle;
     const wanted = new THREE.Quaternion().setFromEuler(
@@ -677,22 +701,61 @@ export class Vehicle {
     );
     const t = this.chassis.translation();
     const v = this.chassis.linvel();
-    const slope = this.drivableNormal(t.x + v.x * 0.35, t.z + v.z * 0.35).lerp(UP, 0.25).normalize();
+    const slope = this.drivableNormal(t.x + v.x * ahead, t.z + v.z * ahead).lerp(UP, 0.25 / firm).normalize();
     wanted.premultiply(new THREE.Quaternion().setFromUnitVectors(UP, slope));
     const error = wanted.multiply(q.invert());
     if (error.w < 0) error.set(-error.x, -error.y, -error.z, -error.w);
     const w = this.chassis.angvel();
-    const pull = (e: number, rate: number) => rate + (TUNING.airStiffness * 2 * e - TUNING.airDamping * rate) * dt;
+    const pull = (e: number, rate: number) => rate + (TUNING.airStiffness * firm * firm * 2 * e - TUNING.airDamping * firm * rate) * dt;
     this.chassis.setAngvel({ x: pull(error.x, w.x), y: w.y * (1 - (1 + TUNING.airSpinStop * this.slide) * dt), z: pull(error.z, w.z) }, true);
+  }
+
+  /** Which keys start a figure. On the ramp they only drive: they count once pressed again, or held in a flight long enough. */
+  private arm(input: DriveInput, turn: number): void {
+    const { armed } = this;
+    if (input.throttle < 0.1) armed.throttle = true;
+    if (Math.abs(turn) < 0.1) armed.steer = true;
+    if (input.reverse < 0.1) armed.reverse = true;
+    if (!this.judged && this.airTime > FREE.holdDelay) {
+      this.judged = true;
+      const time = !this.pod && this.flightLeft() > FREE.wholeTurn;
+      // Under boost every dune is a long jump: the figure has to be asked for.
+      this.auto = time && !input.boost && !armed.throttle && input.throttle > 0 && !input.reverse;
+      if (this.auto) armed.throttle = true;
+      if (time && !input.boost) armed.steer = true;
+      armed.reverse = true;
+      // Held since the ramp: no slow start.
+      if (input.reverse || this.auto) this.held = FREE.spinUpTime;
+    }
+    // One turn is enough for a throttle that was never let go.
+    if (this.auto && input.throttle < 0.1) this.auto = false;
+    if (this.auto && this.flipped > 2 * Math.PI - 0.6) this.auto = armed.throttle = false;
+    const asked = (armed.throttle && input.throttle) || (armed.reverse && input.reverse);
+    if (this.skim && asked && this.height() > (this.pod ? 4 : 1.2)) {
+      this.leap = true;
+      this.skim = 0;
+    }
+  }
+
+  /** Time before the ground, s, if nothing changes. */
+  private flightLeft(): number {
+    const { x, y, z } = this.chassis.translation();
+    const v = this.chassis.linvel();
+    for (let t = 0.2; t < 6; t += 0.2) {
+      if (y + v.y * t - GRAVITY * t * t / 2 < this.terrain.height(x + v.x * t, z + v.z * t)) return t;
+    }
+    return 6;
+  }
+
+  /** Above the ground or the bridge below, m. */
+  private height(): number {
+    const { x, y, z } = this.chassis.translation();
+    return Math.max(0, y - (this.terrain.deck(x, z, y) ?? this.terrain.height(x, z)));
   }
 
   /** Free handling: the keys pressed in the air spin the truck for as long as they are held. */
   private tumble(input: DriveInput, turn: number, dt: number): void {
     const { armed } = this;
-    // On the ramp the throttle and the steering only drive: they have to be pressed again to start a figure.
-    armed.throttle ||= input.throttle < 0.1;
-    armed.steer ||= Math.abs(turn) < 0.1;
-    armed.reverse ||= input.reverse < 0.1 || this.airTime > FREE.holdDelay;
     const flip = (armed.throttle ? input.throttle : 0) - (armed.reverse ? input.reverse : 0);
     const sideways = armed.steer ? turn : 0;
 
@@ -764,11 +827,36 @@ export class Vehicle {
     return touching;
   }
 
+  /** Just off the ground at speed: back to it at once, along the slope ahead. */
+  private hug(planar: number, grounded: boolean, dt: number): void {
+    const { pod } = this;
+    const { x, z } = this.chassis.translation();
+    const v = this.chassis.linvel();
+    const n = this.drivableNormal(x, z).add(this.drivableNormal(x + v.x * 0.12, z + v.z * 0.12)).normalize();
+    const away = v.x * n.x + v.y * n.y + v.z * n.z;
+    if (!grounded && !this.airTime) this.leap = !pod && away > TUNING.hugClimb;
+    const height = this.height();
+    const reach = pod ? TUNING.podHeight : TUNING.hugHeight;
+    const hold = this.leap || this.tippedTime || this.righting ? 0
+      : THREE.MathUtils.smoothstep(planar, TUNING.hugFrom, TUNING.hugFull) * (1 - THREE.MathUtils.smoothstep(height, reach / 2, reach));
+    this.skim = grounded ? 0 : hold;
+    const most = (pod ? TUNING.podPull : TUNING.hugPull) * hold * dt;
+    const change = THREE.MathUtils.clamp(-Math.min(6 * height, TUNING.podFall) - away, -most, pod && height < 2 ? most : 0);
+    const weight = this.leap && !this.held ? TUNING.leapPull * THREE.MathUtils.smoothstep(planar, TUNING.airTurnFrom, TUNING.hugFull) * dt : 0;
+    this.chassis.setLinvel({ x: v.x + n.x * change, y: v.y + n.y * change - weight, z: v.z + n.z * change }, true);
+  }
+
+  /** In the air, how much the steering turns the path instead of rolling the vehicle. */
+  private airTurn(planar: number): number {
+    return this.pod ? 1 : Math.max(this.skim, THREE.MathUtils.smoothstep(planar, TUNING.airTurnFrom, TUNING.airTurnFull));
+  }
+
   /** Fast on sand the tires give up before the lock: turn the path and the nose together by what they miss. */
-  private assistCorner(planar: number, dt: number): void {
+  private assistCorner(planar: number, flying: number, dt: number): void {
     const share = this.steerShare * THREE.MathUtils.smoothstep(planar, TUNING.cornerAssistFrom, TUNING.cornerAssistFull);
     if (Math.abs(share) < 0.01) return;
-    const push = TUNING.cornerAssist + TUNING.fastAssist * Math.max(0, planar - TUNING.fastAssistFrom);
+    if (!this.wheelContacts.some(Boolean) && !flying) return;
+    const push = TUNING.cornerAssist + TUNING.fastAssist * Math.max(0, planar - TUNING.fastAssistFrom) + flying * TUNING.cornering; // the wheels no longer do their part
     const bend = (share * push * dt) / planar;
     const v = this.chassis.linvel();
     this.chassis.setLinvel(new THREE.Vector3(v.x, v.y, v.z).applyAxisAngle(UP, bend), true);

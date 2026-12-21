@@ -18,13 +18,20 @@ export interface PodMotion {
 const BANK = { gain: 0.024, max: 0.32, frequency: 1.5, damping: 0.62 }; // rad per m/s² of cornering, into the turn
 const NOSE = { yaw: 0.15, pitch: 0.007, lift: 0.1 }; // rad at full lock, rad per m/s², rad of boost
 const ENGINE = { frequency: 2.6, damping: 0.4, ground: 0.6, reach: 0.22, thrust: 0.012, kick: 2.6 }; // m, m per m/s², m/s back when the boost lights
-const SPREAD = { speed: 0.16, turn: 0.2, brake: 0.1, boost: 0.9, drift: 0.07, frequency: 1.1, damping: 0.35 }; // m outwards for each engine, m/s inwards when the boost lights
+const SPREAD = { speed: 0.3, turn: 0.4, brake: 0.12, boost: 1.6, drift: 0.34, frequency: 1.1, damping: 0.35 }; // m outwards for each engine, m/s inwards when the boost lights
 const CABIN = { sway: 0.062, reach: 0.95, pull: 0.016, sink: 0.012, bank: 0.75, frequency: 0.85, damping: 0.34 }; // m per m/s²
 const HOVER = { height: 0.045, cabin: 0.06, shake: 0.007 }; // m
 const FLAP = { brake: 0.95, turn: 0.55, trim: 0.3, frequency: 3.2, damping: 0.7 }; // rad
 const CENTER = new THREE.Vector3(0, 2.35, -2.95); // of the cabin
 const SIDES = ['001', ''] as const; // left, right: the model faces backwards
 const { clamp, lerp } = THREE.MathUtils;
+
+/** -1..1: never the same twice, sometimes calm, sometimes brisk. */
+function wander(time: number, seed: number): number {
+  const t = time + seed;
+  const mood = 0.55 + 0.45 * Math.sin(t * 0.37 + 1);
+  return (Math.sin(t * 0.83) + 0.7 * Math.sin(t * 1.71 + 2) + mood * Math.sin(t * 3.13 + 4)) / 2.2;
+}
 
 /** A value pulled to its target, going a little past it. */
 class Spring {
@@ -229,11 +236,11 @@ export class Pod {
     scene.matrix.multiplyMatrices(cabin, this.sceneRest);
     scene.matrixWorldNeedsUpdate = true;
 
-    for (const side of sides) {
+    sides.forEach((side, i) => {
       const { center, sign, offset, cable, hook } = side;
       const phase = sign * 1.7;
       const float = calm ? 0 : HOVER.height * (Math.sin(time * 2.7 + phase) + 0.5 * Math.sin(time * 4.3 + 2 * phase));
-      const apart = Math.max(-0.12, side.spread.at(alpha) + (calm ? 0 : SPREAD.drift * power * Math.sin(time * 1.3 + 0.8 * phase)));
+      const apart = Math.max(-0.12, side.spread.at(alpha) + (calm ? 0 : SPREAD.drift * Math.min(1, 2 * power) * wander(time, 40 * i)));
       this.place.set(
         sign * apart + shake * Math.sin(time * 83 + phase),
         center.x * Math.tan(bank) + side.rise.at(alpha) + float + shake * Math.sin(time * 97 + 3 * phase),
@@ -255,7 +262,7 @@ export class Pod {
       hook.matrix.copy(tied).invert().multiply(engine);
       cable.matrixWorldNeedsUpdate = hook.matrixWorldNeedsUpdate = true;
       for (const { bone, rest, hinge, spring } of side.flaps) bone.quaternion.copy(rest).multiply(this.aim.setFromAxisAngle(hinge, spring.at(alpha)));
-    }
+    });
     this.wheel.bone.quaternion.copy(this.wheel.rest).multiply(this.aim.setFromAxisAngle(this.wheel.axis, 3 * yaw));
     this.lightning.update(time, Math.min(1, 0.55 * power + 0.6 * boost), 0.05 * (power + boost), calm);
 

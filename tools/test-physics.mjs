@@ -164,6 +164,10 @@ try {
     jump('frontflip, throttle pressed 3.6 s in the air', HIGHER, 8, (t) => ({ throttle: t > 0.1 && t < 3.7 ? 1 : 0 }));
     jump('half backflip, reverse held 1.4 s', { ...HIGH, climb: 11 }, 8, (t) => ({ reverse: t > 0.1 && t < 1.5 ? 1 : 0 }));
     jump('barrel roll, left held 3 s', HIGHER, 8, (t) => ({ steer: t > 0.1 && t < 3.1 ? 1 : 0 }));
+    jump('frontflip, throttle held since the ramp', HIGHER, 8, () => ({ throttle: 1 }));
+    jump('short jump, throttle held since the ramp', { ...HIGH, climb: 11 }, 6, () => ({ throttle: 1 }));
+    jump('backflip, reverse held since the ramp', HIGHER, 8, (t) => ({ reverse: t < 3.7 ? 1 : 0 }));
+    jump('fast small bump, throttle held', { speed: 70, climb: 6 }, 3, () => ({ throttle: 1 }));
     return { ...report, boost, figures, megaBoostTime: TUNING.megaBoostTime };
   }, JSON.parse(process.env.FREE || '{}')); // FREE='{"centerOfMass":0.5}' tries other values
   const { megaBoostTime, ...tables } = report;

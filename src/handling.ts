@@ -20,7 +20,8 @@ export const FREE = {
   spinUpHeld: 2.6,          // rad/s², once it has been held for...
   spinUpTime: 1.1,          // ...s: that launches a whole turn
   spinDown: 1.2,            // 1/s, how fast the spin dies once the keys are released
-  holdDelay: 0.25,          // s in the air before a brake already pressed on the ramp counts
+  holdDelay: 0.25,          // s in the air before the keys already pressed on the ramp are looked at: the brake counts...
+  wholeTurn: 3.3,           // ...and the others only if the flight lasts that long, s, enough for a whole turn
 
   assistAngle: 75 * THREE.MathUtils.DEG2RAD, // keys released and closer than this to the slope below: the truck lines up by itself
   assistStiffness: 5,
