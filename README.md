@@ -10,7 +10,7 @@ npm run dev      # http://localhost:5173
 
 En ligne : https://guillaumehanotel.github.io/raptor-drive/. Chaque push sur `main` republie le jeu (`.github/workflows/pages.yml`).
 
-Sous **Jouer**, cliquez sur le nom du véhicule (⇄) pour parcourir les six véhicules dans cet ordre — Ford Ranger Raptor, Peugeot 308, Harley Iron 883, tuk-tuk, Ardis Verona 28″ et VW Van orange. Le jeu mémorise ce choix et garde la position et la mission en cours. Chaque véhicule est chargé une seule fois par session.
+Sous **Jouer**, cliquez sur le nom du véhicule (⇄) pour parcourir les sept véhicules dans cet ordre — Ford Ranger Raptor, Peugeot 308, Harley Iron 883, tuk-tuk, Ardis Verona 28″, VW Van orange et Teemto Podracer. Le jeu mémorise ce choix et garde la position et la mission en cours. Chaque véhicule est chargé une seule fois par session.
 
 Commandes : Z/↑ accélérer · S/↓ freiner puis reculer · Q/D ou ←/→ tourner · Espace frein à main · Maj ou Alt gauche boost (X à la manette) · R remettre sur ses roues · Échap menu.
 
@@ -20,11 +20,11 @@ Caméra (comme dans Blender) : clic molette orbiter · Maj + clic molette dépla
 
 **Paramètres → Zombies et sang** active ou masque les zombies et les effets associés. Le choix est mémorisé et activé par défaut. Les groupes de 3 à 7 errent près des routes et des installations. À moins de 35 m, ils se rapprochent du véhicule sans infliger de dégâts. Les missions restent inchangées.
 
-Sous 10 km/h, un contact repousse le zombie. Au-delà, la vitesse et la direction du choc déterminent la projection. Le sang marque le sol et les véhicules. Les pneus laissent des empreintes en traversant une flaque. **R** nettoie le véhicule actif. Changer de véhicule conserve les taches de chacun. Changer de désert ou désactiver l’option efface tout.
+Sous 10 km/h, un contact repousse le zombie. Au-delà, le membre touché, le profil du véhicule et la vitesse déterminent la projection. Dix capsules articulées réagissent à la carrosserie et aux roues. Les coudes et genoux ont des butées, le cou, les épaules et les hanches des limites souples. Les jets de sang varient à chaque choc. Les retombées produisent de nouvelles éclaboussures et les membres qui glissent laissent des traînées. Les pneus laissent des empreintes en traversant une flaque. **R** nettoie le véhicule actif. Changer de véhicule conserve les taches de chacun. Changer de désert ou désactiver l’option efface tout.
 
 - Le [Zombie Hazmat de LxNazarov](https://sketchfab.com/3d-models/zombie-hazmat-49b3b4307f6a4d2386fdb02354158d04) est sous [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `node tools/build-zombie.mjs` produit le GLB du jeu depuis la source de `assets/sketchfab/`, avec marche sur place, textures réduites et maillage simplifié au loin.
-- Le jeu limite la population à 30 marcheurs et 8 corps articulés. Un corps reste au maximum 20 secondes et les traces au sol 90 secondes. Les lots de particules et de taches recyclent les plus anciennes en cas de saturation.
-- Avec le serveur de développement démarré, `node tools/check-zombies.mjs` vérifie les six véhicules, les projections, les surfaces superposées, les traces et le nettoyage. Pour mesurer une scène de 30 marcheurs et 4 corps dans Chromium sans ombres, utiliser `node tools/check-zombies.mjs --perf`. Pour comparer les performances, ajouter `&zombies` aux scénarios `?bench=drive` qui les désactivent par défaut.
+- Le jeu limite la population à 60 marcheurs et 12 corps articulés. Au-delà de 26 m de la caméra, les marcheurs hors de portée du véhicule partagent deux appels de rendu. Les corps immobiles et éloignés passent en veille et se réveillent à moins de 12 m du véhicule. Un corps reste au maximum 20 secondes et les traces au sol 90 secondes. Les lots de particules et de taches recyclent les plus anciennes en cas de saturation.
+- Avec le serveur de développement démarré, `node tools/check-zombies.mjs` vérifie les sept véhicules, les projections, les surfaces superposées, les traces et le nettoyage. Pour comparer le coût CPU et les appels de rendu avec 30 ou 60 marcheurs et jusqu’à 12 corps, utiliser `node tools/check-zombies.mjs --profile`. Pour mesurer une scène de 30 marcheurs et 4 corps dans Chromium sans ombres, utiliser `node tools/check-zombies.mjs --perf`. Pour comparer les performances, ajouter `&zombies` aux scénarios `?bench=drive` qui les désactivent par défaut.
 
 ## Désert
 
@@ -220,6 +220,7 @@ npm run build:radio && rsync -a --delete dist-radio/ rasp:Workspaces/raspberry/s
 
 - Le [tuk-tuk](https://sketchfab.com/3d-models/hw-xyz-school-detailed-draft-of-tuk-tuk-916b76665fb9458cac7473bd446cdd98) d’iraida a une roue directrice centrale et deux roues arrière indépendantes.
 - L’[Ardis Verona](https://sketchfab.com/3d-models/bike-ardis-verona-28-99d6dce2e49e4ba185ac108ab044524d) d’oksana_grym a une fourche et un pédalier animés. Le cycliste accompagne le mouvement des pédales et du guidon.
+- Le [Teemto Pagalies’ Podracer](https://sketchfab.com/3d-models/teemto-pagalies-podracer-4eff45899ada40bb920c5c744663db90) de Rafael Fernández Calvo (CC BY 4.0) conserve son animation. Quatre rayons de suspension simulent la lévitation et deux synthétiseurs désaccordés sonorisent les turbines.
 - Le [VW Van](https://sketchfab.com/3d-models/vw-van-718f8f0185bb4ce1b34242796b19418c) de jesseroberts a une carrosserie orange et blanche, des vitres transparentes et des roues séparées.
 
 Les trois modèles ont été redimensionnés et réorientés. La poussée et la vitesse maximale hors boost sont réglées par véhicule. La masse de simulation reste commune.

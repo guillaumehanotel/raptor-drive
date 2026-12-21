@@ -23,6 +23,7 @@ import { RADIO_URL, RadioPlayer, type Station } from './radio/player';
 import { RadioWheel } from './radio/wheel';
 import { GroundMaterials, dustColor, shadeTruck } from './ground';
 import { Regions } from './regions';
+import { Pod } from './pod';
 import { Flames } from './flames';
 import { SpeedBlur } from './speed-blur';
 import { Spray } from './spray';
@@ -143,14 +144,17 @@ async function main(): Promise<void> {
   async function prepareCar(car: Car) {
     const peugeot = car === 'peugeot';
     const gltf = await loader.loadAsync(`${import.meta.env.BASE_URL}models/${car}.glb`);
-    bakeDirtMap(gltf.scene);
+    const pod = car === 'teemto' ? new Pod(gltf) : null;
+    const model = pod?.model ?? gltf.scene;
+    bakeDirtMap(model);
     const dirt = new Dirt();
-    const vehicle = new Vehicle(gltf.scene, world, terrain, car);
+    const vehicle = new Vehicle(model, world, terrain, car, pod);
     try {
       shadeTruck(vehicle.body, sunlight, dirt);
-      const flames = car === 'verona' ? null : new Flames(vehicle.shell, car);
+      pod?.ignite();
+      const flames = pod || car === 'verona' ? null : new Flames(vehicle.shell, car);
       if (vehicle.rider) vehicle.shell.add(vehicle.rider);
-      const mirrors = car === 'verona' || car === 'tuktuk' ? null : new Mirrors(vehicle.shell.getObjectByName('fork') ?? vehicle.shell, peugeot);
+      const mirrors = pod || car === 'verona' || car === 'tuktuk' ? null : new Mirrors(vehicle.shell.getObjectByName('fork') ?? vehicle.shell, peugeot);
       const cabin = car !== 'ranger' ? null : new Cabin(vehicle.body, player);
       const kit = { vehicle, dirt, flames, mirrors, cabin };
       garage.set(car, kit);
@@ -173,17 +177,19 @@ async function main(): Promise<void> {
   function showCar() {
     const peugeot = car === 'peugeot';
     follow.bike = !!vehicle.rider;
-    if (car === 'verona') follow.eye.set(0, 1.63, -0.22);
+    follow.pod = !!vehicle.pod;
+    if (follow.pod) follow.eye.set(0, 2.91, -2.72);
+    else if (car === 'verona') follow.eye.set(0, 1.63, -0.22);
     else if (car === 'vw') follow.eye.set(0.39, 1.49, 1.42);
     else if (car === 'tuktuk') follow.eye.set(0, 1.35, 0.36);
     else if (follow.bike) follow.eye.set(0, 1.435, -0.24);
     else if (peugeot) follow.eye.set(0.36, 1.17, 0.06);
     else follow.eye.copy(fordEye);
-    const names = { ranger: 'Ford Ranger Raptor', peugeot: 'Peugeot 308', harley: 'Harley Iron 883', tuktuk: 'Tuk-tuk', verona: 'Ardis Verona 28″', vw: 'VW Van' };
+    const names = { ranger: 'Ford Ranger Raptor', peugeot: 'Peugeot 308', harley: 'Harley Iron 883', tuktuk: 'Tuk-tuk', verona: 'Ardis Verona 28″', vw: 'VW Van', teemto: 'Teemto Podracer' };
     label.textContent = names[car];
     switchCar.setAttribute('aria-label', label.textContent + ' — changer de véhicule');
     document.getElementById('truck-name')!.textContent = car === 'ranger' ? 'Ranger Raptor' : label.textContent;
-    const authors = { harley: 'e-restrepo1114', peugeot: 'sohyalebret', tuktuk: 'iraida', verona: 'oksana_grym', vw: 'jesseroberts' };
+    const authors = { harley: 'e-restrepo1114', peugeot: 'sohyalebret', tuktuk: 'iraida', verona: 'oksana_grym', vw: 'jesseroberts', teemto: 'Rafael Fernández Calvo' };
     credit.textContent = car === 'ranger' ? fordCredit : names[car] + ' · modèle adapté de ' + authors[car] + ' (Sketchfab), CC BY 4.0';
   }
   showCar();
@@ -264,9 +270,10 @@ async function main(): Promise<void> {
     if (!vehicle.airborne) dirt.gather(amount, vehicle.speed, 1 - Math.max(surface.asphalt, surface.rock, 0.6 * surface.salt), dust, FIXED_DT);
     dust.multiplyScalar(0.35 + 0.65 * sunlight.value).multiply(daylight.tint);
     const toLeft = new THREE.Vector3(1, 0, 0).applyQuaternion(vehicle.body.quaternion);
+    const leaveTracks = !vehicle.pod && (surface.asphalt < 0.7 || input.handbrake || vehicle.sideways > 0.2);
     for (let i = 0; i < 4; i++) {
       const contact = vehicle.contact(i);
-      if (render.tracks) tracks.mark(i, surface.asphalt < 0.7 || input.handbrake || vehicle.sideways > 0.2 ? contact : null);
+      if (render.tracks) tracks.mark(i, leaveTracks ? contact : null);
       if (!contact) continue;
       const at = new THREE.Vector3(contact.x, contact.y, contact.z);
       // The front wheels throw it outward: the flares keep it off the doors.
@@ -294,6 +301,7 @@ async function main(): Promise<void> {
   };
 
   const step = () => {
+    vehicle.pod?.update(FIXED_DT, vehicle.speed, vehicle.boostLevel);
     vehicle.update(input, FIXED_DT);
     if (zombies.enabled) zombies.before(vehicle);
     world.step(ears.events);

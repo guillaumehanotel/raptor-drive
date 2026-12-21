@@ -112,15 +112,16 @@ export class Dirt {
         diffuseColor.rgb = mix(diffuseColor.rgb, dirtTone, dirt);
         diffuseColor.a = mix(diffuseColor.a, 1.0, dirt * 0.8);
         if (uStainCount > 0) {
-          float coverage = 0.0;
+          float coverage = 0.0, seed = 0.0;
           for (int i = 0; i < 6; i++) {
             if (i >= uStainCount) break;
             vec3 delta = vTruckPlace.xyz - uStains[i].xyz;
             if (onWheel) { delta.z += vTruckPlace.w; delta.y += 0.33; }
-            coverage = max(coverage, 1.0 - length(delta) / uStains[i].w);
+            float amount = 1.0 - length(delta) / uStains[i].w;
+            if (amount > coverage) { coverage = amount; seed = uStains[i].w * 57.0; }
           }
           if (coverage > 0.0) {
-            vec3 cell = vTruckPlace.xyz * vec3(26.0, 13.0, 25.0);
+            vec3 cell = seed + vTruckPlace.xyz * vec3(26.0, 13.0, 25.0);
             float flecks = dirtNoise(cell) * 0.65 + dirtNoise(cell * 2.9) * 0.35;
             float stain = smoothstep(0.73, 0.79, flecks + coverage * 0.65);
             stain *= smoothstep(0.0, 0.18, coverage) * mix(0.94, 0.48, uGlass);

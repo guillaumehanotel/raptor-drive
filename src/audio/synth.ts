@@ -297,7 +297,8 @@ export class VehicleSynth {
         const burn = (this.jet[c].low * 0.8 + this.jet[c].band * 0.35) * now.boost * BOOST_LEVEL * lerp(1, 0.7, now.front);
         const air = this.wind[c].low * (0.024 + 0.26 * pace * pace * (1 + 2.5 * this.gust));
         this.engineFar[c].run(this.engine.sample(c, i, now.front) * engineGain);
-        const truck = this.engineFar[c].low * (1 - 0.48 * this.duck) + GROUND_LEVEL * (ground + hum) + chain + damping + cranking + braking + rubbing + burn + blows[c];
+        const road = t.motor === 'teemto' ? 0 : GROUND_LEVEL * (ground + hum) + chain + damping + braking;
+        const truck = this.engineFar[c].low * (1 - 0.48 * this.duck) + road + cranking + rubbing + burn + blows[c];
         const mixed = this.rumbleCut[c].run(truck * closeness + air * lerp(0.6, 1, closeness));
         // Loud moments are squeezed, as an ear would: never a hard clip.
         out[c][i] = Math.tanh(mixed * 1.15) * 0.8;

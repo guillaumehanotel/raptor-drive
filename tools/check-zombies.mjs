@@ -22,6 +22,7 @@ try {
     window.tick = (n = 1) => {
       for (let i=0; i<n; i++) {
         const car = g.vehicle;
+        car.pod?.update(1/60,car.speed,car.boostLevel);
         car.update(g.input,1/60);
         z.before(car);
         g.world.step(g.ears.events);
@@ -48,15 +49,24 @@ try {
     return z.walkers.length;
   });
   console.log('Population', crowd);
-  assert.ok(crowd >= 3 && crowd <= 30);
-  for (const name of ['ranger','peugeot','harley','tuktuk','verona','vw']) {
+  assert.ok(crowd >= 3 && crowd <= 60);
+  for (const name of ['ranger','peugeot','harley','tuktuk','verona','vw','teemto']) {
     await page.waitForFunction(n => window.__game.vehicle.car === n, name);
     const result = await page.evaluate(() => {
       const g = window.__game, z = g.zombies, car = g.vehicle;
       window.reset();
       const p = car.body.position.clone();
       const depth = car.collider.halfExtents().z;
-      const w = z.spawn(p.clone().setZ(depth + 0.4));
+      if (car.pod) {
+        const axis = p.clone().set(0,1.35,1.5);
+        if (z.rig.parts.some(part => part.shape.containsPoint(part.position,part.rotation,axis)))
+          throw Error('Blocked space between turbines');
+        z.blood.land(p);
+        window.tick(2);
+        if (z.blood.tires.some(t => t.left)) throw Error('Pod left tire marks');
+        z.blood.clear();
+      }
+      const w = z.spawn(p.clone().setX(car.pod ? 0.92 : 0).setZ(depth + 0.4));
       car.chassis.setLinvel({x:0,y:0,z:38},true);
       window.tick(2);
       const hit = z.fallen.length;
@@ -70,11 +80,15 @@ try {
       const pelvis = z.fallen[0]?.doll.position();
       const separation = pelvis && headAt.distanceTo(pelvis);
       const rise = pelvis && pelvis.y - start.y;
+      const travel = pelvis && pelvis.z - start.z;
+      const struck = z.fallen[0]?.doll.struck;
+      const wheels = z.rig.parts.filter(p => p.wheel !== undefined && p.body).length;
       z.clear();
-      return {hit, paint, spray, joints, separation, rise, removed:g.world.impulseJoints.len()};
+      return {hit, paint, spray, joints, separation, rise, travel, struck, wheels, removed:g.world.impulseJoints.len()};
     });
     console.log(name, result);
-    assert.ok(result.hit === 1 && result.paint && result.spray && result.joints === 9 && result.removed === 0 && result.separation < 1.4 && result.rise > 0);
+    assert.ok(result.hit === 1 && result.paint && result.spray && result.joints === 9 && result.removed === 0 && result.separation < 1.4 && result.struck && result.travel > 1);
+    assert.equal(result.wheels, ({harley:2,verona:2,tuktuk:3,teemto:0})[name] ?? 4);
     await page.evaluate(() => {
       const g = window.__game;
       g.menu.started = false;
@@ -115,22 +129,50 @@ try {
     cases.bump = strike(0,half.z,0,1) === 0 && z.walkers[0].cooldown > 0;
     cases.boost = strike(0,half.z+0.45,0,75) === 1;
     window.reset();
+    let splashes = 0, slides = 0;
+    const blood = z.blood;
+    const { land, slide } = blood;
+    blood.land = (...args) => { splashes++; land.apply(blood,args); };
+    blood.slide = (...args) => { slides++; slide.apply(blood,args); };
     z.spawn(position(0.7, half.z+0.2));
     car.chassis.setLinvel({x:0,y:0,z:13},true);
     window.tick(150);
-    cases.landed = z.fallen[0]?.doll.landed;
+    cases.landed = z.fallen[0]?.doll.landed && splashes > 0;
+    cases.slides = slides > 0;
+    Object.assign(blood,{ land, slide });
     cases.tracks = z.blood.prints.batch.mesh.count > 0;
     cases.stains = z.blood.pools.batch.mesh.count > 0;
+    // Let the body settle beyond the active rig, then drive back into range.
+    const doll = z.fallen[0].doll;
+    car.chassis.setLinvel({x:0,y:0,z:0},true);
+    car.chassis.setTranslation(position(0,-24),true);
+    window.tick(360);
+    cases.asleep = doll.frozen && doll.segments.every(s=>s.body.isSleeping());
+    const rest = doll.position();
+    car.chassis.setTranslation(position(rest.x,rest.z-8),true);
+    window.tick();
+    cases.awake = !doll.frozen && z.rig.parts.every(p=>p.body);
+    cases.dropsGone = !blood.live && !blood.spray.mesh.count;
+    const version = blood.pools.batch.mesh.instanceMatrix.version;
+    blood.draw(0.1);
+    cases.staticMarks = version === blood.pools.batch.mesh.instanceMatrix.version;
     z.fallen[0].doll.age = 20;
     window.tick();
     cases.expired = z.fallen.length === 0 && !g.world.impulseJoints.len();
     z.blood.draw(91);
     cases.dry = z.blood.pools.batch.mesh.count === 0 && z.blood.prints.batch.mesh.count === 0;
     window.reset();
-    for(let i=0;i<10;i++) z.spawn(position(0,half.z+0.2));
+    const distant = z.spawn(position(0,45));
+    z.draw(g.camera,1/60);
+    cases.batched = !distant.root.parent && z.crowd.batches.every(b=>b.count === 1);
+    distant.at.copy(position(0,5));
+    z.draw(g.camera,1/60);
+    cases.close = distant.root.parent === z.group && z.crowd.batches.every(b=>!b.count);
+    window.reset();
+    for(let i=0;i<14;i++) z.spawn(position(0,half.z+0.2));
     car.chassis.setLinvel({x:0,y:0,z:28},true);
     window.tick(2);
-    cases.limit = z.fallen.length === 8 && g.world.impulseJoints.len() === 72;
+    cases.limit = z.fallen.length === 12 && g.world.impulseJoints.len() === 108;
     document.querySelector('input[name="zombies"][value="off"]').click();
     cases.off = !z.enabled && !g.dirt.count.value && !z.group.visible && !z.fallen.length && !g.world.impulseJoints.len() &&
       !z.blood.spray.mesh.count && !z.blood.pools.batch.mesh.count && localStorage.getItem('raptor-drive:zombies') === 'off';
@@ -141,6 +183,60 @@ try {
   });
   console.log(checks);
   assert.ok(Object.values(checks).every(Boolean));
+  if (process.argv.includes('--profile')) {
+    const results = await page.evaluate(() => {
+      const g = window.__game, z = g.zombies, car = g.vehicle, camera = g.camera, renderer = g.renderer;
+      const pos = (x,d) => car.body.position.clone().set(x,g.terrain.height(x,d),d);
+      const scenes = [[0,0],[30,0],[30,8],[60,12]];
+      const samples = scenes.map(() => []);
+      const calls = [];
+      const frames = 120;
+      // Warm up, then interleave three runs. Exclude GPU waits and initial spawn costs.
+      for (let pass=0; pass<4; pass++) {
+        for (const [index,[walkers,bodies]] of scenes.entries()) {
+          window.reset();
+          const h = car.body.position.y;
+          camera.position.set(0,h+3,-8);
+          camera.lookAt(0,h+1,3);
+          camera.fov = 60;
+          camera.updateProjectionMatrix();
+          for (let i=0;i<bodies;i++) z.spawn(pos((i%4-1.5)*0.49,2.77+Math.floor(i/4)*0.5));
+          if (bodies) car.chassis.setLinvel({x:0,y:0,z:30},true);
+          window.tick(4);
+          car.chassis.setLinvel({x:0,y:0,z:0},true);
+          for (let i=0;i<walkers;i++) z.spawn(pos((Math.floor(i/6)-2)*3,22+i%6*12));
+          const start = performance.now();
+          for (let i=0;i<frames;i++) {
+            car.update(g.input,1/60);
+            if (walkers) z.before(car);
+            g.world.step(g.ears.events);
+            car.capture();
+            car.sync(1);
+            if (walkers) {
+              z.step(car,g.dirt,1/60);
+              z.draw(camera,1/60);
+            }
+          }
+          if (pass) samples[index].push((performance.now()-start)/frames);
+          if (z.walkers.length!==walkers || z.fallen.length!==bodies) throw Error('Profile population changed');
+          if (pass===3) {
+            const render = active => {
+              z.group.visible = active;
+              renderer.info.reset();
+              renderer.render(g.scene,camera);
+              return renderer.info.render.calls;
+            };
+            const base = render(false);
+            calls[index] = render(true)-base;
+          }
+        }
+      }
+      const median = samples.map(s => s.sort((a,b)=>a-b)[1]);
+      return scenes.map(([walkers,bodies],i)=>({ walkers,bodies,
+        extraCpuMs: +(median[i]-median[0]).toFixed(3), extraDrawCalls: calls[i] }));
+    });
+    console.table(results);
+  }
   if (process.argv.includes('--perf')) {
     const result = await page.evaluate(() => {
       const g=window.__game, z=g.zombies, r=g.renderer, camera=g.camera;

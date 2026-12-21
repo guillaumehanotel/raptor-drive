@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
+import type { Pod } from './pod';
 import type { DriveInput } from './input';
 import { Rider } from './rider';
 import { Lights } from './lights';
@@ -11,7 +12,7 @@ import type { TireMark } from './tracks';
 
 // Model space (three.js, from the Blender export): front = +Z, left = +X, up = +Y,
 // origin on the ground under the middle of the truck.
-export const CARS = ['ranger', 'peugeot', 'harley', 'tuktuk', 'verona', 'vw'] as const;
+export const CARS = ['ranger', 'peugeot', 'harley', 'tuktuk', 'verona', 'vw', 'teemto'] as const;
 export type Car = typeof CARS[number];
 export const WHEEL_NAMES = ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'] as const;
 const FRONT = [true, true, false, false];
@@ -181,7 +182,7 @@ export class Vehicle {
   private readonly fork?: THREE.Object3D;
   private bank = 0;
   private readonly crank?: THREE.Object3D;
-  private single(i: number): boolean {
+  single(i: number): boolean {
     return !!this.rider || (this.car === 'tuktuk' && i < 2);
   }
   private readonly handwheel: THREE.Object3D;
@@ -195,7 +196,7 @@ export class Vehicle {
   private readonly wheels: THREE.Object3D[] = [];
   readonly lights: Lights;
   private readonly wheelBaseQuat: THREE.Quaternion[] = [];
-  private readonly connections: { x: number; y: number; z: number }[] = [];
+  readonly connections: { x: number; y: number; z: number }[] = [];
   private readonly wheelbase: number;
   private readonly steerQuat = new THREE.Quaternion();
   private readonly spinQuat = new THREE.Quaternion();
@@ -235,7 +236,7 @@ export class Vehicle {
   /** Direction the truck points to, as drawn. */
   drawnHeading = 0;
 
-  constructor(model: THREE.Object3D, private readonly world: RAPIER.World, private readonly terrain: Terrain, readonly car: Car) {
+  constructor(model: THREE.Object3D, private readonly world: RAPIER.World, private readonly terrain: Terrain, readonly car: Car, readonly pod: Pod | null = null) {
     const peugeot = car === 'peugeot';
     const bike = car === 'harley' || car === 'verona';
     const taxi = car === 'tuktuk';
@@ -247,7 +248,10 @@ export class Vehicle {
     // Pull the wheels out of the model: the rest becomes the body that follows the chassis.
     const hubs: THREE.Vector3[] = [];
     let radius = 0.47;
-    for (const name of WHEEL_NAMES) {
+
+    // Four suspension rays support the hovercraft without visible wheels.
+    if (pod) for (const z of [2.15, -2.15]) for (const x of [1, -1]) hubs.push(new THREE.Vector3(x, radius, z));
+    for (const name of pod ? [] : WHEEL_NAMES) {
       // Two suspension rays per tyre keep the bike balanced at walking speed.
       if (this.single(hubs.length) && name.endsWith('R')) {
         const hub = hubs[hubs.length - 1].clone();
@@ -295,14 +299,14 @@ export class Vehicle {
         .setLinearDamping(0.05)
         .setAngularDamping(0.4),
     );
-    const halfX = taxi ? 0.68 : van ? 0.81 : bike ? 0.235 : peugeot ? 0.93 : BODY_WIDTH / 2;
+    const halfX = pod ? 1.5 : taxi ? 0.68 : van ? 0.81 : bike ? 0.235 : peugeot ? 0.93 : BODY_WIDTH / 2;
     const halfZ = car === 'verona' ? 0.84 : bike ? 0.96 : size.z / 2 - 0.1;
-    const bottom = taxi || van ? 0.23 : bike ? 0.16 : peugeot ? 0.2 : radius + 0.1;
-    const top = taxi ? 1.91 : van ? 1.88 : bike ? 1.22 : (peugeot ? 1.46 : ROOF) - 0.05;
+    const bottom = pod ? 0.65 : taxi || van ? 0.23 : bike ? 0.16 : peugeot ? 0.2 : radius + 0.1;
+    const top = pod ? 2.5 : taxi ? 1.91 : van ? 1.88 : bike ? 1.22 : (peugeot ? 1.46 : ROOF) - 0.05;
     const halfY = (top - bottom) / 2;
     // Box inertia, but the center of mass sits at axle height (collider-local), so the
     // truck does not roll over on every turn.
-    const m = TUNING.mass;
+    const m = pod ? 1500 : TUNING.mass;
     const [w, h, l] = [2 * halfX, 2 * halfY, 2 * halfZ];
     const inertia = { x: (m / 12) * (h * h + l * l), y: (m / 12) * (w * w + l * l), z: (m / 12) * (w * w + h * h) };
     this.radius = radius;
@@ -501,7 +505,7 @@ export class Vehicle {
       const { heading } = this.motion();
       along = pace > 4 ? new THREE.Vector3(v.x, 0, v.z).divideScalar(pace) : new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading));
     }
-    const fade = Math.max(0, 1 - (Math.max(pace, 0) / (mega ? TUNING.megaBoostSpeed : TUNING.boostSpeed)) ** 4);
+    const fade = Math.max(0, 1 - (Math.max(pace, 0) / (this.car === 'teemto' ? (mega ? 230 : 198) : mega ? TUNING.megaBoostSpeed : TUNING.boostSpeed)) ** 4);
     const kick = TUNING.boostKick * (1 - this.boostTime / TUNING.boostKickTime);
     along.multiplyScalar(((mega ? TUNING.megaBoostPush : TUNING.boostPush) + kick) * hold * fade * dt);
     this.chassis.setLinvel({ x: v.x + along.x, y: v.y + along.y, z: v.z + along.z }, true);
@@ -706,7 +710,7 @@ export class Vehicle {
 
   private drive(input: DriveInput, forward: number, planar: number, dt: number): void {
     // One pedal per direction: "forward" brakes while rolling backward, "reverse" brakes while rolling forward.
-    const maxSpeed = this.car === 'verona' ? 15 : this.car === 'tuktuk' ? 28 : this.car === 'vw' ? 43 : TUNING.topSpeed;
+    const maxSpeed = this.car === 'teemto' ? 185 : this.car === 'verona' ? 15 : this.car === 'tuktuk' ? 28 : this.car === 'vw' ? 43 : TUNING.topSpeed;
     const speedRatio = Math.min(Math.abs(forward) / maxSpeed, 1);
     let engine = 0;
     let brake = 0;
@@ -720,7 +724,7 @@ export class Vehicle {
       brake = planar < 1.5 ? TUNING.parkingBrake : TUNING.idleBrake;
     }
 
-    engine *= this.car === 'verona' ? 0.32 : this.car === 'tuktuk' ? 0.55 : this.car === 'vw' ? 0.72 : 1;
+    engine *= this.car === 'teemto' ? 1.8 : this.car === 'verona' ? 0.32 : this.car === 'tuktuk' ? 0.55 : this.car === 'vw' ? 0.72 : 1;
     const pedal = Math.max(input.throttle, input.reverse);
     this.lights.brake.lit = input.handbrake || (pedal > 0.05 && brake > 0);
     if (engine) this.lights.reverse.lit = engine < 0;
@@ -850,6 +854,7 @@ export class Vehicle {
       else this.steadyHeading = this.viewHeading;
     }
 
+    if (this.car === 'teemto') return;
     for (let i = 0; i < 4; i++) {
       const single = this.single(i);
       if (single && i % 2) continue;

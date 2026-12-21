@@ -35,6 +35,7 @@ export class FollowCamera {
   private time = 0;
   /** Seen by the driver. */
   bike = false;
+  pod = false;
   readonly eye = SEAT.eye.clone();
   inside = localStorage.getItem(STORAGE_KEY) === '1';
 
@@ -126,10 +127,11 @@ export class FollowCamera {
     this.heading += delta * (1 - Math.exp(-FOLLOW_RATE * dt));
 
     const look = this.look.copy(this.pan).applyAxisAngle(UP, this.heading).add(target.position);
+    if (this.pod) look.y += 0.85;
     if (this.bike) look.y -= 0.5;
     const angle = this.heading + this.yaw - this.glance.x * GLANCE.yaw;
     const pitch = THREE.MathUtils.clamp(this.pitch + this.glance.y * GLANCE.pitch, -0.1, 1.54);
-    const distance = this.distance * (this.bike ? 0.65 : 1) + BOOST.back * boost; // left behind for a moment, the chosen distance is kept
+    const distance = this.distance * (this.bike ? 0.65 : this.pod ? 1.27 : 1) + BOOST.back * boost; // left behind for a moment, the chosen distance is kept
     const flat = Math.cos(pitch) * distance;
     const [x, z] = [look.x + Math.sin(angle) * flat, look.z + Math.cos(angle) * flat];
     const wanted = look.y + Math.sin(pitch) * distance;

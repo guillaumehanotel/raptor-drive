@@ -11,6 +11,7 @@ export const RATIOS = [4.696, 2.985, 2.146, 1.769, 1.52, 1.275, 1, 0.854, 0.689,
 export const DRIVES = {
   tuktuk: { idle: 1280, ratios: [3.6, 2.1, 1.4, 1], reverse: 3.6, final: 5.3, radius: 0.302 },
   verona: { idle: 0, ratios: [1], reverse: 1, final: 1, radius: 0.355 },
+  teemto: { idle: 990, ratios: [1], reverse: 1, final: 1, radius: 0.47 },
   vw: { idle: 790, ratios: [3.8, 2.06, 1.32, 0.89], reverse: 3.8, final: 4.85, radius: 0.338 },
   ranger: { idle: IDLE_RPM, ratios: RATIOS, reverse: 4.866, final: 4.1, radius: 0.4675 },
   peugeot: { idle: 825, ratios: [4.1, 2.37, 1.56, 1.16, 0.86, 0.67], reverse: 3.7, final: 3.25, radius: 0.326 },
@@ -59,11 +60,17 @@ export class Drivetrain {
   }
 
   start(): void {
-    if (this.motor === 'verona') this.running = true;
+    if (this.motor === 'teemto' || this.motor === 'verona') this.running = true;
     else if (!this.running) this.cranking = true;
   }
 
   update(s: DriveState, dt: number): void {
+    if (this.motor === 'teemto') {
+      this.load = Math.max(s.throttle, s.reverse);
+      const target = 990 + 2100 * this.load + Math.min(2800, Math.abs(s.forward) * 18);
+      this.rpm += (target - this.rpm) * (1 - Math.exp(-5 * dt));
+      return;
+    }
     if (this.motor === 'verona') {
       this.rpm = 0;
       this.load = s.throttle;

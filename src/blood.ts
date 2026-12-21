@@ -41,28 +41,32 @@ class Batch {
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     scene.add(this.mesh);
   }
-  add(at: THREE.Vector3, axis: THREE.Vector3, spin: number, x: number, y: number, z: number, intensity: number) {
+  add(at: THREE.Vector3, axis: THREE.Vector3, spin: number, x: number, y: number, z: number, intensity: number, index = this.mesh.count++) {
     const o = this.pose;
     o.position.copy(at);
     o.quaternion.setFromUnitVectors(up, axis);
     if (spin) o.rotateY(spin);
     o.scale.set(x, y, z);
     o.updateMatrix();
-    const index = this.mesh.count++;
     this.mesh.setMatrixAt(index, o.matrix);
+    this.color(index,intensity);
+  }
+  color(index: number, intensity: number) {
     this.mesh.setColorAt(index, this.tint.setRGB(intensity, intensity * 0.009, intensity * 0.017));
   }
-  flush() {
+  flush(matrix = true, color = true) {
     this.mesh.visible = this.mesh.count > 0;
     if (this.mesh.visible) {
-      this.mesh.instanceMatrix.needsUpdate = true;
-      this.mesh.instanceColor!.needsUpdate = true;
+      if (matrix) this.mesh.instanceMatrix.needsUpdate = true;
+      if (color) this.mesh.instanceColor!.needsUpdate = true;
     }
   }
 }
 
 class Marks {
   private cursor = 0;
+  private dirty = false;
+  private tintIn = 0;
   readonly marks;
   constructor(readonly batch: Batch, size: number) {
     this.marks = Array.from({ length: size }, () => ({
@@ -70,24 +74,42 @@ class Marks {
     }));
   }
   put(terrain: Terrain, at: THREE.Vector3, width: number, length: number, angle: number) {
-    const m = this.marks[this.cursor++ % this.marks.length];
+    const index = this.cursor++ % this.marks.length;
+    const m = this.marks[index];
+    this.batch.mesh.count = Math.max(this.batch.mesh.count,index+1);
+    this.dirty = true;
     m.at.copy(at);
     const { x, y, z } = at;
     const h = (dx: number, dz: number) => floorAt(terrain, x + dx, z + dz, y);
     m.at.y = h(0, 0) + 0.019;
     m.normal.set(h(-0.2, 0) - h(0.2, 0), 0.4, h(0, -0.2) - h(0, 0.2)).normalize();
+    this.batch.add(m.at,m.normal,angle,width,1,length,0.225,index);
     m.width = width; m.length = length; m.angle = angle; m.age = 0;
   }
   draw(dt: number) {
-    this.batch.mesh.count = 0;
-    for (const m of this.marks) {
-      if ((m.age += dt) >= 90) continue;
-      const fade = Math.min(1, (90 - m.age) / 8);
-      this.batch.add(m.at, m.normal, m.angle, m.width * fade, 1, m.length * fade, 0.045 + 0.18 * Math.exp(-m.age / 25));
+    // Static decals keep their GPU slots. Only fading decals change transforms.
+    const tint = (this.tintIn -= dt) <= 0;
+    if (tint) this.tintIn = 0.25;
+    let live = false;
+    for (let i=0; i<this.batch.mesh.count; i++) {
+      const m = this.marks[i];
+      if (m.age >= 90) continue;
+      m.age += dt;
+      live ||= m.age < 90;
+      if (!tint && m.age <= 82) continue;
+      const intensity = 0.045 + 0.18 * Math.exp(-m.age / 25);
+      if (m.age > 82) {
+        const fade = Math.max(0,(90-m.age)/8);
+        this.batch.add(m.at,m.normal,m.angle,m.width*fade,1,m.length*fade,intensity,i);
+        this.dirty = true;
+      } else if (tint) this.batch.color(i,intensity);
     }
-    this.batch.flush();
+    if (!live) this.cursor = this.batch.mesh.count = 0;
+    this.batch.flush(this.dirty,this.dirty || tint);
+    this.dirty = false;
   }
   clear() {
+    this.cursor = this.batch.mesh.count = 0;
     for (const m of this.marks) m.age = 100;
     this.draw(0);
   }
@@ -98,6 +120,7 @@ export class Blood {
     at: new V(), velocity: new V(), life: 0, size: 0, splat: false, mist: false,
   }));
   private next = 0;
+  private live = 0;
   private active = 0;
   private readonly spray: Batch;
   private readonly cloud: Batch;
@@ -115,32 +138,49 @@ export class Blood {
     const paint = new THREE.MeshStandardMaterial({ map: stainMap(), alphaTest: 0.35, roughness: 0.57,
       polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     const batch = (n: number) => new Marks(new Batch(scene, plane, paint, n), n);
-    this.pools = batch(192);
+    this.pools = batch(480);
     this.prints = batch(420);
   }
 
-  burst(at: THREE.Vector3, velocity: THREE.Vector3, strength: number) {
+  burst(at: THREE.Vector3, velocity: THREE.Vector3, strength: number, secondary = false) {
     this.active = 94;
-    this.pools.put(this.terrain, at, 1.6 + strength, 2.1 + strength, random(Math.PI));
-    for (let i = 0; i < 55 + strength * 100; i++) {
-      const d = this.drops[this.next++ % this.drops.length];
+    const heading = Math.atan2(velocity.x,velocity.z) + random(0.45);
+    const scale = (0.82 + strength + random(0.24)) * (secondary ? 0.73 : 1);
+    const jets = Array.from({ length: THREE.MathUtils.randInt(3,8) }, () => {
+      const angle = heading + random(2.4);
+      const ray = new V(Math.sin(angle),0,Math.cos(angle));
+      const center = at.clone().addScaledVector(ray,scale * Math.random() * 0.72);
+      this.pools.put(this.terrain,center,scale*(0.2+Math.random()*0.42),scale*(0.55+Math.random()),angle);
+      return ray.multiplyScalar(scale*(1+Math.random()*3));
+    });
+    this.pools.put(this.terrain,at,scale*1.25,scale*1.65,heading);
+    const count = Math.floor((55 + strength * 100 + random(18)) * (secondary ? 0.42 : 1));
+    for (let i = 0; i < count; i++) {
+      const d = this.drops[this.live < this.drops.length ? this.live++ : this.next++ % this.drops.length];
       d.at.copy(at);
-      d.at.y += 0.33 + random(0.35);
-      d.mist = i < 12;
+      d.at.y += secondary ? 0.09 : 0.16 + random(0.21);
+      d.mist = i < count * 0.09;
       d.splat = !d.mist && i % 9 === 0;
       // Some of the spray travels with the bonnet. The rest falls behind.
       d.velocity.copy(velocity).clampLength(0, 48).multiplyScalar(i % 3 ? (0.52 + Math.random() * 0.56) : 0.15);
-      d.velocity.x += random(2 + 5 * strength);
+      d.velocity.addScaledVector(jets[i % jets.length],0.5+Math.random());
+      d.velocity.x += random(scale);
       d.velocity.y += 1 + Math.random() * (5 + strength * 7);
-      d.velocity.z += random(2 + 5 * strength);
+      d.velocity.z += random(scale);
+      if (secondary) d.velocity.multiplyScalar(0.56);
       d.life = d.mist ? 0.35 : 2;
       d.size = d.mist ? 0.36 : 0.018 + Math.random() * 0.046;
     }
   }
 
-  land(at: THREE.Vector3) {
+  land(at: THREE.Vector3, velocity = new V(), strength = 0.5) {
+    this.burst(at,new V(velocity.x*0.48,0,velocity.z*0.48),strength,true);
+  }
+
+  slide(from: THREE.Vector3, to: THREE.Vector3) {
     this.active = 94;
-    this.pools.put(this.terrain, at, 2.8, 2.1, random(Math.PI));
+    const d = to.clone().sub(from);
+    this.prints.put(this.terrain,from.clone().lerp(to,0.5),0.45+random(0.14),d.length()*2.6,Math.atan2(d.x,d.z));
   }
 
   step(dt: number, vehicle: Vehicle) {
@@ -149,17 +189,21 @@ export class Blood {
       this.previous = vehicle;
       this.wash();
     }
-    for (const d of this.drops) {
-      if (d.life <= 0) continue;
-      d.life -= dt;
-      d.velocity.y -= GRAVITY * dt;
-      d.at.addScaledVector(d.velocity, dt);
-      if (d.velocity.y >= 0) continue;
-      const { x, y, z } = d.at;
-      if (y > floorAt(this.terrain, x, z, y)) continue;
+    // The active prefix stays dense. Swap expired drops with the last live one.
+    for (let i=this.live-1; i>=0; i--) {
+      const d = this.drops[i];
+      if ((d.life -= dt) > 0) {
+        d.velocity.y -= GRAVITY * dt;
+        d.at.addScaledVector(d.velocity, dt);
+        const { x, y, z } = d.at;
+        if (d.velocity.y >= 0 || y > floorAt(this.terrain, x, z, y)) continue;
+        if (d.splat) this.pools.put(this.terrain, d.at, 0.3 + Math.random() * 0.5, 0.9, random(Math.PI));
+      }
       d.life = 0;
-      if (d.splat) this.pools.put(this.terrain, d.at, 0.3 + Math.random() * 0.5, 0.9, random(Math.PI));
+      this.drops[i] = this.drops[--this.live];
+      this.drops[this.live] = d;
     }
+    if (vehicle.pod) return;
     for (let i = 0; i < 4; i++) {
       const t = this.tires[i], p = vehicle.contact(i);
       if (!p) { t.left = 0; continue; }
@@ -185,8 +229,8 @@ export class Blood {
     if (this.active <= 0) return;
     this.active -= dt;
     this.spray.mesh.count = this.cloud.mesh.count = 0;
-    for (const d of this.drops) {
-      if (d.life <= 0) continue;
+    for (let i=0; i<this.live; i++) {
+      const d = this.drops[i];
       // Keep projected drops out of the driver's eyes. Glass has its own persistent stains.
       const distance = eye ? eye.distanceTo(d.at) : 5;
       if (distance < 1.15) continue;
@@ -202,7 +246,7 @@ export class Blood {
 
   clear() {
     this.wash();
-    for (const d of this.drops) d.life = 0;
+    this.live = this.next = 0;
     this.pools.clear(); this.prints.clear();
     this.draw(0);
     this.active = 0;

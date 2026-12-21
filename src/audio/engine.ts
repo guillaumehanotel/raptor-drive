@@ -79,11 +79,12 @@ export class EngineSound {
   private readonly fadeStep: number;
   private tracks = buffers(128);
 
-  constructor(rate: number) {
+  private phase = [0, 0];
+  constructor(private rate: number) {
     // Allocate once outside the real-time render loop. Only the selected engine runs.
     const build = (params: Record<string, number | string | boolean>) =>
       new EngineDSP(rate, { params, rpm: Number(params['engine.idle']), gear: 1 });
-    this.engines = { ranger: build(V6), peugeot: build(TRIPLE), harley: build(TWIN), tuktuk: build(SINGLE), vw: build(BOXER), verona: null };
+    this.engines = { ranger: build(V6), peugeot: build(TRIPLE), harley: build(TWIN), tuktuk: build(SINGLE), vw: build(BOXER), verona: null, teemto: null };
     this.fadeStep = 1 / (0.025 * rate);
   }
 
@@ -91,6 +92,17 @@ export class EngineSound {
     if (frames > this.tracks[0][0].length) this.tracks = buffers(frames);
     if (motor !== this.active && this.fade === 0) this.active = motor;
     const dsp = this.engines[this.active];
+    if (this.active === 'teemto') {
+      for (let side = 0; side < 2; side++) {
+        const step = 2 * Math.PI * (39 + rpm * 0.019) * (side ? 1.027 : 1) / this.rate;
+        for (let i = 0; i < frames; i++) {
+          const p = this.phase[side] = (this.phase[side] + step) % (Math.PI * 2);
+          const whine = Math.sin(p * 7 + 1.8 * Math.sin(p * 2));
+          this.tracks[0][side][i] = (0.16 + 0.18 * load) * (Math.sin(p) + 0.45 * whine + 0.2 * Math.sin(p * 11));
+        }
+      }
+      return;
+    }
     if (!dsp) return;
     if (shifting && gear !== dsp.gear) dsp.trigger('shift', gear);
     else dsp.gear = gear;
@@ -103,6 +115,7 @@ export class EngineSound {
   }
 
   sample(channel: number, i: number, front: number): number {
+    if (this.active === 'teemto') return this.tracks[0][channel][i] + 0.32 * this.tracks[0][1-channel][i];
     if (this.active === 'verona') return 0;
     // STEMS order. The supercharger track is silent on the twin-turbo V6.
     const [block, exhaust, intake, turbo, , gearbox, pops, chassis] = this.tracks;
