@@ -144,6 +144,7 @@ function plainWheel(): THREE.Group {
 
 const STEERING = { center: new THREE.Vector3(0.398, 1.188, 0.67), axis: new THREE.Vector3(0, 0.409, -0.9125).normalize(), radius: 0.212, rim: 0.136 };
 const ROOF = 1.81; // m, without the aerial
+const SAG = GRAVITY / (4 * TUNING.suspensionStiffness); // m, under the weight at rest
 const BODY_WIDTH = 2; // m, without the mirrors
 const GLASS = { outside: 0.34, inside: 0.05 }; // opacity of the front windows
 
@@ -222,6 +223,7 @@ export class Vehicle {
   readonly driver?: Rider;
   private readonly fork?: THREE.Object3D;
   private bank = 0;
+  private braking = 0; // 0..1, for the airbrakes of the pod
   private readonly crank?: THREE.Object3D;
   /** The Batmobile's front mudguards wrap the tires: they steer with them. */
   private readonly fenders: THREE.Object3D[] = [];
@@ -392,7 +394,7 @@ export class Vehicle {
     this.controller.indexUpAxis = 1;
     this.controller.setIndexForwardAxis = 2;
     // The springs sink by this much under the weight: wheels then sit where the model has them.
-    const sag = GRAVITY / (4 * TUNING.suspensionStiffness);
+    const sag = SAG;
     this.wheelbase = hubs[0].z - hubs[2].z;
     hubs.forEach((hub, i) => {
       const connection = { x: hub.x, y: hub.y + TUNING.suspensionRest - sag, z: hub.z };
@@ -458,6 +460,7 @@ export class Vehicle {
   update(input: DriveInput, dt: number): void {
     const turn = input.steer;
     const { forward, planar, heading } = this.motion();
+    this.braking = forward > 3 ? Math.max(input.reverse, Number(input.handbrake)) : 0;
 
     const grounded = [0, 1, 2, 3].some((i) => this.controller.wheelIsInContact(i));
     if (grounded) {
@@ -541,6 +544,12 @@ export class Vehicle {
     this.felt.lerp(felt.clone().clampLength(0, MAX_FELT), 0.25);
     if (this.airborne) this.lean.update(0, 0, dt);
     else this.lean.update(felt.x, felt.z, dt);
+    if (!this.pod) return;
+    const under = (i: number) => (TUNING.suspensionRest - (this.controller.wheelSuspensionLength(i) ?? TUNING.suspensionRest)) - SAG;
+    this.pod.step({
+      speed: this.speed, boost: this.boostLevel, felt: this.felt, steer: this.steerShare, braking: this.braking,
+      ground: [(under(0) + under(2)) / 2, (under(1) + under(3)) / 2],
+    }, dt);
   }
 
   /** Bump stops: the springs alone would let a big landing push the truck through the ground. */
@@ -926,7 +935,10 @@ export class Vehicle {
       else this.steadyHeading = this.viewHeading;
     }
 
-    if (this.car === 'teemto') return;
+    if (this.pod) {
+      this.pod.pose(alpha);
+      return;
+    }
     for (let i = 0; i < 4; i++) {
       const single = this.single(i);
       if (single && i % 2) continue;
@@ -985,7 +997,7 @@ export class Vehicle {
     s.position.set(t.x, t.y, t.z);
     s.rotation.set(r.x, r.y, r.z, r.w);
     s.slip = this.slip;
-    s.roll = this.rider ? this.bank : this.lean.roll;
+    s.roll = this.rider ? this.bank : this.pod ? 0 : this.lean.roll; // the pod banks by itself
     s.pitch = this.lean.pitch;
     s.heave = this.lean.heave;
     s.handwheel = this.steerShare * 1.2 + this.steer * 2.5; // mostly what the driver asks, plus the counter-steering

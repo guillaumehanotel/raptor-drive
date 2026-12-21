@@ -97,9 +97,10 @@ const checks = {
     await page.hover('#garage-head');
     await page.mouse.wheel(0, 100); await page.waitForTimeout(200); await at(1, 'wheel down');
     await page.mouse.wheel(0, -100); await page.waitForTimeout(200); await at(0, 'wheel up');
+    const frames = () => page.evaluate(() => new Promise((resolve) => { let n = 4; const tick = () => (n-- ? requestAnimationFrame(tick) : resolve()); tick(); }));
     const press = async (button) => {
-      await page.evaluate((b) => window.pressed.add(b), button); await page.waitForTimeout(120);
-      await page.evaluate((b) => window.pressed.delete(b), button); await page.waitForTimeout(120);
+      await page.evaluate((b) => window.pressed.add(b), button); await frames();
+      await page.evaluate((b) => window.pressed.delete(b), button); await frames();
     };
     let index = 0;
     for (const [button, step] of [[5, 1], [7, 1], [15, 1], [4, -1], [6, -1], [14, -1]]) { await press(button); await at(index += step, `button ${button}`); }

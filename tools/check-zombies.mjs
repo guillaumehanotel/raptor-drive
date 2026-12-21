@@ -23,7 +23,6 @@ try {
     window.tick = (n = 1) => {
       for (let i=0; i<n; i++) {
         const car = g.vehicle;
-        car.pod?.update(1/60,car.speed,car.boostLevel);
         car.update(g.input,1/60);
         z.before(car);
         g.world.step(g.ears.events);

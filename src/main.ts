@@ -482,7 +482,6 @@ async function main(): Promise<void> {
   };
 
   const step = () => {
-    vehicle.pod?.update(FIXED_DT, vehicle.speed, vehicle.boostLevel);
     vehicle.update(input, FIXED_DT);
     if (zombies.enabled) zombies.before(vehicle);
     world.step(ears.events);
@@ -549,7 +548,7 @@ async function main(): Promise<void> {
     if (person) person.visible = !seated; // on the vehicle in the menu too
     vehicle.clearWindows(seated);
     document.body.classList.toggle('cockpit', seated);
-    if (inside) follow.ride(vehicle.shell, head, vehicle.viewHeading - vehicle.drawnHeading, vehicle.speed, vehicle.boostLevel, dt);
+    if (inside) follow.ride(vehicle.pod?.seat ?? vehicle.shell, head, vehicle.viewHeading - vehicle.drawnHeading, vehicle.speed, vehicle.boostLevel, dt);
     else follow.update(vehicle.body, vehicle.viewHeading, vehicle.speed, vehicle.boostLevel, dt);
     if (!driving) {
       if (inside) menuCamera.enter(vehicle.body, entrance.home, menu.progress, elapsed);
