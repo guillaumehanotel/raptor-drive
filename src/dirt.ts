@@ -40,7 +40,7 @@ export function bakeDirtMap(model: THREE.Object3D): void {
       v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
       if (hub) v.set(v.x, v.y - hub.y, v.z - hub.z);
       v.divideScalar(REACH).clampScalar(-1, 1).multiplyScalar(32767);
-      place.set([v.x, v.y, v.z, hub ? 32767 : 0], i * 4);
+      place.set([v.x, v.y, v.z, hub ? Math.round(hub.z / REACH * 32767) : 0], i * 4);
       v.fromBufferAttribute(normal, i).applyMatrix3(toNormal).normalize().multiplyScalar(127);
       facing.set([v.x, v.y, v.z], i * 4);
     }
@@ -51,6 +51,19 @@ export function bakeDirtMap(model: THREE.Object3D): void {
 
 /** Dust settling on the truck, in the color of the grounds it went through. */
 export class Dirt {
+  private cursor = 0;
+  private readonly stains = Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0));
+  private readonly count = { value: 0 };
+
+  splatter(local: THREE.Vector3, radius: number): void {
+    this.stains[this.cursor++ % this.stains.length].set(local.x, local.y, local.z, radius);
+    this.count.value = Math.min(this.cursor, this.stains.length);
+  }
+
+  clearBlood(): void {
+    this.cursor = this.count.value = 0;
+  }
+
   readonly uniforms = { uDirt: { value: 0 }, uDirtBlur: { value: 0 }, uDirtColor: { value: new THREE.Color(0.6, 0.36, 0.17) } };
 
   get level(): number {
@@ -71,6 +84,7 @@ export class Dirt {
   }
 
   wash(): void {
+    this.clearBlood();
     this.uniforms.uDirt.value = 0;
   }
 
@@ -78,7 +92,7 @@ export class Dirt {
   apply(shader: THREE.WebGLProgramParametersWithUniforms, material: THREE.Material): void {
     const hold = holdOf(material.name);
     if (!hold) return;
-    Object.assign(shader.uniforms, this.uniforms, { uDirtHold: { value: hold } });
+    Object.assign(shader.uniforms, this.uniforms, { uDirtHold: { value: hold }, uStains: { value: this.stains }, uStainCount: this.count, uGlass: { value: material.name === 'Vitres' ? 1 : 0 } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec4 truckPlace;
@@ -86,17 +100,34 @@ export class Dirt {
         varying vec4 vTruckPlace;
         varying vec3 vTruckFacing;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vTruckPlace = vec4(truckPlace.xyz * ${REACH.toFixed(1)}, truckPlace.w);
+        vTruckPlace = vec4(truckPlace.xyz * ${REACH.toFixed(1)}, truckPlace.w * ${REACH.toFixed(1)});
         vTruckFacing = truckFacing.xyz;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>${FUNCTIONS}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        bool onWheel = vTruckPlace.w > 0.5;
+        bool onWheel = abs(vTruckPlace.w) > 0.05;
         float dirt = uDirtHold * (onWheel ? dirtOnWheel(vTruckPlace.xyz) : dirtAmount(vTruckPlace.xyz, normalize(vTruckFacing)));
         float dirtGrain = mix(dirtNoise(vTruckPlace.xyz * 38.0), 0.5, onWheel ? uDirtBlur : 0.0);
         vec3 dirtTone = uDirtColor * (0.78 + 0.3 * dirtGrain);
         diffuseColor.rgb = mix(diffuseColor.rgb, dirtTone, dirt);
-        diffuseColor.a = mix(diffuseColor.a, 1.0, dirt * 0.8);`)
+        diffuseColor.a = mix(diffuseColor.a, 1.0, dirt * 0.8);
+        if (uStainCount > 0) {
+          float coverage = 0.0;
+          for (int i = 0; i < 6; i++) {
+            if (i >= uStainCount) break;
+            vec3 delta = vTruckPlace.xyz - uStains[i].xyz;
+            if (onWheel) { delta.z += vTruckPlace.w; delta.y += 0.33; }
+            coverage = max(coverage, 1.0 - length(delta) / uStains[i].w);
+          }
+          if (coverage > 0.0) {
+            vec3 cell = vTruckPlace.xyz * vec3(26.0, 13.0, 25.0);
+            float flecks = dirtNoise(cell) * 0.65 + dirtNoise(cell * 2.9) * 0.35;
+            float stain = smoothstep(0.73, 0.79, flecks + coverage * 0.65);
+            stain *= smoothstep(0.0, 0.18, coverage) * mix(0.94, 0.48, uGlass);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.002, 0.006) * (0.6 + flecks), stain);
+            diffuseColor.a = min(mix(1.0, 0.50, uGlass), diffuseColor.a + 0.25 * stain);
+          }
+        }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor, 1.0, min(1.0, dirt * 1.5));`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
@@ -114,6 +145,9 @@ export class Dirt {
 
 // Truck space: x to the left, y up from the ground, z to the front, in meters.
 const FUNCTIONS = `
+  uniform vec4 uStains[6];
+  uniform int uStainCount;
+  uniform float uGlass;
   uniform float uDirt;
   uniform float uDirtHold;
   uniform float uDirtBlur;

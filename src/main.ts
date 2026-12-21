@@ -7,6 +7,7 @@ import '@fontsource/barlow-condensed/latin-700-italic.css';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Zombies } from './zombies';
 import { GameAudio } from './audio';
 import { Ears } from './audio/ears';
 import { FollowCamera } from './camera';
@@ -188,6 +189,7 @@ async function main(): Promise<void> {
   showCar();
   const storm = new Sandstorm(scene, fog, daylight);
   const leaveWorld = () => storm.blow(randomHour(), async () => {
+    zombies.clear();
     terrain.change(drawSeed());
     await terrain.ready(TRAVEL_DISTANCE);
     props.reset();
@@ -197,7 +199,7 @@ async function main(): Promise<void> {
   }, () => hud.arrive());
   const glare = new Glare(scene, (x, z) => terrain.height(x, z));
   const controls = new Controls({
-    reset: () => { vehicle.reset(); dirt.wash(); },
+    reset: () => { vehicle.reset(); dirt.wash(); zombies.wash(); },
     recenter: () => follow.recenter(),
     view: () => follow.toggle(),
     newWorld: leaveWorld,
@@ -207,6 +209,10 @@ async function main(): Promise<void> {
   const ears = new Ears(vehicle, world, terrain);
   props.onKnock = (strength, at) => ears.hit('crate', strength, at);
   const audio = new GameAudio(player);
+  const zombies = new Zombies(scene, world, terrain, audio, () => {
+    for (const kit of garage.values()) kit.dirt.clearBlood();
+  });
+  zombies.init(!!bench);
   document.querySelector('#new-world')!.addEventListener('click', leaveWorld);
   // A focused button would be pressed again by the space bar, which is the handbrake.
   document.querySelector('#actions')!.addEventListener('click', (e) => (e.target as HTMLElement).closest('button')?.blur());
@@ -289,6 +295,7 @@ async function main(): Promise<void> {
 
   const step = () => {
     vehicle.update(input, FIXED_DT);
+    if (zombies.enabled) zombies.before(vehicle);
     world.step(ears.events);
     vehicle.capture();
     ears.step(input, FIXED_DT);
@@ -296,6 +303,7 @@ async function main(): Promise<void> {
     const { x, z } = vehicle.chassis.translation();
     debris.capture(x, z);
     props.step(vehicle);
+    if (menu.started && zombies.enabled) zombies.step(vehicle, dirt, FIXED_DT);
   };
 
   let last: number | null = null;
@@ -403,6 +411,10 @@ async function main(): Promise<void> {
       driving: vehicle.boosting || input.throttle > 0 || input.reverse > 0,
       mega: vehicle.megaLeft,
     }, dt));
+    if (zombies.enabled) {
+      zombies.group.visible = menu.started;
+      if (menu.started) perf.time('zombies', () => zombies.draw(camera, dt));
+    }
     if (seated && render.mirrors) perf.pass('mirrors', () => mirrors?.update(renderer, scene, camera, true, (eye, height) => {
       if (eye !== camera) prepareView(eye);
       glare.hidden = eye !== camera;
@@ -439,7 +451,7 @@ async function main(): Promise<void> {
   renderer.setAnimationLoop(frame);
 
   // Hooks for automated checks (headless browser).
-  (window as unknown as { __game: unknown }).__game = { storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, debris, scene, radio, player, RAPIER };
+  (window as unknown as { __game: unknown }).__game = { zombies, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, debris, scene, radio, player, RAPIER };
 }
 
 main().catch((err) => {

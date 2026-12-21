@@ -217,7 +217,7 @@ export class Vehicle {
   private travelHeading = 0;
   private airTime = 0;
   private choice: Handling = 'default';
-  private readonly collider: RAPIER.Collider;
+  readonly collider: RAPIER.Collider;
   private readonly setCenterOfMass: (height: number) => void;
   private readonly radius: number;
   // Free handling only
@@ -309,6 +309,7 @@ export class Vehicle {
     const centerOfMass = (height: number) => ({ x: 0, y: height - (bottom + halfY), z: 0 });
     this.collider = world.createCollider(
       RAPIER.ColliderDesc.cuboid(halfX, halfY, halfZ)
+        .setCollisionGroups(0x0001fffb) // never block the driver with a fallen zombie
         .setTranslation(0, bottom + halfY, 0)
         .setMassProperties(m, centerOfMass(radius), inertia, { x: 0, y: 0, z: 0, w: 1 })
         .setFriction(BODY_FRICTION)
@@ -745,7 +746,7 @@ export class Vehicle {
       this.controller.setWheelBrake(i, locked ? TUNING.handbrakeForce : brake * traction);
       this.controller.setWheelSideFrictionStiffness(i, sideGrip * traction);
     }
-    this.controller.updateVehicle(dt);
+    this.controller.updateVehicle(dt, undefined, 0x0001fffb);
   }
 
   private rotation(): THREE.Quaternion {

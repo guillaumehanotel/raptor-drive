@@ -38,6 +38,48 @@ export class GameAudio {
     this.node?.port.postMessage({ telemetry, hits });
   }
 
+  private readonly effects = new Set<AudioBufferSourceNode>();
+  private readonly soundBuffers = new Map<boolean, AudioBuffer>();
+
+  stopZombieSounds() {
+    for (const voice of this.effects) voice.stop();
+    this.effects.clear();
+  }
+
+  /** Filtered noise and a falling pitch for impacts, a slow voiced rasp for nearby walkers. */
+  zombieSound(hit: boolean, local: {x: number; z: number}, strength: number) {
+    const ctx = this.context;
+    if (!ctx || !this.gain || this.effects.size >= 6) return;
+    let buffer = this.soundBuffers.get(hit);
+    if (!buffer) {
+      buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * (hit ? 0.39 : 1.55)), ctx.sampleRate);
+      const samples = buffer.getChannelData(0);
+      let phase = 0, hiss = 0;
+      for (let i = 0; i < samples.length; i++) {
+        const t = i / ctx.sampleRate;
+        hiss += ((Math.random() * 2 - 1) - hiss) * (hit ? 0.4 : 0.13);
+        const pitch = hit ? 54 + 145 * Math.exp(-32*t) : 87 + 9*Math.sin(5*t) + 2*Math.sin(38*t);
+        phase += 2 * Math.PI * pitch / ctx.sampleRate;
+        samples[i] = hit
+          ? Math.sin(phase) * Math.exp(-22*t) + hiss * (1 + Math.sin(104*t)) * Math.exp(-10*t)
+          : Math.sin(Math.PI * i / samples.length) ** 2 * (0.25*Math.sin(phase) + 0.24*Math.sin(3*phase) + 0.18*Math.sin(5*phase) + hiss);
+      }
+      this.soundBuffers.set(hit, buffer);
+    }
+    const distance = Math.max(1, Math.hypot(local.x, local.z));
+    const voice = ctx.createBufferSource();
+    voice.buffer = buffer;
+    voice.playbackRate.value = 0.86 + Math.random() * 0.26;
+    const gain = ctx.createGain();
+    gain.gain.value = hit ? 0.38 + strength * 0.44 : 0.36 / (1 + distance / 7);
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = -local.x / distance;
+    voice.connect(gain).connect(pan).connect(this.gain);
+    voice.onended = () => { this.effects.delete(voice); voice.disconnect(); gain.disconnect(); pan.disconnect(); };
+    this.effects.add(voice);
+    voice.start();
+  }
+
   private async start(): Promise<void> {
     const context = new AudioContext({ latencyHint: 'interactive' });
     this.context = context;

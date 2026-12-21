@@ -215,7 +215,7 @@ body.pad .keys, body:not(.pad) .buttons { display: none !important; }
 #menu[hidden] { display: none; opacity: 0; pointer-events: none; }
 #menu > :is(nav, section) { width: 340px; height: 270px; }
 #menu p { margin: 0; }
-#menu > #settings { height: auto; }
+#menu > #settings { height: auto; max-height: 78vh; overflow-y: auto; }
 #logo { display: flex; align-items: flex-end; margin: 0; font: italic 700 clamp(120px, 25vh, 250px)/0.78 var(--display); }
 #logo i { width: 0.17em; height: 0.17em; margin-left: 0.05em; background: var(--amber); transform: skewX(-12deg); }
 #menu #motto { margin: 26px 0 44px; font: 600 clamp(24px, 3.6vh, 36px)/1 var(--display); text-transform: uppercase; letter-spacing: 0.06em; }

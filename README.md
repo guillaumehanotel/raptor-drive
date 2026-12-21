@@ -16,6 +16,16 @@ Commandes : Z/↑ accélérer · S/↓ freiner puis reculer · Q/D ou ←/→ to
 
 Caméra (comme dans Blender) : clic molette orbiter · Maj + clic molette déplacer · molette zoomer · C recentrer · V (ou B à la manette) vue conducteur.
 
+## Zombies
+
+**Paramètres → Zombies et sang** active ou masque les zombies et les effets associés. Le choix est mémorisé et activé par défaut. Les groupes de 3 à 7 errent près des routes et des installations. À moins de 35 m, ils se rapprochent du véhicule sans infliger de dégâts. Les missions restent inchangées.
+
+Sous 10 km/h, un contact repousse le zombie. Au-delà, la vitesse et la direction du choc déterminent la projection. Le sang marque le sol et les véhicules. Les pneus laissent des empreintes en traversant une flaque. **R** nettoie le véhicule actif. Changer de véhicule conserve les taches de chacun. Changer de désert ou désactiver l’option efface tout.
+
+- Le [Zombie Hazmat de LxNazarov](https://sketchfab.com/3d-models/zombie-hazmat-49b3b4307f6a4d2386fdb02354158d04) est sous [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `node tools/build-zombie.mjs` produit le GLB du jeu depuis la source de `assets/sketchfab/`, avec marche sur place, textures réduites et maillage simplifié au loin.
+- Le jeu limite la population à 30 marcheurs et 8 corps articulés. Un corps reste au maximum 20 secondes et les traces au sol 90 secondes. Les lots de particules et de taches recyclent les plus anciennes en cas de saturation.
+- Avec le serveur de développement démarré, `node tools/check-zombies.mjs` vérifie les six véhicules, les projections, les surfaces superposées, les traces et le nettoyage. Pour mesurer une scène de 30 marcheurs et 4 corps dans Chromium sans ombres, utiliser `node tools/check-zombies.mjs --perf`. Pour comparer les performances, ajouter `&zombies` aux scénarios `?bench=drive` qui les désactivent par défaut.
+
 ## Désert
 
 Monde infini généré par morceaux de 128 m, à partir d'une graine (`?seed=42` dans l'adresse). Recharger garde le même
