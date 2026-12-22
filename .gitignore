@@ -18,3 +18,7 @@ assets/sites/*/shots/
 
 # Original recordings from soundza.com: only the cut versions of public/sounds are published
 /assets/soundza/
+
+# Too large for the repository, see tools/build-sites.mjs
+assets/sketchfab/abandoned-gas-station-723841.glb
+assets/sketchfab/abandoned-train-car-free-raw-scan-920706.glb

@@ -94,10 +94,17 @@ gardent des ornières plus marquées.
   au loin. Les nappes d’eau des oasis recouvrent un fond boueux peu profond.
 - La mini-carte indique les routes, les pistes et les sites par des losanges. Le nom du lieu s’affiche
   à l’approche.
+- **Décors en modèles 3D** : station-service, poteaux électriques, immeubles en ruine et wagons-citernes viennent de quatre
+  packs Sketchfab. `node tools/build-sites.mjs [station|poles|ruins|train]` les allège et écrit `public/models/sites/`, avec
+  jusqu’à trois niveaux de détail selon la distance (`PACKS` dans `src/site-models.ts`). Au loin, un immeuble est une boîte
+  avec la photo de ses façades. Les collisions restent des boîtes simples, dans `src/sites.ts` : on bute contre les
+  immeubles, on n’y entre pas. Les sources de la station (57 Mo) et du wagon (98 Mo) ne sont pas dans git : la commande
+  pour les récupérer est en tête du script.
 - **Ville en ruine** : environ deux districts ordinaires sur cinq (tirage à part, les autres districts gardent
-  leur site). Jusqu’à seize immeubles de 3 à 12 étages autour de deux rues en croix, dont les deux tiers
-  penchent de 2 à 13°, d’autant plus qu’ils sont hauts. Dernier étage éventré, piliers et fers à béton,
-  dalles tombées au pied. Les façades sont pleines : on bute contre, on n’entre pas (`ruin` dans `src/sites.ts`).
+  leur site). Jusqu’à seize immeubles de 32 à 78 m autour de deux rues en croix, dont un peu plus de la moitié
+  penchent de 2 à 9°, avec des dalles tombées au pied (`ruin` dans `src/sites.ts`).
+- **Lignes électriques** : le long de la nationale, un poteau tous les 50 m environ, jamais moins de six d’affilée
+  (`POLES` et `poles` dans `src/atlas.ts`). Chaque poteau connaît le suivant et tend les câbles jusqu’à lui.
 - Pour tester, suivre la route au départ de `?seed=1` pour la station et le viaduc, `?seed=2` pour
   le pont coupé ou `?seed=16` pour le tunnel. Les graines 17 et 27 donnent accès respectivement à
   une oasis et à un parc éolien par la piste latérale, la graine 1 à une ville en ruine.
@@ -432,6 +439,8 @@ Intérieur du camion : « Ford F150 Raptor » par David_Holiday, Sketchfab, lice
 Carrosserie du Ranger Raptor (`assets/ford-ranger-raptor-blue.glb`) : auteur et licence à compléter, le fichier ne les contient pas.
 
 Épaves de pick-up (`assets/sites/wreck/`) : « Rusty Abandoned Truck with Interior » et « Crashed Abandoned Truck » par [Rashad Ibrahimli](https://sketchfab.com/rashad-brahimli), Sketchfab, licence [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/), mises à l'échelle, allégées et recuites (crédit obligatoire, à afficher dans le jeu). Détail dans `assets/sketchfab/CREDITS.md`.
+
+Décors, tous Sketchfab, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), allégés et adaptés : [Abandoned Gas Station](https://sketchfab.com/3d-models/abandoned-gas-station-723841490e264be39b2e3ca8e0a1df87) de Mondels, [Abandoned street lights pack](https://sketchfab.com/3d-models/abandoned-street-lights-pack-c853eca300e8435d8fe9206bcb524eda) de sergeilihandristov, [Ruined buildings pack](https://sketchfab.com/3d-models/ruined-buildings-pack-free-download-690edb7d64b84df7bfeee3b54746d6eb) de tobiasherbers, [Abandoned Train Car](https://sketchfab.com/3d-models/abandoned-train-car-free-raw-scan-920706502b7b4bdf8641c02d453d9fb1) de Renafox.
 
 Arbres, buissons, rochers et objets : [Poly Haven](https://polyhaven.com), licence CC0 (aucun crédit exigé).
 

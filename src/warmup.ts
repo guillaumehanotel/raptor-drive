@@ -201,10 +201,8 @@ export function texturesOf(root: THREE.Object3D): Set<THREE.Texture> {
 
 /** One of each site whose materials differ, as they may first appear far down the road. */
 export function siteSamples(): { root: THREE.Object3D; dispose(): void } {
-  const kinds: Kind[] = ['fuel', 'wreck', 'oasis', 'billboard'];
-  // Four seeds: the accent colour of the hand-built models follows the seed.
-  const sites = kinds.flatMap((kind) => (kind === 'fuel' ? [0, 1, 2, 3] : [0]).map((seed) =>
-    buildSite({ kind, seed, x: 0, y: 0, z: 0, radius: 30, yaw: 0 })));
+  const kinds: Kind[] = ['fuel', 'wreck', 'oasis', 'billboard', 'power', 'rail', 'ruins'];
+  const sites = kinds.map((kind) => buildSite({ kind, seed: 0, x: 0, y: 0, z: 0, radius: 30, yaw: 0 }));
   const root = new THREE.Group();
   root.add(...sites.map((site) => site.root));
   return { root, dispose: () => sites.forEach((site) => site.dispose()) };

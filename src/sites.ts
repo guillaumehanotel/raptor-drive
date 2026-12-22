@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import type { Site } from './atlas';
 import { random } from './noise';
-import { hasSiteModels, siteModel } from './site-models';
+import { hasSiteModels, type Pack, siteExtras, siteModel } from './site-models';
 import { linkSky, SKY } from './sky';
 
 const concrete = 0xb6a595, rust = 0x94472d, iron = 0x493d37, tar = 0x514f50, glass = 0x29414a;
-const plaster = 0xc9b79a, soot = 0x5b524b, hollow = 0x231e1b;
+const plaster = 0xc9b79a;
 const cream = 0xead8b2, red = 0xb94024, ochre = 0xe9a33a, blue = 0x437a80, green = 0x64684b;
 const cube = new THREE.BoxGeometry();
-const pane = new THREE.PlaneGeometry(); // faces +Z
 const drum = new THREE.CylinderGeometry(0.5, 0.5, 1, 12);
+const wire = new THREE.CylinderGeometry(0.5, 0.5, 1, 3, 1, true).rotateX(Math.PI / 2); // along Z
 const globe = new THREE.SphereGeometry(0.5, 12, 8);
 const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
 // Flaked paint and rust streaks use local metres, shared by every structure in the batch.
@@ -52,6 +52,26 @@ water.onBeforeCompile = shader => {
     #include <opaque_fragment>`);
 };
 const halfPi = Math.PI / 2;
+/** Width, height and length of tower0, tower1… (printed by tools/build-sites.mjs). */
+const TOWERS = [[16.3, 44.5, 21.2], [17.6, 48.1, 10.5], [14.3, 78.3, 14.3], [15.7, 31.6, 20.3], [17.1, 52.2, 17.1], [24.3, 54.8, 10.4]];
+/** How often each pole of the pack is used, pole1 first. */
+const POLE_SHARES = [0.16, 0.3, 0.14, 0.07, 0.1, 0.13, 0.1];
+const GAUGE = 0.78; // m from the middle of the track to each rail
+type Triple = [number, number, number];
+/** Without the models: one post, and cables at the ends of its arm. */
+const PLAIN_POLE = {
+  posts: [[0, 0, 0, 0, 9, 0]],
+  hooks: [[-1.27, 9, 0], [-0.52, 9, 0], [0.5, 9, 0], [1.26, 9, 0], [-1.27, 8.2, 0], [1.26, 8.2, 0]] as Triple[],
+};
+
+/** The pole of a site: which one, how it leans, where its cables are tied. */
+function poleOf({ seed }: { seed: number }) {
+  let share = random(1, 0, seed), kind = 0;
+  while (kind < POLE_SHARES.length - 1 && (share -= POLE_SHARES[kind]) > 0) kind++;
+  const base = `pole${kind + 1}`, extras = { ...PLAIN_POLE, ...siteExtras('poles', base) } as typeof PLAIN_POLE;
+  const lean = (n: number) => (random(n, 0, seed) - 0.5) * 0.09;
+  return { base, ...extras, frame: new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(lean(2), 0, lean(3))) };
+}
 
 // Bake each level of detail once. Only structural pieces contribute triangles to Rapier.
 const normalMatrix = new THREE.Matrix3(), tint = new THREE.Color();
@@ -152,11 +172,28 @@ export function buildSite(site: Site) {
   const matrix = new THREE.Matrix4(), angles = new THREE.Euler(), size = new THREE.Vector3();
   // A leaning building is drawn upright in its own frame, then tilted around its base.
   let frame: THREE.Matrix4 | null = null;
+  // These pieces are only there for the collisions, or until the models are loaded.
+  let replaced = false;
+  const standIn = (draw: () => void) => {
+    replaced = hasSiteModels();
+    draw();
+    replaced = false;
+  };
+  const model = (pack: Pack, base: string, x = 0, y = 0, z = 0, yaw = 0) => {
+    if (!hasSiteModels()) return;
+    const object = siteModel(pack, base);
+    if (frame) object.applyMatrix4(frame);
+    else {
+      object.position.set(x, y, z);
+      object.rotation.y = yaw;
+    }
+    root.add(object);
+  };
   const piece = (batch: Batch, shape: THREE.BufferGeometry, c: number, x: number, y: number, z: number,
     w: number, h: number, l: number, rx = 0, rz = 0, ry = 0, collides = false) => {
     matrix.makeRotationFromEuler(angles.set(rx, ry, rz, 'YXZ')).scale(size.set(w, h, l)).setPosition(x, y, z);
     if (frame) matrix.premultiply(frame);
-    batch.add(shape, matrix, c);
+    if (!replaced) batch.add(shape, matrix, c);
     if (collides) solid.add(shape, matrix);
   };
   const block = (c: number, x: number, y: number, z: number, w: number, h: number, l: number, rx = 0, rz = 0, ry = 0) =>
@@ -167,8 +204,6 @@ export function buildSite(site: Site) {
     piece(main, drum, c, x, y, z, d, h, d, rx, rz, 0, true);
   let index = 0;
   const roll = () => random(++index, 0, site.seed);
-  // Modules the hand-built models place on top of the static part, same rolls as the prototype.
-  const modules: { file: 'fuel' | 'wreck'; node: string; x: number; y: number; z: number }[] = [];
   const accent = [red, blue, rust, ochre][site.seed % 4];
   const sign = (text: string, x: number, z: number, y: number, w: number, c: number) => {
     block(iron, x, y / 2 - 0.3, z, 0.32, y + 0.6, 0.32);
@@ -189,28 +224,25 @@ export function buildSite(site: Site) {
       for (let k = -l / 2 + 2; k < l / 2; k += 3.6) {
         const door = k < 2.1 - l / 2;
         line(door ? iron : glass, x + dir * w / 2, door ? 1.25 : 1.85, z + k, 0.15, door ? 2.5 : 1.36, 1.72);
-        if (roll() < 0.42) {
-          line(rust, x + dir * (w / 2 + 0.1), 1.9, z + k, 0.1, 0.26, 2.15, 0.4);
-          modules.push({ file: 'fuel', node: 'fuel__plank__a', x: x + dir * (w / 2 + 0.1), y: 1.9, z: z + k });
-        }
+        if (roll() < 0.42) line(rust, x + dir * (w / 2 + 0.1), 1.9, z + k, 0.1, 0.26, 2.15, 0.4);
       }
     }
     line(glass, x, h * 0.5, z, w * 0.7, h * 0.32, l + 0.08);
-    if (roll() < 0.6) {
-      block(rust, x + w * 0.25, h + 0.5, z, 1.6, 1, 2);
-      modules.push({ file: 'fuel', node: 'fuel__roofunit__a', x: x + w * 0.25, y: h + 0.5, z });
-    }
+    if (roll() < 0.6) block(rust, x + w * 0.25, h + 0.5, z, 1.6, 1, 2);
   };
-  const wreck = (x: number, z: number) => {
-    block(iron, x, 0.49, z, 2.5, 0.57, 6.4, -0.07);
-    block(rust, x, 1.51, z + 1.85, 2.54, 2.25, 2.28, -0.1);
-    line(glass, x, 2, z + 1.87, 2.6, 0.78, 2.4, -0.1);
-    block(accent, x, 1.23, z - 1.2, 2.5, 1.2, 3.8, -0.07);
-    line(iron, x, 1.8, z - 1.2, 2.16, 0.32, 3.42, -0.07);
-    for (const side of [-1, 1]) for (const axle of [-2, 2]) {
-      piece(trim, drum, iron, x + side * 1.2, 0.39 + axle * 0.07, z + axle, 1.1, 0.46, 1.1, 0, halfPi);
-      line(ochre, x + side * 0.82, 1.24, z + 3.1, 0.5, 0.28, 0.12);
-    }
+  const wreck = (x: number, z: number, base = 'wreck__rusty') => {
+    model('wreck', base, x, 0, z);
+    standIn(() => {
+      block(iron, x, 0.49, z, 2.5, 0.57, 6.4, -0.07);
+      block(rust, x, 1.51, z + 1.85, 2.54, 2.25, 2.28, -0.1);
+      line(glass, x, 2, z + 1.87, 2.6, 0.78, 2.4, -0.1);
+      block(accent, x, 1.23, z - 1.2, 2.5, 1.2, 3.8, -0.07);
+      line(iron, x, 1.8, z - 1.2, 2.16, 0.32, 3.42, -0.07);
+      for (const side of [-1, 1]) for (const axle of [-2, 2]) {
+        piece(trim, drum, iron, x + side * 1.2, 0.39 + axle * 0.07, z + axle, 1.1, 0.46, 1.1, 0, halfPi);
+        line(ochre, x + side * 0.82, 1.24, z + 3.1, 0.5, 0.28, 0.12);
+      }
+    });
   };
   const apron = (x: number, z: number, w: number, l: number) => {
     block(tar, x, -0.19, z, w, 0.45, l);
@@ -223,75 +255,61 @@ export function buildSite(site: Site) {
     block(cream, x, 17.7, z, 8.4, 0.5, 8.4);
     line(red, x, 20, z, 0.18, 5, 0.18);
   };
-  // Gutted concrete block of flats: floor slabs, empty windows, a top floor torn open and rebar sticking out.
-  const ruin = (x: number, z: number, w: number, l: number, floors: number, lean: number, toward: number, c: number) => {
-    const storey = 3.2, h = floors * storey;
+  // A gutted tower, turned and leaning, with slabs at its foot.
+  const ruin = (x: number, z: number, lean: number, toward: number) => {
+    const tower = Math.floor(roll() * TOWERS.length), [w, h, l] = TOWERS[tower];
     // Sink the base so the raised edge of a leaning building stays in the ground.
-    const sink = Math.max(w, l) / 2 * Math.sin(lean) + 0.6;
+    const sink = Math.max(w, l) / 2 * Math.sin(lean) + 0.3;
+    const yaw = Math.floor(roll() * 4) * halfPi + roll() * 0.24 - 0.12;
     frame = new THREE.Matrix4().makeRotationY(toward)
       .multiply(new THREE.Matrix4().makeRotationZ(lean))
-      .multiply(new THREE.Matrix4().makeRotationY(roll() * 0.4 - toward))
+      .multiply(new THREE.Matrix4().makeRotationY(yaw - toward))
       .setPosition(x, -sink, z);
-    const intact = h - storey;
-    block(c, 0, intact / 2, 0, w, intact, l);
-    for (let f = 1; f < floors; f++) {
-      const y = f * storey;
-      piece(main, cube, f % 4 ? concrete : soot, 0, y - 0.1, 0, w + 0.4, 0.28, l + 0.4);
-      if (f === floors - 1) break;
-      for (const [across, span] of [[w, l], [l, w]] as const) {
-        const count = Math.max(2, Math.floor(span / 3.4));
-        for (let k = 0; k < count; k++) {
-          if (roll() < 0.08) continue; // bricked up
-          const t = (k + 0.5) / count * span - span / 2;
-          const burnt = roll() < 0.12;
-          for (const d of [-1, 1]) {
-            const dark = burnt ? soot : hollow;
-            // Far enough from the wall not to flicker against it at the horizon.
-            if (across === w) piece(main, pane, dark, d * (w / 2 + 0.07), y + 1.55, t, 1.5, 1.5, 1, 0, 0, d * halfPi);
-            else piece(main, pane, dark, t, y + 1.55, d * (l / 2 + 0.07), 1.5, 1.5, 1, 0, 0, d > 0 ? 0 : Math.PI);
-          }
-        }
-      }
-    }
-    // The last floor: a broken slab over half the plan, bare pillars and rebar.
-    block(concrete, -w / 4, intact + 0.15, 0, w / 2, 0.3, l, 0, roll() * 0.12 - 0.06);
-    for (const px of [-1, 1]) for (const pz of [-1, 1]) {
-      if (roll() < 0.3) continue;
-      const rise = 0.8 + roll() * (storey - 0.6);
-      block(concrete, px * (w / 2 - 0.4), intact + rise / 2, pz * (l / 2 - 0.4), 0.7, rise, 0.7);
-      for (let r = 0; r < 3; r++) line(rust, px * (w / 2 - 0.4) + roll() * 0.5 - 0.25, intact + rise + 0.5,
-        pz * (l / 2 - 0.4) + roll() * 0.5 - 0.25, 0.05, 1 + roll(), 0.05, roll() * 0.6 - 0.3, roll() * 0.6 - 0.3);
-    }
+    model('ruins', `tower${tower}`);
+    standIn(() => block(concrete, 0, h / 2, 0, w * 0.96, h, l * 0.96));
     frame = null;
-    // Fallen slabs, mostly on the side it leans to (local -X once turned by `toward`).
-    for (let k = 0, count = lean > 0.04 ? 5 : 2; k < count; k++) {
-      const a = toward + Math.PI + roll() * 1.4 - 0.7, r = w / 2 + 1 + roll() * 6;
-      block(roll() < 0.5 ? c : concrete, x + Math.cos(a) * r, 0.3, z - Math.sin(a) * r,
-        2 + roll() * 3, 0.5 + roll() * 0.7, 1.5 + roll() * 3, roll() * 0.6 - 0.3, roll() * 0.6 - 0.3, roll() * 3);
+    // Mostly on the side it leans to (local -X once turned by `toward`).
+    for (let k = 0, count = lean > 0.04 ? 6 : 3; k < count; k++) {
+      const a = toward + Math.PI + roll() * 1.4 - 0.7, r = Math.max(w, l) / 2 + roll() * 5;
+      block(roll() < 0.5 ? plaster : concrete, x + Math.cos(a) * r, 0.2, z - Math.sin(a) * r,
+        1 + roll() * 2.4, 0.3 + roll() * 0.4, 1 + roll() * 2, roll() * 0.7 - 0.35, roll() * 0.7 - 0.35, roll() * 3);
     }
   };
   const kind = site.kind;
   switch (kind) {
-    case 'fuel':
+    case 'fuel': {
+      // The front faces -X. Boxes in the axes of the source file: [from, to] across, up, and towards the road.
+      model('station', 'station');
+      const box = (c: number, x: number[], y: number[], z: number[]) => block(c, -3 - (z[0] + z[1]) / 2, 0.05 + (y[0] + y[1]) / 2, (x[0] + x[1]) / 2,
+        z[1] - z[0], y[1] - y[0], x[1] - x[0]);
+      standIn(() => {
+        box(tar, [-18, 18], [-0.4, 0], [-9.9, 15]);
+        box(cream, [-9, 8.2], [-0.4, 4.6], [-13, -6]);
+        box(rust, [-10, 3.6], [4.35, 5.2], [-1.7, 5.05]);
+        for (const x of [-6.5, 0.1]) box(rust, [x - 0.25, x + 0.25], [0, 4.4], [1.35, 1.85]);
+        box(concrete, [-9, 2.6], [-0.2, 0.19], [0.98, 2.22]);
+        for (const x of [-7.95, -5.05, -1.3]) box(red, [x - 0.45, x + 0.45], [0, 2.1], [1.3, 1.9]);
+        for (const [from, to] of [[-9.5, 4.4], [9.3, 15.4]]) box(concrete, [from, to], [-0.2, 0.15], [7.4, 9.3]);
+        box(rust, [-7.7, -7.4], [0, 3.4], [8.1, 8.5]);
+        box(rust, [-7.88, -7.24], [3.4, 6.3], [7.25, 9.2]);
+        box(rust, [12, 12.35], [0, 8], [8.15, 8.5]);
+        box(ochre, [-14.7, -12.5], [0, 1.28], [-9.8, -8.3]);
+      });
+      wreck(1.6, -13);
+      break;
+    }
     case 'motel':
     case 'rest':
     case 'checkpoint': {
-      const gas = kind === 'fuel', motel = kind === 'motel';
+      const motel = kind === 'motel';
       apron(-8, 0, 24, 36);
       shed(10, 0, 10, motel ? 41 : 23, motel ? 4.8 : 4, cream);
-      sign(gas ? 'GAS' : motel ? 'MOTEL' : kind === 'rest' ? 'PARK' : 'STOP', -21, -16, 8.5, 8, accent);
-      if (gas || kind === 'checkpoint') {
+      sign(motel ? 'MOTEL' : kind === 'rest' ? 'PARK' : 'STOP', -21, -16, 8.5, 8, accent);
+      if (kind === 'checkpoint') {
         block(cream, -9, 5.7, 0, 15, 0.68, 23);
         block(accent, -9, 6.12, 0, 15.1, 0.34, 23.1);
-        for (const z of [-8, 0, 8]) {
-          block(iron, -9, 2.8, z, 0.45, 5.7, 0.45);
-          if (gas) {
-            block(red, -9, 0.9, z + 1, 0.84, 1.8, 1);
-            line(cream, -9, 1.41, z + 1, 0.97, 0.82, 1.08);
-            line(glass, -9, 1.46, z + 1, 0.99, 0.35, 0.72);
-          }
-        }
-        if (!gas) tower(3, 19);
+        for (const z of [-8, 0, 8]) block(iron, -9, 2.8, z, 0.45, 5.7, 0.45);
+        tower(3, 19);
       } else {
         for (let k = 0; k < 4; k++) if (roll() < 0.69) wreck(-11, k * 8 - 12);
         tank(rust, 19, 5, 0, 3.5, 11);
@@ -301,14 +319,43 @@ export function buildSite(site: Site) {
     }
     case 'billboard': sign(roll() > 0.5 ? 'MIRAGE' : 'LAST GAS', 0, 0, 9, 13, accent); break;
     case 'sign': sign('80', 0, 0, 2.3, 2.1, red); break;
-    case 'wreck': wreck(0, 0); break;
-    case 'power':
-      for (const z of [-15, 15]) {
-        block(iron, 0, 5, z, 0.32, 11, 0.32);
-        block(rust, 0, 10, z, 4, 0.24, 0.24);
-      }
-      for (const x of [-1.6, 0, 1.6]) for (const d of [-1, 1]) line(iron, x, 9.5, d * 7.5, 0.056, 0.056, 15.1, -0.09 * d);
+    case 'wreck': wreck(0, 0, 'wreck__crashed'); break;
+    case 'power': {
+      const pole = poleOf(site);
+      frame = pole.frame;
+      model('poles', pole.base);
+      const along = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), turn = new THREE.Quaternion(), scale = new THREE.Vector3();
+      const from = new THREE.Vector3(), to = new THREE.Vector3(), middle = new THREE.Vector3();
+      standIn(() => {
+        for (const [x0, y0, z0, x1, y1, z1] of pole.posts) {
+          const length = along.set(x1 - x0, y1 - y0, z1 - z0).length();
+          turn.setFromUnitVectors(up, along.normalize());
+          matrix.compose(middle.set(x0 + x1, y0 + y1, z0 + z1).multiplyScalar(0.5), turn, scale.set(0.27, length, 0.27)).premultiply(pole.frame);
+          if (!replaced) main.add(cube, matrix, rust);
+          solid.add(cube, matrix);
+        }
+      });
+      frame = null;
+      if (!site.next) break;
+      const next = poleOf(site.next), { x, y, z, yaw } = site.next;
+      const there = new THREE.Matrix4().makeRotationY(yaw).setPosition(x, y, z).multiply(next.frame)
+        .premultiply(new THREE.Matrix4().makeRotationY(site.yaw).setPosition(site.x, site.y, site.z).invert());
+      const forward = new THREE.Vector3(0, 0, 1), PIECES = 10;
+      pole.hooks.forEach((hook, k) => {
+        const slack = 1 + roll() * 0.7;
+        if (roll() < 0.08) return; // fell long ago
+        const a = new THREE.Vector3(...hook).applyMatrix4(pole.frame), b = new THREE.Vector3(...next.hooks[k]).applyMatrix4(there);
+        const at = (t: number, v: THREE.Vector3) => v.lerpVectors(a, b, t).setY(a.y + (b.y - a.y) * t - 4 * slack * t * (1 - t));
+        for (let i = 0; i < PIECES; i++) {
+          at(i / PIECES, from);
+          at((i + 1) / PIECES, to);
+          const length = along.subVectors(to, from).length();
+          turn.setFromUnitVectors(forward, along.normalize());
+          trim.add(wire, matrix.compose(middle.addVectors(from, to).multiplyScalar(0.5), turn, scale.set(0.05, 0.05, length + 0.02)), 0x1b1917);
+        }
+      });
       break;
+    }
     case 'barrier':
       block(concrete, 0, 0.39, 0, 0.75, 1.15, 6);
       for (const z of [-2, 0, 2]) line(ochre, 0, 0.6, z, 0.8, 0.58, 0.53, -0.38);
@@ -329,10 +376,8 @@ export function buildSite(site: Site) {
       // Two crossing streets stay clear. The lean grows with the height, so tall ones look on the verge of falling.
       for (const x of [-58, -27, 27, 58]) for (const z of [-58, -27, 27, 58]) {
         if (Math.hypot(x, z) > 86 || roll() < 0.12) continue;
-        const floors = 3 + Math.floor(roll() ** 0.8 * 10);
-        const lean = roll() < 0.35 ? 0 : (0.04 + roll() * 0.18) * Math.min(1, floors / 7);
-        const c = [concrete, plaster, cream, ochre, soot][Math.floor(roll() * 5)];
-        ruin(x + roll() * 4 - 2, z + roll() * 4 - 2, 11 + roll() * 6, 11 + roll() * 6, floors, lean, roll() * Math.PI * 2, c);
+        const lean = roll() < 0.45 ? 0 : 0.03 + roll() * 0.12;
+        ruin(x + roll() * 3 - 1.5, z + roll() * 3 - 1.5, lean, roll() * Math.PI * 2);
       }
       wreck(6, 33);
       wreck(-5, -40);
@@ -492,20 +537,22 @@ export function buildSite(site: Site) {
       }
       break;
     case 'rail':
-      for (const d of [-1, 1]) line(iron, 0, 0.08, d * 1.1, 210, 0.18, 0.18);
-      for (let x = -104; x < 105; x += 2) line(rust, x, 0, 0, 0.44, 0.1, 3);
-      for (let x = 25; x < 102; x += 17) {
-        block(iron, x, 0.8, 0, 16, 1.6, 3);
-        if (x === 25) block(accent, x, 3, 0, 15, 3.4, 3);
-        else tank(roll() > 0.5 ? rust : concrete, x, 3, 0, 3.4, 14, 0, halfPi);
-        for (const side of [-1, 1]) piece(trim, drum, iron, x + side * 5, 0.67, 0, 1.47, 3.2, 1.47, halfPi);
+      for (const d of [-1, 1]) line(iron, 0, 0.08, d * GAUGE, 210, 0.18, 0.12);
+      for (let x = -104; x < 105; x += 2) line(rust, x, 0, 0, 0.44, 0.1, 2.6);
+      for (let x = 27; x < 100; x += 19.2) {
+        model('train', 'tankcar', x, 0.17, 0, roll() < 0.5 ? 0 : Math.PI);
+        standIn(() => {
+          tank(rust, x, 2.6, 0, 3.4, 16.2, 0, halfPi);
+          for (const d of [-1, 1]) block(iron, x + d * 6.4, 0.7, 0, 3.4, 1.1, 2.4);
+          block(iron, x, 1.1, 0, 18.6, 0.4, 0.8);
+        });
       }
       break;
     case 'track': {
       // One piece of an endless line, along local X, in step with the rails of the 'rail' crossing.
       const length = site.length ?? 64;
-      for (const d of [-1, 1]) piece(main, cube, iron, 0, 0.08, d * 1.1, length + 0.04, 0.18, 0.18);
-      for (let x = -length / 2 + 1; x < length / 2; x += 2) line(rust, x, 0, 0, 0.44, 0.1, 3);
+      for (const d of [-1, 1]) piece(main, cube, iron, 0, 0.08, d * GAUGE, length + 0.04, 0.18, 0.12);
+      for (let x = -length / 2 + 1; x < length / 2; x += 2) line(rust, x, 0, 0, 0.44, 0.1, 2.6);
       break;
     }
     case 'pipeline': {
@@ -537,27 +584,13 @@ export function buildSite(site: Site) {
     }
     default: kind satisfies never;
   }
-  // Hand-built models replace the boxes (the boxes still make the collider).
-  const modelled = hasSiteModels() && (kind === 'fuel' || kind === 'wreck');
-  if (modelled) {
-    detail.clear();
-    if (kind === 'fuel') {
-      root.add(siteModel('fuel', 'fuel__static', accent));
-      modules.push({ file: 'wreck', node: 'wreck__rusty', x: 0, y: 0, z: -13 });
-    } else modules.push({ file: 'wreck', node: 'wreck__crashed', x: 0, y: 0, z: 0 });
-    for (const m of modules) {
-      const model = siteModel(m.file, m.node);
-      model.position.set(m.x, m.y, m.z);
-      root.add(model);
-    }
-  } else {
-    root.add(main.mesh());
-    if (trim.count) detail.add(trim.mesh());
-  }
+  if (main.count) root.add(main.mesh());
+  if (trim.count) detail.add(trim.mesh());
+  const reach = kind === 'power' ? 260 : 320 + site.radius; // cables are thinner than a pixel further away
   return {
     root, vertices: solid.positions.slice(0, solid.vertices * 3), indices: solid.indices.slice(0, solid.count),
     update(distance: number, time: number) {
-      detail.visible = distance < 320 + site.radius;
+      detail.visible = distance < reach;
       for (let i = 0; i < rotors.length; i++) rotors[i].rotation.z = time * (0.25 + 0.04 * i) + i;
     },
     dispose() {

@@ -2,17 +2,24 @@ import * as THREE from 'three';
 import { loadModel } from './loading';
 import { linkSky } from './sky';
 
-// Hand-built site models (assets/sites/*/build_*.py), three levels of detail per file.
-// Until they are loaded, or if loading fails, buildSite keeps the box prototype.
-const FILES = ['fuel', 'wreck'] as const;
-const LEVELS = [['near', 0], ['mid', 60], ['far', 250]] as const;
-// The atlas paints accent surfaces in this colour; its alpha marks them for the per-site accent.
-const PAINTED = new THREE.Color(0x437a80);
+// Models that replace the boxes of buildSite, with levels of detail: tools/build-sites.mjs, and assets/sites/wreck for the pick-ups.
+// Until they are loaded, or if loading fails, buildSite keeps the boxes.
+const LEVELS = ['near', 'mid', 'far'] as const;
+/** Distance in metres from which each level is drawn. A pack is one file, except the wrecks with one file per level. */
+const PACKS = {
+  station: [0, 130, 340],
+  poles: [0, 70, 200],
+  ruins: [0, 0, 130],
+  train: [0, 90, 280],
+  wreck: [0, 60, 250],
+} as const;
+export type Pack = keyof typeof PACKS;
+const packs = Object.keys(PACKS) as Pack[];
+const fileOf = (pack: Pack, level: string) => pack === 'wreck' ? `sites/wreck_${level}.glb` : `sites/${pack}.glb`;
 
-export const SITE_FILES = FILES.flatMap((file) => LEVELS.map(([lod]) => `sites/${file}_${lod}.glb`));
+export const SITE_FILES = [...new Set(packs.flatMap((pack) => LEVELS.map((level) => fileOf(pack, level))))];
 
 const scenes = new Map<string, THREE.Object3D>();
-const tinted = new Map<string, THREE.Material>();
 
 function prepare(material: THREE.Material): void {
   material.onBeforeCompile = linkSky;
@@ -25,18 +32,31 @@ function prepare(material: THREE.Material): void {
   }
 }
 
+/** Rust, wood and concrete have no reflections: the cheaper material looks the same. */
+function matt(source: THREE.Material): THREE.Material {
+  if (!(source instanceof THREE.MeshStandardMaterial)) return source;
+  const { name, color, map, normalMap, normalScale, side, alphaTest, vertexColors } = source;
+  return new THREE.MeshLambertMaterial({ name, color, map, normalMap, normalScale, side, alphaTest, vertexColors });
+}
+
 export async function loadSiteModels(): Promise<void> {
   try {
-    await Promise.all(FILES.flatMap((file) => LEVELS.map(async ([lod]) => {
-      const gltf = await loadModel(`sites/${file}_${lod}.glb`);
+    await Promise.all(SITE_FILES.map(async (file) => {
+      const gltf = await loadModel(file);
+      const made = new Map<THREE.Material, THREE.Material>();
       gltf.scene.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;
         o.castShadow = o.receiveShadow = true;
         o.userData.shared = true;
-        for (const m of [o.material].flat()) prepare(m);
+        const source = o.material as THREE.Material;
+        if (!made.has(source)) {
+          made.set(source, file.includes('wreck') ? source : matt(source));
+          prepare(made.get(source)!);
+        }
+        o.material = made.get(source);
       });
-      scenes.set(`${file}_${lod}`, gltf.scene);
-    })));
+      scenes.set(file, gltf.scene);
+    }));
   } catch (error) {
     console.warn('Site models unavailable, keeping the prototype', error);
     scenes.clear();
@@ -44,44 +64,23 @@ export async function loadSiteModels(): Promise<void> {
 }
 
 export function hasSiteModels(): boolean {
-  return scenes.size === FILES.length * LEVELS.length;
+  return scenes.size === SITE_FILES.length;
 }
 
-function accentMaterial(source: THREE.Material, accent: number): THREE.Material {
-  const key = `${source.uuid}:${accent}`;
-  let material = tinted.get(key);
-  if (!material) {
-    const ratio = new THREE.Color(accent);
-    ratio.setRGB(ratio.r / PAINTED.r, ratio.g / PAINTED.g, ratio.b / PAINTED.b);
-    material = source.clone();
-    material.onBeforeCompile = (shader) => {
-      linkSky(shader);
-      shader.uniforms.uAccent = { value: ratio };
-      shader.fragmentShader = 'uniform vec3 uAccent;\n' + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-        #ifdef USE_MAP
-          diffuseColor.rgb *= mix(vec3(1.0), uAccent, step(0.5, sampledDiffuseColor.a));
-        #endif
-        diffuseColor.a = 1.0;`);
-    };
-    tinted.set(key, material);
-  }
-  return material;
+/** What the build script wrote on a model. */
+export function siteExtras(pack: Pack, base: string): Record<string, unknown> {
+  return scenes.get(fileOf(pack, 'near'))?.getObjectByName(`${base}__near`)?.userData ?? {};
 }
 
-/** A level-of-detail object for node `<base>__<lod>` of `<file>_<lod>.glb`, at the module origin. */
-export function siteModel(file: (typeof FILES)[number], base: string, accent?: number): THREE.LOD {
+/** A level-of-detail object for the nodes `<base>__<level>` of a pack, at the module origin. */
+export function siteModel(pack: Pack, base: string): THREE.LOD {
   const lod = new THREE.LOD();
-  for (const [level, distance] of LEVELS) {
-    const node = scenes.get(`${file}_${level}`)?.getObjectByName(`${base}__${level}`);
-    if (!node) continue;
+  LEVELS.forEach((level, i) => {
+    const node = scenes.get(fileOf(pack, level))?.getObjectByName(`${base}__${level}`);
+    if (!node) return;
     const copy = node.clone(true);
     copy.position.set(0, 0, 0);
-    if (accent !== undefined) copy.traverse((o) => {
-      if (o instanceof THREE.Mesh && !Array.isArray(o.material) && o.material.name.startsWith(`${file}_site`)) {
-        o.material = accentMaterial(o.material, accent);
-      }
-    });
-    lod.addLevel(copy, distance);
-  }
+    lod.addLevel(copy, PACKS[pack][i]);
+  });
   return lod;
 }

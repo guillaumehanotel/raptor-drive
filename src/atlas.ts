@@ -27,6 +27,7 @@ export interface Site {
   yaw: number; // radians around +Y, local +Z turns towards +X
   pitch?: number; // radians around local Z after the yaw: local +X climbs (corridor pieces)
   length?: number; // m along local X (corridor pieces)
+  next?: Omit<Site, 'kind' | 'radius' | 'next'>; // the pole that holds the other end of the cables
 }
 interface Point { x: number; z: number; y: number }
 interface Segment extends Point {
@@ -39,6 +40,8 @@ const local: Kind[] = ['village', 'mine', 'pump', 'solar', 'wind', 'oasis', 'rac
 const rare: Kind[] = ['airfield', 'boneyard', 'dam', 'base', 'observatory', 'port', 'refinery'];
 // Railways and pipelines are not drawn here: a row of districts carries one for its whole length.
 const crossings: Kind[] = ['bridge', 'broken', 'tunnel', 'aqueduct'];
+/** Utility poles along the main road: m between two of them, and the fewest in a row. */
+const POLES = { step: 46, least: 6 };
 const CORRIDOR_HOLD = 160;   // m each side of a crossing where the line stays at the crossing's height
 const CORRIDOR_GRADE = 0.015;
 const CORRIDOR_KNOT = 512;   // m between height samples of the line
@@ -188,7 +191,6 @@ export class Atlas {
       site('sign', x - bank * (width + 2.6 + roll(33) * 2), y, stopAt.z - 36 - roll(34) * 42, 3, bank * 0.15);
       site('wreck', x - bank * (width + 6 + roll(35) * 24), y, stopAt.z + roll(36) * 97 - 42, 8, roll(37) * Math.PI * 2);
       site('billboard', x + bank * (width + 10 + roll(38) * 14), y, stopAt.z + 118 + roll(39) * 38, 9, bank * (0.2 + roll(40) * 0.5));
-      site('power', x - bank * (width + 8 + roll(41) * 12), y, z + 870 - roll(42) * 135, 16, (roll(43) - 0.5) * 0.33);
     }
     const exceptional = roll(10) < 0.21;
     // Ruined towns take over some ordinary districts: the other districts keep their usual site.
@@ -346,10 +348,54 @@ export class Atlas {
         });
       }
     }
+    this.poles(segments, sites, mainStart, crossingZ, width, roll);
     if (this.districts.size >= 36) this.districts.delete(this.districts.keys().next().value!);
     const result = { segments, sites };
     this.districts.set(key, result);
     return result;
+  }
+
+  /** Lines of utility poles beside the main road, before and after its crossing. They never stop at a pair: a line is long or is not there. */
+  private poles(segments: Segment[], sites: Site[], mainStart: number, crossing: number, width: number, roll: (n: number) => number): void {
+    const main = segments.slice(mainStart).filter((s) => s.profile);
+    const { step, least } = POLES;
+    for (const [part, from, to, share] of [[0, 208, crossing - 150, 0.75], [1, crossing + 180, SPACING - 200, 0.6]] as const) {
+      if (roll(1500 + part) > share) continue;
+      const side = roll(1502 + part) < 0.5 ? -1 : 1;
+      const gap = width + 9 + roll(1504 + part) * 5;
+      const runs: Site[][] = [[]];
+      // Along the road itself: in the hills it winds, and 16 m further north can be 40 m further on.
+      let travelled = step;
+      for (let n = Math.ceil(from / 16); n * 16 <= to; n++) {
+        travelled += 1 / Math.sqrt(main[n].inverse);
+        if (travelled < step) continue;
+        travelled = 0;
+        // Something in the way: a little further, or a little sooner.
+        const pole = [0, 1, -1].map((shift) => {
+          const s = main[n + shift];
+          if (!s) return;
+          const heading = Math.atan2(s.dx, s.dz), at = offset(s, heading, side * gap, 0);
+          if (segments.some((o) => distanceSquared(at, o) < square(o.width + 4))) return;
+          if (sites.some((o) => square(o.x - at.x) + square(o.z - at.z) < square(minor(o) ? 0 : o.radius + 8))) return;
+          return { kind: 'power' as const, ...at, y: s.profile!(at.z), radius: 3, yaw: heading, seed: Math.floor(roll(1600 + n) * 1e7) };
+        }).find((p) => p);
+        if (pole) runs[runs.length - 1].push(pole);
+        else runs.push([]);
+      }
+      for (const run of runs) {
+        if (run.length < least) continue;
+        // The small things already there make room.
+        for (let k = sites.length - 1; k >= 0; k--) {
+          const o = sites[k];
+          if (minor(o) && o.kind !== 'power' && run.some((p) => square(o.x - p.x) + square(o.z - p.z) < square(Math.min(o.radius, 6) + 1))) sites.splice(k, 1);
+        }
+        run.forEach((pole, k) => {
+          const next = run[k + 1];
+          if (next) pole.next = { x: next.x, y: next.y, z: next.z, yaw: next.yaw, seed: next.seed };
+          sites.push(pole);
+        });
+      }
+    }
   }
 
   private tile(cx: number, cz: number): District {
