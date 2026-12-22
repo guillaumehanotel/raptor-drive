@@ -12,13 +12,13 @@ import type { TireMark } from './tracks';
 
 // Model space (three.js, from the Blender export): front = +Z, left = +X, up = +Y,
 // origin on the ground under the middle of the truck.
-const ALL_CARS = ['ranger', 'peugeot', 'harley', 'tuktuk', 'verona', 'vw', 'teemto', 'multipla', 'batmobile', 'impala', 'sandshark', 'hopper', 'delorean', 'citroen', 'sv650'] as const;
+const ALL_CARS = ['ranger', 'peugeot', 'harley', 'tuktuk', 'verona', 'vw', 'teemto', 'multipla', 'batmobile', 'impala', 'sandshark', 'hopper', 'delorean', 'citroen', 'sv650', 'gti', 'forklift', 'boomlift'] as const;
 export type Car = typeof ALL_CARS[number];
 /** Only those whose files are there. The tools that run outside vite.config have no list. */
 export const CARS: readonly Car[] = ALL_CARS.filter((car) => typeof MODELS === 'undefined' || `${car}.glb` in MODELS);
 
-/** The box around the body, in metres. */
-const BOXES: Partial<Record<Car, { halfX: number; bottom: number; top: number }>> = {
+/** The box around the body, in metres. `halfZ` when something sticks out of it: the forks, the boom and its basket. */
+const BOXES: Partial<Record<Car, { halfX: number; bottom: number; top: number; halfZ?: number }>> = {
   multipla: { halfX: 0.9, bottom: 0.2, top: 1.61 },
   batmobile: { halfX: 1.68, bottom: 0.32, top: 1.4 },
   impala: { halfX: 0.98, bottom: 0.25, top: 1.34 },
@@ -26,9 +26,13 @@ const BOXES: Partial<Record<Car, { halfX: number; bottom: number; top: number }>
   sandshark: { halfX: 0.85, bottom: 0.36, top: 1.24 },
   hopper: { halfX: 0.97, bottom: 0.33, top: 1.7 },
   citroen: { halfX: 0.75, bottom: 0.24, top: 1.5 },
+  gti: { halfX: 0.79, bottom: 0.2, top: 1.34 },
+  forklift: { halfX: 0.56, bottom: 0.2, top: 1.95, halfZ: 1.18 },
+  boomlift: { halfX: 0.95, bottom: 0.38, top: 1.75, halfZ: 1.45 },
 };
 export const WHEEL_NAMES = ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'] as const;
 const FRONT = [true, true, false, false];
+const REAR_STEER: Car = 'forklift'; // drawn only: it still drives like the others
 const RIDER_TOP = 1.75; // m, the hat on a two-wheeler
 
 export const GRAVITY = 14; // m/s², above 9.81 so jumps feel heavy instead of floaty
@@ -393,7 +397,7 @@ export class Vehicle {
         .setAngularDamping(0.4),
     );
     const halfX = pod ? 1.5 : sized ? sized.halfX : taxi ? 0.68 : van ? 0.81 : bike ? 0.235 : peugeot ? 0.93 : BODY_WIDTH / 2;
-    const halfZ = car === 'verona' ? 0.84 : bike ? 0.96 : size.z / 2 - 0.1;
+    const halfZ = sized?.halfZ ? sized.halfZ : car === 'verona' ? 0.84 : bike ? 0.96 : size.z / 2 - 0.1;
     const bottom = pod ? 0.65 : sized ? sized.bottom : taxi || van ? 0.23 : bike ? 0.16 : peugeot ? 0.2 : radius + 0.1;
     const top = pod ? 2.5 : sized ? sized.top : taxi ? 1.91 : van ? 1.88 : bike ? 1.22 : (peugeot ? 1.46 : ROOF) - 0.05;
     const halfY = (top - bottom) / 2;
@@ -886,7 +890,7 @@ export class Vehicle {
 
   private drive(input: DriveInput, forward: number, planar: number, dt: number): void {
     // One pedal per direction: "forward" brakes while rolling backward, "reverse" brakes while rolling forward.
-    const maxSpeed = this.car === 'teemto' ? 185 : this.car === 'verona' ? 15 : this.car === 'tuktuk' ? 28 : this.car === 'vw' ? 43 : this.car === 'multipla' ? 46 : this.car === 'citroen' ? 36 : this.car === 'delorean' ? 68 : this.car === 'batmobile' ? 105 : TUNING.topSpeed;
+    const maxSpeed = this.car === 'teemto' ? 185 : this.car === 'verona' ? 15 : this.car === 'tuktuk' ? 28 : this.car === 'vw' ? 43 : this.car === 'multipla' ? 46 : this.car === 'citroen' ? 36 : this.car === 'gti' ? 62 : this.car === 'forklift' ? 26 : this.car === 'boomlift' ? 22 : this.car === 'delorean' ? 68 : this.car === 'batmobile' ? 105 : TUNING.topSpeed;
     const speedRatio = Math.min(Math.abs(forward) / maxSpeed, 1);
     let engine = 0;
     let brake = 0;
@@ -900,7 +904,7 @@ export class Vehicle {
       brake = planar < 1.5 ? TUNING.parkingBrake : TUNING.idleBrake;
     }
 
-    engine *= this.car === 'teemto' ? 1.8 : this.car === 'verona' ? 0.32 : this.car === 'tuktuk' ? 0.55 : this.car === 'vw' ? 0.72 : this.car === 'sandshark' ? 1.2 : this.car === 'multipla' ? 0.68 : this.car === 'citroen' ? 0.5 : this.car === 'sv650' ? 1.15 : this.car === 'delorean' ? 0.9 : this.car === 'batmobile' ? 1.5 : 1;
+    engine *= this.car === 'teemto' ? 1.8 : this.car === 'verona' ? 0.32 : this.car === 'tuktuk' ? 0.55 : this.car === 'vw' ? 0.72 : this.car === 'sandshark' ? 1.2 : this.car === 'multipla' ? 0.68 : this.car === 'citroen' ? 0.5 : this.car === 'forklift' ? 0.6 : this.car === 'boomlift' ? 0.55 : this.car === 'sv650' ? 1.15 : this.car === 'delorean' ? 0.9 : this.car === 'batmobile' ? 1.5 : 1;
     const pedal = Math.max(input.throttle, input.reverse);
     this.lights.brake.lit = input.handbrake || (pedal > 0.05 && brake > 0);
     if (engine) this.lights.reverse.lit = engine < 0;
@@ -1042,7 +1046,7 @@ export class Vehicle {
       const index = single ? i / 2 : this.car === 'tuktuk' ? i - 1 : i;
       const c = this.connections[i];
       const [wa, wb] = [a.wheels[i], b.wheels[i]];
-      const steer = THREE.MathUtils.lerp(wa.steer, wb.steer, alpha);
+      const steer = this.car === REAR_STEER ? -lerp(a.wheels[i ^ 2].steer, b.wheels[i ^ 2].steer, alpha) : lerp(wa.steer, wb.steer, alpha);
       const spin = THREE.MathUtils.lerp(wa.spin, wb.spin, alpha);
       const wheel = this.wheels[index];
       let length = lerp(wa.length, wb.length, alpha);

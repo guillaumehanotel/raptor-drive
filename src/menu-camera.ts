@@ -31,7 +31,9 @@ export class MenuCamera {
 
   /** Fit the view to a vehicle. */
   fit(extent: THREE.Box3): void {
-    const share = extent.getSize(new THREE.Vector3()).length() / 2 / FRAME.radius;
+    const size = extent.getSize(new THREE.Vector3());
+    size.z = 2 * Math.max(-extent.min.z, extent.max.z); // the view turns around the origin, which forks or a boom leave far behind
+    const share = size.length() / 2 / FRAME.radius;
     this.wanted.scale = share < 1 ? share ** FRAME.small : share;
     this.wanted.target = extent.max.y * FRAME.height;
   }

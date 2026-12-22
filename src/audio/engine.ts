@@ -120,6 +120,24 @@ const SPORT_TWIN = {
   'exhaust.length': 1.2, 'exhaust.diameter': 42, 'exhaust.muffler': 0.26, 'exhaust.resonatorFreq': 150,
   'trans.ratios': DRIVES.sv650.ratios.join(','), 'trans.clunk': 0.4,
 };
+// The 1.9 injected four, free-breathing and eager.
+const XU9 = {
+  ...BOXER, 'engine.firingOrder': '1,3,4,2', 'engine.bankA': '1,2,3,4', 'engine.cylLevels': '1.03,0.97,1.02,0.98', 'engine.idle': DRIVES.gti.idle,
+  'engine.basePitch': 67, 'engine.pitchRise': 10, 'engine.decay': 20, 'engine.click': 0.3, 'engine.idleRough': 1, 'engine.harmonics': 0.46,
+  'exhaust.length': 1.9, 'exhaust.diameter': 50, 'exhaust.muffler': 0.34, 'exhaust.resonatorFreq': 190, 'pops.crackle': 0.26, 'trans.ratios': DRIVES.gti.ratios.join(','), 'trans.clunk': 0.3,
+};
+// A small industrial four on gas: soft, with the hydraulic pump whining along.
+const GAS_FOUR = {
+  ...BOXER, 'engine.firingOrder': '1,3,4,2', 'engine.bankA': '1,2,3,4', 'engine.idle': DRIVES.forklift.idle,
+  'engine.basePitch': 62, 'engine.pitchRise': 5, 'engine.click': 0.36, 'engine.idleRough': 0.9, 'exhaust.length': 0.9, 'exhaust.muffler': 0.62,
+  'acc.alternator': 0.55, 'acc.fuelPump': 0.5, 'pops.crackle': 0.04, 'pops.backfire': 0.02, 'trans.ratios': DRIVES.forklift.ratios.join(','),
+};
+// The boom lift's three-cylinder diesel, hardly silenced.
+const SITE_DIESEL = {
+  ...DIESEL, 'engine.cylinders': 3, 'engine.firingOrder': '1,3,2', 'engine.bankA': '1,2,3', 'engine.cylLevels': '1.08,0.94,1.03', 'engine.idle': DRIVES.boomlift.idle,
+  'engine.basePitch': 53, 'engine.pitchRise': 4, 'engine.click': 0.85, 'engine.idleRough': 2, 'exhaust.length': 0.7, 'exhaust.muffler': 0.45, 'turbo.enabled': false,
+  'acc.fuelPump': 0.5, 'vib.panels': 0.5, 'trans.ratios': DRIVES.boomlift.ratios.join(','),
+};
 
 const buffers = (size: number) => STEMS.map(() => [new Float32Array(size), new Float32Array(size)]);
 
@@ -136,7 +154,7 @@ export class EngineSound {
     // Allocate once outside the real-time render loop. Only the selected engine runs.
     const build = (params: Record<string, number | string | boolean>) =>
       new EngineDSP(rate, { params, rpm: Number(params['engine.idle']), gear: 1 });
-    this.engines = { ranger: build(V6), peugeot: build(TRIPLE), harley: build(TWIN), tuktuk: build(SINGLE), vw: build(BOXER), sandshark: build(FOUR), hopper: build(RACING_V6), multipla: build(DIESEL), batmobile: build(TURBINE_V8), impala: build(V8), delorean: build(PRV), citroen: build(FLAT_TWIN), sv650: build(SPORT_TWIN), verona: null, teemto: null };
+    this.engines = { ranger: build(V6), peugeot: build(TRIPLE), harley: build(TWIN), tuktuk: build(SINGLE), vw: build(BOXER), sandshark: build(FOUR), hopper: build(RACING_V6), multipla: build(DIESEL), batmobile: build(TURBINE_V8), impala: build(V8), delorean: build(PRV), citroen: build(FLAT_TWIN), sv650: build(SPORT_TWIN), gti: build(XU9), forklift: build(GAS_FOUR), boomlift: build(SITE_DIESEL), verona: null, teemto: null };
     this.turbines = [new Turbine(rate, 0), new Turbine(rate, 1)];
     this.fadeStep = 1 / (0.025 * rate);
   }

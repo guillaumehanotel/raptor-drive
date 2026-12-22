@@ -34,6 +34,9 @@ export class Flames {
       : car === 'impala' ? [new THREE.Vector3(0.6, 0.27, -2.95), new THREE.Vector3(-0.6, 0.27, -2.95)]
       : car === 'delorean' ? [new THREE.Vector3(0.36, 0.98, -2.2), new THREE.Vector3(-0.36, 0.98, -2.2)]
       : car === 'citroen' ? [new THREE.Vector3(0.52, 0.31, -1.8)]
+      : car === 'gti' ? [new THREE.Vector3(0.475, 0.25, -1.8)]
+      : car === 'forklift' ? [new THREE.Vector3(0, 0.6, -1.2)]
+      : car === 'boomlift' ? [new THREE.Vector3(0.45, 1.15, -1.3)]
       : car === 'sv650' ? [new THREE.Vector3(-0.22, 0.59, -0.83)]
       : bike ? [new THREE.Vector3(-0.174, 0.195, -1.02)] : peugeot ? [new THREE.Vector3(0.64, 0.28, -2.12), new THREE.Vector3(-0.64, 0.28, -2.12)] : TIPS;
     const girth = car === 'batmobile' ? 2.3 : 1; // a single turbine

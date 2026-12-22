@@ -84,7 +84,7 @@ class Marks {
     const h = (dx: number, dz: number) => floorAt(terrain, x + dx, z + dz, y);
     m.at.y = h(0, 0) + 0.019;
     m.normal.set(h(-0.2, 0) - h(0.2, 0), 0.4, h(0, -0.2) - h(0, 0.2)).normalize();
-    this.batch.add(m.at,m.normal,angle,width,1,length,0.225,index);
+    this.batch.add(m.at,m.normal,angle,width,1,length,0.13,index);
     m.width = width; m.length = length; m.angle = angle; m.age = 0;
   }
   draw(dt: number) {
@@ -98,7 +98,7 @@ class Marks {
       m.age += dt;
       live ||= m.age < 90;
       if (!tint && m.age <= 82) continue;
-      const intensity = 0.045 + 0.18 * Math.exp(-m.age / 25);
+      const intensity = 0.035 + 0.095 * Math.exp(-m.age / 25);
       if (m.age > 82) {
         const fade = Math.max(0,(90-m.age)/8);
         this.batch.add(m.at,m.normal,m.angle,m.width*fade,1,m.length*fade,intensity,i);
@@ -242,8 +242,8 @@ export class Blood {
       const distance = eye ? eye.distanceTo(d.at) : 5;
       if (distance < 1.15) continue;
       const r = d.size * THREE.MathUtils.smoothstep(distance, 1.15, 3.1);
-      if (d.mist) this.cloud.add(d.at, up, 0, r, r, r, 0.45 * d.life);
-      else this.spray.add(d.at, this.direction.copy(d.velocity).normalize(), 0, r, r * 2.8, r, 0.31);
+      if (d.mist) this.cloud.add(d.at, up, 0, r, r, r, 0.3 * d.life);
+      else this.spray.add(d.at, this.direction.copy(d.velocity).normalize(), 0, r, r * 2.8, r, 0.2);
     }
     this.spray.flush(); this.cloud.flush();
     this.pools.draw(dt); this.prints.draw(dt);

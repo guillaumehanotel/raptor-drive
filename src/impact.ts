@@ -66,6 +66,16 @@ export class ImpactRig {
     } else if (car === 'citroen') {
       box(x, 0.24, 0.98, -z, z);
       box(0.6, 0.98, 1.52, -z + 0.35, 0.6);
+    } else if (car === 'gti') {
+      box(x, 0.21, 0.74, -z, z);
+      box(0.62, 0.74, 1.34, -z + 0.15, 0.75);
+    } else if (car === 'forklift') {
+      box(x, 0.12, 1.0, -z, z);
+      box(0.5, 1.0, 2.0, -0.6, z);
+      box(0.36, 0.03, 0.14, z, 2.55); // the forks
+    } else if (car === 'boomlift') {
+      box(0.8, 0.38, 0.82, -1.47, 1.42);
+      box(x, 0.9, 1.72, -1.25, 0.58);
     } else if (car === 'delorean') {
       box(x, 0.22, 0.8, -z, z);
       box(0.7, 0.8, 1.18, -z + 0.2, 0.7);

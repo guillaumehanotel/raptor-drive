@@ -10,7 +10,7 @@ try {
   const errors = [], loads = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('request', r => {
-    const id = r.url().match(/\/(ranger|peugeot|harley|tuktuk|verona|vw|teemto|multipla|batmobile|impala|sandshark|hopper|delorean|citroen|sv650)\.glb$/)?.[1];
+    const id = r.url().match(/\/(ranger|peugeot|harley|tuktuk|verona|vw|teemto|multipla|batmobile|impala|sandshark|hopper|delorean|citroen|sv650|gti|forklift|boomlift)\.glb$/)?.[1];
     if (id) loads.push(id);
   });
   const held = Promise.withResolvers();

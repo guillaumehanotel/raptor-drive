@@ -17,4 +17,7 @@ export const NAMES: Record<Car, { full: string; short: string }> = {
   delorean: { full: 'DeLorean', short: 'DeLorean' },
   citroen: { full: 'Citroën 2CV Charleston', short: '2CV' },
   sv650: { full: 'Suzuki SV650', short: 'SV650' },
+  gti: { full: 'Peugeot 205 GTI', short: '205 GTI' },
+  forklift: { full: 'Chariot élévateur', short: 'Chariot' },
+  boomlift: { full: 'Nacelle Manitou', short: 'Nacelle' },
 };

@@ -22,6 +22,9 @@ export const DRIVES = {
   delorean: { idle: 870, ratios: [3.36, 2.06, 1.38, 1.06, 0.82], reverse: 3.18, final: 3.44, radius: 0.32 },
   citroen: { idle: 780, ratios: [5.2, 2.8, 1.85, 1.32], reverse: 5.2, final: 4.1, radius: 0.306 },
   sv650: { idle: 1250, ratios: [2.46, 1.78, 1.38, 1.13, 0.96, 0.85], reverse: 2.46, final: 4, radius: 0.315 },
+  gti: { idle: 890, ratios: [2.92, 1.85, 1.36, 1.07, 0.87], reverse: 3.33, final: 4.05, radius: 0.279 },
+  forklift: { idle: 760, ratios: [4.4, 2.3], reverse: 4.4, final: 4.4, radius: 0.319 },
+  boomlift: { idle: 920, ratios: [4.2, 2.2], reverse: 4.2, final: 5.2, radius: 0.37 },
   peugeot: { idle: 825, ratios: [4.1, 2.37, 1.56, 1.16, 0.86, 0.67], reverse: 3.7, final: 3.25, radius: 0.326 },
   harley: { idle: 980, ratios: [2.65, 1.89, 1.41, 1.17, 1], reverse: 2.65, final: 3.6, radius: 0.325 },
 };

@@ -15,7 +15,7 @@ interface SeatSpec {
   offset: THREE.Vector3;
   /** Smaller, under a low roof. */
   scale?: number;
-  /** Right grip in the vehicle's frame, mirrored for the left (two-wheelers and tuk-tuk). */
+  /** Right grip in the vehicle's frame, mirrored for the left (two-wheelers, tuk-tuk and boom lift). */
   hand?: THREE.Vector3;
   /** Steering wheel centre in the vehicle's frame (cars): hands at ten to two on the rim. */
   wheel?: THREE.Vector3;
@@ -42,6 +42,10 @@ const SEATS = {
   impala: { offset: point(0.488, -0.146, 0.178), scale: 0.88, wheel: point(0.488, 0.943, 0.272), grip: { radius: 0.15, angle: 1.05 }, knee: point(0.16, 0.86, 0.12), foot: point(0.16, 0.54, 0.4) },
   delorean: { offset: point(0.462, -0.125, 0.003), scale: 0.75, wheel: point(0.462, 0.69, 0.265), grip: { radius: 0.15, angle: 1.05 }, knee: point(0.16, 0.84, 0.12), foot: point(0.14, 0.58, 0.42) },
   citroen: { offset: point(0.255, 0.073, 0.147), scale: 0.85, wheel: point(0.255, 0.992, 0.308), knee: point(0.15, 0.86, 0.12), foot: point(0.13, 0.5, 0.42) },
+  gti: { offset: point(0.351, -0.015, 0.19), scale: 0.8, wheel: point(0.351, 0.873, 0.398), knee: point(0.15, 0.86, 0.12), foot: point(0.13, 0.5, 0.42) },
+  forklift: { offset: point(0.09, 0.45, 0.02), scale: 0.78, wheel: point(0.09, 1.335, 0.302), grip: { radius: 0.14, angle: 1.2 }, knee: point(0.16, 0.86, 0.12), foot: point(0.15, 0.42, 0.3) },
+  // Standing in the basket, hands on the front rail.
+  boomlift: { offset: point(-0.27, 2.2, 3.35), hand: point(0.24, 3.12, 3.68), knee: point(0.115, 0.45, -0.24), foot: point(0.125, 0.08, -0.24) },
   sandshark: { offset: point(0.215, 0.08, 0.166), scale: 0.8, wheel: point(0.227, 0.867, 0.14), grip: { radius: 0.085, angle: 1.35 }, knee: point(0.13, 0.87, 0.1), foot: point(0.11, 0.58, 0.42) },
   hopper: { offset: point(0.247, -0.06, -0.07), wheel: point(0.242, 0.978, 0.136), knee: point(0.15, 0.88, 0.13), foot: point(0.13, 0.52, 0.42) },
 } satisfies Record<string, SeatSpec>;
@@ -143,7 +147,7 @@ export class Rider extends THREE.Group {
           hand = spec.wheel.clone().addScaledVector(WHEEL_UP, radius * Math.cos(a)).add(point(radius * Math.sin(a), 0, 0)).sub(this.position).divideScalar(scale);
         } else {
           const grip = spec.hand!;
-          hand = point(s * grip.x, grip.y, grip.z);
+          hand = point(this.position.x + s * grip.x, grip.y, grip.z);
           if (fork) hand.sub(fork.position).applyQuaternion(fork.quaternion).add(fork.position);
           hand.sub(this.position);
         }
