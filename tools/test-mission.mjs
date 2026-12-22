@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 
 globalThis.location = new URL('http://localhost/');
-const server = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, watch: null } });
+const server = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
 try {
   const { World } = await server.ssrLoadModule('/src/worldgen.ts');
   const { minor } = await server.ssrLoadModule('/src/atlas.ts');

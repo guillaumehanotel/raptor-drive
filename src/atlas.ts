@@ -4,6 +4,8 @@ import type { Place } from './worldgen';
 // Neighbouring districts share the exact same road junction, even across worker boundaries.
 export const SPACING = 3072;
 const TILE = 128;
+/** Slopes on both sides of a road, m: as wide as the cut or the fill needs. */
+const BANK = { least: 57, most: 118, reach: 136 };
 export const CLIMATES = ['Sahara', 'Mojave', 'Outback', 'Atacama', 'Namib', 'Arizona'] as const;
 export const SITE_NAMES = {
   fuel: 'Station-service', motel: 'Motel', checkpoint: 'Poste de contrôle', rest: 'Aire de repos',
@@ -70,6 +72,7 @@ function distanceSquared(p: Point, segment: Segment): number {
 export class Atlas {
   readonly climate: number;
   private readonly districts = new Map<string, District>();
+  private readonly nodes = new Map<string, Point>();
   private readonly tiles = new Map<string, District>();
   private lastX = Infinity;
   private lastZ = Infinity;
@@ -127,12 +130,19 @@ export class Atlas {
   }
 
   private node(i: number, j: number): Point {
+    const key = i + ',' + j;
+    const known = this.nodes.get(key);
+    if (known) return known;
     const x = i * SPACING + (i || j ? Math.round((random(i, j, this.seed + 22) - 0.5) * 400) : 0);
     const z = j * SPACING - 512;
-    const h = this.height(x, z);
+    // The middle of five samples: one dune does not decide the height of a junction.
+    const h = [[0, 0], [130, 40], [-130, -40], [40, -130], [-40, 130]].map(([dx, dz]) => this.height(x + dx, z + dz)).sort((a, b) => a - b)[2];
     // Limit the climb into a junction. The approach must be level well before the stop.
-    const y = !i && !j ? lerp(this.height(0, 0), h, 0.18) : Math.max(-6, Math.min(28, h));
-    return { x, z, y };
+    const y = !i && !j ? lerp(this.height(0, 0), h, 0.18) : Math.max(-14, Math.min(45, h));
+    if (this.nodes.size >= 900) this.nodes.clear();
+    const node = { x, z, y };
+    this.nodes.set(key, node);
+    return node;
   }
 
   district(i: number, j: number): District {
@@ -410,7 +420,7 @@ export class Atlas {
     for (let j = row - 1; j <= row + 1; j++) for (let i = col - 1; i <= col + 1; i++) {
       const district = this.district(i, j);
       for (const s of district.segments) {
-        if (Math.abs(s.x - x) <= 144 + Math.abs(s.dx) && Math.abs(s.z - z) <= 144 + Math.abs(s.dz)) segments.push(s);
+        if (Math.abs(s.x - x) <= TILE / 2 + BANK.reach + Math.abs(s.dx) && Math.abs(s.z - z) <= TILE / 2 + BANK.reach + Math.abs(s.dz)) segments.push(s);
       }
       for (const s of district.sites) {
         if (Math.abs(s.x - x) <= s.radius + 155 && Math.abs(s.z - z) <= s.radius + 155) sites.push(s);
@@ -433,7 +443,7 @@ export class Atlas {
 
   shape(p: Place, x: number, z: number): void {
     const { segments, sites } = this.tile(Math.floor(x / TILE), Math.floor(z / TILE));
-    let best = 6400, priority = 0, axis = 0, grade = 0, lane: Segment | undefined;
+    let best = square(BANK.reach), priority = 0, axis = 0, grade = 0, lane: Segment | undefined;
     for (const s of segments) {
       const u = x - s.x, v = z - s.z;
       const t = Math.min(1, Math.max(0, (u * s.dx + v * s.dz) * s.inverse));
@@ -448,7 +458,9 @@ export class Atlas {
     }
     if (lane) {
       const d = Math.sqrt(best), w = lane.width;
-      const mix = smoothstep(w + 62, w + 5, d);
+      if (lane.profile) grade = lane.profile(z);
+      const bank = Math.min(BANK.most, Math.max(BANK.least, Math.abs(p.height - grade) * 1.9));
+      const mix = smoothstep(w + 5 + bank, w + 5, d);
       if (mix > 0) {
         const a = perlin(x / 8, z / 8, this.seed + 44);
         const patch = smoothstep(0.12, 0.46, perlin(x / 32, z / 39, this.seed + 49) + 0.13 * a);
@@ -466,12 +478,13 @@ export class Atlas {
         const surface = lane.dirt
           ? 0.12 * a - 0.04 * Math.cos(axis * 3) + sand * 0.22
           : crown + 0.018 * Math.min(1, sand) - 0.045 * hole + 0.04 * median;
-        if (lane.profile) grade = lane.profile(z);
         p.height = lerp(p.height, grade + surface, mix);
         p.reserve = smoothstep(w + 6, w + 3, d);
-        p.gravel = lerp(p.gravel, lane.dirt ? 0.85 : 0.12, mix);
-        p.rock *= 1 - mix;
-        p.salt *= 1 - mix;
+        // The ground keeps its nature a few steps away: rock shows in the cuttings, salt comes up to the shoulder.
+        const verge = smoothstep(w + 24, w + 5, d);
+        p.gravel = lerp(p.gravel, lane.dirt ? 0.85 : 0.12, verge);
+        p.rock *= 1 - verge;
+        p.salt *= 1 - verge;
       }
     }
     for (const site of sites) {

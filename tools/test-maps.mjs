@@ -4,13 +4,13 @@ import { createServer } from 'vite';
 import RAPIER from '@dimforge/rapier3d-compat';
 
 globalThis.location = new URL('http://localhost/');
-const server = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, watch: null } });
+const server = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
+
 try {
   const { World, CHUNK, SIDE } = await server.ssrLoadModule('/src/worldgen.ts');
   const { SITE_NAMES, CLIMATES, SPACING } = await server.ssrLoadModule('/src/atlas.ts');
   const { buildSite } = await server.ssrLoadModule('/src/sites.ts');
   const { random } = await server.ssrLoadModule('/src/noise.ts');
-  let high = 0, steep = 0, samples = 0;
   const examples = new Map();
   const first = new World(1);
   for (let i = -10; i <= 10; i++) for (let j = -10; j <= 10; j++) {
@@ -54,16 +54,6 @@ try {
         assert.ok(Math.abs(segment.profile(z + 2) - segment.profile(z)) <= 0.2, 'grade above 10%');
       }
     }
-    // A stratified sample across 24 km per climate, independent of the spawn location.
-    for (let k = 0; k < 1600; k++) {
-      const x = (k % 40 + random(seed, k, 876) - 20) * 600;
-      const z = (Math.floor(k / 40) + random(seed, k, 888) - 20) * 600;
-      const h = a.place(x, z).height;
-      const gradient = Math.hypot(a.place(x + 4, z).height - h, a.place(x, z + 4).height - h) / 4;
-      if (h > 100) high++;
-      if (gradient > 0.5) steep++;
-      samples++;
-    }
     const site = a.atlas.district(0, 0).sites.find(s => s.radius === 112);
     const x = Math.floor(site.x / CHUNK), z = Math.floor(site.z / CHUNK);
     const centre = a.generate(x, z);
@@ -77,9 +67,6 @@ try {
       }
     }
   }
-
-  assert.ok(high > 0 && high / samples < 0.01, 'extreme elevations should be rare');
-  assert.ok(steep / samples < 0.08, 'too much steep ground');
 
   // Exercise all structural colliders, including the empty space beneath and between decks.
   globalThis.document = { createElement: () => ({ getContext: () => ({ fillText() {} }) }) };

@@ -61,7 +61,7 @@ export function scatter(data: ChunkData, terrain: Terrain): Item[] {
     const bed = trail[k];
     // Small groups with wide empty stretches in between, rather than an even sprinkle.
     const clump = 0.1 + 2 * smoothstep(0.05, 0.45, perlin(x / 85, z / 85, seed));
-    const bare = (1 - 0.97 * smoothstep(0.1, 0.4, salt)) * [0.43, 1, 1.3, 0.23, 0.36, 0.85][terrain.generator.atlas.climate];
+    const bare = (1 - 0.97 * smoothstep(0.1, 0.4, salt)) * terrain.generator.biome.plants;
     // River beds are the roads of this desert: no boulder in the middle.
     const boulder = (0.4 * cliff * (1 - rock * 0.7) + 0.07 * gravel + 0.006) * (1 - 0.92 * smoothstep(0.2, 0.6, bed)) * bare;
     const tree = (0.07 * gravel + 0.14 * bed + 0.007) * clump * (1 - rock) * bare;

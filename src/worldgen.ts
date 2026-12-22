@@ -1,4 +1,6 @@
 import { Atlas, type Site } from './atlas';
+import { type Biome, biomeOf } from './biomes';
+import { Geography, type Region } from './geography';
 import { type Landmark, landmarkDistance, landmarkInCell, type LandmarkMesh, LANDMARK_RADIUS, landmarkSand, meshLandmark } from './landmarks';
 import { hoursFromNoon, sunDirection } from './sun';
 import { fbm, lerp, perlin, random, smoothstep, spline, worleyBorder } from './noise';
@@ -6,8 +8,9 @@ import { fbm, lerp, perlin, random, smoothstep, spline, worleyBorder } from './n
 /**
  * The desert, as a pure function of a seed. Runs in workers (no three.js here).
  *
- * Like Minecraft's multi-noise: five slow, independent noise maps describe a place, then
- * transfer curves turn them into relief. Regions are never picked, they are blended.
+ * The geography comes first (geography.ts): regions a few kilometers wide, each with the recipe of
+ * a kind of relief (biomes.ts), blended at their borders. Then, like Minecraft's multi-noise, five slow,
+ * independent noise maps vary the recipe from place to place, through transfer curves.
  *   - altitude: basins, plains, high plateaus
  *   - erosion: low = mesas and canyons, high = worn flat
  *   - sand: how much there is to build dunes with
@@ -35,9 +38,6 @@ const START = { flat: 16, blend: 60 }; // m, level ground at the start
 const ALTITUDE = spline([[-0.8, -20], [-0.4, -9], [-0.12, -1], [0.12, 2], [0.28, 15], [0.6, 22], [0.9, 34]]);
 const RUGGED = spline([[-0.45, 1], [-0.22, 0.75], [-0.02, 0], [1, 0]]);
 const WORN = spline([[0.08, 0], [0.32, 1]]);
-// Sahara, Mojave, Outback, Atacama, Namib and Arizona.
-const SAND_BIAS = [0.2, -0.05, -0.1, -0.15, 0.18, -0.08];
-const HEAT_BIAS = [-0.28, -0.06, 0.36, -0.16, 0.26, 0.32];
 const SAND = spline([[-0.4, 0], [-0.12, 0.45], [0.15, 0.9], [0.4, 1]]);
 // Talus at the foot, cliff, ledge, second cliff, flat top.
 const MESA = spline([[0.16, 0], [0.3, 6], [0.335, 9], [0.39, 27], [0.56, 31], [0.6, 47], [1.1, 52]]);
@@ -78,8 +78,12 @@ export class World {
   private readonly landmarks = new Map<string, Landmark | null>();
 
   readonly atlas: Atlas;
+  readonly biome: Biome;
+  private readonly geography: Geography;
 
   constructor(readonly seed: number) {
+    this.biome = biomeOf(seed);
+    this.geography = new Geography(seed * 1000 + 400, this.biome);
     this.findStart();
     this.atlas = new Atlas(seed, (x, z) => {
       if (!x && !z) return this.startHeight;
@@ -97,55 +101,103 @@ export class World {
     return p;
   }
 
+  /** The region around a place, whatever stands there. */
+  region(x: number, z: number, current?: Region): Region {
+    return this.geography.region(x + this.offsetX, z + this.offsetZ, current);
+  }
+
   private raw(x: number, z: number): Place {
     const s = this.seed * 1000;
+    const r = this.geography.at(x, z);
     // Domain warping: bend the coordinates so that no region border or river is ever straight.
     const wx = x + 90 * fbm(x / 520, z / 520, 3, s + 1);
     const wz = z + 90 * fbm(x / 520, z / 520, 3, s + 2);
 
     const altitude = fbm(wx / 1900, wz / 1900, 3, s + 10) * 1.7;
     const erosion = fbm(wx / 1050, wz / 1050, 3, s + 20) * 1.5;
-    const climate = ((this.seed % 6) + 6) % 6;
-    // Opposite tails of one broad noise field. Exceptional dunes and ranges occur in
-    // isolated groups, with several kilometres of ordinary desert between them.
-    const relief = perlin(x / 2800, z / 2800, s + 55);
-    const alpine = smoothstep(0.44, 0.8, relief);
-    const erg = smoothstep(0.43, 0.78, -relief);
-    const sand = SAND(fbm(wx / 1250, wz / 1250, 3, s + 30) * 1.5 + SAND_BIAS[climate]);
     const weirdness = fbm(wx / 820, wz / 820, 3, s + 40) * 1.6;
-    const heat = smoothstep(-0.35, 0.35, fbm(x / 2300, z / 2300, 2, s + 50) * 1.6 + HEAT_BIAS[climate]);
-
+    const river = Math.abs(weirdness); // 0 in the middle of a river bed
     const rugged = RUGGED(erosion);
     const worn = WORN(erosion);
-    const river = Math.abs(weirdness); // 0 in the middle of a river bed
-    const basin = smoothstep(-0.12, -0.34, altitude - (climate === 3 ? 0.12 : 0));
-    const salt = worn * basin * smoothstep(0.75, 0.5, sand);
+    const heat = smoothstep(-0.45, 0.45, fbm(x / 2300, z / 2300, 2, s + 50) * 1.3 + r.heat);
+    let sand = SAND(fbm(wx / 1250, wz / 1250, 3, s + 30) * 1.1 + r.sand);
+
+    // Dead flat pans, whose shores wander.
+    let salt = r.salt > 0 ? smoothstep(0.42, 0.62, r.salt + 0.22 * erosion) : 0;
+    const basin = smoothstep(-0.12, -0.34, altitude);
+    if (r.lakes > 0) salt = Math.max(salt, r.lakes * worn * basin * smoothstep(0.75, 0.5, sand));
+    const live = 1 - salt;
+    let height = r.base + ALTITUDE(altitude) * r.swell * (1 - 0.85 * r.salt);
+
+    // Mountain chains: spines several kilometers long, side by side, with spurs, ravines and a gravel skirt.
+    let rock = 0, skirt = 0;
+    if (r.range > 0) {
+      const spine = 1 - Math.abs(perlin((wx * 0.94 + wz * 0.34) / 2100, (wz * 0.94 - wx * 0.34) / 5600, s + 55)) * 3;
+      const strength = r.range * live;
+      const crest = Math.max(0, (spine - 0.05) / 0.95) ** 1.1;
+      skirt = smoothstep(-0.9, 0.4, spine) * Math.min(1, r.range / 60);
+      if (crest > 0) {
+        const spurs = 1 - Math.abs(perlin(wx / 520, wz / 520, s + 56)) * 2.1;
+        const ravines = 1 - Math.abs(perlin(wx / 190, wz / 190, s + 57)) * 2.1;
+        const passes = 0.55 + 0.45 * smoothstep(-0.35, 0.3, perlin(x / 1500, z / 1500, s + 58));
+        height += strength * crest * passes * (0.72 + 0.34 * spurs + 0.13 * ravines);
+        rock = smoothstep(0.09, 0.2, crest * (0.7 + 0.5 * spurs + 0.2 * ravines)) * smoothstep(20, 60, r.range) * live;
+      }
+      height += 0.09 * strength * skirt;
+      sand *= 1 - 0.5 * skirt;
+    }
 
     // Mesas: fractal outline, split into blocks by Worley cracks, opened by the rivers.
-    const crack = smoothstep(0.15, 0.03, worleyBorder(wx / 190, wz / 190, s + 60));
-    const outline = fbm(wx / 330, wz / 330, 4, s + 70) * 1.3 + (rugged - 0.62) * 0.75 - crack * 0.4 - 0.075 * (1 - alpine);
-    let mesa = MESA(outline) * smoothstep(0.05, 0.1, river);
-    // Strata: hard layers stand out as small steps.
-    const layer = mesa / 5.5;
-    mesa = lerp(mesa, 5.5 * (Math.floor(layer) + smoothstep(0.1, 0.7, layer - Math.floor(layer))), 0.6);
-    const rock = smoothstep(5, 9, mesa);
-    const volcanic = climate === 3 ? smoothstep(0, 0.33, erosion * -1 + altitude * 0.45) : 0;
-    const massif = alpine * (climate === 3 || climate === 5 ? 155 : 105)
-      * (0.72 + 0.28 * rugged) * (0.78 + 0.22 * smoothstep(0.02, 0.35, river)) * (1 - basin);
-    const badlands = 0.76 + (climate === 5 || climate === 1 ? 0.68 : 0.32) * alpine;
-    const sea = climate === 0 || climate === 4 ? 1 : 0.38;
-    const greatDune = erg * sea * 98 * duneProfile((x * WIND.x + z * WIND.z) / 620 + wx / 3100, 0.31)
-      * smoothstep(0.4, 0.95, sand) * (1 - worn) * (1 - salt);
+    if (r.mesa > 0) {
+      let outline = 0;
+      if (r.bold < 1) {
+        const crack = smoothstep(0.15, 0.03, worleyBorder(wx / 190, wz / 190, s + 60));
+        outline = (1 - r.bold) * (fbm(wx / 330, wz / 330, 4, s + 70) * 1.3 + (rugged - 0.62) * 0.75 - crack * 0.4 - 0.075);
+      }
+      if (r.bold > 0) {
+        const crack = smoothstep(0.16, 0.07, worleyBorder(wx / 620, wz / 620, s + 61));
+        outline += r.bold * (fbm(wx / 980, wz / 980, 2, s + 71) * 1.1 + 0.1 * perlin(wx / 120, wz / 120, s + 72) - crack * 0.7);
+      }
+      outline += r.cover;
+      let mesa = MESA(outline) * smoothstep(0.05, 0.1, river) * live;
+      if (mesa > 0) {
+        // Strata: hard layers stand out as small steps.
+        const layer = mesa / 5.5;
+        mesa = lerp(mesa, 5.5 * (Math.floor(layer) + smoothstep(0.1, 0.7, layer - Math.floor(layer))), 0.6);
+        rock = Math.max(rock, smoothstep(5, 9, mesa) * smoothstep(0.1, 0.4, r.mesa));
+        height += mesa * r.mesa;
+      }
+    }
+    const basalt = r.basalt > 0 ? smoothstep(0.42, 0.6, r.basalt * 0.95 + 0.28 * weirdness) * live : 0;
 
-    const bed = smoothstep(0.085, 0.02, river) * (1 - 0.85 * sand * (1 - rugged)) * (1 - basin);
-    const dunes = this.dunes(x, z, s) * sand * (1 - worn * 0.93) * (1 - rugged * 0.7) * (1 - rock) * (1 - 0.8 * bed) * (1 - salt);
+    // Giant dunes. Where the wind keeps one direction they line up along it, otherwise they are waves across it.
+    const along = x * WIND.x + z * WIND.z;
+    let giant = 0;
+    if (r.waves > 0) {
+      const wave = duneProfile(along / 640 + wx / 3100 + 0.5 * perlin(x / 1000, z / 1000, s + 96), 0.31);
+      const uneven = 0.25 + 0.9 * smoothstep(-0.5, 0.4, perlin(x / 620, z / 620, s + 97));
+      giant += r.waves * Math.max(0, wave * 1.22 - 0.22) * uneven;
+    }
+    if (r.lines > 0) {
+      const phase = (x * WIND.z - z * WIND.x) / 860 + 0.22 * perlin(x / 800, z / 800, s + 98) + 0.05 * perlin(x / 210, z / 210, s + 99);
+      const side = 1 - Math.abs(2 * (phase - Math.floor(phase)) - 1); // 0 in the corridor, 1 on the crest
+      const body = Math.max(0, (side - 0.26) / 0.74);
+      giant += r.lines * body ** 1.2 * (0.68 + 0.42 * smoothstep(-0.5, 0.45, perlin(along / 620, Math.floor(phase) * 7.3, s + 100)));
+      const hollow = smoothstep(0.24, 0.12, side) * smoothstep(0.02, 0.2, perlin(along / 900, Math.floor(phase + 0.5) * 5.1, s + 101)) * r.pans;
+      salt = Math.max(salt, hollow * smoothstep(0.5, 0.9, r.pans));
+      height -= 4 * hollow;
+    }
+    giant *= (1 - rock) * live * smoothstep(0.3, 0.7, sand);
+
+    const bed = smoothstep(0.085, 0.02, river) * (1 - 0.85 * sand * (1 - rugged)) * (1 - basin) * (1 - salt);
+    let dunes = 0;
+    if (r.dunes > 0) dunes = this.dunes(x, z, s) * r.dunes * sand * (1 - worn * 0.6) * (1 - rugged * 0.5) * (1 - rock) * (1 - 0.8 * bed) * (1 - salt);
     const gravel = Math.max((1 - smoothstep(0.1, 0.5, sand)) * (1 - salt), bed * 0.8) * (1 - rock);
-    const detail = fbm(x / 48, z / 48, 4, s + 80) * (0.5 + 1.3 * rugged + 0.8 * gravel + 1.2 * rock) * (1 - 0.95 * salt);
+    const detail = fbm(x / 48, z / 48, 4, s + 80) * (0.5 + 1.3 * rugged + 0.8 * gravel + 1.2 * rock) * (1 - 0.95 * salt) * r.rough;
 
     return {
-      height: ALTITUDE(altitude) + 0.86 * dunes + greatDune + massif + mesa * badlands
-        - bed * (6 + 10 * alpine) + detail * (0.85 + 0.32 * volcanic),
-      rock, salt, gravel, heat, trail: bed, road: 0, axis: 0, width: 0, reserve: 0, mud: -volcanic,
+      height: height + 0.86 * dunes + giant - bed * 6 * Math.min(1, r.swell * 1.5) + detail * (0.85 + 0.32 * basalt),
+      rock, salt, gravel, heat, trail: bed, road: 0, axis: 0, width: 0, reserve: 0, mud: -basalt,
     };
   }
 
@@ -340,27 +392,31 @@ export class World {
     return light;
   }
 
-  /** Move the origin to a good place to begin: sand, level, with several regions close by. */
+  /** Move the origin to a good place to begin: level sand, looking out on what makes this desert. */
   private findStart(): void {
+    const { view } = this.biome;
     let best = -Infinity;
-    for (let k = 0; k < 700; k++) {
-      const x = (random(k, 1, this.seed) - 0.5) * 9000;
-      const z = (random(k, 2, this.seed) - 0.5) * 9000;
+    for (let k = 0; k < 900; k++) {
+      const x = (random(k, 1, this.seed) - 0.5) * 16000;
+      const z = (random(k, 2, this.seed) - 0.5) * 16000;
       const here = this.raw(x, z);
-      if (here.rock + here.salt + here.gravel > 0.15 || here.height > 29) continue;
-      let [rock, salt, sand, spread] = [0, 0, 0, 0];
-      for (let i = 0; i < 16; i++) {
-        const reach = i < 4 ? 30 : i < 10 ? 170 : 380;
-        const p = this.raw(x + Math.cos(i * 2.4) * reach, z + Math.sin(i * 2.4) * reach);
-        if (i < 4) spread += Math.abs(p.height - here.height);
-        else {
-          rock += p.rock;
-          salt += p.salt + p.gravel * 0.5;
-          sand += Math.max(0, 1 - p.rock - p.salt - p.gravel);
-        }
+      if (here.rock + here.salt + here.gravel * 0.4 > 0.45) continue;
+      // The road runs along Z: whatever it would have to cut through counts against the place.
+      let cut = 0;
+      for (const [dx, dz] of [[25, 0], [-25, 0], [0, 45], [0, -90], [0, -300], [0, 180], [0, 330], [0, 640], [0, 1000]]) {
+        cut += Math.min(30, Math.abs(this.raw(x + dx, z + dz).height - here.height)) * (Math.abs(dz) < 200 ? 0.12 : 0.03);
+        if (cut > 8) break;
       }
-      const score = Math.min(rock, 2.5) + Math.min(salt, 2) + Math.min(sand, 6) * 0.6 - spread * 0.15
-        - Math.abs(this.raw(x, z + 640).height - here.height) * 0.035;
+      if (cut > 8) continue;
+      let sight = 0;
+      for (let i = 0; i < 18; i++) {
+        // Mostly ahead, on both sides of the road.
+        const angle = (i % 2 ? 1 : -1) * (0.3 + 1.1 * random(i, 3, 7)), reach = 170 + 34 * i;
+        const p = this.raw(x + Math.sin(angle) * reach, z + Math.cos(angle) * reach);
+        sight += Math.min(1.6, view.rock * p.rock * 0.5 + view.salt * p.salt * 0.4 - view.basalt * p.mud * 0.3
+          + view.high * Math.max(0, p.height - here.height - 8) / 50);
+      }
+      const score = sight * 0.5 - cut;
       if (score > best) {
         best = score;
         [this.offsetX, this.offsetZ, this.startHeight] = [x, z, here.height];

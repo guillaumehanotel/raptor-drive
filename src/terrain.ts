@@ -3,7 +3,7 @@ import { bench } from './benchmark';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { CELL, CELLS, CHUNK, type ChunkData, SIDE, World } from './worldgen';
-import { type GroundMaterials, GroundMesh, SUN_HOUR } from './ground';
+import { type GroundMaterials, GroundMesh, setPalette, SUN_HOUR } from './ground';
 import { sunlit } from './sun';
 import GeneratorWorker from './worldgen.worker?worker';
 
@@ -78,6 +78,7 @@ export class Terrain {
     seed: number,
   ) {
     this.generator = new World(seed);
+    setPalette(this.generator.atlas.climate);
     const count = THREE.MathUtils.clamp((navigator.hardwareConcurrency || 4) - 2, 1, 6);
     for (let i = 0; i < count; i++) {
       const worker = new GeneratorWorker();
@@ -186,6 +187,7 @@ export class Terrain {
     this.arrived.length = 0;
     this.loadedDistance = 0;
     this.generator = new World(seed);
+    setPalette(this.generator.atlas.climate);
   }
 
   *loadedChunks(): Iterable<ChunkData> {

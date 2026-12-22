@@ -1,0 +1,154 @@
+/**
+ * What makes each desert itself: its regions, its colors, its plants. No three.js here, workers read it too.
+ * To change the character of a desert, this is the file to edit.
+ */
+
+/** Family of relief, for whatever depends on the place: plants, buildings, names. */
+export type Landform = 'sand' | 'plain' | 'salt' | 'mountain' | 'rocks' | 'plateau';
+
+/** How the relief of a region is mixed. Everything is a number, so neighbours blend into each other. */
+export interface Recipe {
+  base: number; // m, level of the region
+  swell: number; // strength of the basins and rises, 1 = 20 m down to 34 m up
+  sand: number; // bias of the sand: above 0.3 sand everywhere, below -0.4 gravel everywhere
+  heat: number; // bias between the two sand colors of the desert
+  dunes: number; // strength of the ordinary dunes, up to about 20 m
+  waves: number; // m, giant dunes across the wind, with wide corridors
+  lines: number; // m, giant dunes along the wind
+  pans: number; // 0..1, white hollows between the lines
+  mesa: number; // strength of the mesas, 1 = up to 52 m
+  cover: number; // how much ground the mesas take, -0.3..0.4
+  bold: number; // 0 = small broken mesas, 1 = few huge ones
+  range: number; // m, mountain chains
+  salt: number; // 1 = dead flat salt
+  lakes: number; // small dry lakes in the basins
+  basalt: number; // 0..1, share of black volcanic ground
+  rough: number; // strength of the small bumps
+}
+export const FIELDS = [
+  'base', 'swell', 'sand', 'heat', 'dunes', 'waves', 'lines', 'pans', 'mesa', 'cover', 'bold', 'range', 'salt', 'lakes', 'basalt', 'rough',
+] as const satisfies readonly (keyof Recipe)[];
+
+export interface RegionKind {
+  share: number; // of the desert
+  form: Landform;
+  nouns: string[]; // « Erg », « Plateau »…
+  recipe: Recipe;
+}
+
+type Tone = [number, number, number]; // linear RGB
+export interface Palette {
+  /** Dark and light tones. The sand goes from the first pair to the second with the heat, and so does the rock. */
+  sand: [Tone, Tone]; warmSand: [Tone, Tone]; gravel: [Tone, Tone]; salt: [Tone, Tone]; rock: [Tone, Tone]; warmRock: [Tone, Tone];
+}
+
+export interface Biome {
+  /** Ordered: neighbours in the list are neighbours on the ground. */
+  regions: RegionKind[];
+  palette: Palette;
+  strata: number; // 0..1, how much the layers show in the rock
+  visibility: number; // share of the view distance left by the haze
+  plants: number; // density of what grows and lies around
+  /** What the start should look out on: worth of the rock, salt, height and basalt in sight. */
+  view: { rock: number; salt: number; high: number; basalt: number };
+}
+
+const region = (share: number, form: Landform, nouns: string[], recipe: Partial<Recipe>): RegionKind => ({
+  share, form, nouns,
+  recipe: {
+    base: 0, swell: 0.6, sand: 0, heat: 0, dunes: 0, waves: 0, lines: 0, pans: 0, mesa: 0, cover: 0, bold: 0, range: 0, salt: 0, lakes: 0, basalt: 0, rough: 1,
+    ...recipe,
+  },
+});
+
+const SAHARA: Biome = {
+  regions: [
+    region(0.2, 'plain', ['Reg', 'Bassin', 'Tanezrouft'], { swell: 0.35, sand: -0.02, dunes: 0.35, lakes: 0.6, base: -6 }),
+    region(0.3, 'sand', ['Dunes', 'Edeyen'], { sand: 0.4, dunes: 1.1 }),
+    region(0.44, 'sand', ['Grand Erg', 'Erg', 'Mer de dunes'], { sand: 0.75, swell: 0.4, dunes: 0.5, waves: 62, heat: -0.1 }),
+    region(0.06, 'mountain', ['Djebel', 'Tassili', 'Adrar'], { sand: 0.2, dunes: 0.5, range: 95, heat: 0.4 }),
+  ],
+  palette: {
+    sand: [[0.58, 0.325, 0.125], [0.77, 0.49, 0.225]], warmSand: [[0.56, 0.28, 0.1], [0.72, 0.41, 0.17]],
+    gravel: [[0.27, 0.17, 0.09], [0.44, 0.3, 0.18]], salt: [[0.66, 0.6, 0.5], [0.86, 0.81, 0.71]],
+    rock: [[0.2, 0.115, 0.065], [0.4, 0.25, 0.145]], warmRock: [[0.17, 0.085, 0.05], [0.34, 0.18, 0.1]],
+  },
+  strata: 0.45, visibility: 0.86, plants: 0.43, view: { rock: 0.2, salt: 0, high: 2, basalt: 0 },
+};
+
+const MOJAVE: Biome = {
+  regions: [
+    region(0.12, 'salt', ['Lac sec', 'Playa'], { salt: 1, base: -14, swell: 0.1, sand: -0.3, rough: 0.3 }),
+    region(0.42, 'plain', ['Plaine', 'Bajada', 'Vallée'], { base: -4, swell: 0.45, sand: -0.5, dunes: 0.3, lakes: 0.4 }),
+    region(0.14, 'rocks', ['Collines', 'Rochers'], { base: 4, sand: -0.38, dunes: 0.3, mesa: 0.7, cover: 0.02, heat: 0.2 }),
+    region(0.32, 'mountain', ['Monts', 'Chaîne', 'Sierra'], { base: 8, swell: 0.5, sand: -0.55, range: 235, heat: 0.1 }),
+  ],
+  palette: {
+    sand: [[0.42, 0.3, 0.185], [0.58, 0.44, 0.29]], warmSand: [[0.41, 0.255, 0.145], [0.55, 0.37, 0.225]],
+    gravel: [[0.22, 0.165, 0.115], [0.37, 0.29, 0.21]], salt: [[0.62, 0.59, 0.53], [0.82, 0.8, 0.74]],
+    rock: [[0.15, 0.105, 0.08], [0.33, 0.245, 0.185]], warmRock: [[0.17, 0.095, 0.065], [0.36, 0.22, 0.15]],
+  },
+  strata: 0.2, visibility: 1, plants: 1, view: { rock: 1, salt: 0.5, high: 2, basalt: 0 },
+};
+
+const OUTBACK: Biome = {
+  regions: [
+    region(0.07, 'salt', ['Lac salé', 'Lac sec'], { salt: 1, base: -8, swell: 0.1, rough: 0.3 }),
+    region(0.6, 'plain', ['Plaine', 'Grande Plaine', 'Pays Rouge'], { swell: 0.16, sand: 0.05, heat: 0.2, dunes: 0.06, rough: 0.55 }),
+    region(0.2, 'sand', ['Dunes', 'Sables'], { swell: 0.25, sand: 0.3, heat: 0.4, dunes: 0.5 }),
+    region(0.13, 'rocks', ['Bluffs', 'Falaises', 'Escarpement'], { swell: 0.4, sand: -0.2, heat: 0.3, mesa: 0.62, cover: 0, bold: 0.8, dunes: 0.1 }),
+  ],
+  palette: {
+    sand: [[0.44, 0.125, 0.038], [0.58, 0.21, 0.07]], warmSand: [[0.4, 0.082, 0.024], [0.53, 0.135, 0.04]],
+    gravel: [[0.23, 0.085, 0.04], [0.37, 0.16, 0.08]], salt: [[0.64, 0.52, 0.44], [0.84, 0.73, 0.64]],
+    rock: [[0.27, 0.085, 0.04], [0.5, 0.19, 0.09]], warmRock: [[0.25, 0.06, 0.028], [0.47, 0.145, 0.06]],
+  },
+  strata: 0.75, visibility: 0.96, plants: 1.3, view: { rock: 2, salt: 0, high: 1, basalt: 0 },
+};
+
+const ATACAMA: Biome = {
+  regions: [
+    region(0.2, 'salt', ['Salar', 'Lagune sèche'], { salt: 1, base: 2, swell: 0.08, rough: 0.2 }),
+    region(0.24, 'plain', ['Pampa', 'Désert', 'Llano'], { base: 10, swell: 0.7, sand: -0.05, dunes: 0.25, lakes: 0.4 }),
+    region(0.3, 'plateau', ['Puna', 'Coulée noire', 'Champ de lave'], { base: 22, swell: 0.8, sand: -0.5, basalt: 1, rough: 1.7, mesa: 0.35, cover: -0.02 }),
+    region(0.26, 'mountain', ['Cordillère', 'Cerros', 'Volcans'], { base: 26, sand: -0.35, range: 270, basalt: 0.55 }),
+  ],
+  palette: {
+    sand: [[0.4, 0.245, 0.165], [0.55, 0.37, 0.265]], warmSand: [[0.39, 0.19, 0.12], [0.51, 0.28, 0.185]],
+    gravel: [[0.21, 0.135, 0.1], [0.34, 0.235, 0.18]], salt: [[0.74, 0.72, 0.7], [0.93, 0.92, 0.9]],
+    rock: [[0.14, 0.085, 0.065], [0.32, 0.2, 0.15]], warmRock: [[0.17, 0.075, 0.05], [0.37, 0.17, 0.11]],
+  },
+  strata: 0.15, visibility: 1, plants: 0.23, view: { rock: 0.5, salt: 2.5, high: 2, basalt: 1 },
+};
+
+const NAMIB: Biome = {
+  regions: [
+    region(0.16, 'plain', ['Plaine', 'Namib', 'Vlei'], { base: -4, swell: 0.3, sand: -0.05, dunes: 0.2, lakes: 0.5 }),
+    region(0.7, 'sand', ['Mer de sable', 'Grandes Dunes', 'Dunes rouges'], { swell: 0.2, sand: 0.8, heat: 0.15, dunes: 0.22, lines: 104, pans: 1 }),
+    region(0.14, 'rocks', ['Inselbergs', 'Kopje'], { sand: 0.15, dunes: 0.6, mesa: 1.3, cover: -0.1, bold: 0.7 }),
+  ],
+  palette: {
+    sand: [[0.6, 0.23, 0.085], [0.76, 0.35, 0.15]], warmSand: [[0.55, 0.15, 0.045], [0.7, 0.24, 0.08]],
+    gravel: [[0.36, 0.25, 0.17], [0.54, 0.41, 0.3]], salt: [[0.72, 0.66, 0.57], [0.92, 0.88, 0.8]],
+    rock: [[0.19, 0.11, 0.075], [0.38, 0.24, 0.165]], warmRock: [[0.21, 0.095, 0.055], [0.42, 0.2, 0.115]],
+  },
+  strata: 0.3, visibility: 0.9, plants: 0.36, view: { rock: 0, salt: 1, high: 2.5, basalt: 0 },
+};
+
+const ARIZONA: Biome = {
+  regions: [
+    region(0.24, 'plain', ['Plaine', 'Mesa basse', 'Désert peint'], { base: -4, swell: 0.4, sand: -0.12, heat: 0.1, dunes: 0.25, lakes: 0.5 }),
+    region(0.4, 'rocks', ['Buttes', 'Monuments', 'Aiguilles'], { swell: 0.35, sand: -0.05, heat: 0.25, dunes: 0.25, mesa: 1.75, cover: 0.18, bold: 1 }),
+    region(0.36, 'plateau', ['Plateau', 'Mesa', 'Tables'], { base: 4, swell: 0.5, sand: -0.2, heat: 0.35, dunes: 0.2, mesa: 1.45, cover: 0.3, bold: 1 }),
+  ],
+  palette: {
+    sand: [[0.53, 0.235, 0.11], [0.68, 0.36, 0.19]], warmSand: [[0.5, 0.165, 0.07], [0.64, 0.25, 0.115]],
+    gravel: [[0.33, 0.145, 0.08], [0.48, 0.245, 0.145]], salt: [[0.68, 0.58, 0.49], [0.87, 0.78, 0.68]],
+    rock: [[0.36, 0.125, 0.06], [0.66, 0.36, 0.2]], warmRock: [[0.31, 0.08, 0.038], [0.6, 0.23, 0.105]],
+  },
+  strata: 1, visibility: 0.95, plants: 0.85, view: { rock: 3, salt: 0, high: 1, basalt: 0 },
+};
+
+/** Same order as CLIMATES in atlas.ts. */
+export const BIOMES: readonly Biome[] = [SAHARA, MOJAVE, OUTBACK, ATACAMA, NAMIB, ARIZONA];
+export const biomeOf = (seed: number): Biome => BIOMES[((seed % BIOMES.length) + BIOMES.length) % BIOMES.length];

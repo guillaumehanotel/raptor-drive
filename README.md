@@ -54,14 +54,33 @@ Monde infini généré par morceaux de 128 m, à partir d'une graine (`?seed=42`
 désert, `N` en tire un nouveau sans recharger la page : une tempête de sable cache la vue (`src/sandstorm.ts`), le terrain et
 l'heure changent derrière, et le pick-up ressort à la même vitesse dans un autre désert.
 
-`src/worldgen.ts` suit la méthode de Minecraft 1.18 :
+La graine choisit d'abord un désert parmi six (reste de sa division par 6), puis le relief se décide du plus grand au
+plus petit :
 
-1. **Cinq cartes de bruit lentes et indépendantes** décrivent un lieu : altitude, érosion, quantité de sable,
-   étrangeté (son zéro dessine les lits de rivière), chaleur (sable pâle ou rouge).
-2. **Des courbes** (`ALTITUDE`, `RUGGED`, `WORN`, `SAND`, `MESA`) les traduisent en relief. Pour changer le caractère du
-   monde, c'est là qu'il faut toucher.
-3. **Les régions ne sont jamais choisies, elles sont dosées** : dunes, gravier, sel et roche sont quatre poids, donc tout
-   se fond sans frontière nette.
+1. **Les régions** (`src/geography.ts`) : le monde est découpé en zones d'environ 3 km. Chacune a un genre (mer de dunes,
+   lac de sel, chaîne de montagnes, plateau…), et des voisines ont souvent le même, d'où des chaînes et des ergs de 5 à
+   10 km. Les bords se fondent sur environ 800 m.
+2. **La recette de chaque genre** (`src/biomes.ts`) : hauteur des dunes, des chaînes et des mesas, part de sable, de sel, de
+   basalte. Ce fichier contient aussi les couleurs et la densité de plantes de chaque désert. **Pour changer le caractère
+   d'un désert, c'est là qu'il faut toucher.**
+3. **Cinq cartes de bruit lentes** (altitude, érosion, sable, étrangeté, chaleur) font varier la recette d'un endroit à
+   l'autre, comme dans Minecraft 1.18. Des courbes (`ALTITUDE`, `RUGGED`, `WORN`, `SAND`, `MESA` dans `src/worldgen.ts`)
+   les traduisent en relief. Une forme absente de la recette n'est pas calculée.
+
+| Désert | Ce qui le fait reconnaître |
+|---|---|
+| Sahara | grandes vagues de dunes blondes, bassins entre elles, rares massifs sombres |
+| Mojave | plaine de gravier gris-beige entre de longues chaînes, lacs secs |
+| Outback | plaine rouge presque plate, falaises basses |
+| Atacama | grands salars blancs, plateaux de lave noire, cordillères |
+| Namib | dunes orange de 60 à 110 m alignées sur le vent, cuvettes blanches |
+| Arizona | buttes et tables rayées de couches rouges |
+
+`node tools/map-deserts.mjs` dessine la carte des six déserts et chiffre leur relief (`--only 0,5 --no-times` pour aller
+vite). `node tools/test-deserts.mjs` vérifie que chacun garde sa signature. `node tools/shoot-deserts.mjs` les photographie
+dans le jeu, sur la vraie carte graphique.
+
+![Les six déserts, 12 km de côté](docs/deserts-comparaison.png)
 
 Autres techniques : bruit fractal et déformation de domaine (`src/noise.ts`), bruit de Worley pour fendre les mesas et
 craqueler le sel, érosion thermique (le sable trop raide glisse jusqu'à environ 33°), densité 3D pour les arches et les
@@ -70,7 +89,8 @@ demande de simuler l'eau sur toute une région, ce qui ne se découpe pas en mor
 
 - `src/worldgen.worker.ts`, `src/terrain.ts` : calcul en arrière-plan jusqu'à la distance de vue (`VIEW_DISTANCES` : 1 200 m par défaut, de 600 à 2 000 m dans « Paramètres »), sol simplifié au loin (`DETAIL`), brume qui cache ce qui charge encore, recyclage derrière le camion,
   collisions activées à 100 m avec une marge adaptée à la taille des ouvrages.
-- `src/ground.ts` : aspect des sols, ombres précalculées, relief des ornières.
+- `src/ground.ts` : aspect des sols, ombres précalculées, relief des ornières. Les couleurs du désert en cours sont des
+  variables communes à tous les sols (`setPalette`).
 - `src/sun.ts` : place du soleil par calcul astronomique (latitude, jour, heure ; nord = -Z).
 - `src/daylight.ts` : l'heure avance (`PACE` : environ 29 min pour un jour complet, ralenti autour du lever et du coucher : `GOLDEN`) et entraîne le ciel, la
   lumière, la brume, les reflets, la lune et les phares. Départ à une heure au hasard, ou `?hour=19` dans l'adresse.
@@ -87,7 +107,7 @@ demande de simuler l'eau sur toute une région, ce qui ne se découpe pas en mor
 ## Routes et lieux à explorer
 
 La graine choisit une ambiance parmi le Sahara, le Mojave, l’Outback, l’Atacama, le Namib et l’Arizona.
-Les massifs et les dunes géantes se concentrent dans de rares secteurs. Chaque départ se fait sur une
+Chaque départ se fait sur une
 portion droite de nationale. Les plaques de sable changent l’adhérence et masquent les marquages.
 Le bitume conserve un profil régulier, avec quelques creux de quelques centimètres. Les pistes en terre
 gardent des ornières plus marquées.
@@ -109,11 +129,8 @@ gardent des ornières plus marquées.
   penchent de 2 à 9°, avec des dalles tombées au pied (`ruin` dans `src/sites.ts`).
 - **Lignes électriques** : le long de la nationale, un poteau tous les 50 m environ, jamais moins de six d’affilée
   (`POLES` et `poles` dans `src/atlas.ts`). Chaque poteau connaît le suivant et tend les câbles jusqu’à lui.
-- Pour tester, suivre la route au départ de `?seed=1` pour la station et le viaduc, `?seed=2` pour
-  le pont coupé ou `?seed=16` pour le tunnel. Les graines 17 et 27 donnent accès respectivement à
-  une oasis et à un parc éolien par la piste latérale, la graine 1 à une ville en ruine.
-- `node tools/test-maps.mjs` vérifie les raccords du relief, le profil des routes, la rareté des
-  grands reliefs et les collisions des structures.
+- `node tools/test-maps.mjs` vérifie les raccords du relief, le profil des routes
+  et les collisions des structures.
 
 ## Décor
 
@@ -427,6 +444,7 @@ trois fois chacune. Prévoir au minimum 79 minutes à 60 images/s pour les 144 p
 Pour cibler un effet, utiliser par exemple `VARIANTS="default live-clouds live-ground"`.
 Les listes de scènes, variantes et échelles sont séparées par des espaces.
 `WIDTH`, `HEIGHT` et `OUT` changent les dimensions et le dossier des résultats.
+`CARD=1` utilise la vraie carte graphique depuis WSL, `DIST` un autre build à comparer, `SEED` un autre désert.
 
 Le dossier `bench-results/` contient les captures sans interface du premier passage,
 les mesures JSON et un rapport Markdown. Les percentiles du rapport sont les moyennes

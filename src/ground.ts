@@ -1,6 +1,7 @@
 import { bake } from './bake';
 import { render } from './benchmark';
 import * as THREE from 'three';
+import { BIOMES, type Palette } from './biomes';
 import { Dirt } from './dirt';
 import { PENUMBRA } from './sun';
 import { linkSky } from './sky';
@@ -10,23 +11,29 @@ import { WIND } from './worldgen';
 
 const PATTERN = 1024; // m, the fine patterns repeat after this: shader hashes lose precision far from the origin
 
-// Linear colors: dark and light tones of each ground.
-const PALETTE = {
-  paleSand: [[0.56, 0.29, 0.115], [0.72, 0.43, 0.2]],
-  redSand: [[0.5, 0.165, 0.052], [0.64, 0.25, 0.085]],
-  gravel: [[0.27, 0.16, 0.085], [0.44, 0.29, 0.17]],
-  salt: [[0.66, 0.6, 0.52], [0.86, 0.82, 0.75]],
-};
-const glsl = (c: number[]) => `vec3(${c.map((v) => v.toFixed(3)).join(', ')})`;
-const tones = (name: keyof typeof PALETTE, t: string) => `mix(${glsl(PALETTE[name][0])}, ${glsl(PALETTE[name][1])}, ${t})`;
+const TONES = ['sand', 'warmSand', 'gravel', 'salt', 'rock', 'warmRock'] as const satisfies readonly (keyof Palette)[];
+type Tone = (typeof TONES)[number];
+let palette: Palette = BIOMES[0].palette;
+/** Dark and light tone of each ground, one after the other: shared by every ground material. */
+const COLORS: THREE.IUniform<THREE.Vector3[]> = { value: TONES.flatMap(() => [new THREE.Vector3(), new THREE.Vector3()]) };
+const STRATA: THREE.IUniform<number> = { value: 1 };
+const tones = (name: Tone, t: string) => `mix(uTones[${TONES.indexOf(name) * 2}], uTones[${TONES.indexOf(name) * 2 + 1}], ${t})`;
+
+/** Each desert has its own colors. Costs nothing: no shader changes. */
+export function setPalette(climate: number): void {
+  palette = BIOMES[climate].palette;
+  STRATA.value = BIOMES[climate].strata;
+  TONES.forEach((name, i) => palette[name].forEach((tone, n) => COLORS.value[i * 2 + n].fromArray(tone)));
+}
+setPalette(0);
 
 /** Average color of a ground, linear RGB, from the weights of the world generator. */
 export function groundColor(rock: number, salt: number, gravel: number, heat: number): number[] {
   const { lerp } = THREE.MathUtils;
   return [0, 1, 2].map((i) => {
-    const mean = (name: keyof typeof PALETTE) => (PALETTE[name][0][i] + PALETTE[name][1][i]) / 2;
-    const loose = lerp(lerp(lerp(mean('paleSand'), mean('redSand'), heat), mean('gravel'), gravel), mean('salt'), salt);
-    return lerp(loose, lerp([0.46, 0.25, 0.135][i], [0.43, 0.155, 0.07][i], heat), rock);
+    const mean = (name: Tone) => (palette[name][0][i] + palette[name][1][i]) / 2;
+    const loose = lerp(lerp(lerp(mean('sand'), mean('warmSand'), heat), mean('gravel'), gravel), mean('salt'), salt);
+    return lerp(loose, lerp(mean('rock'), mean('warmRock'), heat), rock);
   });
 }
 
@@ -182,6 +189,8 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
     if (render.compactTracks) shader.defines.LOCAL_MARKS = 1;
     Object.assign(shader.uniforms, {
       uSunHour: SUN_HOUR,
+      uTones: COLORS,
+      uStrata: STRATA,
       uGroundMap: { value: maps?.broad },
       uStoneMap: { value: maps?.stones },
       uTracks: { value: tracks.target.texture },
@@ -210,6 +219,8 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
         uniform sampler2D uTracks;
         uniform vec2 uTrackCenter;
         uniform vec2 uWind;
+        uniform float uStrata;
+        uniform vec3 uTones[${TONES.length * 2}];
         varying vec3 vGroundPos;
         varying vec3 vGroundNormal;
         varying vec2 vLight;
@@ -318,7 +329,7 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
         #else
         float grain = hash(floor(p * 60.0)) * (1.0 - smoothstep(4.0, 16.0, vViewPosition.z));
         #endif
-        vec3 ground = mix(${tones('paleSand', 'patches')}, ${tones('redSand', 'patches')}, vSurface.w) * (0.93 + 0.14 * grain);
+        vec3 ground = mix(${tones('sand', 'patches')}, ${tones('warmSand', 'patches')}, vSurface.w) * (0.93 + 0.14 * grain);
 
         #ifndef NEAR_GROUND
         ground = mix(ground, ${tones('gravel', 'patches')} * 0.85, gravel);
@@ -349,6 +360,7 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
         float bed = vGroundPos.y + (large - 0.5) * 2.2;
         float layer = bed * 0.6 + 0.9 * sin(bed * 0.23) + 0.45 * sin(bed * 0.61); // thick and thin
         float tint = mix(hash(vec2(floor(layer), 3.7)), hash(vec2(floor(layer) + 1.0, 3.7)), smoothstep(0.55, 1.0, fract(layer)));
+        tint = mix(0.25 + 0.5 * patches, tint, uStrata); // chains of old rock have hardly any
         vec3 rockSlope = vec3(0.0);
         float pixel = length(fwidth(vGroundPos)) * 0.7;
         #ifdef FLAT_GROUND
@@ -360,8 +372,7 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
         float detail = 1.0;
         #endif
         if (rock > 0.01) {
-          vec3 stone = mix(mix(vec3(0.33, 0.15, 0.075), vec3(0.3, 0.09, 0.04), vSurface.w),
-                           mix(vec3(0.6, 0.36, 0.2), vec3(0.56, 0.22, 0.1), vSurface.w), tint);
+          vec3 stone = mix(${tones('rock', 'tint')}, ${tones('warmRock', 'tint')}, vSurface.w);
           #ifndef FAR_GROUND
           if (detail > 0.0) {
             // Drawn on the two vertical planes, each where the cliff faces it.

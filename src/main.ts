@@ -582,8 +582,7 @@ async function main(): Promise<void> {
     perf.time('terrain', () => terrain.follow(x, z));
     perf.time('props', () => props.update(x, z));
     // The haze hides what is not loaded yet, and draws back as the desert comes in.
-    const visibility = [0.86, 1, 0.96, 1, 0.72, 0.95][terrain.generator.atlas.climate];
-    const clear = Math.max(terrain.loadedDistance * visibility, 300) - 10;
+    const clear = Math.max(terrain.loadedDistance * terrain.generator.biome.visibility, 300) - 10;
     fog.far = clear < fog.far ? clear : Math.min(clear, fog.far + 500 * dt);
     // While blind, the storm advances the sky and can redraw reflections.
     if (storm.blind) perf.pass('storm', () => storm.update(elapsed));

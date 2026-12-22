@@ -1,7 +1,7 @@
 const params = new URLSearchParams(location.search);
 const scenes = {
-  dunes: [2, 12], salt: [109, 14], cliffs: [125, 15], drive: [2, 14],
-  cabin: [2, 14], sunset: [14, 18.5], night: [109, 23], storm: [2, 14],
+  dunes: [4, 12], salt: [3, 14], cliffs: [5, 15], drive: [0, 14],
+  cabin: [0, 14], sunset: [2, 18.5], night: [1, 23], storm: [0, 14],
 } as const;
 const requested = params.get('bench') || 'dunes';
 const scene = Object.hasOwn(scenes, requested) ? requested as keyof typeof scenes : 'dunes';

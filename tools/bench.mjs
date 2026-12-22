@@ -4,6 +4,7 @@ import sharp from 'sharp';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { launchOnCard } from './gpu.mjs';
 
 const env = process.env;
 const list = (key, defaults) => (env[key] || defaults).trim().split(/\s+/);
@@ -36,11 +37,12 @@ async function imageError(page, id, key) {
 }
 
 await mkdir(dir, { recursive: true });
-const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
+// DIST: another build, to compare two versions of the game.
+const server = await preview({ ...env.DIST && { build: { outDir: env.DIST } }, preview: { host: '127.0.0.1', port: 0 } });
 const url = server.resolvedUrls.local[0];
 let browser;
 try {
-  browser = await chromium.launch({ headless: !env.HEADED, args: env.SOFTWARE ? ['--enable-unsafe-swiftshader'] : [] });
+  browser = env.CARD ? await launchOnCard() : await chromium.launch({ headless: !env.HEADED, args: env.SOFTWARE ? ['--enable-unsafe-swiftshader'] : [] });
   for (const scene of scenarios) for (const scale of scales) for (let run = 1; run <= runs; run++) {
     for (const variant of variants) {
       const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
@@ -50,6 +52,7 @@ try {
         if (m.type() === 'error' || /GL_INVALID|GL_FRAMEBUFFER|WebGL: INVALID/.test(m.text())) errors.push(m.text());
       });
       const params = new URLSearchParams({ bench: scene, scale, render: variant });
+      if (env.SEED) params.set('seed', env.SEED);
       if (env.FRAMES) params.set('frames', env.FRAMES);
       if (env.WARMUP) params.set('warmup', env.WARMUP);
       const id = [scene, scale, variant, run].join('-').replace(/[^a-zA-Z0-9.,-]/g, '_');

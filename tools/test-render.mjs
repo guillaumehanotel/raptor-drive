@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createServer } from 'vite';
 
 globalThis.location = new URL('http://localhost/?render=live-ground');
-const server = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, watch: null } });
+const server = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
 try {
   const { InstanceFilter } = await server.ssrLoadModule('/src/instance-filter.ts');
   const { GroundMesh, GroundMaterials } = await server.ssrLoadModule('/src/ground.ts');
