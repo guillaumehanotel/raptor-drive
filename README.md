@@ -132,7 +132,8 @@ les mêmes arbres aux mêmes endroits. Le générateur réserve les routes et le
 
 Manette Xbox (ou toute manette reconnue « standard » par le navigateur), en même temps que le clavier : `src/gamepad.ts`.
 Appuyer sur un bouton suffit pour que le navigateur la voie. RT/LT et le stick gauche sont progressifs, A ou RB = frein à
-main, stick droit = regarder autour, Y = replacer, Menu = aide, Affichage = autre désert, croix droite = son. Elle vibre
+main, stick droit = regarder autour, Y = replacer, Menu (☰) = accueil pour changer
+de véhicule puis reprise de la route, croix gauche = aide, Affichage = autre désert, croix droite = son. Elle vibre
 aux chocs, en glisse et sur le gravier (pas dans Firefox). L'aide affiche les boutons de l'appareil utilisé.
 
 ## Interface
@@ -152,7 +153,7 @@ aux chocs, en glisse et sur le gravier (pas dans Firefox). L'aide affiche les bo
   Raptor garé (angle de départ au hasard), puis « Jouer » démarre le moteur et l'emmène sans coupure jusqu'à la vue de
   conduite (par la portière en vue conducteur). Les commandes sont rendues à 2,1 s, la caméra arrive à 3 s.
   « Paramètres » règle les volumes, la physique, la vue, la distance de vue, la résolution et le flou de vitesse (mémorisés).
-  Échap en conduite ramène au menu (le pick-up freine sur place), et Échap dans le menu reprend la route.
+  Échap (Menu à la manette) en conduite ramène au menu (le pick-up freine sur place), et Échap dans le menu reprend la route.
 - `src/regions.ts` : découpe le désert en régions nommées d'après leur terrain (erg, reg, sebkha, canyon…).
 - Les commandes (`src/help.ts`) ont trois états, `H` passe de l'un à l'autre et le dernier est mémorisé : essentielles, toutes,
   masquées. Une touche pressée s'allume : elle est reconnue par son `data-key` dans `index.html`.

@@ -3,13 +3,13 @@ import type { Command } from './input';
 // Button numbers of the "standard" layout, which browsers give to every Xbox controller.
 const BUTTON = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, RIGHT_STICK: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 const PAD_KEYS = { A: BUTTON.A, B: BUTTON.B, X: BUTTON.X, Y: BUTTON.Y, LB: BUTTON.LB, RB: BUTTON.RB, LT: BUTTON.LT, RT: BUTTON.RT,
-  RightStickClick: BUTTON.RIGHT_STICK, Up: BUTTON.UP, Down: BUTTON.DOWN };
+  RightStickClick: BUTTON.RIGHT_STICK, Up: BUTTON.UP, Down: BUTTON.DOWN, Left: BUTTON.LEFT, Menu: BUTTON.MENU };
 const COMMANDS: [number, Command][] = [
   [BUTTON.Y, 'reset'],
   [BUTTON.RIGHT_STICK, 'recenter'],
   [BUTTON.B, 'view'],
   [BUTTON.VIEW, 'newWorld'],
-  [BUTTON.MENU, 'help'],
+  [BUTTON.LEFT, 'help'],
 ];
 const STICK_DEADZONE = 0.14; // worn sticks do not come back exactly to the center
 const TRIGGER_DEADZONE = 0.05;
@@ -28,8 +28,8 @@ export class XboxPad {
   radio = false; // held
   look = { x: 0, y: 0 }; // right stick, y positive = pulled down
   zoom = 0; // 1 = closer, -1 = farther
-  /** One step per press, for the title screen. */
-  menu = { move: 0, change: 0, page: 0, confirm: false, back: false };
+  /** One step per press, for the title screen. `pause` opens it from the road, and leaves it. */
+  menu = { move: 0, change: 0, page: 0, confirm: false, back: false, pause: false };
   /** What is pressed or tilted, by name, for the help. */
   readonly held = new Set<string>();
   private leaned = { x: 0, y: 0 };
@@ -76,6 +76,7 @@ export class XboxPad {
       page: Math.sign(fresh(BUTTON.RB) + fresh(BUTTON.RT) - fresh(BUTTON.LB) - fresh(BUTTON.LT)),
       confirm: fresh(BUTTON.A) > 0,
       back: fresh(BUTTON.B) > 0,
+      pause: fresh(BUTTON.MENU) > 0,
     };
     this.leaned = { x, y };
     this.active ||= y !== 0;

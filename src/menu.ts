@@ -46,6 +46,7 @@ export class Menu {
     private readonly onReturn: () => void,
   ) {
     $('play').addEventListener('click', () => this.play());
+    $('home-button').addEventListener('click', () => this.pause());
     $('open-settings').addEventListener('click', () => this.show('settings'));
     $('open-credits').addEventListener('click', () => this.show('credits'));
     for (const back of Array.from(document.querySelectorAll('#menu .back'))) back.addEventListener('click', () => this.show('entries'));
@@ -88,13 +89,12 @@ export class Menu {
     }
 
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'Escape' && !e.repeat) {
-        if (this.started) return this.comeBack();
-        if (this.leaving < 0 && this.panel === 'entries' && this.played) return this.play();
+      if (e.code === 'Escape') {
+        if (!e.repeat) this.pause();
+        return;
       }
       if (this.leaving >= 0) return;
-      if (e.code === 'Escape') this.show('entries');
-      else if ((e.code === 'ArrowDown' || e.code === 'ArrowUp') && !(e.target as HTMLElement).matches?.('input[type="radio"]')) {
+      if ((e.code === 'ArrowDown' || e.code === 'ArrowUp') && !(e.target as HTMLElement).matches?.('input[type="radio"]')) {
         e.preventDefault(); // a slider moves with left and right only
         this.move(e.code === 'ArrowDown' ? 1 : -1);
       } else if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && this.canChoose) {
@@ -162,6 +162,14 @@ export class Menu {
     this.onLeave();
   }
 
+  /** Escape, or the menu button of a gamepad: to the title screen, back to its entries, then back to the road. */
+  private pause(): void {
+    if (this.started) this.comeBack();
+    else if (this.leaving >= 0) return;
+    else if (this.panel === 'entries' && this.played) this.play();
+    else this.show('entries');
+  }
+
   /** From the road to the title screen: the truck stops where it is. */
   private comeBack(): void {
     this.started = false;
@@ -177,6 +185,8 @@ export class Menu {
 
   /** Once per drawn frame. */
   update(x: number, z: number, hour: number, dt: number): void {
+    // The wheel of radio stations closes first.
+    if (this.pad.menu.pause && !this.pad.radio) return this.pause();
     if (this.progress >= 1 && this.started) return;
     if (this.leaving >= 0) {
       this.leaving += dt;
