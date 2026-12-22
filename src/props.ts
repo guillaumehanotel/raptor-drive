@@ -456,6 +456,7 @@ const SUPPLE = /quiver_tree|searsia|rooibos/;
 /** Baked sun shade, like the terrain, wind in the plants, and sand gathered around the foot. */
 function blendWithGround(material: THREE.Material): void {
   const supple = SUPPLE.test(material.name);
+  const stone = /boulder/.test(material.name);
   material.onBeforeCompile = (shader) => {
     linkSky(shader);
     shader.uniforms.uSunHour = SUN_HOUR;
@@ -487,9 +488,21 @@ function blendWithGround(material: THREE.Material): void {
         #endif`);
     shader.fragmentShader = `varying vec2 vPropLight;\nvarying vec4 vPropGround;\n${SUNLIT_GLSL}\n${dimSun(shader.fragmentShader, 'sunlit(vPropLight)')}`
       .replace('#include <color_fragment>', `#include <color_fragment>
-        diffuseColor.rgb = mix(vPropGround.rgb, diffuseColor.rgb, smoothstep(0.02, 0.42, vPropGround.a) * 0.8 + 0.2);`);
+        ${stone ? `{
+          // A stone comes from the cliff above it: the relief of the photo, the color of the place.
+          float grey = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), local = dot(vPropGround.rgb, vec3(0.3, 0.59, 0.11));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vPropGround.rgb * 1.5 * grey / max(local, 0.02), 0.8);
+        }` : ''}
+        diffuseColor.rgb = mix(vPropGround.rgb, diffuseColor.rgb, smoothstep(0.02, 0.42, vPropGround.a) * 0.8 + 0.2);`)
+      // Smaller images average the leaves with the holes: without this, bushes fade away and leave their shadow behind.
+      .replace('#include <alphatest_fragment>', `
+        #if defined(USE_ALPHATEST) && defined(USE_MAP)
+          vec2 texel = vMapUv * vec2(textureSize(map, 0)), across = dFdx(texel), down = dFdy(texel);
+          diffuseColor.a *= 1.0 + 0.35 * max(0.0, 0.5 * log2(max(dot(across, across), dot(down, down))));
+        #endif
+        #include <alphatest_fragment>`);
   };
-  material.customProgramCacheKey = () => (supple ? 'props-supple' : 'props');
+  material.customProgramCacheKey = () => (supple ? 'props-supple' : stone ? 'props-stone' : 'props');
 }
 
 function patchMaterial(): THREE.Material {
