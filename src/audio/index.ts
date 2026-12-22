@@ -1,9 +1,15 @@
 import type { RadioPlayer } from '../radio/player';
+import { Takes } from './impacts';
+import { loadSamples } from './samples';
 import type { Hit, Telemetry } from './synth';
 import workletUrl from './synth.worklet.ts?worker&url';
 
 const VOLUME_KEY = 'raptor-drive:truck-volume';
 const VOLUME = 0.68; // leaves room for the radio
+const GROAN_LEVEL = 0.55;
+const FLESH_LEVEL = 1.7;
+const CRY_LEVEL = 0.5;
+const CRY_ODDS = 0.35; // one body in three cries out
 
 /** Runs the synthesizer on the audio thread and feeds it from the game. */
 export class GameAudio {
@@ -39,45 +45,40 @@ export class GameAudio {
   }
 
   private readonly effects = new Set<AudioBufferSourceNode>();
-  private readonly soundBuffers = new Map<boolean, AudioBuffer>();
+  private readonly takes = new Takes(Math.random);
 
   stopZombieSounds() {
     for (const voice of this.effects) voice.stop();
     this.effects.clear();
   }
 
-  /** Filtered noise and a falling pitch for impacts, a slow voiced rasp for nearby walkers. */
+  /** A body thrown aside, sometimes with a cry, or the groan of a walker nearby. */
   zombieSound(hit: boolean, local: {x: number; z: number}, strength: number) {
-    const ctx = this.context;
-    if (!ctx || !this.gain || this.effects.size >= 6) return;
-    let buffer = this.soundBuffers.get(hit);
-    if (!buffer) {
-      buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * (hit ? 0.39 : 1.55)), ctx.sampleRate);
-      const samples = buffer.getChannelData(0);
-      let phase = 0, hiss = 0;
-      for (let i = 0; i < samples.length; i++) {
-        const t = i / ctx.sampleRate;
-        hiss += ((Math.random() * 2 - 1) - hiss) * (hit ? 0.4 : 0.13);
-        const pitch = hit ? 54 + 145 * Math.exp(-32*t) : 87 + 9*Math.sin(5*t) + 2*Math.sin(38*t);
-        phase += 2 * Math.PI * pitch / ctx.sampleRate;
-        samples[i] = hit
-          ? Math.sin(phase) * Math.exp(-22*t) + hiss * (1 + Math.sin(104*t)) * Math.exp(-10*t)
-          : Math.sin(Math.PI * i / samples.length) ** 2 * (0.25*Math.sin(phase) + 0.24*Math.sin(3*phase) + 0.18*Math.sin(5*phase) + hiss);
-      }
-      this.soundBuffers.set(hit, buffer);
-    }
     const distance = Math.max(1, Math.hypot(local.x, local.z));
+    const pan = -local.x / distance;
+    if (!hit) return this.playZombie('groan', GROAN_LEVEL / (1 + distance / 7), pan);
+    this.playZombie('flesh', FLESH_LEVEL * (0.46 + 0.54 * strength), pan);
+    if (Math.random() < CRY_ODDS) this.playZombie('pain', CRY_LEVEL, pan, 0.06);
+  }
+
+  private playZombie(kind: 'groan' | 'flesh' | 'pain', level: number, side: number, delay = 0): void {
+    const ctx = this.context;
+    if (!ctx || !this.gain || this.effects.size >= 8) return;
+    const take = this.takes.pick(kind);
+    if (!take) return;
+    const buffer = ctx.createBuffer(1, take.length, ctx.sampleRate);
+    buffer.getChannelData(0).set(take);
     const voice = ctx.createBufferSource();
     voice.buffer = buffer;
     voice.playbackRate.value = 0.86 + Math.random() * 0.26;
     const gain = ctx.createGain();
-    gain.gain.value = hit ? 0.38 + strength * 0.44 : 0.36 / (1 + distance / 7);
+    gain.gain.value = level;
     const pan = ctx.createStereoPanner();
-    pan.pan.value = -local.x / distance;
+    pan.pan.value = side;
     voice.connect(gain).connect(pan).connect(this.gain);
     voice.onended = () => { this.effects.delete(voice); voice.disconnect(); gain.disconnect(); pan.disconnect(); };
     this.effects.add(voice);
-    voice.start();
+    voice.start(ctx.currentTime + delay);
   }
 
   private async start(): Promise<void> {
@@ -93,6 +94,8 @@ export class GameAudio {
     this.node.connect(this.gain).connect(limiter).connect(context.destination);
     this.radio?.connect(context, limiter);
     this.refresh();
+    this.takes.samples = await loadSamples(context);
+    this.node.port.postMessage({ samples: this.takes.samples });
   }
 
   /** Asleep when the tab is hidden: the game is paused there. */

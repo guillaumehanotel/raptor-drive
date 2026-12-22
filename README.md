@@ -174,7 +174,9 @@ en roulant et surtout en glissant, prend la couleur du sol traversé et ternit l
 
 ## Son
 
-Tout est calculé en direct, sans aucun enregistrement (`src/audio/`).
+Moteurs, pneus, vent, atterrissages et turbo sont calculés en direct (`src/audio/`). Les chocs et les zombies sont des enregistrements de
+[Soundza](https://soundza.com), coupés et mis au même niveau par `node tools/build-sounds.mjs` dans `public/sounds/`. Ces fichiers ne sont pas sous la
+licence du dépôt : ils ne servent que dans ce jeu (`public/sounds/SOUNDZA-LICENSE.txt`). Les trois sons de pneu ont été créés par IA.
 
 - `drivetrain.ts` calcule le régime, la charge et le rapport de la boîte automatique (10 rapports pour le Ford, 6 pour la Peugeot, 5 pour la Harley) pour le son
   et le tableau de bord. La physique arcade garde sa propre poussée.
@@ -182,8 +184,9 @@ Tout est calculé en direct, sans aucun enregistrement (`src/audio/`).
   La 308 utilise un trois-cylindres turbo et la Harley un bicylindre en V avec des intervalles de 315° et 405°.
   Le tuk-tuk a un monocylindre et le VW un quatre-cylindres à plat. La Multipla a un quatre-cylindres diesel turbo, l’Impala un gros V8, la Batmobile un V8 suralimenté et la DeLorean un V6 sans turbo. Le vélo produit un cliquetis de chaîne ou de roue libre selon le pédalage. Ces profils sont des interprétations sonores. Un fondu de 25 ms de chaque côté évite un clic au changement.
   Après `npm run build`, lancez `node tools/check-engines.mjs` pour comparer les niveaux du processeur audio compilé.
-- `synth.ts` : roulement et dérapage selon le sol, cailloux, vent, amortisseurs, freins, frottements et chocs.
-  Niveaux et timbres des chocs : `MODES` et `THUMP`.
+- `synth.ts` : roulement et dérapage selon le sol, cailloux, vent, amortisseurs, freins, frottements et atterrissages.
+  Niveaux et timbres des atterrissages : `MODES` et `THUMP`.
+- `samples.ts`, `impacts.ts` : chargement et lecture des chocs enregistrés. Niveau de chaque matière : `LEVEL`.
 - `ears.ts` : lit la physique et en tire les mesures envoyées au synthétiseur. Les chocs viennent des forces de contact
   de Rapier.
 - `synth.worklet.ts`, `index.ts` : exécution sur le fil audio du navigateur, volume général (`VOLUME`).
@@ -298,8 +301,8 @@ Tout le comportement du camion est dans l'objet `TUNING` de `src/vehicle.ts` (ma
   (148 m au lieu de 80 sur le saut du test), sans monter ni piquer. Effets : `src/flames.ts` (flammes), `src/speed-blur.ts` (flou des bords, vue extérieure
   seulement, réglable dans les paramètres), `BOOST` dans `src/camera.ts`, `BOOST_LEVEL` dans `src/audio/synth.ts`.
 - **Direction** : le braquage maximal est calculé pour demander toujours la même force en virage (`cornering`). Au-delà de 40 m/s, `fastAssist` ajoute de la force avec la vitesse, sinon un véhicule très rapide ne tournerait presque plus.
-- **Chocs** (`src/audio/impacts.ts`) : chaque matière a son son (caisse, arbre, buisson, bidon, jerrycan, pneu, roche, tôle), avec une
-  petite variation à chaque coup. `node tools/render-impacts.mjs sortie.f32` les fait entendre sans lancer le jeu.
+- **Chocs** (`src/audio/impacts.ts`) : chaque matière a deux ou trois enregistrements (caisse, arbre, buisson, bidon, jerrycan, pneu, roche, tôle), jamais
+  le même deux fois de suite, à une hauteur un peu différente ; un coup faible est plus sourd et plus court. Un gros choc de tôle casse aussi du verre. `node tools/render-impacts.mjs sortie.f32` les fait entendre sans lancer le jeu.
 - **Tenue au sol** : à grande vitesse, une force plaque le véhicule au relief après une petite bosse (`hug*`), les vrais sauts sont plus
   lourds (`leapPull`, sauf pendant une figure) et la direction fait tourner en l'air au lieu de rouler sur le côté (`airTurn*`).
   Le podracer suit le relief de bien plus haut (`pod*`). `node tools/measure-bumps.mjs` mesure le temps passé en l'air.

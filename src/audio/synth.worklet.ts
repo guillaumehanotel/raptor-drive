@@ -1,3 +1,4 @@
+import type { Samples } from './samples';
 import { type Hit, type Telemetry, VehicleSynth } from './synth';
 
 // The audio thread has its own globals, unknown to the DOM library.
@@ -12,7 +13,8 @@ class VehicleProcessor extends AudioWorkletProcessor {
 
   constructor() {
     super();
-    this.port.onmessage = ({ data }: MessageEvent<{ telemetry: Telemetry; hits: Hit[] }>) => {
+    this.port.onmessage = ({ data }: MessageEvent<{ telemetry: Telemetry; hits: Hit[] } | { samples: Samples }>) => {
+      if ('samples' in data) return this.synth.load(data.samples);
       this.synth.set(data.telemetry);
       for (const hit of data.hits) this.synth.hit(hit);
     };

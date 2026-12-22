@@ -1,0 +1,46 @@
+The sounds of this folder come from https://soundza.com, cut and leveled for this game.
+They are NOT under the license of this repository, but under the Soundza Standard License: https://soundza.com/license
+You may use them only as part of this game, including its builds, forks and mods: not on their own, not in another project,
+and not to train an AI model.
+If this project is shared publicly, a link to soundza.com is appreciated, e.g. 'Sound effects: soundza.com'.
+
+- crate-1.mp3 — "Wooden Crate Breaking" — https://soundza.com/sound/wooden-crate-breaking
+- crate-2.mp3 — "Wooden Crate Breaking 2" — https://soundza.com/sound/wooden-crate-breaking-2
+- crate-3.mp3 — "Wood Smash Impact" — https://soundza.com/sound/wood-smash-impact
+- tree-1.mp3 — "Break Crack Door" — https://soundza.com/sound/break-crack-door
+- tree-2.mp3 — "Genuine Falling Tree" — https://soundza.com/sound/genuine-falling-tree
+- bush-1.mp3 — "Crunching Dry Leaves in Hand 31" — https://soundza.com/sound/crunching-dry-leaves-in-hand-31
+- bush-2.mp3 — "Crunching Dry Leaves in Hand 13" — https://soundza.com/sound/crunching-dry-leaves-in-hand-13
+- bush-3.mp3 — "Crunching Dry Leaves in Hand 8" — https://soundza.com/sound/crunching-dry-leaves-in-hand-8
+- barrel-1.mp3 — "Trash Can Falling" — https://soundza.com/sound/trash-can-falling
+- barrel-2.mp3 — "Bright Metallic Impact" — https://soundza.com/sound/bright-metallic-impact
+- barrel-3.mp3 — "Metal Trash Can Footstep 1" — https://soundza.com/sound/metal-trash-can-footstep-1
+- jerrycan-1.mp3 — "Metal Trash Can Footstep Short 2" — https://soundza.com/sound/metal-trash-can-footstep-short-2
+- jerrycan-2.mp3 — "Cartoon Pop Can Bonk" — https://soundza.com/sound/cartoon-pop-can-bonk
+- jerrycan-3.mp3 — "Metallic Bang Hit" — https://soundza.com/sound/metallic-bang-hit
+- tire-1.mp3 — made with the soundza.com AI sound generator
+- tire-2.mp3 — made with the soundza.com AI sound generator
+- tire-3.mp3 — made with the soundza.com AI sound generator
+- rock-1.mp3 — "Rock Hit Dirt Impact" — https://soundza.com/sound/rock-hit-dirt-impact
+- rock-2.mp3 — "Rocks Falling Debris" — https://soundza.com/sound/rocks-falling-debris
+- rock-3.mp3 — "Debris Fall Foley" — https://soundza.com/sound/debris-fall-foley
+- metal-1.mp3 — "Rally Car Metal Impact" — https://soundza.com/sound/rally-car-metal-impact
+- metal-2.mp3 — "Car Crash Hit" — https://soundza.com/sound/car-crash-hit
+- metal-3.mp3 — "Angry Crash/Shot" — https://soundza.com/sound/angry-crash-shot
+- glass-1.mp3 — "Glass Shattering Loudly" — https://soundza.com/sound/glass-shattering-loudly
+- glass-2.mp3 — "Glass Breaking 1" — https://soundza.com/sound/glass-breaking-1
+- flesh-1.mp3 — "Wet Impact Flesh Hit" — https://soundza.com/sound/wet-impact-flesh-hit
+- flesh-2.mp3 — "bullet impact body flesh 05" — https://soundza.com/sound/bullet-impact-body-flesh-05
+- flesh-3.mp3 — "bullet impact body flesh 06" — https://soundza.com/sound/bullet-impact-body-flesh-06
+- flesh-4.mp3 — "bullet impact body flesh 07" — https://soundza.com/sound/bullet-impact-body-flesh-07
+- flesh-5.mp3 — "Bone Crunch Fast" — https://soundza.com/sound/bone-crunch-fast
+- flesh-6.mp3 — "punch general body impact 01" — https://soundza.com/sound/punch-general-body-impact-01
+- groan-1.mp3 — "Deep Zombie Moan" — https://soundza.com/sound/deep-zombie-moan
+- groan-2.mp3 — "Zombie Groan Short" — https://soundza.com/sound/zombie-groan-short
+- groan-3.mp3 — "Glassy Zombie Moan" — https://soundza.com/sound/glassy-zombie-moan
+- groan-4.mp3 — "Spooky Zombie Growl" — https://soundza.com/sound/spooky-zombie-growl
+- groan-5.mp3 — "Zombie 4" — https://soundza.com/sound/zombie-4
+- groan-6.mp3 — "Zombie 7" — https://soundza.com/sound/zombie-7
+- groan-7.mp3 — "Zombie 14" — https://soundza.com/sound/zombie-14
+- pain-1.mp3 — "Zombie Pain Creature Vocal" — https://soundza.com/sound/zombie-pain-creature-vocal
+- pain-2.mp3 — "Zombie 11" — https://soundza.com/sound/zombie-11

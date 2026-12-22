@@ -1,7 +1,8 @@
 import { EngineSound } from './engine';
 import { DRIVES, IDLE_RPM, type Motor } from './drivetrain';
-import { Impact, type Material } from './impacts';
+import { GLASS_FROM, Impact, Takes, type Material } from './impacts';
 import { clamp, Filter, lerp, Noise } from './math';
+import type { Samples } from './samples';
 
 // Against the wind and the blows.
 const ENGINE_LEVEL = 0.6;
@@ -90,6 +91,7 @@ export class VehicleSynth {
   private readonly noise = new Noise(7331);
   private readonly voices: Voice[] = [];
   private readonly impacts: Impact[] = [];
+  private readonly takes = new Takes(() => this.noise.unit());
   private readonly engineFar: Filter[];
   private readonly roll: Filter[];
   private readonly hiss: Filter[];
@@ -136,6 +138,11 @@ export class VehicleSynth {
     this.target = t;
   }
 
+  /** The recorded blows arrive once decoded; until then they are silent. */
+  load(samples: Samples): void {
+    this.takes.samples = samples;
+  }
+
   hit({ kind, strength, pan }: Hit): void {
     const s = clamp(strength, 0, 1);
     if (kind === 'landing' || kind === 'soft') {
@@ -146,10 +153,15 @@ export class VehicleSynth {
       this.strike(kind, s, pan, 0);
       return;
     }
-    if (this.impacts.length > 9) this.impacts.shift();
-    this.impacts.push(new Impact(this.rate, this.noise, kind, s, pan));
-    // Boards and sheet metal clatter once more just after the blow.
-    if ((kind === 'crate' || kind === 'metal') && s > 0.32) this.impacts.push(new Impact(this.rate, this.noise, kind, s * 0.4, pan * 0.5, 0.05 + 0.06 * this.noise.unit()));
+    this.play(kind, s, pan);
+    if (kind === 'metal' && s > GLASS_FROM) this.play('glass', (s - GLASS_FROM) / (1 - GLASS_FROM), pan * 0.5, 0.03);
+  }
+
+  private play(kind: Material | 'glass', strength: number, pan: number, delay = 0): void {
+    const take = this.takes.pick(kind);
+    if (!take) return;
+    if (this.impacts.length > 11) this.impacts.shift();
+    this.impacts.push(new Impact(this.rate, this.noise, take, kind, strength, pan, delay));
   }
 
   /** The harder the fall, the longer and the richer: tires, then the weight, the sand falling back, the bodywork. */

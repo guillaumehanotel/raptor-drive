@@ -1,5 +1,6 @@
-// Listen to the impacts without the game: node tools/render-impacts.mjs out.f32 (48 kHz stereo float), after npm run build.
+// Listen to the impacts without the game: node tools/render-impacts.mjs out.f32 (48 kHz stereo float), after npm run build. Needs ffmpeg.
 // Each material in turn: crate, tree, bush, barrel, jerrycan, tire, rock, bodywork; a light blow, a hard one, then a pile-up.
+import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
@@ -9,6 +10,12 @@ let processor;
 runInNewContext(readFileSync('dist/assets/' + asset, 'utf8'), {
   sampleRate: rate, AudioWorkletProcessor: class { port = {}; }, registerProcessor(_, Processor) { processor = new Processor(); },
 });
+const samples = {};
+for (const file of readdirSync('public/sounds').filter((name) => name.endsWith('.mp3')).sort()) {
+  const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', `public/sounds/${file}`, '-ac', '1', '-ar', rate, '-f', 'f32le', '-'], { maxBuffer: 1 << 26 });
+  (samples[file.split('-')[0]] ??= []).push(new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)));
+}
+processor.port.onmessage({ data: { samples } });
 const telemetry = { motor: 'ranger', rpm: 700, load: 0, running: 0, cranking: 0, gear: 1, shifting: false, speed: 0, contact: 1, slide: 0, sand: 1, gravel: 0, firm: 0,
   wet: 0, suspension: 0, brake: 0, scrape: 0, boost: 0, front: 0, distance: 9, approach: 0 };
 const due = [];

@@ -1,0 +1,27 @@
+import type { Material } from './impacts';
+
+/** Recordings of `public/sounds`, cut by `tools/build-sounds.mjs`: how many takes of each. */
+export const TAKES = { crate: 3, tree: 2, bush: 3, barrel: 3, jerrycan: 3, tire: 3, rock: 3, metal: 3, glass: 2, flesh: 6, groan: 7, pain: 2 } satisfies Record<Material | 'glass' | 'flesh' | 'groan' | 'pain', number>;
+export type SampleKind = keyof typeof TAKES;
+/** Mono, at the rate of the audio context. */
+export type Samples = Partial<Record<SampleKind, Float32Array[]>>;
+
+/** A missing file only silences its own sound. */
+export async function loadSamples(context: BaseAudioContext): Promise<Samples> {
+  const samples: Samples = {};
+  await Promise.all((Object.keys(TAKES) as SampleKind[]).map(async (kind) => {
+    const takes = await Promise.all(Array.from({ length: TAKES[kind] }, async (_, n) => {
+      const file = `${kind}-${n + 1}.mp3`;
+      try {
+        const answer = await fetch(`${import.meta.env.BASE_URL}sounds/${file}`);
+        if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
+        return (await context.decodeAudioData(await answer.arrayBuffer())).getChannelData(0);
+      } catch (err) {
+        console.error('Sound unavailable', file, err);
+        return null;
+      }
+    }));
+    samples[kind] = takes.filter((take) => take !== null);
+  }));
+  return samples;
+}

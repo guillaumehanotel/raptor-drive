@@ -15,3 +15,6 @@ assets/*.blend1
 assets/sites/*/*.blend
 assets/sites/*/*.blend1
 assets/sites/*/shots/
+
+# Original recordings from soundza.com: only the cut versions of public/sounds are published
+/assets/soundza/
