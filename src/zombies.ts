@@ -382,7 +382,7 @@ export class Zombies {
       }
       const {local,point,normal} = contact;
       const strength = Math.min(1, speed / 30);
-      dirt.splatter(local, ((vehicle.rider ? 0.78 : 1.4) + strength) * rand(0.66, 0.94));
+      dirt.splatter(local, ((vehicle.rider ? 0.78 : 1.4) + strength) * rand(0.46, 0.66));
       this.blood.burst(point,v.clone().addScaledVector(normal,speed*0.33),strength);
       this.audio.zombieSound(true, local, strength);
       this.walkers.splice(i, 1);

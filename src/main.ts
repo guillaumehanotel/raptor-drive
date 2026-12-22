@@ -421,6 +421,7 @@ async function main(): Promise<void> {
     const surface = terrain.surface(t.x, t.z, t.y);
     dustColor(surface, dust);
     dirt.spin(vehicle.speed);
+    dirt.dry(FIXED_DT);
     if (!vehicle.airborne) dirt.gather(amount, vehicle.speed, 1 - Math.max(surface.asphalt, surface.rock, 0.6 * surface.salt), dust, FIXED_DT);
     dust.multiplyScalar(0.35 + 0.65 * sunlight.value).multiply(daylight.tint);
     const toLeft = new THREE.Vector3(1, 0, 0).applyQuaternion(vehicle.body.quaternion);

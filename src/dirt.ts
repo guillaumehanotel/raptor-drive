@@ -12,6 +12,10 @@ const HOLD: [string, number][] = [
 ];
 const holdOf = (name: string): number => HOLD.find(([start]) => name.startsWith(start))?.[1] ?? 1;
 
+const STAINS = 8; // the latest impacts, each with its own shape. Older ones only remain in the soak.
+const SOAKING = 0.085; // share of the clean surface each impact adds to its side, per meter of stain
+const DRYING = 60; // s, for blood to turn brown and dull
+
 const REACH = 4; // m, the truck fits in ± this
 
 /**
@@ -64,16 +68,33 @@ export async function bakeDirtMap(model: THREE.Object3D, pause?: () => Promise<v
 /** Dust settling on the truck, in the color of the grounds it went through. */
 export class Dirt {
   private cursor = 0;
-  private readonly stains = Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0));
+  private readonly stains = Array.from({ length: STAINS }, () => new THREE.Vector4(0, 0, 0, 0));
+  private readonly dryness = this.stains.map(() => 0); // 0 fresh, 1 dry
   private readonly count = { value: 0 };
+  /** Blood built up over all the impacts, 0..1: front, rear, left, right. */
+  private readonly soak = new THREE.Vector4(0, 0, 0, 0);
+  private readonly soakDryness = { value: 0 };
 
   splatter(local: THREE.Vector3, radius: number): void {
-    this.stains[this.cursor++ % this.stains.length].set(local.x, local.y, local.z, radius);
+    const index = this.cursor++ % this.stains.length;
+    this.stains[index].set(local.x, local.y, local.z, radius);
+    this.dryness[index] = 0;
+    this.soakDryness.value *= 0.5;
+    // A share for each side, by how far out the impact is: a corner gets both.
+    const { soak } = this;
+    const add = (level: number, out: number) => level + (1 - level) * SOAKING * radius * THREE.MathUtils.clamp(out, 0, 1);
+    soak.set(add(soak.x, local.z / 1.6), add(soak.y, -local.z / 1.6), add(soak.z, (local.x - 0.3) / 0.5), add(soak.w, (-local.x - 0.3) / 0.5));
     this.count.value = Math.min(this.cursor, this.stains.length);
+  }
+
+  dry(dt: number): void {
+    this.soakDryness.value = Math.min(1, this.soakDryness.value + dt / DRYING);
+    for (let i = 0; i < this.count.value; i++) this.dryness[i] = Math.min(1, this.dryness[i] + dt / DRYING);
   }
 
   clearBlood(): void {
     this.cursor = this.count.value = 0;
+    this.soak.set(0, 0, 0, 0);
   }
 
   readonly uniforms = { uDirt: { value: 0 }, uDirtBlur: { value: 0 }, uDirtColor: { value: new THREE.Color(0.6, 0.36, 0.17) } };
@@ -104,7 +125,7 @@ export class Dirt {
   apply(shader: THREE.WebGLProgramParametersWithUniforms, material: THREE.Material): void {
     const hold = holdOf(material.name);
     if (!hold) return;
-    Object.assign(shader.uniforms, this.uniforms, { uDirtHold: { value: hold }, uStains: { value: this.stains }, uStainCount: this.count, uGlass: { value: material.name === 'Vitres' ? 1 : 0 } });
+    Object.assign(shader.uniforms, this.uniforms, { uDirtHold: { value: hold }, uStains: { value: this.stains }, uStainDryness: { value: this.dryness }, uSoak: { value: this.soak }, uSoakDryness: this.soakDryness, uStainCount: this.count, uGlass: { value: material.name === 'Vitres' ? 1 : 0 } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec4 truckPlace;
@@ -123,31 +144,39 @@ export class Dirt {
         vec3 dirtTone = uDirtColor * (0.78 + 0.3 * dirtGrain);
         diffuseColor.rgb = mix(diffuseColor.rgb, dirtTone, dirt);
         diffuseColor.a = mix(diffuseColor.a, 1.0, dirt * 0.8);
+        float blood = 0.0, bloodDry = 0.0;
+        float bloodPixel = length(fwidth(vTruckPlace.xyz)); // derivatives are undefined inside the loop
+        for (int i = 0; i < ${STAINS}; i++) {
+          if (i >= uStainCount) break;
+          vec3 impact = uStains[i].xyz;
+          if (onWheel) impact -= vec3(0.0, 0.33, vTruckPlace.w);
+          float amount = bloodFrom(vTruckPlace.xyz, impact, uStains[i].w, bloodPixel, onWheel);
+          if (amount > 0.0) {
+            bloodDry = mix(bloodDry, uStainDryness[i], amount / (amount + blood)); // the thicker layer shows
+            blood += amount * (1.0 - blood);
+          }
+        }
         if (uStainCount > 0) {
-          float coverage = 0.0, seed = 0.0;
-          for (int i = 0; i < 6; i++) {
-            if (i >= uStainCount) break;
-            vec3 delta = vTruckPlace.xyz - uStains[i].xyz;
-            if (onWheel) { delta.z += vTruckPlace.w; delta.y += 0.33; }
-            float amount = 1.0 - length(delta) / uStains[i].w;
-            if (amount > coverage) { coverage = amount; seed = uStains[i].w * 57.0; }
+          float amount = bloodSoak(vTruckPlace.xyz, bloodPixel, onWheel);
+          if (amount > 0.0) {
+            bloodDry = mix(bloodDry, uSoakDryness, amount / (amount + blood));
+            blood += amount * (1.0 - blood);
           }
-          if (coverage > 0.0) {
-            vec3 cell = seed + vTruckPlace.xyz * vec3(26.0, 13.0, 25.0);
-            float flecks = dirtNoise(cell) * 0.65 + dirtNoise(cell * 2.9) * 0.35;
-            float stain = smoothstep(0.73, 0.79, flecks + coverage * 0.65);
-            stain *= smoothstep(0.0, 0.18, coverage) * mix(0.94, 0.48, uGlass);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.002, 0.006) * (0.6 + flecks), stain);
-            diffuseColor.a = min(mix(1.0, 0.50, uGlass), diffuseColor.a + 0.25 * stain);
-          }
-        }`)
+        }
+        float bloodCover = smoothstep(0.0, 0.4, blood) * mix(0.96, 0.6, uGlass);
+        vec3 bloodTone = mix(vec3(0.14, 0.007, 0.003), vec3(0.06, 0.004, 0.001), smoothstep(0.2, 0.9, blood));
+        bloodTone = mix(bloodTone, vec3(0.050, 0.012, 0.006), bloodDry);
+        diffuseColor.rgb = mix(diffuseColor.rgb, bloodTone, bloodCover);
+        diffuseColor.a = mix(diffuseColor.a, 1.0, bloodCover * mix(1.0, 0.7, uGlass));`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor, 1.0, min(1.0, dirt * 1.5));`)
+        roughnessFactor = mix(roughnessFactor, 1.0, min(1.0, dirt * 1.5));
+        roughnessFactor = mix(roughnessFactor, mix(mix(0.42, 0.32, blood), 0.8, bloodDry), bloodCover);`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-        metalnessFactor *= 1.0 - dirt;`)
+        metalnessFactor *= (1.0 - dirt) * (1.0 - bloodCover);`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
         #ifdef USE_CLEARCOAT
           material.clearcoat *= 1.0 - min(1.0, dirt * 1.5); // dust is what kills the shine first
+          material.clearcoat *= 1.0 - bloodCover; // blood lies over the varnish
         #endif`);
   }
 
@@ -158,7 +187,10 @@ export class Dirt {
 
 // Truck space: x to the left, y up from the ground, z to the front, in meters.
 const FUNCTIONS = `
-  uniform vec4 uStains[6];
+  uniform vec4 uStains[${STAINS}];
+  uniform vec4 uSoak;
+  uniform float uSoakDryness;
+  uniform float uStainDryness[${STAINS}];
   uniform int uStainCount;
   uniform float uGlass;
   uniform float uDirt;
@@ -185,6 +217,63 @@ const FUNCTIONS = `
   float dirtSpeckle(vec3 p) {
     vec3 q = mat3(0.36, 0.48, -0.8, -0.8, 0.6, 0.0, 0.48, 0.64, 0.6) * p;
     return 0.55 * dirtNoise(q * 110.0) + 0.45 * dirtNoise(q.yzx * 230.0 + p * 40.0);
+  }
+  const mat3 BLOOD_TURN = mat3(0.36, 0.48, -0.8, -0.8, 0.6, 0.0, 0.48, 0.64, 0.6); // flat panels would show rows of cells
+  // At most one drop per cell, stretched away from the impact. Gives its thickness.
+  float bloodDrops(vec3 p, vec3 impact, float size, float density, float pixel) {
+    vec3 q = BLOOD_TURN * p / size;
+    vec3 cell = floor(q);
+    float chance = dirtHash(cell + 11.0);
+    if (chance > density) return 0.0;
+    vec3 center = 0.32 + 0.36 * vec3(dirtHash(cell + 23.0), dirtHash(cell + 37.0), dirtHash(cell + 53.0));
+    float radius = mix(0.13, 0.32, pow(dirtHash(cell + 71.0), 2.0));
+    vec3 away = normalize(cell + center - BLOOD_TURN * impact / size);
+    vec3 offset = q - cell - center;
+    float along = dot(offset, away);
+    float across = length(offset - along * away);
+    float width = radius * mix(0.35, 0.95, dirtHash(cell + 89.0)) * (1.0 - 0.45 * along / radius); // a tear, thin end outward
+    float edge = length(vec2(along / radius, across / max(width, 0.01)));
+    float soft = clamp(pixel / (size * radius), 0.12, 1.0);
+    return (1.0 - smoothstep(1.0 - soft, 1.0 + soft * 0.5, edge)) * (0.45 + 0.4 * dirtHash(cell + 97.0));
+  }
+  // Thickness left by one impact: a pool with fingers, then drops, rarer and rarer outward.
+  float bloodFrom(vec3 p, vec3 impact, float reach, float pixel, bool wheel) {
+    vec3 delta = p - impact;
+    float far = length(delta) / reach;
+    if (far >= 1.0) return 0.0;
+    float left = min(1.0, 1.5 * pow(1.0 - far, 1.6));
+    float patches = smoothstep(0.2, 0.75, dirtNoise(p * 7.0 + reach * 57.0));
+    float density = left * mix(0.35, 1.0, patches) * (wheel ? 0.4 : 1.0);
+    float drops = bloodDrops(p, impact, 0.058, density, pixel);
+    // Below a pixel, the finest drops give way to their average instead of flickering.
+    float fine = smoothstep(0.012, 0.003, pixel);
+    if (fine > 0.0) drops = max(drops, bloodDrops(p + reach, impact + reach, 0.02, density, pixel) * fine);
+    drops = max(drops, 0.05 * density * (1.0 - fine));
+    if (wheel) return mix(drops, 0.12 * density, uDirtBlur);
+    // Heavy drops run into each other near the pool.
+    if (far < 0.6) drops = max(drops, bloodDrops(p - reach, impact - reach, 0.12, 1.5 * (0.6 - far), pixel));
+    // Two layers turned away from each other: a single one shows its square cells.
+    vec3 q = BLOOD_TURN * p + reach * 13.0;
+    float ragged = 0.5 * dirtNoise(q * 13.0) + 0.5 * dirtNoise(BLOOD_TURN * q * 21.0);
+    float fingers = dirtNoise(BLOOD_TURN * delta / max(length(delta), 0.001) * 9.0 + reach * 31.0);
+    float rim = 0.16 + 0.05 * (fingers - 0.5) + 0.26 * (ragged - 0.5);
+    float pool = smoothstep(rim + 0.012, rim - 0.1, far) * (0.75 + 0.25 * ragged);
+    return max(drops, pool);
+  }
+  // What all the impacts have left on each side: more and more drops, then stains that join up.
+  float bloodSoak(vec3 p, float pixel, bool wheel) {
+    vec3 at = wheel ? vec3(p.x, p.y, p.z + vTruckPlace.w) : p;
+    vec4 near = smoothstep(vec4(0.2, 0.2, 0.45, 0.45), vec4(2.0, 2.0, 0.85, 0.85), vec4(at.z, -at.z, at.x, -at.x));
+    vec4 sides = near * uSoak;
+    float level = max(max(sides.x, sides.y), max(sides.z, sides.w)) * (wheel ? 1.0 : smoothstep(2.1, 0.9, p.y));
+    if (level < 0.01) return 0.0;
+    float drops = bloodDrops(p, vec3(0.0, 0.5, 0.0), 0.085, level, pixel);
+    if (wheel) return mix(drops, 0.3 * level, uDirtBlur);
+    vec3 q = BLOOD_TURN * p;
+    float cloth = 0.4 * dirtNoise(q * 6.0) + 0.34 * dirtNoise(BLOOD_TURN * q * 17.0) + 0.26 * dirtNoise(q.yzx * 44.0);
+    float edge = 0.86 - 0.42 * level;
+    drops = max(drops, bloodDrops(p + 5.0, vec3(5.0, 5.5, 5.0), 0.034, level, pixel));
+    return max(drops, smoothstep(edge, edge + 0.2, cloth));
   }
   // Rings around the hub, the same at every angle, with a light grain that only shows at rest.
   float dirtOnWheel(vec3 p) {

@@ -53,7 +53,7 @@ class Batch {
     this.color(index,intensity);
   }
   color(index: number, intensity: number) {
-    this.mesh.setColorAt(index, this.tint.setRGB(intensity, intensity * 0.009, intensity * 0.017));
+    this.mesh.setColorAt(index, this.tint.setRGB(intensity, intensity * 0.05, intensity * 0.035));
   }
   flush(matrix = true, color = true) {
     this.mesh.visible = this.mesh.count > 0;
