@@ -113,12 +113,31 @@ function groundMaps(renderer: THREE.WebGLRenderer) {
       gl_FragColor = vec4(noise(p, 46.0), noise(p, 410.0), noise(p, 300.0), noise(p, 225.0));
     }`, THREE.RGBAFormat);
   const stones = bake(renderer, 1024, `${NOISE}
-    float heightAt(vec2 p) { return noise(p, 219.0) * 0.9 + noise(p, 66.0) * 2.5; }
+    // Loose stones, a few centimetres to a hand wide: height, rank (the ground decides which ranks it shows) and shade.
+    vec3 stonesAt(vec2 p, float cells, float share) {
+      vec2 q = p * cells / ${PATTERN.toFixed(1)}, i = floor(q);
+      vec3 found = vec3(0.0);
+      for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+        vec2 c = mod(i + vec2(x, y), cells), at = i + vec2(x, y) + 0.25 + 0.5 * vec2(hash(c + 3.1), hash(c + 47.3));
+        if (hash(c + 11.9) > share) continue;
+        float turn = hash(c + 5.7) * 6.28, size = 0.22 + 0.22 * hash(c + 23.5);
+        vec2 d = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * (q - at) * vec2(1.0, 1.0 + 0.7 * hash(c + 61.0));
+        float dome = 1.0 - dot(d, d) / (size * size);
+        if (dome > 0.0 && dome * size > found.x) found = vec3(dome * size, (0.4 + 0.6 * hash(c + 31.7)) * min(1.0, 0.35 + dome * 1.6), hash(c + 83.1));
+      }
+      return found;
+    }
+    vec3 loose(vec2 p) {
+      vec3 a = stonesAt(p, 230.0, 0.6), b = stonesAt(p, 97.0, 0.3);
+      return b.x * 2.4 > a.x ? vec3(b.x * 2.4, b.yz) : a;
+    }
+    float heightAt(vec2 p) { return noise(p, 219.0) * 0.6 + noise(p, 66.0) * 2.5 + loose(p).x * 2.2; }
     void main() {
       vec2 p = UV * ${PATTERN.toFixed(1)};
       float d = 0.06 * 32.0;
       vec2 slope = vec2(heightAt(p + vec2(d, 0.0)), heightAt(p + vec2(0.0, d))) - heightAt(p);
-      gl_FragColor = vec4(slope * 0.5 + 0.5, noise(p, 219.0), noise(p, 97.0));
+      vec3 top = loose(p);
+      gl_FragColor = vec4(slope * 0.5 + 0.5, top.yz);
     }`, THREE.RGBAFormat);
   return { broad, stones };
 }
@@ -337,10 +356,13 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
         vec2 stoneUV = vGroundPos.xz / 32.0;
         vec2 stoneDx = dFdx(stoneUV), stoneDy = dFdy(stoneUV);
         vec4 stones = vec4(0.5);
-        if (nearby > 0.0 && rock + gravel > 0.0)
+        if (nearby > 0.0)
           stones = textureGrad(uStoneMap, stoneUV, stoneDx, stoneDy);
-        float pebbles = smoothstep(0.58, 0.78, stones.z) * nearby;
-        ground = mix(ground, ${tones('gravel', 'patches')} * (0.85 + 0.6 * pebbles * stones.w), gravel);
+        // Gravel shows nearly every stone, sand only a few of them, in patches.
+        float least = mix(mix(1.0, 0.72, smoothstep(0.4, 0.75, fine)), 0.36, gravel);
+        float pebbles = smoothstep(least, least + 0.14, stones.z) * nearby * (1.0 - rock) * (1.0 - salt);
+        ground = mix(ground, ${tones('gravel', 'patches')} * 0.92, gravel);
+        ground = mix(ground, ${tones('gravel', 'stones.w')} * (0.95 + 0.5 * stones.w), pebbles * 0.8);
         #elif defined(FLAT_GROUND)
         ground = mix(ground, ${tones('gravel', 'patches')}, gravel);
         #else
@@ -397,7 +419,9 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
           float width = abs(vRoute.z);
           if (vRoute.z < 0.0) {
             float track = 1.0 - smoothstep(0.24, 0.62 + pixel, abs(across - 1.0));
-            ground = mix(ground, vec3(0.35, 0.19, 0.09) * (0.73 + fine * 0.55 - 0.32 * track), coverage);
+            // Packed earth: lighter than the gravel, darker than the sand of the same desert.
+            vec3 earth = mix(${tones('gravel', 'patches')}, ${tones('warmSand', 'patches')}, 0.5);
+            ground = mix(ground, earth * (0.8 + fine * 0.5 - 0.36 * track), coverage);
           } else {
             vec3 tar = vec3(0.105, 0.102, 0.1) * (0.64 + 0.48 * fine + 0.27 * large + 0.31 * grain);
             #if defined(NEAR_GROUND) && !defined(FLAT_GROUND)
@@ -445,7 +469,7 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
           // Stones and rough rock.
           float rough = (gravel * 0.5 + rock * 0.7) * nearby;
           #ifdef BAKED_GROUND
-          slope += (stones.xy * 2.0 - 1.0) * rough;
+          slope += (stones.xy * 2.0 - 1.0) * max(rough, pebbles * 0.8 * (1.0 - asphalt));
           #elif !defined(FLAT_GROUND)
           if (rough > 0.01) {
             float d = 0.06;

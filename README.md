@@ -117,10 +117,17 @@ demande de simuler l'eau sur toute une région, ce qui ne se découpe pas en mor
 
 La graine choisit une ambiance parmi le Sahara, le Mojave, l’Outback, l’Atacama, le Namib et l’Arizona.
 Chaque départ se fait sur une
-portion droite de nationale. Les plaques de sable changent l’adhérence et masquent les marquages.
+portion droite de nationale, plate sur 128 m puis ondulée. Les plaques de sable changent l’adhérence et masquent les marquages.
 Le bitume conserve un profil régulier, avec quelques creux de quelques centimètres. Les pistes en terre
 gardent des ornières plus marquées.
 
+- `src/routes.ts` cherche le passage : entre deux carrefours, la route choisit le trajet le plus doux sur une grille de
+  21 rangées et 13 positions (`findWay`), puis son profil est réglé pour ne jamais dépasser 8 % de pente (`gradeWay`).
+  Moins de 15 % de la nationale passe à plus de 12 m du sol naturel, contre un tiers quand elle allait tout droit.
+- **Familles de nationales** (`FAMILIES` dans `src/atlas.ts`), tirées selon le relief : double chaussée, route simple,
+  ensablée, abandonnée (des tronçons ont disparu) et piste de rallye. L'ouvrage suit aussi le relief : tunnel sous une
+  crête, viaduc au-dessus d'un creux. Une transversale sur quatre n'existe pas. La voie ferrée traverse les montagnes
+  en tunnel, l'oléoduc épouse les pentes.
 - `src/atlas.ts` relie les carrefours, calcule les pentes et place les sites. Des pistes desservent les
   installations à l’écart. Certaines mènent à des boucles de terre ou de bitume de plusieurs kilomètres.
 - `src/sites.ts` assemble les ouvrages et leur géométrie de collision. Les petits détails disparaissent
@@ -139,17 +146,22 @@ gardent des ornières plus marquées.
 - **Lignes électriques** : le long de la nationale, un poteau tous les 50 m environ, jamais moins de six d’affilée
   (`POLES` et `poles` dans `src/atlas.ts`). Chaque poteau connaît le suivant et tend les câbles jusqu’à lui.
 - `node tools/test-maps.mjs` vérifie les raccords du relief, le profil des routes
-  et les collisions des structures.
+  et les collisions des structures. `node tools/test-roads.mjs` mesure l'écart entre les routes et le sol naturel, et leur
+  pente.
 
 ## Décor
 
 Plantes, rochers et objets viennent de Poly Haven. Ils sont placés à partir de la graine : un même désert a toujours
 les mêmes arbres aux mêmes endroits. Le générateur réserve les routes et les sites avant de répartir ces objets.
 
-- `src/scatter.ts` décide où pousse quoi. `DENSITY` règle la quantité (0.12 ; 1 est très encombré), `CAMPS` la part des
+- `src/scatter.ts` décide où pousse quoi, par ensembles : éboulis qui se raréfient en s'éloignant des falaises, buissons
+  en file sur les berges des rivières à sec, arbres morts au fond des cuvettes, pneu et bidon près d'une épave. Les grandes
+  plaines restent vides sur un kilomètre ou deux. `node tools/test-scatter.mjs` vérifie le nombre d'objets. `DENSITY` règle la quantité (0.12 ; 1 est très encombré), `CAMPS` la part des
   morceaux de 128 m où traînent des objets abandonnés.
 - `src/props.ts` dessine, en deux niveaux de détail, et gère les chocs : un rocher de plus de 60 cm arrête le pick-up,
   un arbre est arraché, un buisson est écrasé.
+- Les rochers prennent la teinte du désert où ils sont posés. Les cailloux de quelques centimètres sont dessinés dans la
+  texture du sol (`stonesAt` dans `src/ground.ts`), jusqu'à 40 m : aucun objet en plus.
 - `src/debris.ts` fait bouger tout ce qui est libre (caisses, barils, pneus, arbres arrachés).
 
 `node tools/build-props.mjs [dossier de cache]` retélécharge les modèles, les allège et réécrit `public/models/props.glb`.
