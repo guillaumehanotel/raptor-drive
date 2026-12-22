@@ -250,6 +250,7 @@ Les trois premiers modèles ont été redimensionnés et réorientés. La pouss�
 - La [Fiat Multipla 1998](https://sketchfab.com/3d-models/fiat-multipla-1998-3d-model-53cb07fa6a264cca811952c7ff3f3b38) de Betier Models (CC BY 4.0) a le volant à droite, comme le modèle. Elle passe de 1,2 million à 232 000 triangles.
 - La [Batmobile](https://sketchfab.com/3d-models/batman-v-superman-batmobile-abea4cdb296f4fafab03a404e515c109) de sam146 (CC BY 4.0) a des garde-boue avant qui tournent avec les roues.
 - La [Chevrolet Impala 1967](https://sketchfab.com/3d-models/chevrolet-impala-1967-supernatural-cb03ce730658410499f084c493f142bd) de Negrin (CC BY 4.0) garde sa texture ; ses vitres sont retrouvées par la transparence de l’image.
+- Le Sandshark de Little Pancake (CC0 d’après l’attribution jointe à son fichier) vient de `assets/private/sandshark_v2.glb`. `node tools/build-sandshark.mjs` puis `node tools/pack-cars.mjs` le reconstruisent : remis à l’échelle et d’aplomb, roues avant redressées, volant gauche mobile autour de son propre axe, vitres des phares et des feux séparées. Pete est assis à gauche.
 - La DeLorean est publiée, mais l’auteur et la licence de son fichier sont inconnus. Le modèle est en vol : ses roues sont redressées pour rouler et se recouchent pendant les sauts.
 
 - `public/models/harley.glb` est une adaptation de [Harley Davidson Iron 883 2018](https://sketchfab.com/3d-models/harley-davidson-iron-883-2018-94c9d48a23a1407190e973001da63e50) de e-restrepo1114, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

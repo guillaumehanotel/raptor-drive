@@ -254,6 +254,7 @@ export class Vehicle {
     return !!this.rider || (this.car === 'tuktuk' && i < 2);
   }
   private readonly handwheel: THREE.Object3D;
+  private readonly column: THREE.Vector3; // the axis it turns about
   private windows: THREE.Material[] = [];
   /** The body without its wheels, leaning on its springs. */
   readonly shell = new THREE.Group();
@@ -353,6 +354,7 @@ export class Vehicle {
     const pivot = model.getObjectByName('steering308') ?? model.getObjectByName('handwheel');
     if (bike || taxi) this.fork = model.getObjectByName('fork');
     this.handwheel = pivot ?? (car === 'ranger' ? detach(model, STEERING.center, isSteeringWheel) : new THREE.Group());
+    this.column = pivot?.userData.axis ? new THREE.Vector3(...pivot.userData.axis as [number, number, number]) : STEERING.axis;
     if (!pivot) this.handwheel.position.copy(van ? VAN_WHEEL : STEERING.center);
     if (van) this.handwheel.add(plainWheel());
     this.shell.add(model, this.handwheel);
@@ -1014,7 +1016,7 @@ export class Vehicle {
     this.shell.position.copy(this.rider ? ORIGIN : LEAN_CENTER).applyEuler(this.shell.rotation).negate().add(this.rider ? ORIGIN : LEAN_CENTER);
     this.shell.position.y += lerp(a.heave, b.heave, alpha);
     const turn = lerp(a.handwheel, b.handwheel, alpha);
-    this.handwheel.quaternion.setFromAxisAngle(STEERING.axis, turn);
+    this.handwheel.quaternion.setFromAxisAngle(this.column, turn);
     if (this.driver && !this.fork) this.driver.steer(null, 0, turn);
 
     const nose = new THREE.Vector3(0, 0, 1).applyQuaternion(this.body.quaternion);

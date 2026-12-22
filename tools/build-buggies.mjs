@@ -1,5 +1,5 @@
-// The two buggies from assets/private/, kept on this machine: their authors do not allow redistribution.
-// Neither file has textures or named wheels: sort every connected piece by its place, and give it a plain material.
+// The Dune Hopper from assets/private/: its author does not allow redistribution. The Sandshark has build-sandshark.mjs.
+// The file has no textures and no named wheels: sort every connected piece by its place, and give it a plain material.
 import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { Euler, Quaternion, Vector3, CylinderGeometry } from 'three';
@@ -26,19 +26,6 @@ const MATERIALS = {
 const wheelAt = (c) => `wheel_${c.z > 0 ? 'F' : 'R'}${c.x > 0 ? 'L' : 'R'}`;
 
 const MODELS = {
-  sandshark: {
-    scale: 0.034, ground: -0.8,
-    // Meshes are unnamed: by their order in the file.
-    piece(mesh, c) {
-      if (mesh === 0) return [wheelAt(c), 'Rouille'];
-      if (mesh === 2 || mesh === 3) return [wheelAt(c), 'Pneus'];
-      if (mesh === 9 && c.z > 6 && c.z < 10) return ['handwheel', 'Sombre'];
-      return [null, { 1: 'Acier', 5: 'Cuivre', 6: 'Sombre', 7: 'Sombre', 8: 'Cuir', 9: 'Acier', 10: 'Peinture_rouge', 11: 'Cuivre', 14: 'Rouille', 21: 'Acier' }[mesh] ?? 'Sombre'];
-    },
-    pivots: { handwheel: [0, 24, 8] },
-    // The model has no lamps: position, radius, depth.
-    lamps: [['Phare_blanc', [6.5, 18.2, 40], 1.9], ['Feux_red_light', [13, 24.5, -40.5], 1.2]],
-  },
   hopper: {
     scale: 0.0085, ground: -1.5,
     piece(mesh, c, box, name, reach) {

@@ -247,7 +247,7 @@ async function main(): Promise<void> {
     else if (car === 'verona') follow.eye.set(0, 1.63, -0.22);
     else if (car === 'vw') follow.eye.set(0.39, 1.49, 1.42);
     else if (car === 'tuktuk') follow.eye.set(0, 1.35, 0.36);
-    else if (car === 'sandshark') follow.eye.set(0, 1.32, -0.02);
+    else if (car === 'sandshark') follow.eye.set(0.215, 1.24, 0);
     else if (car === 'hopper') follow.eye.set(0.247, 1.33, -0.22);
     else if (car === 'multipla') follow.eye.set(-0.405, 1.3, 0.12);
     else if (car === 'batmobile') follow.eye.set(0.285, 1.17, 0);
@@ -257,8 +257,8 @@ async function main(): Promise<void> {
     else if (peugeot) follow.eye.set(0.36, 1.17, 0.06);
     else follow.eye.copy(fordEye);
     document.getElementById('truck-name')!.textContent = car === 'ranger' ? 'Ranger Raptor' : NAMES[car].full;
-    const authors = { harley: 'e-restrepo1114', peugeot: 'sohyalebret', tuktuk: 'iraida', verona: 'oksana_grym', vw: 'jesseroberts', teemto: 'Rafael Fernández Calvo', multipla: 'Betier Models', batmobile: 'sam146', impala: 'Negrin', sandshark: 'Lyro', hopper: 'joshuawatt811' };
-    credit.textContent = car === 'ranger' ? fordCredit : car === 'delorean' ? 'DeLorean · auteur du modèle inconnu' : NAMES[car].full + ' · modèle adapté de ' + authors[car] + ' (Sketchfab)' + (car === 'sandshark' || car === 'hopper' ? '' : ', CC BY 4.0');
+    const authors = { harley: 'e-restrepo1114', peugeot: 'sohyalebret', tuktuk: 'iraida', verona: 'oksana_grym', vw: 'jesseroberts', teemto: 'Rafael Fernández Calvo', multipla: 'Betier Models', batmobile: 'sam146', impala: 'Negrin', sandshark: 'Little Pancake', hopper: 'joshuawatt811' };
+    credit.textContent = car === 'ranger' ? fordCredit : car === 'delorean' ? 'DeLorean · auteur du modèle inconnu' : NAMES[car].full + ' · modèle adapté de ' + authors[car] + ' (Sketchfab)' + (car === 'hopper' ? '' : car === 'sandshark' ? ', CC0' : ', CC BY 4.0');
   }
   showCar();
   const storm = new Sandstorm(scene, fog, daylight);
