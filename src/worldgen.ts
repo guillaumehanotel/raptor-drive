@@ -102,11 +102,8 @@ export class World {
     this.geography = new Geography(seed * 1000 + 400, this.biome);
     this.findStart();
     this.settled = true;
-    this.atlas = new Atlas(seed, (x, z) => {
-      if (!x && !z) return this.startHeight;
-      const h = this.raw(x + this.offsetX, z + this.offsetZ).height;
-      return Math.max(-18, Math.min(60, h));
-    }, (i, j) => this.feature(i, j));
+    this.atlas = new Atlas(seed, (x, z) => (!x && !z ? this.startHeight : this.raw(x + this.offsetX, z + this.offsetZ).height),
+      (i, j) => this.feature(i, j), (x, z) => this.region(x, z).kind.form);
   }
 
   /** The great shape standing in a road district, if any. */

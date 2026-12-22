@@ -20,9 +20,10 @@ try {
       const own = first.atlas.sites(Math.floor(s.x / CHUNK), Math.floor(s.z / CHUNK));
       assert.equal(own.filter(o => o.seed === s.seed && o.kind === s.kind).length, 1);
     }
-    const last = segments.find(s => s.z === (j + 1) * SPACING - 512 - 16 && s.dz === 16);
-    const next = first.atlas.district(i, j + 1).segments.find(s => s.z === last.z + last.dz && s.dz === 16);
-    assert.ok(Math.abs(last.x + last.dx - next.x) < 1e-8 && Math.abs(last.y + last.dy - next.y) < 1e-8);
+    const main = segments.filter(s => s.profile), last = main.at(-1);
+    const next = first.atlas.district(i, j + 1).segments.find(s => s.profile);
+    assert.ok(Math.abs(last.x + last.dx - next.x) < 1e-8 && Math.abs(last.z + last.dz - next.z) < 1e-8 && Math.abs(last.y + last.dy - next.y) < 1e-8);
+    assert.ok(Math.abs(last.profile(next.z) - next.profile(next.z)) < 1e-8);
   }
   assert.deepEqual([...examples.keys()].sort(), Object.keys(SITE_NAMES).sort());
 
@@ -33,7 +34,7 @@ try {
     const start = a.place(0, 0).height;
     // The full-resolution mesh is shared by the renderer and Rapier. Check both sides
     // of a chunk boundary after erosion, including places where sand hides the pavement.
-    for (const cx of [-1, 0]) for (let cz = 0; cz <= 2; cz++) {
+    for (const cx of [-1, 0]) for (const cz of [-1, 0]) {
       const tile = a.generate(cx, cz);
       for (let row = 0; row < SIDE; row++) {
         const col = cx === -1 ? SIDE - 2 : 1;
@@ -50,7 +51,7 @@ try {
         const z = segment.z + step;
         if (Math.abs(z - crossing.z) < 46) continue; // the gully is below the deck
         const height = a.place(x, z).height;
-        assert.ok(Math.abs(height - segment.profile(z)) < 0.075, 'road left its grade');
+        assert.ok(Math.abs(height - segment.profile(z)) < 0.075, `seed ${seed}: road ${(height - segment.profile(z)).toFixed(2)} m off its grade at ${x.toFixed(0)}, ${z}`);
         assert.ok(Math.abs(segment.profile(z + 2) - segment.profile(z)) <= 0.2, 'grade above 10%');
       }
     }

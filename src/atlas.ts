@@ -1,5 +1,7 @@
+import type { Landform } from './biomes';
 import type { Feature } from './features';
 import { lerp, perlin, random, smoothstep } from './noise';
+import { Curve, findWay, gradeWay, type Hold, lostStretches, settle, type Taste } from './routes';
 import type { Place } from './worldgen';
 
 // Neighbouring districts share the exact same road junction, even across worker boundaries.
@@ -17,7 +19,7 @@ export const SITE_NAMES = {
   bridge: 'Viaduc', broken: 'Pont effondré', tunnel: 'Tunnel', pipe: 'Oléoduc', rail: 'Train abandonné',
   aqueduct: 'Aqueduc', interchange: 'Échangeur', wreck: 'Épave', billboard: 'Panneau',
   power: 'Ligne électrique', sign: 'Borne', barrier: 'Glissière',
-  track: 'Voie ferrée', pipeline: 'Oléoduc',
+  track: 'Voie ferrée', pipeline: 'Oléoduc', portal: 'Tunnel ferroviaire',
 };
 export type Kind = keyof typeof SITE_NAMES;
 export interface Site {
@@ -36,6 +38,7 @@ interface Point { x: number; z: number; y: number }
 interface Segment extends Point {
   way: string; // the road it belongs to, the same from one district to the next
   profile?: (z: number) => number;
+  lost?: ((z: number) => number) | null; // share of the paving gone under the sand
   dx: number; dz: number; dy: number; inverse: number; width: number; dirt: boolean; wear: number;
 }
 interface District { segments: Segment[]; sites: Site[] }
@@ -43,18 +46,53 @@ const stops: Kind[] = ['fuel', 'motel', 'checkpoint', 'rest'];
 const local: Kind[] = ['village', 'mine', 'pump', 'solar', 'wind', 'oasis', 'race', 'jumps', 'canal'];
 const rare: Kind[] = ['airfield', 'boneyard', 'dam', 'base', 'observatory', 'port', 'refinery'];
 // Railways and pipelines are not drawn here: a row of districts carries one for its whole length.
-const crossings: Kind[] = ['bridge', 'broken', 'tunnel', 'aqueduct'];
+const crossings: Kind[] = ['bridge', 'broken', 'aqueduct'];
+/** Kinds of main road. The bend is how much each one hates to turn. */
+const FAMILIES = {
+  highway: { width: 12, dirt: false, wear: [0.2, 0.55], bend: 240 }, // two carriageways, straight on
+  road: { width: 5.2, dirt: false, wear: [0.24, 0.8], bend: 60 },
+  sandy: { width: 5.2, dirt: false, wear: [0.85, 1.15], bend: 45 },
+  abandoned: { width: 5.2, dirt: false, wear: [0.8, 1.05], bend: 60 }, // some stretches are gone
+  track: { width: 4.6, dirt: true, wear: [0.5, 0.9], bend: 22 }, // a rally stage
+} as const;
+type Family = keyof typeof FAMILIES;
+const FAMILIES_BY_FORM: Record<Landform, [Family, number][]> = {
+  plain: [['highway', 0.42], ['road', 0.33], ['abandoned', 0.25]],
+  salt: [['highway', 0.45], ['road', 0.55]],
+  sand: [['sandy', 0.5], ['road', 0.35], ['abandoned', 0.15]],
+  mountain: [['road', 0.62], ['track', 0.38]],
+  rocks: [['road', 0.5], ['track', 0.3], ['abandoned', 0.2]],
+  plateau: [['road', 0.55], ['track', 0.3], ['abandoned', 0.15]],
+};
+const ROWS = 20; // places where a road may turn, from one junction to the next
+const KNOTS = 48; // heights, from one junction to the next
+const GRADE = 0.078;
+/** How far a main road strays from its column, and a side road from its row, m. The great shapes stand beyond. */
+const MAIN_REACH = 600;
+const SIDE_REACH: [number, number] = [-560, 130];
+
+/** The main road of a district, from its junction to the next one north. Distances are from its own junction. */
+interface Route {
+  width: number; dirt: boolean; wear: number; length: number;
+  way: Curve; grade: Curve;
+  narrow: [number, number]; // half-widths at both junctions
+  stop: number; turnout: number;
+  crossing: { kind: Kind; x: number; z: number; offset: number; y: number; skew: number };
+  lost: ((d: number) => number) | null;
+}
 /** Utility poles along the main road: m between two of them, and the fewest in a row. */
 const POLES = { step: 46, least: 6 };
 const CORRIDOR_HOLD = 160;   // m each side of a crossing where the line stays at the crossing's height
-const CORRIDOR_GRADE = 0.015;
-const CORRIDOR_KNOT = 512;   // m between height samples of the line
+const CORRIDOR_GRADE = { rail: 0.026, pipe: 0.13 };
+const CORRIDOR_KNOT = 128;   // m between height samples of the line
+const BURIED = 13;           // m of ground above the rails from which they run in a tunnel
 const favoured: Kind[][] = [
   ['oasis', 'village', 'solar'], ['jumps', 'race', 'pump'], ['mine', 'wind', 'pump'],
   ['solar', 'mine', 'wind'], ['village', 'oasis', 'canal'], ['race', 'jumps', 'village'],
 ];
 export const minor = (s: Site) => s.radius < 20;
 const square = (x: number) => x * x;
+const flat = (p: { x: number; z: number }): [number, number] => [p.x, p.z];
 const ease = (t: number) => 0.5 - 0.5 * Math.cos(Math.PI * t);
 const pick = (list: Kind[], roll: number) => list[Math.floor(roll * list.length)];
 
@@ -75,12 +113,13 @@ export class Atlas {
   readonly climate: number;
   private readonly districts = new Map<string, District>();
   private readonly nodes = new Map<string, Point>();
+  private readonly routes = new Map<string, Route>();
   private readonly tiles = new Map<string, District>();
   private lastX = Infinity;
   private lastZ = Infinity;
   private last!: District;
-  constructor(readonly seed: number, private readonly height: (x: number, z: number) => number,
-    private readonly feature: (i: number, j: number) => Feature | null = () => null) {
+  constructor(readonly seed: number, private readonly ground: (x: number, z: number) => number,
+    private readonly feature: (i: number, j: number) => Feature | null, private readonly formAt: (x: number, z: number) => Landform) {
     this.climate = ((seed % CLIMATES.length) + CLIMATES.length) % CLIMATES.length;
   }
 
@@ -90,22 +129,119 @@ export class Atlas {
     return r < 0.3 ? 'rail' : r < 0.5 ? 'pipe' : null;
   }
 
+  /** The ground, without the depths and summits no building should follow. */
+  private height(x: number, z: number): number {
+    return Math.max(-18, Math.min(130, this.ground(x, z)));
+  }
+
+  private family(i: number, j: number): Family {
+    if (!i && !j) return 'road';
+    let roll = random(i, j, this.seed * 1000 + 300);
+    const shares = FAMILIES_BY_FORM[this.formAt(i * SPACING, (j + 0.33) * SPACING)];
+    return (shares.find(([, share]) => (roll -= share) < 0) ?? shares[0])[0];
+  }
+
+  /** Not every row has a road on its whole length: some districts are only crossed from south to north. */
+  private hasSide(i: number, j: number): boolean {
+    return (j === 0 && (i === 0 || i === -1)) || random(i, j, this.seed * 1000 + 377) > 0.24;
+  }
+
+  private route(i: number, j: number): Route {
+    const key = i + ',' + j;
+    const known = this.routes.get(key);
+    if (known) return known;
+    const roll = (n: number) => random(i, j, this.seed * 1000 + 300 + n);
+    const start = this.node(i, j), north = this.node(i, j + 1), origin = !i && !j;
+    const length = north.z - start.z, family = FAMILIES[this.family(i, j)];
+    const step = length / ROWS, rise = length / KNOTS;
+    const taste: Taste = { bend: family.bend, grade: GRADE };
+    // Clear of the great shape beside the start, the only one that stands near a road.
+    const shape = origin ? this.feature(0, 0) : null;
+    const ground = (d: number, x: number) => {
+      const near = shape ? Math.max(0, shape.radius + 150 - Math.hypot(x - shape.x, start.z + d - shape.z)) : 0;
+      return this.ground(x, start.z + d) + near;
+    };
+    const ends: Hold[] = [{ from: 0, to: 1, value: start.x }, { from: ROWS - 1, to: ROWS, value: north.x }];
+    if (origin) ends.push({ from: Math.floor((512 - 150) / step), to: Math.ceil((512 + 190) / step), value: 0 });
+    const heights = new Map<number, number>();
+    const column = i * SPACING;
+    const search = (holds: Hold[]) => {
+      const way = findWay(ground, length, ROWS, column - MAIN_REACH, column + MAIN_REACH, holds, taste, heights);
+      settle(way, ground, holds, taste, 46);
+      return way;
+    };
+    // An overpass needs level ground well before the junction.
+    const level = (row: number, wide: boolean) => wide && (this.hasSide(i, row) || this.hasSide(i - 1, row)) ? 4 : 2;
+    const wideStart = family.width > 10, wideNorth = FAMILIES[this.family(i, j + 1)].width > 10;
+    const slab = (d: number, half: number, value?: number): Hold => (
+      { from: Math.floor((d - half) / rise), to: Math.ceil((d + half) / rise), value });
+    const levels: Hold[] = [
+      { from: 0, to: level(j, wideStart), value: start.y }, { from: KNOTS - level(j + 1, wideNorth), to: KNOTS, value: north.y },
+    ];
+    if (origin) levels.push(slab(512, 150, this.ground(0, 0)));
+    const stop = origin ? 940 : 470 + roll(15) * 330;
+    const turnout = Math.round((Math.max(stop + 250, 1000) + roll(19) * 250) / 16) * 16;
+    const stopLevel = slab(stop, 62);
+    const along = (way: Curve) => Array.from({ length: KNOTS + 1 }, (_, k) => ground(k * rise, way.at(k * rise)));
+
+    // A first way tells where the relief asks for a tunnel or a bridge.
+    let way = search(ends);
+    const corridor = this.corridor(j), base = start.z - (j * SPACING - 512);
+    let below = along(way), grade = gradeWay(below, rise, GRADE, [...levels, stopLevel]);
+    let kind = corridor ?? pick(crossings, roll(7)), row = 0, best = -Infinity;
+    for (let k = 1; k < ROWS; k++) {
+      const d = k * step, z = d + base;
+      if (z < 1630 || z > 2330 || d < turnout + 260 || k > ROWS - 4) continue;
+      let cut = 0;
+      for (const o of [-1, 0, 1]) cut += (ground(d + o * 55, way.at(d + o * 55)) - grade.at(d + o * 55)) / 3;
+      const tunnel = cut - 11, bridge = -cut - 6, wins = Math.max(tunnel, bridge);
+      const score = (wins > 0 && !corridor ? 50 + wins : -Math.abs(cut)) + roll(700 + k) * 7;
+      if (score <= best) continue;
+      best = score;
+      row = k;
+      if (!corridor) kind = wins <= 0 ? pick(crossings, roll(7)) : tunnel > bridge ? 'tunnel' : 'bridge';
+    }
+    // Then the way is found again, straight across the structure.
+    way = search([...ends, { from: row - 2, to: row + 2 }]);
+    below = along(way);
+    const offset = Math.round(row * step / 16) * 16;
+    const deck = slab(offset, 180);
+    grade = gradeWay(below, rise, GRADE, [...levels, { ...stopLevel }, deck]);
+
+    const stretches: [number, number][] = [];
+    if (this.family(i, j) === 'abandoned') for (let n = 0; n < 5; n++) {
+      const middle = 260 + roll(720 + n) * (length - 520), half = 16 + roll(730 + n) * 42;
+      if (Math.abs(middle - stop) > 130 + half && Math.abs(middle - offset) > 190 + half && Math.abs(middle - turnout) > 40 + half) stretches.push([middle, half]);
+    }
+    const { width, dirt, wear } = family;
+    const route: Route = {
+      width, dirt, wear: lerp(wear[0], wear[1], roll(1)), length, way, grade, stop, turnout,
+      narrow: [Math.min(width, FAMILIES[this.family(i, j - 1)].width), Math.min(width, FAMILIES[this.family(i, j + 1)].width)],
+      crossing: { kind, x: way.at(offset), z: start.z + offset, offset, y: grade.at(offset), skew: kind === 'aqueduct' ? (roll(44) - 0.5) * 0.82 : 0 },
+      lost: stretches.length ? lostStretches(stretches) : null,
+    };
+    if (this.routes.size >= 60) this.routes.delete(this.routes.keys().next().value!);
+    this.routes.set(key, route);
+    return route;
+  }
+
+  /** The road from the junction of district (i, j) to the next one east. */
+  private sideway(i: number, j: number): { way: Curve; grade: Curve; length: number } {
+    const start = this.node(i, j), east = this.node(i + 1, j), length = east.x - start.x, row = j * SPACING - 512;
+    const ground = (d: number, z: number) => this.ground(start.x + d, z);
+    const taste: Taste = { bend: 40, grade: GRADE };
+    const holds: Hold[] = [{ from: 0, to: 2, value: start.z }, { from: ROWS - 2, to: ROWS, value: east.z }];
+    const way = findWay(ground, length, ROWS, row + SIDE_REACH[0], row + SIDE_REACH[1], holds, taste, new Map());
+    settle(way, ground, holds, taste, 26);
+    const rise = length / KNOTS;
+    const grade = gradeWay(Array.from({ length: KNOTS + 1 }, (_, k) => ground(k * rise, way.at(k * rise))), rise, GRADE,
+      [{ from: 0, to: 4, value: start.y }, { from: KNOTS - 4, to: KNOTS, value: east.y }]);
+    return { way, grade, length };
+  }
+
   /** Where the main road of district (i, j) meets its crossing: the row's corridor, or a structure of its own. */
   private crossing(i: number, j: number) {
-    const roll = (n: number) => random(i, j, this.seed * 1000 + 300 + n);
-    const start = this.node(i, j), north = this.node(i, j + 1);
-    const y = i === 0 && j === 0 ? this.height(0, 0)
-      : Math.max(start.y - 14, Math.min(start.y + 14, this.height(start.x, start.z + 840)));
-    const big = roll(10) < 0.21 ? pick(rare, roll(3)) : pick(roll(4) < 0.42 ? favoured[this.climate] : local, roll(5));
-    const side = roll(6) < 0.5 ? -1 : 1;
-    const turnout = 1040 + Math.floor(roll(19) * 18) * 16;
-    const kind: Kind = this.corridor(j) ?? pick(crossings, roll(7));
-    const x = start.x + (big === 'airfield' ? -side * Math.round(roll(20) * 155) : Math.round(roll(20) * 310 - 155));
-    const offset = 1664 + Math.floor(roll(21) * 14) * 16;
-    const rise = (offset - 128 - (turnout + 40)) * 0.045;
-    const deck = y + Math.max(-rise, Math.min(rise, (north.y - y) * 0.4));
-    const skew = kind === 'aqueduct' ? (roll(44) - 0.5) * 0.82 : 0;
-    return { kind, x, z: start.z + offset, offset, y: deck, skew };
+    return this.route(i, j).crossing;
   }
 
   /** Centre line of the corridor from the crossing of district (i, j) to the one of (i + 1, j). */
@@ -114,21 +250,11 @@ export class Atlas {
     const x0 = a.x + CORRIDOR_HOLD, x1 = b.x - CORRIDOR_HOLD;
     const zAt = (x: number) => lerp(a.z, b.z, smoothstep(x0, x1, x));
     // Follow the ground at a gentle grade, pinned to both crossings.
-    const n = Math.max(1, Math.round((x1 - x0) / CORRIDOR_KNOT)), gap = (x1 - x0) / n;
-    const knots: number[] = [];
-    for (let k = 0; k <= n; k++) {
-      const kx = x0 + gap * k, slack = CORRIDOR_GRADE * gap;
-      const low = Math.max(a.y - slack * k, b.y - slack * (n - k)), high = Math.min(a.y + slack * k, b.y + slack * (n - k));
-      knots.push(k === 0 ? a.y : k === n ? b.y : Math.max(low, Math.min(high, this.height(kx, zAt(kx)))));
-    }
-    for (let k = 1; k < n; k++) knots[k] = Math.max(knots[k - 1] - CORRIDOR_GRADE * gap, Math.min(knots[k - 1] + CORRIDOR_GRADE * gap, knots[k]));
-    for (let k = n - 1; k > 0; k--) knots[k] = Math.max(knots[k + 1] - CORRIDOR_GRADE * gap, Math.min(knots[k + 1] + CORRIDOR_GRADE * gap, knots[k]));
-    const yAt = (x: number) => {
-      if (x <= x0) return a.y;
-      if (x >= x1) return b.y;
-      const f = (x - x0) / gap, k = Math.min(n - 1, Math.floor(f));
-      return lerp(knots[k], knots[k + 1], smoothstep(0, 1, f - k));
-    };
+    const n = Math.max(6, Math.round((x1 - x0) / CORRIDOR_KNOT)), gap = (x1 - x0) / n;
+    const grade = Math.max(CORRIDOR_GRADE[this.corridor(j) ?? 'rail'], 1.1 * Math.abs(b.y - a.y) / (gap * (n - 2)));
+    const line = gradeWay(Array.from({ length: n + 1 }, (_, k) => this.ground(x0 + gap * k, zAt(x0 + gap * k))), gap, grade,
+      [{ from: 0, to: 1, value: a.y }, { from: n - 1, to: n, value: b.y }]);
+    const yAt = (x: number) => line.at(x - x0);
     return { a, b, zAt, yAt };
   }
 
@@ -136,12 +262,28 @@ export class Atlas {
     const key = i + ',' + j;
     const known = this.nodes.get(key);
     if (known) return known;
-    const x = i * SPACING + (i || j ? Math.round((random(i, j, this.seed + 22) - 0.5) * 400) : 0);
-    const z = j * SPACING - 512;
-    // The middle of five samples: one dune does not decide the height of a junction.
-    const h = [[0, 0], [130, 40], [-130, -40], [40, -130], [-40, 130]].map(([dx, dz]) => this.height(x + dx, z + dz)).sort((a, b) => a - b)[2];
-    // Limit the climb into a junction. The approach must be level well before the stop.
-    const y = !i && !j ? lerp(this.height(0, 0), h, 0.18) : Math.max(-14, Math.min(45, h));
+    // Junctions look for low and level ground around their place in the grid, which soon stops looking like one.
+    let x = 0, z = -512, y = this.ground(0, 0);
+    if (i || j) {
+      const [cols, rows, gap] = [7, 6, 80];
+      const at = (a: number, b: number): [number, number] => [i * SPACING + (a - 3) * gap, j * SPACING - 512 + (b - 4) * 96];
+      const h: number[] = [];
+      for (let b = 0; b < rows; b++) for (let a = 0; a < cols; a++) h.push(this.ground(...at(a, b)));
+      const middle = h.slice().sort((p, q) => p - q)[cols * rows >> 1];
+      let best = Infinity;
+      for (let b = 0; b < rows; b++) for (let a = 0; a < cols; a++) {
+        const k = b * cols + a;
+        let around = 0, uneven = 0, count = 0;
+        for (const [da, db] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          if (a + da < 0 || a + da >= cols || b + db < 0 || b + db >= rows) continue;
+          around += h[k + db * cols + da];
+          uneven += Math.abs(h[k + db * cols + da] - h[k]);
+          count++;
+        }
+        const score = 1.4 * uneven / count + 0.35 * Math.max(0, h[k] - middle) + 9 * random(i * 8 + a, j * 8 + b, this.seed + 22);
+        if (score < best) { best = score; [x, z] = at(a, b); y = Math.max(-16, Math.min(112, around / count)); }
+      }
+    }
     if (this.nodes.size >= 900) this.nodes.clear();
     const node = { x, z, y };
     this.nodes.set(key, node);
@@ -158,9 +300,9 @@ export class Atlas {
       sites.push({ kind, x, y, z, radius, yaw, seed: Math.floor(roll(100 + sites.length) * 1e7) });
     };
     let way = '';
-    const road = (a: Point, b: Point, width: number, dirt = false, wear = 0.5, profile?: Segment['profile']) => {
+    const road = (a: Point, b: Point, width: number, dirt = false, wear = 0.5, profile?: Segment['profile'], lost?: Segment['lost']) => {
       const dx = b.x - a.x, dz = b.z - a.z;
-      segments.push({ ...a, way, dx, dz, dy: b.y - a.y, inverse: 1 / (dx * dx + dz * dz), width, dirt, wear, profile });
+      segments.push({ ...a, way, dx, dz, dy: b.y - a.y, inverse: 1 / (dx * dx + dz * dz), width, dirt, wear, profile, lost });
     };
     // A cubic driveway leaves the road obliquely and turns into the local entrance.
     const access = (a: Point, b: Point, c: Point, end: Point, width: number) => {
@@ -179,33 +321,37 @@ export class Atlas {
       }
     };
     const start = this.node(i, j), north = this.node(i, j + 1), east = this.node(i + 1, j);
-    const { x, z } = start;
-    const origin = i === 0 && j === 0;
-    const y = origin ? this.height(0, 0) : Math.max(start.y - 14, Math.min(start.y + 14, this.height(x, z + 840)));
-    const width = !origin && roll(0) < 0.22 ? 12 : 5.2;
-    const wear = 0.24 + 0.7 * roll(1);
-    // Keep a straight approach through the settlement, then follow a pass in the hills.
+    const { z } = start;
+    const route = this.route(i, j), { width, dirt: unpaved, wear, length, turnout } = route;
+    const origin = i === 0 && j === 0, column = i * SPACING;
+    /** On the road at a distance from the junction. */
+    const on = (d: number): Point => ({ x: route.way.at(d), y: route.grade.at(d), z: z + d });
+    const beside = (d: number, distance: number): Point => offset(on(d), Math.atan(route.way.slope(d)), distance, 0);
+    const y = route.grade.at(turnout);
+    // A stop on the way, where the road is level.
     const stop = pick(stops, roll(2));
-    const approach = 582 + roll(15) * 216;
     const remote = !origin && roll(16) < 0.27;
     if (!remote) {
-      const bank = roll(27) < 0.5 ? -1 : 1;
+      const bank = roll(27) < 0.5 ? -1 : 1, road = on(route.stop), lean = Math.atan(route.way.slope(route.stop));
       // The apron reaches 20 m toward the road: its edge stays 4 to 15 m from the shoulder, like a real stop.
       const setback = width + 27 + roll(28) ** 2 * 10;
-      const yaw = (bank < 0 ? Math.PI : 0) + (roll(29) - 0.5) * 0.3;
-      const stopAt = { x: x + bank * setback, z: z + approach, y };
-      site(stop, stopAt.x, y, stopAt.z, 29, yaw);
+      const yaw = (bank < 0 ? Math.PI : 0) + lean + (roll(29) - 0.5) * 0.3;
+      const stopAt = beside(route.stop, bank * setback);
+      site(stop, stopAt.x, road.y, stopAt.z, 29, yaw);
       // The parking apron is on the local -X side. Connect its ends, clear of the totem.
       for (const dir of [-1, 1]) {
         const throat = offset(stopAt, yaw, -15, bank * dir * 17);
-        const length = 28 + setback * (0.32 + roll(31 + dir) * 0.46);
-        const start = { x, y, z: throat.z + dir * length };
-        access(start, { x: x + bank * setback * 0.22, y, z: start.z - dir * length * 0.5 },
-          offset(stopAt, yaw, -15, bank * dir * 29), throat, 3.2);
+        const reach = 28 + setback * (0.32 + roll(31 + dir) * 0.46);
+        const from = on(throat.z - z + dir * reach), toward = on(throat.z - z + dir * reach * 0.5);
+        access(from, { ...toward, x: toward.x + bank * setback * 0.22 }, offset(stopAt, yaw, -15, bank * dir * 29), throat, 3.2);
       }
-      site('sign', x - bank * (width + 2.6 + roll(33) * 2), y, stopAt.z - 36 - roll(34) * 42, 3, bank * 0.15);
-      site('wreck', x - bank * (width + 6 + roll(35) * 24), y, stopAt.z + roll(36) * 97 - 42, 8, roll(37) * Math.PI * 2);
-      site('billboard', x + bank * (width + 10 + roll(38) * 14), y, stopAt.z + 118 + roll(39) * 38, 9, bank * (0.2 + roll(40) * 0.5));
+      const small = (kind: Kind, d: number, distance: number, radius: number, turn: number) => {
+        const p = beside(d, distance);
+        site(kind, p.x, p.y, p.z, radius, turn + Math.atan(route.way.slope(d)));
+      };
+      small('sign', route.stop - 36 - roll(34) * 42, -bank * (width + 2.6 + roll(33) * 2), 3, bank * 0.15);
+      small('wreck', route.stop + roll(36) * 97 - 42, -bank * (width + 6 + roll(35) * 24), 8, roll(37) * Math.PI * 2);
+      small('billboard', route.stop + 118 + roll(39) * 38, bank * (width + 10 + roll(38) * 14), 9, bank * (0.2 + roll(40) * 0.5));
     }
     const exceptional = roll(10) < 0.21;
     // Ruined towns take over some ordinary districts: the other districts keep their usual site.
@@ -213,49 +359,36 @@ export class Atlas {
       : pick(roll(4) < 0.42 ? favoured[this.climate] : local, roll(5));
     const radius = big === 'airfield' ? 350 : big === 'mine' || big === 'race' ? 140 : big === 'oasis' ? 62 : 95;
     const side = roll(6) < 0.5 ? -1 : 1;
-    const shiftX = big === 'airfield' ? 0 : -side * Math.round(roll(17) * 155);
-    const turnout = 1040 + Math.floor(roll(19) * 18) * 16;
-    const junction = { x: x + shiftX, z: z + turnout, y };
-    const cross = this.crossing(i, j);
-    const crossing = cross.kind, crossingX = cross.x, crossingZ = cross.offset, deck = cross.y;
-    site(crossing, crossingX, deck, cross.z, 112, cross.skew);
+    const junction = on(turnout);
+    const { kind: crossing, x: crossingX, offset: crossingZ, y: deck, z: crossingAt, skew } = route.crossing;
+    site(crossing, crossingX, deck, crossingAt, 112, skew);
     // The row's railway or pipeline: from the west neighbour's crossing to ours, then on to the east one.
     const corridor = this.corridor(j);
     const spans = corridor ? [this.span(i - 1, j), this.span(i, j)] : [];
     const onLine = (p: { x: number; z: number }, gap: number) =>
       spans.some(l => p.x > l.a.x - gap && p.x < l.b.x + gap && Math.abs(p.z - l.zAt(p.x)) < gap);
-    if (width > 10) site('interchange', x, start.y, z, 165);
-    const bend = 115 + roll(8) * 170;
-    const dir = this.height(x + bend, z + 2280) < this.height(x - bend, z + 2280) ? 1 : -1;
-    const alpine = roll(9) < 0.38;
+    if (width > 10 && (this.hasSide(i, j) || this.hasSide(i - 1, j))) site('interchange', start.x, start.y, z, 165);
     // One continuous vertical alignment, independent of the closest polyline segment.
     // Even in a hairpin, both wheels sample the same gradual change in elevation.
-    const profile = (worldZ: number) => {
-      const d = worldZ - z;
-      if (d < 496) return lerp(start.y, y, smoothstep(184, 496, d));
-      if (d < crossingZ + 152) return lerp(y, deck, smoothstep(turnout + 40, crossingZ - 128, d));
-      const f = smoothstep(crossingZ + 152, SPACING - 100, d);
-      const climb = alpine ? Math.max(0, 16 - Math.abs(north.y - deck) * 0.32) : 0;
-      return lerp(deck, north.y, f) + climb * Math.sin(Math.PI * f) ** 2;
-    };
+    const profile = (worldZ: number) => route.grade.at(worldZ - z);
+    const lost = route.lost && ((worldZ: number) => route.lost!(worldZ - z));
     const mainStart = segments.length;
     way = `main ${i}`;
     let prev = start;
-    for (let d = 16; d <= SPACING; d += 16) {
-      const hubX = x + shiftX * smoothstep(908, turnout - 24, d);
-      const entryX = lerp(hubX, crossingX, smoothstep(turnout + 32, crossingZ - 152, d));
-      const f = smoothstep(crossingZ + 152, SPACING - 100, d);
-      const turn = Math.sin(f * Math.PI) * (alpine ? Math.sin(f * Math.PI * 3) : 1);
-      const px = lerp(entryX, north.x, f) + dir * bend * turn;
-      const next = { x: px, z: z + d, y: profile(z + d) };
-      if (d === 2144 + Math.floor(roll(45) * 14) * 16 || d === 2544 + Math.floor(roll(46) * 17) * 16) {
-        const clearance = (width + 4) * Math.hypot(1, (px - prev.x) / 16);
-        site('barrier', px + clearance, next.y, next.z, 7, Math.atan2(px - prev.x, 16));
+    const rails = [0, 1].map((n) => 16 * Math.round((length * (0.2 + 0.6 * roll(45 + n))) / 16));
+    for (let d = 16; d <= length; d += 16) {
+      const next = d === length ? north : on(d);
+      if (rails.includes(d) && !unpaved && Math.abs(d - crossingZ) > 130 && Math.abs(d - route.stop) > 90) {
+        // On the outside of the bend, or where the ground falls away.
+        const side = this.ground(...flat(beside(d, 26))) < this.ground(...flat(beside(d, -26))) ? 1 : -1;
+        const p = beside(d, side * (width + 4));
+        site('barrier', p.x, p.y, p.z, 7, Math.atan(route.way.slope(d)));
       }
-      // Merge the two carriageways gently before a narrow deck or portal.
+      // Merge the two carriageways gently before a narrow deck or portal, or a smaller road.
       const narrow = crossing === 'bridge' || crossing === 'broken' || crossing === 'tunnel';
-      const span = narrow ? lerp(5.2, width, smoothstep(90, 248, Math.abs(d - 8 - crossingZ))) : width;
-      road(prev, next, span, false, wear, profile);
+      let span: number = narrow ? lerp(5.2, width, smoothstep(90, 248, Math.abs(d - 8 - crossingZ))) : width;
+      span = Math.min(span, lerp(route.narrow[0], width, smoothstep(20, 180, d - 8)), lerp(route.narrow[1], width, smoothstep(20, 180, length - d + 8)));
+      road(prev, next, span, unpaved, wear, profile, lost);
       prev = next;
     }
     // Choose a clearing with a plausible grade and enough space around the whole
@@ -273,7 +406,7 @@ export class Atlas {
       const drift = (roll(index + 2) < 0.5 ? -1 : 1) * (65 + roll(index + 3) * Math.min(setback * 0.85, 285));
       const p = { x: junction.x + sign * setback, y, z: junction.z + drift };
       if (feature && Math.hypot(p.x - feature.x, p.z - feature.z) < extent + feature.radius && (n < 7 || candidates.length)) continue;
-      if (n < 7 && (Math.abs(p.x - x) > 720 || onLine(p, extent + 40) ||
+      if (n < 7 && (Math.abs(p.x - column) > 760 || onLine(p, extent + 40) ||
         sites.some(s => Math.hypot(p.x - s.x, p.z - s.z) < extent + s.radius + 32) ||
         segments.slice(mainStart).some(s => distanceSquared(p, s) < square(extent + width + 32)))) continue;
       const ground = this.height(p.x, p.z);
@@ -290,7 +423,7 @@ export class Atlas {
     const yaw = axial ? heading : heading - Math.PI / 2;
     const apron = airstrip ? 57 : radius * (big === 'mine' ? 0.91 : big === 'race' ? 0.7 : 0.65);
     const reach = Math.hypot(setback, drift) - (airstrip ? 80 : radius);
-    const riseLimit = Math.max(0, reach - 45) * 0.038;
+    const riseLimit = Math.max(0, reach - 45) * 0.055;
     hub.y += Math.max(-riseLimit, Math.min(riseLimit, ground - y));
     site(big, hub.x, hub.y, hub.z, radius, yaw);
     const approachPoint = (distance: number) => offset(hub, heading, 0, -distance);
@@ -299,56 +432,69 @@ export class Atlas {
       z: junction.z + Math.sign(drift) * turn }, approachPoint(apron + turn * 0.8), approachPoint(apron), 4);
 
     // Side roads connect neighbouring junctions. Their crowns are flat where the roads meet.
-    prev = start;
-    way = `side ${j}`;
-    const dirt = roll(13) < 0.64;
-    const shift = (roll(14) - 0.5) * 480;
-    for (let k = 1; k <= 128; k++) {
-      const t = k / 128, f = smoothstep(0.05, 0.95, t);
-      const next = { x: lerp(x, east.x, t), z: z + shift * Math.sin(f * 2 * Math.PI), y: lerp(start.y, east.y, ease(f)) };
-      road(prev, next, dirt ? 4 : 5, dirt, 0.88);
-      // Scatter roadside objects along the tangent, leaving the central junction clear.
-      if (k > 8 && k < 120 && Math.abs(k - 64) > 5 && roll(300 + k) < 0.055) {
-        const wreck = roll(500 + k) < 0.53;
-        const heading = Math.atan2(next.x - prev.x, next.z - prev.z);
-        const gap = (roll(700 + k) < 0.5 ? -1 : 1) * (9 + roll(900 + k) * (wreck ? 24 : 4));
-        const pos = offset(next, heading, gap, 0);
-        site(wreck ? 'wreck' : 'sign', pos.x, pos.y, pos.z, 6, heading + (roll(1100 + k) - 0.5) * (wreck ? 4 : 0.5));
+    const byway = this.hasSide(i, j) ? this.sideway(i, j) : null;
+    if (byway) {
+      prev = start;
+      way = `side ${j}`;
+      const dirt = roll(13) < 0.64, steps = 128, run = byway.length / steps;
+      for (let k = 1; k <= steps; k++) {
+        const next = k === steps ? east : { x: start.x + k * run, z: byway.way.at(k * run), y: byway.grade.at(k * run) };
+        road(prev, next, dirt ? 4 : 5, dirt, 0.88);
+        // Scatter roadside objects along the tangent, leaving the central junction clear.
+        if (k > 8 && k < 120 && Math.abs(k - 64) > 5 && roll(300 + k) < 0.055) {
+          const wreck = roll(500 + k) < 0.53;
+          const heading = Math.atan2(next.x - prev.x, next.z - prev.z);
+          const gap = (roll(700 + k) < 0.5 ? -1 : 1) * (9 + roll(900 + k) * (wreck ? 24 : 4));
+          const pos = offset(next, heading, gap, 0);
+          site(wreck ? 'wreck' : 'sign', pos.x, pos.y, pos.z, 6, heading + (roll(1100 + k) - 0.5) * (wreck ? 4 : 0.5));
+        }
+        prev = next;
       }
-      prev = next;
     }
     // A longer optional drive in the interior, connected to the east-west road at its midpoint.
     // Not in a row with a railway or pipeline: the loop always cuts across the line, at another height.
-    if (!corridor && !feature && roll(22) < 0.38) {
-      const centre = { x: lerp(x, east.x, 0.5), z: z + 1440 };
+    if (byway && !corridor && !feature && roll(22) < 0.42) {
+      const middle = byway.length / 2;
+      const gate = { x: start.x + middle, z: byway.way.at(middle), y: byway.grade.at(middle) };
+      const centre = { x: gate.x, z: j * SPACING - 512 + 1440 };
       const rx = 320 + roll(23) * 240, rz = 450 + roll(24) * 240;
-      const base = Math.min(35, this.height(centre.x, centre.z));
       const rally = roll(25) < 0.45;
-      const point = (angle: number): Point => ({
+      const point = (angle: number) => ({
         x: centre.x + rx * Math.sin(angle) * (1 + 0.24 * Math.sin(3 * angle)),
         z: centre.z - rz * Math.cos(angle) + 60 * Math.sin(4 * angle),
-        y: base + (rally ? 12 : 5) * Math.sin(angle * 2) + (rally ? 7 : 2) * Math.sin(angle * 3),
       });
-      const entrance = point(0);
-      prev = { x: centre.x, z, y: (start.y + east.y) / 2 };
+      // The loop follows the ground like the other roads, and comes back to its own level.
+      const knots = 60, sides = 240, travelled = [0];
+      const around = Array.from({ length: sides + 1 }, (_, k) => point(k / sides * Math.PI * 2));
+      for (let k = 1; k <= sides; k++) travelled.push(travelled[k - 1] + Math.hypot(around[k].x - around[k - 1].x, around[k].z - around[k - 1].z));
+      const gap = travelled[sides] / knots;
+      const ground = Array.from({ length: knots + 1 }, (_, n) => this.ground(...flat(around[travelled.findIndex((d) => d >= n * gap - 1e-6)])));
+      const entrance = point(0), drive = Math.hypot(entrance.z - gate.z, entrance.x - gate.x), limit = drive * 0.055;
+      const base = Math.max(gate.y - limit, Math.min(gate.y + limit, (ground[0] + ground[1] + ground[knots - 1]) / 3));
+      const loop = gradeWay(ground, gap, GRADE, [{ from: 0, to: 2, value: base }, { from: knots - 2, to: knots, value: base }]);
+      const entry = { ...entrance, y: base };
+      const approach = (f: number) => ({ x: gate.x + 82 * Math.sin(f * Math.PI) ** 2, z: lerp(gate.z, entry.z, f) });
+      const climb = gradeWay(Array.from({ length: 17 }, (_, k) => this.ground(...flat(approach(k / 16)))), drive / 16, GRADE,
+        [{ from: 0, to: 2, value: gate.y }, { from: 14, to: 16, value: base }]);
+      prev = gate;
       way = `${key} drive`;
       for (let k = 1; k <= 48; k++) {
         const f = k / 48;
-        const next = { x: centre.x + 82 * Math.sin(f * Math.PI) ** 2, z: lerp(z, entrance.z, f), y: lerp((start.y + east.y) / 2, base, ease(f)) };
+        const next = k === 48 ? entry : { ...approach(f), y: climb.at(f * drive) };
         road(prev, next, 4, true);
         prev = next;
       }
       way = `${key} loop`;
-      for (let k = 1; k <= 240; k++) {
-        const next = k === 240 ? entrance : point(k * Math.PI / 120);
+      for (let k = 1; k <= sides; k++) {
+        const next = k === sides ? entry : { ...around[k], y: loop.at(travelled[k]) };
         road(prev, next, rally ? 4 : 6, rally, 0.94);
         prev = next;
       }
       const hidden = pick(rare, roll(26));
       const runway = hidden === 'airfield';
-      const inner = offset({ ...centre, y: base }, 0, (roll(61) - 0.5) * rx * (runway ? 0.12 : 0.52),
+      const inner = offset({ ...centre, y: 0 }, 0, (roll(61) - 0.5) * rx * (runway ? 0.12 : 0.52),
         (roll(62) - 0.5) * rz * (runway ? 0.08 : 0.56));
-      site(hidden, inner.x, base, inner.z, runway ? 350 : 95, (roll(63) - 0.5) * (runway ? 0.24 : Math.PI * 2));
+      site(hidden, inner.x, this.height(inner.x, inner.z), inner.z, runway ? 350 : 95, (roll(63) - 0.5) * (runway ? 0.24 : Math.PI * 2));
     }
     if (corridor) {
       // Pieces short enough to follow the line's curves, each on a gravel bed the truck can follow.
@@ -358,9 +504,21 @@ export class Atlas {
       const others = sites.filter(o => !minor(o) && o.kind !== corridor);
       const at = (px: number) => ({ x: px, z: line.zAt(px), y: line.yAt(px) });
       way = `line ${j}`;
-      for (let k = 0; k < count; k++) {
+      const pieces = Array.from({ length: count }, (_, k) => {
         const p0 = at(from + (to - from) * k / count), p1 = at(from + (to - from) * (k + 1) / count);
-        const mid = { x: (p0.x + p1.x) / 2, z: (p0.z + p1.z) / 2, y: (p0.y + p1.y) / 2 };
+        return { p0, p1, mid: { x: (p0.x + p1.x) / 2, z: (p0.z + p1.z) / 2, y: (p0.y + p1.y) / 2 } };
+      });
+      // A train goes through the mountains, not over them. Never for a single piece.
+      const deep = pieces.map(({ mid }) => rail && this.ground(mid.x, mid.z) - mid.y > BURIED);
+      const buried = deep.map((d, k) => d && (deep[k - 1] === true || deep[k + 1] === true));
+      for (let k = 0; k < count; k++) {
+        const { p0, p1, mid } = pieces[k];
+        if (buried[k]) {
+          for (const [open, end, turn] of [[k > 0 && !buried[k - 1], p0, 0], [k < count - 1 && !buried[k + 1], p1, Math.PI]] as const) {
+            if (open) sites.push({ kind: 'portal', ...end, radius: 6, yaw: Math.atan2(p0.z - p1.z, p1.x - p0.x) + turn, seed: k });
+          }
+          continue;
+        }
         if (others.some(o => Math.hypot(mid.x - o.x, mid.z - o.z) < o.radius + 40)) continue;
         road(p0, p1, rail ? 2.6 : 3.4, true, 0.9);
         const run = Math.hypot(p1.x - p0.x, p1.z - p0.z);
@@ -371,7 +529,7 @@ export class Atlas {
         });
       }
     }
-    this.poles(segments, sites, mainStart, crossingZ, width, roll);
+    if (!unpaved) this.poles(segments, sites, mainStart, crossingZ, width, length, roll);
     if (this.districts.size >= 36) this.districts.delete(this.districts.keys().next().value!);
     const result = { segments, sites };
     this.districts.set(key, result);
@@ -379,10 +537,10 @@ export class Atlas {
   }
 
   /** Lines of utility poles beside the main road, before and after its crossing. They never stop at a pair: a line is long or is not there. */
-  private poles(segments: Segment[], sites: Site[], mainStart: number, crossing: number, width: number, roll: (n: number) => number): void {
+  private poles(segments: Segment[], sites: Site[], mainStart: number, crossing: number, width: number, length: number, roll: (n: number) => number): void {
     const main = segments.slice(mainStart).filter((s) => s.profile);
     const { step, least } = POLES;
-    for (const [part, from, to, share] of [[0, 208, crossing - 150, 0.75], [1, crossing + 180, SPACING - 200, 0.6]] as const) {
+    for (const [part, from, to, share] of [[0, 208, crossing - 150, 0.75], [1, crossing + 180, length - 200, 0.6]] as const) {
       if (roll(1500 + part) > share) continue;
       const side = roll(1502 + part) < 0.5 ? -1 : 1;
       const gap = width + 9 + roll(1504 + part) * 5;
@@ -459,18 +617,25 @@ export class Atlas {
   shape(p: Place, x: number, z: number): void {
     const { segments, sites } = this.tile(Math.floor(x / TILE), Math.floor(z / TILE));
     const limit = square(BANK.reach);
+    const natural = p.height;
     let best = limit, priority = 0, axis = 0, lane: Segment | undefined;
     // The paint follows a single road, but the ground answers to all of them: exact on each carriageway, blended between.
     let total = 0, level = 0, cover = 0, own = 0;
     for (let k = 0; k < segments.length;) {
       const { way } = segments[k];
-      let near = limit, along = 0, closest: Segment | undefined, painted = false;
+      let near = limit, closest: Segment | undefined, painted = false, pull = 0, heights = 0;
       for (; k < segments.length && segments[k].way === way; k++) {
         const s = segments[k];
         const u = x - s.x, v = z - s.z;
         const t = Math.min(1, Math.max(0, (u * s.dx + v * s.dz) * s.inverse));
         const d = square(u - t * s.dx) + square(v - t * s.dz);
-        if (d < near) { near = d; closest = s; along = t; }
+        if (d < near) { near = d; closest = s; }
+        // Inside a bend, two parts of the same road are equally close: they share the slope between them.
+        if (d < limit && !s.profile) {
+          const share = square(square(1 / (d + 9)) * (1 - d / limit));
+          pull += share;
+          heights += share * (s.y + t * s.dy);
+        }
         // A dirt access track must not cut its ruts through the paved carriageway.
         const rank = d <= square(s.width + 2) && !s.dirt ? (s.profile ? 2 : 1) : 0;
         if (rank > priority || (rank === priority && d < best)) {
@@ -481,7 +646,7 @@ export class Atlas {
       }
       if (!closest) continue;
       const d = Math.sqrt(near), w = closest.width;
-      const grade = closest.profile ? closest.profile(z) : closest.y + along * closest.dy;
+      const grade = closest.profile ? closest.profile(z) : heights / pull;
       const bank = Math.min(BANK.most, Math.max(BANK.least, Math.abs(p.height - grade) * 1.9));
       const mix = smoothstep(w + 5 + bank, w + 5, d);
       if (painted) own = mix;
@@ -502,7 +667,8 @@ export class Atlas {
         const hole = lane.wear * damage * smoothstep(0.34, 0.56, perlin(x / 5, z / 5, this.seed + 42));
         const median = w > 10 ? smoothstep(1.7, 0.8, d) : 0;
         const mask = smoothstep(w + 1, w - 1, d + a * 0.55) * (1 - median);
-        p.road = mask * Math.max(0, 1 - sand - hole * 0.65);
+        const lost = lane.lost ? lane.lost(z) : 0;
+        p.road = mask * Math.max(0, 1 - sand - hole * 0.65) * (1 - lost);
         p.width = lane.dirt ? -w : w;
         p.axis = axis;
         // Sand changes grip and paint coverage. Only a thin layer accumulates on pavement.
@@ -538,6 +704,8 @@ export class Atlas {
         p.road *= 1 - trench;
       } else if (kind === 'tunnel') {
         h += smoothstep(86, 46, Math.abs(v)) * smoothstep(8, 21, Math.abs(u)) * 19;
+        // The hill it goes under: the ground comes down to the portals and to the roof.
+        h += Math.max(0, natural - site.y - 19) * smoothstep(21, 90, Math.abs(u));
       } else if (kind === 'observatory') {
         h += 28 * smoothstep(93, 37, d);
       } else if (kind === 'mine') {
@@ -563,8 +731,10 @@ export class Atlas {
         p.axis = u; p.width = 20;
       }
       // Feather the apron into the shoulders without flattening the driving surface.
-      const keep = cross || kind === 'tunnel' || kind === 'race' || kind === 'airfield' ? 0
-        : lane && !lane.dirt ? smoothstep(lane.width + 6, lane.width + 3, Math.sqrt(best)) : 0;
+      // A structure rules the road inside its own radius, the road rules everywhere else.
+      const own = lane && (lane.profile || !lane.dirt) ? smoothstep(lane.width + 6, lane.width + 3, Math.sqrt(best)) : 0;
+      const keep = kind === 'race' || kind === 'airfield' ? 0
+        : cross || kind === 'tunnel' ? own * smoothstep(site.radius - 14, site.radius, d) : own;
       p.height = lerp(p.height, h, flat * (1 - keep));
       if (kind === 'port' || kind === 'dam') p.salt = Math.max(p.salt, 0.88 * flat);
       else p.salt *= 1 - flat;

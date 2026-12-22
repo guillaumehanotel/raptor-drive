@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Site } from './atlas';
-import { random } from './noise';
+import { groundColor } from './ground';
+import { random, smoothstep } from './noise';
 import { hasSiteModels, type Pack, siteExtras, siteModel } from './site-models';
 import { linkSky, SKY } from './sky';
 
@@ -51,6 +52,17 @@ water.onBeforeCompile = shader => {
     #endif
     #include <opaque_fragment>`);
 };
+/** Top of the hill above a road tunnel: a sheet between the two banks, 44 by 121 m. */
+let hill: THREE.BufferGeometry | null = null;
+function hillOver(): THREE.BufferGeometry {
+  const sheet = new THREE.PlaneGeometry(44, 121, 8, 24).rotateX(-halfPi), at = sheet.attributes.position;
+  for (let k = 0; k < at.count; k++) {
+    const x = at.getX(k), z = at.getZ(k), rough = random(k, 0, 77) - 0.5;
+    at.setY(k, Math.max(13.2, 19 * smoothstep(86, 46, Math.abs(z)) + (Math.abs(x) > 20 ? -0.4 : rough * 0.9 + 0.8)));
+  }
+  sheet.computeVertexNormals();
+  return sheet;
+}
 const halfPi = Math.PI / 2;
 /** Width, height and length of tower0, tower1… (printed by tools/build-sites.mjs). */
 const TOWERS = [[16.3, 44.5, 21.2], [17.6, 48.1, 10.5], [14.3, 78.3, 14.3], [15.7, 31.6, 20.3], [17.1, 52.2, 17.1], [24.3, 54.8, 10.4]];
@@ -527,9 +539,15 @@ export function buildSite(site: Site) {
       break;
     }
     case 'tunnel':
-      block(concrete, 0, 10, 0, 33, 6, 121);
+      block(concrete, 0, 10, 0, 19, 6, 121);
+      // The hill closes over the gallery, level with the banks shaped by the atlas on both sides.
+      hill ??= hillOver();
+      piece(main, hill, new THREE.Color(...groundColor(0, 0, 0.45, 0.4) as Triple).getHex(), 0, 0, 0, 1, 1, 1, 0, 0, 0, true);
       for (const d of [-1, 1]) {
         block(iron, d * 9, 3.5, 0, 2, 8, 122);
+        // Head wall, and wings that hold the banks back.
+        block(concrete, 0, 10.6, d * 60.6, 25, 7.4, 1.4);
+        for (const side of [-1, 1]) block(concrete, side * 11.5, 4.4, d * 60.6, 5, 10, 1.4);
         for (let z = -60; z <= 60; z += 10) {
           line(ochre, d * 7.9, 1, z, 0.28, 1, 0.44);
           line(cream, d * 6, 6.93, z, 0.6, 0.2, 3);
@@ -553,6 +571,20 @@ export function buildSite(site: Site) {
       const length = site.length ?? 64;
       for (const d of [-1, 1]) piece(main, cube, iron, 0, 0.08, d * GAUGE, length + 0.04, 0.18, 0.12);
       for (let x = -length / 2 + 1; x < length / 2; x += 2) line(rust, x, 0, 0, 0.44, 0.1, 2.6);
+      break;
+    }
+    case 'portal': {
+      // A gallery running into the hill along local +X, blocked by a rockfall further in.
+      const shade = 0x120e0c;
+      for (const d of [-1, 1]) {
+        block(concrete, 17, 2.8, d * 3.6, 36, 7.6, 1);
+        block(concrete, -1.5, 1.6, d * 5.6, 1.4, 5.2, 4);
+      }
+      block(concrete, 17, 6.7, 0, 36, 1, 8.2);
+      block(concrete, -1.2, 7.4, 0, 1.2, 1.6, 9.4);
+      block(shade, 20, 3, 0, 1, 7, 6.4);
+      for (const d of [-1, 1]) line(shade, 9, 3, d * 3.06, 21, 6.4, 0.06);
+      for (const d of [-1, 1]) piece(main, cube, iron, 9, 0.08, d * GAUGE, 22, 0.18, 0.12);
       break;
     }
     case 'pipeline': {
