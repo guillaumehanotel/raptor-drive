@@ -1,5 +1,6 @@
-import { Atlas, type Site } from './atlas';
+import { Atlas, type Site, SPACING } from './atlas';
 import { type Biome, biomeOf } from './biomes';
+import { CLIFF, type Feature, featureOf, shapeOf } from './features';
 import { Geography, type Region } from './geography';
 import { type Landmark, landmarkDistance, landmarkInCell, type LandmarkMesh, LANDMARK_RADIUS, landmarkSand, meshLandmark } from './landmarks';
 import { hoursFromNoon, sunDirection } from './sun';
@@ -42,6 +43,15 @@ const SAND = spline([[-0.4, 0], [-0.12, 0.45], [0.15, 0.9], [0.4, 1]]);
 // Talus at the foot, cliff, ledge, second cliff, flat top.
 const MESA = spline([[0.16, 0], [0.3, 6], [0.335, 9], [0.39, 27], [0.56, 31], [0.6, 47], [1.1, 52]]);
 
+/** Edge of the tablelands, from the share of the region to the share of the height: two walls and a ledge. */
+const BRINK = spline([[0.36, 0], [0.47, 0.1], [0.49, 0.16], [0.512, 0.54], [0.565, 0.58], [0.59, 0.97], [0.62, 1]]);
+const TABLE = 84; // m, height of the tablelands
+/** Canyons: m from the middle to the foot of the walls, across the walls, and across the slopes where one can climb out. */
+const CANYON = { least: 9, most: 30, wall: 38, ramp: 250 };
+
+/** Steepest slope of `fbm` with two octaves, per unit, with some margin: 3.81 is the most seen over ten million places. */
+const STEEPEST = 5;
+
 export interface Place {
   height: number;
   rock: number; // surface weights, 0..1
@@ -77,6 +87,12 @@ export class World {
   private startHeight = 0;
   private readonly landmarks = new Map<string, Landmark | null>();
 
+  private readonly features = new Map<string, Feature | null>();
+  private featureI = NaN;
+  private featureJ = NaN;
+  private featureHere: Feature | null = null;
+  private settled = false; // the start is chosen, features have their place
+
   readonly atlas: Atlas;
   readonly biome: Biome;
   private readonly geography: Geography;
@@ -85,11 +101,30 @@ export class World {
     this.biome = biomeOf(seed);
     this.geography = new Geography(seed * 1000 + 400, this.biome);
     this.findStart();
+    this.settled = true;
     this.atlas = new Atlas(seed, (x, z) => {
       if (!x && !z) return this.startHeight;
       const h = this.raw(x + this.offsetX, z + this.offsetZ).height;
       return Math.max(-18, Math.min(60, h));
-    });
+    }, (i, j) => this.feature(i, j));
+  }
+
+  /** The great shape standing in a road district, if any. */
+  feature(i: number, j: number): Feature | null {
+    if (i === this.featureI && j === this.featureJ) return this.featureHere;
+    const key = `${i},${j}`;
+    let found = this.features.get(key);
+    if (found === undefined) {
+      found = featureOf(i, j, i * SPACING, j * SPACING - 512, this.seed * 1000 + 600, this.biome.features, (x, z) => this.region(x, z).kind.form);
+      this.features.set(key, found);
+    }
+    [this.featureI, this.featureJ, this.featureHere] = [i, j, found];
+    return found;
+  }
+
+  /** The one around a place, seen in world coordinates. */
+  featureAt(x: number, z: number): Feature | null {
+    return this.feature(Math.floor(x / SPACING), Math.floor((z + 512) / SPACING));
   }
 
   /** Terrain before sand slides, with the level start area. */
@@ -168,7 +203,25 @@ export class World {
         height += mesa * r.mesa;
       }
     }
-    const basalt = r.basalt > 0 ? smoothstep(0.42, 0.6, r.basalt * 0.95 + 0.28 * weirdness) * live : 0;
+    // Tablelands, cut by two networks of canyons that cross each other: whoever enters by one finds a way out.
+    let gorge = 0;
+    if (r.table > 0) {
+      const rise = BRINK(r.table + 0.2 * fbm(wx / 640, wz / 640, 2, s + 73));
+      if (rise > 0) {
+        const half = lerp(CANYON.least, CANYON.most, smoothstep(-0.45, 0.45, perlin(x / 420, z / 420, s + 74)));
+        const ramp = smoothstep(0.22, 0.42, perlin(x / 560, z / 560, s + 75));
+        const wall = this.canyon(x, z, s, half + (ramp > 0 ? CANYON.ramp : CANYON.wall)) - half;
+        const cut = lerp(CLIFF(wall / CANYON.wall), smoothstep(-0.12, 1, wall / CANYON.ramp), ramp);
+        const top = rise * cut;
+        const layer = top * 15;
+        height += TABLE * lerp(top, (Math.floor(layer) + smoothstep(0.1, 0.7, layer - Math.floor(layer))) / 15, 0.6 * (1 - ramp)) * live;
+        // Bare walls, then sand and bare slabs in turn on the top.
+        const bare = lerp(1 - 0.8 * ramp, 0.75 * smoothstep(-0.05, 0.3, weirdness), smoothstep(0.93, 0.98, top));
+        rock = Math.max(rock, smoothstep(0.03, 0.1, top) * bare * live);
+        gorge = rise * smoothstep(5, -4, wall);
+      }
+    }
+    let basalt = r.basalt > 0 ? smoothstep(0.42, 0.6, r.basalt * 0.95 + 0.28 * weirdness) * live : 0;
 
     // Giant dunes. Where the wind keeps one direction they line up along it, otherwise they are waves across it.
     const along = x * WIND.x + z * WIND.z;
@@ -189,16 +242,44 @@ export class World {
     }
     giant *= (1 - rock) * live * smoothstep(0.3, 0.7, sand);
 
-    const bed = smoothstep(0.085, 0.02, river) * (1 - 0.85 * sand * (1 - rugged)) * (1 - basin) * (1 - salt);
+    const dry = smoothstep(0.085, 0.02, river) * (1 - 0.85 * sand * (1 - rugged)) * (1 - basin) * (1 - salt);
+    const bed = Math.max(dry * (1 - r.table), gorge);
     let dunes = 0;
     if (r.dunes > 0) dunes = this.dunes(x, z, s) * r.dunes * sand * (1 - worn * 0.6) * (1 - rugged * 0.5) * (1 - rock) * (1 - 0.8 * bed) * (1 - salt);
-    const gravel = Math.max((1 - smoothstep(0.1, 0.5, sand)) * (1 - salt), bed * 0.8) * (1 - rock);
+    let gravel = Math.max((1 - smoothstep(0.1, 0.5, sand)) * (1 - salt), bed * 0.8) * (1 - rock);
     const detail = fbm(x / 48, z / 48, 4, s + 80) * (0.5 + 1.3 * rugged + 0.8 * gravel + 1.2 * rock) * (1 - 0.95 * salt) * r.rough;
 
+    height += 0.86 * dunes + giant - bed * (1 - gorge) * 6 * Math.min(1, r.swell * 1.5) + detail * (0.85 + 0.32 * basalt) * (1 - 0.7 * gorge);
+    const feature = this.settled ? this.featureAt(x - this.offsetX, z - this.offsetZ) : null;
+    const shape = feature && shapeOf(feature, x - this.offsetX, z - this.offsetZ);
+    if (shape) {
+      const level = r.base + ALTITUDE(altitude) * r.swell * (1 - 0.85 * r.salt);
+      height = lerp(height, level + detail * 0.8, shape.cover) + shape.height;
+      rock = Math.max(rock * (1 - shape.cover), shape.rock);
+      basalt = Math.max(basalt, shape.basalt);
+      if (shape.basalt) salt *= 1 - shape.basalt;
+      gravel = Math.max(gravel * (1 - shape.rock), 0.6 * shape.basalt);
+      return { height, rock, salt: salt * (1 - shape.cover), gravel, heat, trail: Math.max(bed * (1 - shape.cover), shape.floor), road: 0, axis: 0, width: 0, reserve: 0, mud: -basalt };
+    }
+
     return {
-      height: height + 0.86 * dunes + giant - bed * 6 * Math.min(1, r.swell * 1.5) + detail * (0.85 + 0.32 * basalt),
-      rock, salt, gravel, heat, trail: bed, road: 0, axis: 0, width: 0, reserve: 0, mud: -basalt,
+      height, rock, salt, gravel, heat, trail: bed, road: 0, axis: 0, width: 0, reserve: 0, mud: -basalt,
     };
+  }
+
+  /**
+   * Meters to the middle of the closest canyon. Its line is where a slow noise changes sign:
+   * value over slope is a distance. Beyond `range`, only known to be further.
+   */
+  private canyon(x: number, z: number, s: number, range: number): number {
+    let nearest = Infinity;
+    for (const [seed, size] of [[s + 76, 2000], [s + 78, 2900]]) {
+      const here = fbm(x / size, z / size, 2, seed);
+      if (Math.abs(here) * size > STEEPEST * range) continue;
+      const slope = Math.hypot(fbm((x + 6) / size, z / size, 2, seed) - here, fbm(x / size, (z + 6) / size, 2, seed) - here) / 6;
+      nearest = Math.min(nearest, Math.abs(here) / Math.max(slope, 0.35 / size));
+    }
+    return nearest;
   }
 
   /** Height of the dunes where sand is plentiful. Three sizes, whose mix changes from place to place. */
@@ -295,7 +376,7 @@ export class World {
   private landmarkSpot(x: number, z: number, roll: number): { y: number; kind: Landmark['kind'] } | null {
     if (Math.hypot(x, z) < 110) return null;
     const p = this.place(x, z);
-    if (p.reserve > 0 || Math.abs(p.width) > 0 || p.rock > 0.02 || p.salt > 0.5) return null;
+    if (p.reserve > 0 || Math.abs(p.width) > 0 || p.rock > 0.02 || p.salt > 0.5 || p.trail > 0.3) return null;
     let [low, high] = [p.height, p.height];
     for (let k = 0; k < 8; k++) {
       const h = this.place(x + Math.cos(k * 0.785) * 15, z + Math.sin(k * 0.785) * 15).height;

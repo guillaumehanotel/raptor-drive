@@ -1,3 +1,4 @@
+import type { Feature } from './features';
 import { lerp, perlin, random, smoothstep } from './noise';
 import type { Place } from './worldgen';
 
@@ -33,6 +34,7 @@ export interface Site {
 }
 interface Point { x: number; z: number; y: number }
 interface Segment extends Point {
+  way: string; // the road it belongs to, the same from one district to the next
   profile?: (z: number) => number;
   dx: number; dz: number; dy: number; inverse: number; width: number; dirt: boolean; wear: number;
 }
@@ -77,7 +79,8 @@ export class Atlas {
   private lastX = Infinity;
   private lastZ = Infinity;
   private last!: District;
-  constructor(readonly seed: number, private readonly height: (x: number, z: number) => number) {
+  constructor(readonly seed: number, private readonly height: (x: number, z: number) => number,
+    private readonly feature: (i: number, j: number) => Feature | null = () => null) {
     this.climate = ((seed % CLIMATES.length) + CLIMATES.length) % CLIMATES.length;
   }
 
@@ -154,13 +157,15 @@ export class Atlas {
     const site = (kind: Kind, x: number, y: number, z: number, radius: number, yaw = 0) => {
       sites.push({ kind, x, y, z, radius, yaw, seed: Math.floor(roll(100 + sites.length) * 1e7) });
     };
+    let way = '';
     const road = (a: Point, b: Point, width: number, dirt = false, wear = 0.5, profile?: Segment['profile']) => {
       const dx = b.x - a.x, dz = b.z - a.z;
-      segments.push({ ...a, dx, dz, dy: b.y - a.y, inverse: 1 / (dx * dx + dz * dz), width, dirt, wear, profile });
+      segments.push({ ...a, way, dx, dz, dy: b.y - a.y, inverse: 1 / (dx * dx + dz * dz), width, dirt, wear, profile });
     };
     // A cubic driveway leaves the road obliquely and turns into the local entrance.
     const access = (a: Point, b: Point, c: Point, end: Point, width: number) => {
       const steps = Math.max(5, Math.ceil(Math.hypot(end.x - a.x, end.z - a.z) / 13));
+      way = `${key} access ${segments.length}`;
       let prev = a;
       for (let k = 1; k <= steps; k++) {
         const t = k / steps, u = 1 - t;
@@ -234,6 +239,7 @@ export class Atlas {
       return lerp(deck, north.y, f) + climb * Math.sin(Math.PI * f) ** 2;
     };
     const mainStart = segments.length;
+    way = `main ${i}`;
     let prev = start;
     for (let d = 16; d <= SPACING; d += 16) {
       const hubX = x + shiftX * smoothstep(908, turnout - 24, d);
@@ -257,13 +263,16 @@ export class Atlas {
     const airstrip = big === 'airfield';
     const extent = airstrip ? 365 : radius;
     const low = big === 'oasis' || big === 'port' || big === 'dam';
+    const feature = this.feature(i, j);
+    const away = feature ? -Math.sign(feature.x - junction.x) : side; // the last resort is on the other side
     const candidates = [];
     for (let n = 0; n < 8; n++) {
       const index = 200 + n * 4;
-      const sign = n === 7 ? side : roll(index) < 0.5 ? -1 : 1;
+      const sign = n === 7 ? away : roll(index) < 0.5 ? -1 : 1;
       const setback = n === 7 ? extent + 257 : extent + 58 + roll(index + 1) ** 1.6 * (airstrip ? 205 : 365);
       const drift = (roll(index + 2) < 0.5 ? -1 : 1) * (65 + roll(index + 3) * Math.min(setback * 0.85, 285));
       const p = { x: junction.x + sign * setback, y, z: junction.z + drift };
+      if (feature && Math.hypot(p.x - feature.x, p.z - feature.z) < extent + feature.radius && (n < 7 || candidates.length)) continue;
       if (n < 7 && (Math.abs(p.x - x) > 720 || onLine(p, extent + 40) ||
         sites.some(s => Math.hypot(p.x - s.x, p.z - s.z) < extent + s.radius + 32) ||
         segments.slice(mainStart).some(s => distanceSquared(p, s) < square(extent + width + 32)))) continue;
@@ -291,6 +300,7 @@ export class Atlas {
 
     // Side roads connect neighbouring junctions. Their crowns are flat where the roads meet.
     prev = start;
+    way = `side ${j}`;
     const dirt = roll(13) < 0.64;
     const shift = (roll(14) - 0.5) * 480;
     for (let k = 1; k <= 128; k++) {
@@ -309,7 +319,7 @@ export class Atlas {
     }
     // A longer optional drive in the interior, connected to the east-west road at its midpoint.
     // Not in a row with a railway or pipeline: the loop always cuts across the line, at another height.
-    if (!corridor && roll(22) < 0.38) {
+    if (!corridor && !feature && roll(22) < 0.38) {
       const centre = { x: lerp(x, east.x, 0.5), z: z + 1440 };
       const rx = 320 + roll(23) * 240, rz = 450 + roll(24) * 240;
       const base = Math.min(35, this.height(centre.x, centre.z));
@@ -321,12 +331,14 @@ export class Atlas {
       });
       const entrance = point(0);
       prev = { x: centre.x, z, y: (start.y + east.y) / 2 };
+      way = `${key} drive`;
       for (let k = 1; k <= 48; k++) {
         const f = k / 48;
         const next = { x: centre.x + 82 * Math.sin(f * Math.PI) ** 2, z: lerp(z, entrance.z, f), y: lerp((start.y + east.y) / 2, base, ease(f)) };
         road(prev, next, 4, true);
         prev = next;
       }
+      way = `${key} loop`;
       for (let k = 1; k <= 240; k++) {
         const next = k === 240 ? entrance : point(k * Math.PI / 120);
         road(prev, next, rally ? 4 : 6, rally, 0.94);
@@ -345,6 +357,7 @@ export class Atlas {
       const count = Math.max(1, Math.round((to - from) / (rail ? 64 : 58)));
       const others = sites.filter(o => !minor(o) && o.kind !== corridor);
       const at = (px: number) => ({ x: px, z: line.zAt(px), y: line.yAt(px) });
+      way = `line ${j}`;
       for (let k = 0; k < count; k++) {
         const p0 = at(from + (to - from) * k / count), p1 = at(from + (to - from) * (k + 1) / count);
         const mid = { x: (p0.x + p1.x) / 2, z: (p0.z + p1.z) / 2, y: (p0.y + p1.y) / 2 };
@@ -427,6 +440,8 @@ export class Atlas {
       }
     }
     if (this.tiles.size >= 900) this.tiles.delete(this.tiles.keys().next().value!);
+    // Road by road, in an order that does not depend on the tile: sums must be the same on both sides of a border.
+    segments.sort((a, b) => a.way < b.way ? -1 : a.way > b.way ? 1 : 0);
     this.last = { segments, sites };
     this.tiles.set(key, this.last);
     return this.last;
@@ -443,25 +458,43 @@ export class Atlas {
 
   shape(p: Place, x: number, z: number): void {
     const { segments, sites } = this.tile(Math.floor(x / TILE), Math.floor(z / TILE));
-    let best = square(BANK.reach), priority = 0, axis = 0, grade = 0, lane: Segment | undefined;
-    for (const s of segments) {
-      const u = x - s.x, v = z - s.z;
-      const t = Math.min(1, Math.max(0, (u * s.dx + v * s.dz) * s.inverse));
-      const d = square(u - t * s.dx) + square(v - t * s.dz);
-      // A dirt access track must not cut its ruts through the paved carriageway.
-      const rank = d <= square(s.width + 2) && !s.dirt ? (s.profile ? 2 : 1) : 0;
-      if (rank > priority || (rank === priority && d < best)) {
-        priority = rank;
-        best = d; lane = s; grade = s.y + t * s.dy;
-        axis = (u * s.dz - v * s.dx) * Math.sqrt(s.inverse);
+    const limit = square(BANK.reach);
+    let best = limit, priority = 0, axis = 0, lane: Segment | undefined;
+    // The paint follows a single road, but the ground answers to all of them: exact on each carriageway, blended between.
+    let total = 0, level = 0, cover = 0, own = 0;
+    for (let k = 0; k < segments.length;) {
+      const { way } = segments[k];
+      let near = limit, along = 0, closest: Segment | undefined, painted = false;
+      for (; k < segments.length && segments[k].way === way; k++) {
+        const s = segments[k];
+        const u = x - s.x, v = z - s.z;
+        const t = Math.min(1, Math.max(0, (u * s.dx + v * s.dz) * s.inverse));
+        const d = square(u - t * s.dx) + square(v - t * s.dz);
+        if (d < near) { near = d; closest = s; along = t; }
+        // A dirt access track must not cut its ruts through the paved carriageway.
+        const rank = d <= square(s.width + 2) && !s.dirt ? (s.profile ? 2 : 1) : 0;
+        if (rank > priority || (rank === priority && d < best)) {
+          priority = rank;
+          best = d; lane = s; painted = true;
+          axis = (u * s.dz - v * s.dx) * Math.sqrt(s.inverse);
+        }
       }
-    }
-    if (lane) {
-      const d = Math.sqrt(best), w = lane.width;
-      if (lane.profile) grade = lane.profile(z);
+      if (!closest) continue;
+      const d = Math.sqrt(near), w = closest.width;
+      const grade = closest.profile ? closest.profile(z) : closest.y + along * closest.dy;
       const bank = Math.min(BANK.most, Math.max(BANK.least, Math.abs(p.height - grade) * 1.9));
       const mix = smoothstep(w + 5 + bank, w + 5, d);
-      if (mix > 0) {
+      if (painted) own = mix;
+      if (mix === 0) continue;
+      const weight = mix * (closest.profile ? 40 : closest.dirt ? 1 : 10) / (1 + (Math.max(0, d - w - 2) / 3) ** 4);
+      total += weight;
+      level += weight * grade;
+      cover = Math.max(cover, mix);
+    }
+    if (total > 0) p.height = lerp(p.height, level / total, cover);
+    if (lane) {
+      const d = Math.sqrt(best), w = lane.width;
+      if (own > 0) {
         const a = perlin(x / 8, z / 8, this.seed + 44);
         const patch = smoothstep(0.12, 0.46, perlin(x / 32, z / 39, this.seed + 49) + 0.13 * a);
         const damage = smoothstep(18, 70, Math.abs(x) + Math.abs(z));
@@ -478,8 +511,8 @@ export class Atlas {
         const surface = lane.dirt
           ? 0.12 * a - 0.04 * Math.cos(axis * 3) + sand * 0.22
           : crown + 0.018 * Math.min(1, sand) - 0.045 * hole + 0.04 * median;
-        p.height = lerp(p.height, grade + surface, mix);
         p.reserve = smoothstep(w + 6, w + 3, d);
+        p.height += surface * p.reserve;
         // The ground keeps its nature a few steps away: rock shows in the cuttings, salt comes up to the shoulder.
         const verge = smoothstep(w + 24, w + 5, d);
         p.gravel = lerp(p.gravel, lane.dirt ? 0.85 : 0.12, verge);

@@ -1,7 +1,8 @@
 // Pictures of the six deserts in the real game, without the interface, on the real graphics card.
 //
-//   npm run build && node tools/shoot-deserts.mjs [folder] [--hours 12,18.6] [--first 0] [--only 0,3] [--at x,z,heading°]
+//   npm run build && node tools/shoot-deserts.mjs [folder] [--hours 12,18.6] [--first 0] [--only 0,3] [--spots "5:238,-766,140 2:0,0,30"]
 //
+// spots: seed:x,z,heading in degrees, instead of the starts.
 // For each desert: behind the truck at the start, and from 45 m above. One picture sheet per hour.
 import { mkdir } from 'node:fs/promises';
 import sharp from 'sharp';
@@ -11,7 +12,9 @@ import { launchOnCard } from './gpu.mjs';
 const args = process.argv.slice(2);
 const flag = (name, fallback) => { const i = args.indexOf('--' + name); return i < 0 ? fallback : args.splice(i, 2)[1]; };
 const hours = flag('hours', '12').split(','), first = Number(flag('first', 0)), only = flag('only', '0,1,2,3,4,5').split(',').map(Number);
-const at = flag('at', '')?.split(',').map(Number);
+const spots = flag('spots', '');
+const jobs = spots ? spots.trim().split(/\s+/).map((spot) => { const [seed, at] = spot.split(':'); return { seed: Number(seed), at: at.split(',').map(Number) }; })
+  : only.map((climate) => ({ seed: first - (first % 6) + climate, at: [] }));
 const dir = args[0] ?? 'bench-results/deserts';
 const size = { width: 1280, height: 720 }, small = { width: 800, height: 450 };
 
@@ -22,9 +25,9 @@ try {
   // The game is loaded once, then changes desert. Its loop has stopped by itself: the bench is over.
   const page = await browser.newPage({ viewport: size });
   page.on('pageerror', (e) => console.log('ERR', e.message));
-  await page.goto(`${server.resolvedUrls.local[0]}?bench=dunes&seed=${first - (first % 6) + only[0]}&hour=${hours[0]}&warmup=2&frames=2`);
+  await page.goto(`${server.resolvedUrls.local[0]}?bench=dunes&seed=${jobs[0].seed}&hour=${hours[0]}&warmup=2&frames=2`);
   await page.waitForFunction(() => window.__perf, null, { timeout: 100000 });
-  const travel = (seed) => page.evaluate(async ([seed, at]) => {
+  const travel = ({ seed, at }) => page.evaluate(async ([seed, at]) => {
     const { terrain, props, vehicle } = window.__game, { position } = vehicle.body;
     const [x, z] = at.length === 3 ? at : [0, 0];
     const above = position.y - terrain.height(position.x, position.z);
@@ -37,7 +40,7 @@ try {
     position.set(0, terrain.height(0, 0) + above, 0);
     vehicle.body.updateMatrixWorld(true);
   }, [seed, at]);
-  const shoot = async (climate, hour) => {
+  const shoot = async ({ seed, at }, hour, n) => {
     const files = [];
     for (const [name, back, up, down] of at.length === 3 ? [['place', 0, 6, 0], ['high', 0, 60, 14]] : [['start', 9, 3.4, 1], ['high', 30, 45, 8]]) {
       const url = await page.evaluate(([back, up, down, at, hour]) => {
@@ -56,16 +59,16 @@ try {
         renderer.render(scene, camera);
         return renderer.domElement.toDataURL('image/jpeg', 0.92);
       }, [back, up, down, at, Number(hour)]);
-      const file = `${dir}/${climate}-${hour}-${name}.jpg`;
+      const file = `${dir}/${n}-${seed}-${hour}-${name}.jpg`;
       await sharp(Buffer.from(url.split(',')[1], 'base64')).toFile(file);
       files.push(file);
     }
     return files;
   };
   const pictures = Object.fromEntries(hours.map((hour) => [hour, []]));
-  for (const climate of only) {
-    await travel(first - (first % 6) + climate);
-    for (const hour of hours) pictures[hour].push(await shoot(climate, hour));
+  for (const [n, job] of jobs.entries()) {
+    await travel(job);
+    for (const hour of hours) pictures[hour].push(await shoot(job, hour, n));
   }
   for (const hour of hours) {
     const files = pictures[hour];

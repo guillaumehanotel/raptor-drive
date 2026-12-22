@@ -1,4 +1,5 @@
 import { CLIMATES, SITE_NAMES } from './atlas';
+import { FEATURE_NOUNS } from './features';
 import type { Region } from './geography';
 import { random } from './noise';
 import type { World } from './worldgen';
@@ -27,12 +28,16 @@ export class Regions {
     const site = atlas.nearby(x, z);
     const climate = CLIMATES[atlas.climate];
     if (site) return climate + ' · ' + SITE_NAMES[site.kind];
+    const feature = this.world.featureAt(x, z);
+    if (feature && Math.hypot(feature.x - x, feature.z - z) < feature.radius + 120) return climate + ' · ' + name(FEATURE_NOUNS[feature.kind], feature.seed);
     this.current = this.world.region(x, z, this.current);
     return climate + ' · ' + regionName(this.current);
   }
 }
 
-export function regionName({ kind, id }: Region): string {
+const regionName = ({ kind, id }: Region): string => name(kind.nouns, id);
+
+function name(nouns: string[], id: number): string {
   const pick = (list: string[], salt: number) => list[Math.floor(random(id, salt, 700) * list.length)];
-  return `${pick(kind.nouns, 2)} ${pick(COMPLEMENTS, 3)}`;
+  return `${pick(nouns, 2)} ${pick(COMPLEMENTS, 3)}`;
 }

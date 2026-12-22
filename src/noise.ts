@@ -25,19 +25,32 @@ for (let i = 0; i < 64; i++) {
   GRADIENTS[i * 2 + 1] = Math.sin((i / 64) * Math.PI * 2);
 }
 
-/** Perlin gradient noise, about -1..1. */
+/** End of `hash`, once the coordinates are multiplied: the noises below share these products between their corners. */
+function scramble(h: number): number {
+  h = Math.imul(h ^ (h >>> 13), 1103515245);
+  h = Math.imul(h ^ (h >>> 15), 1597334677);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+/** Perlin gradient noise, about -1..1. Written flat, without a function per corner: most of the generation time is spent here. */
 export function perlin(x: number, y: number, seed: number): number {
   const ix = Math.floor(x);
   const iy = Math.floor(y);
   const u = x - ix;
   const v = y - iy;
-  const corner = (dx: number, dy: number) => {
-    const g = (hash(ix + dx, iy + dy, seed) & 63) * 2;
-    return GRADIENTS[g] * (u - dx) + GRADIENTS[g + 1] * (v - dy);
-  };
+  const x0 = Math.imul(ix, 374761393), x1 = Math.imul(ix + 1, 374761393);
+  const k = Math.imul(seed, 1274126177);
+  const y0 = Math.imul(iy, 668265263) ^ k, y1 = Math.imul(iy + 1, 668265263) ^ k;
+  const a = (scramble(x0 ^ y0) & 63) * 2, b = (scramble(x1 ^ y0) & 63) * 2;
+  const c = (scramble(x0 ^ y1) & 63) * 2, d = (scramble(x1 ^ y1) & 63) * 2;
+  const na = GRADIENTS[a] * u + GRADIENTS[a + 1] * v;
+  const nb = GRADIENTS[b] * (u - 1) + GRADIENTS[b + 1] * v;
+  const nc = GRADIENTS[c] * u + GRADIENTS[c + 1] * (v - 1);
+  const nd = GRADIENTS[d] * (u - 1) + GRADIENTS[d + 1] * (v - 1);
   const fu = u * u * u * (u * (u * 6 - 15) + 10);
   const fv = v * v * v * (v * (v * 6 - 15) + 10);
-  return lerp(lerp(corner(0, 0), corner(1, 0), fu), lerp(corner(0, 1), corner(1, 1), fu), fv) * 1.5;
+  const top = na + (nb - na) * fu;
+  return (top + (nc + (nd - nc) * fu - top) * fv) * 1.5;
 }
 
 /** Fractal Brownian motion: octaves of Perlin noise, each twice as fine and half as strong. */
@@ -71,15 +84,16 @@ export function worleyBorder(x: number, y: number, seed: number): number {
 
 /** Smooth 3D value noise, 0..1. */
 export function valueNoise3(x: number, y: number, z: number, seed: number): number {
-  const [ix, iy, iz] = [Math.floor(x), Math.floor(y), Math.floor(z)];
-  const ease = (t: number) => t * t * (3 - 2 * t);
-  const [u, v, w] = [ease(x - ix), ease(y - iy), ease(z - iz)];
+  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+  const fx = x - ix, fy = y - iy, fz = z - iz;
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz);
+  const x0 = Math.imul(ix, 374761393), x1 = Math.imul(ix + 1, 374761393);
+  const y0 = Math.imul(iy, 668265263), y1 = Math.imul(iy + 1, 668265263);
   const layer = (k: number) => {
-    const s = seed + Math.imul(iz + k, 7919);
-    return lerp(
-      lerp(random(ix, iy, s), random(ix + 1, iy, s), u),
-      lerp(random(ix, iy + 1, s), random(ix + 1, iy + 1, s), u), v,
-    );
+    const s = Math.imul(seed + Math.imul(iz + k, 7919), 1274126177);
+    const a = scramble(x0 ^ y0 ^ s) / 4294967296, b = scramble(x1 ^ y0 ^ s) / 4294967296;
+    const c = scramble(x0 ^ y1 ^ s) / 4294967296, d = scramble(x1 ^ y1 ^ s) / 4294967296;
+    return lerp(lerp(a, b, u), lerp(c, d, u), v);
   };
   return lerp(layer(0), layer(1), w);
 }

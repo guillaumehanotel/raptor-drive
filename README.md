@@ -74,13 +74,22 @@ plus petit :
 | Outback | plaine rouge presque plate, falaises basses |
 | Atacama | grands salars blancs, plateaux de lave noire, cordillères |
 | Namib | dunes orange de 60 à 110 m alignées sur le vent, cuvettes blanches |
-| Arizona | buttes et tables rayées de couches rouges |
+| Arizona | buttes rayées de couches rouges, grands plateaux coupés de canyons |
 
 `node tools/map-deserts.mjs` dessine la carte des six déserts et chiffre leur relief (`--only 0,5 --no-times` pour aller
 vite). `node tools/test-deserts.mjs` vérifie que chacun garde sa signature. `node tools/shoot-deserts.mjs` les photographie
 dans le jeu, sur la vraie carte graphique.
 
 ![Les six déserts, 12 km de côté](docs/deserts-comparaison.png)
+
+**Canyons** (`canyon` dans `src/worldgen.ts`) : deux réseaux de lignes sinueuses entaillent les plateaux d'Arizona sur
+84 m. Comme ils se croisent, on ne reste jamais enfermé ; par endroits, la paroi s'adoucit en rampe. Le fond fait 15 à 60 m
+de large, davantage aux croisements. `test-deserts.mjs` vérifie qu'on y entre depuis la plaine, et que le sol n'a nulle
+part de marche.
+
+**Grandes formes** (`src/features.ts`) : monolithe (Outback), volcan (Atacama), cratère (Mojave), cirque à une seule porte et
+« portes » (Arizona). Au plus une par district de routes, au milieu, à l'écart de la chaussée ; le départ en montre une
+quand sa région le permet.
 
 Autres techniques : bruit fractal et déformation de domaine (`src/noise.ts`), bruit de Worley pour fendre les mesas et
 craqueler le sel, érosion thermique (le sable trop raide glisse jusqu'à environ 33°), densité 3D pour les arches et les
