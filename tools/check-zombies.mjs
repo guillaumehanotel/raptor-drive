@@ -88,7 +88,7 @@ try {
     });
     console.log(name, result);
     assert.ok(result.hit === 1 && result.paint && result.spray && result.joints === 10 && result.removed === 0 && result.separation < 1.4 && result.struck && result.travel > 1);
-    assert.equal(result.wheels, ({harley:2,verona:2,tuktuk:3,teemto:0})[name] ?? 4);
+    assert.equal(result.wheels, ({harley:2,sv650:2,verona:2,tuktuk:3,teemto:0})[name] ?? 4);
     await page.evaluate(() => {
       const g = window.__game;
       g.menu.started = false;

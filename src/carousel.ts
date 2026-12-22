@@ -5,7 +5,7 @@ const NOTCH = { travel: 50, pause: 110 }; // px of wheel per vehicle, then ms: a
 const twoDigits = (n: number) => String(n).padStart(2, '0');
 const $ = (id: string) => document.getElementById(id)!;
 
-/** The strip of vehicles at the bottom of the title screen. The game decides when a chosen one appears. */
+/** The two rows of vehicles at the bottom of the title screen. The game decides when a chosen one appears. */
 export class Carousel {
   /** The highlighted vehicle: it may still be loading. */
   selected: Car;
@@ -48,7 +48,7 @@ export class Carousel {
       travel = 0;
       last = now;
     }, { passive: false });
-    window.addEventListener('resize', () => this.center(false));
+    this.strip.style.setProperty('--columns', String(Math.ceil(cars.length / 2)));
     this.select(current);
   }
 
@@ -72,7 +72,6 @@ export class Carousel {
     if (focused) this.cards.get(car)!.focus({ preventScroll: true });
     $('car-name').textContent = NAMES[car].full;
     $('car-count').textContent = `${twoDigits(this.cars.indexOf(car) + 1)} / ${twoDigits(this.cars.length)}`;
-    this.center(true);
   }
 
   /** The vehicle being waited for, if any. */
@@ -87,12 +86,5 @@ export class Carousel {
     card.classList.toggle('failed', failed);
     card.lastElementChild!.textContent = failed ? 'Réessayer' : NAMES[car].short;
     card.ariaLabel = failed ? `${NAMES[car].full}, échec du chargement, réessayer` : NAMES[car].full;
-  }
-
-  center(smooth: boolean): void {
-    const { strip } = this;
-    const card = this.cards.get(this.selected)!;
-    const still = !smooth || matchMedia('(prefers-reduced-motion: reduce)').matches;
-    strip.scrollTo({ left: card.offsetLeft - (strip.clientWidth - card.offsetWidth) / 2, behavior: still ? 'instant' : 'smooth' });
   }
 }

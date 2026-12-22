@@ -209,7 +209,7 @@ body.pad .keys, body:not(.pad) .buttons { display: none !important; }
 /* Title screen, over the desert itself */
 #loading { position: fixed; inset: 0; background: var(--graphite); transition: display 0.9s, opacity 0.9s; transition-behavior: allow-discrete; }
 #loading.hidden { display: none; opacity: 0; }
-#menu { position: fixed; inset: 0; display: grid; align-content: center; justify-items: start; --strip: 178px;
+#menu { position: fixed; inset: 0; display: grid; align-content: center; justify-items: start; --strip: 296px;
   padding: 0 0 var(--strip) clamp(28px, 5vw, 96px);
   background: linear-gradient(90deg, rgb(24 28 32 / 0.82), rgb(24 28 32 / 0.5) 28%, transparent 58%); text-shadow: var(--shadow);
   transition: display 0.7s, opacity 0.7s; transition-behavior: allow-discrete; }
@@ -278,14 +278,14 @@ body.pad .keys, body:not(.pad) .buttons { display: none !important; }
 #menu #garage-head button { width: 34px; height: 30px; justify-content: center; padding: 0; background: rgb(242 239 230 / 0.12); }
 #menu #garage-head button:hover { background: var(--amber); color: var(--graphite); }
 #garage-head svg { width: 10px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.5; }
-#garage-strip { position: relative; display: flex; gap: 8px; min-width: 0; overflow: hidden; }
+#garage-strip { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 8px; min-height: 0; }
 /* The frame is the button itself, seen around the darker plate laid over it: a border would not follow the cut corner. */
-#menu #garage-strip button { --cut: 10px; --frame: 1px; position: relative; flex: 1 0 112px; max-width: 190px; min-width: 0; height: 100%; flex-direction: column;
+#menu #garage-strip button { --cut: 10px; --frame: 1px; position: relative; min-width: 0; height: 100%; flex-direction: column;
   justify-content: flex-end; padding: 0 4px 8px; background: rgb(242 239 230 / 0.2); color: var(--muted); font-size: 17px; text-shadow: none; translate: none;
   clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%, 0 var(--cut)); transition: background-color 0.12s, color 0.12s; }
 #garage-strip button::before { content: ''; position: absolute; inset: var(--frame); background: #23282c; clip-path: inherit; }
 #garage-strip img { position: relative; flex: 1; min-height: 0; width: 100%; object-fit: contain; opacity: 0.75; transition: opacity 0.12s; }
-#garage-strip span { position: relative; white-space: nowrap; }
+#garage-strip span { position: relative; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #menu #garage-strip button:hover { background: var(--bone); color: var(--bone); }
 #menu #garage-strip button[aria-pressed='true'] { --frame: 2px; background: var(--amber); color: var(--amber); }
 #garage-strip button[aria-pressed='true']::before { background: #3a2f22; }
@@ -329,9 +329,11 @@ body.arriving :is(#place, #compass, #title, #map, #playing, #left, #speedometer)
 .cockpit:has(#help[data-state='full']) #map { display: none; }
 /* Two columns rather than a panel reaching the top of the screen. */
 @media (max-height: 800px) { #help > [data-panel='full'] { width: 640px; } #groups { grid-template-columns: 1fr 1fr; gap: 14px 28px; align-items: start; } }
+@media (max-height: 900px) { #menu { --strip: 218px; } #garage { padding-block: 10px; gap: 7px; } #garage-head { font-size: 24px; } #menu #garage-strip button { padding-bottom: 5px; font-size: 15px; } }
+@media (max-height: 740px) {
+  #menu { --strip: 168px; } #garage { padding-block: 9px 10px; } #garage-head { font-size: 22px; }
+  #menu #garage-strip button { padding-block: 3px; } #garage-strip button:not(.failed) span { display: none; } }
 @media (max-height: 640px) { #menu #motto { margin: 16px 0 22px; } #menu > #entries { height: auto; }
-  #menu { --strip: 106px; } #garage { padding-block: 9px 10px; gap: 7px; } #garage-head { font-size: 22px; }
-  #menu #garage-strip button { flex-basis: 84px; padding-block: 3px; } #garage-strip button:not(.failed) span { display: none; }
   #help[data-state='compact'] ~ #offroad { display: none; } }
 
 #perf { position: fixed; top: 8px; right: 8px; z-index: 100; margin: 0; padding: 6px 8px; background: rgb(0 0 0 / 0.6); color: #fff; font: 12px/1.35 ui-monospace, monospace; pointer-events: none; }

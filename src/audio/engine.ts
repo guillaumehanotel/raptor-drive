@@ -106,6 +106,21 @@ const PRV = {
   'exhaust.length': 1.6, 'exhaust.muffler': 0.46, 'pops.crackle': 0.1, 'trans.ratios': DRIVES.delorean.ratios.join(','),
 };
 
+// The 602 cm³ flat twin: two cylinders firing evenly, fan and tappets louder than the exhaust.
+const FLAT_TWIN = {
+  ...TWIN, 'engine.intervals': '360,360', 'engine.cylLevels': '1.03,0.96', 'engine.idle': DRIVES.citroen.idle,
+  'engine.basePitch': 76, 'engine.pitchRise': 7, 'engine.decay': 25, 'engine.click': 0.66, 'engine.idleWobble': 30, 'engine.idleRough': 1.8,
+  'exhaust.length': 1.5, 'exhaust.diameter': 34, 'exhaust.muffler': 0.5, 'exhaust.resonatorFreq': 170, 'exhaust.noise': 0.2,
+  'pops.crackle': 0.06, 'pops.backfire': 0.04, 'acc.chain': 0.1, 'vib.panels': 0.5, 'trans.ratios': DRIVES.citroen.ratios.join(','), 'trans.clunk': 0.55,
+};
+// The 90° V-twin: uneven like the Harley's, but quicker and tighter.
+const SPORT_TWIN = {
+  ...TWIN, 'engine.intervals': '270,450', 'engine.cylLevels': '1.07,0.95', 'engine.idle': DRIVES.sv650.idle,
+  'engine.basePitch': 64, 'engine.pitchRise': 9, 'engine.decay': 25, 'engine.idleWobble': 14, 'engine.idleRough': 1.1, 'engine.harmonics': 0.44,
+  'exhaust.length': 1.2, 'exhaust.diameter': 42, 'exhaust.muffler': 0.26, 'exhaust.resonatorFreq': 150,
+  'trans.ratios': DRIVES.sv650.ratios.join(','), 'trans.clunk': 0.4,
+};
+
 const buffers = (size: number) => STEMS.map(() => [new Float32Array(size), new Float32Array(size)]);
 
 /** Render RawCommit's separate tracks in the same worklet as the road and collisions. */
@@ -121,7 +136,7 @@ export class EngineSound {
     // Allocate once outside the real-time render loop. Only the selected engine runs.
     const build = (params: Record<string, number | string | boolean>) =>
       new EngineDSP(rate, { params, rpm: Number(params['engine.idle']), gear: 1 });
-    this.engines = { ranger: build(V6), peugeot: build(TRIPLE), harley: build(TWIN), tuktuk: build(SINGLE), vw: build(BOXER), sandshark: build(FOUR), hopper: build(RACING_V6), multipla: build(DIESEL), batmobile: build(TURBINE_V8), impala: build(V8), delorean: build(PRV), verona: null, teemto: null };
+    this.engines = { ranger: build(V6), peugeot: build(TRIPLE), harley: build(TWIN), tuktuk: build(SINGLE), vw: build(BOXER), sandshark: build(FOUR), hopper: build(RACING_V6), multipla: build(DIESEL), batmobile: build(TURBINE_V8), impala: build(V8), delorean: build(PRV), citroen: build(FLAT_TWIN), sv650: build(SPORT_TWIN), verona: null, teemto: null };
     this.turbines = [new Turbine(rate, 0), new Turbine(rate, 1)];
     this.fadeStep = 1 / (0.025 * rate);
   }

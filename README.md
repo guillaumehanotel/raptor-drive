@@ -10,7 +10,7 @@ npm run dev      # http://localhost:5173
 
 En ligne : https://guillaumehanotel.github.io/raptor-drive/. Chaque push sur `main` republie le jeu (`.github/workflows/pages.yml`).
 
-En bas de l'accueil, un bandeau montre les 13 véhicules : clic, ← →, molette, croix, LB/RB ou LT/RT (`src/carousel.ts`). Le dernier choix gagne : le véhicule affiché reste en place jusqu'à ce que le nouveau soit prêt, et **Jouer** attend ce dernier. Il arrive alors en roulant (`src/entrance.ts`, image seulement, la physique est déjà garée), la caméra tourne et se règle sur sa taille, et son moteur se fait entendre deux secondes. Le jeu mémorise ce choix et garde la position et la mission en cours.
+En bas de l'accueil, un bandeau montre les 15 véhicules sur deux lignes : clic, ← →, molette, croix, LB/RB ou LT/RT (`src/carousel.ts`). Le dernier choix gagne : le véhicule affiché reste en place jusqu'à ce que le nouveau soit prêt, et **Jouer** attend ce dernier. Il arrive alors en roulant (`src/entrance.ts`, image seulement, la physique est déjà garée), la caméra tourne et se règle sur sa taille, et son moteur se fait entendre deux secondes. Le jeu mémorise ce choix et garde la position et la mission en cours.
 
 `node tools/build-thumbnails.mjs [véhicule…]` (Vite lancé) refait les miniatures de `public/thumbnails`, photographiées dans le jeu ; à relancer après un changement de modèle. `node tools/check-carousel.mjs` vérifie le bandeau.
 
@@ -252,6 +252,9 @@ Les trois premiers modèles ont été redimensionnés et réorientés. La pouss�
 - La [Chevrolet Impala 1967](https://sketchfab.com/3d-models/chevrolet-impala-1967-supernatural-cb03ce730658410499f084c493f142bd) de Negrin (CC BY 4.0) garde sa texture ; ses vitres sont retrouvées par la transparence de l’image.
 - Le Sandshark de Little Pancake (CC0 d’après l’attribution jointe à son fichier) vient de `assets/private/sandshark_v2.glb`. `node tools/build-sandshark.mjs` puis `node tools/pack-cars.mjs` le reconstruisent : remis à l’échelle et d’aplomb, roues avant redressées, volant gauche mobile autour de son propre axe, vitres des phares et des feux séparées. Pete est assis à gauche.
 - La DeLorean est publiée, mais l’auteur et la licence de son fichier sont inconnus. Le modèle est en vol : ses roues sont redressées pour rouler et se recouchent pendant les sauts.
+
+- La [2CV Charleston](https://sketchfab.com/3d-models/free-2cv-charleston-1986-abdb2d11268b405c90b117e0992693ee) de MaximePages (CC BY 4.0) garde ses textures. `node tools/build-citroen.mjs` la retourne, la ramène à son empattement réel (2,40 m), redresse les roues avant, sépare le volant et rend la carrosserie opaque (`--list` affiche les pièces du fichier).
+- La [Suzuki SV650](https://sketchfab.com/3d-models/2020-suzuki-sv650-motorcycle-f087d91981284d118e433aab36c6bccd) de johnnokomis (CC BY 4.0) est le scan d’une vraie moto sur sa béquille : une seule peau d’un million de triangles. `node tools/build-sv650.mjs` la redresse, découpe la fourche, retire la béquille et refait chaque roue en répétant cinq fois le cinquième que rien ne cachait. Sa fourche tourne autour de l’axe incliné de la vraie (`axis` dans les `extras` du nœud `fork`, lu par `src/vehicle.ts`) ; sans cette valeur, une fourche tourne à la verticale.
 
 - `public/models/harley.glb` est une adaptation de [Harley Davidson Iron 883 2018](https://sketchfab.com/3d-models/harley-davidson-iron-883-2018-94c9d48a23a1407190e973001da63e50) de e-restrepo1114, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
   `node tools/build-harley.mjs` ajuste l’échelle et les axes, sépare la fourche et les roues et prépare les feux. Le pilote de `src/rider.ts` apparaît en conduite extérieure.

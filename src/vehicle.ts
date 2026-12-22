@@ -12,7 +12,7 @@ import type { TireMark } from './tracks';
 
 // Model space (three.js, from the Blender export): front = +Z, left = +X, up = +Y,
 // origin on the ground under the middle of the truck.
-const ALL_CARS = ['ranger', 'peugeot', 'harley', 'tuktuk', 'verona', 'vw', 'teemto', 'multipla', 'batmobile', 'impala', 'sandshark', 'hopper', 'delorean'] as const;
+const ALL_CARS = ['ranger', 'peugeot', 'harley', 'tuktuk', 'verona', 'vw', 'teemto', 'multipla', 'batmobile', 'impala', 'sandshark', 'hopper', 'delorean', 'citroen', 'sv650'] as const;
 export type Car = typeof ALL_CARS[number];
 /** Only those whose files are there. The tools that run outside vite.config have no list. */
 export const CARS: readonly Car[] = ALL_CARS.filter((car) => typeof MODELS === 'undefined' || `${car}.glb` in MODELS);
@@ -25,6 +25,7 @@ const BOXES: Partial<Record<Car, { halfX: number; bottom: number; top: number }>
   delorean: { halfX: 0.96, bottom: 0.23, top: 1.16 },
   sandshark: { halfX: 0.85, bottom: 0.36, top: 1.24 },
   hopper: { halfX: 0.97, bottom: 0.33, top: 1.7 },
+  citroen: { halfX: 0.75, bottom: 0.24, top: 1.5 },
 };
 export const WHEEL_NAMES = ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'] as const;
 const FRONT = [true, true, false, false];
@@ -238,6 +239,8 @@ export class Vehicle {
   /** The tuk-tuk's driver: drawn like a rider, without the two-wheeler's balance and camera. */
   readonly driver?: Rider;
   private readonly fork?: THREE.Object3D;
+  /** What the fork turns about, when the model tells: it leans back like the real one. Straight up otherwise. */
+  private readonly forkAxis: THREE.Vector3 = UP;
   private bank = 0;
   private skim = 0; // 0..1, off the ground but held close to it
   private leap = false; // a real jump
@@ -309,11 +312,11 @@ export class Vehicle {
 
   constructor(model: THREE.Object3D, private readonly world: RAPIER.World, private readonly terrain: Terrain, readonly car: Car, readonly pod: Pod | null = null) {
     const peugeot = car === 'peugeot';
-    const bike = car === 'harley' || car === 'verona';
+    const bike = car === 'harley' || car === 'verona' || car === 'sv650';
     const taxi = car === 'tuktuk';
     const van = car === 'vw';
     const sized = BOXES[car];
-    if (bike) this.rider = new Rider(car === 'verona' ? 'verona' : 'harley');
+    if (bike) this.rider = new Rider(car as Seat);
     if (!bike && car !== 'teemto') this.driver = new Rider(car as Seat);
     this.crank = model.getObjectByName('crank');
     this.extent = new THREE.Box3().setFromObject(model);
@@ -353,6 +356,7 @@ export class Vehicle {
     }
     const pivot = model.getObjectByName('steering308') ?? model.getObjectByName('handwheel');
     if (bike || taxi) this.fork = model.getObjectByName('fork');
+    if (this.fork?.userData.axis) this.forkAxis = new THREE.Vector3(...this.fork.userData.axis as [number, number, number]);
     this.handwheel = pivot ?? (car === 'ranger' ? detach(model, STEERING.center, isSteeringWheel) : new THREE.Group());
     this.column = pivot?.userData.axis ? new THREE.Vector3(...pivot.userData.axis as [number, number, number]) : STEERING.axis;
     if (!pivot) this.handwheel.position.copy(van ? VAN_WHEEL : STEERING.center);
@@ -882,7 +886,7 @@ export class Vehicle {
 
   private drive(input: DriveInput, forward: number, planar: number, dt: number): void {
     // One pedal per direction: "forward" brakes while rolling backward, "reverse" brakes while rolling forward.
-    const maxSpeed = this.car === 'teemto' ? 185 : this.car === 'verona' ? 15 : this.car === 'tuktuk' ? 28 : this.car === 'vw' ? 43 : this.car === 'multipla' ? 46 : this.car === 'delorean' ? 68 : this.car === 'batmobile' ? 105 : TUNING.topSpeed;
+    const maxSpeed = this.car === 'teemto' ? 185 : this.car === 'verona' ? 15 : this.car === 'tuktuk' ? 28 : this.car === 'vw' ? 43 : this.car === 'multipla' ? 46 : this.car === 'citroen' ? 36 : this.car === 'delorean' ? 68 : this.car === 'batmobile' ? 105 : TUNING.topSpeed;
     const speedRatio = Math.min(Math.abs(forward) / maxSpeed, 1);
     let engine = 0;
     let brake = 0;
@@ -896,7 +900,7 @@ export class Vehicle {
       brake = planar < 1.5 ? TUNING.parkingBrake : TUNING.idleBrake;
     }
 
-    engine *= this.car === 'teemto' ? 1.8 : this.car === 'verona' ? 0.32 : this.car === 'tuktuk' ? 0.55 : this.car === 'vw' ? 0.72 : this.car === 'sandshark' ? 1.2 : this.car === 'multipla' ? 0.68 : this.car === 'delorean' ? 0.9 : this.car === 'batmobile' ? 1.5 : 1;
+    engine *= this.car === 'teemto' ? 1.8 : this.car === 'verona' ? 0.32 : this.car === 'tuktuk' ? 0.55 : this.car === 'vw' ? 0.72 : this.car === 'sandshark' ? 1.2 : this.car === 'multipla' ? 0.68 : this.car === 'citroen' ? 0.5 : this.car === 'sv650' ? 1.15 : this.car === 'delorean' ? 0.9 : this.car === 'batmobile' ? 1.5 : 1;
     const pedal = Math.max(input.throttle, input.reverse);
     this.lights.brake.lit = input.handbrake || (pedal > 0.05 && brake > 0);
     if (engine) this.lights.reverse.lit = engine < 0;
@@ -1044,7 +1048,9 @@ export class Vehicle {
       let length = lerp(wa.length, wb.length, alpha);
       if (single) length = (length + lerp(a.wheels[i + 1].length, b.wheels[i + 1].length, alpha)) / 2;
       wheel.position.set(single ? 0 : c.x, c.y - length, c.z);
-      this.steerQuat.setFromAxisAngle(UP, steer);
+      this.steerQuat.setFromAxisAngle(i ? UP : this.forkAxis, steer);
+      // The hub is a little in front of the steering axis.
+      if (!i && this.fork && this.forkAxis !== UP) wheel.position.sub(this.fork.position).applyQuaternion(this.steerQuat).add(this.fork.position);
       this.spinQuat.setFromAxisAngle(AXLE, spin);
       wheel.quaternion.copy(this.steerQuat).multiply(this.spinQuat).multiply(this.wheelBaseQuat[index]);
       const fender = this.fenders[i];

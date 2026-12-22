@@ -214,7 +214,7 @@ async function main(): Promise<void> {
       if (!flames) vehicle.shell.add(unlitGlow());
       const person = vehicle.rider ?? vehicle.driver;
       if (person) vehicle.shell.add(person);
-      const mirrors = pod || ['verona', 'tuktuk', 'sandshark', 'hopper', 'batmobile', 'impala', 'delorean'].includes(car) ? null : new Mirrors(vehicle.shell.getObjectByName('fork') ?? vehicle.shell, car);
+      const mirrors = pod || ['verona', 'tuktuk', 'sandshark', 'hopper', 'batmobile', 'impala', 'delorean', 'citroen', 'sv650'].includes(car) ? null : new Mirrors(vehicle.shell.getObjectByName('fork') ?? vehicle.shell, car);
       const cabin = car !== 'ranger' ? null : new Cabin(vehicle.body, player);
       const kit = { vehicle, dirt, flames, mirrors, cabin };
       garage.set(car, kit);
@@ -253,11 +253,13 @@ async function main(): Promise<void> {
     else if (car === 'batmobile') follow.eye.set(0.285, 1.17, 0);
     else if (car === 'impala') follow.eye.set(0.488, 1.13, -0.05);
     else if (car === 'delorean') follow.eye.set(0.462, 0.96, -0.08);
+    else if (car === 'citroen') follow.eye.set(0.255, 1.27, -0.05);
+    else if (car === 'sv650') follow.eye.set(0, 1.5, -0.2);
     else if (follow.bike) follow.eye.set(0, 1.435, -0.24);
     else if (peugeot) follow.eye.set(0.36, 1.17, 0.06);
     else follow.eye.copy(fordEye);
     document.getElementById('truck-name')!.textContent = car === 'ranger' ? 'Ranger Raptor' : NAMES[car].full;
-    const authors = { harley: 'e-restrepo1114', peugeot: 'sohyalebret', tuktuk: 'iraida', verona: 'oksana_grym', vw: 'jesseroberts', teemto: 'Rafael Fernández Calvo', multipla: 'Betier Models', batmobile: 'sam146', impala: 'Negrin', sandshark: 'Little Pancake', hopper: 'joshuawatt811' };
+    const authors = { harley: 'e-restrepo1114', peugeot: 'sohyalebret', tuktuk: 'iraida', verona: 'oksana_grym', vw: 'jesseroberts', teemto: 'Rafael Fernández Calvo', multipla: 'Betier Models', batmobile: 'sam146', impala: 'Negrin', sandshark: 'Little Pancake', hopper: 'joshuawatt811', citroen: 'MaximePages', sv650: 'johnnokomis' };
     credit.textContent = car === 'ranger' ? fordCredit : car === 'delorean' ? 'DeLorean · auteur du modèle inconnu' : NAMES[car].full + ' · modèle adapté de ' + authors[car] + ' (Sketchfab)' + (car === 'hopper' ? '' : car === 'sandshark' ? ', CC0' : ', CC BY 4.0');
   }
   showCar();

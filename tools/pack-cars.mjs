@@ -10,7 +10,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
   .registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
-for (const name of ['ranger','peugeot','harley','tuktuk','verona','vw','teemto','multipla','batmobile','impala','sandshark','hopper','delorean']) {
+for (const name of ['ranger','peugeot','harley','tuktuk','verona','vw','teemto','multipla','batmobile','impala','sandshark','hopper','delorean','citroen','sv650']) {
   const path = 'public/models/' + name + '.glb';
   if (!existsSync(path)) continue; // the last three stay on their owner's machine
   const original = await readFile(path);

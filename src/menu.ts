@@ -213,7 +213,6 @@ export class Menu {
     this.panel = panel;
     for (const id of ['entries', 'settings', 'credits']) $(id).hidden = id !== panel;
     $('garage').hidden = panel !== 'entries';
-    if (panel === 'entries') this.carousel.center(false);
     // Back on the entry that was opened.
     const target = panel === 'entries' && from !== 'entries' ? $(`open-${from}`) : this.choices()[0];
     target?.focus({ preventScroll: true });

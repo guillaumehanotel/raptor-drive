@@ -29,6 +29,7 @@ interface SeatSpec {
 /** Where the rider sits on each vehicle. Cars: from the driver's eye in main.ts, on the left-hand side. */
 const SEATS = {
   harley: { offset: point(0, 0, 0), hand: point(0.363, 1.025, 0.258) },
+  sv650: { offset: point(0, 0.11, 0.02), hand: point(0.31, 1.11, 0.29), knee: point(0.215, 0.7, 0.08), foot: point(0.235, 0.265, -0.13) },
   verona: { offset: point(0, 0.245, 0.045), hand: point(0.26, 1.15, 0.22) },
   // The tuk-tuk's driver sits on the bench in front of the passengers, feet on the floor.
   tuktuk: { offset: point(0, -0.07, 0.47), hand: point(0.22, 1.06, 0.63), knee: point(0.17, 0.83, 0.02), foot: point(0.17, 0.47, 0.14) },
@@ -40,6 +41,7 @@ const SEATS = {
   batmobile: { offset: point(0.285, -0.05, -0.02), scale: 0.75, wheel: point(0.285, 0.925, 0.258), grip: { radius: 0.15, angle: 1.45 }, knee: point(0.14, 0.86, 0.12), foot: point(0.14, 0.56, 0.42) },
   impala: { offset: point(0.488, -0.146, 0.178), scale: 0.88, wheel: point(0.488, 0.943, 0.272), grip: { radius: 0.15, angle: 1.05 }, knee: point(0.16, 0.86, 0.12), foot: point(0.16, 0.54, 0.4) },
   delorean: { offset: point(0.462, -0.125, 0.003), scale: 0.75, wheel: point(0.462, 0.69, 0.265), grip: { radius: 0.15, angle: 1.05 }, knee: point(0.16, 0.84, 0.12), foot: point(0.14, 0.58, 0.42) },
+  citroen: { offset: point(0.255, 0.073, 0.147), scale: 0.85, wheel: point(0.255, 0.992, 0.308), knee: point(0.15, 0.86, 0.12), foot: point(0.13, 0.5, 0.42) },
   sandshark: { offset: point(0.215, 0.08, 0.166), scale: 0.8, wheel: point(0.227, 0.867, 0.14), grip: { radius: 0.085, angle: 1.35 }, knee: point(0.13, 0.87, 0.1), foot: point(0.11, 0.58, 0.42) },
   hopper: { offset: point(0.247, -0.06, -0.07), wheel: point(0.242, 0.978, 0.136), knee: point(0.15, 0.88, 0.13), foot: point(0.13, 0.52, 0.42) },
 } satisfies Record<string, SeatSpec>;

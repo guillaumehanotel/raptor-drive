@@ -289,7 +289,7 @@ export class VehicleSynth {
       // Keep the idle quiet and ease the gain up with the tachometer.
       const revs = clamp((now.rpm - DRIVES[t.motor].idle) / 2700, 0, 1);
       // The short twin pipes get much louder with revs. Keep the idle audible without drowning the road.
-      const level = t.motor === 'tuktuk' ? 0.78 : t.motor === 'vw' ? lerp(0.55, 0.9, revs) : t.motor === 'harley' ? lerp(0.47, 0.41, revs)
+      const level = t.motor === 'tuktuk' ? 0.78 : t.motor === 'vw' ? lerp(0.55, 0.9, revs) : t.motor === 'harley' ? lerp(0.47, 0.41, revs) : t.motor === 'sv650' ? lerp(0.58, 0.78, revs) : t.motor === 'citroen' ? lerp(0.85, 0.7, revs)
         : t.motor === 'peugeot' ? lerp(0.85, 1.01, revs) : t.motor === 'sandshark' ? lerp(0.5, 0.52, revs) : t.motor === 'hopper' ? lerp(0.52, 0.95, revs) : 0.58 + 0.84 * revs;
       const engineGain = this.engine.gain(t.motor) * now.running * ENGINE_LEVEL * level;
       for (let c = 0; c < 2; c++) {

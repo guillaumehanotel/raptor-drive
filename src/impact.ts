@@ -63,6 +63,9 @@ export class ImpactRig {
     } else if (car === 'impala') {
       box(x, 0.25, 0.92, -z, z);
       box(0.76, 0.92, 1.35, -1.5, 0.75);
+    } else if (car === 'citroen') {
+      box(x, 0.24, 0.98, -z, z);
+      box(0.6, 0.98, 1.52, -z + 0.35, 0.6);
     } else if (car === 'delorean') {
       box(x, 0.22, 0.8, -z, z);
       box(0.7, 0.8, 1.18, -z + 0.2, 0.7);

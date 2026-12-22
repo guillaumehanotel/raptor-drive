@@ -14,7 +14,7 @@ runInNewContext(readFileSync('dist/assets/' + asset, 'utf8'), {
 const block = [new Float32Array(128), new Float32Array(128)];
 const pcm = [];
 const signatures = new Set();
-for (const [motor, idle] of [['ranger', 680], ['peugeot', 825], ['harley', 980], ['tuktuk', 1280], ['vw', 790], ['teemto', 990], ['sandshark', 1050], ['hopper', 860], ['multipla', 840], ['batmobile', 720], ['impala', 640], ['delorean', 870]]) {
+for (const [motor, idle] of [['ranger', 680], ['peugeot', 825], ['harley', 980], ['tuktuk', 1280], ['vw', 790], ['teemto', 990], ['sandshark', 1050], ['hopper', 860], ['multipla', 840], ['batmobile', 720], ['impala', 640], ['delorean', 870], ['citroen', 780], ['sv650', 1250]]) {
   const sums = [0, 0, 0, 0];
   let peak = 0;
   let crossings = 0;
@@ -42,5 +42,5 @@ for (const [motor, idle] of [['ranger', 680], ['peugeot', 825], ['harley', 980],
   assert.ok(peak < 0.8 && db.every(n => n > -65));
   signatures.add(crossings);
 }
-assert.equal(signatures.size, 12);
+assert.equal(signatures.size, 14);
 if (process.argv[2]) writeFileSync(process.argv[2], new Float32Array(pcm));
