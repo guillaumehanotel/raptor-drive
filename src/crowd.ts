@@ -77,6 +77,7 @@ const attributes = [
 export class Crowd {
   private readonly batches: THREE.InstancedMesh[] = [];
   private readonly frame: THREE.InstancedBufferAttribute;
+  private readonly rows: Map<THREE.AnimationClip, number>;
   private count = 0;
 
   constructor(
@@ -84,11 +85,10 @@ export class Crowd {
     model: GLTF,
     distant: WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>,
     capacity: number,
+    clips: THREE.AnimationClip[],
   ) {
     const mixer = new THREE.AnimationMixer(model.scene);
-    const clips = ['Zombie_Walk_Root', 'Zombie_Idle'].map((name) =>
-      THREE.AnimationClip.findByName(model.animations, name)!,
-    );
+    this.rows = new Map(clips.map((clip, i) => [clip, i * frames]));
     this.frame = new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1).setUsage(THREE.DynamicDrawUsage);
     model.scene.traverse((mesh) => {
       if (!(mesh instanceof THREE.SkinnedMesh)) return;
@@ -104,9 +104,9 @@ export class Crowd {
     });
   }
 
-  add(root: THREE.Group, action: THREE.AnimationAction, idle: boolean) {
+  add(root: THREE.Group, action: THREE.AnimationAction) {
     const frame = Math.floor((frames * action.time) / action.getClip().duration) % frames;
-    this.frame.setX(this.count, frame + (idle ? frames : 0));
+    this.frame.setX(this.count, frame + this.rows.get(action.getClip())!);
     root.updateMatrix();
     for (const batch of this.batches) batch.setMatrixAt(this.count, root.matrix);
     this.count++;

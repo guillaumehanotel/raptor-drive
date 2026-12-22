@@ -1,15 +1,16 @@
 import type { RadioPlayer } from '../radio/player';
 import { Takes } from './impacts';
-import { loadSamples } from './samples';
+import { loadSamples, type SampleKind } from './samples';
 import type { Hit, Telemetry } from './synth';
 import workletUrl from './synth.worklet.ts?worker&url';
 
 const VOLUME_KEY = 'raptor-drive:truck-volume';
 const VOLUME = 0.68; // leaves room for the radio
-const GROAN_LEVEL = 0.55;
 const FLESH_LEVEL = 1.7;
-const CRY_LEVEL = 0.5;
-const CRY_ODDS = 0.35; // one body in three cries out
+/** Level, and the share of the bodies that cry out. */
+const CRIES = { pain: [0.5, 0.35], 'uruk-pain': [0.6, 0.6] } satisfies Partial<Record<SampleKind, [number, number]>>;
+/** Level next to the vehicle, and the distance (m) at which it is halved. */
+const VOICES = { groan: [0.55, 7], 'uruk-growl': [0.55, 9], 'uruk-roar': [0.95, 18], 'uruk-attack': [0.6, 8] } satisfies Partial<Record<SampleKind, [number, number]>>;
 
 /** Runs the synthesizer on the audio thread and feeds it from the game. */
 export class GameAudio {
@@ -52,16 +53,22 @@ export class GameAudio {
     this.effects.clear();
   }
 
-  /** A body thrown aside, sometimes with a cry, or the groan of a walker nearby. */
-  zombieSound(hit: boolean, local: {x: number; z: number}, strength: number) {
+  /** The voice of a walker nearby, at its place in the vehicle's frame. */
+  creature(voice: keyof typeof VOICES, local: { x: number; z: number }, delay = 0): void {
     const distance = Math.max(1, Math.hypot(local.x, local.z));
-    const pan = -local.x / distance;
-    if (!hit) return this.playZombie('groan', GROAN_LEVEL / (1 + distance / 7), pan);
-    this.playZombie('flesh', FLESH_LEVEL * (0.46 + 0.54 * strength), pan);
-    if (Math.random() < CRY_ODDS) this.playZombie('pain', CRY_LEVEL, pan, 0.06);
+    const [level, half] = VOICES[voice];
+    this.playTake(voice, level / (1 + distance / half), -local.x / distance, delay);
   }
 
-  private playZombie(kind: 'groan' | 'flesh' | 'pain', level: number, side: number, delay = 0): void {
+  /** A body thrown aside, sometimes with a cry. */
+  creatureHit(cry: keyof typeof CRIES, local: { x: number; z: number }, strength: number): void {
+    const pan = -local.x / Math.max(1, Math.hypot(local.x, local.z));
+    this.playTake('flesh', FLESH_LEVEL * (0.46 + 0.54 * strength), pan);
+    const [level, odds] = CRIES[cry];
+    if (Math.random() < odds) this.playTake(cry, level, pan, 0.06);
+  }
+
+  private playTake(kind: SampleKind, level: number, side: number, delay = 0): void {
     const ctx = this.context;
     if (!ctx || !this.gain || this.effects.size >= 8) return;
     const take = this.takes.pick(kind);

@@ -1,4 +1,4 @@
-The sounds of this folder come from https://soundza.com, cut and leveled for this game.
+The sounds of this folder listed below come from https://soundza.com, cut and leveled for this game.
 They are NOT under the license of this repository, but under the Soundza Standard License: https://soundza.com/license
 You may use them only as part of this game, including its builds, forks and mods: not on their own, not in another project,
 and not to train an AI model.
@@ -44,3 +44,5 @@ If this project is shared publicly, a link to soundza.com is appreciated, e.g. '
 - groan-7.mp3 — "Zombie 14" — https://soundza.com/sound/zombie-14
 - pain-1.mp3 — "Zombie Pain Creature Vocal" — https://soundza.com/sound/zombie-pain-creature-vocal
 - pain-2.mp3 — "Zombie 11" — https://soundza.com/sound/zombie-11
+
+The uruk-*.mp3 files do not come from Soundza. Their origin and license are not recorded: check them before publishing.

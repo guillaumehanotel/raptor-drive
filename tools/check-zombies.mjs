@@ -2,47 +2,10 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { GARAGE } from './garage.mjs';
+import { stage } from './stage.mjs';
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
 try {
-  const page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 820, height: 510 } });
-  page.setDefaultTimeout(90000);
-  const errors = [];
-  page.on('pageerror', e => { console.error(e); errors.push(e.message); });
-  page.on('console', m => { if (m.type() === 'error') { errors.push(m.text()); console.error(m.text().slice(0,600)); } });
-  await page.goto((process.argv.find(arg => arg.startsWith('http')) ?? 'http://localhost:5173/') + '?seed=123&hour=12&render=no-shadows,no-aa');
-  await page.waitForFunction(() => window.__game?.zombies.model);
-  await page.evaluate(() => {
-    const g = window.__game;
-    g.renderer.setAnimationLoop(null);
-    g.camera.position.set(0,5,-8);
-    g.camera.lookAt(0,3,4);
-    g.camera.updateMatrixWorld();
-    g.menu.play();
-    g.menu.update(0,0,12,1);
-    const z = g.zombies;
-    window.tick = (n = 1) => {
-      for (let i=0; i<n; i++) {
-        const car = g.vehicle;
-        car.update(g.input,1/60);
-        z.before(car);
-        g.world.step(g.ears.events);
-        car.capture();
-        car.sync(1);
-        z.step(car,g.dirt,1/60);
-        if (i%3 === 0 || i === n-1) z.draw(g.camera,1/60);
-      }
-    };
-    window.reset = () => {
-      z.clear();
-      z.spawnIn = 100;
-      const car = g.vehicle;
-      car.chassis.setTranslation({x:0,y:g.terrain.height(0,0),z:0},true);
-      car.chassis.setRotation({x:0,y:0,z:0,w:1},true);
-      car.chassis.setAngvel({x:0,y:0,z:0},true);
-      car.chassis.setLinvel({x:0,y:0,z:0},true);
-      window.tick(5);
-    };
-  });
+  const { page, errors } = await stage(browser);
   const crowd = await page.evaluate(() => {
     const z = window.__game.zombies;
     window.tick(480);
@@ -167,12 +130,13 @@ try {
     z.blood.draw(91);
     cases.dry = z.blood.pools.batch.mesh.count === 0 && z.blood.prints.batch.mesh.count === 0;
     window.reset();
+    const hazmat = [...z.crowds].find(([breed]) => breed.family === 'zombie')[1];
     const distant = z.spawn(position(0,45));
     z.draw(g.camera,1/60);
-    cases.batched = !distant.root.parent && z.crowd.batches.every(b=>b.count === 1);
+    cases.batched = !distant.root.parent && hazmat.batches.every(b=>b.count === 1);
     distant.at.copy(position(0,5));
     z.draw(g.camera,1/60);
-    cases.close = distant.root.parent === z.group && z.crowd.batches.every(b=>!b.count);
+    cases.close = distant.root.parent === z.group && hazmat.batches.every(b=>!b.count);
     window.reset();
     for(let i=0;i<14;i++) z.spawn(position(0,half.z+0.2));
     car.chassis.setLinvel({x:0,y:0,z:28},true);

@@ -1,5 +1,6 @@
 // Cut the soundza.com recordings for the game: node tools/build-sounds.mjs (needs ffmpeg and the originals in assets/soundza/).
 // Each take starts right on its attack, at the same loudness as the others, in mono. Writes public/sounds/ and its license note.
+// The voices of the Uruk-hai come from the folder given by URUK_SOUNDS (../uruk-hai/sounds by default), one file per number.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 
@@ -22,6 +23,15 @@ const TAKES = {
     ['zombie-4', 'Zombie 4', 0, 0.73], ['zombie-7', 'Zombie 7', 0, 0.58], ['zombie-14', 'Zombie 14', 0, 0.67]],
   pain: [['zombie-pain-creature-vocal', 'Zombie Pain Creature Vocal', 0, 0.6], ['zombie-11', 'Zombie 11', 0, 0.5]],
 };
+// [number, longest (s)], sorted by length, attack and pitch: wordless, no title to go by.
+const URUKS = {
+  growl: [[1, 1.3], [2, 1.5], [4, 1.5], [5, 1.3], [9, 2.2]],
+  roar: [[27, 2], [28, 1.9], [34, 1.8], [42, 1.9], [52, 2.3], [64, 1.8]],
+  attack: [[16, 0.9], [18, 1], [20, 1.1], [54, 0.9], [67, 0.9]],
+  pain: [[33, 1], [40, 1.1], [55, 1], [62, 1.1], [63, 0.9], [66, 1]],
+};
+const URUK_SOUNDS = process.env.URUK_SOUNDS ?? '../uruk-hai/sounds';
+for (const [kind, takes] of Object.entries(URUKS)) TAKES[`uruk-${kind}`] = takes.map(([n, longest]) => [n, null, 0, longest]);
 const OUT = 'public/sounds/';
 
 rmSync(OUT, { recursive: true, force: true });
@@ -29,7 +39,8 @@ mkdirSync(OUT, { recursive: true });
 const notes = [];
 for (const [kind, takes] of Object.entries(TAKES)) {
   takes.forEach(([file, title, from, longest], n) => {
-    const source = `assets/soundza/${title ? 'soundza-' : ''}${file}.wav`;
+    const uruk = typeof file === 'number';
+    const source = uruk ? `${URUK_SOUNDS}/uruk-hai_${String(file).padStart(2, '0')}.wav` : `assets/soundza/${title ? 'soundza-' : ''}${file}.wav`;
     const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', source, '-ac', '1', '-ar', RATE, '-f', 'f32le', '-'], { maxBuffer: 1 << 27 });
     const all = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
     const first = Math.round(from * RATE);
@@ -53,16 +64,19 @@ for (const [kind, takes] of Object.entries(TAKES)) {
     }
     const name = `${kind}-${n + 1}.mp3`;
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', RATE, '-ac', '1', '-i', '-', '-map_metadata', '-1', '-c:a', 'libmp3lame', '-q:a', '3', OUT + name], { input: Buffer.from(cut.buffer) });
+    if (uruk) return;
     const page = title?.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     notes.push(title ? `- ${name} — "${title}" — https://soundza.com/sound/${page}` : `- ${name} — made with the soundza.com AI sound generator`);
   });
 }
-writeFileSync(`${OUT}SOUNDZA-LICENSE.txt`, `The sounds of this folder come from https://soundza.com, cut and leveled for this game.
+writeFileSync(`${OUT}SOUNDZA-LICENSE.txt`, `The sounds of this folder listed below come from https://soundza.com, cut and leveled for this game.
 They are NOT under the license of this repository, but under the Soundza Standard License: https://soundza.com/license
 You may use them only as part of this game, including its builds, forks and mods: not on their own, not in another project,
 and not to train an AI model.
 If this project is shared publicly, a link to soundza.com is appreciated, e.g. 'Sound effects: soundza.com'.
 
 ${notes.join('\n')}
+
+The uruk-*.mp3 files do not come from Soundza. Their origin and license are not recorded: check them before publishing.
 `);
-console.log(notes.length, 'sounds');
+console.log(Object.values(TAKES).flat().length, 'sounds');

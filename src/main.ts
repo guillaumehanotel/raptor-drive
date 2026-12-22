@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { count, fetchModel, loadModel, megabytes, parseModel, prefetch, Step, tidyModels } from './loading';
 import { Zombies } from './zombies';
+import { BREEDS } from './breeds';
 import { Rider } from './rider';
 import { Journal } from './journal';
 import { compile, prepareVehicle, siteSamples, warmUp } from './warmup';
@@ -101,7 +102,7 @@ async function main(): Promise<void> {
   const steps = {
     scenery: new Step('Décor', megabytes),
     car: new Step(NAMES[car].full, megabytes),
-    zombies: Zombies.wanted(!!bench) ? new Step('Zombies', megabytes) : null,
+    zombies: Zombies.wanted(!!bench) ? new Step('Zombies et Uruk-hai', megabytes) : null,
     terrain: new Step('Terrain', count('zones')),
     materials: new Step('Matières', count('compilées')),
     display: new Step('Premier affichage', count('objets')),
@@ -109,7 +110,7 @@ async function main(): Promise<void> {
   for (const file of ['props.glb', ...SITE_FILES]) prefetch(file, steps.scenery);
   prefetch(`${car}.glb`, steps.car);
   prefetch('pete.glb', steps.car);
-  if (steps.zombies) prefetch('hazmat.glb', steps.zombies);
+  if (steps.zombies) for (const { file } of BREEDS) prefetch(file, steps.zombies);
   const tuning = bench ? Promise.resolve([]) : loadStations();
   await RAPIER.init();
 
