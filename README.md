@@ -130,6 +130,13 @@ gardent des ornières plus marquées.
   en tunnel, l'oléoduc épouse les pentes.
 - `src/atlas.ts` relie les carrefours, calcule les pentes et place les sites. Des pistes desservent les
   installations à l’écart. Certaines mènent à des boucles de terre ou de bitume de plusieurs kilomètres.
+- **Thèmes** (`src/themes.ts`) : les districts voisins vont par groupes d'environ 8 km qui racontent la même chose,
+  industriel, asséché, militaire, village fantôme ou presque vide. Le thème décide de la halte au bord de la route, du
+  lieu principal et de l'ouvrage (`programmeOf`, le seul endroit où un site est choisi). Chaque désert a ses proportions
+  (`themes` dans `src/biomes.ts`), et le relief pèse aussi : un lac de sel attire les ports et les barrages.
+- **Pistes entre lieux** (`link` dans `src/atlas.ts`) : quand deux districts qui se suivent ont le même thème et leurs
+  lieux du même côté, une piste les relie, le plus souvent avec une ligne électrique. Environ un district sur sept.
+- `node tools/test-sites.mjs` mesure la fréquence de chaque lieu et la ressemblance entre voisins.
 - `src/sites.ts` assemble les ouvrages et leur géométrie de collision. Les petits détails disparaissent
   au loin. Les nappes d’eau des oasis recouvrent un fond boueux peu profond.
 - La mini-carte indique les routes, les pistes et les sites par des losanges. Le nom du lieu s’affiche
@@ -140,8 +147,8 @@ gardent des ornières plus marquées.
   avec la photo de ses façades. Les collisions restent des boîtes simples, dans `src/sites.ts` : on bute contre les
   immeubles, on n’y entre pas. Les sources de la station (57 Mo) et du wagon (98 Mo) ne sont pas dans git : la commande
   pour les récupérer est en tête du script.
-- **Ville en ruine** : environ deux districts ordinaires sur cinq (tirage à part, les autres districts gardent
-  leur site). Jusqu’à seize immeubles de 32 à 78 m autour de deux rues en croix, dont un peu plus de la moitié
+- **Ville en ruine** : environ un lieu principal sur treize, dans les groupes « village fantôme ».
+  Jusqu’à seize immeubles de 32 à 78 m autour de deux rues en croix, dont un peu plus de la moitié
   penchent de 2 à 9°, avec des dalles tombées au pied (`ruin` dans `src/sites.ts`).
 - **Lignes électriques** : le long de la nationale, un poteau tous les 50 m environ, jamais moins de six d’affilée
   (`POLES` et `poles` dans `src/atlas.ts`). Chaque poteau connaît le suivant et tend les câbles jusqu’à lui.

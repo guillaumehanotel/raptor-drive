@@ -103,7 +103,7 @@ export class World {
     this.findStart();
     this.settled = true;
     this.atlas = new Atlas(seed, (x, z) => (!x && !z ? this.startHeight : this.raw(x + this.offsetX, z + this.offsetZ).height),
-      (i, j) => this.feature(i, j), (x, z) => this.region(x, z).kind.form);
+      (i, j) => this.feature(i, j), (x, z) => this.region(x, z).kind.form, this.biome.themes);
   }
 
   /** The great shape standing in a road district, if any. */

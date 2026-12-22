@@ -1,4 +1,4 @@
-import { minor, type Site, SPACING } from './atlas';
+import { type Site, SPACING } from './atlas';
 import type { World } from './worldgen';
 
 const NEAREST = 10_000; // m
@@ -34,7 +34,7 @@ export class Mission {
       const angle = Math.random() * Math.PI * 2;
       const far = NEAREST + 500 + Math.random() * (FARTHEST - NEAREST - 1000);
       const [px, pz] = [x + Math.cos(angle) * far, z + Math.sin(angle) * far];
-      const sites = this.world.atlas.district(Math.floor(px / SPACING), Math.floor((pz + 512) / SPACING)).sites.filter((s) => !minor(s));
+      const sites = this.world.atlas.places(Math.floor(px / SPACING), Math.floor((pz + 512) / SPACING));
       const fit = sites.filter((s) => {
         const d = Math.hypot(s.x - x, s.z - z);
         if (d > reach && d < FARTHEST) [reach, spare] = [d, s];

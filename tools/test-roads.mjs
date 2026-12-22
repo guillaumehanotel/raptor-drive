@@ -41,7 +41,7 @@ if (process.argv[2]) {
     for (const seed of [climate, climate + 6]) {
       const world = new World(seed);
       for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const [n, s] of world.atlas.district(i, j).segments.entries()) {
-        if (!/loop|side|drive/.test(s.way) || n % 5) continue;
+        if (!/loop|side|drive|link/.test(s.way) || n % 5) continue;
         const run = Math.hypot(s.dx, s.dz), at = (d) => world.place(s.x + s.dz / run * d, s.z - s.dx / run * d);
         walks++;
         let last = at(-130).height;

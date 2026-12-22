@@ -2,6 +2,7 @@ import type { Landform } from './biomes';
 import type { Feature } from './features';
 import { lerp, perlin, random, smoothstep } from './noise';
 import { Curve, findWay, gradeWay, type Hold, lostStretches, settle, type Taste } from './routes';
+import { type Programme, programmeOf, type Shares } from './themes';
 import type { Place } from './worldgen';
 
 // Neighbouring districts share the exact same road junction, even across worker boundaries.
@@ -41,12 +42,7 @@ interface Segment extends Point {
   lost?: ((z: number) => number) | null; // share of the paving gone under the sand
   dx: number; dz: number; dy: number; inverse: number; width: number; dirt: boolean; wear: number;
 }
-interface District { segments: Segment[]; sites: Site[] }
-const stops: Kind[] = ['fuel', 'motel', 'checkpoint', 'rest'];
-const local: Kind[] = ['village', 'mine', 'pump', 'solar', 'wind', 'oasis', 'race', 'jumps', 'canal'];
-const rare: Kind[] = ['airfield', 'boneyard', 'dam', 'base', 'observatory', 'port', 'refinery'];
-// Railways and pipelines are not drawn here: a row of districts carries one for its whole length.
-const crossings: Kind[] = ['bridge', 'broken', 'aqueduct'];
+interface District { segments: Segment[]; sites: Site[]; hub: Site | null }
 /** Kinds of main road. The bend is how much each one hates to turn. */
 const FAMILIES = {
   highway: { width: 12, dirt: false, wear: [0.2, 0.55], bend: 240 }, // two carriageways, straight on
@@ -82,19 +78,16 @@ interface Route {
 }
 /** Utility poles along the main road: m between two of them, and the fewest in a row. */
 const POLES = { step: 46, least: 6 };
+/** A track from one main place to the next: m from the main road, m from the column, m of ground it is laid level across. */
+const LINK = { near: 190, far: 900, column: 700, level: 60 };
 const CORRIDOR_HOLD = 160;   // m each side of a crossing where the line stays at the crossing's height
 const CORRIDOR_GRADE = { rail: 0.026, pipe: 0.13 };
 const CORRIDOR_KNOT = 128;   // m between height samples of the line
 const BURIED = 13;           // m of ground above the rails from which they run in a tunnel
-const favoured: Kind[][] = [
-  ['oasis', 'village', 'solar'], ['jumps', 'race', 'pump'], ['mine', 'wind', 'pump'],
-  ['solar', 'mine', 'wind'], ['village', 'oasis', 'canal'], ['race', 'jumps', 'village'],
-];
 export const minor = (s: Site) => s.radius < 20;
 const square = (x: number) => x * x;
 const flat = (p: { x: number; z: number }): [number, number] => [p.x, p.z];
 const ease = (t: number) => 0.5 - 0.5 * Math.cos(Math.PI * t);
-const pick = (list: Kind[], roll: number) => list[Math.floor(roll * list.length)];
 
 // All footprints, including runways, are evaluated in the same frame as the site mesh.
 function offset(origin: Point, yaw: number, x: number, z: number): Point {
@@ -113,14 +106,29 @@ export class Atlas {
   readonly climate: number;
   private readonly districts = new Map<string, District>();
   private readonly nodes = new Map<string, Point>();
+  private readonly whole = new Map<string, District>();
+  private readonly programmes = new Map<string, Programme>();
   private readonly routes = new Map<string, Route>();
   private readonly tiles = new Map<string, District>();
   private lastX = Infinity;
   private lastZ = Infinity;
   private last!: District;
   constructor(readonly seed: number, private readonly ground: (x: number, z: number) => number,
-    private readonly feature: (i: number, j: number) => Feature | null, private readonly formAt: (x: number, z: number) => Landform) {
+    private readonly feature: (i: number, j: number) => Feature | null, private readonly formAt: (x: number, z: number) => Landform,
+    private readonly shares: Shares) {
     this.climate = ((seed % CLIMATES.length) + CLIMATES.length) % CLIMATES.length;
+  }
+
+  /** What stands in a district, and why. */
+  programme(i: number, j: number): Programme {
+    const key = i + ',' + j;
+    let known = this.programmes.get(key);
+    if (!known) {
+      known = programmeOf(i, j, this.seed * 1000 + 2300, this.shares, (a, b) => this.formAt(a * SPACING, (b + 0.33) * SPACING));
+      if (this.programmes.size >= 400) this.programmes.clear();
+      this.programmes.set(key, known);
+    }
+    return known;
   }
 
   /** The railway or pipeline running east-west through row j, if any. */
@@ -188,7 +196,7 @@ export class Atlas {
     let way = search(ends);
     const corridor = this.corridor(j), base = start.z - (j * SPACING - 512);
     let below = along(way), grade = gradeWay(below, rise, GRADE, [...levels, stopLevel]);
-    let kind = corridor ?? pick(crossings, roll(7)), row = 0, best = -Infinity;
+    let kind = corridor ?? this.programme(i, j).crossing, row = 0, best = -Infinity;
     for (let k = 1; k < ROWS; k++) {
       const d = k * step, z = d + base;
       if (z < 1630 || z > 2330 || d < turnout + 260 || k > ROWS - 4) continue;
@@ -199,7 +207,7 @@ export class Atlas {
       if (score <= best) continue;
       best = score;
       row = k;
-      if (!corridor) kind = wins <= 0 ? pick(crossings, roll(7)) : tunnel > bridge ? 'tunnel' : 'bridge';
+      if (!corridor) kind = wins <= 0 ? this.programme(i, j).crossing : tunnel > bridge ? 'tunnel' : 'bridge';
     }
     // Then the way is found again, straight across the structure.
     way = search([...ends, { from: row - 2, to: row + 2 }]);
@@ -290,7 +298,24 @@ export class Atlas {
     return node;
   }
 
+  /** The roads and places of a district, with the track that leads to the next place of the same story. */
   district(i: number, j: number): District {
+    const key = i + ',' + j;
+    let known = this.whole.get(key);
+    if (!known) {
+      known = this.link(i, j) ?? this.build(i, j);
+      if (this.whole.size >= 48) this.whole.delete(this.whole.keys().next().value!);
+      this.whole.set(key, known);
+    }
+    return known;
+  }
+
+  /** Where one can go in a district, without the track to the next one. */
+  places(i: number, j: number): Site[] {
+    return this.build(i, j).sites.filter((s) => !minor(s));
+  }
+
+  private build(i: number, j: number): District {
     const key = i + ',' + j;
     const known = this.districts.get(key);
     if (known) return known;
@@ -329,9 +354,8 @@ export class Atlas {
     const beside = (d: number, distance: number): Point => offset(on(d), Math.atan(route.way.slope(d)), distance, 0);
     const y = route.grade.at(turnout);
     // A stop on the way, where the road is level.
-    const stop = pick(stops, roll(2));
-    const remote = !origin && roll(16) < 0.27;
-    if (!remote) {
+    const programme = this.programme(i, j), { stop, place: big } = programme;
+    if (stop) {
       const bank = roll(27) < 0.5 ? -1 : 1, road = on(route.stop), lean = Math.atan(route.way.slope(route.stop));
       // The apron reaches 20 m toward the road: its edge stays 4 to 15 m from the shoulder, like a real stop.
       const setback = width + 27 + roll(28) ** 2 * 10;
@@ -353,12 +377,7 @@ export class Atlas {
       small('wreck', route.stop + roll(36) * 97 - 42, -bank * (width + 6 + roll(35) * 24), 8, roll(37) * Math.PI * 2);
       small('billboard', route.stop + 118 + roll(39) * 38, bank * (width + 10 + roll(38) * 14), 9, bank * (0.2 + roll(40) * 0.5));
     }
-    const exceptional = roll(10) < 0.21;
-    // Ruined towns take over some ordinary districts: the other districts keep their usual site.
-    const big: Kind = exceptional ? pick(rare, roll(3)) : roll(64) < 0.4 ? 'ruins'
-      : pick(roll(4) < 0.42 ? favoured[this.climate] : local, roll(5));
     const radius = big === 'airfield' ? 350 : big === 'mine' || big === 'race' ? 140 : big === 'oasis' ? 62 : 95;
-    const side = roll(6) < 0.5 ? -1 : 1;
     const junction = on(turnout);
     const { kind: crossing, x: crossingX, offset: crossingZ, y: deck, z: crossingAt, skew } = route.crossing;
     site(crossing, crossingX, deck, crossingAt, 112, skew);
@@ -391,45 +410,49 @@ export class Atlas {
       road(prev, next, span, unpaved, wear, profile, lost);
       prev = next;
     }
-    // Choose a clearing with a plausible grade and enough space around the whole
-    // footprint. Large facilities sit further inland. Valleys favour water and ports.
-    const airstrip = big === 'airfield';
-    const extent = airstrip ? 365 : radius;
-    const low = big === 'oasis' || big === 'port' || big === 'dam';
+    let hubSite: Site | null = null;
     const feature = this.feature(i, j);
-    const away = feature ? -Math.sign(feature.x - junction.x) : side; // the last resort is on the other side
-    const candidates = [];
-    for (let n = 0; n < 8; n++) {
-      const index = 200 + n * 4;
-      const sign = n === 7 ? away : roll(index) < 0.5 ? -1 : 1;
-      const setback = n === 7 ? extent + 257 : extent + 58 + roll(index + 1) ** 1.6 * (airstrip ? 205 : 365);
-      const drift = (roll(index + 2) < 0.5 ? -1 : 1) * (65 + roll(index + 3) * Math.min(setback * 0.85, 285));
-      const p = { x: junction.x + sign * setback, y, z: junction.z + drift };
-      if (feature && Math.hypot(p.x - feature.x, p.z - feature.z) < extent + feature.radius && (n < 7 || candidates.length)) continue;
-      if (n < 7 && (Math.abs(p.x - column) > 760 || onLine(p, extent + 40) ||
-        sites.some(s => Math.hypot(p.x - s.x, p.z - s.z) < extent + s.radius + 32) ||
-        segments.slice(mainStart).some(s => distanceSquared(p, s) < square(extent + width + 32)))) continue;
-      const ground = this.height(p.x, p.z);
-      const roughness = Math.abs(this.height(p.x + radius * 0.65, p.z) - ground)
-        + Math.abs(this.height(p.x, p.z - radius * 0.65) - ground);
-      const score = roughness * 0.55 + Math.abs(ground - y) * 0.38 + roll(240 + n) * 11
-        + (low ? ground * 0.5 : big === 'observatory' ? -ground * 0.66 : 0);
-      candidates.push({ p, ground, score, sign, drift, setback });
+    if (big) {
+      // Choose a clearing with a plausible grade and enough space around the whole
+      // footprint. Large facilities sit further inland. Valleys favour water and ports.
+      const airstrip = big === 'airfield';
+      const extent = airstrip ? 365 : radius;
+      const low = big === 'oasis' || big === 'port' || big === 'dam';
+      const away = feature ? -Math.sign(feature.x - junction.x) : programme.bank; // the last resort is on the other side
+      const candidates = [];
+      for (let n = 0; n < 8; n++) {
+        const index = 200 + n * 4;
+        const sign = n === 7 ? away : roll(index) < 0.8 ? programme.bank : -programme.bank;
+        const setback = n === 7 ? extent + 257 : extent + 58 + roll(index + 1) ** 1.6 * (airstrip ? 205 : 365);
+        const drift = (roll(index + 2) < 0.5 ? -1 : 1) * (65 + roll(index + 3) * Math.min(setback * 0.85, 285));
+        const p = { x: junction.x + sign * setback, y, z: junction.z + drift };
+        if (feature && Math.hypot(p.x - feature.x, p.z - feature.z) < extent + feature.radius && (n < 7 || candidates.length)) continue;
+        if (n < 7 && (Math.abs(p.x - column) > 760 || onLine(p, extent + 40) ||
+          sites.some(s => Math.hypot(p.x - s.x, p.z - s.z) < extent + s.radius + 32) ||
+          segments.slice(mainStart).some(s => distanceSquared(p, s) < square(extent + width + 32)))) continue;
+        const ground = this.height(p.x, p.z);
+        const roughness = Math.abs(this.height(p.x + radius * 0.65, p.z) - ground)
+          + Math.abs(this.height(p.x, p.z - radius * 0.65) - ground);
+        const score = roughness * 0.55 + Math.abs(ground - y) * 0.38 + roll(240 + n) * 11
+          + (low ? ground * 0.5 : big === 'observatory' ? -ground * 0.66 : 0);
+        candidates.push({ p, ground, score, sign, drift, setback });
+      }
+      const { p: hub, ground, sign, drift, setback } = candidates.reduce((a, b) => a.score < b.score ? a : b);
+      const heading = Math.atan2(hub.x - junction.x, drift) + (roll(250) - 0.5) * 0.7;
+      // The central aisle of these structures runs along local Z, the others open on -X.
+      const axial = big === 'dam' || big === 'base' || big === 'canal' || big === 'port' || big === 'refinery';
+      const yaw = axial ? heading : heading - Math.PI / 2;
+      const apron = airstrip ? 57 : radius * (big === 'mine' ? 0.91 : big === 'race' ? 0.7 : 0.65);
+      const reach = Math.hypot(setback, drift) - (airstrip ? 80 : radius);
+      const riseLimit = Math.max(0, reach - 45) * 0.055;
+      hub.y += Math.max(-riseLimit, Math.min(riseLimit, ground - y));
+      site(big, hub.x, hub.y, hub.z, radius, yaw);
+      hubSite = sites[sites.length - 1];
+      const approachPoint = (distance: number) => offset(hub, heading, 0, -distance);
+      const turn = Math.min(115, 0.4 * reach);
+      access(junction, { x: junction.x + sign * turn * (0.34 + roll(251) * 0.46), y,
+        z: junction.z + Math.sign(drift) * turn }, approachPoint(apron + turn * 0.8), approachPoint(apron), 4);
     }
-    const { p: hub, ground, sign, drift, setback } = candidates.reduce((a, b) => a.score < b.score ? a : b);
-    const heading = Math.atan2(hub.x - junction.x, drift) + (roll(250) - 0.5) * 0.7;
-    // The central aisle of these structures runs along local Z, the others open on -X.
-    const axial = big === 'dam' || big === 'base' || big === 'canal' || big === 'port' || big === 'refinery';
-    const yaw = axial ? heading : heading - Math.PI / 2;
-    const apron = airstrip ? 57 : radius * (big === 'mine' ? 0.91 : big === 'race' ? 0.7 : 0.65);
-    const reach = Math.hypot(setback, drift) - (airstrip ? 80 : radius);
-    const riseLimit = Math.max(0, reach - 45) * 0.055;
-    hub.y += Math.max(-riseLimit, Math.min(riseLimit, ground - y));
-    site(big, hub.x, hub.y, hub.z, radius, yaw);
-    const approachPoint = (distance: number) => offset(hub, heading, 0, -distance);
-    const turn = Math.min(115, 0.4 * reach);
-    access(junction, { x: junction.x + sign * turn * (0.34 + roll(251) * 0.46), y,
-      z: junction.z + Math.sign(drift) * turn }, approachPoint(apron + turn * 0.8), approachPoint(apron), 4);
 
     // Side roads connect neighbouring junctions. Their crowns are flat where the roads meet.
     const byway = this.hasSide(i, j) ? this.sideway(i, j) : null;
@@ -490,7 +513,7 @@ export class Atlas {
         road(prev, next, rally ? 4 : 6, rally, 0.94);
         prev = next;
       }
-      const hidden = pick(rare, roll(26));
+      const { hidden } = programme;
       const runway = hidden === 'airfield';
       const inner = offset({ ...centre, y: 0 }, 0, (roll(61) - 0.5) * rx * (runway ? 0.12 : 0.52),
         (roll(62) - 0.5) * rz * (runway ? 0.08 : 0.56));
@@ -529,53 +552,122 @@ export class Atlas {
         });
       }
     }
-    if (!unpaved) this.poles(segments, sites, mainStart, crossingZ, width, length, roll);
-    if (this.districts.size >= 36) this.districts.delete(this.districts.keys().next().value!);
-    const result = { segments, sites };
+    if (!unpaved) {
+      const main = segments.slice(mainStart).filter((s) => s.profile);
+      for (const [part, from, to, share] of [[0, 208, crossingZ - 150, 0.75], [1, crossingZ + 180, length - 200, 0.6]] as const) {
+        if (roll(1500 + part) > share) continue;
+        const gap = (roll(1502 + part) < 0.5 ? -1 : 1) * (width + 9 + roll(1504 + part) * 5);
+        this.poles(main.slice(Math.ceil(from / 16), Math.floor(to / 16) + 2), gap, POLES.least, segments, sites, (n) => roll(1600 + part * 200 + n));
+      }
+    }
+    if (this.districts.size >= 60) this.districts.delete(this.districts.keys().next().value!);
+    const result = { segments, sites, hub: hubSite };
     this.districts.set(key, result);
     return result;
   }
 
-  /** Lines of utility poles beside the main road, before and after its crossing. They never stop at a pair: a line is long or is not there. */
-  private poles(segments: Segment[], sites: Site[], mainStart: number, crossing: number, width: number, length: number, roll: (n: number) => number): void {
-    const main = segments.slice(mainStart).filter((s) => s.profile);
-    const { step, least } = POLES;
-    for (const [part, from, to, share] of [[0, 208, crossing - 150, 0.75], [1, crossing + 180, length - 200, 0.6]] as const) {
-      if (roll(1500 + part) > share) continue;
-      const side = roll(1502 + part) < 0.5 ? -1 : 1;
-      const gap = width + 9 + roll(1504 + part) * 5;
-      const runs: Site[][] = [[]];
-      // Along the road itself: in the hills it winds, and 16 m further north can be 40 m further on.
-      let travelled = step;
-      for (let n = Math.ceil(from / 16); n * 16 <= to; n++) {
-        travelled += 1 / Math.sqrt(main[n].inverse);
-        if (travelled < step) continue;
-        travelled = 0;
-        // Something in the way: a little further, or a little sooner.
-        const pole = [0, 1, -1].map((shift) => {
-          const s = main[n + shift];
-          if (!s) return;
-          const heading = Math.atan2(s.dx, s.dz), at = offset(s, heading, side * gap, 0);
-          if (segments.some((o) => distanceSquared(at, o) < square(o.width + 4))) return;
-          if (sites.some((o) => square(o.x - at.x) + square(o.z - at.z) < square(minor(o) ? 0 : o.radius + 8))) return;
-          return { kind: 'power' as const, ...at, y: s.profile!(at.z), radius: 3, yaw: heading, seed: Math.floor(roll(1600 + n) * 1e7) };
-        }).find((p) => p);
-        if (pole) runs[runs.length - 1].push(pole);
-        else runs.push([]);
+  /** The district with a track, and the power line beside it, from its main place to the one of the next district north. */
+  private link(i: number, j: number): District | null {
+    const here = this.programme(i, j), there = this.programme(i, j + 1);
+    if (!here.place || !there.place || here.theme !== there.theme || here.theme === 'open' || this.corridor(j)) return null;
+    const own = this.build(i, j), next = this.build(i, j + 1), a = own.hub!, b = next.hub!;
+    const route = this.route(i, j), beyond = this.route(i, j + 1), start = this.node(i, j), north = this.node(i, j + 1);
+    const main = (z: number) => z < north.z ? route.way.at(z - start.z) : beyond.way.at(z - north.z);
+    const bank = Math.sign(a.x - main(a.z));
+    if (bank !== Math.sign(b.x - main(b.z)) || a.kind === 'airfield' || b.kind === 'airfield') return null;
+    const edge = (s: Site) => s.radius * (s.kind === 'mine' ? 0.91 : s.kind === 'race' ? 0.7 : 0.65);
+    const z0 = a.z + edge(a), length = b.z - edge(b) - z0, column = i * SPACING;
+    if (length < 1200) return null;
+
+    // Measured from the main road, the track can never run into it. What stands in the way looks like a mountain.
+    const obstacles = [...own.sites, ...next.sites].filter((s) => !minor(s) && s !== a && s !== b).map((s) => ({ x: s.x, z: s.z, radius: s.radius + 55 }));
+    for (const shape of [this.feature(i, j), this.feature(i, j + 1)]) if (shape) obstacles.push({ x: shape.x, z: shape.z, radius: shape.radius + 30 });
+    const blocked = (x: number, z: number) => {
+      let most = Math.max(0, Math.abs(x - column) - LINK.column);
+      for (const o of obstacles) most = Math.max(most, o.radius - Math.hypot(x - o.x, z - o.z));
+      return most;
+    };
+    const across = (d: number, u: number) => main(z0 + d) + u;
+    const ground = (d: number, u: number) => {
+      const x = across(d, u), wall = blocked(x, z0 + d);
+      return this.ground(x, z0 + d) + (wall > 0 ? 60 + wall : 0);
+    };
+    const ends: Hold[] = [{ from: 0, to: 1, value: a.x - main(z0) }, { from: ROWS - 1, to: ROWS, value: b.x - main(z0 + length) }];
+    const taste: Taste = { bend: 30, grade: GRADE };
+    const way = findWay(ground, length, ROWS, Math.min(bank * LINK.near, bank * LINK.far), Math.max(bank * LINK.near, bank * LINK.far), ends, taste, new Map());
+    settle(way, ground, ends, taste, 30);
+
+    // It crosses the side road at its own height.
+    const rise = length / KNOTS, steps = Math.round(length / 16), k = (d: number) => d / rise;
+    const byway = this.hasSide(bank > 0 ? i : i - 1, j + 1) ? this.sideway(bank > 0 ? i : i - 1, j + 1) : null;
+    const west = bank > 0 ? north : this.node(i - 1, j + 1);
+    const points = Array.from({ length: steps + 1 }, (_, n) => {
+      const d = n * length / steps;
+      return { x: across(d, way.at(d)), z: z0 + d };
+    });
+    if (points.some((p, n) => n > 4 && n < steps - 4 && blocked(p.x, p.z) > 0)) return null;
+    const holds: Hold[] = [{ from: 0, to: Math.ceil(k(LINK.level + a.radius - edge(a))), value: a.y }];
+    if (byway) {
+      const gaps = points.map((p) => p.z - byway.way.at(p.x - west.x));
+      const met = gaps.findIndex((gap, n) => n > 0 && gap >= 0 && gaps[n - 1] < 0);
+      if (met < 0 || gaps.some((gap, n) => gap < 0 !== n < met)) return null;
+      const at = Math.round(k(met * length / steps));
+      holds.push({ from: at - 1, to: at + 1, value: byway.grade.at(points[met].x - west.x) });
+    }
+    holds.push({ from: KNOTS - Math.ceil(k(LINK.level + b.radius - edge(b))), to: KNOTS, value: b.y });
+    for (let n = 1; n < holds.length; n++) {
+      const run = (holds[n].from - holds[n - 1].to) * rise;
+      if (run <= 0 || Math.abs(holds[n].value! - holds[n - 1].value!) > GRADE * run) return null;
+    }
+    const grade = gradeWay(Array.from({ length: KNOTS + 1 }, (_, n) => this.ground(across(n * rise, way.at(n * rise)), z0 + n * rise)), rise, GRADE, holds);
+
+    const track: Segment[] = [];
+    for (let n = 1; n <= steps; n++) {
+      const p = points[n - 1], q = points[n], y = grade.at((n - 1) * length / steps), dx = q.x - p.x, dz = q.z - p.z;
+      track.push({ ...p, y, way: `link ${i},${j}`, dx, dz, dy: grade.at(n * length / steps) - y, inverse: 1 / (dx * dx + dz * dz), width: 4, dirt: true, wear: 0.7 });
+    }
+    const segments = [...own.segments, ...track], sites = [...own.sites];
+    if (here.theme !== 'dry') {
+      const roll = (n: number) => random(i, j, this.seed * 1000 + 2500 + n);
+      this.poles(track.slice(5, -5), (roll(0) < 0.5 ? -1 : 1) * 11, POLES.least, [...segments, ...next.segments], sites, (n) => roll(1 + n), next.sites);
+    }
+    return { segments, sites, hub: a };
+  }
+
+  /** A line of utility poles beside a road. It never stops at a pair: it is long, or it is not there. */
+  private poles(path: Segment[], gap: number, least: number, segments: Segment[], sites: Site[], roll: (n: number) => number, others: Site[] = []): void {
+    const runs: Site[][] = [[]];
+    // Along the road itself: in the hills it winds, and 16 m further north can be 40 m further on.
+    let travelled = POLES.step;
+    for (let n = 0; n < path.length - 1; n++) {
+      travelled += 1 / Math.sqrt(path[n].inverse);
+      if (travelled < POLES.step) continue;
+      travelled = 0;
+      // Something in the way: a little further, or a little sooner.
+      const pole = [0, 1, -1].map((shift) => {
+        const s = path[n + shift];
+        if (!s) return;
+        const heading = Math.atan2(s.dx, s.dz), at = offset(s, heading, gap, 0);
+        if (segments.some((o) => distanceSquared(at, o) < square(o.width + 4))) return;
+        const taken = (o: Site) => square(o.x - at.x) + square(o.z - at.z) < square(minor(o) ? 0 : o.radius + 8);
+        if (sites.some(taken) || others.some(taken)) return;
+        return { kind: 'power' as const, ...at, y: s.profile ? s.profile(at.z) : s.y, radius: 3, yaw: heading, seed: Math.floor(roll(n) * 1e7) };
+      }).find((p) => p);
+      if (pole) runs[runs.length - 1].push(pole);
+      else runs.push([]);
+    }
+    for (const run of runs) {
+      if (run.length < least) continue;
+      // The small things already there make room.
+      for (let k = sites.length - 1; k >= 0; k--) {
+        const o = sites[k];
+        if (minor(o) && o.kind !== 'power' && run.some((p) => square(o.x - p.x) + square(o.z - p.z) < square(Math.min(o.radius, 6) + 1))) sites.splice(k, 1);
       }
-      for (const run of runs) {
-        if (run.length < least) continue;
-        // The small things already there make room.
-        for (let k = sites.length - 1; k >= 0; k--) {
-          const o = sites[k];
-          if (minor(o) && o.kind !== 'power' && run.some((p) => square(o.x - p.x) + square(o.z - p.z) < square(Math.min(o.radius, 6) + 1))) sites.splice(k, 1);
-        }
-        run.forEach((pole, k) => {
-          const next = run[k + 1];
-          if (next) pole.next = { x: next.x, y: next.y, z: next.z, yaw: next.yaw, seed: next.seed };
-          sites.push(pole);
-        });
-      }
+      run.forEach((pole, k) => {
+        const next = run[k + 1];
+        if (next) pole.next = { x: next.x, y: next.y, z: next.z, yaw: next.yaw, seed: next.seed };
+        sites.push(pole);
+      });
     }
   }
 
@@ -600,7 +692,7 @@ export class Atlas {
     if (this.tiles.size >= 900) this.tiles.delete(this.tiles.keys().next().value!);
     // Road by road, in an order that does not depend on the tile: sums must be the same on both sides of a border.
     segments.sort((a, b) => a.way < b.way ? -1 : a.way > b.way ? 1 : 0);
-    this.last = { segments, sites };
+    this.last = { segments, sites, hub: null };
     this.tiles.set(key, this.last);
     return this.last;
   }

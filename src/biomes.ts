@@ -4,6 +4,7 @@
  */
 
 import type { FeatureRule } from './features';
+import type { Shares } from './themes';
 
 /** Family of relief, for whatever depends on the place: plants, buildings, names. */
 export type Landform = 'sand' | 'plain' | 'salt' | 'mountain' | 'rocks' | 'plateau';
@@ -54,6 +55,8 @@ export interface Biome {
   strata: number; // 0..1, how much the layers show in the rock
   visibility: number; // share of the view distance left by the haze
   plants: number; // density of what grows and lies around
+  /** What people did there: weight of each theme. */
+  themes: Shares;
   /** What the start should look out on: worth of the rock, salt, height and basalt in sight. */
   view: { rock: number; salt: number; high: number; basalt: number };
 }
@@ -80,6 +83,7 @@ const SAHARA: Biome = {
     rock: [[0.2, 0.115, 0.065], [0.4, 0.25, 0.145]], warmRock: [[0.17, 0.085, 0.05], [0.34, 0.18, 0.1]],
   },
   strata: 0.45, visibility: 0.86, plants: 0.43, view: { rock: 0.2, salt: 0, high: 2, basalt: 0 },
+  themes: { industry: 2, dry: 2.2, military: 2, ghost: 2.6, open: 2.4 },
 };
 
 const MOJAVE: Biome = {
@@ -96,6 +100,7 @@ const MOJAVE: Biome = {
     rock: [[0.15, 0.105, 0.08], [0.33, 0.245, 0.185]], warmRock: [[0.17, 0.095, 0.065], [0.36, 0.22, 0.15]],
   },
   strata: 0.2, visibility: 1, plants: 1, view: { rock: 1, salt: 0.5, high: 2, basalt: 0 },
+  themes: { industry: 2, dry: 1.4, military: 3, ghost: 2.2, open: 2.4 },
 };
 
 const OUTBACK: Biome = {
@@ -112,6 +117,7 @@ const OUTBACK: Biome = {
     rock: [[0.27, 0.085, 0.04], [0.5, 0.19, 0.09]], warmRock: [[0.25, 0.06, 0.028], [0.47, 0.145, 0.06]],
   },
   strata: 0.75, visibility: 0.96, plants: 1.3, view: { rock: 2, salt: 0, high: 1, basalt: 0 },
+  themes: { industry: 3.4, dry: 1, military: 1, ghost: 1.8, open: 3 },
 };
 
 const ATACAMA: Biome = {
@@ -128,6 +134,7 @@ const ATACAMA: Biome = {
     rock: [[0.14, 0.085, 0.065], [0.32, 0.2, 0.15]], warmRock: [[0.17, 0.075, 0.05], [0.37, 0.17, 0.11]],
   },
   strata: 0.15, visibility: 1, plants: 0.23, view: { rock: 0.5, salt: 2.5, high: 2, basalt: 1 },
+  themes: { industry: 3, dry: 2, military: 1, ghost: 1.4, open: 2.8 },
 };
 
 const NAMIB: Biome = {
@@ -143,6 +150,7 @@ const NAMIB: Biome = {
     rock: [[0.19, 0.11, 0.075], [0.38, 0.24, 0.165]], warmRock: [[0.21, 0.095, 0.055], [0.42, 0.2, 0.115]],
   },
   strata: 0.3, visibility: 0.9, plants: 0.36, view: { rock: 0, salt: 1, high: 2.5, basalt: 0 },
+  themes: { industry: 1.2, dry: 2.6, military: 1.2, ghost: 2.8, open: 2.6 },
 };
 
 const ARIZONA: Biome = {
@@ -160,6 +168,7 @@ const ARIZONA: Biome = {
     rock: [[0.36, 0.125, 0.06], [0.66, 0.36, 0.2]], warmRock: [[0.31, 0.08, 0.038], [0.6, 0.23, 0.105]],
   },
   strata: 1, visibility: 0.95, plants: 0.85, view: { rock: 3, salt: 0, high: 1, basalt: 0 },
+  themes: { industry: 1.2, dry: 1.8, military: 1.8, ghost: 2.4, open: 2.6 },
 };
 
 /** Same order as CLIMATES in atlas.ts. */
