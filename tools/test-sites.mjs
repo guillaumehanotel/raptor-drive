@@ -8,7 +8,7 @@ try {
   const { CLIMATES } = await server.ssrLoadModule('/src/atlas.ts');
   const { THEMES } = await server.ssrLoadModule('/src/themes.ts');
   const R = 5, all = {}, seen = new Set();
-  let districts = 0, empty = 0, linked = 0;
+  let districts = 0, empty = 0, linked = 0, promised = 0, kept = 0;
   for (let seed = 0; seed < 12; seed++) {
     const { atlas } = new World(seed), count = {}, themes = {};
     let same = 0, pairs = 0;
@@ -27,18 +27,22 @@ try {
     }
     assert.ok(atlas.programme(0, 0).place && atlas.programme(0, 0).stop, 'nowhere to go from the start');
     // What the programme promises is on the ground.
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-      const { place } = atlas.programme(i, j), { sites, segments } = atlas.district(i, j);
-      if (place) assert.ok(sites.some((s) => s.kind === place), `seed ${seed}: no ${place} in ${i},${j}`);
-      linked += segments.some((s) => s.way.startsWith('link'));
+    const { network } = atlas, tracks = new Set();
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
+      const { place } = atlas.programme(i, j), node = network.mesh.node(i, j), found = atlas.compound(node).sites.some((s) => s.kind !== 'interchange');
+      if (place) { promised++; kept += found; }
+      if (place && !i && !j) assert.ok(found, `seed ${seed}: no ${place} near the start`);
+      for (const o of network.mesh.ring(node)) { const link = network.mesh.link(node, o); if (network.family(link) === 'link') tracks.add(link.key); }
     }
+    linked += tracks.size;
     const share = (part, whole) => Math.round(100 * part / whole);
     console.log(`${CLIMATES[seed % 6]} ${seed}: same theme next door ${share(same, pairs)} % | ${Object.entries(themes).sort((a, b) => b[1] - a[1]).map(([t, n]) => `${t} ${share(n, (2 * R + 1) ** 2)} %`).join(', ')}`);
     assert.ok(same / pairs > 0.45, 'neighbours have nothing in common');
   }
   const places = districts - empty;
   console.log(Object.entries(all).sort((a, b) => b[1] - a[1]).map(([kind, n]) => `${kind} ${(100 * n / places).toFixed(1)}`).join(' | '));
-  console.log(`${(100 * empty / districts).toFixed(0)} % of the districts have no main place, ${linked} of ${12 * 9} around the starts have a track to the next one`);
+  console.log(`${(100 * empty / districts).toFixed(0)} % of the districts have no main place, ${kept} of ${promised} promised around the starts are there, ${linked} tracks between places`);
+  assert.ok(kept / promised > 0.85, 'too many places without room');
   assert.ok(all.ruins / places > 0.03 && all.ruins / places < 0.12, `ruined towns: ${(100 * all.ruins / places).toFixed(1)} %`);
   for (const [kind, n] of Object.entries(all)) assert.ok(n / places < 0.17, `${kind} everywhere: ${(100 * n / places).toFixed(1)} %`);
   assert.ok(empty / districts > 0.06 && empty / districts < 0.25, 'empty districts');

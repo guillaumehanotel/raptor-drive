@@ -5,15 +5,21 @@ import { smoothstep } from './noise';
  * « Along » runs straight from one junction to the next, « across » is the sideways distance.
  */
 
-/** Uniform cubic B-spline: smooth down to the curvature, never steeper than its control points. Flat at both ends. */
+/**
+ * Uniform cubic B-spline: smooth down to the curvature, never steeper than its control points. Flat at both ends, or
+ * `open`: straight on from the first two points and from the last two.
+ */
 export class Curve {
   private readonly last: number;
-  constructor(readonly points: number[], readonly gap: number) {
+  constructor(readonly points: number[], readonly gap: number, private readonly open = false) {
     this.last = points.length - 1;
   }
 
   private point(k: number): number {
-    return this.points[k < 0 ? 0 : k > this.last ? this.last : k];
+    const { points, last } = this;
+    if (this.open && k < 0) return 2 * points[0] - points[1];
+    if (this.open && k > last) return 2 * points[last] - points[last - 1];
+    return points[k < 0 ? 0 : k > last ? last : k];
   }
 
   at(s: number): number {
@@ -23,7 +29,9 @@ export class Curve {
   }
 
   slope(s: number): number {
-    return (this.at(s + 4) - this.at(s - 4)) / 8;
+    if (!this.open) return (this.at(s + 4) - this.at(s - 4)) / 8;
+    const from = Math.max(0, s - 4), to = Math.min(this.last * this.gap, s + 4);
+    return (this.at(to) - this.at(from)) / (to - from);
   }
 }
 
@@ -40,12 +48,15 @@ export interface Ground {
   (along: number, across: number): number;
 }
 
+/** Limits of each row, for a road which has its own piece of land. */
+export interface Room { low: ArrayLike<number>; high: ArrayLike<number> }
+
 /**
  * Best way through the ground, by dynamic programming over rows of possible places: the state is the place and the
  * one before it, so that turns have a price. Ends and holds are kept exactly.
  */
 export function findWay(
-  ground: Ground, length: number, rows: number, low: number, high: number, holds: Hold[], taste: Taste, heights: Map<number, number>,
+  ground: Ground, length: number, rows: number, low: number, high: number, holds: Hold[], taste: Taste, heights: Map<number, number>, room?: Room,
 ): Curve {
   const gap = length / rows, lane = (high - low) / (LANES - 1);
   const fixed = new Array<number | undefined>(rows + 1), tied = new Uint8Array(rows + 1); // tied: same place as the row before
@@ -53,7 +64,7 @@ export function findWay(
     if (h.value !== undefined) fixed[k] = h.value;
     else if (k > h.from) tied[k] = 1;
   }
-  const place = (k: number, n: number) => fixed[k] ?? low + n * lane;
+  const place = (k: number, n: number) => fixed[k] ?? (room ? room.low[k] + n * (room.high[k] - room.low[k]) / (LANES - 1) : low + n * lane);
   const height = (k: number, n: number) => {
     const key = fixed[k] === undefined ? k * LANES + n : -1 - k;
     let h = heights.get(key);
@@ -99,11 +110,11 @@ export function findWay(
     a = before;
   }
   points[0] = place(0, b);
-  return new Curve(points, gap);
+  return new Curve(points, gap, !!room);
 }
 
 /** Move the free points a little to whatever gully or pass the rows have missed. */
-export function settle(way: Curve, ground: Ground, holds: Hold[], taste: Taste, reach: number): void {
+export function settle(way: Curve, ground: Ground, holds: Hold[], taste: Taste, reach: number, room?: Room): void {
   const { points, gap } = way, held = new Uint8Array(points.length);
   for (const h of holds) held.fill(1, h.from, h.to + 1);
   const h = points.map((across, k) => ground(k * gap, across));
@@ -119,7 +130,7 @@ export function settle(way: Curve, ground: Ground, holds: Hold[], taste: Taste, 
     if (held[k]) continue;
     let best = price(k, points[k], h[k]), here = points[k], height = h[k];
     for (const shift of [-reach, reach, -reach / 2, reach / 2]) {
-      const across = points[k] + shift, y = ground(k * gap, across), p = price(k, across, y);
+      const wanted = points[k] + shift, across = room ? Math.max(room.low[k], Math.min(room.high[k], wanted)) : wanted, y = ground(k * gap, across), p = price(k, across, y);
       if (p < best - 0.5) { best = p; here = across; height = y; }
     }
     points[k] = here;

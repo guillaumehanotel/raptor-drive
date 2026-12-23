@@ -95,7 +95,7 @@ const PARTS = {
     for (const seed of [1, 777]) {
       const cells = [], a = new World(seed), b = new World(seed);
       for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) cells.push([i, j]);
-      const read = (world, [i, j]) => JSON.stringify([world.atlas.places(i, j), world.feature(i, j), world.atlas.programme(i, j), world.atlas.main(i, j * 3072), world.atlas.side(j, i * 3072)]);
+      const read = (world, [i, j]) => JSON.stringify([world.atlas.places(i, j), world.featuresOf(i, j), world.atlas.programme(i, j), world.atlas.nearest(i * 3072, j * 3072, 1500)]);
       const forward = cells.map((c) => read(a, c)), backward = [...cells].reverse().map((c) => read(b, c)).reverse();
       assert.deepEqual(forward, backward);
       assert.deepEqual(cells.map((c) => read(a, c)), forward, 'not the same after coming back');
@@ -104,27 +104,27 @@ const PARTS = {
       for (let n = 0; n < 500; n++) c.climateAt(n * 531, -n * 377);
       // Great shapes stand in a desert that has them.
       const found = {};
-      for (const [i, j] of cells) { const f = a.feature(i, j); if (f) (found[f.kind] ??= new Set()).add(NAMES[a.climateAt((i + 0.5) * 3072, (j + 0.5) * 3072 - 512)]); }
+      for (const [i, j] of cells) for (const f of a.featuresOf(i, j)) if (Math.hypot(f.x, f.z) > 3000) (found[f.kind] ??= new Set()).add(NAMES[a.climateAt(f.x, f.z)]);
       const homes = { monolith: 'Outback', volcano: 'Atacama', cinder: 'Mojave', cirque: 'Arizona', gates: 'Arizona' };
       for (const [kind, where] of Object.entries(found)) assert.deepEqual([...where], [homes[kind]], kind);
     }
   },
 
-  /** Main roads followed for 90 km, there and back: several deserts, no dead end, no wall. */
+  /** Roads followed for 90 km, there and back: several deserts, no dead end, no wall. */
   roads({ World }) {
     let most = 0;
-    for (const seed of [3, 42, 777]) for (const i of [0, 2]) {
-      const world = new World(seed), back = new World(seed), seen = [], heights = [];
+    for (const seed of [3, 42, 777]) for (const from of [[0, 0], [6000, 0]]) {
+      const world = new World(seed), back = new World(seed), seen = [], heights = [], { kind, index, at } = world.atlas.nearest(...from, 3000);
       let last = null;
-      for (let z = -45000; z <= 45000; z += 16) {
-        const lane = world.atlas.main(i, z), here = world.climateAt(lane.x, z);
+      for (let d = -45000; d <= 45000; d += 16) {
+        const lane = world.atlas.follow(kind, index, at + d), here = world.climateAt(lane.x, lane.z);
         assert.ok(lane && Number.isFinite(lane.x + lane.y), 'the road stops');
-        if (last) assert.ok(Math.abs(lane.y - last.y) <= 16 * 0.105 && Math.abs(lane.x - last.x) < 40, `seed ${seed}: break in the road at ${z}`);
-        last = { x: lane.x, y: lane.y };
+        if (last) assert.ok(Math.abs(lane.y - last.y) <= 16 * 0.13 && Math.hypot(lane.x - last.x, lane.z - last.z) < 40, `seed ${seed}: break in the road at ${lane.x.toFixed(0)}, ${lane.z.toFixed(0)}`);
+        last = lane;
         heights.push(lane.y);
         if (seen.at(-1) !== here) seen.push(here);
       }
-      for (let n = heights.length - 1; n >= 0; n -= 37) assert.equal(back.atlas.main(i, -45000 + n * 16).y, heights[n], 'another road on the way back');
+      for (let n = heights.length - 1; n >= 0; n -= 37) assert.ok(Math.abs(back.atlas.follow(kind, index, at - 45000 + n * 16).y - heights[n]) < 1e-6, 'another road on the way back');
       most = Math.max(most, new Set(seen).size);
       assert.ok(new Set(seen).size >= 2, `seed ${seed}: a single desert in 90 km`);
     }

@@ -91,12 +91,16 @@ export class Geography {
     if (known) return known;
     const out = new Float64Array((BLOCK + 1) ** 2 * COUNT);
     const distances = new Float64Array(9), near: Region[] = [];
+    let nearX = NaN, nearZ = NaN;
     for (let v = 0; v <= BLOCK; v++) for (let u = 0; u <= BLOCK; u++) {
       const [x, z] = this.bend((bx * BLOCK + u) * KNOT, (bz * BLOCK + v) * KNOT);
       const [cx, cz] = [Math.floor(x / CELL), Math.floor(z / CELL)];
+      if (cx !== nearX || cz !== nearZ) {
+        for (let n = 0; n < 9; n++) near[n] = this.cell(cx + (n % 3) - 1, cz + Math.floor(n / 3) - 1);
+        [nearX, nearZ] = [cx, cz];
+      }
       let nearest = Infinity;
       for (let n = 0; n < 9; n++) {
-        near[n] = this.cell(cx + (n % 3) - 1, cz + Math.floor(n / 3) - 1);
         distances[n] = Math.hypot(near[n].x - x, near[n].z - z);
         nearest = Math.min(nearest, distances[n]);
       }

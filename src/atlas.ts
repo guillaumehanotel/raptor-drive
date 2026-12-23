@@ -39,6 +39,7 @@ export interface Segment extends Point {
   profile?: (x: number, z: number) => number;
   lost?: ((x: number, z: number) => number) | null; // share of the paving gone under the sand
   rank?: number; // whose paint wins where two roads meet, when it is not the usual order
+  taper?: number; // m added to the width from one end to the other
   dx: number; dz: number; dy: number; inverse: number; width: number; dirt: boolean; wear: number;
 }
 export interface District { segments: Segment[]; sites: Site[]; hub: Site | null }
@@ -156,6 +157,12 @@ export abstract class Atlas {
     }
   }
 
+  /** Works ahead around a place for `most` ms, so that no single frame has to. */
+  prepare(_x: number, _z: number, _most: number): void {}
+
+  /** How far around a tile the districts may send something into it. */
+  protected readonly margin: number = SPACING;
+
   private tile(cx: number, cz: number): District {
     if (cx === this.lastX && cz === this.lastZ) return this.last;
     this.lastX = cx; this.lastZ = cz;
@@ -164,8 +171,8 @@ export abstract class Atlas {
     if (known) return this.last = known;
     const x = (cx + 0.5) * TILE, z = (cz + 0.5) * TILE;
     const segments: Segment[] = [], sites: Site[] = [];
-    const col = Math.floor(x / SPACING), row = Math.floor((z + 512) / SPACING);
-    for (let j = row - 1; j <= row + 1; j++) for (let i = col - 1; i <= col + 1; i++) {
+    const { margin } = this, cell = (v: number) => Math.floor(v / SPACING);
+    for (let j = cell(z + 512 - margin); j <= cell(z + 512 + margin); j++) for (let i = cell(x - margin); i <= cell(x + margin); i++) {
       const district = this.district(i, j);
       for (const s of district.segments) {
         if (Math.abs(s.x - x) <= TILE / 2 + BANK.reach + Math.abs(s.dx) && Math.abs(s.z - z) <= TILE / 2 + BANK.reach + Math.abs(s.dz)) segments.push(s);
@@ -198,18 +205,18 @@ export abstract class Atlas {
     const { segments, sites } = this.tile(Math.floor(x / TILE), Math.floor(z / TILE));
     const limit = square(BANK.reach);
     const natural = p.height;
-    let best = limit, priority = 0, axis = 0, lane: Segment | undefined;
+    let best = limit, priority = 0, axis = 0, lane: Segment | undefined, laneWidth = 0;
     // The paint follows a single road, but the ground answers to all of them: exact on each carriageway, blended between.
     let total = 0, level = 0, cover = 0, own = 0;
     for (let k = 0; k < segments.length;) {
       const { way } = segments[k];
-      let near = limit, closest: Segment | undefined, painted = false, pull = 0, heights = 0;
+      let near = limit, closest: Segment | undefined, along = 0, painted = false, pull = 0, heights = 0;
       for (; k < segments.length && segments[k].way === way; k++) {
         const s = segments[k];
         const u = x - s.x, v = z - s.z;
         const t = Math.min(1, Math.max(0, (u * s.dx + v * s.dz) * s.inverse));
         const d = square(u - t * s.dx) + square(v - t * s.dz);
-        if (d < near) { near = d; closest = s; }
+        if (d < near) { near = d; closest = s; along = t; }
         // Inside a bend, two parts of the same road are equally close: they share the slope between them.
         if (d < limit && !s.profile) {
           const share = square(square(1 / (d + 9)) * (1 - d / limit));
@@ -220,12 +227,12 @@ export abstract class Atlas {
         const rank = d <= square(s.width + 2) && !s.dirt ? s.rank ?? (s.profile ? 2 : 1) : 0;
         if (rank > priority || (rank === priority && d < best)) {
           priority = rank;
-          best = d; lane = s; painted = true;
+          best = d; lane = s; laneWidth = s.taper ? s.width + t * s.taper : s.width; painted = true;
           axis = (u * s.dz - v * s.dx) * Math.sqrt(s.inverse);
         }
       }
       if (!closest) continue;
-      const d = Math.sqrt(near), w = closest.width;
+      const d = Math.sqrt(near), w = closest.taper ? closest.width + along * closest.taper : closest.width;
       const grade = closest.profile ? closest.profile(x, z) : heights / pull;
       const bank = Math.min(BANK.most, Math.max(BANK.least, Math.abs(p.height - grade) * 1.9));
       const mix = smoothstep(w + 5 + bank, w + 5, d);
@@ -238,7 +245,7 @@ export abstract class Atlas {
     }
     if (total > 0) p.height = lerp(p.height, level / total, cover);
     if (lane) {
-      const d = Math.sqrt(best), w = lane.width;
+      const d = Math.sqrt(best), w = laneWidth;
       if (own > 0) {
         const a = perlin(x / 8, z / 8, this.seed + 44);
         const patch = smoothstep(0.12, 0.46, perlin(x / 32, z / 39, this.seed + 49) + 0.13 * a);
@@ -296,7 +303,7 @@ export abstract class Atlas {
       }
       // Feather the apron into the shoulders without flattening the driving surface.
       // A structure rules the road inside its own radius, the road rules everywhere else.
-      const own = lane && (lane.profile || !lane.dirt) ? smoothstep(lane.width + 6, lane.width + 3, Math.sqrt(best)) : 0;
+      const own = lane && (lane.profile || !lane.dirt) ? smoothstep(laneWidth + 6, laneWidth + 3, Math.sqrt(best)) : 0;
       const keep = kind === 'airfield' ? 0
         : cross || kind === 'tunnel' ? own * smoothstep(site.radius - 14, site.radius, d) : own;
       p.height = lerp(p.height, h, flat * (1 - keep));

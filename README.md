@@ -68,7 +68,7 @@ Sous 10 km/h, un contact repousse le zombie. Au-delà, le membre touché, le pro
 
 ## Désert
 
-Monde infini généré par morceaux de 128 m, à partir d'une graine (`?seed=42&gen=2` dans l'adresse). Recharger garde le même
+Monde infini généré par morceaux de 128 m, à partir d'une graine (`?seed=42&gen=3` dans l'adresse). Recharger garde le même
 monde, `N` en tire un nouveau sans recharger la page : une tempête de sable cache la vue (`src/sandstorm.ts`), le terrain et
 l'heure changent derrière, et le pick-up ressort à la même vitesse dans un autre désert.
 
@@ -77,8 +77,9 @@ chargement, et un demi-tour ramène aux mêmes dunes. `src/biome-map.ts` pose un
 différents par bloc de 3 × 2, et donne pour chaque point la part de chacun. Ces parts mélangent les couleurs, les plantes et
 la brume sur les frontières.
 
-Un lien sans `gen=2` est un ancien lien : il garde l'ancien monde, avec un seul désert (reste de la division de la graine
-par 6). `node tools/test-links.mjs` vérifie qu'il ne change pas.
+`gen` est la version du générateur : un ancien lien garde son ancien monde. Sans `gen`, un seul désert (reste de la division
+de la graine par 6) ; `gen=2`, les six déserts mais des routes en quadrillage ; `gen=3`, le réseau de routes actuel.
+`node tools/test-links.mjs` vérifie que les anciens mondes ne changent pas.
 
 ![Un monde de 50 km de côté, avec ses routes](docs/multi-biomes-carte.png)
 
@@ -119,7 +120,7 @@ de large, davantage aux croisements. `test-deserts.mjs` vérifie qu'on y entre d
 part de marche.
 
 **Grandes formes** (`src/features.ts`) : monolithe (Outback), volcan (Atacama), cratère (Mojave), cirque à une seule porte et
-« portes » (Arizona). Au plus une par district de routes, au milieu, à l'écart de la chaussée ; le départ en montre une
+« portes » (Arizona). Au plus une par triangle de carrefours, au milieu, à l'écart de la chaussée ; le départ en montre une
 quand sa région le permet.
 
 Autres techniques : bruit fractal et déformation de domaine (`src/noise.ts`), bruit de Worley pour fendre les mesas et
@@ -153,21 +154,33 @@ portion droite de nationale, plate sur 128 m puis ondulée. Les plaques de sable
 Le bitume conserve un profil régulier, avec quelques creux de quelques centimètres. Les pistes en terre
 gardent des ornières plus marquées.
 
-- `src/routes.ts` cherche le passage : entre deux carrefours, la route choisit le trajet le plus doux sur une grille de
-  21 rangées et 13 positions (`findWay`), puis son profil est réglé pour ne jamais dépasser 8 % de pente (`gradeWay`).
-  Moins de 15 % de la nationale passe à plus de 12 m du sol naturel, contre un tiers quand elle allait tout droit.
-- **Familles de nationales** (`FAMILIES` dans `src/atlas.ts`), tirées selon le relief : double chaussée, route simple,
-  ensablée, abandonnée (des tronçons ont disparu) et piste de rallye. L'ouvrage suit aussi le relief : tunnel sous une
-  crête, viaduc au-dessus d'un creux. Une transversale sur quatre n'existe pas. La voie ferrée traverse les montagnes
-  en tunnel, l'oléoduc épouse les pentes.
-- `src/atlas.ts` relie les carrefours, calcule les pentes et place les sites. Des pistes desservent les
-  installations à l’écart. Certaines mènent à des boucles de terre ou de bitume de plusieurs kilomètres.
+- **Le réseau** (`src/network.ts`) décide qui est relié à qui. Un carrefour est posé au hasard dans chaque case de 3 km, puis
+  relié à ses voisins naturels (triangulation de Delaunay, réduite au graphe de Gabriel). Une liaison disparaît quand
+  d'autres, moins coûteuses, mènent au même endroit : le réseau reste donc connecté. Pas de cul-de-sac, et une route de plus
+  là où deux routes seules feraient une épingle. Aux carrefours, les routes les mieux alignées continuent sans cassure, les
+  autres arrivent en T ou en Y.
+- **Les grands axes** relient des pôles espacés d'environ 18 km par le chemin le plus facile, qui évite les virages. **Voies
+  ferrées et oléoducs** suivent les lignes de niveau d'un champ lent : ils ne s'arrêtent jamais et ne se croisent pas.
+- **Les tracés** (`src/network-atlas.ts`) : `src/routes.ts` cherche le trajet le plus doux entre deux carrefours (`findWay`),
+  à l'intérieur du losange propre à chaque liaison, si bien que deux routes ne se croisent qu'aux carrefours. Le profil ne
+  dépasse jamais 8 % de pente (`gradeWay`). Environ 12 % des routes goudronnées passent à plus de 12 m du sol naturel.
+- **Pas de couture** : chaque route, carrefour, ligne ou triangle est construit entier à partir de sa seule clé, puis gardé en
+  cache. Les morceaux de terrain ne font que le lire. `prepare` avance ce travail par tranches de 1 ms à chaque image.
+- **Familles de routes** (`FAMILIES` dans `src/network.ts`), tirées selon le relief : double chaussée, route simple, ensablée,
+  abandonnée (des tronçons ont disparu), piste de rallye, piste de terre. L'ouvrage suit aussi le relief : tunnel sous une
+  crête, viaduc au-dessus d'un creux, dans l'axe de la route. La voie ferrée traverse les montagnes en tunnel, l'oléoduc
+  épouse les pentes.
+- `src/atlas.ts` contient ce que tous les mondes partagent : l'aplanissement du sol sous les routes, les lignes électriques.
+  `src/grid-atlas.ts` est l'ancien quadrillage, gardé pour les anciens liens. Des pistes desservent les installations à
+  l'écart. Certaines mènent à des boucles de terre ou de bitume de plusieurs kilomètres.
+- `node tools/test-network.mjs` vérifie tout cela sur six graines, et mesure ce qui reste d'un quadrillage : environ 38 % des
+  routes dans la même direction à angle droit près, contre 78 % avant (un tirage au hasard donnerait autour de 33 %).
 - **Thèmes** (`src/themes.ts`) : les districts voisins vont par groupes d'environ 8 km qui racontent la même chose,
   industriel, asséché, militaire, village fantôme ou presque vide. Le thème décide de la halte au bord de la route, du
   lieu principal et de l'ouvrage (`programmeOf`, le seul endroit où un site est choisi). Chaque désert a ses proportions
   (`themes` dans `src/biomes.ts`), et le relief pèse aussi : un lac de sel attire les bateaux échoués.
-- **Pistes entre lieux** (`link` dans `src/atlas.ts`) : quand deux districts qui se suivent ont le même thème et leurs
-  lieux du même côté, une piste les relie, le plus souvent avec une ligne électrique. Environ un district sur sept.
+- **Pistes entre lieux** (famille `link`) : une liaison retirée du réseau dont les deux bouts ont le même thème revient
+  parfois en piste, le plus souvent avec une ligne électrique.
 - `node tools/test-sites.mjs` mesure la fréquence de chaque lieu et la ressemblance entre voisins.
 - `src/sites.ts` assemble les ouvrages et leur géométrie de collision. Les petits détails disparaissent
   au loin. Les nappes d’eau des oasis recouvrent un fond boueux peu profond.
@@ -195,7 +208,7 @@ gardent des ornières plus marquées.
 - **Ville en ruine** : environ un lieu principal sur treize, dans les groupes « village fantôme ».
   Jusqu’à seize immeubles de 32 à 78 m autour de deux rues en croix, dont un peu plus de la moitié
   penchent de 2 à 9°, avec des dalles tombées au pied (`ruin` dans `src/sites.ts`).
-- **Lignes électriques** : le long de la nationale, un poteau tous les 50 m environ, jamais moins de six d’affilée
+- **Lignes électriques** : le long des routes, un poteau tous les 50 m environ, jamais moins de six d’affilée
   (`POLES` et `poles` dans `src/atlas.ts`). Chaque poteau connaît le suivant et tend les câbles jusqu’à lui.
 - `node tools/test-maps.mjs` vérifie les raccords du relief, le profil des routes
   et les collisions des structures. `node tools/test-roads.mjs` mesure l'écart entre les routes et le sol naturel, et leur

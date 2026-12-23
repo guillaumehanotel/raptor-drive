@@ -2,7 +2,7 @@
 //
 //   node tools/map-biomes.mjs [seed…] [--span 120] [--spacings 12,18,24] [--roads] [--relief] [--out bench-results/biomes.png]
 //
-// One row per seed, one column per spacing (km). The cross is the start. --roads: main and side roads, only for the real spacing.
+// One row per seed, one column per spacing (km). The cross is the start. --roads: only for the real spacing.
 // --relief: the ground as it is, in its own colors, instead of one flat color per desert.
 import { fork } from 'node:child_process';
 import sharp from 'sharp';
@@ -30,7 +30,7 @@ async function ground(seed) {
 }
 
 async function drawGround({ seed, span, pixels }, { World }, { groundColor }) {
-  const world = new World(seed, 2), step = span / pixels, across = Math.ceil(pixels / BLOCK);
+  const world = new World(seed), step = span / pixels, across = Math.ceil(pixels / BLOCK);
   const draw = (n) => {
     const i0 = (n % across) * BLOCK, j0 = Math.floor(n / across) * BLOCK, wide = Math.min(BLOCK, pixels - i0), high = Math.min(BLOCK, pixels - j0), part = Buffer.alloc(wide * high * 3), places = [];
     for (let v = 0; v <= high; v++) for (let u = 0; u <= wide; u++) places.push(world.place((i0 + u - pixels / 2) * step, (j0 + v - pixels / 2) * step));
@@ -57,7 +57,7 @@ else try {
   const layers = [], step = span / pixels, width = Math.max(spacings.length * (pixels + GAP) + GAP, 760), height = seeds.length * (pixels + TITLE + GAP) + GAP + TITLE;
   let drawn = relief ? '' : CLIMATES.map((name, n) => `<rect x="${GAP + n * 120}" y="10" width="18" height="18" fill="rgb(${COLORS[n]})"/><text x="${GAP + 24 + n * 120}" y="25">${name}</text>`).join('');
   for (const [row, seed] of seeds.entries()) {
-    const world = roads ? new World(seed, 2) : null;
+    const world = roads ? new World(seed) : null;
     for (const [column, spacing] of spacings.entries()) {
       const map = new MixedMap(seed * 1000 + 700, spacing * 1000), image = Buffer.alloc(pixels * pixels * 3), left = GAP + column * (pixels + GAP), top = TITLE + GAP + TITLE + row * (pixels + TITLE + GAP) - 6;
       if (relief) (await ground(seed)).copy(image);
@@ -69,17 +69,13 @@ else try {
       layers.push({ input: image, raw: { width: pixels, height: pixels, channels: 3 }, left, top });
       drawn += `<text x="${left}" y="${top - 8}">${seed} / ${spacing} km</text><path d="M${left + pixels / 2 - 8} ${top + pixels / 2}h16m-8 -8v16" stroke="#fff" stroke-width="2"/>`;
       if (!world) continue;
-      const at = (x, z) => `${(left + pixels / 2 + x / step).toFixed(1)},${(top + pixels / 2 + z / step).toFixed(1)}`, half = span / 2, most = Math.floor(half / SPACING), lines = [];
-      for (let i = -most; i <= most; i++) {
-        const main = [], side = [];
-        for (let d = -half; d < half; d += 512) {
-          main.push(at(world.atlas.main(i, d).x, d));
-          const lane = world.atlas.side(i, d);
-          if (lane) side.push(at(d, lane.z)); else if (side.length) lines.push(side.splice(0));
-        }
-        lines.push(main, side);
+      const at = (x, z) => `${(left + pixels / 2 + x / step).toFixed(1)},${(top + pixels / 2 + z / step).toFixed(1)}`, half = span / 2, most = Math.ceil(half / SPACING), lines = [], { atlas } = world, { network } = atlas, seen = new Set();
+      for (let i = -most; i <= most; i++) for (let j = -most; j <= most; j++) for (const link of network.roads(network.mesh.node(i, j))) {
+        if (seen.has(link.key) || !seen.add(link.key)) continue;
+        const path = atlas.path(link), count = Math.ceil(link.length / 120), points = Array.from({ length: count + 1 }, (_, k) => atlas.on(path, link.length * k / count)).filter((p) => Math.abs(p.x) <= half && Math.abs(p.z) <= half);
+        lines.push({ points: points.map((p) => at(p.x, p.z)), wide: path.width > 10 ? 2 : path.dirt ? 0.6 : 1 });
       }
-      drawn += lines.filter((l) => l.length > 1).map((l) => `<polyline points="${l.join(' ')}" fill="none" stroke="#111" stroke-width="${relief ? 0.7 : 1}" stroke-opacity="${relief ? 0.55 : 1}"/>`).join('');
+      drawn += lines.filter((l) => l.points.length > 1).map((l) => `<polyline points="${l.points.join(' ')}" fill="none" stroke="#111" stroke-width="${(relief ? 0.7 : 1) * l.wide}" stroke-opacity="${relief ? 0.55 : 1}"/>`).join('');
     }
   }
   const overlay = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" font-family="sans-serif" font-size="16" font-weight="700" fill="#f2efe6">${drawn}</svg>`;

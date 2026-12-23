@@ -13,7 +13,7 @@ import { launchOnCard } from './gpu.mjs';
 const args = process.argv.slice(2);
 const flag = (name, fallback) => { const i = args.indexOf('--' + name); return i < 0 ? fallback : args.splice(i, 2)[1]; };
 const hours = flag('hours', '12').split(','), first = Number(flag('first', 0)), only = flag('only', '0,1,2,3,4,5').split(',').map(Number);
-const spots = flag('spots', ''), gen = Number(flag('gen', spots ? '2' : '1'));
+const spots = flag('spots', ''), gen = Number(flag('gen', spots ? '3' : '1'));
 const jobs = spots ? spots.trim().split(/\s+/).map((spot) => { const [seed, at] = spot.split(':'); return { seed: Number(seed), at: at.split(',').map(Number) }; })
   : only.map((climate) => ({ seed: first - (first % 6) + climate, at: [] }));
 const dir = args[0] ?? 'bench-results/deserts';

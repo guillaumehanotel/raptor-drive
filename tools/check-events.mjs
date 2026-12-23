@@ -1,6 +1,6 @@
 // Forces events one by one in the real game and shows them: node tools/check-events.mjs [folder] type… | all | scale:micro | family:birds
 // [--zoom 3] looks from the truck at what flies, that many times closer.
-// Three pictures each: from the truck, close, later. [--hour 15] forces the hour, [--seed 5] the desert, [--ages 2,5,12] the moments, [--near 20] the distance.
+// Three pictures each: from the truck, close, later. [--hour 15] forces the hour, [--seed 5] the desert, [--gen 3] the version of the worlds, [--ages 2,5,12] the moments, [--near 20] the distance.
 import { mkdir } from 'node:fs/promises';
 import sharp from 'sharp';
 import { preview } from 'vite';
@@ -8,7 +8,7 @@ import { launchOnCard } from './gpu.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name, fallback) => { const i = args.indexOf('--' + name); return i < 0 ? fallback : args.splice(i, 2)[1]; };
-const hour = flag('hour', ''), ages = flag('ages', '2,5,11').split(',').map(Number), near = Number(flag('near', '0')), only = flag('seed', ''), zombies = flag('zombies', 'on'), high = Number(flag('high', '0')), back = Number(flag('back', '0')), zoom = Number(flag('zoom', '0')), beside = Number(flag('beside', '0')), sand = Number(flag('sand', '0')), rain = Number(flag('rain', '0')), start = flag('start', '').split(',').filter(Boolean); // --start go: as if the truck had just set it off
+const hour = flag('hour', ''), ages = flag('ages', '2,5,11').split(',').map(Number), near = Number(flag('near', '0')), only = flag('seed', ''), gen = flag('gen', '1'), zombies = flag('zombies', 'on'), high = Number(flag('high', '0')), back = Number(flag('back', '0')), zoom = Number(flag('zoom', '0')), beside = Number(flag('beside', '0')), sand = Number(flag('sand', '0')), rain = Number(flag('rain', '0')), start = flag('start', '').split(',').filter(Boolean); // --start go: as if the truck had just set it off
 const dir = args.shift() ?? 'bench-results/events';
 await mkdir(dir, { recursive: true });
 const server = await preview({ logLevel: 'error', preview: { host: '127.0.0.1', port: 0 } });
@@ -20,7 +20,7 @@ try {
   page.on('pageerror', (e) => errors.add('ERR ' + e.message));
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GL Driver|GPU stall|AudioContext|radio|Radio|deprecated|net::|preload/i.test(m.text())) errors.add(m.type() + ' ' + m.text().slice(0, 500)); });
   await page.addInitScript((z) => { localStorage.setItem('raptor-drive:zombies', z); localStorage.setItem('raptor-drive:events', 'on'); }, zombies);
-  await page.goto(`${server.resolvedUrls.local[0]}?seed=${only || 1}&hour=${hour || 11}`);
+  await page.goto(`${server.resolvedUrls.local[0]}?seed=${only || 1}&gen=${gen}&hour=${hour || 11}`);
   await page.waitForFunction(() => window.__game && !document.body.classList.contains('rehearsal'), null, { timeout: 90000 });
   const kinds = await page.evaluate(() => {
     const g = window.__game;

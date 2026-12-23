@@ -61,6 +61,30 @@ export function featureOf(
   return { kind: rule.kind, x, z, radius, height: between(height, roll(6)), yaw: roll(7) * Math.PI * 2, seed: Math.floor(roll(8) * 1e6) };
 }
 
+/** The great shape in the middle of a triangle of roads, at least `away` m from each of them, if it has one. */
+export function featureIn(
+  place: { x: number; z: number; radius: number; corners: { x: number; z: number }[] }, away: number, rules: FeatureRule[], formAt: (x: number, z: number) => Landform, roll: (n: number) => number, start: boolean,
+): Feature | null {
+  if (!rules.length) return null;
+  const rule = rules[Math.floor(roll(1) * rules.length)], { radius: [least, most], height } = SIZES[rule.kind], room = place.radius - away;
+  if ((!start && roll(2) > rule.chance) || room < least) return null;
+  const radius = least + (Math.min(most, room) - least) * roll(3), free = (x: number, z: number) => place.corners.every((a, k) => {
+    const b = place.corners[(k + 1) % 3], dx = b.x - a.x, dz = b.z - a.z;
+    return Math.abs((x - a.x) * dz - (z - a.z) * dx) / Math.hypot(dx, dz) >= radius + away - 1e-6;
+  });
+  let { x, z } = place;
+  // The desert introduces itself: the one of the start stands as close to the road as the two others allow.
+  if (start) for (const share of [1, 0.8, 0.6, 0.4, 0.2]) {
+    const nearX = place.x + share * (Math.min(place.x, radius + 190) - place.x), nearZ = place.z + share * (Math.min(place.z, 1090 - radius) - place.z);
+    if (!free(nearX, nearZ)) continue;
+    [x, z] = [nearX, nearZ];
+    break;
+  }
+  const suits = (form: Landform) => (start ? form !== 'mountain' && form !== 'plateau' : rule.forms.includes(form));
+  for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) if (!suits(formAt(x + dx * radius, z + dz * radius))) return null;
+  return { kind: rule.kind, x, z, radius, height: height[0] + (height[1] - height[0]) * roll(6), yaw: roll(7) * Math.PI * 2, seed: Math.floor(roll(8) * 1e6) };
+}
+
 const superellipse = (u: number, v: number) => (Math.abs(u) ** 2.6 + Math.abs(v) ** 2.6) ** (1 / 2.6);
 
 export function shapeOf(f: Feature, x: number, z: number): Shape | null {

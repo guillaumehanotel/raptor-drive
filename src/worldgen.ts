@@ -1,9 +1,11 @@
 import { type Atlas, type Site, SPACING } from './atlas';
 import { type BiomeMap, biomeMapOf, COUNT, type Generation, LATEST, strongest, type Weights } from './biome-map';
 import { type Biome, BIOMES } from './biomes';
-import { CLIFF, type Feature, featureOf, shapeOf } from './features';
+import { CLIFF, type Feature, featureIn, featureOf, shapeOf } from './features';
 import { Geography, type Region } from './geography';
 import { GridAtlas } from './grid-atlas';
+import { Network, type Triangle, triangleOf } from './network';
+import { NetworkAtlas } from './network-atlas';
 import { type Landmark, landmarkDistance, landmarkInCell, type LandmarkMesh, LANDMARK_RADIUS, landmarkSand, meshLandmark } from './landmarks';
 import { hoursFromNoon, sunDirection } from './sun';
 import { fbm, lerp, perlin, random, smoothstep, spline, worleyBorder } from './noise';
@@ -96,10 +98,12 @@ export class World {
   private startHeight = 0;
   private readonly landmarks = new Map<string, Landmark | null>();
 
-  private readonly features = new Map<string, Feature | null>();
+  private readonly features = new Map<string, Feature[]>();
+  private readonly shapes = new Map<string, Feature | null>();
+  private readonly network: Network | null = null;
   private featureI = NaN;
   private featureJ = NaN;
-  private featureHere: Feature | null = null;
+  private featuresHere: Feature[] = [];
   private settled = false; // the start is chosen, features have their place
 
   readonly atlas: Atlas;
@@ -110,9 +114,17 @@ export class World {
     this.biomes = biomeMapOf(seed, gen);
     this.geography = new Geography(seed * 1000 + 400, this.biomes);
     this.findStart();
+    const height = (x: number, z: number, shapes = true) => (!x && !z ? this.startHeight : this.raw(x + this.offsetX, z + this.offsetZ, shapes).height);
+    const formAt = (x: number, z: number) => this.region(x, z).kind.form, themesAt = (x: number, z: number) => this.biomeAt(x, z).themes;
+    if (gen > 2) {
+      const network = new Network(seed, (x, z) => height(x, z, false), formAt, (a, b) => {
+        const { theme } = this.atlas.programme(a.i, a.j);
+        return theme !== 'open' && theme === this.atlas.programme(b.i, b.j).theme;
+      });
+      this.network = network;
+      this.atlas = new NetworkAtlas(seed, height, network, (t) => this.shapeIn(t), formAt, themesAt);
+    } else this.atlas = new GridAtlas(seed, height, (i, j) => this.feature(i, j), formAt, themesAt);
     this.settled = true;
-    this.atlas = new GridAtlas(seed, (x, z) => (!x && !z ? this.startHeight : this.raw(x + this.offsetX, z + this.offsetZ).height),
-      (i, j) => this.feature(i, j), (x, z) => this.region(x, z).kind.form, (x, z) => this.biomeAt(x, z).themes);
   }
 
   /** Same place, same world: the seed is not enough since the generator has versions. */
@@ -124,24 +136,59 @@ export class World {
   climateAt(x: number, z: number): number { return strongest(this.biomesAt(x, z)); }
   biomeAt(x: number, z: number): Biome { return BIOMES[this.climateAt(x, z)]; }
 
-  /** The great shape standing in a road district, if any. */
-  feature(i: number, j: number): Feature | null {
-    if (i === this.featureI && j === this.featureJ) return this.featureHere;
+  /** The great shapes that reach a road district. */
+  featuresOf(i: number, j: number): Feature[] {
+    if (i === this.featureI && j === this.featureJ) return this.featuresHere;
     const key = `${i},${j}`;
     let found = this.features.get(key);
-    if (found === undefined) {
-      // What may stand there depends on the desert in the middle of the district, whatever the size of the thing.
-      const rules = this.biomeAt((i + 0.5) * SPACING, (j + 0.5) * SPACING - 512).features;
-      found = featureOf(i, j, i * SPACING, j * SPACING - 512, this.seed * 1000 + 600, rules, (x, z) => this.region(x, z).kind.form, this.gen > 1);
+    if (!found) {
+      if (this.network) found = this.shapesNear(this.network, i, j);
+      else {
+        // What may stand there depends on the desert in the middle of the district, whatever the size of the thing.
+        const rules = this.biomeAt((i + 0.5) * SPACING, (j + 0.5) * SPACING - 512).features;
+        const feature = featureOf(i, j, i * SPACING, j * SPACING - 512, this.seed * 1000 + 600, rules, (x, z) => this.region(x, z).kind.form, this.gen > 1);
+        found = feature ? [feature] : [];
+      }
       this.features.set(key, found);
     }
-    [this.featureI, this.featureJ, this.featureHere] = [i, j, found];
+    [this.featureI, this.featureJ, this.featuresHere] = [i, j, found];
     return found;
   }
+  /** The one of a district, in the worlds where roads follow a grid. */
+  feature(i: number, j: number): Feature | null { return this.featuresOf(i, j)[0] ?? null; }
 
   /** The one around a place, seen in world coordinates. */
   featureAt(x: number, z: number): Feature | null {
-    return this.feature(Math.floor(x / SPACING), Math.floor((z + 512) / SPACING));
+    const all = this.featuresOf(Math.floor(x / SPACING), Math.floor((z + 512) / SPACING));
+    if (!this.network) return all[0] ?? null;
+    for (const f of all) if ((x - f.x) ** 2 + (z - f.z) ** 2 < f.radius ** 2) return f;
+    return null;
+  }
+
+  private shapesNear({ mesh }: Network, i: number, j: number): Feature[] {
+    const found = new Set<Feature>(), [x0, z0] = [i * SPACING, j * SPACING - 512];
+    for (let p = i - 1; p <= i + 2; p++) for (let q = j - 1; q <= j + 2; q++) {
+      const n = mesh.node(p, q);
+      for (const o of mesh.ring(n)) {
+        const t = triangleOf(n, o, mesh.rightOf(n, o));
+        if (t.x < x0 - t.radius || t.x > x0 + SPACING + t.radius || t.z < z0 - t.radius || t.z > z0 + SPACING + t.radius) continue;
+        const f = this.shapeIn(t);
+        if (f) found.add(f);
+      }
+    }
+    return [...found];
+  }
+
+  /** The great shape standing between three junctions, clear of the roads around and of the railways. */
+  private shapeIn(t: Triangle): Feature | null {
+    let shape = this.shapes.get(t.key);
+    if (shape === undefined) {
+      const { mesh } = this.network!, link = mesh.link(mesh.node(0, 0), mesh.node(0, 1)), start = t.key === triangleOf(link.a, link.b, link.right).key;
+      const roll = (n: number) => random(Math.round(t.x), Math.round(t.z), this.seed * 1000 + 600 + n);
+      shape = this.network!.crossed(t) ? null : featureIn(t, 175, this.biomeAt(t.x, t.z).features, (x, z) => this.region(x, z).kind.form, roll, start);
+      this.shapes.set(t.key, shape);
+    }
+    return shape;
   }
 
   /** Terrain before sand slides, with the level start area. */
@@ -158,7 +205,8 @@ export class World {
     return this.geography.region(x + this.offsetX, z + this.offsetZ, current);
   }
 
-  private raw(x: number, z: number): Place {
+  /** The relief alone, without roads, and without the great `shapes` when they are being placed. */
+  private raw(x: number, z: number, shapes = true): Place {
     const s = this.seed * 1000;
     const r = this.geography.at(x, z);
     // Domain warping: bend the coordinates so that no region border or river is ever straight.
@@ -179,7 +227,8 @@ export class World {
     const basin = smoothstep(-0.12, -0.34, altitude);
     if (r.lakes > 0) salt = Math.max(salt, r.lakes * worn * basin * smoothstep(0.75, 0.5, sand));
     const live = 1 - salt;
-    let height = r.base + ALTITUDE(altitude) * r.swell * (1 - 0.85 * r.salt);
+    const level = r.base + ALTITUDE(altitude) * r.swell * (1 - 0.85 * r.salt); // now: looking for a great shape asks for other places, and `r` with them
+    let height = level;
 
     // Mountain chains: spines several kilometers long, side by side, with spurs, ravines and a gravel skirt.
     let rock = 0, skirt = 0;
@@ -267,10 +316,9 @@ export class World {
     const detail = fbm(x / 48, z / 48, 4, s + 80) * (0.5 + 1.3 * rugged + 0.8 * gravel + 1.2 * rock) * (1 - 0.95 * salt) * r.rough;
 
     height += 0.86 * dunes + giant - bed * (1 - gorge) * 6 * Math.min(1, r.swell * 1.5) + detail * (0.85 + 0.32 * basalt) * (1 - 0.7 * gorge);
-    const feature = this.settled ? this.featureAt(x - this.offsetX, z - this.offsetZ) : null;
+    const feature = shapes && this.settled ? this.featureAt(x - this.offsetX, z - this.offsetZ) : null;
     const shape = feature && shapeOf(feature, x - this.offsetX, z - this.offsetZ);
     if (shape) {
-      const level = r.base + ALTITUDE(altitude) * r.swell * (1 - 0.85 * r.salt);
       height = lerp(height, level + detail * 0.8, shape.cover) + shape.height;
       rock = Math.max(rock * (1 - shape.cover), shape.rock);
       basalt = Math.max(basalt, shape.basalt);

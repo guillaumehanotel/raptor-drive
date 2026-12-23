@@ -17,7 +17,7 @@ try {
     const buttons = Array.from({ length: 17 }, () => ({ value: 0, pressed: false })), pad = { connected: true, mapping: 'standard', timestamp: 1, axes: [0, 0, 0, 0], buttons };
     window.plug = () => { navigator.getGamepads = () => [pad]; return pad; };
   });
-  await page.goto(`${server.resolvedUrls.local[0]}?seed=42&gen=2&hour=11`);
+  await page.goto(`${server.resolvedUrls.local[0]}?seed=42&gen=3&hour=11`);
   await page.waitForFunction(() => window.__game && !document.body.classList.contains('rehearsal'), null, { timeout: 90000 });
   const key = (code, letter = '') => page.evaluate(([code, key]) => { for (const type of ['keydown', 'keyup']) document.body.dispatchEvent(new KeyboardEvent(type, { code, key, bubbles: true, cancelable: true })); }, [code, letter]);
   const images = (n = 4) => page.evaluate(async (n) => { while (n--) await new Promise(requestAnimationFrame); }, n);

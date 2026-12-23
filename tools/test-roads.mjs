@@ -11,7 +11,7 @@ if (process.argv[2]) {
   try {
     const { World } = await server.ssrLoadModule('/src/worldgen.ts');
     const climate = Number(process.argv[2]), times = [], kinds = {}, share = {};
-    let steepest = 0, junctions = 0, sides = 0;
+    let steepest = 0;
     for (const seed of [climate, climate + 6, climate + 12]) {
       const world = new World(seed), { atlas } = world;
       const ground = (x, z) => world.raw(x + world.offsetX, z + world.offsetZ).height;
@@ -19,12 +19,10 @@ if (process.argv[2]) {
         const before = performance.now(), { segments, sites } = atlas.district(i, j);
         times.push(performance.now() - before);
         for (const s of sites) kinds[s.kind] = (kinds[s.kind] ?? 0) + 1;
-        junctions++;
-        if (segments.some((s) => s.way === `side ${j}`)) sides++;
         for (const s of segments) {
-          const run = Math.hypot(s.dx, s.dz), slope = Math.abs(s.dy) / run, name = s.way.replace(/.* (?=[a-z])/, '').split(' ')[0];
+          const run = Math.hypot(s.dx, s.dz), slope = Math.abs(s.dy) / run, name = /access|drive|loop|line/.exec(s.way)?.[0] ?? (s.dirt ? 'track' : 'road');
           assert.ok(Number.isFinite(s.x + s.y + s.z + run), 'a road out of numbers');
-          if (name === 'main' || name === 'side' || name === 'loop') {
+          if (name === 'road' || name === 'track' || name === 'loop') {
             assert.ok(slope <= 0.1, `seed ${seed}: ${s.way} climbs at ${(slope * 100).toFixed(0)} % near ${s.x}, ${s.z}`);
             steepest = Math.max(steepest, slope);
           }
@@ -41,7 +39,7 @@ if (process.argv[2]) {
     for (const seed of [climate, climate + 6]) {
       const world = new World(seed);
       for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const [n, s] of world.atlas.district(i, j).segments.entries()) {
-        if (!/loop|side|drive|link/.test(s.way) || n % 5) continue;
+        if (/line|access/.test(s.way) || n % 5) continue;
         const run = Math.hypot(s.dx, s.dz), at = (d) => world.place(s.x + s.dz / run * d, s.z - s.dx / run * d);
         walks++;
         let last = at(-130).height;
@@ -64,9 +62,9 @@ if (process.argv[2]) {
     }
     times.sort((a, b) => a - b);
     const far = Object.entries(share).map(([name, t]) => `${name} ${(100 * t.far / t.total).toFixed(0)} % (${(t.sum / t.total).toFixed(1)} m)`).join(', ');
-    console.log(`desert ${climate}: far from the ground: ${far} | steepest ${(steepest * 100).toFixed(1)} % | side roads ${sides}/${junctions} | ${walks} banks walked | district ${times[times.length >> 1].toFixed(1)} ms, slowest ${times.at(-1).toFixed(0)}`);
+    console.log(`desert ${climate}: far from the ground: ${far} | steepest ${(steepest * 100).toFixed(1)} % | ${walks} banks walked | district ${times[times.length >> 1].toFixed(1)} ms, slowest ${times.at(-1).toFixed(0)}`);
     if (process.argv[3]) console.log(JSON.stringify(kinds));
-    process.send?.({ far: share.main.far, total: share.main.total });
+    process.send?.({ far: share.road.far, total: share.road.total });
   } finally {
     await server.close();
   }
@@ -77,6 +75,6 @@ if (process.argv[2]) {
   })));
   if (found.includes(null)) process.exit(1);
   const share = found.reduce((s, r) => s + r.far, 0) / found.reduce((s, r) => s + r.total, 0);
-  console.log(`main roads more than ${FAR} m away from the ground: ${(share * 100).toFixed(1)} %`);
+  console.log(`paved roads more than ${FAR} m away from the ground: ${(share * 100).toFixed(1)} %`);
   assert.ok(share < 0.15, 'the roads ignore the ground');
 }

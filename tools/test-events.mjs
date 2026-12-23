@@ -31,11 +31,13 @@ try {
   /** Along the main road, then back, at 90 km/h, with some time off the road. */
   const drive = (minutes, zombies = true, back = Infinity) => {
     const schedule = new Schedule(land, KINDS), born = [], peaks = {};
-    let z = 0, dir = 1;
+    const road = world.atlas.nearest(0, 0, 100);
+    let { at } = road, dir = 1, lane = road.lane;
     for (let clock = 0; clock < minutes * 60; clock += 0.5) {
       if (clock > back) dir = -1;
-      z += dir * 25 * 0.5;
-      const wild = Math.sin(clock / 170) > 0.75 ? 260 : 0, lane = world.atlas.main(0, z), x = lane.x + wild, hour = (9 + clock / 90) % 24;
+      at += dir * 25 * 0.5 * lane.stride;
+      lane = world.atlas.follow(road.kind, road.index, at);
+      const wild = Math.sin(clock / 170) > 0.75 ? 260 : 0, x = lane.x + Math.cos(lane.yaw) * wild, z = lane.z - Math.sin(lane.yaw) * wild, hour = (9 + clock / 90) % 24;
       const now = { hour, clock, wind: 1, sand: 0, rain: 0, speed: 25, zombies, truck: { x, z, heading: dir > 0 ? lane.yaw : lane.yaw + Math.PI } };
       for (const h of schedule.update(now)) born.push({ ...h, away: Math.hypot(h.x - x, h.z - z), hour, clock });
       for (const scale of Object.keys(RULES)) peaks[scale] = Math.max(peaks[scale] ?? 0, schedule.active(scale, clock));
@@ -67,8 +69,8 @@ try {
   check('no herd on a cliff', () => { for (const h of born) if (kind(h).cost?.animals && kind(h).family === 'herd') assert.ok(land.steep(h.x, h.z, 8) < 0.62, `${h.type} slope ${land.steep(h.x, h.z, 8).toFixed(2)}`); });
   check('trains on the rails', () => {
     for (const h of born) if (kind(h).family === 'train' && h.data.row !== undefined) {
-      const lane = world.atlas.rails(h.data.row, h.x);
-      assert.ok(lane && Math.abs(lane.z - h.z) < 0.6, `${h.type} ${lane ? (lane.z - h.z).toFixed(1) : 'no rail'}`);
+      assert.ok(world.atlas.railways(h.x, h.z, 0.6).length, `${h.type} away from the rails at ${h.x.toFixed(0)}, ${h.z.toFixed(0)}`);
+      assert.ok(world.atlas.rails(h.data.row, h.data.at ?? h.data.from), `${h.type} starts nowhere`);
     }
   });
   check('undead only when wanted', () => { for (const h of drive(12, false).born) assert.ok(!kind(h).undead, h.type); });

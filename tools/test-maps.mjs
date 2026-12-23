@@ -14,16 +14,12 @@ try {
   const examples = new Map();
   const first = new World(1);
   for (let i = -10; i <= 10; i++) for (let j = -10; j <= 10; j++) {
-    const { sites, segments } = first.atlas.district(i, j);
+    const { sites } = first.atlas.district(i, j);
     for (const s of sites) {
       examples.set(s.kind, s);
       const own = first.atlas.sites(Math.floor(s.x / CHUNK), Math.floor(s.z / CHUNK));
       assert.equal(own.filter(o => o.seed === s.seed && o.kind === s.kind).length, 1);
     }
-    const main = segments.filter(s => s.profile), last = main.at(-1);
-    const next = first.atlas.district(i, j + 1).segments.find(s => s.profile);
-    assert.ok(Math.abs(last.x + last.dx - next.x) < 1e-8 && Math.abs(last.z + last.dz - next.z) < 1e-8 && Math.abs(last.y + last.dy - next.y) < 1e-8);
-    assert.ok(Math.abs(last.profile(next.z) - next.profile(next.z)) < 1e-8);
   }
   assert.deepEqual([...examples.keys()].sort(), Object.keys(SITE_NAMES).sort());
 
@@ -31,7 +27,7 @@ try {
     assert.equal(new World(seed, 1).climateAt(12345, -6789), seed);
     const a = new World(seed), b = new World(seed);
     assert.equal(a.place(0, 0).road, 1);
-    const start = a.place(0, 0).height;
+    const level = a.place(0, 0).height, { mesh } = a.network, start = mesh.link(mesh.node(0, 0), mesh.node(0, 1));
     // The full-resolution mesh is shared by the renderer and Rapier. Check both sides
     // of a chunk boundary after erosion, including places where sand hides the pavement.
     for (const cx of [-1, 0]) for (const cz of [-1, 0]) {
@@ -39,23 +35,24 @@ try {
       for (let row = 0; row < SIDE; row++) {
         const col = cx === -1 ? SIDE - 2 : 1;
         const k = row * SIDE + col;
-        assert.ok(Math.abs(tile.heights[k] - start) < 0.06, 'uneven straight road');
+        assert.ok(Math.abs(tile.heights[k] - level) < 0.06, 'uneven straight road');
         assert.equal(tile.reserved[k], 1);
       }
     }
     const district = a.atlas.district(0, 0);
-    const crossing = district.sites.find(s => s.radius === 112);
-    for (const segment of district.segments.filter(s => s.profile)) {
-      for (const offset of [-1, 1]) for (let step = 0; step < 16; step += 2) {
-        const x = segment.x + segment.dx * step / 16 + offset;
-        const z = segment.z + step;
-        if (Math.abs(z - crossing.z) < 46) continue; // the gully is below the deck
-        const height = a.place(x, z).height;
-        assert.ok(Math.abs(height - segment.profile(z)) < 0.075, `seed ${seed}: road ${(height - segment.profile(z)).toFixed(2)} m off its grade at ${x.toFixed(0)}, ${z}`);
-        assert.ok(Math.abs(segment.profile(z + 2) - segment.profile(z)) <= 0.2, 'grade above 10%');
+    const mark = a.atlas.path(start).marks[0], crossing = mark && a.atlas.on(a.atlas.path(start), mark.s); // a bridge, a tunnel… when there is room
+    for (const segment of district.segments.filter(s => s.way === `road ${start.key}`)) {
+      const run = Math.hypot(segment.dx, segment.dz), [ux, uz] = [segment.dx / run, segment.dz / run];
+      for (const offset of [-1, 1]) for (let step = 0; step < run; step += 2) {
+        const x = segment.x + ux * step + uz * offset, z = segment.z + uz * step - ux * offset;
+        // The gully is below the deck, and other roads come in at the junctions.
+        if ((crossing && Math.abs(z - crossing.z) < 46) || Math.min(z + 512, 2560 - z) < 60) continue;
+        const { height } = a.place(x, z), wanted = segment.profile(x, z);
+        assert.ok(Math.abs(height - wanted) < 0.075, `seed ${seed}: road ${(height - wanted).toFixed(2)} m off its grade at ${x.toFixed(0)}, ${z.toFixed(0)}`);
+        assert.ok(Math.abs(segment.profile(x + 2 * ux, z + 2 * uz) - wanted) <= 0.2, 'grade above 10%');
       }
     }
-    const site = a.atlas.district(0, 0).sites.find(s => s.radius === 112);
+    const site = [-1, 0].flatMap(i => a.atlas.district(i, 0).sites).find(s => s.radius > 20); // the first stop: its tile has a road and a flat ground
     const x = Math.floor(site.x / CHUNK), z = Math.floor(site.z / CHUNK);
     const centre = a.generate(x, z);
     const west = b.generate(x - 1, z), north = b.generate(x, z - 1);

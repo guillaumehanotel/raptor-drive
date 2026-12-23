@@ -29,7 +29,7 @@ import { bakeDirtMap, Dirt } from './dirt';
 import { Props, WIND_TIME } from './props';
 import { RADIO_URL, RadioPlayer, type Station } from './radio/player';
 import { RadioWheel } from './radio/wheel';
-import { blend, type Generation, LATEST } from './biome-map';
+import { blend, type Generation, generationOf, LATEST } from './biome-map';
 import { GroundMaterials, dustColor, shadeTruck, underClouds } from './ground';
 import { Regions } from './regions';
 import { Pod } from './pod';
@@ -71,7 +71,7 @@ const FRONT_SPRAY = 2.2; // m/s, sideways
 function worldLink(): { seed: number; gen: Generation } {
   const url = new URL(location.href);
   const given = Number.parseInt(url.searchParams.get('seed') ?? '', 10);
-  if (Number.isInteger(given) && given >= 0) return { seed: given % 1_000_000, gen: url.searchParams.get('gen') === '2' ? 2 : 1 };
+  if (Number.isInteger(given) && given >= 0) return { seed: given % 1_000_000, gen: generationOf(url.searchParams.get('gen')) };
   const seed = Math.floor(Math.random() * 1_000_000);
   url.searchParams.set('seed', String(seed));
   url.searchParams.set('gen', String(LATEST));
@@ -630,6 +630,7 @@ async function main(): Promise<void> {
     flames?.update(vehicle.boostLevel, daylight.night, dt);
     glare.update(camera, vehicle.body, inside && driving, dt);
     perf.time('terrain', () => terrain.follow(x, z));
+    if (menu.started) terrain.generator.atlas.prepare(x, z, 1);
     perf.time('props', () => { props.update(x, z); leftovers.update(x, z); });
     perf.time('events', () => events.update(dt, vehicle, camera, menu.started && !storm.blind, inside));
     daylight.cover(events.weather);

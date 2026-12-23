@@ -15,21 +15,25 @@ try {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } }), errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => localStorage.setItem('raptor-drive:zombies', 'off'));
-  await page.goto(`${server.resolvedUrls.local[0]}?seed=${seed}&gen=2&hour=10`);
+  await page.goto(`${server.resolvedUrls.local[0]}?seed=${seed}&gen=3&hour=10`);
   await page.waitForFunction(() => window.__game && !document.body.classList.contains('rehearsal'), null, { timeout: 60000 });
   const border = await page.evaluate(async (REACH) => {
     const g = window.__game, { terrain, vehicle } = g, { generator } = terrain, { atlas } = generator;
     g.menu.play(); g.menu.update(0, 0, 10, 10);
     g.controls.poll = () => { g.input.throttle = 0; g.input.handbrake = false; };
-    // The first place where a main road goes from the heart of one desert to another.
+    // The first place where a paved road goes from the heart of one desert to another.
     let at = null;
-    for (let d = 0; d < 40000 && !at; d += 50) for (const z of [d, -d]) for (const i of [0, 1, -1]) {
-      const w = Array.from(generator.biomesAt(atlas.main(i, z).x, z)).sort((a, b) => b - a);
-      if (w[1] > 0.45 && !at) at = { i, z };
+    for (let n = 1; n < 40000 && !at; n++) {
+      const r = 400 * Math.sqrt(n), x = r * Math.cos(n * 2.4), z = r * Math.sin(n * 2.4), w = Array.from(generator.biomesAt(x, z)).sort((a, b) => b - a);
+      if (w[1] < 0.45) continue;
+      const road = atlas.nearest(x, z, 900);
+      if (!road || road.kind !== 'main') continue;
+      const { lane } = road, here = Array.from(generator.biomesAt(lane.x, lane.z)).sort((a, b) => b - a), ends = [-REACH, REACH].map((d) => atlas.follow(road.kind, road.index, road.at + d)), top = (p) => { const s = Array.from(generator.biomesAt(p.x, p.z)); return s.indexOf(Math.max(...s)); };
+      if (here[1] > 0.4 && top(ends[0]) !== top(ends[1])) at = { kind: road.kind, index: road.index, z: road.at };
     }
     const put = (z, dir) => {
-      const lane = atlas.main(at.i, z), y = terrain.height(lane.x, z) + 1.1, yaw = lane.yaw + (dir < 0 ? Math.PI : 0);
-      vehicle.chassis.setTranslation({ x: lane.x, y, z }, true);
+      const lane = atlas.follow(at.kind, at.index, z), y = terrain.height(lane.x, lane.z) + 1.1, yaw = lane.yaw + (dir < 0 ? Math.PI : 0);
+      vehicle.chassis.setTranslation({ x: lane.x, y, z: lane.z }, true);
       vehicle.chassis.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true);
       vehicle.chassis.setLinvel({ x: Math.sin(yaw) * 45, y: 0, z: Math.cos(yaw) * 45 }, true);
       vehicle.chassis.setAngvel({ x: 0, y: 0, z: 0 }, true);
@@ -58,7 +62,7 @@ try {
   const shots = [], look = () => page.screenshot({ type: 'jpeg', quality: 88, style: 'body > :not(#scene) { visibility: hidden !important }' });
   const colors = () => page.evaluate(() => {
     const { terrain } = window.__game, { at } = window.__border, { atlas } = terrain.generator, out = [];
-    for (let d = -300; d <= 300; d += 60) { const x = atlas.main(at.i, at.z + d).x + 40; out.push(terrain.height(x, at.z + d), ...terrain.generator.biomesAt(x, at.z + d)); }
+    for (let d = -300; d <= 300; d += 60) { const lane = atlas.follow(at.kind, at.index, at.z + d), x = lane.x + 40 * Math.cos(lane.yaw), z = lane.z - 40 * Math.sin(lane.yaw); out.push(terrain.height(x, z), ...terrain.generator.biomesAt(x, z)); }
     return out;
   });
   const reports = [], before = [];

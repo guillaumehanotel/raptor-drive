@@ -268,7 +268,8 @@ export class Terrain {
   deck(x: number, z: number, y: number): number | undefined {
     const s = this.generator.atlas.nearby(x, z);
     if (!s || y < s.y - 0.5) return;
-    const u = Math.abs(x - s.x), v = Math.abs(z - s.z);
+    if (s.kind !== 'bridge' && s.kind !== 'broken' && s.kind !== 'interchange') return;
+    const dx = x - s.x, dz = z - s.z, c = Math.cos(s.yaw), n = Math.sin(s.yaw), u = Math.abs(dx * c - dz * n), v = Math.abs(dx * n + dz * c);
     if ((s.kind === 'bridge' || s.kind === 'broken') && u < 7.5 && v < 42) {
       if (s.kind === 'broken' && v < 19) return v < 5 ? undefined : s.y + 0.05 + (19 - v) * 0.141;
       return s.y + 0.04;

@@ -11,7 +11,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && /^Event/.test(m.text())) errors.push(m.text().slice(0, 200)); });
   await page.addInitScript(() => { localStorage.setItem('raptor-drive:events', 'on'); localStorage.setItem('raptor-drive:zombies', 'on'); });
-  await page.goto(`${server.resolvedUrls.local[0]}?seed=1&gen=2&hour=14`);
+  await page.goto(`${server.resolvedUrls.local[0]}?seed=1&gen=3&hour=14`);
   await page.waitForFunction(() => window.__game && !document.body.classList.contains('rehearsal'), null, { timeout: 60000 });
   const seen = await page.evaluate(async () => {
     const g = window.__game, { events, terrain, vehicle, zombies } = g, wait = (s) => new Promise((done) => setTimeout(done, s * 1000)), out = { worlds: [] };
@@ -49,8 +49,8 @@ try {
     // Hours of driving in the memory of the schedule: slots go by, nothing is decided twice, nothing piles up.
     const { schedule } = events.director; let twice = 0; const born = new Set();
     for (let clock = 1000; clock < 1000 + 5 * 3600; clock += 2) {
-      const z = clock * 25;
-      for (const h of schedule.update({ ...events.now, clock, truck: { x: schedule.land.atlas.main(0, z).x, z, heading: 0 } })) { if (born.has(h.id)) twice++; born.add(h.id); }
+      const x = clock * 7, z = clock * 24, lane = schedule.land.atlas.nearest(x, z, 1500)?.lane ?? { x, z, yaw: 0 }; // on the roads on the way
+      for (const h of schedule.update({ ...events.now, clock, truck: { x: lane.x, z: lane.z, heading: lane.yaw } })) { if (born.has(h.id)) twice++; born.add(h.id); }
       if (clock % 400 === 0) await wait(0);
     }
     return { ...out, colliders, born: born.size, twice, decided: schedule.decided.size, history: schedule.history.size };
