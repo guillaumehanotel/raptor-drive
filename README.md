@@ -133,7 +133,7 @@ gardent des ornières plus marquées.
 - **Thèmes** (`src/themes.ts`) : les districts voisins vont par groupes d'environ 8 km qui racontent la même chose,
   industriel, asséché, militaire, village fantôme ou presque vide. Le thème décide de la halte au bord de la route, du
   lieu principal et de l'ouvrage (`programmeOf`, le seul endroit où un site est choisi). Chaque désert a ses proportions
-  (`themes` dans `src/biomes.ts`), et le relief pèse aussi : un lac de sel attire les ports et les barrages.
+  (`themes` dans `src/biomes.ts`), et le relief pèse aussi : un lac de sel attire les bateaux échoués.
 - **Pistes entre lieux** (`link` dans `src/atlas.ts`) : quand deux districts qui se suivent ont le même thème et leurs
   lieux du même côté, une piste les relie, le plus souvent avec une ligne électrique. Environ un district sur sept.
 - `node tools/test-sites.mjs` mesure la fréquence de chaque lieu et la ressemblance entre voisins.
@@ -147,6 +147,13 @@ gardent des ornières plus marquées.
   avec la photo de ses façades. Les collisions restent des boîtes simples, dans `src/sites.ts` : on bute contre les
   immeubles, on n’y entre pas. Les sources de la station (57 Mo) et du wagon (98 Mo) ne sont pas dans git : la commande
   pour les récupérer est en tête du script.
+- **Lieux composés** (`src/places.ts`) : dépôt de carburant, casse, relais routier, barrage, camp, base, silo à missiles,
+  radar, aérodrome, cimetière d'avions, avion écrasé, gare de fret, champ pétrolier, parc éolien, bateaux échoués,
+  ossements, chantier de buses, usine de minerai, oasis. Chaque lieu est une liste de modèles du **kit** (`src/kit.ts`),
+  dessinés par groupes avec trois niveaux de détail. Les objets légers (fûts, cônes, pneus, tôles) reçoivent un corps
+  physique à moins de 150 m du véhicule (`src/kit-debris.ts`).
+- `node tools/build-kit.mjs [props|places|vehicles|sky]` fabrique le kit depuis `assets/cc0/` (hors git, liste avec
+  adresses et empreintes dans `assets/cc0/sources.json`). `node tools/shoot-kit.mjs planche.jpg [noms]` en fait une planche.
 - **Ville en ruine** : environ un lieu principal sur treize, dans les groupes « village fantôme ».
   Jusqu’à seize immeubles de 32 à 78 m autour de deux rues en croix, dont un peu plus de la moitié
   penchent de 2 à 9°, avec des dalles tombées au pied (`ruin` dans `src/sites.ts`).
@@ -495,5 +502,7 @@ Carrosserie du Ranger Raptor (`assets/ford-ranger-raptor-blue.glb`) : auteur et 
 Décors, tous Sketchfab, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), allégés et adaptés : [Abandoned Gas Station](https://sketchfab.com/3d-models/abandoned-gas-station-723841490e264be39b2e3ca8e0a1df87) de Mondels, [Abandoned street lights pack](https://sketchfab.com/3d-models/abandoned-street-lights-pack-c853eca300e8435d8fe9206bcb524eda) de sergeilihandristov, [Ruined buildings pack](https://sketchfab.com/3d-models/ruined-buildings-pack-free-download-690edb7d64b84df7bfeee3b54746d6eb) de tobiasherbers, [Abandoned Train Car](https://sketchfab.com/3d-models/abandoned-train-car-free-raw-scan-920706502b7b4bdf8641c02d453d9fb1) de Renafox.
 
 Arbres, buissons, rochers et objets : [Poly Haven](https://polyhaven.com), licence CC0 (aucun crédit exigé).
+
+Véhicules abandonnés, trains, avions, bâtiments et objets des lieux, tous CC0 : [3DAssets.dev](https://3dassets.dev) (**modèles générés par IA** par ce catalogue), [Grab3D](https://grab3d.com), [3D Valley](https://3dvalley.com) (décors du film « Charge » de Blender Studio) et [Poly Haven](https://polyhaven.com). Liste complète, adresses et modifications : [docs/assets-evenements.md](docs/assets-evenements.md).
 
 Icône « radio coupée » : [Tabler Icons](https://tabler.io/icons), [licence MIT](public/licenses/tabler-icons.txt).

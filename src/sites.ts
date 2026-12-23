@@ -3,6 +3,8 @@ import type { Site } from './atlas';
 import { groundColor } from './ground';
 import { random, smoothstep } from './noise';
 import { hasSiteModels, type Pack, siteExtras, siteModel } from './site-models';
+import { KIT_SAND, kitObject, kitScene, type Placed } from './kit';
+import { compose, isPlace, type Place } from './places';
 import { linkSky, SKY } from './sky';
 
 const concrete = 0xb6a595, rust = 0x94472d, iron = 0x493d37, tar = 0x514f50, glass = 0x29414a;
@@ -11,7 +13,6 @@ const cream = 0xead8b2, red = 0xb94024, ochre = 0xe9a33a, blue = 0x437a80, green
 const cube = new THREE.BoxGeometry();
 const drum = new THREE.CylinderGeometry(0.5, 0.5, 1, 12);
 const wire = new THREE.CylinderGeometry(0.5, 0.5, 1, 3, 1, true).rotateX(Math.PI / 2); // along Z
-const globe = new THREE.SphereGeometry(0.5, 12, 8);
 const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
 // Flaked paint and rust streaks use local metres, shared by every structure in the batch.
 paint.onBeforeCompile = shader => {
@@ -175,10 +176,10 @@ function lettering(text: string) {
 
 export function buildSite(site: Site) {
   const root = new THREE.Group(), detail = new THREE.Group();
-  root.position.set(site.x, site.y + (site.kind === 'observatory' ? 28 : 0), site.z);
+  root.position.set(site.x, site.y, site.z);
   root.rotation.set(0, site.yaw, site.pitch ?? 0, 'YXZ');
   root.add(detail);
-  const rotors: THREE.Mesh[] = [];
+  const rotors: THREE.Object3D[] = [], loose: Placed[] = [];
   // `trim` is dropped far away, `main` is kept up to the view distance.
   const main = new Batch(), trim = new Batch(), solid = new Batch();
   const matrix = new THREE.Matrix4(), angles = new THREE.Euler(), size = new THREE.Vector3();
@@ -228,20 +229,6 @@ export function buildSite(site: Site) {
       line(cream, x, y + dir * w * 0.14, z, w, 0.06, 0.42);
     }
   };
-  const shed = (x: number, z: number, w = 9, l = 13, h = 4, c = concrete) => {
-    block(c, x, h / 2 - 0.25, z, w, h + 0.5, l);
-    block(iron, x, h, z, w + 0.7, 0.28, l + 0.7, 0.022);
-    for (const dir of [-1, 1]) {
-      line(accent, x + dir * w / 2, h - 0.55, z, 0.12, 0.42, l);
-      for (let k = -l / 2 + 2; k < l / 2; k += 3.6) {
-        const door = k < 2.1 - l / 2;
-        line(door ? iron : glass, x + dir * w / 2, door ? 1.25 : 1.85, z + k, 0.15, door ? 2.5 : 1.36, 1.72);
-        if (roll() < 0.42) line(rust, x + dir * (w / 2 + 0.1), 1.9, z + k, 0.1, 0.26, 2.15, 0.4);
-      }
-    }
-    line(glass, x, h * 0.5, z, w * 0.7, h * 0.32, l + 0.08);
-    if (roll() < 0.6) block(rust, x + w * 0.25, h + 0.5, z, 1.6, 1, 2);
-  };
   const wreck = (x: number, z: number, base = 'wreck__rusty') => {
     model('wreck', base, x, 0, z);
     standIn(() => {
@@ -255,17 +242,6 @@ export function buildSite(site: Site) {
         line(ochre, x + side * 0.82, 1.24, z + 3.1, 0.5, 0.28, 0.12);
       }
     });
-  };
-  const apron = (x: number, z: number, w: number, l: number) => {
-    block(tar, x, -0.19, z, w, 0.45, l);
-    for (let i = 0; i < l / 4; i++) line(cream, x, 0.046, z - l / 2 + i * 4, w * 0.56, 0.02, 0.12);
-  };
-  const tower = (x: number, z: number) => {
-    block(concrete, x, 7, z, 4, 15, 4);
-    block(iron, x, 14, z, 8, 1, 8);
-    block(glass, x, 16, z, 7, 3, 7);
-    block(cream, x, 17.7, z, 8.4, 0.5, 8.4);
-    line(red, x, 20, z, 0.18, 5, 0.18);
   };
   // A gutted tower, turned and leaning, with slabs at its foot.
   const ruin = (x: number, z: number, lean: number, toward: number) => {
@@ -287,7 +263,26 @@ export function buildSite(site: Site) {
         1 + roll() * 2.4, 0.3 + roll() * 0.4, 1 + roll() * 2, roll() * 0.7 - 0.35, roll() * 0.7 - 0.35, roll() * 3);
     }
   };
+  const furnish = (place: Place) => {
+    const made = compose(place, roll);
+    root.add(kitScene(made.placed));
+    for (const { geometry, matrix } of made.solids) solid.add(geometry, matrix);
+    loose.push(...made.loose);
+    for (const { name, at, yaw } of made.rotors) {
+      const pivot = new THREE.Group(), rotor = kitObject(name, 'mid');
+      pivot.position.copy(at);
+      pivot.rotation.y = yaw;
+      rotor.rotation.z = roll() * 6;
+      root.add(pivot.add(rotor));
+      if (roll() < 0.6) rotors.push(rotor);
+    }
+    for (const { x, length } of made.rails) {
+      for (const d of [-1, 1]) line(iron, x + d * GAUGE, 0.08, 0, 0.12, 0.18, length);
+      for (let z = -length / 2; z < length / 2; z += 2) line(rust, x, 0, z, 2.6, 0.1, 0.44);
+    }
+  };
   const kind = site.kind;
+  KIT_SAND.value.setRGB(...groundColor(0, 0, 0.4, 0.4) as Triple);
   switch (kind) {
     case 'fuel': {
       // The front faces -X. Boxes in the axes of the source file: [from, to] across, up, and towards the road.
@@ -310,26 +305,6 @@ export function buildSite(site: Site) {
       wreck(1.6, -13);
       break;
     }
-    case 'motel':
-    case 'rest':
-    case 'checkpoint': {
-      const motel = kind === 'motel';
-      apron(-8, 0, 24, 36);
-      shed(10, 0, 10, motel ? 41 : 23, motel ? 4.8 : 4, cream);
-      sign(motel ? 'MOTEL' : kind === 'rest' ? 'PARK' : 'STOP', -21, -16, 8.5, 8, accent);
-      if (kind === 'checkpoint') {
-        block(cream, -9, 5.7, 0, 15, 0.68, 23);
-        block(accent, -9, 6.12, 0, 15.1, 0.34, 23.1);
-        for (const z of [-8, 0, 8]) block(iron, -9, 2.8, z, 0.45, 5.7, 0.45);
-        tower(3, 19);
-      } else {
-        for (let k = 0; k < 4; k++) if (roll() < 0.69) wreck(-11, k * 8 - 12);
-        tank(rust, 19, 5, 0, 3.5, 11);
-      }
-      wreck(0, -13);
-      break;
-    }
-    case 'billboard': sign(roll() > 0.5 ? 'MIRAGE' : 'LAST GAS', 0, 0, 9, 13, accent); break;
     case 'sign': sign('80', 0, 0, 2.3, 2.1, red); break;
     case 'wreck': wreck(0, 0, 'wreck__crashed'); break;
     case 'power': {
@@ -372,18 +347,6 @@ export function buildSite(site: Site) {
       block(concrete, 0, 0.39, 0, 0.75, 1.15, 6);
       for (const z of [-2, 0, 2]) line(ochre, 0, 0.6, z, 0.8, 0.58, 0.53, -0.38);
       break;
-    case 'village':
-    case 'base':
-      for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) {
-        if (!z || !x || roll() < 0.28) continue;
-        shed(26 * x + roll() * 6, 26 * z, 9 + roll() * 8, 15, 4 + roll() * 3, kind === 'base' ? green : cream);
-      }
-      if (kind === 'base') for (const d of [-1, 1]) {
-        tower(69 * d, 0);
-        for (const side of [-1, 1]) block(green, d * 68, 1.4, side * 32, 1, 3, 48);
-      }
-      wreck(13, 14);
-      break;
     case 'ruins':
       // Two crossing streets stay clear. The lean grows with the height, so tall ones look on the verge of falling.
       for (const x of [-58, -27, 27, 58]) for (const z of [-58, -27, 27, 58]) {
@@ -394,129 +357,15 @@ export function buildSite(site: Site) {
       wreck(6, 33);
       wreck(-5, -40);
       break;
-    case 'solar':
-    case 'wind':
-    case 'pump':
-      for (const x of [-48, 0, 48]) for (const z of [-46, 0, 46]) {
-        if (roll() < 0.16) continue;
-        if (kind === 'solar') {
-          for (let a = -1; a <= 1; a++) {
-            block(iron, x, 1.4, z + a * 12, 1, 3, 1);
-            block(glass, x, 3, z + a * 12, 32, 0.36, 8, 0.44);
-            for (let i = -16; i <= 16; i += 4) line(concrete, x + i, 3.1, z + a * 12, 0.1, 0.51, 8, 0.44);
-          }
-        } else if (kind === 'pump') {
-          block(iron, x, 3.5, z, 2, 8, 2);
-          block(rust, x, 8, z, 13, 1, 1, 0, -0.29);
-          block(ochre, x + 6, 6, z, 1.6, 4, 2);
-          line(iron, x + 6, 2, z, 0.3, 5, 0.3);
-          tank(rust, x - 8, 3, z, 4.5, 7);
-        } else {
-          tank(cream, x, 24, z, 2.3, 50);
-          block(cream, x, 49, z, 3, 3, 7);
-          const blades = new Batch();
-          for (let i = 0; i < 3; i++) {
-            const a = i * Math.PI * 2 / 3;
-            piece(blades, cube, cream, -10 * Math.sin(a), 10 * Math.cos(a), 0, 1.25, 20, 0.5, 0, a);
-            piece(blades, cube, red, -20 * Math.sin(a), 20 * Math.cos(a), 0, 1.1, 2, 0.5, 0, a);
-          }
-          const rotor = blades.mesh();
-          rotor.position.set(x, 49, z + 4);
-          rotor.rotation.z = roll() * 6;
-          root.add(rotor);
-          if (roll() < 0.6) rotors.push(rotor);
-        }
-      }
-      break;
-    case 'refinery':
-      for (const x of [-48, -22, 22, 48]) {
-        for (const z of [-38, 0, 38]) {
-          const h = 7 + roll() * 22;
-          tank(roll() > 0.4 ? concrete : rust, x, h * 0.5 - 0.25, z, 16, h + 0.5);
-          piece(trim, drum, iron, x, h - 1, z, 16.3, 0.5, 16.3);
-        }
-        tank(iron, x, 22, 18, 3, 45);
-        tank(red, x, 46, 18, 3.1, 4);
-      }
-      tank(rust, 0, 9, 18, 2, 104, 0, halfPi);
-      break;
-    case 'observatory':
-      tank(concrete, 0, 9, 0, 28, 20);
-      piece(main, globe, cream, 0, 19, 0, 28, 28, 28, 0, 0, 0, true);
-      block(iron, 0, 25, 8, 4, 5, 24, 0.6);
-      shed(30, 0);
-      break;
-    case 'airfield':
-      tower(-49, 82);
-      for (const z of [-124, -36, 52]) {
-        for (const d of [-1, 1]) block(concrete, 49, 7, z + d * 27, 38, 15, 1);
-        block(iron, 49, 15, z, 39, 1, 56);
-        block(rust, 68, 7, z, 1, 15, 55);
-      }
-      for (let z = -300; z <= 300; z += 30) for (const d of [-1, 1]) line(ochre, d * 21, 0.4, z, 0.3, 1, 0.3);
-      break;
-    case 'boneyard':
-      for (const x of [-50, 0, 50]) for (const z of [-29, 29]) {
-        tank(concrete, x, 2, z, 6, 36, halfPi);
-        block(accent, x, 7, z - 14, 1.1, 13, 5, -0.44);
-        block(cream, x, 2, z, 39, 0.85, 6, 0, 0.13, 0.08);
-        for (let i = -10; i < 15; i += 2) line(iron, x, 3, z + i, 5.9, 0.63, 0.94);
-      }
-      break;
-    case 'port':
-      for (const x of [-36, 36]) {
-        block(rust, x, 2, 0, 14, 9, 47, -0.07, 0.26);
-        block(cream, x - 2, 8, -11, 10, 6, 10, -0.07, 0.26);
-        line(glass, x - 2, 9, -11, 10.2, 1, 10.2, -0.07, 0.26);
-        block(iron, x - 4, 13, -11, 2, 13, 2, 0, 0.26);
-        block(concrete, x / 2, 4, 0, 6, 1, 105);
-        for (let z = -50; z <= 50; z += 10) block(iron, x / 2, 2, z, 1, 5, 1);
-      }
-      break;
     case 'oasis': {
       const pool = new THREE.Mesh(new THREE.CircleGeometry(36, 36), water);
       pool.rotation.x = -halfPi;
       pool.position.y = -0.42;
       pool.receiveShadow = true;
       root.add(pool);
-      for (let i = 0; i < 19; i++) {
-        const a = roll() * 6.28, r = 32 + roll() * 20, h = 5 + roll() * 6;
-        const x = Math.sin(a) * r, z = Math.cos(a) * r;
-        tank(iron, x, h / 2 - 0.5, z, 0.57, h + 1);
-        for (let j = 0; j < 9; j++) {
-          const b = j * 2.4;
-          const rise = j < 4 ? 1.2 : 0.38;
-          piece(main, cube, j % 2 ? green : 0x839244, x + Math.sin(b), h + rise * 0.5, z + Math.cos(b), 0.85, 0.24, 2.32, -rise * 0.48, 0, b);
-          piece(main, cube, j % 2 ? 0x778036 : 0x9ca354, x + Math.sin(b) * 2.7, h + rise - 0.63, z + Math.cos(b) * 2.7, 0.74, 0.19, 2.32, 0.66, 0, b);
-        }
-      }
+      furnish('oasis');
       break;
     }
-    case 'race':
-      tower(59, -14);
-      for (const x of [74, 105]) block(iron, x, 7, 0, 1, 15, 1);
-      block(red, 89, 14, 0, 32, 2, 1);
-      for (let i = 0; i < 16; i++) line(i % 2 ? cream : iron, 81 + i, 14, 0, 1, 1, 1.1);
-      break;
-    case 'mine':
-      tower(0, 130);
-      block(ochre, 0, -37, 0, 9, 11, 9);
-      break;
-    case 'jumps':
-      for (const x of [-40, 40]) for (const z of [-35, 35]) block(red, x, 4, z, 0.44, 9, 0.44);
-      break;
-    case 'dam':
-      for (const x of [-35, 35]) block(concrete, x, 17, 0, 56, 36, 15, 0.18);
-      block(concrete, 0, 34, -3, 130, 4, 17);
-      for (let x = -60; x <= 60; x += 12) if (x) block(iron, x, 16, 6, 4, 34, 5, 0.2);
-      tower(28, -24);
-      break;
-    case 'canal':
-      for (const z of [-40, 40]) {
-        block(concrete, 0, 1, z, 64, 1.4, 10);
-        for (const d of [-1, 1]) block(concrete, d * 15, -3, z, 2, 8, 8);
-      }
-      break;
     case 'bridge':
     case 'broken': {
       const broken = kind === 'broken';
@@ -614,13 +463,15 @@ export function buildSite(site: Site) {
       }
       break;
     }
-    default: kind satisfies never;
+    default:
+      if (isPlace(kind)) furnish(kind);
+      else kind satisfies never;
   }
   if (main.count) root.add(main.mesh());
   if (trim.count) detail.add(trim.mesh());
   const reach = kind === 'power' ? 260 : 320 + site.radius; // cables are thinner than a pixel further away
   return {
-    root, vertices: solid.positions.slice(0, solid.vertices * 3), indices: solid.indices.slice(0, solid.count),
+    root, loose, radius: site.radius, vertices: solid.positions.slice(0, solid.vertices * 3), indices: solid.indices.slice(0, solid.count),
     update(distance: number, time: number) {
       detail.visible = distance < reach;
       for (let i = 0; i < rotors.length; i++) rotors[i].rotation.z = time * (0.25 + 0.04 * i) + i;

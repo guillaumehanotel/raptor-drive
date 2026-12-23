@@ -1,0 +1,472 @@
+# Suivi : événements dynamiques
+
+Mise en œuvre de `docs/idees-evenements-dynamiques.md`, commencée le 23/12/2026 à partir de `e2e1157`.
+**À relire après chaque compactage, avant toute action.**
+
+États : `à faire`, `fait`, `adapté` (même idée, autre forme), `écarté` (raison donnée).
+
+## Prochaine action
+
+Lot 2 : socle (`src/events/`), puis lots 3 à 15.
+
+## Lots
+
+| Lot | État | Commit |
+|---|---|---|
+| 0 Mesure de départ | fait | `e2e1157` |
+| 1 Lieux | fait | voir git |
+| 2 Socle | à faire | |
+| 3 Désert qui respire | à faire | |
+| 4 Faune | à faire | |
+| 5 Ciel | à faire | |
+| 6 Nuit et heures | à faire | |
+| 7 Accidents et décors | à faire | |
+| 8 Train | à faire | |
+| 9 Circulation | à faire | |
+| 10 Hordes et Uruk-hai | à faire | |
+| 11 Géologie | à faire | |
+| 12 Tempêtes et phénomènes rares | à faire | |
+| 13 Chaînes et mystères | à faire | |
+| 14 Radio | à faire | |
+| 15 Équilibrage | à faire | |
+| 16 Bilan, mail, extinction | à faire | |
+
+## Décisions
+
+- Lieux : seuls ceux qui ont des modèles importés convaincants existent. Retirés : motel, aire de repos, poste de contrôle, panneau, village, centrale solaire, raffinerie, observatoire, port, anneau, carrière, motocross, barrage, canal. Ouvrages gardés : ponts, tunnels, voie, échangeur, glissières, oléoduc, aqueduc.
+- Un seul matériau vieilli partagé par tout le « kit » (`src/kit.ts`) : peu de changements d'état pour la carte graphique, aspect cohérent entre catalogues.
+- `node tools/live.mjs` conduit le vrai jeu et mesure les images ; `node tools/find-sites.mjs` donne où voir chaque lieu.
+- `tools/test-dial.mjs` se lance avec `node --experimental-strip-types` (déjà le cas avant).
+
+## Mesures
+
+Banc 1920 × 1080, RTX 4070 Ti SUPER, moyenne ms / 95e centile / carte ms.
+
+| Scène | `e2e1157` | Lot 1 |
+|---|---|---|
+| dunes | 18,60 / 33,30 / 9,75 | 16,67 / 16,8 / 7,82 |
+| cliffs | 16,93 / 16,80 / 8,77 | 17,03 / 16,8 / 8,82 |
+| salt | 16,68 / 16,75 / 7,33 | 16,67 / 16,7 / 8,63 |
+| drive | 19,59 / 33,40 / 12,36 | 18,71 / 33,3 / 11,44 |
+| cabin | 30,73 / 49,90 / 23,44 | |
+| sunset | 16,79 / 16,80 / 8,39 | |
+| night | 17,20 / 16,80 / 8,73 | 17,25 / 16,8 / 9,10 |
+| storm | 17,00 / 16,80 / 8,66 | |
+
+## §2 Micro-événements — Le désert qui respire
+
+| Élément | État | Où, preuve ou raison |
+|---|---|---|
+| Boule de branches sèches | à faire | |
+| Sac plastique | à faire | |
+| Journal abandonné | à faire | |
+| Petit tourbillon de sable | à faire | |
+| Rafale de sable | à faire | |
+| Lézard | à faire | |
+| Serpent | à faire | |
+| Corbeaux | à faire | |
+| Végétation sèche | à faire | |
+| Panneau métallique | à faire | |
+| Tôle détachée | à faire | |
+| Cailloux | à faire | |
+| Câble électrique | à faire | |
+| Insectes | à faire | |
+| Poussière sur les crêtes | à faire | |
+| Canette abandonnée | à faire | |
+| Enseigne lumineuse | à faire | |
+| Bâche déchirée | à faire | |
+| Souffle du véhicule | à faire | |
+
+## §3 La faune
+
+| Élément | État | Où, preuve ou raison |
+|---|---|---|
+| Vautours | à faire | |
+| Corbeaux | à faire | |
+| Coyotes | à faire | |
+| Chacals | à faire | |
+| Fennecs | à faire | |
+| Kangourous | à faire | |
+| Dromadaires | à faire | |
+| Chevaux sauvages | à faire | |
+| Oryx | à faire | |
+| Vigognes | à faire | |
+| Chèvres sauvages | à faire | |
+| Chauves-souris | à faire | |
+| Flamants roses | à faire | |
+| Chiens errants | à faire | |
+| Des vautours annoncent une carcasse ou un accident | à faire | |
+| Des oiseaux qui s'envolent signalent une horde cachée | à faire | |
+| Des insectes indiquent une présence d'eau | à faire | |
+| Un troupeau qui fuit annonce une perturbation | à faire | |
+| Des chauves-souris permettent de repérer une grotte | à faire | |
+| Troupeau mené par un seul animal, qui se sépare en deux | à faire | |
+
+## §4 Les phénomènes météorologiques
+
+| Élément | État | Où, preuve ou raison |
+|---|---|---|
+| Vent de sable | à faire | |
+| Mirage | à faire | |
+| Brume matinale | à faire | |
+| Nuages de poussière | à faire | |
+| Rafales latérales | à faire | |
+| Brouillard salin | à faire | |
+| Nuages passagers | à faire | |
+| Petites averses | à faire | |
+| Dust devils (5 à 100 m, groupes, aspiration, traversables) | à faire | |
+| Front de tempête en 7 phases, avec traces | à faire | |
+| Orage sec | à faire | |
+| Pluie dans le désert | à faire | |
+| Tempête électrique | à faire | |
+| Crue éclair | à faire | |
+| Tornade de sable géante | à faire | |
+| Chute de grêle | à faire | |
+| Nuage de cendres | à faire | |
+| Tempête nocturne | à faire | |
+
+## §5 Les événements routiers
+
+| Élément | État | Où, preuve ou raison |
+|---|---|---|
+| Camion-citerne | à faire | |
+| Convoi militaire | à faire | |
+| Pick-up de survivants | à faire | |
+| Motards | à faire | |
+| Concurrent solitaire | à faire | |
+| Camion fou | à faire | |
+| Buggy de rallye | à faire | |
+| Dépanneuse | à faire | |
+| Bus abandonné en mouvement | à faire | |
+| Véhicule poursuivi | à faire | |
+| Camion de marchandises | à faire | |
+| Voiture fantôme | à faire | |
+| Camion renversé en travers de la route | à faire | |
+| Citerne percée qui laisse une traînée inflammable | à faire | |
+| Transporteur de voitures accidenté servant de rampe | à faire | |
+| Semi-remorque suspendu au bord d'une falaise | à faire | |
+| Carambolage de quinze véhicules sur une autoroute | à faire | |
+| Bus renversé rempli de zombies | à faire | |
+| Pont en cours d'effondrement | à faire | |
+| Voiture abandonnée dont le moteur tourne encore | à faire | |
+| Barrière défoncée suivie de traces de freinage jusqu'au ravin | à faire | |
+| Camion de bois ayant perdu son chargement | à faire | |
+| Remorque contenant des dizaines de pneus qui dévalent la route | à faire | |
+| La remorque qui lâche | à faire | |
+
+## §6 Les événements ferroviaires
+
+| Élément | État | Où, preuve ou raison |
+|---|---|---|
+| Une locomotive diesel | à faire | |
+| Entre 10 et 40 wagons | à faire | |
+| Une vitesse de 40 à 100 km/h | à faire | |
+| Un klaxon audible à grande distance | à faire | |
+| Un long panache de fumée | à faire | |
+| Des vibrations à proximité des rails | à faire | |
+| Des feux rouges aux passages à niveau | à faire | |
+| Des wagons plats pouvant transporter des véhicules | à faire | |
+| Train militaire chargé de blindés | à faire | |
+| Train-citerne dont un wagon est en feu | à faire | |
+| Train complètement rouillé roulant de nuit | à faire | |
+| Train transportant des conteneurs ouverts remplis de zombies | à faire | |
+| Train déraillé qui bloque un canyon | à faire | |
+| Train de marchandises perdant progressivement sa cargaison | à faire | |
+
+## §7 Le ciel doit également vivre
+
+| Élément | État | Où, preuve ou raison |
+|---|---|---|
+| Avion de ligne | à faire | |
+| Petit avion à hélice | à faire | |
+| Hélicoptère | à faire | |
+| Chasseurs militaires | à faire | |
+| Avion cargo | à faire | |
+| Ballon météo | à faire | |
+| Drone | à faire | |
+| Fusée éclairante | à faire | |
+| Avion en difficulté | à faire | |
+| Étoile filante | à faire | |
+| Pluie de météores | à faire | |
+| Satellite | à faire | |
+| Rentrée atmosphérique | à faire | |
+| Éclipse solaire | à faire | |
+| Passage de chasseurs à très basse altitude, son décalé | à faire | |
+
+## §8 Les hordes et événements post-apocalyptiques
+
+| Élément | État | Où, preuve ou raison |
+|---|---|---|
+| Groupe errant sur une autoroute déserte | à faire | |
+| Horde qui traverse une plaine en migration | à faire | |
+| Zombies agglutinés devant une porte de bunker | à faire | |
+| Groupe qui tombe d'un camion ouvert | à faire | |
+| Zombies qui émergent d'une tempête de sable | à faire | |
+| Station-service apparemment vide qui s'anime au premier coup de klaxon | à faire | |
+| Zombies couchés au milieu d'un cimetière de voitures | à faire | |
+| Groupe attiré par une alarme de véhicule | à faire | |
+| Horreurs qui sortent d'un tunnel au coucher du soleil | à faire | |
+| Zombies qui tombent d'un pont au passage du joueur | à faire | |
+| Colonne de silhouettes avançant dans le brouillard matinal | à faire | |
+| Patrouille en formation | à faire | |
+| Barrage improvisé sur une route | à faire | |
+| Campement éclairé par des braseros | à faire | |
+| Colonne de marche dans un canyon | à faire | |
+| Groupe qui descend une colline en courant | à faire | |
+| Sentinelles sur les ruines d'un ouvrage | à faire | |
+| Rassemblement autour d'un feu de camp | à faire | |
+| Affrontement avec une horde de zombies | à faire | |
+| Au-delà de 250 m | à faire | |
+| 80–250 m | à faire | |
+| 25–80 m | à faire | |
+| Moins de 25 m | à faire | |
+| Horde géante de 300 à 500, quatre paliers de distance | à faire | |
+
+## §9 Les événements géologiques
+
+| Élément | État | Où, preuve ou raison |
+|---|---|---|
+| Éboulement de canyon | à faire | |
+| Avalanche de sable | à faire | |
+| Effondrement d'une arche | à faire | |
+| Affaissement d'une mine | à faire | |
+| Fissure dans un lac salé | à faire | |
+| Chute de pierres | à faire | |
+| Geyser de vapeur | à faire | |
+| Coulée de boue | à faire | |
+| Tremblement de terre | à faire | |
+| Dune mouvante | à faire | |
+| Effondrement de terrain | à faire | |
+
+## §10 Les décors interactifs
+
+| Élément | État | Où, preuve ou raison |
+|---|---|---|
+| Château d'eau | à faire | |
+| Éolienne | à faire | |
+| Pylône électrique | à faire | |
+| Réservoir de propane | à faire | |
+| Pompe à essence | à faire | |
+| Station de lavage | à faire | |
+| Panneau publicitaire | à faire | |
+| Clôture grillagée | à faire | |
+| Hangar | à faire | |
+| Serre abandonnée | à faire | |
+| Silo à grain | à faire | |
+| Grue de chantier | à faire | |
+| Convoyeur de carrière | à faire | |
+| Scie industrielle | à faire | |
+| Pompe à pétrole | à faire | |
+| Barrage routier | à faire | |
+| Portail de péage | à faire | |
+| Lavomatic abandonné | à faire | |
+| Antenne satellite | à faire | |
+| Sirène de défense civile | à faire | |
+| Groupe électrogène | à faire | |
+| Pile de pneus | à faire | |
+| Camping-car | à faire | |
+
+## §11 De nouveaux lieux et assets à ajouter
+
+| Élément | État | Où, preuve ou raison |
+|---|---|---|
+| Immense mine à ciel ouvert avec engins géants | adapté | Usine de minerai (`plant`, broyeurs et convoyeurs importés) ; pas de fosse creusée |
+| Excavatrice à roue-pelle | écarté | aucun modèle libre convaincant trouvé |
+| Champs de pompes à pétrole | fait | `pump` dans `src/places.ts` |
+| Raffinerie avec torchères actives | adapté | Dépôt de carburant (`depot`), feu actif selon l'événement |
+| Centrale thermique avec tours aéroréfrigérantes | écarté | aucun modèle libre convaincant |
+| Centrale solaire à miroirs entourant une tour lumineuse | écarté | aucun modèle libre convaincant |
+| Cimetière d'éoliennes démantelées | adapté | Parc éolien `wind`, rotors en partie bloqués |
+| Parc de stockage de conteneurs | fait | dans la gare de fret (`railyard`) |
+| Chantier naval au milieu d'un lac asséché | adapté | Bateaux échoués sur le sel (`ships`) |
+| Complexe de concassage de pierres | fait | `plant` |
+| Pipeline éventré | écarté | l'oléoduc existant reste ; pas de modèle de brèche |
+| Décharge automobile avec compacteur | adapté | Casse automobile (`scrapyard`) sans compacteur, aucun modèle |
+| Usine de dessalement abandonnée | écarté | aucun modèle libre convaincant |
+| Silo à missiles ouvert | fait | `silo`, une trappe ouverte et une fermée |
+| Base souterraine accessible par une grande rampe | écarté | demanderait de creuser le relief |
+| Radar géant rotatif | adapté | `radar`, trois paraboles de 27 à 34 m |
+| Champ d'antennes paraboliques | fait | `radar` |
+| Centre d'essais nucléaires | écarté | aucun modèle libre convaincant |
+| Ville factice destinée aux essais militaires | écarté | trop proche de la ville en ruine |
+| Bunker éventré | écarté | aucun modèle libre convaincant |
+| Cimetière de chars | adapté | chars alignés dans la base militaire |
+| Ballon captif de surveillance | écarté | aucun modèle libre convaincant |
+| Centre de lancement spatial | écarté | aucun modèle libre convaincant |
+| Cratère entouré d'un périmètre de quarantaine | à faire | |
+| Laboratoire improvisé sous des tentes | adapté | tentes du camp et du site fossile |
+| Drive-in abandonné avec écran géant | écarté | aucun modèle libre convaincant |
+| Parc d'attractions rouillé | écarté | aucun modèle libre convaincant |
+| Grande roue tournant avec le vent | écarté | aucun modèle libre convaincant |
+| Casino isolé au milieu du désert | écarté | aucun modèle libre convaincant |
+| Diner américain aux néons défaillants | écarté | modèles trouvés trop « jouet » |
+| Station-service gigantesque pour poids lourds | adapté | Relais routier (`truckstop`) avec semi-remorques |
+| Parking à étages partiellement effondré | écarté | aucun modèle libre convaincant |
+| Centre commercial abandonné traversable | écarté | aucun modèle libre convaincant |
+| Village de caravanes | adapté | Camp de survivants (`camp`) |
+| Motel enseveli sous le sable | écarté | le motel fait maison est retiré, pas de remplaçant |
+| Lotissement fantôme | adapté | Ville en ruine existante |
+| Autodrome ovale désaffecté | écarté | l'anneau fait maison est retiré comme demandé |
+| Autoroute inachevée | adapté | pont effondré et nationales abandonnées existants |
+| Échangeur à plusieurs niveaux | fait | existait déjà (`interchange`) |
+| Route suspendue au flanc d'un canyon | écarté | demanderait de creuser le relief |
+| Forêt pétrifiée | adapté | troncs morts dispersés existants (`src/scatter.ts`) |
+| Champ de cristaux de sel géants | écarté | aucun modèle libre convaincant |
+| Ancien récif fossilisé | écarté | aucun modèle libre convaincant |
+| Squelette de baleine dans un désert asséché | adapté | Ossements géants (`fossil`), cages thoraciques de 28 m |
+| Squelettes de dinosaures | adapté | même lieu |
+| Grottes traversantes | adapté | tunnels et arches existants |
+| Cheminées de fée | adapté | aiguilles rocheuses existantes (`src/landmarks.ts`) |
+| Labyrinthe de formations rocheuses | adapté | canyons existants |
+| Cratère météoritique | à faire |  |
+| Arches naturelles successives | fait | existait déjà (`src/landmarks.ts`) |
+| Sources chaudes colorées | à faire | |
+| Lac temporaire rempli de flamants roses | à faire | |
+| Dunes noires volcaniques | à faire | |
+| Ancienne cité engloutie par le sable | adapté | ville en ruine à demi ensablée existante |
+| Navire pétrolier échoué à plusieurs kilomètres de toute étendue d'eau | adapté | bateaux en bois échoués ; pas de pétrolier libre convaincant |
+
+## §12 Les événements qui évoluent avec l'heure
+
+| Élément | État | Où, preuve ou raison |
+|---|---|---|
+| 4 h – 6 h | à faire | |
+| 6 h – 9 h | à faire | |
+| 9 h – 12 h | à faire | |
+| 12 h – 16 h | à faire | |
+| 16 h – 18 h | à faire | |
+| 18 h – 20 h | à faire | |
+| 20 h – 23 h | à faire | |
+| 23 h – 4 h | à faire | |
+| Des fenêtres s'allument occasionnellement dans une ville supposée abandonnée | à faire | |
+| Des phares apparaissent sur une route parallèle | à faire | |
+| Une balise aéronautique rouge clignote au sommet d'une montagne | à faire | |
+| Un faisceau de projecteur balaie une base militaire | à faire | |
+| Un incendie éclaire l'horizon | à faire | |
+| Des silhouettes passent derrière les fenêtres d'un motel | à faire | |
+| Un néon grésille à plusieurs centaines de mètres | à faire | |
+| Des yeux d'animaux réfléchissent les phares | à faire | |
+| Une sirène retentit dans une ville fantôme | à faire | |
+
+## §13 Les événements en chaîne — Ma fonctionnalité préférée
+
+| Élément | État | Où, preuve ou raison |
+|---|---|---|
+| Exemple A : crash aérien | à faire | |
+| Exemple B : tempête | à faire | |
+| Exemple C : panne électrique | à faire | |
+| Exemple D : train | à faire | |
+
+## §14 Des événements exceptionnels et mystérieux
+
+| Élément | État | Où, preuve ou raison |
+|---|---|---|
+| Le convoi fantôme | à faire | |
+| La lumière dans le ciel | à faire | |
+| La ville réveillée | à faire | |
+| La chasse sauvage | à faire | |
+| La grande migration | à faire | |
+| Le soleil noir | à faire | |
+| Le dernier vol | à faire | |
+| La pluie de feu | à faire | |
+| La sirène | à faire | |
+| La tempête rouge | à faire | |
+| La course fantôme | à faire | |
+| Le signal | à faire | |
+| Le cimetière réveillé | à faire | |
+| Le mur | à faire | |
+
+## §15 Le son et la radio comme éléments du monde
+
+| Élément | État | Où, preuve ou raison |
+|---|---|---|
+| Klaxon d'un train lointain | à faire | |
+| Réacteur d'avion | à faire | |
+| Tonnerre qui résonne dans les canyons | à faire | |
+| Tôle qui claque dans un hangar | à faire | |
+| Câbles électriques qui sifflent | à faire | |
+| Hurlement de coyote | à faire | |
+| Cri de vautour | à faire | |
+| Éboulement derrière une montagne | à faire | |
+| Sirène lointaine | à faire | |
+| Moteur d'un véhicule invisible derrière une dune | à faire | |
+| Bourdonnement d'une ligne électrique | à faire | |
+| Crépitement d'un feu de camp | à faire | |
+| Grincement d'une éolienne | à faire | |
+| Bulletin radio sur un front de sable | à faire | |
+| Transmission improvisée | à faire | |
+| Signal de détresse plus clair en approchant | à faire | |
+| Canal radio indépendant de la musique | à faire | |
+
+## §17 Les packs d’assets à rechercher en priorité
+
+| Élément | État | Où, preuve ou raison |
+|---|---|---|
+| Déchets désertiques | à faire | |
+| Faune aérienne | à faire | |
+| Faune terrestre | à faire | |
+| Fret ferroviaire | à faire | |
+| Transport routier | à faire | |
+| Aéronautique | à faire | |
+| Accidents | à faire | |
+| Installations industrielles | à faire | |
+| Survivants | à faire | |
+| Signalisation animée | à faire | |
+| Catastrophes | à faire | |
+
+## §18 Ce que je développerais en premier
+
+| Élément | État | Où, preuve ou raison |
+|---|---|---|
+| Dust devils et rafales localisées | à faire | |
+| Vautours et oiseaux qui s'envolent | à faire | |
+| Déchets animés par le vent et le véhicule | à faire | |
+| Colonnes de fumée et incendies lointains | à faire | |
+| Passages d'avions et d'hélicoptères | à faire | |
+| Événements sonores spatialisés | à faire | |
+| Enseignes, éclairages et vie nocturne | à faire | |
+| Accidents routiers procéduraux | à faire | |
+| Trains de marchandises | à faire | |
+| Hordes migratoires | à faire | |
+| Troupeaux d'animaux | à faire | |
+| Tempêtes géographiques | à faire | |
+| Véhicules autonomes et convois | à faire | |
+| Éboulements dynamiques | à faire | |
+| Événements en chaîne | à faire | |
+| 00:00 Départ au lever du soleil, légère brume dans la vallée. | à faire | |
+| 00:25 Une boule de branches sèches traverse la route. | à faire | |
+| 00:50 Des corbeaux décollent d'une voiture abandonnée. | à faire | |
+| 01:20 Deux chasseurs passent à très basse altitude. | à faire | |
+| 02:10 Un tourbillon de sable se forme au pied d'une dune. | à faire | |
+| 02:45 Le joueur aperçoit une colonne de fumée au loin. | à faire | |
+| 03:30 Un camion-citerne accidenté brûle sur le bord de la route. Une horde commence à arriver. | à faire | |
+| 04:15 Longue traversée silencieuse d'un lac salé. | à faire | |
+| 05:20 Un troupeau de chevaux galope parallèlement au véhicule. | à faire | |
+| 06:00 Un klaxon de train retentit derrière une montagne. | à faire | |
+| 06:40 Le joueur rejoint le train et roule à côté des wagons. | à faire | |
+| 07:30 Une fusée éclairante monte au-dessus d'un village. | à faire | |
+| 08:15 Le vent se renforce. Des papiers et des tôles traversent la route. | à faire | |
+| 09:00 Un immense front de sable apparaît à l'horizon. | à faire | |
+| 09:40 Un convoi militaire sort de la poussière en sens inverse. | à faire | |
+| 10:00 Le joueur est englouti par la tempête, seuls les phares des véhicules restent visibles. | à faire | |
+
+## §16 Règles du directeur
+
+| Élément | État | Où, preuve ou raison |
+|---|---|---|
+| Trois niveaux de simulation | à faire | |
+| Événement = données, position déduite du temps | à faire | |
+| Budgets | à faire | |
+| Gestionnaire sous 0,3 ms par image | à faire | |
+| Probabilité pondérée | à faire | |
+| Aucun train hors des rails | à faire | |
+| Aucun troupeau sur une falaise | à faire | |
+| Aucun accident qui surgit devant le véhicule | à faire | |
+| Aucun obstacle incontournable | à faire | |
+| Aucun événement majeur répété | à faire | |
+| Aucun chargement au moment de l’apparition | à faire | |
+| Indépendant de la direction de la caméra | à faire | |
+| Cohérent après un demi-tour | à faire | |
+| Traces persistantes | à faire | |
+| Périodes de calme | à faire | |
+| Réglage dans le menu | à faire | |

@@ -12,13 +12,13 @@ const TILE = 128;
 const BANK = { least: 57, most: 118, reach: 136 };
 export const CLIMATES = ['Sahara', 'Mojave', 'Outback', 'Atacama', 'Namib', 'Arizona'] as const;
 export const SITE_NAMES = {
-  fuel: 'Station-service', motel: 'Motel', checkpoint: 'Poste de contrôle', rest: 'Aire de repos',
-  village: 'Village fantôme', ruins: 'Ville en ruine', mine: 'Carrière', refinery: 'Raffinerie', pump: 'Champ pétrolier',
-  solar: 'Centrale solaire', wind: 'Parc éolien', airfield: 'Aérodrome', boneyard: 'Cimetière d’avions',
-  dam: 'Barrage à sec', base: 'Base militaire', observatory: 'Observatoire', port: 'Port échoué',
-  oasis: 'Oasis', race: 'Anneau d’essai', jumps: 'Terrain de motocross', canal: 'Canal de décharge',
+  fuel: 'Station-service', truckstop: 'Relais routier', roadblock: 'Barrage routier',
+  ruins: 'Ville en ruine', scrapyard: 'Casse automobile', camp: 'Camp de survivants',
+  pump: 'Champ pétrolier', depot: 'Dépôt de carburant', plant: 'Usine de minerai', railyard: 'Gare de fret', wind: 'Parc éolien', pipes: 'Chantier de buses',
+  base: 'Base militaire', silo: 'Silo à missiles', radar: 'Station radar', airfield: 'Aérodrome', boneyard: 'Cimetière d’avions',
+  ships: 'Bateaux échoués', oasis: 'Oasis', fossil: 'Ossements géants', crash: 'Avion écrasé',
   bridge: 'Viaduc', broken: 'Pont effondré', tunnel: 'Tunnel', pipe: 'Oléoduc', rail: 'Train abandonné',
-  aqueduct: 'Aqueduc', interchange: 'Échangeur', wreck: 'Épave', billboard: 'Panneau',
+  aqueduct: 'Aqueduc', interchange: 'Échangeur', wreck: 'Épave',
   power: 'Ligne électrique', sign: 'Borne', barrier: 'Glissière',
   track: 'Voie ferrée', pipeline: 'Oléoduc', portal: 'Tunnel ferroviaire',
 };
@@ -375,9 +375,8 @@ export class Atlas {
       };
       small('sign', route.stop - 36 - roll(34) * 42, -bank * (width + 2.6 + roll(33) * 2), 3, bank * 0.15);
       small('wreck', route.stop + roll(36) * 97 - 42, -bank * (width + 6 + roll(35) * 24), 8, roll(37) * Math.PI * 2);
-      small('billboard', route.stop + 118 + roll(39) * 38, bank * (width + 10 + roll(38) * 14), 9, bank * (0.2 + roll(40) * 0.5));
     }
-    const radius = big === 'airfield' ? 350 : big === 'mine' || big === 'race' ? 140 : big === 'oasis' ? 62 : 95;
+    const radius = big === 'airfield' ? 350 : big === 'oasis' ? 62 : 95;
     const junction = on(turnout);
     const { kind: crossing, x: crossingX, offset: crossingZ, y: deck, z: crossingAt, skew } = route.crossing;
     site(crossing, crossingX, deck, crossingAt, 112, skew);
@@ -417,7 +416,7 @@ export class Atlas {
       // footprint. Large facilities sit further inland. Valleys favour water and ports.
       const airstrip = big === 'airfield';
       const extent = airstrip ? 365 : radius;
-      const low = big === 'oasis' || big === 'port' || big === 'dam';
+      const low = big === 'oasis' || big === 'ships';
       const away = feature ? -Math.sign(feature.x - junction.x) : programme.bank; // the last resort is on the other side
       const candidates = [];
       for (let n = 0; n < 8; n++) {
@@ -434,15 +433,14 @@ export class Atlas {
         const roughness = Math.abs(this.height(p.x + radius * 0.65, p.z) - ground)
           + Math.abs(this.height(p.x, p.z - radius * 0.65) - ground);
         const score = roughness * 0.55 + Math.abs(ground - y) * 0.38 + roll(240 + n) * 11
-          + (low ? ground * 0.5 : big === 'observatory' ? -ground * 0.66 : 0);
+          + (low ? ground * 0.5 : big === 'radar' ? -ground * 0.66 : 0);
         candidates.push({ p, ground, score, sign, drift, setback });
       }
       const { p: hub, ground, sign, drift, setback } = candidates.reduce((a, b) => a.score < b.score ? a : b);
       const heading = Math.atan2(hub.x - junction.x, drift) + (roll(250) - 0.5) * 0.7;
-      // The central aisle of these structures runs along local Z, the others open on -X.
-      const axial = big === 'dam' || big === 'base' || big === 'canal' || big === 'port' || big === 'refinery';
-      const yaw = axial ? heading : heading - Math.PI / 2;
-      const apron = airstrip ? 57 : radius * (big === 'mine' ? 0.91 : big === 'race' ? 0.7 : 0.65);
+      // They open on -X.
+      const yaw = heading - Math.PI / 2;
+      const apron = airstrip ? 57 : radius * 0.65;
       const reach = Math.hypot(setback, drift) - (airstrip ? 80 : radius);
       const riseLimit = Math.max(0, reach - 45) * 0.055;
       hub.y += Math.max(-riseLimit, Math.min(riseLimit, ground - y));
@@ -575,7 +573,7 @@ export class Atlas {
     const main = (z: number) => z < north.z ? route.way.at(z - start.z) : beyond.way.at(z - north.z);
     const bank = Math.sign(a.x - main(a.z));
     if (bank !== Math.sign(b.x - main(b.z)) || a.kind === 'airfield' || b.kind === 'airfield') return null;
-    const edge = (s: Site) => s.radius * (s.kind === 'mine' ? 0.91 : s.kind === 'race' ? 0.7 : 0.65);
+    const edge = (s: Site) => s.radius * 0.65;
     const z0 = a.z + edge(a), length = b.z - edge(b) - z0, column = i * SPACING;
     if (length < 1200) return null;
 
@@ -701,6 +699,9 @@ export class Atlas {
     return this.tile(cx, cz).sites.filter(s => Math.floor(s.x / TILE) === cx && Math.floor(s.z / TILE) === cz);
   }
 
+  /** Every place whose ground reaches this tile, wherever its centre is. */
+  around(cx: number, cz: number): Site[] { return this.tile(cx, cz).sites; }
+
   nearby(x: number, z: number): Site | undefined {
     return this.tile(Math.floor(x / TILE), Math.floor(z / TILE)).sites.find(s =>
       !minor(s) && square(x - s.x) + square(z - s.z) < square(s.radius + 20));
@@ -798,26 +799,10 @@ export class Atlas {
         h += smoothstep(86, 46, Math.abs(v)) * smoothstep(8, 21, Math.abs(u)) * 19;
         // The hill it goes under: the ground comes down to the portals and to the roof.
         h += Math.max(0, natural - site.y - 19) * smoothstep(21, 90, Math.abs(u));
-      } else if (kind === 'observatory') {
-        h += 28 * smoothstep(93, 37, d);
-      } else if (kind === 'mine') {
-        const r = Math.max(0, 125 - d);
-        const spiral = (r / 32 - Math.atan2(v, u) / (Math.PI * 2) + 10) % 1;
-        h -= r * 0.32 + smoothstep(0.13, 0.25, spiral) * smoothstep(0.42, 0.3, spiral) * 2.8 * smoothstep(0, 10, r);
-        if (spiral < 0.14) p.gravel = 1;
       } else if (kind === 'oasis') {
         d += 8 * perlin(u / 16, v / 16, site.seed);
         p.mud = smoothstep(40, 28, d);
         h -= smoothstep(35, 18, d) * 0.85;
-      } else if (kind === 'jumps') {
-        h += Math.max(0, Math.sin(v * 0.19)) ** 2 * (1.7 + 1.6 * Math.cos(u * 0.09)) * smoothstep(92, 65, d);
-      } else if (kind === 'canal') {
-        h -= 6 * smoothstep(25, 10, Math.abs(u)) * smoothstep(94, 70, Math.abs(v));
-      } else if (kind === 'race') {
-        const ring = Math.abs(d - 89);
-        h += smoothstep(84, 105, d) * smoothstep(126, 109, d) * 6;
-        p.road = smoothstep(12, 9, ring);
-        p.axis = d - 89; p.width = 10;
       } else if (kind === 'airfield' && Math.abs(v) < 332 && Math.abs(u) < 22) {
         p.road = smoothstep(21, 19, Math.abs(u));
         p.axis = u; p.width = 20;
@@ -825,10 +810,10 @@ export class Atlas {
       // Feather the apron into the shoulders without flattening the driving surface.
       // A structure rules the road inside its own radius, the road rules everywhere else.
       const own = lane && (lane.profile || !lane.dirt) ? smoothstep(lane.width + 6, lane.width + 3, Math.sqrt(best)) : 0;
-      const keep = kind === 'race' || kind === 'airfield' ? 0
+      const keep = kind === 'airfield' ? 0
         : cross || kind === 'tunnel' ? own * smoothstep(site.radius - 14, site.radius, d) : own;
       p.height = lerp(p.height, h, flat * (1 - keep));
-      if (kind === 'port' || kind === 'dam') p.salt = Math.max(p.salt, 0.88 * flat);
+      if (kind === 'ships') p.salt = Math.max(p.salt, 0.88 * flat);
       else p.salt *= 1 - flat;
       p.rock *= 1 - flat;
       p.reserve = Math.max(p.reserve, flat);

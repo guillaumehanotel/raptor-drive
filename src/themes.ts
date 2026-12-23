@@ -18,26 +18,26 @@ interface Rule {
 
 export const THEMES: Record<Theme, Rule> = {
   industry: {
-    stops: ['fuel', 'fuel', 'rest'], alone: 0.2, empty: 0.06, crossings: ['bridge', 'broken'],
-    places: [['pump', 4], ['mine', 3], ['refinery', 2.4], ['wind', 1.2], ['solar', 1.2]],
+    stops: ['fuel', 'fuel', 'truckstop'], alone: 0.2, empty: 0.06, crossings: ['bridge', 'broken'],
+    places: [['pump', 3], ['depot', 2.8], ['railyard', 2.2], ['plant', 2], ['pipes', 1], ['wind', 0.8]],
   },
   // Where there was water.
   dry: {
-    stops: ['motel', 'rest', 'fuel'], alone: 0.3, empty: 0.12, crossings: ['aqueduct', 'aqueduct', 'bridge'],
-    places: [['port', 2.6], ['dam', 2.2], ['canal', 2.4], ['oasis', 2.2], ['village', 1]],
+    stops: ['truckstop', 'fuel'], alone: 0.3, empty: 0.12, crossings: ['aqueduct', 'aqueduct', 'bridge'],
+    places: [['ships', 2.8], ['oasis', 2.4], ['pipes', 1.8], ['fossil', 1.8], ['camp', 0.8]],
   },
   military: {
-    stops: ['checkpoint', 'checkpoint', 'fuel'], alone: 0.25, empty: 0.1, crossings: ['bridge', 'broken'],
-    places: [['base', 3.4], ['airfield', 2.4], ['boneyard', 2.4], ['observatory', 1.6]],
+    stops: ['roadblock', 'roadblock', 'fuel'], alone: 0.25, empty: 0.1, crossings: ['bridge', 'broken'],
+    places: [['base', 2.8], ['silo', 2.2], ['airfield', 2.2], ['boneyard', 1.8], ['radar', 1.6]],
   },
   ghost: {
-    stops: ['motel', 'fuel', 'rest'], alone: 0.18, empty: 0.06, crossings: ['broken', 'broken', 'aqueduct'],
-    places: [['village', 4], ['ruins', 3.6], ['canal', 0.7]],
+    stops: ['truckstop', 'fuel', 'fuel'], alone: 0.18, empty: 0.06, crossings: ['broken', 'broken', 'aqueduct'],
+    places: [['ruins', 3.2], ['scrapyard', 3.2], ['camp', 2.4]],
   },
   // Hardly anything: what stands there is seen from far.
   open: {
-    stops: ['fuel', 'rest'], alone: 0.6, empty: 0.34, crossings: ['bridge', 'broken'],
-    places: [['wind', 2.2], ['solar', 2], ['race', 1.6], ['jumps', 1.8], ['observatory', 1.2]],
+    stops: ['fuel', 'truckstop'], alone: 0.6, empty: 0.34, crossings: ['bridge', 'broken'],
+    places: [['wind', 2], ['crash', 2.2], ['radar', 1.4], ['fossil', 1.6], ['boneyard', 0.8]],
   },
 };
 
@@ -83,7 +83,7 @@ export interface Programme {
 }
 
 /** Too large, or too shaped, to stand inside a loop. */
-const OPEN_AIR: Kind[] = ['mine', 'race', 'oasis', 'ruins'];
+const OPEN_AIR: Kind[] = ['oasis', 'ruins', 'plant', 'railyard'];
 
 export function programmeOf(i: number, j: number, seed: number, shares: Shares, formOf: (i: number, j: number) => Landform): Programme {
   const [a, b] = groupOf(i, j, seed + 40), fits = FITS[formOf(Math.round((a + 0.5) * GROUP), Math.round((b + 0.5) * GROUP))];

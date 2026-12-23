@@ -140,6 +140,24 @@ export function scatter(data: ChunkData, terrain: Terrain): Item[] {
       else item('branch', 'dead_branch', 1.8 + rnd() * 2, 0.5, 0.05);
     }
   }
+  // Water: a ring of trees and bushes, on ground kept clear of everything else.
+  for (const pond of terrain.generator.atlas.around(cx, cz)) {
+    if (pond.kind !== 'oasis') continue;
+    for (let n = 0; n < 58; n++) {
+      const rnd = (k: number) => random(n, k, pond.seed + 4000), a = rnd(0) * Math.PI * 2;
+      // The tents are on this side, the way in on the other one.
+      const side = Math.cos(a - pond.yaw), r = 37.5 + 17 * rnd(1) ** 1.6;
+      if (side < -0.93 || (side > 0.9 && r > 40)) continue;
+      const [x, z] = [pond.x + Math.cos(a) * r, pond.z - Math.sin(a) * r];
+      if (x <= cx * CHUNK || z <= cz * CHUNK || x >= (cx + 1) * CHUNK || z >= (cz + 1) * CHUNK) continue;
+      const tree = rnd(2) < 0.42, k = Math.round((z - cz * CHUNK) / CELL) * SIDE + Math.round((x - cx * CHUNK) / CELL);
+      items.push({
+        kind: tree ? 'tree' : 'bush', prop: tree ? rnd(3) < 0.5 ? 'searsia_a' : 'searsia_b' : rnd(3) < 0.5 ? 'bush_a' : 'bush_b',
+        scale: tree ? 2.2 + 1.7 * rnd(4) : 1.4 + 1.6 * rnd(4), x, z, y: terrain.height(x, z) - 0.06, yaw: rnd(5) * 6.28, tilt: 0.05 * (rnd(6) - 0.5),
+        tint: tree ? 0.95 + 0.35 * rnd(7) : 1.4 + 0.6 * rnd(7), light: [light[k * 2], light[k * 2 + 1]], state: 'standing',
+      });
+    }
+  }
   return items;
 }
 

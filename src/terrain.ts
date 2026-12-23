@@ -194,6 +194,10 @@ export class Terrain {
     for (const { data } of this.chunks.values()) yield data;
   }
 
+  *loadedSites(): Iterable<ReturnType<typeof buildSite>> {
+    for (const { sites } of this.chunks.values()) yield* sites;
+  }
+
   /** Ground height, on the same triangles as the mesh and the collider. */
   height(x: number, z: number): number {
     const [cx, cz] = [Math.floor(x / CHUNK), Math.floor(z / CHUNK)];

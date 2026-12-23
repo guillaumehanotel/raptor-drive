@@ -36,6 +36,8 @@ import { SpeedBlur } from './speed-blur';
 import { Spray } from './spray';
 import { Terrain } from './terrain';
 import { loadSiteModels, SITE_FILES } from './site-models';
+import { KIT_FILES, kitSamples, loadKit } from './kit';
+import { KitDebris } from './kit-debris';
 import { bench, render } from './benchmark';
 import { random } from './noise';
 import { Perf } from './perf';
@@ -107,7 +109,7 @@ async function main(): Promise<void> {
     materials: new Step('Matières', count('compilées')),
     display: new Step('Premier affichage', count('objets')),
   };
-  for (const file of ['props.glb', ...SITE_FILES]) prefetch(file, steps.scenery);
+  for (const file of ['props.glb', ...SITE_FILES, ...KIT_FILES]) prefetch(file, steps.scenery);
   prefetch(`${car}.glb`, steps.car);
   prefetch('pete.glb', steps.car);
   if (steps.zombies) for (const { file } of BREEDS) prefetch(file, steps.zombies);
@@ -145,7 +147,7 @@ async function main(): Promise<void> {
   const seed = bench?.seed ?? worldSeed();
   let dustSample = 0;
   const spray = new Spray(scene, fog, bench ? () => random(dustSample++, 0, seed) : Math.random);
-  await loadSiteModels();
+  await Promise.all([loadSiteModels(), loadKit()]);
   const terrain = new Terrain(scene, world, new GroundMaterials(tracks, renderer), seed);
   const setViewDistance = (distance: number) => {
     terrain.setViewDistance(distance);
@@ -156,6 +158,8 @@ async function main(): Promise<void> {
   terrain.follow(0, 0);
   const debris = new Debris(scene, world);
   const props = await Props.load(scene, world, terrain, debris);
+
+  const leftovers = new KitDebris(terrain, debris);
 
   steps.scenery.done();
 
@@ -270,6 +274,7 @@ async function main(): Promise<void> {
   const storm = new Sandstorm(scene, fog, daylight);
   const leaveWorld = () => storm.blow(randomHour(), async () => {
     zombies.clear();
+    leftovers.clear();
     terrain.change(drawSeed());
     await terrain.ready(TRAVEL_DISTANCE);
     props.reset();
@@ -580,7 +585,7 @@ async function main(): Promise<void> {
     flames?.update(vehicle.boostLevel, daylight.night, dt);
     glare.update(camera, vehicle.body, inside && driving, dt);
     perf.time('terrain', () => terrain.follow(x, z));
-    perf.time('props', () => props.update(x, z));
+    perf.time('props', () => { props.update(x, z); leftovers.update(x, z); });
     // The haze hides what is not loaded yet, and draws back as the desert comes in.
     const clear = Math.max(terrain.loadedDistance * terrain.generator.biome.visibility, 300) - 10;
     fog.far = clear < fog.far ? clear : Math.min(clear, fog.far + 500 * dt);
@@ -645,7 +650,7 @@ async function main(): Promise<void> {
       steps.terrain.done();
     }),
     zombies.ready.then(() => {
-      extras = [samples.root, props.samples(), zombies.samples()];
+      extras = [samples.root, kitSamples(), props.samples(), zombies.samples()];
       return compile(renderer, scene, camera, extras, steps.materials);
     }),
   ]);
@@ -694,7 +699,7 @@ async function main(): Promise<void> {
   }
 
   // Hooks for automated checks (headless browser).
-  (window as unknown as { __game: unknown }).__game = { garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming; }, zombies, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, debris, scene, radio, player, RAPIER };
+  (window as unknown as { __game: unknown }).__game = { garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming; }, zombies, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, debris, leftovers, scene, radio, player, RAPIER };
 }
 
 main().catch((err) => {

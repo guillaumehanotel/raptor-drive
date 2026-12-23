@@ -1,0 +1,521 @@
+[
+ {
+  "name": "bizjet",
+  "url": "https://cdn.3dassets.dev/assets/18701/v1/model.glb",
+  "sha256": "4d8a66058c90958bf96f87013f5f8ed5129c03e730dcef9b83f073b89e460c9b",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "bushplane",
+  "url": "https://cdn.3dassets.dev/assets/32567/v1/model.glb",
+  "sha256": "c50f1dd5cd5d7142147dab32775ad12384d1d8365786dbb0c5b468235009470c",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "chg_concrete-sewer-pipes-spread-pieces",
+  "url": "https://static.3dvalley.com/chg/charge.concrete-sewer-pipes-spread-pieces/concrete-sewer-pipes-spread-pieces.glb",
+  "sha256": "f78c47500891ffc07deb7df8aaec910bba4ceed997a769d83dfacdab19c7bd21",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "chg_concrete-sewer-straight-200-distressed",
+  "url": "https://static.3dvalley.com/chg/charge.concrete-sewer-straight-200-distressed/concrete-sewer-straight-200-distressed.glb",
+  "sha256": "8b07213e3c878ba00de4ce954c9f0cbd8ff595b6f0e1b4dc7a7e53e0aaa16192",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "chg_corrugated-metal-sheet-100x205-distressed",
+  "url": "https://static.3dvalley.com/chg/charge.corrugated-metal-sheet-100x205-distressed/corrugated-metal-sheet-100x205-distressed.glb",
+  "sha256": "bf81ad2d0c0402060cbd9c3bf682e3ba0834bce02d2fad45ab58dd228c00d863",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "chg_corrugated-metal-sheet-140x200-bent",
+  "url": "https://static.3dvalley.com/chg/charge.corrugated-metal-sheet-140x200-bent/corrugated-metal-sheet-140x200-bent.glb",
+  "sha256": "a95d7de550e95dc964d839df3a89d9f73c2068e1200658804152143fb289a7b2",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "chg_oil-drum-heavily-dented",
+  "url": "https://static.3dvalley.com/chg/charge.oil-drum-heavily-dented/oil-drum-heavily-dented.glb",
+  "sha256": "6d43745ca50829214a4e20abdd9242f977086d8f502ef2b650cc0f67e4701748",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "chg_pallet",
+  "url": "https://static.3dvalley.com/chg/charge.pallet/pallet.glb",
+  "sha256": "3ead155d0e5a67085a51b3e475d75de9623033cc5c87be749b4a18272d4b832d",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "chg_plastic-barrel-060dia-092-dented",
+  "url": "https://static.3dvalley.com/chg/charge.plastic-barrel-060dia-092-dented/plastic-barrel-060dia-092-dented.glb",
+  "sha256": "b55562e4fe708bc3f2d696001e05bbf56f9195f253a8aa02a672cef7b445a2de",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "chg_silo-500-200-dented",
+  "url": "https://static.3dvalley.com/chg/charge.silo-500-200-dented/silo-500-200-dented.glb",
+  "sha256": "24975f32d393d4aaca87adfe071f16a209a46c70a6e5b5a22394e1f32d5efcc7",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "chg_silo-ripped-and-teared",
+  "url": "https://static.3dvalley.com/chg/charge.silo-ripped-and-teared/silo-ripped-and-teared.glb",
+  "sha256": "eae0dfab95ad2853028e5455bb51277a36a2af071a01dcbd436a6f4c9473e007",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "chg_tarps-cover-large",
+  "url": "https://static.3dvalley.com/chg/charge.tarps-cover-large/tarps-cover-large.glb",
+  "sha256": "bb430822db68ed027b85045f1c022e64e03cf47cf177d0a50a5bc295d71c6b0d",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "chg_traffic-cone-small",
+  "url": "https://static.3dvalley.com/chg/charge.traffic-cone-small/traffic-cone-small.glb",
+  "sha256": "cfa816798424eaad0500ed74a32b51fb641f8b04d575f79957d062e018930f66",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "chg_trashbag-large-1",
+  "url": "https://static.3dvalley.com/chg/charge.trashbag-large-1/trashbag-large-1.glb",
+  "sha256": "4855c60ba3843744d3172d1b320d39b5e4de50e3002aa5e091c715ad0aeaeec2",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "chg_water-tank",
+  "url": "https://static.3dvalley.com/chg/charge.water-tank/water-tank.glb",
+  "sha256": "8e0fbda1eab3ed0aad49f5256afb5904d4ed382fab90d859c227197a16829135",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "chg_worker-vehicle-tire-large-dia200",
+  "url": "https://static.3dvalley.com/chg/charge.worker-vehicle-tire-large-dia200/worker-vehicle-tire-large-dia200.glb",
+  "sha256": "e162358b86e0d47c3cea09eb36f25090caed74b0577db1aa64844d01b6bae8c1",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "chinook",
+  "url": "https://cdn.3dassets.dev/assets/18711/v1/model.glb",
+  "sha256": "627c536c6e2de896b7116ea5a32f725839739817ad1fe0d34025d47008856e0c",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "commandtent",
+  "url": "https://cdn.3dassets.dev/assets/23689/v1/model.glb",
+  "sha256": "4b3bfc0d96560541dfc5306642c06cd08788780a3e50c6c29384312f0ab0e3ae",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "containerwagon",
+  "url": "https://cdn.3dassets.dev/assets/13719/v1/model.glb",
+  "sha256": "a2e5cd2a24b809e098ad97342899ad6636a4fa46690ada825acc37ca5bc430c0",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "dieselpump",
+  "url": "https://cdn.3dassets.dev/assets/13971/v1/model.glb",
+  "sha256": "f9095dda6dc24b1d64c0335599c85980b6875d7c599791e338a784ce4ccd5414",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "dish",
+  "url": "https://cdn.3dassets.dev/assets/37610/v1/model.glb",
+  "sha256": "744938514b4ec1e7262613a2fdbba5b9b8f491b3ae350ba4625d92ab07942cc3",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "erector",
+  "url": "https://cdn.3dassets.dev/assets/15681/v1/model.glb",
+  "sha256": "9781d672ecdfe1d4a79d69b8927a383a87529afec1b873e81e25fc1277e6b79a",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "flatwagon",
+  "url": "https://cdn.3dassets.dev/assets/13678/v1/model.glb",
+  "sha256": "4d2911769d5ffd813291ad5c424aceeae7f80e7b1114c3806234513dcea7f880",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "freighter",
+  "url": "https://cdn.3dassets.dev/assets/32593/v1/model.glb",
+  "sha256": "dac8b49f58ffba031ce85345ca0a9eb834afed68c3067a709e00c57ce5fef95b",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "g3_1950s-pickup-truck",
+  "url": "https://grab3d.com/dl/1950s-pickup-truck/1950s-pickup-truck.glb",
+  "sha256": "16dfcb7588d8e33f87dfb0848eae11b61a14afea14de192d70ee8a646536b024",
+  "author": "Grab3D",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "g3_1970s-pickup-truck",
+  "url": "https://grab3d.com/dl/1970s-pickup-truck/1970s-pickup-truck.glb",
+  "sha256": "aea301232c051319ad0bdf529fc8cfad960a554d6dbb66d922218d4d7ab0a755",
+  "author": "Grab3D",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "g3_1990s-pickup-truck",
+  "url": "https://grab3d.com/dl/1990s-pickup-truck/1990s-pickup-truck.glb",
+  "sha256": "6717acf895b3f47657eb92962c452ebe8ad08f066d7849c32cc6a506ed68ee79",
+  "author": "Grab3D",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "g3_armored-truck",
+  "url": "https://grab3d.com/dl/armored-truck/armored-truck.glb",
+  "sha256": "d39ee9987681c8b8d6d7a89cd6db218ed40effc2de32107e36877b66492ee22c",
+  "author": "Grab3D",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "g3_helicopter",
+  "url": "https://grab3d.com/dl/helicopter/helicopter.glb",
+  "sha256": "8c0d91e0dd9c95a7a3db0bc24fe06a63186fd01aa0dc8e62b167842bc2ecd3aa",
+  "author": "Grab3D",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "g3_oil-pump-jack",
+  "url": "https://grab3d.com/dl/oil-pump-jack/oil-pump-jack.glb",
+  "sha256": "f7c5915f9709e8919a574232ec8b29303d0356db705456319fc5dc23673c717c",
+  "author": "Grab3D",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "g3_passenger-airplane",
+  "url": "https://grab3d.com/dl/passenger-airplane/passenger-airplane.glb",
+  "sha256": "91768127413c696cd627847c8bf969b2029115a648c32f006476f37dd1d07abd",
+  "author": "Grab3D",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "g3_power-line-tower",
+  "url": "https://grab3d.com/dl/power-line-tower/power-line-tower.glb",
+  "sha256": "baf07d50a469a06d842ae9d975296cc6d2428d0c9117fe552ab7f74d7224d901",
+  "author": "Grab3D",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "g3_radio-tower",
+  "url": "https://grab3d.com/dl/radio-tower/radio-tower.glb",
+  "sha256": "6e56ed3b283a8a59b25c2337d1e557f3196357107cad04d48ba6a5bdee086ee2",
+  "author": "Grab3D",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "g3_school-bus",
+  "url": "https://grab3d.com/dl/school-bus/school-bus.glb",
+  "sha256": "fc29fa32ad61cb7fe1b7edce479f8dc5d80ce6eafc3558b657291b3ce9fb29a2",
+  "author": "Grab3D",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "g3_shipping-container-proz",
+  "url": "https://grab3d.com/dl/shipping-container-proz/shipping-container-proz.glb",
+  "sha256": "72a093653337bd5de1ca9c5e85c0646fd644b0ea1ad9023f8149a41ffa6c0c2a",
+  "author": "Grab3D",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "g3_shipwreck",
+  "url": "https://grab3d.com/dl/shipwreck/shipwreck.glb",
+  "sha256": "57f3e8cccf6afe0498f6e213f6cc8082c070ba89c4005e5af187a9dd1f25edc8",
+  "author": "Grab3D",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "g3_tanker-truck",
+  "url": "https://grab3d.com/dl/tanker-truck/tanker-truck.glb",
+  "sha256": "0251f353981d0a5bf4c30323bb49445911ebe82c73efe35353fe984842afc49b",
+  "author": "Grab3D",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "g3_train-wagon",
+  "url": "https://grab3d.com/dl/train-wagon/train-wagon.glb",
+  "sha256": "0e4ec77132fae3b86ec3348a067c99bf7b7c38b661ba7c87b2652149fa03db64",
+  "author": "Grab3D",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "g3_truck-trailer",
+  "url": "https://grab3d.com/dl/truck-trailer/truck-trailer.glb",
+  "sha256": "7e029bc0f5fac044f12fdd1395d13d539fba5775f4557b5ce4190d9748851461",
+  "author": "Grab3D",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "g3_water-tower",
+  "url": "https://grab3d.com/dl/water-tower/water-tower.glb",
+  "sha256": "fb5fe9481ee7605df17c050f4ad0723f83fc6f1c185ce9354fddf7d4980840c7",
+  "author": "Grab3D",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "guardtower",
+  "url": "https://cdn.3dassets.dev/assets/23692/v1/model.glb",
+  "sha256": "ecb84d3b43c1bed1be928050c0fd5b2a4873df8e38c25604ce47e055dbabee60",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "hangarbay",
+  "url": "https://cdn.3dassets.dev/assets/28209/v1/model.glb",
+  "sha256": "81439fcc36631b71925c382a88e7a51f5f3142cbed3c036d47d4463fb4db8f48",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "levelcrossing",
+  "url": "https://cdn.3dassets.dev/assets/13694/v1/model.glb",
+  "sha256": "b4b10dae98df649217ad0ca4fe7d096c62e826db5688d46e1d895132eca6d0d3",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "lighttank",
+  "url": "https://cdn.3dassets.dev/assets/23673/v1/model.glb",
+  "sha256": "eb64ed6d259c0876d3b98e986978fa74ea28d7f351a37afb03849eaf5afcc89b",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "loco",
+  "url": "https://cdn.3dassets.dev/assets/13677/v1/model.glb",
+  "sha256": "7371eeab6142db46ae8b621c0369bb4b453d43fe592f987df20b9f96a114009f",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "mbt",
+  "url": "https://cdn.3dassets.dev/assets/23667/v1/model.glb",
+  "sha256": "277c759681367f5a79c1231dcb7415c23699d0d947b9f852ef01e7335c75468d",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "oreplant",
+  "url": "https://cdn.3dassets.dev/assets/13465/v1/model.glb",
+  "sha256": "d147e7dd7f6fa4ce430990ae94e2638e75d7a0e874ea1cd4456fc791edc728e8",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "ph_Barrel_01",
+  "url": "https://static.3dvalley.com/ph/Barrel_01/Barrel_01_1k.glb",
+  "sha256": "4cbfb535d8e82d43bc5aa2d5f71b1a71bdabc3970953bc667bb9f2262bbcc567",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "ph_barrel_stove",
+  "url": "https://static.3dvalley.com/ph/barrel_stove/barrel_stove_1k.glb",
+  "sha256": "4129272ffc98c9ee3ffb21a7d48f5b4cb781a27189b7ca945451d1c24ba72c45",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "ph_concrete_road_barrier_02",
+  "url": "https://static.3dvalley.com/ph/concrete_road_barrier_02/concrete_road_barrier_02_1k.glb",
+  "sha256": "0072f85dc7147b88cda29fe47dff0be379b590d66def41a1dc5d2b69e7e555d7",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "ph_covered_car",
+  "url": "https://static.3dvalley.com/ph/covered_car/covered_car_1k.glb",
+  "sha256": "2b91de873effa324d9fa10504a462d06c1cae36503c188b9394c093c0597ae38",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "ph_dead_tree_trunk_02",
+  "url": "https://static.3dvalley.com/ph/dead_tree_trunk_02/dead_tree_trunk_02_1k.glb",
+  "sha256": "436ae3414f94e05434e4c7c30840d4065a63f3662bb1e76b9f5bd30a70696fd4",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "ph_namaqualand_boulder_02",
+  "url": "https://static.3dvalley.com/ph/namaqualand_boulder_02/namaqualand_boulder_02_1k.glb",
+  "sha256": "13793c69d369d82b99fcf7b6bef5f5c180c5492c69ce6f54045872f4042d1d04",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "ph_namaqualand_boulder_03",
+  "url": "https://static.3dvalley.com/ph/namaqualand_boulder_03/namaqualand_boulder_03_1k.glb",
+  "sha256": "e323fdfba97e3fd7ea23c40967bd9783d22161d24d33035644696cb6b645336a",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "ph_old_military_compressor",
+  "url": "https://static.3dvalley.com/ph/old_military_compressor/old_military_compressor_1k.glb",
+  "sha256": "aa6fab3711f766d64b9fe6f3db23b61bab7ae8d8cfe43ff0584797829e261a3c",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "ph_old_tyre",
+  "url": "https://static.3dvalley.com/ph/old_tyre/old_tyre_1k.glb",
+  "sha256": "75ce8f9c101edaec5033864f48cc204f2dc1f8ee84426f8d68ee342b6e13f15d",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "ph_portable_generator",
+  "url": "https://static.3dvalley.com/ph/portable_generator/portable_generator_1k.glb",
+  "sha256": "857c95574da19a411133cd520f3aedd717d551660278e715b09291247cdf5efb",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "ph_small_lpg_tank",
+  "url": "https://static.3dvalley.com/ph/small_lpg_tank/small_lpg_tank_1k.glb",
+  "sha256": "e5f97d9666e56a141eb04f2031b763259279c347fb2d8c431392ea42651200c0",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "recovery",
+  "url": "https://cdn.3dassets.dev/assets/13967/v1/model.glb",
+  "sha256": "365a258758301fb970a2797bce8156eb25727203d25f69843cca8deaac0a2715",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "ribcage",
+  "url": "https://cdn.3dassets.dev/assets/1778/v1/model.glb",
+  "sha256": "f65a2e4deec4c2d90e1770e6dd502fbdd129e6578611abaaf028149a17b86809",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "silodoor",
+  "url": "https://cdn.3dassets.dev/assets/15649/v1/model.glb",
+  "sha256": "5753660e845a7e890dff7e4e5a277a2f172d2ad069154d2e6ac89a55bdef6ecf",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "siloexhaust",
+  "url": "https://cdn.3dassets.dev/assets/15656/v1/model.glb",
+  "sha256": "12124ed5abc998ed1693930dcd3980cdd822c5b37716bfd4be62d2f59245a5dc",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "silohead",
+  "url": "https://cdn.3dassets.dev/assets/15654/v1/model.glb",
+  "sha256": "4352f0960d3e81277e89972850bac61b832bcaca048504ea86767a791e3e728e",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "squadtent",
+  "url": "https://cdn.3dassets.dev/assets/23687/v1/model.glb",
+  "sha256": "63f816511703f54c1a96f4b590386f914c68a81e47ea5d3f2bb13392ec2e5298",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "tipper",
+  "url": "https://cdn.3dassets.dev/assets/13965/v1/model.glb",
+  "sha256": "434d1f0d7ae9acbc66f124c57e239a9d747d3769b5a7636861b2b33e143a3a01",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "towerbase",
+  "url": "https://cdn.3dassets.dev/assets/28207/v1/model.glb",
+  "sha256": "86474f5305aa6276579cc7aa3c6c7e313e51239564ec301ae6f8a3a92a261e71",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "towercab",
+  "url": "https://cdn.3dassets.dev/assets/28208/v1/model.glb",
+  "sha256": "9c40639a03915dfa44a520fc6d2094cfca43b6ee0f16761b817dee98506d26b6",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "turbine",
+  "url": "https://cdn.3dassets.dev/assets/34049/v1/model.glb",
+  "sha256": "526346cc9f45ad1e8226bb615c6bcd56f69b198cfba0001e2f207329e22a2d8c",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "warbird",
+  "url": "https://cdn.3dassets.dev/assets/32595/v1/model.glb",
+  "sha256": "482856aea40a151c654d8657fe988895c13304f230276945bf0d6f4922ae94d6",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "wellwagon",
+  "url": "https://cdn.3dassets.dev/assets/13720/v1/model.glb",
+  "sha256": "6bf0fa7aa94d046c6e2e3f18774999f02117091c35b0ba6f4e15b5e1eb2ad680",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ }
+]

@@ -22,3 +22,6 @@ assets/sites/*/shots/
 # Too large for the repository, see tools/build-sites.mjs
 assets/sketchfab/abandoned-gas-station-723841.glb
 assets/sketchfab/abandoned-train-car-free-raw-scan-920706.glb
+
+# CC0 sources of the scenery, rebuilt from assets/cc0/sources.json (node tools/build-kit.mjs)
+/assets/cc0/*.glb

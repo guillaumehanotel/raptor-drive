@@ -201,7 +201,7 @@ export function texturesOf(root: THREE.Object3D): Set<THREE.Texture> {
 
 /** One of each site whose materials differ, as they may first appear far down the road. */
 export function siteSamples(): { root: THREE.Object3D; dispose(): void } {
-  const kinds: Kind[] = ['fuel', 'wreck', 'oasis', 'billboard', 'power', 'rail', 'ruins'];
+  const kinds: Kind[] = ['fuel', 'wreck', 'oasis', 'sign', 'power', 'rail', 'ruins', 'depot', 'camp', 'wind'];
   const sites = kinds.map((kind) => buildSite({ kind, seed: 0, x: 0, y: 0, z: 0, radius: 30, yaw: 0 }));
   const root = new THREE.Group();
   root.add(...sites.map((site) => site.root));
