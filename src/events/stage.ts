@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { kitParts, type Level } from '../kit';
+import { beast, type Gait, poseOf, SPECIES, type Species } from './beasts';
 import { plain, shape, SHAPE_NAMES, type ShapeName } from './shapes';
 
 const MID = 80, FAR = 230; // m, coarser models from there on
@@ -16,7 +17,7 @@ class Batch {
 
   constructor(
     private readonly root: THREE.Group,
-    private readonly parts: { geometry: THREE.BufferGeometry; material: THREE.Material }[],
+    private readonly parts: { geometry: THREE.BufferGeometry; material: THREE.Material; depth?: THREE.Material }[],
     private readonly posed: boolean,
     private readonly shadows: boolean,
   ) {}
@@ -30,7 +31,7 @@ class Batch {
       if (pose) (this.pose.array as Float32Array).set(pose.array);
       if (tint) (this.tint.array as Float32Array).set(tint.array);
     }
-    this.meshes = this.parts.map(({ geometry, material }, k) => {
+    this.meshes = this.parts.map(({ geometry, material, depth }, k) => {
       if (this.posed) {
         const own = new THREE.BufferGeometry();
         for (const [name, attribute] of Object.entries(geometry.attributes)) own.setAttribute(name, attribute);
@@ -42,6 +43,7 @@ class Batch {
       const mesh = new THREE.InstancedMesh(geometry, material, this.capacity);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.frustumCulled = false;
+      if (depth) mesh.customDepthMaterial = depth;
       mesh.castShadow = mesh.receiveShadow = this.shadows;
       if (before[k]) {
         (mesh.instanceMatrix.array as Float32Array).set(before[k].instanceMatrix.array);
@@ -130,6 +132,16 @@ export class Stage {
     this.drawn++;
   }
 
+  /** An animal at one moment of its gait. */
+  beast(name: Species, matrix: THREE.Matrix4, gait: Gait, turn: number, tint: readonly number[] = WHITE): void {
+    const animal = beast(name), d = this.at.setFromMatrixPosition(matrix).distanceTo(this.eye);
+    if (!animal || d > this.limit + 30) return;
+    const close = d < 55;
+    this.batch(`${name}${close ? '' : '-far'}`, () => new Batch(this.root, [animal.parts[close ? 0 : 1]], true, close)).add(matrix, poseOf(gait, turn, this.gait), tint);
+    this.drawn++;
+  }
+  private readonly gait = [0, 0, 0, 0];
+
   pose(x: number, y: number, z: number, yaw = 0, pitch = 0, roll = 0, scale: number | THREE.Vector3 = 1): THREE.Matrix4 {
     this.turn.setFromEuler(this.euler.set(pitch, yaw, roll));
     return this.matrix.compose(this.at.set(x, y, z), this.turn, typeof scale === 'number' ? this.size.setScalar(scale) : scale);
@@ -156,6 +168,11 @@ export class Stage {
     const root = new THREE.Group(), matrix = new THREE.Matrix4();
     for (const name of SHAPE_NAMES) for (const shadows of [true, false]) {
       const batch = new Batch(root, [{ geometry: shape(name), material: plain }], true, shadows);
+      batch.add(matrix, STILL, WHITE);
+      batch.flush();
+    }
+    for (const name of SPECIES()) for (const k of [0, 1]) {
+      const batch = new Batch(root, [beast(name)!.parts[k]], true, !k);
       batch.add(matrix, STILL, WHITE);
       batch.flush();
     }

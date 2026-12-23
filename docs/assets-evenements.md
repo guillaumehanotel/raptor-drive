@@ -2,7 +2,7 @@
 
 Tous en CC0 1.0 (domaine public), récupérés gratuitement et analysés par l’antivirus. Les fichiers d’origine ne sont pas dans git (`assets/cc0/`, 194 Mo) ; `assets/cc0/sources.json` garde l’empreinte SHA-256 complète de chacun.
 
-Modifications communes (`tools/build-kit.mjs`) : remise à l’échelle, sol à zéro, pièces mobiles séparées, couleurs vieillies, trois niveaux de détail, compression.
+Modifications communes (`tools/build-kit.mjs`, `tools/build-fauna.mjs`) : remise à l’échelle, sol à zéro, pièces mobiles séparées, couleurs vieillies, trois niveaux de détail, compression.
 
 Les modèles de **3DAssets.dev sont générés par IA** par ce catalogue.
 
@@ -10,6 +10,7 @@ Les modèles de **3DAssets.dev sont générés par IA** par ce catalogue.
 |---|---|---|---|
 | bizjet | 3DAssets.dev | https://cdn.3dassets.dev/assets/18701/v1/model.glb | `4d8a66058c90` |
 | bushplane | 3DAssets.dev | https://cdn.3dassets.dev/assets/32567/v1/model.glb | `c50f1dd5cd5d` |
+| camel | 3DAssets.dev | https://cdn.3dassets.dev/assets/30209/v1/model.glb | `90015ef6a548` |
 | chg_concrete-sewer-pipes-spread-pieces | Blender Studio, film « Charge », par 3D Valley | https://static.3dvalley.com/chg/charge.concrete-sewer-pipes-spread-pieces/concrete-sewer-pipes-spread-pieces.glb | `f78c47500891` |
 | chg_concrete-sewer-straight-200-distressed | Blender Studio, film « Charge », par 3D Valley | https://static.3dvalley.com/chg/charge.concrete-sewer-straight-200-distressed/concrete-sewer-straight-200-distressed.glb | `8b07213e3c87` |
 | chg_corrugated-metal-sheet-100x205-distressed | Blender Studio, film « Charge », par 3D Valley | https://static.3dvalley.com/chg/charge.corrugated-metal-sheet-100x205-distressed/corrugated-metal-sheet-100x205-distressed.glb | `bf81ad2d0c04` |
@@ -50,10 +51,12 @@ Les modèles de **3DAssets.dev sont générés par IA** par ce catalogue.
 | g3_water-tower | Grab3D | https://grab3d.com/dl/water-tower/water-tower.glb | `fb5fe9481ee7` |
 | guardtower | 3DAssets.dev | https://cdn.3dassets.dev/assets/23692/v1/model.glb | `ecb84d3b43c1` |
 | hangarbay | 3DAssets.dev | https://cdn.3dassets.dev/assets/28209/v1/model.glb | `81439fcc3663` |
+| kangaroo | 3DAssets.dev | https://cdn.3dassets.dev/assets/30220/v1/model.glb | `8dbf3ab9421d` |
 | levelcrossing | 3DAssets.dev | https://cdn.3dassets.dev/assets/13694/v1/model.glb | `b4b10dae98df` |
 | lighttank | 3DAssets.dev | https://cdn.3dassets.dev/assets/23673/v1/model.glb | `eb64ed6d259c` |
 | loco | 3DAssets.dev | https://cdn.3dassets.dev/assets/13677/v1/model.glb | `7371eeab6142` |
 | mbt | 3DAssets.dev | https://cdn.3dassets.dev/assets/23667/v1/model.glb | `277c75968136` |
+| meerkat | 3DAssets.dev | https://cdn.3dassets.dev/assets/30219/v1/model.glb | `1a2c83ab9f41` |
 | oreplant | 3DAssets.dev | https://cdn.3dassets.dev/assets/13465/v1/model.glb | `d147e7dd7f6f` |
 | ph_Barrel_01 | Blender Studio, film « Charge », par 3D Valley | https://static.3dvalley.com/ph/Barrel_01/Barrel_01_1k.glb | `4cbfb535d8e8` |
 | ph_barrel_stove | Blender Studio, film « Charge », par 3D Valley | https://static.3dvalley.com/ph/barrel_stove/barrel_stove_1k.glb | `4129272ffc98` |
@@ -66,6 +69,12 @@ Les modèles de **3DAssets.dev sont générés par IA** par ce catalogue.
 | ph_old_tyre | Blender Studio, film « Charge », par 3D Valley | https://static.3dvalley.com/ph/old_tyre/old_tyre_1k.glb | `75ce8f9c101e` |
 | ph_portable_generator | Blender Studio, film « Charge », par 3D Valley | https://static.3dvalley.com/ph/portable_generator/portable_generator_1k.glb | `857c95574da1` |
 | ph_small_lpg_tank | Blender Studio, film « Charge », par 3D Valley | https://static.3dvalley.com/ph/small_lpg_tank/small_lpg_tank_1k.glb | `e5f97d9666e5` |
+| qt_Alpaca | Blender Studio, film « Charge », par 3D Valley | https://static.3dvalley.com/qt/ultimateanimatedanimals.Alpaca/Alpaca.glb | `50f5b03f8471` |
+| qt_Deer | Blender Studio, film « Charge », par 3D Valley | https://static.3dvalley.com/qt/ultimateanimatedanimals.Deer/Deer.glb | `2f299ce81d24` |
+| qt_Fox | Blender Studio, film « Charge », par 3D Valley | https://static.3dvalley.com/qt/ultimateanimatedanimals.Fox/Fox.glb | `bb23ceb5f9d0` |
+| qt_Horse | Blender Studio, film « Charge », par 3D Valley | https://static.3dvalley.com/qt/ultimateanimatedanimals.Horse/Horse.glb | `93be1aa0c1dd` |
+| qt_Husky | Blender Studio, film « Charge », par 3D Valley | https://static.3dvalley.com/qt/ultimateanimatedanimals.Husky/Husky.glb | `b772b5fb0c89` |
+| qt_Wolf | Blender Studio, film « Charge », par 3D Valley | https://static.3dvalley.com/qt/ultimateanimatedanimals.Wolf/Wolf.glb | `37fceb11bedb` |
 | recovery | 3DAssets.dev | https://cdn.3dassets.dev/assets/13967/v1/model.glb | `365a25875830` |
 | ribcage | 3DAssets.dev | https://cdn.3dassets.dev/assets/1778/v1/model.glb | `f65a2e4deec4` |
 | silodoor | 3DAssets.dev | https://cdn.3dassets.dev/assets/15649/v1/model.glb | `5753660e845a` |

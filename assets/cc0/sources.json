@@ -16,6 +16,14 @@
   "note": "modèle généré par IA par ce catalogue"
  },
  {
+  "name": "camel",
+  "url": "https://cdn.3dassets.dev/assets/30209/v1/model.glb",
+  "sha256": "90015ef6a548b823877afc08fa55afe5bb91c0387d419a975d2cda0879b55837",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
   "name": "chg_concrete-sewer-pipes-spread-pieces",
   "url": "https://static.3dvalley.com/chg/charge.concrete-sewer-pipes-spread-pieces/concrete-sewer-pipes-spread-pieces.glb",
   "sha256": "f78c47500891ffc07deb7df8aaec910bba4ceed997a769d83dfacdab19c7bd21",
@@ -306,6 +314,14 @@
   "note": "modèle généré par IA par ce catalogue"
  },
  {
+  "name": "kangaroo",
+  "url": "https://cdn.3dassets.dev/assets/30220/v1/model.glb",
+  "sha256": "8dbf3ab9421d3242b194e4da5a6273efe9ff2391b93eb88672207fcc851d417f",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
   "name": "levelcrossing",
   "url": "https://cdn.3dassets.dev/assets/13694/v1/model.glb",
   "sha256": "b4b10dae98df649217ad0ca4fe7d096c62e826db5688d46e1d895132eca6d0d3",
@@ -333,6 +349,14 @@
   "name": "mbt",
   "url": "https://cdn.3dassets.dev/assets/23667/v1/model.glb",
   "sha256": "277c759681367f5a79c1231dcb7415c23699d0d947b9f852ef01e7335c75468d",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
+  "name": "meerkat",
+  "url": "https://cdn.3dassets.dev/assets/30219/v1/model.glb",
+  "sha256": "1a2c83ab9f415a497626004a432e0ea20728171ae302f33d29afd2435ec63001",
   "author": "3DAssets.dev",
   "licence": "CC0 1.0",
   "note": "modèle généré par IA par ce catalogue"
@@ -419,6 +443,48 @@
   "name": "ph_small_lpg_tank",
   "url": "https://static.3dvalley.com/ph/small_lpg_tank/small_lpg_tank_1k.glb",
   "sha256": "e5f97d9666e56a141eb04f2031b763259279c347fb2d8c431392ea42651200c0",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "qt_Alpaca",
+  "url": "https://static.3dvalley.com/qt/ultimateanimatedanimals.Alpaca/Alpaca.glb",
+  "sha256": "50f5b03f84713b706f57b8c40870f782ba4136a46bcfa60ec915e5a66dd3575b",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "qt_Deer",
+  "url": "https://static.3dvalley.com/qt/ultimateanimatedanimals.Deer/Deer.glb",
+  "sha256": "2f299ce81d24d3b66ca748a0743c20ff221ae6e2abaafef7ad64020ee91d2219",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "qt_Fox",
+  "url": "https://static.3dvalley.com/qt/ultimateanimatedanimals.Fox/Fox.glb",
+  "sha256": "bb23ceb5f9d0156ddc7faf40fe8973c2030c640a056fe3a77cc31361ac63954d",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "qt_Horse",
+  "url": "https://static.3dvalley.com/qt/ultimateanimatedanimals.Horse/Horse.glb",
+  "sha256": "93be1aa0c1ddde2ef5f3a60d1fbb312a5aeb54a0503806b7820cec57a39b333a",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "qt_Husky",
+  "url": "https://static.3dvalley.com/qt/ultimateanimatedanimals.Husky/Husky.glb",
+  "sha256": "b772b5fb0c89704129857c11295c58ba604cf6ad9f04119427f7eab449b982ae",
+  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "qt_Wolf",
+  "url": "https://static.3dvalley.com/qt/ultimateanimatedanimals.Wolf/Wolf.glb",
+  "sha256": "37fceb11bedb7a75690f3665b6bed55cb269e13b7e55eb24485a8c8c637c9be7",
   "author": "Blender Studio, film « Charge », par 3D Valley",
   "licence": "CC0 1.0"
  },

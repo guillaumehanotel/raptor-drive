@@ -49,6 +49,7 @@ export const SUN_HOUR: THREE.IUniform<number> = { value: 12 };
 export const AIR = {
   uAir: { value: new THREE.Vector4(0, 0, 0, 0) },
   uShower: { value: new THREE.Vector4(0, 0, 1, 0) }, // x, z, radius in m, strength: rain on one place only
+  uLake: { value: new THREE.Vector4(0, 0, 1, 0) }, // x, z, radius in m, strength: a hand of water on the salt
 };
 const CLOUD_CELL = 620; // m
 const cloudHash = (x: number, y: number) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
@@ -62,7 +63,7 @@ export function underClouds(x: number, z: number): number {
   return 1 - strength * THREE.MathUtils.smoothstep(n, 0.52, 0.74);
 }
 const AIR_GLSL = `
-  uniform vec4 uAir, uShower;
+  uniform vec4 uAir, uShower, uLake;
   float cloudHash(vec2 c) { return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
   float underClouds(vec2 at) {
     if (uAir.y <= 0.0) return 1.0;
@@ -475,7 +476,10 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
           }
         }
         ground *= 1.0 - (0.3 + 0.6 * asphalt) * rut.r + 0.06 * rut.g;
+        float shore = uLake.z * (0.82 + 0.18 * sin(atan(vGroundPos.x - uLake.x, vGroundPos.z - uLake.y) * 3.0 + 1.0) * sin(atan(vGroundPos.x - uLake.x, vGroundPos.z - uLake.y) * 5.0));
+        float lake = uLake.w * smoothstep(shore, shore * 0.86, distance(vGroundPos.xz, uLake.xy));
         damp = max(uAir.x, uShower.w * smoothstep(uShower.z, uShower.z * 0.6, distance(vGroundPos.xz, uShower.xy)));
+        damp = max(damp, lake * 0.9);
         ground *= 1.0 - damp * (0.5 - 0.2 * rock);
         diffuseColor.rgb = ground;`)
       .replace('#include <opaque_fragment>', `{
@@ -491,7 +495,15 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
             float pool = smoothstep(0.7, 0.78, 0.5 + 0.25 * sin(vGroundPos.x * 0.31 + 2.0 * sin(vGroundPos.z * 0.17)) + 0.25 * sin(vGroundPos.z * 0.27 + 1.7 * sin(vGroundPos.x * 0.13))) * smoothstep(170.0, 50.0, far);
             mirror = max(mirror, smoothstep(0.35, 0.8, damp) * level * pool * (0.25 + 0.65 * pow(1.0 - max(away.y, 0.0), 3.0)));
           }
-          if (mirror > 0.0) outgoingLight = mix(outgoingLight, horizon(-away), mirror);
+          if (lake > 0.0) { // a hand of water: its own colour from above, the sky broken by ripples from the side
+            vec2 w = vGroundPos.xz * 5.3;
+            float ripple = sin(w.x + uAir.w * 1.9 + sin(w.y * 0.7)) * sin(w.y * 1.3 - uAir.w * 1.4 + sin(w.x * 0.6)) * smoothstep(70.0, 6.0, far);
+            vec3 up = normalize(vec3(-away.x, abs(away.y) + 0.16 + 0.12 * ripple, -away.z));
+            vec3 sky = horizon(up) * mix(vec3(1.0), vec3(0.3, 0.55, 0.86), smoothstep(0.1, 0.42, up.y));
+            vec3 water = mix(vec3(0.05, 0.13, 0.15) * (0.35 + dot(outgoingLight, vec3(0.6))), sky, 0.42 + 0.45 * pow(1.0 - max(away.y, 0.0), 4.0) + 0.1 * ripple);
+            outgoingLight = mix(outgoingLight, water, smoothstep(0.0, 0.7, lake) * 0.94);
+          }
+          if (mirror > 0.0) outgoingLight = mix(outgoingLight, horizon(-away), mirror * (1.0 - lake));
         }
         #include <opaque_fragment>`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>

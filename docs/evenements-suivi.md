@@ -7,7 +7,7 @@ Mise en œuvre de `docs/idees-evenements-dynamiques.md`, commencée le 23/12/202
 
 ## Prochaine action
 
-Lot 4 : faune, puis lots 5 à 15.
+Lots 5 et 6 : ciel et nuit, puis lots 7 à 15.
 
 ## Lots
 
@@ -17,7 +17,7 @@ Lot 4 : faune, puis lots 5 à 15.
 | 1 Lieux | fait | voir git |
 | 2 Socle | fait | voir git |
 | 3 Désert qui respire | fait | voir git |
-| 4 Faune | à faire | |
+| 4 Faune | fait | voir git |
 | 5 Ciel | à faire | |
 | 6 Nuit et heures | à faire | |
 | 7 Accidents et décors | à faire | |
@@ -53,6 +53,16 @@ Banc 1920 × 1080, RTX 4070 Ti SUPER, moyenne ms / 95e centile / carte ms.
 | night | 17,20 / 16,80 / 8,73 | 17,25 / 16,8 / 9,10 |
 | storm | 17,00 / 16,80 / 8,66 | |
 
+Événements coupés puis activés, même version :
+
+| Scène | Lot | Coupés | Activés |
+|---|---|---|---|
+| dunes | 3 | 16,67 / 16,7 / 8,8 | 16,67 / 16,7 / 9,54 |
+| drive | 3 | 18,92 / 33,4 / 11,16 | 19,04 / 33,3 / 11,12 |
+| night | 3 | 17,50 / 16,8 / 9,14 | 17,29 / 16,8 / 9,05 |
+| dunes | 4 | 16,67 / 16,8 / 8,95 | 16,87 / 16,8 / 8,75 |
+| drive | 4 | 18,62 / 33,3 / 11,16 | 18,96 / 33,3 / 11,31 |
+
 ## §2 Micro-événements — Le désert qui respire
 
 | Élément | État | Où, preuve ou raison |
@@ -64,7 +74,7 @@ Banc 1920 × 1080, RTX 4070 Ti SUPER, moyenne ms / 95e centile / carte ms.
 | Rafale de sable | fait | `sand-gust` |
 | Lézard | fait | `lizard` |
 | Serpent | fait | `snake` |
-| Corbeaux | à faire | |
+| Corbeaux | fait | `startled-crows` |
 | Végétation sèche | fait | `bent-plants`, vent dans `src/props.ts` |
 | Panneau métallique | fait | `shaking-sign` |
 | Tôle détachée | fait | `flying-sheet` |
@@ -81,26 +91,26 @@ Banc 1920 × 1080, RTX 4070 Ti SUPER, moyenne ms / 95e centile / carte ms.
 
 | Élément | État | Où, preuve ou raison |
 |---|---|---|
-| Vautours | à faire | |
-| Corbeaux | à faire | |
-| Coyotes | à faire | |
-| Chacals | à faire | |
-| Fennecs | à faire | |
-| Kangourous | à faire | |
-| Dromadaires | à faire | |
-| Chevaux sauvages | à faire | |
-| Oryx | à faire | |
-| Vigognes | à faire | |
-| Chèvres sauvages | à faire | |
-| Chauves-souris | à faire | |
-| Flamants roses | à faire | |
-| Chiens errants | à faire | |
-| Des vautours annoncent une carcasse ou un accident | à faire | |
+| Vautours | fait | `vultures` : cercles au-dessus d'une carcasse, deux à table qui s'envolent |
+| Corbeaux | fait | `crows`, `startled-crows` |
+| Coyotes | fait | `coyotes` et hurlements lointains (`howl`) |
+| Chacals | fait | `jackals`, autour d'une carcasse |
+| Fennecs | fait | `fennecs` |
+| Kangourous | fait | `kangaroos` |
+| Dromadaires | fait | `camels`, traversent la route en file |
+| Chevaux sauvages | fait | `wild-horses`, galopent à côté du véhicule |
+| Oryx | fait | `oryx`, et `gazelles` en plus |
+| Vigognes | fait | `vicunas` |
+| Chèvres sauvages | fait | `wild-goats`, seulement sur les pentes |
+| Chauves-souris | fait | `bats`, au crépuscule |
+| Flamants roses | fait | `flamingos` sur un lac temporaire, `high-flight` en vol |
+| Chiens errants | fait | `stray-dogs`, courent après le véhicule près des lieux |
+| Des vautours annoncent une carcasse ou un accident | fait | `vultures` ; réutilisé par les accidents |
 | Des oiseaux qui s'envolent signalent une horde cachée | à faire | |
-| Des insectes indiquent une présence d'eau | à faire | |
-| Un troupeau qui fuit annonce une perturbation | à faire | |
-| Des chauves-souris permettent de repérer une grotte | à faire | |
-| Troupeau mené par un seul animal, qui se sépare en deux | à faire | |
+| Des insectes indiquent une présence d'eau | fait | `swarm` au bord du lac et sur les carcasses |
+| Un troupeau qui fuit annonce une perturbation | fait | `fleeing-herd` déclenche séisme, sable ou éboulement derrière lui |
+| Des chauves-souris permettent de repérer une grotte | fait | `bats` sort des tunnels, ponts et pieds de falaise |
+| Troupeau mené par un seul animal, qui se sépare en deux | fait | `src/events/herd.ts` |
 
 ## §4 Les phénomènes météorologiques
 
@@ -321,7 +331,7 @@ Banc 1920 × 1080, RTX 4070 Ti SUPER, moyenne ms / 95e centile / carte ms.
 | Cratère météoritique | à faire |  |
 | Arches naturelles successives | fait | existait déjà (`src/landmarks.ts`) |
 | Sources chaudes colorées | à faire | |
-| Lac temporaire rempli de flamants roses | à faire | |
+| Lac temporaire rempli de flamants roses | fait | `flamingos`, eau dans `src/ground.ts` |
 | Dunes noires volcaniques | à faire | |
 | Ancienne cité engloutie par le sable | adapté | ville en ruine à demi ensablée existante |
 | Navire pétrolier échoué à plusieurs kilomètres de toute étendue d'eau | adapté | bateaux en bois échoués ; pas de pétrolier libre convaincant |

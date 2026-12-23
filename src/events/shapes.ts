@@ -79,6 +79,15 @@ function flamingo(): THREE.BufferGeometry {
   return merge(body, neck, legs, wings([[0.08, 0.16, -0.16], [0.4, 0.2, -0.18], [0.66, 0.12, -0.17], [0.84, -0.04, -0.12]], 0.06, 0xd96a68, 0x201416));
 }
 
+/** The same bird with its feet in the water. */
+function wader(): THREE.BufferGeometry {
+  const pink = 0xe28a86, body = paint(hull([[-0.3, 1.0, 0.02, 0.02], [-0.18, 1.05, 0.12, 0.11], [0.05, 1.1, 0.14, 0.13], [0.2, 1.14, 0.05, 0.06]]), pink);
+  const neck = paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.18, 1.14], [0.34, 1.2], [0.3, 1.42], [0.22, 1.58], [0.32, 1.72], [0.42, 1.66]].map(([z, y]) => new THREE.Vector3(0, y, z))), 12, 0.026, 5), pink);
+  const beak = paint(hull([[0.4, 1.67, 0.03, 0.035], [0.5, 1.6, 0.012, 0.02], [0.54, 1.55, 0.003, 0.005]], 5), 0x1c1614);
+  const legs = merge(...[1, -1].map((side) => paint(new THREE.CylinderGeometry(0.012, 0.014, 1, 4).translate(side * 0.05, 0.5, 0), 0xc45a5a)));
+  return merge(body, neck, beak, legs);
+}
+
 /** Original silhouette, only ever seen for a few seconds. */
 function fighter(): THREE.BufferGeometry {
   const grey = 0x59605f, dark = 0x2c3032;
@@ -207,7 +216,7 @@ const crate = () => {
 const can = () => merge(paint(new THREE.CylinderGeometry(0.033, 0.033, 0.12, 10).rotateZ(Math.PI / 2), 0xa8322a), paint(new THREE.CylinderGeometry(0.03, 0.03, 0.123, 10).rotateZ(Math.PI / 2), 0xb9bcbe));
 
 const MAKERS = {
-  vulture, crow, bat, flamingo, fighter, tumbleweed, bag, balloon, parachute, drone, lizard, snake, cloth, plate, box, crate, can,
+  vulture, crow, bat, flamingo, wader, fighter, tumbleweed, bag, balloon, parachute, drone, lizard, snake, cloth, plate, box, crate, can,
   paper: () => sheet(0.3, 0.42, 0xd9d2bf, 4, 0x7c776a),
   rock_a: () => rock(11), rock_b: () => rock(29, 0.8), rock_c: () => rock(53, 1.25),
 };

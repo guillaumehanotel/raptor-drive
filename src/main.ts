@@ -50,6 +50,7 @@ import { Head } from './head';
 import { Mirrors } from './mirrors';
 import { Sandstorm } from './sandstorm';
 import { Events } from './events';
+import { FAUNA_FILE, loadBeasts } from './events/beasts';
 import { CARS, type Car, GRAVITY, Vehicle } from './vehicle';
 import { WIND } from './worldgen';
 
@@ -110,7 +111,7 @@ async function main(): Promise<void> {
     materials: new Step('Matières', count('compilées')),
     display: new Step('Premier affichage', count('objets')),
   };
-  for (const file of ['props.glb', ...SITE_FILES, ...KIT_FILES]) prefetch(file, steps.scenery);
+  for (const file of ['props.glb', ...SITE_FILES, ...KIT_FILES, FAUNA_FILE]) prefetch(file, steps.scenery);
   prefetch(`${car}.glb`, steps.car);
   prefetch('pete.glb', steps.car);
   if (steps.zombies) for (const { file } of BREEDS) prefetch(file, steps.zombies);
@@ -148,7 +149,7 @@ async function main(): Promise<void> {
   const seed = bench?.seed ?? worldSeed();
   let dustSample = 0;
   const spray = new Spray(scene, fog, bench ? () => random(dustSample++, 0, seed) : Math.random);
-  await Promise.all([loadSiteModels(), loadKit()]);
+  await Promise.all([loadSiteModels(), loadKit(), loadBeasts()]);
   const terrain = new Terrain(scene, world, new GroundMaterials(tracks, renderer), seed);
   const setViewDistance = (distance: number) => {
     terrain.setViewDistance(distance);

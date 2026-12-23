@@ -11,6 +11,7 @@ export class Air {
   /** Clouds that pass, asked by an event. */
   clouds = 0;
   shower = { x: 0, z: 0, radius: 1, strength: 0 };
+  lake = { x: 0, z: 0, radius: 1, strength: 0 };
   private shade = 0;
   private bolt = 0;
 
@@ -20,7 +21,8 @@ export class Air {
     const heat = during(hour, 11.5, 16) * (1 - weather.wet) * (1 - sand) * (1 - weather.dark) * (1 - storm);
     AIR.uAir.value.set(weather.wet, this.shade * 0.62, heat, time);
     AIR.uShower.value.set(this.shower.x, this.shower.z, Math.max(1, this.shower.radius), this.shower.strength);
-    this.shower.strength = 0;
+    AIR.uLake.value.set(this.lake.x, this.lake.z, Math.max(1, this.lake.radius), this.lake.strength);
+    this.shower.strength = this.lake.strength = 0;
     this.clouds = 0;
     GUST.uGust.value = 0.6 + 1.5 * Math.max(0, gust - 0.6);
     GUST.uDraught.value.set(truck.x, truck.z, 3 + 0.09 * truck.speed, 0.55 * clamp((truck.speed - 9) / 26));
@@ -71,6 +73,7 @@ export class Air {
     this.shower.strength = 0;
     AIR.uAir.value.set(0, 0, 0, 0);
     AIR.uShower.value.set(0, 0, 1, 0);
+    AIR.uLake.value.set(0, 0, 1, 0);
     GUST.uDraught.value.w = 0;
     GUST.uGust.value = 1;
   }
