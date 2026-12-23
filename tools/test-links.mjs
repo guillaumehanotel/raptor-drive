@@ -1,4 +1,5 @@
-// Links shared before the worlds had several deserts (`?seed=42`, without `gen`) must open the very same place.
+// Links shared before must open the very same place: those of the single deserts (`?seed=42`, without `gen`), and those
+// of the worlds with several deserts whose roads follow a grid (`gen=2`).
 // Run with node tools/test-links.mjs. --write takes the fingerprints again: only for a change of the old worlds that is wanted.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -8,12 +9,12 @@ import { createServer } from 'vite';
 
 const FILE = new URL('./links.json', import.meta.url), SEEDS = [0, 1, 2, 3, 4, 5, 42, 123, 777, 40961, 483921, 999998];
 
-async function fingerprints(seed) {
+async function fingerprints(seed, gen) {
   globalThis.location = new URL('http://localhost/');
   const server = await createServer({ configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
   try {
     const { World } = await server.ssrLoadModule('/src/worldgen.ts'), { scatter } = await server.ssrLoadModule('/src/scatter.ts');
-    const world = new World(seed, 1), found = {};
+    const world = new World(seed, gen), found = {};
     const print = (name, ...parts) => {
       const hash = createHash('sha256');
       for (const part of parts) hash.update(ArrayBuffer.isView(part) ? new Uint8Array(part.buffer, part.byteOffset, part.byteLength) : JSON.stringify(part));
@@ -31,20 +32,20 @@ async function fingerprints(seed) {
       print(`tile ${cx},${cz}`, c.heights, c.normals, c.light, c.surface, c.trail, c.routes, c.reserved, c.sites, k ? [k.kind, k.x, k.y, k.z, k.size, k.position.length] : null,
         scatter(c, { generator: world, height: (x, z) => world.place(x, z).height }));
     }
-    process.send({ seed, found });
+    process.send({ name: gen > 1 ? `${seed} gen ${gen}` : `${seed}`, found });
   } finally {
     await server.close();
   }
 }
 
-if (process.argv[2] === '--seed') for (const seed of process.argv[3].split(',')) await fingerprints(Number(seed));
+if (process.argv[2] === '--seed') for (const seed of process.argv[3].split(',')) for (const gen of [1, 2]) await fingerprints(Number(seed), gen);
 else {
   const now = {}, groups = [0, 1, 2, 3, 4, 5].map((k) => SEEDS.filter((_, n) => n % 6 === k));
   const codes = await Promise.all(groups.map((seeds) => new Promise((done) => {
-    fork(process.argv[1], ['--seed', seeds.join()]).on('message', ({ seed, found }) => { now[seed] = found; }).on('exit', done);
+    fork(process.argv[1], ['--seed', seeds.join()]).on('message', ({ name, found }) => { now[name] = found; }).on('exit', done);
   })));
   assert.ok(codes.every((code) => code === 0), 'a world failed');
-  if (process.argv[2] === '--write') await writeFile(FILE, JSON.stringify(now, null, 1) + '\n');
+  if (process.argv[2] === '--write') await writeFile(FILE, JSON.stringify(Object.fromEntries(Object.keys(now).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).map((name) => [name, now[name]])), null, 1) + '\n');
   else assert.deepEqual(now, JSON.parse(await readFile(FILE, 'utf8')));
-  console.log(`Links OK (${SEEDS.length} worlds shared before are the same)`);
+  console.log(`Links OK (${Object.keys(now).length} worlds shared before are the same)`);
 }

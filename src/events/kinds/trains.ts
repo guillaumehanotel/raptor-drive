@@ -60,14 +60,14 @@ const beside: NonNullable<EventKind['place']> = (c, _spot, roll, land) => {
   const [way] = land.railways(c.truck.x, c.truck.z, REACH);
   if (!way) return null;
   const dir = roll(3) < 0.5 ? -1 : 1;
-  return { x: c.truck.x, y: way.lane.y, z: way.lane.z, yaw: way.lane.yaw, data: { row: way.row, dir, from: c.truck.x - dir * between(roll(4), 1500, 2300) } };
+  return { x: way.lane.x, y: way.lane.y, z: way.lane.z, yaw: way.lane.yaw, data: { row: way.row, dir, from: way.at - dir * between(roll(4), 1500, 2300) } };
 };
 
 function train(variant: Variant, h: Happening, field: Field) {
-  const roll = rolls(h), { row, dir = 1, from = h.x - 1800 } = h.data, wagons = wagonsOf(variant, roll), rails = (x: number) => field.atlas.rails(row, x) as Lane;
+  const roll = rolls(h), { row, dir = 1, from = 0 } = h.data, wagons = wagonsOf(variant, roll), rails = (at: number) => field.atlas.rails(row, at) as Lane;
   const speed = variant === 'freight' ? between(roll(5), 13, 27) : variant === 'ghost' ? 16 : between(roll(5), 12, 21), locos = variant === 'freight' && wagons.length > 24 ? 2 : 1;
   const all: Wagon[] = [...Array.from({ length: locos }, () => ({ name: 'loco', half: 11.38 })), ...wagons], length = all.reduce((sum, w) => sum + w.half * 2 + GAP, 0), owners = all.map(() => ({})), m = new THREE.Matrix4(), deck = new THREE.Matrix4();
-  // Rails follow curves: `x` goes forward by what the speed gives along them.
+  // `front` and `x` are places along the line, see `Lane.stride`.
   let front = from, horn = 0, dropped = 0, thrown = 0, hit = 0;
   const smoke = Array.from({ length: 46 }, () => ({ x: 0, y: 0, z: 0, born: -100 }));
   let puffed = 0;
@@ -75,18 +75,17 @@ function train(variant: Variant, h: Happening, field: Field) {
     if (field.blockedRows.has(row)) return false;
     const { truck, stage, time } = field;
     front = from + dir * speed * age * 0.985;
-    if ((front - dir * length - truck.x) * dir > 3200 && age > 60) return false;
     let x = front, nearest = Infinity, nearestX = front, nearestZ = h.z;
     for (const [k, w] of all.entries()) {
       const head = rails(x);
       if (!head) return;
-      const middle = x - dir * w.half * Math.sin(head.yaw), lane = rails(middle);
-      x = middle - dir * (w.half + GAP) * Math.sin(lane.yaw);
+      const middle = x - dir * w.half * head.stride, lane = rails(middle);
+      x = middle - dir * (w.half + GAP) * lane.stride;
       const d = field.away(lane.x, lane.z);
       if (d < nearest) { nearest = d; nearestX = lane.x; nearestZ = lane.z; }
       if (d > stage.limit + 200) continue;
       // Between its two bogies, so that it follows the curve and the slope.
-      const reach = w.half * 0.65, a = rails(lane.x + reach), b = rails(lane.x - reach), yaw = Math.atan2(a.x - b.x, a.z - b.z) + (dir < 0 ? Math.PI : 0), pitch = -Math.atan2(a.y - b.y, Math.hypot(a.x - b.x, a.z - b.z)) * dir;
+      const reach = w.half * 0.65, a = rails(middle + reach), b = rails(middle - reach), yaw = Math.atan2(a.x - b.x, a.z - b.z) + (dir < 0 ? Math.PI : 0), pitch = -Math.atan2(a.y - b.y, Math.hypot(a.x - b.x, a.z - b.z)) * dir;
       const rock = d < 300 ? 0.008 * Math.sin(time * 5.1 + k * 1.7) : 0;
       m.copy(stage.pose((a.x + b.x) / 2, (a.y + b.y) / 2 + RAIL, (a.z + b.z) / 2, yaw, pitch, rock));
       stage.put(w.name, m);
@@ -131,8 +130,8 @@ function train(variant: Variant, h: Happening, field: Field) {
     const wind = field.weather.direction, haze = field.haze(field.from(fx, fy + 10, fz), 6000);
     for (const [k, s] of smoke.entries()) { const a = age - s.born; if (a > 15) continue; const size = 1.4 + 1.1 * a; field.puffs.add(s.x + wind.x * a * 2.2, s.y + 7 * (1 - Math.exp(-a * 0.5)) + a * 0.5, s.z + wind.y * a * 2.2, { look: k % 2 ? 'smoke' : 'dust', size, spin: k + a * 0.1, color: variant === 'burning' ? SMOKE.grey : SMOKE.black, alpha: 0.75 * smooth(0, 0.3, a) * (1 - a / 15) ** 1.4, haze }); }
     if (variant === 'burning') {
-      const at = Math.floor(wagons.length * 0.35) + locos, lane = rails(front - dir * (at * (FLAT * 2 + GAP) + 12));
-      if (lane) for (let k = 0; k < 40; k++) { const a = ((time * 2.6 + k) % 40) / 2.6, born = rails(lane.x - dir * speed * a); if (!born) continue; field.puffs.add(born.x + wind.x * a * 3, born.y + 5 + 15 * (1 - Math.exp(-a * 0.24)), born.z + wind.y * a * 3, { look: 'smoke', size: 3 + 1.7 * a, spin: k * 2.1, color: a < 0.7 ? [0.6, 0.2, 0.05] : SMOKE.black, alpha: 0.85 * (1 - a / 15.4) ** 1.2, haze }); }
+      const at = front - dir * ((Math.floor(wagons.length * 0.35) + locos) * (FLAT * 2 + GAP) + 12), lane = rails(at);
+      if (lane) for (let k = 0; k < 40; k++) { const a = ((time * 2.6 + k) % 40) / 2.6, born = rails(at - dir * speed * a); if (!born) continue; field.puffs.add(born.x + wind.x * a * 3, born.y + 5 + 15 * (1 - Math.exp(-a * 0.24)), born.z + wind.y * a * 3, { look: 'smoke', size: 3 + 1.7 * a, spin: k * 2.1, color: a < 0.7 ? [0.6, 0.2, 0.05] : SMOKE.black, alpha: 0.85 * (1 - a / 15.4) ** 1.2, haze }); }
     }
     // The ground says it before the ears.
     const feel = smooth(75, 8, nearest);
@@ -143,9 +142,10 @@ function train(variant: Variant, h: Happening, field: Field) {
     if (field.roll(Math.floor(time * 0.7), 8) < 0.12) field.sound.loop(`squeal ${h.id}`, 'creak', heard, 0.35, 60, 2);
     if (variant !== 'ghost') {
       // At each road, and when the truck stands close to the rails.
-      const to = rails(front + dir * speed * 11).crossing.away < speed * 2, danger = nearest > 60 && d < 420 && field.away(rails(truck.x).x, rails(truck.x).z) < 16;
+      const to = rails(front + dir * speed * 11).crossing.away < speed * 2, danger = nearest > 60 && d < 420 && field.land.railways(truck.x, truck.z, 16).some((r) => r.row === row);
       if ((to || danger || age < 0.1) && time - horn > (danger ? 6 : 14)) { horn = time; field.sound.play('train-horn', nose, 1.6, 420, 0.94 + 0.1 * roll(7), Math.min(4, d / 340)); }
     }
+    if (nearest > 3200 && age > 60) return false;
     field.trains.set(row, { front, back: x, dir, time });
     void dt;
   } };
@@ -164,8 +164,8 @@ export const TRAINS: EventKind[] = [
   running('spilling', () => 0.9, { every: 1500 }),
   // One that will not arrive. Nothing runs on this line any more.
   { type: 'derailed-train', family: 'train', scale: 'regional', every: 3600, duration: 1e6, lasting: true, range: 3200, weight: () => 0.8, place: (c, _spot, roll, land) => derailment(c, roll, land), act: (h, field) => {
-    const roll = rolls(h), { row, dir = 1 } = h.data, rails = (x: number) => field.atlas.rails(row, x) as Lane, owners: object[] = [], still: { name: string; m: THREE.Matrix4 }[] = [];
-    let x = h.x;
+    const roll = rolls(h), { row, dir = 1 } = h.data, rails = (at: number) => field.atlas.rails(row, at) as Lane, owners: object[] = [], still: { name: string; m: THREE.Matrix4 }[] = [];
+    let x = h.data.at;
     for (let k = 0; k < 11; k++) {
       const lane = rails(x), half = k ? FLAT : 11.38, out = Math.max(0, 1 - k / 7), side = k % 2 ? 1 : -1, turn = k === 0 ? 0.35 : side * out * between(roll(k), 0.5, 1.15), off = k === 0 ? 5 : side * out * 3.4;
       const px = lane.x + Math.cos(lane.yaw) * off, pz = lane.z - Math.sin(lane.yaw) * off, over = k === 0 ? 1.25 : out > 0.25 && roll(k + 20) < 0.45 ? side * 1.45 : 0;
@@ -173,9 +173,9 @@ export const TRAINS: EventKind[] = [
       if (over) m.multiply(new THREE.Matrix4().makeRotationZ(over));
       still.push({ name: k ? one(roll(k + 40), ['boxwagon', 'wellwagon', 'flatwagon', 'boxwagon']) : 'loco', m });
       owners.push({});
-      x -= dir * (half * (out ? 1.15 : 2) + GAP) * Math.sin(lane.yaw);
+      x -= dir * (half * (out ? 1.15 : 2) + GAP) * lane.stride;
     }
-    const engine = new THREE.Vector3(0, 3, 4).applyMatrix4(still[0].m), scattered = Array.from({ length: 16 }, (_, k) => { const px = h.x - dir * roll(k + 60) * 90, lane = rails(px), off = (roll(k + 80) - 0.5) * 34; return { name: one(roll(k + 100), ['drum', 'barrel', 'pallet', 'container_grey', 'log', 'container_red']), m: field.laid(lane.x + Math.cos(lane.yaw) * off, lane.z - Math.sin(lane.yaw) * off, roll(k + 120) * 6) }; });
+    const engine = new THREE.Vector3(0, 3, 4).applyMatrix4(still[0].m), scattered = Array.from({ length: 16 }, (_, k) => { const lane = rails(h.data.at - dir * roll(k + 60) * 90), off = (roll(k + 80) - 0.5) * 34; return { name: one(roll(k + 100), ['drum', 'barrel', 'pallet', 'container_grey', 'log', 'container_red']), m: field.laid(lane.x + Math.cos(lane.yaw) * off, lane.z - Math.sin(lane.yaw) * off, roll(k + 120) * 6) }; });
     return { update: (age) => {
       field.blockedRows.add(row);
       field.blocks.push({ x: h.x, z: h.z });
@@ -194,10 +194,10 @@ function derailment(c: Context, roll: (n: number) => number, land: Land): Spot |
   if (!way) return null;
   let best: Spot | null = null, score = -Infinity;
   for (let n = 0; n < 14; n++) {
-    const x = c.truck.x + (Math.sin(c.truck.heading) < 0 ? -1 : 1) * between(n / 13, 650, 2100), lane = land.atlas.rails(way.row, x);
+    const at = way.at + (Math.cos(way.lane.yaw - c.truck.heading) < 0 ? -1 : 1) * between(n / 13, 650, 2100), lane = land.atlas.rails(way.row, at);
     if (!lane || lane.crossing.away < 330) continue;
-    const walls = Math.max(land.height(x, lane.z + 40) - lane.y, 0) + Math.max(land.height(x, lane.z - 40) - lane.y, 0); // a canyon if there is one
-    if (walls > score) { score = walls; best = { x, y: lane.y, z: lane.z, yaw: lane.yaw, data: { row: way.row, dir: roll(3) < 0.5 ? -1 : 1 } }; }
+    const [u, v] = [40 * Math.cos(lane.yaw), -40 * Math.sin(lane.yaw)], walls = Math.max(land.height(lane.x + u, lane.z + v) - lane.y, 0) + Math.max(land.height(lane.x - u, lane.z - v) - lane.y, 0); // a canyon if there is one
+    if (walls > score) { score = walls; best = { x: lane.x, y: lane.y, z: lane.z, yaw: lane.yaw, data: { row: way.row, at, dir: roll(3) < 0.5 ? -1 : 1 } }; }
   }
   return best;
 }

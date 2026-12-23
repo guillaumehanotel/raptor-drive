@@ -1,8 +1,9 @@
-import { Atlas, type Site, SPACING } from './atlas';
+import { type Atlas, type Site, SPACING } from './atlas';
 import { type BiomeMap, biomeMapOf, COUNT, type Generation, LATEST, strongest, type Weights } from './biome-map';
 import { type Biome, BIOMES } from './biomes';
 import { CLIFF, type Feature, featureOf, shapeOf } from './features';
 import { Geography, type Region } from './geography';
+import { GridAtlas } from './grid-atlas';
 import { type Landmark, landmarkDistance, landmarkInCell, type LandmarkMesh, LANDMARK_RADIUS, landmarkSand, meshLandmark } from './landmarks';
 import { hoursFromNoon, sunDirection } from './sun';
 import { fbm, lerp, perlin, random, smoothstep, spline, worleyBorder } from './noise';
@@ -110,7 +111,7 @@ export class World {
     this.geography = new Geography(seed * 1000 + 400, this.biomes);
     this.findStart();
     this.settled = true;
-    this.atlas = new Atlas(seed, (x, z) => (!x && !z ? this.startHeight : this.raw(x + this.offsetX, z + this.offsetZ).height),
+    this.atlas = new GridAtlas(seed, (x, z) => (!x && !z ? this.startHeight : this.raw(x + this.offsetX, z + this.offsetZ).height),
       (i, j) => this.feature(i, j), (x, z) => this.region(x, z).kind.form, (x, z) => this.biomeAt(x, z).themes);
   }
 

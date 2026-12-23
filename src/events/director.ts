@@ -1,4 +1,3 @@
-import { SPACING } from '../atlas';
 import { hash, random } from '../noise';
 import type { Field } from './field';
 import type { Land } from './land';
@@ -207,21 +206,11 @@ export class Schedule {
       if (random(code, slot, land.seed + 41) > share) return;
       keep(this.draw('encounter', land.context(x, z, now, onRoad), { x, y, z, yaw }, id));
     };
-    for (let i = Math.floor((truck.x - 700) / SPACING); i <= Math.floor((truck.x + 700) / SPACING) + 1; i++) {
-      for (let k = Math.floor((truck.z - far) / CELL); k <= Math.floor((truck.z + far) / CELL); k++) {
-        if (Math.abs(i * SPACING - truck.x) > far + 600) continue;
-        const z = (k + 0.5) * CELL;
-        if (this.decided.has(`n${i},${k}/${slot}`)) continue;
-        const lane = land.atlas.main(i, z);
-        consider(`n${i},${k}`, lane.x, z, lane.y, lane.yaw, 0.2, true);
-      }
-    }
-    const row = Math.floor((truck.z + 512) / SPACING);
-    for (let j = row; j <= row + 1; j++) for (let k = Math.floor((truck.x - far) / CELL); k <= Math.floor((truck.x + far) / CELL); k++) {
-      if (Math.abs(j * SPACING - 512 - truck.z) > far + 600 || this.decided.has(`e${j},${k}/${slot}`)) continue;
-      const x = (k + 0.5) * CELL, lane = land.atlas.side(j, x);
-      if (lane) consider(`e${j},${k}`, x, lane.z, lane.y, lane.yaw, 0.15, true);
-      else this.decided.add(`e${j},${k}/${slot}`);
+    for (const { key, kind, lane: at } of land.atlas.stretches(truck.x, truck.z, far, CELL)) {
+      if (this.decided.has(`${key}/${slot}`)) continue;
+      const lane = at();
+      if (lane) consider(key, lane.x, lane.z, lane.y, lane.yaw, kind === 'main' ? 0.2 : 0.15, true);
+      else this.decided.add(`${key}/${slot}`);
     }
     for (let k = Math.floor((truck.z - far) / WILD); k <= Math.floor((truck.z + far) / WILD); k++) for (let i = Math.floor((truck.x - far) / WILD); i <= Math.floor((truck.x + far) / WILD); i++) {
       if (this.decided.has(`w${i},${k}/${slot}`)) continue;

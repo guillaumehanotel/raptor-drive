@@ -101,7 +101,7 @@ export const MYSTERIES: EventKind[] = [
   { type: 'last-flight', family: 'mystery', scale: 'exceptional', every: 5400, duration: 1e6, lasting: true, range: 9000, weight: (c) => (c.road && !c.road.dirt && inKit('freighter') ? 2 : 0), place: (c, _spot, _roll, land) => {
     const here = land.lane(c.truck.x, c.truck.z, 40);
     if (!here || here.lane.dirt) return null;
-    const way = Math.cos(here.lane.yaw - c.truck.heading) > 0 ? 1 : -1, unit = Math.abs(here.kind === 'main' ? Math.cos(here.lane.yaw) : Math.sin(here.lane.yaw));
+    const way = Math.cos(here.lane.yaw - c.truck.heading) > 0 ? 1 : -1, unit = here.lane.stride;
     // From where it touches to where it stops, nothing on the road, and hardly a bend.
     for (let d = 700; d < 1300; d += 100) {
       const lanes = [0, 1, 2, 3, 4, 5].map((k) => land.follow(here.kind, here.index, here.at + way * (d + k * 90) * unit));

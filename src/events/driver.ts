@@ -50,7 +50,7 @@ export class Driver {
 
   /** A point of its path, `ahead` m further. */
   point(ahead: number, offset = this.offset): { x: number; y: number; z: number; yaw: number } | null {
-    const { way, field } = this, along = way.kind === 'main' ? Math.cos(this.lane.yaw) : Math.sin(this.lane.yaw), lane = field.land.follow(way.kind, way.index, way.at + way.way * ahead * Math.abs(along));
+    const { way, field } = this, lane = field.land.follow(way.kind, way.index, way.at + way.way * ahead * this.lane.stride);
     if (!lane) return null;
     const yaw = lane.yaw + (way.way < 0 ? Math.PI : 0);
     return { x: lane.x - Math.cos(yaw) * offset, y: lane.y, z: lane.z + Math.sin(yaw) * offset, yaw };
@@ -88,8 +88,8 @@ export class Driver {
     if (train) most = 0;
     this.braking = most < this.speed - 1;
     this.speed += limit(most - this.speed, -7 * dt, hurry * dt);
-    const along = way.kind === 'main' ? Math.cos(this.lane.yaw) : Math.sin(this.lane.yaw), step = this.speed * dt;
-    way.at += way.way * step * Math.abs(along);
+    const step = this.speed * dt;
+    way.at += way.way * step * this.lane.stride;
     const lane = field.land.follow(way.kind, way.index, way.at);
     if (!lane) return false;
     this.lane = lane;

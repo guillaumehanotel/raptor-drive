@@ -389,8 +389,13 @@ export class Field {
   /** Whether a train is about to pass here, or passes. */
   trainNear(x: number, z: number, ahead = 420): boolean {
     for (const [row, { front, back, dir, time }] of this.trains) {
-      if (this.time - time > 1 || Math.abs((this.atlas.rails(row, x)?.z ?? Infinity) - z) > 160) continue;
-      if ((x - front) * dir < ahead && (x - back) * dir > -25) return true;
+      if (this.time - time > 1) continue;
+      // From a little behind the last wagon to where the engine will soon be.
+      const from = back - dir * 25, reach = (front - from) * dir + ahead;
+      for (let d = 0; d < reach; d += 40) {
+        const lane = this.atlas.rails(row, from + dir * d);
+        if (lane && Math.abs(lane.x - x) < 45 && Math.abs(lane.z - z) < 45) return true;
+      }
     }
     return false;
   }
