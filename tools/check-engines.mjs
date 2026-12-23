@@ -14,7 +14,7 @@ runInNewContext(readFileSync('dist/assets/' + asset, 'utf8'), {
 const block = [new Float32Array(128), new Float32Array(128)];
 const pcm = [];
 const signatures = new Set();
-for (const [motor, idle] of [['ranger', 680], ['peugeot', 825], ['harley', 980], ['tuktuk', 1280], ['vw', 790], ['teemto', 990], ['sandshark', 1050], ['hopper', 860], ['multipla', 840], ['batmobile', 720], ['impala', 640], ['delorean', 870], ['citroen', 780], ['sv650', 1250], ['gti', 890], ['forklift', 760], ['boomlift', 920]]) {
+for (const [motor, idle] of [['ranger', 680], ['peugeot', 825], ['landcruiser', 700], ['tuktuk', 1280], ['vw', 790], ['teemto', 990], ['sandshark', 1050], ['hopper', 860], ['multipla', 840], ['batmobile', 720], ['impala', 640], ['delorean', 870], ['citroen', 780], ['sv650', 1250], ['gti', 890], ['forklift', 760], ['boomlift', 920]]) {
   const sums = [0, 0, 0, 0];
   let peak = 0;
   let crossings = 0;

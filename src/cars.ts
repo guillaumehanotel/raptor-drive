@@ -4,7 +4,7 @@ import type { Car } from './vehicle';
 export const NAMES: Record<Car, { full: string; short: string }> = {
   ranger: { full: 'Ford Ranger Raptor', short: 'Ranger Raptor' },
   peugeot: { full: 'Peugeot 308', short: 'Peugeot 308' },
-  harley: { full: 'Harley Iron 883', short: 'Iron 883' },
+  landcruiser: { full: 'Toyota Land Cruiser', short: 'Land Cruiser' },
   tuktuk: { full: 'Tuk-tuk', short: 'Tuk-tuk' },
   verona: { full: 'Ardis Verona 28″', short: 'Verona 28″' },
   vw: { full: 'VW Van', short: 'VW Van' },

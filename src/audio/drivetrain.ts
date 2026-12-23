@@ -26,7 +26,7 @@ export const DRIVES = {
   forklift: { idle: 760, ratios: [4.4, 2.3], reverse: 4.4, final: 4.4, radius: 0.319 },
   boomlift: { idle: 920, ratios: [4.2, 2.2], reverse: 4.2, final: 5.2, radius: 0.37 },
   peugeot: { idle: 825, ratios: [4.1, 2.37, 1.56, 1.16, 0.86, 0.67], reverse: 3.7, final: 3.25, radius: 0.326 },
-  harley: { idle: 980, ratios: [2.65, 1.89, 1.41, 1.17, 1], reverse: 2.65, final: 3.6, radius: 0.325 },
+  landcruiser: { idle: 700, ratios: [4.1, 2.35, 1.52, 1.12, 0.88], reverse: 4, final: 4.3, radius: 0.4 },
 };
 export type Motor = keyof typeof DRIVES;
 const SHIFT_TIME = 0.16; // s, torque is cut while the gears swap

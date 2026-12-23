@@ -113,8 +113,8 @@ const checks = {
   },
   async 'engine: heard, then silent, and kept by Play'(open) {
     const page = await open();
-    await card(page, 'harley');
-    await shown(page, 'harley');
+    await card(page, 'landcruiser');
+    await shown(page, 'landcruiser');
     await page.waitForFunction(() => window.__game.ears.drivetrain.running);
     await page.waitForFunction(() => !window.__game.ears.drivetrain.running);
     await card(page, 'peugeot');

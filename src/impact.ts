@@ -69,6 +69,9 @@ export class ImpactRig {
     } else if (car === 'gti') {
       box(x, 0.21, 0.74, -z, z);
       box(0.62, 0.74, 1.34, -z + 0.15, 0.75);
+    } else if (car === 'landcruiser') {
+      box(x, 0.48, 1.25, -z, z);
+      box(0.72, 1.25, 2.05, -z + 0.2, 0.55);
     } else if (car === 'forklift') {
       box(x, 0.12, 1.0, -z, z);
       box(0.5, 1.0, 2.0, -0.6, z);

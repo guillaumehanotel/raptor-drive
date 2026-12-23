@@ -23,7 +23,7 @@ export class Flames {
   private before = 0;
 
   constructor(truck: THREE.Object3D, car: Car) {
-    const bike = car === 'harley' || car === 'sv650';
+    const bike = car === 'sv650';
     const peugeot = car === 'peugeot';
     const tips = car === 'tuktuk' ? [new THREE.Vector3(-0.4, 0.27, -1.37)]
       : car === 'vw' ? [new THREE.Vector3(0.56, 0.31, -2.22)]
@@ -35,10 +35,11 @@ export class Flames {
       : car === 'delorean' ? [new THREE.Vector3(0.36, 0.98, -2.2), new THREE.Vector3(-0.36, 0.98, -2.2)]
       : car === 'citroen' ? [new THREE.Vector3(0.52, 0.31, -1.8)]
       : car === 'gti' ? [new THREE.Vector3(0.475, 0.25, -1.8)]
+      : car === 'landcruiser' ? [new THREE.Vector3(-0.5, 0.515, -2.77)]
       : car === 'forklift' ? [new THREE.Vector3(0, 0.6, -1.2)]
       : car === 'boomlift' ? [new THREE.Vector3(0.45, 1.15, -1.3)]
       : car === 'sv650' ? [new THREE.Vector3(-0.22, 0.59, -0.83)]
-      : bike ? [new THREE.Vector3(-0.174, 0.195, -1.02)] : peugeot ? [new THREE.Vector3(0.64, 0.28, -2.12), new THREE.Vector3(-0.64, 0.28, -2.12)] : TIPS;
+      : peugeot ? [new THREE.Vector3(0.64, 0.28, -2.12), new THREE.Vector3(-0.64, 0.28, -2.12)] : TIPS;
     const girth = car === 'batmobile' ? 2.3 : 1; // a single turbine
     // `uv.y` runs from the tip of the pipe (0) to the end of the flame (1).
     const profile = Array.from({ length: 17 }, (_, i) => {

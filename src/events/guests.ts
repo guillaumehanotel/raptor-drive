@@ -5,8 +5,8 @@ import { loadModel } from '../loading';
 import { Rider } from '../rider';
 
 /** Vehicles one may drive, met on the road: their file becomes a model of the kit, one mesh and two coarser ones. */
-const GUESTS: { name: string; file: string; rider?: 'harley' }[] = [
-  { name: 'biker', file: 'harley.glb', rider: 'harley' },
+const GUESTS: { name: string; file: string; rider?: 'sv650' }[] = [
+  { name: 'biker', file: 'sv650.glb', rider: 'sv650' },
   { name: 'buggy', file: 'hopper.glb' },
   { name: 'racer', file: 'impala.glb' },
 ];

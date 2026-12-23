@@ -11,7 +11,7 @@ const WHEEL_AXIS = point(0, 0.409, -0.9125).normalize();
 const WHEEL_UP = point(1, 0, 0).cross(WHEEL_AXIS); // up along the rim, at twelve o'clock
 
 interface SeatSpec {
-  /** Moves the whole rider, drawn in the Harley's frame, onto this seat. */
+  /** Moves the whole rider, drawn on a plain motorbike, onto this seat. */
   offset: THREE.Vector3;
   /** Smaller, under a low roof. */
   scale?: number;
@@ -28,7 +28,6 @@ interface SeatSpec {
 
 /** Where the rider sits on each vehicle. Cars: from the driver's eye in main.ts, on the left-hand side. */
 const SEATS = {
-  harley: { offset: point(0, 0, 0), hand: point(0.363, 1.025, 0.258) },
   sv650: { offset: point(0, 0.11, 0.02), hand: point(0.31, 1.11, 0.29), knee: point(0.215, 0.7, 0.08), foot: point(0.235, 0.265, -0.13) },
   verona: { offset: point(0, 0.245, 0.045), hand: point(0.26, 1.15, 0.22) },
   // The tuk-tuk's driver sits on the bench in front of the passengers, feet on the floor.
@@ -43,6 +42,7 @@ const SEATS = {
   delorean: { offset: point(0.462, -0.125, 0.003), scale: 0.75, wheel: point(0.462, 0.69, 0.265), grip: { radius: 0.15, angle: 1.05 }, knee: point(0.16, 0.84, 0.12), foot: point(0.14, 0.58, 0.42) },
   citroen: { offset: point(0.255, 0.073, 0.147), scale: 0.85, wheel: point(0.255, 0.992, 0.308), knee: point(0.15, 0.86, 0.12), foot: point(0.13, 0.5, 0.42) },
   gti: { offset: point(0.351, -0.015, 0.19), scale: 0.8, wheel: point(0.351, 0.873, 0.398), knee: point(0.15, 0.86, 0.12), foot: point(0.13, 0.5, 0.42) },
+  landcruiser: { offset: point(0.41, 0.36, 0.05), scale: 0.92, wheel: point(0.41, 1.361, 0.329), knee: point(0.16, 0.86, 0.12), foot: point(0.15, 0.42, 0.33) },
   forklift: { offset: point(0.09, 0.45, 0.02), scale: 0.78, wheel: point(0.09, 1.335, 0.302), grip: { radius: 0.14, angle: 1.2 }, knee: point(0.16, 0.86, 0.12), foot: point(0.15, 0.42, 0.3) },
   // Standing in the basket, hands on the front rail.
   boomlift: { offset: point(-0.27, 2.2, 3.35), hand: point(0.24, 3.12, 3.68), knee: point(0.115, 0.45, -0.24), foot: point(0.125, 0.08, -0.24) },
@@ -60,7 +60,7 @@ export class Rider extends THREE.Group {
 
   private readonly legs: ((angle: number) => void)[] = [];
 
-  constructor(seat: Seat = 'harley') {
+  constructor(seat: Seat = 'sv650') {
     super();
     const spec: SeatSpec = SEATS[seat];
     const cyclist = seat === 'verona';

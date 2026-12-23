@@ -9,14 +9,14 @@ try {
   const errors = [];
   const loads = [];
   page.on('pageerror', e => { errors.push(e.message); console.error(e); });
-  page.on('request', r => { if (/\/(ranger|peugeot|harley|tuktuk|verona|vw|teemto|multipla|batmobile|impala|sandshark|hopper|delorean|citroen|sv650|gti|forklift|boomlift)\.glb$/.test(r.url())) loads.push(r.url()); });
+  page.on('request', r => { if (/\/(ranger|peugeot|landcruiser|tuktuk|verona|vw|teemto|multipla|batmobile|impala|sandshark|hopper|delorean|citroen|sv650|gti|forklift|boomlift)\.glb$/.test(r.url())) loads.push(r.url()); });
   await page.goto(process.argv[2] ?? 'http://localhost:5173/');
   await page.waitForSelector('#garage');
   await page.evaluate(() => {
     const { world, terrain, hud, vehicle } = window.__game;
     window.initial = { world, terrain, hud, vehicle };
   });
-  for (const name of ['Peugeot 308', 'Harley Iron 883', 'Tuk-tuk', 'Ardis Verona 28″', 'VW Van', 'Teemto Podracer', 'Fiat Multipla', 'Batmobile', 'Chevrolet Impala 1967',
+  for (const name of ['Peugeot 308', 'Toyota Land Cruiser', 'Tuk-tuk', 'Ardis Verona 28″', 'VW Van', 'Teemto Podracer', 'Fiat Multipla', 'Batmobile', 'Chevrolet Impala 1967',
     ...[['sandshark', 'Sandshark'], ['hopper', 'Dune Hopper'], ['delorean', 'DeLorean'], ['citroen', 'Citroën 2CV Charleston'], ['sv650', 'Suzuki SV650'], ['gti', 'Peugeot 205 GTI'], ['forklift', 'Chariot élévateur'], ['boomlift', 'Nacelle Manitou']].filter(([id]) => GARAGE.includes(id)).map(([, name]) => name), 'Ford Ranger Raptor', 'Peugeot 308']) {
     await page.evaluate(() => document.getElementById('play').click());
     await page.waitForFunction(() => window.__game.controls.enabled);

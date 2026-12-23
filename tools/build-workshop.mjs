@@ -1,6 +1,6 @@
-// The 205 GTI, the forklift and the boom lift by Little Pancake, CC0 (assets/private/). The files have no colours: each part gets its paint here.
+// The 205 GTI, the Land Cruiser, the forklift and the boom lift by Little Pancake, CC0 (assets/private/). The files have no colours: each part gets its paint here.
 //
-//   node tools/build-workshop.mjs [gti|forklift|boomlift…] && node tools/pack-cars.mjs
+//   node tools/build-workshop.mjs [gti|landcruiser|forklift|boomlift…] && node tools/pack-cars.mjs
 import { Document, NodeIO, getBounds } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { prune, join, weld } from '@gltf-transform/functions';
@@ -16,6 +16,7 @@ const X = V(1, 0, 0);
 // Colour, roughness, metalness. The start of the name means something to the game (lights.ts, dirt.ts).
 const PAINTS = {
   Carrosserie_rouge: [0xa80f14, 0.28, 0],
+  Carrosserie_sable: [0xb59a6c, 0.42, 0],
   Carrosserie_orange: [0xe06a0c, 0.38, 0],
   Carrosserie_manitou: [0xb5121b, 0.4, 0],
   Carrosserie_fleche: [0xd9d6cc, 0.45, 0],
@@ -27,6 +28,7 @@ const PAINTS = {
   Jantes_claires: [0xd8d6cf, 0.5, 0],
   Pneus: [0x141414, 0.9, 0],
   Interieur: [0x1b1c1e, 0.85, 0],
+  Interieur_clair: [0x77716a, 0.9, 0],
   Siege: [0x202124, 0.8, 0],
   Bouteille_gaz: [0xb9bdc0, 0.4, 0.3],
   Gyrophare: [0xff7a00, 0.2, 0],
@@ -35,6 +37,7 @@ const PAINTS = {
   Phare_blanc: [0xe4e8ea, 0.12, 0],
   Phare_optique: [0xf0d878, 0.12, 0],
   Clignotant: [0xf07a10, 0.25, 0],
+  Feux_blanc: [0xdfe2e2, 0.2, 0],
   Feux_red_light: [0x5e0508, 0.2, 0],
   Vitres: [null, 0.05, 0],
 };
@@ -66,6 +69,15 @@ function part(name, position, normal) {
 function split(p, passes) {
   const [yes, no] = [[], []];
   for (let i = 0; i < p.position.length; i += 3) (p.position.slice(i, i + 3).every(passes) ? yes : no).push(i, i + 1, i + 2);
+  return [yes, no].map((list) => part(p.name, list.map((i) => p.position[i]), list.map((i) => p.normal[i])));
+}
+/** The same, by the middle of each triangle and the way it faces. */
+function sift(p, passes) {
+  const [yes, no] = [[], []];
+  for (let i = 0; i < p.position.length; i += 3) {
+    const [a, b, c] = p.position.slice(i, i + 3), facing = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+    (passes(a.clone().add(b).add(c).divideScalar(3), facing) ? yes : no).push(i, i + 1, i + 2);
+  }
   return [yes, no].map((list) => part(p.name, list.map((i) => p.position[i]), list.map((i) => p.normal[i])));
 }
 const moved = (p, matrix) => part(p.name, p.position.map((v) => v.clone().applyMatrix4(matrix)), p.normal.map((v) => v.clone().transformDirection(matrix)));
@@ -185,6 +197,49 @@ const BUILDS = {
       return [p, 'Plastique'];
     });
     await write('gti', sorted, groups);
+  },
+
+  async landcruiser() {
+    // In millimetres, bonnet towards -X. Brought to the real wheelbase, 2.98 m, origin between the axles.
+    const S = 0.000979;
+    const parts = await read('toyota-land-cruiser.glb', new Matrix4().makeScale(S, S, S).multiply(new Matrix4().makeRotationY(Math.PI / 2)).multiply(new Matrix4().makeTranslation(914.5, 984.5, -1289)));
+    const groups = {}, sorted = [], wheels = parts.filter((p) => p.count === 1288), fixed = (p) => p.center.z < -2.4;
+    for (const w of wheels) if (!fixed(w)) groups[corner(w.center)] = { at: w.center };
+    const ring = parts.find((p) => p.count === 320), body = parts.find((p) => p.count === 1992);
+    groups.handwheel = { at: ring.center, extras: { axis: axisOf(ring.position, V(0, 0.4, -0.9)).toArray() } };
+    for (const p of parts) {
+      const { center: c, count } = p, wheel = wheels.find((w) => w.center.distanceTo(c) < 0.2);
+      if (p === body) continue;
+      crease(p);
+      if (wheel) {
+        const node = fixed(wheel) ? undefined : corner(wheel.center), axis = node ? X : axisOf(wheel.position, V(0, 0, 1));
+        if (p !== wheel) { sorted.push([p, 'Acier', node]); continue; }
+        const [rim, tyre] = split(p, (v) => { const d = v.clone().sub(wheel.center); return d.addScaledVector(axis, -d.dot(axis)).length() < 0.225; });
+        sorted.push([rim, 'Jantes_claires', node], [tyre, 'Pneus', node]);
+      } else if (p === ring) sorted.push([p, 'Interieur', 'handwheel']);
+      else if (count === 28 || count < 30 && p.size.x < 1) sorted.push([p, 'Vitres']);
+      else if (Math.abs(c.x) > 0.75) { // the mirrors
+        const [glass, shell] = sift(p, (_, n) => p.size.y > 0.15 && n.z < -0.7);
+        if (glass.count) sorted.push([glass, 'Chrome']);
+        sorted.push([shell, 'Plastique']);
+      } else sorted.push([p, [94, 86, 50, 32, 108].includes(count) || c.y > 1.9 ? 'Interieur_clair' : 'Interieur']);
+    }
+    crease(body, 25);
+    let rest = body;
+    const cut = (paint, passes) => { const [yes, no] = sift(rest, passes); if (!yes.count) throw new Error(`Nothing for ${paint}`); sorted.push([yes, paint]); rest = no; };
+    cut('Phare_optique', (c) => c.z > 2.2 && c.y > 0.61 && c.y < 0.79 && Math.abs(c.x) > 0.6 && Math.abs(c.x) < 0.81 && c.z < 2.375); // fog lamps
+    cut('Plastique', (c) => (c.z > 1.86 && c.y < 0.86) || (c.z < -2.3 && c.y < 0.82)); // bumpers
+    cut('Chassis', (c, n) => n.y < -0.35 && c.y < 0.96);
+    cut('Phare_blanc', (c) => c.z > 1.98 && Math.abs(c.x) > 0.5 && Math.abs(c.x) < 0.66 && c.y > 0.91 && c.y < 1.09); // behind the glass
+    cut('Clignotant', (c) => c.z > 1.9 && Math.abs(c.x) > 0.74 && c.y > 0.93 && c.y < 1.07);
+    cut('Plastique', (c, n) => c.z > 2.05 && n.z > 0.9 && c.y > 0.84 && c.y < 1.08); // grille
+    sorted.push([rest, 'Carrosserie_sable']);
+    for (const y of [0.93, 0.98, 1.03]) sorted.push([block(0, y, 2.18, 0.86, 0.014, 0.03), 'Chrome']);
+    sorted.push([block(0, 0.715, 2.36, 0.5, 0.1, 0.02), 'Plaque_avant'], [block(0, 0.65, -2.685, 0.5, 0.1, 0.02), 'Plaque_arriere'], [block(-0.5, 0.515, -2.5, 0.055, 0.055, 0.5), 'Acier']);
+    // The file has no axles and no rear lamps.
+    for (const z of [1.49, -1.49]) sorted.push([block(0, 0.4, z, 1.3, 0.09, 0.09), 'Chassis'], [block(-0.12, 0.4, z, 0.24, 0.2, 0.24), 'Chassis']);
+    for (const x of [0.765, -0.765]) for (const [y, h, paint] of [[1.1, 0.13, 'Feux_red_light'], [1, 0.06, 'Clignotant'], [0.94, 0.05, 'Feux_blanc']]) sorted.push([block(x, y, -2.645, 0.11, h, 0.07), paint]);
+    await write('landcruiser', sorted, groups);
   },
 
   async forklift() {

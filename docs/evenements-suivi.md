@@ -145,7 +145,7 @@ Banc 1920 × 1080, RTX 4070 Ti SUPER, moyenne ms / 95e centile / carte ms.
 | Camion-citerne | fait | `slow-tanker`, 11 à 15 m/s |
 | Convoi militaire | fait | `convoy`, trois à six véhicules, s'arrête si l'un est percuté |
 | Pick-up de survivants | fait | `survivors`, hors-piste, évite le joueur |
-| Motards | fait | `bikers`, viennent de derrière, doublent puis quittent la route (Harley du garage) |
+| Motards | fait | `bikers`, viennent de derrière, doublent puis quittent la route (Suzuki SV650 du garage) |
 | Concurrent solitaire | fait | `lone-racer` (Impala du garage), accélère à 55 m |
 | Camion fou | fait | `mad-truck`, 31 m/s, klaxon bloqué |
 | Buggy de rallye | fait | `rally-buggy` (Dune Hopper), décolle sur les crêtes |

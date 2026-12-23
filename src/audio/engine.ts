@@ -44,7 +44,7 @@ const TRIPLE = {
 const TWIN = {
   ...V6,
   'engine.cylinders': 2, 'engine.firingOrder': '1,2', 'engine.bankA': '1',
-  'engine.intervals': '315,405', 'engine.cylLevels': '1.12,0.91', 'engine.idle': DRIVES.harley.idle,
+  'engine.intervals': '315,405', 'engine.cylLevels': '1.12,0.91', 'engine.idle': DRIVES.sv650.idle,
   'engine.basePitch': 49, 'engine.pitchRise': 5, 'engine.decay': 34,
   'engine.sweepStart': 3.2, 'engine.idleWobble': 27, 'engine.idleRough': 2,
   'engine.bankInterval': 1.6, 'engine.harmonics': 0.36, 'engine.click': 0.48,
@@ -52,7 +52,7 @@ const TWIN = {
   'exhaust.crossover': 0, 'exhaust.resonatorFreq': 108, 'exhaust.resonatorGain': 4,
   'exhaust.width': 0.31, 'exhaust.noise': 0.36, 'exhaust.decelGain': -4,
   'turbo.enabled': false, 'turbo.twin': false, 'turbo.bov': 'none',
-  'trans.ratios': DRIVES.harley.ratios.join(','), 'trans.clunk': 0.68,
+  'trans.ratios': DRIVES.sv650.ratios.join(','), 'trans.clunk': 0.68,
   'pops.crackle': 0.32, 'acc.chain': 0.43, 'vib.panels': 0.06,
 };
 
@@ -87,6 +87,12 @@ const DIESEL = {
   'engine.idle': DRIVES.multipla.idle, 'engine.basePitch': 60, 'engine.pitchRise': 6, 'engine.click': 0.72, 'engine.idleRough': 1.7,
   'exhaust.muffler': 0.7, 'turbo.level': 0.3, 'acc.injectors': 0.6, 'trans.ratios': DRIVES.multipla.ratios.join(','),
 };
+// The 4.2 straight-six diesel: slow, deep and even, with a clatter on top.
+const STRAIGHT_SIX = {
+  ...DIESEL, 'engine.cylinders': 6, 'engine.firingOrder': '1,4,2,6,3,5', 'engine.bankA': '1,2,3,4,5,6', 'engine.cylLevels': '1.05,0.96,1.03,0.95,1.04,0.97',
+  'engine.idle': DRIVES.landcruiser.idle, 'engine.basePitch': 44, 'engine.pitchRise': 4, 'engine.click': 0.68, 'engine.idleRough': 1.4,
+  'exhaust.length': 2.6, 'exhaust.diameter': 60, 'exhaust.muffler': 0.55, 'turbo.level': 0.2, 'vib.panels': 0.4, 'trans.ratios': DRIVES.landcruiser.ratios.join(','), 'trans.clunk': 0.55,
+};
 // A big-block V8 with two long pipes: the uneven bank firing makes the burble.
 const V8 = {
   ...V6, 'engine.cylinders': 8, 'engine.firingOrder': '1,8,4,3,6,5,7,2', 'engine.bankA': '1,3,5,7', 'engine.cylLevels': '1.12,0.9,1.06,0.94,1.1,0.88,1.02,0.96',
@@ -113,7 +119,7 @@ const FLAT_TWIN = {
   'exhaust.length': 1.5, 'exhaust.diameter': 34, 'exhaust.muffler': 0.5, 'exhaust.resonatorFreq': 170, 'exhaust.noise': 0.2,
   'pops.crackle': 0.06, 'pops.backfire': 0.04, 'acc.chain': 0.1, 'vib.panels': 0.5, 'trans.ratios': DRIVES.citroen.ratios.join(','), 'trans.clunk': 0.55,
 };
-// The 90° V-twin: uneven like the Harley's, but quicker and tighter.
+// The 90° V-twin: uneven, quick and tight.
 const SPORT_TWIN = {
   ...TWIN, 'engine.intervals': '270,450', 'engine.cylLevels': '1.07,0.95', 'engine.idle': DRIVES.sv650.idle,
   'engine.basePitch': 64, 'engine.pitchRise': 9, 'engine.decay': 25, 'engine.idleWobble': 14, 'engine.idleRough': 1.1, 'engine.harmonics': 0.44,
@@ -154,7 +160,7 @@ export class EngineSound {
     // Allocate once outside the real-time render loop. Only the selected engine runs.
     const build = (params: Record<string, number | string | boolean>) =>
       new EngineDSP(rate, { params, rpm: Number(params['engine.idle']), gear: 1 });
-    this.engines = { ranger: build(V6), peugeot: build(TRIPLE), harley: build(TWIN), tuktuk: build(SINGLE), vw: build(BOXER), sandshark: build(FOUR), hopper: build(RACING_V6), multipla: build(DIESEL), batmobile: build(TURBINE_V8), impala: build(V8), delorean: build(PRV), citroen: build(FLAT_TWIN), sv650: build(SPORT_TWIN), gti: build(XU9), forklift: build(GAS_FOUR), boomlift: build(SITE_DIESEL), verona: null, teemto: null };
+    this.engines = { ranger: build(V6), peugeot: build(TRIPLE), landcruiser: build(STRAIGHT_SIX), tuktuk: build(SINGLE), vw: build(BOXER), sandshark: build(FOUR), hopper: build(RACING_V6), multipla: build(DIESEL), batmobile: build(TURBINE_V8), impala: build(V8), delorean: build(PRV), citroen: build(FLAT_TWIN), sv650: build(SPORT_TWIN), gti: build(XU9), forklift: build(GAS_FOUR), boomlift: build(SITE_DIESEL), verona: null, teemto: null };
     this.turbines = [new Turbine(rate, 0), new Turbine(rate, 1)];
     this.fadeStep = 1 / (0.025 * rate);
   }
@@ -187,7 +193,6 @@ export class EngineSound {
     const pipes = exhaust[channel][i] + pops[channel][i];
     const mechanical = gearbox[channel][i] * 0.63 + chassis[channel][i];
     if (this.active === 'peugeot') return bay * (1.1 + 0.38 * front) + pipes * (0.74 - 0.32 * front) + mechanical * 0.65;
-    if (this.active === 'harley') return bay * (0.82 + 0.24 * front) + pipes * (1.38 - 0.36 * front) + mechanical * 0.85;
     return bay * (0.9 + 0.4 * front) + pipes * (1 - 0.48 * front) + mechanical;
   }
 }

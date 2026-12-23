@@ -229,7 +229,7 @@ async function main(): Promise<void> {
       if (!flames) vehicle.shell.add(unlitGlow());
       const person = vehicle.rider ?? vehicle.driver;
       if (person) vehicle.shell.add(person);
-      const mirrors = pod || ['verona', 'tuktuk', 'sandshark', 'hopper', 'batmobile', 'impala', 'delorean', 'citroen', 'sv650', 'gti', 'forklift', 'boomlift'].includes(car) ? null : new Mirrors(vehicle.shell.getObjectByName('fork') ?? vehicle.shell, car);
+      const mirrors = pod || ['verona', 'tuktuk', 'sandshark', 'hopper', 'batmobile', 'impala', 'delorean', 'citroen', 'sv650', 'gti', 'landcruiser', 'forklift', 'boomlift'].includes(car) ? null : new Mirrors(vehicle.shell.getObjectByName('fork') ?? vehicle.shell, car);
       const cabin = car !== 'ranger' ? null : new Cabin(vehicle.body, player);
       const kit = { vehicle, dirt, flames, mirrors, cabin };
       garage.set(car, kit);
@@ -270,14 +270,14 @@ async function main(): Promise<void> {
     else if (car === 'delorean') follow.eye.set(0.462, 0.96, -0.08);
     else if (car === 'citroen') follow.eye.set(0.255, 1.27, -0.05);
     else if (car === 'gti') follow.eye.set(0.351, 1.14, 0);
+    else if (car === 'landcruiser') follow.eye.set(0.41, 1.63, -0.12);
     else if (car === 'forklift') follow.eye.set(0.09, 1.6, -0.1);
     else if (car === 'boomlift') follow.eye.set(-0.27, 3.72, 3.3);
     else if (car === 'sv650') follow.eye.set(0, 1.5, -0.2);
-    else if (follow.bike) follow.eye.set(0, 1.435, -0.24);
     else if (peugeot) follow.eye.set(0.36, 1.17, 0.06);
     else follow.eye.copy(fordEye);
     document.getElementById('truck-name')!.textContent = car === 'ranger' ? 'Ranger Raptor' : NAMES[car].full;
-    const authors = { harley: 'e-restrepo1114', peugeot: 'sohyalebret', tuktuk: 'iraida', verona: 'oksana_grym', vw: 'jesseroberts', teemto: 'Rafael Fernández Calvo', multipla: 'Betier Models', batmobile: 'sam146', impala: 'Negrin', sandshark: 'Little Pancake', hopper: 'joshuawatt811', citroen: 'MaximePages', sv650: 'johnnokomis', gti: 'Little Pancake', forklift: 'Little Pancake', boomlift: 'Little Pancake' };
+    const authors = { landcruiser: 'Little Pancake', peugeot: 'sohyalebret', tuktuk: 'iraida', verona: 'oksana_grym', vw: 'jesseroberts', teemto: 'Rafael Fernández Calvo', multipla: 'Betier Models', batmobile: 'sam146', impala: 'Negrin', sandshark: 'Little Pancake', hopper: 'joshuawatt811', citroen: 'MaximePages', sv650: 'johnnokomis', gti: 'Little Pancake', forklift: 'Little Pancake', boomlift: 'Little Pancake' };
     credit.textContent = car === 'ranger' ? fordCredit : car === 'delorean' ? 'DeLorean · auteur du modèle inconnu' : NAMES[car].full + ' · modèle adapté de ' + authors[car] + (authors[car] === 'Little Pancake' ? ' (CC0)' : car === 'hopper' ? ' (Sketchfab)' : ' (Sketchfab), CC BY 4.0');
   }
   showCar();

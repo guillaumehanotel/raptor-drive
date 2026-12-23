@@ -279,10 +279,10 @@ Moteurs, pneus, vent, atterrissages et turbo sont calculés en direct (`src/audi
 licence du dépôt : ils ne servent que dans ce jeu (`public/sounds/SOUNDZA-LICENSE.txt`). Les trois sons de pneu ont été créés par IA.
 Les voix des Uruk-hai (`uruk-*.mp3`) ne viennent pas de Soundza : le même script les tire du dossier `sounds/` du projet `uruk-hai`, 22 prises sur 89. Leur origine et leur licence ne sont pas notées.
 
-- `drivetrain.ts` calcule le régime, la charge et le rapport de la boîte automatique (10 rapports pour le Ford, 6 pour la Peugeot, 5 pour la Harley) pour le son
+- `drivetrain.ts` calcule le régime, la charge et le rapport de la boîte automatique (10 rapports pour le Ford, 6 pour la Peugeot, 5 pour le Land Cruiser) pour le son
   et le tableau de bord. La physique arcade garde sa propre poussée.
 - `engine.ts` mélange les pistes de RawCommit selon la position de la caméra. Le Ford conserve son V6 biturbo.
-  La 308 utilise un trois-cylindres turbo et la Harley un bicylindre en V avec des intervalles de 315° et 405°.
+  La 308 utilise un trois-cylindres turbo, le Land Cruiser un six-cylindres diesel en ligne, et la Suzuki un bicylindre en V avec des intervalles de 270° et 450°.
   Le tuk-tuk a un monocylindre et le VW un quatre-cylindres à plat. La Multipla a un quatre-cylindres diesel turbo, l’Impala un gros V8, la Batmobile un V8 suralimenté et la DeLorean un V6 sans turbo. Le vélo produit un cliquetis de chaîne ou de roue libre selon le pédalage. Ces profils sont des interprétations sonores. Un fondu de 25 ms de chaque côté évite un clic au changement.
   Après `npm run build`, lancez `node tools/check-engines.mjs` pour comparer les niveaux du processeur audio compilé.
 - `synth.ts` : roulement et dérapage selon le sol, cailloux, vent, amortisseurs, freins, frottements et atterrissages.
@@ -370,9 +370,7 @@ Les trois premiers modèles ont été redimensionnés et réorientés. La pouss�
 - La Peugeot 205 GTI, le chariot élévateur et la nacelle Manitou de Little Pancake (CC0 d’après l’attribution jointe aux fichiers) viennent de `assets/private/`, sans couleurs : `node tools/build-workshop.mjs` peint chaque pièce (`PAINTS`), puis `node tools/pack-cars.mjs` les compresse. La 205 est ramenée à son empattement réel (2,42 m), roues avant redressées. Le chariot braque à l’image avec ses roues arrière (`REAR_STEER` dans `src/vehicle.ts`), la physique restant celle des autres. La nacelle est réduite à 80 %, reçoit les roues du chariot et des feux, et son pilote conduit debout dans le panier ; sa flèche et les fourches n’arrêtent pas les obstacles.
 - La [Suzuki SV650](https://sketchfab.com/3d-models/2020-suzuki-sv650-motorcycle-f087d91981284d118e433aab36c6bccd) de johnnokomis (CC BY 4.0) est le scan d’une vraie moto sur sa béquille : une seule peau d’un million de triangles. `node tools/build-sv650.mjs` la redresse, découpe la fourche, retire la béquille et refait chaque roue en répétant cinq fois le cinquième que rien ne cachait. Sa fourche tourne autour de l’axe incliné de la vraie (`axis` dans les `extras` du nœud `fork`, lu par `src/vehicle.ts`) ; sans cette valeur, une fourche tourne à la verticale.
 
-- `public/models/harley.glb` est une adaptation de [Harley Davidson Iron 883 2018](https://sketchfab.com/3d-models/harley-davidson-iron-883-2018-94c9d48a23a1407190e973001da63e50) de e-restrepo1114, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-  `node tools/build-harley.mjs` ajuste l’échelle et les axes, sépare la fourche et les roues et prépare les feux. Le pilote de `src/rider.ts` apparaît en conduite extérieure.
-  Pour la conduite arcade, deux rayons de suspension par pneu stabilisent la moto. L’inclinaison visuelle dépend de la vitesse et de l’angle de braquage. La Harley partage la force motrice du Ford et de la Peugeot.
+- `public/models/landcruiser.glb` est le Toyota Land Cruiser J78 de Little Pancake (CC0 d’après l’attribution jointe au fichier, `assets/private/toyota-land-cruiser.glb`), livré sans couleurs. `node tools/build-workshop.mjs landcruiser` le ramène à son empattement réel (2,98 m), sépare jantes, pneus et volant, le peint, et ajoute ce qui manque : feux arrière, essieux, plaques, barres de calandre et échappement.
 
 - `public/models/peugeot.glb` est une adaptation de [2022 | Peugeot 308](https://sketchfab.com/3d-models/2022-peugeot-308-0d9c9c265bec42678bfc269c1a8cebc3) de kevin (sohyalebret), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
   Lancez `node tools/build-peugeot.mjs` pour reconstruire le modèle depuis le GLB original. Le script ajuste l’échelle, sépare les roues et le volant, adapte les matériaux et réduit les textures.
