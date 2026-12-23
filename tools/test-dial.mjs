@@ -12,7 +12,7 @@ assert.equal(dial.size, names.length);
 assert.ok(sorted[0] >= BAND.low && sorted.at(-1) <= BAND.high);
 for (let i = 1; i < sorted.length; i++) assert.ok(sorted[i] - sorted[i - 1] > 0.59, `${sorted[i - 1]} and ${sorted[i]} are too close`);
 assert.equal(dial.get('Emotion 98.3'), 98.3);
-assert.equal(dial.get('The Chamber 106.6'), 106.6);
+assert.equal(dial.get('V-Rock'), 107.3);
 
 const extended = allocate([...stations, { name: 'New A' }, { name: 'New B' }]);
 assert.equal(new Set(extended.values()).size, names.length + 2);

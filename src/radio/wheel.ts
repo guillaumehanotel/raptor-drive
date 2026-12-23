@@ -11,7 +11,7 @@ const VOLUME_REPEAT = 0.15; // s
 
 const $ = (id: string) => document.querySelector<HTMLElement>(`#${id}`)!;
 
-/** "Vice City Rap Radio — VCRR · DJ Stevie J" is too long for a title: the host goes below. */
+/** "Vice City Rap Radio — VCRR · Bodega the DJ" is too long for a title: the host goes below. */
 export function splitName(station: Station | undefined): { name: string; host: string } {
   if (!station) return { name: 'Radio coupée', host: '' };
   const [full, host = ''] = station.name.split(' · ');
