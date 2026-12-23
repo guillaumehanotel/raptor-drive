@@ -299,11 +299,16 @@ Un fichier `01 - Artiste - Titre.mp3` = un morceau, `cover.jpg` = le logo, `stat
 `{ "frequency": 105.9 }`. Le Pi refait `stations.json` toutes les 5 minutes (`build-stations.mjs`, dans le dossier du
 conteneur) ; il y mesure la durée et le volume de chaque morceau pour qu'ils sonnent tous aussi fort.
 
+**Retirer une station du jeu** : bouton en forme d'œil barré sur sa pochette, dans la page web ci-dessous. Elle passe dans
+« Retirées de Raptor Drive », où elle s'écoute toujours et d'où on la remet. Le Pi l'enlève aussitôt de `stations.json` ; le jeu
+en ligne la perd à son prochain chargement, cinq minutes plus tard au pire (cache). En local, relancer le second `rsync` ci-dessus.
+
 ### Page web
 
 La radio s'écoute aussi sans le jeu, sur le réseau privé : https://radio.home.guiguihub.ovh (Tailscale) ou
 `http://192.168.1.36:8800`. `radio.html` et `src/radio/web.ts` réutilisent `player.ts` : la page et le jeu jouent le même
-morceau au même instant. Pour la modifier, `npx vite -c vite.radio.config.mjs` puis `/radio.html` (morceaux lus sur le Pi).
+morceau au même instant. Pour la modifier, `npx vite -c vite.radio.config.mjs` puis `/radio.html` (tout est lu sur le Pi,
+et une station retirée l'est pour de bon). Elle lit `all-stations.json`, la liste complète, et `set-aside/`, les stations retirées (`set-aside.ts`).
 
 La page s'appelle DEAD AIR et imite un autoradio : `tuner.ts` (bande FM), `display.ts` (afficheur), `knob.ts` (volume). Les
 fréquences sont fictives et viennent du `station.json` de chaque station ; elles donnent l'ordre des stations sur la page. Une nouvelle station

@@ -3,12 +3,15 @@ import '@fontsource/barlow-condensed/latin-800.css';
 import '@fontsource/ibm-plex-mono/latin-500.css';
 import '@fontsource/ibm-plex-sans/latin-400.css';
 import '@fontsource/ibm-plex-sans/latin-500.css';
+import showIcon from '@tabler/icons/outline/eye.svg?raw';
+import hideIcon from '@tabler/icons/outline/eye-off.svg?raw';
 import { allocate } from './dial';
 import { Display, type Signal } from './display';
 import { addKnob } from './knob';
 import { LivePlayer, LOFI_GIRL, pictureOf } from './live';
 import logo from './logo.svg?raw';
 import { logoOf, OFF, onAir, RADIO_URL, RadioPlayer, type Station } from './player';
+import { loadSetAside, saveSetAside } from './set-aside';
 import { Tuner } from './tuner';
 import { splitName } from './wheel';
 
@@ -18,6 +21,7 @@ const VOLUME_STEPS = 10;
 const PROGRESS_STEPS = 48;
 const STREAM_KEY = 'raptor-drive:stream'; // the last one, empty after a station
 const HISS_KEY = 'raptor-drive:hiss';
+const NOTICE_TIME = 5000; // ms
 const BANDS = 6; // of the spectrum, the first three for the bars of the playing station
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!;
@@ -38,6 +42,7 @@ interface Preset {
 }
 
 interface Card {
+  item: HTMLLIElement;
   button: HTMLButtonElement;
   song: HTMLElement;
   bars: HTMLElement[];
@@ -56,9 +61,10 @@ class RadioPage {
   private signal: Signal = 'off';
   private stream: number; // in LOFI_GIRL, -1 = on a station
   private beating = 0; // animation frame
+  private noticing = 0; // timer
 
-  /** The stations come in the order of the dial. */
-  constructor(private readonly stations: Station[], dial: Map<string, number>) {
+  /** The stations come in the order of the dial. Those set aside are kept out of the game; null = unknown, so not editable. */
+  constructor(private readonly stations: Station[], dial: Map<string, number>, private readonly setAside: Set<string> | null) {
     this.player = new RadioPlayer(stations);
     if (this.player.station === OFF) this.player.tune(0);
     this.stream = LOFI_GIRL.findIndex(({ video }) => video === localStorage.getItem(STREAM_KEY));
@@ -67,6 +73,7 @@ class RadioPage {
       ...LOFI_GIRL.map((stream) => ({ name: stream.name, host: '', picture: pictureOf(stream), frequency: null })),
     ];
     this.cards = this.presets.map((preset, index) => this.addCard(preset, index));
+    if (setAside) stations.forEach((_, index) => this.addSwitch(index));
     $('lofi').hidden = false;
 
     this.tuner = new Tuner($('tuner'), this.presets.map(({ name, host, frequency }) => ({ name: host ? `${name}, ${host}` : name, frequency })));
@@ -118,6 +125,7 @@ class RadioPage {
   private addCard({ name, host, picture, frequency }: Preset, index: number): Card {
     const button = document.createElement('button');
     button.type = 'button';
+    button.className = 'card';
     button.innerHTML = `<span class="cover"><svg viewBox="0 0 16 14" aria-hidden="true"><path d="M3 0L15 7L3 14Z"/></svg></span>
       <span class="plate"><span class="preset"></span><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span class="frequency"></span></span>
       <b></b><span class="song"></span>`;
@@ -140,7 +148,56 @@ class RadioPage {
     const item = document.createElement('li');
     item.append(button);
     $(frequency === null ? 'streams' : 'stations').append(item);
-    return { button, song: part('.song'), bars: Array.from(button.querySelectorAll<HTMLElement>('.bars i')) };
+    return { item, button, song: part('.song'), bars: Array.from(button.querySelectorAll<HTMLElement>('.bars i')) };
+  }
+
+  /** The button that takes a station out of the game, or puts it back. */
+  private addSwitch(index: number): void {
+    const { name } = this.stations[index];
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'switch';
+    button.addEventListener('click', async () => {
+      const aside = !this.setAside!.has(name);
+      button.disabled = true;
+      try {
+        await saveSetAside(name, aside);
+        if (aside) this.setAside!.add(name);
+        else this.setAside!.delete(name);
+        this.arrange(index, button);
+      } catch (err) {
+        console.error('Choice not saved', err);
+        this.notify("Le Pi n'a pas enregistré ce changement.");
+      } finally {
+        button.disabled = false;
+      }
+    });
+    this.cards[index].item.append(button);
+    this.arrange(index, button);
+  }
+
+  /** Puts a card in the list it belongs to, still in the order of the dial. */
+  private arrange(index: number, button: HTMLButtonElement): void {
+    const aside = this.isAside(index);
+    const label = aside ? 'Remettre dans Raptor Drive' : 'Retirer de Raptor Drive';
+    button.innerHTML = aside ? showIcon : hideIcon;
+    button.title = label;
+    button.setAttribute('aria-label', `${label} : ${this.stations[index].name}`);
+    const list = $(aside ? 'aside-stations' : 'stations');
+    const next = this.cards.slice(index + 1, this.stations.length).find(({ item }) => item.parentElement === list);
+    list.insertBefore(this.cards[index].item, next?.item ?? null);
+    $('aside').hidden = !this.setAside!.size || !$('aside-stations').childElementCount;
+  }
+
+  private isAside(index: number): boolean {
+    return this.setAside?.has(this.stations[index]?.name) ?? false;
+  }
+
+  private notify(text: string): void {
+    $('notice').textContent = text;
+    $('notice').hidden = false;
+    clearTimeout(this.noticing);
+    this.noticing = window.setTimeout(() => { $('notice').hidden = true; }, NOTICE_TIME);
   }
 
   /** Place in the whole page: the stations, then the streams. */
@@ -206,7 +263,9 @@ class RadioPage {
 
   private step(by: number): void {
     const { length } = this.cards;
-    this.tune((this.index + by + length) % length);
+    let to = this.index;
+    do to = (to + by + length) % length; while (this.isAside(to)); // the streams never are: this ends
+    this.tune(to);
     this.cards[this.index].button.scrollIntoView({ block: 'nearest' });
   }
 
@@ -312,13 +371,20 @@ class RadioPage {
 async function load(): Promise<void> {
   $('failure').hidden = true;
   try {
-    const response = await fetch(`${RADIO_URL}stations.json`, { signal: AbortSignal.timeout(PATIENCE) });
-    if (!response.ok) throw new Error(`stations.json: ${response.status}`);
+    // stations.json is the list of the game, without the stations set aside.
+    const [response, setAside] = await Promise.all([
+      fetch(`${RADIO_URL}all-stations.json`, { signal: AbortSignal.timeout(PATIENCE) }),
+      loadSetAside(PATIENCE).catch((err) => {
+        console.error('Stations set aside unknown', err);
+        return null;
+      }),
+    ]);
+    if (!response.ok) throw new Error(`all-stations.json: ${response.status}`);
     const stations: Station[] = await response.json();
-    if (!stations.length) throw new Error('stations.json is empty');
+    if (!stations.length) throw new Error('all-stations.json is empty');
     const dial = allocate(stations);
     stations.sort((a, b) => dial.get(a.name)! - dial.get(b.name)!);
-    new RadioPage(stations, dial);
+    new RadioPage(stations, dial, setAside);
   } catch (err) {
     console.error('No radio', err);
     $('failure').hidden = false;

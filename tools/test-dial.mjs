@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { allocate, auxPlace, BAND, nearest, place } from '../src/radio/dial.ts';
 
-const response = await fetch('https://radio.guiguihub.ovh/stations.json');
+const response = await fetch('https://radio.home.guiguihub.ovh/all-stations.json');
 const stations = await response.json();
 const names = stations.map(({ name }) => name);
 const dial = allocate(stations);
