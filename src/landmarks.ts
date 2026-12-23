@@ -179,8 +179,8 @@ export interface Volume {
 }
 
 const LUMP = 4; // cells
-/** The distance is taken never to change faster than this, per metre walked. At 1.5, one rock out of twelve lost a crumb. */
-const STEEPEST = 2;
+/** The distance is taken never to change faster than this, per metre walked. At 2, one rock out of 900 had a corner 3 cm away. */
+const STEEPEST = 2.3;
 
 /** Half a megabyte: to be kept only as long as it serves. */
 export function volumeOf(l: Landmark): Volume {
@@ -190,16 +190,22 @@ export function volumeOf(l: Landmark): Volume {
   const high = Math.ceil((23 * l.size) / step);
   const [nx, ny, nz] = [half * 2 + 1, low + high + 1, half * 2 + 1], field = new Float32Array(nx * ny * nz), exact = new Uint8Array(field.length);
   const at = (i: number, j: number, k: number) => distance(l.x + (i - half) * step, l.y + (j - low) * step, l.z + (k - half) * step);
-  // Most lumps are far enough from the surface for their middle to speak for them.
-  const off = (LUMP - 1) / 2, reach = STEEPEST * step * Math.sqrt(3) * (LUMP / 2);
-  for (let k0 = 0; k0 < nz; k0 += LUMP) for (let j0 = 0; j0 < ny; j0 += LUMP) for (let i0 = 0; i0 < nx; i0 += LUMP) {
-    const middle = at(i0 + off, j0 + off, k0 + off), far = Math.abs(middle) > reach, least = middle - Math.sign(middle) * reach * 0.75;
-    for (let k = k0; k < Math.min(nz, k0 + LUMP); k++) for (let j = j0; j < Math.min(ny, j0 + LUMP); j++) for (let i = i0; i < Math.min(nx, i0 + LUMP); i++) {
+  /** Lumps far enough from the surface have their middle speak for them. The others are looked at by halves, then cell by cell. */
+  const fill = (i0: number, j0: number, k0: number, lump: number): void => {
+    const off = (lump - 1) / 2, reach = STEEPEST * step * Math.sqrt(3) * (lump / 2), middle = lump > 1 ? at(i0 + off, j0 + off, k0 + off) : 0, far = Math.abs(middle) > reach;
+    if (!far && lump > 2) {
+      const half = lump / 2;
+      for (let n = 0; n < 8; n++) fill(i0 + (n & 1) * half, j0 + ((n >> 1) & 1) * half, k0 + (n >> 2) * half, half);
+      return;
+    }
+    const least = middle - Math.sign(middle) * reach * 0.75;
+    for (let k = k0; k < Math.min(nz, k0 + lump); k++) for (let j = j0; j < Math.min(ny, j0 + lump); j++) for (let i = i0; i < Math.min(nx, i0 + lump); i++) {
       const border = i === 0 || j === 0 || k === 0 || i === nx - 1 || j === ny - 1 || k === nz - 1, n = (k * ny + j) * nx + i;
       field[n] = border ? 1 : far ? least : at(i, j, k);
       exact[n] = Number(border || !far);
     }
-  }
+  };
+  for (let k = 0; k < nz; k += LUMP) for (let j = 0; j < ny; j += LUMP) for (let i = 0; i < nx; i += LUMP) fill(i, j, k, LUMP);
   return { field, exact, nx, ny, nz, half, low, step };
 }
 

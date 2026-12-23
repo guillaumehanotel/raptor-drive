@@ -25,7 +25,7 @@ export interface Region {
 export class Geography {
   private readonly regions = new Map<string, Region>();
   private readonly blocks = new Map<string, Float64Array>();
-  private readonly recipe = {} as Recipe;
+  private readonly recipe = Object.fromEntries(FIELDS.map((field) => [field, 0.5])) as unknown as Recipe;
   private lastX = NaN;
   private lastZ = NaN;
   private last!: Float64Array;
@@ -34,22 +34,33 @@ export class Geography {
 
   /** The blended recipe of a place. The same object every time: read it at once. */
   at(x: number, z: number): Recipe {
-    const [gx, gz] = [x / KNOT, z / KNOT];
-    const [ix, iz] = [Math.floor(gx), Math.floor(gz)];
-    const [bx, bz] = [Math.floor(ix / BLOCK), Math.floor(iz / BLOCK)];
+    const gx = x / KNOT, gz = z / KNOT, ix = Math.floor(gx), iz = Math.floor(gz), bx = Math.floor(ix / BLOCK), bz = Math.floor(iz / BLOCK);
     if (bx !== this.lastX || bz !== this.lastZ) {
       this.last = this.block(bx, bz);
-      [this.lastX, this.lastZ] = [bx, bz];
+      this.lastX = bx;
+      this.lastZ = bz;
     }
-    const block = this.last;
-    const [u, v] = [gx - ix, gz - iz];
-    const k = ((iz - bz * BLOCK) * (BLOCK + 1) + ix - bx * BLOCK) * COUNT;
-    const below = k + (BLOCK + 1) * COUNT;
-    const [a, b, c, d] = [(1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v];
-    for (let f = 0; f < COUNT; f++) {
-      this.recipe[FIELDS[f]] = block[k + f] * a + block[k + COUNT + f] * b + block[below + f] * c + block[below + COUNT + f] * d;
-    }
-    return this.recipe;
+    const { last: m, recipe } = this, u = gx - ix, v = gz - iz, a = (1 - u) * (1 - v), b = u * (1 - v), c = (1 - u) * v, d = u * v;
+    const i = ((iz - bz * BLOCK) * (BLOCK + 1) + ix - bx * BLOCK) * COUNT, j = i + COUNT, k = i + (BLOCK + 1) * COUNT, l = k + COUNT;
+    // One line per field, in the order of FIELDS. Every point of the ground asks for them: a loop on their names took a twentieth of it all.
+    recipe.base = m[i] * a + m[j] * b + m[k] * c + m[l] * d;
+    recipe.swell = m[i + 1] * a + m[j + 1] * b + m[k + 1] * c + m[l + 1] * d;
+    recipe.sand = m[i + 2] * a + m[j + 2] * b + m[k + 2] * c + m[l + 2] * d;
+    recipe.heat = m[i + 3] * a + m[j + 3] * b + m[k + 3] * c + m[l + 3] * d;
+    recipe.dunes = m[i + 4] * a + m[j + 4] * b + m[k + 4] * c + m[l + 4] * d;
+    recipe.waves = m[i + 5] * a + m[j + 5] * b + m[k + 5] * c + m[l + 5] * d;
+    recipe.lines = m[i + 6] * a + m[j + 6] * b + m[k + 6] * c + m[l + 6] * d;
+    recipe.pans = m[i + 7] * a + m[j + 7] * b + m[k + 7] * c + m[l + 7] * d;
+    recipe.mesa = m[i + 8] * a + m[j + 8] * b + m[k + 8] * c + m[l + 8] * d;
+    recipe.cover = m[i + 9] * a + m[j + 9] * b + m[k + 9] * c + m[l + 9] * d;
+    recipe.bold = m[i + 10] * a + m[j + 10] * b + m[k + 10] * c + m[l + 10] * d;
+    recipe.table = m[i + 11] * a + m[j + 11] * b + m[k + 11] * c + m[l + 11] * d;
+    recipe.range = m[i + 12] * a + m[j + 12] * b + m[k + 12] * c + m[l + 12] * d;
+    recipe.salt = m[i + 13] * a + m[j + 13] * b + m[k + 13] * c + m[l + 13] * d;
+    recipe.lakes = m[i + 14] * a + m[j + 14] * b + m[k + 14] * c + m[l + 14] * d;
+    recipe.basalt = m[i + 15] * a + m[j + 15] * b + m[k + 15] * c + m[l + 15] * d;
+    recipe.rough = m[i + 16] * a + m[j + 16] * b + m[k + 16] * c + m[l + 16] * d;
+    return recipe;
   }
 
   /** The region a place belongs to. `current` keeps a small lead, so that nothing flickers on a border. */

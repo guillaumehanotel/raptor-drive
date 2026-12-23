@@ -1,5 +1,6 @@
 import type { Site } from './atlas';
 import { blend } from './biome-map';
+import { BIOMES } from './biomes';
 import { lerp, perlin, random, smoothstep } from './noise';
 import { LEVELS, type Survey } from './survey';
 import { groundColor } from './tones';
@@ -41,6 +42,8 @@ const CANDIDATES = 80; // per chunk, most of them give nothing
 /** How full the desert is. Emptiness is the point: 1 is already crowded. */
 const DENSITY = 0.12;
 const MOST = 24; // things in one chunk
+const CLUMP = 2.1; // in the middle of a group, against 0.1 between two
+const PLANTS = Math.max(1, ...BIOMES.map((biome) => biome.plants));
 const CAMPS = 0.015; // share of the chunks where somebody left things
 const CLEAR_START = 32; // m
 /** Where to look for a cliff: scree thins out with the distance. Metres, then share. */
@@ -68,10 +71,13 @@ export function scatter(survey: Survey, cx: number, cz: number): Item[] {
     return here.reserve > 0.01 ? null : here;
   };
   const holds = (x: number, z: number) => Math.hypot(world.place(x + 2, z).height - world.place(x - 2, z).height, world.place(x, z + 2).height - world.place(x, z - 2).height) < 4 * CLINGING;
+  // Most candidates give nothing, whatever the ground is like: their draw is beyond all the shares below at their highest.
+  const highest = (stone.some((s) => s > 0) ? 2.4 : 0) + 0.054 * Math.max(1, life) + (0.055 * life + 0.16) * CLUMP + (0.36 * life * CLUMP + 0.34) + (0.034 * life + 0.11);
   for (let n = 0; n < CANDIDATES && items.length < MOST; n++) {
     let draw = 0;
     const rnd = () => random(cx * 131 + n, cz * 137 + draw, seed + draw++);
     const [u, v] = [rnd() * CHUNK, rnd() * CHUNK];
+    if (random(cx * 131 + n, cz * 137 + draw, seed + draw) / DENSITY >= highest * PLANTS) continue;
     const [x, z] = [cx * CHUNK + u, cz * CHUNK + v];
     const here = free(x, z);
     if (!here) continue;
@@ -90,7 +96,7 @@ export function scatter(survey: Survey, cx: number, cz: number): Item[] {
     // Where water last stood: a hollow, or the shore of a dry lake.
     const hollow = Math.max(smoothstep(0.5, 2.2, rim - heights[k]), smoothstep(0.02, 0.12, salt) * smoothstep(0.5, 0.25, salt));
     // Small groups with wide empty stretches in between, rather than an even sprinkle.
-    const clump = 0.1 + 2 * smoothstep(0.05, 0.45, perlin(x / 85, z / 85, seed));
+    const clump = CLUMP - 2 + 2 * smoothstep(0.05, 0.45, perlin(x / 85, z / 85, seed));
     const bare = (1 - 0.97 * smoothstep(0.1, 0.4, salt)) * blend(world.biomesAt(x, z), (biome) => biome.plants);
     // River beds are the roads of this desert: no boulder in the middle.
     const boulder = (2.4 * cliff * (1 - rock * 0.7) + (0.05 * gravel + 0.004) * life) * (1 - 0.92 * smoothstep(0.2, 0.6, bed)) * bare;
