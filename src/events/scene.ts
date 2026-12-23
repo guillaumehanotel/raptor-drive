@@ -86,21 +86,16 @@ export function clearRoad(c: Context, spot: Spot, land: Land, shoulder = 9): (Sp
   return { x: lane.x, y: lane.y, z: lane.z, yaw: lane.yaw, data: { side: right ? 1 : -1, both: left && right ? 1 : 0, width: lane.width, road: road.index, main: road.kind === 'main' ? 1 : 0, at: road.at } };
 }
 
-/** Where the ground falls away beside the road. `side` tells which one, `edge` how far, `depth` how deep. */
-export function brink(spot: Spot, land: Land, least = 9): (Spot & { data: Record<string, number> }) | null {
-  const near = land.lane(spot.x, spot.z, 400);
-  if (!near) return null;
-  for (let n = 0; n < 30; n++) {
-    const at = near.at + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 40, lane = land.follow(near.kind, near.index, at);
-    if (!lane || lane.crossing.away < 150) continue;
-    for (const side of [-1, 1]) {
-      const heightAt = (off: number) => land.height(lane.x + Math.cos(lane.yaw) * side * off, lane.z - Math.sin(lane.yaw) * side * off);
-      const top = heightAt(lane.width + 2);
-      let edge = 0;
-      for (let off = lane.width + 3; off < lane.width + 30; off += 1.5) {
-        if (!edge && heightAt(off + 3) < heightAt(off) - 1.9) edge = off;
-        if (edge && top - heightAt(edge + 13) > least) return { x: lane.x, y: lane.y, z: lane.z, yaw: lane.yaw, data: { side, edge, depth: top - heightAt(edge + 13), width: lane.width } };
-      }
+/** The edge of the ravine beside a bridge: `side` tells which way it falls, `edge` how far, `depth` how deep. */
+export function brink(spot: Spot, land: Land, roll: (n: number) => number, reach = 900): (Spot & { data: Record<string, number> }) | null {
+  for (const site of land.sites(spot.x, spot.z, reach, (s) => s.kind === 'bridge' || s.kind === 'broken')) {
+    const way = roll(51) < 0.5 ? 1 : -1, aside = (roll(52) < 0.5 ? 1 : -1) * 21, c = Math.cos(site.yaw), s = Math.sin(site.yaw);
+    const at = (v: number) => ({ x: site.x + c * aside - s * way * v, z: site.z - s * aside - c * way * v }), high = (v: number) => { const p = at(v); return land.height(p.x, p.z); };
+    // Coming from `v` = 70 m before the middle, towards it.
+    for (let v = 64; v > 6; v -= 1.5) {
+      if (high(v) - high(v - 5) < 2.4) continue;
+      const p = at(v + 9), yaw = site.yaw + (way > 0 ? 0 : Math.PI);
+      return { x: p.x, y: high(v + 9), z: p.z, yaw: yaw - Math.PI / 2, data: { side: 1, edge: 9, depth: high(v + 2) - Math.min(high(v - 10), high(v - 16)), width: 5 } };
     }
   }
   return null;

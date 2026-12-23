@@ -7,7 +7,7 @@ Mise en œuvre de `docs/idees-evenements-dynamiques.md`, commencée le 23/12/202
 
 ## Prochaine action
 
-Lot 7, partie accidents, puis lots 8 à 15.
+Lot 10 (hordes), puis 11 à 15. Scripts de travail : `bench-results/night/` (hors git). **Une seule capture à la fois** : deux navigateurs en parallèle ont fait redémarrer le pilote de la carte graphique.
 
 ## Lots
 
@@ -20,9 +20,9 @@ Lot 7, partie accidents, puis lots 8 à 15.
 | 4 Faune | fait | voir git |
 | 5 Ciel | fait | voir git |
 | 6 Nuit et heures | fait | voir git |
-| 7 Accidents et décors | décors faits, accidents en cours | |
-| 8 Train | à faire | |
-| 9 Circulation | à faire | |
+| 7 Accidents et décors | fait | voir git |
+| 8 Train | fait | voir git |
+| 9 Circulation | fait | voir git |
 | 10 Hordes et Uruk-hai | à faire | |
 | 11 Géologie | à faire | |
 | 12 Tempêtes et phénomènes rares | à faire | |
@@ -39,6 +39,8 @@ Lot 7, partie accidents, puis lots 8 à 15.
 - `tools/test-dial.mjs` se lance avec `node --experimental-strip-types` (déjà le cas avant).
 
 ## Mesures
+
+Événements coupés → activés, moyenne ms : lots 5 et 6, conduite 19,17 → 18,61, dunes 16,83 → 16,67 ; lots 7 à 9, conduite 18,44 → 19,17, dunes 16,67 → 16,67.
 
 Banc 1920 × 1080, RTX 4070 Ti SUPER, moyenne ms / 95e centile / carte ms.
 
@@ -139,49 +141,49 @@ Banc 1920 × 1080, RTX 4070 Ti SUPER, moyenne ms / 95e centile / carte ms.
 
 | Élément | État | Où, preuve ou raison |
 |---|---|---|
-| Camion-citerne | à faire | |
-| Convoi militaire | à faire | |
-| Pick-up de survivants | à faire | |
-| Motards | à faire | |
-| Concurrent solitaire | à faire | |
-| Camion fou | à faire | |
-| Buggy de rallye | à faire | |
-| Dépanneuse | à faire | |
-| Bus abandonné en mouvement | à faire | |
-| Véhicule poursuivi | à faire | |
-| Camion de marchandises | à faire | |
-| Voiture fantôme | à faire | |
-| Camion renversé en travers de la route | à faire | |
-| Citerne percée qui laisse une traînée inflammable | à faire | |
-| Transporteur de voitures accidenté servant de rampe | à faire | |
-| Semi-remorque suspendu au bord d'une falaise | à faire | |
-| Carambolage de quinze véhicules sur une autoroute | à faire | |
-| Bus renversé rempli de zombies | à faire | |
-| Pont en cours d'effondrement | à faire | |
-| Voiture abandonnée dont le moteur tourne encore | à faire | |
-| Barrière défoncée suivie de traces de freinage jusqu'au ravin | à faire | |
-| Camion de bois ayant perdu son chargement | à faire | |
-| Remorque contenant des dizaines de pneus qui dévalent la route | à faire | |
-| La remorque qui lâche | à faire | |
+| Camion-citerne | fait | `slow-tanker`, 11 à 15 m/s |
+| Convoi militaire | fait | `convoy`, trois à six véhicules, s'arrête si l'un est percuté |
+| Pick-up de survivants | fait | `survivors`, hors-piste, évite le joueur |
+| Motards | fait | `bikers`, viennent de derrière, doublent puis quittent la route (Harley du garage) |
+| Concurrent solitaire | fait | `lone-racer` (Impala du garage), accélère à 55 m |
+| Camion fou | fait | `mad-truck`, 31 m/s, klaxon bloqué |
+| Buggy de rallye | fait | `rally-buggy` (Dune Hopper), décolle sur les crêtes |
+| Dépanneuse | adapté | `tow-truck` : plateau portant une épave |
+| Bus abandonné en mouvement | fait | `runaway-bus`, seulement dans les descentes |
+| Véhicule poursuivi | fait | `chase`, deux poursuivants qui tirent |
+| Camion de marchandises | fait | `goods-truck`, perd un objet toutes les 7 à 16 s |
+| Voiture fantôme | fait | `ghost-car` et `ghost-lights` |
+| Camion renversé en travers de la route | fait | `overturned-truck`, `src/events/kinds/accidents.ts` |
+| Citerne percée qui laisse une traînée inflammable | fait | `leaking-tanker`, la flamme remonte la traînée |
+| Transporteur de voitures accidenté servant de rampe | fait | `car-carrier`, rampe solide de 15 m |
+| Semi-remorque suspendu au bord d'une falaise | fait | `hanging-trailer`, au bord du ravin des ponts, bascule à l'approche |
+| Carambolage de quinze véhicules sur une autoroute | fait | `pile-up`, quinze véhicules, un passage libre |
+| Bus renversé rempli de zombies | fait | `bus-of-dead`, quatorze passagers sortent un à un |
+| Pont en cours d'effondrement | adapté | `falling-bridge` : des blocs tombent des bords, le tablier reste praticable |
+| Voiture abandonnée dont le moteur tourne encore | fait | `idling-car` |
+| Barrière défoncée suivie de traces de freinage jusqu'au ravin | fait | `broken-barrier` |
+| Camion de bois ayant perdu son chargement | fait | `log-truck` |
+| Remorque contenant des dizaines de pneus qui dévalent la route | fait | `tire-slide`, quarante pneus |
+| La remorque qui lâche | fait | `loose-trailer` : la porte vibre, s'ouvre, 46 objets |
 
 ## §6 Les événements ferroviaires
 
 | Élément | État | Où, preuve ou raison |
 |---|---|---|
-| Une locomotive diesel | à faire | |
-| Entre 10 et 40 wagons | à faire | |
-| Une vitesse de 40 à 100 km/h | à faire | |
-| Un klaxon audible à grande distance | à faire | |
-| Un long panache de fumée | à faire | |
-| Des vibrations à proximité des rails | à faire | |
-| Des feux rouges aux passages à niveau | à faire | |
-| Des wagons plats pouvant transporter des véhicules | à faire | |
-| Train militaire chargé de blindés | à faire | |
-| Train-citerne dont un wagon est en feu | à faire | |
-| Train complètement rouillé roulant de nuit | à faire | |
-| Train transportant des conteneurs ouverts remplis de zombies | à faire | |
-| Train déraillé qui bloque un canyon | à faire | |
-| Train de marchandises perdant progressivement sa cargaison | à faire | |
+| Une locomotive diesel | fait | `src/events/kinds/trains.ts` |
+| Entre 10 et 40 wagons | fait | 10 à 40, deux locomotives au-delà de 24 |
+| Une vitesse de 40 à 100 km/h | adapté | 43 à 97 km/h |
+| Un klaxon audible à grande distance | fait | portée 420 m à mi-volume, retardé par la distance |
+| Un long panache de fumée | fait | 15 s de fumée laissée sur place |
+| Des vibrations à proximité des rails | fait | caméra, sous 75 m |
+| Des feux rouges aux passages à niveau | fait | poteaux permanents et sonnerie, `SiteLife.crossings` |
+| Des wagons plats pouvant transporter des véhicules | fait | trois pick-up par wagon |
+| Train militaire chargé de blindés | fait | `military-train` |
+| Train-citerne dont un wagon est en feu | fait | `burning-train` |
+| Train complètement rouillé roulant de nuit | fait | `ghost-train`, sans feux ni klaxon, la nuit |
+| Train transportant des conteneurs ouverts remplis de zombies | fait | `dead-train`, quelques-uns sautent |
+| Train déraillé qui bloque un canyon | fait | `derailed-train`, choisit l'endroit le plus encaissé ; plus aucun train ne passe sur la ligne |
+| Train de marchandises perdant progressivement sa cargaison | fait | `spilling-train` |
 
 ## §7 Le ciel doit également vivre
 

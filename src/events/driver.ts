@@ -113,7 +113,7 @@ export class Driver {
     const { field, look } = this;
     field.laid(this.x, this.z, this.yaw, this.matrix, 0, this.y);
     if (!look.trailer) return;
-    const at = field.boxOf(look.name)[2] + 1.9, half = field.boxOf(look.trailer)[5], hitch = { x: this.x + Math.sin(this.yaw) * at, z: this.z + Math.cos(this.yaw) * at };
+    const at = field.boxOf(look.name)[2] + 3.4, half = field.boxOf(look.trailer)[5], hitch = { x: this.x + Math.sin(this.yaw) * at, z: this.z + Math.cos(this.yaw) * at };
     const end = this.crashed < 0 ? this.point(at - half * 1.75) : null;
     if (end) { this.bend = Math.atan2(hitch.x - end.x, hitch.z - end.z) - this.yaw; }
     const yaw = this.yaw + this.bend, x = hitch.x - Math.sin(yaw) * (half - 0.9), z = hitch.z - Math.cos(yaw) * (half - 0.9);

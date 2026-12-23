@@ -11,7 +11,7 @@ const WRECKS = [...PICKUPS, 'pickup70', 'hauler', 'armored', 'pickup50', 'bus'];
 const LASTING = { scale: 'encounter', every: 900, duration: 1e6, lasting: true, range: 1700 } as const;
 const onRoad = (weight: number) => (c: Context) => (c.road && !c.road.dirt ? weight : c.road ? weight * 0.35 : 0);
 const clear: Place = (c, spot, _roll, land) => clearRoad(c, spot, land);
-const over: Place = (_c, spot, _roll, land) => brink(spot, land);
+const over: Place = (_c, spot, roll, land) => brink(spot, land, roll);
 /** Birds find it first. */
 const signal = (field: Parameters<EventKind['act']>[1], h: { x: number; z: number; data: Record<string, number> }) => { if (!h.data.birds) { h.data.birds = 1; field.spawn('vultures', { x: h.x + 5, z: h.z + 4 }, 0, { bare: 1, count: 4 }); } };
 
@@ -83,12 +83,12 @@ export const ACCIDENTS: EventKind[] = [
     } };
   } },
   // Half of it over the void. The slightest thing and it goes.
-  { ...LASTING, type: 'hanging-trailer', family: 'wreckage', weight: (c) => (c.road && c.steep > 0.05 ? 2.4 : c.road ? 0.8 : 0), place: over, act: (h, field) => {
-    const { side = 1, edge = 9, depth = 8 } = h.data, scene = new Scene(field, h), yaw = h.yaw + side * Math.PI / 2, dx = Math.sin(yaw), dz = Math.cos(yaw);
+  { ...LASTING, type: 'hanging-trailer', family: 'wreckage', weight: (c) => (c.near && ['bridge', 'broken'].includes(c.near.kind) ? 2.4 : c.road ? 0.5 : 0), place: over, act: (h, field) => {
+    const { side = 1, edge = 9, depth = 8 } = h.data, scene = new Scene(field, h, false), yaw = h.yaw + side * Math.PI / 2, dx = Math.sin(yaw), dz = Math.cos(yaw);
     const x = h.x + dx * (edge - 1.5), z = h.z + dz * (edge - 1.5), top = field.height(h.x + dx * (edge - 3), h.z + dz * (edge - 3)) + 0.1, owner = {}, m = new THREE.Matrix4();
     let fell = 0, landed = false;
     return { update: (age, dt) => {
-      scene.marks([[0, -46], [side * 1.5, -20], [side * (edge - 4), -1]], 1.9);
+      scene.marks([[-side * 42, 7], [-side * 16, 3], [side * (edge - 4), 0]], 1.9);
       const near = field.away(x, z), t = h.data.gone ? field.time - h.data.gone : -1;
       if (!h.data.gone && near < 26 && (field.truck.speed > 9 || near < 11)) { h.data.gone = field.time; field.sound.play('creak', { x, y: top, z }, 1.5, 70, 0.6); }
       // Balanced, then sliding, then falling along the slope.
@@ -189,14 +189,14 @@ export const ACCIDENTS: EventKind[] = [
     } };
   } },
   // The marks go straight on where the road turns.
-  { ...LASTING, type: 'broken-barrier', family: 'wreckage', weight: (c) => (c.road && c.steep > 0.05 ? 2.2 : c.road ? 0.7 : 0), place: over, act: (h, field) => {
-    const { side = 1, edge = 9 } = h.data, scene = new Scene(field, h), roll = rolls(h);
+  { ...LASTING, type: 'broken-barrier', family: 'wreckage', weight: (c) => (c.near && ['bridge', 'broken'].includes(c.near.kind) ? 2.2 : c.road ? 0.5 : 0), place: over, act: (h, field) => {
+    const { side = 1, edge = 9 } = h.data, scene = new Scene(field, h, false), roll = rolls(h);
     for (let k = -5; k <= 5; k++) if (Math.abs(k) > 1) scene.put('blockade', side * (edge - 1.6), k * 2.4, Math.PI / 2 + (Math.abs(k) === 2 ? side * k * 0.25 : 0));
     scene.put('blockade', side * (edge + 3), 1.6, 0.6, { roll: 1.2, lift: 0.4 });
     const down = edge + 9 + 6 * roll(1), wreck = scene.put(one(roll(2), PICKUPS), side * down, 1, 1.1, { roll: Math.PI, lift: 1.75, car: true });
     return { update: (age) => {
       scene.update();
-      scene.marks([[-side * 1.5, -48], [-side * 1, -26], [side * (edge - 4), -5], [side * edge, -0.5]]);
+      scene.marks([[-side * 42, 9], [-side * 20, 4], [side * (edge - 4), 0.5], [side * edge, 0]]);
       const p = { x: wreck.elements[12], y: wreck.elements[13] + 0.3, z: wreck.elements[14] };
       field.column(p, { height: 90, from: 1.3, to: 17, count: 17, rise: 4, color: SMOKE.black, alpha: 0.75 * smooth(1400, 700, age), seed: h.seed & 31 });
       field.fire(p, 1.8, smooth(260, 130, age), h.id);
