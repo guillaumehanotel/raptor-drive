@@ -73,6 +73,7 @@ export class Mirrors {
       if (bike) camera.position.copy(geometry.boundingBox!.getCenter(new THREE.Vector3())).z -= 0.03;
       else if (car === 'multipla') camera.position.set(view.side * 1.02, view.side ? 1.08 : 1.35, view.side ? 0.7 : -1.95);
       else if (car === 'peugeot') camera.position.set(view.side * 1.04, view.side ? 1.03 : 1.24, view.side ? 0.48 : -2.1);
+      else if (car === 'landcruiser') camera.position.set(view.side * 1.05, view.side ? 1.44 : 1.72, view.side ? 0.4 : -3.3);
       else camera.position.copy(view.eye);
       camera.rotation.set(view.pitch, view.yaw, 0, 'YXZ');
       shell.add(camera);

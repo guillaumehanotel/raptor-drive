@@ -214,7 +214,7 @@ def loaded(name):
 # ---------------------------------------------------------------- the plain parts
 PLAIN = {
     'under': ('Chassis', (0.060, 0.057, 0.053), 0.9, 0.1, None), 'panes': ('Vitres', (0.36, 0.41, 0.41), 0.05, 0, 0.27), 'tint': ('Vitres_teintees', (0.022, 0.026, 0.030), 0.04, 0, 0.90), 'cover': ('Phare_verre', (0.86, 0.90, 0.92), 0.04, 0, 0.11),
-    'chrome': ('Chrome', (0.80, 0.81, 0.82), 0.16, 0.95, None), 'optics': ('Phare_optique', (0.84, 0.86, 0.88), 0.14, 0.85, None), 'bulbs': ('Phare_blanc', (0.90, 0.92, 0.93), 0.08, 0.2, None),
+    'chrome': ('Chrome', (0.80, 0.81, 0.82), 0.16, 0.95, None), 'mirror': ('Miroir', (0.80, 0.81, 0.82), 0.10, 0.95, None), 'optics': ('Phare_optique', (0.84, 0.86, 0.88), 0.14, 0.85, None), 'bulbs': ('Phare_blanc', (0.90, 0.92, 0.93), 0.08, 0.2, None),
     'red': ('Feux_red_light', (0.17, 0.010, 0.014), 0.10, 0, None), 'stop': ('Feux_stop', (0.24, 0.012, 0.016), 0.12, 0, None), 'smoked': ('Feux_fume', (0.05, 0.012, 0.013), 0.10, 0, None),
     'clear': ('Feux_blanc', (0.70, 0.71, 0.72), 0.12, 0.1, None), 'amber': ('Clignotant', (0.82, 0.26, 0.02), 0.16, 0, None),
 }

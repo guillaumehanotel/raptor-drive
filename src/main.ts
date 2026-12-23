@@ -229,7 +229,7 @@ async function main(): Promise<void> {
       if (!flames) vehicle.shell.add(unlitGlow());
       const person = vehicle.rider ?? vehicle.driver;
       if (person) vehicle.shell.add(person);
-      const mirrors = pod || ['verona', 'tuktuk', 'sandshark', 'hopper', 'batmobile', 'impala', 'delorean', 'citroen', 'sv650', 'gti', 'landcruiser', 'forklift', 'boomlift'].includes(car) ? null : new Mirrors(vehicle.shell.getObjectByName('fork') ?? vehicle.shell, car);
+      const mirrors = pod || ['verona', 'tuktuk', 'sandshark', 'hopper', 'batmobile', 'impala', 'delorean', 'citroen', 'sv650', 'gti', 'forklift', 'boomlift'].includes(car) ? null : new Mirrors(vehicle.shell.getObjectByName('fork') ?? vehicle.shell, car);
       const cabin = car !== 'ranger' ? null : new Cabin(vehicle.body, player);
       const kit = { vehicle, dirt, flames, mirrors, cabin };
       garage.set(car, kit);

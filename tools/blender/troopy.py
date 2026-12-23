@@ -414,7 +414,7 @@ def build_sides():
     tilt = turn(Y, 0.16)
     shell = [box(c, (0.158, 0.205, 0.070), 'plastic', 0.028, tilt, 4), box((0.905, 1.265, 0.545), (0.055, 0.15, 0.05), 'plastic', 0.012, turn(Z, -0.5)), box((0.848, 1.225, 0.560), (0.03, 0.10, 0.085), 'plastic', 0.012)]
     add('gear', *[s for k in shell for s in (k, k.mirrored())])
-    add('chrome', *[s for k in [box(c - tilt @ np.array([0, 0, 0.0350]), (0.132, 0.178, 0.004), 'glass', 0.0015, tilt)] for s in (k, k.mirrored())])
+    add('mirror', *[s for k in [box(c - tilt @ np.array([0, 0, 0.0350]), (0.132, 0.178, 0.004), 'glass', 0.0015, tilt)] for s in (k, k.mirrored())])
 
     # Steps between the wheels, mud flaps behind them.
     step = [box((0.880, 0.468, 0.02), (0.150, 0.050, 1.70), 'steel', 0.016), box((0.885, 0.4945, 0.02), (0.110, 0.006, 1.60), 'grip', 0.002)]
@@ -566,7 +566,9 @@ def build_cabin():
         # Furniture of the living space.
         add('cabin', box((s * 0.60, 1.07, -1.62), (0.36, 0.25, 1.70), 'wood', 0.01), box((s * 0.60, 1.20, -1.62), (0.37, 0.02, 1.71), 'dash', 0.004))
         add('cabin', box((s * 0.415, 1.07, -1.20), (0.006, 0.18, 0.50), 'lining', 0.002), box((s * 0.415, 1.07, -1.78), (0.006, 0.18, 0.50), 'lining', 0.002))
-    add('cabin', box((0, 1.780, 0.440), (0.235, 0.062, 0.022), 'dark', 0.010, turn(X, -0.15)), tube([(0, 1.80, 0.45), (0, 1.85, 0.46)], 0.008, 'dark', up=Z))
+    nod = turn(X, -0.15)
+    add('mirror', box(np.array([0, 1.780, 0.440]) - nod @ np.array([0, 0, 0.0115]), (0.217, 0.050, 0.003), 'glass', 0.001, nod))
+    add('cabin', box((0, 1.780, 0.440), (0.235, 0.062, 0.022), 'dark', 0.010, nod), tube([(0, 1.80, 0.45), (0, 1.85, 0.46)], 0.008, 'dark', up=Z))
 
 
 def build_helm():
