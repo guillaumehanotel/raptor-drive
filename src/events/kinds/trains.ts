@@ -101,6 +101,13 @@ function train(variant: Variant, h: Happening, field: Field) {
         const p = on(deck, 1.7 * (field.roll(k, Math.floor(age)) < 0.5 ? -1 : 1), 0.4, 6 * (field.roll(k, 9) - 0.5)).clone(), v = speed * 0.8 * dir;
         field.drop(one(field.roll(Math.floor(age * 7), 3), ['drum', 'barrel', 'pallet', 'log']), p, { x: v * Math.sin(lane.yaw), y: 1, z: v * Math.cos(lane.yaw) });
       }
+      // Where it crosses the road, a door gives way.
+      if (variant === 'spilling' && w.load && !h.data.lost && k > 3 && lane.crossing.away < 9 && d < 700 && d > 45) {
+        h.data.lost = 1;
+        field.sound.play('bang', lane, 1.4, 160, 0.6);
+        const [crossing] = field.land.crossings(lane.x, lane.z, 60);
+        if (crossing) field.spawn('lost-goods', { x: crossing.x + 12 * Math.sin(crossing.yaw), z: crossing.z + 12 * Math.cos(crossing.yaw) }, (all.length - k) * (w.half * 2 + GAP) / speed * 0.2);
+      }
       if (variant === 'dead' && w.load && d < 55 && thrown < 12 && age - dropped > 0.8) {
         dropped = age; thrown++;
         const side = Math.sign((truck.x - lane.x) * Math.cos(lane.yaw) - (truck.z - lane.z) * Math.sin(lane.yaw)) || 1, px = lane.x + Math.cos(lane.yaw) * side * 4, pz = lane.z - Math.sin(lane.yaw) * side * 4;

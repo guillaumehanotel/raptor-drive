@@ -74,6 +74,11 @@ export class Field {
   get atlas() { return this.terrain.generator.atlas; }
   roll(seed: number, n: number): number { return random(seed & 0xffff, n, seed >>> 16); }
   height(x: number, z: number): number { return this.terrain.height(x, z); }
+  /** For matrices made and forgotten in one image. */
+  readonly poolAt = new THREE.Matrix4();
+  readonly poolSize = new THREE.Vector3();
+  /** Water thrown by the wheels. Set with the fauna, which has the lakes. */
+  splash: () => void = () => {};
   /** The road when there is one above the ground, as on a bridge. */
   floor(x: number, z: number, y: number): number {
     const ground = this.terrain.height(x, z), deck = this.terrain.deck(x, z, y + 1);

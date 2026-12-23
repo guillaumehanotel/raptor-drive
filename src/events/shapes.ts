@@ -177,6 +177,10 @@ function dune(): THREE.BufferGeometry {
     return [x, y > 0.015 ? y : -0.25, z];
   });
 }
+/** Running water, 1 m wide and long, rounded at both ends, streaked along X. */
+export const waterHalf = (u: number): number => 0.5 * Math.min(1, 2 * Math.sqrt(Math.max(0, 1 - (2 * u - 1) ** 2)));
+const water = (): THREE.BufferGeometry => surface(56, 96, (u, v) => [u - 0.5, 0.004 * Math.sin(u * 61 + 4 * Math.sin(v * 9)), (v * 2 - 1) * waterHalf(u)],
+  (u, v) => { const streak = Math.sin(v * 173 + 3 * Math.sin(u * 13) + 1.5 * Math.sin(u * 31)) * Math.sin(v * 67 - 2 * Math.sin(u * 17)) * (0.6 + 0.4 * Math.sin(u * 23 + v * 9)); return 0.86 + 0.16 * streak + (streak > 0.62 ? 0.9 * (streak - 0.5) : 0); });
 /** The raised edge of a hole, 1 m of radius inside. */
 function rim(): THREE.BufferGeometry {
   return surface(40, 7, (u, v) => {
@@ -255,7 +259,7 @@ const can = () => merge(paint(new THREE.CylinderGeometry(0.033, 0.033, 0.12, 10)
 const MAKERS = {
   vulture, crow, bat, flamingo, wader, fighter, tumbleweed, bag, balloon, parachute, drone, lizard, snake, cloth, plate, box, crate, can,
   paper: () => sheet(0.3, 0.42, 0xd9d2bf, 4, 0x7c776a),
-  dune: () => dune(), rim: () => rim(),
+  dune: () => dune(), rim: () => rim(), water: () => water(),
   rock_a: () => rock(11), rock_b: () => rock(29, 0.8), rock_c: () => rock(53, 1.25),
 };
 export type ShapeName = keyof typeof MAKERS;

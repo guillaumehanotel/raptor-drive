@@ -492,7 +492,7 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
             mirror = uAir.z * smoothstep(0.034, 0.016, away.y + shimmer) * smoothstep(70.0, 210.0, far) * level * max(vRoute.z > 0.0 ? vRoute.x : 0.0, 0.75 * vSurface.y);
           }
           if (damp > 0.35) {
-            float pool = smoothstep(0.7, 0.78, 0.5 + 0.25 * sin(vGroundPos.x * 0.31 + 2.0 * sin(vGroundPos.z * 0.17)) + 0.25 * sin(vGroundPos.z * 0.27 + 1.7 * sin(vGroundPos.x * 0.13))) * smoothstep(170.0, 50.0, far);
+            float pool = smoothstep(0.8, 0.86, 0.5 + 0.25 * sin(vGroundPos.x * 0.31 + 2.0 * sin(vGroundPos.z * 0.17)) + 0.25 * sin(vGroundPos.z * 0.27 + 1.7 * sin(vGroundPos.x * 0.13))) * smoothstep(170.0, 50.0, far);
             mirror = max(mirror, smoothstep(0.35, 0.8, damp) * level * pool * (0.25 + 0.65 * pow(1.0 - max(away.y, 0.0), 3.0)));
           }
           if (lake > 0.0) { // a hand of water: its own colour from above, the sky broken by ripples from the side

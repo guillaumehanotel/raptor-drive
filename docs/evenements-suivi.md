@@ -7,7 +7,7 @@ Mise en œuvre de `docs/idees-evenements-dynamiques.md`, commencée le 23/12/202
 
 ## Prochaine action
 
-Lot 10 (hordes), puis 11 à 15. Scripts de travail : `bench-results/night/` (hors git). **Une seule capture à la fois** : deux navigateurs en parallèle ont fait redémarrer le pilote de la carte graphique.
+Lot 14 (radio), puis 15 et bilan. Scripts de travail : `bench-results/night/` (hors git). **Une seule capture à la fois** : deux navigateurs en parallèle ont fait redémarrer le pilote de la carte graphique.
 
 ## Lots
 
@@ -23,10 +23,10 @@ Lot 10 (hordes), puis 11 à 15. Scripts de travail : `bench-results/night/` (hor
 | 7 Accidents et décors | fait | voir git |
 | 8 Train | fait | voir git |
 | 9 Circulation | fait | voir git |
-| 10 Hordes et Uruk-hai | à faire | |
-| 11 Géologie | à faire | |
-| 12 Tempêtes et phénomènes rares | à faire | |
-| 13 Chaînes et mystères | à faire | |
+| 10 Hordes et Uruk-hai | fait | voir git |
+| 11 Géologie | fait | voir git |
+| 12 Tempêtes et phénomènes rares | fait | voir git |
+| 13 Chaînes et mystères | fait | voir git |
 | 14 Radio | à faire | |
 | 15 Équilibrage | à faire | |
 | 16 Bilan, mail, extinction | à faire | |
@@ -108,7 +108,7 @@ Banc 1920 × 1080, RTX 4070 Ti SUPER, moyenne ms / 95e centile / carte ms.
 | Flamants roses | fait | `flamingos` sur un lac temporaire, `high-flight` en vol |
 | Chiens errants | fait | `stray-dogs`, courent après le véhicule près des lieux |
 | Des vautours annoncent une carcasse ou un accident | fait | `vultures` ; réutilisé par les accidents |
-| Des oiseaux qui s'envolent signalent une horde cachée | à faire | |
+| Des oiseaux qui s'envolent signalent une horde cachée | fait | `hordes.ts` hidden-horde |
 | Des insectes indiquent une présence d'eau | fait | `swarm` au bord du lac et sur les carcasses |
 | Un troupeau qui fuit annonce une perturbation | fait | `fleeing-herd` déclenche séisme, sable ou éboulement derrière lui |
 | Des chauves-souris permettent de repérer une grotte | fait | `bats` sort des tunnels, ponts et pieds de falaise |
@@ -127,15 +127,15 @@ Banc 1920 × 1080, RTX 4070 Ti SUPER, moyenne ms / 95e centile / carte ms.
 | Nuages passagers | fait | `passing-clouds`, ombres sur le sol et le véhicule |
 | Petites averses | fait | `shower`, sol mouillé et flaques |
 | Dust devils (5 à 100 m, groupes, aspiration, traversables) | fait | `dust-devil`, `src/events/whirl.ts` |
-| Front de tempête en 7 phases, avec traces | à faire | |
-| Orage sec | à faire | |
-| Pluie dans le désert | à faire | |
-| Tempête électrique | à faire | |
-| Crue éclair | à faire | |
-| Tornade de sable géante | à faire | |
-| Chute de grêle | à faire | |
-| Nuage de cendres | à faire | |
-| Tempête nocturne | à faire | |
+| Front de tempête en 7 phases, avec traces | fait | `front.ts`, `storms.ts` sand-front, sand-drift, buried-convoy |
+| Orage sec | fait | `storms.ts` dry-lightning, struck-bush |
+| Pluie dans le désert | fait | `storms.ts` desert-rain, flaques du shader de sol |
+| Tempête électrique | fait | `storms.ts` electric-storm |
+| Crue éclair | adapté | `storms.ts` flash-flood, dans les ravins sous les ponts |
+| Tornade de sable géante | fait | `storms.ts` giant-whirl |
+| Chute de grêle | fait | `storms.ts` hailstorm |
+| Nuage de cendres | fait | `storms.ts` ash-cloud |
+| Tempête nocturne | fait | `storms.ts` night-storm |
 
 ## §5 Les événements routiers
 
@@ -209,46 +209,46 @@ Banc 1920 × 1080, RTX 4070 Ti SUPER, moyenne ms / 95e centile / carte ms.
 
 | Élément | État | Où, preuve ou raison |
 |---|---|---|
-| Groupe errant sur une autoroute déserte | à faire | |
-| Horde qui traverse une plaine en migration | à faire | |
-| Zombies agglutinés devant une porte de bunker | à faire | |
-| Groupe qui tombe d'un camion ouvert | à faire | |
-| Zombies qui émergent d'une tempête de sable | à faire | |
-| Station-service apparemment vide qui s'anime au premier coup de klaxon | à faire | |
-| Zombies couchés au milieu d'un cimetière de voitures | à faire | |
-| Groupe attiré par une alarme de véhicule | à faire | |
-| Horreurs qui sortent d'un tunnel au coucher du soleil | à faire | |
-| Zombies qui tombent d'un pont au passage du joueur | à faire | |
-| Colonne de silhouettes avançant dans le brouillard matinal | à faire | |
-| Patrouille en formation | à faire | |
-| Barrage improvisé sur une route | à faire | |
-| Campement éclairé par des braseros | à faire | |
-| Colonne de marche dans un canyon | à faire | |
-| Groupe qui descend une colline en courant | à faire | |
-| Sentinelles sur les ruines d'un ouvrage | à faire | |
-| Rassemblement autour d'un feu de camp | à faire | |
-| Affrontement avec une horde de zombies | à faire | |
-| Au-delà de 250 m | à faire | |
-| 80–250 m | à faire | |
-| 25–80 m | à faire | |
-| Moins de 25 m | à faire | |
-| Horde géante de 300 à 500, quatre paliers de distance | à faire | |
+| Groupe errant sur une autoroute déserte | fait | `hordes.ts` highway-band |
+| Horde qui traverse une plaine en migration | fait | `hordes.ts` migration |
+| Zombies agglutinés devant une porte de bunker | fait | `hordes.ts` bunker-door |
+| Groupe qui tombe d'un camion ouvert | fait | `hordes.ts` dead-load |
+| Zombies qui émergent d'une tempête de sable | fait | `hordes.ts` storm-walkers |
+| Station-service apparemment vide qui s'anime au premier coup de klaxon | fait | `hordes.ts` station-trap, klaxon touche G |
+| Zombies couchés au milieu d'un cimetière de voitures | fait | `hordes.ts` wreck-sleepers |
+| Groupe attiré par une alarme de véhicule | fait | `hordes.ts` car-alarm |
+| Horreurs qui sortent d'un tunnel au coucher du soleil | fait | `hordes.ts` tunnel-dusk |
+| Zombies qui tombent d'un pont au passage du joueur | fait | `hordes.ts` bridge-drop |
+| Colonne de silhouettes avançant dans le brouillard matinal | fait | `hordes.ts` mist-column |
+| Patrouille en formation | fait | `hordes.ts` uruk-patrol |
+| Barrage improvisé sur une route | fait | `hordes.ts` uruk-barrage |
+| Campement éclairé par des braseros | fait | `hordes.ts` uruk-camp |
+| Colonne de marche dans un canyon | fait | `hordes.ts` uruk-column |
+| Groupe qui descend une colline en courant | fait | `hordes.ts` uruk-charge |
+| Sentinelles sur les ruines d'un ouvrage | fait | `hordes.ts` uruk-sentinels |
+| Rassemblement autour d'un feu de camp | fait | `hordes.ts` uruk-fire |
+| Affrontement avec une horde de zombies | fait | `hordes.ts` uruk-battle |
+| Au-delà de 250 m | fait | `band.ts`, `crowd.ts` : silhouettes précalculées |
+| 80–250 m | fait | `band.ts`, `crowd.ts` |
+| 25–80 m | adapté | `band.ts` : vrais marcheurs à partir de 105 m, 3 par image |
+| Moins de 25 m | fait | `zombies.ts`, plafond de corps articulés inchangé |
+| Horde géante de 300 à 500, quatre paliers de distance | fait | `hordes.ts` great-horde |
 
 ## §9 Les événements géologiques
 
 | Élément | État | Où, preuve ou raison |
 |---|---|---|
-| Éboulement de canyon | à faire | |
-| Avalanche de sable | à faire | |
-| Effondrement d'une arche | à faire | |
-| Affaissement d'une mine | à faire | |
-| Fissure dans un lac salé | à faire | |
-| Chute de pierres | à faire | |
-| Geyser de vapeur | à faire | |
-| Coulée de boue | à faire | |
-| Tremblement de terre | à faire | |
-| Dune mouvante | à faire | |
-| Effondrement de terrain | à faire | |
+| Éboulement de canyon | fait | `geology.ts` canyon-slide |
+| Avalanche de sable | fait | `geology.ts` sand-avalanche |
+| Effondrement d'une arche | fait | `geology.ts` arch-collapse |
+| Affaissement d'une mine | fait | `geology.ts` mine-sink |
+| Fissure dans un lac salé | fait | `geology.ts` salt-crack |
+| Chute de pierres | fait | `geology.ts` rockfall |
+| Geyser de vapeur | fait | `geology.ts` steam-geyser |
+| Coulée de boue | fait | `geology.ts` mudflow, sol glissant |
+| Tremblement de terre | fait | `geology.ts` earthquake |
+| Dune mouvante | adapté | `geology.ts` moving-dune, dune posée sur le sol |
+| Effondrement de terrain | adapté | `geology.ts` ground-collapse, trou dessiné : on ne tombe pas dedans |
 
 ## §10 Les décors interactifs
 
@@ -330,11 +330,11 @@ Banc 1920 × 1080, RTX 4070 Ti SUPER, moyenne ms / 95e centile / carte ms.
 | Grottes traversantes | adapté | tunnels et arches existants |
 | Cheminées de fée | adapté | aiguilles rocheuses existantes (`src/landmarks.ts`) |
 | Labyrinthe de formations rocheuses | adapté | canyons existants |
-| Cratère météoritique | à faire |  |
+| Cratère météoritique | adapté | `chains.ts` quarantine-crater, événement plutôt que lieu |
 | Arches naturelles successives | fait | existait déjà (`src/landmarks.ts`) |
-| Sources chaudes colorées | à faire | |
+| Sources chaudes colorées | adapté | `geology.ts` bassins de steam-geyser |
 | Lac temporaire rempli de flamants roses | fait | `flamingos`, eau dans `src/ground.ts` |
-| Dunes noires volcaniques | à faire | |
+| Dunes noires volcaniques | adapté | `chains.ts` black-dunes, événement plutôt que lieu |
 | Ancienne cité engloutie par le sable | adapté | ville en ruine à demi ensablée existante |
 | Navire pétrolier échoué à plusieurs kilomètres de toute étendue d'eau | adapté | bateaux en bois échoués ; pas de pétrolier libre convaincant |
 
@@ -364,29 +364,29 @@ Banc 1920 × 1080, RTX 4070 Ti SUPER, moyenne ms / 95e centile / carte ms.
 
 | Élément | État | Où, preuve ou raison |
 |---|---|---|
-| Exemple A : crash aérien | à faire | |
-| Exemple B : tempête | à faire | |
-| Exemple C : panne électrique | à faire | |
-| Exemple D : train | à faire | |
+| Exemple A : crash aérien | fait | `sky.ts` failing-plane, air-crash, puis vultures et wreck-crowd |
+| Exemple B : tempête | fait | `storms.ts` passing : dust-devil, front, buried-convoy |
+| Exemple C : panne électrique | fait | `chains.ts` power-failure, wreck-crowd, station-fire |
+| Exemple D : train | fait | `trains.ts` spilling-train, `chains.ts` lost-goods |
 
 ## §14 Des événements exceptionnels et mystérieux
 
 | Élément | État | Où, preuve ou raison |
 |---|---|---|
-| Le convoi fantôme | à faire | |
-| La lumière dans le ciel | à faire | |
-| La ville réveillée | à faire | |
-| La chasse sauvage | à faire | |
-| La grande migration | à faire | |
-| Le soleil noir | à faire | |
-| Le dernier vol | à faire | |
-| La pluie de feu | à faire | |
-| La sirène | à faire | |
-| La tempête rouge | à faire | |
-| La course fantôme | à faire | |
-| Le signal | à faire | |
-| Le cimetière réveillé | à faire | |
-| Le mur | à faire | |
+| Le convoi fantôme | fait | `mysteries.ts` ghost-convoy |
+| La lumière dans le ciel | fait | `mysteries.ts` sky-light |
+| La ville réveillée | fait | `mysteries.ts` town-awake |
+| La chasse sauvage | fait | `mysteries.ts` wild-hunt, 100 chevaux |
+| La grande migration | fait | `hordes.ts` great-horde |
+| Le soleil noir | fait | `sky.ts` eclipse |
+| Le dernier vol | fait | `mysteries.ts` last-flight |
+| La pluie de feu | fait | `sky.ts` reentry, impact |
+| La sirène | fait | `mysteries.ts` all-sirens |
+| La tempête rouge | fait | `storms.ts` red-storm |
+| La course fantôme | fait | `mysteries.ts` ghost-race |
+| Le signal | fait | `mysteries.ts` signal-station |
+| Le cimetière réveillé | adapté | `mysteries.ts` graveyard-awake, environ 200 épaves |
+| Le mur | fait | `storms.ts` the-wall |
 
 ## §15 Le son et la radio comme éléments du monde
 

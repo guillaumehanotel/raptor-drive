@@ -12,6 +12,7 @@ import { nightAt } from './climate';
 import { Director, Schedule } from './director';
 import { Field } from './field';
 import { KINDS } from './kinds';
+import { splash } from './kinds/fauna';
 import { loadGuests } from './guests';
 import { Land } from './land';
 import { Litter } from './litter';
@@ -46,6 +47,7 @@ export class Events {
     this.field = new Field(scene, world, terrain, this.stage, this.puffs, this.sound, this.weather, debris, zombies);
     this.field.air = this.air;
     this.field.litter = this.litter;
+    this.field.splash = () => splash(this.field);
     this.field.places = this.places;
     scene.add(this.stage.root);
     this.renew();

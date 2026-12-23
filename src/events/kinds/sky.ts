@@ -287,7 +287,19 @@ export const HEAVENS: EventKind[] = [
       streak(field, a + way * 0.0, 0.62 - (main ? 0 : 0.05 * (q(3) - 0.5) * (age - born) * 0.3), way * 3, -0.28 - (main ? 0 : 0.12 * q(4)), u, { color: main ? [3, 2.4, 1.6] : [2.8, 1.3 + q(5), 0.5], size: main ? 150 : 40 + 40 * q(6), length: main ? 0.12 : 0.06, alpha: Math.sin(Math.min(1, u * 5) * 1.57) * k2 * (0.75 + 0.25 * Math.sin(age * 19 + k)) });
     }
     if (!heard && age > 22) { heard = true; field.sound.play('thunder', null, 0.8, 1, 0.6); }
+    // Some of it reaches the ground.
+    for (let k = 0; k < 5; k++) {
+      const q = (n: number) => field.roll(h.seed + 90 + k, n), b = a + (q(1) - 0.5) * 1.6, d = 900 + 1500 * q(2), x = h.x + Math.sin(b) * d, z = h.z + Math.cos(b) * d, t = age - 21 - 9 * q(3);
+      if (t < -1.2 || t > 15) continue;
+      const y = field.height(x, z);
+      if (t < 0) { const from = { x: x + 700 * -t, y: y + 900 * -t, z: z + 200 * -t }; field.puffs.beam(from, { x: from.x + 90, y: from.y + 116, z: from.z + 26 }, { look: 'beam', size: 9, color: [3, 1.8, 0.7], alpha: 1, glow: 1 }); field.puffs.add(from.x, from.y, from.z, { look: 'halo', size: 60, color: [3, 1.8, 0.8], alpha: 1, glow: 1 }); }
+      else { field.blast({ x, y: y + 2, z }, t, field.dt, 22, k); if (t < 0.4) field.puffs.add(x, y + 10, z, { look: 'halo', size: 420, color: [2.4, 1.5, 0.8], alpha: 1 - t / 0.4, glow: 1 }); if (!(h.data[`hit${k}`])) { h.data[`hit${k}`] = 1; field.spawn('impact', { x, z }); } }
+    }
   } }; } },
+  { type: 'impact', family: 'fire', scale: 'local', every: 0, duration: 300, range: 7000, weight: () => 0, act: (h, field) => ({ update: (age) => {
+    const k = smooth(0, 6, age) * smooth(300, 170, age);
+    field.fire(h, 3, k * smooth(200, 90, age), h.id); field.column({ x: h.x, y: h.y + 1.5, z: h.z }, { height: 190, from: 3, to: 32, count: 22, rise: 8, color: SMOKE.grey, alpha: 0.8 * k, age, fire: 0.6 });
+  } }) },
   { type: 'eclipse', family: 'eclipse', scale: 'exceptional', duration: 150, range: AFAR, weight: (c) => 1.1 * during(c.hour, 8.5, 16.5) * (1 - c.sand), act: (h, field) => ({ update: (age) => {
       h.at.x = field.truck.x; h.at.z = field.truck.z;
       field.focus.copy(field.eye).addScaledVector(SKY.uSun.value, 3000);
