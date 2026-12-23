@@ -85,8 +85,10 @@ export interface Programme {
 /** Too large, or too shaped, to stand inside a loop. */
 const OPEN_AIR: Kind[] = ['oasis', 'ruins', 'plant', 'railyard'];
 
-export function programmeOf(i: number, j: number, seed: number, shares: Shares, formOf: (i: number, j: number) => Landform): Programme {
-  const [a, b] = groupOf(i, j, seed + 40), fits = FITS[formOf(Math.round((a + 0.5) * GROUP), Math.round((b + 0.5) * GROUP))];
+export function programmeOf(i: number, j: number, seed: number, sharesOf: (i: number, j: number) => Shares, formOf: (i: number, j: number) => Landform): Programme {
+  // Asked at the middle of the group: all its districts then agree on the theme, on both sides of a border.
+  const [a, b] = groupOf(i, j, seed + 40), ci = Math.round((a + 0.5) * GROUP), cj = Math.round((b + 0.5) * GROUP);
+  const fits = FITS[formOf(ci, cj)], shares = sharesOf(ci, cj);
   const theme = draw((Object.keys(shares) as Theme[]).map((name) => [name, shares[name] * (fits[name] ?? 1)] as const), random(a, b, seed + 42));
   const rule = THEMES[theme], roll = (n: number) => random(i, j, seed + 50 + n);
   const pick = (kinds: Kind[], r: number) => kinds[Math.floor(r * kinds.length)];

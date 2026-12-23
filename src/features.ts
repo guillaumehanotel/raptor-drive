@@ -42,6 +42,7 @@ export const CLIFF = spline([[0, 0], [0.26, 0.1], [0.34, 0.16], [0.52, 0.54], [0
 /** The feature of district (i, j), whose south-west junction is at (x0, z0). `formAt` tells what the region is made of. */
 export function featureOf(
   i: number, j: number, x0: number, z0: number, seed: number, rules: FeatureRule[], formAt: (x: number, z: number) => Landform,
+  whole: boolean, // the ground must suit it all around, and not only in the middle
 ): Feature | null {
   if (!rules.length) return null;
   const roll = (n: number) => random(i, j, seed + n);
@@ -54,8 +55,9 @@ export function featureOf(
   const radius = between(radii, roll(3));
   const x = start ? radius + 190 : x0 + ROOM.x + (roll(4) * 2 - 1) * Math.max(0, ROOM.halfX - radius);
   const z = start ? 1090 - radius : z0 + ROOM.z + (roll(5) * 2 - 1) * Math.max(0, ROOM.halfZ - radius);
-  const form = formAt(x, z);
-  if (start ? form === 'mountain' || form === 'plateau' : !rule.forms.includes(form)) return null;
+  const suits = (form: Landform) => (start ? form !== 'mountain' && form !== 'plateau' : rule.forms.includes(form));
+  if (!suits(formAt(x, z))) return null;
+  if (whole) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!suits(formAt(x + dx * radius, z + dz * radius))) return null;
   return { kind: rule.kind, x, z, radius, height: between(height, roll(6)), yaw: roll(7) * Math.PI * 2, seed: Math.floor(roll(8) * 1e6) };
 }
 

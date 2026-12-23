@@ -37,7 +37,8 @@ try {
       const g = window.__game, { terrain, vehicle, events } = g, seeds = only ? [Number(only)] : [terrain.generator.seed, 1, 2, 3, 4, 5, 0];
       delete g.follow.update;
       for (const seed of seeds) {
-        if (terrain.generator.seed !== seed) { terrain.change(seed); g.props.reset(); g.leftovers.clear(); }
+        if (terrain.generator.seed !== seed) { terrain.change(seed, 1); // one desert per seed
+          g.props.reset(); g.leftovers.clear(); }
         events.clear(); g.zombies.clear();
         events.director.schedule.update = () => [];
         const { schedule } = events.director, { land } = schedule, kind = schedule.kinds.get(type);

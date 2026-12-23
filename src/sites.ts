@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import type { Site } from './atlas';
+import { pure, type Weights } from './biome-map';
 import { groundColor } from './ground';
 import { random, smoothstep } from './noise';
 import { hasSiteModels, type Pack, siteExtras, siteModel } from './site-models';
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { hide, KIT_SAND, kitObject, kitScene, type Placed } from './kit';
+import { hide, kitObject, kitScene, type Placed } from './kit';
 import { compose, isPlace, type Place, type Way } from './places';
 import { linkSky, SKY } from './sky';
 
@@ -180,7 +181,8 @@ export const MACHINES = { wind: 1 };
 interface Rotor { object: THREE.Object3D; way: Way; rate: number; turn: number; y: number; on: number }
 export interface Frail { thing: Placed; collider?: RAPIER.Collider; down: boolean }
 
-export function buildSite(site: Site) {
+/** `biomes`: shares of the deserts there, for what is made of the same earth. */
+export function buildSite(site: Site, biomes: Weights = pure(0)) {
   const root = new THREE.Group(), detail = new THREE.Group();
   root.position.set(site.x, site.y, site.z);
   root.rotation.set(0, site.yaw, site.pitch ?? 0, 'YXZ');
@@ -299,7 +301,6 @@ export function buildSite(site: Site) {
     }
   };
   const kind = site.kind;
-  KIT_SAND.value.setRGB(...groundColor(0, 0, 0.4, 0.4) as Triple);
   switch (kind) {
     case 'fuel': {
       // The front faces -X. Boxes in the axes of the source file: [from, to] across, up, and towards the road.
@@ -408,7 +409,7 @@ export function buildSite(site: Site) {
       block(concrete, 0, 10, 0, 19, 6, 121);
       // The hill closes over the gallery, level with the banks shaped by the atlas on both sides.
       hill ??= hillOver();
-      piece(main, hill, new THREE.Color(...groundColor(0, 0, 0.45, 0.4) as Triple).getHex(), 0, 0, 0, 1, 1, 1, 0, 0, 0, true);
+      piece(main, hill, new THREE.Color(...groundColor(0, 0, 0.45, 0.4, biomes) as Triple).getHex(), 0, 0, 0, 1, 1, 1, 0, 0, 0, true);
       for (const d of [-1, 1]) {
         block(iron, d * 9, 3.5, 0, 2, 8, 122);
         // Head wall, and wings that hold the banks back.

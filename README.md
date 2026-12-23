@@ -28,7 +28,7 @@ Caméra (comme dans Blender) : clic molette orbiter · Maj + clic molette dépla
 
 Toujours actif et léger : **F8** télécharge `raptor-perf-<date>.json`. Il contient les deux dernières minutes de temps d'image, chaque à-coup (au moins 25 ms et deux fois le temps habituel), et **toutes** les images des 5 s qui suivent « Jouer » (`departures`). Pour chacune : les sections de la boucle (`physics`, `terrain`, `props`, `hud`, `render`…), le temps passé hors de ces sections (`other`), le temps de la carte graphique quand le navigateur le donne (`gpu`) ; pour les à-coups, l'état du jeu (menu, départ ou conduite, véhicule, vitesse, terrain et sites installés, échelle de résolution) et les événements proches. S'y ajoutent les tâches longues signalées par le navigateur et un résumé seconde par seconde. Code : `src/journal.ts`, alimenté par `Perf.onFrame` (`src/perf.ts`).
 
-`node tools/check-departure.mjs [url]` mesure les images entre « Jouer » et les premières secondes de conduite, sur la vraie carte graphique (depuis WSL, par `/dev/dxg` ; le script refuse le rendu logiciel). Le temps d'image dépend de ce qui tourne à côté : comparer deux versions en alternant les passages.
+`node tools/check-departure.mjs [url]` mesure les images entre « Jouer » et les premières secondes de conduite, sur la vraie carte graphique (depuis WSL, par le Chrome de Windows, voir `tools/gpu.mjs` ; le script refuse le rendu logiciel). Le temps d'image dépend de ce qui tourne à côté : comparer deux versions en alternant les passages.
 
 ### Chargement
 
@@ -68,12 +68,21 @@ Sous 10 km/h, un contact repousse le zombie. Au-delà, le membre touché, le pro
 
 ## Désert
 
-Monde infini généré par morceaux de 128 m, à partir d'une graine (`?seed=42` dans l'adresse). Recharger garde le même
-désert, `N` en tire un nouveau sans recharger la page : une tempête de sable cache la vue (`src/sandstorm.ts`), le terrain et
+Monde infini généré par morceaux de 128 m, à partir d'une graine (`?seed=42&gen=2` dans l'adresse). Recharger garde le même
+monde, `N` en tire un nouveau sans recharger la page : une tempête de sable cache la vue (`src/sandstorm.ts`), le terrain et
 l'heure changent derrière, et le pick-up ressort à la même vitesse dans un autre désert.
 
-La graine choisit d'abord un désert parmi six (reste de sa division par 6), puis le relief se décide du plus grand au
-plus petit :
+Chaque monde contient les six déserts, et c'est la position qui décide : on passe de l'un à l'autre en roulant, sans
+chargement, et un demi-tour ramène aux mêmes dunes. `src/biome-map.ts` pose un centre tous les 18 km environ, six déserts
+différents par bloc de 3 × 2, et donne pour chaque point la part de chacun. Ces parts mélangent les couleurs, les plantes et
+la brume sur les frontières.
+
+Un lien sans `gen=2` est un ancien lien : il garde l'ancien monde, avec un seul désert (reste de la division de la graine
+par 6). `node tools/test-links.mjs` vérifie qu'il ne change pas.
+
+![Un monde de 50 km de côté, avec ses routes](docs/multi-biomes-carte.png)
+
+Le relief se décide ensuite du plus grand au plus petit :
 
 1. **Les régions** (`src/geography.ts`) : le monde est découpé en zones d'environ 3 km. Chacune a un genre (mer de dunes,
    lac de sel, chaîne de montagnes, plateau…), et des voisines ont souvent le même, d'où des chaînes et des ergs de 5 à
@@ -96,7 +105,11 @@ plus petit :
 
 `node tools/map-deserts.mjs` dessine la carte des six déserts et chiffre leur relief (`--only 0,5 --no-times` pour aller
 vite). `node tools/test-deserts.mjs` vérifie que chacun garde sa signature. `node tools/shoot-deserts.mjs` les photographie
-dans le jeu, sur la vraie carte graphique.
+dans le jeu, sur la vraie carte graphique. Ces outils utilisent d'anciens mondes, où rien ne se mélange.
+
+Pour un monde complet : `node tools/map-biomes.mjs 42 --relief --roads` dessine sa carte, `node tools/test-biomes.mjs` vérifie
+les frontières (raccords, routes, destinations, noms), et `node tools/check-border.mjs` en traverse une dans le jeu en
+mesurant les à-coups.
 
 ![Les six déserts, 12 km de côté](docs/deserts-comparaison.png)
 
@@ -116,8 +129,9 @@ demande de simuler l'eau sur toute une région, ce qui ne se découpe pas en mor
 
 - `src/worldgen.worker.ts`, `src/terrain.ts` : calcul en arrière-plan jusqu'à la distance de vue (`VIEW_DISTANCES` : 1 200 m par défaut, de 600 à 2 000 m dans « Paramètres »), sol simplifié au loin (`DETAIL`), brume qui cache ce qui charge encore, recyclage derrière le camion,
   collisions activées à 100 m avec une marge adaptée à la taille des ouvrages.
-- `src/ground.ts` : aspect des sols, ombres précalculées, relief des ornières. Les couleurs du désert en cours sont des
-  variables communes à tous les sols (`setPalette`).
+- `src/ground.ts` : aspect des sols, ombres précalculées, relief des ornières. Les couleurs des six déserts
+  sont chargées ensemble, et chaque point du sol porte la part de chacun : plusieurs déserts tiennent dans la même image.
+- `src/settled-sand.ts` : couleur du sable posé sur les bâtiments et les épaves, lue à l'endroit de chaque objet.
 - `src/sun.ts` : place du soleil par calcul astronomique (latitude, jour, heure ; nord = -Z).
 - `src/daylight.ts` : l'heure avance (`PACE` : environ 29 min pour un jour complet, ralenti autour du lever et du coucher : `GOLDEN`) et entraîne le ciel, la
   lumière, la brume, les reflets, la lune et les phares. Départ à une heure au hasard, ou `?hour=19` dans l'adresse.
@@ -133,7 +147,7 @@ demande de simuler l'eau sur toute une région, ce qui ne se découpe pas en mor
 
 ## Routes et lieux à explorer
 
-La graine choisit une ambiance parmi le Sahara, le Mojave, l’Outback, l’Atacama, le Namib et l’Arizona.
+Les routes traversent les frontières des déserts, et une destination reste la même jusqu’à l’arrivée.
 Chaque départ se fait sur une
 portion droite de nationale, plate sur 128 m puis ondulée. Les plaques de sable changent l’adhérence et masquent les marquages.
 Le bitume conserve un profil régulier, avec quelques creux de quelques centimètres. Les pistes en terre
@@ -506,7 +520,7 @@ trois fois chacune. Prévoir au minimum 79 minutes à 60 images/s pour les 144 p
 Pour cibler un effet, utiliser par exemple `VARIANTS="default live-clouds live-ground"`.
 Les listes de scènes, variantes et échelles sont séparées par des espaces.
 `WIDTH`, `HEIGHT` et `OUT` changent les dimensions et le dossier des résultats.
-`CARD=1` utilise la vraie carte graphique depuis WSL, `DIST` un autre build à comparer, `SEED` un autre désert.
+`CARD=1` utilise la vraie carte graphique depuis WSL (Chrome et Node doivent être installés sous Windows : passer par `/dev/dxg` a fait tomber WSL plusieurs fois), `DIST` un autre build à comparer, `SEED` un autre désert.
 
 Le dossier `bench-results/` contient les captures sans interface du premier passage,
 les mesures JSON et un rapport Markdown. Les percentiles du rapport sont les moyennes

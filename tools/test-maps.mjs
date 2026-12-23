@@ -28,8 +28,8 @@ try {
   assert.deepEqual([...examples.keys()].sort(), Object.keys(SITE_NAMES).sort());
 
   for (let seed = 0; seed < CLIMATES.length; seed++) {
+    assert.equal(new World(seed, 1).climateAt(12345, -6789), seed);
     const a = new World(seed), b = new World(seed);
-    assert.equal(a.atlas.climate, seed);
     assert.equal(a.place(0, 0).road, 1);
     const start = a.place(0, 0).height;
     // The full-resolution mesh is shared by the renderer and Rapier. Check both sides

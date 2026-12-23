@@ -14,6 +14,7 @@ function count(key: string, fallback: number): number {
 export const bench = params.has('bench') ? {
   scene,
   seed: /^\d{1,6}$/.test(params.get('seed') ?? '') ? Number(params.get('seed')) : seed,
+  gen: params.get('gen') === '2' ? 2 as const : 1 as const,
   hour: params.has('hour') && Number(params.get('hour')) >= 0 && Number(params.get('hour')) < 24 ? Number(params.get('hour')) : hour,
   scale: params.get('scale') === '0.5' ? 0.5 : params.get('scale') === '0.75' ? 0.75 : 1,
   warmup: count('warmup', 180), frames: count('frames', 1800),

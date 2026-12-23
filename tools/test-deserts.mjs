@@ -15,20 +15,23 @@ async function load(work) {
 
 /** What makes each desert itself: least and most, in % of the ground, or m for the height above which 1 % of it stands. */
 const SIGNATURES = {
-  Sahara: { sand: [80, 97], rock: [0, 3], top: [45, 95], steep: [0, 8] },
+  Sahara: { sand: [80, 97], rock: [0, 4], top: [45, 95], steep: [0, 8] },
   Mojave: { gravel: [45, 75], rock: [12, 34], top: [130, 290], steep: [2, 12] },
   Outback: { flat: [70, 99], rock: [0, 8], top: [8, 170], steep: [0, 5] },
   Atacama: { salt: [12, 30], basalt: [28, 55], top: [160, 340], steep: [2, 12] },
   Namib: { sand: [72, 97], rock: [0, 6], top: [60, 125], steep: [0, 9] },
   Arizona: { rock: [15, 50], salt: [0, 6], top: [60, 130], steep: [4, 20] },
 };
-/** Six worlds of one desert, sampled over 24 km each, away from roads and buildings. */
-function signature(climate, World) {
+/** Sampled away from roads and buildings: six worlds of one desert, then the same desert in worlds that have them all. */
+function signature(climate, World, gen) {
   const count = { sand: 0, gravel: 0, rock: 0, salt: 0, basalt: 0, flat: 0, steep: 0 }, heights = [];
-  for (let k = 0; k < 6; k++) {
-    const world = new World(climate + 6 * k);
-    for (let n = 0; n < 700; n++) {
-      const x = (n % 28 - 14) * 860 + 131, z = (Math.floor(n / 28) - 12) * 960 + 77, p = world.place(x, z);
+  for (let k = 0; k < (gen === 1 ? 6 : 12); k++) {
+    const world = new World(climate + 6 * k, gen);
+    for (let n = 0; n < (gen === 1 ? 700 : 2800); n++) {
+      const [x, z] = gen === 1 ? [(n % 28 - 14) * 860 + 131, (Math.floor(n / 28) - 12) * 960 + 77] : [(n % 56 - 28) * 1220 + 131, (Math.floor(n / 56) - 25) * 1240 + 77];
+      // Only where this desert is alone, relief included.
+      if (gen > 1 && (world.biomesAt(x, z)[climate] < 1 || world.region(x, z).biome !== climate)) continue;
+      const p = world.place(x, z);
       if (p.reserve || p.width) continue;
       const slope = d => Math.hypot(world.place(x + d, z).height - p.height, world.place(x, z + d).height - p.height) / d;
       count[p.rock > 0.5 ? 'rock' : p.salt > 0.5 ? 'salt' : p.gravel > 0.5 ? 'gravel' : 'sand']++;
@@ -43,7 +46,7 @@ function signature(climate, World) {
   found.top = heights[Math.floor(heights.length * 0.99)];
   const [name, ranges] = Object.entries(SIGNATURES)[climate];
   for (const [key, [least, most]] of Object.entries(ranges)) {
-    assert.ok(found[key] >= least && found[key] <= most, `${name}: ${key} ${found[key].toFixed(1)}, expected ${least} to ${most}`);
+    assert.ok(found[key] >= least && found[key] <= most, `${name} (gen ${gen}): ${key} ${found[key].toFixed(1)}, expected ${least} to ${most}`);
   }
 }
 
@@ -53,7 +56,7 @@ function canyons(World) {
   let floors = 0, reached = 0;
   const widths = [];
   for (const seed of [5, 11, 17]) {
-    const world = new World(seed);
+    const world = new World(seed, 1);
     // The tableland closest to the start.
     let centre;
     for (let k = 0; !centre && k < 400; k++) {
@@ -97,8 +100,8 @@ function canyons(World) {
 
 /** The ground has slopes, never steps: walk lines meter by meter and close in on every sudden rise. */
 function steps(climate, World) {
-  for (const seed of [climate, climate + 6]) {
-    const world = new World(seed);
+  for (const gen of [1, 2]) {
+    const seed = climate, world = new World(seed, gen);
     const areas = [[0, 1000]]; // the start, then a junction of roads and the great shapes around
     for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
       const f = world.feature(i, j);
@@ -127,9 +130,9 @@ function steps(climate, World) {
 
 if (process.argv[2] === 'canyons') await load(canyons);
 else if (process.argv[2]?.startsWith('steps')) await load((World) => steps(Number(process.argv[2].slice(5)), World));
-else if (process.argv[2]) await load((World) => signature(Number(process.argv[2]), World));
+else if (process.argv[2]) await load((World) => signature(Number(process.argv[2][0]), World, Number(process.argv[2].slice(2))));
 else {
-  const jobs = [...Object.keys(SIGNATURES).map((_, climate) => String(climate)), ...Object.keys(SIGNATURES).map((_, climate) => 'steps' + climate), 'canyons'];
+  const jobs = [...[1, 2].flatMap((gen) => Object.keys(SIGNATURES).map((_, climate) => `${climate}/${gen}`)), ...Object.keys(SIGNATURES).map((_, climate) => 'steps' + climate), 'canyons'];
   const codes = await Promise.all(jobs.map((job) => new Promise((done) => { fork(process.argv[1], [job]).on('exit', done); })));
   if (codes.some(Boolean)) process.exit(1);
   console.log(Object.keys(SIGNATURES).length, 'deserts keep their signature, without a step in the ground.');

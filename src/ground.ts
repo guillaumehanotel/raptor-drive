@@ -1,6 +1,7 @@
 import { bake } from './bake';
 import { render } from './benchmark';
 import * as THREE from 'three';
+import { type Weights } from './biome-map';
 import { BIOMES, type Palette } from './biomes';
 import { Dirt } from './dirt';
 import { PENUMBRA } from './sun';
@@ -13,33 +14,33 @@ const PATTERN = 1024; // m, the fine patterns repeat after this: shader hashes l
 
 const TONES = ['sand', 'warmSand', 'gravel', 'salt', 'rock', 'warmRock'] as const satisfies readonly (keyof Palette)[];
 type Tone = (typeof TONES)[number];
-let palette: Palette = BIOMES[0].palette;
-/** Dark and light tone of each ground, one after the other: shared by every ground material. */
-const COLORS: THREE.IUniform<THREE.Vector3[]> = { value: TONES.flatMap(() => [new THREE.Vector3(), new THREE.Vector3()]) };
-const STRATA: THREE.IUniform<number> = { value: 1 };
-const tones = (name: Tone, t: string) => `mix(uTones[${TONES.indexOf(name) * 2}], uTones[${TONES.indexOf(name) * 2 + 1}], ${t})`;
+/** Dark and light tone of each ground, one after the other, for all the deserts: several of them can be in sight. */
+const COLORS: THREE.IUniform<THREE.Vector3[]> = {
+  value: BIOMES.flatMap(({ palette }) => TONES.flatMap((name) => palette[name].map((tone) => new THREE.Vector3(...tone)))),
+};
+const STRATA: THREE.IUniform<number[]> = { value: BIOMES.map(({ strata }) => strata) };
+const PER_BIOME = TONES.length * 2;
+/** In the shader, `tone` holds the colors of the place, already blended. */
+const tones = (name: Tone, t: string) => `mix(tone[${TONES.indexOf(name) * 2}], tone[${TONES.indexOf(name) * 2 + 1}], ${t})`;
+const MEANS = BIOMES.map(({ palette }) => Object.fromEntries(TONES.map((name) => [name, palette[name][0].map((dark, i) => (dark + palette[name][1][i]) / 2)])) as Record<Tone, number[]>);
 
-/** Each desert has its own colors. Costs nothing: no shader changes. */
-export function setPalette(climate: number): void {
-  palette = BIOMES[climate].palette;
-  STRATA.value = BIOMES[climate].strata;
-  TONES.forEach((name, i) => palette[name].forEach((tone, n) => COLORS.value[i * 2 + n].fromArray(tone)));
-}
-setPalette(0);
-
-/** Average color of a ground, linear RGB, from the weights of the world generator. */
-export function groundColor(rock: number, salt: number, gravel: number, heat: number): number[] {
-  const { lerp } = THREE.MathUtils;
-  return [0, 1, 2].map((i) => {
-    const mean = (name: Tone) => (palette[name][0][i] + palette[name][1][i]) / 2;
-    const loose = lerp(lerp(lerp(mean('sand'), mean('warmSand'), heat), mean('gravel'), gravel), mean('salt'), salt);
-    return lerp(loose, lerp(mean('rock'), mean('warmRock'), heat), rock);
-  });
+/** Average color of a ground, linear RGB, from the weights of the world generator and the shares of the deserts. */
+export function groundColor(rock: number, salt: number, gravel: number, heat: number, biomes: Weights): number[] {
+  const { lerp } = THREE.MathUtils, color = [0, 0, 0];
+  for (let n = 0; n < MEANS.length; n++) {
+    if (!biomes[n]) continue;
+    const mean = MEANS[n];
+    for (let i = 0; i < 3; i++) {
+      const loose = lerp(lerp(lerp(mean.sand[i], mean.warmSand[i], heat), mean.gravel[i], gravel), mean.salt[i], salt);
+      color[i] += biomes[n] * lerp(loose, lerp(mean.rock[i], mean.warmRock[i], heat), rock);
+    }
+  }
+  return color;
 }
 
 /** Color of the dust thrown from a kind of ground. */
 export function dustColor(s: Surface, target: THREE.Color): THREE.Color {
-  const [r, g, b] = groundColor(0, s.salt, s.gravel * 0.5, s.heat);
+  const [r, g, b] = groundColor(0, s.salt, s.gravel * 0.5, s.heat, s.biomes);
   return target.setRGB(r, g, b).multiplyScalar(0.92 - 0.62 * s.mud);
 }
 
@@ -175,9 +176,14 @@ const SALT_END = 130;
 const RELIEF_END = 300;
 type Tier = 'near' | 'middle' | 'far';
 
+/** The six shares, as two attributes over the same bytes. */
+export type BiomeAttributes = [THREE.InterleavedBufferAttribute, THREE.InterleavedBufferAttribute];
+
 /** Static between installs, including when a pooled chunk is moved to a new location. */
 export class GroundMesh extends THREE.Mesh {
   readonly bounds = new THREE.Box3();
+  /** Its own shares of the deserts, once it has served on a border. */
+  border?: BiomeAttributes;
 
   place(x: number, y: number, z: number): void {
     this.position.set(x, y, z);
@@ -248,17 +254,22 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
         attribute vec2 light;
         attribute vec4 surface;
         attribute vec4 route;
+        attribute vec4 biomeA, biomeB;
         varying vec3 vGroundPos;
         varying vec3 vGroundNormal;
         varying vec2 vLight;
         varying vec4 vRoute;
-        varying vec4 vSurface;`)
+        varying vec4 vSurface;
+        varying vec4 vBiomeA;
+        varying vec2 vBiomeB;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vGroundPos = (modelMatrix * vec4(position, 1.0)).xyz;
         vGroundNormal = normal;
         vLight = light;
         vRoute = route;
-        vSurface = surface;`);
+        vSurface = surface;
+        vBiomeA = biomeA;
+        vBiomeB = biomeB.xy;`);
     Object.assign(shader.uniforms, AIR);
     shader.fragmentShader = dimSun(shader.fragmentShader, 'sunlit(vLight) * underClouds(vGroundPos.xz)')
       .replace('#include <common>', `#include <common>
@@ -268,13 +279,15 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
         uniform sampler2D uTracks;
         uniform vec2 uTrackCenter;
         uniform vec2 uWind;
-        uniform float uStrata;
-        uniform vec3 uTones[${TONES.length * 2}];
+        uniform float uStrata[${BIOMES.length}];
+        uniform vec3 uTones[${BIOMES.length * PER_BIOME}];
         varying vec3 vGroundPos;
         varying vec3 vGroundNormal;
         varying vec2 vLight;
         varying vec4 vRoute;
         varying vec4 vSurface; // rock, salt, gravel, heat
+        varying vec4 vBiomeA; // shares of the deserts
+        varying vec2 vBiomeB;
 
         ${NOISE}
         uniform sampler2D uGroundMap, uStoneMap;
@@ -331,6 +344,22 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
         float rutHeight(vec2 p) { vec2 r = rutAt(p); return r.g * 0.05 - r.r * 0.09; }
         #endif`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+        // The colors of the deserts that meet here. Nearly everywhere there is only one.
+        vec3 tone[${PER_BIOME}];
+        float strata = 0.0;
+        {
+          float shares[${BIOMES.length}];
+          ${BIOMES.map((_, n) => `shares[${n}] = ${n < 4 ? `vBiomeA.${'xyzw'[n]}` : `vBiomeB.${'xy'[n - 4]}`};`).join(' ')}
+          for (int t = 0; t < ${PER_BIOME}; t++) tone[t] = vec3(0.0);
+          float total = dot(vBiomeA, vec4(1.0)) + vBiomeB.x + vBiomeB.y; // bytes: not quite 1
+          for (int n = 0; n < ${BIOMES.length}; n++) {
+            float share = shares[n] / total;
+            if (share > 0.001) {
+              for (int t = 0; t < ${PER_BIOME}; t++) tone[t] += share * uTones[n * ${PER_BIOME} + t];
+              strata += share * uStrata[n];
+            }
+          }
+        }
         vec2 p = mod(vGroundPos.xz, ${PATTERN.toFixed(1)});
         float nearby = 1.0 - smoothstep(6.0, 40.0, vViewPosition.z);
         #ifdef BAKED_GROUND
@@ -412,7 +441,7 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
         float bed = vGroundPos.y + (large - 0.5) * 2.2;
         float layer = bed * 0.6 + 0.9 * sin(bed * 0.23) + 0.45 * sin(bed * 0.61); // thick and thin
         float tint = mix(hash(vec2(floor(layer), 3.7)), hash(vec2(floor(layer) + 1.0, 3.7)), smoothstep(0.55, 1.0, fract(layer)));
-        tint = mix(0.25 + 0.5 * patches, tint, uStrata); // chains of old rock have hardly any
+        tint = mix(0.25 + 0.5 * patches, tint, strata); // chains of old rock have hardly any
         vec3 rockSlope = vec3(0.0);
         float pixel = length(fwidth(vGroundPos)) * 0.7;
         #ifdef FLAT_GROUND

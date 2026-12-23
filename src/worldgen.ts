@@ -1,5 +1,6 @@
 import { Atlas, type Site, SPACING } from './atlas';
-import { type Biome, biomeOf } from './biomes';
+import { type BiomeMap, biomeMapOf, COUNT, type Generation, LATEST, strongest, type Weights } from './biome-map';
+import { type Biome, BIOMES } from './biomes';
 import { CLIFF, type Feature, featureOf, shapeOf } from './features';
 import { Geography, type Region } from './geography';
 import { type Landmark, landmarkDistance, landmarkInCell, type LandmarkMesh, LANDMARK_RADIUS, landmarkSand, meshLandmark } from './landmarks';
@@ -9,7 +10,7 @@ import { fbm, lerp, perlin, random, smoothstep, spline, worleyBorder } from './n
 /**
  * The desert, as a pure function of a seed. Runs in workers (no three.js here).
  *
- * The geography comes first (geography.ts): regions a few kilometers wide, each with the recipe of
+ * The map of the deserts comes first (biome-map.ts), then the geography (geography.ts): regions a few kilometers wide, each with the recipe of
  * a kind of relief (biomes.ts), blended at their borders. Then, like Minecraft's multi-noise, five slow,
  * independent noise maps vary the recipe from place to place, through transfer curves.
  *   - altitude: basins, plains, high plateaus
@@ -34,6 +35,10 @@ const LANDMARK_CELL = 520; // m
 const LANDMARK_SHADOW = 130; // m, how far it can fall
 /** Elevations (degrees) where the shadow of a landmark is looked for, the last one is the horizon. */
 const SUN_STOPS = [80, 64, 50, 38, 28, 20, 13, 7, 2];
+/** The deserts blend over more than a kilometre: a few points per tile are enough, straight lines in between. */
+const KNOT = 16; // cells
+const KNOTS = CELLS / KNOT + 1;
+const NO_BIOMES = new Uint8Array(0);
 const START = { flat: 16, blend: 60 }; // m, level ground at the start
 
 const ALTITUDE = spline([[-0.8, -20], [-0.4, -9], [-0.12, -1], [0.12, 2], [0.28, 15], [0.6, 22], [0.9, 34]]);
@@ -78,6 +83,9 @@ export interface ChunkData {
   trail: Float32Array;
   light: Float32Array; // hours when the sun comes over the relief, then goes behind it
   surface: Float32Array; // rock, salt, gravel, heat
+  /** Shares of the deserts at each vertex, 0..255, 8 numbers of which the first ones serve. Empty: all of it is in `climate`. */
+  biomes: Uint8Array;
+  climate: number;
   landmark: (LandmarkMesh & Landmark) | null;
 }
 
@@ -94,17 +102,26 @@ export class World {
   private settled = false; // the start is chosen, features have their place
 
   readonly atlas: Atlas;
-  readonly biome: Biome;
+  private readonly biomes: BiomeMap;
   private readonly geography: Geography;
 
-  constructor(readonly seed: number) {
-    this.biome = biomeOf(seed);
-    this.geography = new Geography(seed * 1000 + 400, this.biome);
+  constructor(readonly seed: number, readonly gen: Generation = LATEST) {
+    this.biomes = biomeMapOf(seed, gen);
+    this.geography = new Geography(seed * 1000 + 400, this.biomes);
     this.findStart();
     this.settled = true;
     this.atlas = new Atlas(seed, (x, z) => (!x && !z ? this.startHeight : this.raw(x + this.offsetX, z + this.offsetZ).height),
-      (i, j) => this.feature(i, j), (x, z) => this.region(x, z).kind.form, this.biome.themes);
+      (i, j) => this.feature(i, j), (x, z) => this.region(x, z).kind.form, (x, z) => this.biomeAt(x, z).themes);
   }
+
+  /** Same place, same world: the seed is not enough since the generator has versions. */
+  is(seed: number, gen: Generation): boolean { return this.seed === seed && this.gen === gen; }
+
+  /** Shares of the deserts that meet here, in the order of BIOMES. Read it at once: the array is used again. */
+  biomesAt(x: number, z: number): Weights { return this.biomes.weights(x + this.offsetX, z + this.offsetZ); }
+  /** Number of the desert that rules here. */
+  climateAt(x: number, z: number): number { return strongest(this.biomesAt(x, z)); }
+  biomeAt(x: number, z: number): Biome { return BIOMES[this.climateAt(x, z)]; }
 
   /** The great shape standing in a road district, if any. */
   feature(i: number, j: number): Feature | null {
@@ -112,7 +129,9 @@ export class World {
     const key = `${i},${j}`;
     let found = this.features.get(key);
     if (found === undefined) {
-      found = featureOf(i, j, i * SPACING, j * SPACING - 512, this.seed * 1000 + 600, this.biome.features, (x, z) => this.region(x, z).kind.form);
+      // What may stand there depends on the desert in the middle of the district, whatever the size of the thing.
+      const rules = this.biomeAt((i + 0.5) * SPACING, (j + 0.5) * SPACING - 512).features;
+      found = featureOf(i, j, i * SPACING, j * SPACING - 512, this.seed * 1000 + 600, rules, (x, z) => this.region(x, z).kind.form, this.gen > 1);
       this.features.set(key, found);
     }
     [this.featureI, this.featureJ, this.featureHere] = [i, j, found];
@@ -342,12 +361,28 @@ export class World {
         normals.set([nx / len, (2 * CELL) / len, nz / len], k * 3);
       }
     }
+    const { biomes, climate } = this.bakeBiomes(cx, cz);
     const own = landmarks.find((l) => Math.floor(l.x / CHUNK) === cx && Math.floor(l.z / CHUNK) === cz);
     return {
-      cx, cz, heights: out, normals, surface, trail, routes: routes ?? new Float32Array(0), reserved, sites: this.atlas.sites(cx, cz),
+      cx, cz, heights: out, normals, surface, biomes, climate, trail, routes: routes ?? new Float32Array(0), reserved, sites: this.atlas.sites(cx, cz),
       light: this.bakeLight(cx, cz, heights, grid, landmarks),
       landmark: own ? { ...own, ...meshLandmark(own) } : null,
     };
+  }
+
+  private bakeBiomes(cx: number, cz: number): { biomes: Uint8Array; climate: number } {
+    const knots: number[][] = [];
+    for (let j = 0; j < KNOTS; j++) for (let i = 0; i < KNOTS; i++) knots.push(Array.from(this.biomesAt(cx * CHUNK + i * KNOT * CELL, cz * CHUNK + j * KNOT * CELL)));
+    const climate = strongest(knots[(knots.length - 1) / 2]);
+    if (knots.every((w) => w[climate] === 1)) return { biomes: NO_BIOMES, climate };
+    const biomes = new Uint8Array(SIDE * SIDE * 8);
+    for (let v = 0; v < SIDE; v++) for (let u = 0; u < SIDE; u++) {
+      const i = Math.min(KNOTS - 2, Math.floor(u / KNOT)), j = Math.min(KNOTS - 2, Math.floor(v / KNOT)), k = j * KNOTS + i, s = u / KNOT - i, t = v / KNOT - j;
+      for (let n = 0; n < COUNT; n++) {
+        biomes[(v * SIDE + u) * 8 + n] = Math.round(255 * lerp(lerp(knots[k][n], knots[k + 1][n], s), lerp(knots[k + KNOTS][n], knots[k + KNOTS + 1][n], s), t));
+      }
+    }
+    return { biomes, climate };
   }
 
   private landmarksNear(cx: number, cz: number): Landmark[] {
@@ -470,13 +505,22 @@ export class World {
     return light;
   }
 
-  /** Move the origin to a good place to begin: level sand, looking out on what makes this desert. */
+  /**
+   * Move the origin to a good place to begin: level sand, looking out on what makes this desert. It is the desert
+   * around the origin of the geography, well inside, so that none is favoured for having better views.
+   */
   private findStart(): void {
-    const { view } = this.biome;
+    const home = this.biomes.dominant(0, 0);
+    if (!this.seekStart(BIOMES[home], (x, z) => this.biomes.weights(x, z)[home] > 0.999)
+      && !this.seekStart(BIOMES[home], () => true)) this.startHeight = this.raw(0, 0).height;
+  }
+
+  private seekStart({ view }: Biome, allowed: (x: number, z: number) => boolean): boolean {
     let best = -Infinity;
     for (let k = 0; k < 900; k++) {
       const x = (random(k, 1, this.seed) - 0.5) * 16000;
       const z = (random(k, 2, this.seed) - 0.5) * 16000;
+      if (!allowed(x, z)) continue;
       const here = this.raw(x, z);
       if (here.rock + here.salt + here.gravel * 0.4 > 0.45) continue;
       // The road runs along Z: whatever it would have to cut through counts against the place.
@@ -500,6 +544,7 @@ export class World {
         [this.offsetX, this.offsetZ, this.startHeight] = [x, z, here.height];
       }
     }
+    return best > -Infinity;
   }
 }
 

@@ -28,6 +28,7 @@ import { bakeDirtMap, Dirt } from './dirt';
 import { Props, WIND_TIME } from './props';
 import { RADIO_URL, RadioPlayer, type Station } from './radio/player';
 import { RadioWheel } from './radio/wheel';
+import { blend, type Generation, LATEST } from './biome-map';
 import { GroundMaterials, dustColor, shadeTruck, underClouds } from './ground';
 import { Regions } from './regions';
 import { Pod } from './pod';
@@ -62,15 +63,19 @@ const TUNING_SPEED = 0.25; // the world slows down while a station is being chos
 const BREEZE = { rate: 45, reach: 14, speed: 3.5 }; // puffs per second, m around the parked truck, m/s
 const FRONT_SPRAY = 2.2; // m/s, sideways
 
-/** The world seed lives in the URL: reloading keeps the same desert, sharing the link shares it. */
-function worldSeed(): number {
+/**
+ * The world lives in the URL: reloading keeps it, sharing the link shares it. Links older than `gen` have a seed alone,
+ * and still open the single desert they were shared for.
+ */
+function worldLink(): { seed: number; gen: Generation } {
   const url = new URL(location.href);
   const given = Number.parseInt(url.searchParams.get('seed') ?? '', 10);
-  if (Number.isInteger(given) && given >= 0) return given % 1_000_000;
+  if (Number.isInteger(given) && given >= 0) return { seed: given % 1_000_000, gen: url.searchParams.get('gen') === '2' ? 2 : 1 };
   const seed = Math.floor(Math.random() * 1_000_000);
   url.searchParams.set('seed', String(seed));
+  url.searchParams.set('gen', String(LATEST));
   history.replaceState(null, '', url);
-  return seed;
+  return { seed, gen: LATEST };
 }
 
 /** Any time of the day, unless the URL asks for one: `?hour=19` starts in the evening. */
@@ -79,13 +84,13 @@ function startHour(): number {
   return hour >= 0 && hour < 24 ? hour : randomHour();
 }
 
-/** Another seed, also in the URL: this desert can be reloaded and shared too. */
-function drawSeed(): number {
+/** Another world, also in the URL: it can be reloaded and shared too. */
+function drawWorld(): { seed: number; gen: Generation } {
   const url = new URL(location.href);
   url.searchParams.delete('seed');
   url.searchParams.delete('hour');
   history.replaceState(null, '', url);
-  return worldSeed();
+  return worldLink();
 }
 
 /** The tracks are not part of the project, and their server may be down: without them there is simply no radio. */
@@ -146,11 +151,13 @@ async function main(): Promise<void> {
 
   const world = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 });
   const tracks = new Tracks();
-  const seed = bench?.seed ?? worldSeed();
+  const { seed, gen } = bench ?? worldLink();
   let dustSample = 0;
   const spray = new Spray(scene, fog, bench ? () => random(dustSample++, 0, seed) : Math.random);
   await Promise.all([loadSiteModels(), loadKit(), loadBeasts()]);
-  const terrain = new Terrain(scene, world, new GroundMaterials(tracks, renderer), seed);
+  const terrain = new Terrain(scene, world, new GroundMaterials(tracks, renderer), seed, gen);
+  /** Share of the view distance left by the haze: it follows the eye through the borders. */
+  const clearness = (x: number, z: number) => blend(terrain.generator.biomesAt(x, z), (biome) => biome.visibility);
   const setViewDistance = (distance: number) => {
     terrain.setViewDistance(distance);
     camera.far = terrain.viewDistance * 1.4;
@@ -278,7 +285,8 @@ async function main(): Promise<void> {
     zombies.clear();
     events.clear();
     leftovers.clear();
-    terrain.change(drawSeed());
+    const next = drawWorld();
+    terrain.change(next.seed, next.gen);
     events.renew(); // the roads and the places of the new one
     await terrain.ready(TRAVEL_DISTANCE);
     props.reset();
@@ -598,7 +606,7 @@ async function main(): Promise<void> {
     daylight.cover(events.weather);
     storm.veil = events.weather.storm;
     // The haze hides what is not loaded yet, and draws back as the desert comes in.
-    const clear = Math.max(terrain.loadedDistance * terrain.generator.biome.visibility, 300) * events.weather.sight - 10;
+    const clear = Math.max(terrain.loadedDistance * clearness(camera.position.x, camera.position.z), 300) * events.weather.sight - 10;
     fog.far = clear < fog.far ? clear : Math.min(clear, fog.far + 500 * dt);
     // While blind, the storm advances the sky and can redraw reflections.
     if (storm.blind) perf.pass('storm', () => storm.update(elapsed));
@@ -711,7 +719,7 @@ async function main(): Promise<void> {
   }
 
   // Hooks for automated checks (headless browser).
-  (window as unknown as { __game: unknown }).__game = { garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming; }, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, debris, leftovers, scene, radio, player, RAPIER };
+  (window as unknown as { __game: unknown }).__game = { clearness, garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming; }, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, debris, leftovers, scene, radio, player, RAPIER };
 }
 
 main().catch((err) => {

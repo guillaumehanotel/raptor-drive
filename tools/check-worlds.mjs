@@ -11,7 +11,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && /^Event/.test(m.text())) errors.push(m.text().slice(0, 200)); });
   await page.addInitScript(() => { localStorage.setItem('raptor-drive:events', 'on'); localStorage.setItem('raptor-drive:zombies', 'on'); });
-  await page.goto(`${server.resolvedUrls.local[0]}?seed=1&hour=14`);
+  await page.goto(`${server.resolvedUrls.local[0]}?seed=1&gen=2&hour=14`);
   await page.waitForFunction(() => window.__game && !document.body.classList.contains('rehearsal'), null, { timeout: 60000 });
   const seen = await page.evaluate(async () => {
     const g = window.__game, { events, terrain, vehicle, zombies } = g, wait = (s) => new Promise((done) => setTimeout(done, s * 1000)), out = { worlds: [] };

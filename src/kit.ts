@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { linkSky } from './sky';
 import { loadModel } from './loading';
+import { SETTLED, SETTLED_GLSL } from './settled-sand';
 
 // Vehicles, trains, aircraft, buildings and small things, from CC0 catalogues: tools/build-kit.mjs.
 const LEVELS = ['near', 'mid', 'far'] as const;
@@ -16,9 +17,6 @@ export interface Extras {
 interface Model { levels: Record<Level, Part[]>; extras: Extras }
 const models = new Map<string, Model>();
 
-/** Colour of the sand that settles on everything. */
-export const KIT_SAND = { value: new THREE.Color(0.41, 0.23, 0.11) };
-
 /**
  * One material for everything that has no picture. The fourth number of the colour is the wear: rust, streaks and
  * peeled paint where it is high, only dust where it is low. In metres of the model, so that big things are not blurred.
@@ -26,17 +24,20 @@ export const KIT_SAND = { value: new THREE.Color(0.41, 0.23, 0.11) };
 export const weathered = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 weathered.onBeforeCompile = (shader) => {
   linkSky(shader);
-  shader.uniforms.uSand = KIT_SAND;
-  shader.vertexShader = `varying vec4 vPlace;\nvarying float vUpward;\n${shader.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
+  shader.uniforms.uSettled = { value: SETTLED.texture };
+  shader.vertexShader = `varying vec4 vPlace;\nvarying float vUpward;\nvarying vec3 vSand;\n${SETTLED_GLSL}\n${shader.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
     vec3 upward = objectNormal;
     vPlace = vec4(position, 0.0);
+    vec4 foot = vec4(0.0, 0.0, 0.0, 1.0);
     #ifdef USE_INSTANCING
       upward = mat3(instanceMatrix) * upward;
+      foot = instanceMatrix * foot;
       vPlace.xyz *= length(instanceMatrix[1].xyz);
       vPlace.w = fract(dot(instanceMatrix[3].xz, vec2(0.137, 0.271))) * 40.0;
     #endif
+    vSand = settledAt((modelMatrix * foot).xz);
     vUpward = normalize(mat3(modelMatrix) * upward).y;`);
-  shader.fragmentShader = `varying vec4 vPlace;\nvarying float vUpward;\nuniform vec3 uSand;
+  shader.fragmentShader = `varying vec4 vPlace;\nvarying float vUpward;\nvarying vec3 vSand;
     float grain(vec3 v) {
       vec3 p = fract(v * vec3(0.1031, 0.11369, 0.13787));
       p += dot(p, p.yzx + 33.33);
@@ -59,7 +60,7 @@ weathered.onBeforeCompile = (shader) => {
         vec3 rust = mix(vec3(0.075, 0.028, 0.014), vec3(0.26, 0.095, 0.032), fine);
         diffuseColor.rgb = mix(diffuseColor.rgb * (0.78 + 0.44 * mix(streak, fine, 0.4)), rust, rusted * 0.88);
         float dust = 0.62 * smoothstep(0.25, 0.95, vUpward) * (0.45 + 0.8 * broad) + 0.5 * smoothstep(1.0, 0.0, abs(vPlace.y)) * (0.5 + 0.7 * fine) * (wear < 0.2 ? 0.35 : 1.0);
-        diffuseColor.rgb = mix(diffuseColor.rgb, uSand, min(0.72, dust));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vSand, min(0.72, dust));
         diffuseColor.a = 1.0;
       }`);
 };

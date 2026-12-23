@@ -173,4 +173,3 @@ const ARIZONA: Biome = {
 
 /** Same order as CLIMATES in atlas.ts. */
 export const BIOMES: readonly Biome[] = [SAHARA, MOJAVE, OUTBACK, ATACAMA, NAMIB, ARIZONA];
-export const biomeOf = (seed: number): Biome => BIOMES[((seed % BIOMES.length) + BIOMES.length) % BIOMES.length];

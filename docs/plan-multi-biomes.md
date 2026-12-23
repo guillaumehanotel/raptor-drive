@@ -1,6 +1,6 @@
 # Un seul monde, six déserts
 
-Plan de développement · 23 décembre 2026 · À implémenter
+Plan de développement · 23 décembre 2026 · Réalisé le même jour, voir [les résultats](#résultats)
 
 **Objectif —** Partir dans les dunes du Sahara, apercevoir les premiers plateaux de l’Arizona,
 les rejoindre en voiture puis retrouver les mêmes dunes en faisant demi-tour. Le tout
@@ -205,16 +205,51 @@ Si maintenir les deux versions coûte trop cher, annoncer la rupture avant publi
 
 ## Ordre de réalisation
 
-- [ ] Capturer les mesures de départ, choisir le traitement des anciens liens et préparer la version du générateur.
-- [ ] Produire la carte de contrôle sur plusieurs graines, valider la présence des six biomes et régler leur taille.
-- [ ] Brancher la géographie, le départ et les calculs en arrière-plan. Vérifier les bordures.
-- [ ] Adapter le réseau routier, les sites et les monuments.
-- [ ] Faire coexister plusieurs palettes, puis adapter la végétation et la visibilité.
-- [ ] Raccorder les noms, la faune, les événements et les outils de contrôle.
-- [ ] Faire la recette en conduite et documenter le nouveau fonctionnement dans le README.
+- [x] Capturer les mesures de départ, choisir le traitement des anciens liens et préparer la version du générateur.
+- [x] Produire la carte de contrôle sur plusieurs graines, valider la présence des six biomes et régler leur taille.
+- [x] Brancher la géographie, le départ et les calculs en arrière-plan. Vérifier les bordures.
+- [x] Adapter le réseau routier, les sites et les monuments.
+- [x] Faire coexister plusieurs palettes, puis adapter la végétation et la visibilité.
+- [x] Raccorder les noms, la faune, les événements et les outils de contrôle.
+- [x] Faire la recette en conduite et documenter le nouveau fonctionnement dans le README.
 
 **Essai final** — Partager un lien avec une graine et une version. Sur deux sessions, partir dans
 des directions différentes, rejoindre la même frontière et comparer le paysage au même endroit.
 Finir une mission commencée dans un autre biome, revenir au départ et recharger le lien. Vérifier
 que le terrain se retrouve à l’identique, que le nom ne clignote pas et que la mémoire se stabilise
 sur un long trajet. Les deux sessions peuvent être réalisées successivement.
+
+## Résultats
+
+![Un monde de 50 km de côté, avec ses routes](multi-biomes-carte.png)
+
+**Choix faits**
+
+- Déserts espacés de 18 km. La zone de mélange est réglée sur 900 m d'écart au lieu de 1 500 : avec la valeur
+  d'essai, la brume cachait un des deux côtés et on ne voyait jamais deux déserts ensemble.
+- La grille est tournée par la graine et une rangée sur deux est décalée, sinon la carte ressemblait à un damier.
+- Les proportions sont portées par les points du sol, pas par une texture par tuile : deux tuiles voisines ont les mêmes
+  valeurs sur leur bord, à tous les niveaux de détail.
+- Anciens liens (`?seed=42`) : inchangés, vérifiés par empreintes sur 12 graines (`tools/test-links.mjs`).
+  Les nouveaux mondes portent `&gen=2`.
+
+**Mesures**
+
+| Mesure | Résultat |
+| --- | --- |
+| Premier changement de désert, sur 48 mondes | 7,4 km en médiane, 85 % dans les deux premières destinations |
+| Entre deux changements | 10,3 km en médiane |
+| Calcul de la carte des déserts | environ 0,1 % du temps de génération |
+| Génération d'une tuile, ancien lien | 57,8 ms contre 57,3 avant |
+| Image au cœur d'un désert (RTX 4070 Ti Super) | 4,2 ms, comme avant |
+| Image dans une zone de mélange | +3,5 % |
+| Pire image à la première frontière | 18 ms |
+| Relief d'un désert et couleur d'un autre | 7,6 % du monde, près des frontières |
+
+**Limites**
+
+- Une tuile d'un nouveau monde a pris 73 ms à calculer contre 58 pour un ancien, sur les mêmes emplacements. Ce ne sont
+  pas les mêmes paysages, et le profil n'attribue presque rien au mélange : l'écart viendrait du relief traversé,
+  sans que ce soit démontré. L'objectif de +5 % n'est donc pas prouvé pour les nouveaux mondes.
+- Les longs trajets accélérés (`tools/check-drive.mjs`) n'ont pas été rejoués jusqu'au bout sur cette version. La mémoire
+  a seulement été suivie sur quatre traversées de la même frontière, où elle est stable.

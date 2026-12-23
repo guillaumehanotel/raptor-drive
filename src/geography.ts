@@ -1,4 +1,5 @@
-import { type Biome, FIELDS, type Recipe, type RegionKind } from './biomes';
+import type { BiomeMap } from './biome-map';
+import { BIOMES, FIELDS, type Recipe, type RegionKind } from './biomes';
 import { perlin, random, smoothstep } from './noise';
 
 const CELL = 3000; // m, about one region per cell
@@ -10,6 +11,7 @@ const CLUSTER = 7200; // m, neighbouring regions within this distance tend to be
 
 export interface Region {
   kind: RegionKind;
+  biome: number; // the desert its middle belongs to
   x: number;
   z: number;
   recipe: Float64Array; // of the kind, in the order of FIELDS
@@ -17,7 +19,7 @@ export interface Region {
 }
 
 /**
- * The regions of a desert, decided before any relief: mountain chains, dune seas, plains.
+ * The regions of the deserts, decided before any relief: mountain chains, dune seas, plains.
  * A pure function of the seed. The caches only save time, any place can be asked first.
  */
 export class Geography {
@@ -28,7 +30,7 @@ export class Geography {
   private lastZ = NaN;
   private last!: Float64Array;
 
-  constructor(private readonly seed: number, private readonly biome: Biome) {}
+  constructor(private readonly seed: number, private readonly biomes: BiomeMap) {}
 
   /** The blended recipe of a place. The same object every time: read it at once. */
   at(x: number, z: number): Recipe {
@@ -75,8 +77,10 @@ export class Geography {
     // One slow field orders the regions: chains and dune seas span several cells, and what lies next to them makes sense.
     const slow = perlin(x / CLUSTER, z / CLUSTER, this.seed + 7) / 0.36 + (random(i, j, this.seed + 8) - 0.5) * 1.5;
     let roll = 1 / (1 + Math.exp(-1.6 * slow)); // spread evenly over 0..1
-    const kind = this.biome.regions.find((r) => (roll -= r.share) < 0) ?? this.biome.regions[this.biome.regions.length - 1];
-    const region = { kind, x, z, recipe: Float64Array.from(FIELDS, (field) => kind.recipe[field]), id: Math.floor(random(i, j, this.seed + 9) * 1e9) };
+    // A region is made of what its own desert has, whole: only its borders blend into the next ones.
+    const biome = this.biomes.dominant(x, z), { regions } = BIOMES[biome];
+    const kind = regions.find((r) => (roll -= r.share) < 0) ?? regions[regions.length - 1];
+    const region = { kind, biome, x, z, recipe: Float64Array.from(FIELDS, (field) => kind.recipe[field]), id: Math.floor(random(i, j, this.seed + 9) * 1e9) };
     this.regions.set(key, region);
     return region;
   }

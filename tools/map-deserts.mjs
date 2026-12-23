@@ -3,6 +3,7 @@
 //   node tools/map-deserts.mjs [--out docs/deserts-comparaison.png] [--span 12] [--worlds 4] [--first 0] [--only 0,3] [--no-map] [--no-times]
 //
 // span: km across each map. worlds: seeds per desert behind the figures. first: seed of the first map.
+// In worlds of a single desert (gen 1), where nothing else mixes in. For the map of a real world: tools/map-biomes.mjs.
 // One process per desert. Generation times are taken afterwards, with nothing else running.
 import { fork } from 'node:child_process';
 import sharp from 'sharp';
@@ -35,7 +36,7 @@ if (flag('desert')) await load(async (module) => {
   const heights = [];
   let items = 0, most = 0, tiles = 0;
   for (let k = 0; k < worlds; k++) {
-    const world = new World(climate + 6 * k);
+    const world = new World(climate + 6 * k, 1);
     const terrain = { generator: world, height: (x, z) => world.place(x, z).height };
     for (let j = 0; j < 45; j++) for (let i = 0; i < 45; i++) {
       const x = (i - 22) * 410 + 7, z = (j - 22) * 410 + 11;
@@ -67,9 +68,8 @@ if (flag('desert')) await load(async (module) => {
 
   let pixels;
   if (!args.includes('--no-map')) {
-    const ground = await module('/src/ground.ts');
-    ground.setPalette?.(climate);
-    const world = new World(first - (first % 6) + climate), step = span / PIXELS, places = [];
+    const ground = await module('/src/ground.ts'), only = Array.from({ length: DESERTS }, (_, n) => +(n === climate));
+    const world = new World(first - (first % 6) + climate, 1), step = span / PIXELS, places = [];
     pixels = Buffer.alloc(PIXELS * PIXELS * 3);
     for (let j = 0; j <= PIXELS; j++) for (let i = 0; i <= PIXELS; i++) places.push(world.place((i - PIXELS / 2) * step, (j - PIXELS / 2) * step));
     for (let j = 0; j < PIXELS; j++) for (let i = 0; i < PIXELS; i++) {
@@ -77,7 +77,7 @@ if (flag('desert')) await load(async (module) => {
       const [dx, dz] = [(places[k + 1].height - p.height) / step, (places[k + PIXELS + 1].height - p.height) / step];
       const light = Math.max(0.25, (1 + 1.5 * dx + 1.5 * dz) / Math.hypot(1, dx, dz));
       const steep = Math.hypot(dx, dz) > 0.9 ? 1 : 0;
-      let color = ground.groundColor(Math.max(p.rock, steep), p.salt, p.gravel, p.heat);
+      let color = ground.groundColor(Math.max(p.rock, steep), p.salt, p.gravel, p.heat, only);
       if (p.mud < 0) color = color.map((c, n) => c + ([0.074, 0.065, 0.062][n] - c) * -p.mud);
       if (p.road > 0.2) color = p.width > 0 ? [0.03, 0.03, 0.035] : [0.2, 0.1, 0.05];
       for (let n = 0; n < 3; n++) pixels[(j * PIXELS + i) * 3 + n] = Math.round(255 * Math.min(1, color[n] * light) ** (1 / 2.2));
@@ -95,11 +95,11 @@ else {
 
   if (!args.includes('--no-times')) await load(async (module) => {
     const { World } = await module('/src/worldgen.ts');
-    const warm = new World(100);
+    const warm = new World(100, 1);
     for (let n = 0; n < 6; n++) warm.generate(n, 40);
     for (const [n, climate] of wanted.entries()) {
       const times = [];
-      const world = new World(climate);
+      const world = new World(climate, 1);
       for (let n = 0; n < 16; n++) {
         const start = performance.now();
         world.generate(...tileAt(n));

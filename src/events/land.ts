@@ -11,7 +11,7 @@ export class Land {
 
   get atlas() { return this.generator.atlas; }
   get seed(): number { return this.generator.seed; }
-  get climate(): Climate { return CLIMATES[this.atlas.climate]; }
+  climate(x: number, z: number): Climate { return CLIMATES[this.generator.climateAt(x, z)]; }
   roll(a: number, b: number, n: number): number { return random(a * 31 + n, b, this.seed * 1000 + 40000 + n); }
   height(x: number, z: number): number { return this.generator.place(x, z).height; }
   form(x: number, z: number): Landform { return this.generator.region(x, z).kind.form; }
@@ -81,7 +81,7 @@ export class Land {
   context(x: number, z: number, now: { hour: number; clock: number; wind: number; sand: number; rain: number; speed: number; zombies: boolean; truck: Context['truck'] }, onRoad = true): Context {
     const road = onRoad ? this.lane(x, z, 40) : null, [near] = this.sites(x, z, 420);
     return {
-      climate: this.climate, form: this.form(x, z), steep: road ? 0 : this.steep(x, z), night: nightAt(now.hour),
+      climate: this.climate(x, z), form: this.form(x, z), steep: road ? 0 : this.steep(x, z), night: nightAt(now.hour),
       road: road && { kind: road.kind, index: road.index, at: road.at, dirt: road.lane.dirt, width: road.lane.width },
       near: near ? { ...near, away: Math.hypot(near.x - x, near.z - z) } : null, ...now,
     };

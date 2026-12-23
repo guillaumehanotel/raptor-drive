@@ -2,9 +2,11 @@ import { kitExtras } from './kit';
 import { type BuiltSite, buildSite, type Frail } from './sites';
 import { bench } from './benchmark';
 import * as THREE from 'three';
+import { COUNT, type Generation, LATEST, pure, sharesOf, type Weights } from './biome-map';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { CELL, CELLS, CHUNK, type ChunkData, SIDE, World } from './worldgen';
-import { type GroundMaterials, GroundMesh, setPalette, SUN_HOUR } from './ground';
+import { type BiomeAttributes, type GroundMaterials, GroundMesh, SUN_HOUR } from './ground';
+import { SETTLED } from './settled-sand';
 import { sunlit } from './sun';
 import GeneratorWorker from './worldgen.worker?worker';
 
@@ -21,6 +23,19 @@ const SOLID_DISTANCE = 100; // m, ground with collisions around the truck
 const URGENT_DISTANCE = 24; // m, never wait for a worker this close
 const INSTALLS_PER_FRAME = 1;
 const EMPTY_ROUTE = new Float32Array(SIDE * SIDE * 4);
+/** Tiles inside a single desert, nearly all of them, share the same two buffers on the graphics card. */
+const WHOLE = Array.from({ length: COUNT }, (_, n) => {
+  const shares = new Uint8Array(SIDE * SIDE * 8);
+  for (let k = n; k < shares.length; k += 8) shares[k] = 255;
+  return biomeAttributes(shares);
+});
+function biomeAttributes(shares: Uint8Array): BiomeAttributes {
+  const buffer = new THREE.InterleavedBuffer(shares, 8);
+  return [new THREE.InterleavedBufferAttribute(buffer, 4, 0, true), new THREE.InterleavedBufferAttribute(buffer, 4, 4, true)];
+}
+function setBiomes(geometry: THREE.BufferGeometry, [a, b]: BiomeAttributes): void {
+  geometry.setAttribute('biomeA', a).setAttribute('biomeB', b);
+}
 
 interface Chunk {
   data: ChunkData;
@@ -42,6 +57,8 @@ export interface Surface {
   mud: number;
   /** 0 = soft sand, 1 = hard ground. */
   firm: number;
+  /** Shares of the deserts. */
+  biomes: Weights;
 }
 
 /**
@@ -85,14 +102,14 @@ export class Terrain {
     private readonly world: RAPIER.World,
     private readonly materials: GroundMaterials,
     seed: number,
+    gen: Generation = LATEST,
   ) {
-    this.generator = new World(seed);
-    setPalette(this.generator.atlas.climate);
+    this.generator = new World(seed, gen);
     const count = THREE.MathUtils.clamp((navigator.hardwareConcurrency || 4) - 2, 1, 6);
     for (let i = 0; i < count; i++) {
       const worker = new GeneratorWorker();
-      worker.onmessage = ({ data }: MessageEvent<{ seed: number; chunk: ChunkData }>) => {
-        if (data.seed === this.generator.seed) this.arrived.push(data.chunk); // else asked for the desert left behind
+      worker.onmessage = ({ data }: MessageEvent<{ seed: number; gen: Generation; chunk: ChunkData }>) => {
+        if (this.generator.is(data.seed, data.gen)) this.arrived.push(data.chunk); // else asked for the desert left behind
         this.idle.push(worker);
       };
       worker.onerror = (e) => console.error('Terrain worker failed', e.message);
@@ -137,6 +154,7 @@ export class Terrain {
   }
 
   follow(x: number, z: number): void {
+    SETTLED.follow(this.generator, x, z);
     for (let n = 0; n < (this.complete ? 8 : INSTALLS_PER_FRAME) && this.arrived.length; n++) this.install(this.arrived.shift()!);
 
     const time = performance.now() / 1000;
@@ -177,7 +195,7 @@ export class Terrain {
       const key = `${cx},${cz}`;
       if (this.pending.has(key)) continue;
       this.pending.add(key);
-      this.idle.pop()!.postMessage({ seed: this.generator.seed, cx, cz });
+      this.idle.pop()!.postMessage({ seed: this.generator.seed, gen: this.generator.gen, cx, cz });
     }
   }
 
@@ -190,13 +208,12 @@ export class Terrain {
   }
 
   /** Another desert: forgets everything about this one. */
-  change(seed: number): void {
+  change(seed: number, gen: Generation = LATEST): void {
     for (const [key, chunk] of this.chunks) this.remove(key, chunk);
     this.pending.clear();
     this.arrived.length = 0;
     this.loadedDistance = 0;
-    this.generator = new World(seed);
-    setPalette(this.generator.atlas.climate);
+    this.generator = new World(seed, gen);
   }
 
   *loadedChunks(): Iterable<ChunkData> {
@@ -272,7 +289,7 @@ export class Terrain {
     const dirt = width < 0 ? route![k * 4] : 0;
     const mud = Math.max(0, route?.[k * 4 + 3] ?? 0);
     const firm = Math.max(rock, salt, gravel * 0.7, asphalt) * (1 - mud);
-    return { rock, salt, gravel, heat, asphalt, dirt, mud, firm };
+    return { rock, salt, gravel, heat, asphalt, dirt, mud, firm, biomes: chunk ? sharesOf(chunk.data, k) : pure(0) };
   }
 
   /** 1 in the sun, 0 in the shadow of a dune or a cliff. */
@@ -301,11 +318,18 @@ export class Terrain {
     (surface.array as Float32Array).set(data.surface);
     route.array = data.routes.length ? data.routes : EMPTY_ROUTE;
     route.needsUpdate = position.needsUpdate = normal.needsUpdate = light.needsUpdate = surface.needsUpdate = true;
+    if (data.biomes.length) {
+      mesh.border ??= biomeAttributes(new Uint8Array(SIDE * SIDE * 8));
+      const { data: buffer } = mesh.border[0];
+      buffer.set(data.biomes);
+      buffer.needsUpdate = true;
+    }
+    setBiomes(mesh.geometry, data.biomes.length ? mesh.border! : WHOLE[data.climate]);
     mesh.place(data.cx * CHUNK, 0, data.cz * CHUNK);
     this.scene.add(mesh);
 
     mesh.geometry.setIndex(this.indices[0]);
-    const sites = data.sites.map(buildSite);
+    const sites = data.sites.map((site) => buildSite(site, this.generator.biomesAt(site.x, site.z)));
     this.installed.chunks++;
     this.installed.sites += sites.length;
     for (const site of sites) this.scene.add(site.root);
@@ -323,6 +347,9 @@ export class Terrain {
       for (let i = 0; i < count; i++) rock.set([1, 0, 0, heat], i * 4);
       geometry.setAttribute('route', new THREE.BufferAttribute(new Float32Array(count * 4), 4));
       geometry.setAttribute('surface', new THREE.BufferAttribute(rock, 4));
+      const shares = this.generator.biomesAt(x, z), biomes = new Uint8Array(count * 8);
+      for (let i = 0; i < biomes.length; i++) biomes[i] = 255 * (shares[i % 8] ?? 0);
+      setBiomes(geometry, biomeAttributes(biomes));
       const always = new Float32Array(count * 2);
       for (let i = 0; i < count; i++) always[i * 2 + 1] = 24;
       geometry.setAttribute('light', new THREE.BufferAttribute(always, 2));
@@ -347,6 +374,7 @@ export class Terrain {
     geometry.setAttribute('light', new THREE.BufferAttribute(new Float32Array(SIDE * SIDE * 2), 2));
     geometry.setAttribute('surface', new THREE.BufferAttribute(new Float32Array(SIDE * SIDE * 4), 4));
     geometry.setAttribute('route', new THREE.BufferAttribute(EMPTY_ROUTE, 4));
+    setBiomes(geometry, WHOLE[0]);
     const mesh = new GroundMesh(geometry, this.materials.near);
     mesh.receiveShadow = true;
     return mesh;
@@ -357,7 +385,10 @@ export class Terrain {
     this.scene.remove(chunk.mesh);
     if (this.spare.length < MAX_SPARE) this.spare.push(chunk.mesh);
     else {
-      chunk.mesh.geometry.setIndex(null); // shared by all chunks, must survive
+      // Shared by all chunks, must survive.
+      chunk.mesh.geometry.setIndex(null);
+      if (chunk.mesh.border) setBiomes(chunk.mesh.geometry, chunk.mesh.border);
+      else chunk.mesh.geometry.deleteAttribute('biomeA').deleteAttribute('biomeB');
       chunk.mesh.geometry.dispose();
     }
     if (chunk.landmark) {

@@ -1,3 +1,4 @@
+import { blend, sharesOf } from './biome-map';
 import { lerp, perlin, random, smoothstep } from './noise';
 import type { Terrain } from './terrain';
 import { CELL, CHUNK, type ChunkData, SIDE } from './worldgen';
@@ -81,7 +82,7 @@ export function scatter(data: ChunkData, terrain: Terrain): Item[] {
     const hollow = Math.max(smoothstep(0.5, 2.2, rims ? rim / rims - data.heights[k] : 0), smoothstep(0.02, 0.12, salt) * smoothstep(0.5, 0.25, salt));
     // Small groups with wide empty stretches in between, rather than an even sprinkle.
     const clump = 0.1 + 2 * smoothstep(0.05, 0.45, perlin(x / 85, z / 85, seed));
-    const bare = (1 - 0.97 * smoothstep(0.1, 0.4, salt)) * terrain.generator.biome.plants;
+    const bare = (1 - 0.97 * smoothstep(0.1, 0.4, salt)) * blend(sharesOf(data, k), (biome) => biome.plants);
     // River beds are the roads of this desert: no boulder in the middle.
     const boulder = (2.4 * cliff * (1 - rock * 0.7) + (0.05 * gravel + 0.004) * life) * (1 - 0.92 * smoothstep(0.2, 0.6, bed)) * bare;
     const tree = (0.05 * gravel * life + 0.16 * bed + 0.005 * life) * clump * (1 - rock) * bare;

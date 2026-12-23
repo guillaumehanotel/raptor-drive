@@ -60,7 +60,7 @@ export const FAUNA: EventKind[] = [
   }, () => ({ species: 'horse', count: 1, mood: 'flee' }), { // made below: the species depend on the desert
     duration: 70, range: 1500, cost: { animals: 24 },
     act: (h, field) => {
-      const roll = rolls(h), [species, count] = gameOf(CLIMATES[field.atlas.climate], roll(1)), animals = pack(h, field, { species, count: Math.round(count * 1.4), mood: 'flee', apart: NATURE[species].height * 2.2 });
+      const roll = rolls(h), [species, count] = gameOf(field.land.climate(h.x, h.z), roll(1)), animals = pack(h, field, { species, count: Math.round(count * 1.4), mood: 'flee', apart: NATURE[species].height * 2.2 });
       let told = false;
       return { update: (age, dt) => {
         if (!told && age > 12) { told = true; field.spawn(roll(3) < 0.4 ? 'earthquake' : roll(3) < 0.75 ? 'sand-front' : 'rockfall', { x: h.x - Math.sin(h.yaw) * 500, z: h.z - Math.cos(h.yaw) * 500 }, 10 + 20 * roll(4)); }

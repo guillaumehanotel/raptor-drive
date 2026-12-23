@@ -111,7 +111,6 @@ function distanceSquared(p: Point, segment: Segment): number {
 
 /** A sparse spatial index over the road network. No mutable generation order or neighbouring chunks required. */
 export class Atlas {
-  readonly climate: number;
   private readonly districts = new Map<string, District>();
   private readonly nodes = new Map<string, Point>();
   private readonly whole = new Map<string, District>();
@@ -123,16 +122,15 @@ export class Atlas {
   private last!: District;
   constructor(readonly seed: number, private readonly ground: (x: number, z: number) => number,
     private readonly feature: (i: number, j: number) => Feature | null, private readonly formAt: (x: number, z: number) => Landform,
-    private readonly shares: Shares) {
-    this.climate = ((seed % CLIMATES.length) + CLIMATES.length) % CLIMATES.length;
-  }
+    private readonly sharesAt: (x: number, z: number) => Shares) {}
 
   /** What stands in a district, and why. */
   programme(i: number, j: number): Programme {
     const key = i + ',' + j;
     let known = this.programmes.get(key);
     if (!known) {
-      known = programmeOf(i, j, this.seed * 1000 + 2300, this.shares, (a, b) => this.formAt(a * SPACING, (b + 0.33) * SPACING));
+      known = programmeOf(i, j, this.seed * 1000 + 2300, (a, b) => this.sharesAt((a + 0.5) * SPACING, b * SPACING),
+        (a, b) => this.formAt(a * SPACING, (b + 0.33) * SPACING));
       if (this.programmes.size >= 400) this.programmes.clear();
       this.programmes.set(key, known);
     }

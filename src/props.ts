@@ -5,6 +5,7 @@ import { loadModel } from './loading';
 import { render } from './benchmark';
 import { InstanceFilter } from './instance-filter';
 import { Debris, FALLEN, type Loose } from './debris';
+import { sharesOf } from './biome-map';
 import { dimSun, groundColor, SUN_HOUR, SUNLIT_GLSL } from './ground';
 import { abandoned, type Item, type Junk, type Kind, scatter } from './scatter';
 import { linkSky } from './sky';
@@ -235,7 +236,7 @@ export class Props {
     batch.light.setXY(n, ...item.light);
     const k = nearestVertex(item, data);
     const [rock, salt, gravel, heat] = data.surface.subarray(k, k + 4);
-    const [r, g, b] = groundColor(rock, salt, gravel, heat);
+    const [r, g, b] = groundColor(rock, salt, gravel, heat, sharesOf(data, k / 4));
     batch.ground.setXYZ(n, r, g, b);
   }
 

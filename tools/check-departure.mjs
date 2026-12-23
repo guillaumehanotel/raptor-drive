@@ -1,6 +1,6 @@
 // Frame times between "Jouer" and the first seconds of driving, on the real GPU. Start Vite first.
 //
-//   node tools/check-departure.mjs [url] [--runs 5] [--case ready|early] [--gpu NVIDIA]
+//   node tools/check-departure.mjs [url] [--runs 5] [--case ready|early]
 //
 // ready: every vehicle is prepared before the click. early: click two seconds after the menu appears.
 // Works on any version of the game: it only relies on window.__game and requestAnimationFrame.
@@ -9,11 +9,11 @@ import { launchOnCard } from './gpu.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name, fallback) => { const i = args.indexOf('--' + name); return i < 0 ? fallback : args.splice(i, 2)[1]; };
-const runs = Number(flag('runs', 5)), only = flag('case', ''), gpu = flag('gpu', 'NVIDIA'), car = flag('car', 'ranger');
+const runs = Number(flag('runs', 5)), only = flag('case', ''), car = flag('car', 'ranger');
 const base = args[0] ?? 'http://localhost:5173/';
 const round = n => Math.round(n * 10) / 10;
 
-const browser = await launchOnCard(gpu);
+const browser = await launchOnCard();
 try {
   for (const scenario of only ? [only] : ['ready', 'early']) {
     const rows = [];
