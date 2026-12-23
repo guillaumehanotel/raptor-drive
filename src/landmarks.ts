@@ -21,6 +21,7 @@ export interface LandmarkMesh {
 }
 
 export const LANDMARK_RADIUS = 20; // m, for size 1
+export const LANDMARK_SHADOW = 130; // m, how far it can fall
 
 // Each landmark draws its own proportions from its seed: no two look alike.
 interface Column {
@@ -180,11 +181,9 @@ export interface Volume {
 const LUMP = 4; // cells
 /** The distance is taken never to change faster than this, per metre walked. At 1.5, one rock out of twelve lost a crumb. */
 const STEEPEST = 2;
-const volumes = new WeakMap<Landmark, Volume>();
 
+/** Half a megabyte: to be kept only as long as it serves. */
 export function volumeOf(l: Landmark): Volume {
-  const known = volumes.get(l);
-  if (known) return known;
   const distance = distanceTo(l), step = 0.8 * l.size;
   const half = Math.ceil((LANDMARK_RADIUS * l.size) / step);
   const low = Math.ceil((6 * l.size) / step); // buried part
@@ -201,9 +200,7 @@ export function volumeOf(l: Landmark): Volume {
       exact[n] = Number(border || !far);
     }
   }
-  const volume = { field, exact, nx, ny, nz, half, low, step };
-  volumes.set(l, volume);
-  return volume;
+  return { field, exact, nx, ny, nz, half, low, step };
 }
 
 /** The edges of a cell, as steps from its first corner to both ends. */
@@ -214,8 +211,8 @@ const EDGES = Array.from({ length: 12 }, (_, e) => {
 });
 
 /** Naive surface nets: one vertex per cell crossed by the surface, joined across each crossing edge. */
-export function meshLandmark(l: Landmark): LandmarkMesh {
-  const { field, exact, nx, ny, nz, half, low, step } = volumeOf(l), distance = distanceTo(l), layer = nx * ny;
+export function meshLandmark(l: Landmark, volume = volumeOf(l)): LandmarkMesh {
+  const { field, exact, nx, ny, nz, half, low, step } = volume, distance = distanceTo(l), layer = nx * ny;
   const place = (i: number, j: number, k: number) => [(i - half) * step, (j - low) * step, (k - half) * step];
   /** What the surface goes past must be known for good. */
   const read = (i: number, j: number, k: number): number => {

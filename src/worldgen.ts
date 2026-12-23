@@ -6,7 +6,7 @@ import { Geography, type Region } from './geography';
 import { GridAtlas } from './grid-atlas';
 import { Network, type Triangle, triangleOf } from './network';
 import { NetworkAtlas } from './network-atlas';
-import { distanceTo, type Landmark, landmarkInCell, type LandmarkMesh, LANDMARK_RADIUS, landmarkSand, meshLandmark } from './landmarks';
+import { distanceTo, type Landmark, landmarkInCell, type LandmarkMesh, LANDMARK_RADIUS, LANDMARK_SHADOW, landmarkSand, meshLandmark } from './landmarks';
 import { hoursFromNoon, sunDirection } from './sun';
 import { fbm, lerp, perlin, random, smoothstep, spline, worleyBorder } from './noise';
 
@@ -35,7 +35,6 @@ const EROSION_STEPS = 12;
 const PAD = EROSION_STEPS * 2; // what happens further away cannot reach the chunk: borders match exactly
 const REPOSE = 0.64 * CELL; // sand slides above about 33°
 const LANDMARK_CELL = 520; // m
-const LANDMARK_SHADOW = 130; // m, how far it can fall
 /** Elevations (degrees) where the shadow of a landmark is looked for, the last one is the horizon. */
 const SUN_STOPS = [80, 64, 50, 38, 28, 20, 13, 7, 2];
 /** The deserts blend over more than a kilometre: a few points per tile are enough, straight lines in between. */
@@ -434,7 +433,8 @@ export class World {
     return { biomes, climate };
   }
 
-  private landmarksNear(cx: number, cz: number): Landmark[] {
+  /** Those whose sand or shadow may reach a tile. */
+  landmarksNear(cx: number, cz: number): Landmark[] {
     const found: Landmark[] = [];
     const reach = LANDMARK_SHADOW; // m
     const cells = (c: number) => [Math.floor((c * CHUNK - reach) / LANDMARK_CELL), Math.floor(((c + 1) * CHUNK + reach) / LANDMARK_CELL)];
