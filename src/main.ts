@@ -277,8 +277,8 @@ async function main(): Promise<void> {
     else if (peugeot) follow.eye.set(0.36, 1.17, 0.06);
     else follow.eye.copy(fordEye);
     document.getElementById('truck-name')!.textContent = car === 'ranger' ? 'Ranger Raptor' : car === 'landcruiser' ? NAMES[car].short : NAMES[car].full;
-    const authors = { landcruiser: 'Little Pancake', peugeot: 'sohyalebret', tuktuk: 'iraida', verona: 'oksana_grym', vw: 'jesseroberts', teemto: 'Rafael Fernández Calvo', multipla: 'Betier Models', batmobile: 'sam146', impala: 'Negrin', sandshark: 'Little Pancake', hopper: 'joshuawatt811', citroen: 'MaximePages', sv650: 'johnnokomis', gti: 'Little Pancake', forklift: 'Little Pancake', boomlift: 'Little Pancake' };
-    credit.textContent = car === 'ranger' ? fordCredit : car === 'delorean' ? 'DeLorean · auteur du modèle inconnu' : NAMES[car].full + ' · modèle adapté de ' + authors[car] + (authors[car] === 'Little Pancake' ? ' (CC0)' : car === 'hopper' ? ' (Sketchfab)' : ' (Sketchfab), CC BY 4.0');
+    const authors = { landcruiser: '', peugeot: 'sohyalebret', tuktuk: 'iraida', verona: 'oksana_grym', vw: 'jesseroberts', teemto: 'Rafael Fernández Calvo', multipla: 'Betier Models', batmobile: 'sam146', impala: 'Negrin', sandshark: 'Little Pancake', hopper: 'joshuawatt811', citroen: 'MaximePages', sv650: 'johnnokomis', gti: 'Little Pancake', forklift: 'Little Pancake', boomlift: 'Little Pancake' };
+    credit.textContent = car === 'ranger' ? fordCredit : car === 'delorean' ? 'DeLorean · auteur du modèle inconnu' : car === 'landcruiser' ? 'Toyota Land Cruiser Troop Carrier · modèle maison' : NAMES[car].full + ' · modèle adapté de ' + authors[car] + (authors[car] === 'Little Pancake' ? ' (CC0)' : car === 'hopper' ? ' (Sketchfab)' : ' (Sketchfab), CC BY 4.0');
   }
   showCar();
   const storm = new Sandstorm(scene, fog, daylight);

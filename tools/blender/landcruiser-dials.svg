@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 320" width="1024" height="320">
+  <style>text { font-family: 'DejaVu Sans', sans-serif; font-weight: bold; text-anchor: middle; fill: #dfe3e4 }</style>
+  <rect width="1024" height="320" fill="#0b0c0e"/>
+  <g id="speed" transform="translate(300 168)"><circle r="128" fill="#121417" stroke="#4a4e52" stroke-width="4"/><!--speed--></g>
+  <g id="revs" transform="translate(724 168)"><circle r="128" fill="#121417" stroke="#4a4e52" stroke-width="4"/><!--revs--></g>
+  <g transform="translate(92 110)"><circle r="58" fill="#121417" stroke="#4a4e52" stroke-width="3"/><path d="M-38 24 A45 45 0 0 1 38 24" fill="none" stroke="#dfe3e4" stroke-width="5"/><path d="M26 -37 A45 45 0 0 1 38 24" fill="none" stroke="#c8361f" stroke-width="6"/><path d="M0 14 L-20 -26" stroke="#e8641c" stroke-width="6"/><text y="44" font-size="20">C   H</text></g>
+  <g transform="translate(92 238)"><circle r="58" fill="#121417" stroke="#4a4e52" stroke-width="3"/><path d="M-38 24 A45 45 0 0 1 38 24" fill="none" stroke="#dfe3e4" stroke-width="5"/><path d="M0 14 L22 -24" stroke="#e8641c" stroke-width="6"/><text y="44" font-size="20">E   F</text></g>
+  <g transform="translate(932 110)"><circle r="58" fill="#121417" stroke="#4a4e52" stroke-width="3"/><path d="M-38 24 A45 45 0 0 1 38 24" fill="none" stroke="#dfe3e4" stroke-width="5"/><path d="M0 14 L4 -32" stroke="#e8641c" stroke-width="6"/><text y="44" font-size="20">VOLT</text></g>
+  <g transform="translate(932 238)"><circle r="58" fill="#121417" stroke="#4a4e52" stroke-width="3"/><path d="M-38 24 A45 45 0 0 1 38 24" fill="none" stroke="#dfe3e4" stroke-width="5"/><path d="M0 14 L-10 -30" stroke="#e8641c" stroke-width="6"/><text y="44" font-size="20">OIL</text></g>
+  <rect x="462" y="208" width="100" height="44" rx="5" fill="#2a3324"/><text x="512" y="238" font-size="24" fill="#b9cf9a" style="fill:#b9cf9a">078 412</text>
+  <g font-size="26"><circle cx="486" cy="96" r="8" fill="#2f7a35"/><circle cx="512" cy="96" r="8" fill="#275a9c"/><circle cx="538" cy="96" r="8" fill="#8a6a16"/><text x="512" y="150" font-size="22">4x4</text></g>
+</svg>

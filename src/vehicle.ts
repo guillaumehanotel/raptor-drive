@@ -26,7 +26,7 @@ const BOXES: Partial<Record<Car, { halfX: number; bottom: number; top: number; h
   sandshark: { halfX: 0.85, bottom: 0.36, top: 1.24 },
   hopper: { halfX: 0.97, bottom: 0.33, top: 1.7 },
   citroen: { halfX: 0.75, bottom: 0.24, top: 1.5 },
-  landcruiser: { halfX: 0.84, bottom: 0.48, top: 2.02 },
+  landcruiser: { halfX: 0.86, bottom: 0.48, top: 2.2, halfZ: 2.57 },
   gti: { halfX: 0.79, bottom: 0.2, top: 1.34 },
   forklift: { halfX: 0.56, bottom: 0.2, top: 1.95, halfZ: 1.18 },
   boomlift: { halfX: 0.95, bottom: 0.38, top: 1.75, halfZ: 1.45 },

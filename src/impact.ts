@@ -71,7 +71,8 @@ export class ImpactRig {
       box(0.62, 0.74, 1.34, -z + 0.15, 0.75);
     } else if (car === 'landcruiser') {
       box(x, 0.48, 1.25, -z, z);
-      box(0.72, 1.25, 2.05, -z + 0.2, 0.55);
+      box(0.76, 1.25, 2.2, -z + 0.05, 0.4);
+      box(0.84, 0.65, 1.55, -3.2, -z); // the spare wheels and the bag
     } else if (car === 'forklift') {
       box(x, 0.12, 1.0, -z, z);
       box(0.5, 1.0, 2.0, -0.6, z);

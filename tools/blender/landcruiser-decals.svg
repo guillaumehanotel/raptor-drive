@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d79a35"/><stop offset="1" stop-color="#b8761f"/></linearGradient>
+  </defs>
+  <style>text { font-family: 'DejaVu Sans', sans-serif; font-weight: bold; text-anchor: middle }</style>
+
+  <!-- Rally plate, 320 x 288 -->
+  <g transform="translate(8 8)">
+    <path d="M10 92 H52 C70 30 112 6 160 6 C208 6 250 30 268 92 H310 V278 H10 Z" fill="url(#gold)" stroke="#6d2416" stroke-width="7" stroke-linejoin="round"/>
+    <path d="M84 96 C98 60 112 84 122 54 C130 34 146 34 152 58 C160 34 176 34 184 58 C192 84 206 74 220 60 L232 52 M96 96 V74 M206 96 V74" fill="none" stroke="#6d2416" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    <text transform="translate(160 150) scale(0.669 1)" font-size="44" fill="#6d2416">TRANS DÉSERTS</text>
+    <rect x="10" y="164" width="300" height="60" fill="#6d2416"/>
+    <text transform="translate(160 212) scale(1.034 1)" font-size="50" fill="#e9b04c">RAID JPL</text>
+    <text transform="translate(160 262) scale(0.950 1)" font-size="30" fill="#6d2416">ÉQUIPAGE 078</text>
+  </g>
+
+  <!-- A traveller in a turban, scarf thrown over the shoulder, 280 x 440 -->
+  <g id="nomad" transform="translate(340 8)" fill="#f3f4f2">
+    <path d="M48 128 C70 60 130 20 210 26 C150 44 96 80 62 140 Z"/>
+    <path d="M70 150 C104 88 168 48 240 60 C182 76 126 108 90 158 Z"/>
+    <path d="M240 78 C256 100 260 128 250 158 C226 142 190 136 146 144 C174 112 206 90 240 78 Z"/>
+    <path d="M36 152 C40 166 48 176 60 180 C96 162 150 154 210 164 C168 148 104 142 36 152 Z"/>
+    <path d="M82 194 C98 184 118 186 132 198 C116 204 96 204 82 194 Z M166 198 C178 186 200 184 214 194 C200 204 182 204 166 198 Z"/>
+    <path d="M54 206 C104 234 188 234 242 206 C238 226 228 242 212 254 C170 264 120 264 84 252 C68 240 58 224 54 206 Z"/>
+    <path d="M68 262 C112 298 172 318 246 314 C238 332 224 344 206 348 C146 342 92 314 58 284 Z"/>
+    <path d="M48 300 C96 344 156 366 224 366 C212 382 196 392 178 394 C122 386 72 358 38 322 Z"/>
+    <path d="M32 340 C66 378 108 400 154 408 C140 420 122 426 104 424 C74 412 44 388 26 360 Z"/>
+    <path d="M250 208 C268 230 278 262 274 304 C264 290 254 284 244 280 C254 258 256 234 250 208 Z"/>
+  </g>
+  <g transform="translate(792 178) rotate(-16) scale(0.72) translate(-490 -232)"><use href="#nomad"/></g>
+
+  <!-- Plates: TR-000-PY, a number that is never given out in France -->
+  <g transform="translate(8 464)">
+    <rect x="1" y="1" width="622" height="130" rx="10" fill="#f4f5f3" stroke="#15171a" stroke-width="3"/>
+    <path d="M11 3 H56 V129 H11 Q3 129 3 121 V11 Q3 3 11 3 Z M568 3 H613 Q621 3 621 11 V121 Q621 129 613 129 H568 Z" fill="#123f9c"/>
+    <g fill="none" stroke="#f4c81f" stroke-width="5" stroke-dasharray="4.4 4.4"><circle cx="30" cy="40" r="14"/></g>
+    <text x="30" y="112" font-size="34" fill="#fff">F</text>
+    <text transform="translate(312 104) scale(0.791 1)" font-size="102" fill="#101114">TR-000-PY</text>
+  </g>
+  <g transform="translate(648 360)">
+    <rect x="1" y="1" width="318" height="224" rx="10" fill="#f4f5f3" stroke="#15171a" stroke-width="3"/>
+    <path d="M11 3 H50 V108 H3 V11 Q3 3 11 3 Z M270 3 H309 Q317 3 317 11 V108 H270 Z" fill="#123f9c"/>
+    <g fill="none" stroke="#f4c81f" stroke-width="5" stroke-dasharray="4.4 4.4"><circle cx="27" cy="36" r="13"/></g>
+    <text x="27" y="96" font-size="32" fill="#fff">F</text>
+    <text transform="translate(160 98) scale(1.033 1)" font-size="100" fill="#101114">TR</text>
+    <text transform="translate(160 206) scale(0.724 1)" font-size="100" fill="#101114">000 PY</text>
+  </g>
+
+  <!-- Badge of the doors, 420 x 56 -->
+  <g transform="translate(8 612)">
+    <path d="M4 10 H416 V46 H4 Z" fill="#17181a"/>
+    <text transform="translate(210 41) scale(1.363 1)" font-size="34" font-style="oblique" fill="#d3d6d8">LAND CRUISER</text>
+  </g>
+
+  <!-- Fuel note, 180 x 150 -->
+  <g transform="translate(440 612)">
+    <rect x="2" y="2" width="176" height="146" rx="8" fill="#f1f2f0" stroke="#3a3c3e" stroke-width="3"/>
+    <path d="M18 52 L46 30 V74 Z" fill="#26282a"/>
+    <text x="112" y="50" font-size="30" fill="#26282a">DIESEL</text>
+    <text x="106" y="86" font-size="22" fill="#26282a">2 × 90 L</text>
+    <path d="M20 106 H160 M20 122 H130" stroke="#4b4e50" stroke-width="5"/>
+  </g>
+
+  <!-- Round club badge, 130 x 130 -->
+  <g transform="translate(632 612)">
+    <circle cx="65" cy="65" r="60" fill="#22303a" stroke="#dfe2e2" stroke-width="7"/>
+    <path d="M22 84 L52 44 L70 68 L84 52 L108 84 Z" fill="#dfe2e2"/><circle cx="84" cy="36" r="9" fill="#d79a35"/>
+  </g>
+
+  <text transform="translate(896 648) scale(1.247 1)" font-size="40" fill="#e4e6e6">TROOPY</text>
+  <g transform="translate(776 664)"><rect x="1" y="1" width="238" height="42" rx="6" fill="#5e1b22"/><text transform="translate(120 33) scale(1.037 1)" font-size="30" fill="#d9dbda">JPL AUVENT</text></g>
+
+  <!-- Letters of the spare tyres, 1008 x 100 -->
+  <text transform="translate(512 868) scale(1.15 1)" font-size="112" fill="#e8e8e2">ALL-TERRAIN</text>
+</svg>
