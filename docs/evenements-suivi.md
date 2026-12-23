@@ -7,7 +7,7 @@ Mise en œuvre de `docs/idees-evenements-dynamiques.md`, commencée le 23/12/202
 
 ## Prochaine action
 
-Lots 5 et 6 : ciel et nuit, puis lots 7 à 15.
+Lot 7, partie accidents, puis lots 8 à 15.
 
 ## Lots
 
@@ -18,9 +18,9 @@ Lots 5 et 6 : ciel et nuit, puis lots 7 à 15.
 | 2 Socle | fait | voir git |
 | 3 Désert qui respire | fait | voir git |
 | 4 Faune | fait | voir git |
-| 5 Ciel | à faire | |
-| 6 Nuit et heures | à faire | |
-| 7 Accidents et décors | à faire | |
+| 5 Ciel | fait | voir git |
+| 6 Nuit et heures | fait | voir git |
+| 7 Accidents et décors | décors faits, accidents en cours | |
 | 8 Train | à faire | |
 | 9 Circulation | à faire | |
 | 10 Hordes et Uruk-hai | à faire | |
@@ -187,21 +187,21 @@ Banc 1920 × 1080, RTX 4070 Ti SUPER, moyenne ms / 95e centile / carte ms.
 
 | Élément | État | Où, preuve ou raison |
 |---|---|---|
-| Avion de ligne | à faire | |
-| Petit avion à hélice | à faire | |
-| Hélicoptère | à faire | |
-| Chasseurs militaires | à faire | |
-| Avion cargo | à faire | |
-| Ballon météo | à faire | |
-| Drone | à faire | |
-| Fusée éclairante | à faire | |
-| Avion en difficulté | à faire | |
-| Étoile filante | à faire | |
-| Pluie de météores | à faire | |
-| Satellite | à faire | |
-| Rentrée atmosphérique | à faire | |
-| Éclipse solaire | à faire | |
-| Passage de chasseurs à très basse altitude, son décalé | à faire | |
+| Avion de ligne | fait | `airliner`, traînées de condensation, feux la nuit |
+| Petit avion à hélice | fait | `bushplane`, suit le relief |
+| Hélicoptère | fait | `helicopter`, un ou deux rotors, sable soulevé, projecteur la nuit |
+| Chasseurs militaires | fait | `fighters` |
+| Avion cargo | fait | `cargo-drop`, quatre caisses sous parachute qui éclatent au choc |
+| Ballon météo | fait | `weather-balloon` |
+| Drone | fait | `drone`, observe le véhicule puis repart |
+| Fusée éclairante | fait | `signal-flare` |
+| Avion en difficulté | fait | `failing-plane` puis `air-crash` |
+| Étoile filante | fait | `shooting-star` |
+| Pluie de météores | fait | `meteor-shower` |
+| Satellite | fait | `satellite` |
+| Rentrée atmosphérique | fait | `reentry` |
+| Éclipse solaire | fait | `eclipse` et `uEclipse` dans `src/sky.ts`, couronne et étoiles |
+| Passage de chasseurs à très basse altitude, son décalé | fait | `fighters` : son placé où l'avion se trouvait (340 m/s), traînée de sable, secousse |
 
 ## §8 Les hordes et événements post-apocalyptiques
 
@@ -252,29 +252,29 @@ Banc 1920 × 1080, RTX 4070 Ti SUPER, moyenne ms / 95e centile / carte ms.
 
 | Élément | État | Où, preuve ou raison |
 |---|---|---|
-| Château d'eau | à faire | |
-| Éolienne | à faire | |
-| Pylône électrique | à faire | |
-| Réservoir de propane | à faire | |
-| Pompe à essence | à faire | |
-| Station de lavage | à faire | |
-| Panneau publicitaire | à faire | |
-| Clôture grillagée | à faire | |
-| Hangar | à faire | |
-| Serre abandonnée | à faire | |
-| Silo à grain | à faire | |
-| Grue de chantier | à faire | |
-| Convoyeur de carrière | à faire | |
-| Scie industrielle | à faire | |
-| Pompe à pétrole | à faire | |
-| Barrage routier | à faire | |
-| Portail de péage | à faire | |
-| Lavomatic abandonné | à faire | |
-| Antenne satellite | à faire | |
-| Sirène de défense civile | à faire | |
-| Groupe électrogène | à faire | |
-| Pile de pneus | à faire | |
-| Camping-car | à faire | |
+| Château d'eau | fait | jets, puis chute au choc fort, `src/events/site-life.ts` |
+| Éolienne | adapté | tourne avec le vent, s'arrête et brûle au choc ; pas de pale arrachée (modèle d'un seul tenant) |
+| Pylône électrique | fait | étincelles, coupure à 900 m |
+| Réservoir de propane | fait | citerne : fuite audible 6 s puis explosion |
+| Pompe à essence | fait | étincelles, souffle, incendie de 2 min |
+| Station de lavage | écarté | aucun modèle convaincant dans les catalogues autorisés |
+| Panneau publicitaire | fait | relais routier, tôles qui volent |
+| Clôture grillagée | adapté | clôture de tôles de la casse, arrachée au passage |
+| Hangar | fait | restes de portes en tôle, projetables |
+| Serre abandonnée | fait | camp, vitres qui éclatent |
+| Silo à grain | fait | déversement, tas qui grandit, puis chute |
+| Grue de chantier | adapté | charge suspendue sous un hélicoptère, qui oscille |
+| Convoyeur de carrière | fait | usine de minerai, de 8 h 30 à 18 h |
+| Scie industrielle | écarté | aucun modèle ; l'usine en marche tient ce rôle (bruit, fumée, tapis) |
+| Pompe à pétrole | fait | balancier, manivelle et bielle animés, grincement |
+| Barrage routier | fait | plots, cônes et barrière projetables |
+| Portail de péage | adapté | barre rouge et blanche du barrage, casse au passage |
+| Lavomatic abandonné | adapté | corde à linge du camp : le linge s'envole au choc |
+| Antenne satellite | fait | s'oriente lentement |
+| Sirène de défense civile | fait | `ghost-siren` |
+| Groupe électrogène | fait | étincelles, plus de lumière dans le lieu |
+| Pile de pneus | fait | casse automobile |
+| Camping-car | adapté | auvent et mobilier devant une remorque, au relais routier |
 
 ## §11 De nouveaux lieux et assets à ajouter
 
@@ -340,23 +340,23 @@ Banc 1920 × 1080, RTX 4070 Ti SUPER, moyenne ms / 95e centile / carte ms.
 
 | Élément | État | Où, preuve ou raison |
 |---|---|---|
-| 4 h – 6 h | à faire | |
-| 6 h – 9 h | à faire | |
-| 9 h – 12 h | à faire | |
-| 12 h – 16 h | à faire | |
-| 16 h – 18 h | à faire | |
-| 18 h – 20 h | à faire | |
-| 20 h – 23 h | à faire | |
-| 23 h – 4 h | à faire | |
-| Des fenêtres s'allument occasionnellement dans une ville supposée abandonnée | à faire | |
-| Des phares apparaissent sur une route parallèle | à faire | |
-| Une balise aéronautique rouge clignote au sommet d'une montagne | à faire | |
-| Un faisceau de projecteur balaie une base militaire | à faire | |
-| Un incendie éclaire l'horizon | à faire | |
-| Des silhouettes passent derrière les fenêtres d'un motel | à faire | |
-| Un néon grésille à plusieurs centaines de mètres | à faire | |
-| Des yeux d'animaux réfléchissent les phares | à faire | |
-| Une sirène retentit dans une ville fantôme | à faire | |
+| 4 h – 6 h | fait | brume, animaux à l'aube, feux qui s'éteignent à 5 h 30 |
+| 6 h – 9 h | fait | poids des oiseaux, caravanes et hélicoptères |
+| 9 h – 12 h | fait | usine en marche ; véhicules au lot 9 |
+| 12 h – 16 h | fait | mirages et tourbillons |
+| 16 h – 18 h | fait | rafales, troupeaux |
+| 18 h – 20 h | fait | chauves-souris, feux de camp, lampes allumées une à une |
+| 20 h – 23 h | fait | fusées, phares lointains ; hordes au lot 10 |
+| 23 h – 4 h | fait | météores, événements étranges au lot 13 |
+| Des fenêtres s'allument occasionnellement dans une ville supposée abandonnée | fait | `SiteLife.windows`, s'éteignent quand on approche |
+| Des phares apparaissent sur une route parallèle | fait | `ghost-lights` |
+| Une balise aéronautique rouge clignote au sommet d'une montagne | fait | `peak-beacon` |
+| Un faisceau de projecteur balaie une base militaire | fait | `SiteLife.sweep`, alarme si le véhicule est pris dans la lumière |
+| Un incendie éclaire l'horizon | fait | `far-fire`, lot 3 |
+| Des silhouettes passent derrière les fenêtres d'un motel | adapté | derrière les fenêtres de la ville en ruine (plus de motel) |
+| Un néon grésille à plusieurs centaines de mètres | fait | station-service et relais routier |
+| Des yeux d'animaux réfléchissent les phares | fait | `eyeOf`, lot 4 |
+| Une sirène retentit dans une ville fantôme | fait | `ghost-siren` |
 
 ## §13 Les événements en chaîne — Ma fonctionnalité préférée
 

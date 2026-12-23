@@ -63,6 +63,21 @@ export class Land {
     return found;
   }
 
+  /** Where main roads cross a railway. */
+  crossings(x: number, z: number, reach: number): Lane[] {
+    const found: Lane[] = [];
+    for (const { row, lane } of this.railways(x, z, reach)) {
+      const at = lane.crossing.x!, i = Math.round(at / SPACING);
+      if (Math.abs(at - x) > reach) continue;
+      const line = this.atlas.rails(row, at);
+      for (const k of [i - 1, i, i + 1]) {
+        const road = line && this.atlas.main(k, line.z);
+        if (road && Math.abs(road.x - at) < 30) found.push({ ...road, y: line.y });
+      }
+    }
+    return found;
+  }
+
   context(x: number, z: number, now: { hour: number; clock: number; wind: number; sand: number; rain: number; speed: number; zombies: boolean; truck: Context['truck'] }, onRoad = true): Context {
     const road = onRoad ? this.lane(x, z, 40) : null, [near] = this.sites(x, z, 420);
     return {

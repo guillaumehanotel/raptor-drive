@@ -1,4 +1,5 @@
 // Forces events one by one in the real game and shows them: node tools/check-events.mjs [folder] type… | all | scale:micro | family:birds
+// [--zoom 3] looks from the truck at what flies, that many times closer.
 // Three pictures each: from the truck, close, later. [--hour 15] forces the hour, [--seed 5] the desert, [--ages 2,5,12] the moments, [--near 20] the distance.
 import { mkdir } from 'node:fs/promises';
 import sharp from 'sharp';
@@ -7,7 +8,7 @@ import { launchOnCard } from './gpu.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name, fallback) => { const i = args.indexOf('--' + name); return i < 0 ? fallback : args.splice(i, 2)[1]; };
-const hour = flag('hour', ''), ages = flag('ages', '2,5,11').split(',').map(Number), near = Number(flag('near', '0')), only = flag('seed', ''), zombies = flag('zombies', 'on'), high = Number(flag('high', '0')), back = Number(flag('back', '0'));
+const hour = flag('hour', ''), ages = flag('ages', '2,5,11').split(',').map(Number), near = Number(flag('near', '0')), only = flag('seed', ''), zombies = flag('zombies', 'on'), high = Number(flag('high', '0')), back = Number(flag('back', '0')), zoom = Number(flag('zoom', '0')), start = flag('start', '').split(',').filter(Boolean); // --start go: as if the truck had just set it off
 const dir = args.shift() ?? 'bench-results/events';
 await mkdir(dir, { recursive: true });
 const server = await preview({ logLevel: 'error', preview: { host: '127.0.0.1', port: 0 } });
@@ -32,7 +33,7 @@ try {
   const tiles = [];
   for (const [row, { type, scale }] of wanted.entries()) {
     errors = new Set();
-    const found = await page.evaluate(async ({ type, hour, only, far }) => {
+    const found = await page.evaluate(async ({ type, hour, only, far, start }) => {
       const g = window.__game, { terrain, vehicle, events } = g, seeds = only ? [Number(only)] : [terrain.generator.seed, 1, 2, 3, 4, 5, 0];
       delete g.follow.update;
       for (const seed of seeds) {
@@ -49,7 +50,7 @@ try {
           if (n % 5 === 4) { const s = land.sites(x, z, 900)[0]; if (s) spots[0] = { x: s.x + 6, z: s.z + 6, y: s.y, yaw: s.yaw }; }
           for (const spot of spots) for (const h of hours) {
             const c = land.context(spot.x, spot.z, { hour: h, clock: 900, wind: 1, sand: 0, rain: 0, speed: 20, zombies: true, truck: { x: spot.x, z: spot.z, heading: 0 } });
-            const w = kind.weight(c);
+            const w = kind.weight(c) || (kind.every === 0 ? 0.01 : 0); // what only follows something else has no chance of its own
             if (w <= 0 || (best && w <= best.w)) continue;
             if (kind.place && !kind.place(c, spot, (k) => land.roll(k, n, 9), land)) continue;
             best = { w, h, spot };
@@ -73,6 +74,7 @@ try {
         await new Promise((done) => setTimeout(done, 500));
         const made = schedule.force(type, { ...events.now, clock: events.director.clock }, spot);
         if (!made) continue;
+        for (const key of start) made.data[key] = events.field.time + 0.01;
         window.__one = made;
         window.__slow = [];
         let last = performance.now();
@@ -81,16 +83,19 @@ try {
         return { seed, hour: h, form: land.form(spot.x, spot.z), weight: +best.w.toFixed(2) };
       }
       return null;
-    }, { type, hour, only, far: back });
+    }, { type, hour, only, far: back, start });
     if (!found) { console.log('NOT FOUND', type); failures.push(type); continue; }
     let now = 0;
     const cells = [];
     for (const [k, at] of ages.entries()) {
       // Time goes faster for the event alone, then normally for the last second.
-      await page.evaluate(async ({ k, by, scale, near, high }) => {
+      await page.evaluate(async ({ k, by, scale, near, high, zoom }) => {
         const g = window.__game, { events, camera, terrain } = g, h = window.__one;
         for (let n = 0; n < by * 30; n++) events.update(1 / 30, g.vehicle, camera, true, false);
-        if (k) {
+        if (zoom) {
+          const { focus, truck } = events.field, high = camera.position.clone();
+          g.follow.update = () => { camera.zoom = k ? zoom : 1; camera.updateProjectionMatrix(); camera.position.set(truck.x + 5, truck.y + 2.5, truck.z - 5); if (k || focus.y > high.y + 40) camera.lookAt(focus.x, focus.y, focus.z); };
+        } else if (k) {
           const d = near || { micro: 7, local: 60, encounter: 19, regional: 420, exceptional: 130 }[scale], a = (h.yaw || 0) + (k === 1 ? 0.9 : 2.2);
           g.follow.update = () => {
             const x = h.at.x + Math.sin(a) * d, z = h.at.z + Math.cos(a) * d, ground = terrain.height(h.at.x, h.at.z);
@@ -98,7 +103,7 @@ try {
             camera.lookAt(h.at.x, ground + Math.max(1, d * 0.1), h.at.z);
           };
         }
-      }, { k, by: Math.max(0, at - now - 1), scale, near, high });
+      }, { k, by: Math.max(0, at - now - 1), scale, near, high, zoom });
       await page.waitForTimeout(k ? 700 : 1000);
       now = at;
       cells.push(await page.screenshot({ type: 'jpeg', quality: 88, style: 'body > :not(#scene) { visibility: hidden !important }' }));

@@ -114,6 +114,9 @@ function settled(mesh: THREE.Mesh): THREE.BufferGeometry {
   return geometry;
 }
 
+/** One more model, made elsewhere. */
+export const adopt = (name: string, levels: Record<Level, Part[]>, extras: Extras): void => { models.set(name, { levels, extras }); };
+export const inKit = (name: string): boolean => models.has(name);
 export const hasKit = (): boolean => models.size > 0;
 export const kitNames = (): string[] => [...models.keys()];
 export const kitParts = (name: string, level: Level = 'near'): Part[] => models.get(name)?.levels[level] ?? [];
@@ -171,6 +174,7 @@ export function kitScene(placed: Placed[]): THREE.Group {
         all.forEach(({ matrix }, i) => mesh.setMatrixAt(i, matrix.clone().premultiply(back)));
         mesh.castShadow = mesh.receiveShadow = k === 0;
         mesh.userData.shared = true;
+        mesh.userData.things = all;
         group.add(mesh);
       }
       lod.addLevel(group, REACH[k] + (k ? CELL / 2 : 0));
@@ -178,4 +182,15 @@ export function kitScene(placed: Placed[]): THREE.Group {
     root.add(lod);
   }
   return root;
+}
+
+const GONE = new THREE.Matrix4().makeScale(0, 0, 0);
+/** Takes one thing out of a place: it fell, or something else draws it from now on. */
+export function hide(root: THREE.Object3D, one: Placed): void {
+  root.traverse((mesh) => {
+    const k = mesh instanceof THREE.InstancedMesh ? (mesh.userData.things as Placed[] | undefined)?.indexOf(one) ?? -1 : -1;
+    if (k < 0) return;
+    (mesh as THREE.InstancedMesh).setMatrixAt(k, GONE);
+    (mesh as THREE.InstancedMesh).instanceMatrix.needsUpdate = true;
+  });
 }

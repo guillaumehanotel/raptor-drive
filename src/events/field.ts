@@ -11,8 +11,10 @@ import type { Zombies } from '../zombies';
 import { random } from '../noise';
 import type { Air } from './air';
 import { clamp, mix, smooth } from './climate';
+import type { Land } from './land';
 import type { Litter } from './litter';
 import type { Puffs } from './puffs';
+import type { SiteLife } from './site-life';
 import type { Stage } from './stage';
 import type { Weather } from './weather';
 
@@ -38,6 +40,16 @@ export class Field {
   vehicle!: Vehicle;
   air!: Air;
   litter: Litter | null = null;
+  land!: Land;
+  places!: SiteLife;
+  /** What flies, for the pictures of tools/check-events.mjs. */
+  readonly focus = new THREE.Vector3();
+  /** What lies across the roads, for those who drive: said again at each image. */
+  blocks: { x: number; z: number }[] = [];
+  across: { x: number; z: number }[] = [];
+  /** Trains on the move by row of the railway, and rows where nothing passes any more. */
+  readonly trains = new Map<number, { front: number; back: number; dir: number; time: number }>();
+  readonly blockedRows = new Set<number>();
   honked = 0; // s since the horn, large when long ago
   readonly loose: { thing: Loose; name: string; age: number }[] = [];
   private readonly solids = new Map<object, { collider: RAPIER.Collider; seen: boolean; moving: RAPIER.RigidBody | null }>();
@@ -93,19 +105,16 @@ export class Field {
   private wheelsOf(name: string) {
     let known = this.wheels.get(name);
     if (!known) {
-      const { wheels = [] } = kitExtras(name), { box } = kitExtras(`${name}_wheel`);
-      const middle = [(box[0] + box[3]) / 2, (box[1] + box[4]) / 2, (box[2] + box[5]) / 2], own = Math.sign(middle[0]) || 1;
+      const { wheels = [] } = kitExtras(name); // their model is around its own centre, seen from the left
       const offsets = wheels.filter((w) => w[3] > 0.2).map(([x, y, z]) => {
-        const flip = Math.sign(x) === own ? 0 : Math.PI;
+        const flip = x < 0 ? Math.PI : 0;
         return new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationY(flip));
       });
       known = { offsets, radius: wheels.find((w) => w[3] > 0.2)?.[3] ?? 0.5 };
       this.wheels.set(name, known);
-      this.centres.set(name, new THREE.Matrix4().makeTranslation(-middle[0], -middle[1], -middle[2]));
     }
     return known;
   }
-  private readonly centres = new Map<string, THREE.Matrix4>();
 
   /** A vehicle on its wheels. `roll`: m driven, `lights` 0..1. Returns where it stands. */
   car(name: string, matrix: THREE.Matrix4, { roll = 0, steer = 0, lights = 0, braking = false }: Drive = {}): void {
@@ -113,12 +122,12 @@ export class Field {
     this.stage.put(name, body);
     const { offsets, radius } = this.wheelsOf(name), d = this.spot.setFromMatrixPosition(body).distanceTo(this.eye);
     if (d < this.stage.limit) {
-      const spin = this.wheelSpin.makeRotationX(roll / radius), back = this.wheelBack.makeRotationX(-roll / radius), centre = this.centres.get(name)!;
+      const spin = this.wheelSpin.makeRotationX(roll / radius), back = this.wheelBack.makeRotationX(-roll / radius);
       for (const offset of offsets) {
         const mirrored = offset.elements[0] < 0;
         this.wheelAt.multiplyMatrices(body, offset);
         if (steer && offset.elements[14] > 1) this.wheelAt.multiply(this.wheelSteer.makeRotationY(steer));
-        this.stage.put(`${name}_wheel`, this.wheelAt.multiply(mirrored ? back : spin).multiply(centre));
+        this.stage.put(`${name}_wheel`, this.wheelAt.multiply(mirrored ? back : spin));
       }
     }
     if (lights > 0.02) this.lamps(name, body, lights, braking);
@@ -237,9 +246,11 @@ export class Field {
 
   /** A lamp seen from far: halo, and a star when bright. `reach`: m of light on the ground around. */
   lamp(at: Point, color: Rgb, strength: number, size = 1, reach = 0): void {
+    strength *= 0.4 + 0.6 * Math.max(this.night, this.weather.gloom); // pale in full sun
     if (strength <= 0.01) return;
     const d = this.from(at.x, at.y, at.z), haze = this.haze(d, 8000);
-    this.puffs.add(at.x, at.y, at.z, { look: 'halo', size: size * (0.6 + d * 0.011), color, alpha: Math.min(1, strength), glow: 1, haze });
+    this.puffs.add(at.x, at.y, at.z, { look: 'halo', size: size * (0.9 + 0.9 * this.night + d * 0.012), color, alpha: Math.min(1, strength), glow: 1, haze });
+    if (strength > 0.4 && size > 0.9 && this.night > 0.3) this.puffs.add(at.x, at.y, at.z, { look: 'star', size: size * (0.7 + d * 0.012), color, alpha: 0.5 * strength, glow: 1, haze });
     if (reach && d < 450) this.puffs.add(at.x, this.height(at.x, at.z) + 0.4, at.z, { look: 'halo', size: reach, color, alpha: 0.13 * strength, glow: 1 });
   }
 
@@ -349,6 +360,15 @@ export class Field {
   }
   private readonly spin = new THREE.Quaternion();
 
+  /** Whether a train is about to pass here, or passes. */
+  trainNear(x: number, z: number, ahead = 420): boolean {
+    for (const [row, { front, back, dir, time }] of this.trains) {
+      if (this.time - time > 1 || Math.abs((this.atlas.rails(row, x)?.z ?? Infinity) - z) > 160) continue;
+      if ((x - front) * dir < ahead && (x - back) * dir > -25) return true;
+    }
+    return false;
+  }
+
   begin(): void {
     for (const solid of this.solids.values()) solid.seen = false;
   }
@@ -372,6 +392,9 @@ export class Field {
   }
 
   clear(): void {
+    this.trains.clear();
+    this.blockedRows.clear();
+    this.blocks.length = 0;
     for (const [owner, solid] of this.solids) this.soften(owner, solid);
     for (const { thing } of this.loose) this.debris.remove(thing);
     this.loose.length = 0;

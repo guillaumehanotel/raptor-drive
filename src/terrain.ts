@@ -1,4 +1,5 @@
-import { buildSite } from './sites';
+import { kitExtras } from './kit';
+import { type BuiltSite, buildSite, type Frail } from './sites';
 import { bench } from './benchmark';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
@@ -198,6 +199,21 @@ export class Terrain {
     for (const { sites } of this.chunks.values()) yield* sites;
   }
 
+  /** Knocks something down for good. */
+  fell(site: BuiltSite, one: Frail): void {
+    site.fell(one);
+    const { collider } = one;
+    one.collider = undefined;
+    if (!collider) return;
+    for (const chunk of this.chunks.values()) {
+      const k = chunk.colliders.indexOf(collider);
+      if (k < 0) continue;
+      chunk.colliders.splice(k, 1);
+      this.buildings.delete(collider.handle);
+      this.world.removeCollider(collider, true);
+    }
+  }
+
   /** Ground height, on the same triangles as the mesh and the collider. */
   height(x: number, z: number): number {
     const [cx, cz] = [Math.floor(x / CHUNK), Math.floor(z / CHUNK)];
@@ -366,7 +382,18 @@ export class Terrain {
       .setTranslation((cx + 0.5) * CHUNK, 0, (cz + 0.5) * CHUNK)
       .setFriction(0.9);
     chunk.colliders.push(this.world.createCollider(ground));
-    for (const { root, vertices, indices } of chunk.sites) {
+    for (const { root, vertices, indices, frail } of chunk.sites) {
+      root.updateMatrixWorld();
+      for (const one of frail) {
+        if (one.down) continue;
+        const { box: [x0, y0, z0, x1, y1, z1] } = kitExtras(one.thing.name), at = new THREE.Vector3(), turn = new THREE.Quaternion(), scale = new THREE.Vector3();
+        const slim = y1 > 6 ? 0.8 : 1, middle = new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), place = one.thing.matrix.clone().premultiply(root.matrixWorld);
+        place.decompose(at, turn, scale);
+        middle.applyMatrix4(place);
+        one.collider = this.world.createCollider(RAPIER.ColliderDesc.cuboid(((x1 - x0) / 2) * scale.x * slim, ((y1 - y0) / 2) * scale.y, ((z1 - z0) / 2) * scale.z * slim).setTranslation(middle.x, middle.y, middle.z).setRotation(turn).setFriction(0.6));
+        this.buildings.add(one.collider.handle);
+        chunk.colliders.push(one.collider);
+      }
       if (!indices.length) continue;
       const { x, y, z } = root.position;
       const structure = RAPIER.ColliderDesc.trimesh(vertices, indices, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES)

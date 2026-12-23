@@ -77,8 +77,8 @@ const attributes = [
 export class Crowd {
   private readonly batches: THREE.InstancedMesh[] = [];
   private readonly frame: THREE.InstancedBufferAttribute;
-  private readonly rows: Map<THREE.AnimationClip, number>;
-  private count = 0;
+  protected readonly rows: Map<THREE.AnimationClip, number>;
+  protected count = 0;
 
   constructor(
     group: THREE.Group,
@@ -112,6 +112,12 @@ export class Crowd {
     this.count++;
   }
 
+  protected put(matrix: THREE.Matrix4, clip: THREE.AnimationClip, t: number) {
+    this.frame.setX(this.count, (Math.floor((frames * t) / clip.duration) % frames) + this.rows.get(clip)!);
+    for (const batch of this.batches) batch.setMatrixAt(this.count, matrix);
+    this.count++;
+  }
+
   flush() {
     for (const batch of this.batches) {
       batch.count = this.count;
@@ -120,5 +126,18 @@ export class Crowd {
     }
     if (this.count) this.frame.needsUpdate = true;
     this.count = 0;
+  }
+}
+
+/** Hundreds of them, far away: no object each, only a place and a moment of a clip. */
+export class Mass extends Crowd {
+  private readonly clips: Map<string, THREE.AnimationClip>;
+  constructor(group: THREE.Group, model: GLTF, low: WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>, private readonly capacity: number, clips: THREE.AnimationClip[]) {
+    super(group, model, low, capacity, clips);
+    this.clips = new Map(clips.map((clip) => [clip.name, clip]));
+  }
+  stand(matrix: THREE.Matrix4, clip: { name: string }, t: number): void {
+    const wanted = this.clips.get(clip.name);
+    if (wanted && this.count < this.capacity) this.put(matrix, wanted, t);
   }
 }

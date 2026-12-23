@@ -11,12 +11,18 @@ export interface Composition {
   /** Light things that the truck pushes away: they get a body when it comes near. */
   loose: Placed[];
   solids: { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4 }[];
-  /** Turning around their own Z axis. */
-  rotors: { name: string; at: THREE.Vector3; yaw: number }[];
+  /** What moves by itself, around its own origin. */
+  rotors: { name: string; at: THREE.Vector3; yaw: number; way: Way; scale?: number }[];
+  /** May be knocked down: these have a box of their own instead of being part of the solid of the place. */
+  frail: Placed[];
   rails: { x: number; length: number }[];
 }
 
-interface Options { y?: number; scale?: number; tilt?: number; roll?: number; solid?: boolean }
+/** Blades in the wind, the three moving pieces of an oil pump, an antenna that follows the sky. */
+export type Way = 'wind' | 'beam' | 'crank' | 'pitman' | 'track';
+const FRAIL = new Set(['watertower', 'silo', 'silo_torn', 'guardtower', 'radiotower', 'generator', 'cistern']);
+
+interface Options { y?: number; scale?: number; tilt?: number; roll?: number; solid?: boolean; drawn?: boolean }
 const cube = new THREE.BoxGeometry();
 /** Their shape matters: one drives under or between their parts. */
 const HOLLOW: Record<string, 'mid' | 'far'> = {
@@ -30,19 +36,21 @@ const CONTAINERS = ['container', 'container_red', 'container_grey', 'container_r
 const WAGONS = ['flatwagon', 'boxwagon', 'wellwagon', 'goodswagon', 'boxwagon'];
 
 export function compose(kind: Place, roll: () => number): Composition {
-  const out: Composition = { placed: [], loose: [], solids: [], rotors: [], rails: [] };
+  const out: Composition = { placed: [], loose: [], solids: [], rotors: [], rails: [], frail: [] };
   const matrixOf = (x: number, z: number, yaw: number, { y = 0, scale = 1, tilt = 0, roll: lean = 0 }: Options) =>
     new THREE.Matrix4().compose(at.set(x, y, z), turn.setFromEuler(angles.set(tilt, yaw, lean, 'YXZ')), size.setScalar(scale));
   const put = (wanted: string, x: number, z: number, yaw = 0, options: Options = {}) => {
     const name = wanted === 'container' ? pick(CONTAINERS) : wanted;
     const matrix = matrixOf(x, z, yaw, options), { box, wheels = [] } = kitExtras(name), [x0, y0, z0, x1, y1, z1] = box;
-    out.placed.push({ name, matrix });
+    const thing: Placed = { name, matrix };
+    if (options.drawn !== false) out.placed.push(thing);
     for (const [wx, wy, wz] of wheels) {
       const wheel = new THREE.Matrix4().makeTranslation(wx, wy, wz);
       if (wx < 0) wheel.multiply(new THREE.Matrix4().makeRotationY(Math.PI));
       out.placed.push({ name: `${name}_wheel`, matrix: wheel.premultiply(matrix) });
     }
     if (options.solid === false || y1 - y0 < 0.25) return matrix;
+    if (FRAIL.has(name)) { out.frail.push(thing); return matrix; }
     const level = HOLLOW[name], parts = level ? kitParts(name, level) : [];
     if (parts.length) for (const { geometry } of parts) out.solids.push({ geometry, matrix });
     else {
@@ -52,6 +60,8 @@ export function compose(kind: Place, roll: () => number): Composition {
     return matrix;
   };
   const drop = (name: string, x: number, z: number, y = 0, yaw = roll() * 6.28) => { out.loose.push({ name, matrix: matrixOf(x, z, yaw, { y }) }); };
+  /** A sheet of iron on its edge: it holds until something runs into it. */
+  const leaf = (name: string, x: number, z: number, yaw: number, scale: number) => { out.loose.push({ name, matrix: matrixOf(x, z, yaw, { y: 1.02 * scale, tilt: Math.PI / 2, scale }) }); };
   const spread = (r: number) => (roll() - 0.5) * 2 * r;
   const pick = <T>(list: readonly T[]): T => list[Math.floor(roll() * list.length)];
   /** Things left on the ground around a point. */
@@ -83,6 +93,9 @@ export function compose(kind: Place, roll: () => number): Composition {
       if (n === bays - 1 && roll() < 0.4) continue; // the last one came down
       put('hangar', x + Math.sin(yaw) * d, z + Math.cos(yaw) * d, yaw);
     }
+    // What is left of its doors, across the entrance.
+    const front = -(bays / 2) * bay - 0.4;
+    for (let u = -9; u <= 9; u += 3.1) if (roll() < 0.62) leaf(roll() < 0.7 ? 'sheet' : 'sheet_torn', x + Math.sin(yaw) * front + Math.cos(yaw) * u, z + Math.cos(yaw) * front - Math.sin(yaw) * u, yaw, 2.1);
   };
 
   switch (kind) {
@@ -120,10 +133,10 @@ export function compose(kind: Place, roll: () => number): Composition {
       put('tipper', 58, 62, 1.2);
       put('container', -34, 18, Math.PI / 2);
       shack(-36, 7, 0.1);
-      for (const [x, z] of [[-24, -14], [-20, -17], [68, 8], [66, 12]]) for (let k = 0; k < 3; k++) put('tire_big', x + spread(0.2), z + spread(0.2), roll() * 6, { y: 0.86 * k });
+      for (const [x, z] of [[-24, -14], [-20, -17], [68, 8], [66, 12]]) for (let k = 0; k < 4; k++) drop('tire_big', x + spread(0.12), z + spread(0.12), 0.86 * k);
       litter(['drum', 'sheet', 'sheet_torn', 'tire', 'tire', 'trashbag'], -16, 12, 16, 12);
       litter(['tire', 'tire', 'sheet_torn', 'drum'], 30, 0, 9, 14);
-      for (let z = -70; z <= 70; z += 1.9) if (roll() > 0.14) put(roll() < 0.6 ? 'sheet' : 'sheet_torn', 80 + spread(0.2), z, Math.PI / 2, { y: 1.1, tilt: Math.PI / 2 + spread(0.16), scale: 1.25, solid: false });
+      for (let z = -70; z <= 70; z += 1.9) if (roll() > 0.14) leaf(roll() < 0.6 ? 'sheet' : 'sheet_torn', 80 + spread(0.2), z, Math.PI / 2, 1.25);
       break;
     case 'truckstop': {
       put('canopy', -3, 0, 0, { scale: 1.1 });
@@ -224,7 +237,11 @@ export function compose(kind: Place, roll: () => number): Composition {
       litter(['cone', 'cone', 'drum', 'drum_red'], 8, 0, 12, 10);
       break;
     case 'radar':
-      for (const [x, z, s] of [[24, -36, 1], [24, 36, 1], [60, 0, 1.25]]) put('dish', x, z, -1 + spread(0.7), { scale: s });
+      for (const [x, z, s] of [[24, -36, 1], [24, 36, 1], [60, 0, 1.25]]) {
+        const yaw = -1 + spread(0.7);
+        put('dish', x, z, yaw, { scale: s, drawn: false });
+        out.rotors.push({ name: 'dish', at: new THREE.Vector3(x, 0, z), yaw, way: 'track', scale: s });
+      }
       put('radiotower', 44, -4, 0.4);
       stack(20, 2, 1.55);
       put('container', 14, 8, 0.1);
@@ -306,8 +323,8 @@ export function compose(kind: Place, roll: () => number): Composition {
       for (const x of [-6, 28, 62]) for (const z of [-44, 0, 44]) {
         if (roll() < 0.16 || (x < 0 && !z)) continue;
         const yaw = spread(0.3), matrix = put('pumpjack', x, z, yaw), { beam, crank, pitman } = kitExtras('pumpjack') as { beam?: number[]; crank?: number[]; pitman?: number[] };
-        for (const [joint, spot, lean] of [['beam', beam, spread(0.2)], ['crank', crank, roll() * 6], ['pitman', pitman, 0]] as const) {
-          if (spot) out.placed.push({ name: `pumpjack_${joint}`, matrix: new THREE.Matrix4().makeRotationZ(lean).setPosition(spot[0], spot[1], spot[2]).premultiply(matrix) });
+        for (const [joint, spot] of [['beam', beam], ['crank', crank], ['pitman', pitman]] as const) {
+          if (spot) out.rotors.push({ name: `pumpjack_${joint}`, at: new THREE.Vector3(...spot).applyMatrix4(matrix), yaw, way: joint });
         }
       }
       put('silo', 46, 22, 0, { scale: 1.2 });
@@ -322,7 +339,7 @@ export function compose(kind: Place, roll: () => number): Composition {
       for (const [x, z] of [[-4, -52], [40, -46], [66, 0], [36, 48], [-10, 50]]) {
         const yaw = -0.4 + spread(0.12), matrix = put('turbine', x, z, yaw, { solid: false }), { rotor } = kitExtras('turbine') as { rotor?: number[] };
         out.solids.push({ geometry: cube, matrix: new THREE.Matrix4().makeTranslation(x, 20, z).scale(size.set(3.4, 40, 3.4)) });
-        if (rotor) out.rotors.push({ name: 'turbine_rotor', at: new THREE.Vector3(...rotor).applyMatrix4(matrix), yaw });
+        if (rotor) out.rotors.push({ name: 'turbine_rotor', at: new THREE.Vector3(...rotor).applyMatrix4(matrix), yaw, way: 'wind' });
       }
       stack(26, 2, 1.5);
       put('generator', 21, 5);

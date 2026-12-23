@@ -12,9 +12,11 @@ import { nightAt } from './climate';
 import { Director, Schedule } from './director';
 import { Field } from './field';
 import { KINDS } from './kinds';
+import { loadGuests } from './guests';
 import { Land } from './land';
 import { Litter } from './litter';
 import { Puffs } from './puffs';
+import { SiteLife } from './site-life';
 import { Stage } from './stage';
 import type { Spot } from './types';
 import { Weather } from './weather';
@@ -30,6 +32,7 @@ export class Events {
   readonly field: Field;
   readonly air = new Air();
   private readonly litter = new Litter();
+  readonly places = new SiteLife();
   director!: Director;
   enabled = true;
   /** ms per image spent here, smoothed. */
@@ -43,6 +46,7 @@ export class Events {
     this.field = new Field(scene, world, terrain, this.stage, this.puffs, this.sound, this.weather, debris, zombies);
     this.field.air = this.air;
     this.field.litter = this.litter;
+    this.field.places = this.places;
     scene.add(this.stage.root);
     this.renew();
   }
@@ -54,6 +58,7 @@ export class Events {
 
   init(benchmark: boolean): void {
     this.enabled = Events.wanted(benchmark);
+    void loadGuests();
     for (const radio of Array.from(document.querySelectorAll<HTMLInputElement>('input[name="events"]'))) {
       radio.checked = (radio.value === 'on') === this.enabled;
       radio.onchange = () => {
@@ -66,7 +71,7 @@ export class Events {
   }
 
   private renew(): void {
-    const schedule = new Schedule(new Land(this.terrain.generator), KINDS);
+    const schedule = new Schedule(this.field.land = new Land(this.terrain.generator), KINDS);
     this.director = new Director(schedule, this.field);
     this.field.spawn = (type, spot, delay = 0, data) => schedule.later(type, spot, this.director.clock, delay, data);
   }
@@ -78,6 +83,7 @@ export class Events {
     this.weather.clear();
     this.air.clear();
     this.litter.clear();
+    this.places.clear();
     this.sound.silence();
     this.flush();
     this.renew();
@@ -113,9 +119,13 @@ export class Events {
     this.weather.begin();
     if (this.enabled) {
       field.begin();
+      const known = field.blocks; // of the last image, for those who come first
+      field.blocks = [];
+      field.across = known;
       if (driving) this.director.update(dt, this.now, !this.only);
       if (this.only && driving && !this.director.schedule.history.size && this.director.clock > 1) this.director.force(this.only, this.now);
       this.litter.update(field, dt);
+      this.places.update(field, dt);
       field.end(dt);
       this.weather.update(dt, field.time, this.daylight.hour);
       this.air.update(field, dt, field.scene.fog as THREE.Fog);

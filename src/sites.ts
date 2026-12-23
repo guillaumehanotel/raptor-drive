@@ -3,8 +3,9 @@ import type { Site } from './atlas';
 import { groundColor } from './ground';
 import { random, smoothstep } from './noise';
 import { hasSiteModels, type Pack, siteExtras, siteModel } from './site-models';
-import { KIT_SAND, kitObject, kitScene, type Placed } from './kit';
-import { compose, isPlace, type Place } from './places';
+import type RAPIER from '@dimforge/rapier3d-compat';
+import { hide, KIT_SAND, kitObject, kitScene, type Placed } from './kit';
+import { compose, isPlace, type Place, type Way } from './places';
 import { linkSky, SKY } from './sky';
 
 const concrete = 0xb6a595, rust = 0x94472d, iron = 0x493d37, tar = 0x514f50, glass = 0x29414a;
@@ -174,12 +175,18 @@ function lettering(text: string) {
   return material;
 }
 
+/** Speed of the blades: follows the wind of the weather. */
+export const MACHINES = { wind: 1 };
+interface Rotor { object: THREE.Object3D; way: Way; rate: number; turn: number; y: number; on: number }
+export interface Frail { thing: Placed; collider?: RAPIER.Collider; down: boolean }
+
 export function buildSite(site: Site) {
   const root = new THREE.Group(), detail = new THREE.Group();
   root.position.set(site.x, site.y, site.z);
   root.rotation.set(0, site.yaw, site.pitch ?? 0, 'YXZ');
   root.add(detail);
-  const rotors: THREE.Object3D[] = [], loose: Placed[] = [];
+  const rotors: Rotor[] = [], loose: Placed[] = [], frail: Frail[] = [], facades: { frame: THREE.Matrix4; size: Triple }[] = [];
+  let placed: Placed[] = [];
   // `trim` is dropped far away, `main` is kept up to the view distance.
   const main = new Batch(), trim = new Batch(), solid = new Batch();
   const matrix = new THREE.Matrix4(), angles = new THREE.Euler(), size = new THREE.Vector3();
@@ -255,6 +262,7 @@ export function buildSite(site: Site) {
       .setPosition(x, -sink, z);
     model('ruins', `tower${tower}`);
     standIn(() => block(concrete, 0, h / 2, 0, w * 0.96, h, l * 0.96));
+    facades.push({ frame, size: [w, h, l] });
     frame = null;
     // Mostly on the side it leans to (local -X once turned by `toward`).
     for (let k = 0, count = lean > 0.04 ? 6 : 3; k < count; k++) {
@@ -268,13 +276,22 @@ export function buildSite(site: Site) {
     root.add(kitScene(made.placed));
     for (const { geometry, matrix } of made.solids) solid.add(geometry, matrix);
     loose.push(...made.loose);
-    for (const { name, at, yaw } of made.rotors) {
-      const pivot = new THREE.Group(), rotor = kitObject(name, 'mid');
+    placed = made.placed;
+    for (const thing of made.frail) frail.push({ thing, down: false });
+    const pumping = roll() < 0.45; // most of the field stopped long ago
+    let on = 1, turn = 0;
+    for (const { name, at, yaw, way, scale = 1 } of made.rotors) {
+      const pivot = new THREE.Group(), rotor = kitObject(name, way === 'wind' || way === 'track' ? 'mid' : 'near');
       pivot.position.copy(at);
       pivot.rotation.y = yaw;
-      rotor.rotation.z = roll() * 6;
+      pivot.scale.setScalar(scale);
       root.add(pivot.add(rotor));
-      if (roll() < 0.6) rotors.push(rotor);
+      // The three pieces of a pump go together.
+      if (way === 'wind' || way === 'track' || way === 'beam') {
+        on = roll() < (way === 'beam' ? (pumping ? 0.6 : 0) : way === 'track' ? 0.75 : 0.65) ? 1 : 0;
+        turn = roll() * 6;
+      }
+      rotors.push({ object: rotor, way, rate: way === 'wind' ? 0.2 + 0.1 * roll() : way === 'track' ? 0.05 : 0.95, turn, y: 0, on });
     }
     for (const { x, length } of made.rails) {
       for (const d of [-1, 1]) line(iron, x + d * GAUGE, 0.08, 0, 0.12, 0.18, length);
@@ -472,12 +489,27 @@ export function buildSite(site: Site) {
   }
   if (main.count) root.add(main.mesh());
   if (trim.count) detail.add(trim.mesh());
+  let last = 0;
   const reach = kind === 'power' ? 260 : 320 + site.radius; // cables are thinner than a pixel further away
   return {
-    root, loose, radius: site.radius, vertices: solid.positions.slice(0, solid.vertices * 3), indices: solid.indices.slice(0, solid.count),
+    site, root, loose, placed, frail, facades, rotors, radius: site.radius, vertices: solid.positions.slice(0, solid.vertices * 3), indices: solid.indices.slice(0, solid.count),
     update(distance: number, time: number) {
       detail.visible = distance < reach;
-      for (let i = 0; i < rotors.length; i++) rotors[i].rotation.z = time * (0.25 + 0.04 * i) + i;
+      const dt = Math.min(0.1, Math.max(0, time - last));
+      last = time;
+      if (distance < 1500) for (const one of rotors) {
+        one.turn += dt * one.rate * one.on * (one.way === 'wind' ? MACHINES.wind : 1);
+        const swing = 0.2 * Math.sin(one.turn);
+        if (one.way === 'wind' || one.way === 'crank') one.object.rotation.z = one.turn;
+        else if (one.way === 'beam') one.object.rotation.z = swing;
+        else if (one.way === 'pitman') one.object.position.y = 4.3 * Math.sin(swing);
+        else one.object.rotation.y = 0.9 * Math.sin(one.turn);
+      }
+    },
+    /** Knocked down: neither drawn nor in the way any more. */
+    fell(one: Frail) {
+      one.down = true;
+      hide(root, one.thing);
     },
     dispose() {
       root.removeFromParent();
@@ -485,3 +517,5 @@ export function buildSite(site: Site) {
     },
   };
 }
+
+export type BuiltSite = ReturnType<typeof buildSite>;

@@ -18,6 +18,7 @@ export const SKY = {
   uCloudFar: color(),
   uGlow: color(),
   uNight: { value: 0 },
+  uEclipse: { value: new THREE.Vector2(9, 0) }, // where the moon is in front of the sun, in radii, and how total it is
   uLow: { value: 0 }, // 1 = the sun is on the horizon
   uTime: { value: 0 }, // s
 };
@@ -141,6 +142,7 @@ export function createSky(mask: THREE.Texture | null, uniforms: typeof SKY = SKY
         ${HORIZON_GLSL}
         uniform vec3 uZenith, uMiddle, uEmber, uBelt, uCloudNear, uCloudFar;
         uniform float uNight, uTime;
+        uniform vec2 uEclipse;
         varying vec3 vDirection;
         vec3 hash3(vec3 p) {
           p = fract(p * vec3(0.1031, 0.1030, 0.0973));
@@ -175,6 +177,15 @@ export function createSky(mask: THREE.Texture | null, uniforms: typeof SKY = SKY
           lit += uGlow * mix(0.9, 0.35, uLow) * exp(-away * 5.0); // thin ice glows around the sun
           color = mix(color, lit, cloud * mix(0.5, 0.85, uLow) * (1.0 - 0.6 * uNight));
           color = mix(color, face, disc * (1.0 - 0.35 * cloud));
+          if (uEclipse.x < 3.0) {
+            vec3 aside = normalize(vec3(uSun.z, 0.35, -uSun.x));
+            float moonAway = length(d - normalize(uSun + aside * uEclipse.x * 0.0128)), ring = max(0.0, away - radius);
+            float black = 1.0 - smoothstep(0.0122, 0.0128, moonAway);
+            color *= 1.0 - 0.72 * uEclipse.y;
+            float rays = 0.6 + 0.4 * sin(atan(offset.y, dot(offset, aside)) * 7.0 + 1.0) * sin(atan(offset.y, dot(offset, aside)) * 3.0);
+            color += uEclipse.y * vec3(1.5, 1.45, 1.7) * (exp(-ring * 60.0) * rays + 0.9 * exp(-ring * 260.0));
+            color = mix(color, vec3(0.004, 0.005, 0.01), black * uEclipse.y);
+          }
           if (uNight > 0.01) {
             vec3 cell = floor(d * 110.0);
             vec3 star = hash3(cell + 200.0);

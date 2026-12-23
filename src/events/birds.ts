@@ -11,7 +11,7 @@ export function bird(field: Field, shape: ShapeName, x: number, y: number, z: nu
   if (d > field.stage.limit * 1.6) return;
   const beat = Math.sin(o.flap * Math.PI * 2), strength = 1 - (o.soar ?? 0);
   pose[0] = 0.12 + beat * 0.75 * strength; pose[1] = -0.1 - 0.55 * strength * Math.cos(o.flap * Math.PI * 2) + 0.14 * (o.soar ?? 0); pose[2] = 0;
-  field.stage.shape(shape, field.stage.nearer(matrix.copy(field.stage.pose(x, y + beat * -0.05 * strength, z, yaw, -(o.climb ?? 0), o.bank ?? 0, o.scale ?? 1)), 0.9), pose);
+  field.stage.shape(shape, field.stage.nearer(matrix.copy(field.stage.pose(x, y + beat * -0.05 * strength, z, yaw, -(o.climb ?? 0), o.bank ?? 0, o.scale ?? 1)), 0.45), pose);
 }
 
 /** A bird on its feet. */
