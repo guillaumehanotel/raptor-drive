@@ -1,4 +1,4 @@
-import { SITE_NAMES } from './atlas';
+import { type Site, SITE_NAMES } from './atlas';
 import { bearing, Compass, formatDistance, type Mark } from './compass';
 import { Help } from './help';
 import { Minimap } from './minimap';
@@ -75,6 +75,10 @@ export class Hud {
     window.addEventListener('pointermove', () => { this.quiet = 0; });
     window.addEventListener('keydown', (e) => { if (e.code === 'Tab') this.quiet = 0; });
   }
+
+  /** Where to go: the map shows it, and changes it. */
+  get goal(): Site | null { return this.mission.target; }
+  choose(site: Site): void { this.mission.choose(site); }
 
   /** Another desert: its name is announced again. */
   arrive(): void {

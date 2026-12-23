@@ -90,6 +90,7 @@
               <h3>Véhicule &amp; radio</h3>
               <dl>
                 <div><dt>Replacer le véhicule</dt><dd class="keys"><kbd data-key="KeyR">R</kbd></dd><dd class="buttons"><kbd data-key="Y">Y</kbd></dd></div>
+                <div><dt>Carte</dt><dd class="keys"><kbd data-key="KeyM Semicolon">M</kbd></dd><dd class="buttons"><kbd data-key="LeftStickClick">Clic stick gauche</kbd></dd></div>
                 <div><dt>Klaxon</dt><dd class="keys"><kbd data-key="KeyG">G</kbd></dd><dd class="buttons"><kbd data-key="Right">Croix →</kbd></dd></div>
                 <div><dt>Station suivante</dt><dd class="keys"><kbd data-key="KeyE">E</kbd></dd><dd class="buttons"><kbd data-key="LB">LB</kbd></dd></div>
                 <div><dt>Choisir une station</dt><dd class="keys">maintenir <kbd data-key="KeyE">E</kbd></dd><dd class="buttons">maintenir <kbd data-key="LB">LB</kbd></dd></div>
@@ -101,6 +102,7 @@
       </div>
       <div id="actions" class="reveal">
         <button id="home-button" type="button"><kbd class="keys">Échap</kbd><kbd class="buttons">☰</kbd> Accueil</button>
+        <button id="map-button" type="button"><kbd class="keys">M</kbd><kbd class="buttons">Clic stick gauche</kbd> Carte</button>
         <button id="help-button" type="button"><kbd class="keys">H</kbd><kbd class="buttons">Croix ←</kbd> Commandes</button>
         <button id="new-world" type="button"><kbd class="keys">N</kbd><kbd class="buttons">Affichage</kbd> Autre désert</button>
         <button id="radio-button" type="button" hidden><kbd class="keys">E</kbd><kbd class="buttons">LB</kbd> Radio</button>
@@ -138,6 +140,12 @@
         <div id="radio-volume"><kbd class="keys">Molette</kbd><kbd class="buttons">Croix ↑ ↓</kbd><span id="radio-steps"></span></div>
       </div>
     </div>
+
+    <dialog id="world-map" tabindex="-1" aria-label="Carte du monde">
+      <canvas></canvas>
+      <div id="map-tag" role="status" hidden></div>
+      <button type="button"><kbd class="keys">M</kbd><kbd class="buttons">B</kbd> Fermer</button>
+    </dialog>
 
     <div id="loading"></div>
     <main id="menu">

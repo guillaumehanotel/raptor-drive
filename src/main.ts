@@ -16,6 +16,7 @@ import { GameAudio } from './audio';
 import { Ears } from './audio/ears';
 import { FollowCamera } from './camera';
 import { Hud } from './hud';
+import { WorldMap } from './world-map';
 import { Controls } from './input';
 import { Daylight, randomHour } from './daylight';
 import { Menu } from './menu';
@@ -303,6 +304,7 @@ async function main(): Promise<void> {
     newWorld: leaveWorld,
     help: () => hud.help.toggle(),
     horn: () => events.honk(),
+    map: () => openMap(),
   }, (pad) => document.body.classList.toggle('pad', pad));
   const input = controls.drive;
   const ears = new Ears(vehicle, world, terrain);
@@ -319,6 +321,16 @@ async function main(): Promise<void> {
   // A focused button would be pressed again by the space bar, which is the handbrake.
   document.querySelector('#actions')!.addEventListener('click', (e) => (e.target as HTMLElement).closest('button')?.blur());
   const hud = new Hud(terrain);
+  const map = new WorldMap(hud, (open) => {
+    controls.paused = open;
+    audio.hush(open);
+  });
+  const openMap = () => {
+    if (!menu.started || storm.blowing || radio?.isOpen) return;
+    const { x, z } = vehicle.body.position;
+    map.open(terrain.generator, { x, z, heading: vehicle.drawnHeading });
+  };
+  for (const id of ['minimap', 'map-button']) document.getElementById(id)!.addEventListener('click', openMap);
   const head = new Head();
   const carousel = new Carousel(cars, car, (id, direction) => void chooseCar(id, direction));
   const entrance = new Entrance(terrain);
@@ -537,6 +549,11 @@ async function main(): Promise<void> {
     const real = last === null ? 0 : (now - last) / 1000;
     const elapsed = bench ? FIXED_DT : THREE.MathUtils.clamp(real, 0, 0.1);
     last = now;
+    if (map.isOpen) { // everything waits behind it, as it was
+      controls.poll();
+      map.update(controls.pad, Math.min(real, 0.1));
+      return;
+    }
     if (!perf.frame(real)) return;
     resolution.update(real);
     if (bench) {
@@ -719,7 +736,7 @@ async function main(): Promise<void> {
   }
 
   // Hooks for automated checks (headless browser).
-  (window as unknown as { __game: unknown }).__game = { clearness, garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming; }, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, debris, leftovers, scene, radio, player, RAPIER };
+  (window as unknown as { __game: unknown }).__game = { map, clearness, garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming; }, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, debris, leftovers, scene, radio, player, RAPIER };
 }
 
 main().catch((err) => {

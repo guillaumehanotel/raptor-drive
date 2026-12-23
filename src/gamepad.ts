@@ -1,9 +1,9 @@
 import type { Command } from './input';
 
 // Button numbers of the "standard" layout, which browsers give to every Xbox controller.
-const BUTTON = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, RIGHT_STICK: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+const BUTTON = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, LEFT_STICK: 10, RIGHT_STICK: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 const PAD_KEYS = { A: BUTTON.A, B: BUTTON.B, X: BUTTON.X, Y: BUTTON.Y, LB: BUTTON.LB, RB: BUTTON.RB, LT: BUTTON.LT, RT: BUTTON.RT,
-  RightStickClick: BUTTON.RIGHT_STICK, Up: BUTTON.UP, Down: BUTTON.DOWN, Left: BUTTON.LEFT, Right: BUTTON.RIGHT, Menu: BUTTON.MENU };
+  LeftStickClick: BUTTON.LEFT_STICK, RightStickClick: BUTTON.RIGHT_STICK, Up: BUTTON.UP, Down: BUTTON.DOWN, Left: BUTTON.LEFT, Right: BUTTON.RIGHT, Menu: BUTTON.MENU };
 const COMMANDS: [number, Command][] = [
   [BUTTON.Y, 'reset'],
   [BUTTON.RIGHT_STICK, 'recenter'],
@@ -11,6 +11,7 @@ const COMMANDS: [number, Command][] = [
   [BUTTON.VIEW, 'newWorld'],
   [BUTTON.LEFT, 'help'],
   [BUTTON.RIGHT, 'horn'],
+  [BUTTON.LEFT_STICK, 'map'],
 ];
 const STICK_DEADZONE = 0.14; // worn sticks do not come back exactly to the center
 const TRIGGER_DEADZONE = 0.05;
@@ -28,6 +29,9 @@ export class XboxPad {
   boost = false;
   radio = false; // held
   look = { x: 0, y: 0 }; // right stick, y positive = pulled down
+  stick = { x: 0, y: 0 }; // left stick, y positive = pulled down
+  /** Sticks pushed in since last time. */
+  clicked = { left: false, right: false };
   zoom = 0; // 1 = closer, -1 = farther
   /** One step per press, for the title screen. `pause` opens it from the road, and leaves it. */
   menu = { move: 0, change: 0, page: 0, confirm: false, back: false, pause: false };
@@ -79,8 +83,10 @@ export class XboxPad {
       back: fresh(BUTTON.B) > 0,
       pause: fresh(BUTTON.MENU) > 0,
     };
+    this.stick = { x: stick, y: axis(1) };
+    this.clicked = { left: fresh(BUTTON.LEFT_STICK) > 0, right: fresh(BUTTON.RIGHT_STICK) > 0 };
     this.leaned = { x, y };
-    this.active ||= y !== 0;
+    this.active ||= this.stick.y !== 0;
     this.before = down;
     return pressed;
   }

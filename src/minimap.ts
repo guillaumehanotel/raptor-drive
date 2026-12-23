@@ -1,6 +1,8 @@
 import { minor, type Site } from './atlas';
 import { BONE, GRAPHITE } from './palette';
+import { INK, paper, relief, SAND } from './paper';
 import { drawPictogram } from './pictograms';
+import { drawSite } from './site-icons';
 import type { Terrain } from './terrain';
 import { CHUNK, type ChunkData, SIDE } from './worldgen';
 
@@ -12,14 +14,6 @@ const ZOOM_RATE = 0.7; // 1/s
 const SCALE_BAR = 250; // m
 const CONTOUR = 7; // m of height between two lines
 const REDRAW = 1 / 30; // s
-
-// Paper map tints.
-const SAND = [213, 189, 150];
-const ROCK = [141, 112, 88];
-const GRAVEL = [186, 164, 134];
-const SALT = [240, 233, 218];
-const TRAIL = [238, 219, 182];
-const INK = [92, 68, 50];
 
 /** Topographic map centered on the truck, turning with the view: up is always straight ahead. */
 export class Minimap {
@@ -71,17 +65,7 @@ export class Minimap {
     const toScreen = (dx: number, dz: number): [number, number] => [-dx * cos + dz * sin, -dx * sin - dz * cos];
     for (const site of sites) {
       const [px, py] = toScreen(site.x - x, site.z - z);
-      c.fillStyle = site.kind === 'oasis' ? '#237878' : '#9d4228';
-      c.strokeStyle = '#fff1d0';
-      c.lineWidth = 1.5;
-      c.beginPath();
-      c.moveTo(px, py - 7);
-      c.lineTo(px + 6, py);
-      c.lineTo(px, py + 7);
-      c.lineTo(px - 6, py);
-      c.closePath();
-      c.fill();
-      c.stroke();
+      drawSite(c, site.kind, px, py, 24);
     }
     // The start stays on the rim when it is out of range.
     const [sx, sy] = toScreen(-x, -z);
@@ -161,27 +145,19 @@ export class Minimap {
     canvas.width = canvas.height = size;
     const context = canvas.getContext('2d')!;
     const image = context.createImageData(size, size);
-    const { heights, normals, surface, trail, routes } = data;
+    const { heights, normals, surface, trail, routes } = data, color = [0, 0, 0];
     for (let j = 0; j < size; j++) {
       for (let i = 0; i < size; i++) {
         const k = j * SIDE + i;
         const level = Math.floor(heights[k] / CONTOUR);
         const line = level !== Math.floor(heights[k + 1] / CONTOUR) || level !== Math.floor(heights[k + SIDE] / CONTOUR);
-        const rock = surface[k * 4] > 0.4 || normals[k * 3 + 1] < 0.72 ? 1 : 0; // flat tints, as printed
-        // Light from the top left of the sheet, whatever the real sun does: the map-making habit.
-        const relief = 1 + 0.32 * (-normals[k * 3] - normals[k * 3 + 2]);
+        const rock = surface[k * 4] > 0.4 || normals[k * 3 + 1] < 0.72;
+        const light = relief(normals[k * 3], normals[k * 3 + 2]), road = routes[k * 4];
+        paper(color, { rock, salt: surface[k * 4 + 1], gravel: surface[k * 4 + 2], trail: trail[k], mud: routes[k * 4 + 3] ?? 0 });
         for (let n = 0; n < 3; n++) {
-          let v = SAND[n];
-          v += (GRAVEL[n] - v) * Math.min(1, surface[k * 4 + 2] * 1.2);
-          v += (SALT[n] - v) * surface[k * 4 + 1];
-          v += (TRAIL[n] - v) * Math.min(1, trail[k] * 1.6);
-          if (rock) v = ROCK[n];
-          const wet = routes[k * 4 + 3] ?? 0;
-          if (wet > 0) v += ([78, 144, 136][n] - v) * wet;
-          else v *= 1 + wet * 0.45;
-          const road = routes[k * 4];
+          let v = color[n];
           if (road > 0) v += ((routes[k * 4 + 2] > 0 ? 70 : INK[n] + 30) - v) * (0.45 + road * 0.55);
-          v *= relief;
+          v *= light;
           if (line) v += (INK[n] - v) * (rock ? 0.5 : 0.38);
           image.data[(j * size + i) * 4 + n] = v;
         }

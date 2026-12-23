@@ -20,6 +20,7 @@ export class GameAudio {
   private node: AudioWorkletNode | null = null;
   private gain: GainNode | null = null;
   private ready = false;
+  private hushed = false;
 
   constructor(private readonly radio: RadioPlayer | null) {
     const volume = Number.parseFloat(localStorage.getItem(VOLUME_KEY) ?? '');
@@ -34,6 +35,12 @@ export class GameAudio {
   wake(): void {
     if (!this.context) this.start().catch((err) => console.error('Sound unavailable', err));
     else if (this.context.state === 'suspended' && !document.hidden) void this.context.resume();
+  }
+
+  /** The game waits: the vehicle and the desert are silent, not the radio. */
+  hush(hushed: boolean): void {
+    this.hushed = hushed;
+    this.refresh();
   }
 
   setVolume(volume: number): void {
@@ -118,6 +125,6 @@ export class GameAudio {
     this.radio?.setActive(!document.hidden);
     if (document.hidden) void this.context.suspend();
     else void this.context.resume();
-    this.gain.gain.setTargetAtTime(VOLUME * this.volume ** 1.5, this.context.currentTime, 0.05);
+    this.gain.gain.setTargetAtTime(this.hushed ? 0 : VOLUME * this.volume ** 1.5, this.context.currentTime, 0.05);
   }
 }

@@ -12,6 +12,8 @@ const SAND = new THREE.Color(0xc08a52);
 export class Sandstorm {
   /** Nothing is visible outside: the world may be swapped, time stands still. */
   blind = false;
+  /** On its way to another world, or back from it. */
+  get blowing(): boolean { return this.phase !== 'calm'; }
   /** Sand of a natural storm, 0..1: one never stops seeing the road. */
   veil = 0;
   private thickness = 0; // 0 = clear air, 1 = blind

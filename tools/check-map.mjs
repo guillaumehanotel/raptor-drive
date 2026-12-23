@@ -1,0 +1,143 @@
+// The large map in the built game, on the graphics card: node tools/check-map.mjs [folder for the pictures]
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { preview } from 'vite';
+import { launchOnCard } from './gpu.mjs';
+
+const dir = process.argv[2] ?? 'bench-results/map';
+await mkdir(dir, { recursive: true });
+const server = await preview({ logLevel: 'error', preview: { host: '127.0.0.1', port: 0 } });
+const browser = await launchOnCard();
+try {
+  const page = await browser.newPage({ viewport: { width: 1600, height: 900 } }), errors = [];
+  page.setDefaultTimeout(30000);
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('raptor-drive:zombies', 'off');
+    const buttons = Array.from({ length: 17 }, () => ({ value: 0, pressed: false })), pad = { connected: true, mapping: 'standard', timestamp: 1, axes: [0, 0, 0, 0], buttons };
+    window.plug = () => { navigator.getGamepads = () => [pad]; return pad; };
+  });
+  await page.goto(`${server.resolvedUrls.local[0]}?seed=42&gen=2&hour=11`);
+  await page.waitForFunction(() => window.__game && !document.body.classList.contains('rehearsal'), null, { timeout: 90000 });
+  const key = (code, letter = '') => page.evaluate(([code, key]) => { for (const type of ['keydown', 'keyup']) document.body.dispatchEvent(new KeyboardEvent(type, { code, key, bubbles: true, cancelable: true })); }, [code, letter]);
+  const images = (n = 4) => page.evaluate(async (n) => { while (n--) await new Promise(requestAnimationFrame); }, n);
+  const isOpen = () => page.evaluate(() => window.__game.map.isOpen);
+  const filled = () => page.waitForFunction(() => { const { map } = window.__game; return map.idle.length && !map.asked.size; }, null, { timeout: 40000 });
+  const view = (scale, x, z) => page.evaluate(([scale, x, z]) => { const { map } = window.__game; map.scale = scale; if (x !== undefined) map.center = { x, z }; map.stale = true; }, [scale, x, z]);
+  const shot = async (name) => { await images(); await filled(); await images(); await page.screenshot({ path: `${dir}/${name}.png` }); };
+
+  await key('KeyM', 'm');
+  assert.equal(await isOpen(), false, 'not from the title screen');
+  await page.evaluate(() => { const g = window.__game; g.menu.play(); g.menu.update(0, 0, g.daylight.hour, 10); });
+  await images(20);
+  await page.screenshot({ path: `${dir}/corner.png` });
+  await key('KeyM', ','); // M is the letter, wherever it is
+  assert.equal(await isOpen(), false);
+  const truck = () => page.evaluate(() => { const { vehicle: v, daylight } = window.__game; return { at: v.chassis.translation(), speed: v.chassis.linvel(), hour: daylight.hour }; });
+  await page.evaluate(() => window.__game.vehicle.chassis.setLinvel({ x: 0, y: 0, z: 15 }, true));
+  const before = await page.evaluate(() => {
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'Semicolon', key: 'm', bubbles: true }));
+    const { vehicle: v, daylight } = window.__game;
+    return { at: v.chassis.translation(), speed: v.chassis.linvel(), hour: daylight.hour };
+  });
+  assert.equal(await isOpen(), true, 'M on a French keyboard');
+  const start = Date.now();
+  await page.waitForFunction(() => window.__game.map.shown.length > 5);
+  console.log(`places after ${Date.now() - start} ms`);
+  await shot('middle');
+  await view(24);
+  const wide = Date.now();
+  await images();
+  await filled();
+  console.log(`widest ground after ${Date.now() - wide} ms`);
+  await shot('wide');
+
+  // Moving the sheet: how long an image takes to draw.
+  console.log('drawing, ms', await page.evaluate(async () => {
+    const { map } = window.__game, out = {};
+    for (const scale of [24, 9, 4]) {
+      map.scale = scale;
+      const times = [];
+      for (let n = 0; n < 60; n++) { map.pan(3, 2); const t = performance.now(); map.draw(); times.push(performance.now() - t); await new Promise(requestAnimationFrame); }
+      times.sort((a, b) => a - b);
+      out[scale] = [times[30], times[59]].map((t) => +t.toFixed(1));
+    }
+    return out;
+  }));
+  await view(4, 0, 0);
+  await shot('close');
+
+  // Drag, wheel, pick a place.
+  await view(9, 0, 0);
+  await page.mouse.move(800, 450);
+  await page.mouse.down();
+  await page.mouse.move(700, 400, { steps: 4 });
+  await page.mouse.up();
+  assert.deepEqual(await page.evaluate(() => { const { x, z } = window.__game.map.center; return [Math.round(x), Math.round(z)]; }), [900, 450], 'the sheet follows the pointer');
+  const under = () => page.evaluate(() => { const { map } = window.__game; return [map.center.x + (400 - 800) * map.scale, map.center.z + (300 - 450) * map.scale].map(Math.round); });
+  await page.mouse.move(400, 300);
+  const held = await under();
+  await page.mouse.wheel(0, 300);
+  await images();
+  assert.deepEqual(await under(), held, 'the wheel zooms around the pointer');
+  await view(9, 0, 0);
+  await filled();
+  await images();
+  const pick = await page.evaluate(() => {
+    const { map, hud } = window.__game;
+    const site = map.shown.find((s) => { const [x, y] = map.toScreen(s.x, s.z); return s.x !== hud.goal?.x && x > 200 && x < 1300 && y > 100 && y < 800; });
+    const [x, y] = map.toScreen(site.x, site.z);
+    return { x, y, kind: site.kind, at: [site.x, site.z] };
+  });
+  await page.mouse.move(pick.x, pick.y);
+  await images();
+  console.log('tag:', await page.textContent('#map-tag'));
+  await page.mouse.click(pick.x, pick.y);
+  const goal = () => page.evaluate(() => { const { goal } = window.__game.hud; return [goal.x, goal.z]; });
+  assert.deepEqual(await goal(), pick.at, `${pick.kind} is where to go`);
+  await shot('picked');
+  await key('KeyN', 'n');
+  await page.keyboard.press('Escape');
+  await images();
+  assert.equal(await isOpen(), false, 'Escape closes it');
+  assert.equal(await page.evaluate(() => window.__game.menu.started && !window.__game.storm.blowing && !document.querySelector('dialog').open), true, 'and nothing else heard the keys');
+  const after = await truck();
+  assert.ok(Math.hypot(after.at.x - before.at.x, after.at.z - before.at.z) < 6 && after.speed.z > 9 && Math.abs(after.hour - before.hour) < 0.05, `the game waited: ${JSON.stringify([before, after])}`);
+  await images(10);
+  assert.deepEqual(await goal(), pick.at, 'kept on the road');
+
+  // The same with a gamepad.
+  await page.evaluate(() => { window.pad = window.plug(); });
+  const press = async (n) => { await page.evaluate((n) => { window.pad.buttons[n].value = 1; }, n); await images(3); await page.evaluate((n) => { window.pad.buttons[n].value = 0; }, n); await images(3); };
+  await press(10);
+  assert.equal(await isOpen(), true, 'left stick pushed in');
+  await page.evaluate(() => { const { map } = window.__game; map.center = { x: 0, z: 0 }; window.pad.axes[0] = 1; });
+  await images(20);
+  await page.evaluate(() => { window.pad.axes[0] = 0; });
+  assert.ok(await page.evaluate(() => window.__game.map.center.x) > 300, 'the stick moves the sheet');
+  const other = await page.evaluate(() => { const { map, hud } = window.__game, s = map.shown.find((s) => s.x !== hud.goal.x); map.center = { x: s.x, z: s.z }; map.stale = true; return [s.x, s.z]; });
+  await images();
+  await press(0);
+  assert.deepEqual(await goal(), other, 'A picks what is in the middle');
+  await page.screenshot({ path: `${dir}/pad.png` });
+  await press(1);
+  assert.equal(await isOpen(), false, 'B closes');
+
+  // Another world.
+  await key('KeyN', 'n');
+  await key('KeyM', 'm');
+  assert.equal(await isOpen(), false, 'not in the storm');
+  await page.waitForFunction(() => window.__game.terrain.generator.seed !== 42 && !window.__game.storm.blowing, null, { timeout: 60000 });
+  await key('KeyM', 'm');
+  await images();
+  await filled();
+  assert.equal(await page.evaluate(() => {
+    const { map, terrain } = window.__game;
+    return map.shown.length > 0 && map.shown.every((s) => terrain.generator.atlas.places(Math.floor(s.x / 3072), Math.floor((s.z + 512) / 3072)).concat(...[-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => terrain.generator.atlas.places(Math.floor(s.x / 3072) + a, Math.floor((s.z + 512) / 3072) + b)))).some((p) => p.x === s.x && p.z === s.z));
+  }), true, 'the places are those of the new world');
+  assert.deepEqual(errors, []);
+  console.log('Map OK');
+} finally {
+  await browser.close();
+  await server.close();
+}

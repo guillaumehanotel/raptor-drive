@@ -14,6 +14,11 @@ export class Mission {
     this.world = terrain.generator;
   }
 
+  /** The place the player picked, until it is reached. */
+  choose(site: Site): void {
+    this.target = site;
+  }
+
   /** Returns the place reached on this very call, if any. */
   update(x: number, z: number): Site | null {
     if (this.world !== this.terrain.generator) {

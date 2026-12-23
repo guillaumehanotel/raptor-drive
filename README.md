@@ -20,7 +20,7 @@ Chaque véhicule est chargé une seule fois par session. Après la première ima
 
 Après un nouvel export des véhicules, lancer `node tools/pack-cars.mjs` pour compresser les fichiers GLB de `public/models` avec Meshopt et WebP. Les véhicules déjà compressés sont ignorés.
 
-Commandes : Z/↑ accélérer · S/↓ freiner puis reculer · Q/D ou ←/→ tourner · Espace frein à main · Maj ou Alt gauche boost (X à la manette) · R remettre sur ses roues · Échap menu.
+Commandes : Z/↑ accélérer · S/↓ freiner puis reculer · Q/D ou ←/→ tourner · Espace frein à main · Maj ou Alt gauche boost (X à la manette) · M carte · R remettre sur ses roues · Échap menu.
 
 Caméra (comme dans Blender) : clic molette orbiter · Maj + clic molette déplacer · molette zoomer · C recentrer · V (ou B à la manette) vue conducteur.
 
@@ -171,8 +171,12 @@ gardent des ornières plus marquées.
 - `node tools/test-sites.mjs` mesure la fréquence de chaque lieu et la ressemblance entre voisins.
 - `src/sites.ts` assemble les ouvrages et leur géométrie de collision. Les petits détails disparaissent
   au loin. Les nappes d’eau des oasis recouvrent un fond boueux peu profond.
-- La mini-carte indique les routes, les pistes et les sites par des losanges. Le nom du lieu s’affiche
-  à l’approche.
+- La mini-carte indique les routes, les pistes et les sites, avec une icône par type de lieu (`src/site-icons.ts`, icônes
+  Tabler). Le nom du lieu s’affiche à l’approche.
+- **M** (clic du stick gauche à la manette, ou clic sur la mini-carte) ouvre la **carte du monde** (`src/world-map.ts`) et met
+  le jeu en pause. Glisser ou ZQSD pour se déplacer, molette pour zoomer, C pour revenir au véhicule, clic sur un lieu pour en
+  faire la destination. `src/map.worker.ts` calcule d’abord les lieux et les routes, puis le relief. Contrôle :
+  `node tools/check-map.mjs [dossier]`.
 - **Décors en modèles 3D** : station-service, poteaux électriques, immeubles en ruine et wagons-citernes viennent de quatre
   packs Sketchfab. `node tools/build-sites.mjs [station|poles|ruins|train]` les allège et écrit `public/models/sites/`, avec
   jusqu’à trois niveaux de détail selon la distance (`PACKS` dans `src/site-models.ts`). Au loin, un immeuble est une boîte

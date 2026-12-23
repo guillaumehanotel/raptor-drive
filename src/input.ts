@@ -1,4 +1,5 @@
 import { XboxPad } from './gamepad';
+import { isMapKey } from './world-map';
 
 /** What the driver asks for. Keys give all or nothing, a gamepad anything in between. */
 export interface DriveInput {
@@ -9,7 +10,7 @@ export interface DriveInput {
   boost: boolean;
 }
 
-export type Command = 'reset' | 'recenter' | 'view' | 'newWorld' | 'help' | 'horn';
+export type Command = 'reset' | 'recenter' | 'view' | 'newWorld' | 'help' | 'horn' | 'map';
 
 // Read by physical key position (e.code) so ZQSD on AZERTY and WASD on QWERTY both work.
 const DRIVE_KEYS = {
@@ -33,13 +34,15 @@ export class Controls {
   private radioTapped = false; // since the last poll: a quick press may start and end between two frames
   /** The menu is open: it has the keys and the buttons. */
   enabled = false;
+  /** The large map is open: same thing, for a moment. */
+  paused = false;
   private readonly down = new Set<string>();
   private usingPad = false;
 
   constructor(private readonly commands: Record<Command, () => void>, private readonly onDevice: (pad: boolean) => void) {
     window.addEventListener('keydown', (e) => {
       this.use(false);
-      const command = COMMAND_KEYS[e.code];
+      const command = isMapKey(e) ? 'map' : COMMAND_KEYS[e.code];
       if (!this.enabled && command !== 'newWorld') return;
       if (held.has(e.code)) {
         this.down.add(e.code);
@@ -59,7 +62,7 @@ export class Controls {
     const { pad, drive } = this;
     const pressed = pad.poll();
     if (pad.active) this.use(true);
-    if (!this.enabled) {
+    if (!this.enabled || this.paused) {
       Object.assign(drive, { throttle: 0, reverse: 0, steer: 0, handbrake: true, boost: false });
       return;
     }
