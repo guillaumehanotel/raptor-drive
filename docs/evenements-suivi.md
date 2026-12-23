@@ -7,7 +7,7 @@ Mise en œuvre de `docs/idees-evenements-dynamiques.md`, commencée le 23/12/202
 
 ## Prochaine action
 
-Bilan et mail. Scripts de travail : `bench-results/night/` (hors git). **Une seule capture à la fois** : deux navigateurs en parallèle ont fait redémarrer le pilote de la carte graphique.
+Terminé. Scripts de travail : `bench-results/night/` (hors git). **Une seule capture à la fois** : deux navigateurs en parallèle ont fait redémarrer le pilote de la carte graphique.
 
 ## Lots
 
@@ -29,7 +29,7 @@ Bilan et mail. Scripts de travail : `bench-results/night/` (hors git). **Une seu
 | 13 Chaînes et mystères | fait | voir git |
 | 14 Radio | fait | voir git |
 | 15 Équilibrage | fait | fréquences de `RULES` et `LOCAL`, relecture critique, voir git |
-| 16 Bilan, mail, extinction | à faire | |
+| 16 Bilan, mail, extinction | fait | `docs/bilan-evenements.html` ; mail à envoyer à la main, extinction sans objet après 08:30 |
 
 ## Décisions
 
