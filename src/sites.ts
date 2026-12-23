@@ -406,12 +406,15 @@ export function buildSite(site: Site) {
     case 'rail':
       for (const d of [-1, 1]) line(iron, 0, 0.08, d * GAUGE, 210, 0.18, 0.12);
       for (let x = -104; x < 105; x += 2) line(rust, x, 0, 0, 0.44, 0.1, 2.6);
-      for (let x = 27; x < 100; x += 19.2) {
-        model('train', 'tankcar', x, 0.17, 0, roll() < 0.5 ? 0 : Math.PI);
+      // The forgotten wagons stand on a siding: trains still pass.
+      for (const d of [-1, 1]) line(iron, 62, 0.08, 5.6 + d * GAUGE, 86, 0.18, 0.12);
+      for (let x = 20; x < 105; x += 2) line(rust, x, 0, 5.6, 0.44, 0.1, 2.6);
+      for (let x = 32; x < 100; x += 19.2) {
+        model('train', 'tankcar', x, 0.17, 5.6, roll() < 0.5 ? 0 : Math.PI);
         standIn(() => {
-          tank(rust, x, 2.6, 0, 3.4, 16.2, 0, halfPi);
-          for (const d of [-1, 1]) block(iron, x + d * 6.4, 0.7, 0, 3.4, 1.1, 2.4);
-          block(iron, x, 1.1, 0, 18.6, 0.4, 0.8);
+          tank(rust, x, 2.6, 5.6, 3.4, 16.2, 0, halfPi);
+          for (const d of [-1, 1]) block(iron, x + d * 6.4, 0.7, 5.6, 3.4, 1.1, 2.4);
+          block(iron, x, 1.1, 5.6, 18.6, 0.4, 0.8);
         });
       }
       break;

@@ -12,6 +12,8 @@ const SAND = new THREE.Color(0xc08a52);
 export class Sandstorm {
   /** Nothing is visible outside: the world may be swapped, time stands still. */
   blind = false;
+  /** Sand of a natural storm, 0..1: one never stops seeing the road. */
+  veil = 0;
   private thickness = 0; // 0 = clear air, 1 = blind
   private phase: 'calm' | 'rising' | 'blind' | 'falling' = 'calm';
   private hour = 0;
@@ -54,7 +56,8 @@ export class Sandstorm {
 
   /** Once per drawn frame, after the fog has been set for the ground already loaded. */
   update(dt: number): void {
-    if (this.phase === 'calm') return;
+    const veil = this.phase === 'calm' ? Math.min(0.62, this.veil * 0.62) : 0;
+    if (this.phase === 'calm' && veil < 0.01) { this.cloud.visible = false; return; }
     if (this.phase === 'rising' && (this.thickness += dt / RISE) >= 1) {
       this.thickness = 1;
       this.phase = 'blind';
@@ -74,12 +77,14 @@ export class Sandstorm {
     } else if (this.phase === 'falling' && (this.thickness -= dt / FALL) <= 0) {
       this.thickness = 0;
       this.phase = 'calm';
+      this.cloud.visible = false;
+      return;
     }
-    this.cloud.visible = this.phase !== 'calm';
-    this.fog.far = Math.min(this.fog.far, SIGHT.clear * (SIGHT.thick / SIGHT.clear) ** this.thickness);
+    this.cloud.visible = true;
+    this.fog.far = Math.min(this.fog.far, SIGHT.clear * (SIGHT.thick / SIGHT.clear) ** Math.max(this.thickness, veil * 0.6));
     const { uTime, uThickness, uColor } = this.cloud.material.uniforms;
     uTime.value += dt;
-    uThickness.value = this.thickness;
+    uThickness.value = Math.max(this.thickness, veil);
     uColor.value.copy(SAND).multiply(this.daylight.tint).lerp(this.fog.color, 0.45);
   }
 }

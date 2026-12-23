@@ -76,6 +76,14 @@ interface Route {
   crossing: { kind: Kind; x: number; z: number; offset: number; y: number; skew: number };
   lost: ((d: number) => number) | null;
 }
+/** A point in the middle of a road or a railway. Yaw and pitch of what moves north, or east. */
+export interface Lane {
+  x: number; y: number; z: number; yaw: number; pitch: number;
+  width: number; // half, m
+  dirt: boolean;
+  crossing: { kind: Kind; away: number; x?: number };
+  lost: number;
+}
 /** Utility poles along the main road: m between two of them, and the fewest in a row. */
 const POLES = { step: 46, least: 6 };
 /** A track from one main place to the next: m from the main road, m from the column, m of ground it is laid level across. */
@@ -264,6 +272,57 @@ export class Atlas {
       [{ from: 0, to: 1, value: a.y }, { from: n - 1, to: n, value: b.y }]);
     const yAt = (x: number) => line.at(x - x0);
     return { a, b, zAt, yAt };
+  }
+
+  /** The middle of main road `i`, however far: every road that runs north is one line as a function of z. */
+  main(i: number, z: number): Lane {
+    let j = Math.floor((z + 512) / SPACING);
+    if (z < this.node(i, j).z) j--;
+    else if (z >= this.node(i, j + 1).z) j++;
+    const route = this.route(i, j), d = z - this.node(i, j).z, { crossing } = route;
+    return {
+      x: route.way.at(d), y: route.grade.at(d), z, yaw: Math.atan(route.way.slope(d)), pitch: -Math.atan(route.grade.slope(d)),
+      width: route.width, dirt: route.dirt, crossing: { kind: crossing.kind, away: Math.abs(z - crossing.z) }, lost: route.lost ? route.lost(d) : 0,
+    };
+  }
+
+  /** The side road of row `j` as a function of x, where there is one. */
+  side(j: number, x: number): Lane | null {
+    let i = Math.floor(x / SPACING);
+    if (x < this.node(i, j).x) i--;
+    else if (x >= this.node(i + 1, j).x) i++;
+    if (!this.hasSide(i, j)) return null;
+    const { way, grade } = this.sidewayOf(i, j), d = x - this.node(i, j).x;
+    return { x, y: grade.at(d), z: way.at(d), yaw: Math.PI / 2 - Math.atan(way.slope(d)), pitch: -Math.atan(grade.slope(d)), width: 4, dirt: true, crossing: { kind: 'sign', away: Infinity }, lost: 0 };
+  }
+
+  /** The railway of row `j` as a function of x, where there is one. */
+  rails(j: number, x: number): Lane | null {
+    if (this.corridor(j) !== 'rail') return null;
+    let i = Math.floor(x / SPACING);
+    if (x < this.crossing(i, j).x) i--;
+    else if (x >= this.crossing(i + 1, j).x) i++;
+    const key = `${i},${j}`;
+    let span = this.spans.get(key);
+    if (!span) {
+      if (this.spans.size >= 24) this.spans.delete(this.spans.keys().next().value!);
+      this.spans.set(key, span = this.span(i, j));
+    }
+    const e = 2, held = (at: number) => at < span!.a.x + CORRIDOR_HOLD ? span!.a.y : at > span!.b.x - CORRIDOR_HOLD ? span!.b.y : span!.yAt(at);
+    const slope = (span.zAt(x + e) - span.zAt(x - e)) / (2 * e), climb = (held(x + e) - held(x - e)) / (2 * e);
+    const near = x - span.a.x < span.b.x - x ? span.a : span.b;
+    return { x, y: held(x), z: span.zAt(x), yaw: Math.PI / 2 - Math.atan(slope), pitch: -Math.atan(climb), width: 2, dirt: true, crossing: { kind: 'rail', away: Math.abs(x - near.x), x: near.x }, lost: 0 };
+  }
+  private readonly spans = new Map<string, ReturnType<Atlas['span']>>();
+  private readonly sideways = new Map<string, ReturnType<Atlas['sideway']>>();
+  private sidewayOf(i: number, j: number) {
+    const key = `${i},${j}`;
+    let known = this.sideways.get(key);
+    if (!known) {
+      if (this.sideways.size >= 24) this.sideways.delete(this.sideways.keys().next().value!);
+      this.sideways.set(key, known = this.sideway(i, j));
+    }
+    return known;
   }
 
   private node(i: number, j: number): Point {

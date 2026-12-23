@@ -13,6 +13,7 @@ const DISTANCE = 58; // m, where the shadow camera stands
 const SHADOW_SIZE = 25; // m around the truck
 const MOON = { color: new THREE.Color(0x9fb9ea), intensity: 1.5 };
 const DEG = 180 / Math.PI;
+const VEIL = new THREE.Color();
 
 /** Night comes as often as it lasts on screen, not as often as on the clock. */
 export function randomHour(): number {
@@ -97,6 +98,33 @@ export class Daylight {
     this.light.position.copy(p).add(this.offset);
   }
 
+  private gone = 0;
+  private readonly air = { dark: 0, red: 0, sand: 0, ash: 0, eclipse: 0 };
+  /** The weather takes light away and colours the haze. Redrawn only when it shows. */
+  cover(air: { dark: number; red: number; sand: number; ash: number; eclipse: number }): void {
+    const { air: now } = this;
+    if (Math.abs(air.dark - now.dark) + Math.abs(air.red - now.red) + Math.abs(air.sand - now.sand) + Math.abs(air.ash - now.ash) + 2 * Math.abs(air.eclipse - now.eclipse) < 0.012) return;
+    Object.assign(now, { dark: air.dark, red: air.red, sand: air.sand, ash: air.ash, eclipse: air.eclipse });
+    this.turn();
+  }
+  private veil(): void {
+    const { dark, red, sand, ash, eclipse } = this.air;
+    this.gone = 0;
+    if (dark + red + sand + ash + eclipse < 0.004) return;
+    const { now } = this, day = 1 - this.night, gone = Math.min(0.97, Math.max(dark * 0.8, eclipse * 0.96, ash * 0.75, red * 0.7)), light = 1 - gone, tone = VEIL;
+    now.sun *= 1 - Math.min(0.99, Math.max(dark, eclipse * 0.985, ash * 0.9, red * 0.85, sand * 0.55));
+    this.gone = gone;
+    now.bounce *= 1 - 0.8 * gone;
+    for (const key of COLORS) if (key !== 'light') {
+      now[key].multiplyScalar(light);
+      const lum = now[key].r * 0.3 + now[key].g * 0.59 + now[key].b * 0.11;
+      now[key].lerp(tone.setRGB(lum * 1.35, lum * 0.9, lum * 0.52), 0.6 * sand * day);
+      now[key].lerp(tone.setRGB(lum * 0.85, lum * 0.85, lum * 0.9), Math.max(0.75 * ash, 0.7 * dark));
+      now[key].lerp(tone.setRGB(lum * 1.9, lum * 0.34, lum * 0.16), 0.9 * red);
+    }
+    this.night = Math.max(this.night, eclipse * 0.85);
+  }
+
   /** Hurries toward another hour, the shortest way around the clock. `share` of what is left, 1 = there. */
   hurry(hour: number, share: number): void {
     const left = ((((hour - this.hour) % 24) + 36) % 24) - 12;
@@ -117,6 +145,7 @@ export class Daylight {
     for (const key of COLORS) now[key].lerpColors(a[key], b[key], t);
     for (const key of ['sun', 'bounce'] as const) now[key] = THREE.MathUtils.lerp(a[key], b[key], t);
     this.night = THREE.MathUtils.smoothstep(-elevation, 0, 10);
+    this.veil();
 
     // One light for both: the full moon faces the sun, and neither shines while they change over.
     const moonlit = elevation < -1;
@@ -141,7 +170,7 @@ export class Daylight {
     SKY.uGlow.value.copy(now.light).multiplyScalar(THREE.MathUtils.smoothstep(elevation, -8, 3));
     SKY.uNight.value = this.night;
     this.fog.color.copy(now.haze);
-    this.scene.environmentIntensity = 1 + 1.3 * this.night; // shadows stay readable
+    this.scene.environmentIntensity = (1 + 1.3 * this.night) * (1 - 0.65 * this.gone); // shadows stay readable
     this.tint.setScalar(now.bounce).lerp(now.light, elevation > 0 ? 0.25 * now.bounce : 0);
     this.renderer.toneMappingExposure = THREE.MathUtils.lerp(1.15, 1.8, this.night); // the eye gets used to it
 

@@ -23,7 +23,7 @@ export const SKY = {
 };
 
 /** Color of the sky right above the horizon, the same for the sky and for the haze in front of it. */
-const HORIZON_GLSL = `
+export const HORIZON_GLSL = `
   uniform vec3 uSun, uHaze, uNear, uFar, uGlow;
   uniform float uLow;
   // 0 = opposite the sun, 1 = on its side.

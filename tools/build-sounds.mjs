@@ -2,7 +2,7 @@
 // Each take starts right on its attack, at the same loudness as the others, in mono. Writes public/sounds/ and its license note.
 // The voices of the Uruk-hai come from the folder given by URUK_SOUNDS (../uruk-hai/sounds by default), one file per number.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 
 const RATE = 44100;
 const LOUDNESS = 0.25; // RMS of the loudest 50 ms
@@ -34,8 +34,8 @@ const URUK_SOUNDS = process.env.URUK_SOUNDS ?? '../uruk-hai/sounds';
 for (const [kind, takes] of Object.entries(URUKS)) TAKES[`uruk-${kind}`] = takes.map(([n, longest]) => [n, null, 0, longest]);
 const OUT = 'public/sounds/';
 
-rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
+for (const file of readdirSync(OUT)) if (file.endsWith('.mp3')) rmSync(OUT + file); // world/ belongs to build-world-sounds.mjs
 const notes = [];
 for (const [kind, takes] of Object.entries(TAKES)) {
   takes.forEach(([file, title, from, longest], n) => {

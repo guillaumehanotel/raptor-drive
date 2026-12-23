@@ -45,6 +45,32 @@ export function dustColor(s: Surface, target: THREE.Color): THREE.Color {
 
 /** Time of day for the baked shadows. */
 export const SUN_HOUR: THREE.IUniform<number> = { value: 12 };
+/** What the weather does to the ground: wet 0..1, shadows of clouds 0..1, hot air 0..1, time in s. */
+export const AIR = {
+  uAir: { value: new THREE.Vector4(0, 0, 0, 0) },
+  uShower: { value: new THREE.Vector4(0, 0, 1, 0) }, // x, z, radius in m, strength: rain on one place only
+};
+const CLOUD_CELL = 620; // m
+const cloudHash = (x: number, y: number) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
+/** Share of the sun left under the passing clouds: same as `underClouds` below. */
+export function underClouds(x: number, z: number): number {
+  const { y: strength, w: time } = AIR.uAir.value;
+  if (strength <= 0) return 1;
+  const u = x / CLOUD_CELL - time * 0.0108, v = z / CLOUD_CELL - time * 0.0238, i = Math.floor(u), j = Math.floor(v);
+  const a = (u - i) ** 2 * (3 - 2 * (u - i)), b = (v - j) ** 2 * (3 - 2 * (v - j));
+  const n = (cloudHash(i, j) * (1 - a) + cloudHash(i + 1, j) * a) * (1 - b) + (cloudHash(i, j + 1) * (1 - a) + cloudHash(i + 1, j + 1) * a) * b;
+  return 1 - strength * THREE.MathUtils.smoothstep(n, 0.52, 0.74);
+}
+const AIR_GLSL = `
+  uniform vec4 uAir, uShower;
+  float cloudHash(vec2 c) { return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
+  float underClouds(vec2 at) {
+    if (uAir.y <= 0.0) return 1.0;
+    vec2 q = at / ${CLOUD_CELL.toFixed(1)} - uAir.w * vec2(0.0108, 0.0238), i = floor(q), f = fract(q);
+    f = f * f * (3.0 - 2.0 * f);
+    float n = mix(mix(cloudHash(i), cloudHash(i + vec2(1, 0)), f.x), mix(cloudHash(i + vec2(0, 1)), cloudHash(i + vec2(1, 1)), f.x), f.y);
+    return 1.0 - uAir.y * smoothstep(0.52, 0.74, n);
+  }`;
 /** Same as `sunlit` in sun.ts. */
 export const SUNLIT_GLSL = `
   uniform float uSunHour;
@@ -232,9 +258,12 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
         vLight = light;
         vRoute = route;
         vSurface = surface;`);
-    shader.fragmentShader = dimSun(shader.fragmentShader, 'sunlit(vLight)')
+    Object.assign(shader.uniforms, AIR);
+    shader.fragmentShader = dimSun(shader.fragmentShader, 'sunlit(vLight) * underClouds(vGroundPos.xz)')
       .replace('#include <common>', `#include <common>
         ${SUNLIT_GLSL}
+        ${AIR_GLSL}
+        float damp;
         uniform sampler2D uTracks;
         uniform vec2 uTrackCenter;
         uniform vec2 uWind;
@@ -446,7 +475,25 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
           }
         }
         ground *= 1.0 - (0.3 + 0.6 * asphalt) * rut.r + 0.06 * rut.g;
+        damp = max(uAir.x, uShower.w * smoothstep(uShower.z, uShower.z * 0.6, distance(vGroundPos.xz, uShower.xy)));
+        ground *= 1.0 - damp * (0.5 - 0.2 * rock);
         diffuseColor.rgb = ground;`)
+      .replace('#include <opaque_fragment>', `{
+          // Hot air bends the sky onto the flat ground far away, and puddles hold it when it has rained.
+          vec3 away = (vec4(normalize(vViewPosition), 0.0) * viewMatrix).xyz;
+          float far = length(vViewPosition), level = smoothstep(0.9965, 0.9995, normalize(vGroundNormal).y);
+          float mirror = 0.0;
+          if (uAir.z > 0.0) {
+            float shimmer = 0.006 * sin(vGroundPos.x * 0.21 + uAir.w * 5.0) + 0.004 * sin(vGroundPos.z * 0.33 - uAir.w * 7.0);
+            mirror = uAir.z * smoothstep(0.034, 0.016, away.y + shimmer) * smoothstep(70.0, 210.0, far) * level * max(vRoute.z > 0.0 ? vRoute.x : 0.0, 0.75 * vSurface.y);
+          }
+          if (damp > 0.35) {
+            float pool = smoothstep(0.7, 0.78, 0.5 + 0.25 * sin(vGroundPos.x * 0.31 + 2.0 * sin(vGroundPos.z * 0.17)) + 0.25 * sin(vGroundPos.z * 0.27 + 1.7 * sin(vGroundPos.x * 0.13))) * smoothstep(170.0, 50.0, far);
+            mirror = max(mirror, smoothstep(0.35, 0.8, damp) * level * pool * (0.25 + 0.65 * pow(1.0 - max(away.y, 0.0), 3.0)));
+          }
+          if (mirror > 0.0) outgoingLight = mix(outgoingLight, horizon(-away), mirror);
+        }
+        #include <opaque_fragment>`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
           vec2 slope = vec2(0.0);

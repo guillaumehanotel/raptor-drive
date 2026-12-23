@@ -28,7 +28,7 @@ import { bakeDirtMap, Dirt } from './dirt';
 import { Props, WIND_TIME } from './props';
 import { RADIO_URL, RadioPlayer, type Station } from './radio/player';
 import { RadioWheel } from './radio/wheel';
-import { GroundMaterials, dustColor, shadeTruck } from './ground';
+import { GroundMaterials, dustColor, shadeTruck, underClouds } from './ground';
 import { Regions } from './regions';
 import { Pod } from './pod';
 import { Flames, unlitGlow } from './flames';
@@ -49,6 +49,7 @@ import { Glare } from './glare';
 import { Head } from './head';
 import { Mirrors } from './mirrors';
 import { Sandstorm } from './sandstorm';
+import { Events } from './events';
 import { CARS, type Car, GRAVITY, Vehicle } from './vehicle';
 import { WIND } from './worldgen';
 
@@ -274,6 +275,7 @@ async function main(): Promise<void> {
   const storm = new Sandstorm(scene, fog, daylight);
   const leaveWorld = () => storm.blow(randomHour(), async () => {
     zombies.clear();
+    events.clear();
     leftovers.clear();
     terrain.change(drawSeed());
     await terrain.ready(TRAVEL_DISTANCE);
@@ -299,6 +301,8 @@ async function main(): Promise<void> {
   });
   zombies.init(!!bench);
   void zombies.ready.then(() => zombies.loaded ? steps.zombies?.done() : steps.zombies?.fail());
+  const events = new Events(scene, world, terrain, debris, zombies, audio, daylight);
+  events.init(!!bench);
   document.querySelector('#new-world')!.addEventListener('click', leaveWorld);
   // A focused button would be pressed again by the space bar, which is the handbrake.
   document.querySelector('#actions')!.addEventListener('click', (e) => (e.target as HTMLElement).closest('button')?.blur());
@@ -581,18 +585,21 @@ async function main(): Promise<void> {
     head.update(vehicle.felt, rough * 3 + 0.5 * vehicle.boostLevel, ears.drivetrain.rpm / 6000, dt);
     controls.rumble(Math.max(0, ...hits.map((hit) => hit.strength)), rough + 0.35 * telemetry.slide * telemetry.contact + 0.4 * telemetry.boost, dt);
     perf.pass('daylight', () => daylight.update(dt, vehicle.body.position));
-    vehicle.lights.night = daylight.night;
+    vehicle.lights.night = Math.max(daylight.night, events.weather.gloom);
     flames?.update(vehicle.boostLevel, daylight.night, dt);
     glare.update(camera, vehicle.body, inside && driving, dt);
     perf.time('terrain', () => terrain.follow(x, z));
     perf.time('props', () => { props.update(x, z); leftovers.update(x, z); });
+    perf.time('events', () => events.update(dt, vehicle, camera, menu.started && !storm.blind, inside));
+    daylight.cover(events.weather);
+    storm.veil = events.weather.storm;
     // The haze hides what is not loaded yet, and draws back as the desert comes in.
-    const clear = Math.max(terrain.loadedDistance * terrain.generator.biome.visibility, 300) - 10;
+    const clear = Math.max(terrain.loadedDistance * terrain.generator.biome.visibility, 300) * events.weather.sight - 10;
     fog.far = clear < fog.far ? clear : Math.min(clear, fog.far + 500 * dt);
     // While blind, the storm advances the sky and can redraw reflections.
     if (storm.blind) perf.pass('storm', () => storm.update(elapsed));
     else storm.update(elapsed);
-    sunlight.value += (terrain.sunlight(x, z) - sunlight.value) * (1 - Math.exp(-10 * dt));
+    sunlight.value += (terrain.sunlight(x, z) * underClouds(x, z) - sunlight.value) * (1 - Math.exp(-10 * dt));
     const pixels = reconstruction ? Math.floor(renderer.domElement.height * resolution.scale) : renderer.domElement.height;
     spray.update(dt, camera, pixels, vehicle.body);
     if (render.tracks) perf.pass('tracks', () => tracks.render(renderer, x, z));
@@ -650,7 +657,7 @@ async function main(): Promise<void> {
       steps.terrain.done();
     }),
     zombies.ready.then(() => {
-      extras = [samples.root, kitSamples(), props.samples(), zombies.samples()];
+      extras = [samples.root, kitSamples(), props.samples(), zombies.samples(), events.samples()];
       return compile(renderer, scene, camera, extras, steps.materials);
     }),
   ]);
@@ -699,7 +706,7 @@ async function main(): Promise<void> {
   }
 
   // Hooks for automated checks (headless browser).
-  (window as unknown as { __game: unknown }).__game = { garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming; }, zombies, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, debris, leftovers, scene, radio, player, RAPIER };
+  (window as unknown as { __game: unknown }).__game = { garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming; }, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, debris, leftovers, scene, radio, player, RAPIER };
 }
 
 main().catch((err) => {

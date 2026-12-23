@@ -7,7 +7,7 @@ Mise en œuvre de `docs/idees-evenements-dynamiques.md`, commencée le 23/12/202
 
 ## Prochaine action
 
-Lot 2 : socle (`src/events/`), puis lots 3 à 15.
+Lot 4 : faune, puis lots 5 à 15.
 
 ## Lots
 
@@ -15,8 +15,8 @@ Lot 2 : socle (`src/events/`), puis lots 3 à 15.
 |---|---|---|
 | 0 Mesure de départ | fait | `e2e1157` |
 | 1 Lieux | fait | voir git |
-| 2 Socle | à faire | |
-| 3 Désert qui respire | à faire | |
+| 2 Socle | fait | voir git |
+| 3 Désert qui respire | fait | voir git |
 | 4 Faune | à faire | |
 | 5 Ciel | à faire | |
 | 6 Nuit et heures | à faire | |
@@ -57,25 +57,25 @@ Banc 1920 × 1080, RTX 4070 Ti SUPER, moyenne ms / 95e centile / carte ms.
 
 | Élément | État | Où, preuve ou raison |
 |---|---|---|
-| Boule de branches sèches | à faire | |
-| Sac plastique | à faire | |
-| Journal abandonné | à faire | |
-| Petit tourbillon de sable | à faire | |
-| Rafale de sable | à faire | |
-| Lézard | à faire | |
-| Serpent | à faire | |
+| Boule de branches sèches | fait | `tumbleweed` |
+| Sac plastique | fait | `plastic-bag`, se plaque sur le pare-brise |
+| Journal abandonné | fait | `newspapers` |
+| Petit tourbillon de sable | fait | `small-whirl` |
+| Rafale de sable | fait | `sand-gust` |
+| Lézard | fait | `lizard` |
+| Serpent | fait | `snake` |
 | Corbeaux | à faire | |
-| Végétation sèche | à faire | |
-| Panneau métallique | à faire | |
-| Tôle détachée | à faire | |
-| Cailloux | à faire | |
-| Câble électrique | à faire | |
-| Insectes | à faire | |
-| Poussière sur les crêtes | à faire | |
-| Canette abandonnée | à faire | |
-| Enseigne lumineuse | à faire | |
-| Bâche déchirée | à faire | |
-| Souffle du véhicule | à faire | |
+| Végétation sèche | fait | `bent-plants`, vent dans `src/props.ts` |
+| Panneau métallique | fait | `shaking-sign` |
+| Tôle détachée | fait | `flying-sheet` |
+| Cailloux | fait | `pebbles` |
+| Câble électrique | fait | `loose-cable` |
+| Insectes | fait | `insects` |
+| Poussière sur les crêtes | fait | `crest-dust` |
+| Canette abandonnée | fait | `rolling-can` |
+| Enseigne lumineuse | fait | `neon` |
+| Bâche déchirée | fait | `flapping-tarp` |
+| Souffle du véhicule | fait | `draught` dans `src/events/blown.ts`, déchets de `litter.ts`, plantes écartées |
 
 ## §3 La faune
 
@@ -106,15 +106,15 @@ Banc 1920 × 1080, RTX 4070 Ti SUPER, moyenne ms / 95e centile / carte ms.
 
 | Élément | État | Où, preuve ou raison |
 |---|---|---|
-| Vent de sable | à faire | |
-| Mirage | à faire | |
-| Brume matinale | à faire | |
-| Nuages de poussière | à faire | |
-| Rafales latérales | à faire | |
-| Brouillard salin | à faire | |
-| Nuages passagers | à faire | |
-| Petites averses | à faire | |
-| Dust devils (5 à 100 m, groupes, aspiration, traversables) | à faire | |
+| Vent de sable | fait | `blown-sand` |
+| Mirage | fait | reflet du ciel sur sel et routes, `src/ground.ts` |
+| Brume matinale | fait | `morning-mist` |
+| Nuages de poussière | fait | `cliff-dust`, `sand-wave` |
+| Rafales latérales | fait | poussée latérale dans `src/events/air.ts` |
+| Brouillard salin | fait | `salt-fog` |
+| Nuages passagers | fait | `passing-clouds`, ombres sur le sol et le véhicule |
+| Petites averses | fait | `shower`, sol mouillé et flaques |
+| Dust devils (5 à 100 m, groupes, aspiration, traversables) | fait | `dust-devil`, `src/events/whirl.ts` |
 | Front de tempête en 7 phases, avec traces | à faire | |
 | Orage sec | à faire | |
 | Pluie dans le désert | à faire | |
@@ -418,12 +418,12 @@ Banc 1920 × 1080, RTX 4070 Ti SUPER, moyenne ms / 95e centile / carte ms.
 
 | Élément | État | Où, preuve ou raison |
 |---|---|---|
-| Dust devils et rafales localisées | à faire | |
+| Dust devils et rafales localisées | fait | lot 3 |
 | Vautours et oiseaux qui s'envolent | à faire | |
-| Déchets animés par le vent et le véhicule | à faire | |
-| Colonnes de fumée et incendies lointains | à faire | |
+| Déchets animés par le vent et le véhicule | fait | lot 3 |
+| Colonnes de fumée et incendies lointains | fait | `far-smoke`, `horizon-fire`, `burning-wreck` |
 | Passages d'avions et d'hélicoptères | à faire | |
-| Événements sonores spatialisés | à faire | |
+| Événements sonores spatialisés | fait | `src/audio/world.ts` |
 | Enseignes, éclairages et vie nocturne | à faire | |
 | Accidents routiers procéduraux | à faire | |
 | Trains de marchandises | à faire | |
@@ -454,19 +454,19 @@ Banc 1920 × 1080, RTX 4070 Ti SUPER, moyenne ms / 95e centile / carte ms.
 
 | Élément | État | Où, preuve ou raison |
 |---|---|---|
-| Trois niveaux de simulation | à faire | |
-| Événement = données, position déduite du temps | à faire | |
-| Budgets | à faire | |
-| Gestionnaire sous 0,3 ms par image | à faire | |
-| Probabilité pondérée | à faire | |
+| Trois niveaux de simulation | fait | `Schedule` (nombres), `Director` (affiché à portée), détail près du véhicule |
+| Événement = données, position déduite du temps | fait | `Happening`, `src/events/types.ts` |
+| Budgets | fait | `RULES`, `BUDGET`, vérifiés par `tools/test-events.mjs` |
+| Gestionnaire sous 0,3 ms par image | fait | 0,03 à 0,10 ms par image mesuré par `tools/check-events.mjs` |
+| Probabilité pondérée | fait | `Schedule.weights` |
 | Aucun train hors des rails | à faire | |
 | Aucun troupeau sur une falaise | à faire | |
 | Aucun accident qui surgit devant le véhicule | à faire | |
 | Aucun obstacle incontournable | à faire | |
-| Aucun événement majeur répété | à faire | |
-| Aucun chargement au moment de l’apparition | à faire | |
-| Indépendant de la direction de la caméra | à faire | |
-| Cohérent après un demi-tour | à faire | |
-| Traces persistantes | à faire | |
-| Périodes de calme | à faire | |
-| Réglage dans le menu | à faire | |
+| Aucun événement majeur répété | fait | délai par type et par famille, testé |
+| Aucun chargement au moment de l’apparition | fait | préchauffage avec le reste, `src/main.ts` |
+| Indépendant de la direction de la caméra | fait | tirage autour du véhicule, jamais de la caméra |
+| Cohérent après un demi-tour | fait | cellules décidées une fois, testé |
+| Traces persistantes | fait | `lasting` |
+| Périodes de calme | fait | `Schedule.quiet` |
+| Réglage dans le menu | fait | « Événements » dans les réglages |

@@ -52,6 +52,7 @@ try {
         if (m.type() === 'error' || /GL_INVALID|GL_FRAMEBUFFER|WebGL: INVALID/.test(m.text())) errors.push(m.text());
       });
       const params = new URLSearchParams({ bench: scene, scale, render: variant });
+      if (env.QUERY) for (const [k, v] of new URLSearchParams(env.QUERY)) params.set(k, v);
       if (env.SEED) params.set('seed', env.SEED);
       if (env.FRAMES) params.set('frames', env.FRAMES);
       if (env.WARMUP) params.set('warmup', env.WARMUP);

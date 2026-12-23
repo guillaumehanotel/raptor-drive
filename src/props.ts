@@ -451,6 +451,8 @@ function flush(batch: Batch): void {
 
 /** Seconds, makes the plants move. */
 export const WIND_TIME: THREE.IUniform<number> = { value: 0 };
+/** Strength of the wind (1 = a breeze), then the truck: what it blows aside when it passes fast. x, z, reach in m, strength. */
+export const GUST = { uGust: { value: 1 } as THREE.IUniform<number>, uDraught: { value: new THREE.Vector4(0, 0, 1, 0) } };
 const SUPPLE = /quiver_tree|searsia|rooibos/;
 
 /** Baked sun shade, like the terrain, wind in the plants, and sand gathered around the foot. */
@@ -461,12 +463,14 @@ function blendWithGround(material: THREE.Material): void {
     linkSky(shader);
     shader.uniforms.uSunHour = SUN_HOUR;
     shader.uniforms.uWindTime = WIND_TIME;
+    Object.assign(shader.uniforms, GUST);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         #ifdef USE_INSTANCING
           attribute vec2 instanceLight;
           attribute vec3 instanceGround;
-          uniform float uWindTime;
+          uniform float uWindTime, uGust;
+          uniform vec4 uDraught;
         #endif
         varying vec2 vPropLight;
         varying vec4 vPropGround;`)
@@ -478,7 +482,13 @@ function blendWithGround(material: THREE.Material): void {
             // Gusts cross the desert: neighbors bend one after the other. The foot does not move.
             float phase = uWindTime * 1.7 - dot(instanceMatrix[3].xz, vec2(0.05, 0.11));
             float gust = 0.6 + 0.4 * sin(uWindTime * 0.31 + phase * 0.2);
-            float bend = 0.02 * gust * min(position.y * position.y, 6.0 * position.y);
+            float bend = 0.02 * gust * uGust * min(position.y * position.y, 6.0 * position.y);
+            vec2 apart = instanceMatrix[3].xz - uDraught.xy;
+            float blown = uDraught.w * exp(-dot(apart, apart) / (uDraught.z * uDraught.z)) * min(position.y, 1.5);
+            // Straight aside, whatever way the plant is turned.
+            vec2 push = normalize(apart + 0.001) * blown;
+            transformed.xz += vec2(dot(push, instanceMatrix[0].xz), dot(push, instanceMatrix[2].xz)) / max(dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), 0.01);
+            transformed.y -= 0.3 * blown;
             transformed.x += bend * (0.5 + sin(phase));
             transformed.z += bend * (0.5 * sin(phase * 1.37) + 0.12 * sin(phase * 5.0 + position.x * 4.0));
           }` : ''}

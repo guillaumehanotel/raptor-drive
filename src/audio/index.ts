@@ -19,6 +19,7 @@ export class GameAudio {
   private context: AudioContext | null = null;
   private node: AudioWorkletNode | null = null;
   private gain: GainNode | null = null;
+  private ready = false;
 
   constructor(private readonly radio: RadioPlayer | null) {
     const volume = Number.parseFloat(localStorage.getItem(VOLUME_KEY) ?? '');
@@ -39,6 +40,11 @@ export class GameAudio {
     this.volume = volume;
     localStorage.setItem(VOLUME_KEY, String(volume));
     this.refresh();
+  }
+
+  /** Where the sounds of the world plug in, once the browser lets anything be heard. */
+  get output(): { context: AudioContext; gain: GainNode } | null {
+    return this.context && this.gain && this.ready ? { context: this.context, gain: this.gain } : null;
   }
 
   update(telemetry: Telemetry, hits: Hit[]): void {
@@ -103,6 +109,7 @@ export class GameAudio {
     this.refresh();
     this.takes.samples = await loadSamples(context);
     this.node.port.postMessage({ samples: this.takes.samples });
+    this.ready = true;
   }
 
   /** Asleep when the tab is hidden: the game is paused there. */
