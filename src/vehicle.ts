@@ -12,7 +12,7 @@ import type { TireMark } from './tracks';
 
 // Model space (three.js, from the Blender export): front = +Z, left = +X, up = +Y,
 // origin on the ground under the middle of the truck.
-const ALL_CARS = ['ranger', 'peugeot', 'landcruiser', 'tuktuk', 'verona', 'vw', 'teemto', 'multipla', 'batmobile', 'impala', 'sandshark', 'hopper', 'delorean', 'citroen', 'sv650', 'gti', 'forklift', 'boomlift'] as const;
+const ALL_CARS = ['landcruiser', 'ranger', 'peugeot', 'tuktuk', 'verona', 'vw', 'teemto', 'multipla', 'batmobile', 'impala', 'sandshark', 'hopper', 'delorean', 'citroen', 'sv650', 'gti', 'forklift', 'boomlift'] as const;
 export type Car = typeof ALL_CARS[number];
 /** Only those whose files are there. The tools that run outside vite.config have no list. */
 export const CARS: readonly Car[] = ALL_CARS.filter((car) => typeof MODELS === 'undefined' || `${car}.glb` in MODELS);

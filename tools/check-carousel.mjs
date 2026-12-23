@@ -82,7 +82,7 @@ const checks = {
     const page = await open((p) => p.route('**/multipla.glb', (route) => broken ? route.abort() : route.continue()));
     await card(page, 'multipla');
     await page.waitForSelector('[data-car=multipla].failed');
-    assert.equal(await selected(page), 'ranger');
+    assert.equal(await selected(page), GARAGE[0]);
     assert.equal(await page.textContent('[data-car=multipla] span'), 'Réessayer');
     broken = false;
     await card(page, 'multipla');
@@ -113,8 +113,8 @@ const checks = {
   },
   async 'engine: heard, then silent, and kept by Play'(open) {
     const page = await open();
-    await card(page, 'landcruiser');
-    await shown(page, 'landcruiser');
+    await card(page, 'ranger');
+    await shown(page, 'ranger');
     await page.waitForFunction(() => window.__game.ears.drivetrain.running);
     await page.waitForFunction(() => !window.__game.ears.drivetrain.running);
     await card(page, 'peugeot');

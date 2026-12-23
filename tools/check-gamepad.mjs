@@ -1,6 +1,7 @@
 // Start Vite first. On the graphics card, with a simulated controller only: play, come back to the title screen, change vehicle, leave again.
 import { launchOnCard } from './gpu.mjs';
 import assert from 'node:assert/strict';
+import { GARAGE } from './garage.mjs';
 
 const browser = await launchOnCard();
 try {
@@ -30,21 +31,21 @@ try {
   const road = { started: true, enabled: true, hidden: true }, home = { started: false, enabled: false, hidden: false };
 
   await press(A);
-  assert.deepEqual(await state(), { ...road, car: 'ranger' });
+  assert.deepEqual(await state(), { ...road, car: GARAGE[0] });
   if (process.argv[2]?.endsWith('.png')) await page.screenshot({ path: process.argv[2] });
   const help = () => page.evaluate(() => document.querySelector('#help').dataset.state);
   const before = await help();
   await press(LEFT);
   assert.notEqual(await help(), before);
-  assert.deepEqual(await state(), { ...road, car: 'ranger' });
+  assert.deepEqual(await state(), { ...road, car: GARAGE[0] });
 
   await press(MENU);
-  assert.deepEqual(await state(), { ...home, car: 'ranger' });
+  assert.deepEqual(await state(), { ...home, car: GARAGE[0] });
   await press(MENU); // back to the road, same vehicle
-  assert.deepEqual(await state(), { ...road, car: 'ranger' });
+  assert.deepEqual(await state(), { ...road, car: GARAGE[0] });
   await press(MENU);
   await press(RIGHT);
-  await page.waitForFunction(() => window.__game.vehicle.car !== 'ranger' && !window.__game.menu.switching);
+  await page.waitForFunction((car) => window.__game.vehicle.car === car && !window.__game.menu.switching, GARAGE[1]);
   await press(A);
   const { car, ...rest } = await state();
   assert.deepEqual(rest, road);

@@ -16,21 +16,21 @@ try {
     if (id) loads.push(id);
   });
   const held = Promise.withResolvers();
-  await page.route('**/peugeot.glb', async route => {
+  await page.route(`**/${GARAGE[1]}.glb`, async route => {
     await held.promise;
     await route.continue();
   });
-  const first = page.waitForRequest('**/peugeot.glb');
+  const first = page.waitForRequest(`**/${GARAGE[1]}.glb`);
   await page.goto(process.argv[2] ?? 'http://localhost:5173/?seed=123&render=no-shadows,no-aa');
   await first;
-  assert.deepEqual(own(loads), ['ranger', 'peugeot']);
+  assert.deepEqual(own(loads), GARAGE.slice(0, 2));
   await page.evaluate(() => {
     // Skip repeated terrain rendering on software GL, keep the actual shader compilation.
     window.__game.renderer.render = () => {};
     document.querySelector('#garage-next').click();
   });
   held.resolve();
-  await page.waitForFunction(() => window.__game.vehicle.car === 'peugeot');
+  await page.waitForFunction((car) => window.__game.vehicle.car === car, GARAGE[1]);
   await page.waitForFunction((size) => window.__game.garage.size === size && !window.__game.warming, GARAGE.length);
   assert.deepEqual(own(loads), own(GARAGE));
   const results = await page.evaluate(async (count) => {

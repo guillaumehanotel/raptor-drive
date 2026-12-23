@@ -59,7 +59,7 @@ try {
       g.carousel.step(1);
     });
   }
-  await page.waitForFunction(() => window.__game.vehicle.car === 'ranger');
+  await page.waitForFunction((car) => window.__game.vehicle.car === car, GARAGE[0]);
   const checks = await page.evaluate(async () => {
     const g = window.__game, car = g.vehicle, z = g.zombies;
     const cases = {};

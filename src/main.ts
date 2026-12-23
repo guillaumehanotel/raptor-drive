@@ -107,7 +107,7 @@ async function loadStations(): Promise<Station[]> {
 
 async function main(): Promise<void> {
   const key = CAR_KEY;
-  let car: Car = bench ? 'ranger' : CARS.find(id => id === localStorage.getItem(key)) ?? 'ranger';
+  let car: Car = bench ? 'ranger' : CARS.find(id => id === localStorage.getItem(key)) ?? 'landcruiser';
   // Everything downloads at once, while the rest is being set up.
   const steps = {
     scenery: new Step('Décor', megabytes),
