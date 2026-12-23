@@ -133,6 +133,8 @@ const BODY_FRICTION = 0.4;
 const NO_KEYS: DriveInput = { throttle: 0, reverse: 0, steer: 0, handbrake: false, boost: false };
 const MAX_FELT = 60; // m/s²
 const UP = new THREE.Vector3(0, 1, 0);
+/** m, to arrive somewhere: nothing overhead up to there, room kept around the body, and height of what the wheels climb. */
+const SKY = 60, ROOM = 0.5, STEP = 0.4;
 const AXLE = new THREE.Vector3(1, 0, 0);
 const ORIGIN = new THREE.Vector3();
 const NOSE = new THREE.Vector3(0, 0, 1);
@@ -1147,10 +1149,15 @@ export class Vehicle {
     this.place(0, 0, this.speed);
   }
 
-  private place(x: number, z: number, speed: number): void {
+  /** Anywhere in this desert, at rest: on top of the bridges, and out of the walls that are loaded. */
+  travel(x: number, z: number): void {
+    this.place(x, z, 0, true);
+  }
+
+  private place(x: number, z: number, speed: number, far = false): void {
     // Keep the heading, drop the roll and pitch, lift it back on its wheels.
     const q = new THREE.Quaternion().setFromAxisAngle(UP, this.motion().heading);
-    const pos = this.nearestSafeSpot(x, z);
+    const pos = far ? this.nearestSafeSpot(x, z, Infinity, 200, (at) => this.fits(at, q)) : this.nearestSafeSpot(x, z);
     this.chassis.setTranslation(pos, true);
     this.chassis.setRotation(q, true);
     const velocity = new THREE.Vector3(0, 0, speed).applyQuaternion(q);
@@ -1167,16 +1174,30 @@ export class Vehicle {
   }
 
   /** The current place, or the closest one that is not on a cliff, searched in a spiral. */
-  private nearestSafeSpot(x: number, z: number): THREE.Vector3 {
-    for (let r = 0; r <= 80; r += 4) {
+  private nearestSafeSpot(x: number, z: number, from = this.chassis.translation().y, reach = 80, fits: (at: THREE.Vector3) => boolean = () => true): THREE.Vector3 {
+    for (let r = 0; r <= reach; r += 4) {
       for (let k = 0; k < (r ? 12 : 1); k++) {
         const px = x + Math.cos(k * 0.5236) * r;
         const pz = z + Math.sin(k * 0.5236) * r;
         const level = [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].every(([dx, dz]) => this.terrain.normal(px + dx, pz + dz).y > 0.85) && !this.terrain.blocked(px, pz);
-        const deck = this.terrain.deck(px, pz, this.chassis.translation().y);
-        if (deck !== undefined || level) return new THREE.Vector3(px, (deck ?? this.terrain.height(px, pz)) + 1, pz);
+        const deck = this.terrain.deck(px, pz, from);
+        if (deck === undefined && !level) continue;
+        const spot = new THREE.Vector3(px, (deck ?? this.terrain.height(px, pz)) + 1, pz);
+        if (fits(spot)) return spot;
       }
     }
     return new THREE.Vector3(x, this.terrain.height(x, z) + 1, z);
+  }
+
+  /** Open sky above, and no wall across the body. The ground itself does not count: it may slope. */
+  private fits(at: THREE.Vector3, turn: THREE.Quaternion): boolean {
+    const solid = (other: RAPIER.Collider) => other.shapeType() !== RAPIER.ShapeType.HeightField;
+    const { ONLY_FIXED } = RAPIER.QueryFilterFlags;
+    // Walls are hollow: from inside a building, only its roof tells.
+    const sky = new RAPIER.Ray({ x: at.x, y: at.y + SKY, z: at.z }, { x: 0, y: -1, z: 0 });
+    if (this.world.castRay(sky, SKY, true, ONLY_FIXED, undefined, undefined, undefined, solid)) return false;
+    const half = this.extent.getSize(new THREE.Vector3()).multiplyScalar(0.5), middle = this.extent.getCenter(new THREE.Vector3()).applyQuaternion(turn).add(at);
+    middle.y += STEP - 1; // `at` hangs 1 m above the ground
+    return !this.world.intersectionWithShape(middle, turn, new RAPIER.Cuboid(half.x + ROOM, half.y, half.z + ROOM), ONLY_FIXED, undefined, undefined, undefined, solid);
   }
 }

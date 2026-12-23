@@ -55,13 +55,13 @@ export class WorldMap {
   private scale = ZOOM.first; // m per pixel
   private truck: Truck = { x: 0, z: 0, heading: 0 };
   private pointer: { x: number; y: number } | null = null;
-  private pressed: { x: number; y: number; moved: boolean } | null = null;
+  private pressed: { x: number; y: number; button: number; moved: boolean } | null = null;
   private aiming = false; // with a gamepad: the middle of the screen is the pointer
   private hovered: Site | null = null;
   private shown: Site[] = [];
   private stale = true;
 
-  constructor(private readonly guide: Guide, private readonly onToggle: (open: boolean) => void) {
+  constructor(private readonly guide: Guide, private readonly onToggle: (open: boolean) => void, private readonly travel: (x: number, z: number) => void) {
     const { canvas, dialog } = this;
     dialog.addEventListener('close', () => this.close());
     dialog.querySelector('button')!.addEventListener('click', () => this.close());
@@ -83,26 +83,29 @@ export class WorldMap {
     }, true);
 
     canvas.addEventListener('pointerdown', (e) => {
-      if (e.button > 1) return;
+      if (e.button > 2) return;
       e.preventDefault();
       canvas.setPointerCapture(e.pointerId);
       this.point(e);
-      this.pressed = { x: e.offsetX, y: e.offsetY, moved: false };
+      this.pressed = { x: e.offsetX, y: e.offsetY, button: e.button, moved: false };
     });
     canvas.addEventListener('pointermove', (e) => {
       const { pressed } = this;
-      if (pressed && (pressed.moved || Math.hypot(e.offsetX - pressed.x, e.offsetY - pressed.y) > CLICK)) {
+      if (pressed && pressed.button !== 2 && (pressed.moved || Math.hypot(e.offsetX - pressed.x, e.offsetY - pressed.y) > CLICK)) {
         this.pan(pressed.x - e.offsetX, pressed.y - e.offsetY);
-        this.pressed = { x: e.offsetX, y: e.offsetY, moved: true };
+        this.pressed = { ...pressed, x: e.offsetX, y: e.offsetY, moved: true };
       }
       this.point(e);
     });
     canvas.addEventListener('pointerup', (e) => {
-      const click = this.pressed && !this.pressed.moved && e.button === 0;
+      const { pressed } = this;
       this.pressed = null;
       this.point(e);
-      if (click) this.choose(this.at(e.offsetX, e.offsetY));
+      if (!pressed || pressed.moved || pressed.button !== e.button) return;
+      if (e.button === 0) this.leave(e.offsetX, e.offsetY);
+      else if (e.button === 2) this.choose(this.at(e.offsetX, e.offsetY));
     });
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('pointercancel', () => { this.pressed = null; });
     canvas.addEventListener('pointerleave', () => { if (!this.pressed) { this.pointer = null; this.stale = true; } });
     canvas.addEventListener('wheel', (e) => {
@@ -157,7 +160,8 @@ export class WorldMap {
     if (x || y) this.pan(x * PAN * dt, y * PAN * dt);
     const closer = pad.throttle - pad.brake;
     if (closer) this.zoom(PAD_ZOOM ** (-closer * dt), this.width / 2, this.height / 2);
-    if (menu.confirm) this.choose(this.at(this.width / 2, this.height / 2));
+    if (menu.confirm) return this.leave(this.width / 2, this.height / 2);
+    if (menu.choose) this.choose(this.at(this.width / 2, this.height / 2));
     if (!this.stale) return;
     this.pump();
     this.draw();
@@ -198,6 +202,10 @@ export class WorldMap {
     return [this.width / 2 + (x - this.center.x) / this.scale, this.height / 2 + (z - this.center.z) / this.scale];
   }
 
+  private toWorld(x: number, y: number): { x: number; z: number } {
+    return { x: this.center.x + (x - this.width / 2) * this.scale, z: this.center.z + (y - this.height / 2) * this.scale };
+  }
+
   private at(x: number, y: number): Site | null {
     let found: Site | null = null, best = REACH;
     for (const site of this.shown) {
@@ -205,6 +213,13 @@ export class WorldMap {
       if (d < best) [best, found] = [d, site];
     }
     return found;
+  }
+
+  /** To the place under (x, y) on the screen, or to that very point. */
+  private leave(x: number, y: number): void {
+    const to = this.at(x, y) ?? this.toWorld(x, y);
+    this.close();
+    this.travel(to.x, to.z);
   }
 
   private choose(site: Site | null): void {
@@ -390,7 +405,7 @@ export class WorldMap {
       const [x, y] = this.toScreen(goal.x, goal.z), px = Math.min(width - RIM, Math.max(RIM, x)), py = Math.min(height - RIM, Math.max(RIM, y));
       drawPictogram(c, 'goal', px, px === x && py === y ? Math.max(RIM / 2, y - 30) : py, 30);
     }
-    this.canvas.style.cursor = this.pressed?.moved ? 'grabbing' : this.hovered ? 'pointer' : 'grab';
+    this.canvas.style.cursor = this.pressed?.moved ? 'grabbing' : this.hovered ? 'pointer' : 'crosshair';
     this.tag.hidden = !this.hovered;
     if (!this.hovered) return;
     const { kind, x, z } = this.hovered, [px, py] = this.toScreen(x, z);

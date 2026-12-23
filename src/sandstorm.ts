@@ -1,24 +1,26 @@
 import * as THREE from 'three';
 import type { Daylight } from './daylight';
 
-const RISE = 1.3; // s
-const FALL = 2; // s
-const HOLD = 1; // s, at least this long blind: the light moves on to another hour meanwhile
+/** s. `hold`: at least this long blind, the light moves on to another hour meanwhile. */
+interface Pace { rise: number; hold: number; fall: number }
+const JOURNEY: Pace = { rise: 1.3, hold: 1, fall: 2 }; // to another world
+export const HOP: Pace = { rise: 0.35, hold: 0, fall: 0.8 }; // elsewhere in this one
 const SIGHT = { clear: 2000, thick: 100 }; // m, never under the near limit of the fog
 const CABIN = 2.1; // m around the driver's eye where the sand does not come in
 const SAND = new THREE.Color(0xc08a52);
 
-/** Hides the change of desert: the sand rises until nothing is seen, then settles on another place. */
+/** Hides a journey: the sand rises until nothing is seen, then settles on another place. */
 export class Sandstorm {
   /** Nothing is visible outside: the world may be swapped, time stands still. */
   blind = false;
-  /** On its way to another world, or back from it. */
+  /** On its way somewhere else, or settling there. */
   get blowing(): boolean { return this.phase !== 'calm'; }
   /** Sand of a natural storm, 0..1: one never stops seeing the road. */
   veil = 0;
   private thickness = 0; // 0 = clear air, 1 = blind
   private phase: 'calm' | 'rising' | 'blind' | 'falling' = 'calm';
   private hour = 0;
+  private pace = JOURNEY;
   private held = 0; // s
   private ready = false;
   private swap: () => Promise<void> = async () => {};
@@ -45,10 +47,10 @@ export class Sandstorm {
   }
 
   /** `swap` runs once nothing is visible, `lift` when the view comes back. Ignored while a storm is on. */
-  blow(hour: number, swap: () => Promise<void>, lift: () => void): void {
+  blow(hour: number, swap: () => Promise<void>, lift: () => void, pace = JOURNEY): void {
     if (this.phase !== 'calm') return;
     this.phase = 'rising';
-    Object.assign(this, { hour, swap, lift });
+    Object.assign(this, { hour, swap, lift, pace });
   }
 
   /** Before each drawing: the cabin keeps the sand out, seen from inside only. */
@@ -60,23 +62,23 @@ export class Sandstorm {
   update(dt: number): void {
     const veil = this.phase === 'calm' ? Math.min(0.62, this.veil * 0.62) : 0;
     if (this.phase === 'calm' && veil < 0.01) { this.cloud.visible = false; return; }
-    if (this.phase === 'rising' && (this.thickness += dt / RISE) >= 1) {
+    if (this.phase === 'rising' && (this.thickness += dt / this.pace.rise) >= 1) {
       this.thickness = 1;
       this.phase = 'blind';
       this.blind = true;
       this.held = 0;
       this.ready = false;
-      this.swap().catch((err) => console.error('Change of desert failed', err)).finally(() => { this.ready = true; });
+      this.swap().catch((err) => console.error('Travel failed', err)).finally(() => { this.ready = true; });
     } else if (this.phase === 'blind') {
-      const left = HOLD - this.held;
+      const left = this.pace.hold - this.held;
       if (left > 0) this.daylight.hurry(this.hour, Math.min(1, dt / left));
       this.held += dt;
-      if (this.ready && this.held >= HOLD) {
+      if (this.ready && this.held >= this.pace.hold) {
         this.phase = 'falling';
         this.blind = false;
         this.lift();
       }
-    } else if (this.phase === 'falling' && (this.thickness -= dt / FALL) <= 0) {
+    } else if (this.phase === 'falling' && (this.thickness -= dt / this.pace.fall) <= 0) {
       this.thickness = 0;
       this.phase = 'calm';
       this.cloud.visible = false;

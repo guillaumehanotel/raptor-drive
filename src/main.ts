@@ -50,7 +50,7 @@ import { Cabin } from './cabin';
 import { Glare } from './glare';
 import { Head } from './head';
 import { Mirrors } from './mirrors';
-import { Sandstorm } from './sandstorm';
+import { HOP, Sandstorm } from './sandstorm';
 import { Events } from './events';
 import { FAUNA_FILE, loadBeasts } from './events/beasts';
 import { CARS, type Car, GRAVITY, Vehicle } from './vehicle';
@@ -296,6 +296,18 @@ async function main(): Promise<void> {
     vehicle.arrive();
     events.clear(); // nothing decided on the way
   }, () => hud.arrive());
+  /** Elsewhere in the same desert, at the same hour. */
+  const travel = (x: number, z: number) => storm.blow(daylight.hour, async () => {
+    zombies.clear();
+    events.clear();
+    vehicle.travel(x, z); // the ground loads around it
+    await terrain.ready(TRAVEL_DISTANCE);
+    world.step(); // the walls only stop something from the next step on
+    vehicle.travel(x, z);
+    tracks.clear();
+    spray.clear();
+    events.clear(); // nothing decided on the way
+  }, () => {}, HOP);
   const glare = new Glare(scene, (x, z) => terrain.height(x, z));
   const controls = new Controls({
     reset: () => { vehicle.reset(); dirt.wash(); zombies.wash(); },
@@ -324,7 +336,7 @@ async function main(): Promise<void> {
   const map = new WorldMap(hud, (open) => {
     controls.paused = open;
     audio.hush(open);
-  });
+  }, travel);
   const openMap = () => {
     if (!menu.started || storm.blowing || radio?.isOpen) return;
     const { x, z } = vehicle.body.position;

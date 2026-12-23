@@ -92,7 +92,8 @@ try {
   await page.mouse.move(pick.x, pick.y);
   await images();
   console.log('tag:', await page.textContent('#map-tag'));
-  await page.mouse.click(pick.x, pick.y);
+  await page.mouse.click(pick.x, pick.y, { button: 'right' });
+  assert.equal(await isOpen(), true, 'the right button leaves the map open');
   const goal = () => page.evaluate(() => { const { goal } = window.__game.hud; return [goal.x, goal.z]; });
   assert.deepEqual(await goal(), pick.at, `${pick.kind} is where to go`);
   await shot('picked');
@@ -117,8 +118,8 @@ try {
   assert.ok(await page.evaluate(() => window.__game.map.center.x) > 300, 'the stick moves the sheet');
   const other = await page.evaluate(() => { const { map, hud } = window.__game, s = map.shown.find((s) => s.x !== hud.goal.x); map.center = { x: s.x, z: s.z }; map.stale = true; return [s.x, s.z]; });
   await images();
-  await press(0);
-  assert.deepEqual(await goal(), other, 'A picks what is in the middle');
+  await press(2);
+  assert.deepEqual(await goal(), other, 'X picks what is in the middle');
   await page.screenshot({ path: `${dir}/pad.png` });
   await press(1);
   assert.equal(await isOpen(), false, 'B closes');

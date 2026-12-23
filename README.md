@@ -174,9 +174,11 @@ gardent des ornières plus marquées.
 - La mini-carte indique les routes, les pistes et les sites, avec une icône par type de lieu (`src/site-icons.ts`, icônes
   Tabler). Le nom du lieu s’affiche à l’approche.
 - **M** (clic du stick gauche à la manette, ou clic sur la mini-carte) ouvre la **carte du monde** (`src/world-map.ts`) et met
-  le jeu en pause. Glisser ou ZQSD pour se déplacer, molette pour zoomer, C pour revenir au véhicule, clic sur un lieu pour en
-  faire la destination. `src/map.worker.ts` calcule d’abord les lieux et les routes, puis le relief. Contrôle :
-  `node tools/check-map.mjs [dossier]`.
+  le jeu en pause. Glisser ou ZQSD pour se déplacer, molette pour zoomer, C pour revenir au véhicule. **Clic gauche** (A à la
+  manette) : le véhicule est téléporté là, à l'arrêt, à l'endroit libre le plus proche (`travel` dans `src/main.ts`).
+  **Clic droit** sur un lieu (X à la manette) : il devient la destination. `src/map.worker.ts` calcule d’abord les lieux et les routes, puis le relief. Contrôle :
+  `node tools/check-map.mjs [dossier]`, et
+  `node tools/check-travel.mjs [dossier]` pour les arrivées (ponts, tunnel, ruines, base…).
 - **Décors en modèles 3D** : station-service, poteaux électriques, immeubles en ruine et wagons-citernes viennent de quatre
   packs Sketchfab. `node tools/build-sites.mjs [station|poles|ruins|train]` les allège et écrit `public/models/sites/`, avec
   jusqu’à trois niveaux de détail selon la distance (`PACKS` dans `src/site-models.ts`). Au loin, un immeuble est une boîte
