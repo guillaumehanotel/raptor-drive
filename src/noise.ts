@@ -82,20 +82,19 @@ export function worleyBorder(x: number, y: number, seed: number): number {
   return second - first;
 }
 
-/** Smooth 3D value noise, 0..1. */
+/** Smooth 3D value noise, 0..1. Written flat for the same reason: a rock asks for it a hundred thousand times. */
 export function valueNoise3(x: number, y: number, z: number, seed: number): number {
   const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
   const fx = x - ix, fy = y - iy, fz = z - iz;
   const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz);
   const x0 = Math.imul(ix, 374761393), x1 = Math.imul(ix + 1, 374761393);
   const y0 = Math.imul(iy, 668265263), y1 = Math.imul(iy + 1, 668265263);
-  const layer = (k: number) => {
-    const s = Math.imul(seed + Math.imul(iz + k, 7919), 1274126177);
-    const a = scramble(x0 ^ y0 ^ s) / 4294967296, b = scramble(x1 ^ y0 ^ s) / 4294967296;
-    const c = scramble(x0 ^ y1 ^ s) / 4294967296, d = scramble(x1 ^ y1 ^ s) / 4294967296;
-    return lerp(lerp(a, b, u), lerp(c, d, u), v);
-  };
-  return lerp(layer(0), layer(1), w);
+  const near = Math.imul(seed + Math.imul(iz, 7919), 1274126177), far = Math.imul(seed + Math.imul(iz + 1, 7919), 1274126177);
+  const a = scramble(x0 ^ y0 ^ near) / 4294967296, b = scramble(x1 ^ y0 ^ near) / 4294967296;
+  const c = scramble(x0 ^ y1 ^ near) / 4294967296, d = scramble(x1 ^ y1 ^ near) / 4294967296;
+  const e = scramble(x0 ^ y0 ^ far) / 4294967296, f = scramble(x1 ^ y0 ^ far) / 4294967296;
+  const g = scramble(x0 ^ y1 ^ far) / 4294967296, h = scramble(x1 ^ y1 ^ far) / 4294967296;
+  return lerp(lerp(lerp(a, b, u), lerp(c, d, u), v), lerp(lerp(e, f, u), lerp(g, h, u), v), w);
 }
 
 /**

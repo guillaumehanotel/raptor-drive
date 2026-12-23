@@ -33,14 +33,10 @@ interface Shape {
   ring?: { span: number; rise: number; thick: number; topThin: number; asym: number; depth: number };
   fin?: { length: number; height: number; width: number; holeX: number; holeY: number; holeW: number; holeH: number; slope: number };
 }
-const shapes = new Map<string, Shape>();
 
 function shapeOf(l: Landmark): Shape {
-  const key = l.kind + l.seed;
-  let shape = shapes.get(key);
-  if (shape) return shape;
   const r = (k: number) => random(l.seed, k, 4049);
-  shape = {
+  const shape: Shape = {
     warp: 0.8 + 1.3 * r(1), rough: 0.6 + 0.7 * r(2), strata: 0.08 + 0.24 * r(3), strataFreq: 1.3 + 1.8 * r(4),
     strataPhase: r(5) * 9, columns: [],
   };
@@ -67,7 +63,6 @@ function shapeOf(l: Landmark): Shape {
     shape.fin = { length: 10 + 5 * r(162), height, width: 1.5 + 1.6 * r(163), holeX: (r(164) - 0.5) * 6,
       holeY: Math.min(height - holeH - 2.2, holeH + 0.6 + 2.5 * r(165)), holeW: 3.2 + 3.5 * r(166), holeH, slope: (r(167) - 0.5) * 0.5 };
   }
-  shapes.set(key, shape);
   return shape;
 }
 
@@ -77,54 +72,64 @@ const smin = (a: number, b: number, k: number) => {
 };
 const smax = (a: number, b: number, k: number) => -smin(-a, -b, k);
 
-/** Signed distance to the rock, in meters (negative inside), at a world position. */
-export function landmarkDistance(l: Landmark, wx: number, wy: number, wz: number): number {
-  const shape = shapeOf(l);
-  const [dx, dy0, dz] = [(wx - l.x) / l.size, (wy - l.y) / l.size, (wz - l.z) / l.size];
-  const [c, s] = [Math.cos(l.yaw), Math.sin(l.yaw)];
-  // Low-frequency warp: wind and water never carve straight lines.
-  const n = (x: number, y: number, z: number, k: number) => valueNoise3(x * 0.09, y * 0.09, z * 0.09, l.seed + k) - 0.5;
-  const x0 = dx * c - dz * s, z0 = dx * s + dz * c;
-  const x = x0 + shape.warp * 2 * n(x0, dy0, z0, 3);
-  const dy = dy0 + shape.warp * 1.2 * n(x0, dy0, z0, 5);
-  const z = z0 + shape.warp * 2 * n(x0, dy0, z0, 7);
-  let d = Infinity;
-  for (const col of shape.columns) {
-    const cx = col.x + col.leanX * dy, cz = col.z + col.leanZ * dy;
-    const t = Math.max(0, Math.min(1, dy / col.height));
-    const spire = col.cap ? 1 : 1 - 0.75 * smoothstep(0.55, 1, t);
-    const radius = col.stem * (1 + col.flare * smoothstep(0.4, -0.05, t)) * (1 - col.pinch * Math.exp(-(((t - 0.68) / 0.17) ** 2))) * spire;
-    let part = smax(Math.hypot(x - cx, z - cz) - radius, dy - col.height - (col.cap ? col.capThick * 0.4 : 0), 0.6);
-    if (col.cap) {
-      const [px, pz] = [x - cx - col.capX, z - cz - col.capZ];
-      const py = dy - col.height - col.capThick * 0.1 - col.tilt * px;
-      const flat = py < 0 ? 0.55 : 1; // hard underside, rounded top
-      const q = Math.hypot(px / col.cap, py / (col.capThick * flat), pz / (col.cap * 0.85));
-      part = smin(part, (q - 1) * Math.min(col.cap * 0.85, col.capThick * flat), 0.9);
+/** Signed distance to one rock, in meters (negative inside), from a world position. */
+export type Distance = (x: number, y: number, z: number) => number;
+const distances = new WeakMap<Landmark, Distance>();
+
+/** The proportions of a rock are worked out once, not at each place it is measured from. */
+export function distanceTo(l: Landmark): Distance {
+  const known = distances.get(l);
+  if (known) return known;
+  const { size, seed } = l, [c, s] = [Math.cos(l.yaw), Math.sin(l.yaw)];
+  const { warp, rough, strata, strataFreq, strataPhase, columns, ring, fin } = shapeOf(l);
+  const top = Math.max(...columns.map((col) => col.height));
+  const noise = (x: number, y: number, z: number, k: number) => valueNoise3(x * 0.09, y * 0.09, z * 0.09, seed + k) - 0.5;
+  const distance: Distance = (wx, wy, wz) => {
+    const dx = (wx - l.x) / size, dy0 = (wy - l.y) / size, dz = (wz - l.z) / size;
+    // Low-frequency warp: wind and water never carve straight lines.
+    const x0 = dx * c - dz * s, z0 = dx * s + dz * c;
+    const x = x0 + warp * 2 * noise(x0, dy0, z0, 3);
+    const dy = dy0 + warp * 1.2 * noise(x0, dy0, z0, 5);
+    const z = z0 + warp * 2 * noise(x0, dy0, z0, 7);
+    let d = Infinity;
+    for (const col of columns) {
+      const cx = col.x + col.leanX * dy, cz = col.z + col.leanZ * dy;
+      const t = Math.max(0, Math.min(1, dy / col.height));
+      const spire = col.cap ? 1 : 1 - 0.75 * smoothstep(0.55, 1, t);
+      const radius = col.stem * (1 + col.flare * smoothstep(0.4, -0.05, t)) * (1 - col.pinch * Math.exp(-(((t - 0.68) / 0.17) ** 2))) * spire;
+      let part = smax(Math.hypot(x - cx, z - cz) - radius, dy - col.height - (col.cap ? col.capThick * 0.4 : 0), 0.6);
+      if (col.cap) {
+        const px = x - cx - col.capX, pz = z - cz - col.capZ;
+        const py = dy - col.height - col.capThick * 0.1 - col.tilt * px;
+        const flat = py < 0 ? 0.55 : 1; // hard underside, rounded top
+        const q = Math.hypot(px / col.cap, py / (col.capThick * flat), pz / (col.cap * 0.85));
+        part = smin(part, (q - 1) * Math.min(col.cap * 0.85, col.capThick * flat), 0.9);
+      }
+      d = Math.min(d, part);
     }
-    d = Math.min(d, part);
-  }
-  if (shape.ring) {
-    const { span, rise, thick, topThin, asym, depth } = shape.ring;
-    const ring = Math.abs(Math.hypot(x / span, (dy + 1) / rise) - 1) * (span + rise) * 0.5;
-    const up = Math.max(0, (dy + 1) / rise);
-    const foot = smoothstep(7, -2, dy);
-    const width = thick * (1 - (1 - topThin) * smoothstep(0.3, 1, up)) * (1 + asym * Math.sign(x)) + 1.8 * foot;
-    d = Math.hypot(ring, z * depth) - width;
-  } else if (shape.fin) {
-    const f = shape.fin;
-    const top = f.height * (1 - 0.55 * (x / f.length) ** 4) + f.slope * x + 2.2 * n(x * 3, 0, 0, 11);
-    const width = f.width * (1 + 0.6 * smoothstep(3, -1, dy) - 0.25 * smoothstep(0.4, 1, dy / f.height));
-    const slab = smax(smax(Math.abs(x) - f.length, dy - top, 1.4), Math.abs(z) - width, 0.8);
-    const hole = (Math.hypot((x - f.holeX) / f.holeW, (dy - f.holeY) / f.holeH) - 1) * Math.min(f.holeW, f.holeH);
-    d = smax(slab, -hole, 0.9);
-  }
-  // Ledges of harder sandstone, then grain.
-  const ledge = Math.sin(dy * shape.strataFreq + shape.strataPhase + n(x, dy, z, 13) * 3) * shape.strata;
-  const rough = (valueNoise3(x * 0.22, dy * 0.22, z * 0.22, l.seed) * 2 - 1) * 0.9 + (valueNoise3(x * 0.7, dy * 0.7, z * 0.7, l.seed + 9) - 0.5) * 0.7;
-  // Thin overhangs (caps) get less grain, or the mesh tears them into floating flakes.
-  const grain = shape.columns.length ? 0.6 - 0.35 * smoothstep(0.75, 1, dy / Math.max(...shape.columns.map(c => c.height))) : 0.6;
-  return (d + ledge + rough * grain * shape.rough) * 0.8 * l.size;
+    if (ring) {
+      const { span, rise, thick, topThin, asym, depth } = ring;
+      const round = Math.abs(Math.hypot(x / span, (dy + 1) / rise) - 1) * (span + rise) * 0.5;
+      const up = Math.max(0, (dy + 1) / rise);
+      const foot = smoothstep(7, -2, dy);
+      const width = thick * (1 - (1 - topThin) * smoothstep(0.3, 1, up)) * (1 + asym * Math.sign(x)) + 1.8 * foot;
+      d = Math.hypot(round, z * depth) - width;
+    } else if (fin) {
+      const crest = fin.height * (1 - 0.55 * (x / fin.length) ** 4) + fin.slope * x + 2.2 * noise(x * 3, 0, 0, 11);
+      const width = fin.width * (1 + 0.6 * smoothstep(3, -1, dy) - 0.25 * smoothstep(0.4, 1, dy / fin.height));
+      const slab = smax(smax(Math.abs(x) - fin.length, dy - crest, 1.4), Math.abs(z) - width, 0.8);
+      const hole = (Math.hypot((x - fin.holeX) / fin.holeW, (dy - fin.holeY) / fin.holeH) - 1) * Math.min(fin.holeW, fin.holeH);
+      d = smax(slab, -hole, 0.9);
+    }
+    // Ledges of harder sandstone, then grain.
+    const ledge = Math.sin(dy * strataFreq + strataPhase + noise(x, dy, z, 13) * 3) * strata;
+    const bumps = (valueNoise3(x * 0.22, dy * 0.22, z * 0.22, seed) * 2 - 1) * 0.9 + (valueNoise3(x * 0.7, dy * 0.7, z * 0.7, seed + 9) - 0.5) * 0.7;
+    // Thin overhangs (caps) get less grain, or the mesh tears them into floating flakes.
+    const grain = columns.length ? 0.6 - 0.35 * smoothstep(0.75, 1, dy / top) : 0.6;
+    return (d + ledge + bumps * grain * rough) * 0.8 * size;
+  };
+  distances.set(l, distance);
+  return distance;
 }
 
 /** Height of the sand banked against the foot of a landmark, 0 away from it (world metres above l.y). */
@@ -132,7 +137,7 @@ export function landmarkSand(l: Landmark, wx: number, wz: number, windX: number,
   const reach = 18 * l.size;
   const [dx, dz] = [wx - l.x, wz - l.z];
   if (Math.hypot(dx, dz) > (LANDMARK_RADIUS + 18) * l.size) return 0;
-  const rock = landmarkDistance(l, wx, l.y + 0.6 * l.size, wz);
+  const rock = distanceTo(l)(wx, l.y + 0.6 * l.size, wz);
   if (rock > reach * 1.9) return 0;
   // Longer tail on the lee side, as the wind drops its sand behind the rock.
   const lee = smoothstep(-2, 12, (dx * windX + dz * windZ) / l.size);
@@ -159,25 +164,69 @@ export function landmarkInCell(
   return null;
 }
 
-/** Naive surface nets: one vertex per cell crossed by the surface, joined across each crossing edge. */
-export function meshLandmark(l: Landmark): LandmarkMesh {
-  const step = 0.8 * l.size;
+/** The distances to a rock on a grid around it, border excepted: exact near its surface, elsewhere only known to be large. */
+export interface Volume {
+  field: Float32Array;
+  exact: Uint8Array;
+  nx: number;
+  ny: number;
+  nz: number;
+  /** Cells from the first one to the middle of the rock, and to the ground. */
+  half: number;
+  low: number;
+  step: number; // m
+}
+
+const LUMP = 4; // cells
+/** The distance is taken never to change faster than this, per metre walked. At 1.5, one rock out of twelve lost a crumb. */
+const STEEPEST = 2;
+const volumes = new WeakMap<Landmark, Volume>();
+
+export function volumeOf(l: Landmark): Volume {
+  const known = volumes.get(l);
+  if (known) return known;
+  const distance = distanceTo(l), step = 0.8 * l.size;
   const half = Math.ceil((LANDMARK_RADIUS * l.size) / step);
   const low = Math.ceil((6 * l.size) / step); // buried part
   const high = Math.ceil((23 * l.size) / step);
-  const [nx, ny, nz] = [half * 2 + 1, low + high + 1, half * 2 + 1];
-  const field = new Float32Array(nx * ny * nz);
-  const at = (i: number, j: number, k: number) => (k * ny + j) * nx + i;
-  const place = (i: number, j: number, k: number) => [(i - half) * step, (j - low) * step, (k - half) * step];
-  for (let k = 0; k < nz; k++) {
-    for (let j = 0; j < ny; j++) {
-      for (let i = 0; i < nx; i++) {
-        const [x, y, z] = place(i, j, k);
-        const border = i === 0 || j === 0 || k === 0 || i === nx - 1 || j === ny - 1 || k === nz - 1;
-        field[at(i, j, k)] = border ? 1 : landmarkDistance(l, l.x + x, l.y + y, l.z + z);
-      }
+  const [nx, ny, nz] = [half * 2 + 1, low + high + 1, half * 2 + 1], field = new Float32Array(nx * ny * nz), exact = new Uint8Array(field.length);
+  const at = (i: number, j: number, k: number) => distance(l.x + (i - half) * step, l.y + (j - low) * step, l.z + (k - half) * step);
+  // Most lumps are far enough from the surface for their middle to speak for them.
+  const off = (LUMP - 1) / 2, reach = STEEPEST * step * Math.sqrt(3) * (LUMP / 2);
+  for (let k0 = 0; k0 < nz; k0 += LUMP) for (let j0 = 0; j0 < ny; j0 += LUMP) for (let i0 = 0; i0 < nx; i0 += LUMP) {
+    const middle = at(i0 + off, j0 + off, k0 + off), far = Math.abs(middle) > reach, least = middle - Math.sign(middle) * reach * 0.75;
+    for (let k = k0; k < Math.min(nz, k0 + LUMP); k++) for (let j = j0; j < Math.min(ny, j0 + LUMP); j++) for (let i = i0; i < Math.min(nx, i0 + LUMP); i++) {
+      const border = i === 0 || j === 0 || k === 0 || i === nx - 1 || j === ny - 1 || k === nz - 1, n = (k * ny + j) * nx + i;
+      field[n] = border ? 1 : far ? least : at(i, j, k);
+      exact[n] = Number(border || !far);
     }
   }
+  const volume = { field, exact, nx, ny, nz, half, low, step };
+  volumes.set(l, volume);
+  return volume;
+}
+
+/** The edges of a cell, as steps from its first corner to both ends. */
+const EDGES = Array.from({ length: 12 }, (_, e) => {
+  const axis = e >> 2, [a, b] = [e & 1, (e >> 1) & 1], from = axis === 0 ? [0, a, b] : axis === 1 ? [a, 0, b] : [a, b, 0], to = [...from];
+  to[axis] = 1;
+  return [from, to];
+});
+
+/** Naive surface nets: one vertex per cell crossed by the surface, joined across each crossing edge. */
+export function meshLandmark(l: Landmark): LandmarkMesh {
+  const { field, exact, nx, ny, nz, half, low, step } = volumeOf(l), distance = distanceTo(l), layer = nx * ny;
+  const place = (i: number, j: number, k: number) => [(i - half) * step, (j - low) * step, (k - half) * step];
+  /** What the surface goes past must be known for good. */
+  const read = (i: number, j: number, k: number): number => {
+    const n = (k * ny + j) * nx + i;
+    if (!exact[n]) {
+      const [x, y, z] = place(i, j, k);
+      field[n] = distance(l.x + x, l.y + y, l.z + z);
+      exact[n] = 1;
+    }
+    return field[n];
+  };
 
   const vertexOf = new Int32Array(field.length).fill(-1);
   const position: number[] = [];
@@ -185,41 +234,36 @@ export function meshLandmark(l: Landmark): LandmarkMesh {
   for (let k = 0; k < nz - 1; k++) {
     for (let j = 0; j < ny - 1; j++) {
       for (let i = 0; i < nx - 1; i++) {
+        const c = (k * ny + j) * nx + i, u = c + nx, w = c + layer, q = u + layer;
+        const inside = Number(field[c] < 0) + Number(field[c + 1] < 0) + Number(field[u] < 0) + Number(field[u + 1] < 0)
+          + Number(field[w] < 0) + Number(field[w + 1] < 0) + Number(field[q] < 0) + Number(field[q + 1] < 0);
+        if (inside === 0 || inside === 8) continue; // all air, or all rock
         let [sx, sy, sz, n] = [0, 0, 0, 0];
-        for (let e = 0; e < 12; e++) {
-          const axis = e >> 2;
-          const [a, b] = [e & 1, (e >> 1) & 1];
-          const p = axis === 0 ? [0, a, b] : axis === 1 ? [a, 0, b] : [a, b, 0];
-          const q = [...p];
-          q[axis] = 1;
-          const v0 = field[at(i + p[0], j + p[1], k + p[2])];
-          const v1 = field[at(i + q[0], j + q[1], k + q[2])];
-          if (v0 < 0 === v1 < 0) continue;
-          const t = v0 / (v0 - v1);
+        for (const [p, q] of EDGES) {
+          if (field[c + p[0] + p[1] * nx + p[2] * layer] < 0 === field[c + q[0] + q[1] * nx + q[2] * layer] < 0) continue;
+          const v0 = read(i + p[0], j + p[1], k + p[2]), v1 = read(i + q[0], j + q[1], k + q[2]), t = v0 / (v0 - v1);
           sx += p[0] + (q[0] - p[0]) * t;
           sy += p[1] + (q[1] - p[1]) * t;
           sz += p[2] + (q[2] - p[2]) * t;
           n++;
         }
-        if (!n) continue;
-        vertexOf[at(i, j, k)] = position.length / 3;
+        vertexOf[c] = position.length / 3;
         position.push(...place(i + sx / n, j + sy / n, k + sz / n));
       }
     }
   }
+  const quad = (inside: boolean, a: number, b: number, c: number, d: number) => {
+    const [p, q, r, s] = [vertexOf[a], vertexOf[b], vertexOf[c], vertexOf[d]];
+    if (inside) index.push(p, q, r, p, r, s);
+    else index.push(p, r, q, p, s, r);
+  };
   for (let k = 1; k < nz - 1; k++) {
     for (let j = 1; j < ny - 1; j++) {
       for (let i = 1; i < nx - 1; i++) {
-        const inside = field[at(i, j, k)] < 0;
-        const quad = (next: number, a: number, b: number, c: number, d: number) => {
-          if (inside === field[next] < 0) return;
-          const [p, q, r, s] = [vertexOf[a], vertexOf[b], vertexOf[c], vertexOf[d]];
-          if (inside) index.push(p, q, r, p, r, s);
-          else index.push(p, r, q, p, s, r);
-        };
-        quad(at(i + 1, j, k), at(i, j - 1, k - 1), at(i, j, k - 1), at(i, j, k), at(i, j - 1, k));
-        quad(at(i, j + 1, k), at(i - 1, j, k - 1), at(i - 1, j, k), at(i, j, k), at(i, j, k - 1));
-        quad(at(i, j, k + 1), at(i - 1, j - 1, k), at(i, j - 1, k), at(i, j, k), at(i - 1, j, k));
+        const c = (k * ny + j) * nx + i, inside = field[c] < 0;
+        if (inside !== field[c + 1] < 0) quad(inside, c - nx - layer, c - layer, c, c - nx);
+        if (inside !== field[c + nx] < 0) quad(inside, c - 1 - layer, c - 1, c, c - layer);
+        if (inside !== field[c + layer] < 0) quad(inside, c - 1 - nx, c - nx, c, c - 1);
       }
     }
   }
@@ -243,9 +287,9 @@ export function meshLandmark(l: Landmark): LandmarkMesh {
   for (let v = 0; v < position.length; v += 3) {
     const [x, y, z] = [l.x + position[v], l.y + position[v + 1], l.z + position[v + 2]];
     const e = 0.3;
-    const gx = landmarkDistance(l, x + e, y, z) - landmarkDistance(l, x - e, y, z);
-    const gy = landmarkDistance(l, x, y + e, z) - landmarkDistance(l, x, y - e, z);
-    const gz = landmarkDistance(l, x, y, z + e) - landmarkDistance(l, x, y, z - e);
+    const gx = distance(x + e, y, z) - distance(x - e, y, z);
+    const gy = distance(x, y + e, z) - distance(x, y - e, z);
+    const gz = distance(x, y, z + e) - distance(x, y, z - e);
     const len = Math.hypot(gx, gy, gz) || 1;
     normal.set([gx / len, gy / len, gz / len], v);
   }

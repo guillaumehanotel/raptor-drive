@@ -6,7 +6,7 @@ import { Geography, type Region } from './geography';
 import { GridAtlas } from './grid-atlas';
 import { Network, type Triangle, triangleOf } from './network';
 import { NetworkAtlas } from './network-atlas';
-import { type Landmark, landmarkDistance, landmarkInCell, type LandmarkMesh, LANDMARK_RADIUS, landmarkSand, meshLandmark } from './landmarks';
+import { distanceTo, type Landmark, landmarkInCell, type LandmarkMesh, LANDMARK_RADIUS, landmarkSand, meshLandmark } from './landmarks';
 import { hoursFromNoon, sunDirection } from './sun';
 import { fbm, lerp, perlin, random, smoothstep, spline, worleyBorder } from './noise';
 
@@ -639,10 +639,10 @@ function landmarkShade(l: Landmark, x: number, y: number, z: number, dx: number,
   const radius = LANDMARK_RADIUS * l.size;
   if (along < -radius || along > LANDMARK_SHADOW) return 1;
   if (Math.abs((l.x - x) * dz - (l.z - z) * dx) > radius) return 1;
-  const len = Math.hypot(1, rise);
+  const len = Math.hypot(1, rise), distance = distanceTo(l);
   let lit = 1;
   for (let t = Math.max(0.5, (along - radius) * len), n = 0; n < 40 && t < (along + radius) * len; n++) {
-    const d = landmarkDistance(l, x + (dx * t) / len, y + (rise * t) / len, z + (dz * t) / len);
+    const d = distance(x + (dx * t) / len, y + (rise * t) / len, z + (dz * t) / len);
     lit = Math.min(lit, d / (0.05 * t + 0.1));
     if (lit <= 0) return 0;
     t += Math.max(d * 0.7, 0.5);
