@@ -1,4 +1,4 @@
-import { Atlas, type District, distanceSquared, flat, type Kind, type Lane, minor, offset, type Point, POLES, type Rail, type RoadAt, type Segment, type Site, SPACING, square, type Stretch } from './atlas';
+import { Atlas, CLIMATES, type District, distanceSquared, flat, type Kind, type Lane, minor, offset, type Point, POLES, type Rail, type RoadAt, type Segment, type Site, SPACING, square, type Stretch } from './atlas';
 import type { Landform } from './biomes';
 import type { Feature } from './features';
 import { type Crossing, FAMILIES, type Family, type Link, type Network, type Node, other, type Triangle, triangleOf, turn } from './network';
@@ -7,6 +7,7 @@ import { Curve, findWay, gradeWay, type Hold, lostStretches, type Room, settle, 
 import { type Shares, THEMES } from './themes';
 
 const GRADE = 0.078;
+const PYRAMIDS = 0.09; // share of the main places of the Sahara
 const TURN = 150; // m between two places where a road may turn
 const KNOT = 64; // m between two heights of a road
 const PIECE = 16; // m, length of a segment
@@ -68,7 +69,14 @@ export class NetworkAtlas extends Atlas {
   private readonly districts = new Map<string, District>();
 
   constructor(seed: number, ground: (x: number, z: number) => number, readonly network: Network, private readonly feature: (t: Triangle) => Feature | null,
-    formAt: (x: number, z: number) => Landform, sharesAt: (x: number, z: number) => Shares) { super(seed, ground, formAt, sharesAt); }
+    formAt: (x: number, z: number) => Landform, sharesAt: (x: number, z: number) => Shares, private readonly desertAt: (x: number, z: number) => number) { super(seed, ground, formAt, sharesAt); }
+
+  /** Pyramids are only in the Sahara. Drawn apart: nothing else moves. */
+  protected override local(place: Kind | null, i: number, j: number): Kind | null {
+    if (!place || random(i, j, this.seed * 1000 + 3990) > PYRAMIDS) return place;
+    const { x, z } = this.network.mesh.node(i, j);
+    return CLIMATES[this.desertAt(x, z)] === 'Sahara' ? 'pyramid' : place;
+  }
 
   private rollOf(n: Node, k: number): number { return random(n.i, n.j, this.seed * 1000 + 3300 + k); }
   private rollIn(t: Triangle, k: number): number { return random(Math.round(t.x), Math.round(t.z), this.seed * 1000 + 3600 + k); }

@@ -25,6 +25,7 @@ import bridge from '@tabler/icons/outline/building-bridge.svg?raw';
 import gap from '@tabler/icons/outline/building-bridge-2.svg?raw';
 import tunnel from '@tabler/icons/outline/building-tunnel.svg?raw';
 import arch from '@tabler/icons/outline/building-arch.svg?raw';
+import pyramid from '@tabler/icons/outline/pyramid.svg?raw';
 import junction from '@tabler/icons/outline/route.svg?raw';
 
 /** Too small to be marked: see `minor` in atlas.ts. */
@@ -40,7 +41,7 @@ const MARKS: Record<Marked, [svg: string, family: keyof typeof COLORS, rank: Ran
   pump: [drop, 'industry', 2], depot: [barrel, 'industry', 2], plant: [factory, 'industry', 2], railyard: [train, 'industry', 2],
   wind: [turbine, 'industry', 2], pipes: [pipes, 'industry', 2],
   base: [tank, 'military', 2], silo: [rocket, 'military', 2], radar: [radar, 'military', 2], airfield: [runway, 'military', 2], boneyard: [grounded, 'military', 2],
-  oasis: [palm, 'nature', 2], fossil: [bone, 'nature', 2],
+  oasis: [palm, 'nature', 2], fossil: [bone, 'nature', 2], pyramid: [pyramid, 'ruin', 2],
   bridge: [bridge, 'crossing', 0], broken: [gap, 'crossing', 0], tunnel: [tunnel, 'crossing', 0], aqueduct: [arch, 'crossing', 0],
   interchange: [junction, 'crossing', 0], pipe: [pipeline, 'crossing', 0], rail: [train, 'crossing', 0],
 };

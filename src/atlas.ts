@@ -14,7 +14,7 @@ export const SITE_NAMES = {
   ruins: 'Ville en ruine', scrapyard: 'Casse automobile', camp: 'Camp de survivants',
   pump: 'Champ pétrolier', depot: 'Dépôt de carburant', plant: 'Usine de minerai', railyard: 'Gare de fret', wind: 'Parc éolien', pipes: 'Chantier de buses',
   base: 'Base militaire', silo: 'Silo à missiles', radar: 'Station radar', airfield: 'Aérodrome', boneyard: 'Cimetière d’avions',
-  ships: 'Bateaux échoués', oasis: 'Oasis', fossil: 'Ossements géants', crash: 'Avion écrasé',
+  ships: 'Bateaux échoués', oasis: 'Oasis', fossil: 'Ossements géants', crash: 'Avion écrasé', pyramid: 'Pyramide',
   bridge: 'Viaduc', broken: 'Pont effondré', tunnel: 'Tunnel', pipe: 'Oléoduc', rail: 'Train abandonné',
   aqueduct: 'Aqueduc', interchange: 'Échangeur', wreck: 'Épave',
   power: 'Ligne électrique', sign: 'Borne', barrier: 'Glissière',
@@ -109,11 +109,15 @@ export abstract class Atlas {
     if (!known) {
       known = programmeOf(i, j, this.seed * 1000 + 2300, (a, b) => this.sharesAt((a + 0.5) * SPACING, b * SPACING),
         (a, b) => this.formAt(a * SPACING, (b + 0.33) * SPACING));
+      known.place = this.local(known.place, i, j);
       if (this.programmes.size >= 400) this.programmes.clear();
       this.programmes.set(key, known);
     }
     return known;
   }
+
+  /** A main place that only one desert has, instead of the one drawn. */
+  protected local(place: Kind | null, _i: number, _j: number): Kind | null { return place; }
 
   /** The ground, without the depths and summits no building should follow. */
   protected height(x: number, z: number): number {

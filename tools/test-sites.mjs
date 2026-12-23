@@ -10,7 +10,7 @@ try {
   const R = 5, all = {}, seen = new Set();
   let districts = 0, empty = 0, linked = 0, promised = 0, kept = 0;
   for (let seed = 0; seed < 12; seed++) {
-    const { atlas } = new World(seed), count = {}, themes = {};
+    const world = new World(seed), { atlas } = world, count = {}, themes = {};
     let same = 0, pairs = 0;
     for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) {
       const { theme, stop, place, crossing } = atlas.programme(i, j);
@@ -18,7 +18,10 @@ try {
       districts++;
       if (!place) empty++;
       else {
-        assert.ok(THEMES[theme].places.some(([kind]) => kind === place), `seed ${seed}: ${place} in a ${theme} district`);
+        if (place === 'pyramid') {
+          const { x, z } = atlas.network.mesh.node(i, j);
+          assert.equal(CLIMATES[world.climateAt(x, z)], 'Sahara', `seed ${seed}: pyramid out of the Sahara`);
+        } else assert.ok(THEMES[theme].places.some(([kind]) => kind === place), `seed ${seed}: ${place} in a ${theme} district`);
         count[place] = (count[place] ?? 0) + 1;
         all[place] = (all[place] ?? 0) + 1;
       }
@@ -45,6 +48,7 @@ try {
   assert.ok(kept / promised > 0.85, 'too many places without room');
   assert.ok(all.ruins / places > 0.03 && all.ruins / places < 0.12, `ruined towns: ${(100 * all.ruins / places).toFixed(1)} %`);
   for (const [kind, n] of Object.entries(all)) assert.ok(n / places < 0.17, `${kind} everywhere: ${(100 * n / places).toFixed(1)} %`);
+  assert.ok(all.pyramid > 0, 'no pyramid');
   assert.ok(empty / districts > 0.06 && empty / districts < 0.25, 'empty districts');
 } finally {
   await server.close();

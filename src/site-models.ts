@@ -12,6 +12,7 @@ const PACKS = {
   ruins: [0, 0, 130],
   train: [0, 90, 280],
   wreck: [0, 60, 250],
+  pyramid: [0, 170, 600],
 } as const;
 export type Pack = keyof typeof PACKS;
 const packs = Object.keys(PACKS) as Pack[];

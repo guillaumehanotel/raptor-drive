@@ -122,7 +122,7 @@ export class World {
         return theme !== 'open' && theme === this.atlas.programme(b.i, b.j).theme;
       });
       this.network = network;
-      this.atlas = new NetworkAtlas(seed, height, network, (t) => this.shapeIn(t), formAt, themesAt);
+      this.atlas = new NetworkAtlas(seed, height, network, (t) => this.shapeIn(t), formAt, themesAt, (x, z) => this.climateAt(x, z));
     } else this.atlas = new GridAtlas(seed, height, (i, j) => this.feature(i, j), formAt, themesAt);
     this.settled = true;
   }

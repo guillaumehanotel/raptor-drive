@@ -29,6 +29,7 @@ export interface HudState extends OffroadState {
   slip: number; // rad, nose on the left of the path when positive
   driving: boolean; // a pedal is pressed
   mega: number; // s left of the stronger boost
+  kills: number | null; // monsters run over, null without monsters
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!;
@@ -46,6 +47,7 @@ export const clock = (hour: number) => {
   return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
 };
 const decimal = (n: number) => n.toFixed(1).replace('.', ',');
+const count = new Intl.NumberFormat('fr');
 const degrees = (rad: number) => `${Math.round((rad * 180) / Math.PI) || 0}°`.replace('-', '−');
 
 export class Hud {
@@ -59,6 +61,7 @@ export class Hud {
   private readonly speedometer = new Speedometer($('speedometer'));
   private readonly offroad = new Offroad();
   private readonly discovered = new Set<string>();
+  private kills = -1;
   private quiet = 0;
   private region = '';
   private titleLeft = 0;
@@ -110,6 +113,7 @@ export class Hud {
     this.offroad.update(s, dt);
     this.navigation(s, dt);
     this.tricks(s, dt);
+    this.score(s.kills);
 
     this.quiet = this.help.full ? 0 : this.quiet + dt;
     $('actions').hidden = this.quiet > ACTIONS_TIME;
@@ -120,6 +124,18 @@ export class Hud {
     const helpless = s.upright < 0.45 || (stopped && s.driving);
     this.stuck = helpless && !s.airborne ? this.stuck + dt : 0;
     $('rescue').hidden = this.stuck < (s.upright < 0.45 ? 0.8 : 2);
+  }
+
+  private score(kills: number | null): void {
+    $('kills').hidden = kills === null;
+    if (kills === null || kills === this.kills) return;
+    const more = this.kills >= 0;
+    this.kills = kills;
+    setText($('kills-value'), count.format(kills));
+    if (more && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      $('kills').getAnimations().forEach((one) => one.cancel());
+      $('kills').animate([{ scale: 1.35, color: 'var(--red)' }, { scale: 1 }], { duration: 260, easing: 'ease-out' });
+    }
   }
 
   private navigation(s: HudState, dt: number): void {

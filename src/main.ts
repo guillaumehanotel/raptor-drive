@@ -661,6 +661,7 @@ async function main(): Promise<void> {
       steer: vehicle.steering, contacts: vehicle.wheelContacts,
       driving: vehicle.boosting || input.throttle > 0 || input.reverse > 0,
       mega: vehicle.megaLeft,
+      kills: zombies.enabled ? zombies.kills : null,
     }, dt));
     if (zombies.enabled) {
       zombies.group.visible = menu.started;

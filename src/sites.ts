@@ -71,6 +71,10 @@ const halfPi = Math.PI / 2;
 const TOWERS = [[16.3, 44.5, 21.2], [17.6, 48.1, 10.5], [14.3, 78.3, 14.3], [15.7, 31.6, 20.3], [17.1, 52.2, 17.1], [24.3, 54.8, 10.4]];
 /** How often each pole of the pack is used, pole1 first. */
 const POLE_SHARES = [0.16, 0.3, 0.14, 0.07, 0.1, 0.13, 0.1];
+/** Middle to a side, and height, of the pyramid of the pack in m (printed by tools/build-sites.mjs). */
+const PYRAMID = { half: 49.86, top: 62.85 };
+/** The same without its blocks, from 2 m under the sand. */
+const smooth = new THREE.ConeGeometry((PYRAMID.half * (1 + 2 / PYRAMID.top) + 0.3) * Math.SQRT2, PYRAMID.top + 2, 4, 1, true).rotateY(Math.PI / 4).translate(0, PYRAMID.top / 2 - 1, 0);
 const GAUGE = 0.78; // m from the middle of the track to each rail
 type Triple = [number, number, number];
 /** Without the models: one post, and cables at the ends of its arm. */
@@ -204,7 +208,10 @@ export function buildSite(site: Site, biomes: Weights = pure(0)) {
   const model = (pack: Pack, base: string, x = 0, y = 0, z = 0, yaw = 0) => {
     if (!hasSiteModels()) return;
     const object = siteModel(pack, base);
-    if (frame) object.applyMatrix4(frame);
+    if (frame) {
+      object.applyMatrix4(frame);
+      for (const level of object.levels) level.distance *= object.scale.x; // a small one loses its details sooner
+    }
     else {
       object.position.set(x, y, z);
       object.rotation.y = yaw;
@@ -272,6 +279,12 @@ export function buildSite(site: Site, biomes: Weights = pure(0)) {
       block(roll() < 0.5 ? plaster : concrete, x + Math.cos(a) * r, 0.2, z - Math.sin(a) * r,
         1 + roll() * 2.4, 0.3 + roll() * 0.4, 1 + roll() * 2, roll() * 0.7 - 0.35, roll() * 0.7 - 0.35, roll() * 3);
     }
+  };
+  const pyramid = (x: number, z: number, scale: number, yaw: number) => {
+    frame = new THREE.Matrix4().makeRotationY(yaw).scale(new THREE.Vector3(scale, scale * (0.9 + 0.2 * roll()), scale)).setPosition(x, 0, z);
+    model('pyramid', 'pyramid', 0, 0, 0);
+    standIn(() => piece(main, smooth, plaster, 0, 0, 0, 1, 1, 1, 0, 0, 0, true));
+    frame = null;
   };
   const furnish = (place: Place) => {
     const made = compose(place, roll);
@@ -375,6 +388,21 @@ export function buildSite(site: Site, biomes: Weights = pure(0)) {
       wreck(6, 33);
       wreck(-5, -40);
       break;
+    case 'pyramid': {
+      // From half the real one to a quarter more. Turned by quarters, so that its four sides are seen in turn.
+      const scale = 0.5 + 0.75 * roll(), half = PYRAMID.half * scale, lean = (roll() - 0.5) * 0.5;
+      // The access track ends 62 m from the middle.
+      const x = Math.max(0, half * 1.04 - 54), turned = Math.floor(roll() * 4) * halfPi;
+      pyramid(x, 0, scale, lean + turned);
+      // Those of the queens, in a row along one side.
+      const count = roll() < 0.55 ? 1 + Math.floor(roll() * 3) : 0, side = roll() < 0.5 ? -1 : 1, c = Math.cos(lean), s = Math.sin(lean);
+      for (let k = 0; k < count; k++) {
+        const small = 7.5 + 5 * roll(), u = (k - (count - 1) / 2) * 32, v = side * (half + 9 + small);
+        if (Math.hypot(u, v) + small * 1.4 > 93) continue;
+        pyramid(x + u * c + v * s, v * c - u * s, small / PYRAMID.half, lean + Math.floor(roll() * 4) * halfPi);
+      }
+      break;
+    }
     case 'oasis': {
       const pool = new THREE.Mesh(new THREE.CircleGeometry(36, 36), water);
       pool.rotation.x = -halfPi;

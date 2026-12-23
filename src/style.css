@@ -163,6 +163,11 @@ body.pad .keys, body:not(.pad) .buttons { display: none !important; }
   background: var(--amber); color: var(--graphite); clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%, 0 12px); }
 #gear { font: 700 46px/1 var(--display); }
 
+#kills { position: fixed; right: var(--margin); bottom: calc(var(--margin) + 244px); display: flex; align-items: center; gap: 7px; transform-origin: right center;
+  text-shadow: var(--shadow); font: 700 28px/1 var(--display); font-variant-numeric: tabular-nums; }
+#kills[hidden] { display: none; }
+#kills svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.6)); }
+
 /* Radio: the whole card when something changes, then one line. */
 #playing { position: fixed; right: var(--margin); top: 356px; display: flex; justify-content: flex-end; align-items: center; gap: 12px;
   max-width: 400px; box-sizing: border-box; text-align: right; text-shadow: var(--shadow); }
@@ -324,17 +329,18 @@ body:has(#title:not([hidden])) #air { display: none; }
 .cockpit #speed { right: 58px; top: 0; text-align: right; font-size: 58px; }
 .cockpit #unit { right: 58px; top: 48px; text-align: right; font-size: 13px; }
 .cockpit #gear-badge { left: auto; right: 0; top: 2px; scale: 0.85; text-shadow: none; }
+.cockpit #kills { bottom: calc(27vh + 76px); font-size: 22px; }
 /* On the pillar, clear of the mirror. */
 .cockpit #map { right: auto; left: 16px; top: 100px; scale: 0.74; transform-origin: top left; }
 
 body.menu:has(#garage:not([hidden])) #credit { display: none; } /* behind the vehicles; also under Crédits */
 
 /* The HUD waits for the driver. */
-body.menu :is(#place, #compass, #title, #tricks, #rescue, #map, #playing, #left, #speedometer) { visibility: hidden; opacity: 0; }
+body.menu :is(#place, #compass, #title, #tricks, #rescue, #map, #playing, #left, #kills, #speedometer) { visibility: hidden; opacity: 0; }
 /* Drawn once under the loading screen, which must not be opaque or the browser would skip what it covers. */
-body.rehearsal :is(#place, #compass, #title, #tricks, #rescue, #map, #playing, #left, #speedometer) { visibility: visible; opacity: 1; }
+body.rehearsal :is(#place, #compass, #title, #tricks, #rescue, #map, #playing, #left, #kills, #speedometer) { visibility: visible; opacity: 1; }
 body.rehearsal #loading { opacity: 0.999; transition: none; }
-body.arriving :is(#place, #compass, #title, #map, #playing, #left, #speedometer) { animation: arrive 0.8s backwards; }
+body.arriving :is(#place, #compass, #title, #map, #playing, #left, #kills, #speedometer) { animation: arrive 0.8s backwards; }
 @keyframes arrive { from { opacity: 0; } }
 
 @media (max-width: 1400px) { #actions { flex-wrap: wrap; row-gap: 4px; max-width: 420px; } }

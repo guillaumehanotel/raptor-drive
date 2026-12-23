@@ -75,6 +75,7 @@ export class Band {
       // No room left for a real one: the bumper throws a picture away.
       if (far < 3 && truck.speed > 4 && Math.abs(y - truck.y) < 2.5 && zombies.enabled) {
         this.thrown.set(k, { t: 0, x: s.x, y, z: s.z, vx: Math.sin(truck.heading) * truck.speed * 1.05, vz: Math.cos(truck.heading) * truck.speed * 1.05 });
+        zombies.count();
         field.sound.play('bang', { x: s.x, y, z: s.z }, 0.5, 14, 0.6);
         this.leave(k);
         continue;

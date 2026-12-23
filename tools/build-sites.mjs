@@ -2,11 +2,11 @@
 // The two largest sources are not in git, fetch them again with: node tools/sketchfab.mjs get <uid>
 //   723841490e264be39b2e3ca8e0a1df87 (gas station), 920706502b7b4bdf8641c02d453d9fb1 (tank car)
 //
-//   node tools/build-sites.mjs [station|poles|ruins|train…]
+//   node tools/build-sites.mjs [station|poles|ruins|train|pyramid…]
 //
 // One file per pack in public/models/sites/, with nodes `<name>__near`, `<name>__mid` and `<name>__far`.
 import sharp from 'sharp';
-import { Matrix4, Vector3 } from 'three';
+import { Matrix4, Quaternion, Vector3 } from 'three';
 import { pieces } from './pieces.mjs';
 import { blank, byMaterial, compact, filter, merge, painted, photograph, pictured, read, reduce, simplify, visible, weld, write } from './site-mesh.mjs';
 
@@ -216,7 +216,105 @@ const BUILDS = {
     });
     await write('train', { tankcar: { levels } }, { big: ['Wagon'] });
   },
+
+  /** A drone scan, lit from one side, with sky on its edges. Stands on y = 0, its sides face the axes. */
+  async pyramid() {
+    const { apex, up, ground, scale, slope } = PYRAMID;
+    const base = new Matrix4().makeScale(scale, scale, scale).multiply(new Matrix4().makeTranslation(0, apex[1] - ground, 0))
+      .multiply(new Matrix4().makeRotationFromQuaternion(new Quaternion().setFromUnitVectors(new Vector3(...up).normalize(), new Vector3(0, 1, 0))))
+      .multiply(new Matrix4().makeTranslation(-apex[0], -apex[1], -apex[2]));
+    const raw = merge(await read('pyramid-of-menkaure-giza-pyramid-complex-egypt-b03835', base));
+    const top = (apex[1] - ground) * scale, [c, s] = [Math.cos(slope), Math.sin(slope)], half = top * c / s;
+    // The four sides, each with the way out, then right and up in its picture.
+    const SIDE = 1024, long = top / s, wide = (half + 2) * 2, pixels = SIDE / wide;
+    const sides = [0, 1, 2, 3].map((k) => {
+      const turn = k * Math.PI / 2, x = Math.sin(turn), z = Math.cos(turn);
+      return { x0: k % 2 * SIDE, y0: (k >> 1) * SIDE, out: new Vector3(x * s, c, z * s), right: new Vector3(z, 0, -x), up: new Vector3(-x * c, s, -z * c) };
+    });
+    const place = (side, v) => [(v.dot(side.right) + wide / 2) * pixels, SIDE - 24 - (v.dot(side.up) + half * c) * pixels, v.dot(side.out)];
+    const beyond = (v) => Math.max(...sides.map((side) => v.dot(side.out))) - top * c;
+    // Without the rubble and the plateau around it.
+    const solid = compact(filter(raw, (at) => at.y > -1.5 && beyond(at) < 1.6));
+    const source = await sharp(raw.material.getBaseColorTexture().getImage()).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const canvas = blank(SIDE * 2, SIDE * 2), points = Array.from({ length: solid.position.length / 3 }, (_, i) => new Vector3().fromArray(solid.position, i * 3));
+    for (const side of sides) photograph(canvas, solid, points.map((v) => place(side, v)), { x: side.x0, y: side.y0, w: SIDE, h: SIDE }, source, () => 1);
+    await cleanStone(canvas, sides, SIDE, long * pixels, half * pixels);
+    const material = await pictured('Limestone', canvas, 'OPAQUE');
+    // Behind the lowest courses, closes the gaps left by the rubble.
+    const inner = half - 1.2, high = 9;
+    const plain = weld({ ...solid, color: new Float32Array(solid.position.length).fill(0.5) }, 0.004);
+    const levels = [simplify(plain, 34000, 0.35, ['Prune'], 0.6), reduce(plain, 6000, 0.7), reduce(plain, 500, 2.5)].map((p, level) => {
+      const ids = new Map(), out = { material, position: [], normal: [], uv: [], index: [] }, [d, e, f] = [new Vector3(), new Vector3(), new Vector3()];
+      const push = (key, v, n, side) => {
+        if (!ids.has(key)) {
+          ids.set(key, ids.size);
+          const [x, y] = place(side, v);
+          out.position.push(...v.toArray()); out.normal.push(...n);
+          out.uv.push((side.x0 + Math.min(SIDE - 2, Math.max(2, x))) / canvas.width, (side.y0 + Math.min(SIDE - 2, Math.max(2, y))) / canvas.height);
+        }
+        out.index.push(ids.get(key));
+      };
+      for (let t = 0; t < p.index.length; t += 3) {
+        const corners = [d, e, f].map((v, k) => v.fromArray(p.position, p.index[t + k] * 3)), middle = d.clone().add(e).add(f);
+        const k = sides.reduce((best, side, n) => middle.dot(side.out) > middle.dot(sides[best].out) ? n : best, 0);
+        corners.forEach((v, n) => { const i = p.index[t + n]; // Few triangles cannot carry the relief of the blocks: far away the side is plain, the picture does the rest.
+          push(`${i},${k}`, v, new Vector3().fromArray(p.normal, i * 3).lerp(sides[k].out, level / 2).normalize().toArray(), sides[k]); });
+      }
+      sides.forEach((side, k) => {
+        const at = (across, y, reach) => side.right.clone().multiplyScalar(across * reach).add(new Vector3(side.out.x / s * reach, y, side.out.z / s * reach));
+        const lower = inner + 2 * c / s, upper = inner - high * c / s;
+        const quad = [at(-1, -2, lower), at(1, -2, lower), at(1, high, upper), at(-1, high, upper)];
+        for (const n of [0, 1, 2, 0, 2, 3]) push(`foot${k},${n}`, quad[n], side.out.toArray(), side);
+      });
+      return [{ material, position: new Float32Array(out.position), normal: new Float32Array(out.normal), uv: new Float32Array(out.uv), index: new Uint32Array(out.index) }];
+    });
+    console.log('pyramid', half.toFixed(2), 'm from the middle to a side,', top.toFixed(2), 'm high'); // PYRAMID in src/sites.ts
+    await write('pyramid', { pyramid: { levels } }, { size: SIDE * 2 });
+  },
 };
+/** Each picture of a side: stone instead of the sky along the edges, and the same light on the four of them. */
+async function cleanStone({ pixels, width }, sides, size, long, half) {
+  const TARGET = [178, 146, 108];
+  for (const { x0, y0 } of sides) {
+    const at = (x, y) => ((y0 + y) * width + x0 + x) * 4, foot = size - 24, good = new Uint8Array(size * size);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const i = at(x, y), reach = half * (1 - (foot - y) / long) - 5; // the last blocks before the edge mix with the sky
+      good[y * size + x] = Number(pixels[i + 3] > 0 && pixels[i + 2] < pixels[i] * 0.93 && Math.abs(x - size / 2) < reach);
+    }
+    // Under the lowest courses, the ones above again.
+    const full = (y) => { let n = 0; for (let x = 60; x < size - 60; x++) n += good[y * size + x]; return n > (size - 120) * 0.9; };
+    let last = foot;
+    while (last > size / 2 && !full(last)) last--;
+    for (let y = last + 1; y < size; y++) for (let x = 0; x < size; x++) {
+      const from = 2 * last - y;
+      if (good[y * size + x] && y < foot) continue;
+      for (let k = 0; k < 3; k++) pixels[at(x, y) + k] = pixels[at(x, from) + k];
+      good[y * size + x] = good[from * size + x];
+    }
+    // The missing blocks are those of the same course, further in; above the last one, of the course below.
+    for (let y = size - 1; y >= 0; y--) for (let x = 0; x < size; x++) {
+      if (good[y * size + x]) continue;
+      const way = x < size / 2 ? 1 : -1;
+      let n = 1;
+      while (n < size / 2 && !good[y * size + x + way * n]) n++;
+      let from = n < size / 2 ? x + way * Math.min(2 * n, Math.abs(size / 2 - x)) : -1;
+      if (from >= 0 && !good[y * size + from]) from = x + way * n;
+      const j = from >= 0 ? at(from, y) : y < size - 1 ? at(x, y + 1) : at(size >> 1, size - 60);
+      for (let k = 0; k < 3; k++) pixels[at(x, y) + k] = pixels[j + k];
+    }
+    // Only what is small is the stone: the rest is the light of that day.
+    const copy = Buffer.alloc(size * size * 3);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) for (let k = 0; k < 3; k++) copy[(y * size + x) * 3 + k] = pixels[at(x, y) + k];
+    const light = await sharp(copy, { raw: { width: size, height: size, channels: 3 } }).blur(38).raw().toBuffer();
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) for (let k = 0; k < 3; k++) {
+      const j = (y * size + x) * 3 + k, detail = copy[j] / Math.max(8, light[j]);
+      pixels[at(x, y) + k] = Math.min(255, Math.round(TARGET[k] * detail ** 0.85));
+    }
+  }
+  for (let i = 3; i < pixels.length; i += 4) pixels[i] = 255;
+}
+/** In the axes of the scan: its top, its vertical, the height of the plateau. Then metres per unit and the slope of the sides. */
+const PYRAMID = { apex: [-26.85, 58.3, 6.0], up: [0.00718, 0.99995, 0.0075], ground: 11.4, scale: 1.34, slope: 51.57 * Math.PI / 180 };
 /** In the axes of the scan: middle, turn that lays it along the track, top of the rails. Then in metres: axis and top of the tank. */
 const TRAIN = { x: -0.17, z: 3.6, yaw: 0.0467, rail: -3.57, scale: 0.9, axis: 2.7, top: 4.5 };
 

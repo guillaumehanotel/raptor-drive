@@ -14,6 +14,7 @@ import { ImpactRig } from './impact';
 import { Ragdoll } from './ragdoll';
 
 const KEY = 'raptor-drive:zombies';
+const KILLS_KEY = 'raptor-drive:kills';
 const V = THREE.Vector3;
 const MAX = 60;
 const MAX_URUKS = 24; // of them
@@ -222,6 +223,10 @@ export class Zombies {
   private readonly view = new THREE.Frustum();
   private readonly bounds = new THREE.Sphere();
   enabled = false;
+  /** Run over since the first game on this browser. */
+  kills = 0;
+  private saving = 0;
+  private counted = false; // not in a benchmark
   /** Called when the model arrives, also when zombies are only switched on later. */
   onLoad?: () => void;
   /** Settles once the model is loaded, or has failed to load. */
@@ -253,7 +258,25 @@ export class Zombies {
     return benchmark ? new URLSearchParams(location.search).has('zombies') : localStorage.getItem(KEY) !== 'off';
   }
 
+  /** One more. A horde brings dozens per second: the total is written once per second. */
+  count(): void {
+    this.kills++;
+    if (this.counted) this.saving ||= window.setTimeout(() => this.save(), 1000);
+  }
+
+  private save(): void {
+    if (!this.saving) return;
+    clearTimeout(this.saving);
+    this.saving = 0;
+    localStorage.setItem(KILLS_KEY, String(this.kills));
+  }
+
   init(benchmark: boolean) {
+    this.counted = !benchmark;
+    if (!benchmark) {
+      this.kills = Number.parseInt(localStorage.getItem(KILLS_KEY) ?? '', 10) || 0;
+      window.addEventListener('pagehide', () => this.save());
+    }
     const options = document.querySelectorAll<HTMLInputElement>('input[name="zombies"]');
     const on = Zombies.wanted(benchmark);
     for (const radio of Array.from(options)) {
@@ -571,6 +594,7 @@ export class Zombies {
       if (!w.root.parent) this.group.add(w.root);
       const doll = new Ragdoll(this.world,w.root,contact,v);
       this.fallen.push({ actor: w, doll });
+      this.count();
     }
   }
 
