@@ -315,6 +315,10 @@ fréquences sont fictives et viennent du `station.json` de chaque station ; elle
 sans fréquence se place seule dans le plus grand trou. `node tools/test-dial.mjs` vérifie le tout. Le vumètre lit le vrai son ; il
 reste éteint sur les directs, car YouTube n'y donne pas accès.
 
+L'onglet « Titres » (`details.ts`, adresse `/#titres`) liste les morceaux de chaque station, avec celui qui passe et ses vues YouTube.
+La musique continue d'un onglet à l'autre. Les vues viennent de `views.json`, refait par le Pi chaque nuit (`build-views.mjs`, dans le
+dossier du conteneur) ; si une vidéo est mal choisie, écrire la bonne dans `videos.json`, à côté de ce script.
+
 Les six directs Lofi Girl viennent du lecteur YouTube intégré (`src/radio/live.ts`) : rien n'est téléchargé, et ils n'existent
 pas dans le jeu. YouTube impose que sa vidéo reste visible. Si un direct devient « indisponible », la chaîne l'a relancé sous un
 autre identifiant : le reprendre sur https://www.youtube.com/@LofiGirl/streams, puis republier.

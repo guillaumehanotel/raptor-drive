@@ -6,6 +6,7 @@ import '@fontsource/ibm-plex-sans/latin-500.css';
 import showIcon from '@tabler/icons/outline/eye.svg?raw';
 import hideIcon from '@tabler/icons/outline/eye-off.svg?raw';
 import { allocate } from './dial';
+import { Details } from './details';
 import { Display, type Signal } from './display';
 import { addKnob } from './knob';
 import { LivePlayer, LOFI_GIRL, pictureOf } from './live';
@@ -16,6 +17,7 @@ import { Tuner } from './tuner';
 import { splitName } from './wheel';
 
 const NAME = 'DEAD AIR';
+const DETAILS = '#titres'; // address of the list of songs: the music goes on from one view to the other
 const PATIENCE = 8000; // ms
 const VOLUME_STEPS = 10;
 const PROGRESS_STEPS = 48;
@@ -56,6 +58,7 @@ class RadioPage {
   private readonly tuner: Tuner;
   private readonly presets: Preset[];
   private readonly cards: Card[];
+  private readonly details: Details;
   private readonly still = matchMedia('(prefers-reduced-motion: reduce)');
   private context: AudioContext | null = null;
   private signal: Signal = 'off';
@@ -73,6 +76,7 @@ class RadioPage {
       ...LOFI_GIRL.map((stream) => ({ name: stream.name, host: '', picture: pictureOf(stream), frequency: null })),
     ];
     this.cards = this.presets.map((preset, index) => this.addCard(preset, index));
+    this.details = new Details($('details'), stations, this.presets, (index) => this.recall(index));
     if (setAside) stations.forEach((_, index) => this.addSwitch(index));
     $('lofi').hidden = false;
 
@@ -117,9 +121,25 @@ class RadioPage {
       this.receive(status === 'playing' ? 'on' : status);
     };
     this.listenToSystem();
+    window.addEventListener('hashchange', () => this.show());
+    $('views').hidden = false;
+    this.show();
     for (const id of ['tuner', 'display', 'player']) $(id).hidden = false;
     this.draw();
     setInterval(() => this.tick(), 1000);
+  }
+
+  /** The covers, or the songs of every station. */
+  private show(): void {
+    const detailed = location.hash === DETAILS;
+    $('covers').hidden = detailed;
+    $('details').hidden = !detailed;
+    for (const link of Array.from($('views').querySelectorAll('a'))) {
+      if ((link.hash === DETAILS) === detailed) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
+    scrollTo(0, 0);
+    if (detailed) void this.details.open();
   }
 
   private addCard({ name, host, picture, frequency }: Preset, index: number): Card {
@@ -186,6 +206,7 @@ class RadioPage {
     const list = $(aside ? 'aside-stations' : 'stations');
     const next = this.cards.slice(index + 1, this.stations.length).find(({ item }) => item.parentElement === list);
     list.insertBefore(this.cards[index].item, next?.item ?? null);
+    this.details.setRemoved(index, aside);
     $('aside').hidden = !this.setAside!.size || !$('aside-stations').childElementCount;
   }
 
@@ -329,6 +350,7 @@ class RadioPage {
 
   private tick(): void {
     this.stations.forEach((station, i) => write(this.cards[i].song, station.tracks[onAir(station).track].title));
+    if (!$('details').hidden) this.details.tick();
     if (this.stream >= 0) return this.describeStream();
 
     const station = this.stations[this.player.station];

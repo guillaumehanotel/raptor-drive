@@ -28,15 +28,19 @@
         <p>La liste des stations ne répond pas.</p>
         <button id="retry" type="button">Réessayer</button>
       </div>
-      <ul id="stations" class="stations"></ul>
-      <section id="aside" hidden>
-        <h2>Retirées de Raptor Drive</h2>
-        <ul id="aside-stations" class="stations"></ul>
-      </section>
-      <section id="lofi" hidden>
-        <h2>Lofi Girl</h2>
-        <ul id="streams" class="stations"></ul>
-      </section>
+      <nav id="views" hidden><a href="#">Stations</a><a href="#titres">Titres</a></nav>
+      <div id="covers">
+        <ul id="stations" class="stations"></ul>
+        <section id="aside" hidden>
+          <h2>Retirées de Raptor Drive</h2>
+          <ul id="aside-stations" class="stations"></ul>
+        </section>
+        <section id="lofi" hidden>
+          <h2>Lofi Girl</h2>
+          <ul id="streams" class="stations"></ul>
+        </section>
+      </div>
+      <div id="details" hidden></div>
     </main>
 
     <div id="notice" role="alert" hidden></div>
