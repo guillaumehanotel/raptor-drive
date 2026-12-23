@@ -292,6 +292,7 @@ async function main(): Promise<void> {
     view: () => follow.toggle(),
     newWorld: leaveWorld,
     help: () => hud.help.toggle(),
+    horn: () => events.honk(),
   }, (pad) => document.body.classList.toggle('pad', pad));
   const input = controls.drive;
   const ears = new Ears(vehicle, world, terrain);

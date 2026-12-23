@@ -9,7 +9,7 @@ export interface DriveInput {
   boost: boolean;
 }
 
-export type Command = 'reset' | 'recenter' | 'view' | 'newWorld' | 'help';
+export type Command = 'reset' | 'recenter' | 'view' | 'newWorld' | 'help' | 'horn';
 
 // Read by physical key position (e.code) so ZQSD on AZERTY and WASD on QWERTY both work.
 const DRIVE_KEYS = {
@@ -20,7 +20,7 @@ const DRIVE_KEYS = {
   handbrake: ['Space'],
   boost: ['ShiftLeft', 'AltLeft'],
 };
-const COMMAND_KEYS: Record<string, Command> = { KeyR: 'reset', KeyC: 'recenter', KeyV: 'view', KeyN: 'newWorld', KeyH: 'help' };
+const COMMAND_KEYS: Record<string, Command> = { KeyR: 'reset', KeyC: 'recenter', KeyV: 'view', KeyN: 'newWorld', KeyH: 'help', KeyG: 'horn' };
 const RADIO_KEY = 'KeyE';
 const held = new Set(Object.values(DRIVE_KEYS).flat()).add(RADIO_KEY);
 

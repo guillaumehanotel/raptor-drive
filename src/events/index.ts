@@ -56,6 +56,13 @@ export class Events {
     return benchmark ? new URLSearchParams(location.search).has('events') : localStorage.getItem(KEY) !== 'off';
   }
 
+  /** The horn of the truck: animals bolt, birds take off, and some things wake up. */
+  honk(): void {
+    if (this.field.honked < 0.35) return;
+    this.field.honked = 0;
+    this.sound.play('horn', null, 0.5, 1, 1.32);
+  }
+
   init(benchmark: boolean): void {
     this.enabled = Events.wanted(benchmark);
     void loadGuests();

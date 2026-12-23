@@ -924,7 +924,7 @@ export class Vehicle {
       const hold = THREE.MathUtils.smoothstep(steepness, TUNING.wallSlope, TUNING.climbSlope);
       const contact = this.controller.wheelIsInContact(i) && this.controller.wheelContactPoint(i);
       const surface = contact && this.terrain.surface(contact.x, contact.z, contact.y);
-      const traction = surface ? 1 + 0.22 * surface.asphalt - 0.38 * surface.mud : 1;
+      const traction = surface && contact ? (1 + 0.22 * surface.asphalt - 0.38 * surface.mud) * (1 - 0.62 * this.terrain.slick(contact.x, contact.z)) : 1;
       this.controller.setWheelFrictionSlip(i, TUNING.frictionSlip * Math.max(hold, 0.1) * traction);
       this.controller.setWheelEngineForce(i, locked ? 0 : engine * hold);
       this.controller.setWheelBrake(i, locked ? TUNING.handbrakeForce : brake * traction);

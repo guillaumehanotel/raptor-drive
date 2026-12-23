@@ -52,6 +52,14 @@ export class Terrain {
   /** Handles of the colliders that are neither ground nor rock. */
   readonly buildings = new Set<number>();
   generator: World;
+  /** Slippery patches laid by the events, said again at each image: mud, a sheet of water, ice. */
+  readonly slicks: { x: number; z: number; radius: number; strength: number }[] = [];
+  /** How much of the grip is lost here, 0..1. */
+  slick(x: number, z: number): number {
+    let most = 0;
+    for (const s of this.slicks) most = Math.max(most, s.strength * Math.min(1, 2 - (2 * Math.hypot(x - s.x, z - s.z)) / s.radius));
+    return most;
+  }
   /** Something solid stands here. Set by the props. */
   blocked: (x: number, z: number) => boolean = () => false;
   /** Everything closer than this is loaded. */

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { valueNoise3 } from '../noise';
 import { linkSky } from '../sky';
 
 /**
@@ -149,21 +150,57 @@ function bag(): THREE.BufferGeometry {
   return paint(g, 0xd7d5cc, (p) => [2, p.y * 2 + 0.5, p.x * 2]);
 }
 
-/** A rock, lumpy and flat-sided. */
-function rock(seed: number, tall = 1): THREE.BufferGeometry {
-  const roll = jitter(seed), g = new THREE.IcosahedronGeometry(0.5, 2), { position } = g.attributes, p = new THREE.Vector3();
-  const planes = Array.from({ length: 11 }, () => ({ n: new THREE.Vector3(roll() - 0.5, roll() - 0.5, roll() - 0.5).normalize(), d: 0.3 + 0.14 * roll() }));
-  for (let i = 0; i < position.count; i++) {
-    p.fromBufferAttribute(position, i);
-    for (const { n, d } of planes) { const over = p.dot(n) - d; if (over > 0) p.addScaledVector(n, -over); }
-    position.setXYZ(i, p.x * 1.2, p.y * 1.2 * tall, p.z * 1.2);
+/** A surface over a grid, height `y(u, v)`, 1 m wide and long. */
+function surface(nu: number, nv: number, at: (u: number, v: number) => Triple, tone: (u: number, v: number) => number = () => 1): THREE.BufferGeometry {
+  const out: number[] = [], tones: number[] = [];
+  for (let i = 0; i < nu; i++) for (let k = 0; k < nv; k++) for (const [a, b] of [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]) {
+    const u = (i + a) / nu, v = (k + b) / nv;
+    out.push(...at(u, v)); tones.push(tone(u, v));
   }
-  const painted = paint(g, 0xffffff), { color } = painted.attributes;
-  for (let i = 0; i < color.count; i += 3) {
-    const tone = 0.78 + 0.3 * roll();
-    for (let k = 0; k < 3; k++) color.setXYZ(i + k, tone, tone, tone);
+  const painted = paint(facets(out), 0xffffff), { color, normal } = painted.attributes;
+  // The light goes round smoothly: normals from the surface itself, not from its facets.
+  const e = 0.01, p = new THREE.Vector3(), q = new THREE.Vector3(), o = new THREE.Vector3();
+  for (let n = 0, i = 0; i < nu; i++) for (let k = 0; k < nv; k++) for (const [a, b] of [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]) {
+    const u = (i + a) / nu, v = (k + b) / nv;
+    o.set(...at(u - e, v - e)); p.set(...at(u + e, v - e)).sub(o); q.set(...at(u - e, v + e)).sub(o); q.cross(p).normalize();
+    if (q.y < 0) q.negate();
+    normal.setXYZ(n, q.x, q.y, q.z); color.setXYZ(n, tones[n], tones[n], tones[n]); n++;
   }
   return painted;
+}
+/** A crescent dune, its two horns downwind along +Z. 1 m high, 2 m wide, about 2 m long. */
+function dune(): THREE.BufferGeometry {
+  const ease = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
+  return surface(26, 26, (u, v) => {
+    const x = u * 2 - 1, body = Math.max(0, 1 - Math.abs(x) ** 2.1), z = v * 2 - 1, crest = -0.05 + 0.75 * x * x, back = 0.92 * body ** 0.7 + 0.02, front = 0.34 * body ** 0.6 + 0.02;
+    const y = z < crest ? body * ease((z - crest + back) / back) ** 1.15 : body * (1 - ease((z - crest) / front));
+    return [x, y > 0.015 ? y : -0.25, z];
+  });
+}
+/** The raised edge of a hole, 1 m of radius inside. */
+function rim(): THREE.BufferGeometry {
+  return surface(40, 7, (u, v) => {
+    const a = u * Math.PI * 2, wave = 0.07 * Math.sin(a * 3 + 1) + 0.05 * Math.sin(a * 7) + 0.03 * Math.sin(a * 11 + 2), r = 0.9 + wave + v * 0.42, y = -0.06 * v ** 6 + 0.2 * Math.sin(Math.min(1, v * 1.9) * Math.PI * 0.5) * Math.max(0, 1 - v) ** 0.8 * (1 + 2 * wave);
+    return [Math.sin(a) * r, v === 0 ? -0.02 : y, Math.cos(a) * r];
+  }, (_u, v) => 0.45 + 0.55 * Math.min(1, v * 2.2));
+}
+
+/** A rock, broken along a few planes, rough between them. */
+function rock(seed: number, tall = 1): THREE.BufferGeometry {
+  const roll = jitter(seed), g = mergeVertices(new THREE.IcosahedronGeometry(0.5, 7).deleteAttribute('uv').deleteAttribute('normal')), { position } = g.attributes, p = new THREE.Vector3();
+  const planes = Array.from({ length: 13 }, () => ({ n: new THREE.Vector3(roll() - 0.5, roll() - 0.5, roll() - 0.5).normalize(), d: 0.29 + 0.15 * roll() })), tones: number[] = [];
+  for (let i = 0; i < position.count; i++) {
+    p.fromBufferAttribute(position, i);
+    for (const { n, d } of planes) { const over = p.dot(n) - d; if (over > 0) p.addScaledVector(n, -over * 0.93); }
+    const rough = valueNoise3(p.x * 5, p.y * 7, p.z * 5, seed) - 0.5, fine = valueNoise3(p.x * 16, p.y * 21, p.z * 16, seed + 3) - 0.5;
+    p.multiplyScalar(1 + 0.09 * rough + 0.035 * fine);
+    position.setXYZ(i, p.x * 1.2, p.y * 1.2 * tall, p.z * 1.2);
+    tones.push(0.9 + 0.22 * rough + 0.28 * fine + 0.05 * Math.sin(p.y * 38 + rough * 5));
+  }
+  g.computeVertexNormals();
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(tones.flatMap((t) => [t, t, t])), 3));
+  g.setAttribute('hinge', new THREE.BufferAttribute(new Float32Array(position.count * 3), 3));
+  return g;
 }
 
 function balloon(): THREE.BufferGeometry {
@@ -218,6 +255,7 @@ const can = () => merge(paint(new THREE.CylinderGeometry(0.033, 0.033, 0.12, 10)
 const MAKERS = {
   vulture, crow, bat, flamingo, wader, fighter, tumbleweed, bag, balloon, parachute, drone, lizard, snake, cloth, plate, box, crate, can,
   paper: () => sheet(0.3, 0.42, 0xd9d2bf, 4, 0x7c776a),
+  dune: () => dune(), rim: () => rim(),
   rock_a: () => rock(11), rock_b: () => rock(29, 0.8), rock_c: () => rock(53, 1.25),
 };
 export type ShapeName = keyof typeof MAKERS;

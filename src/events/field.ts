@@ -370,6 +370,7 @@ export class Field {
   }
 
   begin(): void {
+    this.terrain.slicks.length = 0;
     for (const solid of this.solids.values()) solid.seen = false;
   }
 
@@ -392,6 +393,7 @@ export class Field {
   }
 
   clear(): void {
+    this.terrain.slicks.length = 0;
     this.trains.clear();
     this.blockedRows.clear();
     this.blocks.length = 0;

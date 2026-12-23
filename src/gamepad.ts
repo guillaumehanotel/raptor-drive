@@ -3,13 +3,14 @@ import type { Command } from './input';
 // Button numbers of the "standard" layout, which browsers give to every Xbox controller.
 const BUTTON = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, RIGHT_STICK: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 const PAD_KEYS = { A: BUTTON.A, B: BUTTON.B, X: BUTTON.X, Y: BUTTON.Y, LB: BUTTON.LB, RB: BUTTON.RB, LT: BUTTON.LT, RT: BUTTON.RT,
-  RightStickClick: BUTTON.RIGHT_STICK, Up: BUTTON.UP, Down: BUTTON.DOWN, Left: BUTTON.LEFT, Menu: BUTTON.MENU };
+  RightStickClick: BUTTON.RIGHT_STICK, Up: BUTTON.UP, Down: BUTTON.DOWN, Left: BUTTON.LEFT, Right: BUTTON.RIGHT, Menu: BUTTON.MENU };
 const COMMANDS: [number, Command][] = [
   [BUTTON.Y, 'reset'],
   [BUTTON.RIGHT_STICK, 'recenter'],
   [BUTTON.B, 'view'],
   [BUTTON.VIEW, 'newWorld'],
   [BUTTON.LEFT, 'help'],
+  [BUTTON.RIGHT, 'horn'],
 ];
 const STICK_DEADZONE = 0.14; // worn sticks do not come back exactly to the center
 const TRIGGER_DEADZONE = 0.05;

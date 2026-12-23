@@ -8,4 +8,7 @@ import { FLYERS, HEAVENS } from './sky';
 import { NIGHT } from './night';
 import { MICRO } from './micro';
 
-export const KINDS = new Map<string, EventKind>([...MICRO, ...SKIES, ...FAUNA, ...FLYERS, ...HEAVENS, ...NIGHT, ...ACCIDENTS, ...TRAINS, ...TRAFFIC].map((kind) => [kind.type, kind]));
+import { GEOLOGY } from './geology';
+import { HORDES, URUKS } from './hordes';
+
+export const KINDS = new Map<string, EventKind>([...MICRO, ...SKIES, ...FAUNA, ...FLYERS, ...HEAVENS, ...NIGHT, ...ACCIDENTS, ...TRAINS, ...TRAFFIC, ...HORDES, ...URUKS, ...GEOLOGY].map((kind) => [kind.type, kind]));

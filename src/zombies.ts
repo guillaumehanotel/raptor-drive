@@ -334,17 +334,31 @@ export class Zombies {
   }
 
   /** For the events: one more of them somewhere, if there is room. `hunt`: s during which it comes for the vehicle. */
-  summon(at: THREE.Vector3, { hunt = 0, goal = null, uruk = -1, yaw = 0 }: { hunt?: number; goal?: { x: number; z: number } | null; uruk?: number; yaw?: number } = {}): boolean {
+  summon(at: THREE.Vector3, { hunt = 0, goal = null, uruk = -1, yaw = 0, still = false }: { hunt?: number; goal?: { x: number; z: number } | null; uruk?: number; yaw?: number; still?: boolean } = {}): boolean {
     const band = URUKS.filter((breed) => this.models.has(breed)), breed = uruk >= 0 && band.length ? band[uruk % band.length] : HAZMAT;
-    if (!this.enabled || !this.models.has(breed) || this.walkers.length >= MAX || !this.free(at)) return false;
-    if (breed !== HAZMAT && this.walkers.filter((w) => w.breed.family === 'uruk').length >= MAX_URUKS) return false;
+    if (!this.enabled || !this.models.has(breed) || !this.free(at)) return false;
+    const full = this.walkers.length >= MAX, crowded = breed !== HAZMAT && this.walkers.filter((w) => w.breed.family === 'uruk').length >= MAX_URUKS;
+    if ((full || crowded) && !this.makeRoom(at, crowded)) return false;
     const actor = this.spawn(at, breed);
     actor.hunt = hunt;
     actor.goal = goal;
     actor.root.rotation.y = actor.yaw = yaw;
-    actor.pause = false;
+    actor.pause = still;
     return true;
   }
+  /** The one farthest from the vehicle gives its place, if it is well beyond the newcomer. */
+  private makeRoom(at: THREE.Vector3, uruks: boolean): boolean {
+    let last = -1, most = Math.max(70, this.center.distanceTo(at) + 25);
+    for (const [k, w] of this.walkers.entries()) {
+      const d = this.center.distanceTo(w.at);
+      if (d > most && w.hunt <= 0 && (!uruks || w.breed.family === 'uruk')) { most = d; last = k; }
+    }
+    if (last < 0) return false;
+    this.recycle(this.walkers[last]);
+    this.walkers.splice(last, 1);
+    return true;
+  }
+  private readonly center = new V();
   /** Room left for `summon`. */
   get room(): number { return this.enabled && this.loaded ? MAX - this.walkers.length : 0; }
 
@@ -410,6 +424,7 @@ export class Zombies {
   step(vehicle: Vehicle, dirt: Dirt, dt: number) {
     if (!this.enabled || !this.blood) return;
     const center = new V().copy(vehicle.chassis.translation());
+    this.center.copy(center);
     const rot = new THREE.Quaternion().copy(vehicle.chassis.rotation());
     const inv = rot.clone().invert();
     const half = new V().copy(vehicle.collider.halfExtents()!);
