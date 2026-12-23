@@ -51,6 +51,7 @@ Les modèles de **3DAssets.dev sont générés par IA** par ce catalogue.
 | g3_water-tower | Grab3D | https://grab3d.com/dl/water-tower/water-tower.glb | `fb5fe9481ee7` |
 | guardtower | 3DAssets.dev | https://cdn.3dassets.dev/assets/23692/v1/model.glb | `ecb84d3b43c1` |
 | hangarbay | 3DAssets.dev | https://cdn.3dassets.dev/assets/28209/v1/model.glb | `81439fcc3663` |
+| horse | 3DAssets.dev | https://cdn.3dassets.dev/assets/29172/v1/model.glb | `b93f1c74d7db` |
 | kangaroo | 3DAssets.dev | https://cdn.3dassets.dev/assets/30220/v1/model.glb | `8dbf3ab9421d` |
 | levelcrossing | 3DAssets.dev | https://cdn.3dassets.dev/assets/13694/v1/model.glb | `b4b10dae98df` |
 | lighttank | 3DAssets.dev | https://cdn.3dassets.dev/assets/23673/v1/model.glb | `eb64ed6d259c` |
@@ -69,12 +70,12 @@ Les modèles de **3DAssets.dev sont générés par IA** par ce catalogue.
 | ph_old_tyre | Blender Studio, film « Charge », par 3D Valley | https://static.3dvalley.com/ph/old_tyre/old_tyre_1k.glb | `75ce8f9c101e` |
 | ph_portable_generator | Blender Studio, film « Charge », par 3D Valley | https://static.3dvalley.com/ph/portable_generator/portable_generator_1k.glb | `857c95574da1` |
 | ph_small_lpg_tank | Blender Studio, film « Charge », par 3D Valley | https://static.3dvalley.com/ph/small_lpg_tank/small_lpg_tank_1k.glb | `e5f97d9666e5` |
-| qt_Alpaca | Blender Studio, film « Charge », par 3D Valley | https://static.3dvalley.com/qt/ultimateanimatedanimals.Alpaca/Alpaca.glb | `50f5b03f8471` |
-| qt_Deer | Blender Studio, film « Charge », par 3D Valley | https://static.3dvalley.com/qt/ultimateanimatedanimals.Deer/Deer.glb | `2f299ce81d24` |
-| qt_Fox | Blender Studio, film « Charge », par 3D Valley | https://static.3dvalley.com/qt/ultimateanimatedanimals.Fox/Fox.glb | `bb23ceb5f9d0` |
-| qt_Horse | Blender Studio, film « Charge », par 3D Valley | https://static.3dvalley.com/qt/ultimateanimatedanimals.Horse/Horse.glb | `93be1aa0c1dd` |
-| qt_Husky | Blender Studio, film « Charge », par 3D Valley | https://static.3dvalley.com/qt/ultimateanimatedanimals.Husky/Husky.glb | `b772b5fb0c89` |
-| qt_Wolf | Blender Studio, film « Charge », par 3D Valley | https://static.3dvalley.com/qt/ultimateanimatedanimals.Wolf/Wolf.glb | `37fceb11bedb` |
+| qt_Alpaca | Quaternius | https://static.3dvalley.com/qt/ultimateanimatedanimals.Alpaca/Alpaca.glb | `50f5b03f8471` |
+| qt_Deer | Quaternius | https://static.3dvalley.com/qt/ultimateanimatedanimals.Deer/Deer.glb | `2f299ce81d24` |
+| qt_Fox | Quaternius | https://static.3dvalley.com/qt/ultimateanimatedanimals.Fox/Fox.glb | `bb23ceb5f9d0` |
+| qt_Horse | Quaternius | https://static.3dvalley.com/qt/ultimateanimatedanimals.Horse/Horse.glb | `93be1aa0c1dd` |
+| qt_Husky | Quaternius | https://static.3dvalley.com/qt/ultimateanimatedanimals.Husky/Husky.glb | `b772b5fb0c89` |
+| qt_Wolf | Quaternius | https://static.3dvalley.com/qt/ultimateanimatedanimals.Wolf/Wolf.glb | `37fceb11bedb` |
 | recovery | 3DAssets.dev | https://cdn.3dassets.dev/assets/13967/v1/model.glb | `365a25875830` |
 | ribcage | 3DAssets.dev | https://cdn.3dassets.dev/assets/1778/v1/model.glb | `f65a2e4deec4` |
 | silodoor | 3DAssets.dev | https://cdn.3dassets.dev/assets/15649/v1/model.glb | `5753660e845a` |

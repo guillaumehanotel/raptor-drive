@@ -314,6 +314,14 @@
   "note": "modèle généré par IA par ce catalogue"
  },
  {
+  "name": "horse",
+  "url": "https://cdn.3dassets.dev/assets/29172/v1/model.glb",
+  "sha256": "b93f1c74d7db30514fc36f0ebda43366356680e886bdf681048fd4c2c8ccf75d",
+  "author": "3DAssets.dev",
+  "licence": "CC0 1.0",
+  "note": "modèle généré par IA par ce catalogue"
+ },
+ {
   "name": "kangaroo",
   "url": "https://cdn.3dassets.dev/assets/30220/v1/model.glb",
   "sha256": "8dbf3ab9421d3242b194e4da5a6273efe9ff2391b93eb88672207fcc851d417f",
@@ -450,42 +458,42 @@
   "name": "qt_Alpaca",
   "url": "https://static.3dvalley.com/qt/ultimateanimatedanimals.Alpaca/Alpaca.glb",
   "sha256": "50f5b03f84713b706f57b8c40870f782ba4136a46bcfa60ec915e5a66dd3575b",
-  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "author": "Quaternius",
   "licence": "CC0 1.0"
  },
  {
   "name": "qt_Deer",
   "url": "https://static.3dvalley.com/qt/ultimateanimatedanimals.Deer/Deer.glb",
   "sha256": "2f299ce81d24d3b66ca748a0743c20ff221ae6e2abaafef7ad64020ee91d2219",
-  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "author": "Quaternius",
   "licence": "CC0 1.0"
  },
  {
   "name": "qt_Fox",
   "url": "https://static.3dvalley.com/qt/ultimateanimatedanimals.Fox/Fox.glb",
   "sha256": "bb23ceb5f9d0156ddc7faf40fe8973c2030c640a056fe3a77cc31361ac63954d",
-  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "author": "Quaternius",
   "licence": "CC0 1.0"
  },
  {
   "name": "qt_Horse",
   "url": "https://static.3dvalley.com/qt/ultimateanimatedanimals.Horse/Horse.glb",
   "sha256": "93be1aa0c1ddde2ef5f3a60d1fbb312a5aeb54a0503806b7820cec57a39b333a",
-  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "author": "Quaternius",
   "licence": "CC0 1.0"
  },
  {
   "name": "qt_Husky",
   "url": "https://static.3dvalley.com/qt/ultimateanimatedanimals.Husky/Husky.glb",
   "sha256": "b772b5fb0c89704129857c11295c58ba604cf6ad9f04119427f7eab449b982ae",
-  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "author": "Quaternius",
   "licence": "CC0 1.0"
  },
  {
   "name": "qt_Wolf",
   "url": "https://static.3dvalley.com/qt/ultimateanimatedanimals.Wolf/Wolf.glb",
   "sha256": "37fceb11bedb7a75690f3665b6bed55cb269e13b7e55eb24485a8c8c637c9be7",
-  "author": "Blender Studio, film « Charge », par 3D Valley",
+  "author": "Quaternius",
   "licence": "CC0 1.0"
  },
  {

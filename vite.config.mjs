@@ -41,7 +41,7 @@ async function serveRadio(req, res, next) {
 // The loading screen shows megabytes: the server may compress files, and then no longer gives their size.
 // The fingerprint tells whether the copy kept by the browser is still the right one.
 const MODELS = new URL('./public/models/', import.meta.url).pathname;
-const models = Object.fromEntries(readdirSync(MODELS, { recursive: true }).filter((file) => file.endsWith('.glb'))
+const models = Object.fromEntries(readdirSync(MODELS, { recursive: true }).filter((file) => /\.(glb|bin)$/.test(file))
   .map((file) => {
     const bytes = readFileSync(join(MODELS, file));
     return [file.replaceAll('\\', '/'), { bytes: bytes.length, hash: createHash('sha256').update(bytes).digest('hex').slice(0, 12) }];
@@ -62,7 +62,7 @@ export default defineConfig(({ command }) => ({
   plugins: [{
     name: 'models', // MODELS is read once: a file added, rebuilt or removed needs a new list
     configureServer(server) {
-      const refresh = (file) => { if (file.startsWith(MODELS) && file.endsWith('.glb')) void server.restart(); };
+      const refresh = (file) => { if (file.startsWith(MODELS) && /\.(glb|bin)$/.test(file)) void server.restart(); };
       for (const event of ['add', 'change', 'unlink']) server.watcher.on(event, refresh);
     },
   }, {
