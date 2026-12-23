@@ -3,6 +3,9 @@ dist/
 dist-radio/
 assets/*.blend1
 
+# Rebuilt by tools/build-landcruiser.mjs
+assets/landcruiser.blend
+
 # Commercial recordings, kept on this machine only
 /radio/
 

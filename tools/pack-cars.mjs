@@ -18,7 +18,7 @@ for (const name of ['ranger','peugeot','landcruiser','tuktuk','verona','vw','tee
   if (json.extensionsUsed?.includes('EXT_meshopt_compression')) continue;
   const doc = await io.readBinary(original);
   await doc.transform(
-    textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [1024,1024], quality: 90 }),
+    textureCompress({ encoder: sharp, targetFormat: 'webp', resize: name === 'landcruiser' ? [2048,2048] : [1024,1024], quality: 90 }),
     meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: 16, quantizeTexcoord: 14 }),
   );
   const packed = await io.writeBinary(doc);
