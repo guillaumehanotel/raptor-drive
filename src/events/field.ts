@@ -27,6 +27,14 @@ const UP = new THREE.Vector3(0, 1, 0);
 export const SMOKE = { black: [0.035, 0.032, 0.03], grey: [0.2, 0.19, 0.18], pale: [0.55, 0.53, 0.5], white: [0.85, 0.86, 0.88] } as const satisfies Record<string, Rgb>;
 export const LIGHT = { fire: [2.7, 0.95, 0.2], ember: [1.5, 0.27, 0.03], head: [2.4, 2.2, 1.75], tail: [1.6, 0.07, 0.04], lamp: [2.2, 1.6, 0.8], red: [2.4, 0.12, 0.06], white: [2.2, 2.4, 2.8], green: [0.2, 2, 0.6], flare: [3.4, 0.5, 0.35] } as const satisfies Record<string, Rgb>;
 
+/**
+ * What glare adds to the size of a lamp seen from d metres. It grows, then hardly: far away a lamp is a point,
+ * with just enough left to cover a few pixels. In proportion to the distance, lamps on the horizon were as big as near ones.
+ */
+export const spread = (d: number): number => (0.9 * d) / (d + 90) + 0.0042 * d;
+/** Less light gets here from far away. */
+const dim = (d: number): number => 1 - 0.5 * smooth(80, 900, d);
+
 export interface Drive { roll?: number; steer?: number; lights?: number; braking?: boolean; bounce?: number }
 
 /** Everything an event may use: the ground, the truck, things to show, sounds, bodies, weather. */
@@ -155,9 +163,9 @@ export class Field {
       const facing = ((this.eye.x - p.x) * fx + (this.eye.y - p.y) * fy + (this.eye.z - p.z) * fz) / Math.max(1, d);
       const haze = this.haze(d, 7000);
       if (facing > -0.1) {
-        const glare = strength * (0.25 + 0.75 * clamp(facing) ** 2);
-        this.puffs.add(p.x + fx * 0.2, p.y, p.z + fz * 0.2, { look: 'halo', size: 0.5 + d * 0.012 * (0.4 + facing), color: LIGHT.head, alpha: glare, glow: 1, haze });
-        if (facing > 0.6) this.puffs.add(p.x + fx * 0.3, p.y, p.z + fz * 0.3, { look: 'star', size: 0.6 + d * 0.022, color: LIGHT.head, alpha: 0.55 * glare, glow: 1, haze, spin: 0.2 });
+        const glare = 0.85 * strength * dim(d) * (0.25 + 0.75 * clamp(facing) ** 2);
+        this.puffs.add(p.x + fx * 0.2, p.y, p.z + fz * 0.2, { look: 'halo', size: 0.45 + spread(d) * (0.4 + 0.6 * clamp(facing)), color: LIGHT.head, alpha: glare, glow: 1, haze });
+        if (facing > 0.6 && d < 500) this.puffs.add(p.x + fx * 0.3, p.y, p.z + fz * 0.3, { look: 'star', size: 0.6 + 1.6 * spread(d), color: LIGHT.head, alpha: 0.4 * glare * smooth(500, 120, d), glow: 1, haze, spin: 0.2 });
       }
       if (d < 500) {
         const reach = 15;
@@ -166,7 +174,7 @@ export class Field {
         this.puffs.beam({ x: gx - fx * 6, y: this.height(gx - fx * 6, gz - fz * 6) + 0.12, z: gz - fz * 6 }, { x: gx + fx * 11, y: this.height(gx + fx * 11, gz + fz * 11) + 0.15, z: gz + fz * 11 }, { look: 'halo', size: 2.6, color: LIGHT.head, alpha: 0.12 * strength, glow: 1 });
       }
       const q = this.lampAt.set(side * wide, y, z0 + 0.1).applyMatrix4(body);
-      if (facing < 0.25) this.puffs.add(q.x - fx * 0.15, q.y, q.z - fz * 0.15, { look: 'halo', size: (0.3 + d * 0.006) * (braking ? 1.8 : 1), color: LIGHT.tail, alpha: strength * (braking ? 1 : 0.7), glow: 1, haze });
+      if (facing < 0.25) this.puffs.add(q.x - fx * 0.15, q.y, q.z - fz * 0.15, { look: 'halo', size: (0.3 + 0.6 * spread(d)) * (braking ? 1.8 : 1), color: LIGHT.tail, alpha: strength * (braking ? 1 : 0.7), glow: 1, haze });
     }
   }
   private readonly lampAt = new THREE.Vector3();
@@ -209,7 +217,7 @@ export class Field {
         { look: 'flame', size: s * 1.5, spin: (r1 - 0.5) * 0.7, color: [2.6 - 1.2 * u, 1.05 - 0.8 * u, 0.2 - 0.18 * u], alpha: smooth(0, 0.15, u) * (1 - u) ** 0.8 * strength, glow: 0.3, haze });
     }
     const flicker = 0.8 + 0.2 * Math.sin(time * 17 + at.x) * Math.sin(time * 11.3);
-    puffs.add(at.x, at.y + size * 0.6, at.z, { look: 'halo', size: size * (2.2 + 3 * this.night) + d * 0.012 * this.night, color: LIGHT.ember, alpha: 0.16 * strength * flicker * (0.4 + this.night), glow: 1, haze });
+    puffs.add(at.x, at.y + size * 0.6, at.z, { look: 'halo', size: size * (2.2 + 3 * this.night) + 1.5 * spread(d) * this.night, color: LIGHT.ember, alpha: 0.16 * strength * flicker * (0.4 + this.night), glow: 1, haze });
     if (d < 350) {
       if (random(Math.floor(time * 6), 3, 9) < 0.7) for (let i = 0; i < 4; i++) {
         const u = (time * 0.45 + i * 0.25) % 1, r = random(i, Math.floor(time * 0.45 + i * 0.25), 31);
@@ -256,8 +264,8 @@ export class Field {
     strength *= 0.4 + 0.6 * Math.max(this.night, this.weather.gloom); // pale in full sun
     if (strength <= 0.01) return;
     const d = this.from(at.x, at.y, at.z), haze = this.haze(d, 8000);
-    this.puffs.add(at.x, at.y, at.z, { look: 'halo', size: size * (0.9 + 0.9 * this.night + d * 0.012), color, alpha: Math.min(1, strength), glow: 1, haze });
-    if (strength > 0.4 && size > 0.9 && this.night > 0.3) this.puffs.add(at.x, at.y, at.z, { look: 'star', size: size * (0.7 + d * 0.012), color, alpha: 0.5 * strength, glow: 1, haze });
+    this.puffs.add(at.x, at.y, at.z, { look: 'halo', size: size * (0.9 + 0.4 * this.night) + spread(d) * Math.min(size, 2), color, alpha: Math.min(1, strength) * dim(d), glow: 1, haze });
+    if (strength > 0.4 && size > 0.9 && this.night > 0.3 && d < 500) this.puffs.add(at.x, at.y, at.z, { look: 'star', size: size * 0.7 + spread(d) * Math.min(size, 2), color, alpha: 0.3 * Math.min(1, strength) * smooth(500, 120, d), glow: 1, haze });
     if (reach && d < 450) this.puffs.add(at.x, this.height(at.x, at.z) + 0.4, at.z, { look: 'halo', size: reach, color, alpha: 0.13 * strength, glow: 1 });
   }
 

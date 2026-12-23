@@ -1,5 +1,6 @@
+import * as THREE from 'three';
 import { during, smooth } from '../climate';
-import { LIGHT } from '../field';
+import { LIGHT, spread } from '../field';
 import type { EventKind, Spot } from '../types';
 import { between, one, rolls } from './util';
 
@@ -8,12 +9,12 @@ export const NIGHT: EventKind[] = [
   { type: 'ghost-siren', family: 'siren', scale: 'regional', every: 700, duration: 42, range: 6000,
     weight: (c) => (c.near && ['ruins', 'base', 'silo', 'plant'].includes(c.near.kind) ? 1.4 : 0.12) * (0.25 + 1.2 * during(c.hour, 20, 5)),
     place: (_c, spot, _roll, land) => { const town = land.sites(spot.x, spot.z, 2600).find((s) => ['ruins', 'base', 'silo', 'plant'].includes(s.kind)); return town ? { x: town.x, y: town.y, z: town.z, yaw: town.yaw } : null; },
-    act: (h, field) => ({ update: (age) => {
+    act: (h, field) => { const home = field.land.sites(h.x, h.z, 30)[0], mast = home ? field.places.lampOf(home, 'red') : null; return { update: (age) => {
       const k = smooth(0, 5, age) * smooth(42, 33, age);
       field.sound.loop(h.id, 'siren', { x: h.x, y: h.y + 14, z: h.z }, 1.3 * k, 420, 0.62 + 0.38 * k);
-      // The town wakes with it: a red light turns on a roof.
-      if (field.night > 0.2) field.lamp({ x: h.x, y: h.y + 22, z: h.z }, LIGHT.red, k * (0.3 + 0.7 * Math.max(0, Math.sin(age * 5))), 3);
-    } }) },
+      // The place wakes with it: the red light of its mast, if it has one.
+      if (mast && field.night > 0.2) field.lamp(mast, LIGHT.red, k * (0.3 + 0.7 * Math.max(0, Math.sin(age * 5))), 1.6);
+    } }; } },
   // The light of a peak, for planes which no longer fly.
   { type: 'peak-beacon', family: 'beacon', scale: 'regional', every: 380, duration: 330, range: 12000, weight: (c) => 1.5 * during(c.hour, 19, 5.5), place: (c, _spot, roll, land) => {
       let best: Spot | null = null;
@@ -24,8 +25,9 @@ export const NIGHT: EventKind[] = [
       return best && best.y > land.height(c.truck.x, c.truck.z) + 40 ? best : null;
     }, act: (h, field) => ({ update: (age) => {
       const beat = smooth(0.25, 0.95, Math.sin(age * 1.9)), d = field.from(h.x, h.y + 12, h.z), k = beat * smooth(0, 6, age) * smooth(330, 320, age);
-      if (d < 1200) field.stage.put('radiotower', field.laid(h.x, h.z, h.yaw, undefined, -0.4).multiply(field.compose(0, 0, 0, 0, 0, 0, 0.4)));
-      field.puffs.add(h.x, h.y + 15.5, h.z, { look: 'halo', size: 4 + d * 0.011, color: LIGHT.red, alpha: k, glow: 1, haze: field.haze(d, 20000) * 0.7 });
+      const mast = field.laid(h.x, h.z, h.yaw, undefined, -0.4).multiply(field.compose(0, 0, 0, 0, 0, 0, 0.4)), top = new THREE.Vector3(2.93, 37.75, -0.77).applyMatrix4(mast); // the tip of the model
+      if (d < 1200) field.stage.put('radiotower', mast);
+      field.puffs.add(top.x, top.y, top.z, { look: 'halo', size: 2.5 + 2 * spread(d), color: LIGHT.red, alpha: k, glow: 1, haze: field.haze(d, 20000) * 0.7 });
     } }) },
   // Somebody drives on another road, far away. Behind a bend, nobody.
   { type: 'ghost-lights', family: 'lights', scale: 'regional', every: 420, duration: 110, range: 5000, weight: (c) => 1.7 * during(c.hour, 20, 4.5), place: (c, _spot, roll, land) => {

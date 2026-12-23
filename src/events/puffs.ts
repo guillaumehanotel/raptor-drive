@@ -143,7 +143,7 @@ function cards(): THREE.Texture {
       const n = fbm(x * 2.5, y * 1.6, 40), w = 0.55 * (1 - step(-0.6, 1, y)) + 0.05;
       alpha = step(1, 0.1, Math.abs(x + (n - 0.5) * 0.7) / w) * step(-1, -0.7, y) * step(1, 0.2, y);
       shade = 0.55 + 0.45 * step(0.9, -0.6, y);
-    } else if (c === 4) alpha = clamp((1 - r) ** 2.4 + 0.9 * Math.exp(-r * r * 160)) * step(1, 0.9, r);
+    } else if (c === 4) alpha = clamp(0.5 * (1 - r) ** 2.8 + 0.7 * Math.exp(-r * r * 150)) * step(1, 0.9, r);
     else if (c === 5) alpha = clamp((Math.exp(-Math.abs(x) * 26) * (1 - Math.abs(y)) ** 2 + Math.exp(-Math.abs(y) * 26) * (1 - Math.abs(x)) ** 2) * 0.8 + Math.exp(-r * 9)) * step(1, 0.8, r);
     else if (c === 6) alpha = Math.exp(-x * x * 7) * step(1, 0.75, Math.abs(x)); // along y: a ray, evenly
     else alpha = step(1, 0.2, Math.abs(x)) * step(1, 0.4, Math.abs(y));
@@ -212,10 +212,15 @@ const FRAGMENT = `
     color *= 1.0 + (1.0 - vExtra.y) * uLow * 0.7 * pow(sunside(ray), 5.0);
     vec3 hazed = horizon(ray);
     float haze = clamp(vExtra.z, 0.0, 1.0);
+    // At night the eye opens up for the ground, not for the lamps: they would all turn white.
+    #ifdef TONE_MAPPING
+      color *= mix(1.0, 1.15 / toneMappingExposure, vExtra.y);
+    #endif
     color = mix(color, vExtra.y > 0.5 ? vec3(0.0) : hazed, haze);
     gl_FragColor = vec4(color, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
-    // Lights add themselves to what is behind, the rest covers it.
-    gl_FragColor = vec4(gl_FragColor.rgb * alpha, alpha * (1.0 - vExtra.y));
+    // The rest covers what is behind. Lights add themselves to it, each one less than the last: ten lamps in a row do not burn a hole.
+    vec3 seen = gl_FragColor.rgb * alpha;
+    gl_FragColor = vec4(seen, mix(alpha, max(seen.r, max(seen.g, seen.b)), vExtra.y));
   }`;

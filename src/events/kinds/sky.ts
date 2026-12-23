@@ -184,7 +184,7 @@ export const FLYERS: EventKind[] = [
       const k = smooth(0, 0.3, age) * smooth(46, 40, age) * (0.86 + 0.14 * Math.sin(age * 23) * Math.sin(age * 13));
       const d = field.from(x, y, z);
       field.focus.set(x, y, z);
-      field.puffs.add(x, y, z, { look: 'star', size: 5 + d * 0.035, color, alpha: k, glow: 1, haze: field.haze(d, 12000) });
+      field.puffs.add(x, y, z, { look: 'star', size: 5 + d * 0.015, color, alpha: k, glow: 1, haze: field.haze(d, 12000) });
       field.lamp({ x, y, z }, color, k, 8);
       field.puffs.add(x, y - 10, z, { look: 'halo', size: 150, color, alpha: 0.12 * k * (0.35 + field.night), glow: 1, haze: 0 });
       // Its light on the desert below.

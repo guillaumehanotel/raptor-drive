@@ -3,7 +3,7 @@ import type { BuiltSite } from '../../sites';
 import { inKit } from '../../kit';
 import { clamp, during, smooth } from '../climate';
 import { Rover } from '../driver';
-import { LIGHT, type Rgb, SMOKE } from '../field';
+import { LIGHT, type Rgb, SMOKE, spread } from '../field';
 import { Flight } from '../flight';
 import { Herd } from '../herd';
 import { Scene } from '../scene';
@@ -91,7 +91,7 @@ export const MYSTERIES: EventKind[] = [
       if (on && !h.data.on) { h.data.on = 1; field.sound.play('blast', { x: h.x, y: h.y + 5, z: h.z }, 0.5, 200, 0.4); }
       if (!on) { if (h.data.on === 1 && age > 31) { h.data.on = 2; field.sound.play('crack', { x: h.x, y: h.y + 5, z: h.z }, 1, 160, 0.5); } return; }
       const { eye } = field, seen = panes.filter((w) => (eye.x - w.x) * w.nx + (eye.z - w.z) * w.nz > 0), step = Math.max(1, Math.ceil(seen.length / 620));
-      for (let k = 0; k < seen.length; k += step) { const w = seen[k], d = Math.hypot(eye.x - w.x, eye.z - w.z); field.puffs.add(w.x, w.y, w.z, { look: 'halo', size: 1.5 + d * 0.006, color: [2.2, 1.15, 0.36], alpha: on, glow: 1, haze: field.haze(d, 8000) }); }
+      for (let k = 0; k < seen.length; k += step) { const w = seen[k], d = Math.hypot(eye.x - w.x, eye.z - w.z); field.puffs.add(w.x, w.y, w.z, { look: 'halo', size: 1.2 + spread(d), color: [2.2, 1.15, 0.36], alpha: on, glow: 1, haze: field.haze(d, 8000) }); }
       field.sound.loop(h.id, 'hum', { x: h.x, y: h.y + 4, z: h.z }, on, 140, 0.8);
       field.puffs.add(h.x, h.y + 14, h.z, { look: 'halo', size: 130, color: [0.9, 0.62, 0.3], alpha: 0.22 * on, glow: 1, haze: field.haze(field.away(h.x, h.z)) });
     } };
@@ -201,7 +201,7 @@ export const MYSTERIES: EventKind[] = [
   } },
   // Every siren of the country, for a few minutes, for nobody.
   { type: 'all-sirens', family: 'mystery', scale: 'exceptional', every: 5400, duration: 110, range: AFAR, weight: () => 0.9, place: (c, spot, _roll, land) => (land.sites(c.truck.x, c.truck.z, 4500).length > 2 ? { ...spot, x: c.truck.x, z: c.truck.z } : null), act: (h, field) => {
-    const posts = field.land.sites(h.x, h.z, 5200).filter((s) => s.radius > 14).slice(0, 14);
+    const posts = field.land.sites(h.x, h.z, 5200).filter((s) => s.radius > 14).slice(0, 14).map((s) => ({ x: s.x, y: s.y, z: s.z, mast: field.places.lampOf(s, 'red') }));
     return { update: (age) => {
       const k = smooth(0, 7, age) * smooth(110, 92, age);
       h.at.x = field.truck.x; h.at.z = field.truck.z;
@@ -209,7 +209,7 @@ export const MYSTERIES: EventKind[] = [
       for (const [rank, { s, n, d }] of near.entries()) {
         const swing = 0.5 + 0.5 * Math.sin(age * 0.55 + n * 0.9), y = s.y + 20;
         if (rank < 4) field.sound.loop(`${h.id} ${n}`, 'siren', { x: s.x, y, z: s.z }, (1.1 - 0.2 * rank) * k, 620, 0.55 + 0.4 * swing * k);
-        field.puffs.add(s.x, y, s.z, { look: 'halo', size: 4 + d * 0.012, color: LIGHT.red, alpha: k * (0.35 + 0.65 * +(Math.sin(age * 6 + n) > 0)) * (0.35 + 0.65 * field.night), glow: 1, haze: field.haze(d, 15000) * 0.7 });
+        if (s.mast) field.puffs.add(s.mast.x, s.mast.y, s.mast.z, { look: 'halo', size: 2.5 + 2 * spread(d), color: LIGHT.red, alpha: k * (0.35 + 0.65 * +(Math.sin(age * 6 + n) > 0)) * (0.35 + 0.65 * field.night), glow: 1, haze: field.haze(d, 15000) * 0.7 });
       }
     } };
   } },

@@ -36,6 +36,7 @@ export const CHAINS: EventKind[] = [
         field.fire(top, 1.3, burn, h.id);
         field.column(top, { height: 110, from: 1.2, to: 14, count: 18, rise: 5, color: SMOKE.black, alpha: 0.75 * burn, age });
         for (const [k, a] of alarms.entries()) {
+          if (field.away(a.x, a.z) < 500) field.stage.shape('box', field.stage.pose(a.x, field.height(a.x, a.z) + 1.2, a.z, 0, 0, 0, new THREE.Vector3(0.1, 2.8, 0.1)), undefined, [0.25, 0.23, 0.2, 0]); // the post it is on
           const k2 = smooth(a.late, a.late + 1, age) * smooth(150 + 20 * k, 120 + 20 * k, age);
           if (k2 > 0) { field.sound.loop(`${h.id} ${k}`, 'alarm', { x: a.x, y: h.y + 2, z: a.z }, ((age * a.rate + k) % 1.1 < 0.65 ? 0.8 : 0.15) * k2, 150, a.rate); if ((age * a.rate) % 1 < 0.5) field.lamp({ x: a.x, y: field.height(a.x, a.z) + 2.6, z: a.z }, LIGHT.red, k2, 1.2); }
         }
@@ -63,14 +64,14 @@ export const CHAINS: EventKind[] = [
     const a = c.truck.heading + (roll(1) - 0.5) * 1.3, d = between(roll(2), 800, 1300);
     return openGround({ ...spot, x: c.truck.x + Math.sin(a) * d, z: c.truck.z + Math.cos(a) * d }, land, roll, 0.16, 50, 14, 320);
   }, act: (h, field) => {
-    const roll = rolls(h), scene = new Scene(field, h, false), voice = roll(3) < 0.5 ? 'distress-1' : 'distress-2', mast = scene.spot(0, 0), pole = field.laid(mast.x, mast.z, 0, undefined, 3).scale(new THREE.Vector3(0.09, 6.2, 0.09));
+    const roll = rolls(h), scene = new Scene(field, h, false), voice = roll(3) < 0.5 ? 'distress-1' : 'distress-2', mast = scene.spot(0, 0), pole = field.laid(mast.x, mast.z, 0, undefined, 3).scale(new THREE.Vector3(0.09, 6.2, 0.09)), tip = new THREE.Vector3(0, 0.515, 0).applyMatrix4(pole);
     scene.put(one(roll(4), ['tipper', 'hauler', 'armored']), 7, -5, 0.6, { roll: 1.5, lift: 1.1 }); scene.put('tent', -5, 4, 1.9); scene.put('generator', 1.6, 1.2, 0.4);
     for (const [k, name] of ['drum', 'gas', 'pallet', 'trashbag', 'tire'].entries()) scene.loose(name, (roll(k + 20) - 0.5) * 16, (roll(k + 30) - 0.5) * 14, roll(k + 40) * 6);
     return { update: (age) => {
       scene.update();
       const d = field.away(h.x, h.z), fade = smooth(900, 860, age);
       field.stage.shape('box', pole, undefined, [0.2, 0.19, 0.18, 0]);
-      field.lamp({ x: mast.x, y: mast.y + 6.3, z: mast.z }, LIGHT.red, fade * (0.55 + 0.45 * Math.sin(age * 3)), 1.6, 9);
+      field.lamp(tip, LIGHT.red, fade * (0.55 + 0.45 * Math.sin(age * 3)), 1.6, 9);
       // Found: the tape stops. There was only the tape.
       if (d < 13 && !h.data.found) { h.data.found = field.time || 1; field.sound.play('crack', { x: h.x, y: h.y + 1, z: h.z }, 0.7, 20, 1.6); }
       if (!h.data.found) field.radio(voice, fade * smooth(1500, 70, d) ** 1.3);

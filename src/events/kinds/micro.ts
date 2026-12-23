@@ -229,7 +229,7 @@ function neon(h: Happening, field: Field): Actor {
     for (const [a, b] of [[[-1.6, 0.7], [1.6, 0.7]], [[-1.6, -0.7], [1.6, -0.7]], [[-1.6, -0.7], [-1.6, 0.7]], [[1.6, -0.7], [1.6, 0.7]], [[-1, -0.25], [0, 0.3]], [[0, 0.3], [1, -0.25]]]) {
       field.puffs.beam({ x: x + s * a[0], y: y + a[1], z: z + c * a[0] }, { x: x + s * b[0], y: y + b[1], z: z + c * b[0] }, { look: 'beam', size: 0.09, color, alpha: on, glow: 1 });
     }
-    field.lamp({ x, y, z }, color, 0.5 * on, 4, 9);
+    field.lamp({ x, y, z }, color, 0.35 * on, 1.8, 9);
     field.stage.shape('box', field.stage.pose(x, y - 2.8, z, h.yaw, 0, 0, new THREE.Vector3(0.14, 5.6, 0.14)), undefined, [0.16, 0.14, 0.13, 0]);
     field.sound.loop(h.id, 'neon', { x, y, z }, 0.35 * on, 9);
   } };

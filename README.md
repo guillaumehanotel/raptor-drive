@@ -48,7 +48,8 @@ mystères rares. La liste complète et l'état de chaque idée : [`docs/evenemen
   voix fabriquées une fois hors ligne par `tools/build-radio-voices.py` ; le jeu ne lit que les fichiers de `public/sounds/radio/`.
 
 Contrôles : `node tools/test-events.mjs` (sans image), puis, après `npm run build`, `node tools/check-paths.mjs` (on peut toujours passer),
-`node tools/check-radio.mjs`, `node tools/check-worlds.mjs` (changer de désert) et `node tools/check-events.mjs <dossier> <type…>` (captures, demande la carte graphique).
+`node tools/check-radio.mjs`, `node tools/check-worlds.mjs` (changer de désert), `node tools/check-drive.mjs` (dix minutes de route accélérées par désert),
+`node tools/check-lamps.mjs` (chaque lampe est posée sur quelque chose), et avec la carte graphique `node tools/check-events.mjs <dossier> <type…>` (captures) et `node tools/check-glare.mjs <image.jpg>` (éblouissement la nuit).
 Bancs d'essai : sans événements, sauf avec `&events` dans l'adresse ; `&event=<type>` en force un.
 
 ## Zombies et Uruk-hai

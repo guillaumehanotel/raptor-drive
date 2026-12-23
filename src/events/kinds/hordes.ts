@@ -99,6 +99,7 @@ export const HORDES: EventKind[] = [
     act: (h, field) => march(h, field, { count: 38, wide: 42, deep: 40, speed: 0.95 }) },
   // An empty station. It is the horn that empties it.
   { type: 'station-trap', family: 'horde', scale: 'local', every: 600, undead: true, duration: 900, range: 800, weight: (c) => 5 * near(c, 'fuel', 'truckstop'), place: site(['fuel', 'truckstop']), act: (h, field) => {
+    const home = field.land.sites(h.x, h.z, 30)[0], roof = (home && field.places.lampOf(home, 'white')) || { x: h.x, y: h.y + 4, z: h.z };
     const radius = h.data.radius * 0.62, band = new Band(field, h, { count: 20, wake: 200, where: (k) => {
       const t = h.data.woken ? field.time - h.data.woken - k * 0.35 : -1, a = (k / 20) * TAU + field.roll(h.seed, k), at = { x: h.x + Math.sin(a) * radius, z: h.z + Math.cos(a) * radius };
       return { ...at, yaw: toward(at, field.truck), mode: 'idle', hidden: t < 0 };
@@ -106,7 +107,7 @@ export const HORDES: EventKind[] = [
     return { update: (age, dt) => {
       if (!h.data.woken && field.honked < 0.5 && field.away(h.x, h.z) < 130) { h.data.woken = field.time; field.sound.play('sparks', { x: h.x, y: h.y + 4, z: h.z }, 0.9, 40); field.sound.play('bang', { x: h.x, y: h.y + 1, z: h.z }, 1, 45, 0.6, 0.7); }
       const t = h.data.woken ? field.time - h.data.woken : -1;
-      if (t >= 0 && t < 40) { field.lamp({ x: h.x, y: h.y + 5.5, z: h.z }, LIGHT.white, (Math.sin(t * 31) * Math.sin(t * 7.3) > -0.2 ? 1 : 0.1) * smooth(40, 30, t), 3, 16); field.sound.loop(`station ${h.id}`, 'neon', { x: h.x, y: h.y + 5, z: h.z }, 0.7, 25); }
+      if (t >= 0 && t < 40) { field.lamp(roof, LIGHT.white, (Math.sin(t * 31) * Math.sin(t * 7.3) > -0.2 ? 1 : 0.1) * smooth(40, 30, t), 1.4, 16); field.sound.loop(`station ${h.id}`, 'neon', { x: h.x, y: h.y + 5, z: h.z }, 0.7, 25); }
       band.update(age, dt);
     } };
   } },

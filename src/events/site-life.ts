@@ -4,7 +4,7 @@ import { kitExtras } from '../kit';
 import { random } from '../noise';
 import { type BuiltSite, type Frail, MACHINES } from '../sites';
 import { clamp, during, smooth } from './climate';
-import { type Field, LIGHT, type Rgb, SMOKE } from './field';
+import { type Field, LIGHT, type Rgb, SMOKE, spread } from './field';
 import { searchlight } from './kinds/sky';
 import type { ShapeName } from './shapes';
 
@@ -12,22 +12,22 @@ const FAR = 3300; // m, lamps are seen from there
 const NEAR = 260; // m, things react from there
 const MOST = 9; // places lit at once
 
-/** Lamps of each kind of place, in its own axes: across, along, height, m. */
-type Lamp = [u: number, v: number, high: number, what: 'white' | 'lamp' | 'neon' | 'red' | 'fire' | 'green', size: number];
-const LAMPS: Partial<Record<Kind, Lamp[]>> = {
-  fuel: [[-11.3, 12.2, 6.8, 'neon', 2.2], [-11.2, -7.5, 4.9, 'red', 1.2], [-4.6, -6.5, 4.1, 'white', 1.3], [-4.6, 0.1, 4.1, 'white', 1.3], [6, -3, 3, 'lamp', 0.9]],
-  truckstop: [[-3, 0, 2.6, 'neon', 1.8], [-8.5, 0, 2.6, 'white', 1.2], [8, 18.6, 2.9, 'lamp', 1], [15, -8, 3.6, 'lamp', 1]],
-  roadblock: [[4, 17, 8.6, 'white', 1.5], [-9, -20, 1.4, 'red', 0.7], [-9, 20, 1.4, 'red', 0.7], [-1, 8, 0.9, 'fire', 0.9]],
-  camp: [[4, 3, 0.9, 'fire', 1.5], [22, -12, 0.9, 'fire', 1.1], [20, 15, 0.9, 'fire', 1.1], [30, 8, 1.6, 'lamp', 0.8], [-30, 34, 8.7, 'lamp', 1]],
-  depot: [[62, 2, 19, 'red', 1], [30, 0, 3.4, 'white', 1.5], [-8, 34, 4, 'lamp', 1]],
-  plant: [[10, -30, 17, 'red', 1.1], [-24, -20, 8, 'lamp', 1.5], [-24, 25, 8, 'lamp', 1.5], [10, 60, 12, 'white', 1.3]],
-  railyard: [[44, 4, 14.5, 'white', 2], [-10, 26, 3.2, 'lamp', 1]],
-  base: [[-40, -20, 8.7, 'white', 1.4], [-40, 20, 8.7, 'white', 1.4], [72, 40, 30.6, 'red', 1.4], [30, 38, 3.4, 'lamp', 1.2]],
-  silo: [[66, 48, 26.8, 'red', 1.3], [6, -34, 4.8, 'red', 0.9], [30, 30, 4.8, 'red', 0.9], [58, -40, 3, 'lamp', 1]],
-  radar: [[44, -4, 38, 'red', 1.5], [20, 2, 3, 'lamp', 1], [60, 0, 35, 'red', 1]],
-  airfield: [[-52, 82, 20.3, 'white', 1.7], [-66, 60, 30.6, 'red', 1.4], ...[-160, -100, -40, 20, 80, 140].flatMap((z) => [[-14, z, 0.4, 'green', 0.7], [14, z, 0.4, 'green', 0.7]] as Lamp[])],
-  wind: [[-4, -52, 42, 'red', 1], [40, -46, 42, 'red', 1], [66, 0, 42, 'red', 1], [36, 48, 42, 'red', 1], [-10, 50, 42, 'red', 1]],
-  pump: [[44, 58, 3, 'lamp', 1], [46, 22, 11, 'red', 0.8]],
+/** Lamps of each kind of place, in its own axes: across, along, height, m. On something that is there, or on a mast of its own (tools/check-lamps.mjs). */
+type Lamp = [u: number, v: number, high: number, what: 'white' | 'lamp' | 'neon' | 'red' | 'fire' | 'green', size: number, mast?: 'mast'];
+export const LAMPS: Partial<Record<Kind, Lamp[]>> = {
+  fuel: [[-11.65, 9.75, 7.98, 'lamp', 1], [-4.6, -6.5, 4.05, 'white', 0.9], [-4.6, 0.1, 4.05, 'white', 0.9], [6, -3, 3.3, 'lamp', 0.8]],
+  truckstop: [[-3, -1.6, 2.05, 'neon', 1.1], [-8.5, -1.6, 2.05, 'white', 0.8], [8, 18.4, 2.5, 'lamp', 0.8], [15, -7.85, 3.7, 'lamp', 0.8]],
+  roadblock: [[4, 17, 8.5, 'white', 1.2], [-9, -20, 1.4, 'red', 0.6], [-9, 20, 1.4, 'red', 0.6], [-1, 8, 0.9, 'fire', 0.9]],
+  camp: [[4, 3, 0.9, 'fire', 1.5], [22, -12, 0.9, 'fire', 1.1], [20, 15, 0.9, 'fire', 1.1], [30.05, 8.1, 0.85, 'lamp', 0.6], [-30, 34, 8.5, 'lamp', 0.9]],
+  depot: [[61.9, 1.95, 18.45, 'red', 0.9], [30, 0, 5.2, 'white', 1.1, 'mast'], [-8, 34.5, 4.6, 'lamp', 0.9, 'mast']],
+  plant: [[-14.3, 39, 18.15, 'red', 1], [-25.3, -14.7, 6.4, 'lamp', 1.1], [-13.3, 27.1, 6.9, 'lamp', 1.1], [14.05, 46.45, 12, 'white', 1]],
+  railyard: [[44.6, 3.4, 14.05, 'white', 1.2], [-15, 20, 5, 'lamp', 0.9, 'mast']],
+  base: [[-40, -20, 8.5, 'white', 1.1], [-40, 20, 8.5, 'white', 1.1], [74.3, 39.4, 30.2, 'red', 1.1], [29, 45, 5, 'lamp', 0.9, 'mast']],
+  silo: [[68.05, 47.45, 26.45, 'red', 1.1], [6, -39.5, 1.7, 'red', 0.7], [25.8, 30.2, 3.7, 'red', 0.7], [50, -33, 5, 'lamp', 0.9, 'mast']],
+  radar: [[46.35, -5.8, 37.7, 'red', 1.2], [20, 2, 2.7, 'lamp', 0.8]],
+  airfield: [[-51.15, 81.15, 20.05, 'white', 1.3], [-63.7, 59.4, 30.2, 'red', 1.1], ...[-160, -100, -40, 20, 80, 140].flatMap((z) => [[-14, z, 0.4, 'green', 0.6], [14, z, 0.4, 'green', 0.6]] as Lamp[])],
+  wind: [[-4, -52, 38.46, 'red', 0.9], [40, -46, 38.46, 'red', 0.9], [66, 0, 38.46, 'red', 0.9], [36, 48, 38.46, 'red', 0.9], [-10, 50, 38.46, 'red', 0.9]],
+  pump: [[44, 58, 2.7, 'lamp', 0.8], [46, 22, 10.65, 'red', 0.7]],
   crash: [[-24, 25, 0.9, 'fire', 1.1]],
   oasis: [[42, 0, 0.9, 'fire', 1.2]],
 };
@@ -110,6 +110,22 @@ export class SiteLife {
     }
     this.poles(field);
     this.crossings(field);
+    this.masts(field);
+  }
+
+  /** What holds the lamps that hang from nothing else: a mast, an arm, a head turned down. */
+  private masts(field: Field): void {
+    for (const site of this.around) {
+      if (field.away(site.x, site.z) > 700) continue;
+      const c = Math.cos(site.yaw), s = Math.sin(site.yaw), { stage } = field;
+      for (const [u, v, high, , , mast] of LAMPS[site.kind]!) {
+        if (!mast) continue;
+        const x = site.x + c * u + s * v, z = site.z - s * u + c * v, top = site.y + high + 0.12, bx = x - c * 0.75, bz = z + s * 0.75, y = field.height(bx, bz) - 0.2;
+        stage.shape('box', this.m.makeScale(0.13, top - y, 0.13).setPosition(bx, (top + y) / 2, bz), undefined, [0.3, 0.28, 0.25, 0]);
+        stage.shape('box', stage.pose((x + bx) / 2, top, (z + bz) / 2, site.yaw, 0, 0, this.size.set(0.8, 0.07, 0.07)), undefined, [0.3, 0.28, 0.25, 0]);
+        stage.shape('box', stage.pose(x, top, z, site.yaw, 0, 0, this.size.set(0.5, 0.13, 0.26)), undefined, [0.2, 0.19, 0.18, 0]);
+      }
+    }
   }
 
   /** Two posts on each side of the road where it crosses the railway. They wink and ring when a train comes. */
@@ -146,6 +162,12 @@ export class SiteLife {
 
   /** Whether somebody, or something, lights its lamps in the evening. */
   lit(site: Site): boolean { return !minor(site) && !!LAMPS[site.kind] && random(1, 0, site.seed + 11) < (LIT[site.kind] ?? 0); }
+
+  /** Where the first lamp of this colour hangs in a place, if there is one. */
+  lampOf({ kind, x, y, z, yaw }: Site, colour: Lamp[3]): { x: number; y: number; z: number } | null {
+    const lamp = LAMPS[kind]?.find(([, , , what]) => what === colour), c = Math.cos(yaw), s = Math.sin(yaw);
+    return lamp ? { x: x + c * lamp[0] + s * lamp[1], y: y + lamp[2], z: z - s * lamp[0] + c * lamp[1] } : null;
+  }
 
   private key(site: Site): string { return `${Math.round(site.x)},${Math.round(site.z)}`; }
   private woundsOf(site: Site): Map<number, Wound> {
@@ -252,7 +274,7 @@ export class SiteLife {
       const seen = Math.exp(-((pace - 0.5) ** 2) * 30) * 0.85;
       const k = evening * shy * (0.9 + 0.1 * Math.sin(time * 9 + w.index)), haze = field.haze(d, 7000);
       if (k < 0.02) continue;
-      field.puffs.add(w.x, w.y, w.z, { look: 'halo', size: 1.1 + d * 0.006, color: r(4) < 0.75 ? [2.5, 1.5, 0.55] : [0.8, 1.4, 2.2], alpha: k * (1 - seen), glow: 1, haze });
+      field.puffs.add(w.x, w.y, w.z, { look: 'halo', size: 1 + spread(d), color: r(4) < 0.75 ? [2.5, 1.5, 0.55] : [0.8, 1.4, 2.2], alpha: k * (1 - seen), glow: 1, haze });
       if (d < 260) field.puffs.add(w.x - w.nz * (pace - 0.5) * 1.4, w.y - 0.2, w.z + w.nx * (pace - 0.5) * 1.4, { look: 'dust', size: 0.75, color: [0.01, 0.01, 0.012], alpha: seen * k, haze: 0 });
     }
   }
