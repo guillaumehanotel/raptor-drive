@@ -10,8 +10,12 @@ import { chromium } from 'playwright';
  * The orders go through the standard input and output of a small Windows program, so no port is open to the network.
  */
 const HOST = `
+const { execFileSync } = require('node:child_process');
 const { connect } = require('node:net');
 const { chromium } = require('./playwright-core');
+const cores = Number(process.argv[3]);
+// Chrome and all its processes inherit it.
+if (cores) execFileSync('powershell.exe', ['-NoProfile', '-Command', '(Get-Process -Id ' + process.pid + ').ProcessorAffinity = ' + (2 ** cores - 1)]);
 (async () => {
   const server = await chromium.launchServer({ channel: 'chrome', headless: true, host: '127.0.0.1', args: JSON.parse(process.argv[2]) });
   const { port, pathname } = new URL(server.wsEndpoint());
@@ -39,10 +43,11 @@ async function install() {
   return dir;
 }
 
-export async function launchOnCard() {
+/** `cores`: only that many logical processors, to come closer to a smaller machine. */
+export async function launchOnCard({ cores = 0 } = {}) {
   const dir = await install();
   const args = ['--force_high_performance_gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'];
-  const host = spawn('/mnt/c/Program Files/nodejs/node.exe', ['host.cjs', JSON.stringify(args)], { cwd: dir, stdio: ['pipe', 'pipe', 'pipe'] });
+  const host = spawn('/mnt/c/Program Files/nodejs/node.exe', ['host.cjs', JSON.stringify(args), String(cores)], { cwd: dir, stdio: ['pipe', 'pipe', 'pipe'] });
   const path = await new Promise((done, fail) => {
     let said = '';
     const late = setTimeout(() => { host.stdin.end(); fail(new Error('Chrome did not start on Windows')); }, 40000);

@@ -5,7 +5,7 @@ type Times = Record<string, number>;
 type Sample = { ms: number; js: Times; gpu: Times; calls: number; triangles: number };
 type Batch = { sample: Sample; queries: [string, WebGLQuery][] };
 const round = (n: number) => Math.round(n * 100) / 100;
-function stats(values: number[]) {
+export function stats(values: number[]) {
   values.sort((a, b) => a - b);
   const p = (fraction: number) => round(values[Math.ceil(values.length * fraction) - 1]);
   return { mean: round(values.reduce((a, b) => a + b, 0) / values.length), p50: p(0.5), p95: p(0.95), p99: p(0.99), max: p(1) };

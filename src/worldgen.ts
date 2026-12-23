@@ -360,8 +360,8 @@ export class World {
     return big * giants * (7 + 14 * crest) + medium * (1 - 0.65 * giants) * (2 + 6.5 * crest) + small * 1.3 * (1 - 0.5 * big);
   }
 
-  generate(cx: number, cz: number): ChunkData {
-    const grid = SIDE + PAD * 2;
+  generate(cx: number, cz: number, pad = PAD): ChunkData {
+    const grid = SIDE + pad * 2;
     const heights = new Float32Array(grid * grid);
     const hard = new Float32Array(grid * grid);
     const surface = new Float32Array(SIDE * SIDE * 4);
@@ -371,7 +371,7 @@ export class World {
     const landmarks = this.landmarksNear(cx, cz);
     for (let j = 0; j < grid; j++) {
       for (let i = 0; i < grid; i++) {
-        const [wx, wz] = [cx * CHUNK + (i - PAD) * CELL, cz * CHUNK + (j - PAD) * CELL];
+        const [wx, wz] = [cx * CHUNK + (i - pad) * CELL, cz * CHUNK + (j - pad) * CELL];
         const p = this.place(wx, wz);
         // Sand banked against the rocks: their feet disappear into the desert instead of standing on it.
         for (const l of landmarks) {
@@ -380,7 +380,7 @@ export class World {
         }
         heights[j * grid + i] = p.height;
         hard[j * grid + i] = p.reserve === 1 ? 2 : Math.max(p.rock, p.reserve);
-        const [u, v] = [i - PAD, j - PAD];
+        const [u, v] = [i - pad, j - pad];
         if (u < 0 || v < 0 || u >= SIDE || v >= SIDE) continue;
         surface.set([p.rock, p.salt, p.gravel, p.heat], (v * SIDE + u) * 4);
         const k = v * SIDE + u;
@@ -401,7 +401,7 @@ export class World {
     const normals = new Float32Array(SIDE * SIDE * 3);
     for (let v = 0; v < SIDE; v++) {
       for (let u = 0; u < SIDE; u++) {
-        const g = (v + PAD) * grid + u + PAD;
+        const g = (v + pad) * grid + u + pad;
         const k = v * SIDE + u;
         out[k] = heights[g];
         const nx = heights[g - 1] - heights[g + 1];
@@ -414,7 +414,7 @@ export class World {
     const own = landmarks.find((l) => Math.floor(l.x / CHUNK) === cx && Math.floor(l.z / CHUNK) === cz);
     return {
       cx, cz, heights: out, normals, surface, biomes, climate, trail, routes: routes ?? new Float32Array(0), reserved, sites: this.atlas.sites(cx, cz),
-      light: this.bakeLight(cx, cz, heights, grid, landmarks),
+      light: this.bakeLight(cx, cz, heights, grid, landmarks, pad),
       landmark: own ? { ...own, ...meshLandmark(own) } : null,
     };
   }
@@ -472,7 +472,7 @@ export class World {
    * When the sun reaches each vertex, morning and evening: the realtime shadow map only covers the
    * surroundings of the truck. The horizon is measured where the sun rises and where it sets.
    */
-  private bakeLight(cx: number, cz: number, fine: Float32Array, grid: number, landmarks: Landmark[]): Float32Array {
+  private bakeLight(cx: number, cz: number, fine: Float32Array, grid: number, landmarks: Landmark[], pad: number): Float32Array {
     const reach = 260; // m
     const coarse = 8;
     const [x0, z0] = [cx * CHUNK - reach - coarse, cz * CHUNK - reach - coarse];
@@ -495,13 +495,13 @@ export class World {
       const sun = sunDirection(hour);
       const flat = Math.hypot(sun.x, sun.z);
       const [dx, dz] = [sun.x / flat, sun.z / flat];
-      const h = fine[(v + PAD) * grid + u + PAD];
+      const h = fine[(v + pad) * grid + u + pad];
       const [x, z] = [cx * CHUNK + u * CELL, cz * CHUNK + v * CELL];
       let slope = 0;
       for (let d = 3; d < reach; d *= 1.16) {
         let ground: number;
-        if (d < PAD * CELL * 0.95) {
-          const [gx, gz] = [u + PAD + (dx * d) / CELL, v + PAD + (dz * d) / CELL];
+        if (d < pad * CELL * 0.95) {
+          const [gx, gz] = [u + pad + (dx * d) / CELL, v + pad + (dz * d) / CELL];
           const [i, j] = [Math.floor(gx), Math.floor(gz)];
           const k = j * grid + i;
           ground = lerp(lerp(fine[k], fine[k + 1], gx - i), lerp(fine[k + grid], fine[k + grid + 1], gx - i), gz - j);
@@ -522,7 +522,7 @@ export class World {
     for (let v = 0; v < SIDE; v++) {
       for (let u = 0; u < SIDE; u++) {
         const [x, z] = [cx * CHUNK + u * CELL, cz * CHUNK + v * CELL];
-        const y = fine[(v + PAD) * grid + u + PAD] + 0.2;
+        const y = fine[(v + pad) * grid + u + pad] + 0.2;
         for (const side of [-1, 1]) {
           // The sun climbs almost straight up: one look around 12° is enough, a second one corrects high horizons.
           let edge = horizon(u, v, 12 + side * hoursFromNoon(12 * DEG));

@@ -1,4 +1,4 @@
-import { bench, render } from './benchmark';
+import { bench, render, ride } from './benchmark';
 import type * as THREE from 'three';
 
 /** Scale along each axis: the GPU cost grows with it, the rest of the page stays sharp. */
@@ -27,7 +27,7 @@ export class Resolution {
 
   constructor(private readonly renderer: THREE.WebGLRenderer, private readonly onChange: (scale: number) => void = () => {}) {
     const stored = localStorage.getItem(STORAGE_KEY) as ResolutionChoice | null;
-    this.choice = bench ? String(bench.scale) as ResolutionChoice : stored && RESOLUTION_CHOICES.includes(stored) ? stored : 'auto';
+    this.choice = bench || ride ? String((bench ?? ride)!.scale) as ResolutionChoice : stored && RESOLUTION_CHOICES.includes(stored) ? stored : 'auto';
     this.apply();
   }
 
@@ -74,7 +74,7 @@ export class Resolution {
   }
 
   private apply(): void {
-    this.renderer.setPixelRatio((bench ? 1 : Math.min(window.devicePixelRatio, 2)) * (render.sharpen ? 1 : this.scale));
+    this.renderer.setPixelRatio((bench || ride ? 1 : Math.min(window.devicePixelRatio, 2)) * (render.sharpen ? 1 : this.scale));
     this.sum = this.count = 0;
     this.wait = SETTLE;
     this.onChange(this.scale);

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { GameAudio } from '../audio';
 import { WorldAudio } from '../audio/world';
+import { render, ride } from '../benchmark';
 import type { Daylight } from '../daylight';
 import type { Debris } from '../debris';
 import type { Terrain } from '../terrain';
@@ -61,6 +62,7 @@ export class Events {
 
   /** The setting: on unless one said no. The benchmarks measure without, unless asked. */
   static wanted(benchmark: boolean): boolean {
+    if (ride || !render.events) return render.events;
     return benchmark ? new URLSearchParams(location.search).has('events') : localStorage.getItem(KEY) !== 'off';
   }
 

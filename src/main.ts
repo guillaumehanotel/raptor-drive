@@ -32,15 +32,16 @@ import { RadioWheel } from './radio/wheel';
 import { blend, type Generation, generationOf, LATEST } from './biome-map';
 import { GroundMaterials, dustColor, shadeTruck, underClouds } from './ground';
 import { Regions } from './regions';
+import { Ride } from './ride';
 import { Pod } from './pod';
 import { Flames, unlitGlow } from './flames';
 import { SpeedBlur } from './speed-blur';
 import { Spray } from './spray';
-import { Terrain } from './terrain';
+import { hide, Terrain } from './terrain';
 import { loadSiteModels, SITE_FILES } from './site-models';
 import { KIT_FILES, kitSamples, loadKit } from './kit';
 import { KitDebris } from './kit-debris';
-import { bench, render } from './benchmark';
+import { bench, render, ride as rules, trial } from './benchmark';
 import { random } from './noise';
 import { Perf } from './perf';
 import { Reconstruction } from './reconstruction';
@@ -107,7 +108,7 @@ async function loadStations(): Promise<Station[]> {
 
 async function main(): Promise<void> {
   const key = CAR_KEY;
-  let car: Car = bench ? 'ranger' : CARS.find(id => id === localStorage.getItem(key)) ?? 'landcruiser';
+  let car: Car = bench ? 'ranger' : rules ? 'landcruiser' : CARS.find(id => id === localStorage.getItem(key)) ?? 'landcruiser';
   // Everything downloads at once, while the rest is being set up.
   const steps = {
     scenery: new Step('Décor', megabytes),
@@ -121,7 +122,7 @@ async function main(): Promise<void> {
   prefetch(`${car}.glb`, steps.car);
   prefetch('pete.glb', steps.car);
   if (steps.zombies) for (const { file } of BREEDS) prefetch(file, steps.zombies);
-  const tuning = bench ? Promise.resolve([]) : loadStations();
+  const tuning = bench || rules ? Promise.resolve([]) : loadStations();
   await RAPIER.init();
 
   const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
@@ -141,7 +142,13 @@ async function main(): Promise<void> {
   const scene = new THREE.Scene();
   const fog = new THREE.Fog(0, 80, 600);
   scene.fog = fog;
-  const daylight = new Daylight(scene, fog, renderer, bench?.hour ?? startHour());
+  /** Builds something, and keeps it out of every picture when the address says so: `render=no-sky`, `no-props`… */
+  const shown = <T>(wanted: boolean, build: () => T): T => {
+    const before = scene.children.length, built = build();
+    if (!wanted) for (const o of scene.children.slice(before)) hide(o);
+    return built;
+  };
+  const daylight = shown(render.sky, () => new Daylight(scene, fog, renderer, bench?.hour ?? rules?.hour ?? startHour()));
 
   const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 2000); // far: set with the view distance
   window.addEventListener('resize', () => {
@@ -152,9 +159,9 @@ async function main(): Promise<void> {
 
   const world = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 });
   const tracks = new Tracks();
-  const { seed, gen } = bench ?? worldLink();
+  const { seed, gen } = bench ?? rules ?? worldLink();
   let dustSample = 0;
-  const spray = new Spray(scene, fog, bench ? () => random(dustSample++, 0, seed) : Math.random);
+  const spray = shown(render.spray, () => new Spray(scene, fog, bench ? () => random(dustSample++, 0, seed) : Math.random));
   await Promise.all([loadSiteModels(), loadKit(), loadBeasts()]);
   const terrain = new Terrain(scene, world, new GroundMaterials(tracks, renderer), seed, gen);
   /** Share of the view distance left by the haze: it follows the eye through the borders. */
@@ -164,10 +171,11 @@ async function main(): Promise<void> {
     camera.far = terrain.viewDistance * 1.4;
     camera.updateProjectionMatrix();
   };
-  setViewDistance(bench ? 1200 : terrain.viewDistance);
+  setViewDistance(bench ? 1200 : rules?.view ?? terrain.viewDistance);
   terrain.follow(0, 0);
   const debris = new Debris(scene, world);
-  const props = await Props.load(scene, world, terrain, debris);
+  const scenery = scene.children.length, props = await Props.load(scene, world, terrain, debris);
+  if (!render.props) for (const o of scene.children.slice(scenery)) hide(o);
 
   const leftovers = new KitDebris(terrain, debris);
 
@@ -533,17 +541,19 @@ async function main(): Promise<void> {
     }
   };
 
+  let ride: Ride | null = null;
   const step = () => {
-    vehicle.update(input, FIXED_DT);
-    if (zombies.enabled) zombies.before(vehicle);
-    world.step(ears.events);
+    ride?.place(vehicle);
+    perf.time('physics.vehicle', () => vehicle.update(input, FIXED_DT));
+    if (zombies.enabled) perf.time('physics.zombies', () => zombies.before(vehicle));
+    perf.time('physics.rapier', () => world.step(ears.events));
     vehicle.capture();
     ears.step(input, FIXED_DT);
-    touchSand();
+    perf.time('physics.sand', touchSand);
     const { x, z } = vehicle.chassis.translation();
     debris.capture(x, z);
-    props.step(vehicle);
-    if (menu.started && zombies.enabled) zombies.step(vehicle, dirt, FIXED_DT);
+    perf.time('physics.props', () => props.step(vehicle));
+    if (menu.started && zombies.enabled) perf.time('physics.zombies', () => zombies.step(vehicle, dirt, FIXED_DT));
   };
 
   let last: number | null = null;
@@ -567,6 +577,7 @@ async function main(): Promise<void> {
       return;
     }
     if (!perf.frame(real)) return;
+    ride?.begin(real, elapsed);
     resolution.update(real);
     if (bench) {
       // Replay one fixed simulation step per image even when a variant is much slower.
@@ -574,7 +585,8 @@ async function main(): Promise<void> {
       input.throttle = bench.scene === 'drive' || bench.scene === 'cabin' ? 1 : 0;
       input.handbrake = !input.throttle;
       if (bench.scene === 'storm' && tick % 300 === 1) storm.blow(daylight.hour, async () => {}, () => {});
-    } else controls.poll();
+    } else if (ride) ride.hold(input);
+    else controls.poll();
     const { look, zoom } = controls.pad;
     if (menu.started) radio?.update(controls.radio, look, zoom, elapsed);
     const tuning = radio?.isOpen ?? false;
@@ -584,7 +596,13 @@ async function main(): Promise<void> {
     if (controls.pad.active) audio.wake();
     if (storm.blind) acc = 0;
     perf.begin('physics');
-    while (acc >= FIXED_DT) {
+    for (let steps = 0; acc >= FIXED_DT; steps++) {
+      if (trial.steps && steps >= trial.steps) { // the rest of this time is never played
+        const late = acc - (acc % FIXED_DT);
+        ride?.drop(late);
+        acc -= late;
+        break;
+      }
       step();
       acc -= FIXED_DT;
     }
@@ -630,7 +648,7 @@ async function main(): Promise<void> {
     flames?.update(vehicle.boostLevel, daylight.night, dt);
     glare.update(camera, vehicle.body, inside && driving, dt);
     perf.time('terrain', () => terrain.follow(x, z));
-    if (menu.started) terrain.generator.atlas.prepare(x, z, 1);
+    if (menu.started) perf.time('roads', () => terrain.generator.atlas.prepare(x, z, 1));
     perf.time('props', () => { props.update(x, z); leftovers.update(x, z); });
     perf.time('events', () => events.update(dt, vehicle, camera, menu.started && !storm.blind, inside));
     daylight.cover(events.weather);
@@ -685,6 +703,7 @@ async function main(): Promise<void> {
     afterImage = [];
     for (const go of next) go();
     advanceGarage();
+    ride?.end();
   };
 
   // Wait for the whole view, otherwise the first seconds show the desert popping up.
@@ -694,7 +713,7 @@ async function main(): Promise<void> {
   let extras: THREE.Object3D[] = [];
   // The ground keeps the processor's other cores busy, the materials the graphics driver: both at once.
   await Promise.all([
-    terrain.ready(bench ? terrain.viewDistance : undefined).then(() => {
+    terrain.ready(bench || rules ? terrain.viewDistance : undefined).then(() => {
       clearInterval(waiting);
       showTerrain();
       steps.terrain.done();
@@ -718,9 +737,18 @@ async function main(): Promise<void> {
   menuCamera.settle();
   const uncover = () => document.querySelector('#loading')!.classList.add('hidden');
   void tidyModels().catch(() => {});
-  if (bench) {
+  if (rules) {
+    ride = new Ride(terrain, renderer, rules);
+    perf.onFrame = (ms, js, gpu) => {
+      journal.frame(ms, js, gpu);
+      ride!.record(ms, js, gpu);
+    };
+    if (!render.vehicle) hide(vehicle.body);
+    await ride.prepare();
+  }
+  if (bench || rules) {
     uncover();
-    follow.inside = bench.scene === 'cabin';
+    follow.inside = bench?.scene === 'cabin';
     fog.far = terrain.viewDistance - 10;
     menu.play();
     menu.update(0, 0, daylight.hour, 10);
@@ -731,7 +759,7 @@ async function main(): Promise<void> {
     garage: garage.size, warming, chunksPending: terrain.loading, chunksInstalled: terrain.installed.chunks, sitesInstalled: terrain.installed.sites, scale: perf.scale, hidden: document.hidden,
   });
   renderer.setAnimationLoop(frame);
-  if (!bench) {
+  if (!bench && !rules) {
     // The first real images still freeze a little, and so does the first drawing of the driving display by the
     // browser: both stay behind the loading screen.
     document.body.classList.add('rehearsal');

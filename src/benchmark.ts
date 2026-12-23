@@ -13,9 +13,45 @@ function count(key: string, fallback: number): number {
   return Number.isInteger(n) && n > 0 && n <= 36000 ? n : fallback;
 }
 
-export const bench = params.has('bench') ? {
+const seedOf = (fallback: number) => (/^\d{1,6}$/.test(params.get('seed') ?? '') ? Number(params.get('seed')) : fallback);
+function amount(key: string, fallback: number, least: number, most: number): number {
+  const n = Number.parseFloat(params.get(key) ?? '');
+  return n >= least && n <= most ? n : fallback;
+}
+
+/** `?bench=ride`: the real game on the real clock, along ten kilometres which are always the same. See ride.ts. */
+export const ride = requested === 'ride' && params.has('bench') ? {
+  seed: seedOf(177),
+  gen: params.has('gen') ? generationOf(params.get('gen')) : 3 as const,
+  hour: amount('hour', 16, 0, 23.99),
+  scale: amount('scale', 0.5, 0.25, 1),
+  view: amount('view', 1200, 600, 2000),
+  speed: amount('speed', 300, 0, 600) / 3.6, // m/s, given in km/h
+  length: amount('length', 10000, 100, 200000), // m
+  still: amount('still', 5, 0, 600), // s at rest before leaving
+} : null;
+
+/** What is being tried on the way the ground comes in. Nothing in the address: the game as it is. */
+export const trial = {
+  /** Threads that compute the ground. */
+  workers: amount('workers', 0, 1, 16),
+  /** ms per image to put new tiles in place, instead of one tile per image. */
+  install: amount('install', 0, 0.1, 50),
+  /** Computed tiles that may wait before the threads stop, those left behind being forgotten. */
+  queue: amount('queue', 0, 1, 100),
+  /** Points computed around a tile, for the sand that slides. */
+  pad: amount('pad', 0, 12, 24),
+  /** Steps of physics in one image, at most. */
+  steps: amount('steps', 0, 1, 60),
+  /** Every tile of the ride computed beforehand: what is left once the ground costs nothing. */
+  ready: params.get('terrain') === 'ready',
+  /** Threads that compute tiles for nothing. */
+  busy: amount('busy', 0, 1, 16),
+};
+
+export const bench = params.has('bench') && !ride ? {
   scene,
-  seed: /^\d{1,6}$/.test(params.get('seed') ?? '') ? Number(params.get('seed')) : seed,
+  seed: seedOf(seed),
   gen: generationOf(params.get('gen')),
   hour: params.has('hour') && Number(params.get('hour')) >= 0 && Number(params.get('hour')) < 24 ? Number(params.get('hour')) : hour,
   scale: params.get('scale') === '0.5' ? 0.5 : params.get('scale') === '0.75' ? 0.75 : 1,
@@ -43,4 +79,13 @@ export const render = {
   smallReflections: flags.has('small-reflections'),
   sharpen: flags.has('sharp'),
   msaa: !flags.has('no-aa') && !flags.has('sharp'),
+  // Whole families of things, taken out to see what each one costs.
+  ground: !flags.has('no-ground'),
+  props: !flags.has('no-props'),
+  sites: !flags.has('no-sites'),
+  vehicle: !flags.has('no-vehicle'),
+  sky: !flags.has('no-sky'),
+  spray: !flags.has('no-spray'),
+  zombies: !flags.has('no-zombies'),
+  events: !flags.has('no-events'),
 };

@@ -98,7 +98,7 @@ export class Journal {
     const t = this.at();
     const recent = this.events.filter(e => e.t >= t - ms / 1000 - 0.25).map(e => e.name);
     const sections = Object.fromEntries(Object.entries(js).filter(([, v]) => v >= 0.5).map(([k, v]) => [k, round(v)]));
-    const other = round(Math.max(0, ms - Object.values(js).reduce((a, b) => a + b, 0)));
+    const other = round(Math.max(0, ms - Object.entries(js).reduce((sum, [k, v]) => (k.includes('.') ? sum : sum + v), 0))); // `physics.x` is part of `physics`
     const image = { t, ms: round(ms), js: sections, other, gpu };
     if (detailed) this.push(this.details, image, KEEP_DETAILS);
     if (hitch) this.push(this.hitches, { ...image, context: this.context(), events: recent }, KEEP_HITCHES);

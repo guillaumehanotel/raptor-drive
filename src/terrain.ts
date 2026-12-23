@@ -1,6 +1,6 @@
 import { kitExtras } from './kit';
 import { type BuiltSite, buildSite, type Frail } from './sites';
-import { bench } from './benchmark';
+import { bench, render, ride, trial } from './benchmark';
 import * as THREE from 'three';
 import { COUNT, type Generation, LATEST, pure, sharesOf, type Weights } from './biome-map';
 import RAPIER from '@dimforge/rapier3d-compat';
@@ -8,6 +8,7 @@ import { CELL, CELLS, CHUNK, type ChunkData, SIDE, World } from './worldgen';
 import { type BiomeAttributes, type GroundMaterials, GroundMesh, SUN_HOUR } from './ground';
 import { SETTLED } from './settled-sand';
 import { sunlit } from './sun';
+import type { TileLog } from './tile-log';
 import GeneratorWorker from './worldgen.worker?worker';
 
 /** How far the world is drawn, in meters: a setting, within these bounds. */
@@ -18,7 +19,7 @@ const START_DISTANCE = 620; // m, loaded before the game starts, the rest comes 
 const DETAIL = [{ from: 0, stride: 1 }, { from: 280, stride: 2 }, { from: 560, stride: 4 }];
 const DETAIL_MARGIN = 20; // m, so a chunk at the limit does not flicker between two levels
 const MAX_SPARE = 40;
-const AHEAD = 1.5 * CHUNK; // computed beyond the view, so the haze never has to come closer
+export const AHEAD = 1.5 * CHUNK; // computed beyond the view, so the haze never has to come closer
 const SOLID_DISTANCE = 100; // m, ground with collisions around the truck
 const URGENT_DISTANCE = 24; // m, never wait for a worker this close
 const INSTALLS_PER_FRAME = 1;
@@ -45,6 +46,7 @@ interface Chunk {
   colliders: RAPIER.Collider[];
   sites: ReturnType<typeof buildSite>[];
   reach: number;
+  closest: number; // m, for the log
 }
 
 export interface Surface {
@@ -90,7 +92,14 @@ export class Terrain {
   readonly installed = { chunks: 0, sites: 0 };
 
   get loading(): number { return this.pending.size; }
+  has(key: string): boolean { return this.chunks.has(key); }
   private readonly arrived: ChunkData[] = [];
+  /** Computed, and waiting to be put in place. */
+  get waiting(): number { return this.arrived.length; }
+  /** For the measured rides only. */
+  log: TileLog | null = null;
+  /** Tiles computed beforehand, given as if a thread had just finished them. */
+  stock: Map<string, ChunkData> | null = null;
   private readonly idle: Worker[] = [];
   private readonly spare: GroundMesh[] = [];
   private readonly indices = DETAIL.map(({ stride }) => gridIndex(stride));
@@ -105,11 +114,12 @@ export class Terrain {
     gen: Generation = LATEST,
   ) {
     this.generator = new World(seed, gen);
-    const count = THREE.MathUtils.clamp((navigator.hardwareConcurrency || 4) - 2, 1, 6);
+    const count = trial.workers || THREE.MathUtils.clamp((navigator.hardwareConcurrency || 4) - 2, 1, 6);
     for (let i = 0; i < count; i++) {
       const worker = new GeneratorWorker();
-      worker.onmessage = ({ data }: MessageEvent<{ seed: number; gen: Generation; chunk: ChunkData }>) => {
+      worker.onmessage = ({ data }: MessageEvent<{ seed: number; gen: Generation; chunk: ChunkData; ms: number }>) => {
         if (this.generator.is(data.seed, data.gen)) this.arrived.push(data.chunk); // else asked for the desert left behind
+        this.log?.computed(`${data.chunk.cx},${data.chunk.cz}`, data.ms);
         this.idle.push(worker);
       };
       worker.onerror = (e) => console.error('Terrain worker failed', e.message);
@@ -150,12 +160,17 @@ export class Terrain {
   setViewDistance(distance: number): void {
     this.viewDistance = clampViewDistance(distance);
     this.wanted = Math.min(this.wanted, this.viewDistance);
-    if (!bench) localStorage.setItem(VIEW_DISTANCE_KEY, String(this.viewDistance));
+    if (!bench && !ride) localStorage.setItem(VIEW_DISTANCE_KEY, String(this.viewDistance));
   }
 
   follow(x: number, z: number): void {
     SETTLED.follow(this.generator, x, z);
-    for (let n = 0; n < (this.complete ? 8 : INSTALLS_PER_FRAME) && this.arrived.length; n++) this.install(this.arrived.shift()!);
+    if (trial.queue) this.tidy(x, z);
+    const most = this.complete ? 8 : trial.install ? Infinity : INSTALLS_PER_FRAME, start = performance.now();
+    for (let n = 0; n < most && this.arrived.length; n++) {
+      if (trial.install && !this.complete && performance.now() - start >= trial.install) break;
+      this.install(this.arrived.shift()!);
+    }
 
     const time = performance.now() / 1000;
     for (const [key, chunk] of this.chunks) {
@@ -164,6 +179,7 @@ export class Terrain {
         this.remove(key, chunk);
         continue;
       }
+      if (d < chunk.closest) chunk.closest = d;
       this.refine(chunk, d);
       for (const site of chunk.sites) site.update(d, time);
       if (d > chunk.reach + 30) this.soften(chunk);
@@ -178,7 +194,7 @@ export class Terrain {
         const key = `${cx},${cz}`;
         if (this.chunks.has(key)) continue;
         const d = distanceTo(cx, cz, x, z);
-        if (d < URGENT_DISTANCE) this.solidify(this.install(this.generator.generate(cx, cz)));
+        if (d < URGENT_DISTANCE) this.solidify(this.hurry(cx, cz));
         else if (d < this.viewDistance + AHEAD) missing.push({ cx, cz, d });
       }
     }
@@ -186,17 +202,42 @@ export class Terrain {
     missing.sort((a, b) => a.d - b.d);
     this.loadedDistance = Math.min(missing[0]?.d ?? Infinity, this.viewDistance);
     // Include the prefetch ring in the benchmark so its installation cannot skew the first samples.
-    if (this.complete && this.loadedDistance >= this.wanted && (!bench || !missing.length)) {
+    if (this.complete && this.loadedDistance >= this.wanted && (!(bench || ride) || !missing.length)) {
       this.complete();
       this.complete = null;
     }
     for (const { cx, cz } of missing) {
-      if (!this.idle.length) break;
-      const key = `${cx},${cz}`;
+      const key = `${cx},${cz}`, known = this.stock?.get(key);
+      if (!known && (!this.idle.length || (trial.queue && this.arrived.length >= trial.queue))) break;
       if (this.pending.has(key)) continue;
       this.pending.add(key);
-      this.idle.pop()!.postMessage({ seed: this.generator.seed, gen: this.generator.gen, cx, cz });
+      this.log?.asked(key);
+      if (known) {
+        this.stock!.delete(key);
+        this.arrived.push(known);
+        this.log?.computed(key, 0);
+      } else this.idle.pop()!.postMessage({ seed: this.generator.seed, gen: this.generator.gen, cx, cz, pad: trial.pad });
     }
+  }
+
+  /** The truck is about to drive there: computed on the spot. */
+  private hurry(cx: number, cz: number): Chunk {
+    const start = performance.now(), data = this.generator.generate(cx, cz, trial.pad || undefined);
+    this.log?.computed(`${cx},${cz}`, performance.now() - start);
+    return this.install(data, true);
+  }
+
+  /** Among the computed tiles, forgets those the truck has left behind and puts the nearest first. */
+  private tidy(x: number, z: number): void {
+    const far = this.viewDistance + AHEAD, away = (data: ChunkData) => distanceTo(data.cx, data.cz, x, z);
+    for (let i = this.arrived.length - 1; i >= 0; i--) {
+      const data = this.arrived[i];
+      if (away(data) <= far) continue;
+      this.arrived.splice(i, 1);
+      this.pending.delete(`${data.cx},${data.cz}`);
+      this.log?.gone(`${data.cx},${data.cz}`);
+    }
+    if (this.arrived.length > 1) this.arrived.sort((a, b) => away(a) - away(b));
   }
 
   /** Called after updating the camera matrices, once per rendered view. */
@@ -305,11 +346,12 @@ export class Terrain {
     return { chunk: this.chunks.get(`${cx},${cz}`), k };
   }
 
-  private install(data: ChunkData): Chunk {
+  private install(data: ChunkData, urgent = false): Chunk {
     const key = `${data.cx},${data.cz}`;
     this.pending.delete(key);
     const existing = this.chunks.get(key);
     if (existing) return existing;
+    this.log?.placed(key, urgent);
 
     const mesh = this.spare.pop() ?? this.newMesh();
     const { position, normal, light, surface, route } = mesh.geometry.attributes as Record<string, THREE.BufferAttribute>;
@@ -334,8 +376,10 @@ export class Terrain {
     this.installed.chunks++;
     this.installed.sites += sites.length;
     for (const site of sites) this.scene.add(site.root);
+    if (!render.sites) for (const site of sites) hide(site.root);
+    if (!render.ground) hide(mesh);
     const reach = SOLID_DISTANCE + data.sites.reduce((r, s) => Math.max(r, s.radius), 0);
-    const chunk: Chunk = { data, mesh, detail: 0, landmark: null, colliders: [], sites, reach };
+    const chunk: Chunk = { data, mesh, detail: 0, landmark: null, colliders: [], sites, reach, closest: Infinity };
     if (data.landmark) {
       const { position: p, normal: n, index, x, y, z } = data.landmark;
       const geometry = new THREE.BufferGeometry();
@@ -358,6 +402,7 @@ export class Terrain {
       chunk.landmark.place(x, y, z);
       chunk.landmark.castShadow = chunk.landmark.receiveShadow = true;
       this.scene.add(chunk.landmark);
+      if (!render.ground) hide(chunk.landmark);
     }
     this.chunks.set(key, chunk);
     return chunk;
@@ -383,6 +428,7 @@ export class Terrain {
 
   private remove(key: string, chunk: Chunk): void {
     this.soften(chunk);
+    this.log?.gone(key, chunk.closest);
     this.scene.remove(chunk.mesh);
     if (this.spare.length < MAX_SPARE) this.spare.push(chunk.mesh);
     else {
@@ -460,8 +506,13 @@ export class Terrain {
   }
 }
 
+/** Out of every picture, for a measure. The rest of the game does not notice. */
+export function hide(root: THREE.Object3D): void {
+  root.traverse((o) => o.layers.disableAll());
+}
+
 /** Distance from a point to the square covered by a chunk. */
-function distanceTo(cx: number, cz: number, x: number, z: number): number {
+export function distanceTo(cx: number, cz: number, x: number, z: number): number {
   const dx = Math.max(cx * CHUNK - x, 0, x - (cx + 1) * CHUNK);
   const dz = Math.max(cz * CHUNK - z, 0, z - (cz + 1) * CHUNK);
   return Math.hypot(dx, dz);

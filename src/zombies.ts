@@ -4,6 +4,7 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { loadModel } from './loading';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { GameAudio } from './audio';
+import { render, ride } from './benchmark';
 import type { Dirt } from './dirt';
 import type { Terrain } from './terrain';
 import type { Vehicle } from './vehicle';
@@ -255,6 +256,7 @@ export class Zombies {
 
   /** The setting, readable before the world exists. */
   static wanted(benchmark: boolean): boolean {
+    if (ride || !render.zombies) return render.zombies;
     return benchmark ? new URLSearchParams(location.search).has('zombies') : localStorage.getItem(KEY) !== 'off';
   }
 
