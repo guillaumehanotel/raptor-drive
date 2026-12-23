@@ -7,7 +7,7 @@ Mise en œuvre de `docs/idees-evenements-dynamiques.md`, commencée le 23/12/202
 
 ## Prochaine action
 
-Lot 14 (radio), puis 15 et bilan. Scripts de travail : `bench-results/night/` (hors git). **Une seule capture à la fois** : deux navigateurs en parallèle ont fait redémarrer le pilote de la carte graphique.
+Bilan et mail. Scripts de travail : `bench-results/night/` (hors git). **Une seule capture à la fois** : deux navigateurs en parallèle ont fait redémarrer le pilote de la carte graphique.
 
 ## Lots
 
@@ -28,7 +28,7 @@ Lot 14 (radio), puis 15 et bilan. Scripts de travail : `bench-results/night/` (h
 | 12 Tempêtes et phénomènes rares | fait | voir git |
 | 13 Chaînes et mystères | fait | voir git |
 | 14 Radio | fait | voir git |
-| 15 Équilibrage | à faire | |
+| 15 Équilibrage | fait | fréquences de `RULES` et `LOCAL`, relecture critique, voir git |
 | 16 Bilan, mail, extinction | à faire | |
 
 ## Décisions
@@ -41,7 +41,7 @@ Lot 14 (radio), puis 15 et bilan. Scripts de travail : `bench-results/night/` (h
 ## Mesures
 
 Événements coupés → activés, moyenne ms : lots 5 et 6, conduite 19,17 → 18,61, dunes 16,83 → 16,67 ; lots 7 à 9, conduite 18,44 → 19,17, dunes 16,67 → 16,67.
- Lots 10 à 13, conduite 18,50 → 18,89, dunes 16,67 → 16,67.
+ Lots 10 à 13, conduite 18,50 → 18,89, dunes 16,67 → 16,67. Version finale, mesure plus bruyante que la nuit : conduite 22,22 → 20,28, dunes 19,11 → 17,11, nuit 19,50 → 17,72, donc un écart plus petit que le bruit.
 
 Banc 1920 × 1080, RTX 4070 Ti SUPER, moyenne ms / 95e centile / carte ms.
 

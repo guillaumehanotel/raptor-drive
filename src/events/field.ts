@@ -360,6 +360,17 @@ export class Field {
     return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(this.euler.set(pitch, yaw, roll)), scale === 1 ? this.one : new THREE.Vector3(scale, scale, scale));
   }
 
+  /** How much a flat disc must be raised for no hump of the ground to come through it. */
+  above(x: number, z: number, radius: number): number {
+    const e = this.laid(x, z, 0).elements, up = Math.max(0.3, e[5]), y = this.height(x, z);
+    let most = 0;
+    for (let k = 0; k < 30; k++) {
+      const a = k * 2.399, r = radius * Math.sqrt((k + 1) / 30), dx = Math.sin(a) * r, dz = Math.cos(a) * r;
+      most = Math.max(most, this.height(x + dx, z + dz) - (y - (e[4] * dx + e[6] * dz) / up));
+    }
+    return Math.min(1.6, most);
+  }
+
   /** On the ground, along its slope. */
   laid(x: number, z: number, yaw: number, target = new THREE.Matrix4(), lift = 0, y = this.height(x, z)): THREE.Matrix4 {
     const normal = this.terrain.normal(x, z, this.spot), lean = this.turn.setFromUnitVectors(UP, normal);

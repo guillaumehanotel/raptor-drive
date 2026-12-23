@@ -115,7 +115,7 @@ class Cracks {
 
 /** The ground gives way: a black hole inside a raised edge, slabs tipped into it. */
 function pit(h: Happening, field: Field, o: { radius: number; props: string[]; slabs: number }): Actor {
-  const roll = rolls(h), { radius } = o, color = field.dust(h.x, h.z).clone(), owners: object[] = [];
+  const roll = rolls(h), { radius } = o, lift = field.above(h.x, h.z, radius), color = field.dust(h.x, h.z).clone(), owners: object[] = [];
   const stones = Array.from({ length: 22 }, (_, k) => { const a = (k / 22) * 6.283 + roll(k) * 0.3, r = radius * between(roll(k + 30), 0.92, 1.5); return { a, r, size: between(roll(k + 60) ** 2, 0.4, 2.1), name: ROCKS[k % 3], tint: tone(field, h, k) }; });
   const things = o.props.map((name, k) => { const a = roll(k + 100) * 6.28, r = radius * between(roll(k + 130), 0.45, 0.95); return { name, a, r, tip: between(roll(k + 160), 0.35, 0.9) }; });
   const slabs = Array.from({ length: o.slabs }, (_, k) => ({ a: (k / o.slabs) * 6.283 + roll(k + 200) * 0.4, r: radius * between(roll(k + 230), 0.62, 0.86), size: between(roll(k + 260), 0.3, 0.55) * radius, tint: tone(field, h, k + 50) }));
@@ -127,9 +127,9 @@ function pit(h: Happening, field: Field, o: { radius: number; props: string[]; s
     const t = field.time - h.data.go, open = smooth(0.4, 3.4, t);
     if (t < 6) field.shake = Math.max(field.shake, 0.5 * smooth(6, 2, t) * smooth(190, 30, near));
     if (open > 0.05) {
-      const m = field.laid(h.x, h.z, 0, undefined, 0.05).scale(new THREE.Vector3(radius * open * 2.05, 1, radius * open * 2.05));
+      const m = field.laid(h.x, h.z, 0, undefined, 0.05 + lift * open).scale(new THREE.Vector3(radius * open * 2.05, 1, radius * open * 2.05));
       field.stage.shape('plate', m, undefined, [0.012, 0.01, 0.009, 0]);
-      field.stage.shape('rim', field.laid(h.x, h.z, 0, undefined, 0).scale(new THREE.Vector3(radius * open, radius * 0.75 * open, radius * open)), undefined, soil(field, h.x, h.z, 0.8));
+      field.stage.shape('rim', field.laid(h.x, h.z, 0, undefined, lift * open * 0.5).scale(new THREE.Vector3(radius * open, radius * 0.75 * open, radius * open)), undefined, soil(field, h.x, h.z, 0.8));
     }
     for (const [k, s] of slabs.entries()) {
       const r = s.r * (0.6 + 0.4 * open), x = h.x + Math.sin(s.a) * r, z = h.z + Math.cos(s.a) * r, m = field.compose(x, field.height(x, z) + 0.25 - 0.35 * open, z, s.a, -0.52 * open - 0.1 * roll(k)).scale(new THREE.Vector3(s.size, 0.35, s.size * 0.8));

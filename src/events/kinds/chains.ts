@@ -80,7 +80,7 @@ export const CHAINS: EventKind[] = [
   // Something fell here long ago, and somebody drew a line around it.
   { type: 'quarantine-crater', family: 'crater', scale: 'local', every: 1500, duration: 1e6, lasting: true, range: 1600, weight: (c) => (c.near || c.steep > 0.18 ? 0 : 0.45), place: (_c, spot, roll, land) => { const at = openGround(spot, land, roll, 0.13, 60, 12, 420); return at; }, act: (h, field) => {
     const roll = rolls(h), r = between(roll(1), 13, 19), soil = field.dust(h.x, h.z), tint = [soil.r * 0.6, soil.g * 0.58, soil.b * 0.56, 0];
-    const bowl = field.laid(h.x, h.z, roll(2) * 6, undefined, 0.02).scale(new THREE.Vector3(r, r * 0.62, r)), floor = field.laid(h.x, h.z, 0, undefined, 0.09).scale(new THREE.Vector3(r * 1.94, 1, r * 1.94)), ash = field.laid(h.x, h.z, 1, undefined, 0.13).scale(new THREE.Vector3(r * 1.25, 1, r * 1.1));
+    const lift = field.above(h.x, h.z, r), bowl = field.laid(h.x, h.z, roll(2) * 6, undefined, 0.02 + lift * 0.5).scale(new THREE.Vector3(r, r * 0.62, r)), floor = field.laid(h.x, h.z, 0, undefined, 0.09 + lift).scale(new THREE.Vector3(r * 1.94, 1, r * 1.94)), ash = field.laid(h.x, h.z, 1, undefined, 0.13 + lift).scale(new THREE.Vector3(r * 1.25, 1, r * 1.1));
     const stones = Array.from({ length: 34 }, (_, k) => { const a = roll(k + 10) * 6.283, d = r * between(roll(k + 60), 0.85, 2.3), s = between(roll(k + 110), 0.3, 1.5) * (d < r * 1.4 ? 1.3 : 0.7), x = h.x + Math.sin(a) * d, z = h.z + Math.cos(a) * d; return { shape: one(roll(k + 160), ['rock_a', 'rock_b', 'rock_c'] as const), m: field.laid(x, z, a * 5, undefined, 0.1 * s).scale(new THREE.Vector3(s, s * 0.8, s)) }; });
     // The perimeter, with a way through on one side.
     const scene = new Scene(field, h, false), ring = r * 2.5;
