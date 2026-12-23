@@ -13,7 +13,7 @@ from mathutils import Matrix, Vector
 SOURCE, OUT, BLEND, SHOTS = sys.argv[sys.argv.index('--') + 1:][:4]
 S = 0.000979  # the file is in millimetres; this gives the real wheelbase, 2.98 m
 SIZE = 2048
-WHITE = (0.655, 0.70, 0.715)
+WHITE = (0.73, 0.755, 0.755)
 BLACK = (0.045, 0.047, 0.05)
 
 # ---------------------------------------------------------------- reading
@@ -294,17 +294,19 @@ def paint_body(c):
             c.paint(fill(np.abs(rect(s * x, y, 0.725, 0.765, v, v + 0.085, 0.008)) - 0.002) * back * 0.7, (0.2, 0.2, 0.2))
 
     # Front face: grille, frame and lamps.
-    grille = rect(x, y, -0.455, 0.455, 0.895, 1.085, 0.03)
+    grille = rect(x, y, -0.468, 0.468, 0.893, 1.09, 0.022)
     c.groove(grille - 0.035, front * upper, 0.003, 0.003, 0.6)
     c.paint(fill(grille) * front * upper, (0.03, 0.031, 0.033), rough=0.55)
-    slat = smooth(0.35, 0.6, np.abs(((y - 0.895) / 0.0475) % 1 - 0.5) * 2)
-    c.paint(fill(grille + 0.012) * front * upper * (1 - slat), (0.16, 0.165, 0.17), rough=0.4, height=0.012)
+    slat = smooth(0.5, 0.72, np.abs(((y - 0.893) / 0.0657) % 1 - 0.5) * 2)
+    c.paint(fill(grille + 0.012) * front * upper * (1 - slat), (0.125, 0.128, 0.132), rough=0.5, height=0.014)
     comb = smooth(0.7, 0.9, np.abs((x / 0.022) % 1 - 0.5) * 2)
     c.paint(fill(grille + 0.012) * front * upper * slat * comb * 0.6, (0.1, 0.1, 0.1))
     lamp = (z > 1.80) & (ax > 0.485) & (y > 0.885) & (y < 1.135) & (z < 2.185)
-    c.paint(lamp * 1.0, (0.42, 0.44, 0.46), rough=0.2, metal=0.85)
-    c.paint(lamp * (0.35 + 0.65 * smooth(0.45, 0.6, clouds(c.at, 14))) * (np.hypot(ax - 0.575, y - 0.995) > 0.095) * 0.75, (0.1, 0.105, 0.11), rough=0.35, metal=0.4)
-    c.paint(lamp * smooth(0.775, 0.785, ax) * 0.8, (0.66, 0.33, 0.12), rough=0.25, metal=0.0)
+    c.paint(lamp * 1.0, (0.80, 0.82, 0.83), rough=0.16, metal=0.8)
+    flute = smooth(0.55, 0.85, np.abs((ax / 0.016) % 1 - 0.5) * 2) * (np.hypot(ax - 0.575, y - 0.995) > 0.08)
+    c.paint(lamp * (0.12 + 0.3 * flute), (0.22, 0.23, 0.24), height=0.002)
+    c.paint(lamp * fill(np.abs(ax - 0.757) - 0.004), (0.1, 0.1, 0.1), metal=0.0)
+    c.paint(lamp * smooth(0.758, 0.764, ax) * 0.92, (0.86, 0.36, 0.05), rough=0.25, metal=0.0)
     c.paint(((z > 1.98) & (y > 0.84) & (y < 0.888) & (nz > 0.3)) * 1.0, WHITE)
 
     # Bumpers: black, grained, worn on the edges.
@@ -477,7 +479,7 @@ reflex = material('Reflecteur', (0.5, 0.02, 0.02), 0.2)
 clear = material('Feux_blanc', (0.82, 0.83, 0.83), 0.15)
 amber = material('Clignotant', (0.85, 0.36, 0.05), 0.15)
 bulbs = material('Phare_blanc', (0.88, 0.9, 0.91), 0.1, 0.2)
-panes = material('Vitres', (0.42, 0.47, 0.49), 0.05, alpha=0.3)
+panes = material('Vitres', (0.36, 0.40, 0.41), 0.05, alpha=0.27)
 plain = material('Carrosserie_draft')
 
 shell_object = place('body', mesh_of('body', shell, plain))
