@@ -13,8 +13,8 @@ async function fingerprints(seed, gen) {
   globalThis.location = new URL('http://localhost/');
   const server = await createServer({ configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
   try {
-    const { World } = await server.ssrLoadModule('/src/worldgen.ts'), { scatter } = await server.ssrLoadModule('/src/scatter.ts');
-    const world = new World(seed, gen), found = {};
+    const { World } = await server.ssrLoadModule('/src/worldgen.ts'), { Survey } = await server.ssrLoadModule('/src/survey.ts');
+    const world = new World(seed, gen), survey = new Survey(world), found = {};
     const print = (name, ...parts) => {
       const hash = createHash('sha256');
       for (const part of parts) hash.update(ArrayBuffer.isView(part) ? new Uint8Array(part.buffer, part.byteOffset, part.byteLength) : JSON.stringify(part));
@@ -28,9 +28,9 @@ async function fingerprints(seed, gen) {
     print('sites', sites, world.atlas.district(0, 0).sites, world.atlas.district(-1, 1).sites);
     print('features', features);
     for (const [cx, cz] of [[0, 0], [-9, 14], [31, -22]]) {
-      const c = world.generate(cx, cz), k = c.landmark;
-      print(`tile ${cx},${cz}`, c.heights, c.normals, c.light, c.surface, c.trail, c.routes, c.reserved, c.sites, k ? [k.kind, k.x, k.y, k.z, k.size, k.position.length] : null,
-        scatter(c, { generator: world, height: (x, z) => world.place(x, z).height }));
+      const { heights, slopes, light, surface, trail, routes } = survey.sheet(0, cx, cz), { sites, landmark: k, items, junk } = survey.tile(cx, cz);
+      print(`ground ${cx},${cz}`, heights, slopes, light, surface, trail, routes);
+      print(`tile ${cx},${cz}`, sites, k ? [k.kind, k.x, k.y, k.z, k.size, k.position.length] : null, items, junk);
     }
     process.send({ name: gen > 1 ? `${seed} gen ${gen}` : `${seed}`, found });
   } finally {

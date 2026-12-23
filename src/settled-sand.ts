@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { groundColor } from './ground';
+import { groundColor } from './tones';
 import type { World } from './worldgen';
 
 const SIDE = 64, CELL = 100; // texels, m each: further than anything is drawn

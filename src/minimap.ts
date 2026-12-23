@@ -3,8 +3,9 @@ import { BONE, GRAPHITE } from './palette';
 import { INK, paper, relief, SAND } from './paper';
 import { drawPictogram } from './pictograms';
 import { drawSite } from './site-icons';
-import type { Terrain } from './terrain';
-import { CHUNK, type ChunkData, SIDE } from './worldgen';
+import { distanceTo, type Terrain } from './terrain';
+import { FULL, type Sheet, sizeOf } from './survey';
+import { SIDE } from './worldgen';
 
 const SIZE = 288; // CSS pixels
 const RADIUS = 132;
@@ -18,7 +19,7 @@ const REDRAW = 1 / 30; // s
 /** Topographic map centered on the truck, turning with the view: up is always straight ahead. */
 export class Minimap {
   private readonly context: CanvasRenderingContext2D;
-  private readonly tiles = new WeakMap<ChunkData, HTMLCanvasElement>();
+  private readonly pictures = new WeakMap<Sheet, HTMLCanvasElement>();
   private wait = 0;
   private range = RANGE.still;
 
@@ -54,12 +55,14 @@ export class Minimap {
     c.save();
     c.transform(-cos, -sin, sin, -cos, 0, 0); // meters from the truck, along the world axes
     const sites: Site[] = [];
-    for (const data of this.terrain.loadedChunks()) {
-      const [left, top] = [data.cx * CHUNK - x, data.cz * CHUNK - z];
-      if (Math.hypot(left + CHUNK / 2, top + CHUNK / 2) > this.range + CHUNK) continue;
-      c.drawImage(this.tile(data), left, top, CHUNK + 2, CHUNK + 2); // the overlap hides the joints
-      for (const site of data.sites) if (!minor(site)) sites.push(site);
+    // The coarse ground first: the finer one covers it where it is known.
+    for (const sheet of this.terrain.sheets()) {
+      const size = sizeOf(sheet.level);
+      if (distanceTo(sheet.i, sheet.j, x, z, size) > this.range) continue;
+      const overlap = size / (SIDE - 1); // hides the joints
+      c.drawImage(this.picture(sheet), sheet.i * size - x, sheet.j * size - z, size + overlap, size + overlap);
     }
+    for (const { sites: all } of this.terrain.tiles()) for (const site of all) if (!minor(site) && Math.hypot(site.x - x, site.z - z) < this.range + 40) sites.push(site);
     c.restore();
 
     const toScreen = (dx: number, dz: number): [number, number] => [-dx * cos + dz * sin, -dx * sin - dz * cos];
@@ -118,11 +121,11 @@ export class Minimap {
     c.restore();
   }
 
-  /** Draw one missing tile around (x, z), or all of them, so that the first map does not have to. */
+  /** Draw one missing picture around (x, z), or all of them, so that the first map does not have to. */
   prepare(x: number, z: number, all = false): void {
-    for (const data of this.terrain.loadedChunks()) {
-      if (this.tiles.has(data) || Math.hypot((data.cx + 0.5) * CHUNK - x, (data.cz + 0.5) * CHUNK - z) > RANGE.still + CHUNK) continue;
-      this.tile(data);
+    for (const sheet of this.terrain.sheets()) {
+      if (this.pictures.has(sheet) || distanceTo(sheet.i, sheet.j, x, z, sizeOf(sheet.level)) > RANGE.still) continue;
+      this.picture(sheet);
       if (!all) return;
     }
   }
@@ -137,23 +140,22 @@ export class Minimap {
     c.fill();
   }
 
-  private tile(data: ChunkData): HTMLCanvasElement {
-    const known = this.tiles.get(data);
+  private picture(sheet: Sheet): HTMLCanvasElement {
+    const known = this.pictures.get(sheet);
     if (known) return known;
     const size = SIDE - 1;
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = size;
     const context = canvas.getContext('2d')!;
     const image = context.createImageData(size, size);
-    const { heights, normals, surface, trail, routes } = data, color = [0, 0, 0];
+    const { heights, slopes, surface, trail, routes } = sheet, color = [0, 0, 0], height = (k: number) => Math.floor(heights[k * 2] / CONTOUR);
     for (let j = 0; j < size; j++) {
       for (let i = 0; i < size; i++) {
         const k = j * SIDE + i;
-        const level = Math.floor(heights[k] / CONTOUR);
-        const line = level !== Math.floor(heights[k + 1] / CONTOUR) || level !== Math.floor(heights[k + SIDE] / CONTOUR);
-        const rock = surface[k * 4] > 0.4 || normals[k * 3 + 1] < 0.72;
-        const light = relief(normals[k * 3], normals[k * 3 + 2]), road = routes[k * 4];
-        paper(color, { rock, salt: surface[k * 4 + 1], gravel: surface[k * 4 + 2], trail: trail[k], mud: routes[k * 4 + 3] ?? 0 });
+        const line = height(k) !== height(k + 1) || height(k) !== height(k + SIDE), nx = slopes[k * 4] / FULL, nz = slopes[k * 4 + 1] / FULL;
+        const rock = surface[k * 4] > 0.4 * 255 || Math.hypot(nx, nz) > 0.694;
+        const light = relief(nx, nz), road = routes[k * 4];
+        paper(color, { rock, salt: surface[k * 4 + 1] / 255, gravel: surface[k * 4 + 2] / 255, trail: trail[k] / 255, mud: routes[k * 4 + 3] ?? 0 });
         for (let n = 0; n < 3; n++) {
           let v = color[n];
           if (road > 0) v += ((routes[k * 4 + 2] > 0 ? 70 : INK[n] + 30) - v) * (0.45 + road * 0.55);
@@ -165,7 +167,7 @@ export class Minimap {
       }
     }
     context.putImageData(image, 0, 0);
-    this.tiles.set(data, canvas);
+    this.pictures.set(sheet, canvas);
     return canvas;
   }
 }

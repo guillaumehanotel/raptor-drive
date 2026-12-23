@@ -8,6 +8,7 @@
 // From WSL the pictures come from Chrome on Windows, the only way to the graphics card that is safe there.
 // CORES=8: only that many logical processors, on Windows. SOFTWARE=1: no graphics card, to check the tool itself.
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { cpus, hostname, release } from 'node:os';
@@ -23,12 +24,13 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const round = (n, digits = 1) => Number(n.toFixed(digits));
 export const median = (values) => { const s = [...values].sort((a, b) => a - b), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
 
-function parse(variant) {
+export function parse(variant) {
   const [, name, dist, query] = /^([^@?]+)(?:@([^?]+))?(?:\?(.*))?$/.exec(variant);
   return { name, dist: dist || 'dist', query: query ?? '' };
 }
 
-function open() {
+/** A browser that draws with the real graphics card. */
+export function open() {
   if (process.env.SOFTWARE) return chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   if (WINDOWS) return launchOnCard({ cores: Number(process.env.CORES) || 0 });
   const options = { headless: false, args: ['--start-fullscreen', '--hide-scrollbars', '--autoplay-policy=no-user-gesture-required'] };
@@ -60,8 +62,23 @@ function machine() {
   return { stop: () => { clearInterval(timer); return { columns: ['cpu MHz', 'fastest core MHz', 'graphics MHz', '°C'], rows, throttled: throttled() - before }; } };
 }
 
-async function run({ dist, query }, common) {
-  const server = await preview({ logLevel: 'error', build: { outDir: dist }, preview: { host: '127.0.0.1', port: 0 } });
+/** Share of the processors that something else already uses, 0..100, measured for two seconds. */
+export async function busy() {
+  if (WINDOWS) {
+    // Counters have the names of the language of Windows, not these.
+    const command = `$read = { Get-CimInstance Win32_PerfRawData_PerfOS_Processor | Where-Object Name -eq '_Total' }; $a = & $read; Start-Sleep 2; $b = & $read;
+      (100 * (1 - ($b.PercentProcessorTime - $a.PercentProcessorTime) / ($b.Timestamp_Sys100NS - $a.Timestamp_Sys100NS))).ToString([cultureinfo]::InvariantCulture)`;
+    return new Promise((done) => execFile('powershell.exe', ['-NoProfile', '-Command', command], (error, out) => done(error || !out.trim() ? null : round(Number(out)))));
+  }
+  const times = () => read('/proc/stat').split('\n')[0].trim().split(/\s+/).slice(1).map(Number), before = times();
+  await sleep(2000);
+  const spent = times().map((t, k) => t - before[k]), all = spent.slice(0, 8).reduce((a, b) => a + b, 0);
+  return round((100 * (all - spent[3] - spent[4])) / all);
+}
+
+/** One run of one variant: the report of the game, what the processors spent, and the state of the machine. */
+export async function runOnce({ dist, query }, common) {
+  const others = await busy(), server = await preview({ logLevel: 'error', build: { outDir: dist }, preview: { host: '127.0.0.1', port: 0 } });
   const browser = await open();
   try {
     const page = await browser.newPage(WINDOWS || process.env.SOFTWARE ? { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 } : { viewport: null }), errors = new Set();
@@ -82,7 +99,7 @@ async function run({ dist, query }, common) {
     const spent = {};
     for (const p of to) { const old = from.find((q) => q.id === p.id); if (old) spent[p.type] = round((spent[p.type] ?? 0) + (p.cpuTime - old.cpuTime) * 1000 / seconds); }
     const byThread = Object.fromEntries(Object.entries(after).map(([k, v]) => [k, round((v - (before[k] ?? 0)) * 1000 / seconds)]).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]));
-    return { ...report, cpu: { processes: spent, threads: byThread }, machine: clocks, errors: [...errors] };
+    return { ...report, cpu: { processes: spent, threads: byThread }, machine: clocks, others, errors: [...errors] };
   } finally {
     await browser.close().catch(() => {});
     await server.close();
@@ -93,16 +110,17 @@ const ROWS = [
   ['Images par seconde', (r) => r.whole.fps, 1], ['Image p50 (ms)', (r) => r.whole.ms.p50, 1], ['Image p95 (ms)', (r) => r.whole.ms.p95, 1], ['Image p99 (ms)', (r) => r.whole.ms.p99, 1], ['Image la plus longue (ms)', (r) => r.whole.ms.max, 0],
   ['Images de plus de 70 ms (pour 1 000)', (r) => r.whole.over70 / r.whole.images * 1000, 1], ['Images de plus de 100 ms', (r) => r.whole.over100, 0],
   ['Temps simulé / temps réel (%)', (r) => r.whole.simulated * 100, 1], ['Terrain complet à la distance de vue (% du temps)', (r) => r.whole.covered * 100, 1], ['Terrain chargé, au pire (m)', (r) => r.whole.loaded.least, 0],
+  ['Sol aussi fin que prévu (% du temps)', (r) => r.whole.sharp?.time * 100, 1], ['Finesse du sol, au pire (% de sa portée)', (r) => r.whole.sharp?.least * 100, 0],
   ['Terrain : ms de calcul par seconde de conduite', (r) => r.whole.ground.cost, 0], ['Parcelles calculées par seconde', (r) => r.whole.ground.computed, 1], ['Une parcelle, en moyenne (ms)', (r) => r.whole.ground.tile?.mean ?? 0, 1],
   ['Demande → en place, p95 (ms)', (r) => r.whole.ground.delay?.p95 ?? 0, 0], ['Calculées, jamais vues', (r) => r.whole.ground.unseen + r.whole.ground.forgotten, 0], ['Calculées en urgence', (r) => r.whole.ground.urgent, 0],
   ['Page : ms de processeur par seconde', (r) => r.cpu.processes.renderer ?? 0, 0], ['Pilote graphique : ms de processeur par seconde', (r) => r.cpu.processes.GPU ?? 0, 0],
   ['JavaScript par image (ms)', (r) => r.whole.main.mean, 1], ['Physique par image (ms)', (r) => r.whole.js.physics?.mean ?? 0, 1], ['Carte graphique par image (ms)', (r) => r.whole.gpu?.total.mean ?? 0, 1], ['Dont la scène (ms)', (r) => r.whole.gpu?.scene?.mean ?? 0, 1],
-  ['Appels de dessin', (r) => r.whole.calls, 0], ['Triangles', (r) => r.whole.triangles, 0], ['Petit calcul témoin, médiane (ms)', (r) => median(r.witness), 2],
+  ['Appels de dessin', (r) => r.whole.calls, 0], ['Triangles', (r) => r.whole.triangles, 0], ['Petit calcul témoin, médiane (ms)', (r) => median(r.witness), 2], ['Processeur déjà pris par autre chose avant le départ (%)', (r) => r.others ?? NaN, 0],
 ];
 
 /** Medians, their spread, and the change from the first variant: said to be unsure when the runs overlap. */
 export function table(results) {
-  const names = [...new Set(results.map((r) => r.variant))], of = (name, f) => results.filter((r) => r.variant === name && !r.failed).map(f);
+  const names = [...new Set(results.map((r) => r.variant))], of = (name, f) => results.filter((r) => r.variant === name && !r.failed).map(f).filter(Number.isFinite);
   const lines = [`| | ${names.join(' | ')} |`, `|---|${names.map(() => '---:').join('|')}|`];
   for (const [title, f, digits] of ROWS) {
     const base = of(names[0], f);
@@ -118,18 +136,20 @@ export function table(results) {
   return lines.join('\n');
 }
 
+export const conditionsOf = (query) => ({
+  date: new Date().toISOString(), machine: hostname(), processor: cpus()[0].model, threads: cpus().length, system: release(), cores: Number(process.env.CORES) || null,
+  power: read('/sys/class/power_supply/AC/online') ?? read('/sys/class/power_supply/ADP1/online') ?? read('/sys/class/power_supply/AC0/online'), profile: read('/sys/firmware/acpi/platform_profile'), governor: read('/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor'), query,
+});
+
 export async function ride({ variants, runs, query = '', out, pause = 0, title = 'Parcours à 300 km/h' }) {
-  const kept = variants.map(parse), results = [], conditions = {
-    date: new Date().toISOString(), machine: hostname(), processor: cpus()[0].model, threads: cpus().length, system: release(), cores: Number(process.env.CORES) || null,
-    power: read('/sys/class/power_supply/AC/online') ?? read('/sys/class/power_supply/ADP1/online') ?? read('/sys/class/power_supply/AC0/online'), profile: read('/sys/firmware/acpi/platform_profile'), governor: read('/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor'), query,
-  };
+  const kept = variants.map(parse), results = [], conditions = conditionsOf(query);
   await mkdir(out, { recursive: true });
   for (let n = 1; n <= runs; n++) for (const variant of n % 2 ? kept : [...kept].reverse()) {
     const started = Date.now();
-    const result = await run(variant, query).catch((error) => ({ failed: String(error.message).slice(0, 500) }));
+    const result = await runOnce(variant, query).catch((error) => ({ failed: String(error.message).slice(0, 500) }));
     results.push({ variant: variant.name, query: variant.query, run: n, ...result });
     await writeFile(`${out}/results.json`, JSON.stringify({ conditions, results }));
-    console.log(`${n}/${runs} ${variant.name}: ${result.failed ?? `${result.whole.fps} images/s, p95 ${result.whole.ms.p95} ms, terrain ${result.whole.ground.cost} ms/s, ${Math.round(result.whole.covered * 100)} % complet${result.errors.length ? `, ${result.errors.length} erreurs : ${result.errors[0]}` : ''}`} (${Math.round((Date.now() - started) / 1000)} s)`);
+    console.log(`${n}/${runs} ${variant.name}: ${result.failed ?? `${result.whole.fps} images/s, p95 ${result.whole.ms.p95} ms, terrain ${result.whole.ground.cost} ms/s, ${Math.round(result.whole.covered * 100)} % complet${result.whole.sharp ? `, ${Math.round(result.whole.sharp.time * 100)} % fin` : ''}, machine déjà prise à ${result.others} %${result.errors.length ? `, ${result.errors.length} erreurs : ${result.errors[0]}` : ''}`} (${Math.round((Date.now() - started) / 1000)} s)`);
     if (pause) await sleep(pause * 1000);
   }
   const first = results.find((r) => !r.failed);

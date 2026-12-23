@@ -1,19 +1,17 @@
 import { bake } from './bake';
 import { render } from './benchmark';
 import * as THREE from 'three';
-import { type Weights } from './biome-map';
-import { BIOMES, type Palette } from './biomes';
+import { BIOMES } from './biomes';
 import { Dirt } from './dirt';
 import { PENUMBRA } from './sun';
 import { linkSky } from './sky';
 import type { Surface } from './terrain';
+import { groundColor, type Tone, TONES } from './tones';
 import { TRACK_SIZE, type Tracks } from './tracks';
 import { WIND } from './worldgen';
 
 const PATTERN = 1024; // m, the fine patterns repeat after this: shader hashes lose precision far from the origin
 
-const TONES = ['sand', 'warmSand', 'gravel', 'salt', 'rock', 'warmRock'] as const satisfies readonly (keyof Palette)[];
-type Tone = (typeof TONES)[number];
 /** Dark and light tone of each ground, one after the other, for all the deserts: several of them can be in sight. */
 const COLORS: THREE.IUniform<THREE.Vector3[]> = {
   value: BIOMES.flatMap(({ palette }) => TONES.flatMap((name) => palette[name].map((tone) => new THREE.Vector3(...tone)))),
@@ -22,22 +20,6 @@ const STRATA: THREE.IUniform<number[]> = { value: BIOMES.map(({ strata }) => str
 const PER_BIOME = TONES.length * 2;
 /** In the shader, `tone` holds the colors of the place, already blended. */
 const tones = (name: Tone, t: string) => `mix(tone[${TONES.indexOf(name) * 2}], tone[${TONES.indexOf(name) * 2 + 1}], ${t})`;
-const MEANS = BIOMES.map(({ palette }) => Object.fromEntries(TONES.map((name) => [name, palette[name][0].map((dark, i) => (dark + palette[name][1][i]) / 2)])) as Record<Tone, number[]>);
-
-/** Average color of a ground, linear RGB, from the weights of the world generator and the shares of the deserts. */
-export function groundColor(rock: number, salt: number, gravel: number, heat: number, biomes: Weights): number[] {
-  const { lerp } = THREE.MathUtils, color = [0, 0, 0];
-  for (let n = 0; n < MEANS.length; n++) {
-    if (!biomes[n]) continue;
-    const mean = MEANS[n];
-    for (let i = 0; i < 3; i++) {
-      const loose = lerp(lerp(lerp(mean.sand[i], mean.warmSand[i], heat), mean.gravel[i], gravel), mean.salt[i], salt);
-      color[i] += biomes[n] * lerp(loose, lerp(mean.rock[i], mean.warmRock[i], heat), rock);
-    }
-  }
-  return color;
-}
-
 /** Color of the dust thrown from a kind of ground. */
 export function dustColor(s: Surface, target: THREE.Color): THREE.Color {
   const [r, g, b] = groundColor(0, s.salt, s.gravel * 0.5, s.heat, s.biomes);
@@ -179,24 +161,28 @@ type Tier = 'near' | 'middle' | 'far';
 /** The six shares, as two attributes over the same bytes. */
 export type BiomeAttributes = [THREE.InterleavedBufferAttribute, THREE.InterleavedBufferAttribute];
 
-/** Static between installs, including when a pooled chunk is moved to a new location. */
+/** A sheet of ground or a rock. Never moves once in place. */
 export class GroundMesh extends THREE.Mesh {
   readonly bounds = new THREE.Box3();
-  /** Its own shares of the deserts, once it has served on a border. */
-  border?: BiomeAttributes;
 
+  /** Puts a rock where it stands. */
   place(x: number, y: number, z: number): void {
     this.position.set(x, y, z);
     this.geometry.computeBoundingSphere();
     this.geometry.computeBoundingBox();
     this.bounds.copy(this.geometry.boundingBox!).translate(this.position);
+    this.updateMatrixWorld();
   }
 
   override intersectsFrustum(frustum: THREE.Frustum | THREE.FrustumArray): boolean {
-    // A flat 128 m tile has a sphere nearly 180 m tall. Reject those false positives too.
+    // The sphere around a flat sheet is far taller than it. Reject those false positives too.
     return super.intersectsFrustum(frustum) && (!render.tightBounds || frustum.intersectsBox(this.bounds));
   }
 }
+
+/** Where the truck is, and how far from it each level of ground has become the next one: the shader follows it point by point. */
+export const FADE = { uFocus: { value: new THREE.Vector2() }, uReach: { value: new THREE.Vector3(1, 1, 1) } };
+export const FADING = 0.17; // share of the reach over which it happens: a level is still whole where the finer one ends
 
 export class GroundMaterials {
   readonly near: THREE.Material;
@@ -251,10 +237,14 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
     });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute vec2 light;
+        attribute vec3 piece; // level, hangs below the edge (m), is a rock
+        attribute vec2 heights; // here, and in the level above
+        attribute vec4 slopes, light; // the same, two by two
         attribute vec4 surface;
         attribute vec4 route;
         attribute vec4 biomeA, biomeB;
+        uniform vec2 uFocus;
+        uniform vec3 uReach;
         varying vec3 vGroundPos;
         varying vec3 vGroundNormal;
         varying vec2 vLight;
@@ -262,15 +252,23 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
         varying vec4 vSurface;
         varying vec4 vBiomeA;
         varying vec2 vBiomeB;`)
+      .replace('#include <beginnormal_vertex>', `
+        bool isRock = piece.z > 0.5;
+        float reach = uReach[int(piece.x)];
+        // The ground takes the shape of the level above before giving way to it: nothing jumps, and the edges meet.
+        float faded = clamp((distance((modelMatrix * vec4(position, 1.0)).xz, uFocus) - reach * ${(1 - FADING).toFixed(2)}) / (reach * ${FADING.toFixed(2)}), 0.0, 1.0);
+        vec2 lean = mix(slopes.xy, slopes.zw, faded);
+        vec3 objectNormal = isRock ? normal : vec3(lean.x, sqrt(max(0.0, 1.0 - dot(lean, lean))), lean.y);`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vGroundPos = (modelMatrix * vec4(position, 1.0)).xyz;
-        vGroundNormal = normal;
-        vLight = light;
-        vRoute = route;
+        if (!isRock) transformed.y = mix(heights.x, heights.y, faded) - piece.y;
+        vGroundPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        vGroundNormal = objectNormal;
+        vLight = isRock ? vec2(0.0, 24.0) : 24.0 * mix(light.xy, light.zw, faded);
+        vRoute = isRock ? vec4(0.0) : route;
         vSurface = surface;
         vBiomeA = biomeA;
         vBiomeB = biomeB.xy;`);
-    Object.assign(shader.uniforms, AIR);
+    Object.assign(shader.uniforms, AIR, FADE);
     shader.fragmentShader = dimSun(shader.fragmentShader, 'sunlit(vLight) * underClouds(vGroundPos.xz)')
       .replace('#include <common>', `#include <common>
         ${SUNLIT_GLSL}

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Site } from './atlas';
 import { pure, type Weights } from './biome-map';
-import { groundColor } from './ground';
+import { groundColor } from './tones';
 import { random, smoothstep } from './noise';
 import { hasSiteModels, type Pack, siteExtras, siteModel } from './site-models';
 import type RAPIER from '@dimforge/rapier3d-compat';

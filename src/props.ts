@@ -5,14 +5,13 @@ import { loadModel } from './loading';
 import { render } from './benchmark';
 import { InstanceFilter } from './instance-filter';
 import { Debris, FALLEN, type Loose } from './debris';
-import { sharesOf } from './biome-map';
-import { dimSun, groundColor, SUN_HOUR, SUNLIT_GLSL } from './ground';
-import { abandoned, type Item, type Junk, type Kind, scatter } from './scatter';
+import { dimSun, SUN_HOUR, SUNLIT_GLSL } from './ground';
+import type { Item, Junk, Kind } from './scatter';
 import { linkSky } from './sky';
 import { SUN, sunlit } from './sun';
+import type { Tile } from './survey';
 import type { Terrain } from './terrain';
 import type { Vehicle } from './vehicle';
-import type { ChunkData } from './worldgen';
 
 const REFRESH = 6; // m driven between two updates of what is drawn
 const NEAR = 48; // m, detailed meshes, which also cast real shadows
@@ -46,19 +45,15 @@ interface Model {
   batches: { near: Batch; far: Batch } | null;
 }
 
-interface Area {
-  items: Item[];
-  junk: Junk[];
-}
-
 /** Draws the scattered plants and stones, gives them a body, and lets the truck wreck them. */
 export class Props {
   /** A tree or a branch was hit: strength 0..1. */
   onKnock: (material: Material, strength: number, at: THREE.Vector3) => void = () => {};
   private readonly models = new Map<string, Model>();
-  private readonly areas = new WeakMap<ChunkData, Area>();
+  /** The level of the ground on which the things of a tile were put. */
+  private readonly laid = new WeakMap<Tile, number>();
   private readonly boulders = new Map<Item, RAPIER.Collider>();
-  private readonly junk = new Map<ChunkData, Loose[]>();
+  private readonly junk = new Map<Tile, Loose[]>();
   private readonly fallen: Loose[] = [];
   private start: Loose[] = [];
   private readonly shadows: THREE.InstancedMesh;
@@ -68,7 +63,7 @@ export class Props {
   private readonly shadowAlpha: THREE.InstancedBufferAttribute;
   private close: Item[] = [];
   private readonly last = new THREE.Vector2(Infinity, Infinity);
-  private lastChunks = 0;
+  private lastRevision = -1;
   private lastHour = Infinity;
 
   static async load(scene: THREE.Scene, world: RAPIER.World, terrain: Terrain, debris: Debris): Promise<Props> {
@@ -169,22 +164,22 @@ export class Props {
 
   /** Once per drawn frame. */
   update(x: number, z: number): void {
-    let chunks = 0;
-    for (const _ of this.terrain.loadedChunks()) chunks++;
-    const settled = chunks === this.lastChunks && Math.abs(SUN_HOUR.value - this.lastHour) < SUN_STEP;
+    const { revision } = this.terrain;
+    const settled = revision === this.lastRevision && Math.abs(SUN_HOUR.value - this.lastHour) < SUN_STEP;
     if (settled && Math.hypot(x - this.last.x, z - this.last.y) < REFRESH) return;
     this.lastHour = SUN_HOUR.value;
     this.last.set(x, z);
-    this.lastChunks = chunks;
+    this.lastRevision = revision;
 
     for (const { batches } of this.models.values()) if (batches) batches.near.count = batches.far.count = 0;
     this.close = [];
     let patches = 0;
     const solid = new Set<Item>();
-    const loaded = new Set<ChunkData>();
-    for (const data of this.terrain.loadedChunks()) {
-      loaded.add(data);
-      for (const item of this.area(data).items) {
+    const loaded = new Set<Tile>();
+    for (const tile of this.terrain.tiles()) {
+      loaded.add(tile);
+      if (tile.items.length) this.settle(tile);
+      for (const item of tile.items) {
         if (item.state === 'gone') continue;
         const d = Math.hypot(item.x - x, item.z - z);
         const reach = Math.min(REACH[item.kind], this.terrain.viewDistance);
@@ -192,7 +187,7 @@ export class Props {
         const model = this.models.get(item.prop)!;
         const grow = 1 - THREE.MathUtils.smoothstep(d, reach * 0.85, reach); // rises from the ground instead of popping up
         place(item, grow);
-        this.put(d < NEAR ? model.batches!.near : model.batches!.far, item, data);
+        this.put(d < NEAR ? model.batches!.near : model.batches!.far, item);
         if (d > 18 && d < PATCH_REACH && patches < CAPACITY.shadow && item.state === 'standing') this.patch(patches++, item, model, d, grow);
         if (d < 24) this.close.push(item);
         if (item.kind === 'boulder' && d < SOLID && model.size.y * item.scale > SOLID_BOULDER) solid.add(item);
@@ -216,10 +211,15 @@ export class Props {
     this.shadowFilter?.select(this.frustum);
   }
 
-  private area(data: ChunkData): Area {
-    let area = this.areas.get(data);
-    if (!area) this.areas.set(data, (area = { items: scatter(data, this.terrain), junk: abandoned(data, this.terrain) }));
-    return area;
+  /** Puts the things of a tile on the finest ground known there, again when a finer one comes. */
+  private settle(tile: Tile): void {
+    const level = this.terrain.finest(tile.cx, tile.cz);
+    if (this.laid.get(tile) === level) return;
+    this.laid.set(tile, level);
+    for (const item of tile.items) {
+      item.y = this.terrain.drawn(item.x, item.z) - item.sink;
+      item.light = this.terrain.daytime(item.x, item.z);
+    }
   }
 
   private width(item: Item): number {
@@ -228,16 +228,13 @@ export class Props {
   }
 
   /** Uses the matrix left by `place`. */
-  private put(batch: Batch, item: Item, data: ChunkData): void {
+  private put(batch: Batch, item: Item): void {
     if (batch.count >= batch.capacity) return;
     const n = batch.count++;
     batch.meshes[0].setMatrixAt(n, matrix);
     batch.meshes[0].setColorAt(n, color.setScalar(item.tint));
     batch.light.setXY(n, ...item.light);
-    const k = nearestVertex(item, data);
-    const [rock, salt, gravel, heat] = data.surface.subarray(k, k + 4);
-    const [r, g, b] = groundColor(rock, salt, gravel, heat, sharesOf(data, k / 4));
-    batch.ground.setXYZ(n, r, g, b);
+    batch.ground.set(item.ground, n * 3);
   }
 
   /** The long shadow of the morning or the evening, laid on the slope. */
@@ -295,17 +292,17 @@ export class Props {
     if (this.fallen.length > 24) this.debris.remove(this.fallen.shift()!);
   }
 
-  private leaveJunk(loaded: Set<ChunkData>, x: number, z: number): void {
-    for (const [data, things] of this.junk) {
-      const [j] = this.area(data).junk;
-      if (loaded.has(data) && Math.hypot(j.x - x, j.z - z) < JUNK_OUT) continue;
+  private leaveJunk(loaded: Set<Tile>, x: number, z: number): void {
+    for (const [tile, things] of this.junk) {
+      const [j] = tile.junk;
+      if (loaded.has(tile) && Math.hypot(j.x - x, j.z - z) < JUNK_OUT) continue;
       things.forEach((loose) => this.debris.remove(loose));
-      this.junk.delete(data);
+      this.junk.delete(tile);
     }
-    for (const data of loaded) {
-      const { junk } = this.area(data);
-      if (!junk.length || this.junk.has(data) || Math.hypot(junk[0].x - x, junk[0].z - z) > JUNK_IN) continue;
-      this.junk.set(data, junk.map((j) => this.drop(j)));
+    for (const tile of loaded) {
+      const { junk } = tile;
+      if (!junk.length || this.junk.has(tile) || Math.hypot(junk[0].x - x, junk[0].z - z) > JUNK_IN) continue;
+      this.junk.set(tile, junk.map((j) => this.drop(j)));
     }
   }
 
@@ -398,12 +395,6 @@ function place(item: Item, grow: number): void {
   turn.setFromAxisAngle(tiltAxis, item.tilt).multiply(yaw.setFromAxisAngle(UP, item.yaw));
   const s = item.scale * grow;
   matrix.compose(position.set(item.x, item.y, item.z), turn, scale.set(s, item.state === 'flat' ? s * 0.22 : s, s));
-}
-
-function nearestVertex(item: Item, data: ChunkData): number {
-  const side = Math.sqrt(data.heights.length);
-  const cell = 128 / (side - 1);
-  return (Math.round((item.z - data.cz * 128) / cell) * side + Math.round((item.x - data.cx * 128) / cell)) * 4;
 }
 
 function createBatch(scene: THREE.Scene, parts: THREE.Mesh[], capacity: number, casts: boolean): Batch {

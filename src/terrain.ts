@@ -4,31 +4,58 @@ import { bench, render, ride, trial } from './benchmark';
 import * as THREE from 'three';
 import { COUNT, type Generation, LATEST, pure, sharesOf, type Weights } from './biome-map';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { CELL, CELLS, CHUNK, type ChunkData, SIDE, World } from './worldgen';
-import { type BiomeAttributes, type GroundMaterials, GroundMesh, SUN_HOUR } from './ground';
+import { CELLS, CHUNK, SIDE, World } from './worldgen';
+import { type BiomeAttributes, FADE, FADING, type GroundMaterials, GroundMesh, SUN_HOUR } from './ground';
 import { SETTLED } from './settled-sand';
 import { sunlit } from './sun';
+import { COARSE, DAY, HEM, id, LEVELS, POINTS, type Sheet, sizeOf, Survey, type Tile, TILES } from './survey';
+import type { Delivery, Order } from './survey.worker';
 import type { TileLog } from './tile-log';
-import GeneratorWorker from './worldgen.worker?worker';
+import SurveyWorker from './survey.worker?worker';
 
 /** How far the world is drawn, in meters: a setting, within these bounds. */
 export const VIEW_DISTANCES = { min: 600, max: 2000, step: 200, default: 1200 };
 const VIEW_DISTANCE_KEY = 'raptor-drive:view-distance';
 const START_DISTANCE = 620; // m, loaded before the game starts, the rest comes out of the haze
-/** Distance from which a chunk is drawn with one vertex out of 1, 2, 4. Collisions always use them all. */
-const DETAIL = [{ from: 0, stride: 1 }, { from: 280, stride: 2 }, { from: 560, stride: 4 }];
-const DETAIL_MARGIN = 20; // m, so a chunk at the limit does not flicker between two levels
-const MAX_SPARE = 40;
-export const AHEAD = 1.5 * CHUNK; // computed beyond the view, so the haze never has to come closer
+/** m, computed beyond what is drawn: the haze never has to come closer, and the ground gets finer in time. */
+const AHEAD = [40, 40, 192, 192];
+const LEAD = 1.2; // s, and as much around the place where the truck will be by then
+const KEPT = 64; // m further, before a square is thrown away
 const SOLID_DISTANCE = 100; // m, ground with collisions around the truck
 const URGENT_DISTANCE = 24; // m, never wait for a worker this close
-const INSTALLS_PER_FRAME = 1;
-const EMPTY_ROUTE = new Float32Array(SIDE * SIDE * 4);
-/** Tiles inside a single desert, nearly all of them, share the same two buffers on the graphics card. */
+const SURE_DISTANCE = 60; // m, where the ground drawn is the one driven on, whatever is late beyond
+const THREADS = 1;
+const ORDERS = 2; // given in advance to a thread, so that it never waits
+const INSTALLING = 0.08; // share of the time, to put in place what has been computed
+const SHARPENING = 90; // m/s, how fast a level takes back the ground it had left to the next one
+const HANG = 2; // m, plus half a cell: how far the ground hangs behind the joints
+
+/** Buffers that every sheet shares, on the graphics card too. */
+const SHARED = new Set<THREE.BufferAttribute | THREE.InterleavedBufferAttribute>();
+const share = <T extends THREE.BufferAttribute | THREE.InterleavedBufferAttribute>(attribute: T): T => {
+  SHARED.add(attribute);
+  return attribute;
+};
+/** Where the points of a sheet are around its middle, the same for all those of a level. */
+const GRIDS = LEVELS.map(({ cell }, level) => {
+  const position = new Float32Array(POINTS * 3), piece = new Float32Array(POINTS * 3), half = CELLS / 2;
+  for (let k = 0; k < POINTS; k++) {
+    const hangs = k >= SIDE * SIDE, from = hangs ? HEM[k - SIDE * SIDE] : k;
+    position.set([((from % SIDE) - half) * cell, 0, (Math.floor(from / SIDE) - half) * cell], k * 3);
+    piece.set([level, hangs ? HANG + cell / 2 : 0, 0], k * 3);
+  }
+  return { position: share(new THREE.BufferAttribute(position, 3)), piece: share(new THREE.BufferAttribute(piece, 3)) };
+});
+/** Never read: but without normals of their own, sheets would need other shaders than rocks. */
+const NORMALS = share(new THREE.BufferAttribute(new Float32Array(POINTS * 3), 3));
+/** Triangles of a sheet when only some of its quarters are drawn, one bit each. */
+const QUARTERS = Array.from({ length: 16 }, (_, mask) => share(quartersOf(mask)));
+const NO_ROUTE = share(new THREE.BufferAttribute(new Float32Array(POINTS * 4), 4));
+/** Sheets inside a single desert, nearly all of them, share the same two buffers. */
 const WHOLE = Array.from({ length: COUNT }, (_, n) => {
-  const shares = new Uint8Array(SIDE * SIDE * 8);
+  const shares = new Uint8Array(POINTS * 8);
   for (let k = n; k < shares.length; k += 8) shares[k] = 255;
-  return biomeAttributes(shares);
+  return biomeAttributes(shares).map(share) as BiomeAttributes;
 });
 function biomeAttributes(shares: Uint8Array): BiomeAttributes {
   const buffer = new THREE.InterleavedBuffer(shares, 8);
@@ -38,15 +65,24 @@ function setBiomes(geometry: THREE.BufferGeometry, [a, b]: BiomeAttributes): voi
   geometry.setAttribute('biomeA', a).setAttribute('biomeB', b);
 }
 
-interface Chunk {
-  data: ChunkData;
+/** A square of ground in place. */
+interface Ground {
+  sheet: Sheet;
   mesh: GroundMesh;
-  detail: number; // index in DETAIL
+  /** Quarters it draws itself, the others being left to the level below. */
+  mask: number;
+  collider: RAPIER.Collider | null; // finest level only
+  closest: number; // m, for the log
+}
+
+/** What stands on a tile, in place. */
+interface Standing {
+  tile: Tile;
   landmark: GroundMesh | null;
   colliders: RAPIER.Collider[];
-  sites: ReturnType<typeof buildSite>[];
+  sites: BuiltSite[];
   reach: number;
-  closest: number; // m, for the log
+  closest: number;
 }
 
 export interface Surface {
@@ -64,8 +100,9 @@ export interface Surface {
 }
 
 /**
- * Endless ground, streamed by chunks: workers compute them ahead of the truck, the ones left
- * behind are recycled. Rendering and physics share the same height grid.
+ * Endless ground, at three levels of detail: a worker computes each square a little before it is needed, the ones left
+ * behind are thrown away. A coarse square stays until finer ones replace it, quarter by quarter. Rendering and physics
+ * share the same heights.
  */
 export class Terrain {
   /** Handles of the colliders that are neither ground nor rock. */
@@ -85,26 +122,38 @@ export class Terrain {
   loadedDistance = 0;
   /** How far the world is drawn, in meters. */
   viewDistance = clampViewDistance(Number.parseFloat(localStorage.getItem(VIEW_DISTANCE_KEY) ?? ''));
-  private readonly chunks = new Map<string, Chunk>();
-  private readonly pending = new Set<string>();
-  /** Chunks still being generated by the workers. */
+  private readonly grounds = LEVELS.map(() => new Map<number, Ground>());
+  private readonly standing = new Map<number, Standing>();
+  /** Asked from the workers, by layer. */
+  private readonly pending = Array.from({ length: TILES + 1 }, () => new Set<number>());
   /** Since the start, for the performance journal. */
   readonly installed = { chunks: 0, sites: 0 };
+  /** Changes with what is in place. */
+  revision = 0;
 
-  get loading(): number { return this.pending.size; }
-  has(key: string): boolean { return this.chunks.has(key); }
-  private readonly arrived: ChunkData[] = [];
+  get ordered(): number { return this.pending.reduce((sum, layer) => sum + layer.size, 0); }
+  private readonly arrived: Delivery[] = [];
   /** Computed, and waiting to be put in place. */
   get waiting(): number { return this.arrived.length; }
+  /** 1 when all the ground is as fine as its distance calls for. */
+  get sharpness(): number { return Math.min(...LEVELS.slice(0, COARSE).map(({ reach }, level) => FADE.uReach.value.getComponent(level) / reach)); }
   /** For the measured rides only. */
   log: TileLog | null = null;
-  /** Tiles computed beforehand, given as if a thread had just finished them. */
-  stock: Map<string, ChunkData> | null = null;
-  private readonly idle: Worker[] = [];
-  private readonly spare: GroundMesh[] = [];
-  private readonly indices = DETAIL.map(({ stride }) => gridIndex(stride));
+  /** The same: what has been computed beforehand, by name. */
+  stock: Map<string, Delivery> | null = null;
+  private readonly crew: { worker: Worker; orders: number }[] = [];
+  /** The same computation on this thread, for what cannot wait. */
+  private survey: Survey | null = null;
   private complete: (() => void) | null = null;
+  /** Nobody sees the ground yet. */
+  private loading = true;
   private wanted = START_DISTANCE;
+  private before = performance.now();
+  /** Where the truck is, and where it will be in a moment. */
+  private readonly here = new THREE.Vector2();
+  private readonly soon = new THREE.Vector2();
+  /** What is not there yet, the closest to being seen first. */
+  private missing: { layer: number; i: number; j: number; late: number }[] = [];
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -114,45 +163,51 @@ export class Terrain {
     gen: Generation = LATEST,
   ) {
     this.generator = new World(seed, gen);
-    const count = trial.workers || THREE.MathUtils.clamp((navigator.hardwareConcurrency || 4) - 2, 1, 6);
-    for (let i = 0; i < count; i++) {
-      const worker = new GeneratorWorker();
-      worker.onmessage = ({ data }: MessageEvent<{ seed: number; gen: Generation; chunk: ChunkData; ms: number }>) => {
-        if (this.generator.is(data.seed, data.gen)) this.arrived.push(data.chunk); // else asked for the desert left behind
-        this.log?.computed(`${data.chunk.cx},${data.chunk.cz}`, data.ms);
-        this.idle.push(worker);
+    LEVELS.forEach(({ reach }, level) => FADE.uReach.value.setComponent(level, Math.min(reach, 1e6)));
+    for (let i = 0; i < (trial.workers || THREADS); i++) {
+      const hand = { worker: new SurveyWorker(), orders: 0 };
+      hand.worker.onmessage = ({ data }: MessageEvent<Delivery>) => {
+        const { order } = data;
+        hand.orders--;
+        if (this.generator.is(order.seed, order.gen)) { // else asked for the desert left behind
+          this.arrived.push(data);
+          this.log?.computed(nameOf(order.layer, order.i, order.j), data.ms);
+        }
+        this.send(); // whatever the pace of the images
       };
-      worker.onerror = (e) => console.error('Terrain worker failed', e.message);
-      this.idle.push(worker);
+      hand.worker.onerror = (e) => {
+        console.error('Terrain worker failed', e.message);
+        hand.orders--; // this square stays missing, not all those after it
+      };
+      this.crew.push(hand);
     }
   }
 
   /** Resolves once the surroundings are there. Needs `follow` to be called meanwhile. */
   ready(distance = START_DISTANCE): Promise<void> {
     this.wanted = Math.min(distance, this.viewDistance); // never more than what can be loaded
+    this.loading = true;
     return new Promise((resolve) => { this.complete = resolve; });
   }
 
-  /** The ground at each level of detail, whatever the distances are now. Needs a loaded tile. */
+  /** The ground as each material draws it, whatever the distances are now. Needs a loaded sheet. */
   samples(): THREE.Object3D {
-    const root = new THREE.Group(), [chunk] = this.chunks.values();
-    if (!chunk) return root;
+    const root = new THREE.Group(), [ground] = this.grounds[0].values();
+    if (!ground) return root;
     for (const material of [this.materials.near, this.materials.middle, this.materials.far]) {
-      const mesh = new THREE.Mesh(chunk.mesh.geometry, material);
-      mesh.receiveShadow = chunk.mesh.receiveShadow;
+      const mesh = new THREE.Mesh(ground.mesh.geometry, material);
+      mesh.receiveShadow = ground.mesh.receiveShadow;
       root.add(mesh);
     }
     return root;
   }
 
-  /** Tiles of ground in place, out of those `ready` waits for around (x, z). */
-  progress(x: number, z: number): { done: number; total: number } {
-    const reach = Math.ceil(this.wanted / CHUNK), [cx0, cz0] = [Math.floor(x / CHUNK), Math.floor(z / CHUNK)];
+  /** Squares in place, out of those `ready` waits for. */
+  progress(): { done: number; total: number } {
     let done = 0, total = 0;
-    for (let cz = cz0 - reach; cz <= cz0 + reach; cz++) for (let cx = cx0 - reach; cx <= cx0 + reach; cx++) {
-      if (distanceTo(cx, cz, x, z) >= this.wanted) continue;
+    for (const { layer, i, j } of this.around((layer) => this.needed(layer))) {
       total++;
-      if (this.chunks.has(`${cx},${cz}`)) done++;
+      if (this.has(layer, i, j)) done++;
     }
     return { done, total };
   }
@@ -163,106 +218,241 @@ export class Terrain {
     if (!bench && !ride) localStorage.setItem(VIEW_DISTANCE_KEY, String(this.viewDistance));
   }
 
-  follow(x: number, z: number): void {
-    SETTLED.follow(this.generator, x, z);
-    if (trial.queue) this.tidy(x, z);
-    const most = this.complete ? 8 : trial.install ? Infinity : INSTALLS_PER_FRAME, start = performance.now();
-    for (let n = 0; n < most && this.arrived.length; n++) {
-      if (trial.install && !this.complete && performance.now() - start >= trial.install) break;
-      this.install(this.arrived.shift()!);
-    }
+  private reachOf(layer: number): number { return Math.min(LEVELS[layer]?.reach ?? Infinity, this.viewDistance); }
+  /** What `ready` waits for: the ground up to some distance, and as fine as it will be drawn. */
+  private needed(layer: number): number { return layer < COARSE ? this.reachOf(layer) : this.wanted; }
+  /** m from the truck to a square, now or in a moment. */
+  private gap(layer: number, i: number, j: number): number {
+    const { here, soon } = this, size = sizeOf(layer);
+    return Math.min(distanceTo(i, j, here.x, here.y, size), distanceTo(i, j, soon.x, soon.y, size));
+  }
+  private has(layer: number, i: number, j: number): boolean { return (layer === TILES ? this.standing : this.grounds[layer]).has(id(i, j)); }
 
-    const time = performance.now() / 1000;
-    for (const [key, chunk] of this.chunks) {
-      const d = distanceTo(chunk.data.cx, chunk.data.cz, x, z);
-      if (d > this.viewDistance + AHEAD + CHUNK) {
-        this.remove(key, chunk);
+  /** What a truck asks for along a way, in the order it comes. */
+  squares(way: { x: number; z: number }[]): Pick<Order, 'layer' | 'i' | 'j'>[] {
+    const found = new Map<string, Pick<Order, 'layer' | 'i' | 'j'>>();
+    for (const { x, z } of way) for (let layer = TILES; layer >= 0; layer--) {
+      const size = sizeOf(layer), reach = this.reachOf(layer) + AHEAD[layer];
+      for (let j = Math.floor((z - reach) / size); j * size < z + reach; j++) for (let i = Math.floor((x - reach) / size); i * size < x + reach; i++) {
+        if (distanceTo(i, j, x, z, size) < reach && !this.has(layer, i, j)) found.set(nameOf(layer, i, j), { layer, i, j });
+      }
+    }
+    return [...found.values()];
+  }
+
+  /** Every square closer than a distance, which depends on the layer. */
+  private *around(far: (layer: number) => number): Iterable<{ layer: number; i: number; j: number; d: number }> {
+    const { here, soon } = this;
+    for (let layer = TILES; layer >= 0; layer--) {
+      const size = sizeOf(layer), reach = far(layer), [x1, z1] = [Math.max(here.x, soon.x) + reach, Math.max(here.y, soon.y) + reach];
+      for (let j = Math.floor((Math.min(here.y, soon.y) - reach) / size); j * size < z1; j++) for (let i = Math.floor((Math.min(here.x, soon.x) - reach) / size); i * size < x1; i++) {
+        const d = this.gap(layer, i, j);
+        if (d < reach) yield { layer, i, j, d };
+      }
+    }
+  }
+
+  /** Once per image. The velocity is in m/s. */
+  follow(x: number, z: number, velocity = { x: 0, z: 0 }): void {
+    const now = performance.now(), elapsed = Math.min(100, now - this.before), { loading } = this;
+    this.before = now;
+    this.here.set(x, z);
+    this.soon.set(x + velocity.x * LEAD, z + velocity.z * LEAD);
+    SETTLED.follow(this.generator, x, z);
+    FADE.uFocus.value.set(x, z);
+    // At least one, then a share of the time: whatever the pace of the images, the ground keeps up.
+    do {
+      const next = this.arrived.shift();
+      if (!next) break;
+      this.install(next);
+    } while (loading || performance.now() - now < elapsed * INSTALLING);
+    this.clear();
+    this.request();
+    this.arrange(loading ? Infinity : (elapsed / 1000) * SHARPENING);
+    this.touch(x, z);
+  }
+
+  /** Throws away what is behind. */
+  private clear(): void {
+    const { x, y: z } = this.here;
+    for (let layer = 0; layer <= TILES; layer++) {
+      const far = this.kept(layer), size = sizeOf(layer);
+      if (layer === TILES) for (const [key, one] of this.standing) {
+        one.closest = Math.min(one.closest, distanceTo(one.tile.cx, one.tile.cz, x, z));
+        if (this.gap(layer, one.tile.cx, one.tile.cz) > far) this.dismantle(key, one);
+      } else for (const [key, one] of this.grounds[layer]) {
+        one.closest = Math.min(one.closest, distanceTo(one.sheet.i, one.sheet.j, x, z, size));
+        if (this.gap(layer, one.sheet.i, one.sheet.j) > far) this.remove(key, one);
+      }
+    }
+  }
+  private kept(layer: number): number { return this.reachOf(layer) + AHEAD[layer] + KEPT; }
+
+  private request(): void {
+    const { x, y: z } = this.here;
+    let nearest = Infinity, wanting = false;
+    this.missing = [];
+    for (const { layer, i, j, d } of this.around((layer) => this.reachOf(layer) + AHEAD[layer])) {
+      if (this.has(layer, i, j)) continue;
+      const away = distanceTo(i, j, x, z, sizeOf(layer)), needed = away < this.needed(layer);
+      if (away < URGENT_DISTANCE && (!layer || layer === TILES)) {
+        this.hurry(layer, i, j);
         continue;
       }
-      if (d < chunk.closest) chunk.closest = d;
-      this.refine(chunk, d);
-      for (const site of chunk.sites) site.update(d, time);
-      if (d > chunk.reach + 30) this.soften(chunk);
-      else if (d < chunk.reach) this.solidify(chunk);
+      // While loading, first what the start waits for.
+      this.missing.push({ layer, i, j, late: d - this.reachOf(layer) + (this.loading && !needed ? 1e5 : 0) });
+      if (layer >= COARSE) nearest = Math.min(nearest, away);
+      wanting ||= needed;
     }
-
-    const missing: { cx: number; cz: number; d: number }[] = [];
-    const reach = Math.ceil((this.viewDistance + AHEAD) / CHUNK);
-    const [cx0, cz0] = [Math.floor(x / CHUNK), Math.floor(z / CHUNK)];
-    for (let cz = cz0 - reach; cz <= cz0 + reach; cz++) {
-      for (let cx = cx0 - reach; cx <= cx0 + reach; cx++) {
-        const key = `${cx},${cz}`;
-        if (this.chunks.has(key)) continue;
-        const d = distanceTo(cx, cz, x, z);
-        if (d < URGENT_DISTANCE) this.solidify(this.hurry(cx, cz));
-        else if (d < this.viewDistance + AHEAD) missing.push({ cx, cz, d });
-      }
-    }
-    // Closest first.
-    missing.sort((a, b) => a.d - b.d);
-    this.loadedDistance = Math.min(missing[0]?.d ?? Infinity, this.viewDistance);
-    // Include the prefetch ring in the benchmark so its installation cannot skew the first samples.
-    if (this.complete && this.loadedDistance >= this.wanted && (!(bench || ride) || !missing.length)) {
+    this.missing.sort((a, b) => a.late - b.late);
+    this.loadedDistance = Math.min(nearest, this.viewDistance);
+    // Include what lies beyond the view in the benchmark so its installation cannot skew the first samples.
+    if (this.complete && !wanting && (!(bench || ride) || !this.missing.length)) {
       this.complete();
       this.complete = null;
+      this.loading = false;
     }
-    for (const { cx, cz } of missing) {
-      const key = `${cx},${cz}`, known = this.stock?.get(key);
-      if (!known && (!this.idle.length || (trial.queue && this.arrived.length >= trial.queue))) break;
-      if (this.pending.has(key)) continue;
-      this.pending.add(key);
-      this.log?.asked(key);
+    this.send();
+  }
+
+  /** Keeps the workers busy. */
+  private send(): void {
+    const { seed, gen } = this.generator, { x, y: z } = this.here, root = sizeOf(COARSE);
+    for (const { layer, i, j } of this.missing) {
+      if (this.pending[layer].has(id(i, j)) || this.has(layer, i, j)) continue;
+      const known = this.stock?.get(nameOf(layer, i, j));
       if (known) {
-        this.stock!.delete(key);
+        this.pending[layer].add(id(i, j));
         this.arrived.push(known);
-        this.log?.computed(key, 0);
-      } else this.idle.pop()!.postMessage({ seed: this.generator.seed, gen: this.generator.gen, cx, cz, pad: trial.pad });
+        this.stock!.delete(nameOf(layer, i, j));
+        continue;
+      }
+      // The same thread for a whole coarse square: it knows its points already.
+      const size = sizeOf(layer), hand = this.crew[Math.abs(Math.floor((i * size) / root) + Math.floor((j * size) / root)) % this.crew.length];
+      if (hand.orders >= ORDERS) {
+        if (this.crew.every(({ orders }) => orders >= ORDERS)) break;
+        continue;
+      }
+      hand.orders++;
+      this.pending[layer].add(id(i, j));
+      this.log?.asked(nameOf(layer, i, j), this.reachOf(layer));
+      hand.worker.postMessage({ seed, gen, layer, i, j, x, z, view: this.viewDistance, slow: trial.slow } satisfies Order);
     }
   }
 
   /** The truck is about to drive there: computed on the spot. */
-  private hurry(cx: number, cz: number): Chunk {
-    const start = performance.now(), data = this.generator.generate(cx, cz, trial.pad || undefined);
-    this.log?.computed(`${cx},${cz}`, performance.now() - start);
-    return this.install(data, true);
+  private hurry(layer: number, i: number, j: number): void {
+    const { seed, gen } = this.generator;
+    this.survey ??= new Survey(this.generator);
+    const place = (layer: number, i: number, j: number) => {
+      const start = performance.now(), sheet = layer === TILES ? null : this.survey!.sheet(layer, i, j), tile = layer === TILES ? this.survey!.tile(i, j) : null, ms = performance.now() - start;
+      this.log?.computed(nameOf(layer, i, j), ms);
+      this.install({ order: { seed, gen, layer, i, j, x: 0, z: 0, view: 0, slow: 0 }, sheet, tile, ms }, true);
+    };
+    place(layer, i, j);
+    // It only shows on top of the levels above.
+    if (!layer && !this.loading) for (let level = 1; level <= COARSE; level++) if (!this.has(level, i >> level, j >> level)) place(level, i >> level, j >> level);
+    this.survey.forget((i + 0.5) * CHUNK, (j + 0.5) * CHUNK, 0);
   }
 
-  /** Among the computed tiles, forgets those the truck has left behind and puts the nearest first. */
-  private tidy(x: number, z: number): void {
-    const far = this.viewDistance + AHEAD, away = (data: ChunkData) => distanceTo(data.cx, data.cz, x, z);
-    for (let i = this.arrived.length - 1; i >= 0; i--) {
-      const data = this.arrived[i];
-      if (away(data) <= far) continue;
-      this.arrived.splice(i, 1);
-      this.pending.delete(`${data.cx},${data.cz}`);
-      this.log?.gone(`${data.cx},${data.cz}`);
+  /** Which squares are drawn: the finest that are there, each within the reach of its level. `growth`: m that a level can take back. */
+  private arrange(growth: number): void {
+    const { value: reach } = FADE.uReach, { x, y: z } = this.here;
+    let above = [...this.grounds[COARSE].values()];
+    const drawn = new Set(above);
+    for (let level = COARSE - 1; level >= 0; level--) {
+      const size = sizeOf(level), finer: Ground[] = [];
+      const quarter = ({ sheet: { i, j } }: Ground, q: number) => {
+        const [a, b] = [i * 2 + (q & 1), j * 2 + (q >> 1)];
+        return { d: distanceTo(a, b, x, z, size), ground: this.grounds[level].get(id(a, b)) };
+      };
+      // Its edges have the shape of the level above, which must not have started to fade there.
+      let most = Math.min(LEVELS[level].reach, Math.max(SURE_DISTANCE, reach.getComponent(level + 1) * (1 - FADING) - size * Math.SQRT2));
+      for (const one of above) for (let q = 0; q < 4; q++) {
+        const { d, ground } = quarter(one, q);
+        if (!ground) most = Math.min(most, d); // late: the level ends before it
+      }
+      const far = Math.max(1, Math.min(most, reach.getComponent(level) + growth));
+      reach.setComponent(level, far);
+      for (const one of above) {
+        let mask = 15;
+        for (let q = 0; q < 4; q++) {
+          const { d, ground } = quarter(one, q);
+          if (!ground || d >= far) continue;
+          mask &= ~(1 << q);
+          finer.push(ground);
+        }
+        this.uncover(one, mask);
+      }
+      for (const one of finer) drawn.add(one);
+      above = finer;
     }
-    if (this.arrived.length > 1) this.arrived.sort((a, b) => away(a) - away(b));
+    for (const grounds of this.grounds) for (const ground of grounds.values()) ground.mesh.visible = ground.mask > 0 && drawn.has(ground);
+  }
+
+  private uncover(ground: Ground, mask: number): void {
+    if (mask === ground.mask) return;
+    ground.mask = mask;
+    ground.mesh.geometry.setIndex(QUARTERS[mask]);
+    if (mask) ground.mesh.bounds.copy(boundsOf(ground.sheet, mask));
+  }
+
+  /** What can be touched, and what moves. */
+  private touch(x: number, z: number): void {
+    const time = performance.now() / 1000;
+    for (const ground of this.grounds[0].values()) {
+      const d = distanceTo(ground.sheet.i, ground.sheet.j, x, z);
+      if (d < SOLID_DISTANCE) ground.collider ??= this.solid(ground.sheet);
+      else if (ground.collider && d > SOLID_DISTANCE + 30) {
+        this.world.removeCollider(ground.collider, false);
+        ground.collider = null;
+      }
+    }
+    for (const one of this.standing.values()) {
+      if (!one.sites.length && !one.landmark) continue;
+      const d = distanceTo(one.tile.cx, one.tile.cz, x, z);
+      for (const site of one.sites) site.update(d, time);
+      if (d > one.reach + 30) this.soften(one);
+      else if (d < one.reach) this.solidify(one);
+    }
   }
 
   /** Called after updating the camera matrices, once per rendered view. */
   aim(camera: THREE.Camera): void {
-    for (const { mesh, landmark } of this.chunks.values()) {
-      this.materials.select(mesh, camera.matrixWorldInverse);
-      if (landmark) this.materials.select(landmark, camera.matrixWorldInverse);
-    }
+    for (const grounds of this.grounds) for (const { mesh } of grounds.values()) if (mesh.visible) this.materials.select(mesh, camera.matrixWorldInverse);
+    for (const { landmark } of this.standing.values()) if (landmark) this.materials.select(landmark, camera.matrixWorldInverse);
   }
 
   /** Another desert: forgets everything about this one. */
   change(seed: number, gen: Generation = LATEST): void {
-    for (const [key, chunk] of this.chunks) this.remove(key, chunk);
-    this.pending.clear();
-    this.arrived.length = 0;
+    for (const grounds of this.grounds) for (const [key, ground] of grounds) this.remove(key, ground);
+    for (const [key, one] of this.standing) this.dismantle(key, one);
+    for (const layer of this.pending) layer.clear();
+    this.arrived.length = this.missing.length = 0;
     this.loadedDistance = 0;
+    this.loading = true;
+    this.survey = null;
     this.generator = new World(seed, gen);
   }
 
-  *loadedChunks(): Iterable<ChunkData> {
-    for (const { data } of this.chunks.values()) yield data;
+  /** What stands around, tile by tile. */
+  *tiles(): Iterable<Tile> {
+    for (const { tile } of this.standing.values()) yield tile;
   }
 
-  *loadedSites(): Iterable<ReturnType<typeof buildSite>> {
-    for (const { sites } of this.chunks.values()) yield* sites;
+  /** The ground around, the coarse squares first. */
+  *sheets(): Iterable<Sheet> {
+    for (let level = COARSE; level >= 0; level--) for (const { sheet } of this.grounds[level].values()) yield sheet;
+  }
+
+  /** The finest level known in the middle of a tile. */
+  finest(cx: number, cz: number): number {
+    for (let level = 0; level <= COARSE; level++) if (this.grounds[level].has(id(cx >> level, cz >> level))) return level;
+    return TILES;
+  }
+
+  *loadedSites(): Iterable<BuiltSite> {
+    for (const { sites } of this.standing.values()) yield* sites;
   }
 
   /** Knocks something down for good. */
@@ -271,30 +461,34 @@ export class Terrain {
     const { collider } = one;
     one.collider = undefined;
     if (!collider) return;
-    for (const chunk of this.chunks.values()) {
-      const k = chunk.colliders.indexOf(collider);
+    for (const { colliders } of this.standing.values()) {
+      const k = colliders.indexOf(collider);
       if (k < 0) continue;
-      chunk.colliders.splice(k, 1);
+      colliders.splice(k, 1);
       this.buildings.delete(collider.handle);
       this.world.removeCollider(collider, true);
     }
   }
 
-  /** Ground height, on the same triangles as the mesh and the collider. */
+  /** The finest ground known at a place. */
+  private under(x: number, z: number): Sheet | undefined {
+    const cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK);
+    for (let level = 0; level <= COARSE; level++) {
+      const ground = this.grounds[level].get(id(cx >> level, cz >> level));
+      if (ground) return ground.sheet;
+    }
+  }
+
+  /** Ground height, on the triangles one drives on. Beyond the two finest levels, what the world says before the sand slides. */
   height(x: number, z: number): number {
-    const [cx, cz] = [Math.floor(x / CHUNK), Math.floor(z / CHUNK)];
-    const chunk = this.chunks.get(`${cx},${cz}`);
-    if (!chunk) return this.generator.place(x, z).height;
-    const h = chunk.data.heights;
-    const gx = (x - cx * CHUNK) / CELL;
-    const gz = (z - cz * CHUNK) / CELL;
-    const ix = Math.min(Math.floor(gx), CELLS - 1);
-    const iz = Math.min(Math.floor(gz), CELLS - 1);
-    const [u, v] = [gx - ix, gz - iz];
-    const k = iz * SIDE + ix;
-    if (u + v <= 1) return h[k] + (h[k + 1] - h[k]) * u + (h[k + SIDE] - h[k]) * v;
-    const h11 = h[k + SIDE + 1];
-    return h11 + (h[k + SIDE] - h11) * (1 - u) + (h[k + 1] - h11) * (1 - v);
+    const sheet = this.under(x, z);
+    return sheet && sheet.level < COARSE ? heightOn(sheet, x, z) : this.generator.place(x, z).height;
+  }
+
+  /** Ground height as it is drawn, coarser from afar. */
+  drawn(x: number, z: number): number {
+    const sheet = this.under(x, z);
+    return sheet ? heightOn(sheet, x, z) : this.generator.place(x, z).height;
   }
 
   /** Ground normal, smoothed over about a truck's length. */
@@ -322,163 +516,150 @@ export class Terrain {
   }
 
   surface(x: number, z: number, y?: number): Surface {
-    const { chunk, k } = this.nearestVertex(x, z);
-    const [rock, salt, gravel, heat] = chunk ? chunk.data.surface.subarray(k * 4, k * 4 + 4) : [0, 0, 0, 0];
-    const route = chunk?.data.routes;
+    const { sheet, k } = this.nearestPoint(x, z);
+    const [rock, salt, gravel, heat] = sheet ? Array.from(sheet.surface.subarray(k * 4, k * 4 + 4), (n) => n / 255) : [0, 0, 0, 0];
+    const route = sheet?.routes;
     const width = route?.[k * 4 + 2] ?? 0;
     const onDeck = y !== undefined && this.deck(x, z, y) !== undefined;
     const asphalt = onDeck ? 1 : width > 0 ? route![k * 4] : 0;
     const dirt = width < 0 ? route![k * 4] : 0;
     const mud = Math.max(0, route?.[k * 4 + 3] ?? 0);
     const firm = Math.max(rock, salt, gravel * 0.7, asphalt) * (1 - mud);
-    return { rock, salt, gravel, heat, asphalt, dirt, mud, firm, biomes: chunk ? sharesOf(chunk.data, k) : pure(0) };
+    return { rock, salt, gravel, heat, asphalt, dirt, mud, firm, biomes: sheet ? sharesOf(sheet, k) : pure(0) };
+  }
+
+  /** Hours when the sun comes over the relief, then goes behind it. */
+  daytime(x: number, z: number): [number, number] {
+    const { sheet, k } = this.nearestPoint(x, z);
+    return sheet ? [sheet.light[k * 4] / DAY, sheet.light[k * 4 + 1] / DAY] : [0, 24];
   }
 
   /** 1 in the sun, 0 in the shadow of a dune or a cliff. */
-  sunlight(x: number, z: number): number {
-    const { chunk, k } = this.nearestVertex(x, z);
-    return chunk ? sunlit(chunk.data.light[k * 2], chunk.data.light[k * 2 + 1], SUN_HOUR.value) : 1;
+  sunlight(x: number, z: number): number { return sunlit(...this.daytime(x, z), SUN_HOUR.value); }
+
+  private nearestPoint(x: number, z: number): { sheet: Sheet | undefined; k: number } {
+    const sheet = this.under(x, z);
+    if (!sheet) return { sheet, k: 0 };
+    const { cell } = LEVELS[sheet.level];
+    return { sheet, k: Math.round(z / cell - sheet.j * CELLS) * SIDE + Math.round(x / cell - sheet.i * CELLS) };
   }
 
-  private nearestVertex(x: number, z: number): { chunk: Chunk | undefined; k: number } {
-    const [cx, cz] = [Math.floor(x / CHUNK), Math.floor(z / CHUNK)];
-    const k = Math.round((z - cz * CHUNK) / CELL) * SIDE + Math.round((x - cx * CHUNK) / CELL);
-    return { chunk: this.chunks.get(`${cx},${cz}`), k };
-  }
-
-  private install(data: ChunkData, urgent = false): Chunk {
-    const key = `${data.cx},${data.cz}`;
-    this.pending.delete(key);
-    const existing = this.chunks.get(key);
-    if (existing) return existing;
-    this.log?.placed(key, urgent);
-
-    const mesh = this.spare.pop() ?? this.newMesh();
-    const { position, normal, light, surface, route } = mesh.geometry.attributes as Record<string, THREE.BufferAttribute>;
-    for (let k = 0; k < SIDE * SIDE; k++) position.setY(k, data.heights[k]);
-    (normal.array as Float32Array).set(data.normals);
-    (light.array as Float32Array).set(data.light);
-    (surface.array as Float32Array).set(data.surface);
-    route.array = data.routes.length ? data.routes : EMPTY_ROUTE;
-    route.needsUpdate = position.needsUpdate = normal.needsUpdate = light.needsUpdate = surface.needsUpdate = true;
-    if (data.biomes.length) {
-      mesh.border ??= biomeAttributes(new Uint8Array(SIDE * SIDE * 8));
-      const { data: buffer } = mesh.border[0];
-      buffer.set(data.biomes);
-      buffer.needsUpdate = true;
+  private install({ order: { layer, i, j }, sheet, tile }: Delivery, urgent = false): void {
+    this.pending[layer].delete(id(i, j));
+    if (this.has(layer, i, j)) return;
+    if (!urgent && this.gap(layer, i, j) > this.kept(layer)) { // the truck went elsewhere
+      this.log?.gone(nameOf(layer, i, j));
+      return;
     }
-    setBiomes(mesh.geometry, data.biomes.length ? mesh.border! : WHOLE[data.climate]);
-    mesh.place(data.cx * CHUNK, 0, data.cz * CHUNK);
-    this.scene.add(mesh);
-
-    mesh.geometry.setIndex(this.indices[0]);
-    const sites = data.sites.map((site) => buildSite(site, this.generator.biomesAt(site.x, site.z)));
+    this.log?.placed(nameOf(layer, i, j), urgent);
+    this.revision++;
     this.installed.chunks++;
-    this.installed.sites += sites.length;
-    for (const site of sites) this.scene.add(site.root);
-    if (!render.sites) for (const site of sites) hide(site.root);
-    if (!render.ground) hide(mesh);
-    const reach = SOLID_DISTANCE + data.sites.reduce((r, s) => Math.max(r, s.radius), 0);
-    const chunk: Chunk = { data, mesh, detail: 0, landmark: null, colliders: [], sites, reach, closest: Infinity };
-    if (data.landmark) {
-      const { position: p, normal: n, index, x, y, z } = data.landmark;
-      const geometry = new THREE.BufferGeometry();
-      geometry.setIndex(new THREE.BufferAttribute(index, 1));
-      geometry.setAttribute('position', new THREE.BufferAttribute(p, 3));
-      geometry.setAttribute('normal', new THREE.BufferAttribute(n, 3));
-      const count = p.length / 3;
-      const { heat } = this.generator.place(x, z);
-      const rock = new Float32Array(count * 4);
-      for (let i = 0; i < count; i++) rock.set([1, 0, 0, heat], i * 4);
-      geometry.setAttribute('route', new THREE.BufferAttribute(new Float32Array(count * 4), 4));
-      geometry.setAttribute('surface', new THREE.BufferAttribute(rock, 4));
-      const shares = this.generator.biomesAt(x, z), biomes = new Uint8Array(count * 8);
-      for (let i = 0; i < biomes.length; i++) biomes[i] = 255 * (shares[i % 8] ?? 0);
-      setBiomes(geometry, biomeAttributes(biomes));
-      const always = new Float32Array(count * 2);
-      for (let i = 0; i < count; i++) always[i * 2 + 1] = 24;
-      geometry.setAttribute('light', new THREE.BufferAttribute(always, 2));
-      chunk.landmark = new GroundMesh(geometry, this.materials.near);
-      chunk.landmark.place(x, y, z);
-      chunk.landmark.castShadow = chunk.landmark.receiveShadow = true;
-      this.scene.add(chunk.landmark);
-      if (!render.ground) hide(chunk.landmark);
-    }
-    this.chunks.set(key, chunk);
-    return chunk;
+    if (sheet) this.grounds[layer].set(id(i, j), { sheet, mesh: this.lay(sheet), mask: 15, collider: null, closest: Infinity });
+    if (tile) this.standing.set(id(i, j), this.build(tile));
   }
 
-  private newMesh(): GroundMesh {
+  private lay(sheet: Sheet): GroundMesh {
+    const { level, i, j, heights, slopes, light, surface, routes, biomes, climate } = sheet, size = sizeOf(level);
     const geometry = new THREE.BufferGeometry();
-    const position = new Float32Array(SIDE * SIDE * 3);
-    for (let k = 0; k < SIDE * SIDE; k++) {
-      position[k * 3] = (k % SIDE) * CELL;
-      position[k * 3 + 2] = Math.floor(k / SIDE) * CELL;
-    }
-    geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
-    geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(SIDE * SIDE * 3), 3));
-    geometry.setAttribute('light', new THREE.BufferAttribute(new Float32Array(SIDE * SIDE * 2), 2));
-    geometry.setAttribute('surface', new THREE.BufferAttribute(new Float32Array(SIDE * SIDE * 4), 4));
-    geometry.setAttribute('route', new THREE.BufferAttribute(EMPTY_ROUTE, 4));
-    setBiomes(geometry, WHOLE[0]);
+    geometry.setIndex(QUARTERS[15]);
+    geometry.setAttribute('position', GRIDS[level].position).setAttribute('piece', GRIDS[level].piece).setAttribute('normal', NORMALS);
+    geometry.setAttribute('heights', new THREE.BufferAttribute(heights, 2));
+    geometry.setAttribute('slopes', new THREE.BufferAttribute(slopes, 4, true));
+    geometry.setAttribute('light', new THREE.BufferAttribute(light, 4, true));
+    geometry.setAttribute('surface', new THREE.BufferAttribute(surface, 4, true));
+    geometry.setAttribute('route', routes.length ? new THREE.BufferAttribute(routes, 4) : NO_ROUTE);
+    setBiomes(geometry, biomes.length ? biomeAttributes(biomes) : WHOLE[climate]);
     const mesh = new GroundMesh(geometry, this.materials.near);
     mesh.receiveShadow = true;
+    mesh.matrixAutoUpdate = false;
+    mesh.position.set((i + 0.5) * size, 0, (j + 0.5) * size);
+    mesh.updateMatrix();
+    mesh.updateMatrixWorld();
+    mesh.bounds.copy(boundsOf(sheet, 15));
+    geometry.boundingBox = mesh.bounds.clone().translate(mesh.position.clone().negate());
+    geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new THREE.Sphere());
+    this.scene.add(mesh);
+    if (!render.ground) hide(mesh);
     return mesh;
   }
 
-  private remove(key: string, chunk: Chunk): void {
-    this.soften(chunk);
-    this.log?.gone(key, chunk.closest);
-    this.scene.remove(chunk.mesh);
-    if (this.spare.length < MAX_SPARE) this.spare.push(chunk.mesh);
-    else {
-      // Shared by all chunks, must survive.
-      chunk.mesh.geometry.setIndex(null);
-      if (chunk.mesh.border) setBiomes(chunk.mesh.geometry, chunk.mesh.border);
-      else chunk.mesh.geometry.deleteAttribute('biomeA').deleteAttribute('biomeB');
-      chunk.mesh.geometry.dispose();
+  private build(tile: Tile): Standing {
+    const sites = tile.sites.map((site) => buildSite(site, this.generator.biomesAt(site.x, site.z)));
+    this.installed.sites += sites.length;
+    for (const site of sites) this.scene.add(site.root);
+    if (!render.sites) for (const site of sites) hide(site.root);
+    const reach = SOLID_DISTANCE + tile.sites.reduce((r, s) => Math.max(r, s.radius), 0);
+    const one: Standing = { tile, landmark: null, colliders: [], sites, reach, closest: Infinity };
+    if (!tile.landmark) return one;
+    const { position, normal, index, x, y, z } = tile.landmark, count = position.length / 3, geometry = new THREE.BufferGeometry();
+    geometry.setIndex(new THREE.BufferAttribute(index, 1));
+    geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+    geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+    const heat = 255 * this.generator.place(x, z).heat, shares = Array.from(this.generator.biomesAt(x, z));
+    const surface = new Uint8ClampedArray(count * 4), piece = new Uint8Array(count * 3), biomes = new Uint8Array(count * 8);
+    for (let k = 0; k < count; k++) {
+      surface.set([255, 0, 0, heat], k * 4);
+      piece[k * 3 + 2] = 1;
+      for (let n = 0; n < 8; n++) biomes[k * 8 + n] = 255 * (shares[n] ?? 0);
     }
-    if (chunk.landmark) {
-      this.scene.remove(chunk.landmark);
-      chunk.landmark.geometry.dispose();
-    }
-    for (const site of chunk.sites) site.dispose();
-    this.chunks.delete(key);
+    geometry.setAttribute('piece', new THREE.BufferAttribute(piece, 3));
+    geometry.setAttribute('surface', new THREE.BufferAttribute(surface, 4, true));
+    setBiomes(geometry, biomeAttributes(biomes));
+    one.landmark = new GroundMesh(geometry, this.materials.near);
+    one.landmark.place(x, y, z);
+    one.landmark.castShadow = one.landmark.receiveShadow = true;
+    this.scene.add(one.landmark);
+    if (!render.ground) hide(one.landmark);
+    return one;
   }
 
-  private refine(chunk: Chunk, distance: number): void {
-    let detail = chunk.detail;
-    while (detail + 1 < DETAIL.length && distance > DETAIL[detail + 1].from + DETAIL_MARGIN) detail++;
-    while (detail > 0 && distance < DETAIL[detail].from) detail--;
-    if (detail === chunk.detail) return;
-    chunk.detail = detail;
-    chunk.mesh.geometry.setIndex(this.indices[detail]);
+  private remove(key: number, { sheet, mesh, collider, closest }: Ground): void {
+    if (collider) this.world.removeCollider(collider, false);
+    this.log?.gone(nameOf(sheet.level, sheet.i, sheet.j), closest);
+    this.scene.remove(mesh);
+    release(mesh.geometry);
+    this.grounds[sheet.level].delete(key);
+    this.revision++;
   }
 
-  private solidify(chunk: Chunk): void {
-    if (chunk.colliders.length) return;
-    const { cx, cz, heights, landmark } = chunk.data;
+  private dismantle(key: number, one: Standing): void {
+    this.soften(one);
+    this.log?.gone(nameOf(TILES, one.tile.cx, one.tile.cz), one.closest);
+    if (one.landmark) {
+      this.scene.remove(one.landmark);
+      release(one.landmark.geometry);
+    }
+    for (const site of one.sites) site.dispose();
+    this.standing.delete(key);
+    this.revision++;
+  }
+
+  private solid({ i, j, heights }: Sheet): RAPIER.Collider {
     // Rapier stores heightfields column by column: rows run along Z, columns along X.
     const matrix = new Float32Array(SIDE * SIDE);
     for (let ix = 0; ix < SIDE; ix++) {
-      for (let iz = 0; iz < SIDE; iz++) matrix[ix * SIDE + iz] = heights[iz * SIDE + ix];
+      for (let iz = 0; iz < SIDE; iz++) matrix[ix * SIDE + iz] = heights[(iz * SIDE + ix) * 2];
     }
-    const ground = RAPIER.ColliderDesc
+    return this.world.createCollider(RAPIER.ColliderDesc
       .heightfield(CELLS, CELLS, matrix, { x: CHUNK, y: 1, z: CHUNK }, RAPIER.HeightFieldFlags.FIX_INTERNAL_EDGES)
-      .setTranslation((cx + 0.5) * CHUNK, 0, (cz + 0.5) * CHUNK)
-      .setFriction(0.9);
-    chunk.colliders.push(this.world.createCollider(ground));
-    for (const { root, vertices, indices, frail } of chunk.sites) {
+      .setTranslation((i + 0.5) * CHUNK, 0, (j + 0.5) * CHUNK)
+      .setFriction(0.9));
+  }
+
+  private solidify(one: Standing): void {
+    if (one.colliders.length) return;
+    const { landmark } = one.tile;
+    for (const { root, vertices, indices, frail } of one.sites) {
       root.updateMatrixWorld();
-      for (const one of frail) {
-        if (one.down) continue;
-        const { box: [x0, y0, z0, x1, y1, z1] } = kitExtras(one.thing.name), at = new THREE.Vector3(), turn = new THREE.Quaternion(), scale = new THREE.Vector3();
-        const slim = y1 > 6 ? 0.8 : 1, middle = new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), place = one.thing.matrix.clone().premultiply(root.matrixWorld);
+      for (const thing of frail) {
+        if (thing.down) continue;
+        const { box: [x0, y0, z0, x1, y1, z1] } = kitExtras(thing.thing.name), at = new THREE.Vector3(), turn = new THREE.Quaternion(), scale = new THREE.Vector3();
+        const slim = y1 > 6 ? 0.8 : 1, middle = new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), place = thing.thing.matrix.clone().premultiply(root.matrixWorld);
         place.decompose(at, turn, scale);
         middle.applyMatrix4(place);
-        one.collider = this.world.createCollider(RAPIER.ColliderDesc.cuboid(((x1 - x0) / 2) * scale.x * slim, ((y1 - y0) / 2) * scale.y, ((z1 - z0) / 2) * scale.z * slim).setTranslation(middle.x, middle.y, middle.z).setRotation(turn).setFriction(0.6));
-        this.buildings.add(one.collider.handle);
-        chunk.colliders.push(one.collider);
+        thing.collider = this.world.createCollider(RAPIER.ColliderDesc.cuboid(((x1 - x0) / 2) * scale.x * slim, ((y1 - y0) / 2) * scale.y, ((z1 - z0) / 2) * scale.z * slim).setTranslation(middle.x, middle.y, middle.z).setRotation(turn).setFriction(0.6));
+        this.buildings.add(thing.collider.handle);
+        one.colliders.push(thing.collider);
       }
       if (!indices.length) continue;
       const { x, y, z } = root.position;
@@ -486,24 +667,52 @@ export class Terrain {
         .setTranslation(x, y, z).setRotation(root.quaternion).setFriction(0.85);
       const building = this.world.createCollider(structure);
       this.buildings.add(building.handle);
-      chunk.colliders.push(building);
+      one.colliders.push(building);
     }
     if (landmark) {
       const rock = RAPIER.ColliderDesc
         .trimesh(landmark.position, landmark.index, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES)
         .setTranslation(landmark.x, landmark.y, landmark.z)
         .setFriction(0.6);
-      chunk.colliders.push(this.world.createCollider(rock));
+      one.colliders.push(this.world.createCollider(rock));
     }
   }
 
-  private soften(chunk: Chunk): void {
-    for (const collider of chunk.colliders) {
+  private soften({ colliders }: Standing): void {
+    for (const collider of colliders) {
       this.buildings.delete(collider.handle); // the number is used again
       this.world.removeCollider(collider, false);
     }
-    chunk.colliders.length = 0;
+    colliders.length = 0;
   }
+}
+
+/** On the triangles of a sheet. */
+function heightOn({ level, i, j, heights: h }: Sheet, x: number, z: number): number {
+  const { cell } = LEVELS[level], gx = x / cell - i * CELLS, gz = z / cell - j * CELLS;
+  const ix = Math.min(Math.floor(gx), CELLS - 1), iz = Math.min(Math.floor(gz), CELLS - 1), u = gx - ix, v = gz - iz;
+  const k = (iz * SIDE + ix) * 2, right = k + 2, below = k + SIDE * 2;
+  if (u + v <= 1) return h[k] + (h[right] - h[k]) * u + (h[below] - h[k]) * v;
+  const h11 = h[below + 2];
+  return h11 + (h[below] - h11) * (1 - u) + (h[right] - h11) * (1 - v);
+}
+
+/** The box around the quarters of a sheet that are drawn. */
+function boundsOf({ level, i, j, least, most }: Sheet, mask: number): THREE.Box3 {
+  const size = sizeOf(level), half = size / 2, [x, z] = [i * size, j * size];
+  return new THREE.Box3(
+    new THREE.Vector3(mask & 0b0101 ? x : x + half, least - HANG - LEVELS[level].cell / 2, mask & 0b0011 ? z : z + half),
+    new THREE.Vector3(mask & 0b1010 ? x + size : x + half, most, mask & 0b1100 ? z + size : z + half),
+  );
+}
+
+export const nameOf = (layer: number, i: number, j: number): string => `${layer === TILES ? 'tile' : `${LEVELS[layer].cell} m`} ${i},${j}`;
+
+/** Frees the memory of a geometry, except what the others use too. */
+function release(geometry: THREE.BufferGeometry): void {
+  if (geometry.index && SHARED.has(geometry.index)) geometry.setIndex(null);
+  for (const [name, attribute] of Object.entries(geometry.attributes)) if (SHARED.has(attribute as THREE.BufferAttribute)) geometry.deleteAttribute(name);
+  geometry.dispose();
 }
 
 /** Out of every picture, for a measure. The rest of the game does not notice. */
@@ -511,38 +720,30 @@ export function hide(root: THREE.Object3D): void {
   root.traverse((o) => o.layers.disableAll());
 }
 
-/** Distance from a point to the square covered by a chunk. */
-export function distanceTo(cx: number, cz: number, x: number, z: number): number {
-  const dx = Math.max(cx * CHUNK - x, 0, x - (cx + 1) * CHUNK);
-  const dz = Math.max(cz * CHUNK - z, 0, z - (cz + 1) * CHUNK);
+/** Distance from a point to a square of the ground. */
+export function distanceTo(i: number, j: number, x: number, z: number, size = CHUNK): number {
+  const dx = Math.max(i * size - x, 0, x - (i + 1) * size);
+  const dz = Math.max(j * size - z, 0, z - (j + 1) * size);
   return Math.hypot(dx, dz);
 }
 
-/**
- * Triangles of a chunk using one vertex out of `stride`. The edges keep every vertex: two neighbors
- * with different strides still share the same border, without any gap between them.
- */
-function gridIndex(stride: number): THREE.BufferAttribute {
-  const index: number[] = [];
-  const at = (i: number, j: number) => j * SIDE + i;
-  for (let j = 0; j < CELLS; j += stride) {
-    for (let i = 0; i < CELLS; i += stride) {
-      const [i1, j1] = [i + stride, j + stride];
-      if (stride === 1 || (i > 0 && j > 0 && i1 < CELLS && j1 < CELLS)) {
-        index.push(at(i, j), at(i, j1), at(i1, j), at(i1, j), at(i, j1), at(i1, j1));
-        continue;
-      }
-      // A fan around the middle, with every vertex along the chunk border and only the corners elsewhere.
-      const ring: number[] = [];
-      const side = (border: boolean, vertex: (n: number) => number) => {
-        for (let n = 0; n < stride; n += border ? 1 : stride) ring.push(vertex(n));
-      };
-      side(i === 0, (n) => at(i, j + n));
-      side(j1 === CELLS, (n) => at(i + n, j1));
-      side(i1 === CELLS, (n) => at(i1, j1 - n));
-      side(j === 0, (n) => at(i1 - n, j));
-      const middle = at(i + stride / 2, j + stride / 2);
-      ring.forEach((vertex, n) => index.push(middle, vertex, ring[(n + 1) % ring.length]));
+function quartersOf(mask: number): THREE.BufferAttribute {
+  const index: number[] = [], half = CELLS / 2, at = (i: number, j: number) => j * SIDE + i;
+  const drawn = (a: number, b: number) => a >= 0 && b >= 0 && a < 2 && b < 2 && (mask >> (b * 2 + a)) & 1;
+  /** Two triangles going down from an edge, seen from the left of it. */
+  const hang = (from: number, to: number, hem: number, next: number) => index.push(from, hem, next, from, next, to);
+  const west = (line: number, k: number) => SIDE * SIDE + line * SIDE + k, north = (line: number, k: number) => west(line + 3, k);
+  for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) {
+    if (!drawn(a, b)) continue;
+    for (let j = b * half; j < (b + 1) * half; j++) for (let i = a * half; i < (a + 1) * half; i++) {
+      index.push(at(i, j), at(i, j + 1), at(i + 1, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1));
+    }
+    for (let n = 0; n < half; n++) {
+      const i = a * half + n, j = b * half + n;
+      if (!drawn(a - 1, b)) hang(at(a * half, j), at(a * half, j + 1), west(a, j), west(a, j + 1));
+      if (!drawn(a + 1, b)) hang(at((a + 1) * half, j + 1), at((a + 1) * half, j), west(a + 1, j + 1), west(a + 1, j));
+      if (!drawn(a, b - 1)) hang(at(i + 1, b * half), at(i, b * half), north(b, i + 1), north(b, i));
+      if (!drawn(a, b + 1)) hang(at(i, (b + 1) * half), at(i + 1, (b + 1) * half), north(b + 1, i), north(b + 1, i + 1));
     }
   }
   return new THREE.BufferAttribute(new Uint16Array(index), 1);

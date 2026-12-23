@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import { render, ride as given, trial } from './benchmark';
 import type { DriveInput } from './input';
 import { stats } from './perf';
-import { AHEAD, distanceTo, type Terrain } from './terrain';
+import { COARSE, sizeOf } from './survey';
+import type { Delivery, Order } from './survey.worker';
+import SurveyWorker from './survey.worker?worker';
+import { nameOf, type Terrain } from './terrain';
 import { TileLog } from './tile-log';
 import type { Vehicle } from './vehicle';
-import { CHUNK, type ChunkData, World } from './worldgen';
-import GeneratorWorker from './worldgen.worker?worker';
+import { World } from './worldgen';
 
 /**
  * `?bench=ride`: the real game on the real clock, along a way that is always the same. The other scenes of the
@@ -39,6 +41,8 @@ interface Image {
   /** ms of JavaScript, sections or not. */
   main: number;
   loaded: number;
+  /** 1 when the ground is as fine as it should be. */
+  sharp: number;
   waiting: number;
   pending: number;
   calls: number;
@@ -56,7 +60,6 @@ export class Ride {
   private readonly images: Image[] = [];
   private readonly log = new TileLog();
   private readonly speeds: { t: number; ms: number }[] = [];
-  private readonly idlers: Worker[] = [];
   private readonly begun = performance.now();
   private state: 'waiting' | 'riding' | 'arriving' | 'done' = 'waiting';
   /** s played by the physics, and s it never played. */
@@ -109,56 +112,38 @@ export class Ride {
   private get at(): number { return Math.max(0, this.time + this.lost - this.rules.still) * this.rules.speed; }
   private get leaving(): number { return this.time + this.lost - this.rules.still; }
 
-  /** Everything the experiments need, before the clock starts. */
+  /** Once the ground is there, before the clock starts. */
   async prepare(): Promise<void> {
-    const tiles = trial.ready || trial.busy ? this.tiles() : [];
-    if (trial.ready) this.terrain.stock = await this.compute(tiles.filter((key) => !this.terrain.has(key)));
-    for (let i = 0; i < trial.busy; i++) {
-      const worker = new GeneratorWorker();
-      let next = i * 7;
-      const go = () => {
-        const [cx, cz] = tiles[(next += trial.busy) % tiles.length].split(',').map(Number);
-        worker.postMessage({ seed: this.rules.seed, gen: this.rules.gen, cx, cz, pad: trial.pad });
-      };
-      worker.onmessage = go; // the tile is thrown away
-      go();
-      this.idlers.push(worker);
-    }
+    if (trial.ready) this.terrain.stock = await this.compute();
     this.terrain.log = this.log;
   }
 
-  /** The tiles the way asks for, in the order they come. */
-  private tiles(): string[] {
-    const keys = new Set<string>(), reach = this.terrain.viewDistance + AHEAD + 40;
-    for (let at = 0; at <= this.rules.length; at += 40) {
-      const { x, z } = this.point(at), n = Math.ceil(reach / CHUNK), [cx0, cz0] = [Math.floor(x / CHUNK), Math.floor(z / CHUNK)];
-      for (let cz = cz0 - n; cz <= cz0 + n; cz++) for (let cx = cx0 - n; cx <= cx0 + n; cx++) if (distanceTo(cx, cz, x, z) < reach) keys.add(`${cx},${cz}`);
+  /** All the ground of the way, by as many threads as there are, each with its own coarse squares. */
+  private async compute(): Promise<Map<string, Delivery>> {
+    const { seed, gen, view, length } = this.rules, found = new Map<string, Delivery>(), far = length + this.rules.speed * 3, way = Array.from({ length: Math.ceil(far / 30) + 1 }, (_, k) => this.point(k * 30));
+    const squares = this.terrain.squares(way), count = Math.max(1, (navigator.hardwareConcurrency || 4) - 1), shares = Array.from({ length: count }, (): typeof squares => []);
+    for (const square of squares) {
+      const share = sizeOf(square.layer) / sizeOf(COARSE);
+      shares[Math.abs(Math.floor(square.i * share) + Math.floor(square.j * share) * 3) % count].push(square);
     }
-    return [...keys];
-  }
-
-  private compute(tiles: string[]): Promise<Map<string, ChunkData>> {
-    const found = new Map<string, ChunkData>(), queue = [...tiles], { seed, gen } = this.rules;
-    const threads = Math.max(1, (navigator.hardwareConcurrency || 4) - 1);
-    return new Promise((resolve) => {
-      if (!queue.length) resolve(found);
-      for (let i = 0; i < threads; i++) {
-        const worker = new GeneratorWorker();
-        const next = () => {
-          const key = queue.shift();
-          if (!key) return worker.terminate();
-          const [cx, cz] = key.split(',').map(Number);
-          worker.postMessage({ seed, gen, cx, cz, pad: trial.pad });
-        };
-        worker.onmessage = ({ data }: MessageEvent<{ chunk: ChunkData }>) => {
-          found.set(`${data.chunk.cx},${data.chunk.cz}`, data.chunk);
-          document.querySelector('#loading-text')!.textContent = `Terrain calculé d’avance : ${found.size} / ${tiles.length}`;
-          if (found.size === tiles.length) resolve(found);
-          next();
-        };
-        next();
-      }
-    });
+    await Promise.all(shares.filter((mine) => mine.length).map((mine) => new Promise<void>((done, fail) => {
+      const worker = new SurveyWorker();
+      let n = 0;
+      const next = () => {
+        const [{ layer, i, j }, size] = [mine[n], sizeOf(mine[n].layer)];
+        worker.postMessage({ seed, gen, layer, i, j, x: (i + 0.5) * size, z: (j + 0.5) * size, view, slow: 0 } satisfies Order);
+      };
+      worker.onerror = (e) => fail(new Error(e.message));
+      worker.onmessage = ({ data }: MessageEvent<Delivery>) => {
+        found.set(nameOf(data.order.layer, data.order.i, data.order.j), data);
+        document.querySelector('#loading-text')!.textContent = `Terrain calculé d’avance : ${found.size} / ${squares.length}`;
+        if (++n < mine.length) return next();
+        worker.terminate();
+        done();
+      };
+      next();
+    })));
+    return found;
   }
 
   /** What the player would hold: at rest, then everything the truck has. */
@@ -212,7 +197,7 @@ export class Ride {
     if (this.state === 'arriving' || this.state === 'done' || !(ms > 0)) return;
     const { terrain } = this;
     this.images.push({
-      t: this.leaving, at: this.at, ms, steps: this.steps, main: this.main, loaded: terrain.loadedDistance, waiting: terrain.waiting, pending: terrain.loading, calls, triangles, js, gpu,
+      t: this.leaving, at: this.at, ms, steps: this.steps, main: this.main, loaded: terrain.loadedDistance, sharp: terrain.sharpness, waiting: terrain.waiting, pending: terrain.ordered, calls, triangles, js, gpu,
     });
   }
 
@@ -234,7 +219,6 @@ export class Ride {
 
   private finish(): void {
     if (this.state === 'done') return;
-    for (const worker of this.idlers) worker.terminate();
     this.renderer.setAnimationLoop(null);
     const report = this.report();
     Object.assign(window, { __ride: report });
@@ -266,7 +250,7 @@ export class Ride {
       witness: this.speeds.map(({ ms }) => round(ms)),
       images: {
         t: this.images.map((i) => round(i.t, 3)), at: this.images.map((i) => round(i.at, 1)), ms: this.images.map((i) => round(i.ms)), steps: this.images.map((i) => i.steps),
-        main: this.images.map((i) => round(i.main)), loaded: this.images.map((i) => Math.round(i.loaded)), waiting: this.images.map((i) => i.waiting), pending: this.images.map((i) => i.pending),
+        main: this.images.map((i) => round(i.main)), loaded: this.images.map((i) => Math.round(i.loaded)), sharp: this.images.map((i) => round(i.sharp)), waiting: this.images.map((i) => i.waiting), pending: this.images.map((i) => i.pending),
         calls: this.images.map((i) => i.calls), triangles: this.images.map((i) => i.triangles), js: columns('js'), gpu: columns('gpu'),
       },
       tiles: this.log.tiles.map((t) => [t.key, ...[t.asked, t.computed, t.placed, t.gone].map((at) => (at ? round((at - this.started) / SECOND, 3) : null)), round(t.ms, 1), Number.isFinite(t.closest) ? Math.round(t.closest) : null, Number(t.urgent)]),
@@ -291,10 +275,12 @@ export class Ride {
       simulated: share(steps * STEP, seconds), steps: stats(images.map((i) => i.steps)),
       /** Share of the time with the ground complete up to the view distance. */
       covered: share(images.filter((i) => i.loaded >= this.rules.view).reduce((s, i) => s + i.ms, 0), ms), loaded: { least: Math.round(Math.min(...images.map((i) => i.loaded))), mean: Math.round(images.reduce((s, i) => s + i.loaded, 0) / images.length) },
+      /** Share of the time with every level of ground drawn as far as it should be, and the worst moment. */
+      sharp: { time: share(images.filter((i) => i.sharp > 0.99).reduce((s, i) => s + i.ms, 0), ms), least: round(Math.min(...images.map((i) => i.sharp))) },
       ground: {
         /** ms of computing thread by second of driving. */
         cost: round(cost / seconds, 1), computed: round(computed.length / seconds), placed: round(placed.length / seconds), tile: computed.length ? stats(computed.map((t) => t.ms)) : null,
-        urgent: placed.filter((t) => t.urgent).length, unseen: gone.filter((t) => t.closest >= this.rules.view).length, forgotten: gone.filter((t) => !t.placed).length,
+        urgent: placed.filter((t) => t.urgent).length, unseen: gone.filter((t) => t.closest >= t.reach).length, forgotten: gone.filter((t) => !t.placed).length,
         /** ms from the moment a thread takes the tile to the moment it is there. */
         delay: placed.length ? stats(placed.map((t) => t.placed - t.asked)) : null, waiting: Math.max(...images.map((i) => i.waiting)), pending: Math.max(...images.map((i) => i.pending)),
       },

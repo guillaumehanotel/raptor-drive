@@ -31,22 +31,16 @@ export const ride = requested === 'ride' && params.has('bench') ? {
   still: amount('still', 5, 0, 600), // s at rest before leaving
 } : null;
 
-/** What is being tried on the way the ground comes in. Nothing in the address: the game as it is. */
+/** What is being tried. Nothing in the address: the game as it is. */
 export const trial = {
   /** Threads that compute the ground. */
   workers: amount('workers', 0, 1, 16),
-  /** ms per image to put new tiles in place, instead of one tile per image. */
-  install: amount('install', 0, 0.1, 50),
-  /** Computed tiles that may wait before the threads stop, those left behind being forgotten. */
-  queue: amount('queue', 0, 1, 100),
-  /** Points computed around a tile, for the sand that slides. */
-  pad: amount('pad', 0, 12, 24),
+  /** How many times longer a square of ground takes, as on a slower machine. */
+  slow: amount('slow', 0, 1, 20),
   /** Steps of physics in one image, at most. */
   steps: amount('steps', 0, 1, 60),
-  /** Every tile of the ride computed beforehand: what is left once the ground costs nothing. */
+  /** Every square of the ride computed beforehand: what is left once the ground costs nothing. */
   ready: params.get('terrain') === 'ready',
-  /** Threads that compute tiles for nothing. */
-  busy: amount('busy', 0, 1, 16),
 };
 
 export const bench = params.has('bench') && !ride ? {

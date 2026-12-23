@@ -46,28 +46,31 @@ try {
     return at;
   }, REACH);
   const leg = (dir, speed) => page.evaluate(([dir, speed, REACH]) => new Promise((done) => {
-    const g = window.__game, { at, put } = window.__border, gaps = [];
+    const g = window.__game, { at, put } = window.__border, { terrain } = g, gaps = [];
+    /** The ground driven on, and its deserts, seen from the border itself: further away it is not as fine yet, or no longer. */
+    const ground = () => {
+      const out = [];
+      for (let d = -200; d <= 200; d += 40) { const lane = terrain.generator.atlas.follow(at.kind, at.index, at.z + d), x = lane.x + 40 * Math.cos(lane.yaw), z = lane.z - 40 * Math.sin(lane.yaw); out.push(terrain.height(x, z), ...terrain.generator.biomesAt(x, z)); }
+      return JSON.stringify(out);
+    };
+    let crossed = null;
     let z = at.z - REACH * dir, last = performance.now(), n = 0;
     const step = (now) => {
       const dt = now - last;
       last = now;
       if (n++ > 30) { gaps.push(dt); z += dir * speed / 1000 * Math.min(dt, 50); }
       put(z, dir);
+      if (!crossed && (z - at.z) * dir > 0) crossed = ground();
       if ((z - at.z) * dir < REACH) return requestAnimationFrame(step);
       const { geometries, textures } = g.renderer.info.memory;
-      done({ frames: gaps.length, mean: +(gaps.reduce((a, b) => a + b) / gaps.length).toFixed(1), worst: gaps.sort((a, b) => b - a).slice(0, 5).map(Math.round), geometries, textures, programs: g.renderer.info.programs.length });
+      done({ frames: gaps.length, mean: +(gaps.reduce((a, b) => a + b) / gaps.length).toFixed(1), worst: gaps.sort((a, b) => b - a).slice(0, 5).map(Math.round), geometries, textures, programs: g.renderer.info.programs.length, crossed });
     };
     requestAnimationFrame(step);
   }), [dir, speed, REACH]);
   const shots = [], look = () => page.screenshot({ type: 'jpeg', quality: 88, style: 'body > :not(#scene) { visibility: hidden !important }' });
-  const colors = () => page.evaluate(() => {
-    const { terrain } = window.__game, { at } = window.__border, { atlas } = terrain.generator, out = [];
-    for (let d = -300; d <= 300; d += 60) { const lane = atlas.follow(at.kind, at.index, at.z + d), x = lane.x + 40 * Math.cos(lane.yaw), z = lane.z - 40 * Math.sin(lane.yaw); out.push(terrain.height(x, z), ...terrain.generator.biomesAt(x, z)); }
-    return out;
-  });
   const reports = [], before = [];
   // The first crossing at the speed of the truck, the others faster.
-  for (const [dir, speed] of [[1, 45], [-1, 100], [1, 100], [-1, 100]]) { reports.push(await leg(dir, speed)); before.push(JSON.stringify(await colors())); if (shots.length < 2) shots.push(await look()); }
+  for (const [dir, speed] of [[1, 45], [-1, 100], [1, 100], [-1, 100]]) { const { crossed, ...report } = await leg(dir, speed); reports.push(report); before.push(crossed); if (shots.length < 2) shots.push(await look()); }
   // The same picture with the mixed ground, then as if each tile had one desert.
   const cost = await page.evaluate(async () => {
     const g = window.__game, { put, at } = window.__border, { renderer, scene, camera } = g, gl = renderer.getContext(), pixel = new Uint8Array(4), mixed = [];

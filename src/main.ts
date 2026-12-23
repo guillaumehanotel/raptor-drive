@@ -646,7 +646,7 @@ async function main(): Promise<void> {
     vehicle.lights.night = Math.max(daylight.night, events.weather.gloom);
     flames?.update(vehicle.boostLevel, daylight.night, dt);
     glare.update(camera, vehicle.body, inside && driving, dt);
-    perf.time('terrain', () => terrain.follow(x, z));
+    perf.time('terrain', () => terrain.follow(x, z, vehicle.chassis.linvel()));
     if (menu.started) perf.time('roads', () => terrain.generator.atlas.prepare(x, z, 1));
     perf.time('props', () => { props.update(x, z); leftovers.update(x, z); });
     perf.time('events', () => events.update(dt, vehicle, camera, menu.started && !storm.blind, inside));
@@ -706,7 +706,7 @@ async function main(): Promise<void> {
   };
 
   // Wait for the whole view, otherwise the first seconds show the desert popping up.
-  const showTerrain = () => { const { done, total } = terrain.progress(0, 0); steps.terrain.set(done, total); };
+  const showTerrain = () => { const { done, total } = terrain.progress(); steps.terrain.set(done, total); };
   const waiting = setInterval(() => { terrain.follow(0, 0); showTerrain(); }, 16);
   const samples = siteSamples();
   let extras: THREE.Object3D[] = [];
@@ -755,7 +755,7 @@ async function main(): Promise<void> {
   describe = () => ({
     phase: menu.departing ? 'départ' : menu.started ? 'conduite' : menu.progress > 0 ? 'retour au menu' : 'menu',
     car, speed: Math.round(vehicle.speed * 3.6), view: follow.inside ? 'intérieur' : 'extérieur',
-    garage: garage.size, warming, chunksPending: terrain.loading, chunksInstalled: terrain.installed.chunks, sitesInstalled: terrain.installed.sites, scale: perf.scale, hidden: document.hidden,
+    garage: garage.size, warming, chunksPending: terrain.ordered, chunksInstalled: terrain.installed.chunks, sitesInstalled: terrain.installed.sites, scale: perf.scale, hidden: document.hidden,
   });
   renderer.setAnimationLoop(frame);
   if (!bench && !rules) {

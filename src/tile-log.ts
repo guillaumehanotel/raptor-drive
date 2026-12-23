@@ -7,8 +7,9 @@ export interface TileLife {
   gone: number;
   /** ms spent by the thread that computed it. */
   ms: number;
-  /** m, the closest it has been to the truck once in place. */
+  /** m, the closest it has been to the truck once in place, and how far it is drawn. */
   closest: number;
+  reach: number;
   /** Computed by the main thread: the truck was about to drive on it. */
   urgent: boolean;
 }
@@ -21,14 +22,14 @@ export class TileLog {
   private of(key: string): TileLife {
     let tile = this.open.get(key);
     if (!tile) {
-      tile = { key, asked: performance.now(), computed: 0, placed: 0, gone: 0, ms: 0, closest: Infinity, urgent: false };
+      tile = { key, asked: performance.now(), computed: 0, placed: 0, gone: 0, ms: 0, closest: Infinity, reach: Infinity, urgent: false };
       this.open.set(key, tile);
       this.tiles.push(tile);
     }
     return tile;
   }
 
-  asked(key: string): void { this.of(key); }
+  asked(key: string, reach: number): void { this.of(key).reach = reach; }
 
   computed(key: string, ms: number): void {
     const tile = this.of(key);

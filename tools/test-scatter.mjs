@@ -12,19 +12,19 @@ if (process.argv[2]) {
   const server = await createServer({ configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
   try {
     const { World } = await server.ssrLoadModule('/src/worldgen.ts');
-    const { scatter, abandoned } = await server.ssrLoadModule('/src/scatter.ts');
-    const world = new World(Number(process.argv[2])), terrain = { generator: world, height: (x, z) => world.place(x, z).height };
+    const { Survey } = await server.ssrLoadModule('/src/survey.ts');
+    const world = new World(Number(process.argv[2])), survey = new Survey(world), again = new Survey(new World(Number(process.argv[2])));
     let total = 0, left = 0;
     for (let n = 0; n < TILES; n++) {
-      const cx = (n * 37) % 61 - 30, cz = (n * 53) % 67 - 33, data = world.generate(cx, cz);
-      const items = scatter(data, terrain), junk = abandoned(data, terrain);
-      assert.deepEqual(items, scatter(data, terrain));
+      const cx = (n * 37) % 61 - 30, cz = (n * 53) % 67 - 33;
+      const { items, junk } = survey.tile(cx, cz);
+      // Whatever was asked before: the second one never sees the ground in detail, nor the tiles in the same order.
+      if (n % 3 === 0) assert.deepEqual(again.tile(cx, cz).items, items);
       assert.ok(items.length <= MOST, `${items.length} things in one tile`);
-      for (const { x, z, y, scale, light } of items) {
-        const i = Math.round((x - cx * 128) / 2), j = Math.round((z - cz * 128) / 2);
-        assert.ok(i >= 0 && j >= 0 && i <= 64 && j <= 64, 'outside of its tile');
-        assert.ok(!data.reserved[j * 65 + i], 'on a road or in a building');
-        assert.ok(Number.isFinite(y + scale + light[0] + light[1]) && scale > 0);
+      for (const { x, z, sink, scale, ground } of items) {
+        assert.ok(x >= cx * 128 && z >= cz * 128 && x <= (cx + 1) * 128 && z <= (cz + 1) * 128, 'outside of its tile');
+        assert.ok(world.place(x, z).reserve <= 0.01, 'on a road or in a building');
+        assert.ok(Number.isFinite(sink + scale + ground[0] + ground[1] + ground[2]) && scale > 0);
       }
       for (const { x, z } of junk) assert.ok(x >= cx * 128 && z >= cz * 128 && x <= (cx + 1) * 128 && z <= (cz + 1) * 128);
       total += items.length;

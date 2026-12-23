@@ -31,13 +31,12 @@ if (flag('desert')) await load(async (module) => {
   const climate = Number(flag('desert'));
   const { World } = await module('/src/worldgen.ts');
   const { CLIMATES } = await module('/src/atlas.ts');
-  const { scatter } = await module('/src/scatter.ts');
+  const { Survey } = await module('/src/survey.ts');
   const count = { sand: 0, gravel: 0, rock: 0, salt: 0, basalt: 0, flat: 0, steep: 0, n: 0 };
   const heights = [];
   let items = 0, most = 0, tiles = 0;
   for (let k = 0; k < worlds; k++) {
-    const world = new World(climate + 6 * k, 1);
-    const terrain = { generator: world, height: (x, z) => world.place(x, z).height };
+    const world = new World(climate + 6 * k, 1), survey = new Survey(world);
     for (let j = 0; j < 45; j++) for (let i = 0; i < 45; i++) {
       const x = (i - 22) * 410 + 7, z = (j - 22) * 410 + 11;
       const p = world.place(x, z);
@@ -52,7 +51,7 @@ if (flag('desert')) await load(async (module) => {
       heights.push(p.height);
     }
     for (let n = 0; n < 8; n++) {
-      const placed = scatter(world.generate(...tileAt(n)), terrain).length;
+      const placed = survey.tile(...tileAt(n)).items.length;
       items += placed;
       most = Math.max(most, placed);
       tiles++;
