@@ -6,9 +6,9 @@ import { Mission } from './mission';
 import { Offroad, type OffroadState } from './offroad';
 import { Regions } from './regions';
 import { Speedometer } from './speedometer';
+import { Surroundings } from './surroundings';
 import type { Terrain } from './terrain';
 
-const SIGHT_RANGE = 700; // m, landmarks worth a mark on the compass
 const TITLE_TIME = 3.2; // s
 const TITLE_GAP = 150; // s between two big titles, regions go by fast
 const ACTIONS_TIME = 6; // s without touching the mouse or the keyboard shortcuts
@@ -52,6 +52,7 @@ export class Hud {
   readonly help = new Help();
   private readonly compass = new Compass($<HTMLCanvasElement>('compass'));
   private readonly minimap: Minimap;
+  private readonly surroundings = new Surroundings();
   private readonly regions: Regions;
   private readonly mission: Mission;
   private arrived = { name: '', left: 0 };
@@ -124,16 +125,16 @@ export class Hud {
   private navigation(s: HudState, dt: number): void {
     const home = Math.hypot(s.x, s.z);
     const sights: Mark[] = home > 60 ? [{ sight: 'start', bearing: bearing(-s.x, -s.z), distance: home }] : [];
-    for (const { landmark } of this.terrain.loadedChunks()) {
-      if (!landmark) continue;
-      const [dx, dz] = [landmark.x - s.x, landmark.z - s.z];
-      const distance = Math.hypot(dx, dz);
-      if (distance < SIGHT_RANGE) sights.push({ sight: landmark.kind, bearing: bearing(dx, dz), distance });
-    }
     const reached = this.mission.update(s.x, s.z);
     if (reached) this.arrived = { name: SITE_NAMES[reached.kind], left: ARRIVED_TIME };
     this.arrived.left -= dt;
     const goal = this.mission.target;
+    this.surroundings.update(this.terrain.generator, s.x, s.z, dt);
+    for (const { kind, x, z } of this.surroundings.places) {
+      if (goal && Math.hypot(goal.x - x, goal.z - z) < 1) continue; // it has its own mark
+      const [dx, dz] = [x - s.x, z - s.z];
+      sights.push({ sight: kind, bearing: bearing(dx, dz), distance: Math.hypot(dx, dz) });
+    }
     if (goal) {
       const [dx, dz] = [goal.x - s.x, goal.z - s.z];
       const distance = Math.hypot(dx, dz);

@@ -1,17 +1,20 @@
 import { BONE, GRAPHITE } from './palette';
 import { drawPictogram, type Sight } from './pictograms';
+import { type Kind, SITE_NAMES } from './atlas';
+import { drawSite } from './site-icons';
 import { SUN } from './sun';
 
 const WIDTH = 480;
 const HEIGHT = 74;
 const FIELD = 130; // degrees across the strip
 const ICONS = 46; // px from the top
-const LABEL_GAP = 52; // px between two distances
+const LABEL_GAP = 8; // px between two labels
+const AIMED = 6; // degrees from straight ahead: the place says its name
 const LABELS: Record<number, string> = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SO', 270: 'O', 315: 'NO' };
 const DEG = 180 / Math.PI;
 
 export interface Mark {
-  sight: Sight;
+  sight: Sight | Kind;
   bearing: number; // degrees
   distance: number; // m
   pinned?: boolean; // stays on the edge of the strip when it is out of the field
@@ -23,7 +26,7 @@ export const bearing = (x: number, z: number): number => (Math.atan2(x, -z) * DE
 export const formatDistance = (m: number): string =>
   m < 995 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`;
 
-/** Heading strip: the sun, the start and the sights in range slide along with the points. */
+/** Heading strip: the sun, the start and the places in range slide along with the points. */
 export class Compass {
   private readonly context: CanvasRenderingContext2D;
 
@@ -61,22 +64,29 @@ export class Compass {
     else this.moon(at(bearing(-SUN.x, -SUN.z)), fade);
 
     c.font = '600 14px "Barlow Condensed", sans-serif';
-    const labelled: number[] = [];
+    const labelled: [number, number][] = [];
+    const off = ({ bearing }: Mark) => Math.abs(((bearing - heading + 540) % 360) - 180);
+    const aimed = sights.filter((mark) => mark.sight in SITE_NAMES && off(mark) < AIMED).sort((a, b) => off(a) - off(b))[0]?.bearing;
     const shown = sights
       .map((mark) => ({ ...mark, x: mark.pinned ? Math.min(WIDTH - 28, Math.max(28, at(mark.bearing))) : at(mark.bearing) }))
       .filter(({ x }) => x > 0 && x < WIDTH)
-      .sort((a, b) => Number(b.pinned ?? false) - Number(a.pinned ?? false)); // stable: the pinned one, then the nearest
-    for (const { x, distance, pinned } of shown) {
-      if (labelled.some((other) => Math.abs(other - x) < LABEL_GAP)) continue; // the first one keeps its distance
-      labelled.push(x);
+      .map((mark) => ({ ...mark, named: mark.sight in SITE_NAMES && mark.bearing === aimed }))
+      .sort((a, b) => Number(b.pinned ?? false) - Number(a.pinned ?? false) || Number(b.named) - Number(a.named)); // stable: then the nearest
+    for (const { x, sight, distance, pinned, named } of shown) {
+      if (sight === 'start') continue; // written under the name of the region
+      const text = named ? `${SITE_NAMES[sight as Kind]} · ${formatDistance(distance)}` : formatDistance(distance);
+      const half = c.measureText(text).width / 2 + LABEL_GAP / 2;
+      if (labelled.some(([other, width]) => Math.abs(other - x) < width + half)) continue; // the first one keeps its label
+      labelled.push([x, half]);
       c.globalAlpha = pinned ? 1 : fade(x);
       c.fillStyle = BONE;
-      c.fillText(formatDistance(distance), x, ICONS + 24);
+      c.fillText(text, x, ICONS + 25);
     }
     c.shadowColor = 'transparent';
-    for (const { x, sight, pinned } of shown.reverse()) {
+    for (const { x, sight, distance, pinned } of shown.reverse()) {
       c.globalAlpha = pinned ? 1 : fade(x);
-      drawPictogram(c, sight, x, ICONS, pinned ? 19 : 15);
+      if (sight === 'start' || sight === 'goal') drawPictogram(c, sight, x, ICONS, pinned ? 19 : 15);
+      else drawSite(c, sight, x, ICONS + 1.5, Math.max(16, 21 - distance / 400)); // it grows as it comes closer
     }
 
     // Straight ahead.

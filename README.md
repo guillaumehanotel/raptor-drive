@@ -247,7 +247,8 @@ aux chocs, en glisse et sur le gravier (pas dans Firefox). L'aide affiche les bo
   écrite sous l'heure, épinglée sur la boussole (collée au bord quand elle est hors du bandeau) et sur la mini-carte
   (collée au bord du cercle). Entrer dans le lieu affiche « Arrivé » puis tire la suivante. Ni argent, ni chrono, rien
   n'est enregistré. `node tools/test-mission.mjs` vérifie les distances et l'enchaînement.
-- `src/compass.ts` : boussole avec le soleil, le départ (drapeau), les arches et les rochers-champignons, et leur distance.
+- `src/compass.ts` : boussole avec le soleil, le départ (drapeau) et les lieux à moins de 2,5 km, avec leur icône de la carte et leur distance ;
+  celui qu'on a en face dit son nom. `src/surroundings.ts` les demande à `src/map.worker.ts`, hors de la boucle du jeu.
 - `src/speedometer.ts` : compte-tours rond, vitesse et rapport.
 - `src/offroad.ts` : silhouettes qui penchent avec le pick-up, roues au sol, adhérence ; visible en pente, en glisse, en l'air
   ou quand le sol change (seuils en tête de fichier).
