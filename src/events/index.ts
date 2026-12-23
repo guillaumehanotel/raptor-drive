@@ -12,6 +12,7 @@ import { nightAt } from './climate';
 import { Director, Schedule } from './director';
 import { Field } from './field';
 import { KINDS } from './kinds';
+import { Bulletins } from '../radio/bulletins';
 import { splash } from './kinds/fauna';
 import { loadGuests } from './guests';
 import { Land } from './land';
@@ -34,6 +35,9 @@ export class Events {
   readonly air = new Air();
   private readonly litter = new Litter();
   readonly places = new SiteLife();
+  readonly bulletins: Bulletins;
+  /** Those met on the road, once their files are there. */
+  guests: Promise<void> = Promise.resolve();
   director!: Director;
   enabled = true;
   /** ms per image spent here, smoothed. */
@@ -41,12 +45,14 @@ export class Events {
   worst = 0;
   private readonly only = new URLSearchParams(location.search).get('event');
 
-  constructor(scene: THREE.Scene, world: RAPIER.World, private readonly terrain: Terrain, debris: Debris, private readonly zombies: Zombies, audio: GameAudio, private readonly daylight: Daylight) {
+  constructor(scene: THREE.Scene, world: RAPIER.World, private readonly terrain: Terrain, debris: Debris, private readonly zombies: Zombies, audio: GameAudio, private readonly daylight: Daylight, duck: (share: number) => void = () => {}) {
     this.puffs = new Puffs(scene, scene.fog as THREE.Fog);
     this.sound = new WorldAudio(audio);
     this.field = new Field(scene, world, terrain, this.stage, this.puffs, this.sound, this.weather, debris, zombies);
     this.field.air = this.air;
     this.field.litter = this.litter;
+    this.bulletins = new Bulletins(this.sound, duck);
+    this.field.radio = (name, clarity) => this.bulletins.signal(name, clarity);
     this.field.splash = () => splash(this.field);
     this.field.places = this.places;
     scene.add(this.stage.root);
@@ -67,7 +73,7 @@ export class Events {
 
   init(benchmark: boolean): void {
     this.enabled = Events.wanted(benchmark);
-    void loadGuests();
+    this.guests = loadGuests();
     for (const radio of Array.from(document.querySelectorAll<HTMLInputElement>('input[name="events"]'))) {
       radio.checked = (radio.value === 'on') === this.enabled;
       radio.onchange = () => {
@@ -79,7 +85,8 @@ export class Events {
     }
   }
 
-  private renew(): void {
+  /** The land of the generator there is now. */
+  renew(): void {
     const schedule = new Schedule(this.field.land = new Land(this.terrain.generator), KINDS);
     this.director = new Director(schedule, this.field);
     this.field.spawn = (type, spot, delay = 0, data) => schedule.later(type, spot, this.director.clock, delay, data);
@@ -93,6 +100,7 @@ export class Events {
     this.air.clear();
     this.litter.clear();
     this.places.clear();
+    this.bulletins.clear();
     this.sound.silence();
     this.flush();
     this.renew();
@@ -135,6 +143,8 @@ export class Events {
       if (this.only && driving && !this.director.schedule.history.size && this.director.clock > 1) this.director.force(this.only, this.now);
       this.litter.update(field, dt);
       this.places.update(field, dt);
+      if (driving) this.bulletins.update(dt, this.director.shown.values(), field);
+      else this.bulletins.rest();
       field.end(dt);
       this.weather.update(dt, field.time, this.daylight.hour);
       this.air.update(field, dt, field.scene.fog as THREE.Fog);

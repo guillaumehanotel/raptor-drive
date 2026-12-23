@@ -34,6 +34,23 @@ Toujours actif et léger : **F8** télécharge `raptor-perf-<date>.json`. Il con
 
 Une barre par étape, avec des valeurs réelles (`src/loading.ts`) : mégaoctets reçus (tailles connues à la construction, `MODELS` dans `vite.config.mjs`), zones de terrain, matières compilées, objets affichés. Les modèles sont gardés dans le navigateur (Cache API) sous l'empreinte de leur contenu : ils ne sont retéléchargés que s'ils changent. `src/warmup.ts` compile puis dessine une fois tout ce que le jeu peut montrer, et l'affichage de conduite est tracé une fois sous l'écran de chargement : sans cela, la première apparition de chaque chose gèle l'image de 50 à 350 ms. Une nouvelle matière doit donc être présente dans la scène ou dans les échantillons (`siteSamples`, `Props.samples`, `Zombies.samples`). Les autres véhicules subissent la même préparation dans le menu, un peu par image (`prepareVehicle`), et un véhicule choisi n'apparaît qu'une fois prêt. Tous portent le même nombre de lumières, même éteintes : une de plus ferait recompiler tout le décor. Le journal F8 indique le commit du jeu (`version`).
 
+## Événements
+
+Le désert vit sans le joueur (`src/events/`) : animaux, avions, trains, circulation, accidents, hordes, éboulements, tempêtes et quatorze
+mystères rares. La liste complète et l'état de chaque idée : [`docs/evenements-suivi.md`](docs/evenements-suivi.md). Réglage « Événements » dans le menu, klaxon sur `G`.
+
+- `director.ts` décide quoi, où et quand. Tout vient de la graine et du temps de conduite : même désert, mêmes scènes. Fréquences dans `RULES`,
+  plafonds dans `BUDGET`.
+- `kinds/*.ts` : une fiche par événement (poids selon le relief, l'heure et la météo, délai, durée) et la fonction qui le joue.
+- `field.ts` : ce qu'un événement peut demander à chaque image (objets, fumées, sons, obstacles, météo). Ce qui n'est plus demandé disparaît.
+- `weather.ts`, `front.ts` : météo locale et murs de sable. `band.ts`, `herd.ts` : foules et troupeaux.
+- `src/radio/bulletins.ts` : messages radio liés à ce qui se passe vraiment, audibles musique coupée. Textes dans `tools/radio-voices.json`,
+  voix fabriquées une fois hors ligne par `tools/build-radio-voices.py` ; le jeu ne lit que les fichiers de `public/sounds/radio/`.
+
+Contrôles : `node tools/test-events.mjs` (sans image), puis, après `npm run build`, `node tools/check-paths.mjs` (on peut toujours passer),
+`node tools/check-radio.mjs`, `node tools/check-worlds.mjs` (changer de désert) et `node tools/check-events.mjs <dossier> <type…>` (captures, demande la carte graphique).
+Bancs d'essai : sans événements, sauf avec `&events` dans l'adresse ; `&event=<type>` en force un.
+
 ## Zombies et Uruk-hai
 
 **Paramètres → Zombies, Uruk-hai et sang** active ou masque les deux populations et les effets associés. Le choix est mémorisé et activé par défaut. Les groupes de 3 à 7 errent près des routes et des installations. À moins de 35 m, ils se rapprochent du véhicule sans infliger de dégâts. Les missions restent inchangées.
@@ -504,5 +521,9 @@ Décors, tous Sketchfab, licence [CC BY 4.0](https://creativecommons.org/license
 Arbres, buissons, rochers et objets : [Poly Haven](https://polyhaven.com), licence CC0 (aucun crédit exigé).
 
 Véhicules abandonnés, trains, avions, bâtiments et objets des lieux, tous CC0 : [3DAssets.dev](https://3dassets.dev) (**modèles générés par IA** par ce catalogue), [Grab3D](https://grab3d.com), [3D Valley](https://3dvalley.com) (décors du film « Charge » de Blender Studio) et [Poly Haven](https://polyhaven.com). Liste complète, adresses et modifications : [docs/assets-evenements.md](docs/assets-evenements.md).
+
+Voix de la radio, fabriquées par synthèse avec [Piper](https://github.com/OHF-Voice/piper1-gpl) puis filtrées : bulletins avec la voix « siwis », entraînée sur [The SIWIS French Speech Synthesis Database](https://datashare.is.ed.ac.uk/handle/10283/2353) (Université d'Édimbourg), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), crédit affiché dans le jeu ; appels avec la voix « gilles », CC0.
+
+Trains, avions et hélicoptère : enregistrements de [Freesound](https://freesound.org), CC0, liste dans `public/sounds/world/CREDITS.txt`.
 
 Icône « radio coupée » : [Tabler Icons](https://tabler.io/icons), [licence MIT](public/licenses/tabler-icons.txt).

@@ -15,7 +15,7 @@ export const RULES: Record<Scale, { most: number; every: number; range: number }
 export const BUDGET = { cars: 6, animals: 90, bodies: 24 }; // vehicles, animals and bodies promised to events at once
 const DECIDE = 0.5; // s
 const MICRO: [number, number] = [5, 17]; // s between two
-const LOCAL: [number, number] = [32, 85];
+const LOCAL: [number, number] = [22, 60];
 const REGIONAL = 240; // s, one chance each
 const RAIL = 270;
 const RARE = 1500;
@@ -25,6 +25,7 @@ const SLOT = 660; // s after which a stretch may have something new
 const RING = [620, 1450] as const; // m: decided in there, before anything can be seen
 const QUIET = 150; // s: some stretches of time are empty
 const KEPT = 90;
+const PLAYED = 600; // s
 
 export type Now = Parameters<Land['context']>[2];
 
@@ -49,9 +50,10 @@ export class Schedule {
   }
   private readonly byScale = new Map<Scale, EventKind[]>();
 
+  /** What stays on the ground after an event does not keep others from coming. */
   active(scale: Scale, clock: number): number {
     let n = 0;
-    for (const h of this.history.values()) if (!h.done && this.kinds.get(h.type)!.scale === scale && h.start <= clock && clock - h.start < h.duration) n++;
+    for (const h of this.history.values()) if (!h.done && this.kinds.get(h.type)!.scale === scale && h.start <= clock && clock - h.start < Math.min(h.duration, PLAYED)) n++;
     return n;
   }
 
@@ -59,7 +61,7 @@ export class Schedule {
     const sum = { cars: 0, animals: 0, bodies: 0 };
     for (const h of this.history.values()) {
       const cost = this.kinds.get(h.type)!.cost;
-      if (!cost || h.done || h.start > clock || clock - h.start > h.duration) continue;
+      if (!cost || h.done || h.start > clock || clock - h.start > Math.min(h.duration, PLAYED)) continue;
       sum.cars += cost.cars ?? 0; sum.animals += cost.animals ?? 0; sum.bodies += cost.bodies ?? 0;
     }
     return sum;
@@ -227,7 +229,7 @@ export class Schedule {
       if (Math.hypot(x - truck.x, z - truck.z) > far) continue;
       consider(`w${i},${k}`, x, z, land.height(x, z), land.roll(i, k, 3) * Math.PI * 2, 0.17, false);
     }
-    if (this.decided.size > 4000) this.decided.clear();
+    if (this.decided.size > 4000) for (const id of this.decided) if (Number(id.slice(id.lastIndexOf('/') + 1)) < slot) this.decided.delete(id);
   }
 
   private forget(clock: number, truck: { x: number; z: number }): void {
@@ -276,7 +278,7 @@ export class Director {
     }
     for (const [id, { h, actor, kind }] of this.shown) {
       const age = this.clock - h.start;
-      let over = (age > h.duration && !kind.lasting) || h.done;
+      let over = (age > h.duration && !kind.lasting) || h.done || (h.done = this.unwanted(kind));
       if (!over && age >= 0) {
         try {
           over = actor.update(age, dt) === false;
@@ -290,6 +292,9 @@ export class Director {
     }
   }
 
+  /** The setting may change on the way. */
+  private unwanted(kind: EventKind): boolean { return !!kind.undead && !this.field.zombies.enabled; }
+
   private reveal(): void {
     const { schedule, field, clock, shown } = this;
     for (const [id, one] of shown) {
@@ -300,7 +305,7 @@ export class Director {
     }
     for (const [id, h] of schedule.history) {
       const kind = schedule.kinds.get(h.type)!, age = clock - h.start;
-      if (shown.has(id) || h.done || age < 0 || (age > h.duration && !kind.lasting)) continue;
+      if (shown.has(id) || h.done || age < 0 || (age > h.duration && !kind.lasting) || this.unwanted(kind)) continue;
       if (field.away(h.at.x, h.at.z) > (kind.range ?? RULES[kind.scale].range)) continue;
       try {
         shown.set(id, { h, kind, actor: kind.act(h, field) });

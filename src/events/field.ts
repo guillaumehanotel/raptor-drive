@@ -79,6 +79,8 @@ export class Field {
   readonly poolSize = new THREE.Vector3();
   /** Water thrown by the wheels. Set with the fauna, which has the lakes. */
   splash: () => void = () => {};
+  /** A call on the radio, `clarity` 0..1: asked at each image. */
+  radio: (name: string, clarity: number) => void = () => {};
   /** The road when there is one above the ground, as on a bridge. */
   floor(x: number, z: number, y: number): number {
     const ground = this.terrain.height(x, z), deck = this.terrain.deck(x, z, y + 1);

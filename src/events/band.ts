@@ -43,6 +43,8 @@ export class Band {
 
   constructor(private readonly field: Field, private readonly h: Happening, private readonly o: {
     count: number;
+    /** Two bands in one event: where the second one keeps who left. */
+    key?: string;
     /** Which breed of uruk, or -1 for the others. */
     uruk?: (k: number) => number;
     where: (k: number, age: number) => Stand;
@@ -53,8 +55,8 @@ export class Band {
     for (let k = 0; k < o.count; k++) if (this.left(k)) this.gone++;
   }
 
-  private left(k: number): boolean { return ((this.h.data[`left${k >> 4}`] ?? 0) & (1 << (k & 15))) !== 0; }
-  private leave(k: number): void { this.h.data[`left${k >> 4}`] = (this.h.data[`left${k >> 4}`] ?? 0) | (1 << (k & 15)); this.gone++; }
+  private left(k: number): boolean { return ((this.h.data[`${this.o.key ?? 'left'}${k >> 4}`] ?? 0) & (1 << (k & 15))) !== 0; }
+  private leave(k: number): void { this.h.data[`${this.o.key ?? 'left'}${k >> 4}`] = (this.h.data[`${this.o.key ?? 'left'}${k >> 4}`] ?? 0) | (1 << (k & 15)); this.gone++; }
 
   update(age: number, dt: number): void {
     const { field, h, o } = this, { zombies, truck } = field, wake = o.wake ?? 105;

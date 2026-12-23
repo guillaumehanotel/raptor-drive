@@ -65,6 +65,9 @@ export class WorldAudio {
     voice.source.start(context.currentTime + delay + distance / SPEED);
   }
 
+  private saying: AudioBufferSourceNode | null = null;
+  hush(): void { this.saying?.stop(); }
+
   /** Straight to the speakers, for the messages of the radio. Returns its length, in seconds. */
   say(buffer: AudioBuffer, level: number): number {
     if (!this.output) return 0;
@@ -72,11 +75,15 @@ export class WorldAudio {
     source.buffer = buffer;
     gain.gain.value = level;
     source.connect(gain).connect(this.output.gain);
+    source.onended = () => { source.disconnect(); gain.disconnect(); if (this.saying === source) this.saying = null; };
     source.start();
+    this.saying = source;
     return buffer.duration;
   }
 
   get context(): AudioContext | null { return this.output?.context ?? null; }
+  /** Where something else may plug in. */
+  get channel(): AudioNode | null { return this.output?.gain ?? null; }
 
   private voice(buffer: AudioBuffer, side: number, distance: number, rate: number): Omit<Loop, 'name'> {
     const { context, gain: out } = this.output!, source = context.createBufferSource(), tone = context.createBiquadFilter();

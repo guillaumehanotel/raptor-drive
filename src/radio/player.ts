@@ -64,6 +64,7 @@ export class RadioPlayer {
   private loading = new AbortController();
   private active = false;
   private softness = 1;
+  private ducked = 1;
 
   constructor(readonly stations: Station[]) {
     const name = localStorage.getItem(STATION_KEY);
@@ -137,6 +138,12 @@ export class RadioPlayer {
     if (!this.element.paused) this.fade(this.loudness(), 0.6);
   }
 
+  /** Leaves room for a message: share of what would be heard otherwise. */
+  duck(share: number): void {
+    this.ducked = share;
+    if (!this.element.paused) this.fade(this.loudness(), 0.25);
+  }
+
   private join(): void {
     if (this.station === OFF) return this.silence();
     const { track, at } = onAir(this.stations[this.station]);
@@ -182,7 +189,7 @@ export class RadioPlayer {
   }
 
   private loudness(): number {
-    return LOUDEST * this.softness * this.volume ** 1.5 * 10 ** ((this.playing?.gain ?? 0) / 20);
+    return LOUDEST * this.softness * this.ducked * this.volume ** 1.5 * 10 ** ((this.playing?.gain ?? 0) / 20);
   }
 
   private fade(to: number, time: number): void {

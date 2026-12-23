@@ -270,7 +270,7 @@ export const URUKS: EventKind[] = [
       const u = (k - 8.5) * 2.2, t = age * 2.2, v = Math.min(-1.2 + 1.2 * Math.sin(age * 0.6 + k), -45 + t), at = spread(h, u, v);
       return { ...at, yaw: h.yaw, mode: v < -4 ? 'chase' : 'attack', pace: 5 };
     } });
-    const other: Happening = { ...h, seed: h.seed + 77, data: {} }, others = new Band(field, other, { count: 44, wake: 60, where: (k, age) => {
+    const other: Happening = { ...h, seed: h.seed + 77 }, others = new Band(field, other, { key: 'other', count: 44, wake: 60, where: (k, age) => {
       const row = 1.3 + 14 * roll(k + 200) ** 1.6, u = (roll(k + 100) - 0.5) * 42, at = spread(h, u, Math.max(row, 32 + row - age * 1.1)), down = dead(k, age);
       return { ...at, yaw: h.yaw + Math.PI, mode: row > 32 + row - age * 1.1 ? 'idle' : 'walk', pace: 1.1, down, held: down > 0 };
     } });

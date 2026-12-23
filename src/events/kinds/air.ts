@@ -11,7 +11,7 @@ export const SKIES: EventKind[] = [
   { type: 'dust-devil', family: 'whirl', scale: 'local', every: 150, range: 2600, duration: (roll) => between(roll(1), 55, 120),
     weight: (c) => 3 * during(c.hour, 10.5, 17.5) * (1 - c.rain) * (c.form === 'mountain' ? 0.2 : c.form === 'salt' || c.form === 'plain' ? 1.4 : 1),
     act: (h, field) => {
-      const roll = rolls(h), group = roll(2) < 0.32 ? 2 + Math.floor(roll(3) * 3) : 1, tall = roll(4) ** 2, speed = between(roll(5), 2.5, 6), { direction } = field.weather;
+      const roll = rolls(h), group = roll(2) < 0.32 ? 2 + Math.floor(roll(3) * 3) : 1, tall = roll(4) ** 2, speed = between(roll(5), 2.5, 6), direction = field.weather.direction.clone();
       const each = Array.from({ length: group }, (_, k) => ({ x: (roll(10 + k) - 0.5) * 90 * (k ? 1 : 0), z: (roll(20 + k) - 0.5) * 90 * (k ? 1 : 0), late: k * 5 * roll(30 + k), height: between(k ? tall * roll(40 + k) : tall, 14, 100), color: field.dust(h.x, h.z).clone() }));
       return { update: (age) => {
         const s = speed * age;
@@ -53,7 +53,7 @@ export const SKIES: EventKind[] = [
     act: (h, field) => ({ update: (age) => { h.at.x = field.truck.x; h.at.z = field.truck.z; field.air.clouds = Math.max(field.air.clouds, smooth(0, 25, age) * smooth(0, 40, h.duration - age)); } }) },
   { type: 'shower', family: 'rain', scale: 'regional', every: 800, duration: 170, weight: (c) => (c.climate === 'Atacama' ? 0.25 : 0.8) * (1 - c.rain),
     act: (h, field) => ({ update: (age) => {
-      const { direction } = field.weather, x = h.at.x = h.x + direction.x * age * 6, z = h.at.z = h.z + direction.y * age * 6, k = smooth(0, 15, age) * smooth(0, 25, h.duration - age), radius = 420, away = field.away(x, z);
+      const direction = { x: h.data.wx ??= field.weather.direction.x, y: h.data.wz ??= field.weather.direction.y }, x = h.at.x = h.x + direction.x * age * 6, z = h.at.z = h.z + direction.y * age * 6, k = smooth(0, 15, age) * smooth(0, 25, h.duration - age), radius = 420, away = field.away(x, z);
       const here = smooth(radius * 1.05, radius * 0.6, away) * k;
       field.air.shower = { x, z, radius, strength: 0.75 * k };
       field.weather.add({ rain: 0.55 * here, dark: 0.32 * here });

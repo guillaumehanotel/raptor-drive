@@ -88,3 +88,12 @@ Les modèles de **3DAssets.dev sont générés par IA** par ce catalogue.
 | turbine | 3DAssets.dev | https://cdn.3dassets.dev/assets/34049/v1/model.glb | `526346cc9f45` |
 | warbird | 3DAssets.dev | https://cdn.3dassets.dev/assets/32595/v1/model.glb | `482856aea40a` |
 | wellwagon | 3DAssets.dev | https://cdn.3dassets.dev/assets/13720/v1/model.glb | `6bf0fa7aa94d` |
+
+## Voix de la radio
+
+| Voix | Modèle Piper | Données d'entraînement | Licence |
+|---|---|---|---|
+| Bulletins | `fr_FR-siwis-medium` | https://datashare.is.ed.ac.uk/handle/10283/2353 | CC BY 4.0, crédit obligatoire |
+| Appels et convoi Delta | `fr_FR-gilles-low` | https://www.kaggle.com/datasets/bryanpark/french-single-speaker-speech-dataset | CC0 |
+
+Modèles : https://huggingface.co/rhasspy/piper-voices, licences relevées sur leurs fiches. Modifications : débit, hauteur, filtre de petit émetteur, souffle. Les modèles ne sont pas dans le dépôt, seulement les fichiers sonores produits.

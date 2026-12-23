@@ -111,7 +111,7 @@ export function swarm(field: Field, x: number, y: number, z: number, key: string
 
 /** A band of sand which runs over the ground, across the road. */
 export function gust(h: Happening, field: Field, wide: number, count: number, life: number): Actor {
-  const roll = rolls(h), { direction } = field.weather, color = field.dust(h.x, h.z).clone().multiplyScalar(0.8);
+  const roll = rolls(h), direction = field.weather.direction.clone(), color = field.dust(h.x, h.z).clone().multiplyScalar(0.8);
   let heard = false;
   return { update: (age) => {
     if (!heard) { heard = true; field.sound.play('gust', { x: h.x + direction.x * 25, y: h.y + 1, z: h.z + direction.y * 25 }, 0.8, 30); }

@@ -279,11 +279,13 @@ async function main(): Promise<void> {
     events.clear();
     leftovers.clear();
     terrain.change(drawSeed());
+    events.renew(); // the roads and the places of the new one
     await terrain.ready(TRAVEL_DISTANCE);
     props.reset();
     tracks.clear();
     spray.clear();
     vehicle.arrive();
+    events.clear(); // nothing decided on the way
   }, () => hud.arrive());
   const glare = new Glare(scene, (x, z) => terrain.height(x, z));
   const controls = new Controls({
@@ -303,7 +305,7 @@ async function main(): Promise<void> {
   });
   zombies.init(!!bench);
   void zombies.ready.then(() => zombies.loaded ? steps.zombies?.done() : steps.zombies?.fail());
-  const events = new Events(scene, world, terrain, debris, zombies, audio, daylight);
+  const events = new Events(scene, world, terrain, debris, zombies, audio, daylight, (share) => player?.duck(share));
   events.init(!!bench);
   document.querySelector('#new-world')!.addEventListener('click', leaveWorld);
   // A focused button would be pressed again by the space bar, which is the handbrake.
@@ -664,6 +666,7 @@ async function main(): Promise<void> {
     }),
   ]);
   await warmUp(renderer, scene, camera, [...extras, terrain.samples()], steps.display);
+  void events.guests.then(() => warmUp(renderer, scene, camera, [kitSamples()]));
   zombies.onLoad = () => { void warmUp(renderer, scene, camera, [zombies.samples()]); };
   samples.dispose();
   for (let i = 0; i < 90; i++) step(); // settled on its wheels before anybody looks

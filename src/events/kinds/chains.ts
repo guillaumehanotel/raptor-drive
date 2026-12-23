@@ -58,6 +58,25 @@ export const CHAINS: EventKind[] = [
     scene.put('container_grey', side * (width * 0.5 + 2.4), 11, 0.5 + roll(5), { roll: 0 });
     return { update: () => scene.update() };
   } },
+  // Somebody calls. The voice gets clearer on the way to them.
+  { type: 'distress-call', family: 'distress', scale: 'regional', every: 1100, duration: 900, range: 3000, weight: (c) => 1.1 * (1 - 0.6 * c.sand), place: (c, spot, roll, land) => {
+    const a = c.truck.heading + (roll(1) - 0.5) * 1.3, d = between(roll(2), 800, 1300);
+    return openGround({ ...spot, x: c.truck.x + Math.sin(a) * d, z: c.truck.z + Math.cos(a) * d }, land, roll, 0.16, 50, 14, 320);
+  }, act: (h, field) => {
+    const roll = rolls(h), scene = new Scene(field, h, false), voice = roll(3) < 0.5 ? 'distress-1' : 'distress-2', mast = scene.spot(0, 0), pole = field.laid(mast.x, mast.z, 0, undefined, 3).scale(new THREE.Vector3(0.09, 6.2, 0.09));
+    scene.put(one(roll(4), ['tipper', 'hauler', 'armored']), 7, -5, 0.6, { roll: 1.5, lift: 1.1 }); scene.put('tent', -5, 4, 1.9); scene.put('generator', 1.6, 1.2, 0.4);
+    for (const [k, name] of ['drum', 'gas', 'pallet', 'trashbag', 'tire'].entries()) scene.loose(name, (roll(k + 20) - 0.5) * 16, (roll(k + 30) - 0.5) * 14, roll(k + 40) * 6);
+    return { update: (age) => {
+      scene.update();
+      const d = field.away(h.x, h.z), fade = smooth(900, 860, age);
+      field.stage.shape('box', pole, undefined, [0.2, 0.19, 0.18, 0]);
+      field.lamp({ x: mast.x, y: mast.y + 6.3, z: mast.z }, LIGHT.red, fade * (0.55 + 0.45 * Math.sin(age * 3)), 1.6, 9);
+      // Found: the tape stops. There was only the tape.
+      if (d < 13 && !h.data.found) { h.data.found = field.time || 1; field.sound.play('crack', { x: h.x, y: h.y + 1, z: h.z }, 0.7, 20, 1.6); }
+      if (!h.data.found) field.radio(voice, fade * smooth(1500, 70, d) ** 1.3);
+      else if (field.time - h.data.found < 7) field.sound.loop(h.id, 'static', { x: h.x, y: h.y + 1, z: h.z }, 0.5, 14);
+    } };
+  } },
   // Something fell here long ago, and somebody drew a line around it.
   { type: 'quarantine-crater', family: 'crater', scale: 'local', every: 1500, duration: 1e6, lasting: true, range: 1600, weight: (c) => (c.near || c.steep > 0.18 ? 0 : 0.45), place: (_c, spot, roll, land) => { const at = openGround(spot, land, roll, 0.13, 60, 12, 420); return at; }, act: (h, field) => {
     const roll = rolls(h), r = between(roll(1), 13, 19), soil = field.dust(h.x, h.z), tint = [soil.r * 0.6, soil.g * 0.58, soil.b * 0.56, 0];

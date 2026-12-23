@@ -236,8 +236,7 @@ export const ACCIDENTS: EventKind[] = [
         // Under the wheels it becomes a real one.
         if (Math.hypot(x - field.truck.x, z - field.truck.z) < 4.4 && field.truck.speed > 1) {
           const speed = one.v * (1 - Math.min(a, stop) / (1.3 * stop)) * (1 - lying);
-          one.gone = true;
-          if (!field.drop('tire', one.m, { x: s * speed, y: 0.4, z: c * speed })) continue;
+          one.gone = !!field.drop('tire', one.m, { x: s * speed, y: 0.4, z: c * speed });
         }
       }
       if (t < 16) field.sound.loop(`tires ${h.id}`, 'rattle', { x: h.x + s * t * 7, y: h.y, z: h.z + c * t * 7 }, 0.8 * smooth(16, 9, t), 40, 0.5);

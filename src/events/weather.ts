@@ -17,6 +17,8 @@ export interface Sky {
 }
 const CALM: Sky = { wind: 1, sand: 0, storm: 0, rain: 0, hail: 0, dark: 0, red: 0, ash: 0, mist: 0, eclipse: 0 };
 const PACE: Partial<Record<keyof Sky, number>> = { wind: 0.8, storm: 0.9, rain: 0.5, hail: 0.8 }; // 1/s
+const USUAL = Math.atan2(WIND.z, WIND.x);
+const TURN = 0.12; // rad/s
 const KEYS = Object.keys(CALM) as (keyof Sky)[];
 
 /** Each event says what it adds, the air follows slowly. */
@@ -26,19 +28,26 @@ export class Weather implements Sky {
   wet = 0;
   /** Direction the wind blows to. */
   readonly direction = new THREE.Vector2(WIND.x, WIND.z).normalize();
+  /** Where it turns to, slowly: the usual one unless a front says otherwise. */
+  private toward = USUAL;
   /** Strength at this moment, gusts included. */
   gust = 1;
   private readonly asked: Sky = { ...CALM, wind: 0 };
 
   begin(): void {
     for (const key of KEYS) this.asked[key] = 0;
+    this.toward = USUAL;
   }
 
   add(sky: Partial<Sky>): void {
     for (const key of KEYS) this.asked[key] = Math.max(this.asked[key], sky[key] ?? 0);
   }
 
+  blow(x: number, z: number): void { this.toward = Math.atan2(z, x); }
+
   update(dt: number, time: number, hour: number): void {
+    const now = Math.atan2(this.direction.y, this.direction.x), turn = Math.atan2(Math.sin(this.toward - now), Math.cos(this.toward - now)), to = now + Math.sign(turn) * Math.min(Math.abs(turn), TURN * dt);
+    this.direction.set(Math.cos(to), Math.sin(to));
     // Afternoons are windier.
     this.asked.wind += 0.75 + 0.5 * smooth(11, 17, hour) * (1 - smooth(18, 21, hour));
     for (const key of KEYS) this[key] += (this.asked[key] - this[key]) * (1 - Math.exp(-dt * (PACE[key] ?? 0.35)));
@@ -58,6 +67,7 @@ export class Weather implements Sky {
 
   clear(): void {
     Object.assign(this, CALM, { wet: 0 });
+    this.direction.set(Math.cos(USUAL), Math.sin(USUAL));
     this.begin();
   }
 }

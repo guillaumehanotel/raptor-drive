@@ -178,7 +178,7 @@ export const MYSTERIES: EventKind[] = [
         if (d < 120) field.solid(s.owner, s.m, s.box);
         if (!mute && (on || (since > 9 && since < 14))) field.lamp({ x: s.x, y: s.y + 0.3, z: s.z }, k % 3 ? LIGHT.red : [0.6, 1.4, 2.6], 0.9, 1.2, 5);
       }
-      if (!mute) { field.sound.loop(h.id, 'morse', { x: h.x, y: h.y + 5, z: h.z }, 0.7, 55, 0.8); field.sound.loop(`${h.id} hum`, 'hum', { x: h.x, y: h.y + 3, z: h.z }, 0.8, 45, 0.5); }
+      if (!mute) { field.radio('signal', smooth(3200, 60, d) ** 1.4); field.sound.loop(h.id, 'morse', { x: h.x, y: h.y + 5, z: h.z }, 0.7, 55, 0.8); field.sound.loop(`${h.id} hum`, 'hum', { x: h.x, y: h.y + 3, z: h.z }, 0.8, 45, 0.5); }
       void age;
     } };
   } },

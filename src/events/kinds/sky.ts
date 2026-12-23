@@ -151,7 +151,7 @@ export const FLYERS: EventKind[] = [
     } },
   { type: 'weather-balloon', family: 'flight', scale: 'local', every: 700, duration: 200, range: 5000, weight: flying((c) => 0.35 * during(c.hour, 6, 19)), place: (_c, spot, roll, land) => openGround(spot, land, roll, 0.4),
     act: (h, field) => ({ update: (age) => {
-      const { direction } = field.weather, x = h.x + direction.x * age * 3.4, z = h.z + direction.y * age * 3.4, y = h.y + 5 + age * 1.7;
+      const direction = { x: h.data.wx ??= field.weather.direction.x, y: h.data.wz ??= field.weather.direction.y }, x = h.x + direction.x * age * 3.4, z = h.z + direction.y * age * 3.4, y = h.y + 5 + age * 1.7;
       h.at.x = x; h.at.z = z;
       field.focus.set(x, y, z);
       field.stage.shape('balloon', field.stage.nearer(field.stage.pose(x, y, z, age * 0.2, 0.05 * Math.sin(age * 0.8), 0.05 * Math.sin(age)), 0.4));

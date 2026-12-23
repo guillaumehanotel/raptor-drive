@@ -1,0 +1,31 @@
+{
+  "voices": {
+    "siwis": { "model": "fr_FR-siwis-medium", "licence": "CC BY 4.0" },
+    "gilles": { "model": "fr_FR-gilles-low", "licence": "CC0" },
+    "paul": { "model": "fr_FR-gilles-low", "pitch": 0.9, "licence": "CC0" }
+  },
+  "messages": {
+    "front-n": { "voice": "siwis", "text": "Avis aux voyageurs. Un important front de sable arrive par le nord. Visibilité estimée à moins de cinquante mètres. Allumez vos phares, et ne vous arrêtez pas sur la route." },
+    "front-s": { "voice": "siwis", "text": "Avis aux voyageurs. Un important front de sable arrive par le sud. Visibilité estimée à moins de cinquante mètres. Allumez vos phares, et ne vous arrêtez pas sur la route." },
+    "front-e": { "voice": "siwis", "text": "Avis aux voyageurs. Un important front de sable arrive, venu de l'est. La visibilité est estimée à moins de cinquante mètres. Allumez vos phares, et ne vous arrêtez pas sur la route." },
+    "front-w": { "voice": "siwis", "text": "Avis aux voyageurs. Un important front de sable arrive par l'ouest. Visibilité estimée à moins de cinquante mètres. Allumez vos phares, et ne vous arrêtez pas sur la route." },
+    "rain": { "voice": "siwis", "text": "Avis aux voyageurs. De fortes pluies tombent sur la région. Les ravins peuvent se remplir en quelques minutes. Ne vous arrêtez pas sous les ponts." },
+    "lightning": { "voice": "siwis", "text": "Avis aux voyageurs. Des orages secs sont signalés dans le secteur. Éloignez-vous des pylônes et des citernes de carburant." },
+    "whirl": { "voice": "siwis", "text": "Avis aux voyageurs. Une tornade de sable a été aperçue dans la plaine. N'essayez pas de la traverser. Je répète, n'essayez pas de la traverser." },
+    "ash": { "voice": "siwis", "text": "Bulletin spécial. Le volcan s'est réveillé. Des cendres tombent sur toute la région. Gardez vos vitres fermées." },
+    "quake": { "voice": "siwis", "text": "Bulletin spécial. Une secousse vient d'être ressentie. Des chutes de pierres sont possibles dans les canyons. Restez à distance des parois." },
+    "horde": { "voice": "siwis", "text": "Avis aux voyageurs. Un très grand groupe de marcheurs traverse la plaine. Faites demi-tour si vous le pouvez, et surtout, n'utilisez pas votre klaxon." },
+    "train": { "voice": "siwis", "text": "Avis aux voyageurs. Un train de marchandises roule toujours sur la ligne. Personne ne répond à bord. Soyez prudents aux passages à niveau." },
+    "crash": { "voice": "siwis", "text": "Bulletin spécial. Nous avons perdu le contact avec un avion cargo. Une colonne de fumée a été aperçue au loin. Si vous voyez des survivants, prévenez-nous sur cette fréquence." },
+    "power": { "voice": "siwis", "text": "Bulletin spécial. Le courant vient d'être coupé dans une partie du secteur. Si vous entendez des alarmes, n'approchez pas. Vous ne serez pas les seuls à les entendre." },
+    "delta": { "voice": "gilles", "text": "Ici convoi Delta. On vient de perdre le troisième camion dans le sable. Si quelqu'un reçoit ce message, ralentissez. La route est encombrée." },
+    "bridge": { "voice": "gilles", "text": "Ici convoi Delta. Évitez le passage sous le viaduc. Je répète, évitez le viaduc. Il y en a au-dessus, et ils sautent sur les camions." },
+    "uruk": { "voice": "paul", "text": "À tous ceux qui m'entendent. Ils ont monté un barrage sur la route. Ce ne sont pas des marcheurs. Ils sont grands, ils sont armés, et ils réfléchissent." },
+    "pile-up": { "voice": "paul", "text": "Il y a eu une grosse collision sur l'autoroute. Ça brûle encore. On peut passer, mais il faut rouler au pas." },
+    "tanker": { "voice": "gilles", "text": "Attention, un camion-citerne est couché sur le bord de la route. Il y a du carburant partout. N'approchez pas avec une flamme." },
+    "bikers": { "voice": "paul", "text": "Si vous êtes sur la route, fermez vos portes. Des motards remontent vers vous, et ils roulent vite." },
+    "distress-1": { "voice": "gilles", "text": "Est-ce que quelqu'un m'entend ? Le camion s'est retourné. J'ai de l'eau pour deux jours. J'ai allumé une lampe rouge à côté du mât. Si vous captez mieux ma voix, c'est que vous approchez." },
+    "distress-2": { "voice": "paul", "text": "Je répète. Nous sommes au pied de l'antenne, à côté du camion renversé. La lampe rouge est allumée. Quand vous m'entendrez bien, vous serez arrivés. Venez, s'il vous plaît." },
+    "signal": { "voice": "siwis", "slow": 1.5, "text": "Sept. Trois. Un. Neuf. Sept. Trois. Un. Neuf." }
+  }
+}

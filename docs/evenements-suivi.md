@@ -27,7 +27,7 @@ Lot 14 (radio), puis 15 et bilan. Scripts de travail : `bench-results/night/` (h
 | 11 Géologie | fait | voir git |
 | 12 Tempêtes et phénomènes rares | fait | voir git |
 | 13 Chaînes et mystères | fait | voir git |
-| 14 Radio | à faire | |
+| 14 Radio | fait | voir git |
 | 15 Équilibrage | à faire | |
 | 16 Bilan, mail, extinction | à faire | |
 
@@ -41,6 +41,7 @@ Lot 14 (radio), puis 15 et bilan. Scripts de travail : `bench-results/night/` (h
 ## Mesures
 
 Événements coupés → activés, moyenne ms : lots 5 et 6, conduite 19,17 → 18,61, dunes 16,83 → 16,67 ; lots 7 à 9, conduite 18,44 → 19,17, dunes 16,67 → 16,67.
+ Lots 10 à 13, conduite 18,50 → 18,89, dunes 16,67 → 16,67.
 
 Banc 1920 × 1080, RTX 4070 Ti SUPER, moyenne ms / 95e centile / carte ms.
 
@@ -305,7 +306,7 @@ Banc 1920 × 1080, RTX 4070 Ti SUPER, moyenne ms / 95e centile / carte ms.
 | Cimetière de chars | adapté | chars alignés dans la base militaire |
 | Ballon captif de surveillance | écarté | aucun modèle libre convaincant |
 | Centre de lancement spatial | écarté | aucun modèle libre convaincant |
-| Cratère entouré d'un périmètre de quarantaine | à faire | |
+| Cratère entouré d'un périmètre de quarantaine | fait | `chains.ts` quarantine-crater |
 | Laboratoire improvisé sous des tentes | adapté | tentes du camp et du site fossile |
 | Drive-in abandonné avec écran géant | écarté | aucun modèle libre convaincant |
 | Parc d'attractions rouillé | écarté | aucun modèle libre convaincant |
@@ -392,75 +393,75 @@ Banc 1920 × 1080, RTX 4070 Ti SUPER, moyenne ms / 95e centile / carte ms.
 
 | Élément | État | Où, preuve ou raison |
 |---|---|---|
-| Klaxon d'un train lointain | à faire | |
-| Réacteur d'avion | à faire | |
-| Tonnerre qui résonne dans les canyons | à faire | |
-| Tôle qui claque dans un hangar | à faire | |
-| Câbles électriques qui sifflent | à faire | |
-| Hurlement de coyote | à faire | |
-| Cri de vautour | à faire | |
-| Éboulement derrière une montagne | à faire | |
-| Sirène lointaine | à faire | |
-| Moteur d'un véhicule invisible derrière une dune | à faire | |
-| Bourdonnement d'une ligne électrique | à faire | |
-| Crépitement d'un feu de camp | à faire | |
-| Grincement d'une éolienne | à faire | |
-| Bulletin radio sur un front de sable | à faire | |
-| Transmission improvisée | à faire | |
-| Signal de détresse plus clair en approchant | à faire | |
-| Canal radio indépendant de la musique | à faire | |
+| Klaxon d'un train lointain | fait | `trains.ts`, train-horn (Freesound, CC0) |
+| Réacteur d'avion | fait | `sky.ts`, son retardé par la distance |
+| Tonnerre qui résonne dans les canyons | adapté | `front.ts` strike : tonnerre retardé et étouffé par la distance, sans écho propre aux canyons |
+| Tôle qui claque dans un hangar | fait | `site-life.ts`, `micro.ts` |
+| Câbles électriques qui sifflent | fait | `site-life.ts`, `micro.ts` : vent et bourdonnement |
+| Hurlement de coyote | fait | `fauna.ts` coyotes, son synthétisé |
+| Cri de vautour | fait | `birds.ts`, son synthétisé |
+| Éboulement derrière une montagne | fait | `geology.ts`, son étouffé par la distance |
+| Sirène lointaine | fait | `night.ts`, `mysteries.ts` |
+| Moteur d'un véhicule invisible derrière une dune | adapté | `driver.ts` : le moteur s'entend avant de voir le véhicule, aucun événement réservé à cela |
+| Bourdonnement d'une ligne électrique | fait | `site-life.ts` |
+| Crépitement d'un feu de camp | fait | `field.ts` fire |
+| Grincement d'une éolienne | fait | `site-life.ts` |
+| Bulletin radio sur un front de sable | fait | `src/radio/bulletins.ts`, `tools/check-radio.mjs` |
+| Transmission improvisée | fait | `src/radio/bulletins.ts`, convoi Delta et témoins |
+| Signal de détresse plus clair en approchant | fait | `chains.ts` distress-call, `mysteries.ts` signal-station, `tools/check-radio.mjs` |
+| Canal radio indépendant de la musique | fait | `tools/check-radio.mjs`, station coupée |
 
 ## §17 Les packs d’assets à rechercher en priorité
 
 | Élément | État | Où, preuve ou raison |
 |---|---|---|
-| Déchets désertiques | à faire | |
-| Faune aérienne | à faire | |
-| Faune terrestre | à faire | |
-| Fret ferroviaire | à faire | |
-| Transport routier | à faire | |
-| Aéronautique | à faire | |
-| Accidents | à faire | |
-| Installations industrielles | à faire | |
-| Survivants | à faire | |
-| Signalisation animée | à faire | |
-| Catastrophes | à faire | |
+| Déchets désertiques | fait | `litter.ts`, `shapes.ts`, kit `props` |
+| Faune aérienne | adapté | formes originales de `shapes.ts`, aucun modèle libre convaincant |
+| Faune terrestre | adapté | Quaternius et 3DAssets.dev, coyote tiré du loup, lézard et serpent originaux |
+| Fret ferroviaire | fait | kit `vehicles` |
+| Transport routier | fait | kit `vehicles` |
+| Aéronautique | adapté | kit `sky`, chasseur et parachute originaux |
+| Accidents | adapté | épaves entières et pneus, pas de portières ni de moteurs séparés |
+| Installations industrielles | fait | kit `places` |
+| Survivants | fait | kits `places` et `props` |
+| Signalisation animée | adapté | `site-life.ts` : néons, projecteurs et balises, ni drapeau ni manche à air |
+| Catastrophes | adapté | rochers originaux, dalles et épaves du kit |
 
 ## §18 Ce que je développerais en premier
 
 | Élément | État | Où, preuve ou raison |
 |---|---|---|
 | Dust devils et rafales localisées | fait | lot 3 |
-| Vautours et oiseaux qui s'envolent | à faire | |
+| Vautours et oiseaux qui s'envolent | fait | `vultures`, `crows`, `startled-crows`, `hidden-horde` |
 | Déchets animés par le vent et le véhicule | fait | lot 3 |
 | Colonnes de fumée et incendies lointains | fait | `far-smoke`, `horizon-fire`, `burning-wreck` |
-| Passages d'avions et d'hélicoptères | à faire | |
+| Passages d'avions et d'hélicoptères | fait | `sky.ts` |
 | Événements sonores spatialisés | fait | `src/audio/world.ts` |
-| Enseignes, éclairages et vie nocturne | à faire | |
-| Accidents routiers procéduraux | à faire | |
-| Trains de marchandises | à faire | |
-| Hordes migratoires | à faire | |
-| Troupeaux d'animaux | à faire | |
-| Tempêtes géographiques | à faire | |
-| Véhicules autonomes et convois | à faire | |
-| Éboulements dynamiques | à faire | |
-| Événements en chaîne | à faire | |
-| 00:00 Départ au lever du soleil, légère brume dans la vallée. | à faire | |
-| 00:25 Une boule de branches sèches traverse la route. | à faire | |
-| 00:50 Des corbeaux décollent d'une voiture abandonnée. | à faire | |
-| 01:20 Deux chasseurs passent à très basse altitude. | à faire | |
-| 02:10 Un tourbillon de sable se forme au pied d'une dune. | à faire | |
-| 02:45 Le joueur aperçoit une colonne de fumée au loin. | à faire | |
-| 03:30 Un camion-citerne accidenté brûle sur le bord de la route. Une horde commence à arriver. | à faire | |
-| 04:15 Longue traversée silencieuse d'un lac salé. | à faire | |
-| 05:20 Un troupeau de chevaux galope parallèlement au véhicule. | à faire | |
-| 06:00 Un klaxon de train retentit derrière une montagne. | à faire | |
-| 06:40 Le joueur rejoint le train et roule à côté des wagons. | à faire | |
-| 07:30 Une fusée éclairante monte au-dessus d'un village. | à faire | |
-| 08:15 Le vent se renforce. Des papiers et des tôles traversent la route. | à faire | |
-| 09:00 Un immense front de sable apparaît à l'horizon. | à faire | |
-| 09:40 Un convoi militaire sort de la poussière en sens inverse. | à faire | |
-| 10:00 Le joueur est englouti par la tempête, seuls les phares des véhicules restent visibles. | à faire | |
+| Enseignes, éclairages et vie nocturne | fait | `site-life.ts`, `night.ts`, `neon` |
+| Accidents routiers procéduraux | fait | `accidents.ts` |
+| Trains de marchandises | fait | `trains.ts` |
+| Hordes migratoires | fait | `hordes.ts` |
+| Troupeaux d'animaux | fait | `herd.ts`, `fauna.ts` |
+| Tempêtes géographiques | fait | `storms.ts`, `front.ts` |
+| Véhicules autonomes et convois | fait | `driver.ts`, `traffic.ts` |
+| Éboulements dynamiques | fait | `geology.ts` |
+| Événements en chaîne | fait | `chains.ts` |
+| 00:00 Départ au lever du soleil, légère brume dans la vallée. | adapté | `morning-mist` ; le scénario est tiré au sort, pas joué à la seconde |
+| 00:25 Une boule de branches sèches traverse la route. | fait | `tumbleweed` |
+| 00:50 Des corbeaux décollent d'une voiture abandonnée. | fait | `startled-crows` |
+| 01:20 Deux chasseurs passent à très basse altitude. | fait | `fighters` |
+| 02:10 Un tourbillon de sable se forme au pied d'une dune. | fait | `dust-devil` |
+| 02:45 Le joueur aperçoit une colonne de fumée au loin. | fait | `far-smoke` |
+| 03:30 Un camion-citerne accidenté brûle sur le bord de la route. Une horde commence à arriver. | adapté | `leaking-tanker`, puis `wreck-crowd` |
+| 04:15 Longue traversée silencieuse d'un lac salé. | fait | périodes de calme de `director.ts` |
+| 05:20 Un troupeau de chevaux galope parallèlement au véhicule. | fait | `wild-horses`, allure « along » |
+| 06:00 Un klaxon de train retentit derrière une montagne. | fait | `freight-train`, train-horn |
+| 06:40 Le joueur rejoint le train et roule à côté des wagons. | fait | `freight-train`, wagons solides de près |
+| 07:30 Une fusée éclairante monte au-dessus d'un village. | fait | `signal-flare` |
+| 08:15 Le vent se renforce. Des papiers et des tôles traversent la route. | fait | `sand-front`, `flying-sheet`, `newspapers` |
+| 09:00 Un immense front de sable apparaît à l'horizon. | fait | `sand-front` |
+| 09:40 Un convoi militaire sort de la poussière en sens inverse. | adapté | `convoy`, sans garantie qu'il croise la tempête |
+| 10:00 Le joueur est englouti par la tempête, seuls les phares des véhicules restent visibles. | fait | `sand-front`, phares visibles dans le sable |
 
 ## §16 Règles du directeur
 
@@ -471,10 +472,10 @@ Banc 1920 × 1080, RTX 4070 Ti SUPER, moyenne ms / 95e centile / carte ms.
 | Budgets | fait | `RULES`, `BUDGET`, vérifiés par `tools/test-events.mjs` |
 | Gestionnaire sous 0,3 ms par image | fait | 0,03 à 0,10 ms par image mesuré par `tools/check-events.mjs` |
 | Probabilité pondérée | fait | `Schedule.weights` |
-| Aucun train hors des rails | à faire | |
-| Aucun troupeau sur une falaise | à faire | |
-| Aucun accident qui surgit devant le véhicule | à faire | |
-| Aucun obstacle incontournable | à faire | |
+| Aucun train hors des rails | fait | testé par `tools/test-events.mjs` |
+| Aucun troupeau sur une falaise | fait | testé par `tools/test-events.mjs` |
+| Aucun accident qui surgit devant le véhicule | fait | rencontres à plus de 330 m, testé |
+| Aucun obstacle incontournable | fait | `tools/check-paths.mjs` : passage de 2,6 m trouvé autour de toutes les scènes solides posées sur une route |
 | Aucun événement majeur répété | fait | délai par type et par famille, testé |
 | Aucun chargement au moment de l’apparition | fait | préchauffage avec le reste, `src/main.ts` |
 | Indépendant de la direction de la caméra | fait | tirage autour du véhicule, jamais de la caméra |

@@ -32,7 +32,7 @@ export function front(field: Field, h: Happening, age: number, o: Front): Passag
     red: Math.min(1, (0.16 + red) * near), dark: 0.42 * close + 0.25 * inside, wind: 0.7 * near + 1.5 * close + 1.3 * inside,
     sand: 0.22 * near + 0.5 * close, storm: o.blind * inside,
   });
-  weather.direction.set(fx, fz);
+  if (near + inside > 0.05) weather.blow(fx, fz);
   field.sound.loop(`front ${h.id}`, 'rumble', { x: h.at.x, y: truck.y, z: h.at.z }, 0.7 * k * (1 - passed), 420, 0.55);
 
   // The wall itself: always across the whole horizon, but each billow keeps its own place.
