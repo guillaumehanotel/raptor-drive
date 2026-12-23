@@ -59,6 +59,7 @@ import { WIND } from './worldgen';
 
 const CAR_KEY = 'raptor-drive:car';
 const FIXED_DT = 1 / 60;
+const MAX_LATE = 0.1; // s, beyond that the game slows down instead of catching up
 const RADIO_PATIENCE = 4000; // ms, then the game starts without it
 const TRAVEL_DISTANCE = 420; // m of the next desert, loaded before the sand settles
 const TUNING_SPEED = 0.25; // the world slows down while a station is being chosen
@@ -569,7 +570,7 @@ async function main(): Promise<void> {
   let tick = 0;
   const frame = (now: number) => {
     const real = last === null ? 0 : (now - last) / 1000;
-    const elapsed = bench ? FIXED_DT : THREE.MathUtils.clamp(real, 0, 0.1);
+    const elapsed = bench ? FIXED_DT : THREE.MathUtils.clamp(real, 0, MAX_LATE);
     last = now;
     if (map.isOpen) { // everything waits behind it, as it was
       controls.poll();
@@ -596,19 +597,17 @@ async function main(): Promise<void> {
     if (controls.pad.active) audio.wake();
     if (storm.blind) acc = 0;
     perf.begin('physics');
-    for (let steps = 0; acc >= FIXED_DT; steps++) {
-      if (trial.steps && steps >= trial.steps) { // the rest of this time is never played
-        const late = acc - (acc % FIXED_DT);
-        ride?.drop(late);
-        acc -= late;
-        break;
-      }
+    for (let steps = 0; acc >= FIXED_DT && (!trial.steps || steps < trial.steps); steps++) {
       step();
       acc -= FIXED_DT;
     }
     perf.end('physics');
+    if (acc > MAX_LATE) { // the next images catch up with the rest, but not with this much
+      ride?.drop(acc - MAX_LATE);
+      acc = MAX_LATE;
+    }
     // Physics runs at 60 Hz whatever the screen does: draw in between the last two steps.
-    const alpha = acc / FIXED_DT;
+    const alpha = Math.min(1, acc / FIXED_DT);
     vehicle.sync(alpha);
     entrance.update(vehicle, elapsed);
     debris.sync(alpha);
