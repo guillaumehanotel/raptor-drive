@@ -64,6 +64,21 @@ Contrôles : `node tools/test-events.mjs` (sans image), puis, après `npm run bu
 `node tools/check-lamps.mjs` (chaque lampe est posée sur quelque chose), et avec la carte graphique `node tools/check-events.mjs <dossier> <type…>` (captures) et `node tools/check-glare.mjs <image.jpg>` (éblouissement la nuit).
 Bancs d'essai : sans événements, sauf avec `&events` dans l'adresse ; `&event=<type>` en force un.
 
+## Les caisses de Gilbert
+
+À droite de chaque départ, Gilbert, employé municipal, a monté quelque chose : 21 installations (pyramide de caisses, château de
+cartes, bowling, dominos, tour Eiffel, buffet de mariage…) et 8 surprises rares (506 caisses, or massif, caisses qui s'enfuient,
+arrêt maladie…). Rien n'oblige à foncer dedans. Le jeu compte les destructions et Gilbert y répond : un mot différent devant chaque
+construction, des sangles après cinq d'affilée, du béton à la 25ᵉ, et à la 50ᵉ il prend le volant.
+
+- `src/gilbert/catalogue.ts` : textes, tirage sans répétition, raretés, mémoire (`raptor-drive:gilbert` dans le navigateur). Le tirage
+  est hors de la graine : un même lien donne le même désert, jamais le même Gilbert.
+- `src/gilbert/sets.ts` : les constructions. `src/gilbert/pile.ts` : leurs pièces, dessinées en lots, figées tant que rien ne va les
+  toucher (une pile de Rapier laissée libre s'écroule seule). `src/gilbert/index.ts` : l'emplacement (à plat, loin des poteaux) et la suite.
+- `?gilbert=<nom>` force une installation (`dominoes`, `five-hundred`, `sick`…). Les bancs d'essai montrent toujours les caisses.
+- `node tools/test-gilbert.mjs [nom…]` (après `npm run build`) : règles, puis chaque construction laissée seule et percutée à 100 km/h.
+- `node tools/build-light-props.mjs` : caisse et pneu allégés pour les grosses piles, ajoutés à `public/models/props.glb`.
+
 ## Zombies et Uruk-hai
 
 **Paramètres → Zombies, Uruk-hai et sang** active ou masque les deux populations et les effets associés. Le choix est mémorisé et activé par défaut. Les groupes de 3 à 7 errent près des routes et des installations. À moins de 35 m, ils se rapprochent du véhicule sans infliger de dégâts. Les missions restent inchangées.

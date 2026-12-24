@@ -67,6 +67,7 @@ export class Hud {
   private sinceTitle = Infinity;
   private still = 0;
   private stuck = 0;
+  private saying = 0; // s
   private air = { time: 0, left: 0 };
   private drift = { time: 0, left: 0, angle: 0 };
 
@@ -91,6 +92,13 @@ export class Hud {
   get goal(): Site | null { return this.mission.target; }
   choose(site: Site): void { this.mission.choose(site); }
   knows(site: Site): boolean { return this.discoveries.knows(site); }
+
+  /** Big words in the middle, for a moment. The first line is the largest. */
+  say(lines: string[]): void {
+    $('verdict').replaceChildren(...lines.map((line) => Object.assign(document.createElement('span'), { textContent: line.replace(/ (?=[:!?€])/g, '\u00a0') })));
+    $('verdict').hidden = false;
+    this.saying = 2.2 + 0.5 * lines.length;
+  }
 
   /** Another desert: its name is announced again. */
   arrive(): void {
@@ -121,6 +129,7 @@ export class Hud {
     this.navigation(s, dt);
     this.tricks(s, dt);
     this.score(s.kills);
+    if (this.saying > 0 && (this.saying -= dt) <= 0) $('verdict').hidden = true;
 
     const stopped = Math.abs(s.speed) < 0.5;
     this.still = stopped && !s.driving ? this.still + dt : 0;

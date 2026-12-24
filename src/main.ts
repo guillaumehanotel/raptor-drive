@@ -37,6 +37,8 @@ import { MenuCamera } from './menu-camera';
 import { Debris } from './debris';
 import { bakeDirtMap, Dirt } from './dirt';
 import { Props, WIND_TIME } from './props';
+import { Gilbert } from './gilbert';
+import { pileSamples } from './gilbert/pile';
 import { RADIO_URL, RadioPlayer, type Station } from './radio/player';
 import { RadioWheel } from './radio/wheel';
 import { blend, type Generation, generationOf, LATEST } from './biome-map';
@@ -322,6 +324,7 @@ async function main(): Promise<void> {
     events.renew(); // the roads and the places of the new one
     await terrain.ready(TRAVEL_DISTANCE);
     props.reset();
+    gilbert.begin();
     tracks.clear();
     spray.clear();
     vehicle.arrive();
@@ -369,6 +372,11 @@ async function main(): Promise<void> {
   events.init(!!bench);
   document.querySelector('#new-world')!.addEventListener('click', leaveWorld);
   const hud = new Hud(terrain);
+  const gilbert = new Gilbert(scene, world, terrain, debris, spray, events.sound, (kind, strength, at) => ears.hit(kind, strength, at), (lines) => hud.say(lines), (speed) => {
+    const { x, z } = vehicle.chassis.linvel();
+    vehicle.chassis.setLinvel({ x, y: speed, z }, true);
+  }, (places) => props.clear(places));
+  gilbert.begin();
   const map = new WorldMap(hud, (open) => {
     controls.paused = open;
     audio.hush(open);
@@ -633,6 +641,7 @@ async function main(): Promise<void> {
     const { x, z } = vehicle.chassis.translation();
     debris.capture(x, z);
     perf.time('physics.props', () => props.step(vehicle));
+    perf.time('physics.gilbert', () => gilbert.step(vehicle, events.field.honked, menu.started && !storm.blind, FIXED_DT));
     if (menu.started && zombies.enabled) perf.time('physics.zombies', () => zombies.step(vehicle, dirt, FIXED_DT));
   };
 
@@ -691,6 +700,7 @@ async function main(): Promise<void> {
     vehicle.sync(alpha);
     entrance.update(vehicle, elapsed);
     debris.sync(alpha);
+    perf.time('gilbert', () => { gilbert.sync(alpha); gilbert.update(camera.position); });
     const { x, z } = vehicle.body.position;
     menu.update(x, z, daylight.hour, elapsed);
     const driving = menu.progress >= 1;
@@ -800,7 +810,7 @@ async function main(): Promise<void> {
       steps.terrain.done();
     }),
     zombies.ready.then(() => {
-      extras = [terrain.samples(), samples.root, kitSamples(), props.samples(), zombies.samples(), events.samples(), standIns.samples];
+      extras = [terrain.samples(), samples.root, kitSamples(), props.samples(), pileSamples(), zombies.samples(), events.samples(), standIns.samples];
       return compile(renderer, scene, camera, extras, steps.materials);
     }),
     bench || rules ? garage.get(car)!.detail!.ready : null, // the same triangles for every run
@@ -866,7 +876,7 @@ async function main(): Promise<void> {
   }
 
   // Hooks for automated checks (headless browser).
-  (window as unknown as { __game: unknown }).__game = { map, help, clearness, garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming.size > 0 || !prepared.get(car)!.finished; }, journal, visits, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get detail() { return detail; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, debris, leftovers, scene, radio, player, RAPIER };
+  (window as unknown as { __game: unknown }).__game = { map, help, clearness, garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming.size > 0 || !prepared.get(car)!.finished; }, journal, visits, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get detail() { return detail; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, gilbert, debris, leftovers, scene, radio, player, RAPIER };
 }
 
 main().catch((err) => {

@@ -10,6 +10,7 @@ import type { Item, Junk, Kind } from './scatter';
 import { linkSky } from './sky';
 import { SUN, sunlit } from './sun';
 import type { Tile } from './survey';
+import { lend } from './gilbert/pile';
 import type { Terrain } from './terrain';
 import type { Vehicle } from './vehicle';
 
@@ -55,7 +56,6 @@ export class Props {
   private readonly boulders = new Map<Item, RAPIER.Collider>();
   private readonly junk = new Map<Tile, Loose[]>();
   private readonly fallen: Loose[] = [];
-  private start: Loose[] = [];
   private readonly shadows: THREE.InstancedMesh;
   private readonly frustum = new THREE.Frustum();
   private readonly projection = new THREE.Matrix4();
@@ -103,6 +103,11 @@ export class Props {
       });
     }
     for (const material of materials) blendWithGround(material);
+    // Gilbert piles them up beside the start: hundreds of them take the light copies.
+    for (const name of ['crate', 'tire', 'barrel', 'jerrycan']) for (const [level, as] of [['near', name], ['light', `${name}_light`]]) {
+      const parts = meshesOf(`${name}_${level}`);
+      if (parts.length) lend(as, parts.map(({ geometry, material }) => ({ geometry, material: material as THREE.Material })));
+    }
 
     // The real shadows stop about 25 m from the truck: beyond, a soft dark patch holds things on the ground.
     const quad = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -116,19 +121,31 @@ export class Props {
     scene.add(this.shadows);
 
     terrain.blocked = (x, z) => this.close.some((o) => o.kind === 'boulder' && Math.hypot(o.x - x, o.z - z) < this.width(o) / 2 + 3.2);
-    this.buildStart();
+  }
+
+  /** Round places where nothing grows, m: `around` holds them all. */
+  clear(places: { x: number; z: number; r: number }[]): void {
+    this.clearings = places;
+    const [first] = places, box = this.around;
+    box.r = first ? Math.max(...places.map(({ x, z, r }) => Math.hypot(x - first.x, z - first.z) + r)) : 0;
+    if (first) [box.x, box.z] = [first.x, first.z];
+    this.last.set(Infinity, Infinity);
+  }
+  private clearings: { x: number; z: number; r: number }[] = [];
+  private readonly around = { x: 0, z: 0, r: 0 };
+  private cleared(x: number, z: number): boolean {
+    const { around } = this;
+    return (x - around.x) ** 2 + (z - around.z) ** 2 < around.r ** 2 && this.clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r ** 2);
   }
 
   /** Another desert is loaded: nothing is left of the last one. */
   reset(): void {
-    for (const loose of [...this.start, ...this.fallen, ...Array.from(this.junk.values()).flat()]) this.debris.remove(loose);
-    this.start = [];
+    for (const loose of [...this.fallen, ...Array.from(this.junk.values()).flat()]) this.debris.remove(loose);
     this.fallen.length = 0;
     this.junk.clear();
     this.solidify(new Set());
     this.close = [];
     this.last.set(Infinity, Infinity);
-    this.buildStart();
   }
 
   /** Once per physics step: what does the truck run over? */
@@ -180,7 +197,7 @@ export class Props {
       loaded.add(tile);
       if (tile.items.length) this.settle(tile);
       for (const item of tile.items) {
-        if (item.state === 'gone') continue;
+        if (item.state === 'gone' || this.cleared(item.x, item.z)) continue;
         const d = Math.hypot(item.x - x, item.z - z);
         const reach = Math.min(REACH[item.kind], this.terrain.viewDistance);
         if (d > reach) continue;
@@ -327,16 +344,6 @@ export class Props {
     } else shape = RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z).setDensity(j.prop === 'crate' ? 45 : 150);
     const at = new THREE.Vector3(j.x, this.terrain.height(j.x, j.z) + rise * (1 + 2 * j.level) + 0.03, j.z);
     return this.debris.add(this.copy(model, s, new THREE.Vector3(0, j.prop === 'tire' ? 0 : half.y, 0)), shape, at, q, j.prop);
-  }
-
-  /** A pyramid of crates to drive through, on the level ground next to the start. */
-  private buildStart(): void {
-    const length = this.models.get('crate')!.size.z * JUNK_SCALE.crate + 0.06;
-    for (let level = 0; level < 4; level++) {
-      for (let i = 0; i < 4 - level; i++) {
-        this.start.push(this.drop({ prop: 'crate', x: -14 + (i + level / 2) * length, z: 13, yaw: Math.PI / 2, level, lying: false }));
-      }
-    }
   }
 
   /** The loose version of every object: drawn differently from the instanced one, so prepared separately. */

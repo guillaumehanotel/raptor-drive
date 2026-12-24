@@ -1,6 +1,6 @@
 # Idée : Gilbert et les caisses du départ
 
-État : idée notée le 24/12/2026, rien n'est commencé.
+État : **fait le 25/12/2026** (`src/gilbert/`, mode d'emploi dans le README). Les décisions prises sont à la fin.
 
 Transformer les caisses du départ en **gag récurrent de JPL, avec une mise en scène différente à chaque départ** : un petit
 rituel que le joueur a envie de découvrir et de détruire systématiquement. Priorité à l'humour visuel et aux situations
@@ -161,10 +161,19 @@ un compteur de destructions gardé dans le `localStorage`.
 - Barils, pneus et jerricans peuvent déjà être empilés et renversés de la même façon.
 - Un compteur gardé d'une partie à l'autre : celui des monstres éclatés (`src/zombies.ts`), modèle pour les destructions.
 
-## À décider
+## Décisions prises
 
-- Le tirage change à chaque départ, alors qu'un même lien doit donner le même désert (`?seed=`) : l'installation serait donc une
-  exception assumée, hors de la graine.
-- Ce qui compte comme « détruit » : première caisse touchée, ou une part de la construction renversée.
-- Le coût des grosses scènes (500 caisses, dominos sur 200 m, centaines de canards) sur un PC ordinaire : à mesurer avant de
-  les promettre.
+- **Hors de la graine** : le tirage change à chaque départ, même avec le même lien. Rien n'est répété avant d'avoir tout vu.
+- **Détruit = un dixième des pièces à terre** (quelques-unes suffisent pour le chantier ou le musée). Toucher une caisse au passage ne
+  compte pas. Une construction encore debout après 8 s de route est « épargnée » : elle remet à zéro la série d'affilée, pas le total.
+- **Renforts** : des sangles et des blocs toutes les 5 destructions d'affilée, du béton à la 25ᵉ.
+- **506 caisses** et pas 500 : c'est le compte exact d'une pyramide de 11 étages. Elles sont légères, sinon dix-neuf tonnes arrêtent
+  n'importe quel véhicule.
+- **Les dominos** : 130 pièces, 200 m le long de la route. La chute suit l’ordre de la file, elle n’est pas laissée au hasard des chocs.
+- **Emplacement** : l'endroit le plus plat à droite, visible depuis le départ, entre deux poteaux et jamais derrière l'un d'eux.
+
+## Coût mesuré
+
+Temps de physique par pas, sur trois déserts, percuté à 100 km/h (tour, sans carte graphique) : intact, 0,1 ms au plus ; au choc,
+moins de 1,2 ms pour toutes les installations, 2 ms (4 ms dans les pires moments) pour les 506 caisses. Un pas isolé à
+10 ms arrive au moment du premier contact des cartes, des bouteilles et du chantier.

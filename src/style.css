@@ -44,6 +44,12 @@ kbd.lit { padding: 1px 7px 1px; background: var(--amber); box-shadow: inset 0 -1
 #title-name { display: inline-block; transform-origin: left top; }
 /* A line opens under the name of a region seen for the first time. */
 #title::after { content: ''; display: block; width: min(360px, 50%); height: 4px; margin: 16px auto 0; background: var(--amber); animation: open 0.9s 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+/* What became of the works of Gilbert. */
+#verdict { position: fixed; inset: 21vh min(350px, 22vw) auto; text-align: center; text-wrap: balance; pointer-events: none;
+  font: italic 700 clamp(30px, 4.2vw, 76px)/1.05 var(--display); text-transform: uppercase; text-shadow: 0 2px 14px rgb(0 0 0 / 0.45); }
+#verdict span { display: block; }
+#verdict span + span { font-size: 0.58em; line-height: 1.2; }
+#verdict span + span:last-child { color: var(--amber); }
 @keyframes open { from { scale: 0 1; } }
 @media (prefers-reduced-motion: reduce) { #title::after { animation: none; } }
 #map { position: fixed; right: calc(var(--margin) - 12px); top: calc(var(--margin) - 12px); display: grid; justify-items: center; }
@@ -281,8 +287,8 @@ body:is(.pad, .touch) .keys, body:not(.pad) .buttons, body:not(.touch) .touches,
 #radio-steps { display: flex; gap: 3px; }
 #radio-steps i { width: 9px; height: 14px; background: rgb(242 239 230 / 0.17); }
 #radio-steps i.on { background: var(--amber); }
-#title, #tricks, #rescue, #help-button, #lesson, #credit { transition-property: display, opacity, translate; }
-.tuning :is(#touch, #title, #tricks, #rescue, #help-button, #lesson, #credit) { opacity: 0; }
+#title, #verdict, #tricks, #rescue, #help-button, #lesson, #credit { transition-property: display, opacity, translate; }
+.tuning :is(#touch, #title, #verdict, #tricks, #rescue, #help-button, #lesson, #credit) { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { #stations button, #stations img { transition: none; } }
 
 #credit { position: fixed; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 11px; opacity: 0.75; pointer-events: none; }
@@ -406,6 +412,8 @@ body:is(.pad, .touch) .keys, body:not(.pad) .buttons, body:not(.touch) .touches,
 #loading:not(.hidden) ~ #menu-place, #menu[hidden] ~ #menu-place { opacity: 0; }
 /* The name of the desert speaks alone. */
 body:has(#title:not([hidden])) #air { display: none; }
+body:has(#verdict:not([hidden])) #title { opacity: 0; }
+body:has(#verdict:not([hidden])) #tricks { translate: 0 11vh; }
 
 /* From the seat, the truck has its own dials and its own radio screen. */
 .cockpit :is(#playing, #speedometer svg) { display: none; }
@@ -422,7 +430,7 @@ body:has(#title:not([hidden])) #air { display: none; }
 body.menu:has(#garage:not([hidden])) #credit { display: none; } /* behind the vehicles; also under Crédits */
 
 /* The HUD waits for the driver. */
-body.menu :is(#touch, #place, #compass, #title, #tricks, #rescue, #map, #playing, #help-button, #lesson, #kills, #speedometer) { visibility: hidden; opacity: 0; }
+body.menu :is(#touch, #place, #compass, #title, #verdict, #tricks, #rescue, #map, #playing, #help-button, #lesson, #kills, #speedometer) { visibility: hidden; opacity: 0; }
 /* Drawn once under the loading screen, which must not be opaque or the browser would skip what it covers. */
 body.rehearsal :is(#touch, #place, #compass, #title, #tricks, #rescue, #map, #playing, #help-button, #lesson, #kills, #speedometer) { visibility: visible; opacity: 1; }
 body.rehearsal #loading { opacity: 0.999; transition: none; }
@@ -543,6 +551,7 @@ body.menu:has(#settings :is(#touch-size, #touch-opacity, [name^='touch-']):focus
 @media (max-width: 900px) {
   .touch #compass { display: none; }
   .touch #compass + #title { inset: 32vh 20px auto; font-size: clamp(30px, 6vw, 54px); }
+  .touch #verdict { inset: 32vh 20px auto; font-size: clamp(24px, 5vw, 44px); }
   .touch .trick { font-size: 26px; }
   .touch #tricks { top: 24px; }
   .touch #drift-gauge { width: 56px; }

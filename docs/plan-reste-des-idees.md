@@ -3,6 +3,9 @@
 Commencé le 24/12/2026 à partir de `5789bd2`. Demande : planifier toutes les idées encore ouvertes, puis tout faire sans pause.
 **À relire après chaque compactage, avant toute action.**
 
+**Périmètre précisé le 25/12/2026** : la demande visait les idées de terrain de la `gen=4`. Se font donc A1 et A2 (déjà commencés), puis les lots
+B tirés de `idees-gen4-curiosite.md` (B1 à B5, B7). A3 à A5, B6, C et D ne se font pas sans une nouvelle demande : leurs fiches restent des idées.
+
 États : `à faire`, `en cours`, `fait`, `adapté` (même idée, autre forme), `écarté` (raison donnée), `bloqué` (ce qu'il faut pour débloquer).
 
 ## Règles de travail
@@ -18,23 +21,23 @@ Commencé le 24/12/2026 à partir de `5789bd2`. Demande : planifier toutes les i
 
 | Lot | Contenu | Fiche | État | Commit |
 |---|---|---|---|---|
-| A1 | Pluie : gouttes relatives à la vitesse, vrais enregistrements, plus de poussière sur sol mouillé, gerbes, impacts, pare-brise, lavage de la carrosserie | `idees-pluie.md` | fait | `Pluie refaite` |
-| A2 | Caisses de Gilbert : 15 installations, messages, compteur, raretés | `idees-caisses-gilbert.md` | en cours | |
-| A3 | Conduite : braquage selon la vitesse, traînée en virage, départs et dosage du dérapage, air, moteur ; fourches et nacelle | `idees-physique-burnout3.md`, `plan-vehicules.md` | à faire | |
-| A4 | Objectifs : carnet du désert, score de style, chrono et fantôme, défi du jour, épaves et cassettes | `idees-objectifs.md` | à faire | |
-| A5 | Livraisons : cargaison fragile, carburant, argent, améliorations | `idees-objectifs.md` | à faire | |
+| A1 | Pluie : gouttes relatives à la vitesse, vrais enregistrements, plus de poussière sur sol mouillé, gerbes, impacts, pare-brise, lavage de la carrosserie | `idees-pluie.md` | fait | `bf4fa91` |
+| A2 | Caisses de Gilbert : 15 installations, messages, compteur, raretés | `idees-caisses-gilbert.md` | fait | `Gilbert` |
+| A3 | Conduite : braquage selon la vitesse, traînée en virage, départs et dosage du dérapage, air, moteur ; fourches et nacelle | `idees-physique-burnout3.md`, `plan-vehicules.md` | hors demande | |
+| A4 | Objectifs : carnet du désert, score de style, chrono et fantôme, défi du jour, épaves et cassettes | `idees-objectifs.md` | hors demande | |
+| A5 | Livraisons : cargaison fragile, carburant, argent, améliorations | `idees-objectifs.md` | hors demande | |
 | B1 | `gen=4` et scénarios de départ | `idees-gen4-curiosite.md` | à faire | |
 | B2 | Placement des lieux selon leur nature, variantes, un verbe par lieu | idem | à faire | |
 | B3 | Rôle de chaque triangle, liens entre lieux | idem | à faire | |
 | B4 | Nouvelles formations | idem | à faire | |
 | B5 | Silhouettes lointaines des grands monuments | idem | à faire | |
-| B6 | Villes abandonnées | `idees-villes.md` | à faire | |
+| B6 | Villes abandonnées | `idees-villes.md` | hors demande | |
 | B7 | Virées facultatives et `tools/test-exploration.mjs` | `idees-gen4-curiosite.md` | à faire | |
-| C1 | Histoire : moteur de tournée, bons de livraison, sous-titres | `idees-dernier-livreur.md` | à faire | |
-| C2 | Histoire : les cinq actes, missions à conduite particulière, bilan | idem | à faire | |
-| D1 | Arène : règles et physique partagées, sans réseau | `multijoueur-arene.md` | à faire | |
-| D2 | Arène : serveur, salons, prédiction, manche complète | idem | à faire | |
-| D3 | Arène : conteneur et mise en ligne | idem | à faire | |
+| C1 | Histoire : moteur de tournée, bons de livraison, sous-titres | `idees-dernier-livreur.md` | hors demande | |
+| C2 | Histoire : les cinq actes, missions à conduite particulière, bilan | idem | hors demande | |
+| D1 | Arène : règles et physique partagées, sans réseau | `multijoueur-arene.md` | hors demande | |
+| D2 | Arène : serveur, salons, prédiction, manche complète | idem | hors demande | |
+| D3 | Arène : conteneur et mise en ligne | idem | hors demande | |
 
 ## Pourquoi cet ordre
 
