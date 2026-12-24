@@ -1,7 +1,8 @@
 import { XboxPad } from './gamepad';
+import { TouchControls } from './touch';
 import { isMapKey } from './world-map';
 
-/** What the driver asks for. Keys give all or nothing, a gamepad anything in between. */
+/** What the driver asks for. Keys give all or nothing, a gamepad or a finger anything in between. */
 export interface DriveInput {
   throttle: number; // 0..1
   reverse: number; // 0..1, brakes first when rolling forward
@@ -10,7 +11,9 @@ export interface DriveInput {
   boost: boolean;
 }
 
-export type Command = 'reset' | 'recenter' | 'view' | 'newWorld' | 'help' | 'horn' | 'map';
+export type Command = 'reset' | 'recenter' | 'view' | 'newWorld' | 'help' | 'horn' | 'map' | 'radio';
+/** What is in the hands of the player: the labels follow. */
+export type Device = 'keys' | 'pad' | 'touch';
 
 // Read by physical key position (e.code) so ZQSD on AZERTY and WASD on QWERTY both work.
 const DRIVE_KEYS = {
@@ -25,10 +28,13 @@ const COMMAND_KEYS: Record<string, Command> = { KeyR: 'reset', KeyC: 'recenter',
 const RADIO_KEY = 'KeyE';
 const held = new Set(Object.values(DRIVE_KEYS).flat()).add(RADIO_KEY);
 
-/** Merges the keyboard and the gamepad: both work at any time, without a setting. */
+/** Merges the keyboard, the gamepad and the touch screen: all work at any time, without a setting. */
 export class Controls {
   readonly drive: DriveInput = { throttle: 0, reverse: 0, steer: 0, handbrake: false, boost: false };
   readonly pad = new XboxPad();
+  readonly touch: TouchControls;
+  /** Where to look, like the right stick of a gamepad. */
+  readonly look = { x: 0, y: 0 };
   /** The radio button is down. */
   radio = false;
   private radioTapped = false; // since the last poll: a quick press may start and end between two frames
@@ -38,11 +44,17 @@ export class Controls {
   paused = false;
   private readonly down = new Set<string>();
   private readonly stale = new Set<string>(); // held since the help was open: they wait to be pressed again
-  private usingPad = false;
+  private device: Device = 'keys';
 
-  constructor(private readonly commands: Record<Command, () => void>, private readonly onDevice: (pad: boolean) => void) {
+  constructor(private readonly commands: Record<Command, () => void>, scene: HTMLElement, private readonly onDevice: (device: Device) => void) {
+    this.touch = new TouchControls(commands, scene);
+    if (matchMedia('(hover: none) and (pointer: coarse)').matches) this.use('touch');
+    window.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') this.use('touch');
+      else if (this.device === 'touch' && e.pointerType === 'mouse') this.use('keys');
+    }, true);
     window.addEventListener('keydown', (e) => {
-      this.use(false);
+      if (!/^(Audio|Media|Power)/.test(e.key)) this.use('keys'); // the volume buttons of a tablet
       const command = isMapKey(e) ? 'map' : COMMAND_KEYS[e.code];
       if (!this.enabled && command !== 'newWorld') return;
       if (held.has(e.code)) {
@@ -71,33 +83,38 @@ export class Controls {
 
   /** Once per drawn frame, before the physics. */
   poll(): void {
-    const { pad, drive } = this;
+    const { pad, drive, touch, look } = this;
     const pressed = pad.poll();
-    if (pad.active) this.use(true);
+    if (pad.active) this.use('pad');
     if (!this.enabled || this.paused) {
+      touch.release();
+      look.x = look.y = 0;
       Object.assign(drive, { throttle: 0, reverse: 0, steer: 0, handbrake: true, boost: false });
       return;
     }
     for (const command of pressed) this.commands[command]();
 
     const key = (name: keyof typeof DRIVE_KEYS) => (DRIVE_KEYS[name].some((code) => this.down.has(code)) ? 1 : 0);
-    drive.throttle = Math.max(key('throttle'), pad.throttle);
-    drive.reverse = Math.max(key('reverse'), pad.brake);
-    drive.steer = Math.min(1, Math.max(-1, key('left') - key('right') - pad.steer));
+    drive.throttle = Math.max(key('throttle'), pad.throttle, touch.throttle);
+    drive.reverse = Math.max(key('reverse'), pad.brake, touch.reverse);
+    drive.steer = Math.min(1, Math.max(-1, key('left') - key('right') - pad.steer - touch.steer));
     this.radio = this.down.has(RADIO_KEY) || this.radioTapped || pad.radio;
     this.radioTapped = false;
-    drive.handbrake = key('handbrake') === 1 || pad.handbrake;
-    drive.boost = key('boost') === 1 || pad.boost;
+    drive.handbrake = key('handbrake') === 1 || pad.handbrake || touch.handbrake;
+    drive.boost = key('boost') === 1 || pad.boost || touch.boost;
+    look.x = Math.min(1, Math.max(-1, pad.look.x + touch.look.x));
+    look.y = Math.min(1, Math.max(-1, pad.look.y + touch.look.y));
   }
 
   /** Vibrates only when the gamepad is the one being used. */
   rumble(hit: number, buzz: number, dt: number): void {
-    this.pad.rumble(this.usingPad ? hit : 0, this.usingPad ? buzz : 0, dt);
+    const using = this.device === 'pad';
+    this.pad.rumble(using ? hit : 0, using ? buzz : 0, dt);
   }
 
-  private use(pad: boolean): void {
-    if (pad === this.usingPad) return;
-    this.usingPad = pad;
-    this.onDevice(pad);
+  private use(device: Device): void {
+    if (device === this.device) return;
+    this.device = device;
+    this.onDevice(device);
   }
 }

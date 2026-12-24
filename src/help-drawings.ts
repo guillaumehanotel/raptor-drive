@@ -1,4 +1,5 @@
 import { svg } from './svg';
+import { TOUCH_ICONS } from './touch';
 
 /** A drawn key or button, and the codes that light it up. */
 export interface Drawn { element: SVGElement; codes: string[] }
@@ -105,6 +106,34 @@ export function drawPad(): { root: SVGElement; keys: Drawn[] } {
   round('A', 418, 198, 19, 'A');
   round('View', 246, 162, 14);
   round('Menu', 314, 162, 14);
+  return { root, keys };
+}
+
+/** The screen while driving, as laid out by the style sheet. */
+export function drawTablet(): { root: SVGElement; keys: Drawn[] } {
+  const root = picture(640, 430, 'tablet');
+  const keys: Drawn[] = [];
+  svg('rect', { x: 2, y: 2, width: 636, height: 426, rx: 30, class: 'case' }, root);
+  const part = (code: string, shape: 'rect' | 'circle', place: Record<string, number>, icon = '', x = 0, y = 0, size = 0) => {
+    const element = svg('g', { class: 'key' }, root);
+    svg(shape, { ...place, class: 'top' }, element);
+    if (icon) svg('g', { class: 'line', transform: `translate(${x - size / 2} ${y - size / 2}) scale(${size / 24})` }, element).innerHTML = icon.replace(/^[^]*?<svg[^>]*>|<\/svg>\s*$/g, '');
+    keys.push({ element, codes: [code] });
+    return element;
+  };
+  const block = (name: keyof typeof TOUCH_ICONS, x: number, y: number, width: number, height: number) =>
+    part(`touch-${name}`, 'rect', { x, y, width, height, rx: 6 }, TOUCH_ICONS[name], x + width / 2, y + height / 2, Math.min(width, height) * 0.62);
+  part('touch-scene', 'rect', { x: 210, y: 90, width: 210, height: 220, rx: 14 });
+  (['help', 'view', 'radio', 'reset'] as const).forEach((name, i) => block(name, 30 + i * 44, 52, 36, 36));
+  block('horn', 30, 186, 36, 36);
+  part('touch-map', 'circle', { cx: 548, cy: 88, r: 58 });
+  const stick = part('touch-stick', 'circle', { cx: 92, cy: 306, r: 62 });
+  svg('circle', { cx: 92, cy: 306, r: 26, class: 'line' }, stick);
+  for (const [x, turn] of [[46, 270], [138, 90]]) svg('path', { d: ARROW, class: 'arrow', transform: `translate(${x} 306) rotate(${turn})` }, stick);
+  block('handbrake', 454, 210, 72, 58);
+  block('boost', 534, 210, 72, 58);
+  block('reverse', 454, 276, 72, 92);
+  block('throttle', 534, 276, 72, 92);
   return { root, keys };
 }
 

@@ -26,7 +26,7 @@ export class RadioWheel {
   private chosen = OFF;
   private heard = 0; // s left before tuning
   private pressed = -1; // s the key has been down, -1 = up
-  private pinned = false; // opened with the mouse: stays until a station is clicked
+  private pinned = false; // opened with the mouse or a finger: stays until a station is clicked
   private origin: { x: number; y: number } | null = null;
   private cardLeft = 0;
   private readonly waves = Array.from(document.querySelectorAll<HTMLElement>('#waves i'));
@@ -75,8 +75,7 @@ export class RadioWheel {
     $('radio-button').hidden = false;
     $('radio-button').addEventListener('click', (e) => {
       (e.currentTarget as HTMLElement).blur();
-      this.open();
-      this.pinned = true;
+      this.pick();
     });
     player.onChange = () => {
       if (this.isOpen) this.describe();
@@ -87,6 +86,13 @@ export class RadioWheel {
 
   get isOpen(): boolean {
     return !this.wheel.hidden;
+  }
+
+  /** Stays open until a station is chosen. */
+  pick(): void {
+    if (this.isOpen) return;
+    this.open();
+    this.pinned = true;
   }
 
   /** Once per drawn frame. `stick` and `volume` come from the gamepad. */

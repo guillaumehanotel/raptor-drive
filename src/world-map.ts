@@ -22,6 +22,8 @@ const ICONS = [{ size: 24, from: 7 }, { size: 27, from: 13 }, { size: 32, from: 
 const PAN = 700; // pixels/s with the keys or the stick
 const PAD_ZOOM = 2.2; // times per second
 const WHEEL = 0.0016;
+const LONG_PRESS = 450; // ms, chooses a place on a touch screen
+const SLOP = 14; // pixels, same as below for a finger
 const CLICK = 5; // pixels, a pointer that moved more was dragging
 const REACH = 22; // pixels around a place where it can be picked
 const NAME_CELL = 1500; // m, how finely the extent of a desert is looked at
@@ -56,6 +58,8 @@ export class WorldMap {
   private truck: Truck = { x: 0, z: 0, heading: 0 };
   private pointer: { x: number; y: number } | null = null;
   private pressed: { x: number; y: number; button: number; moved: boolean } | null = null;
+  private readonly fingers = new Map<number, { x: number; y: number }>();
+  private pressing = 0; // timer of the long press
   private aiming = false; // with a gamepad: the middle of the screen is the pointer
   private hovered: Site | null = null;
   private shown: Site[] = [];
@@ -87,11 +91,22 @@ export class WorldMap {
       e.preventDefault();
       canvas.setPointerCapture(e.pointerId);
       this.point(e);
+      clearTimeout(this.pressing);
+      if (e.pointerType === 'touch') {
+        this.fingers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+        if (this.fingers.size > 1) { this.pressed = null; return; } // two fingers zoom
+        this.pressing = window.setTimeout(() => {
+          if (!this.isOpen || !this.pressed || this.pressed.moved) return;
+          this.choose(this.at(this.pressed.x, this.pressed.y));
+          this.pressed = null;
+        }, LONG_PRESS);
+      }
       this.pressed = { x: e.offsetX, y: e.offsetY, button: e.button, moved: false };
     });
     canvas.addEventListener('pointermove', (e) => {
-      const { pressed } = this;
-      if (pressed && pressed.button !== 2 && (pressed.moved || Math.hypot(e.offsetX - pressed.x, e.offsetY - pressed.y) > CLICK)) {
+      const { pressed, fingers } = this;
+      if (fingers.size > 1 && fingers.has(e.pointerId)) return this.pinch(e);
+      if (pressed && pressed.button !== 2 && (pressed.moved || Math.hypot(e.offsetX - pressed.x, e.offsetY - pressed.y) > (e.pointerType === 'touch' ? SLOP : CLICK))) {
         this.pan(pressed.x - e.offsetX, pressed.y - e.offsetY);
         this.pressed = { ...pressed, x: e.offsetX, y: e.offsetY, moved: true };
       }
@@ -100,13 +115,15 @@ export class WorldMap {
     canvas.addEventListener('pointerup', (e) => {
       const { pressed } = this;
       this.pressed = null;
+      clearTimeout(this.pressing);
+      this.fingers.delete(e.pointerId);
       this.point(e);
       if (!pressed || pressed.moved || pressed.button !== e.button) return;
       if (e.button === 0) this.leave(e.offsetX, e.offsetY);
       else if (e.button === 2) this.choose(this.at(e.offsetX, e.offsetY));
     });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-    canvas.addEventListener('pointercancel', () => { this.pressed = null; });
+    canvas.addEventListener('pointercancel', (e) => { this.pressed = null; clearTimeout(this.pressing); this.fingers.delete(e.pointerId); });
     canvas.addEventListener('pointerleave', () => { if (!this.pressed) { this.pointer = null; this.stale = true; } });
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
@@ -126,6 +143,7 @@ export class WorldMap {
     this.truck = truck;
     this.isOpen = true;
     this.keys.clear();
+    this.fingers.clear();
     this.pressed = this.pointer = null;
     if (!this.idle.length && !this.asked.size) for (let n = 0; n < Math.min(WORKERS, Math.max(1, (navigator.hardwareConcurrency || 4) - 2)); n++) this.hire();
     this.dialog.showModal();
@@ -187,6 +205,19 @@ export class WorldMap {
     this.center.x += x * this.scale;
     this.center.z += y * this.scale;
     this.stale = true;
+  }
+
+  /** The ground stays under both fingers. */
+  private pinch(e: PointerEvent): void {
+    const measure = () => {
+      const [a, b] = [...this.fingers.values()];
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, gap: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) };
+    };
+    const before = measure();
+    this.fingers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+    const after = measure();
+    this.pan(before.x - after.x, before.y - after.y);
+    this.zoom(before.gap / after.gap, after.x, after.y);
   }
 
   /** What is under (x, y) stays there. */

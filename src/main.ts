@@ -25,6 +25,7 @@ import { Help } from './help';
 import { Hud } from './hud';
 import { WorldMap } from './world-map';
 import { Controls } from './input';
+import { onTap } from './touch';
 import { Daylight, randomHour } from './daylight';
 import { Menu } from './menu';
 import { Carousel } from './carousel';
@@ -345,7 +346,12 @@ async function main(): Promise<void> {
     help: () => openHelp(),
     horn: () => events.honk(),
     map: () => openMap(),
-  }, (pad) => document.body.classList.toggle('pad', pad));
+    radio: () => radio?.pick(),
+  }, renderer.domElement, (device) => {
+    document.body.classList.toggle('pad', device === 'pad');
+    document.body.classList.toggle('touch', device === 'touch');
+  });
+  document.getElementById('touch-radio')!.hidden = !radio;
   const input = controls.drive;
   const ears = new Ears(vehicle, world, terrain);
   props.onKnock = (material, strength, at) => ears.hit(material, strength, at);
@@ -368,7 +374,12 @@ async function main(): Promise<void> {
     const { x, z } = vehicle.body.position;
     map.open(terrain.generator, { x, z, heading: vehicle.drawnHeading });
   };
-  document.getElementById('minimap')!.addEventListener('click', openMap);
+  onTap(document.getElementById('minimap')!, openMap);
+  // The bar of the browser takes a slice of the screen. Not on an iPad, where dragging a finger down leaves the full screen.
+  document.getElementById('play')!.addEventListener('click', () => {
+    if (!document.body.classList.contains('touch') || document.fullscreenElement || 'standalone' in navigator) return;
+    document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
+  });
   const help = new Help((open, held) => {
     controls.paused = open;
     controls.release(held);
@@ -665,7 +676,9 @@ async function main(): Promise<void> {
     const driving = menu.progress >= 1;
     const { inside } = follow;
     const idle = tuning || !menu.started;
-    follow.steer(idle ? { x: 0, y: 0 } : look, idle ? 0 : zoom, elapsed);
+    follow.steer(idle ? { x: 0, y: 0 } : controls.look, idle ? 0 : zoom, elapsed);
+    const pinch = controls.touch.takePinch();
+    if (!idle && pinch !== 1) follow.zoom(pinch);
     const seated = inside && menu.progress > 0.6;
     const person = vehicle.rider ?? vehicle.driver;
     if (person) person.visible = !seated; // on the vehicle in the menu too

@@ -1,6 +1,6 @@
 import type { XboxPad } from './gamepad';
 import { type Action, type Cap, LESSONS } from './help-actions';
-import { drawCar, drawKeyboard, drawMouse, drawPad, type Drawn, engrave } from './help-drawings';
+import { drawCar, drawKeyboard, drawMouse, drawPad, drawTablet, type Drawn, engrave } from './help-drawings';
 
 const WHEEL_TIME = 250; // ms, a notch of the wheel has no release
 
@@ -12,6 +12,9 @@ function make<K extends keyof HTMLElementTagNameMap>(tag: K, name = '', ...child
   element.append(...children);
   return element;
 }
+
+/** The devices none of these can be done with, for the style sheet. */
+const missing = (actions: Action[]) => (['pad', 'touch'] as const).filter((device) => !actions.some((action) => action[device])).map((device) => `no-${device}`).join(' ');
 
 interface Row { action: Action; element: HTMLElement; caps: { element: HTMLElement; cap: Cap }[] }
 interface Page { tab: HTMLButtonElement; panel: HTMLElement; rows: Row[]; drawn: Drawn[]; car: SVGElement | null }
@@ -101,7 +104,7 @@ export class Help {
       const on = pressed || action === this.hovered;
       element.classList.toggle('lit', on);
       for (const { element: key, cap } of caps) key.classList.toggle('lit', action === this.hovered || isDown(cap));
-      if (action === this.hovered) for (const cap of [...action.keys, ...(action.pad ?? [])]) for (const code of cap.codes) lit.add(code);
+      if (action === this.hovered) for (const cap of [...action.keys, ...(action.pad ?? []), ...(action.touch ?? [])]) for (const code of cap.codes) lit.add(code);
       if (on && action.motion) motions.add(action.motion);
     }
     for (const { element, codes } of drawn) element.classList.toggle('lit', codes.some((code) => lit.has(code)));
@@ -129,7 +132,7 @@ export class Help {
       // Only the first way to do it stands out. The advanced ones stay discreet, like their rows.
       const used = new Map<string, string>();
       for (const action of all) {
-        for (const { codes, second } of [...action.keys, ...(action.pad ?? [])]) {
+        for (const { codes, second } of [...action.keys, ...(action.pad ?? []), ...(action.touch ?? [])]) {
           if (!used.has(codes[0])) used.set(codes[0], second || advanced?.includes(action) ? 'second' : 'used');
         }
       }
@@ -144,16 +147,17 @@ export class Help {
       const drawings = panel.querySelector('.drawings')!;
       const boards = make('div', 'boards keys', add('board', drawKeyboard()));
       const pads = make('div', 'boards buttons', add('board', drawPad()));
+      const tablet = make('div', 'boards touches', add('board', drawTablet()));
       const under = panel.querySelector<HTMLElement>('.under')!;
       if (id === 'drive') {
         page.car = drawCar();
         under.prepend(page.car);
       } else if (id === 'camera') under.append(add('keys', drawMouse()));
-      drawings.prepend(boards, pads);
+      drawings.prepend(boards, pads, tablet);
 
       const rows = panel.querySelector('.rows')!;
       rows.append(this.list(actions, page));
-      if (advanced) rows.append(make('details', '', make('summary', '', 'Commandes avancées'), this.list(advanced, page)));
+      if (advanced) rows.append(make('details', missing(advanced), make('summary', '', 'Commandes avancées'), this.list(advanced, page)));
       this.pages.push(page);
     });
   }
@@ -164,12 +168,13 @@ export class Help {
       const caps: Row['caps'] = [];
       const side = (name: string, all: Cap[]) => make('span', `caps ${name}`, ...all.map((cap) => {
         const element = make('kbd', cap.second ? 'second' : '');
-        engrave(element, cap.text);
+        if (cap.icon) element.innerHTML = cap.icon;
+        else engrave(element, cap.text);
         caps.push({ element, cap });
         return element;
       }));
-      const element = make('li', '', side('keys', action.keys), side('buttons', action.pad ?? []), make('span', 'action', action.label), make('span', 'gesture', make('span', 'keys', action.gesture), make('span', 'buttons', action.padGesture ?? action.gesture)));
-      if (!action.pad) element.classList.add('keys');
+      const element = make('li', '', side('keys', action.keys), side('buttons', action.pad ?? []), side('touches', action.touch ?? []), make('span', 'action', action.label), make('span', 'gesture', make('span', 'keys', action.gesture), make('span', 'buttons', action.padGesture ?? action.gesture), make('span', 'touches', action.touchGesture ?? action.gesture)));
+      element.className = missing([action]);
       if (action.radio) element.classList.add('radio');
       element.addEventListener('pointerenter', () => { this.hovered = action; });
       element.addEventListener('pointerleave', () => { if (this.hovered === action) this.hovered = null; });

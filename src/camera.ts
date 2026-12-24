@@ -68,9 +68,13 @@ export class FollowCamera {
 
     element.addEventListener('wheel', (e) => {
       e.preventDefault();
-      const factor = Math.exp(THREE.MathUtils.clamp(e.deltaY, -200, 200) * 0.001);
-      this.distance = THREE.MathUtils.clamp(this.distance * factor, 3, 60);
+      this.zoom(Math.exp(THREE.MathUtils.clamp(e.deltaY, -200, 200) * 0.001));
     }, { passive: false });
+  }
+
+  /** Times the distance to the vehicle. */
+  zoom(factor: number): void {
+    this.distance = THREE.MathUtils.clamp(this.distance * factor, 3, 60);
   }
 
   recenter(): void {
@@ -84,12 +88,12 @@ export class FollowCamera {
     localStorage.setItem(STORAGE_KEY, this.inside ? '1' : '0');
   }
 
-  /** Gamepad: the stick turns the view while it is held, then the view comes back. `zoom` is -1..1. */
+  /** Gamepad or finger: turns the view while it is held, then the view comes back. `zoom` is -1..1. */
   steer(look: { x: number; y: number }, zoom: number, dt: number): void {
     const ease = 1 - Math.exp(-7 * dt);
     this.glance.x += (look.x - this.glance.x) * ease;
     this.glance.y += (look.y - this.glance.y) * ease;
-    this.distance = THREE.MathUtils.clamp(this.distance * Math.exp(-1.2 * zoom * dt), 3, 60);
+    this.zoom(Math.exp(-1.2 * zoom * dt));
   }
 
   /** From the driver's seat: the view is bolted to the cabin, so every lean and landing is felt. */

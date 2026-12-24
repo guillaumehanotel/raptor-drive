@@ -198,7 +198,7 @@ kbd.lit { padding: 1px 7px 1px; background: var(--amber); box-shadow: inset 0 -1
 @media (max-width: 900px) { #help section { grid-template-columns: minmax(0, 1fr); } #help { font-size: 13px; } }
 
 /* Labels follow the device in use. */
-body.pad .keys, body:not(.pad) .buttons { display: none !important; }
+body:is(.pad, .touch) .keys, body:not(.pad) .buttons, body:not(.touch) .touches, body.pad .no-pad, body.touch .no-touch { display: none !important; }
 
 /* The truck */
 .drive { transition: display 0.2s, opacity 0.2s, translate 0.2s; transition-behavior: allow-discrete; }
@@ -282,7 +282,7 @@ body.pad .keys, body:not(.pad) .buttons { display: none !important; }
 #radio-steps i { width: 9px; height: 14px; background: rgb(242 239 230 / 0.17); }
 #radio-steps i.on { background: var(--amber); }
 #title, #tricks, #rescue, #help-button, #lesson, #credit { transition-property: display, opacity, translate; }
-.tuning :is(#title, #tricks, #rescue, #help-button, #lesson, #credit) { opacity: 0; }
+.tuning :is(#touch, #title, #tricks, #rescue, #help-button, #lesson, #credit) { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { #stations button, #stations img { transition: none; } }
 
 #credit { position: fixed; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 11px; opacity: 0.75; pointer-events: none; }
@@ -422,11 +422,11 @@ body:has(#title:not([hidden])) #air { display: none; }
 body.menu:has(#garage:not([hidden])) #credit { display: none; } /* behind the vehicles; also under Crédits */
 
 /* The HUD waits for the driver. */
-body.menu :is(#place, #compass, #title, #tricks, #rescue, #map, #playing, #help-button, #lesson, #kills, #speedometer) { visibility: hidden; opacity: 0; }
+body.menu :is(#touch, #place, #compass, #title, #tricks, #rescue, #map, #playing, #help-button, #lesson, #kills, #speedometer) { visibility: hidden; opacity: 0; }
 /* Drawn once under the loading screen, which must not be opaque or the browser would skip what it covers. */
-body.rehearsal :is(#place, #compass, #title, #tricks, #rescue, #map, #playing, #help-button, #lesson, #kills, #speedometer) { visibility: visible; opacity: 1; }
+body.rehearsal :is(#touch, #place, #compass, #title, #tricks, #rescue, #map, #playing, #help-button, #lesson, #kills, #speedometer) { visibility: visible; opacity: 1; }
 body.rehearsal #loading { opacity: 0.999; transition: none; }
-body.arriving :is(#place, #compass, #title, #map, #playing, #help-button, #lesson, #kills, #speedometer) { animation: arrive 0.8s backwards; }
+body.arriving :is(#touch, #place, #compass, #title, #map, #playing, #help-button, #lesson, #kills, #speedometer) { animation: arrive 0.8s backwards; }
 @keyframes arrive { from { opacity: 0; } }
 
 @media (max-width: 1100px) { #compass { width: 320px; height: auto; } #region { font-size: 26px; } }
@@ -452,3 +452,66 @@ body.arriving :is(#place, #compass, #title, #map, #playing, #help-button, #lesso
   #menu-region { font-size: 24px; }
 }
 #menu > #credits { height: auto; max-height: 90vh; overflow-y: auto; }
+
+/* Touch screen: steering under the left thumb, pedals under the right one, like the two halves of a handheld console. */
+#touch { display: none; transition: opacity 0.2s; }
+body.touch { --margin: max(20px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); --thumbs: max(24px, 11vh); --pedal: 108px; --stick: 156px;
+  overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+body.touch > :not(dialog, main) { touch-action: none; }
+.touch #touch { display: block; position: fixed; inset: 0; pointer-events: none; }
+#touch > * { pointer-events: auto; }
+#touch button { display: grid; place-items: center; padding: 0; border: 0; background: var(--panel); color: var(--bone); touch-action: none;
+  clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%, 0 12px); }
+#touch button[hidden] { display: none; }
+#touch button > * { pointer-events: none; }
+#touch button:is(.lit, :active) { background: var(--amber); color: var(--graphite); }
+#touch svg { width: 28px; height: 28px; stroke-width: 1.75; }
+#touch-actions { position: fixed; left: var(--margin); top: calc(var(--margin) + 88px); display: flex; gap: 10px; }
+#touch-actions button, #touch #touch-horn { width: 52px; height: 52px; }
+#touch #touch-horn { position: fixed; z-index: 1; left: var(--margin); bottom: calc(var(--thumbs) + var(--stick) + 18px); }
+#touch-steering { position: fixed; left: 0; bottom: 0; width: 38vw; height: calc(var(--thumbs) + var(--stick) + 90px); touch-action: none; }
+#touch-stick { position: absolute; left: var(--margin); bottom: var(--thumbs); box-sizing: border-box; width: var(--stick); height: var(--stick); border-radius: 50%;
+  display: grid; place-items: center; background: var(--panel); border: 2px solid rgb(242 239 230 / 0.3); pointer-events: none; }
+#touch-stick::before, #touch-stick::after { content: ''; position: absolute; top: calc(50% - 9px); border: 9px solid transparent; }
+#touch-stick::before { left: 0; border-right-color: var(--muted); }
+#touch-stick::after { right: 0; border-left-color: var(--muted); }
+#touch-stick.held { border-color: var(--amber); }
+#touch-knob { width: 68px; height: 68px; border-radius: 50%; background: var(--bone); box-shadow: var(--shadow); }
+.held #touch-knob { background: var(--amber); }
+#touch-pedals { position: fixed; right: var(--margin); bottom: var(--thumbs); display: grid; grid-template: calc(var(--pedal) * 0.82) calc(var(--pedal) * 1.25) / repeat(2, var(--pedal)); gap: 10px; touch-action: none; }
+#touch-pedals button { align-content: center; gap: 4px; font: 600 16px/1 var(--display); }
+#touch-pedals svg { width: 38px; height: 38px; }
+
+/* The rest of the screen makes room for the thumbs. */
+.touch #region { font-size: 24px; }
+.touch #help-button, .touch #radio-volume { display: none; }
+.touch #map, .touch.cockpit #map { left: auto; right: calc(var(--margin) - 8px); top: calc(var(--margin) - 8px); scale: 0.72; transform-origin: top right; }
+.touch #playing { top: calc(var(--margin) + 238px); pointer-events: none; }
+.touch #speedometer, .touch.cockpit #speedometer { left: 50%; right: auto; bottom: 24px; width: 150px; height: 64px; translate: -50%; text-shadow: 0 2px 8px rgb(0 0 0 / 0.8); }
+.touch #speedometer svg, .touch #speedometer::before { display: none; }
+.touch #speed { right: 58px; top: 0; text-align: right; font-size: 58px; }
+.touch #unit { right: 58px; top: 48px; text-align: right; font-size: 13px; }
+.touch #gear-badge { left: auto; right: 0; top: 2px; scale: 0.85; text-shadow: none; }
+.touch #kills, .touch.cockpit #kills { right: auto; left: calc(50% + 92px); bottom: 40px; font-size: 24px; }
+.touch #lesson { bottom: 116px; max-width: calc(100vw - 2 * var(--margin) - 4 * var(--pedal) - 60px); padding: 14px 22px; font-size: clamp(18px, 2.8vh, 26px); }
+.touch #rescue { min-height: 44px; display: flex; align-items: center; }
+.touch #rescue[hidden] { display: none; }
+#help kbd svg:not(.glyph), #lesson kbd svg:not(.glyph) { width: 1em; height: 1em; }
+.tablet .key .line { stroke-width: 2; }
+.tablet .key.used .line { stroke: var(--graphite); }
+/* Fingers are wider than a pointer. */
+.touch #menu #garage-head button { width: 52px; height: 44px; }
+.touch #world-map button { min-height: 48px; padding-inline: 20px; }
+.touch #settings fieldset span { padding: 12px 15px; }
+.touch #settings input[type='range'] { height: 44px; margin-bottom: 6px; }
+@media (max-width: 900px) { .touch #compass { display: none; } .touch #tricks { top: 24px; } }
+@media (orientation: portrait) { .touch #lesson { bottom: calc(var(--thumbs) + 2.1 * var(--pedal) + 50px); max-width: 80vw; } }
+@media (max-height: 640px) { .touch #playing { display: none; } .touch { --thumbs: 24px; } }
+@media (max-height: 480px) {
+  body.touch { --pedal: 86px; --stick: 128px; }
+  .touch #map, .touch.cockpit #map { scale: 0.45; }
+  .touch #region { font-size: 22px; }
+  .touch #touch-actions { top: calc(var(--margin) + 78px); }
+  #touch-actions button, #touch #touch-horn { width: 44px; height: 44px; }
+  #touch #touch-horn { left: calc(var(--margin) + 216px); bottom: auto; top: calc(var(--margin) + 78px); }
+}

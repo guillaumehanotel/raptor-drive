@@ -2,7 +2,7 @@
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>JPL · Jantes, poussière &amp; liberté</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon.png" type="image/png" sizes="48x48" />
@@ -39,6 +39,12 @@
         <div id="playing-artist"></div>
       </div>
       <img id="playing-logo" alt="" hidden />
+    </div>
+
+    <div id="touch">
+      <div id="touch-actions" role="group" aria-label="Commandes"></div>
+      <div id="touch-steering"><div id="touch-stick"><i id="touch-knob"></i></div></div>
+      <div id="touch-pedals" role="group" aria-label="Pédales"></div>
     </div>
 
     <button id="help-button" type="button"><kbd class="keys">H</kbd><kbd class="buttons">Croix ←</kbd>Comment jouer ?</button>
@@ -78,8 +84,8 @@
       <canvas></canvas>
       <div id="map-tag" role="status" hidden></div>
       <div id="map-legend">
-        <span><kbd class="keys">Clic gauche</kbd><kbd class="buttons">A</kbd> Se téléporter</span>
-        <span><kbd class="keys">Clic droit</kbd><kbd class="buttons">X</kbd> Choisir la destination</span>
+        <span><kbd class="keys">Clic gauche</kbd><kbd class="buttons">A</kbd><kbd class="touches">Toucher</kbd> Se téléporter</span>
+        <span><kbd class="keys">Clic droit</kbd><kbd class="buttons">X</kbd><kbd class="touches">Appui long</kbd> Choisir la destination</span>
       </div>
       <button type="button"><kbd class="keys">M</kbd><kbd class="buttons">B</kbd> Fermer</button>
     </dialog>
@@ -104,6 +110,7 @@
               <p class="buttons"><b>Essayez les boutons de votre manette.</b> Le véhicule reste à l’arrêt.</p>
               <p class="keys"><b>Pour démarrer</b>, maintenez <kbd>↑</kbd>. Sans la relâcher, appuyez sur <kbd>←</kbd> ou <kbd>→</kbd> pour tourner.</p>
               <p class="buttons"><b>Pour démarrer</b>, maintenez <kbd>RT</kbd>. Sans la relâcher, penchez le <kbd>stick gauche</kbd> pour tourner.</p>
+              <p class="touches"><b>Pour démarrer</b>, maintenez <kbd>Gaz</kbd> du pouce droit. Sans le relâcher, glissez le pouce gauche pour tourner.</p>
             </div>
           </div>
         </div>

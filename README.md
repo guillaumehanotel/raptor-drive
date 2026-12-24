@@ -248,6 +248,21 @@ main, stick droit = regarder autour, Y = replacer, Menu (☰) = accueil pour cha
 de véhicule puis reprise de la route, croix gauche = aide, Affichage = autre désert, croix droite = son. Elle vibre
 aux chocs, en glisse et sur le gravier (pas dans Firefox). L'aide affiche les boutons de l'appareil utilisé.
 
+## Tablette
+
+Sur un écran tactile, les commandes apparaissent d'elles-mêmes (`src/touch.ts`) : la direction sous le pouce gauche, les pédales sous
+le pouce droit. Un appui sur une touche du clavier ou de la manette les cache, un doigt sur l'écran les ramène.
+
+- **Direction** : progressive. Le rond vient sous le pouce où qu'il se pose, et le suit s'il va trop loin.
+- **Pédales** : le pouce glisse de l'une à l'autre. En partant de Gaz vers Boost ou Frein à main, l'accélérateur reste enfoncé.
+- **Paysage** : un doigt regarde autour, deux doigts rapprochent ou éloignent. **Mini-carte** : ouvre la carte du monde, où un appui
+  téléporte, un appui long choisit la destination et deux doigts zooment.
+- Sur Android, « Mode Libre » passe en plein écran. Pas sur iPad : y glisser un doigt vers le bas quitte le plein écran.
+- Les boutons réagissent au doigt posé (`onTap`), jamais à `click` : un navigateur n'en produit pas quand un autre doigt tient déjà Gaz.
+
+`node tools/check-touch.mjs` pose de vrais doigts, plusieurs à la fois, sur une tablette simulée, et vérifie la disposition sur quatre
+tailles d'écran (`OUT=dossier` garde les images, `CARD=1` passe par la carte graphique).
+
 ## Interface
 
 `src/hud.ts` pilote le HUD (`index.html`, `src/style.css`), toujours avec des données réelles du jeu.

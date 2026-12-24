@@ -1,6 +1,7 @@
 import { bench } from './benchmark';
 import { engrave } from './help-drawings';
 import type { DriveInput } from './input';
+import { TOUCH_ICONS } from './touch';
 
 const STORAGE_KEY = 'raptor-drive:tutorial';
 const PAUSE = 0.6; // s between two lessons
@@ -9,12 +10,13 @@ const LAST_TIME = 8; // s the last one stays when nobody presses the key
 
 interface State { speed: number; input: DriveInput }
 
-/** Text with keys between brackets, on the keyboard then on a gamepad. */
-const LESSONS: [string, string][] = [
-  ['Maintenez [↑] pour avancer', 'Maintenez [RT] pour avancer'],
-  ['Utilisez [←] et [→] pour tourner', 'Penchez le [stick gauche] pour tourner'],
-  ['Maintenez [↓] pour freiner', 'Maintenez [LT] pour freiner'],
-  ['En cas de problème, appuyez sur [R] pour remettre le véhicule sur ses roues', 'En cas de problème, appuyez sur [Y] pour remettre le véhicule sur ses roues'],
+/** Text with keys between brackets: on the keyboard, on a gamepad, on a touch screen. */
+const DEVICES = ['keys', 'buttons', 'touches'];
+const LESSONS: [string, string, string][] = [
+  ['Maintenez [↑] pour avancer', 'Maintenez [RT] pour avancer', 'Maintenez [Gaz] pour avancer'],
+  ['Utilisez [←] et [→] pour tourner', 'Penchez le [stick gauche] pour tourner', 'Glissez le pouce gauche vers [←] ou [→] pour tourner'],
+  ['Maintenez [↓] pour freiner', 'Maintenez [LT] pour freiner', 'Maintenez [Frein] pour freiner'],
+  ['En cas de problème, appuyez sur [R] pour remettre le véhicule sur ses roues', 'En cas de problème, appuyez sur [Y] pour remettre le véhicule sur ses roues', 'En cas de problème, touchez [reset] pour remettre le véhicule sur ses roues'],
 ];
 
 /** The first drive: one thing to do at a time, each gone once it is done. Seen once. */
@@ -60,11 +62,12 @@ export class Tutorial {
     this.written = this.step;
     this.element.replaceChildren(...LESSONS[this.step].map((text, i) => {
       const line = document.createElement('span');
-      line.className = i ? 'buttons' : 'keys';
+      line.className = DEVICES[i];
       line.append(...text.split(/[[\]]/).map((part, n) => {
         if (n % 2 === 0) return part;
         const key = document.createElement('kbd');
-        engrave(key, part);
+        if (part === 'reset') key.innerHTML = TOUCH_ICONS.reset;
+        else engrave(key, part);
         return key;
       }));
       return line;
