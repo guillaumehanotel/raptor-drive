@@ -1,5 +1,5 @@
 // Links shared before must open the very same place: those of the single deserts (`?seed=42`, without `gen`), and those
-// of the worlds with several deserts whose roads follow a grid (`gen=2`).
+// of the worlds with several deserts whose roads follow a grid (`gen=2`), then a network of their own (`gen=3`).
 // Run with node tools/test-links.mjs. --write takes the fingerprints again: only for a change of the old worlds that is wanted.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -24,7 +24,7 @@ async function fingerprints(seed, gen) {
     for (let k = 0; k < 900; k++) places.push(world.place((k % 30 - 15) * 811 + 3, (Math.floor(k / 30) - 15) * 797 + 5));
     print('ground', places);
     const sites = [], features = [];
-    for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { sites.push(world.atlas.places(i, j)); features.push(world.feature(i, j)); }
+    for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { sites.push(world.atlas.places(i, j)); features.push(gen > 2 ? world.featuresOf(i, j) : world.feature(i, j)); }
     print('sites', sites, world.atlas.district(0, 0).sites, world.atlas.district(-1, 1).sites);
     print('features', features);
     for (const [cx, cz] of [[0, 0], [-9, 14], [31, -22]]) {
@@ -38,7 +38,7 @@ async function fingerprints(seed, gen) {
   }
 }
 
-if (process.argv[2] === '--seed') for (const seed of process.argv[3].split(',')) for (const gen of [1, 2]) await fingerprints(Number(seed), gen);
+if (process.argv[2] === '--seed') for (const seed of process.argv[3].split(',')) for (const gen of [1, 2, 3]) await fingerprints(Number(seed), gen);
 else {
   const now = {}, groups = [0, 1, 2, 3, 4, 5].map((k) => SEEDS.filter((_, n) => n % 6 === k));
   const codes = await Promise.all(groups.map((seeds) => new Promise((done) => {

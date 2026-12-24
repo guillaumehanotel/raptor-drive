@@ -142,11 +142,33 @@
   "ground 31,-22": "625ffa312e00f57f",
   "tile 31,-22": "3932faa415ac0d2b"
  },
+ "0 gen 3": {
+  "ground": "c03ee51346679fda",
+  "sites": "a0e4dab9bd372881",
+  "features": "7a597504bf1b527c",
+  "ground 0,0": "6796efec6016d78f",
+  "tile 0,0": "4cbdc35391cd5e31",
+  "ground -9,14": "c61aad26fc1319bf",
+  "tile -9,14": "d8119a0b58a89d03",
+  "ground 31,-22": "ebf29a582b5b01be",
+  "tile 31,-22": "3932faa415ac0d2b"
+ },
  "1 gen 2": {
   "ground": "eb6a4ccca66c1a79",
   "sites": "3734d2525ef9c794",
   "features": "cd9b35f3b3341680",
   "ground 0,0": "7339e0cf36d99a19",
+  "tile 0,0": "be52fb90ae2741cd",
+  "ground -9,14": "185744240b4f53c7",
+  "tile -9,14": "1e33481ffef82166",
+  "ground 31,-22": "754cf6b90f3c2d54",
+  "tile 31,-22": "1c578ccc2dc82321"
+ },
+ "1 gen 3": {
+  "ground": "6028f6e4416c77fc",
+  "sites": "30f7a8c8d7506656",
+  "features": "5bfbecd9890a5cba",
+  "ground 0,0": "8828d2ee33151b85",
   "tile 0,0": "be52fb90ae2741cd",
   "ground -9,14": "185744240b4f53c7",
   "tile -9,14": "1e33481ffef82166",
@@ -164,6 +186,17 @@
   "ground 31,-22": "68cbb6fca0781842",
   "tile 31,-22": "29558f72797c4310"
  },
+ "2 gen 3": {
+  "ground": "83f9a0e35d33a0f2",
+  "sites": "320c492b6762ba8a",
+  "features": "07ef5c07c834688f",
+  "ground 0,0": "8613cc47984eefb5",
+  "tile 0,0": "1c578ccc2dc82321",
+  "ground -9,14": "c455ed088a3ef3db",
+  "tile -9,14": "0cf1b2621780e7b6",
+  "ground 31,-22": "68cbb6fca0781842",
+  "tile 31,-22": "29558f72797c4310"
+ },
  "3 gen 2": {
   "ground": "08e29c9f6715d68a",
   "sites": "064519716a8203ba",
@@ -175,11 +208,33 @@
   "ground 31,-22": "a67bb068946c92b9",
   "tile 31,-22": "1c578ccc2dc82321"
  },
+ "3 gen 3": {
+  "ground": "cc4a5e959e71aea5",
+  "sites": "c013da543bd43070",
+  "features": "f848c1074dc386be",
+  "ground 0,0": "96c3d5da1bf93dcd",
+  "tile 0,0": "8518c8a49711ebcb",
+  "ground -9,14": "c8986f71754b37b8",
+  "tile -9,14": "1c578ccc2dc82321",
+  "ground 31,-22": "a67bb068946c92b9",
+  "tile 31,-22": "1c578ccc2dc82321"
+ },
  "4 gen 2": {
   "ground": "696eca372a0fe217",
   "sites": "92c28065b1746daa",
   "features": "ec76683e1042d187",
   "ground 0,0": "1752a24e56c99617",
+  "tile 0,0": "1c578ccc2dc82321",
+  "ground -9,14": "9ceeddc678c0e0e4",
+  "tile -9,14": "a6267a571f851907",
+  "ground 31,-22": "1b6fc10e1ccacd2d",
+  "tile 31,-22": "1c578ccc2dc82321"
+ },
+ "4 gen 3": {
+  "ground": "81d508c2aa9f111e",
+  "sites": "093b03c92fac97f8",
+  "features": "b1541c4b4a78653b",
+  "ground 0,0": "d5ddac5369c1ca31",
   "tile 0,0": "1c578ccc2dc82321",
   "ground -9,14": "9ceeddc678c0e0e4",
   "tile -9,14": "a6267a571f851907",
@@ -197,11 +252,33 @@
   "ground 31,-22": "afe26c39be9aef74",
   "tile 31,-22": "692cdd3b34f30e39"
  },
+ "5 gen 3": {
+  "ground": "aa157477013ad91e",
+  "sites": "8b823c969ee61404",
+  "features": "766deaed984a3f27",
+  "ground 0,0": "c692a8a457ec26a1",
+  "tile 0,0": "bef6e1532850c7d8",
+  "ground -9,14": "9152d5ff709ad6d8",
+  "tile -9,14": "3dd73d2f0e37bcdf",
+  "ground 31,-22": "afe26c39be9aef74",
+  "tile 31,-22": "692cdd3b34f30e39"
+ },
  "42 gen 2": {
   "ground": "1ada271b80c858cd",
   "sites": "25cd2565af0a2e8e",
   "features": "e3101bb7a75c27dd",
   "ground 0,0": "008342799efe30a1",
+  "tile 0,0": "1c578ccc2dc82321",
+  "ground -9,14": "d7f9d208870f15aa",
+  "tile -9,14": "dbf9f48efa9b4906",
+  "ground 31,-22": "77e4a6d30c7e5273",
+  "tile 31,-22": "d034d6cc4dbfc56f"
+ },
+ "42 gen 3": {
+  "ground": "861ba81e88c1274c",
+  "sites": "d5d28aeb7c013d28",
+  "features": "edb9872029619501",
+  "ground 0,0": "1088b9f9ce6daebd",
   "tile 0,0": "1c578ccc2dc82321",
   "ground -9,14": "d7f9d208870f15aa",
   "tile -9,14": "dbf9f48efa9b4906",
@@ -219,6 +296,17 @@
   "ground 31,-22": "8a06ec17798980e4",
   "tile 31,-22": "114250fe092a2e26"
  },
+ "123 gen 3": {
+  "ground": "805e92a7e0d0cdb7",
+  "sites": "683cf1f7db176848",
+  "features": "26c1f3d0a212e97d",
+  "ground 0,0": "2c2e5435baf5ec6d",
+  "tile 0,0": "a1285241b8a7dd42",
+  "ground -9,14": "fb0be47573780763",
+  "tile -9,14": "710e6bf4d85b48dd",
+  "ground 31,-22": "8a06ec17798980e4",
+  "tile 31,-22": "114250fe092a2e26"
+ },
  "777 gen 2": {
   "ground": "83c563d353db6cbb",
   "sites": "73d29f233f0568d1",
@@ -230,6 +318,17 @@
   "ground 31,-22": "6ab14991b0338105",
   "tile 31,-22": "0bf860eb2a91682f"
  },
+ "777 gen 3": {
+  "ground": "2a91006cec584024",
+  "sites": "69931f3b517ee0db",
+  "features": "aea255798b965e34",
+  "ground 0,0": "1b31a01d59ca9dfa",
+  "tile 0,0": "4d9ad8a67c25c275",
+  "ground -9,14": "ee2ec851cb60d259",
+  "tile -9,14": "55fe9396d0145112",
+  "ground 31,-22": "262d30de2daa1e93",
+  "tile 31,-22": "c2c17435d598c009"
+ },
  "40961 gen 2": {
   "ground": "2614f3896dde7e0f",
   "sites": "d184efbe99a4edb0",
@@ -237,6 +336,17 @@
   "ground 0,0": "37b1b48391af7a45",
   "tile 0,0": "bb0ea04937d51d84",
   "ground -9,14": "af05923ec9daef60",
+  "tile -9,14": "1c578ccc2dc82321",
+  "ground 31,-22": "5903f18c9e0ce7ca",
+  "tile 31,-22": "1c578ccc2dc82321"
+ },
+ "40961 gen 3": {
+  "ground": "b492aa5ea607f887",
+  "sites": "7e1bd345955d623a",
+  "features": "b696fe78d062b726",
+  "ground 0,0": "52268a0eb414e6af",
+  "tile 0,0": "6ddbe4555216d4f8",
+  "ground -9,14": "d4582c43c3ed345c",
   "tile -9,14": "1c578ccc2dc82321",
   "ground 31,-22": "5903f18c9e0ce7ca",
   "tile 31,-22": "1c578ccc2dc82321"
@@ -252,6 +362,17 @@
   "ground 31,-22": "3c4e97e664511861",
   "tile 31,-22": "5f02449f339ed49f"
  },
+ "483921 gen 3": {
+  "ground": "4300385b27d15505",
+  "sites": "468f05071c358ad8",
+  "features": "4c703e43bcc71d88",
+  "ground 0,0": "73a05e96a5391332",
+  "tile 0,0": "1c578ccc2dc82321",
+  "ground -9,14": "6c400d59dfb19a98",
+  "tile -9,14": "1c578ccc2dc82321",
+  "ground 31,-22": "3c4e97e664511861",
+  "tile 31,-22": "5f02449f339ed49f"
+ },
  "999998 gen 2": {
   "ground": "8fe410b01af1649a",
   "sites": "9da436a4d1ea7480",
@@ -262,5 +383,16 @@
   "tile -9,14": "fd6ef3407eedd836",
   "ground 31,-22": "a4b3f34ad7dc5d5e",
   "tile 31,-22": "0a2d4ab40f6a5663"
+ },
+ "999998 gen 3": {
+  "ground": "a04bed0eb3629f97",
+  "sites": "180b3ad6c7d93d9a",
+  "features": "a804f060c9b42367",
+  "ground 0,0": "ea470bce2d898caa",
+  "tile 0,0": "a3e2599de885e950",
+  "ground -9,14": "104f39e90f0ed445",
+  "tile -9,14": "fd6ef3407eedd836",
+  "ground 31,-22": "f609d61e14b9d67e",
+  "tile 31,-22": "be21ba09410b9b21"
  }
 }
