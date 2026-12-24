@@ -124,16 +124,18 @@ export function drawTablet(): { root: SVGElement; keys: Drawn[] } {
   const block = (name: keyof typeof TOUCH_ICONS, x: number, y: number, width: number, height: number) =>
     part(`touch-${name}`, 'rect', { x, y, width, height, rx: 6 }, TOUCH_ICONS[name], x + width / 2, y + height / 2, Math.min(width, height) * 0.62);
   part('touch-scene', 'rect', { x: 210, y: 90, width: 210, height: 220, rx: 14 });
-  (['help', 'view', 'radio', 'reset'] as const).forEach((name, i) => block(name, 30 + i * 44, 52, 36, 36));
-  block('horn', 30, 186, 36, 36);
-  part('touch-map', 'circle', { cx: 548, cy: 88, r: 58 });
+  const ring = (name: keyof typeof TOUCH_ICONS, cx: number, cy: number, r: number) => part(`touch-${name}`, 'circle', { cx, cy, r }, TOUCH_ICONS[name], cx, cy, r * 1.2);
+  block('help', 400, 34, 38, 38);
+  block('radio', 446, 34, 38, 38);
+  ring('horn', 52, 212, 20);
+  part('touch-map', 'circle', { cx: 556, cy: 80, r: 50 });
   const stick = part('touch-stick', 'circle', { cx: 92, cy: 306, r: 62 });
   svg('circle', { cx: 92, cy: 306, r: 26, class: 'line' }, stick);
   for (const [x, turn] of [[46, 270], [138, 90]]) svg('path', { d: ARROW, class: 'arrow', transform: `translate(${x} 306) rotate(${turn})` }, stick);
-  block('handbrake', 454, 210, 72, 58);
-  block('boost', 534, 210, 72, 58);
-  block('reverse', 454, 276, 72, 92);
-  block('throttle', 534, 276, 72, 92);
+  ring('handbrake', 494, 228, 28);
+  ring('boost', 570, 200, 28);
+  block('reverse', 464, 268, 60, 100);
+  block('throttle', 540, 240, 60, 128);
   return { root, keys };
 }
 

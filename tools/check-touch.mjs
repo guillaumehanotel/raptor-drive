@@ -79,7 +79,7 @@ try {
   assert.equal((await drive()).throttle, 1);
   await down(2, stick);
   assert.equal((await drive()).steer, 0);
-  await slide(2, [stick[0] - 60, stick[1]]);
+  await slide(2, [stick[0] - 70, stick[1]]);
   let now = await drive();
   assert.ok(now.steer > 0.95 && now.throttle === 1, 'full left while accelerating');
   await slide(2, [stick[0] + 200, stick[1] + 30]);
@@ -99,14 +99,19 @@ try {
   ok('two thumbs: steering, throttle, boost, handbrake, brake');
 
   // A third finger, the two thumbs still down: the browser makes no click out of it.
+  await page.waitForFunction(() => !window.__game.menu.departing); // the camera first settles behind the vehicle
+  await tap('#touch-help');
+  assert.ok(await page.evaluate(() => window.__game.help.isOpen), 'pause with both thumbs busy');
+  await up(1); await up(2);
   const inside = await page.evaluate(() => window.__game.follow.inside);
-  await tap('#touch-view');
-  assert.equal(await page.evaluate(() => window.__game.follow.inside), !inside);
+  await shoot('pause');
+  await page.tap('#pause-view');
+  assert.deepEqual(await page.evaluate(() => [window.__game.follow.inside, window.__game.help.isOpen]), [!inside, false]);
   await page.waitForTimeout(500);
   await shoot('cockpit');
-  await tap('#touch-view');
+  await tap('#touch-help');
+  await page.tap('#pause-view');
   assert.equal(await page.evaluate(() => window.__game.follow.inside), inside);
-  await up(1); await up(2);
   now = await drive();
   assert.deepEqual([now.throttle, now.reverse, now.steer, now.boost, now.handbrake], [0, 0, 0, false, false].map((v, i) => (i === 2 ? now.steer : v)));
   assert.ok(now.steer === 0);
@@ -174,21 +179,38 @@ try {
   await page.waitForFunction(() => !window.__game.help.isOpen);
   ok('help and pause');
 
-  // Every control inside the screen, none over another, wide enough for a finger.
-  for (const size of SIZES.split(' ')) {
+  // The device as a steering wheel, by the sensor of the browser.
+  await page.evaluate(() => { const radio = document.querySelector('[name=touch-steering][value=tilt]'); radio.checked = true; radio.dispatchEvent(new Event('change')); });
+  const turnedBy = await page.evaluate(() => screen.orientation.angle);
+  const lean = async (angle) => { await cdp.send('DeviceOrientation.setDeviceOrientationOverride', { alpha: 0, beta: turnedBy === 90 ? angle : 0, gamma: turnedBy === 90 ? 0 : angle }); await page.waitForTimeout(500); return (await drive()).steer; };
+  assert.ok([0, 90].includes(turnedBy));
+  const [right, level, left] = [await lean(30), await lean(0), await lean(-15)];
+  assert.ok(right < -0.9 && Math.abs(level) < 0.05 && left > 0.2 && left < 0.7, `tilt: ${right} ${level} ${left}`);
+  assert.ok(!(await page.locator('#touch-stick').isVisible()));
+  ok('leaning steers, more or less');
+  await page.evaluate(() => { const radio = document.querySelector('[name=touch-steering][value=stick]'); radio.checked = true; radio.dispatchEvent(new Event('change')); });
+  assert.equal((await drive()).steer, 0);
+
+  // Every control inside the screen, none over another, wide enough for a finger: as they come, then large and for the left hand.
+  for (const [size, large] of SIZES.split(' ').flatMap((size) => [[size, false], [size, true]])) {
     const [width, height] = size.split('x').map(Number);
     await page.setViewportSize({ width, height });
-    await page.waitForTimeout(500);
-    const boxes = await page.evaluate(() => [...document.querySelectorAll('#touch button:not([hidden]), #touch-stick, #lesson:not([hidden]), #minimap, #speedometer')].map((e) => { const r = e.getBoundingClientRect(); return { name: e.id || e.ariaLabel, l: r.left, t: r.top, r: r.right, b: r.bottom }; }));
+    await page.evaluate((large) => {
+      const input = document.getElementById('touch-size'), side = document.querySelector(`[name=touch-pedals][value=${large ? 'left' : 'right'}]`);
+      input.valueAsNumber = large ? 120 : 100; input.dispatchEvent(new Event('input'));
+      side.checked = true; side.dispatchEvent(new Event('change'));
+    }, large);
+    await page.waitForTimeout(400);
+    const boxes = await page.evaluate(() => [...document.querySelectorAll('#touch button:not([hidden]), #touch-stick, #lesson:not([hidden]), #minimap, #speedometer, #place:not([hidden])')].map((e) => { const r = e.getBoundingClientRect(); return { name: e.id || e.ariaLabel, l: r.left, t: r.top, r: r.right, b: r.bottom }; }));
     const wrong = [];
     for (const [i, a] of boxes.entries()) {
       if (a.l < 0 || a.t < 0 || a.r > width || a.b > height) wrong.push(`${a.name} outside`);
-      if (Math.min(a.r - a.l, a.b - a.t) < 44) wrong.push(`${a.name} too small`);
+      if (a.name !== 'place' && Math.min(a.r - a.l, a.b - a.t) < 44) wrong.push(`${a.name} too small`);
       for (const b of boxes.slice(i + 1)) if (Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1) wrong.push(`${a.name} over ${b.name}`);
     }
-    await shoot(`size-${size}`);
-    assert.deepEqual(wrong, [], size);
-    ok(`layout ${size}`);
+    await shoot(`size-${size}${large ? '-large' : ''}`);
+    assert.deepEqual(wrong, [], `${size}${large ? ' large' : ''}`);
+    if (large) ok(`layout ${size}`);
   }
 
   await page.setViewportSize({ width: 1180, height: 820 });

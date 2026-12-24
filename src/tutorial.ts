@@ -13,10 +13,10 @@ interface State { speed: number; input: DriveInput }
 /** Text with keys between brackets: on the keyboard, on a gamepad, on a touch screen. */
 const DEVICES = ['keys', 'buttons', 'touches'];
 const LESSONS: [string, string, string][] = [
-  ['Maintenez [↑] pour avancer', 'Maintenez [RT] pour avancer', 'Maintenez [Gaz] pour avancer'],
-  ['Utilisez [←] et [→] pour tourner', 'Penchez le [stick gauche] pour tourner', 'Glissez le pouce gauche vers [←] ou [→] pour tourner'],
-  ['Maintenez [↓] pour freiner', 'Maintenez [LT] pour freiner', 'Maintenez [Frein] pour freiner'],
-  ['En cas de problème, appuyez sur [R] pour remettre le véhicule sur ses roues', 'En cas de problème, appuyez sur [Y] pour remettre le véhicule sur ses roues', 'En cas de problème, touchez [reset] pour remettre le véhicule sur ses roues'],
+  ['Maintenez [↑] pour avancer', 'Maintenez [RT] pour avancer', 'Maintenez [throttle] pour avancer'],
+  ['Utilisez [←] et [→] pour tourner', 'Penchez le [stick gauche] pour tourner', 'Glissez l’autre pouce vers [←] ou [→] pour tourner'],
+  ['Maintenez [↓] pour freiner', 'Maintenez [LT] pour freiner', 'Maintenez [reverse] pour freiner'],
+  ['En cas de problème, appuyez sur [R] pour remettre le véhicule sur ses roues', 'En cas de problème, appuyez sur [Y] pour remettre le véhicule sur ses roues', 'En cas de problème, touchez [help] puis « Replacer le véhicule »'],
 ];
 
 /** The first drive: one thing to do at a time, each gone once it is done. Seen once. */
@@ -66,7 +66,7 @@ export class Tutorial {
       line.append(...text.split(/[[\]]/).map((part, n) => {
         if (n % 2 === 0) return part;
         const key = document.createElement('kbd');
-        if (part === 'reset') key.innerHTML = TOUCH_ICONS.reset;
+        if (part in TOUCH_ICONS) key.innerHTML = TOUCH_ICONS[part as keyof typeof TOUCH_ICONS];
         else engrave(key, part);
         return key;
       }));

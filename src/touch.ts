@@ -4,9 +4,7 @@ import boostIcon from '@tabler/icons/outline/flame.svg?raw';
 import handbrakeIcon from '@tabler/icons/outline/parking-circle.svg?raw';
 import pauseIcon from '@tabler/icons/outline/player-pause.svg?raw';
 import radioIcon from '@tabler/icons/outline/radio.svg?raw';
-import resetIcon from '@tabler/icons/outline/refresh.svg?raw';
 import hornIcon from '@tabler/icons/outline/speakerphone.svg?raw';
-import viewIcon from '@tabler/icons/outline/steering-wheel.svg?raw';
 import type { Command } from './input';
 
 const STICK = { reach: 0.38, deadzone: 0.1, curve: 1.4 }; // share of its width to full lock, share of that, above 1: finer around the center
@@ -18,14 +16,14 @@ const PEDALS: [Pedal, string, string][] = [
   ['handbrake', 'Frein à main', handbrakeIcon], ['boost', 'Boost', boostIcon],
   ['reverse', 'Frein', brakeIcon], ['throttle', 'Gaz', throttleIcon],
 ];
+/** The rest is in the pause: the screen of a phone belongs to the desert. */
 const ACTIONS: [Command, string, string][] = [
-  ['help', 'Pause et aide', pauseIcon], ['view', 'Changer de vue', viewIcon], ['radio', 'Choisir une radio', radioIcon],
-  ['reset', 'Remettre sur ses roues', resetIcon], ['horn', 'Klaxonner', hornIcon],
+  ['help', 'Pause', pauseIcon], ['radio', 'Choisir une radio', radioIcon], ['horn', 'Klaxonner', hornIcon],
 ];
 /** The same drawings for the help. */
 export const TOUCH_ICONS = {
   throttle: throttleIcon, reverse: brakeIcon, handbrake: handbrakeIcon, boost: boostIcon,
-  help: pauseIcon, view: viewIcon, radio: radioIcon, reset: resetIcon, horn: hornIcon,
+  help: pauseIcon, radio: radioIcon, horn: hornIcon,
 };
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -45,7 +43,7 @@ export function onTap(element: HTMLElement, action: () => void): void {
   element.addEventListener('click', (e) => { if (e.timeStamp - touched > GHOST) action(); });
 }
 
-/** On-screen controls: steering under the left thumb, pedals under the right one, and the scene itself turns the view. */
+/** On-screen controls: steering under a thumb, pedals under the other, and the scene itself turns the view. */
 export class TouchControls {
   throttle = 0;
   reverse = 0;
@@ -71,7 +69,7 @@ export class TouchControls {
     }
     for (const [pedal, label, icon] of PEDALS) {
       const button = this.button(label, icon);
-      button.append(Object.assign(document.createElement('span'), { textContent: label }));
+      button.id = `touch-${pedal}`;
       this.pedals.set(pedal, button);
       $('touch-pedals').append(button);
     }

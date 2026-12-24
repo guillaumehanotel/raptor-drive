@@ -68,6 +68,7 @@
     </div>
     <div id="speedometer" class="drive">
       <svg viewBox="-140 -140 280 250" aria-hidden="true"></svg>
+      <div id="revs" aria-hidden="true"><i></i></div>
       <div id="speed">0</div>
       <div id="unit">km/h</div>
       <div id="gear-badge"><b id="gear"></b></div>
@@ -116,7 +117,7 @@
               <p class="buttons"><b>Essayez les boutons de votre manette.</b> Le véhicule reste à l’arrêt.</p>
               <p class="keys"><b>Pour démarrer</b>, maintenez <kbd>↑</kbd>. Sans la relâcher, appuyez sur <kbd>←</kbd> ou <kbd>→</kbd> pour tourner.</p>
               <p class="buttons"><b>Pour démarrer</b>, maintenez <kbd>RT</kbd>. Sans la relâcher, penchez le <kbd>stick gauche</kbd> pour tourner.</p>
-              <p class="touches"><b>Pour démarrer</b>, maintenez <kbd>Gaz</kbd> du pouce droit. Sans le relâcher, glissez le pouce gauche pour tourner.</p>
+              <p class="touches"><b>Pour démarrer</b>, maintenez la grande pédale. Sans la relâcher, glissez l’autre pouce pour tourner.</p>
             </div>
           </div>
         </div>
@@ -137,6 +138,8 @@
       </section>
       <footer>
         <button id="resume" type="button"><span class="road">Reprendre la partie</span><span class="home">Retour à l’accueil</span><kbd class="keys">Échap</kbd><kbd class="buttons">B</kbd></button>
+        <button id="pause-view" class="road touches extra" type="button">Changer de vue</button>
+        <button id="pause-reset" class="road touches extra" type="button">Replacer le véhicule</button>
         <button id="home-button" class="road" type="button">Quitter vers l’accueil</button>
       </footer>
     </dialog>
@@ -186,6 +189,18 @@
           <label><input type="radio" name="view" value="outside" /><span>Extérieure</span></label>
           <label><input type="radio" name="view" value="inside" /><span>Conducteur</span></label>
         </fieldset>
+        <fieldset class="touches">
+          <legend class="setting">Direction</legend>
+          <label><input type="radio" name="touch-steering" value="stick" /><span>Au pouce</span></label>
+          <label><input type="radio" name="touch-steering" value="tilt" /><span>Inclinaison</span></label>
+        </fieldset>
+        <fieldset class="touches">
+          <legend class="setting">Pédales</legend>
+          <label><input type="radio" name="touch-pedals" value="left" /><span>À gauche</span></label>
+          <label><input type="radio" name="touch-pedals" value="right" /><span>À droite</span></label>
+        </fieldset>
+        <div class="touches"><label class="setting" for="touch-size">Taille des commandes <output id="touch-size-value"></output></label><input id="touch-size" type="range" min="80" max="120" step="5" /></div>
+        <div class="touches"><label class="setting" for="touch-opacity">Opacité des commandes <output id="touch-opacity-value"></output></label><input id="touch-opacity" type="range" min="30" max="100" step="10" /></div>
         <fieldset>
           <legend class="setting">Résolution</legend>
           <label><input type="radio" name="resolution" value="auto" /><span>Auto</span></label>

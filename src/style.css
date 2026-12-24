@@ -399,7 +399,7 @@ body:is(.pad, .touch) .keys, body:not(.pad) .buttons, body:not(.touch) .touches,
 #menu #garage-strip button.failed { background: var(--red); color: var(--red); }
 #garage-strip .chevrons { display: none; position: absolute; left: 8px; top: 8px; font-size: 16px; }
 #garage-strip button[aria-busy='true'] .chevrons { display: inline-flex; }
-#menu-place { position: fixed; right: var(--margin); top: var(--margin); text-align: right; text-shadow: var(--shadow); font-weight: 600; font-variant-numeric: tabular-nums;
+#menu-place { pointer-events: none; position: fixed; right: var(--margin); top: var(--margin); text-align: right; text-shadow: var(--shadow); font-weight: 600; font-variant-numeric: tabular-nums;
   transition: opacity 0.7s; }
 #menu-region { font: 700 34px/1 var(--display); text-transform: uppercase; letter-spacing: 0.02em; }
 #menu-hour { margin-top: 5px; }
@@ -453,52 +453,88 @@ body.arriving :is(#touch, #place, #compass, #title, #map, #playing, #help-button
 }
 #menu > #credits { height: auto; max-height: 90vh; overflow-y: auto; }
 
-/* Touch screen: steering under the left thumb, pedals under the right one, like the two halves of a handheld console. */
+/* Touch screen: steering under a thumb, pedals under the other. The desert comes first: they are small and see-through, on larger zones. */
+#revs { display: none; }
 #touch { display: none; transition: opacity 0.2s; }
-body.touch { --margin: max(20px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); --thumbs: max(24px, 11vh); --pedal: 108px; --stick: 156px;
+body.touch { --margin: max(20px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); --top: max(16px, env(safe-area-inset-top, 0px)); --floor: max(14px, env(safe-area-inset-bottom, 0px)); --thumbs: max(24px, 9vh);
+  --fit: 1.35; --map: 0.54; --unit: calc(var(--fit) * var(--control-size, 1));
+  --pedal: max(44px, 60px * var(--unit)); --gas: calc(120px * var(--unit)); --round: max(44px, 52px * var(--unit)); --stick: calc(122px * var(--unit));
   overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 body.touch > :not(dialog, main) { touch-action: none; }
 .touch #touch { display: block; position: fixed; inset: 0; pointer-events: none; }
 #touch > * { pointer-events: auto; }
-#touch button { display: grid; place-items: center; padding: 0; border: 0; background: var(--panel); color: var(--bone); touch-action: none;
-  clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%, 0 12px); }
+#touch button { display: grid; place-items: center; padding: 0; border: 0; background: rgb(24 28 32 / 0.5); color: var(--bone); touch-action: none; }
 #touch button[hidden] { display: none; }
 #touch button > * { pointer-events: none; }
+#touch button:not(.lit, :active), #touch-stick:not(.held) { opacity: var(--control-opacity, 0.8); }
 #touch button:is(.lit, :active) { background: var(--amber); color: var(--graphite); }
-#touch svg { width: 28px; height: 28px; stroke-width: 1.75; }
-#touch-actions { position: fixed; left: var(--margin); top: calc(var(--margin) + 88px); display: flex; gap: 10px; }
-#touch-actions button, #touch #touch-horn { width: 52px; height: 52px; }
-#touch #touch-horn { position: fixed; z-index: 1; left: var(--margin); bottom: calc(var(--thumbs) + var(--stick) + 18px); }
-#touch-steering { position: fixed; left: 0; bottom: 0; width: calc(var(--margin) + var(--stick) + 36px); height: calc(var(--thumbs) + var(--stick) + 14px); touch-action: none; }
+#touch svg { width: 24px; height: 24px; stroke-width: 1.75; }
+#touch-actions { position: fixed; right: calc(var(--margin) + 288px * var(--map) + 4px); top: var(--top); display: flex; gap: 8px; }
+#touch-actions button { width: 44px; height: 44px; clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%, 0 10px); }
+#touch #touch-horn { position: fixed; z-index: 1; left: var(--margin); bottom: calc(var(--thumbs) + var(--stick) + 10px); width: 44px; height: 44px; border-radius: 50%; }
+#touch-steering { position: fixed; left: 0; bottom: 0; width: calc(var(--margin) + var(--stick) + 36px); height: calc(var(--thumbs) + var(--stick) + 8px); touch-action: none; }
 #touch-stick { position: absolute; left: var(--margin); bottom: var(--thumbs); box-sizing: border-box; width: var(--stick); height: var(--stick); border-radius: 50%;
-  display: grid; place-items: center; background: var(--panel); border: 2px solid rgb(242 239 230 / 0.3); pointer-events: none; }
-#touch-stick::before, #touch-stick::after { content: ''; position: absolute; top: calc(50% - 9px); border: 9px solid transparent; }
-#touch-stick::before { left: 0; border-right-color: var(--muted); }
-#touch-stick::after { right: 0; border-left-color: var(--muted); }
+  display: grid; place-items: center; background: rgb(24 28 32 / 0.32); border: 2px solid rgb(242 239 230 / 0.45); pointer-events: none; }
+#touch-stick::before, #touch-stick::after { content: ''; position: absolute; top: calc(50% - 7px); border: 7px solid transparent; }
+#touch-stick::before { left: 1px; border-right-color: var(--bone); }
+#touch-stick::after { right: 1px; border-left-color: var(--bone); }
 #touch-stick.held { border-color: var(--amber); }
-#touch-knob { width: 44%; aspect-ratio: 1; border-radius: 50%; background: var(--bone); box-shadow: var(--shadow); }
+#touch-knob { width: 40%; aspect-ratio: 1; border-radius: 50%; background: rgb(242 239 230 / 0.75); }
 .held #touch-knob { background: var(--amber); }
-#touch-pedals { position: fixed; right: var(--margin); bottom: var(--thumbs); display: grid; grid-template: calc(var(--pedal) * 0.82) calc(var(--pedal) * 1.25) / repeat(2, var(--pedal)); gap: 10px; touch-action: none; }
-#touch-pedals button { align-content: center; gap: 4px; font: 600 16px/1 var(--display); }
-#touch-pedals svg { width: 38px; height: 38px; }
+.tilting #touch-steering { display: none; }
+.tilting #touch #touch-horn { bottom: var(--thumbs); }
+/* Two pedals, the throttle taller, and a round button over each. The padding takes the presses that fall beside. */
+#touch-pedals { position: fixed; right: 0; bottom: 0; display: grid; grid-template: var(--round) var(--gas) / repeat(2, var(--pedal)); gap: 8px 10px; justify-items: center; align-items: end;
+  padding: 12px var(--margin) var(--thumbs) 24px; touch-action: none; }
+#touch-pedals button { width: var(--pedal); height: var(--gas); clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%, 0 10px); }
+#touch-pedals #touch-reverse { height: calc(var(--gas) * 0.78); }
+#touch-pedals :is(#touch-handbrake, #touch-boost) { position: relative; width: var(--round); height: var(--round); border-radius: 50%; clip-path: none; }
+#touch-pedals #touch-handbrake { translate: 0 calc(var(--gas) * 0.22); }
+#touch-pedals :is(#touch-throttle, #touch-reverse) { align-content: center; gap: 14px; }
+/* The grip of a pedal. */
+#touch-pedals :is(#touch-throttle, #touch-reverse)::after { content: ''; width: calc(var(--pedal) * 0.5); height: 20px; opacity: 0.45;
+  background: repeating-linear-gradient(currentColor 0 2px, transparent 2px 9px); }
+/* What is left of the stronger boost. */
+#touch-boost::before { content: ''; position: absolute; inset: -4px; border-radius: 50%; background: conic-gradient(var(--amber) var(--left, 0%), transparent 0);
+  mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); }
+#touch-boost.lit::before { background: conic-gradient(var(--bone) var(--left, 0%), transparent 0); }
+.lefty #touch-steering { left: auto; right: 0; }
+.lefty #touch-stick, .lefty #touch #touch-horn { left: auto; right: var(--margin); }
+.lefty #touch-pedals { right: auto; left: 0; padding-inline: var(--margin) 24px; }
+/* Seen while they are being adjusted. */
+body.menu:has(#settings :is(#touch-size, #touch-opacity, [name^='touch-']):focus) #touch { visibility: visible; opacity: 1; }
 
 /* The rest of the screen makes room for the thumbs. */
-.touch #region { font-size: 24px; }
-.touch #help-button, .touch #radio-volume { display: none; }
-.touch #map, .touch.cockpit #map { left: auto; right: calc(var(--margin) - 8px); top: calc(var(--margin) - 8px); scale: 0.72; transform-origin: top right; }
-.touch #playing { top: calc(var(--margin) + 238px); pointer-events: none; }
-.touch #speedometer, .touch.cockpit #speedometer { left: 50%; right: auto; bottom: 24px; width: 150px; height: 64px; translate: -50%; text-shadow: 0 2px 8px rgb(0 0 0 / 0.8); }
+.touch #region { overflow: hidden; font-size: 22px; text-overflow: ellipsis; white-space: nowrap; }
+.touch :is(#help-button, #radio-volume, #details, #scale) { display: none; }
+.touch:not(.menu) #credit { display: none; } /* under Crédits */
+.touch #place { top: var(--top); padding-left: 10px; border-left-width: 3px; max-width: calc(100vw - 2 * var(--margin) - 288px * var(--map) - 130px); }
+.touch #map, .touch.cockpit #map { left: auto; right: calc(var(--margin) - 8px); top: calc(var(--top) - 4px); scale: var(--map); transform-origin: top right; }
+.touch #playing { top: calc(var(--top) + 288px * var(--map) + 10px); pointer-events: none; }
+/* One instrument: the counter as a strip over the speed and the gear. */
+.touch #speedometer, .touch.cockpit #speedometer { left: 50%; right: auto; bottom: var(--floor); width: 176px; height: 60px; translate: -50%; background: rgb(24 28 32 / 0.62); text-shadow: none;
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); transition-property: display, opacity, translate, scale; }
 .touch #speedometer svg, .touch #speedometer::before { display: none; }
-.touch #speed { right: 58px; top: 0; text-align: right; font-size: 58px; }
-.touch #unit { right: 58px; top: 48px; text-align: right; font-size: 13px; }
-.touch #gear-badge { left: auto; right: 0; top: 2px; scale: 0.85; text-shadow: none; }
-.touch #kills, .touch.cockpit #kills { right: auto; left: calc(50% + 92px); bottom: 40px; font-size: 24px; }
-.touch #lesson { bottom: 116px; max-width: calc(100vw - 2 * var(--margin) - 4 * var(--pedal) - 60px); padding: 14px 22px; font-size: clamp(18px, 2.8vh, 26px); }
+.touch #revs { display: block; position: absolute; left: 14px; right: 10px; top: 8px; height: 9px; background: linear-gradient(90deg, rgb(242 239 230 / 0.3) 76.4%, rgb(229 83 61 / 0.6) 0);
+  mask: repeating-linear-gradient(100deg, #000 0 3px, transparent 3px 6px); }
+#revs i { position: absolute; inset: 0; background: linear-gradient(90deg, var(--amber) 76.4%, var(--red) 0); }
+.redline #revs i { background: var(--red); }
+@media (prefers-reduced-motion: no-preference) { .redline #revs i { animation: beat 0.5s ease-in-out infinite; } .touch #speedometer.boosted { scale: 1.06; } }
+.touch #speed { left: 12px; right: auto; top: 23px; width: 72px; text-align: right; font-size: 38px; transition: color 0.12s; }
+.touch #unit { left: 90px; right: auto; top: 38px; font-size: 13px; line-height: 1; }
+.touch #gear-badge { left: auto; right: 12px; top: 22px; width: 30px; height: 30px; clip-path: polygon(7px 0, 100% 0, 100% 100%, 0 100%, 0 7px); transition: background-color 0.12s; }
+.touch #gear { font-size: 27px; }
+.touch .boosted #speed { color: var(--amber); }
+.touch .boosted #gear-badge { background: var(--bone); }
+.touch #kills, .touch.cockpit #kills { right: auto; left: calc(50% + 100px); bottom: calc(var(--floor) + 18px); font-size: 22px; opacity: 0; transform-origin: left center; }
+.touch #lesson { bottom: calc(var(--floor) + 72px); max-width: calc(100vw - 2 * var(--margin) - var(--stick) - 2 * var(--pedal) - 80px); padding: 14px 22px; font-size: clamp(18px, 2.8vh, 26px); }
 .touch #rescue { min-height: 44px; display: flex; align-items: center; }
 .touch #rescue[hidden] { display: none; }
 #help kbd svg:not(.glyph), #lesson kbd svg:not(.glyph) { width: 1em; height: 1em; }
 .tablet .key .line { stroke-width: 2; }
 .tablet .key.used .line { stroke: var(--graphite); }
+.touch #help footer { flex-wrap: wrap; gap: 8px 14px; }
+#help footer .extra { padding: 0 1em; border: 2px solid var(--muted); border-radius: 4px; background: none; color: var(--bone); font-size: 1.25em; }
 /* Fingers are wider than a pointer. */
 .touch #menu #garage-head button { width: 52px; height: 44px; }
 .touch #world-map button { min-height: 48px; padding-inline: 20px; }
@@ -511,7 +547,7 @@ body.touch > :not(dialog, main) { touch-action: none; }
   .touch #tricks { top: 24px; }
   .touch #drift-gauge { width: 56px; }
 }
-@media (orientation: portrait) { .touch #lesson, .touch #rescue { bottom: calc(var(--thumbs) + 2.1 * var(--pedal) + 80px); } .touch #lesson { max-width: 80vw; } }
+@media (orientation: portrait) { .touch #lesson, .touch #rescue { bottom: calc(var(--thumbs) + var(--gas) + var(--round) + 40px); } .touch #lesson { max-width: 80vw; } }
 @media (max-height: 640px) { .touch #playing { display: none; } }
 @media (min-height: 501px) and (max-height: 640px) and (orientation: landscape) { .touch #menu #logo { margin-bottom: 20px; font-size: 100px; } .touch #menu :is(#motto, #story) { display: none; } .touch #menu > nav { height: auto; } }
 
@@ -530,17 +566,9 @@ body.touch > :not(dialog, main) { touch-action: none; }
   .touch #menu-place { top: 14px; }
   .touch #menu-region { font-size: 19px; }
   .touch #menu-hour { margin-top: 2px; font-size: 14px; }
-  .touch #region { font-size: 20px; }
-  .touch #details, .touch #mission { font-size: 14px; }
-  .touch #place { max-width: calc(100vw - 2 * var(--margin) - 150px); }
-  .touch #touch-actions button, #touch #touch-horn { width: 44px; height: 44px; }
-  .touch #touch-actions { gap: 6px; }
-  .touch #touch svg { width: 24px; height: 24px; }
-  .touch #touch-pedals svg { width: 30px; height: 30px; }
-  .touch #touch-pedals button { font-size: 14px; }
-  .touch #map, .touch.cockpit #map { scale: 0.42; }
-  .touch #speed { font-size: 48px; }
-  .touch #unit { top: 41px; }
+  body.touch { --fit: 1; --map: 0.32; }
+  .touch #region { font-size: 17px; }
+  .touch #mission { font-size: 14px; }
   .touch #rescue { font-size: 18px; white-space: nowrap; }
   .touch #lesson { font-size: 17px; }
   .touch #map-legend { gap: 8px 22px; max-width: calc(100% - 24px); padding: 9px 14px; font-size: 17px; }
@@ -556,14 +584,13 @@ body.touch > :not(dialog, main) { touch-action: none; }
   .touch #help section { gap: 1.6em; padding: 1.2em 0; }
   .touch #help .rows li { min-height: 44px; }
   .touch #help footer { position: sticky; bottom: 0; padding: 8px 0; background: rgb(20 23 26); }
-  .touch #help footer button { min-height: 44px; font-size: 16px; }
+  .touch #help footer button, .touch #help footer #home-button { min-height: 44px; padding: 0 12px; font-size: 14px; }
+  .touch #help footer { gap: 8px; }
+  .touch #help-paused { display: none; }
 }
 @media (max-height: 500px) {
-  body.touch { --thumbs: 20px; --pedal: 84px; --stick: 128px; }
-  .touch #touch-actions { left: auto; right: calc(var(--margin) + 134px); top: calc(var(--margin) - 8px); }
-  .touch #place { max-width: calc(100vw - 2 * var(--margin) - 370px); }
+  body.touch { --thumbs: max(18px, env(safe-area-inset-bottom, 0px)); }
   .touch #tricks { top: 70px; }
-  .touch #lesson { bottom: 92px; }
   .touch #menu #logo { font-size: 72px; }
   .touch #menu #motto, .touch #menu #story { display: none; }
   .touch #menu > #entries:not([hidden]) { display: flex; flex-wrap: wrap; column-gap: 26px; width: 400px; height: auto; margin-top: 16px; }
@@ -574,18 +601,19 @@ body.touch > :not(dialog, main) { touch-action: none; }
   .touch #help section:not([hidden]) { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); }
 }
 @media (max-height: 320px) {
-  body.touch { --thumbs: 12px; --pedal: 70px; --stick: 108px; }
+  body.touch { --thumbs: 12px; --floor: 8px; --fit: 0.8; --map: 0.27; }
   .touch #menu { --strip: 108px; }
   .touch #menu #logo, .touch #menu-place { display: none; }
-  .touch #map, .touch.cockpit #map { scale: 0.27; }
-  .touch #scale { display: none; }
   .touch #lesson { font-size: 14px; }
-  .touch #touch-actions { right: calc(var(--margin) + 92px); }
+  /* Beside the stick: over it, there is the map. */
+  .touch #touch #touch-horn { left: calc(var(--margin) + var(--stick) + 8px); bottom: var(--thumbs); }
+  .lefty #touch #touch-horn { left: auto; right: calc(var(--margin) + var(--stick) + 8px); }
 }
 @media (max-width: 600px) and (orientation: portrait) {
-  body.touch { --thumbs: 96px; --pedal: 76px; --stick: 116px; }
-  .touch #touch-actions { top: calc(var(--margin) + 92px); }
-  .touch #playing { top: calc(var(--margin) + 158px); max-width: 70vw; }
+  body.touch { --thumbs: calc(var(--floor) + 78px); }
+  .touch #touch-actions { left: var(--margin); right: auto; top: calc(var(--top) + 52px); }
+  .touch #place { max-width: calc(100vw - 2 * var(--margin) - 288px * var(--map) - 16px); }
+  .touch #playing { top: calc(var(--top) + 112px); max-width: 70vw; }
   .touch #tricks { top: 210px; flex-direction: column; align-items: center; gap: 8px; }
   /* The title above the vehicle, the buttons under it. */
   .touch #menu { grid-template-rows: auto 1fr; align-content: stretch; padding-top: 50px; background: linear-gradient(rgb(24 28 32 / 0.6), transparent 34%, transparent 52%, rgb(24 28 32 / 0.6) 72%); }
@@ -602,6 +630,8 @@ body.touch > :not(dialog, main) { touch-action: none; }
   .touch #map-legend { bottom: 72px; flex-direction: column; }
   .touch #help .rows li { grid-template-columns: 7.5em 1fr; gap: 0 1em; }
   .touch #help .gesture { grid-column: 2; }
+  .touch #help[data-from='road'] footer { display: grid; grid-template-columns: 1fr 1fr; }
+  .touch #help #resume { justify-content: center; }
   .touch #help .caps { grid-row: span 2; }
   .touch #help .caps kbd { font-size: 1.4em; }
   .touch #help-tabs button { flex: auto; padding-inline: 6px; line-height: 1.05; }

@@ -25,6 +25,7 @@ import { Help } from './help';
 import { Hud } from './hud';
 import { WorldMap } from './world-map';
 import { PHONE } from './device';
+import { TouchSettings } from './touch-settings';
 import { Controls } from './input';
 import { onTap } from './touch';
 import { Daylight, randomHour } from './daylight';
@@ -339,8 +340,9 @@ async function main(): Promise<void> {
     events.clear(); // nothing decided on the way
   }, () => {}, HOP);
   const glare = new Glare(scene, (x, z) => terrain.height(x, z));
+  const putBack = () => { vehicle.reset(); hud.tutorial.rescued(); dirt.wash(); zombies.wash(); };
   const controls = new Controls({
-    reset: () => { vehicle.reset(); hud.tutorial.rescued(); dirt.wash(); zombies.wash(); },
+    reset: putBack,
     recenter: () => follow.recenter(),
     view: () => follow.toggle(),
     newWorld: leaveWorld,
@@ -353,6 +355,7 @@ async function main(): Promise<void> {
     document.body.classList.toggle('touch', device === 'touch');
   });
   document.getElementById('touch-radio')!.hidden = !radio;
+  const touchSettings = new TouchSettings(controls.tilt);
   const input = controls.drive;
   const ears = new Ears(vehicle, world, terrain);
   props.onKnock = (material, strength, at) => ears.hit(material, strength, at);
@@ -377,12 +380,16 @@ async function main(): Promise<void> {
   };
   onTap(document.getElementById('minimap')!, openMap);
   // The bar of the browser takes a slice of the screen. Not on an iPad, where dragging a finger down leaves the full screen.
-  document.getElementById('play')!.addEventListener('click', () => {
+  const fillScreen = () => {
     if (!document.body.classList.contains('touch') || document.fullscreenElement || 'standalone' in navigator || matchMedia('(display-mode: fullscreen)').matches) return;
     // Upright, a phone has no room between the two thumbs.
     document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })
       .then(async () => { if (PHONE) await (screen.orientation as ScreenOrientation & { lock?(way: string): Promise<void> }).lock?.('landscape'); }).catch(() => {});
-  });
+  };
+  document.getElementById('play')!.addEventListener('click', () => { touchSettings.wake(); fillScreen(); });
+  document.getElementById('resume')!.addEventListener('click', () => { if (menu.started) fillScreen(); });
+  document.getElementById('pause-view')!.addEventListener('click', () => follow.toggle());
+  document.getElementById('pause-reset')!.addEventListener('click', putBack);
   const help = new Help((open, held) => {
     controls.paused = open;
     controls.release(held);
@@ -741,6 +748,7 @@ async function main(): Promise<void> {
       drifting: vehicle.drifting, slip: vehicle.slipAngle, airborne: vehicle.airborne,
       input,
       driving: vehicle.boosting || input.throttle > 0 || input.reverse > 0,
+      boosting: vehicle.boosting,
       mega: vehicle.megaLeft,
       kills: zombies.enabled ? zombies.kills : null,
     }, dt));

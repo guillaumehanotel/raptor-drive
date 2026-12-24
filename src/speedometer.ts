@@ -16,12 +16,14 @@ export class Speedometer {
   private readonly dial: SVGSVGElement;
   private readonly speed: HTMLElement;
   private readonly gear: HTMLElement;
+  private readonly revs: HTMLElement; // the same counter as a strip, on a touch screen
   private lit = -1;
 
-  constructor(root: HTMLElement) {
+  constructor(private readonly root: HTMLElement) {
     this.dial = root.querySelector('svg')!;
     this.speed = root.querySelector('#speed')!;
     this.gear = root.querySelector('#gear')!;
+    this.revs = root.querySelector('#revs i')!;
     // The lit ticks beat together: one group to animate, not forty lines.
     const [unlit, lit] = ['unlit', 'lit'].map((name) => svg('g', { class: name }, this.dial));
     for (let i = 0; i <= TICKS; i++) {
@@ -36,7 +38,7 @@ export class Speedometer {
     }
   }
 
-  update(speed: number, rpm: number, gear: string): void {
+  update(speed: number, rpm: number, gear: string, boosted = false): void {
     const kmh = String(Math.abs(Math.round(speed * 3.6)));
     if (this.speed.textContent !== kmh) this.speed.textContent = kmh;
 
@@ -52,9 +54,12 @@ export class Speedometer {
     const lit = Math.round((Math.min(rpm, MAX_RPM) / MAX_RPM) * TICKS);
     if (lit !== this.lit) {
       this.ticks.forEach((pair, i) => pair.forEach((tick) => tick.classList.toggle('on', i <= lit)));
+      this.revs.style.clipPath = `inset(0 ${(100 - (100 * lit) / TICKS).toFixed(1)}% 0 0)`;
       this.lit = lit;
     }
     this.dial.classList.toggle('warn', rpm > WARN_RPM);
     this.dial.classList.toggle('limit', rpm > LIMIT_RPM);
+    this.root.classList.toggle('redline', rpm > LIMIT_RPM);
+    this.root.classList.toggle('boosted', boosted);
   }
 }

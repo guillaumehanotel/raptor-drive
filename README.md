@@ -250,14 +250,21 @@ aux chocs, en glisse et sur le gravier (pas dans Firefox). L'aide affiche les bo
 
 ## Tablette et téléphone
 
-Sur un écran tactile, les commandes apparaissent d'elles-mêmes (`src/touch.ts`) : la direction sous le pouce gauche, les pédales sous
-le pouce droit. Un appui sur une touche du clavier ou de la manette les cache, un doigt sur l'écran les ramène.
+Sur un écran tactile, les commandes apparaissent d'elles-mêmes (`src/touch.ts`) : la direction sous un pouce, les pédales sous
+l'autre. Un appui sur une touche du clavier ou de la manette les cache, un doigt sur l'écran les ramène.
 
-- **Direction** : progressive. Le rond reste en place ; un pouce qui déborde garde la direction à fond.
-- **Pédales** : le pouce glisse de l'une à l'autre. En partant de Gaz vers Boost ou Frein à main, l'accélérateur reste enfoncé.
+- **Le décor d'abord** : commandes petites et transparentes, posées sur des zones d'appui plus larges qu'elles. Ce qui sert peu
+  (changer de vue, replacer le véhicule) est dans la pause, les crédits du véhicule dans l'écran Crédits.
+- **Direction** : progressive. Le rond reste en place ; un pouce qui déborde garde la direction à fond. Ou en inclinant l'appareil
+  (`src/tilt.ts`) : 28° pour braquer à fond ; sans capteur, le rond reste affiché.
+- **Pédales** : le pouce glisse de l'une à l'autre. En partant de l'accélérateur vers le boost ou le frein à main, il reste enfoncé.
+  L'anneau du boost montre ce qu'il reste du méga boost : le boost normal n'a pas de réserve.
+- **Compteur** : un seul bloc, compte-tours en bande. Le nombre de monstres éclatés n'apparaît que lorsqu'il change.
+- **Paramètres** : direction, côté des pédales, taille et opacité (`src/touch-settings.ts`), visibles pendant le réglage.
+- **Tailles** : tout part de `--fit` (écran) et `--control-size` (réglage), sur `body.touch` dans `src/style.css`.
 - **Paysage** : un doigt regarde autour, deux doigts rapprochent ou éloignent. **Mini-carte** : ouvre la carte du monde, où un appui
   téléporte, un appui long choisit la destination et deux doigts zooment.
-- Sur Android, « Mode Libre » passe en plein écran, et couche l'image sur un téléphone. Pas sur iPad : y glisser un doigt vers le bas quitte le plein écran.
+- Sur Android, « Mode Libre » et « Reprendre la partie » passent en plein écran, et couchent l'image sur un téléphone. Pas sur iPad : y glisser un doigt vers le bas quitte le plein écran.
 - **Installer le jeu** : menu du navigateur → « Ajouter à l'écran d'accueil » (sur iPhone et iPad : Partager → « Sur l'écran d'accueil »). Il s'ouvre alors
   sans barre d'adresse (`public/manifest.webmanifest`). Icônes : `node tools/build-icons.mjs`. Pas de mode hors ligne.
 - Petits écrans : fin de `src/style.css`. Debout, le menu place le véhicule entre le titre et les boutons (`covered` dans `src/menu-camera.ts`).

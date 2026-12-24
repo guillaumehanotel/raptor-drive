@@ -1,4 +1,5 @@
 import { XboxPad } from './gamepad';
+import { Tilt } from './tilt';
 import { TouchControls } from './touch';
 import { isMapKey } from './world-map';
 
@@ -33,6 +34,7 @@ export class Controls {
   readonly drive: DriveInput = { throttle: 0, reverse: 0, steer: 0, handbrake: false, boost: false };
   readonly pad = new XboxPad();
   readonly touch: TouchControls;
+  readonly tilt = new Tilt();
   /** Where to look, like the right stick of a gamepad. */
   readonly look = { x: 0, y: 0 };
   /** The radio button is down. */
@@ -85,6 +87,7 @@ export class Controls {
   poll(): void {
     const { pad, drive, touch, look } = this;
     const pressed = pad.poll();
+    this.tilt.update();
     if (pad.active) this.use('pad');
     if (!this.enabled || this.paused) {
       touch.release();
@@ -97,7 +100,7 @@ export class Controls {
     const key = (name: keyof typeof DRIVE_KEYS) => (DRIVE_KEYS[name].some((code) => this.down.has(code)) ? 1 : 0);
     drive.throttle = Math.max(key('throttle'), pad.throttle, touch.throttle);
     drive.reverse = Math.max(key('reverse'), pad.brake, touch.reverse);
-    drive.steer = Math.min(1, Math.max(-1, key('left') - key('right') - pad.steer - touch.steer));
+    drive.steer = Math.min(1, Math.max(-1, key('left') - key('right') - pad.steer - touch.steer - (this.device === 'touch' ? this.tilt.steer : 0)));
     this.radio = this.down.has(RADIO_KEY) || this.radioTapped || pad.radio;
     this.radioTapped = false;
     drive.handbrake = key('handbrake') === 1 || pad.handbrake || touch.handbrake;

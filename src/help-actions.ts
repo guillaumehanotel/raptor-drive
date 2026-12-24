@@ -42,7 +42,7 @@ const second = (text: string, ...codes: string[]): Cap => ({ text, codes, second
 const icon = (name: keyof typeof TOUCH_ICONS): Cap => ({ text: '', codes: [`touch-${name}`], icon: TOUCH_ICONS[name] });
 
 const [HOLD, PRESS, TURN] = ['Maintenir', 'Appuyer', 'Tourner'];
-const [TOUCH, SLIDE] = ['Toucher', 'Glisser le pouce gauche'];
+const [TOUCH, SLIDE] = ['Toucher', 'Glisser le pouce, ou incliner'];
 
 /** Everything the player can do. The rows and the lit keys of the drawings come from here. */
 export const LESSONS: Lesson[] = [
@@ -54,14 +54,14 @@ export const LESSONS: Lesson[] = [
       { label: 'Tourner à gauche', gesture: HOLD, motion: 'left', keys: [cap('←', 'ArrowLeft'), second('Q', 'KeyA')], pad: [cap('Stick gauche ←', 'StickLeft')], touch: [cap('←', 'touch-stick')], touchGesture: SLIDE },
       { label: 'Tourner à droite', gesture: HOLD, motion: 'right', keys: [cap('→', 'ArrowRight'), second('D', 'KeyD')], pad: [cap('Stick gauche →', 'StickRight')], touch: [cap('→', 'touch-stick')], touchGesture: SLIDE },
       { label: 'Frein à main', gesture: HOLD, motion: 'slide', keys: [cap('Espace', 'Space')], pad: [cap('A', 'A', 'RB')], touch: [icon('handbrake')] },
-      { label: 'Accélérer davantage', gesture: HOLD, motion: 'boost', keys: [cap('Maj', 'ShiftLeft', 'AltLeft')], pad: [cap('X', 'X')], touch: [icon('boost')], touchGesture: 'Maintenir, ou y glisser depuis Gaz' },
-      { label: 'Remettre le véhicule sur ses roues', gesture: PRESS, motion: 'upright', keys: [cap('R', 'KeyR')], pad: [cap('Y', 'Y')], touch: [icon('reset')], touchGesture: TOUCH },
+      { label: 'Accélérer davantage', gesture: HOLD, motion: 'boost', keys: [cap('Maj', 'ShiftLeft', 'AltLeft')], pad: [cap('X', 'X')], touch: [icon('boost')], touchGesture: 'Maintenir, ou y glisser depuis l’accélérateur' },
+      { label: 'Remettre le véhicule sur ses roues', gesture: PRESS, motion: 'upright', keys: [cap('R', 'KeyR')], pad: [cap('Y', 'Y')], touch: [icon('help')], touchGesture: 'Toucher, puis Replacer le véhicule' },
     ],
   },
   {
     id: 'camera',
     actions: [
-      { label: 'Changer de vue', gesture: PRESS, keys: [cap('V', 'KeyV')], pad: [cap('B', 'B')], touch: [icon('view')], touchGesture: TOUCH },
+      { label: 'Changer de vue', gesture: PRESS, keys: [cap('V', 'KeyV')], pad: [cap('B', 'B')], touch: [icon('help')], touchGesture: 'Toucher, puis Changer de vue' },
       { label: 'Regarder devant soi', gesture: PRESS, keys: [cap('C', 'KeyC')], pad: [cap('Clic stick droit', 'RightStickClick')] },
       { label: 'Rapprocher ou éloigner la caméra', gesture: TURN, padGesture: HOLD, keys: [cap('Molette', 'Wheel')], pad: [cap('Croix ↑', 'Up'), cap('↓', 'Down')], touch: [cap('Deux doigts', 'touch-scene')], touchGesture: 'Pincer ou écarter' },
       { label: 'Regarder autour du véhicule', gesture: HOLD, keys: [cap('Clic molette', 'MiddleClick')], pad: [cap('Stick droit', 'RightStick')], touch: [cap('Un doigt', 'touch-scene')], touchGesture: 'Glisser sur le paysage' },

@@ -13,6 +13,7 @@ import { Tutorial } from './tutorial';
 const TITLE_TIME = 3.2; // s
 const TITLE_GAP = 150; // s between two big titles, regions go by fast
 const ARRIVED_TIME = 3; // s the reached place stays written before the next one
+const KILL_TIME = 1800; // ms the count stays on a touch screen
 const RESULT_TIME = 1.4; // s a finished jump or drift stays on screen
 
 export interface HudState {
@@ -30,6 +31,7 @@ export interface HudState {
   airborne: boolean;
   input: DriveInput;
   driving: boolean; // a pedal is pressed
+  boosting: boolean;
   mega: number; // s left of the stronger boost
   kills: number | null; // monsters run over, null without monsters
 }
@@ -56,6 +58,7 @@ export class Hud {
   private readonly speedometer = new Speedometer($('speedometer'));
   private readonly discovered = new Set<string>();
   private kills = -1;
+  private mega = { full: 0, share: -1 }; // s it started from, % left as drawn around the button
   private region = '';
   private titleLeft = 0;
   private sinceTitle = Infinity;
@@ -99,7 +102,7 @@ export class Hud {
   }
 
   update(s: HudState, dt: number): void {
-    this.speedometer.update(s.speed, s.rpm, s.gear);
+    this.speedometer.update(s.speed, s.rpm, s.gear, s.boosting);
     this.navigation(s, dt);
     this.tricks(s, dt);
     this.score(s.kills);
@@ -119,7 +122,12 @@ export class Hud {
     const more = this.kills >= 0;
     this.kills = kills;
     setText($('kills-value'), count.format(kills));
-    if (more && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!more) return;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (document.body.classList.contains('touch')) { // there it only shows for a moment
+      $('kills').getAnimations().forEach((one) => one.cancel());
+      $('kills').animate([{ opacity: 1, scale: still ? 1 : 1.5, color: 'var(--red)' }, { opacity: 1, scale: 1, offset: 0.15 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: KILL_TIME });
+    } else if (!still) {
       $('kills').getAnimations().forEach((one) => one.cancel());
       $('kills').animate([{ scale: 1.35, color: 'var(--red)' }, { scale: 1 }], { duration: 260, easing: 'ease-out' });
     }
@@ -214,5 +222,9 @@ export class Hud {
 
     setHidden($('mega'), s.mega <= 0);
     if (s.mega > 0) setText($('mega-value'), `${Math.ceil(s.mega)} s`);
+    const { mega } = this;
+    mega.full = s.mega > 0 ? Math.max(mega.full, s.mega) : 0;
+    const share = mega.full ? Math.ceil((s.mega / mega.full) * 50) * 2 : 0;
+    if (share !== mega.share) $('touch-boost').style.setProperty('--left', `${mega.share = share}%`);
   }
 }

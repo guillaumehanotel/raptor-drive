@@ -34,7 +34,7 @@ export class Help {
   constructor(private readonly onToggle: (open: boolean, held: string[]) => void) {
     const { dialog } = this;
     dialog.addEventListener('close', () => this.close());
-    for (const id of ['resume', 'home-button', 'new-world', 'radio-button']) $(id).addEventListener('click', () => this.close());
+    for (const id of ['resume', 'pause-view', 'pause-reset', 'home-button', 'new-world', 'radio-button']) $(id).addEventListener('click', () => this.close());
 
     // Before the game and its menu, which must not hear these keys.
     window.addEventListener('keydown', (e) => {
