@@ -12,6 +12,9 @@ try {
   for (let seed = 0; seed < 6; seed++) {
     const terrain = { generator: new World(seed) };
     const mission = new Mission(terrain);
+    assert.equal(mission.update(0, 0), null);
+    assert.equal(mission.target, null, 'nobody asked for a place to go');
+    mission.suggest(true);
     let [x, z] = [0, 0];
     for (let leg = 0; leg < 25; leg++) {
       const before = performance.now();
@@ -30,6 +33,17 @@ try {
     const old = mission.target;
     assert.equal(mission.update(0, 0), null);
     assert.notEqual(mission.target, old, 'the place of the previous desert was kept');
+    mission.suggest(false);
+    assert.equal(mission.target, null, 'a place drawn for the player goes with the setting');
+    const picked = { ...old };
+    mission.choose(picked);
+    mission.suggest(false);
+    assert.equal(mission.target, picked, 'the one they picked stays');
+    mission.choose({ ...picked });
+    assert.equal(mission.target, null, 'picked again: no longer');
+    mission.choose(picked);
+    assert.equal(mission.update(picked.x, picked.z), picked);
+    assert.equal(mission.target, null, 'reached, and nothing after it');
   }
   console.log(`mission: ok, slowest draw ${slowest.toFixed(1)} ms`);
 } finally {

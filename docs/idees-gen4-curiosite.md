@@ -1,6 +1,7 @@
 # Idée : gen=4, la mise à jour de la curiosité
 
-État : analyse du code notée le 24/12/2026, rien n'est commencé. Les numéros de ligne cités valent pour le commit `fffef36`.
+État : analyse du code notée le 24/12/2026. **Fait le même jour** : lieux en « ? » jusqu'à leur découverte (sections 6 et 7, en plus
+simple : pas de modes ni de lieux secrets à part) et destination facultative (section 8, sans les road trips). Le reste n'est pas commencé. Les numéros de ligne cités valent pour le commit `fffef36`.
 
 En une phrase : le générateur sait très bien *où* poser les choses, il lui manque de décider *ce que le joueur voit, imagine,
 découvre et fait* en arrivant.

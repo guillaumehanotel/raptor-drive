@@ -138,6 +138,7 @@ const PARTS = {
     Math.random = () => (state = (state * 48271) % 2147483647) / 2147483647;
     for (let seed = 0; seed < 48; seed++) {
       const terrain = { generator: new World(seed) }, world = terrain.generator, mission = new Mission(terrain);
+      mission.suggest(true);
       let [x, z] = [0, 0], here = world.climateAt(0, 0), run = 0, changed = 0;
       assert.ok(world.biomesAt(0, 0)[here] > 0.999, 'starts on a border');
       starts[here]++;

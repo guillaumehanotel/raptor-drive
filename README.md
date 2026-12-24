@@ -198,7 +198,7 @@ gardent des ornières plus marquées.
 - **M** (clic du stick gauche à la manette, ou clic sur la mini-carte) ouvre la **carte du monde** (`src/world-map.ts`) et met
   le jeu en pause. Glisser ou ZQSD pour se déplacer, molette pour zoomer, C pour revenir au véhicule. **Clic gauche** (A à la
   manette) : le véhicule est téléporté là, à l'arrêt, à l'endroit libre le plus proche (`travel` dans `src/main.ts`).
-  **Clic droit** sur un lieu (X à la manette) : il devient la destination. `src/map.worker.ts` calcule d’abord les lieux et les routes, puis le relief. Contrôle :
+  **Clic droit** sur un lieu (X à la manette) : il devient la destination, ou cesse de l'être. `src/map.worker.ts` calcule d’abord les lieux et les routes, puis le relief. Contrôle :
   `node tools/check-map.mjs [dossier]`, et
   `node tools/check-travel.mjs [dossier]` pour les arrivées (ponts, tunnel, ruines, base…).
 - **Décors en modèles 3D** : station-service, poteaux électriques, immeubles en ruine et wagons-citernes viennent de quatre
@@ -277,12 +277,15 @@ tailles d'écran (`OUT=dossier` garde les images, `CARD=1` passe par la carte gr
 
 `src/hud.ts` pilote le HUD (`index.html`, `src/style.css`), toujours avec des données réelles du jeu.
 
-- `src/mission.ts` : il y a toujours une destination en cours, un lieu nommé à 10 km au moins (14 au plus). Elle est
-  écrite sous l'heure, épinglée sur la boussole (collée au bord quand elle est hors du bandeau) et sur la mini-carte
-  (collée au bord du cercle). Entrer dans le lieu affiche « Arrivé » puis tire la suivante. Ni argent, ni chrono, rien
-  n'est enregistré. `node tools/test-mission.mjs` vérifie les distances et l'enchaînement.
+- `src/discovery.ts` : un lieu reste un « ? » sur la boussole, la mini-carte et la carte du monde tant qu'on ne s'en est pas
+  approché (120 m de son bord). Son nom s'affiche alors, et il est retenu dans le navigateur, monde par monde (les 30
+  derniers). Ce qui fait partie de la route (ponts, tunnels, échangeurs…) n'est jamais caché.
+- `src/mission.ts` : la destination est facultative. On la choisit sur la carte du monde, et la choisir de nouveau la retire.
+  Elle est écrite sous l'heure, épinglée sur la boussole (collée au bord quand elle est hors du bandeau) et sur la mini-carte
+  (collée au bord du cercle). Entrer dans le lieu affiche « Arrivé ». Avec **Paramètres → Destination proposée** (« Non » au
+  départ), le jeu en tire toujours une, à 10 km au moins (14 au plus). `node tools/test-mission.mjs` vérifie l'ensemble.
 - `src/compass.ts` : boussole avec le soleil, le départ (drapeau) et les lieux à moins de 2,5 km, avec leur icône de la carte et leur distance ;
-  celui qu'on a en face dit son nom. `src/surroundings.ts` les demande à `src/map.worker.ts`, hors de la boucle du jeu.
+  celui qu'on a en face dit son nom, s'il est découvert. `src/surroundings.ts` les demande à `src/map.worker.ts`, hors de la boucle du jeu.
 - `src/speedometer.ts` : compte-tours rond, vitesse et rapport.
 - `src/minimap.ts` : carte topographique orientée vers l'avant, qui montre plus loin quand on va vite, une courbe tous les 7 m, lits de rivière en clair.
 - `src/menu.ts` et `src/menu-camera.ts` : menu d'accueil posé sur le vrai désert. La caméra tourne lentement autour du

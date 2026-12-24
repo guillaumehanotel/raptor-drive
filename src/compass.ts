@@ -1,7 +1,7 @@
 import { BONE, GRAPHITE } from './palette';
 import { drawPictogram, type Sight } from './pictograms';
 import { type Kind, SITE_NAMES } from './atlas';
-import { drawSite } from './site-icons';
+import { drawSite, drawUnknown } from './site-icons';
 import { SUN } from './sun';
 
 const WIDTH = 480;
@@ -14,7 +14,7 @@ const LABELS: Record<number, string> = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 1
 const DEG = 180 / Math.PI;
 
 export interface Mark {
-  sight: Sight | Kind;
+  sight: Sight | Kind | 'unknown';
   bearing: number; // degrees
   distance: number; // m
   pinned?: boolean; // stays on the edge of the strip when it is out of the field
@@ -86,7 +86,11 @@ export class Compass {
     for (const { x, sight, distance, pinned } of shown.reverse()) {
       c.globalAlpha = pinned ? 1 : fade(x);
       if (sight === 'start' || sight === 'goal') drawPictogram(c, sight, x, ICONS, pinned ? 19 : 15);
-      else drawSite(c, sight, x, ICONS + 1.5, Math.max(16, 21 - distance / 400)); // it grows as it comes closer
+      else {
+        const size = Math.max(16, 21 - distance / 400); // it grows as it comes closer
+        if (sight === 'unknown') drawUnknown(c, x, ICONS + 1.5, size);
+        else drawSite(c, sight, x, ICONS + 1.5, size);
+      }
     }
 
     // Straight ahead.

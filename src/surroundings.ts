@@ -6,6 +6,7 @@ import type { World } from './worldgen';
 
 const REACH = 2500; // m
 const MOST = 6; // places at once
+const CLOSE = 120; // m from its edge: the place can be told
 const EVERY = 0.5; // s
 
 /** The places worth a detour around the truck. Listing a new district may take 0.2 s: a worker does it. */
@@ -17,6 +18,8 @@ export class Surroundings {
   private wait = 0;
   /** From the nearest to the farthest. */
   places: Site[] = [];
+  /** Those the truck is in, or about to enter. */
+  close: Site[] = [];
 
   constructor() {
     this.worker.onmessage = ({ data }: MessageEvent<MapReply>) => {
@@ -30,7 +33,7 @@ export class Surroundings {
     if (world !== this.world) {
       this.world = world;
       this.districts.clear();
-      this.places = [];
+      this.places = this.close = [];
       this.wait = 0;
     }
     if ((this.wait -= dt) > 0) return;
@@ -38,8 +41,9 @@ export class Surroundings {
     const here: [number, number] = [Math.floor(x / SPACING), Math.floor((z + 512) / SPACING)];
     const around = [0, 1, -1].flatMap((a) => [0, 1, -1].map((b) => [here[0] + a, here[1] + b] as const));
     const away = (s: Site) => Math.hypot(s.x - x, s.z - z);
-    this.places = around.flatMap(([i, j]) => this.districts.get(`${i},${j}`) ?? [])
-      .filter((s) => away(s) < REACH && away(s) > s.radius).sort((a, b) => away(a) - away(b)).slice(0, MOST);
+    const known = around.flatMap(([i, j]) => this.districts.get(`${i},${j}`) ?? []);
+    this.close = known.filter((s) => away(s) < s.radius + CLOSE);
+    this.places = known.filter((s) => away(s) < REACH && away(s) > s.radius).sort((a, b) => away(a) - away(b)).slice(0, MOST);
     if (this.busy) return;
     const next = around.find(([i, j]) => !this.districts.has(`${i},${j}`));
     if (!next) return;

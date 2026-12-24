@@ -92,7 +92,7 @@
       <div id="map-tag" role="status" hidden></div>
       <div id="map-legend">
         <span><kbd class="keys">Clic gauche</kbd><kbd class="buttons">A</kbd><kbd class="touches">Toucher</kbd> Se téléporter</span>
-        <span><kbd class="keys">Clic droit</kbd><kbd class="buttons">X</kbd><kbd class="touches">Appui long</kbd> Choisir la destination</span>
+        <span><kbd class="keys">Clic droit</kbd><kbd class="buttons">X</kbd><kbd class="touches">Appui long</kbd> Choisir ou retirer la destination</span>
       </div>
       <button type="button"><kbd class="keys">M</kbd><kbd class="buttons">B</kbd> Fermer</button>
     </dialog>
@@ -222,6 +222,11 @@
           <legend class="setting">Événements</legend>
           <label><input type="radio" name="events" value="on" /><span>Oui</span></label>
           <label><input type="radio" name="events" value="off" /><span>Non</span></label>
+        </fieldset>
+        <fieldset>
+          <legend class="setting">Destination proposée</legend>
+          <label><input type="radio" name="destination" value="on" /><span>Oui</span></label>
+          <label><input type="radio" name="destination" value="off" /><span>Non</span></label>
         </fieldset>
         <fieldset>
           <legend class="setting">Statistiques anonymes</legend>

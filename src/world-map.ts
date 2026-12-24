@@ -1,13 +1,14 @@
 import { CLIMATES, type Site, SITE_NAMES, SPACING } from './atlas';
 import { strongest } from './biome-map';
 import { formatDistance } from './compass';
+import { UNKNOWN } from './discovery';
 import type { XboxPad } from './gamepad';
 import { cornerOf, type MapOrder, type MapReply, pointsOf, type Way } from './map-tiles';
 import MapWorker from './map.worker?worker';
 import { BONE, GRAPHITE } from './palette';
 import { SAND } from './paper';
 import { drawPictogram } from './pictograms';
-import { drawSite, rankOf } from './site-icons';
+import { drawSite, drawUnknown, rankOf } from './site-icons';
 import type { World } from './worldgen';
 
 const ZOOM = { closest: 3, first: 9, farthest: 24 }; // m per pixel
@@ -35,7 +36,7 @@ const MOVES: Record<string, [number, number]> = {
 
 interface Truck { x: number; z: number; heading: number }
 interface District { sites: Site[]; ways: { kind: Way['kind']; wide: boolean; path: Path2D }[] }
-interface Guide { readonly goal: Site | null; choose: (site: Site) => void }
+interface Guide { readonly goal: Site | null; choose: (site: Site) => void; knows: (site: Site) => boolean }
 
 /** Is this the key of the map? By its letter: M is not at the same place on every keyboard. */
 export const isMapKey = (e: KeyboardEvent): boolean => e.key.toLowerCase() === 'm' && !e.ctrlKey && !e.metaKey && !e.altKey;
@@ -429,7 +430,11 @@ export class WorldMap {
     this.shown = placed.map(({ site }) => site);
     const eye = this.aiming ? { x: width / 2, y: height / 2 } : this.pressed?.moved ? null : this.pointer;
     this.hovered = eye && this.at(eye.x, eye.y);
-    for (const { site, x, y, size } of placed.reverse()) drawSite(c, site.kind, x, y, site === this.hovered ? size * 1.25 : size);
+    for (const { site, x, y, size } of placed.reverse()) {
+      const across = site === this.hovered ? size * 1.25 : size;
+      if (this.guide.knows(site)) drawSite(c, site.kind, x, y, across);
+      else drawUnknown(c, x, y, across);
+    }
 
     drawPictogram(c, 'start', ...this.toScreen(0, 0), 24);
     if (goal) {
@@ -440,7 +445,7 @@ export class WorldMap {
     this.tag.hidden = !this.hovered;
     if (!this.hovered) return;
     const { kind, x, z } = this.hovered, [px, py] = this.toScreen(x, z);
-    this.tag.textContent = `${SITE_NAMES[kind]} · ${formatDistance(Math.hypot(x - this.truck.x, z - this.truck.z))}`;
+    this.tag.textContent = `${this.guide.knows(this.hovered) ? SITE_NAMES[kind] : UNKNOWN} · ${formatDistance(Math.hypot(x - this.truck.x, z - this.truck.z))}`;
     this.tag.classList.toggle('left', px > width - 280);
     this.tag.style.translate = `${Math.round(px)}px ${Math.round(py)}px`;
   }

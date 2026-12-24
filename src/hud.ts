@@ -1,5 +1,6 @@
 import { type Site, SITE_NAMES } from './atlas';
 import { bearing, Compass, formatDistance, type Mark } from './compass';
+import { Discoveries, UNKNOWN } from './discovery';
 import type { DriveInput } from './input';
 import { Minimap } from './minimap';
 import { Mission } from './mission';
@@ -12,7 +13,8 @@ import { Tutorial } from './tutorial';
 
 const TITLE_TIME = 3.2; // s
 const TITLE_GAP = 150; // s between two big titles, regions go by fast
-const ARRIVED_TIME = 3; // s the reached place stays written before the next one
+const NEWS_TIME = 3; // s the place just found or reached stays written
+const SUGGEST_KEY = 'raptor-drive:destination';
 const KILL_TIME = 1800; // ms the count stays on a touch screen
 const RESULT_TIME = 1.4; // s a finished jump or drift stays on screen
 
@@ -54,7 +56,8 @@ export class Hud {
   private readonly surroundings = new Surroundings();
   private readonly regions: Regions;
   private readonly mission: Mission;
-  private arrived = { name: '', left: 0 };
+  private readonly discoveries: Discoveries;
+  private news = { text: '', left: 0 };
   private readonly speedometer = new Speedometer($('speedometer'));
   private readonly discovered = new Set<string>();
   private kills = -1;
@@ -68,21 +71,33 @@ export class Hud {
   private drift = { time: 0, left: 0, angle: 0 };
 
   constructor(private readonly terrain: Terrain) {
-    this.minimap = new Minimap($<HTMLCanvasElement>('minimap'), $('scale'), terrain);
+    this.discoveries = new Discoveries(terrain);
+    this.minimap = new Minimap($<HTMLCanvasElement>('minimap'), $('scale'), terrain, this.discoveries);
     this.regions = new Regions(terrain);
     this.mission = new Mission(terrain);
+    const suggests = localStorage.getItem(SUGGEST_KEY) === 'on';
+    this.mission.suggest(suggests);
+    for (const radio of Array.from(document.querySelectorAll<HTMLInputElement>('input[name="destination"]'))) {
+      radio.checked = (radio.value === 'on') === suggests;
+      radio.addEventListener('change', () => {
+        if (!radio.checked) return;
+        localStorage.setItem(SUGGEST_KEY, radio.value);
+        this.mission.suggest(radio.value === 'on');
+      });
+    }
   }
 
   /** Where to go: the map shows it, and changes it. */
   get goal(): Site | null { return this.mission.target; }
   choose(site: Site): void { this.mission.choose(site); }
+  knows(site: Site): boolean { return this.discoveries.knows(site); }
 
   /** Another desert: its name is announced again. */
   arrive(): void {
     this.discovered.clear();
     this.region = '';
     this.sinceTitle = Infinity;
-    this.arrived.left = 0;
+    this.news.left = 0;
   }
 
   /** Everything drawn for the first time, under the loading screen. Returns what puts it back. */
@@ -137,22 +152,28 @@ export class Hud {
     const home = Math.hypot(s.x, s.z);
     const sights: Mark[] = home > 60 ? [{ sight: 'start', bearing: bearing(-s.x, -s.z), distance: home }] : [];
     const reached = this.mission.update(s.x, s.z);
-    if (reached) this.arrived = { name: SITE_NAMES[reached.kind], left: ARRIVED_TIME };
-    this.arrived.left -= dt;
     const goal = this.mission.target;
+    this.news.left -= dt;
     this.surroundings.update(this.terrain.generator, s.x, s.z, dt);
-    for (const { kind, x, z } of this.surroundings.places) {
+    for (const site of this.surroundings.close) if (this.discoveries.add(site)) this.news = { text: `Découvert · ${SITE_NAMES[site.kind]}`, left: NEWS_TIME };
+    if (reached) {
+      this.discoveries.add(reached);
+      this.news = { text: `Arrivé · ${SITE_NAMES[reached.kind]}`, left: NEWS_TIME };
+    }
+    for (const site of this.surroundings.places) {
+      const { kind, x, z } = site;
       if (goal && Math.hypot(goal.x - x, goal.z - z) < 1) continue; // it has its own mark
       const [dx, dz] = [x - s.x, z - s.z];
-      sights.push({ sight: kind, bearing: bearing(dx, dz), distance: Math.hypot(dx, dz) });
+      sights.push({ sight: this.discoveries.knows(site) ? kind : 'unknown', bearing: bearing(dx, dz), distance: Math.hypot(dx, dz) });
     }
     if (goal) {
       const [dx, dz] = [goal.x - s.x, goal.z - s.z];
       const distance = Math.hypot(dx, dz);
       sights.push({ sight: 'goal', bearing: bearing(dx, dz), distance, pinned: true });
-      setText($('mission'), this.arrived.left > 0 ? `Arrivé · ${this.arrived.name}` : `${SITE_NAMES[goal.kind]} · ${formatDistance(distance)}`);
+      if (this.news.left <= 0) setText($('mission'), `${this.discoveries.knows(goal) ? SITE_NAMES[goal.kind] : UNKNOWN} · ${formatDistance(distance)}`);
     }
-    setHidden($('mission'), !goal);
+    if (this.news.left > 0) setText($('mission'), this.news.text);
+    setHidden($('mission'), !goal && this.news.left <= 0);
     this.compass.draw(bearing(Math.sin(s.view), Math.cos(s.view)), sights.sort((a, b) => a.distance - b.distance));
     this.minimap.update(s.x, s.z, s.view, s.heading, s.speed, dt, goal);
 

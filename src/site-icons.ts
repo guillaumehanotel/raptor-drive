@@ -27,6 +27,8 @@ import tunnel from '@tabler/icons/outline/building-tunnel.svg?raw';
 import arch from '@tabler/icons/outline/building-arch.svg?raw';
 import pyramid from '@tabler/icons/outline/pyramid.svg?raw';
 import junction from '@tabler/icons/outline/route.svg?raw';
+import question from '@tabler/icons/outline/question-mark.svg?raw';
+import { GRAPHITE } from './palette';
 
 /** Too small to be marked: see `minor` in atlas.ts. */
 type Unmarked = 'sign' | 'barrier' | 'wreck' | 'power' | 'track' | 'pipeline' | 'portal';
@@ -47,12 +49,12 @@ const MARKS: Record<Marked, [svg: string, family: keyof typeof COLORS, rank: Ran
 };
 
 const BOX = 24; // the icons are drawn in this square
-const shapes = new Map<Kind, Path2D>();
-function shapeOf(kind: Marked): Path2D {
-  let shape = shapes.get(kind);
+const shapes = new Map<string, Path2D>();
+function shapeOf(svg: string): Path2D {
+  let shape = shapes.get(svg);
   if (!shape) {
-    shapes.set(kind, shape = new Path2D());
-    for (const [tag, d] of MARKS[kind][0].matchAll(/<path[^>]*? d="([^"]+)"[^>]*>/g)) if (!tag.includes('stroke="none"')) shape.addPath(new Path2D(d));
+    shapes.set(svg, shape = new Path2D());
+    for (const [tag, d] of svg.matchAll(/<path[^>]*? d="([^"]+)"[^>]*>/g)) if (!tag.includes('stroke="none"')) shape.addPath(new Path2D(d));
   }
   return shape;
 }
@@ -62,11 +64,19 @@ export const rankOf = (kind: Kind): Rank => (kind in MARKS ? MARKS[kind as Marke
 /** The disc of a place, `size` across. */
 export function drawSite(c: CanvasRenderingContext2D, kind: Kind, x: number, y: number, size: number): void {
   if (!(kind in MARKS)) return;
+  const [svg, family] = MARKS[kind as Marked];
+  drawDisc(c, svg, COLORS[family], x, y, size);
+}
+
+/** The same for a place nobody went to see yet. */
+export const drawUnknown = (c: CanvasRenderingContext2D, x: number, y: number, size: number): void => drawDisc(c, question, GRAPHITE, x, y, size);
+
+function drawDisc(c: CanvasRenderingContext2D, svg: string, color: string, x: number, y: number, size: number): void {
   c.save();
   c.translate(x, y);
   c.beginPath();
   c.arc(0, 0, size / 2, 0, Math.PI * 2);
-  c.fillStyle = COLORS[MARKS[kind as Marked][1]];
+  c.fillStyle = color;
   c.fill();
   c.lineWidth = size / 16;
   c.strokeStyle = '#fff1d0';
@@ -76,6 +86,6 @@ export function drawSite(c: CanvasRenderingContext2D, kind: Kind, x: number, y: 
   c.translate(-BOX / 2, -BOX / 2);
   c.lineWidth = 2;
   c.lineCap = c.lineJoin = 'round';
-  c.stroke(shapeOf(kind as Marked));
+  c.stroke(shapeOf(svg));
   c.restore();
 }

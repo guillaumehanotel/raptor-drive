@@ -14,6 +14,7 @@ try {
   await page.waitForSelector('#garage');
   await page.evaluate(() => {
     const { world, terrain, hud, vehicle } = window.__game;
+    hud.mission.suggest(true);
     window.initial = { world, terrain, hud, vehicle };
   });
   for (const name of ['Ford Ranger Raptor', 'Peugeot 308', 'Tuk-tuk', 'Ardis Verona 28″', 'VW Van', 'Teemto Podracer', 'Fiat Multipla', 'Batmobile', 'Chevrolet Impala 1967',

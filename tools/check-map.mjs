@@ -14,6 +14,8 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => {
     localStorage.setItem('raptor-drive:zombies', 'off');
+    window.said = [];
+    new MutationObserver(() => { const line = document.getElementById('mission'); if (line && !line.hidden && line.textContent !== window.said.at(-1)) window.said.push(line.textContent); }).observe(document, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
     const buttons = Array.from({ length: 17 }, () => ({ value: 0, pressed: false })), pad = { connected: true, mapping: 'standard', timestamp: 1, axes: [0, 0, 0, 0], buttons };
     window.plug = () => { navigator.getGamepads = () => [pad]; return pad; };
   });
@@ -91,11 +93,17 @@ try {
   });
   await page.mouse.move(pick.x, pick.y);
   await images();
-  console.log('tag:', await page.textContent('#map-tag'));
+  const tag = await page.textContent('#map-tag');
+  console.log('tag:', tag);
+  assert.match(tag, /^Lieu inconnu · /, 'a place nobody saw keeps its name for itself');
+  assert.equal(await page.evaluate(() => window.__game.hud.goal), null, 'nowhere to go until one is picked');
   await page.mouse.click(pick.x, pick.y, { button: 'right' });
   assert.equal(await isOpen(), true, 'the right button leaves the map open');
   const goal = () => page.evaluate(() => { const { goal } = window.__game.hud; return [goal.x, goal.z]; });
   assert.deepEqual(await goal(), pick.at, `${pick.kind} is where to go`);
+  await page.mouse.click(pick.x, pick.y, { button: 'right' });
+  assert.equal(await page.evaluate(() => window.__game.hud.goal), null, 'picked again: no longer');
+  await page.mouse.click(pick.x, pick.y, { button: 'right' });
   await shot('picked');
   await key('KeyN', 'n');
   await page.keyboard.press('Escape');
@@ -107,6 +115,27 @@ try {
   await images(10);
   assert.deepEqual(await goal(), pick.at, 'kept on the road');
 
+  // Going there tells what it is, for good.
+  await key('KeyM', 'm');
+  await page.evaluate(([x, z]) => { const { map } = window.__game; map.scale = 9; map.center = { x, z }; map.stale = true; }, pick.at);
+  await filled();
+  await images();
+  await page.evaluate(() => { window.said.length = 0; });
+  await page.mouse.click(800, 450);
+  await page.waitForFunction(() => window.said.some((line) => line.startsWith('Arrivé · ')), null, { timeout: 60000 });
+  console.log('said:', await page.evaluate(() => window.said));
+  assert.equal(await page.evaluate(() => window.__game.hud.goal), null, 'reached, and nothing after it');
+  await page.waitForFunction(() => document.getElementById('mission').hidden);
+  assert.ok(await page.evaluate(([x, z]) => JSON.parse(localStorage.getItem('raptor-drive:places'))[0][1].includes(`${Math.round(x)},${Math.round(z)}`), pick.at), 'remembered');
+  await page.screenshot({ path: `${dir}/found.png` });
+  await key('KeyM', 'm');
+  await page.evaluate(([x, z]) => { const { map } = window.__game; map.center = { x: x + 900, z }; map.stale = true; }, pick.at);
+  await page.mouse.move(700, 450);
+  await images();
+  assert.doesNotMatch(await page.textContent('#map-tag'), /inconnu/);
+  await shot('known');
+  await page.keyboard.press('Escape');
+
   // The same with a gamepad.
   await page.evaluate(() => { window.pad = window.plug(); });
   const press = async (n) => { await page.evaluate((n) => { window.pad.buttons[n].value = 1; }, n); await images(3); await page.evaluate((n) => { window.pad.buttons[n].value = 0; }, n); await images(3); };
@@ -116,7 +145,7 @@ try {
   await images(20);
   await page.evaluate(() => { window.pad.axes[0] = 0; });
   assert.ok(await page.evaluate(() => window.__game.map.center.x) > 300, 'the stick moves the sheet');
-  const other = await page.evaluate(() => { const { map, hud } = window.__game, s = map.shown.find((s) => s.x !== hud.goal.x); map.center = { x: s.x, z: s.z }; map.stale = true; return [s.x, s.z]; });
+  const other = await page.evaluate(() => { const { map, hud } = window.__game, s = map.shown.find((s) => !hud.knows(s)); map.center = { x: s.x, z: s.z }; map.stale = true; return [s.x, s.z]; });
   await images();
   await press(2);
   assert.deepEqual(await goal(), other, 'X picks what is in the middle');

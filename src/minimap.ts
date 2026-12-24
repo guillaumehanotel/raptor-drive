@@ -1,8 +1,9 @@
 import { minor, type Site } from './atlas';
+import type { Discoveries } from './discovery';
 import { BONE, GRAPHITE } from './palette';
 import { INK, paper, relief, SAND } from './paper';
 import { drawPictogram } from './pictograms';
-import { drawSite } from './site-icons';
+import { drawSite, drawUnknown } from './site-icons';
 import { distanceTo, type Terrain } from './terrain';
 import { FULL, type Sheet, sizeOf } from './survey';
 import { SIDE } from './worldgen';
@@ -23,7 +24,7 @@ export class Minimap {
   private wait = 0;
   private range = RANGE.still;
 
-  constructor(canvas: HTMLCanvasElement, private readonly scaleBar: HTMLElement, private readonly terrain: Terrain) {
+  constructor(canvas: HTMLCanvasElement, private readonly scaleBar: HTMLElement, private readonly terrain: Terrain, private readonly discoveries: Discoveries) {
     const ratio = Math.min(window.devicePixelRatio, 2);
     canvas.width = canvas.height = SIZE * ratio;
     this.context = canvas.getContext('2d')!;
@@ -68,7 +69,8 @@ export class Minimap {
     const toScreen = (dx: number, dz: number): [number, number] => [-dx * cos + dz * sin, -dx * sin - dz * cos];
     for (const site of sites) {
       const [px, py] = toScreen(site.x - x, site.z - z);
-      drawSite(c, site.kind, px, py, 24);
+      if (this.discoveries.knows(site)) drawSite(c, site.kind, px, py, 24);
+      else drawUnknown(c, px, py, 24);
     }
     // The start stays on the rim when it is out of range.
     const [sx, sy] = toScreen(-x, -z);

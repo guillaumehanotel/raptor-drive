@@ -5,18 +5,28 @@ const NEAREST = 10_000; // m
 const FARTHEST = 14_000;
 const TRIES = 10;
 
-/** Always one place to reach, far away. Entering it draws the next one. */
+/** The place to reach: the one the player picked, or if they like, always one far away. */
 export class Mission {
   target: Site | null = null;
+  private suggests = false;
+  private suggested = false; // the target was drawn, not picked
   private world: World;
 
   constructor(private readonly terrain: { readonly generator: World }) {
     this.world = terrain.generator;
   }
 
-  /** The place the player picked, until it is reached. */
+  /** Whether another one is drawn as soon as there is none. */
+  suggest(suggests: boolean): void {
+    this.suggests = suggests;
+    if (!suggests && this.suggested) this.target = null;
+  }
+
+  /** The place the player picked, until it is reached or picked again. */
   choose(site: Site): void {
-    this.target = site;
+    const { target } = this;
+    this.target = target && target.x === site.x && target.z === site.z ? null : site;
+    this.suggested = false;
   }
 
   /** Returns the place reached on this very call, if any. */
@@ -27,7 +37,11 @@ export class Mission {
     }
     const { target } = this;
     const reached = target && Math.hypot(target.x - x, target.z - z) < target.radius + 20 ? target : null;
-    if (reached || !target) this.target = this.draw(x, z);
+    if (reached) this.target = null;
+    if (!this.target && this.suggests) {
+      this.target = this.draw(x, z);
+      this.suggested = true;
+    }
     return reached;
   }
 
