@@ -1,0 +1,62 @@
+# Plan : tout le reste des idées
+
+Commencé le 24/12/2026 à partir de `5789bd2`. Demande : planifier toutes les idées encore ouvertes, puis tout faire sans pause.
+**À relire après chaque compactage, avant toute action.**
+
+États : `à faire`, `en cours`, `fait`, `adapté` (même idée, autre forme), `écarté` (raison donnée), `bloqué` (ce qu'il faut pour débloquer).
+
+## Règles de travail
+
+- Un lot = une version qui marche : `npm run build`, les contrôles du lot, la fiche d'idée et le README à jour, commit, push.
+- Lots A : rien ne change dans le relief ni dans les lieux. Lots B : seulement en `gen=4`. Un lien `gen=1`, `2` ou `3` doit donner
+  exactement le même monde qu'avant (`test-maps`, `test-links`, `test-network`, empreintes prises avant le premier lot B).
+- Budgets de la skill `performance`. Toute matière neuve passe par `src/warmup.ts`.
+- Aucun achat, aucune génération payante, aucun fichier privé envoyé ailleurs. Sons et modèles : CC0, provenance notée.
+- Une seule page de jeu à la fois sur la carte graphique.
+
+## Lots
+
+| Lot | Contenu | Fiche | État | Commit |
+|---|---|---|---|---|
+| A1 | Pluie : gouttes relatives à la vitesse, vrais enregistrements, plus de poussière sur sol mouillé, gerbes, impacts, pare-brise, lavage de la carrosserie | `idees-pluie.md` | à faire | |
+| A2 | Caisses de Gilbert : 15 installations, messages, compteur, raretés | `idees-caisses-gilbert.md` | à faire | |
+| A3 | Conduite : braquage selon la vitesse, traînée en virage, départs et dosage du dérapage, air, moteur ; fourches et nacelle | `idees-physique-burnout3.md`, `plan-vehicules.md` | à faire | |
+| A4 | Objectifs : carnet du désert, score de style, chrono et fantôme, défi du jour, épaves et cassettes | `idees-objectifs.md` | à faire | |
+| A5 | Livraisons : cargaison fragile, carburant, argent, améliorations | `idees-objectifs.md` | à faire | |
+| B1 | `gen=4` et scénarios de départ | `idees-gen4-curiosite.md` | à faire | |
+| B2 | Placement des lieux selon leur nature, variantes, un verbe par lieu | idem | à faire | |
+| B3 | Rôle de chaque triangle, liens entre lieux | idem | à faire | |
+| B4 | Nouvelles formations | idem | à faire | |
+| B5 | Silhouettes lointaines des grands monuments | idem | à faire | |
+| B6 | Villes abandonnées | `idees-villes.md` | à faire | |
+| B7 | Virées facultatives et `tools/test-exploration.mjs` | `idees-gen4-curiosite.md` | à faire | |
+| C1 | Histoire : moteur de tournée, bons de livraison, sous-titres | `idees-dernier-livreur.md` | à faire | |
+| C2 | Histoire : les cinq actes, missions à conduite particulière, bilan | idem | à faire | |
+| D1 | Arène : règles et physique partagées, sans réseau | `multijoueur-arene.md` | à faire | |
+| D2 | Arène : serveur, salons, prédiction, manche complète | idem | à faire | |
+| D3 | Arène : conteneur et mise en ligne | idem | à faire | |
+
+## Pourquoi cet ordre
+
+A ne touche pas aux mondes existants : ça se voit tout de suite, dans tous les liens déjà partagés. B change le monde et doit
+arriver dans une seule nouvelle version, sinon chaque lot casserait les liens du précédent : `gen=4` reste donc **caché**
+(`?gen=4` seulement) jusqu'à la fin de B7, puis devient la version proposée par défaut. C se joue dans le monde fini, D n'en
+dépend pas.
+
+## Contrôles de chaque lot
+
+- **A1** : `check-drive` sous `?event=shower`, `desert-rain`, `hailstorm` ; capture à l'arrêt et à 200 km/h ; `npm run ride` avant/après.
+- **A2** : `tools/test-gilbert.mjs` (tirage sans répétition, seuils des messages, probabilités sur 100 000 tirages) ; captures des 15 installations.
+- **A3** : `test-physics`, `test-vehicles`, et les identités des 18 véhicules gardées.
+- **A4, A5** : règles pures testées sans navigateur, puis un passage dans le jeu.
+- **B** : `test-maps`, `test-links`, `test-network`, `test-roads`, `test-sites`, et `test-exploration` sur 40 graines.
+- **C** : une tournée complète jouée par un pilote automatique, tous les textes relus.
+- **D** : deux navigateurs dans la même manche, avec 120 ms de retard simulé.
+
+## Ce que je ne peux pas faire seul
+
+- Les voix ElevenLabs de l'histoire sont payantes : l'histoire se lit en sous-titres, avec Piper si besoin.
+- Les mesures sur le portable (`suite-perf.md`) : il faut le portable.
+
+## Décisions prises en route
+
