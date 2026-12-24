@@ -21,7 +21,7 @@ import { chromium } from 'playwright';
 import { preview } from 'vite';
 import { launchOnCard } from './gpu.mjs';
 
-const WINDOWS = /microsoft/i.test(release()), SCREEN = { width: 1920, height: 1080 };
+const WINDOWS = /microsoft/i.test(release()), SCREEN = { width: 1920, height: 1080 }, STATES = ['riding', 'arriving', 'done'];
 const read = (path) => { try { return readFileSync(path, 'utf8').trim(); } catch { return null; } };
 const list = (path) => { try { return readdirSync(path); } catch { return []; } };
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -119,13 +119,15 @@ function waitsOf(trace) {
   return { taken, worked, longest: images.slice(0, 20).map((i) => i.map((n) => round(n))) };
 }
 
-/** Full screen, as one plays, and as many pixels to draw on every machine. */
+/** Full screen, as one plays, and as many pixels to draw on every machine. Says whether the window did fill the screen. */
 async function fill(page) {
   const cdp = await page.context().newCDPSession(page), { windowId } = await cdp.send('Browser.getWindowForTarget');
   await cdp.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'fullscreen' } });
-  await page.waitForFunction(() => innerWidth === screen.width && innerHeight === screen.height, null, { timeout: 15000 }).catch(() => { throw Error('Chrome ne passe pas en plein écran'); });
+  const full = await page.waitForFunction(() => innerWidth === screen.width && innerHeight === screen.height, null, { timeout: 5000 }).then(() => true, () => false);
   const same = await page.evaluate(({ width, height }) => innerWidth === width && innerHeight === height && devicePixelRatio === 1, SCREEN);
   if (!same) await cdp.send('Emulation.setDeviceMetricsOverride', { ...SCREEN, deviceScaleFactor: 1, mobile: false });
+  await page.bringToFront();
+  return full;
 }
 
 /** One run of one variant: the report of the game, what the processors spent, and the state of the machine. TRACE=1 or `trace`: see waitsOf. */
@@ -134,14 +136,15 @@ export async function runOnce({ dist, query }, common, trace = Boolean(process.e
   const browser = await open();
   try {
     const desktop = !WINDOWS && !process.env.SOFTWARE, page = await browser.newPage(desktop ? { viewport: null } : { viewport: SCREEN, deviceScaleFactor: 1 }), errors = new Set();
-    if (desktop) await fill(page);
+    const fullscreen = desktop ? await fill(page) : null, power = powerOf();
     page.on('pageerror', (e) => errors.add(e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !/radio|net::/i.test(m.text())) errors.add(m.text().slice(0, 300)); });
     if (process.env.SLOWER) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOWER) });
     const cdp = await browser.newBrowserCDPSession(), processes = async () => (await cdp.send('SystemInfo.getProcessInfo')).processInfo;
     const params = new URLSearchParams({ bench: 'ride' });
     for (const [k, v] of new URLSearchParams([common, query].filter(Boolean).join('&'))) params.set(k, v);
-    const limit = Number(process.env.LIMIT || 900) * 1000, reach = (state) => page.waitForFunction((s) => window.__rideState === s || document.querySelector('#loading-text')?.textContent.startsWith('Erreur'), state, { timeout: limit, polling: 250 });
+    // At least that far: between two looks, a page whose images are long may have left a state already.
+    const limit = Number(process.env.LIMIT || 900) * 1000, reach = (state) => page.waitForFunction((late) => late.includes(window.__rideState) || document.querySelector('#loading-text')?.textContent.startsWith('Erreur'), STATES.slice(STATES.indexOf(state)), { timeout: limit, polling: 250 });
     await page.goto(`${server.resolvedUrls.local[0]}?${params}`);
     if (!WINDOWS) await page.evaluate(() => navigator.wakeLock?.request('screen').then(() => {}, () => {})); // nobody touches the mouse
     await reach('riding');
@@ -162,7 +165,7 @@ export async function runOnce({ dist, query }, common, trace = Boolean(process.e
     const spent = {}, own = to.reduce((sum, p) => sum + p.cpuTime - (from.find((q) => q.id === p.id)?.cpuTime ?? 0), 0);
     for (const p of to) { const old = from.find((q) => q.id === p.id); if (old) spent[p.type] = round((spent[p.type] ?? 0) + (p.cpuTime - old.cpuTime) * 1000 / seconds); }
     const byThread = Object.fromEntries(Object.entries(after).map(([k, v]) => [k, round((v - (before[k] ?? 0)) * 1000 / seconds)]).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]));
-    return { ...report, cpu: { processes: spent, threads: byThread }, machine: clocks, others, meanwhile: shareOf(spentBefore, spentAfter, own), memory: { columns: ['s', ...kinds], rows: memory }, waits, errors: [...errors] };
+    return { ...report, fullscreen, power, cpu: { processes: spent, threads: byThread }, machine: clocks, others, meanwhile: shareOf(spentBefore, spentAfter, own), memory: { columns: ['s', ...kinds], rows: memory }, waits, errors: [...errors] };
   } finally {
     clock.stop();
     await browser.close().catch(() => {});
@@ -170,6 +173,8 @@ export async function runOnce({ dist, query }, common, trace = Boolean(process.e
   }
 }
 
+/** Median of a column that machine() noted every second. */
+const clockOf = (column) => (r) => { const v = (r.machine?.rows ?? []).map((row) => row[column]).filter((n) => n > 0); return v.length ? median(v) : NaN; };
 const ROWS = [
   ['Images par seconde', (r) => r.whole.fps, 1], ['Image p50 (ms)', (r) => r.whole.ms.p50, 1], ['Image p95 (ms)', (r) => r.whole.ms.p95, 1], ['Image p99 (ms)', (r) => r.whole.ms.p99, 1], ['Image la plus longue (ms)', (r) => r.whole.ms.max, 0],
   ['Images de plus de 70 ms (pour 1 000)', (r) => r.whole.over70 / r.whole.images * 1000, 1], ['Images de plus de 100 ms', (r) => r.whole.over100, 0],
@@ -177,11 +182,12 @@ const ROWS = [
   ['Sol aussi fin que prévu (% du temps)', (r) => r.whole.sharp?.time * 100, 1], ['Finesse du sol, au pire (% de sa portée)', (r) => r.whole.sharp?.least * 100, 0],
   ['Terrain : ms de calcul par seconde de conduite', (r) => r.whole.ground.cost, 0], ['Parcelles calculées par seconde', (r) => r.whole.ground.computed, 1], ['Une parcelle, en moyenne (ms)', (r) => r.whole.ground.tile?.mean ?? 0, 1],
   ['Demande → en place, p95 (ms)', (r) => r.whole.ground.delay?.p95 ?? 0, 0], ['Calculées, jamais vues', (r) => r.whole.ground.unseen + r.whole.ground.forgotten, 0], ['Calculées en urgence', (r) => r.whole.ground.urgent, 0],
-  ['Page : ms de processeur par seconde', (r) => r.cpu.processes.renderer ?? 0, 0], ['Pilote graphique : ms de processeur par seconde', (r) => r.cpu.processes.GPU ?? 0, 0],
+  ['Page : ms de processeur par seconde', (r) => r.cpu.processes.renderer ?? 0, 0], ['Dont ses workers (ms)', (r) => r.cpu.threads['renderer DedicatedWorker'] ?? NaN, 0], ['Pilote graphique : ms de processeur par seconde', (r) => r.cpu.processes.GPU ?? 0, 0],
   ['Mémoire de la page à l’arrivée (Mo)', (r) => r.memory?.rows.at(-1)?.[1] ?? NaN, 0], ['Mémoire du pilote graphique à l’arrivée (Mo)', (r) => r.memory?.rows.at(-1)?.[2] ?? NaN, 0],
   ['JavaScript par image (ms)', (r) => r.whole.main.mean, 1], ['JavaScript de l’image la plus lente (ms)', (r) => r.waits?.longest[0][0] ?? NaN, 0], ['Dont travail, sans l’attente d’un processeur (ms)', (r) => r.waits?.longest[0][1] ?? NaN, 0],
   ['Physique par image (ms)', (r) => r.whole.js.physics?.mean ?? 0, 1], ['Carte graphique par image (ms)', (r) => r.whole.gpu?.total.mean ?? 0, 1], ['Dont la scène (ms)', (r) => r.whole.gpu?.scene?.mean ?? 0, 1],
-  ['Appels de dessin', (r) => r.whole.calls, 0], ['Triangles', (r) => r.whole.triangles, 0], ['Petit calcul témoin, médiane (ms)', (r) => median(r.witness), 2], ['Processeur pris par d’autres programmes pendant le trajet (%)', (r) => r.meanwhile ?? NaN, 0],
+  ['Appels de dessin', (r) => r.whole.calls, 0], ['Triangles', (r) => r.whole.triangles, 0], ['Petit calcul témoin, médiane (ms)', (r) => median(r.witness), 2],
+  ['Cœur le plus rapide, médiane (MHz)', clockOf(1), 0], ['Puce graphique, médiane (MHz)', clockOf(2), 0], ['Température, médiane (°C)', clockOf(3), 0], ['Processeur pris par d’autres programmes pendant le trajet (%)', (r) => r.meanwhile ?? NaN, 0],
 ];
 
 /** Medians, their spread, and the change from the first variant: said to be unsure when the runs overlap. */
@@ -203,9 +209,13 @@ export function table(results) {
   return lines.join('\n');
 }
 
+/** `plugged` is null for a machine that does not say. */
+export function powerOf() {
+  const mains = list('/sys/class/power_supply').filter((n) => read(`/sys/class/power_supply/${n}/type`) === 'Mains').map((n) => read(`/sys/class/power_supply/${n}/online`));
+  return { plugged: mains.length ? mains.includes('1') : null, profile: read('/sys/firmware/acpi/platform_profile'), governor: read('/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor') };
+}
 export const conditionsOf = (query) => ({
-  date: new Date().toISOString(), machine: hostname(), processor: cpus()[0].model, threads: cpus().length, system: release(), cores: Number(process.env.CORES) || null, slower: Number(process.env.SLOWER) || null,
-  power: read('/sys/class/power_supply/AC/online') ?? read('/sys/class/power_supply/ADP1/online') ?? read('/sys/class/power_supply/AC0/online'), profile: read('/sys/firmware/acpi/platform_profile'), governor: read('/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor'), query,
+  date: new Date().toISOString(), machine: hostname(), processor: cpus()[0].model, threads: cpus().length, system: release(), cores: Number(process.env.CORES) || null, slower: Number(process.env.SLOWER) || null, power: powerOf(), query,
 });
 
 export async function ride({ variants, runs, query = '', out, pause = 0, title = 'Parcours à 300 km/h' }) {
