@@ -131,7 +131,7 @@ craqueler le sel, érosion thermique (le sable trop raide glisse jusqu'à enviro
 rochers-champignons (`src/landmarks.ts`), impossibles avec une simple carte de hauteurs. Pas d'érosion hydraulique : elle
 demande de simuler l'eau sur toute une région, ce qui ne se découpe pas en morceaux indépendants.
 
-- `src/survey.ts`, `src/survey.worker.ts`, `src/terrain.ts` : calcul en arrière-plan jusqu'à la distance de vue (`VIEW_DISTANCES` : 1 200 m par défaut, de 600 à 2 000 m dans « Paramètres »), sol simplifié au loin (`DETAIL`), brume qui cache ce qui charge encore, recyclage derrière le camion,
+- `src/survey.ts`, `src/survey.worker.ts`, `src/terrain.ts` : calcul en arrière-plan jusqu'à la distance de vue (`VIEW_DISTANCES` : 1 200 m par défaut, de 600 à 2 000 m dans « Paramètres »), sol plus grossier au loin (`LEVELS`), brume qui cache ce qui charge encore, recyclage derrière le camion,
   collisions activées à 100 m avec une marge adaptée à la taille des ouvrages.
 - `src/ground.ts` : aspect des sols, ombres précalculées, relief des ornières. Les couleurs des six déserts
   sont chargées ensemble, et chaque point du sol porte la part de chacun : plusieurs déserts tiennent dans la même image.
@@ -461,8 +461,10 @@ angles parcourus. `FREE='{"flipRate":6}' node tools/test-physics.mjs` essaie d'a
 
 Les mesures initiales sur Intel UHD 620 en 1080p indiquaient un coût élevé par pixel.
 En mode Auto, le jeu réduit la résolution interne de 100 à 50 % sur chaque axe au-delà
-de 22 ms par image en moyenne. Quand la charge est très élevée, il peut descendre de
-deux crans. Il réessaie les résolutions supérieures progressivement sous 18 ms.
+de 22 ms par image en moyenne, mais seulement si la carte graphique en est la cause
+(plus de 17 ms à elle seule) : une image plus floue n’aide pas un processeur en retard. Il
+remonte dès qu’elle a de la marge. Si le navigateur ne donne pas ses temps, la durée des
+images décide. Contrôle : `node tools/test-resolution.mjs`.
 L’interface HTML garde sa résolution native.
 
 Le jeu calcule une fois au démarrage le masque des nuages et deux textures du sol.
@@ -476,11 +478,22 @@ champ de vision. Les objets proches restent disponibles pour le calcul des ombre
 du soleil, même derrière le véhicule. Le jeu vérifie aussi la boîte englobante
 des parcelles et des formations rocheuses pour éliminer celles qui sortent du cadre.
 
+Le sol a trois niveaux emboîtés de feuilles de 65 × 65 points : 128 m à 2 m par carré
+autour du véhicule, 256 m à 4 m, puis 512 m à 8 m. Un seul worker (`src/survey.ts`)
+calcule chaque point du monde une fois, dans l’ordre des plus en retard ; ce qui est posé
+sur le sol arrive à part, par carrés de 128 m. Un niveau se fond dans le suivant avant
+de disparaître, et des jupes cachent les raccords (`src/ground.ts`, `src/terrain.ts`).
+Dans chaque feuille, `src/facets.ts` ne garde que les triangles dont l’absence se verrait
+à cette distance : tous à moins de 32 m, puis de moins en moins sur ce qui est plat.
+Le véhicule perd de même les triangles plus petits qu’un point (`src/lighten.ts`).
+
 Le terrain partage trois shaders entre toutes les parcelles. Au-delà de 130 m
 de profondeur, le shader intermédiaire omet le grain, les cailloux et les fissures
 du sel. Au-delà de 300 m, le shader lointain omet aussi les rides du sable et le
 microrelief des falaises. La profondeur du point le plus proche détermine le shader
 de la parcelle entière. La zone des traces de pneus conserve le shader détaillé.
+
+Règles à suivre pour tout ajout : `.claude/skills/performance/SKILL.md`. Suite prévue : `docs/suite-perf.md`.
 
 ### Mesurer une partie
 
@@ -507,7 +520,8 @@ et reste dans `window.__ride`.
 | Paramètre | Effet |
 |---|---|
 | `length`, `speed`, `still` | Mètres à parcourir, km/h, secondes à l’arrêt avant le départ (10 000, 300 et 5) |
-| `view`, `scale`, `hour`, `seed` | Distance de vue, résolution interne fixe, heure et désert (1 200, 0.5, 16 et 177) |
+| `view`, `scale`, `hour`, `seed` | Distance de vue, résolution interne (fixe, ou `auto`), heure et désert (1 200, 0.5, 16 et 177) |
+| `car` | Véhicule (`landcruiser`) |
 | `workers` | Nombre de workers du terrain |
 | `slow=4` | Chaque morceau de terrain prend quatre fois plus de temps |
 | `terrain=ready` | Tout le terrain est calculé avant le départ : ce qui reste quand il ne coûte plus rien |
@@ -519,6 +533,7 @@ et reste dans `window.__ride`.
 VARIANTS="avant@/chemin/vers/un/autre/dist apres apres-1-worker?workers=1" RUNS=3 npm run ride
 ```
 
+Un passage pendant lequel d’autres programmes ont pris plus de 25 % du processeur est refait.
 Un écart n’est affiché que si les passages ne se recouvrent pas, sinon le rapport
 indique `≈`. Il note aussi la part du processeur prise par les autres programmes.
 

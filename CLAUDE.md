@@ -1,5 +1,9 @@
 # Raptor Drive
 
+## Performances
+
+Avant d’ajouter ou de modifier ce qui tourne à chaque image ou en roulant (modèle, événement, effet, shader, interface, terrain, worker), lis le skill `performance` (`.claude/skills/performance/SKILL.md`) : budgets, pièges mesurés, façon de comparer. Ce qui reste à faire est dans `docs/suite-perf.md`.
+
 ## Recherche d’assets
 
 Quand la tâche nécessite des modèles, animations, sons, images ou textures, mène la recherche de façon autonome. Vérifie d’abord les ressources existantes dans `assets/`, `public/models/`, `public/sounds/` et les crédits du README. Consulte [le guide MCP](docs/mcp-assets.md) pour les requêtes exactes, les licences, les limites et les procédures de connexion.

@@ -1,0 +1,83 @@
+---
+name: performance
+description: Règles de performance de Raptor Drive, tirées de mesures. À lire AVANT d'ajouter ou de modifier quoi que ce soit qui tourne à chaque image ou en roulant (modèle, événement, zombie, lieu, effet, shader, interface, terrain, routes, worker), et avant d'enquêter sur une lenteur ou d'annoncer un gain.
+---
+
+# Performance
+
+Cible : un PC banal (4 cœurs, puce graphique intégrée), 300 km/h, 1 200 m de vue, 30 images/s sans à-coup.
+La tour de développement est 3 à 5 fois plus rapide : 3 ms chez elle, ce sont 10 à 15 ms là-bas. Une fluidité
+constatée sur la tour ne prouve rien.
+
+## Budgets d'une image
+
+| Quoi | Limite sur la tour |
+|---|---|
+| Un travail ponctuel sur le fil principal (préparer un lieu, une route, un événement) | 2 ms, au-delà le découper |
+| JavaScript de l'image entière | 4 ms aujourd'hui, ne pas le faire grossir |
+| Appels de dessin | environ 230 ; chacun coûte au JavaScript et au pilote |
+| Terrain | environ 160 ms de calcul par seconde de conduite, un seul worker |
+
+Un pic se voit plus qu'une moyenne : regarder le p99 et l'image la plus longue, pas seulement les images/s.
+
+## Règles
+
+**Fil principal**
+- Rien de lourd à la demande. Ce que le jeu lira devant le véhicule se prépare avant, par petites étapes
+  (générateur + `yield`, voir `NetworkAtlas.prepare`).
+- Les événements demandent les lieux autour du véhicule dans la limite de `KNOWN` (`src/events/land.ts`). Plus loin,
+  les secteurs ne sont pas prêts et se calculent au milieu d'une image. `tools/test-network.mjs` le vérifie.
+- Pas de `new Vector3`, tableau ou fermeture par objet et par image : le ménage de la mémoire fait des à-coups.
+- Interface : passer par `setText`, `setHidden`, `setAttribute` (`src/svg.ts`), qui n'écrivent que ce qui change.
+- Hasards et bruits appelés en masse : les lire dans une table.
+
+**Workers**
+- Plus de workers ralentit : sur 4 cœurs, ils prennent la place de la page et du pilote graphique (6 workers : −17 %
+  d'images/s sur la tour, vue complète mais 10 images/s sur le portable). Calculer moins, ne pas paralléliser plus.
+- Tableaux typés transférés, jamais copiés. Ne pas calculer deux fois le même point du monde.
+- Une boucle chaude sur une donnée constante ou répétée se saute ; deux boucles simples battent une boucle « maligne ».
+
+**Three.js**
+- `geometry.dispose()` libère aussi les buffers partagés : les détacher avant (`release()` dans `src/terrain.ts`).
+- `setIndex(nouveau)` ne libère pas l'ancien index : garder un index de taille fixe, `addUpdateRange` + `setDrawRange`.
+- Un `SkinnedMesh` sans `boundingSphere` la calcule à sa première image avec tous ses os (2 à 4 ms) : la donner.
+- Une géométrie sans `normal` ou une lampe de plus change de programme : une matière neuve se compile sous l'écran
+  de chargement (`src/warmup.ts`), jamais en roulant. Nouvelle famille d'objets = l'ajouter à ses échantillons.
+- Objets répétés : `InstancedMesh`, filtrés par caméra. Ce qui est éteint, caché ou hors de vue ne se dessine pas.
+- Modèle neuf : passer par `src/lighten.ts` (moins de triangles au loin, liste à part pour l'ombre).
+
+**Shaders** (Windows passe par Direct3D, qui a ses pièges)
+- `condition ? couteux() : b` calcule les deux côtés. Écrire un `if`.
+- Pas de `flat varying` dans le sol : son coût double sur une puce intégrée.
+- Pas de `return` anticipé dans un `if` : avertissement X4000, passer par une variable.
+- Le coût suit le nombre de points dessinés : vérifier à `scale=1`, pas seulement à 0,5.
+
+**Terrain**
+- Roues, physique, traces et rendu lisent la même grille de hauteurs. À moins de 32 m, chaque triangle roulé est dessiné.
+- Un niveau de détail se choisit selon l'erreur vue à l'écran (un demi-point), pas selon une distance ronde.
+- Changer le relief d'un monde existant demande une nouvelle valeur de `gen` (`src/biome-map.ts`).
+
+## Mesurer
+
+1. Avant de corriger, prouver la cause. Couper une famille avec `render=no-…` donne son coût en une minute.
+2. `npm run build`, copier `dist` dans `bench-results/builds/<nom>`, puis comparer en alternance :
+   ```sh
+   INTEGRATED=1 CORES=2 RUNS=3 QUERY="length=3000&still=2" \
+   VARIANTS="avant@bench-results/builds/avant apres@bench-results/builds/apres" npm run ride
+   ```
+   `INTEGRATED=1` prend la puce intégrée du Ryzen : la moins mauvaise imitation d'un PC banal. Sans elle, ajouter
+   `CARD=1` pour les autres outils depuis WSL ; ne jamais passer par `/dev/dxg`, qui fait tomber WSL.
+3. Au moins trois passages chacun. `≈` dans le rapport veut dire non concluant : ne pas l'annoncer comme un gain.
+4. Ne rien lancer à côté. Une autre session Claude qui fait tourner un navigateur suffit à tout fausser : lire la
+   ligne « autres programmes » (au-delà de 25 %, le passage est refait d'office).
+5. Même résolution des deux côtés, même temps simulé : un jeu au ralenti paraît fluide.
+6. Vérifier l'image : `node tools/compare.mjs <build avant> <build après>` (lever, midi, coucher).
+7. Une étape à la fois, chacune mesurée seule. Un gain sur la tour n'est pas un gain sur le portable : le dire.
+
+Beaucoup d'images longues sont l'attente d'un processeur, pas du travail : `TRACE=1` sépare les deux.
+
+## Déjà essayé, sans gain
+Plus de workers, réécrire le bruit en Rust/WASM (4 %), hauteur analytique sous les roues, WebGPU (absent des vieilles
+puces Intel sous Linux), cuire l'aspect du sol dans des textures, un niveau de détail par quart de feuille.
+
+La suite prévue est dans `docs/suite-perf.md`.
