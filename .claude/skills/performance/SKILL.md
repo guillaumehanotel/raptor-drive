@@ -70,9 +70,13 @@ Un pic se voit plus qu'une moyenne : regarder le p99 et l'image la plus longue, 
 3. Au moins trois passages chacun. `≈` dans le rapport veut dire non concluant : ne pas l'annoncer comme un gain.
 4. Ne rien lancer à côté. Une autre session Claude qui fait tourner un navigateur suffit à tout fausser : lire la
    ligne « autres programmes » (au-delà de 25 %, le passage est refait d'office).
+   Et l'inverse : une mesure sur la carte graphique fait saccader la partie de quelqu'un qui joue sur la machine.
 5. Même résolution des deux côtés, même temps simulé : un jeu au ralenti paraît fluide.
 6. Vérifier l'image : `node tools/compare.mjs <build avant> <build après>` (lever, midi, coucher).
 7. Une étape à la fois, chacune mesurée seule. Un gain sur la tour n'est pas un gain sur le portable : le dire.
+
+Les mesures repassent sur des shaders déjà connus du pilote. Une première visite, ou la première après un changement
+de shader, est plus lente : la vérifier à part, du chargement aux premières secondes de conduite.
 
 Beaucoup d'images longues sont l'attente d'un processeur, pas du travail : `TRACE=1` sépare les deux.
 
