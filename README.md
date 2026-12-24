@@ -26,6 +26,8 @@ Caméra (comme dans Blender) : clic molette orbiter · Maj + clic molette dépla
 
 ## Journal de performance
 
+**F** affiche ou cache les images par seconde et la plus longue des deux dernières secondes (`src/frame-rate.ts`).
+
 Toujours actif et léger : **F8** télécharge `raptor-perf-<date>.json`. Il contient les deux dernières minutes de temps d'image, chaque à-coup (au moins 25 ms et deux fois le temps habituel), et **toutes** les images des 5 s qui suivent « Jouer » (`departures`). Pour chacune : les sections de la boucle (`physics`, `terrain`, `props`, `hud`, `render`…), le temps passé hors de ces sections (`other`), le temps de la carte graphique quand le navigateur le donne (`gpu`) ; pour les à-coups, l'état du jeu (menu, départ ou conduite, véhicule, vitesse, terrain et sites installés, échelle de résolution) et les événements proches. S'y ajoutent les tâches longues signalées par le navigateur et un résumé seconde par seconde. Code : `src/journal.ts`, alimenté par `Perf.onFrame` (`src/perf.ts`).
 
 `node tools/check-departure.mjs [url]` mesure les images entre « Mode Libre » et les premières secondes de conduite, sur la vraie carte graphique (depuis WSL, par le Chrome de Windows, voir `tools/gpu.mjs` ; le script refuse le rendu logiciel). Le temps d'image dépend de ce qui tourne à côté : comparer deux versions en alternant les passages.
@@ -486,7 +488,8 @@ de disparaître, et des jupes cachent les raccords (`src/ground.ts`, `src/terrai
 Dans chaque feuille, `src/facets.ts` ne garde que les triangles dont l’absence se verrait
 à cette distance : tous à moins de 32 m, puis de moins en moins sur ce qui est plat.
 Le véhicule perd de même les triangles plus petits qu’un point (`src/lighten.ts`).
-Le menu ne prépare d’avance que le véhicule suivant et le précédent, une matière à la fois.
+Le menu ne prépare d’avance que le véhicule suivant, le précédent et celui que vise la souris, une matière à la fois. Les
+fichiers des autres se téléchargent un par un et restent sur le disque (`stock` dans `src/loading.ts`).
 
 Le terrain partage trois shaders entre toutes les parcelles. Au-delà de 130 m
 de profondeur, le shader intermédiaire omet le grain, les cailloux et les fissures

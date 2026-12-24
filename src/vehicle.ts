@@ -491,6 +491,8 @@ export class Vehicle {
   }
 
   update(input: DriveInput, dt: number): void {
+    // Just out of the garage, Rapier only gives the mass back during the next step: any force now would divide by zero.
+    if (!this.chassis.mass()) return;
     const turn = input.steer;
     const { forward, planar, heading } = this.motion();
     this.braking = forward > 3 ? Math.max(input.reverse, Number(input.handbrake)) : 0;

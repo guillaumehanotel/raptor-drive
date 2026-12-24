@@ -55,6 +55,18 @@ export async function tidyModels(): Promise<void> {
   for (const request of await cache.keys()) if (!current.has(request.url)) await cache.delete(request);
 }
 
+/** Have the browser keep a file for later, out of memory: nothing is read from it now. */
+export async function stock(file: string): Promise<void> {
+  if (downloads.has(file) || await (await store)?.match(keyOf(file))) return;
+  const job = download(file);
+  downloads.set(file, job); // whoever wants it meanwhile joins in
+  try {
+    await job;
+  } finally {
+    if (downloads.get(file) === job) downloads.delete(file);
+  }
+}
+
 export function fetchModel(file: string): Promise<ArrayBuffer> {
   const job = downloads.get(file) ?? download(file);
   downloads.delete(file); // the bytes are only needed once

@@ -429,6 +429,8 @@ body.arriving :is(#place, #compass, #title, #map, #playing, #help-button, #lesso
   #menu #garage-strip button { padding-block: 3px; } #garage-strip button:not(.failed) span { display: none; } }
 @media (max-height: 640px) { #menu #motto { margin: 16px 0 22px; } #menu > #entries { height: auto; } }
 
+#frame-rate { position: fixed; left: var(--margin); top: 5px; z-index: 100; color: var(--bone); font: 600 15px/1.2 var(--display); font-variant-numeric: tabular-nums; text-shadow: var(--shadow); pointer-events: none; }
+#frame-rate[hidden] { display: none; }
 #perf { position: fixed; top: 8px; right: 8px; z-index: 100; margin: 0; padding: 6px 8px; background: rgb(0 0 0 / 0.6); color: #fff; font: 12px/1.35 ui-monospace, monospace; pointer-events: none; }
 
 @media (max-height: 720px) {

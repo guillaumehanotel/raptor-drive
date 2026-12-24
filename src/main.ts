@@ -8,7 +8,7 @@ import '@fontsource/barlow-condensed/latin-700.css';
 import '@fontsource/barlow-condensed/latin-700-italic.css';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { fetchModel, loadModel, parseModel, prefetch, tidyModels } from './loading';
+import { fetchModel, loadModel, parseModel, prefetch, stock, tidyModels } from './loading';
 import { count, failLoading, megabytes, reveal, Step } from './loading-screen';
 import { Zombies } from './zombies';
 import { BREEDS } from './breeds';
@@ -18,6 +18,7 @@ import { compile, prepareVehicle, siteSamples, warmUp } from './warmup';
 import { GameAudio } from './audio';
 import { Ears } from './audio/ears';
 import { FollowCamera } from './camera';
+import { FrameRate } from './frame-rate';
 import { Help } from './help';
 import { Hud } from './hud';
 import { WorldMap } from './world-map';
@@ -139,7 +140,11 @@ async function main(): Promise<void> {
   // Filled in once the game objects exist; F8 downloads the journal.
   let describe: () => Record<string, string | number | boolean> = () => ({ phase: 'chargement' });
   const journal = new Journal(() => describe());
-  perf.onFrame = (ms, js, gpu) => journal.frame(ms, js, gpu);
+  const frameRate = new FrameRate();
+  perf.onFrame = (ms, js, gpu) => {
+    journal.frame(ms, js, gpu);
+    frameRate.frame(ms);
+  };
   const resolution = new Resolution(renderer, (scale) => { perf.scale = scale; });
   perf.onCard = (ms) => resolution.drawn(ms / 1000);
   renderer.shadowMap.enabled = !!render.shadows;
@@ -383,7 +388,9 @@ async function main(): Promise<void> {
   }, () => { journal.event('jouer'); journal.detail(); ears.drivetrain.start(); }, () => { journal.event('commandes rendues'); controls.enabled = true; }, () => { journal.event('retour au menu'); controls.enabled = false; });
 
   const failed = new Set<Car>();
-  let warming = false;
+  const warming = new Set<Car>();
+  const stocked = new Set<Car>([car]);
+  let stocking = false;
   let afterImage: (() => void)[] = []; // for the vehicles being prepared
   const saveData = (navigator as Navigator & {connection?: {saveData?: boolean}}).connection?.saveData;
   const prepared = new Map<Car, Promise<void>>([[car, Promise.resolve()]]);
@@ -406,7 +413,7 @@ async function main(): Promise<void> {
   }
 
   async function warm(id: Car) {
-    warming = true;
+    warming.add(id);
     journal.event('préparation', { car: id });
     try {
       const kit = await loadCar(id);
@@ -417,18 +424,31 @@ async function main(): Promise<void> {
       failed.add(id);
       console.warn('Préchargement', id, error);
     } finally {
-      warming = false;
+      warming.delete(id);
     }
+  }
+
+  /** The files of the garage, the nearest first, one at a time. */
+  function advanceStock() {
+    if (stocking) return;
+    const far = (id: Car) => { const steps = Math.abs(cars.indexOf(id) - cars.indexOf(car)); return Math.min(steps, cars.length - steps); };
+    const [id] = cars.filter((one) => !stocked.has(one)).sort((a, b) => far(a) - far(b));
+    if (!id) return;
+    stocked.add(id);
+    stocking = true;
+    stock(`${id}.glb`).catch(() => {}).finally(() => { stocking = false; }); // choosing it will try again
   }
 
   function advanceGarage() {
     if (bench || saveData || !menu.canPreload || document.hidden) return;
-    const [first] = halted.keys();
-    if (first) release(first);
-    else if (!warming) {
+    advanceStock();
+    const { aimed } = carousel, idle = (id: Car) => !prepared.has(id) && !warming.has(id) && !failed.has(id);
+    const first = aimed && halted.has(aimed) ? aimed : halted.keys().next().value;
+    if (aimed && idle(aimed)) void warm(aimed);
+    else if (first) release(first);
+    else if (!warming.size) {
       // The next one and the one before: the whole garage would fill the memory of the graphics card for nothing.
-      const near = [1, -1].map((side) => cars[(cars.indexOf(car) + side + cars.length) % cars.length]);
-      const id = near.find((one) => !prepared.has(one) && !failed.has(one));
+      const id = [1, -1].map((side) => cars[(cars.indexOf(car) + side + cars.length) % cars.length]).find(idle);
       if (id) void warm(id);
     }
   }
@@ -770,7 +790,7 @@ async function main(): Promise<void> {
   describe = () => ({
     phase: menu.departing ? 'départ' : menu.started ? 'conduite' : menu.progress > 0 ? 'retour au menu' : 'menu',
     car, speed: Math.round(vehicle.speed * 3.6), view: follow.inside ? 'intérieur' : 'extérieur',
-    garage: garage.size, warming, chunksPending: terrain.ordered, chunksInstalled: terrain.installed.chunks, sitesInstalled: terrain.installed.sites, scale: perf.scale, hidden: document.hidden,
+    garage: garage.size, warming: warming.size > 0, chunksPending: terrain.ordered, chunksInstalled: terrain.installed.chunks, sitesInstalled: terrain.installed.sites, scale: perf.scale, hidden: document.hidden,
   });
   renderer.setAnimationLoop(frame);
   if (!bench && !rules) {
@@ -790,7 +810,7 @@ async function main(): Promise<void> {
   }
 
   // Hooks for automated checks (headless browser).
-  (window as unknown as { __game: unknown }).__game = { map, help, clearness, garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming; }, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get detail() { return detail; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, debris, leftovers, scene, radio, player, RAPIER };
+  (window as unknown as { __game: unknown }).__game = { map, help, clearness, garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming.size > 0; }, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get detail() { return detail; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, debris, leftovers, scene, radio, player, RAPIER };
 }
 
 main().catch((err) => {

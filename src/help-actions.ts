@@ -70,5 +70,6 @@ export const LESSONS: Lesson[] = [
       { label: 'Changer de désert', gesture: PRESS, keys: [cap('N', 'KeyN')], pad: [cap('Affichage', 'View')] },
       { label: 'Revenir à l’accueil', gesture: PRESS, keys: [cap('Échap', 'Escape')], pad: [cap('☰', 'Menu')] },
     ],
+    advanced: [{ label: 'Afficher les images par seconde', gesture: PRESS, keys: [cap('F', 'KeyF')] }],
   },
 ];

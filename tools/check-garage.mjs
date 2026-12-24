@@ -31,10 +31,12 @@ try {
   });
   held.resolve();
   await page.waitForFunction((car) => window.__game.vehicle.car === car, GARAGE[1]);
-  // The neighbors of the chosen one, and no other: a whole garage fills the memory of the graphics card.
+  // Every file comes, once. Only the neighbors of the chosen one are prepared: a whole garage fills the memory of the graphics card.
   await page.waitForFunction(() => window.__game.garage.size === 3 && !window.__game.warming);
-  await page.waitForTimeout(1500);
-  assert.deepEqual(own(loads), own(GARAGE.slice(0, 3)));
+  for (let left = 60; own(loads).length < own(GARAGE).length && left; left--) await page.waitForTimeout(250);
+  await page.waitForTimeout(1000);
+  assert.deepEqual(own(loads).sort(), own(GARAGE).sort());
+  assert.equal(await page.evaluate(() => window.__game.garage.size), 3);
   const results = await page.evaluate(async (count) => {
     const g = window.__game;
     const checks = [];

@@ -1,6 +1,7 @@
 import { NAMES } from './cars';
 import type { Car } from './vehicle';
 
+const LINGER = 120; // ms on a card: the mouse crosses the others on its way
 const NOTCH = { travel: 50, pause: 110 }; // px of wheel per vehicle, then ms: a trackpad sends a long tail
 const twoDigits = (n: number) => String(n).padStart(2, '0');
 const $ = (id: string) => document.getElementById(id)!;
@@ -9,11 +10,14 @@ const $ = (id: string) => document.getElementById(id)!;
 export class Carousel {
   /** The highlighted vehicle: it may still be loading. */
   selected: Car;
+  /** The one under the mouse, which will probably be chosen. */
+  aimed: Car | null = null;
   private readonly strip = $('garage-strip');
   private readonly cards = new Map<Car, HTMLButtonElement>();
 
   constructor(private readonly cars: readonly Car[], current: Car, private readonly choose: (car: Car, direction: number) => void) {
     this.selected = current;
+    let lingering = 0;
     for (const car of cars) {
       const card = document.createElement('button');
       card.type = 'button';
@@ -30,6 +34,8 @@ export class Carousel {
       waiting.append(...Array.from({ length: 3 }, () => document.createElement('i')));
       card.append(image, waiting, name);
       card.addEventListener('click', () => this.pick(car, Math.sign(cars.indexOf(car) - cars.indexOf(this.selected))));
+      card.addEventListener('pointerenter', () => { lingering = window.setTimeout(() => { this.aimed = car; }, LINGER); });
+      card.addEventListener('pointerleave', () => { clearTimeout(lingering); this.aimed = null; });
       this.cards.set(car, card);
       this.strip.append(card);
     }

@@ -32,6 +32,7 @@ try {
       document.getElementById('garage-next').click();
     });
     await page.waitForFunction(() => !window.__game.menu.switching);
+    await page.waitForFunction(() => window.__game.vehicle.chassis.mass() > 0, null, { timeout: 5000 });
     assert.equal(await page.textContent('#car-name'), name);
     const result = await page.evaluate(() => {
       const g = window.__game;
@@ -42,6 +43,7 @@ try {
         sameMission: initial.hud === g.hud && !!before.target && before.target === g.hud.mission.target,
         active: g.vehicle.chassis.isEnabled() && g.vehicle.body.parent === g.scene && g.ears.vehicle === g.vehicle,
         parked: !before.vehicle.chassis.isEnabled() && !before.vehicle.body.parent,
+        weighs: g.vehicle.chassis.mass() > 0 && Number.isFinite(g.vehicle.speed),
         position: Math.hypot(pos.x - before.position.x, pos.z - before.position.z) < 1,
       };
     });

@@ -77,6 +77,28 @@ const checks = {
     assert.ok(Math.hypot(after.x - before.x, after.z - before.z) < 1);
     assert.equal(after.target, before.target);
   },
+  async 'the mouse on a card prepares it, and only it'(open) {
+    const page = await open(), far = GARAGE[8], garage = () => page.evaluate(() => [...window.__game.garage.keys()]);
+    await page.waitForFunction(() => window.__game.garage.size === 3 && !window.__game.warming);
+    // Crossed on the way: in the page, as the time between two orders from here is not known.
+    await page.evaluate((cars) => { for (const car of cars) for (const type of ['pointerenter', 'pointerleave']) document.querySelector(`[data-car=${car}]`).dispatchEvent(new PointerEvent(type)); }, GARAGE.slice(3, 6));
+    await page.hover(`[data-car=${far}]`);
+    await page.waitForFunction((car) => window.__game.garage.has(car) && !window.__game.warming, far);
+    assert.equal((await garage()).length, 4);
+    assert.equal(await page.evaluate(() => window.__game.vehicle.car), GARAGE[0]);
+    const ms = await page.evaluate(async (car) => {
+      const start = performance.now();
+      document.querySelector(`[data-car=${car}]`).click();
+      while (window.__game.vehicle.car !== car) await new Promise((resolve) => setTimeout(resolve, 1));
+      return performance.now() - start;
+    }, far);
+    // Not prepared, it takes more than 150 ms, even alone on the machine.
+    assert.ok(ms < 120, `${ms} ms after the click`);
+    console.log(`       ${Math.round(ms)} ms after the click`);
+    // Straight from the garage to the road: the mass comes back with the first step.
+    await page.waitForTimeout(500);
+    assert.ok(await page.evaluate(() => Number.isFinite(window.__game.vehicle.speed) && window.__game.vehicle.chassis.mass() > 0), 'no mass');
+  },
   async 'failure, then another try'(open) {
     let broken = true;
     const page = await open((p) => p.route('**/multipla.glb', (route) => broken ? route.abort() : route.continue()));
