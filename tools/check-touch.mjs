@@ -5,7 +5,7 @@ import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { launchOnCard } from './gpu.mjs';
 
-const { OUT, CARD, SIZES = '1180x820 1024x600 820x1180 844x390' } = process.env;
+const { OUT, CARD, SIZES = '1180x820 1024x600 820x1180 844x390 780x360 698x267 360x780 360x635' } = process.env;
 let address = process.argv.find((arg) => arg.startsWith('http')), server;
 if (!address) {
   server = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'error' });
@@ -42,6 +42,29 @@ try {
   await page.waitForFunction(() => window.__game?.menu.canChoose);
   assert.ok(await page.evaluate(() => document.body.classList.contains('touch')), 'a tablet gets its controls without a setting');
   await shoot('menu');
+  // The title screen: everything within reach, no word over another. The strip of vehicles goes on beyond the side.
+  for (const size of SIZES.split(' ')) {
+    const [width, height] = size.split('x').map(Number);
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(300);
+    const wrong = await page.evaluate(() => {
+      const boxes = ['logo', 'play', 'open-help', 'open-settings', 'open-credits', 'garage', 'menu-region', 'menu-hour'].map((id) => document.getElementById(id)).filter((e) => e.checkVisibility())
+        .map((e) => { const range = document.createRange(); range.selectNodeContents(e); const r = (/^menu-|^open-/.test(e.id) ? range : e).getBoundingClientRect(); return { name: e.id, l: r.left, t: r.top, r: r.right, b: r.bottom }; });
+      const count = document.getElementById('car-count').getBoundingClientRect(), found = count.right > innerWidth ? ['car-count outside'] : [];
+      for (const [i, a] of boxes.entries()) {
+        if (a.l < 0 || a.t < 0 || a.r > innerWidth + 1 || a.b > innerHeight + 1) found.push(`${a.name} outside`);
+        for (const b of boxes.slice(i + 1)) if (Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1) found.push(`${a.name} over ${b.name}`);
+      }
+      return found;
+    });
+    await shoot(`menu-${size}`);
+    assert.deepEqual(wrong, [], `menu ${size}`);
+  }
+  await page.setViewportSize({ width: 1180, height: 820 });
+  ok('title screen, from a tablet to a phone');
+  const manifest = await page.evaluate(async () => { const { href } = document.querySelector('link[rel=manifest]'), m = await (await fetch(href)).json(); return { display: m.display, icons: await Promise.all(m.icons.map(async (i) => { const b = await createImageBitmap(await (await fetch(new URL(i.src, href))).blob()); return `${b.width}x${b.height}` === i.sizes; })) }; });
+  assert.deepEqual(manifest, { display: 'fullscreen', icons: [true, true, true] });
+  ok('installs as a full-screen game');
   await tap('#play');
   await page.waitForFunction(() => window.__game.controls.enabled);
   await page.evaluate(() => document.exitFullscreen?.().catch(() => {}));
@@ -59,9 +82,10 @@ try {
   await slide(2, [stick[0] - 60, stick[1]]);
   let now = await drive();
   assert.ok(now.steer > 0.95 && now.throttle === 1, 'full left while accelerating');
-  await slide(2, [stick[0] - 80, stick[1]]);
-  await slide(2, [stick[0] + 38, stick[1] + 30]);
-  assert.ok((await drive()).steer < -0.9, 'the stick follows the thumb: straight to full right');
+  await slide(2, [stick[0] + 200, stick[1] + 30]);
+  assert.ok((await drive()).steer < -0.95, 'full right, even far from the stick');
+  assert.deepEqual(await middle('#touch-stick'), stick, 'the stick stays in place');
+  await slide(2, [stick[0] + 30, stick[1]]);
   await slide(1, boost);
   now = await drive();
   assert.ok(now.boost && now.throttle === 1, 'boost on top of the throttle');

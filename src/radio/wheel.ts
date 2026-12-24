@@ -59,7 +59,9 @@ export class RadioWheel {
     this.wheel.addEventListener('pointermove', (e) => this.point(e));
     this.wheel.addEventListener('click', (e) => {
       const item = this.items.findIndex((button) => button.contains(e.target as Node));
+      const [x, y] = [e.clientX - innerWidth / 2, e.clientY - innerHeight / 2];
       if (item >= 0) this.choose(item - 1);
+      else if (e.clientX && Math.hypot(x, y) > CENTER) this.aim(x, y); // a finger beside a small logo
       this.close();
     });
     this.wheel.addEventListener('wheel', (e) => {

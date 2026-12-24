@@ -24,6 +24,7 @@ import { FrameRate } from './frame-rate';
 import { Help } from './help';
 import { Hud } from './hud';
 import { WorldMap } from './world-map';
+import { PHONE } from './device';
 import { Controls } from './input';
 import { onTap } from './touch';
 import { Daylight, randomHour } from './daylight';
@@ -377,8 +378,10 @@ async function main(): Promise<void> {
   onTap(document.getElementById('minimap')!, openMap);
   // The bar of the browser takes a slice of the screen. Not on an iPad, where dragging a finger down leaves the full screen.
   document.getElementById('play')!.addEventListener('click', () => {
-    if (!document.body.classList.contains('touch') || document.fullscreenElement || 'standalone' in navigator) return;
-    document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
+    if (!document.body.classList.contains('touch') || document.fullscreenElement || 'standalone' in navigator || matchMedia('(display-mode: fullscreen)').matches) return;
+    // Upright, a phone has no room between the two thumbs.
+    document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })
+      .then(async () => { if (PHONE) await (screen.orientation as ScreenOrientation & { lock?(way: string): Promise<void> }).lock?.('landscape'); }).catch(() => {});
   });
   const help = new Help((open, held) => {
     controls.paused = open;
@@ -831,7 +834,14 @@ async function main(): Promise<void> {
     document.body.classList.remove('rehearsal');
     reveal(() => { menu.open(); visits.open(renderer); });
     const garageStrip = document.getElementById('garage')!;
-    const measure = () => { if (garageStrip.offsetHeight) menuCamera.covered = garageStrip.offsetHeight / window.innerHeight; };
+    const upright = matchMedia('(max-width: 600px) and (orientation: portrait)');
+    const logo = document.getElementById('logo')!, play = document.getElementById('play')!;
+    const measure = () => {
+      if (!garageStrip.offsetHeight) return;
+      // On a phone held upright, the vehicle stands between the title and the buttons.
+      const top = upright.matches ? logo.getBoundingClientRect().bottom : 0, bottom = upright.matches ? innerHeight - play.getBoundingClientRect().top : garageStrip.offsetHeight;
+      menuCamera.covered = (bottom - top) / innerHeight;
+    };
     measure();
     new ResizeObserver(measure).observe(garageStrip);
     window.addEventListener('resize', measure);

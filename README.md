@@ -248,19 +248,22 @@ main, stick droit = regarder autour, Y = replacer, Menu (☰) = accueil pour cha
 de véhicule puis reprise de la route, croix gauche = aide, Affichage = autre désert, croix droite = son. Elle vibre
 aux chocs, en glisse et sur le gravier (pas dans Firefox). L'aide affiche les boutons de l'appareil utilisé.
 
-## Tablette
+## Tablette et téléphone
 
 Sur un écran tactile, les commandes apparaissent d'elles-mêmes (`src/touch.ts`) : la direction sous le pouce gauche, les pédales sous
 le pouce droit. Un appui sur une touche du clavier ou de la manette les cache, un doigt sur l'écran les ramène.
 
-- **Direction** : progressive. Le rond vient sous le pouce où qu'il se pose, et le suit s'il va trop loin.
+- **Direction** : progressive. Le rond reste en place ; un pouce qui déborde garde la direction à fond.
 - **Pédales** : le pouce glisse de l'une à l'autre. En partant de Gaz vers Boost ou Frein à main, l'accélérateur reste enfoncé.
 - **Paysage** : un doigt regarde autour, deux doigts rapprochent ou éloignent. **Mini-carte** : ouvre la carte du monde, où un appui
   téléporte, un appui long choisit la destination et deux doigts zooment.
-- Sur Android, « Mode Libre » passe en plein écran. Pas sur iPad : y glisser un doigt vers le bas quitte le plein écran.
+- Sur Android, « Mode Libre » passe en plein écran, et couche l'image sur un téléphone. Pas sur iPad : y glisser un doigt vers le bas quitte le plein écran.
+- **Installer le jeu** : menu du navigateur → « Ajouter à l'écran d'accueil » (sur iPhone et iPad : Partager → « Sur l'écran d'accueil »). Il s'ouvre alors
+  sans barre d'adresse (`public/manifest.webmanifest`). Icônes : `node tools/build-icons.mjs`. Pas de mode hors ligne.
+- Petits écrans : fin de `src/style.css`. Debout, le menu place le véhicule entre le titre et les boutons (`covered` dans `src/menu-camera.ts`).
 - Les boutons réagissent au doigt posé (`onTap`), jamais à `click` : un navigateur n'en produit pas quand un autre doigt tient déjà Gaz.
 
-`node tools/check-touch.mjs` pose de vrais doigts, plusieurs à la fois, sur une tablette simulée, et vérifie la disposition sur quatre
+`node tools/check-touch.mjs` pose de vrais doigts, plusieurs à la fois, sur une tablette simulée, et vérifie le menu et la conduite sur huit
 tailles d'écran (`OUT=dossier` garde les images, `CARD=1` passe par la carte graphique).
 
 ## Interface

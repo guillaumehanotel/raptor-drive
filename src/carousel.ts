@@ -67,6 +67,7 @@ export class Carousel {
     }, { passive: false });
     this.strip.style.setProperty('--columns', String(Math.ceil(cars.length / 2)));
     this.select(current);
+    new ResizeObserver(() => this.reveal()).observe(this.strip); // also when it first appears
   }
 
   /** The next or previous vehicle, around the ends. */
@@ -87,6 +88,7 @@ export class Carousel {
       card.tabIndex = id === car ? 0 : -1;
     }
     if (focused) this.cards.get(car)!.focus({ preventScroll: true });
+    this.reveal();
     $('car-name').textContent = NAMES[car].full;
     const notes = RATINGS[car];
     $('car-ratings').hidden = !notes;
@@ -95,6 +97,12 @@ export class Carousel {
       this.ratings[i].ariaLabel = `${RATED[i]} ${note} sur 10`;
     });
     $('car-count').textContent = `${twoDigits(this.cars.indexOf(car) + 1)} / ${twoDigits(this.cars.length)}`;
+  }
+
+  /** On a phone the vehicles are on one line, wider than the screen. */
+  private reveal(): void {
+    const { strip } = this, card = this.cards.get(this.selected)!;
+    if (strip.scrollWidth > strip.clientWidth) strip.scrollTo({ left: card.offsetLeft - strip.offsetLeft - (strip.clientWidth - card.offsetWidth) / 2, behavior: 'smooth' });
   }
 
   /** The vehicle being waited for, if any. */

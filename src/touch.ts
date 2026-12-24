@@ -9,8 +9,7 @@ import hornIcon from '@tabler/icons/outline/speakerphone.svg?raw';
 import viewIcon from '@tabler/icons/outline/steering-wheel.svg?raw';
 import type { Command } from './input';
 
-const STICK = { reach: 58, deadzone: 0.1, curve: 1.4 }; // px to full lock, share of it, above 1: finer around the center
-const EDGE = 56; // px, the stick never settles closer to the side of the screen
+const STICK = { reach: 0.38, deadzone: 0.1, curve: 1.4 }; // share of its width to full lock, share of that, above 1: finer around the center
 const LOOK = { x: 0.0025, y: 0.01 }; // share of a full glance per pixel
 const GHOST = 700; // ms, a click this soon after a touch is the same press
 
@@ -57,7 +56,7 @@ export class TouchControls {
   private readonly base = $('touch-stick');
   private readonly knob = $('touch-knob');
   private readonly pedals = new Map<Pedal, HTMLElement>();
-  private stick: { id: number; x: number; y: number } | null = null; // where its center is
+  private stick: { id: number; x: number; y: number; reach: number } | null = null; // its center on the screen, px to full lock
   /** What each finger on the pedals presses. `gas`: it came from the throttle, which stays down. */
   private readonly feet = new Map<number, { pedal: Pedal; gas: boolean }>();
   private readonly eyes = new Map<number, { x: number; y: number }>();
@@ -112,18 +111,17 @@ export class TouchControls {
     return button;
   }
 
-  /** The stick comes under the thumb, wherever it lands, and follows it when it goes too far. */
+  /** The stick never moves: the thumb learns where it is. A press on its side steers at once. */
   private listenStick(zone: HTMLElement): void {
     const move = (e: PointerEvent) => {
       const { stick } = this;
       if (stick?.id !== e.pointerId) return;
-      const dx = e.clientX - stick.x, dy = e.clientY - stick.y;
-      if (Math.abs(dx) > STICK.reach) stick.x += dx - Math.sign(dx) * STICK.reach;
-      this.drawStick(e.clientX - stick.x, dy);
+      this.drawStick((e.clientX - stick.x) / stick.reach, (e.clientY - stick.y) / stick.reach);
     };
     hold(zone, (e) => {
       if (this.stick) return;
-      this.stick = { id: e.pointerId, x: Math.max(EDGE, e.clientX), y: e.clientY };
+      const { left, top, width, height } = this.base.getBoundingClientRect();
+      this.stick = { id: e.pointerId, x: left + width / 2, y: top + height / 2, reach: width * STICK.reach };
       move(e);
     }, move, (id) => {
       if (this.stick?.id !== id) return;
@@ -132,18 +130,13 @@ export class TouchControls {
     });
   }
 
+  /** From the center, 1 = full lock. */
   private drawStick(dx: number, dy: number): void {
-    const { stick, base, knob } = this, { reach, deadzone, curve } = STICK;
-    const x = Math.min(1, Math.max(-1, dx / reach)), far = Math.abs(x);
+    const { stick, base, knob } = this, { deadzone, curve } = STICK;
+    const x = Math.min(1, Math.max(-1, dx)), far = Math.abs(x), high = Math.sqrt(1 - x * x); // stays in the circle
     this.steer = Math.sign(x) * (Math.max(0, far - deadzone) / (1 - deadzone)) ** curve;
     base.classList.toggle('held', !!stick);
-    if (stick) {
-      // offsetLeft ignores the transform: always from the place of rest.
-      const home = base.offsetParent!.getBoundingClientRect();
-      base.style.transform = `translate(${stick.x - home.left - base.offsetLeft - base.offsetWidth / 2}px, ${stick.y - home.top - base.offsetTop - base.offsetHeight / 2}px)`;
-    } else base.style.transform = '';
-    const high = Math.sqrt(1 - x * x) * reach; // stays in the circle
-    knob.style.transform = `translate(${x * reach}px, ${Math.min(high, Math.max(-high, dy))}px)`;
+    knob.style.transform = stick ? `translate(${x * stick.reach}px, ${Math.min(high, Math.max(-high, dy)) * stick.reach}px)` : '';
   }
 
   /** A thumb slides from one pedal to the next: from the throttle, boost and handbrake come on top of it. */

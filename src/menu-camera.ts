@@ -4,6 +4,7 @@ const ORBIT = (2 * Math.PI) / 170; // rad/s
 const SHOT = { distance: 10, height: 1.5, fov: 38, target: 1.05 };
 const FRAME = { radius: 3.3, small: 0.6, height: 0.53 }; // m around the pick-up; smaller ones still look smaller; share of the height looked at
 const SWING = { angle: 0.6, rate: 4.5 }; // rad when another vehicle is chosen, 1/s
+const NARROW = 0.83; // width / height of a window under which the view steps back, to keep the whole vehicle
 const SIDE = 0.32; // the truck stands this far right of the center, 1 = the edge of the screen
 /** Way to the driver's seat, in truck axes: around the front left corner, then through the door window. */
 const ENTRY = [new THREE.Vector3(5.5, 2.3, 6), new THREE.Vector3(3.8, 1.75, 0.2)];
@@ -11,7 +12,7 @@ const smooth = (t: number) => t * t * t * (t * (6 * t - 15) + 10);
 
 /** Turns slowly around the parked truck, then flies to the driving view. */
 export class MenuCamera {
-  /** Share of the screen height taken by the vehicles at the bottom. */
+  /** Share of the screen height taken by the menu at the bottom, less what it takes at the top. */
   covered = 0;
   private readonly frame = { scale: 1, target: SHOT.target };
   private readonly wanted = { scale: 1, target: SHOT.target };
@@ -78,7 +79,7 @@ export class MenuCamera {
     const end = camera.position.clone().sub(truck);
     const turn = Math.atan2(end.x, end.z) - this.angle;
     const angle = this.angle + Math.atan2(Math.sin(turn), Math.cos(turn)) * t;
-    const distance = THREE.MathUtils.lerp(this.distance * this.frame.scale, Math.hypot(end.x, end.z), t);
+    const distance = THREE.MathUtils.lerp(this.distance * this.frame.scale * Math.max(1, NARROW / camera.aspect), Math.hypot(end.x, end.z), t);
     const [x, z] = [truck.x + Math.sin(angle) * distance, truck.z + Math.cos(angle) * distance];
     const y = THREE.MathUtils.lerp(truck.y + this.height, camera.position.y, t);
     camera.position.set(x, Math.max(y, this.groundHeight(x, z) + 0.6), z);
