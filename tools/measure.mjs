@@ -17,19 +17,19 @@ import { conditionsOf, open, parse, runOnce, table } from './ride.mjs';
 
 const OUT = process.env.OUT || 'bench-results/measure', FILE = `${OUT}/raptor-${hostname()}.json.gz`, PAUSE = Number(process.env.PAUSE ?? 20);
 /** The versions, by tag. */
-const VERSIONS = { reference: 'perf-reference', gains: 'perf-gains', levels: 'perf-levels', ground: 'perf-ground' };
+const VERSIONS = { reference: 'perf-reference', gains: 'perf-gains', levels: 'perf-levels', smooth: 'perf-smooth' };
 const ride = (metres, more = '') => `length=${process.env.LENGTH || metres}${more}`, LONG = ride(10000), SHORT = ride(4000, '&still=3'), PIECE = ride(2000, '&still=3');
 const PARTS = ['no-ground', 'no-props', 'no-sites', 'no-vehicle', 'no-sky', 'no-spray', 'no-zombies', 'no-events', 'no-shadows', 'no-mirrors', 'no-clouds', 'no-aa', 'flat'];
 
 /** What is asked, the most useful first. A series compares its variants with the first one. */
 const SERIES = [
-  { name: 'versions', title: 'Le jeu de départ, le terrain en trois niveaux, puis le dessin du sol allégé, 10 km', runs: 3, query: LONG, variants: ['reference@reference', 'levels@levels', 'ground@ground'] },
-  { name: 'ceiling', title: 'La nouvelle architecture, et ce qu’elle donnerait si son terrain ne coûtait plus rien', runs: 2, query: SHORT, variants: ['ground@ground', 'ground-free@ground?terrain=ready'] },
-  { name: 'waits', title: 'Les images lentes : du travail, ou l’attente d’un processeur ?', runs: 1, query: PIECE, trace: true, variants: ['reference@reference', 'ground@ground'] },
+  { name: 'versions', title: 'Le jeu de départ, le terrain en trois niveaux, puis avec le dessin du sol allégé et moins d’à-coups, 10 km', runs: 3, query: LONG, variants: ['reference@reference', 'levels@levels', 'smooth@smooth'] },
+  { name: 'ceiling', title: 'La nouvelle architecture, et ce qu’elle donnerait si son terrain ne coûtait plus rien', runs: 2, query: SHORT, variants: ['smooth@smooth', 'smooth-free@smooth?terrain=ready'] },
+  { name: 'waits', title: 'Les images lentes : du travail, ou l’attente d’un processeur ?', runs: 1, query: PIECE, trace: true, variants: ['reference@reference', 'smooth@smooth'] },
   { name: 'free', title: 'Le terrain gratuit, puis le processeur occupé pour rien', runs: 2, query: SHORT, variants: ['normal@reference', 'free@reference?terrain=ready', 'busy1@reference?terrain=ready&busy=1', 'busy3@reference?terrain=ready&busy=3', 'busy6@reference?terrain=ready&busy=6'] },
-  { name: 'scale', title: 'La nouvelle architecture, en remontant la résolution', runs: 2, query: SHORT, variants: ['half@ground', 'three-quarters@ground?scale=0.75', 'full@ground?scale=1'] },
-  { name: 'parts', title: 'L’image en pièces détachées, une coupure à la fois', runs: 1, query: PIECE, variants: ['all@ground', ...PARTS.map((part) => `${part}@ground?render=${part}`), 'all-again@ground'] },
-  { name: 'long', title: 'Dix minutes sans s’arrêter', runs: 1, query: ride(50000), variants: ['ground@ground'] },
+  { name: 'scale', title: 'La nouvelle architecture, en remontant la résolution', runs: 2, query: SHORT, variants: ['half@smooth', 'three-quarters@smooth?scale=0.75', 'full@smooth?scale=1'] },
+  { name: 'parts', title: 'L’image en pièces détachées, une coupure à la fois', runs: 1, query: PIECE, variants: ['all@smooth', ...PARTS.map((part) => `${part}@smooth?render=${part}`), 'all-again@smooth'] },
+  { name: 'long', title: 'Dix minutes sans s’arrêter', runs: 1, query: ride(50000), variants: ['smooth@smooth'] },
   { name: 'gains', title: 'Les gains immédiats, un par un', runs: 2, query: SHORT, variants: ['reference@reference', 'rocks@gains', 'workers3@gains?workers=3', 'install2@gains?install=2', 'queue6@gains?queue=6', 'pad13@gains?pad=13', 'steps3@gains?steps=3', 'all@gains?workers=3&install=2&queue=6&pad=13&steps=3'] },
 ];
 
