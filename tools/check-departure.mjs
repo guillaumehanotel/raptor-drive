@@ -1,4 +1,4 @@
-// Frame times between "Mode Arcade" and the first seconds of driving, on the real GPU. Start Vite first.
+// Frame times between "Mode Libre" and the first seconds of driving, on the real GPU. Start Vite first.
 //
 //   node tools/check-departure.mjs [url] [--runs 5] [--case ready|early]
 //

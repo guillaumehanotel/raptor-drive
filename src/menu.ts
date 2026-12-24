@@ -23,9 +23,9 @@ export class Menu {
   /** The player drives. */
   started = false;
   private waiting = false; // for the chosen vehicle
-  private eager = false; // "Mode Arcade" was pressed meanwhile
+  private eager = false; // "Mode Libre" was pressed meanwhile
   private opened = false;
-  private leaving = -1; // s since "Mode Arcade", -1 = still in the menu
+  private leaving = -1; // s since "Mode Libre", -1 = still in the menu
   private played = false;
   private panel: Panel = 'entries';
   private wait = 0;
@@ -112,7 +112,7 @@ export class Menu {
     this.show('entries');
   }
 
-  /** From « Mode Arcade » to the end of the camera move. */
+  /** From « Mode Libre » to the end of the camera move. */
   get departing(): boolean {
     return this.leaving >= 0 && this.progress < 1;
   }
