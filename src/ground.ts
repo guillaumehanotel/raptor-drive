@@ -12,14 +12,13 @@ import { WIND } from './worldgen';
 
 const PATTERN = 1024; // m, the fine patterns repeat after this: shader hashes lose precision far from the origin
 
-/** Dark and light tone of each ground, one after the other, for all the deserts: several of them can be in sight. */
-const COLORS: THREE.IUniform<THREE.Vector3[]> = {
-  value: BIOMES.flatMap(({ palette }) => TONES.flatMap((name) => palette[name].map((tone) => new THREE.Vector3(...tone)))),
-};
-const STRATA: THREE.IUniform<number[]> = { value: BIOMES.map(({ strata }) => strata) };
+/** Dark and light tone of each ground, one after the other, desert by desert. */
+const COLORS = BIOMES.map(({ palette }) => TONES.flatMap((name) => palette[name].map((tone) => new THREE.Vector3(...tone))));
 const PER_BIOME = TONES.length * 2;
-/** In the shader, `tone` holds the colors of the place, already blended. */
-const tones = (name: Tone, t: string) => `mix(tone[${TONES.indexOf(name) * 2}], tone[${TONES.indexOf(name) * 2 + 1}], ${t})`;
+/** Where several deserts meet. Everywhere else, nearly always, a mesh lies in only one of them, given by its rank. */
+export const MIXED = BIOMES.length;
+/** In the shader, a color of the place, from its dark tone to its light one. */
+const tones = (name: Tone, t: string) => `toned(${TONES.indexOf(name) * 2}, ${t})`;
 /** Color of the dust thrown from a kind of ground. */
 export function dustColor(s: Surface, target: THREE.Color): THREE.Color {
   const [r, g, b] = groundColor(0, s.salt, s.gravel * 0.5, s.heat, s.biomes);
@@ -165,6 +164,8 @@ export type BiomeAttributes = [THREE.InterleavedBufferAttribute, THREE.Interleav
 export class GroundMesh extends THREE.Mesh {
   readonly bounds = new THREE.Box3();
 
+  constructor(geometry: THREE.BufferGeometry, materials: GroundMaterials, readonly desert: number) { super(geometry, materials.of(desert)[0]); }
+
   /** Puts a rock where it stands. */
   place(x: number, y: number, z: number): void {
     this.position.set(x, y, z);
@@ -180,21 +181,46 @@ export class GroundMesh extends THREE.Mesh {
   }
 }
 
+/** The colors where deserts meet, each for its share. Never through a flat varying: under Direct3D, it costs as much as all the rest. */
+const each = (f: (share: string, n: number) => string) => BIOMES.map((_, n) => f(`vBiome${n < 4 ? 'A' : 'B'}.${'xyzw'[n % 4]}`, n)).join(' ');
+const MIXING = `
+        uniform float uStrata[${BIOMES.length}];
+        uniform vec3 uTones[${BIOMES.length * PER_BIOME}];
+        varying vec4 vBiomeA;
+        varying vec2 vBiomeB;
+        float total() { return dot(vBiomeA, vec4(1.0)) + vBiomeB.x + vBiomeB.y; } // bytes: not quite 1
+        vec3 toned(int k, float t) {
+          vec3 sum = vec3(0.0);
+          ${each((share, n) => `if (${share} > 0.001) sum += ${share} * mix(uTones[${n * PER_BIOME} + k], uTones[${n * PER_BIOME} + k + 1], t);`)}
+          return sum / total();
+        }
+        float stratified() {
+          float sum = 0.0;
+          ${each((share, n) => `sum += ${share} * uStrata[${n}];`)}
+          return sum / total();
+        }`;
+
 /** Where the truck is, and how far from it each level of ground has become the next one: the shader follows it point by point. */
 export const FADE = { uFocus: { value: new THREE.Vector2() }, uReach: { value: new THREE.Vector3(1, 1, 1) } };
 export const FADING = 0.17; // share of the reach over which it happens: a level is still whole where the finer one ends
 
+type Tiers = [near: THREE.Material, middle: THREE.Material, far: THREE.Material];
+
 export class GroundMaterials {
-  readonly near: THREE.Material;
-  readonly middle: THREE.Material;
-  readonly far: THREE.Material;
+  /** By desert, then where they meet. One shader for all those of a single desert: mixing colors costs a lot, even when there is nothing to mix. */
+  private readonly sets: Tiers[];
 
   constructor(private readonly tracks: Tracks, renderer: THREE.WebGLRenderer) {
     const maps = render.groundCache && render.details ? groundMaps(renderer) : null;
-    this.near = createGroundMaterial(tracks, maps, 'near');
-    this.middle = render.terrainVariants ? createGroundMaterial(tracks, maps, 'middle') : this.near;
-    this.far = render.terrainVariants ? createGroundMaterial(tracks, maps, 'far') : this.near;
+    this.sets = [...BIOMES.keys(), MIXED].map((desert) => {
+      const make = (tier: Tier) => createGroundMaterial(tracks, maps, tier, desert), near = make('near');
+      return render.terrainVariants ? [near, make('middle'), make('far')] : [near, near, near];
+    });
   }
+
+  of(desert: number): Tiers { return this.sets[desert]; }
+  /** One material for each shader. */
+  samples(): THREE.Material[] { return [...new Set([...this.sets[0], ...this.sets[MIXED]])]; }
 
   /** Chunks and landmarks have translation only. The shader fades by view
    * depth, so radial distance would cut details at the edges of a wide view. */
@@ -208,13 +234,14 @@ export class GroundMaterials {
     const { x, y: z } = this.tracks.center;
     const r = TRACK_SIZE / 2;
     const tracks = render.tracks && min.x <= x + r && max.x >= x - r && min.z <= z + r && max.z >= z - r;
-    mesh.material = tracks || depth <= SALT_END ? this.near : depth <= RELIEF_END ? this.middle : this.far;
+    mesh.material = this.sets[mesh.desert][tracks || depth <= SALT_END ? 0 : depth <= RELIEF_END ? 1 : 2];
   }
 }
 
-function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps> | null, tier: Tier): THREE.Material {
+function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps> | null, tier: Tier, desert: number): THREE.Material {
+  const mixed = desert === MIXED;
   const material = render.diffuse ? new THREE.MeshLambertMaterial() : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
-  material.customProgramCacheKey = () => 'ground-' + tier;
+  material.customProgramCacheKey = () => `ground-${tier}${mixed ? '-mixed' : ''}`;
   material.onBeforeCompile = (shader) => {
     linkSky(shader);
     shader.defines = { ...shader.defines };
@@ -227,8 +254,8 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
     if (render.compactTracks) shader.defines.LOCAL_MARKS = 1;
     Object.assign(shader.uniforms, {
       uSunHour: SUN_HOUR,
-      uTones: COLORS,
-      uStrata: STRATA,
+      uTones: { value: mixed ? COLORS.flat() : COLORS[desert] },
+      uStrata: { value: mixed ? BIOMES.map(({ strata }) => strata) : BIOMES[desert].strata },
       uGroundMap: { value: maps?.broad },
       uStoneMap: { value: maps?.stones },
       uTracks: { value: tracks.target.texture },
@@ -242,7 +269,7 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
         attribute vec4 slopes, light; // the same, two by two
         attribute vec4 surface;
         attribute vec4 route;
-        attribute vec4 biomeA, biomeB;
+        ${mixed ? 'attribute vec4 biomeA, biomeB;' : ''}
         uniform vec2 uFocus;
         uniform vec3 uReach;
         varying vec3 vGroundPos;
@@ -250,8 +277,7 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
         varying vec2 vLight;
         varying vec4 vRoute;
         varying vec4 vSurface;
-        varying vec4 vBiomeA;
-        varying vec2 vBiomeB;`)
+        ${mixed ? 'varying vec4 vBiomeA; varying vec2 vBiomeB;' : ''}`)
       .replace('#include <beginnormal_vertex>', `
         bool isRock = piece.z > 0.5;
         float reach = uReach[int(piece.x)];
@@ -266,8 +292,7 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
         vLight = isRock ? vec2(0.0, 24.0) : 24.0 * mix(light.xy, light.zw, faded);
         vRoute = isRock ? vec4(0.0) : route;
         vSurface = surface;
-        vBiomeA = biomeA;
-        vBiomeB = biomeB.xy;`);
+${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
     Object.assign(shader.uniforms, AIR, FADE);
     shader.fragmentShader = dimSun(shader.fragmentShader, 'sunlit(vLight) * underClouds(vGroundPos.xz)')
       .replace('#include <common>', `#include <common>
@@ -277,15 +302,16 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
         uniform sampler2D uTracks;
         uniform vec2 uTrackCenter;
         uniform vec2 uWind;
-        uniform float uStrata[${BIOMES.length}];
-        uniform vec3 uTones[${BIOMES.length * PER_BIOME}];
         varying vec3 vGroundPos;
         varying vec3 vGroundNormal;
         varying vec2 vLight;
         varying vec4 vRoute;
         varying vec4 vSurface; // rock, salt, gravel, heat
-        varying vec4 vBiomeA; // shares of the deserts
-        varying vec2 vBiomeB;
+        ${mixed ? MIXING : `
+        uniform float uStrata;
+        uniform vec3 uTones[${PER_BIOME}];
+        vec3 toned(int k, float t) { return mix(uTones[k], uTones[k + 1], t); }
+        float stratified() { return uStrata; }`}
 
         ${NOISE}
         uniform sampler2D uGroundMap, uStoneMap;
@@ -342,22 +368,7 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
         float rutHeight(vec2 p) { vec2 r = rutAt(p); return r.g * 0.05 - r.r * 0.09; }
         #endif`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        // The colors of the deserts that meet here. Nearly everywhere there is only one.
-        vec3 tone[${PER_BIOME}];
-        float strata = 0.0;
-        {
-          float shares[${BIOMES.length}];
-          ${BIOMES.map((_, n) => `shares[${n}] = ${n < 4 ? `vBiomeA.${'xyzw'[n]}` : `vBiomeB.${'xy'[n - 4]}`};`).join(' ')}
-          for (int t = 0; t < ${PER_BIOME}; t++) tone[t] = vec3(0.0);
-          float total = dot(vBiomeA, vec4(1.0)) + vBiomeB.x + vBiomeB.y; // bytes: not quite 1
-          for (int n = 0; n < ${BIOMES.length}; n++) {
-            float share = shares[n] / total;
-            if (share > 0.001) {
-              for (int t = 0; t < ${PER_BIOME}; t++) tone[t] += share * uTones[n * ${PER_BIOME} + t];
-              strata += share * uStrata[n];
-            }
-          }
-        }
+        vec3 upright = normalize(vGroundNormal);
         vec2 p = mod(vGroundPos.xz, ${PATTERN.toFixed(1)});
         float nearby = 1.0 - smoothstep(6.0, 40.0, vViewPosition.z);
         #ifdef BAKED_GROUND
@@ -374,7 +385,7 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
         #endif
         float patches = large * 0.65 + fine * 0.35;
         // Sand cannot rest on a cliff: too steep means rock.
-        float steep = 1.0 - smoothstep(0.62, 0.8, normalize(vGroundNormal).y + ragged * 0.22);
+        float steep = 1.0 - smoothstep(0.62, 0.8, upright.y + ragged * 0.22);
         float rock = max(steep, smoothstep(0.35, 0.65, vSurface.x + ragged * 0.5));
         float salt = smoothstep(0.3, 0.7, vSurface.y + ragged * 0.6) * (1.0 - rock);
         float gravel = smoothstep(0.25, 0.75, vSurface.z + ragged) * (1.0 - rock) * (1.0 - salt);
@@ -405,10 +416,11 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
         #else
         float grain = hash(floor(p * 60.0)) * (1.0 - smoothstep(4.0, 16.0, vViewPosition.z));
         #endif
-        vec3 ground = mix(${tones('sand', 'patches')}, ${tones('warmSand', 'patches')}, vSurface.w) * (0.93 + 0.14 * grain);
+        vec3 warmSand = ${tones('warmSand', 'patches')}, pale = ${tones('gravel', 'patches')};
+        vec3 ground = mix(${tones('sand', 'patches')}, warmSand, vSurface.w) * (0.93 + 0.14 * grain);
 
         #ifndef NEAR_GROUND
-        ground = mix(ground, ${tones('gravel', 'patches')} * 0.85, gravel);
+        ground = mix(ground, pale * 0.85, gravel);
         #elif defined(BAKED_GROUND)
         vec2 stoneUV = vGroundPos.xz / 32.0;
         vec2 stoneDx = dFdx(stoneUV), stoneDy = dFdy(stoneUV);
@@ -418,13 +430,13 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
         // Gravel shows nearly every stone, sand only a few of them, in patches.
         float least = mix(mix(1.0, 0.72, smoothstep(0.4, 0.75, fine)), 0.36, gravel);
         float pebbles = smoothstep(least, least + 0.14, stones.z) * nearby * (1.0 - rock) * (1.0 - salt);
-        ground = mix(ground, ${tones('gravel', 'patches')} * 0.92, gravel);
-        ground = mix(ground, ${tones('gravel', 'stones.w')} * (0.95 + 0.5 * stones.w), pebbles * 0.8);
+        ground = mix(ground, pale * 0.92, gravel);
+        if (pebbles > 0.0) ground = mix(ground, ${tones('gravel', 'stones.w')} * (0.95 + 0.5 * stones.w), pebbles * 0.8);
         #elif defined(FLAT_GROUND)
-        ground = mix(ground, ${tones('gravel', 'patches')}, gravel);
+        ground = mix(ground, pale, gravel);
         #else
         float pebbles = smoothstep(0.58, 0.78, noise(p, 7000.0)) * nearby;
-        ground = mix(ground, ${tones('gravel', 'patches')} * (0.85 + 0.6 * pebbles * noise(p, 3100.0)), gravel);
+        ground = mix(ground, pale * (0.85 + 0.6 * pebbles * noise(p, 3100.0)), gravel);
         #endif
         float edge = 1.0;
         if (salt > 0.01) {
@@ -437,27 +449,32 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
 
         // Strata: each layer of rock has its own tint, and bends a little.
         float bed = vGroundPos.y + (large - 0.5) * 2.2;
-        float layer = bed * 0.6 + 0.9 * sin(bed * 0.23) + 0.45 * sin(bed * 0.61); // thick and thin
-        float tint = mix(hash(vec2(floor(layer), 3.7)), hash(vec2(floor(layer) + 1.0, 3.7)), smoothstep(0.55, 1.0, fract(layer)));
-        tint = mix(0.25 + 0.5 * patches, tint, strata); // chains of old rock have hardly any
+        float layer = 0.0, thin = fwidth(bed); // and how many layers in a pixel
         vec3 rockSlope = vec3(0.0);
         float pixel = length(fwidth(vGroundPos)) * 0.7;
         #ifdef FLAT_GROUND
         float detail = 0.0;
-        tint = 0.5;
         #elif defined(GROUND_LOD)
         float detail = 1.0 - smoothstep(160.0, ${RELIEF_END.toFixed(1)}, vViewPosition.z);
         #else
         float detail = 1.0;
         #endif
         if (rock > 0.01) {
+          layer = bed * 0.6 + 0.9 * sin(bed * 0.23) + 0.45 * sin(bed * 0.61); // thick and thin
+          thin *= abs(0.6 + 0.207 * cos(bed * 0.23) + 0.2745 * cos(bed * 0.61));
+          #ifdef FLAT_GROUND
+          float tint = 0.5;
+          #else
+          float tint = mix(hash(vec2(floor(layer), 3.7)), hash(vec2(floor(layer) + 1.0, 3.7)), smoothstep(0.55, 1.0, fract(layer)));
+          tint = mix(0.25 + 0.5 * patches, tint, stratified()); // chains of old rock have hardly any
+          #endif
           vec3 stone = mix(${tones('rock', 'tint')}, ${tones('warmRock', 'tint')}, vSurface.w);
           #ifndef FAR_GROUND
           if (detail > 0.0) {
             // Drawn on the two vertical planes, each where the cliff faces it.
-            vec2 facing = pow(abs(normalize(vGroundNormal).xz) + 0.001, vec2(4.0));
+            vec2 facing = pow(abs(upright.xz) + 0.001, vec2(4.0));
             facing /= facing.x + facing.y;
-            float wall = 1.0 - smoothstep(0.35, 0.6, normalize(vGroundNormal).y);
+            float wall = 1.0 - smoothstep(0.35, 0.6, upright.y);
             float up = mod(vGroundPos.y, ${PATTERN.toFixed(1)});
             vec3 alongZ = facing.x > 0.02 ? cliffSide(vec2(p.y, up), pixel, wall) : vec3(1.0, 0.0, 0.0);
             vec3 alongX = facing.y > 0.02 ? cliffSide(vec2(p.x, up), pixel, wall) : vec3(1.0, 0.0, 0.0);
@@ -477,7 +494,7 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
           if (vRoute.z < 0.0) {
             float track = 1.0 - smoothstep(0.24, 0.62 + pixel, abs(across - 1.0));
             // Packed earth: lighter than the gravel, darker than the sand of the same desert.
-            vec3 earth = mix(${tones('gravel', 'patches')}, ${tones('warmSand', 'patches')}, 0.5);
+            vec3 earth = mix(pale, warmSand, 0.5);
             ground = mix(ground, earth * (0.8 + fine * 0.5 - 0.36 * track), coverage);
           } else {
             vec3 tar = vec3(0.105, 0.102, 0.1) * (0.64 + 0.48 * fine + 0.27 * large + 0.31 * grain);
@@ -503,18 +520,26 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
           }
         }
         ground *= 1.0 - (0.3 + 0.6 * asphalt) * rut.r + 0.06 * rut.g;
-        float shore = uLake.z * (0.82 + 0.18 * sin(atan(vGroundPos.x - uLake.x, vGroundPos.z - uLake.y) * 3.0 + 1.0) * sin(atan(vGroundPos.x - uLake.x, vGroundPos.z - uLake.y) * 5.0));
-        float lake = uLake.w * smoothstep(shore, shore * 0.86, distance(vGroundPos.xz, uLake.xy));
-        damp = max(uAir.x, uShower.w * smoothstep(uShower.z, uShower.z * 0.6, distance(vGroundPos.xz, uShower.xy)));
-        damp = max(damp, lake * 0.9);
+        float lake = 0.0;
+        damp = uAir.x;
+        if (uShower.w > 0.0) damp = max(damp, uShower.w * smoothstep(uShower.z, uShower.z * 0.6, distance(vGroundPos.xz, uShower.xy)));
+        if (uLake.w > 0.0) {
+          vec2 off = vGroundPos.xz - uLake.xy;
+          float turn = atan(off.x, off.y), shore = uLake.z * (0.82 + 0.18 * sin(turn * 3.0 + 1.0) * sin(turn * 5.0));
+          lake = uLake.w * smoothstep(shore, shore * 0.86, length(off));
+          damp = max(damp, lake * 0.9);
+        }
         ground *= 1.0 - damp * (0.5 - 0.2 * rock);
         diffuseColor.rgb = ground;`)
-      .replace('#include <opaque_fragment>', `{
+      .replace('#include <opaque_fragment>', `
+        float far = length(vViewPosition);
+        bool hot = uAir.z > 0.0 && far > 70.0;
+        if (hot || damp > 0.35 || lake > 0.0) {
           // Hot air bends the sky onto the flat ground far away, and puddles hold it when it has rained.
           vec3 away = (vec4(normalize(vViewPosition), 0.0) * viewMatrix).xyz;
-          float far = length(vViewPosition), level = smoothstep(0.9965, 0.9995, normalize(vGroundNormal).y);
+          float level = smoothstep(0.9965, 0.9995, upright.y);
           float mirror = 0.0;
-          if (uAir.z > 0.0) {
+          if (hot) {
             float shimmer = 0.006 * sin(vGroundPos.x * 0.21 + uAir.w * 5.0) + 0.004 * sin(vGroundPos.z * 0.33 - uAir.w * 7.0);
             mirror = uAir.z * smoothstep(0.034, 0.016, away.y + shimmer) * smoothstep(70.0, 210.0, far) * level * max(vRoute.z > 0.0 ? vRoute.x : 0.0, 0.75 * vSurface.y);
           }
@@ -573,17 +598,24 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
             slope += vec2(rutHeight(vGroundPos.xz + vec2(e, 0.0)) - rutHeight(vGroundPos.xz - vec2(e, 0.0)),
                           rutHeight(vGroundPos.xz + vec2(0.0, e)) - rutHeight(vGroundPos.xz - vec2(0.0, e))) / (2.0 * e) * rutMask * (1.0 - asphalt);
           #endif
-          vec3 worldNormal = normalize(vGroundNormal);
-          // Cliffs: ledges catch the light, joints below them stay dark.
+          vec3 worldNormal = upright;
           float cliff = rock * (1.0 - smoothstep(0.55, 0.85, worldNormal.y));
-          float level = fract(layer);
-          float joint = smoothstep(1.0 - clamp(fwidth(layer) * 1.5, 0.08, 0.5), 1.0, level);
-          worldNormal.y += cliff * mix(0.5 - level, 0.5, joint) * 0.55 * (1.0 - smoothstep(0.3, 1.0, fwidth(layer)));
+          if (cliff > 0.0) { // ledges catch the light, joints below them stay dark
+            float level = fract(layer), joint = smoothstep(1.0 - clamp(thin * 1.5, 0.08, 0.5), 1.0, level);
+            worldNormal.y += cliff * mix(0.5 - level, 0.5, joint) * 0.55 * (1.0 - smoothstep(0.3, 1.0, thin));
+          }
           worldNormal = normalize(worldNormal - vec3(slope.x, 0.0, slope.y) * (1.0 - cliff) - rockSlope * cliff);
           normal = normalize((viewMatrix * vec4(worldNormal, 0.0)).xyz);
         }`)
+      .replace('#include <lights_fragment_maps>', render.diffuse ? '#include <lights_fragment_maps>' : `
+        #ifdef USE_ENVMAP
+        // As rough as can be: it mirrors the sky from the same place, as blurred, as the light it gets from it.
+        vec3 around = getIBLIrradiance(geometryNormal);
+        iblIrradiance += around;
+        radiance += around * RECIPROCAL_PI;
+        #endif`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
-        {
+        if (uLow > 0.0) {
           // Looking at the low sun, its light comes through the edges of the dunes.
           vec3 toEye = (vec4(normalize(vViewPosition), 0.0) * viewMatrix).xyz;
           float edgeOn = pow(1.0 - max(dot(normalize(vViewPosition), normal), 0.0), 4.0);

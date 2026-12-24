@@ -718,11 +718,11 @@ async function main(): Promise<void> {
       steps.terrain.done();
     }),
     zombies.ready.then(() => {
-      extras = [samples.root, kitSamples(), props.samples(), zombies.samples(), events.samples()];
+      extras = [terrain.samples(), samples.root, kitSamples(), props.samples(), zombies.samples(), events.samples()];
       return compile(renderer, scene, camera, extras, steps.materials);
     }),
   ]);
-  await warmUp(renderer, scene, camera, [...extras, terrain.samples()], steps.display);
+  await warmUp(renderer, scene, camera, extras, steps.display);
   void events.guests.then(() => warmUp(renderer, scene, camera, [kitSamples()]));
   zombies.onLoad = () => { void warmUp(renderer, scene, camera, [zombies.samples()]); };
   samples.dispose();

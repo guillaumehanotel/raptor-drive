@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { COUNT, type Generation, LATEST, pure, sharesOf, type Weights } from './biome-map';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { CELLS, CHUNK, SIDE, World } from './worldgen';
-import { type BiomeAttributes, FADE, FADING, type GroundMaterials, GroundMesh, SUN_HOUR } from './ground';
+import { type BiomeAttributes, FADE, FADING, type GroundMaterials, GroundMesh, MIXED, SUN_HOUR } from './ground';
 import { SETTLED } from './settled-sand';
 import { sunlit } from './sun';
 import { COARSE, DAY, HEM, id, LEVELS, POINTS, type Sheet, sizeOf, Survey, type Tile, TILES } from './survey';
@@ -63,6 +63,19 @@ function biomeAttributes(shares: Uint8Array): BiomeAttributes {
 }
 function setBiomes(geometry: THREE.BufferGeometry, [a, b]: BiomeAttributes): void {
   geometry.setAttribute('biomeA', a).setAttribute('biomeB', b);
+}
+/** What the graphics card gets of a sheet. */
+function dress({ level, heights, slopes, light, surface, routes, biomes, climate }: Omit<Sheet, 'i' | 'j' | 'least' | 'most' | 'trail'>): THREE.BufferGeometry {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setIndex(QUARTERS[15]);
+  geometry.setAttribute('position', GRIDS[level].position).setAttribute('piece', GRIDS[level].piece).setAttribute('normal', NORMALS);
+  geometry.setAttribute('heights', new THREE.BufferAttribute(heights, 2));
+  geometry.setAttribute('slopes', new THREE.BufferAttribute(slopes, 4, true));
+  geometry.setAttribute('light', new THREE.BufferAttribute(light, 4, true));
+  geometry.setAttribute('surface', new THREE.BufferAttribute(surface, 4, true));
+  geometry.setAttribute('route', routes.length ? new THREE.BufferAttribute(routes, 4) : NO_ROUTE);
+  setBiomes(geometry, biomes.length ? biomeAttributes(biomes) : WHOLE[climate]);
+  return geometry;
 }
 
 /** A square of ground in place. */
@@ -190,15 +203,13 @@ export class Terrain {
     return new Promise((resolve) => { this.complete = resolve; });
   }
 
-  /** The ground as each material draws it, whatever the distances are now. Needs a loaded sheet. */
+  /** An empty sheet for each shader of the ground: the graphics card prepares them while the first ones are being computed. */
   samples(): THREE.Object3D {
-    const root = new THREE.Group(), [ground] = this.grounds[0].values();
-    if (!ground) return root;
-    for (const material of [this.materials.near, this.materials.middle, this.materials.far]) {
-      const mesh = new THREE.Mesh(ground.mesh.geometry, material);
-      mesh.receiveShadow = ground.mesh.receiveShadow;
-      root.add(mesh);
-    }
+    const root = new THREE.Group(), geometry = dress({
+      level: 0, heights: new Float32Array(POINTS * 2), slopes: new Int16Array(POINTS * 4), light: new Uint16Array(POINTS * 4),
+      surface: new Uint8ClampedArray(POINTS * 4), routes: new Float32Array(0), biomes: new Uint8Array(0), climate: 0,
+    });
+    for (const material of this.materials.samples()) root.add(new THREE.Mesh(geometry, material));
     return root;
   }
 
@@ -559,17 +570,8 @@ export class Terrain {
   }
 
   private lay(sheet: Sheet): GroundMesh {
-    const { level, i, j, heights, slopes, light, surface, routes, biomes, climate } = sheet, size = sizeOf(level);
-    const geometry = new THREE.BufferGeometry();
-    geometry.setIndex(QUARTERS[15]);
-    geometry.setAttribute('position', GRIDS[level].position).setAttribute('piece', GRIDS[level].piece).setAttribute('normal', NORMALS);
-    geometry.setAttribute('heights', new THREE.BufferAttribute(heights, 2));
-    geometry.setAttribute('slopes', new THREE.BufferAttribute(slopes, 4, true));
-    geometry.setAttribute('light', new THREE.BufferAttribute(light, 4, true));
-    geometry.setAttribute('surface', new THREE.BufferAttribute(surface, 4, true));
-    geometry.setAttribute('route', routes.length ? new THREE.BufferAttribute(routes, 4) : NO_ROUTE);
-    setBiomes(geometry, biomes.length ? biomeAttributes(biomes) : WHOLE[climate]);
-    const mesh = new GroundMesh(geometry, this.materials.near);
+    const { level, i, j } = sheet, size = sizeOf(level), geometry = dress(sheet);
+    const mesh = new GroundMesh(geometry, this.materials, sheet.biomes.length ? MIXED : sheet.climate);
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
     mesh.position.set((i + 0.5) * size, 0, (j + 0.5) * size);
@@ -605,7 +607,8 @@ export class Terrain {
     geometry.setAttribute('piece', new THREE.BufferAttribute(piece, 3));
     geometry.setAttribute('surface', new THREE.BufferAttribute(surface, 4, true));
     setBiomes(geometry, biomeAttributes(biomes));
-    one.landmark = new GroundMesh(geometry, this.materials.near);
+    const only = shares.findIndex((n) => n === 1);
+    one.landmark = new GroundMesh(geometry, this.materials, only < 0 ? MIXED : only);
     one.landmark.place(x, y, z);
     one.landmark.castShadow = one.landmark.receiveShadow = true;
     this.scene.add(one.landmark);

@@ -7,7 +7,7 @@ globalThis.location = new URL('http://localhost/?render=live-ground');
 const server = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
 try {
   const { InstanceFilter } = await server.ssrLoadModule('/src/instance-filter.ts');
-  const { GroundMesh, GroundMaterials } = await server.ssrLoadModule('/src/ground.ts');
+  const { GroundMesh, GroundMaterials, MIXED } = await server.ssrLoadModule('/src/ground.ts');
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1000);
   function view(yaw) {
     camera.rotation.y = yaw;
@@ -44,7 +44,11 @@ try {
 
   const tracks = { center: new THREE.Vector2(1000, 1000) };
   const materials = new GroundMaterials(tracks);
-  const tile = new GroundMesh(new THREE.BoxGeometry(128, 1, 128), materials.near);
+  const tile = new GroundMesh(new THREE.BoxGeometry(128, 1, 128), materials, 0);
+  // One shader for the ground of any single desert, another one where they meet.
+  assert.notEqual(materials.of(1)[0], materials.of(0)[0]);
+  assert.equal(materials.of(1)[0].customProgramCacheKey(), 'ground-near');
+  assert.equal(materials.of(MIXED)[0].customProgramCacheKey(), 'ground-near-mixed');
   function check(z, tier) {
     tile.place(0, 0, z);
     tile.updateMatrixWorld();

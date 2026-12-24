@@ -15,7 +15,7 @@ try {
   const found = await page.evaluate(async (FADING) => {
     const { terrain, renderer } = window.__game, { grounds } = terrain, SIDE = 65, CELLS = 64, follow = terrain.follow.bind(terrain);
     terrain.follow = () => {}; // the truck stays, the ground goes
-    const reach = () => renderer.properties.get(terrain.materials.near).uniforms.uReach.value.toArray(), id = (i, j) => i * 0x400000 + j;
+    const reach = () => renderer.properties.get(terrain.materials.of(0)[0]).uniforms.uReach.value.toArray(), id = (i, j) => i * 0x400000 + j;
     let worst = 0, where = null, joints = 0, late = 0, least = 1, x = 0;
     /** Height of a point of a sheet, as it is drawn. */
     const drawn = ({ level, i, j, heights }, u, v, far, z) => {

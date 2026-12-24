@@ -55,7 +55,7 @@ THREE.ShaderChunk.fog_pars_fragment += `
 #endif`;
 THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );', `
   vec3 haze = fogColor;
-  if (uSkyLinked > 0.5) {
+  if (uSkyLinked > 0.5 && fogFactor > 0.0) {
     vec3 ray = normalize(vFogRay);
     haze = horizon(ray);
     #ifdef TONE_MAPPING
