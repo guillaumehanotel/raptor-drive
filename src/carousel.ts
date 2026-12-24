@@ -1,4 +1,5 @@
 import { NAMES } from './cars';
+import { RATED, RATINGS } from './ratings';
 import type { Car } from './vehicle';
 
 const LINGER = 120; // ms on a card: the mouse crosses the others on its way
@@ -14,9 +15,16 @@ export class Carousel {
   aimed: Car | null = null;
   private readonly strip = $('garage-strip');
   private readonly cards = new Map<Car, HTMLButtonElement>();
+  private readonly ratings = RATED.map((label) => {
+    const item = document.createElement('li');
+    item.role = 'img';
+    item.textContent = label;
+    return item;
+  });
 
   constructor(private readonly cars: readonly Car[], current: Car, private readonly choose: (car: Car, direction: number) => void) {
     this.selected = current;
+    $('car-ratings').append(...this.ratings);
     let lingering = 0;
     for (const car of cars) {
       const card = document.createElement('button');
@@ -80,6 +88,12 @@ export class Carousel {
     }
     if (focused) this.cards.get(car)!.focus({ preventScroll: true });
     $('car-name').textContent = NAMES[car].full;
+    const notes = RATINGS[car];
+    $('car-ratings').hidden = !notes;
+    notes?.forEach((note, i) => {
+      this.ratings[i].style.setProperty('--note', String(note / 10));
+      this.ratings[i].ariaLabel = `${RATED[i]} ${note} sur 10`;
+    });
     $('car-count').textContent = `${twoDigits(this.cars.indexOf(car) + 1)} / ${twoDigits(this.cars.length)}`;
   }
 

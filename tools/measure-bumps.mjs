@@ -13,9 +13,8 @@ try {
   await page.goto(`${server.resolvedUrls.local[0]}?seed=42&hour=12`);
   await page.waitForFunction(() => window.__game, null, { timeout: 90000 });
   console.table(await page.evaluate(async (overrides) => {
-    const { TUNING } = await import('/src/vehicle.ts');
-    Object.assign(TUNING, overrides);
     const { vehicle, world, terrain, renderer } = window.__game;
+    Object.assign(vehicle.tuning, overrides); // mass and springs are only read when it is built: tools/test-vehicles.mjs
     renderer.setAnimationLoop(null);
     const DT = 1 / 60;
     const step = (input) => {

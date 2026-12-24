@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { DriveInput } from '../input';
+import { REFERENCE_MASS } from '../profiles';
 import type { Terrain } from '../terrain';
 import type { Vehicle } from '../vehicle';
 import { Drivetrain, DRIVES } from './drivetrain';
 import type { Material } from './impacts';
 import type { Hit, HitKind, Telemetry } from './synth';
 
-const TRUCK_MASS = 2200;
 const FALL = { silent: 0.8, full: 14 }; // m/s into the ground: 14 is a drop of 7 m
 const HIT_PAUSE = 0.09; // s between two blows of the same kind, otherwise a pile of crates is a machine gun
 
@@ -89,7 +89,7 @@ export class Ears {
       }
       const rock = firm > 0.5 || other.shapeType() !== RAPIER.ShapeType.HeightField;
       // Two thirds of the weight resting on the bodywork is no blow: it only rubs.
-      const blow = impulse / TRUCK_MASS - 0.4;
+      const blow = impulse / Math.min(vehicle.tuning.mass, REFERENCE_MASS) - 0.4;
       if (blow > 0) {
         this.hit(rock ? 'metal' : 'soft', blow / 6);
         if (rock && !this.terrain.buildings.has(other.handle)) this.hit('rock', blow / 5);

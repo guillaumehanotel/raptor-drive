@@ -1,5 +1,6 @@
 // Drives the truck through the real game physics, without drawing, and reports how it behaves:
 // jumps and rollovers in both handlings, then the top speeds of the boost and what a somersault earns.
+// CAR=impala picks another vehicle than the Ranger.
 // Needs Chromium: npx playwright install chromium
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
@@ -10,6 +11,7 @@ const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 try {
   const page = await browser.newPage({ viewport: { width: 320, height: 180 } });
   page.on('pageerror', (e) => console.error('page error:', e.message));
+  await page.addInitScript((car) => localStorage.setItem('raptor-drive:car', car), process.env.CAR ?? 'ranger');
   await page.goto(`${server.resolvedUrls.local[0]}?seed=42&hour=12`);
   await page.waitForFunction(() => window.__game || document.querySelector('#loading-text')?.textContent.startsWith('Erreur'), null, { timeout: 300000 });
   const report = await page.evaluate(async (overrides) => {
@@ -100,7 +102,6 @@ try {
     }
     // Boost: top speeds, a boosted jump, and the stronger boost a landed somersault gives.
     vehicle.setHandling?.('free');
-    const { TUNING } = await import('/src/vehicle.ts');
     const kmh = () => Math.round(vehicle.speed * 3.6);
     const load = async () => {
       const done = terrain.ready(250);
@@ -168,7 +169,7 @@ try {
     jump('short jump, throttle held since the ramp', { ...HIGH, climb: 11 }, 6, () => ({ throttle: 1 }));
     jump('backflip, reverse held since the ramp', HIGHER, 8, (t) => ({ reverse: t < 3.7 ? 1 : 0 }));
     jump('fast small bump, throttle held', { speed: 70, climb: 6 }, 3, () => ({ throttle: 1 }));
-    return { ...report, boost, figures, megaBoostTime: TUNING.megaBoostTime };
+    return { ...report, boost, figures, megaBoostTime: vehicle.tuning.megaBoostTime };
   }, JSON.parse(process.env.FREE || '{}')); // FREE='{"centerOfMass":0.5}' tries other values
   const { megaBoostTime, ...tables } = report;
   for (const [handling, scenes] of Object.entries(tables)) {

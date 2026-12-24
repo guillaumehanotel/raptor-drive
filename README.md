@@ -418,7 +418,21 @@ Le jeu retrouve les pièces par le nom de leur matériau : `Feux_red_light` et `
 
 ## Réglages
 
-Tout le comportement du camion est dans l'objet `TUNING` de `src/vehicle.ts` (masse, suspension, adhérence, puissance, braquage).
+Tout est dans `src/profiles.ts`. `TUNING` décrit la conduite du Ranger (masse, suspension, adhérence, puissance, braquage), et
+`PROFILES` ce qui change pour chacun des dix-sept autres : la 2CV se couche et rebondit, l'Impala glisse sans fin, le Dune Hopper
+décolle sur la moindre bosse, le chariot élévateur tourne avec ses roues arrière.
+
+- **Forces et masse** : les forces sont écrites pour 2 200 kg et suivent la masse. Alléger un véhicule ne le rend pas plus rapide, il
+  est seulement plus secoué par les chocs.
+- **Roulis** (`lean*`) : pour l'œil seulement, la physique ne penche pas. Au-delà de 15°, la caisse se décolle des roues.
+- **Méga boost** : calculé d'après le boost du véhicule, sans dépasser celui du Ranger.
+- **Banc d'essai** : `node tools/test-vehicles.mjs` mesure les dix-huit en quelques secondes (accélération, freinage, virages, dérapage,
+  bosses, côte, figures) sur une page vide, sans charger le désert. `CAR=citroen TUNING='{"leanRoll":2}'` essaie une valeur,
+  `AGAINST=avant.json` montre ce qui a changé. Il échoue si deux véhicules se conduisent presque pareil.
+- **Notes du garage** : `RATINGS=1 node tools/test-vehicles.mjs` les recalcule dans `src/ratings.ts`. À relancer après un réglage.
+
+Les valeurs qui suivent sont celles du Ranger.
+
 
 - **Dérapage** : Espace + une direction au-dessus de 25 km/h le lance, l'accélérateur le tient. L'adhérence
   lâche peu à peu (`driftIn`) et l'angle grandit avec elle. La direction choisit
@@ -450,7 +464,7 @@ partage la conduite au sol de **Default**, décrite ci-dessus, et change le rest
 `src/handling.ts`.
 
 - **Méga boost** : un salto complet (avant ou arrière, à 30° près) posé sur les roues donne 15 s pendant lesquelles le boost
-  pousse plus fort et jusqu'à 500 km/h (`megaBoost*` dans `TUNING`). Le temps restant s'affiche avec les figures. Retomber sur
+  pousse plus fort et jusqu'à 500 km/h (`megaBoost*` dans `TUNING`, `src/profiles.ts`). Le temps restant s'affiche avec les figures. Retomber sur
   le toit ou le flanc ne donne rien, un tonneau non plus. Le tour complet demande environ 3,6 s en l'air.
 
 - **Figures en l'air** : S salto arrière, Z salto avant, Q/D tonneau, Espace + Q/D vrille à plat. Une pression courte incline

@@ -1,6 +1,6 @@
 # Une conduite propre à chaque véhicule
 
-Plan de développement · 24 décembre 2026 · Rien n'est commencé · Idée d'origine : [idees-vehicules.md](idees-vehicules.md)
+Plan de développement · 24 décembre 2026 · Réalisé le même jour, voir [les résultats](#résultats) · Idée d'origine : [idees-vehicules.md](idees-vehicules.md)
 
 **Objectif —** Reconnaître un véhicule en dix secondes de conduite, sans le voir ni l'entendre. Tous restent agréables,
 tous vont partout, tous gardent le boost et les figures.
@@ -197,3 +197,44 @@ Transmission avant ou arrière, boîte de vitesses simulée, usure, carburant, v
 
 Lots 1 et 2 ensemble, invisibles pour le joueur. Lot 3 publié seul : c'est le premier où la différence se sent. Puis lot 4, essai
 à l'aveugle, lot 5, lot 6. Un commit par véhicule réglé à partir du lot 3, pour pouvoir en annuler un sans toucher aux autres.
+
+## Résultats
+
+Les six lots sont faits. L'essai à l'aveugle est abandonné, à la demande de Guillaume : le banc le remplace en partie, il échoue si
+deux véhicules n'ont pas au moins deux mesures différentes d'un quart.
+
+| Véhicule | 0-50 (s) | Max sur route | Avec boost | Freinage 100-0 | Rayon à 100 | Dérapage | Roulis | En l'air | Après les caisses |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Toyota Land Cruiser Troop Carrier | 1,1 | 149 | 255 | 29 m | 46 m | 35° | 10° | 11 % | 69 |
+| Ford Ranger Raptor | 1,3 | 236 | 296 | 25 m | 32 m | 44° | 7° | 16 % | 66 |
+| Peugeot 308 | 1,4 | 228 | 285 | 20 m | 34 m | 30° | 5° | 24 % | 79 |
+| Tuk-tuk | 2,5 | 101 | 263 | 29 m | 31 m | 48° | 15° | 14 % | 38 |
+| Ardis Verona 28″ | 10,3 | 58 | 214 | 37 m | 28 m | 38° | 37° | 26 % | 50 |
+| VW Van | 2,5 | 138 | 241 | 34 m | 59 m | 34° | 13° | 34 % | 65 |
+| Teemto Podracer | 0,7 | 533 | 605 | 21 m | 43 m | 41° | 7° | 5 % | 59 |
+| Fiat Multipla | 1,0 | 188 | 326 | 18 m | 32 m | 26° | 12° | 22 % | 58 |
+| Batmobile | 0,7 | 310 | 326 | 21 m | 41 m | 32° | 2° | 14 % | 72 |
+| Chevrolet Impala 1967 | 1,3 | 250 | 300 | 31 m | 49 m | 55° | 11° | 25 % | 62 |
+| Sandshark | 1,1 | 251 | 310 | 26 m | 37 m | 38° | 6° | 11 % | 69 |
+| Dune Hopper | 1,1 | 213 | 288 | 25 m | 38 m | 42° | 11° | 30 % | 51 |
+| DeLorean | 1,8 | 234 | 324 | 27 m | 41 m | 43° | 5° | 14 % | 68 |
+| Citroën 2CV Charleston | 3,0 | 122 | 241 | 36 m | 41 m | 43° | 14° | 31 % | 48 |
+| Suzuki SV650 | 0,9 | 256 | 313 | 19 m | 24 m | 32° | 45° | 21 % | 50 |
+| Peugeot 205 GTI | 1,0 | 208 | 293 | 20 m | 25 m | 34° | 4° | 21 % | 73 |
+| Chariot élévateur | 1,7 | 83 | 208 | 27 m | 46 m | 69° | 2° | 25 % | 75 |
+| Nacelle Manitou | 2,3 | 77 | 190 | 47 m | 62 m | 28° | 5° | 8 % | 72 |
+
+Vitesses en km/h. « En l'air » : part du temps sans aucune roue au sol, sur les mêmes bosses, à
+110, 160 et 210 km/h. « Après les caisses » : vitesse qui reste après avoir percuté un mur de neuf caisses à 100 km/h.
+
+Écarts avec le plan :
+
+- La direction arrière du chariot est faite : quelques lignes, et c'est toute son identité. Il tourne dans 1 m à 15 km/h.
+- Les deux-roues tournent serré par l'aide à la conduite (`cornerAssist`) : leurs pneus étroits lâchent si le guidon demande plus.
+- Réglage ajouté, `launch` : plus ou moins de poussée au démarrage (chariot, Land Cruiser, et l'inverse pour la DeLorean).
+- Le roulis de la 2CV s'arrête vers 14° en virage, pas 18 : au-delà, la caisse se décolle des roues.
+- Le banc n'ouvre pas le jeu : 2,5 s au lieu de 104 pour les mêmes chiffres.
+- `?blind` n'a pas été fait. `check-events` n'a pas été relancé : les événements poussent déjà selon la masse.
+- `check-zombies` échoue comme avant le chantier, sur les dix-huit véhicules (`separation`), avec des valeurs voisines.
+
+Reste ouvert : mesurer le chargement du terrain au-delà de 330 km/h avant de relever les plafonds de boost, les fourches et le bras.

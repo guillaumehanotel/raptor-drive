@@ -14,9 +14,8 @@ try {
   await page.goto(`${server.resolvedUrls.local[0]}?seed=42&hour=12`);
   await page.waitForFunction(() => window.__game, null, { timeout: 300000 });
   const rows = await page.evaluate(async ({ overrides, fast }) => {
-    const { TUNING } = await import('/src/vehicle.ts');
-    Object.assign(TUNING, overrides);
     const { vehicle, world, renderer, RAPIER } = window.__game;
+    Object.assign(vehicle.tuning, overrides); // mass and springs are only read when it is built: tools/test-vehicles.mjs
     // A flat slab high above the dunes, so jumps do not blur the numbers.
     world.createCollider(RAPIER.ColliderDesc.cuboid(3000, 1, 3000).setTranslation(0, 499, 0).setFriction(0.8));
     renderer.setAnimationLoop(null);

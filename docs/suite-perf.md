@@ -36,6 +36,6 @@ image sur 1 000 au-delà de 70 ms, aucune au-delà de 100 ms, temps simulé ≥ 
 7. Commenter les issues 1 et 2 avec les résultats du portable, puis les fermer.
 
 ## Défauts vus en passant, antérieurs à ce chantier
-- `check-zombies` : `separation` d'environ 9 m au lieu de moins de 1,4 pour le Land Cruiser.
+- `check-zombies` : `separation` d'environ 9 m au lieu de moins de 1,4 pour les dix-huit véhicules (vérifié le 24/12/2026).
 - `check-uruks` : `rules` (épées et bouclier non regroupés) et `garage` (délai dépassé).
 - `check-events` ne trouve pas `storm-walkers`.

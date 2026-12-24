@@ -8,7 +8,7 @@ const STORAGE_KEY = 'raptor-drive:handling';
 export const storedHandling = (): Handling => (localStorage.getItem(STORAGE_KEY) === 'default' ? 'default' : 'free');
 export const storeHandling = (handling: Handling): void => localStorage.setItem(STORAGE_KEY, handling);
 
-/** Everything specific to the free handling. The rest is shared: see TUNING in vehicle.ts. */
+/** Everything specific to the free handling. The rest is shared: see TUNING in profiles.ts. */
 export const FREE = {
   centerOfMass: 0.62,       // m above the ground (default: wheel radius, about 0.47)
   bodyFriction: 0.08,       // the roof and the sides slide on the sand instead of stopping the truck (default: 0.4)

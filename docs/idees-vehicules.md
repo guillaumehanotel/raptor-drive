@@ -1,7 +1,7 @@
 # Idée : 18 véhicules, 18 façons de conduire
 
-État : analyse du code notée le 24/12/2026, rien n'est commencé. **À suivre pour le développement :
-[plan-vehicules.md](plan-vehicules.md)**, qui corrige l'idée sur quelques points après mesures. Les numéros de ligne cités valent pour le commit `5a78a34`.
+État : analyse du code notée le 24/12/2026, **réalisée le même jour** en suivant [plan-vehicules.md](plan-vehicules.md), qui corrige l'idée
+sur quelques points après mesures. Restent les fourches et le bras pilotables. Les numéros de ligne cités valent pour le commit `5a78a34`.
 
 En une phrase : les véhicules se distinguent à l'œil mais presque pas au volant ; chacun devrait se reconnaître en dix secondes
 de conduite, les yeux fermés sur son modèle.
