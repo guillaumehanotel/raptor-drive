@@ -14,6 +14,7 @@ import { Zombies } from './zombies';
 import { BREEDS } from './breeds';
 import { Rider } from './rider';
 import { Journal } from './journal';
+import { Visits } from './visits';
 import { compile, siteSamples, warmUp } from './warmup';
 import { GameAudio } from './audio';
 import { Ears } from './audio/ears';
@@ -142,9 +143,12 @@ async function main(): Promise<void> {
   let describe: () => Record<string, string | number | boolean> = () => ({ phase: 'chargement' });
   const journal = new Journal(() => describe());
   const frameRate = new FrameRate();
+  const visits = new Visits();
+  let atWheel = false;
   perf.onFrame = (ms, js, gpu) => {
     journal.frame(ms, js, gpu);
     frameRate.frame(ms);
+    if (atWheel) visits.frame(ms, car);
   };
   const resolution = new Resolution(renderer, (scale) => { perf.scale = scale; });
   perf.onCard = (ms) => resolution.drawn(ms / 1000);
@@ -384,10 +388,10 @@ async function main(): Promise<void> {
   }, {
     get value() { return terrain.viewDistance; },
     set: setViewDistance,
-  }, resolution, speedBlur, {
+  }, resolution, speedBlur, visits, {
     get value() { return vehicle.handling; },
     set: (handling) => vehicle.setHandling(handling),
-  }, () => { journal.event('jouer'); journal.detail(); ears.drivetrain.start(); }, () => { journal.event('commandes rendues'); controls.enabled = true; }, () => { journal.event('retour au menu'); controls.enabled = false; });
+  }, () => { journal.event('jouer'); journal.detail(); visits.leave(); ears.drivetrain.start(); }, () => { journal.event('commandes rendues'); controls.enabled = atWheel = true; }, () => { journal.event('retour au menu'); controls.enabled = atWheel = false; });
 
   const failed = new Set<Car>();
   const warming = new Set<Car>();
@@ -812,7 +816,7 @@ async function main(): Promise<void> {
     for (let i = 0; i < 6 && !document.hidden; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
     settle();
     document.body.classList.remove('rehearsal');
-    reveal(() => menu.open());
+    reveal(() => { menu.open(); visits.open(renderer); });
     const garageStrip = document.getElementById('garage')!;
     const measure = () => { if (garageStrip.offsetHeight) menuCamera.covered = garageStrip.offsetHeight / window.innerHeight; };
     measure();
@@ -821,7 +825,7 @@ async function main(): Promise<void> {
   }
 
   // Hooks for automated checks (headless browser).
-  (window as unknown as { __game: unknown }).__game = { map, help, clearness, garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming.size > 0 || !prepared.get(car)!.finished; }, journal, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get detail() { return detail; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, debris, leftovers, scene, radio, player, RAPIER };
+  (window as unknown as { __game: unknown }).__game = { map, help, clearness, garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming.size > 0 || !prepared.get(car)!.finished; }, journal, visits, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get detail() { return detail; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, debris, leftovers, scene, radio, player, RAPIER };
 }
 
 main().catch((err) => {

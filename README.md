@@ -32,11 +32,15 @@ Toujours actif et léger : **F8** télécharge `raptor-perf-<date>.json`. Il con
 
 `node tools/check-departure.mjs [url]` mesure les images entre « Mode Libre » et les premières secondes de conduite, sur la vraie carte graphique (depuis WSL, par le Chrome de Windows, voir `tools/gpu.mjs` ; le script refuse le rendu logiciel). Le temps d'image dépend de ce qui tourne à côté : comparer deux versions en alternant les passages.
 
+### Visites
+
+Le jeu en ligne envoie un résumé anonyme de chaque visite au Raspberry Pi (`src/visits.ts`) : au menu, au départ, toutes les 2 min et quand l'onglet se cache. Pays, date, version, déjà venu ou non, chargement, véhicules et durée de conduite, images par seconde, carte graphique, cœurs, mémoire, taille d'écran ; ni adresse IP ni identifiant. « Statistiques anonymes » dans Paramètres coupe l'envoi sur ce navigateur. Rien ne part d'une copie locale ni d'un navigateur piloté. Le service et sa page privée sont dans le dépôt du Pi (`selfhosted/web/raptor-stats`). `node tools/check-visits.mjs [url]` vérifie l'envoi.
+
 ### Chargement
 
 Une seule progression pour toutes les étapes (`src/loading-screen.ts`) : octets reçus (tailles connues à la construction, `MODELS` dans `vite.config.mjs`), zones de terrain, matières compilées, objets affichés. Chaque étape pèse selon sa durée mesurée, avec d'autres poids quand les modèles sont déjà dans le navigateur (`SHARES`). Le détail des étapes s'affiche avec `?perf`. Phrases : `src/loading-lines.ts`. Courbes de niveau : `node --experimental-strip-types tools/build-contours.mjs` écrit `src/contours.svg`. Les trois parallélogrammes (`.chevrons`) servent à toutes les attentes : véhicule, bouton « Mode Libre », changement de désert. `node tools/check-loading.mjs [url] [shots=dossier]` vérifie l'écran.
 
-Les modèles sont gardés dans le navigateur (Cache API) sous l'empreinte de leur contenu : ils ne sont retéléchargés que s'ils changent. `src/warmup.ts` compile puis dessine une fois tout ce que le jeu peut montrer, et l'affichage de conduite est tracé une fois sous l'écran de chargement : sans cela, la première apparition de chaque chose gèle l'image de 50 à 350 ms. Une nouvelle matière doit donc être présente dans la scène ou dans les échantillons (`siteSamples`, `Props.samples`, `Zombies.samples`). Les autres véhicules subissent la même préparation dans le menu, un peu par image (`prepareVehicle`), et un véhicule choisi n'apparaît qu'une fois prêt. Tous portent le même nombre de lumières, même éteintes : une de plus ferait recompiler tout le décor. Le journal F8 indique le commit du jeu (`version`).
+Les modèles sont gardés dans le navigateur (Cache API) sous l'empreinte de leur contenu : ils ne sont retéléchargés que s'ils changent. `src/warmup.ts` compile puis dessine une fois tout ce que le jeu peut montrer, et l'affichage de conduite est tracé une fois sous l'écran de chargement : sans cela, la première apparition de chaque chose gèle l'image de 50 à 350 ms. Une nouvelle matière doit donc être présente dans la scène ou dans les échantillons (`siteSamples`, `Props.samples`, `Zombies.samples`). Les autres véhicules se préparent dans le menu, un peu par image (`src/dressing.ts`). Un véhicule choisi avant d'être prêt apparaît aussitôt dans des matières simples, ses vraies matières les remplacent une à une ; le journal F8 donne la durée de chacune (« matière prête »). Tous portent le même nombre de lumières, même éteintes : une de plus ferait recompiler tout le décor. Le journal F8 indique le commit du jeu (`version`).
 
 ## Événements
 
@@ -259,7 +263,7 @@ aux chocs, en glisse et sur le gravier (pas dans Firefox). L'aide affiche les bo
 - `src/menu.ts` et `src/menu-camera.ts` : menu d'accueil posé sur le vrai désert. La caméra tourne lentement autour du
   Raptor garé (angle de départ au hasard), puis « Mode Libre » démarre le moteur et l'emmène sans coupure jusqu'à la vue de
   conduite (par la portière en vue conducteur). Les commandes sont rendues à 2,1 s, la caméra arrive à 3 s.
-  « Paramètres » règle les volumes, la physique, la vue, la distance de vue, la résolution et le flou de vitesse (mémorisés).
+  « Paramètres » règle les volumes, la physique, la vue, la distance de vue, la résolution, le flou de vitesse et les statistiques anonymes (mémorisés).
   Échap (Menu à la manette) en conduite ramène au menu (le pick-up freine sur place), et Échap dans le menu reprend la route.
 - `src/regions.ts` : découpe le désert en régions nommées d'après leur terrain (erg, reg, sebkha, canyon…).
 - « Comment jouer ? » (`src/help.ts`, touche `H`, bouton en bas à gauche ou accueil) met le jeu en pause et occupe tout l'écran. Les
