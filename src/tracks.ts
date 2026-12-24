@@ -92,6 +92,13 @@ export class Tracks {
     this.last[wheel] = { x: mark.x, z: mark.z, along };
   }
 
+  /** Both shaders at work once, under the loading screen: prepared at the first rut, they stop the game at full speed. */
+  warmUp(renderer: THREE.WebGLRenderer): void {
+    for (const batch of [this.clearing, this.stamping]) batch.add([0, 0, 0, 0], [0, 0, 0, 0], 0, 0);
+    this.render(renderer, 0, 0);
+    this.clear();
+  }
+
   /** The next drawing starts from a blank ground. */
   clear(): void {
     this.tile = null;

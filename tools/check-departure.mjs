@@ -2,7 +2,7 @@
 //
 //   node tools/check-departure.mjs [url] [--runs 5] [--case ready|early]
 //
-// ready: every vehicle is prepared before the click. early: click two seconds after the menu appears.
+// ready: the vehicle and its neighbors are prepared before the click. early: click two seconds after the menu appears.
 // Works on any version of the game: it only relies on window.__game and requestAnimationFrame.
 import { GARAGE } from './garage.mjs';
 import { launchOnCard } from './gpu.mjs';
@@ -36,8 +36,8 @@ try {
       if (!run) console.log(scenario, '·', renderer);
       if (scenario === 'ready') await page.waitForFunction(size => {
         const g = window.__game;
-        return g.warming === undefined || (g.garage.size === size && !g.warming); // older versions prepare nothing
-      }, GARAGE.length);
+        return g.warming === undefined || (g.garage.size >= size && !g.warming); // older versions prepare nothing
+      }, Math.min(GARAGE.length, 3)); // the one on screen and its neighbors
       await page.waitForTimeout(2000);
       rows.push({ load, ...await page.evaluate(() => new Promise(resolve => {
         const g = window.__game, idle = [], frames = [];

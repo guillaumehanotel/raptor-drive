@@ -44,7 +44,11 @@ Un pic se voit plus qu'une moyenne : regarder le p99 et l'image la plus longue, 
 - Une géométrie sans `normal` ou une lampe de plus change de programme : une matière neuve se compile sous l'écran
   de chargement (`src/warmup.ts`), jamais en roulant. Nouvelle famille d'objets = l'ajouter à ses échantillons.
 - Objets répétés : `InstancedMesh`, filtrés par caméra. Ce qui est éteint, caché ou hors de vue ne se dessine pas.
-- Modèle neuf : passer par `src/lighten.ts` (moins de triangles au loin, liste à part pour l'ombre).
+- Véhicule neuf : `node --experimental-strip-types tools/pack-cars.mjs` retire du fichier les triangles invisibles (1 mm).
+  Compter ce qui reste : au-delà de 150 000, chercher la pièce fautive (un tube chromé en avait 344 000). `src/lighten.ts`
+  allège ensuite selon la distance. Ne jamais simplifier une vitre : elle traverse la pièce collée derrière.
+- Le pilote traite ses commandes à la file : dix matières lancées d'un coup bloquent la suivante, même en roulant. En lancer
+  une, attendre, puis la suivante (`prepareVehicle`). Tout shader de `ShaderMaterial` se dessine une fois au chargement.
 
 **Shaders** (Windows passe par Direct3D, qui a ses pièges)
 - `condition ? couteux() : b` calcule les deux côtés. Écrire un `if`.

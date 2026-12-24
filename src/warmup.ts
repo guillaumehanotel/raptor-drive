@@ -57,9 +57,10 @@ async function compiled(renderer: THREE.WebGLRenderer, step?: Step): Promise<voi
 
 /**
  * The same for a vehicle still in the garage, while the menu is on screen. `pause` waits for the end of an
- * image: what is drawn there never shows.
+ * image: what is drawn there never shows. The driver takes orders one after the other: with a whole vehicle in
+ * its queue, the next thing the game asks waits for all of it, even on the road. `hurried`: the player waits for this one.
  */
-export async function prepareVehicle(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, body: THREE.Object3D, pause: () => Promise<void>, upload: (texture: THREE.Texture) => void): Promise<void> {
+export async function prepareVehicle(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, body: THREE.Object3D, pause: () => Promise<void>, hurried: () => boolean, upload: (texture: THREE.Texture) => void): Promise<void> {
   // The vehicle on screen already brings its lights: another count would mean other shaders.
   const unlit = <T>(job: () => T): T => {
     const lights: THREE.Object3D[] = [];
@@ -71,15 +72,21 @@ export async function prepareVehicle(renderer: THREE.WebGLRenderer, scene: THREE
       for (const light of lights) light.visible = true;
     }
   };
+  const objects: Drawn[] = [];
+  body.traverse((o) => { if (isDrawn(o)) objects.push(o); });
   await pause();
-  unlit(() => launch(renderer, scene, camera, [body]));
+  for (const object of objects) {
+    const before = renderer.info.programs!.length;
+    unlit(() => launch(renderer, scene, camera, [object]));
+    if (renderer.info.programs!.length === before || hurried()) continue;
+    await compiled(renderer);
+    await pause();
+  }
   await compiled(renderer);
   for (const texture of texturesOf(body)) {
     await pause();
     upload(texture);
   }
-  const objects: Drawn[] = [];
-  body.traverse((o) => { if (isDrawn(o)) objects.push(o); });
   const eye = camera.clone();
   eye.layers.set(LAYER);
   for (const view of VIEWS) for (let i = 0; i < objects.length;) {

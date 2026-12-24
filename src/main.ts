@@ -396,7 +396,7 @@ async function main(): Promise<void> {
         afterImage.push(resolve);
         setTimeout(resolve, 100); // no image comes when the loop is stopped
       });
-      job = prepareVehicle(renderer, scene, camera, body, pause, (texture) => {
+      job = prepareVehicle(renderer, scene, camera, body, pause, () => wanted === id, (texture) => {
         const { width, height } = texture.image as { width?: number; height?: number };
         journal.measure('envoi de texture', () => renderer.initTexture(texture), { car: id, size: `${width}×${height}` }, 2);
       }).then(() => journal.event('véhicule prêt', { car: id }), (error) => console.warn('Préparation', id, error));
@@ -426,13 +426,10 @@ async function main(): Promise<void> {
     const [first] = halted.keys();
     if (first) release(first);
     else if (!warming) {
-      for (let i = 1; i < cars.length; i++) {
-        const id = cars[(cars.indexOf(car) + i) % cars.length];
-        if (!prepared.has(id) && !failed.has(id)) {
-          void warm(id);
-          break;
-        }
-      }
+      // The next one and the one before: the whole garage would fill the memory of the graphics card for nothing.
+      const near = [1, -1].map((side) => cars[(cars.indexOf(car) + side + cars.length) % cars.length]);
+      const id = near.find((one) => !prepared.has(one) && !failed.has(one));
+      if (id) void warm(id);
     }
   }
 
@@ -749,6 +746,7 @@ async function main(): Promise<void> {
   vehicle.sync(1);
   if (render.mirrors) mirrors?.warmUp(renderer, scene);
   if (speedBlur.enabled) speedBlur.render(renderer, 0);
+  if (render.tracks) tracks.warmUp(renderer);
   const menuCamera = new MenuCamera(camera, (x, z) => terrain.height(x, z), vehicle.drawnHeading);
   menuCamera.fit(vehicle.extent);
   menuCamera.settle();

@@ -46,7 +46,7 @@ const checks = {
     await shown(page, GARAGE[5]);
     assert.deepEqual(await page.evaluate(() => window.seen), [GARAGE[0], GARAGE[5]]);
     assert.equal(await alone(page), '');
-    await page.waitForFunction((n) => { const g = window.__game; return g.garage.size === n && !g.warming && !g.preparing; }, GARAGE.length);
+    await page.waitForFunction((near) => { const g = window.__game; return near.every((car) => g.garage.has(car)) && !g.warming && !g.preparing; }, [GARAGE[4], GARAGE[6]]);
     // There and back before anything is ready.
     await page.evaluate(() => { const c = window.__game.carousel; c.step(1); c.step(-1); });
     assert.equal(await page.evaluate(() => window.__game.menu.switching), false);

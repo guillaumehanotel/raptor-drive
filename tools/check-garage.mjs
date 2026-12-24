@@ -31,8 +31,10 @@ try {
   });
   held.resolve();
   await page.waitForFunction((car) => window.__game.vehicle.car === car, GARAGE[1]);
-  await page.waitForFunction((size) => window.__game.garage.size === size && !window.__game.warming, GARAGE.length);
-  assert.deepEqual(own(loads), own(GARAGE));
+  // The neighbors of the chosen one, and no other: a whole garage fills the memory of the graphics card.
+  await page.waitForFunction(() => window.__game.garage.size === 3 && !window.__game.warming);
+  await page.waitForTimeout(1500);
+  assert.deepEqual(own(loads), own(GARAGE.slice(0, 3)));
   const results = await page.evaluate(async (count) => {
     const g = window.__game;
     const checks = [];

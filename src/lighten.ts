@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import type { Lighter, Part, Raw } from './lighten.worker';
+import type { Lighter } from './lighten.worker';
+import type { Part, Raw } from './lighter';
 
 /** m, how far a surface may move at each level of detail: never more than half a point of the screen. */
 const LEVELS = [0.002, 0.005];
@@ -36,7 +37,9 @@ export class Detail {
   constructor(body: THREE.Object3D) {
     body.updateMatrixWorld(true);
     body.traverse((o) => {
-      if (o instanceof THREE.Mesh && o.geometry.index?.count >= LEAST * 3) this.meshes.set(o.geometry, [...this.meshes.get(o.geometry) ?? [], o]);
+      if (!(o instanceof THREE.Mesh) || !(o.geometry.index?.count >= LEAST * 3)) return;
+      // A window lies less than a millimeter away from its black border: moved, they would go through each other.
+      if (![o.material].flat().some(({ transparent }: THREE.Material) => transparent)) this.meshes.set(o.geometry, [...this.meshes.get(o.geometry) ?? [], o]);
     });
     for (const geometry of this.meshes.keys()) if (lists.has(geometry)) this.hang(geometry); // some parts are on several vehicles
     this.ready = this.prepare([...this.meshes.keys()].filter((geometry) => !lists.has(geometry))).catch((error) => console.warn('Allègement', error));
