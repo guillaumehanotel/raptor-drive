@@ -18,7 +18,7 @@ const stop = (message) => { console.error(`\n${message}`); process.exit(1); };
 const [major, minor] = process.versions.node.split('.').map(Number);
 if (major < 20 || (major === 20 && minor < 19) || major === 21 || (major === 22 && minor < 12)) stop(`Node ${process.versions.node} est trop ancien : il faut au moins 20.19, ou 22.12.`);
 if (!existsSync('node_modules/playwright')) stop('Lance d’abord npm ci.');
-const { probe } = await import('./gpu-heights.mjs'), { conditionsOf, open, parse, powerOf, runOnce, table } = await import('./ride.mjs');
+const { conditionsOf, parse, powerOf, runOnce, table } = await import('./ride.mjs');
 
 const TRY = Boolean(process.env.LENGTH), OUT = process.env.OUT || `bench-results/measure${TRY ? '-try' : ''}`, BUILDS = 'bench-results/measure-builds', FILE = `${OUT}/raptor-${hostname()}.json.gz`, PAUSE = Number(process.env.PAUSE ?? 20);
 /** The versions, by tag. */
@@ -68,13 +68,12 @@ async function rehearse() {
   return null;
 }
 
-function reportOf({ conditions, series, heights }) {
+function reportOf({ conditions, series }) {
   const lines = [`# Raptor Drive sur ${conditions.machine}`, '', `${conditions.date.slice(0, 16).replace('T', ' ')} · ${conditions.processor} · secteur : ${{ true: 'oui', false: 'non' }[conditions.power.plugged] ?? '?'} · profil : ${conditions.power.profile ?? '?'}`, ''];
   for (const { name, title, query } of SERIES) {
     const results = series[name] ?? [];
     if (results.some((r) => !r.failed)) lines.push(`## ${title}`, '', `\`${query}\``, '', table(results), '');
   }
-  if (heights) lines.push('## Hauteurs calculées par la carte graphique, prototype', '', heights.failed ?? `Un carré de 65 × 65 points : ${heights.square.median ?? '(non mesurable)'} ms de carte graphique (au pire ${heights.square.worst ?? '?'}), relu ${heights.delay.median} ms plus tard (au pire ${heights.delay.worst}).`, '');
   return lines.join('\n');
 }
 
@@ -102,13 +101,6 @@ if (toDo().length) {
   console.log('Un court essai d’abord. Ensuite, ne touche plus au PC : Ctrl+C pour arrêter, la même commande reprend où elle en était.');
   const wrong = await rehearse();
   if (wrong) stop(`L’essai a échoué, rien n’a été mesuré. ${wrong}`);
-}
-if (!kept.heights) {
-  // The radical option: what heights computed by the graphics card would cost here.
-  const browser = await open(), late = new Promise((_, fail) => setTimeout(() => fail(Error('Rien après 60 s.')), 60000).unref());
-  kept.heights = await Promise.race([probe(browser), late]).catch((error) => ({ failed: String(error.message).slice(0, 500) }));
-  await browser.close();
-  await save();
 }
 let driven = 0, spent = 0, failures = 0;
 for (const [n, step] of plan.entries()) {
