@@ -85,7 +85,7 @@ export async function probe(browser) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const browser = /microsoft/i.test(release()) && !process.env.SOFTWARE ? await launchOnCard() : await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = /microsoft/i.test(release()) && !process.env.SOFTWARE ? await launchOnCard({ integrated: Boolean(process.env.INTEGRATED) }) : await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   console.log(await probe(browser));
   await browser.close();
 }

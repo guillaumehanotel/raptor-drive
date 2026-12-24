@@ -8,7 +8,9 @@
     "build": "tsc --noEmit && vite build",
     "build:radio": "tsc --noEmit && vite build -c vite.radio.config.mjs",
     "preview": "vite preview",
-    "bench": "node tools/bench.mjs"
+    "bench": "node tools/bench.mjs",
+    "ride": "node tools/ride.mjs",
+    "measure": "node tools/measure.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

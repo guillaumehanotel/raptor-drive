@@ -14,8 +14,8 @@ const { execFileSync } = require('node:child_process');
 const { connect } = require('node:net');
 const { chromium } = require('./playwright-core');
 const cores = Number(process.argv[3]);
-// Chrome and all its processes inherit it.
-if (cores) execFileSync('powershell.exe', ['-NoProfile', '-Command', '(Get-Process -Id ' + process.pid + ').ProcessorAffinity = ' + (2 ** cores - 1)]);
+// Chrome and all its processes inherit it. The last processors: Windows itself prefers the first ones.
+if (cores) execFileSync('powershell.exe', ['-NoProfile', '-Command', '(Get-Process -Id ' + process.pid + ').ProcessorAffinity = ' + (2 ** cores - 1) * 2 ** (require('node:os').cpus().length - cores)]);
 (async () => {
   const server = await chromium.launchServer({ channel: 'chrome', headless: true, host: '127.0.0.1', args: JSON.parse(process.argv[2]) });
   const { port, pathname } = new URL(server.wsEndpoint());
@@ -43,10 +43,13 @@ async function install() {
   return dir;
 }
 
-/** `cores`: only that many logical processors, to come closer to a smaller machine. */
-export async function launchOnCard({ cores = 0 } = {}) {
+/**
+ * To come closer to an ordinary machine: `cores`, only that many logical processors; `integrated`, the small graphics chip
+ * that comes with the processor, when there is one, instead of the card.
+ */
+export async function launchOnCard({ cores = 0, integrated = false } = {}) {
   const dir = await install();
-  const args = ['--force_high_performance_gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'];
+  const args = [integrated ? '--force_low_power_gpu' : '--force_high_performance_gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'];
   const host = spawn('/mnt/c/Program Files/nodejs/node.exe', ['host.cjs', JSON.stringify(args), String(cores)], { cwd: dir, stdio: ['pipe', 'pipe', 'pipe'] });
   const path = await new Promise((done, fail) => {
     let said = '';

@@ -493,6 +493,42 @@ les mises à jour ponctuelles des reflets, `scene` inclut les ombres. Consulter
 Sans extension, le temps GPU vaut `null`. Les compteurs de géométries et textures
 indiquent le nombre de ressources suivies par Three.js, sans estimation des octets de VRAM.
 
+### Rouler à 300 km/h
+
+`?bench=ride` joue le vrai jeu à l’heure de l’horloge, sur dix kilomètres toujours
+identiques : du désert ouvert, une frontière entre deux déserts, puis une zone dense
+en lieux. Le véhicule est là où il doit être à chaque instant, même quand les images
+sont en retard. C’est donc ce parcours qui dit si une machine tient le rythme, alors
+que les scènes ci-dessous comparent des images. Le relevé se télécharge à l’arrivée
+et reste dans `window.__ride`.
+
+| Paramètre | Effet |
+|---|---|
+| `length`, `speed`, `still` | Mètres à parcourir, km/h, secondes à l’arrêt avant le départ (10 000, 300 et 5) |
+| `view`, `scale`, `hour`, `seed` | Distance de vue, résolution interne fixe, heure et désert (1 200, 0.5, 16 et 177) |
+| `workers`, `steps` | Nombre de workers du terrain, pas de physique au plus dans une image |
+| `slow=4` | Chaque morceau de terrain prend quatre fois plus de temps |
+| `terrain=ready` | Tout le terrain est calculé avant le départ : ce qui reste quand il ne coûte plus rien |
+| `render=no-ground` | Retire une famille : `no-ground`, `no-props`, `no-sites`, `no-vehicle`, `no-sky`, `no-spray`, `no-zombies`, `no-events` |
+
+`npm run ride` alterne plusieurs versions ou réglages et compare leurs passages :
+
+```sh
+VARIANTS="avant@/chemin/vers/un/autre/dist apres apres-1-worker?workers=1" RUNS=3 npm run ride
+```
+
+Un écart n’est affiché que si les passages ne se recouvrent pas, sinon le rapport
+indique `≈`. Il note aussi la part du processeur prise par les autres programmes.
+
+`npm run measure` lance toute la série de mesures sur un PC, depuis un terminal de son
+bureau et branché sur le secteur, et écrit un seul fichier dans `bench-results/measure/`.
+Les séries qui comptent le plus passent en premier ; elle s’interrompt et se reprend avec
+la même commande.
+
+Depuis WSL, `INTEGRATED=1` prend la petite puce graphique du processeur à la place de la
+carte, et `CORES=2` ne laisse que deux processeurs logiques à Chrome : de quoi comparer
+deux versions sur un PC modeste, pas prédire ses images par seconde.
+
 ### Rejouer une scène
 
 Ouvrir par exemple `?bench=cliffs&scale=0.75` puis télécharger le JSON à la fin.

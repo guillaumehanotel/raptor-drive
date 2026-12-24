@@ -1,14 +1,18 @@
 // The same ten kilometres at 300 km/h in the real game, one version or setting after the other, several times.
 //
-//   npm run build && node tools/ride.mjs
-//   VARIANTS="before@/path/to/another/dist after three?workers=3" RUNS=3 node tools/ride.mjs
+//   npm run build && npm run ride
+//   VARIANTS="before@/path/to/another/dist after three?workers=3" RUNS=3 npm run ride
 //
 // A variant is a name, then maybe @ and another build, then maybe ? and what to add to the address (see README).
-// QUERY: added to every address. OUT: where the results go. LIMIT: s before a run is given up.
+// QUERY: added to every address. OUT: where the results go. LIMIT: s before a run is given up. OTHERS=20: % of the machine
+// that its other programs may take, each run waits two minutes for it. The report says what they took meanwhile.
+// TRACE=1: tells the work of an image from the time it waits for a processor.
 // From WSL the pictures come from Chrome on Windows, the only way to the graphics card that is safe there.
-// CORES=8: only that many logical processors, on Windows. SOFTWARE=1: no graphics card, to check the tool itself.
+// SOFTWARE=1: no graphics card, to check the tool itself.
+// An ordinary machine, more or less, from a fast one on Windows: INTEGRATED=1 for the small graphics chip of the processor,
+// CORES=4 for that many logical processors, SLOWER=2.5 for a page that many times slower.
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { cpus, hostname, release } from 'node:os';
@@ -32,7 +36,7 @@ export function parse(variant) {
 /** A browser that draws with the real graphics card. */
 export function open() {
   if (process.env.SOFTWARE) return chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  if (WINDOWS) return launchOnCard({ cores: Number(process.env.CORES) || 0 });
+  if (WINDOWS) return launchOnCard({ cores: Number(process.env.CORES) || 0, integrated: Boolean(process.env.INTEGRATED) });
   const options = { headless: false, args: ['--start-fullscreen', '--hide-scrollbars', '--autoplay-policy=no-user-gesture-required'] };
   return chromium.launch({ ...options, channel: 'chrome' }).catch(() => chromium.launch(options));
 }
@@ -62,45 +66,95 @@ function machine() {
   return { stop: () => { clearInterval(timer); return { columns: ['cpu MHz', 'fastest core MHz', 'graphics MHz', '°C'], rows, throttled: throttled() - before }; } };
 }
 
-/** Share of the processors that something else already uses, 0..100, measured for two seconds. */
-export async function busy() {
-  if (WINDOWS) {
-    // Counters have the names of the language of Windows, not these.
-    const command = `$read = { Get-CimInstance Win32_PerfRawData_PerfOS_Processor | Where-Object Name -eq '_Total' }; $a = & $read; Start-Sleep 2; $b = & $read;
-      (100 * (1 - ($b.PercentProcessorTime - $a.PercentProcessorTime) / ($b.Timestamp_Sys100NS - $a.Timestamp_Sys100NS))).ToString([cultureinfo]::InvariantCulture)`;
-    return new Promise((done) => execFile('powershell.exe', ['-NoProfile', '-Command', command], (error, out) => done(error || !out.trim() ? null : round(Number(out)))));
+/** Seconds the processors of the whole machine have spent since it started, all together: working, and in all. And the memory of some processes, in MB. */
+function meter() {
+  if (!WINDOWS) {
+    const now = (ids) => {
+      const times = read('/proc/stat')?.split('\n')[0].trim().split(/\s+/).slice(1, 9).map((n) => Number(n) / 100);
+      if (!times) return null;
+      const all = times.reduce((a, b) => a + b, 0);
+      return { busy: all - times[3] - times[4], all, memory: ids.map((id) => Math.round(Number(/^RssAnon:\s+(\d+)/m.exec(read(`/proc/${id}/status`) ?? '')?.[1]) / 1024)) };
+    };
+    return { read: async (ids = []) => now(ids), stop: () => {} };
   }
-  const times = () => read('/proc/stat').split('\n')[0].trim().split(/\s+/).slice(1).map(Number), before = times();
-  await sleep(2000);
-  const spent = times().map((t, k) => t - before[k]), all = spent.slice(0, 8).reduce((a, b) => a + b, 0);
-  return round((100 * (all - spent[3] - spent[4])) / all);
+  // One program for the whole run: starting it costs more than a second of processor, a question nothing.
+  const script = `Add-Type -Namespace Raptor -Name Clock -MemberDefinition '[DllImport("kernel32.dll")] public static extern bool GetSystemTimes(out long idle, out long kernel, out long user);'
+    while ($null -ne ($line = [Console]::In.ReadLine())) {
+      $i = 0L; $k = 0L; $u = 0L; [void][Raptor.Clock]::GetSystemTimes([ref]$i, [ref]$k, [ref]$u);
+      $m = @($line.Split(' ') | Where-Object { $_ } | ForEach-Object { (Get-Process -Id $_ -ErrorAction SilentlyContinue).PrivateMemorySize64 });
+      [Console]::Out.WriteLine("$i $($k + $u) $m")
+    }`;
+  const program = spawn('powershell.exe', ['-NoProfile', '-Command', script], { stdio: ['pipe', 'pipe', 'ignore'] }).on('error', () => {}), asked = [];
+  let text = '';
+  program.stdin.on('error', () => {});
+  program.stdout.on('data', (part) => {
+    text += part;
+    for (let end = text.indexOf('\n'); end >= 0; end = text.indexOf('\n')) {
+      const [idle, all, ...bytes] = text.slice(0, end).trim().split(' ').map(Number);
+      text = text.slice(end + 1);
+      asked.shift()?.({ busy: (all - idle) / 1e7, all: all / 1e7, memory: bytes.map((n) => Math.round(n / 2 ** 20)) });
+    }
+  });
+  program.on('close', () => asked.splice(0).forEach((done) => done(null)));
+  return { read: (ids = []) => new Promise((done) => { asked.push(done); program.stdin.write(`${ids.join(' ')}\n`); }), stop: () => program.stdin.end() };
 }
 
-/** One run of one variant: the report of the game, what the processors spent, and the state of the machine. */
-export async function runOnce({ dist, query }, common) {
-  const others = await busy(), server = await preview({ logLevel: 'error', build: { outDir: dist }, preview: { host: '127.0.0.1', port: 0 } });
+/** Share of the processors at work between two readings, 0..100, `own` seconds of it left out. */
+const shareOf = (from, to, own = 0) => (from && to ? round((100 * Math.max(0, to.busy - from.busy - own)) / (to.all - from.all)) : null);
+
+/** The machine belongs to somebody: lets its other programs finish what they are doing, within reason. */
+async function calm(clock, most = Number(process.env.OTHERS ?? 20), patience = 120) {
+  for (const start = Date.now(); ;) {
+    const from = await clock.read();
+    await sleep(2000);
+    const others = shareOf(from, await clock.read());
+    if (!(others > most) || Date.now() - start > patience * 1000) return others;
+  }
+}
+
+/** What the page does in an image: how long on the wall clock, and how much of it at work. The rest, it waits for a processor. */
+function waitsOf(trace) {
+  const images = JSON.parse(trace).traceEvents.filter((e) => e.name === 'FireAnimationFrame' && e.dur).map((e) => [e.dur / 1000, (e.tdur ?? NaN) / 1000]).sort((a, b) => b[0] - a[0]);
+  const [taken, worked] = [0, 1].map((k) => { const s = images.map((i) => i[k]).sort((a, b) => a - b); return { mean: round(s.reduce((a, b) => a + b, 0) / s.length), p99: round(s[Math.floor(0.99 * (s.length - 1))]) }; });
+  return { taken, worked, longest: images.slice(0, 20).map((i) => i.map((n) => round(n))) };
+}
+
+/** One run of one variant: the report of the game, what the processors spent, and the state of the machine. TRACE=1 or `trace`: see waitsOf. */
+export async function runOnce({ dist, query }, common, trace = Boolean(process.env.TRACE)) {
+  const clock = meter(), others = await calm(clock), server = await preview({ logLevel: 'error', build: { outDir: dist }, preview: { host: '127.0.0.1', port: 0 } });
   const browser = await open();
   try {
     const page = await browser.newPage(WINDOWS || process.env.SOFTWARE ? { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 } : { viewport: null }), errors = new Set();
     page.on('pageerror', (e) => errors.add(e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !/radio|net::/i.test(m.text())) errors.add(m.text().slice(0, 300)); });
+    if (process.env.SLOWER) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOWER) });
     const cdp = await browser.newBrowserCDPSession(), processes = async () => (await cdp.send('SystemInfo.getProcessInfo')).processInfo;
     const params = new URLSearchParams({ bench: 'ride' });
     for (const [k, v] of new URLSearchParams([common, query].filter(Boolean).join('&'))) params.set(k, v);
     const limit = Number(process.env.LIMIT || 900) * 1000, reach = (state) => page.waitForFunction((s) => window.__rideState === s || document.querySelector('#loading-text')?.textContent.startsWith('Erreur'), state, { timeout: limit, polling: 250 });
     await page.goto(`${server.resolvedUrls.local[0]}?${params}`);
+    if (!WINDOWS) await page.evaluate(() => navigator.wakeLock?.request('screen').then(() => {}, () => {})); // nobody touches the mouse
     await reach('riding');
-    const from = await processes(), before = threads(from), started = Date.now(), watch = machine();
-    await reach('arriving');
-    const to = await processes(), after = threads(to), seconds = (Date.now() - started) / 1000, clocks = watch.stop();
+    const from = await processes(), before = threads(from), started = Date.now(), watch = machine(), spentBefore = await clock.read();
+    // The page and the graphics driver, all along the way: what grows without end shows after a few minutes.
+    const kinds = ['renderer', 'GPU'], ids = kinds.map((type) => from.filter((p) => p.type === type).sort((a, b) => b.cpuTime - a.cpuTime)[0]?.id ?? 0), memory = [];
+    const weigh = async () => { const now = await clock.read(ids); if (now) memory.push([round((Date.now() - started) / 1000, 0), ...now.memory]); };
+    await weigh();
+    const scales = setInterval(weigh, 10000);
+    if (trace) await browser.startTracing(page, { categories: ['devtools.timeline'] });
+    await reach('arriving').finally(() => clearInterval(scales));
+    await weigh();
+    const to = await processes(), after = threads(to), seconds = (Date.now() - started) / 1000, clocks = watch.stop(), spentAfter = await clock.read();
+    const waits = trace ? waitsOf(await browser.stopTracing()) : undefined;
     await reach('done');
     const report = await page.evaluate(() => { if (!window.__ride) throw Error(document.querySelector('#loading-text').textContent); return window.__ride; });
     assert(!/swiftshader|llvmpipe/i.test(report.device.gpu) || process.env.SOFTWARE, `No graphics card: ${report.device.gpu}`);
-    const spent = {};
+    const spent = {}, own = to.reduce((sum, p) => sum + p.cpuTime - (from.find((q) => q.id === p.id)?.cpuTime ?? 0), 0);
     for (const p of to) { const old = from.find((q) => q.id === p.id); if (old) spent[p.type] = round((spent[p.type] ?? 0) + (p.cpuTime - old.cpuTime) * 1000 / seconds); }
     const byThread = Object.fromEntries(Object.entries(after).map(([k, v]) => [k, round((v - (before[k] ?? 0)) * 1000 / seconds)]).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]));
-    return { ...report, cpu: { processes: spent, threads: byThread }, machine: clocks, others, errors: [...errors] };
+    return { ...report, cpu: { processes: spent, threads: byThread }, machine: clocks, others, meanwhile: shareOf(spentBefore, spentAfter, own), memory: { columns: ['s', ...kinds], rows: memory }, waits, errors: [...errors] };
   } finally {
+    clock.stop();
     await browser.close().catch(() => {});
     await server.close();
   }
@@ -114,8 +168,10 @@ const ROWS = [
   ['Terrain : ms de calcul par seconde de conduite', (r) => r.whole.ground.cost, 0], ['Parcelles calculées par seconde', (r) => r.whole.ground.computed, 1], ['Une parcelle, en moyenne (ms)', (r) => r.whole.ground.tile?.mean ?? 0, 1],
   ['Demande → en place, p95 (ms)', (r) => r.whole.ground.delay?.p95 ?? 0, 0], ['Calculées, jamais vues', (r) => r.whole.ground.unseen + r.whole.ground.forgotten, 0], ['Calculées en urgence', (r) => r.whole.ground.urgent, 0],
   ['Page : ms de processeur par seconde', (r) => r.cpu.processes.renderer ?? 0, 0], ['Pilote graphique : ms de processeur par seconde', (r) => r.cpu.processes.GPU ?? 0, 0],
-  ['JavaScript par image (ms)', (r) => r.whole.main.mean, 1], ['Physique par image (ms)', (r) => r.whole.js.physics?.mean ?? 0, 1], ['Carte graphique par image (ms)', (r) => r.whole.gpu?.total.mean ?? 0, 1], ['Dont la scène (ms)', (r) => r.whole.gpu?.scene?.mean ?? 0, 1],
-  ['Appels de dessin', (r) => r.whole.calls, 0], ['Triangles', (r) => r.whole.triangles, 0], ['Petit calcul témoin, médiane (ms)', (r) => median(r.witness), 2], ['Processeur déjà pris par autre chose avant le départ (%)', (r) => r.others ?? NaN, 0],
+  ['Mémoire de la page à l’arrivée (Mo)', (r) => r.memory?.rows.at(-1)?.[1] ?? NaN, 0], ['Mémoire du pilote graphique à l’arrivée (Mo)', (r) => r.memory?.rows.at(-1)?.[2] ?? NaN, 0],
+  ['JavaScript par image (ms)', (r) => r.whole.main.mean, 1], ['JavaScript de l’image la plus lente (ms)', (r) => r.waits?.longest[0][0] ?? NaN, 0], ['Dont travail, sans l’attente d’un processeur (ms)', (r) => r.waits?.longest[0][1] ?? NaN, 0],
+  ['Physique par image (ms)', (r) => r.whole.js.physics?.mean ?? 0, 1], ['Carte graphique par image (ms)', (r) => r.whole.gpu?.total.mean ?? 0, 1], ['Dont la scène (ms)', (r) => r.whole.gpu?.scene?.mean ?? 0, 1],
+  ['Appels de dessin', (r) => r.whole.calls, 0], ['Triangles', (r) => r.whole.triangles, 0], ['Petit calcul témoin, médiane (ms)', (r) => median(r.witness), 2], ['Processeur pris par d’autres programmes pendant le trajet (%)', (r) => r.meanwhile ?? NaN, 0],
 ];
 
 /** Medians, their spread, and the change from the first variant: said to be unsure when the runs overlap. */
@@ -124,6 +180,7 @@ export function table(results) {
   const lines = [`| | ${names.join(' | ')} |`, `|---|${names.map(() => '---:').join('|')}|`];
   for (const [title, f, digits] of ROWS) {
     const base = of(names[0], f);
+    if (!names.some((name) => of(name, f).length)) continue;
     lines.push(`| ${title} | ${names.map((name, k) => {
       const v = of(name, f);
       if (!v.length) return '—';
@@ -137,7 +194,7 @@ export function table(results) {
 }
 
 export const conditionsOf = (query) => ({
-  date: new Date().toISOString(), machine: hostname(), processor: cpus()[0].model, threads: cpus().length, system: release(), cores: Number(process.env.CORES) || null,
+  date: new Date().toISOString(), machine: hostname(), processor: cpus()[0].model, threads: cpus().length, system: release(), cores: Number(process.env.CORES) || null, slower: Number(process.env.SLOWER) || null,
   power: read('/sys/class/power_supply/AC/online') ?? read('/sys/class/power_supply/ADP1/online') ?? read('/sys/class/power_supply/AC0/online'), profile: read('/sys/firmware/acpi/platform_profile'), governor: read('/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor'), query,
 });
 
@@ -149,7 +206,7 @@ export async function ride({ variants, runs, query = '', out, pause = 0, title =
     const result = await runOnce(variant, query).catch((error) => ({ failed: String(error.message).slice(0, 500) }));
     results.push({ variant: variant.name, query: variant.query, run: n, ...result });
     await writeFile(`${out}/results.json`, JSON.stringify({ conditions, results }));
-    console.log(`${n}/${runs} ${variant.name}: ${result.failed ?? `${result.whole.fps} images/s, p95 ${result.whole.ms.p95} ms, terrain ${result.whole.ground.cost} ms/s, ${Math.round(result.whole.covered * 100)} % complet${result.whole.sharp ? `, ${Math.round(result.whole.sharp.time * 100)} % fin` : ''}, machine déjà prise à ${result.others} %${result.errors.length ? `, ${result.errors.length} erreurs : ${result.errors[0]}` : ''}`} (${Math.round((Date.now() - started) / 1000)} s)`);
+    console.log(`${n}/${runs} ${variant.name}: ${result.failed ?? `${result.whole.fps} images/s, p95 ${result.whole.ms.p95} ms, terrain ${result.whole.ground.cost} ms/s, ${Math.round(result.whole.covered * 100)} % complet${result.whole.sharp ? `, ${Math.round(result.whole.sharp.time * 100)} % fin` : ''}, autres programmes ${result.meanwhile} %${result.errors.length ? `, ${result.errors.length} erreurs : ${result.errors[0]}` : ''}`} (${Math.round((Date.now() - started) / 1000)} s)`);
     if (pause) await sleep(pause * 1000);
   }
   const first = results.find((r) => !r.failed);
