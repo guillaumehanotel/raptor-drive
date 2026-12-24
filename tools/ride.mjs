@@ -21,7 +21,7 @@ import { chromium } from 'playwright';
 import { preview } from 'vite';
 import { launchOnCard } from './gpu.mjs';
 
-const WINDOWS = /microsoft/i.test(release());
+const WINDOWS = /microsoft/i.test(release()), SCREEN = { width: 1920, height: 1080 };
 const read = (path) => { try { return readFileSync(path, 'utf8').trim(); } catch { return null; } };
 const list = (path) => { try { return readdirSync(path); } catch { return []; } };
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -37,7 +37,7 @@ export function parse(variant) {
 export function open() {
   if (process.env.SOFTWARE) return chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   if (WINDOWS) return launchOnCard({ cores: Number(process.env.CORES) || 0, integrated: Boolean(process.env.INTEGRATED) });
-  const options = { headless: false, args: ['--start-fullscreen', '--hide-scrollbars', '--autoplay-policy=no-user-gesture-required'] };
+  const options = { headless: false, args: ['--hide-scrollbars', '--autoplay-policy=no-user-gesture-required'] };
   return chromium.launch({ ...options, channel: 'chrome' }).catch(() => chromium.launch(options));
 }
 
@@ -119,12 +119,22 @@ function waitsOf(trace) {
   return { taken, worked, longest: images.slice(0, 20).map((i) => i.map((n) => round(n))) };
 }
 
+/** Full screen, as one plays, and as many pixels to draw on every machine. */
+async function fill(page) {
+  const cdp = await page.context().newCDPSession(page), { windowId } = await cdp.send('Browser.getWindowForTarget');
+  await cdp.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'fullscreen' } });
+  await page.waitForFunction(() => innerWidth === screen.width && innerHeight === screen.height, null, { timeout: 15000 }).catch(() => { throw Error('Chrome ne passe pas en plein écran'); });
+  const same = await page.evaluate(({ width, height }) => innerWidth === width && innerHeight === height && devicePixelRatio === 1, SCREEN);
+  if (!same) await cdp.send('Emulation.setDeviceMetricsOverride', { ...SCREEN, deviceScaleFactor: 1, mobile: false });
+}
+
 /** One run of one variant: the report of the game, what the processors spent, and the state of the machine. TRACE=1 or `trace`: see waitsOf. */
 export async function runOnce({ dist, query }, common, trace = Boolean(process.env.TRACE)) {
   const clock = meter(), others = await calm(clock), server = await preview({ logLevel: 'error', build: { outDir: dist }, preview: { host: '127.0.0.1', port: 0 } });
   const browser = await open();
   try {
-    const page = await browser.newPage(WINDOWS || process.env.SOFTWARE ? { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 } : { viewport: null }), errors = new Set();
+    const desktop = !WINDOWS && !process.env.SOFTWARE, page = await browser.newPage(desktop ? { viewport: null } : { viewport: SCREEN, deviceScaleFactor: 1 }), errors = new Set();
+    if (desktop) await fill(page);
     page.on('pageerror', (e) => errors.add(e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !/radio|net::/i.test(m.text())) errors.add(m.text().slice(0, 300)); });
     if (process.env.SLOWER) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOWER) });
