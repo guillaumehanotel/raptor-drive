@@ -25,7 +25,10 @@ export class Carousel {
       image.draggable = false;
       const name = document.createElement('span');
       name.textContent = NAMES[car].short;
-      card.append(image, name);
+      const waiting = document.createElement('i');
+      waiting.className = 'chevrons';
+      waiting.append(...Array.from({ length: 3 }, () => document.createElement('i')));
+      card.append(image, waiting, name);
       card.addEventListener('click', () => this.pick(car, Math.sign(cars.indexOf(car) - cars.indexOf(this.selected))));
       this.cards.set(car, card);
       this.strip.append(card);

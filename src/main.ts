@@ -8,7 +8,8 @@ import '@fontsource/barlow-condensed/latin-700.css';
 import '@fontsource/barlow-condensed/latin-700-italic.css';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { count, fetchModel, loadModel, megabytes, parseModel, prefetch, Step, tidyModels } from './loading';
+import { fetchModel, loadModel, parseModel, prefetch, tidyModels } from './loading';
+import { count, failLoading, megabytes, reveal, Step } from './loading-screen';
 import { Zombies } from './zombies';
 import { BREEDS } from './breeds';
 import { Rider } from './rider';
@@ -113,12 +114,12 @@ async function main(): Promise<void> {
   let car: Car = bench ? 'ranger' : CARS.find(id => id === localStorage.getItem(key)) ?? 'landcruiser';
   // Everything downloads at once, while the rest is being set up.
   const steps = {
-    scenery: new Step('Décor', megabytes),
-    car: new Step(NAMES[car].full, megabytes),
-    zombies: Zombies.wanted(!!bench) ? new Step('Zombies et Uruk-hai', megabytes) : null,
-    terrain: new Step('Terrain', count('zones')),
-    materials: new Step('Matières', count('compilées')),
-    display: new Step('Premier affichage', count('objets')),
+    scenery: new Step('download', 'Décor', megabytes),
+    car: new Step('download', NAMES[car].full, megabytes),
+    zombies: Zombies.wanted(!!bench) ? new Step('download', 'Zombies et Uruk-hai', megabytes) : null,
+    terrain: new Step('terrain', 'Terrain', count('zones')),
+    materials: new Step('materials', 'Matières', count('compilées')),
+    display: new Step('display', 'Premier affichage', count('objets')),
   };
   for (const file of ['props.glb', ...SITE_FILES, ...KIT_FILES, FAUNA_FILE]) prefetch(file, steps.scenery);
   prefetch(`${car}.glb`, steps.car);
@@ -284,6 +285,7 @@ async function main(): Promise<void> {
   }
   showCar();
   const storm = new Sandstorm(scene, fog, daylight);
+  const crossing = document.getElementById('crossing')!;
   const leaveWorld = () => storm.blow(randomHour(), async () => {
     zombies.clear();
     events.clear();
@@ -656,6 +658,7 @@ async function main(): Promise<void> {
     // While blind, the storm advances the sky and can redraw reflections.
     if (storm.blind) perf.pass('storm', () => storm.update(elapsed));
     else storm.update(elapsed);
+    crossing.hidden = !storm.blind;
     sunlight.value += (terrain.sunlight(x, z) * underClouds(x, z) - sunlight.value) * (1 - Math.exp(-10 * dt));
     const pixels = reconstruction ? Math.floor(renderer.domElement.height * resolution.scale) : renderer.domElement.height;
     spray.update(dt, camera, pixels, vehicle.body);
@@ -727,10 +730,9 @@ async function main(): Promise<void> {
   const menuCamera = new MenuCamera(camera, (x, z) => terrain.height(x, z), vehicle.drawnHeading);
   menuCamera.fit(vehicle.extent);
   menuCamera.settle();
-  const uncover = () => document.querySelector('#loading')!.classList.add('hidden');
   void tidyModels().catch(() => {});
   if (bench) {
-    uncover();
+    reveal(() => {});
     follow.inside = bench.scene === 'cabin';
     fog.far = terrain.viewDistance - 10;
     menu.play();
@@ -751,8 +753,7 @@ async function main(): Promise<void> {
     for (let i = 0; i < 6 && !document.hidden; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
     settle();
     document.body.classList.remove('rehearsal');
-    uncover();
-    menu.open();
+    reveal(() => menu.open());
     const garageStrip = document.getElementById('garage')!;
     const measure = () => { if (garageStrip.offsetHeight) menuCamera.covered = garageStrip.offsetHeight / window.innerHeight; };
     measure();
@@ -766,5 +767,5 @@ async function main(): Promise<void> {
 
 main().catch((err) => {
   console.error(err);
-  document.querySelector('#loading-text')!.textContent = `Erreur : ${err.message ?? err}`;
+  failLoading(err.message ?? err);
 });

@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { render } from './benchmark';
 import { buildSite } from './sites';
 import type { Kind } from './atlas';
-import { breathe, type Step } from './loading';
+import { breathe } from './loading';
+import type { Step } from './loading-screen';
 
 const LAYER = 30; // lent to the objects being drawn, unused by the game
 const SLICE = 24; // objects per draw, so that the bar keeps moving

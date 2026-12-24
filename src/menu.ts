@@ -108,7 +108,6 @@ export class Menu {
   open(): void {
     this.opened = true;
     this.player?.setSoftness(SOFT);
-    $('loading-text').hidden = true;
     this.show('entries');
   }
 

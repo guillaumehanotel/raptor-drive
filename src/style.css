@@ -287,8 +287,33 @@ body.pad .keys, body:not(.pad) .buttons { display: none !important; }
 #credit { position: fixed; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 11px; opacity: 0.75; pointer-events: none; }
 
 /* Title screen, over the desert itself */
-#loading { position: fixed; inset: 0; background: var(--graphite); transition: display 0.9s, opacity 0.9s; transition-behavior: allow-discrete; }
+#loading { position: fixed; inset: 0; display: flex; align-items: flex-end; gap: 22px; box-sizing: border-box; padding: 0 clamp(28px, 5vw, 96px) clamp(28px, 5vh, 52px);
+  background: var(--graphite); font: 600 clamp(21px, 2.6vh, 28px)/1 var(--display); transition: display 0.5s, opacity 0.5s; transition-behavior: allow-discrete; }
 #loading.hidden { display: none; opacity: 0; }
+#loading::before { content: ''; position: absolute; inset: 0 0 0 auto; width: min(68vw, 121vh); background: url(./contours.svg) right / cover no-repeat; opacity: 0.07;
+  mask-image: linear-gradient(90deg, transparent, #000 45%); }
+#loading > .chevrons { font-size: 0.86em; margin-bottom: 0.08em; }
+#loading-text { flex: 1; margin: 0; transition: opacity 0.25s; animation: arrive 0.3s 0.6s backwards; }
+#loading-text.fading { opacity: 0; }
+#loading-percent { font: italic 700 clamp(32px, 5vh, 54px)/0.78 var(--display); font-variant-numeric: tabular-nums; }
+#loading-bar { position: absolute; inset: auto 0 0; height: 4px; background: var(--amber); transform: scaleX(var(--done, 0)); transform-origin: left; transition: transform 0.4s ease-out; }
+#loading.failed > .chevrons, #loading.failed > #loading-percent { display: none; }
+#loading.failed > #loading-text { animation: none; line-height: 1.2; }
+#loading-details { position: absolute; right: clamp(28px, 5vw, 96px); top: 28px; margin: 0; padding: 0; list-style: none; color: var(--muted); font: 12px/1.6 ui-monospace, monospace; text-align: right; }
+#loading:not(.hidden) ~ #menu { padding-bottom: 0; background: none; }
+#loading:not(.hidden) ~ #menu > #motto { margin-bottom: 0; }
+
+/* Waiting: the mark that ends the title, three times. */
+.chevrons { display: inline-flex; gap: 0.3em; }
+.chevrons i { width: 0.7em; height: 0.7em; background: var(--amber); transform: skewX(-12deg); animation: chevron 1.2s infinite both; }
+.chevrons i:nth-child(2) { animation-delay: 0.16s; }
+.chevrons i:nth-child(3) { animation-delay: 0.32s; }
+@keyframes chevron { 0%, 70%, 100% { opacity: 0.18; } 20%, 40% { opacity: 1; } }
+#crossing { position: fixed; left: 50%; top: 50%; translate: -50% -50%; font-size: 44px; pointer-events: none; animation: arrive 0.25s 0.3s backwards; }
+#crossing[hidden] { display: none; }
+#crossing i i { background: var(--graphite); }
+@media (prefers-reduced-motion: reduce) { .chevrons i { animation-duration: 4s; } #loading-bar { transition: none; } }
+
 #menu { position: fixed; inset: 0; display: grid; align-content: center; justify-items: start; --strip: 296px;
   padding: 0 0 var(--strip) clamp(28px, 5vw, 96px);
   background: linear-gradient(90deg, rgb(24 28 32 / 0.82), rgb(24 28 32 / 0.5) 28%, transparent 58%); text-shadow: var(--shadow);
@@ -303,18 +328,6 @@ body.pad .keys, body:not(.pad) .buttons { display: none !important; }
 /* The settings need the height of the title. */
 #menu:has(#settings:not([hidden])) #logo { font-size: clamp(56px, 12vh, 130px); margin-bottom: clamp(16px, 4vh, 44px); }
 #menu:has(#settings:not([hidden])) #motto { display: none; }
-#loading-text { width: 340px; height: 300px; }
-#loading-steps { display: grid; gap: 11px; margin: 0; padding: 0; list-style: none; }
-#loading-steps li { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; align-items: baseline; font: 600 19px/1 var(--display); }
-#loading-steps li span + span { color: var(--muted); font: 500 14px/1 Barlow, sans-serif; font-variant-numeric: tabular-nums; }
-#loading-steps progress { grid-column: 1 / -1; appearance: none; width: 100%; height: 6px; border: 0; background: rgb(242 239 230 / 0.17); }
-#loading-steps progress::-webkit-progress-bar { background: rgb(242 239 230 / 0.17); }
-#loading-steps progress::-webkit-progress-value { background: var(--amber); }
-#loading-steps progress::-moz-progress-bar { background: var(--amber); }
-#loading-steps .done progress::-webkit-progress-value { background: var(--bone); }
-#loading-steps .done progress::-moz-progress-bar { background: var(--bone); }
-#loading-steps .failed span + span { color: var(--red); }
-#loading-text[hidden] { display: none; }
 #menu button { display: flex; align-items: center; padding: 9px 0; border: 0; background: none; color: inherit; font: 600 27px/1 var(--display);
   text-shadow: inherit; cursor: pointer; transition: color 0.12s, translate 0.12s; }
 #menu button:hover { color: var(--amber); }
@@ -324,8 +337,9 @@ body.pad .keys, body:not(.pad) .buttons { display: none !important; }
   font-size: 30px; text-shadow: none; clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px); cursor: default; }
 #story span { padding: 4px 7px; background: rgb(242 239 230 / 0.22); color: var(--bone); font-size: 16px; font-weight: 700; letter-spacing: 0.04em; }
 #menu #play:hover, #menu #play:focus-visible { background: var(--bone); color: var(--graphite); }
-#menu #play[aria-busy='true'] { animation: waiting 0.8s ease-in-out infinite alternate; }
-@keyframes waiting { to { opacity: 0.55; } }
+#play .chevrons { display: none; margin-left: auto; font-size: 20px; }
+#play .chevrons i { background: var(--graphite); }
+#play[aria-busy='true'] .chevrons { display: inline-flex; }
 #play svg { width: 20px; height: 24px; fill: currentColor; }
 #menu :focus-visible { outline: none; }
 #menu button:not(#play):focus-visible { color: var(--amber); translate: 8px 0; }
@@ -375,8 +389,8 @@ body.pad .keys, body:not(.pad) .buttons { display: none !important; }
 #garage-strip button:is(:hover, [aria-pressed='true']) img { opacity: 1; }
 #menu #garage-strip button:focus-visible { --frame: 3px; background: var(--bone); }
 #menu #garage-strip button.failed { background: var(--red); color: var(--red); }
-#garage-strip button[aria-busy='true']::after { content: ''; position: absolute; left: 0; bottom: 0; width: 40%; height: 4px; background: var(--amber); animation: loading-car 0.9s ease-in-out infinite alternate; }
-@keyframes loading-car { to { left: 60%; } }
+#garage-strip .chevrons { display: none; position: absolute; left: 8px; top: 8px; font-size: 16px; }
+#garage-strip button[aria-busy='true'] .chevrons { display: inline-flex; }
 #menu-place { position: fixed; right: var(--margin); top: var(--margin); text-align: right; text-shadow: var(--shadow); font-weight: 600; font-variant-numeric: tabular-nums;
   transition: opacity 0.7s; }
 #menu-region { font: 700 34px/1 var(--display); text-transform: uppercase; letter-spacing: 0.02em; }

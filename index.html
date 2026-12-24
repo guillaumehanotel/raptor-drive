@@ -128,14 +128,20 @@
       </footer>
     </dialog>
 
-    <div id="loading"></div>
+    <div id="crossing" hidden><i class="chevrons" aria-hidden="true"><i></i><i></i><i></i></i></div>
+    <div id="loading">
+      <ol id="loading-details"></ol>
+      <i class="chevrons" aria-hidden="true"><i></i><i></i><i></i></i>
+      <p id="loading-text">Vérification de la pression des pneus…</p>
+      <span id="loading-percent" aria-hidden="true">0 %</span>
+      <div id="loading-bar" role="progressbar" aria-label="Chargement" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+    </div>
     <main id="menu">
       <h1 id="logo">JPL<i></i></h1>
       <p id="motto">Jantes, poussière &amp; liberté</p>
-      <div id="loading-text"><ol id="loading-steps"></ol></div>
 
       <nav id="entries" aria-label="Menu" hidden>
-        <button id="play" type="button"><svg viewBox="0 0 16 18" aria-hidden="true"><path d="M0 0L16 9L0 18Z" /></svg>Mode Libre</button>
+        <button id="play" type="button"><svg viewBox="0 0 16 18" aria-hidden="true"><path d="M0 0L16 9L0 18Z" /></svg>Mode Libre<i class="chevrons" aria-hidden="true"><i></i><i></i><i></i></i></button>
         <button id="story" type="button" disabled>Mode Histoire<span>WIP</span></button>
         <button id="open-help" type="button">Comment jouer ?</button>
         <button id="open-settings" type="button">Paramètres</button>
