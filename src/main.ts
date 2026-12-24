@@ -137,6 +137,7 @@ async function main(): Promise<void> {
   const journal = new Journal(() => describe());
   perf.onFrame = (ms, js, gpu) => journal.frame(ms, js, gpu);
   const resolution = new Resolution(renderer, (scale) => { perf.scale = scale; });
+  perf.onCard = (ms) => resolution.drawn(ms / 1000);
   renderer.shadowMap.enabled = !!render.shadows;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;

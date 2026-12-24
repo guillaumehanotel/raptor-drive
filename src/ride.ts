@@ -45,6 +45,8 @@ interface Image {
   sharp: number;
   waiting: number;
   pending: number;
+  /** Height of the picture drawn, in points. */
+  lines: number;
   calls: number;
   triangles: number;
   js: Times;
@@ -194,7 +196,7 @@ export class Ride {
     if (this.state === 'arriving' || this.state === 'done' || !(ms > 0)) return;
     const { terrain } = this;
     this.images.push({
-      t: this.leaving, at: this.at, ms, steps: this.steps, main: this.main, loaded: terrain.loadedDistance, sharp: terrain.sharpness, waiting: terrain.waiting, pending: terrain.ordered, calls, triangles, js, gpu,
+      t: this.leaving, at: this.at, ms, steps: this.steps, main: this.main, loaded: terrain.loadedDistance, sharp: terrain.sharpness, waiting: terrain.waiting, pending: terrain.ordered, lines: this.renderer.domElement.height, calls, triangles, js, gpu,
     });
   }
 
@@ -248,7 +250,7 @@ export class Ride {
       images: {
         t: this.images.map((i) => round(i.t, 3)), at: this.images.map((i) => round(i.at, 1)), ms: this.images.map((i) => round(i.ms)), steps: this.images.map((i) => i.steps),
         main: this.images.map((i) => round(i.main)), loaded: this.images.map((i) => Math.round(i.loaded)), sharp: this.images.map((i) => round(i.sharp)), waiting: this.images.map((i) => i.waiting), pending: this.images.map((i) => i.pending),
-        calls: this.images.map((i) => i.calls), triangles: this.images.map((i) => i.triangles), js: columns('js'), gpu: columns('gpu'),
+        lines: this.images.map((i) => i.lines), calls: this.images.map((i) => i.calls), triangles: this.images.map((i) => i.triangles), js: columns('js'), gpu: columns('gpu'),
       },
       tiles: this.log.tiles.map((t) => [t.key, ...[t.asked, t.computed, t.placed, t.gone].map((at) => (at ? round((at - this.started) / SECOND, 3) : null)), round(t.ms, 1), Number.isFinite(t.closest) ? Math.round(t.closest) : null, Number(t.urgent)]),
     };
@@ -283,7 +285,7 @@ export class Ride {
       },
       main: stats(images.map((i) => i.main)), js: sections('js', images),
       gpu: timed.length ? { images: timed.length, total: stats(timed.map((i) => Object.values(i.gpu).reduce((a, b) => a + b, 0))), ...sections('gpu', timed) } : null,
-      calls: Math.round(images.reduce((s, i) => s + i.calls, 0) / images.length), triangles: Math.round(images.reduce((s, i) => s + i.triangles, 0) / images.length),
+      lines: Math.round(images.reduce((s, i) => s + i.lines * i.ms, 0) / ms), calls: Math.round(images.reduce((s, i) => s + i.calls, 0) / images.length), triangles: Math.round(images.reduce((s, i) => s + i.triangles, 0) / images.length),
     };
   }
 }

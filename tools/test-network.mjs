@@ -26,6 +26,7 @@ if (process.argv[2]) {
     const { World } = await server.ssrLoadModule('/src/worldgen.ts');
     const { other, turn } = await server.ssrLoadModule('/src/network.ts');
     const { minor } = await server.ssrLoadModule('/src/atlas.ts');
+    const { Land } = await server.ssrLoadModule('/src/events/land.ts');
     const seed = Number(process.argv[2]), world = new World(seed, 3), { atlas, network } = world, { mesh } = network, problems = [];
     const check = (ok, what) => { if (!ok) problems.push(what); };
     const spot = (p) => `${Math.round(p.x)}, ${Math.round(p.z)}`;
@@ -106,7 +107,7 @@ if (process.argv[2]) {
     const ids = new Set(all.map((s) => `${s.kind} ${s.x} ${s.z}`));
     check(ids.size === all.length, `${all.length - ids.size} sites twice`);
     const structure = new Set(['bridge', 'broken', 'tunnel', 'aqueduct', 'rail', 'pipe', 'interchange']);
-    const places = all.filter((s) => !minor(s) && !structure.has(s.kind)), lines = [...spans.values()].flatMap((s) => s.points);
+    const structures = all.filter((s) => !minor(s) && structure.has(s.kind)), places = all.filter((s) => !minor(s) && !structure.has(s.kind)), lines = [...spans.values()].flatMap((s) => s.points);
     for (const p of places) {
       for (const o of places) if (o !== p && Math.hypot(o.x - p.x, o.z - p.z) < o.radius + p.radius) check(false, `${p.kind} and ${o.kind} overlap at ${spot(p)}`);
       for (const f of shapes) check(Math.hypot(f.x - p.x, f.z - p.z) > f.radius + p.radius, `${p.kind} in a great shape at ${spot(p)}`);
@@ -138,6 +139,17 @@ if (process.argv[2]) {
       };
     }
     asked.forEach(([i, j], k) => check(print(third, i, j) === first[k], `district ${i},${j} changes when the caches forget`));
+
+    // Once all is prepared around the truck, wherever it is, nothing is left to work out there: it would hold an image back.
+    const ready = new World(seed, 3), land = new Land(ready), known = () => Object.values(ready.atlas).reduce((sum, map) => sum + (map instanceof Map && map !== ready.atlas.tiles ? map.size : 0), 0);
+    for (const [x, z] of [[7000, -5000], ...[[0.49, 0.49], [-0.49, 0.49], [0.49, -0.49], [-0.49, -0.49]].map(([a, b]) => [(2 + a) * 3072, (b - 2) * 3072 - 512])]) {
+      ready.atlas.prepare(x, z, Infinity);
+      const before = known(), found = land.sites(x, z, 4500);
+      for (let a = 0; a < 6.2; a += 0.4) ready.place(x + 3600 * Math.cos(a), z + 3600 * Math.sin(a));
+      check(known() === before, `${known() - before} pieces of road left to work out around ${spot({ x, z })}`);
+      const those = found.map((s) => `${s.kind} ${s.x} ${s.z}`), all = places.concat(structures).filter((s) => Math.abs(s.x - x) < 4500 && Math.abs(s.z - z) < 4500);
+      check(all.length === those.length && all.every((s) => those.includes(`${s.kind} ${s.x} ${s.z}`)), `${those.length} places found around ${spot({ x, z })} out of ${all.length}`);
+    }
 
     // The first height asked in a great shape is the right one.
     for (const f of [...shapes].slice(0, 12)) for (const [u, v] of [[0.3, 0], [-0.4, 0.5]]) {

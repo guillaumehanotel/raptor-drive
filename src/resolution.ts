@@ -8,6 +8,10 @@ const STORAGE_KEY = 'raptor-drive:resolution';
 const STEPS = [1, 0.85, 0.7, 0.6, 0.5];
 const SLOW = 1 / 45; // s per frame: above this on average, draw fewer pixels
 const FAST = 1 / 55; // s per frame: under this, try more pixels again
+/** s of the graphics card per frame. Above the first, it cannot keep the pace by itself; it gets more pixels if it stays under the second. */
+const CARD = { most: 0.0167, room: 0.0155 };
+const FIXED = 0.2; // share of that time which does not depend on the pixels
+const ENOUGH = 5; // times given by the card in a window, to rely on them
 const WINDOW = 1; // s over which frames are averaged
 const SETTLE = 2; // s after a change before judging again (the new size must be allocated and warm)
 const PATIENCE = [4, 20, 60]; // s of fast frames before going back up to a step that was already too slow, then more and more
@@ -15,6 +19,9 @@ const PATIENCE = [4, 20, 60]; // s of fast frames before going back up to a step
 /**
  * Lowers the drawn resolution when the frames take too long, raises it back when they leave room.
  * The browser stretches the picture over the whole canvas.
+ *
+ * Fewer pixels only help the graphics card. When the browser says how long it works, that alone decides: a frame that
+ * waits for the processor would take as long in a blurred picture. Otherwise the pace of the frames has to do.
  */
 export class Resolution {
   choice: ResolutionChoice;
@@ -23,6 +30,7 @@ export class Resolution {
   private count = 0;
   private wait = SETTLE;
   private fastFor = 0;
+  private card: number[] = [];
   private readonly failures = STEPS.map(() => 0);
 
   constructor(private readonly renderer: THREE.WebGLRenderer, private readonly onChange: (scale: number) => void = () => {}) {
@@ -43,6 +51,11 @@ export class Resolution {
     this.apply();
   }
 
+  /** The time the graphics card took for a frame, in s, known a few frames later. Some browsers never say. */
+  drawn(seconds: number): void {
+    if (this.choice === 'auto' && this.wait <= 0) this.card.push(seconds);
+  }
+
   /** Once per drawn frame, with the real time since the previous one. */
   update(elapsed: number): void {
     if (this.choice !== 'auto' || elapsed <= 0 || document.hidden) return;
@@ -51,18 +64,19 @@ export class Resolution {
     this.sum += Math.min(elapsed, 0.1);
     this.count++;
     if (this.sum < WINDOW) return;
-    const mean = this.sum / this.count;
-    this.sum = this.count = 0;
-    if (mean > SLOW && this.step < STEPS.length - 1) {
-      this.failures[this.step]++;
-      this.fastFor = 0;
-      // When far over budget, even the next size would be too slow at a
-      // purely pixel-bound cost. Skip it on the way down, retest on recovery.
-      const ratio = STEPS[this.step + 1] / this.scale;
-      this.move(this.step + 2 < STEPS.length && mean * ratio * ratio > SLOW * 1.5 ? 2 : 1);
-    } else if (mean < FAST && this.step > 0) {
+    const mean = this.sum / this.count, { step, scale } = this, last = STEPS.length - 1;
+    const card = this.card.length < ENOUGH ? null : this.card.sort((a, b) => a - b)[this.card.length >> 1];
+    this.clear();
+    /** What a frame would take at another size: at least that on the way down, for a part of it does not depend on the pixels. */
+    const at = (other: number, fixed = 0) => (card ?? mean) * (fixed + (1 - fixed) * (STEPS[other] / scale) ** 2);
+    if (mean > SLOW && step < last && (card === null || card > CARD.most)) {
+      // Far over budget, even the next size would be too slow: skip it, retest it on recovery.
+      const enough = STEPS.findIndex((_, k) => k > step && at(k) <= (card === null ? SLOW * 1.5 : CARD.most));
+      this.failures[step]++;
+      this.move(Math.min(enough < 0 ? last : enough, card === null ? step + 2 : last) - step);
+    } else if (step > 0 && (card === null ? mean < FAST : at(step - 1, FIXED) < CARD.room)) {
       this.fastFor += WINDOW;
-      const above = this.failures[this.step - 1];
+      const above = this.failures[step - 1];
       if (this.fastFor >= PATIENCE[Math.min(above, PATIENCE.length - 1)]) this.move(-1);
     } else this.fastFor = 0;
   }
@@ -75,8 +89,13 @@ export class Resolution {
 
   private apply(): void {
     this.renderer.setPixelRatio((bench || ride ? 1 : Math.min(window.devicePixelRatio, 2)) * (render.sharpen ? 1 : this.scale));
-    this.sum = this.count = 0;
+    this.clear();
     this.wait = SETTLE;
     this.onChange(this.scale);
+  }
+
+  private clear(): void {
+    this.sum = this.count = 0;
+    this.card = [];
   }
 }

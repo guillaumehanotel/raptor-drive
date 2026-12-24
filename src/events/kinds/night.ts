@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import type { Site } from '../../atlas';
 import { during, smooth } from '../climate';
 import { LIGHT, spread } from '../field';
+import { KNOWN } from '../land';
 import type { EventKind, Spot } from '../types';
 import { between, one, rolls } from './util';
 
@@ -8,7 +10,7 @@ export const NIGHT: EventKind[] = [
   // An empty town, and its siren which still obeys a clock.
   { type: 'ghost-siren', family: 'siren', scale: 'regional', every: 700, duration: 42, range: 6000,
     weight: (c) => (c.near && ['ruins', 'base', 'silo', 'plant'].includes(c.near.kind) ? 1.4 : 0.12) * (0.25 + 1.2 * during(c.hour, 20, 5)),
-    place: (_c, spot, _roll, land) => { const town = land.sites(spot.x, spot.z, 2600).find((s) => ['ruins', 'base', 'silo', 'plant'].includes(s.kind)); return town ? { x: town.x, y: town.y, z: town.z, yaw: town.yaw } : null; },
+    place: (c, spot, _roll, land) => { const far = (s: Site) => Math.hypot(s.x - spot.x, s.z - spot.z), [town] = land.sites(c.truck.x, c.truck.z, KNOWN).filter((s) => ['ruins', 'base', 'silo', 'plant'].includes(s.kind) && far(s) < 2600).sort((a, b) => far(a) - far(b)); return town ? { x: town.x, y: town.y, z: town.z, yaw: town.yaw } : null; },
     act: (h, field) => { const home = field.land.sites(h.x, h.z, 30)[0], mast = home ? field.places.lampOf(home, 'red') : null; return { update: (age) => {
       const k = smooth(0, 5, age) * smooth(42, 33, age);
       field.sound.loop(h.id, 'siren', { x: h.x, y: h.y + 14, z: h.z }, 1.3 * k, 420, 0.62 + 0.38 * k);

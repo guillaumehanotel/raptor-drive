@@ -6,6 +6,7 @@
 // A variant is a name, then maybe @ and another build, then maybe ? and what to add to the address (see README).
 // QUERY: added to every address. OUT: where the results go. LIMIT: s before a run is given up. OTHERS=20: % of the machine
 // that its other programs may take, each run waits two minutes for it. The report says what they took meanwhile.
+// AGAIN=6: how many runs may be made again because other programs took more than DISTURBED=25 % during them.
 // TRACE=1: tells the work of an image from the time it waits for a processor.
 // From WSL the pictures come from Chrome on Windows, the only way to the graphics card that is safe there.
 // SOFTWARE=1: no graphics card, to check the tool itself.
@@ -192,7 +193,7 @@ const ROWS = [
 
 /** Medians, their spread, and the change from the first variant: said to be unsure when the runs overlap. */
 export function table(results) {
-  const names = [...new Set(results.map((r) => r.variant))], of = (name, f) => results.filter((r) => r.variant === name && !r.failed).map(f).filter(Number.isFinite);
+  const names = [...new Set(results.map((r) => r.variant))], of = (name, f) => results.filter((r) => r.variant === name && !r.failed && !r.disturbed).map(f).filter(Number.isFinite);
   const lines = [`| | ${names.join(' | ')} |`, `|---|${names.map(() => '---:').join('|')}|`];
   for (const [title, f, digits] of ROWS) {
     const base = of(names[0], f);
@@ -218,13 +219,19 @@ export const conditionsOf = (query) => ({
   date: new Date().toISOString(), machine: hostname(), processor: cpus()[0].model, threads: cpus().length, system: release(), cores: Number(process.env.CORES) || null, slower: Number(process.env.SLOWER) || null, power: powerOf(), query,
 });
 
-export async function ride({ variants, runs, query = '', out, pause = 0, title = 'Parcours à 300 km/h' }) {
-  const kept = variants.map(parse), results = [], conditions = conditionsOf(query);
+export async function ride({ variants, runs, query = '', out, pause = 0, again = 0, title = 'Parcours à 300 km/h' }) {
+  const most = Number(process.env.DISTURBED || 25), kept = variants.map(parse), results = [], conditions = conditionsOf(query);
   await mkdir(out, { recursive: true });
   for (let n = 1; n <= runs; n++) for (const variant of n % 2 ? kept : [...kept].reverse()) {
     const started = Date.now();
-    const result = await runOnce(variant, query).catch((error) => ({ failed: String(error.message).slice(0, 500) }));
-    results.push({ variant: variant.name, query: variant.query, run: n, ...result });
+    let result;
+    for (;;) {
+      result = await runOnce(variant, query).catch((error) => ({ failed: String(error.message).slice(0, 500) }));
+      results.push({ variant: variant.name, query: variant.query, run: n, ...result });
+      if (!(result.meanwhile > most) || again-- <= 0) break;
+      results.at(-1).disturbed = true; // kept in the file, left out of the table
+      console.log(`${n}/${runs} ${variant.name}: refait, les autres programmes ont pris ${result.meanwhile} % du processeur`);
+    }
     await writeFile(`${out}/results.json`, JSON.stringify({ conditions, results }));
     console.log(`${n}/${runs} ${variant.name}: ${result.failed ?? `${result.whole.fps} images/s, p95 ${result.whole.ms.p95} ms, terrain ${result.whole.ground.cost} ms/s, ${Math.round(result.whole.covered * 100)} % complet${result.whole.sharp ? `, ${Math.round(result.whole.sharp.time * 100)} % fin` : ''}, autres programmes ${result.meanwhile} %${result.errors.length ? `, ${result.errors.length} erreurs : ${result.errors[0]}` : ''}`} (${Math.round((Date.now() - started) / 1000)} s)`);
     if (pause) await sleep(pause * 1000);
@@ -237,7 +244,7 @@ export async function ride({ variants, runs, query = '', out, pause = 0, title =
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { env } = process, { report, results } = await ride({ variants: (env.VARIANTS || 'default').trim().split(/\s+/), runs: Number(env.RUNS || 3), query: env.QUERY, out: env.OUT || `bench-results/ride-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}`, pause: Number(env.PAUSE || 0) });
+  const { env } = process, { report, results } = await ride({ variants: (env.VARIANTS || 'default').trim().split(/\s+/), runs: Number(env.RUNS || 3), again: Number(env.AGAIN ?? 6), query: env.QUERY, out: env.OUT || `bench-results/ride-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}`, pause: Number(env.PAUSE || 0) });
   console.log(`\n${report}`);
   if (results.some((r) => r.failed || r.errors.length)) process.exitCode = 1;
 }

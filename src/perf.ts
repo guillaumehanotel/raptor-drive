@@ -35,6 +35,8 @@ export class Perf {
   private js: Times = {};
   /** Receives every image, even without ?perf. The graphics card answers a few images later: `gpu` fills up by itself. */
   onFrame?: (ms: number, js: Times, gpu: Times) => void;
+  /** Receives what the graphics card took for a whole image, a few images later, when the browser says it. */
+  onCard?: (ms: number) => void;
   scale = 1;
 
   constructor(private readonly renderer: THREE.WebGLRenderer) {
@@ -88,6 +90,7 @@ export class Perf {
         sample.gpu[name] = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6;
         this.pool.push(q);
       }
+      this.onCard?.(Object.values(sample.gpu).reduce((sum, ms) => sum + ms, 0));
       this.pending.shift();
     }
   }

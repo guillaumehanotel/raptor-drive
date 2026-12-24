@@ -166,6 +166,8 @@ export abstract class Atlas {
 
   /** How far around a tile the districts may send something into it. */
   protected readonly margin: number = SPACING;
+  /** How many districts away from its own a place may stand, to the west or to the south. */
+  readonly strays: number = 1;
 
   private tile(cx: number, cz: number): District {
     if (cx === this.lastX && cz === this.lastZ) return this.last;

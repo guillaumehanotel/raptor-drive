@@ -7,6 +7,7 @@ import { LIGHT, type Rgb, SMOKE, spread } from '../field';
 import { Flight } from '../flight';
 import { Herd } from '../herd';
 import { Scene } from '../scene';
+import { KNOWN } from '../land';
 import type { EventKind } from '../types';
 import { between, one, openGround, rolls } from './util';
 
@@ -200,8 +201,8 @@ export const MYSTERIES: EventKind[] = [
     } };
   } },
   // Every siren of the country, for a few minutes, for nobody.
-  { type: 'all-sirens', family: 'mystery', scale: 'exceptional', every: 5400, duration: 110, range: AFAR, weight: () => 0.9, place: (c, spot, _roll, land) => (land.sites(c.truck.x, c.truck.z, 4500).length > 2 ? { ...spot, x: c.truck.x, z: c.truck.z } : null), act: (h, field) => {
-    const posts = field.land.sites(h.x, h.z, 5200).filter((s) => s.radius > 14).slice(0, 14).map((s) => ({ x: s.x, y: s.y, z: s.z, mast: field.places.lampOf(s, 'red') }));
+  { type: 'all-sirens', family: 'mystery', scale: 'exceptional', every: 5400, duration: 110, range: AFAR, weight: () => 0.9, place: (c, spot, _roll, land) => (land.sites(c.truck.x, c.truck.z, KNOWN).length > 2 ? { ...spot, x: c.truck.x, z: c.truck.z } : null), act: (h, field) => {
+    const posts = field.land.sites(h.x, h.z, KNOWN).filter((s) => s.radius > 14).slice(0, 14).map((s) => ({ x: s.x, y: s.y, z: s.z, mast: field.places.lampOf(s, 'red') }));
     return { update: (age) => {
       const k = smooth(0, 7, age) * smooth(110, 92, age);
       h.at.x = field.truck.x; h.at.z = field.truck.z;

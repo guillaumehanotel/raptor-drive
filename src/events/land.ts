@@ -5,6 +5,9 @@ import type { World } from '../worldgen';
 import { type Climate, nightAt } from './climate';
 import type { Context } from './types';
 
+/** m around the truck, each way: the places in there are worked out in advance (network-atlas.ts). Looking further would hold an image back. */
+export const KNOWN = 4500;
+
 /** What the choice of an event needs to know of the desert. Computed from the seed alone: no picture, no physics. */
 export class Land {
   constructor(readonly generator: World) {}
@@ -20,10 +23,10 @@ export class Land {
     return Math.hypot(this.height(x + d, z) - this.height(x - d, z), this.height(x, z + d) - this.height(x, z - d)) / (2 * d);
   }
 
-  /** The districts around, those the ground has already asked for. */
+  /** The districts around. */
   private *districts(x: number, z: number, reach: number): Iterable<{ segments: unknown; sites: Site[] }> {
-    const [i0, i1] = [x - reach, x + reach].map((v) => Math.floor(v / SPACING)), [j0, j1] = [z - reach, z + reach].map((v) => Math.floor((v + 512) / SPACING));
-    for (let j = j0 - 1; j <= j1; j++) for (let i = i0; i <= i1 + 1; i++) yield this.atlas.district(i, j);
+    const [i0, i1] = [x - reach, x + reach].map((v) => Math.floor(v / SPACING)), [j0, j1] = [z - reach, z + reach].map((v) => Math.floor((v + 512) / SPACING)), { strays } = this.atlas;
+    for (let j = j0 - strays; j <= j1; j++) for (let i = i0; i <= i1 + strays; i++) yield this.atlas.district(i, j);
   }
 
   sites(x: number, z: number, reach: number, only?: (s: Site) => boolean): Site[] {

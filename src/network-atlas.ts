@@ -19,7 +19,7 @@ const CLEAR = { line: 115, shape: 90 };
 const LEAD = 112; // m of line straight across a road
 const LINE = { rail: { grade: 0.026, width: 2.6, piece: 64 }, pipe: { grade: 0.13, width: 3.4, piece: 58 }, knot: 128, hold: 160, step: 18 };
 const FAR = { from: 8500, to: 15500 }; // m, where the next destination is drawn
-const NEAR = 2.3; // districts around the truck, those the life of the places looks at (events/site-life.ts)
+const NEAR = 2; // districts on each side of the junction the truck is around: all that is less than 4600 m from it, each way
 const BURIED = 13; // m of ground above the rails from which they run in a tunnel
 
 type Spot = { x: number; z: number };
@@ -84,6 +84,7 @@ export class NetworkAtlas extends Atlas {
   private isOrigin(n: Node): boolean { return !n.i && !n.j; }
 
   protected readonly margin = 512; // no site reaches further
+  readonly strays = 0;
 
   // ---- Heights of the junctions
 
@@ -677,7 +678,10 @@ export class NetworkAtlas extends Atlas {
     for (const n of within(6.6)) { network.joint(n); yield; this.level(n); yield; yield* this.survey(n); }
     for (const n of within(2.3)) for (const l of network.roads(n)) yield* this.lay(l);
     for (const n of within(1.5)) yield* this.settle(n);
-    for (const { n } of cells.filter(({ far }) => far <= NEAR)) {
+    // A junction is where four districts meet.
+    const districts = [...Array(4 * NEAR * NEAR).keys()].map((k) => [k % (2 * NEAR) - NEAR, Math.floor(k / (2 * NEAR)) - NEAR]).sort((p, q) => Math.hypot(p[0] + 0.5, p[1] + 0.5) - Math.hypot(q[0] + 0.5, q[1] + 0.5));
+    for (const [a, b] of districts) {
+      const n = [i + a, j + b] as const;
       yield* this.pieces(...n);
       const { links, spans } = this.reach(...n);
       for (const s of spans) { this.track(s); yield; }

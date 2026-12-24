@@ -26,7 +26,7 @@ export const ride = requested === 'ride' && params.has('bench') ? {
   seed: seedOf(177),
   gen: params.has('gen') ? generationOf(params.get('gen')) : 3 as const,
   hour: amount('hour', 16, 0, 23.99),
-  scale: amount('scale', 0.5, 0.25, 1),
+  scale: params.get('scale') === 'auto' ? 'auto' as const : amount('scale', 0.5, 0.25, 1),
   view: amount('view', 1200, 600, 2000),
   speed: amount('speed', 300, 0, 600) / 3.6, // m/s, given in km/h
   length: amount('length', 10000, 100, 200000), // m

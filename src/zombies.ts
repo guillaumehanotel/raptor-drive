@@ -103,6 +103,7 @@ class Walker {
     skin.traverse(o => {
       if (o instanceof THREE.SkinnedMesh) {
         o.frustumCulled = false;
+        o.boundingSphere = new THREE.Sphere(); // its feet will do to sort it: three.js would look for it with every vertex and every bone
         o.receiveShadow = true;
         this.meshes.push({ mesh: o, full: o.geometry, material: o.material });
       }
