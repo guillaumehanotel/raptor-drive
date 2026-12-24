@@ -23,9 +23,9 @@ export class Menu {
   /** The player drives. */
   started = false;
   private waiting = false; // for the chosen vehicle
-  private eager = false; // "Jouer" was pressed meanwhile
+  private eager = false; // "Mode Libre" was pressed meanwhile
   private opened = false;
-  private leaving = -1; // s since "Jouer", -1 = still in the menu
+  private leaving = -1; // s since "Mode Libre", -1 = still in the menu
   private played = false;
   private panel: Panel = 'entries';
   private wait = 0;
@@ -108,11 +108,10 @@ export class Menu {
   open(): void {
     this.opened = true;
     this.player?.setSoftness(SOFT);
-    $('loading-text').hidden = true;
     this.show('entries');
   }
 
-  /** From « Jouer » to the end of the camera move. */
+  /** From « Mode Libre » to the end of the camera move. */
   get departing(): boolean {
     return this.leaving >= 0 && this.progress < 1;
   }
@@ -230,7 +229,7 @@ export class Menu {
 
   private choices(): HTMLElement[] {
     return Array.from($(this.panel).querySelectorAll<HTMLElement>('button, a, input'))
-      .filter((e) => e.offsetParent && !(e instanceof HTMLInputElement && e.type === 'radio' && !e.checked));
+      .filter((e) => e.offsetParent && !e.matches(':disabled') && !(e instanceof HTMLInputElement && e.type === 'radio' && !e.checked));
   }
 
   private focused(): HTMLElement | undefined {

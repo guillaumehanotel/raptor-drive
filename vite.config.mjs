@@ -38,7 +38,7 @@ async function serveRadio(req, res, next) {
   stream.pipe(res);
 }
 
-// The loading screen shows megabytes: the server may compress files, and then no longer gives their size.
+// The loading bar follows the bytes received: the server may compress files, and then no longer gives their size.
 // The fingerprint tells whether the copy kept by the browser is still the right one.
 const MODELS = new URL('./public/models/', import.meta.url).pathname;
 const models = Object.fromEntries(readdirSync(MODELS, { recursive: true }).filter((file) => /\.(glb|bin)$/.test(file))

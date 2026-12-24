@@ -10,7 +10,7 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 try {
   const page = await browser.newPage();
   page.on('pageerror', (e) => { console.log('ERR', e.message); process.exitCode = 1; });
-  await page.route('**/blank.html', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>x</title><ol id="loading-steps"></ol>' }));
+  await page.route('**/blank.html', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>x</title>' }));
   await page.goto(`${server.resolvedUrls.local[0]}blank.html`);
   const lamps = await page.evaluate(async (only) => {
     globalThis.MODELS = new Proxy({}, { get: () => ({ bytes: -1, hash: 'none' }) });

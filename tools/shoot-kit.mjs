@@ -11,7 +11,7 @@ try {
   const page = await browser.newPage();
   page.on('pageerror', (e) => console.log('ERR', e.message));
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log(m.text().slice(0, 600)); });
-  await page.route('**/kit-sheet', (route) => route.fulfill({ contentType: 'text/html', body: '<ul id="loading-steps"></ul><script type="module">import "/@vite/client"</script>' }));
+  await page.route('**/kit-sheet', (route) => route.fulfill({ contentType: 'text/html', body: '<script type="module">import "/@vite/client"</script>' }));
   await page.goto(`${server.resolvedUrls.local[0]}kit-sheet`);
   const url = await page.evaluate(async ([names, level]) => {
     const THREE = await import('/src/kit-sheet.ts');

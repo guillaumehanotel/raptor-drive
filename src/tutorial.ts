@@ -1,0 +1,73 @@
+import { bench } from './benchmark';
+import { engrave } from './help-drawings';
+import type { DriveInput } from './input';
+
+const STORAGE_KEY = 'raptor-drive:tutorial';
+const PAUSE = 0.6; // s between two lessons
+const TURNING = 0.5; // s
+const LAST_TIME = 8; // s the last one stays when nobody presses the key
+
+interface State { speed: number; input: DriveInput }
+
+/** Text with keys between brackets, on the keyboard then on a gamepad. */
+const LESSONS: [string, string][] = [
+  ['Maintenez [↑] pour avancer', 'Maintenez [RT] pour avancer'],
+  ['Utilisez [←] et [→] pour tourner', 'Penchez le [stick gauche] pour tourner'],
+  ['Maintenez [↓] pour freiner', 'Maintenez [LT] pour freiner'],
+  ['En cas de problème, appuyez sur [R] pour remettre le véhicule sur ses roues', 'En cas de problème, appuyez sur [Y] pour remettre le véhicule sur ses roues'],
+];
+
+/** The first drive: one thing to do at a time, each gone once it is done. Seen once. */
+export class Tutorial {
+  private step = localStorage.getItem(STORAGE_KEY) || bench ? LESSONS.length : 0;
+  private written = -1;
+  private time = 0; // s spent doing what is asked
+  private fastest = 0;
+  private pause = 1; // s
+  private readonly element = document.querySelector<HTMLElement>('#lesson')!;
+
+  /** Once per drawn frame on the road. `aside`: something more urgent is written. */
+  update({ speed, input }: State, dt: number, aside: boolean): void {
+    if (this.step >= LESSONS.length) return;
+    this.pause -= dt;
+    if (this.pause <= 0) this.write();
+    this.element.hidden = aside || this.pause > 0;
+    if (this.pause > 0) return;
+
+    const moving = Math.abs(speed);
+    this.fastest = Math.max(this.fastest, moving);
+    const doing = [input.throttle > 0.3 && speed > 4, Math.abs(input.steer) > 0.3 && moving > 2, input.reverse > 0.3, !aside][this.step];
+    if (doing) this.time += dt;
+    const done = [this.time > 0, this.time > TURNING, this.time > 0.3 && moving < 0.6 * this.fastest, this.time > LAST_TIME][this.step];
+    if (done) this.next();
+  }
+
+  /** The vehicle was put back on its wheels. */
+  rescued(): void {
+    if (this.step === LESSONS.length - 1) this.next();
+  }
+
+  private next(): void {
+    this.step++;
+    this.time = this.fastest = 0;
+    this.pause = PAUSE;
+    this.element.hidden = true;
+    if (this.step === LESSONS.length) localStorage.setItem(STORAGE_KEY, 'done');
+  }
+
+  private write(): void {
+    if (this.written === this.step) return;
+    this.written = this.step;
+    this.element.replaceChildren(...LESSONS[this.step].map((text, i) => {
+      const line = document.createElement('span');
+      line.className = i ? 'buttons' : 'keys';
+      line.append(...text.split(/[[\]]/).map((part, n) => {
+        if (n % 2 === 0) return part;
+        const key = document.createElement('kbd');
+        engrave(key, part);
+        return key;
+      }));
+      return line;
+    }));
+  }
+}

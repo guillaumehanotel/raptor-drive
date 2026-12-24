@@ -6,7 +6,7 @@ import { GARAGE } from './garage.mjs';
 const browser = await launchOnCard();
 try {
   const page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 1280, height: 720 } });
-  page.setDefaultTimeout(60000);
+  page.setDefaultTimeout(30000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => {
@@ -17,14 +17,13 @@ try {
   });
   await page.goto((process.argv.find((arg) => arg.startsWith('http')) ?? 'http://localhost:5173/') + '?seed=123&hour=12&render=no-shadows,no-aa');
   await page.waitForFunction(() => window.__game?.menu.canChoose);
-  /** Held for a few drawn frames, like a real press. */
+  /** Held for a few frames, like a real press. Not counted by the renderer: it rests while the help is open. */
   const press = (button) => page.evaluate(async (n) => {
-    const { frame } = window.__game.renderer.info.render;
-    const drawn = async (from) => { while (window.__game.renderer.info.render.frame < from + 6) await new Promise(requestAnimationFrame); };
+    const frames = async () => { for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame); };
     window.hold(n, 1);
-    await drawn(frame);
+    await frames();
     window.hold(n, 0);
-    await drawn(window.__game.renderer.info.render.frame);
+    await frames();
   }, button);
   const state = () => page.evaluate(() => ({ started: window.__game.menu.started, enabled: window.__game.controls.enabled, hidden: document.querySelector('#menu').hidden, car: window.__game.vehicle.car }));
   const [A, MENU, LEFT, RIGHT] = [0, 9, 14, 15];
@@ -33,10 +32,12 @@ try {
   await press(A);
   assert.deepEqual(await state(), { ...road, car: GARAGE[0] });
   if (process.argv[2]?.endsWith('.png')) await page.screenshot({ path: process.argv[2] });
-  const help = () => page.evaluate(() => document.querySelector('#help').dataset.state);
-  const before = await help();
+  const help = () => page.evaluate(() => window.__game.help.isOpen);
+  assert.equal(await help(), false);
   await press(LEFT);
-  assert.notEqual(await help(), before);
+  assert.equal(await help(), true);
+  await press(LEFT);
+  assert.equal(await help(), false);
   assert.deepEqual(await state(), { ...road, car: GARAGE[0] });
 
   await press(MENU);
@@ -57,6 +58,7 @@ try {
   await press(MENU);
   assert.deepEqual(await state(), { ...road, car });
   // Escape and the button on screen do the same.
+  await page.click('#help-button');
   await page.click('#home-button');
   assert.equal((await state()).started, false);
   await press(MENU);

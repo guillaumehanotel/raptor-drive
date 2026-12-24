@@ -41,85 +41,8 @@
       <img id="playing-logo" alt="" hidden />
     </div>
 
-    <div id="left">
-      <div id="help">
-        <section data-panel="compact" class="reveal" aria-label="Commandes de pilotage">
-          <header><h3>Pilotage</h3><button type="button"><span class="keys">H</span><span class="buttons">Croix ←</span> · Tout afficher</button></header>
-          <div class="essentials keys">
-            <div id="cluster"><kbd data-key="KeyW ArrowUp">Z</kbd><kbd data-key="KeyA ArrowLeft">Q</kbd><kbd data-key="KeyS ArrowDown">S</kbd><kbd data-key="KeyD ArrowRight">D</kbd></div>
-            <dl>
-              <div><dt><kbd data-key="Space">Espace</kbd></dt><dd>Drift</dd></div>
-              <div><dt><kbd data-key="ShiftLeft AltLeft">Maj</kbd></dt><dd>Boost</dd></div>
-            </dl>
-          </div>
-          <div class="essentials buttons">
-            <dl>
-              <div><dt><kbd data-key="RT">RT</kbd></dt><dd>Accélérer</dd></div>
-              <div><dt><kbd data-key="LT">LT</kbd></dt><dd>Freiner</dd></div>
-            </dl>
-            <dl>
-              <div><dt><kbd data-key="A RB">A</kbd></dt><dd>Drift</dd></div>
-              <div><dt><kbd data-key="X">X</kbd></dt><dd>Boost</dd></div>
-            </dl>
-          </div>
-        </section>
-        <section data-panel="full" class="reveal" aria-label="Commandes" hidden>
-          <header><h2>Commandes</h2><button type="button"><span class="keys">H</span><span class="buttons">Croix ←</span> · Masquer</button></header>
-          <div id="groups">
-            <div>
-              <h3>Pilotage</h3>
-              <dl>
-                <div><dt>Accélérer / Freiner</dt><dd class="keys"><kbd data-key="KeyW ArrowUp">Z</kbd><kbd data-key="KeyS ArrowDown">S</kbd></dd><dd class="buttons"><kbd data-key="RT">RT</kbd><kbd data-key="LT">LT</kbd></dd></div>
-                <div><dt>Direction</dt><dd class="keys"><kbd data-key="KeyA ArrowLeft">Q</kbd><kbd data-key="KeyD ArrowRight">D</kbd></dd><dd class="buttons"><kbd data-key="LeftStick">Stick gauche</kbd></dd></div>
-                <div><dt>Frein à main, drift</dt><dd class="keys"><kbd data-key="Space">Espace</kbd></dd><dd class="buttons"><kbd data-key="A RB">A</kbd></dd></div>
-                <div><dt>Boost</dt><dd class="keys"><kbd data-key="ShiftLeft">Maj</kbd><kbd data-key="AltLeft">Alt</kbd></dd><dd class="buttons"><kbd data-key="X">X</kbd></dd></div>
-                <div><dt>Inclinaison en l’air</dt><dd class="keys"><kbd data-key="KeyW ArrowUp">Z</kbd><kbd data-key="KeyS ArrowDown">S</kbd></dd><dd class="buttons"><kbd data-key="RT">RT</kbd><kbd data-key="LT">LT</kbd></dd></div>
-              </dl>
-            </div>
-            <div>
-              <h3>Caméra</h3>
-              <dl>
-                <div><dt>Vue conducteur</dt><dd class="keys"><kbd data-key="KeyV">V</kbd></dd><dd class="buttons"><kbd data-key="B">B</kbd></dd></div>
-                <div><dt>Recentrer</dt><dd class="keys"><kbd data-key="KeyC">C</kbd></dd><dd class="buttons"><kbd data-key="RightStickClick">Clic stick droit</kbd></dd></div>
-                <div><dt>Zoom</dt><dd class="keys"><kbd data-key="Wheel">Molette</kbd></dd><dd class="buttons"><kbd data-key="Up">Croix ↑</kbd><kbd data-key="Down">↓</kbd></dd></div>
-                <div><dt>Rotation</dt><dd class="keys"><kbd data-key="MiddleClick">Clic molette</kbd></dd><dd class="buttons"><kbd data-key="RightStick">Stick droit</kbd></dd></div>
-                <div class="keys"><dt>Déplacement</dt><dd><kbd data-key="ShiftLeft ShiftRight">Maj</kbd><kbd data-key="MiddleClick">Clic molette</kbd></dd></div>
-              </dl>
-            </div>
-            <div>
-              <h3>Véhicule &amp; radio</h3>
-              <dl>
-                <div><dt>Replacer le véhicule</dt><dd class="keys"><kbd data-key="KeyR">R</kbd></dd><dd class="buttons"><kbd data-key="Y">Y</kbd></dd></div>
-                <div><dt>Carte</dt><dd class="keys"><kbd data-key="KeyM Semicolon">M</kbd></dd><dd class="buttons"><kbd data-key="LeftStickClick">Clic stick gauche</kbd></dd></div>
-                <div><dt>Klaxon</dt><dd class="keys"><kbd data-key="KeyG">G</kbd></dd><dd class="buttons"><kbd data-key="Right">Croix →</kbd></dd></div>
-                <div><dt>Station suivante</dt><dd class="keys"><kbd data-key="KeyE">E</kbd></dd><dd class="buttons"><kbd data-key="LB">LB</kbd></dd></div>
-                <div><dt>Choisir une station</dt><dd class="keys">maintenir <kbd data-key="KeyE">E</kbd></dd><dd class="buttons">maintenir <kbd data-key="LB">LB</kbd></dd></div>
-                <div><dt>Accueil, changer de véhicule</dt><dd class="keys"><kbd data-key="Escape">Échap</kbd></dd><dd class="buttons"><kbd data-key="Menu">☰</kbd></dd></div>
-              </dl>
-            </div>
-          </div>
-        </section>
-      </div>
-      <div id="actions" class="reveal">
-        <button id="home-button" type="button"><kbd class="keys">Échap</kbd><kbd class="buttons">☰</kbd> Accueil</button>
-        <button id="map-button" type="button"><kbd class="keys">M</kbd><kbd class="buttons">Clic stick gauche</kbd> Carte</button>
-        <button id="help-button" type="button"><kbd class="keys">H</kbd><kbd class="buttons">Croix ←</kbd> Commandes</button>
-        <button id="new-world" type="button"><kbd class="keys">N</kbd><kbd class="buttons">Affichage</kbd> Autre désert</button>
-        <button id="radio-button" type="button" hidden><kbd class="keys">E</kbd><kbd class="buttons">LB</kbd> Radio</button>
-      </div>
-      <div id="offroad" class="panel drive reveal" hidden>
-        <div class="row"><span id="truck-name">Ranger Raptor</span><span id="ground"></span></div>
-        <div id="gauges">
-          <div><svg id="pitch-gauge" viewBox="-50 -58 100 62" aria-hidden="true"></svg><b id="pitch"></b><span class="label">Inclinaison</span></div>
-          <div><svg id="roll-gauge" viewBox="-50 -58 100 62" aria-hidden="true"></svg><b id="roll"></b><span class="label">Dévers</span></div>
-          <div><svg id="drive-gauge" viewBox="-50 -58 100 62" aria-hidden="true"></svg><b>4×4</b><span class="label">Transmission</span></div>
-        </div>
-        <div id="traction">
-          <div class="row"><span class="label">Adhérence</span><b id="grip"></b></div>
-          <div id="grip-track"><i id="grip-bar"></i></div>
-        </div>
-      </div>
-    </div>
+    <button id="help-button" type="button"><kbd class="keys">H</kbd><kbd class="buttons">Croix ←</kbd>Comment jouer ?</button>
+    <div id="lesson" class="reveal" role="status" hidden></div>
 
     <div id="kills" class="drive" role="img" aria-label="Monstres éclatés" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -161,14 +84,66 @@
       <button type="button"><kbd class="keys">M</kbd><kbd class="buttons">B</kbd> Fermer</button>
     </dialog>
 
-    <div id="loading"></div>
+    <dialog id="help" aria-labelledby="help-title">
+      <header>
+        <h1 id="help-title">Comment jouer ?</h1>
+        <p id="help-paused">Le jeu est en pause.</p>
+      </header>
+      <div id="help-tabs" role="tablist" aria-label="Commandes">
+        <kbd class="buttons">LB</kbd>
+        <button id="tab-drive" type="button" role="tab" aria-selected="true">Conduire</button>
+        <button id="tab-camera" type="button" role="tab" aria-selected="false">Caméra et orientation</button>
+        <button id="tab-others" type="button" role="tab" aria-selected="false">Autres commandes</button>
+        <kbd class="buttons">RB</kbd>
+      </div>
+      <section id="help-drive" role="tabpanel" aria-labelledby="tab-drive">
+        <div class="drawings">
+          <div class="under">
+            <div>
+              <p class="keys"><b>Essayez les touches de votre clavier.</b> Le véhicule reste à l’arrêt.</p>
+              <p class="buttons"><b>Essayez les boutons de votre manette.</b> Le véhicule reste à l’arrêt.</p>
+              <p class="keys"><b>Pour démarrer</b>, maintenez <kbd>↑</kbd>. Sans la relâcher, appuyez sur <kbd>←</kbd> ou <kbd>→</kbd> pour tourner.</p>
+              <p class="buttons"><b>Pour démarrer</b>, maintenez <kbd>RT</kbd>. Sans la relâcher, penchez le <kbd>stick gauche</kbd> pour tourner.</p>
+            </div>
+          </div>
+        </div>
+        <div class="rows"></div>
+      </section>
+      <section id="help-camera" role="tabpanel" aria-labelledby="tab-camera" hidden>
+        <div class="drawings"><div class="under"></div></div>
+        <div class="rows"></div>
+      </section>
+      <section id="help-others" role="tabpanel" aria-labelledby="tab-others" hidden>
+        <div class="drawings">
+          <div class="under">
+            <button id="new-world" type="button">Changer de désert</button>
+            <button id="radio-button" type="button" hidden>Choisir une radio</button>
+          </div>
+        </div>
+        <div class="rows"></div>
+      </section>
+      <footer>
+        <button id="resume" type="button"><span class="road">Reprendre la partie</span><span class="home">Retour à l’accueil</span><kbd class="keys">Échap</kbd><kbd class="buttons">B</kbd></button>
+        <button id="home-button" class="road" type="button">Quitter vers l’accueil</button>
+      </footer>
+    </dialog>
+
+    <div id="crossing" hidden><i class="chevrons" aria-hidden="true"><i></i><i></i><i></i></i></div>
+    <div id="loading">
+      <ol id="loading-details"></ol>
+      <i class="chevrons" aria-hidden="true"><i></i><i></i><i></i></i>
+      <p id="loading-text">Vérification de la pression des pneus…</p>
+      <span id="loading-percent" aria-hidden="true">0 %</span>
+      <div id="loading-bar" role="progressbar" aria-label="Chargement" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+    </div>
     <main id="menu">
       <h1 id="logo">JPL<i></i></h1>
       <p id="motto">Jantes, poussière &amp; liberté</p>
-      <div id="loading-text"><ol id="loading-steps"></ol></div>
 
       <nav id="entries" aria-label="Menu" hidden>
-        <button id="play" type="button"><svg viewBox="0 0 16 18" aria-hidden="true"><path d="M0 0L16 9L0 18Z" /></svg>Jouer</button>
+        <button id="play" type="button"><svg viewBox="0 0 16 18" aria-hidden="true"><path d="M0 0L16 9L0 18Z" /></svg>Mode Libre<i class="chevrons" aria-hidden="true"><i></i><i></i><i></i></i></button>
+        <button id="story" type="button" disabled>Mode Histoire<span>WIP</span></button>
+        <button id="open-help" type="button">Comment jouer ?</button>
         <button id="open-settings" type="button">Paramètres</button>
         <button id="open-credits" type="button">Crédits</button>
       </nav>
@@ -254,7 +229,7 @@
           <dt>Voix de la radio (synthèse, filtrée)</dt><dd><a href="https://datashare.is.ed.ac.uk/handle/10283/2353" target="_blank" rel="noopener">SIWIS French Speech Synthesis Database</a>, Université d’Édimbourg, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, et voix « gilles », CC0, par <a href="https://github.com/OHF-Voice/piper1-gpl" target="_blank" rel="noopener">Piper</a></dd>
           <dt>Son du moteur</dt><dd><a href="licenses/rawcommit.txt" target="_blank">RawCommit</a>, MIT</dd>
           <dt>Icônes</dt><dd><a href="licenses/tabler-icons.txt" target="_blank">Tabler Icons</a>, MIT</dd>
-          <dt>Polices</dt><dd>Barlow, OFL</dd>
+          <dt>Polices</dt><dd>Barlow et Atkinson Hyperlegible, OFL</dd>
         </dl>
         <button class="back" type="button">Retour</button>
       </section>
