@@ -46,7 +46,7 @@ import { Ride } from './ride';
 import { Pod } from './pod';
 import { Flames, unlitGlow } from './flames';
 import { SpeedBlur } from './speed-blur';
-import { Spray } from './spray';
+import { MUD, Spray, WATER } from './spray';
 import { hide, Terrain } from './terrain';
 import { Detail } from './lighten';
 import { loadSiteModels, SITE_FILES } from './site-models';
@@ -544,13 +544,18 @@ async function main(): Promise<void> {
   const dust = new THREE.Color();
   const touchSand = () => {
     const { amount, velocity } = vehicle.churn(input);
-    const t = vehicle.chassis.translation();
+    const t = vehicle.chassis.translation(), run = vehicle.chassis.linvel();
     const surface = terrain.surface(t.x, t.z, t.y);
     dustColor(surface, dust);
     dirt.spin(vehicle.speed);
     dirt.dry(FIXED_DT);
+    // Wet sand gets dark, then heavy, then it is mud. Water runs off a road at once.
+    const { wet, rain } = events.weather, { smoothstep } = THREE.MathUtils, dry = 1 - smoothstep(wet, 0.12, 0.7), muddy = smoothstep(wet, 0.3, 0.75) * (1 - surface.asphalt), fast = Math.min(1, Math.abs(vehicle.speed) / 36);
+    dirt.rain(events.rain.felt, vehicle.speed, FIXED_DT);
+    dust.multiplyScalar(1 - 0.5 * smoothstep(wet, 0.05, 0.6));
     if (!vehicle.airborne) dirt.gather(amount, vehicle.speed, 1 - Math.max(surface.asphalt, surface.rock, 0.6 * surface.salt), dust, FIXED_DT);
     dust.multiplyScalar(0.35 + 0.65 * sunlight.value).multiply(daylight.tint);
+    mist.setRGB(0.74, 0.78, 0.82).multiply(daylight.tint);
     const toLeft = new THREE.Vector3(1, 0, 0).applyQuaternion(vehicle.body.quaternion);
     const leaveTracks = !vehicle.pod && (surface.asphalt < 0.7 || input.handbrake || vehicle.sideways > 0.2);
     for (let i = 0; i < 4; i++) {
@@ -561,12 +566,17 @@ async function main(): Promise<void> {
       // The front wheels throw it outward: the flares keep it off the doors.
       const thrown = i < 2 && !vehicle.rider && car !== 'tuktuk' ? velocity.clone().addScaledVector(toLeft, (i === 0 ? 1 : -1) * FRONT_SPRAY) : velocity;
       // Clean pavement throws nothing: only the sand drifted over it (asphalt < 1 there) still flies.
-      spray.emit(at, thrown, amount * (i < 2 ? 0.5 : 1.6) * (1 - 0.95 * surface.asphalt), 0.5 + amount, dust);
+      const share = amount * (i < 2 ? 0.5 : 1.6) * (1 - 0.95 * surface.asphalt);
+      spray.emit(at, thrown, share * (0.12 + 0.88 * dry), 0.5 + amount, dust);
+      if (muddy > 0.02) spray.emit(at, thrown.clone().multiplyScalar(1.25), (1.6 * share + 0.25 * fast) * muddy, 0.7 + 0.8 * amount, dust, MUD);
+      const film = smoothstep(wet, 0.25, 0.8) * fast * (0.3 + 0.7 * surface.asphalt);
+      if (film > 0.01) spray.emit(at, haze.set(0.34 * run.x, 0.9 + 2.2 * fast, 0.34 * run.z), film * (i < 2 ? 0.9 : 1.5), 0.7 + 1.1 * fast, mist, WATER);
       if (vehicle.impact > 3 && surface.asphalt < 0.6) spray.emit(at, velocity.clone().setY(1 + vehicle.impact * 0.3), vehicle.impact * 4, 4, dust);
     }
     vehicle.impact = vehicle.bottomed = 0;
   };
 
+  const haze = new THREE.Vector3(), mist = new THREE.Color();
   const sandAt = (x: number, z: number) => {
     const surface = terrain.surface(x, z);
     dustColor(surface, dust).multiplyScalar(0.35 + 0.65 * terrain.sunlight(x, z)).multiply(daylight.tint);

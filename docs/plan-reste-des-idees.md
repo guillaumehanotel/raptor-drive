@@ -18,8 +18,8 @@ Commencé le 24/12/2026 à partir de `5789bd2`. Demande : planifier toutes les i
 
 | Lot | Contenu | Fiche | État | Commit |
 |---|---|---|---|---|
-| A1 | Pluie : gouttes relatives à la vitesse, vrais enregistrements, plus de poussière sur sol mouillé, gerbes, impacts, pare-brise, lavage de la carrosserie | `idees-pluie.md` | à faire | |
-| A2 | Caisses de Gilbert : 15 installations, messages, compteur, raretés | `idees-caisses-gilbert.md` | à faire | |
+| A1 | Pluie : gouttes relatives à la vitesse, vrais enregistrements, plus de poussière sur sol mouillé, gerbes, impacts, pare-brise, lavage de la carrosserie | `idees-pluie.md` | fait | `Pluie refaite` |
+| A2 | Caisses de Gilbert : 15 installations, messages, compteur, raretés | `idees-caisses-gilbert.md` | en cours | |
 | A3 | Conduite : braquage selon la vitesse, traînée en virage, départs et dosage du dérapage, air, moteur ; fourches et nacelle | `idees-physique-burnout3.md`, `plan-vehicules.md` | à faire | |
 | A4 | Objectifs : carnet du désert, score de style, chrono et fantôme, défi du jour, épaves et cassettes | `idees-objectifs.md` | à faire | |
 | A5 | Livraisons : cargaison fragile, carburant, argent, améliorations | `idees-objectifs.md` | à faire | |

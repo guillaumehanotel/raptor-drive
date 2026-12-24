@@ -1,5 +1,6 @@
 // Ten minutes of driving in each of six worlds, through several deserts, faster than life and without pictures: [LIMIT=600] node tools/check-drive.mjs [seed…]
 // LIMIT: seconds of real time for each desert, after which it says how far it went.
+// EVENT=desert-rain: only that one, again and again.
 // The truck is taken along the roads at 90 km/h. No event may fail, and what is made must be given back.
 import { chromium } from 'playwright';
 import { preview } from 'vite';
@@ -15,7 +16,7 @@ await Promise.all(seeds.map(async (seed) => {
     page.on('pageerror', (e) => errors.add(e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !/radio|Radio|GL Driver|net::/.test(m.text())) errors.add(m.text().slice(0, 240)); });
     await page.addInitScript(() => localStorage.setItem('raptor-drive:events', 'on'));
-    await page.goto(`${server.resolvedUrls.local[0]}?seed=${seed}&gen=3&hour=6`);
+    await page.goto(`${server.resolvedUrls.local[0]}?seed=${seed}&gen=3&hour=6${process.env.EVENT ? `&event=${process.env.EVENT}` : ''}`);
     await page.waitForFunction(() => window.__game && !document.body.classList.contains('rehearsal'), null, { timeout: 90000 });
     const seen = await page.evaluate(async (limit) => {
       const start = performance.now(), g = window.__game, { events, terrain, vehicle, zombies } = g, wait = () => new Promise((done) => setTimeout(done, 0)), DT = 1 / 15;

@@ -19,6 +19,7 @@ import { loadGuests } from './guests';
 import { Land } from './land';
 import { Litter } from './litter';
 import { Puffs } from './puffs';
+import { Rain } from './rain';
 import { SiteLife } from './site-life';
 import { Stage } from './stage';
 import type { Spot } from './types';
@@ -34,6 +35,7 @@ export class Events {
   readonly weather = new Weather();
   readonly field: Field;
   readonly air = new Air();
+  readonly rain: Rain;
   private readonly litter = new Litter();
   readonly places = new SiteLife();
   readonly bulletins: Bulletins;
@@ -48,6 +50,7 @@ export class Events {
 
   constructor(scene: THREE.Scene, world: RAPIER.World, private readonly terrain: Terrain, debris: Debris, private readonly zombies: Zombies, audio: GameAudio, private readonly daylight: Daylight, duck: (share: number) => void = () => {}) {
     this.puffs = new Puffs(scene, scene.fog as THREE.Fog);
+    this.rain = new Rain(scene, this.puffs.light);
     this.sound = new WorldAudio(audio);
     this.field = new Field(scene, world, terrain, this.stage, this.puffs, this.sound, this.weather, debris, zombies);
     this.field.air = this.air;
@@ -100,6 +103,7 @@ export class Events {
     this.field.clear();
     this.weather.clear();
     this.air.clear();
+    this.rain.clear();
     this.litter.clear();
     this.places.clear();
     this.bulletins.clear();
@@ -150,6 +154,7 @@ export class Events {
       field.end(dt);
       this.weather.update(dt, field.time, this.daylight.hour);
       this.air.update(field, dt, field.scene.fog as THREE.Fog);
+      this.rain.update(field, dt, camera);
     }
     this.flush();
     if (field.shake > 0.002) {

@@ -1,6 +1,9 @@
 # Idée : une pluie qui ressemble à de la pluie
 
-État : analyse du code notée le 24/12/2026, rien n'est commencé. Les numéros de ligne cités valent pour le commit `4e461b9`.
+État : **fait le 25/12/2026** (lot A1 de `plan-reste-des-idees.md`). Ce qui suit est l'analyse d'origine ; les numéros de ligne cités valent
+pour le commit `4e461b9`. Où regarder maintenant : `src/events/rain.ts` (gouttes, impacts, adhérence), `src/audio/rain.ts` (mélange par cabine),
+`src/ground.ts` (`PUDDLE`), `src/dirt.ts` (lavage, eau sur les vitres). L'averse `desert-rain` est devenue une cellule de 760 m qui traverse la
+route avec le vent : on la voit venir, on y entre, on en sort. Aucun écart mesurable sur `npm run ride` (3 passages de chaque côté).
 
 En une phrase : garder la météo et le sol mouillé, refaire les gouttes et le son, et faire réagir le véhicule à l'eau.
 

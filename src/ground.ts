@@ -32,7 +32,20 @@ export const AIR = {
   uAir: { value: new THREE.Vector4(0, 0, 0, 0) },
   uShower: { value: new THREE.Vector4(0, 0, 1, 0) }, // x, z, radius in m, strength: rain on one place only
   uLake: { value: new THREE.Vector4(0, 0, 1, 0) }, // x, z, radius in m, strength: a hand of water on the salt
+  uRain: { value: 0 }, // falling now, 0..1: rings in the puddles
 };
+/** Where the water stays once it has rained: above PUDDLE. The same in the shader, so that what splashes is what one sees. */
+export const PUDDLE = 0.83;
+export const puddle = (x: number, z: number): number => 0.5 + 0.25 * Math.sin(x * 0.31 + 2 * Math.sin(z * 0.17)) + 0.25 * Math.sin(z * 0.27 + 1.7 * Math.sin(x * 0.13));
+const PUDDLE_GLSL = `
+  float puddle(vec2 at) { return 0.5 + 0.25 * sin(at.x * 0.31 + 2.0 * sin(at.y * 0.17)) + 0.25 * sin(at.y * 0.27 + 1.7 * sin(at.x * 0.13)); }
+  // One drop per cell, again and again: the height of its ring.
+  float ring(vec2 at, float time) {
+    vec2 cell = floor(at);
+    float chance = fract(sin(dot(cell, vec2(41.3, 289.1))) * 43758.5453), t = fract(time + chance);
+    float d = length(fract(at) - 0.5 - 0.3 * (vec2(chance, fract(chance * 17.0)) - 0.5)) - 0.5 * t;
+    return sin(d * 55.0) * smoothstep(0.11, 0.0, abs(d)) * (1.0 - t);
+  }`;
 const CLOUD_CELL = 620; // m
 const cloudHash = (x: number, y: number) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
 /** Share of the sun left under the passing clouds: same as `underClouds` below. */
@@ -46,6 +59,7 @@ export function underClouds(x: number, z: number): number {
 }
 const AIR_GLSL = `
   uniform vec4 uAir, uShower, uLake;
+  uniform float uRain;
   float cloudHash(vec2 c) { return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
   float underClouds(vec2 at) {
     if (uAir.y <= 0.0) return 1.0;
@@ -53,7 +67,7 @@ const AIR_GLSL = `
     f = f * f * (3.0 - 2.0 * f);
     float n = mix(mix(cloudHash(i), cloudHash(i + vec2(1, 0)), f.x), mix(cloudHash(i + vec2(0, 1)), cloudHash(i + vec2(1, 1)), f.x), f.y);
     return 1.0 - uAir.y * smoothstep(0.52, 0.74, n);
-  }`;
+  }${PUDDLE_GLSL}`;
 /** Same as `sunlit` in sun.ts. */
 export const SUNLIT_GLSL = `
   uniform float uSunHour;
@@ -97,7 +111,7 @@ export function shadeTruck(model: THREE.Object3D, sunlight: THREE.IUniform<numbe
             reflectedLight.indirectSpecular *= 0.15;`);
         }
       };
-      material.customProgramCacheKey = () => `truck${Dirt.takes(material) ? '-dirt' : ''}${isCabin(material) ? '-cabin' : ''}`;
+      material.customProgramCacheKey = () => `truck${Dirt.takes(material) ? '-dirt' : ''}${isCabin(material) ? '-cabin' : ''}${material.name === 'Vitres' ? '-glass' : ''}`;
     }
   });
 }
@@ -562,12 +576,12 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           lake = uLake.w * smoothstep(shore, shore * 0.86, length(off));
           damp = max(damp, lake * 0.9);
         }
-        ground *= 1.0 - damp * (0.5 - 0.2 * rock);
+        ground *= 1.0 - damp * (0.44 + 0.12 * asphalt - 0.16 * rock); // sand drinks and goes dull, a road turns black
         diffuseColor.rgb = ground;`)
       .replace('#include <opaque_fragment>', `
         float far = length(vViewPosition);
         bool hot = uAir.z > 0.0 && far > 70.0;
-        if (hot || damp > 0.35 || lake > 0.0) {
+        if (hot || damp > 0.2 || lake > 0.0) {
           // Hot air bends the sky onto the flat ground far away, and puddles hold it when it has rained.
           vec3 away = (vec4(normalize(vViewPosition), 0.0) * viewMatrix).xyz;
           float level = smoothstep(0.9965, 0.9995, upright.y);
@@ -576,9 +590,21 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
             float shimmer = 0.006 * sin(vGroundPos.x * 0.21 + uAir.w * 5.0) + 0.004 * sin(vGroundPos.z * 0.33 - uAir.w * 7.0);
             mirror = uAir.z * smoothstep(0.034, 0.016, away.y + shimmer) * smoothstep(70.0, 210.0, far) * level * max(vRoute.z > 0.0 ? vRoute.x : 0.0, 0.75 * vSurface.y);
           }
-          if (damp > 0.35) {
-            float pool = smoothstep(0.8, 0.86, 0.5 + 0.25 * sin(vGroundPos.x * 0.31 + 2.0 * sin(vGroundPos.z * 0.17)) + 0.25 * sin(vGroundPos.z * 0.27 + 1.7 * sin(vGroundPos.x * 0.13))) * smoothstep(170.0, 50.0, far);
-            mirror = max(mirror, smoothstep(0.35, 0.8, damp) * level * pool * (0.25 + 0.65 * pow(1.0 - max(away.y, 0.0), 3.0)));
+          vec3 seen = -away;
+          if (damp > 0.2) {
+            float grazing = 1.0 - max(away.y, 0.0);
+            // A wet road is a film of water: nothing from above, the whole sky from the side.
+            mirror = max(mirror, smoothstep(0.2, 0.7, damp) * asphalt * (0.05 + 0.5 * pow(grazing, 7.0)) * smoothstep(0.9, 0.98, upright.y));
+            float pool = smoothstep(0.35, 0.8, damp) * level * smoothstep(${(PUDDLE - 0.03).toFixed(2)}, ${(PUDDLE + 0.03).toFixed(2)}, puddle(vGroundPos.xz) + 0.07 * (puddle(vGroundPos.zx * 6.3) - 0.5) * smoothstep(120.0, 40.0, far)) * smoothstep(170.0, 50.0, far);
+            if (pool > 0.0) {
+              if (uRain > 0.02 && far < 34.0) {
+                float rings = uRain * smoothstep(34.0, 12.0, far) * (ring(vGroundPos.xz * 2.6, uAir.w * 1.5) + ring(vGroundPos.xz * 3.7 + 9.0, uAir.w * 1.9));
+                seen.y += 0.28 * rings;
+                outgoingLight *= 1.0 + 0.35 * pool * rings;
+              }
+              outgoingLight *= 1.0 - 0.45 * pool;
+              mirror = max(mirror, pool * (0.12 + 0.62 * pow(grazing, 5.0)));
+            }
           }
           if (lake > 0.0) { // a hand of water: its own colour from above, the sky broken by ripples from the side
             vec2 w = vGroundPos.xz * 5.3;
@@ -588,7 +614,7 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
             vec3 water = mix(vec3(0.05, 0.13, 0.15) * (0.35 + dot(outgoingLight, vec3(0.6))), sky, 0.42 + 0.45 * pow(1.0 - max(away.y, 0.0), 4.0) + 0.1 * ripple);
             outgoingLight = mix(outgoingLight, water, smoothstep(0.0, 0.7, lake) * 0.94);
           }
-          if (mirror > 0.0) outgoingLight = mix(outgoingLight, horizon(-away), mirror * (1.0 - lake));
+          if (mirror > 0.0) outgoingLight = mix(outgoingLight, horizon(normalize(seen)), mirror * (1.0 - lake));
         }
         #include <opaque_fragment>`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>

@@ -5,6 +5,7 @@ import { ceiling, front, strike, type Front } from '../front';
 import type { Land } from '../land';
 import { Scene } from '../scene';
 import { whirl } from '../whirl';
+import { curtain } from './air';
 import type { Actor, Context, EventKind, Happening, Spot } from '../types';
 import { waterHalf } from '../shapes';
 import { between, one, onRoad, rolls } from './util';
@@ -83,24 +84,26 @@ export const STORMS: EventKind[] = [
     field.fire(h, 1.9, k, h.id);
     field.column({ x: h.x, y: h.y + 1.5, z: h.z }, { height: 90, from: 1.5, to: 14, count: 16, rise: 5, color: SMOKE.grey, alpha: 0.5 * k, age });
   } }) },
-  // The desert drinks.
-  { type: 'desert-rain', family: 'rain', scale: 'regional', every: 1500, duration: 210, range: AFAR, weight: (c) => (c.climate === 'Atacama' ? 0.12 : 0.6) * (1 - c.rain) * (1 - c.sand), act: (h, field) => {
-    const roll = rolls(h);
-    return { update: (age) => {
-      const { direction, wet } = field.weather, { truck } = field, k = smooth(0, 22, age) * smooth(0, 40, h.duration - age), x = h.at.x = mix(h.x, truck.x, smooth(0, 60, age)) + direction.x * age, z = h.at.z = mix(h.z, truck.z, smooth(0, 60, age)) + direction.y * age, here = smooth(900, 420, field.away(x, z)) * k;
-      ceiling(field, { x, z }, 900, k, 0.3);
-      field.air.shower = { x, z, radius: 800, strength: 0.95 * k };
-      field.weather.add({ rain: 0.95 * here, dark: 0.5 * here, wind: 0.6 * here });
-      // The ground is slippery, and splashes where the shader of the ground keeps its puddles.
-      if (wet > 0.35) {
-        const pool = 0.5 + 0.25 * Math.sin(truck.x * 0.31 + 2 * Math.sin(truck.z * 0.17)) + 0.25 * Math.sin(truck.z * 0.27 + 1.7 * Math.sin(truck.x * 0.13)) > 0.83 && field.steep(truck.x, truck.z, 2) < 0.06;
-        field.terrain.slicks.push({ x: truck.x, z: truck.z, radius: 8, strength: (pool ? 0.45 : 0.22) * wet });
-        if (pool && truck.speed > 4) field.splash();
-      }
-      const slot = Math.floor(age / 9);
-      if (roll(slot) < 0.4 && here > 0.4) { const a = roll(slot + 40) * 6.28, d = 700, px = truck.x + Math.sin(a) * d, pz = truck.z + Math.cos(a) * d; strike(field, { x: px, y: field.height(px, pz), z: pz }, 340, age - slot * 9 - 2, slot, 0.9); if (h.data.slot !== slot && age - slot * 9 > 2) { h.data.slot = slot; field.sound.play('thunder', { x: px, y: truck.y, z: pz }, 1.5, 600); } }
-    } };
-  } },
+  // The desert drinks: a cell of its own, born beside the road, which crosses it and goes on without the truck.
+  { type: 'desert-rain', family: 'rain', scale: 'regional', every: 1500, duration: 260, range: AFAR, weight: (c) => (c.climate === 'Atacama' ? 0.12 : 0.6) * (1 - c.rain) * (1 - c.sand),
+    place: (c) => { const ahead = Math.min(1900, 650 + 24 * c.speed); return { x: c.truck.x + Math.sin(c.truck.heading) * ahead, y: 0, z: c.truck.z + Math.cos(c.truck.heading) * ahead, yaw: 0 }; },
+    act: (h, field) => {
+      const roll = rolls(h), direction = { x: h.data.wx ??= field.weather.direction.x, y: h.data.wz ??= field.weather.direction.y }, radius = 760;
+      return { update: (age) => {
+        // On the road 60 s after its birth, whatever the wind.
+        const s = 6.5 * (age - 60), x = h.at.x = h.x + direction.x * s, z = h.at.z = h.z + direction.y * s, k = smooth(0, 24, age) * smooth(0, 40, h.duration - age), away = field.away(x, z), here = smooth(radius * 1.02, radius * 0.55, away) * k;
+        ceiling(field, { x, z }, radius * 1.1, k, 0.3);
+        curtain(field, { x, z }, radius, 0.95 * k, away);
+        field.air.shower = { x, z, radius, strength: 0.95 * k };
+        field.weather.add({ rain: 0.98 * here, dark: 0.7 * here, wind: 0.6 * here });
+        const slot = Math.floor(age / 9);
+        if (roll(slot) < 0.4 && k > 0.5 && away < 2600) {
+          const a = roll(slot + 40) * 6.28, d = radius * (0.3 + 0.6 * roll(slot + 80)), px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d;
+          strike(field, { x: px, y: field.height(px, pz), z: pz }, 340, age - slot * 9 - 2, slot, 0.9);
+          if (h.data.slot !== slot && age - slot * 9 > 2) { h.data.slot = slot; field.sound.play('thunder', { x: px, y: field.truck.y, z: pz }, 1.6, 700); }
+        }
+      } };
+    } },
   // Down the ravine under a bridge, once it has rained somewhere upstream.
   { type: 'flash-flood', family: 'flood', scale: 'encounter', every: 900, duration: 300, range: 1500, weight: (c) => (c.near && ['bridge', 'broken'].includes(c.near.kind) ? 0.9 + 4 * c.rain : 0), place: (_c, spot, _roll, land) => { const [s] = land.sites(spot.x, spot.z, 900, (o) => ['bridge', 'broken'].includes(o.kind)); return s && ends(s, (x, z) => land.height(x, z)) ? { x: s.x, y: s.y, z: s.z, yaw: s.yaw, data: { radius: s.radius } } : null; }, act: (h, field) => flood(h, field) },
   { type: 'giant-whirl', family: 'whirl', scale: 'regional', every: 1600, duration: 260, range: 9000, weight: (c) => (['plain', 'salt', 'sand'].includes(c.form) ? 0.8 : 0.3) * during(c.hour, 10, 19) * (1 - c.rain), act: (h, field) => {

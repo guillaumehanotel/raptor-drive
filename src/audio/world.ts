@@ -4,6 +4,8 @@ import { SYNTH, synthesize, type SynthSound } from './world-synth';
 /** Recordings of `public/sounds/world`, cut by tools/build-world-sounds.mjs. A missing one falls back on its stand-in. */
 const RECORDED = {
   'train-horn': 'horn', 'train-pass': 'rumble', 'crossing-bell': 'alarm', jet: 'blast', helicopter: 'rotor',
+  'rain-light': 'rain', 'rain-heavy': 'rain', 'rain-roof': 'rain', 'rain-glass': 'rain', 'wet-tires': 'water',
+  'puddle-1': 'water', 'puddle-2': 'water', 'puddle-3': 'water', 'thunder-1': 'thunder', 'thunder-2': 'thunder', 'thunder-3': 'thunder',
 } satisfies Record<string, SynthSound>;
 export type WorldSound = SynthSound | keyof typeof RECORDED;
 type Point = { x: number; y: number; z: number };
@@ -14,13 +16,15 @@ const SPEED = 340; // m/s
 const LEVEL = 0.9;
 
 interface Loop { name: WorldSound; source: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode; tone: BiquadFilterNode }
-interface Asked { key: string; name: WorldSound; loud: number; side: number; dull: number; rate: number }
+interface Asked { key: string; name: WorldSound; loud: number; side: number; dull: number; rate: number; tone?: number }
 
 /** Everything that sounds away from the vehicle: distance, side, delay of what is far, and never more than a few voices. */
 export class WorldAudio {
   private readonly buffers = new Map<WorldSound, AudioBuffer>();
   private readonly loops = new Map<string, Loop>();
   private asked: Asked[] = [];
+  /** What is all around: asked like the loops, but never counted with them. */
+  private readonly beds: Asked[] = [];
   private shots = 0;
   private output: { context: AudioContext; gain: GainNode } | null = null;
   private readonly ear = { x: 0, y: 0, z: 0, heading: 0, inside: 0 };
@@ -31,6 +35,7 @@ export class WorldAudio {
   begin(ear: Point, heading: number, inside: boolean): void {
     Object.assign(this.ear, { x: ear.x, y: ear.y, z: ear.z, heading, inside: inside ? 1 : 0 });
     this.asked = [];
+    this.beds.length = 0;
     if (!this.output && this.audio.output) {
       this.output = this.audio.output;
       void this.prepare(this.output.context);
@@ -52,11 +57,17 @@ export class WorldAudio {
     if (loud > 0.004) this.asked.push({ key, name, loud, side, dull: distance, rate });
   }
 
+  /** The rain, the wet road: in both ears, whatever else sounds. `tone`: Hz above which nothing is heard. */
+  bed(name: keyof typeof RECORDED, level: number, tone: number, rate = 1): void {
+    if (level > 0.003) this.beds.push({ key: `bed ${name}`, name, loud: level, side: 0, dull: 0, rate, tone });
+  }
+
   /** Something that happens once. What is far is heard late, like thunder after the lightning. */
   play(name: WorldSound, at: Point | null, level: number, half: number, rate = 1, delay = 0): void {
     const { output } = this, { loud, side, distance } = this.hear(at, level, half);
     if (!output || loud < 0.006 || this.shots >= SHOTS) return;
-    const buffer = this.buffer(name);
+    // A close one cracks, a distant one rolls.
+    const buffer = this.buffer(name !== 'thunder' ? name : distance > 1100 ? 'thunder-3' : Math.random() < 0.5 ? 'thunder-1' : 'thunder-2');
     if (!buffer) return;
     const { context } = output, voice = this.voice(buffer, side, distance, rate);
     voice.gain.gain.value = loud * LEVEL;
@@ -81,6 +92,8 @@ export class WorldAudio {
     return buffer.duration;
   }
 
+  /** The listener sits in the vehicle. */
+  get inside(): boolean { return this.ear.inside > 0; }
   get context(): AudioContext | null { return this.output?.context ?? null; }
   /** Where something else may plug in. */
   get channel(): AudioNode | null { return this.output?.gain ?? null; }
@@ -103,11 +116,11 @@ export class WorldAudio {
   }
 
   end(): void {
-    const { output, asked } = this;
+    const { output, asked, beds } = this;
     if (!output) return;
     const now = output.context.currentTime;
     asked.sort((a, b) => b.loud - a.loud);
-    const heard = new Map(asked.slice(0, VOICES).map((a) => [a.key, a]));
+    const heard = new Map([...beds, ...asked.slice(0, VOICES)].map((a) => [a.key, a]));
     for (const [key, loop] of this.loops) {
       const wanted = heard.get(key);
       if (wanted && wanted.name === loop.name) continue;
@@ -116,7 +129,7 @@ export class WorldAudio {
       loop.source.onended = () => { loop.source.disconnect(); loop.tone.disconnect(); loop.gain.disconnect(); loop.pan.disconnect(); };
       this.loops.delete(key);
     }
-    for (const [key, { name, loud, side, dull, rate }] of heard) {
+    for (const [key, { name, loud, side, dull, rate, tone }] of heard) {
       let loop = this.loops.get(key);
       if (!loop) {
         const buffer = this.buffer(name);
@@ -129,13 +142,14 @@ export class WorldAudio {
       }
       loop.gain.gain.setTargetAtTime(loud * LEVEL, now, 0.12);
       loop.pan.pan.setTargetAtTime(side, now, 0.08);
-      loop.tone.frequency.setTargetAtTime(this.dulled(dull), now, 0.15);
+      loop.tone.frequency.setTargetAtTime(tone ?? this.dulled(dull), now, 0.15);
       loop.source.playbackRate.setTargetAtTime(rate, now, 0.1);
     }
   }
 
   silence(): void {
     this.asked = [];
+    this.beds.length = 0;
     this.end();
   }
 

@@ -56,7 +56,7 @@ export const SKIES: EventKind[] = [
       const direction = { x: h.data.wx ??= field.weather.direction.x, y: h.data.wz ??= field.weather.direction.y }, x = h.at.x = h.x + direction.x * age * 6, z = h.at.z = h.z + direction.y * age * 6, k = smooth(0, 15, age) * smooth(0, 25, h.duration - age), radius = 420, away = field.away(x, z);
       const here = smooth(radius * 1.05, radius * 0.6, away) * k;
       field.air.shower = { x, z, radius, strength: 0.75 * k };
-      field.weather.add({ rain: 0.55 * here, dark: 0.32 * here });
+      field.weather.add({ rain: 0.55 * here, dark: 0.45 * here });
       field.air.clouds = Math.max(field.air.clouds, 0.8 * k);
       curtain(field, { x, z }, radius, k, away);
     } }) },
@@ -97,12 +97,15 @@ export function banks(field: import('../field').Field, at: { x: number; z: numbe
 }
 
 /** Rain seen from outside: grey rays under a dark cloud. */
-function curtain(field: import('../field').Field, at: { x: number; z: number }, radius: number, strength: number, away: number): void {
-  const out = smooth(radius * 0.5, radius * 1.3, away), ground = field.height(at.x, at.z), dim = 1 - 0.75 * field.night;
-  for (let k = 0; k < 22; k++) {
-    const a = (k / 22) * 6.283, r = radius * (0.25 + 0.7 * field.roll(k, 3)), x = at.x + Math.sin(a) * r, z = at.z + Math.cos(a) * r, haze = field.haze(field.from(x, ground, z), 6000);
-    field.puffs.beam({ x, y: ground - 20, z }, { x: x - 30, y: ground + 330, z: z - 50 }, { look: 'beam', size: 80, color: [0.33 * dim, 0.36 * dim, 0.42 * dim], alpha: 0.2 * strength * out, haze });
-    field.puffs.add(x - 30, ground + 330 + 20 * Math.sin(k * 5), z - 50, { look: 'smoke', size: 170, spin: k, color: [0.24 * dim, 0.25 * dim, 0.29 * dim], alpha: 0.9 * strength, haze });
+/** Rain seen from outside: grey veils that hang from the cloud and lean with the wind. */
+export function curtain(field: import('../field').Field, at: { x: number; z: number }, radius: number, strength: number, away: number): void {
+  const out = smooth(radius * 0.5, radius * 1.3, away), ground = field.height(at.x, at.z), dim = 1 - 0.75 * field.night, { direction, gust } = field.weather, lean = 34 + 22 * gust, count = Math.round(20 + radius / 45);
+  for (let k = 0; k < count; k++) {
+    const a = (k / count) * 6.283 + field.roll(k, 7), r = radius * (0.2 + 0.72 * field.roll(k, 3)), x = at.x + Math.sin(a) * r, z = at.z + Math.cos(a) * r, haze = field.haze(field.from(x, ground, z), 6000);
+    // Some veils thin out while others fill: the wind passes through.
+    const thick = 0.65 + 0.35 * Math.sin(field.time * (0.11 + 0.1 * field.roll(k, 5)) + k * 2.1), wide = radius * (0.12 + 0.1 * field.roll(k, 9));
+    field.puffs.beam({ x: x + direction.x * lean, y: ground - 20, z: z + direction.y * lean }, { x: x - direction.x * lean, y: ground + 340, z: z - direction.y * lean }, { look: 'beam', size: wide, color: [0.33 * dim, 0.36 * dim, 0.42 * dim], alpha: 0.24 * thick * strength * out, haze });
+    if (k % 2) field.puffs.add(x - direction.x * lean, ground + 335 + 20 * Math.sin(k * 5), z - direction.y * lean, { look: 'smoke', size: 0.42 * radius, spin: k, color: [0.24 * dim, 0.25 * dim, 0.29 * dim], alpha: 0.85 * strength, haze });
   }
 }
 export { THREE };

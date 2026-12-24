@@ -5,3 +5,14 @@ train-pass.mp3: sound 455775 of user 612689, https://freesound.org/s/455775/
 crossing-bell.mp3: sound 574678 of user 7529214, https://freesound.org/s/574678/
 jet.mp3: sound 168079 of user 1038806, https://freesound.org/s/168079/
 helicopter.mp3: sound 413655 of user 2531187, https://freesound.org/s/413655/
+rain-light.mp3: sound 270349 of user 3366749, https://freesound.org/s/270349/
+rain-heavy.mp3: sound 435221 of user 8224400, https://freesound.org/s/435221/
+rain-roof.mp3: sound 535870 of user 9250976, https://freesound.org/s/535870/
+rain-glass.mp3: sound 535868 of user 9250976, https://freesound.org/s/535868/
+wet-tires.mp3: sound 647278 of user 10643461, https://freesound.org/s/647278/
+puddle-1.mp3: sound 506526 of user 10890814, https://freesound.org/s/506526/
+puddle-2.mp3: sound 521950 of user 311243, https://freesound.org/s/521950/
+puddle-3.mp3: sound 207371 of user 2943165, https://freesound.org/s/207371/
+thunder-1.mp3: sound 505113 of user 9395330, https://freesound.org/s/505113/
+thunder-2.mp3: sound 717907 of user 97550, https://freesound.org/s/717907/
+thunder-3.mp3: sound 486557 of user 5953161, https://freesound.org/s/486557/

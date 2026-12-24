@@ -17,6 +17,9 @@ const STAINS = 8; // the latest impacts, each with its own shape. Older ones onl
 const SOAKING = 0.085; // share of the clean surface each impact adds to its side, per meter of stain
 const DRYING = 60; // s, for blood to turn brown and dull
 
+const RINSING = 1 / 55; // per second of heavy rain, at rest
+const DRAINING = 1 / 45; // per second, for a wet body to dry
+
 const REACH = 4; // m, the truck fits in ± this
 
 /** Random values of the noise, one per cell, repeated: a single look there replaces eight calculations. */
@@ -103,7 +106,7 @@ export class Dirt {
     this.soak.set(0, 0, 0, 0);
   }
 
-  readonly uniforms = { uDirt: { value: 0 }, uDirtBlur: { value: 0 }, uDirtColor: { value: new THREE.Color(0.6, 0.36, 0.17) } };
+  readonly uniforms = { uDirt: { value: 0 }, uDirtBlur: { value: 0 }, uDirtColor: { value: new THREE.Color(0.6, 0.36, 0.17) }, uWet: { value: 0 }, uDrops: { value: new THREE.Vector3() } }; // drops: how many, s, m they have run
 
   get level(): number {
     return this.uniforms.uDirt.value;
@@ -124,7 +127,19 @@ export class Dirt {
 
   wash(): void {
     this.clearBlood();
-    this.uniforms.uDirt.value = 0;
+    this.uniforms.uDirt.value = this.uniforms.uWet.value = 0;
+  }
+
+  /** The rain takes the dust and the blood away little by little, faster with the wind of the road. */
+  rain(strength: number, speed: number, dt: number): void {
+    const { uDirt, uWet, uDrops } = this.uniforms;
+    uWet.value = strength > 0.03 ? Math.min(1, uWet.value + strength * dt * 0.4) : Math.max(0, uWet.value - dt * DRAINING * (1 + Math.abs(speed) / 15));
+    uDrops.value.set(uWet.value, (uDrops.value.y + dt) % 1000, (uDrops.value.z + dt * (0.05 - 0.02 * Math.min(Math.abs(speed), 30))) % 50);
+    if (strength < 0.03) return;
+    const kept = Math.exp(-dt * RINSING * strength * (1 + Math.abs(speed) / 25));
+    uDirt.value *= kept;
+    this.soak.multiplyScalar(kept);
+    for (let i = 0; i < this.count.value; i++) this.stains[i].w = Math.max(0.001, this.stains[i].w * kept ** 0.6);
   }
 
   /** Adds the dust to a standard or physical material. */
@@ -142,7 +157,7 @@ export class Dirt {
         vTruckPlace = vec4(truckPlace.xyz * ${REACH.toFixed(1)}, truckPlace.w * ${REACH.toFixed(1)});
         vTruckFacing = truckFacing.xyz;`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>${FUNCTIONS}`)
+      .replace('#include <common>', `#include <common>${FUNCTIONS}${material.name === 'Vitres' ? DROPS : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         bool onWheel = abs(vTruckPlace.w) > 0.05;
         float dirt = uDirtHold;
@@ -175,9 +190,15 @@ export class Dirt {
         vec3 bloodTone = mix(vec3(0.14, 0.007, 0.003), vec3(0.06, 0.004, 0.001), smoothstep(0.2, 0.9, blood));
         bloodTone = mix(bloodTone, vec3(0.050, 0.012, 0.006), bloodDry);
         diffuseColor.rgb = mix(diffuseColor.rgb, bloodTone, bloodCover);
-        diffuseColor.a = mix(diffuseColor.a, 1.0, bloodCover * mix(1.0, 0.7, uGlass));`)
+        diffuseColor.a = mix(diffuseColor.a, 1.0, bloodCover * mix(1.0, 0.7, uGlass));
+        ${material.name === 'Vitres' ? `if (uDrops.x > 0.01) {
+          vec2 bead = rainOnGlass(vTruckPlace.xyz, normalize(vTruckFacing));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(bead.y), bead.x);
+          diffuseColor.a = mix(diffuseColor.a, 0.62, bead.x);
+        }` : ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor, 1.0, min(1.0, dirt * 1.5));
+        roughnessFactor = mix(roughnessFactor, 1.0, min(1.0, dirt * 1.5) * (1.0 - 0.6 * uWet));
+        roughnessFactor = mix(roughnessFactor, 0.18, uWet * 0.55 * step(0.2, vTruckFacing.y + 0.6)); // a film of water over everything that sees the sky
         roughnessFactor = mix(roughnessFactor, mix(mix(0.42, 0.32, blood), 0.8, bloodDry), bloodCover);`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         metalnessFactor *= (1.0 - dirt) * (1.0 - bloodCover);`)
@@ -193,6 +214,34 @@ export class Dirt {
   }
 }
 
+// Beads that sit, and others that run: down at rest, up with the wind of the road. Gives how much there is, and how bright.
+const DROPS = `
+  uniform vec3 uDrops;
+  vec2 rainOnGlass(vec3 p, vec3 n) {
+    vec2 up = normalize(vec2(abs(n.z), -n.y * sign(n.z)) + vec2(1e-4, 0.0)); // along the slope of the glass, in (y, z)
+    vec2 at = vec2(p.x, dot(p.yz, up));
+    if (abs(n.x) > 0.6) at = vec2(p.z, p.y);
+    vec2 bead = vec2(0.0);
+    vec2 q = at / 0.021, cell = floor(q);
+    float chance = dirtHash(vec3(cell, 3.0)), lap = uDrops.y * (0.12 + 0.2 * chance) + chance * 7.0;
+    vec3 seat = vec3(cell, floor(lap));
+    if (dirtHash(seat + 5.0) < 0.62 * uDrops.x) {
+      vec2 off = fract(q) - 0.3 - 0.4 * vec2(dirtHash(seat + 11.0), dirtHash(seat + 17.0));
+      float radius = (0.1 + 0.17 * dirtHash(seat + 23.0)) * smoothstep(1.0, 0.7, fract(lap)), d = length(off) / radius;
+      bead = vec2(smoothstep(1.0, 0.7, d) * (0.55 + 0.45 * d), 0.25 + 0.75 * smoothstep(0.5, -0.7, off.y / radius));
+    }
+    q = vec2(at.x / 0.047, (at.y + uDrops.z * 1.6) / 0.3);
+    float column = floor(q.x);
+    q.y += dirtHash(vec3(column, 7.0, 1.0)) * 9.0;
+    seat = vec3(column, floor(q.y), 29.0);
+    if (dirtHash(seat) < 0.4 * uDrops.x) {
+      float along = fract(q.y), wander = 0.5 + 0.22 * sin(along * 9.0 + 6.0 * dirtHash(seat + 3.0)), across = abs(fract(q.x) - wander) / 0.09;
+      float trail = smoothstep(1.0, 0.3, across) * smoothstep(0.12, 0.2, along) * smoothstep(0.95, 0.25, along), head = smoothstep(1.0, 0.7, length(vec2(across, (along - 0.13) / 0.045)));
+      bead = max(bead, vec2(max(0.34 * trail, head), 0.75));
+    }
+    return bead;
+  }`;
+
 // Truck space: x to the left, y up from the ground, z to the front, in meters.
 const FUNCTIONS = `
   uniform highp sampler3D uGrain;
@@ -206,6 +255,7 @@ const FUNCTIONS = `
   uniform float uDirtHold;
   uniform float uDirtBlur;
   uniform vec3 uDirtColor;
+  uniform float uWet;
   varying vec4 vTruckPlace;
   varying vec3 vTruckFacing;
   float dirtHash(vec3 p) {

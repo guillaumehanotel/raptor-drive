@@ -51,12 +51,16 @@ mystères rares. La liste complète et l'état de chaque idée : [`docs/evenemen
   plafonds dans `BUDGET`.
 - `kinds/*.ts` : une fiche par événement (poids selon le relief, l'heure et la météo, délai, durée) et la fonction qui le joue.
 - `field.ts` : ce qu'un événement peut demander à chaque image (objets, fumées, sons, obstacles, météo). Ce qui n'est plus demandé disparaît.
+- `rain.ts` : gouttes placées par la carte graphique dans un volume autour de la caméra, étirées et inclinées par la vitesse **relative** (vent, chute,
+  véhicule), absentes sous un tunnel et dans l'habitacle ; impacts au sol, flaques qui éclaboussent, chaussée qui glisse. `src/audio/rain.ts` mélange
+  les enregistrements (toit, vitres, dehors, pneus mouillés) selon la cabine de chaque véhicule (`CABINS`). `src/dirt.ts` lave la carrosserie et
+  dessine l'eau sur les vitres, `src/ground.ts` les flaques (`PUDDLE`).
 - `weather.ts`, `front.ts` : météo locale et murs de sable. `band.ts`, `herd.ts` : foules et troupeaux.
 - `src/radio/bulletins.ts` : messages radio liés à ce qui se passe vraiment, audibles musique coupée. Textes dans `tools/radio-voices.json`,
   voix fabriquées une fois hors ligne par `tools/build-radio-voices.py` ; le jeu ne lit que les fichiers de `public/sounds/radio/`.
 
 Contrôles : `node tools/test-events.mjs` (sans image), puis, après `npm run build`, `node tools/check-paths.mjs` (on peut toujours passer),
-`node tools/check-radio.mjs`, `node tools/check-worlds.mjs` (changer de désert), `node tools/check-drive.mjs` (dix minutes de route accélérées par désert),
+`node tools/check-radio.mjs`, `node tools/check-worlds.mjs` (changer de désert), `node tools/check-drive.mjs` (dix minutes de route accélérées par désert, `EVENT=<type>` pour n'en jouer qu'un),
 `node tools/check-lamps.mjs` (chaque lampe est posée sur quelque chose), et avec la carte graphique `node tools/check-events.mjs <dossier> <type…>` (captures) et `node tools/check-glare.mjs <image.jpg>` (éblouissement la nuit).
 Bancs d'essai : sans événements, sauf avec `&events` dans l'adresse ; `&event=<type>` en force un.
 

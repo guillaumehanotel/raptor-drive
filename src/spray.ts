@@ -14,6 +14,12 @@ const boxDistance = (box: number[]): string => {
   return `boxDistance(onTruck - ${v(0, (bottom + top) / 2, (rear + front) / 2)}, ${v(w, (top - bottom) / 2, (front - rear) / 2)})`;
 };
 
+/** What the wheels throw. `size` and `life` from the smallest to the largest, `grow` how many times wider at the end. */
+export interface Matter { size: [number, number]; life: [number, number]; grow: number; opacity: number }
+const SAND: Matter = { size: [0.25, 0.7], life: [0.5, 1.4], grow: 4, opacity: 0.5 };
+export const MUD: Matter = { size: [0.05, 0.17], life: [0.5, 1.1], grow: 1.3, opacity: 0.95 };
+export const WATER: Matter = { size: [0.16, 0.42], life: [0.35, 0.95], grow: 5, opacity: 0.17 };
+
 /** Sand thrown by the tires: soft round puffs, simulated on the CPU and drawn in one call. */
 export class Spray {
   private readonly position = new THREE.BufferAttribute(new Float32Array(MAX * 3), 3);
@@ -24,6 +30,7 @@ export class Spray {
   private readonly life = new Float32Array(MAX).fill(1);
   private readonly size = new Float32Array(MAX);
   private readonly opacity = new Float32Array(MAX);
+  private readonly grow = new Float32Array(MAX);
   private readonly weight = new Float32Array(MAX); // 1 = falls like sand, 0 = floats
   private readonly uniforms: Record<string, THREE.IUniform>;
   private readonly toTruck = new THREE.Matrix4();
@@ -92,7 +99,7 @@ export class Spray {
   }
 
   /** Throw `count` puffs (a fraction becomes a chance) from a point, around a velocity. */
-  emit(at: THREE.Vector3, velocity: THREE.Vector3, count: number, spread: number, color: THREE.Color): void {
+  emit(at: THREE.Vector3, velocity: THREE.Vector3, count: number, spread: number, color: THREE.Color, matter = SAND): void {
     const whole = Math.floor(count) + (this.random() < count % 1 ? 1 : 0);
     for (let n = 0; n < whole; n++) {
       const i = this.next;
@@ -102,9 +109,10 @@ export class Spray {
       this.velocity.set([velocity.x + jitter(), velocity.y * (0.5 + this.random()), velocity.z + jitter()], i * 3);
       this.color.setXYZ(i, color.r, color.g, color.b);
       this.age[i] = 0;
-      this.life[i] = 0.5 + this.random() * 0.9;
-      this.size[i] = 0.25 + this.random() * 0.45;
-      this.opacity[i] = 0.5;
+      this.life[i] = matter.life[0] + this.random() * (matter.life[1] - matter.life[0]);
+      this.size[i] = matter.size[0] + this.random() * (matter.size[1] - matter.size[0]);
+      this.opacity[i] = matter.opacity;
+      this.grow[i] = matter.grow - 1;
       this.weight[i] = 1;
     }
   }
@@ -124,6 +132,7 @@ export class Spray {
     this.life[i] = 2 + this.random() * 2;
     this.size[i] = 0.7 + this.random() * 0.8;
     this.opacity[i] = 0.1;
+    this.grow[i] = SAND.grow - 1;
     this.weight[i] = 0;
   }
 
@@ -164,7 +173,7 @@ export class Spray {
         continue;
       }
       const t = Math.min(this.age[i] / this.life[i], 1);
-      this.look.setXY(i, this.size[i] * (1 + 3 * t), this.opacity[i] * (1 - t) ** 1.5 * (this.weight[i] || Math.min(1, 5 * t)));
+      this.look.setXY(i, this.size[i] * (1 + this.grow[i] * t), this.opacity[i] * (1 - t) ** 1.5 * (this.weight[i] || Math.min(1, 5 * t)));
     }
     this.position.needsUpdate = this.color.needsUpdate = this.look.needsUpdate = true;
   }

@@ -4,9 +4,9 @@ import { GUST } from '../props';
 import { clamp, during, smooth } from './climate';
 import type { Field } from './field';
 
-const DROPS = 240, STONES = 130;
+const STONES = 130;
 
-/** What the weather does everywhere around: ground, plants, veils, rain, sound, and the push of the gusts. */
+/** What the weather does everywhere around: ground, plants, veils, hail, sound, and the push of the gusts. */
 export class Air {
   /** Clouds that pass, asked by an event. */
   clouds = 0;
@@ -36,15 +36,6 @@ export class Air {
         const x = eye.x + Math.sin(a) * r + direction.x * run, z = eye.z + Math.cos(a) * r + direction.y * run, y = field.height(x, z), long = 2.4 + 2 * gust;
         puffs.beam({ x, y: y + 0.12, z }, { x: x + direction.x * long, y: field.height(x + direction.x * long, z + direction.y * long) + 0.2, z: z + direction.y * long }, { look: 'wisp', size: 0.55 + 0.7 * field.roll(lap, k + 9), color, alpha: 0.5 * veil * Math.sin(u * Math.PI) });
       }
-    }
-    if (rain > 0.03) {
-      const count = Math.round(DROPS * Math.min(1, rain)), vx = direction.x * 2.4 * gust, vz = direction.y * 2.4 * gust;
-      for (let k = 0; k < count; k++) {
-        const u = (time * 1.35 + k * 0.61803) % 1, lap = Math.floor(time * 1.35 + k * 0.61803), r = 1.6 + 19 * Math.sqrt(field.roll(lap, k)), a = field.roll(lap, k + 300) * 6.283;
-        const x = eye.x + truck.vx * 0.12 + Math.sin(a) * r, z = eye.z + truck.vz * 0.12 + Math.cos(a) * r, y = eye.y + 7 - 13 * u;
-        puffs.beam({ x, y, z }, { x: x - vx * 0.05, y: y + 0.55, z: z - vz * 0.05 }, { look: 'drop', size: 0.009 + r * 0.0011, color: [0.62, 0.68, 0.75], alpha: 0.42 });
-      }
-      sound.loop('rain', 'rain', null, 0.4 * Math.min(1, rain), 1);
     }
     if (hail > 0.05) {
       for (let k = 0; k < STONES * hail; k++) {
