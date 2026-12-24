@@ -10,6 +10,13 @@ const GAUGES = { materials: ['Interieur_speed', 'Interieur_consol'], day: 0.85, 
 const TAIL = 0.35; // brake lamps at night, when nobody brakes
 const BEAM = { intensity: 75, reach: 160, angle: 0.55, decay: 1 };
 
+// A lamp that is out stays in the scene, as removing it would recompile every material. What it does not reach passes over it.
+for (const kind of ['point', 'spot']) {
+  THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(
+    new RegExp(`(${kind}Light = ${kind}Lights\\[ i \\];)([\\s\\S]*?)(RE_Direct\\([^;]*;)`),
+    (_, light, reach, shine) => `${light}\nif ( ${kind}Light.color != vec3( 0.0 ) ) {${reach}if ( directLight.visible ) ${shine}\n}`);
+}
+
 interface Lamp {
   lit: boolean;
   level: number; // 0..1

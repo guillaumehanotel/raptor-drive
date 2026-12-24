@@ -7,7 +7,7 @@ import { PENUMBRA } from './sun';
 import { linkSky } from './sky';
 import type { Surface } from './terrain';
 import { groundColor, type Tone, TONES } from './tones';
-import { TRACK_SIZE, type Tracks } from './tracks';
+import { TRACK_LEVELS, TRACK_SIZE, TRACK_TEXELS, type Tracks } from './tracks';
 import { WIND } from './worldgen';
 
 const PATTERN = 1024; // m, the fine patterns repeat after this: shader hashes lose precision far from the origin
@@ -77,6 +77,8 @@ const isCabin = (material: THREE.Material): boolean => material.name.startsWith(
 export function shadeTruck(model: THREE.Object3D, sunlight: THREE.IUniform<number>, dirt: Dirt): void {
   model.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
+    // Nothing stands before it: drawn first, it spares the ground it hides.
+    if (!o.material.transparent) o.renderOrder = -1;
     for (const material of [o.material].flat() as THREE.Material[]) {
       material.onBeforeCompile = (shader) => {
         linkSky(shader);
@@ -365,6 +367,13 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         // Explicit gradients remain valid inside the branch that skips distant marks.
         vec2 trackDx, trackDy;
         vec2 rutAt(vec2 p) { return textureGrad(uTracks, p / ${TRACK_SIZE.toFixed(1)}, trackDx, trackDy).rg; }
+        // One coarse look around, as wide as all that the fine ones would read: nearly all the ground has never seen a tire.
+        bool marked(vec2 p, float pixel) {
+          float level = max(3.0, ceil(log2((pixel * 0.72 + 0.17) * ${(2 * TRACK_TEXELS / TRACK_SIZE).toFixed(1)})));
+          if (level > ${TRACK_LEVELS.toFixed(1)}) return true;
+          vec2 painted = textureLod(uTracks, p / ${TRACK_SIZE.toFixed(1)}, level).rg;
+          return painted.r + painted.g > 0.0;
+        }
         float rutHeight(vec2 p) { vec2 r = rutAt(p); return r.g * 0.05 - r.r * 0.09; }
         #endif`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -394,6 +403,7 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         float coverage = smoothstep(0.08, 0.91, vRoute.x + ragged * min(0.6, 3.0 * vRoute.x));
         float asphalt = vRoute.z > 0.0 ? coverage : 0.0;
         sandy *= 1.0 - asphalt;
+        float pixel = length(fwidth(vGroundPos)) * 0.7;
         vec2 rut = vec2(0.0);
         #ifdef TIRE_MARKS
         trackDx = dFdx(vGroundPos.xz) / ${TRACK_SIZE.toFixed(1)};
@@ -404,6 +414,7 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         // Ruts belong to the ground, not to the arch above it.
         rutMask *= smoothstep(0.3, 0.6, vGroundNormal.y);
         #ifdef LOCAL_MARKS
+        if (rutMask > 0.0 && !marked(vGroundPos.xz, pixel)) rutMask = 0.0;
         if (rutMask > 0.0)
         #endif
           rut = rutAt(vGroundPos.xz) * rutMask;
@@ -451,7 +462,6 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         float bed = vGroundPos.y + (large - 0.5) * 2.2;
         float layer = 0.0, thin = fwidth(bed); // and how many layers in a pixel
         vec3 rockSlope = vec3(0.0);
-        float pixel = length(fwidth(vGroundPos)) * 0.7;
         #ifdef FLAT_GROUND
         float detail = 0.0;
         #elif defined(GROUND_LOD)

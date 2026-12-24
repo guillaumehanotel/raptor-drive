@@ -3,10 +3,17 @@ import * as THREE from 'three';
 
 /** Side of the square around the truck where ruts are kept, in meters. */
 export const TRACK_SIZE = 160;
-const RESOLUTION = 2048;
+/** Points along that side. */
+export const TRACK_TEXELS = 2048;
+/** Smaller and smaller copies of the texture kept up to date. In the last one, a point is 5 m wide. */
+export const TRACK_LEVELS = 6;
 const CLEAR_TILES = 16;
 const TIRE_WIDTH = 0.34;
 const MAX_QUADS = 512;
+const NEARBY = 64; // points between two marks drawn together
+
+/** A rectangle of the texture, in points. */
+interface Area { left: number; right: number; bottom: number; top: number }
 
 export interface TireMark {
   x: number;
@@ -19,7 +26,7 @@ export interface TireMark {
  * area left behind. Red = groove, green = sand pushed up on the sides.
  */
 export class Tracks {
-  readonly target = new THREE.WebGLRenderTarget(RESOLUTION, RESOLUTION, {
+  readonly target = new THREE.WebGLRenderTarget(TRACK_TEXELS, TRACK_TEXELS, {
     wrapS: THREE.RepeatWrapping,
     wrapT: THREE.RepeatWrapping,
     minFilter: THREE.LinearMipmapLinearFilter,
@@ -54,6 +61,7 @@ export class Tracks {
   }));
   private readonly last: ({ x: number; z: number; along: number } | null)[] = [null, null, null, null];
   private tile: { x: number; z: number } | null = null;
+  private levels?: WebGLFramebuffer[];
 
   /** Extend the rut of one wheel to its new contact point (null = wheel in the air). */
   mark(wheel: number, mark: TireMark | null): void {
@@ -99,12 +107,35 @@ export class Tracks {
     const { autoClear } = renderer;
     const previous = renderer.getRenderTarget();
     renderer.setRenderTarget(this.target);
-    renderer.autoClear = first;
-    this.clearing.draw(renderer, this.camera);
-    renderer.autoClear = false;
-    this.stamping.draw(renderer, this.camera);
+    renderer.autoClear = this.target.texture.generateMipmaps = first; // blank all the way down
+    const areas = first || !this.clearing.empty ? this.clearing.draw(renderer, this.camera) : [];
+    renderer.autoClear = this.target.texture.generateMipmaps = false;
+    if (!this.stamping.empty) areas.push(...this.stamping.draw(renderer, this.camera));
+    this.shrink(renderer, areas);
     renderer.setRenderTarget(previous);
     renderer.autoClear = autoClear;
+  }
+
+  /** Redraws the smaller copies where the texture has changed: a few points, against four million for all of it. */
+  private shrink(renderer: THREE.WebGLRenderer, areas: Area[]): void {
+    const gl = renderer.getContext() as WebGL2RenderingContext, { state } = renderer;
+    const { __webglTexture: texture } = renderer.properties.get(this.target.texture) as { __webglTexture: WebGLTexture };
+    const levels = this.levels ??= Array.from({ length: TRACK_LEVELS + 1 }, (_, level) => {
+      const buffer = gl.createFramebuffer()!;
+      state.bindFramebuffer(gl.FRAMEBUFFER, buffer);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, level);
+      return buffer;
+    });
+    for (let level = 0; level < TRACK_LEVELS; level++) {
+      state.bindFramebuffer(gl.READ_FRAMEBUFFER, levels[level]);
+      state.bindFramebuffer(gl.DRAW_FRAMEBUFFER, levels[level + 1]);
+      // Whole points of the smaller copy: each is the mean of four.
+      for (const a of areas) Object.assign(a, { left: a.left >> 1, right: (a.right + 1) >> 1, bottom: a.bottom >> 1, top: (a.top + 1) >> 1 });
+      for (const { left, right, bottom, top } of areas) {
+        gl.blitFramebuffer(left * 2, bottom * 2, right * 2, top * 2, left, bottom, right, top, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+      }
+    }
+    state.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
   /** Wipe the strips that just came into range: they still hold ruts from the other side. */
@@ -144,6 +175,7 @@ class QuadBatch {
   private readonly position = new THREE.BufferAttribute(new Float32Array(MAX_QUADS * 12), 3);
   private readonly uv = new THREE.BufferAttribute(new Float32Array(MAX_QUADS * 8), 2);
   private count = 0;
+  private areas: Area[] = [];
 
   constructor(material: THREE.Material) {
     const index: number[] = [];
@@ -167,12 +199,21 @@ class QuadBatch {
       this.uv.setXY(this.count * 4 + k, k % 2 === 0 ? -1 : 1, k < 2 ? v0 : v1);
     }
     this.count++;
+    const point = (share: number) => Math.min(Math.max(share, 0), 1) * TRACK_TEXELS;
+    const area = { left: Math.floor(point(Math.min(...u))), right: Math.ceil(point(Math.max(...u))), bottom: Math.floor(point(Math.min(...v))), top: Math.ceil(point(Math.max(...v))) };
+    const near = this.areas.find((a) => area.left < a.right + NEARBY && area.right > a.left - NEARBY && area.bottom < a.top + NEARBY && area.top > a.bottom - NEARBY);
+    if (!near) this.areas.push(area);
+    else Object.assign(near, { left: Math.min(near.left, area.left), right: Math.max(near.right, area.right), bottom: Math.min(near.bottom, area.bottom), top: Math.max(near.top, area.top) });
   }
 
-  draw(renderer: THREE.WebGLRenderer, camera: THREE.Camera): void {
+  /** Gives what it has painted. */
+  draw(renderer: THREE.WebGLRenderer, camera: THREE.Camera): Area[] {
+    const { areas } = this;
     this.geometry.setDrawRange(0, this.count * 6);
     this.position.needsUpdate = this.uv.needsUpdate = true;
     renderer.render(this.scene, camera);
     this.count = 0;
+    this.areas = [];
+    return areas;
   }
 }
