@@ -217,8 +217,8 @@ const EDGES = Array.from({ length: 12 }, (_, e) => {
 });
 
 /** Naive surface nets: one vertex per cell crossed by the surface, joined across each crossing edge. */
-export function meshLandmark(l: Landmark, volume = volumeOf(l)): LandmarkMesh {
-  const { field, exact, nx, ny, nz, half, low, step } = volume, distance = distanceTo(l), layer = nx * ny;
+export function meshLandmark(l: Landmark, { field, exact, nx, ny, nz, half, low, step }: Volume): LandmarkMesh {
+  const distance = distanceTo(l), layer = nx * ny;
   const place = (i: number, j: number, k: number) => [(i - half) * step, (j - low) * step, (k - half) * step];
   /** What the surface goes past must be known for good. */
   const read = (i: number, j: number, k: number): number => {

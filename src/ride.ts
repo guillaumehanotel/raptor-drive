@@ -163,9 +163,6 @@ export class Ride {
     if (this.leaving >= this.nextWitness) this.witness();
   }
 
-  /** The physics gives up on part of the time. */
-  drop(seconds: number): void { this.lost += seconds; }
-
   end(): void { this.main = performance.now() - this.entered; }
 
   /** Before each step of physics: the truck goes where it must be at that instant. */

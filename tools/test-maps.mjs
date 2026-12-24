@@ -7,7 +7,8 @@ globalThis.location = new URL('http://localhost/');
 const server = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
 
 try {
-  const { World, CHUNK, SIDE } = await server.ssrLoadModule('/src/worldgen.ts');
+  const { World, CHUNK, CELL, SIDE } = await server.ssrLoadModule('/src/worldgen.ts');
+  const { Survey } = await server.ssrLoadModule('/src/survey.ts');
   const { SITE_NAMES, CLIMATES, SPACING } = await server.ssrLoadModule('/src/atlas.ts');
   const { buildSite } = await server.ssrLoadModule('/src/sites.ts');
   const { random } = await server.ssrLoadModule('/src/noise.ts');
@@ -25,18 +26,16 @@ try {
 
   for (let seed = 0; seed < CLIMATES.length; seed++) {
     assert.equal(new World(seed, 1).climateAt(12345, -6789), seed);
-    const a = new World(seed), b = new World(seed);
+    const a = new World(seed), ground = new Survey(a);
     assert.equal(a.place(0, 0).road, 1);
     const level = a.place(0, 0).height, { mesh } = a.network, start = mesh.link(mesh.node(0, 0), mesh.node(0, 1));
-    // The full-resolution mesh is shared by the renderer and Rapier. Check both sides
-    // of a chunk boundary after erosion, including places where sand hides the pavement.
+    // The finest ground is shared by the renderer and Rapier. Check both sides of the boundary
+    // between two squares after erosion, including places where sand hides the pavement.
     for (const cx of [-1, 0]) for (const cz of [-1, 0]) {
-      const tile = a.generate(cx, cz);
+      const sheet = ground.sheet(0, cx, cz), col = cx === -1 ? SIDE - 2 : 1;
       for (let row = 0; row < SIDE; row++) {
-        const col = cx === -1 ? SIDE - 2 : 1;
-        const k = row * SIDE + col;
-        assert.ok(Math.abs(tile.heights[k] - level) < 0.06, 'uneven straight road');
-        assert.equal(tile.reserved[k], 1);
+        assert.ok(Math.abs(sheet.heights[(row * SIDE + col) * 2] - level) < 0.06, 'uneven straight road');
+        assert.ok(a.place((cx * (SIDE - 1) + col) * CELL, (cz * (SIDE - 1) + row) * CELL).reserve > 0.01, 'something may stand on the road');
       }
     }
     const district = a.atlas.district(0, 0);
@@ -53,12 +52,11 @@ try {
       }
     }
     const site = [-1, 0].flatMap(i => a.atlas.district(i, 0).sites).find(s => s.radius > 20); // the first stop: its tile has a road and a flat ground
-    const x = Math.floor(site.x / CHUNK), z = Math.floor(site.z / CHUNK);
-    const centre = a.generate(x, z);
-    const west = b.generate(x - 1, z), north = b.generate(x, z - 1);
-    assert.deepEqual(centre, b.generate(x, z));
-    for (const [field, components] of [['heights', 1], ['normals', 3], ['surface', 4], ['routes', 4], ['reserved', 1]]) {
-      const read = (chunk, k, c) => chunk[field][k * components + c] ?? 0;
+    const x = Math.floor(site.x / CHUNK), z = Math.floor(site.z / CHUNK), other = new Survey(new World(seed));
+    const west = other.sheet(0, x - 1, z), north = other.sheet(0, x, z - 1), centre = ground.sheet(0, x, z);
+    assert.deepEqual(centre, other.sheet(0, x, z));
+    for (const [field, components] of [['heights', 2], ['slopes', 4], ['surface', 4], ['routes', 4], ['trail', 1]]) {
+      const read = (sheet, k, c) => sheet[field][k * components + c] ?? 0;
       for (let i = 0; i < SIDE; i++) for (let c = 0; c < components; c++) {
         assert.equal(read(centre, i * SIDE, c), read(west, (i + 1) * SIDE - 1, c), field);
         assert.equal(read(centre, i, c), read(north, (SIDE - 1) * SIDE + i, c), field);

@@ -67,7 +67,7 @@ if (flag('desert')) await load(async (module) => {
 
   let pixels;
   if (!args.includes('--no-map')) {
-    const ground = await module('/src/ground.ts'), only = Array.from({ length: DESERTS }, (_, n) => +(n === climate));
+    const { groundColor } = await module('/src/tones.ts'), only = Array.from({ length: DESERTS }, (_, n) => +(n === climate));
     const world = new World(first - (first % 6) + climate, 1), step = span / PIXELS, places = [];
     pixels = Buffer.alloc(PIXELS * PIXELS * 3);
     for (let j = 0; j <= PIXELS; j++) for (let i = 0; i <= PIXELS; i++) places.push(world.place((i - PIXELS / 2) * step, (j - PIXELS / 2) * step));
@@ -76,7 +76,7 @@ if (flag('desert')) await load(async (module) => {
       const [dx, dz] = [(places[k + 1].height - p.height) / step, (places[k + PIXELS + 1].height - p.height) / step];
       const light = Math.max(0.25, (1 + 1.5 * dx + 1.5 * dz) / Math.hypot(1, dx, dz));
       const steep = Math.hypot(dx, dz) > 0.9 ? 1 : 0;
-      let color = ground.groundColor(Math.max(p.rock, steep), p.salt, p.gravel, p.heat, only);
+      let color = groundColor(Math.max(p.rock, steep), p.salt, p.gravel, p.heat, only);
       if (p.mud < 0) color = color.map((c, n) => c + ([0.074, 0.065, 0.062][n] - c) * -p.mud);
       if (p.road > 0.2) color = p.width > 0 ? [0.03, 0.03, 0.035] : [0.2, 0.1, 0.05];
       for (let n = 0; n < 3; n++) pixels[(j * PIXELS + i) * 3 + n] = Math.round(255 * Math.min(1, color[n] * light) ** (1 / 2.2));
@@ -93,15 +93,20 @@ else {
   })));
 
   if (!args.includes('--no-times')) await load(async (module) => {
-    const { World } = await module('/src/worldgen.ts');
-    const warm = new World(100, 1);
-    for (let n = 0; n < 6; n++) warm.generate(n, 40);
+    const { World } = await module('/src/worldgen.ts'), { COARSE, Survey } = await module('/src/survey.ts');
+    /** The ground of 128 m as it is under the truck, with the coarser ones it comes from and what stands on it. */
+    const settle = (survey, cx, cz) => {
+      for (let level = COARSE; level >= 0; level--) survey.sheet(level, cx >> level, cz >> level);
+      survey.tile(cx, cz);
+    };
+    const warm = new Survey(new World(100, 1));
+    for (let n = 0; n < 6; n++) settle(warm, n * 4, 40);
     for (const [n, climate] of wanted.entries()) {
       const times = [];
-      const world = new World(climate, 1);
+      const survey = new Survey(new World(climate, 1));
       for (let n = 0; n < 16; n++) {
         const start = performance.now();
-        world.generate(...tileAt(n));
+        settle(survey, ...tileAt(n));
         times.push(performance.now() - start);
       }
       const t = sorted(times);

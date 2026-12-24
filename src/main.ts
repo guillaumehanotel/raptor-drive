@@ -41,7 +41,7 @@ import { hide, Terrain } from './terrain';
 import { loadSiteModels, SITE_FILES } from './site-models';
 import { KIT_FILES, kitSamples, loadKit } from './kit';
 import { KitDebris } from './kit-debris';
-import { bench, render, ride as rules, trial } from './benchmark';
+import { bench, render, ride as rules } from './benchmark';
 import { random } from './noise';
 import { Perf } from './perf';
 import { Reconstruction } from './reconstruction';
@@ -597,17 +597,13 @@ async function main(): Promise<void> {
     if (controls.pad.active) audio.wake();
     if (storm.blind) acc = 0;
     perf.begin('physics');
-    for (let steps = 0; acc >= FIXED_DT && (!trial.steps || steps < trial.steps); steps++) {
+    while (acc >= FIXED_DT) {
       step();
       acc -= FIXED_DT;
     }
     perf.end('physics');
-    if (acc > MAX_LATE) { // the next images catch up with the rest, but not with this much
-      ride?.drop(acc - MAX_LATE);
-      acc = MAX_LATE;
-    }
     // Physics runs at 60 Hz whatever the screen does: draw in between the last two steps.
-    const alpha = Math.min(1, acc / FIXED_DT);
+    const alpha = acc / FIXED_DT;
     vehicle.sync(alpha);
     entrance.update(vehicle, elapsed);
     debris.sync(alpha);

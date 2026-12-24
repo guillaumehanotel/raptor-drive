@@ -129,7 +129,7 @@ craqueler le sel, érosion thermique (le sable trop raide glisse jusqu'à enviro
 rochers-champignons (`src/landmarks.ts`), impossibles avec une simple carte de hauteurs. Pas d'érosion hydraulique : elle
 demande de simuler l'eau sur toute une région, ce qui ne se découpe pas en morceaux indépendants.
 
-- `src/worldgen.worker.ts`, `src/terrain.ts` : calcul en arrière-plan jusqu'à la distance de vue (`VIEW_DISTANCES` : 1 200 m par défaut, de 600 à 2 000 m dans « Paramètres »), sol simplifié au loin (`DETAIL`), brume qui cache ce qui charge encore, recyclage derrière le camion,
+- `src/survey.ts`, `src/survey.worker.ts`, `src/terrain.ts` : calcul en arrière-plan jusqu'à la distance de vue (`VIEW_DISTANCES` : 1 200 m par défaut, de 600 à 2 000 m dans « Paramètres »), sol simplifié au loin (`DETAIL`), brume qui cache ce qui charge encore, recyclage derrière le camion,
   collisions activées à 100 m avec une marge adaptée à la taille des ouvrages.
 - `src/ground.ts` : aspect des sols, ombres précalculées, relief des ornières. Les couleurs des six déserts
   sont chargées ensemble, et chaque point du sol porte la part de chacun : plusieurs déserts tiennent dans la même image.
@@ -137,8 +137,8 @@ demande de simuler l'eau sur toute une région, ce qui ne se découpe pas en mor
 - `src/sun.ts` : place du soleil par calcul astronomique (latitude, jour, heure ; nord = -Z).
 - `src/daylight.ts` : l'heure avance (`PACE` : environ 29 min pour un jour complet, ralenti autour du lever et du coucher : `GOLDEN`) et entraîne le ciel, la
   lumière, la brume, les reflets, la lune et les phares. Départ à une heure au hasard, ou `?hour=19` dans l'adresse.
-- Ombres du relief : chaque point du sol garde l'heure où le soleil l'atteint et celle où il le quitte (`bakeLight` dans
-  `src/worldgen.ts`). Les ombres tournent ainsi toute la journée sans rien recalculer.
+- Ombres du relief : chaque point du sol garde l'heure où le soleil l'atteint et celle où il le quitte (`light` dans
+  `src/survey.ts`). Les ombres tournent ainsi toute la journée sans rien recalculer.
 - `src/tracks.ts` : traces de pneus sur 160 m, visuelles seulement. `src/spray.ts` : projections. `src/sky.ts` : ciel
   dont les couleurs dépendent du côté du soleil (palettes par hauteur du soleil : `MOODS` dans `daylight.ts`), nuages
   d'altitude, et brume de la même couleur que le ciel derrière elle (`linkSky` sur chaque matière du décor).
@@ -506,7 +506,7 @@ et reste dans `window.__ride`.
 |---|---|
 | `length`, `speed`, `still` | Mètres à parcourir, km/h, secondes à l’arrêt avant le départ (10 000, 300 et 5) |
 | `view`, `scale`, `hour`, `seed` | Distance de vue, résolution interne fixe, heure et désert (1 200, 0.5, 16 et 177) |
-| `workers`, `steps` | Nombre de workers du terrain, pas de physique au plus dans une image |
+| `workers` | Nombre de workers du terrain |
 | `slow=4` | Chaque morceau de terrain prend quatre fois plus de temps |
 | `terrain=ready` | Tout le terrain est calculé avant le départ : ce qui reste quand il ne coûte plus rien |
 | `render=no-ground` | Retire une famille : `no-ground`, `no-props`, `no-sites`, `no-vehicle`, `no-sky`, `no-spray`, `no-zombies`, `no-events` |

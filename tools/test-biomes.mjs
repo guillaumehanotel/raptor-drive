@@ -51,22 +51,22 @@ const PARTS = {
     }
   },
 
-  /** Neighbouring tiles agree on their common side, where deserts meet. */
-  seams({ World }) {
+  /** Neighbouring squares of ground agree on their common side, where deserts meet. */
+  seams({ Survey, World }) {
     let mixed = 0;
     for (const seed of [1, 42]) {
-      const a = new World(seed), b = new World(seed);
-      for (const [x, z] of [...borders(a, 2, 4), ...borders(a, 3, 2)]) {
-        const cx = Math.floor(x / 128), cz = Math.floor(z / 128), centre = a.generate(cx, cz), north = b.generate(cx, cz - 1), west = b.generate(cx - 1, cz);
+      const world = new World(seed), a = new Survey(world), b = new Survey(new World(seed));
+      for (const [x, z] of [...borders(world, 2, 4), ...borders(world, 3, 2)]) {
+        const cx = Math.floor(x / 128), cz = Math.floor(z / 128), centre = a.sheet(0, cx, cz), north = b.sheet(0, cx, cz - 1), west = b.sheet(0, cx - 1, cz);
         if (centre.biomes.length) mixed++;
-        for (const [field, size] of [['heights', 1], ['normals', 3], ['surface', 4], ['routes', 4], ['biomes', 8]]) {
-          const read = (chunk, k, c) => (field === 'biomes' && !chunk.biomes.length ? (c === chunk.climate ? 255 : 0) : chunk[field][k * size + c] ?? 0);
+        for (const [field, size] of [['heights', 2], ['slopes', 4], ['surface', 4], ['routes', 4], ['biomes', 8]]) {
+          const read = (sheet, k, c) => (field === 'biomes' && !sheet.biomes.length ? (c === sheet.climate ? 255 : 0) : sheet[field][k * size + c] ?? 0);
           for (let i = 0; i < 65; i++) for (let c = 0; c < size; c++) {
             assert.equal(read(centre, i * 65, c), read(west, i * 65 + 64, c), field);
             assert.equal(read(centre, i, c), read(north, 64 * 65 + i, c), field);
           }
         }
-        assert.deepEqual(centre, b.generate(cx, cz));
+        assert.deepEqual(centre, b.sheet(0, cx, cz));
       }
     }
     assert.ok(mixed >= 8, 'no border was looked at');
@@ -209,7 +209,7 @@ if (process.argv[2]) {
   globalThis.location = new URL('http://localhost/');
   const server = await createServer({ configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
   try {
-    const modules = await Promise.all(['biome-map', 'worldgen', 'mission', 'regions'].map((name) => server.ssrLoadModule(`/src/${name}.ts`)));
+    const modules = await Promise.all(['biome-map', 'worldgen', 'survey', 'mission', 'regions'].map((name) => server.ssrLoadModule(`/src/${name}.ts`)));
     PARTS[part](Object.assign({}, ...modules), Number(seed ?? 1));
   } finally {
     await server.close();

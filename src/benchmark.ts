@@ -37,8 +37,6 @@ export const trial = {
   workers: amount('workers', 0, 1, 16),
   /** How many times longer a square of ground takes, as on a slower machine. */
   slow: amount('slow', 0, 1, 20),
-  /** Steps of physics in one image, at most. */
-  steps: amount('steps', 0, 1, 60),
   /** Every square of the ride computed beforehand: what is left once the ground costs nothing. */
   ready: params.get('terrain') === 'ready',
 };

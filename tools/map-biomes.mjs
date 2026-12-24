@@ -48,7 +48,7 @@ async function drawGround({ seed, span, pixels }, { World }, { groundColor }) {
 globalThis.location = new URL('http://localhost/');
 const server = await createServer({ configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
 if (process.env.BIOMES_GROUND) try {
-  await drawGround(JSON.parse(process.env.BIOMES_GROUND), await server.ssrLoadModule('/src/worldgen.ts'), await server.ssrLoadModule('/src/ground.ts'));
+  await drawGround(JSON.parse(process.env.BIOMES_GROUND), await server.ssrLoadModule('/src/worldgen.ts'), await server.ssrLoadModule('/src/tones.ts'));
 } finally {
   await server.close();
 }

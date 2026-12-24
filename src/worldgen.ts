@@ -1,13 +1,12 @@
-import { type Atlas, type Site, SPACING } from './atlas';
-import { type BiomeMap, biomeMapOf, COUNT, type Generation, LATEST, strongest, type Weights } from './biome-map';
+import { type Atlas, SPACING } from './atlas';
+import { type BiomeMap, biomeMapOf, type Generation, LATEST, strongest, type Weights } from './biome-map';
 import { type Biome, BIOMES } from './biomes';
 import { CLIFF, type Feature, featureIn, featureOf, shapeOf } from './features';
 import { Geography, type Region } from './geography';
 import { GridAtlas } from './grid-atlas';
 import { Network, type Triangle, triangleOf } from './network';
 import { NetworkAtlas } from './network-atlas';
-import { distanceTo, type Landmark, landmarkInCell, type LandmarkMesh, LANDMARK_RADIUS, LANDMARK_SHADOW, landmarkSand, meshLandmark } from './landmarks';
-import { hoursFromNoon, sunDirection } from './sun';
+import { type Landmark, landmarkInCell, LANDMARK_SHADOW } from './landmarks';
 import { fbm, lerp, perlin, random, smoothstep, spline, worleyBorder } from './noise';
 
 /**
@@ -22,7 +21,6 @@ import { fbm, lerp, perlin, random, smoothstep, spline, worleyBorder } from './n
  *   - weirdness: folded around 0 into dry river beds, which cut canyons through the rock
  *   - heat: pale or red sand
  */
-const DEG = Math.PI / 180;
 export const CHUNK = 128; // m
 export const CELLS = 64; // per chunk side
 export const CELL = CHUNK / CELLS;
@@ -31,16 +29,7 @@ export const SIDE = CELLS + 1;
 /** Horizontal wind (x, z): gentle dune slopes face it, steep ones look away. */
 export const WIND = { x: 0.414, z: 0.91 };
 
-const EROSION_STEPS = 12;
-const PAD = EROSION_STEPS * 2; // what happens further away cannot reach the chunk: borders match exactly
-const REPOSE = 0.64 * CELL; // sand slides above about 33°
 const LANDMARK_CELL = 520; // m
-/** Elevations (degrees) where the shadow of a landmark is looked for, the last one is the horizon. */
-const SUN_STOPS = [80, 64, 50, 38, 28, 20, 13, 7, 2];
-/** The deserts blend over more than a kilometre: a few points per tile are enough, straight lines in between. */
-const KNOT = 16; // cells
-const KNOTS = CELLS / KNOT + 1;
-const NO_BIOMES = new Uint8Array(0);
 const START = { flat: 16, blend: 60 }; // m, level ground at the start
 
 const ALTITUDE = spline([[-0.8, -20], [-0.4, -9], [-0.12, -1], [0.12, 2], [0.28, 15], [0.6, 22], [0.9, 34]]);
@@ -71,24 +60,6 @@ export interface Place {
   mud: number;
   reserve: number;
   trail: number; // dry river bed: the natural way through
-}
-
-export interface ChunkData {
-  cx: number;
-  cz: number;
-  // Empty outside the network and special soils. Otherwise coverage, lateral offset, signed half-width and mud or negative basalt.
-  routes: Float32Array;
-  reserved: Uint8Array;
-  sites: Site[];
-  heights: Float32Array; // SIDE × SIDE, rows along z
-  normals: Float32Array;
-  trail: Float32Array;
-  light: Float32Array; // hours when the sun comes over the relief, then goes behind it
-  surface: Float32Array; // rock, salt, gravel, heat
-  /** Shares of the deserts at each vertex, 0..255, 8 numbers of which the first ones serve. Empty: all of it is in `climate`. */
-  biomes: Uint8Array;
-  climate: number;
-  landmark: (LandmarkMesh & Landmark) | null;
 }
 
 export class World {
@@ -359,80 +330,6 @@ export class World {
     return big * giants * (7 + 14 * crest) + medium * (1 - 0.65 * giants) * (2 + 6.5 * crest) + small * 1.3 * (1 - 0.5 * big);
   }
 
-  generate(cx: number, cz: number, pad = PAD): ChunkData {
-    const grid = SIDE + pad * 2;
-    const heights = new Float32Array(grid * grid);
-    const hard = new Float32Array(grid * grid);
-    const surface = new Float32Array(SIDE * SIDE * 4);
-    const trail = new Float32Array(SIDE * SIDE);
-    let routes: Float32Array | undefined;
-    const reserved = new Uint8Array(SIDE * SIDE);
-    const landmarks = this.landmarksNear(cx, cz);
-    for (let j = 0; j < grid; j++) {
-      for (let i = 0; i < grid; i++) {
-        const [wx, wz] = [cx * CHUNK + (i - pad) * CELL, cz * CHUNK + (j - pad) * CELL];
-        const p = this.place(wx, wz);
-        // Sand banked against the rocks: their feet disappear into the desert instead of standing on it.
-        for (const l of landmarks) {
-          const sand = landmarkSand(l, wx, wz, WIND.x, WIND.z);
-          if (sand > 0) p.height = lerp(p.height, Math.max(p.height, l.y - 0.4 * l.size + sand), smoothstep(0, 0.6 * l.size, sand));
-        }
-        heights[j * grid + i] = p.height;
-        hard[j * grid + i] = p.reserve === 1 ? 2 : Math.max(p.rock, p.reserve);
-        const [u, v] = [i - pad, j - pad];
-        if (u < 0 || v < 0 || u >= SIDE || v >= SIDE) continue;
-        surface.set([p.rock, p.salt, p.gravel, p.heat], (v * SIDE + u) * 4);
-        const k = v * SIDE + u;
-        trail[k] = p.trail;
-        if (p.width || p.mud) {
-          routes ??= new Float32Array(SIDE * SIDE * 4);
-          routes[k * 4] = p.road;
-          routes[k * 4 + 1] = p.axis;
-          routes[k * 4 + 2] = p.width;
-          routes[k * 4 + 3] = p.mud;
-        }
-        reserved[k] = p.reserve > 0.01 ? 1 : 0;
-      }
-    }
-    slideSand(heights, hard, grid);
-
-    const out = new Float32Array(SIDE * SIDE);
-    const normals = new Float32Array(SIDE * SIDE * 3);
-    for (let v = 0; v < SIDE; v++) {
-      for (let u = 0; u < SIDE; u++) {
-        const g = (v + pad) * grid + u + pad;
-        const k = v * SIDE + u;
-        out[k] = heights[g];
-        const nx = heights[g - 1] - heights[g + 1];
-        const nz = heights[g - grid] - heights[g + grid];
-        const len = Math.hypot(nx, 2 * CELL, nz);
-        normals.set([nx / len, (2 * CELL) / len, nz / len], k * 3);
-      }
-    }
-    const { biomes, climate } = this.bakeBiomes(cx, cz);
-    const own = landmarks.find((l) => Math.floor(l.x / CHUNK) === cx && Math.floor(l.z / CHUNK) === cz);
-    return {
-      cx, cz, heights: out, normals, surface, biomes, climate, trail, routes: routes ?? new Float32Array(0), reserved, sites: this.atlas.sites(cx, cz),
-      light: this.bakeLight(cx, cz, heights, grid, landmarks, pad),
-      landmark: own ? { ...own, ...meshLandmark(own) } : null,
-    };
-  }
-
-  private bakeBiomes(cx: number, cz: number): { biomes: Uint8Array; climate: number } {
-    const knots: number[][] = [];
-    for (let j = 0; j < KNOTS; j++) for (let i = 0; i < KNOTS; i++) knots.push(Array.from(this.biomesAt(cx * CHUNK + i * KNOT * CELL, cz * CHUNK + j * KNOT * CELL)));
-    const climate = strongest(knots[(knots.length - 1) / 2]);
-    if (knots.every((w) => w[climate] === 1)) return { biomes: NO_BIOMES, climate };
-    const biomes = new Uint8Array(SIDE * SIDE * 8);
-    for (let v = 0; v < SIDE; v++) for (let u = 0; u < SIDE; u++) {
-      const i = Math.min(KNOTS - 2, Math.floor(u / KNOT)), j = Math.min(KNOTS - 2, Math.floor(v / KNOT)), k = j * KNOTS + i, s = u / KNOT - i, t = v / KNOT - j;
-      for (let n = 0; n < COUNT; n++) {
-        biomes[(v * SIDE + u) * 8 + n] = Math.round(255 * lerp(lerp(knots[k][n], knots[k + 1][n], s), lerp(knots[k + KNOTS][n], knots[k + KNOTS + 1][n], s), t));
-      }
-    }
-    return { biomes, climate };
-  }
-
   /** Those whose sand or shadow may reach a tile. */
   landmarksNear(cx: number, cz: number): Landmark[] {
     const found: Landmark[] = [];
@@ -466,92 +363,6 @@ export class World {
     }
     if (high - low > 4.5) return null;
     return { y: (low + p.height) / 2, kind: roll < 0.6 ? 'arch' : 'mushroom' };
-  }
-
-  /**
-   * When the sun reaches each vertex, morning and evening: the realtime shadow map only covers the
-   * surroundings of the truck. The horizon is measured where the sun rises and where it sets.
-   */
-  private bakeLight(cx: number, cz: number, fine: Float32Array, grid: number, landmarks: Landmark[], pad: number): Float32Array {
-    const reach = 260; // m
-    const coarse = 8;
-    const [x0, z0] = [cx * CHUNK - reach - coarse, cz * CHUNK - reach - coarse];
-    const n = Math.ceil((CHUNK + 2 * (reach + coarse)) / coarse) + 2;
-    const far = new Float32Array(n * n).fill(NaN); // only filled where a ray passes
-    const farAt = (i: number, j: number) => {
-      const k = j * n + i;
-      if (Number.isNaN(far[k])) far[k] = this.place(x0 + i * coarse, z0 + j * coarse).height;
-      return far[k];
-    };
-    const farHeight = (x: number, z: number) => {
-      const [gx, gz] = [(x - x0) / coarse, (z - z0) / coarse];
-      const [i, j] = [Math.floor(gx), Math.floor(gz)];
-      return lerp(lerp(farAt(i, j), farAt(i + 1, j), gx - i), lerp(farAt(i, j + 1), farAt(i + 1, j + 1), gx - i), gz - j);
-    };
-    const casters = landmarks.filter((l) => Math.hypot(l.x - (cx + 0.5) * CHUNK, l.z - (cz + 0.5) * CHUNK) < LANDMARK_SHADOW + 100);
-
-    /** Elevation of the relief (rad) toward the sun as it stands at `hour`. */
-    const horizon = (u: number, v: number, hour: number): number => {
-      const sun = sunDirection(hour);
-      const flat = Math.hypot(sun.x, sun.z);
-      const [dx, dz] = [sun.x / flat, sun.z / flat];
-      const h = fine[(v + pad) * grid + u + pad];
-      const [x, z] = [cx * CHUNK + u * CELL, cz * CHUNK + v * CELL];
-      let slope = 0;
-      for (let d = 3; d < reach; d *= 1.16) {
-        let ground: number;
-        if (d < pad * CELL * 0.95) {
-          const [gx, gz] = [u + pad + (dx * d) / CELL, v + pad + (dz * d) / CELL];
-          const [i, j] = [Math.floor(gx), Math.floor(gz)];
-          const k = j * grid + i;
-          ground = lerp(lerp(fine[k], fine[k + 1], gx - i), lerp(fine[k + grid], fine[k + grid + 1], gx - i), gz - j);
-        } else {
-          ground = farHeight(x + dx * d, z + dz * d);
-        }
-        slope = Math.max(slope, (ground - h) / d);
-      }
-      return Math.atan(slope);
-    };
-    const hidden = (x: number, y: number, z: number, hour: number): boolean => {
-      const sun = sunDirection(hour);
-      const flat = Math.hypot(sun.x, sun.z);
-      return casters.some((l) => landmarkShade(l, x, y, z, sun.x / flat, sun.y / flat, sun.z / flat) < 0.5);
-    };
-
-    const light = new Float32Array(SIDE * SIDE * 2);
-    for (let v = 0; v < SIDE; v++) {
-      for (let u = 0; u < SIDE; u++) {
-        const [x, z] = [cx * CHUNK + u * CELL, cz * CHUNK + v * CELL];
-        const y = fine[(v + pad) * grid + u + pad] + 0.2;
-        for (const side of [-1, 1]) {
-          // The sun climbs almost straight up: one look around 12° is enough, a second one corrects high horizons.
-          let edge = horizon(u, v, 12 + side * hoursFromNoon(12 * DEG));
-          if (edge > 22 * DEG) edge = horizon(u, v, 12 + side * hoursFromNoon(edge));
-          let away = hoursFromNoon(edge);
-          if (casters.length) {
-            let seen = 0;
-            for (const stop of SUN_STOPS) {
-              const hours = hoursFromNoon(stop * DEG);
-              if (hours > away) break;
-              if (!hidden(x, y, z, 12 + side * hours)) {
-                seen = hours;
-                continue;
-              }
-              let blocked = hours;
-              for (let n = 0; n < 4; n++) {
-                const middle = (seen + blocked) / 2;
-                if (hidden(x, y, z, 12 + side * middle)) blocked = middle;
-                else seen = middle;
-              }
-              away = seen;
-              break;
-            }
-          }
-          light[(v * SIDE + u) * 2 + (side + 1) / 2] = 12 + side * away;
-        }
-      }
-    }
-    return light;
   }
 
   /**
@@ -597,31 +408,6 @@ export class World {
   }
 }
 
-/** Thermal erosion: wherever sand is steeper than its angle of repose, it slides down. Rock holds. */
-function slideSand(heights: Float32Array, hard: Float32Array, grid: number): void {
-  const delta = new Float32Array(heights.length);
-  const around = [1, -1, grid, -grid];
-  for (let step = 0; step < EROSION_STEPS; step++) {
-    delta.fill(0);
-    for (let j = 1; j < grid - 1; j++) {
-      for (let i = 1; i < grid - 1; i++) {
-        const k = j * grid + i;
-        if (hard[k] > 0.98) continue;
-        for (const o of around) {
-          // Graded surfaces cannot receive material from an adjacent dune.
-          if (hard[k + o] > 1) continue;
-          const excess = heights[k] - heights[k + o] - REPOSE;
-          if (excess <= 0) continue;
-          const moved = excess * 0.22 * (1 - hard[k]);
-          delta[k] -= moved;
-          delta[k + o] += moved;
-        }
-      }
-    }
-    for (let k = 0; k < heights.length; k++) heights[k] += delta[k];
-  }
-}
-
 /** One dune across the wind, 0 to 1: long gentle climb, sharp crest, short steep slip face. */
 function duneProfile(phase: number, lee: number): number {
   const f = phase - Math.floor(phase);
@@ -632,20 +418,4 @@ function duneProfile(phase: number, lee: number): number {
   }
   const t = (f - up) / lee;
   return 1 - t * (1.28 - 0.28 * t * t * t); // straight slope, eased at the foot
-}
-
-function landmarkShade(l: Landmark, x: number, y: number, z: number, dx: number, rise: number, dz: number): number {
-  const along = (l.x - x) * dx + (l.z - z) * dz;
-  const radius = LANDMARK_RADIUS * l.size;
-  if (along < -radius || along > LANDMARK_SHADOW) return 1;
-  if (Math.abs((l.x - x) * dz - (l.z - z) * dx) > radius) return 1;
-  const len = Math.hypot(1, rise), distance = distanceTo(l);
-  let lit = 1;
-  for (let t = Math.max(0.5, (along - radius) * len), n = 0; n < 40 && t < (along + radius) * len; n++) {
-    const d = distance(x + (dx * t) / len, y + (rise * t) / len, z + (dz * t) / len);
-    lit = Math.min(lit, d / (0.05 * t + 0.1));
-    if (lit <= 0) return 0;
-    t += Math.max(d * 0.7, 0.5);
-  }
-  return lit;
 }
