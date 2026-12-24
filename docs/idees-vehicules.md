@@ -1,6 +1,7 @@
 # Idée : 18 véhicules, 18 façons de conduire
 
-État : analyse du code notée le 24/12/2026, rien n'est commencé. Les numéros de ligne cités valent pour le commit `5a78a34`.
+État : analyse du code notée le 24/12/2026, rien n'est commencé. **À suivre pour le développement :
+[plan-vehicules.md](plan-vehicules.md)**, qui corrige l'idée sur quelques points après mesures. Les numéros de ligne cités valent pour le commit `5a78a34`.
 
 En une phrase : les véhicules se distinguent à l'œil mais presque pas au volant ; chacun devrait se reconnaître en dix secondes
 de conduite, les yeux fermés sur son modèle.
@@ -14,7 +15,8 @@ le chariot élévateur ne tourne des roues arrière qu'à l'image.
 À garder en tête avant de commencer :
 
 - **Le Ranger Raptor sert de référence** : son comportement ne doit pas bouger pendant l'extraction des profils.
-  `tools/test-physics.mjs` rejoue déjà des sauts et des parcours : le comparer avant et après. Il peut servir de base au banc
+  `tools/test-physics.mjs` rejoue déjà des sauts et des parcours : le comparer avant et après. Attention, il conduit le Land Cruiser
+  tant qu'on ne lui impose pas un autre véhicule. Il peut servir de base au banc
   d'essai proposé.
 - **Fiche du véhicule dans le garage** : garder les notes et la spécialité, pas les phrases d'accroche (« Le couteau suisse du
   désert »). Règle du projet : jamais de sous-titre décoratif dans l'interface.
