@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { COUNT, type Generation, LATEST, pure, sharesOf, type Weights } from './biome-map';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { CELLS, CHUNK, SIDE, World } from './worldgen';
+import { facets, ROOM } from './facets';
 import { type BiomeAttributes, FADE, FADING, type GroundMaterials, GroundMesh, MIXED, SUN_HOUR } from './ground';
 import { SETTLED } from './settled-sand';
 import { sunlit } from './sun';
@@ -23,12 +24,17 @@ const LEAD = 1.2; // s, and as much around the place where the truck will be by 
 const KEPT = 64; // m further, before a square is thrown away
 const SOLID_DISTANCE = 100; // m, ground with collisions around the truck
 const URGENT_DISTANCE = 24; // m, never wait for a worker this close
-const SURE_DISTANCE = 60; // m, where the ground drawn is the one driven on, whatever is late beyond
+const SURE_DISTANCE = 60; // m, where the finest ground is drawn, whatever is late beyond
+const EXACT_DISTANCE = 32; // m, where every triangle driven on is drawn; farther, those that show
 const THREADS = 1;
 const ORDERS = 2; // given in advance to a thread, so that it never waits
 const INSTALLING = 0.08; // share of the time, to put in place what has been computed
 const SHARPENING = 90; // m/s, how fast a level takes back the ground it had left to the next one
 const HANG = 2; // m, plus half a cell: how far the ground hangs behind the joints
+/** How much closer to a sheet the eye comes before its triangles are chosen again: m, and share of the distance to it. */
+const CLOSER = { least: 12, share: 0.2 };
+const CHOICES = 6; // sheets per image, at most: a late one hardly shows
+const USUAL_LINES = 1080; // of the picture for which `sight` is computed
 
 /** Buffers that every sheet shares, on the graphics card too. */
 const SHARED = new Set<THREE.BufferAttribute | THREE.InterleavedBufferAttribute>();
@@ -48,8 +54,6 @@ const GRIDS = LEVELS.map(({ cell }, level) => {
 });
 /** Never read: but without normals of their own, sheets would need other shaders than rocks. */
 const NORMALS = share(new THREE.BufferAttribute(new Float32Array(POINTS * 3), 3));
-/** Triangles of a sheet when only some of its quarters are drawn, one bit each. */
-const QUARTERS = Array.from({ length: 16 }, (_, mask) => share(quartersOf(mask)));
 const NO_ROUTE = share(new THREE.BufferAttribute(new Float32Array(POINTS * 4), 4));
 /** Sheets inside a single desert, nearly all of them, share the same two buffers. */
 const WHOLE = Array.from({ length: COUNT }, (_, n) => {
@@ -65,9 +69,9 @@ function setBiomes(geometry: THREE.BufferGeometry, [a, b]: BiomeAttributes): voi
   geometry.setAttribute('biomeA', a).setAttribute('biomeB', b);
 }
 /** What the graphics card gets of a sheet. */
-function dress({ level, heights, slopes, light, surface, routes, biomes, climate }: Omit<Sheet, 'i' | 'j' | 'least' | 'most' | 'trail'>): THREE.BufferGeometry {
+function dress({ level, heights, slopes, light, surface, routes, biomes, climate }: Omit<Sheet, 'i' | 'j' | 'least' | 'most' | 'trail' | 'sight'>): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
-  geometry.setIndex(QUARTERS[15]);
+  geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(ROOM), 1));
   geometry.setAttribute('position', GRIDS[level].position).setAttribute('piece', GRIDS[level].piece).setAttribute('normal', NORMALS);
   geometry.setAttribute('heights', new THREE.BufferAttribute(heights, 2));
   geometry.setAttribute('slopes', new THREE.BufferAttribute(slopes, 4, true));
@@ -84,6 +88,8 @@ interface Ground {
   mesh: GroundMesh;
   /** Quarters it draws itself, the others being left to the level below. */
   mask: number;
+  /** Its triangles were chosen with the truck there, the eye that far from the truck, for a picture of so many lines, and hold until it comes closer by `spare`. */
+  chosen: { x: number; z: number; away: number; lines: number; spare: number };
   collider: RAPIER.Collider | null; // finest level only
   closest: number; // m, for the log
 }
@@ -263,8 +269,8 @@ export class Terrain {
     }
   }
 
-  /** Once per image. The velocity is in m/s. */
-  follow(x: number, z: number, velocity = { x: 0, z: 0 }): void {
+  /** Once per image. The velocity is in m/s. The eye: how far it is from the truck, in m, and how many lines its picture has. */
+  follow(x: number, z: number, velocity = { x: 0, z: 0 }, eye = { away: 0, lines: USUAL_LINES }): void {
     const now = performance.now(), elapsed = Math.min(100, now - this.before), { loading } = this;
     this.before = now;
     this.here.set(x, z);
@@ -280,6 +286,7 @@ export class Terrain {
     this.clear();
     this.request();
     this.arrange(loading ? Infinity : (elapsed / 1000) * SHARPENING);
+    this.choose(eye);
     this.touch(x, z);
   }
 
@@ -404,8 +411,28 @@ export class Terrain {
   private uncover(ground: Ground, mask: number): void {
     if (mask === ground.mask) return;
     ground.mask = mask;
-    ground.mesh.geometry.setIndex(QUARTERS[mask]);
+    ground.chosen.spare = -1;
     if (mask) ground.mesh.bounds.copy(boundsOf(ground.sheet, mask));
+  }
+
+  /** The triangles of what is drawn, chosen again as the truck comes closer. */
+  private choose({ away, lines }: { away: number; lines: number }): void {
+    const { x, y: z } = this.here;
+    let left = CHOICES;
+    for (const [level, grounds] of this.grounds.entries()) for (const { sheet: { i, j, sight }, mesh: { visible, geometry }, mask, chosen } of grounds.values()) {
+      if (!visible) continue;
+      const { cell } = LEVELS[level], size = sizeOf(level), index = geometry.index!, d = distanceTo(i, j, x, z, size);
+      // Seen from its closest point. Nothing to do for what is left behind.
+      const closer = Math.hypot(THREE.MathUtils.clamp(x, i * size, (i + 1) * size) - chosen.x, THREE.MathUtils.clamp(z, j * size, (j + 1) * size) - chosen.z) - chosen.away - (d - away);
+      if (chosen.spare >= 0 && ((closer < chosen.spare && chosen.lines === lines) || left-- <= 0)) continue;
+      const spare = Math.max(CLOSER.least, CLOSER.share * d);
+      const count = facets(sight, mask, { x: x / cell - i * CELLS, z: z / cell - j * CELLS, cell, slack: spare + away, near: EXACT_DISTANCE, blur: USUAL_LINES / lines }, index.array as Uint16Array);
+      Object.assign(chosen, { x, z, away, lines, spare });
+      geometry.setDrawRange(0, count);
+      index.clearUpdateRanges();
+      index.addUpdateRange(0, count);
+      index.needsUpdate = true;
+    }
   }
 
   /** What can be touched, and what moves. */
@@ -565,7 +592,7 @@ export class Terrain {
     this.log?.placed(nameOf(layer, i, j), urgent);
     this.revision++;
     this.installed.chunks++;
-    if (sheet) this.grounds[layer].set(id(i, j), { sheet, mesh: this.lay(sheet), mask: 15, collider: null, closest: Infinity });
+    if (sheet) this.grounds[layer].set(id(i, j), { sheet, mesh: this.lay(sheet), mask: 15, chosen: { x: 0, z: 0, away: 0, lines: 0, spare: -1 }, collider: null, closest: Infinity });
     if (tile) this.standing.set(id(i, j), this.build(tile));
   }
 
@@ -713,7 +740,6 @@ export const nameOf = (layer: number, i: number, j: number): string => `${layer 
 
 /** Frees the memory of a geometry, except what the others use too. */
 function release(geometry: THREE.BufferGeometry): void {
-  if (geometry.index && SHARED.has(geometry.index)) geometry.setIndex(null);
   for (const [name, attribute] of Object.entries(geometry.attributes)) if (SHARED.has(attribute as THREE.BufferAttribute)) geometry.deleteAttribute(name);
   geometry.dispose();
 }
@@ -728,28 +754,6 @@ export function distanceTo(i: number, j: number, x: number, z: number, size = CH
   const dx = Math.max(i * size - x, 0, x - (i + 1) * size);
   const dz = Math.max(j * size - z, 0, z - (j + 1) * size);
   return Math.hypot(dx, dz);
-}
-
-function quartersOf(mask: number): THREE.BufferAttribute {
-  const index: number[] = [], half = CELLS / 2, at = (i: number, j: number) => j * SIDE + i;
-  const drawn = (a: number, b: number) => a >= 0 && b >= 0 && a < 2 && b < 2 && (mask >> (b * 2 + a)) & 1;
-  /** Two triangles going down from an edge, seen from the left of it. */
-  const hang = (from: number, to: number, hem: number, next: number) => index.push(from, hem, next, from, next, to);
-  const west = (line: number, k: number) => SIDE * SIDE + line * SIDE + k, north = (line: number, k: number) => west(line + 3, k);
-  for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) {
-    if (!drawn(a, b)) continue;
-    for (let j = b * half; j < (b + 1) * half; j++) for (let i = a * half; i < (a + 1) * half; i++) {
-      index.push(at(i, j), at(i, j + 1), at(i + 1, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1));
-    }
-    for (let n = 0; n < half; n++) {
-      const i = a * half + n, j = b * half + n;
-      if (!drawn(a - 1, b)) hang(at(a * half, j), at(a * half, j + 1), west(a, j), west(a, j + 1));
-      if (!drawn(a + 1, b)) hang(at((a + 1) * half, j + 1), at((a + 1) * half, j), west(a + 1, j + 1), west(a + 1, j));
-      if (!drawn(a, b - 1)) hang(at(i + 1, b * half), at(i, b * half), north(b, i + 1), north(b, i));
-      if (!drawn(a, b + 1)) hang(at(i, (b + 1) * half), at(i + 1, (b + 1) * half), north(b + 1, i), north(b + 1, i + 1));
-    }
-  }
-  return new THREE.BufferAttribute(new Uint16Array(index), 1);
 }
 
 function clampViewDistance(distance: number): number {

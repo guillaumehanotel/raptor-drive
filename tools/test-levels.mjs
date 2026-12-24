@@ -11,7 +11,7 @@ if (process.argv[2]) {
   const [seed, gen] = process.argv[2].split(':').map(Number);
   const server = await createServer({ configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
   try {
-    const { CELLS, SIDE, World } = await server.ssrLoadModule('/src/worldgen.ts'), { DAY, HEM, LEVELS, POINTS, Survey } = await server.ssrLoadModule('/src/survey.ts');
+    const { CELLS, SIDE, World } = await server.ssrLoadModule('/src/worldgen.ts'), { DAY, HEM, LEVELS, POINTS, Survey } = await server.ssrLoadModule('/src/survey.ts'), { facets, ROOM } = await server.ssrLoadModule('/src/facets.ts');
     const a = new Survey(new World(seed, gen)), b = new Survey(new World(seed, gen)), last = SIDE - 1, at = (u, v) => v * SIDE + u;
     /** Everything drawn at a point: what the level itself says, or what it turns into. */
     const read = (sheet, k, above) => [sheet.heights[k * 2 + above], sheet.slopes[k * 4 + above * 2], sheet.slopes[k * 4 + above * 2 + 1]];
@@ -44,6 +44,51 @@ if (process.argv[2]) {
         assert.ok(Math.abs(sheet.heights[at(u, v) * 2 + 1] - wanted) < 1e-3, 'a level turns into something else than the one above');
       }
     }
+    // The triangles chosen for an eye: no hole, nothing twice, never far from the true shape, and the very ground one drives on close by.
+    const CORE = SIDE * SIDE, into = new Uint16Array(ROOM), on = (k) => (k < CORE ? k : HEM[k - CORE]), column = (k) => on(k) % SIDE, row = (k) => Math.floor(on(k) / SIDE), near = 32, halfPoint = 0.0005; // m, and rad
+    const spots = [[0.5, 0.5], [0, 0.5], [0.5, 0], [1 / 3, 1 / 3], [0.1, 0.45], [0.45, 0.1], [0.6, 0.2], [0.2, 0.6]], most = 2 * CELLS * CELLS;
+    let chosen = 0, whole = 0, worst = 0;
+    for (const level of [0, 1, 2]) for (const [i, j] of [[0, 0], [-3, 5], [6, -2]]) {
+      const { heights, sight } = a.sheet(level, i, j), { cell } = LEVELS[level];
+      const ground = (x, z, above) => { // on the triangles one drives on
+        const u = Math.min(CELLS - 1, Math.floor(x)), v = Math.min(CELLS - 1, Math.floor(z)), s = x - u, t = z - v, h = (p, q) => heights[at(p, q) * 2 + above];
+        return s + t <= 1 ? h(u, v) + (h(u + 1, v) - h(u, v)) * s + (h(u, v + 1) - h(u, v)) * t : h(u + 1, v + 1) + (h(u, v + 1) - h(u + 1, v + 1)) * (1 - s) + (h(u + 1, v) - h(u + 1, v + 1)) * (1 - t);
+      };
+      for (const [mask, x, z] of [[15, 20, 30], [15, -90, 10], [1, 200, 200], [6, 40, -60], [11, 70, 70], [7, -5, 64], [12, 32, 0]]) {
+        const count = facets(sight, mask, { x, z, cell, slack: 0, near, blur: 1 }, into), open = new Set();
+        let area = 0, hanging = 0;
+        for (let k = 0; k < count; k += 3) {
+          const three = [...into.subarray(k, k + 3)], [p, q, r] = three;
+          if (three.some((c) => c >= CORE)) { // behind an edge, going down
+            hanging++;
+            assert.ok(three.filter((c) => c < CORE).length && new Set(three.map(column)).size * new Set(three.map(row)).size === 2, 'a triangle hangs somewhere else than behind an edge');
+            continue;
+          }
+          const twice = (column(r) - column(p)) * (row(q) - row(p)) - (column(q) - column(p)) * (row(r) - row(p));
+          assert.ok(twice > 0, 'a triangle upside down');
+          area += twice / 2;
+          for (const [from, to] of [[p, q], [q, r], [r, p]]) if (!open.delete(`${to} ${from}`)) open.add(`${from} ${to}`);
+          for (const [s, t] of spots) {
+            const [u, v] = [column, row].map((c) => c(p) + (c(q) - c(p)) * s + (c(r) - c(p)) * t), away = Math.hypot(u - x, v - z) * cell;
+            for (const above of [0, 1]) {
+              const h = three.map((c) => heights[c * 2 + above]), off = Math.abs(h[0] + (h[1] - h[0]) * s + (h[2] - h[0]) * t - ground(u, v, above));
+              if (away < near - 1.5 * cell) assert.ok(off < 1e-3, 'the ground drawn is not the one driven on');
+              worst = Math.max(worst, off / away / halfPoint);
+            }
+          }
+        }
+        assert.equal(area, (CELLS / 2) ** 2 * [1, 2, 4, 8].filter((bit) => mask & bit).length, 'a hole, or ground drawn twice');
+        for (const edge of open) {
+          const [p, q] = edge.split(' ').map(Number);
+          assert.ok([column, row].some((c) => c(p) === c(q) && c(p) % (CELLS / 2) === 0), 'a hole between two triangles');
+        }
+        assert.equal(hanging, open.size * 2, 'nothing hides the joint');
+        assert.ok(count <= ROOM);
+        if (mask === 15) [chosen, whole] = [chosen + count / 3 - hanging, whole + most];
+      }
+      assert.equal(facets(sight, 15, { x: 32, z: 32, cell, slack: 1e4, near, blur: 1 }, into), ROOM - (4 * 4 - 8) * (CELLS / 2) * 6, 'not everything is there when all of it is close');
+    }
+    assert.ok(worst < 2, `the ground drawn is ${worst.toFixed(1)} half points off`);
     // Driven on: the finest ground is the world itself wherever no sand can slide.
     const sheet = a.sheet(0, 0, 0), world = new World(seed, gen);
     for (let v = 0; v <= last; v += 4) for (let u = 0; u <= last; u += 4) {
@@ -71,7 +116,7 @@ if (process.argv[2]) {
     assert.ok(shaded > 60 && wrong < shaded * 0.3, `${wrong} places on the wrong side of the shadow of a rock, for ${shaded} in it`);
     shadows.sort((x, y) => x - y);
     assert.ok(shadows[Math.floor(shadows.length * 0.995)] < 1 && shadows.at(-1) < 15, `shadows ${shadows.at(-1).toFixed(1)} min apart`);
-    console.log(`world ${seed}, gen ${gen}: ${places} joints, shadows at most ${shadows.at(-1).toFixed(1)} min apart, ${wrong} wrong around ${rocks.size} rocks for ${shaded} in their shade`);
+    console.log(`world ${seed}, gen ${gen}: ${places} joints, shadows at most ${shadows.at(-1).toFixed(1)} min apart, ${wrong} wrong around ${rocks.size} rocks for ${shaded} in their shade, ${Math.round((100 * chosen) / whole)} % of the triangles, ${worst.toFixed(1)} half points off at most`);
   } finally {
     await server.close();
   }

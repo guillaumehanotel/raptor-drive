@@ -1,8 +1,9 @@
 // The same places at the same hours, from two builds of the game, side by side: what a change does to the pictures.
 //
-//   node tools/compare.mjs bench-results/builds/reference dist [--out bench-results/compare] [--hours 6.4,12,18.6] [--spots "177:0,0,30 …"] [--part 1/2]
+//   node tools/compare.mjs bench-results/builds/reference dist [--out bench-results/compare] [--hours 6.4,12,18.6] [--spots "177:0,0,30 …"] [--lines 720] [--part 1/2]
 //
 // spots: seed:x,z,heading in degrees. Without them, places along the ride of ?bench=ride, one in each desert, and two other worlds.
+// lines: height of the pictures, in points. The game draws the ground with it in mind.
 // part: only the first half of the places, so that two of these can run side by side.
 // Each file has the first build on the left, the second one on the right, and under them what differs, eight times stronger.
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -12,7 +13,7 @@ import { launchOnCard } from './gpu.mjs';
 
 const args = process.argv.slice(2), flag = (name, fallback) => { const i = args.indexOf('--' + name); return i < 0 ? fallback : args.splice(i, 2)[1]; };
 const out = flag('out', 'bench-results/compare'), hours = flag('hours', '6.4,12,18.6').split(',').map(Number), gen = Number(flag('gen', 3)), spots = flag('spots', ''), [part, parts] = flag('part', '1/1').split('/').map(Number), builds = args.slice(0, 2);
-const size = { width: 1280, height: 720 };
+const height = Number(flag('lines', 720)), size = { width: Math.round(height * 16 / 9), height };
 const places = spots ? spots.trim().split(/\s+/).map((spot) => { const [seed, at] = spot.split(':'), [x, z, heading] = at.split(',').map(Number); return { seed: Number(seed), x, z, heading }; }) : null;
 
 /** Runs in the page: where to look from. On the way of the ride, looking along it then across it, in each desert, and in other worlds. */
@@ -35,16 +36,16 @@ function defaults() {
 }
 
 async function shoot(page, { seed, x, z, heading }, hour, up) {
-  const url = await page.evaluate(async ([seed, x, z, heading, hour, up, gen]) => {
+  const url = await page.evaluate(async ([seed, x, z, heading, hour, up, gen, lines]) => {
     const { camera, daylight, props, renderer, scene, terrain, vehicle } = window.__game;
     if (terrain.generator.seed !== seed) { terrain.change(seed, gen); props.reset(); }
     if (window.__at !== `${seed},${x},${z}`) {
       window.__at = `${seed},${x},${z}`;
-      const ready = terrain.ready(1200), loading = setInterval(() => terrain.follow(x, z), 8);
+      const ready = terrain.ready(1200), follow = () => terrain.follow(x, z, { x: 0, z: 0 }, { away: 0, lines }), loading = setInterval(follow, 8);
       await ready;
       clearInterval(loading);
       // The detail comes in little by little.
-      for (let n = 0; n < 60; n++) { terrain.follow(x, z); await new Promise((done) => setTimeout(done, 8)); }
+      for (let n = 0; n < 60; n++) { follow(); await new Promise((done) => setTimeout(done, 8)); }
       props.update(x, z);
     }
     daylight.hour = hour;
@@ -59,7 +60,7 @@ async function shoot(page, { seed, x, z, heading }, hour, up) {
     renderer.setRenderTarget(null);
     renderer.render(scene, camera);
     return renderer.domElement.toDataURL('image/png');
-  }, [seed, x, z, heading, hour, up, gen]);
+  }, [seed, x, z, heading, hour, up, gen, size.height]);
   return Buffer.from(url.split(',')[1], 'base64');
 }
 

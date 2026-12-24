@@ -645,7 +645,8 @@ async function main(): Promise<void> {
     vehicle.lights.night = Math.max(daylight.night, events.weather.gloom);
     flames?.update(vehicle.boostLevel, daylight.night, dt);
     glare.update(camera, vehicle.body, inside && driving, dt);
-    perf.time('terrain', () => terrain.follow(x, z, vehicle.chassis.linvel()));
+    const pixels = reconstruction ? Math.floor(renderer.domElement.height * resolution.scale) : renderer.domElement.height, away = camera.position.distanceTo(vehicle.body.position);
+    perf.time('terrain', () => terrain.follow(x, z, vehicle.chassis.linvel(), { away, lines: pixels }));
     perf.time('roads', () => terrain.generator.atlas.prepare(x, z, menu.started ? 1 : 4)); // ms: the menu leaves more time than the road
     perf.time('props', () => { props.update(x, z); leftovers.update(x, z); });
     perf.time('events', () => events.update(dt, vehicle, camera, menu.started && !storm.blind, inside));
@@ -658,10 +659,9 @@ async function main(): Promise<void> {
     if (storm.blind) perf.pass('storm', () => storm.update(elapsed));
     else storm.update(elapsed);
     sunlight.value += (terrain.sunlight(x, z) * underClouds(x, z) - sunlight.value) * (1 - Math.exp(-10 * dt));
-    const pixels = reconstruction ? Math.floor(renderer.domElement.height * resolution.scale) : renderer.domElement.height;
     spray.update(dt, camera, pixels, vehicle.body);
-    const away = camera.position.distanceTo(vehicle.body.position) - vehicle.extent.getSize(new THREE.Vector3()).length() / 2;
-    detail.update(seated ? 0 : away * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / pixels);
+    const outside = away - vehicle.extent.getSize(new THREE.Vector3()).length() / 2;
+    detail.update(seated ? 0 : outside * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / pixels);
     if (render.tracks) perf.pass('tracks', () => tracks.render(renderer, x, z));
 
     const nose = new THREE.Vector3(0, 0, 1).applyQuaternion(vehicle.body.quaternion);

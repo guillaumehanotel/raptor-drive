@@ -1,5 +1,6 @@
 import type { Site } from './atlas';
 import { COUNT, strongest } from './biome-map';
+import { sights } from './facets';
 import { distanceTo, type Landmark, type LandmarkMesh, LANDMARK_RADIUS, LANDMARK_SHADOW, landmarkSand, meshLandmark, type Volume, volumeOf } from './landmarks';
 import { lerp, smoothstep } from './noise';
 import { abandoned, type Item, type Junk, scatter } from './scatter';
@@ -32,6 +33,11 @@ export const POINTS = CORE + HEM.length;
 /** 1 in the slopes of a sheet, and 24 hours in its light. */
 export const FULL = 32767;
 export const DAY = 65535 / 24;
+/**
+ * How much the drawing may be off, seen from 1 m away, twice as much from 2 m. For the heights, half a point of a picture
+ * of 1080 lines. For the others, which make the colors, what does not show on pictures at sunrise.
+ */
+const UNSEEN = { heights: 0.0005, slopes: 0.00012 * FULL, light: 0.0003 * DAY, surface: 0.0002 * 255, routes: 0.0005, biomes: 0.0002 * 255 };
 
 /** A square of ground, ready to be drawn and driven on. The joints match: what a level says fades into the level above. */
 export interface Sheet {
@@ -54,6 +60,8 @@ export interface Sheet {
   /** Shares of the deserts, 8 numbers of which the first ones serve. Empty: all of it is in `climate`. */
   biomes: Uint8Array;
   climate: number;
+  /** m, how far away each point would still be missed from: the triangles of the ground are chosen with it. */
+  sight: Uint16Array;
 }
 
 /** What stands on 128 m of ground. */
@@ -130,11 +138,10 @@ export class Survey {
         light[k * 4 + 2 + n] = Math.round(((above.light[from * 2 + n] + above.light[to * 2 + n]) / 2) * DAY);
       }
     }
-    const { surface, trail, routes } = this.gather(level, i, j);
-    for (const [values, size] of [[heights, 2], [slopes, 4], [light, 4], [surface, 4], [routes, 4]] as const) {
-      if (values.length) HEM.forEach((k, n) => values.copyWithin((CORE + n) * size, k * size, (k + 1) * size));
-    }
-    return { level, i, j, least, most, heights, slopes, light, surface, trail, routes, ...this.deserts(level, i, j) };
+    const { surface, trail, routes } = this.gather(level, i, j), { biomes, climate } = this.deserts(level, i, j);
+    const carried = [[heights, 2, UNSEEN.heights], [slopes, 4, UNSEEN.slopes], [light, 4, UNSEEN.light], [surface, 4, UNSEEN.surface], [routes, 4, UNSEEN.routes], [biomes, 8, UNSEEN.biomes]] as const;
+    for (const [values, size] of carried) if (values.length) HEM.forEach((k, n) => values.copyWithin((CORE + n) * size, k * size, (k + 1) * size));
+    return { level, i, j, least, most, heights, slopes, light, surface, trail, routes, biomes, climate, sight: sights(carried) };
   }
 
   tile(cx: number, cz: number): Tile {
@@ -275,7 +282,6 @@ export class Survey {
         biomes[(v * SIDE + u) * 8 + n] = Math.round(255 * lerp(lerp(knots[k][n], knots[k + 1][n], s), lerp(knots[k + KNOTS][n], knots[k + KNOTS + 1][n], s), t));
       }
     }
-    HEM.forEach((k, n) => biomes.copyWithin((CORE + n) * 8, k * 8, (k + 1) * 8));
     return { biomes, climate };
   }
 
