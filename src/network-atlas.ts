@@ -19,6 +19,7 @@ const CLEAR = { line: 115, shape: 90 };
 const LEAD = 112; // m of line straight across a road
 const LINE = { rail: { grade: 0.026, width: 2.6, piece: 64 }, pipe: { grade: 0.13, width: 3.4, piece: 58 }, knot: 128, hold: 160, step: 18 };
 const FAR = { from: 8500, to: 15500 }; // m, where the next destination is drawn
+const NEAR = 2.3; // districts around the truck, those the life of the places looks at (events/site-life.ts)
 const BURIED = 13; // m of ground above the rails from which they run in a tunnel
 
 type Spot = { x: number; z: number };
@@ -662,25 +663,100 @@ export class NetworkAtlas extends Atlas {
     while (this.work && performance.now() < until) if (this.work.next().done) this.work = null;
   }
 
+  /** Junctions and lines whose surroundings are known, since the last change of district. */
+  private known = { junctions: new Set<number>(), lines: new Set<number>() };
+
   /** From what everything needs to what only the surroundings do. The far ring is where the next destinations are drawn. */
   private *ahead(i: number, j: number): Generator<void> {
     const { network } = this, { mesh } = network;
+    this.known = { junctions: new Set(), lines: new Set() };
     const cells = [...Array(23 * 23).keys()].map((k) => [k % 23 - 11, Math.floor(k / 23) - 11]).sort((p, q) => Math.hypot(...p) - Math.hypot(...q)).map(([a, b]) => ({ n: [i + a, j + b] as const, far: Math.hypot(a, b) }));
     for (const { n } of cells) { mesh.node(...n); yield; }
     const within = (most: number) => cells.filter((c) => c.far <= most).map((c) => mesh.node(...c.n));
-    for (const n of within(7.5)) for (const o of mesh.ring(n)) { network.family(mesh.link(n, o)); yield; }
-    for (const n of within(6.6)) { network.joint(n); yield; this.level(n); yield; this.plan(n); yield; }
-    for (const n of within(2.3)) for (const l of network.roads(n)) { this.path(l); yield; this.road(l); yield; }
-    for (const n of within(1.5)) { this.compound(n); yield; }
-    for (const { n } of cells.slice(0, 9)) { this.reach(...n); yield; this.district(...n); yield; }
-    for (const { n, far } of cells) {
-      if (far * SPACING < FAR.from || far * SPACING > FAR.to) continue;
-      const { links, nodes, triangles } = this.reach(...n);
+    for (const n of within(7.5)) for (const o of mesh.ring(n)) { yield* network.discover(mesh.link(n, o)); yield; }
+    for (const n of within(6.6)) { network.joint(n); yield; this.level(n); yield; yield* this.survey(n); }
+    for (const n of within(2.3)) for (const l of network.roads(n)) yield* this.lay(l);
+    for (const n of within(1.5)) yield* this.settle(n);
+    for (const { n } of cells.filter(({ far }) => far <= NEAR)) {
+      yield* this.pieces(...n);
+      const { links, spans } = this.reach(...n);
+      for (const s of spans) { this.track(s); yield; }
+      for (const l of links) { yield* this.settle(l.a); yield* this.settle(l.b); this.dress(l); yield; }
+      this.district(...n);
       yield;
-      for (const l of links) { this.path(l); yield; this.road(l); yield; }
-      for (const o of nodes) { this.compound(o); yield; }
-      for (const t of triangles) if (this.loop(t)) { this.drive(t); yield; }
     }
+    for (const { n, far } of cells) if (far * SPACING >= FAR.from && far * SPACING <= FAR.to) yield* this.pieces(...n);
+  }
+
+  // What follows does nothing new: it asks for the same things as the functions above, in an order where none of them
+  // finds everything left to do. Otherwise a single road could hold an image back.
+
+  /** Who is linked to whom around a junction, across its triangles too: what the shape of its roads depends on. */
+  private *survey(n: Node): Generator<void> {
+    if (this.known.junctions.has(n.key)) return;
+    const { network } = this, { mesh } = network;
+    for (const o of mesh.ring(n)) for (const link of [mesh.link(n, o), mesh.link(o, mesh.rightOf(n, o))]) {
+      yield* network.discover(link);
+      yield;
+      for (const c of network.crossings(link)) yield* network.discover(network.step(c, 1).next.link);
+    }
+    this.plan(n);
+    yield;
+    this.known.junctions.add(n.key);
+  }
+
+  private *lay(link: Link): Generator<void> {
+    yield* this.survey(link.a);
+    yield* this.survey(link.b);
+    this.path(link);
+    yield;
+    this.road(link);
+    yield;
+  }
+
+  /** A line is held by the roads at its two ends, which may be far away. */
+  private *line(c: Crossing): Generator<void> {
+    const { network } = this, name = this.nameOf(c);
+    if (this.known.lines.has(name)) return;
+    for (const way of [-1, 1] as const) {
+      let end = way < 0 ? c : network.step(c, way).next;
+      for (let n = 0; n < 80; n++, end = network.step(end, way).next) {
+        yield* network.discover(end.link);
+        yield;
+        if (this.onRoad(end)) { yield* this.lay(end.link); break; }
+      }
+    }
+    this.span(c);
+    yield;
+    this.known.lines.add(name);
+  }
+
+  /** What stands at a junction needs all that leads there. */
+  private *settle(n: Node): Generator<void> {
+    const { network } = this, { mesh } = network;
+    yield* this.survey(n);
+    for (const l of network.roads(n)) yield* this.lay(l);
+    for (const o of mesh.ring(n)) {
+      const t = triangleOf(n, o, mesh.rightOf(n, o));
+      if (this.loop(t)) { this.drive(t); yield; }
+    }
+    this.compound(n);
+    yield;
+  }
+
+  /** The roads and places of a district. */
+  private *pieces(i: number, j: number): Generator<void> {
+    const { mesh } = this.network;
+    for (let p = i - 1; p <= i + 2; p++) for (let q = j - 1; q <= j + 2; q++) {
+      const n = mesh.node(p, q);
+      yield* this.survey(n);
+      for (const o of mesh.ring(n)) for (const { from } of this.through(triangleOf(n, o, mesh.rightOf(n, o)))) yield* this.line(from);
+    }
+    const { links, nodes, triangles } = this.reach(i, j);
+    yield;
+    for (const l of links) yield* this.lay(l);
+    for (const t of triangles) if (this.loop(t)) { this.drive(t); yield; }
+    for (const n of nodes) yield* this.settle(n);
   }
 
   // ---- Following a road

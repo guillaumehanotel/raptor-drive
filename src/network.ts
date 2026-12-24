@@ -22,6 +22,7 @@ export interface Triangle { key: string; corners: [Node, Node, Node]; x: number;
 
 const HALF = 2 ** 20;
 const REACH = 3; // cells: no neighbour is further, the widest empty circle between scattered points is known
+const SIGHT = 5; // cells: how far one must know the junctions to say whether a road leaves one of them
 const MARGIN = 0.14; // of a cell, kept free on each side: junctions are never too close
 const nodeKey = (i: number, j: number) => (i + HALF) * 2 * HALF + j + HALF;
 export const turn = (angle: number) => angle - Math.PI * 2 * Math.round(angle / (Math.PI * 2));
@@ -74,6 +75,11 @@ export class Mesh {
       this.links.set(key, link);
     }
     return link;
+  }
+
+  /** Gives their place to the junctions around one, one at a time. */
+  *settle(n: Node, reach: number): Generator<void> {
+    for (let i = n.i - reach; i <= n.i + reach; i++) for (let j = n.j - reach; j <= n.j + reach; j++) if (!this.nodes.has(nodeKey(i, j))) { this.node(i, j); yield; }
   }
 
   /** Third corner of the triangle to the right of the way from `p` to `q`. */
@@ -280,17 +286,32 @@ export class Network {
     return this.mesh.ring(n).map((o) => this.mesh.link(n, o)).filter((l) => this.family(l));
   }
 
+  /** The same as `family`, a little at a time: looking for a highway would hold an image back. */
+  *discover(link: Link): Generator<void> {
+    if (this.families.has(link.key)) return;
+    if (!this.isStart(link) && this.isRoad(link)) for (const pair of this.pairs(link)) {
+      const way = this.ways.get(pair.key) ?? (yield* this.search(pair));
+      if (way.has(link.key)) break;
+    }
+    this.family(link);
+  }
+
   private onHighway(link: Link): boolean {
+    for (const pair of this.pairs(link)) if (this.highway(pair).has(link.key)) return true;
+    return false;
+  }
+
+  /** Neighbouring towns whose highway may follow a link. */
+  private *pairs(link: Link): Iterable<Link> {
     const [i, j] = this.towns.cellOf((link.a.x + link.b.x) / 2, (link.a.z + link.b.z) / 2);
     for (let p = i - 2; p <= i + 2; p++) for (let q = j - 2; q <= j + 2; q++) {
       const town = this.towns.node(p, q);
       for (const pair of this.towns.direct(town)) {
         if (pair.a.key !== town.key) continue;
         const box = this.windowOf(pair);
-        if ([link.a, link.b].every((n) => n.i >= box[0] && n.i <= box[1] && n.j >= box[2] && n.j <= box[3]) && this.highway(pair).has(link.key)) return true;
+        if ([link.a, link.b].every((n) => n.i >= box[0] && n.i <= box[1] && n.j >= box[2] && n.j <= box[3])) yield pair;
       }
     }
-    return false;
   }
 
   private windowOf({ a, b }: Link): [number, number, number, number] {
@@ -298,17 +319,29 @@ export class Network {
     return [Math.min(i, p) - 2, Math.max(i, p) + 2, Math.min(j, q) - 2, Math.max(j, q) + 2];
   }
 
-  /** Links followed by the highway between two towns: the easiest way, looked for in a window that depends on them alone. */
   private highway(pair: Link): Set<number> {
-    let found = this.ways.get(pair.key);
-    if (found) return found;
-    found = new Set();
+    const known = this.ways.get(pair.key);
+    if (known) return known;
+    for (const search = this.search(pair); ;) {
+      const { done, value } = search.next();
+      if (done) return value;
+    }
+  }
+
+  /** Links followed by the highway between two towns: the easiest way, looked for in a window that depends on them alone. One junction at a time. */
+  private *search(pair: Link): Generator<void, Set<number>> {
+    const found = new Set<number>();
+    for (const link of yield* this.easiest(pair)) found.add(link.key);
     if (this.ways.size >= 200) this.ways.clear();
     this.ways.set(pair.key, found);
+    return found;
+  }
+
+  private *easiest(pair: Link): Generator<void, Link[]> {
     // Not every town is worth one, and the long way round is for the small roads.
     const { towns, mesh } = this, triangle = (c: Node) => among(towns.direct(pair.a), towns.link(pair.a, c)) && among(towns.direct(pair.b), towns.link(pair.b, c))
       && pair.length > Math.max(towns.link(pair.a, c).length, towns.link(pair.b, c).length);
-    if (triangle(pair.right) || triangle(pair.left)) return found;
+    if (triangle(pair.right) || triangle(pair.left)) return [];
     const [i0, i1, j0, j1] = this.windowOf(pair), start = mesh.node(...mesh.cellOf(pair.a.x, pair.a.z)), goal = mesh.node(...mesh.cellOf(pair.b.x, pair.b.z));
     const guess = (n: Node) => 0.8 * Math.hypot(goal.x - n.x, goal.z - n.z);
     // One state per way of arriving: a highway hates to turn.
@@ -321,18 +354,21 @@ export class Network {
       if (done.has(name)) continue;
       done.add(name);
       if (n.key === goal.key) {
-        for (let step: Step = here; step.link; step = step.before!) found.add(step.link.key);
-        break;
+        const way: Link[] = [];
+        for (let step: Step = here; step.link; step = step.before!) way.push(step.link);
+        return way;
       }
+      yield* mesh.settle(n, SIGHT);
       for (const link of mesh.ring(n).map((o) => mesh.link(n, o))) {
         const to = other(link, n);
+        yield;
         if (link.key === came?.key || to.i < i0 || to.i > i1 || to.j < j0 || to.j > j1 || done.has(`${to.key},${link.key}`) || !this.isRoad(link)) continue;
         const from = came && other(came, n), bend = from ? Math.abs(turn(Math.atan2(to.x - n.x, to.z - n.z) - Math.atan2(n.x - from.x, n.z - from.z))) : 0;
         const cost = here.cost + this.weight(link) + 900 * bend + (bend > 0.9 ? 6000 * (bend - 0.9) : 0);
         open.push({ n: to, link, before: here, cost, total: cost + guess(to) });
       }
     }
-    return found;
+    return [];
   }
 
   /** How far a road may lean at a junction, to its left and to its right: half of the way to the next road, or almost all of it to an empty side. */

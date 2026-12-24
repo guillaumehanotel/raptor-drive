@@ -647,7 +647,7 @@ async function main(): Promise<void> {
     flames?.update(vehicle.boostLevel, daylight.night, dt);
     glare.update(camera, vehicle.body, inside && driving, dt);
     perf.time('terrain', () => terrain.follow(x, z, vehicle.chassis.linvel()));
-    if (menu.started) perf.time('roads', () => terrain.generator.atlas.prepare(x, z, 1));
+    perf.time('roads', () => terrain.generator.atlas.prepare(x, z, menu.started ? 1 : 4)); // ms: the menu leaves more time than the road
     perf.time('props', () => { props.update(x, z); leftovers.update(x, z); });
     perf.time('events', () => events.update(dt, vehicle, camera, menu.started && !storm.blind, inside));
     daylight.cover(events.weather);
@@ -731,6 +731,7 @@ async function main(): Promise<void> {
   spray.clear();
   vehicle.sync(1);
   if (render.mirrors) mirrors?.warmUp(renderer, scene);
+  if (speedBlur.enabled) speedBlur.render(renderer, 0);
   const menuCamera = new MenuCamera(camera, (x, z) => terrain.height(x, z), vehicle.drawnHeading);
   menuCamera.fit(vehicle.extent);
   menuCamera.settle();
@@ -763,7 +764,6 @@ async function main(): Promise<void> {
     // browser: both stay behind the loading screen.
     document.body.classList.add('rehearsal');
     const settle = hud.rehearse(vehicle.body.position.x, vehicle.body.position.z);
-    if (speedBlur.enabled) speedBlur.render(renderer, 0);
     for (let i = 0; i < 6 && !document.hidden; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
     settle();
     document.body.classList.remove('rehearsal');
