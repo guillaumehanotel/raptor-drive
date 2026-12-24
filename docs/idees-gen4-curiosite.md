@@ -22,7 +22,7 @@ premier carrefour, soit 428 m du départ ; un lieu « caché » (`hidden`) devie
 - **Performances** : lire les règles du projet (`.claude/skills/performance`) avant les monuments visibles de loin et les tests
   de visibilité.
 
-Le texte d'origine suit, sans modification.
+Le texte d'origine suit, sans modification (titres descendus d'un niveau).
 
 ---
 
