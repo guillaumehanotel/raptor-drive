@@ -73,6 +73,13 @@ export function dimSun(fragmentShader: string, factor: string): string {
 
 const isCabin = (material: THREE.Material): boolean => material.name.startsWith('Interieur');
 
+/** The light of the place, for a material of a vehicle. */
+export function sunTruck(shader: THREE.WebGLProgramParametersWithUniforms, sunlight: THREE.IUniform<number>): void {
+  linkSky(shader);
+  shader.uniforms.uSunlight = sunlight;
+  shader.fragmentShader = `uniform float uSunlight;\n${dimSun(shader.fragmentShader, 'uSunlight')}`;
+}
+
 /** Let the truck darken when it drives into the shade of a dune or a cliff, and gather dust. */
 export function shadeTruck(model: THREE.Object3D, sunlight: THREE.IUniform<number>, dirt: Dirt): void {
   model.traverse((o) => {
@@ -81,9 +88,7 @@ export function shadeTruck(model: THREE.Object3D, sunlight: THREE.IUniform<numbe
     if (!o.material.transparent) o.renderOrder = -1;
     for (const material of [o.material].flat() as THREE.Material[]) {
       material.onBeforeCompile = (shader) => {
-        linkSky(shader);
-        shader.uniforms.uSunlight = sunlight;
-        shader.fragmentShader = `uniform float uSunlight;\n${dimSun(shader.fragmentShader, 'uSunlight')}`;
+        sunTruck(shader, sunlight);
         dirt.apply(shader, material);
         // The roof hides most of the sky from the seats.
         if (isCabin(material)) {

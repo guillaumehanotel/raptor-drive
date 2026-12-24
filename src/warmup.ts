@@ -11,10 +11,10 @@ const FRAME = 40; // ms of work between two updates of the loading screen
 
 // The mirrors draw into a texture of this kind (mirrors.ts), which takes other shaders than the screen.
 const mirror = render.mirrors ? new THREE.WebGLRenderTarget(64, 16, { type: THREE.HalfFloatType, samples: 2 }) : null;
-const VIEWS = mirror ? [null, mirror] : [null];
+export const VIEWS = mirror ? [null, mirror] : [null];
 
-type Drawn = THREE.Mesh | THREE.Points | THREE.Line | THREE.Sprite;
-const isDrawn = (o: THREE.Object3D): o is Drawn => 'material' in o;
+export type Drawn = THREE.Mesh | THREE.Points | THREE.Line | THREE.Sprite;
+export const isDrawn = (o: THREE.Object3D): o is Drawn => 'material' in o;
 
 /**
  * The graphics card prepares a material the first time it is drawn, which freezes the image for 50 to
@@ -34,16 +34,17 @@ export async function compile(renderer: THREE.WebGLRenderer, scene: THREE.Scene,
 }
 
 /** `compile` walks hidden and empty objects too. */
-function launch(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, roots: THREE.Object3D[]): void {
-  for (const view of VIEWS) {
+export function launch(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, roots: THREE.Object3D[], views = VIEWS): void {
+  for (const view of views) {
     renderer.setRenderTarget(view);
     for (const root of roots) renderer.compile(root, camera, scene);
   }
   renderer.setRenderTarget(null);
 }
 
-async function compiled(renderer: THREE.WebGLRenderer, step?: Step): Promise<void> {
-  const programs = renderer.info.programs!.slice() as unknown as { isReady(): boolean }[];
+type Program = { isReady(): boolean };
+
+async function allReady(programs: Program[], step?: Step): Promise<void> {
   const start = performance.now();
   for (;;) {
     const ready = programs.filter((program) => program.isReady()).length;
@@ -55,61 +56,32 @@ async function compiled(renderer: THREE.WebGLRenderer, step?: Step): Promise<voi
   step?.done();
 }
 
-/**
- * The same for a vehicle still in the garage, while the menu is on screen. `pause` waits for the end of an
- * image: what is drawn there never shows. The driver takes orders one after the other: with a whole vehicle in
- * its queue, the next thing the game asks waits for all of it, even on the road. `hurried`: the player waits for this one.
- */
-export async function prepareVehicle(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, body: THREE.Object3D, pause: () => Promise<void>, hurried: () => boolean, upload: (texture: THREE.Texture) => void): Promise<void> {
-  // The vehicle on screen already brings its lights: another count would mean other shaders.
-  const unlit = <T>(job: () => T): T => {
-    const lights: THREE.Object3D[] = [];
-    body.traverse((o) => { if (o instanceof THREE.Light && o.visible) lights.push(o); });
-    for (const light of lights) light.visible = false;
-    try {
-      return job();
-    } finally {
-      for (const light of lights) light.visible = true;
-    }
-  };
-  const objects: Drawn[] = [];
-  body.traverse((o) => { if (isDrawn(o)) objects.push(o); });
-  await pause();
-  for (const object of objects) {
-    const before = renderer.info.programs!.length;
-    unlit(() => launch(renderer, scene, camera, [object]));
-    if (renderer.info.programs!.length === before || hurried()) continue;
-    await compiled(renderer);
-    await pause();
-  }
-  await compiled(renderer);
-  for (const texture of texturesOf(body)) {
-    await pause();
-    upload(texture);
-  }
-  const eye = camera.clone();
+const compiled = (renderer: THREE.WebGLRenderer, step?: Step) => allReady(renderer.info.programs!.slice() as unknown as Program[], step);
+
+/** Waits for the shaders of one material, whatever else the driver has to do. */
+export async function ready(renderer: THREE.WebGLRenderer, material: THREE.Material): Promise<void> {
+  const { programs } = renderer.properties.get(material) as { programs?: Map<string, Program> };
+  await allReady([...programs?.values() ?? []]);
+}
+
+/** Draws objects while the menu or the game is on screen, without a trace. */
+export function drawAside(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, root: THREE.Object3D, slice: Drawn[], view: THREE.WebGLRenderTarget | null): void {
+  const eye = camera.clone(), lights: THREE.Light[] = [];
   eye.layers.set(LAYER);
-  for (const view of VIEWS) for (let i = 0; i < objects.length;) {
-    await pause();
-    const lights: THREE.Light[] = [];
-    scene.traverse((o) => { if (o instanceof THREE.Light) lights.push(o); });
-    const scissor = renderer.getScissor(new THREE.Vector4()), clipped = renderer.getScissorTest();
-    // The shader is prepared all the same, but the image on screen stays.
-    renderer.setScissor(0, 0, 1, 1);
-    renderer.setScissorTest(true);
-    renderer.setRenderTarget(view);
-    const autoClear = renderer.autoClear;
-    renderer.autoClear = false;
-    try {
-      for (const start = performance.now(); i < objects.length && performance.now() - start < 4; i += 4) {
-        unlit(() => drawSlice(renderer, scene, eye, [body], objects.slice(i, i + 4), lights));
-      }
-    } finally {
-      renderer.autoClear = autoClear;
-      renderer.setRenderTarget(null);
-      renderer.setScissorTest(clipped);
-      renderer.setScissor(scissor);
-    }
+  scene.traverse((o) => { if (o instanceof THREE.Light) lights.push(o); });
+  const scissor = renderer.getScissor(new THREE.Vector4()), clipped = renderer.getScissorTest(), { autoClear } = renderer;
+  // The shader is prepared all the same, but the image on screen stays.
+  renderer.setScissor(0, 0, 1, 1);
+  renderer.setScissorTest(true);
+  renderer.setRenderTarget(view);
+  renderer.autoClear = false;
+  try {
+    drawSlice(renderer, scene, eye, [root], slice, lights);
+  } finally {
+    renderer.autoClear = autoClear;
+    renderer.setRenderTarget(null);
+    renderer.setScissorTest(clipped);
+    renderer.setScissor(scissor);
   }
 }
 
@@ -196,16 +168,8 @@ function drawSlice(renderer: THREE.WebGLRenderer, scene: THREE.Scene, eye: THREE
   }
 }
 
-export function texturesOf(root: THREE.Object3D): Set<THREE.Texture> {
-  const textures = new Set<THREE.Texture>();
-  root.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) return;
-    for (const material of [o.material].flat()) for (const value of Object.values(material)) {
-      if (value instanceof THREE.Texture && !value.isRenderTargetTexture && value.image) textures.add(value);
-    }
-  });
-  return textures;
-}
+export const texturesOf = (material: THREE.Material): THREE.Texture[] =>
+  Object.values(material).filter((value) => value instanceof THREE.Texture && !value.isRenderTargetTexture && value.image);
 
 /** One of each site whose materials differ, as they may first appear far down the road. */
 export function siteSamples(): { root: THREE.Object3D; dispose(): void } {

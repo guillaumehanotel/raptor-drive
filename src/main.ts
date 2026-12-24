@@ -14,10 +14,11 @@ import { Zombies } from './zombies';
 import { BREEDS } from './breeds';
 import { Rider } from './rider';
 import { Journal } from './journal';
-import { compile, prepareVehicle, siteSamples, warmUp } from './warmup';
+import { compile, siteSamples, warmUp } from './warmup';
 import { GameAudio } from './audio';
 import { Ears } from './audio/ears';
 import { FollowCamera } from './camera';
+import { Dressing, StandIns } from './dressing';
 import { FrameRate } from './frame-rate';
 import { Help } from './help';
 import { Hud } from './hud';
@@ -197,6 +198,7 @@ async function main(): Promise<void> {
   const player = stations.length ? new RadioPlayer(stations) : null;
   const radio = player && new RadioWheel(player);
   const sunlight = { value: 1 };
+  const standIns = new StandIns(sunlight);
   const follow = new FollowCamera(camera, canvas, (x, z) => terrain.height(x, z));
   const fordEye = follow.eye.clone();
   const speedBlur = new SpeedBlur();
@@ -393,20 +395,25 @@ async function main(): Promise<void> {
   let stocking = false;
   let afterImage: (() => void)[] = []; // for the vehicles being prepared
   const saveData = (navigator as Navigator & {connection?: {saveData?: boolean}}).connection?.saveData;
-  const prepared = new Map<Car, Promise<void>>([[car, Promise.resolve()]]);
-  /** Everything the graphics card needs to show a vehicle, a little per image while the menu is up. */
-  function prepare(id: Car, body: THREE.Object3D): Promise<void> {
+  const prepared = new Map<Car, Pick<Dressing, 'sketched' | 'done' | 'finished' | 'wear'>>([[car, { sketched: Promise.resolve(), done: Promise.resolve(), finished: true, wear() {} }]]);
+  /** Everything the graphics card needs to show a vehicle, a little per image. The others wait for the menu. */
+  function prepare(id: Car, { vehicle, mirrors }: Kit) {
     let job = prepared.get(id);
     if (!job) {
       journal.event('compilation des matières', { car: id });
-      const pause = () => yieldToMenu(id) ?? new Promise<void>((resolve) => {
+      const pause = () => (id === car ? undefined : yieldToMenu(id)) ?? new Promise<void>((resolve) => {
         afterImage.push(resolve);
         setTimeout(resolve, 100); // no image comes when the loop is stopped
       });
-      job = prepareVehicle(renderer, scene, camera, body, pause, () => wanted === id, (texture) => {
-        const { width, height } = texture.image as { width?: number; height?: number };
-        journal.measure('envoi de texture', () => renderer.initTexture(texture), { car: id, size: `${width}×${height}` }, 2);
-      }).then(() => journal.event('véhicule prêt', { car: id }), (error) => console.warn('Préparation', id, error));
+      job = new Dressing({
+        renderer, scene, camera, standIns,
+        upload: (texture) => {
+          const { width, height } = texture.image as { width?: number; height?: number };
+          journal.measure('envoi de texture', () => renderer.initTexture(texture), { car: id, size: `${width}×${height}` }, 2);
+        },
+        record: (material, shaders, ms) => journal.event('matière prête', { car: id, material, shaders, ms: Math.round(ms) }),
+      }, vehicle.body, !!mirrors, pause);
+      job.done.then(() => journal.event('véhicule prêt', { car: id }), (error) => console.warn('Préparation', id, error));
       prepared.set(id, job);
     }
     return job;
@@ -418,7 +425,7 @@ async function main(): Promise<void> {
     try {
       const kit = await loadCar(id);
       journal.event('véhicule chargé', { car: id });
-      await prepare(id, kit.vehicle.body);
+      await prepare(id, kit).done;
     } catch (error) {
       // No automatic retry loop on a bad connection. A click can always try again.
       failed.add(id);
@@ -442,6 +449,7 @@ async function main(): Promise<void> {
   function advanceGarage() {
     if (bench || saveData || !menu.canPreload || document.hidden) return;
     advanceStock();
+    if (!prepared.get(car)!.finished) return; // the one on screen first
     const { aimed } = carousel, idle = (id: Car) => !prepared.has(id) && !warming.has(id) && !failed.has(id);
     const first = aimed && halted.has(aimed) ? aimed : halted.keys().next().value;
     if (aimed && idle(aimed)) void warm(aimed);
@@ -471,7 +479,8 @@ async function main(): Promise<void> {
     try {
       const kit = await loadCar(id);
       if (wanted !== id) return;
-      await prepare(id, kit.vehicle.body);
+      const dressing = prepare(id, kit);
+      await dressing.sketched;
       if (wanted !== id) return;
       kit.vehicle.takeOver(vehicle);
       scene.remove(vehicle.body);
@@ -481,6 +490,8 @@ async function main(): Promise<void> {
       ears.drivetrain.preview();
       car = id;
       showCar();
+      dressing.wear(); // after what looks at its own materials
+      journal.event('véhicule affiché', { car: id });
       menuCamera.fit(vehicle.extent);
       menuCamera.turn(direction);
       if (!menu.hurried) {
@@ -751,7 +762,7 @@ async function main(): Promise<void> {
       steps.terrain.done();
     }),
     zombies.ready.then(() => {
-      extras = [terrain.samples(), samples.root, kitSamples(), props.samples(), zombies.samples(), events.samples()];
+      extras = [terrain.samples(), samples.root, kitSamples(), props.samples(), zombies.samples(), events.samples(), standIns.samples];
       return compile(renderer, scene, camera, extras, steps.materials);
     }),
     bench || rules ? garage.get(car)!.detail!.ready : null, // the same triangles for every run
@@ -790,7 +801,7 @@ async function main(): Promise<void> {
   describe = () => ({
     phase: menu.departing ? 'départ' : menu.started ? 'conduite' : menu.progress > 0 ? 'retour au menu' : 'menu',
     car, speed: Math.round(vehicle.speed * 3.6), view: follow.inside ? 'intérieur' : 'extérieur',
-    garage: garage.size, warming: warming.size > 0, chunksPending: terrain.ordered, chunksInstalled: terrain.installed.chunks, sitesInstalled: terrain.installed.sites, scale: perf.scale, hidden: document.hidden,
+    garage: garage.size, warming: warming.size > 0 || !prepared.get(car)!.finished, chunksPending: terrain.ordered, chunksInstalled: terrain.installed.chunks, sitesInstalled: terrain.installed.sites, scale: perf.scale, hidden: document.hidden,
   });
   renderer.setAnimationLoop(frame);
   if (!bench && !rules) {
@@ -810,7 +821,7 @@ async function main(): Promise<void> {
   }
 
   // Hooks for automated checks (headless browser).
-  (window as unknown as { __game: unknown }).__game = { map, help, clearness, garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming.size > 0; }, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get detail() { return detail; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, debris, leftovers, scene, radio, player, RAPIER };
+  (window as unknown as { __game: unknown }).__game = { map, help, clearness, garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming.size > 0 || !prepared.get(car)!.finished; }, journal, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get detail() { return detail; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, debris, leftovers, scene, radio, player, RAPIER };
 }
 
 main().catch((err) => {

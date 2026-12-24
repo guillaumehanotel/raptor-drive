@@ -48,7 +48,13 @@ Un pic se voit plus qu'une moyenne : regarder le p99 et l'image la plus longue, 
   Compter ce qui reste : au-delà de 150 000, chercher la pièce fautive (un tube chromé en avait 344 000). `src/lighten.ts`
   allège ensuite selon la distance. Ne jamais simplifier une vitre : elle traverse la pièce collée derrière.
 - Le pilote traite ses commandes à la file : dix matières lancées d'un coup bloquent la suivante, même en roulant. En lancer
-  une, attendre, puis la suivante (`prepareVehicle`). Tout shader de `ShaderMaterial` se dessine une fois au chargement.
+  une, attendre, puis la suivante (`src/dressing.ts`). Tout shader de `ShaderMaterial` se dessine une fois au chargement.
+
+- Un véhicule s'affiche tout de suite dans des matières provisoires (`StandIns`, trois shaders prêts au chargement), et les
+  siennes reviennent une à une. Ce qui lit les matières d'un véhicule le fait avant `wear()` : après, il lirait les fausses.
+- Une matière dessinée ailleurs qu'à l'écran (rétroviseur) demande un second shader. Ne le préparer que s'il sert : cabine
+  avec rétroviseurs, ou vitre à `transmission` (three.js redessine alors toute la scène à part, faces arrière comprises).
+  L'oublier sur une vitre à `transmission` coûte un gel de 0,6 s.
 
 **Shaders** (Windows passe par Direct3D, qui a ses pièges)
 - `condition ? couteux() : b` calcule les deux côtés. Écrire un `if`.

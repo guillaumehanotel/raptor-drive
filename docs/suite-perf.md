@@ -24,8 +24,9 @@ image sur 1 000 au-delà de 70 ms, aucune au-delà de 100 ms, temps simulé ≥ 
    fois, fichiers allégés). Première visite sur le PC banal imité : 7,3 s de gels dans le menu → 1,5 s, le pire de 1,3 s
    → 0,25 s. Reste à voir :
    - une vraie première visite sur la tour a mis 45 s à charger, avec des gels de 0,7 à 4,6 s, jamais reproduits ;
-   - un véhicule lointain du carrousel ne se prépare qu'au survol de la souris (son fichier, lui, est déjà là) : au clavier
-     ou à la manette, environ 0,25 s d'attente sur la tour, non mesuré ailleurs ;
+   - une Verona a mis 9,7 s à se préparer chez Guillaume le 24/12/2026, contre 1 s dans tous les essais. Depuis, le véhicule
+     s'affiche sans attendre (moins de 0,2 s après le clic, tour et PC banal imité), mais la cause reste inconnue : le
+     journal F8 donne maintenant le nom et la durée de chaque matière (« matière prête ») ;
    - Peugeot 308 (494 000 triangles), Ranger (328 000) et Multipla (232 000) restent les plus lourds. Pour aller plus
      loin : retirer ce qu'aucune caméra ne voit.
 4. **Lissage des bords** (MSAA) : 2,2 ms de carte graphique, à comparer à d'autres méthodes avec captures.

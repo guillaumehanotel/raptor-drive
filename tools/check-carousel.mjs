@@ -32,6 +32,8 @@ const alone = (page) => page.evaluate(() => {
   return `simulated: ${active.map((kit) => kit.vehicle.car)}, driven: ${g.vehicle.car}, in the scene: ${g.vehicle.body.parent === g.scene}`;
 });
 
+/** Parts still in the plain materials of src/dressing.ts, or hidden for want of one. */
+const plain = (page) => page.evaluate(() => { let count = 0; window.__game.vehicle.body.traverse((o) => { if (o.material?.name === 'Provisoire' || o.material?.visible === false) count++; }); return count; });
 const checks = {
   async 'fast browsing: only the last one shows, nothing stays stuck'(open) {
     const page = await open();
@@ -41,7 +43,7 @@ const checks = {
       const watch = () => { if (window.seen.at(-1) !== g.vehicle.car) window.seen.push(g.vehicle.car); requestAnimationFrame(watch); };
       watch();
     });
-    for (let i = 0; i < 5; i++) { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(15); }
+    await page.evaluate(() => { for (let i = 0; i < 5; i++) window.__game.carousel.step(1); }); // at once: a vehicle takes a few images to show
     assert.equal(await selected(page), GARAGE[5]);
     await shown(page, GARAGE[5]);
     assert.deepEqual(await page.evaluate(() => window.seen), [GARAGE[0], GARAGE[5]]);
@@ -92,12 +94,32 @@ const checks = {
       while (window.__game.vehicle.car !== car) await new Promise((resolve) => setTimeout(resolve, 1));
       return performance.now() - start;
     }, far);
-    // Not prepared, it takes more than 150 ms, even alone on the machine.
+    assert.equal(await plain(page), 0, 'in its own materials at once');
     assert.ok(ms < 120, `${ms} ms after the click`);
     console.log(`       ${Math.round(ms)} ms after the click`);
     // Straight from the garage to the road: the mass comes back with the first step.
     await page.waitForTimeout(500);
     assert.ok(await page.evaluate(() => Number.isFinite(window.__game.vehicle.speed) && window.__game.vehicle.chassis.mass() > 0), 'no mass');
+  },
+  async 'never prepared: shown at once in plain materials, then in its own'(open) {
+    const page = await open();
+    await page.waitForFunction(() => window.__game.garage.size === 3 && !window.__game.warming);
+    for (const car of ['citroen', 'peugeot', 'tuktuk']) { // glass that refracts, mirrors, no mirrors
+      const [ms, before] = await page.evaluate(async (car) => {
+        const g = window.__game, start = performance.now();
+        document.querySelector(`[data-car=${car}]`).click();
+        while (g.vehicle.car !== car) await new Promise((resolve) => setTimeout(resolve, 1));
+        const ms = performance.now() - start;
+        let plain = 0;
+        g.vehicle.body.traverse((o) => { if (o.material?.name === 'Provisoire') plain++; });
+        return [ms, plain];
+      }, car);
+      assert.ok(before > 0, `${car} was ready`);
+      assert.ok(ms < 1500, `${car}: ${ms} ms after the click`);
+      await page.waitForFunction(() => !window.__game.warming);
+      assert.equal(await plain(page), 0, car);
+      console.log(`       ${car}: ${Math.round(ms)} ms after the click`);
+    }
   },
   async 'failure, then another try'(open) {
     let broken = true;
