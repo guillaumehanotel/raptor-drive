@@ -1,4 +1,5 @@
 import { generationOf } from './biome-map';
+import type { Car } from './vehicle';
 
 const params = new URLSearchParams(location.search);
 const scenes = {
@@ -21,6 +22,7 @@ function amount(key: string, fallback: number, least: number, most: number): num
 
 /** `?bench=ride`: the real game on the real clock, along ten kilometres which are always the same. See ride.ts. */
 export const ride = requested === 'ride' && params.has('bench') ? {
+  car: (params.get('car') ?? 'landcruiser') as Car,
   seed: seedOf(177),
   gen: params.has('gen') ? generationOf(params.get('gen')) : 3 as const,
   hour: amount('hour', 16, 0, 23.99),

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { random } from './noise';
 import { WHEEL_NAMES } from './vehicle';
 
 // Per second. Rolling on loose ground covers the truck in a few minutes, sliding in about one.
@@ -17,6 +18,11 @@ const SOAKING = 0.085; // share of the clean surface each impact adds to its sid
 const DRYING = 60; // s, for blood to turn brown and dull
 
 const REACH = 4; // m, the truck fits in ± this
+
+/** Random values of the noise, one per cell, repeated: a single look there replaces eight calculations. */
+const CELLS = 64;
+const grain = new THREE.Data3DTexture(Uint8Array.from({ length: CELLS ** 3 }, (_, i) => random(i, 0, 0) * 256), CELLS, CELLS, CELLS);
+Object.assign(grain, { format: THREE.RedFormat, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, wrapR: THREE.RepeatWrapping, needsUpdate: true });
 
 /**
  * Stores on each vertex its place and direction on the truck at rest, before the model is taken apart:
@@ -125,7 +131,7 @@ export class Dirt {
   apply(shader: THREE.WebGLProgramParametersWithUniforms, material: THREE.Material): void {
     const hold = holdOf(material.name);
     if (!hold) return;
-    Object.assign(shader.uniforms, this.uniforms, { uDirtHold: { value: hold }, uStains: { value: this.stains }, uStainDryness: { value: this.dryness }, uSoak: { value: this.soak }, uSoakDryness: this.soakDryness, uStainCount: this.count, uGlass: { value: material.name === 'Vitres' ? 1 : 0 } });
+    Object.assign(shader.uniforms, this.uniforms, { uGrain: { value: grain }, uDirtHold: { value: hold }, uStains: { value: this.stains }, uStainDryness: { value: this.dryness }, uSoak: { value: this.soak }, uSoakDryness: this.soakDryness, uStainCount: this.count, uGlass: { value: material.name === 'Vitres' ? 1 : 0 } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec4 truckPlace;
@@ -139,7 +145,9 @@ export class Dirt {
       .replace('#include <common>', `#include <common>${FUNCTIONS}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         bool onWheel = abs(vTruckPlace.w) > 0.05;
-        float dirt = uDirtHold * (onWheel ? dirtOnWheel(vTruckPlace.xyz) : dirtAmount(vTruckPlace.xyz, normalize(vTruckFacing)));
+        float dirt = uDirtHold;
+        if (onWheel) dirt *= dirtOnWheel(vTruckPlace.xyz); // never "?:" before a costly call: Direct3D computes both sides
+        else dirt *= dirtAmount(vTruckPlace.xyz, normalize(vTruckFacing));
         float dirtGrain = mix(dirtNoise(vTruckPlace.xyz * 38.0), 0.5, onWheel ? uDirtBlur : 0.0);
         vec3 dirtTone = uDirtColor * (0.78 + 0.3 * dirtGrain);
         diffuseColor.rgb = mix(diffuseColor.rgb, dirtTone, dirt);
@@ -187,6 +195,7 @@ export class Dirt {
 
 // Truck space: x to the left, y up from the ground, z to the front, in meters.
 const FUNCTIONS = `
+  uniform highp sampler3D uGrain;
   uniform vec4 uStains[${STAINS}];
   uniform vec4 uSoak;
   uniform float uSoakDryness;
@@ -205,13 +214,8 @@ const FUNCTIONS = `
     return fract((p.x + p.y) * p.z);
   }
   float dirtNoise(vec3 p) {
-    vec3 i = floor(p);
-    vec3 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(
-      mix(mix(dirtHash(i), dirtHash(i + vec3(1, 0, 0)), f.x), mix(dirtHash(i + vec3(0, 1, 0)), dirtHash(i + vec3(1, 1, 0)), f.x), f.y),
-      mix(mix(dirtHash(i + vec3(0, 0, 1)), dirtHash(i + vec3(1, 0, 1)), f.x), mix(dirtHash(i + vec3(0, 1, 1)), dirtHash(i + vec3(1, 1, 1)), f.x), f.y),
-      f.z);
+    vec3 i = floor(p), f = p - i;
+    return textureLod(uGrain, (i + f * f * (3.0 - 2.0 * f) + 0.5) / ${CELLS.toFixed(1)}, 0.0).r;
   }
   // Two fine layers turned away from the axes: a single one shows its square cells.
   float dirtSpeckle(vec3 p) {

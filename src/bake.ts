@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 
 /** A repeating data map, generated once on the same GPU as the live shader. */
-export function bake(renderer: THREE.WebGLRenderer, size: number, shader: string, format: THREE.PixelFormat): THREE.Texture {
+export function bake(renderer: THREE.WebGLRenderer, size: number, shader: string, format: THREE.PixelFormat, mipmaps = true): THREE.Texture {
   const target = new THREE.WebGLRenderTarget(size, size, {
-    format, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter,
+    format, depthBuffer: false, generateMipmaps: mipmaps, minFilter: mipmaps ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter,
     wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping,
   });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({

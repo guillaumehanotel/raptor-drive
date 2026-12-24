@@ -38,6 +38,7 @@ import { Flames, unlitGlow } from './flames';
 import { SpeedBlur } from './speed-blur';
 import { Spray } from './spray';
 import { hide, Terrain } from './terrain';
+import { Detail } from './lighten';
 import { loadSiteModels, SITE_FILES } from './site-models';
 import { KIT_FILES, kitSamples, loadKit } from './kit';
 import { KitDebris } from './kit-debris';
@@ -109,7 +110,7 @@ async function loadStations(): Promise<Station[]> {
 
 async function main(): Promise<void> {
   const key = CAR_KEY;
-  let car: Car = bench ? 'ranger' : rules ? 'landcruiser' : CARS.find(id => id === localStorage.getItem(key)) ?? 'landcruiser';
+  let car: Car = bench ? 'ranger' : rules ? rules.car : CARS.find(id => id === localStorage.getItem(key)) ?? 'landcruiser';
   // Everything downloads at once, while the rest is being set up.
   const steps = {
     scenery: new Step('Décor', megabytes),
@@ -240,7 +241,7 @@ async function main(): Promise<void> {
       if (person) vehicle.shell.add(person);
       const mirrors = pod || ['verona', 'tuktuk', 'sandshark', 'hopper', 'batmobile', 'impala', 'delorean', 'citroen', 'sv650', 'gti', 'forklift', 'boomlift'].includes(car) ? null : new Mirrors(vehicle.shell.getObjectByName('fork') ?? vehicle.shell, car);
       const cabin = car !== 'ranger' ? null : new Cabin(vehicle.body, player);
-      const kit = { vehicle, dirt, flames, mirrors, cabin };
+      const kit = { vehicle, dirt, flames, mirrors, cabin, detail: null as Detail | null };
       garage.set(car, kit);
       return kit;
     } catch (error) {
@@ -259,11 +260,13 @@ async function main(): Promise<void> {
     console.warn('Pete', error);
   }
   let { vehicle, dirt, flames, mirrors, cabin } = await prepareCar(car, true);
+  let detail: Detail;
   steps.car.done();
   scene.add(vehicle.body);
   const credit = document.getElementById('credit')!;
   const fordCredit = credit.textContent;
   function showCar() {
+    detail = garage.get(car)!.detail ??= new Detail(vehicle.body); // the others may never be chosen
     const peugeot = car === 'peugeot';
     follow.bike = !!vehicle.rider;
     follow.pod = !!vehicle.pod;
@@ -657,6 +660,8 @@ async function main(): Promise<void> {
     sunlight.value += (terrain.sunlight(x, z) * underClouds(x, z) - sunlight.value) * (1 - Math.exp(-10 * dt));
     const pixels = reconstruction ? Math.floor(renderer.domElement.height * resolution.scale) : renderer.domElement.height;
     spray.update(dt, camera, pixels, vehicle.body);
+    const away = camera.position.distanceTo(vehicle.body.position) - vehicle.extent.getSize(new THREE.Vector3()).length() / 2;
+    detail.update(seated ? 0 : away * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / pixels);
     if (render.tracks) perf.pass('tracks', () => tracks.render(renderer, x, z));
 
     const nose = new THREE.Vector3(0, 0, 1).applyQuaternion(vehicle.body.quaternion);
@@ -717,6 +722,7 @@ async function main(): Promise<void> {
       extras = [terrain.samples(), samples.root, kitSamples(), props.samples(), zombies.samples(), events.samples()];
       return compile(renderer, scene, camera, extras, steps.materials);
     }),
+    bench || rules ? garage.get(car)!.detail!.ready : null, // the same triangles for every run
   ]);
   await warmUp(renderer, scene, camera, extras, steps.display);
   void events.guests.then(() => warmUp(renderer, scene, camera, [kitSamples()]));
@@ -773,7 +779,7 @@ async function main(): Promise<void> {
   }
 
   // Hooks for automated checks (headless browser).
-  (window as unknown as { __game: unknown }).__game = { map, clearness, garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming; }, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, debris, leftovers, scene, radio, player, RAPIER };
+  (window as unknown as { __game: unknown }).__game = { map, clearness, garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming; }, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get detail() { return detail; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, debris, leftovers, scene, radio, player, RAPIER };
 }
 
 main().catch((err) => {

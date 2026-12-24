@@ -115,9 +115,14 @@ float noise(vec2 p, vec2 cells) {
 float noise(vec2 p, float cells) { return noise(p, vec2(cells)); }
 `;
 
+/** Noise cells per pattern: on the borders between grounds, along the ripples of the sand. */
+const BORDERS = 1400, BENDS = 1126;
+
 // The broad map keeps the original 1 km period. Only sub-metre relief repeats
 // over 32 m, with integral cell counts so that filtering can cross the edges.
 function groundMaps(renderer: THREE.WebGLRenderer) {
+  // The random values of the two noises which every point of the ground needs: one look instead of four calculations, for the same result.
+  const values = (cells: number) => bake(renderer, cells, `${NOISE} void main() { gl_FragColor = vec4(hash(floor(gl_FragCoord.xy))); }`, THREE.RedFormat, false);
   const broad = bake(renderer, 1024, `${NOISE}
     void main() {
       vec2 p = UV * ${PATTERN.toFixed(1)};
@@ -150,7 +155,7 @@ function groundMaps(renderer: THREE.WebGLRenderer) {
       vec3 top = loose(p);
       gl_FragColor = vec4(slope * 0.5 + 0.5, top.yz);
     }`, THREE.RGBAFormat);
-  return { broad, stones };
+  return { broad, stones, borders: values(BORDERS), bends: values(BENDS) };
 }
 
 // Shader cutoffs must agree with the ends of the fades below. Only switch
@@ -260,6 +265,8 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
       uStrata: { value: mixed ? BIOMES.map(({ strata }) => strata) : BIOMES[desert].strata },
       uGroundMap: { value: maps?.broad },
       uStoneMap: { value: maps?.stones },
+      uBorders: { value: maps?.borders },
+      uBends: { value: maps?.bends },
       uTracks: { value: tracks.target.texture },
       uTrackCenter: { value: tracks.center },
       uWind: { value: new THREE.Vector2(WIND.x, WIND.z) },
@@ -316,12 +323,22 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         float stratified() { return uStrata; }`}
 
         ${NOISE}
-        uniform sampler2D uGroundMap, uStoneMap;
+        uniform sampler2D uGroundMap, uStoneMap, uBorders, uBends;
+        #ifdef BAKED_GROUND
+        // Same as "noise", its random values read from a map as wide as there are cells.
+        float noise(sampler2D values, vec2 p, float cells) {
+          p *= cells / ${PATTERN.toFixed(1)};
+          vec2 i = floor(p), f = p - i;
+          return textureLod(values, (i + f * f * (3.0 - 2.0 * f) + 0.5) / cells, 0.0).r;
+        }
+        #endif
         #ifndef FAR_GROUND
         // One size of relief, centered on 0. It fades out before its cells get smaller than a pixel.
         float relief(vec2 q, vec2 cells, float pixel) {
           float shown = 1.0 - smoothstep(0.35, 0.9, pixel * max(cells.x, cells.y) / ${PATTERN.toFixed(1)});
-          return shown > 0.0 ? (noise(q, cells) - 0.5) * shown : 0.0;
+          float bump = 0.0;
+          if (shown > 0.0) bump = (noise(q, cells) - 0.5) * shown; // never "?:" before a costly call: Direct3D computes both sides
+          return bump;
         }
         // Sandstone seen from the front, q = meters along and up the cliff: bulges, thin beds, then grain.
         float sandstone(vec2 q, float pixel) {
@@ -383,14 +400,14 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         #ifdef BAKED_GROUND
         vec4 field = texture2D(uGroundMap, vGroundPos.xz / ${PATTERN.toFixed(1)});
         float large = field.x, fine = field.y;
-        float ragged = (field.z + noise(p, 1400.0) * 0.5 - 0.75) * 0.7;
+        float ragged = (field.z + noise(uBorders, p, ${BORDERS.toFixed(1)}) * 0.5 - 0.75) * 0.7;
         #elif defined(FLAT_GROUND)
         float large = 0.5, fine = 0.5, ragged = 0.0;
         #else
         float large = noise(p, 46.0);
         float fine = noise(p, 410.0);
         // Noise on the borders, so that grounds interlock instead of fading evenly.
-        float ragged = (noise(p, 300.0) + noise(p, 1400.0) * 0.5 - 0.75) * 0.7;
+        float ragged = (noise(p, 300.0) + noise(p, ${BORDERS.toFixed(1)}) * 0.5 - 0.75) * 0.7;
         #endif
         float patches = large * 0.65 + fine * 0.35;
         // Sand cannot rest on a cliff: too steep means rock.
@@ -486,8 +503,9 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
             facing /= facing.x + facing.y;
             float wall = 1.0 - smoothstep(0.35, 0.6, upright.y);
             float up = mod(vGroundPos.y, ${PATTERN.toFixed(1)});
-            vec3 alongZ = facing.x > 0.02 ? cliffSide(vec2(p.y, up), pixel, wall) : vec3(1.0, 0.0, 0.0);
-            vec3 alongX = facing.y > 0.02 ? cliffSide(vec2(p.x, up), pixel, wall) : vec3(1.0, 0.0, 0.0);
+            vec3 alongZ = vec3(1.0, 0.0, 0.0), alongX = alongZ;
+            if (facing.x > 0.02) alongZ = cliffSide(vec2(p.y, up), pixel, wall);
+            if (facing.y > 0.02) alongX = cliffSide(vec2(p.x, up), pixel, wall);
             stone *= mix(1.0, alongZ.x * facing.x + alongX.x * facing.y, detail);
             rockSlope = detail * vec3(alongX.y * facing.y, alongZ.z * facing.x + alongX.z * facing.y, alongZ.y * facing.x);
           }
@@ -574,9 +592,9 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           #ifndef FAR_GROUND
           // Wind ripples, faded out before they get smaller than a pixel.
           #ifdef BAKED_GROUND
-          float bendy = field.w * 9.0 + noise(p, 1126.0) * 1.6;
+          float bendy = field.w * 9.0 + noise(uBends, p, ${BENDS.toFixed(1)}) * 1.6;
           #else
-          float bendy = noise(p, 225.0) * 9.0 + noise(p, 1126.0) * 1.6;
+          float bendy = noise(p, 225.0) * 9.0 + noise(p, ${BENDS.toFixed(1)}) * 1.6;
           #endif
           float phase = dot(vGroundPos.xz, uWind) * 15.0 + bendy;
           float visible = 1.0 - smoothstep(0.5, 1.8, fwidth(phase));
