@@ -11,7 +11,8 @@ const TICKS = (MAX_RPM / 1000) * PER_THOUSAND;
 
 /** Wrap-around rev counter with the speed in the middle. */
 export class Speedometer {
-  private readonly ticks: SVGElement[] = [];
+  /** Each one twice, unlit and lit: only one of the two shows. */
+  private readonly ticks: SVGElement[][] = [];
   private readonly dial: SVGSVGElement;
   private readonly speed: HTMLElement;
   private readonly gear: HTMLElement;
@@ -21,12 +22,14 @@ export class Speedometer {
     this.dial = root.querySelector('svg')!;
     this.speed = root.querySelector('#speed')!;
     this.gear = root.querySelector('#gear')!;
+    // The lit ticks beat together: one group to animate, not forty lines.
+    const [unlit, lit] = ['unlit', 'lit'].map((name) => svg('g', { class: name }, this.dial));
     for (let i = 0; i <= TICKS; i++) {
       const angle = START + ((END - START) * i) / TICKS;
       const major = i % PER_THOUSAND === 0;
       const [[x1, y1], [x2, y2]] = [polar(angle, major ? 108 : 114), polar(angle, 128)];
       const high = (i / TICKS) * MAX_RPM >= WARN_RPM;
-      this.ticks.push(svg('line', { x1, y1, x2, y2, class: `${major ? 'major' : ''}${high ? ' high' : ''}` }, this.dial));
+      this.ticks.push([unlit, lit].map((group) => svg('line', { x1, y1, x2, y2, class: `${major ? 'major' : ''}${high ? ' high' : ''}` }, group)));
       if (!major) continue;
       const [x, y] = polar(angle, 94);
       svg('text', { x, y: y + 5, class: high ? 'high' : '' }, this.dial).textContent = String(i / PER_THOUSAND);
@@ -48,7 +51,7 @@ export class Speedometer {
 
     const lit = Math.round((Math.min(rpm, MAX_RPM) / MAX_RPM) * TICKS);
     if (lit !== this.lit) {
-      this.ticks.forEach((tick, i) => tick.classList.toggle('on', i <= lit));
+      this.ticks.forEach((pair, i) => pair.forEach((tick) => tick.classList.toggle('on', i <= lit)));
       this.lit = lit;
     }
     this.dial.classList.toggle('warn', rpm > WARN_RPM);

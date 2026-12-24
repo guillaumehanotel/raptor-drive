@@ -149,12 +149,13 @@ body.pad .keys, body:not(.pad) .buttons { display: none !important; }
 #speedometer line { stroke: rgb(242 239 230 / 0.4); stroke-width: 3; }
 #speedometer line.major { stroke-width: 5; }
 #speedometer line.high { stroke: rgb(229 83 61 / 0.6); }
-#speedometer line.on { stroke: var(--amber); }
-#speedometer line.high.on, #speedometer .limit line.on { stroke: var(--red); }
+#speedometer :is(.unlit line.on, .lit line:not(.on)) { visibility: hidden; }
+#speedometer .lit line { stroke: var(--amber); }
+#speedometer .lit line.high, #speedometer .limit .lit line { stroke: var(--red); }
 #speedometer text { fill: var(--muted); font: 600 15px var(--display); text-anchor: middle; }
 #speedometer text.high { fill: var(--red); }
 /* Two beats per second: below the limit for flashing content. */
-@media (prefers-reduced-motion: no-preference) { #speedometer .warn line.on { animation: beat 0.5s ease-in-out infinite; } }
+@media (prefers-reduced-motion: no-preference) { #speedometer .warn .lit { animation: beat 0.5s ease-in-out infinite; } }
 @keyframes beat { 50% { opacity: 0.6; } }
 #speed { position: absolute; left: 0; right: 0; top: 92px; text-align: center; font: 700 102px/0.88 var(--display); font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em; }

@@ -7,6 +7,7 @@ import { Offroad, type OffroadState } from './offroad';
 import { Regions } from './regions';
 import { Speedometer } from './speedometer';
 import { Surroundings } from './surroundings';
+import { setAttribute, setHidden, setText } from './svg';
 import type { Terrain } from './terrain';
 
 const TITLE_TIME = 3.2; // s
@@ -33,13 +34,6 @@ export interface HudState extends OffroadState {
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!;
-
-/** Write only what changed: the browser then has nothing to lay out on most frames. */
-function setText(element: HTMLElement, text: string): boolean {
-  if (element.textContent === text) return false;
-  element.textContent = text;
-  return true;
-}
 
 /** By steps of five minutes: the minutes of the game fly by. */
 export const clock = (hour: number) => {
@@ -116,18 +110,18 @@ export class Hud {
     this.score(s.kills);
 
     this.quiet = this.help.full ? 0 : this.quiet + dt;
-    $('actions').hidden = this.quiet > ACTIONS_TIME;
+    setHidden($('actions'), this.quiet > ACTIONS_TIME);
 
     const stopped = Math.abs(s.speed) < 0.5;
     this.still = stopped && !s.driving ? this.still + dt : 0;
     document.body.classList.toggle('parked', this.still > 3);
     const helpless = s.upright < 0.45 || (stopped && s.driving);
     this.stuck = helpless && !s.airborne ? this.stuck + dt : 0;
-    $('rescue').hidden = this.stuck < (s.upright < 0.45 ? 0.8 : 2);
+    setHidden($('rescue'), this.stuck < (s.upright < 0.45 ? 0.8 : 2));
   }
 
   private score(kills: number | null): void {
-    $('kills').hidden = kills === null;
+    setHidden($('kills'), kills === null);
     if (kills === null || kills === this.kills) return;
     const more = this.kills >= 0;
     this.kills = kills;
@@ -157,7 +151,7 @@ export class Hud {
       sights.push({ sight: 'goal', bearing: bearing(dx, dz), distance, pinned: true });
       setText($('mission'), this.arrived.left > 0 ? `Arrivé · ${this.arrived.name}` : `${SITE_NAMES[goal.kind]} · ${formatDistance(distance)}`);
     }
-    $('mission').hidden = !goal;
+    setHidden($('mission'), !goal);
     this.compass.draw(bearing(Math.sin(s.view), Math.cos(s.view)), sights.sort((a, b) => a.distance - b.distance));
     this.minimap.update(s.x, s.z, s.view, s.heading, s.speed, dt, goal);
 
@@ -209,7 +203,7 @@ export class Hud {
     } else if (air.time > 0 && air.left <= 0) air.left = RESULT_TIME;
     if (!s.airborne && air.left > 0 && (air.left -= dt) <= 0) air.time = 0;
     const flying = air.time > 0.45;
-    $('air').hidden = !flying;
+    setHidden($('air'), !flying);
     if (flying) setText($('air-value'), `${decimal(air.time)} s`);
     $('air').classList.toggle('done', !s.airborne);
 
@@ -220,12 +214,12 @@ export class Hud {
     } else if (drift.time > 0 && drift.left <= 0) drift.left = RESULT_TIME;
     if (!s.drifting && drift.left > 0 && (drift.left -= dt) <= 0) drift.time = 0;
     const sliding = drift.time > 0.35;
-    $('drift').hidden = !sliding;
-    if (s.drifting) $('drift-needle').setAttribute('transform', `rotate(${((-s.slip * 180) / Math.PI).toFixed(1)})`);
+    setHidden($('drift'), !sliding);
+    if (s.drifting) setAttribute($('drift-needle'), 'transform', `rotate(${((-s.slip * 180) / Math.PI).toFixed(1)})`);
     if (sliding) setText($('drift-value'), s.drifting ? degrees(drift.angle) : `${decimal(drift.time)} s`);
     $('drift').classList.toggle('done', !s.drifting);
 
-    $('mega').hidden = s.mega <= 0;
+    setHidden($('mega'), s.mega <= 0);
     if (s.mega > 0) setText($('mega-value'), `${Math.ceil(s.mega)} s`);
   }
 }
