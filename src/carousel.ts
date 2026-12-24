@@ -34,7 +34,7 @@ export class Carousel {
     $('garage-next').addEventListener('click', () => this.step(1));
 
     const root = $('garage');
-    // The mouse leaves the focus on "Jouer": Enter starts right after a choice.
+    // The mouse leaves the focus on "Mode Arcade": Enter starts right after a choice.
     root.addEventListener('pointerdown', (e) => e.preventDefault());
     let travel = 0, last = 0;
     root.addEventListener('wheel', (e) => {

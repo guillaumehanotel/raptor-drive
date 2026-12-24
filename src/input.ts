@@ -34,9 +34,10 @@ export class Controls {
   private radioTapped = false; // since the last poll: a quick press may start and end between two frames
   /** The menu is open: it has the keys and the buttons. */
   enabled = false;
-  /** The large map is open: same thing, for a moment. */
+  /** The large map or the help is open: same thing, for a moment. */
   paused = false;
   private readonly down = new Set<string>();
+  private readonly stale = new Set<string>(); // held since the help was open: they wait to be pressed again
   private usingPad = false;
 
   constructor(private readonly commands: Record<Command, () => void>, private readonly onDevice: (pad: boolean) => void) {
@@ -45,16 +46,27 @@ export class Controls {
       const command = isMapKey(e) ? 'map' : COMMAND_KEYS[e.code];
       if (!this.enabled && command !== 'newWorld') return;
       if (held.has(e.code)) {
+        e.preventDefault();
+        if (e.repeat && this.stale.has(e.code)) return;
+        this.stale.delete(e.code);
         this.down.add(e.code);
         if (e.code === RADIO_KEY && !e.repeat) this.radioTapped = true;
-        e.preventDefault();
       } else if (!e.repeat && command) this.commands[command]();
     });
     window.addEventListener('keyup', (e) => {
       this.down.delete(e.code);
+      this.stale.delete(e.code);
       if (this.enabled && e.code === 'AltLeft') e.preventDefault(); // otherwise the browser goes to its own menu
     });
     window.addEventListener('blur', () => this.down.clear());
+  }
+
+  /** Nothing is pressed any more, until it is pressed again. */
+  release(held: string[]): void {
+    this.down.clear();
+    this.radioTapped = false;
+    this.stale.clear();
+    for (const code of held) this.stale.add(code);
   }
 
   /** Once per drawn frame, before the physics. */

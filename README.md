@@ -28,7 +28,7 @@ Caméra (comme dans Blender) : clic molette orbiter · Maj + clic molette dépla
 
 Toujours actif et léger : **F8** télécharge `raptor-perf-<date>.json`. Il contient les deux dernières minutes de temps d'image, chaque à-coup (au moins 25 ms et deux fois le temps habituel), et **toutes** les images des 5 s qui suivent « Jouer » (`departures`). Pour chacune : les sections de la boucle (`physics`, `terrain`, `props`, `hud`, `render`…), le temps passé hors de ces sections (`other`), le temps de la carte graphique quand le navigateur le donne (`gpu`) ; pour les à-coups, l'état du jeu (menu, départ ou conduite, véhicule, vitesse, terrain et sites installés, échelle de résolution) et les événements proches. S'y ajoutent les tâches longues signalées par le navigateur et un résumé seconde par seconde. Code : `src/journal.ts`, alimenté par `Perf.onFrame` (`src/perf.ts`).
 
-`node tools/check-departure.mjs [url]` mesure les images entre « Jouer » et les premières secondes de conduite, sur la vraie carte graphique (depuis WSL, par le Chrome de Windows, voir `tools/gpu.mjs` ; le script refuse le rendu logiciel). Le temps d'image dépend de ce qui tourne à côté : comparer deux versions en alternant les passages.
+`node tools/check-departure.mjs [url]` mesure les images entre « Mode Arcade » et les premières secondes de conduite, sur la vraie carte graphique (depuis WSL, par le Chrome de Windows, voir `tools/gpu.mjs` ; le script refuse le rendu logiciel). Le temps d'image dépend de ce qui tourne à côté : comparer deux versions en alternant les passages.
 
 ### Chargement
 
@@ -251,18 +251,18 @@ aux chocs, en glisse et sur le gravier (pas dans Firefox). L'aide affiche les bo
 - `src/compass.ts` : boussole avec le soleil, le départ (drapeau) et les lieux à moins de 2,5 km, avec leur icône de la carte et leur distance ;
   celui qu'on a en face dit son nom. `src/surroundings.ts` les demande à `src/map.worker.ts`, hors de la boucle du jeu.
 - `src/speedometer.ts` : compte-tours rond, vitesse et rapport.
-- `src/offroad.ts` : silhouettes qui penchent avec le pick-up, roues au sol, adhérence ; visible en pente, en glisse, en l'air
-  ou quand le sol change (seuils en tête de fichier).
 - `src/minimap.ts` : carte topographique orientée vers l'avant, qui montre plus loin quand on va vite, une courbe tous les 7 m, lits de rivière en clair.
 - `src/menu.ts` et `src/menu-camera.ts` : menu d'accueil posé sur le vrai désert. La caméra tourne lentement autour du
-  Raptor garé (angle de départ au hasard), puis « Jouer » démarre le moteur et l'emmène sans coupure jusqu'à la vue de
+  Raptor garé (angle de départ au hasard), puis « Mode Arcade » démarre le moteur et l'emmène sans coupure jusqu'à la vue de
   conduite (par la portière en vue conducteur). Les commandes sont rendues à 2,1 s, la caméra arrive à 3 s.
   « Paramètres » règle les volumes, la physique, la vue, la distance de vue, la résolution et le flou de vitesse (mémorisés).
   Échap (Menu à la manette) en conduite ramène au menu (le pick-up freine sur place), et Échap dans le menu reprend la route.
 - `src/regions.ts` : découpe le désert en régions nommées d'après leur terrain (erg, reg, sebkha, canyon…).
-- Les commandes (`src/help.ts`) ont trois états, `H` passe de l'un à l'autre et le dernier est mémorisé : essentielles, toutes,
-  masquées. Une touche pressée s'allume : elle est reconnue par son `data-key` dans `index.html`.
-- Polices Barlow et Barlow Condensed (licence OFL), servies par le projet.
+- « Comment jouer ? » (`src/help.ts`, touche `H`, bouton en bas à gauche ou accueil) met le jeu en pause et occupe tout l'écran. Les
+  touches y allument le clavier, la souris ou la manette dessinés (`src/help-drawings.ts`) sans faire bouger le véhicule. Toutes les
+  actions sont dans `src/help-actions.ts`. `node tools/check-help.mjs [url] [shots=dossier]` vérifie l'ensemble.
+- Première partie (`src/tutorial.ts`) : quatre consignes, une à la fois, montrées une seule fois par navigateur (`raptor-drive:tutorial`).
+- Polices Barlow, Barlow Condensed et Atkinson Hyperlegible (licence OFL), servies par le projet.
 
 ## Caisse
 

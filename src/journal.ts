@@ -7,7 +7,7 @@ export type Context = Record<string, string | number | boolean>;
 
 const HITCH = { ms: 25, ratio: 2 }; // a stutter: this long, and this many times the usual image
 const USUAL = 0.05;        // weight of one image in the usual time
-const DETAIL_MS = 5000;    // every image is kept this long after « Jouer »
+const DETAIL_MS = 5000;    // every image is kept this long after « Mode Arcade »
 const KEEP_DETAILS = 3000;
 const KEEP_FRAMES = 7200;  // about two minutes at 60 fps
 const KEEP_HITCHES = 300;

@@ -1,3 +1,5 @@
+import '@fontsource/atkinson-hyperlegible/latin-400.css';
+import '@fontsource/atkinson-hyperlegible/latin-700.css';
 import '@fontsource/barlow/latin-500.css';
 import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-700.css';
@@ -15,6 +17,7 @@ import { compile, prepareVehicle, siteSamples, warmUp } from './warmup';
 import { GameAudio } from './audio';
 import { Ears } from './audio/ears';
 import { FollowCamera } from './camera';
+import { Help } from './help';
 import { Hud } from './hud';
 import { WorldMap } from './world-map';
 import { Controls } from './input';
@@ -276,7 +279,6 @@ async function main(): Promise<void> {
     else if (car === 'sv650') follow.eye.set(0, 1.5, -0.2);
     else if (peugeot) follow.eye.set(0.36, 1.17, 0.06);
     else follow.eye.copy(fordEye);
-    document.getElementById('truck-name')!.textContent = car === 'ranger' ? 'Ranger Raptor' : car === 'landcruiser' ? NAMES[car].short : NAMES[car].full;
     const authors = { landcruiser: '', peugeot: 'sohyalebret', tuktuk: 'iraida', verona: 'oksana_grym', vw: 'jesseroberts', teemto: 'Rafael Fernández Calvo', multipla: 'Betier Models', batmobile: 'sam146', impala: 'Negrin', sandshark: 'Little Pancake', hopper: 'joshuawatt811', citroen: 'MaximePages', sv650: 'johnnokomis', gti: 'Little Pancake', forklift: 'Little Pancake', boomlift: 'Little Pancake' };
     credit.textContent = car === 'ranger' ? fordCredit : car === 'delorean' ? 'DeLorean · auteur du modèle inconnu' : car === 'landcruiser' ? 'Toyota Land Cruiser Troop Carrier · modèle maison' : NAMES[car].full + ' · modèle adapté de ' + authors[car] + (authors[car] === 'Little Pancake' ? ' (CC0)' : car === 'hopper' ? ' (Sketchfab)' : ' (Sketchfab), CC BY 4.0');
   }
@@ -310,11 +312,11 @@ async function main(): Promise<void> {
   }, () => {}, HOP);
   const glare = new Glare(scene, (x, z) => terrain.height(x, z));
   const controls = new Controls({
-    reset: () => { vehicle.reset(); dirt.wash(); zombies.wash(); },
+    reset: () => { vehicle.reset(); hud.tutorial.rescued(); dirt.wash(); zombies.wash(); },
     recenter: () => follow.recenter(),
     view: () => follow.toggle(),
     newWorld: leaveWorld,
-    help: () => hud.help.toggle(),
+    help: () => openHelp(),
     horn: () => events.honk(),
     map: () => openMap(),
   }, (pad) => document.body.classList.toggle('pad', pad));
@@ -330,8 +332,6 @@ async function main(): Promise<void> {
   const events = new Events(scene, world, terrain, debris, zombies, audio, daylight, (share) => player?.duck(share));
   events.init(!!bench);
   document.querySelector('#new-world')!.addEventListener('click', leaveWorld);
-  // A focused button would be pressed again by the space bar, which is the handbrake.
-  document.querySelector('#actions')!.addEventListener('click', (e) => (e.target as HTMLElement).closest('button')?.blur());
   const hud = new Hud(terrain);
   const map = new WorldMap(hud, (open) => {
     controls.paused = open;
@@ -342,7 +342,17 @@ async function main(): Promise<void> {
     const { x, z } = vehicle.body.position;
     map.open(terrain.generator, { x, z, heading: vehicle.drawnHeading });
   };
-  for (const id of ['minimap', 'map-button']) document.getElementById(id)!.addEventListener('click', openMap);
+  document.getElementById('minimap')!.addEventListener('click', openMap);
+  const help = new Help((open, held) => {
+    controls.paused = open;
+    controls.release(held);
+    audio.hush(open);
+  });
+  const openHelp = () => {
+    if (menu.departing || storm.blowing || radio?.isOpen || map.isOpen) return;
+    help.open(menu.started);
+  };
+  for (const id of ['help-button', 'open-help']) document.getElementById(id)!.addEventListener('click', openHelp);
   const head = new Head();
   const carousel = new Carousel(cars, car, (id, direction) => void chooseCar(id, direction));
   const entrance = new Entrance(terrain);
@@ -566,6 +576,11 @@ async function main(): Promise<void> {
       map.update(controls.pad, Math.min(real, 0.1));
       return;
     }
+    if (help.isOpen) {
+      controls.poll();
+      help.update(controls.pad);
+      return;
+    }
     if (!perf.frame(real)) return;
     resolution.update(real);
     if (bench) {
@@ -646,19 +661,15 @@ async function main(): Promise<void> {
     spray.update(dt, camera, pixels, vehicle.body);
     if (render.tracks) perf.pass('tracks', () => tracks.render(renderer, x, z));
 
-    const nose = new THREE.Vector3(0, 0, 1).applyQuaternion(vehicle.body.quaternion);
-    const left = new THREE.Vector3(1, 0, 0).applyQuaternion(vehicle.body.quaternion);
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(vehicle.body.quaternion);
-    hud.help.update(controls.pad);
     if (!menu.started) hud.prepare(x, z);
     if (menu.started && !storm.blind) perf.time('hud', () => hud.update({
       hour: daylight.hour,
       x, z, view: vehicle.viewHeading, heading: vehicle.drawnHeading,
       speed: vehicle.speed, rpm: ears.drivetrain.rpm, gear,
-      pitch: Math.asin(THREE.MathUtils.clamp(nose.y, -1, 1)), roll: Math.asin(THREE.MathUtils.clamp(left.y, -1, 1)), upright: up.y,
-      grip: vehicle.grip, surface: terrain.surface(x, z, vehicle.body.position.y),
+      upright: up.y,
       drifting: vehicle.drifting, slip: vehicle.slipAngle, airborne: vehicle.airborne,
-      steer: vehicle.steering, contacts: vehicle.wheelContacts,
+      input,
       driving: vehicle.boosting || input.throttle > 0 || input.reverse > 0,
       mega: vehicle.megaLeft,
       kills: zombies.enabled ? zombies.kills : null,
@@ -750,7 +761,7 @@ async function main(): Promise<void> {
   }
 
   // Hooks for automated checks (headless browser).
-  (window as unknown as { __game: unknown }).__game = { map, clearness, garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming; }, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, debris, leftovers, scene, radio, player, RAPIER };
+  (window as unknown as { __game: unknown }).__game = { map, help, clearness, garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming; }, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, debris, leftovers, scene, radio, player, RAPIER };
 }
 
 main().catch((err) => {

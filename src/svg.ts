@@ -11,12 +11,3 @@ export function polar(angle: number, radius: number): [number, number] {
   const a = (angle * Math.PI) / 180;
   return [Math.sin(a) * radius, -Math.cos(a) * radius];
 }
-
-/** Radial marks every `step` degrees, as one path. */
-export function marks(from: number, to: number, step: number, inner: number, outer: number): string {
-  let d = '';
-  for (let angle = from; angle <= to + 1e-6; angle += step) {
-    d += `M${polar(angle, inner).map((n) => n.toFixed(2))}L${polar(angle, outer).map((n) => n.toFixed(2))}`;
-  }
-  return d;
-}

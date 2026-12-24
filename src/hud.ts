@@ -1,21 +1,20 @@
 import { type Site, SITE_NAMES } from './atlas';
 import { bearing, Compass, formatDistance, type Mark } from './compass';
-import { Help } from './help';
+import type { DriveInput } from './input';
 import { Minimap } from './minimap';
 import { Mission } from './mission';
-import { Offroad, type OffroadState } from './offroad';
 import { Regions } from './regions';
 import { Speedometer } from './speedometer';
 import { Surroundings } from './surroundings';
 import type { Terrain } from './terrain';
+import { Tutorial } from './tutorial';
 
 const TITLE_TIME = 3.2; // s
 const TITLE_GAP = 150; // s between two big titles, regions go by fast
-const ACTIONS_TIME = 6; // s without touching the mouse or the keyboard shortcuts
 const ARRIVED_TIME = 3; // s the reached place stays written before the next one
 const RESULT_TIME = 1.4; // s a finished jump or drift stays on screen
 
-export interface HudState extends OffroadState {
+export interface HudState {
   hour: number;
   x: number;
   z: number;
@@ -27,6 +26,8 @@ export interface HudState extends OffroadState {
   upright: number; // 1 = on its wheels, -1 = on its roof
   drifting: boolean;
   slip: number; // rad, nose on the left of the path when positive
+  airborne: boolean;
+  input: DriveInput;
   driving: boolean; // a pedal is pressed
   mega: number; // s left of the stronger boost
   kills: number | null; // monsters run over, null without monsters
@@ -51,7 +52,7 @@ const count = new Intl.NumberFormat('fr');
 const degrees = (rad: number) => `${Math.round((rad * 180) / Math.PI) || 0}°`.replace('-', '−');
 
 export class Hud {
-  readonly help = new Help();
+  readonly tutorial = new Tutorial();
   private readonly compass = new Compass($<HTMLCanvasElement>('compass'));
   private readonly minimap: Minimap;
   private readonly surroundings = new Surroundings();
@@ -59,10 +60,8 @@ export class Hud {
   private readonly mission: Mission;
   private arrived = { name: '', left: 0 };
   private readonly speedometer = new Speedometer($('speedometer'));
-  private readonly offroad = new Offroad();
   private readonly discovered = new Set<string>();
   private kills = -1;
-  private quiet = 0;
   private region = '';
   private titleLeft = 0;
   private sinceTitle = Infinity;
@@ -75,9 +74,6 @@ export class Hud {
     this.minimap = new Minimap($<HTMLCanvasElement>('minimap'), $('scale'), terrain);
     this.regions = new Regions(terrain);
     this.mission = new Mission(terrain);
-    $('help-button').addEventListener('click', () => this.help.toggle());
-    window.addEventListener('pointermove', () => { this.quiet = 0; });
-    window.addEventListener('keydown', (e) => { if (e.code === 'Tab') this.quiet = 0; });
   }
 
   /** Where to go: the map shows it, and changes it. */
@@ -110,13 +106,9 @@ export class Hud {
 
   update(s: HudState, dt: number): void {
     this.speedometer.update(s.speed, s.rpm, s.gear);
-    this.offroad.update(s, dt);
     this.navigation(s, dt);
     this.tricks(s, dt);
     this.score(s.kills);
-
-    this.quiet = this.help.full ? 0 : this.quiet + dt;
-    $('actions').hidden = this.quiet > ACTIONS_TIME;
 
     const stopped = Math.abs(s.speed) < 0.5;
     this.still = stopped && !s.driving ? this.still + dt : 0;
@@ -124,6 +116,7 @@ export class Hud {
     const helpless = s.upright < 0.45 || (stopped && s.driving);
     this.stuck = helpless && !s.airborne ? this.stuck + dt : 0;
     $('rescue').hidden = this.stuck < (s.upright < 0.45 ? 0.8 : 2);
+    this.tutorial.update(s, dt, !$('rescue').hidden);
   }
 
   private score(kills: number | null): void {

@@ -1,65 +1,181 @@
 import type { XboxPad } from './gamepad';
+import { type Action, type Cap, LESSONS } from './help-actions';
+import { drawCar, drawKeyboard, drawMouse, drawPad, type Drawn, engrave } from './help-drawings';
 
-type State = 'compact' | 'full' | 'hidden';
-const NEXT: Record<State, State> = { compact: 'full', full: 'hidden', hidden: 'compact' };
-const STORAGE_KEY = 'raptor-drive:help';
 const WHEEL_TIME = 250; // ms, a notch of the wheel has no release
 
-/** The controls: the essential ones, all of them, or nothing. The keys light up as they are pressed. */
+const $ = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!;
+
+function make<K extends keyof HTMLElementTagNameMap>(tag: K, name = '', ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
+  const element = document.createElement(tag);
+  if (name) element.className = name;
+  element.append(...children);
+  return element;
+}
+
+interface Row { action: Action; element: HTMLElement; caps: { element: HTMLElement; cap: Cap }[] }
+interface Page { tab: HTMLButtonElement; panel: HTMLElement; rows: Row[]; drawn: Drawn[]; car: SVGElement | null }
+
+/** How to play, over the whole screen. The game waits behind it, and the keys only light up the drawings. */
 export class Help {
-  private state: State;
-  private readonly root = document.querySelector<HTMLElement>('#help')!;
-  /** Codes of the keys and mouse buttons held, as written in `data-key`. */
-  private readonly down = new Set<string>();
-  private readonly keys = Array.from(this.root.querySelectorAll<HTMLElement>('[data-key]'), (element) => ({
-    element, codes: element.dataset.key!.split(' '), lit: false,
-  }));
+  isOpen = false;
+  private readonly dialog = $<HTMLDialogElement>('help');
+  private readonly pages: Page[] = [];
+  private page = 0;
+  /** Keys and mouse buttons held, and since when. */
+  private readonly down = new Map<string, number>();
+  private hovered: Action | null = null;
   private wheelTimer = 0;
 
-  constructor() {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    this.state = stored && stored in NEXT ? (stored as State) : 'compact';
-    this.show();
-    for (const button of Array.from(this.root.querySelectorAll('button'))) {
-      // A focused button would be pressed again by the space bar, which is the handbrake.
-      button.addEventListener('click', () => { this.toggle(); button.blur(); });
-    }
-    // Capture: the game stops some of these events before they bubble up.
-    window.addEventListener('keydown', (e) => this.down.add(e.code), true);
-    window.addEventListener('keyup', (e) => this.down.delete(e.code), true);
-    window.addEventListener('pointerdown', (e) => { if (e.button === 1) this.down.add('MiddleClick'); }, true);
+  /** `onToggle` also gets the keys still held: the game must not take them for its own. */
+  constructor(private readonly onToggle: (open: boolean, held: string[]) => void) {
+    const { dialog } = this;
+    dialog.addEventListener('close', () => this.close());
+    for (const id of ['resume', 'home-button', 'new-world', 'radio-button']) $(id).addEventListener('click', () => this.close());
+
+    // Before the game and its menu, which must not hear these keys.
+    window.addEventListener('keydown', (e) => {
+      if (!this.isOpen || /^F\d+$/.test(e.key) || e.ctrlKey || e.metaKey) return;
+      e.stopImmediatePropagation();
+      if (e.code === 'Escape' || e.code === 'KeyH') {
+        e.preventDefault();
+        if (!e.repeat) this.close();
+        return;
+      }
+      if (['Tab', 'Enter', 'PageUp', 'PageDown'].includes(e.code)) return; // to move around the page
+      e.preventDefault(); // the space bar would press the button in focus
+      if (!this.down.has(e.code)) this.down.set(e.code, performance.now());
+    }, true);
+    window.addEventListener('keyup', (e) => {
+      if (this.isOpen && ['Space', 'AltLeft'].includes(e.code)) e.preventDefault();
+      this.down.delete(e.code);
+    }, true);
+    window.addEventListener('blur', () => this.down.clear());
+    dialog.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }); // no automatic scrolling
+    dialog.addEventListener('pointerdown', (e) => { if (e.button === 1) this.down.set('MiddleClick', performance.now()); });
     for (const end of ['pointerup', 'pointercancel']) window.addEventListener(end, () => this.down.delete('MiddleClick'), true);
-    window.addEventListener('wheel', () => {
-      this.down.add('Wheel');
+    dialog.addEventListener('wheel', () => {
+      this.down.set('Wheel', performance.now());
       clearTimeout(this.wheelTimer);
       this.wheelTimer = window.setTimeout(() => this.down.delete('Wheel'), WHEEL_TIME);
-    }, { capture: true, passive: true });
-    window.addEventListener('blur', () => this.down.clear());
+    }, { passive: true });
   }
 
-  get full(): boolean {
-    return this.state === 'full';
+  /** `playing`: from the road, otherwise from the title screen. */
+  open(playing: boolean): void {
+    if (this.isOpen) return;
+    if (!this.pages.length) this.build();
+    this.isOpen = true;
+    this.down.clear();
+    this.hovered = null;
+    this.dialog.dataset.from = playing ? 'road' : 'home';
+    this.show(0);
+    this.dialog.showModal();
+    $('resume').focus({ preventScroll: true });
+    this.onToggle(true, []);
   }
 
-  toggle(): void {
-    this.state = NEXT[this.state];
-    localStorage.setItem(STORAGE_KEY, this.state);
-    this.show();
+  close(): void {
+    if (!this.isOpen) return;
+    this.isOpen = false;
+    this.dialog.close();
+    // The browser gives the focus back to the button on the road, which the space bar (the handbrake) would press again.
+    if (this.dialog.dataset.from === 'road') (document.activeElement as HTMLElement | null)?.blur();
+    this.onToggle(false, [...this.down.keys()]);
+    this.down.clear();
   }
 
-  /** Once per drawn frame. */
+  /** Once per image while it is open. */
   update(pad: XboxPad): void {
-    if (this.state === 'hidden') return;
-    for (const key of this.keys) {
-      const lit = key.codes.some((code) => this.down.has(code) || pad.held.has(code));
-      if (lit === key.lit) continue;
-      key.lit = lit;
-      key.element.classList.toggle('lit', lit);
+    if (pad.menu.back || pad.menu.pause || pad.pressed.has('Left')) return this.close();
+    const turn = Number(pad.pressed.has('RB')) - Number(pad.pressed.has('LB'));
+    if (turn) this.show((this.page + turn + this.pages.length) % this.pages.length);
+
+    const { rows, drawn, car } = this.pages[this.page];
+    const now = performance.now();
+    const isDown = (cap: Cap, after = 0) => cap.codes.some((code) => pad.held.has(code) || now - (this.down.get(code) ?? Infinity) >= after);
+    const lit = new Set([...this.down.keys(), ...pad.held]);
+    const motions = new Set<string>();
+    for (const { action, element, caps } of rows) {
+      const pressed = [action.keys, action.pad ?? []].some((side) => side.length > 0 && (action.together ? side.every((cap) => isDown(cap)) : side.some((cap) => isDown(cap, action.after))));
+      const on = pressed || action === this.hovered;
+      element.classList.toggle('lit', on);
+      for (const { element: key, cap } of caps) key.classList.toggle('lit', action === this.hovered || isDown(cap));
+      if (action === this.hovered) for (const cap of [...action.keys, ...(action.pad ?? [])]) for (const code of cap.codes) lit.add(code);
+      if (on && action.motion) motions.add(action.motion);
     }
+    for (const { element, codes } of drawn) element.classList.toggle('lit', codes.some((code) => lit.has(code)));
+    if (car) for (const motion of LESSONS[0].actions) car.classList.toggle(motion.motion!, motions.has(motion.motion!));
   }
 
-  private show(): void {
-    this.root.dataset.state = this.state;
-    for (const panel of Array.from(this.root.querySelectorAll<HTMLElement>('[data-panel]'))) panel.hidden = panel.dataset.panel !== this.state;
+  private show(index: number): void {
+    this.page = index;
+    this.hovered = null;
+    this.pages.forEach(({ tab, panel }, i) => {
+      tab.ariaSelected = String(i === index);
+      panel.hidden = i !== index;
+    });
+  }
+
+  private build(): void {
+    for (const key of Array.from(this.dialog.querySelectorAll('kbd'))) engrave(key);
+    LESSONS.forEach(({ id, actions, advanced }, index) => {
+      const panel = $(`help-${id}`);
+      const tab = $<HTMLButtonElement>(`tab-${id}`);
+      tab.addEventListener('click', () => this.show(index));
+      const all = [...actions, ...(advanced ?? [])];
+      const page: Page = { tab, panel, rows: [], drawn: [], car: null };
+
+      // Only the first way to do it stands out. The advanced ones stay discreet, like their rows.
+      const used = new Map<string, string>();
+      for (const action of all) {
+        for (const { codes, second } of [...action.keys, ...(action.pad ?? [])]) {
+          if (!used.has(codes[0])) used.set(codes[0], second || advanced?.includes(action) ? 'second' : 'used');
+        }
+      }
+      const add = (name: string, { root, keys }: { root: SVGElement; keys: Drawn[] }) => {
+        for (const { element, codes } of keys) {
+          const look = codes.map((code) => used.get(code)).find(Boolean);
+          if (look) element.classList.add(look);
+        }
+        page.drawn.push(...keys);
+        return make('div', name, root);
+      };
+      const drawings = panel.querySelector('.drawings')!;
+      const boards = make('div', 'boards keys', add('board', drawKeyboard()));
+      const pads = make('div', 'boards buttons', add('board', drawPad()));
+      const under = panel.querySelector<HTMLElement>('.under')!;
+      if (id === 'drive') {
+        page.car = drawCar();
+        under.prepend(page.car);
+      } else if (id === 'camera') under.append(add('keys', drawMouse()));
+      drawings.prepend(boards, pads);
+
+      const rows = panel.querySelector('.rows')!;
+      rows.append(this.list(actions, page));
+      if (advanced) rows.append(make('details', '', make('summary', '', 'Commandes avancées'), this.list(advanced, page)));
+      this.pages.push(page);
+    });
+  }
+
+  private list(actions: Action[], page: Page): HTMLElement {
+    const list = make('ul');
+    for (const action of actions) {
+      const caps: Row['caps'] = [];
+      const side = (name: string, all: Cap[]) => make('span', `caps ${name}`, ...all.map((cap) => {
+        const element = make('kbd', cap.second ? 'second' : '');
+        engrave(element, cap.text);
+        caps.push({ element, cap });
+        return element;
+      }));
+      const element = make('li', '', side('keys', action.keys), side('buttons', action.pad ?? []), make('span', 'action', action.label), make('span', 'gesture', make('span', 'keys', action.gesture), make('span', 'buttons', action.padGesture ?? action.gesture)));
+      if (!action.pad) element.classList.add('keys');
+      if (action.radio) element.classList.add('radio');
+      element.addEventListener('pointerenter', () => { this.hovered = action; });
+      element.addEventListener('pointerleave', () => { if (this.hovered === action) this.hovered = null; });
+      list.append(element);
+      page.rows.push({ action, element, caps });
+    }
+    return list;
   }
 }
