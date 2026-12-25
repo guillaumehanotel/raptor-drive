@@ -4,7 +4,7 @@ import type { Telemetry } from './synth';
 
 export interface Trial { engine: ArrayBuffer; rate: number }
 
-const HEAVIEST: Motor = 'ranger';
+const HEAVIEST: Motor = 'batmobile';
 const SLICE = 8, SLICES = 60, LONGEST = 400; // blocks timed together, how many times, and ms at most
 
 /** Runs the heaviest engine for an instant while the game loads. Gives the µs one block of 128 samples takes. */

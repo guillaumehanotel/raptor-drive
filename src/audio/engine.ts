@@ -48,6 +48,9 @@ class Pods implements Maker {
   }
 }
 
+/** s before a simulated engine is heard: its pipes are empty when it takes the place of another. */
+const FILLING = 0.07;
+
 /** Picks how the engine of each vehicle is made, and fades from one to the next. */
 export class EngineSound {
   voice: Voice = 'auto';
@@ -59,10 +62,11 @@ export class EngineSound {
   maker: Maker | null = null;
   private motor: Motor | null = null;
   private settled = false;
+  private hush = 0; // samples
   private fade = 0;
   private readonly fadeStep: number;
 
-  constructor(rate: number) {
+  constructor(private readonly rate: number) {
     this.raw = new RawCommit(rate);
     this.pods = new Pods(rate);
     this.fadeStep = 1 / (0.025 * rate);
@@ -88,6 +92,7 @@ export class EngineSound {
       this.motor = t.motor;
       this.maker = maker;
       this.settled = true;
+      this.hush = this.simulating ? FILLING * this.rate : 0;
       maker?.take(t);
     }
     this.maker?.render(t, frames, bend);
@@ -97,6 +102,7 @@ export class EngineSound {
 
   /** Once per sample. */
   gain(): number {
+    if (this.hush > 0) { this.hush--; return 0; }
     this.fade = this.settled ? Math.min(1, this.fade + this.fadeStep) : Math.max(0, this.fade - this.fadeStep);
     return this.fade;
   }

@@ -1,4 +1,5 @@
 import { Acoustics, type Place } from './acoustics';
+import { Chain } from './chain';
 import { EngineSound, type Voice as EngineVoice } from './engine';
 import { GLASS_FROM, Impact, Takes, type Material } from './impacts';
 import { clamp, Filter, lerp, Noise } from './math';
@@ -93,13 +94,13 @@ interface Voice {
 export class VehicleSynth {
   private target: Telemetry = { ...SILENT };
   private readonly now: Telemetry = { ...SILENT };
-  private ratchet = 0;
   private readonly engine: EngineSound;
   private readonly noise = new Noise(7331);
   private readonly voices: Voice[] = [];
   private readonly impacts: Impact[] = [];
   private readonly takes = new Takes(() => this.noise.unit());
   private readonly acoustics: Acoustics;
+  private readonly chain: Chain;
   private readonly shell: Filter[]; // of the cabin: tires and wind come through it
   private readonly roll: Filter[];
   private readonly hiss: Filter[];
@@ -125,6 +126,7 @@ export class VehicleSynth {
     const pair = (f: number, q: number) => [new Filter(rate, f, q), new Filter(rate, f * 1.07, q)];
     this.engine = new EngineSound(rate);
     this.acoustics = new Acoustics(rate);
+    this.chain = new Chain(rate, this.noise);
     this.shell = pair(12000, 0.6);
     this.roll = pair(300, 0.6);
     this.hiss = pair(2400, 0.7);
@@ -289,12 +291,7 @@ export class VehicleSynth {
         cranking = (this.starter.band * 0.5 + this.starter.low * 0.35) * (0.55 + 0.45 * effort) * now.cranking * 0.3;
       }
       this.pads.run(noise.next());
-      let chain = 0;
-      if (t.motor === 'verona') {
-        // Pawls ratchet when coasting, chain links pass the sprocket when pedalling.
-        this.ratchet = (this.ratchet + now.speed * (t.load > 0 ? 14 : 9) / rate) % 1;
-        chain = this.pads.band * Math.exp(-this.ratchet * 13) * Math.min(now.speed / 3, 1) * (t.load > 0 ? 0.065 : 0.135);
-      }
+      const chain = t.motor === 'verona' ? this.chain.next(now.speed, t.load, now.boost) : 0;
       const braking = this.pads.band * now.brake * now.contact * Math.min(now.speed / 7, 1) * 0.085;
       this.rub.run(noise.next() * (0.5 + 0.5 * Math.abs(noise.next())));
       const rubbing = this.rub.band * now.scrape * 0.3;
@@ -354,8 +351,8 @@ export class VehicleSynth {
           + this.stone[c].band * 0.86;
         const burn = (this.jet[c].low * 0.8 + this.jet[c].band * 0.35) * now.boost * BOOST_LEVEL * lerp(1, 0.7, now.front);
         const air = this.wind[c].low * (0.024 + 0.26 * pace * pace * (1 + 2.5 * this.gust));
-        const road = t.motor === 'teemto' ? 0 : GROUND_LEVEL * (ground + hum) + chain + damping + braking;
-        let around = (cranking + (road + rubbing + burn) * others) * closeness + air * others * lerp(0.6, 1, closeness);
+        const road = t.motor === 'teemto' ? 0 : GROUND_LEVEL * (ground + hum) + damping + braking;
+        let around = (cranking + chain + (road + rubbing + burn) * others) * closeness + air * others * lerp(0.6, 1, closeness);
         if (now.cabin > 0.001) {
           this.shell[c].run(around);
           around = lerp(around, this.shell[c].low * SHELL.share, now.cabin);

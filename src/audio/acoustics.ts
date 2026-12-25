@@ -11,7 +11,7 @@ export interface Place {
 }
 
 /** Share of each track behind and in front of the vehicle: exhaust and its low notes, then what breathes and turns under the bonnet. */
-const PIPES = [1, 0.55], BAY = [1, 2.3], BODY = [1, 2.4];
+const PIPES = [1, 0.65], BAY = [1, 2.3], BODY = [1, 2.1];
 const SHADOW = [14000, 1700]; // Hz: from the front, the body of the vehicle keeps the sharp notes of the exhaust
 /** Inside, everything goes through the bulkhead, and the box of the cabin booms at a note of its own. */
 const INSIDE = { pipes: 0.75, bay: 1.7, body: 1.3, wall: 620, bulkhead: 1450, boom: 95, booming: 0.8 };

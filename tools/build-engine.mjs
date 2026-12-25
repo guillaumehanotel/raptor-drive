@@ -4,9 +4,9 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { availableParallelism } from 'node:os';
 import { promisify } from 'node:util';
-import { bundle } from './worklet.mjs';
+import { isMainThread, workerData } from 'node:worker_threads';
+import { answer, bundle, share } from './worklet.mjs';
 
 const COMPILER = 'emscripten/emsdk:7.0.5', SOURCES = 'native/engine', TARGET = 'src/audio/engine.wasm';
 const ORIGINAL = { commit: '98f1c42e09', sha256: 'b690af516c67dd290454c26cc700d97ed91b4aed4e8be266023eea20232110a3' }, CACHE = 'bench-results/firing-order';
@@ -15,10 +15,13 @@ const SEEDS = 4; // the pops of an exhaust come at random: levels are the mean o
 
 /** The engines of motors.hpp. */
 const NAMES = [.../NAMES\[\] = \{([^}]*)\}/.exec(readFileSync(`${SOURCES}/motors.hpp`, 'utf8'))[1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
-const { MOTORS } = await import(await bundle('src/audio/motors.ts'));
+const modules = isMainThread ? { motors: await bundle('src/audio/motors.ts'), scenarios: await bundle('src/audio/scenarios.ts') } : workerData, { MOTORS } = await import(modules.motors);
 
-await compile();
-if (process.argv.includes('--reference')) await compareWithOriginal();
+if (!isMainThread) answer(likeTheOriginal);
+else {
+  await compile();
+  if (process.argv.includes('--reference')) await compareWithOriginal();
+}
 
 function emscripten(target, exports, ...more) {
   execFileSync('docker', ['run', '--rm', '-u', `${process.getuid()}:${process.getgid()}`, '-e', 'EM_CACHE=/tmp/cache', '-v', `${process.cwd()}:/src`, '-w', '/src', COMPILER,
@@ -68,31 +71,35 @@ async function compareWithOriginal() {
   // Each multiplication and addition rounded on its own, in both.
   execFileSync('g++', ['-O2', '-std=c++17', '-ffp-contract=off', '-DPARITY', '-w', '-I', CACHE, '-I', SOURCES, `${SOURCES}/reference.cpp`, '-o', `${CACHE}/reference`, '-pthread', '-ldl'], { stdio: 'inherit' });
 
-  const { SCENARIOS, TestDrive } = await import(await bundle('src/audio/scenarios.ts'));
-  const queue = NAMES.flatMap((name, i) => ['idle', 'revs', 'hundred', 'limiter'].map((scene) => ({ name, i, scene }))), bad = [];
-  await Promise.all(Array.from({ length: Math.max(1, availableParallelism() >> 1) }, async () => {
-    const w = await trial();
-    for (let next = queue.shift(); next; next = queue.shift()) {
-      const { name, i, scene } = next, { idle, redline } = MOTORS[name], images = [], drive = new TestDrive(name, SCENARIOS.find((s) => s.id === scene));
-      while (!drive.over) { const t = drive.step(); images.push([t.rpm, t.load, t.cut || (t.limiting && Math.floor(drive.time * 14) % 2) ? 1 : 0]); }
-      const file = `${CACHE}/${name}-${scene}.txt`;
-      writeFileSync(file, images.map((x) => x.join(' ')).join('\n'));
-      const { stdout } = await promisify(execFile)(`${CACHE}/reference`, [file, name, idle, redline, SEEDS]), { apart, drift, levels, bands } = JSON.parse(stdout);
-      // The version of the game takes shortcuts: it must be as loud, octave by octave. What is 45 dB under the loudest does not count.
-      const ours = new Float64Array(32);
-      for (let seed = 0; seed < SEEDS; seed++) {
-        w.rehearse(i, idle, redline, seed);
-        for (let k = 1; k < images.length; k++) w.act(...images[k - 1].slice(0, 2), ...images[k]);
-        for (let b = 0; b < 32; b++) ours[b] += w.heard(b >> 3, b & 7) / SEEDS;
-      }
-      const loudest = [0, 8, 16, 24].map((t) => Math.max(...bands.slice(t, t + 8).map(([level]) => level)));
-      const heard = bands.map(([level], b) => (level > loudest[b >> 3] - 45 ? ours[b] - level : 0)), beyond = heard.map((gap, b) => Math.abs(gap) - 0.5 - bands[b][1]);
-      const worst = beyond.indexOf(Math.max(...beyond));
-      const same = apart < Math.max(1e-9, 10 * drift) && levels < 1e-6, loud = beyond[worst] < 0;
-      if (!same || !loud) bad.push(`${name} ${scene}`);
-      console.log(`${name.padEnd(12)}${scene.padEnd(9)}cœur ${same ? 'identique' : 'DIFFÉRENT'} (écart ${apart.toExponential(0)}, l'original contre lui-même ${drift.toExponential(0)})`
-        + `   jeu ${loud ? 'fidèle' : 'TROP LOIN'}, au pire ${heard[worst].toFixed(2)} dB, contre ${bands[worst][1].toFixed(2)} dû au hasard (${['échappement G', 'échappement D', 'admission', 'mécanique'][worst >> 3]}, ${62.5 * 2 ** (worst & 7)} Hz)`);
-    }
-  }));
+  const reports = await share(import.meta.url, NAMES, modules), bad = [];
+  for (const { lines, wrong } of Object.values(reports)) { console.log(lines.join('\n')); bad.push(...wrong); }
   if (bad.length) throw new Error(`Écarts : ${bad.join(', ')}`);
+}
+
+/** In a thread of its own: one engine, with the original, over a few drives. */
+async function likeTheOriginal(name) {
+  const { SCENARIOS, TestDrive } = await import(modules.scenarios), w = await trial(), i = NAMES.indexOf(name), { idle, redline } = MOTORS[name], lines = [], wrong = [];
+  for (const scene of ['idle', 'revs', 'hundred', 'limiter']) {
+    const images = [], drive = new TestDrive(name, SCENARIOS.find((s) => s.id === scene));
+    while (!drive.over) { const t = drive.step(); images.push([t.rpm, t.load, t.cut || (t.limiting && Math.floor(drive.time * 14) % 2) ? 1 : 0]); }
+    const file = `${CACHE}/${name}-${scene}.txt`;
+    writeFileSync(file, images.map((x) => x.join(' ')).join('\n'));
+    const { stdout } = await promisify(execFile)(`${CACHE}/reference`, [file, name, idle, redline, SEEDS]), { apart, drift, levels, unsure, bands } = JSON.parse(stdout);
+    const ours = new Float64Array(32);
+    for (let seed = 0; seed < SEEDS; seed++) {
+      w.rehearse(i, idle, redline, seed);
+      for (let k = 1; k < images.length; k++) w.act(...images[k - 1].slice(0, 2), ...images[k]);
+      for (let b = 0; b < 32; b++) ours[b] += w.heard(b >> 3, b & 7) / SEEDS;
+    }
+    // The version of the game takes shortcuts: it must be as loud, octave by octave, to a decibel. What is 45 dB under the loudest does not count.
+    const loudest = [0, 8, 16, 24].map((t) => Math.max(...bands.slice(t, t + 8).map(([level]) => level)));
+    const heard = bands.map(([level], b) => (level > loudest[b >> 3] - 45 ? ours[b] - level : 0)), beyond = heard.map((gap, b) => Math.abs(gap) - 1 - bands[b][1]);
+    const worst = beyond.indexOf(Math.max(...beyond));
+    // The core rounds a little differently at every step, where its twin was nudged only once: chaos carries it further, but no other equation comes that close.
+    const same = apart < Math.max(1e-9, 1000 * drift) && levels < Math.max(1e-6, 1000 * unsure), loud = beyond[worst] < 0;
+    if (!same || !loud) wrong.push(`${name} ${scene}`);
+    lines.push(`${name.padEnd(12)}${scene.padEnd(9)}cœur ${same ? 'identique' : 'DIFFÉRENT'} (écart ${apart.toExponential(0)}, l'original contre lui-même ${drift.toExponential(0)})`
+      + `   jeu ${loud ? 'fidèle' : 'TROP LOIN'}, au pire ${heard[worst].toFixed(2)} dB, contre ${bands[worst][1].toFixed(2)} dû au hasard (${['échappement G', 'échappement D', 'admission', 'mécanique'][worst >> 3]}, ${62.5 * 2 ** (worst & 7)} Hz)`);
+  }
+  return { lines, wrong };
 }

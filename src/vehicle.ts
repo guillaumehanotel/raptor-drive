@@ -501,7 +501,7 @@ export class Vehicle {
     if (this.rushLeft) this.holdRush(grounded, dt);
     this.swing(dt);
     if (this.crank && driven.throttle && !input.handbrake) {
-      this.crank.rotation.x += Math.min(10, Math.abs(forward) * 1.25 + 2) * dt;
+      this.crank.rotation.x += (this.boosting ? 26 : Math.min(10, Math.abs(forward) * 1.25 + 2)) * dt; // rad/s: the boost drives the legs mad
     }
     if (this.rider) {
       const lateral = Math.tan(this.steer) * planar * planar / this.wheelbase;

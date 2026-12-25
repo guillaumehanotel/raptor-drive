@@ -36,7 +36,7 @@ if (isMainThread) {
 
   answer((motor) => {
     if (!simulated.knows(motor)) return null;
-    const { idle, redline } = MOTORS[motor], pulling = (t) => t.rpm > idle + 0.52 * (redline - idle) && t.load > 0.6 && !t.cut;
+    const { idle, redline } = MOTORS[motor], pulling = (t) => t.rpm > idle + 0.52 * (redline - idle) && t.load > 0.6 && !t.cut && t.boost < 0.05;
     const match = (id, counts) => 10 ** ((hear(raw, motor, id, counts) - hear(simulated, motor, id, counts)) / 20), at = [match('idle', () => true), match('twohundred', pulling)];
     return raw.levels.map((level, i) => level * at[i]);
   });

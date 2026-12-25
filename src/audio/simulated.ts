@@ -12,15 +12,29 @@ interface Core {
   redline(motor: number): number;
   track(i: number): number;
   choose(motor: number, rpm: number): void;
-  render(frames: number, rpm: number, load: number, cut: boolean, limiting: boolean, speed: number): void;
+  render(frames: number, rpm: number, load: number, cut: boolean, limiting: boolean, speed: number, boost: number): void;
   _initialize?(): void;
 }
 
 /** Loudness at rest, then from the middle of the revs up. Written by tools/level-engines.mjs. */
 const LEVELS: Partial<Record<Motor, readonly [number, number]>> = {
   ranger: [0.49, 0.21],
+  peugeot: [0.63, 0.32],
+  landcruiser: [0.12, 0.15],
   multipla: [0.13, 0.33],
+  impala: [0.53, 0.17],
+  batmobile: [0.43, 0.17],
+  delorean: [0.32, 0.16],
+  gti: [0.28, 0.36],
+  nissan: [0.43, 0.25],
+  vw: [0.37, 0.39],
+  tuktuk: [0.37, 0.32],
+  citroen: [0.62, 0.29],
+  sandshark: [0.32, 0.21],
+  hopper: [0.72, 0.12],
   sv650: [0.44, 0.31],
+  forklift: [0.26, 0.6],
+  boomlift: [0.055, 0.45],
 };
 const LONGEST = 1024; // samples, as in bridge.cpp
 const LATE = 24; // blocks: beyond, the game has paused
@@ -78,6 +92,6 @@ export class Simulated implements Maker {
     }
     this.aim += (t.rpm - this.aim) / Math.max(1, this.span - this.since++);
     this.rpm += (this.aim - this.rpm) * 0.35;
-    this.core.render(frames, this.rpm, t.load, t.cut, t.limiting, t.speed);
+    this.core.render(frames, this.rpm, t.load, t.cut, t.limiting, t.speed, t.boost);
   }
 }

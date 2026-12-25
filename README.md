@@ -447,16 +447,18 @@ Le revolver (`public/sounds/gun/`) est mixé par `node tools/build-gun-sounds.mj
   - `simulated.ts` : le **moteur simulé**, celui qu'on entend d'ordinaire. Cylindres, soupapes et ondes de pression dans les tuyaux sont calculés 96 000 fois par
     seconde, à partir de la fiche mécanique du véhicule : cylindrée, ordre d'allumage, longueur des collecteurs, silencieux, turbo. Le cœur est du C++ (`native/engine/`,
     adapté de FIRING ORDER) compilé en WebAssembly, un format que le navigateur exécute presque aussi vite qu'un programme natif.
+    Les 17 véhicules à moteur thermique ont leur fiche dans `motors.hpp`. Chacun a aussi sa façon de s'emballer pendant le boost (`frenzyOf`) : pression du turbo,
+    échappement ouvert avant le silencieux, admission, claquements, ratés.
   - `rawcommit.ts` : l'**ancien moteur**, un assemblage de sons de synthèse. Il prend le relais si le fichier ne se charge pas, si le navigateur ne sait pas l'exécuter, si la
     machine est trop lente à l'essai fait pendant le chargement (`simulator.ts`) ou si le son prend trop de retard en jeu (`synth.worklet.ts`). Il sert aussi les véhicules
     qui n'ont pas de fiche, ou `voice: 'raw'` dans `motors.ts`.
-  - `turbine.ts` : les deux réacteurs du podracer. Le vélo n'a pas de moteur, seulement une chaîne et une roue libre.
+  - `turbine.ts` : les deux réacteurs du podracer. Le vélo n'a pas de moteur, seulement une chaîne et une roue libre (`chain.ts`), et des jambes qui s'emballent au boost.
 
   `?engine=raw` ou `?engine=simulated` dans l'adresse impose l'une ou l'autre synthèse. Le journal F8 dit laquelle joue, et pourquoi.
-  Après `npm run build` : `node tools/check-engines.mjs` contrôle tous les moteurs (hauteur du son à 1 % près, même niveau que l'ancien à 3 dB près, plus fort en tirant que pied levé, juste de toutes les places, aucun clic), `node tools/check-sound.mjs` les écoute dans le vrai jeu et provoque chaque retour à l'ancien moteur.
+  Après `npm run build` : `node tools/check-engines.mjs` contrôle tous les moteurs (hauteur du son à 1 % près, niveau proche de l'ancien, plus fort en tirant que pied levé, changé par le boost, juste de toutes les places, aucun clic), `node tools/check-sound.mjs` les écoute dans le vrai jeu et provoque chaque retour à l'ancien moteur.
 
   **Changer un moteur simulé** : modifier sa fiche dans `native/engine/motors.hpp`, puis `node tools/build-engine.mjs` (Docker ; il l'étalonne et réécrit `src/audio/engine.wasm`, gardé dans git
-  pour que la publication n'ait pas besoin du compilateur) et `node tools/level-engines.mjs` (le met au même niveau que l'ancien). `--reference` compare en plus le cœur à FIRING ORDER, échantillon par échantillon.
+  pour que la publication n'ait pas besoin du compilateur) et `node tools/level-engines.mjs` (le met au même niveau que l'ancien). `--reference` compare en plus le cœur à FIRING ORDER, échantillon par échantillon (une minute).
   Le ralenti et la zone rouge viennent de `motors.ts` : les changer demande aussi de reconstruire.
 - `acoustics.ts` place l'oreille, pour les deux synthèses : derrière (l'échappement et l'écho du sol), devant (l'admission et le turbo), au volant (sourd, avec la
   résonance de la caisse, selon la cabine : rien sur une moto, presque tout dans la Batmobile), à pied (à gauche ou à droite, plus faible au loin, étouffé

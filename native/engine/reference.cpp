@@ -3,6 +3,7 @@
 //
 // Every sample must be the same, to a billionth of the loudest. But an uneven twin is chaotic, as the real one: the original drifts away from
 // itself when one number moves by its last digit. So a second one, nudged that way, tells how far apart two equal engines end up.
+// The dyno has its own nudged twin, for a supercharged V8 at full gas is chaotic too.
 // The levels are the mean of a few engines, because the pops come at random.
 #include <array>
 #include <atomic>
@@ -76,10 +77,14 @@ int main(int, char** argv) {
         drive(images, [&](double rpm, double gas, bool cut) { double a[4]; other.hold(rpm, gas, cut); other.step(a[0], a[1], a[2], a[3]); meters[seed].add(a); });
     }
     const Engine dyno(theirs, true); const firing::Tuned tuned = firing::Engine::measure(ours, tank);
-    double levels = 0;
-    for (const auto& [a, b] : {std::pair{dyno.gEx, tuned.exhaust}, {dyno.gIn, tuned.intake}, {dyno.gMech, tuned.mechanical}}) levels = std::max(levels, std::fabs(a / b - 1));
+    theirs.litres *= 1 + 4e-16;
+    const Engine nudged(theirs, true);
+    double levels = 0, unsure = 0;
+    for (const auto& [a, b, c] : {std::array{dyno.gEx, tuned.exhaust, nudged.gEx}, {dyno.gIn, tuned.intake, nudged.gIn}, {dyno.gMech, tuned.mechanical, nudged.gMech}}) {
+        levels = std::max(levels, std::fabs(b / a - 1)); unsure = std::max(unsure, std::fabs(c / a - 1));
+    }
 
-    std::printf("{\"apart\":%g,\"drift\":%g,\"levels\":%g,\"bands\":[", apart / peak, drift / peak, levels);
+    std::printf("{\"apart\":%g,\"drift\":%g,\"levels\":%g,\"unsure\":%g,\"bands\":[", apart / peak, drift / peak, levels, unsure);
     for (int t = 0; t < 4; ++t) for (int b = 0; b < Meter::BANDS; ++b) {
         double sum = 0, squares = 0;
         for (int seed = 0; seed < seeds; ++seed) { const double level = meters[seed].level(t, b); sum += level; squares += level * level; }

@@ -30,7 +30,7 @@ Four past[2 * TAPS];                                          // every step is w
 int newest = 0;
 double stride = 2, between = 0;                               // steps for one sample of the sound card, and where the next one falls
 
-double rpm = 0, gas = 0, sag = 0, blink = 0;
+double rpm = 0, gas = 0, sag = 0, blink = 0, fury = 0;
 Four depth{};                                                 // below 30 Hz: nobody hears it, but it would fool the level control
 float dive = 0;
 double loudness = 0, gain = 1, breathing = 1;
@@ -90,23 +90,25 @@ void choose(int motor, double turning) {
     chosen = motor;
     tank.used = 0;
     engine.start(specOf(motor, TUNED[motor].idle, TUNED[motor].redline), TUNED[motor].levels, tank);
+    engine.frenzy = motors::frenzyOf<Frenzy>(motors::NAMES[motor]);
+    engine.governed = false;                                  // the game says how fast it turns, and it may be too fast
     for (Four& x : past) x = Four{};
-    rpm = turning; gas = sag = blink = 0;
+    rpm = turning; gas = sag = blink = fury = 0;
     depth = Four{}; loudness = 0; gain = 1; breathing = breath();
 }
 
-/** Fills the tracks. `turning` and `pedal` are where the engine is at the end of them. */
-void render(int frames, double turning, double pedal, int cut, int limiting, double speed) {
+/** Fills the tracks. `turning`, `pedal` and `boost` are where the engine is at the end of them. */
+void render(int frames, double turning, double pedal, int cut, int limiting, double speed, double boost) {
     if (chosen < 0 || frames > LONGEST) return;
-    const double faster = (turning - rpm) / frames, deeper = (pedal - gas) / frames, blinks = BLINKS * frames / (RATE * 2 / stride);
+    const double faster = (turning - rpm) / frames, deeper = (pedal - gas) / frames, madder = (boost - fury) / frames, blinks = BLINKS * frames / (RATE * 2 / stride);
     blink = limiting ? blink + blinks - std::floor(blink + blinks) : 0;
     const bool dark = cut || (limiting && blink < DUTY);
     const double lost = limiting && dark ? SAG : 0, sagging = 1 - std::exp(-frames * stride * DT / 0.03);
     const double sink = (lost - sag) * sagging / frames, puff = (breath() - breathing) * (1 - std::exp(-frames * stride * DT / 0.04)) / frames;
     double power = 0;
     for (int n = 0; n < frames; ++n) {
-        rpm += faster; gas += deeper; sag += sink;
-        engine.hold(rpm * (1 - sag), gas, dark, speed);
+        rpm += faster; gas += deeper; sag += sink; fury += madder;
+        engine.hold(rpm * (1 - sag), gas, dark, speed, clampd(fury, 0, 1));
         for (between += stride; between >= 1; between -= 1) step();
         const float* taps = sieve[static_cast<int>(between * PLACES)];
         const Four* from = past + newest;

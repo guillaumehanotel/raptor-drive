@@ -6,7 +6,7 @@
 //
 // What Raptor Drive changed: the game gives the speed of the engine, so the starter, the clutch, the gearbox, the car, the tires and the
 // propeller are gone, and so are the engines no vehicle has (rotary, two-stroke); memory is fixed; the levels are measured beforehand;
-// what moves slowly is worked out 12 000 times a second, and sines are polynomials.
+// what moves slowly is worked out 12 000 times a second, and sines are polynomials. The boost of the game, see Frenzy, is an addition.
 // Built with -DPARITY, none of these shortcuts is taken and it gives the samples of the original: node tools/build-engine.mjs --reference.
 #pragma once
 
@@ -244,12 +244,25 @@ struct EngineSpec {
 /** Set by a virtual dyno, so that exLevel, inLevel and mechLevel mean the same for every engine; and the air it needs to idle. */
 struct Tuned { double exhaust = 1, intake = 1, mechanical = 1, idleTrim = 0.02; };
 
+/** What the boost of the game does to an engine, on top of full gas. */
+struct Frenzy {
+    double pressure = 0;                         // bar more from the turbos or the blower, which come up at once
+    double whistle = 0;                          // how much louder they sing
+    double cutout = 0;                           // 0..1, the pipes open before the silencer
+    double gulp = 0;                             // how much louder it breathes in,
+    double clatter = 0;                          // knocks,
+    double roar = 0;                             // and blows its hot gas out
+    double misfire = 0;                          // share of the charges that burn in the pipe instead of the cylinder
+};
+
 // ---- the simulation -------------------------------------------------------------------
 
 class Engine {
 public:
     EngineSpec spec;
+    Frenzy frenzy;
     bool inCabin = false;                        // inside a car the hiss stays steady at any load
+    bool governed = true;                        // the pump of a diesel starves it beyond the red line
 
     Engine() = default;
 
@@ -264,9 +277,12 @@ public:
         omega = spec.idle * 2 * PI / 60;
     }
 
-    /** Speed, gas and spark stay as set until the next call. `speed` is that of the vehicle, in m/s: a diesel rolling along with little gas hardly knocks. */
-    void hold(double rpm, double gas, bool cut = false, double speed = 0) {
-        held = true; limiting = cut; vel = speed;
+    /**
+     * Speed, gas and spark stay as set until the next call. `speed` is that of the vehicle, in m/s: a diesel rolling along with little gas hardly
+     * knocks. `boost`: 0..1, how much of the frenzy.
+     */
+    void hold(double rpm, double gas, bool cut = false, double speed = 0, double boost = 0) {
+        held = true; limiting = cut; vel = speed; fury = boost;
         omega = std::max(0.0, rpm) * 2 * PI / 60;
         pedal = clampd(gas, 0, 1);
     }
@@ -305,7 +321,8 @@ public:
 
         hush += ((overrun && !plain ? 0.3 : 1) - hush) * DT * (thrLP > 0.05 ? 30 : 2);       // an engine coasting with the gas shut is quiet
         exL *= hush * gEx * spec.exLevel; exR *= hush * gEx * spec.exLevel;
-        in = in * gIn * spec.inLevel + blowerSound();
+        in = in * gIn * spec.inLevel * gulp + blowerSound();
+        mech *= clatter;
     }
 
     /** WebAssembly cannot round tiny numbers to zero, and they make processors crawl: once per block, whatever fades away is gone. */
@@ -371,8 +388,8 @@ private:
         List<Pipe, MOST_PIPES> pipes;
         List<int, MOST_CYLINDERS> heads;
         double share[MOST_PIPES]{};                        // of the pressure each joint passes on
-        OnePole tip, n1, n2, air;
-        double flow = 0, fuel = 0, popEnv = 0, popTail = 0, popAmp = 0, popRise = 0, popTau = 0.002, panL = 0.7, panR = 0.7;
+        OnePole tip, n1, n2, air, cut;
+        double flow = 0, vent = 0, fuel = 0, popEnv = 0, popTail = 0, popAmp = 0, popRise = 0, popTau = 0.002, panL = 0.7, panR = 0.7;
         double pj = 0, fIn = 0;
     };
 
@@ -391,6 +408,8 @@ private:
 
     int    wait = 0;                              // steps until the next controls()
     double omega = 0, thetaDeg = 0, vel = 0, crankSin = 0, crankCos = 1;
+    double fury = 0, lastFury = 0, gulp = 1, clatter = 1, roar = 1, cutout = 0;     // the frenzy, as it is now
+    int    vented = -1;                           // the joint before the silencer
     double pedal = 0, thr = 0, thrLP = 0, idleTrim = 0.02, idleAir = 0, idleSpark = 1, rateLP = 0, lastRpm = 0;
     double open = 0, opening = 0, boost = 0, boosting = 0;                     // the throttle plate and the turbo, and how much they move each step
     double pPlenum = PATM, turbo = 0, exFlow = 0, exFlowRef = 1;
@@ -470,11 +489,13 @@ private:
             for (int k = 1; k < bk.pipes.size(); ++k) bk.share[k] = 2 / (bk.pipes[k - 1].Y + bk.pipes[k].Y);
             const double rTip = spec.exhaust[spec.exhaust.size() - 1].dia / 2;
             bk.tip.set(clampd(0.18 * cEx / rTip, 800, 9000));
-            bk.n2.set(260); bk.air.set(spec.airHz);
+            bk.n2.set(260); bk.air.set(spec.airHz); bk.cut.set(2600);
             const double pan = nb == 1 ? 0 : (2.0 * b / (nb - 1) - 1) * 0.55;
             bk.panL = std::cos((pan + 1) * PI / 4); bk.panR = std::sin((pan + 1) * PI / 4);
         }
 
+        // A silencer is where the pipe is widest.
+        for (int k = 1; k < spec.exhaust.size(); ++k) if (spec.exhaust[k].dia > spec.exhaust[vented + 1].dia) vented = k - 1;
         duct.init(spec.ductLen, Athr * 1.7, cIn, rhoIn, 7000, 0.97, 0, tank);
         ductTip.set(clampd(0.18 * cIn / std::sqrt(Athr * 1.7 / PI), 500, 6000));
         exDull = inDull = lpCoef(1200); exBright = lpCoef(3200); inBright = lpCoef(3500);
@@ -525,26 +546,31 @@ private:
         coasting = plain ? 0 : overrun || fuelCut > 0 ? coasting + SLOW_DT : 0;
         spark = !limiting;
 
+        gulp = 1 + frenzy.gulp * fury; clatter = 1 + frenzy.clatter * fury; roar = 1 + frenzy.roar * fury; cutout = frenzy.cutout * fury;
+        const bool spent = lastFury - fury > 0.2;                        // the boost has just ended: the pressure has to go somewhere
+        lastFury += (fury - lastFury) * SLOW_DT * 9;
+
         // Forced induction
-        const double load = clampd(exFlow / exFlowRef, 0, 1.6);
+        const double load = clampd(exFlow / exFlowRef, 0, 1.6), most = spec.boostBar + frenzy.pressure * fury;
         double pushed = 0;
         if (spec.blown == Blown::Turbo) {
             double target = std::min(1.0, std::pow(load, 0.8) * (0.25 + 0.75 * thr));
             double tau = (target > turbo ? 0.55 : 0.85) * spec.spool;
+            if (frenzy.pressure > 0 && fury > 0) { target += (1 - target) * fury; tau *= 1 - 0.7 * fury; }
             turbo += (target - turbo) * SLOW_DT / tau;
-            pushed = spec.boostBar * 1e5 * turbo * turbo;
-            if (lastThr - thrLP > 0.35 && pushed > 0.22e5 && bovT <= 0 && spec.bov != Valve::None) {
+            pushed = most * 1e5 * turbo * turbo;
+            if ((lastThr - thrLP > 0.35 || spent) && pushed > 0.22e5 && bovT <= 0 && spec.bov != Valve::None) {
                 bovT = spec.bov == Valve::BlowOff ? 0.55 : 0.95;
                 bovAmp = clampd(pushed / (spec.boostBar * 1e5), 0, 1); bovPhase = 0;
                 if (spec.bov == Valve::BlowOff) turbo *= 0.8;
             }
             lastThr += (thrLP - lastThr) * SLOW_DT * 9;
-            shaft = (250 + 2150 * turbo) / std::sqrt(spec.spool) * DT;
-            blast = std::pow(turbo, 1.6) * (0.35 + 0.65 * thr);
+            shaft = (250 + 2150 * turbo * std::sqrt(most / std::max(spec.boostBar, 1e-9))) / std::sqrt(spec.spool) * DT;
+            blast = std::pow(turbo, 1.6) * (0.35 + 0.65 * thr) * (1 + frenzy.whistle * fury);
         } else if (spec.blown == Blown::Roots) {
-            pushed = spec.boostBar * 1e5 * smooth01(thr * 1.3) * clampd(r / red * 1.8, 0, 1);
+            pushed = most * 1e5 * smooth01(thr * 1.3) * clampd(r / red * 1.8, 0, 1);
             shaft = omega / (2 * PI) * 2.15 * 6 * DT;
-            blast = (0.10 + 0.9 * pushed / (spec.boostBar * 1e5)) * clampd(r / red * 1.5, 0, 1);
+            blast = (0.10 + 0.9 * pushed / (most * 1e5)) * clampd(r / red * 1.5, 0, 1) * (1 + frenzy.whistle * fury);
         }
         boosting = (pushed - boost) / SLOW;
         heat += (std::min(load, 1.0) - heat) * SLOW_DT * 1.2;
@@ -586,7 +612,7 @@ private:
             if (limiting) return;
             double full = c.mf * 1.75e6;
             c.Q = full * std::min(1.0, thr) * (1 + spec.burnVar * rng.gauss()) * c.trim;
-            if (rpm() > spec.redline * 0.97) c.Q *= clampd((spec.redline * 1.03 - rpm()) / (spec.redline * 0.06), 0, 1);
+            if (governed && rpm() > spec.redline * 0.97) c.Q *= clampd((spec.redline * 1.03 - rpm()) / (spec.redline * 0.06), 0, 1);
             c.burnStart = -9 - 7 * n; c.burnDur = 62;
             c.burning = c.Q > 0; c.xb = 0;
             c.mf *= 1 - 0.9 * clampd(c.Q / std::max(full, 1e-9), 0, 1);      // oxygen used up
@@ -599,6 +625,11 @@ private:
         const double vary = 0.14 * least;
         eff = 1 - 0.45 * dil + (std::max(vary, spec.burnVar * steady * 1.4) + 0.16 * dil) * luck;
         bool fire = spark && !(rng.uni() < (dil - 0.62) * 0.9);
+        if (fire && frenzy.misfire * fury > 0 && camNoise.uni() < frenzy.misfire * fury) {
+            // Too much of everything: this one goes off as the valve opens, or not before the pipe.
+            if (camNoise.uni() < 0.5) { late = 50 + 25 * camNoise.uni(); eff *= 1.1; }
+            else { banks[c.s.bank].fuel += c.mf * 1.5; return; }
+        }
         if (SAME && fire) rng.next();                                    // the traction control
 
         if (fire && fuelCut > 0) {
@@ -757,6 +788,11 @@ private:
                 avg /= banks.size();
                 for (auto& b : banks) b.pj += mix * (avg - b.pj);
             }
+            if (k == vented && cutout > 0) for (auto& b : banks) {
+                // Straight from the pipe to the open air: what the silencer would have kept, and less of it further on.
+                b.vent = b.cut.hp(b.pj) + 0.35 * b.cut.z;
+                b.pj *= 1 - 0.35 * cutout;
+            }
             for (auto& b : banks) {
                 Pipe& p = b.pipes[k];
                 p.send(b.fIn, b.pj - p.outF);
@@ -772,10 +808,10 @@ private:
             const double puff = 1 - gust + gust * std::min(flow / (b.flow + 1e-9), 4.0);
             b.n1.a = bright;
             double nz = b.n1.lp(rng.bi()); nz -= b.n2.lp(nz);
-            nz *= flow * puff * 0.022 * rush * spec.exNoise;
+            nz *= flow * puff * 0.022 * rush * spec.exNoise * roar;
             rad += nz * (1 - inside); b.fIn += nz * inside / burble;      // hiss from inside the tailpipe takes on its sound
             p.send(b.fIn, back);
-            rad = b.air.lp(rad);
+            rad = b.air.lp(rad + cutout * b.vent);
             exL += rad * b.panL; exR += rad * b.panR;
         }
     }
