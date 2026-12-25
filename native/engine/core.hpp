@@ -273,6 +273,8 @@ public:
     /** Finds its own speed, as an engine at rest does. */
     void release() { held = false; limiting = false; pedal = 0; }
     double rpm() const { return omega * 60 / (2 * PI); }
+    /** The gas after its governor. For a diesel, the share of the fuel it could burn. */
+    double throttle() const { return thr; }
 
     // One simulation step. Fills the exhaust (stereo), intake and mechanical signals.
     void step(double& exL, double& exR, double& in, double& mech) {

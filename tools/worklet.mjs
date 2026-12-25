@@ -30,6 +30,15 @@ export function synthesizer(dist = 'dist', rate = RATE) {
   };
 }
 
+/** Hands it the engine simulator, as the page does. */
+export async function simulate(synth) {
+  const bytes = readFileSync('src/audio/engine.wasm');
+  synth.send({ engine: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), steadfast: true });
+  while (!synth.said.length) await new Promise((done) => setTimeout(done, 1));
+  const { engine, why } = synth.said.pop();
+  if (engine !== 'simulated') throw new Error(why);
+}
+
 /** Plays a TestDrive to its end. `solo`: the engine alone, neither tires nor wind. Returns interleaved stereo and the telemetry of each image. */
 export function play(synth, drive, { solo = true, step = 1 / 60, rate = RATE } = {}) {
   const pcm = new Float32Array(Math.ceil((drive.scenario.seconds * rate) / BLOCK) * BLOCK * 2), track = [];

@@ -17,6 +17,9 @@ typedef float Four __attribute__((vector_size(16)));          // exhaust left, e
 
 constexpr int TAPS = 48, PLACES = 256, LONGEST = 1024;        // samples in one call
 constexpr double BLINKS = 14, DUTY = 0.5, SAG = 0.018;        // the limiter: per second, share of the time without spark, revs lost meanwhile
+constexpr double COAST = 0.1;                                 // see breath()
+constexpr float INTAKE = 0.55f, MECHANICAL = 0.8f;            // as heard a few metres behind: the plain sum of the tracks is that
+constexpr float CLEAN = 2.5f, ROOM = 2.5f;                    // beyond, peaks are rounded off: a pop of the exhaust is 20 times louder than the engine
 
 Tank tank;
 Engine engine;
@@ -30,8 +33,16 @@ double stride = 2, between = 0;                               // steps for one s
 double rpm = 0, gas = 0, sag = 0, blink = 0;
 Four depth{};                                                 // below 30 Hz: nobody hears it, but it would fool the level control
 float dive = 0;
-double loudness = 0, gain = 1;
+double loudness = 0, gain = 1, breathing = 1;
 float tracks[4][LONGEST];
+
+/** Without a throttle, the model of a diesel puffs as loud with no fuel as with all of it. On a real one, the turbine and the silencers stop that. */
+double breath() { return engine.spec.diesel ? COAST + (1 - COAST) * std::pow(engine.throttle(), 0.7) : 1; }
+
+float limit(float x) {
+    const float over = std::fabs(x) - CLEAN;
+    return over <= 0 ? x : std::copysign(CLEAN + ROOM * over / (over + ROOM), x);
+}
 
 void step() {
     double a, b, c, d;
@@ -81,7 +92,7 @@ void choose(int motor, double turning) {
     engine.start(specOf(motor, TUNED[motor].idle, TUNED[motor].redline), TUNED[motor].levels, tank);
     for (Four& x : past) x = Four{};
     rpm = turning; gas = sag = blink = 0;
-    depth = Four{}; loudness = 0; gain = 1;
+    depth = Four{}; loudness = 0; gain = 1; breathing = breath();
 }
 
 /** Fills the tracks. `turning` and `pedal` are where the engine is at the end of them. */
@@ -91,7 +102,7 @@ void render(int frames, double turning, double pedal, int cut, int limiting, dou
     blink = limiting ? blink + blinks - std::floor(blink + blinks) : 0;
     const bool dark = cut || (limiting && blink < DUTY);
     const double lost = limiting && dark ? SAG : 0, sagging = 1 - std::exp(-frames * stride * DT / 0.03);
-    const double sink = (lost - sag) * sagging / frames;
+    const double sink = (lost - sag) * sagging / frames, puff = (breath() - breathing) * (1 - std::exp(-frames * stride * DT / 0.04)) / frames;
     double power = 0;
     for (int n = 0; n < frames; ++n) {
         rpm += faster; gas += deeper; sag += sink;
@@ -101,10 +112,12 @@ void render(int frames, double turning, double pedal, int cut, int limiting, dou
         const Four* from = past + newest;
         Four sum{};
         for (int i = 0; i < TAPS; ++i) sum += from[i] * taps[i];
+        breathing += puff;
+        const float air = static_cast<float>(breathing);
         depth += dive * (sum - depth);
-        sum -= depth;
+        sum = (sum - depth) * Four{air, air, air * INTAKE, MECHANICAL};
         for (int t = 0; t < 4; ++t) tracks[t][n] = sum[t];
-        const double rest = 0.55 * sum[2] + 0.8 * sum[3], left = sum[0] + rest, right = sum[1] + rest;
+        const double left = sum[0] + sum[2] + sum[3], right = sum[1] + sum[2] + sum[3];
         power += left * left + right * right;
     }
     engine.settle();
@@ -116,7 +129,7 @@ void render(int frames, double turning, double pedal, int cut, int limiting, dou
     const double rise = (wanted - gain) * (1 - std::exp(-seconds / 0.01)) / frames;
     for (int n = 0; n < frames; ++n) {
         gain += rise;
-        for (auto& t : tracks) t[n] *= static_cast<float>(gain);
+        for (auto& t : tracks) t[n] = limit(t[n] * static_cast<float>(gain));
     }
 }
 

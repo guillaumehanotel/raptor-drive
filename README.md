@@ -443,10 +443,21 @@ Le revolver (`public/sounds/gun/`) est mixé par `node tools/build-gun-sounds.mj
   Cinq boîtes (`BOXES`) : automatique rapide, vieille automatique qui patine, manuelle (pied levé, coup de gaz au rétrogradage), séquentielle (allumage coupé 60 ms)
   et engins à régime régulé. La démultiplication finale se déduit de la vitesse de boost : le dernier rapport y est à 93 % de la zone rouge.
   Test sans navigateur : `node tools/test-drivetrain.mjs`. Dans le vrai jeu, après `npm run build` : `node tools/check-sound.mjs [véhicule…]`.
-- `engine.ts` mélange les pistes de RawCommit selon la position de la caméra. Le Ford conserve son V6 biturbo.
-  La 308 utilise un trois-cylindres turbo, le Land Cruiser un six-cylindres diesel en ligne, et la Suzuki un bicylindre en V avec des intervalles de 270° et 450°.
-  Le tuk-tuk a un monocylindre et le VW un quatre-cylindres à plat. La Multipla a un quatre-cylindres diesel turbo, l’Impala un gros V8, la Batmobile un V8 suralimenté la DeLorean un V6 sans turbo et la 200SX un quatre-cylindres turbo qui souffle au lever de pied. Le vélo produit un cliquetis de chaîne ou de roue libre selon le pédalage. Ces profils sont des interprétations sonores. Un fondu de 25 ms de chaque côté évite un clic au changement.
-  Après `npm run build`, lancez `node tools/check-engines.mjs` pour comparer les niveaux du processeur audio compilé.
+- `engine.ts` choisit comment est fabriqué le son du moteur et fond 25 ms d'un véhicule à l'autre. Trois façons :
+  - `simulated.ts` : le **moteur simulé**, celui qu'on entend d'ordinaire. Cylindres, soupapes et ondes de pression dans les tuyaux sont calculés 96 000 fois par
+    seconde, à partir de la fiche mécanique du véhicule : cylindrée, ordre d'allumage, longueur des collecteurs, silencieux, turbo. Le cœur est du C++ (`native/engine/`,
+    adapté de FIRING ORDER) compilé en WebAssembly, un format que le navigateur exécute presque aussi vite qu'un programme natif.
+  - `rawcommit.ts` : l'**ancien moteur**, un assemblage de sons de synthèse. Il prend le relais si le fichier ne se charge pas, si le navigateur ne sait pas l'exécuter, si la
+    machine est trop lente à l'essai fait pendant le chargement (`simulator.ts`) ou si le son prend trop de retard en jeu (`synth.worklet.ts`). Il sert aussi les véhicules
+    qui n'ont pas de fiche, ou `voice: 'raw'` dans `motors.ts`.
+  - `turbine.ts` : les deux réacteurs du podracer. Le vélo n'a pas de moteur, seulement une chaîne et une roue libre.
+
+  `?engine=raw` ou `?engine=simulated` dans l'adresse impose l'une ou l'autre synthèse. Le journal F8 dit laquelle joue, et pourquoi.
+  Après `npm run build` : `node tools/check-engines.mjs` contrôle tous les moteurs, `node tools/check-sound.mjs` les écoute dans le vrai jeu et provoque chaque retour à l'ancien moteur.
+
+  **Changer un moteur simulé** : modifier sa fiche dans `native/engine/motors.hpp`, puis `node tools/build-engine.mjs` (Docker ; il l'étalonne et réécrit `src/audio/engine.wasm`, gardé dans git
+  pour que la publication n'ait pas besoin du compilateur) et `node tools/level-engines.mjs` (le met au même niveau que l'ancien). `--reference` compare en plus le cœur à FIRING ORDER, échantillon par échantillon.
+  Le ralenti et la zone rouge viennent de `motors.ts` : les changer demande aussi de reconstruire.
 - `synth.ts` : roulement et dérapage selon le sol, cailloux, vent, amortisseurs, freins, frottements et atterrissages.
   Niveaux et timbres des atterrissages : `MODES` et `THUMP`.
 - `samples.ts`, `impacts.ts` : chargement et lecture des chocs enregistrés. Niveau de chaque matière : `LEVEL`.
@@ -783,7 +794,8 @@ les gains. SwiftShader et llvmpipe effectuent le rendu sur le processeur.
 
 ## Crédits
 
-Synthèse du moteur adaptée de [Engine Sound Synth](https://github.com/rawcommit-dev/engine-sound-synth)
+Moteurs simulés (`native/engine/`, `src/audio/engine.wasm`) adaptés de [FIRING ORDER](https://github.com/Meenic/firing-order), © 2026 Meenic, [licence MIT](public/licenses/firing-order.txt).
+Moteurs de secours adaptés de [Engine Sound Synth](https://github.com/rawcommit-dev/engine-sound-synth)
 dans `src/audio/vendor/rawcommit.js`, © 2026 RawCommit, [licence MIT](public/licenses/rawcommit.txt).
 
 Intérieur du camion : « Ford F150 Raptor » par David_Holiday, Sketchfab, licence CC BY 4.0, modifié (crédit obligatoire, affiché dans le jeu).

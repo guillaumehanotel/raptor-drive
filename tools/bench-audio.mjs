@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
-import { bundle, RATE, synthesizer } from './worklet.mjs';
+import { bundle, RATE, simulate, synthesizer } from './worklet.mjs';
 
 const { DIST = 'dist', VOICE, SAVE, MODULE, SCENES = 'downshift,hundred', CHROME = '1' } = process.env;
 const motors = process.argv.slice(2).length ? process.argv.slice(2) : ['ranger', 'impala', 'batmobile', 'sv650', 'multipla', 'landcruiser'];
@@ -27,7 +27,7 @@ if (!MODULE) {
   // The name of a property is the only string that compares as fast as one written in the code.
   const [motor] = Object.keys({ [motors[0]]: 0 });
   const synth = synthesizer(DIST), engine = Object.getPrototypeOf(synth.processor.synth.engine), { render } = engine;
-  if (VOICE === 'simulated') { synth.send({ engine: wasm() }); await new Promise((done) => setTimeout(done, 300)); }
+  if (VOICE === 'simulated') await simulate(synth);
   let own = 0;
   engine.render = function (...a) { const from = performance.now(); render.apply(this, a); own += performance.now() - from; };
   const all = [], engines = [], at = (sorted, share) => Math.round(sorted[Math.min(sorted.length - 1, Math.floor(share * sorted.length))] * 1000);
@@ -61,7 +61,7 @@ async function inChrome() {
         await context.audioWorklet.addModule(worklet);
         const node = new AudioWorkletNode(context, 'vehicle-synth', { numberOfInputs: 0, outputChannelCount: [2] });
         node.connect(context.destination);
-        if (engine) node.port.postMessage({ engine: new Uint8Array(engine).buffer });
+        if (engine) node.port.postMessage({ engine: new Uint8Array(engine).buffer, steadfast: true });
         node.port.postMessage({ hits: [], telemetry: { motor, rpm: 3000, load: 0.7, running: 1, cranking: 0, gear: 3, shifting: false, speed: 30, contact: 1, slide: 0, sand: 1, gravel: 0, firm: 0, wet: 0,
           suspension: 0, brake: 0, scrape: 0, boost: 0, front: 0, distance: 7, approach: 0 } });
         await new Promise((done) => setTimeout(done, 300));

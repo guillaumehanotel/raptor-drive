@@ -19,6 +19,8 @@ export interface MotorSpec {
   diesel?: boolean;
   /** How fast it revs with nothing to pull, 1 for an ordinary car. */
   spirit?: number;
+  /** Its sound comes from RawCommit even where the simulation runs. */
+  voice?: 'raw';
   /** Only their spread matters: drivetrain.ts sets the final drive from the speed of the vehicle. */
   ratios: readonly number[];
   reverse: number;

@@ -1,8 +1,9 @@
-import { EngineSound } from './engine';
+import { EngineSound, type Voice as EngineVoice } from './engine';
 import { GLASS_FROM, Impact, Takes, type Material } from './impacts';
 import { clamp, Filter, lerp, Noise } from './math';
 import { type Motor, MOTORS } from './motors';
 import type { Samples } from './samples';
+import type { Simulated } from './simulated';
 
 // Against the wind and the blows.
 const ENGINE_LEVEL = 0.6;
@@ -34,7 +35,7 @@ export interface Telemetry {
   front: number; // 0 = heard from behind, 1 = from the front
   distance: number; // m from the listener
   approach: number; // m/s toward the listener
-  solo?: boolean; // the engine alone, to judge it: no tires, no wind, no flames
+  solo?: boolean; // the engine alone, to judge it: neither tires, nor wind, nor flames
 }
 
 type Fall = 'landing' | 'bottom' | 'soft';
@@ -137,12 +138,25 @@ export class VehicleSynth {
   }
 
   set(t: Telemetry): void {
-    if (t.boost > 0.2 && this.target.boost <= 0.2) {
+    if (t.boost > 0.2 && this.target.boost <= 0.2 && !t.solo) {
       this.strike('ignite', 0.75, 0, 0);
       if (t.motor === 'teemto') this.strike('flare', 0.8, 0, 0);
     }
     t.motor = NAMES[t.motor];
     this.target = t;
+  }
+
+  /** The engine simulator, once compiled. Without it, or after null, engines are those of RawCommit. */
+  simulate(simulated: Simulated | null): void {
+    this.engine.simulated = simulated;
+  }
+
+  speak(voice: EngineVoice): void {
+    this.engine.voice = voice;
+  }
+
+  get simulating(): boolean {
+    return this.engine.simulating;
   }
 
   /** The recorded blows arrive once decoded; until then they are silent. */
@@ -210,8 +224,11 @@ export class VehicleSynth {
     const t = this.target;
     // Stronger than in the air of this world, as films do.
     const bend = 1 / (1 - clamp(t.approach, -60, 60) / 140);
-    this.engine.render(t.motor, left.length, t.rpm, t.cut ? 0.1 : t.load, t.gear, t.shifting, t.boost, bend);
-    const { idle, redline } = MOTORS[t.motor], [quiet, loud] = this.engine.levels(t.motor), climb = 0.52 * (redline - idle), others = t.solo ? 0 : 1;
+    // A stopped engine costs nothing.
+    const turning = t.running > 0 || now.running > 0.001;
+    if (turning) this.engine.render(t, left.length, bend);
+    else this.engine.rest();
+    const { idle, redline } = MOTORS[t.motor], [quiet, loud] = this.engine.levels, climb = 0.52 * (redline - idle), others = t.solo ? 0 : 1;
     for (let i = 0; i < left.length; i++) {
       now.rpm += (t.rpm - now.rpm) * ease;
       now.running += (t.running - now.running) * ease;
@@ -308,7 +325,7 @@ export class VehicleSynth {
       const closeness = 1 / (1 + Math.max(0, now.distance - 9) / 16);
       // Keep the idle quiet and ease the gain up with the tachometer.
       const level = lerp(quiet, loud, clamp((now.rpm - idle) / climb, 0, 1));
-      const engineGain = this.engine.gain(t.motor) * now.running * ENGINE_LEVEL * level;
+      const engineGain = turning ? this.engine.gain() * now.running * ENGINE_LEVEL * level : 0;
       for (let c = 0; c < 2; c++) {
         // Pebbles thrown against the floor and the wheel arches, one by one.
         if (noise.unit() < stoneRate) {
@@ -330,7 +347,7 @@ export class VehicleSynth {
           + this.stone[c].band * 0.86;
         const burn = (this.jet[c].low * 0.8 + this.jet[c].band * 0.35) * now.boost * BOOST_LEVEL * lerp(1, 0.7, now.front);
         const air = this.wind[c].low * (0.024 + 0.26 * pace * pace * (1 + 2.5 * this.gust));
-        this.engineFar[c].run(this.engine.sample(c, i, now.front) * engineGain);
+        this.engineFar[c].run(turning ? this.engine.sample(c, i, now.front) * engineGain : 0);
         const road = t.motor === 'teemto' ? 0 : GROUND_LEVEL * (ground + hum) + chain + damping + braking;
         const truck = this.engineFar[c].low * (1 - 0.48 * this.duck) + cranking + (road + rubbing + burn) * others + blows[c];
         const mixed = this.rumbleCut[c].run(truck * closeness + air * others * lerp(0.6, 1, closeness));

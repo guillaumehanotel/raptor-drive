@@ -392,7 +392,7 @@ async function main(): Promise<void> {
   const input = controls.drive;
   const ears = new Ears(vehicle, world, terrain);
   props.onKnock = (material, strength, at) => ears.hit(material, strength, at);
-  const audio = new GameAudio(player);
+  const audio = new GameAudio(player, (event, data) => journal.event(event, data));
   const zombies = new Zombies(scene, world, terrain, audio, () => {
     for (const kit of garage.values()) kit.dirt.clearBlood();
   });

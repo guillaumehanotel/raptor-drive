@@ -1,8 +1,10 @@
 import type { RadioPlayer } from '../radio/player';
 import { Takes } from './impacts';
 import { loadSamples, type SampleKind } from './samples';
+import { FORCED, prepareSimulator } from './simulator';
 import type { Hit, Telemetry } from './synth';
 import workletUrl from './synth.worklet.ts?worker&url';
+import type { News, Reply } from './synth.worklet';
 
 const VOLUME_KEY = 'raptor-drive:truck-volume';
 const VOLUME = 0.68; // leaves room for the radio
@@ -21,8 +23,13 @@ export class GameAudio {
   private gain: GainNode | null = null;
   private ready = false;
   private hushed = false;
+  private readonly simulator: Promise<ArrayBuffer | null>;
+  /** How the sound of engines is made: 'simulated', or 'raw' and why. */
+  engine = 'raw';
 
-  constructor(private readonly radio: RadioPlayer | null) {
+  /** `note` keeps it in the journal. */
+  constructor(private readonly radio: RadioPlayer | null, private readonly note: (event: string, data?: unknown) => void = () => {}) {
+    this.simulator = prepareSimulator((cost) => note('essai du moteur simulé', `${cost} µs par bloc`)).catch((error) => { this.learn({ engine: 'raw', why: error.message }); return null; });
     const volume = Number.parseFloat(localStorage.getItem(VOLUME_KEY) ?? '');
     this.volume = volume >= 0 && volume <= 1 ? volume : 1;
     // Browsers only allow sound after a key press or a click.
@@ -55,7 +62,16 @@ export class GameAudio {
   }
 
   update(telemetry: Telemetry, hits: Hit[]): void {
-    this.node?.port.postMessage({ telemetry, hits });
+    this.tell({ telemetry, hits });
+  }
+
+  private learn(reply: Reply): void {
+    this.engine = 'why' in reply ? `raw : ${reply.why}` : reply.engine;
+    this.note('son du moteur', this.engine);
+  }
+
+  private tell(news: News, transfer: Transferable[] = []): void {
+    this.node?.port.postMessage(news, transfer);
   }
 
   private readonly effects = new Set<AudioBufferSourceNode>();
@@ -107,6 +123,9 @@ export class GameAudio {
     await context.audioWorklet.addModule(workletUrl);
     this.node = new AudioWorkletNode(context, 'vehicle-synth', { numberOfInputs: 0, outputChannelCount: [2] });
     this.node.onprocessorerror = () => console.error('Sound synthesizer failed');
+    this.node.port.onmessage = ({ data }: MessageEvent<Reply>) => this.learn(data);
+    if (FORCED) this.tell({ voice: FORCED });
+    void this.simulator.then((engine) => { if (engine) this.tell({ engine, steadfast: FORCED === 'simulated' }, [engine]); });
     this.gain = context.createGain();
     this.gain.gain.value = 0;
     // The engine and the music together may exceed what the sound card takes.
@@ -115,7 +134,7 @@ export class GameAudio {
     this.radio?.connect(context, limiter);
     this.refresh();
     this.takes.samples = await loadSamples(context);
-    this.node.port.postMessage({ samples: this.takes.samples });
+    this.tell({ samples: this.takes.samples });
     this.ready = true;
   }
 
