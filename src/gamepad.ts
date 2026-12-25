@@ -15,6 +15,7 @@ const COMMANDS: [number, Command][] = [
 const SHORT = 350; // ms: beyond, Y opens the door instead of putting the vehicle back
 const STICK_DEADZONE = 0.14; // worn sticks do not come back exactly to the center
 const TRIGGER_DEADZONE = 0.05;
+const FIRE = { on: 0.35, off: 0.2 }; // of the trigger: a finger that trembles does not shoot twice
 const STEER_CURVE = 1.5; // above 1: finer around the center, same full lock
 const RUMBLE_PERIOD = 0.1; // s between two orders to the motors
 
@@ -35,6 +36,8 @@ export class XboxPad {
   jump = false;
   jumpTap = false;
   abilityTap = false;
+  fire = false;
+  fireTap = false;
   look = { x: 0, y: 0 }; // right stick, y positive = pulled down
   stick = { x: 0, y: 0 }; // left stick, y positive = pulled down
   /** Sticks pushed in since last time. */
@@ -108,7 +111,10 @@ export class XboxPad {
       if (!this.afoot && performance.now() - this.doorSince < SHORT) pressed.push('reset');
       this.doorSince = 0;
     }
-    this.sprint = value(BUTTON.X) > 0.5 || value(BUTTON.RT) > 0.3;
+    this.sprint = value(BUTTON.X) > 0.5;
+    const pulled = this.afoot && value(BUTTON.RT) > (this.fire ? FIRE.off : FIRE.on);
+    this.fireTap = pulled && !this.fire;
+    this.fire = pulled;
     this.jump = down.has(BUTTON.A);
     this.jumpTap = fresh(BUTTON.A) > 0;
     this.abilityTap = fresh(BUTTON.B) > 0;

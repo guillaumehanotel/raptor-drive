@@ -56,6 +56,12 @@ export class Gilbert implements Show {
     private readonly clearing: (places: { x: number; z: number; r: number }[]) => void,
   ) { this.pile = new Pile(scene, world); }
 
+  /** A bullet in something of his: it comes loose. Gives how many others weigh on it. */
+  struck(body: RAPIER.RigidBody): number {
+    for (const board of this.boards) board.struck(body);
+    return this.pile.struck(body);
+  }
+
   get destroyed(): number { return this.memory.destroyed; }
   get lines(): string[] { return verdict(this.drawn, this.pile.fallen(this.play.mark), this.record); }
 

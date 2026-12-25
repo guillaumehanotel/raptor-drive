@@ -8,7 +8,7 @@
 //   - cactus, spines, moustache, brows, sombrero and flower: as they are, upright;
 //   - trousers and boots: each leg straightened at the knee, the boots turned forward, longer legs (LEG);
 //   - left arm and its open glove: laid out sideways, then mirrored for the right side. The gun hand, the
-//     gun and the satchel are dropped, like all the scenery;
+//     gun and the satchel are dropped, like all the scenery. The gun comes back in build-pete-revolver.mjs;
 //   - shirt: its right half, whose sleeve points sideways, and its mirror. The seam is under the poncho;
 //   - poncho: blown aside in the source, brought back to the middle.
 //
@@ -196,7 +196,8 @@ function straighten({ from, bend, to }, ahead, lengths, girth, out) {
   };
 }
 const armMove = straighten(stemLine, new Vector3(0, 1, 0), [ARM.upper, ARM.fore], scale * 1.05, (aside, along, ahead) => new Vector3(ARM.out - 0.02 + along * 1.03, restY + ahead, restZ - aside));
-const armHold = (_, q) => { const x = q.x - ARM.out, e = smooth(x, ARM.upper - 0.05, ARM.upper + 0.05), h = smooth(x, ARM.upper + ARM.fore - 0.03, ARM.upper + ARM.fore + 0.03); return [['arm_L', 1 - e], ['forearm_L', e * (1 - h)], ['hand_L', e * h]]; };
+// `q` may be on the mirrored side.
+const armHold = (_, q) => { const x = Math.abs(q.x) - ARM.out, e = smooth(x, ARM.upper - 0.05, ARM.upper + 0.05), h = smooth(x, ARM.upper + ARM.fore - 0.03, ARM.upper + ARM.fore + 0.03); return [['arm_L', 1 - e], ['forearm_L', e * (1 - h)], ['hand_L', e * h]]; };
 for (const mirrored of [false, true]) add('cactus', 'Cuerpo_Bigote', found.Cuerpo_Bigote, stem.triangles, armMove, mirrored ? swap(armHold) : armHold, mirrored);
 
 // Spines keep their shape: each follows the place it grows on. Those of the other arm are the mirror of these.
@@ -220,10 +221,11 @@ const glove = found.Guantes_Bolsa.pieces.filter((p) => p.triangles.length > 500)
   if (wide.dot(inwards) < 0) wide.negate();
   const frame = frameOf(axis, wide), least = Math.min(...glove.points.map((p) => p.clone().sub(c).dot(axis)));
   const wrist = ARM.out + ARM.upper + ARM.fore, move = (p) => { const q = p.clone().sub(c).applyMatrix4(frame).multiplyScalar(scale); return new Vector3(wrist - ARM.cuff + q.y - least * scale, restY - q.x, restZ + q.z); };
-  const hold = (_, q) => { const h = smooth(q.x, wrist - 0.04, wrist + 0.03); return [['forearm_L', 1 - h], ['hand_L', h]]; };
+  const hold = (_, q) => { const h = smooth(Math.abs(q.x), wrist - 0.04, wrist + 0.03); return [['forearm_L', 1 - h], ['hand_L', h]]; };
   const palm = mean(glove.points.map(move));
   if (Math.abs(palm.y - restY) > 0.1) throw new Error('the glove is not on the arm');
-  for (const mirrored of [false, true]) add('gloves', 'Guantes_Bolsa', found.Guantes_Bolsa, glove.triangles, move, mirrored ? swap(hold) : hold, mirrored);
+  // Two meshes: the right one is hidden while the hand is closed on the gun (build-pete-revolver.mjs).
+  for (const mirrored of [false, true]) add(mirrored ? 'glove_R' : 'glove_L', 'Guantes_Bolsa', found.Guantes_Bolsa, glove.triangles, move, mirrored ? swap(hold) : hold, mirrored);
 }
 
 // The shirt: its right half and the mirror. What crosses the middle is flattened on it. Thinner than in the source,
@@ -311,7 +313,7 @@ for (const [kind, texture] of [['BaseColorTexture', leather.getBaseColorTexture(
 }
 materials.Guantes_Bolsa.setRoughnessFactor(0.85);
 const top = Math.max(...meshes.hat.position.filter((_, i) => i % 3 === 1));
-scene.setExtras({ height: +top.toFixed(3), hip: +hipHeight.toFixed(4), thigh: LEG.thigh, shin: LEG.shin, ankle: +ankle.toFixed(4) });
+scene.setExtras({ height: +top.toFixed(3), hip: +hipHeight.toFixed(4), thigh: LEG.thigh, shin: LEG.shin, ankle: +ankle.toFixed(4), scale: +scale.toFixed(5) });
 
 await doc.transform(
   weld(), prune({ keepLeaves: true, keepAttributes: true }),

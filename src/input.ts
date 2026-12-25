@@ -22,6 +22,8 @@ export interface WalkInput {
   jump: boolean;
   jumpTap: boolean;
   abilityTap: boolean;
+  fire: boolean;
+  fireTap: boolean;
 }
 
 export type Command = 'reset' | 'recenter' | 'view' | 'newWorld' | 'help' | 'horn' | 'map' | 'radio';
@@ -44,6 +46,7 @@ const WALK_KEYS = {
   slow: ['AltLeft'],
   jump: ['Space'],
   ability: ['ControlLeft', 'KeyQ'],
+  fire: ['KeyJ'], // and the mouse, which belongs to Pete
 };
 const DOOR_KEY = 'KeyX';
 const held = new Set([...Object.values(DRIVE_KEYS).flat(), ...Object.values(WALK_KEYS).flat(), RADIO_KEY, DOOR_KEY]);
@@ -52,7 +55,7 @@ const DOOR_HOLD = 0.35; // s the button of the gamepad is held to open the door:
 /** Merges the keyboard, the gamepad and the touch screen: all work at any time, without a setting. */
 export class Controls {
   readonly drive: DriveInput = { throttle: 0, reverse: 0, steer: 0, handbrake: false, boost: false };
-  readonly walk: WalkInput = { x: 0, y: 0, sprint: false, slow: false, jump: false, jumpTap: false, abilityTap: false };
+  readonly walk: WalkInput = { x: 0, y: 0, sprint: false, slow: false, jump: false, jumpTap: false, abilityTap: false, fire: false, fireTap: false };
   /** In or out: pressed just now, and for how long (s). */
   readonly door = { tap: false, held: 0 };
   /** Pete walks: the same keys, sticks and buttons mean something else. */
@@ -135,7 +138,7 @@ export class Controls {
       touch.release();
       look.x = look.y = 0;
       Object.assign(drive, { throttle: 0, reverse: 0, steer: 0, handbrake: true, boost: false });
-      Object.assign(walk, { x: 0, y: 0, sprint: false, slow: false, jump: false, jumpTap: false, abilityTap: false });
+      Object.assign(walk, { x: 0, y: 0, sprint: false, slow: false, jump: false, jumpTap: false, abilityTap: false, fire: false, fireTap: false });
       this.door.tap = false;
       this.door.held = 0;
       tapped.clear();
@@ -156,6 +159,8 @@ export class Controls {
       walk.jump = on('jump') || pad.jump || touch.jump;
       walk.jumpTap = hit('jump') || pad.jumpTap || taps.jump;
       walk.abilityTap = hit('ability') || pad.abilityTap || taps.ability;
+      walk.fire = on('fire') || pad.fire || touch.fire;
+      walk.fireTap = hit('fire') || pad.fireTap || taps.fire;
       look.x = pad.look.x;
       look.y = pad.look.y;
       this.radio = false;
@@ -176,7 +181,7 @@ export class Controls {
   /** On foot any press opens the door. At the wheel, that of the gamepad has to last: a short one puts the vehicle back. */
   private pollDoor(): void {
     const { door, pad, touch } = this, now = performance.now();
-    const quick = this.tapped.has(DOOR_KEY) || this.down.has(DOOR_KEY) || touch.door, down = quick || pad.door;
+    const quick = this.tapped.has(DOOR_KEY) || this.down.has(DOOR_KEY) || touch.takeDoor(), down = quick || pad.door;
     door.tap = false;
     if (!down) {
       this.doorSince = door.held = 0;

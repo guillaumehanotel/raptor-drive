@@ -117,6 +117,23 @@ export class Spray {
     }
   }
 
+  /** One puff, exactly there: smoke out of a barrel, a spark. `weight`: 1 falls like sand, 0 floats. Sizes in m, `life` in s. */
+  puff(at: THREE.Vector3, velocity: THREE.Vector3, color: THREE.Color, size: number, life: number, grow: number, opacity: number, weight: number): void {
+    const i = this.next;
+    this.next = (this.next + 1) % MAX;
+    this.position.setXYZ(i, at.x, at.y, at.z);
+    this.velocity[3 * i] = velocity.x;
+    this.velocity[3 * i + 1] = velocity.y;
+    this.velocity[3 * i + 2] = velocity.z;
+    this.color.setXYZ(i, color.r, color.g, color.b);
+    this.age[i] = 0;
+    this.life[i] = life;
+    this.size[i] = size;
+    this.opacity[i] = opacity;
+    this.grow[i] = grow - 1;
+    this.weight[i] = weight;
+  }
+
   clear(): void {
     this.age.set(this.life);
   }

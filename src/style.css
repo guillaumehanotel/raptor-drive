@@ -206,6 +206,7 @@ body.on-foot:not(.touch) #kills { bottom: var(--margin); }
 #help .caps:has(kbd:nth-child(4)) kbd:nth-child(n) { font-size: 1.4em; }
 #help .caps kbd.second { background: #4b5157; box-shadow: inset 0 -0.13em 0 rgb(0 0 0 / 0.35); color: var(--bone); }
 #help .caps.buttons kbd, #help-camera .caps kbd:not(:only-child) { font-size: 1.5em; }
+#help .caps kbd.long:not(:only-child) { flex: none; font-size: 1.5em; white-space: nowrap; }
 #help kbd.lit, #help .caps kbd.lit { background: var(--amber); box-shadow: inset 0 -0.05em 0 rgb(0 0 0 / 0.35); color: var(--graphite); }
 .action { font-size: 1.44em; font-weight: 700; }
 .gesture { color: var(--muted); font-size: 1.18em; }
@@ -254,6 +255,24 @@ body:is(.pad, .touch) .keys, body:not(.pad) .buttons, body:not(.touch) .touches,
   text-shadow: var(--shadow); font: 700 28px/1 var(--display); font-variant-numeric: tabular-nums; }
 #kills[hidden] { display: none; }
 #kills svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.6)); }
+
+/* The gun: its cylinder from behind, and two marks around whoever he aims at. Only while it is out. */
+.cylinder { display: block; overflow: visible; }
+.cylinder .wheel { transition: transform 0.09s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.cylinder .steel { fill: rgb(24 28 32 / 0.72); stroke: rgb(242 239 230 / 0.55); stroke-width: 2; }
+.cylinder .hole { fill: #0c0e10; }
+.cylinder .case { fill: #dba23f; stroke: var(--bone); stroke-width: 1.6; }
+.cylinder .primer { fill: var(--bone); }
+.cylinder .spent > :not(.hole) { visibility: hidden; }
+#cylinder { position: fixed; right: var(--margin); bottom: calc(var(--margin) + 42px); width: 84px; height: 84px; pointer-events: none; }
+#flawless { position: fixed; right: calc(var(--margin) + 100px); bottom: calc(var(--margin) + 66px); color: var(--amber); font: italic 700 38px/1 var(--display); text-transform: uppercase; text-shadow: 0 2px 6px rgb(0 0 0 / 0.5); pointer-events: none; }
+#mark { position: fixed; left: -1px; top: -1px; width: 2px; height: 2px; pointer-events: none; will-change: transform; }
+#mark svg { display: block; width: 2px; height: 2px; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+#mark[hidden] { display: none; }
+#mark path { stroke: rgb(24 28 32 / 0.7); stroke-width: 5; }
+#mark path + path { stroke: var(--amber); stroke-width: 2.4; }
+#mark.hit path + path { stroke: #fff; }
+@media (prefers-reduced-motion: reduce) { .cylinder .wheel { transition: none; } }
 
 /* Radio: the whole card when something changes, then one line. */
 #playing { position: fixed; right: var(--margin); top: 356px; display: flex; justify-content: flex-end; align-items: center; gap: 12px;
@@ -307,7 +326,7 @@ body:is(.pad, .touch) .keys, body:not(.pad) .buttons, body:not(.touch) .touches,
 #radio-steps i { width: 9px; height: 14px; background: rgb(242 239 230 / 0.17); }
 #radio-steps i.on { background: var(--amber); }
 #title, #verdict, #tricks, #rescue, #help-button, #lesson, #credit { transition-property: display, opacity, translate; }
-.tuning :is(#touch, #title, #verdict, #tricks, #rescue, #prompt, #help-button, #lesson, #credit) { opacity: 0; }
+.tuning :is(#touch, #cylinder, #flawless, #mark, #title, #verdict, #tricks, #rescue, #prompt, #help-button, #lesson, #credit) { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { #stations button, #stations img { transition: none; } }
 
 #credit { position: fixed; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 11px; opacity: 0.75; pointer-events: none; }
@@ -449,7 +468,7 @@ body:has(#verdict:not([hidden])) #tricks { translate: 0 11vh; }
 body.menu:has(#garage:not([hidden])) #credit { display: none; } /* behind the vehicles; also under Crédits */
 
 /* The HUD waits for the driver. */
-body.menu :is(#touch, #place, #compass, #title, #verdict, #tricks, #rescue, #prompt, #map, #playing, #help-button, #lesson, #kills, #speedometer) { visibility: hidden; opacity: 0; }
+body.menu :is(#touch, #cylinder, #flawless, #mark, #place, #compass, #title, #verdict, #tricks, #rescue, #prompt, #map, #playing, #help-button, #lesson, #kills, #speedometer) { visibility: hidden; opacity: 0; }
 /* Drawn once under the loading screen, which must not be opaque or the browser would skip what it covers. */
 body.rehearsal :is(#touch, #place, #compass, #title, #tricks, #rescue, #map, #playing, #help-button, #lesson, #kills, #speedometer) { visibility: visible; opacity: 1; }
 body.rehearsal #loading { opacity: 0.999; transition: none; }
@@ -458,6 +477,8 @@ body.arriving :is(#touch, #place, #compass, #title, #prompt, #map, #playing, #he
 
 @media (max-width: 1100px) { #compass { width: 320px; height: auto; } #region { font-size: 26px; } }
 @media (max-height: 900px) { #menu { --strip: 218px; } #garage { padding-block: 10px; gap: 7px; } #garage-head { font-size: 24px; } #menu #garage-strip button { padding-bottom: 5px; font-size: 15px; } }
+@media (max-height: 800px) { #help section { padding-top: 1.6em; padding-bottom: 1em; } }
+@media (max-height: 740px) { #help-foot .rows li { min-height: 4.2em; } }
 @media (max-height: 740px) {
   #menu { --strip: 168px; } #garage { padding-block: 9px 10px; } #garage-head { font-size: 22px; }
   #menu #garage-strip button { padding-block: 3px; } #garage-strip button:not(.failed) span { display: none; } }
@@ -525,13 +546,17 @@ body.touch > :not(dialog, main) { touch-action: none; }
 #touch-boost::before { content: ''; position: absolute; inset: -4px; border-radius: 50%; background: conic-gradient(var(--amber) var(--left, 0%), transparent 0);
   mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); }
 #touch-boost.lit::before { background: conic-gradient(var(--bone) var(--left, 0%), transparent 0); }
-/* On foot: a jump under the right thumb, the cactus beside it. The rest of that side turns the view. */
+/* On foot: the gun under the right thumb, then the jump and the cactus along its arc. The rest of that side turns the view. */
 /* --move: one pixel at the size asked, less when the stick leaves no room for that. */
-#touch > #touch-moves { --move: min(1px * var(--unit), (100vw - 2 * var(--margin) - var(--stick) - 8px) / 180); position: fixed; right: var(--margin); bottom: var(--thumbs); display: none; align-items: flex-end; gap: calc(12 * var(--move)); pointer-events: none; }
+#touch > #touch-moves { --move: min(1px * var(--unit), (100vw - 2 * var(--margin) - var(--stick) - 8px) / 262); position: fixed; right: var(--margin); bottom: var(--thumbs); display: none; align-items: flex-end; gap: calc(12 * var(--move)); pointer-events: none; }
 .on-foot #touch > #touch-moves { display: flex; }
-#touch-moves button { width: calc(76 * var(--move)); height: calc(76 * var(--move)); border-radius: 50%; pointer-events: auto; }
-#touch-moves #touch-jump { order: 1; width: calc(92 * var(--move)); height: calc(92 * var(--move)); margin-bottom: calc(26 * var(--move)); }
+#touch-moves button { width: max(44px, 64 * var(--move)); height: max(44px, 64 * var(--move)); border-radius: 50%; pointer-events: auto; }
+#touch-moves #touch-jump { width: max(44px, 74 * var(--move)); height: max(44px, 74 * var(--move)); margin-bottom: calc(18 * var(--move)); }
+#touch-moves #touch-fire { width: max(56px, 98 * var(--move)); height: max(56px, 98 * var(--move)); }
 #touch #touch-moves svg { width: 42%; height: 42%; }
+#touch #touch-moves .cylinder { width: 88%; height: 88%; }
+.touch #cylinder { display: none; }
+.touch #flawless { left: 0; right: 0; bottom: calc(var(--floor) + 40px); font-size: 28px; text-align: center; }
 #touch #touch-door { position: fixed; z-index: 1; left: calc(var(--margin) + 54px); bottom: calc(var(--thumbs) + var(--stick) + 10px); width: 44px; height: 44px; border-radius: 50%; }
 .on-foot:not(.near-vehicle) #touch #touch-door { display: none; }
 .near-vehicle #touch #touch-door { opacity: 1; background: var(--bone); color: var(--graphite); }
@@ -541,7 +566,7 @@ body.touch > :not(dialog, main) { touch-action: none; }
 .tilting.on-foot #touch-steering { display: block; }
 .tilting.on-foot #touch :is(#touch-horn, #touch-door) { bottom: calc(var(--thumbs) + var(--stick) + 10px); }
 .lefty #touch-steering { left: auto; right: 0; }
-.lefty #touch > #touch-moves { right: auto; left: var(--margin); flex-direction: row-reverse; }
+.lefty #touch > #touch-moves { right: auto; left: var(--margin); direction: rtl; }
 .lefty #touch #touch-door { left: auto; right: calc(var(--margin) + 54px); }
 .lefty #touch-stick, .lefty #touch #touch-horn { left: auto; right: var(--margin); }
 .lefty #touch-pedals { right: auto; left: 0; padding-inline: var(--margin) 24px; }
@@ -579,6 +604,11 @@ body.menu:has(#settings :is(#touch-size, #touch-opacity, [name^='touch-']):focus
 /* Beside the door button it speaks of, off Pete. */
 .touch.on-foot #prompt:not(.said) { inset: auto auto calc(var(--thumbs) + var(--stick) + 10px) calc(var(--margin) + 106px); box-sizing: border-box; height: 44px; margin: 0; }
 .touch.on-foot.lefty #prompt:not(.said) { left: auto; right: calc(var(--margin) + 106px); }
+/* The buttons of Pete take its place: over the gun. In portrait there is room left under them. */
+@media not ((max-width: 600px) and (orientation: portrait)) {
+  .touch.on-foot #kills { left: auto; right: var(--margin); bottom: calc(var(--thumbs) + 98px * var(--unit) + 14px); transform-origin: right center; }
+  .touch.on-foot.lefty #kills { right: auto; left: var(--margin); transform-origin: left center; }
+}
 /* No compass on a small screen: the way back to the vehicle is written. */
 .touch.on-foot #details { display: block; }
 #help kbd svg:not(.glyph), #lesson kbd svg:not(.glyph) { width: 1em; height: 1em; }
@@ -662,13 +692,20 @@ body.menu:has(#settings :is(#touch-size, #touch-opacity, [name^='touch-']):focus
   .lefty #touch #touch-horn { left: auto; right: calc(var(--margin) + var(--stick) + 8px); }
   .touch #touch #touch-door, .touch.tilting.on-foot #touch #touch-door { left: calc(var(--margin) + var(--stick) + 60px); bottom: var(--thumbs); }
   .touch.lefty #touch #touch-door { left: auto; right: calc(var(--margin) + var(--stick) + 60px); }
-  .touch.on-foot #prompt:not(.said) { bottom: var(--thumbs); left: calc(var(--margin) + var(--stick) + 112px); }
-  .touch.on-foot.lefty #prompt:not(.said) { left: auto; right: calc(var(--margin) + var(--stick) + 112px); }
+  .touch.on-foot #prompt:not(.said) { bottom: calc(var(--thumbs) + 52px); left: calc(var(--margin) + var(--stick) + 8px); } /* over the horn and the door */
+  .touch.on-foot.lefty #prompt:not(.said) { left: auto; right: calc(var(--margin) + var(--stick) + 8px); }
 }
 @media (max-width: 600px) and (orientation: portrait) {
   body.touch { --thumbs: calc(var(--floor) + 78px); }
   .touch #touch-actions { left: var(--margin); right: auto; top: calc(var(--top) + 66px); } /* under the three lines of the place */
   .touch #place { max-width: calc(100vw - 2 * var(--margin) - 288px * var(--map) - 16px); }
+  /* No room beside the stick for three in a row: the jump goes over the gun. */
+  .on-foot #touch > #touch-moves { --move: min(1px * var(--unit), (100vw - 2 * var(--margin) - var(--stick) - 8px) / 176); display: grid; grid-template: '. jump' 'ability fire'; place-items: end center; }
+  #touch-moves #touch-jump { grid-area: jump; margin: 0; }
+  #touch-moves #touch-ability { grid-area: ability; }
+  #touch-moves #touch-fire { grid-area: fire; }
+  .touch.on-foot #prompt:not(.said) { left: var(--margin); bottom: calc(var(--thumbs) + var(--stick) + 86px); }
+  .touch.on-foot.lefty #prompt:not(.said) { left: auto; right: var(--margin); }
   .touch #playing { top: calc(var(--top) + 118px); max-width: 70vw; }
   .touch #tricks { top: 210px; flex-direction: column; align-items: center; gap: 8px; }
   /* The title above the vehicle, the buttons under it. */

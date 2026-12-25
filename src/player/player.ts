@@ -12,6 +12,10 @@ import type { Tracks } from '../tracks';
 import { GRAVITY, type Vehicle } from '../vehicle';
 import { Animator, type Motion } from './animation';
 import { Ball, ROLL } from './ball';
+import type { Gilbert } from '../gilbert';
+import type { Zombies } from '../zombies';
+import { Combat } from './combat/combat';
+import type { WeaponModel } from './combat/weapon-model';
 import { type Followed, Handover, WalkCamera } from './camera';
 import { BODY, Character, SEEN } from './character';
 import { DOOR, Doors, INTO, RECALL } from './doors';
@@ -56,6 +60,11 @@ export interface Setting {
   drivetrain: Drivetrain;
   weather: { wind: number; gust: number; direction: THREE.Vector2; wet: number };
   tint: THREE.Color;
+  daylight: { night: number };
+  zombies: Zombies;
+  gilbert: Gilbert;
+  /** Missing when its file did not come: he keeps his hands free. */
+  weapon: WeaponModel | null;
   /** Escape, on foot. */
   onEscape: () => void;
 }
@@ -84,6 +93,7 @@ export class Hero {
   readonly doors: Doors;
   readonly parked: Parked;
   readonly effects: Effects;
+  readonly combat: Combat | null;
   /** What the wind, the blasts and the shocks push. */
   readonly subject: { mass(): number; linvel(): { x: number; y: number; z: number }; applyImpulse(v: { x: number; y: number; z: number }, wake: boolean): void };
 
@@ -123,8 +133,9 @@ export class Hero {
   private readonly turn = new THREE.Quaternion();
   private readonly spare = new THREE.Vector3();
   private readonly other = new THREE.Vector3();
-  private readonly motion: Motion = { state: 'driving', speed: 0, up: 0, grounded: true, turning: 0, ahead: 0, left: 0, slope: 0, bank: 0, sprinting: false, sliding: false, about: false, air: 0, impact: 0, sinceLanding: 9, path: 0, roll: 0, crossing: 0, lookSide: 0, lookUp: 0, vehicle: null, wind: 0 };
+  private readonly motion: Motion = { state: 'driving', speed: 0, up: 0, grounded: true, turning: 0, ahead: 0, left: 0, slope: 0, bank: 0, sprinting: false, sliding: false, about: false, air: 0, impact: 0, sinceLanding: 9, path: 0, roll: 0, crossing: 0, lookSide: 0, lookUp: 0, vehicle: null, wind: 0, drift: 0 };
   private readonly followed: Followed;
+  private readonly stance = { at: new THREE.Vector3(), heading: 0, speed: 0 };
 
   constructor(private readonly set: Setting, public vehicle: Vehicle, readonly figure: Figure) {
     const { world, terrain, camera, canvas, sound, spray, tracks, drivetrain } = set;
@@ -136,9 +147,11 @@ export class Hero {
     this.doors = new Doors(world, terrain, this.character);
     this.parked = new Parked(terrain, () => drivetrain.cut());
     this.effects = new Effects(sound, spray, tracks, terrain, this.walk);
+    this.combat = set.weapon && new Combat({ world, terrain, camera, spray, sound, weather: set.weather, zombies: set.zombies, gilbert: set.gilbert, props: set.props }, figure, set.weapon, this.animator, this.camera, this.effects);
+    document.getElementById('touch-fire')!.hidden = !this.combat;
     this.pointer = new Pointer(canvas, set.onEscape);
     this.prompt = new Prompt(() => { this.door = true; });
-    this.followed = { state: 'walking', at: this.position, heading: 0, speed: 0, sprinting: false, own: null };
+    this.followed = { state: 'walking', at: this.position, heading: 0, speed: 0, sprinting: false, aimed: null, armed: false, own: null };
     this.animator.onStep = (side) => {
       if (this.state === 'walking') this.effects.step(this.position, this.heading, this.motion.speed, side);
     };
@@ -169,6 +182,7 @@ export class Hero {
     if (!active) {
       Object.assign(intent, { x: 0, y: 0, sprint: false, slow: false, jump: false, held: false });
       this.ability = false;
+      this.combat?.control(false, false, false);
       this.prompt.offer(null, dt);
       return;
     }
@@ -178,6 +192,7 @@ export class Hero {
       // Kept until a step of the physics has seen them.
       intent.jump ||= walk.jumpTap;
       this.ability ||= walk.abilityTap;
+      this.combat?.control(true, walk.fire || mouse.fire, walk.fireTap || mouse.fireTap, this.state === 'walking' || (this.state === 'ball' && this.auto));
       this.camera.turn(mouse.x + drag.x + look.x * STICK_TURN * dt, mouse.y + drag.y + 0.75 * look.y * STICK_TURN * dt);
       this.camera.zoom(mouse.zoom * touch.takePinch() * Math.exp(-1.2 * controls.pad.zoom * dt));
     } else this.set.controls.touch.takeDrag();
@@ -260,7 +275,8 @@ export class Hero {
       else if (ball.shock > 2.5) { this.effects.bounce(ball.at, ball.shock, false); this.jolt = Math.max(this.jolt, ball.shock / 22); }
     } else if (ball.shock > 4) { this.effects.bounce(ball.at, ball.shock, false); this.jolt = Math.max(this.jolt, ball.shock / 22); }
     this.effects.roll(ball.at, ball.velocity, ROLL.radius, ball.touching);
-    if (this.auto && this.rolled > 0.5 && ball.touching && ball.velocity.length() < ROLL.slow) this.unroll(false);
+    // Knocked over, he gets up by himself, and at once when he is asked to shoot.
+    if (this.auto && this.rolled > 0.5 && ball.touching && (ball.velocity.length() < ROLL.slow || this.combat?.wanted)) this.unroll(false);
   }
 
   private stepWalk(dt: number): void {
@@ -272,6 +288,14 @@ export class Hero {
       const soil = character.grounded && flat < ROOTS.still && character.normal.y > ROOTS.lean && walk.ground.hard < ROOTS.hard && !(character.support?.parent() && !character.support.parent()!.isFixed());
       if (soil) this.takeRoot(); else this.curl(false);
       return;
+    }
+    const { combat, stance } = this;
+    if (combat) {
+      stance.at.copy(character.at);
+      stance.heading = walk.heading;
+      stance.speed = Math.hypot(character.velocity.x, character.velocity.z);
+      combat.step(stance, dt);
+      walk.aimed = combat.facing;
     }
     walk.before(intent, this.camera.yaw, dt);
     character.step(dt);
@@ -285,6 +309,7 @@ export class Hero {
 
   private stepThrown(dt: number): void {
     const { character, intent, walk } = this, { velocity } = character;
+    this.combat?.hold();
     this.aloft += dt;
     if (intent.jump && this.mayGlide(this.aloft)) { this.unfold(); return; }
     if (this.ability) { this.curl(false); return; }
@@ -424,6 +449,7 @@ export class Hero {
 
   private leaveSeat(brake: boolean): void {
     const { controls } = this.set;
+    this.combat?.reset();
     this.leaving = this.stopped = 0;
     controls.afoot = true;
     controls.hush();
@@ -460,6 +486,7 @@ export class Hero {
   /** Gets in. */
   private mount(): void {
     this.ball.disable();
+    this.combat?.drop();
     const { vehicle } = this;
     this.from.copy(this.position);
     this.seatFeet(this.to);
@@ -493,6 +520,7 @@ export class Hero {
     this.state = 'driving';
     this.character.disable();
     this.ball.disable();
+    this.combat?.reset();
     this.figure.show(false);
     this.figure.sail.open = 0;
     this.parked.end(vehicle);
@@ -522,15 +550,17 @@ export class Hero {
   /** The one he has now. On foot, it comes next to him. */
   adopt(vehicle: Vehicle): void {
     this.vehicle = vehicle;
+    this.combat?.reset();
     if (!this.out) return;
     this.doors.recall(vehicle, this.position, this.view);
     this.parked.begin(true);
   }
 
   /** The cursor is needed elsewhere: the map, the help. */
-  rest(): void { this.pointer.want(false, false); }
+  rest(): void { this.pointer.want(false, false); this.combat?.control(false, false, false); }
 
   private takeRoot(): void {
+    this.combat?.drop();
     this.state = 'rooted';
     this.rooted = 0;
     this.effects.say('roots', this.character.at, 0.4);
@@ -553,6 +583,7 @@ export class Hero {
       if (!auto && flat > 0.3) { velocity.x *= 1 + ROLL.push / flat; velocity.z *= 1 + ROLL.push / flat; }
       else if (!auto) { velocity.x += Math.sin(walk.heading) * ROLL.push; velocity.z += Math.cos(walk.heading) * ROLL.push; }
     }
+    this.combat?.drop(auto);
     this.heading = walk.heading;
     this.state = 'ball';
     this.rolled = 0;
@@ -596,6 +627,7 @@ export class Hero {
   }
 
   private unfold(): void {
+    this.combat?.drop();
     this.flight.open(this.character.velocity, this.walk.heading);
     this.state = 'gliding';
     this.aloft = 0;
@@ -721,7 +753,7 @@ export class Hero {
     position.copy(drawn);
     this.view = this.camera.yaw;
     this.tell(grounded, dt);
-    this.draw(dt);
+    this.draw(alpha, dt);
   }
 
   /** What the animation has to know. */
@@ -755,6 +787,10 @@ export class Hero {
     m.path = this.flight.slope;
     m.roll = this.flight.roll;
     m.crossing = this.crossing;
+    // He may go one way and face another. Below a slow step it means nothing.
+    const flat = Math.hypot(velocity.x, velocity.z), drift = state === 'walking' && !walk.sliding && flat > 0.5 ? wrap(Math.atan2(velocity.x, velocity.z) - heading) : 0;
+    m.drift = wrap(m.drift + wrap(drift - m.drift) * (1 - Math.exp(-(walk.aimed === null ? 9 : 14) * dt)));
+    if (walk.aimed === null && Math.abs(drift) < 1.6 && Math.abs(m.drift) < 0.02) m.drift = 0;
     const side = wrap(camera.yaw - heading), there = vehicle.body.position, dx = there.x - position.x, dz = there.z - position.z;
     m.lookSide = Math.abs(side) < 1.8 ? side : 0;
     m.lookUp = camera.pitch + 0.16;
@@ -762,9 +798,10 @@ export class Hero {
     m.wind = Math.hypot(velocity.x - this.wind.x * 1.5, velocity.z - this.wind.y * 1.5);
   }
 
-  private draw(dt: number): void {
+  private draw(alpha: number, dt: number): void {
     const { figure, animator, motion, position, heading, state, spin, set: { terrain, tint } } = this, { root, tilt, sail } = figure;
     figure.place(position.x, position.y, position.z, state === 'ball' ? 0 : heading);
+    this.combat?.brace(heading, motion.speed, alpha, dt);
     animator.update(motion, dt);
     if (state === 'ball') {
       root.position.y += ROLL.radius - PIVOT;
@@ -772,6 +809,11 @@ export class Hero {
     } else if (spin.w ** 2 < 0.9999) {
       spin.slerp(WHOLE, 1 - Math.exp(-16 * dt));
       tilt.quaternion.multiply(spin);
+    }
+    if (this.combat) {
+      this.combat.draw(this.set.daylight.night, dt);
+      this.jolt = Math.max(this.jolt, this.combat.jolt);
+      this.combat.jolt = 0;
     }
     sail.update(state === 'gliding', state === 'gliding' ? Math.min(1, 0.15 + this.flight.speed / 26 + (this.flight.stalled ? 0.4 : 0)) : 0.2, dt);
     sail.mesh.rotation.set(-0.8 * this.flight.slope - 0.12, 0, -this.flight.roll);
@@ -793,6 +835,8 @@ export class Hero {
       followed.heading = this.heading;
       followed.speed = Math.hypot(this.velocity.x, this.velocity.z);
       followed.sprinting = this.walk.sprinting && this.motion.speed > 5;
+      followed.aimed = this.state === 'walking' ? this.combat?.facing ?? null : null;
+      followed.armed = !!this.combat && this.combat.gun.out && this.combat.gun.state !== 'holstering';
       followed.own = isCrossing(this.state) ? this.vehicle.collider : this.character.ignored;
       this.camera.update(followed, dt);
     }

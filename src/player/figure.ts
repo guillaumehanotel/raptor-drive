@@ -44,6 +44,8 @@ export class Figure {
   readonly shadow = blob();
   readonly sail: Sail;
   readonly sunlight = { value: 1 };
+  /** A flash close to him: where, seen from the camera (m), then its strength. No lamp: one more would change every program of the game. */
+  readonly flash = { value: new THREE.Vector4(0, 0, 0, 0) };
   measures: Measures = { height: 1.389, hip: 0.4824, thigh: 0.24, shin: 0.168, ankle: 0.0744 };
   private poncho?: THREE.Object3D;
 
@@ -57,32 +59,48 @@ export class Figure {
     }
   }
 
-  private constructor(model: THREE.Object3D | null) {
-    const prepare = (material: THREE.Material) => {
-      material.onBeforeCompile = (shader) => sunTruck(shader, this.sunlight);
-      material.customProgramCacheKey = () => 'pete';
+  private readonly worn = new Map<string, THREE.Material>();
+  private readonly known = new Map<string, THREE.Material>();
+
+  /** The matter of a piece he wears or carries: by name, the same for all that is cut in it. */
+  dress(own: THREE.MeshStandardMaterial): THREE.Material {
+    let material = this.worn.get(own.name);
+    if (!material) {
+      material = own.map ? own : (this.known.get(own.name) ?? own).clone();
+      this.prepare(material);
+      this.worn.set(own.name, material);
+    }
+    return material;
+  }
+  private readonly prepare = (material: THREE.Material): void => {
+    material.onBeforeCompile = (shader) => {
+      sunTruck(shader, this.sunlight);
+      shader.uniforms.uFlash = this.flash;
+      shader.fragmentShader = `uniform vec4 uFlash;\n${shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        if (uFlash.w > 0.0) {
+          vec3 toFlash = uFlash.xyz + vViewPosition;
+          float farFlash = dot(toFlash, toFlash);
+          reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.56, 0.2) * uFlash.w * max(0.0, 0.25 + 0.75 * dot(normal, toFlash * inversesqrt(farFlash + 1e-4))) / (0.12 + 7.0 * farFlash);
+        }`)}`;
     };
+    material.customProgramCacheKey = () => 'pete';
+  };
+
+  private constructor(model: THREE.Object3D | null) {
+    const { prepare } = this;
     const body = new THREE.Group();
     body.position.y = -PIVOT;
     this.tilt.position.y = PIVOT;
     this.tilt.add(body);
     this.root.add(this.tilt);
     // The textures are those of the rider: one file, one upload.
-    const known = new Map<string, THREE.Material>(), worn = new Map<string, THREE.Material>();
-    Rider.pete?.model.traverse((o) => { if (o instanceof THREE.Mesh) known.set(o.material.name, o.material); });
+    Rider.pete?.model.traverse((o) => { if (o instanceof THREE.Mesh) this.known.set(o.material.name, o.material); });
     if (model) {
       Object.assign(this.measures, model.userData.height ? model.userData : {});
       body.add(model);
       model.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;
-        const own = o.material as THREE.MeshStandardMaterial;
-        let material = worn.get(own.name);
-        if (!material) {
-          material = own.map ? own : (known.get(own.name) ?? own).clone();
-          prepare(material);
-          worn.set(own.name, material);
-        }
-        o.material = material;
+        o.material = this.dress(o.material as THREE.MeshStandardMaterial);
         o.castShadow = o.receiveShadow = true;
         o.frustumCulled = false; // always before the camera
         if (o instanceof THREE.SkinnedMesh) o.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.7, 0), 1.6);

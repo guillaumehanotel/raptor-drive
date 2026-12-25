@@ -19,6 +19,9 @@ export interface Breed {
   grip: number;   // m further before it gives up
   space: number;  // m kept between two of them
   height: number; // m, half of what must be on screen for it to be drawn
+  tall: number;   // m, standing, for who aims at it
+  wide: number;   // m, half its width
+  hits: number;   // bullets it takes
 }
 
 const steady = () => 1;
@@ -37,12 +40,15 @@ export const HAZMAT: Breed = {
   grip: 0,
   space: 0.72,
   height: 1.5,
+  tall: 1.72,
+  wide: 0.3,
+  hits: 1,
 };
 
 // m/s at which the feet do not slide, from the clips themselves (`extras.speed` in the files).
 const RUN = 3.96, CHARGE = 5.87;
 
-const uruk = (file: string): Breed => ({
+const uruk = (file: string, hits: number): Breed => ({
   file,
   family: 'uruk',
   clips: {
@@ -58,9 +64,12 @@ const uruk = (file: string): Breed => ({
   grip: 12,
   space: 1.1,
   height: 2.1, // blades held high
+  tall: 1.9,
+  wide: 0.36,
+  hits,
 });
 
-export const URUKS = [uruk('uruk-dual-swords.glb'), uruk('uruk-helmet-shield.glb')];
+export const URUKS = [uruk('uruk-dual-swords.glb', 2), uruk('uruk-helmet-shield.glb', 3)];
 export const BREEDS = [HAZMAT, ...URUKS];
 
 export function clipOf(model: GLTF, { name }: Clip): THREE.AnimationClip {

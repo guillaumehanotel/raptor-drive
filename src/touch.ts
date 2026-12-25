@@ -10,6 +10,9 @@ import jumpIcon from '@tabler/icons/outline/arrow-big-up-line.svg?raw';
 import abilityIcon from '@tabler/icons/outline/cactus.svg?raw';
 import type { Command } from './input';
 
+/** Drawn like the others: the cylinder of a revolver. */
+const fireIcon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="6.8" r="1.5"/><circle cx="16.5" cy="9.4" r="1.5"/><circle cx="16.5" cy="14.6" r="1.5"/><circle cx="12" cy="17.2" r="1.5"/><circle cx="7.5" cy="14.6" r="1.5"/><circle cx="7.5" cy="9.4" r="1.5"/></svg>';
+
 const STICK = { reach: 0.38, deadzone: 0.1, curve: 1.4 }; // share of its width to full lock, share of that, above 1: finer around the center
 const LOOK = { x: 0.0025, y: 0.01 }; // share of a full glance per pixel
 const TURN = 0.0062; // rad per pixel, for the view of Pete
@@ -29,10 +32,10 @@ const ACTIONS: [Command, string, string][] = [
 export const TOUCH_ICONS = {
   throttle: throttleIcon, reverse: brakeIcon, handbrake: handbrakeIcon, boost: boostIcon,
   help: pauseIcon, radio: radioIcon, horn: hornIcon,
-  door: doorIcon, jump: jumpIcon, ability: abilityIcon,
+  door: doorIcon, jump: jumpIcon, ability: abilityIcon, fire: fireIcon,
 };
-type Move = 'jump' | 'ability' | 'door';
-const MOVES: [Move, string, string][] = [['ability', 'Se rouler en boule ou prendre racine', abilityIcon], ['jump', 'Sauter, ouvrir le poncho', jumpIcon], ['door', 'Descendre ou monter', doorIcon]];
+type Move = 'jump' | 'ability' | 'door' | 'fire';
+const MOVES: [Move, string, string][] = [['ability', 'Se rouler en boule ou prendre racine', abilityIcon], ['jump', 'Sauter, ouvrir le poncho', jumpIcon], ['fire', 'Tirer', ''], ['door', 'Descendre ou monter', doorIcon]];
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -64,8 +67,9 @@ export class TouchControls {
   readonly walk = { x: 0, y: 0 }; // positive = right, up
   sprint = false;
   jump = false;
-  door = false;
-  private readonly taps = { jump: false, ability: false };
+  private door = false;
+  fire = false;
+  private readonly taps = { jump: false, ability: false, fire: false, door: false };
   private readonly fingers = new Map<number, Move>();
   private readonly dragged = { x: 0, y: 0 };
   private readonly base = $('touch-stick');
@@ -132,17 +136,25 @@ export class TouchControls {
     return DRAG;
   }
 
-  takeTaps(): { jump: boolean; ability: boolean } {
+  takeTaps(): { jump: boolean; ability: boolean; fire: boolean } {
     TAPS.jump = this.taps.jump;
     TAPS.ability = this.taps.ability;
-    this.taps.jump = this.taps.ability = false;
+    TAPS.fire = this.taps.fire;
+    this.taps.jump = this.taps.ability = this.taps.fire = false;
     return TAPS;
+  }
+
+  /** Held, or tapped since last time: a tap may be shorter than an image. */
+  takeDoor(): boolean {
+    const down = this.door || this.taps.door;
+    this.taps.door = false;
+    return down;
   }
 
   private listenMove(button: HTMLElement, move: Move): void {
     hold(button, (e) => {
       this.fingers.set(e.pointerId, move);
-      if (move !== 'door') this.taps[move] = true;
+      this.taps[move] = true;
       this.holdMoves();
     }, () => {}, (id) => { if (this.fingers.delete(id)) this.holdMoves(); });
   }
@@ -151,6 +163,7 @@ export class TouchControls {
     const down = [...this.fingers.values()];
     this.jump = down.includes('jump');
     this.door = down.includes('door');
+    this.fire = down.includes('fire');
     for (const [move] of MOVES) $(`touch-${move}`).classList.toggle('lit', down.includes(move));
   }
 
@@ -160,7 +173,7 @@ export class TouchControls {
     button.tabIndex = -1; // the keyboard has its own keys, and the space bar must stay the handbrake
     button.ariaLabel = label;
     button.innerHTML = icon;
-    button.querySelector('svg')!.setAttribute('aria-hidden', 'true');
+    button.querySelector('svg')?.setAttribute('aria-hidden', 'true'); // that of the gun is drawn with its rounds
     return button;
   }
 
@@ -254,7 +267,7 @@ export class TouchControls {
   }
 }
 
-const DRAG = { x: 0, y: 0 }, TAPS = { jump: false, ability: false };
+const DRAG = { x: 0, y: 0 }, TAPS = { jump: false, ability: false, fire: false };
 
 /** Follows each finger put down on `zone`, even once it has left it. */
 function hold(zone: HTMLElement, down: (e: PointerEvent) => void, move: (e: PointerEvent) => void, up: (id: number) => void): void {

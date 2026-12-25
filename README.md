@@ -22,7 +22,7 @@ Après un nouvel export des véhicules, lancer `node --experimental-strip-types 
 
 Commandes : Z/↑ accélérer · S/↓ freiner puis reculer · Q/D ou ←/→ tourner · Espace frein à main · Maj ou Alt gauche boost (X à la manette) · M carte · R remettre sur ses roues · Échap menu.
 
-À pied : X descendre ou monter · Z/Q/S/D marcher · Maj courir · Espace sauter, puis ouvrir le poncho · Ctrl boule, ou racines à l'arrêt · G siffler le véhicule.
+À pied : X descendre ou monter · Z/Q/S/D marcher · Maj courir · clic gauche ou J tirer · Espace sauter, puis ouvrir le poncho · Ctrl boule, ou racines à l'arrêt · G siffler le véhicule.
 
 Caméra (comme dans Blender) : clic molette orbiter · Maj + clic molette déplacer · molette zoomer · C recentrer · V (ou B à la manette) vue conducteur.
 
@@ -287,7 +287,8 @@ et le reste du jeu lui demande où est le joueur. Architecture, suivi et points 
 |---|---|---|---|
 | Descendre (sous 8 km/h), monter | X | Y maintenu, puis Y | porte |
 | Sauter en marche | X maintenu | Y maintenu | porte maintenue |
-| Marcher, courir | Z/Q/S/D, Maj | stick gauche, X ou RT | rond, pouce poussé dehors |
+| Marcher, courir | Z/Q/S/D, Maj | stick gauche, X | rond, pouce poussé dehors |
+| Tirer ; maintenir pour enchaîner | clic gauche ou J | RT | barillet |
 | Marcher lentement | Alt gauche | stick à peine penché | pouce à peine glissé |
 | Regarder, zoomer | souris, molette | stick droit | un doigt, deux doigts |
 | Sauter ; en l'air, ouvrir ou fermer le poncho | Espace | A | flèche |
@@ -303,12 +304,34 @@ et le reste du jeu lui demande où est le joueur. Architecture, suivi et points 
   pour être vu, il revient derrière la caméra. Retourné, `X` le redresse.
 - **Réglages** : `PACE` et `JUMP` (`locomotion.ts`), `ROLL` (`ball.ts`), `FLIGHT` (`glider.ts`), `EJECT`, `LANDING` et `ROOTS` (`player.ts`), `DOOR` et
   `RECALL` (`doors.ts`), `VIEW` (`camera.ts`), `STYLE` (`animation.ts`).
-- **Modèle** : `node tools/build-pete-walking.mjs` redresse les pièces du Pete de firaira et leur donne 25 os (`public/models/pete-walking.glb`, 214 Ko ;
+- **Modèle** : `node tools/build-pete-walking.mjs` redresse les pièces du Pete de firaira et leur donne 25 os (`public/models/pete-walking.glb`, 212 Ko ;
   les textures communes viennent de `pete.glb`). La marche n'est pas dans le fichier : elle est calculée à partir de la vitesse réelle.
 - **Limites** : les portières ne s'ouvrent pas ; voyager par la carte ou changer de désert le remet au volant.
 
 Vite lancé, `node tools/check-foot.mjs [partie…]` joue tout cela au clavier et à la manette (`OUT=dossier` garde les images, `CARS=0-8` choisit les
 véhicules de la partie `cars`), et `SIZE=390x780 node tools/check-foot-touch.mjs` avec trois doigts.
+
+### Le revolver
+
+Un seul bouton : Pete dégaine, tire, enchaîne, recharge et range tout seul, et choisit qui viser. Six coups par barillet, des munitions sans
+fin. Un zombie tombe d'une balle, un Uruk-hai en demande deux ou trois. Tout est dans `src/player/combat/` ; architecture, suivi et mesures :
+[docs/plan-pete-revolver.md](docs/plan-pete-revolver.md).
+
+- **Le geste** (*fanning*) : la détente reste enfoncée, et la main gauche arme le chien d'un revers à chaque coup. Le tir est décidé dans le
+  pas de la physique, la main part avant lui : six coups en 0,97 s, à 20 comme à 120 images par seconde.
+- **La visée** : distance, angle, menace, puis une ligne de vue pour les trois meilleurs. Rien n'est visé à travers un mur, une dune ou un
+  véhicule. Sans ennemi, la balle part où regarde la caméra.
+- **Pas de tir** au volant, en boule, sous le poncho, enraciné ou dans un menu. L'arme revient alors à la hanche avec ses cartouches.
+- **Les décors** : caisses et objets légers bougent, et une construction de Gilbert touchée au bon endroit s'écroule en partie.
+- **Réglages** : `GUN` (cadence, recharge : `revolver.ts`), `SIGHT` (portée, choix : `targeting.ts`), `FAN` et `DUEL` (gestes :
+  `gun-animation.ts`), `BLOW` (force des balles : `combat.ts`), `hits` (résistance : `src/breeds.ts`).
+- **Modèle** : `node tools/build-pete-revolver.mjs` découpe l'arme et le poing dans le Pete d'origine, et fabrique l'étui et la ceinture.
+- **Scène d'essai** : Vite lancé, `http://localhost:5173/tools/lab/revolver.html` ralentit, fige, rejoue chaque geste et dit pourquoi un
+  ennemi est choisi ou écarté.
+
+`node tools/test-revolver.mjs` vérifie les règles sans navigateur. Vite lancé, `node tools/check-revolver.mjs [first|second|third|partie…]` joue
+les situations de combat, `check-revolver-animation.mjs` mesure la main et dessine les planches, `check-revolver-touch.mjs` tire au doigt, et
+`check-revolver-perf.mjs [images|parts|thousand]` donne le coût.
 
 ## Manette
 
@@ -406,6 +429,8 @@ Moteurs, pneus, vent, atterrissages et turbo sont calculés en direct (`src/audi
 [Soundza](https://soundza.com), coupés et mis au même niveau par `node tools/build-sounds.mjs` dans `public/sounds/`. Ces fichiers ne sont pas sous la
 licence du dépôt : ils ne servent que dans ce jeu (`public/sounds/SOUNDZA-LICENSE.txt`). Les trois sons de pneu ont été créés par IA.
 Les voix des Uruk-hai (`uruk-*.mp3`) ne viennent pas de Soundza : le même script les tire du dossier `sounds/` du projet `uruk-hai`, 22 prises sur 89. Leur origine et leur licence ne sont pas notées.
+
+Le revolver (`public/sounds/gun/`) est mixé par `node tools/build-gun-sounds.mjs` à partir de sons CC0 de Freesound et de sons de Soundza, sans IA : liste dans `public/sounds/gun/CREDITS.txt`.
 
 - `drivetrain.ts` calcule le régime, la charge et le rapport de la boîte automatique (10 rapports pour le Ford, 6 pour la Peugeot, 5 pour le Land Cruiser) pour le son
   et le tableau de bord. La physique arcade garde sa propre poussée.
@@ -753,5 +778,7 @@ Véhicules abandonnés, trains, avions, bâtiments et objets des lieux, tous CC0
 Voix de la radio, fabriquées par synthèse avec [Piper](https://github.com/OHF-Voice/piper1-gpl) puis filtrées : bulletins avec la voix « siwis », entraînée sur [The SIWIS French Speech Synthesis Database](https://datashare.is.ed.ac.uk/handle/10283/2353) (Université d'Édimbourg), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), crédit affiché dans le jeu ; appels avec la voix « gilles », CC0.
 
 Trains, avions et hélicoptère : enregistrements de [Freesound](https://freesound.org), CC0, liste dans `public/sounds/world/CREDITS.txt`.
+
+Revolver : le modèle vient du Prickly Pete de firaira ; les sons viennent de [Freesound](https://freesound.org) (CC0) et de [Soundza](https://soundza.com), liste dans `public/sounds/gun/CREDITS.txt`.
 
 Icône « radio coupée » : [Tabler Icons](https://tabler.io/icons), [licence MIT](public/licenses/tabler-icons.txt).

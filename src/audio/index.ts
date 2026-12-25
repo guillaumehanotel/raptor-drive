@@ -74,11 +74,11 @@ export class GameAudio {
   }
 
   /** A body thrown aside, sometimes with a cry. */
-  creatureHit(cry: keyof typeof CRIES, local: { x: number; z: number }, strength: number): void {
+  creatureHit(cry: keyof typeof CRIES, local: { x: number; z: number }, strength: number, loud = 1): void {
     const pan = -local.x / Math.max(1, Math.hypot(local.x, local.z));
-    this.playTake('flesh', FLESH_LEVEL * (0.46 + 0.54 * strength), pan);
+    this.playTake('flesh', FLESH_LEVEL * (0.46 + 0.54 * strength) * loud, pan);
     const [level, odds] = CRIES[cry];
-    if (Math.random() < odds) this.playTake(cry, level, pan, 0.06);
+    if (Math.random() < odds) this.playTake(cry, level * loud, pan, 0.06);
   }
 
   private playTake(kind: SampleKind, level: number, side: number, delay = 0): void {

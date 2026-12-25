@@ -277,6 +277,22 @@ export class Pile {
   }
   private held = 0;
 
+  /**
+   * A bullet found the piece with this body: it is let go, with those that touch it and what stands on it. The rest holds.
+   * Gives how many weigh on it, as long as it is in its place.
+   */
+  struck(body: RAPIER.RigidBody): number {
+    const hit = this.pieces.find((one) => one.body?.handle === body.handle);
+    if (!hit) return 0;
+    let load = 0;
+    for (const piece of this.pieces) {
+      const aside = Math.hypot(piece.at.x - hit.at.x, piece.at.z - hit.at.z) - hit.reach - piece.reach, above = piece.at.y - hit.at.y;
+      if (piece === hit || (aside < 0.1 && above > -0.6 && (above < 1.2 || aside < -0.4 * hit.reach))) this.free(piece);
+      if (above > 0.2 && aside < -0.4 * hit.reach) load++;
+    }
+    return hit.moved ? 0 : load;
+  }
+
   /** Between two steps, for the eye. */
   sync(alpha: number): void {
     if (!this.stirring) return;

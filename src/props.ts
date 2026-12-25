@@ -162,6 +162,22 @@ export class Props {
     return stopped;
   }
 
+  /** m along a way of length 1 to the first trunk that stands on it, Infinity when there is none. */
+  trunk(from: THREE.Vector3, way: THREE.Vector3): number {
+    let first = Infinity;
+    const flat = Math.hypot(way.x, way.z);
+    if (flat < 1e-3) return first;
+    for (const item of this.close) {
+      if (item.state !== 'standing' || item.kind !== 'tree') continue;
+      const x = item.x - from.x, z = item.z - from.z, wide = 0.08 * item.scale;
+      const along = (x * way.x + z * way.z) / flat, aside = Math.abs(x * way.z - z * way.x) / flat;
+      if (along < 0 || aside > wide) continue;
+      const t = Math.max(0, along - Math.sqrt(wide * wide - aside * aside)) / flat, y = from.y + way.y * t - item.y;
+      if (t < first && y > 0 && y < this.models.get(item.prop)!.size.y * item.scale) first = t;
+    }
+    return first;
+  }
+
   /** Once per physics step: what does the truck run over? */
   step(vehicle: Vehicle): void {
     const t = vehicle.chassis.translation();

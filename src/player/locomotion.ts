@@ -30,6 +30,8 @@ export const JUMP = {
 };
 const SLIDE = { from: 0.64, grip: 0.35, control: 4, limit: 16 }; // normal.y under which he slips, m/s², m/s
 const STICK = { walk: 0.5 }; // share of the stick that only walks
+/** While he aims, his legs follow the gun: rad of play at rest, rad from the gun at most, then the angle of a step from which he walks backwards, and back. */
+const DUEL = { slack: 0.35, most: 0.95, back: [2.4, 2.1], turn: 16, sprint: 1.2 };
 const FEEL_EVERY = 0.15; // s between two looks at what the ground is made of
 const HARD = { from: 9, most: 0.55 }; // m/s of a landing that stops him, s
 
@@ -39,6 +41,8 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export class Locomotion {
   /** Where he faces, rad. */
   heading = 0;
+  /** Where the gun points while he shoots, rad: then his legs go one way and his chest another. */
+  aimed: number | null = null;
   /** rad/s, for the lean of the body. */
   turning = 0;
   /** Asked speed, m/s. */
@@ -67,13 +71,16 @@ export class Locomotion {
   private rising = false;
   private falling = 0;
   private stunned = 0;
+  private backing = false;
+  private shifting = false;
 
   constructor(private readonly character: Character, private readonly terrain: Terrain) {}
 
   begin(heading: number): void {
     this.heading = heading;
     this.turning = this.wanted = this.about = this.air = this.impact = this.late = this.early = this.falling = this.stunned = 0;
-    this.sprinting = this.sliding = this.jumped = this.landed = this.rising = false;
+    this.sprinting = this.sliding = this.jumped = this.landed = this.rising = this.backing = this.shifting = false;
+    this.aimed = null;
     this.sinceLanding = 9;
     this.feel = 0;
   }
@@ -89,7 +96,9 @@ export class Locomotion {
     const sin = Math.sin(yaw), cos = Math.cos(yaw), size = Math.min(1, Math.hypot(intent.x, intent.y));
     wish.set(sin * intent.y - cos * intent.x, cos * intent.y + sin * intent.x);
     if (size > 0.01) wish.normalize();
-    this.sprinting = intent.sprint && size > 0.4 && !this.sliding;
+    // Nobody sprints sideways.
+    const astray = this.aimed === null || size < 0.01 ? 0 : Math.abs(wrap(Math.atan2(wish.x, wish.y) - this.aimed));
+    this.sprinting = intent.sprint && size > 0.4 && !this.sliding && astray < DUEL.sprint;
     let speed = size < 0.01 ? 0 : size <= STICK.walk ? PACE.walk * (0.35 + 0.65 * size / STICK.walk) : THREE.MathUtils.lerp(PACE.walk, PACE.run, (size - STICK.walk) / (1 - STICK.walk));
     if (this.sprinting) speed = PACE.sprint;
     if (intent.slow) speed = Math.min(speed, PACE.walk);
@@ -144,7 +153,7 @@ export class Locomotion {
     const { velocity } = this.character, { wish, ground } = this;
     const grip = grounded ? 1 - (1 - PACE.slick) * ground.wet * ground.hard : 1;
     const flat = Math.hypot(velocity.x, velocity.z);
-    if (grounded && this.about <= 0 && speed > 0 && flat > PACE.about.speed && Math.abs(wrap(Math.atan2(wish.x, wish.y) - Math.atan2(velocity.x, velocity.z))) > PACE.about.angle) this.about = PACE.about.time;
+    if (grounded && this.aimed === null && this.about <= 0 && speed > 0 && flat > PACE.about.speed && Math.abs(wrap(Math.atan2(wish.x, wish.y) - Math.atan2(velocity.x, velocity.z))) > PACE.about.angle) this.about = PACE.about.time;
     this.about = Math.max(0, this.about - dt);
     // The breeze is nothing, a storm leans on him.
     const wx = this.wind.x * (grounded ? 0.25 : 0.6), wz = this.wind.y * (grounded ? 0.25 : 0.6);
@@ -172,9 +181,24 @@ export class Locomotion {
     const { velocity, grounded } = this.character, flat = Math.hypot(velocity.x, velocity.z);
     const was = this.heading;
     if (this.sliding && flat > 1) this.toward(Math.atan2(velocity.x, velocity.z), 6, dt);
+    else if (this.aimed !== null) this.square(speed > 0, this.aimed, dt);
     else if (speed) this.toward(Math.atan2(this.wish.x, this.wish.y), !grounded ? 5 : this.about > 0 ? PACE.spin : this.sprinting ? PACE.sprintTurn : PACE.turn, dt);
     const rate = wrap(this.heading - was) / dt;
     this.turning += (rate - this.turning) * (1 - Math.exp(-14 * dt));
+  }
+
+  /** His legs under a chest that aims: the way he goes is kept, forwards, sideways or backwards. */
+  private square(moving: boolean, aimed: number, dt: number): void {
+    if (!moving) {
+      const away = Math.abs(wrap(aimed - this.heading));
+      this.shifting = away > (this.shifting ? 0.08 : DUEL.slack);
+      if (this.shifting) this.toward(aimed, DUEL.turn, dt);
+      this.backing = false;
+      return;
+    }
+    const way = Math.atan2(this.wish.x, this.wish.y);
+    this.backing = Math.abs(wrap(way - aimed)) > DUEL.back[this.backing ? 1 : 0];
+    this.toward(aimed + THREE.MathUtils.clamp(wrap(way + (this.backing ? Math.PI : 0) - aimed), -DUEL.most, DUEL.most), DUEL.turn, dt);
   }
 
   /** Turns to face `heading`, at `rate` per second. */

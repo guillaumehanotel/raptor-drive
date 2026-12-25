@@ -11,16 +11,30 @@ export class Pointer {
   private wanted = false;
   private freed = false; // the player asked for the cursor
   private dragging = false;
+  /** The browser keeps the cursor for itself: a click then shoots, and still turns the view. */
+  private refused = false;
+  private clicked = false; // the last request came from a click
+  private mouse = false;
+  private firing = false;
+  private fired = false; // since last time
 
   /** `onFree`: the player pressed Escape, which the browser keeps for itself while the cursor is taken. */
   constructor(private readonly element: HTMLElement, onFree: () => void) {
     element.addEventListener('pointerdown', (e) => {
-      if (!this.wanted || e.pointerType !== 'mouse') return;
+      this.mouse = e.pointerType === 'mouse';
+      if (!this.wanted || !this.mouse) return;
       this.freed = false;
-      if (e.button === 0) this.lock();
       this.dragging = true;
     });
-    for (const end of ['pointerup', 'pointercancel', 'blur'] as const) window.addEventListener(end, () => { this.dragging = false; });
+    // Not a pointer event: those only tell the first of several buttons. A tap of a finger is also told as a click of the mouse.
+    element.addEventListener('mousedown', (e) => {
+      if (!this.wanted || !this.mouse || e.button !== 0) return;
+      // The click that takes the cursor back is only that.
+      if (this.locked || this.refused || !element.requestPointerLock) this.firing = this.fired = true;
+      if (!this.locked) this.lock(true);
+    });
+    window.addEventListener('mouseup', (e) => { if (e.button === 0) this.firing = false; });
+    for (const end of ['pointerup', 'pointercancel', 'blur'] as const) window.addEventListener(end, () => { this.dragging = this.firing = false; });
     document.addEventListener('mousemove', (e) => {
       if (!this.wanted || !(this.locked || this.dragging)) return;
       // Chrome on Windows sometimes sends a jump of half a screen.
@@ -28,8 +42,11 @@ export class Pointer {
       this.moved.x += e.movementX * TURN;
       this.moved.y += e.movementY * TURN;
     });
+    document.addEventListener('pointerlockerror', () => { this.refused ||= this.clicked; });
     document.addEventListener('pointerlockchange', () => {
-      if (this.locked || !this.wanted) return;
+      if (this.locked) { this.refused = false; return; }
+      this.firing = false;
+      if (!this.wanted) return;
       this.freed = true;
       if (document.hasFocus()) onFree();
     });
@@ -46,27 +63,31 @@ export class Pointer {
     this.wanted = yes;
     this.moved.x = this.moved.y = 0;
     this.factor = 1;
-    this.dragging = false;
+    this.dragging = this.firing = this.fired = false;
     if (yes) { if (mouse && !this.freed) this.lock(); } else {
       this.freed = false;
       if (this.locked) document.exitPointerLock();
     }
   }
 
-  take(): { x: number; y: number; zoom: number } {
+  take(): { x: number; y: number; zoom: number; fire: boolean; fireTap: boolean } {
     TAKEN.x = this.moved.x;
     TAKEN.y = this.moved.y;
     TAKEN.zoom = this.factor;
+    TAKEN.fire = this.firing;
+    TAKEN.fireTap = this.fired;
+    this.fired = false;
     this.moved.x = this.moved.y = 0;
     this.factor = 1;
     return TAKEN;
   }
 
   /** The browser may refuse, right after Escape for instance: dragging still works. */
-  private lock(): void {
+  private lock(clicked = false): void {
     if (this.locked) return;
-    const answer = this.element.requestPointerLock?.() as Promise<void> | undefined;
-    answer?.catch?.(() => {});
+    this.clicked = clicked;
+    const answer = this.element.requestPointerLock?.() as Promise<void> | undefined; // some browsers only tell with the event
+    answer?.catch?.(() => { this.refused ||= clicked; });
   }
 }
-const TAKEN = { x: 0, y: 0, zoom: 1 };
+const TAKEN = { x: 0, y: 0, zoom: 1, fire: false, fireTap: false };

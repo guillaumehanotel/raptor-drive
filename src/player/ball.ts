@@ -62,7 +62,8 @@ export class Ball {
     if (!this.enabled) return;
     this.enabled = false;
     this.body.setEnabled(false);
-    this.through(false);
+    // The physics sees it until its next step: it would run into him as he stands up. `through` brings it back.
+    this.collider.setCollisionGroups(0);
   }
 
   /** Whether his own vehicle lets him pass. */

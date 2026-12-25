@@ -55,8 +55,8 @@ export class Help {
     }, true);
     window.addEventListener('blur', () => this.down.clear());
     dialog.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }); // no automatic scrolling
-    dialog.addEventListener('pointerdown', (e) => { if (e.button === 1) this.down.set('MiddleClick', performance.now()); });
-    for (const end of ['pointerup', 'pointercancel']) window.addEventListener(end, () => this.down.delete('MiddleClick'), true);
+    dialog.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && e.button < 2) this.down.set(e.button ? 'MiddleClick' : 'LeftClick', performance.now()); });
+    for (const end of ['pointerup', 'pointercancel']) window.addEventListener(end, () => { this.down.delete('MiddleClick'); this.down.delete('LeftClick'); }, true);
     dialog.addEventListener('wheel', () => {
       this.down.set('Wheel', performance.now());
       clearTimeout(this.wheelTimer);
@@ -169,7 +169,7 @@ export class Help {
     for (const action of actions) {
       const caps: Row['caps'] = [];
       const side = (name: string, all: Cap[]) => make('span', `caps ${name}`, ...all.map((cap) => {
-        const element = make('kbd', cap.second ? 'second' : '');
+        const element = make('kbd', cap.second ? 'second' : cap.text.length > 9 ? 'long' : '');
         if (cap.icon) element.innerHTML = cap.icon;
         else engrave(element, cap.text);
         caps.push({ element, cap });

@@ -32,6 +32,18 @@ export interface Motion {
   /** Direction of his vehicle, rad from where he faces, or null when he drives it or lost it from sight. */
   vehicle: number | null;
   wind: number; // m/s, felt
+  /** Where he goes, rad from where he faces, to his left: he may walk sideways or backwards. */
+  drift: number;
+}
+
+/** What the gun asks of the rest of the body. */
+export interface Guard {
+  /** 0..1: feet apart, one ahead, knees soft. */
+  stance: number;
+  /** m, deeper for a moment. */
+  crouch: number;
+  /** His hands are taken: no gesture of his own. */
+  busy: boolean;
 }
 
 /** Everything that gives him his way of moving. */
@@ -143,6 +155,7 @@ export class Animator {
   onStep: (side: 1 | -1) => void = () => {};
   /** Drops what he was doing. */
   gesture = -1;
+  readonly guard: Guard = { stance: 0, crouch: 0, busy: false };
 
   private readonly pose: Pose = new Float32Array(COUNT);
   private readonly part: Pose = new Float32Array(COUNT);
@@ -174,6 +187,19 @@ export class Animator {
     this.gesture = -1;
     this.next = STYLE.idle.first;
   }
+
+  /** A gun goes off in his hand: the hat, the moustache and the cloth feel it. */
+  jerk(force: number): void {
+    this.hat.kick(-2.6 * force);
+    this.hatUp.kick(0.42 * force);
+    this.moustache.kick(-9 * force);
+    this.front.kick(-3.4 * force);
+    this.back.kick(2.2 * force);
+    this.swing.kick((Math.random() - 0.5) * 1.6 * force);
+  }
+
+  /** Plays one of his gestures now, if nothing else is asked. */
+  play(gesture: number): void { this.gesture = this.last = gesture; this.played = this.shown = 0; }
 
   update(motion: Motion, dt: number): void {
     const { pose, part, weights } = this;
@@ -210,15 +236,20 @@ export class Animator {
   private stand(p: Pose, m: Motion, dt: number): void {
     const breath = Math.sin(this.clock * 1.9), shift = Math.sin(this.clock * 0.43);
     arms(p, 0.06 + 0.03 * breath, -1.12 + 0.02 * breath, 0.32, 0.1);
+    p[ARZ] += 0.14; // his right hand hangs beside the holster, not over it
     p[HY] = -0.004 + 0.003 * breath;
     p[HROLL] = 0.018 * shift; p[CZ] = -0.022 * shift;
     p[CX] = 0.012 * breath; p[NX] = -0.015 * breath;
     p[FLX] = p[FRX] = 0.012;
+    // A duel: feet apart, the left one ahead, the weight low.
+    const { stance, crouch } = this.guard;
+    p[HY] -= 0.03 * stance + crouch;
+    p[FLX] += 0.045 * stance; p[FRX] += 0.045 * stance; p[FLZ] += 0.07 * stance; p[FRZ] -= 0.055 * stance;
     this.idle(p, m, dt);
   }
 
   private idle(p: Pose, m: Motion, dt: number): void {
-    const calm = m.state === 'walking' && m.grounded && this.pace < 0.1 && m.sinceLanding > 1;
+    const calm = m.state === 'walking' && m.grounded && this.pace < 0.1 && m.sinceLanding > 1 && !this.guard.busy;
     this.quiet = calm ? this.quiet + dt : 0;
     if (this.gesture < 0 && calm && this.quiet > this.next) {
       do this.gesture = Math.floor(Math.random() * GESTURES.length); while (this.gesture === this.last || (GESTURES[this.gesture] === GESTURES[4] && m.vehicle === null));
@@ -253,39 +284,46 @@ export class Animator {
       if (wrapped(0)) this.onStep(1);
       if (wrapped(0.5)) this.onStep(-1);
     }
-    const reach = length * down * 0.5;
-    this.foot(p, FLX, this.phase, down, reach, height, run);
-    this.foot(p, FRX, (this.phase + 0.5) % 1, down, reach, height, run);
+    // Backwards or sideways, the feet go where he goes, not where he looks.
+    const reach = length * down * 0.5, forth = Math.cos(m.drift), aside = Math.sin(m.drift);
+    this.foot(p, FLX, 1, this.phase, down, reach, height, run, forth, aside);
+    this.foot(p, FRX, -1, (this.phase + 0.5) % 1, down, reach, height, run, forth, aside);
     // Lowest in the middle of a stance when he runs, highest there when he walks.
     const beat = Math.cos((this.phase - down / 2) * 4 * PI);
     p[HY] = STYLE.bob * (lerp(0.45, -1, run) * beat) - 0.018 - 0.026 * run - 0.018 * dash;
     const swing = Math.sin((this.phase - down / 2 + 0.25) * 2 * PI); // 1: the left leg is ahead
     p[HYAW] = -0.1 * swing * (0.6 + 0.4 * run); p[HROLL] = 0.05 * Math.cos((this.phase - down / 2) * 2 * PI);
     p[SY] = 0.07 * swing; p[CY] = (0.13 + 0.12 * run) * swing; p[NY] = -0.1 * swing;
-    p[SX] = 0.03 + 0.1 * run + 0.13 * dash; p[CX] = 0.03 + 0.05 * run + 0.07 * dash; p[NX] = -0.05 - 0.12 * run - 0.14 * dash;
+    const eager = Math.max(-0.35, forth);
+    p[SX] = 0.03 + (0.1 * run + 0.13 * dash) * eager; p[CX] = 0.03 + (0.05 * run + 0.07 * dash) * eager; p[NX] = -0.05 - (0.12 * run + 0.14 * dash) * eager;
     // Opposite to the legs, elbows more and more bent.
     const wide = 0.32 + 0.38 * run + 0.35 * dash, flex = 0.35 + 0.85 * run + 0.25 * dash, open = -1.12 + 0.14 * run;
     p[ALX] = 0.08 + wide * swing; p[ARX] = 0.08 - wide * swing;
     p[ALZ] = p[ARZ] = open; p[EL] = flex - 0.22 * swing * run; p[ER] = flex + 0.22 * swing * run;
     p[ALY] = p[ARY] = 0.15 + 0.2 * run;
     p[BROW] = -0.5 * dash;
+    p[HY] -= 0.6 * this.guard.crouch;
     if (m.about) { p[SX] -= 0.16; p[HY] -= 0.05; p[ALZ] = p[ARZ] = -0.6; }
   }
 
-  private foot(p: Pose, at: number, t: number, down: number, reach: number, height: number, run: number): void {
+  private foot(p: Pose, at: number, side: 1 | -1, t: number, down: number, reach: number, height: number, run: number, forth: number, aside: number): void {
+    let along: number, toes: number;
     if (t < down) { // on the ground, the body passes over it
       const s = t / down;
-      p[at + 2] = reach * (1 - 2 * s);
+      along = reach * (1 - 2 * s);
       // The heel first, then flat, then only the toes.
-      p[at + 3] = -0.32 * (1 - run * 0.6) * (1 - smoothstep(s, 0, 0.22)) + (0.55 + 0.25 * run) * smoothstep(s, 0.62, 1);
+      toes = -0.32 * (1 - run * 0.6) * (1 - smoothstep(s, 0, 0.22)) + (0.55 + 0.25 * run) * smoothstep(s, 0.62, 1);
       p[at + 1] = 0.06 * smoothstep(s, 0.62, 1);
     } else {
       const s = (t - down) / (1 - down), go = s * s * (3 - 2 * s);
-      p[at + 2] = lerp(-reach, reach, go) - 0.05 * run * Math.sin(PI * s);
-      p[at + 1] = 0.06 * (1 - smoothstep(s, 0, 0.3)) + height * Math.sin(PI * s ** 0.8);
-      p[at + 3] = lerp(0.55 + 0.35 * run, -0.32, smoothstep(s, 0.05, 0.8));
+      along = lerp(-reach, reach, go) - 0.05 * run * Math.sin(PI * s) * Math.max(0, forth);
+      p[at + 1] = 0.06 * (1 - smoothstep(s, 0, 0.3)) + height * Math.sin(PI * s ** 0.8) * (0.7 + 0.3 * Math.max(0, forth));
+      toes = lerp(0.55 + 0.35 * run, -0.32, smoothstep(s, 0.05, 0.8));
     }
-    p[at] = -0.02 - 0.02 * run;
+    p[at + 2] = along * forth;
+    p[at + 3] = toes * (forth > 0 ? forth : 0.45 * forth);
+    // The feet do not go through each other.
+    p[at] = Math.max(-0.075, -0.02 - 0.02 * run + side * along * aside) + 0.03 * Math.abs(aside);
   }
 
   private air(p: Pose, m: Motion): void {
@@ -368,8 +406,8 @@ export class Animator {
     const { bones, rest, tilt, measures, sail } = this.figure, { lean } = STYLE, walks = this.weights.stand + this.weights.move;
     // The whole body leans into what it does.
     const turn = clamp(m.turning * Math.max(m.speed, 1.2) * lean.turn, -0.34, 0.34);
-    const ahead = clamp(this.pace * lean.speed * 0.6 + m.ahead * lean.push, -0.3, 0.4);
-    const pitch = p[RX] + walks * (ahead + 0.22 * clamp(m.slope, -0.8, 0.8)), roll = p[RZ] - walks * turn;
+    const ahead = clamp(this.pace * lean.speed * 0.6 * Math.cos(m.drift) + m.ahead * lean.push, -0.3, 0.4);
+    const pitch = p[RX] + walks * (ahead + 0.22 * clamp(m.slope, -0.8, 0.8)), roll = p[RZ] - walks * (turn + clamp(this.pace * lean.speed * 0.5 * Math.sin(m.drift), -0.12, 0.12));
     bones.root.rotation.set(pitch, 0, roll);
     tilt.rotation.set(p[TX], 0, p[TZ]);
     bones.hips.position.y = rest.hips.y + p[HY] - 0.05 * walks * Math.abs(m.bank);
@@ -404,7 +442,7 @@ export class Animator {
     hat.position.y = rest.hat.y + clamp(this.hatUp.follow(0.09 * Math.max(0, fall), dt), -0.004, 0.11);
     if (sail.open < 0.25) {
       const run = Math.min(1, this.pace / 7), knee = Math.max(0, p[FLZ], p[FRZ]) * walks;
-      const behind = this.back.follow(0.08 + 0.75 * run + 0.9 * Math.max(0, fall) - 0.25 * Math.max(0, -fall) + flap, dt);
+      const behind = this.back.follow(0.08 + 0.75 * run * Math.max(0, Math.cos(m.drift)) + 0.9 * Math.max(0, fall) - 0.25 * Math.max(0, -fall) + flap, dt);
       const before = this.front.follow(-0.06 - 1.1 * knee + 0.12 * run - 0.8 * Math.max(0, fall) + 0.6 * flap, dt);
       const side = clamp(this.swing.follow(-m.left * 0.018, dt), -0.3, 0.3);
       back.rotation.set(clamp(behind, -0.1, 1.5), 0, side);

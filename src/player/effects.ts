@@ -26,7 +26,8 @@ export class Effects {
 
   constructor(private readonly sound: WorldAudio, private readonly spray: Spray, private readonly tracks: Tracks, private readonly terrain: Terrain, private readonly walk: Locomotion) {}
 
-  private color(x: number, z: number): THREE.Color {
+  /** Of the sand of the place, as it flies. */
+  color(x: number, z: number): THREE.Color {
     return dustColor(this.terrain.surface(x, z), this.dust).multiplyScalar((0.35 + 0.65 * this.sun) * (1 - 0.45 * this.walk.ground.wet)).multiply(this.light);
   }
 

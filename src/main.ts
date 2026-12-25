@@ -15,6 +15,7 @@ import { BREEDS } from './breeds';
 import { Rider } from './rider';
 import { Figure, PETE_FILE } from './player/figure';
 import { Hero } from './player/player';
+import { REVOLVER_FILE, WeaponModel } from './player/combat/weapon-model';
 import { Journal } from './journal';
 import { Visits } from './visits';
 import { compile, siteSamples, warmUp } from './warmup';
@@ -142,7 +143,7 @@ async function main(): Promise<void> {
   for (const file of ['props.glb', ...SITE_FILES, ...KIT_FILES, FAUNA_FILE]) prefetch(file, steps.scenery);
   prefetch(`${car}.glb`, steps.car);
   prefetch('pete.glb', steps.car);
-  if (!bench && !rules) prefetch(PETE_FILE, steps.car);
+  if (!bench && !rules) for (const file of [PETE_FILE, REVOLVER_FILE]) prefetch(file, steps.car);
   if (steps.zombies) for (const { file } of BREEDS) prefetch(file, steps.zombies);
   const tuning = bench || rules ? Promise.resolve([]) : loadStations();
   await RAPIER.init();
@@ -291,6 +292,7 @@ async function main(): Promise<void> {
   }
   // Out of his vehicle he is someone else: standing, with legs. The measures only drive.
   const figure = bench || rules ? null : await Figure.load();
+  const weapon = figure && await WeaponModel.load(figure);
   if (figure) scene.add(...figure.samples());
   let { vehicle, dirt, flames, mirrors, cabin } = await prepareCar(car, true);
   let detail: Detail;
@@ -407,8 +409,9 @@ async function main(): Promise<void> {
   gilbert.begin();
   /** The player, at the wheel or on foot. Without him, in the measures, the vehicle is all there is. */
   const hero = figure && new Hero({
-    world, terrain, camera, canvas, controls, follow, props, tracks, spray, sound: events.sound, drivetrain: ears.drivetrain, weather: events.weather, tint: daylight.tint, onEscape: () => menu.interrupt(),
+    world, terrain, camera, canvas, controls, follow, props, tracks, spray, sound: events.sound, drivetrain: ears.drivetrain, weather: events.weather, tint: daylight.tint, daylight, zombies, gilbert, weapon, onEscape: () => menu.interrupt(),
   }, vehicle, figure);
+  if (hero?.combat) scene.add(...hero.combat.samples);
   /** Pete, when he is out. */
   const walker = () => (hero?.out ? hero : null);
   /** Where the player is: the world lives around this point. The vehicle may be far from it. */

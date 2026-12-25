@@ -12,7 +12,7 @@ import { Blood, floorAt } from './blood';
 import { BREEDS, clipOf, HAZMAT, URUKS, type Breed, type Family, type Mode } from './breeds';
 import { Crowd, Mass } from './crowd';
 import { ImpactRig } from './impact';
-import { Ragdoll } from './ragdoll';
+import { anatomy, Ragdoll, type Strike } from './ragdoll';
 
 const KEY = 'raptor-drive:zombies';
 const KILLS_KEY = 'raptor-drive:kills';
@@ -84,6 +84,28 @@ export interface Prey {
   shove(x: number, y: number, z: number): void;
 }
 
+/**
+ * One of them, told to who aims at it. `id` is the number of its life: the next one drawn with the same body has another,
+ * so that an old `id` never designates someone else.
+ */
+export interface Foe {
+  id: number;
+  /** Its feet. */
+  readonly at: THREE.Vector3;
+  tall: number; // m
+  wide: number; // m, half
+  /** 0..1: how soon it can hurt. */
+  menace: number;
+  /** Bullets it still takes. */
+  hits: number;
+  uruk: boolean;
+}
+export const nobody = (): Foe => ({ id: 0, at: new THREE.Vector3(), tall: 0, wide: 0, menace: 0, hits: 0, uruk: false });
+
+const FLINCH = { time: 0.42, back: 1.5, tilt: 0.34 }; // s, m/s, rad: hit and still standing
+const BULLET = { speed: 8.5, last: 11, lift: 0.8 }; // m/s of a body thrown by a shot
+let lives = 0;
+
 class Walker {
   readonly root = new THREE.Group();
   readonly mixer: THREE.AnimationMixer;
@@ -116,9 +138,16 @@ class Walker {
   /** s left before its blow lands, and before it forgets a cactus. */
   blow = 0;
   doubt = 0;
+  /** The number of this life, 0 for a body that waits for its turn. */
+  life = 0;
+  hits = 1;
+  /** s left of a jolt, and where it goes. */
+  flinch = 0;
+  readonly push = new THREE.Vector2();
 
   constructor(readonly breed: Breed, model: GLTF) {
     const skin = clone(model.scene);
+    this.root.rotation.order = 'YXZ'; // it leans in its own axes
     this.root.add(skin);
     this.mixer = new THREE.AnimationMixer(skin);
     for (const [mode, clip] of Object.entries(breed.clips)) this.actions.set(mode as Mode, this.mixer.clipAction(clipOf(model, clip)));
@@ -139,6 +168,9 @@ class Walker {
     this.act = undefined;
     this.hunt = this.blow = this.doubt = 0;
     this.goal = null;
+    this.life = ++lives;
+    this.hits = this.breed.hits;
+    this.flinch = this.root.rotation.x = this.root.rotation.z = 0;
     this.restIn = this.detour = this.wait = 0;
     this.side = Math.random() < 0.5 ? 1 : -1;
     this.elapsed = this.cooldown = 0;
@@ -169,6 +201,16 @@ class Walker {
     const action = this.actions.get(act)!;
     this.actLeft = action.getClip().duration;
     action.time = 0;
+  }
+
+  /** Hit by a bullet, and still standing: whatever it was doing, it stops. */
+  recoil(x: number, z: number) {
+    this.act = undefined;
+    this.blow = 0;
+    this.flinch = FLINCH.time;
+    this.push.set(x, z);
+    this.wait = FLINCH.time;
+    this.pause = true;
   }
 
   /** Whether the walker is still busy on the spot. */
@@ -342,6 +384,7 @@ export class Zombies {
   }
 
   private recycle(actor: Walker) {
+    actor.life = 0;
     actor.root.removeFromParent();
     this.pools.get(actor.breed)!.push(actor);
   }
@@ -558,6 +601,14 @@ export class Zombies {
       const yaw = w.root.rotation.y;
       w.root.rotation.y += Math.atan2(Math.sin(w.yaw - yaw), Math.cos(w.yaw - yaw)) * (1 - Math.exp(-5 * dt));
       const old = this.old.copy(at);
+      if (w.flinch > 0) {
+        w.flinch = Math.max(0, w.flinch - dt);
+        const k = w.flinch / FLINCH.time, turned = w.root.rotation.y, lean = FLINCH.tilt * k * k;
+        const x = at.x + w.push.x * FLINCH.back * k * dt, z = at.z + w.push.y * FLINCH.back * k * dt, y = floorAt(this.terrain, x, z, at.y);
+        if (Math.abs(y - at.y) < 0.2 && !this.terrain.blocked(x, z)) at.set(x, y, z);
+        w.root.rotation.x = lean * (w.push.x * Math.sin(turned) + w.push.y * Math.cos(turned));
+        w.root.rotation.z = -lean * (w.push.x * Math.cos(turned) - w.push.y * Math.sin(turned));
+      }
       if (!w.pause) {
         const d = w.pace * dt;
         at.x += Math.sin(w.root.rotation.y) * d;
@@ -618,13 +669,99 @@ export class Zombies {
       dirt.splatter(local, ((vehicle.rider ? 0.78 : 1.4) + strength) * rand(0.46, 0.66));
       this.blood.burst(point,v.clone().addScaledVector(normal,speed*0.33),strength);
       this.audio.creatureHit(breed.family === 'uruk' ? 'uruk-pain' : 'pain', local, strength);
-      this.walkers.splice(i, 1);
-      if (this.fallen.length >= MAX_BODIES) this.removeBody(0);
-      if (!w.root.parent) this.group.add(w.root);
-      const doll = new Ragdoll(this.world,w.root,contact,v);
-      this.fallen.push({ actor: w, doll });
-      this.count();
+      this.fell(i, contact, v);
     }
+  }
+
+  /** Down for good, whatever did it: one body, one more on the counter. */
+  private fell(i: number, contact: Strike, velocity: THREE.Vector3): void {
+    const [w] = this.walkers.splice(i, 1);
+    w.life = 0;
+    // The oldest one that nobody sees, or the oldest.
+    if (this.fallen.length >= MAX_BODIES) this.removeBody(Math.max(0, this.fallen.findIndex(({ actor }) => !actor.root.visible)));
+    if (!w.root.parent) this.group.add(w.root);
+    const doll = new Ragdoll(this.world, w.root, contact, velocity);
+    this.fallen.push({ actor: w, doll });
+    this.count();
+  }
+
+  // --- For who aims at them. The walkers themselves stay here. --------------------------------------------------------
+
+  private tell(w: Walker, from: THREE.Vector3, out: Foe): Foe {
+    const { breed } = w, d = from.distanceTo(w.at), striking = w.blow > 0 || w.act === 'attack';
+    out.id = w.life;
+    out.at.copy(w.at);
+    out.tall = breed.tall;
+    out.wide = breed.wide;
+    out.hits = w.hits;
+    out.uruk = breed.family === 'uruk';
+    out.menace = striking && d < 4 ? 1 : (w.chase ? 0.3 : 0) + 0.55 * Math.max(0, 1 - d / (out.uruk ? 14 : 8));
+    return out;
+  }
+
+  /** Fills `out` with those within `range` m of a point, and gives how many. The entries are reused. */
+  around(from: THREE.Vector3, range: number, out: Foe[]): number {
+    let n = 0;
+    if (!this.enabled || !this.blood) return 0;
+    for (const w of this.walkers) if (w.at.distanceToSquared(from) < range * range) this.tell(w, from, out[n++] ??= nobody());
+    return n;
+  }
+
+  /** The one of that number, as it is now. False when it is down, gone, or already someone else. */
+  find(id: number, from: THREE.Vector3, out: Foe): boolean {
+    if (!id || !this.enabled) return false;
+    for (const w of this.walkers) if (w.life === id) { this.tell(w, from, out); return true; }
+    return false;
+  }
+
+  /** The first one on the way of a bullet: a capsule each. `direction` of length 1; `out.at` is told as above. */
+  trace(from: THREE.Vector3, direction: THREE.Vector3, range: number, out: Foe): number {
+    let best = Infinity, found: Walker | null = null;
+    if (!this.enabled || !this.blood) return best;
+    const flat = Math.hypot(direction.x, direction.z) || 1e-6;
+    for (const w of this.walkers) {
+      const x = w.at.x - from.x, z = w.at.z - from.z, { wide, tall } = w.breed;
+      const along = (x * direction.x + z * direction.z) / flat, aside = Math.abs(x * direction.z - z * direction.x) / flat;
+      if (along < 0 || aside > wide) continue;
+      const t = Math.max(0, (along - Math.sqrt(wide * wide - aside * aside)) / flat), y = from.y + direction.y * t - w.at.y;
+      if (t < best && t < range && y > -0.1 && y < tall + 0.05) { best = t; found = w; }
+    }
+    if (found) this.tell(found, from, out);
+    return best;
+  }
+
+  /**
+   * A bullet in the one of that number, at `point`, from `direction` (length 1). It has nothing to do with any vehicle.
+   * `loud`: 0..1, how near it is heard; `last`: the end of a cylinder, a little harder.
+   */
+  shoot(id: number, point: THREE.Vector3, direction: THREE.Vector3, view: number, loud: number, last = false): 'down' | 'hurt' | null {
+    const i = this.walkers.findIndex((w) => w.life === id);
+    if (i < 0 || !id || !this.blood) return null;
+    const w = this.walkers[i], cry = w.breed.family === 'uruk' ? 'uruk-pain' : 'pain', flat = Math.hypot(direction.x, direction.z) || 1;
+    const beside = w.at.clone().sub(this.center).applyAxisAngle(UP, -view);
+    w.hits--;
+    if (w.hits > 0) {
+      w.recoil(direction.x / flat, direction.z / flat);
+      w.chase = true; // now it knows
+      w.hunt = Math.max(w.hunt, 6);
+      this.blood.burst(point, direction.clone().multiplyScalar(5), 0.05, true);
+      this.audio.creatureHit(cry, beside, 0.1, 0.55 * loud);
+      return 'hurt';
+    }
+    if (!w.root.parent) { this.group.add(w.root); w.animate(0, 12); } // from afar its bones were not up to date
+    const limbs = anatomy(w.root), speed = last ? BULLET.last : BULLET.speed;
+    let index = 1, near = Infinity;
+    for (const [k, { center }] of limbs.entries()) {
+      const d = center.distanceToSquared(point);
+      if (d < near) { near = d; index = k; }
+    }
+    const thrown = direction.clone().multiplyScalar(speed);
+    thrown.y = Math.max(thrown.y, 0) + BULLET.lift;
+    this.blood.burst(point, thrown, 0.16);
+    this.audio.creatureHit(cry, beside, 0.3, 0.8 * loud);
+    w.root.rotation.x = 0;
+    this.fell(i, { limbs, index, local: point.clone().sub(w.at), point: point.clone(), normal: direction.clone(), carry: new V(), wheel: false }, thrown);
+    return 'down';
   }
 
   /** Someone on foot has no bodywork around him: they hit, he is thrown back. */

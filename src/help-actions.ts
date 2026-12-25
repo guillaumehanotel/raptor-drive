@@ -63,7 +63,8 @@ export const LESSONS: Lesson[] = [
     id: 'foot',
     actions: [
       { label: 'Marcher', gesture: HOLD, padGesture: 'Pencher', touchGesture: 'Glisser le pouce', keys: [cap('↑', 'ArrowUp'), cap('←', 'ArrowLeft'), cap('↓', 'ArrowDown'), cap('→', 'ArrowRight')], pad: [cap('Stick gauche', 'StickLeft', 'StickRight')], touch: [cap('Rond', 'touch-stick')] },
-      { label: 'Courir', gesture: HOLD, touchGesture: 'Pousser le pouce hors du rond', keys: [cap('Maj', 'ShiftLeft')], pad: [cap('X', 'X'), cap('RT', 'RT')], touch: [cap('Rond', 'touch-stick')] },
+      { label: 'Courir', gesture: HOLD, touchGesture: 'Pousser le pouce hors du rond', keys: [cap('Maj', 'ShiftLeft')], pad: [cap('X', 'X')], touch: [cap('Rond', 'touch-stick')] },
+      { label: 'Tirer', gesture: 'Appuyer, maintenir pour enchaîner', touchGesture: 'Toucher, maintenir pour enchaîner', keys: [cap('Clic gauche', 'LeftClick'), second('J', 'KeyJ')], pad: [cap('RT', 'RT')], touch: [icon('fire')] },
       { label: 'Sauter', gesture: PRESS, touchGesture: TOUCH, keys: [cap('Espace', 'Space')], pad: [cap('A', 'A')], touch: [icon('jump')] },
       { label: 'Ouvrir ou fermer le poncho', gesture: 'Appuyer, en l’air', touchGesture: 'Toucher, en l’air', keys: [cap('Espace', 'Space')], pad: [cap('A', 'A')], touch: [icon('jump')] },
       { label: 'Se rouler en boule', gesture: 'Appuyer, en marchant', touchGesture: 'Toucher, en marchant', keys: [cap('Ctrl', 'ControlLeft'), second('A', 'KeyQ')], pad: [cap('B', 'B')], touch: [icon('ability')] },

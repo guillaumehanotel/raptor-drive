@@ -1,0 +1,18 @@
+Sounds of Pete's revolver, mixed by tools/build-gun-sounds.mjs. What is not listed is made by calculation.
+
+In the public domain (CC0 1.0), from Freesound:
+- revolver shots, Nox_Sound: https://freesound.org/s/541818/
+- .38 service revolver, mrrap4food: https://freesound.org/s/619029/
+- .357 magnum, DarkShroom: https://freesound.org/s/645316/
+- revolver chamber spin, jhka: https://freesound.org/s/139001/
+- single action revolver, shelbyshark: https://freesound.org/s/501560/
+- revolver dry fire, Nox_Sound: https://freesound.org/s/540066/
+
+From https://soundza.com, NOT under the license of this repository but under the Soundza Standard License (https://soundza.com/license),
+to be used only as part of this game (draw, holster, shells, metal-1, metal-2, metal-3, wood, stone):
+- "Pistol Holster Draw": https://soundza.com/sound/pistol-holster-draw
+- "bullet impact metal light 01": https://soundza.com/sound/bullet-impact-metal-light-01
+- "bullet impact metal light 05": https://soundza.com/sound/bullet-impact-metal-light-05
+- "Metallic Bullet Drop 2": https://soundza.com/sound/metallic-bullet-drop-2
+- "Wood Smash Impact": https://soundza.com/sound/wood-smash-impact
+- "Rock Hit Dirt Impact": https://soundza.com/sound/rock-hit-dirt-impact

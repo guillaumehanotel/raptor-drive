@@ -56,6 +56,13 @@ export class Board {
     this.loose.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
   }
 
+  /** A bullet found it. */
+  struck(body: RAPIER.RigidBody): void {
+    if (!this.held || body.handle !== this.loose.body.handle) return;
+    this.held = false;
+    body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+  }
+
   get at(): THREE.Vector3 { return this.home; }
   get down(): boolean { return this.loose.to.p.distanceToSquared(this.home) > 0.16; }
 

@@ -7,11 +7,17 @@ const RECORDED = {
   'rain-light': 'rain', 'rain-heavy': 'rain', 'rain-roof': 'rain', 'rain-glass': 'rain', 'wet-tires': 'water',
   'puddle-1': 'water', 'puddle-2': 'water', 'puddle-3': 'water', 'thunder-1': 'thunder', 'thunder-2': 'thunder', 'thunder-3': 'thunder',
 } satisfies Record<string, SynthSound>;
-export type WorldSound = SynthSound | keyof typeof RECORDED;
+/** Of `public/sounds/gun`, mixed by tools/build-gun-sounds.mjs: the first to be ready, nothing stands in for a shot well. */
+const GUN = {
+  'gun-shot-1': 'bang', 'gun-shot-2': 'bang', 'gun-shot-3': 'bang', 'gun-shot-4': 'bang', 'gun-shot-last': 'bang',
+  'gun-draw': 'cloth', 'gun-holster': 'latch', 'gun-cock': 'latch', 'gun-open': 'latch', 'gun-shells': 'latch', 'gun-load': 'latch', 'gun-spin': 'latch', 'gun-close': 'latch', 'gun-twirl': 'cloth',
+  'gun-metal-1': 'bang', 'gun-metal-2': 'bang', 'gun-metal-3': 'bang', 'gun-sand-1': 'stepSand', 'gun-sand-2': 'stepSand', 'gun-wood': 'thud', 'gun-stone': 'stepHard', 'gun-blow': 'cloth', 'gun-proud': 'latch',
+} satisfies Record<string, SynthSound>;
+export type WorldSound = SynthSound | keyof typeof RECORDED | keyof typeof GUN;
 type Point = { x: number; y: number; z: number };
 
 const VOICES = 8; // loops heard at once
-const SHOTS = 8;
+const SHOTS = 18; // things that happen once, heard at once: six shots, what they hit, and the steps
 const SPEED = 340; // m/s
 const LEVEL = 0.9;
 
@@ -154,12 +160,25 @@ export class WorldAudio {
   }
 
   private buffer(name: WorldSound): AudioBuffer | undefined {
-    return this.buffers.get(name) ?? this.buffers.get(RECORDED[name as keyof typeof RECORDED]);
+    return this.buffers.get(name) ?? this.buffers.get(RECORDED[name as keyof typeof RECORDED] ?? GUN[name as keyof typeof GUN]);
   }
 
   /** One sound at a time, so that no image is late. */
   private async prepare(context: AudioContext): Promise<void> {
-    const rest = () => new Promise((resolve) => setTimeout(resolve, 120));
+    const rest = (ms = 120) => new Promise((resolve) => setTimeout(resolve, ms));
+    const fetched = async (name: WorldSound, file: string) => {
+      try {
+        const answer = await fetch(`${import.meta.env.BASE_URL}sounds/${file}.mp3`);
+        if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
+        this.buffers.set(name, await context.decodeAudioData(await answer.arrayBuffer()));
+      } catch (error) {
+        console.warn('World sound', name, error);
+      }
+    };
+    for (const name of Object.keys(GUN) as (keyof typeof GUN)[]) {
+      await fetched(name, `gun/${name.slice(4)}`);
+      await rest(30);
+    }
     for (const name of Object.keys(SYNTH) as SynthSound[]) {
       const rate = 22050, sound = synthesize(name, rate), buffer = context.createBuffer(1, sound.length, rate);
       buffer.getChannelData(0).set(sound);
@@ -167,13 +186,7 @@ export class WorldAudio {
       await rest();
     }
     for (const name of Object.keys(RECORDED) as (keyof typeof RECORDED)[]) {
-      try {
-        const answer = await fetch(`${import.meta.env.BASE_URL}sounds/world/${name}.mp3`);
-        if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
-        this.buffers.set(name, await context.decodeAudioData(await answer.arrayBuffer()));
-      } catch (error) {
-        console.warn('World sound', name, error);
-      }
+      await fetched(name, `world/${name}`);
       await rest();
     }
   }

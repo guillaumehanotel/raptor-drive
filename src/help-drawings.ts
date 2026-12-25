@@ -60,13 +60,15 @@ export function drawKeyboard(): { root: SVGElement; keys: Drawn[] } {
 export function drawMouse(): { root: SVGElement; keys: Drawn[] } {
   const root = picture(220, 260, 'mouse');
   svg('path', { d: 'M110 12C162 12 184 46 184 92V168C184 218 152 248 110 248S36 218 36 168V92C36 46 58 12 110 12Z', class: 'case' }, root);
+  const left = svg('g', { class: 'key' }, root);
+  svg('path', { d: 'M107 109H39V92C39 49 59 17 107 15Z', class: 'top' }, left);
   svg('path', { d: 'M36 112H184M110 12V34M110 92V112', class: 'line' }, root);
   const wheel = svg('g', { class: 'key' }, root);
   svg('rect', { x: 97, y: 34, width: 26, height: 58, rx: 13, class: 'top' }, wheel);
   svg('path', { d: 'M103 52H117M103 63H117M103 74H117', class: 'line' }, wheel);
   const turn = svg('g', { class: 'key hint' }, root);
   svg('path', { d: 'M140 56L148 44L156 56M140 70L148 82L156 70', class: 'line' }, turn);
-  return { root, keys: [{ element: wheel, codes: ['Wheel', 'MiddleClick'] }, { element: turn, codes: ['Wheel'] }] };
+  return { root, keys: [{ element: left, codes: ['LeftClick'] }, { element: wheel, codes: ['Wheel', 'MiddleClick'] }, { element: turn, codes: ['Wheel'] }] };
 }
 
 export function drawPad(): { root: SVGElement; keys: Drawn[] } {
@@ -135,8 +137,9 @@ export function drawTablet(afoot = false): { root: SVGElement; keys: Drawn[] } {
   for (const [x, turn] of [[46, 270], [138, 90]]) svg('path', { d: ARROW, class: 'arrow', transform: `translate(${x} 306) rotate(${turn})` }, stick);
   ring('door', 104, 212, 20);
   if (afoot) {
-    ring('ability', 478, 322, 32);
-    ring('jump', 560, 290, 42);
+    ring('ability', 398, 350, 27);
+    ring('jump', 466, 338, 31);
+    ring('fire', 554, 326, 43);
     return { root, keys };
   }
   ring('handbrake', 494, 228, 28);

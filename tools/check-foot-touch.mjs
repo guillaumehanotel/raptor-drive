@@ -41,7 +41,7 @@ try {
   await shot('touch-1-foot');
   // Nothing over anything, nothing outside, big enough for a thumb.
   const wrong = await page.evaluate(() => {
-    const boxes = ['touch-stick', 'touch-jump', 'touch-ability', 'touch-door', 'touch-horn', 'touch-help', 'minimap', 'prompt'].map((id) => document.getElementById(id)).filter((e) => e?.checkVisibility()).map((e) => ({ id: e.id, r: e.getBoundingClientRect() })), found = [];
+    const boxes = ['touch-stick', 'touch-jump', 'touch-ability', 'touch-fire', 'touch-door', 'touch-horn', 'touch-help', 'minimap', 'prompt'].map((id) => document.getElementById(id)).filter((e) => e?.checkVisibility()).map((e) => ({ id: e.id, r: e.getBoundingClientRect() })), found = [];
     for (const [i, a] of boxes.entries()) {
       if (a.r.left < 0 || a.r.top < 0 || a.r.right > innerWidth || a.r.bottom > innerHeight) found.push(`${a.id} outside`);
       if (a.id.startsWith('touch') && Math.min(a.r.width, a.r.height) < 40) found.push(`${a.id} too small: ${a.r.width}×${a.r.height}`);
