@@ -45,7 +45,7 @@ Les modèles sont gardés dans le navigateur (Cache API) sous l'empreinte de leu
 ## Événements
 
 Le désert vit sans le joueur (`src/events/`) : animaux, avions, trains, circulation, accidents, hordes, éboulements, tempêtes et quatorze
-mystères rares. La liste complète et l'état de chaque idée : [`docs/evenements-suivi.md`](docs/evenements-suivi.md). Réglage « Événements » dans le menu, klaxon sur `G`.
+mystères rares. La liste complète et l'état de chaque idée : [`docs/archive/evenements-suivi.md`](docs/archive/evenements-suivi.md). Réglage « Événements » dans le menu, klaxon sur `G`.
 
 - `director.ts` décide quoi, où et quand. Tout vient de la graine et du temps de conduite : même désert, mêmes scènes. Fréquences dans `RULES`,
   plafonds dans `BUDGET`.
@@ -584,7 +584,7 @@ du sel. Au-delà de 300 m, le shader lointain omet aussi les rides du sable et l
 microrelief des falaises. La profondeur du point le plus proche détermine le shader
 de la parcelle entière. La zone des traces de pneus conserve le shader détaillé.
 
-Règles à suivre pour tout ajout : `.claude/skills/performance/SKILL.md`. Suite prévue : `docs/suite-perf.md`.
+Règles à suivre pour tout ajout : `.claude/skills/performance/SKILL.md`. Suite prévue : `docs/suite-perf.md`. Toutes les idées, faites ou non : [`docs/idees.md`](docs/idees.md).
 
 ### Mesurer une partie
 

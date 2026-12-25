@@ -1,6 +1,6 @@
 # Idée : de vraies grandes villes
 
-État : idée notée le 23/12/2026, rien n'est commencé.
+État : idée notée le 23/12/2026, rien n'est commencé. La `gen=4` est sortie sans elles le 25/12/2026.
 
 ## Le manque
 
@@ -28,7 +28,7 @@ Bâtir une ville à chaque pôle.
 - **Place** : une ville dépasse la portée actuelle d'un lieu (`margin` dans `src/network-atlas.ts` : 512 m). Il faut aussi
   écarter les voies ferrées, les grandes formes, les boucles et les autres lieux.
 - **Relief** : un pôle peut tomber en montagne ou dans un canyon. Le choisir sur un sol assez plat, ou adapter la ville.
-- **Anciens liens** : si les mondes `gen=3` sont déjà publiés, les villes demandent une nouvelle version du monde (`gen=4`),
+- **Anciens liens** : les mondes `gen=3` et `gen=4` sont publiés et figés, les villes demandent donc une nouvelle version (`gen=5`),
   pour que les liens partagés ne changent pas.
 
 ## À décider

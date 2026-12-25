@@ -64,7 +64,7 @@ Les deux essais de dérapage et de virage ont été faits sur le Land Cruiser, l
 2. **Calculé une fois**, dans le constructeur (`this.tuning`). Rien de plus à chaque image.
 3. **Forces écrites pour 2 200 kg**, puis multipliées par `masse / 2200`. Changer la masse n'agit alors que sur les chocs, et le
    facteur vaut exactement 1 tant que la masse ne bouge pas.
-4. **Fichier sans three.js ni page web**, pour resservir au serveur du [multijoueur](multijoueur-arene.md), qui a besoin de la
+4. **Fichier sans three.js ni page web**, pour resservir au serveur du [multijoueur](../multijoueur-arene.md), qui a besoin de la
    même fiche physique.
 5. **Les modes « Default » et « Libre » restent indépendants** du véhicule. Chaque réglage se vérifie dans les deux.
 
@@ -138,7 +138,7 @@ avant d'approcher les 18° de l'idée.
   tiennent déjà compte de la masse.
 
 **Terminé quand** chaque véhicule est à la bonne hauteur à l'arrêt, à 1 cm près, et que `test-physics`, `check-zombies`,
-`check-events` et `check-switch` ne montrent aucun défaut nouveau (défauts déjà connus : [suite-perf.md](suite-perf.md)).
+`check-events` et `check-switch` ne montrent aucun défaut nouveau (défauts déjà connus : [suite-perf.md](../suite-perf.md)).
 
 ## Essai à l'aveugle
 
@@ -186,7 +186,7 @@ Cinq barres sous le nom du véhicule : Vitesse, Accélération, Maniabilité, To
 
 - Direction arrière réelle du chariot (aujourd'hui dessinée seulement).
 - Fourches qui soulèvent, bras de la nacelle pilotable.
-- Règles de conduite tirées de [Burnout 3](idees-physique-burnout3.md) : elles changeraient tous les véhicules. À décider avant
+- Règles de conduite tirées de [Burnout 3](../idees-physique-burnout3.md) : elles changeraient tous les véhicules. À décider avant
   le lot 5 ou après le lot 6, jamais pendant, sinon il faut tout régler deux fois.
 
 ## Hors du plan

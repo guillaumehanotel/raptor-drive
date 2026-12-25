@@ -3,7 +3,7 @@
 **Retirer les POI faits maison dont le rendu est trop sommaire.** Avant d’ajouter de nouveaux lieux, chercher des modèles existants de qualité qui s’intègrent à un désert post-apocalyptique. Mieux vaut moins de lieux, reconnaissables et crédibles, que conserver tout le catalogue actuel.
 
 1. Inventorier les POI actuels en distinguant les constructions générées maison des modèles importés déjà convaincants. Examiner leur rendu depuis la route et à hauteur du véhicule.
-2. Pour chaque lieu à retirer, chercher d’abord un remplacement direct via les [MCP d’assets](mcp-assets.md). Privilégier les structures abandonnées, rouillées, éventrées ou partiellement ensablées. Vérifier la licence, la redistribution et le coût de rendu.
+2. Pour chaque lieu à retirer, chercher d’abord un remplacement direct via les [MCP d’assets](../mcp-assets.md). Privilégier les structures abandonnées, rouillées, éventrées ou partiellement ensablées. Vérifier la licence, la redistribution et le coût de rendu.
 3. **Adapter les lieux aux assets trouvés.** Si aucun équivalent convaincant n’existe, changer la nature du POI ou composer une scène avec plusieurs modèles compatibles. Par exemple, une raffinerie maison peut laisser place à un dépôt de carburant abandonné avec des cuves rouillées, une citerne renversée et un poste de garde déserté.
 4. Si les recherches ne donnent rien de satisfaisant, retirer le lieu du tirage. Éviter de recréer une approximation en primitives pour remplir la carte. Mettre à jour les noms, les destinations de mission et les événements qui dépendaient du lieu.
 

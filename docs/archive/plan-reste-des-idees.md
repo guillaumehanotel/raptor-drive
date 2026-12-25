@@ -1,7 +1,7 @@
 # Plan : tout le reste des idées
 
 Commencé le 24/12/2026 à partir de `5789bd2`. Demande : planifier toutes les idées encore ouvertes, puis tout faire sans pause.
-**À relire après chaque compactage, avant toute action.**
+**Plan clos le 25/12/2026.** Les lots « hors demande » sont suivis dans `docs/idees.md`.
 
 **Périmètre précisé le 25/12/2026** : la demande visait les idées de terrain de la `gen=4`. Se font donc A1 et A2 (déjà commencés), puis les lots
 B tirés de `idees-gen4-curiosite.md` (B1 à B5, B7). A3 à A5, B6, C et D ne se font pas sans une nouvelle demande : leurs fiches restent des idées.
@@ -32,7 +32,7 @@ B tirés de `idees-gen4-curiosite.md` (B1 à B5, B7). A3 à A5, B6, C et D ne se
 | B4 | Nouvelles formations | idem | fait | `064c729` |
 | B5 | Silhouettes lointaines des grands monuments | idem | fait | `d9f1d21` |
 | B6 | Villes abandonnées | `idees-villes.md` | hors demande | |
-| B7 | Virées facultatives et `tools/test-exploration.mjs`, puis `gen=4` par défaut | `idees-gen4-curiosite.md` | fait | même commit que cette ligne |
+| B7 | Virées facultatives et `tools/test-exploration.mjs`, puis `gen=4` par défaut | `idees-gen4-curiosite.md` | fait | `fbc98e9` |
 | C1 | Histoire : moteur de tournée, bons de livraison, sous-titres | `idees-dernier-livreur.md` | hors demande | |
 | C2 | Histoire : les cinq actes, missions à conduite particulière, bilan | idem | hors demande | |
 | D1 | Arène : règles et physique partagées, sans réseau | `multijoueur-arene.md` | hors demande | |

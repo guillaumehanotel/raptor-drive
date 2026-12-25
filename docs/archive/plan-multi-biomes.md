@@ -178,7 +178,7 @@ Aucune ligne de couleur n’apparaît quand le niveau de détail change.
 | Nom sous la boussole, `src/regions.ts` | Afficher le désert dominant à la voiture, même près d’un site. Attendre que le nouveau biome l’emporte franchement avant de changer le nom pour éviter les clignotements. |
 | Météo et événements, `src/events/land.ts` | Fournir le climat du lieu testé par le système d’événements. Une tempête déjà lancée poursuit sa course. |
 | Animaux, `src/events/kinds/fauna.ts` | Choisir les espèces à leur point d’apparition. Un troupeau garde ses espèces quand le joueur change de désert. |
-| Destinations, `src/mission.ts` | Conserver la cible en cours. Plus tard, permettre aux [tournées de Pete](idees-dernier-livreur.md) de privilégier occasionnellement un entrepôt dans le biome voisin. |
+| Destinations, `src/mission.ts` | Conserver la cible en cours. Plus tard, permettre aux [tournées de Pete](../idees-dernier-livreur.md) de privilégier occasionnellement un entrepôt dans le biome voisin. |
 
 Seul le nom affiché peut dépendre de la frontière qu’on vient de franchir. La géographie et le
 décor doivent rester identiques en arrivant de l’autre côté.
@@ -221,7 +221,7 @@ sur un long trajet. Les deux sessions peuvent être réalisées successivement.
 
 ## Résultats
 
-![Un monde de 50 km de côté, avec ses routes](multi-biomes-carte.png)
+![Un monde de 50 km de côté, avec ses routes](../multi-biomes-carte.png)
 
 **Choix faits**
 

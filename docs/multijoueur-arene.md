@@ -81,7 +81,7 @@ Le problème du plan précédent, c'est qu'il répond à « comment voir mes pot
 
 Et ça change complètement l'architecture.
 
-J'ai examiné le code et rédigé un [plan technique et gameplay complet dans le dépôt](docs/multijoueur-arene.md).
+J'ai examiné le code et rédigé un [plan technique et gameplay complet dans le dépôt](multijoueur-arene.md).
 
 # 1. Pourquoi le premier plan est foireux
 
@@ -268,6 +268,6 @@ Le solo conserve son fonctionnement actuel.
 
 **Ma recommandation est de commencer par la physique serveur et l'arbitrage des zombies.** La première démonstration doit prouver que deux joueurs peuvent physiquement se disputer une victime et obtenir un résultat incontestable.
 
-J'ai consigné le plan détaillé dans **[docs/multijoueur-arene.md](docs/multijoueur-arene.md)**, avec l'architecture, les règles, le protocole réseau, les modifications du moteur et les tests d'acceptation.
+J'ai consigné le plan détaillé dans **[docs/multijoueur-arene.md](multijoueur-arene.md)**, avec l'architecture, les règles, le protocole réseau, les modifications du moteur et les tests d'acceptation.
 
 Aucun code du jeu n'a été modifié à ce stade.

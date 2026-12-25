@@ -1,6 +1,6 @@
 # Suivi : événements dynamiques
 
-Mise en œuvre de `docs/idees-evenements-dynamiques.md`, commencée le 23/12/2026 à partir de `e2e1157`.
+Mise en œuvre de `docs/archive/idees-evenements-dynamiques.md`, commencée le 23/12/2026 à partir de `e2e1157`.
 **À relire après chaque compactage, avant toute action.**
 
 États : `à faire`, `fait`, `adapté` (même idée, autre forme), `écarté` (raison donnée).
@@ -29,7 +29,7 @@ Terminé. Scripts de travail : `bench-results/night/` (hors git). **Une seule ca
 | 13 Chaînes et mystères | fait | voir git |
 | 14 Radio | fait | voir git |
 | 15 Équilibrage | fait | fréquences de `RULES` et `LOCAL`, relecture critique, voir git |
-| 16 Bilan, mail, extinction | fait | `docs/bilan-evenements.html` ; mail à envoyer à la main, extinction sans objet après 08:30 |
+| 16 Bilan, mail, extinction | fait | `docs/archive/bilan-evenements.html` ; mail à envoyer à la main, extinction sans objet après 08:30 |
 
 ## Décisions
 

@@ -1,0 +1,44 @@
+# Idées : ce qui est fait, ce qui reste
+
+Point du 25/12/2026, vérifié dans le code. Une idée terminée part dans `archive/` avec sa fiche ; ce sommaire est le seul endroit où
+son état se met à jour.
+
+## Reste à faire
+
+| Idée | État | Ce qui manque | Fiche |
+|---|---|---|---|
+| Villes abandonnées au bout des grands axes | rien de commencé | Tout. Demande une `gen=5` : les mondes `gen=4` sont figés | [idees-villes.md](idees-villes.md) |
+| Objectifs de jeu | en partie | Compteur de lieux par désert, score de style, chrono et fantôme, défi du jour, épaves à fouiller, livraisons payées, carburant | [idees-objectifs.md](idees-objectifs.md) |
+| Conduite inspirée de Burnout 3 | en partie | Freinage en virage, nouvelles façons de lancer une dérive, dérive dosée, sauts, forces appliquées en hauteur | [idees-physique-burnout3.md](idees-physique-burnout3.md) |
+| Histoire « Le dernier livreur » | rien de commencé | Tout : tournées, personnages, cinq actes. Les voix ElevenLabs sont payantes | [idees-dernier-livreur.md](idees-dernier-livreur.md) |
+| Titre du jeu | à choisir | 30 propositions, aucune retenue | [idees-titres.md](idees-titres.md) |
+| Multijoueur « La curée » | rien de commencé | Tout : règles partagées, serveur, salons | [multijoueur-arene.md](multijoueur-arene.md) |
+| Performances | en partie | Mesures sur le portable, processeur par image, mémoire | [suite-perf.md](suite-perf.md) |
+
+### Petits restes d'idées archivées
+
+- **Véhicules** : fourches du chariot qui soulèvent, bras de la nacelle pilotable ; mesurer le chargement du terrain au-delà de
+  330 km/h avant de relever les plafonds de boost.
+- **Curiosité** : lieux secrets à part, modes d'affichage (guidé, immersion), carte de chaleur des déplacements. Écartés pour rester simple.
+- **Événements** : les lieux écartés l'ont été surtout faute de modèle 3D libre convaincant (parc d'attractions, casino, drive-in,
+  centre de lancement…). À reprendre si un bon modèle apparaît.
+
+## Fait
+
+| Idée | Terminée le | Fiche |
+|---|---|---|
+| `gen=4`, la mise à jour de la curiosité : départs variés, lieux placés selon le relief, formations, silhouettes au loin, virées | 25/12/2026 | [archive/idees-gen4-curiosite.md](archive/idees-gen4-curiosite.md) |
+| Gilbert et les installations à détruire au départ | 25/12/2026 | [archive/idees-caisses-gilbert.md](archive/idees-caisses-gilbert.md) |
+| Une pluie qui ressemble à de la pluie | 25/12/2026 | [archive/idees-pluie.md](archive/idees-pluie.md) |
+| Une conduite propre à chacun des 18 véhicules | 24/12/2026 | [idée](archive/idees-vehicules.md), [plan et résultats](archive/plan-vehicules.md) |
+| Refonte du calcul du terrain | 24/12/2026 | [critique qui l'a orientée](archive/critique-astra-perf.md) ; la suite est dans [suite-perf.md](suite-perf.md) |
+| Événements dynamiques : faune, ciel, trains, hordes, tempêtes, mystères | 23/12/2026 | [idées](archive/idees-evenements-dynamiques.md), [suivi une par une](archive/evenements-suivi.md), [bilan](archive/bilan-evenements.html) |
+| Six déserts dans un seul monde | 23/12/2026 | [archive/plan-multi-biomes.md](archive/plan-multi-biomes.md) |
+
+[Le plan des 17 lots](archive/plan-reste-des-idees.md) du 24/12/2026 est clos : ses lots de terrain sont faits, les autres sont dans
+« Reste à faire ».
+
+## Pas des idées
+
+[mcp-assets.md](mcp-assets.md) (chercher des modèles et des sons) et [assets-evenements.md](assets-evenements.md) (provenance et licences)
+sont des documents de référence.

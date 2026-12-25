@@ -24,7 +24,11 @@ Analyse du 18/12/2026 du portage natif [u0rhs/burnout3-native](https://github.co
 
 ## Ce qui vaut la peine d'être repris
 
-À écrire dans `src/vehicle.ts`, derrière `TUNING`. Classé du plus rentable au moins rentable :
+État au 25/12/2026 : le point 1 existe déjà sous une autre forme (`updateSteering` dans `src/vehicle.ts` réduit l'angle des roues quand la
+vitesse monte). Le point 7 n'existe que pour le son. Les points 2 à 6 ne sont pas faits. Ils toucheraient les 18 véhicules, chacun réglé à
+part depuis le 24/12/2026 : tout serait à revérifier avec `test-vehicles`.
+
+À écrire dans `src/vehicle.ts`, avec les réglages de `src/profiles.ts`. Classé du plus rentable au moins rentable :
 
 1. **Braquage qui diminue avec la vitesse** (~½ journée avec le 2) : angle max = `A - 1,4° × (vitesse en m/s - V0)`,
    borné entre un minimum et un maximum. Le volant suit la manette d'au plus X par image.
@@ -43,4 +47,4 @@ Analyse du 18/12/2026 du portage natif [u0rhs/burnout3-native](https://github.co
 7. **Moteur et boîte** : couple qui monte de 50 % à 100 % avec le régime puis retombe à 75 % au rupteur, rétrogradage
    selon le régime et l'accélérateur, rupteur qui « bégaie ». Utile surtout pour le son du V6.
 
-Par où commencer : les points 1 et 2, qui rapportent beaucoup pour peu de risque.
+Par où commencer : le point 2, qui rapporte beaucoup pour peu de risque.

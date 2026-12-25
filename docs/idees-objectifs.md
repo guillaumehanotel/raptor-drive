@@ -2,11 +2,14 @@
 
 Note du 18/12/2026.
 
-**Fait le 18/12/2026, en version nue** : une destination toujours en cours, à 10 km au moins, montrée sous l'heure, sur
-la boussole et sur la mini-carte ; on y entre, la suivante arrive (`src/mission.ts`). Volontairement sans argent, sans
-amélioration, sans carburant et sans dégâts. Le reste de cette note n'est pas codé.
+**Déjà dans le jeu au 25/12/2026** :
 
-Le jeu est aujourd'hui un bac à sable : on roule et on regarde, mais rien ne dit « va là » ni « tu as réussi ».
+- une destination facultative, choisie sur la carte (`src/mission.ts`) ;
+- la moitié du carnet d'exploration : les lieux vus sont retenus désert par désert (`src/discovery.ts`), mais aucun compteur ne
+  s'affiche ;
+- des virées de deux à cinq lieux, Balade, Vitesse ou Exploration (`src/journeys.ts`), sans paie ni chrono.
+
+Le reste de cette note n'est pas codé : ni argent, ni améliorations, ni carburant, ni cargaison, ni score.
 
 ## Piste retenue : le Convoyage
 
