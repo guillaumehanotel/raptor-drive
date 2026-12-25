@@ -41,6 +41,25 @@ export const THEMES: Record<Theme, Rule> = {
   },
 };
 
+/**
+ * From generation 4 on, a group of districts tells its story in this order, from one end to the other: what one finds
+ * next is what the last place led to. The oil leaves the wells, is refined, stored, then goes away by train.
+ */
+const CHAINS: Partial<Record<Theme, Kind[]>> = {
+  industry: ['pump', 'pipes', 'plant', 'depot', 'railyard'],
+  dry: ['pipes', 'oasis', 'ships', 'camp', 'fossil'],
+  military: ['radar', 'base', 'silo', 'airfield', 'boneyard'],
+  ghost: ['ruins', 'camp', 'scrapyard'],
+};
+const OIL: (Kind | null)[] = ['pump', 'pipes', 'plant', 'depot'];
+/** Two places of the same story, a pipeline apart. */
+export const piped = (a: Programme, b: Programme): boolean => a.theme === 'industry' && b.theme === 'industry' && OIL.includes(a.place) && OIL.includes(b.place);
+/** Two places that follow each other in it. */
+export const follows = (a: Programme, b: Programme): boolean => {
+  const chain = CHAINS[a.theme] ?? [], [p, q] = [a.place, b.place].map((kind) => (kind ? chain.indexOf(kind) : -1));
+  return a.theme === b.theme && p >= 0 && q >= 0 && Math.abs(p - q) === 1;
+};
+
 const GROUP = 2.6; // districts from the middle of one theme to the next
 
 function draw<T>(entries: readonly (readonly [T, number])[], roll: number): T {
@@ -59,6 +78,18 @@ function groupOf(i: number, j: number, seed: number): [number, number] {
     if (d < best) { best = d; found = [a, b]; }
   }
   return found;
+}
+
+/** How many districts of the group come before this one, from one end to the other. */
+function rankOf(i: number, j: number, a: number, b: number, seed: number): number {
+  const angle = random(a, b, seed + 5) * Math.PI * 2, along = (p: number, q: number) => p * Math.cos(angle) + q * Math.sin(angle), own = along(i, j);
+  let rank = 0;
+  for (let p = i - 6; p <= i + 6; p++) for (let q = j - 6; q <= j + 6; q++) {
+    if (along(p, q) >= own) continue;
+    const [c, d] = groupOf(p, q, seed);
+    if (c === a && d === b) rank++;
+  }
+  return rank;
 }
 
 export type Shares = Record<Theme, number>;
@@ -85,7 +116,7 @@ export interface Programme {
 /** Too large, or too shaped, to stand inside a loop. */
 const OPEN_AIR: Kind[] = ['oasis', 'ruins', 'plant', 'railyard'];
 
-export function programmeOf(i: number, j: number, seed: number, sharesOf: (i: number, j: number) => Shares, formOf: (i: number, j: number) => Landform): Programme {
+export function programmeOf(i: number, j: number, seed: number, sharesOf: (i: number, j: number) => Shares, formOf: (i: number, j: number) => Landform, told = false): Programme {
   // Asked at the middle of the group: all its districts then agree on the theme, on both sides of a border.
   const [a, b] = groupOf(i, j, seed + 40), ci = Math.round((a + 0.5) * GROUP), cj = Math.round((b + 0.5) * GROUP);
   const fits = FITS[formOf(ci, cj)], shares = sharesOf(ci, cj);
@@ -94,11 +125,13 @@ export function programmeOf(i: number, j: number, seed: number, sharesOf: (i: nu
   const pick = (kinds: Kind[], r: number) => kinds[Math.floor(r * kinds.length)];
   const origin = !i && !j;
   // The first district always has somewhere to go.
-  const place = !origin && roll(2) < rule.empty ? null : draw(rule.places, roll(3));
+  const chain = told ? CHAINS[theme] : undefined;
+  const place = !origin && roll(2) < rule.empty ? null : chain ? chain[rankOf(i, j, a, b, seed + 40) % chain.length] : draw(rule.places, roll(3));
   return {
     theme, place,
     bank: random(a, b, seed + 44) < 0.5 ? -1 : 1,
-    stop: !origin && roll(0) < rule.alone ? null : pick(rule.stops, roll(1)),
+    // One is stopped before a base, and fills up beside a depot.
+    stop: chain && place === 'base' ? 'roadblock' : chain && place === 'depot' ? 'fuel' : !origin && roll(0) < rule.alone ? null : pick(rule.stops, roll(1)),
     hidden: draw(rule.places.filter(([kind]) => kind !== place && !OPEN_AIR.includes(kind)), roll(5)),
     crossing: pick(rule.crossings, roll(4)),
   };

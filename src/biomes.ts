@@ -51,6 +51,8 @@ export interface Biome {
   regions: RegionKind[];
   /** Great single shapes. */
   features: FeatureRule[];
+  /** The same from generation 4 on. */
+  formations: FeatureRule[];
   palette: Palette;
   strata: number; // 0..1, how much the layers show in the rock
   visibility: number; // share of the view distance left by the haze
@@ -77,6 +79,10 @@ const SAHARA: Biome = {
     region(0.06, 'mountain', ['Djebel', 'Tassili', 'Adrar'], { sand: 0.2, dunes: 0.5, range: 95, heat: 0.4 }),
   ],
   features: [],
+  formations: [
+    { kind: 'meteor', forms: ['plain', 'sand'], chance: 0.62 }, { kind: 'basin', forms: ['plain', 'sand'], chance: 0.5 }, { kind: 'forest', forms: ['plain'], chance: 0.8 },
+    { kind: 'ridge', forms: ['plain', 'sand'], chance: 0.6 }, { kind: 'ramp', forms: ['plain'], chance: 0.7 },
+  ],
   palette: {
     sand: [[0.58, 0.325, 0.125], [0.77, 0.49, 0.225]], warmSand: [[0.56, 0.28, 0.1], [0.72, 0.41, 0.17]],
     gravel: [[0.27, 0.17, 0.09], [0.44, 0.3, 0.18]], salt: [[0.66, 0.6, 0.5], [0.86, 0.81, 0.71]],
@@ -94,6 +100,10 @@ const MOJAVE: Biome = {
     region(0.32, 'mountain', ['Monts', 'Chaîne', 'Sierra'], { base: 8, swell: 0.5, sand: -0.55, range: 235, heat: 0.1 }),
   ],
   features: [{ kind: 'cinder', forms: ['plain', 'rocks', 'salt'], chance: 0.35 }],
+  formations: [
+    { kind: 'cinder', forms: ['plain', 'rocks', 'salt'], chance: 0.55 }, { kind: 'ridge', forms: ['plain', 'rocks'], chance: 0.6 }, { kind: 'dryfall', forms: ['plain', 'rocks'], chance: 0.7 },
+    { kind: 'serpentine', forms: ['plain', 'rocks'], chance: 0.7 }, { kind: 'meteor', forms: ['plain'], chance: 0.45 },
+  ],
   palette: {
     sand: [[0.42, 0.3, 0.185], [0.58, 0.44, 0.29]], warmSand: [[0.41, 0.255, 0.145], [0.55, 0.37, 0.225]],
     gravel: [[0.22, 0.165, 0.115], [0.37, 0.29, 0.21]], salt: [[0.62, 0.59, 0.53], [0.82, 0.8, 0.74]],
@@ -111,6 +121,10 @@ const OUTBACK: Biome = {
     region(0.13, 'rocks', ['Bluffs', 'Falaises', 'Escarpement'], { swell: 0.4, sand: -0.2, heat: 0.3, mesa: 0.62, cover: 0, bold: 0.8, dunes: 0.1 }),
   ],
   features: [{ kind: 'monolith', forms: ['plain', 'rocks', 'sand'], chance: 0.34 }],
+  formations: [
+    { kind: 'monolith', forms: ['plain', 'rocks', 'sand'], chance: 0.6 }, { kind: 'meteor', forms: ['plain', 'sand'], chance: 0.6 }, { kind: 'split', forms: ['plain', 'rocks'], chance: 0.55 },
+    { kind: 'ramp', forms: ['plain', 'rocks'], chance: 0.5 }, { kind: 'amphitheatre', forms: ['plain'], chance: 0.45 },
+  ],
   palette: {
     sand: [[0.44, 0.125, 0.038], [0.58, 0.21, 0.07]], warmSand: [[0.4, 0.082, 0.024], [0.53, 0.135, 0.04]],
     gravel: [[0.23, 0.085, 0.04], [0.37, 0.16, 0.08]], salt: [[0.64, 0.52, 0.44], [0.84, 0.73, 0.64]],
@@ -128,6 +142,10 @@ const ATACAMA: Biome = {
     region(0.26, 'mountain', ['Cordillère', 'Cerros', 'Volcans'], { base: 26, sand: -0.35, range: 270, basalt: 0.55 }),
   ],
   features: [{ kind: 'volcano', forms: ['plain', 'plateau', 'salt'], chance: 0.42 }],
+  formations: [
+    { kind: 'volcano', forms: ['plain', 'plateau', 'salt'], chance: 0.55 }, { kind: 'basin', forms: ['plain', 'plateau'], chance: 0.6 }, { kind: 'serpentine', forms: ['plain', 'plateau'], chance: 0.6 },
+    { kind: 'forest', forms: ['plain', 'plateau'], chance: 0.6 }, { kind: 'horseshoe', forms: ['plain'], chance: 0.6 },
+  ],
   palette: {
     sand: [[0.4, 0.245, 0.165], [0.55, 0.37, 0.265]], warmSand: [[0.39, 0.19, 0.12], [0.51, 0.28, 0.185]],
     gravel: [[0.21, 0.135, 0.1], [0.34, 0.235, 0.18]], salt: [[0.74, 0.72, 0.7], [0.93, 0.92, 0.9]],
@@ -144,6 +162,10 @@ const NAMIB: Biome = {
     region(0.14, 'rocks', ['Inselbergs', 'Kopje'], { sand: 0.15, dunes: 0.6, mesa: 1.3, cover: -0.1, bold: 0.7 }),
   ],
   features: [],
+  formations: [
+    { kind: 'forest', forms: ['plain', 'rocks'], chance: 0.7 }, { kind: 'basin', forms: ['plain', 'sand'], chance: 0.5 }, { kind: 'ridge', forms: ['plain', 'sand', 'rocks'], chance: 0.5 },
+    { kind: 'ramp', forms: ['plain', 'rocks'], chance: 0.65 }, { kind: 'meteor', forms: ['plain', 'sand'], chance: 0.45 },
+  ],
   palette: {
     sand: [[0.6, 0.23, 0.085], [0.76, 0.35, 0.15]], warmSand: [[0.55, 0.15, 0.045], [0.7, 0.24, 0.08]],
     gravel: [[0.36, 0.25, 0.17], [0.54, 0.41, 0.3]], salt: [[0.72, 0.66, 0.57], [0.92, 0.88, 0.8]],
@@ -161,6 +183,10 @@ const ARIZONA: Biome = {
   ],
   features: [
     { kind: 'gates', forms: ['plain', 'rocks'], chance: 0.4 }, { kind: 'cirque', forms: ['plain', 'rocks'], chance: 0.4 },
+  ],
+  formations: [
+    { kind: 'gates', forms: ['plain', 'rocks'], chance: 0.55 }, { kind: 'cirque', forms: ['plain', 'rocks'], chance: 0.6 }, { kind: 'split', forms: ['plain', 'rocks'], chance: 0.6 }, { kind: 'ramp', forms: ['plain', 'rocks'], chance: 0.5 },
+    { kind: 'horseshoe', forms: ['plain', 'rocks'], chance: 0.65 }, { kind: 'amphitheatre', forms: ['plain', 'rocks'], chance: 0.5 }, { kind: 'dryfall', forms: ['plain', 'rocks'], chance: 0.55 },
   ],
   palette: {
     sand: [[0.53, 0.235, 0.11], [0.68, 0.36, 0.19]], warmSand: [[0.5, 0.165, 0.07], [0.64, 0.25, 0.115]],

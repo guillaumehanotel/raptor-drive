@@ -19,6 +19,7 @@ export const SITE_NAMES = {
   aqueduct: 'Aqueduc', interchange: 'Échangeur', wreck: 'Épave',
   power: 'Ligne électrique', sign: 'Borne', barrier: 'Glissière',
   track: 'Voie ferrée', pipeline: 'Oléoduc', portal: 'Tunnel ferroviaire',
+  viewpoint: 'Belvédère', stunts: 'Terrain de cascades', bivouac: 'Bivouac', scene: 'Traces', jump: 'Tremplin',
 };
 export type Kind = keyof typeof SITE_NAMES;
 export interface Site {
@@ -32,6 +33,7 @@ export interface Site {
   pitch?: number; // radians around local Z after the yaw: local +X climbs (corridor pieces)
   length?: number; // m along local X (corridor pieces)
   variant?: string; // which story it tells: see place-variants.ts
+  skirt?: number; // m of ground levelled around it, when it is not the usual distance
   next?: Omit<Site, 'kind' | 'radius' | 'next'>; // the pole that holds the other end of the cables
 }
 export interface Point { x: number; z: number; y: number }
@@ -104,13 +106,16 @@ export abstract class Atlas {
   /** Where roads cross a railway, at the height of the rails. */
   abstract crossings(x: number, z: number, reach: number): Lane[];
 
+  /** From generation 4 on, neighbouring places follow each other like the steps of a story. */
+  protected get told(): boolean { return false; }
+
   /** What stands in a district, and why. */
   programme(i: number, j: number): Programme {
     const key = i + ',' + j;
     let known = this.programmes.get(key);
     if (!known) {
       known = programmeOf(i, j, this.seed * 1000 + 2300, (a, b) => this.sharesAt((a + 0.5) * SPACING, b * SPACING),
-        (a, b) => this.formAt(a * SPACING, (b + 0.33) * SPACING));
+        (a, b) => this.formAt(a * SPACING, (b + 0.33) * SPACING), this.told);
       known.place = this.local(known.place, i, j);
       if (this.programmes.size >= 400) this.programmes.clear();
       this.programmes.set(key, known);
@@ -290,7 +295,7 @@ export abstract class Atlas {
       let d = Math.sqrt(u * u + v * v);
       if (kind === 'airfield') d = Math.max(Math.abs(u) + 270, Math.abs(v));
       if (d > site.radius + 65) continue;
-      const flat = smoothstep(site.radius + (minor(site) ? 7 : 52), site.radius, d);
+      const flat = smoothstep(site.radius + (site.skirt ?? (minor(site) ? 7 : 52)), site.radius, d);
       if (flat === 0) continue;
       let h = site.y;
       const cross = kind === 'bridge' || kind === 'broken';

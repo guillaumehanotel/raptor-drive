@@ -23,8 +23,9 @@ if (process.argv[2]) {
           const run = Math.hypot(s.dx, s.dz), slope = Math.abs(s.dy) / run, name = /access|drive|loop|line/.exec(s.way)?.[0] ?? (s.dirt ? 'track' : 'road');
           assert.ok(Number.isFinite(s.x + s.y + s.z + run), 'a road out of numbers');
           if (name === 'road' || name === 'track' || name === 'loop') {
-            assert.ok(slope <= 0.1, `seed ${seed}: ${s.way} climbs at ${(slope * 100).toFixed(0)} % near ${s.x}, ${s.z}`);
-            steepest = Math.max(steepest, slope);
+            // The tracks that cross the land, from generation 4 on, climb like a truck does.
+            assert.ok(slope <= (/ track$/.test(s.way) ? 0.137 : 0.1), `seed ${seed}: ${s.way} climbs at ${(slope * 100).toFixed(0)} % near ${s.x}, ${s.z}`);
+            if (!/ track$/.test(s.way)) steepest = Math.max(steepest, slope);
           }
           else if (name === 'access') assert.ok(slope <= 0.13, `seed ${seed}: ${s.way} climbs at ${(slope * 100).toFixed(0)} % near ${s.x}, ${s.z}`);
           const t = share[name] ??= { far: 0, total: 0, sum: 0 }, gap = Math.abs(ground(s.x, s.z) - s.y);

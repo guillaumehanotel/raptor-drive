@@ -26,10 +26,10 @@ B tirés de `idees-gen4-curiosite.md` (B1 à B5, B7). A3 à A5, B6, C et D ne se
 | A3 | Conduite : braquage selon la vitesse, traînée en virage, départs et dosage du dérapage, air, moteur ; fourches et nacelle | `idees-physique-burnout3.md`, `plan-vehicules.md` | hors demande | |
 | A4 | Objectifs : carnet du désert, score de style, chrono et fantôme, défi du jour, épaves et cassettes | `idees-objectifs.md` | hors demande | |
 | A5 | Livraisons : cargaison fragile, carburant, argent, améliorations | `idees-objectifs.md` | hors demande | |
-| B1 | `gen=4` et scénarios de départ | `idees-gen4-curiosite.md` | fait | « Départs et lieux » |
-| B2 | Placement des lieux selon leur nature, variantes, un verbe par lieu | idem | fait | « Départs et lieux » |
-| B3 | Rôle de chaque triangle, liens entre lieux | idem | à faire | |
-| B4 | Nouvelles formations | idem | à faire | |
+| B1 | `gen=4` et scénarios de départ | `idees-gen4-curiosite.md` | fait | `1fe1e2c` |
+| B2 | Placement des lieux selon leur nature, variantes, un verbe par lieu | idem | fait | `1fe1e2c` |
+| B3 | Rôle de chaque triangle, liens entre lieux | idem | fait | « Formations et rôles » |
+| B4 | Nouvelles formations | idem | fait | « Formations et rôles » |
 | B5 | Silhouettes lointaines des grands monuments | idem | à faire | |
 | B6 | Villes abandonnées | `idees-villes.md` | hors demande | |
 | B7 | Virées facultatives et `tools/test-exploration.mjs` | `idees-gen4-curiosite.md` | à faire | |
@@ -68,3 +68,10 @@ dépend pas.
 - **B2** : 28 emplacements par lieu notés d'un coup d'œil, puis les trois meilleurs regardés de près (relief, moment où on les voit depuis
   la route). 32 variantes (`src/place-variants.ts`), et trois tremplins fabriqués en code (`src/ramps.ts`). `tools/check-places.mjs` roule
   vraiment dans douze d'entre elles : les tracés qui coinçaient le véhicule ont été refaits.
+- **B4** : dix formations (`src/formations.ts`), chacune avec une piste qui part d'une route et mène quelque part : au sommet, au fond, au
+  bout du couloir. Chaque désert a les siennes (`formations` dans `src/biomes.ts`), les plus grandes sont les plus rares.
+- **B3** : chaque zone entre trois carrefours a un rôle (`src/experience.ts`), jamais le même que sa voisine quand elle a le choix. Cinq
+  nouveaux lieux : belvédère, terrain de cascades, bivouac au bout d'une histoire en trois scènes, traces le long du chemin, tremplins des
+  raccourcis. Une zone trop accidentée pour une piste reste sauvage plutôt que d'être creusée.
+- **B3, liens entre lieux** : dans un groupe de quartiers, les lieux se suivent dans l'ordre d'une histoire (`CHAINS` dans `src/themes.ts`) :
+  puits, stockage, raffinerie, dépôt, gare. Un oléoduc longe la route qui va de l'un à l'autre.

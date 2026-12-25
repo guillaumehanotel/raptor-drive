@@ -1,6 +1,6 @@
 import { CLIMATES, SITE_NAMES } from './atlas';
 import { strongest } from './biome-map';
-import { FEATURE_NOUNS } from './features';
+import { nounsOf } from './features';
 import type { Region } from './geography';
 import { random } from './noise';
 import type { World } from './worldgen';
@@ -34,7 +34,7 @@ export class Regions {
     const climate = CLIMATES[this.climate(x, z)];
     if (site) return climate + ' · ' + SITE_NAMES[site.kind];
     const feature = this.world.featureAt(x, z);
-    if (feature && Math.hypot(feature.x - x, feature.z - z) < feature.radius + 120) return climate + ' · ' + name(FEATURE_NOUNS[feature.kind], feature.seed);
+    if (feature && Math.hypot(feature.x - x, feature.z - z) < feature.radius + 120) return climate + ' · ' + name(nounsOf(feature.kind), feature.seed);
     this.current = this.world.region(x, z, this.current);
     return climate + ' · ' + regionName(this.current);
   }

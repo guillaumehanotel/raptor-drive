@@ -27,11 +27,14 @@ import tunnel from '@tabler/icons/outline/building-tunnel.svg?raw';
 import arch from '@tabler/icons/outline/building-arch.svg?raw';
 import pyramid from '@tabler/icons/outline/pyramid.svg?raw';
 import junction from '@tabler/icons/outline/route.svg?raw';
+import view from '@tabler/icons/outline/binoculars.svg?raw';
+import tent from '@tabler/icons/outline/tent.svg?raw';
+import wheel from '@tabler/icons/outline/steering-wheel.svg?raw';
 import question from '@tabler/icons/outline/question-mark.svg?raw';
 import { GRAPHITE } from './palette';
 
 /** Too small to be marked: see `minor` in atlas.ts. */
-type Unmarked = 'sign' | 'barrier' | 'wreck' | 'power' | 'track' | 'pipeline' | 'portal';
+type Unmarked = 'sign' | 'barrier' | 'wreck' | 'power' | 'track' | 'pipeline' | 'portal' | 'scene' | 'jump';
 type Marked = Exclude<Kind, Unmarked>;
 const COLORS = { road: '#2c5f8a', industry: '#8a5a17', military: '#4c6428', ruin: '#9d4228', nature: '#1f7474', crossing: '#5d564e' };
 /** 2: worth the trip. 1: a stop on the way. 0: part of the road. */
@@ -44,6 +47,7 @@ const MARKS: Record<Marked, [svg: string, family: keyof typeof COLORS, rank: Ran
   wind: [turbine, 'industry', 2], pipes: [pipes, 'industry', 2],
   base: [tank, 'military', 2], silo: [rocket, 'military', 2], radar: [radar, 'military', 2], airfield: [runway, 'military', 2], boneyard: [grounded, 'military', 2],
   oasis: [palm, 'nature', 2], fossil: [bone, 'nature', 2], pyramid: [pyramid, 'ruin', 2],
+  viewpoint: [view, 'nature', 2], stunts: [wheel, 'ruin', 2], bivouac: [tent, 'ruin', 1],
   bridge: [bridge, 'crossing', 0], broken: [gap, 'crossing', 0], tunnel: [tunnel, 'crossing', 0], aqueduct: [arch, 'crossing', 0],
   interchange: [junction, 'crossing', 0], pipe: [pipeline, 'crossing', 0], rail: [train, 'crossing', 0],
 };

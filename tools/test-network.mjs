@@ -27,6 +27,7 @@ if (process.argv[2]) {
     const { other, turn } = await server.ssrLoadModule('/src/network.ts');
     const { minor } = await server.ssrLoadModule('/src/atlas.ts');
     const { Land } = await server.ssrLoadModule('/src/events/land.ts');
+    const { visitOf } = await server.ssrLoadModule('/src/formations.ts');
     const seed = Number(process.argv[2]), world = new World(seed), { atlas, network } = world, { mesh } = network, problems = [];
     const check = (ok, what) => { if (!ok) problems.push(what); };
     const spot = (p) => `${Math.round(p.x)}, ${Math.round(p.z)}`;
@@ -101,7 +102,8 @@ if (process.argv[2]) {
       const d = atlas.district(i, j);
       all.push(...d.sites);
       segments.push(...d.segments);
-      for (const f of world.featuresOf(i, j)) shapes.add(f);
+      // One starts between the walls of the first one, on purpose.
+      for (const f of world.featuresOf(i, j)) if (f !== atlas.opening?.shape) shapes.add(f);
     }
     for (const [i, j] of [[0, 0], [2, -1], [-3, 2]]) check(JSON.stringify(atlas.places(i, j)) === JSON.stringify(atlas.district(i, j).sites.filter((s) => !minor(s))), `places of ${i},${j} are not those of the district`);
     const ids = new Set(all.map((s) => `${s.kind} ${s.x} ${s.z}`));
@@ -110,9 +112,13 @@ if (process.argv[2]) {
     const structures = all.filter((s) => !minor(s) && structure.has(s.kind)), places = all.filter((s) => !minor(s) && !structure.has(s.kind)), lines = [...spans.values()].flatMap((s) => s.points);
     for (const p of places) {
       for (const o of places) if (o !== p && Math.hypot(o.x - p.x, o.z - p.z) < o.radius + p.radius) check(false, `${p.kind} and ${o.kind} overlap at ${spot(p)}`);
-      for (const f of shapes) check(Math.hypot(f.x - p.x, f.z - p.z) > f.radius + p.radius, `${p.kind} in a great shape at ${spot(p)}`);
+      // From generation 4 on, some are entered: only what their track leads to may stand there.
+      for (const f of shapes) {
+        const goal = atlas.opening && visitOf(f)?.goal;
+        check(Math.hypot(f.x - p.x, f.z - p.z) > f.radius + p.radius || (goal && Math.hypot(goal.x - p.x, goal.z - p.z) < 0.01), `${p.kind} in a great shape at ${spot(p)}`);
+      }
       if (lines.some((l) => Math.hypot(l.x - p.x, l.z - p.z) < p.radius + 6)) check(false, `line through ${p.kind} at ${spot(p)}`);
-      for (const { segments: own } of ways) if (own.some((s) => Math.hypot(s.x - p.x, s.z - p.z) < p.radius - 2)) check(false, `road through ${p.kind} at ${spot(p)}`);
+      if (!(atlas.opening?.through && Math.hypot(p.x, p.z - atlas.opening.place) < 60)) for (const { segments: own } of ways) if (own.some((s) => Math.hypot(s.x - p.x, s.z - p.z) < p.radius - 2)) check(false, `road through ${p.kind} at ${spot(p)}`);
     }
     for (const f of shapes) {
       for (const { l, segments: own } of ways) if (own.some((s) => Math.hypot(s.x - f.x, s.z - f.z) < f.radius + s.width)) check(false, `road ${l.key} through a great shape at ${spot(f)}`);

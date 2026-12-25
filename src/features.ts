@@ -1,11 +1,13 @@
 import type { Landform } from './biomes';
+import { type Formation, FORMATIONS, formationShape, isFormation } from './formations';
 import { perlin, random, smoothstep, spline } from './noise';
 
 /**
  * Single great shapes that can be recognised from a kilometer away: at most one per road district,
  * standing in the middle of it, clear of the roads around.
  */
-export type FeatureKind = 'monolith' | 'volcano' | 'cinder' | 'cirque' | 'gates';
+type Classic = 'monolith' | 'volcano' | 'cinder' | 'cirque' | 'gates';
+export type FeatureKind = Classic | Formation; // formations: from generation 4 on, see formations.ts
 
 export interface Feature {
   kind: FeatureKind;
@@ -18,21 +20,23 @@ export interface Feature {
 }
 
 /** What a feature does to a place: `cover` 1 replaces the ground, `height` stands above its level. */
-export interface Shape { cover: number; height: number; rock: number; basalt: number; floor: number }
+export interface Shape { cover: number; height: number; rock: number; basalt: number; floor: number; salt?: number }
 
 /** Where features may stand, and how often. */
 export interface FeatureRule { kind: FeatureKind; forms: Landform[]; chance: number }
 
-const SIZES: Record<FeatureKind, { radius: [number, number]; height: [number, number] }> = {
+const SIZES: Record<Classic, { radius: [number, number]; height: [number, number] }> = {
   monolith: { radius: [300, 420], height: [105, 150] },
   volcano: { radius: [480, 600], height: [170, 230] },
   cinder: { radius: [230, 330], height: [70, 105] },
   cirque: { radius: [390, 460], height: [72, 92] },
   gates: { radius: [300, 350], height: [80, 105] },
 };
-export const FEATURE_NOUNS: Record<FeatureKind, string[]> = {
+const sizesOf = (kind: FeatureKind) => (isFormation(kind) ? FORMATIONS[kind] : SIZES[kind]);
+const NOUNS: Record<Classic, string[]> = {
   monolith: ['Monolithe', 'Rocher'], volcano: ['Volcan', 'Cratère'], cinder: ['Cratère', 'Cône'], cirque: ['Cirque', 'Amphithéâtre'], gates: ['Portes'],
 };
+export const nounsOf = (kind: FeatureKind): string[] => (isFormation(kind) ? FORMATIONS[kind].nouns : NOUNS[kind]);
 /** The free rectangle in the middle of a district, between its roads: center and half size, m from its south-west junction. */
 const ROOM = { x: 1536, z: 840, halfX: 640, halfZ: 610 };
 
@@ -51,7 +55,7 @@ export function featureOf(
   const rule = rules[Math.floor(roll(1) * rules.length)];
   if (!start && roll(2) > rule.chance) return null;
   const between = ([low, high]: [number, number], t: number) => low + (high - low) * t;
-  const { radius: radii, height } = SIZES[rule.kind];
+  const { radius: radii, height } = sizesOf(rule.kind);
   const radius = between(radii, roll(3));
   const x = start ? radius + 190 : x0 + ROOM.x + (roll(4) * 2 - 1) * Math.max(0, ROOM.halfX - radius);
   const z = start ? 1090 - radius : z0 + ROOM.z + (roll(5) * 2 - 1) * Math.max(0, ROOM.halfZ - radius);
@@ -64,11 +68,13 @@ export function featureOf(
 /** The great shape in the middle of a triangle of roads, at least `away` m from each of them, if it has one. */
 export function featureIn(
   place: { x: number; z: number; radius: number; corners: { x: number; z: number }[] }, away: number, rules: FeatureRule[], formAt: (x: number, z: number) => Landform, roll: (n: number) => number, start: boolean,
+  /** From generation 4 on: where the way in looks, if it leads to a road. The largest shapes are then the rarest. */
+  toward?: { x: number; z: number } | null,
 ): Feature | null {
   if (!rules.length) return null;
-  const rule = rules[Math.floor(roll(1) * rules.length)], { radius: [least, most], height } = SIZES[rule.kind], room = place.radius - away;
+  const rule = rules[Math.floor(roll(1) * rules.length)], { radius: [least, most], height } = sizesOf(rule.kind), room = place.radius - away;
   if ((!start && roll(2) > rule.chance) || room < least) return null;
-  const radius = least + (Math.min(most, room) - least) * roll(3), free = (x: number, z: number) => place.corners.every((a, k) => {
+  const radius = least + (Math.min(most, room) - least) * (toward === undefined ? roll(3) : roll(3) ** 1.6), free = (x: number, z: number) => place.corners.every((a, k) => {
     const b = place.corners[(k + 1) % 3], dx = b.x - a.x, dz = b.z - a.z;
     return Math.abs((x - a.x) * dz - (z - a.z) * dx) / Math.hypot(dx, dz) >= radius + away - 1e-6;
   });
@@ -82,7 +88,7 @@ export function featureIn(
   }
   const suits = (form: Landform) => (start ? form !== 'mountain' && form !== 'plateau' : rule.forms.includes(form));
   for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) if (!suits(formAt(x + dx * radius, z + dz * radius))) return null;
-  return { kind: rule.kind, x, z, radius, height: height[0] + (height[1] - height[0]) * roll(6), yaw: roll(7) * Math.PI * 2, seed: Math.floor(roll(8) * 1e6) };
+  return { kind: rule.kind, x, z, radius, height: height[0] + (height[1] - height[0]) * roll(6), yaw: toward ? Math.atan2(z - toward.z, toward.x - x) : roll(7) * Math.PI * 2, seed: Math.floor(roll(8) * 1e6) };
 }
 
 const superellipse = (u: number, v: number) => (Math.abs(u) ** 2.6 + Math.abs(v) ** 2.6) ** (1 / 2.6);
@@ -95,6 +101,7 @@ export function shapeOf(f: Feature, x: number, z: number): Shape | null {
   const [u, v] = [dx * c - dz * s, dx * s + dz * c];
   const edge = smoothstep(f.radius, f.radius * 0.96, d); // whatever the outline, nothing is left at the radius
   const uneven = perlin(x / 75, z / 75, f.seed) * 0.045 + perlin(x / 210, z / 210, f.seed + 1) * 0.07;
+  if (isFormation(f.kind)) return formationShape(f, u, v, d, uneven);
   if (f.kind === 'volcano' || f.kind === 'cinder') {
     const t = d / f.radius, rim = f.kind === 'volcano' ? 0.17 : 0.24;
     const gullies = perlin(dx / Math.max(d, 1) * 5, dz / Math.max(d, 1) * 5, f.seed + 2) * smoothstep(0.05, 0.35, t) * smoothstep(1, 0.6, t);

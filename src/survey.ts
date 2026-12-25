@@ -210,7 +210,8 @@ export class Survey {
         block.hard[k] = above.hard[from];
         block.trail[k] = above.trail[from];
         for (let n = 0; n < 4; n++) block.surface[k * 4 + n] = above.surface[from * 4 + n];
-        if (above.routes) {
+        // Nothing is kept for a block without a road, whichever level was asked first.
+        if (above.routes && (above.routes[from * 4 + 2] || above.routes[from * 4 + 3])) {
           block.routes ??= new Float32Array(N * N * 4);
           for (let n = 0; n < 4; n++) block.routes[k * 4 + n] = above.routes[from * 4 + n];
         }

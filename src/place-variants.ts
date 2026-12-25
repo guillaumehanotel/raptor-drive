@@ -25,14 +25,22 @@ export const VARIANTS: Partial<Record<Kind, Variant[]>> = {
   wind: [{ name: 'plain', share: 0.8 }, { name: 'zigzag', share: 1.2 }],
   base: [{ name: 'plain', share: 1.2 }, { name: 'course', share: 1 }],
   camp: [{ name: 'plain', share: 1 }, { name: 'arena', share: 1 }],
+  // Chosen by the role of the land around them: see experience.ts.
+  viewpoint: [{ name: 'tower', share: 1 }, { name: 'cairn', share: 1 }, { name: 'camp', share: 1 }],
+  stunts: [{ name: 'loops', share: 1 }, { name: 'gauntlet', share: 1 }, { name: 'bigair', share: 1 }],
+  bivouac: [{ name: 'lonely', share: 1 }, { name: 'dig', share: 1 }, { name: 'cargo', share: 1 }, { name: 'pilot', share: 1 }, { name: 'runway', share: 1 }],
+  scene: ['stalled', 'dropped', 'markers', 'bones', 'skid', 'spill', 'chute', 'wing', 'lookout', 'cache'].map((name) => ({ name, share: 1 })),
+  jump: [{ name: 'kickers', share: 1 }, { name: 'mounds', share: 1 }, { name: 'planks', share: 1 }],
 };
+/** These have no usual layout. */
+export const ALWAYS = { viewpoint: 'cairn', stunts: 'loops', bivouac: 'lonely', scene: 'stalled', jump: 'kickers' } as const;
 /** What one does there, for the test of the worlds: standing still in front of it is not in the list. */
 export const VERBS: Record<string, string> = {
   'crash jump': 'sauter', 'crash road': 'slalomer', 'crash trail': 'suivre', 'crash ridge': 'grimper', 'crash cliff': 'descendre',
   'scrapyard crush': 'écraser', 'scrapyard maze': 'se faufiler', 'airfield plain': 'accélérer', 'airfield takeoff': 'sauter', 'airfield slalom': 'slalomer',
   'depot plain': 'renverser', 'depot stock': 'détruire', 'boneyard avenue': 'passer dessous', 'fossil spine': 'traverser', 'pipes tunnel': 'traverser',
   'ships dock': 'sauter', 'railyard leap': 'sauter', 'wind zigzag': 'slalomer', 'base course': 'franchir', 'camp arena': 'tourner', radar: 'grimper', ruins: 'slalomer',
-  'stunts loops': 'sauter', 'stunts gauntlet': 'détruire', viewpoint: 'grimper',
+  'stunts loops': 'sauter', 'stunts gauntlet': 'détruire', 'stunts bigair': 'sauter', viewpoint: 'grimper', bivouac: 'suivre',
 };
 
 export function variantOf(kind: Kind, lie: Lie, roll: number): string | undefined {
@@ -266,6 +274,180 @@ export function arrange(kind: Kind, variant: string, tools: Tools): boolean {
       put('guardtower', 62, 40, 0.7);
       put('stove', 3, 3);
       litter(['tire', 'drum', 'trashbag'], 0, 0, 12, 30);
+      return true;
+
+    // ---- The land between the roads
+
+    // One sees it from the road: that is where the track goes.
+    case 'viewpoint tower':
+      put('guardtower', 8, 5, 2.2);
+      wall(18, -11, 18, 11, 2.15, 0.2);
+      put('log', 13, -5, 1.4);
+      put('stove', 10, -4);
+      litter(['tire', 'pallet', 'trashbag'], 4, -8, 4, 4);
+      return true;
+    case 'viewpoint cairn':
+      put('stones', 9, 0, 0.4, { scale: 2.6, y: -0.3 });
+      put('stones', 9.2, 0.1, 1.7, { scale: 1.7, y: 1.5 });
+      put('stones', 9, 0.2, 2.9, { scale: 1, y: 2.9 });
+      for (const [x, z, s] of [[16, -9, 1.5], [18, 7, 1.2], [4, 14, 1.7]]) put('slab', x, z, roll() * 6.28, { scale: s, y: -0.2 });
+      return true;
+    case 'viewpoint camp':
+      put('tent', 9, 8, 2.6);
+      put('stove', 12, -1);
+      put('log', 14, -3, 1.2);
+      put('pickup50', 1, -13, 0.7);
+      wall(18, -9, 18, 9, 2.15, 0.4);
+      put('radiotower', 16, 14, 0, { scale: 0.42 });
+      litter(['trashbag', 'gas', 'pallet'], 8, -6, 4, 4);
+      return true;
+
+    // Two jumps in a row, and a way back on each side with another one.
+    case 'stunts loops':
+      put('kicker', -26, 0, 0);
+      crushed(tools, -22.6, 0, 2, 2.6);
+      put('mound', 34, 0, 0);
+      put('ramp', 6, 46, Math.PI);
+      put('bus', 1.4, 46, 0.03, { y: -1.3 });
+      put('kicker', 26, -46, Math.PI);
+      put('kicker', 14, -46, 0);
+      for (const [x, z] of [[-52, -20], [-52, 20], [58, -30], [58, 30], [-34, -58], [-34, 58]]) { put('tire_big', x, z, 0, { y: -0.35 }); for (let k = 0; k < 2; k++) drop('tire_big', x + 3, z, 0.02 + 0.86 * k); }
+      for (let k = 0; k < 8; k++) drop('cone', -72 + 5 * k, k % 2 ? 6 : -6);
+      put('covered_car', -58, 40, 0.8);
+      shack(-46, -46, 0.4);
+      litter(['tire', 'tire', 'sheet_torn', 'drum'], -44, -38, 9, 8);
+      return true;
+    // Everything here is meant to be run over.
+    case 'stunts gauntlet':
+      heap(tools, -34, 0, 4, 7);
+      heap(tools, -8, -13, 3, 6);
+      heap(tools, -8, 13, 3, 6);
+      heap(tools, 18, 0, 4, 7);
+      heap(tools, 46, -10, 3, 6);
+      for (const [x, z] of [[4, 0], [32, -18], [32, 18]]) for (let k = 0; k < 6; k++) drop('pallet', x, z, 0.02 + 0.16 * k);
+      put('watertower', 62, 10);
+      put('guardtower', 30, 34, 1);
+      put('guardtower', 30, -36, 2);
+      for (const z of [-3, 0, 3]) put('cistern', 70, z);
+      put('silo_torn', 6, 44, 1, { scale: 1.3 });
+      put('silo_torn', -14, -46, 3, { scale: 1.3 });
+      put('kicker', 58, -28, Math.PI);
+      return true;
+    // A row of buses, and a run-up.
+    case 'stunts bigair':
+      put('mound', -14, 0, 0, { scale: 1.22 });
+      for (let n = 0; n < 5; n++) put('bus', -10 + n * 3.5, spread(0.3), spread(0.04), { y: -0.55 });
+      put('mound', 9.5, 0, Math.PI, { scale: 1.22, y: -0.5 });
+      for (let x = -78; x < -36; x += 7) for (const z of [-7, 7]) drop('cone', x, z);
+      put('trailer', -30, 34, 0.4);
+      put('tent_big', -44, 42, 0.2);
+      put('covered_car', -16, 38, 1.2);
+      litter(['tire', 'tire', 'drum', 'trashbag'], -34, 28, 10, 9);
+      return true;
+
+    case 'jump kickers':
+      put('kicker', -5.5, 0, 0);
+      crushed(tools, -1.3, 0, 2, 2.6);
+      put('kicker', 5.5, 0, Math.PI);
+      return true;
+    case 'jump mounds':
+      put('mound', -6.5, 0, 0);
+      put('stones', 0, 1, 1, { scale: 1.6, y: -0.6 });
+      put('mound', 6.5, 0, Math.PI);
+      return true;
+    case 'jump planks':
+      put('ramp', -5, 0, 0);
+      for (const x of [-2.4, 0, 2.4]) put('log', x, 0, 0, { y: -0.05 });
+      put('ramp', 5, 0, Math.PI);
+      litter(['tire', 'pallet'], 0, 6, 4, 3);
+      return true;
+
+    // The engine first, then what could not be carried further.
+    case 'scene stalled':
+      put('pickup90', 0, 0, 0.5);
+      for (const [x, z] of [[-3, 5], [-4, 7], [-3.4, -5]]) drop('cone', x, z);
+      litter(['gas', 'tire', 'barrel'], 1, 5, 5, 3);
+      return true;
+    case 'scene dropped':
+      litter(['barrel', 'trashbag', 'tire', 'pallet', 'gas', 'trashbag'], 0, 0, 11, 7);
+      put('tarp', 1, -2, 0.7);
+      return true;
+    case 'bivouac lonely':
+      put('tent', 6, 4, 2.4);
+      put('stove', 4, -2);
+      put('log', 6, -4, 0.8);
+      shack(12, -9, 0.6);
+      put('cistern', 14, 5);
+      litter(['trashbag', 'barrel', 'gas', 'sheet_torn'], 8, -2, 9, 7);
+      return true;
+
+    case 'scene markers':
+      for (let n = 0; n < 7; n++) drop('cone', -4 + n * 1.6, -8 + n * 2.6);
+      put('generator', 4, 0, 0.4);
+      litter(['pallet', 'cone'], 3, 5, 4, 3);
+      return true;
+    case 'scene bones':
+      put('ribs', 1, 0, 0.6, { scale: 0.36, y: -0.5 });
+      litter(['cone', 'cone', 'pallet'], 0, 0, 6, 7);
+      return true;
+    case 'bivouac dig':
+      put('ribs', 10, -4, 0.4, { scale: 0.62, y: -1.2 });
+      put('tent_big', 2, 13, 0.3);
+      put('compressor', -4, -9, 1);
+      put('tipper', -9, 6, 2.2);
+      litter(['cone', 'cone', 'pallet', 'drum'], 8, -4, 12, 10);
+      return true;
+
+    case 'scene skid':
+      put('hauler', 2, 0, 0.9, { roll: HALF, y: 1.3 });
+      litter(['tire_big', 'sheet_torn', 'tire', 'pallet'], 0, 5, 7, 5);
+      return true;
+    case 'scene spill':
+      put('container', 2, -1, 0.5, { y: -0.9, roll: 0.24 });
+      litter(['drum', 'drum', 'pallet', 'drum_red', 'barrel'], -1, 3, 10, 6);
+      return true;
+    case 'bivouac cargo':
+      put('armored', 3, -9, 1.9);
+      stack(10, 0, 1.4);
+      put('container', 6, 10, 0.4, { y: -0.4, roll: 0.1 });
+      wall(-6, 13, 14, 17, 2.15, 0.35);
+      wall(-6, -15, 14, -17, 2.15, 0.35);
+      litter(['drum', 'pallet', 'gas', 'trashbag'], 3, 2, 10, 7);
+      return true;
+
+    case 'scene chute':
+      put('tarp', 0, 0, 0.3, { scale: 1.9 });
+      put('pallet', 2, 1, 0.4);
+      litter(['pallet', 'gas', 'trashbag'], 2, 3, 6, 4);
+      return true;
+    case 'scene wing':
+      put('wreck_wing', 2, 0, 0.7, { scale: 0.45, y: -0.4 });
+      litter(['sheet_torn', 'sheet_torn', 'tire'], 0, 3, 6, 5);
+      return true;
+    case 'bivouac pilot':
+      put('bushplane', 10, 1, 2.3, { y: -0.35, tilt: 0.12, roll: 0.08 });
+      put('tent', 1, 10, 2.8);
+      put('stove', 0, 5);
+      // Three letters for whoever flies over.
+      for (const [x, z] of [[-2, -7], [-2, -8.4], [-3.4, -7], [-4.8, -8.4], [-4.8, -7], [-2.6, -11], [-4.2, -11], [-2, -11.8], [-4.8, -11.8], [-2.6, -12.6], [-4.2, -12.6], [-2, -15], [-2, -16.4], [-3.4, -15.7], [-4.8, -15], [-4.8, -16.4]]) put('stones', x, z, roll() * 6, { scale: 0.42, solid: false });
+      litter(['trashbag', 'gas', 'sheet_torn'], 6, 7, 6, 5);
+      return true;
+
+    case 'scene lookout':
+      put('guardtower', 3, 0, 1.6);
+      litter(['tire', 'trashbag'], 0, 4, 4, 3);
+      return true;
+    case 'scene cache':
+      put('covered_car', 0, 0, 0.8);
+      put('tarp', 4, 3, 1);
+      litter(['drum', 'pallet', 'gas'], 3, -3, 6, 3);
+      return true;
+    case 'bivouac runway':
+      put('helicopter', 10, 3, 2.6);
+      put('container', 1, -12, 0.2);
+      put('covered_car', 0, 12, 0.5);
+      for (const [x, z] of [[-2, -4], [-2, 4], [18, -8], [18, 12]]) drop('drum_red', x, z);
+      litter(['drum', 'gas', 'pallet'], 4, -7, 9, 4);
       return true;
     default: return false;
   }

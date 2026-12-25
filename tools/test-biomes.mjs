@@ -1,6 +1,7 @@
 // One world, six deserts: the map, its borders, the roads across them. Run with node tools/test-biomes.mjs [part]. No GPU or browser required.
 import assert from 'node:assert/strict';
 import { fork } from 'node:child_process';
+import { isDeepStrictEqual } from 'node:util';
 import { createServer } from 'vite';
 
 const NAMES = ['Sahara', 'Mojave', 'Outback', 'Atacama', 'Namib', 'Arizona'];
@@ -66,7 +67,9 @@ const PARTS = {
             assert.equal(read(centre, i, c), read(north, 64 * 65 + i, c), field);
           }
         }
-        assert.deepEqual(centre, b.sheet(0, cx, cz));
+        const again = b.sheet(0, cx, cz);
+        // Not deepEqual on the whole: describing a difference would fill the memory.
+        for (const [field, value] of Object.entries(centre)) assert.ok(isDeepStrictEqual(value, again[field]), `${field} of ${cx},${cz} depends on the order of the requests`);
       }
     }
     assert.ok(mixed >= 8, 'no border was looked at');
@@ -91,7 +94,7 @@ const PARTS = {
   },
 
   /** The same roads, places and great shapes, whatever was asked first; and the deserts never ask for a road. */
-  order({ World }) {
+  order({ World, BIOMES }) {
     for (const seed of [1, 777]) {
       const cells = [], a = new World(seed), b = new World(seed);
       for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) cells.push([i, j]);
@@ -105,8 +108,8 @@ const PARTS = {
       // Great shapes stand in a desert that has them.
       const found = {};
       for (const [i, j] of cells) for (const f of a.featuresOf(i, j)) if (Math.hypot(f.x, f.z) > 3000) (found[f.kind] ??= new Set()).add(NAMES[a.climateAt(f.x, f.z)]);
-      const homes = { monolith: 'Outback', volcano: 'Atacama', cinder: 'Mojave', cirque: 'Arizona', gates: 'Arizona' };
-      for (const [kind, where] of Object.entries(found)) assert.deepEqual([...where], [homes[kind]], kind);
+      const rules = a.atlas.opening ? 'formations' : 'features';
+      for (const [kind, where] of Object.entries(found)) for (const name of where) assert.ok(BIOMES[NAMES.indexOf(name)][rules].some((r) => r.kind === kind), `${kind} in ${name}`);
     }
   },
 
@@ -210,7 +213,7 @@ if (process.argv[2]) {
   globalThis.location = new URL('http://localhost/');
   const server = await createServer({ configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
   try {
-    const modules = await Promise.all(['biome-map', 'worldgen', 'survey', 'mission', 'regions'].map((name) => server.ssrLoadModule(`/src/${name}.ts`)));
+    const modules = await Promise.all(['biome-map', 'worldgen', 'survey', 'mission', 'regions', 'biomes'].map((name) => server.ssrLoadModule(`/src/${name}.ts`)));
     PARTS[part](Object.assign({}, ...modules), Number(seed ?? 1));
   } finally {
     await server.close();

@@ -172,6 +172,12 @@ const HAIRPIN = 1.35; // rad: two roads alone at a junction which turn more than
 const STRAIGHTEST = 1.3; // rad: a road that turns more than this at a junction starts another one, unless there is no other
 const LINE = { spacing: 9200, bend: 9500, size: 26000, ripple: 1500, wave: 11000 }; // m
 
+/** The largest share of the neighbours without a road that a track joins, see `ties`. */
+const MOST_TIED = 0.55;
+
+/** A way off a road: `s` m along it, and the point of its axis there. */
+export interface Gate { link: Link; s: number; foot: { x: number; z: number } }
+
 export class Network {
   readonly mesh: Mesh;
   private readonly towns: Mesh;
@@ -186,7 +192,7 @@ export class Network {
 
   /** `ground` is the relief without the great shapes, which find their place among the roads. */
   constructor(private readonly seed: number, private readonly ground: (x: number, z: number) => number,
-    private readonly formAt: (x: number, z: number) => Landform, private readonly together: (a: Node, b: Node) => boolean, private readonly mirror = false) {
+    private readonly formAt: (x: number, z: number) => Landform, private readonly ties: (a: Node, b: Node) => number, private readonly mirror = false) {
     const s = seed * 1000 + 3000;
     // The start is in the middle of a straight road to the north. Elsewhere, the most level of a few places.
     this.mesh = new Mesh(SPACING, -512, (i, j) => (i === 0 && (j === 0 || j === 1) ? [0.5, 0.5] : this.settle(i, j)));
@@ -274,7 +280,7 @@ export class Network {
         let roll = this.roll(link, 2);
         const shares = FAMILIES_BY_FORM[this.formAt((a.x + b.x) / 2, (a.z + b.z) / 2)];
         family = this.onHighway(link) ? 'highway' : (shares.find(([, share]) => (roll -= share) < 0) ?? shares[0])[0];
-      } else if (this.roll(link, 3) < 0.2 && link.length < 4300 && among(this.mesh.direct(a), link) && !this.crossings(link).length && this.together(a, b)) family = 'link';
+      } else if (this.roll(link, 3) < MOST_TIED && link.length < 4300 && among(this.mesh.direct(a), link) && !this.crossings(link).length && this.roll(link, 3) < this.ties(a, b)) family = 'link';
       if (this.families.size >= 12000) this.families.clear();
       this.families.set(link.key, family);
     }
@@ -481,5 +487,23 @@ export class Network {
   crossed({ corners }: Triangle): boolean {
     const levels = corners.map((n) => Math.floor(this.field(n)));
     return levels.some((l) => l !== levels[0]);
+  }
+
+  /** Where one may leave the roads around a triangle to enter it: in front of its middle, far from the junctions. Never a highway. */
+  gates(t: Triangle): Gate[] {
+    const [a, b, c] = t.corners;
+    return [this.mesh.link(a, b), this.mesh.link(b, c), this.mesh.link(a, c)].filter((l) => {
+      const family = this.family(l);
+      return family && family !== 'highway' && !this.isStart(l);
+    }).map((link) => {
+      const s = (t.x - link.a.x) * link.ux + (t.z - link.a.z) * link.uz;
+      return { link, s, foot: { x: link.a.x + link.ux * s, z: link.a.z + link.uz * s } };
+    }).filter(({ link, s }) => s > 420 && s < link.length - 420);
+  }
+
+  /** The one its way in looks at. */
+  gate(t: Triangle, roll: number): Gate | null {
+    const all = this.gates(t);
+    return all[Math.floor(roll * all.length)] ?? null;
   }
 }

@@ -9,6 +9,7 @@ import { NetworkAtlas } from './network-atlas';
 import { type Landmark, landmarkInCell, LANDMARK_SHADOW } from './landmarks';
 import { fbm, lerp, perlin, random, smoothstep, spline, worleyBorder } from './noise';
 import { type Around, FITS, type Natural, type Opening, openingOf } from './start-scenarios';
+import { follows } from './themes';
 
 /**
  * The desert, as a pure function of a seed. Runs in workers (no three.js here).
@@ -92,11 +93,11 @@ export class World {
     const formAt = (x: number, z: number) => this.region(x, z).kind.form, themesAt = (x: number, z: number) => this.biomeAt(x, z).themes;
     if (gen > 2) {
       const network = new Network(seed, (x, z) => height(x, z, false), formAt, (a, b) => {
-        const { theme } = this.atlas.programme(a.i, a.j);
-        return theme !== 'open' && theme === this.atlas.programme(b.i, b.j).theme;
+        const [p, q] = [a, b].map((n) => this.atlas.programme(n.i, n.j));
+        return p.theme === 'open' || p.theme !== q.theme ? 0 : this.opening && follows(p, q) ? 0.55 : 0.2;
       }, this.opening?.mirror);
       this.network = network;
-      this.atlas = new NetworkAtlas(seed, height, network, (t) => this.shapeIn(t), formAt, themesAt, (x, z) => this.climateAt(x, z), this.opening);
+      this.atlas = new NetworkAtlas(seed, height, (x, z) => height(x, z, false), network, (t) => this.shapeIn(t), formAt, themesAt, (x, z) => this.climateAt(x, z), this.opening);
     } else this.atlas = new GridAtlas(seed, height, (i, j) => this.feature(i, j), formAt, themesAt);
     this.settled = true;
     const arch = this.opening?.arch;
@@ -163,7 +164,8 @@ export class World {
     if (shape === undefined) {
       const { mesh } = this.network!, link = mesh.link(mesh.node(0, 0), mesh.node(0, 1)), { opening } = this, start = t.key === triangleOf(link.a, link.b, opening?.mirror ? link.left : link.right).key;
       const roll = (n: number) => random(Math.round(t.x), Math.round(t.z), this.seed * 1000 + 600 + n);
-      shape = this.network!.crossed(t) ? null : featureIn(t, 175, this.biomeAt(t.x, t.z).features, (x, z) => this.region(x, z).kind.form, roll, start);
+      const { features, formations } = this.biomeAt(t.x, t.z);
+      shape = this.network!.crossed(t) ? null : featureIn(t, 175, opening ? formations : features, (x, z) => this.region(x, z).kind.form, roll, start, opening ? this.network!.gate(t, roll(9))?.foot ?? null : undefined);
       if (shape && opening?.shape && Math.hypot(shape.x - opening.shape.x, shape.z - opening.shape.z) < shape.radius + opening.shape.radius) shape = null;
       this.shapes.set(t.key, shape);
     }
@@ -298,12 +300,13 @@ export class World {
     const feature = shapes && this.settled ? this.featureAt(x - this.offsetX, z - this.offsetZ) : null;
     const shape = feature && shapeOf(feature, x - this.offsetX, z - this.offsetZ);
     if (shape) {
-      height = lerp(height, level + detail * 0.8, shape.cover) + shape.height;
+      const pan = shape.salt ?? 0;
+      height = lerp(height, level + detail * 0.8 * (1 - 0.95 * pan), shape.cover) + shape.height;
       rock = Math.max(rock * (1 - shape.cover), shape.rock);
       basalt = Math.max(basalt, shape.basalt);
       if (shape.basalt) salt *= 1 - shape.basalt;
       gravel = Math.max(gravel * (1 - shape.rock), 0.6 * shape.basalt);
-      return { height, rock, salt: salt * (1 - shape.cover), gravel, heat, trail: Math.max(bed * (1 - shape.cover), shape.floor), road: 0, axis: 0, width: 0, reserve: 0, mud: -basalt };
+      return { height, rock, salt: Math.max(pan, salt * (1 - shape.cover)), gravel: gravel * (1 - pan), heat, trail: Math.max(bed * (1 - shape.cover), shape.floor), road: 0, axis: 0, width: 0, reserve: 0, mud: -basalt };
     }
 
     return {

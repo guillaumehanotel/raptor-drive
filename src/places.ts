@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import type { Kind } from './atlas';
 import { kitExtras, kitParts, type Placed } from './kit';
-import { arrange } from './place-variants';
+import { ALWAYS, arrange } from './place-variants';
 
 // What stands in each place, from the models of the kit. Local axes of the site: the way in is on the -X side, metres.
 export type Place = 'depot' | 'scrapyard' | 'truckstop' | 'roadblock' | 'camp' | 'base' | 'silo' | 'radar' | 'airfield' | 'boneyard'
-  | 'crash' | 'railyard' | 'pump' | 'wind' | 'ships' | 'fossil' | 'pipes' | 'oasis' | 'plant';
+  | 'crash' | 'railyard' | 'pump' | 'wind' | 'ships' | 'fossil' | 'pipes' | 'oasis' | 'plant'
+  | 'viewpoint' | 'stunts' | 'bivouac' | 'scene' | 'jump';
 
 export interface Composition {
   placed: Placed[];
@@ -99,7 +100,9 @@ export function compose(kind: Place, roll: () => number, variant?: string): Comp
     for (let u = -9; u <= 9; u += 3.1) if (roll() < 0.62) leaf(roll() < 0.7 ? 'sheet' : 'sheet_torn', x + Math.sin(yaw) * front + Math.cos(yaw) * u, z + Math.cos(yaw) * front - Math.sin(yaw) * u, yaw, 2.1);
   };
 
-  if (variant && arrange(kind, variant, { put, drop, litter, stack, wall, shack, spread, pick, roll })) return out;
+  // The small places of generation 4 are nothing but their variants.
+  const told = variant ?? (kind in ALWAYS ? ALWAYS[kind as keyof typeof ALWAYS] : undefined);
+  if (told && arrange(kind, told, { put, drop, litter, stack, wall, shack, spread, pick, roll })) return out;
   switch (kind) {
     case 'depot':
       for (const x of [26, 40, 54]) for (const z of [-34, -20, 20, 34]) {
@@ -409,10 +412,13 @@ export function compose(kind: Place, roll: () => number, variant?: string): Comp
       put('container', -44, 48, 0.8);
       litter(['drum', 'pallet', 'sheet_torn', 'cone', 'tire_big'], -44, 0, 14, 14);
       break;
+    // Always one of their variants, see above.
+    case 'viewpoint': case 'stunts': case 'bivouac': case 'scene': case 'jump': break;
     default: kind satisfies never;
   }
   return out;
 }
 
-const PLACES = new Set<Kind>(['depot', 'scrapyard', 'truckstop', 'roadblock', 'camp', 'base', 'silo', 'radar', 'airfield', 'boneyard', 'crash', 'railyard', 'pump', 'wind', 'ships', 'fossil', 'pipes', 'oasis', 'plant']);
+const PLACES = new Set<Kind>(['depot', 'scrapyard', 'truckstop', 'roadblock', 'camp', 'base', 'silo', 'radar', 'airfield', 'boneyard', 'crash', 'railyard', 'pump', 'wind', 'ships', 'fossil', 'pipes', 'oasis', 'plant',
+  'viewpoint', 'stunts', 'bivouac', 'scene', 'jump']);
 export const isPlace = (kind: Kind): kind is Place => PLACES.has(kind);

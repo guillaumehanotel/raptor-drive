@@ -1,13 +1,15 @@
 import { Atlas, CLIMATES, type District, distanceSquared, flat, type Kind, type Lane, minor, offset, type Point, POLES, type Rail, type RoadAt, type Segment, type Site, SPACING, square, type Stretch } from './atlas';
 import type { Landform } from './biomes';
 import { COMPOSITIONS, glance, lieCost, lieOf, type Lie, revealCost, revealed } from './composition';
+import { type Role, STORIES, wishes } from './experience';
 import type { Feature } from './features';
-import { type Crossing, FAMILIES, type Family, type Link, type Network, type Node, other, type Triangle, triangleOf, turn } from './network';
+import { type Visit, visitOf } from './formations';
+import { type Crossing, FAMILIES, type Family, type Gate, type Link, type Network, type Node, other, type Triangle, triangleOf, turn } from './network';
 import { lerp, random, smoothstep } from './noise';
 import { Curve, findWay, gradeWay, type Hold, lostStretches, type Room, settle, type Taste } from './routes';
 import { variantOf } from './place-variants';
 import type { Opening } from './start-scenarios';
-import { type Shares, THEMES } from './themes';
+import { piped, type Shares, THEMES } from './themes';
 
 const GRADE = 0.078;
 const PYRAMIDS = 0.09; // share of the main places of the Sahara
@@ -27,6 +29,7 @@ const NEAR = 2; // districts on each side of the junction the truck is around: a
 const SPOTS = 28; // looked at for each main place
 /** How steep the way to a place may be, over its whole length: what stands on a summit has to be climbed to. */
 const climbTo = (big: Kind) => ((COMPOSITIONS[big]?.height ?? 0) > 0.5 ? 0.08 : 0.058);
+const TRAIL = { grade: 0.115, steep: 0.135, width: 3.6, row: 62, knot: 26, piece: 13 }; // tracks across the land, m
 const BURIED = 13; // m of ground above the rails from which they run in a tunnel
 
 type Spot = { x: number; z: number };
@@ -39,6 +42,8 @@ interface Path {
 }
 interface Group { segments: Segment[]; sites: Site[] }
 interface Loop { triangle: Triangle; link: Link; s: number; size: number; outer: number; turn: number }
+/** What the land between three junctions is used for, where it is entered, and the circle no road may touch. */
+interface Use { role: Role; gates: { link: Link; s: number }[]; round: { x: number; z: number; radius: number } | null; goal?: Spot; visit?: Visit }
 /** What a junction gives to the roads around it: `d` m from it. */
 interface Plan { stop: { link: Link; d: number } | null; place: { link: Link; d: number } | null }
 /** A line from a triangle to the next. */
@@ -67,6 +72,8 @@ export class NetworkAtlas extends Atlas {
   private readonly paths = new Map<number, Path>();
   private readonly roads = new Map<number, Group>();
   private readonly loops = new Map<string, Loop | null>();
+  private readonly uses = new Map<string, Use | null>();
+  private readonly lands = new Map<string, { wishes: [Role, Role]; roll: number; gates: Gate[]; summit: Spot | null }>();
   private readonly drives = new Map<string, Group>();
   private readonly hops = new Map<number, Hop>();
   private readonly spans = new Map<number, Span>();
@@ -76,7 +83,7 @@ export class NetworkAtlas extends Atlas {
   private readonly surroundings = new Map<string, Around>();
   private readonly districts = new Map<string, District>();
 
-  constructor(seed: number, ground: (x: number, z: number) => number, readonly network: Network, private readonly feature: (t: Triangle) => Feature | null,
+  constructor(seed: number, ground: (x: number, z: number) => number, private readonly bare: (x: number, z: number) => number, readonly network: Network, private readonly feature: (t: Triangle) => Feature | null,
     formAt: (x: number, z: number) => Landform, sharesAt: (x: number, z: number) => Shares, private readonly desertAt: (x: number, z: number) => number,
     /** From generation 4 on. */
     private readonly opening: Opening | null = null) { super(seed, ground, formAt, sharesAt); }
@@ -102,8 +109,10 @@ export class NetworkAtlas extends Atlas {
   private near(n: Node): number {
     return kept(this.heights, n.key, 4000, () => {
       if (this.isOrigin(n)) return this.ground(0, 0);
+      // No great shape comes near a junction. Not asking for them saves placing those of far away districts.
+      const ground = this.opening ? this.bare : this.ground;
       let sum = 0;
-      for (const [dx, dz] of [[0, 0], [60, 0], [-60, 0], [0, 60], [0, -60]]) sum += this.ground(n.x + dx, n.z + dz) / 5;
+      for (const [dx, dz] of [[0, 0], [60, 0], [-60, 0], [0, 60], [0, -60]]) sum += ground(n.x + dx, n.z + dz) / 5;
       return Math.max(-16, Math.min(112, sum));
     });
   }
@@ -127,7 +136,7 @@ export class NetworkAtlas extends Atlas {
   private loop(t: Triangle): Loop | null {
     return kept(this.loops, t.key, 800, () => {
       const outer = Math.min(640, t.radius - 150), { network } = this;
-      if (outer < 330 || this.rollIn(t, 0) > 0.4 || network.crossed(t) || this.feature(t)) return null;
+      if (outer < 330 || (this.opening ? this.role(t) !== 'secret' : this.rollIn(t, 0) > 0.4) || network.crossed(t) || this.feature(t)) return null;
       const [a, b, c] = t.corners;
       const gates = [network.mesh.link(a, b), network.mesh.link(b, c), network.mesh.link(a, c)].filter((l) => {
         const family = network.family(l), s = (t.x - l.a.x) * l.ux + (t.z - l.a.z) * l.uz;
@@ -139,6 +148,78 @@ export class NetworkAtlas extends Atlas {
     });
   }
 
+  /** From generation 4 on: what a triangle without a great shape is good for. */
+  private land(t: Triangle) {
+    return kept(this.lands, t.key, 1200, () => {
+      const { network } = this, gates = network.crossed(t) || this.feature(t) ? [] : network.gates(t), roll = (n: number) => this.rollIn(t, 60 + n);
+      if (!gates.length) return { wishes: wishes({ radius: t.radius, gates: 0, rise: 0, relief: 0 }, roll), roll: roll(20), gates, summit: null };
+      // Leave the road where the ground is the easiest, and only where a track can follow it.
+      const eased = gates.map((gate) => ({ gate, strain: this.strain(gate.foot, t) })).filter(({ strain }) => strain < 7).sort((p, q) => p.strain - q.strain).map(({ gate }) => gate);
+      const reach = Math.min(400, t.radius * 0.5), { foot } = gates[0], from = this.ground(...flat(foot)), COUNT = 44, tops: { x: number; z: number; h: number }[] = [];
+      let low = Infinity, high = -Infinity, sum = 0;
+      for (let k = 0; k < COUNT; k++) {
+        const r = reach * Math.sqrt((k + 0.5) / COUNT), angle = k * 2.39996, x = t.x + r * Math.cos(angle), z = t.z + r * Math.sin(angle), h = this.ground(x, z);
+        [low, high, sum] = [Math.min(low, h), Math.max(high, h), sum + h];
+        if (h - from < 0.082 * Math.hypot(x - foot.x, z - foot.z)) tops.push({ x, z, h });
+      }
+      const summit = tops.sort((p, q) => q.h - p.h).slice(0, 3).find((p) => p.h - sum / COUNT > 9 && this.strain(foot, p) < 4.5) ?? null;
+      return { wishes: wishes({ radius: t.radius, gates: eased.length, rise: summit ? summit.h - sum / COUNT : 0, relief: high - low }, roll), roll: roll(20), gates: eased, summit };
+    });
+  }
+
+  /** m between the ground and a track that goes straight from a road to a spot, on average. */
+  private strain(from: Spot, to: Spot): number {
+    const COUNT = 15, climb = TRAIL.grade * 0.9 * Math.hypot(to.x - from.x, to.z - from.z) / COUNT;
+    let y = this.ground(from.x, from.z), sum = 0;
+    for (let k = 1; k <= COUNT; k++) {
+      const h = this.ground(lerp(from.x, to.x, k / COUNT), lerp(from.z, to.z, k / COUNT));
+      y = Math.max(y - climb, Math.min(y + climb, h));
+      sum += Math.abs(h - y);
+    }
+    return sum / COUNT;
+  }
+
+  /** Its first wish, unless a neighbour has the same one and better dice. */
+  role(t: Triangle): Role {
+    if (this.feature(t)) return 'landmark';
+    const { mesh } = this.network, own = this.land(t), [a, b, c] = t.corners;
+    if (own.wishes[0] === 'empty') return 'empty';
+    for (const l of [mesh.link(a, b), mesh.link(b, c), mesh.link(a, c)]) for (const o of this.triangles(l)) {
+      if (o.key === t.key) continue;
+      const near = this.land(o);
+      if (near.wishes[0] === own.wishes[0] && near.roll > own.roll) return own.wishes[1];
+    }
+    return own.wishes[0];
+  }
+
+  /** What leaves the roads to go through a triangle. */
+  private use(t: Triangle): Use | null {
+    return kept(this.uses, t.key, 1200, (): Use | null => {
+      const loop = this.loop(t);
+      if (loop) return { role: 'secret', gates: [loop], round: { x: t.x, z: t.z, radius: loop.outer } };
+      if (!this.opening) return null;
+      const role = this.role(t);
+      if (role === 'landmark') {
+        const gates = this.network.crossed(t) ? [] : this.network.gates(t);
+        const f = this.feature(t)!, visit = f.x === t.x && f.z === t.z ? visitOf(f) : null, gate = gates[this.aim(t, gates)];
+        return visit && gate ? { role, gates: [gate], round: null, visit } : null;
+      }
+      const { gates, summit } = this.land(t), gate = gates[0];
+      if (!gate || role === 'wilderness' || role === 'empty' || role === 'secret') return null;
+      const round = (goal: Spot, around: number) => ({ x: t.x, z: t.z, radius: Math.min(t.radius - 150, Math.hypot(goal.x - t.x, goal.z - t.z) + around) });
+      if (role === 'vista') {
+        return summit && { role, gates: [this.network.gates(t)[0]], goal: summit, round: round(summit, 60) };
+      }
+      if (role === 'shortcut') return { role, gates: gates.slice(0, 2), goal: t, round: round(t, 70) };
+      return { role, gates: [gate], goal: t, round: round(t, role === 'story' ? 70 : 150) };
+    });
+  }
+
+  protected override get told(): boolean { return this.opening !== null; }
+
+  /** The road the way in of a great shape looks at: the same dice as in `shapeIn`. */
+  private aim(t: Triangle, gates: Gate[]): number { return Math.floor(random(Math.round(t.x), Math.round(t.z), this.seed * 1000 + 609) * gates.length); }
+
   private triangles(link: Link): [Triangle, Triangle] {
     return [triangleOf(link.a, link.b, link.right), triangleOf(link.a, link.b, link.left)];
   }
@@ -146,7 +227,7 @@ export class NetworkAtlas extends Atlas {
   /** Crossings and gates along a road, known before its way. */
   private fixed(link: Link): { s: number; line: boolean }[] {
     return [...this.network.crossings(link).map(({ s }) => ({ s, line: true })),
-      ...this.triangles(link).map((t) => this.loop(t)).filter((l) => l?.link.key === link.key).map((l) => ({ s: l!.s, line: false }))].sort((p, q) => p.s - q.s);
+      ...this.triangles(link).flatMap((t) => this.use(t)?.gates ?? []).filter((g) => g.link.key === link.key).map(({ s }) => ({ s, line: false }))].sort((p, q) => p.s - q.s);
   }
 
   /** Metres from a junction along a road where nothing else is. */
@@ -196,7 +277,7 @@ export class NetworkAtlas extends Atlas {
       for (const hop of this.through(t)) for (const p of hop.points) {
         if (crossings.every((c) => Math.hypot(p.x - c.x, p.z - c.z) > LEAD + 30)) clear(p, CLEAR.line);
       }
-      const shape = this.feature(t), loop = this.loop(t), own = shape ?? (loop && { x: t.x, z: t.z, radius: loop.outer }), first = this.network.isStart(link) ? null : this.opening?.shape;
+      const own = this.feature(t) ?? this.use(t)?.round, first = this.network.isStart(link) ? null : this.opening?.shape;
       for (const round of [own, first]) if (round) for (let k = 0; k < 48; k++) clear({ x: round.x + round.radius * Math.cos(k * Math.PI / 24), z: round.z + round.radius * Math.sin(k * Math.PI / 24) }, CLEAR.shape);
       if (side < 0) for (let k = 0; k <= rows; k++) low[k] = -low[k];
     });
@@ -391,7 +472,7 @@ export class NetworkAtlas extends Atlas {
   private drive(t: Triangle): Group {
     return kept(this.drives, t.key, 260, () => {
       const loop = this.loop(t), roll = (n: number) => this.rollIn(t, 20 + n), built = this.group((n) => roll(200 + n));
-      if (!loop) return built;
+      if (!loop) { this.explore(t, built, roll); return built; }
       const p = this.path(loop.link), gate = this.on(p, loop.s), toward = Math.atan2(gate.x - t.x, gate.z - t.z), rally = roll(5) < 0.45;
       const point = (angle: number): Spot => {
         const r = loop.size * (1 + 0.15 * Math.sin(3 * angle + loop.turn) + 0.09 * Math.sin(4 * angle - loop.turn * 2));
@@ -429,6 +510,86 @@ export class NetworkAtlas extends Atlas {
       built.site(hidden, { x, y: this.height(x, z), z }, 95, roll(9) * Math.PI * 2);
       return built;
     });
+  }
+
+  /** The way from a road to a spot, through the easiest ground. Never nearer to the other roads than the straight line. */
+  private wander(from: Spot, to: Spot): Spot[] {
+    const long = Math.hypot(to.x - from.x, to.z - from.z), ux = (to.x - from.x) / long, uz = (to.z - from.z) / long, rows = Math.max(4, Math.round(long / TRAIL.row)), gap = long / rows;
+    const spot = (s: number, across: number): Spot => ({ x: from.x + ux * s + uz * across, z: from.z + uz * s - ux * across });
+    const wide = Array.from({ length: rows + 1 }, (_, k) => Math.min(85, 0.34 * Math.max(0, k * gap - 40), 0.5 * (rows - k) * gap));
+    const ground = (s: number, across: number) => this.ground(...flat(spot(s, across))), room: Room = { low: wide.map((w) => -w), high: wide }, taste: Taste = { bend: FAMILIES.dirt.bend, grade: TRAIL.grade };
+    const holds: Hold[] = [{ from: 0, to: 1, value: 0 }, { from: rows, to: rows, value: 0 }], way = findWay(ground, long, rows, 0, 0, holds, taste, new Map(), room);
+    return Array.from({ length: rows * 2 + 1 }, (_, k) => spot(k * gap / 2, way.at(k * gap / 2)));
+  }
+
+  /** A track through given points, laid along the ground: its heights every `piece` m. `level`: stretches held level, m from its beginning. */
+  private trail(built: ReturnType<NetworkAtlas['group']>, name: string, points: Spot[], begin: number, end: number | null, grade: number, level: (long: number) => [number, number][] = () => [], more: Partial<Segment> = {}): Point[] {
+    // Round off the corners, then measure.
+    const fine: Spot[] = [];
+    const at = (k: number) => points[Math.max(0, Math.min(points.length - 1, k))];
+    for (let k = 0; k < points.length - 1; k++) {
+      const [p, q, r, s] = [at(k - 1), at(k), at(k + 1), at(k + 2)], steps = Math.max(1, Math.ceil(Math.hypot(r.x - q.x, r.z - q.z) / TRAIL.piece));
+      const mix = (a: number, b: number, c: number, d: number, t: number) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3);
+      for (let n = 0; n < steps; n++) fine.push({ x: mix(p.x, q.x, r.x, s.x, n / steps), z: mix(p.z, q.z, r.z, s.z, n / steps) });
+    }
+    fine.push(at(points.length));
+    const travelled = [0];
+    for (let k = 1; k < fine.length; k++) travelled.push(travelled[k - 1] + Math.hypot(fine[k].x - fine[k - 1].x, fine[k].z - fine[k - 1].z));
+    const long = travelled.at(-1)!, knots = Math.max(6, Math.round(long / TRAIL.knot)), gap = long / knots;
+    const ground = Array.from({ length: knots + 1 }, (_, k) => this.ground(...flat(this.pointAt(fine, travelled, k * gap)))), most = Math.max(0, long - 3 * gap) * grade * 0.94;
+    const last = Math.max(begin - most, Math.min(begin + most, end ?? ground[knots]));
+    const flats = level(long).map(([s, half]) => ({ from: Math.max(2, Math.floor((s - half) / gap)), to: Math.min(knots - 2, Math.ceil((s + half) / gap)) })).filter((h) => h.to > h.from);
+    const climb = gradeWay(ground, gap, grade, [{ from: 0, to: 1, value: begin }, ...flats, { from: knots - 1, to: knots, value: last }]);
+    const way = fine.map((p, k) => ({ ...p, y: climb.at(travelled[k]) }));
+    for (let k = 1; k < way.length; k++) built.road(name, way[k - 1], way[k], TRAIL.width, true, 0.9, more);
+    return way;
+  }
+
+  /** What the triangle is for, from generation 4 on, when it is not a loop. */
+  private explore(t: Triangle, built: ReturnType<NetworkAtlas['group']>, roll: (n: number) => number): void {
+    const use = this.use(t);
+    if (!use) return;
+    const { role, gates, goal, visit } = use, name = `${t.key} track`, starts = gates.map(({ link, s }) => this.on(this.path(link), s));
+    const place = (kind: Kind, at: Point, radius: number, toward: Point, variant: string, skirt?: number) => {
+      // They open on -X, where the track arrives.
+      const site = built.site(kind, at, radius, Math.atan2(at.x - toward.x, at.z - toward.z) - Math.PI / 2);
+      site.variant = variant;
+      if (skirt !== undefined) site.skirt = skirt;
+      return site;
+    };
+    const pick = (list: readonly string[], n: number) => list[Math.floor(roll(n) * list.length)];
+    if (visit) {
+      const { points, goal: end, kind, radius, skirt } = visit, inside = { tight: () => 1 }, first = points[0];
+      const way = this.trail(built, name, [starts[0], { x: (starts[0].x + first.x) / 2, z: (starts[0].z + first.z) / 2 }, ...points], starts[0].y, null, TRAIL.steep, undefined, inside), last = way.at(-1)!, at = { ...end, y: last.y };
+      if (kind === 'hidden') {
+        const nearest = t.corners.reduce((p1, p2) => (Math.hypot(p1.x - t.x, p1.z - t.z) < Math.hypot(p2.x - t.x, p2.z - t.z) ? p1 : p2)), { hidden } = this.programme(nearest.i, nearest.j);
+        built.site(hidden === 'airfield' ? 'crash' : hidden, at, radius, Math.atan2(at.x - last.x, at.z - last.z) - Math.PI / 2).skirt = skirt;
+      } else place(kind, at, radius, last, kind === 'viewpoint' ? pick(['tower', 'cairn', 'camp'], 40) : kind === 'stunts' ? 'loops' : pick(STORIES.map(({ end: e }) => e), 41), skirt);
+      return;
+    }
+    if (!goal) return;
+    // Two roads too far apart in height make no shortcut: it stops half way.
+    if (role === 'shortcut' && Math.abs(starts[0].y - starts[1].y) < 0.055 * (Math.hypot(starts[0].x - t.x, starts[0].z - t.z) + Math.hypot(starts[1].x - t.x, starts[1].z - t.z))) {
+      const [from, to] = starts, way = [...this.wander(from, goal), ...this.wander(to, goal).reverse().slice(1)], jumps = (long: number): [number, number][] => [[long * 0.3, 52], [long * 0.7, 52]];
+      const laid = this.trail(built, name, way, from.y, to.y, TRAIL.grade, jumps), run = [0];
+      for (let k = 1; k < laid.length; k++) run.push(run[k - 1] + Math.hypot(laid[k].x - laid[k - 1].x, laid[k].z - laid[k - 1].z));
+      jumps(run.at(-1)!).forEach(([s], n) => {
+        const k = Math.max(1, Math.min(laid.length - 2, run.findIndex((d) => d >= s)));
+        built.site('jump', laid[k], 17, Math.atan2(laid[k + 1].x - laid[k - 1].x, laid[k + 1].z - laid[k - 1].z) - Math.PI / 2).variant = pick(['kickers', 'mounds', 'planks'], 42 + n);
+      });
+      return;
+    }
+    const story = role === 'story' || role === 'shortcut' ? STORIES[Math.floor(roll(44) * STORIES.length)] : null, radius = role === 'vista' ? 24 : story ? 24 : 95, apron = radius * (radius > 50 ? 0.65 : 0.8);
+    const path = this.wander(starts[0], goal);
+    while (path.length > 3 && Math.hypot(path.at(-1)!.x - goal.x, path.at(-1)!.z - goal.z) < apron) path.pop();
+    const way = this.trail(built, name, path, starts[0].y, this.ground(goal.x, goal.z), TRAIL.grade), last = way.at(-1)!, at = { x: goal.x, y: last.y, z: goal.z };
+    if (story) story.scenes.forEach((scene, n) => {
+      const k = Math.max(1, Math.round(way.length * (n ? 0.68 : 0.36))), yaw = Math.atan2(way[k + 1].x - way[k - 1].x, way[k + 1].z - way[k - 1].z), side = roll(46 + n) < 0.5 ? -1 : 1;
+      built.site('scene', offset(way[k], yaw, side * 13, 0), 8, yaw + (side > 0 ? 0 : Math.PI)).variant = scene;
+    });
+    if (role === 'vista') place('viewpoint', at, radius, last, pick(['tower', 'cairn', 'camp'], 40), 26);
+    else if (story) place('bivouac', at, radius, last, story.end, 22);
+    else place('stunts', at, radius, last, role === 'destruction' ? 'gauntlet' : pick(['loops', 'loops', 'bigair'], 48));
   }
 
   // ---- Railways and pipelines
@@ -572,9 +733,9 @@ export class NetworkAtlas extends Atlas {
       const [q, r] = t.corners.filter((c) => c.key !== n.key);
       return [q, r, t] as Spot[];
     });
-    const rounds = triangles.map((t) => { const f = this.feature(t), l = this.loop(t); return f ?? (l && { x: t.x, z: t.z, radius: l.outer }); }).filter((r) => r !== null);
+    const rounds = triangles.map((t) => { return this.feature(t) ?? this.use(t)?.round; }).filter((r) => !!r);
     if (this.opening?.shape && this.isOrigin(n)) rounds.push(this.opening.shape);
-    const gates = triangles.filter((t) => this.loop(t)).flatMap((t) => this.drive(t).segments.filter((_, k) => k % 2 === 0));
+    const gates = triangles.filter((t) => this.use(t)).flatMap((t) => this.drive(t).segments.filter((_, k) => k % 2 === 0));
     /** Alone on its ground: nearer to this junction than to any other, and clear of all that is built. */
     const fits = (at: Spot, extent: number): boolean => {
       for (const o of ring) {
@@ -603,8 +764,15 @@ export class NetworkAtlas extends Atlas {
         const heading = Math.atan2(at.x - junction.x, at.z - junction.z) + (roll(250) - 0.5) * 0.7, apron = airstrip ? 57 : radius * 0.65, reach = Math.hypot(setback, drift) - (airstrip ? 80 : radius);
         const ground = this.height(at.x, at.z), limit = Math.max(0, reach - 45) * (composed ? climbTo(big) : 0.055), hub = { ...at, y: junction.y + Math.max(-limit, Math.min(limit, ground - junction.y)) };
         const bend = Math.min(115, 0.4 * reach), approach = (d: number) => offset(hub, heading, 0, -d);
-        const points = this.driveway(junction, offset(junction, yaw, sign * bend * (0.34 + roll(251) * 0.46), Math.sign(drift) * bend), approach(apron + bend * 0.8), approach(apron));
+        const lay = () => this.driveway(junction, offset(junction, yaw, sign * bend * (0.34 + roll(251) * 0.46), Math.sign(drift) * bend), approach(apron + bend * 0.8), approach(apron));
+        let points = lay();
         if (!reaches(points)) continue;
+        if (composed) {
+          // Half way up, it climbs faster than on average.
+          let steepest = 0;
+          for (let i = 1; i < points.length; i++) steepest = Math.max(steepest, Math.abs(points[i].y - points[i - 1].y) / Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z));
+          if (steepest > 0.124) { hub.y = junction.y + (hub.y - junction.y) * 0.124 / steepest; points = lay(); }
+        }
         const rough = Math.abs(this.height(at.x + radius * 0.65, at.z) - ground) + Math.abs(this.height(at.x, at.z - radius * 0.65) - ground);
         const lie = composed ? lieOf(this.ground, at.x, at.z) : null;
         const score = lie ? rough * 0.35 + Math.abs(ground - hub.y) * 0.9 + rank * 0.4 + (wish ? lieCost(wish, lie) : 0)
@@ -643,6 +811,19 @@ export class NetworkAtlas extends Atlas {
       if (p.family === 'dirt' || p.family === 'lane' || p.family === 'link') for (let k = 0; k * 24 < length - 400; k++) if (roll(400 + k) < 0.05) {
         const wreck = roll(500 + k) < 0.53, s = 200 + k * 24, at = this.beside(p, s, (roll(700 + k) < 0.5 ? -1 : 1) * (9 + roll(900 + k) * (wreck ? 24 : 4)));
         if (clear(at, 6)) built.site(wreck ? 'wreck' : 'sign', at, 6, this.heading(p, s) + (roll(1100 + k) - 0.5) * (wreck ? 4 : 0.5));
+      }
+      // Whoever follows the pipe finds what it feeds.
+      if (this.opening && !network.isStart(link) && p.family !== 'highway' && piped(this.programme(link.a.i, link.a.j), this.programme(link.b.i, link.b.j))) {
+        const from = 230, count = Math.round((length - 2 * from) / LINE.pipe.piece), gap = (length - 2 * from) / count, across = (roll(1502) < 0.5 ? -1 : 1) * (width + 13);
+        const foreign = others.slice(1).flatMap((o) => o.segments);
+        for (let k = 0; k < count; k++) {
+          const s = from + (k + 0.5) * gap, [p0, mid, p1] = [-0.5, 0, 0.5].map((t) => this.beside(p, s + t * gap, across)), rise = p1.y - p0.y, run = Math.hypot(p1.x - p0.x, p1.z - p0.z);
+          if (p.marks.some((m) => Math.abs(m.s - s) < 170) || sites.some((o) => Math.hypot(o.x - mid.x, o.z - mid.z) < o.radius + 34)) continue;
+          // Not a leg in the way of another track.
+          if ([-0.25, 0.25].some((t) => { const leg = this.beside(p, s + t * gap, across); return foreign.some((g) => distanceSquared(leg, g) < square(g.width + 5)); })) continue;
+          Object.assign(built.site('pipeline', { ...mid, y: (p0.y + p1.y) / 2 }, 6, Math.atan2(p0.z - p1.z, p1.x - p0.x)), { pitch: Math.atan2(rise, run), length: Math.hypot(run, rise) });
+        }
+        return built;
       }
       const middle = p.marks[0]?.s ?? length / 2, piece = length / own.segments.filter((g) => g.profile).length, main = own.segments.filter((g) => g.profile);
       const track = p.family === 'link' && this.programme(link.a.i, link.a.j).theme !== 'dry';
@@ -693,7 +874,7 @@ export class NetworkAtlas extends Atlas {
       };
       for (const l of links) add(this.road(l));
       for (const n of nodes) add(this.compound(n));
-      for (const t of triangles) if (this.loop(t)) add(this.drive(t));
+      for (const t of triangles) if (this.use(t)) add(this.drive(t));
       for (const s of spans) add(this.track(s));
       for (const l of links) add(this.dress(l));
       return { segments, sites, hub: null };
@@ -703,7 +884,7 @@ export class NetworkAtlas extends Atlas {
   /** The same as in the district, without waiting for all that is small. */
   places(i: number, j: number): Site[] {
     const { links, triangles, nodes } = this.reach(i, j);
-    return [...links.map((l) => this.road(l)), ...nodes.map((n) => this.compound(n)), ...triangles.filter((t) => this.loop(t)).map((t) => this.drive(t))].flatMap((g) => g.sites)
+    return [...links.map((l) => this.road(l)), ...nodes.map((n) => this.compound(n)), ...triangles.filter((t) => this.use(t)).map((t) => this.drive(t))].flatMap((g) => g.sites)
       .filter((s) => !minor(s) && Math.floor(s.x / SPACING) === i && Math.floor((s.z + 512) / SPACING) === j);
   }
 
@@ -721,12 +902,12 @@ export class NetworkAtlas extends Atlas {
   }
 
   /** Junctions and lines whose surroundings are known, since the last change of district. */
-  private known = { junctions: new Set<number>(), lines: new Set<number>() };
+  private known = { junctions: new Set<number>(), lines: new Set<number>(), shapes: new Set<string>() };
 
   /** From what everything needs to what only the surroundings do. The far ring is where the next destinations are drawn. */
   private *ahead(i: number, j: number): Generator<void> {
     const { network } = this, { mesh } = network;
-    this.known = { junctions: new Set(), lines: new Set() };
+    this.known = { junctions: new Set(), lines: new Set(), shapes: new Set() };
     const cells = [...Array(23 * 23).keys()].map((k) => [k % 23 - 11, Math.floor(k / 23) - 11]).sort((p, q) => Math.hypot(...p) - Math.hypot(...q)).map(([a, b]) => ({ n: [i + a, j + b] as const, far: Math.hypot(a, b) }));
     for (const { n } of cells) { mesh.node(...n); yield; }
     const within = (most: number) => cells.filter((c) => c.far <= most).map((c) => mesh.node(...c.n));
@@ -760,9 +941,48 @@ export class NetworkAtlas extends Atlas {
       yield;
       for (const c of network.crossings(link)) yield* network.discover(network.step(c, 1).next.link);
     }
+    if (this.opening) {
+      yield* this.shapes(n, 700);
+      for (const o of mesh.ring(n)) yield* this.settleUse(triangleOf(n, o, mesh.rightOf(n, o)));
+    }
     this.plan(n);
     yield;
     this.known.junctions.add(n.key);
+  }
+
+  /** What a triangle is for depends on those beside it. */
+  private *settleUse(t: Triangle): Generator<void> {
+    if (this.uses.has(t.key)) return;
+    const { network } = this, { mesh } = network, sides = ([a, b, c]: Node[]) => [mesh.link(a, b), mesh.link(b, c), mesh.link(a, c)];
+    for (const o of [t, ...sides(t.corners).flatMap((l) => this.triangles(l))]) {
+      if (this.lands.has(o.key)) continue;
+      for (const l of sides(o.corners)) { yield* network.discover(l); network.family(l); yield; }
+      yield* this.shapes(o, o.radius);
+      this.land(o);
+      yield;
+    }
+    this.use(t);
+    yield;
+  }
+
+  /** The great shapes of the districts around a place: each looks at a road, and the ground there needs them all. */
+  private *shapes({ x, z }: Spot, reach: number): Generator<void> {
+    const { network } = this, { mesh } = network, cells = (from: number) => [Math.floor((from - reach) / SPACING), Math.floor((from + reach) / SPACING)], [i0, i1] = cells(x), [j0, j1] = cells(z + 512);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const key = `${i},${j}`, [x0, z0] = [i * SPACING, j * SPACING - 512];
+      if (this.known.shapes.has(key)) continue;
+      for (let p = i - 1; p <= i + 2; p++) for (let q = j - 1; q <= j + 2; q++) {
+        const m = mesh.node(p, q);
+        for (const o of mesh.ring(m)) {
+          const t = triangleOf(m, o, mesh.rightOf(m, o)), [a, b, c] = t.corners;
+          if (t.x < x0 - t.radius || t.x > x0 + SPACING + t.radius || t.z < z0 - t.radius || t.z > z0 + SPACING + t.radius) continue;
+          for (const link of [mesh.link(a, b), mesh.link(b, c), mesh.link(a, c)]) yield* network.discover(link);
+          this.feature(t);
+          yield;
+        }
+      }
+      this.known.shapes.add(key);
+    }
   }
 
   private *lay(link: Link): Generator<void> {
@@ -798,7 +1018,7 @@ export class NetworkAtlas extends Atlas {
     for (const l of network.roads(n)) yield* this.lay(l);
     for (const o of mesh.ring(n)) {
       const t = triangleOf(n, o, mesh.rightOf(n, o));
-      if (this.loop(t)) { this.drive(t); yield; }
+      if (this.use(t)) { this.drive(t); yield; }
     }
     const { place } = this.programme(n.i, n.j);
     if (this.opening && place && this.plan(n).place) { this.ranked(n, place); yield; }
@@ -817,7 +1037,7 @@ export class NetworkAtlas extends Atlas {
     const { links, nodes, triangles } = this.reach(i, j);
     yield;
     for (const l of links) yield* this.lay(l);
-    for (const t of triangles) if (this.loop(t)) { this.drive(t); yield; }
+    for (const t of triangles) if (this.use(t)) { this.drive(t); yield; }
     for (const n of nodes) yield* this.settle(n);
   }
 
