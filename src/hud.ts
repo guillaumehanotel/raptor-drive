@@ -2,6 +2,7 @@ import { type Site, SITE_NAMES } from './atlas';
 import { bearing, Compass, formatDistance, type Mark } from './compass';
 import { Discoveries, UNKNOWN } from './discovery';
 import type { DriveInput } from './input';
+import type { Trip } from './journeys';
 import { Minimap } from './minimap';
 import { Mission } from './mission';
 import { Regions } from './regions';
@@ -75,7 +76,7 @@ export class Hud {
     this.discoveries = new Discoveries(terrain);
     this.minimap = new Minimap($<HTMLCanvasElement>('minimap'), $('scale'), terrain, this.discoveries);
     this.regions = new Regions(terrain);
-    this.mission = new Mission(terrain);
+    this.mission = new Mission(terrain, this.surroundings.search, this.discoveries.list);
     const suggests = localStorage.getItem(SUGGEST_KEY) === 'on';
     this.mission.suggest(suggests);
     for (const radio of Array.from(document.querySelectorAll<HTMLInputElement>('input[name="destination"]'))) {
@@ -90,6 +91,10 @@ export class Hud {
 
   /** Where to go: the map shows it, and changes it. */
   get goal(): Site | null { return this.mission.target; }
+  get stops(): Site[] { return this.mission.stops; }
+  get trip(): Trip | null { return this.mission.trip; }
+  get searching(): Trip | null { return this.mission.searching; }
+  leave(trip: Trip, x: number, z: number): Promise<void> { return this.mission.leave(trip, x, z); }
   choose(site: Site): void { this.mission.choose(site); }
   knows(site: Site): boolean { return this.discoveries.knows(site); }
 
@@ -157,6 +162,12 @@ export class Hud {
     }
   }
 
+  /** Which place of the trip it is. */
+  private step(more: number): string {
+    const { total, stops } = this.mission;
+    return total > 1 ? ` · ${total - stops.length + more}/${total}` : '';
+  }
+
   private navigation(s: HudState, dt: number): void {
     const home = Math.hypot(s.x, s.z);
     const sights: Mark[] = home > 60 ? [{ sight: 'start', bearing: bearing(-s.x, -s.z), distance: home }] : [];
@@ -167,7 +178,7 @@ export class Hud {
     for (const site of this.surroundings.close) if (this.discoveries.add(site)) this.news = { text: `Découvert · ${SITE_NAMES[site.kind]}`, left: NEWS_TIME };
     if (reached) {
       this.discoveries.add(reached);
-      this.news = { text: `Arrivé · ${SITE_NAMES[reached.kind]}`, left: NEWS_TIME };
+      this.news = { text: `Arrivé · ${SITE_NAMES[reached.kind]}${this.step(0)}`, left: NEWS_TIME };
     }
     for (const site of this.surroundings.places) {
       const { kind, x, z } = site;
@@ -179,7 +190,7 @@ export class Hud {
       const [dx, dz] = [goal.x - s.x, goal.z - s.z];
       const distance = Math.hypot(dx, dz);
       sights.push({ sight: 'goal', bearing: bearing(dx, dz), distance, pinned: true });
-      if (this.news.left <= 0) setText($('mission'), `${this.discoveries.knows(goal) ? SITE_NAMES[goal.kind] : UNKNOWN} · ${formatDistance(distance)}`);
+      if (this.news.left <= 0) setText($('mission'), `${this.discoveries.knows(goal) ? SITE_NAMES[goal.kind] : UNKNOWN} · ${formatDistance(distance)}${this.step(1)}`);
     }
     if (this.news.left > 0) setText($('mission'), this.news.text);
     setHidden($('mission'), !goal && this.news.left <= 0);

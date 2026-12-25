@@ -30,9 +30,9 @@ B tirés de `idees-gen4-curiosite.md` (B1 à B5, B7). A3 à A5, B6, C et D ne se
 | B2 | Placement des lieux selon leur nature, variantes, un verbe par lieu | idem | fait | `1fe1e2c` |
 | B3 | Rôle de chaque triangle, liens entre lieux | idem | fait | `064c729` |
 | B4 | Nouvelles formations | idem | fait | `064c729` |
-| B5 | Silhouettes lointaines des grands monuments | idem | fait | silhouettes |
+| B5 | Silhouettes lointaines des grands monuments | idem | fait | `d9f1d21` |
 | B6 | Villes abandonnées | `idees-villes.md` | hors demande | |
-| B7 | Virées facultatives et `tools/test-exploration.mjs` | `idees-gen4-curiosite.md` | à faire | |
+| B7 | Virées facultatives et `tools/test-exploration.mjs`, puis `gen=4` par défaut | `idees-gen4-curiosite.md` | fait | même commit que cette ligne |
 | C1 | Histoire : moteur de tournée, bons de livraison, sous-titres | `idees-dernier-livreur.md` | hors demande | |
 | C2 | Histoire : les cinq actes, missions à conduite particulière, bilan | idem | hors demande | |
 | D1 | Arène : règles et physique partagées, sans réseau | `multijoueur-arene.md` | hors demande | |
@@ -42,8 +42,8 @@ B tirés de `idees-gen4-curiosite.md` (B1 à B5, B7). A3 à A5, B6, C et D ne se
 ## Pourquoi cet ordre
 
 A ne touche pas aux mondes existants : ça se voit tout de suite, dans tous les liens déjà partagés. B change le monde et doit
-arriver dans une seule nouvelle version, sinon chaque lot casserait les liens du précédent : `gen=4` reste donc **caché**
-(`?gen=4` seulement) jusqu'à la fin de B7, puis devient la version proposée par défaut. C se joue dans le monde fini, D n'en
+arriver dans une seule nouvelle version, sinon chaque lot casserait les liens du précédent : `gen=4` est donc restée **cachée**
+jusqu'à la fin de B7, et c'est la version proposée par défaut depuis le 25/12/2026. C se joue dans le monde fini, D n'en
 dépend pas.
 
 ## Contrôles de chaque lot

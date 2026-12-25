@@ -1,16 +1,23 @@
 import { minor, type Site } from './atlas';
-import { cornerOf, type MapOrder, type MapReply, pointsOf, type Way } from './map-tiles';
+import { plan } from './journeys';
+import { cornerOf, type MapOrder, type MapReply, pointsOf, type TripOrder, type TripReply, type Way } from './map-tiles';
 import { INK, paper, relief, tintOf } from './paper';
 import { World } from './worldgen';
 
-const scope = self as unknown as { onmessage: (event: MessageEvent<MapOrder>) => void; postMessage: (message: MapReply, transfer: Transferable[]) => void };
+const scope = self as unknown as { onmessage: (event: MessageEvent<MapOrder | TripOrder>) => void; postMessage: (message: MapReply | TripReply, transfer: Transferable[]) => void };
 const CONTOUR = 28; // m of height between two lines
 const STEEP = 0.72; // as on the corner map
 let world: World | null = null;
 
 scope.onmessage = ({ data }) => {
-  const { seed, gen, i, j, step } = data;
+  const { seed, gen } = data;
   if (!world?.is(seed, gen)) world = new World(seed, gen);
+  if ('wish' in data) {
+    let stops: Site[] = [];
+    try { stops = plan(world, data.wish); } catch (e) { console.error('No trip found', e); }
+    return scope.postMessage({ ...data, stops }, []);
+  }
+  const { i, j, step } = data;
   const image = step ? ground(world, i, j, step) : null;
   scope.postMessage({ ...data, ...(step ? { sites: [], ways: [] } : network(world, i, j)), image }, image ? [image.buffer] : []);
 };

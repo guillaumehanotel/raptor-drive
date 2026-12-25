@@ -135,17 +135,16 @@ const PARTS = {
   },
 
   /** Destinations: always one, kept through the borders. And how soon the desert changes. */
-  drives({ World, Mission }) {
-    const random = Math.random, first = [], gaps = [], early = [], starts = new Array(6).fill(0);
-    let state = 1;
-    Math.random = () => (state = (state * 48271) % 2147483647) / 2147483647;
+  async drives({ World, Mission, plan }) {
+    const first = [], gaps = [], early = [], starts = new Array(6).fill(0);
     for (let seed = 0; seed < 48; seed++) {
-      const terrain = { generator: new World(seed) }, world = terrain.generator, mission = new Mission(terrain);
+      const terrain = { generator: new World(seed) }, world = terrain.generator, mission = new Mission(terrain, async (at, wish) => plan(at, wish)), found = () => new Promise((done) => setTimeout(done));
       mission.suggest(true);
       let [x, z] = [0, 0], here = world.climateAt(0, 0), run = 0, changed = 0;
       assert.ok(world.biomesAt(0, 0)[here] > 0.999, 'starts on a border');
       starts[here]++;
       mission.update(0, 0);
+      await found();
       for (let drive = 1; drive <= 5; drive++) {
         const { target } = mission;
         assert.ok(target, `seed ${seed}: nowhere to go`);
@@ -165,9 +164,9 @@ const PARTS = {
           [x, z] = [tx, tz];
         }
         assert.equal(mission.update(x, z), target);
+        await found();
       }
     }
-    Math.random = random;
     const at = (list, f) => list.sort((a, b) => a - b)[Math.floor(f * (list.length - 1))] / 1000, soon = early.filter((d) => d <= 2).length / 48;
     console.log(`first change of desert after ${at(first, 0.5)} km (${at(first, 0.1)} to ${at(first, 0.9)}), within two destinations ${(100 * soon).toFixed(0)} %, then every ${at(gaps, 0.5)} km | starts ${starts}`);
     assert.ok(soon >= 0.7, 'the first border is too far');
@@ -213,8 +212,8 @@ if (process.argv[2]) {
   globalThis.location = new URL('http://localhost/');
   const server = await createServer({ configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
   try {
-    const modules = await Promise.all(['biome-map', 'worldgen', 'survey', 'mission', 'regions', 'biomes'].map((name) => server.ssrLoadModule(`/src/${name}.ts`)));
-    PARTS[part](Object.assign({}, ...modules), Number(seed ?? 1));
+    const modules = await Promise.all(['biome-map', 'worldgen', 'survey', 'mission', 'journeys', 'regions', 'biomes'].map((name) => server.ssrLoadModule(`/src/${name}.ts`)));
+    await PARTS[part](Object.assign({}, ...modules), Number(seed ?? 1));
   } finally {
     await server.close();
   }

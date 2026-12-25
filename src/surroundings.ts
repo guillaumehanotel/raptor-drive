@@ -1,5 +1,6 @@
 import { type Site, SPACING } from './atlas';
-import type { MapOrder, MapReply } from './map-tiles';
+import type { Wish } from './journeys';
+import type { MapOrder, MapReply, TripOrder, TripReply } from './map-tiles';
 import { rankOf } from './site-icons';
 import MapWorker from './map.worker?worker';
 import type { World } from './worldgen';
@@ -16,18 +17,26 @@ export class Surroundings {
   private world: World | null = null;
   private busy = false;
   private wait = 0;
+  private readonly answers: ((stops: Site[]) => void)[] = []; // in the order of the questions
   /** From the nearest to the farthest. */
   places: Site[] = [];
   /** Those the truck is in, or about to enter. */
   close: Site[] = [];
 
   constructor() {
-    this.worker.onmessage = ({ data }: MessageEvent<MapReply>) => {
+    this.worker.onmessage = ({ data }: MessageEvent<MapReply | TripReply>) => {
+      if ('stops' in data) return this.answers.shift()?.(data.stops);
       this.busy = false;
       this.wait = 0;
       if (this.world?.is(data.seed, data.gen)) this.districts.set(`${data.i},${data.j}`, data.sites.filter((s) => rankOf(s.kind) > 0));
     };
   }
+
+  /** Where to go from here. May take a second. */
+  search = (world: World, wish: Wish): Promise<Site[]> => new Promise((answer) => {
+    this.answers.push(answer);
+    this.worker.postMessage({ seed: world.seed, gen: world.gen, wish } satisfies TripOrder);
+  });
 
   update(world: World, x: number, z: number, dt: number): void {
     if (world !== this.world) {

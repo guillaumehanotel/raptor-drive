@@ -1,7 +1,22 @@
 # Idée : gen=4, la mise à jour de la curiosité
 
-État : analyse du code notée le 24/12/2026. **Fait le même jour** : lieux en « ? » jusqu'à leur découverte (sections 6 et 7, en plus
-simple : pas de modes ni de lieux secrets à part) et destination facultative (section 8, sans les road trips). Le reste n'est pas commencé. Les numéros de ligne cités valent pour le commit `fffef36`.
+État : **fait, `gen=4` est le monde proposé par défaut depuis le 25/12/2026.** L'analyse ci-dessous date du 24/12/2026 et ses numéros
+de ligne valent pour le commit `fffef36`. Détail par lot dans `plan-reste-des-idees.md`, description dans le README (« La curiosité »).
+
+Repris en plus simple : pas de modes d'affichage ni de lieux secrets à part (section 6 et 7), trois virées au lieu de huit (section 8),
+pas de carte de chaleur des déplacements (section 12). Laissées de côté : les villes, qui ont leur fiche (`idees-villes.md`) et
+demanderaient une nouvelle version du générateur.
+
+Mesuré par `tools/test-exploration.mjs` sur 40 mondes, 14 km de route chacun :
+
+| Vu du conducteur | gen 3 | gen 4 |
+|---|---:|---:|
+| Débuts de partie différents | 1 | 8 |
+| Lieux et formes différents rencontrés | 34 | 73 |
+| Temps médian entre deux curiosités, à 90 km/h | 34 s | 32 s |
+| Où il y a quelque chose à faire au volant | 4 % | 23 % |
+| Découverts après avoir été cachés par le relief | 21 % | 25 % |
+| Deux fois de suite la même chose | 1 % | 1 % |
 
 En une phrase : le générateur sait très bien *où* poser les choses, il lui manque de décider *ce que le joueur voit, imagine,
 découvre et fait* en arrivant.

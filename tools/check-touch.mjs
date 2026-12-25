@@ -152,7 +152,7 @@ try {
     const after = await page.evaluate(() => ({ open: window.__game.map.isOpen, goal: window.__game.map.guide.goal?.x }));
     assert.ok(after.open && after.goal !== goal, 'a long press chooses the destination, without leaving');
   } else console.log('no place in sight, long press not checked');
-  await tap('#world-map button');
+  await tap('#close-map');
   await page.waitForFunction(() => !window.__game.map.isOpen);
   ok('map: opens, zooms, long press, closes');
 

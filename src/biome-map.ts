@@ -21,7 +21,7 @@ export interface BiomeMap {
  * hide, what one does there and what lies between the roads are composed.
  */
 export type Generation = 1 | 2 | 3 | 4;
-export const LATEST: Generation = 3;
+export const LATEST: Generation = 4;
 /** The one a link asks for. Links older than `gen` have a seed alone. */
 export const generationOf = (gen: string | null): Generation => (gen === '4' ? 4 : gen === '3' ? 3 : gen === '2' ? 2 : 1);
 

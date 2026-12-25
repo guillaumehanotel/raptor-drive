@@ -1,4 +1,5 @@
 import type { Site } from './atlas';
+import { keyOf } from './journeys';
 import { rankOf } from './site-icons';
 import type { World } from './worldgen';
 
@@ -6,8 +7,6 @@ export const UNKNOWN = 'Lieu inconnu';
 
 const STORAGE_KEY = 'raptor-drive:places';
 const WORLDS = 30; // remembered, the oldest goes first
-
-const keyOf = (site: Site) => `${Math.round(site.x)},${Math.round(site.z)}`;
 
 /** The places the player went to see, world by world. The others are only a question mark. */
 export class Discoveries {
@@ -25,6 +24,9 @@ export class Discoveries {
   knows(site: Site): boolean {
     return !rankOf(site.kind) || this.here.has(keyOf(site));
   }
+
+  /** Those of this desert, by name: see `keyOf`. */
+  list = (): string[] => [...this.here];
 
   /** Returns whether it is a new one. */
   add(site: Site): boolean {

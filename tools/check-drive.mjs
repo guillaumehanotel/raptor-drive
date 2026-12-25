@@ -16,7 +16,7 @@ await Promise.all(seeds.map(async (seed) => {
     page.on('pageerror', (e) => errors.add(e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !/radio|Radio|GL Driver|net::/.test(m.text())) errors.add(m.text().slice(0, 240)); });
     await page.addInitScript(() => localStorage.setItem('raptor-drive:events', 'on'));
-    await page.goto(`${server.resolvedUrls.local[0]}?seed=${seed}&gen=3&hour=6${process.env.EVENT ? `&event=${process.env.EVENT}` : ''}`);
+    await page.goto(`${server.resolvedUrls.local[0]}?seed=${seed}&gen=${process.env.GEN ?? 4}&hour=6${process.env.EVENT ? `&event=${process.env.EVENT}` : ''}`);
     await page.waitForFunction(() => window.__game && !document.body.classList.contains('rehearsal'), null, { timeout: 90000 });
     const seen = await page.evaluate(async (limit) => {
       const start = performance.now(), g = window.__game, { events, terrain, vehicle, zombies } = g, wait = () => new Promise((done) => setTimeout(done, 0)), DT = 1 / 15;

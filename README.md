@@ -96,7 +96,7 @@ Sous 10 km/h, un contact repousse le zombie. Au-delà, le membre touché, le pro
 
 ## Désert
 
-Monde infini généré par morceaux de 128 m, à partir d'une graine (`?seed=42&gen=3` dans l'adresse). Recharger garde le même
+Monde infini généré par morceaux de 128 m, à partir d'une graine (`?seed=42&gen=4` dans l'adresse). Recharger garde le même
 monde, `N` en tire un nouveau sans recharger la page : une tempête de sable cache la vue (`src/sandstorm.ts`), le terrain et
 l'heure changent derrière, et le pick-up ressort à la même vitesse dans un autre désert.
 
@@ -106,7 +106,8 @@ différents par bloc de 3 × 2, et donne pour chaque point la part de chacun. Ce
 la brume sur les frontières.
 
 `gen` est la version du générateur : un ancien lien garde son ancien monde. Sans `gen`, un seul désert (reste de la division
-de la graine par 6) ; `gen=2`, les six déserts mais des routes en quadrillage ; `gen=3`, le réseau de routes actuel.
+de la graine par 6) ; `gen=2`, les six déserts mais des routes en quadrillage ; `gen=3`, le réseau de routes actuel ;
+`gen=4`, la curiosité (voir plus bas).
 `node tools/test-links.mjs` vérifie que les anciens mondes ne changent pas.
 
 ![Un monde de 50 km de côté, avec ses routes](docs/multi-biomes-carte.png)
@@ -158,6 +159,10 @@ demande de simuler l'eau sur toute une région, ce qui ne se découpe pas en mor
 
 - `src/survey.ts`, `src/survey.worker.ts`, `src/terrain.ts` : calcul en arrière-plan jusqu'à la distance de vue (`VIEW_DISTANCES` : 1 200 m par défaut, de 600 à 2 000 m dans « Paramètres »), sol plus grossier au loin (`LEVELS`), brume qui cache ce qui charge encore, recyclage derrière le camion,
   collisions activées à 100 m avec une marge adaptée à la taille des ouvrages.
+- `src/skyline.ts` : silhouettes du relief jusqu'à 6 km, au-delà du sol calculé. Un point tous les 64 m, demandé au worker
+  seulement quand il n'a rien d'autre à faire, et un seul appel de dessin derrière le vrai terrain. La brume est une couche
+  posée au sol : une plaine y disparaît, un volcan ou une mesa en dépasse. Elles pâlissent sous la pluie et s'effacent dans une tempête.
+  `?render=no-skyline` les retire.
 - `src/ground.ts` : aspect des sols, ombres précalculées, relief des ornières. Les couleurs des six déserts
   sont chargées ensemble, et chaque point du sol porte la part de chacun : plusieurs déserts tiennent dans la même image.
 - `src/settled-sand.ts` : couleur du sable posé sur les bâtiments et les épaves, lue à l'endroit de chaque objet.
@@ -210,6 +215,18 @@ gardent des ornières plus marquées.
 - **Pistes entre lieux** (famille `link`) : une liaison retirée du réseau dont les deux bouts ont le même thème revient
   parfois en piste, le plus souvent avec une ligne électrique.
 - `node tools/test-sites.mjs` mesure la fréquence de chaque lieu et la ressemblance entre voisins.
+- **La curiosité** (à partir de `gen=4`) compose ce que le hasard laissait faire :
+  - `src/start-scenarios.ts` : huit débuts de partie (crête, descente, sortie de canyon, arche, village fantôme, route
+    ensablée…), choisis parmi ceux que le relief permet ;
+  - `src/experience.ts` : chaque zone entre les routes a un rôle (repère, secret, terrain de jeu, belvédère, histoire, raccourci…
+    ou rien, pour respirer), différent de ses voisines. `STORIES` raconte la même histoire en trois scènes le long d'une piste ;
+  - `src/formations.ts` : dix formations où l'on entre ou sur lesquelles on monte (cratère de météorite, montagne fendue,
+    rampe naturelle, serpentine, cascade à sec, amphithéâtre…), et ce qui attend au bout (`visitOf`) ;
+  - `src/place-variants.ts` : plusieurs versions de chaque lieu, choisies selon le terrain, et ce qu'on y fait au volant (`VERBS`) ;
+  - `CHAINS` dans `src/themes.ts` : des lieux qui se suivent (puits, oléoduc, dépôt).
+- `node tools/test-exploration.mjs` parcourt 40 mondes avec une caméra virtuelle et compare `gen=3` à `gen=4` : temps entre deux
+  curiosités, répétitions, lieux où il y a quelque chose à faire, découvertes d'abord cachées par le relief.
+  `node tools/check-places.mjs` roule dans les lieux et les formations du vrai jeu.
 - `src/sites.ts` assemble les ouvrages et leur géométrie de collision. Les petits détails disparaissent
   au loin. Les nappes d’eau des oasis recouvrent un fond boueux peu profond.
 - La mini-carte indique les routes, les pistes et les sites, avec une icône par type de lieu (`src/site-icons.ts`, icônes
@@ -303,6 +320,11 @@ tailles d'écran (`OUT=dossier` garde les images, `CARD=1` passe par la carte gr
   Elle est écrite sous l'heure, épinglée sur la boussole (collée au bord quand elle est hors du bandeau) et sur la mini-carte
   (collée au bord du cercle). Entrer dans le lieu affiche « Arrivé ». Avec **Paramètres → Destination proposée** (« Non » au
   départ), le jeu en tire toujours une, à 10 km au moins (14 au plus). `node tools/test-mission.mjs` vérifie l'ensemble.
+- `src/journeys.ts` : les **virées**, de deux à cinq lieux à la suite, choisies sur la carte du monde (boutons, touches 1 à 3, Y à
+  la manette). **Balade** fait une boucle par ce qui vaut le coup d'œil, **Vitesse** file le long des routes goudronnées,
+  **Exploration** va d'un lieu inconnu à l'autre par les pistes (`RULES` : distance entre deux étapes, virage, goûts). La
+  même demande au même endroit donne toujours les mêmes étapes, la suivante part ailleurs. La recherche, comme celle de la
+  destination proposée, se fait dans `src/map.worker.ts` : elle prend une seconde au pire et ne bloque pas l'image.
 - `src/compass.ts` : boussole avec le soleil, le départ (drapeau) et les lieux à moins de 2,5 km, avec leur icône de la carte et leur distance ;
   celui qu'on a en face dit son nom, s'il est découvert. `src/surroundings.ts` les demande à `src/map.worker.ts`, hors de la boucle du jeu.
 - `src/speedometer.ts` : compte-tours rond, vitesse et rapport.

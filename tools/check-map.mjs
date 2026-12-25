@@ -153,6 +153,44 @@ try {
   await press(1);
   assert.equal(await isOpen(), false, 'B closes');
 
+  // Trips: from the keyboard, the mouse and the gamepad.
+  const trip = () => page.evaluate(() => { const { hud } = window.__game; return { trip: hud.trip, stops: hud.stops.length, pressed: [...document.querySelectorAll('#trips [aria-pressed=true]')].map((b) => b.dataset.trip), busy: document.querySelectorAll('#trips [aria-busy=true]').length }; });
+  const found = (name) => page.waitForFunction((name) => window.__game.hud.trip === name && !window.__game.hud.searching, name, { timeout: 20000 });
+  await key('KeyM', 'm');
+  await key('Digit3', '"');
+  assert.equal(await page.evaluate(() => document.querySelector('[data-trip=explore]').getAttribute('aria-busy')), 'true', 'nothing tells that it is looking');
+  const asked = Date.now();
+  await found('explore');
+  console.log(`trip after ${Date.now() - asked} ms`);
+  await images();
+  const explore = await trip();
+  assert.deepEqual([explore.pressed, explore.busy], [['explore'], 0]);
+  assert.ok(explore.stops >= 2, `${explore.stops} places`);
+  assert.ok(await page.evaluate(() => { const { map, hud } = window.__game; return hud.stops.every((s) => { const [x, y] = map.toScreen(s.x, s.z); return x > 0 && y > 0 && x < innerWidth && y < innerHeight; }); }), 'the whole trip is on the sheet');
+  await shot('explore');
+  await page.click('[data-trip=ride]');
+  await found('ride');
+  await shot('ride');
+  assert.deepEqual((await trip()).pressed, ['ride']);
+  await page.click('[data-trip=ride]');
+  await images();
+  assert.deepEqual(await trip(), { trip: null, stops: 0, pressed: [], busy: 0 }, 'pressed again: no longer');
+  await press(3);
+  await found('ride');
+  await press(3);
+  await found('speed');
+  await shot('speed');
+  const total = (await trip()).stops;
+  await key('KeyM', 'm');
+  await images();
+  assert.equal(await isOpen(), false);
+  await page.waitForFunction((total) => document.getElementById('mission').textContent.endsWith(` · 1/${total}`), total, { timeout: 8000 });
+  await page.screenshot({ path: `${dir}/trip.png` });
+  await page.evaluate(() => { const { hud, map } = window.__game, [{ x, z }] = hud.stops; window.said.length = 0; map.travel(x, z); });
+  await page.waitForFunction((total) => window.said.some((line) => line.startsWith('Arrivé · ') && line.endsWith(` · 1/${total}`)), total, { timeout: 60000 });
+  await page.waitForFunction((total) => document.getElementById('mission').textContent.endsWith(` · 2/${total}`), total, { timeout: 8000 });
+  assert.equal((await trip()).stops, total - 1);
+
   // Another world.
   await key('KeyN', 'n');
   await key('KeyM', 'm');

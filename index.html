@@ -95,7 +95,13 @@
         <span><kbd class="keys">Clic gauche</kbd><kbd class="buttons">A</kbd><kbd class="touches">Toucher</kbd> Se téléporter</span>
         <span><kbd class="keys">Clic droit</kbd><kbd class="buttons">X</kbd><kbd class="touches">Appui long</kbd> Choisir ou retirer la destination</span>
       </div>
-      <button type="button"><kbd class="keys">M</kbd><kbd class="buttons">B</kbd> Fermer</button>
+      <div id="trips" role="group" aria-label="Virées">
+        <kbd class="buttons">Y</kbd>
+        <button type="button" data-trip="ride" aria-pressed="false"><kbd class="keys">1</kbd> Balade</button>
+        <button type="button" data-trip="speed" aria-pressed="false"><kbd class="keys">2</kbd> Vitesse</button>
+        <button type="button" data-trip="explore" aria-pressed="false"><kbd class="keys">3</kbd> Exploration</button>
+      </div>
+      <button type="button" id="close-map"><kbd class="keys">M</kbd><kbd class="buttons">B</kbd> Fermer</button>
     </dialog>
 
     <dialog id="help" aria-labelledby="help-title">

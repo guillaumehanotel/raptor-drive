@@ -7,6 +7,7 @@ import { cornerOf, type MapOrder, type MapReply, pointsOf, type Way } from './ma
 import MapWorker from './map.worker?worker';
 import { BONE, GRAPHITE } from './palette';
 import { SAND } from './paper';
+import { type Trip, TRIPS } from './journeys';
 import { drawPictogram } from './pictograms';
 import { drawSite, drawUnknown, rankOf } from './site-icons';
 import type { World } from './worldgen';
@@ -36,7 +37,12 @@ const MOVES: Record<string, [number, number]> = {
 
 interface Truck { x: number; z: number; heading: number }
 interface District { sites: Site[]; ways: { kind: Way['kind']; wide: boolean; path: Path2D }[] }
-interface Guide { readonly goal: Site | null; choose: (site: Site) => void; knows: (site: Site) => boolean }
+interface Guide {
+  readonly goal: Site | null; choose: (site: Site) => void; knows: (site: Site) => boolean;
+  /** Where the trip goes, the next place first. */
+  readonly stops: Site[]; readonly trip: Trip | null; readonly searching: Trip | null; leave: (trip: Trip, x: number, z: number) => Promise<void>;
+}
+const TRIP_KEYS = Object.keys(TRIPS) as Trip[]; // 1, 2, 3
 
 /** Is this the key of the map? By its letter: M is not at the same place on every keyboard. */
 export const isMapKey = (e: KeyboardEvent): boolean => e.key.toLowerCase() === 'm' && !e.ctrlKey && !e.metaKey && !e.altKey;
@@ -65,11 +71,18 @@ export class WorldMap {
   private hovered: Site | null = null;
   private shown: Site[] = [];
   private stale = true;
+  private readonly trips = new Map<Trip, HTMLButtonElement>();
+  private route: Site[] = []; // as it was drawn
 
   constructor(private readonly guide: Guide, private readonly onToggle: (open: boolean) => void, private readonly travel: (x: number, z: number) => void) {
     const { canvas, dialog } = this;
     dialog.addEventListener('close', () => this.close());
-    dialog.querySelector('button')!.addEventListener('click', () => this.close());
+    dialog.querySelector('#close-map')!.addEventListener('click', () => this.close());
+    for (const trip of TRIP_KEYS) {
+      const button = dialog.querySelector<HTMLButtonElement>(`[data-trip="${trip}"]`)!;
+      this.trips.set(trip, button);
+      button.addEventListener('click', () => this.leaveFor(trip));
+    }
     window.addEventListener('resize', () => { if (this.isOpen) this.resize(); });
     window.addEventListener('blur', () => this.keys.clear());
     window.addEventListener('keyup', (e) => this.keys.delete(e.code), true);
@@ -81,6 +94,7 @@ export class WorldMap {
         e.preventDefault();
         if (!e.repeat) this.close();
       } else if (e.code === 'KeyC') this.recenter();
+      else if (/^Digit[123]$/.test(e.code)) { if (!e.repeat) this.leaveFor(TRIP_KEYS[Number(e.code[5]) - 1]); }
       else if (e.code in MOVES) {
         e.preventDefault();
         this.keys.add(e.code);
@@ -152,6 +166,8 @@ export class WorldMap {
     this.onToggle(true);
     this.resize();
     this.recenter();
+    this.route = this.guide.stops;
+    this.showTrip();
     this.pump();
     this.draw();
   }
@@ -181,9 +197,42 @@ export class WorldMap {
     if (closer) this.zoom(PAD_ZOOM ** (-closer * dt), this.width / 2, this.height / 2);
     if (menu.confirm) return this.leave(this.width / 2, this.height / 2);
     if (menu.choose) this.choose(this.at(this.width / 2, this.height / 2));
+    if (pad.pressed.has('Y')) this.nextTrip();
+    if (this.guide.stops !== this.route) {
+      this.route = this.guide.stops;
+      if (this.guide.trip) this.frame();
+      this.showTrip();
+      this.stale = true;
+    }
     if (!this.stale) return;
     this.pump();
     this.draw();
+  }
+
+  private leaveFor(trip: Trip): void {
+    void this.guide.leave(trip, this.truck.x, this.truck.z);
+    this.showTrip();
+  }
+
+  /** With a single button: each trip in turn, then none. */
+  private nextTrip(): void {
+    const now = this.guide.trip ?? this.guide.searching, next = now ? TRIP_KEYS.indexOf(now) + 1 : 0;
+    this.leaveFor(TRIP_KEYS[next] ?? now!);
+  }
+
+  private showTrip(): void {
+    const { trip, searching } = this.guide;
+    for (const [name, button] of this.trips) {
+      button.setAttribute('aria-pressed', String(name === trip));
+      button.setAttribute('aria-busy', String(name === searching));
+    }
+  }
+
+  /** The whole trip on the sheet. */
+  private frame(): void {
+    const all = [this.truck, ...this.route], [x0, x1, z0, z1] = [Math.min(...all.map((p) => p.x)), Math.max(...all.map((p) => p.x)), Math.min(...all.map((p) => p.z)), Math.max(...all.map((p) => p.z))];
+    this.center = { x: (x0 + x1) / 2, z: (z0 + z1) / 2 };
+    this.scale = Math.min(ZOOM.farthest, Math.max(ZOOM.closest, (x1 - x0) / Math.max(100, this.width - 200), (z1 - z0) / Math.max(100, this.height - 240)));
   }
 
   private get width(): number { return this.canvas.clientWidth; }
@@ -343,6 +392,7 @@ export class WorldMap {
     }
     this.drawWays(districts, ratio);
     this.drawNames();
+    this.drawTrip();
     this.drawPlaces(districts);
     this.drawTruck();
     this.drawBar();
@@ -416,12 +466,24 @@ export class WorldMap {
     c.letterSpacing = '0px';
   }
 
+  /** From the truck to each place of the trip, as the crow flies. */
+  private drawTrip(): void {
+    const { c } = this, { stops, trip } = this.guide;
+    if (!trip) return;
+    c.beginPath();
+    c.moveTo(...this.toScreen(this.truck.x, this.truck.z));
+    for (const stop of stops) c.lineTo(...this.toScreen(stop.x, stop.z));
+    c.setLineDash([14, 9]);
+    this.outline(BONE, 2.5);
+    c.setLineDash([]);
+  }
+
   private drawPlaces(districts: [number, number][]): void {
-    const { c, scale, width, height } = this, goal = this.guide.goal;
-    const same = (a: Site, b: Site | null) => !!b && a.x === b.x && a.z === b.z;
-    const all = districts.flatMap(([i, j]) => this.districts.get(`${i},${j},0`)?.sites ?? []).filter((s) => same(s, goal) || scale < ICONS[rankOf(s.kind)].from);
+    const { c, scale, width, height } = this, goal = this.guide.goal, [, ...later] = this.guide.stops;
+    const same = (a: Site, b: Site | null) => !!b && a.x === b.x && a.z === b.z, onTrip = (s: Site) => later.some((stop) => same(s, stop));
+    const all = districts.flatMap(([i, j]) => this.districts.get(`${i},${j},0`)?.sites ?? []).filter((s) => same(s, goal) || onTrip(s) || scale < ICONS[rankOf(s.kind)].from);
     // The most important first, always in the same order: nothing flickers as the sheet moves.
-    all.sort((a, b) => Number(same(b, goal)) - Number(same(a, goal)) || rankOf(b.kind) - rankOf(a.kind) || a.seed - b.seed);
+    all.sort((a, b) => Number(same(b, goal)) - Number(same(a, goal)) || Number(onTrip(b)) - Number(onTrip(a)) || rankOf(b.kind) - rankOf(a.kind) || a.seed - b.seed);
     const placed: { site: Site; x: number; y: number; size: number }[] = [];
     for (const site of all) {
       const [x, y] = this.toScreen(site.x, site.z), { size } = ICONS[rankOf(site.kind)];
@@ -437,6 +499,16 @@ export class WorldMap {
     }
 
     drawPictogram(c, 'start', ...this.toScreen(0, 0), 24);
+    c.font = '700 18px "Barlow Condensed", sans-serif';
+    c.lineJoin = 'round';
+    for (const [n, stop] of later.entries()) {
+      const [x, y] = this.toScreen(stop.x, stop.z), number = String(n + 2);
+      c.lineWidth = 5;
+      c.strokeStyle = GRAPHITE;
+      c.strokeText(number, x, y - 24);
+      c.fillStyle = BONE;
+      c.fillText(number, x, y - 24);
+    }
     if (goal) {
       const [x, y] = this.toScreen(goal.x, goal.z), px = Math.min(width - RIM, Math.max(RIM, x)), py = Math.min(height - RIM, Math.max(RIM, y));
       drawPictogram(c, 'goal', px, px === x && py === y ? Math.max(RIM / 2, y - 30) : py, 30);
