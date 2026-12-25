@@ -19,9 +19,8 @@ export class Pointer {
       this.freed = false;
       if (e.button === 0) this.lock();
       this.dragging = true;
-      element.setPointerCapture(e.pointerId);
     });
-    for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) element.addEventListener(end, () => { this.dragging = false; });
+    for (const end of ['pointerup', 'pointercancel', 'blur'] as const) window.addEventListener(end, () => { this.dragging = false; });
     document.addEventListener('mousemove', (e) => {
       if (!this.wanted || !(this.locked || this.dragging)) return;
       // Chrome on Windows sometimes sends a jump of half a screen.

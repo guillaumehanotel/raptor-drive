@@ -29,7 +29,7 @@ try {
   const lesson = () => page.evaluate(() => { const e = document.querySelector('#lesson'); return e.hidden ? '' : e.querySelector('.keys').textContent.trim(); });
   const fits = () => page.$eval('#help', (e) => e.scrollHeight <= e.clientHeight && e.scrollWidth <= e.clientWidth);
   const tour = async (name) => {
-    for (const tab of ['drive', 'camera', 'others']) {
+    for (const tab of ['drive', 'foot', 'camera', 'others']) {
       await page.click(`#tab-${tab}`);
       await images(3);
       assert.ok(await fits(), `${name}: ${tab} scrolls`);
@@ -142,6 +142,9 @@ try {
   assert.deepEqual(await lit(), ['Accélérer']);
   await shot('pad-drive');
   await page.evaluate(() => window.hold(7, 0));
+  await press(5);
+  assert.ok(await page.isVisible('#help-foot'));
+  await shot('pad-foot');
   await press(5);
   assert.ok(await page.isVisible('#help-camera'));
   await shot('pad-camera');

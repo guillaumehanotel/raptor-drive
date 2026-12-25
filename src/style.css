@@ -93,8 +93,10 @@ kbd.lit { padding: 1px 7px 1px; background: var(--amber); box-shadow: inset 0 -1
 #prompt { position: fixed; inset: auto 0 24vh; display: flex; align-items: center; gap: 10px; width: max-content; margin: auto; padding: 9px 18px 9px 11px; background: rgb(24 28 32 / 0.8);
   font: 700 23px/1.2 var(--display); cursor: pointer; }
 #prompt[hidden] { display: none; }
+body.on-foot:not(.touch) #prompt { bottom: 11vh; } /* under his boots */
+body:has(#lesson:not([hidden])):not(.on-foot) #prompt { bottom: 36vh; }
 #prompt kbd { min-width: 30px; height: 30px; font-size: 20px; }
-#prompt.said { padding-inline: 18px; color: var(--amber); }
+#prompt.said { padding-inline: 18px; color: var(--amber); pointer-events: none; }
 #prompt.said kbd { display: none; }
 
 /* Pete walks: nothing left of the dials. */
@@ -200,6 +202,8 @@ body.on-foot:not(.touch) #kills { bottom: var(--margin); }
 .caps { display: flex; justify-content: center; align-items: center; gap: 0.5em; }
 #help .caps kbd { min-width: 1.75em; height: 1.75em; font-size: 2em; }
 #help .caps kbd:is(.second, :not(:only-child):not(:first-child)) { font-size: 1.6em; }
+#help .caps:has(kbd:nth-child(4)) { gap: 0.4em; } /* the four arrows */
+#help .caps:has(kbd:nth-child(4)) kbd:nth-child(n) { font-size: 1.4em; }
 #help .caps kbd.second { background: #4b5157; box-shadow: inset 0 -0.13em 0 rgb(0 0 0 / 0.35); color: var(--bone); }
 #help .caps.buttons kbd, #help-camera .caps kbd:not(:only-child) { font-size: 1.5em; }
 #help kbd.lit, #help .caps kbd.lit { background: var(--amber); box-shadow: inset 0 -0.05em 0 rgb(0 0 0 / 0.35); color: var(--graphite); }
@@ -522,10 +526,11 @@ body.touch > :not(dialog, main) { touch-action: none; }
   mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); }
 #touch-boost.lit::before { background: conic-gradient(var(--bone) var(--left, 0%), transparent 0); }
 /* On foot: a jump under the right thumb, the cactus beside it. The rest of that side turns the view. */
-#touch > #touch-moves { position: fixed; right: var(--margin); bottom: var(--thumbs); display: none; align-items: flex-end; gap: calc(12px * var(--unit)); pointer-events: none; }
+/* --move: one pixel at the size asked, less when the stick leaves no room for that. */
+#touch > #touch-moves { --move: min(1px * var(--unit), (100vw - 2 * var(--margin) - var(--stick) - 8px) / 180); position: fixed; right: var(--margin); bottom: var(--thumbs); display: none; align-items: flex-end; gap: calc(12 * var(--move)); pointer-events: none; }
 .on-foot #touch > #touch-moves { display: flex; }
-#touch-moves button { width: calc(76px * var(--unit)); height: calc(76px * var(--unit)); border-radius: 50%; pointer-events: auto; }
-#touch-moves #touch-jump { order: 1; width: calc(92px * var(--unit)); height: calc(92px * var(--unit)); margin-bottom: calc(26px * var(--unit)); }
+#touch-moves button { width: calc(76 * var(--move)); height: calc(76 * var(--move)); border-radius: 50%; pointer-events: auto; }
+#touch-moves #touch-jump { order: 1; width: calc(92 * var(--move)); height: calc(92 * var(--move)); margin-bottom: calc(26 * var(--move)); }
 #touch #touch-moves svg { width: 42%; height: 42%; }
 #touch #touch-door { position: fixed; z-index: 1; left: calc(var(--margin) + 54px); bottom: calc(var(--thumbs) + var(--stick) + 10px); width: 44px; height: 44px; border-radius: 50%; }
 .on-foot:not(.near-vehicle) #touch #touch-door { display: none; }
@@ -570,6 +575,10 @@ body.menu:has(#settings :is(#touch-size, #touch-opacity, [name^='touch-']):focus
 .touch #rescue { min-height: 44px; display: flex; align-items: center; }
 .touch #rescue[hidden] { display: none; }
 .touch #prompt { bottom: calc(var(--floor) + 74px); min-height: 26px; padding-inline: 18px; }
+.touch:not(.on-foot) #prompt:not(.said) { display: none; } /* the door button is enough, and it would lie over the pedals */
+/* Beside the door button it speaks of, off Pete. */
+.touch.on-foot #prompt:not(.said) { inset: auto auto calc(var(--thumbs) + var(--stick) + 10px) calc(var(--margin) + 106px); box-sizing: border-box; height: 44px; margin: 0; }
+.touch.on-foot.lefty #prompt:not(.said) { left: auto; right: calc(var(--margin) + 106px); }
 /* No compass on a small screen: the way back to the vehicle is written. */
 .touch.on-foot #details { display: block; }
 #help kbd svg:not(.glyph), #lesson kbd svg:not(.glyph) { width: 1em; height: 1em; }
@@ -653,12 +662,14 @@ body.menu:has(#settings :is(#touch-size, #touch-opacity, [name^='touch-']):focus
   .lefty #touch #touch-horn { left: auto; right: calc(var(--margin) + var(--stick) + 8px); }
   .touch #touch #touch-door, .touch.tilting.on-foot #touch #touch-door { left: calc(var(--margin) + var(--stick) + 60px); bottom: var(--thumbs); }
   .touch.lefty #touch #touch-door { left: auto; right: calc(var(--margin) + var(--stick) + 60px); }
+  .touch.on-foot #prompt:not(.said) { bottom: var(--thumbs); left: calc(var(--margin) + var(--stick) + 112px); }
+  .touch.on-foot.lefty #prompt:not(.said) { left: auto; right: calc(var(--margin) + var(--stick) + 112px); }
 }
 @media (max-width: 600px) and (orientation: portrait) {
   body.touch { --thumbs: calc(var(--floor) + 78px); }
-  .touch #touch-actions { left: var(--margin); right: auto; top: calc(var(--top) + 52px); }
+  .touch #touch-actions { left: var(--margin); right: auto; top: calc(var(--top) + 66px); } /* under the three lines of the place */
   .touch #place { max-width: calc(100vw - 2 * var(--margin) - 288px * var(--map) - 16px); }
-  .touch #playing { top: calc(var(--top) + 112px); max-width: 70vw; }
+  .touch #playing { top: calc(var(--top) + 118px); max-width: 70vw; }
   .touch #tricks { top: 210px; flex-direction: column; align-items: center; gap: 8px; }
   /* The title above the vehicle, the buttons under it. */
   .touch #menu { grid-template-rows: auto 1fr; align-content: stretch; padding-top: 50px; background: linear-gradient(rgb(24 28 32 / 0.6), transparent 34%, transparent 52%, rgb(24 28 32 / 0.6) 72%); }

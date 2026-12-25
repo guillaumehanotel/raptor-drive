@@ -307,6 +307,9 @@ et le reste du jeu lui demande où est le joueur. Architecture, suivi et points 
   les textures communes viennent de `pete.glb`). La marche n'est pas dans le fichier : elle est calculée à partir de la vitesse réelle.
 - **Limites** : les portières ne s'ouvrent pas ; voyager par la carte ou changer de désert le remet au volant.
 
+Vite lancé, `node tools/check-foot.mjs [partie…]` joue tout cela au clavier et à la manette (`OUT=dossier` garde les images, `CARS=0-8` choisit les
+véhicules de la partie `cars`), et `SIZE=390x780 node tools/check-foot-touch.mjs` avec trois doigts.
+
 ## Manette
 
 Manette Xbox (ou toute manette reconnue « standard » par le navigateur), en même temps que le clavier : `src/gamepad.ts`.
@@ -338,7 +341,7 @@ l'autre. Un appui sur une touche du clavier ou de la manette les cache, un doigt
 - Les boutons réagissent au doigt posé (`onTap`), jamais à `click` : un navigateur n'en produit pas quand un autre doigt tient déjà Gaz.
 
 `node tools/check-touch.mjs` pose de vrais doigts, plusieurs à la fois, sur une tablette simulée, et vérifie le menu et la conduite sur huit
-tailles d'écran (`OUT=dossier` garde les images, `CARD=1` passe par la carte graphique).
+tailles d'écran, au volant puis à pied (`OUT=dossier` garde les images, `CARD=1` passe par la carte graphique).
 
 ## Interface
 

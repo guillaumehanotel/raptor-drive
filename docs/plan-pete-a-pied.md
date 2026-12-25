@@ -54,7 +54,7 @@ Quatre choses à ne pas confondre :
 - [x] Collisions, génération du monde, coordonnées lointaines
 - [x] Événements, zombies, missions, carte, son, dépendances à la position du véhicule
 - [x] Architecture documentée avant le code
-- [ ] Mesure de référence des performances
+- [x] Mesure de référence des performances (faite après coup, contre `main`)
 
 ### Lot 1 : Pete debout
 - [x] Modèle d'origine analysé, pistolet et décor écartés, matières et style gardés
@@ -135,24 +135,33 @@ Quatre choses à ne pas confondre :
 ### Lot 12 : finitions
 - [x] README, commandes, crédits, pipeline du modèle, réglages
 - [x] `npm run build`
-- [ ] Tests automatisés, tests visuels, mesures de performances
+- [x] Tests automatisés, captures regardées, mesures sur la tour
 
 ## Vérifié, et pas vérifié
 
-**Vérifié** : la compilation (`tsc`), la construction (`npm run build`), et un seul calcul hors du jeu, `Character` et `Locomotion` posés
-sur des pentes de Rapier de 0 à 48°. Il a montré que Pete calait au pied d'une dune de 20° : plaqué au sol, la physique lui retirait sa
-vitesse. Il longe maintenant la pente, et sa vitesse réelle suit celle demandée à 0,1 m/s près.
+**Vérifié en jeu** (25/12/2026), par `tools/check-foot.mjs` au clavier, à la souris et à la manette, et `tools/check-foot-touch.mjs` avec trois doigts :
 
-**Pas vérifié** : tout le reste. Personne n'a encore joué avec. À éprouver en premier, du plus risqué au moins risqué :
+- descendre et remonter dans les 18 véhicules, depuis l'habitacle, d'un véhicule muré d'un côté (il sort de l'autre) ou de partout (il refuse) ;
+- marcher, courir, sauter, rouler en boule, prendre racine, siffler, recevoir le coup d'un zombie et se relever ;
+- la caméra dos à un mur et sous un plafond ;
+- s'éloigner de 2 km et revenir : le véhicule n'a pas bougé d'un centimètre ;
+- s'éjecter vers 90 puis 175 km/h, ouvrir le poncho, atterrir ;
+- l'aide, la carte, le menu, un autre véhicule et un autre désert pendant qu'il est à pied ;
+- les boutons tactiles sur huit tailles d'écran, en réglage normal, puis en grand et pour gaucher (`tools/check-touch.mjs`).
 
-1. Descendre et remonter dans chacun des 18 véhicules, surtout le podracer, la nacelle, la moto et le vélo.
-2. Caméra : sortie depuis l'habitacle, collée à un mur, dans un tunnel, passage par le menu.
-3. Marcher 2 km, revenir : le véhicule doit être intact, posé sur ses roues.
-4. Éjection à 200 km/h, puis poncho, puis atterrissage en boule ou en course.
-5. Trois doigts à la fois sur un téléphone : marcher, tourner la caméra, sauter.
-6. Pieds qui glissent, poncho qui traverse les jambes, hauteur des mains sur la voile.
-7. Curseur de la souris après Échap, la carte et l'aide.
-8. Images par seconde à pied sur un PC banal (`docs/suite-perf.md`).
+**Corrigé grâce à ces essais** : la boule ne se dépliait jamais (Pete se gênait lui-même) ; un clic pouvait lever une erreur en prenant le
+curseur ; sur petit écran, l'étiquette « Descendre » recouvrait les pédales et réagissait au doigt.
+
+**Mesuré sur la tour** (1280 × 720, JavaScript d'une image, deux passages) : 2,6 ms à pied comme au volant ; à pied, 99 % des images sous 4 ms et 176 à 232 appels
+de dessin contre 266 au volant. À l'arrêt au volant, même coût que `main`.
+
+**Pas vérifié** :
+
+1. Le ressenti : aucun humain n'y a encore joué. Vitesse, saut, caméra et poncho sont à régler manette en main.
+2. Un vrai téléphone : les doigts étaient simulés.
+3. Les images par seconde sur un PC banal (`docs/suite-perf.md`).
+4. Le curseur que Chrome rend et reprend après Échap.
+5. Les sons, à l'oreille.
 
 ## Limites connues
 

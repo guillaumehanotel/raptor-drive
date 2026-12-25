@@ -192,7 +192,7 @@ try {
   assert.equal((await drive()).steer, 0);
 
   // Every control inside the screen, none over another, wide enough for a finger: as they come, then large and for the left hand.
-  for (const [size, large] of SIZES.split(' ').flatMap((size) => [[size, false], [size, true]])) {
+  const layouts = async (how) => { for (const [size, large] of SIZES.split(' ').flatMap((size) => [[size, false], [size, true]])) {
     const [width, height] = size.split('x').map(Number);
     await page.setViewportSize({ width, height });
     await page.evaluate((large) => {
@@ -201,17 +201,24 @@ try {
       side.checked = true; side.dispatchEvent(new Event('change'));
     }, large);
     await page.waitForTimeout(400);
-    const boxes = await page.evaluate(() => [...document.querySelectorAll('#touch button:not([hidden]), #touch-stick, #lesson:not([hidden]), #minimap, #speedometer, #place:not([hidden])')].map((e) => { const r = e.getBoundingClientRect(); return { name: e.id || e.ariaLabel, l: r.left, t: r.top, r: r.right, b: r.bottom }; }));
+    const boxes = await page.evaluate(() => [...document.querySelectorAll('#touch button:not([hidden]), #touch-stick, #lesson:not([hidden]), #minimap, #speedometer, #place:not([hidden]), #prompt:not([hidden])')].filter((e) => e.checkVisibility()).map((e) => { const r = e.getBoundingClientRect(); return { name: e.id || e.ariaLabel, l: r.left, t: r.top, r: r.right, b: r.bottom }; }));
     const wrong = [];
     for (const [i, a] of boxes.entries()) {
       if (a.l < 0 || a.t < 0 || a.r > width || a.b > height) wrong.push(`${a.name} outside`);
-      if (a.name !== 'place' && Math.min(a.r - a.l, a.b - a.t) < 44) wrong.push(`${a.name} too small`);
+      if (!['place', 'prompt'].includes(a.name) && Math.min(a.r - a.l, a.b - a.t) < 44) wrong.push(`${a.name} too small`);
       for (const b of boxes.slice(i + 1)) if (Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1) wrong.push(`${a.name} over ${b.name}`);
     }
-    await shoot(`size-${size}${large ? '-large' : ''}`);
-    assert.deepEqual(wrong, [], `${size}${large ? ' large' : ''}`);
-    if (large) ok(`layout ${size}`);
-  }
+    await shoot(`size${how}-${size}${large ? '-large' : ''}`);
+    assert.deepEqual(wrong, [], `${size}${how}${large ? ' large' : ''}`);
+    if (large) ok(`layout ${size}${how}`);
+  } };
+  await layouts('');
+  // The same with Pete on foot, beside his vehicle, and nobody to knock him over.
+  await page.evaluate(() => { const { zombies } = window.__game; zombies.clear(); zombies.enabled = false; });
+  await page.waitForFunction(() => Math.abs(window.__game.vehicle.speed) < 0.3);
+  await tap('#touch-door');
+  await page.waitForFunction(() => window.__game.hero.state === 'walking' && !document.querySelector('#prompt').hidden);
+  await layouts('-foot');
 
   await page.setViewportSize({ width: 1180, height: 820 });
   await page.keyboard.press('KeyC');

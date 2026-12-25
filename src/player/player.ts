@@ -398,6 +398,7 @@ export class Hero {
     }
     velocity.addScaledVector(lift, EJECT.lift);
     this.leaveSeat(false);
+    this.prompt.hush();
     this.state = 'thrown';
     this.aloft = 0;
     this.heading = vehicle.drawnHeading;
@@ -579,7 +580,7 @@ export class Hero {
   /** Back on his feet, if there is room above. */
   private unroll(hop: boolean): void {
     const { ball, character, walk } = this, feet = new THREE.Vector3(ball.at.x, ball.at.y - ROLL.radius + 0.04, ball.at.z), own = character.ignored;
-    if (!character.fits(feet, own) && !character.fits(feet.setY(feet.y + 0.25), own)) { this.auto = false; this.effects.say('thud', ball.at, 0.12, 1.6); return; }
+    if (!character.fits(feet, own, ball.collider) && !character.fits(feet.setY(feet.y + 0.25), own, ball.collider)) { this.auto = false; this.effects.say('thud', ball.at, 0.12, 1.6); return; }
     const v = this.spare.copy(ball.velocity), flat = Math.hypot(v.x, v.z), touching = ball.touching;
     if (touching && flat > RUN_OUT) { v.x *= RUN_OUT / flat; v.z *= RUN_OUT / flat; }
     const heading = flat > 1 ? Math.atan2(v.x, v.z) : this.heading;

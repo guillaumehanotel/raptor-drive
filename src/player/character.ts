@@ -247,11 +247,11 @@ export class Character {
     this.safe.copy(this.at);
   }
 
-  /** Room for him to stand with his feet at `at`. `but`: what does not count. */
-  fits(at: { x: number; y: number; z: number }, but?: RAPIER.Collider | null): boolean {
+  /** Room for him to stand with his feet at `at`. `but`, `nor`: what does not count. */
+  fits(at: { x: number; y: number; z: number }, but: RAPIER.Collider | null = null, nor: RAPIER.Collider | null = null): boolean {
     const { middle } = this;
     middle.set(at.x, at.y + HALF + 0.06, at.z);
-    return !this.world.intersectionWithShape(middle, UPRIGHT, this.whole, EXCLUDE_SENSORS, SEEN, this.collider, this.body, but ? (other) => other !== but : undefined);
+    return !this.world.intersectionWithShape(middle, UPRIGHT, this.whole, EXCLUDE_SENSORS, SEEN, this.collider, this.body, (other) => other !== but && other !== nor);
   }
 
   /** The last place where all was well, or the closest free one around it. */

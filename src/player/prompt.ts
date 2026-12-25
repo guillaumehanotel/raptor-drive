@@ -16,11 +16,15 @@ export class Prompt {
     this.left = time;
   }
 
+  /** What was said no longer holds. */
+  hush(): void { this.left = 0; }
+
   offer(text: string | null, dt: number): void {
     this.left -= dt;
     const saying = this.left > 0;
     setHidden(this.box, !saying && !text);
+    if (!saying && !text) return; // it fades as it was
     this.box.classList.toggle('said', saying);
-    if (saying || text) setText(this.label, saying ? this.message : text!);
+    setText(this.label, saying ? this.message : text!);
   }
 }
