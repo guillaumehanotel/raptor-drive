@@ -239,7 +239,7 @@ tirant ».
 
 #### Dégâts arcade
 
-- [x] Ajouter une gestion légère des points de résistance si nécessaire.
+- [x] Ajouter une gestion légère des points de résistance si nécessaire. *(réglable par espèce avec `hits` dans `src/breeds.ts` ; une balle pour tous depuis le 25/12/2026)*
 - [x] Réinitialiser correctement les points lors du recyclage.
 - [x] Jouer une réaction aux dégâts non mortels.
 - [x] Permettre une interruption visuelle de l'attaque ennemie.

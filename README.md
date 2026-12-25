@@ -314,7 +314,7 @@ véhicules de la partie `cars`), et `SIZE=390x780 node tools/check-foot-touch.mj
 ### Le revolver
 
 Un seul bouton : Pete dégaine, tire, enchaîne, recharge et range tout seul, et choisit qui viser. Six coups par barillet, des munitions sans
-fin. Un zombie tombe d'une balle, un Uruk-hai en demande deux ou trois. Tout est dans `src/player/combat/` ; architecture, suivi et mesures :
+fin. Une balle abat n'importe quel ennemi, zombie ou Uruk-hai. Tout est dans `src/player/combat/` ; architecture, suivi et mesures :
 [docs/plan-pete-revolver.md](docs/plan-pete-revolver.md).
 
 - **Le geste** (*fanning*) : la détente reste enfoncée, et la main gauche arme le chien d'un revers à chaque coup. Le tir est décidé dans le

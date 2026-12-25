@@ -236,7 +236,7 @@ try {
         const { zombies } = __game; let n = 0; for (let i = 0; i < 6; i++) n += foe((i - 2.5) * 2, 10 + (i % 2), { uruk: i }); tick(5);
         const need = zombies.walkers.reduce((sum, w) => sum + w.hits, 0); press(); until((s) => s.victims >= n, 12); release(); tick(3); return { n, need, ...gun() };
       });
-      console.log(`   ${g.n} Uruk-hai, ${g.need} wounds needed, ${g.hits} given`); assert.ok(g.n >= 4 && g.need > g.n); assert.equal(g.hits, g.need); assert.equal(g.six, 0, 'more than one shot each: not six for six');
+      console.log(`   ${g.n} Uruk-hai, ${g.shots} shots, ${g.victims} down`); assert.ok(g.n >= 4); assert.equal(g.need, g.n, 'one bullet each'); assert.equal(g.victims, g.n); assert.equal(g.shots, g.n);
     },
     async both() {
       const g = await play(() => {

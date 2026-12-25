@@ -48,7 +48,7 @@ export const HAZMAT: Breed = {
 // m/s at which the feet do not slide, from the clips themselves (`extras.speed` in the files).
 const RUN = 3.96, CHARGE = 5.87;
 
-const uruk = (file: string, hits: number): Breed => ({
+const uruk = (file: string): Breed => ({
   file,
   family: 'uruk',
   clips: {
@@ -66,10 +66,10 @@ const uruk = (file: string, hits: number): Breed => ({
   height: 2.1, // blades held high
   tall: 1.9,
   wide: 0.36,
-  hits,
+  hits: 1,
 });
 
-export const URUKS = [uruk('uruk-dual-swords.glb', 2), uruk('uruk-helmet-shield.glb', 3)];
+export const URUKS = [uruk('uruk-dual-swords.glb'), uruk('uruk-helmet-shield.glb')];
 export const BREEDS = [HAZMAT, ...URUKS];
 
 export function clipOf(model: GLTF, { name }: Clip): THREE.AnimationClip {
