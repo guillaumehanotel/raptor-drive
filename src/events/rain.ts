@@ -63,7 +63,7 @@ export class Rain {
   }
 
   update(field: Field, dt: number, camera: THREE.Camera): void {
-    const { weather, eye, truck, vehicle, terrain, sound } = field, { rain, wet } = weather;
+    const { weather, eye, truck, vehicle, walker, terrain, sound } = field, { rain, wet } = weather;
     this.shelter(field, dt);
     AIR.uRain.value = rain;
     const open = 1 - this.sheltered, falling = rain > 0.03 && open > 0.02;
@@ -73,8 +73,9 @@ export class Rain {
     this.speed.subVectors(eye, this.before).divideScalar(Math.max(dt, 1e-3));
     if (this.speed.length() > 190) this.speed.set(0, 0, 0);
     this.before.copy(eye);
-    const surface = terrain.surface(truck.x, truck.z), contact = vehicle.airborne || vehicle.pod ? 0 : 1;
-    if (rain > 0.02 || wet > 0.1) playRain(sound, vehicle.car, { rain, wet, sheltered: this.sheltered, speed: truck.speed, contact, asphalt: surface.asphalt, inside: sound.inside });
+    const surface = terrain.surface(truck.x, truck.z), contact = walker || vehicle.airborne || vehicle.pod ? 0 : 1;
+    const car = walker ? 'verona' : vehicle.car; // no roof over a hat
+    if (rain > 0.02 || wet > 0.1) playRain(sound, car, { rain, wet, sheltered: this.sheltered, speed: truck.speed, contact, asphalt: surface.asphalt, inside: sound.inside });
     if (falling) {
       this.fall(field, dt, camera, rain * open);
       this.splatter(field, camera, rain * open);
@@ -96,7 +97,7 @@ export class Rain {
   }
 
   private fall(field: Field, dt: number, camera: THREE.Camera, strength: number): void {
-    const { eye, truck, vehicle, weather } = field, { uniforms } = this.mesh.material, wx = weather.direction.x * 1.9 * weather.gust, wz = weather.direction.y * 1.9 * weather.gust;
+    const { eye, truck, vehicle, walker, weather } = field, { uniforms } = this.mesh.material, wx = weather.direction.x * 1.9 * weather.gust, wz = weather.direction.y * 1.9 * weather.gust;
     this.blown.set(wrap(this.blown.x + wx * dt, SIZE.x), wrap(this.blown.y + wz * dt, SIZE.z));
     camera.getWorldDirection(this.look).setY(0).normalize().multiplyScalar(AHEAD);
     for (let k = 0; k < 3; k++) {
@@ -112,14 +113,14 @@ export class Rain {
     uniforms.uRain.value = 0.55 + 0.45 * strength;
     this.mesh.geometry.instanceCount = Math.round(DROPS * Math.min(1, strength) ** 0.75);
     // The body of the vehicle keeps the drops out.
-    const { min, max } = vehicle.extent;
+    const { min, max } = field.extent;
     uniforms.uTruckTurn.value.setFromMatrix4(this.turn.makeRotationFromQuaternion(truck.turn).invert());
     uniforms.uTruckAt.value.set(truck.x - eye.x, truck.y - eye.y, truck.z - eye.z);
     uniforms.uTruckMin.value.copy(min); uniforms.uTruckMax.value.copy(max);
     const s = Math.sin(truck.heading), c = Math.cos(truck.heading);
     uniforms.uLampAt.value.set(truck.x + s * max.z - eye.x, truck.y + 0.4 - eye.y, truck.z + c * max.z - eye.z);
     uniforms.uLampTo.value.set(s, -0.05, c).normalize();
-    uniforms.uLamp.value = vehicle.pod ? 0 : smooth(0.25, 0.7, Math.max(field.night, weather.gloom)) * (0.35 + 0.65 * field.night);
+    uniforms.uLamp.value = walker || vehicle.pod ? 0 : smooth(0.25, 0.7, Math.max(field.night, weather.gloom)) * (0.35 + 0.65 * field.night);
   }
 
   /** Small crowns on the ground, each one somewhere else as soon as it is over. */

@@ -85,7 +85,7 @@ export class Compass {
     c.shadowColor = 'transparent';
     for (const { x, sight, distance, pinned } of shown.reverse()) {
       c.globalAlpha = pinned ? 1 : fade(x);
-      if (sight === 'start' || sight === 'goal') drawPictogram(c, sight, x, ICONS, pinned ? 19 : 15);
+      if (sight === 'start' || sight === 'goal' || sight === 'vehicle') drawPictogram(c, sight, x, ICONS, pinned ? 19 : 15);
       else {
         const size = Math.max(16, 21 - distance / 400); // it grows as it comes closer
         if (sight === 'unknown') drawUnknown(c, x, ICONS + 1.5, size);

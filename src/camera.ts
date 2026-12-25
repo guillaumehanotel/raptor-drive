@@ -38,6 +38,8 @@ export class FollowCamera {
   pod = false;
   readonly eye = SEAT.eye.clone();
   inside = localStorage.getItem(STORAGE_KEY) === '1';
+  /** Off while Pete walks: he has his own (player/camera.ts). */
+  enabled = true;
 
   constructor(
     private readonly camera: THREE.PerspectiveCamera,
@@ -51,12 +53,12 @@ export class FollowCamera {
 
     let dragging = false;
     element.addEventListener('pointerdown', (e) => {
-      if (e.button !== 1) return;
+      if (e.button !== 1 || !this.enabled) return;
       dragging = true;
       element.setPointerCapture(e.pointerId);
     });
     element.addEventListener('pointermove', (e) => {
-      if (!dragging) return;
+      if (!dragging || !this.enabled) return;
       if (this.inside) this.turnHead(e.movementX, e.movementY);
       else if (e.shiftKey) this.panBy(e.movementX, e.movementY, element.clientHeight);
       else this.orbitBy(e.movementX, e.movementY);
@@ -68,13 +70,21 @@ export class FollowCamera {
 
     element.addEventListener('wheel', (e) => {
       e.preventDefault();
-      this.zoom(Math.exp(THREE.MathUtils.clamp(e.deltaY, -200, 200) * 0.001));
+      if (this.enabled) this.zoom(Math.exp(THREE.MathUtils.clamp(e.deltaY, -200, 200) * 0.001));
     }, { passive: false });
   }
 
   /** Times the distance to the vehicle. */
   zoom(factor: number): void {
     this.distance = THREE.MathUtils.clamp(this.distance * factor, 3, 60);
+  }
+
+  /** Back from a walk: right behind the vehicle, wherever it was before. */
+  resume(): void {
+    this.enabled = true;
+    this.heading = null;
+    this.lift = this.drift = 0;
+    this.glance.x = this.glance.y = 0;
   }
 
   recenter(): void {

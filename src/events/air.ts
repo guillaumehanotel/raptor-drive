@@ -52,7 +52,7 @@ export class Air {
 
     // Across a strong wind, the truck has to be held.
     this.bolt -= dt;
-    if (gust > 1.7 && truck.speed > 14) {
+    if (gust > 1.7 && truck.speed > 14 && !field.walker) {
       const { chassis } = field.vehicle, side = Math.cos(truck.heading) * direction.x - Math.sin(truck.heading) * direction.y;
       const push = chassis.mass() * dt * side * (gust - 1.5) * 1.15 * clamp(truck.speed / 32);
       chassis.applyImpulse({ x: Math.cos(truck.heading) * push, y: 0, z: -Math.sin(truck.heading) * push }, true);

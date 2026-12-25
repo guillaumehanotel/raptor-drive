@@ -163,6 +163,13 @@ export class Tracks {
     }
   }
 
+  /** A foot: the same groove as a tyre, as long as a boot. m and rad. */
+  stamp(x: number, z: number, heading: number, width: number, length: number): void {
+    const sin = Math.sin(heading), cos = Math.cos(heading), w = width / 2 / 0.56, l = length / 2;
+    const corner = (across: number, along: number) => [x + cos * across + sin * along, z - sin * across + cos * along];
+    this.addWrapped(this.stamping, [corner(-w, -l), corner(w, -l), corner(-w, l), corner(w, l)], 0.05, 0.05 + length);
+  }
+
   private addWrapped(batch: QuadBatch, corners: number[][], v0: number, v1: number): void {
     const u = corners.map((c) => c[0] / TRACK_SIZE);
     const v = corners.map((c) => c[1] / TRACK_SIZE);

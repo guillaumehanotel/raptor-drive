@@ -5,7 +5,6 @@ const BUTTON = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, ME
 const PAD_KEYS = { A: BUTTON.A, B: BUTTON.B, X: BUTTON.X, Y: BUTTON.Y, LB: BUTTON.LB, RB: BUTTON.RB, LT: BUTTON.LT, RT: BUTTON.RT,
   LeftStickClick: BUTTON.LEFT_STICK, RightStickClick: BUTTON.RIGHT_STICK, Up: BUTTON.UP, Down: BUTTON.DOWN, Left: BUTTON.LEFT, Right: BUTTON.RIGHT, Menu: BUTTON.MENU, View: BUTTON.VIEW };
 const COMMANDS: [number, Command][] = [
-  [BUTTON.Y, 'reset'],
   [BUTTON.RIGHT_STICK, 'recenter'],
   [BUTTON.B, 'view'],
   [BUTTON.VIEW, 'newWorld'],
@@ -13,6 +12,7 @@ const COMMANDS: [number, Command][] = [
   [BUTTON.RIGHT, 'horn'],
   [BUTTON.LEFT_STICK, 'map'],
 ];
+const SHORT = 350; // ms: beyond, Y opens the door instead of putting the vehicle back
 const STICK_DEADZONE = 0.14; // worn sticks do not come back exactly to the center
 const TRIGGER_DEADZONE = 0.05;
 const STEER_CURVE = 1.5; // above 1: finer around the center, same full lock
@@ -28,6 +28,13 @@ export class XboxPad {
   handbrake = false;
   boost = false;
   radio = false; // held
+  /** Pete walks. */
+  afoot = false;
+  door = false; // held
+  sprint = false;
+  jump = false;
+  jumpTap = false;
+  abilityTap = false;
   look = { x: 0, y: 0 }; // right stick, y positive = pulled down
   stick = { x: 0, y: 0 }; // left stick, y positive = pulled down
   /** Sticks pushed in since last time. */
@@ -47,14 +54,29 @@ export class XboxPad {
   private hit = 0;
   private wait = 0;
   private humming = false;
+  /** Held while Pete got in or out: nothing until they are let go. */
+  private readonly muted = new Set<number>();
+  private stickMuted = false;
+  private doorSince = 0;
+
+  hush(): void {
+    for (const button of this.before) this.muted.add(button);
+    if (this.throttle) this.muted.add(BUTTON.RT);
+    if (this.brake) this.muted.add(BUTTON.LT);
+    this.stickMuted = Math.hypot(this.stick.x, this.stick.y) > 0.05;
+    this.doorSince = 0;
+  }
 
   /** Reads the controller and returns the commands pressed since last time. */
   poll(): Command[] {
     // The browser gives a snapshot: it has to be asked again every time.
     const pads = navigator.getGamepads().filter((p): p is Gamepad => p !== null && p.connected && p.mapping === 'standard');
     this.pad = pads.reduce<Gamepad | null>((latest, p) => (latest && latest.timestamp >= p.timestamp ? latest : p), null);
-    const value = (button: number) => this.pad?.buttons[button]?.value ?? 0;
-    const axis = (index: number) => rescale(this.pad?.axes[index] ?? 0, STICK_DEADZONE);
+    for (const button of this.muted) if ((this.pad?.buttons[button]?.value ?? 0) < 0.1) this.muted.delete(button);
+    const value = (button: number) => (this.muted.has(button) ? 0 : this.pad?.buttons[button]?.value ?? 0);
+    const raw = (index: number) => rescale(this.pad?.axes[index] ?? 0, STICK_DEADZONE);
+    if (this.stickMuted && Math.hypot(raw(0), raw(1)) < 0.25) this.stickMuted = false;
+    const axis = (index: number) => (index < 2 && this.stickMuted ? 0 : raw(index));
 
     const stick = axis(0);
     this.steer = Math.sign(stick) * Math.abs(stick) ** STEER_CURVE;
@@ -67,7 +89,7 @@ export class XboxPad {
     this.zoom = value(BUTTON.UP) - value(BUTTON.DOWN);
 
     const down = new Set<number>();
-    this.pad?.buttons.forEach((b, i) => { if (b.value > 0.5) down.add(i); });
+    this.pad?.buttons.forEach((_, i) => { if (value(i) > 0.5) down.add(i); });
     this.held.clear();
     this.pressed.clear();
     for (const [name, button] of Object.entries(PAD_KEYS)) {
@@ -77,8 +99,19 @@ export class XboxPad {
     if (Math.abs(stick) > 0.1) this.held.add('LeftStick').add(stick < 0 ? 'StickLeft' : 'StickRight');
     if (Math.hypot(this.look.x, this.look.y) > 0.1) this.held.add('RightStick');
     this.active = down.size > 0 || this.throttle > 0 || this.brake > 0 || Math.abs(stick) > 0.1 || Math.hypot(this.look.x, this.look.y) > 0.1;
-    const pressed = COMMANDS.filter(([button]) => down.has(button) && !this.before.has(button)).map(([, command]) => command);
+    const pressed = COMMANDS.filter(([button]) => down.has(button) && !this.before.has(button) && !(this.afoot && button === BUTTON.B)).map(([, command]) => command);
     const fresh = (button: number) => Number(down.has(button) && !this.before.has(button));
+    // At the wheel, Y says two things: a short press puts the vehicle back on its wheels, a long one opens the door.
+    this.door = down.has(BUTTON.Y);
+    if (fresh(BUTTON.Y)) this.doorSince = performance.now();
+    if (!this.door && this.doorSince) {
+      if (!this.afoot && performance.now() - this.doorSince < SHORT) pressed.push('reset');
+      this.doorSince = 0;
+    }
+    this.sprint = value(BUTTON.X) > 0.5 || value(BUTTON.RT) > 0.3;
+    this.jump = down.has(BUTTON.A);
+    this.jumpTap = fresh(BUTTON.A) > 0;
+    this.abilityTap = fresh(BUTTON.B) > 0;
     const lean = (v: number) => (Math.abs(v) > 0.5 ? Math.sign(v) : 0);
     const [x, y] = [lean(stick), lean(axis(1))];
     this.menu = {

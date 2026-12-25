@@ -13,6 +13,8 @@ import { count, failLoading, megabytes, reveal, Step } from './loading-screen';
 import { Zombies } from './zombies';
 import { BREEDS } from './breeds';
 import { Rider } from './rider';
+import { Figure, PETE_FILE } from './player/figure';
+import { Hero } from './player/player';
 import { Journal } from './journal';
 import { Visits } from './visits';
 import { compile, siteSamples, warmUp } from './warmup';
@@ -122,6 +124,9 @@ async function loadStations(): Promise<Station[]> {
   }
 }
 
+const TOGETHER = 18; // m between Pete and his vehicle: closer, the menu shows the vehicle
+const STANDING = new THREE.Box3(new THREE.Vector3(-0.9, 0, -0.9), new THREE.Vector3(0.9, 1.9, 0.9));
+
 async function main(): Promise<void> {
   const key = CAR_KEY;
   let car: Car = bench ? 'ranger' : rules ? rules.car : CARS.find(id => id === localStorage.getItem(key)) ?? 'landcruiser';
@@ -137,6 +142,7 @@ async function main(): Promise<void> {
   for (const file of ['props.glb', ...SITE_FILES, ...KIT_FILES, FAUNA_FILE]) prefetch(file, steps.scenery);
   prefetch(`${car}.glb`, steps.car);
   prefetch('pete.glb', steps.car);
+  if (!bench && !rules) prefetch(PETE_FILE, steps.car);
   if (steps.zombies) for (const { file } of BREEDS) prefetch(file, steps.zombies);
   const tuning = bench || rules ? Promise.resolve([]) : loadStations();
   await RAPIER.init();
@@ -283,6 +289,9 @@ async function main(): Promise<void> {
   } catch (error) {
     console.warn('Pete', error);
   }
+  // Out of his vehicle he is someone else: standing, with legs. The measures only drive.
+  const figure = bench || rules ? null : await Figure.load();
+  if (figure) scene.add(...figure.samples());
   let { vehicle, dirt, flames, mirrors, cabin } = await prepareCar(car, true);
   let detail: Detail;
   steps.car.done();
@@ -319,7 +328,14 @@ async function main(): Promise<void> {
   showCar();
   const storm = new Sandstorm(scene, fog, daylight);
   const crossing = document.getElementById('crossing')!;
+  /** Hidden by the storm: nobody is left behind. */
+  const gather = () => {
+    if (!hero?.out) return;
+    hero.embark();
+    if (menu.started) ears.drivetrain.start();
+  };
   const leaveWorld = () => storm.blow(randomHour(), async () => {
+    gather();
     zombies.clear();
     events.clear();
     leftovers.clear();
@@ -336,6 +352,7 @@ async function main(): Promise<void> {
   }, () => hud.arrive());
   /** Elsewhere in the same desert, at the same hour. */
   const travel = (x: number, z: number) => storm.blow(daylight.hour, async () => {
+    gather();
     zombies.clear();
     events.clear();
     vehicle.travel(x, z); // the ground loads around it
@@ -347,16 +364,19 @@ async function main(): Promise<void> {
     events.clear(); // nothing decided on the way
   }, () => {}, HOP);
   const glare = new Glare(scene, (x, z) => terrain.height(x, z));
-  const putBack = () => { vehicle.reset(); hud.tutorial.rescued(); dirt.wash(); zombies.wash(); };
+  const putBack = () => {
+    if (hero?.out) return hero.rescue();
+    vehicle.reset(); hud.tutorial.rescued(); dirt.wash(); zombies.wash();
+  };
   const controls = new Controls({
     reset: putBack,
-    recenter: () => follow.recenter(),
-    view: () => follow.toggle(),
+    recenter: () => { if (hero?.out) hero.recenter(); else follow.recenter(); },
+    view: () => { if (!hero?.out) follow.toggle(); },
     newWorld: leaveWorld,
     help: () => openHelp(),
-    horn: () => events.honk(),
+    horn: () => { if (hero?.out) hero.whistle(); else events.honk(); },
     map: () => openMap(),
-    radio: () => radio?.pick(),
+    radio: () => { if (!hero?.out) radio?.pick(); },
   }, renderer.domElement, (device) => {
     document.body.classList.toggle('pad', device === 'pad');
     document.body.classList.toggle('touch', device === 'touch');
@@ -372,23 +392,36 @@ async function main(): Promise<void> {
   });
   zombies.init(!!bench);
   void zombies.ready.then(() => zombies.loaded ? steps.zombies?.done() : steps.zombies?.fail());
-  const events = new Events(scene, world, terrain, debris, zombies, audio, daylight, (share) => player?.duck(share));
+  // The radio makes room for the voices, and stays in the vehicle when Pete walks away.
+  let voices = 1, nearness = 1;
+  const loudness = () => player?.duck(voices * nearness);
+  const events = new Events(scene, world, terrain, debris, zombies, audio, daylight, (share) => { voices = share; loudness(); });
   events.init(!!bench);
   document.querySelector('#new-world')!.addEventListener('click', leaveWorld);
   const hud = new Hud(terrain);
   const gilbert = new Gilbert(scene, world, terrain, debris, spray, events.sound, (kind, strength, at) => ears.hit(kind, strength, at), (lines) => hud.say(lines), (speed) => {
+    if (hero?.out) return hero.shove(0, speed, 0);
     const { x, z } = vehicle.chassis.linvel();
     vehicle.chassis.setLinvel({ x, y: speed, z }, true);
   }, (places) => props.clear(places));
   gilbert.begin();
+  /** The player, at the wheel or on foot. Without him, in the measures, the vehicle is all there is. */
+  const hero = figure && new Hero({
+    world, terrain, camera, canvas, controls, follow, props, tracks, spray, sound: events.sound, drivetrain: ears.drivetrain, weather: events.weather, tint: daylight.tint, onEscape: () => menu.interrupt(),
+  }, vehicle, figure);
+  /** Pete, when he is out. */
+  const walker = () => (hero?.out ? hero : null);
+  /** Where the player is: the world lives around this point. The vehicle may be far from it. */
+  const focus = () => walker()?.position ?? vehicle.body.position;
   const map = new WorldMap(hud, (open) => {
+    if (open) hero?.rest();
     controls.paused = open;
     audio.hush(open);
   }, travel);
   const openMap = () => {
     if (!menu.started || storm.blowing || radio?.isOpen) return;
-    const { x, z } = vehicle.body.position;
-    map.open(terrain.generator, { x, z, heading: vehicle.drawnHeading });
+    const { x, z } = focus(), there = vehicle.body.position, on = walker();
+    map.open(terrain.generator, { x, z, heading: on ? on.heading : vehicle.drawnHeading }, on && { x: there.x, z: there.z });
   };
   onTap(document.getElementById('minimap')!, openMap);
   // The bar of the browser takes a slice of the screen. Not on an iPad, where dragging a finger down leaves the full screen.
@@ -403,13 +436,14 @@ async function main(): Promise<void> {
   document.getElementById('pause-view')!.addEventListener('click', () => follow.toggle());
   document.getElementById('pause-reset')!.addEventListener('click', putBack);
   const help = new Help((open, held) => {
+    if (open) hero?.rest();
     controls.paused = open;
     controls.release(held);
     audio.hush(open);
   });
   const openHelp = () => {
     if (menu.departing || storm.blowing || radio?.isOpen || map.isOpen) return;
-    help.open(menu.started);
+    help.open(menu.started, !!hero?.out);
   };
   for (const id of ['help-button', 'open-help']) document.getElementById(id)!.addEventListener('click', openHelp);
   const head = new Head();
@@ -424,7 +458,7 @@ async function main(): Promise<void> {
   }, resolution, speedBlur, visits, {
     get value() { return vehicle.handling; },
     set: (handling) => vehicle.setHandling(handling),
-  }, () => { journal.event('jouer'); journal.detail(); visits.leave(); ears.drivetrain.start(); }, () => { journal.event('commandes rendues'); controls.enabled = atWheel = true; }, () => { journal.event('retour au menu'); controls.enabled = atWheel = false; });
+  }, () => { journal.event('jouer'); journal.detail(); visits.leave(); if (hero?.out) ears.drivetrain.cut(); else ears.drivetrain.start(); }, () => { journal.event('commandes rendues'); controls.enabled = atWheel = true; }, () => { journal.event('retour au menu'); controls.enabled = atWheel = false; });
 
   const failed = new Set<Car>();
   const warming = new Set<Car>();
@@ -519,19 +553,22 @@ async function main(): Promise<void> {
       const dressing = prepare(id, kit);
       await dressing.sketched;
       if (wanted !== id) return;
+      hero?.release();
       kit.vehicle.takeOver(vehicle);
       scene.remove(vehicle.body);
       ({ vehicle, dirt, flames, mirrors, cabin } = kit);
       scene.add(vehicle.body);
+      hero?.adopt(vehicle);
       ears.listenTo(vehicle);
       ears.drivetrain.preview();
       car = id;
       showCar();
       dressing.wear(); // after what looks at its own materials
       journal.event('véhicule affiché', { car: id });
+      alone = false;
       menuCamera.fit(vehicle.extent);
       menuCamera.turn(direction);
-      if (!menu.hurried) {
+      if (!menu.hurried && !hero?.out) {
         entrance.start(vehicle);
         if (entrance.running) cloud();
       }
@@ -621,7 +658,7 @@ async function main(): Promise<void> {
   /** Sand carried by the wind around the parked truck. */
   let puffs = 0;
   const breeze = (dt: number) => {
-    const { x, z } = vehicle.body.position;
+    const { x, z } = focus();
     for (puffs += BREEZE.rate * dt; puffs >= 1; puffs--) {
       const around = () => (Math.random() - 0.5) * 2 * BREEZE.reach;
       const [px, pz] = [x + around() - WIND.x * 5, z + around() - WIND.z * 5];
@@ -634,19 +671,21 @@ async function main(): Promise<void> {
   };
 
   let ride: Ride | null = null;
+  let alone = false; // in the menu: around Pete, too far from his vehicle to see both
   const step = () => {
     ride?.place(vehicle);
-    perf.time('physics.vehicle', () => vehicle.update(input, FIXED_DT));
+    perf.time('physics.vehicle', () => { if (hero) hero.step(input, FIXED_DT); else vehicle.update(input, FIXED_DT); });
     if (zombies.enabled) perf.time('physics.zombies', () => zombies.before(vehicle));
     perf.time('physics.rapier', () => world.step(ears.events));
     vehicle.capture();
+    hero?.after(FIXED_DT);
     ears.step(input, FIXED_DT);
-    perf.time('physics.sand', touchSand);
-    const { x, z } = vehicle.chassis.translation();
+    if (!hero?.parked.asleep) perf.time('physics.sand', touchSand);
+    const on = walker(), { x, z } = on?.position ?? vehicle.chassis.translation();
     debris.capture(x, z);
     perf.time('physics.props', () => props.step(vehicle));
-    perf.time('physics.gilbert', () => gilbert.step(vehicle, events.field.honked, menu.started && !storm.blind, FIXED_DT));
-    if (menu.started && zombies.enabled) perf.time('physics.zombies', () => zombies.step(vehicle, dirt, FIXED_DT));
+    perf.time('physics.gilbert', () => gilbert.step(vehicle, events.field.honked, menu.started && !storm.blind, FIXED_DT, on));
+    if (menu.started && zombies.enabled) perf.time('physics.zombies', () => zombies.step(vehicle, dirt, FIXED_DT, on));
   };
 
   let last: number | null = null;
@@ -686,8 +725,9 @@ async function main(): Promise<void> {
     } else if (ride) ride.hold(input);
     else controls.poll();
     const { look, zoom } = controls.pad;
-    if (menu.started) radio?.update(controls.radio, look, zoom, elapsed);
+    if (menu.started && !(hero?.out && !radio?.isOpen)) radio?.update(controls.radio, look, zoom, elapsed);
     const tuning = radio?.isOpen ?? false;
+    hero?.control(menu.started && controls.enabled && !tuning && !storm.blind, elapsed);
     pace += ((tuning ? TUNING_SPEED : 1) - pace) * (1 - Math.exp(-12 * elapsed));
     const dt = elapsed * pace;
     acc += dt;
@@ -702,26 +742,35 @@ async function main(): Promise<void> {
     // Physics runs at 60 Hz whatever the screen does: draw in between the last two steps.
     const alpha = acc / FIXED_DT;
     vehicle.sync(alpha);
+    hero?.sync(alpha, dt);
+    const on = walker();
     entrance.update(vehicle, elapsed);
     debris.sync(alpha);
     perf.time('gilbert', () => { gilbert.sync(alpha); gilbert.update(camera.position); });
-    const { x, z } = vehicle.body.position;
+    const { x, z } = focus();
     menu.update(x, z, daylight.hour, elapsed);
     const driving = menu.progress >= 1;
-    const { inside } = follow;
+    const inside = follow.inside && !on;
     const idle = tuning || !menu.started;
-    follow.steer(idle ? { x: 0, y: 0 } : controls.look, idle ? 0 : zoom, elapsed);
-    const pinch = controls.touch.takePinch();
-    if (!idle && pinch !== 1) follow.zoom(pinch);
+    if (!on) {
+      follow.steer(idle ? { x: 0, y: 0 } : controls.look, idle ? 0 : zoom, elapsed);
+      const pinch = controls.touch.takePinch();
+      if (!idle && pinch !== 1) follow.zoom(pinch);
+    }
     const seated = inside && menu.progress > 0.6;
     const person = vehicle.rider ?? vehicle.driver;
-    if (person) person.visible = !seated; // on the vehicle in the menu too
+    if (person) person.visible = !seated && !on; // on the vehicle in the menu too
     vehicle.clearWindows(seated);
     document.body.classList.toggle('cockpit', seated);
-    if (inside) follow.ride(vehicle.pod?.seat ?? vehicle.shell, head, vehicle.viewHeading - vehicle.drawnHeading, vehicle.speed, vehicle.boostLevel, dt);
+    if (on) on.shoot(dt);
+    else if (inside) follow.ride(vehicle.pod?.seat ?? vehicle.shell, head, vehicle.viewHeading - vehicle.drawnHeading, vehicle.speed, vehicle.boostLevel, dt);
     else follow.update(vehicle.body, vehicle.viewHeading, vehicle.speed, vehicle.boostLevel, dt);
+    if (!on) hero?.shoot(dt); // on the way from the walker to the driver
     if (!driving) {
-      if (inside) menuCamera.enter(vehicle.body, entrance.home, menu.progress, elapsed);
+      const far = !!on && on.position.distanceTo(vehicle.body.position) > TOGETHER;
+      if (far !== alone) { alone = far; menuCamera.fit(far ? STANDING : vehicle.extent); }
+      if (on) menuCamera.update(far ? on.position : entrance.home, on.aim, menu.progress, elapsed);
+      else if (inside) menuCamera.enter(vehicle.body, entrance.home, menu.progress, elapsed);
       else menuCamera.update(entrance.home, follow.look, menu.progress, elapsed);
       breeze(dt);
       trail(elapsed);
@@ -731,22 +780,27 @@ async function main(): Promise<void> {
       wasRunning = ears.drivetrain.running;
       if (wasRunning) vehicle.lean.shudder();
     }
-    const { telemetry, hits } = ears.listen(input, camera, elapsed);
+    const { telemetry, hits } = ears.listen(input, camera, elapsed, !!on);
     audio.update(telemetry, hits);
     const gear = vehicle.speed < -0.5 || (input.reverse > 0 && vehicle.speed < 1) ? 'R' : String(ears.drivetrain.gear);
     if (inside) cabin?.update({ speed: vehicle.speed, rpm: ears.drivetrain.rpm, gear, hour: daylight.hour });
     const rough = Math.min(1, telemetry.speed / 40) * telemetry.contact * (0.1 + 0.25 * telemetry.gravel + 0.1 * telemetry.firm);
     head.update(vehicle.felt, rough * 3 + 0.5 * vehicle.boostLevel, ears.drivetrain.rpm / 6000, dt);
-    controls.rumble(Math.max(0, ...hits.map((hit) => hit.strength)), rough + 0.35 * telemetry.slide * telemetry.contact + 0.4 * telemetry.boost, dt);
-    perf.pass('daylight', () => daylight.update(dt, vehicle.body.position));
+    const jolt = hero?.takeJolt() ?? 0;
+    if (on) controls.rumble(jolt, 0, dt);
+    else controls.rumble(Math.max(jolt, ...hits.map((hit) => hit.strength)), rough + 0.35 * telemetry.slide * telemetry.contact + 0.4 * telemetry.boost, dt);
+    const near = Math.round((hero?.radio ?? 1) * 25) / 25;
+    if (near !== nearness) { nearness = near; loudness(); }
+    perf.pass('daylight', () => daylight.update(dt, focus()));
     vehicle.lights.night = Math.max(daylight.night, events.weather.gloom);
     flames?.update(vehicle.boostLevel, daylight.night, dt);
     glare.update(camera, vehicle.body, inside && driving, dt);
     const pixels = reconstruction ? Math.floor(renderer.domElement.height * resolution.scale) : renderer.domElement.height, away = camera.position.distanceTo(vehicle.body.position);
-    perf.time('terrain', () => terrain.follow(x, z, vehicle.chassis.linvel(), { away, lines: pixels }));
+    const eye = { away: on ? camera.position.distanceTo(on.position) : away, lines: pixels };
+    perf.time('terrain', () => terrain.follow(x, z, on ? on.velocity : vehicle.chassis.linvel(), eye));
     perf.time('roads', () => terrain.generator.atlas.prepare(x, z, menu.started ? 1 : 4)); // ms: the menu leaves more time than the road
     perf.time('props', () => { props.update(x, z); leftovers.update(x, z); });
-    perf.time('events', () => events.update(dt, vehicle, camera, menu.started && !storm.blind, inside));
+    perf.time('events', () => events.update(dt, vehicle, camera, menu.started && !storm.blind, inside, on));
     daylight.cover(events.weather);
     storm.veil = events.weather.storm;
     // The haze hides what is not loaded yet, and draws back as the desert comes in.
@@ -757,7 +811,8 @@ async function main(): Promise<void> {
     else storm.update(elapsed);
     crossing.hidden = !storm.blind;
     terrain.skyline?.update(dt, x, z, terrain.loadedDistance, (fog.far + 10) / (terrain.viewDistance * clearness(camera.position.x, camera.position.z)));
-    sunlight.value += (terrain.sunlight(x, z) * underClouds(x, z) - sunlight.value) * (1 - Math.exp(-10 * dt));
+    const truck = vehicle.body.position;
+    sunlight.value += (terrain.sunlight(truck.x, truck.z) * underClouds(truck.x, truck.z) - sunlight.value) * (1 - Math.exp(-10 * dt));
     spray.update(dt, camera, pixels, vehicle.body);
     const outside = away - vehicle.extent.getSize(new THREE.Vector3()).length() / 2;
     detail.update(seated ? 0 : outside * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / pixels);
@@ -767,14 +822,15 @@ async function main(): Promise<void> {
     if (!menu.started) hud.prepare(x, z);
     if (menu.started && !storm.blind) perf.time('hud', () => hud.update({
       hour: daylight.hour,
-      x, z, view: vehicle.viewHeading, heading: vehicle.drawnHeading,
-      speed: vehicle.speed, rpm: ears.drivetrain.rpm, gear,
-      upright: up.y,
-      drifting: vehicle.drifting, slip: vehicle.slipAngle, airborne: vehicle.airborne,
+      x, z, view: on ? on.view : vehicle.viewHeading, heading: on ? on.heading : vehicle.drawnHeading,
+      speed: on ? Math.hypot(on.velocity.x, on.velocity.z) : vehicle.speed, rpm: ears.drivetrain.rpm, gear,
+      upright: on ? 1 : up.y,
+      drifting: !on && vehicle.drifting, slip: vehicle.slipAngle, airborne: !on && vehicle.airborne,
       input,
-      driving: vehicle.boosting || input.throttle > 0 || input.reverse > 0,
-      boosting: vehicle.boosting,
-      mega: vehicle.megaLeft,
+      driving: !on && (vehicle.boosting || input.throttle > 0 || input.reverse > 0),
+      boosting: !on && vehicle.boosting,
+      mega: on ? 0 : vehicle.megaLeft,
+      parked: on ? truck : null,
       kills: zombies.enabled ? zombies.kills : null,
     }, dt));
     if (zombies.enabled) {
@@ -793,7 +849,7 @@ async function main(): Promise<void> {
     reconstruction?.begin(renderer, resolution.scale);
     perf.pass('scene', () => renderer.render(scene, camera));
     if (reconstruction) perf.pass('upscale', () => reconstruction.present(renderer));
-    const blur = seated ? 0 : speedBlur.strength(vehicle.boostLevel, vehicle.speed); // it would smear the dashboard
+    const blur = seated || on ? 0 : speedBlur.strength(vehicle.boostLevel, vehicle.speed); // it would smear the dashboard
     if (blur > 0.01) perf.pass('blur', () => speedBlur.render(renderer, blur));
     const next = afterImage;
     afterImage = [];
@@ -852,8 +908,8 @@ async function main(): Promise<void> {
     menu.update(0, 0, daylight.hour, 10);
   }
   describe = () => ({
-    phase: menu.departing ? 'départ' : menu.started ? 'conduite' : menu.progress > 0 ? 'retour au menu' : 'menu',
-    car, speed: Math.round(vehicle.speed * 3.6), view: follow.inside ? 'intérieur' : 'extérieur',
+    phase: menu.departing ? 'départ' : menu.started ? (hero?.out ? 'à pied' : 'conduite') : menu.progress > 0 ? 'retour au menu' : 'menu',
+    car, state: hero?.state ?? 'driving', speed: Math.round(vehicle.speed * 3.6), view: follow.inside ? 'intérieur' : 'extérieur',
     garage: garage.size, warming: warming.size > 0 || !prepared.get(car)!.finished, chunksPending: terrain.ordered, chunksInstalled: terrain.installed.chunks, sitesInstalled: terrain.installed.sites, scale: perf.scale, hidden: document.hidden,
   });
   renderer.setAnimationLoop(frame);
@@ -881,7 +937,7 @@ async function main(): Promise<void> {
   }
 
   // Hooks for automated checks (headless browser).
-  (window as unknown as { __game: unknown }).__game = { map, help, clearness, garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming.size > 0 || !prepared.get(car)!.finished; }, journal, visits, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get detail() { return detail; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, gilbert, debris, leftovers, scene, radio, player, RAPIER };
+  (window as unknown as { __game: unknown }).__game = { hero, map, help, clearness, garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming.size > 0 || !prepared.get(car)!.finished; }, journal, visits, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get detail() { return detail; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, gilbert, debris, leftovers, scene, radio, player, RAPIER };
 }
 
 main().catch((err) => {

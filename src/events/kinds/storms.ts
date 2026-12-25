@@ -222,8 +222,8 @@ function flood(h: Happening, field: Field): Actor {
     // The truck in the water: held back, and taken along.
     const { truck } = field, dx = truck.x - h.x, dz = truck.z - h.z, u = (dx * c - dz * s) * way, v = dx * s + dz * c, deep = clamp((level - (truck.y - truck.half.y - 0.3)) / 1.5);
     if (Math.abs(v) < 36 && u > from && u < head && deep > 0) {
-      const { chassis } = field.vehicle, m = chassis.mass() * dt * deep, vel = chassis.linvel();
-      chassis.applyImpulse({ x: m * (c * way * 6.5 - vel.x * 0.9), y: m * 5.5 * deep, z: m * (-s * way * 6.5 - vel.z * 0.9) }, true);
+      const { subject } = field, m = subject.mass() * dt * deep, vel = subject.linvel();
+      subject.applyImpulse({ x: m * (c * way * 6.5 - vel.x * 0.9), y: m * 5.5 * deep, z: m * (-s * way * 6.5 - vel.z * 0.9) }, true);
       field.terrain.slicks.push({ x: truck.x, z: truck.z, radius: 6, strength: 0.85 * deep });
       if (truck.speed > 2) field.splash();
     }

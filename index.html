@@ -33,6 +33,8 @@
     </div>
     <div id="rescue" class="reveal" role="status" hidden><kbd class="keys">R</kbd><kbd class="buttons">Y</kbd> Replacer le véhicule</div>
 
+    <div id="prompt" class="reveal" role="status" hidden><kbd class="keys">X</kbd><kbd class="buttons">Y</kbd><span id="prompt-label"></span></div>
+
     <div id="map" class="drive">
       <canvas id="minimap" aria-label="Carte"></canvas>
       <div id="scale">250 m</div>
@@ -52,6 +54,7 @@
       <div id="touch-actions" role="group" aria-label="Commandes"></div>
       <div id="touch-steering"><div id="touch-stick"><i id="touch-knob"></i></div></div>
       <div id="touch-pedals" role="group" aria-label="Pédales"></div>
+      <div id="touch-moves" role="group" aria-label="Pete"></div>
     </div>
 
     <button id="help-button" type="button"><kbd class="keys">H</kbd><kbd class="buttons">Croix ←</kbd>Comment jouer ?</button>
@@ -112,6 +115,7 @@
       <div id="help-tabs" role="tablist" aria-label="Commandes">
         <kbd class="buttons">LB</kbd>
         <button id="tab-drive" type="button" role="tab" aria-selected="true">Conduire</button>
+        <button id="tab-foot" type="button" role="tab" aria-selected="false">À pied</button>
         <button id="tab-camera" type="button" role="tab" aria-selected="false">Caméra et orientation</button>
         <button id="tab-others" type="button" role="tab" aria-selected="false">Autres commandes</button>
         <kbd class="buttons">RB</kbd>
@@ -128,6 +132,10 @@
             </div>
           </div>
         </div>
+        <div class="rows"></div>
+      </section>
+      <section id="help-foot" role="tabpanel" aria-labelledby="tab-foot" hidden>
+        <div class="drawings"><div class="under"></div></div>
         <div class="rows"></div>
       </section>
       <section id="help-camera" role="tabpanel" aria-labelledby="tab-camera" hidden>

@@ -23,6 +23,7 @@ export class Menu {
   /** The player drives. */
   started = false;
   private waiting = false; // for the chosen vehicle
+  private deaf = 0; // ms, until when Escape is the one already heard
   private eager = false; // "Mode Libre" was pressed meanwhile
   private opened = false;
   private leaving = -1; // s since "Mode Libre", -1 = still in the menu
@@ -91,7 +92,7 @@ export class Menu {
 
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Escape') {
-        if (!e.repeat) this.pause();
+        if (!e.repeat && performance.now() > this.deaf) this.pause();
         return;
       }
       if (this.leaving >= 0) return;
@@ -168,6 +169,13 @@ export class Menu {
     else if (this.leaving >= 0) return;
     else if (this.panel === 'entries' && this.played) this.play();
     else this.show('entries');
+  }
+
+  /** The Escape key, told by the browser in another way. It may also send the key itself. */
+  interrupt(): void {
+    if (!this.started) return;
+    this.deaf = performance.now() + 300;
+    this.comeBack();
   }
 
   /** From the road to the title screen: the truck stops where it is. */

@@ -1,6 +1,6 @@
 /** Sounds of the world made by calculation: whatever had no free recording. No dependency, one function per sound. */
 type Maker = (rate: number, roll: () => number) => Float32Array;
-const TAU = Math.PI * 2;
+const TAU = Math.PI * 2, PI2 = Math.PI / 2;
 
 const make = (rate: number, seconds: number, at: (t: number, i: number) => number): Float32Array => {
   const out = new Float32Array(Math.round(rate * seconds));
@@ -66,6 +66,21 @@ export const SYNTH = {
   screech: (rate, roll) => { const f = band(rate, 2600, 3); let p = 0; return make(rate, 1.5, (t) => { const s = t / 1.5; p += (2350 - 900 * s + 90 * Math.sin(TAU * 21 * t)) / rate; return (0.55 * Math.sin(TAU * p) + f(roll() * 2 - 1, 2500 - 800 * s)) * Math.min(1, s * 14) * (1 - s) ** 0.8; }); },
   hooves: (rate, roll) => { const beats: [number, number, number][] = []; for (let c = 0; c < 9; c++) for (const k of [0, 0.12, 0.24, 0.31]) beats.push([c * 0.44 + k + 0.012 * roll(), 0.6 + 0.4 * roll(), 70 + 40 * roll()]); const l = low(rate, 900); return looped(rate, make(rate, 4, (t) => { let s = 0; const n = l(roll() * 2 - 1); for (const [at, v, hz] of beats) { const u = t - at; if (u > 0 && u < 0.12) s += v * (Math.sin(TAU * hz * u) * Math.exp(-u * 42) + n * 1.5 * Math.exp(-u * 75)); } return s; }), 0.04); },
   sparks: (rate, roll) => { let e = 0; const l = low(rate, 900); return make(rate, 1.2, (t) => { if (roll() < 90 / rate) e = roll(); e *= 1 - 500 / rate; const n = roll() * 2 - 1; return ((n - l(n)) * e * 2 + 0.4 * Math.sign(Math.sin(TAU * 100 * t)) * e) * (1 - t / 1.2); }); },
+  // Pete on foot. After the others: the noise of each one comes from its rank.
+  stepSand: (rate, roll) => { const l = low(rate, 1500), h = low(rate, 260); return make(rate, 0.2, (t) => { const n = roll() * 2 - 1, press = Math.sin(Math.min(1, t / 0.035) * PI2) * Math.exp(-t * 26), drag = Math.exp(-(((t - 0.09) / 0.035) ** 2)) * 0.5; return (l(n) - h(n)) * (press + drag); }); },
+  stepHard: (rate, roll) => { const l = low(rate, 2600); return make(rate, 0.13, (t) => Math.sin(TAU * 148 * t) * Math.exp(-t * 62) * 1.1 + l(roll() * 2 - 1) * (Math.exp(-t * 150) * 1.6 + 0.35 * Math.exp(-(((t - 0.035) / 0.01) ** 2)))); },
+  stepMetal: (rate, roll) => make(rate, 0.34, (t) => { let s = 0; for (const [hz, v] of [[232, 1], [417, 0.7], [689, 0.45], [1120, 0.25]]) s += v * Math.sin(TAU * hz * t) * Math.exp(-t * (13 + hz / 60)); return s + (roll() * 2 - 1) * 1.3 * Math.exp(-t * 170); }),
+  stepWet: (rate, roll) => { const f = band(rate, 900, 1.6), l = low(rate, 700); return make(rate, 0.26, (t) => { const n = roll() * 2 - 1; return f(n, 420 + 2600 * t) * Math.sin(Math.min(1, t / 0.05) * PI2) * Math.exp(-t * 15) + l(n) * 1.4 * Math.exp(-t * 55); }); },
+  thud: (rate, roll) => { const l = low(rate, 420); return make(rate, 0.42, (t) => Math.sin(TAU * (88 - 70 * t) * t) * 1.4 * Math.exp(-t * 13) + l(roll() * 2 - 1) * 2.2 * Math.exp(-t * 24)); },
+  cloth: (rate, roll) => { const l = low(rate, 2300), h = low(rate, 500); return make(rate, 0.32, (t) => { const n = roll() * 2 - 1; return (l(n) - h(n)) * Math.sin(Math.min(1, t / 0.32) * Math.PI) ** 1.5; }); },
+  unfurl: (rate, roll) => { const l = low(rate, 1300); return make(rate, 0.55, (t) => { const n = roll() * 2 - 1, snap = Math.exp(-(((t - 0.11) / 0.018) ** 2)) * 3, flap = Math.max(0, Math.sin(TAU * 13 * t)) ** 2 * Math.exp(-t * 6); return l(n, 600 + 1800 * Math.exp(-t * 9)) * (snap + flap); }); },
+  sail: (rate, roll) => { const l = low(rate, 620), f = band(rate, 520, 1.1), a = wobble(roll, rate, 11), b = wobble(roll, rate, 3); return looped(rate, make(rate, 4, () => { const n = roll() * 2 - 1; return f(n, 260 + 520 * b()) * (0.5 + 0.5 * b()) + l(n) * 1.5 * a() ** 3; }), 0.6); },
+  tumble: (rate, roll) => { const l = low(rate, 240), g = low(rate, 1500), a = wobble(roll, rate, 7); let e = 0; return looped(rate, make(rate, 2.4, () => { if (roll() < 26 / rate) e = roll(); e *= 1 - 90 / rate; const n = roll() * 2 - 1; return l(n) * (0.6 + a()) * 2.4 + g(n) * e * 0.9; }), 0.3); },
+  boing: (rate) => { let p = 0; return make(rate, 0.62, (t) => { p += (150 + 190 * Math.exp(-t * 5) + 34 * Math.sin(TAU * 17 * t) * Math.exp(-t * 4)) / rate; return (Math.sin(TAU * p) + 0.4 * Math.sin(TAU * 2 * p) + 0.2 * Math.sin(TAU * 3 * p)) * Math.min(1, t * 160) * Math.exp(-t * 6.5); }); },
+  whoosh: (rate, roll) => { const f = band(rate, 700, 1.4); return make(rate, 0.6, (t) => f(roll() * 2 - 1, 300 + 1500 * Math.sin(Math.min(1, t / 0.6) * Math.PI)) * Math.sin((t / 0.6) * Math.PI) ** 1.4); },
+  latch: (rate, roll) => { const l = low(rate, 520); return make(rate, 0.36, (t) => { const n = roll() * 2 - 1, click = Math.exp(-t * 260) + 0.7 * Math.exp(-Math.abs(t - 0.05) * 320); return n * click * 0.7 + (t > 0.05 ? (l(n) * 2.4 + 0.9 * Math.sin(TAU * 92 * t)) * Math.exp(-(t - 0.05) * 24) : 0); }); },
+  whistle: (rate, roll) => { let p = 0; const n = band(rate, 2200, 4); return make(rate, 0.85, (t) => { const first = t < 0.24, on = first ? Math.min(1, t * 40) * Math.min(1, (0.24 - t) * 40) : t < 0.31 ? 0 : Math.min(1, (t - 0.31) * 40) * Math.min(1, (0.85 - t) * 9), hz = first ? 1450 + 2300 * t : 1500 + 1150 * Math.sin(Math.min(1, (t - 0.31) / 0.3) * PI2); p += hz / rate; return (Math.sin(TAU * p) + 0.09 * n(roll() * 2 - 1, hz)) * on; }); },
+  roots: (rate, roll) => { const l = low(rate, 520), g = band(rate, 380, 5); let e = 0; return make(rate, 0.75, (t) => { if (roll() < 70 / rate) e = roll(); e *= 1 - 240 / rate; const n = roll() * 2 - 1; return (l(n) * 1.2 * Math.exp(-t * 6) + g(n) * e * 2.2) * Math.sin(Math.min(1, t * 1.34) * Math.PI) ** 0.5; }); },
 } satisfies Record<string, Maker>;
 export type SynthSound = keyof typeof SYNTH;
 

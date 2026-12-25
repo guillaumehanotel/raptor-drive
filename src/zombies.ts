@@ -26,7 +26,7 @@ const ROARS = 0.5;   // share of a band that stops to roar before it charges
 const TAU = Math.PI * 2;
 const rand = THREE.MathUtils.randFloat;
 const obstacle = new RAPIER.Capsule(0.47, 0.3);
-const identity = new THREE.Quaternion();
+const identity = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 
 // Build the alternate index once before cloning, so skeletons share both geometries.
 const distant = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
@@ -65,6 +65,25 @@ function prepareLod(model: GLTF) {
   });
 }
 
+const TOUCH = 0.95;   // m between a walker and Pete, when it bumps into him
+const BLOW = { at: 0.45, reach: 1.7, push: 5.4, up: 2.8 }; // s into the clip, m, m/s
+const SHOVE = { push: 3.9, up: 2.2 }; // m/s
+const STUBBORN = 7;   // m: this close, they saw him take root
+const DOUBT = 10;     // s before they give up on a cactus
+
+/** The player on foot, whom they come for. */
+export interface Prey {
+  readonly position: THREE.Vector3;
+  readonly velocity: THREE.Vector3;
+  readonly heading: number;
+  readonly view: number;
+  /** A cactus among others. */
+  readonly hidden: boolean;
+  /** All spines out: whoever touches it regrets it. */
+  readonly state: string;
+  shove(x: number, y: number, z: number): void;
+}
+
 class Walker {
   readonly root = new THREE.Group();
   readonly mixer: THREE.AnimationMixer;
@@ -94,6 +113,9 @@ class Walker {
   /** Called by an event: time left running after the vehicle from any distance, and where it goes otherwise. */
   hunt = 0;
   goal: { x: number; z: number } | null = null;
+  /** s left before its blow lands, and before it forgets a cactus. */
+  blow = 0;
+  doubt = 0;
 
   constructor(readonly breed: Breed, model: GLTF) {
     const skin = clone(model.scene);
@@ -115,7 +137,7 @@ class Walker {
     this.at.copy(at);
     this.safe.copy(at);
     this.act = undefined;
-    this.hunt = 0;
+    this.hunt = this.blow = this.doubt = 0;
     this.goal = null;
     this.restIn = this.detour = this.wait = 0;
     this.side = Math.random() < 0.5 ? 1 : -1;
@@ -447,10 +469,10 @@ export class Zombies {
     this.startRotation.copy(vehicle.chassis.rotation()).invert();
   }
 
-  step(vehicle: Vehicle, dirt: Dirt, dt: number) {
+  step(vehicle: Vehicle, dirt: Dirt, dt: number, prey: Prey | null = null) {
     if (!this.enabled || !this.blood) return;
-    const center = new V().copy(vehicle.chassis.translation());
-    this.center.copy(center);
+    const center = new V().copy(vehicle.chassis.translation()), target = prey?.position ?? center;
+    this.center.copy(target);
     const rot = new THREE.Quaternion().copy(vehicle.chassis.rotation());
     const inv = rot.clone().invert();
     const half = new V().copy(vehicle.collider.halfExtents()!);
@@ -460,7 +482,7 @@ export class Zombies {
     const box = half.clone().add(new V(0.94, 1.52, 0.94));
     const torso = new V(0, 0.81, 0);
     if ((this.spawnIn -= dt) <= 0) {
-      this.populate(center, vehicle.drawnHeading);
+      this.populate(target, prey?.heading ?? vehicle.drawnHeading);
       this.spawnIn = 0.6;
     }
     this.quiet.zombie -= dt;
@@ -470,12 +492,12 @@ export class Zombies {
       const { doll } = this.fallen[i];
       doll.age += dt;
       const p = new V().copy(doll.position());
-      if (doll.age >= 20 || p.distanceToSquared(center) > 92 ** 2) { this.removeBody(i); continue; }
+      if (doll.age >= 20 || p.distanceToSquared(target) > 92 ** 2) { this.removeBody(i); continue; }
       doll.contacts(dt,this.blood);
     }
     for (let i = this.walkers.length - 1; i >= 0; i--) {
       const w = this.walkers[i], at = w.at;
-      const distance = center.distanceTo(at);
+      const distance = target.distanceTo(at);
       if (distance > 172) {
         this.walkers.splice(i, 1);
         this.recycle(w);
@@ -483,9 +505,12 @@ export class Zombies {
       }
       w.cooldown -= dt;
       const { breed } = w, chasing = w.chase;
-      const beside = at.clone().sub(center).applyQuaternion(inv); // in the vehicle's frame
+      const beside = at.clone().sub(target); // in the vehicle's frame, or in the one of the picture
+      if (prey) beside.applyAxisAngle(UP, -prey.view); else beside.applyQuaternion(inv);
       w.hunt -= dt;
-      w.chase = distance < breed.sight + (chasing ? breed.grip : 0) || w.hunt > 0;
+      if (prey?.hidden) w.doubt = chasing && distance < STUBBORN ? w.doubt - dt : 0;
+      else w.doubt = DOUBT;
+      w.chase = w.doubt > 0 && (distance < breed.sight + (chasing ? breed.grip : 0) || w.hunt > 0);
       if (breed.clips.roar && w.chase && !chasing && distance > 14 && Math.random() < ROARS) {
         w.perform('roar');
         if (this.quiet.uruk <= 2) {
@@ -511,11 +536,12 @@ export class Zombies {
       w.detour -= dt;
       w.wait -= dt;
       if (w.chase && w.cooldown <= 0 && w.detour <= 0) {
-        w.yaw = Math.atan2(center.x - at.x, center.z - at.z);
+        w.yaw = Math.atan2(target.x - at.x, target.z - at.z);
         w.pause = false;
       }
       if (w.busy(dt) || w.wait > 0) w.pause = true;
-      if (breed.clips.attack && distance < 8 && w.cooldown <= 0) {
+      if (prey) this.reach(w, prey, distance, beside, dt);
+      else if (breed.clips.attack && distance < 8 && w.cooldown <= 0) {
         beside.sub(offset);
         const gap = Math.hypot(Math.max(0, Math.abs(beside.x) - half.x), Math.max(0, Math.abs(beside.z) - half.z));
         if (speed > STILL) {
@@ -561,7 +587,7 @@ export class Zombies {
               if (w.detour <= 0) {
                 if (Math.random() < 0.75) {
                   w.detour = rand(0.6, 1.2);
-                  w.yaw = Math.atan2(center.x - at.x, center.z - at.z) + w.side * rand(1.2, 1.7);
+                  w.yaw = Math.atan2(target.x - at.x, target.z - at.z) + w.side * rand(1.2, 1.7);
                 } else {
                   w.wait = rand(0.2, 0.7);
                   if (Math.random() < 0.3) w.side = -w.side;
@@ -572,7 +598,7 @@ export class Zombies {
           }
         }
       }
-      if (distance > 8 || w.cooldown > 0) continue;
+      if ((prey ? center.distanceTo(at) : distance) > 8 || w.cooldown > 0) continue;
       const a = old.clone().add(torso).sub(this.start).applyQuaternion(this.startRotation).sub(offset);
       const b = at.clone().add(torso).sub(center).applyQuaternion(inv).sub(offset);
       const t = sweptHit(a, b, box);
@@ -598,6 +624,37 @@ export class Zombies {
       const doll = new Ragdoll(this.world,w.root,contact,v);
       this.fallen.push({ actor: w, doll });
       this.count();
+    }
+  }
+
+  /** Someone on foot has no bodywork around him: they hit, he is thrown back. */
+  private reach(w: Walker, prey: Prey, distance: number, beside: THREE.Vector3, dt: number): void {
+    const { at, breed } = w, { position } = prey, x = position.x - at.x, z = position.z - at.z, flat = Math.max(0.01, Math.hypot(x, z));
+    if (distance > 4 || w.cooldown > 0 || Math.abs(position.y - at.y) > 1.6) { w.blow = 0; return; }
+    if (flat < TOUCH && prey.state === 'ball') { // spines
+      w.act = undefined;
+      w.yaw = w.root.rotation.y = Math.atan2(-x, -z);
+      w.pause = false;
+      w.cooldown = 1.6;
+      this.audio.creature(breed.family === 'uruk' ? 'uruk-growl' : 'groan', beside);
+      return;
+    }
+    if (!w.chase) return;
+    if (w.blow > 0) {
+      if ((w.blow -= dt) > 0 || flat > BLOW.reach) return;
+      prey.shove((x / flat) * BLOW.push, BLOW.up, (z / flat) * BLOW.push);
+      w.wait = rand(0.5, 1.1);
+    } else if (breed.clips.attack) {
+      if (flat > 0.8 * BLOW.reach) return;
+      w.pause = true;
+      if (w.act || (w.restIn -= dt) > 0) return;
+      w.perform('attack');
+      w.blow = BLOW.at;
+      w.restIn = rand(0.3, 1.2);
+      if (Math.random() < 0.6) this.audio.creature('uruk-attack', beside, 0.25);
+    } else if (flat < TOUCH) {
+      prey.shove((x / flat) * SHOVE.push, SHOVE.up, (z / flat) * SHOVE.push);
+      w.wait = rand(0.9, 1.6);
     }
   }
 

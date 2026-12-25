@@ -1091,11 +1091,24 @@ export class Vehicle {
     this.place(x, z, 0, true);
   }
 
+  /** At rest at this very place, called by its driver. False when it has no room there. `level`: height of who calls, for the bridges. */
+  deliver(x: number, z: number, heading: number, level: number): boolean {
+    const deck = this.terrain.deck(x, z, level);
+    if (deck === undefined && (this.terrain.normal(x, z).y < 0.88 || this.terrain.blocked(x, z))) return false;
+    const spot = new THREE.Vector3(x, (deck ?? this.terrain.height(x, z)) + 1, z), q = new THREE.Quaternion().setFromAxisAngle(UP, heading);
+    if (!this.fits(spot, q)) return false;
+    this.put(spot, q, 0);
+    return true;
+  }
+
   private place(x: number, z: number, speed: number, far = false): void {
-    this.hurried = false;
     // Keep the heading, drop the roll and pitch, lift it back on its wheels.
     const q = new THREE.Quaternion().setFromAxisAngle(UP, this.motion().heading);
-    const pos = far ? this.nearestSafeSpot(x, z, Infinity, 200, (at) => this.fits(at, q)) : this.nearestSafeSpot(x, z);
+    this.put(far ? this.nearestSafeSpot(x, z, Infinity, 200, (at) => this.fits(at, q)) : this.nearestSafeSpot(x, z), q, speed);
+  }
+
+  private put(pos: THREE.Vector3, q: THREE.Quaternion, speed: number): void {
+    this.hurried = false;
     this.chassis.setTranslation(pos, true);
     this.chassis.setRotation(q, true);
     const velocity = new THREE.Vector3(0, 0, speed).applyQuaternion(q);

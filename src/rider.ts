@@ -51,6 +51,13 @@ const SEATS = {
   hopper: { offset: point(0.247, -0.06, -0.07), wheel: point(0.242, 0.978, 0.136), knee: point(0.15, 0.88, 0.13), foot: point(0.13, 0.52, 0.42) },
 } satisfies Record<string, SeatSpec>;
 export type Seat = keyof typeof SEATS;
+const HIPS = point(0, 0.7, -0.27); // where the rider's body rests, in his own frame
+
+/** Where the driver sits, in the vehicle's frame, or null when the vehicle has a pilot of its own. */
+export function seatOf(car: string): THREE.Vector3 | null {
+  const spec: SeatSpec | undefined = (SEATS as Record<string, SeatSpec>)[car];
+  return spec ? HIPS.clone().multiplyScalar(spec.scale ?? 1).add(spec.offset) : null;
+}
 
 /** A seated rider in the vehicle's local coordinates. The hands follow the grips. */
 export class Rider extends THREE.Group {
@@ -101,7 +108,7 @@ export class Rider extends THREE.Group {
     };
     if (pete) {
       const body = pete.model.clone();
-      body.position.set(0, 0.7, -0.27);
+      body.position.copy(HIPS);
       body.traverse(o => { if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true; });
       this.add(body);
       shape(denim, point(0, 0.79, -0.29), 0.16, 0.1, 0.14);

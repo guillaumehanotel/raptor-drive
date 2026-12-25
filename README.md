@@ -16,11 +16,13 @@ En bas de l'accueil, un bandeau montre les 18 véhicules sur deux lignes : clic,
 
 Chaque véhicule est chargé une seule fois par session. Après la première image du menu, le jeu prépare les autres véhicules dans l’ordre du sélecteur. La préparation se met en pause en conduite et reste désactivée si le navigateur demande une économie de données.
 
-**Prickly Pete** conduit tous les véhicules sauf le podracer, et reste visible dans le menu : selle des deux-roues, banquette du tuk-tuk, place du conducteur des voitures, mains au guidon ou sur le volant (`SEATS` dans `src/rider.ts`). Seuls son buste, son chapeau et son poncho viennent du modèle de [firaira](https://sketchfab.com/3d-models/prickly-pete-0bee556d2f6a45169854ba4fa344f24c) (CC BY 4.0) ; ses bras en tige et ses jambes sont dessinés par le jeu pour suivre le guidon et le pédalage. `node tools/build-pete.mjs` refait `public/models/pete.glb` depuis la source : redresse le cactus, détord les vêtements, retire le pistolet, les jambes debout et le décor, et enregistre les épaules. Sans ce fichier, le motard d'origine reprend sa place.
+**Prickly Pete** conduit tous les véhicules sauf le podracer, et reste visible dans le menu : selle des deux-roues, banquette du tuk-tuk, place du conducteur des voitures, mains au guidon ou sur le volant (`SEATS` dans `src/rider.ts`). Seuls son buste, son chapeau et son poncho viennent du modèle de [firaira](https://sketchfab.com/3d-models/prickly-pete-0bee556d2f6a45169854ba4fa344f24c) (CC BY 4.0) ; ses bras en tige et ses jambes sont dessinés par le jeu pour suivre le guidon et le pédalage. À pied, c'est un autre fichier, avec des jambes et des os (voir « À pied »). `node tools/build-pete.mjs` refait `public/models/pete.glb` depuis la source : redresse le cactus, détord les vêtements, retire le pistolet, les jambes debout et le décor, et enregistre les épaules. Sans ce fichier, le motard d'origine reprend sa place.
 
 Après un nouvel export des véhicules, lancer `node --experimental-strip-types tools/pack-cars.mjs` : il retire les triangles qui ne se voient pas (1 mm d’écart au plus, vitres intactes), puis compresse les fichiers GLB de `public/models` avec Meshopt et WebP. Les véhicules déjà traités sont ignorés.
 
 Commandes : Z/↑ accélérer · S/↓ freiner puis reculer · Q/D ou ←/→ tourner · Espace frein à main · Maj ou Alt gauche boost (X à la manette) · M carte · R remettre sur ses roues · Échap menu.
+
+À pied : X descendre ou monter · Z/Q/S/D marcher · Maj courir · Espace sauter, puis ouvrir le poncho · Ctrl boule, ou racines à l'arrêt · G siffler le véhicule.
 
 Caméra (comme dans Blender) : clic molette orbiter · Maj + clic molette déplacer · molette zoomer · C recentrer · V (ou B à la manette) vue conducteur.
 
@@ -276,11 +278,40 @@ les mêmes arbres aux mêmes endroits. Le générateur réserve les routes et le
 
 `node tools/build-props.mjs [dossier de cache]` retélécharge les modèles, les allège et réécrit `public/models/props.glb`.
 
+## À pied
+
+Prickly Pete descend de son véhicule (`X`), marche, et y remonte. Tout est dans `src/player/` ; `player.ts` (`Hero`) sait dans quel état il est,
+et le reste du jeu lui demande où est le joueur. Architecture, suivi et points à éprouver : [docs/plan-pete-a-pied.md](docs/plan-pete-a-pied.md).
+
+| Action | Clavier et souris | Manette | Tactile |
+|---|---|---|---|
+| Descendre (sous 8 km/h), monter | X | Y maintenu, puis Y | porte |
+| Sauter en marche | X maintenu | Y maintenu | porte maintenue |
+| Marcher, courir | Z/Q/S/D, Maj | stick gauche, X ou RT | rond, pouce poussé dehors |
+| Marcher lentement | Alt gauche | stick à peine penché | pouce à peine glissé |
+| Regarder, zoomer | souris, molette | stick droit | un doigt, deux doigts |
+| Sauter ; en l'air, ouvrir ou fermer le poncho | Espace | A | flèche |
+| Se rouler en boule en marchant ou en l'air ; à l'arrêt sur du sable, prendre racine | Ctrl gauche ou A | B | cactus |
+| Siffler le véhicule | G | croix droite | klaxon |
+| Dernier endroit sûr | R | | pause |
+
+- **Boule** : roulée par la physique, elle dévale les pentes et renverse ce qui est léger. Déclenchée moins de 250 ms avant le sol, elle
+  rebondit sans perdre de vitesse.
+- **Racines** : le vent ne le déplace plus, et les zombies l'oublient, sauf ceux qui l'ont vu faire à moins de 7 m.
+- **Poncho** : avancer pique, reculer cabre. La hauteur est une réserve de vitesse ; sous 7 m/s, il décroche.
+- **Véhicule laissé** : il finit sa course, puis s'endort à 85 m du joueur, parce que le sol n'a de collisions que près de lui. Sifflé de trop loin
+  pour être vu, il revient derrière la caméra. Retourné, `X` le redresse.
+- **Réglages** : `PACE` et `JUMP` (`locomotion.ts`), `ROLL` (`ball.ts`), `FLIGHT` (`glider.ts`), `EJECT`, `LANDING` et `ROOTS` (`player.ts`), `DOOR` et
+  `RECALL` (`doors.ts`), `VIEW` (`camera.ts`), `STYLE` (`animation.ts`).
+- **Modèle** : `node tools/build-pete-walking.mjs` redresse les pièces du Pete de firaira et leur donne 25 os (`public/models/pete-walking.glb`, 214 Ko ;
+  les textures communes viennent de `pete.glb`). La marche n'est pas dans le fichier : elle est calculée à partir de la vitesse réelle.
+- **Limites** : les portières ne s'ouvrent pas ; voyager par la carte ou changer de désert le remet au volant.
+
 ## Manette
 
 Manette Xbox (ou toute manette reconnue « standard » par le navigateur), en même temps que le clavier : `src/gamepad.ts`.
 Appuyer sur un bouton suffit pour que le navigateur la voie. RT/LT et le stick gauche sont progressifs, A ou RB = frein à
-main, stick droit = regarder autour, Y = replacer, Menu (☰) = accueil pour changer
+main, stick droit = regarder autour, Y = replacer (maintenu : descendre), Menu (☰) = accueil pour changer
 de véhicule puis reprise de la route, croix gauche = aide, Affichage = autre désert, croix droite = son. Elle vibre
 aux chocs, en glisse et sur le gravier (pas dans Firefox). L'aide affiche les boutons de l'appareil utilisé.
 

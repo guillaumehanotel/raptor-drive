@@ -8,7 +8,7 @@ import MapWorker from './map.worker?worker';
 import { BONE, GRAPHITE } from './palette';
 import { SAND } from './paper';
 import { type Trip, TRIPS } from './journeys';
-import { drawPictogram } from './pictograms';
+import { drawPete, drawPictogram } from './pictograms';
 import { drawSite, drawUnknown, rankOf } from './site-icons';
 import type { World } from './worldgen';
 
@@ -63,6 +63,8 @@ export class WorldMap {
   private center = { x: 0, z: 0 };
   private scale = ZOOM.first; // m per pixel
   private truck: Truck = { x: 0, z: 0, heading: 0 };
+  /** Pete is on foot, and his vehicle there. */
+  private parked: { x: number; z: number } | null = null;
   private pointer: { x: number; y: number } | null = null;
   private pressed: { x: number; y: number; button: number; moved: boolean } | null = null;
   private readonly fingers = new Map<number, { x: number; y: number }>();
@@ -147,7 +149,8 @@ export class WorldMap {
     }, { passive: false });
   }
 
-  open(world: World, truck: Truck): void {
+  /** `truck`: where the player is. `parked`: the vehicle he got out of. */
+  open(world: World, truck: Truck, parked: { x: number; z: number } | null = null): void {
     if (this.isOpen) return;
     if (!this.world?.is(world.seed, world.gen)) {
       this.districts.clear();
@@ -156,6 +159,7 @@ export class WorldMap {
     }
     this.world = world;
     this.truck = truck;
+    this.parked = parked;
     this.isOpen = true;
     this.keys.clear();
     this.fingers.clear();
@@ -523,10 +527,16 @@ export class WorldMap {
   }
 
   private drawTruck(): void {
-    const { c } = this, [x, y] = this.toScreen(this.truck.x, this.truck.z);
+    const { c, parked } = this, [x, y] = this.toScreen(this.truck.x, this.truck.z);
+    if (parked) drawPictogram(c, 'vehicle', ...this.toScreen(parked.x, parked.z), 28);
     c.save();
     c.translate(x, y);
     c.rotate(Math.PI - this.truck.heading);
+    if (parked) {
+      drawPete(c, 34);
+      c.restore();
+      return;
+    }
     c.beginPath();
     c.moveTo(0, -17);
     c.lineTo(12, 13);

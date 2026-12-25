@@ -9,6 +9,7 @@ import type { Material } from './impacts';
 import type { Hit, HitKind, Telemetry } from './synth';
 
 const FALL = { silent: 0.8, full: 14 }; // m/s into the ground: 14 is a drop of 7 m
+const FAINT = 16; // m at which a blow has lost half, for who stands outside
 const HIT_PAUSE = 0.09; // s between two blows of the same kind, otherwise a pile of crates is a machine gun
 
 /** Listens to the physics: turns what happens to the truck into sound telemetry. */
@@ -98,8 +99,8 @@ export class Ears {
     });
   }
 
-  /** Once per drawn frame. */
-  listen(input: DriveInput, camera: THREE.Camera, dt: number): { telemetry: Telemetry; hits: Hit[] } {
+  /** Once per drawn frame. `afoot`: the vehicle may be far, and so may what hits it. */
+  listen(input: DriveInput, camera: THREE.Camera, dt: number, afoot = false): { telemetry: Telemetry; hits: Hit[] } {
     const { vehicle, drivetrain } = this;
     const speed = Math.abs(vehicle.speed);
     const contact = [0, 1, 2, 3].filter((i) => vehicle.controller.wheelIsInContact(i)).length / 4;
@@ -123,7 +124,7 @@ export class Ears {
       for (const [kind, { strength, source }] of this.hits) {
         const offset = new THREE.Vector3().copy(source ?? vehicle.body.position).sub(camera.position);
         const pan = THREE.MathUtils.clamp(1.7 * offset.dot(right) / Math.max(1, offset.length()), -0.75, 0.75);
-        hits.push({ kind, strength, pan });
+        hits.push({ kind, strength: afoot ? strength / (1 + (offset.length() / FAINT) ** 1.5) : strength, pan });
       }
       this.hits.clear();
     }

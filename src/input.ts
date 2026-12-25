@@ -12,6 +12,18 @@ export interface DriveInput {
   boost: boolean;
 }
 
+/** What Pete is asked to do, in the axes of the view. */
+export interface WalkInput {
+  x: number; // -1..1, positive = right
+  y: number; // -1..1, positive = away from the camera
+  sprint: boolean;
+  slow: boolean;
+  /** `Tap`: pressed since the last poll, even if it is already up. */
+  jump: boolean;
+  jumpTap: boolean;
+  abilityTap: boolean;
+}
+
 export type Command = 'reset' | 'recenter' | 'view' | 'newWorld' | 'help' | 'horn' | 'map' | 'radio';
 /** What is in the hands of the player: the labels follow. */
 export type Device = 'keys' | 'pad' | 'touch';
@@ -27,11 +39,24 @@ const DRIVE_KEYS = {
 };
 const COMMAND_KEYS: Record<string, Command> = { KeyR: 'reset', KeyC: 'recenter', KeyV: 'view', KeyN: 'newWorld', KeyH: 'help', KeyG: 'horn' };
 const RADIO_KEY = 'KeyE';
-const held = new Set(Object.values(DRIVE_KEYS).flat()).add(RADIO_KEY);
+const WALK_KEYS = {
+  sprint: ['ShiftLeft', 'ShiftRight'],
+  slow: ['AltLeft'],
+  jump: ['Space'],
+  ability: ['ControlLeft', 'KeyQ'],
+};
+const DOOR_KEY = 'KeyX';
+const held = new Set([...Object.values(DRIVE_KEYS).flat(), ...Object.values(WALK_KEYS).flat(), RADIO_KEY, DOOR_KEY]);
+const DOOR_HOLD = 0.35; // s the button of the gamepad is held to open the door: a short press puts the vehicle back
 
 /** Merges the keyboard, the gamepad and the touch screen: all work at any time, without a setting. */
 export class Controls {
   readonly drive: DriveInput = { throttle: 0, reverse: 0, steer: 0, handbrake: false, boost: false };
+  readonly walk: WalkInput = { x: 0, y: 0, sprint: false, slow: false, jump: false, jumpTap: false, abilityTap: false };
+  /** In or out: pressed just now, and for how long (s). */
+  readonly door = { tap: false, held: 0 };
+  /** Pete walks: the same keys, sticks and buttons mean something else. */
+  afoot = false;
   readonly pad = new XboxPad();
   readonly touch: TouchControls;
   readonly tilt = new Tilt();
@@ -39,7 +64,11 @@ export class Controls {
   readonly look = { x: 0, y: 0 };
   /** The radio button is down. */
   radio = false;
-  private radioTapped = false; // since the last poll: a quick press may start and end between two frames
+  private readonly tapped = new Set<string>(); // since the last poll: a quick press may start and end between two frames
+  private doorSince = 0; // ms, 0 = up
+  private doorServed = false;
+  /** On a QWERTY keyboard, Ctrl and the key that walks forward close the tab. The first press of that key tells. */
+  private ctrlSafe = true;
   /** The menu is open: it has the keys and the buttons. */
   enabled = false;
   /** The large map or the help is open: same thing, for a moment. */
@@ -58,13 +87,15 @@ export class Controls {
     window.addEventListener('keydown', (e) => {
       if (!/^(Audio|Media|Power)/.test(e.key)) this.use('keys'); // the volume buttons of a tablet
       const command = isMapKey(e) ? 'map' : COMMAND_KEYS[e.code];
+      if (e.code === 'KeyW' && !e.ctrlKey) this.ctrlSafe = e.key.toLowerCase() !== 'w';
       if (!this.enabled && command !== 'newWorld') return;
+      if (e.code === 'ControlLeft' && !this.ctrlSafe) return;
       if (held.has(e.code)) {
         e.preventDefault();
         if (e.repeat && this.stale.has(e.code)) return;
         this.stale.delete(e.code);
         this.down.add(e.code);
-        if (e.code === RADIO_KEY && !e.repeat) this.radioTapped = true;
+        if (!e.repeat) this.tapped.add(e.code);
       } else if (!e.repeat && command) this.commands[command]();
     });
     window.addEventListener('keyup', (e) => {
@@ -78,14 +109,25 @@ export class Controls {
   /** Nothing is pressed any more, until it is pressed again. */
   release(held: string[]): void {
     this.down.clear();
-    this.radioTapped = false;
+    this.tapped.clear();
     this.stale.clear();
     for (const code of held) this.stale.add(code);
   }
 
+  /** Pete gets in or out: what is held was meant for the other one, and waits to be let go. */
+  hush(): void {
+    this.release([...this.down, ...this.stale]);
+    this.pad.hush();
+    this.touch.release();
+    this.doorServed = true;
+  }
+
+  get usesMouse(): boolean { return this.device === 'keys'; }
+
   /** Once per drawn frame, before the physics. */
   poll(): void {
-    const { pad, drive, touch, look } = this;
+    const { pad, drive, touch, look, walk, tapped } = this;
+    pad.afoot = touch.afoot = this.afoot;
     const pressed = pad.poll();
     this.tilt.update();
     if (pad.active) this.use('pad');
@@ -93,20 +135,58 @@ export class Controls {
       touch.release();
       look.x = look.y = 0;
       Object.assign(drive, { throttle: 0, reverse: 0, steer: 0, handbrake: true, boost: false });
+      Object.assign(walk, { x: 0, y: 0, sprint: false, slow: false, jump: false, jumpTap: false, abilityTap: false });
+      this.door.tap = false;
+      this.door.held = 0;
+      tapped.clear();
       return;
     }
     for (const command of pressed) this.commands[command]();
+    this.pollDoor();
 
     const key = (name: keyof typeof DRIVE_KEYS) => (DRIVE_KEYS[name].some((code) => this.down.has(code)) ? 1 : 0);
+    if (this.afoot) {
+      const on = (name: keyof typeof WALK_KEYS) => WALK_KEYS[name].some((code) => this.down.has(code)), hit = (name: keyof typeof WALK_KEYS) => WALK_KEYS[name].some((code) => tapped.has(code));
+      const taps = touch.takeTaps();
+      Object.assign(drive, { throttle: 0, reverse: 0, steer: 0, handbrake: false, boost: false });
+      walk.x = Math.min(1, Math.max(-1, key('right') - key('left') + pad.stick.x + touch.walk.x));
+      walk.y = Math.min(1, Math.max(-1, key('throttle') - key('reverse') - pad.stick.y + touch.walk.y));
+      walk.sprint = on('sprint') || pad.sprint || touch.sprint;
+      walk.slow = on('slow');
+      walk.jump = on('jump') || pad.jump || touch.jump;
+      walk.jumpTap = hit('jump') || pad.jumpTap || taps.jump;
+      walk.abilityTap = hit('ability') || pad.abilityTap || taps.ability;
+      look.x = pad.look.x;
+      look.y = pad.look.y;
+      this.radio = false;
+      tapped.clear();
+      return;
+    }
     drive.throttle = Math.max(key('throttle'), pad.throttle, touch.throttle);
     drive.reverse = Math.max(key('reverse'), pad.brake, touch.reverse);
     drive.steer = Math.min(1, Math.max(-1, key('left') - key('right') - pad.steer - touch.steer - (this.device === 'touch' ? this.tilt.steer : 0)));
-    this.radio = this.down.has(RADIO_KEY) || this.radioTapped || pad.radio;
-    this.radioTapped = false;
+    this.radio = this.down.has(RADIO_KEY) || tapped.has(RADIO_KEY) || pad.radio;
+    tapped.clear();
     drive.handbrake = key('handbrake') === 1 || pad.handbrake || touch.handbrake;
     drive.boost = key('boost') === 1 || pad.boost || touch.boost;
     look.x = Math.min(1, Math.max(-1, pad.look.x + touch.look.x));
     look.y = Math.min(1, Math.max(-1, pad.look.y + touch.look.y));
+  }
+
+  /** On foot any press opens the door. At the wheel, that of the gamepad has to last: a short one puts the vehicle back. */
+  private pollDoor(): void {
+    const { door, pad, touch } = this, now = performance.now();
+    const quick = this.tapped.has(DOOR_KEY) || this.down.has(DOOR_KEY) || touch.door, down = quick || pad.door;
+    door.tap = false;
+    if (!down) {
+      this.doorSince = door.held = 0;
+      this.doorServed = false;
+      return;
+    }
+    this.doorSince ||= now;
+    door.held = (now - this.doorSince) / 1000;
+    if (this.doorServed || (!quick && !this.afoot && door.held < DOOR_HOLD)) return;
+    door.tap = this.doorServed = true;
   }
 
   /** Vibrates only when the gamepad is the one being used. */

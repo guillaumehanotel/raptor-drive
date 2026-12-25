@@ -10,7 +10,7 @@ son état se met à jour.
 | Villes abandonnées au bout des grands axes | rien de commencé | Tout. Demande une `gen=5` : les mondes `gen=4` sont figés | [idees-villes.md](idees-villes.md) |
 | Objectifs de jeu | en partie | Compteur de lieux par désert, score de style, chrono et fantôme, défi du jour, épaves à fouiller, livraisons payées, carburant | [idees-objectifs.md](idees-objectifs.md) |
 | Conduite inspirée de Burnout 3 | en partie | Freinage en virage, nouvelles façons de lancer une dérive, dérive dosée, sauts, forces appliquées en hauteur | [idees-physique-burnout3.md](idees-physique-burnout3.md) |
-| En faire un jeu d'aventure | rien de commencé, rien de décidé | Tout. Cinq nouveautés retenues par l'analyse : Pete à pied, outils physiques, reliques à combiner, garage où l'on vit, désert qui garde la trace des anciennes parties | [idees-aventure.md](idees-aventure.md) |
+| En faire un jeu d'aventure | première phase codée, pas encore éprouvée en jeu : Pete à pied | Jouer Pete et corriger ([ce qu'il faut éprouver](plan-pete-a-pied.md)). Puis les quatre autres nouveautés retenues : outils physiques, reliques à combiner, garage où l'on vit, désert qui garde la trace des anciennes parties | [idees-aventure.md](idees-aventure.md) |
 | Histoire « Le dernier livreur » | rien de commencé | Tout : tournées, personnages, cinq actes. Les voix ElevenLabs sont payantes | [idees-dernier-livreur.md](idees-dernier-livreur.md) |
 | Titre du jeu | à choisir | 30 propositions, aucune retenue | [idees-titres.md](idees-titres.md) |
 | Multijoueur « La curée » | rien de commencé | Tout : règles partagées, serveur, salons | [multijoueur-arene.md](multijoueur-arene.md) |

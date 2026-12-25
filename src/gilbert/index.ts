@@ -11,6 +11,7 @@ import { release } from '../kit-debris';
 import { random } from '../noise';
 import type { Matter, Spray } from '../spray';
 import type { Terrain } from '../terrain';
+import type { Walker } from '../events/field';
 import type { Vehicle } from '../vehicle';
 import { CHUNK } from '../worldgen';
 import { Board, type BoardStyle } from './board';
@@ -22,6 +23,8 @@ const KEY = 'raptor-drive:gilbert';
 const SHOWN = 700; // m
 const EDGE = 3.5; // m between the road and the work
 const ASIDE = 2.5; // m further for each metre on the right: from the start, it has to stand in the picture
+const ALONE = 3; // m/s of a vehicle left by its driver
+const PETE = new THREE.Vector3(0.32, 0.7, 0.32); // m, half of him
 const DRIVEN = 8; // s on the road before a work left standing counts as spared
 
 /** The works of Gilbert beside the start: built, watched, wrecked and counted. */
@@ -192,16 +195,24 @@ export class Gilbert implements Show {
   // ------------------------------------------------------------- the game goes on
 
   /** After each step of the physics. `driving`: not in the menu. */
-  step(vehicle: Vehicle, honked: number, driving: boolean, dt: number): void {
-    const { truck, pile, play } = this, { x, y, z } = vehicle.chassis.translation(), v = vehicle.chassis.linvel(), half = vehicle.collider.halfExtents();
-    pile.capture(x, z, dt);
-    if (!driving || Math.hypot(x - this.middle.x, z - this.middle.z) > SHOWN) return;
-    truck.at.set(x, y, z);
-    truck.speed.set(v.x, v.y, v.z);
-    if (half) truck.half.set(half.x, half.y, half.z);
+  step(vehicle: Vehicle, honked: number, driving: boolean, dt: number, walker: Walker | null = null): void {
+    const { truck, pile, play } = this, { x, y, z } = vehicle.chassis.translation(), v = vehicle.chassis.linvel(), feet = walker?.position;
+    pile.capture(feet?.x ?? x, feet?.z ?? z, dt);
+    if (!driving || Math.hypot((feet?.x ?? x) - this.middle.x, (feet?.z ?? z) - this.middle.z) > SHOWN) return;
+    // On foot it is Pete they wait for, unless his vehicle goes on without him.
+    const alone = walker && Math.hypot(v.x, v.z) > ALONE;
+    if (walker && !alone) {
+      truck.at.copy(walker.position).y += PETE.y;
+      truck.speed.copy(walker.velocity);
+      truck.half.copy(PETE);
+    } else {
+      truck.at.set(x, y, z);
+      truck.speed.set(v.x, v.y, v.z);
+      truck.half.copy(vehicle.collider.halfExtents()!);
+    }
     this.time += dt;
     this.honked = honked;
-    pile.await(truck, vehicle.drawnHeading);
+    pile.await(truck, walker && !alone ? walker.heading : vehicle.drawnHeading);
     for (const board of this.boards) board.await(truck.at, truck.speed.length(), truck.half.z);
     this.drive(dt);
     const done = play.step?.(this, dt), counted = pile.fallen(play.mark);

@@ -5,10 +5,15 @@ import handbrakeIcon from '@tabler/icons/outline/parking-circle.svg?raw';
 import pauseIcon from '@tabler/icons/outline/player-pause.svg?raw';
 import radioIcon from '@tabler/icons/outline/radio.svg?raw';
 import hornIcon from '@tabler/icons/outline/speakerphone.svg?raw';
+import doorIcon from '@tabler/icons/outline/door-exit.svg?raw';
+import jumpIcon from '@tabler/icons/outline/arrow-big-up-line.svg?raw';
+import abilityIcon from '@tabler/icons/outline/cactus.svg?raw';
 import type { Command } from './input';
 
 const STICK = { reach: 0.38, deadzone: 0.1, curve: 1.4 }; // share of its width to full lock, share of that, above 1: finer around the center
 const LOOK = { x: 0.0025, y: 0.01 }; // share of a full glance per pixel
+const TURN = 0.0062; // rad per pixel, for the view of Pete
+const SPRINT = 1.3; // times the reach of the stick: a thumb pushed out of the circle runs
 const GHOST = 700; // ms, a click this soon after a touch is the same press
 
 type Pedal = 'throttle' | 'reverse' | 'handbrake' | 'boost';
@@ -24,7 +29,10 @@ const ACTIONS: [Command, string, string][] = [
 export const TOUCH_ICONS = {
   throttle: throttleIcon, reverse: brakeIcon, handbrake: handbrakeIcon, boost: boostIcon,
   help: pauseIcon, radio: radioIcon, horn: hornIcon,
+  door: doorIcon, jump: jumpIcon, ability: abilityIcon,
 };
+type Move = 'jump' | 'ability' | 'door';
+const MOVES: [Move, string, string][] = [['ability', 'Se rouler en boule ou prendre racine', abilityIcon], ['jump', 'Sauter, ouvrir le poncho', jumpIcon], ['door', 'Descendre ou monter', doorIcon]];
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -51,6 +59,15 @@ export class TouchControls {
   handbrake = false;
   boost = false;
   look = { x: 0, y: 0 }; // like the right stick of a gamepad
+  /** Pete walks: the stick moves him in every direction. */
+  afoot = false;
+  readonly walk = { x: 0, y: 0 }; // positive = right, up
+  sprint = false;
+  jump = false;
+  door = false;
+  private readonly taps = { jump: false, ability: false };
+  private readonly fingers = new Map<number, Move>();
+  private readonly dragged = { x: 0, y: 0 };
   private readonly base = $('touch-stick');
   private readonly knob = $('touch-knob');
   private readonly pedals = new Map<Pedal, HTMLElement>();
@@ -73,6 +90,12 @@ export class TouchControls {
       this.pedals.set(pedal, button);
       $('touch-pedals').append(button);
     }
+    for (const [move, label, icon] of MOVES) {
+      const button = this.button(label, icon);
+      button.id = `touch-${move}`;
+      (move === 'door' ? $('touch') : $('touch-moves')).append(button);
+      this.listenMove(button, move);
+    }
     $('touch').addEventListener('contextmenu', (e) => e.preventDefault()); // a long press on Android
     onTap($('rescue'), commands.reset);
     this.listenStick($('touch-steering'));
@@ -83,8 +106,10 @@ export class TouchControls {
 
   /** Lifts every finger: they have to be put down again to count. */
   release(): void {
-    if (!this.stick && !this.feet.size && !this.eyes.size) return;
+    if (!this.stick && !this.feet.size && !this.eyes.size && !this.fingers.size) return;
     this.stick = null;
+    this.fingers.clear();
+    this.holdMoves();
     this.feet.clear();
     this.eyes.clear();
     this.look.x = this.look.y = 0;
@@ -97,6 +122,36 @@ export class TouchControls {
     const { spread } = this;
     this.spread = 1;
     return spread;
+  }
+
+  /** rad since last time, to the right and down: for the view of Pete. */
+  takeDrag(): { x: number; y: number } {
+    DRAG.x = this.dragged.x * TURN;
+    DRAG.y = this.dragged.y * TURN;
+    this.dragged.x = this.dragged.y = 0;
+    return DRAG;
+  }
+
+  takeTaps(): { jump: boolean; ability: boolean } {
+    TAPS.jump = this.taps.jump;
+    TAPS.ability = this.taps.ability;
+    this.taps.jump = this.taps.ability = false;
+    return TAPS;
+  }
+
+  private listenMove(button: HTMLElement, move: Move): void {
+    hold(button, (e) => {
+      this.fingers.set(e.pointerId, move);
+      if (move !== 'door') this.taps[move] = true;
+      this.holdMoves();
+    }, () => {}, (id) => { if (this.fingers.delete(id)) this.holdMoves(); });
+  }
+
+  private holdMoves(): void {
+    const down = [...this.fingers.values()];
+    this.jump = down.includes('jump');
+    this.door = down.includes('door');
+    for (const [move] of MOVES) $(`touch-${move}`).classList.toggle('lit', down.includes(move));
   }
 
   private button(label: string, icon: string): HTMLButtonElement {
@@ -131,6 +186,11 @@ export class TouchControls {
   /** From the center, 1 = full lock. */
   private drawStick(dx: number, dy: number): void {
     const { stick, base, knob } = this, { deadzone, curve } = STICK;
+    const push = Math.hypot(dx, dy), share = push > deadzone ? Math.min(1, (push - deadzone) / (1 - deadzone)) / push : 0;
+    this.walk.x = dx * share;
+    this.walk.y = -dy * share;
+    this.sprint = this.afoot && push > SPRINT;
+    base.classList.toggle('sprint', this.sprint);
     const x = Math.min(1, Math.max(-1, dx)), far = Math.abs(x), high = Math.sqrt(1 - x * x); // stays in the circle
     this.steer = Math.sign(x) * (Math.max(0, far - deadzone) / (1 - deadzone)) ** curve;
     base.classList.toggle('held', !!stick);
@@ -182,6 +242,8 @@ export class TouchControls {
       if (!eye) return;
       const before = eyes.size === 2 ? gap() : 0;
       if (!before) {
+        this.dragged.x += e.clientX - eye.x;
+        this.dragged.y += e.clientY - eye.y;
         look.x = Math.min(1, Math.max(-1, look.x + (e.clientX - eye.x) * LOOK.x));
         look.y = Math.min(1, Math.max(-1, look.y + (e.clientY - eye.y) * LOOK.y));
       }
@@ -191,6 +253,8 @@ export class TouchControls {
     }, (id) => { if (eyes.delete(id) && !eyes.size) look.x = look.y = 0; });
   }
 }
+
+const DRAG = { x: 0, y: 0 }, TAPS = { jump: false, ability: false };
 
 /** Follows each finger put down on `zone`, even once it has left it. */
 function hold(zone: HTMLElement, down: (e: PointerEvent) => void, move: (e: PointerEvent) => void, up: (id: number) => void): void {

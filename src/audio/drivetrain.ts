@@ -80,6 +80,11 @@ export class Drivetrain {
     this.trial = 0;
   }
 
+  /** The driver got out. */
+  cut(): void {
+    if (this.running || this.cranking) this.stop();
+  }
+
   private stop(): void {
     this.running = this.cranking = false;
     this.rpm = this.crank = this.load = 0;

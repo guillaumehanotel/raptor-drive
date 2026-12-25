@@ -56,6 +56,26 @@ export const LESSONS: Lesson[] = [
       { label: 'Frein à main', gesture: HOLD, motion: 'slide', keys: [cap('Espace', 'Space')], pad: [cap('A', 'A', 'RB')], touch: [icon('handbrake')] },
       { label: 'Accélérer davantage', gesture: HOLD, motion: 'boost', keys: [cap('Maj', 'ShiftLeft', 'AltLeft')], pad: [cap('X', 'X')], touch: [icon('boost')], touchGesture: 'Maintenir, ou y glisser depuis l’accélérateur' },
       { label: 'Remettre le véhicule sur ses roues', gesture: PRESS, motion: 'upright', keys: [cap('R', 'KeyR')], pad: [cap('Y', 'Y')], touch: [icon('help')], touchGesture: 'Toucher, puis Replacer le véhicule' },
+      { label: 'Descendre du véhicule', gesture: 'Appuyer, à l’arrêt', padGesture: 'Maintenir, à l’arrêt', touchGesture: 'Toucher, à l’arrêt', keys: [cap('X', 'KeyX')], pad: [cap('Y', 'Y')], touch: [icon('door')] },
+    ],
+  },
+  {
+    id: 'foot',
+    actions: [
+      { label: 'Marcher', gesture: HOLD, padGesture: 'Pencher', touchGesture: 'Glisser le pouce', keys: [cap('↑', 'ArrowUp'), cap('←', 'ArrowLeft'), cap('↓', 'ArrowDown'), cap('→', 'ArrowRight')], pad: [cap('Stick gauche', 'StickLeft', 'StickRight')], touch: [cap('Rond', 'touch-stick')] },
+      { label: 'Courir', gesture: HOLD, touchGesture: 'Pousser le pouce hors du rond', keys: [cap('Maj', 'ShiftLeft')], pad: [cap('X', 'X'), cap('RT', 'RT')], touch: [cap('Rond', 'touch-stick')] },
+      { label: 'Sauter', gesture: PRESS, touchGesture: TOUCH, keys: [cap('Espace', 'Space')], pad: [cap('A', 'A')], touch: [icon('jump')] },
+      { label: 'Ouvrir ou fermer le poncho', gesture: 'Appuyer, en l’air', touchGesture: 'Toucher, en l’air', keys: [cap('Espace', 'Space')], pad: [cap('A', 'A')], touch: [icon('jump')] },
+      { label: 'Se rouler en boule', gesture: 'Appuyer, en marchant', touchGesture: 'Toucher, en marchant', keys: [cap('Ctrl', 'ControlLeft'), second('A', 'KeyQ')], pad: [cap('B', 'B')], touch: [icon('ability')] },
+      { label: 'Prendre racine', gesture: 'Appuyer, à l’arrêt', touchGesture: 'Toucher, à l’arrêt', keys: [cap('Ctrl', 'ControlLeft'), second('A', 'KeyQ')], pad: [cap('B', 'B')], touch: [icon('ability')] },
+      { label: 'Monter dans le véhicule', gesture: 'Appuyer, à côté', touchGesture: 'Toucher, à côté', keys: [cap('X', 'KeyX')], pad: [cap('Y', 'Y')], touch: [icon('door')] },
+      { label: 'Siffler le véhicule', gesture: PRESS, touchGesture: TOUCH, keys: [cap('G', 'KeyG')], pad: [cap('Croix →', 'Right')], touch: [icon('horn')] },
+    ],
+    advanced: [
+      { label: 'Sauter du véhicule en marche', gesture: HOLD, keys: [cap('X', 'KeyX')], pad: [cap('Y', 'Y')], touch: [icon('door')] },
+      { label: 'Rebondir en touchant le sol', gesture: 'Appuyer juste avant', touchGesture: 'Toucher juste avant', keys: [cap('Ctrl', 'ControlLeft')], pad: [cap('B', 'B')], touch: [icon('ability')] },
+      { label: 'Marcher lentement', gesture: HOLD, padGesture: 'Pencher un peu', touchGesture: 'Glisser un peu', keys: [cap('Alt', 'AltLeft')], pad: [cap('Stick gauche', 'StickLeft', 'StickRight')], touch: [cap('Rond', 'touch-stick')] },
+      { label: 'Revenir en terrain sûr', gesture: PRESS, touchGesture: 'Toucher, puis Replacer Pete', keys: [cap('R', 'KeyR')], touch: [icon('help')] },
     ],
   },
   {

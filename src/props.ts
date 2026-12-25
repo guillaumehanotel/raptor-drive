@@ -148,6 +148,20 @@ export class Props {
     this.last.set(Infinity, Infinity);
   }
 
+  /** Someone on foot goes round the trunks, and through the bushes. True when one stopped him. */
+  block(at: THREE.Vector3, radius: number): boolean {
+    let stopped = false;
+    for (const item of this.close) {
+      if (item.state !== 'standing' || item.kind !== 'tree' || at.y > item.y + this.models.get(item.prop)!.size.y * item.scale) continue;
+      const dx = at.x - item.x, dz = at.z - item.z, reach = radius + 0.1 * item.scale, d = Math.hypot(dx, dz);
+      if (d >= reach) continue;
+      at.x = item.x + (d > 1e-3 ? dx / d : 1) * reach;
+      at.z = item.z + (d > 1e-3 ? dz / d : 0) * reach;
+      stopped = true;
+    }
+    return stopped;
+  }
+
   /** Once per physics step: what does the truck run over? */
   step(vehicle: Vehicle): void {
     const t = vehicle.chassis.translation();

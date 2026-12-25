@@ -110,7 +110,8 @@ export function drawPad(): { root: SVGElement; keys: Drawn[] } {
 }
 
 /** The screen while driving, as laid out by the style sheet. */
-export function drawTablet(): { root: SVGElement; keys: Drawn[] } {
+/** `afoot`: what Pete has under the right thumb, instead of the pedals. */
+export function drawTablet(afoot = false): { root: SVGElement; keys: Drawn[] } {
   const root = picture(640, 430, 'tablet');
   const keys: Drawn[] = [];
   svg('rect', { x: 2, y: 2, width: 636, height: 426, rx: 30, class: 'case' }, root);
@@ -132,6 +133,12 @@ export function drawTablet(): { root: SVGElement; keys: Drawn[] } {
   const stick = part('touch-stick', 'circle', { cx: 92, cy: 306, r: 62 });
   svg('circle', { cx: 92, cy: 306, r: 26, class: 'line' }, stick);
   for (const [x, turn] of [[46, 270], [138, 90]]) svg('path', { d: ARROW, class: 'arrow', transform: `translate(${x} 306) rotate(${turn})` }, stick);
+  ring('door', 104, 212, 20);
+  if (afoot) {
+    ring('ability', 478, 322, 32);
+    ring('jump', 560, 290, 42);
+    return { root, keys };
+  }
   ring('handbrake', 494, 228, 28);
   ring('boost', 570, 200, 28);
   block('reverse', 464, 268, 60, 100);

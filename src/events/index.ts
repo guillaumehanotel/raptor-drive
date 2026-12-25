@@ -11,7 +11,7 @@ import type { Zombies } from '../zombies';
 import { Air } from './air';
 import { nightAt } from './climate';
 import { Director, Schedule } from './director';
-import { Field } from './field';
+import { Field, type Walker } from './field';
 import { KINDS } from './kinds';
 import { Bulletins } from '../radio/bulletins';
 import { splash } from './kinds/fauna';
@@ -120,25 +120,21 @@ export class Events {
   }
 
   /** Once per image. `driving`: the clock of the events only runs on the road. */
-  update(dt: number, vehicle: Vehicle, camera: THREE.Camera, driving: boolean, inside: boolean): void {
-    const start = performance.now(), { field } = this, { position, quaternion } = vehicle.body, v = vehicle.chassis.linvel();
+  update(dt: number, vehicle: Vehicle, camera: THREE.Camera, driving: boolean, inside: boolean, walker: Walker | null = null): void {
+    const start = performance.now(), { field } = this;
     field.dt = dt;
     field.time += dt;
     field.honked += dt;
     field.hour = this.daylight.hour;
     field.night = nightAt(this.daylight.hour);
-    field.vehicle = vehicle;
     field.shake *= Math.exp(-dt * 2.6);
     camera.getWorldPosition(field.eye);
-    const { truck } = field, half = vehicle.collider.halfExtents()!;
-    Object.assign(truck, { x: position.x, y: position.y, z: position.z, vx: v.x, vy: v.y, vz: v.z, speed: Math.hypot(v.x, v.z), heading: vehicle.drawnHeading });
-    truck.half.set(half.x, half.y, half.z);
-    truck.turn.copy(quaternion);
+    field.locate(vehicle, walker);
     const sight = this.terrain.viewDistance;
     this.stage.begin(field.eye, sight);
     this.puffs.begin(field.eye);
     this.puffs.light.copy(this.daylight.tint);
-    this.sound.begin(field.eye, truck.heading, inside);
+    this.sound.begin(field.eye, walker ? walker.view : field.truck.heading, inside);
     this.weather.begin();
     if (this.enabled) {
       field.begin();

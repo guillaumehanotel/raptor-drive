@@ -65,14 +65,16 @@ export class Help {
   }
 
   /** `playing`: from the road, otherwise from the title screen. */
-  open(playing: boolean): void {
+  open(playing: boolean, afoot = false): void {
     if (this.isOpen) return;
     if (!this.pages.length) this.build();
     this.isOpen = true;
     this.down.clear();
     this.hovered = null;
     this.dialog.dataset.from = playing ? 'road' : 'home';
-    this.show(0);
+    this.dialog.classList.toggle('afoot', afoot);
+    $('pause-reset').textContent = afoot ? 'Replacer Pete' : 'Replacer le véhicule';
+    this.show(afoot ? LESSONS.findIndex(({ id }) => id === 'foot') : 0);
     this.dialog.showModal();
     $('resume').focus({ preventScroll: true });
     this.onToggle(true, []);
@@ -108,7 +110,7 @@ export class Help {
       if (on && action.motion) motions.add(action.motion);
     }
     for (const { element, codes } of drawn) element.classList.toggle('lit', codes.some((code) => lit.has(code)));
-    if (car) for (const motion of LESSONS[0].actions) car.classList.toggle(motion.motion!, motions.has(motion.motion!));
+    if (car) for (const { motion } of LESSONS[0].actions) if (motion) car.classList.toggle(motion, motions.has(motion));
   }
 
   private show(index: number): void {
@@ -147,12 +149,12 @@ export class Help {
       const drawings = panel.querySelector('.drawings')!;
       const boards = make('div', 'boards keys', add('board', drawKeyboard()));
       const pads = make('div', 'boards buttons', add('board', drawPad()));
-      const tablet = make('div', 'boards touches', add('board', drawTablet()));
+      const tablet = make('div', 'boards touches', add('board', drawTablet(id === 'foot')));
       const under = panel.querySelector<HTMLElement>('.under')!;
       if (id === 'drive') {
         page.car = drawCar();
         under.prepend(page.car);
-      } else if (id === 'camera') under.append(add('keys', drawMouse()));
+      } else if (id === 'camera' || id === 'foot') under.append(add('keys', drawMouse()));
       drawings.prepend(boards, pads, tablet);
 
       const rows = panel.querySelector('.rows')!;

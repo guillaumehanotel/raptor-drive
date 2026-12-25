@@ -17,6 +17,7 @@ const TITLE_GAP = 150; // s between two big titles, regions go by fast
 const NEWS_TIME = 3; // s the place just found or reached stays written
 const SUGGEST_KEY = 'raptor-drive:destination';
 const KILL_TIME = 1800; // ms the count stays on a touch screen
+const BESIDE = 12; // m, closer than that the vehicle needs no mark
 const RESULT_TIME = 1.4; // s a finished jump or drift stays on screen
 
 export interface HudState {
@@ -37,6 +38,7 @@ export interface HudState {
   boosting: boolean;
   mega: number; // s left of the stronger boost
   kills: number | null; // monsters run over, null without monsters
+  parked: { x: number; z: number } | null; // the vehicle, when Pete is on foot
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!;
@@ -130,7 +132,7 @@ export class Hud {
   }
 
   update(s: HudState, dt: number): void {
-    this.speedometer.update(s.speed, s.rpm, s.gear, s.boosting);
+    if (!s.parked) this.speedometer.update(s.speed, s.rpm, s.gear, s.boosting);
     this.navigation(s, dt);
     this.tricks(s, dt);
     this.score(s.kills);
@@ -142,7 +144,7 @@ export class Hud {
     const helpless = s.upright < 0.45 || (stopped && s.driving);
     this.stuck = helpless && !s.airborne ? this.stuck + dt : 0;
     setHidden($('rescue'), this.stuck < (s.upright < 0.45 ? 0.8 : 2));
-    this.tutorial.update(s, dt, !$('rescue').hidden);
+    this.tutorial.update(s, dt, !!s.parked || !$('rescue').hidden);
   }
 
   private score(kills: number | null): void {
@@ -192,10 +194,12 @@ export class Hud {
       sights.push({ sight: 'goal', bearing: bearing(dx, dz), distance, pinned: true });
       if (this.news.left <= 0) setText($('mission'), `${this.discoveries.knows(goal) ? SITE_NAMES[goal.kind] : UNKNOWN} · ${formatDistance(distance)}${this.step(1)}`);
     }
+    const away = s.parked ? Math.hypot(s.parked.x - s.x, s.parked.z - s.z) : 0;
+    if (s.parked && away > BESIDE) sights.push({ sight: 'vehicle', bearing: bearing(s.parked.x - s.x, s.parked.z - s.z), distance: away, pinned: true });
     if (this.news.left > 0) setText($('mission'), this.news.text);
     setHidden($('mission'), !goal && this.news.left <= 0);
     this.compass.draw(bearing(Math.sin(s.view), Math.cos(s.view)), sights.sort((a, b) => a.distance - b.distance));
-    this.minimap.update(s.x, s.z, s.view, s.heading, s.speed, dt, goal);
+    this.minimap.update(s.x, s.z, s.view, s.heading, s.speed, dt, goal, s.parked);
 
     const region = this.regions.at(s.x, s.z);
     this.sinceTitle += dt;
@@ -221,7 +225,8 @@ export class Hud {
         this.settleTitle();
       }
     }
-    setText($('details'), home > 60 ? `${clock(s.hour)} · ${formatDistance(home)} du départ` : clock(s.hour));
+    if (s.parked) setText($('details'), away > BESIDE ? `${clock(s.hour)} · véhicule à ${formatDistance(away)}` : clock(s.hour));
+    else setText($('details'), home > 60 ? `${clock(s.hour)} · ${formatDistance(home)} du départ` : clock(s.hour));
   }
 
   /** The big title flies to the corner where the name of the region stays. */

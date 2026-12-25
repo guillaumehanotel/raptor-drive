@@ -173,8 +173,8 @@ export const GEOLOGY: EventKind[] = [
         // The truck goes with it.
         const { truck } = field, dx = truck.x - h.x, dz = truck.z - h.z, v = dx * Math.sin(h.yaw) + dz * Math.cos(h.yaw), u = dx * Math.cos(h.yaw) - dz * Math.sin(h.yaw);
         if (power > 0.05 && Math.abs(u) < 24 && v > -14 && v < 40) {
-          const { chassis } = field.vehicle, push = chassis.mass() * 7 * power * dt;
-          chassis.applyImpulse({ x: Math.sin(h.yaw) * push, y: 0, z: Math.cos(h.yaw) * push }, true);
+          const { subject } = field, push = subject.mass() * 7 * power * dt;
+          subject.applyImpulse({ x: Math.sin(h.yaw) * push, y: 0, z: Math.cos(h.yaw) * push }, true);
           field.terrain.slicks.push({ x: truck.x, z: truck.z, radius: 6, strength: 0.7 * power });
           field.shake = Math.max(field.shake, 0.4 * power);
         }
@@ -274,8 +274,8 @@ export const GEOLOGY: EventKind[] = [
       field.shake = Math.max(field.shake, 0.75 * k);
       field.sound.loop('quake', 'rumble', null, 1.1 * k, 1, 0.62);
       if (k > 0.2 && field.roll(Math.floor(age * 5), h.seed) < 0.6) {
-        const { chassis } = field.vehicle, m = chassis.mass() * k * dt * 9;
-        chassis.applyImpulse({ x: (roll(Math.floor(age * 5)) - 0.5) * m, y: m * 0.35, z: (roll(Math.floor(age * 5) + 200) - 0.5) * m }, true);
+        const { subject } = field, m = subject.mass() * k * dt * 9;
+        subject.applyImpulse({ x: (roll(Math.floor(age * 5)) - 0.5) * m, y: m * 0.35, z: (roll(Math.floor(age * 5) + 200) - 0.5) * m }, true);
       }
       // Dust jumps from the ground, more from the walls.
       for (let n = 0; n < 34; n++) {

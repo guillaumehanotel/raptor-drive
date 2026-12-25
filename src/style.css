@@ -89,6 +89,17 @@ kbd.lit { padding: 1px 7px 1px; background: var(--amber); box-shadow: inset 0 -1
   font: 700 22px/1.2 var(--display); }
 #rescue[hidden] { translate: -50% -10px; }
 #rescue kbd { margin-right: 6px; font-size: 20px; }
+/* What the door button does here. */
+#prompt { position: fixed; inset: auto 0 24vh; display: flex; align-items: center; gap: 10px; width: max-content; margin: auto; padding: 9px 18px 9px 11px; background: rgb(24 28 32 / 0.8);
+  font: 700 23px/1.2 var(--display); cursor: pointer; }
+#prompt[hidden] { display: none; }
+#prompt kbd { min-width: 30px; height: 30px; font-size: 20px; }
+#prompt.said { padding-inline: 18px; color: var(--amber); }
+#prompt.said kbd { display: none; }
+
+/* Pete walks: nothing left of the dials. */
+body.on-foot :is(#speedometer, #touch-pedals, #tricks, #rescue, #lesson) { display: none; }
+body.on-foot:not(.touch) #kills { bottom: var(--margin); }
 
 /* How to play: one button on the road, a whole screen behind it */
 #help-button, #help, #lesson { font-family: 'Atkinson Hyperlegible', Barlow, system-ui, sans-serif; }
@@ -112,7 +123,7 @@ kbd.lit { padding: 1px 7px 1px; background: var(--amber); box-shadow: inset 0 -1
 #help h1 { margin: 0; font: 700 3em/1 var(--display); text-transform: uppercase; letter-spacing: 0.02em; }
 #help p { margin: 0; }
 #help-paused { font-size: 1.25em; color: var(--muted); }
-#help[data-from='home'] :is(#help-paused, .road, #radio-button), #help[data-from='road'] .home { display: none; }
+#help[data-from='home'] :is(#help-paused, .road, #radio-button), #help[data-from='road'] .home, #help.afoot #pause-view { display: none; }
 #help :focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
 
 #help-tabs { display: flex; align-items: center; gap: 0.6em; margin-top: 1.3em; border-bottom: 2px solid rgb(242 239 230 / 0.2); }
@@ -292,7 +303,7 @@ body:is(.pad, .touch) .keys, body:not(.pad) .buttons, body:not(.touch) .touches,
 #radio-steps i { width: 9px; height: 14px; background: rgb(242 239 230 / 0.17); }
 #radio-steps i.on { background: var(--amber); }
 #title, #verdict, #tricks, #rescue, #help-button, #lesson, #credit { transition-property: display, opacity, translate; }
-.tuning :is(#touch, #title, #verdict, #tricks, #rescue, #help-button, #lesson, #credit) { opacity: 0; }
+.tuning :is(#touch, #title, #verdict, #tricks, #rescue, #prompt, #help-button, #lesson, #credit) { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { #stations button, #stations img { transition: none; } }
 
 #credit { position: fixed; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 11px; opacity: 0.75; pointer-events: none; }
@@ -434,11 +445,11 @@ body:has(#verdict:not([hidden])) #tricks { translate: 0 11vh; }
 body.menu:has(#garage:not([hidden])) #credit { display: none; } /* behind the vehicles; also under Crédits */
 
 /* The HUD waits for the driver. */
-body.menu :is(#touch, #place, #compass, #title, #verdict, #tricks, #rescue, #map, #playing, #help-button, #lesson, #kills, #speedometer) { visibility: hidden; opacity: 0; }
+body.menu :is(#touch, #place, #compass, #title, #verdict, #tricks, #rescue, #prompt, #map, #playing, #help-button, #lesson, #kills, #speedometer) { visibility: hidden; opacity: 0; }
 /* Drawn once under the loading screen, which must not be opaque or the browser would skip what it covers. */
 body.rehearsal :is(#touch, #place, #compass, #title, #tricks, #rescue, #map, #playing, #help-button, #lesson, #kills, #speedometer) { visibility: visible; opacity: 1; }
 body.rehearsal #loading { opacity: 0.999; transition: none; }
-body.arriving :is(#touch, #place, #compass, #title, #map, #playing, #help-button, #lesson, #kills, #speedometer) { animation: arrive 0.8s backwards; }
+body.arriving :is(#touch, #place, #compass, #title, #prompt, #map, #playing, #help-button, #lesson, #kills, #speedometer) { animation: arrive 0.8s backwards; }
 @keyframes arrive { from { opacity: 0; } }
 
 @media (max-width: 1100px) { #compass { width: 320px; height: auto; } #region { font-size: 26px; } }
@@ -510,7 +521,23 @@ body.touch > :not(dialog, main) { touch-action: none; }
 #touch-boost::before { content: ''; position: absolute; inset: -4px; border-radius: 50%; background: conic-gradient(var(--amber) var(--left, 0%), transparent 0);
   mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); }
 #touch-boost.lit::before { background: conic-gradient(var(--bone) var(--left, 0%), transparent 0); }
+/* On foot: a jump under the right thumb, the cactus beside it. The rest of that side turns the view. */
+#touch > #touch-moves { position: fixed; right: var(--margin); bottom: var(--thumbs); display: none; align-items: flex-end; gap: calc(12px * var(--unit)); pointer-events: none; }
+.on-foot #touch > #touch-moves { display: flex; }
+#touch-moves button { width: calc(76px * var(--unit)); height: calc(76px * var(--unit)); border-radius: 50%; pointer-events: auto; }
+#touch-moves #touch-jump { order: 1; width: calc(92px * var(--unit)); height: calc(92px * var(--unit)); margin-bottom: calc(26px * var(--unit)); }
+#touch #touch-moves svg { width: 42%; height: 42%; }
+#touch #touch-door { position: fixed; z-index: 1; left: calc(var(--margin) + 54px); bottom: calc(var(--thumbs) + var(--stick) + 10px); width: 44px; height: 44px; border-radius: 50%; }
+.on-foot:not(.near-vehicle) #touch #touch-door { display: none; }
+.near-vehicle #touch #touch-door { opacity: 1; background: var(--bone); color: var(--graphite); }
+#touch-stick.sprint { box-shadow: 0 0 0 5px rgb(233 163 75 / 0.55); }
+.tilting #touch #touch-door { bottom: var(--thumbs); }
+/* A tilted phone steers a vehicle, not a cactus. */
+.tilting.on-foot #touch-steering { display: block; }
+.tilting.on-foot #touch :is(#touch-horn, #touch-door) { bottom: calc(var(--thumbs) + var(--stick) + 10px); }
 .lefty #touch-steering { left: auto; right: 0; }
+.lefty #touch > #touch-moves { right: auto; left: var(--margin); flex-direction: row-reverse; }
+.lefty #touch #touch-door { left: auto; right: calc(var(--margin) + 54px); }
 .lefty #touch-stick, .lefty #touch #touch-horn { left: auto; right: var(--margin); }
 .lefty #touch-pedals { right: auto; left: 0; padding-inline: var(--margin) 24px; }
 /* Seen while they are being adjusted. */
@@ -542,6 +569,9 @@ body.menu:has(#settings :is(#touch-size, #touch-opacity, [name^='touch-']):focus
 .touch #lesson { bottom: calc(var(--floor) + 72px); max-width: calc(100vw - 2 * var(--margin) - var(--stick) - 2 * var(--pedal) - 80px); padding: 14px 22px; font-size: clamp(18px, 2.8vh, 26px); }
 .touch #rescue { min-height: 44px; display: flex; align-items: center; }
 .touch #rescue[hidden] { display: none; }
+.touch #prompt { bottom: calc(var(--floor) + 74px); min-height: 26px; padding-inline: 18px; }
+/* No compass on a small screen: the way back to the vehicle is written. */
+.touch.on-foot #details { display: block; }
 #help kbd svg:not(.glyph), #lesson kbd svg:not(.glyph) { width: 1em; height: 1em; }
 .tablet .key .line { stroke-width: 2; }
 .tablet .key.used .line { stroke: var(--graphite); }
@@ -560,7 +590,7 @@ body.menu:has(#settings :is(#touch-size, #touch-opacity, [name^='touch-']):focus
   .touch #tricks { top: 24px; }
   .touch #drift-gauge { width: 56px; }
 }
-@media (orientation: portrait) { .touch #lesson, .touch #rescue { bottom: calc(var(--thumbs) + var(--gas) + var(--round) + 40px); } .touch #lesson { max-width: 80vw; } }
+@media (orientation: portrait) { .touch :is(#lesson, #rescue, #prompt) { bottom: calc(var(--thumbs) + var(--gas) + var(--round) + 40px); } .touch #lesson { max-width: 80vw; } }
 @media (max-height: 640px) { .touch #playing { display: none; } }
 @media (min-height: 501px) and (max-height: 640px) and (orientation: landscape) { .touch #menu #logo { margin-bottom: 20px; font-size: 100px; } .touch #menu :is(#motto, #story) { display: none; } .touch #menu > nav { height: auto; } }
 
@@ -582,7 +612,7 @@ body.menu:has(#settings :is(#touch-size, #touch-opacity, [name^='touch-']):focus
   body.touch { --fit: 1; --map: 0.32; }
   .touch #region { font-size: 17px; }
   .touch #mission { font-size: 14px; }
-  .touch #rescue { font-size: 18px; white-space: nowrap; }
+  .touch :is(#rescue, #prompt) { font-size: 18px; white-space: nowrap; }
   .touch #lesson { font-size: 17px; }
   .touch #map-legend { gap: 8px 22px; max-width: calc(100% - 24px); padding: 9px 14px; font-size: 17px; }
   .touch #map-legend kbd { height: 26px; padding: 0 8px 2px; font-size: 15px; }
@@ -621,6 +651,8 @@ body.menu:has(#settings :is(#touch-size, #touch-opacity, [name^='touch-']):focus
   /* Beside the stick: over it, there is the map. */
   .touch #touch #touch-horn { left: calc(var(--margin) + var(--stick) + 8px); bottom: var(--thumbs); }
   .lefty #touch #touch-horn { left: auto; right: calc(var(--margin) + var(--stick) + 8px); }
+  .touch #touch #touch-door, .touch.tilting.on-foot #touch #touch-door { left: calc(var(--margin) + var(--stick) + 60px); bottom: var(--thumbs); }
+  .touch.lefty #touch #touch-door { left: auto; right: calc(var(--margin) + var(--stick) + 60px); }
 }
 @media (max-width: 600px) and (orientation: portrait) {
   body.touch { --thumbs: calc(var(--floor) + 78px); }

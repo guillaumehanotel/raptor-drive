@@ -43,8 +43,8 @@ export function whirl(field: Field, at: { x: number; y: number; z: number }, o: 
   const { truck } = field, dx = truck.x - at.x, dz = truck.z - at.z, away = Math.hypot(dx, dz), inside = clamp(1.25 - away / (radius * 1.6));
   if (inside > 0 && truck.y < at.y + height) {
     field.weather.add({ sand: 0.55 * inside * strength, storm: (big ? 0.75 : Math.min(0.5, 0.24 + radius * 0.03)) * inside * strength, wind: 2.5 * inside });
-    const { chassis } = field.vehicle, k = chassis.mass() * field.dt * strength * inside * Math.min(big ? 16 : 5, 1 + radius * 0.4) / (away + 0.8);
-    chassis.applyImpulse({ x: dz * k, y: big ? chassis.mass() * field.dt * 5 * inside : 0, z: -dx * k }, true);
+    const { subject } = field, k = subject.mass() * field.dt * strength * inside * Math.min(big ? 16 : 5, 1 + radius * 0.4) / (away + 0.8);
+    subject.applyImpulse({ x: dz * k, y: big ? subject.mass() * field.dt * 5 * inside : 0, z: -dx * k }, true);
   }
   for (const { thing } of field.loose) {
     const p = thing.body.translation(), x = p.x - at.x, z = p.z - at.z, r = Math.hypot(x, z) + 0.5;

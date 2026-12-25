@@ -2,7 +2,7 @@ import { minor, type Site } from './atlas';
 import type { Discoveries } from './discovery';
 import { BONE, GRAPHITE } from './palette';
 import { INK, paper, relief, SAND } from './paper';
-import { drawPictogram } from './pictograms';
+import { drawPete, drawPictogram } from './pictograms';
 import { drawSite, drawUnknown } from './site-icons';
 import { distanceTo, type Terrain } from './terrain';
 import { FULL, type Sheet, sizeOf } from './survey';
@@ -31,8 +31,8 @@ export class Minimap {
     this.context.scale(ratio, ratio);
   }
 
-  /** `goal` stays on the rim until it is in range. `view` is the direction shown upward, `heading` the one the truck points to (radians). Going fast shows farther. */
-  update(x: number, z: number, view: number, heading: number, speed: number, dt: number, goal: { x: number; z: number } | null): void {
+  /** `goal` and `parked`, the vehicle Pete got out of, stay on the rim until they are in range. `view` is the direction shown upward, `heading` the one the truck points to (radians). Going fast shows farther. */
+  update(x: number, z: number, view: number, heading: number, speed: number, dt: number, goal: { x: number; z: number } | null, parked: { x: number; z: number } | null = null): void {
     const wanted = RANGE.still + (RANGE.fast - RANGE.still) * Math.min(1, Math.abs(speed) / FAST);
     this.range += (wanted - this.range) * (1 - Math.exp(-ZOOM_RATE * dt));
     this.wait -= dt;
@@ -82,14 +82,22 @@ export class Minimap {
       drawPictogram(c, 'goal', gx * within, gy * within, 20);
     }
 
+    if (parked) {
+      const [px, py] = toScreen(parked.x - x, parked.z - z), within = Math.min(1, (RADIUS - 16) / Math.max(Math.hypot(px, py), 1));
+      drawPictogram(c, 'vehicle', px * within, py * within, 24);
+    }
+
     c.rotate(view - heading);
-    c.beginPath();
-    c.moveTo(0, -13);
-    c.lineTo(9, 10);
-    c.lineTo(0, 5);
-    c.lineTo(-9, 10);
-    c.closePath();
-    this.ink(BONE, 2.5);
+    if (parked) drawPete(c, 25);
+    else {
+      c.beginPath();
+      c.moveTo(0, -13);
+      c.lineTo(9, 10);
+      c.lineTo(0, 5);
+      c.lineTo(-9, 10);
+      c.closePath();
+      this.ink(BONE, 2.5);
+    }
     c.restore();
 
     c.beginPath();

@@ -35,6 +35,23 @@ export const spread = (d: number): number => (0.9 * d) / (d + 90) + 0.0042 * d;
 /** Less light gets here from far away. */
 const dim = (d: number): number => 1 - 0.5 * smooth(80, 900, d);
 
+/** Whoever is pushed by the wind, the water and the blasts: a vehicle, or Pete. */
+export interface Subject {
+  mass(): number;
+  linvel(): { x: number; y: number; z: number };
+  applyImpulse(impulse: { x: number; y: number; z: number }, wake: boolean): void;
+}
+
+/** The player out of his vehicle. */
+export interface Walker {
+  readonly position: THREE.Vector3; // his feet
+  readonly velocity: THREE.Vector3;
+  readonly heading: number;
+  readonly view: number; // rad, where the camera looks
+  readonly subject: Subject;
+}
+const PETE = new THREE.Box3(new THREE.Vector3(-0.32, -0.7, -0.32), new THREE.Vector3(0.32, 0.72, 0.32)); // around his middle
+
 export interface Drive { roll?: number; steer?: number; lights?: number; braking?: boolean; bounce?: number }
 
 /** Everything an event may use: the ground, the truck, things to show, sounds, bodies, weather. */
@@ -46,6 +63,28 @@ export class Field {
   readonly eye = new THREE.Vector3();
   readonly truck = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, speed: 0, heading: 0, half: new THREE.Vector3(1, 0.8, 2.6), turn: new THREE.Quaternion() };
   vehicle!: Vehicle;
+  /** Set when the player is on foot: `truck` above is him then. */
+  walker: Walker | null = null;
+  get subject(): Subject { return this.walker?.subject ?? this.vehicle.chassis; }
+  get extent(): THREE.Box3 { return this.walker ? PETE : this.vehicle.extent; }
+
+  /** Where the player is, at the start of each image. */
+  locate(vehicle: Vehicle, walker: Walker | null): void {
+    this.vehicle = vehicle;
+    this.walker = walker;
+    const { truck } = this;
+    if (walker) {
+      const { position: { x, y, z }, velocity: v, heading } = walker;
+      Object.assign(truck, { x, y: y - PETE.min.y, z, vx: v.x, vy: v.y, vz: v.z, speed: Math.hypot(v.x, v.z), heading });
+      truck.half.copy(PETE.max);
+      truck.turn.setFromAxisAngle(UP, heading);
+      return;
+    }
+    const { x, y, z } = vehicle.body.position, v = vehicle.chassis.linvel();
+    Object.assign(truck, { x, y, z, vx: v.x, vy: v.y, vz: v.z, speed: Math.hypot(v.x, v.z), heading: vehicle.drawnHeading });
+    truck.half.copy(vehicle.collider.halfExtents()!);
+    truck.turn.copy(vehicle.body.quaternion);
+  }
   air!: Air;
   litter: Litter | null = null;
   land!: Land;
@@ -294,8 +333,8 @@ export class Field {
 
   /** Throws the truck and the loose things away from a point. */
   push(at: Point, strength: number): void {
-    const { chassis } = this.vehicle, p = chassis.translation(), dx = p.x - at.x, dz = p.z - at.z, d = Math.max(2, Math.hypot(dx, dz)), kick = chassis.mass() * Math.min(5, strength * 3 / d);
-    chassis.applyImpulse({ x: (dx / d) * kick, y: kick * 0.7, z: (dz / d) * kick }, true);
+    const { subject, truck } = this, dx = truck.x - at.x, dz = truck.z - at.z, d = Math.max(2, Math.hypot(dx, dz)), kick = subject.mass() * Math.min(5, strength * 3 / d);
+    subject.applyImpulse({ x: (dx / d) * kick, y: kick * 0.7, z: (dz / d) * kick }, true);
     for (const { thing } of this.loose) {
       const q = thing.body.translation(), x = q.x - at.x, z = q.z - at.z, e = Math.max(1, Math.hypot(x, z)), k = thing.body.mass() * Math.min(14, strength * 9 / e);
       if (e < strength * 6) thing.body.applyImpulse({ x: (x / e) * k, y: k * 0.8, z: (z / e) * k }, true);
