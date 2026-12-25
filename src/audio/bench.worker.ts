@@ -4,8 +4,8 @@ import { SCENARIOS, STEP, TestDrive } from './scenarios';
 import { Simulated } from './simulated';
 import { type Telemetry, VehicleSynth } from './synth';
 
-/** One vehicle, and how its engine is made: without the simulator, by RawCommit. */
-export interface Trial { motor: Motor; voice: Voice; engine: ArrayBuffer | null; rate: number }
+/** One vehicle, and how its engine is made: without the simulator, by RawCommit. `swap`: the engine of another vehicle. */
+export interface Trial { motor: Motor; swap?: Motor; voice: Voice; engine: ArrayBuffer | null; rate: number }
 /** The same on a drive of scenarios.ts, or without one just as `telemetry` says, which always has the last word. */
 export interface Take extends Trial { scenario?: string; telemetry: Partial<Telemetry> }
 /** µs to make a block of 128 samples: the mean, and what one block in a hundred takes. */
@@ -34,7 +34,7 @@ async function cost(trial: Trial): Promise<Cost> {
   const synth = await synthesizer(trial), slices: number[] = [];
   // The first drive lets the compiler finish its work.
   for (const [counted, id] of ['revs', 'hundred'].entries()) {
-    const drive = new TestDrive(own(trial.motor), find(id)), blocks = (Math.min(LONGEST, drive.scenario.seconds) * trial.rate) / BLOCK;
+    const drive = new TestDrive(own(trial.motor), find(id), own(trial.swap ?? trial.motor)), blocks = (Math.min(LONGEST, drive.scenario.seconds) * trial.rate) / BLOCK;
     for (let block = 0, due = 0; block < blocks; block += SLICE) {
       const from = performance.now();
       for (let i = 0; i < SLICE; i++) {
@@ -51,7 +51,7 @@ async function cost(trial: Trial): Promise<Cost> {
 
 /** How loud it sounds, in dB, on the first seconds of the drive. */
 async function loudness(take: Take): Promise<number> {
-  const synth = await synthesizer(take), drive = take.scenario ? new TestDrive(own(take.motor), find(take.scenario)) : null, seconds = Math.min(8, drive?.scenario.seconds ?? 1.5);
+  const synth = await synthesizer(take), drive = take.scenario ? new TestDrive(own(take.motor), find(take.scenario), own(take.swap ?? take.motor)) : null, seconds = Math.min(8, drive?.scenario.seconds ?? 1.5);
   const state = [0, 0, 0, 0, 0, 0, 0, 0];
   let sum = 0, count = 0;
   for (let due = 0; count < seconds * take.rate; count += BLOCK) {

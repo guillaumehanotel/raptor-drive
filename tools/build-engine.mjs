@@ -40,16 +40,16 @@ constexpr Setting TUNED[] = {\n${rows.join('\n')}\n};\n`);
   const { tune, memory } = await trial();
   const cells = [];
   write(NAMES.map((name, i) => {
-    const { idle, redline } = MOTORS[name], [exhaust, intake, mechanical, trim, used] = new Float64Array(memory.buffer, tune(i, idle, redline), 5);
-    if (used > CELLS * 0.98) throw new Error(`${name} : tuyaux trop longs pour la mémoire (${used} cases)`);
-    cells.push(used);
+    const { idle, redline } = MOTORS[name], [exhaust, intake, mechanical, trim, usual, longest] = new Float64Array(memory.buffer, tune(i, idle, redline), 6);
+    if (longest > CELLS) throw new Error(`${name} : tuyaux trop longs pour la mémoire (${longest} cases)`);
+    cells.push([usual, longest]);
     return `    {${idle}, ${redline}, {${[exhaust, intake, mechanical, trim].map((x) => x.toPrecision(6)).join(', ')}}}, // ${name}`;
   }));
   emscripten(TARGET, own);
   chmodSync(TARGET, 0o644);
   const needs = WebAssembly.Module.imports(await WebAssembly.compile(readFileSync(TARGET)));
   if (needs.length) throw new Error(`${TARGET} demande ${JSON.stringify(needs)}`);
-  console.log(`${TARGET} : ${(readFileSync(TARGET).length / 1024).toFixed(0)} Kio, ${NAMES.length} moteurs, tuyaux ${Math.max(...cells)} cases sur ${CELLS}`);
+  console.log(`${TARGET} : ${(readFileSync(TARGET).length / 1024).toFixed(0)} Kio, ${NAMES.length} moteurs, tuyaux ${Math.max(...cells.map(([usual]) => usual))} cases sur ${CELLS}, ${Math.max(...cells.map(([, longest]) => longest))} pour l'échappement le plus long`);
 }
 
 async function trial() {

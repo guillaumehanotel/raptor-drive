@@ -3,6 +3,7 @@
 //
 // Compiled to src/audio/engine.wasm by node tools/build-engine.mjs. The sieve and the level control come from the Studio of FIRING ORDER.
 #include "core.hpp"
+#include "exhaust.hpp"
 #include "motors.hpp"
 #include "tuned.hpp"
 #ifdef TUNING
@@ -34,6 +35,7 @@ double rpm = 0, gas = 0, sag = 0, blink = 0, fury = 0;
 Four depth{};                                                 // below 30 Hz: nobody hears it, but it would fool the level control
 float dive = 0;
 double loudness = 0, gain = 1, breathing = 1;
+float bold = 1;                                               // of the pipes alone
 float tracks[4][LONGEST];
 
 /** Without a throttle, the model of a diesel puffs as loud with no fuel as with all of it. On a real one, the turbine and the silencers stop that. */
@@ -51,9 +53,10 @@ void step() {
     past[newest] = past[newest + TAPS] = Four{static_cast<float>(a), static_cast<float>(b), static_cast<float>(c), static_cast<float>(d)};
 }
 
-EngineSpec specOf(int motor, double idle, double redline) {
+EngineSpec specOf(int motor, double idle, double redline, const motors::Exhaust& exhaust = {}) {
     EngineSpec spec;
     motors::describe(motors::NAMES[motor], spec);
+    motors::refit(spec, exhaust);
     spec.idle = idle; spec.redline = redline;
     return spec;
 }
@@ -85,11 +88,13 @@ double idle(int motor) { return TUNED[motor].idle; }
 double redline(int motor) { return TUNED[motor].redline; }
 float* track(int i) { return tracks[i]; }
 
-/** Another engine takes the place of this one, already turning at that speed. */
-void choose(int motor, double turning) {
+/** Another engine takes the place of this one, already turning at that speed. Its exhaust: see exhaust.hpp. The levels stay those of its own, so that a louder one is louder. */
+void choose(int motor, double turning, double silencer, double length, double uneven, int exits) {
+    const motors::Exhaust exhaust{silencer, length, uneven, exits};
     chosen = motor;
-    tank.used = 0;
-    engine.start(specOf(motor, TUNED[motor].idle, TUNED[motor].redline), TUNED[motor].levels, tank);
+    tank.clear();
+    engine.start(specOf(motor, TUNED[motor].idle, TUNED[motor].redline, exhaust), TUNED[motor].levels, tank);
+    bold = static_cast<float>(motors::louder(exhaust));
     engine.frenzy = motors::frenzyOf<Frenzy>(motors::NAMES[motor]);
     engine.governed = false;                                  // the game says how fast it turns, and it may be too fast
     for (Four& x : past) x = Four{};
@@ -132,17 +137,21 @@ void render(int frames, double turning, double pedal, int cut, int limiting, dou
     for (int n = 0; n < frames; ++n) {
         gain += rise;
         for (auto& t : tracks) t[n] = limit(t[n] * static_cast<float>(gain));
+        tracks[0][n] *= bold; tracks[1][n] *= bold;
     }
 }
 
 #ifdef TUNING
 // The rest only serves tools/build-engine.mjs, in a version that is thrown away.
 
-/** The levels of an engine and the air it needs to idle, then how many cells its pipes take. */
+/** The levels of an engine and the air it needs to idle, then how many cells its pipes take, with its own exhaust and with the longest. */
 double* tune(int motor, double idle, double redline) {
-    static double found[5];
+    static double found[6];
     const Tuned t = Engine::measure(specOf(motor, idle, redline), tank);
-    found[0] = t.exhaust; found[1] = t.intake; found[2] = t.mechanical; found[3] = t.idleTrim; found[4] = static_cast<double>(tank.used);
+    found[0] = t.exhaust; found[1] = t.intake; found[2] = t.mechanical; found[3] = t.idleTrim; found[4] = static_cast<double>(tank.asked);
+    tank.clear();
+    engine.start(specOf(motor, idle, redline, {1, 2, 1, 2}), {}, tank);
+    found[5] = static_cast<double>(tank.asked);
     return found;
 }
 
@@ -150,7 +159,7 @@ Meter meter;
 
 /** The drives of reference.cpp: starts one, */
 void rehearse(int motor, double idle, double redline, int seed) {
-    tank.used = 0;
+    tank.clear();
     engine.start(specOf(motor, idle, redline), {}, tank, seed);
     meter = Meter();
 }

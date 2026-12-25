@@ -1,6 +1,6 @@
 import { tuningOf } from '../profiles';
 import { clamp, lerp } from './math';
-import { type Gearbox, limiterOf, type Motor, MOTORS } from './motors';
+import { fitted, type Gearbox, limiterOf, type Motor, MOTORS, type MotorSpec } from './motors';
 
 /** What a kind of gearbox does to its engine. Revs are shares of its range, from its idle to its red line. */
 interface Manners {
@@ -65,15 +65,15 @@ const RPM = 60 / (2 * Math.PI); // for 1 rad/s
 const approach = (value: number, target: number, rate: number, dt: number) => value + (target - value) * (1 - Math.exp(-rate * dt));
 
 /** Turns of the engine for one of the wheels, on top of the gear. */
-function finalDrive(motor: Motor): number {
-  const { redline, ratios, radius } = MOTORS[motor];
+function finalDrive(motor: Motor, engine: Motor): number {
+  const { redline, ratios, radius } = fitted(motor, engine);
   return (TOP_GEAR * redline * radius) / (RPM * ratios.at(-1)! * tuningOf(motor).boostSpeed);
 }
 
 /** m/s of a vehicle whose engine turns at that speed, its clutch closed. */
-export function speedIn(motor: Motor, gear: number, rpm: number): number {
+export function speedIn(motor: Motor, gear: number, rpm: number, engine = motor): number {
   const { radius, ratios, gearbox } = MOTORS[motor];
-  return gearbox === 'governed' || gearbox === 'none' ? 0 : (rpm * radius) / (RPM * finalDrive(motor) * ratios[gear - 1]);
+  return gearbox === 'governed' || gearbox === 'none' ? 0 : (rpm * radius) / (RPM * finalDrive(motor, engine) * ratios[gear - 1]);
 }
 
 /** Far beyond the speed of the last gear (somersault, arch), the revs stay just below the red line. */
@@ -105,17 +105,23 @@ export class Drivetrain {
   private flight = 0; // s in the air
   private jolt = 0; // 0..1, the wheels just touched down
   private final: number;
+  private spec: MotorSpec;
 
-  constructor(public motor: Motor) { this.final = finalDrive(motor); }
+  /** `engine`: whose engine it is, when it comes from another vehicle. */
+  constructor(public motor: Motor, private engine = motor) {
+    this.spec = fitted(motor, engine);
+    this.final = finalDrive(motor, engine);
+  }
 
   select(motor: Motor): void {
-    this.motor = motor;
-    this.final = finalDrive(motor);
-    this.gear = Math.min(this.gear, MOTORS[motor].ratios.length);
+    this.motor = this.engine = motor;
+    this.spec = MOTORS[motor];
+    this.final = finalDrive(motor, motor);
+    this.gear = Math.min(this.gear, this.spec.ratios.length);
     this.sinceShift = 1;
     this.jolt = this.flight = 0;
     this.cut = this.limiting = false;
-    if (this.running) this.rpm = MOTORS[motor].idle;
+    if (this.running) this.rpm = this.spec.idle;
   }
 
   get shifting(): boolean {
@@ -124,7 +130,7 @@ export class Drivetrain {
 
   /** s, how long this gearbox takes. */
   private get swap(): number {
-    const { gearbox, swap } = MOTORS[this.motor];
+    const { gearbox, swap } = this.spec;
     return swap ?? BOXES[gearbox].time;
   }
 
@@ -162,7 +168,7 @@ export class Drivetrain {
   }
 
   private ignite(): void {
-    if (MOTORS[this.motor].gearbox === 'none') this.running = true;
+    if (this.spec.gearbox === 'none') this.running = true;
     else if (!this.running) this.cranking = true;
   }
 
@@ -175,7 +181,7 @@ export class Drivetrain {
       this.cranking = false;
       return;
     }
-    const { idle, redline, gearbox, ratios, radius, reverse, diesel, spirit = 1 } = MOTORS[this.motor], box = BOXES[gearbox], range = redline - idle;
+    const { idle, redline, gearbox, ratios, radius, reverse, diesel, spirit = 1 } = this.spec, box = BOXES[gearbox], range = redline - idle;
     if (!this.running) {
       if (!this.cranking) return;
       this.rpm = approach(this.rpm, CRANK.rpm, 12, dt);
@@ -205,7 +211,7 @@ export class Drivetrain {
     const ground = Math.abs(s.forward) + s.wheelspin * pedal;
     if (s.airborne) {
       this.flight += dt;
-      const each = perMeter * (reversing ? 1 : ratios[this.gear - 1]), most = Math.max(this.wheelSpeed, (1.03 * limiterOf(this.motor)) / each);
+      const each = perMeter * (reversing ? 1 : ratios[this.gear - 1]), most = Math.max(this.wheelSpeed, (1.03 * limiterOf(this.engine)) / each);
       const revs = this.gear > 1 ? (pedal ? pedal * FREE.flying : -FREE.flying) : pedal ? pedal * FREE.up : -FREE.down;
       this.wheelSpeed = clamp(this.wheelSpeed + ((revs * range * spirit) / each) * dt, 0, most);
     } else {
@@ -247,7 +253,7 @@ export class Drivetrain {
     // Back on the ground, the wheels were turning too fast: the whole driveline is jerked.
     target *= 1 - JOLT.dip * this.jolt;
     load = Math.min(1, load + 0.5 * this.jolt * pedal);
-    const most = limiterOf(this.motor);
+    const most = limiterOf(this.engine);
     const held = target >= most - 5 && pedal > 0.3 && this.rpm > most - 0.04 * range;
     this.limiting = held && !diesel;
     if (held && diesel) load *= 0.45;

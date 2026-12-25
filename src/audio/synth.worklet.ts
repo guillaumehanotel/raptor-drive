@@ -1,4 +1,5 @@
 import type { Voice } from './engine';
+import type { Exhaust } from './motors';
 import type { Samples } from './samples';
 import { Simulated } from './simulated';
 import { type Hit, type Telemetry, VehicleSynth } from './synth';
@@ -10,8 +11,8 @@ declare class AudioWorkletProcessor {
   readonly port: MessagePort;
 }
 
-/** From the page: what the game does, or once, the recorded blows, the engine simulator, and the voice of the engines. */
-export type News = { telemetry: Telemetry; hits: Hit[] } | { samples: Samples } | { engine: ArrayBuffer; steadfast: boolean } | { voice: Voice };
+/** From the page: what the game does, or once, the recorded blows, the engine simulator, the voice of the engines and their exhaust. */
+export type News = { telemetry: Telemetry; hits: Hit[] } | { samples: Samples } | { engine: ArrayBuffer; steadfast: boolean } | { voice: Voice } | { exhaust: Exhaust };
 /** To the page: the simulator runs, or why it does not. */
 export type Reply = { engine: 'simulated' } | { engine: 'raw'; why: string };
 
@@ -33,6 +34,7 @@ class VehicleProcessor extends AudioWorkletProcessor {
         for (const hit of data.hits) this.synth.hit(hit);
       } else if ('samples' in data) this.synth.load(data.samples);
       else if ('voice' in data) this.synth.speak(data.voice);
+      else if ('exhaust' in data) this.synth.wear(data.exhaust);
       else {
         this.steadfast = data.steadfast;
         Simulated.load(data.engine, sampleRate).then((simulated) => {

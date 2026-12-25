@@ -67,6 +67,36 @@ try {
   await page.waitForTimeout(900);
   assert.ok(await level() < -70, 'still heard once stopped');
 
+  // The engine of another vehicle, with its own revs, then without its silencer: louder at once. Back to its own with the vehicle.
+  const swap = page.locator('#swap'), silencer = page.getByRole('slider', { name: 'Silencieux' }), restore = page.getByRole('button', { name: 'Remettre d’origine' });
+  await page.getByLabel('Véhicule').selectOption('gti');
+  await swap.selectOption('impala');
+  assert.equal(await page.getAttribute('#rpm', 'max'), '5637');
+  assert.ok(await restore.isDisabled());
+  await page.getByRole('button', { name: 'Lire' }).click();
+  await page.waitForTimeout(900);
+  /** The mean of a while, in dB. */
+  const steady = async () => { let sum = 0; for (let i = 0; i < 8; i++) { sum += 10 ** (await level() / 10); await page.waitForTimeout(120); } return 10 * Math.log10(sum / 8); };
+  const muffled = await steady();
+  await silencer.fill('0');
+  await silencer.dispatchEvent('change');
+  await page.waitForTimeout(500);
+  const open = await steady();
+  console.log(`205 GTI au moteur d'Impala : ${muffled.toFixed(1)} dB, sans silencieux ${open.toFixed(1)} dB`);
+  assert.ok(open > muffled + 3, 'no louder without a silencer');
+  assert.equal((await page.textContent('#silencer-value')).trim(), '0 %');
+  if (OUT) await page.screenshot({ path: `${OUT}/lab-exhaust.png`, fullPage: true });
+  await page.getByRole('radio', { name: 'Ancien', exact: true }).check({ force: true });
+  assert.ok(!(await page.isVisible('#exhaust')), 'the old engine has no pipes');
+  await page.getByRole('radio', { name: 'Simulé', exact: true }).check({ force: true });
+  await page.getByRole('radio', { name: 'Deux', exact: true }).check({ force: true });
+  await restore.click();
+  assert.ok(await restore.isDisabled() && await silencer.inputValue() === '1' && await page.getByRole('radio', { name: 'D’origine', exact: true }).isChecked());
+  await page.getByLabel('Véhicule').selectOption('teemto');
+  assert.ok(await swap.inputValue() === '' && await swap.isDisabled());
+  await page.getByLabel('Véhicule').selectOption('ranger');
+  await page.getByRole('button', { name: 'Arrêter' }).click();
+
   // Blind: neither the name of the voice nor another vehicle until the end, then the results.
   await page.getByRole('button', { name: 'Commencer' }).click();
   await page.waitForTimeout(1200);

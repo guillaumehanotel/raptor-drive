@@ -460,6 +460,10 @@ Le revolver (`public/sounds/gun/`) est mixé par `node tools/build-gun-sounds.mj
   **Changer un moteur simulé** : modifier sa fiche dans `native/engine/motors.hpp`, puis `node tools/build-engine.mjs` (Docker ; il l'étalonne et réécrit `src/audio/engine.wasm`, gardé dans git
   pour que la publication n'ait pas besoin du compilateur) et `node tools/level-engines.mjs` (le met au même niveau que l'ancien). `--reference` compare en plus le cœur à FIRING ORDER, échantillon par échantillon (une minute).
   Le ralenti et la zone rouge viennent de `motors.ts` : les changer demande aussi de reconstruire.
+
+  **Préparation**, dans le labo seulement, rien dans le jeu : `fitted` (`motors.ts`) met le moteur d'un véhicule dans un autre, avec ses régimes ; la boîte et les roues restent.
+  `Exhaust` et `native/engine/exhaust.hpp` changent l'échappement : silencieux, longueur des tuyaux, collecteurs inégaux, une ou deux sorties. Les niveaux restent ceux de l'échappement
+  d'origine, pour qu'un pot libre soit vraiment plus fort : +2 dB sur la 308, +10 dB sur la DeLorean.
 - `acoustics.ts` place l'oreille, pour les deux synthèses : derrière (l'échappement et l'écho du sol), devant (l'admission et le turbo), au volant (sourd, avec la
   résonance de la caisse, selon la cabine : rien sur une moto, presque tout dans la Batmobile), à pied (à gauche ou à droite, plus faible au loin, étouffé
   derrière une dune ou un mur). Les pneus et le vent s'étouffent aussi dans l'habitacle.
@@ -478,6 +482,7 @@ Le revolver (`public/sounds/gun/`) est mixé par `node tools/build-gun-sounds.mj
 `src/audio/lab/`). On y écoute chaque véhicule sur les mêmes trajets que les outils, ou régime, charge et rapport réglés à la main, de cinq places : derrière, devant, au volant, à pied, derrière une dune.
 - « Simulé » et « Ancien » basculent d'une synthèse à l'autre pendant la lecture, sur le même trajet et à volume perçu égal (sinon le plus fort paraît toujours meilleur).
 - « À l'aveugle » fait passer chaque véhicule dans les deux versions, appelées 1 et 2 sans dire laquelle est laquelle, puis donne les préférences, à copier.
+- « Moteur » monte celui d'un autre véhicule, « Échappement » règle le silencieux, la longueur, les collecteurs et les sorties.
 - « Mesurer » donne le temps de calcul de chaque moteur sur la machine, téléphone compris.
 
 Test : `node tools/check-audio-lab.mjs`.

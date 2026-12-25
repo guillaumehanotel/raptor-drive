@@ -83,9 +83,10 @@ export class TestDrive {
   private kick = 0;
   private gain = 0; // m/s²
 
-  constructor(readonly motor: Motor, readonly scenario: Scenario) {
+  /** `engine`: whose engine it is, when it comes from another vehicle. */
+  constructor(readonly motor: Motor, readonly scenario: Scenario, private readonly engine = motor) {
     this.tuning = tuningOf(motor);
-    this.drivetrain = new Drivetrain(motor);
+    this.drivetrain = new Drivetrain(motor, engine);
     this.speed = (scenario.from ?? 0) * this.tuning.topSpeed;
     if (scenario.cold) return;
     // Already running and warm, in the right gear.
@@ -105,7 +106,7 @@ export class TestDrive {
     const { drivetrain, speed } = this, air = moment.airborne ? 0 : 1, sand = moment.road ? 0 : 1;
     const digging = moment.reverse ? 0 : (moment.boost ? 1 : moment.throttle ?? 0) * Math.max(0, 1 - speed / 12) * 0.65;
     return {
-      motor: this.motor, rpm: drivetrain.rpm, running: drivetrain.running ? 1 : 0, cranking: drivetrain.cranking ? 1 : 0, load: drivetrain.load,
+      motor: this.engine, rpm: drivetrain.rpm, running: drivetrain.running ? 1 : 0, cranking: drivetrain.cranking ? 1 : 0, load: drivetrain.load,
       gear: drivetrain.gear, shifting: drivetrain.shifting, cut: drivetrain.cut, limiting: drivetrain.limiting,
       speed, contact: air, slide: air * digging, sand, gravel: 0, firm: 1 - sand, wet: 0,
       suspension: 0, brake: moment.reverse ?? 0, scrape: 0, boost: this.boost, ...OPEN, approach: 0,

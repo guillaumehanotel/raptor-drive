@@ -4,7 +4,7 @@ import '@fontsource/barlow-condensed/latin-700.css';
 import { NAMES } from '../../cars';
 import { costOf, loudnessOf } from '../bench';
 import { speedIn } from '../drivetrain';
-import { type Motor, MOTORS } from '../motors';
+import { type Exhaust, fitted, type Motor, MOTORS, STOCK } from '../motors';
 import { placeOf, SCENARIOS, type Spot, SPOTS, TestDrive } from '../scenarios';
 import { Simulated } from '../simulated';
 import { fetchSimulator } from '../simulator';
@@ -17,9 +17,9 @@ import { chosen, el, input, radios } from './dom';
 const RATE = 48000, BLOCK_TIME = (128 / RATE) * 1e6; // µs
 const HAND = 'hand';
 
-const motorBox = el<HTMLSelectElement>('motor');
-const [volume, solo, loop, rpm, load, gear, boost] = ['volume', 'solo', 'loop', 'rpm', 'load', 'gear', 'boost'].map(input);
-const [playButton, measureButton, copyButton] = ['play', 'measure', 'copy'].map((id) => el<HTMLButtonElement>(id));
+const [motorBox, swapBox] = ['motor', 'swap'].map((id) => el<HTMLSelectElement>(id));
+const [volume, solo, loop, rpm, load, gear, boost, silencer, length, uneven] = ['volume', 'solo', 'loop', 'rpm', 'load', 'gear', 'boost', 'silencer', 'length', 'uneven'].map(input);
+const [playButton, measureButton, copyButton, restoreButton] = ['play', 'measure', 'copy', 'restore'].map((id) => el<HTMLButtonElement>(id));
 const format = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
 
 /** The engine simulator and what it knows, or nothing where it cannot run. */
@@ -34,6 +34,8 @@ let voice: Made = 'simulated';
 let balance: Record<Made, number> = { simulated: 1, raw: 1 };
 
 const motor = () => motorBox.value as Motor;
+/** The engine under its bonnet: its own, or the one of another vehicle. */
+const heart = () => (swapBox.value || motorBox.value) as Motor;
 const place = () => ({ ...placeOf(chosen('place') as Spot, motor()), solo: solo.checked });
 const hush = () => sound?.gain.gain.setTargetAtTime(playing ? Number(volume.value) ** 1.5 * balance[voice] : 0, sound.context.currentTime, 0.02);
 const tell = (news: News) => sound?.node.port.postMessage(news);
@@ -44,14 +46,30 @@ function speak(made: Made) {
   hush();
 }
 
+/** The exhaust of the page, on the engine that plays. */
+function wear() {
+  const exhaust: Exhaust = { silencer: Number(silencer.value), length: Number(length.value), uneven: Number(uneven.value), exits: Number(chosen('exits')) as Exhaust['exits'] };
+  restoreButton.disabled = JSON.stringify(exhaust) === JSON.stringify(STOCK);
+  readExhaust();
+  tell({ exhaust });
+}
+function readExhaust() {
+  for (const slider of [silencer, length, uneven]) el(`${slider.id}-value`).textContent = `${format.format(100 * Number(slider.value))} %`;
+}
+function restore() {
+  for (const slider of [silencer, length, uneven]) slider.value = slider.defaultValue;
+  document.querySelector<HTMLInputElement>('input[name="exits"]')!.checked = true;
+  wear();
+}
+
 const levels = new Map<string, Promise<Record<Made, number>>>();
 let asked = '';
-/** Both voices as loud as each other on the drive they are about to play: else the louder one always seems better. */
+/** Both voices as loud as each other on the drive they are about to play: else the louder one always seems better. Another exhaust may well be louder. */
 async function weigh() {
-  const scenario = chosen('drive') === HAND ? undefined : chosen('drive'), telemetry = { ...(scenario ? {} : byHand()), ...place() }, trial = { motor: motor(), scenario, telemetry, rate: RATE };
+  const scenario = chosen('drive') === HAND ? undefined : chosen('drive'), telemetry = { ...(scenario ? {} : byHand()), ...place() }, trial = { motor: motor(), swap: heart(), scenario, telemetry, rate: RATE };
   const key = JSON.stringify(trial);
   if (!levels.has(key)) levels.set(key, (async () => {
-    if (!simulated.includes(trial.motor)) return { simulated: 1, raw: 1 };
+    if (!simulated.includes(trial.swap)) return { simulated: 1, raw: 1 };
     const [a, b] = await Promise.all([loudnessOf({ ...trial, voice: 'simulated', engine }), loudnessOf({ ...trial, voice: 'raw', engine: null })]), low = Math.min(a, b);
     return { simulated: 10 ** ((low - a) / 20), raw: 10 ** ((low - b) / 20) };
   })());
@@ -73,6 +91,7 @@ async function wake() {
     sound = { context, node, gain, meter };
     if (engine) tell({ engine, steadfast: true });
     tell({ voice });
+    wear();
   }
   await sound.context.resume();
 }
@@ -87,7 +106,7 @@ async function play() {
   if (blind.running) await weighed; // a level that settles would tell one from the other
   if (own !== request) return; // stopped, or something else is played, meanwhile
   const scenario = SCENARIOS.find((s) => s.id === chosen('drive'));
-  drive = scenario ? new TestDrive(motor(), scenario) : null;
+  drive = scenario ? new TestDrive(motor(), scenario, heart()) : null;
   clock = 0;
   last = performance.now();
   playing = true;
@@ -104,8 +123,8 @@ function stop() {
 
 /** The engine under the sliders, on a road where it pulls that hard. */
 const byHand = (): Telemetry => ({
-  motor: motor(), rpm: Number(rpm.value), running: 1, cranking: 0, load: Number(load.value), gear: Number(gear.value), shifting: false, cut: false,
-  limiting: Number(rpm.value) >= MOTORS[motor()].redline && Number(load.value) > 0.3, speed: speedIn(motor(), Number(gear.value), Number(rpm.value)), contact: 1, slide: 0, sand: 0, gravel: 0, firm: 1, wet: 0,
+  motor: heart(), rpm: Number(rpm.value), running: 1, cranking: 0, load: Number(load.value), gear: Number(gear.value), shifting: false, cut: false,
+  limiting: Number(rpm.value) >= MOTORS[heart()].redline && Number(load.value) > 0.3, speed: speedIn(motor(), Number(gear.value), Number(rpm.value), heart()), contact: 1, slide: 0, sand: 0, gravel: 0, firm: 1, wet: 0,
   suspension: 0, brake: 0, scrape: 0, boost: boost.checked ? 1 : 0, approach: 0, ...place(),
 });
 
@@ -141,9 +160,10 @@ function read() {
 
 /** Sliders to the size of the engine, free only without a drive. */
 function prepare() {
-  const { idle, redline, ratios, gearbox } = MOTORS[motor()], hand = chosen('drive') === HAND;
-  el('voices').hidden = blind.running || !simulated.includes(motor());
+  const { idle, redline, ratios, gearbox } = fitted(motor(), heart()), hand = chosen('drive') === HAND;
   motorBox.disabled = blind.running;
+  swapBox.disabled = blind.running || gearbox === 'none';
+  arrange();
   rpm.min = String(idle);
   rpm.max = String(Math.round(redline * 1.025));
   gear.max = String(ratios.length);
@@ -156,6 +176,12 @@ function prepare() {
   boost.checked = false;
   input('progress').value = '0';
   read();
+}
+
+/** Only what makes a difference: RawCommit knows no pipes. */
+function arrange() {
+  el('voices').hidden = blind.running || !simulated.includes(heart());
+  el('exhaust').hidden = el('voices').hidden || voice !== 'simulated';
 }
 
 function choose() {
@@ -186,12 +212,20 @@ async function measureAll() {
   copyButton.hidden = measureButton.disabled = false;
 }
 
-const blind = new Blind(() => simulated, (id, made) => { motorBox.value = id; speak(made); choose(); }, speak, () => { speak(chosen('voice') as Made); prepare(); stop(); });
+const blind = new Blind(() => simulated, (id, made) => { motorBox.value = id; swapBox.value = ''; restore(); speak(made); choose(); }, speak, () => { speak(chosen('voice') as Made); prepare(); stop(); });
 motorBox.append(...(Object.keys(MOTORS) as Motor[]).map((id) => new Option(NAMES[id].full, id)));
-radios('voices', 'voice', Object.entries(VOICES), (made) => speak(made as Made));
+swapBox.append(new Option('D’origine', ''));
+radios('voices', 'voice', Object.entries(VOICES), (made) => { speak(made as Made); arrange(); });
+radios('exits', 'exits', [['0', 'D’origine'], ['1', 'Une'], ['2', 'Deux']], wear);
 radios('drives', 'drive', [...SCENARIOS.map(({ id, label }): [string, string] => [id, label]), [HAND, 'À la main']], choose);
 radios('places', 'place', Object.entries(SPOTS).map(([id, { label }]) => [id, label]), () => { if (playing) void weigh(); });
-motorBox.addEventListener('change', () => { const was = playing; prepare(); if (was) void play(); });
+motorBox.addEventListener('change', () => { swapBox.value = ''; });
+for (const box of [motorBox, swapBox]) box.addEventListener('change', () => { const was = playing; prepare(); if (was) void play(); });
+for (const slider of [silencer, length, uneven]) {
+  slider.addEventListener('input', readExhaust);
+  slider.addEventListener('change', wear); // once let go: the pipes start empty again each time
+}
+restoreButton.addEventListener('click', restore);
 for (const slider of [rpm, load, gear]) slider.addEventListener('input', read);
 for (const slider of [rpm, load, gear, boost, solo]) slider.addEventListener('change', () => { if (playing) void weigh(); });
 volume.addEventListener('input', hush);
@@ -200,11 +234,13 @@ measureButton.addEventListener('click', () => void measureAll());
 copyButton.addEventListener('click', () => void navigator.clipboard.writeText(report));
 document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
 prepare();
+readExhaust();
 requestAnimationFrame(frame);
 void simulator.then((found) => {
   if (found) {
     engine = found.bytes;
     simulated = (Object.keys(MOTORS) as Motor[]).filter((id) => found.knows.knows(id));
+    swapBox.append(...simulated.map((id) => new Option(NAMES[id].full, id)));
   }
   el('blind').hidden = !simulated.length;
   prepare();

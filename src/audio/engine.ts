@@ -1,4 +1,4 @@
-import { type Motor, MOTORS } from './motors';
+import { type Exhaust, type Motor, MOTORS, STOCK } from './motors';
 import { RawCommit } from './rawcommit';
 import type { Simulated } from './simulated';
 import type { Telemetry } from './synth';
@@ -15,7 +15,7 @@ export interface Maker {
   /** Loudness at rest, then from the middle of the revs up. */
   readonly levels: readonly [number, number];
   /** Another vehicle, already at that speed. */
-  take(t: Telemetry): void;
+  take(t: Telemetry, exhaust: Exhaust): void;
   render(t: Telemetry, frames: number, bend: number): void;
 }
 
@@ -61,6 +61,9 @@ export class EngineSound {
   /** Whose tracks are those of the last block. */
   maker: Maker | null = null;
   private motor: Motor | null = null;
+  /** Of the simulated engines, whatever the vehicle. Another object is another exhaust. */
+  exhaust = STOCK;
+  private worn = STOCK;
   private settled = false;
   private hush = 0; // samples
   private fade = 0;
@@ -87,13 +90,14 @@ export class EngineSound {
 
   render(t: Telemetry, frames: number, bend: number): void {
     const maker = this.makerOf(t.motor);
-    this.settled = t.motor === this.motor && maker === this.maker;
+    this.settled = t.motor === this.motor && maker === this.maker && this.exhaust === this.worn;
     if (!this.settled && this.fade === 0) {
       this.motor = t.motor;
       this.maker = maker;
+      this.worn = this.exhaust;
       this.settled = true;
       this.hush = this.simulating ? FILLING * this.rate : 0;
-      maker?.take(t);
+      maker?.take(t, this.worn);
     }
     this.maker?.render(t, frames, bend);
   }

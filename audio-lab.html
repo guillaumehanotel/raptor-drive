@@ -17,7 +17,8 @@
     <main>
       <div id="setup">
         <label class="field">Véhicule <select id="motor"></select></label>
-        <fieldset class="choice" id="voices"><legend>Moteur</legend></fieldset>
+        <label class="field">Moteur <select id="swap"></select></label>
+        <fieldset class="choice" id="voices"><legend>Son</legend></fieldset>
         <fieldset class="choice" id="places"><legend>Écoute</legend></fieldset>
         <label class="field">Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.7" /></label>
         <label class="tick"><input id="solo" type="checkbox" checked /> Moteur seul</label>
@@ -26,7 +27,7 @@
 
       <div id="listen">
         <fieldset class="choice" id="drives"><legend>Trajet</legend></fieldset>
-        <div id="panel">
+        <div id="panel" class="panel">
           <button id="play" type="button">Lire</button>
           <progress id="progress" max="1" value="0" aria-label="Avancement du trajet"></progress>
           <label class="gauge">Régime <input id="rpm" type="range" /> <output id="rpm-value" for="rpm"></output></label>
@@ -34,6 +35,16 @@
           <label class="gauge">Rapport <input id="gear" type="range" min="1" step="1" /> <output id="gear-value" for="gear"></output></label>
           <label class="tick"><input id="boost" type="checkbox" /> Boost</label>
         </div>
+        <section id="exhaust" hidden>
+          <h2>Échappement</h2>
+          <div class="panel">
+            <label class="gauge">Silencieux <input id="silencer" type="range" min="0" max="1" step="0.05" value="1" /> <output id="silencer-value" for="silencer"></output></label>
+            <label class="gauge">Longueur <input id="length" type="range" min="0.5" max="2" step="0.05" value="1" /> <output id="length-value" for="length"></output></label>
+            <label class="gauge">Collecteurs inégaux <input id="uneven" type="range" min="0" max="1" step="0.05" value="0" /> <output id="uneven-value" for="uneven"></output></label>
+            <fieldset class="choice" id="exits"><legend>Sorties</legend></fieldset>
+            <button id="restore" type="button" disabled>Remettre d’origine</button>
+          </div>
+        </section>
       </div>
 
       <section id="blind" hidden>

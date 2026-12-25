@@ -110,8 +110,10 @@ struct Biquad {                                                     // band-pass
 struct Tank {
     static constexpr size_t SIZE = 1 << 15;
     Cell cells[SIZE];
-    size_t used = 0;
+    size_t used = 0, asked = 0;
+    void clear() { used = asked = 0; }
     Cell* take(size_t n) {
+        asked += n;
         if (used + n > SIZE) used = 0;                              // tools/build-engine.mjs refuses such an engine
         Cell* from = cells + used;
         used += n;
@@ -379,7 +381,7 @@ public:
         static Engine t;
         EngineSpec flat = s;
         flat.exLevel = flat.inLevel = flat.mechLevel = flat.intakeHiss = 1;
-        tank.used = 0;
+        tank.clear();
         t.start(flat, tuned, tank);
         t.held = true; t.pedal = 1; t.heat = 1; t.turbo = 1; t.muteExtras = true; t.inside = 0;
         t.omega = s.redline * 0.7 * 2 * PI / 60;
@@ -395,7 +397,7 @@ public:
         tuned.intake = 1 / std::sqrt(i / k + 1e-12);
         tuned.mechanical = 1 / std::sqrt(m / k + 1e-12);
 
-        tank.used = 0;
+        tank.clear();
         tuned.idleTrim = s.diesel ? 0.16 : 0.02;
         t.start(s, tuned, tank);
         t.release();

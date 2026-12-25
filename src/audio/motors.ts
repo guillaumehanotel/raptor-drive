@@ -54,6 +54,25 @@ const TABLE = {
 export type Motor = keyof typeof TABLE;
 export const MOTORS: Record<Motor, MotorSpec> = TABLE;
 
+/** The engine of one vehicle in another: it comes with its revs, the gearbox and the wheels stay. */
+export function fitted(vehicle: Motor, engine: Motor): MotorSpec {
+  const { idle, redline, diesel, spirit, voice } = MOTORS[engine];
+  return vehicle === engine ? MOTORS[vehicle] : { ...MOTORS[vehicle], idle, redline, diesel, spirit, voice };
+}
+
+/** Another exhaust on a simulated engine. In the game all are as they came: only the audio lab changes them. */
+export interface Exhaust {
+  /** 1 its own silencer, 0 a straight pipe instead. */
+  silencer: number;
+  /** Of the pipes, times their own: 0.5 to 2. */
+  length: number;
+  /** 0 its own headers, 1 one in two much longer. */
+  uneven: number;
+  /** Lines of pipes up to the open air, 0 for as many as it came with. */
+  exits: 0 | 1 | 2;
+}
+export const STOCK: Exhaust = { silencer: 1, length: 1, uneven: 0, exits: 0 };
+
 /** rpm where the ignition cuts. */
 export const limiterOf = (motor: Motor): number => MOTORS[motor].redline * 1.025;
 

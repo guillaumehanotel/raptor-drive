@@ -1,7 +1,7 @@
 // Listens to every engine, made by RawCommit then simulated. After npm run build: node tools/check-engines.mjs
 // None is silent nor clips, no two sound the same, nothing clicks from one to the next. The simulated ones also turn at the speed of the rev counter,
 // are as loud as RawCommit on the same drives, and are louder pulling than with the foot off. All are heard from everywhere: as loud but sharper from
-// the front, as loud from the wheel, fainter on foot, and dull behind a dune. The boost of each simulated one is heard.
+// the front, as loud from the wheel, fainter on foot, and dull behind a dune. The boost of each simulated one is heard, and so are the exhausts of the audio lab.
 import assert from 'node:assert/strict';
 import { isMainThread, workerData } from 'node:worker_threads';
 import { answer, BLOCK, brightness, bundle, loudness, play, RATE, share, simulate, spectrum, synthesizer } from './worklet.mjs';
@@ -10,6 +10,8 @@ const DRIVES = ['idle', 'hundred', 'twohundred', 'boost']; // the tires and the 
 const SPOTS = { ahead: [-5, 4.5], wheel: [-4, 4], foot: [-6, 1], dune: [-20, -8] }; // dB against behind it
 /** RawCommit chokes in the middle of the revs of the V8s: the simulation may be louder there. */
 const LIMITS = { peak: 0.8, quietest: -65, below: 3, above: 5, pitch: 0.01, pull: 3, click: 1.5, mad: 2, itself: 1.5, louder: 3 }; // dB, except peak, pitch (share), click and itself (times the engine itself)
+/** Those of the audio lab, as far as they go, and how many engines each must change: six have two lines already, the single has nothing to share, and the gears of the forklift hide its second line. */
+const EXHAUSTS = { open: [17, { silencer: 0 }], short: [17, { length: 0.5 }], long: [17, { length: 2 }], uneven: [16, { uneven: 1 }], one: [6, { exits: 1 }], two: [9, { exits: 2 }], all: [17, { silencer: 0, length: 2, uneven: 1, exits: 2 }] };
 const telemetry = (motor, rpm, load, more = {}) => ({
   motor, rpm, load, running: 1, cranking: 0, gear: 1, shifting: false, cut: false, limiting: false, speed: 0, contact: 1, slide: 0, sand: 0, gravel: 0, firm: 1, wet: 0,
   suspension: 0, brake: 0, scrape: 0, boost: 0, front: 0, distance: 6, pan: 0, cabin: 0, hidden: 0, approach: 0, solo: true, ...more,
@@ -46,6 +48,15 @@ if (isMainThread) {
   console.table(rows);
   assert.equal(signatures.size, Object.keys(rows).length, 'two engines sound the same');
 
+  // Another exhaust is heard, without a silencer it is louder, and none breaks the simulation.
+  const others = Object.fromEntries(Object.entries(heard).filter(([, voices]) => voices.simulated).map(([motor, voices]) => [motor, voices.simulated.exhausts]));
+  console.table(Object.fromEntries(Object.entries(others).map(([motor, exhausts]) => [motor, Object.fromEntries(Object.entries(exhausts).map(([id, { louder, other }]) => [`${id}: louder, other`, `${louder} ${other}`]))])));
+  for (const [id, [least]] of Object.entries(EXHAUSTS)) {
+    const changed = Object.entries(others).filter(([, exhausts]) => Math.abs(exhausts[id].louder) >= 1 || exhausts[id].other >= 1.5).length;
+    if (changed < least) wrong.push(`exhaust ${id}: heard on ${changed} engines, not ${least}`);
+    for (const [motor, exhausts] of Object.entries(others)) expect(motor, id, exhausts[id].peak < 0.95 && exhausts[id].louder > -9 && (id !== 'open' || exhausts[id].louder >= 2), JSON.stringify(exhausts[id]));
+  }
+
   // From one vehicle to the next, engine running, and from one way of making them to the other.
   const synth = synthesizer(), order = Object.keys(heard).flatMap((motor) => Object.keys(heard[motor]).map((voice) => [motor, voice]));
   await simulate(synth);
@@ -61,7 +72,7 @@ if (isMainThread) {
   assert.deepEqual(wrong, []);
   console.log(`Moteurs : ${order.length} sons contrôlés.`);
 } else {
-  const { MOTORS } = await import(workerData.motors), { placeOf, SCENARIOS, TestDrive } = await import(workerData.scenarios);
+  const { MOTORS, STOCK } = await import(workerData.motors), { placeOf, SCENARIOS, TestDrive } = await import(workerData.scenarios);
   answer(async (motor) => {
     const { idle, redline } = MOTORS[motor], at = (share) => idle + share * (redline - idle), result = {};
     for (const voice of ['raw', 'simulated']) {
@@ -85,7 +96,16 @@ if (isMainThread) {
       const flat = hear(await fresh(), 8, (t) => telemetry(motor, at(0.8), 1, { speed: 25, boost: t > 5 ? 1 : 0 })), [early, late, wild] = [0.8, 2.9, 5.9].map((from) => thirds(flat, from, from + 2.1));
       const mad = [during(flat, 5.9, 8) - during(flat, 2.9, 5), apart(late, wild), apart(early, late)].map((x) => +x.toFixed(1));
       const pulling = hear(await fresh(), 3, (t) => telemetry(motor, at(0.6), t < 1.5 ? 0.9 : 0, { speed: 20 }));
+      // Another exhaust: how much louder, and how far its colour moves.
+      const exhausts = {};
+      if (voice === 'simulated') for (const [id, [, change]] of [['stock', [0, {}]], ...Object.entries(EXHAUSTS)]) {
+        const synth = await fresh();
+        synth.send({ exhaust: { ...STOCK, ...change } });
+        const there = hear(synth, 3, () => telemetry(motor, at(0.45), 0.9, { speed: 20 })), { lufs, peak } = loudness(there, 0.7 * RATE), colour = thirds(there, 0.7, 3);
+        exhausts[id] = { lufs, peak, colour };
+      }
       result[voice] = {
+        exhausts: Object.fromEntries(Object.keys(exhausts).slice(1).map((id) => [id, { louder: +(exhausts[id].lufs - exhausts.stock.lufs).toFixed(1), other: +apart(exhausts.stock.colour, exhausts[id].colour).toFixed(1), peak: +exhausts[id].peak.toFixed(2) }])),
         db: [0, 1, 2, 3].map((i) => Math.round(during(pcm, i, i + 1))), peak: +loudness(pcm).peak.toFixed(2), hz: signature.join(' '), signature, pitch, drives, spots, mad,
         pull: +(during(pulling, 0.7, 1.5) - during(pulling, 2.2, 3)).toFixed(1),
       };

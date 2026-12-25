@@ -3,7 +3,7 @@ import { Chain } from './chain';
 import { EngineSound, type Voice as EngineVoice } from './engine';
 import { GLASS_FROM, Impact, Takes, type Material } from './impacts';
 import { clamp, Filter, lerp, Noise } from './math';
-import { type Motor, MOTORS } from './motors';
+import { type Exhaust, type Motor, MOTORS } from './motors';
 import type { Samples } from './samples';
 import type { Simulated } from './simulated';
 
@@ -157,6 +157,10 @@ export class VehicleSynth {
 
   speak(voice: EngineVoice): void {
     this.engine.voice = voice;
+  }
+
+  wear(exhaust: Exhaust): void {
+    this.engine.exhaust = exhaust;
   }
 
   get simulating(): boolean {

@@ -15,7 +15,7 @@ if (isMainThread) {
   writeFileSync(SOURCE, readFileSync(SOURCE, 'utf8').replace(/(const LEVELS[^{]*\{\n)[^}]*(\};)/, `$1${rows.join('\n')}\n$2`));
   console.log(rows.join('\n'));
 } else {
-  const { RawCommit } = await import(workerData.rawcommit), { Simulated } = await import(workerData.simulated), { placeOf, SCENARIOS, TestDrive } = await import(workerData.scenarios), { Acoustics } = await import(workerData.acoustics), { MOTORS } = await import(workerData.motors);
+  const { RawCommit } = await import(workerData.rawcommit), { Simulated } = await import(workerData.simulated), { placeOf, SCENARIOS, TestDrive } = await import(workerData.scenarios), { Acoustics } = await import(workerData.acoustics), { MOTORS, STOCK } = await import(workerData.motors);
   const simulated = await Simulated.load(readFileSync('src/audio/engine.wasm'), RATE), raw = new RawCommit(RATE);
 
   /** Loudness (LUFS) of a maker from behind the vehicle, without its levels, while `counts` says so. */
@@ -25,7 +25,7 @@ if (isMainThread) {
     let heard = 0, telemetry = null;
     ears.aim(place);
     for (let frame = 0, due = 0; frame < pcm.length / 2; frame += BLOCK) {
-      while (due <= frame / RATE) { const first = !telemetry; telemetry = drive.step(); if (first) maker.take(telemetry); due += 1 / 60; }
+      while (due <= frame / RATE) { const first = !telemetry; telemetry = drive.step(); if (first) maker.take(telemetry, STOCK); due += 1 / 60; }
       maker.render(telemetry, BLOCK, 1);
       if (frame < RATE || !counts(telemetry)) continue;
       heard += BLOCK;

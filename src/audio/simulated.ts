@@ -1,5 +1,5 @@
 import type { Maker } from './engine';
-import { type Motor, MOTORS } from './motors';
+import { type Exhaust, type Motor, MOTORS } from './motors';
 import type { Telemetry } from './synth';
 
 /** What native/engine/bridge.cpp offers. */
@@ -11,7 +11,7 @@ interface Core {
   idle(motor: number): number;
   redline(motor: number): number;
   track(i: number): number;
-  choose(motor: number, rpm: number): void;
+  choose(motor: number, rpm: number, silencer: number, length: number, uneven: number, exits: number): void;
   render(frames: number, rpm: number, load: number, cut: boolean, limiting: boolean, speed: number, boost: number): void;
   _initialize?(): void;
 }
@@ -77,9 +77,9 @@ export class Simulated implements Maker {
 
   get levels(): readonly [number, number] { return LEVELS[this.motor]!; }
 
-  take(t: Telemetry): void {
+  take(t: Telemetry, { silencer, length, uneven, exits }: Exhaust): void {
     this.motor = t.motor;
-    this.core.choose(this.places[t.motor]!, t.rpm);
+    this.core.choose(this.places[t.motor]!, t.rpm, silencer, length, uneven, exits);
     this.aim = this.rpm = t.rpm;
   }
 
