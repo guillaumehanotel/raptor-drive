@@ -1,0 +1,8 @@
+{
+  "ranger": {"engine p50":103,"engine p99":309,"all p50":145,"all p99":386,"all max":1082,"all mean":156,"Chrome mean":170},
+  "impala": {"engine p50":99,"engine p99":433,"all p50":143,"all p99":471,"all max":1964,"all mean":159,"Chrome mean":157},
+  "batmobile": {"engine p50":102,"engine p99":275,"all p50":146,"all p99":375,"all max":658,"all mean":154,"Chrome mean":508},
+  "sv650": {"engine p50":98,"engine p99":452,"all p50":142,"all p99":497,"all max":1277,"all mean":158,"Chrome mean":168},
+  "multipla": {"engine p50":89,"engine p99":192,"all p50":132,"all p99":366,"all max":1179,"all mean":140,"Chrome mean":145},
+  "landcruiser": {"engine p50":83,"engine p99":187,"all p50":126,"all p99":369,"all max":1230,"all mean":133,"Chrome mean":465}
+}

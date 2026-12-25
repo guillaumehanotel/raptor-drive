@@ -449,6 +449,10 @@ Le revolver (`public/sounds/gun/`) est mixé par `node tools/build-gun-sounds.mj
 - `ears.ts` : lit la physique et en tire les mesures envoyées au synthétiseur. Les chocs viennent des forces de contact
   de Rapier.
 - `synth.worklet.ts`, `index.ts` : exécution sur le fil audio du navigateur, volume général (`VOLUME`).
+- `scenarios.ts` : treize trajets types (démarrage, 0 → 100, dune, saut, rupteur…), les mêmes pour les outils et pour comparer deux versions.
+  Après `npm run build`, `node tools/render-engines.mjs [véhicule…]` les joue sans navigateur et écrit WAV, spectrogrammes et niveaux dans
+  `bench-results/audio/` ; `node tools/bench-audio.mjs` mesure le temps de calcul par bloc de 2,67 ms. Valeurs d'avant le nouveau moteur :
+  `tools/lab/engines-before.json` et `audio-cost-before.json`.
 
 ## Radio
 
