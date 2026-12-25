@@ -4,8 +4,9 @@ import type { DriveInput } from '../input';
 import { REFERENCE_MASS } from '../profiles';
 import type { Terrain } from '../terrain';
 import type { Vehicle } from '../vehicle';
-import { Drivetrain, DRIVES } from './drivetrain';
+import { Drivetrain } from './drivetrain';
 import type { Material } from './impacts';
+import { MOTORS } from './motors';
 import type { Hit, HitKind, Telemetry } from './synth';
 
 const FALL = { silent: 0.8, full: 14 }; // m/s into the ground: 14 is a drop of 7 m
@@ -133,7 +134,7 @@ export class Ears {
       telemetry: {
         motor: vehicle.car,
         // The turbines are heard spooling up from nothing; the other engines have their own starter.
-        rpm: vehicle.pod ? drivetrain.rpm : Math.max(drivetrain.rpm, DRIVES[vehicle.car].idle),
+        rpm: vehicle.pod ? drivetrain.rpm : Math.max(drivetrain.rpm, MOTORS[vehicle.car].idle),
         running: drivetrain.running ? 1 : 0,
         cranking: drivetrain.cranking ? 1 : 0,
         load: drivetrain.load,

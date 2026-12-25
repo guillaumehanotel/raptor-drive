@@ -437,8 +437,10 @@ Les voix des Uruk-hai (`uruk-*.mp3`) ne viennent pas de Soundza : le même scrip
 
 Le revolver (`public/sounds/gun/`) est mixé par `node tools/build-gun-sounds.mjs` à partir de sons CC0 de Freesound et de sons de Soundza, sans IA : liste dans `public/sounds/gun/CREDITS.txt`.
 
-- `drivetrain.ts` calcule le régime, la charge et le rapport de la boîte automatique (10 rapports pour le Ford, 6 pour la Peugeot, 5 pour le Land Cruiser) pour le son
-  et le tableau de bord. La physique arcade garde sa propre poussée.
+- `motors.ts` : ralenti, zone rouge et rapports de chaque véhicule (la SV650 monte à 10 500 tr/min, le chariot à 2 800). Le compte-tours s'y adapte.
+- `drivetrain.ts` calcule le régime, la charge et le rapport engagé, pour le son et le tableau de bord. La physique arcade garde sa propre poussée.
+  La démultiplication finale se déduit de la vitesse de boost : le dernier rapport y est à 93 % de la zone rouge. Test, sans navigateur :
+  `node tools/test-drivetrain.mjs` (personne au rupteur, aucun va-et-vient entre deux rapports).
 - `engine.ts` mélange les pistes de RawCommit selon la position de la caméra. Le Ford conserve son V6 biturbo.
   La 308 utilise un trois-cylindres turbo, le Land Cruiser un six-cylindres diesel en ligne, et la Suzuki un bicylindre en V avec des intervalles de 270° et 450°.
   Le tuk-tuk a un monocylindre et le VW un quatre-cylindres à plat. La Multipla a un quatre-cylindres diesel turbo, l’Impala un gros V8, la Batmobile un V8 suralimenté la DeLorean un V6 sans turbo et la 200SX un quatre-cylindres turbo qui souffle au lever de pied. Le vélo produit un cliquetis de chaîne ou de roue libre selon le pédalage. Ces profils sont des interprétations sonores. Un fondu de 25 ms de chaque côté évite un clic au changement.

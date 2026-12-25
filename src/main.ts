@@ -21,6 +21,7 @@ import { Visits } from './visits';
 import { compile, siteSamples, warmUp } from './warmup';
 import { GameAudio } from './audio';
 import { Ears } from './audio/ears';
+import { MOTORS } from './audio/motors';
 import { FollowCamera } from './camera';
 import { Dressing, StandIns } from './dressing';
 import { FrameRate } from './frame-rate';
@@ -809,7 +810,7 @@ async function main(): Promise<void> {
     const gear = vehicle.speed < -0.5 || (input.reverse > 0 && vehicle.speed < 1) ? 'R' : String(ears.drivetrain.gear);
     if (inside) cabin?.update({ speed: vehicle.speed, rpm: ears.drivetrain.rpm, gear, hour: daylight.hour });
     const rough = Math.min(1, telemetry.speed / 40) * telemetry.contact * (0.1 + 0.25 * telemetry.gravel + 0.1 * telemetry.firm);
-    head.update(vehicle.felt, rough * 3 + 0.5 * vehicle.boostLevel, ears.drivetrain.rpm / 6000, dt);
+    head.update(vehicle.felt, rough * 3 + 0.5 * vehicle.boostLevel, ears.drivetrain.rpm / MOTORS[vehicle.car].redline, dt);
     const jolt = hero?.takeJolt() ?? 0;
     if (on) controls.rumble(jolt, 0, dt);
     else controls.rumble(Math.max(jolt, ...hits.map((hit) => hit.strength)), rough + 0.35 * telemetry.slide * telemetry.contact + 0.4 * telemetry.boost, dt);
@@ -849,7 +850,7 @@ async function main(): Promise<void> {
     if (menu.started && !storm.blind) perf.time('hud', () => hud.update({
       hour: daylight.hour,
       x, z, view: on ? on.view : vehicle.viewHeading, heading: on ? on.heading : vehicle.drawnHeading,
-      speed: on ? Math.hypot(on.velocity.x, on.velocity.z) : vehicle.speed, rpm: ears.drivetrain.rpm, gear,
+      speed: on ? Math.hypot(on.velocity.x, on.velocity.z) : vehicle.speed, rpm: ears.drivetrain.rpm, redline: MOTORS[vehicle.car].redline, gear,
       upright: on ? 1 : up.y,
       drifting: !on && vehicle.drifting, slip: vehicle.slipAngle, airborne: !on && vehicle.airborne,
       input,

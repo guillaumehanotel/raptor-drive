@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MOTORS } from './audio/motors';
 import { clock } from './hud';
 import { logoOf, onAir, type RadioPlayer } from './radio/player';
 import { splitName } from './radio/wheel';
@@ -9,7 +10,7 @@ const FONT = '"Barlow Condensed", sans-serif';
 const CLUSTER = { width: 1024, height: 452 }; // px, the proportions of the panel behind the steering wheel
 const DIAL = { radius: 178, y: 246, left: 196, right: 828, from: -130, to: 130 }; // degrees clockwise from the top
 const MAX_RPM = 7;
-const RED_RPM = 5.35;
+const RED_RPM = MOTORS.ranger.redline / 1000; // the only cabin with working dials
 const MAX_KMH = 220;
 
 // The whole center console is one picture, standing upside down. The screen is this part of it, in shares.

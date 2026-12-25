@@ -29,6 +29,7 @@ export interface HudState {
   heading: number; // rad, where the truck points
   speed: number; // m/s, negative in reverse
   rpm: number;
+  redline: number; // rpm
   gear: string;
   upright: number; // 1 = on its wheels, -1 = on its roof
   drifting: boolean;
@@ -124,7 +125,7 @@ export class Hud {
 
   /** Everything drawn for the first time, under the loading screen. Returns what puts it back. */
   rehearse(x: number, z: number): () => void {
-    this.speedometer.update(0, 0, 'N');
+    this.speedometer.update(0, 0, 6000, 'N');
     this.compass.draw(0, []);
     this.minimap.prepare(x, z, true);
     this.minimap.update(x, z, 0, 0, 0, 1, null);
@@ -139,7 +140,7 @@ export class Hud {
   }
 
   update(s: HudState, dt: number): void {
-    if (!s.parked) this.speedometer.update(s.speed, s.rpm, s.gear, s.boosting);
+    if (!s.parked) this.speedometer.update(s.speed, s.rpm, s.redline, s.gear, s.boosting);
     this.navigation(s, dt);
     this.tricks(s, dt);
     this.score(s.kills);

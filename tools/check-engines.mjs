@@ -1,46 +1,36 @@
+// Every engine at rest, pulling up to its red line, then foot off: none is silent, none clips, no two sound the same.
 // Run after npm run build. Optional argument writes the comparison as stereo float32 PCM.
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { bundle, RATE, synthesizer } from './worklet.mjs';
 
-const rate = 48000;
-const asset = readdirSync('dist/assets').find(name => name.startsWith('synth.worklet-'));
-let processor;
-runInNewContext(readFileSync('dist/assets/' + asset, 'utf8'), {
-  sampleRate: rate,
-  AudioWorkletProcessor: class { port = {}; },
-  registerProcessor(name, Processor) { processor = new Processor(); },
-});
-const block = [new Float32Array(128), new Float32Array(128)];
-const pcm = [];
-const signatures = new Set();
-for (const [motor, idle] of [['ranger', 680], ['peugeot', 825], ['landcruiser', 700], ['tuktuk', 1280], ['vw', 790], ['teemto', 990], ['sandshark', 1050], ['hopper', 860], ['multipla', 840], ['batmobile', 720], ['impala', 640], ['delorean', 870], ['citroen', 780], ['sv650', 1250], ['gti', 890], ['nissan', 850], ['forklift', 760], ['boomlift', 920]]) {
+const { MOTORS } = await import(await bundle('src/audio/motors.ts'));
+const synth = synthesizer(), pcm = [], signatures = new Set(), motors = Object.keys(MOTORS).filter((motor) => motor !== 'verona');
+for (const motor of motors) {
+  const { idle, redline } = MOTORS[motor], high = idle + 0.9 * (redline - idle);
   const sums = [0, 0, 0, 0];
-  let peak = 0;
-  let crossings = 0;
-  let last = 0;
-  for (let frame = 0; frame < 4 * rate; frame += 128) {
-    const t = frame / rate;
+  let peak = 0, crossings = 0, last = 0;
+  for (let frame = 0; frame < 4 * RATE; frame += 128) {
+    const t = frame / RATE;
     const load = t >= 1 && t < 3 ? 0.9 : 0;
-    const rpm = t < 1 ? idle : t < 3 ? idle + (4900 - idle) * (t - 1) / 2 : 4900 - 3500 * (t - 3);
-    const telemetry = { motor, rpm, load, running: 1, cranking: 0, gear: 1, shifting: false, speed: 0,
+    const rpm = t < 1 ? idle : t < 3 ? idle + (high - idle) * (t - 1) / 2 : high + (idle - high) * 0.8 * (t - 3);
+    synth.send({ hits: [], telemetry: { motor, rpm, load, running: 1, cranking: 0, gear: 1, shifting: false, speed: 0,
       contact: 1, slide: 0, sand: 0, gravel: 0, firm: 1, wet: 0, suspension: 0, brake: 0,
-      scrape: 0, boost: 0, front: 0, distance: 6, approach: 0 };
-    processor.port.onmessage({ data: { telemetry, hits: [] } });
-    processor.process([], [block]);
+      scrape: 0, boost: 0, front: 0, distance: 6, approach: 0 } });
+    const [left, right] = synth.next();
     for (let i = 0; i < 128; i++) {
-      const l = block[0][i], r = block[1][i];
+      const l = left[i], r = right[i];
       peak = Math.max(peak, Math.abs(l), Math.abs(r));
-      sums[Math.floor(t)] += (l*l + r*r) / 2;
+      sums[Math.floor(t)] += (l * l + r * r) / 2;
       if (t >= 1 && t < 3 && last < 0 && l >= 0) crossings++;
       last = l;
       if (process.argv[2]) pcm.push(l, r);
     }
   }
-  const db = sums.map(sum => Math.round(10 * Math.log10(sum / rate)));
-  console.log(motor, { db, peak, crossings });
-  assert.ok(peak < 0.8 && db.every(n => n > -65));
+  const db = sums.map((sum) => Math.round(10 * Math.log10(sum / RATE)));
+  console.log(motor.padEnd(12), 'dB', db.join(' '), ' peak', peak.toFixed(2), ' crossings', crossings);
+  assert.ok(peak < 0.8 && db.every((n) => n > -65), motor);
   signatures.add(crossings);
 }
-assert.equal(signatures.size, 18);
+assert.equal(signatures.size, motors.length);
 if (process.argv[2]) writeFileSync(process.argv[2], new Float32Array(pcm));

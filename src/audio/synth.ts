@@ -1,7 +1,7 @@
 import { EngineSound } from './engine';
-import { DRIVES, IDLE_RPM, type Motor } from './drivetrain';
 import { GLASS_FROM, Impact, Takes, type Material } from './impacts';
 import { clamp, Filter, lerp, Noise } from './math';
+import { type Motor, MOTORS } from './motors';
 import type { Samples } from './samples';
 
 // Against the wind and the blows.
@@ -43,9 +43,12 @@ export interface Hit {
 }
 
 const SILENT: Telemetry = {
-  motor: 'ranger', rpm: IDLE_RPM, running: 0, cranking: 0, load: 0, gear: 1, shifting: false, speed: 0, contact: 1, slide: 0, sand: 1, gravel: 0, firm: 0, wet: 0,
+  motor: 'ranger', rpm: MOTORS.ranger.idle, running: 0, cranking: 0, load: 0, gear: 1, shifting: false, speed: 0, contact: 1, slide: 0, sand: 1, gravel: 0, firm: 0, wet: 0,
   suspension: 0, brake: 0, scrape: 0, boost: 0, front: 0, distance: 9, approach: 0,
 };
+
+/** The names as this file writes them. One that came in a message is compared letter by letter, thousands of times a second. */
+const NAMES = Object.fromEntries(Object.keys(MOTORS).map((name) => [name, name])) as Record<Motor, Motor>;
 
 /** Heard after a landing, on top of the blow itself, and the boost catching fire. */
 type Layer = 'weight' | 'rattle' | 'shower' | 'ignite' | 'flare';
@@ -135,6 +138,7 @@ export class VehicleSynth {
       this.strike('ignite', 0.75, 0, 0);
       if (t.motor === 'teemto') this.strike('flare', 0.8, 0, 0);
     }
+    t.motor = NAMES[t.motor];
     this.target = t;
   }
 
@@ -204,6 +208,7 @@ export class VehicleSynth {
     // Stronger than in the air of this world, as films do.
     const bend = 1 / (1 - clamp(t.approach, -60, 60) / 140);
     this.engine.render(t.motor, left.length, t.rpm, t.load, t.gear, t.shifting, t.boost, bend);
+    const { idle, redline } = MOTORS[t.motor], [quiet, loud] = this.engine.levels(t.motor), climb = 0.52 * (redline - idle);
     for (let i = 0; i < left.length; i++) {
       now.rpm += (t.rpm - now.rpm) * ease;
       now.running += (t.running - now.running) * ease;
@@ -299,10 +304,7 @@ export class VehicleSynth {
       const stoneRate = now.gravel * (now.speed * now.contact + 24 * slip) / rate;
       const closeness = 1 / (1 + Math.max(0, now.distance - 9) / 16);
       // Keep the idle quiet and ease the gain up with the tachometer.
-      const revs = clamp((now.rpm - DRIVES[t.motor].idle) / 2700, 0, 1);
-      // The short twin pipes get much louder with revs. Keep the idle audible without drowning the road.
-      const level = t.motor === 'tuktuk' ? 0.78 : t.motor === 'vw' ? lerp(0.55, 0.9, revs) : t.motor === 'sv650' ? lerp(0.58, 0.78, revs) : t.motor === 'citroen' ? lerp(0.85, 0.7, revs)
-        : t.motor === 'peugeot' ? lerp(0.85, 1.01, revs) : t.motor === 'sandshark' ? lerp(0.5, 0.52, revs) : t.motor === 'hopper' ? lerp(0.52, 0.95, revs) : 0.58 + 0.84 * revs;
+      const level = lerp(quiet, loud, clamp((now.rpm - idle) / climb, 0, 1));
       const engineGain = this.engine.gain(t.motor) * now.running * ENGINE_LEVEL * level;
       for (let c = 0; c < 2; c++) {
         // Pebbles thrown against the floor and the wheel arches, one by one.

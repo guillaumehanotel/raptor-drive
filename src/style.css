@@ -621,9 +621,9 @@ body.menu:has(#settings :is(#touch-size, #touch-opacity, [name^='touch-']):focus
 .touch #speedometer, .touch.cockpit #speedometer { left: 50%; right: auto; bottom: var(--floor); width: 176px; height: 60px; translate: -50%; background: rgb(24 28 32 / 0.62); text-shadow: none;
   clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); transition-property: display, opacity, translate, scale; }
 .touch #speedometer svg, .touch #speedometer::before { display: none; }
-.touch #revs { display: block; position: absolute; left: 14px; right: 10px; top: 8px; height: 9px; background: linear-gradient(90deg, rgb(242 239 230 / 0.3) 76.4%, rgb(229 83 61 / 0.6) 0);
+.touch #revs { display: block; position: absolute; left: 14px; right: 10px; top: 8px; height: 9px; background: linear-gradient(90deg, rgb(242 239 230 / 0.3) var(--redline), rgb(229 83 61 / 0.6) 0);
   mask: repeating-linear-gradient(100deg, #000 0 3px, transparent 3px 6px); }
-#revs i { position: absolute; inset: 0; background: linear-gradient(90deg, var(--amber) 76.4%, var(--red) 0); }
+#revs i { position: absolute; inset: 0; background: linear-gradient(90deg, var(--amber) var(--redline), var(--red) 0); }
 .redline #revs i { background: var(--red); }
 @media (prefers-reduced-motion: no-preference) { .redline #revs i { animation: beat 0.5s ease-in-out infinite; } .touch #speedometer.boosted { scale: 1.06; } }
 .touch #speed { left: 12px; right: auto; top: 23px; width: 72px; text-align: right; font-size: 38px; transition: color 0.12s; }

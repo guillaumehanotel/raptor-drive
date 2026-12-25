@@ -1,6 +1,7 @@
 import { tuningOf } from '../profiles';
-import { Drivetrain, type Motor } from './drivetrain';
+import { Drivetrain } from './drivetrain';
 import { clamp } from './math';
+import type { Motor } from './motors';
 import type { Telemetry } from './synth';
 
 /** What the driver and the road do at one moment. */
@@ -49,6 +50,7 @@ export const SCENARIOS: readonly Scenario[] = [
 export const STEP = 1 / 60; // s
 const GRAVITY = 14; // m/s², as in vehicle.ts
 const HEFT = 4 / 2200; // four wheels, and the mass their forces are written for
+const AIR = 0.05; // 1/s, the damping of the chassis there
 
 /** A vehicle on an imaginary road: just enough physics to work its engine as the game does. */
 export class TestDrive {
@@ -96,7 +98,7 @@ export class TestDrive {
     const pedal = boost ? 1 : throttle;
     let push = t.engineForce * HEFT * t.power * pedal * Math.max(0, 1 - (speed / t.topSpeed) ** 2) * (1 + t.launch * clamp((16 - speed) / 12, 0, 1));
     if (boost) push += (t.boostPush + t.boostKick * (1 - this.kick / t.boostKickTime)) * Math.max(0, 1 - (speed / t.boostSpeed) ** 4);
-    const drag = speed > 0.5 ? (t.sandDrag + t.sandDragSpeed * speed) * (road ? t.firmGroundDrag : 1) : 0;
+    const drag = AIR * speed + (speed > 0.5 ? (t.sandDrag + t.sandDragSpeed * speed) * (road ? t.firmGroundDrag : 1) : 0);
     const brake = (reverse * t.brakeForce + (pedal ? 0 : t.idleBrake)) * HEFT / STEP;
     this.speed = Math.max(0, speed + (push - drag - GRAVITY * Math.sin(slope) - (speed > 0 ? brake : 0)) * STEP);
   }
