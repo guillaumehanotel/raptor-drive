@@ -377,7 +377,7 @@ Les voix des Uruk-hai (`uruk-*.mp3`) ne viennent pas de Soundza : le même scrip
   et le tableau de bord. La physique arcade garde sa propre poussée.
 - `engine.ts` mélange les pistes de RawCommit selon la position de la caméra. Le Ford conserve son V6 biturbo.
   La 308 utilise un trois-cylindres turbo, le Land Cruiser un six-cylindres diesel en ligne, et la Suzuki un bicylindre en V avec des intervalles de 270° et 450°.
-  Le tuk-tuk a un monocylindre et le VW un quatre-cylindres à plat. La Multipla a un quatre-cylindres diesel turbo, l’Impala un gros V8, la Batmobile un V8 suralimenté et la DeLorean un V6 sans turbo. Le vélo produit un cliquetis de chaîne ou de roue libre selon le pédalage. Ces profils sont des interprétations sonores. Un fondu de 25 ms de chaque côté évite un clic au changement.
+  Le tuk-tuk a un monocylindre et le VW un quatre-cylindres à plat. La Multipla a un quatre-cylindres diesel turbo, l’Impala un gros V8, la Batmobile un V8 suralimenté la DeLorean un V6 sans turbo et la 200SX un quatre-cylindres turbo qui souffle au lever de pied. Le vélo produit un cliquetis de chaîne ou de roue libre selon le pédalage. Ces profils sont des interprétations sonores. Un fondu de 25 ms de chaque côté évite un clic au changement.
   Après `npm run build`, lancez `node tools/check-engines.mjs` pour comparer les niveaux du processeur audio compilé.
 - `synth.ts` : roulement et dérapage selon le sol, cailloux, vent, amortisseurs, freins, frottements et atterrissages.
   Niveaux et timbres des atterrissages : `MODES` et `THUMP`.
@@ -458,6 +458,13 @@ Les trois premiers modèles ont été redimensionnés et réorientés. La pouss�
 - La [Batmobile](https://sketchfab.com/3d-models/batman-v-superman-batmobile-abea4cdb296f4fafab03a404e515c109) de sam146 (CC BY 4.0) a des garde-boue avant qui tournent avec les roues.
 - La [Chevrolet Impala 1967](https://sketchfab.com/3d-models/chevrolet-impala-1967-supernatural-cb03ce730658410499f084c493f142bd) de Negrin (CC BY 4.0) garde sa texture ; ses vitres sont retrouvées par la transparence de l’image.
 - Le Sandshark de Little Pancake (CC0 d’après l’attribution jointe à son fichier) vient de `assets/private/sandshark_v2.glb`. `node tools/build-sandshark.mjs` puis `node --experimental-strip-types tools/pack-cars.mjs` le reconstruisent : remis à l’échelle et d’aplomb, roues avant redressées, volant gauche mobile autour de son propre axe, vitres des phares et des feux séparées. Pete est assis à gauche.
+- La Nissan 200SX S13 vient de `assets/private/nissan-200sx-s13.glb`, gardé hors de git. Le fichier annonce « Little Pancake, CC0 », mais c’est le modèle
+  de [LOWpolyMartin](https://sketchfab.com/3d-models/nissan-200sx-s13-151053ad7e0a4fcf944a7b523722dad6) (payant, licence « Editorial »), aussi republié en
+  [CC BY 4.0](https://sketchfab.com/3d-models/nissan-200sx-s13-8e22aab8689e45f5b587cbb393986905) par Dakta.Grower.Nzl. Livrée tout ouverte, elle est refermée
+  par le script (portières, capot, hayon) et perd son moteur : 711 000 → 104 000 triangles. Ses phares escamotables (nœud `popups`, angle dans ses `extras`) se
+  lèvent à la nuit tombée (`src/lights.ts`).
+- Le Dune Hopper n’est plus au garage : son modèle et sa vignette attendent dans `assets/parked/`. Les remettre dans `public/models/` et `public/thumbnails/` suffit
+  à le ramener, avec ses réglages restés dans le code.
 - La DeLorean est publiée, mais l’auteur et la licence de son fichier sont inconnus. Le modèle est en vol : ses roues sont redressées pour rouler et se recouchent pendant les sauts.
 
 - La [2CV Charleston](https://sketchfab.com/3d-models/free-2cv-charleston-1986-abdb2d11268b405c90b117e0992693ee) de MaximePages (CC BY 4.0) garde ses textures. `node tools/build-citroen.mjs` la retourne, la ramène à son empattement réel (2,40 m), redresse les roues avant, sépare le volant et rend la carrosserie opaque (`--list` affiche les pièces du fichier).
@@ -488,8 +495,8 @@ Le jeu retrouve les pièces par le nom de leur matériau : `Feux_red_light` et `
 ## Réglages
 
 Tout est dans `src/profiles.ts`. `TUNING` décrit la conduite du Ranger (masse, suspension, adhérence, puissance, braquage), et
-`PROFILES` ce qui change pour chacun des dix-sept autres : la 2CV se couche et rebondit, l'Impala glisse sans fin, le Dune Hopper
-décolle sur la moindre bosse, le chariot élévateur tourne avec ses roues arrière.
+`PROFILES` ce qui change pour chacun des dix-sept autres : la 2CV se couche et rebondit, l'Impala glisse sans fin, la 200SX part en
+travers au moindre coup de volant, le chariot élévateur tourne avec ses roues arrière.
 
 - **Forces et masse** : les forces sont écrites pour 2 200 kg et suivent la masse. Alléger un véhicule ne le rend pas plus rapide, il
   est seulement plus secoué par les chocs.

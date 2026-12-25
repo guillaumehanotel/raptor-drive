@@ -132,6 +132,12 @@ const XU9 = {
   'engine.basePitch': 67, 'engine.pitchRise': 10, 'engine.decay': 20, 'engine.click': 0.3, 'engine.idleRough': 1, 'engine.harmonics': 0.46,
   'exhaust.length': 1.9, 'exhaust.diameter': 50, 'exhaust.muffler': 0.34, 'exhaust.resonatorFreq': 190, 'pops.crackle': 0.26, 'trans.ratios': DRIVES.gti.ratios.join(','), 'trans.clunk': 0.3,
 };
+// The CA18DET: a 1.8 with one turbo that breathes in late, whistles, then sneezes when the foot lifts.
+const TURBO_FOUR = {
+  ...XU9, 'engine.cylLevels': '1.05,0.96,1.04,0.95', 'engine.idle': DRIVES.nissan.idle, 'engine.basePitch': 58, 'engine.pitchRise': 8, 'engine.decay': 23, 'engine.idleRough': 1.3,
+  'turbo.enabled': true, 'turbo.twin': false, 'turbo.lag': 0.62, 'turbo.level': 0.5, 'turbo.whistleMax': 5600, 'turbo.bovLevel': 0.74,
+  'exhaust.length': 2.3, 'exhaust.diameter': 70, 'exhaust.muffler': 0.2, 'exhaust.resonatorFreq': 140, 'pops.backfire': 0.26, 'pops.crackle': 0.36, 'trans.ratios': DRIVES.nissan.ratios.join(','), 'trans.clunk': 0.36,
+};
 // A small industrial four on gas: soft, with the hydraulic pump whining along.
 const GAS_FOUR = {
   ...BOXER, 'engine.firingOrder': '1,3,4,2', 'engine.bankA': '1,2,3,4', 'engine.idle': DRIVES.forklift.idle,
@@ -160,7 +166,7 @@ export class EngineSound {
     // Allocate once outside the real-time render loop. Only the selected engine runs.
     const build = (params: Record<string, number | string | boolean>) =>
       new EngineDSP(rate, { params, rpm: Number(params['engine.idle']), gear: 1 });
-    this.engines = { ranger: build(V6), peugeot: build(TRIPLE), landcruiser: build(STRAIGHT_SIX), tuktuk: build(SINGLE), vw: build(BOXER), sandshark: build(FOUR), hopper: build(RACING_V6), multipla: build(DIESEL), batmobile: build(TURBINE_V8), impala: build(V8), delorean: build(PRV), citroen: build(FLAT_TWIN), sv650: build(SPORT_TWIN), gti: build(XU9), forklift: build(GAS_FOUR), boomlift: build(SITE_DIESEL), verona: null, teemto: null };
+    this.engines = { ranger: build(V6), peugeot: build(TRIPLE), landcruiser: build(STRAIGHT_SIX), tuktuk: build(SINGLE), vw: build(BOXER), sandshark: build(FOUR), hopper: build(RACING_V6), multipla: build(DIESEL), batmobile: build(TURBINE_V8), impala: build(V8), delorean: build(PRV), citroen: build(FLAT_TWIN), sv650: build(SPORT_TWIN), gti: build(XU9), nissan: build(TURBO_FOUR), forklift: build(GAS_FOUR), boomlift: build(SITE_DIESEL), verona: null, teemto: null };
     this.turbines = [new Turbine(rate, 0), new Turbine(rate, 1)];
     this.fadeStep = 1 / (0.025 * rate);
   }

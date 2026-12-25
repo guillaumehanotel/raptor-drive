@@ -1,5 +1,5 @@
-// The Fiat Multipla, the Batmobile, the Impala and the DeLorean. Licences in assets/sketchfab/CREDITS.md; the DeLorean's
-// is unknown: it stays in assets/private/, on this machine only.
+// The Fiat Multipla, the Batmobile, the Impala, the DeLorean and the Nissan 200SX. Licences in assets/sketchfab/CREDITS.md;
+// those of the DeLorean and the Nissan are in doubt: their sources stay in assets/private/.
 // Every connected piece is sorted by its place in the source file, then given a node and a material.
 // Names starting with Pneus, Phare, Feux, Vitres, Miroir and Interieur mean something to the game.
 import { Document, NodeIO } from '@gltf-transform/core';
@@ -13,6 +13,10 @@ import { pieces } from './pieces.mjs';
 await MeshoptSimplifier.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 const NORMAL_WEIGHT = [0.012, 0.012, 0.012]; // m of error for a normal that is off by 1
+
+/** Turns about a line along `axis` through `at`, by so many degrees. */
+const hinge = (axis, at, degrees) => new Matrix4().makeTranslation(...at).multiply(new Matrix4().makeRotationAxis(new Vector3(...axis), degrees * Math.PI / 180))
+  .multiply(new Matrix4().makeTranslation(...at.map((x) => -x)));
 
 const MODELS = {
   multipla: {
@@ -245,6 +249,97 @@ const MODELS = {
       }
     },
   },
+  nissan: {
+    file: 'assets/private/nissan-200sx-s13',
+    // In millimetres, already looking toward +Z.
+    base: new Matrix4().makeScale(0.001, 0.001, 0.001).multiply(new Matrix4().makeTranslation(0.4, -2.3, -150)),
+    tolerance: 0.0007,
+    digits: 1,
+    doubleSided: true,
+    pivots: {
+      wheel_FL: [708.5, 314, 1389], wheel_FR: [-709.5, 314, 1389],
+      wheel_RL: [708.5, 314, -1105], wheel_RR: [-709.5, 314, -1105],
+      handwheel: [357, 735, 385.5],
+      popups: [0, 684, 2058], // the headlights, raised as in the file: src/vehicle.ts lays them flat by day
+    },
+    extras: { popups: { folded: 55 * Math.PI / 180 } },
+    // The author shows everything open. The angles are those where each panel fits the body best.
+    closed: [
+      [/FL doors/, hinge([0, 1, 0], [830.1, 0, 839.2], 45)],
+      [/Dummy001_/, hinge([1, 0, 0], [0, 807.6, 801.5], 35)], // bonnet
+      [/Dummy003_/, hinge([1, 0, 0], [0, 1237, -626.7], -35.5)], // hatch
+    ],
+    // The right side has four times the triangles for the same shapes: the left one is mirrored instead.
+    absent: /FR doors|Dummy002_87|Cylinder0(69|70)|Object365|Box071|^engine_(?!radiator|chassis)|^gumijas|^Box070|^ground/,
+    mirrored: { parts: /FL doors|Dummy002 -55/, x: -0.4 },
+    // Finer on the paint: its reflections crease long before its shape does.
+    coarse: { Peinture: 0.00015, Noir_brillant: 0.0003, Chassis: 0.004, Interieur_plastique: 0.0012, Interieur_tissu: 0.0015, Interieur_moquette: 0.002, Reflecteur: 0.0015 },
+    materials: {
+      Peinture: [[0.62, 0.47, 0.012], 0.15, 0.17],
+      Plastique: [[0.011, 0.011, 0.012], 0, 0.55],
+      Noir_brillant: [[0.006, 0.006, 0.007], 0.1, 0.15],
+      Chassis: [[0.014, 0.014, 0.014], 0.2, 0.85],
+      Chrome: [[0.72, 0.72, 0.74], 1, 0.16],
+      Acier: [[0.34, 0.34, 0.35], 0.9, 0.4],
+      Plaque: [[0.86, 0.86, 0.82], 0, 0.45],
+      Pneus: [[0.012, 0.012, 0.013], 0, 0.9],
+      Jante: [[0.5, 0.505, 0.52], 0.75, 0.3],
+      Vitres: [[0.16, 0.24, 0.26], 0, 0.05, 0.34],
+      Miroir: [[0.8, 0.8, 0.8], 1, 0.03],
+      Interieur_plastique: [[0.017, 0.017, 0.019], 0, 0.6],
+      Interieur_tissu: [[0.045, 0.047, 0.054], 0, 0.92],
+      Interieur_moquette: [[0.02, 0.02, 0.022], 0, 0.95],
+      Interieur_boutons: [[0.09, 0.09, 0.095], 0, 0.5],
+      Interieur_metal: [[0.5, 0.5, 0.51], 0.9, 0.3],
+      Interieur_cadrans: [[0.006, 0.006, 0.007], 0, 0.4],
+      Reflecteur: [[0.72, 0.72, 0.74], 1, 0.2],
+      Phare_blanc: [[0.82, 0.84, 0.86], 0.3, 0.12],
+      Phare_verre: [[0.9, 0.95, 1], 0, 0.04, 0.2],
+      Feux_red_light: [[0.42, 0.005, 0.006], 0, 0.1, 0.86],
+      Feux_bandeau: [[0.2, 0.004, 0.005], 0, 0.1, 0.92],
+      Feux_blanc: [[0.75, 0.75, 0.75], 0, 0.12, 0.7],
+      Feux_orange: [[0.95, 0.24, 0.008], 0, 0.1, 0.9],
+    },
+    sort(path, material, c, box, triangles, face) {
+      if (path.startsWith('engine_')) return [null, 'Chassis']; // what shows behind the grille
+      const node = path.split(' ')[0], side = c.x > 0 ? 'L' : 'R', x = Math.abs(c.x + 0.4);
+      if (path.startsWith('wheel_001')) {
+        const end = c.z > 100 ? 'F' : 'R', wheel = `wheel_${end}${side}`, off = c.z - (end === 'F' ? 1389 : -1105);
+        if (triangles > 1200 && triangles < 1300) return null; // the valve: a centimetre of rubber
+        if (material === 'plastic') return Math.abs(off) > 50 ? null : [wheel, 'Acier']; // the calipers would spin
+        if (/wall$/.test(material)) return [wheel, 'Pneus'];
+        if (material === 'w_alloy') return [wheel, 'Jante'];
+        return [wheel, material === 'chrome blurred' ? 'Chrome' : material === 'lights' ? 'Acier' : 'Plastique'];
+      }
+      if (path.includes('Dummy002 -55')) {
+        return ['popups', { body: 'Peinture', plastic: 'Plastique', windows: 'Phare_verre', 'headlight bump': 'Phare_blanc' }[material] ?? 'Reflecteur'];
+      }
+      if (node.startsWith('Cylinder11')) return ['handwheel', 'Interieur_plastique'];
+      const cabin = /^(int_|innt_|int$|Box|Cylinder|chassis_doors_int)/.test(node) || path.startsWith('int pedals') || path.startsWith('chassis_doors_int');
+      switch (material) {
+        case 'body': return [null, 'Peinture'];
+        case 'windows': return cabin ? null : [null, 'Vitres']; // the glass of the dials
+        case 'black gloss': return [null, 'Noir_brillant'];
+        case 'numberplate': return [null, 'Plaque'];
+        case 'rear badge': return null; // letters that were only in a picture
+        case 'undercarriag': return Math.max(...box.max.clone().sub(box.min).toArray()) < 120 ? null : [null, 'Chassis'];
+        case 'chrome':
+          if (cabin) return [null, 'Interieur_metal'];
+          return [null, triangles === 136 ? 'Miroir' : 'Chrome'];
+        case 'chrome blurred': return [null, node.includes('lights') || path.startsWith('chassis lights') ? 'Reflecteur' : 'Acier'];
+        case 'lights':
+          if (c.z > 2000) return [null, 'Phare_verre'];
+          if (c.z > 0) return [null, 'Feux_orange'];
+          if (c.y > 720) return [null, x < 200 ? 'Feux_bandeau' : 'Feux_red_light'];
+          return [null, Math.abs(face.x + 0.4) > 520 ? 'Feux_orange' : 'Feux_blanc'];
+        case 'int seats': case 'int seatbelts': return [null, 'Interieur_tissu'];
+        case 'Int_floor': case 'Int_floor2': return [null, 'Interieur_moquette'];
+        case 'int plastic buttons': return [null, 'Interieur_boutons'];
+        case 'int dash': return [null, 'Interieur_cadrans'];
+        default: return [null, cabin || /^int /.test(material) ? 'Interieur_plastique' : 'Plastique'];
+      }
+    },
+  },
 };
 
 const boxOf = (points) => {
@@ -289,6 +384,7 @@ for (const [id, spec] of Object.entries(MODELS)) {
     // The names that matter are those of the parents.
     let path = '';
     for (let n = node; n; n = n.getParentNode()) path += n.getName() + ' ';
+    if (spec.absent?.test(path)) continue;
     for (const primitive of mesh.listPrimitives()) {
       if (primitive.getMode() !== 4) continue; // the outlines of the drawing
       const read = (name) => { const a = primitive.getAttribute(name); return a && Array.from({ length: a.getCount() }, (_, i) => a.getElement(i, [])); };
@@ -301,8 +397,19 @@ for (const [id, spec] of Object.entries(MODELS)) {
         const flat = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
         for (let k = i; k < i + 3; k++) points[k].normal = flat;
       }
+      if (spec.closed && world.determinant() < 0) for (let i = 0; i < points.length; i += 3) [points[i + 1], points[i + 2]] = [points[i + 2], points[i + 1]];
       parts.push({ path, material: primitive.getMaterial().getName(), points });
     }
+  }
+  for (const part of parts) for (const [name, move] of spec.closed ?? []) if (name.test(part.path)) {
+    const turn = new Matrix3().getNormalMatrix(move);
+    part.points = part.points.map((p) => ({ ...p, position: p.position.clone().applyMatrix4(move), normal: p.normal.clone().applyMatrix3(turn).normalize() }));
+  }
+  if (spec.mirrored) for (const part of parts.filter(({ path }) => spec.mirrored.parts.test(path))) {
+    const across = ({ x, y, z }, middle) => new Vector3(2 * middle - x, y, z);
+    const points = part.points.map((p) => ({ ...p, position: across(p.position, spec.mirrored.x), normal: across(p.normal, 0) }));
+    for (let i = 0; i < points.length; i += 3) [points[i + 1], points[i + 2]] = [points[i + 2], points[i + 1]];
+    parts.push({ ...part, points });
   }
   if (spec.dull) parts = single(parts, spec.dull);
   if (spec.repeat) {
@@ -351,6 +458,7 @@ for (const [id, spec] of Object.entries(MODELS)) {
   for (const [name, at] of Object.entries(spec.pivots)) {
     const origin = new Vector3(...at).applyMatrix4(spec.base);
     const node = doc.createNode(name).setTranslation(origin.toArray());
+    if (spec.extras?.[name]) node.setExtras(spec.extras[name]);
     scene.addChild(node);
     nodes.set(name, { node, origin });
   }
@@ -371,7 +479,7 @@ for (const [id, spec] of Object.entries(MODELS)) {
     if (!materials.has(name)) {
       const [color, metallic, roughness, opacity = 1, glow] = spec.materials[name];
       const material = doc.createMaterial(name).setBaseColorFactor([...color, opacity]).setMetallicFactor(metallic).setRoughnessFactor(roughness)
-        .setAlphaMode(opacity < 1 ? 'BLEND' : 'OPAQUE').setDoubleSided(!!spec.dull || !!spec.textured);
+        .setAlphaMode(opacity < 1 ? 'BLEND' : 'OPAQUE').setDoubleSided(!!spec.dull || !!spec.textured || !!spec.doubleSided);
       if (glow) material.setEmissiveFactor(glow);
       if (spec.textured && !spec.plain.includes(name)) for (const [slot, texture] of Object.entries(textures)) material[`set${slot}Texture`](texture);
       materials.set(name, material);
@@ -397,7 +505,9 @@ for (const [id, spec] of Object.entries(MODELS)) {
     const positions = new Float32Array(p), normals = new Float32Array(n);
     let simple = new Uint32Array(index);
     // Down to what the eye can see: the tolerance is in metres.
-    if (spec.tolerance) [simple] = MeshoptSimplifier.simplifyWithAttributes(simple, positions, 3, normals, 3, NORMAL_WEIGHT, null, 0, spec.tolerance, ['ErrorAbsolute']);
+    const tolerance = spec.coarse?.[name] ?? spec.tolerance;
+    if (tolerance) [simple] = MeshoptSimplifier.simplifyWithAttributes(simple, positions, 3, normals, 3, NORMAL_WEIGHT, null, 0, tolerance, ['ErrorAbsolute']);
+    if (process.env.COUNT) console.log(String(index.length / 3).padStart(7), '→', String(simple.length / 3).padStart(6), key);
     before += index.length / 3;
     after += simple.length / 3;
     const [remap, count] = MeshoptSimplifier.compactMesh(simple);

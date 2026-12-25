@@ -1,4 +1,5 @@
 // The Dune Hopper from assets/private/: its author does not allow redistribution. The Sandshark has build-sandshark.mjs.
+// The hopper is parked: its packed file waits in assets/parked/, with its thumbnail. Built here, or moved back to public/, it returns to the garage.
 // The file has no textures and no named wheels: sort every connected piece by its place, and give it a plain material.
 import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';

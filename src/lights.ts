@@ -8,6 +8,7 @@ const LAMPS = {
 };
 const GAUGES = { materials: ['Interieur_speed', 'Interieur_consol'], day: 0.85, night: 0.6 };
 const TAIL = 0.35; // brake lamps at night, when nobody brakes
+const RISING = 0.55; // s, for pop-up headlights
 const BEAM = { intensity: 75, reach: 160, angle: 0.55, decay: 1 };
 
 // A lamp that is out stays in the scene, as removing it would recompile every material. What it does not reach passes over it.
@@ -31,6 +32,9 @@ export class Lights {
   /** 0 = day, 1 = night: the headlights come on at dusk. */
   night = 0;
   private readonly head: Lamp;
+  /** Pop-up headlights: the model has them raised, and says how far they turn to lie flat. */
+  private readonly popups?: THREE.Object3D;
+  private raised = 0; // 0..1
   private readonly gauges: THREE.MeshStandardMaterial[];
   private readonly beam = new THREE.SpotLight(LAMPS.head.color, 0, BEAM.reach, BEAM.angle, 0.8, BEAM.decay);
 
@@ -64,6 +68,8 @@ export class Lights {
     this.brake = lamp(LAMPS.brake.color, LAMPS.brake.halo, LAMPS.brake.glow);
     this.reverse = lamp(LAMPS.reverse.color, LAMPS.reverse.halo, LAMPS.reverse.glow);
     this.head = lamp(LAMPS.head.color, LAMPS.head.halo, LAMPS.head.glow, true);
+    this.popups = model.getObjectByName('popups');
+    this.popups?.rotation.set(this.popups.userData.folded, 0, 0); // after the halos took their place
     // Always in the scene, even by day: adding a light would recompile every material.
     this.beam.position.set(0, 0.95, bike ? 0.7 : 2.75);
     this.beam.target.position.set(0, 0.3, 22);
@@ -72,6 +78,12 @@ export class Lights {
 
   update(dt: number): void {
     this.head.lit = this.night > 0.15;
+    if (this.popups) {
+      const raised = THREE.MathUtils.clamp(this.raised + (this.head.lit ? dt : -dt) / RISING, 0, 1);
+      if (raised !== this.raised) this.popups.rotation.x = this.popups.userData.folded * (1 - THREE.MathUtils.smoothstep(raised, 0, 1));
+      this.raised = raised;
+      this.head.lit &&= raised === 1;
+    }
     for (const lamp of [this.brake, this.reverse, this.head]) {
       lamp.level = THREE.MathUtils.clamp(lamp.level + (lamp.lit ? dt : -dt) / FADE, 0, 1);
       const level = lamp === this.brake ? Math.max(lamp.level, TAIL * this.head.level) : lamp.level;

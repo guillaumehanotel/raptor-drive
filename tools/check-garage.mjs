@@ -8,11 +8,11 @@ try {
   const page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 580, height: 350 } });
   page.setDefaultTimeout(90000);
   const errors = [], loads = [];
-  const guests = ['sv650', 'hopper', 'impala']; // src/events/guests.ts loads them early, for the road events
+  const guests = ['sv650', 'sandshark', 'impala']; // src/events/guests.ts loads them early, for the road events
   const own = (list) => list.filter((id) => !guests.includes(id));
   page.on('pageerror', e => errors.push(e.message));
   page.on('request', r => {
-    const id = r.url().match(/\/(ranger|peugeot|landcruiser|tuktuk|verona|vw|teemto|multipla|batmobile|impala|sandshark|hopper|delorean|citroen|sv650|gti|forklift|boomlift)\.glb$/)?.[1];
+    const id = r.url().match(/\/(ranger|peugeot|landcruiser|tuktuk|verona|vw|teemto|multipla|batmobile|impala|sandshark|hopper|delorean|citroen|sv650|gti|nissan|forklift|boomlift)\.glb$/)?.[1];
     if (id) loads.push(id);
   });
   const held = Promise.withResolvers();

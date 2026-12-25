@@ -24,6 +24,7 @@ const CABINS: Partial<Record<Car, Cabin>> = {
   batmobile: { closed: 0.97, roof: 0.42, glass: 0.4, tone: 900, pitch: 0.82 },
   impala: { closed: 0.78, roof: 0.9, glass: 0.6, tone: 2600, pitch: 0.9 },
   delorean: { closed: 0.88, roof: 1, glass: 0.55, tone: 4600, pitch: 1.1 },
+  nissan: { closed: 0.8, roof: 0.8, glass: 0.95, tone: 3300, pitch: 1.06 },
   tuktuk: { closed: 0.25, roof: 0.95, glass: 0.4, tone: 1500, pitch: 1.05 },
   sandshark: { closed: 0.3, roof: 0.4, glass: 0.4, tone: 2600, pitch: 1.1 },
   forklift: { closed: 0.08, roof: 1, glass: 0, tone: 6000, pitch: 1.25 },

@@ -4,10 +4,10 @@ import { linkSky } from '../sky';
 import { loadModel } from '../loading';
 import { Rider } from '../rider';
 
-/** Vehicles one may drive, met on the road: their file becomes a model of the kit, one mesh and two coarser ones. */
-const GUESTS: { name: string; file: string; rider?: 'sv650' }[] = [
+/** Vehicles one may drive, met on the road: their file becomes a model of the kit, one mesh and two coarser ones. `cell`, m: lightens the first. */
+const GUESTS: { name: string; file: string; rider?: 'sv650'; cell?: number }[] = [
   { name: 'biker', file: 'sv650.glb', rider: 'sv650' },
-  { name: 'buggy', file: 'hopper.glb' },
+  { name: 'buggy', file: 'sandshark.glb', cell: 0.018 },
   { name: 'racer', file: 'impala.glb' },
 ];
 
@@ -73,7 +73,7 @@ export function coarse(from: THREE.BufferGeometry, cell: number): THREE.BufferGe
 
 /** After the menu has appeared: nothing waits for them, and until then nobody meets them. */
 export async function loadGuests(): Promise<void> {
-  for (const { name, file, rider } of GUESTS) {
+  for (const { name, file, rider, cell } of GUESTS) {
     try {
       const { scene } = await loadModel(file), root = new THREE.Group();
       root.add(scene.clone());
@@ -85,7 +85,7 @@ export async function loadGuests(): Promise<void> {
         man.steer(null, 0);
         root.add(man);
       }
-      const near = flatten(root), box = new THREE.Box3();
+      const whole = flatten(root), near = cell ? whole.map((part) => ({ ...part, geometry: coarse(part.geometry, cell) })) : whole, box = new THREE.Box3();
       for (const { geometry } of near) { geometry.computeBoundingBox(); box.union(geometry.boundingBox!); }
       const long = box.max.z - box.min.z, less = (cell: number) => near.map(({ geometry, material }) => ({ geometry: coarse(geometry, cell), material }));
       adopt(name, { near, mid: less(long / 70), far: less(long / 22) }, { box: [...box.min.toArray(), ...box.max.toArray()] });

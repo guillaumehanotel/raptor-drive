@@ -14,11 +14,11 @@ export const RATINGS: Partial<Record<Car, readonly number[]>> = {
   batmobile: [6, 10, 6, 7, 2],
   impala: [6, 7, 4, 4, 5],
   sandshark: [6, 8, 7, 8, 3],
-  hopper: [5, 8, 6, 5, 9],
   delorean: [6, 6, 6, 4, 5],
   citroen: [3, 4, 5, 2, 5],
   sv650: [6, 9, 9, 6, 7],
   gti: [5, 8, 10, 6, 4],
+  nissan: [5, 8, 8, 5, 5],
   forklift: [2, 4, 5, 4, 4],
   boomlift: [1, 3, 1, 7, 1],
 };

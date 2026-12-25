@@ -13,9 +13,9 @@ import type { TireMark } from './tracks';
 
 // Model space (three.js, from the Blender export): front = +Z, left = +X, up = +Y,
 // origin on the ground under the middle of the truck.
-const ALL_CARS = ['landcruiser', 'ranger', 'peugeot', 'tuktuk', 'verona', 'vw', 'teemto', 'multipla', 'batmobile', 'impala', 'sandshark', 'hopper', 'delorean', 'citroen', 'sv650', 'gti', 'forklift', 'boomlift'] as const;
+const ALL_CARS = ['landcruiser', 'ranger', 'peugeot', 'tuktuk', 'verona', 'vw', 'teemto', 'multipla', 'batmobile', 'impala', 'sandshark', 'hopper', 'delorean', 'citroen', 'sv650', 'gti', 'nissan', 'forklift', 'boomlift'] as const;
 export type Car = typeof ALL_CARS[number];
-/** Only those whose files are there. The tools that run outside vite.config have no list. */
+/** Only those whose files are there: the Dune Hopper's is parked in assets/parked/. The tools that run outside vite.config have no list. */
 export const CARS: readonly Car[] = ALL_CARS.filter((car) => typeof MODELS === 'undefined' || `${car}.glb` in MODELS);
 
 /** The box around the body, in metres. `halfZ` when something sticks out of it: the forks, the boom and its basket. */
@@ -29,6 +29,7 @@ const BOXES: Partial<Record<Car, { halfX: number; bottom: number; top: number; h
   citroen: { halfX: 0.75, bottom: 0.24, top: 1.5 },
   landcruiser: { halfX: 0.86, bottom: 0.48, top: 2.2, halfZ: 2.57 },
   gti: { halfX: 0.79, bottom: 0.2, top: 1.34 },
+  nissan: { halfX: 0.8, bottom: 0.2, top: 1.24 },
   forklift: { halfX: 0.56, bottom: 0.2, top: 1.95, halfZ: 1.18 },
   boomlift: { halfX: 0.95, bottom: 0.38, top: 1.75, halfZ: 1.45 },
 };

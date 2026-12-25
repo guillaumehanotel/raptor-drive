@@ -42,6 +42,7 @@ const SEATS = {
   delorean: { offset: point(0.462, -0.125, 0.003), scale: 0.75, wheel: point(0.462, 0.69, 0.265), grip: { radius: 0.15, angle: 1.05 }, knee: point(0.16, 0.84, 0.12), foot: point(0.14, 0.58, 0.42) },
   citroen: { offset: point(0.255, 0.073, 0.147), scale: 0.85, wheel: point(0.255, 0.992, 0.308), knee: point(0.15, 0.86, 0.12), foot: point(0.13, 0.5, 0.42) },
   gti: { offset: point(0.351, -0.015, 0.19), scale: 0.8, wheel: point(0.351, 0.873, 0.398), knee: point(0.15, 0.86, 0.12), foot: point(0.13, 0.5, 0.42) },
+  nissan: { offset: point(0.357, -0.15, 0.02), scale: 0.78, wheel: point(0.357, 0.733, 0.235), knee: point(0.15, 0.86, 0.12), foot: point(0.13, 0.54, 0.42) },
   landcruiser: { offset: point(0.41, 0.36, 0.05), scale: 0.92, wheel: point(0.41, 1.361, 0.329), knee: point(0.16, 0.86, 0.12), foot: point(0.15, 0.42, 0.33) },
   forklift: { offset: point(0.09, 0.45, 0.02), scale: 0.78, wheel: point(0.09, 1.335, 0.302), grip: { radius: 0.14, angle: 1.2 }, knee: point(0.16, 0.86, 0.12), foot: point(0.15, 0.42, 0.3) },
   // Standing in the basket, hands on the front rail.

@@ -201,6 +201,13 @@ export const PROFILES: Partial<Record<Car, Partial<Tuning>>> = {
     suspensionStiffness: 34, suspensionTravel: 0.32, leanRoll: 0.55, leanPitch: 0.7, leanFrequency: 2.2, driftMinSpeed: 5, driftIn: 2.6, driftOut: 3.4, driftAngle: 26 * DEG, driftAngleIn: 44 * DEG, driftCurveIn: 21,
     boostKick: 12, boostSpeed: 92,
   },
+  // Lives sideways: a flick of the wheel and it goes, wide open, and swaps sides just as fast. The turbo comes late, then all at once.
+  nissan: {
+    mass: 1200, power: 1.1, launch: -0.12, topSpeed: 76, brakeForce: 145, cornering: 16.5, cornerAssist: 9, steerInRate: 7, steerOutRate: 12, sandDrag: 1.15, asphaltGrip: 0.34,
+    suspensionStiffness: 33, suspensionTravel: 0.3, leanRoll: 0.65, leanPitch: 0.9, leanFrequency: 1.9,
+    driftMinSpeed: 5, driftMinSteer: 0.1, driftIn: 3.6, driftOut: 2.6, driftAngle: 42 * DEG, driftAngleIn: 64 * DEG, driftAngleOut: 2 * DEG, driftFollow: 5.5, driftMaxYawRate: 3, driftCurve: 11, driftCurveIn: 20, driftEngine: 0.75,
+    boostPush: 20, boostKick: 15, boostSpeed: 95,
+  },
   // Spins around on the spot: its back wheels steer.
   forklift: {
     mass: 3200, power: 0.6, launch: 1.2, topSpeed: 26, brakeForce: 110, rearSteer: true, maxSteer: 1.15, cornering: 13, cornerAssist: 6, steerInRate: 6, sandDrag: 1.1,
