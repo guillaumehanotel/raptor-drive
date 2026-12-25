@@ -17,12 +17,13 @@ export interface BiomeMap {
 
 /**
  * Version of the generator, carried by the links. 1: a single desert, picked by the seed. 2: all of them, by position.
- * 3: the roads are a network of their own, and no longer follow a grid.
+ * 3: the roads are a network of their own, and no longer follow a grid. 4: curiosity. How the drive begins, where places
+ * hide, what one does there and what lies between the roads are composed.
  */
-export type Generation = 1 | 2 | 3;
+export type Generation = 1 | 2 | 3 | 4;
 export const LATEST: Generation = 3;
 /** The one a link asks for. Links older than `gen` have a seed alone. */
-export const generationOf = (gen: string | null): Generation => (gen === '3' ? 3 : gen === '2' ? 2 : 1);
+export const generationOf = (gen: string | null): Generation => (gen === '4' ? 4 : gen === '3' ? 3 : gen === '2' ? 2 : 1);
 
 export const pure = (biome: number): Weights => PURE[biome];
 const PURE = BIOMES.map((_, n) => Float64Array.from(BIOMES, (_, k) => +(k === n)));

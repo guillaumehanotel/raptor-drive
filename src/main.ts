@@ -53,6 +53,7 @@ import { hide, Terrain } from './terrain';
 import { Detail } from './lighten';
 import { loadSiteModels, SITE_FILES } from './site-models';
 import { KIT_FILES, kitSamples, loadKit } from './kit';
+import { addRamps } from './ramps';
 import { KitDebris } from './kit-debris';
 import { bench, render, ride as rules } from './benchmark';
 import { random } from './noise';
@@ -184,7 +185,7 @@ async function main(): Promise<void> {
   const { seed, gen } = bench ?? rules ?? worldLink();
   let dustSample = 0;
   const spray = shown(render.spray, () => new Spray(scene, fog, bench ? () => random(dustSample++, 0, seed) : Math.random));
-  await Promise.all([loadSiteModels(), loadKit(), loadBeasts()]);
+  await Promise.all([loadSiteModels(), loadKit().then(addRamps), loadBeasts()]);
   const terrain = new Terrain(scene, world, new GroundMaterials(tracks, renderer), seed, gen);
   /** Share of the view distance left by the haze: it follows the eye through the borders. */
   const clearness = (x: number, z: number) => blend(terrain.generator.biomesAt(x, z), (biome) => biome.visibility);

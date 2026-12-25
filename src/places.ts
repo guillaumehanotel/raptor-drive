@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Kind } from './atlas';
 import { kitExtras, kitParts, type Placed } from './kit';
+import { arrange } from './place-variants';
 
 // What stands in each place, from the models of the kit. Local axes of the site: the way in is on the -X side, metres.
 export type Place = 'depot' | 'scrapyard' | 'truckstop' | 'roadblock' | 'camp' | 'base' | 'silo' | 'radar' | 'airfield' | 'boneyard'
@@ -28,14 +29,14 @@ const cube = new THREE.BoxGeometry();
 const HOLLOW: Record<string, 'mid' | 'far'> = {
   hangar: 'mid', ribs: 'mid', hulk: 'far', plant: 'mid', guardtower: 'mid', watertower: 'far', radiotower: 'far', pylon: 'far', dish: 'far',
   sewer: 'mid', wreck_middle: 'mid', wreck_nose: 'mid', wreck_tail: 'mid', wreck_wing: 'mid', airliner: 'mid', freighter: 'mid', bizjet: 'mid',
-  bushplane: 'mid', warbird: 'mid', helicopter: 'mid', chinook: 'mid', silohead: 'mid', erector: 'mid',
+  bushplane: 'mid', warbird: 'mid', helicopter: 'mid', chinook: 'mid', silohead: 'mid', erector: 'mid', kicker: 'mid', mound: 'mid', ramp: 'mid',
 };
 const at = new THREE.Vector3(), turn = new THREE.Quaternion(), size = new THREE.Vector3(), angles = new THREE.Euler();
 const CARS = ['pickup50', 'pickup70', 'pickup90', 'pickup70', 'pickup50', 'covered_car'];
 const CONTAINERS = ['container', 'container_red', 'container_grey', 'container_red'];
 const WAGONS = ['flatwagon', 'boxwagon', 'wellwagon', 'goodswagon', 'boxwagon'];
 
-export function compose(kind: Place, roll: () => number): Composition {
+export function compose(kind: Place, roll: () => number, variant?: string): Composition {
   const out: Composition = { placed: [], loose: [], solids: [], rotors: [], rails: [], frail: [] };
   const matrixOf = (x: number, z: number, yaw: number, { y = 0, scale = 1, tilt = 0, roll: lean = 0 }: Options) =>
     new THREE.Matrix4().compose(at.set(x, y, z), turn.setFromEuler(angles.set(tilt, yaw, lean, 'YXZ')), size.setScalar(scale));
@@ -98,6 +99,7 @@ export function compose(kind: Place, roll: () => number): Composition {
     for (let u = -9; u <= 9; u += 3.1) if (roll() < 0.62) leaf(roll() < 0.7 ? 'sheet' : 'sheet_torn', x + Math.sin(yaw) * front + Math.cos(yaw) * u, z + Math.cos(yaw) * front - Math.sin(yaw) * u, yaw, 2.1);
   };
 
+  if (variant && arrange(kind, variant, { put, drop, litter, stack, wall, shack, spread, pick, roll })) return out;
   switch (kind) {
     case 'depot':
       for (const x of [26, 40, 54]) for (const z of [-34, -20, 20, 34]) {
@@ -301,24 +303,26 @@ export function compose(kind: Place, roll: () => number): Composition {
       litter(['sheet_torn', 'trashbag', 'pallet', 'barrel'], 14, 22, 16, 18);
       break;
     }
-    case 'railyard':
+    case 'railyard': {
+      const leap = variant === 'leap', gap = (z: number, half: number) => leap && Math.abs(z - 34) < half + 9; // what one jumps over
       for (const x of [6, 14, 22, 30]) {
         out.rails.push({ x, length: 170 });
         let z = -78 + roll() * 14;
         if (x === 14) { put('loco', x, z + 11.5, 0, { y: 0.1 }); z += 24; }
         while (z < 62) {
           const name = pick(WAGONS), long = kitExtras(name).box[5] - kitExtras(name).box[2] + 1;
-          if (roll() < 0.68 && Math.abs(z + long / 2) > 9) put(name, x, z + long / 2, 0, { y: 0.1 });
+          if (roll() < 0.68 && Math.abs(z + long / 2) > 9 && !gap(z + long / 2, long / 2)) put(name, x, z + long / 2, 0, { y: 0.1 });
           z += long + (roll() < 0.25 ? 14 : 0);
         }
       }
-      for (const x of [46, 53, 60]) for (const z of [-48, -40, -32, 26, 34, 42]) if (roll() < 0.8) stack(x, z, Math.PI / 2 + spread(0.03));
+      for (const x of [46, 53, 60]) for (const z of [-48, -40, -32, 26, 34, 42]) if (roll() < 0.8 && !gap(z, 3)) stack(x, z, Math.PI / 2 + spread(0.03));
       put('controltower', 44, 4, 0, { scale: 0.7 });
-      put('hauler', -14, 26, 1);
+      put('hauler', -14, leap ? 14 : 26, 1);
       put('tipper', -18, -30, 2.4);
       put('trailer', -8, 52, 0.2);
       litter(['pallet', 'pallet', 'drum', 'cone', 'sheet_torn'], -6, 0, 16, 14);
       break;
+    }
     case 'pump':
       for (const x of [-6, 28, 62]) for (const z of [-44, 0, 44]) {
         if (roll() < 0.16 || (x < 0 && !z)) continue;
@@ -335,17 +339,19 @@ export function compose(kind: Place, roll: () => number): Composition {
       put('generator', 20, -20);
       litter(['drum', 'drum', 'drum_red', 'barrel', 'pallet'], 38, -20, 12, 7);
       break;
-    case 'wind':
-      for (const [x, z] of [[-4, -52], [40, -46], [66, 0], [36, 48], [-10, 50]]) {
+    case 'wind': {
+      for (const [x, z] of variant === 'zigzag' ? [[-52, -9], [-22, 10], [10, -10], [42, 10], [74, -9]] : [[-4, -52], [40, -46], [66, 0], [36, 48], [-10, 50]]) {
         const yaw = -0.4 + spread(0.12), matrix = put('turbine', x, z, yaw, { solid: false }), { rotor } = kitExtras('turbine') as { rotor?: number[] };
         out.solids.push({ geometry: cube, matrix: new THREE.Matrix4().makeTranslation(x, 20, z).scale(size.set(3.4, 40, 3.4)) });
         if (rotor) out.rotors.push({ name: 'turbine_rotor', at: new THREE.Vector3(...rotor).applyMatrix4(matrix), yaw, way: 'wind' });
       }
-      stack(26, 2, 1.5);
-      put('generator', 21, 5);
-      put('hauler', 10, -10, 1);
-      litter(['cone', 'drum', 'pallet'], 16, 6, 8, 7);
+      const aside = variant === 'zigzag' ? 26 : 0; // out of the way one weaves through
+      stack(26, 2 + aside, 1.5);
+      put('generator', 21, 5 + aside);
+      put('hauler', 10, -10 + aside * 1.5, 1);
+      litter(['cone', 'drum', 'pallet'], 16, 6 + aside, 8, 7);
       break;
+    }
     case 'ships':
       put('hulk', 34, -30, 0.5, { y: -0.5, roll: 0.12 });
       put('hulk', 22, 42, 2.4, { y: -1.4, roll: -0.16, scale: 0.8 });

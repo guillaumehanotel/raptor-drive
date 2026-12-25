@@ -287,7 +287,7 @@ export function buildSite(site: Site, biomes: Weights = pure(0)) {
     frame = null;
   };
   const furnish = (place: Place) => {
-    const made = compose(place, roll);
+    const made = compose(place, roll, site.variant);
     root.add(kitScene(made.placed));
     for (const { geometry, matrix } of made.solids) solid.add(geometry, matrix);
     loose.push(...made.loose);

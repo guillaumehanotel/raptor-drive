@@ -22,12 +22,12 @@ B tirés de `idees-gen4-curiosite.md` (B1 à B5, B7). A3 à A5, B6, C et D ne se
 | Lot | Contenu | Fiche | État | Commit |
 |---|---|---|---|---|
 | A1 | Pluie : gouttes relatives à la vitesse, vrais enregistrements, plus de poussière sur sol mouillé, gerbes, impacts, pare-brise, lavage de la carrosserie | `idees-pluie.md` | fait | `bf4fa91` |
-| A2 | Caisses de Gilbert : 15 installations, messages, compteur, raretés | `idees-caisses-gilbert.md` | fait | `Gilbert` |
+| A2 | Caisses de Gilbert : 15 installations, messages, compteur, raretés | `idees-caisses-gilbert.md` | fait | `6396fdc` |
 | A3 | Conduite : braquage selon la vitesse, traînée en virage, départs et dosage du dérapage, air, moteur ; fourches et nacelle | `idees-physique-burnout3.md`, `plan-vehicules.md` | hors demande | |
 | A4 | Objectifs : carnet du désert, score de style, chrono et fantôme, défi du jour, épaves et cassettes | `idees-objectifs.md` | hors demande | |
 | A5 | Livraisons : cargaison fragile, carburant, argent, améliorations | `idees-objectifs.md` | hors demande | |
-| B1 | `gen=4` et scénarios de départ | `idees-gen4-curiosite.md` | à faire | |
-| B2 | Placement des lieux selon leur nature, variantes, un verbe par lieu | idem | à faire | |
+| B1 | `gen=4` et scénarios de départ | `idees-gen4-curiosite.md` | fait | « Départs et lieux » |
+| B2 | Placement des lieux selon leur nature, variantes, un verbe par lieu | idem | fait | « Départs et lieux » |
 | B3 | Rôle de chaque triangle, liens entre lieux | idem | à faire | |
 | B4 | Nouvelles formations | idem | à faire | |
 | B5 | Silhouettes lointaines des grands monuments | idem | à faire | |
@@ -63,3 +63,8 @@ dépend pas.
 
 ## Décisions prises en route
 
+- **B1** : huit scénarios de départ (`src/start-scenarios.ts`), tirés par graine. Une route sur la crête et une longue descente ne sont
+  proposées que si le désert en offre une vraie : sur 900 endroits essayés, le Sahara n'en a parfois aucune, un autre scénario est alors tiré.
+- **B2** : 28 emplacements par lieu notés d'un coup d'œil, puis les trois meilleurs regardés de près (relief, moment où on les voit depuis
+  la route). 32 variantes (`src/place-variants.ts`), et trois tremplins fabriqués en code (`src/ramps.ts`). `tools/check-places.mjs` roule
+  vraiment dans douze d'entre elles : les tracés qui coinçaient le véhicule ont été refaits.

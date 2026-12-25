@@ -186,7 +186,7 @@ export class Network {
 
   /** `ground` is the relief without the great shapes, which find their place among the roads. */
   constructor(private readonly seed: number, private readonly ground: (x: number, z: number) => number,
-    private readonly formAt: (x: number, z: number) => Landform, private readonly together: (a: Node, b: Node) => boolean) {
+    private readonly formAt: (x: number, z: number) => Landform, private readonly together: (a: Node, b: Node) => boolean, private readonly mirror = false) {
     const s = seed * 1000 + 3000;
     // The start is in the middle of a straight road to the north. Elsewhere, the most level of a few places.
     this.mesh = new Mesh(SPACING, -512, (i, j) => (i === 0 && (j === 0 || j === 1) ? [0.5, 0.5] : this.settle(i, j)));
@@ -434,7 +434,7 @@ export class Network {
   field(n: Node): number {
     // Nothing crosses the road of the start, nor hides the great shape beside it.
     const start = this.mesh.node(0, 0), beyond = this.mesh.node(0, 1);
-    if (n.key === beyond.key || (Math.abs(n.i) < 4 && Math.abs(n.j) < 5 && n.key === this.mesh.link(start, beyond).right.key)) return this.field(start);
+    if (n.key === beyond.key || (Math.abs(n.i) < 4 && Math.abs(n.j) < 5 && n.key === this.mesh.link(start, beyond)[this.mirror ? 'left' : 'right'].key)) return this.field(start);
     let value = this.fields.get(n.key);
     if (value === undefined) {
       const { x, z } = n, s = this.seed * 1000 + 3050;

@@ -8,6 +8,7 @@ import { Network, type Triangle, triangleOf } from './network';
 import { NetworkAtlas } from './network-atlas';
 import { type Landmark, landmarkInCell, LANDMARK_SHADOW } from './landmarks';
 import { fbm, lerp, perlin, random, smoothstep, spline, worleyBorder } from './noise';
+import { type Around, FITS, type Natural, type Opening, openingOf } from './start-scenarios';
 
 /**
  * The desert, as a pure function of a seed. Runs in workers (no three.js here).
@@ -66,6 +67,9 @@ export class World {
   private offsetX = 0;
   private offsetZ = 0;
   private startHeight = 0;
+  /** How the drive begins, from generation 4 on. */
+  opening: Opening | null = null;
+  private arch: Landmark | null = null;
   private readonly landmarks = new Map<string, Landmark | null>();
 
   private readonly features = new Map<string, Feature[]>();
@@ -90,11 +94,13 @@ export class World {
       const network = new Network(seed, (x, z) => height(x, z, false), formAt, (a, b) => {
         const { theme } = this.atlas.programme(a.i, a.j);
         return theme !== 'open' && theme === this.atlas.programme(b.i, b.j).theme;
-      });
+      }, this.opening?.mirror);
       this.network = network;
-      this.atlas = new NetworkAtlas(seed, height, network, (t) => this.shapeIn(t), formAt, themesAt, (x, z) => this.climateAt(x, z));
+      this.atlas = new NetworkAtlas(seed, height, network, (t) => this.shapeIn(t), formAt, themesAt, (x, z) => this.climateAt(x, z), this.opening);
     } else this.atlas = new GridAtlas(seed, height, (i, j) => this.feature(i, j), formAt, themesAt);
     this.settled = true;
+    const arch = this.opening?.arch;
+    if (arch) this.arch = { ...arch, y: this.place(arch.x, arch.z).height };
   }
 
   /** Same place, same world: the seed is not enough since the generator has versions. */
@@ -146,6 +152,8 @@ export class World {
         if (f) found.add(f);
       }
     }
+    const around = this.opening?.shape;
+    if (around && Math.abs(around.x - x0 - SPACING / 2) < SPACING / 2 + around.radius && Math.abs(around.z - z0 - SPACING / 2) < SPACING / 2 + around.radius) found.add(around);
     return [...found];
   }
 
@@ -153,9 +161,10 @@ export class World {
   private shapeIn(t: Triangle): Feature | null {
     let shape = this.shapes.get(t.key);
     if (shape === undefined) {
-      const { mesh } = this.network!, link = mesh.link(mesh.node(0, 0), mesh.node(0, 1)), start = t.key === triangleOf(link.a, link.b, link.right).key;
+      const { mesh } = this.network!, link = mesh.link(mesh.node(0, 0), mesh.node(0, 1)), { opening } = this, start = t.key === triangleOf(link.a, link.b, opening?.mirror ? link.left : link.right).key;
       const roll = (n: number) => random(Math.round(t.x), Math.round(t.z), this.seed * 1000 + 600 + n);
       shape = this.network!.crossed(t) ? null : featureIn(t, 175, this.biomeAt(t.x, t.z).features, (x, z) => this.region(x, z).kind.form, roll, start);
+      if (shape && opening?.shape && Math.hypot(shape.x - opening.shape.x, shape.z - opening.shape.z) < shape.radius + opening.shape.radius) shape = null;
       this.shapes.set(t.key, shape);
     }
     return shape;
@@ -332,7 +341,8 @@ export class World {
 
   /** Those whose sand or shadow may reach a tile. */
   landmarksNear(cx: number, cz: number): Landmark[] {
-    const found: Landmark[] = [];
+    const found: Landmark[] = [], { arch } = this;
+    if (arch && Math.abs((cx + 0.5) * CHUNK - arch.x) < CHUNK / 2 + LANDMARK_SHADOW && Math.abs((cz + 0.5) * CHUNK - arch.z) < CHUNK / 2 + LANDMARK_SHADOW) found.push(arch);
     const reach = LANDMARK_SHADOW; // m
     const cells = (c: number) => [Math.floor((c * CHUNK - reach) / LANDMARK_CELL), Math.floor(((c + 1) * CHUNK + reach) / LANDMARK_CELL)];
     const [x0, x1] = cells(cx);
@@ -352,7 +362,7 @@ export class World {
 
   /** Landmarks stand on open, fairly level ground, away from big dunes and the start. */
   private landmarkSpot(x: number, z: number, roll: number): { y: number; kind: Landmark['kind'] } | null {
-    if (Math.hypot(x, z) < 110) return null;
+    if (Math.hypot(x, z) < 110 || (this.arch && Math.hypot(x - this.arch.x, z - this.arch.z) < 130)) return null;
     const p = this.place(x, z);
     if (p.reserve > 0 || Math.abs(p.width) > 0 || p.rock > 0.02 || p.salt > 0.5 || p.trail > 0.3) return null;
     let [low, high] = [p.height, p.height];
@@ -371,8 +381,63 @@ export class World {
    */
   private findStart(): void {
     const home = this.biomes.dominant(0, 0);
+    if (this.gen > 3) return this.findOpening(home);
     if (!this.seekStart(BIOMES[home], (x, z) => this.biomes.weights(x, z)[home] > 0.999)
       && !this.seekStart(BIOMES[home], () => true)) this.startHeight = this.raw(0, 0).height;
+  }
+
+  /**
+   * The same from generation 4 on, for the scene the drive begins with. A place is worth its easy road, what makes this
+   * desert in sight, something high ahead and something still hidden behind the relief.
+   */
+  private findOpening(home: number): void {
+    const { view } = BIOMES[home], none = { score: -Infinity, fit: -Infinity, x: 0, z: 0, height: this.raw(0, 0).height };
+    const best: Record<Natural, typeof none> = { openRoad: none, ridge: none, downhill: none };
+    for (const inside of [true, false]) {
+      for (let k = 0; k < 900; k++) {
+        const x = (random(k, 1, this.seed) - 0.5) * 16000, z = (random(k, 2, this.seed) - 0.5) * 16000;
+        if (inside && this.biomes.weights(x, z)[home] <= 0.999) continue;
+        const here = this.raw(x, z);
+        if (here.rock + here.salt * (view.salt > 1 ? 0.3 : 1) + here.gravel * 0.4 > 0.45) continue;
+        const known = new Map<number, number>();
+        const at: Around = (aside, ahead) => {
+          const key = aside * 4096 + ahead;
+          let h = known.get(key);
+          if (h === undefined) known.set(key, h = this.raw(x + aside, z + ahead).height - here.height);
+          return h;
+        };
+        // The first metres are always easy.
+        let cut = 0;
+        for (const [dx, dz] of [[25, 0], [-25, 0], [0, 45], [0, -90]] as const) cut += Math.min(30, Math.abs(at(dx, dz))) * 0.12;
+        if (cut > 2.6) continue;
+        const fits = { ridge: FITS.ridge(at), downhill: FITS.downhill(at) };
+        for (const dz of [180, 330, 640, 1000]) cut += Math.min(30, Math.abs(at(0, dz))) * 0.03;
+        const level = cut <= 5;
+        if (!level && fits.ridge < 0.5 && fits.downhill < 0.5) continue;
+        let sight = 0, high = 0, hidden = 0;
+        for (let i = 0; i < 18; i++) {
+          const angle = (i % 2 ? 1 : -1) * (0.3 + 1.1 * random(i, 3, 7)), reach = 170 + 34 * i;
+          const p = this.raw(x + Math.sin(angle) * reach, z + Math.cos(angle) * reach), h = p.height - here.height;
+          sight += Math.min(1.6, view.rock * p.rock * 0.5 + view.salt * p.salt * 0.4 - view.basalt * p.mud * 0.3 + view.high * Math.max(0, h - 8) / 50);
+        }
+        // Three looks ahead: the highest thing, and the share of the ground that one does not see yet.
+        for (const angle of [-0.45, 0, 0.45]) for (let d = 150, slope = -Infinity; d <= 950; d += 160) {
+          const h = at(Math.round(Math.sin(angle) * d), Math.round(Math.cos(angle) * d)) - 2;
+          if (h / d < slope) hidden += 1 / 18;
+          slope = Math.max(slope, h / d);
+          if (d > 300) high = Math.max(high, h);
+        }
+        const worth = sight * 0.5 + 0.9 * smoothstep(8, 45, high) + 0.7 * (1 - Math.min(1, Math.abs(hidden - 0.4) / 0.4));
+        const keep = (name: Natural, score: number, fit: number) => { if (score > best[name].score) best[name] = { score, fit, x, z, height: here.height }; };
+        if (level) keep('openRoad', worth - cut, 1);
+        if (fits.ridge >= 0.5) keep('ridge', fits.ridge * 5 + worth * 0.5, fits.ridge);
+        if (fits.downhill >= 0.5) keep('downhill', fits.downhill * 5 + worth * 0.5, fits.downhill);
+      }
+      if (best.openRoad.fit > 0) break;
+    }
+    this.opening = openingOf(this.seed, home, { openRoad: best.openRoad.fit, ridge: best.ridge.fit, downhill: best.downhill.fit });
+    const { scenario } = this.opening, { x, z, height } = best[scenario === 'ridge' || scenario === 'downhill' ? scenario : 'openRoad'];
+    [this.offsetX, this.offsetZ, this.startHeight] = [x, z, height];
   }
 
   private seekStart({ view }: Biome, allowed: (x: number, z: number) => boolean): boolean {

@@ -21,7 +21,7 @@ try {
         if (place === 'pyramid') {
           const { x, z } = atlas.network.mesh.node(i, j);
           assert.equal(CLIMATES[world.climateAt(x, z)], 'Sahara', `seed ${seed}: pyramid out of the Sahara`);
-        } else assert.ok(THEMES[theme].places.some(([kind]) => kind === place), `seed ${seed}: ${place} in a ${theme} district`);
+        } else if (i || j || place !== world.opening?.kind) assert.ok(THEMES[theme].places.some(([kind]) => kind === place), `seed ${seed}: ${place} in a ${theme} district`);
         count[place] = (count[place] ?? 0) + 1;
         all[place] = (all[place] ?? 0) + 1;
       }

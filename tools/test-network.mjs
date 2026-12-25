@@ -27,7 +27,7 @@ if (process.argv[2]) {
     const { other, turn } = await server.ssrLoadModule('/src/network.ts');
     const { minor } = await server.ssrLoadModule('/src/atlas.ts');
     const { Land } = await server.ssrLoadModule('/src/events/land.ts');
-    const seed = Number(process.argv[2]), world = new World(seed, 3), { atlas, network } = world, { mesh } = network, problems = [];
+    const seed = Number(process.argv[2]), world = new World(seed), { atlas, network } = world, { mesh } = network, problems = [];
     const check = (ok, what) => { if (!ok) problems.push(what); };
     const spot = (p) => `${Math.round(p.x)}, ${Math.round(p.z)}`;
 
@@ -121,13 +121,13 @@ if (process.argv[2]) {
 
     // The same world, whatever part of it is asked first.
     const print = (w, i, j) => JSON.stringify([w.atlas.district(i, j).segments.map(({ profile, lost, ...s }) => ({ ...s, y0: profile?.(s.x, s.z), l: lost?.(s.x, s.z) })), w.atlas.district(i, j).sites, w.featuresOf(i, j)]);
-    const [one, two] = [new World(seed, 3), new World(seed, 3)], asked = [[0, 0], [1, 0], [-1, 1], [3, -2], [-3, 3], [2, 2], [0, -1]];
+    const [one, two] = [new World(seed), new World(seed)], asked = [[0, 0], [1, 0], [-1, 1], [3, -2], [-3, 3], [2, 2], [0, -1]];
     two.place(9000, -14000);
     const first = asked.map(([i, j]) => print(one, i, j)), second = [...asked].reverse().map(([i, j]) => print(two, i, j)).reverse();
     asked.forEach((d, k) => check(first[k] === second[k], `district ${d} depends on the order of the requests`));
 
     // Nor on what the caches have forgotten: here they forget all the time.
-    const third = new World(seed, 3);
+    const third = new World(seed);
     let state = 12345;
     const chance = () => (state = (state * 1664525 + 1013904223) >>> 0) / 2 ** 32;
     for (const [owner, whole] of [[third.network, true], [third.network.mesh, true], [third.network.towns, true], [third.atlas, false]]) for (const map of Object.values(owner)) {
@@ -141,7 +141,7 @@ if (process.argv[2]) {
     asked.forEach(([i, j], k) => check(print(third, i, j) === first[k], `district ${i},${j} changes when the caches forget`));
 
     // Once all is prepared around the truck, wherever it is, nothing is left to work out there: it would hold an image back.
-    const ready = new World(seed, 3), land = new Land(ready), known = () => Object.values(ready.atlas).reduce((sum, map) => sum + (map instanceof Map && map !== ready.atlas.tiles ? map.size : 0), 0);
+    const ready = new World(seed), land = new Land(ready), known = () => Object.values(ready.atlas).reduce((sum, map) => sum + (map instanceof Map && map !== ready.atlas.tiles ? map.size : 0), 0);
     for (const [x, z] of [[7000, -5000], ...[[0.49, 0.49], [-0.49, 0.49], [0.49, -0.49], [-0.49, -0.49]].map(([a, b]) => [(2 + a) * 3072, (b - 2) * 3072 - 512])]) {
       ready.atlas.prepare(x, z, Infinity);
       const before = known(), found = land.sites(x, z, 4500);
@@ -153,7 +153,7 @@ if (process.argv[2]) {
 
     // The first height asked in a great shape is the right one.
     for (const f of [...shapes].slice(0, 12)) for (const [u, v] of [[0.3, 0], [-0.4, 0.5]]) {
-      const fresh = new World(seed, 3), [x, z] = [f.x + u * f.radius, f.z + v * f.radius], height = fresh.place(x, z).height;
+      const fresh = new World(seed), [x, z] = [f.x + u * f.radius, f.z + v * f.radius], height = fresh.place(x, z).height;
       check(height === fresh.place(x, z).height && height === world.place(x, z).height, `height in a ${f.kind} depends on the order of the requests, ${spot({ x, z })}`);
     }
 

@@ -1,9 +1,12 @@
 import { Atlas, CLIMATES, type District, distanceSquared, flat, type Kind, type Lane, minor, offset, type Point, POLES, type Rail, type RoadAt, type Segment, type Site, SPACING, square, type Stretch } from './atlas';
 import type { Landform } from './biomes';
+import { COMPOSITIONS, glance, lieCost, lieOf, type Lie, revealCost, revealed } from './composition';
 import type { Feature } from './features';
 import { type Crossing, FAMILIES, type Family, type Link, type Network, type Node, other, type Triangle, triangleOf, turn } from './network';
 import { lerp, random, smoothstep } from './noise';
 import { Curve, findWay, gradeWay, type Hold, lostStretches, type Room, settle, type Taste } from './routes';
+import { variantOf } from './place-variants';
+import type { Opening } from './start-scenarios';
 import { type Shares, THEMES } from './themes';
 
 const GRADE = 0.078;
@@ -13,6 +16,7 @@ const KNOT = 64; // m between two heights of a road
 const PIECE = 16; // m, length of a segment
 /** Climb from a junction to any other, over the straight line: every road finds room for a gentle slope. */
 const EVEN = 0.036;
+const HOME = 512; // m between the first junction and the truck
 const DECK = 180; // m each side of a structure where the road is level
 /** m between the middle of a road and what stands beside it: a line, a great shape, a loop. */
 const CLEAR = { line: 115, shape: 90 };
@@ -20,6 +24,9 @@ const LEAD = 112; // m of line straight across a road
 const LINE = { rail: { grade: 0.026, width: 2.6, piece: 64 }, pipe: { grade: 0.13, width: 3.4, piece: 58 }, knot: 128, hold: 160, step: 18 };
 const FAR = { from: 8500, to: 15500 }; // m, where the next destination is drawn
 const NEAR = 2; // districts on each side of the junction the truck is around: all that is less than 4600 m from it, each way
+const SPOTS = 28; // looked at for each main place
+/** How steep the way to a place may be, over its whole length: what stands on a summit has to be climbed to. */
+const climbTo = (big: Kind) => ((COMPOSITIONS[big]?.height ?? 0) > 0.5 ? 0.08 : 0.058);
 const BURIED = 13; // m of ground above the rails from which they run in a tunnel
 
 type Spot = { x: number; z: number };
@@ -70,10 +77,13 @@ export class NetworkAtlas extends Atlas {
   private readonly districts = new Map<string, District>();
 
   constructor(seed: number, ground: (x: number, z: number) => number, readonly network: Network, private readonly feature: (t: Triangle) => Feature | null,
-    formAt: (x: number, z: number) => Landform, sharesAt: (x: number, z: number) => Shares, private readonly desertAt: (x: number, z: number) => number) { super(seed, ground, formAt, sharesAt); }
+    formAt: (x: number, z: number) => Landform, sharesAt: (x: number, z: number) => Shares, private readonly desertAt: (x: number, z: number) => number,
+    /** From generation 4 on. */
+    private readonly opening: Opening | null = null) { super(seed, ground, formAt, sharesAt); }
 
   /** Pyramids are only in the Sahara. Drawn apart: nothing else moves. */
   protected override local(place: Kind | null, i: number, j: number): Kind | null {
+    if (this.opening?.kind && !i && !j) return this.opening.kind;
     if (!place || random(i, j, this.seed * 1000 + 3990) > PYRAMIDS) return place;
     const { x, z } = this.network.mesh.node(i, j);
     return CLIMATES[this.desertAt(x, z)] === 'Sahara' ? 'pyramid' : place;
@@ -151,7 +161,8 @@ export class NetworkAtlas extends Atlas {
     return kept(this.plans, n.key, 2000, () => {
       const { network } = this, { stop: wanted, place: big } = this.programme(n.i, n.j);
       if (this.isOrigin(n)) {
-        const link = network.mesh.link(n, network.mesh.node(0, 1));
+        const link = network.mesh.link(n, network.mesh.node(0, 1)), { opening } = this;
+        if (opening) return { stop: wanted && { link, d: HOME + opening.stop }, place: big && { link, d: HOME + opening.place } };
         return { stop: wanted && { link, d: 940 }, place: big && { link, d: 1200 + this.rollOf(n, 19) * 240 } };
       }
       const roads = network.roads(n).map((link, k) => ({ link, free: this.free(link, n), dirt: FAMILIES[network.family(link)!].dirt, roll: this.rollOf(n, 60 + k) }));
@@ -185,8 +196,8 @@ export class NetworkAtlas extends Atlas {
       for (const hop of this.through(t)) for (const p of hop.points) {
         if (crossings.every((c) => Math.hypot(p.x - c.x, p.z - c.z) > LEAD + 30)) clear(p, CLEAR.line);
       }
-      const shape = this.feature(t), loop = this.loop(t), round = shape ?? (loop &&  { x: t.x, z: t.z, radius: loop.outer });
-      if (round) for (let k = 0; k < 48; k++) clear({ x: round.x + round.radius * Math.cos(k * Math.PI / 24), z: round.z + round.radius * Math.sin(k * Math.PI / 24) }, CLEAR.shape);
+      const shape = this.feature(t), loop = this.loop(t), own = shape ?? (loop && { x: t.x, z: t.z, radius: loop.outer }), first = this.network.isStart(link) ? null : this.opening?.shape;
+      for (const round of [own, first]) if (round) for (let k = 0; k < 48; k++) clear({ x: round.x + round.radius * Math.cos(k * Math.PI / 24), z: round.z + round.radius * Math.sin(k * Math.PI / 24) }, CLEAR.shape);
       if (side < 0) for (let k = 0; k <= rows; k++) low[k] = -low[k];
     });
     return { low, high };
@@ -216,12 +227,14 @@ export class NetworkAtlas extends Atlas {
       // Level stretches: `half` m each side, `least` where the road has a lot to climb.
       const slabs: { s: number; half: number; least: number; value?: number }[] = [];
       const flats: Hold[] = [{ from: 0, to: flatEnd(bridges[0]), value: this.level(a) }, { from: knots - flatEnd(bridges[1]), to: knots, value: this.level(b) }];
-      if (start) slabs.push({ s: 512, half: 150, least: 150, value: this.ground(0, 0) });
+      const opening = start ? this.opening : null, level = opening?.level ?? 150;
+      if (start) slabs.push({ s: HOME, half: level, least: level, value: this.ground(0, 0) });
       const own = [a, b].map((n, end) => {
         const { stop, place } = this.plan(n), at = (d: number) => (end ? length - d : d);
         return { stop: stop?.link.key === link.key ? at(stop.d) : null, place: place?.link.key === link.key ? at(place.d) : null };
       });
       for (const { stop } of own) if (stop !== null) slabs.push({ s: stop, half: 100, least: 62 });
+      if (opening?.through) slabs.push({ s: HOME + opening.place, half: 110, least: 110 });
       for (const { s } of lines) slabs.push({ s, half: DECK, least: 80 });
       // Two stretches held level may touch on a short road: they become one. And they leave enough road to climb.
       const levels = (): Hold[] => {
@@ -250,6 +263,8 @@ export class NetworkAtlas extends Atlas {
       let way = search(ends), grade: Curve | null = null, kindOf: Kind | null = null, middle = 0;
       // A structure of its own, where the relief asks for a tunnel or a bridge.
       const busy = [...own.flatMap(({ stop, place }) => [stop, place]).filter((s) => s !== null), ...this.fixed(link).map(({ s }) => s)];
+      if (opening?.arch) busy.push(HOME + opening.arch.z);
+      if (opening?.shape) busy.push(HOME + opening.shape.z - 200, HOME + opening.shape.z, HOME + opening.shape.z + 200);
       if (!lines.length && length > 1750 && (start || roll(0) < 0.66) && family !== 'link') {
         grade = grades(way);
         let best = -Infinity;
@@ -277,9 +292,10 @@ export class NetworkAtlas extends Atlas {
         const s = 260 + roll(720 + n) * (length - 520), half = 16 + roll(730 + n) * 42;
         if ([...busy, ...marks.map((m) => m.s)].every((o) => Math.abs(o - s) > 190 + half)) stretches.push([s, half]);
       }
+      for (const [middle, half] of opening?.buried ?? []) stretches.push([HOME + middle, half]);
       const width = kind.width, narrow = [first, last].map(({ through }) => (through ? Math.min(width, FAMILIES[network.family(through)!].width) : width)) as [number, number];
       return {
-        link, family, width, dirt: kind.dirt, wear: between(roll(1), kind.wear), length, yaw: Math.atan2(ux, uz), way, grade: grade ?? grades(way), marks, narrow,
+        link, family, width, dirt: kind.dirt, wear: opening?.buried.length ? 1.1 : between(roll(1), kind.wear), length, yaw: Math.atan2(ux, uz), way, grade: grade ?? grades(way), marks, narrow,
         lost: stretches.length ? lostStretches(stretches) : null,
       };
     });
@@ -336,12 +352,14 @@ export class NetworkAtlas extends Atlas {
       const { network } = this, p = this.path(link), { length } = p, name = `road ${link.key}`, built = this.group((n) => network.roll(link, 100 + n));
       const count = Math.round(length / PIECE), step = length / count;
       const profile = (x: number, z: number) => p.grade.at(this.along(p, { x, z })), lost = p.lost && ((x: number, z: number) => p.lost!(this.along(p, { x, z })));
+      const shape = network.isStart(link) ? this.opening?.shape : null;
+      const tight = shape && ((_: number, z: number) => smoothstep(shape.radius * 0.75, shape.radius * 0.5, Math.abs(z - shape.z)));
       const ranks = [network.exit(link, link.a).rank, network.exit(link, link.b).rank];
       let before = this.on(p, 0);
       for (let k = 1; k <= count; k++) {
         const s = k * step, next = this.on(p, s), rank = s < 50 ? ranks[0] : length - s < 35 ? ranks[1] : 2;
         const width = this.widthAt(p, s - step), taper = this.widthAt(p, s) - width;
-        built.road(name, before, next, width, p.dirt, p.wear, { profile, lost, rank, taper });
+        built.road(name, before, next, width, p.dirt, p.wear, { profile, lost, rank, taper, ...(tight ? { tight } : {}) });
         before = next;
       }
       for (const { s, kind } of p.marks) built.site(kind, this.on(p, s), 112, this.heading(p, s) + (kind === 'aqueduct' ? (network.roll(link, 44) - 0.5) * 0.82 : 0));
@@ -516,10 +534,37 @@ export class NetworkAtlas extends Atlas {
     });
   }
 
+  /** Where the main place of a junction leaves its road, and the spots it may stand on. */
+  private approach(n: Node, big: Kind) {
+    const plan = this.plan(n).place!, { bank } = this.programme(n.i, n.j), p = this.path(plan.link), s = n.key === plan.link.a.key ? plan.d : p.length - plan.d, roll = (k: number) => this.rollOf(n, k);
+    const airstrip = big === 'airfield', radius = airstrip ? 350 : big === 'oasis' ? 62 : 95, extent = airstrip ? 365 : radius, junction = this.on(p, s), yaw = this.heading(p, s), far = this.opening ? 470 : 365;
+    const spot = (k: number) => {
+      const index = 400 + k * 4, sign = roll(index) < (k < 12 ? 0.8 : 0.5) ? bank : -bank;
+      const setback = extent + 58 + roll(index + 1) ** 1.6 * (airstrip ? 205 : far), drift = (roll(index + 2) < 0.5 ? -1 : 1) * (45 + roll(index + 3) * Math.min(setback * 0.85, 285));
+      return { sign, setback, drift, at: offset(junction, yaw, sign * setback, drift) };
+    };
+    return { p, s, junction, yaw, airstrip, radius, extent, spot };
+  }
+
+  private readonly ranks = new Map<number, number[]>();
+  /** From generation 4 on, the spots around a junction from the most to the least fit for its place, by their relief. */
+  private ranked(n: Node, big: Kind): number[] {
+    return kept(this.ranks, n.key, 400, () => {
+      const wish = COMPOSITIONS[big], { junction, airstrip, spot } = this.approach(n, big);
+      return Array.from({ length: SPOTS }, (_, k) => {
+        const { at, setback } = spot(k), ground = this.height(at.x, at.z), lie = glance(this.ground, at.x, at.z, ground);
+        const cost = (airstrip ? 0.5 : 0.25) * (lie.walls + lie.drop / 3) + Math.max(0, Math.abs(ground - junction.y) - setback * climbTo(big)) * 0.9 + (wish ? lieCost(wish, lie) : 0) + this.rollOf(n, 240 + k) * 5;
+        return { k, cost };
+      }).sort((a, b) => a.cost - b.cost).map(({ k }) => k);
+    });
+  }
+
   private hub(n: Node, built: ReturnType<NetworkAtlas['group']>): void {
     const { network } = this, plan = this.plan(n).place, programme = this.programme(n.i, n.j);
     if (!plan || !programme.place) return;
     const p = this.path(plan.link), s = n.key === plan.link.a.key ? plan.d : p.length - plan.d, junction = this.on(p, s), yaw = this.heading(p, s), roll = (k: number) => this.rollOf(n, k);
+    if (this.isOrigin(n) && this.opening?.through) { built.site(programme.place, junction, 95, yaw); return; }
+    const composed = this.opening !== null;
     const { mesh } = network, ring = mesh.ring(n), triangles = ring.map((o) => triangleOf(n, o, mesh.rightOf(n, o))), own = this.road(plan.link), roads = network.roads(n).map((l) => (l.key === plan.link.key ? own : this.road(l)));
     const lines = triangles.flatMap((t) => this.through(t)).flatMap((h) => h.points);
     // Diamonds of the roads on the other side of the triangles: whatever way they take, it stays inside.
@@ -528,6 +573,7 @@ export class NetworkAtlas extends Atlas {
       return [q, r, t] as Spot[];
     });
     const rounds = triangles.map((t) => { const f = this.feature(t), l = this.loop(t); return f ?? (l && { x: t.x, z: t.z, radius: l.outer }); }).filter((r) => r !== null);
+    if (this.opening?.shape && this.isOrigin(n)) rounds.push(this.opening.shape);
     const gates = triangles.filter((t) => this.loop(t)).flatMap((t) => this.drive(t).segments.filter((_, k) => k % 2 === 0));
     /** Alone on its ground: nearer to this junction than to any other, and clear of all that is built. */
     const fits = (at: Spot, extent: number): boolean => {
@@ -546,26 +592,36 @@ export class NetworkAtlas extends Atlas {
     const kinds: Kind[] = programme.place === 'airfield' ? ['airfield', smaller[Math.floor(roll(253) * smaller.length)][0]] : [programme.place];
     for (const big of kinds) {
       // Choose a clearing with a plausible grade and enough space around the whole footprint. Valleys favour water and ports.
-      const airstrip = big === 'airfield', radius = airstrip ? 350 : big === 'oasis' ? 62 : 95, extent = airstrip ? 365 : radius, low = big === 'oasis' || big === 'ships';
-      const candidates: { hub: Point; score: number; points: Point[]; yaw: number }[] = [];
-      for (let k = 0; k < 40 && candidates.length < 6; k++) {
-        const index = 400 + k * 4, sign = roll(index) < (k < 12 ? 0.8 : 0.5) ? programme.bank : -programme.bank;
-        const setback = extent + 58 + roll(index + 1) ** 1.6 * (airstrip ? 205 : 365), drift = (roll(index + 2) < 0.5 ? -1 : 1) * (45 + roll(index + 3) * Math.min(setback * 0.85, 285));
-        const at = offset(junction, yaw, sign * setback, drift);
+      const { airstrip, radius, extent, spot } = this.approach(n, big), low = big === 'oasis' || big === 'ships';
+      const order = composed && big === programme.place ? this.ranked(n, big) : Array.from({ length: 40 }, (_, k) => k), most = composed ? 3 : 6;
+      const wish = composed ? COMPOSITIONS[big] : undefined;
+      const candidates: { hub: Point; score: number; points: Point[]; yaw: number; lie: Lie | null }[] = [];
+      for (const [rank, k] of order.entries()) {
+        if (candidates.length === most) break;
+        const { sign, setback, drift, at } = spot(k);
         if (!fits(at, extent)) continue;
         const heading = Math.atan2(at.x - junction.x, at.z - junction.z) + (roll(250) - 0.5) * 0.7, apron = airstrip ? 57 : radius * 0.65, reach = Math.hypot(setback, drift) - (airstrip ? 80 : radius);
-        const ground = this.height(at.x, at.z), limit = Math.max(0, reach - 45) * 0.055, hub = { ...at, y: junction.y + Math.max(-limit, Math.min(limit, ground - junction.y)) };
+        const ground = this.height(at.x, at.z), limit = Math.max(0, reach - 45) * (composed ? climbTo(big) : 0.055), hub = { ...at, y: junction.y + Math.max(-limit, Math.min(limit, ground - junction.y)) };
         const bend = Math.min(115, 0.4 * reach), approach = (d: number) => offset(hub, heading, 0, -d);
         const points = this.driveway(junction, offset(junction, yaw, sign * bend * (0.34 + roll(251) * 0.46), Math.sign(drift) * bend), approach(apron + bend * 0.8), approach(apron));
         if (!reaches(points)) continue;
         const rough = Math.abs(this.height(at.x + radius * 0.65, at.z) - ground) + Math.abs(this.height(at.x, at.z - radius * 0.65) - ground);
-        const score = rough * 0.55 + Math.abs(ground - junction.y) * 0.38 + roll(240 + k) * 11 + (low ? ground * 0.5 : big === 'radar' ? -ground * 0.66 : 0);
-        candidates.push({ hub, score, points, yaw: heading - Math.PI / 2 }); // they open on -X
+        const lie = composed ? lieOf(this.ground, at.x, at.z) : null;
+        const score = lie ? rough * 0.35 + Math.abs(ground - hub.y) * 0.9 + rank * 0.4 + (wish ? lieCost(wish, lie) : 0)
+          : rough * 0.55 + Math.abs(ground - junction.y) * 0.38 + roll(240 + k) * 11 + (low ? ground * 0.5 : big === 'radar' ? -ground * 0.66 : 0);
+        candidates.push({ hub, score, points, yaw: heading - Math.PI / 2, lie }); // they open on -X
       }
       if (!candidates.length) continue;
-      const best = candidates.reduce((q, r) => (q.score <= r.score ? q : r));
+      let best = candidates.reduce((q, r) => (q.score <= r.score ? q : r));
+      if (wish && candidates.length > 1) {
+        // Then the one that shows itself when it should, whichever way one comes.
+        const spots = [-1, 1].map((way) => [1300, 1050, 800, 600, 420, 260, 120].map((d) => s + way * d).filter((d) => d > 0 && d < p.length).map((d) => this.on(p, d)));
+        const prices = candidates.map(({ hub, score }) => score + spots.reduce((sum, seen) => sum + (seen.length ? revealCost(wish, revealed(this.ground, seen, { ...hub, y: hub.y + wish.top })) : 0), 0) / 2);
+        best = candidates[prices.indexOf(Math.min(...prices))];
+      }
       for (let k = 1; k < best.points.length; k++) built.road(`${n.key} access`, best.points[k - 1], best.points[k], 4, true);
-      built.site(big, best.hub, radius, best.yaw);
+      const site = built.site(big, best.hub, radius, best.yaw), variant = best.lie && variantOf(big, best.lie, roll(260));
+      if (variant) site.variant = variant;
       return;
     }
   }
@@ -591,7 +647,7 @@ export class NetworkAtlas extends Atlas {
       const middle = p.marks[0]?.s ?? length / 2, piece = length / own.segments.filter((g) => g.profile).length, main = own.segments.filter((g) => g.profile);
       const track = p.family === 'link' && this.programme(link.a.i, link.a.j).theme !== 'dry';
       if (track || !p.dirt) for (const [part, from, to, share] of [[0, 208, middle - 150, track ? 1 : 0.75], [1, middle + 180, length - 200, track ? 1 : 0.6]] as const) {
-        if (roll(1500 + part) > share) continue;
+        if (roll(1500 + part) > share && !(this.opening?.buried.length && network.isStart(link))) continue; // the poles show where the road was
         const gap = (roll(1502 + (track ? 0 : part)) < 0.5 ? -1 : 1) * (width + 9 + roll(1504 + part) * 5);
         this.poles(main.slice(Math.ceil(from / piece), Math.max(0, Math.floor(to / piece) + 2)), gap, POLES.least, segments, built.sites, (n) => roll(1600 + part * 200 + n), sites);
       }
@@ -744,6 +800,8 @@ export class NetworkAtlas extends Atlas {
       const t = triangleOf(n, o, mesh.rightOf(n, o));
       if (this.loop(t)) { this.drive(t); yield; }
     }
+    const { place } = this.programme(n.i, n.j);
+    if (this.opening && place && this.plan(n).place) { this.ranked(n, place); yield; }
     this.compound(n);
     yield;
   }

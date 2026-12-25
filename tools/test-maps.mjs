@@ -34,6 +34,8 @@ try {
     for (const cx of [-1, 0]) for (const cz of [-1, 0]) {
       const sheet = ground.sheet(0, cx, cz), col = cx === -1 ? SIDE - 2 : 1;
       for (let row = 0; row < SIDE; row++) {
+        // Some drives begin at the top of a slope: the road is level under the truck, then goes down.
+        if (a.opening && a.opening.level < 128 && Math.abs((cz * (SIDE - 1) + row) * CELL) > 24) continue;
         assert.ok(Math.abs(sheet.heights[(row * SIDE + col) * 2] - level) < 0.06, 'uneven straight road');
         assert.ok(a.place((cx * (SIDE - 1) + col) * CELL, (cz * (SIDE - 1) + row) * CELL).reserve > 0.01, 'something may stand on the road');
       }
@@ -92,6 +94,22 @@ try {
     physics.removeCollider(collider, false);
   }
   physics.free();
+
+  // Every story a place can tell can be laid out, always the same way, inside its ground.
+  const { VARIANTS, VERBS } = await server.ssrLoadModule('/src/place-variants.ts'), { compose } = await server.ssrLoadModule('/src/places.ts'), { random: dice } = await server.ssrLoadModule('/src/noise.ts');
+  let stories = 0;
+  for (const [kind, list] of Object.entries(VARIANTS)) for (const { name } of list) {
+    const make = (seed) => { let n = 0; return compose(kind, () => dice(n++, 7, seed), name); };
+    for (let seed = 0; seed < 6; seed++) {
+      const one = make(seed), two = make(seed);
+      assert.ok(one.placed.length, `${kind} ${name}: empty`);
+      assert.deepEqual(one.placed.map(({ matrix }) => matrix.elements), two.placed.map(({ matrix }) => matrix.elements), `${kind} ${name}: not the same twice`);
+      for (const { name: model, matrix } of one.placed) assert.ok(Math.hypot(matrix.elements[12], matrix.elements[14]) < (kind === 'airfield' ? 345 : 112), `${kind} ${name}: ${model} too far`);
+    }
+    stories++;
+  }
+  for (const verb of Object.keys(VERBS)) { const [kind, name] = verb.split(' '); assert.ok(kind in SITE_NAMES || ['stunts', 'viewpoint'].includes(kind), verb); if (name && VARIANTS[kind]) assert.ok(VARIANTS[kind].some((v) => v.name === name), verb); }
+  console.log(stories, 'ways to lay out the places.');
   console.log(CLIMATES.length, 'climates,', examples.size, 'site types, deterministic seams, junctions and collision meshes passed.');
 } finally {
   await server.close();

@@ -31,6 +31,7 @@ export interface Site {
   yaw: number; // radians around +Y, local +Z turns towards +X
   pitch?: number; // radians around local Z after the yaw: local +X climbs (corridor pieces)
   length?: number; // m along local X (corridor pieces)
+  variant?: string; // which story it tells: see place-variants.ts
   next?: Omit<Site, 'kind' | 'radius' | 'next'>; // the pole that holds the other end of the cables
 }
 export interface Point { x: number; z: number; y: number }
@@ -40,6 +41,7 @@ export interface Segment extends Point {
   lost?: ((x: number, z: number) => number) | null; // share of the paving gone under the sand
   rank?: number; // whose paint wins where two roads meet, when it is not the usual order
   taper?: number; // m added to the width from one end to the other
+  tight?: ((x: number, z: number) => number) | null; // 1 where rock stands right beside the road, which leaves it alone
   dx: number; dz: number; dy: number; inverse: number; width: number; dirt: boolean; wear: number;
 }
 export interface District { segments: Segment[]; sites: Site[]; hub: Site | null }
@@ -240,7 +242,8 @@ export abstract class Atlas {
       if (!closest) continue;
       const d = Math.sqrt(near), w = closest.taper ? closest.width + along * closest.taper : closest.width;
       const grade = closest.profile ? closest.profile(x, z) : heights / pull;
-      const bank = Math.min(BANK.most, Math.max(BANK.least, Math.abs(p.height - grade) * 1.9));
+      let bank = Math.min(BANK.most, Math.max(BANK.least, Math.abs(p.height - grade) * 1.9));
+      if (closest.tight) bank = lerp(bank, 13, closest.tight(x, z));
       const mix = smoothstep(w + 5 + bank, w + 5, d);
       if (painted) own = mix;
       if (mix === 0) continue;

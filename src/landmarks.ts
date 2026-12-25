@@ -12,6 +12,8 @@ export interface Landmark {
   size: number;
   kind: 'arch' | 'mushroom';
   seed: number;
+  /** Yaw of the road that passes under it: no sand is banked there. */
+  clear?: number;
 }
 
 export interface LandmarkMesh {
@@ -143,7 +145,7 @@ export function landmarkSand(l: Landmark, wx: number, wz: number, windX: number,
   // Longer tail on the lee side, as the wind drops its sand behind the rock.
   const lee = smoothstep(-2, 12, (dx * windX + dz * windZ) / l.size);
   const fall = smoothstep(reach * (1 + 0.9 * lee), 0, Math.max(0, rock));
-  const height = (2 + 1.8 * random(l.seed, 1, 4051)) * l.size;
+  const height = (2 + 1.8 * random(l.seed, 1, 4051)) * l.size * (l.clear === undefined ? 1 : 0.5 * smoothstep(10, 24, Math.abs(dx * Math.cos(l.clear) - dz * Math.sin(l.clear))));
   return height * fall ** 1.6 * (0.7 + 0.6 * valueNoise3(wx * 0.12, 0, wz * 0.12, l.seed + 17));
 }
 
