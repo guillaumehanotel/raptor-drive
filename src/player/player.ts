@@ -154,7 +154,7 @@ export class Hero {
     this.animator = new Animator(figure);
     this.camera = new WalkCamera(camera, world, (x, z) => terrain.height(x, z));
     this.doors = new Doors(world, terrain, this.character);
-    this.parked = new Parked(terrain, () => drivetrain.cut());
+    this.parked = new Parked(terrain, () => drivetrain.shutDown());
     this.effects = new Effects(sound, spray, tracks, terrain, this.walk);
     this.combat = set.weapon && new Combat({ world, terrain, camera, spray, sound, weather: set.weather, zombies: set.zombies, gilbert: set.gilbert, props: set.props }, figure, set.weapon, this.animator, this.camera, this.effects);
     document.getElementById('touch-fire')!.hidden = !this.combat;

@@ -18,6 +18,8 @@ export interface Telemetry {
   load: number;
   gear: number;
   shifting: boolean;
+  cut: boolean; // no ignition for an instant, throttle open
+  limiting: boolean; // on the limiter
   speed: number; // m/s
   contact: number; // share of the wheels on the ground
   slide: number; // 0..1, sideways or digging
@@ -43,7 +45,7 @@ export interface Hit {
 }
 
 const SILENT: Telemetry = {
-  motor: 'ranger', rpm: MOTORS.ranger.idle, running: 0, cranking: 0, load: 0, gear: 1, shifting: false, speed: 0, contact: 1, slide: 0, sand: 1, gravel: 0, firm: 0, wet: 0,
+  motor: 'ranger', rpm: MOTORS.ranger.idle, running: 0, cranking: 0, load: 0, gear: 1, shifting: false, cut: false, limiting: false, speed: 0, contact: 1, slide: 0, sand: 1, gravel: 0, firm: 0, wet: 0,
   suspension: 0, brake: 0, scrape: 0, boost: 0, front: 0, distance: 9, approach: 0,
 };
 
@@ -207,7 +209,7 @@ export class VehicleSynth {
     const t = this.target;
     // Stronger than in the air of this world, as films do.
     const bend = 1 / (1 - clamp(t.approach, -60, 60) / 140);
-    this.engine.render(t.motor, left.length, t.rpm, t.load, t.gear, t.shifting, t.boost, bend);
+    this.engine.render(t.motor, left.length, t.rpm, t.cut ? 0.1 : t.load, t.gear, t.shifting, t.boost, bend);
     const { idle, redline } = MOTORS[t.motor], [quiet, loud] = this.engine.levels(t.motor), climb = 0.52 * (redline - idle);
     for (let i = 0; i < left.length; i++) {
       now.rpm += (t.rpm - now.rpm) * ease;

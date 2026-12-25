@@ -5,7 +5,9 @@ import { REFERENCE_MASS } from '../profiles';
 import type { Terrain } from '../terrain';
 import type { Vehicle } from '../vehicle';
 import { Drivetrain } from './drivetrain';
+import { effort } from './effort';
 import type { Material } from './impacts';
+import { lerp } from './math';
 import { MOTORS } from './motors';
 import type { Hit, HitKind, Telemetry } from './synth';
 
@@ -21,6 +23,7 @@ export class Ears {
   private readonly lastHit = new Map<HitKind, number>();
   private readonly lengths: number[] = [];
   private suspension = 0;
+  private contact = 1; // share of the wheels on the ground
   private scrape = 0;
   private clock = 0;
   private away = 0; // m from the camera at the last image
@@ -42,15 +45,28 @@ export class Ears {
 
   /** After each physics step, before the effects clear `impact` and `bottomed`. */
   step(input: DriveInput, dt: number): void {
-    const { vehicle } = this;
+    const { vehicle } = this, { speed } = vehicle, ground = this.ground();
     this.clock += dt;
+    let touching = 0;
+    for (let i = 0; i < 4; i++) if (vehicle.controller.wheelIsInContact(i)) touching += 0.25;
+    // One wheel leaving the ground for an instant is not heard.
+    this.contact += (touching - this.contact) * (1 - Math.exp(-dt / 0.06));
+    const r = vehicle.chassis.rotation(), way = speed < -1 ? -1 : 1;
+    const slope = way * 2 * (r.y * r.z - r.x * r.w); // sine: how high the nose points
+    const soft = 1 - ground.firm;
+    // Each pedal pulls one way and brakes the other.
+    const pedal = vehicle.boosting ? 1 : Math.max(speed > -1 ? input.throttle : 0, speed < 1 ? input.reverse : 0);
+    const spin = Math.max(0, 1 - Math.abs(speed) / 14);
     this.drivetrain.update({
-      forward: vehicle.speed,
+      forward: speed,
       throttle: vehicle.boosting ? 1 : input.throttle,
       reverse: input.reverse,
-      wheelspin: 5 * Math.max(0, 1 - Math.abs(vehicle.speed) / 14) + 7 * vehicle.sideways,
+      boost: vehicle.boosting,
+      wheelspin: (5 * spin + 7 * vehicle.sideways) * lerp(0.4, 1, soft),
       airborne: vehicle.airborne,
       sliding: vehicle.drifting,
+      slope,
+      effort: effort({ pedal, slope, soft, pace: Math.abs(speed) / vehicle.tuning.topSpeed, gain: way * vehicle.felt.z, slip: Math.min(1, spin + 1.6 * vehicle.sideways), contact: this.contact }),
     }, dt);
 
     let moving = 0;
@@ -62,7 +78,7 @@ export class Ears {
     }
     this.suspension += (moving - this.suspension) * 0.35;
 
-    const { firm } = this.ground();
+    const { firm } = ground;
     if (vehicle.impact > 1.2) this.hit(firm > 0.5 ? 'landing' : 'soft', (vehicle.impact - FALL.silent) / (FALL.full - FALL.silent));
     if (vehicle.bottomed > 2.5) this.hit('bottom', vehicle.bottomed / 11);
 
@@ -140,6 +156,8 @@ export class Ears {
         load: drivetrain.load,
         gear: drivetrain.gear,
         shifting: drivetrain.shifting,
+        cut: drivetrain.cut,
+        limiting: drivetrain.limiting,
         speed,
         contact,
         slide: Math.min(1, vehicle.sideways * 1.6 + digging + (input.handbrake && speed > 2 ? 0.35 : 0) + braking * 0.25),

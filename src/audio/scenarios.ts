@@ -1,6 +1,7 @@
 import { tuningOf } from '../profiles';
 import { Drivetrain } from './drivetrain';
-import { clamp } from './math';
+import { effort } from './effort';
+import { clamp, lerp } from './math';
 import type { Motor } from './motors';
 import type { Telemetry } from './synth';
 
@@ -28,6 +29,8 @@ export interface Scenario {
 }
 
 const DEG = Math.PI / 180;
+/** The foot of somebody who wants that speed, in km/h. */
+const hold = (speed: number, wanted: number) => clamp(0.3 + (wanted - speed * 3.6) / 15, 0, 1);
 const within = (t: number, from: number, to: number) => t >= from && t < to;
 
 /** The same drives for the tools and for the audio lab: the only way to compare two engines, or two versions of one. */
@@ -35,8 +38,8 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: 'start', label: 'Démarrage à froid', seconds: 5, cold: true, at: () => ({}) },
   { id: 'idle', label: 'Ralenti', seconds: 6, at: () => ({}) },
   { id: 'revs', label: 'Accélérations à vide', seconds: 7, at: (t) => ({ airborne: true, throttle: within(t, 0.6, 1) || within(t, 2, 2.5) || within(t, 3.6, 4.6) ? 1 : 0 }) },
-  { id: 'hundred', label: '0 → 100 km/h', seconds: 9, at: (t, { speed }) => ({ road: true, throttle: t > 0.6 && speed < 100 / 3.6 ? 1 : t > 0.6 ? 0.35 : 0 }) },
-  { id: 'twohundred', label: '0 → 200 km/h', seconds: 14, at: (t, { speed, top }) => (speed < 200 / 3.6 ? { road: true, throttle: t > 0.6 ? 1 : 0, boost: speed > 0.75 * top } : { road: true, throttle: 0.4 }) },
+  { id: 'hundred', label: '0 → 100 km/h', seconds: 9, at: (t, { speed }) => ({ road: true, throttle: t > 0.6 ? hold(speed, 100) : 0 }) },
+  { id: 'twohundred', label: '0 → 200 km/h', seconds: 14, at: (t, { speed, top }) => ({ road: true, throttle: t > 0.6 ? hold(speed, 200) : 0, boost: speed > 0.75 * top && speed < 190 / 3.6 }) },
   { id: 'shifts', label: 'Passage des rapports', seconds: 12, at: (t) => ({ road: true, throttle: t > 0.5 ? 0.7 : 0 }) },
   { id: 'downshift', label: 'Rétrogradage', seconds: 9, from: 0.62, at: (t) => (t < 2 ? { road: true, throttle: 0.3 } : t < 5 ? { road: true, throttle: 1 } : { road: true, reverse: 0.8 }) },
   { id: 'lift', label: 'Lever de pied', seconds: 9, from: 0.4, at: (t) => ({ road: true, throttle: within(t, 0.3, 3.5) || within(t, 6.5, 7.5) ? 1 : 0 }) },
@@ -60,6 +63,7 @@ export class TestDrive {
   private readonly tuning: ReturnType<typeof tuningOf>;
   private boost = 0;
   private kick = 0;
+  private gain = 0; // m/s²
 
   constructor(readonly motor: Motor, readonly scenario: Scenario) {
     this.tuning = tuningOf(motor);
@@ -84,7 +88,8 @@ export class TestDrive {
     const digging = moment.reverse ? 0 : (moment.boost ? 1 : moment.throttle ?? 0) * Math.max(0, 1 - speed / 12) * 0.65;
     return {
       motor: this.motor, rpm: drivetrain.rpm, running: drivetrain.running ? 1 : 0, cranking: drivetrain.cranking ? 1 : 0, load: drivetrain.load,
-      gear: drivetrain.gear, shifting: drivetrain.shifting, speed, contact: air, slide: air * digging, sand, gravel: 0, firm: 1 - sand, wet: 0,
+      gear: drivetrain.gear, shifting: drivetrain.shifting, cut: drivetrain.cut, limiting: drivetrain.limiting,
+      speed, contact: air, slide: air * digging, sand, gravel: 0, firm: 1 - sand, wet: 0,
       suspension: 0, brake: moment.reverse ?? 0, scrape: 0, boost: this.boost, front: 0, distance: 7, approach: 0,
     };
   }
@@ -94,6 +99,7 @@ export class TestDrive {
     this.boost += ((boost ? 1 : 0) - this.boost) * (1 - Math.exp(-(boost ? 14 : 6) * STEP));
     this.kick = clamp(this.kick + (boost ? STEP : -2 * STEP), 0, t.boostKickTime);
     // Revving in the air at a standstill is revving in neutral.
+    this.gain = 0;
     if (airborne) return;
     const pedal = boost ? 1 : throttle;
     let push = t.engineForce * HEFT * t.power * pedal * Math.max(0, 1 - (speed / t.topSpeed) ** 2) * (1 + t.launch * clamp((16 - speed) / 12, 0, 1));
@@ -101,11 +107,14 @@ export class TestDrive {
     const drag = AIR * speed + (speed > 0.5 ? (t.sandDrag + t.sandDragSpeed * speed) * (road ? t.firmGroundDrag : 1) : 0);
     const brake = (reverse * t.brakeForce + (pedal ? 0 : t.idleBrake)) * HEFT / STEP;
     this.speed = Math.max(0, speed + (push - drag - GRAVITY * Math.sin(slope) - (speed > 0 ? brake : 0)) * STEP);
+    this.gain = (this.speed - speed) / STEP;
   }
 
-  private turn({ throttle = 0, reverse = 0, boost = false, airborne = false }: Moment): void {
+  private turn({ throttle = 0, reverse = 0, boost = false, slope = 0, airborne = false, road = false }: Moment): void {
+    const { speed } = this, pedal = boost ? 1 : Math.max(throttle, speed < 1 ? reverse : 0), spin = Math.max(0, 1 - speed / 14), soft = road ? 0 : 1;
     this.drivetrain.update({
-      forward: this.speed, throttle: boost ? 1 : throttle, reverse, wheelspin: 5 * Math.max(0, 1 - this.speed / 14), airborne, sliding: false,
+      forward: speed, throttle: boost ? 1 : throttle, reverse, boost, wheelspin: 5 * spin * lerp(0.4, 1, soft), airborne, sliding: false, slope: Math.sin(slope),
+      effort: effort({ pedal, soft, slope: Math.sin(slope), pace: speed / this.tuning.topSpeed, gain: this.gain, slip: spin, contact: airborne ? 0 : 1 }),
     }, STEP);
   }
 }

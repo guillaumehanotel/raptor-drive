@@ -437,10 +437,12 @@ Les voix des Uruk-hai (`uruk-*.mp3`) ne viennent pas de Soundza : le même scrip
 
 Le revolver (`public/sounds/gun/`) est mixé par `node tools/build-gun-sounds.mjs` à partir de sons CC0 de Freesound et de sons de Soundza, sans IA : liste dans `public/sounds/gun/CREDITS.txt`.
 
-- `motors.ts` : ralenti, zone rouge et rapports de chaque véhicule (la SV650 monte à 10 500 tr/min, le chariot à 2 800). Le compte-tours s'y adapte.
-- `drivetrain.ts` calcule le régime, la charge et le rapport engagé, pour le son et le tableau de bord. La physique arcade garde sa propre poussée.
-  La démultiplication finale se déduit de la vitesse de boost : le dernier rapport y est à 93 % de la zone rouge. Test, sans navigateur :
-  `node tools/test-drivetrain.mjs` (personne au rupteur, aucun va-et-vient entre deux rapports).
+- `motors.ts` : ralenti, zone rouge, boîte et rapports de chaque véhicule (la SV650 monte à 10 500 tr/min, le chariot à 2 800). Le compte-tours s'y adapte.
+- `effort.ts` : à quel point le moteur force. La pédale demande, la route décide : côte, sable, glisse et vent l'alourdissent, la descente et les roues en l'air le soulagent.
+- `drivetrain.ts` calcule le régime et le rapport engagé, pour le son et le tableau de bord. La physique arcade garde sa propre poussée.
+  Cinq boîtes (`BOXES`) : automatique rapide, vieille automatique qui patine, manuelle (pied levé, coup de gaz au rétrogradage), séquentielle (allumage coupé 60 ms)
+  et engins à régime régulé. La démultiplication finale se déduit de la vitesse de boost : le dernier rapport y est à 93 % de la zone rouge.
+  Test sans navigateur : `node tools/test-drivetrain.mjs`. Dans le vrai jeu, après `npm run build` : `node tools/check-sound.mjs [véhicule…]`.
 - `engine.ts` mélange les pistes de RawCommit selon la position de la caméra. Le Ford conserve son V6 biturbo.
   La 308 utilise un trois-cylindres turbo, le Land Cruiser un six-cylindres diesel en ligne, et la Suzuki un bicylindre en V avec des intervalles de 270° et 450°.
   Le tuk-tuk a un monocylindre et le VW un quatre-cylindres à plat. La Multipla a un quatre-cylindres diesel turbo, l’Impala un gros V8, la Batmobile un V8 suralimenté la DeLorean un V6 sans turbo et la 200SX un quatre-cylindres turbo qui souffle au lever de pied. Le vélo produit un cliquetis de chaîne ou de roue libre selon le pédalage. Ces profils sont des interprétations sonores. Un fondu de 25 ms de chaque côté évite un clic au changement.

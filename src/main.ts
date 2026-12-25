@@ -483,7 +483,7 @@ async function main(): Promise<void> {
   }, resolution, speedBlur, visits, {
     get value() { return vehicle.handling; },
     set: (handling) => vehicle.setHandling(handling),
-  }, () => { journal.event('jouer'); journal.detail(); visits.leave(); if (hero?.out) ears.drivetrain.cut(); else ears.drivetrain.start(); }, () => { journal.event('commandes rendues'); controls.enabled = atWheel = true; }, () => { journal.event('retour au menu'); controls.enabled = atWheel = false; });
+  }, () => { journal.event('jouer'); journal.detail(); visits.leave(); if (hero?.out) ears.drivetrain.shutDown(); else ears.drivetrain.start(); }, () => { journal.event('commandes rendues'); controls.enabled = atWheel = true; }, () => { journal.event('retour au menu'); controls.enabled = atWheel = false; });
 
   const failed = new Set<Car>();
   const warming = new Set<Car>();
