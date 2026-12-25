@@ -47,6 +47,26 @@ try {
   const press = async (button, ms = 80) => { await page.evaluate((b) => window.hold(b, 1), button); await wait(ms); await page.evaluate((b) => window.hold(b, 0), button); await wait(60); };
   const stick = (n, value) => page.evaluate(([i, v]) => window.lean(i, v), [n, value]);
   const parts = {
+    async out() {
+      await settle();
+      await shot('0-road');
+      const before = await state();
+      await page.keyboard.press('KeyX');
+      await is('exiting');
+      await wait(200); await shot('1-exiting');
+      await is('walking');
+      const now = await state();
+      assert.ok(now.shown && now.seated === false, 'only one Pete');
+      assert.ok(Math.abs(now.above) < 0.15, `feet on the ground: ${now.above}`);
+      assert.ok(now.away < 4 && now.classes.includes('on-foot'));
+      assert.ok(Math.hypot(now.vehicle.x - before.vehicle.x, now.vehicle.z - before.vehicle.z) < 0.3, 'the vehicle did not move');
+      await wait(900); await shot('2-standing');
+      const later = await state();
+      assert.match(later.prompt, /^Monter/);
+      assert.ok(later.camera > 1.5 && later.camera < 7 && later.cameraAbove > 0.2, `camera ${later.camera}`);
+      await wait(1500);
+      assert.equal((await state()).engine, false, 'the engine stops');
+    },
     async pad() {
       await back(); await settle();
       await page.evaluate(() => { window.withPad = true; });
@@ -92,26 +112,6 @@ try {
         await page.evaluate((a) => { const { hero } = window.__game; hero.camera.zoom(0.1); hero.camera.yaw = hero.heading + a; hero.camera.pitch = -0.1; }, turn);
         await wait(700); await shot(`23-${name}`);
       }
-    },
-    async out() {
-      await settle();
-      await shot('0-road');
-      const before = await state();
-      await page.keyboard.press('KeyX');
-      await is('exiting');
-      await wait(200); await shot('1-exiting');
-      await is('walking');
-      const now = await state();
-      assert.ok(now.shown && now.seated === false, 'only one Pete');
-      assert.ok(Math.abs(now.above) < 0.15, `feet on the ground: ${now.above}`);
-      assert.ok(now.away < 4 && now.classes.includes('on-foot'));
-      assert.ok(Math.hypot(now.vehicle.x - before.vehicle.x, now.vehicle.z - before.vehicle.z) < 0.3, 'the vehicle did not move');
-      await wait(900); await shot('2-standing');
-      const later = await state();
-      assert.match(later.prompt, /^Monter/);
-      assert.ok(later.camera > 1.5 && later.camera < 7 && later.cameraAbove > 0.2, `camera ${later.camera}`);
-      await wait(1500);
-      assert.equal((await state()).engine, false, 'the engine stops');
     },
     async walk() {
       await out();
