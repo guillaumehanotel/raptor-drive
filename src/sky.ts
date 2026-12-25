@@ -23,6 +23,9 @@ export const SKY = {
   uTime: { value: 0 }, // s
 };
 
+/** The haze lies on the ground. x: share of its own color that a high place keeps, y: m where the haze starts to thin out, z: m to be out of it, w: m where nothing shows any more. */
+export const LAYER_OF_HAZE = { value: new THREE.Vector4(0, 0, 46, 6000) };
+
 /** Color of the sky right above the horizon, the same for the sky and for the haze in front of it. */
 export const HORIZON_GLSL = `
   uniform vec3 uSun, uHaze, uNear, uFar, uGlow;
@@ -51,6 +54,9 @@ THREE.ShaderChunk.fog_pars_fragment += `
 #ifdef USE_FOG
   varying vec3 vFogRay;
   uniform float uSkyLinked;
+  #if defined(ABOVE_HAZE) || defined(FAR_GROUND)
+    uniform vec4 uLayer;
+  #endif
   ${HORIZON_GLSL}
 #endif`;
 THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );', `
@@ -64,13 +70,17 @@ THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace('gl_Frag
     haze = linearToOutputTexel(vec4(haze, 1.0)).rgb;
     // Backlit dust shows more.
     fogFactor = mix(fogFactor, sqrt(fogFactor), 0.6 * uLow * pow(sunside(ray), 4.0));
+    #if defined(ABOVE_HAZE) || defined(FAR_GROUND)
+      float high = smoothstep(0.0, uLayer.z, cameraPosition.y + vFogRay.y - uLayer.y);
+      fogFactor = min(fogFactor, 1.0 - uLayer.x * high * (1.0 - smoothstep(0.3 * uLayer.w, uLayer.w, length(vFogRay))));
+    #endif
   }
   gl_FragColor.rgb = mix(gl_FragColor.rgb, haze, fogFactor);`);
 
 /** Call from `onBeforeCompile`. */
 export function linkSky(shader: { uniforms: Record<string, THREE.IUniform> }): void {
   const { uSun, uHaze, uNear, uFar, uGlow, uLow } = SKY;
-  Object.assign(shader.uniforms, { uSun, uHaze, uNear, uFar, uGlow, uLow, uSkyLinked: { value: 1 } });
+  Object.assign(shader.uniforms, { uSun, uHaze, uNear, uFar, uGlow, uLow, uSkyLinked: { value: 1 }, uLayer: LAYER_OF_HAZE });
 }
 
 const CLOUD_GLSL = `

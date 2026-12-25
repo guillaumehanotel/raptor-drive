@@ -1,9 +1,11 @@
 import type { Site } from './atlas';
 import { COUNT, strongest } from './biome-map';
+import { BIOMES } from './biomes';
 import { sights } from './facets';
 import { distanceTo, type Landmark, type LandmarkMesh, LANDMARK_RADIUS, LANDMARK_SHADOW, landmarkSand, meshLandmark, type Volume, volumeOf } from './landmarks';
 import { lerp, smoothstep } from './noise';
 import { abandoned, type Item, type Junk, scatter } from './scatter';
+import type { Outline } from './skyline';
 import { hoursFromNoon, sunDirection } from './sun';
 import { CELLS, CHUNK, SIDE, WIND, type World } from './worldgen';
 
@@ -21,7 +23,12 @@ export const LEVELS = [
 export const COARSE = LEVELS.length - 1;
 /** After the levels of ground, a last layer: what stands on it, by tiles of 128 m. */
 export const TILES = LEVELS.length;
-export const sizeOf = (layer: number): number => (layer === TILES ? CHUNK : LEVELS[layer].cell * CELLS); // m
+/** The relief seen from far, by squares of a kilometre: see skyline.ts. */
+export const FAR = TILES + 1;
+export const FAR_CELLS = 16;
+export const FAR_SIDE = FAR_CELLS + 1;
+export const FAR_SIZE = 1024; // m
+export const sizeOf = (layer: number): number => (layer === FAR ? FAR_SIZE : layer === TILES ? CHUNK : LEVELS[layer].cell * CELLS); // m
 /** One number for a square of the ground, whatever its size. */
 export const id = (i: number, j: number): number => i * 0x400000 + j;
 
@@ -110,6 +117,38 @@ export class Survey {
   private readonly volumes = new Map<Landmark, Volume>();
 
   constructor(readonly world: World) {}
+
+  /** A kilometre of relief as it shows from far: no road, no sand against the rocks. */
+  panorama(i: number, j: number): Outline {
+    const cell = FAR_SIZE / FAR_CELLS, count = FAR_SIDE * FAR_SIDE, heights = new Float32Array(count), slopes = new Int8Array(count * 2), tones = new Uint8Array(count * 4);
+    const corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => this.world.biomesAt((i + a) * FAR_SIZE, (j + b) * FAR_SIZE));
+    let middle = 0;
+    for (let v = 0, k = 0; v < FAR_SIDE; v++) for (let u = 0; u < FAR_SIDE; u++, k++) {
+      const p = this.world.relief(i * FAR_SIZE + u * cell, j * FAR_SIZE + v * cell), s = u / FAR_CELLS, t = v / FAR_CELLS, tone = [0, 0, 0];
+      heights[k] = p.height;
+      middle += p.height / count;
+      const { rock, salt, gravel, heat } = p, basalt = Math.max(0, -p.mud);
+      for (let n = 0; n < COUNT; n++) {
+        const share = lerp(lerp(corners[0][n], corners[1][n], s), lerp(corners[2][n], corners[3][n], s), t);
+        if (share < 0.01) continue;
+        const { palette } = BIOMES[n];
+        for (let c = 0; c < 3; c++) {
+          const mid = (pair: readonly (readonly number[])[]) => (pair[0][c] + pair[1][c]) / 2;
+          const soil = lerp(lerp(lerp(mid(palette.sand), mid(palette.warmSand), heat), mid(palette.gravel), 0.6 * gravel), mid(palette.salt), salt);
+          tone[c] += share * lerp(soil, lerp(mid(palette.rock), mid(palette.warmRock), heat), rock) * (1 - 0.7 * basalt);
+        }
+      }
+      for (let c = 0; c < 3; c++) tones[k * 4 + c] = Math.round(255 * Math.sqrt(Math.min(1, tone[c])));
+    }
+    const at = (u: number, v: number) => heights[v * FAR_SIDE + u];
+    for (let v = 0, k = 0; v < FAR_SIDE; v++) for (let u = 0; u < FAR_SIDE; u++, k++) {
+      const [u0, u1, v0, v1] = [Math.max(0, u - 1), Math.min(FAR_CELLS, u + 1), Math.max(0, v - 1), Math.min(FAR_CELLS, v + 1)];
+      const nx = (at(u0, v) - at(u1, v)) / ((u1 - u0) * cell), nz = (at(u, v0) - at(u, v1)) / ((v1 - v0) * cell), long = Math.hypot(nx, 1, nz);
+      slopes[k * 2] = Math.round(127 * nx / long);
+      slopes[k * 2 + 1] = Math.round(127 * nz / long);
+    }
+    return { heights, slopes, tones, middle };
+  }
 
   sheet(level: number, i: number, j: number): Sheet {
     const own = this.draft(level, i, j), above = level < COARSE ? this.draft(level + 1, i >> 1, j >> 1) : null;

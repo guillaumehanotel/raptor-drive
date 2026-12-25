@@ -48,6 +48,7 @@ import { Ride } from './ride';
 import { Pod } from './pod';
 import { Flames, unlitGlow } from './flames';
 import { SpeedBlur } from './speed-blur';
+import { Skyline } from './skyline';
 import { MUD, Spray, WATER } from './spray';
 import { hide, Terrain } from './terrain';
 import { Detail } from './lighten';
@@ -187,6 +188,7 @@ async function main(): Promise<void> {
   const spray = shown(render.spray, () => new Spray(scene, fog, bench ? () => random(dustSample++, 0, seed) : Math.random));
   await Promise.all([loadSiteModels(), loadKit().then(addRamps), loadBeasts()]);
   const terrain = new Terrain(scene, world, new GroundMaterials(tracks, renderer), seed, gen);
+  if (render.skyline) terrain.skyline = new Skyline(scene);
   /** Share of the view distance left by the haze: it follows the eye through the borders. */
   const clearness = (x: number, z: number) => blend(terrain.generator.biomesAt(x, z), (biome) => biome.visibility);
   const setViewDistance = (distance: number) => {
@@ -753,6 +755,7 @@ async function main(): Promise<void> {
     if (storm.blind) perf.pass('storm', () => storm.update(elapsed));
     else storm.update(elapsed);
     crossing.hidden = !storm.blind;
+    terrain.skyline?.update(dt, x, z, terrain.loadedDistance, (fog.far + 10) / (terrain.viewDistance * clearness(camera.position.x, camera.position.z)));
     sunlight.value += (terrain.sunlight(x, z) * underClouds(x, z) - sunlight.value) * (1 - Math.exp(-10 * dt));
     spray.update(dt, camera, pixels, vehicle.body);
     const outside = away - vehicle.extent.getSize(new THREE.Vector3()).length() / 2;

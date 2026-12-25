@@ -9,7 +9,8 @@ import { facets, ROOM } from './facets';
 import { type BiomeAttributes, FADE, FADING, type GroundMaterials, GroundMesh, MIXED, SUN_HOUR } from './ground';
 import { SETTLED } from './settled-sand';
 import { sunlit } from './sun';
-import { COARSE, DAY, HEM, id, LEVELS, POINTS, type Sheet, sizeOf, Survey, type Tile, TILES } from './survey';
+import { COARSE, DAY, FAR, HEM, id, LEVELS, POINTS, type Sheet, sizeOf, Survey, type Tile, TILES } from './survey';
+import type { Skyline } from './skyline';
 import type { Delivery, Order } from './survey.worker';
 import type { TileLog } from './tile-log';
 import SurveyWorker from './survey.worker?worker';
@@ -160,6 +161,9 @@ export class Terrain {
   log: TileLog | null = null;
   /** The same: what has been computed beforehand, by name. */
   stock: Map<string, Delivery> | null = null;
+  /** What rises above the haze, further than the ground. */
+  skyline: Skyline | null = null;
+  private readonly outlines = new Set<number>(); // asked
   private readonly crew: { worker: Worker; orders: number }[] = [];
   /** The same computation on this thread, for what cannot wait. */
   private survey: Survey | null = null;
@@ -188,7 +192,9 @@ export class Terrain {
       hand.worker.onmessage = ({ data }: MessageEvent<Delivery>) => {
         const { order } = data;
         hand.orders--;
-        if (this.generator.is(order.seed, order.gen)) { // else asked for the desert left behind
+        if (order.layer === FAR) {
+          if (this.generator.is(order.seed, order.gen) && this.outlines.delete(id(order.i, order.j))) this.skyline?.add(order.i, order.j, data.outline!);
+        } else if (this.generator.is(order.seed, order.gen)) { // else asked for the desert left behind
           this.arrived.push(data);
           this.log?.computed(nameOf(order.layer, order.i, order.j), data.ms);
         }
@@ -356,6 +362,12 @@ export class Terrain {
       this.log?.asked(nameOf(layer, i, j), this.reachOf(layer));
       hand.worker.postMessage({ seed, gen, layer, i, j, x, z, view: this.viewDistance, slow: trial.slow } satisfies Order);
     }
+    // The far relief comes last, when a thread has nothing else to do.
+    const idle = this.loading ? undefined : this.crew.find(({ orders }) => !orders), far = idle && this.skyline?.next(x, z, this.outlines);
+    if (!idle || !far) return;
+    idle.orders++;
+    this.outlines.add(id(far.i, far.j));
+    idle.worker.postMessage({ seed, gen, layer: FAR, ...far, x, z, view: this.viewDistance, slow: trial.slow } satisfies Order);
   }
 
   /** The truck is about to drive there: computed on the spot. */
@@ -466,6 +478,8 @@ export class Terrain {
     for (const grounds of this.grounds) for (const [key, ground] of grounds) this.remove(key, ground);
     for (const [key, one] of this.standing) this.dismantle(key, one);
     for (const layer of this.pending) layer.clear();
+    this.outlines.clear();
+    this.skyline?.clear();
     this.arrived.length = this.missing.length = 0;
     this.loadedDistance = 0;
     this.loading = true;

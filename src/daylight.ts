@@ -1,6 +1,7 @@
 import { render } from './benchmark';
 import * as THREE from 'three';
 import { SUN_HOUR } from './ground';
+import { FAR_LIGHT } from './skyline';
 import { cloudMask, createSky, EnvironmentMaker, SKY } from './sky';
 import { SUN, sunDirection } from './sun';
 
@@ -171,6 +172,9 @@ export class Daylight {
     SKY.uNight.value = this.night;
     this.fog.color.copy(now.haze);
     this.scene.environmentIntensity = (1 + 1.3 * this.night) * (1 - 0.65 * this.gone); // shadows stay readable
+    FAR_LIGHT.uFarSun.value.copy(this.light.color).multiplyScalar(this.light.intensity / Math.PI);
+    FAR_LIGHT.uFarToward.value.copy(this.offset).normalize();
+    FAR_LIGHT.uFarShade.value.copy(now.middle).lerp(now.haze, 0.5).multiplyScalar(this.scene.environmentIntensity);
     this.tint.setScalar(now.bounce).lerp(now.light, elevation > 0 ? 0.25 * now.bounce : 0);
     this.renderer.toneMappingExposure = THREE.MathUtils.lerp(1.15, 1.8, this.night); // the eye gets used to it
 

@@ -28,9 +28,9 @@ B tirés de `idees-gen4-curiosite.md` (B1 à B5, B7). A3 à A5, B6, C et D ne se
 | A5 | Livraisons : cargaison fragile, carburant, argent, améliorations | `idees-objectifs.md` | hors demande | |
 | B1 | `gen=4` et scénarios de départ | `idees-gen4-curiosite.md` | fait | `1fe1e2c` |
 | B2 | Placement des lieux selon leur nature, variantes, un verbe par lieu | idem | fait | `1fe1e2c` |
-| B3 | Rôle de chaque triangle, liens entre lieux | idem | fait | « Formations et rôles » |
-| B4 | Nouvelles formations | idem | fait | « Formations et rôles » |
-| B5 | Silhouettes lointaines des grands monuments | idem | à faire | |
+| B3 | Rôle de chaque triangle, liens entre lieux | idem | fait | `064c729` |
+| B4 | Nouvelles formations | idem | fait | `064c729` |
+| B5 | Silhouettes lointaines des grands monuments | idem | fait | silhouettes |
 | B6 | Villes abandonnées | `idees-villes.md` | hors demande | |
 | B7 | Virées facultatives et `tools/test-exploration.mjs` | `idees-gen4-curiosite.md` | à faire | |
 | C1 | Histoire : moteur de tournée, bons de livraison, sous-titres | `idees-dernier-livreur.md` | hors demande | |

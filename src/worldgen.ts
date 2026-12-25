@@ -187,6 +187,9 @@ export class World {
   }
 
   /** The relief alone, without roads, and without the great `shapes` when they are being placed. */
+  /** The ground without the roads, which do not show from far. */
+  relief(x: number, z: number): Place { return this.raw(x + this.offsetX, z + this.offsetZ); }
+
   private raw(x: number, z: number, shapes = true): Place {
     const s = this.seed * 1000;
     const r = this.geography.at(x, z);

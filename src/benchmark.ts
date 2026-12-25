@@ -60,6 +60,7 @@ export const render = {
   cullProps: !reference && !flags.has('all-props'),
   terrainVariants: !reference && !flags.has('single-ground') && !flags.has('full-detail') && !flags.has('flat'),
   clouds: !flags.has('no-clouds'),
+  skyline: !flags.has('no-skyline'),
   cloudCache: !reference && !flags.has('live-clouds'),
   details: !flags.has('flat'),
   groundCache: !reference && !flags.has('live-ground'),
