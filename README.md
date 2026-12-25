@@ -458,6 +458,10 @@ Le revolver (`public/sounds/gun/`) est mixé par `node tools/build-gun-sounds.mj
   `bench-results/audio/` ; `node tools/bench-audio.mjs` mesure le temps de calcul par bloc de 2,67 ms. Valeurs d'avant le nouveau moteur :
   `tools/lab/engines-before.json` et `audio-cost-before.json`.
 
+**Labo audio** : [`?audio-lab`](https://guillaumehanotel.github.io/raptor-drive/?audio-lab) ouvre une page à part, sans charger le jeu (`audio-lab.html`,
+`src/audio/lab/`). On y écoute chaque véhicule sur les mêmes trajets que les outils, ou régime, charge et rapport réglés à la main. « Mesurer » donne le
+temps de calcul de chaque moteur sur la machine, téléphone compris. Test : `node tools/check-audio-lab.mjs`.
+
 ## Radio
 
 `E` (ou `LB`) passe à la station suivante ; maintenu, il ouvre la roue des stations et ralentit le temps. La souris ou le

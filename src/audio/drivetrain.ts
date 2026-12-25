@@ -70,6 +70,12 @@ function finalDrive(motor: Motor): number {
   return (TOP_GEAR * redline * radius) / (RPM * ratios.at(-1)! * tuningOf(motor).boostSpeed);
 }
 
+/** m/s of a vehicle whose engine turns at that speed, its clutch closed. */
+export function speedIn(motor: Motor, gear: number, rpm: number): number {
+  const { radius, ratios, gearbox } = MOTORS[motor];
+  return gearbox === 'governed' || gearbox === 'none' ? 0 : (rpm * radius) / (RPM * finalDrive(motor) * ratios[gear - 1]);
+}
+
 /** Far beyond the speed of the last gear (somersault, arch), the revs stay just below the red line. */
 function ease(rpm: number, redline: number): number {
   const knee = 0.94 * redline, room = 0.99 * redline - knee;

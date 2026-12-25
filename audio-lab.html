@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#181c20" />
+    <title>Labo audio · JPL</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/audio/lab/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Labo audio</h1>
+      <a href="./">Retour au jeu</a>
+    </header>
+    <main>
+      <div id="setup">
+        <label class="field">Véhicule <select id="motor"></select></label>
+        <fieldset class="choice" id="places"><legend>Écoute</legend></fieldset>
+        <label class="field">Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.7" /></label>
+        <label class="tick"><input id="solo" type="checkbox" checked /> Moteur seul</label>
+        <label class="tick"><input id="loop" type="checkbox" /> En boucle</label>
+      </div>
+
+      <div id="listen">
+        <fieldset class="choice" id="drives"><legend>Trajet</legend></fieldset>
+        <div id="panel">
+          <button id="play" type="button">Lire</button>
+          <progress id="progress" max="1" value="0" aria-label="Avancement du trajet"></progress>
+          <label class="gauge">Régime <input id="rpm" type="range" /> <output id="rpm-value" for="rpm"></output></label>
+          <label class="gauge">Charge <input id="load" type="range" min="0" max="1" step="0.01" /> <output id="load-value" for="load"></output></label>
+          <label class="gauge">Rapport <input id="gear" type="range" min="1" step="1" /> <output id="gear-value" for="gear"></output></label>
+          <label class="tick"><input id="boost" type="checkbox" /> Boost</label>
+        </div>
+      </div>
+
+      <section id="cost">
+        <h2>Coût sur cette machine</h2>
+        <div class="buttons">
+          <button id="measure" type="button">Mesurer</button>
+          <button id="copy" type="button" hidden>Copier</button>
+          <span id="measuring" role="status"></span>
+        </div>
+        <table id="costs" hidden><thead></thead><tbody></tbody></table>
+      </section>
+    </main>
+    <script type="module" src="/src/audio/lab/main.ts"></script>
+  </body>
+</html>

@@ -37,7 +37,7 @@ export function play(synth, drive, { solo = true, step = 1 / 60, rate = RATE } =
     while (due <= frame / rate) {
       const telemetry = drive.step();
       track.push(telemetry);
-      synth.send({ telemetry: solo ? { ...telemetry, contact: 0, speed: 0, solo: true, pace: telemetry.speed } : telemetry, hits: [] });
+      synth.send({ telemetry: { ...telemetry, solo }, hits: [] });
       due += step;
     }
     const [left, right] = synth.next();

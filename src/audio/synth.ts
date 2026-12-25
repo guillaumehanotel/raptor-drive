@@ -34,6 +34,7 @@ export interface Telemetry {
   front: number; // 0 = heard from behind, 1 = from the front
   distance: number; // m from the listener
   approach: number; // m/s toward the listener
+  solo?: boolean; // the engine alone, to judge it: no tires, no wind, no flames
 }
 
 type Fall = 'landing' | 'bottom' | 'soft';
@@ -210,7 +211,7 @@ export class VehicleSynth {
     // Stronger than in the air of this world, as films do.
     const bend = 1 / (1 - clamp(t.approach, -60, 60) / 140);
     this.engine.render(t.motor, left.length, t.rpm, t.cut ? 0.1 : t.load, t.gear, t.shifting, t.boost, bend);
-    const { idle, redline } = MOTORS[t.motor], [quiet, loud] = this.engine.levels(t.motor), climb = 0.52 * (redline - idle);
+    const { idle, redline } = MOTORS[t.motor], [quiet, loud] = this.engine.levels(t.motor), climb = 0.52 * (redline - idle), others = t.solo ? 0 : 1;
     for (let i = 0; i < left.length; i++) {
       now.rpm += (t.rpm - now.rpm) * ease;
       now.running += (t.running - now.running) * ease;
@@ -331,8 +332,8 @@ export class VehicleSynth {
         const air = this.wind[c].low * (0.024 + 0.26 * pace * pace * (1 + 2.5 * this.gust));
         this.engineFar[c].run(this.engine.sample(c, i, now.front) * engineGain);
         const road = t.motor === 'teemto' ? 0 : GROUND_LEVEL * (ground + hum) + chain + damping + braking;
-        const truck = this.engineFar[c].low * (1 - 0.48 * this.duck) + road + cranking + rubbing + burn + blows[c];
-        const mixed = this.rumbleCut[c].run(truck * closeness + air * lerp(0.6, 1, closeness));
+        const truck = this.engineFar[c].low * (1 - 0.48 * this.duck) + cranking + (road + rubbing + burn) * others + blows[c];
+        const mixed = this.rumbleCut[c].run(truck * closeness + air * others * lerp(0.6, 1, closeness));
         // Loud moments are squeezed, as an ear would: never a hard clip.
         out[c][i] = Math.tanh(mixed * 1.15) * 0.8;
       }
