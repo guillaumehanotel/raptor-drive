@@ -12,6 +12,7 @@ son état se met à jour.
 | Conduite inspirée de Burnout 3 | en partie | Freinage en virage, nouvelles façons de lancer une dérive, dérive dosée, sauts, forces appliquées en hauteur | [idees-physique-burnout3.md](idees-physique-burnout3.md) |
 | En faire un jeu d'aventure | en ligne : Pete à pied, puis son revolver ; testés par des programmes, pas encore par un joueur | Jouer Pete et régler les sensations (ce qui reste à éprouver : [à pied](plan-pete-a-pied.md), [au revolver](plan-pete-revolver.md)). Puis les quatre autres nouveautés retenues : outils physiques, reliques à combiner, garage où l'on vit, désert qui garde la trace des anciennes parties | [idees-aventure.md](idees-aventure.md) |
 | Histoire « Le dernier livreur » | rien de commencé | Tout : tournées, personnages, cinq actes. Les voix ElevenLabs sont payantes | [idees-dernier-livreur.md](idees-dernier-livreur.md) |
+| Univers végétal autour de Pete | rien de commencé, rien de décidé | Trancher trois choix : la population (végétaux seuls ou mélange), la menace qui remplacerait zombies et Uruk-hai, l'ambiance. Puis un casting pilote de huit modèles | [idees-univers.md](idees-univers.md) |
 | Titre du jeu | à choisir | 30 propositions, aucune retenue | [idees-titres.md](idees-titres.md) |
 | Multijoueur « La curée » | rien de commencé | Tout : règles partagées, serveur, salons | [multijoueur-arene.md](multijoueur-arene.md) |
 | Performances | en partie | Mesures sur le portable, processeur par image, mémoire | [suite-perf.md](suite-perf.md) |
