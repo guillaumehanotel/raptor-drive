@@ -18,6 +18,7 @@ main { display: grid; grid-template-columns: 270px 1fr; gap: 28px 36px; padding-
 
 .field { display: grid; gap: 6px; }
 select, button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: inherit; font: inherit; }
+select { width: 100%; }
 button { font-weight: 600; cursor: pointer; }
 button:hover:enabled { border-color: var(--amber); }
 button:disabled { opacity: 0.5; cursor: default; }
@@ -45,4 +46,8 @@ table { margin-top: 18px; border-collapse: collapse; }
 th, td { padding: 6px 22px 6px 0; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
 th:first-child, td:first-child { text-align: left; }
 th { color: var(--muted); font-weight: 500; }
+caption { padding-bottom: 8px; font-weight: 600; text-align: left; }
 #cost, #blind { overflow-x: auto; }
+#round { display: grid; gap: 14px; margin-top: 18px; }
+#round-count { margin-left: 8px; color: var(--muted); }
+#sides label { min-width: 88px; }

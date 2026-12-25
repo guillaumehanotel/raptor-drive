@@ -1,6 +1,8 @@
 // The sound of the game without a browser: the built audio processor run by Node, and the modules of src/ its tools need.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { availableParallelism } from 'node:os';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parentPort, Worker } from 'node:worker_threads';
 import { build } from 'vite';
 
 export const RATE = 48000, BLOCK = 128;
@@ -13,6 +15,20 @@ export async function bundle(entry) {
   writeFileSync(file, output[0].code);
   return pathToFileURL(file).href;
 }
+
+/** Runs the same tool in several threads, which `answer`. Half of the processors: somebody may be using this machine. Gives the answers by motor. */
+export async function share(tool, motors, workerData) {
+  const queue = [...motors], answers = {};
+  await Promise.all(Array.from({ length: Math.min(queue.length, Math.max(1, availableParallelism() >> 1)) }, () => new Promise((done, fail) => {
+    const worker = new Worker(fileURLToPath(tool), { workerData });
+    const next = () => { const motor = queue.shift(); if (motor) worker.postMessage(motor); else worker.terminate().then(done, fail); };
+    worker.on('message', ({ motor, result }) => { answers[motor] = result; next(); });
+    worker.on('error', fail);
+    next();
+  })));
+  return Object.fromEntries(motors.map((motor) => [motor, answers[motor]]));
+}
+export const answer = (work) => parentPort.on('message', async (motor) => parentPort.postMessage({ motor, result: await work(motor) }));
 
 /** One vehicle synthesizer, as the browser would make it. */
 export function synthesizer(dist = 'dist', rate = RATE) {

@@ -453,7 +453,7 @@ Le revolver (`public/sounds/gun/`) est mixé par `node tools/build-gun-sounds.mj
   - `turbine.ts` : les deux réacteurs du podracer. Le vélo n'a pas de moteur, seulement une chaîne et une roue libre.
 
   `?engine=raw` ou `?engine=simulated` dans l'adresse impose l'une ou l'autre synthèse. Le journal F8 dit laquelle joue, et pourquoi.
-  Après `npm run build` : `node tools/check-engines.mjs` contrôle tous les moteurs, `node tools/check-sound.mjs` les écoute dans le vrai jeu et provoque chaque retour à l'ancien moteur.
+  Après `npm run build` : `node tools/check-engines.mjs` contrôle tous les moteurs (hauteur du son à 1 % près, même niveau que l'ancien à 3 dB près, plus fort en tirant que pied levé, aucun clic), `node tools/check-sound.mjs` les écoute dans le vrai jeu et provoque chaque retour à l'ancien moteur.
 
   **Changer un moteur simulé** : modifier sa fiche dans `native/engine/motors.hpp`, puis `node tools/build-engine.mjs` (Docker ; il l'étalonne et réécrit `src/audio/engine.wasm`, gardé dans git
   pour que la publication n'ait pas besoin du compilateur) et `node tools/level-engines.mjs` (le met au même niveau que l'ancien). `--reference` compare en plus le cœur à FIRING ORDER, échantillon par échantillon.
@@ -470,8 +470,12 @@ Le revolver (`public/sounds/gun/`) est mixé par `node tools/build-gun-sounds.mj
   `tools/lab/engines-before.json` et `audio-cost-before.json`.
 
 **Labo audio** : [`?audio-lab`](https://guillaumehanotel.github.io/raptor-drive/?audio-lab) ouvre une page à part, sans charger le jeu (`audio-lab.html`,
-`src/audio/lab/`). On y écoute chaque véhicule sur les mêmes trajets que les outils, ou régime, charge et rapport réglés à la main. « Mesurer » donne le
-temps de calcul de chaque moteur sur la machine, téléphone compris. Test : `node tools/check-audio-lab.mjs`.
+`src/audio/lab/`). On y écoute chaque véhicule sur les mêmes trajets que les outils, ou régime, charge et rapport réglés à la main.
+- « Simulé » et « Ancien » basculent d'une synthèse à l'autre pendant la lecture, sur le même trajet et à volume perçu égal (sinon le plus fort paraît toujours meilleur).
+- « À l'aveugle » fait passer chaque véhicule dans les deux versions, appelées 1 et 2 sans dire laquelle est laquelle, puis donne les préférences, à copier.
+- « Mesurer » donne le temps de calcul de chaque moteur sur la machine, téléphone compris.
+
+Test : `node tools/check-audio-lab.mjs`.
 
 ## Radio
 

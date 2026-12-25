@@ -1,40 +1,94 @@
-// Every engine at rest, pulling up to its red line, then foot off: none is silent, none clips, no two sound the same. With RawCommit, then simulated.
-// Run after npm run build. Optional argument writes the comparison as stereo float32 PCM.
+// Listens to every engine, made by RawCommit then simulated. After npm run build: node tools/check-engines.mjs
+// None is silent nor clips, no two sound the same, nothing clicks from one to the next. The simulated ones also turn at the speed of the rev counter,
+// are as loud as RawCommit on the same drives, and are louder pulling than with the foot off.
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
-import { bundle, RATE, simulate, synthesizer } from './worklet.mjs';
+import { isMainThread, workerData } from 'node:worker_threads';
+import { answer, BLOCK, brightness, bundle, loudness, play, RATE, share, simulate, spectrum, synthesizer } from './worklet.mjs';
 
-const { MOTORS } = await import(await bundle('src/audio/motors.ts'));
-const synth = synthesizer(), pcm = [], signatures = new Set(), motors = Object.keys(MOTORS).filter((motor) => motor !== 'verona');
-await simulate(synth);
-const { engine } = synth.processor.synth, simulated = motors.filter((motor) => engine.simulated.knows(motor));
-for (const [voice, motor] of [...motors.map((motor) => ['raw', motor]), ...simulated.map((motor) => ['simulated', motor])]) {
-  synth.send({ voice });
-  const { idle, redline } = MOTORS[motor], high = idle + 0.9 * (redline - idle);
-  const sums = [0, 0, 0, 0];
-  let peak = 0, crossings = 0, last = 0;
-  for (let frame = 0; frame < 4 * RATE; frame += 128) {
-    const t = frame / RATE;
-    const load = t >= 1 && t < 3 ? 0.9 : 0;
-    const rpm = t < 1 ? idle : t < 3 ? idle + (high - idle) * (t - 1) / 2 : high + (idle - high) * 0.8 * (t - 3);
-    synth.send({ hits: [], telemetry: { motor, rpm, load, running: 1, cranking: 0, gear: 1, shifting: false, cut: false, limiting: false, speed: 0,
-      contact: 1, slide: 0, sand: 0, gravel: 0, firm: 1, wet: 0, suspension: 0, brake: 0,
-      scrape: 0, boost: 0, front: 0, distance: 6, approach: 0 } });
+const DRIVES = ['idle', 'hundred', 'twohundred', 'boost']; // the tires and the radio stay: as loud on these
+const LIMITS = { peak: 0.8, quietest: -65, apart: 3, pitch: 0.01, pull: 4, click: 1.5 }; // dB, except peak, pitch (share) and click (times the engine itself)
+const telemetry = (motor, rpm, load, more = {}) => ({
+  motor, rpm, load, running: 1, cranking: 0, gear: 1, shifting: false, cut: false, limiting: false, speed: 0, contact: 1, slide: 0, sand: 0, gravel: 0, firm: 1, wet: 0,
+  suspension: 0, brake: 0, scrape: 0, boost: 0, front: 0, distance: 6, approach: 0, solo: true, ...more,
+});
+/** Interleaved stereo of that many seconds, `at(t)` being what the game says. */
+function hear(synth, seconds, at) {
+  const pcm = new Float32Array(Math.ceil((seconds * RATE) / BLOCK) * BLOCK * 2);
+  for (let frame = 0; frame < pcm.length / 2; frame += BLOCK) {
+    synth.send({ telemetry: at(frame / RATE), hits: [] });
     const [left, right] = synth.next();
-    for (let i = 0; i < 128; i++) {
-      const l = left[i], r = right[i];
-      peak = Math.max(peak, Math.abs(l), Math.abs(r));
-      sums[Math.floor(t)] += (l * l + r * r) / 2;
-      if (t >= 1 && t < 3 && last < 0 && l >= 0) crossings++;
-      last = l;
-      if (process.argv[2]) pcm.push(l, r);
-    }
+    for (let i = 0; i < BLOCK; i++) { pcm[2 * (frame + i)] = left[i]; pcm[2 * (frame + i) + 1] = right[i]; }
   }
-  const db = sums.map((sum) => Math.round(10 * Math.log10(sum / RATE)));
-  assert.equal(synth.processor.synth.simulating, voice === 'simulated');
-  console.log(voice.padEnd(10), motor.padEnd(12), 'dB', db.join(' '), ' peak', peak.toFixed(2), ' crossings', crossings);
-  assert.ok(peak < 0.8 && db.every((n) => n > -65), motor);
-  signatures.add(crossings);
+  return pcm;
 }
-assert.equal(signatures.size, motors.length + simulated.length);
-if (process.argv[2]) writeFileSync(process.argv[2], new Float32Array(pcm));
+
+if (isMainThread) {
+  const modules = { motors: await bundle('src/audio/motors.ts'), scenarios: await bundle('src/audio/scenarios.ts') }, { MOTORS } = await import(modules.motors);
+  const heard = await share(import.meta.url, Object.keys(MOTORS).filter((motor) => motor !== 'verona'), modules), rows = {}, wrong = [], signatures = new Set();
+  const expect = (motor, voice, ok, what) => { if (!ok) wrong.push(`${motor} (${voice}): ${what}`); };
+  for (const [motor, voices] of Object.entries(heard)) for (const [voice, v] of Object.entries(voices)) {
+    rows[`${motor} ${voice}`] = { 'dB at rest, pulling, off': v.db.join(' '), peak: v.peak, Hz: v.hz, 'pitch %': v.pitch, 'louder pulling': v.pull, ...Object.fromEntries(DRIVES.map((id, i) => [id, voice === 'raw' ? v.drives[i] : (v.drives[i] - voices.raw.drives[i]).toFixed(1)])) };
+    expect(motor, voice, v.peak < LIMITS.peak, `peak ${v.peak}`);
+    expect(motor, voice, v.db.every((x) => x > LIMITS.quietest), `silent ${v.db}`);
+    signatures.add(`${v.signature}`);
+    if (voice === 'raw') continue;
+    expect(motor, voice, Math.max(...v.pitch.map(Math.abs)) <= 100 * LIMITS.pitch, `pitch off by ${v.pitch} %`);
+    expect(motor, voice, v.pull >= LIMITS.pull, `only ${v.pull} dB louder pulling`);
+    for (const [i, id] of DRIVES.entries()) expect(motor, voice, Math.abs(v.drives[i] - voices.raw.drives[i]) <= LIMITS.apart, `${id}: ${v.drives[i]} instead of ${voices.raw.drives[i]} dB`);
+  }
+  console.table(rows);
+  assert.equal(signatures.size, Object.keys(rows).length, 'two engines sound the same');
+
+  // From one vehicle to the next, engine running, and from one way of making them to the other.
+  const synth = synthesizer(), order = Object.keys(heard).flatMap((motor) => Object.keys(heard[motor]).map((voice) => [motor, voice]));
+  await simulate(synth);
+  const turn = (motor) => { const { idle, redline } = MOTORS[motor]; return telemetry(motor, idle + 0.3 * (redline - idle), 0.3); };
+  const jolt = (pcm, from, to) => { let most = 0; for (let i = Math.max(4, 2 * from); i < 2 * to; i++) most = Math.max(most, Math.abs(pcm[i] - 2 * pcm[i - 2] + pcm[i - 4])); return most; };
+  let before = null;
+  for (const [motor, voice] of [...order, order[0]]) {
+    synth.send({ voice });
+    const pcm = hear(synth, 0.9, () => turn(motor)), swap = jolt(pcm, 0, 0.08 * RATE), itself = jolt(pcm, 0.2 * RATE, 0.9 * RATE);
+    if (before) expect(motor, voice, swap <= LIMITS.click * Math.max(before, itself), `clicks after the one before: ${swap.toFixed(3)} against ${Math.max(before, itself).toFixed(3)}`);
+    before = itself;
+  }
+  assert.deepEqual(wrong, []);
+  console.log(`Moteurs : ${order.length} sons contrôlés.`);
+} else {
+  const { MOTORS } = await import(workerData.motors), { SCENARIOS, TestDrive } = await import(workerData.scenarios);
+  answer(async (motor) => {
+    const { idle, redline } = MOTORS[motor], at = (share) => idle + share * (redline - idle), result = {};
+    for (const voice of ['raw', 'simulated']) {
+      const fresh = async () => { const synth = synthesizer(); if (voice === 'simulated') await simulate(synth); return synth; };
+      if (voice === 'simulated' && !(await fresh()).processor.synth.engine.simulated.knows(motor)) continue;
+      // At rest for a second, pulling to its red line for two, foot off for one.
+      const pcm = hear(await fresh(), 4, (t) => telemetry(motor, t < 1 ? idle : at(t < 3 ? 0.45 * (t - 1) : 0.9 - 0.72 * (t - 3)), t >= 1 && t < 3 ? 0.9 : 0));
+      const during = (heard, from, to) => loudness(heard, Math.round(from * RATE), Math.round(to * RATE)).lufs, drives = [], pitch = [], signature = [];
+      for (const id of DRIVES) drives.push(+loudness(play(await fresh(), new TestDrive(motor, SCENARIOS.find((s) => s.id === id))).pcm).lufs.toFixed(1));
+      for (const share of [0.15, 0.45, 0.8]) {
+        const steady = hear(await fresh(), 2, () => telemetry(motor, at(share), 0.8, { speed: 20 })), power = spectrum(steady, 0.6 * RATE, 16);
+        if (motor !== 'teemto') pitch.push(+(100 * (cycle(power, at(share) / 120) - 1)).toFixed(1));
+        signature.push(Math.round(brightness(power)));
+      }
+      const pulling = hear(await fresh(), 3, (t) => telemetry(motor, at(0.6), t < 1.5 ? 0.9 : 0, { speed: 20 }));
+      result[voice] = {
+        db: [0, 1, 2, 3].map((i) => Math.round(during(pcm, i, i + 1))), peak: +loudness(pcm).peak.toFixed(2), hz: signature.join(' '), signature, pitch, drives,
+        pull: +(during(pulling, 0.7, 1.5) - during(pulling, 2.2, 3)).toFixed(1),
+      };
+    }
+    return result;
+  });
+}
+
+/** How far from `hz` the whole comb of harmonics really sits: 1 = right on it. Four strokes: a cycle is two turns of the crank. */
+function cycle(power, hz) {
+  const bin = RATE / 2 / power.length;
+  let best = 0, found = 0;
+  for (let ratio = 0.9; ratio < 1.1; ratio += 0.0005) {
+    let score = 0;
+    for (let k = 1; k * hz * ratio < 1500; k++) score += Math.sqrt(power[Math.round((k * hz * ratio) / bin)]);
+    // As many teeth to the comb for each: the closer ones would win by their number.
+    score *= ratio;
+    if (score > best) { best = score; found = ratio; }
+  }
+  return found;
+}

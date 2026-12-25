@@ -17,6 +17,7 @@
     <main>
       <div id="setup">
         <label class="field">Véhicule <select id="motor"></select></label>
+        <fieldset class="choice" id="voices"><legend>Moteur</legend></fieldset>
         <fieldset class="choice" id="places"><legend>Écoute</legend></fieldset>
         <label class="field">Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.7" /></label>
         <label class="tick"><input id="solo" type="checkbox" checked /> Moteur seul</label>
@@ -35,6 +36,23 @@
         </div>
       </div>
 
+      <section id="blind" hidden>
+        <h2>À l’aveugle</h2>
+        <div class="buttons">
+          <button id="blind-start" type="button">Commencer</button>
+          <button id="blind-copy" type="button" hidden>Copier</button>
+        </div>
+        <div id="round" hidden>
+          <fieldset class="choice" id="sides"><legend><span id="round-name"></span> <output id="round-count"></output></legend></fieldset>
+          <div class="buttons" id="votes"></div>
+        </div>
+        <table id="verdicts" hidden>
+          <caption id="total"></caption>
+          <thead><tr><th>Véhicule</th><th>Préféré</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </section>
+
       <section id="cost">
         <h2>Coût sur cette machine</h2>
         <div class="buttons">
@@ -42,7 +60,13 @@
           <button id="copy" type="button" hidden>Copier</button>
           <span id="measuring" role="status"></span>
         </div>
-        <table id="costs" hidden><thead></thead><tbody></tbody></table>
+        <table id="costs" hidden>
+          <thead>
+            <tr><th rowspan="2">Véhicule</th><th colspan="2" scope="colgroup">Simulé</th><th colspan="2" scope="colgroup">Ancien</th></tr>
+            <tr><th>Moyenne</th><th>1 % les plus longs</th><th>Moyenne</th><th>1 % les plus longs</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
       </section>
     </main>
     <script type="module" src="/src/audio/lab/main.ts"></script>

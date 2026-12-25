@@ -28,17 +28,52 @@ try {
   assert.ok(await page.isDisabled('#rpm'));
   if (OUT) await page.screenshot({ path: `${OUT}/lab.png` });
 
+  // The same drive in the other voice: heard at once, and one of the two is turned down.
+  const lab = () => page.evaluate(() => ({ voice: window.__lab.voice, balance: window.__lab.balance }));
+  await page.getByLabel('Véhicule').selectOption('ranger');
+  await drive('0 → 200 km/h');
+  await page.waitForTimeout(3500);
+  const simulated = await level();
+  await page.getByRole('radio', { name: 'Ancien', exact: true }).check({ force: true });
+  await page.waitForTimeout(400);
+  const old = await level(), { voice, balance } = await lab();
+  console.log(`Ranger : simulé ${simulated.toFixed(1)} dB, ancien ${old.toFixed(1)} dB, corrections ${JSON.stringify(balance)}`);
+  assert.equal(voice, 'raw');
+  assert.ok(simulated > -60 && old > -60);
+  assert.ok(Math.max(balance.simulated, balance.raw) === 1 && Math.min(balance.simulated, balance.raw) > 0.5);
+  await page.getByRole('radio', { name: 'Simulé', exact: true }).check({ force: true });
+
   // Under the sliders: higher revs, then nothing once stopped.
   await drive('À la main');
   await page.waitForTimeout(400);
   assert.ok(!(await page.isDisabled('#rpm')));
-  await page.getByRole('slider', { name: 'Régime' }).fill('6500');
+  await page.getByRole('slider', { name: 'Régime' }).fill('5500');
   await page.waitForTimeout(500);
-  assert.match(await page.textContent('#rpm-value'), /6\s500 tr\/min/);
+  assert.match(await page.textContent('#rpm-value'), /5\s500 tr\/min/);
   assert.ok(await level() > -60);
   await page.getByRole('button', { name: 'Arrêter' }).click();
   await page.waitForTimeout(900);
   assert.ok(await level() < -70, 'still heard once stopped');
+
+  // Blind: neither the name of the voice nor another vehicle until the end, then the results.
+  await page.getByRole('button', { name: 'Commencer' }).click();
+  await page.waitForTimeout(1200);
+  assert.ok(!(await page.isVisible('#voices')) && await page.isDisabled('#motor'));
+  const rounds = Number((await page.textContent('#round-count')).split('/')[1]), voices = new Set();
+  for (let i = 0; i < rounds; i++) {
+    voices.add((await lab()).voice);
+    await page.getByRole('radio', { name: '2', exact: true }).check({ force: true });
+    voices.add((await lab()).voice);
+    if (!i) { assert.equal(voices.size, 2); if (OUT) await page.screenshot({ path: `${OUT}/lab-blind.png`, fullPage: true }); }
+    await page.getByRole('button', { name: ['Je préfère 1', 'Je préfère 2', 'Pareil'][i % 3] }).click();
+    await page.waitForTimeout(100);
+  }
+  console.log((await page.textContent('#total')), `(${rounds} véhicules)`);
+  assert.equal(await page.locator('#verdicts tbody tr').count(), rounds);
+  assert.ok(await page.isVisible('#voices') && !(await page.isDisabled('#motor')));
+  await page.waitForTimeout(700);
+  assert.ok(await level() < -70, 'still heard after the blind test');
+  if (OUT) await page.screenshot({ path: `${OUT}/lab-verdict.png`, fullPage: true });
 
   await page.getByRole('button', { name: 'Mesurer' }).click();
   await page.waitForSelector('#copy:not([hidden])', { timeout: 90000 });

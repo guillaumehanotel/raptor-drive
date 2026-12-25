@@ -2,25 +2,16 @@
 // After node tools/build-engine.mjs:
 //   node tools/level-engines.mjs          rewrites LEVELS in src/audio/simulated.ts
 import { readFileSync, writeFileSync } from 'node:fs';
-import { availableParallelism } from 'node:os';
-import { fileURLToPath } from 'node:url';
-import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { BLOCK, bundle, loudness, RATE } from './worklet.mjs';
+import { isMainThread, workerData } from 'node:worker_threads';
+import { answer, BLOCK, bundle, loudness, RATE, share } from './worklet.mjs';
 
 const SOURCE = 'src/audio/simulated.ts';
 
 if (isMainThread) {
   const modules = {};
   for (const name of ['rawcommit', 'simulated', 'scenarios', 'motors']) modules[name] = await bundle(`src/audio/${name}.ts`);
-  const { MOTORS } = await import(modules.motors), queue = Object.keys(MOTORS), levels = {};
-  await Promise.all(Array.from({ length: Math.max(1, availableParallelism() >> 1) }, () => new Promise((done, fail) => {
-    const worker = new Worker(fileURLToPath(import.meta.url), { workerData: modules });
-    const next = () => { const motor = queue.shift(); if (motor) worker.postMessage(motor); else worker.terminate().then(done, fail); };
-    worker.on('message', ({ motor, pair }) => { if (pair) levels[motor] = pair; next(); });
-    worker.on('error', fail);
-    next();
-  })));
-  const rows = Object.keys(MOTORS).filter((motor) => levels[motor]).map((motor) => `  ${motor}: [${levels[motor].map((x) => +x.toPrecision(2)).join(', ')}],`);
+  const { MOTORS } = await import(modules.motors), levels = Object.entries(await share(import.meta.url, Object.keys(MOTORS), modules));
+  const rows = levels.filter(([, pair]) => pair).map(([motor, pair]) => `  ${motor}: [${pair.map((x) => +x.toPrecision(2)).join(', ')}],`);
   writeFileSync(SOURCE, readFileSync(SOURCE, 'utf8').replace(/(const LEVELS[^{]*\{\n)[^}]*(\};)/, `$1${rows.join('\n')}\n$2`));
   console.log(rows.join('\n'));
 } else {
@@ -41,10 +32,10 @@ if (isMainThread) {
     return loudness(pcm).lufs + 10 * Math.log10(pcm.length / 2 / heard);
   };
 
-  parentPort.on('message', (motor) => {
-    if (!simulated.knows(motor)) return parentPort.postMessage({ motor });
+  answer((motor) => {
+    if (!simulated.knows(motor)) return null;
     const { idle, redline } = MOTORS[motor], pulling = (t) => t.rpm > idle + 0.52 * (redline - idle) && t.load > 0.6 && !t.cut;
     const match = (id, counts) => 10 ** ((hear(raw, motor, id, counts) - hear(simulated, motor, id, counts)) / 20), at = [match('idle', () => true), match('twohundred', pulling)];
-    parentPort.postMessage({ motor, pair: raw.levels.map((level, i) => level * at[i]) });
+    return raw.levels.map((level, i) => level * at[i]);
   });
 }
