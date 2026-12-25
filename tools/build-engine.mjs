@@ -1,0 +1,98 @@
+// The engine synthesizer, from native/engine (C++) to src/audio/engine.wasm, which is kept in git: publishing the game needs no compiler.
+//   node tools/build-engine.mjs               needs Docker
+//   node tools/build-engine.mjs --reference   the same, then checks core.hpp against the original FIRING ORDER (needs g++ too)
+import { execFile, execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
+import { promisify } from 'node:util';
+import { bundle } from './worklet.mjs';
+
+const COMPILER = 'emscripten/emsdk:7.0.5', SOURCES = 'native/engine', TARGET = 'src/audio/engine.wasm';
+const ORIGINAL = { commit: '98f1c42e09', sha256: 'b690af516c67dd290454c26cc700d97ed91b4aed4e8be266023eea20232110a3' }, CACHE = 'bench-results/firing-order';
+const TRIAL = 'node_modules/.cache/raptor-tools/tuning.wasm', CELLS = 1 << 15; // Tank::SIZE
+const SEEDS = 4; // the pops of an exhaust come at random: levels are the mean of a few drives
+
+/** The engines of motors.hpp. */
+const NAMES = [.../NAMES\[\] = \{([^}]*)\}/.exec(readFileSync(`${SOURCES}/motors.hpp`, 'utf8'))[1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
+const { MOTORS } = await import(await bundle('src/audio/motors.ts'));
+
+await compile();
+if (process.argv.includes('--reference')) await compareWithOriginal();
+
+function emscripten(target, exports, ...more) {
+  execFileSync('docker', ['run', '--rm', '-u', `${process.getuid()}:${process.getgid()}`, '-e', 'EM_CACHE=/tmp/cache', '-v', `${process.cwd()}:/src`, '-w', '/src', COMPILER,
+    'em++', `${SOURCES}/bridge.cpp`, '-o', target, '-O3', '-std=c++17', '-msimd128', '-fno-exceptions', '-fno-rtti', '-ffp-contract=off', '-sSTANDALONE_WASM', '--no-entry',
+    '-sINITIAL_MEMORY=1MB', '-sSTACK_SIZE=64KB', '-sALLOW_MEMORY_GROWTH=0', '-sMALLOC=none', '-sFILESYSTEM=0', `-sEXPORTED_FUNCTIONS=${exports.map((name) => `_${name}`).join(',')}`, ...more], { stdio: 'inherit' });
+}
+
+/** First a version that measures the engines, then the one of the game, with these measures inside. */
+async function compile() {
+  const own = ['prepare', 'count', 'name', 'idle', 'redline', 'track', 'choose', 'render'];
+  const write = (rows) => writeFileSync(`${SOURCES}/tuned.hpp`, `// Written by tools/build-engine.mjs, from src/audio/motors.ts and a virtual dyno: do not edit.\n#pragma once\n\n#include "core.hpp"\n
+struct Setting { double idle, redline; firing::Tuned levels; };
+constexpr Setting TUNED[] = {\n${rows.join('\n')}\n};\n`);
+  write(NAMES.map(() => '    {800, 6000, {}},'));
+  emscripten(TRIAL, [...own, 'tune', 'rehearse', 'act', 'heard'], '-DTUNING');
+  const { tune, memory } = await trial();
+  const cells = [];
+  write(NAMES.map((name, i) => {
+    const { idle, redline } = MOTORS[name], [exhaust, intake, mechanical, trim, used] = new Float64Array(memory.buffer, tune(i, idle, redline), 5);
+    if (used > CELLS * 0.98) throw new Error(`${name} : tuyaux trop longs pour la mémoire (${used} cases)`);
+    cells.push(used);
+    return `    {${idle}, ${redline}, {${[exhaust, intake, mechanical, trim].map((x) => x.toPrecision(6)).join(', ')}}}, // ${name}`;
+  }));
+  emscripten(TARGET, own);
+  chmodSync(TARGET, 0o644);
+  const needs = WebAssembly.Module.imports(await WebAssembly.compile(readFileSync(TARGET)));
+  if (needs.length) throw new Error(`${TARGET} demande ${JSON.stringify(needs)}`);
+  console.log(`${TARGET} : ${(readFileSync(TARGET).length / 1024).toFixed(0)} Kio, ${NAMES.length} moteurs, tuyaux ${Math.max(...cells)} cases sur ${CELLS}`);
+}
+
+async function trial() {
+  const { instance: { exports } } = await WebAssembly.instantiate(readFileSync(TRIAL), {});
+  exports._initialize?.();
+  return exports;
+}
+
+async function compareWithOriginal() {
+  mkdirSync(CACHE, { recursive: true });
+  if (!existsSync(`${CACHE}/firing-order.cpp`)) {
+    const answer = await fetch(`https://raw.githubusercontent.com/Meenic/firing-order/${ORIGINAL.commit}/firing-order.cpp`);
+    if (!answer.ok) throw new Error(`firing-order.cpp : ${answer.status}`);
+    writeFileSync(`${CACHE}/firing-order.cpp`, Buffer.from(await answer.arrayBuffer()));
+  }
+  const found = createHash('sha256').update(readFileSync(`${CACHE}/firing-order.cpp`)).digest('hex');
+  if (found !== ORIGINAL.sha256) throw new Error(`${CACHE}/firing-order.cpp n'est pas la version attendue (${found})`);
+
+  // Each multiplication and addition rounded on its own, in both.
+  execFileSync('g++', ['-O2', '-std=c++17', '-ffp-contract=off', '-DPARITY', '-w', '-I', CACHE, '-I', SOURCES, `${SOURCES}/reference.cpp`, '-o', `${CACHE}/reference`, '-pthread', '-ldl'], { stdio: 'inherit' });
+
+  const { SCENARIOS, TestDrive } = await import(await bundle('src/audio/scenarios.ts'));
+  const queue = NAMES.flatMap((name, i) => ['idle', 'revs', 'hundred', 'limiter'].map((scene) => ({ name, i, scene }))), bad = [];
+  await Promise.all(Array.from({ length: Math.max(1, availableParallelism() >> 1) }, async () => {
+    const w = await trial();
+    for (let next = queue.shift(); next; next = queue.shift()) {
+      const { name, i, scene } = next, { idle, redline } = MOTORS[name], images = [], drive = new TestDrive(name, SCENARIOS.find((s) => s.id === scene));
+      while (!drive.over) { const t = drive.step(); images.push([t.rpm, t.load, t.cut || (t.limiting && Math.floor(drive.time * 14) % 2) ? 1 : 0]); }
+      const file = `${CACHE}/${name}-${scene}.txt`;
+      writeFileSync(file, images.map((x) => x.join(' ')).join('\n'));
+      const { stdout } = await promisify(execFile)(`${CACHE}/reference`, [file, name, idle, redline, SEEDS]), { apart, drift, levels, bands } = JSON.parse(stdout);
+      // The version of the game takes shortcuts: it must be as loud, octave by octave. What is 45 dB under the loudest does not count.
+      const ours = new Float64Array(32);
+      for (let seed = 0; seed < SEEDS; seed++) {
+        w.rehearse(i, idle, redline, seed);
+        for (let k = 1; k < images.length; k++) w.act(...images[k - 1].slice(0, 2), ...images[k]);
+        for (let b = 0; b < 32; b++) ours[b] += w.heard(b >> 3, b & 7) / SEEDS;
+      }
+      const loudest = [0, 8, 16, 24].map((t) => Math.max(...bands.slice(t, t + 8).map(([level]) => level)));
+      const heard = bands.map(([level], b) => (level > loudest[b >> 3] - 45 ? ours[b] - level : 0)), beyond = heard.map((gap, b) => Math.abs(gap) - 0.5 - bands[b][1]);
+      const worst = beyond.indexOf(Math.max(...beyond));
+      const same = apart < Math.max(1e-9, 10 * drift) && levels < 1e-6, loud = beyond[worst] < 0;
+      if (!same || !loud) bad.push(`${name} ${scene}`);
+      console.log(`${name.padEnd(12)}${scene.padEnd(9)}cœur ${same ? 'identique' : 'DIFFÉRENT'} (écart ${apart.toExponential(0)}, l'original contre lui-même ${drift.toExponential(0)})`
+        + `   jeu ${loud ? 'fidèle' : 'TROP LOIN'}, au pire ${heard[worst].toFixed(2)} dB, contre ${bands[worst][1].toFixed(2)} dû au hasard (${['échappement G', 'échappement D', 'admission', 'mécanique'][worst >> 3]}, ${62.5 * 2 ** (worst & 7)} Hz)`);
+    }
+  }));
+  if (bad.length) throw new Error(`Écarts : ${bad.join(', ')}`);
+}

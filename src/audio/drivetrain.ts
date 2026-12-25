@@ -28,7 +28,7 @@ const BOXES: Record<Gearbox, Manners> = {
   automatic: { time: 0.14, keep: 0.35, up: [0.31, 0.94], down: [0.13, 0.72], braking: 0.2, grip: 18, launch: 0.3, slip: 0.015, rests: true },
   slushbox: { time: 0.55, keep: 0.8, up: [0.3, 0.93], down: [0.1, 0.66], braking: 0.12, grip: 3.6, launch: 0.34, slip: 0.07, rests: true },
   manual: { time: 0.28, keep: 0, up: [0.36, 0.94], down: [0.14, 0.7], braking: 0.36, grip: 24, launch: 0.36, slip: 0, rests: false },
-  sequential: { time: 0.06, keep: 1, up: [0.42, 0.96], down: [0.2, 0.74], braking: 0.46, grip: 34, launch: 0.42, slip: 0, rests: false },
+  sequential: { time: 0.06, keep: 1, up: [0.42, 0.92], down: [0.2, 0.74], braking: 0.46, grip: 34, launch: 0.42, slip: 0, rests: false },
   governed: { time: 0, keep: 1, up: [1, 1], down: [0, 0], braking: 0, grip: 3, launch: 0, slip: 0, rests: false },
   none: { time: 0, keep: 1, up: [1, 1], down: [0, 0], braking: 0, grip: 1, launch: 0, slip: 0, rests: false },
 };
