@@ -95,23 +95,59 @@ kbd.lit { padding: 1px 7px 1px; background: var(--amber); box-shadow: inset 0 -1
 #prompt[hidden] { display: none; }
 body.on-foot:not(.touch) #prompt { bottom: 11vh; } /* under his boots */
 body:has(#lesson:not([hidden])):not(.on-foot) #prompt { bottom: 36vh; }
-#prompt kbd { min-width: 30px; height: 30px; font-size: 20px; }
+#prompt kbd { min-width: 30px; height: 30px; background: var(--bone); box-shadow: inset 0 -3px 0 #aeaba1; color: var(--graphite); font-size: 20px; }
 #prompt.said { padding-inline: 18px; color: var(--amber); pointer-events: none; }
 #prompt.said kbd { display: none; }
+#prompt kbd svg { width: 20px; height: 20px; }
+#prompt .glyph { width: 0.8em; height: 0.8em; margin-left: 0.2em; fill: currentColor; }
 
 /* Pete walks: nothing left of the dials. */
 body.on-foot :is(#speedometer, #touch-pedals, #tricks, #rescue, #lesson) { display: none; }
 body.on-foot:not(.touch) #kills { bottom: var(--margin); }
 
-/* How to play: one button on the road, a whole screen behind it */
-#help-button, #help, #lesson { font-family: 'Atkinson Hyperlegible', Barlow, system-ui, sans-serif; }
-:is(#help-button, #help, #lesson) kbd { min-width: 1.6em; height: 1.6em; padding: 0 0.4em 0.1em; border-radius: 0.2em; background: var(--bone); color: var(--graphite);
+/* How to play: a few lines on the road, a whole screen behind them */
+#help, #lesson { font-family: 'Atkinson Hyperlegible', Barlow, system-ui, sans-serif; }
+:is(#help, #lesson) kbd { min-width: 1.6em; height: 1.6em; padding: 0 0.4em 0.1em; border-radius: 0.2em; background: var(--bone); color: var(--graphite);
   box-shadow: inset 0 -0.13em 0 #aeaba1; font-size: 1.05em; }
-#help-button { position: fixed; left: 24px; bottom: 24px; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 20px 8px 12px; border: 0; border-radius: 4px;
-  background: rgb(12 14 16 / 0.72); color: #fff; font-size: 20px; cursor: pointer; }
-#help-button kbd { font-size: 24px; }
-#help-button:hover { background: rgb(12 14 16 / 0.92); }
-#help-button:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
+/* The commands of the moment, in the corner: no panel, only a shade that vanishes in the picture. It grows upwards. */
+#hints { position: fixed; left: 24px; bottom: 24px; width: 15.5em; font: 600 clamp(15px, 1.48vh, 22px)/1 var(--display); color: var(--bone); text-shadow: 0 0 2px rgb(0 0 0 / 0.75), 0 1px 4px rgb(0 0 0 / 0.7); pointer-events: none; }
+#hints::before { content: ''; position: absolute; z-index: -1; inset: calc((4 - var(--rows, 0)) * 1.87em - 4em) -5em -24px -24px; background: radial-gradient(farthest-side at 0 100%, rgb(12 14 16 / 0.62), rgb(12 14 16 / 0.34) 55%, transparent); transition: opacity 0.6s; }
+.hint-place { position: relative; height: 1.47em; margin-bottom: 0.4em; }
+/* Two lines in each place: one fades in over the other. */
+.hint-line { position: absolute; inset: 0; display: flex; align-items: center; gap: 0.6em; visibility: hidden; opacity: 0; translate: 0 4px; white-space: nowrap; transition: opacity 0.12s ease-out, translate 0.12s ease-out, visibility 0.12s; }
+.hint-line.on { visibility: inherit; opacity: 1; translate: none; transition-duration: 0.14s; transition-delay: 0.04s; } /* the other one is almost gone */
+.hint-key { flex: none; display: flex; min-width: var(--column, 1.47em); }
+.hint-line.on.calm:not(.lit, .sunk) { opacity: 0.74; transition-duration: 1.2s; }
+.hint-line.on.calm.novel:not(.lit, .sunk) { opacity: 0.88; }
+#hints kbd { position: relative; z-index: 0; box-sizing: border-box; min-width: 1.47em; height: 1.47em; padding: 0 0.4em 0.1em; overflow: hidden; border-radius: 0.2em; background: var(--bone); color: var(--graphite); font: 700 1em/1 var(--display); text-shadow: none;
+  box-shadow: inset 0 -0.13em 0 #aeaba1, 0 1px 3px rgb(0 0 0 / 0.45); transition: background 0.16s, translate 0.12s, box-shadow 0.12s; }
+#hints kbd .glyph { display: inline-block; width: 0.72em; height: 0.72em; margin-left: 0.15em; vertical-align: -0.04em; fill: currentColor; }
+/* What is left to hold: the key fills up. */
+.hint-line kbd::before { content: ''; position: absolute; z-index: -1; inset: 0; background: var(--amber); transform: scaleY(var(--fill, 0)); transform-origin: bottom; }
+#hints :is(.lit, .sunk) kbd:not(.mouse) { translate: 0 1.5px; box-shadow: inset 0 -0.04em 0 rgb(0 0 0 / 0.3); transition: none; }
+#hints .lit kbd:not(.mouse) { background: var(--amber); }
+.hint-label { transition: color 0.16s; }
+.hint-line.lit .hint-label { color: #fff; transition: none; }
+/* The ring, not the name: orange letters are lost on the sand. */
+.hint-line.urgent .hint-label { color: #fff; font-weight: 700; }
+#hints .urgent kbd:not(.mouse) { box-shadow: inset 0 -0.13em 0 #aeaba1, 0 0 0 2px var(--amber), 0 1px 3px rgb(0 0 0 / 0.45); }
+#hints .urgent .mouse svg { overflow: visible; }
+#hints .urgent .mouse .shell { stroke: var(--amber); stroke-width: 2.4; }
+.hint-line small { margin-left: -0.15em; font-size: 0.85em; opacity: 0.7; }
+#hints kbd.mouse { min-width: 1.47em; padding: 0; background: none; box-shadow: none; overflow: visible; }
+.hint-line kbd.mouse::before { display: none; }
+#hints .mouse svg { display: block; width: 1.1em; height: 1.47em; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.55)); }
+#hints .shell { fill: var(--bone); }
+#hints .mouse .button { fill: var(--graphite); transition: fill 0.16s; }
+#hints .lit .mouse .button { fill: #e07f12; transition: none; }
+#help-button { display: flex; align-items: center; gap: 0.6em; margin: 0.35em 0 0 -8px; padding: 6px 12px 6px 8px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-shadow: inherit; opacity: 0.8; cursor: pointer; pointer-events: auto; transition: opacity 0.6s; }
+#help-button { margin-bottom: -6px; }
+#hints #help-button kbd { background: #cbc8be; }
+.calm #help-button { opacity: 0.7; }
+#help-button:is(:hover, :focus-visible) { opacity: 1; transition-duration: 0.12s; }
+#help-button:focus-visible { outline: 3px solid var(--amber); outline-offset: 1px; }
+body:has(dialog[open]) #hints { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .hint-line, .hint-line.on { translate: none; } #hints :is(.lit, .sunk) kbd:not(.mouse) { translate: none; } }
 #lesson { position: fixed; left: 50%; bottom: 15vh; translate: -50% 0; box-sizing: border-box; width: max-content; max-width: min(900px, 92vw); padding: 18px 30px;
   background: rgb(12 14 16 / 0.86); border-left: 6px solid var(--amber); color: #fff; font-size: clamp(22px, 3vh, 32px); font-weight: 700; line-height: 1.5; text-align: center; text-wrap: balance; }
 #lesson[hidden] { translate: -50% 10px; }
@@ -198,6 +234,7 @@ body.on-foot:not(.touch) #kills { bottom: var(--margin); }
 .rows ul { margin: 0; padding: 0; list-style: none; }
 .rows li { display: grid; grid-template-columns: 11.5em 1fr auto; align-items: center; gap: 1.2em; box-sizing: border-box; min-height: 4.6em; padding: 0.35em 1em 0.35em 0.6em;
   border-left: 5px solid transparent; border-bottom: 1px solid rgb(242 239 230 / 0.14); }
+#help-foot .rows li { min-height: 4.15em; padding-block: 0.25em; } /* ten of them */
 .rows li.lit { background: rgb(233 163 75 / 0.2); border-left-color: var(--amber); }
 .caps { display: flex; justify-content: center; align-items: center; gap: 0.5em; }
 #help .caps kbd { min-width: 1.75em; height: 1.75em; font-size: 2em; }
@@ -325,8 +362,8 @@ body:is(.pad, .touch) .keys, body:not(.pad) .buttons, body:not(.touch) .touches,
 #radio-steps { display: flex; gap: 3px; }
 #radio-steps i { width: 9px; height: 14px; background: rgb(242 239 230 / 0.17); }
 #radio-steps i.on { background: var(--amber); }
-#title, #verdict, #tricks, #rescue, #help-button, #lesson, #credit { transition-property: display, opacity, translate; }
-.tuning :is(#touch, #cylinder, #flawless, #mark, #title, #verdict, #tricks, #rescue, #prompt, #help-button, #lesson, #credit) { opacity: 0; }
+#title, #verdict, #tricks, #rescue, #hints, #lesson, #credit { transition-property: display, opacity, translate; }
+.tuning :is(#touch, #cylinder, #flawless, #mark, #title, #verdict, #tricks, #rescue, #prompt, #hints, #lesson, #credit) { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { #stations button, #stations img { transition: none; } }
 
 #credit { position: fixed; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 11px; opacity: 0.75; pointer-events: none; }
@@ -402,7 +439,7 @@ body:is(.pad, .touch) .keys, body:not(.pad) .buttons, body:not(.touch) .touches,
 #settings fieldset { display: flex; gap: 8px; margin: 0 0 16px; padding: 0; border: 0; }
 #settings legend { margin-bottom: 9px; padding: 0; }
 #settings input[type='radio'] { position: absolute; opacity: 0; }
-#settings fieldset span { display: block; padding: 8px 14px; background: rgb(242 239 230 / 0.17); font: 600 20px/1 var(--display); cursor: pointer; }
+#settings fieldset span { display: block; padding: 8px 14px; background: rgb(242 239 230 / 0.17); font: 600 20px/1 var(--display); white-space: nowrap; cursor: pointer; }
 #settings :checked + span { background: var(--bone); color: var(--graphite); text-shadow: none; }
 #settings :focus-visible + span { background: var(--amber); color: var(--graphite); }
 #credits dl { display: grid; gap: 2px; margin: 0 0 12px; }
@@ -468,17 +505,17 @@ body:has(#verdict:not([hidden])) #tricks { translate: 0 11vh; }
 body.menu:has(#garage:not([hidden])) #credit { display: none; } /* behind the vehicles; also under Crédits */
 
 /* The HUD waits for the driver. */
-body.menu :is(#touch, #cylinder, #flawless, #mark, #place, #compass, #title, #verdict, #tricks, #rescue, #prompt, #map, #playing, #help-button, #lesson, #kills, #speedometer) { visibility: hidden; opacity: 0; }
+body.menu :is(#touch, #cylinder, #flawless, #mark, #place, #compass, #title, #verdict, #tricks, #rescue, #prompt, #map, #playing, #hints, #lesson, #kills, #speedometer) { visibility: hidden; opacity: 0; }
 /* Drawn once under the loading screen, which must not be opaque or the browser would skip what it covers. */
-body.rehearsal :is(#touch, #place, #compass, #title, #tricks, #rescue, #map, #playing, #help-button, #lesson, #kills, #speedometer) { visibility: visible; opacity: 1; }
+body.rehearsal :is(#touch, #place, #compass, #title, #tricks, #rescue, #map, #playing, #hints, #lesson, #kills, #speedometer) { visibility: visible; opacity: 1; }
 body.rehearsal #loading { opacity: 0.999; transition: none; }
-body.arriving :is(#touch, #place, #compass, #title, #prompt, #map, #playing, #help-button, #lesson, #kills, #speedometer) { animation: arrive 0.8s backwards; }
+body.arriving :is(#touch, #place, #compass, #title, #prompt, #map, #playing, #hints, #lesson, #kills, #speedometer) { animation: arrive 0.8s backwards; }
 @keyframes arrive { from { opacity: 0; } }
 
 @media (max-width: 1100px) { #compass { width: 320px; height: auto; } #region { font-size: 26px; } }
 @media (max-height: 900px) { #menu { --strip: 218px; } #garage { padding-block: 10px; gap: 7px; } #garage-head { font-size: 24px; } #menu #garage-strip button { padding-bottom: 5px; font-size: 15px; } }
 @media (max-height: 800px) { #help section { padding-top: 1.6em; padding-bottom: 1em; } }
-@media (max-height: 740px) { #help-foot .rows li { min-height: 4.2em; } }
+@media (max-height: 740px) { #help-foot .rows li { min-height: 3.75em; padding-block: 0.1em; } }
 @media (max-height: 740px) {
   #menu { --strip: 168px; } #garage { padding-block: 9px 10px; } #garage-head { font-size: 22px; }
   #menu #garage-strip button { padding-block: 3px; } #garage-strip button:not(.failed) span { display: none; } }
@@ -575,7 +612,7 @@ body.menu:has(#settings :is(#touch-size, #touch-opacity, [name^='touch-']):focus
 
 /* The rest of the screen makes room for the thumbs. */
 .touch #region { overflow: hidden; font-size: 22px; text-overflow: ellipsis; white-space: nowrap; }
-.touch :is(#help-button, #radio-volume, #details, #scale) { display: none; }
+.touch :is(#hints, #radio-volume, #details, #scale) { display: none; }
 .touch:not(.menu) #credit { display: none; } /* under Crédits */
 .touch #place { top: var(--top); padding-left: 10px; border-left-width: 3px; max-width: calc(100vw - 2 * var(--margin) - 288px * var(--map) - 130px); }
 .touch #map, .touch.cockpit #map { left: auto; right: calc(var(--margin) - 8px); top: calc(var(--top) - 4px); scale: var(--map); transform-origin: top right; }
@@ -602,8 +639,9 @@ body.menu:has(#settings :is(#touch-size, #touch-opacity, [name^='touch-']):focus
 .touch #prompt { bottom: calc(var(--floor) + 74px); min-height: 26px; padding-inline: 18px; }
 .touch:not(.on-foot) #prompt:not(.said) { display: none; } /* the door button is enough, and it would lie over the pedals */
 /* Beside the door button it speaks of, off Pete. */
-.touch.on-foot #prompt:not(.said) { inset: auto auto calc(var(--thumbs) + var(--stick) + 10px) calc(var(--margin) + 106px); box-sizing: border-box; height: 44px; margin: 0; }
-.touch.on-foot.lefty #prompt:not(.said) { left: auto; right: calc(var(--margin) + 106px); }
+.touch #prompt.door kbd { display: none; } /* the button itself is right there */
+.touch.on-foot #prompt.door:not(.said) { inset: auto auto calc(var(--thumbs) + var(--stick) + 10px) calc(var(--margin) + 106px); box-sizing: border-box; height: 44px; margin: 0; }
+.touch.on-foot.lefty #prompt.door:not(.said) { left: auto; right: calc(var(--margin) + 106px); }
 /* The buttons of Pete take its place: over the gun. In portrait there is room left under them. */
 @media not ((max-width: 600px) and (orientation: portrait)) {
   .touch.on-foot #kills { left: auto; right: var(--margin); bottom: calc(var(--thumbs) + 98px * var(--unit) + 14px); transform-origin: right center; }
@@ -692,8 +730,8 @@ body.menu:has(#settings :is(#touch-size, #touch-opacity, [name^='touch-']):focus
   .lefty #touch #touch-horn { left: auto; right: calc(var(--margin) + var(--stick) + 8px); }
   .touch #touch #touch-door, .touch.tilting.on-foot #touch #touch-door { left: calc(var(--margin) + var(--stick) + 60px); bottom: var(--thumbs); }
   .touch.lefty #touch #touch-door { left: auto; right: calc(var(--margin) + var(--stick) + 60px); }
-  .touch.on-foot #prompt:not(.said) { bottom: calc(var(--thumbs) + 52px); left: calc(var(--margin) + var(--stick) + 8px); } /* over the horn and the door */
-  .touch.on-foot.lefty #prompt:not(.said) { left: auto; right: calc(var(--margin) + var(--stick) + 8px); }
+  .touch.on-foot #prompt.door:not(.said) { bottom: calc(var(--thumbs) + 52px); left: calc(var(--margin) + var(--stick) + 8px); } /* over the horn and the door */
+  .touch.on-foot.lefty #prompt.door:not(.said) { left: auto; right: calc(var(--margin) + var(--stick) + 8px); }
 }
 @media (max-width: 600px) and (orientation: portrait) {
   body.touch { --thumbs: calc(var(--floor) + 78px); }
@@ -704,8 +742,8 @@ body.menu:has(#settings :is(#touch-size, #touch-opacity, [name^='touch-']):focus
   #touch-moves #touch-jump { grid-area: jump; margin: 0; }
   #touch-moves #touch-ability { grid-area: ability; }
   #touch-moves #touch-fire { grid-area: fire; }
-  .touch.on-foot #prompt:not(.said) { left: var(--margin); bottom: calc(var(--thumbs) + var(--stick) + 86px); }
-  .touch.on-foot.lefty #prompt:not(.said) { left: auto; right: var(--margin); }
+  .touch.on-foot #prompt.door:not(.said) { left: var(--margin); bottom: calc(var(--thumbs) + var(--stick) + 86px); }
+  .touch.on-foot.lefty #prompt.door:not(.said) { left: auto; right: var(--margin); }
   .touch #playing { top: calc(var(--top) + 118px); max-width: 70vw; }
   .touch #tricks { top: 210px; flex-direction: column; align-items: center; gap: 8px; }
   /* The title above the vehicle, the buttons under it. */

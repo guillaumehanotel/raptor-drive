@@ -7,6 +7,7 @@ const STORAGE_KEY = 'raptor-drive:tutorial';
 const PAUSE = 0.6; // s between two lessons
 const TURNING = 0.5; // s
 const LAST_TIME = 8; // s the last one stays when nobody presses the key
+const ALONE = 40; // s of lessons, after which they no longer have the screen for themselves
 
 interface State { speed: number; input: DriveInput }
 
@@ -26,12 +27,17 @@ export class Tutorial {
   private time = 0; // s spent doing what is asked
   private fastest = 0;
   private pause = 1; // s
+  private taught = 0; // s since the first one
   private readonly element = document.querySelector<HTMLElement>('#lesson')!;
+
+  /** One lesson at a time: nothing else is suggested. Not for ever, some never touch the brakes. */
+  get teaching(): boolean { return this.step < LESSONS.length && this.taught < ALONE; }
 
   /** Once per drawn frame on the road. `aside`: something more urgent is written. */
   update({ speed, input }: State, dt: number, aside: boolean): void {
     if (this.step >= LESSONS.length) return;
     this.pause -= dt;
+    this.taught += dt;
     if (this.pause <= 0) this.write();
     this.element.hidden = aside || this.pause > 0;
     if (this.pause > 0) return;

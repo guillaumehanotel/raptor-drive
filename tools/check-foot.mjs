@@ -39,7 +39,7 @@ try {
   const back = async () => {
     if ((await state()).state === 'driving') return;
     await beside();
-    await until(() => !document.querySelector('#prompt').hidden && document.querySelector('#prompt-label').textContent.startsWith('Monter'));
+    await until(() => window.__game.hero.near);
     await page.keyboard.press('KeyX');
     await is('driving');
   };

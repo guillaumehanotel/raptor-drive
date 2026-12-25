@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import type { WorldAudio } from '../audio/world';
 import type { Drivetrain } from '../audio/drivetrain';
 import type { FollowCamera } from '../camera';
+import type { Facts, Invitation } from '../control-hints';
 import { underClouds } from '../ground';
-import type { Controls, DriveInput } from '../input';
+import { type Controls, DOOR_HOLD, type DriveInput } from '../input';
 import type { Props } from '../props';
 import type { Spray } from '../spray';
 import type { Terrain } from '../terrain';
@@ -13,16 +14,16 @@ import { GRAVITY, type Vehicle } from '../vehicle';
 import { Animator, type Motion } from './animation';
 import { Ball, ROLL } from './ball';
 import type { Gilbert } from '../gilbert';
-import type { Zombies } from '../zombies';
+import type { Foe, Zombies } from '../zombies';
 import { Combat } from './combat/combat';
 import type { WeaponModel } from './combat/weapon-model';
 import { type Followed, Handover, WalkCamera } from './camera';
 import { BODY, Character, SEEN } from './character';
-import { DOOR, Doors, INTO, RECALL } from './doors';
+import { DOOR, Doors, ENTER, RECALL } from './doors';
 import { Effects } from './effects';
 import { type Figure, PIVOT } from './figure';
 import { Flight, OPENING } from './glider';
-import { type Intent, Locomotion } from './locomotion';
+import { type Intent, JUMP, Locomotion } from './locomotion';
 import { Parked } from './parked';
 import { Pointer } from './pointer';
 import { Prompt } from './prompt';
@@ -40,7 +41,8 @@ export const EJECT = {
 export const LANDING = { window: 0.25, least: 4.5, keep: 1.05, bounce: 0.38, most: 6.5 }; // s, m/s, share, share, m/s
 export const ROOTS = { still: 0.6, depth: 0.11, hidden: 1.2, lean: 0.72, hard: 0.75 }; // m/s, m, s, normal.y, share of rock or tarmac
 const RUN_OUT = 7.4; // m/s of a landing on his feet
-const STOPPED = { after: 1.2, until: 6 }; // s stopped, when the door is offered
+const NEAR_SLACK = 0.35; // m farther he has to go before the door is out of reach: on the edge, it would come and go
+const MENACE = { range: 22, least: 0.3, every: 0.25 }; // m, share, s between two looks: one that runs after him is worth 0.3
 const STICK_TURN = 2.8; // rad/s
 const UP = new THREE.Vector3(0, 1, 0), WHOLE = new THREE.Quaternion();
 const BRAKE: DriveInput = { throttle: 0, reverse: 0, steer: 0, handbrake: true, boost: false };
@@ -104,7 +106,14 @@ export class Hero {
   private readonly prompt: Prompt;
   private readonly intent: Intent = { x: 0, y: 0, sprint: false, slow: false, jump: false, held: false };
   private ability = false;
-  private door = false; // the line on the screen was touched
+  private touched = false; // the line on the screen
+  private invited: Invitation | null = null;
+  private standing = true; // slow enough to step out
+  private pace = 0; // m/s of the vehicle
+  private tapped = false; // the door button went down while it rolled: held, he jumps
+  private menaced = false;
+  private watch = 0;
+  private readonly foes: Foe[] = [];
   private leaving = 0; // s left to stop, then he gets out
   private stopped = 0; // s
   private ghost = 0;
@@ -150,7 +159,7 @@ export class Hero {
     this.combat = set.weapon && new Combat({ world, terrain, camera, spray, sound, weather: set.weather, zombies: set.zombies, gilbert: set.gilbert, props: set.props }, figure, set.weapon, this.animator, this.camera, this.effects);
     document.getElementById('touch-fire')!.hidden = !this.combat;
     this.pointer = new Pointer(canvas, set.onEscape);
-    this.prompt = new Prompt(() => { this.door = true; });
+    this.prompt = new Prompt(() => { this.touched = true; });
     this.followed = { state: 'walking', at: this.position, heading: 0, speed: 0, sprinting: false, aimed: null, armed: false, own: null };
     this.animator.onStep = (side) => {
       if (this.state === 'walking') this.effects.step(this.position, this.heading, this.motion.speed, side);
@@ -177,13 +186,13 @@ export class Hero {
     controls.afoot = this.out;
     this.pointer.want(active && this.out, controls.usesMouse);
     this.recalled -= dt;
-    const pressed = active && (controls.door.tap || this.door);
-    this.door = false;
+    const touched = this.touched ? this.invited?.action.id ?? null : null;
+    this.touched = false;
     if (!active) {
       Object.assign(intent, { x: 0, y: 0, sprint: false, slow: false, jump: false, held: false });
       this.ability = false;
       this.combat?.control(false, false, false);
-      this.prompt.offer(null, dt);
+      this.tapped = false;
       return;
     }
     if (this.out) {
@@ -192,43 +201,124 @@ export class Hero {
       // Kept until a step of the physics has seen them.
       intent.jump ||= walk.jumpTap;
       this.ability ||= walk.abilityTap;
+      if (touched === 'glide') intent.jump = true;
+      else if (touched === 'bounce') this.ability = true;
+      else if (touched === 'whistle') this.whistle();
       this.combat?.control(true, walk.fire || mouse.fire, walk.fireTap || mouse.fireTap, this.state === 'walking' || (this.state === 'ball' && this.auto));
       this.camera.turn(mouse.x + drag.x + look.x * STICK_TURN * dt, mouse.y + drag.y + 0.75 * look.y * STICK_TURN * dt);
       this.camera.zoom(mouse.zoom * touch.takePinch() * Math.exp(-1.2 * controls.pad.zoom * dt));
     } else this.set.controls.touch.takeDrag();
-    this.offer(pressed, dt);
+    this.openDoor(controls.door.tap || touched === 'enter' || touched === 'exit', dt);
   }
 
-  private offer(pressed: boolean, dt: number): void {
+  /** What the door button does here. */
+  private openDoor(pressed: boolean, dt: number): void {
     const { vehicle, prompt, set: { controls } } = this;
     if (this.state === 'driving') {
-      const v = vehicle.chassis.linvel(), speed = Math.hypot(v.x, v.y, v.z), standing = speed < DOOR.stopped && !vehicle.airborne;
+      const v = vehicle.chassis.linvel(), speed = this.pace = Math.hypot(v.x, v.y, v.z), standing = this.standing = speed < DOOR.stopped && !vehicle.airborne;
       this.stopped = speed < 0.5 ? this.stopped + dt : 0;
       if (this.leaving > 0) {
         this.leaving -= dt;
         if (controls.drive.throttle > 0.2) this.leaving = 0;
         else if (standing) this.dismount();
       } else if (pressed && standing) this.dismount();
-      else if (controls.door.held >= EJECT.hold && !standing) this.eject();
+      else if (controls.door.held >= EJECT.hold && !standing) { this.tapped = false; this.eject(); }
       else if (pressed) {
         if (speed < DOOR.braking && !vehicle.airborne) this.leaving = 1.8;
-        else prompt.say('Maintenir pour sauter en marche', 1.6);
+        else this.tapped = true;
+      } else if (this.tapped && !controls.door.held) { // let go too soon: he meant it, and does not know
+        this.tapped = false;
+        prompt.say('Maintenir pour s’éjecter', 1.6);
       }
-      prompt.offer(this.stopped > STOPPED.after && this.stopped < STOPPED.until ? 'Descendre' : null, dt);
       return;
     }
     // Asked a few times per second: these are questions to the physics.
     if ((this.look -= dt) <= 0) {
       this.look = 0.12;
-      this.near = (this.state === 'walking' || this.state === 'rooted' || this.state === 'ball') && this.doors.within(vehicle, this.position);
+      this.near = (this.state === 'walking' || this.state === 'rooted' || this.state === 'ball') && this.doors.within(vehicle, this.position, this.near ? NEAR_SLACK : 0);
       document.body.classList.toggle('near-vehicle', this.near);
     }
-    const fallen = this.near && this.spare.copy(UP).applyQuaternion(vehicle.body.quaternion).y < 0.35;
     if (pressed && this.near) {
-      if (fallen) { vehicle.reset(); this.parked.begin(true); this.effects.say('thud', vehicle.body.position, 0.4); this.look = 0.6; this.near = false; }
+      if (this.fallen) { vehicle.reset(); this.parked.begin(true); this.effects.say('thud', vehicle.body.position, 0.4); this.look = 0.6; this.near = false; }
       else this.mount();
     }
-    prompt.offer(!this.near ? null : fallen ? 'Redresser le véhicule' : `Monter ${INTO[vehicle.car]}`, dt);
+  }
+
+  /** The vehicle lies on its side, or on its roof. */
+  private get fallen(): boolean { return this.spare.copy(UP).applyQuaternion(this.vehicle.body.quaternion).y < 0.35; }
+
+  // --- What the player is told ------------------------------------------------------------------------------------
+
+  /** One thing to do now, written beside him, or null. */
+  invite(invitation: Invitation | null, dt: number): void {
+    this.invited = invitation;
+    this.prompt.offer(invitation, dt);
+  }
+
+  /** What he can do here, for the list of the commands: the same questions as when the keys are pressed. */
+  inform(facts: Facts, dt: number): void {
+    const { state, vehicle, character, set: { controls } } = this, { held } = controls.door, driving = state === 'driving', walking = state === 'walking';
+    facts.doors = true;
+    facts.state = state;
+    facts.standing = this.standing;
+    facts.pace = this.pace;
+    facts.stopped = this.stopped;
+    // Full once it is done, for as long as he holds: a slow computer may never draw the last steps.
+    facts.ejecting = driving && !this.standing ? Math.min(1, held / EJECT.hold) : state === 'thrown' && held >= EJECT.hold ? 1 : 0;
+    facts.leaving = controls.device !== 'pad' ? 0 : driving && this.standing ? Math.min(1, held / DOOR_HOLD) : state === 'exiting' && held >= DOOR_HOLD ? 1 : 0;
+    if (driving) { facts.near = facts.falling = facts.glide = facts.bounce = facts.soil = facts.apart = facts.menaced = false; return; }
+    facts.near = this.near;
+    facts.fallen = this.near && this.fallen;
+    facts.enter = ENTER[vehicle.car];
+    facts.armed = !!this.combat;
+    facts.apart = this.apart;
+    facts.away = this.position.distanceTo(vehicle.body.position);
+    facts.soil = walking && this.soil;
+    facts.glide = (walking && this.mayGlide(this.walk.air)) || (state === 'thrown' && this.mayGlide(this.aloft));
+    // Jumping out, he has to know at once: the poncho opens a moment later.
+    const thrown = state === 'thrown' && this.aloft < OPENING.after && character.velocity.y > 4;
+    facts.glide ||= thrown;
+    facts.falling = thrown || (state === 'thrown' && (facts.glide || character.high)) || (walking && facts.glide && character.high) || (facts.falling && !character.grounded && (walking || state === 'thrown'));
+    const flying = facts.falling || state === 'gliding';
+    facts.impact = flying ? this.beforeGround() : Infinity;
+    const fall = -character.velocity.y + (state === 'gliding' ? 0.8 * LANDING.window : facts.impact) * GRAVITY;
+    facts.bounce = flying && fall > LANDING.least + 0.5;
+    facts.window = 0.9 * LANDING.window;
+    if ((this.watch -= dt) <= 0) {
+      this.watch = MENACE.every;
+      this.menaced = false;
+      const { foes } = this, seen = this.set.zombies.around(this.position, MENACE.range, foes);
+      for (let i = 0; i < seen && !this.menaced; i++) this.menaced = foes[i].menace >= MENACE.least;
+    }
+    facts.menaced = this.menaced;
+  }
+
+  /** s until his feet touch the ground where he is going, if he does nothing. */
+  private beforeGround(): number {
+    const { character: { at, velocity, clearance, high }, set: { terrain } } = this, fall = -velocity.y;
+    const pull = this.state === 'gliding' ? 0 : this.state === 'walking' ? JUMP.fall : GRAVITY;
+    let t = 0;
+    for (let i = 0; i < 2; i++) { // under him, then under the place it leads to
+      let up = Math.max(0, at.y - terrain.height(at.x + velocity.x * t, at.z + velocity.z * t));
+      if (!high) up = Math.min(up, clearance); // a roof, a bridge
+      t = Math.min(5, pull ? (Math.sqrt(Math.max(0, fall * fall + 2 * pull * up)) - fall) / pull : up / Math.max(0.1, fall));
+    }
+    return t;
+  }
+
+  /** Too far to be seen, or out of sight: whistling brings the vehicle back. Otherwise it is right there. */
+  private get apart(): boolean {
+    const { position, set: { camera } } = this, there = this.vehicle.body.position, distance = there.distanceTo(position);
+    if (distance < RECALL.close) return false;
+    if (distance >= 3 * RECALL.close) return true;
+    const ahead = camera.getWorldDirection(this.spare);
+    return (there.x - camera.position.x) * ahead.x + (there.z - camera.position.z) * ahead.z <= 0;
+  }
+
+  /** Still, on sand or earth: he can take root. */
+  private get soil(): boolean {
+    const { character, walk } = this, { velocity, support } = character;
+    return character.grounded && Math.hypot(velocity.x, velocity.z) < ROOTS.still && character.normal.y > ROOTS.lean && walk.ground.hard < ROOTS.hard && !(support?.parent() && !support.parent()!.isFixed());
   }
 
   // --- Steps of the physics ---------------------------------------------------------------------------------------
@@ -285,9 +375,7 @@ export class Hero {
     if (intent.jump && this.mayGlide(walk.air)) { this.unfold(); return; }
     if (this.ability) {
       this.ability = false;
-      const flat = Math.hypot(character.velocity.x, character.velocity.z);
-      const soil = character.grounded && flat < ROOTS.still && character.normal.y > ROOTS.lean && walk.ground.hard < ROOTS.hard && !(character.support?.parent() && !character.support.parent()!.isFixed());
-      if (soil) this.takeRoot(); else this.curl(false);
+      if (this.soil) this.takeRoot(); else this.curl(false);
       return;
     }
     const { combat, stance } = this;
@@ -704,11 +792,10 @@ export class Hero {
   /** Whistles: too far to be seen, or out of sight, the vehicle is brought back behind him. */
   whistle(): void {
     if (!this.afoot || this.recalled > 0) return;
-    const { vehicle, position, set: { camera } } = this, there = vehicle.body.position, distance = there.distanceTo(position);
+    const { vehicle, position } = this;
     this.effects.say('whistle', null, 0.4);
     this.recalled = RECALL.pause;
-    const ahead = camera.getWorldDirection(this.spare), seen = (there.x - camera.position.x) * ahead.x + (there.z - camera.position.z) * ahead.z > 0;
-    if (distance < RECALL.close || (seen && distance < 3 * RECALL.close)) return; // it is right there
+    if (!this.apart) return; // it is right there
     this.parked.end(vehicle);
     const found = this.doors.recall(vehicle, position, this.view);
     this.parked.begin(true);

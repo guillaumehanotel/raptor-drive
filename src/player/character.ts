@@ -41,6 +41,8 @@ export class Character {
   spin = 0;
   /** m from the feet to the ground, at most `REACH` unless asked otherwise. */
   clearance = 0;
+  /** Nothing within reach under his feet: a fall, not a hop. */
+  get high(): boolean { return this.clearance >= REACH; }
   bumped = false;
   /** Hit by something that moves: its velocity. */
   struck: THREE.Vector3 | null = null;

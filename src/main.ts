@@ -24,7 +24,9 @@ import { Ears } from './audio/ears';
 import { FollowCamera } from './camera';
 import { Dressing, StandIns } from './dressing';
 import { FrameRate } from './frame-rate';
+import { ControlHints, newFacts } from './control-hints';
 import { Help } from './help';
+import { HintList } from './hint-list';
 import { Hud } from './hud';
 import { WorldMap } from './world-map';
 import { PHONE } from './device';
@@ -450,6 +452,24 @@ async function main(): Promise<void> {
     help.open(menu.started, !!hero?.out);
   };
   for (const id of ['help-button', 'open-help']) document.getElementById(id)!.addEventListener('click', openHelp);
+  // What can be done here, in the corner, and beside Pete when it cannot wait.
+  const hints = new ControlHints(controls), hintList = new HintList(hints), facts = newFacts();
+  const suggest = (upright: number, elapsed: number) => {
+    facts.active = controls.enabled && !controls.paused && !storm.blind && !radio?.isOpen;
+    facts.teaching = hud.tutorial.teaching && !hero?.out;
+    facts.helpless = hud.helpless;
+    facts.banner = hud.banner;
+    facts.upright = upright > 0.45;
+    facts.rushing = vehicle.rushLeft > 0;
+    facts.radio = !!radio;
+    facts.tuning = radio?.opening ?? 0;
+    if (hero) hero.inform(facts, elapsed);
+    else facts.pace = Math.abs(vehicle.speed);
+    hints.update(facts, elapsed);
+    controls.forgetStruck();
+    hintList.draw();
+    hero?.invite(hints.invitation, elapsed);
+  };
   const head = new Head();
   const carousel = new Carousel(cars, car, (id, direction) => void chooseCar(id, direction));
   const entrance = new Entrance(terrain);
@@ -839,7 +859,9 @@ async function main(): Promise<void> {
       rush: on ? 0 : vehicle.rushLeft,
       parked: on ? truck : null,
       kills: zombies.enabled ? zombies.kills : null,
+      listed: hints.listed,
     }, dt));
+    if (menu.started) perf.time('hints', () => suggest(up.y, elapsed));
     if (zombies.enabled) {
       zombies.group.visible = menu.started;
       if (menu.started) perf.time('zombies', () => zombies.draw(camera, dt));
@@ -944,7 +966,7 @@ async function main(): Promise<void> {
   }
 
   // Hooks for automated checks (headless browser).
-  (window as unknown as { __game: unknown }).__game = { hero, map, help, clearness, garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming.size > 0 || !prepared.get(car)!.finished; }, journal, visits, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get detail() { return detail; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, gilbert, debris, leftovers, scene, radio, player, RAPIER };
+  (window as unknown as { __game: unknown }).__game = { hero, map, help, hints, facts, clearness, garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming.size > 0 || !prepared.get(car)!.finished; }, journal, visits, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get detail() { return detail; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, gilbert, debris, leftovers, scene, radio, player, RAPIER };
 }
 
 main().catch((err) => {

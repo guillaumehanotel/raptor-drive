@@ -392,7 +392,12 @@ tailles d'écran, au volant puis à pied (`OUT=dossier` garde les images, `CARD=
   « Paramètres » règle les volumes, la physique, la vue, la distance de vue, la résolution, le flou de vitesse et les statistiques anonymes (mémorisés).
   Échap (Menu à la manette) en conduite ramène au menu (le pick-up freine sur place), et Échap dans le menu reprend la route.
 - `src/regions.ts` : découpe le désert en régions nommées d'après leur terrain (erg, reg, sebkha, canyon…).
-- « Comment jouer ? » (`src/help.ts`, touche `H`, bouton en bas à gauche ou accueil) met le jeu en pause et occupe tout l'écran. Les
+- **Commandes du moment**, en bas à gauche : quatre lignes au plus, choisies selon la situation, puis `H` « Toutes les commandes ».
+  `src/control-hints.ts` décide quoi montrer (il ne lit que des faits, remplis dans `main.ts` et `player.ts`), `src/hint-list.ts` dessine.
+  Réglage « Aide des commandes » : contextuelle, toujours visible ou minimaliste. Rien au doigt : les boutons suffisent.
+  `node tools/test-hints.mjs` vérifie les règles sans navigateur ; Vite lancé, `node tools/check-hints.mjs [partie…]` les vérifie en jeu
+  (`OUT=dossier` pour les captures, `SIZE=1366x768` pour l'écran). Conception et suivi : `docs/plan-aide-contextuelle.md`.
+- « Comment jouer ? » (`src/help.ts`, touche `H`, ligne en bas à gauche ou accueil) met le jeu en pause et occupe tout l'écran. Les
   touches y allument le clavier, la souris ou la manette dessinés (`src/help-drawings.ts`) sans faire bouger le véhicule. Toutes les
   actions sont dans `src/help-actions.ts`. `node tools/check-help.mjs [url] [shots=dossier]` vérifie l'ensemble.
 - Première partie (`src/tutorial.ts`) : quatre consignes, une à la fois, montrées une seule fois par navigateur (`raptor-drive:tutorial`).

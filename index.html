@@ -34,7 +34,7 @@
     </div>
     <div id="rescue" class="reveal" role="status" hidden><kbd class="keys">R</kbd><kbd class="buttons">Y</kbd> Replacer le véhicule</div>
 
-    <div id="prompt" class="reveal" role="status" hidden><kbd class="keys">X</kbd><kbd class="buttons">Y</kbd><span id="prompt-label"></span></div>
+    <div id="prompt" class="reveal" role="status" hidden><kbd></kbd><span id="prompt-label"></span></div>
 
     <div id="map" class="drive">
       <canvas id="minimap" aria-label="Carte"></canvas>
@@ -58,7 +58,9 @@
       <div id="touch-moves" role="group" aria-label="Pete"></div>
     </div>
 
-    <button id="help-button" type="button"><kbd class="keys">H</kbd><kbd class="buttons">Croix ←</kbd>Comment jouer ?</button>
+    <div id="hints">
+      <button id="help-button" type="button"><kbd class="keys">H</kbd><kbd class="buttons">Croix ←</kbd>Toutes les commandes</button>
+    </div>
     <div id="lesson" class="reveal" role="status" hidden></div>
 
     <div id="kills" class="drive" role="img" aria-label="Monstres éclatés" hidden>
@@ -236,6 +238,12 @@
           <legend class="setting">Zombies, Uruk-hai et sang</legend>
           <label><input type="radio" name="zombies" value="on" /><span>Oui</span></label>
           <label><input type="radio" name="zombies" value="off" /><span>Non</span></label>
+        </fieldset>
+        <fieldset class="no-touch">
+          <legend class="setting">Aide des commandes</legend>
+          <label><input type="radio" name="hints" value="context" /><span>Contextuelle</span></label>
+          <label><input type="radio" name="hints" value="always" /><span>Toujours visible</span></label>
+          <label><input type="radio" name="hints" value="minimal" /><span>Minimaliste</span></label>
         </fieldset>
         <fieldset>
           <legend class="setting">Événements</legend>

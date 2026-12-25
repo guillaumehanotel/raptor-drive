@@ -90,6 +90,9 @@ export class RadioWheel {
     return !this.wheel.hidden;
   }
 
+  /** 0..1, how far the button has been held to open it. */
+  get opening(): number { return this.isOpen ? 1 : Math.min(1, Math.max(0, this.pressed) / HOLD); }
+
   /** Stays open until a station is chosen. */
   pick(): void {
     if (this.isOpen) return;

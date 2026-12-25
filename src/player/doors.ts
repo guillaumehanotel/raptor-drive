@@ -22,11 +22,13 @@ const POD_SEAT = new THREE.Vector3(0, 1.9, -2.7);
 const { EXCLUDE_SENSORS } = RAPIER.QueryFilterFlags;
 
 /** « Monter … » */
-export const INTO: Record<Car, string> = {
+const INTO: Record<Car, string> = {
   landcruiser: 'dans le Land Cruiser', ranger: 'dans le Raptor', peugeot: 'dans la 308', tuktuk: 'dans le tuk-tuk', verona: 'sur le vélo', vw: 'dans le van',
   teemto: 'dans le podracer', multipla: 'dans la Multipla', batmobile: 'dans la Batmobile', impala: 'dans l’Impala', sandshark: 'dans le Sandshark', hopper: 'dans le Dune Hopper',
   delorean: 'dans la DeLorean', citroen: 'dans la 2CV', sv650: 'sur la moto', gti: 'dans la 205', nissan: 'dans la 200SX', forklift: 'sur le chariot', boomlift: 'dans la nacelle',
 };
+
+export const ENTER = Object.fromEntries(Object.entries(INTO).map(([car, into]) => [car, `Monter ${into}`])) as Record<Car, string>;
 
 /** Where Pete gets out, where he may get in, and where his vehicle finds room to come back. */
 export class Doors {
@@ -119,7 +121,7 @@ export class Doors {
   }
 
   /** Whether he can get in from where he stands. */
-  within(vehicle: Vehicle, feet: THREE.Vector3): boolean {
+  within(vehicle: Vehicle, feet: THREE.Vector3, slack = 0): boolean {
     const t = vehicle.chassis.translation();
     if (Math.abs(t.x - feet.x) > 9 || Math.abs(t.z - feet.z) > 9) return false;
     const v = vehicle.chassis.linvel();
@@ -127,7 +129,7 @@ export class Doors {
     const chest = this.from.set(feet.x, feet.y + 0.8, feet.z), near = vehicle.collider.projectPoint(chest, true);
     if (!near) return false;
     const { x, y, z } = near.point;
-    if (Math.hypot(x - chest.x, z - chest.z) > DOOR.reach || Math.abs(y - chest.y) > DOOR.height) return false;
+    if (Math.hypot(x - chest.x, z - chest.z) > DOOR.reach + slack || Math.abs(y - chest.y) > DOOR.height) return false;
     return near.isInside || this.open(chest, x, y, z, vehicle.collider);
   }
 

@@ -17,6 +17,7 @@ const TITLE_GAP = 150; // s between two big titles, regions go by fast
 const NEWS_TIME = 3; // s the place just found or reached stays written
 const SUGGEST_KEY = 'raptor-drive:destination';
 const KILL_TIME = 1800; // ms the count stays on a touch screen
+const BANNER_TIME = 6; // s « Replacer le véhicule » stays in the middle, then the list of the commands has it
 const BESIDE = 12; // m, closer than that the vehicle needs no mark
 const RESULT_TIME = 1.4; // s a finished jump or drift stays on screen
 
@@ -40,6 +41,7 @@ export interface HudState {
   rush: number; // s left of the speed of an arch
   kills: number | null; // monsters run over, null without monsters
   parked: { x: number; z: number } | null; // the vehicle, when Pete is on foot
+  listed: boolean; // the list of the commands is on the screen
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!;
@@ -71,6 +73,10 @@ export class Hud {
   private sinceTitle = Infinity;
   private still = 0;
   private stuck = 0;
+  /** On its roof, or pushing without moving: it has to be put back. */
+  helpless = false;
+  /** The line in the middle of the screen says so. */
+  banner = false;
   private saying = 0; // s
   private air = { time: 0, left: 0 };
   private drift = { time: 0, left: 0, angle: 0 };
@@ -144,8 +150,11 @@ export class Hud {
     document.body.classList.toggle('parked', this.still > 3);
     const helpless = s.upright < 0.45 || (stopped && s.driving);
     this.stuck = helpless && !s.airborne ? this.stuck + dt : 0;
-    setHidden($('rescue'), this.stuck < (s.upright < 0.45 ? 0.8 : 2));
-    this.tutorial.update(s, dt, !!s.parked || !$('rescue').hidden);
+    const after = s.upright < 0.45 ? 0.8 : 2;
+    this.helpless = this.stuck >= after;
+    this.banner = this.helpless && !(s.listed && this.stuck > after + BANNER_TIME);
+    setHidden($('rescue'), !this.banner);
+    this.tutorial.update(s, dt, !!s.parked || this.banner);
   }
 
   private score(kills: number | null): void {

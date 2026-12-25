@@ -50,7 +50,7 @@ const WALK_KEYS = {
 };
 const DOOR_KEY = 'KeyX';
 const held = new Set([...Object.values(DRIVE_KEYS).flat(), ...Object.values(WALK_KEYS).flat(), RADIO_KEY, DOOR_KEY]);
-const DOOR_HOLD = 0.35; // s the button of the gamepad is held to open the door: a short press puts the vehicle back
+export const DOOR_HOLD = 0.35; // s the button of the gamepad is held to open the door: a short press puts the vehicle back
 
 /** Merges the keyboard, the gamepad and the touch screen: all work at any time, without a setting. */
 export class Controls {
@@ -71,24 +71,31 @@ export class Controls {
   private doorSince = 0; // ms, 0 = up
   private doorServed = false;
   /** On a QWERTY keyboard, Ctrl and the key that walks forward close the tab. The first press of that key tells. */
-  private ctrlSafe = true;
+  ctrlSafe = true;
   /** The menu is open: it has the keys and the buttons. */
   enabled = false;
   /** The large map or the help is open: same thing, for a moment. */
   paused = false;
+  /** Physically down, whatever the game makes of it, mouse button included: for the keys drawn on the screen. */
+  private readonly hands = new Set<string>();
+  private readonly struck = new Set<string>(); // since `forgetStruck`
   private readonly down = new Set<string>();
   private readonly stale = new Set<string>(); // held since the help was open: they wait to be pressed again
-  private device: Device = 'keys';
+  device: Device = 'keys';
 
   constructor(private readonly commands: Record<Command, () => void>, scene: HTMLElement, private readonly onDevice: (device: Device) => void) {
     this.touch = new TouchControls(commands, scene);
     if (matchMedia('(hover: none) and (pointer: coarse)').matches) this.use('touch');
     window.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch') this.use('touch');
-      else if (this.device === 'touch' && e.pointerType === 'mouse') this.use('keys');
+      else if (e.pointerType === 'mouse') this.use('keys');
     }, true);
+    // Not a pointer event: those only tell the first of several buttons.
+    window.addEventListener('mousedown', (e) => { if (e.button === 0) this.touched('LeftClick'); }, true);
+    window.addEventListener('mouseup', (e) => { if (e.button === 0) this.hands.delete('LeftClick'); }, true);
     window.addEventListener('keydown', (e) => {
       if (!/^(Audio|Media|Power)/.test(e.key)) this.use('keys'); // the volume buttons of a tablet
+      if (!e.repeat) this.touched(e.code);
       const command = isMapKey(e) ? 'map' : COMMAND_KEYS[e.code];
       if (e.code === 'KeyW' && !e.ctrlKey) this.ctrlSafe = e.key.toLowerCase() !== 'w';
       if (!this.enabled && command !== 'newWorld') return;
@@ -104,9 +111,10 @@ export class Controls {
     window.addEventListener('keyup', (e) => {
       this.down.delete(e.code);
       this.stale.delete(e.code);
+      this.hands.delete(e.code);
       if (this.enabled && e.code === 'AltLeft') e.preventDefault(); // otherwise the browser goes to its own menu
     });
-    window.addEventListener('blur', () => this.down.clear());
+    window.addEventListener('blur', () => { this.down.clear(); this.hands.clear(); });
   }
 
   /** Nothing is pressed any more, until it is pressed again. */
@@ -127,13 +135,31 @@ export class Controls {
 
   get usesMouse(): boolean { return this.device === 'keys'; }
 
+  private touched(code: string): void {
+    if (!this.enabled || this.paused || this.device !== 'keys') return;
+    this.hands.add(code);
+    this.struck.add(code);
+  }
+  /** One of these keys, mouse or gamepad buttons is down, as the help names them. */
+  isDown(codes: readonly string[]): boolean {
+    for (const code of codes) if (this.hands.has(code) || this.pad.held.has(code)) return true;
+    return false;
+  }
+  /** Or was pressed since `forgetStruck`: a short press may start and end between two images. */
+  wasStruck(codes: readonly string[]): boolean {
+    for (const code of codes) if (this.struck.has(code) || this.pad.pressed.has(code)) return true;
+    return false;
+  }
+  forgetStruck(): void { this.struck.clear(); }
+
   /** Once per drawn frame, before the physics. */
   poll(): void {
     const { pad, drive, touch, look, walk, tapped } = this;
     pad.afoot = touch.afoot = this.afoot;
     const pressed = pad.poll();
     this.tilt.update();
-    if (pad.active) this.use('pad');
+    // A worn trigger, or a gamepad lying on something, does not take over from the hands on the keyboard: a new press does.
+    if (pad.active && (this.device === 'pad' || !this.hands.size || pad.pressed.size)) this.use('pad');
     if (!this.enabled || this.paused) {
       touch.release();
       look.x = look.y = 0;
