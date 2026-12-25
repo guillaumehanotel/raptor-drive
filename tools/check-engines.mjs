@@ -1,15 +1,17 @@
 // Listens to every engine, made by RawCommit then simulated. After npm run build: node tools/check-engines.mjs
 // None is silent nor clips, no two sound the same, nothing clicks from one to the next. The simulated ones also turn at the speed of the rev counter,
-// are as loud as RawCommit on the same drives, and are louder pulling than with the foot off.
+// are as loud as RawCommit on the same drives, and are louder pulling than with the foot off. All are heard from everywhere: as loud but sharper from
+// the front, as loud from the wheel, fainter on foot, and dull behind a dune.
 import assert from 'node:assert/strict';
 import { isMainThread, workerData } from 'node:worker_threads';
 import { answer, BLOCK, brightness, bundle, loudness, play, RATE, share, simulate, spectrum, synthesizer } from './worklet.mjs';
 
 const DRIVES = ['idle', 'hundred', 'twohundred', 'boost']; // the tires and the radio stay: as loud on these
+const SPOTS = { ahead: [-4, 4], wheel: [-4, 4], foot: [-6, 0], dune: [-20, -8] }; // dB against behind it
 const LIMITS = { peak: 0.8, quietest: -65, apart: 3, pitch: 0.01, pull: 4, click: 1.5 }; // dB, except peak, pitch (share) and click (times the engine itself)
 const telemetry = (motor, rpm, load, more = {}) => ({
   motor, rpm, load, running: 1, cranking: 0, gear: 1, shifting: false, cut: false, limiting: false, speed: 0, contact: 1, slide: 0, sand: 0, gravel: 0, firm: 1, wet: 0,
-  suspension: 0, brake: 0, scrape: 0, boost: 0, front: 0, distance: 6, approach: 0, solo: true, ...more,
+  suspension: 0, brake: 0, scrape: 0, boost: 0, front: 0, distance: 6, pan: 0, cabin: 0, hidden: 0, approach: 0, solo: true, ...more,
 });
 /** Interleaved stereo of that many seconds, `at(t)` being what the game says. */
 function hear(synth, seconds, at) {
@@ -27,9 +29,11 @@ if (isMainThread) {
   const heard = await share(import.meta.url, Object.keys(MOTORS).filter((motor) => motor !== 'verona'), modules), rows = {}, wrong = [], signatures = new Set();
   const expect = (motor, voice, ok, what) => { if (!ok) wrong.push(`${motor} (${voice}): ${what}`); };
   for (const [motor, voices] of Object.entries(heard)) for (const [voice, v] of Object.entries(voices)) {
-    rows[`${motor} ${voice}`] = { 'dB at rest, pulling, off': v.db.join(' '), peak: v.peak, Hz: v.hz, 'pitch %': v.pitch, 'louder pulling': v.pull, ...Object.fromEntries(DRIVES.map((id, i) => [id, voice === 'raw' ? v.drives[i] : (v.drives[i] - voices.raw.drives[i]).toFixed(1)])) };
+    rows[`${motor} ${voice}`] = { 'dB at rest, pulling, off': v.db.join(' '), peak: v.peak, Hz: v.hz, 'pitch %': v.pitch, 'louder pulling': v.pull, 'ahead, wheel, foot, dune': Object.keys(SPOTS).map((spot) => v.spots[spot][0]).join(' '), ...Object.fromEntries(DRIVES.map((id, i) => [id, voice === 'raw' ? v.drives[i] : (v.drives[i] - voices.raw.drives[i]).toFixed(1)])) };
     expect(motor, voice, v.peak < LIMITS.peak, `peak ${v.peak}`);
     expect(motor, voice, v.db.every((x) => x > LIMITS.quietest), `silent ${v.db}`);
+    for (const [spot, [least, most]] of Object.entries(SPOTS)) expect(motor, voice, v.spots[spot][0] >= least && v.spots[spot][0] <= most, `${v.spots[spot][0]} dB from ${spot}`);
+    if (motor !== 'teemto') expect(motor, voice, v.spots.ahead[1] > v.spots.behind[1] && v.spots.dune[1] < v.spots.foot[1], `brightness ${JSON.stringify(v.spots)}`);
     signatures.add(`${v.signature}`);
     if (voice === 'raw') continue;
     expect(motor, voice, Math.max(...v.pitch.map(Math.abs)) <= 100 * LIMITS.pitch, `pitch off by ${v.pitch} %`);
@@ -54,7 +58,7 @@ if (isMainThread) {
   assert.deepEqual(wrong, []);
   console.log(`Moteurs : ${order.length} sons contrôlés.`);
 } else {
-  const { MOTORS } = await import(workerData.motors), { SCENARIOS, TestDrive } = await import(workerData.scenarios);
+  const { MOTORS } = await import(workerData.motors), { placeOf, SCENARIOS, TestDrive } = await import(workerData.scenarios);
   answer(async (motor) => {
     const { idle, redline } = MOTORS[motor], at = (share) => idle + share * (redline - idle), result = {};
     for (const voice of ['raw', 'simulated']) {
@@ -69,9 +73,14 @@ if (isMainThread) {
         if (motor !== 'teemto') pitch.push(+(100 * (cycle(power, at(share) / 120) - 1)).toFixed(1));
         signature.push(Math.round(brightness(power)));
       }
+      const spots = {};
+      for (const spot of ['behind', ...Object.keys(SPOTS)]) {
+        const there = hear(await fresh(), 1.4, () => telemetry(motor, at(0.4), 0.8, { speed: 20, ...placeOf(spot, motor) })), { lufs } = loudness(there, 0.4 * RATE);
+        spots[spot] = [+(lufs - (spots.behind?.[2] ?? lufs)).toFixed(1), Math.round(brightness(spectrum(there, 0.5 * RATE, 15))), lufs];
+      }
       const pulling = hear(await fresh(), 3, (t) => telemetry(motor, at(0.6), t < 1.5 ? 0.9 : 0, { speed: 20 }));
       result[voice] = {
-        db: [0, 1, 2, 3].map((i) => Math.round(during(pcm, i, i + 1))), peak: +loudness(pcm).peak.toFixed(2), hz: signature.join(' '), signature, pitch, drives,
+        db: [0, 1, 2, 3].map((i) => Math.round(during(pcm, i, i + 1))), peak: +loudness(pcm).peak.toFixed(2), hz: signature.join(' '), signature, pitch, drives, spots,
         pull: +(during(pulling, 0.7, 1.5) - during(pulling, 2.2, 3)).toFixed(1),
       };
     }

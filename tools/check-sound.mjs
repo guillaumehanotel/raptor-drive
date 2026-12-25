@@ -1,12 +1,13 @@
-// The sound in the real game, driven for a few seconds with each vehicle, then every way back to RawCommit, on the graphics card. After npm run build:
+// The sound in the real game, driven for a few seconds with each vehicle, then heard from the wheel and on foot, then every way back to RawCommit,
+// on the graphics card. After npm run build:
 //   node tools/check-sound.mjs [motor…]
-// DIST=dist  WAYS=0: only the vehicles, or some of the names below
+// DIST=dist  WAYS=0: only the vehicles, or some of the names below  EARS=0: not from elsewhere
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { preview } from 'vite';
 import { launchOnCard } from './gpu.mjs';
 
-const { DIST = 'dist', WAYS = '1' } = process.env, motors = process.argv.slice(2).length ? process.argv.slice(2) : ['ranger', 'sv650', 'landcruiser', 'impala', 'forklift', 'verona'];
+const { DIST = 'dist', WAYS = '1', EARS = '1' } = process.env, motors = process.argv.slice(2).length ? process.argv.slice(2) : ['ranger', 'sv650', 'landcruiser', 'impala', 'forklift', 'verona'];
 const SIMULATED = [.../NAMES\[\] = \{([^}]*)\}/.exec(readFileSync('native/engine/motors.hpp', 'utf8'))[1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
 /** In the page: the clock of the audio thread gains 3 ms each time it is read. */
 const slow = () => {
@@ -78,6 +79,60 @@ await each(motors, async (motor) => {
   } catch (e) { bad++; console.error(`  ${motor}: ${e.message}`); }
   await context.close();
 });
+if (EARS !== '0') {
+  const { context, page, errors } = await open('ranger'), heard = () => page.evaluate(() => window.heard);
+  await page.evaluate(() => {
+    const g = window.__game, { ears } = g, listen = ears.listen.bind(ears);
+    ears.listen = (...a) => { const said = listen(...a); window.heard = said.telemetry; return said; };
+    g.audio.wake();
+    g.menu.play();
+  });
+  await page.waitForFunction(() => window.__game.controls.enabled && window.__game.hero);
+  await page.waitForTimeout(1500);
+  const behind = await heard();
+  await page.evaluate(() => window.__game.follow.toggle());
+  await page.waitForTimeout(700);
+  const wheel = await heard();
+  await page.evaluate(() => window.__game.follow.toggle());
+  await page.waitForTimeout(700);
+  await page.keyboard.press('KeyX');
+  await page.waitForFunction(() => window.__game.hero.state === 'walking');
+  // He looks away: the engine goes to one side, then to the other. It is kept running, against the clock of the parked vehicle.
+  const [left, right] = await page.evaluate(async () => {
+    const { hero, ears } = window.__game, sides = [];
+    ears.drivetrain.start();
+    for (const turn of [-1.2, 1.2]) {
+      const { position } = window.__game.vehicle.body;
+      hero.camera.yaw = Math.atan2(position.x - hero.position.x, position.z - hero.position.z) + turn;
+      await new Promise((done) => setTimeout(done, 700));
+      sides.push(window.heard);
+    }
+    return sides;
+  });
+  // What hides the engine, against the relief itself. Too close to call: not counted.
+  const sight = await page.evaluate(() => {
+    const { ears, terrain, vehicle, camera } = window.__game, { x, y, z } = vehicle.body.position, at = camera.position.clone(), count = { hidden: 0, seen: 0, wrong: 0 };
+    for (let k = 0; k < 64; k++) for (const far of [12, 25, 40, 60]) {
+      const [cx, cz] = [x + Math.cos(k / 64 * 2 * Math.PI) * far, z + Math.sin(k / 64 * 2 * Math.PI) * far], cy = terrain.height(cx, cz) + 1.7;
+      let clear = Infinity;
+      for (let s = 0.02; s < 1 - 2 / far; s += 0.01) clear = Math.min(clear, cy + (y + 0.6 - cy) * s - terrain.height(cx + (x - cx) * s, cz + (z - cz) * s));
+      const hidden = ears.screened(at.set(cx, cy, cz));
+      if (Math.abs(clear) < 0.4) continue;
+      count[hidden ? 'hidden' : 'seen']++;
+      if (hidden !== clear < 0) count.wrong++;
+    }
+    return count;
+  });
+  console.log(`from behind ${behind.distance.toFixed(1)} m, at the wheel cabin ${wheel.cabin}, on foot ${left.pan.toFixed(2)} then ${right.pan.toFixed(2)} at ${left.distance.toFixed(1)} m, sight ${JSON.stringify(sight)}`);
+  try {
+    assert.ok(behind.cabin === 0 && behind.pan === 0 && behind.hidden === 0 && behind.front < 0.3, 'behind');
+    assert.ok(wheel.cabin > 0.5 && wheel.distance < 3, 'at the wheel');
+    assert.ok(left.pan * right.pan < 0 && Math.min(Math.abs(left.pan), Math.abs(right.pan)) > 0.1 && left.cabin === 0, 'on foot');
+    assert.ok(sight.hidden > 5 && sight.seen > 5 && sight.wrong <= 0.05 * (sight.hidden + sight.seen), 'sight');
+    assert.deepEqual(errors, []);
+  } catch (e) { bad++; console.error(`  ears: ${e.message}`); }
+  await context.close();
+}
 await each(Object.entries(ways).filter(([name]) => WAYS === '1' || WAYS.split(',').includes(name)), async ([name, way]) => {
   const { context, page, errors } = await open(SIMULATED[0], way);
   await page.evaluate(() => { window.__game.audio.wake(); window.__game.menu.play(); });

@@ -17,7 +17,7 @@ for (const file of readdirSync('public/sounds').filter((name) => name.endsWith('
 }
 processor.port.onmessage({ data: { samples } });
 const telemetry = { motor: 'ranger', rpm: 700, load: 0, running: 0, cranking: 0, gear: 1, shifting: false, speed: 0, contact: 1, slide: 0, sand: 1, gravel: 0, firm: 0,
-  wet: 0, suspension: 0, brake: 0, scrape: 0, boost: 0, front: 0, distance: 9, approach: 0 };
+  wet: 0, suspension: 0, brake: 0, scrape: 0, boost: 0, front: 0, distance: 9, pan: 0, cabin: 0, hidden: 0, approach: 0 };
 const due = [];
 const materials = ['crate', 'tree', 'bush', 'barrel', 'jerrycan', 'tire', 'rock', 'metal'];
 materials.forEach((kind, i) => due.push([0.1 + i * 2.2, kind, 0.3], [0.9 + i * 2.2, kind, 0.9]));

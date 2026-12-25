@@ -206,7 +206,7 @@ export class RawCommit implements Maker {
       const [pipes, bay, body] = [this.pipes[c], this.bay[c], this.body[c]];
       for (let i = 0; i < frames; i++) {
         pipes[i] = (exhaust[c][i] + pops[c][i]) * far;
-        bay[i] = (block[c][i] * 0.8 + intake[c][i] * 0.7 + turbo[c][i] * 0.8) * near;
+        bay[i] = (block[c][i] * 0.72 + intake[c][i] * 0.63 + turbo[c][i] * 0.72) * near;
         body[i] = (gearbox[c][i] * 0.63 + chassis[c][i]) * far;
       }
     }

@@ -43,6 +43,18 @@ try {
   assert.ok(Math.max(balance.simulated, balance.raw) === 1 && Math.min(balance.simulated, balance.raw) > 0.5);
   await page.getByRole('radio', { name: 'Simulé', exact: true }).check({ force: true });
 
+  // From everywhere: as loud from the wheel, much fainter behind a dune.
+  const from = {};
+  for (const spot of ['Derrière', 'Devant', 'Au volant', 'À pied', 'Derrière une dune']) {
+    await page.getByRole('radio', { name: spot, exact: true }).check({ force: true });
+    await drive('Ralenti');
+    await page.waitForTimeout(900);
+    from[spot] = Math.round(await level());
+  }
+  console.log('Ralenti du Ranger, dB :', JSON.stringify(from));
+  assert.ok(from['Derrière une dune'] < from['Derrière'] - 5 && Math.abs(from['Au volant'] - from['Derrière']) < 9);
+  await page.getByRole('radio', { name: 'Derrière', exact: true }).check({ force: true });
+
   // Under the sliders: higher revs, then nothing once stopped.
   await drive('À la main');
   await page.waitForTimeout(400);

@@ -56,13 +56,13 @@ export async function simulate(synth) {
 }
 
 /** Plays a TestDrive to its end. `solo`: the engine alone, neither tires nor wind. Returns interleaved stereo and the telemetry of each image. */
-export function play(synth, drive, { solo = true, step = 1 / 60, rate = RATE } = {}) {
-  const pcm = new Float32Array(Math.ceil((drive.scenario.seconds * rate) / BLOCK) * BLOCK * 2), track = [];
+export function play(synth, drive, more = {}) {
+  const step = 1 / 60, rate = RATE, pcm = new Float32Array(Math.ceil((drive.scenario.seconds * rate) / BLOCK) * BLOCK * 2), track = [];
   for (let frame = 0, due = 0; frame < pcm.length / 2; frame += BLOCK) {
     while (due <= frame / rate) {
       const telemetry = drive.step();
       track.push(telemetry);
-      synth.send({ telemetry: { ...telemetry, solo }, hits: [] });
+      synth.send({ telemetry: { ...telemetry, solo: true, ...more }, hits: [] });
       due += step;
     }
     const [left, right] = synth.next();

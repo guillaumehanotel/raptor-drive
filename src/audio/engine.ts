@@ -19,26 +19,31 @@ export interface Maker {
   render(t: Telemetry, frames: number, bend: number): void;
 }
 
+/** Share of a turbine heard by its intake: as loud in front as behind. */
+const INTAKES = 0.35;
+
 /** 'auto' is the simulation wherever it runs, 'raw' is RawCommit. */
 export type Voice = 'auto' | 'raw' | 'simulated';
 
-/** The podracer has two turbines, each heard a little on the other side. */
+/** The podracer has two turbines, each heard a little on the other side, and by its intake as well as by its flames. */
 class Pods implements Maker {
   readonly pipes: [Float32Array, Float32Array] = [new Float32Array(1024), new Float32Array(1024)];
   readonly bay: [Float32Array, Float32Array] = [new Float32Array(1024), new Float32Array(1024)];
-  readonly body = this.bay;
+  readonly body: [Float32Array, Float32Array] = [new Float32Array(1024), new Float32Array(1024)];
   readonly levels = [0.58, 1.42] as const;
   private readonly turbines: [Turbine, Turbine];
   constructor(rate: number) { this.turbines = [new Turbine(rate, 0), new Turbine(rate, 1)]; }
   take(): void {}
   render(t: Telemetry, frames: number, bend: number): void {
-    const [left, right] = this.pipes;
+    const [left, right] = this.pipes, [near, far] = this.bay;
     this.turbines[0].render(left, frames, t.rpm, t.load, t.boost, bend);
     this.turbines[1].render(right, frames, t.rpm, t.load, t.boost, bend);
     for (let i = 0; i < frames; i++) {
-      const [l, r] = [left[i], right[i]];
-      left[i] = l + 0.32 * r;
-      right[i] = r + 0.32 * l;
+      const [l, r] = [left[i] + 0.32 * right[i], right[i] + 0.32 * left[i]];
+      left[i] = l * (1 - INTAKES);
+      right[i] = r * (1 - INTAKES);
+      near[i] = l * INTAKES;
+      far[i] = r * INTAKES;
     }
   }
 }
@@ -50,8 +55,9 @@ export class EngineSound {
   simulated: Simulated | null = null;
   private readonly raw: RawCommit;
   private readonly pods: Pods;
+  /** Whose tracks are those of the last block. */
+  maker: Maker | null = null;
   private motor: Motor | null = null;
-  private maker: Maker | null = null;
   private settled = false;
   private fade = 0;
   private readonly fadeStep: number;
@@ -93,13 +99,5 @@ export class EngineSound {
   gain(): number {
     this.fade = this.settled ? Math.min(1, this.fade + this.fadeStep) : Math.max(0, this.fade - this.fadeStep);
     return this.fade;
-  }
-
-  /** What is heard from behind (0) or from the front (1) of the vehicle. */
-  sample(channel: number, i: number, front: number): number {
-    const { maker } = this;
-    if (!maker) return 0;
-    if (maker === this.pods) return maker.pipes[channel][i];
-    return maker.bay[channel][i] * (0.9 + 0.4 * front) + maker.pipes[channel][i] * (1 - 0.48 * front) + maker.body[channel][i];
   }
 }

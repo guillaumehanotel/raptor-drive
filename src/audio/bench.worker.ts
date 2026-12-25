@@ -49,9 +49,9 @@ async function cost(trial: Trial): Promise<Cost> {
   return { mean: 1000 * mean, worst: 1000 * slices[Math.floor(0.99 * slices.length)] };
 }
 
-/** How loud it sounds, in dB. */
+/** How loud it sounds, in dB, on the first seconds of the drive. */
 async function loudness(take: Take): Promise<number> {
-  const synth = await synthesizer(take), drive = take.scenario ? new TestDrive(own(take.motor), find(take.scenario)) : null, seconds = drive?.scenario.seconds ?? 1.5;
+  const synth = await synthesizer(take), drive = take.scenario ? new TestDrive(own(take.motor), find(take.scenario)) : null, seconds = Math.min(8, drive?.scenario.seconds ?? 1.5);
   const state = [0, 0, 0, 0, 0, 0, 0, 0];
   let sum = 0, count = 0;
   for (let due = 0; count < seconds * take.rate; count += BLOCK) {

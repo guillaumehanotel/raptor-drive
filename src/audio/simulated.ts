@@ -18,8 +18,8 @@ interface Core {
 
 /** Loudness at rest, then from the middle of the revs up. Written by tools/level-engines.mjs. */
 const LEVELS: Partial<Record<Motor, readonly [number, number]>> = {
-  ranger: [0.49, 0.19],
-  multipla: [0.099, 0.29],
+  ranger: [0.49, 0.21],
+  multipla: [0.13, 0.33],
   sv650: [0.44, 0.31],
 };
 const LONGEST = 1024; // samples, as in bridge.cpp

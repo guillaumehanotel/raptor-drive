@@ -22,7 +22,7 @@ for (let frame = 0; frame < 24 * rate; frame += 128) {
   }
   const pass = t > 18 && t < 21 ? (t - 19.5) * 50 : 0, distance = Math.hypot(9, pass);
   processor.port.onmessage({ data: { hits: [], telemetry: { motor: 'teemto', rpm, load, running: 1, cranking: 0, gear: 1, shifting: false, speed,
-    contact: 1, slide: 0, sand: 1, gravel: 0, firm: 0, wet: 0, suspension: 0, brake: 0, scrape: 0, boost, front: 0.3, distance, approach: -50 * pass / distance } } });
+    contact: 1, slide: 0, sand: 1, gravel: 0, firm: 0, wet: 0, suspension: 0, brake: 0, scrape: 0, boost, front: 0.3, distance, pan: 0, cabin: 0, hidden: 0, approach: -50 * pass / distance } } });
   processor.process([], [block]);
   for (let i = 0; i < 128; i++) pcm.push(block[0][i], block[1][i]);
 }

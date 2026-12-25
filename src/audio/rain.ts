@@ -31,6 +31,8 @@ const CABINS: Partial<Record<Car, Cabin>> = {
   boomlift: { closed: 0.02, roof: 0.35, glass: 0, tone: 6000, pitch: 1.3 },
   verona: OPEN, sv650: OPEN, teemto: { closed: 0.1, roof: 0, glass: 0.45, tone: 2600, pitch: 1.1 },
 };
+/** How closed the cabin is: 0 on a motorbike, 1 in a safe. */
+export const closedOf = (car: Car): number => (CABINS[car] ?? USUAL).closed;
 const LEVEL = 0.44;
 
 export interface Downpour {

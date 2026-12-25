@@ -1,3 +1,4 @@
+import { Acoustics, type Place } from './acoustics';
 import { EngineSound, type Voice as EngineVoice } from './engine';
 import { GLASS_FROM, Impact, Takes, type Material } from './impacts';
 import { clamp, Filter, lerp, Noise } from './math';
@@ -6,12 +7,13 @@ import type { Samples } from './samples';
 import type { Simulated } from './simulated';
 
 // Against the wind and the blows.
-const ENGINE_LEVEL = 0.6;
+const ENGINE_LEVEL = 0.5;
 const GROUND_LEVEL = 0.45; // tires rolling and sliding
 const BOOST_LEVEL = 0.9;
+const SHELL = { hz: 900, share: 0.8 }; // what a closed cabin lets in of the tires and the wind
 
 /** Everything the sound needs to know, sent once per frame by the game. */
-export interface Telemetry {
+export interface Telemetry extends Place {
   motor: Motor;
   rpm: number;
   running: number; // 0 = engine off
@@ -32,8 +34,6 @@ export interface Telemetry {
   brake: number; // 0..1, on wheels that still turn
   scrape: number; // 0..1, bodywork rubbing
   boost: number; // 0..1
-  front: number; // 0 = heard from behind, 1 = from the front
-  distance: number; // m from the listener
   approach: number; // m/s toward the listener
   solo?: boolean; // the engine alone, to judge it: neither tires, nor wind, nor flames
 }
@@ -48,7 +48,7 @@ export interface Hit {
 
 const SILENT: Telemetry = {
   motor: 'ranger', rpm: MOTORS.ranger.idle, running: 0, cranking: 0, load: 0, gear: 1, shifting: false, cut: false, limiting: false, speed: 0, contact: 1, slide: 0, sand: 1, gravel: 0, firm: 0, wet: 0,
-  suspension: 0, brake: 0, scrape: 0, boost: 0, front: 0, distance: 9, approach: 0,
+  suspension: 0, brake: 0, scrape: 0, boost: 0, front: 0, distance: 9, pan: 0, cabin: 0, hidden: 0, approach: 0,
 };
 
 /** The names as this file writes them. One that came in a message is compared letter by letter, thousands of times a second. */
@@ -99,7 +99,8 @@ export class VehicleSynth {
   private readonly voices: Voice[] = [];
   private readonly impacts: Impact[] = [];
   private readonly takes = new Takes(() => this.noise.unit());
-  private readonly engineFar: Filter[];
+  private readonly acoustics: Acoustics;
+  private readonly shell: Filter[]; // of the cabin: tires and wind come through it
   private readonly roll: Filter[];
   private readonly hiss: Filter[];
   private readonly plough: Filter[];
@@ -123,7 +124,8 @@ export class VehicleSynth {
   constructor(private readonly rate: number) {
     const pair = (f: number, q: number) => [new Filter(rate, f, q), new Filter(rate, f * 1.07, q)];
     this.engine = new EngineSound(rate);
-    this.engineFar = pair(9000, 0.6);
+    this.acoustics = new Acoustics(rate);
+    this.shell = pair(12000, 0.6);
     this.roll = pair(300, 0.6);
     this.hiss = pair(2400, 0.7);
     this.plough = pair(420, 0.9);
@@ -247,6 +249,9 @@ export class VehicleSynth {
       now.boost += (t.boost - now.boost) * ease;
       now.front += (t.front - now.front) * ease;
       now.distance += (t.distance - now.distance) * ease;
+      now.pan += (t.pan - now.pan) * ease;
+      now.cabin += (t.cabin - now.cabin) * ease;
+      now.hidden += (t.hidden - now.hidden) * ease;
 
       const raw = now.speed / 30;
       const pace = raw < 1.4 ? raw : Math.min(1.4 + (raw - 1.4) * 0.5, 1.8); // still rises past 150 km/h, but less
@@ -255,8 +260,8 @@ export class VehicleSynth {
         // Slow random swells: steady noise sounds like a radio, not like a desert.
         this.gust += (noise.next() - this.gust) * 0.004;
         this.churn += (noise.next() - this.churn) * 0.03;
-        const far = clamp(14000 / (1 + now.distance / 14), 1500, 14000);
-        for (const f of this.engineFar) f.set(far, 0.6);
+        this.acoustics.aim(now);
+        for (const f of this.shell) f.set(12000 * (SHELL.hz / 12000) ** now.cabin, 0.6);
         for (const f of this.roll) f.set(110 + 330 * pace + 260 * now.gravel, 0.6);
         for (const f of this.hiss) f.set(940 + 1050 * pace + now.gravel * 1800, 0.8);
         // Loose material rasps over a broad band. Rubber on rock approaches a squeal.
@@ -325,7 +330,9 @@ export class VehicleSynth {
       const closeness = 1 / (1 + Math.max(0, now.distance - 9) / 16);
       // Keep the idle quiet and ease the gain up with the tachometer.
       const level = lerp(quiet, loud, clamp((now.rpm - idle) / climb, 0, 1));
-      const engineGain = turning ? this.engine.gain() * now.running * ENGINE_LEVEL * level : 0;
+      const { maker } = this.engine;
+      if (turning && maker) this.acoustics.hear(maker, i, this.engine.gain() * now.running * ENGINE_LEVEL * level, now);
+      else this.acoustics.left = this.acoustics.right = 0;
       for (let c = 0; c < 2; c++) {
         // Pebbles thrown against the floor and the wheel arches, one by one.
         if (noise.unit() < stoneRate) {
@@ -347,10 +354,14 @@ export class VehicleSynth {
           + this.stone[c].band * 0.86;
         const burn = (this.jet[c].low * 0.8 + this.jet[c].band * 0.35) * now.boost * BOOST_LEVEL * lerp(1, 0.7, now.front);
         const air = this.wind[c].low * (0.024 + 0.26 * pace * pace * (1 + 2.5 * this.gust));
-        this.engineFar[c].run(turning ? this.engine.sample(c, i, now.front) * engineGain : 0);
         const road = t.motor === 'teemto' ? 0 : GROUND_LEVEL * (ground + hum) + chain + damping + braking;
-        const truck = this.engineFar[c].low * (1 - 0.48 * this.duck) + cranking + (road + rubbing + burn) * others + blows[c];
-        const mixed = this.rumbleCut[c].run(truck * closeness + air * others * lerp(0.6, 1, closeness));
+        let around = (cranking + (road + rubbing + burn) * others) * closeness + air * others * lerp(0.6, 1, closeness);
+        if (now.cabin > 0.001) {
+          this.shell[c].run(around);
+          around = lerp(around, this.shell[c].low * SHELL.share, now.cabin);
+        }
+        const engine = c ? this.acoustics.right : this.acoustics.left;
+        const mixed = this.rumbleCut[c].run((engine * (1 - 0.48 * this.duck) + blows[c]) * closeness + around);
         // Loud moments are squeezed, as an ear would: never a hard clip.
         out[c][i] = Math.tanh(mixed * 1.15) * 0.8;
       }

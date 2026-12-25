@@ -1,8 +1,10 @@
 import { tuningOf } from '../profiles';
+import type { Place } from './acoustics';
 import { Drivetrain } from './drivetrain';
 import { effort } from './effort';
 import { clamp, lerp } from './math';
 import type { Motor } from './motors';
+import { closedOf } from './rain';
 import type { Telemetry } from './synth';
 
 /** What the driver and the road do at one moment. */
@@ -50,6 +52,22 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: 'boost', label: 'Boost', seconds: 9, from: 0.5, at: (t) => ({ road: true, throttle: 0.6, boost: within(t, 1.5, 6.5) }) },
 ];
 
+const OPEN: Place = { front: 0, distance: 7, pan: 0, cabin: 0, hidden: 0 };
+/** Where the ears can be. */
+export const SPOTS = {
+  behind: { label: 'Derrière', ...OPEN },
+  ahead: { label: 'Devant', ...OPEN, front: 1 },
+  wheel: { label: 'Au volant', ...OPEN, front: 0.5, distance: 1, cabin: 1 },
+  foot: { label: 'À pied', ...OPEN, front: 0.4, distance: 14, pan: -0.45 },
+  dune: { label: 'Derrière une dune', ...OPEN, front: 0.4, distance: 24, pan: 0.3, hidden: 1 },
+};
+export type Spot = keyof typeof SPOTS;
+/** Not all cabins are as closed. */
+export function placeOf(spot: Spot, motor: Motor): Place {
+  const { front, distance, pan, cabin, hidden } = SPOTS[spot];
+  return { front, distance, pan, cabin: cabin * closedOf(motor), hidden };
+}
+
 export const STEP = 1 / 60; // s
 const GRAVITY = 14; // m/s², as in vehicle.ts
 const HEFT = 4 / 2200; // four wheels, and the mass their forces are written for
@@ -90,7 +108,7 @@ export class TestDrive {
       motor: this.motor, rpm: drivetrain.rpm, running: drivetrain.running ? 1 : 0, cranking: drivetrain.cranking ? 1 : 0, load: drivetrain.load,
       gear: drivetrain.gear, shifting: drivetrain.shifting, cut: drivetrain.cut, limiting: drivetrain.limiting,
       speed, contact: air, slide: air * digging, sand, gravel: 0, firm: 1 - sand, wet: 0,
-      suspension: 0, brake: moment.reverse ?? 0, scrape: 0, boost: this.boost, front: 0, distance: 7, approach: 0,
+      suspension: 0, brake: moment.reverse ?? 0, scrape: 0, boost: this.boost, ...OPEN, approach: 0,
     };
   }
 

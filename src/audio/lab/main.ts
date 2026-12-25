@@ -5,7 +5,7 @@ import { NAMES } from '../../cars';
 import { costOf, loudnessOf } from '../bench';
 import { speedIn } from '../drivetrain';
 import { type Motor, MOTORS } from '../motors';
-import { SCENARIOS, TestDrive } from '../scenarios';
+import { placeOf, SCENARIOS, type Spot, SPOTS, TestDrive } from '../scenarios';
 import { Simulated } from '../simulated';
 import { fetchSimulator } from '../simulator';
 import type { Telemetry } from '../synth';
@@ -16,12 +16,6 @@ import { chosen, el, input, radios } from './dom';
 
 const RATE = 48000, BLOCK_TIME = (128 / RATE) * 1e6; // µs
 const HAND = 'hand';
-/** Where the ears are. */
-const PLACES = {
-  behind: { label: 'Derrière', front: 0, distance: 7 },
-  ahead: { label: 'Devant', front: 1, distance: 7 },
-};
-type Place = keyof typeof PLACES;
 
 const motorBox = el<HTMLSelectElement>('motor');
 const [volume, solo, loop, rpm, load, gear, boost] = ['volume', 'solo', 'loop', 'rpm', 'load', 'gear', 'boost'].map(input);
@@ -40,7 +34,7 @@ let voice: Made = 'simulated';
 let balance: Record<Made, number> = { simulated: 1, raw: 1 };
 
 const motor = () => motorBox.value as Motor;
-const place = () => { const { front, distance } = PLACES[chosen('place') as Place]; return { front, distance, solo: solo.checked }; };
+const place = () => ({ ...placeOf(chosen('place') as Spot, motor()), solo: solo.checked });
 const hush = () => sound?.gain.gain.setTargetAtTime(playing ? Number(volume.value) ** 1.5 * balance[voice] : 0, sound.context.currentTime, 0.02);
 const tell = (news: News) => sound?.node.port.postMessage(news);
 
@@ -61,6 +55,7 @@ async function weigh() {
     const [a, b] = await Promise.all([loudnessOf({ ...trial, voice: 'simulated', engine }), loudnessOf({ ...trial, voice: 'raw', engine: null })]), low = Math.min(a, b);
     return { simulated: 10 ** ((low - a) / 20), raw: 10 ** ((low - b) / 20) };
   })());
+  if (asked !== key) balance = { simulated: 1, raw: 1 }; // close already: tools/level-engines.mjs
   asked = key;
   const found = await levels.get(key)!;
   if (asked !== key) return; // something else was chosen meanwhile
@@ -85,8 +80,11 @@ async function wake() {
 let request = 0;
 async function play() {
   const own = ++request;
+  playing = false; // what was playing would go on moving the gauges
+  hush();
   await wake();
-  await weigh();
+  const weighed = weigh();
+  if (blind.running) await weighed; // a level that settles would tell one from the other
   if (own !== request) return; // stopped, or something else is played, meanwhile
   const scenario = SCENARIOS.find((s) => s.id === chosen('drive'));
   drive = scenario ? new TestDrive(motor(), scenario) : null;
@@ -108,7 +106,7 @@ function stop() {
 const byHand = (): Telemetry => ({
   motor: motor(), rpm: Number(rpm.value), running: 1, cranking: 0, load: Number(load.value), gear: Number(gear.value), shifting: false, cut: false,
   limiting: Number(rpm.value) >= MOTORS[motor()].redline && Number(load.value) > 0.3, speed: speedIn(motor(), Number(gear.value), Number(rpm.value)), contact: 1, slide: 0, sand: 0, gravel: 0, firm: 1, wet: 0,
-  suspension: 0, brake: 0, scrape: 0, boost: boost.checked ? 1 : 0, front: 0, distance: 7, approach: 0,
+  suspension: 0, brake: 0, scrape: 0, boost: boost.checked ? 1 : 0, approach: 0, ...place(),
 });
 
 function frame(now: number) {
@@ -192,7 +190,7 @@ const blind = new Blind(() => simulated, (id, made) => { motorBox.value = id; sp
 motorBox.append(...(Object.keys(MOTORS) as Motor[]).map((id) => new Option(NAMES[id].full, id)));
 radios('voices', 'voice', Object.entries(VOICES), (made) => speak(made as Made));
 radios('drives', 'drive', [...SCENARIOS.map(({ id, label }): [string, string] => [id, label]), [HAND, 'À la main']], choose);
-radios('places', 'place', Object.entries(PLACES).map(([id, { label }]) => [id, label]), () => { if (playing) void weigh(); });
+radios('places', 'place', Object.entries(SPOTS).map(([id, { label }]) => [id, label]), () => { if (playing) void weigh(); });
 motorBox.addEventListener('change', () => { const was = playing; prepare(); if (was) void play(); });
 for (const slider of [rpm, load, gear]) slider.addEventListener('input', read);
 for (const slider of [rpm, load, gear, boost, solo]) slider.addEventListener('change', () => { if (playing) void weigh(); });

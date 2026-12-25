@@ -63,7 +63,7 @@ async function inChrome() {
         node.connect(context.destination);
         if (engine) node.port.postMessage({ engine: new Uint8Array(engine).buffer, steadfast: true });
         node.port.postMessage({ hits: [], telemetry: { motor, rpm: 3000, load: 0.7, running: 1, cranking: 0, gear: 3, shifting: false, speed: 30, contact: 1, slide: 0, sand: 1, gravel: 0, firm: 0, wet: 0,
-          suspension: 0, brake: 0, scrape: 0, boost: 0, front: 0, distance: 7, approach: 0 } });
+          suspension: 0, brake: 0, scrape: 0, boost: 0, front: 0, distance: 7, pan: 0, cabin: 0, hidden: 0, approach: 0 } });
         await new Promise((done) => setTimeout(done, 300));
         const from = performance.now();
         await context.startRendering();

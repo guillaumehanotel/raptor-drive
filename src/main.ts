@@ -805,7 +805,7 @@ async function main(): Promise<void> {
       wasRunning = ears.drivetrain.running;
       if (wasRunning) vehicle.lean.shudder();
     }
-    const { telemetry, hits } = ears.listen(input, camera, elapsed, !!on);
+    const { telemetry, hits } = ears.listen(input, camera, elapsed, !!on, seated);
     audio.update(telemetry, hits);
     const gear = vehicle.speed < -0.5 || (input.reverse > 0 && vehicle.speed < 1) ? 'R' : String(ears.drivetrain.gear);
     if (inside) cabin?.update({ speed: vehicle.speed, rpm: ears.drivetrain.rpm, gear, hour: daylight.hour });

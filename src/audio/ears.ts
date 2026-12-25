@@ -9,10 +9,12 @@ import { effort } from './effort';
 import type { Material } from './impacts';
 import { lerp } from './math';
 import { MOTORS } from './motors';
+import { closedOf } from './rain';
 import type { Hit, HitKind, Telemetry } from './synth';
 
 const FALL = { silent: 0.8, full: 14 }; // m/s into the ground: 14 is a drop of 7 m
 const FAINT = 16; // m at which a blow has lost half, for who stands outside
+const LOOK = { every: 0.2, above: 0.6, least: 3 }; // s between two looks at what hides the engine from who walks, m over its middle, m
 const HIT_PAUSE = 0.09; // s between two blows of the same kind, otherwise a pile of crates is a machine gun
 
 /** Listens to the physics: turns what happens to the truck into sound telemetry. */
@@ -28,6 +30,9 @@ export class Ears {
   private clock = 0;
   private away = 0; // m from the camera at the last image
   private approach = 0;
+  private hidden = 0;
+  private looked = 0; // s before the next look
+  private readonly sight = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
 
   constructor(
     private vehicle: Vehicle,
@@ -116,8 +121,8 @@ export class Ears {
     });
   }
 
-  /** Once per drawn frame. `afoot`: the vehicle may be far, and so may what hits it. */
-  listen(input: DriveInput, camera: THREE.Camera, dt: number, afoot = false): { telemetry: Telemetry; hits: Hit[] } {
+  /** Once per drawn frame. `afoot`: the vehicle may be far, and so may what hits it. `seated`: heard from the wheel. */
+  listen(input: DriveInput, camera: THREE.Camera, dt: number, afoot = false, seated = false): { telemetry: Telemetry; hits: Hit[] } {
     const { vehicle, drivetrain } = this;
     const speed = Math.abs(vehicle.speed);
     const contact = [0, 1, 2, 3].filter((i) => vehicle.controller.wheelIsInContact(i)).length / 4;
@@ -134,10 +139,15 @@ export class Ears {
     // Another view is a jump, not a movement.
     this.approach += ((Math.abs(closing) < 90 ? closing : 0) - this.approach) * (1 - Math.exp(-dt / 0.05));
     const ahead = new THREE.Vector3(0, 0, 1).applyQuaternion(vehicle.body.quaternion).dot(toCamera) / Math.max(distance, 0.1);
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+    if (!afoot || !drivetrain.running) this.hidden = this.looked = 0;
+    else if ((this.looked -= dt) <= 0) {
+      this.looked = LOOK.every;
+      this.hidden = this.screened(camera.position) ? 1 : 0;
+    }
 
     const hits: Hit[] = [];
     if (this.hits.size) {
-      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
       for (const [kind, { strength, source }] of this.hits) {
         const offset = new THREE.Vector3().copy(source ?? vehicle.body.position).sub(camera.position);
         const pan = THREE.MathUtils.clamp(1.7 * offset.dot(right) / Math.max(1, offset.length()), -0.75, 0.75);
@@ -171,9 +181,21 @@ export class Ears {
         scrape: this.scrape,
         front: (ahead + 1) / 2,
         distance,
+        // On foot, the engine is where the vehicle is. At the wheel or right behind, it is all around.
+        pan: afoot ? THREE.MathUtils.clamp(-0.9 * toCamera.dot(right) / Math.max(distance, 3), -0.7, 0.7) : 0,
+        cabin: seated ? closedOf(vehicle.car) : 0,
+        hidden: this.hidden,
         approach: this.approach,
       },
     };
+  }
+
+  /** A dune, a rock or a wall stands between the ears and the engine. */
+  private screened(from: THREE.Vector3): boolean {
+    const { origin, dir } = this.sight, { position } = this.vehicle.body, x = position.x - from.x, y = position.y + LOOK.above - from.y, z = position.z - from.z, length = Math.hypot(x, y, z);
+    if (length < LOOK.least) return false;
+    [origin.x, origin.y, origin.z, dir.x, dir.y, dir.z] = [from.x, from.y, from.z, x / length, y / length, z / length];
+    return this.world.castRay(this.sight, length - 1, true, RAPIER.QueryFilterFlags.ONLY_FIXED | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS) !== null;
   }
 
   /** Forget what was not heard yet. */
