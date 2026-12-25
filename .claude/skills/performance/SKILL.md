@@ -17,6 +17,7 @@ constatée sur la tour ne prouve rien.
 | JavaScript de l'image entière | 4 ms aujourd'hui, ne pas le faire grossir |
 | Appels de dessin | environ 230 ; chacun coûte au JavaScript et au pilote |
 | Terrain | environ 160 ms de calcul par seconde de conduite, un seul worker |
+| Son, sur son propre fil : un bloc dure 2,67 ms | pour 99 % des blocs, moteur simulé sous 0,2 ms et son complet sous 0,375 ms |
 
 Un pic se voit plus qu'une moyenne : regarder le p99 et l'image la plus longue, pas seulement les images/s.
 
@@ -67,6 +68,15 @@ Un pic se voit plus qu'une moyenne : regarder le p99 et l'image la plus longue, 
 - Un niveau de détail se choisit selon l'erreur vue à l'écran (un demi-point), pas selon une distance ronde.
 - Changer le relief d'un monde existant demande une nouvelle valeur de `gen` (`src/biome-map.ts`).
 
+**Son** (`src/audio/synth.worklet.ts`, `native/engine/`)
+- Un bloc rendu en retard s'entend : c'est un claquement. Seul le moteur du joueur est simulé, et rien ne se calcule moteur arrêté.
+- Rien d'alloué dans `process`. Un texte arrivé par message se compare lentement : comparé à chaque échantillon, il coûtait trois
+  fois tout le son (d'où `NAMES` dans `synth.ts`).
+- `core.hpp` fait 96 000 pas par seconde : une division par cylindre s'y voit. Les cylindres se calculent deux par deux, ce qui
+  n'arrive qu'une fois par cycle est dans `happen`, les réglages lents ne passent que tous les 8 pas.
+- Après toute retouche du cœur : `node tools/build-engine.mjs --reference` (même son que l'original), puis `node tools/bench-audio.mjs`.
+- `SOUND=1 npm run ride` mesure les images/s avec le son, et ce que le son a perdu en route.
+
 ## Mesurer
 
 1. Avant de corriger, prouver la cause. Couper une famille avec `render=no-…` donne son coût en une minute.
@@ -92,6 +102,7 @@ Beaucoup d'images longues sont l'attente d'un processeur, pas du travail : `TRAC
 
 ## Déjà essayé, sans gain
 Plus de workers, réécrire le bruit en Rust/WASM (4 %), hauteur analytique sous les roues, WebGPU (absent des vieilles
-puces Intel sous Linux), cuire l'aspect du sol dans des textures, un niveau de détail par quart de feuille.
+puces Intel sous Linux), cuire l'aspect du sol dans des textures, un niveau de détail par quart de feuille. Pour le moteur simulé :
+`-ffast-math` et l'inclusion forcée des fonctions (0 à 3 %, au prix d'un son qu'on ne peut plus comparer à l'original).
 
 La suite prévue est dans `docs/suite-perf.md`.

@@ -8,6 +8,7 @@
 // that its other programs may take, each run waits two minutes for it. The report says what they took meanwhile.
 // AGAIN=6: how many runs may be made again because other programs took more than DISTURBED=25 % during them.
 // TRACE=1: tells the work of an image from the time it waits for a processor.
+// SOUND=1: with the sound, muted. The report says how far it fell behind: what it lost, one heard as cuts.
 // From WSL the pictures come from Chrome on Windows, the only way to the graphics card that is safe there.
 // SOFTWARE=1: no graphics card, to check the tool itself.
 // An ordinary machine, more or less, from a fast one on Windows: INTEGRATED=1 for the small graphics chip of the processor,
@@ -148,7 +149,10 @@ export async function runOnce({ dist, query }, common, trace = Boolean(process.e
     const limit = Number(process.env.LIMIT || 900) * 1000, reach = (state) => page.waitForFunction((late) => late.includes(window.__rideState) || document.querySelector('#loading-text')?.textContent.startsWith('Erreur'), STATES.slice(STATES.indexOf(state)), { timeout: limit, polling: 250 });
     await page.goto(`${server.resolvedUrls.local[0]}?${params}`);
     if (!WINDOWS) await page.evaluate(() => navigator.wakeLock?.request('screen').then(() => {}, () => {})); // nobody touches the mouse
+    if (process.env.SOUND) await page.waitForFunction(() => window.__game).then(() => page.evaluate(() => window.__game.audio.wake()));
     await reach('riding');
+    /** Seconds on the wall, and of sound. */
+    const clocksOf = () => page.evaluate(() => { const context = window.__game.audio.output?.context; return context ? { wall: performance.now() / 1000, heard: context.currentTime, engine: window.__game.audio.engine } : null; }), heardFrom = await clocksOf();
     const from = await processes(), before = threads(from), started = Date.now(), watch = machine(), spentBefore = await clock.read();
     // The page and the graphics driver, all along the way: what grows without end shows after a few minutes.
     const kinds = ['renderer', 'GPU'], ids = kinds.map((type) => from.filter((p) => p.type === type).sort((a, b) => b.cpuTime - a.cpuTime)[0]?.id ?? 0), memory = [];
@@ -159,14 +163,15 @@ export async function runOnce({ dist, query }, common, trace = Boolean(process.e
     await reach('arriving').finally(() => clearInterval(scales));
     await weigh();
     const to = await processes(), after = threads(to), seconds = (Date.now() - started) / 1000, clocks = watch.stop(), spentAfter = await clock.read();
-    const waits = trace ? waitsOf(await browser.stopTracing()) : undefined;
+    const waits = trace ? waitsOf(await browser.stopTracing()) : undefined, heardTo = await clocksOf();
+    const sound = heardFrom && heardTo ? { late: round(1000 * (heardTo.wall - heardFrom.wall - heardTo.heard + heardFrom.heard)), engine: heardTo.engine ?? 'raw' } : null;
     await reach('done');
     const report = await page.evaluate(() => { if (!window.__ride) throw Error(document.querySelector('#loading-text').textContent); return window.__ride; });
     assert(!/swiftshader|llvmpipe/i.test(report.device.gpu) || process.env.SOFTWARE, `No graphics card: ${report.device.gpu}`);
     const spent = {}, own = to.reduce((sum, p) => sum + p.cpuTime - (from.find((q) => q.id === p.id)?.cpuTime ?? 0), 0);
     for (const p of to) { const old = from.find((q) => q.id === p.id); if (old) spent[p.type] = round((spent[p.type] ?? 0) + (p.cpuTime - old.cpuTime) * 1000 / seconds); }
     const byThread = Object.fromEntries(Object.entries(after).map(([k, v]) => [k, round((v - (before[k] ?? 0)) * 1000 / seconds)]).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]));
-    return { ...report, fullscreen, power, cpu: { processes: spent, threads: byThread }, machine: clocks, others, meanwhile: shareOf(spentBefore, spentAfter, own), memory: { columns: ['s', ...kinds], rows: memory }, waits, errors: [...errors] };
+    return { ...report, fullscreen, power, cpu: { processes: spent, threads: byThread }, machine: clocks, others, meanwhile: shareOf(spentBefore, spentAfter, own), memory: { columns: ['s', ...kinds], rows: memory }, waits, sound, errors: [...errors] };
   } finally {
     clock.stop();
     await browser.close().catch(() => {});
@@ -186,6 +191,7 @@ const ROWS = [
   ['Page : ms de processeur par seconde', (r) => r.cpu.processes.renderer ?? 0, 0], ['Dont ses workers (ms)', (r) => r.cpu.threads['renderer DedicatedWorker'] ?? NaN, 0], ['Pilote graphique : ms de processeur par seconde', (r) => r.cpu.processes.GPU ?? 0, 0],
   ['Mémoire de la page à l’arrivée (Mo)', (r) => r.memory?.rows.at(-1)?.[1] ?? NaN, 0], ['Mémoire du pilote graphique à l’arrivée (Mo)', (r) => r.memory?.rows.at(-1)?.[2] ?? NaN, 0],
   ['JavaScript par image (ms)', (r) => r.whole.main.mean, 1], ['JavaScript de l’image la plus lente (ms)', (r) => r.waits?.longest[0][0] ?? NaN, 0], ['Dont travail, sans l’attente d’un processeur (ms)', (r) => r.waits?.longest[0][1] ?? NaN, 0],
+  ['Retard pris par le son (ms)', (r) => r.sound?.late ?? NaN, 0],
   ['Physique par image (ms)', (r) => r.whole.js.physics?.mean ?? 0, 1], ['Carte graphique par image (ms)', (r) => r.whole.gpu?.total.mean ?? 0, 1], ['Dont la scène (ms)', (r) => r.whole.gpu?.scene?.mean ?? 0, 1],
   ['Appels de dessin', (r) => r.whole.calls, 0], ['Triangles', (r) => r.whole.triangles, 0], ['Petit calcul témoin, médiane (ms)', (r) => median(r.witness), 2],
   ['Cœur le plus rapide, médiane (MHz)', clockOf(1), 0], ['Puce graphique, médiane (MHz)', clockOf(2), 0], ['Température, médiane (°C)', clockOf(3), 0], ['Processeur pris par d’autres programmes pendant le trajet (%)', (r) => r.meanwhile ?? NaN, 0],

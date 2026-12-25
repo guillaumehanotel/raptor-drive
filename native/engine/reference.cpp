@@ -4,7 +4,7 @@
 // Every sample must be the same, to a billionth of the loudest. But an uneven twin is chaotic, as the real one: the original drifts away from
 // itself when one number moves by its last digit. So a second one, nudged that way, tells how far apart two equal engines end up.
 // The dyno has its own nudged twin, for a supercharged V8 at full gas is chaotic too.
-// The levels are the mean of a few engines, because the pops come at random.
+// The levels are those of a few engines, because the pops come at random.
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -86,10 +86,9 @@ int main(int, char** argv) {
 
     std::printf("{\"apart\":%g,\"drift\":%g,\"levels\":%g,\"unsure\":%g,\"bands\":[", apart / peak, drift / peak, levels, unsure);
     for (int t = 0; t < 4; ++t) for (int b = 0; b < Meter::BANDS; ++b) {
-        double sum = 0, squares = 0;
-        for (int seed = 0; seed < seeds; ++seed) { const double level = meters[seed].level(t, b); sum += level; squares += level * level; }
-        const double mean = sum / seeds;
-        std::printf("%s[%.3f,%.3f]", t + b ? "," : "", mean, std::sqrt(std::max(0.0, squares / seeds - mean * mean)));      // and how much it changes from one to the next
+        double least = 1e9, most = -1e9;
+        for (int seed = 0; seed < seeds; ++seed) { const double level = meters[seed].level(t, b); least = std::min(least, level); most = std::max(most, level); }
+        std::printf("%s[%.3f,%.3f]", t + b ? "," : "", least, most);
     }
     std::printf("]}\n");
 }

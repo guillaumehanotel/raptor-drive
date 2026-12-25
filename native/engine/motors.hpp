@@ -229,8 +229,8 @@ template <class S> bool describe(const char* name, S& s) {
 template <class F> F frenzyOf(const char* name) {
     const auto is = [name](const char* other) { return !std::strcmp(name, other); };
     F f;
-    if (is("ranger"))      { f.pressure = 0.9; f.whistle = 1.3; f.cutout = 0.35; f.roar = 0.5; }                      // both turbos at once
-    if (is("peugeot"))     { f.pressure = 0.9; f.whistle = 1.6; f.gulp = 0.4; }                                       // all turbo, then the valve lets go
+    if (is("ranger"))      { f.pressure = 0.9; f.whistle = 2.6; f.cutout = 0.5; f.roar = 1.0; }                       // both turbos at once
+    if (is("peugeot"))     { f.pressure = 1.2; f.whistle = 3.0; f.gulp = 0.8; f.cutout = 0.25; }                      // all turbo, then the valve lets go
     if (is("landcruiser")) { f.pressure = 0.8; f.whistle = 1.8; f.clatter = 0.4; f.roar = 1.0; f.cutout = 0.25; }     // a rumble and a whistle
     if (is("multipla"))    { f.pressure = 0.8; f.whistle = 1.0; f.clatter = 1.2; f.cutout = 0.4; }                    // about to burst
     if (is("impala"))      { f.cutout = 1.0; f.misfire = 0.03; }                                                      // open pipes
@@ -238,12 +238,12 @@ template <class F> F frenzyOf(const char* name) {
     if (is("delorean"))    { f.gulp = 1.4; f.cutout = 0.3; }                                                          // wide open intake
     if (is("gti"))         { f.gulp = 1.6; f.cutout = 0.25; }                                                         // it barks through its intake
     if (is("nissan"))      { f.pressure = 0.8; f.whistle = 1.5; f.cutout = 0.35; f.misfire = 0.03; }                  // turbo, then the valve
-    if (is("vw"))          { f.clatter = 0.7; f.misfire = 0.05; f.cutout = 0.4; }                                     // runs away
+    if (is("vw"))          { f.gulp = 0.8; f.clatter = 2.2; f.misfire = 0.12; f.cutout = 0.8; }                       // runs away
     if (is("tuktuk"))      { f.misfire = 0.30; f.cutout = 0.8; }                                                      // backfires without end
     if (is("citroen"))     { f.clatter = 1.0; f.misfire = 0.12; f.cutout = 0.4; }                                     // dying
     if (is("sandshark"))   { f.cutout = 1.0; f.misfire = 0.06; f.roar = 0.6; }                                        // open pipes
     if (is("hopper"))      { f.gulp = 0.9; f.cutout = 0.8; }                                                          // howls
-    if (is("sv650"))       { f.gulp = 1.0; f.clatter = 0.9; f.cutout = 0.8; }                                         // howls, gears and all
+    if (is("sv650"))       { f.gulp = 1.8; f.clatter = 1.5; f.cutout = 1.0; }                                         // howls, gears and all
     if (is("forklift"))    { f.clatter = 0.9; f.misfire = 0.05; f.cutout = 0.4; }                                     // should not turn so fast
     if (is("boomlift"))    { f.clatter = 1.2; f.cutout = 0.4; }                                                       // neither should this one
     return f;

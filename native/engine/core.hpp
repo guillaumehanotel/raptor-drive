@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <initializer_list>
 
 namespace firing {
@@ -56,8 +57,25 @@ inline double wave(double turns) {
     return turns < 0.5 ? arch(2 * turns) : -arch(2 * turns - 1);
 }
 
-typedef double Two __attribute__((vector_size(16)));                // two at once
-inline Two both(double x) { return Two{x, x}; }
+typedef double Two __attribute__((vector_size(16), may_alias));     // two at once
+typedef float  Four __attribute__((vector_size(16)));
+inline double root(double x) { return std::sqrt(x); }
+inline double floored(double x, double least) { return std::max(x, least); }
+inline Two floored(Two x, double least) { const Two floor = {least, least}; return x > floor ? x : floor; }
+#ifdef __clang__
+inline Two root(Two x) { return __builtin_elementwise_sqrt(x); }
+#else
+inline Two root(Two x) { return Two{std::sqrt(x[0]), std::sqrt(x[1])}; }
+#endif
+
+/** Four cells in a row, as two pairs. */
+inline void pairs(const double* at, Two& first, Two& second) { first = Two{at[0], at[1]}; second = Two{at[2], at[3]}; }
+inline void pairs(const float* at, Two& first, Two& second) {
+    Four four;
+    std::memcpy(&four, at, sizeof four);
+    first = __builtin_convertvector(__builtin_shufflevector(four, four, 0, 1), Two);
+    second = __builtin_convertvector(__builtin_shufflevector(four, four, 2, 3), Two);
+}
 
 struct Rng {
     uint32_t s = 0x9E3779B9u;
@@ -105,9 +123,9 @@ struct Tank {
 // ---- pipes: one-dimensional pressure waves running in both directions -------------------
 
 struct Pipe {
-    Cell* cells = nullptr;          // two by two: the wave that runs away from the engine, and the one that runs back
-    size_t mask = 0, w = 0;
-    size_t whole = 1;               // travel time in samples, with the gas as hot as now
+    Cell* cells = nullptr;          // two by two: the wave that runs away from the engine, and the one that runs back. The last two are also before the first
+    uint32_t mask = 0, w = 0;
+    int whole = 1;                  // travel time in samples, with the gas as hot as now
     double part = 0, travel = 10;
     double D = 10;                  // the same when cold
     double S = 1e-3, Z = 1, Y = 1;  // area, impedance, admittance
@@ -119,61 +137,73 @@ struct Pipe {
     void init(double len, double area, double c, double rho, double lossHz, double gain, double steepness, Tank& tank) {
         S = area; Z = rho * c / S; Y = 1 / Z;
         D = std::max(3.0, len / c * SR);
-        size_t n = 16;
-        while (n < static_cast<size_t>(D * 1.5 + 8) + 8) n <<= 1;
-        cells = tank.take(2 * n); mask = n - 1;
+        uint32_t n = 16;
+        while (n < static_cast<uint32_t>(D * 1.5 + 8) + 8) n <<= 1;
+        cells = tank.take(2 * n + 2) + 2; mask = n - 1;
         a = lpCoef(lossHz); g = gain; steep = steepness * 8.9e-6;
         heat(1);
     }
     void heat(double speed) {       // speed: relative speed of sound (hot gas is faster)
         travel = D / speed;
         const double d = std::max(1.0, travel);
-        whole = static_cast<size_t>(d); part = d - static_cast<double>(whole);
+        whole = static_cast<int>(d); part = d - whole;
     }
-    double cell(size_t i, int way) const { return cells[2 * ((w - i) & mask) + way]; }
-    void arrive() {
-        size_t i = whole;
-        double f = part;
-        if (steep > 0) {
-            // Finite-amplitude waves: crests catch up with troughs and form shock fronts.
-            shF += 0.25 * (clampd(outF * steep, -0.14, 0.14) - shF);
-            const double d = std::max(1.0, travel * (1 - shF));
-            i = static_cast<size_t>(d); f = d - static_cast<double>(i);
-        }
-        const Two late = {f, part}, near = {cell(i, 0), cell(whole, 1)}, far = {cell(i + 1, 0), cell(whole + 1, 1)};
-        const Two waves = near * (both(1) - late) + far * late;
-        z += both(a) * (waves - z);
-        const Two out = z * both(g);
+    /** Both waves as they were that many steps ago, and one more. */
+    const Cell* ago(int steps) const { return cells + 2 * ((w - static_cast<uint32_t>(steps)) & mask) - 2; }
+    void pass(Two near, Two far, Two late) {
+        z += a * (near + late * (far - near) - z);
+        const Two out = z * g;
         outF = out[0]; outB = out[1];
     }
+    /** The gentle waves of the intake. */
+    void arrive() {
+        Two far, near;
+        pairs(ago(whole), far, near);
+        pass(near, far, Two{part, part});
+    }
+    /** Finite-amplitude waves: crests catch up with troughs and form shock fronts. */
+    void arriveSteep() {
+        shF += 0.25 * (clampd(outF * steep, -0.14, 0.14) - shF);
+        const double d = std::max(1.0, travel * (1 - shF));
+        const int i = static_cast<int>(d);
+        Two far, near, farther, nearer;
+        pairs(ago(whole), far, near); pairs(ago(i), farther, nearer);
+        pass(Two{nearer[0], near[1]}, Two{farther[0], far[1]}, Two{d - i, part});
+    }
     void send(double inF, double inB) {
-        Cell* at = cells + 2 * (w++ & mask);
+        const uint32_t slot = w++ & mask;
+        Cell* at = cells + 2 * slot;
         at[0] = static_cast<Cell>(inF); at[1] = static_cast<Cell>(inB);
+        if (slot == mask) { cells[-2] = at[0]; cells[-1] = at[1]; }
     }
 };
+
+/** The gas on the other side of a valve: its temperature times RGAS, and one over that. */
+struct Air { double warm, cool; constexpr explicit Air(double kelvin) : warm(RGAS * kelvin), cool(1 / (RGAS * kelvin)) {} };
 
 // Gas flow through a valve between a volume (cylinder) and the end of a pipe.
 // Solved implicitly, so it stays stable no matter how far the valve is open.
 // Returns mass flow out of the volume in kg/s; Upipe is the flow entering the pipe.
-inline double valveFlow(double Pc, double Tc, double V, double Pp, double Tp, double Z, double A, double& Upipe) {
-    if (Pp < 0.1 * PATM) Pp = 0.1 * PATM;
-    const double d    = Pc - Pp;
-    const bool   out  = d >= 0;
-    const double Pu   = out ? Pc : Pp, Pd = out ? Pp : Pc, warmth = RGAS * (out ? Tc : Tp);
-    // Volume change on the way through: the gas expands, and takes on the pipe's temperature.
-    const double rat  = std::min(6.0, Pu / Pd) * (out ? Tp / Tc : 1.0);
-    const double comp = GAM * Pc * DT / V;
-    const double Zt   = out ? Z * rat + comp : Z + comp * rat;
-    const double k    = 2 * A * A * warmth / Pu, kZ = k * Zt;
-    double U = 0.5 * (std::sqrt(kZ * kZ + 4 * k * std::fabs(d)) - kZ);
-    const double choke = 0.67 * 0.67 * A * A * warmth;              // sonic speed is the most there is
-    if (U * U > choke) U = std::sqrt(choke);
-    if (!out) {                                                     // density at the actual port pressure
-        Upipe = -U;
-        return -U * std::max(0.1 * PATM, Pp - Z * U) / warmth;
+// warmth: RGAS times the temperature of the volume; stiff: GAM * DT over its size. One division instead of six: this is where the time goes.
+inline double valveFlow(double Pc, double warmth, double stiff, double Pp, const Air& pipe, double Z, double A, double& Upipe) {
+    Pp = std::max(Pp, 0.1 * PATM);
+    const double d = Pc - Pp, comp = stiff * Pc, squared = A * A;
+    if (d >= 0) {
+        // Volume change on the way through: the gas expands, and takes on the pipe's temperature.
+        const double both = Pp * Pc, whole = 1 / (both * warmth), perWarmth = both * whole, perPc = Pp * warmth * whole, perPp = Pc * warmth * whole;
+        const double rat = std::min(6.0, Pc * perPp) * pipe.warm * perWarmth;
+        const double k = 2 * squared * warmth * perPc, kZ = k * (Z * rat + comp), choke = 0.67 * 0.67 * squared * warmth;      // sonic speed is the most there is
+        double U = 0.5 * (std::sqrt(kZ * kZ + 4 * k * d) - kZ);
+        if (U * U > choke) U = std::sqrt(choke);
+        Upipe = U * rat;
+        return U * Pc * perWarmth;
     }
-    Upipe = U * rat;
-    return U * Pu / warmth;
+    const double whole = 1 / (Pp * Pc), rat = std::min(6.0, Pp * Pp * whole);
+    const double k = 2 * squared * pipe.warm * Pc * whole, kZ = k * (Z + comp * rat), choke = 0.67 * 0.67 * squared * pipe.warm;
+    double U = 0.5 * (std::sqrt(kZ * kZ - 4 * k * d) - kZ);
+    if (U * U > choke) U = std::sqrt(choke);
+    Upipe = -U;
+    return -U * std::max(0.1 * PATM, Pp - Z * U) * pipe.cool;       // density at the actual port pressure
 }
 
 // ---- engine description ---------------------------------------------------------------
@@ -306,11 +336,20 @@ public:
             crankSin = was * c + crankCos * s; crankCos = crankCos * c - was * s;
         }
 
-        for (auto& h : headers) { h.pipe.arrive(); h.U = 0; }
-        for (auto& b : banks) for (auto& p : b.pipes) p.arrive();
+        for (auto& h : headers) { h.pipe.arriveSteep(); h.U = 0; }
+        for (auto& b : banks) for (auto& p : b.pipes) p.arriveSteep();
 
         double torque = 0, knock = 0, runnerFlow = 0;
-        for (auto& c : cyls) stepCylinder(c, dTheta, torque, knock, runnerFlow);
+        const int n = cyls.size();
+        walls = 1500 * pistonA * (0.4 + omega * 2.2e-3) * DT * 2.2;
+        if (SAME) for (int i = 0; i < n; ++i) { turn(i); compress<double>(i); breathe(i, runnerFlow); }     // draws the random numbers in the same order
+        else {
+            for (int i = 0; i < n; ++i) turn(i);
+            for (int i = 0; i < n; i += 2) compress<Two>(i);
+            for (int i = 0; i < n; ++i) breathe(i, runnerFlow);
+        }
+        for (int i = 0; i < n; ++i) knock += gas.rise[i];
+        if (!held && dTheta > 1e-7) for (int i = 0; i < n; ++i) torque += gas.work[i] / dTheta;
 
         if (spec.pumpInjector) running += (1.0 - running) * DT * 24;
         stepIntake(runnerFlow, in);
@@ -373,15 +412,21 @@ private:
     struct Cylinder {
         CylSpec s{};
         int header = 0;
-        double sinAt = 0, cosAt = 1;                       // of the angle where it fires
-        double V = 0, P = PATM, T = 400, m = 0, mf = 0;   // volume, pressure, temp, mass, fresh mass
+        double at = 0, next = 0;                           // degrees since it fired, 0..720, and where something happens again
+        double m = 0, mf = 0;                              // mass, fresh mass
         double back = 0;                                   // burnt gas pushed back into the intake
         double Q = 0, xb = 0, burnStart = 0, burnDur = 50; // heat release
         bool   burning = false;
         double Ux = 0;                                     // last exhaust flow
         double trim = 1;                                   // each cylinder is a little different
-        double lastPh = 0;
         Pipe   runner;
+    };
+    /** The gas in the cylinders, side by side to work out two of them at once. An odd one has a neighbour that nobody hears. */
+    struct alignas(16) Gas {
+        double sinAt[MOST_CYLINDERS]{}, cosAt[MOST_CYLINDERS]{};                               // of the angle where each fires
+        double V[MOST_CYLINDERS]{}, P[MOST_CYLINDERS]{}, warmth[MOST_CYLINDERS]{};              // volume, pressure, temperature times RGAS
+        double perVolume[MOST_CYLINDERS]{}, perMass[MOST_CYLINDERS]{};                          // one over them
+        double burnt[MOST_CYLINDERS]{}, rise[MOST_CYLINDERS]{}, work[MOST_CYLINDERS]{};         // in this step: heat, pressure, and what the crank gets
     };
     struct Header { Pipe pipe; int bank = 0; double U = 0, Ulast = 0; };
     struct Bank {
@@ -394,6 +439,7 @@ private:
     };
 
     List<Cylinder, MOST_CYLINDERS> cyls;
+    Gas gas;
     List<Header, MOST_CYLINDERS> headers;
     List<Bank, MOST_BANKS> banks;
     Pipe duct;
@@ -404,7 +450,8 @@ private:
     Biquad head, needle;
 
     double Vd = 0, Vc = 0, crankR = 0, rodL = 0, pistonA = 0;
-    double Aex = 0, Ain = 0, Athr = 0, Vpl = 0;
+    double Aex = 0, Ain = 0, Athr = 0, Vpl = 0, walls = 0;
+    double perExhaust = 0, perIntake = 0;         // one over the degrees each valve stays open
 
     int    wait = 0;                              // steps until the next controls()
     double omega = 0, thetaDeg = 0, vel = 0, crankSin = 0, crankCos = 1;
@@ -419,7 +466,7 @@ private:
     double running = 0;                           // pump injectors
     double ease = 1;                              // 0 lets a diesel knock and hiss in full, see hissing()
     double hush = 1, calm = 0.2, rush = 0, rushRef = 1, exDull = 1, exBright = 1, inDull = 1, inBright = 1;     // flow noise, see hissing()
-    double bright = 1, heldBack = 0, burble = 1, gust = 0, inside = 0;
+    double bright = 1, heldBack = 0, burble = 1, within = 0, gust = 0, inside = 0;
     double heat = 0.4;
     double coasting = 0, fuelCut = 0;
     bool   limiting = false, overrun = false, held = false, muteExtras = false;
@@ -460,9 +507,7 @@ private:
         for (int i = 0; i < n; ++i) {
             Cylinder& c = cyls[i];
             c.s = spec.cyl[i];
-            c.sinAt = std::sin(c.s.fireDeg * PI / 180); c.cosAt = std::cos(c.s.fireDeg * PI / 180);
             c.trim = 1 + 0.012 * rng.bi();
-            c.V = volume(-c.sinAt, c.cosAt); c.m = PATM * c.V / (RGAS * 400);   // where the first step finds it
             const double Sr = 0.28 * pistonA * spec.breath;
             c.runner.init(spec.runnerLen * (1 + 0.008 * rng.bi()), Sr, cIn, rhoIn, 6500, 1.0, 0, tank);   // no broadband loss: it would act as an air leak
             int h = c.s.header;
@@ -475,6 +520,13 @@ private:
             }
             c.header = h;
         }
+        for (int i = 0; i < MOST_CYLINDERS; ++i) {
+            const double at = spec.cyl[i < n ? i : 0].fireDeg * PI / 180, V = volume(-std::sin(at), std::cos(at)), m = PATM * V / (RGAS * 400);     // where the first step finds it
+            gas.sinAt[i] = std::sin(at); gas.cosAt[i] = std::cos(at);
+            gas.V[i] = V; gas.perVolume[i] = 1 / V; gas.P[i] = PATM; gas.perMass[i] = 1 / m; gas.warmth[i] = RGAS * 400;
+            if (i < n) cyls[i].m = m;
+        }
+        perExhaust = 1 / (spec.evc - spec.evo); perIntake = 1 / (spec.ivc - spec.ivo);
         for (int b = 0; b < nb; ++b) {
             Bank& bk = banks[b];
             for (auto& p : spec.exhaust) {
@@ -512,13 +564,13 @@ private:
     }
 
     // ---- geometry ------------------------------------------------------------
-    double volume(double sine, double cosine) const {
-        const double s = crankR * sine;
-        return Vc + pistonA * (crankR + rodL - crankR * cosine - std::sqrt(rodL * rodL - s * s));
+    template <class X> X volume(X sine, X cosine) const {
+        const X s = crankR * sine;
+        return Vc + pistonA * (crankR + rodL - crankR * cosine - root(rodL * rodL - s * s));
     }
     // Opening of a valve (smooth cam) at an angle, 0..1.
-    static double lift(double ph, double from, double to) {
-        const double u = (ph - from) / (to - from);
+    static double lift(double ph, double from, double per) {
+        const double u = (ph - from) * per;
         if (u <= 0 || u >= 1) return 0;
         const double s = arch(u);
         return s * s * (1.35 - 0.35 * s * s);
@@ -597,6 +649,7 @@ private:
         heldBack = (0.12 - 0.064 * ease) * (1 - load); burble = 1 + ease * (1 - load) * (1 - load);      // burble: the pulses stand out more at low load
         gust = 0.8 * ease * (1 - load);                                                                  // at low load it hisses in puffs
         inside = muteExtras || plain ? 0 : ease * (1 - loose);
+        within = inside / burble;
     }
 
     // ---- combustion ------------------------------------------------------------
@@ -649,7 +702,7 @@ private:
     }
 
     double burnHeat(Cylinder& c, double ph) {                            // ph: -360..360 around TDC
-        if (!c.burning || ph < c.burnStart) return 0;
+        if (ph < c.burnStart) return 0;
         double u = (ph - c.burnStart) / c.burnDur, x;
         if (u >= 1) { x = 1; c.burning = false; }
         else if (spec.diesel) {                                          // premixed "clack", then the slow burn
@@ -663,61 +716,79 @@ private:
         return dq;
     }
 
-    // Compression/expansion, heat release, wall losses, crank torque.
-    void compress(Cylinder& c, double Vn, double ph, double dTheta, double& torque, double& knock) {
-        const double P0 = c.P, inv = 1 / Vn, r = (Vn - c.V) * inv;
-        c.P *= 1 - GAM * r + 0.5 * GAM * (GAM - 1) * r * r;
-        double dq = burnHeat(c, ph);
-        c.T = c.P * Vn / (c.m * RGAS);
-        const double hA = 1500 * pistonA * (0.25 + c.P * 4e-7) * (0.4 + omega * 2.2e-3);
-        dq -= hA * (c.T - 460) * DT * 2.2;
-        c.P += (GAM - 1) * dq * inv;
-        if (c.P < 3000) c.P = 3000;
-        if (!held && dTheta > 1e-7) torque += (0.5 * (P0 + c.P) - PATM) * (Vn - c.V) / dTheta;
-        knock += c.P - P0;
-        c.V = Vn;
+    // Compression/expansion, heat release, wall losses. X: a double for one cylinder, Two for a pair.
+    template <class X> void compress(int i) {
+        const auto of = [i](double* list) -> X& { return *reinterpret_cast<X*>(list + i); };
+        X &V = of(gas.V), &P = of(gas.P), &warmth = of(gas.warmth), &perVolume = of(gas.perVolume);
+        const X sinAt = of(gas.sinAt), cosAt = of(gas.cosAt), P0 = P;
+        const X Vn = volume<X>(crankSin * cosAt - crankCos * sinAt, crankCos * cosAt + crankSin * sinAt), inv = 1 / Vn, r = (Vn - V) * inv;
+        X now = P * (1 - GAM * r + 0.5 * GAM * (GAM - 1) * r * r);
+        warmth = now * Vn * of(gas.perMass);
+        const X lost = walls * (0.25 + now * 4e-7) * (warmth * (1 / RGAS) - 460);
+        now = floored(now + (GAM - 1) * (of(gas.burnt) - lost) * inv, 3000);
+        if (!held) of(gas.work) = (0.5 * (P0 + now) - PATM) * (Vn - V);
+        of(gas.rise) = now - P0;
+        P = now; V = Vn; perVolume = inv;
     }
 
-    // Move mass across a cylinder boundary (md > 0 leaves). fresh: share of incoming gas that can burn.
-    void moveMass(Cylinder& c, double md, double Tin, double fresh) {
+    // Move mass across a cylinder boundary (md > 0 leaves). warm: RGAS times the temperature of incoming gas, fresh: the share of it that can burn.
+    void moveMass(int i, double md, double warm, double fresh) {
+        Cylinder& c = cyls[i];
         const double dm = md * DT;
+        double P = gas.P[i];
         if (dm >= 0) {
-            const double f = std::min(0.5, dm / c.m);
-            c.P -= GAM * RGAS * c.T * dm / c.V;
+            const double f = std::min(0.5, dm * gas.perMass[i]);
+            P -= GAM * gas.warmth[i] * dm * gas.perVolume[i];
             c.m *= 1 - f; c.mf = std::min(c.mf * (1 - f), c.m * 0.97);
         } else {
-            c.P -= GAM * RGAS * Tin * dm / c.V;
+            P -= GAM * warm * dm * gas.perVolume[i];
             c.m -= dm; c.mf -= dm * fresh;
         }
-        c.P = std::max(c.P, 3000.0);
-        c.T = c.P * c.V / (c.m * RGAS);
+        P = std::max(P, 3000.0);
+        gas.P[i] = P; gas.perMass[i] = 1 / c.m; gas.warmth[i] = P * gas.V[i] * gas.perMass[i];
     }
 
     // ---- a piston and its valves --------------------------------------------------
-    void stepCylinder(Cylinder& c, double dTheta, double& torque, double& knock, double& runnerFlow) {
-        double a = thetaDeg - c.s.fireDeg;                               // 0..720, 0 = firing TDC
+    void turn(int i) {
+        Cylinder& c = cyls[i];
+        double a = thetaDeg - c.s.fireDeg;                               // 0 = firing TDC
         if (a < 0) a += 720;
-        const double ph = a > 360 ? a - 720 : a;
-        if (c.lastPh < -75 && ph >= -75) armCombustion(c);
+        if (a >= c.next || a < c.at) happen(c, a);
+        c.at = a;
+        gas.burnt[i] = c.burning ? burnHeat(c, a > 360 ? a - 720 : a) : 0;
+    }
+
+    /** What comes once per cycle: the spark, the injector and the valves that shut. */
+    void happen(Cylinder& c, double a) {
+        constexpr double ARM = 720 - 75, CAM = 720 - 14, NEEDLE = 8;
+        const auto passes = [&](double mark) { return c.at < mark && a >= mark; };
+        const bool round = a < c.at;                                     // a new cycle
+        if (passes(ARM) && c.at > 360) armCombustion(c);
         if (spec.pumpInjector && running > 0 && !muteExtras) {
             // Injector follower load, then needle closure.
-            if (c.lastPh < -14 && ph >= -14)
-                cam += running * c.trim * (0.8 + 0.3 * camNoise.bi());
-            if (c.lastPh < 8 && ph >= 8 && c.Q > 0 && c.burning)
-                seat += running * (0.6 + 0.8 * thr) * (1 + 0.25 * camNoise.bi());
+            if (passes(CAM) && c.at > 360) cam += running * c.trim * (0.8 + 0.3 * camNoise.bi());
+            if ((round || c.at < NEEDLE) && a >= NEEDLE && c.Q > 0 && c.burning) seat += running * (0.6 + 0.8 * thr) * (1 + 0.25 * camNoise.bi());
         }
-        valveTicks(c, a);
-        c.lastPh = ph;
+        const bool in = passes(spec.ivc), out = passes(spec.evc) && c.at > 90;
+        if (in || out) {
+            const double n = 0.25 + rpm() / spec.redline, loud = spec.diesel || spec.plain ? n * n : n * (1 + 0.2 * n);
+            if (in) tick += loud * (0.7 + 0.5 * rng.uni());
+            if (out) tick += loud * (0.5 + 0.5 * rng.uni());
+        }
+        c.next = 1e9;
+        for (const double mark : {NEEDLE, spec.evc, spec.ivc, ARM, CAM}) if (mark > a) c.next = std::min(c.next, mark);
+    }
 
-        compress(c, volume(crankSin * c.cosAt - crankCos * c.sinAt, crankCos * c.cosAt + crankSin * c.sinAt), ph, dTheta, torque, knock);
-
-        const double Aev = Aex * lift(a, spec.evo, spec.evc);
+    void breathe(int i, double& runnerFlow) {
+        static constexpr Air PORT{850}, INLET{315};
+        Cylinder& c = cyls[i];
+        const double Aev = Aex * lift(c.at, spec.evo, perExhaust);
         if (Aev > 1e-9) {
             Header& h = headers[c.header];
             double Up;
             const double Pp = PATM + 2 * h.pipe.outB + h.pipe.Z * (h.Ulast - c.Ux);
-            const double md = valveFlow(c.P, c.T, c.V, Pp, 850, h.pipe.Z, Aev, Up);
-            moveMass(c, md, 850, 0);
+            const double md = valveFlow(gas.P[i], gas.warmth[i], GAM * DT * gas.perVolume[i], Pp, PORT, h.pipe.Z, Aev, Up);
+            moveMass(i, md, PORT.warm, 0);
             Up *= (1 + 0.04 * rush * spec.exNoise * rng.bi());        // turbulent jet at the valve
             c.Ux = Up; h.U += Up;
             exFlow += std::max(0.0, md) * DT * 6;
@@ -725,14 +796,14 @@ private:
 
         c.runner.arrive();
         double Up = 0;
-        const double Aiv = Ain * lift(a, spec.ivo, spec.ivc);
+        const double Aiv = Ain * lift(c.at, spec.ivo, perIntake);
         if (Aiv > 1e-9) {
-            const double md = valveFlow(c.P, c.T, c.V, PATM + 2 * c.runner.outB, 315, c.runner.Z, Aiv, Up);
-            if (md >= 0) { c.back += md * DT * (1 - c.mf / c.m); moveMass(c, md, 315, 1); }
+            const double md = valveFlow(gas.P[i], gas.warmth[i], GAM * DT * gas.perVolume[i], PATM + 2 * c.runner.outB, INLET, c.runner.Z, Aiv, Up);
+            if (md >= 0) { c.back += md * DT * (1 - c.mf * gas.perMass[i]); moveMass(i, md, INLET.warm, 1); }
             else {
                 const double dm = -md * DT, burnt = std::min(c.back, dm), share = burnt / std::max(1e-12, dm);       // re-breathes its own exhaust first
                 c.back -= burnt;
-                moveMass(c, md, 315 + 250 * share, 1 - share);
+                moveMass(i, md, RGAS * (315 + 250 * share), 1 - share);
             }
         }
         const double back = pPlenum - PATM - c.runner.outF;
@@ -745,7 +816,8 @@ private:
         duct.arrive();
         // The duct's engine end is at the throttle, its far end is the open inlet.
         double Ud = 0;
-        const double md = valveFlow(pPlenum, 320, Vpl, PATM + boost + 2 * duct.outB, 310, duct.Z, Athr * open, Ud);
+        static constexpr Air OUTSIDE{310};
+        const double md = valveFlow(pPlenum, RGAS * 320, GAM * DT / Vpl, PATM + boost + 2 * duct.outB, OUTSIDE, duct.Z, Athr * open, Ud);
         pPlenum += 1.4 * DT / Vpl * (runnerFlow * pPlenum - md * RGAS * 312);
         if (omega < 5) pPlenum += (PATM - pPlenum) * DT * 3;
         pPlenum = clampd(pPlenum, 0.12 * PATM, 6 * PATM);
@@ -805,11 +877,11 @@ private:
             double rad = (p.outF - low) * burble + (0.12 - heldBack) * low;
             const double flow = std::fabs(p.outF - back);
             b.flow += (flow - b.flow) * DT * 6;
-            const double puff = 1 - gust + gust * std::min(flow / (b.flow + 1e-9), 4.0);
+            const double puff = gust > 0 ? 1 - gust + gust * std::min(flow / (b.flow + 1e-9), 4.0) : 1;
             b.n1.a = bright;
             double nz = b.n1.lp(rng.bi()); nz -= b.n2.lp(nz);
             nz *= flow * puff * 0.022 * rush * spec.exNoise * roar;
-            rad += nz * (1 - inside); b.fIn += nz * inside / burble;      // hiss from inside the tailpipe takes on its sound
+            rad += nz * (1 - inside); b.fIn += nz * within;               // hiss from inside the tailpipe takes on its sound
             p.send(b.fIn, back);
             rad = b.air.lp(rad + cutout * b.vent);
             exL += rad * b.panL; exR += rad * b.panR;
@@ -851,14 +923,6 @@ private:
     }
 
     // ---- valve train, block -----------------------------------------------------------------
-    void valveTicks(Cylinder& c, double a) {
-        const double prev = c.lastPh < 0 ? c.lastPh + 720 : c.lastPh;
-        const bool in = prev < spec.ivc && a >= spec.ivc, out = prev < spec.evc && a >= spec.evc && prev > 90;
-        if (!in && !out) return;
-        const double n = 0.25 + rpm() / spec.redline, loud = spec.diesel || spec.plain ? n * n : n * (1 + 0.2 * n);
-        if (in) tick += loud * (0.7 + 0.5 * rng.uni());
-        if (out) tick += loud * (0.5 + 0.5 * rng.uni());
-    }
     void stepMechanical(double knock, double& mech) {
         const double k = knockHp.hp(knock) * 2.2e-4;
         clunk -= clunk * DT * 420;

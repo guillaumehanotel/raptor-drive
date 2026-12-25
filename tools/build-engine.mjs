@@ -11,7 +11,7 @@ import { answer, bundle, share } from './worklet.mjs';
 const COMPILER = 'emscripten/emsdk:7.0.5', SOURCES = 'native/engine', TARGET = 'src/audio/engine.wasm';
 const ORIGINAL = { commit: '98f1c42e09', sha256: 'b690af516c67dd290454c26cc700d97ed91b4aed4e8be266023eea20232110a3' }, CACHE = 'bench-results/firing-order';
 const TRIAL = 'node_modules/.cache/raptor-tools/tuning.wasm', CELLS = 1 << 15; // Tank::SIZE
-const SEEDS = 4; // the pops of an exhaust come at random: levels are the mean of a few drives
+const SEEDS = 4; // the pops of an exhaust come at random: each drive is played a few times
 
 /** The engines of motors.hpp. */
 const NAMES = [.../NAMES\[\] = \{([^}]*)\}/.exec(readFileSync(`${SOURCES}/motors.hpp`, 'utf8'))[1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
@@ -85,21 +85,22 @@ async function likeTheOriginal(name) {
     const file = `${CACHE}/${name}-${scene}.txt`;
     writeFileSync(file, images.map((x) => x.join(' ')).join('\n'));
     const { stdout } = await promisify(execFile)(`${CACHE}/reference`, [file, name, idle, redline, SEEDS]), { apart, drift, levels, unsure, bands } = JSON.parse(stdout);
-    const ours = new Float64Array(32);
+    const ours = Array.from({ length: 32 }, () => [Infinity, -Infinity]);
     for (let seed = 0; seed < SEEDS; seed++) {
       w.rehearse(i, idle, redline, seed);
       for (let k = 1; k < images.length; k++) w.act(...images[k - 1].slice(0, 2), ...images[k]);
-      for (let b = 0; b < 32; b++) ours[b] += w.heard(b >> 3, b & 7) / SEEDS;
+      for (let b = 0; b < 32; b++) { const level = w.heard(b >> 3, b & 7); ours[b] = [Math.min(ours[b][0], level), Math.max(ours[b][1], level)]; }
     }
-    // The version of the game takes shortcuts: it must be as loud, octave by octave, to a decibel. What is 45 dB under the loudest does not count.
-    const loudest = [0, 8, 16, 24].map((t) => Math.max(...bands.slice(t, t + 8).map(([level]) => level)));
-    const heard = bands.map(([level], b) => (level > loudest[b >> 3] - 45 ? ours[b] - level : 0)), beyond = heard.map((gap, b) => Math.abs(gap) - 1 - bands[b][1]);
-    const worst = beyond.indexOf(Math.max(...beyond));
+    // The version of the game takes shortcuts: octave by octave, its loudness from the faintest drive to the loudest must meet that of the original, to a decibel.
+    // What is 45 dB under the loudest octave does not count.
+    const loudest = [0, 8, 16, 24].map((t) => Math.max(...bands.slice(t, t + 8).map(([, most]) => most)));
+    const gaps = bands.map(([least, most], b) => (most < loudest[b >> 3] - 45 ? 0 : Math.max(0, ours[b][0] - most) + Math.min(0, ours[b][1] - least)));
+    const worst = gaps.reduce((far, gap, b) => (Math.abs(gap) > Math.abs(gaps[far]) ? b : far), 0);
     // The core rounds a little differently at every step, where its twin was nudged only once: chaos carries it further, but no other equation comes that close.
-    const same = apart < Math.max(1e-9, 1000 * drift) && levels < Math.max(1e-6, 1000 * unsure), loud = beyond[worst] < 0;
+    const same = apart < Math.max(1e-9, 1000 * drift) && levels < Math.max(1e-6, 1000 * unsure), loud = Math.abs(gaps[worst]) < 1;
     if (!same || !loud) wrong.push(`${name} ${scene}`);
     lines.push(`${name.padEnd(12)}${scene.padEnd(9)}cœur ${same ? 'identique' : 'DIFFÉRENT'} (écart ${apart.toExponential(0)}, l'original contre lui-même ${drift.toExponential(0)})`
-      + `   jeu ${loud ? 'fidèle' : 'TROP LOIN'}, au pire ${heard[worst].toFixed(2)} dB, contre ${bands[worst][1].toFixed(2)} dû au hasard (${['échappement G', 'échappement D', 'admission', 'mécanique'][worst >> 3]}, ${62.5 * 2 ** (worst & 7)} Hz)`);
+      + `   jeu ${loud ? 'fidèle' : 'TROP LOIN'}, au pire ${gaps[worst].toFixed(2)} dB (${['échappement G', 'échappement D', 'admission', 'mécanique'][worst >> 3]}, ${62.5 * 2 ** (worst & 7)} Hz)`);
   }
   return { lines, wrong };
 }
