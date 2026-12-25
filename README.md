@@ -592,6 +592,12 @@ Les valeurs qui suivent sont celles du Ranger.
 - **Touches tenues** : S tenue depuis le tremplin lance le salto arrière ; Z et Q/D seulement si le vol dure assez pour un tour
   complet (`FREE.wholeTurn`) et sans boost.
 
+### Arches
+
+Passer sous une arche, au volant et dans n'importe quel véhicule, le lance à 666 km/h pendant 6,6 s (`RUSH` dans `src/vehicle.ts`).
+On ne garde que la direction ; le temps restant s'affiche avec les figures. Une autre arche relance le compte, un choc
+frontal ou un tonneau l'arrête. Ensuite le véhicule revient doucement à sa vitesse. `node tools/check-arches.mjs [véhicules…]` le vérifie en jeu.
+
 ### Physique « Libre »
 
 Deux physiques au choix dans « Paramètres ». **Libre** est celle de départ (tant que « Default » n'a pas été choisie). Elle

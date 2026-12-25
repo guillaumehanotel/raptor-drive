@@ -190,6 +190,10 @@ export const GEOLOGY: EventKind[] = [
       const near = field.away(h.x, h.z);
       if (!h.data.go && (near < 78 || (field.honked < 1 && near < 160) || (field.shake > 0.3 && near < 400))) { h.data.go = field.time; field.sound.play('crack', { x: h.x, y: h.y + rise, z: h.z }, 1.5, 160, 0.7); }
       const t = h.data.go ? field.time - h.data.go : 0;
+      // Under it before it comes down.
+      const { truck } = field, dx = truck.x - h.x, dz = truck.z - h.z, across = dx * Math.cos(h.yaw) - dz * Math.sin(h.yaw), depth = dx * Math.sin(h.yaw) + dz * Math.cos(h.yaw), was = h.data.depth;
+      if (was !== undefined && was > 0 !== depth > 0 && Math.abs(was - depth) < 20 && Math.abs(across) < span && truck.y < h.y + rise && t < 2.6 && !field.walker) field.vehicle.rush();
+      h.data.depth = depth;
       if (t && t - dt < 2.6 && t >= 2.6) { field.sound.play('blast', h, 0.9, 170, 0.45); field.shake = Math.max(field.shake, smooth(220, 30, near)); }
       for (const [k, f] of falls.entries()) {
         const s = t - 1.1 - f.when, stays = f.y < rise * 0.42, drop = stays || s < 0 ? 0 : 4.9 * s * s, tremble = t > 0 && s < 0 ? 0.06 * Math.sin(field.time * 40 + k) : 0, floor = f.size * 0.3;

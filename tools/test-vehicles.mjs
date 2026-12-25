@@ -57,6 +57,7 @@ async function drive({ cars, overrides }) {
   terrain.surface = () => surface;
   terrain.slick = () => 0;
   terrain.blocked = () => false;
+  terrain.throughArch = () => false;
 
   const reports = {};
   for (const car of cars) {

@@ -6,6 +6,7 @@ import { COUNT, type Generation, LATEST, pure, sharesOf, type Weights } from './
 import RAPIER from '@dimforge/rapier3d-compat';
 import { CELLS, CHUNK, SIDE, World } from './worldgen';
 import { facets, ROOM } from './facets';
+import { goesUnder } from './landmarks';
 import { type BiomeAttributes, FADE, FADING, type GroundMaterials, GroundMesh, MIXED, SUN_HOUR } from './ground';
 import { SETTLED } from './settled-sand';
 import { sunlit } from './sun';
@@ -495,6 +496,16 @@ export class Terrain {
   /** The ground around, the coarse squares first. */
   *sheets(): Iterable<Sheet> {
     for (let level = COARSE; level >= 0; level--) for (const { sheet } of this.grounds[level].values()) yield sheet;
+  }
+
+  /** The arch gone through between two points close to each other, among the rocks already there. */
+  throughArch(from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }): boolean {
+    const cx = Math.floor(to.x / CHUNK), cz = Math.floor(to.z / CHUNK);
+    for (let i = cx - 1; i <= cx + 1; i++) for (let j = cz - 1; j <= cz + 1; j++) {
+      const rock = this.standing.get(id(i, j))?.tile.landmark;
+      if (rock && goesUnder(rock, from, to)) return true;
+    }
+    return false;
   }
 
   /** The finest level known in the middle of a tile. */

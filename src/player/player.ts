@@ -237,6 +237,7 @@ export class Hero {
   step(input: DriveInput, dt: number): void {
     const { vehicle, intent, walk, set: { weather } } = this;
     if (this.state === 'driving') {
+      vehicle.driven = true;
       vehicle.update(this.leaving > 0 ? BRAKE : input, dt);
       return;
     }

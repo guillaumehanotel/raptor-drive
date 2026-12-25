@@ -135,6 +135,30 @@ export function distanceTo(l: Landmark): Distance {
   return distance;
 }
 
+/** Whether the way from one point to the next goes through the opening of an arch. Nothing solid lets anybody through elsewhere. */
+export function goesUnder(l: Landmark, from: Point, to: Point): boolean {
+  if (l.kind !== 'arch') return false;
+  const c = Math.cos(l.yaw), s = Math.sin(l.yaw), depth = (p: Point) => (p.x - l.x) * s + (p.z - l.z) * c, a = depth(from), b = depth(to);
+  if (a > 0 === b > 0) return false;
+  const t = a / (a - b), at = (u: number, v: number) => (u + (v - u) * t) / l.size;
+  const x = at(from.x - l.x, to.x - l.x) * c - at(from.z - l.z, to.z - l.z) * s, y = at(from.y - l.y, to.y - l.y);
+  const { x: middle, half, top } = openingOf(l);
+  return Math.abs(x - middle) < half && y < top;
+}
+interface Point { x: number; y: number; z: number }
+
+/** Where the hole of an arch is and how high it goes, for size 1. */
+const openings = new WeakMap<Landmark, { x: number; half: number; top: number }>();
+function openingOf(l: Landmark): { x: number; half: number; top: number } {
+  let opening = openings.get(l);
+  if (!opening) {
+    const { ring, fin } = shapeOf(l);
+    opening = ring ? { x: 0, half: ring.span, top: ring.rise } : { x: fin!.holeX, half: fin!.holeW, top: fin!.holeY + fin!.holeH };
+    openings.set(l, opening);
+  }
+  return opening;
+}
+
 /** Height of the sand banked against the foot of a landmark, 0 away from it (world metres above l.y). */
 export function landmarkSand(l: Landmark, wx: number, wz: number, windX: number, windZ: number): number {
   const reach = 18 * l.size;

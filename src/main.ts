@@ -836,6 +836,7 @@ async function main(): Promise<void> {
       driving: !on && (vehicle.boosting || input.throttle > 0 || input.reverse > 0),
       boosting: !on && vehicle.boosting,
       mega: on ? 0 : vehicle.megaLeft,
+      rush: on ? 0 : vehicle.rushLeft,
       parked: on ? truck : null,
       kills: zombies.enabled ? zombies.kills : null,
     }, dt));

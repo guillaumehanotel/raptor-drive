@@ -37,6 +37,7 @@ export interface HudState {
   driving: boolean; // a pedal is pressed
   boosting: boolean;
   mega: number; // s left of the stronger boost
+  rush: number; // s left of the speed of an arch
   kills: number | null; // monsters run over, null without monsters
   parked: { x: number; z: number } | null; // the vehicle, when Pete is on foot
 }
@@ -266,6 +267,8 @@ export class Hud {
     if (sliding) setText($('drift-value'), s.drifting ? degrees(drift.angle) : `${decimal(drift.time)} s`);
     $('drift').classList.toggle('done', !s.drifting);
 
+    setHidden($('rush'), s.rush <= 0);
+    if (s.rush > 0) setText($('rush-value'), `${decimal(s.rush)} s`);
     setHidden($('mega'), s.mega <= 0);
     if (s.mega > 0) setText($('mega-value'), `${Math.ceil(s.mega)} s`);
     const { mega } = this;

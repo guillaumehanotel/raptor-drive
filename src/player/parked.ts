@@ -60,6 +60,7 @@ export class Parked {
     }
     const v = chassis.linvel();
     this.input.handbrake = this.brake || Math.hypot(v.x, v.z) < HOLD;
+    vehicle.driven = false;
     vehicle.update(this.input, dt);
   }
 

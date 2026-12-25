@@ -53,6 +53,9 @@ const NOSE = new THREE.Vector3(0, 0, 1);
 const FLAT = new THREE.Vector3();
 const LAUNCH = { full: 4, over: 16 }; // m/s: `launch` counts whole below, no more above
 const HURRY = { from: 1.03, slow: 0.5, spin: 2.5 }; // times the boosted top speed, 1/s, rad/s
+const DAMPING = 0.05; // 1/s, of the speed
+/** Under an arch: that fast at once, whatever the vehicle. `push`: m/s², `settle`: s after which losing half of it is a crash. `align`, `spin`: 1/s and rad/s, how it is kept straight. */
+const RUSH = { speed: 666 / 3.6, time: 6.6, push: 600, settle: 0.6, step: 12, align: 9, spin: 7 };
 const FOLDING = { after: 0.3, out: 3.5, back: 9 }; // s in the air, then 1/s
 const LEAN_CENTER = new THREE.Vector3(0, 0.6, 0); // the body swings around this point, at sill height
 
@@ -211,6 +214,11 @@ export class Vehicle {
   private boostTime = 0;   // s since the boost started, runs back once released
   /** s left of the stronger boost earned by landing a somersault. */
   megaLeft = 0;
+  /** s left at the speed given by an arch. */
+  rushLeft = 0;
+  /** Somebody drives it: an empty one goes under the arches like anything else. */
+  driven = true;
+  private readonly before = new THREE.Vector3(NaN); // where it was at the last step
   private flipped = 0;     // rad of somersault since the takeoff, forward and backward cancel out
   private slide = 0;       // 0 = full grip, 1 = fully sliding
   private slip = 0;        // rad, nose angle relative to the direction of travel (positive = nose to the left)
@@ -317,7 +325,7 @@ export class Vehicle {
       RAPIER.RigidBodyDesc.dynamic()
         .setTranslation(spawn.x, spawn.y, spawn.z)
         .setCanSleep(false)
-        .setLinearDamping(0.05)
+        .setLinearDamping(DAMPING)
         .setAngularDamping(0.4),
     );
     const halfX = pod ? 1.5 : sized ? sized.halfX : taxi ? 0.68 : van ? 0.81 : bike ? 0.235 : peugeot ? 0.93 : BODY_WIDTH / 2;
@@ -416,6 +424,8 @@ export class Vehicle {
     if (!this.chassis.mass()) return;
     const turn = input.steer;
     const { forward, planar, heading } = this.motion();
+    this.crossArches(dt);
+    if (this.rushLeft) input = { ...input, throttle: 0, reverse: 0, handbrake: false, boost: true };
     this.braking = forward > 3 ? Math.max(input.reverse, Number(input.handbrake)) : 0;
 
     const grounded = [0, 1, 2, 3].some((i) => this.controller.wheelIsInContact(i));
@@ -462,7 +472,7 @@ export class Vehicle {
     this.boosting = input.boost && !input.reverse && !(input.handbrake && !this.drifting) && !this.righting && !this.tippedTime;
     this.boostTime = THREE.MathUtils.clamp(this.boostTime + (this.boosting ? dt : -2 * dt), 0, this.tuning.boostKickTime);
     this.megaLeft = Math.max(0, this.megaLeft - dt);
-    const level = this.boosting ? (this.megaLeft > 0 ? this.tuning.megaBoostLevel : 1) : 0;
+    const level = this.boosting ? (this.megaLeft > 0 || this.rushLeft ? this.tuning.megaBoostLevel : 1) : 0;
     this.boostLevel += (level - this.boostLevel) * (1 - Math.exp(-(this.boosting ? 14 : 6) * dt));
     // On the ground the boost is also a floored throttle. In the air that key tilts the truck: leave it alone.
     const driven = this.boosting ? { ...input, throttle: 1 } : input;
@@ -486,8 +496,9 @@ export class Vehicle {
     if (grounded) {
       this.catchLanding();
       this.dragInSand(dt);
-      if (this.hurried) this.calmDown(dt);
+      if (this.hurried && !this.rushLeft) this.calmDown(dt);
     }
+    if (this.rushLeft) this.holdRush(grounded, dt);
     this.swing(dt);
     if (this.crank && driven.throttle && !input.handbrake) {
       this.crank.rotation.x += Math.min(10, Math.abs(forward) * 1.25 + 2) * dt;
@@ -497,6 +508,38 @@ export class Vehicle {
       const bank = grounded ? -THREE.MathUtils.clamp(Math.atan(lateral / GRAVITY), -0.58 * this.tuning.leanRoll, 0.58 * this.tuning.leanRoll) : 0;
       this.bank = THREE.MathUtils.damp(this.bank, bank, 6, dt);
     }
+  }
+
+  /** Gives the speed of the arches, again from the start when it already has it. */
+  rush(): void {
+    if (!this.driven || this.righting || this.tippedTime) return;
+    this.rushLeft = RUSH.time;
+    this.hurried = true;
+  }
+
+  private crossArches(dt: number): void {
+    this.rushLeft = this.driven && !this.righting && !this.tippedTime ? Math.max(0, this.rushLeft - dt) : 0;
+    const at = this.chassis.translation(), { before } = this;
+    if (!bench && Math.hypot(at.x - before.x, at.y - before.y, at.z - before.z) < RUSH.step && this.terrain.throughArch(before, at)) this.rush();
+    before.set(at.x, at.y, at.z);
+  }
+
+  /** Along its path, or its nose when it hardly moves or backs up. On the ground the speed follows the slope. */
+  private holdRush(grounded: boolean, dt: number): void {
+    const v = this.chassis.linvel(), { forward, planar, heading } = this.motion();
+    if (RUSH.time - this.rushLeft > RUSH.settle && planar < RUSH.speed / 2) { this.rushLeft = 0; return; }
+    const straight = forward > 4, x = straight ? v.x / planar : Math.sin(heading), z = straight ? v.z / planar : Math.cos(heading);
+    const pace = v.x * x + v.z * z, more = THREE.MathUtils.clamp(RUSH.speed * (1 + DAMPING * dt) - pace, -RUSH.push * dt, RUSH.push * dt), n = this.groundNormal();
+    this.chassis.setLinvel({ x: v.x + x * more, y: v.y - (grounded ? ((n.x * x + n.z * z) / n.y) * more : 0), z: v.z + z * more }, true);
+    // The keys held all along do not start a figure when it ends in the air.
+    this.armed.throttle = this.armed.reverse = this.armed.steer = this.auto = false;
+    this.judged = true;
+    this.held = 0;
+    // At that speed one bump would send it off sideways, then on its roof: nose ahead, wheels down.
+    const up = grounded ? n : UP, ahead = new THREE.Vector3(x, 0, z).projectOnPlane(up).normalize(), side = new THREE.Vector3().crossVectors(up, ahead);
+    const turn = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, up, ahead)).multiply(this.rotation().invert());
+    if (turn.w < 0) turn.set(-turn.x, -turn.y, -turn.z, -turn.w);
+    this.chassis.setAngvel(new THREE.Vector3(turn.x, turn.y, turn.z).multiplyScalar(2 * RUSH.align).clampLength(0, RUSH.spin), true);
   }
 
   /** The body leans against the acceleration really felt since the last step. */
@@ -1069,6 +1112,7 @@ export class Vehicle {
     this.boostLevel = from.boostLevel;
     this.boostTime = from.boostTime;
     this.megaLeft = from.megaLeft;
+    this.rushLeft = from.rushLeft;
     this.travelHeading = from.travelHeading;
     this.write(this.previous);
     this.write(this.current);
@@ -1109,6 +1153,7 @@ export class Vehicle {
 
   private put(pos: THREE.Vector3, q: THREE.Quaternion, speed: number): void {
     this.hurried = false;
+    this.rushLeft = 0;
     this.chassis.setTranslation(pos, true);
     this.chassis.setRotation(q, true);
     const velocity = new THREE.Vector3(0, 0, speed).applyQuaternion(q);
