@@ -14,6 +14,17 @@ Environ 1 h pour les séries utiles, 3 h en tout ; Ctrl+C puis la même commande
 `bench-results/measure/raptor-<machine>.json.gz`. Critères sur trois passages : p95 ≤ 35 ms, p99 ≤ 52 ms, moins d'une
 image sur 1 000 au-delà de 70 ms, aucune au-delà de 100 ms, temps simulé ≥ 99 %, vue complète ≥ 99 % du trajet.
 
+## Le son : dans son budget sur la tour, à mesurer ailleurs
+Le moteur simulé (25/12/2026) se calcule sur le fil audio, qui a 2,67 ms par bloc. Sur la tour, pour 99 % des blocs : 58 µs (tuk-tuk)
+à 160 µs (V8) pour le moteur, 136 à 273 µs pour tout le son. Budget : 200 et 375 µs, soit 0,8 et 1,5 ms sur un portable supposé
+quatre fois plus lent. Avant l'allègement du cœur, les V8 prenaient 206 µs.
+
+Sur le PC banal imité, avec le son et le véhicule le plus lourd (`SOUND=1`, `car=batmobile`, trois passages chacun) : 94,7 images/s
+contre 90,9 avec l'ancien moteur, écart non concluant, donc rien de perdu ; page 12 % moins gourmande en processeur ; aucune coupure.
+
+Reste à faire sur le portable et sur un téléphone : ouvrir `?audio-lab`, « Mesurer », puis « Copier ». Le jeu revient de lui-même à
+l'ancien moteur si l'essai du chargement dépasse 1 ms par bloc, ou si le son prend plus de 65 % du temps pendant 3 s.
+
 ## Pistes, par intérêt supposé
 1. **Processeur par image** (sans doute la limite du portable) : environ 7 ms pour la page et 6 ms pour le pilote sur le PC
    banal imité. Regrouper les feuilles du sol en peu d'appels, figer les matrices des objets immobiles, rafraîchir
