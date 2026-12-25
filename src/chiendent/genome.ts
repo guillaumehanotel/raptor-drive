@@ -1,0 +1,127 @@
+import { hash, Rng } from './rng';
+
+/** Raised whenever the same genes would no longer build the same creature. An older genome is then refused, not misread. */
+export const VERSION = 1;
+
+export type Plan = 'wilted' | 'beet' | 'spider';
+export const PLANS: readonly Plan[] = ['wilted', 'beet', 'spider'];
+
+/** The six kinds of genes: what it is made of, its sizes, how it walks, how it takes a hit, what it looks like, what it wants. */
+export const SECTIONS = ['anatomy', 'morphology', 'gait', 'physics', 'appearance', 'behavior'] as const;
+export type Section = typeof SECTIONS[number];
+
+export interface Gene {
+  min: number;
+  max: number;
+  /** A count or a choice in a list, never a fraction. */
+  whole?: boolean;
+  /** For the laboratory. */
+  about: string;
+}
+export type Schema = Record<Section, Record<string, Gene>>;
+export type Genes = Record<string, number>;
+
+export interface Genome extends Record<Section, Genes> {
+  version: number;
+  plan: Plan;
+  seed: number;
+}
+
+const round = (value: number, gene: Gene) => (gene.whole ? Math.round(value) : Math.round(value * 10000) / 10000);
+const fit = (value: number, gene: Gene) => round(Math.min(gene.max, Math.max(gene.min, value)), gene);
+
+/** Every gene back within its bounds. */
+export function repair(genome: Genome, schema: Schema): Genome {
+  for (const section of SECTIONS) for (const [name, gene] of Object.entries(schema[section])) {
+    const value = genome[section][name];
+    genome[section][name] = fit(Number.isFinite(value) ? value : (gene.min + gene.max) / 2, gene);
+  }
+  return genome;
+}
+
+/**
+ * A new genome from a seed. Each gene has its own stream: adding a gene to a species leaves the others as they were drawn.
+ * `kin`, when given, is the genome of the colony: the newcomer stays within `spread` of it (0 = a twin, 1 = a stranger).
+ */
+export function conceive(plan: Plan, seed: number, schema: Schema, correlate: (genome: Genome) => void, kin?: Genome, spread = 0.25): Genome {
+  const genome = { version: VERSION, plan, seed: seed >>> 0 } as Genome;
+  for (const section of SECTIONS) {
+    genome[section] = {};
+    for (const [name, gene] of Object.entries(schema[section])) {
+      const rng = new Rng(hash(seed, `${plan}/${section}/${name}`));
+      let value = gene.whole ? rng.int(gene.min, gene.max) : rng.range(gene.min, gene.max);
+      const elder = kin?.[section][name];
+      if (elder !== undefined) value = gene.whole ? (rng.chance(spread) ? value : elder) : elder + (value - elder) * spread;
+      genome[section][name] = fit(value, gene);
+    }
+  }
+  correlate(genome);
+  return repair(genome, schema);
+}
+
+/** What is wrong with the numbers themselves. The anatomy is judged by the species (`flaws`). */
+export function problems(genome: Genome, schema: Schema): string[] {
+  const found: string[] = [];
+  if (genome.version !== VERSION) found.push(`version ${genome.version}, attendue ${VERSION}`);
+  for (const section of SECTIONS) {
+    for (const [name, gene] of Object.entries(schema[section])) {
+      const value = genome[section]?.[name];
+      if (!Number.isFinite(value)) found.push(`${section}.${name} manque`);
+      else if (value < gene.min - 1e-9 || value > gene.max + 1e-9) found.push(`${section}.${name} = ${value}, hors de ${gene.min}..${gene.max}`);
+      else if (gene.whole && !Number.isInteger(value)) found.push(`${section}.${name} = ${value}, attendu entier`);
+    }
+    for (const name of Object.keys(genome[section] ?? {})) if (!schema[section][name]) found.push(`${section}.${name} inconnu`);
+  }
+  return found;
+}
+
+/** A child that differs a little: each gene has `rate` chances to move by up to `strength` of its range. */
+export function mutate(genome: Genome, schema: Schema, correlate: (genome: Genome) => void, rng: Rng, rate = 0.25, strength = 0.2, only?: readonly Section[]): Genome {
+  const child = copy(genome);
+  child.seed = (rng.next() * 4294967296) >>> 0;
+  for (const section of only ?? SECTIONS) for (const [name, gene] of Object.entries(schema[section])) {
+    if (!rng.chance(rate)) continue;
+    const span = gene.max - gene.min;
+    child[section][name] = gene.whole
+      ? fit(child[section][name] + (rng.chance(0.5) ? 1 : -1) * Math.max(1, Math.round(span * strength * rng.next())), gene)
+      : fit(child[section][name] + rng.bell() * span * strength, gene);
+  }
+  correlate(child);
+  return repair(child, schema);
+}
+
+/** A child of two of the same plan: whole sections tend to come from the same parent, so that what goes together stays together. */
+export function cross(a: Genome, b: Genome, schema: Schema, correlate: (genome: Genome) => void, rng: Rng): Genome {
+  if (a.plan !== b.plan) throw new Error(`Croisement impossible entre ${a.plan} et ${b.plan}`);
+  const child = copy(a);
+  child.seed = (rng.next() * 4294967296) >>> 0;
+  for (const section of SECTIONS) {
+    const from = rng.chance(0.5) ? a : b, other = from === a ? b : a;
+    for (const [name, gene] of Object.entries(schema[section])) {
+      const pick = rng.next();
+      child[section][name] = pick < 0.7 ? from[section][name] : pick < 0.85 ? other[section][name] : fit((a[section][name] + b[section][name]) / 2, gene);
+    }
+  }
+  correlate(child);
+  return repair(child, schema);
+}
+
+export function copy(genome: Genome): Genome {
+  const twin = { version: genome.version, plan: genome.plan, seed: genome.seed } as Genome;
+  for (const section of SECTIONS) twin[section] = { ...genome[section] };
+  return twin;
+}
+
+/** As text, to keep or to send. */
+export function encode(genome: Genome): string {
+  return JSON.stringify(copy(genome));
+}
+
+/** From text. Throws on what is not a genome; the numbers are checked by `problems`. */
+export function decode(text: string): Genome {
+  const data = JSON.parse(text) as Partial<Genome>;
+  if (!data || typeof data !== 'object' || !PLANS.includes(data.plan as Plan) || typeof data.seed !== 'number') throw new Error('Ce texte n’est pas un génome');
+  const genome = { version: Number(data.version), plan: data.plan, seed: data.seed >>> 0 } as Genome;
+  for (const section of SECTIONS) genome[section] = { ...(data[section] ?? {}) };
+  return genome;
+}
