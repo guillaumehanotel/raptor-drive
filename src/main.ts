@@ -171,7 +171,8 @@ async function main(): Promise<void> {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
   const scene = new THREE.Scene();
-  const fog = new THREE.Fog(0, 80, 600);
+  const HAZE = { near: 80, share: 0.25, least: 150 }; // m where it begins, at most this share of the sight, m always left by the weather
+  const fog = new THREE.Fog(0, HAZE.near, 600);
   scene.fog = fog;
   /** Builds something, and keeps it out of every picture when the address says so: `render=no-sky`, `no-props`… */
   const shown = <T>(wanted: boolean, build: () => T): T => {
@@ -807,11 +808,13 @@ async function main(): Promise<void> {
     daylight.cover(events.weather);
     storm.veil = events.weather.storm;
     // The haze hides what is not loaded yet, and draws back as the desert comes in.
-    const clear = Math.max(terrain.loadedDistance * clearness(camera.position.x, camera.position.z), 300) * events.weather.sight - 10;
+    const clear = Math.max(Math.max(terrain.loadedDistance * clearness(camera.position.x, camera.position.z), 300) * events.weather.sight - 10, HAZE.least);
     fog.far = clear < fog.far ? clear : Math.min(clear, fog.far + 500 * dt);
     // While blind, the storm advances the sky and can redraw reflections.
     if (storm.blind) perf.pass('storm', () => storm.update(elapsed));
     else storm.update(elapsed);
+    // Beginning beyond its end, it would hide what is close and show what is far.
+    fog.near = Math.min(HAZE.near, HAZE.share * fog.far);
     crossing.hidden = !storm.blind;
     terrain.skyline?.update(dt, x, z, terrain.loadedDistance, (fog.far + 10) / (terrain.viewDistance * clearness(camera.position.x, camera.position.z)));
     const truck = vehicle.body.position;

@@ -6,6 +6,7 @@ interface Pace { rise: number; hold: number; fall: number }
 const JOURNEY: Pace = { rise: 1.3, hold: 1, fall: 2 }; // to another world
 export const HOP: Pace = { rise: 0.35, hold: 0, fall: 0.8 }; // elsewhere in this one
 const SIGHT = { clear: 2000, thick: 100 }; // m, never under the near limit of the fog
+const NATURAL = 0.46; // most of the cloud a natural storm puts before the eye: the haze does the rest
 const CABIN = 2.1; // m around the driver's eye where the sand does not come in
 const SAND = new THREE.Color(0xc08a52);
 
@@ -60,7 +61,7 @@ export class Sandstorm {
 
   /** Once per drawn frame, after the fog has been set for the ground already loaded. */
   update(dt: number): void {
-    const veil = this.phase === 'calm' ? Math.min(0.62, this.veil * 0.62) : 0;
+    const veil = this.phase === 'calm' ? NATURAL * Math.min(1, this.veil) : 0;
     if (this.phase === 'calm' && veil < 0.01) { this.cloud.visible = false; return; }
     if (this.phase === 'rising' && (this.thickness += dt / this.pace.rise) >= 1) {
       this.thickness = 1;
