@@ -15,15 +15,14 @@ Dans l'ordre (mis à jour le 26/12 à 5h30, heure lue sur la machine ; le « 6h3
 estimation fausse) :
 
 1. ~~Première publication~~, ~~labo (LOT 14)~~, ~~accessoires (LOT 12)~~ : faits, publiés, vérifiés en production.
-2. **Lot en cours de publication** (voir juste dessous) : manières par famille, outillage d'évolution (LOT 15), passe
-   artistique n° 2, corrections de performance et scénario de foule (LOT 17). Tout est écrit et contrôlé en local ;
-   reste : fin de la comparaison à 300 km/h, `trials.mjs`, `check-lab`, `check-online` local, commit, push, production.
+2. ~~Manières par famille, outillage d'évolution (LOT 15), passe artistique n° 2, corrections de performance et scénario
+   de foule (LOT 17)~~ : publiés (`adc7993`) et vérifiés en production le 26/12 à 5h30. Détail juste dessous.
 3. Ensuite : quatrième architecture (LOT 16, Chardon roulant) ; planches manquantes de la passe artistique (Pete à pied
    poursuivi, le Raptor) et marche du Flétri (point 6 de la relecture) ; validation et déploiement final (LOT 19-20) ;
    rapport en 15 points.
 4. Puis la mission 2, sans attendre : `docs/mission-refonte-graphique.md`.
 
-### Lot en cours de publication (26/12, 5h30)
+### Dernier lot publié (`adc7993`, 26/12 à 5h28)
 
 - **Manières** (`src/breeds.ts`, `src/chiendent/breed.ts`, `src/zombies.ts`) : la Betterave rugit selon son gène `temper`
   (`roars`), la Mygale arrive de côté selon `strafe` (`flank`, constantes `FLANK`), les Flétris qui errent se rejoignent
@@ -58,6 +57,7 @@ pas être perturbés par les modifications. Le dossier `radio/` y est un lien ve
 | Labo interactif publié | `1bffcbf` le 26/12 à 2h40 : workflow n° 51878188034 réussi ; **vérifié sur le site réel** (`check-lab` et `check-online` « Tout est bon », build servi `index-otqqyi-V.js`) |
 
 | Accessoires publiés | `bbb0db1` le 26/12 à 3h45 : workflow n° 51885691110 réussi ; **vérifié sur le site réel** (`check-online` et `check-lab` « Tout est bon », build servi `index-B78A5BKi.js`) |
+| Manières, banque évoluée, passe artistique n° 2, plafond de foule | `adc7993` le 26/12 à 5h28 : workflow n° 51896708011 réussi ; **vérifié sur le site réel** (`check-online` et `check-lab` « Tout est bon », build servi `index-DiHx9otK.js`, le même que celui du commit reconstruit dans une copie propre) |
 
 Preuves de la vérification en production (`node tools/check-online.mjs https://guillaumehanotel.github.io/raptor-drive/`, Chrome
 sur la carte graphique de la tour, à l'heure de l'horloge) : « Tout est bon ».
@@ -85,6 +85,13 @@ graphique : ouverture sans fichier manquant, partie (10 Flétris et 4 Betteraves
 troupeaux pour 8 créatures poussées), rencontre (3 fauchées à 96 km/h, 14 segments, 185 débris), préférences, labo. `check-lab`
 sur le site réel : 15 contrôles, dont les gènes des trois familles **avec leur chapitre « Accessoires »** (ce contrôle échoue
 sur un build d'avant). Capture regardée : la rencontre dans l'Atacama, créatures devant le Land Cruiser.
+
+Vérification du 26/12 à 5h30, après la publication de `adc7993` : le site sert `index-DiHx9otK.js`, nom obtenu aussi en
+reconstruisant ce commit dans une copie de travail propre (le build du dossier de travail porte un autre nom : il n'est pas
+la référence). `check-online` sur le site réel, carte graphique : ouverture sans fichier manquant, partie (12 Flétris et
+11 Mygales au relevé), autre monde (désert n° 5, 8 troupeaux pour 8 créatures poussées, prêtes quand la tempête retombe),
+rencontre (4 fauchées à 96 km/h, 14 segments, 384 débris), préférences, labo. `check-lab` sur le site réel : 16 contrôles.
+Capture regardée : les trois familles devant le Land Cruiser dans l'Atacama, Mygales violettes et Betteraves à feuilles.
 
 Retour arrière : `git revert` des seuls commits de la mission (jamais de `push --force`).
 
