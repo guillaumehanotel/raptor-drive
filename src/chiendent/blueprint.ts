@@ -11,7 +11,7 @@ export const SPECIES: Record<Plan, Species> = { wilted: WILTED, beet: BEET, spid
 /** A new creature of that family, from a number. */
 export function born(plan: Plan, seed: number, kin?: Genome, spread?: number): Genome {
   const species = SPECIES[plan];
-  return conceive(plan, seed, species.schema, species.correlate, kin, spread);
+  return conceive(plan, seed, species, kin, spread);
 }
 
 /** Why a genome cannot be grown, in plain words; nothing when it can. */

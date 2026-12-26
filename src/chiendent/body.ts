@@ -31,11 +31,27 @@ export class Body {
     return mesh;
   }
 
-  /** What it is doing right now, onto its bones. */
-  pose(motion: Motion): void {
-    const { species, genome, poser } = this.blueprint;
+  private readonly held: { q: THREE.Quaternion; p: THREE.Vector3 }[] = [];
+
+  /** Keeps the pose it has now, to leave it smoothly. */
+  hold(): void {
+    const { bones } = this.skeleton;
+    for (let i = 0; i < bones.length; i++) {
+      const kept = this.held[i] ??= { q: new THREE.Quaternion(), p: new THREE.Vector3() };
+      kept.q.copy(bones[i].quaternion);
+      kept.p.copy(bones[i].position);
+    }
+  }
+
+  /** What it is doing right now, onto its bones. `keep`: 0..1, how much of the pose held is still in it. */
+  pose(motion: Motion, keep = 0): void {
+    const { species, genome, poser } = this.blueprint, { bones } = this.skeleton;
     species.pose(poser, genome, motion);
-    poser.apply(this.skeleton.bones);
+    poser.apply(bones);
+    if (keep > 0 && this.held.length) for (let i = 0; i < bones.length; i++) {
+      bones[i].quaternion.slerp(this.held[i].q, keep);
+      bones[i].position.lerp(this.held[i].p, keep);
+    }
   }
 
   dispose(): void {

@@ -118,10 +118,12 @@ export class Bulb {
 /**
  * A limb through its joints: thicker where it leaves the body, swollen at each joint, never quite straight in between.
  * `bones[i]` carries the stretch from `joints[i]` to `joints[i + 1]`.
+ * `haunch`: for a limb as thick as the body is, it starts closed and at that share of its radius, and swells out of the
+ * body like a muscle, where an open end would stick out of it.
  */
 export function limb(sculpt: Sculpt, o: {
   joints: THREE.Vector3[]; bones: number[]; radii: number[]; colors: Rgb[]; sides: number; rings: number;
-  knuckle?: number; collar?: number; wobble?: number; seed?: number; look?: Partial<TubeLook>; anchor?: Skin; blend?: number;
+  knuckle?: number; collar?: number; haunch?: number; wobble?: number; seed?: number; look?: Partial<TubeLook>; anchor?: Skin; blend?: number;
 }): void {
   const n = o.bones.length, stations: Station[] = [], seed = o.seed ?? 0, blend = o.blend ?? 0.3, p = v3();
   for (let i = 0; i < n; i++) for (let k = i ? 1 : 0; k <= o.rings; k++) {
@@ -135,25 +137,31 @@ export function limb(sculpt: Sculpt, o: {
     const swell = (x: number) => Math.exp(-((x / 0.2) ** 2));
     if (o.knuckle) r *= 1 + o.knuckle * ((i > 0 ? swell(u) : 0) + (i < n - 1 ? swell(1 - u) : 0));
     if (o.collar && i === 0) r *= 1 + o.collar * Math.exp(-((u / 0.25) ** 2));
+    if (o.haunch && i === 0) r *= o.haunch + (1 - o.haunch) * Math.sin((Math.min(1, u / 0.3) * Math.PI) / 2);
     let skin: Skin = bind(o.bones[i]);
     if (i === 0 && k === 0 && o.anchor) skin = o.anchor;
     else if (u < blend && i > 0) skin = { a: o.bones[i - 1], b: o.bones[i], w: 0.5 + (0.5 * u) / blend };
     else if (u > 1 - blend && i < n - 1) skin = { a: o.bones[i], b: o.bones[i + 1], w: (0.5 * (u - (1 - blend))) / blend };
     stations.push({ at: p.clone(), r, skin, color: mix(o.colors[i], o.colors[i + 1], u) });
   }
-  sculpt.tube(stations, { sides: o.sides, tile: 'bark', along: 2, start: 'open', rooted: 0.45, ...o.look });
+  sculpt.tube(stations, { sides: o.sides, tile: 'bark', along: 2, start: o.haunch ? 'point' : 'open', rooted: 0.45, ...o.look });
 }
 
-/** A thin root that curls: a finger, a toe, a hair, a shoot. It bends towards `droop` by `bend` rad over its length. */
+/**
+ * A thin root that curls: a finger, a toe, a hair, a shoot. It bends towards `droop` by `bend` rad over its length.
+ * `floor`: the height it never goes under at rest; what hangs lower trails on the ground.
+ */
 export function tendril(sculpt: Sculpt, o: {
   base: THREE.Vector3; dir: THREE.Vector3; droop?: THREE.Vector3; bend?: number; length: number; r: number; tip?: number;
-  skin: Skin | ((t: number) => Skin); color: Rgb; end?: Rgb; sides?: number; rings?: number; look?: Partial<TubeLook>;
+  skin: Skin | ((t: number) => Skin); color: Rgb; end?: Rgb; sides?: number; rings?: number; look?: Partial<TubeLook>; floor?: number;
 }): THREE.Vector3 {
   const rings = o.rings ?? 3, dir = o.dir.clone().normalize(), at = o.base.clone(), stations: Station[] = [], spin = new THREE.Quaternion();
   const axis = o.droop ? v3().crossVectors(dir, o.droop).normalize() : v3();
   for (let i = 0; i <= rings; i++) {
     const t = i / rings;
-    stations.push({ at: at.clone(), r: lerp(o.r, o.tip ?? o.r * 0.25, t ** 0.8), skin: typeof o.skin === 'function' ? o.skin(t) : o.skin, color: mix(o.color, o.end ?? o.color, t) });
+    const r = lerp(o.r, o.tip ?? o.r * 0.25, t ** 0.8);
+    if (o.floor !== undefined && at.y < o.floor + r) { at.y = o.floor + r; dir.y = Math.max(dir.y, 0); dir.normalize(); }
+    stations.push({ at: at.clone(), r, skin: typeof o.skin === 'function' ? o.skin(t) : o.skin, color: mix(o.color, o.end ?? o.color, t) });
     if (i === rings) break;
     if (o.droop && axis.lengthSq() > 0.5) dir.applyQuaternion(spin.setFromAxisAngle(axis, (o.bend ?? 0) / rings));
     at.addScaledVector(dir, o.length / rings);

@@ -14,6 +14,8 @@ const HOLD: [string, number][] = [
 const holdOf = (name: string): number => HOLD.find(([start]) => name.startsWith(start))?.[1] ?? 1;
 
 const STAINS = 8; // the latest impacts, each with its own shape. Older ones only remain in the soak.
+/** What a stain is made of, fresh: blood, then the saps of the Chiendent (the Flétri, the Betterave, the Mygale). */
+const SAPS = [new THREE.Color(0.14, 0.007, 0.003), new THREE.Color(0.075, 0.105, 0.016), new THREE.Color(0.15, 0.008, 0.055), new THREE.Color(0.13, 0.062, 0.012)];
 const SOAKING = 0.085; // share of the clean surface each impact adds to its side, per meter of stain
 const DRYING = 60; // s, for blood to turn brown and dull
 
@@ -79,15 +81,21 @@ export class Dirt {
   private cursor = 0;
   private readonly stains = Array.from({ length: STAINS }, () => new THREE.Vector4(0, 0, 0, 0));
   private readonly dryness = this.stains.map(() => 0); // 0 fresh, 1 dry
+  private readonly tones = this.stains.map(() => SAPS[0].clone());
+  private readonly soakTone = SAPS[0].clone();
   private readonly count = { value: 0 };
   /** Blood built up over all the impacts, 0..1: front, rear, left, right. */
   private readonly soak = new THREE.Vector4(0, 0, 0, 0);
   private readonly soakDryness = { value: 0 };
 
-  splatter(local: THREE.Vector3, radius: number): void {
+  /** `sap`: 0 for blood, else which sap of the Chiendent. */
+  splatter(local: THREE.Vector3, radius: number, sap = 0): void {
     const index = this.cursor++ % this.stains.length;
     this.stains[index].set(local.x, local.y, local.z, radius);
     this.dryness[index] = 0;
+    this.tones[index].copy(SAPS[sap]);
+    // What has built up takes the colour of what keeps coming.
+    if (this.cursor === 1) this.soakTone.copy(SAPS[sap]); else this.soakTone.lerp(SAPS[sap], 0.35);
     this.soakDryness.value *= 0.5;
     // A share for each side, by how far out the impact is: a corner gets both.
     const { soak } = this;
@@ -146,7 +154,7 @@ export class Dirt {
   apply(shader: THREE.WebGLProgramParametersWithUniforms, material: THREE.Material): void {
     const hold = holdOf(material.name);
     if (!hold) return;
-    Object.assign(shader.uniforms, this.uniforms, { uGrain: { value: grain }, uDirtHold: { value: hold }, uStains: { value: this.stains }, uStainDryness: { value: this.dryness }, uSoak: { value: this.soak }, uSoakDryness: this.soakDryness, uStainCount: this.count, uGlass: { value: material.name === 'Vitres' ? 1 : 0 } });
+    Object.assign(shader.uniforms, this.uniforms, { uGrain: { value: grain }, uDirtHold: { value: hold }, uStains: { value: this.stains }, uStainDryness: { value: this.dryness }, uStainTone: { value: this.tones }, uSoakTone: { value: this.soakTone }, uSoak: { value: this.soak }, uSoakDryness: this.soakDryness, uStainCount: this.count, uGlass: { value: material.name === 'Vitres' ? 1 : 0 } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec4 truckPlace;
@@ -168,6 +176,7 @@ export class Dirt {
         diffuseColor.rgb = mix(diffuseColor.rgb, dirtTone, dirt);
         diffuseColor.a = mix(diffuseColor.a, 1.0, dirt * 0.8);
         float blood = 0.0, bloodDry = 0.0;
+        vec3 bloodHue = vec3(0.0);
         float bloodPixel = length(fwidth(vTruckPlace.xyz)); // derivatives are undefined inside the loop
         for (int i = 0; i < ${STAINS}; i++) {
           if (i >= uStainCount) break;
@@ -175,20 +184,25 @@ export class Dirt {
           if (onWheel) impact -= vec3(0.0, 0.33, vTruckPlace.w);
           float amount = bloodFrom(vTruckPlace.xyz, impact, uStains[i].w, bloodPixel, onWheel);
           if (amount > 0.0) {
-            bloodDry = mix(bloodDry, uStainDryness[i], amount / (amount + blood)); // the thicker layer shows
+            float share = amount / (amount + blood); // the thicker layer shows
+            bloodDry = mix(bloodDry, uStainDryness[i], share);
+            bloodHue = mix(bloodHue, uStainTone[i], share);
             blood += amount * (1.0 - blood);
           }
         }
         if (uStainCount > 0) {
           float amount = bloodSoak(vTruckPlace.xyz, bloodPixel, onWheel);
           if (amount > 0.0) {
-            bloodDry = mix(bloodDry, uSoakDryness, amount / (amount + blood));
+            float share = amount / (amount + blood);
+            bloodDry = mix(bloodDry, uSoakDryness, share);
+            bloodHue = mix(bloodHue, uSoakTone, share);
             blood += amount * (1.0 - blood);
           }
         }
         float bloodCover = smoothstep(0.0, 0.4, blood) * mix(0.96, 0.6, uGlass);
-        vec3 bloodTone = mix(vec3(0.14, 0.007, 0.003), vec3(0.06, 0.004, 0.001), smoothstep(0.2, 0.9, blood));
-        bloodTone = mix(bloodTone, vec3(0.050, 0.012, 0.006), bloodDry);
+        // Thick, it darkens; dry, it turns brown and dull.
+        vec3 bloodTone = bloodHue * mix(1.0, 0.43, smoothstep(0.2, 0.9, blood));
+        bloodTone = mix(bloodTone, mix(bloodHue * 0.36, vec3(0.05, 0.035, 0.012), 0.3), bloodDry);
         diffuseColor.rgb = mix(diffuseColor.rgb, bloodTone, bloodCover);
         diffuseColor.a = mix(diffuseColor.a, 1.0, bloodCover * mix(1.0, 0.7, uGlass));
         ${material.name === 'Vitres' ? `if (uDrops.x > 0.01) {
@@ -249,6 +263,8 @@ const FUNCTIONS = `
   uniform vec4 uSoak;
   uniform float uSoakDryness;
   uniform float uStainDryness[${STAINS}];
+  uniform vec3 uStainTone[${STAINS}];
+  uniform vec3 uSoakTone;
   uniform int uStainCount;
   uniform float uGlass;
   uniform float uDirt;

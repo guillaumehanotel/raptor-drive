@@ -58,7 +58,7 @@ function commit() {
 export default defineConfig(({ command }) => ({
   define: { MODELS: JSON.stringify(models), VERSION: JSON.stringify(command === 'serve' ? 'dev' : commit()) },
   base: './', // GitHub Pages serves the game from a subfolder
-  build: { rolldownOptions: { input: ['index.html', 'audio-lab.html'] } },
+  build: { rolldownOptions: { input: ['index.html', 'audio-lab.html', 'creature-lab.html'] } },
   server: { watch: { ignored: ['**/radio/source/**'] } },
   plugins: [{
     name: 'models', // MODELS is read once: a file added, rebuilt or removed needs a new list

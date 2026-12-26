@@ -3,15 +3,17 @@
  * asked for, and a clock played by hand. For tools/check-revolver*.mjs; start Vite first.
  * In the page, `tick(n, fps)` plays n images, `foe(x, z, options)` stands somebody x m to his left and z m ahead,
  * `press()` / `release()` hold the trigger, `clean()` puts everything back as it was.
+ * `hostiles`: 'classic' for the zombies and the Uruk-hai, as the cases of the revolver were written for (one bullet each,
+ * a head at 1.7 m), or 'chiendent' for the creatures that grow.
  */
-export async function range(browser, { viewport = { width: 1280, height: 720 }, query = '', touch = false, live = false, hour = 12, before = async () => {} } = {}) {
+export async function range(browser, { viewport = { width: 1280, height: 720 }, query = '', touch = false, live = false, hour = 12, before = async () => {}, hostiles = 'classic' } = {}) {
   const context = await browser.newContext(touch ? { viewport, hasTouch: true, isMobile: true, deviceScaleFactor: 1 } : { viewport }), page = await context.newPage(), errors = [];
   page.setDefaultTimeout(40000);
   page.on('pageerror', (e) => { errors.push(e.message); console.error('  page:', e.stack?.split('\n').slice(0, 4).join('\n  ') ?? e.message); });
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log('  console:', m.text().slice(0, 300)); });
   await before(page);
   const address = process.argv.find((arg) => arg.startsWith('http')) ?? 'http://localhost:5173/';
-  await page.goto(`${address}?seed=123&hour=${hour}${query}`);
+  await page.goto(`${address}?seed=123&hour=${hour}&hostiles=${hostiles}${query}`);
   await page.waitForFunction(() => window.__game?.menu.canChoose && window.__game.zombies.loaded, null, { timeout: 90000 });
   await page.evaluate(() => { const { zombies } = window.__game; zombies.enabled = true; zombies.spawnIn = 1e9; });
   if (touch) await page.touchscreen.tap(...await page.locator('#play').boundingBox().then((b) => [b.x + b.width / 2, b.y + b.height / 2]));

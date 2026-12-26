@@ -5,7 +5,7 @@ import { GARAGE } from './garage.mjs';
 import { stage } from './stage.mjs';
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
 try {
-  const { page, errors } = await stage(browser);
+  const { page, errors } = await stage(browser, { hostiles: 'classic' }); // the models read from a file: the Chiendent has its own test
   const crowd = await page.evaluate(() => {
     const z = window.__game.zombies;
     window.tick(480);
@@ -145,7 +145,7 @@ try {
     document.querySelector('input[name="zombies"][value="off"]').click();
     cases.off = !z.enabled && !g.dirt.count.value && !z.group.visible && !z.fallen.length && !g.world.impulseJoints.len() &&
       !z.blood.spray.mesh.count && !z.blood.pools.batch.mesh.count && localStorage.getItem('raptor-drive:zombies') === 'off';
-    document.querySelector('input[name="zombies"][value="on"]').click();
+    document.querySelector('input[name="zombies"][value="classic"]').click();
     window.tick();
     cases.back = z.enabled && z.walkers.length >= 3;
     return cases;

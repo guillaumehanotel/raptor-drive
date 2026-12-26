@@ -1,6 +1,6 @@
 # Idées : ce qui est fait, ce qui reste
 
-Point du 25/12/2026, vérifié dans le code. Une idée terminée part dans `archive/` avec sa fiche ; ce sommaire est le seul endroit où
+Point du 26/12/2026, vérifié dans le code. Une idée terminée part dans `archive/` avec sa fiche ; ce sommaire est le seul endroit où
 son état se met à jour.
 
 ## Reste à faire
@@ -12,8 +12,8 @@ son état se met à jour.
 | Conduite inspirée de Burnout 3 | en partie | Freinage en virage, nouvelles façons de lancer une dérive, dérive dosée, sauts, forces appliquées en hauteur | [idees-physique-burnout3.md](idees-physique-burnout3.md) |
 | En faire un jeu d'aventure | en ligne : Pete à pied, puis son revolver ; testés par des programmes, pas encore par un joueur | Jouer Pete et régler les sensations (ce qui reste à éprouver : [à pied](plan-pete-a-pied.md), [au revolver](plan-pete-revolver.md)). Puis les quatre autres nouveautés retenues : outils physiques, reliques à combiner, garage où l'on vit, désert qui garde la trace des anciennes parties | [idees-aventure.md](idees-aventure.md) |
 | Histoire « Le dernier livreur » | rien de commencé | Tout : tournées, personnages, cinq actes. Les voix ElevenLabs sont payantes | [idees-dernier-livreur.md](idees-dernier-livreur.md) |
-| Univers végétal autour de Pete | rien de commencé, rien de décidé | Trancher trois choix : la population (végétaux seuls ou mélange), la menace qui remplacerait zombies et Uruk-hai, l'ambiance. Puis un casting pilote de huit modèles | [idees-univers.md](idees-univers.md) |
-| Créatures générées (« Le Chiendent ») | rien de commencé, rien de décidé | Tout. Dépend de l'univers végétal. Premier essai proposé : un laboratoire à part, trois familles (bipède, quadrupède, six pattes), vingt morphologies chacune, à percuter en Raptor. L'évolution automatique vient après | [idees-creatures.md](idees-creatures.md) |
+| Univers végétal autour de Pete | les trois choix sont tranchés (25/12/2026) : végétaux et animaux anthropomorphes (1B), plusieurs menaces d'origine commune (2D), univers chaleureux et absurde sur fond sérieux (3B) avec des incursions inquiétantes (3C) ; la menace ordinaire est en ligne, c'est le Chiendent | Les habitants : un casting pilote de huit modèles. Les autres menaces (machines, Desséchés), les boss | [idees-univers.md](idees-univers.md) |
+| Créatures générées (« Le Chiendent ») | en ligne : trois familles générées par génome (Flétri, Betterave de combat, Mygale racinaire), 108 génomes validés, un peuple par désert, chocs, balles, hordes ; testées par des programmes et vues en captures, pas encore jouées par un joueur | Accessoires de récupération, comportements propres à chaque famille, laboratoire interactif (réglettes, squelette, essais de choc), outil d'évolution, quatrième architecture (chardon roulant) ; le jugement de Guillaume sur l'allure et les voix. Suivi : [suivi-chiendent.md](suivi-chiendent.md) | [idees-creatures.md](idees-creatures.md) |
 | Préparer un véhicule : autre moteur, autre échappement | le son est prêt, à essayer dans le labo (`?audio-lab`) | Le choix au garage, les pièces visibles, un effet éventuel sur la conduite, la sauvegarde | [README, « Préparation »](../README.md#son) |
 | Refonte graphique du désert | rien de commencé, rien de décidé | Tout : 74 lots proposés. Premier essai conseillé : une seule scène de référence (frontière Mojave et Arizona, fin d'après-midi) et une page de comparaison avant/après, en commençant par la lumière et les couleurs. Les changements de relief demandent une `gen=5` | [idees-graphismes.md](idees-graphismes.md) |
 | Titre du jeu | à choisir | 30 propositions, aucune retenue | [idees-titres.md](idees-titres.md) |

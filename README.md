@@ -81,9 +81,54 @@ construction, des sangles après cinq d'affilée, du béton à la 25ᵉ, et à l
 - `node tools/test-gilbert.mjs [nom…]` (après `npm run build`) : règles, puis chaque construction laissée seule et percutée à 100 km/h.
 - `node tools/build-light-props.mjs` : caisse et pneu allégés pour les grosses piles, ajoutés à `public/models/props.glb`.
 
+## Le Chiendent
+
+Les créatures hostiles du désert sont des plantes qui marchent. Aucune n'a de fichier de modèle : le navigateur les fabrique au
+chargement à partir d'un **génome**, une fiche de nombres (taille, pattes, palette, démarche…). Trois familles, trois squelettes :
+
+| Famille | Corps | Dans le jeu |
+|---|---|---|
+| **Flétri** | bipède voûté, bras longs, 18 os | le plus commun, erre en groupes de 3 à 7, une balle |
+| **Betterave de combat** | quadrupède massif à défenses, 23 os | en bandes de 2 à 4, charge au galop, trois balles |
+| **Mygale racinaire** | six pattes de racine, 24 os | en bandes de 3 à 6, marche en trépied, deux balles |
+
+**Paramètres → Créatures hostiles** choisit entre **Chiendent** (par défaut), **Zombies et Uruk-hai** (les anciens modèles, intacts)
+et **Aucune**. Le choix est mémorisé sous la même clé qu'avant (`raptor-drive:zombies` : `on` ou rien, `classic`, `off`) : qui avait
+coupé les zombies reste sans créature. Le temps d'une visite : [`?chiendent`](https://guillaumehanotel.github.io/raptor-drive/?chiendent)
+amène les trois familles devant le véhicule dès le départ, `?hostiles=classic` ou `?hostiles=chiendent` force une population.
+
+- **Du génome à la créature** (`src/chiendent/`) : `genome.ts` décrit les gènes et leurs bornes, chaque famille (`species/`) en tire
+  un squelette et des volumes (`design`), puis un maillage en trois niveaux de détail avec ses poids de peau (`grow`, au plus 4 500,
+  1 800 et 700 triangles), peint par sommet et par une petite texture générée. Une graine redonne toujours la même créature.
+- **La marche est calculée, pas enregistrée** (`pose`) : le pied posé recule exactement à la vitesse du corps, donc il ne glisse
+  pas ; chaque patte est résolue en cinématique inverse à deux os. Les créatures lointaines et les hordes relisent la même marche
+  dans une texture de poses, un seul appel de dessin par génome (`herd.ts`).
+- **Chocs et balles** : le corps articulé est construit depuis la description anatomique (`carcass.ts`), quel que soit le nombre de
+  pattes. Pas de sang : chaque famille a sa sève (olive, magenta, ambre) sur le sol, les pneus et la carrosserie, et perd feuilles,
+  pelures ou écorces. Les voix sont synthétisées (`src/audio/vegetal.ts`).
+- **La banque** : `src/chiendent/bank.json` contient 108 génomes (36 par famille, 6 par palette) choisis loin les uns des autres
+  par une recherche MAP-Elites, et qui passent tous des contrôles mesurés : pose finie, pieds qui ne glissent ni ne s'enfoncent,
+  pattes qui ne s'étirent pas, maillage sain, budget de triangles. Toute créature du jeu en sort telle quelle.
+  `node tools/chiendent/bank.mjs --count 36` la refait à l'identique (deux minutes), `--check --count 36` la revérifie.
+- **Un peuple par désert** (`roster.ts`) : selon la graine du monde, chacun des six déserts reçoit ses huit créatures, avec une
+  famille plus nombreuse, une couleur dominante qui n'appartient qu'à lui (dorée au Sahara, blanchie dans l'Atacama, rouille dans
+  l'Outback…), des formes qui lui vont et un ou deux étrangers. Une horde garde les créatures du désert où elle est née. Le
+  peuple d'un désert pousse quand le véhicule s'en approche, par tranches de 1,5 ms pour ne pas faire sauter d'image ; tant
+  qu'il n'a pas fini, ce désert reste vide plutôt que d'emprunter les créatures d'un autre.
+- **Laboratoire** : [`?creature-lab`](https://guillaumehanotel.github.io/raptor-drive/?creature-lab) ouvre une page à part, sans
+  charger le jeu, qui montre des créatures à côté de Pete.
+- **Tests** : `node tools/test-chiendent.mjs` (106 contrôles sans navigateur : génomes, marche, maillages, banque, peuplement) et,
+  serveur de développement démarré, `node tools/check-chiendent.mjs` (le vrai jeu : chocs de 30 à 300 km/h avec chaque famille,
+  balles, coups portés à Pete, hordes, réglage, peuplement par désert, changement de monde ; `--shots <dossier>` ajoute des captures).
+  Après `npm run build`, `node tools/check-online.mjs [adresse]` joue le jeu tel qu'il est servi, à l'heure de l'horloge et sur
+  la carte graphique : ouverture, partie, traversée vers un autre monde, rencontre avec les trois familles, préférences gardées,
+  labo. Sans adresse c'est le build local ; avec `https://guillaumehanotel.github.io/raptor-drive/`, le jeu publié.
+
+Tout est écrit dans ce dépôt, sans modèle, texture ni son venus d'ailleurs.
+
 ## Zombies et Uruk-hai
 
-**Paramètres → Zombies, Uruk-hai et sang** active ou masque les deux populations et les effets associés. Le choix est mémorisé et activé par défaut. Les groupes de 3 à 7 errent près des routes et des installations. À moins de 35 m, ils se rapprochent du véhicule sans infliger de dégâts. Les missions restent inchangées.
+**Paramètres → Créatures hostiles → Zombies et Uruk-hai** ramène les deux anciennes populations et leurs effets. Les groupes de 3 à 7 errent près des routes et des installations. À moins de 35 m, ils se rapprochent du véhicule sans infliger de dégâts. Les missions restent inchangées.
 
 Des bandes d'Uruk-hai se mêlent aux zombies, les deux variantes ensemble : deux épées, ou casque et bouclier. Ils trottent d'un lieu à l'autre, voient le véhicule à 50 m, rugissent parfois, puis chargent à 19-22 km/h. Autour d'un véhicule arrêté, ils se répartissent et le frappent, sans dégâts non plus. Tout le reste (chocs, corps articulés, sang) est commun aux zombies ; ce qui distingue une espèce tient dans `src/breeds.ts`.
 
@@ -314,7 +359,7 @@ véhicules de la partie `cars`), et `SIZE=390x780 node tools/check-foot-touch.mj
 ### Le revolver
 
 Un seul bouton : Pete dégaine, tire, enchaîne, recharge et range tout seul, et choisit qui viser. Six coups par barillet, des munitions sans
-fin. Une balle abat n'importe quel ennemi, zombie ou Uruk-hai. Tout est dans `src/player/combat/` ; architecture, suivi et mesures :
+fin. Une balle abat un zombie, un Uruk-hai ou un Flétri ; il en faut deux pour une Mygale et trois pour une Betterave. Tout est dans `src/player/combat/` ; architecture, suivi et mesures :
 [docs/plan-pete-revolver.md](docs/plan-pete-revolver.md).
 
 - **Le geste** (*fanning*) : la détente reste enfoncée, et la main gauche arme le chien d'un revers à chaque coup. Le tir est décidé dans le
@@ -731,6 +776,7 @@ et reste dans `window.__ride`.
 | `slow=4` | Chaque morceau de terrain prend quatre fois plus de temps |
 | `terrain=ready` | Tout le terrain est calculé avant le départ : ce qui reste quand il ne coûte plus rien |
 | `render=no-ground` | Retire une famille : `no-ground`, `no-props`, `no-sites`, `no-vehicle`, `no-sky`, `no-spray`, `no-zombies`, `no-events` |
+| `hostiles=classic` | Zombies et Uruk-hai à la place du Chiendent, qui est la population du parcours depuis le 26/12/2026 : à ajouter pour comparer avec une version plus ancienne |
 
 `npm run ride` alterne plusieurs versions ou réglages et compare leurs passages :
 

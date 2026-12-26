@@ -9,7 +9,7 @@ import { stage } from './stage.mjs';
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
 
 async function rules(browser) {
-  const { page, errors } = await stage(browser);
+  const { page, errors } = await stage(browser, { hostiles: 'classic' });
   const checks = await page.evaluate(() => {
     const g = window.__game, car = g.vehicle, z = g.zombies, cases = {};
     const [hazmat, ...uruks] = window.breeds();
@@ -108,7 +108,7 @@ async function rules(browser) {
     radio('off');
     window.tick();
     cases.off = !z.walkers.length && !z.fallen.length && !g.world.impulseJoints.len() && !z.group.visible;
-    radio('on');
+    radio('classic');
     window.tick(300);
     cases.back = [hazmat, ...uruks].every((breed) => count(breed) > 0);
     return { counts, closest, cases };
@@ -137,7 +137,7 @@ const choose = (page, car) => page.evaluate((name) => {
 
 /** Half of the garage. */
 async function vehicles(browser, half) {
-  const { page, errors } = await stage(browser);
+  const { page, errors } = await stage(browser, { hostiles: 'classic' });
   const middle = Math.ceil(GARAGE.length / 2);
   if (half) await choose(page, GARAGE[middle]);
   for (const name of half ? GARAGE.slice(middle) : GARAGE.slice(0, middle)) {
@@ -168,7 +168,7 @@ async function vehicles(browser, half) {
 
 /** Without the Uruk-hai's files, the zombies keep the whole desert. */
 async function missing(browser) {
-  const { page } = await stage(browser, { before: (page) => page.route('**/models/uruk-*.glb*', (route) => route.abort()) });
+  const { page } = await stage(browser, { hostiles: 'classic', before: (page) => page.route('**/models/uruk-*.glb*', (route) => route.abort()) });
   const counts = await page.evaluate(() => {
     window.tick(1500);
     const { walkers, models } = window.__game.zombies;
@@ -181,7 +181,7 @@ async function missing(browser) {
 async function pictures() {
   const card = await launchOnCard();
   try {
-    const { page, errors } = await stage(card, { viewport: { width: 1280, height: 720 }, render: '' });
+    const { page, errors } = await stage(card, { hostiles: 'classic', viewport: { width: 1280, height: 720 }, render: '' });
     const shoot = async (name, setup) => {
       await page.evaluate(setup);
       await page.evaluate(() => { const g = window.__game; g.glare.hidden = g.zombies.group.visible = true; g.renderer.render(g.scene, g.camera); });

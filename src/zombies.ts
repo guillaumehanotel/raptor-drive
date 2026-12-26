@@ -7,14 +7,28 @@ import type { GameAudio } from './audio';
 import { render, ride } from './benchmark';
 import type { Dirt } from './dirt';
 import type { Terrain } from './terrain';
-import type { Vehicle } from './vehicle';
+import { Vehicle } from './vehicle';
 import { Blood, floorAt } from './blood';
-import { BREEDS, clipOf, HAZMAT, URUKS, type Breed, type Family, type Mode } from './breeds';
+import { CHARGE, clipOf, HAZMAT, RUN, URUKS, type Breed, type Family, type Mode } from './breeds';
+import type { Motion } from './chiendent/anatomy';
+import { discard, draft, type Blueprint } from './chiendent/blueprint';
+import { Body } from './chiendent/body';
+import { breedOf } from './chiendent/breed';
+import { Carcass, limbs } from './chiendent/carcass';
+import { bake, Herd } from './chiendent/herd';
+import { roster } from './chiendent/roster';
 import { Crowd, Mass } from './crowd';
 import { ImpactRig } from './impact';
 import { anatomy, Ragdoll, type Strike } from './ragdoll';
 
+/** `on` is the Chiendent, which took the place of the others; `classic` brings them back. */
 const KEY = 'raptor-drive:zombies';
+export type Kind = 'chiendent' | 'classic';
+/** Who is asked for: the common ones, then each band of the fierce ones, and how often each band shows up. */
+interface Cast { plain: Breed[]; bands: Breed[][]; odds?: number[] }
+const FAMILIES: Family[] = ['zombie', 'uruk', 'wilted', 'beet', 'spider'];
+const FADE = 0.2; // s from one thing they do to the next
+const IN_GAME = 1.5; // ms of an image that growing creatures may take once the game runs
 const KILLS_KEY = 'raptor-drive:kills';
 const V = THREE.Vector3;
 const MAX = 60;
@@ -66,7 +80,7 @@ function prepareLod(model: GLTF) {
 }
 
 const TOUCH = 0.95;   // m between a walker and Pete, when it bumps into him
-const BLOW = { at: 0.45, reach: 1.7, push: 5.4, up: 2.8 }; // s into the clip, m, m/s
+const BLOW = { push: 5.4, up: 2.8 }; // m/s
 const SHOVE = { push: 3.9, up: 2.2 }; // m/s
 const STUBBORN = 7;   // m: this close, they saw him take root
 const DOUBT = 10;     // s before they give up on a cactus
@@ -106,12 +120,23 @@ const FLINCH = { time: 0.42, back: 1.5, tilt: 0.34 }; // s, m/s, rad: hit and st
 const BULLET = { speed: 8.5, last: 11, lift: 0.8 }; // m/s of a body thrown by a shot
 let lives = 0;
 
-class Walker {
+/** Lets a long preparation breathe: a few ms of it, then whatever else waits. */
+const breathe = (): Promise<void> => new Promise((done) => {
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = () => { port1.close(); done(); };
+  port2.postMessage(0);
+});
+async function sliced<T>(steps: Generator<void, T, void>, budget = 4): Promise<T> {
+  let since = performance.now();
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+    if (performance.now() - since > budget) { await breathe(); since = performance.now(); }
+  }
+}
+
+abstract class Walker {
   readonly root = new THREE.Group();
-  readonly mixer: THREE.AnimationMixer;
-  private readonly meshes: { mesh: THREE.SkinnedMesh; full: THREE.BufferGeometry; material: THREE.Material }[] = [];
-  private readonly actions = new Map<Mode, THREE.AnimationAction>();
-  action?: THREE.AnimationAction;
   readonly at = this.root.position;
   yaw = 0;
   timer = 0;
@@ -122,9 +147,9 @@ class Walker {
   checkIn = 0;
   speed = 0;
   charge = 0;
-  /** Something done on the spot, until its clip ends. */
+  /** Something done on the spot, until it ends. */
   act?: 'roar' | 'attack';
-  private actLeft = 0;
+  protected actLeft = 0;
   restIn = 0;
   /** Time left going around whatever is in the way of a charge, on which side, or waiting for its turn. */
   detour = 0;
@@ -145,24 +170,11 @@ class Walker {
   flinch = 0;
   readonly push = new THREE.Vector2();
 
-  constructor(readonly breed: Breed, model: GLTF) {
-    const skin = clone(model.scene);
+  constructor(readonly breed: Breed) {
     this.root.rotation.order = 'YXZ'; // it leans in its own axes
-    this.root.add(skin);
-    this.mixer = new THREE.AnimationMixer(skin);
-    for (const [mode, clip] of Object.entries(breed.clips)) this.actions.set(mode as Mode, this.mixer.clipAction(clipOf(model, clip)));
-    skin.traverse(o => {
-      if (o instanceof THREE.SkinnedMesh) {
-        o.frustumCulled = false;
-        o.boundingSphere = new THREE.Sphere(); // its feet will do to sort it: three.js would look for it with every vertex and every bone
-        o.receiveShadow = true;
-        this.meshes.push({ mesh: o, full: o.geometry, material: o.material });
-      }
-    });
   }
 
   spawn(at: THREE.Vector3) {
-    this.mixer.stopAllAction();
     this.at.copy(at);
     this.safe.copy(at);
     this.act = undefined;
@@ -182,25 +194,27 @@ class Walker {
     this.pause = Math.random() < 0.25;
     this.chase = false;
     this.root.visible = true;
-    this.action = this.actions.get(this.mode)!;
-    this.action.reset().play();
-    this.mixer.update(rand(0, 3));
+    this.begin();
   }
 
-  private get mode(): Mode {
+  /** Its body, as a new life starts. */
+  protected abstract begin(): void;
+  /** s that something done on the spot takes, as it starts. */
+  protected abstract lasts(act: 'roar' | 'attack'): number;
+
+  protected get mode(): Mode {
     return this.act ?? (this.pause ? 'idle' : this.chase ? 'chase' : 'walk');
   }
 
   /** m/s */
   get pace(): number {
-    return this.cooldown > 0 ? 2.8 : this.chase ? this.charge : this.speed;
+    // Stepping back after a blow: the grown ones at their own pace, the others as they always did.
+    return this.cooldown > 0 ? (this.breed.blueprint ? Math.max(2.8, this.breed.wander[1]) : 2.8) : this.chase ? this.charge : this.speed;
   }
 
   perform(act: 'roar' | 'attack') {
     this.act = act;
-    const action = this.actions.get(act)!;
-    this.actLeft = action.getClip().duration;
-    action.time = 0;
+    this.actLeft = this.lasts(act);
   }
 
   /** Hit by a bullet, and still standing: whatever it was doing, it stops. */
@@ -219,6 +233,51 @@ class Walker {
     return !!this.act;
   }
 
+  /** How much of it is drawn, by how far it is seen from. */
+  abstract detail(distance: number): void;
+  /** Far away: only a place and a moment, among the others of its kind. */
+  abstract batch(dt: number): void;
+  /** With its own bones. */
+  abstract animate(dt: number, distance: number): void;
+  dispose(): void {}
+}
+
+/** One of those read from a file: its clips move it. */
+class Puppet extends Walker {
+  readonly mixer: THREE.AnimationMixer;
+  private readonly meshes: { mesh: THREE.SkinnedMesh; full: THREE.BufferGeometry; material: THREE.Material }[] = [];
+  private readonly actions = new Map<Mode, THREE.AnimationAction>();
+  action?: THREE.AnimationAction;
+
+  constructor(breed: Breed, model: GLTF, private readonly crowd?: Crowd) {
+    super(breed);
+    const skin = clone(model.scene);
+    this.root.add(skin);
+    this.mixer = new THREE.AnimationMixer(skin);
+    for (const [mode, clip] of Object.entries(breed.clips)) this.actions.set(mode as Mode, this.mixer.clipAction(clipOf(model, clip)));
+    skin.traverse(o => {
+      if (o instanceof THREE.SkinnedMesh) {
+        o.frustumCulled = false;
+        o.boundingSphere = new THREE.Sphere(); // its feet will do to sort it: three.js would look for it with every vertex and every bone
+        o.receiveShadow = true;
+        this.meshes.push({ mesh: o, full: o.geometry, material: o.material });
+      }
+    });
+  }
+
+  protected begin() {
+    this.mixer.stopAllAction();
+    this.action = this.actions.get(this.mode)!;
+    this.action.reset().play();
+    this.mixer.update(rand(0, 3));
+  }
+
+  protected lasts(act: 'roar' | 'attack'): number {
+    const action = this.actions.get(act)!;
+    action.time = 0;
+    return action.getClip().duration;
+  }
+
   detail(distance: number) {
     for (const { mesh, full, material } of this.meshes) {
       mesh.castShadow = distance < 25;
@@ -227,12 +286,12 @@ class Walker {
     }
   }
 
-  batch(crowd: Crowd, dt: number) {
+  batch(dt: number) {
     const { mode } = this, action = this.actions.get(mode)!;
     const rate = this.breed.clips[mode]!.rate(this.pace);
     action.time = (action.time + (dt + this.elapsed) * rate) % action.getClip().duration;
     this.elapsed = 0;
-    crowd.add(this.root,action);
+    this.crowd!.add(this.root, action);
   }
 
   animate(dt: number, distance: number) {
@@ -250,6 +309,105 @@ class Walker {
       this.elapsed = 0;
     }
   }
+}
+
+/** One of the Chiendent: grown from a genome, it moves by itself, each step where the ground is. */
+class Sprout extends Walker {
+  readonly body: Body;
+  private phase = 0;
+  private shown: Mode = 'idle';
+  private fade = 0;
+  /** Its bones are those of this moment. */
+  private fresh = false;
+  private readonly motion: Motion = { mode: 'idle', phase: 0, pace: 0, drift: 0 };
+
+  constructor(breed: Breed, private readonly blueprint: Blueprint, private readonly herd?: Herd, private readonly terrain?: Terrain) {
+    super(breed);
+    this.body = new Body(blueprint);
+    this.root.add(this.body.root);
+    for (const mesh of [this.body.near, this.body.mid]) {
+      mesh.frustumCulled = false; // `draw` decides
+      mesh.receiveShadow = true;
+    }
+    // For whatever hits it: its pieces as they are at this very moment.
+    this.root.userData.limbs = () => {
+      this.pose(0);
+      return limbs(this.root, blueprint.design, this.body.skeleton.bones);
+    };
+  }
+
+  protected begin() {
+    this.phase = Math.random();
+    this.shown = this.mode;
+    this.fade = 0;
+    this.fresh = false;
+    this.root.scale.setScalar(rand(0.93, 1.08));
+  }
+
+  protected lasts(act: 'roar' | 'attack'): number {
+    return this.blueprint.design.acts[act];
+  }
+
+  /** Moves on in what it does. */
+  private advance(dt: number): Mode {
+    const { mode } = this, { stride, acts } = this.blueprint.design;
+    if (mode !== this.shown) {
+      this.shown = mode;
+      this.fade = this.fresh ? FADE : 0;
+      if (this.fresh) this.body.hold();
+    } else this.fade = Math.max(0, this.fade - dt);
+    if (mode === 'walk' || mode === 'chase') this.phase += (this.pace * dt) / (stride[mode] * this.root.scale.x);
+    else if (mode === 'idle') this.phase += dt / acts.idle;
+    else this.phase = Math.min(0.999, Math.max(0, 1 - this.actLeft / acts[mode]));
+    this.phase -= Math.floor(this.phase);
+    return mode;
+  }
+
+  /** How much higher the ground is at a point of its own frame: +x to its left, +z ahead. */
+  private readonly ground = (x: number, z: number): number => {
+    const { root, at } = this, size = root.scale.x, sin = Math.sin(root.rotation.y), cos = Math.cos(root.rotation.y);
+    const rise = floorAt(this.terrain!, at.x + (x * cos + z * sin) * size, at.z + (z * cos - x * sin) * size, at.y + 0.4) - at.y;
+    return THREE.MathUtils.clamp(rise / size, -0.3, 0.3);
+  };
+
+  private pose(distance: number): void {
+    const motion = this.motion, turn = this.yaw - this.root.rotation.y;
+    motion.mode = this.shown;
+    motion.phase = this.phase;
+    motion.pace = this.pace;
+    motion.drift = Math.atan2(Math.sin(turn), Math.cos(turn));
+    motion.ground = distance < 19 && this.terrain ? this.ground : undefined;
+    const left = this.fade / FADE;
+    this.body.pose(motion, left * left * (3 - 2 * left));
+    this.fresh = true;
+  }
+
+  detail(distance: number) {
+    const { near, mid } = this.body, close = distance < 19;
+    near.visible = close;
+    mid.visible = !close;
+    near.castShadow = mid.castShadow = distance < 25;
+  }
+
+  batch(dt: number) {
+    const mode = this.advance(dt + this.elapsed);
+    this.elapsed = 0;
+    this.fresh = false;
+    this.root.updateMatrix();
+    this.herd!.put(this.root.matrix, mode, this.phase);
+  }
+
+  animate(dt: number, distance: number) {
+    this.detail(distance);
+    this.advance(dt);
+    this.elapsed += dt;
+    if (distance < 24 || this.elapsed >= 0.05) {
+      this.pose(distance);
+      this.elapsed = 0;
+    }
+  }
+
+  dispose(): void { this.body.dispose(); }
 }
 
 // A fixed step may cross an entire bike at boost speed. Sweep the relative motion
@@ -273,19 +431,39 @@ export function sweptHit(from: THREE.Vector3, to: THREE.Vector3, half: THREE.Vec
 export class Zombies {
   readonly group = new THREE.Group();
   private readonly walkers: Walker[] = [];
-  private readonly pools = new Map<Breed, Walker[]>(BREEDS.map(breed => [breed, []]));
-  private readonly fallen: { actor: Walker; doll: Ragdoll }[] = [];
+  private readonly pools = new Map<Breed, Walker[]>();
+  private readonly fallen: { actor: Walker; doll: Ragdoll | Carcass }[] = [];
+  private readonly herds = new Map<Breed, Herd>();
+  private readonly casts: Partial<Record<Kind, Cast>> = {};
+  /**
+   * The Chiendent of each desert of this world, grown the first time the vehicle comes near it: `casts.chiendent` is the
+   * first one grown. A desert shows nobody until its own have grown: never those of another.
+   */
+  private readonly tribes: (Cast | undefined)[] = [];
+  private readonly sprouting = new Set<number>();
+  /** Deserts whose creatures could not be grown: not tried again in this world. */
+  private readonly barren = new Set<number>();
+  /** Kinds whose materials the graphics card has already met. */
+  private readonly met = new Set<Kind>();
+  private growth: Promise<unknown> = Promise.resolve();
+  /** The world they were grown for. */
+  private grownFor = NaN;
+  private scout = 0;
+  /** The desert around the player, looked up now and then. */
+  private here = 0;
+  /** Which ones walk this desert. */
+  kind: Kind = 'chiendent';
   private readonly start = new V();
   private readonly startRotation = new THREE.Quaternion();
   private readonly models = new Map<Breed, GLTF>();
   private readonly crowds = new Map<Breed, Crowd>();
   private readonly old = new V();
   private readonly projection = new THREE.Matrix4();
-  private loading = false;
+  private readonly loading = new Set<Kind>();
   private blood?: Blood;
   private spawnIn = 0;
   /** Before the next voice of each family. */
-  private readonly quiet: Record<Family, number> = { zombie: 0, uruk: 0 };
+  private readonly quiet: Record<Family, number> = { zombie: 0, uruk: 0, wilted: 0, beet: 0, spider: 0 };
   private readonly view = new THREE.Frustum();
   private readonly bounds = new THREE.Sphere();
   enabled = false;
@@ -298,16 +476,24 @@ export class Zombies {
   /** Settles once the model is loaded, or has failed to load. */
   ready: Promise<void> = Promise.resolve();
 
-  get loaded(): boolean { return this.models.has(HAZMAT); }
+  private get cast(): Cast | undefined { return this.casts[this.kind]; }
+  get loaded(): boolean { return !!this.cast; }
 
   /** A walker near and at mid distance, to prepare their materials before the first group appears. */
   samples(): THREE.Object3D {
     const root = new THREE.Group();
     for (const [breed, model] of this.models) {
-      root.add(new Walker(breed, model).root);
-      const far = new Walker(breed, model).root;
+      root.add(new Puppet(breed, model).root);
+      const far = new Puppet(breed, model).root;
       far.traverse(o => { if (o instanceof THREE.SkinnedMesh) o.material = matte.get(o.material as THREE.Material) ?? o.material; });
       root.add(far);
+    }
+    // The Chiendent shares its two materials between all its families.
+    const grown = this.casts.chiendent?.plain[0];
+    if (grown) for (const distance of [0, 20]) {
+      const sample = new Sprout(grown, grown.blueprint!);
+      sample.detail(distance);
+      root.add(sample.root);
     }
     root.traverse(o => { if (o instanceof THREE.SkinnedMesh) o.castShadow = true; }); // only within 25 m in the game
     return root;
@@ -322,7 +508,16 @@ export class Zombies {
   /** The setting, readable before the world exists. */
   static wanted(benchmark: boolean): boolean {
     if (ride || !render.zombies) return render.zombies;
-    return benchmark ? new URLSearchParams(location.search).has('zombies') : localStorage.getItem(KEY) !== 'off';
+    const query = new URLSearchParams(location.search);
+    return benchmark ? query.has('zombies') : query.has('chiendent') || localStorage.getItem(KEY) !== 'off';
+  }
+
+  /** Which ones: `?hostiles=classic` or `?chiendent` for one visit, else what the player chose. The Chiendent unless asked. */
+  static kind(): Kind {
+    const query = new URLSearchParams(location.search), asked = query.get('hostiles');
+    if (asked === 'classic' || asked === 'chiendent') return asked;
+    if (query.has('chiendent')) return 'chiendent';
+    return localStorage.getItem(KEY) === 'classic' ? 'classic' : 'chiendent';
   }
 
   /** One more. A horde brings dozens per second: the total is written once per second. */
@@ -338,39 +533,149 @@ export class Zombies {
     localStorage.setItem(KILLS_KEY, String(this.kills));
   }
 
-  init(benchmark: boolean) {
+  /** `at`: where the game starts, which decides who is grown first. */
+  init(benchmark: boolean, at?: { x: number; z: number }) {
+    if (at) this.center.set(at.x, 0, at.z);
     this.counted = !benchmark;
     if (!benchmark) {
       this.kills = Number.parseInt(localStorage.getItem(KILLS_KEY) ?? '', 10) || 0;
       window.addEventListener('pagehide', () => this.save());
     }
     const options = document.querySelectorAll<HTMLInputElement>('input[name="zombies"]');
-    const on = Zombies.wanted(benchmark);
+    const on = Zombies.wanted(benchmark), kind = Zombies.kind(), chosen = !on ? 'off' : kind === 'classic' ? 'classic' : 'on';
     for (const radio of Array.from(options)) {
-      radio.checked = (radio.value === 'on') === on;
+      radio.checked = radio.value === chosen;
       radio.onchange = () => {
         if (!radio.checked) return;
         localStorage.setItem(KEY, radio.value);
-        this.setEnabled(radio.value === 'on');
+        this.choose(radio.value === 'off' ? null : radio.value === 'classic' ? 'classic' : 'chiendent');
       };
     }
-    this.setEnabled(on);
+    this.kind = kind;
+    this.demo = !benchmark && new URLSearchParams(location.search).has('chiendent');
+    this.choose(on ? kind : null);
   }
 
-  private setEnabled(on: boolean) {
-    this.enabled = this.group.visible = on;
-    if (!on) { this.clear(); return; }
-    if (this.loaded || this.loading) return;
-    this.loading = true;
-    // Without their file, the Uruk-hai stay away and the zombies take their place.
-    const bands = URUKS.map(breed => this.load(breed, MAX_URUKS).catch(error => console.error(breed.file, error)));
-    this.ready = Promise.all([this.load(HAZMAT, MAX), ...bands]).then(() => {
-      this.blood = new Blood(this.group, this.terrain);
+  /** `?chiendent`: the three families come to meet the vehicle as the game starts, instead of waiting for a group to show up. */
+  private demo = false;
+  private showcase(center: THREE.Vector3, heading: number): void {
+    for (let k = 0; k < 9; k++) {
+      const angle = heading + (k - 4) * 0.17, far = 19 + 4 * (k % 3), x = center.x + Math.sin(angle) * far, z = center.z + Math.cos(angle) * far;
+      this.summon(new V(x, floorAt(this.terrain, x, z, center.y), z), { uruk: (k % 3) - 1, who: Math.floor(k / 3), yaw: angle + Math.PI, still: true });
+    }
+  }
+
+  /** Who walks the desert from now on, or nobody. `budget`: ms of an image their growth may take, less once the game runs. */
+  private choose(kind: Kind | null, budget?: number) {
+    if (kind && kind !== this.kind) {
+      this.clear(); // the others leave
+      this.kind = kind;
+    }
+    this.enabled = this.group.visible = !!kind;
+    if (!kind) { this.clear(); return; }
+    if (this.casts[kind] || this.loading.has(kind)) return;
+    this.loading.add(kind);
+    const seed = this.terrain.generator.seed, home = this.here = this.climateAt(this.center.x, this.center.z);
+    let stale = false;
+    this.ready = (kind === 'classic' ? this.classic() : this.grow(home, budget)).then((cast) => {
+      this.blood ??= new Blood(this.group, this.terrain);
+      if (kind === 'chiendent') {
+        // The world was left while they grew: these belong to nobody, those of the new one are grown instead.
+        if (seed !== this.terrain.generator.seed) { this.forget(cast); stale = true; return; }
+        this.tribes[home] = cast;
+        this.grownFor = seed;
+      }
+      this.casts[kind] = cast;
     }).catch(error => {
-      console.error('Hazmat', error);
+      console.error(kind, error);
+      if (this.kind !== kind) return;
       this.enabled = false;
       document.querySelector<HTMLInputElement>('input[name="zombies"][value="off"]')!.checked = true;
-    }).finally(() => { this.loading = false; this.onLoad?.(); });
+    }).finally(() => {
+      this.loading.delete(kind);
+      if (stale && this.enabled && this.kind === kind) this.choose(kind, budget);
+      // Their materials are new to the graphics card the first time only: those of another world are made of the same.
+      if (this.casts[kind] && !this.met.has(kind)) { this.met.add(kind); this.onLoad?.(); }
+    });
+  }
+
+  /** Without their file, the Uruk-hai stay away and the zombies take their place. */
+  private async classic(): Promise<Cast> {
+    const bands = URUKS.map(breed => this.load(breed, MAX_URUKS).then(() => [breed], (error): Breed[] => { console.error(breed.file, error); return []; }));
+    await this.load(HAZMAT, MAX);
+    return { plain: [HAZMAT], bands: (await Promise.all(bands)).filter(band => band.length) };
+  }
+
+  /** Which of the six deserts this is. */
+  climateAt(x: number, z: number): number { return this.terrain.generator.climateAt(x, z); }
+
+  /**
+   * The Chiendent of one desert of this world: a few genomes of each family, grown here, a little at a time. `budget`: ms
+   * of an image it may take, less once the game runs.
+   */
+  private async grow(climate: number, budget?: number): Promise<Cast> {
+    const tribe = roster(this.terrain.generator.seed, climate);
+    const cast: Cast = { plain: [], bands: [[], []], odds: tribe.bands };
+    try {
+      for (const genome of tribe.genomes) {
+        const blueprint = await sliced(draft(genome), budget), breed = breedOf(blueprint);
+        (genome.plan === 'wilted' ? cast.plain : cast.bands[genome.plan === 'beet' ? 0 : 1]).push(breed);
+        const poses = await sliced(bake(blueprint, blueprint.far), budget);
+        this.herds.set(breed, new Herd(this.group, blueprint.far, poses, breed.fierce ? MAX_URUKS + 150 : MAX + 280));
+      }
+      if (!cast.plain.length) throw new Error('No creature could be grown');
+    } catch (error) {
+      this.forget(cast);
+      throw error;
+    }
+    cast.odds = cast.odds!.filter((_, k) => cast.bands[k].length);
+    cast.bands = cast.bands.filter(band => band.length);
+    return cast;
+  }
+
+  /** Those of the desert `climate`, or nothing yet: they start growing, one desert at a time. */
+  private tribe(climate: number): Cast | undefined {
+    const known = this.tribes[climate];
+    if (known || this.sprouting.has(climate) || this.barren.has(climate) || !this.casts.chiendent) return known;
+    const seed = this.terrain.generator.seed;
+    this.sprouting.add(climate);
+    this.growth = this.growth.then(() => (seed === this.grownFor ? this.grow(climate, IN_GAME) : undefined)).then((cast) => {
+      if (cast && seed === this.grownFor) this.tribes[climate] = cast; else if (cast) this.forget(cast);
+    }, (error) => { console.warn(error); if (seed === this.grownFor) this.barren.add(climate); }).finally(() => this.sprouting.delete(climate));
+    return undefined;
+  }
+
+  /**
+   * Who walks here: those of the desert around the player, or of the desert `home` for a horde that was born elsewhere and
+   * keeps its looks when it walks out of it. Nobody while they grow. The classic ones are the same everywhere.
+   */
+  private from(home = this.here): Cast | undefined {
+    const cast = this.cast;
+    return cast && this.kind === 'chiendent' ? this.tribe(home) : cast;
+  }
+
+  /** Lets go of what was grown for a desert. */
+  private forget(cast: Cast): void {
+    for (const breed of [...cast.plain, ...cast.bands.flat()]) {
+      this.herds.get(breed)?.dispose();
+      this.herds.delete(breed);
+      for (const actor of this.pools.get(breed) ?? []) actor.dispose();
+      this.pools.delete(breed);
+      if (breed.blueprint) discard(breed.blueprint);
+    }
+  }
+
+  /** Another world, entered at `at`: its deserts have their own creatures, and those of the place of arrival grow first. */
+  private uproot(at: { x: number; z: number }): void {
+    this.clear();
+    this.center.set(at.x, this.center.y, at.z);
+    for (const cast of this.tribes) if (cast) this.forget(cast);
+    this.tribes.length = 0;
+    this.barren.clear();
+    delete this.casts.chiendent;
+    this.grownFor = NaN;
+    this.scout = 0;
+    this.choose('chiendent', IN_GAME);
   }
 
   private async load(breed: Breed, capacity: number) {
@@ -383,10 +688,16 @@ export class Zombies {
     this.models.set(breed, model);
   }
 
+  private pool(breed: Breed): Walker[] {
+    let pool = this.pools.get(breed);
+    if (!pool) this.pools.set(breed, pool = []);
+    return pool;
+  }
+
   private recycle(actor: Walker) {
     actor.life = 0;
     actor.root.removeFromParent();
-    this.pools.get(actor.breed)!.push(actor);
+    this.pool(actor.breed).push(actor);
   }
 
   private removeBody(i: number) {
@@ -402,7 +713,10 @@ export class Zombies {
     for (const w of this.walkers) this.recycle(w);
     this.walkers.length = 0;
     for (const crowd of this.crowds.values()) crowd.flush();
-    this.spawnIn = this.quiet.zombie = this.quiet.uruk = 0;
+    for (const mass of this.masses.values()) mass.flush();
+    for (const herd of this.herds.values()) herd.flush();
+    this.spawnIn = 0;
+    for (const family of FAMILIES) this.quiet[family] = 0;
     this.blood?.clear();
     this.audio.stopZombieSounds();
     this.washGarage();
@@ -416,19 +730,31 @@ export class Zombies {
       RAPIER.QueryFilterFlags.ONLY_FIXED);
   }
 
-  private spawn(at: THREE.Vector3, breed = HAZMAT) {
-    const actor = this.pools.get(breed)!.pop() ?? new Walker(breed, this.models.get(breed)!);
+  private spawn(at: THREE.Vector3, breed: Breed = this.cast!.plain[0]) {
+    const actor = this.pool(breed).pop() ?? (breed.blueprint
+      ? new Sprout(breed, breed.blueprint, this.herds.get(breed), this.terrain)
+      : new Puppet(breed, this.models.get(breed)!, this.crowds.get(breed)));
     actor.spawn(at);
     this.walkers.push(actor);
     this.group.add(actor.root);
     return actor;
   }
 
+  /**
+   * Which one answers a call: `uruk` is the band of the fierce ones, -1 for the common ones; `who` tells one of a horde from
+   * the next, so that it keeps its looks when it stops being a picture.
+   */
+  private pick(uruk: number, who = Math.floor(Math.random() * 4096), cast: Cast | undefined): Breed | undefined {
+    if (!cast) return undefined; // nobody yet: no default here, it would bring those of another desert
+    const list = uruk >= 0 && cast.bands.length ? cast.bands[uruk % cast.bands.length] : cast.plain;
+    return list[Math.abs(Math.floor(who)) % list.length];
+  }
+
   /** For the events: one more of them somewhere, if there is room. `hunt`: s during which it comes for the vehicle. */
-  summon(at: THREE.Vector3, { hunt = 0, goal = null, uruk = -1, yaw = 0, still = false }: { hunt?: number; goal?: { x: number; z: number } | null; uruk?: number; yaw?: number; still?: boolean } = {}): boolean {
-    const band = URUKS.filter((breed) => this.models.has(breed)), breed = uruk >= 0 && band.length ? band[uruk % band.length] : HAZMAT;
-    if (!this.enabled || !this.models.has(breed) || !this.free(at)) return false;
-    const full = this.walkers.length >= MAX, crowded = breed !== HAZMAT && this.walkers.filter((w) => w.breed.family === 'uruk').length >= MAX_URUKS;
+  summon(at: THREE.Vector3, { hunt = 0, goal = null, uruk = -1, yaw = 0, still = false, who, home }: { hunt?: number; goal?: { x: number; z: number } | null; uruk?: number; yaw?: number; still?: boolean; who?: number; home?: number } = {}): boolean {
+    const breed = this.pick(uruk, who, this.from(home));
+    if (!this.enabled || !breed || !this.free(at)) return false;
+    const full = this.walkers.length >= MAX, crowded = breed.fierce && this.walkers.filter((w) => w.breed.fierce).length >= MAX_URUKS;
     if ((full || crowded) && !this.makeRoom(at, crowded)) return false;
     const actor = this.spawn(at, breed);
     actor.hunt = hunt;
@@ -442,7 +768,7 @@ export class Zombies {
     let last = -1, most = Math.max(70, this.center.distanceTo(at) + 25);
     for (const [k, w] of this.walkers.entries()) {
       const d = this.center.distanceTo(w.at);
-      if (d > most && w.hunt <= 0 && (!uruks || w.breed.family === 'uruk')) { most = d; last = k; }
+      if (d > most && w.hunt <= 0 && (!uruks || w.breed.fierce)) { most = d; last = k; }
     }
     if (last < 0) return false;
     this.recycle(this.walkers[last]);
@@ -453,28 +779,50 @@ export class Zombies {
   /** Room left for `summon`. */
   get room(): number { return this.enabled && this.loaded ? MAX - this.walkers.length : 0; }
 
-  /** A figure of a horde far away: only a picture, asked again at each image. `mode` as for the walkers, `t`: s of its clip. */
-  figure(uruk: number, matrix: THREE.Matrix4, mode: Mode, t: number): void {
-    const band = URUKS.filter((breed) => this.masses.has(breed)), breed = uruk >= 0 && band.length ? band[uruk % band.length] : HAZMAT;
-    if (this.enabled) this.masses.get(breed)?.stand(matrix, breed.clips[mode] ?? breed.clips.walk, t);
+  /**
+   * A figure of a horde far away: only a picture, asked again at each image. `mode` as for the walkers, `t`: s of its clip;
+   * `who` and `pace` (m/s) as the horde knows them; `home`: the desert it comes from, when it is not the one it stands in.
+   */
+  figure(uruk: number, matrix: THREE.Matrix4, mode: Mode, t: number, who = 0, pace = 0, home?: number): void {
+    const breed = this.enabled ? this.pick(uruk, who, this.from(home)) : undefined;
+    if (!breed) return;
+    if (!breed.blueprint) { this.masses.get(breed)?.stand(matrix, breed.clips[mode] ?? breed.clips.walk, t); return; }
+    const herd = this.herds.get(breed)!, { stride, acts } = breed.blueprint.design;
+    if (mode === 'walk' || mode === 'chase') {
+      // `t` counts the seconds of the clips of those they replace: back to the metres covered, then to their own strides.
+      const metres = t * (uruk >= 0 ? (mode === 'walk' ? RUN : CHARGE) : mode === 'walk' ? 1 / 1.8 : 0.65);
+      const gait = mode === 'chase' || (pace || (uruk >= 0 ? 3 : 0.7)) > (breed.wander[1] + breed.chase[0]) / 2 ? 'chase' : 'walk';
+      herd.put(matrix, gait, metres / stride[gait]);
+    } else herd.put(matrix, breed.clips[mode] ? mode : 'idle', t / acts[breed.clips[mode] ? mode : 'idle']);
   }
   private readonly masses = new Map<Breed, Mass>();
 
+  /** One band of the fierce ones, the families that do well here more often than the others. */
+  private band({ bands, odds }: Cast): Breed[] {
+    let draw = Math.random() * (odds?.reduce((sum, one) => sum + one, 0) ?? 0);
+    if (odds) for (const [k, one] of odds.entries()) if ((draw -= one) < 0) return bands[k];
+    return bands[Math.floor(Math.random() * bands.length)];
+  }
+
   /** Whose turn it is, and how many may still come. Each family keeps its share of the population. */
-  private next(): { breeds: Breed[]; room: number } {
-    const band = URUKS.filter(breed => this.models.has(breed));
-    const uruks = this.walkers.filter(w => w.breed.family === 'uruk').length, zombies = this.walkers.length - uruks;
-    const share = band.length ? MAX_URUKS : 0;
-    return uruks / share < zombies / (MAX - share) && share - uruks >= 3
-      ? { breeds: band, room: share - uruks }
-      : { breeds: [HAZMAT], room: MAX - share - zombies };
+  private next(cast: Cast): { breeds: Breed[]; room: number } {
+    const { plain, bands } = cast;
+    const fierce = this.walkers.filter(w => w.breed.fierce).length, common = this.walkers.length - fierce;
+    const share = bands.length ? MAX_URUKS : 0;
+    // The Uruk-hai mix in one band. The families of the Chiendent keep to themselves.
+    return fierce / share < common / (MAX - share) && share - fierce >= 3
+      ? { breeds: this.kind === 'classic' ? bands.flat() : this.band(cast), room: share - fierce }
+      : { breeds: plain, room: MAX - share - common };
   }
 
   private populate(center: THREE.Vector3, heading: number) {
-    const { breeds, room } = this.next();
+    const cast = this.from();
+    if (!cast) return; // those of this desert are still growing
+    const { breeds, room } = this.next(cast);
     if (room < 3) return;
     const first = !this.walkers.length;
-    const n = Math.min(room, THREE.MathUtils.randInt(3, 7));
+    const [least, most] = breeds[0].pack, apart = Math.max(1.5, breeds[0].space * 1.3) ** 2, shift = Math.floor(Math.random() * breeds.length);
+    const n = Math.min(room, THREE.MathUtils.randInt(least, most));
     const sites = this.terrain.generator.atlas;
     let best = -Infinity, anchor = new V();
     for (let i = 0; i < 16; i++) {
@@ -493,9 +841,9 @@ export class Zombies {
     for (let i = 0; i < 24 && group.length < n; i++) {
       const x = anchor.x + rand(-5,5), z = anchor.z + rand(-5,5);
       const p = new V(x, floorAt(this.terrain, x, z, anchor.y), z);
-      if (group.every(q => q.distanceToSquared(p) > 2.25) && this.free(p)) group.push(p);
+      if (group.every(q => q.distanceToSquared(p) > apart) && this.free(p)) group.push(p);
     }
-    if (group.length >= 3) group.forEach((p, i) => this.spawn(p, breeds[i % breeds.length]));
+    if (group.length >= least) group.forEach((p, i) => this.spawn(p, breeds[(i + shift) % breeds.length]));
   }
 
   private rig?: ImpactRig;
@@ -513,7 +861,8 @@ export class Zombies {
   }
 
   step(vehicle: Vehicle, dirt: Dirt, dt: number, prey: Prey | null = null) {
-    if (!this.enabled || !this.blood) return;
+    if (this.enabled && this.kind === 'chiendent' && this.casts.chiendent && this.grownFor !== this.terrain.generator.seed) this.uproot(Vehicle.ARRIVAL);
+    if (!this.enabled || !this.blood || !this.cast) return;
     const center = new V().copy(vehicle.chassis.translation()), target = prey?.position ?? center;
     this.center.copy(target);
     const rot = new THREE.Quaternion().copy(vehicle.chassis.rotation());
@@ -522,14 +871,22 @@ export class Zombies {
     const offset = new V().copy(vehicle.collider.translationWrtParent()!);
     const v = new V().copy(vehicle.chassis.linvel());
     const speed = v.length();
-    const box = half.clone().add(new V(0.94, 1.52, 0.94));
-    const torso = new V(0, 0.81, 0);
+    const box = new V(), torso = new V();
+    if (this.demo) {
+      this.demo = false;
+      if (this.kind === 'chiendent') this.showcase(target, prey?.heading ?? vehicle.drawnHeading);
+    }
+    // Now and then: the desert a few seconds ahead grows its own before the vehicle gets there.
+    if (this.kind === 'chiendent' && (this.scout -= dt) <= 0) {
+      this.scout = 1;
+      this.tribe(this.climateAt(center.x + v.x * 8, center.z + v.z * 8));
+    }
     if ((this.spawnIn -= dt) <= 0) {
+      if (this.kind === 'chiendent') this.here = this.climateAt(target.x, target.z); // which desert this is
       this.populate(target, prey?.heading ?? vehicle.drawnHeading);
       this.spawnIn = 0.6;
     }
-    this.quiet.zombie -= dt;
-    this.quiet.uruk -= dt;
+    for (const family of FAMILIES) this.quiet[family] -= dt;
     this.blood.step(dt, vehicle);
     for (let i = this.fallen.length - 1; i >= 0; i--) {
       const { doll } = this.fallen[i];
@@ -556,13 +913,13 @@ export class Zombies {
       w.chase = w.doubt > 0 && (distance < breed.sight + (chasing ? breed.grip : 0) || w.hunt > 0);
       if (breed.clips.roar && w.chase && !chasing && distance > 14 && Math.random() < ROARS) {
         w.perform('roar');
-        if (this.quiet.uruk <= 2) {
-          this.audio.creature('uruk-roar', beside, 0.4);
-          this.quiet.uruk = 2.4;
+        if (breed.voices.roar && this.quiet[breed.family] <= 2) {
+          this.audio.creature(breed.voices.roar, beside, 0.4);
+          this.quiet[breed.family] = 2.4;
         }
       }
       if (w.chase && this.quiet[breed.family] <= 0 && distance < 23) {
-        this.audio.creature(breed.family === 'uruk' ? 'uruk-growl' : 'groan', beside);
+        this.audio.creature(breed.voices.growl, beside);
         this.quiet[breed.family] = rand(2.2, 5);
       }
       if ((w.timer -= dt) <= 0) {
@@ -589,17 +946,17 @@ export class Zombies {
         const gap = Math.hypot(Math.max(0, Math.abs(beside.x) - half.x), Math.max(0, Math.abs(beside.z) - half.z));
         if (speed > STILL) {
           if (w.act === 'attack') w.act = undefined;
-        } else if (gap < REACH) {
+        } else if (gap < REACH + breed.strike - 1.7) {
           w.pause = true;
           if (!w.act && (w.restIn -= dt) <= 0) {
             w.perform('attack');
             w.restIn = rand(0.2, 1.1);
-            if (Math.random() < 0.6) this.audio.creature('uruk-attack', beside, 0.25);
+            if (breed.voices.attack && Math.random() < 0.6) this.audio.creature(breed.voices.attack, beside, 0.25);
           }
         }
       }
       const yaw = w.root.rotation.y;
-      w.root.rotation.y += Math.atan2(Math.sin(w.yaw - yaw), Math.cos(w.yaw - yaw)) * (1 - Math.exp(-5 * dt));
+      w.root.rotation.y += Math.atan2(Math.sin(w.yaw - yaw), Math.cos(w.yaw - yaw)) * (1 - Math.exp(-breed.agile * dt));
       const old = this.old.copy(at);
       if (w.flinch > 0) {
         w.flinch = Math.max(0, w.flinch - dt);
@@ -624,7 +981,7 @@ export class Zombies {
           at.copy(blocked ? w.safe : old);
           w.yaw += Math.PI * 0.7;
           w.timer = 1;
-          if (breed.family === 'uruk') w.detour = rand(0.4, 0.8);
+          if (breed.fierce) w.detour = rand(0.4, 0.8);
         }
       }
       // Space out the walkers as they converge on a stopped vehicle.
@@ -633,7 +990,7 @@ export class Zombies {
           if (other !== w && at.distanceToSquared(other.at) < ((breed.space + other.breed.space) / 2) ** 2 && at.distanceToSquared(other.at) < old.distanceToSquared(other.at)) {
             at.copy(old);
             w.pause = true;
-            if (breed.family === 'uruk') {
+            if (breed.fierce) {
               // Surround the vehicle rather than queue behind the first ones. Turning aside takes a moment.
               if (w.detour <= 0) {
                 if (Math.random() < 0.75) {
@@ -649,14 +1006,16 @@ export class Zombies {
           }
         }
       }
-      if ((prey ? center.distanceTo(at) : distance) > 8 || w.cooldown > 0) continue;
+      if ((prey ? center.distanceTo(at) : distance) > 8 + (breed.blueprint ? breed.long : 0) || w.cooldown > 0) continue;
+      box.set(half.x + breed.girth, half.y + 1.52, half.z + breed.girth);
+      torso.set(0, breed.torso, 0);
       const a = old.clone().add(torso).sub(this.start).applyQuaternion(this.startRotation).sub(offset);
       const b = at.clone().add(torso).sub(center).applyQuaternion(inv).sub(offset);
       const t = sweptHit(a, b, box);
       if (t === null) continue;
       const contact = this.rig!.strike(w.root,old,this.start,this.startRotation);
       if (!contact) continue;
-      if (speed < 10 / 3.6) {
+      if (speed < breed.sturdy) {
         if (w.act === 'attack' && speed < 0.5) continue; // its own arms and blades touch the bodywork
         w.act = undefined;
         w.yaw = w.root.rotation.y = Math.atan2(at.x - center.x, at.z - center.z);
@@ -666,9 +1025,11 @@ export class Zombies {
       }
       const {local,point,normal} = contact;
       const strength = Math.min(1, speed / 30);
-      dirt.splatter(local, ((vehicle.rider ? 0.78 : 1.4) + strength) * rand(0.46, 0.66));
-      this.blood.burst(point,v.clone().addScaledVector(normal,speed*0.33),strength);
-      this.audio.creatureHit(breed.family === 'uruk' ? 'uruk-pain' : 'pain', local, strength);
+      dirt.splatter(local, ((vehicle.rider ? 0.78 : 1.4) + strength) * rand(0.46, 0.66), breed.sap);
+      this.blood.burst(point, v.clone().addScaledVector(normal, speed * 0.33), strength, false, breed.sap);
+      this.audio.creatureHit(breed.voices.cry, local, strength);
+      // What is heavy is felt in the wheel: the vehicle gives it some of its speed.
+      if (breed.heavy > 0.5 && breed.blueprint) vehicle.chassis.applyImpulse(v.clone().multiplyScalar(-Math.min(0.06 * vehicle.chassis.mass(), 0.45 * breed.heavy * breed.blueprint.design.mass)), true);
       this.fell(i, contact, v);
     }
   }
@@ -680,21 +1041,30 @@ export class Zombies {
     // The oldest one that nobody sees, or the oldest.
     if (this.fallen.length >= MAX_BODIES) this.removeBody(Math.max(0, this.fallen.findIndex(({ actor }) => !actor.root.visible)));
     if (!w.root.parent) this.group.add(w.root);
-    const doll = new Ragdoll(this.world, w.root, contact, velocity);
+    const { blueprint, heavy, sap } = w.breed;
+    const doll = blueprint ? new Carcass(this.world, w.root, blueprint.design, contact, velocity, { heavy, sap }) : new Ragdoll(this.world, w.root, contact, velocity);
     this.fallen.push({ actor: w, doll });
     this.count();
   }
 
   // --- For who aims at them. The walkers themselves stay here. --------------------------------------------------------
 
+  /** Half its width as seen along a direction on the ground: a long body is wider from the side. */
+  private across(w: Walker, x: number, z: number): number {
+    const { wide, long } = w.breed, size = w.root.scale.x;
+    if (long <= wide) return wide * size;
+    const yaw = w.root.rotation.y, along = Math.min(1, Math.abs(x * Math.sin(yaw) + z * Math.cos(yaw)) / (Math.hypot(x, z) || 1));
+    return (wide * along + long * Math.sqrt(1 - along * along)) * size;
+  }
+
   private tell(w: Walker, from: THREE.Vector3, out: Foe): Foe {
     const { breed } = w, d = from.distanceTo(w.at), striking = w.blow > 0 || w.act === 'attack';
     out.id = w.life;
     out.at.copy(w.at);
-    out.tall = breed.tall;
-    out.wide = breed.wide;
+    out.tall = breed.tall * w.root.scale.x;
+    out.wide = this.across(w, w.at.x - from.x, w.at.z - from.z);
     out.hits = w.hits;
-    out.uruk = breed.family === 'uruk';
+    out.uruk = breed.fierce;
     out.menace = striking && d < 4 ? 1 : (w.chase ? 0.3 : 0) + 0.55 * Math.max(0, 1 - d / (out.uruk ? 14 : 8));
     return out;
   }
@@ -702,7 +1072,7 @@ export class Zombies {
   /** Fills `out` with those within `range` m of a point, and gives how many. The entries are reused. */
   around(from: THREE.Vector3, range: number, out: Foe[]): number {
     let n = 0;
-    if (!this.enabled || !this.blood) return 0;
+    if (!this.enabled || !this.blood || !this.cast) return 0;
     for (const w of this.walkers) if (w.at.distanceToSquared(from) < range * range) this.tell(w, from, out[n++] ??= nobody());
     return n;
   }
@@ -720,7 +1090,7 @@ export class Zombies {
     if (!this.enabled || !this.blood) return best;
     const flat = Math.hypot(direction.x, direction.z) || 1e-6;
     for (const w of this.walkers) {
-      const x = w.at.x - from.x, z = w.at.z - from.z, { wide, tall } = w.breed;
+      const x = w.at.x - from.x, z = w.at.z - from.z, wide = this.across(w, direction.x, direction.z), tall = w.breed.tall * w.root.scale.x;
       const along = (x * direction.x + z * direction.z) / flat, aside = Math.abs(x * direction.z - z * direction.x) / flat;
       if (along < 0 || aside > wide) continue;
       const t = Math.max(0, (along - Math.sqrt(wide * wide - aside * aside)) / flat), y = from.y + direction.y * t - w.at.y;
@@ -737,14 +1107,14 @@ export class Zombies {
   shoot(id: number, point: THREE.Vector3, direction: THREE.Vector3, view: number, loud: number, last = false): 'down' | 'hurt' | null {
     const i = this.walkers.findIndex((w) => w.life === id);
     if (i < 0 || !id || !this.blood) return null;
-    const w = this.walkers[i], cry = w.breed.family === 'uruk' ? 'uruk-pain' : 'pain', flat = Math.hypot(direction.x, direction.z) || 1;
+    const w = this.walkers[i], { cry } = w.breed.voices, { sap } = w.breed, flat = Math.hypot(direction.x, direction.z) || 1;
     const beside = w.at.clone().sub(this.center).applyAxisAngle(UP, -view);
     w.hits--;
     if (w.hits > 0) {
       w.recoil(direction.x / flat, direction.z / flat);
       w.chase = true; // now it knows
       w.hunt = Math.max(w.hunt, 6);
-      this.blood.burst(point, direction.clone().multiplyScalar(5), 0.05, true);
+      this.blood.burst(point, direction.clone().multiplyScalar(5), 0.05, true, sap);
       this.audio.creatureHit(cry, beside, 0.1, 0.55 * loud);
       return 'hurt';
     }
@@ -757,7 +1127,7 @@ export class Zombies {
     }
     const thrown = direction.clone().multiplyScalar(speed);
     thrown.y = Math.max(thrown.y, 0) + BULLET.lift;
-    this.blood.burst(point, thrown, 0.16);
+    this.blood.burst(point, thrown, 0.16, false, sap);
     this.audio.creatureHit(cry, beside, 0.3, 0.8 * loud);
     w.root.rotation.x = 0;
     this.fell(i, { limbs, index, local: point.clone().sub(w.at), point: point.clone(), normal: direction.clone(), carry: new V(), wheel: false }, thrown);
@@ -768,35 +1138,36 @@ export class Zombies {
   private reach(w: Walker, prey: Prey, distance: number, beside: THREE.Vector3, dt: number): void {
     const { at, breed } = w, { position } = prey, x = position.x - at.x, z = position.z - at.z, flat = Math.max(0.01, Math.hypot(x, z));
     if (distance > 4 || w.cooldown > 0 || Math.abs(position.y - at.y) > 1.6) { w.blow = 0; return; }
-    if (flat < TOUCH && prey.state === 'ball') { // spines
+    const touch = breed.blueprint ? TOUCH + breed.long - 0.3 : TOUCH; // a long body touches from further
+    if (flat < touch && prey.state === 'ball') { // spines
       w.act = undefined;
       w.yaw = w.root.rotation.y = Math.atan2(-x, -z);
       w.pause = false;
       w.cooldown = 1.6;
-      this.audio.creature(breed.family === 'uruk' ? 'uruk-growl' : 'groan', beside);
+      this.audio.creature(breed.voices.growl, beside);
       return;
     }
     if (!w.chase) return;
     if (w.blow > 0) {
-      if ((w.blow -= dt) > 0 || flat > BLOW.reach) return;
+      if ((w.blow -= dt) > 0 || flat > breed.strike) return;
       prey.shove((x / flat) * BLOW.push, BLOW.up, (z / flat) * BLOW.push);
       w.wait = rand(0.5, 1.1);
     } else if (breed.clips.attack) {
-      if (flat > 0.8 * BLOW.reach) return;
+      if (flat > 0.8 * breed.strike) return;
       w.pause = true;
       if (w.act || (w.restIn -= dt) > 0) return;
       w.perform('attack');
-      w.blow = BLOW.at;
+      w.blow = breed.blow;
       w.restIn = rand(0.3, 1.2);
-      if (Math.random() < 0.6) this.audio.creature('uruk-attack', beside, 0.25);
-    } else if (flat < TOUCH) {
+      if (breed.voices.attack && Math.random() < 0.6) this.audio.creature(breed.voices.attack, beside, 0.25);
+    } else if (flat < touch) {
       prey.shove((x / flat) * SHOVE.push, SHOVE.up, (z / flat) * SHOVE.push);
       w.wait = rand(0.9, 1.6);
     }
   }
 
   draw(camera: THREE.Camera, dt: number) {
-    if (!this.enabled || !this.blood) return;
+    if (!this.enabled || !this.blood || !this.cast) return;
     camera.updateMatrixWorld();
     this.view.setFromProjectionMatrix(this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const w of this.walkers) {
@@ -808,7 +1179,7 @@ export class Zombies {
       const close = w.at.distanceToSquared(this.start) < 14 ** 2;
       if (d >= 26 && !close) {
         if (w.root.parent) w.root.removeFromParent();
-        if (visible) w.batch(this.crowds.get(w.breed)!, dt);
+        if (visible) w.batch(dt);
       } else {
         if (!w.root.parent) this.group.add(w.root);
         w.root.visible = visible;
@@ -817,6 +1188,7 @@ export class Zombies {
     }
     for (const crowd of this.crowds.values()) crowd.flush();
     for (const mass of this.masses.values()) mass.flush();
+    for (const herd of this.herds.values()) herd.flush();
     for (const { doll, actor } of this.fallen) {
       this.bounds.center.copy(doll.position());
       this.bounds.radius = actor.breed.height;

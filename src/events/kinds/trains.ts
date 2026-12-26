@@ -36,7 +36,7 @@ const dead: Wagon = flat((field, deck, k, near) => {
   for (const z of [-5.1, 5.1]) {
     for (const x of [-1.25, 1.25]) field.stage.shape('box', plate(deck, x, 0.72, z, 0.1, 1.44, 9.4), undefined, tint);
     for (const e of [-4.7, 4.7]) field.stage.shape('box', plate(deck, 0, 0.72, z + e, 2.5, 1.44, 0.1), undefined, tint);
-    if (near < 900) for (let n = 0; n < 15; n++) field.zombies.figure(-1, on(deck, (field.roll(k * 40 + n, 42) - 0.5) * 1.9, 0.05 + 0.12 * Math.abs(Math.sin(field.time * 2 + n)), z - 4.2 + n * 0.6, field.roll(k * 40 + n, 43) * 6.28), 'idle', field.time + n * 0.37);
+    if (near < 900) for (let n = 0; n < 15; n++) field.zombies.figure(-1, on(deck, (field.roll(k * 40 + n, 42) - 0.5) * 1.9, 0.05 + 0.12 * Math.abs(Math.sin(field.time * 2 + n)), z - 4.2 + n * 0.6, field.roll(k * 40 + n, 43) * 6.28), 'idle', field.time + n * 0.37, k * 40 + n);
   }
 });
 const box: Wagon = { name: 'boxwagon', half: FLAT }, well: Wagon = { name: 'wellwagon', half: 10.96 };

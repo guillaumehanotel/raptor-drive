@@ -23,9 +23,9 @@ try {
     // An Uruk roadblock, then the setting is turned off.
     here('uruk-barrage'); await pass(3);
     out.barrage = events.director.shown.size; out.solids = events.field.solids.size;
-    zombies.setEnabled(false); await pass(3);
+    zombies.choose(null); await pass(3);
     out.undead = [...events.director.shown.values()].filter((o) => o.kind.undead).length;
-    zombies.setEnabled(true);
+    zombies.choose('chiendent');
     // A front turns the wind, which comes back afterwards.
     const { direction } = events.weather, usual = direction.clone();
     const front = events.director.force('sand-front', events.now, { x: events.field.truck.x, y: 0, z: events.field.truck.z, yaw: 1 }), before = direction.clone();

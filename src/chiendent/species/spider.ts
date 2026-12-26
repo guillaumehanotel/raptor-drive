@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { BoneSpec, Design, LegSpec, Motion, PartSpec, Poser, Species } from '../anatomy';
 import type { Genome, Schema } from '../genome';
 import type { Sculpt } from '../sculpt';
-import { AHEAD, bind, Bulb, DUSTS, lerp, limb, mix, quality, rgb, shade, share, socket, SOILS, stream, sweep, TAU, tendril, UP, v3, type Rgb, type Skin } from './common';
+import { bind, Bulb, DUSTS, lerp, limb, mix, quality, rgb, share, socket, SOILS, stream, sweep, TAU, tendril, UP, v3, type Rgb, type Skin } from './common';
 
 /**
  * The Root Tarantula: what the Chiendent grows when it copies something that ran on too many legs. A seed pod hung low
@@ -76,12 +76,16 @@ const PALETTES: Palette[] = [
 ];
 const DARK = rgb(0x140f0e), GLINT = rgb(0xf2e2a0), STRAW = rgb(0xc4ac72);
 
-function correlate(g: Genome): void {
+function tend(g: Genome): void {
   const m = g.morphology, big = share(m.girth, 0.27, 0.42);
   // A heavier pod hangs from thicker, wider-set legs and runs a little slower.
   m.thick = lerp(m.thick, 0.75 + 0.5 * big, 0.5);
   m.reach = lerp(m.reach, 0.85 + 0.35 * big, 0.35);
   g.behavior.rush = lerp(g.behavior.rush, 5.5 - 1.1 * big, 0.4);
+}
+
+function correlate(g: Genome): void {
+  const m = g.morphology;
   // The pod never drags: it clears the ground by more than half its own radius.
   m.height = Math.max(m.height, m.girth * 1.25);
   m.length = Math.max(m.length, m.girth * 1.7);
@@ -258,22 +262,25 @@ function pose(p: Poser, g: Genome, motion: Motion): void {
     body.y += 0.02 * wave(phase) * (1 - rear) + 0.16 * rear + 0.1 * coil - 0.12 * stab + 0.006 * shake;
     body.z += -0.1 * rear - 0.14 * coil + 0.3 * stab;
     pitch = -0.6 * rear - 0.35 * coil + 0.4 * stab + 0.03 * wave(phase + 0.3);
-    roll = 0.02 * wave(phase * 0.5) + 0.03 * shake;
-    yaw = 0.03 * wave(phase * 0.5 + 0.2);
+    roll = 0.02 * wave(phase) + 0.03 * shake;
+    yaw = 0.03 * wave(phase + 0.2);
   }
   turn(p.q[at.body], pitch, yaw, roll);
-  turn(p.q[at.abdomen], (moving ? 0.07 * Math.cos(phase * 2 * TAU + 1) : 0.04 * wave(phase + 0.5)) + 0.25 * rear - 0.2 * stab, moving ? -0.08 * wave(phase + 0.2) : 0.03 * wave(phase * 0.5), 0);
-  turn(p.q[at.head], 0.05 * stab, moving ? 0.03 * wave(phase + 0.1) : 0.1 * wave(phase * 0.5 + 0.1) * (1 - rear), 0);
-  for (const side of [1, -1]) {
-    const twitch = Math.max(0, wave(phase * (moving ? 2 : 3) + (side > 0 ? 0 : 0.4))) ** 4;
-    turn(p.q[at[`fang${side > 0 ? 'L' : 'R'}`]], -0.25 * twitch - 0.7 * rear + 0.5 * stab - 0.5 * coil, 0, side * (0.15 * twitch + 0.45 * rear + 0.3 * coil));
+  turn(p.q[at.abdomen], (moving ? 0.07 * Math.cos(phase * 2 * TAU + 1) : 0.04 * wave(phase + 0.5)) + 0.25 * rear - 0.2 * stab, moving ? -0.08 * wave(phase + 0.2) : 0.03 * wave(phase), 0);
+  turn(p.q[at.head], 0.05 * stab, moving ? 0.03 * wave(phase + 0.1) : 0.1 * wave(phase + 0.1) * (1 - rear), 0);
+  for (let s = 0; s < 2; s++) {
+    const side = s ? -1 : 1, twitch = Math.max(0, wave(phase * (moving ? 2 : 3) + (side > 0 ? 0 : 0.4))) ** 4;
+    turn(p.q[s ? at.fangR : at.fangL], -0.25 * twitch - 0.7 * rear + 0.5 * stab - 0.5 * coil, 0, side * (0.15 * twitch + 0.45 * rear + 0.3 * coil));
   }
   p.settle(0);
+  // Head down for the blow, but never into the ground: its fangs stop above it by most of their own length.
+  const low = 0.03 + 0.12 * m.fangs * m.girth * m.head / 0.2 - Math.min(p.wp[at.fangL].y, p.wp[at.fangR].y);
+  if (low > 0) { body.y += low; p.settle(0); }
 
   // --- The feet: three on the ground while the three others move ----------------------------------------------------------
   const sin = Math.sin(motion.drift), cos = Math.cos(motion.drift);
-  legs.forEach((leg, k) => {
-    const late = gait.jitter * Math.sin(k * 2.4 + 1), t = (phase + leg.beat + late + 1) % 1, front = k < 2;
+  for (let k = 0; k < legs.length; k++) {
+    const leg = legs[k], late = gait.jitter * Math.sin(k * 2.4 + 1), t = (phase + leg.beat + late + 1) % 1, front = k < 2;
     let ahead = 0, up = 0, out = 0;
     if (moving) {
       if (t < duty) ahead = cover * (0.5 - t / duty);
@@ -290,7 +297,7 @@ function pose(p: Poser, g: Genome, motion: Motion): void {
     FOOT.z += cos * ahead;
     FOOT.y += up + (motion.ground ? motion.ground(FOOT.x, FOOT.z) : 0);
     p.reach(leg, FOOT);
-  });
+  }
 }
 
 function flaws(g: Genome, d: Design): string[] {
@@ -301,5 +308,4 @@ function flaws(g: Genome, d: Design): string[] {
   return found;
 }
 
-export const SPIDER: Species = { plan: 'spider', name: 'Mygale racinaire', schema: SCHEMA, correlate, design, grow, pose, flaws };
-void AHEAD; void shade;
+export const SPIDER: Species = { plan: 'spider', name: 'Mygale racinaire', schema: SCHEMA, tend, correlate, design, grow, pose, flaws };

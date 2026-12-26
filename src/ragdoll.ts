@@ -64,7 +64,12 @@ interface Segment {
   phase: number;
 }
 
-export function anatomy(root: THREE.Object3D) {
+type Limbs = { bone: THREE.Object3D; name: string; start: THREE.Vector3; center: THREE.Vector3; axis: THREE.Vector3; shape: RAPIER.Capsule; rot: THREE.Quaternion; parent: number; mass: number; length: number }[];
+
+/** The pieces of a body as they are now. The ones that do not come from a file tell theirs (`userData.limbs`). */
+export function anatomy(root: THREE.Object3D): Limbs {
+  const own = root.userData.limbs as (() => Limbs) | undefined;
+  if (own) return own();
   root.updateMatrixWorld(true);
   const bones = skeletons.get(root) ?? new Map<string, THREE.Object3D>();
   if (!bones.size) {

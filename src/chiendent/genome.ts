@@ -39,21 +39,38 @@ export function repair(genome: Genome, schema: Schema): Genome {
   return genome;
 }
 
+/** What a species says of its genes. */
+export interface Rules {
+  schema: Schema;
+  /** What tends to go together. Applied once, to genes freshly drawn: applied again, it would pull them further. */
+  tend(genome: Genome): void;
+  /** What must always hold. Applied after any change, and a second time it changes nothing. */
+  correlate(genome: Genome): void;
+}
+
 /**
  * A new genome from a seed. Each gene has its own stream: adding a gene to a species leaves the others as they were drawn.
  * `kin`, when given, is the genome of the colony: the newcomer stays within `spread` of it (0 = a twin, 1 = a stranger).
  */
-export function conceive(plan: Plan, seed: number, schema: Schema, correlate: (genome: Genome) => void, kin?: Genome, spread = 0.25): Genome {
-  const genome = { version: VERSION, plan, seed: seed >>> 0 } as Genome;
+export function conceive(plan: Plan, seed: number, { schema, tend, correlate }: Rules, kin?: Genome, spread = 0.25): Genome {
+  const genome = { version: VERSION, plan, seed: seed >>> 0 } as Genome, own: Record<string, boolean> = {};
   for (const section of SECTIONS) {
     genome[section] = {};
     for (const [name, gene] of Object.entries(schema[section])) {
       const rng = new Rng(hash(seed, `${plan}/${section}/${name}`));
-      let value = gene.whole ? rng.int(gene.min, gene.max) : rng.range(gene.min, gene.max);
-      const elder = kin?.[section][name];
-      if (elder !== undefined) value = gene.whole ? (rng.chance(spread) ? value : elder) : elder + (value - elder) * spread;
-      genome[section][name] = fit(value, gene);
+      genome[section][name] = fit(gene.whole ? rng.int(gene.min, gene.max) : rng.range(gene.min, gene.max), gene);
+      own[`${section}/${name}`] = rng.chance(spread);
     }
+  }
+  tend(genome);
+  correlate(genome);
+  repair(genome, schema);
+  if (!kin) return genome;
+  // The stranger it would have been, drawn towards its elder gene by gene.
+  for (const section of SECTIONS) for (const [name, gene] of Object.entries(schema[section])) {
+    const elder = kin[section][name], value = genome[section][name];
+    if (elder === undefined) continue;
+    genome[section][name] = fit(gene.whole ? (own[`${section}/${name}`] ? value : elder) : elder + (value - elder) * spread, gene);
   }
   correlate(genome);
   return repair(genome, schema);

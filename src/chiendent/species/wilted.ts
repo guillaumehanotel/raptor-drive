@@ -85,7 +85,7 @@ const PALETTES: Palette[] = [
 ];
 const STRAW = rgb(0xbfa56a), DARK = rgb(0x1c1512), PUPIL = rgb(0xe9e2b0), PINK = rgb(0xdf8f7c), YOLK = rgb(0xe0b64e);
 
-function correlate(g: Genome): void {
+function tend(g: Genome): void {
   const m = g.morphology, heavy = share(m.girth, 0.27, 0.46), tall = share(m.height, 0.95, 1.6);
   // A wider body stands on thicker legs and runs less; a tall thin one stoops.
   m.thick = lerp(m.thick, 0.8 + 0.6 * heavy, 0.45);
@@ -93,6 +93,10 @@ function correlate(g: Genome): void {
   g.behavior.rush = lerp(g.behavior.rush, 2.5 - 1.2 * heavy, 0.4);
   g.gait.bounce = lerp(g.gait.bounce, 0.015 + 0.03 * heavy, 0.4);
   g.gait.stride = lerp(g.gait.stride, 0.65 + 0.3 * share(m.legs, 0.15, 0.27), 0.4);
+}
+
+function correlate(g: Genome): void {
+  const m = g.morphology;
   // A body never much wider than it is tall, and a pinch only where there is room for two lobes.
   m.girth = Math.min(m.girth, m.height * 0.36);
   if (m.waist < 0.12) m.waist = 0;
@@ -230,7 +234,7 @@ function* grow(g: Genome, d: Design, s: Sculpt, detail: number): Generator<void,
       const fingers = q.fine ? a.fingers : 2, hang = v3().subVectors(wrist, elbow).normalize();
       for (let k = 0; k < fingers; k++) {
         const fan = (k - (fingers - 1) / 2) / Math.max(1, fingers - 1), dir = hang.clone().add(v3(side * 0.25 + fan * 0.7, 0, 0.25 - Math.abs(fan) * 0.3)).normalize();
-        tendril(s, { base: wrist.clone().addScaledVector(hang, -0.02), dir, droop: v3(0, -0.3, 1), bend: 0.5 + rng.range(0, 0.7), length: (0.15 + rng.range(0, 0.1)) * (0.8 + 0.3 * thick), r: 0.027 * thick, tip: 0.008, skin: bind(at[`hand${tag}`]), color: mix(pal.root, pal.tip, 0.4), end: pal.tip, sides: q.sides(5), rings: q.fine ? 3 : 2 });
+        tendril(s, { base: wrist.clone().addScaledVector(hang, -0.02), dir, droop: v3(0, -0.3, 1), bend: 0.5 + rng.range(0, 0.7), length: (0.15 + rng.range(0, 0.1)) * (0.8 + 0.3 * thick), r: 0.027 * thick, tip: 0.008, skin: bind(at[`hand${tag}`]), color: mix(pal.root, pal.tip, 0.4), end: pal.tip, sides: q.sides(5), rings: q.fine ? 3 : 2, floor: 0 });
       }
     }
   }
@@ -316,13 +320,13 @@ function* grow(g: Genome, d: Design, s: Sculpt, detail: number): Generator<void,
     }
     for (let k = 0; k < a.hairs; k++) {
       const theta = rng.range(-Math.PI, Math.PI), t = rng.range(0.04, 0.16), p = bulb.surface(t, theta, v3(), -0.1);
-      tendril(s, { base: p, dir: v3(Math.sin(theta) * 0.4, -1, Math.cos(theta) * 0.4), droop: v3(rng.range(-1, 1), -0.2, rng.range(-1, 1)), bend: rng.range(0.3, 1.2), length: rng.range(0.1, 0.22), r: 0.012, skin: bind(at.hips), color: pal.root, end: pal.tip, sides: 4, rings: 3 });
+      tendril(s, { base: p, dir: v3(Math.sin(theta) * 0.4, -1, Math.cos(theta) * 0.4), droop: v3(rng.range(-1, 1), -0.2, rng.range(-1, 1)), bend: rng.range(0.3, 1.2), length: rng.range(0.1, 0.22), r: 0.012, skin: bind(at.hips), color: pal.root, end: pal.tip, sides: 4, rings: 3, floor: 0 });
     }
   }
   s.weather({ soil: SOILS[look.dust], dust: DUSTS[look.dust], seed: g.seed, reach: 0.3, amount: 0.6 + 0.4 * dry });
 }
 
-const E = new THREE.Euler(), FOOT = v3();
+const E = new THREE.Euler(), FEET = [v3(), v3()];
 const turn = (q: THREE.Quaternion, x: number, y: number, z: number) => q.setFromEuler(E.set(x, y, z));
 const wave = (x: number) => Math.sin(x * TAU);
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -347,16 +351,16 @@ function pose(p: Poser, g: Genome, motion: Motion): void {
     hips.y += -gait.bounce * (running ? 2 : 1) * twice - (running ? 0.035 : 0.012) * hip / 0.3 - 0.03 * limp;
     turn(p.q[at.hips], lean, 0.14 * step, -0.09 * step - 0.12 * limp);
   } else {
-    hips.x += 0.012 * wave(phase * 0.5 + 0.1);
+    hips.x += 0.012 * wave(phase + 0.1);
     hips.y += breath - 0.05 * thrown;
-    turn(p.q[at.hips], lean + 0.02 * wave(phase + 0.2), 0.04 * wave(phase * 0.5), 0.025 * wave(phase * 0.5 + 0.1));
+    turn(p.q[at.hips], lean + 0.02 * wave(phase + 0.2), 0.04 * wave(phase), 0.025 * wave(phase + 0.1));
   }
   p.place(at.hips);
 
   // --- The feet: on the ground they go back as fast as the body goes forward, so they never slide -------------------
   const sin = Math.sin(motion.drift), cos = Math.cos(motion.drift);
-  for (const leg of legs) {
-    const beat = (phase + leg.beat) % 1;
+  for (let k = 0; k < legs.length; k++) {
+    const leg = legs[k], beat = (phase + leg.beat) % 1, FOOT = FEET[k];
     let ahead = 0, up = 0, shuffle = 0;
     if (moving) {
       if (beat < duty) ahead = cover * (0.5 - beat / duty);
@@ -366,8 +370,12 @@ function pose(p: Poser, g: Genome, motion: Motion): void {
     FOOT.x += sin * ahead;
     FOOT.z += cos * ahead + (strike >= 0 ? 0.05 * thrown * leg.side : 0);
     FOOT.y += up + shuffle + (motion.ground ? motion.ground(FOOT.x, FOOT.z) : 0);
-    p.reach(leg, FOOT);
   }
+  // The hips come down by what the legs need to have their feet where they go: a leg is never asked for more than its length.
+  let need = 0;
+  for (let k = 0; k < legs.length; k++) need = Math.max(need, p.excess(legs[k], FEET[k]));
+  if (need > 0) { hips.y -= need; p.place(at.hips); }
+  for (let k = 0; k < legs.length; k++) p.reach(legs[k], FEET[k]);
 
   // --- Back, head and what grows on it -----------------------------------------------------------------------------
   const tic = gait.twitch * Math.max(0, wave(phase * 3 + 0.3)) ** 8;
@@ -378,18 +386,18 @@ function pose(p: Poser, g: Genome, motion: Motion): void {
   turn(p.q[at.sproutTip], -flop * (0.5 + 0.5 * Math.cos(phase * 2 * TAU + 2.5)) - 0.5 * thrown, 0, flop * 0.6 * wave(phase + 0.8));
 
   // --- The arms: they hang and swing late when it walks, reach out when it comes for someone ------------------------
-  for (const side of [1, -1]) {
-    const tag = side > 0 ? 'L' : 'R', swing = gait.swing * wave(phase + (side > 0 ? 0.5 : 0) + 0.12);
+  for (let s = 0; s < 2; s++) {
+    const side = s ? -1 : 1, swing = gait.swing * wave(phase + (side > 0 ? 0.5 : 0) + 0.12);
     let pitch: number, out: number, elbow: number, wrist = 0.15 * wave(phase * 2 + side * 0.2);
     if (running) {
       // Both arms ahead, clawing, never quite together.
       pitch = -1.25 + 0.22 * wave(phase + (side > 0 ? 0.15 : 0.6)); out = 0.12; elbow = -0.35 + 0.25 * wave(phase * 2 + side * 0.3); wrist = 0.5 * wave(phase * 2 + side * 0.35);
     } else if (moving) { pitch = -0.1 - swing * 0.55; out = 0.05; elbow = -0.18 - 0.2 * Math.max(0, -swing); }
-    else { pitch = -0.04 + 0.05 * wave(phase + side * 0.2); out = 0.03 + 0.02 * wave(phase * 0.5); elbow = -0.1; }
+    else { pitch = -0.04 + 0.05 * wave(phase + side * 0.2); out = 0.03 + 0.02 * wave(phase); elbow = -0.1; }
     if (strike >= 0) { pitch = lerp(pitch, 2.3, windup); pitch = lerp(pitch, -1.5, thrown); out += 0.3 * windup; elbow = lerp(elbow, -1.1, windup); elbow = lerp(elbow, -0.15, thrown); }
-    turn(p.q[at[`arm${tag}`]], pitch, 0, side * out);
-    turn(p.q[at[`fore${tag}`]], elbow, 0, 0);
-    turn(p.q[at[`hand${tag}`]], wrist, 0, side * 0.1);
+    turn(p.q[s ? at.armR : at.armL], pitch, 0, side * out);
+    turn(p.q[s ? at.foreR : at.foreL], elbow, 0, 0);
+    turn(p.q[s ? at.handR : at.handL], wrist, 0, side * 0.1);
   }
 }
 
@@ -405,4 +413,4 @@ function flaws(g: Genome, d: Design): string[] {
   return found;
 }
 
-export const WILTED: Species = { plan: 'wilted', name: 'Flétri', schema: SCHEMA, correlate, design, grow, pose, flaws };
+export const WILTED: Species = { plan: 'wilted', name: 'Flétri', schema: SCHEMA, tend, correlate, design, grow, pose, flaws };

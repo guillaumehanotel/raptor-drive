@@ -40,6 +40,8 @@ export class Band {
   private readonly thrown = new Map<number, { t: number; x: number; y: number; z: number; vx: number; vz: number }>();
   /** Already real, and no longer ours. */
   gone = 0;
+  /** The desert it was born in: it keeps its looks wherever it goes. */
+  private readonly home: number;
 
   constructor(private readonly field: Field, private readonly h: Happening, private readonly o: {
     count: number;
@@ -53,6 +55,7 @@ export class Band {
     wake?: number;
   }) {
     for (let k = 0; k < o.count; k++) if (this.left(k)) this.gone++;
+    this.home = field.zombies.climateAt(h.x, h.z);
   }
 
   private left(k: number): boolean { return ((this.h.data[`${this.o.key ?? 'left'}${k >> 4}`] ?? 0) & (1 << (k & 15))) !== 0; }
@@ -70,7 +73,7 @@ export class Band {
       const far = field.away(s.x, s.z), uruk = o.uruk ? o.uruk(k) : -1, y = s.y ?? field.height(s.x, s.z);
       if (!s.held && far < wake && woken < PER_IMAGE && zombies.enabled) {
         const { hunt = 0, goal = null } = o.order?.(k, s) ?? {};
-        if (zombies.summon(this.at.set(s.x, y, s.z), { uruk, yaw: s.yaw, hunt, goal, still: s.mode === 'idle' })) { woken++; this.leave(k); continue; }
+        if (zombies.summon(this.at.set(s.x, y, s.z), { uruk, yaw: s.yaw, hunt, goal, still: s.mode === 'idle', who: k, home: this.home })) { woken++; this.leave(k); continue; }
       }
       // No room left for a real one: the bumper throws a picture away.
       if (far < 3 && truck.speed > 4 && Math.abs(y - truck.y) < 2.5 && zombies.enabled) {
@@ -82,19 +85,19 @@ export class Band {
       }
       const mode = s.mode ?? 'walk', own = field.roll(h.seed + k * 7, 5), pace = s.pace ?? (uruk >= 0 ? 3 : 0.7);
       const t = 40 * own + age * (mode === 'walk' || mode === 'chase' ? MODES[mode](uruk >= 0, pace) : 0.85 + 0.3 * own);
-      this.stand(uruk, s.x, y + (s.down ? 0.18 * s.down : 0), s.z, s.yaw, -(s.down ?? 0) * Math.PI / 2, mode, t, 0.94 + 0.12 * field.roll(h.seed + k * 7, 6));
+      this.stand(uruk, s.x, y + (s.down ? 0.18 * s.down : 0), s.z, s.yaw, -(s.down ?? 0) * Math.PI / 2, mode, t, 0.94 + 0.12 * field.roll(h.seed + k * 7, 6), k, pace);
     }
   }
 
-  private stand(uruk: number, x: number, y: number, z: number, yaw: number, pitch: number, mode: Mode, t: number, scale = 1): void {
+  private stand(uruk: number, x: number, y: number, z: number, yaw: number, pitch: number, mode: Mode, t: number, scale = 1, who = 0, pace = 0): void {
     this.matrix.compose(this.at.set(x, y, z), this.turn.setFromEuler(this.euler.set(pitch, yaw, 0)), this.one.setScalar(scale));
-    this.field.zombies.figure(uruk, this.matrix, mode, t);
+    this.field.zombies.figure(uruk, this.matrix, mode, t, who, pace, this.home);
   }
 
   private fly(k: number, f: { t: number; x: number; y: number; z: number; vx: number; vz: number }, dt: number): void {
     f.t += dt;
     const slow = Math.min(f.t, 1.3), x = f.x + f.vx * slow * 0.8, z = f.z + f.vz * slow * 0.8, floor = this.field.height(x, z), up = f.y + 4.2 * f.t - 4.9 * f.t * f.t;
     if (f.t > 14) { this.thrown.delete(k); return; }
-    this.stand(this.o.uruk ? this.o.uruk(k) : -1, x, Math.max(floor + 0.2 - 0.5 * smooth(9, 14, f.t), up), z, k, up > floor ? f.t * 7 : -Math.PI / 2, 'idle', 1);
+    this.stand(this.o.uruk ? this.o.uruk(k) : -1, x, Math.max(floor + 0.2 - 0.5 * smooth(9, 14, f.t), up), z, k, up > floor ? f.t * 7 : -Math.PI / 2, 'idle', 1, 1, k);
   }
 }

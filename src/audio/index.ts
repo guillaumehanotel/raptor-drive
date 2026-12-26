@@ -1,6 +1,7 @@
 import type { RadioPlayer } from '../radio/player';
 import { Takes } from './impacts';
 import { loadSamples, type SampleKind } from './samples';
+import { grownSamples } from './vegetal';
 import { FORCED, prepareSimulator } from './simulator';
 import type { Hit, Telemetry } from './synth';
 import workletUrl from './synth.worklet.ts?worker&url';
@@ -9,10 +10,16 @@ import type { News, Reply } from './synth.worklet';
 const VOLUME_KEY = 'raptor-drive:truck-volume';
 const VOLUME = 0.68; // leaves room for the radio
 const FLESH_LEVEL = 1.7;
-/** Level, and the share of the bodies that cry out. */
-const CRIES = { pain: [0.5, 0.35], 'uruk-pain': [0.6, 0.6] } satisfies Partial<Record<SampleKind, [number, number]>>;
+/** Level, the share of the bodies that cry out, then what the body itself sounds like when hit, and how fast that is played. */
+const CRIES = {
+  pain: [0.5, 0.35, 'flesh', 1], 'uruk-pain': [0.6, 0.6, 'flesh', 1],
+  crack: [0.5, 0.85, 'bush', 1], squelch: [0.62, 0.9, 'tree', 0.8], snap: [0.5, 0.85, 'bush', 1.45],
+} satisfies Partial<Record<SampleKind, [number, number, SampleKind, number]>>;
 /** Level next to the vehicle, and the distance (m) at which it is halved. */
-const VOICES = { groan: [0.55, 7], 'uruk-growl': [0.55, 9], 'uruk-roar': [0.95, 18], 'uruk-attack': [0.6, 8] } satisfies Partial<Record<SampleKind, [number, number]>>;
+const VOICES = {
+  groan: [0.55, 7], 'uruk-growl': [0.55, 9], 'uruk-roar': [0.95, 18], 'uruk-attack': [0.6, 8],
+  creak: [0.5, 7], snort: [0.6, 9], bellow: [0.9, 18], chitter: [0.5, 8], hiss: [0.7, 14],
+} satisfies Partial<Record<SampleKind, [number, number]>>;
 
 /** Runs the synthesizer on the audio thread and feeds it from the game. */
 export class GameAudio {
@@ -92,12 +99,12 @@ export class GameAudio {
   /** A body thrown aside, sometimes with a cry. */
   creatureHit(cry: keyof typeof CRIES, local: { x: number; z: number }, strength: number, loud = 1): void {
     const pan = -local.x / Math.max(1, Math.hypot(local.x, local.z));
-    this.playTake('flesh', FLESH_LEVEL * (0.46 + 0.54 * strength) * loud, pan);
-    const [level, odds] = CRIES[cry];
-    if (Math.random() < odds) this.playTake(cry, level * loud, pan, 0.06);
+    const [level, odds, body, rate] = CRIES[cry];
+    this.playTake(body, FLESH_LEVEL * (0.46 + 0.54 * strength) * loud, pan, 0, rate);
+    if (Math.random() < odds) this.playTake(cry, level * loud, pan, body === 'flesh' ? 0.06 : 0);
   }
 
-  private playTake(kind: SampleKind, level: number, side: number, delay = 0): void {
+  private playTake(kind: SampleKind, level: number, side: number, delay = 0, rate = 1): void {
     const ctx = this.context;
     if (!ctx || !this.gain || this.effects.size >= 8) return;
     const take = this.takes.pick(kind);
@@ -106,7 +113,7 @@ export class GameAudio {
     buffer.getChannelData(0).set(take);
     const voice = ctx.createBufferSource();
     voice.buffer = buffer;
-    voice.playbackRate.value = 0.86 + Math.random() * 0.26;
+    voice.playbackRate.value = (0.86 + Math.random() * 0.26) * rate;
     const gain = ctx.createGain();
     gain.gain.value = level;
     const pan = ctx.createStereoPanner();
@@ -135,6 +142,9 @@ export class GameAudio {
     this.refresh();
     this.takes.samples = await loadSamples(context);
     this.tell({ samples: this.takes.samples });
+    // The voices of the Chiendent are computed here, and only played from here: the synthesizer has no use for them.
+    const pause = () => new Promise<void>((done) => setTimeout(done, 0));
+    void grownSamples(context.sampleRate, pause).then((grown) => { this.takes.samples = { ...this.takes.samples, ...grown }; });
     this.ready = true;
   }
 

@@ -2,7 +2,7 @@
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
-    <script>if (new URLSearchParams(location.search).has('audio-lab')) location.replace('audio-lab.html');</script>
+    <script>if (new URLSearchParams(location.search).has('audio-lab')) location.replace('audio-lab.html'); else if (new URLSearchParams(location.search).has('creature-lab')) location.replace('creature-lab.html' + location.search);</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>JPL · Jantes, poussière &amp; liberté</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -236,9 +236,10 @@
           <label><input type="radio" name="speed-blur" value="off" /><span>Non</span></label>
         </fieldset>
         <fieldset>
-          <legend class="setting">Zombies, Uruk-hai et sang</legend>
-          <label><input type="radio" name="zombies" value="on" /><span>Oui</span></label>
-          <label><input type="radio" name="zombies" value="off" /><span>Non</span></label>
+          <legend class="setting">Créatures hostiles</legend>
+          <label><input type="radio" name="zombies" value="on" /><span>Chiendent</span></label>
+          <label><input type="radio" name="zombies" value="classic" /><span>Zombies et Uruk-hai</span></label>
+          <label><input type="radio" name="zombies" value="off" /><span>Aucune</span></label>
         </fieldset>
         <fieldset class="no-touch">
           <legend class="setting">Aide des commandes</legend>

@@ -58,6 +58,8 @@ export interface Design {
   at: Record<string, number>;
   /** m travelled during one whole stride, walking then running. */
   stride: { walk: number; chase: number };
+  /** m the body stands higher when it runs than when it rests, for those that run up on their legs. */
+  rise?: number;
   /** s of the things done on the spot. */
   acts: { idle: number; roar: number; attack: number; blow: number };
 }
@@ -75,6 +77,8 @@ export interface Motion {
 }
 
 /** The pose being computed: each bone turned in the frame of its parent, and where that puts it in the frame of the creature. */
+const LACK = new THREE.Vector2();
+
 export class Poser {
   readonly q: THREE.Quaternion[] = [];
   readonly p: THREE.Vector3[] = [];
@@ -157,6 +161,47 @@ export class Poser {
     return Math.max(0, far - most);
   }
 
+  /**
+   * How far the hip of a limb stands above the height from which its end could still be at `target`, using `share` of its
+   * length: m, 0 when it gets there. What the body must come down by. The parent of `leg.upper` must be placed.
+   */
+  excess(leg: LegSpec, target: THREE.Vector3, share = 0.97): number {
+    return this.lack(leg, target, share, LACK).y;
+  }
+
+  /**
+   * The same, for a body that can also shift: `out.y` is how far the hip must come down (m, 0 or more), `out.x` how far
+   * it must first move ahead (m, signed, along z) when the end is so far from under it that no height would do.
+   */
+  lack(leg: LegSpec, target: THREE.Vector3, share: number, out: THREE.Vector2): THREE.Vector2 {
+    const { bones } = this.design, { upper, lower } = leg, parent = bones[upper].parent;
+    const most = (bones[lower].at.distanceTo(bones[upper].at) + leg.end.distanceTo(bones[lower].at)) * share;
+    const hip = this.c.copy(this.p[upper]).applyQuaternion(this.wq[parent]).add(this.wp[parent]);
+    const dx = target.x - hip.x, dz = target.z - hip.z, far = most * 0.93;
+    let flat = Math.hypot(dx, dz);
+    out.set(0, 0);
+    if (flat > far) {
+      // Sideways it cannot help: what is left is taken along the way it faces.
+      const along = Math.sqrt(Math.max(0, far * far - dx * dx));
+      out.x = Math.sign(dz) * Math.max(0, Math.abs(dz) - along);
+      flat = far;
+    }
+    out.y = Math.max(0, hip.y - target.y - Math.sqrt(most * most - flat * flat));
+    return out;
+  }
+
+  /**
+   * Brings `target` back within reach of a limb in the air, `share` of its length from its hip: a foot that swings is not
+   * worth pulling the body down for. The parent of `leg.upper` must be placed.
+   */
+  within(leg: LegSpec, target: THREE.Vector3, share = 0.97): THREE.Vector3 {
+    const { bones } = this.design, { upper, lower } = leg, parent = bones[upper].parent;
+    const most = (bones[lower].at.distanceTo(bones[upper].at) + leg.end.distanceTo(bones[lower].at)) * share;
+    const hip = this.c.copy(this.p[upper]).applyQuaternion(this.wq[parent]).add(this.wp[parent]), far = hip.distanceTo(target);
+    if (far > most) target.sub(hip).multiplyScalar(most / far).add(hip);
+    return target;
+  }
+
   /** Onto the bones of one creature. */
   apply(bones: THREE.Object3D[]): void {
     for (let i = 0; i < bones.length; i++) {
@@ -173,6 +218,9 @@ export interface Species {
   name: string;
   schema: Schema;
   /** Ties between genes that a random draw would break: a heavier body on thicker legs, longer legs for a longer stride. */
+  /** What tends to go together, for genes freshly drawn. */
+  tend(genome: Genome): void;
+  /** What must always hold: applied a second time, it changes nothing. */
   correlate(genome: Genome): void;
   design(genome: Genome): Design;
   /** Models the whole creature. `detail`: 1 close, 0.5 at mid distance, 0.25 in a horde far away. It pauses between its pieces. */

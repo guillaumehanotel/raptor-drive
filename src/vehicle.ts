@@ -1125,9 +1125,12 @@ export class Vehicle {
     this.place(x, z, 0);
   }
 
+  /** Where it lands in another desert: known before it gets there, by who prepares the place. */
+  static readonly ARRIVAL = { x: 0, z: 0 };
+
   /** At the start of another desert, still rolling. */
   arrive(): void {
-    this.place(0, 0, this.speed);
+    this.place(Vehicle.ARRIVAL.x, Vehicle.ARRIVAL.z, this.speed);
   }
 
   /** Anywhere in this desert, at rest: on top of the bridges, and out of the walls that are loaded. */

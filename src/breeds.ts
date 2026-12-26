@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import type { Blueprint } from './chiendent/blueprint';
 
 export type Mode = 'idle' | 'walk' | 'chase' | 'roar' | 'attack';
-export type Family = 'zombie' | 'uruk';
+export type Family = 'zombie' | 'uruk' | 'wilted' | 'beet' | 'spider';
 
 /** `rate` gives the playback speed at a walking speed (m/s). */
 interface Clip { name: string; rate(speed: number): number }
@@ -22,7 +23,30 @@ export interface Breed {
   tall: number;   // m, standing, for who aims at it
   wide: number;   // m, half its width
   hits: number;   // bullets it takes
+  /** Runs in a band, goes around what is in its way, and is feared from further away. */
+  fierce: boolean;
+  /** How many of them come together. */
+  pack: [number, number];
+  torso: number;  // m above its feet: what a bumper meets first
+  girth: number;  // m around that point within which a bumper may touch a limb
+  long: number;   // m, half its length, for who aims at it from the side
+  sturdy: number; // m/s: a vehicle slower than that only pushes it aside
+  heavy: number;  // 0..1: how little a bumper throws it
+  agile: number;  // 1/s: how fast it turns towards where it goes
+  blow: number;   // s into its attack, when it lands
+  strike: number; // m: how far that blow reaches
+  /** What it leaves when hit: 0 blood, then the saps of the Chiendent. */
+  sap: number;
+  voices: { growl: Voice; roar?: Voice; attack?: Voice; cry: Cry };
+  /** Grown from a genome instead of read from a file. */
+  blueprint?: Blueprint;
 }
+
+export type Voice = 'groan' | 'uruk-growl' | 'uruk-roar' | 'uruk-attack' | 'creak' | 'snort' | 'bellow' | 'chitter' | 'hiss';
+export type Cry = 'pain' | 'uruk-pain' | 'crack' | 'squelch' | 'snap';
+
+/** What the ones read from a file have in common. */
+const BODY = { torso: 0.81, girth: 0.94, sturdy: 10 / 3.6, heavy: 0, agile: 5, blow: 0.45, strike: 1.7, sap: 0, pack: [3, 7] as [number, number] };
 
 const steady = () => 1;
 
@@ -43,10 +67,14 @@ export const HAZMAT: Breed = {
   tall: 1.72,
   wide: 0.3,
   hits: 1,
+  ...BODY,
+  long: 0.3,
+  fierce: false,
+  voices: { growl: 'groan', cry: 'pain' },
 };
 
 // m/s at which the feet do not slide, from the clips themselves (`extras.speed` in the files).
-const RUN = 3.96, CHARGE = 5.87;
+export const RUN = 3.96, CHARGE = 5.87;
 
 const uruk = (file: string): Breed => ({
   file,
@@ -67,6 +95,10 @@ const uruk = (file: string): Breed => ({
   tall: 1.9,
   wide: 0.36,
   hits: 1,
+  ...BODY,
+  long: 0.36,
+  fierce: true,
+  voices: { growl: 'uruk-growl', roar: 'uruk-roar', attack: 'uruk-attack', cry: 'uruk-pain' },
 });
 
 export const URUKS = [uruk('uruk-dual-swords.glb'), uruk('uruk-helmet-shield.glb')];

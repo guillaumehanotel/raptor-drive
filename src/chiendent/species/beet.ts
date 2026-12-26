@@ -82,13 +82,17 @@ const PALETTES: Palette[] = [
 ];
 const STRAW = rgb(0xbfa56a), DARK = rgb(0x1a1012), GLINT = rgb(0xf0d8a0), IVORY = rgb(0xe6dcc0);
 
-function correlate(g: Genome): void {
+function tend(g: Genome): void {
   const m = g.morphology, heavy = share(m.girth, 0.38, 0.56);
   // A bigger body stands on thicker legs, runs a little slower and turns worse.
   m.thick = lerp(m.thick, 0.85 + 0.5 * heavy, 0.5);
   g.behavior.rush = lerp(g.behavior.rush, 6.5 - 1 * heavy, 0.5);
   g.behavior.agility = lerp(g.behavior.agility, 1.05 - 0.5 * heavy, 0.5);
   g.gait.leap = lerp(g.gait.leap, 0.14 - 0.07 * heavy, 0.4);
+}
+
+function correlate(g: Genome): void {
+  const m = g.morphology;
   // Never so long that it looks like a sausage, never so short that the legs touch.
   m.length = Math.max(m.girth * 2.9, Math.min(m.length, m.girth * 3.9));
 }
@@ -101,8 +105,20 @@ function trunk(g: Genome) {
   return { bulb, height };
 }
 const FORE = 0.69, HIND = 0.3;
+/** How thick a leg is at its end, in times 0.1 m, and how high its ankle stands: the hoof under it is as tall as it is wide. */
+const stump = (g: Genome, fore: boolean) => Math.min(2.1, g.morphology.thick * (fore ? g.morphology.fore : 1) * g.morphology.girth / 0.38);
+const ankle = (g: Genome, fore: boolean) => Math.min(0.16, Math.max(0.06, 0.075 * stump(g, fore)));
 /** Which leg comes down when, in one stride: front left, front right, hind left, hind right. */
-const WALK = [0.25, 0.75, 0, 0.5], GALLOP = [0.48, 0.6, 0, 0.1];
+const WALK = [0.25, 0.75, 0, 0.5], GALLOP = [0.5, 0.62, 0, 0.1];
+/**
+ * The share of a stride each foot spends on the ground. Its legs are short: at a gallop it bounds, a foot touches for a
+ * fifth of the stride and all four are in the air twice, stretched after the hind legs push and gathered after the front ones.
+ */
+const DUTY = { walk: 0.66, chase: 0.22 };
+/** How far its legs are stretched under it when it charges, of their length: it stands on bent legs and runs up on them. */
+const UPRIGHT = 0.86;
+/** How far a leg stretches, of its length: the rest keeps the knee bent. */
+const STRETCH = 0.97;
 
 function design(g: Genome): Design {
   const m = g.morphology, { bulb } = trunk(g), bones: BoneSpec[] = [], at: Record<string, number> = {};
@@ -124,9 +140,9 @@ function design(g: Genome): Design {
   bone('tail3', at.tail2, tail[2]);
   bone('tailTip', at.tail3, tail[3]);
 
-  const legs: LegSpec[] = [], hoof = 0.05;
+  const legs: LegSpec[] = [];
   for (const [name, along, parent, pole, k] of [['fore', FORE, at.chest, -1, 0], ['hind', HIND, at.body, 1, 2]] as const) for (const side of [1, -1]) {
-    const tag = `${name}${side > 0 ? 'L' : 'R'}`, theta = -side * 2.25;
+    const tag = `${name}${side > 0 ? 'L' : 'R'}`, theta = -side * 2.25, hoof = ankle(g, name === 'fore');
     const socketAt = bulb.center(along).lerp(bulb.surface(along, theta), 0.72), drop = socketAt.y - hoof;
     const foot = v3(socketAt.x + side * m.splay, hoof, socketAt.z + (pole < 0 ? 0.04 : -0.04));
     // Crouched: a third longer than the height it holds, so that it can reach far when it runs.
@@ -149,14 +165,27 @@ function design(g: Genome): Design {
   const first = part('tail1', 'tail1', tail[2], 0.05, core, 0.012, 'tail', 0, { kind: 'ball', cone: 1.1 * loose, twist: 0.5 }, { want: v3(0, 0.4, -1), wave: 0.8 });
   part('tail3', 'tail3', tail[3], 0.03, first, 0.008, 'tail', 0, { kind: 'ball', cone: 1.2 * loose, twist: 0.5 }, { wave: 0.8 });
 
-  const fore = legs[0], drop = bones[fore.upper].at.y - hoof, span = bones[fore.lower].at.distanceTo(bones[fore.upper].at) + fore.end.distanceTo(bones[fore.lower].at);
-  const cover = 2 * Math.sqrt(Math.max(0.0001, (0.96 * span) ** 2 - drop ** 2));
-  const walk = Math.min(g.gait.stride * m.length * 0.75, cover / 0.66);
+  // How far a foot can stay on the ground while the body goes over it, if the body comes down by `give` of the height of
+  // the hip at each end: the shortest of the four legs decides.
+  // What is left to the pose: the body comes down by what its legs ask for, see `pose`.
+  const cover = (give: number) => Math.min(...legs.map((leg) => {
+    const hip = bones[leg.upper].at, most = STRETCH * (bones[leg.lower].at.distanceTo(hip) + leg.end.distanceTo(bones[leg.lower].at));
+    const flat = Math.sqrt(Math.max(1e-4, most * most - ((hip.y - leg.end.y) * (1 - give)) ** 2));
+    return 1.84 * (Math.sqrt(Math.max(1e-4, flat * flat - (leg.end.x - hip.x) ** 2)) - Math.abs(leg.end.z - hip.z));
+  }));
+  const walk = Math.min(g.gait.stride * m.length * 0.75, cover(0.04 + 2 * g.gait.bounce) / DUTY.walk);
+  const rise = Math.max(0, Math.min(...legs.map((leg) => {
+    const hip = bones[leg.upper].at, most = UPRIGHT * (bones[leg.lower].at.distanceTo(hip) + leg.end.distanceTo(bones[leg.lower].at));
+    return Math.sqrt(Math.max(0, most * most - (leg.end.x - hip.x) ** 2 - (leg.end.z - hip.z) ** 2)) - (hip.y - leg.end.y);
+  })));
   return {
     plan: 'beet', bones, legs, parts, at, mass,
     tall: bulb.center(0.7).y + m.girth + 0.25 * m.mane, wide: m.girth * m.flat + m.splay, long: m.length / 2,
     heart: bulb.center(0.55),
-    stride: { walk, chase: Math.min(g.gait.stride * m.length * 2.3, cover / 0.34) },
+    // When it charges its legs go as fast as they are short: three to four strides a second, each as long as that leaves,
+    // and no longer than its legs can hold the ground for.
+    stride: { walk, chase: Math.min((g.behavior.rush * (0.5 + 0.6 * g.gait.stride)) / (3.4 * Math.sqrt(0.3 / (bones[legs[0].upper].at.y - legs[0].end.y))), cover(0.1) / DUTY.chase) },
+    rise,
     acts: { idle: 4.5, roar: 1.7, attack: 0.9, blow: 0.42 },
   };
 }
@@ -211,17 +240,26 @@ function* grow(g: Genome, d: Design, s: Sculpt, detail: number): Generator<void,
 
   // --- The legs: stumps, the front ones heavier ------------------------------------------------------------------------
   for (const leg of d.legs) {
-    const name = d.bones[leg.upper].name, isFore = name.startsWith('fore'), thick = m.thick * (isFore ? m.fore : 1) * R / 0.38;
+    const name = d.bones[leg.upper].name, isFore = name.startsWith('fore'), thick = stump(g, isFore);
     const hip = d.bones[leg.upper].at, knee = d.bones[leg.lower].at, foot = leg.end, anchor = bind(isFore ? at.chest : at.body);
     const inside = hip.clone().lerp(bulb.center(isFore ? FORE : HIND), 0.3);
+    // Where it enters the hoof the leg is cut across, and the low side of that cut stays above the ground.
+    const slant = Math.hypot(foot.x - knee.x, foot.z - knee.z) / foot.distanceTo(knee), cut = Math.min(0.1 * thick, (foot.y - 0.01) / Math.max(0.1, slant));
     limb(s, {
-      joints: [inside, knee, foot.clone().add(v3(0, -0.03, 0))], bones: [leg.upper, leg.lower], radii: [0.13 * thick, 0.09 * thick, 0.1 * thick], colors: [mix(tone(isFore ? FORE : HIND), pal.root, 0.35), pal.root, shade(pal.root, 0.85)],
-      sides: q.sides(9), rings: q.rings(4), knuckle: 0.25, collar: 0.6, wobble: 0.015, seed: g.seed + leg.upper, anchor,
-      look: { end: 'flat', lumps: 0.07, grain: 10, seed: g.seed + leg.upper },
+      joints: [inside, knee, foot], bones: [leg.upper, leg.lower], radii: [0.13 * thick, 0.09 * thick, cut], colors: [mix(tone(isFore ? FORE : HIND), pal.root, 0.35), pal.root, shade(pal.root, 0.85)],
+      sides: q.sides(9), rings: q.rings(4), knuckle: 0.25, haunch: 0.6, wobble: 0.015, seed: g.seed + leg.upper, anchor,
+      look: { end: 'flat', bulge: 0.6, lumps: 0.07, grain: 10, seed: g.seed + leg.upper },
     });
+    // The hoof: a stump cut flat, that stays level on the ground whatever the leg does above it.
+    const sole = v3(foot.x, 0.012, foot.z), r = 0.1 * thick, hard = bind(leg.foot), dark = shade(pal.root, 0.62);
+    s.tube([
+      { at: foot.clone().add(v3(0, 0.3 * r, 0)), r: 0.82 * r, skin: hard, color: shade(pal.root, 0.85) },
+      ...(q.fine ? [{ at: foot.clone().lerp(sole, 0.45), r: 1.14 * r, skin: hard, color: shade(pal.root, 0.75) }] : []),
+      { at: sole, r: 1.22 * r, skin: hard, color: dark },
+    ], { sides: q.sides(8), tile: 'bark', start: 'point', end: 'flat', bulge: 0.5, rooted: 0, lumps: 0.05, grain: 12, seed: g.seed + leg.foot });
     if (q.mid) for (let k = 0; k < a.toes; k++) {
-      const fan = (k / (a.toes - 1) - 0.5) * 1.7;
-      tendril(s, { base: foot.clone().add(v3(0, -0.02, 0)), dir: v3(Math.sin(fan) + leg.side * 0.2, -0.1, Math.cos(fan)), droop: UP, bend: 0.4, length: 0.12 * thick, r: 0.04 * thick, tip: 0.012, skin: bind(leg.foot), color: shade(pal.root, 0.9), end: pal.tip, sides: q.sides(5), rings: 2, look: { rooted: 0.2 } });
+      const fan = (k / (a.toes - 1) - 0.5) * 1.7, size = 0.04 * thick;
+      tendril(s, { base: v3(foot.x, 0.02 + size, foot.z), dir: v3(Math.sin(fan) + leg.side * 0.2, -0.1, Math.cos(fan)), droop: UP, bend: 0.4, length: 0.16 * thick, r: size, tip: 0.012, skin: hard, color: shade(pal.root, 0.9), end: pal.tip, sides: q.sides(5), rings: 2, look: { rooted: 0.2 } });
     }
   }
   yield;
@@ -263,15 +301,17 @@ function* grow(g: Genome, d: Design, s: Sculpt, detail: number): Generator<void,
     }
     for (let k = 0; k < a.hairs; k++) {
       const t = rng.range(0.15, 0.6), theta = Math.PI + rng.range(-0.7, 0.7), p = bulb.surface(t, theta, v3(), -0.08);
-      tendril(s, { base: p, dir: v3(rng.range(-0.3, 0.3), -1, rng.range(-0.5, 0.1)), droop: v3(0, -0.2, -1), bend: rng.range(0.3, 1), length: rng.range(0.08, 0.2), r: 0.012, skin: skinAt(t), color: pal.root, end: pal.tip, sides: 4, rings: 3 });
+      tendril(s, { base: p, dir: v3(rng.range(-0.3, 0.3), -1, rng.range(-0.5, 0.1)), droop: v3(0, -0.2, -1), bend: rng.range(0.3, 1), length: rng.range(0.08, 0.2), r: 0.012, skin: skinAt(t), color: pal.root, end: pal.tip, sides: 4, rings: 3, floor: 0 });
     }
   }
   s.weather({ soil: SOILS[look.dust], dust: DUSTS[look.dust], seed: g.seed, reach: 0.24, amount: 0.55 + 0.4 * dry });
 }
 
-const E = new THREE.Euler(), FOOT = v3();
+const E = new THREE.Euler(), FEET = [v3(), v3(), v3(), v3()], HOLD = [0, 0, 0, 0], NEED = new THREE.Vector2();
 const turn = (q: THREE.Quaternion, x: number, y: number, z: number) => q.setFromEuler(E.set(x, y, z));
 const wave = (x: number) => Math.sin(x * TAU);
+/** One bound of a stride: 1 at the phase `middle`, 0 from `half` of a stride away from it, and round at the top. */
+const bound = (phase: number, middle: number, half: number) => Math.max(0, 1 - ((Math.abs(((phase - middle + 1.5) % 1) - 0.5)) / half) ** 2) ** 2;
 const ease = (t: number) => t * t * (3 - 2 * t);
 const window01 = (t: number, from: number, to: number) => ease(Math.min(1, Math.max(0, (t - from) / (to - from))));
 
@@ -279,7 +319,7 @@ function pose(p: Poser, g: Genome, motion: Motion): void {
   const { design: d } = p, { at, legs } = d, gait = g.gait, { mode, phase } = motion;
   p.rest();
   const moving = mode === 'walk' || mode === 'chase', charging = mode === 'chase';
-  const duty = charging ? 0.34 : 0.66, stride = charging ? d.stride.chase : d.stride.walk, cover = moving ? stride * duty : 0;
+  const duty = charging ? DUTY.chase : DUTY.walk, stride = charging ? d.stride.chase : d.stride.walk, cover = moving ? stride * duty : 0;
   const act = mode === 'attack' ? phase * d.acts.attack : mode === 'roar' ? phase * d.acts.roar : -1;
   // The blow: it gathers itself, then throws its head up and forward.
   const gather = mode === 'attack' ? window01(act, 0, 0.3) * (1 - window01(act, 0.32, 0.44)) : 0;
@@ -288,41 +328,49 @@ function pose(p: Poser, g: Genome, motion: Motion): void {
   const threat = mode === 'roar' ? window01(act, 0, 0.25) * (1 - window01(act, 1.4, 1.7)) : 0, scrape = mode === 'roar' ? (act / 0.62) % 1 : 0;
 
   // --- The body ------------------------------------------------------------------------------------------------------
-  const body = p.p[at.body], beat = wave(phase), twice = Math.cos(phase * 2 * TAU);
+  const body = p.p[at.body], beat = wave(phase), twice = Math.cos(phase * 2 * TAU), height = d.bones[legs[0].upper].at.y - legs[0].end.y;
   let pitch = 0, yaw = 0, roll = 0;
   if (charging) {
-    // Hind legs push at the start of the stride, front legs catch it in the middle, then it flies.
-    const air = Math.max(0, Math.sin((phase - 0.62) * TAU * 1.3)) * (phase > 0.62 ? 1 : 0);
-    body.y += gait.leap * (air - 0.35) - 0.03;
-    pitch = 0.1 + gait.rock * Math.sin((phase - 0.12) * TAU);
+    // Hind legs push at the start of the stride and it flies, stretched; front legs catch it in the middle and throw it
+    // up again, lower, while the hind legs come back under it. It rocks: nose down to land, nose up before the next push.
+    // It runs up on its legs, and comes down as far as they need to reach the ground ahead and behind, see below.
+    const air = bound(phase, 0.3, 0.17) + 0.45 * bound(phase, 0.81, 0.15);
+    body.y += (d.rise ?? 0) + gait.leap * 1.1 * air;
+    pitch = 0.05 + gait.rock * Math.sin((phase - 0.12) * TAU);
     roll = 0.03 * beat;
   } else if (moving) {
-    body.y += -gait.bounce * twice - 0.01;
+    // No bounce of its own at a walk: it dips as its legs reach, see below.
+    body.y -= 0.02 * height + gait.bounce * (0.5 + 0.5 * twice);
     roll = gait.roll * beat;
     yaw = 0.05 * wave(phase + 0.25);
-    pitch = 0.02 * twice;
   } else {
     body.y += 0.008 * wave(phase) - 0.06 * gather - 0.03 * threat;
     body.z += -0.12 * gather + 0.3 * thrust - 0.05 * threat;
     pitch = 0.012 * wave(phase + 0.2) + 0.14 * gather - 0.2 * thrust + 0.16 * threat;
-    yaw = 0.02 * wave(phase * 0.5);
+    yaw = 0.02 * wave(phase);
   }
   turn(p.q[at.body], pitch, yaw, roll);
   turn(p.q[at.chest], charging ? -0.5 * gait.rock * Math.sin((phase - 0.12) * TAU) : 0.03 * twice * (moving ? 1 : 0), moving ? 0.07 * wave(phase + 0.1) : 0, moving && !charging ? -0.5 * roll : 0);
   // The head: low when it charges, nodding when it walks, looking about when it waits.
   const nod = charging ? 0.2 + 0.05 * twice : moving ? 0.05 + 0.06 * Math.cos(phase * 2 * TAU + 0.8) : 0.04 * wave(phase + 0.35);
-  turn(p.q[at.head], nod + 0.3 * gather - 0.55 * thrust + 0.28 * threat + (threat ? 0.06 * wave(act * 5) : 0), moving ? 0.04 * wave(phase + 0.3) : 0.16 * wave(phase * 0.5 + 0.2) * (1 - threat), threat ? 0.1 * wave(act * 2.5) : 0.03 * beat);
+  turn(p.q[at.head], nod + 0.3 * gather - 0.55 * thrust + 0.28 * threat + (threat ? 0.06 * wave(act * 5) : 0), moving ? 0.04 * wave(phase + 0.3) : 0.16 * wave(phase + 0.2) * (1 - threat), threat ? 0.1 * wave(act * 2.5) : 0.03 * beat);
   turn(p.q[at.jaw], 0.04 + (charging ? 0.2 + 0.08 * twice : 0) + 0.5 * thrust + 0.45 * threat * (0.6 + 0.4 * wave(act * 3)) + (moving || act >= 0 ? 0 : 0.05 * Math.max(0, wave(phase * 2))), 0, 0);
   p.settle(0);
 
   // --- The feet: on the ground they go back as fast as the body goes forward ------------------------------------------
   const sin = Math.sin(motion.drift), cos = Math.cos(motion.drift), beats = charging ? GALLOP : WALK;
-  legs.forEach((leg, k) => {
-    const t = (phase + beats[k]) % 1, drop = d.bones[leg.upper].at.y;
+  for (let k = 0; k < legs.length; k++) {
+    const leg = legs[k], t = (phase + beats[k]) % 1, drop = d.bones[leg.upper].at.y, FOOT = FEET[k];
     let ahead = 0, up = 0;
+    HOLD[k] = 1;
     if (moving) {
       if (t < duty) ahead = cover * (0.5 - t / duty);
-      else { const u = (t - duty) / (1 - duty); ahead = cover * (ease(u) - 0.5); up = Math.sin(Math.PI * u) * (0.03 + gait.lift * drop * (charging ? 0.6 : 0.35)); }
+      else {
+        const u = (t - duty) / (1 - duty);
+        ahead = cover * (ease(u) - 0.5); up = Math.sin(Math.PI * u) * (0.03 + gait.lift * drop * (charging ? 0.6 : 0.35));
+        // In the air it pulls the body down less and less, then more and more as it comes to land.
+        HOLD[k] = u < 0.2 ? (1 - u / 0.2) ** 2 : u > 0.7 ? ((u - 0.7) / 0.3) ** 2 : 0;
+      }
     } else if (mode === 'roar' && k === 0) {
       // Out in front, down, dragged back.
       const reach = 0.5 * drop;
@@ -334,17 +382,50 @@ function pose(p: Poser, g: Genome, motion: Motion): void {
     FOOT.x += sin * ahead;
     FOOT.z += cos * ahead + (k < 2 ? 0.1 * thrust - 0.05 * gather : 0);
     FOOT.y += up + (motion.ground ? motion.ground(FOOT.x, FOOT.z) : 0);
-    p.reach(leg, FOOT);
-  });
+  }
+  // The body is carried by its legs: shoulders and rump come down, each by what its own pair needs to have its feet where
+  // they go, on the ground or in the air: a leg is never asked for more than its length. That is what rocks it at a gallop
+  // and makes it dip at each step of a walk. And when it pitches so far that a foot is no longer under it, it shifts.
+  // Again until it holds, most often once or twice: each move changes where the hips are.
+  const lever = d.bones[legs[0].upper].at.z - d.bones[legs[2].upper].at.z, back = d.bones[legs[2].upper].at.z - d.bones[at.body].at.z;
+  // It rocks about its hips, not about its middle: tilting must not carry the hips away from over the feet.
+  const hang = d.bones[at.body].at.y - 0.5 * (d.bones[legs[0].upper].at.y + d.bones[legs[2].upper].at.y);
+  if (charging) { body.z += pitch * hang; p.settle(0); }
+  for (let pass = 0; pass < 6; pass++) {
+    let fore = 0, hind = 0, ahead = 0, behind = 0;
+    for (let k = 0; k < 4; k++) {
+      const need = p.lack(legs[k], FEET[k], STRETCH, NEED).multiplyScalar(HOLD[k]);
+      if (k < 2) { fore = Math.max(fore, need.y); if (Math.abs(need.x) > Math.abs(ahead)) ahead = need.x; }
+      else { hind = Math.max(hind, need.y); if (Math.abs(need.x) > Math.abs(behind)) behind = need.x; }
+    }
+    if (fore + hind + Math.abs(ahead) + Math.abs(behind) < 1e-5) break;
+    const tilt = (fore - hind) / lever;
+    pitch += tilt;
+    body.y += tilt * back - hind;
+    body.z += tilt * hang + (ahead && behind ? (ahead + behind) / 2 : ahead + behind);
+    turn(p.q[at.body], pitch, yaw, roll);
+    p.settle(0);
+  }
+  for (let k = 0; k < legs.length; k++) p.reach(legs[k], HOLD[k] < 1 ? p.within(legs[k], FEET[k], STRETCH) : FEET[k]);
 
   // --- Tail and mane follow, late ---------------------------------------------------------------------------------------
-  const whip = gait.whip * (charging ? 1 : moving ? 0.5 : 0.3), lifted = charging ? -0.35 : threat ? -0.5 * threat : 0;
-  turn(p.q[at.tail1], lifted + 0.12 * whip * Math.cos(phase * 2 * TAU), 0.45 * whip * wave(phase + 0.1), 0);
-  turn(p.q[at.tail2], 0.5 * lifted + 0.15 * whip * Math.cos(phase * 2 * TAU + 0.9), 0.55 * whip * wave(phase - 0.1), 0);
-  turn(p.q[at.tail3], 0.2 * whip * Math.cos(phase * 2 * TAU + 1.8), 0.6 * whip * wave(phase - 0.3), 0);
+  // The tail goes up when it charges or threatens, and whatever the body does it never drags in the ground.
+  const whip = gait.whip * (charging ? 1 : moving ? 0.5 : 0.3), lifted = charging ? 0.35 : 0.5 * threat + 0.3 * thrust;
+  const under = tail(p, phase, whip, lifted, 0);
+  if (under > 0) tail(p, phase, whip, lifted, Math.min(1.2, 1.3 * under / Math.max(0.1, Math.hypot(p.wp[at.tailTip].x - p.wp[at.tail1].x, p.wp[at.tailTip].z - p.wp[at.tail1].z))));
   const flop = charging ? 0.5 : moving ? 0.12 : 0.05;
   turn(p.q[at.mane], (charging ? 0.5 : 0) + flop * 0.4 * Math.cos(phase * 2 * TAU + 1.2) - 0.5 * thrust + 0.35 * threat, 0, flop * 0.35 * wave(phase + 0.5));
   turn(p.q[at.maneTip], (charging ? 0.4 : 0) + flop * 0.5 * Math.cos(phase * 2 * TAU + 2.2) - 0.4 * thrust + (threat ? 0.15 * wave(act * 5) : 0), 0, flop * 0.5 * wave(phase + 0.7));
+}
+
+/** The tail, `lifted` rad, its root `raise` rad more; gives how far its tip is under 4 cm above the ground. */
+function tail(p: Poser, phase: number, whip: number, lifted: number, raise: number): number {
+  const { at } = p.design;
+  turn(p.q[at.tail1], lifted + raise + 0.12 * whip * Math.cos(phase * 2 * TAU), 0.45 * whip * wave(phase + 0.1), 0);
+  turn(p.q[at.tail2], 0.5 * lifted + 0.15 * whip * Math.cos(phase * 2 * TAU + 0.9), 0.55 * whip * wave(phase - 0.1), 0);
+  turn(p.q[at.tail3], 0.2 * whip * Math.cos(phase * 2 * TAU + 1.8), 0.6 * whip * wave(phase - 0.3), 0);
+  p.place(at.tail1); p.place(at.tail2); p.place(at.tail3); p.place(at.tailTip);
+  return 0.04 - p.wp[at.tailTip].y;
 }
 
 function flaws(g: Genome, d: Design): string[] {
@@ -359,4 +440,4 @@ function flaws(g: Genome, d: Design): string[] {
   return found;
 }
 
-export const BEET: Species = { plan: 'beet', name: 'Betterave de combat', schema: SCHEMA, correlate, design, grow, pose, flaws };
+export const BEET: Species = { plan: 'beet', name: 'Betterave de combat', schema: SCHEMA, tend, correlate, design, grow, pose, flaws };

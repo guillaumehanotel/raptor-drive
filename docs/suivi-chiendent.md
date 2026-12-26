@@ -1,0 +1,302 @@
+# Suivi de la mission « Le Chiendent »
+
+Mission : `docs/mission-nuit-chiendent.md` (consigne de Guillaume, fichier local laissé hors du dépôt) · lancée le 25/12/2026 à 22h23. Ce fichier suffit pour reprendre le
+travail après une coupure.
+
+> **Plus aucune échéance** (consigne de Guillaume du 25/12/2026 vers 23h35, recopiée dans
+> `docs/mission-refonte-graphique.md`, fichier local lui aussi) : l'heure limite de 10h00 est supprimée, la qualité passe avant la
+> vitesse, tout le périmètre reste dû (objectifs avancés, évolution génétique, passes artistiques, optimisations, tests). Quand le
+> Chiendent est terminé, publié et vérifié en production, **enchaîner sans attendre sur la mission 2** (refonte graphique de
+> l'environnement) : lire ce second document en entier, créer `docs/refonte-graphique-suivi.md` et `docs/refonte-graphique-reprise.md`.
+
+## Prochaine action
+
+Dans l'ordre (mis à jour le 26/12 à 1h55) :
+
+1. **Première publication** : dernier passage des contrôles (revolver, à pied, conseils), commit des seuls fichiers de la
+   mission, push, suivi du workflow Pages, puis `node tools/check-online.mjs https://guillaumehanotel.github.io/raptor-drive/`
+   (ouverture, partie, autre monde, rencontre, préférences, labo) et inscription des preuves ci-dessous.
+2. Ensuite, les lots E à H : accessoires (LOT 12), comportements par famille, labo interactif (LOT 14), outillage d'évolution
+   (LOT 15), quatrième architecture (LOT 16), scénario de performance dédié (LOT 17), passes artistiques avec planches et
+   relectures indépendantes (LOT 18), validation et déploiement final (LOT 19-20), rapport en 15 points.
+3. Puis la mission 2, sans attendre : `docs/mission-refonte-graphique.md`.
+
+Rappels d'outillage : banque à régénérer **sans** `--allow` après chaque changement d'une espèce
+(`node tools/chiendent/bank.mjs --count 36`, ~2 min, puis `--check --count 36`). Les tests du revolver demandent les anciens
+modèles (`tools/range.mjs`, `hostiles=classic`) ; les balles sur le Chiendent sont dans `check-chiendent`.
+
+Les tests longs tournent sur une copie figée du code (`scratchpad/snap`, Vite sur 5176, `scratchpad/snap.sh` la rafraîchit) pour ne
+pas être perturbés par les modifications. Le dossier `radio/` y est un lien vers le vrai (jamais copié).
+
+## État de la production
+
+| Quoi | État |
+|---|---|
+| Commit en ligne au lancement | `cb9cd96` (workflow Pages réussi le 25/12 à 22h18) |
+| En ligne le 26/12 à 1h30 | `acec53e` : une **autre session** a posé son commit de documentation par-dessus mon commit local `c9749dd` et a poussé les deux le 25/12 à 23h13 (workflow réussi). `c9749dd` n'ajoutait que du code que le jeu ne charge pas, et la page du labo n'était pas dans le build (`creature-lab.html` répond 404 en ligne) : le jeu publié est donc celui de `cb9cd96`, sans Chiendent |
+| Dernier commit de la mission poussé par moi | aucun |
+| Chiendent dans le jeu publié | non |
+
+Retour arrière : `git revert` des seuls commits de la mission (jamais de `push --force`).
+
+## Décisions techniques
+
+1. **Tout est généré dans le navigateur à partir d'un génome**, sans fichier de modèle : géométrie, squelette, poids, couleurs, marche.
+   Une graine et une version redonnent la même créature. Le code vit dans `src/chiendent/`.
+2. **Le système existant est gardé** (`src/zombies.ts` : apparitions, poursuite, hordes, visée, compteur). Chaque génome du Chiendent
+   est une `Breed` de plus (`src/chiendent/breed.ts`). Le marcheur est une classe abstraite `Walker` à deux variantes : `Puppet` (anciens
+   modèles à animations enregistrées) et `Sprout` (créature générée, pose calculée à chaque image).
+3. **Marche calculée, pas enregistrée** : la pose est une fonction de (allure, phase, vitesse). Le pied posé recule exactement à la
+   vitesse du corps, donc il ne glisse pas. La même fonction est échantillonnée (16 poses × 5 allures) dans une texture pour les
+   créatures lointaines et les hordes (`src/chiendent/herd.ts`, un seul appel de dessin par génome).
+4. **Corps articulé générique** (`src/chiendent/carcass.ts`) construit depuis la description anatomique ; l'ancien `src/ragdoll.ts`
+   reste tel quel pour zombies et Uruk-hai (aucun risque de régression). `anatomy(root)` rend les segments de l'un ou de l'autre.
+5. **Peu de morphologies chargées à la fois** (quelques génomes par famille, tirés de la banque selon la graine du monde et le désert),
+   variées ensuite par individu : taille, teinte, phase, cadence. C'est ce qui garde les lots de rendu.
+6. **Aspect** : formes lisses, couleurs par sommet (palette, salissures, creux assombris) multipliées par une petite texture peinte
+   générée (nervures, taches, fibres), comme les textures peintes de Pete. Une seule matière pour toutes les créatures.
+7. **Réglage** « Créatures hostiles » : Chiendent (défaut) / Zombies et Uruk-hai / Aucune. Une seule clé, `raptor-drive:zombies` :
+   `on` (ou rien) = Chiendent, `classic` = anciens modèles, `off` = aucune. Les joueurs qui avaient coupé les zombies restent sans créature.
+   `?hostiles=classic|chiendent` force le choix le temps d'une visite (tests, mesures).
+8. Adresses : `?creature-lab` (laboratoire, page à part), `?chiendent` (démonstration : les trois familles devant le véhicule,
+   sans toucher aux préférences).
+9. **Toute créature du jeu est un génome de la banque**, tel quel (seule la poussière change, c'est une couleur) : la banque passe
+   les contrôles stricts de `tools/chiendent/bank.mjs` (pose, marche sans glissement, maillage, budget de triangles), qu'un tirage
+   au hasard pendant le jeu ne peut pas garantir. La variété vient du choix dans la banque, pas de mutations en direct.
+10. **Peuplement par désert** : les six déserts cohabitent dans un monde ; `Zombies` garde une population par désert (`tribes`),
+    poussée à la demande en tranches de 1,5 ms (celle du départ sous l'écran de chargement), et la libère au changement de monde
+    (`uproot`). Le désert autour du joueur est relu à chaque vague d'apparitions (toutes les 0,6 s), pas à chaque créature, et
+    celui qui se trouve à 8 s devant le véhicule commence à pousser avant qu'il y arrive. **Un désert dont le peuple pousse encore
+    reste vide** : jamais les créatures d'un autre à sa place. Après un changement de monde, le désert du point d'arrivée
+    (`Vehicle.ARRIVAL`) pousse en premier, pendant la tempête.
+
+## Ce que l'audit a trouvé (hypothèses humanoïdes à lever)
+
+- `src/ragdoll.ts` : onze segments nommés d'après les os Mixamo (`Hips`, `Spine1`, `LeftArm`…), rotules et réflexes pensés pour un humain.
+- `src/zombies.ts` : torse à 0,81 m et marge de choc (0,94 ; 1,52 ; 0,94) pour tous, capsule d'obstacle unique, hauteur de visée `breed.tall`,
+  deux familles en dur (`zombie`, `uruk`) pour les sons et les quotas (60 marcheurs dont 24 Uruk-hai, 12 corps).
+- `src/crowd.ts` : cuit les poses avec un `AnimationMixer` et des clips ; à ouvrir à une pose calculée.
+- `src/events/band.ts`, `zombies.figure()` : `uruk >= 0` choisit l'espèce ; à traduire pour le Chiendent.
+- `src/blood.ts` : sang rouge en dur (`Batch.color`). `src/audio/index.ts` : voix `groan`, `uruk-*`.
+- Outils : `tools/stage.mjs` + `window.__game` + `tick()` pour rejouer le vrai jeu ; `tools/gpu.mjs` (`launchOnCard`) pour la vraie
+  carte graphique ; les tests sans navigateur passent par `vite.ssrLoadModule`.
+
+## Lots
+
+### Phase A
+- [x] LOT 0 — état initial : `main` propre, seul fichier non suivi `docs/mission-nuit-chiendent.md` (celui de la mission) ; Playwright 1.61,
+  Chromium présent ; un autre serveur écoute sur 5174 (pas le mien, ne pas y toucher) ; Vite de la mission sur 5173.
+- [x] LOT 1 — audit (ci-dessus)
+
+### Phase B
+- [x] LOT 2 — génome et anatomie commune (`src/chiendent/genome.ts`, `anatomy.ts`, `sculpt.ts`, `paint.ts`, `blueprint.ts`, `body.ts`)
+- [x] LOT 3 — le Flétri (`species/wilted.ts`) : bipède, 18 os, ~3500 triangles de près
+- [x] LOT 4 — la Betterave de combat (`species/beet.ts`) : quadrupède, 23 os, galop
+- [x] LOT 5 — la Mygale racinaire (`species/spider.ts`) : six pattes, 24 os, marche en trépied
+
+### Phase C
+- [x] LOT 6 — corps articulés génériques (`src/chiendent/carcass.ts`, construit depuis `Design.parts`)
+- [x] LOT 7 — collisions automobiles : vérifié à 80 km/h pour les trois familles ; reste 30/150/220/300 km/h et la séquence d'images
+- [ ] LOT 8 — revolver et Pete (code branché : capsule de visée orientée, 1/3/2 balles ; à vérifier avec `test-revolver` et un tir réel)
+- [x] LOT 9 — effets végétaux : sèves par famille (sol, pneus, carrosserie), feuilles/pelures/écorces qui volent, voix synthétisées
+  (`src/audio/vegetal.ts`, jamais écoutées : jugées sur mesures seulement)
+
+### Phase D
+- [ ] LOT 10 — première publication (réglage du menu fait, lien `?chiendent` fait, entrée `?creature-lab` faite)
+
+### Phases E à H
+- [x] LOT 11 — morphologies : banque de **108 génomes validés** (36 par famille, 6 par palette), `src/chiendent/bank.json`,
+  refaite à l'identique par `node tools/chiendent/bank.mjs --count 36` ; tout ce qui marche dans le jeu en sort
+- [ ] LOT 12 — accessoires
+- [x] LOT 13 — patrimoine régional : `roster(graine du monde, désert)` (`src/chiendent/roster.ts`) donne à chacun des six
+  déserts ses 8 créatures (table `HABITATS` : famille dominante, couleur dominante propre à chaque désert, goûts de forme,
+  un étranger par famille nombreuse), la poussière du lieu sur elles ; une horde garde les créatures du désert où elle est née ;
+  le désert d'à côté pousse avant qu'on y arrive ; un autre monde fait repousser les siennes. La génération du terrain n'est pas touchée
+- [ ] LOT 14 — laboratoire (page minimale `creature-lab.html` faite, panneau vide)
+- [ ] LOT 15 — évolution (MAP-Elites)
+- [ ] LOT 16 — architectures supplémentaires
+- [ ] LOT 17 — performances
+- [ ] LOT 18 — contrôle artistique
+- [ ] LOT 19 — validation
+- [ ] LOT 20 — déploiement final
+
+## Fichiers de la mission
+
+Nouveaux : `src/chiendent/**`, `creature-lab.html`, `src/audio/vegetal.ts`, `tools/chiendent/`, `tools/test-chiendent.mjs`.
+Modifiés : `src/zombies.ts` (Walker → Puppet / Sprout, `Cast`, `choose`, `grow`, `pick`, `figure`, `showcase`), `src/breeds.ts`
+(champs `fierce`, `pack`, `torso`, `girth`, `long`, `sturdy`, `heavy`, `agile`, `blow`, `strike`, `sap`, `voices`, `blueprint`),
+`src/ragdoll.ts` (`anatomy` délègue à `root.userData.limbs`), `src/blood.ts` (teintes par sève, morceaux qui volettent),
+`src/dirt.ts` (teinte par tache), `src/audio/index.ts` + `samples.ts`, `src/events/band.ts` + `kinds/trains.ts` + `kinds/storms.ts`
+(`who`, `pace`), `src/main.ts` (étape de chargement), `index.html` (réglage, redirection `?creature-lab`), `vite.config.mjs`,
+`tools/stage.mjs` (`hostiles`), `tools/check-zombies.mjs`, `tools/check-uruks.mjs` (anciens modèles demandés explicitement).
+Outils provisoires à supprimer ou à transformer avant le commit : `tools/_tmp-lab.mjs`, `tools/_tmp-game.mjs`.
+
+## Relecture indépendante du 26/12 (sous-agent, lecture seule) : ce qu'elle a trouvé, ce qui a été fait
+
+Pas de plantage trouvé. Deux régressions sur les anciens modèles et des travaux trop longs en jeu, tous corrigés :
+
+| Constat | Correction |
+|---|---|
+| Brume de sang trois fois plus vive pour zombies et Uruk-hai (`src/blood.ts`) | la tenue prolongée ne vaut plus que pour les sèves |
+| Uruk-hai qui reculent à 3,5 m/s au lieu de 2,8 et touchent 6 cm plus loin (`src/zombies.ts`) | allure et portée propres réservées aux créatures générées |
+| Réchauffage des matériaux relancé à chaque changement de monde (`onLoad`) | une seule fois par population (`met`) |
+| Après un changement de monde, les premières créatures pouvaient être celles d'un autre désert (peuple de remplacement) | plus de remplacement : un désert reste vide tant que son peuple pousse, et celui du point d'arrivée (`Vehicle.ARRIVAL`) pousse en premier. Piège rencontré : `pick(…, cast = this.cast)` ramenait le peuple de départ dès que `cast` valait `undefined` (valeur par défaut d'un paramètre) |
+| Repousse en jeu avec 4 ms par image | 1,5 ms (`IN_GAME`) |
+| `roster()` : 4 ms d'un coup (tri de 108 génomes avec validation) | validation et notes mises en cache : 0,16 ms |
+| Cuisson des poses lointaines : 1 ms par étape | une pause toutes les 8 poses : 0,6 ms |
+| 24 voix synthétisées sur le fil du jeu au premier clic (32 ms en tout, 3 à 5 ms la prise) | dans un worker (`src/audio/vegetal.worker.ts`), repli sur le fil du jeu si le worker manque |
+| Un désert dont la pousse échoue était retenté sans fin | retenu dans `barren`, oublié au changement de monde |
+| Allocations à chaque pose (fermetures, noms d'os fabriqués) et dans le corps articulé | boucles simples, os nommés d'avance, vecteur réutilisé |
+| `npm run ride` mesure désormais avec le Chiendent | `hostiles=classic` documenté dans le README pour comparer avec une version plus ancienne |
+
+## Journal
+
+- 22h23 — lecture de la mission et des documents, audit du code.
+- 22h45 — Pete photographié dans le labo du revolver pour la direction artistique : formes lisses, textures peintes (lignes sombres,
+  taches, liserés clairs), gros volumes et petits membres, palette vert / terre cuite / bruns / crème.
+- 22h58 — commit local `c9749dd` : les trois familles modelées et animées dans le labo (`creature-lab.html`).
+- 23h05 — sous-agent lancé : banque de génomes (MAP-Elites) et tests unitaires, sans toucher aux fichiers existants.
+- 23h40 — branchement dans le jeu : les 10 génomes poussent au chargement (aucun fichier à télécharger), marchent, se font percuter
+  (ragdoll générique), laissent sève et feuilles. Vu dans le vrai désert : `shots/g2-row.png`, `g2-far.png`, `hit-*.png`.
+- 25/12 23h40 — `tools/check-chiendent.mjs` (jeu réel, rendu logiciel) : tout passe (impacts à 30/80/150/220/300 km/h, balles,
+  à pied, horde de 120, réglage du menu, lien `?chiendent`).
+- 25/12 23h50 — le sous-agent rend la banque (72 génomes) et `tools/test-chiendent.mjs` : 83 réussis, 20 en échec.
+- 26/12 0h10 — générateur corrigé (voir « Défauts du générateur ») : 103 réussis sur 103. Démarche de la Betterave vue image
+  par image dans le labo (`shots/gait/beet-chase-*.png`, `beet-walk-3.png`) : galop par bonds lisible, sabots à plat.
+- 26/12 0h50 — patrimoine régional branché. Banque portée à 108 génomes (« Banque saine »), `test-chiendent` : 106 réussis sur
+  106 dont trois tests du peuplement. Vu : planche des six déserts dans le labo (`shots/tribes/world-1.png`) et quatre déserts
+  dans le vrai jeu (`shots/regions/tribe-*.png`, graines 3, 2, 4, 1) : Outback rouille et rouge, Atacama blanchi, etc.
+  `check-chiendent --regions` : désert voisin poussé à la demande, horde fidèle à son désert, autre monde repeuplé, rien ne fuit.
+
+- 26/12 1h55 — relecture indépendante traitée (tableau ci-dessus). Contrôles rejoués après corrections : `tsc`, `test-chiendent`
+  106 sur 106, « Banque saine », `check-chiendent` complet « Tout est bon » (31 contrôles, ~12 min), `test-events`, `check-worlds`
+  (trois changements de monde par la tempête, Chiendent actif), `npm run build`. Nouveau `tools/check-online.mjs` : le jeu
+  **construit**, sur la carte graphique (RTX 4070 Ti SUPER) et à l'heure de l'horloge : ouverture sans fichier manquant, partie
+  qui se peuple, voix venues du worker, traversée vers un autre monde (le peuple du désert d'arrivée est prêt quand la tempête
+  retombe, 8 troupeaux pour 8 créatures poussées : rien ne fuit), rencontre `?chiendent` (3 + 3 + 3 devant le véhicule, 3 fauchées
+  à 87 km/h, corps de 11 segments, sève et 232 débris), préférences `off` et `classic` gardées, labo. Captures regardées :
+  `bench-results/online/encounter-before.png`, `encounter-hit.png`, `other-world.png`, `lab.png`.
+
+## Problèmes et solutions
+
+- `tick()` de `tools/stage.mjs` ne fait pas suivre le terrain : au-delà de ~128 m du départ il n'y a plus de sol solide, un corps
+  projeté à 300 km/h passait au travers. `check-chiendent` appelle `terrain.follow` (fonction `run`) : défaut du test, pas du jeu.
+- Modifier `src/` pendant qu'un test tourne sur le serveur de développement recharge la page du test : tests longs sur la copie figée.
+- « Tache rouge sur le capot quelle que soit la sève » : ce n'était pas une tache, c'est la **bande rouge de la peinture** du Land
+  Cruiser (visible sur un véhicule propre). Les sèves sont bien distinctes : `g.dirt.tones` vaut olive, magenta, ambre selon la
+  famille, vu sur le sol et le pare-chocs (`shots/sap/hood-*.png`, `flakes-beet.png`).
+- Après un changement de monde dans un test à horloge manuelle, le terrain ne se régénère que si le jeu tourne
+  (`terrain.follow`) : le test fait avancer le jeu pendant qu'il attend.
+- La copie figée n'a pas la musique : sans `radio/stations.json`, le jeu journalise une erreur 404 qui fait échouer « aucune
+  erreur dans la console ». `radio/` y est désormais un lien vers le vrai dossier.
+
+- `check-worlds` appelait `zombies.setEnabled`, devenu `choose` : l'outil suit (`choose(null)`, `choose('chiendent')`).
+- Dans le labo, un panneau latéral vide masquait Pete : il ne s'affiche plus tant qu'il est vide.
+- `check-touch` échoue de la même façon sur la version en ligne `cb9cd96` (ligne 164 avec la radio, ligne 188 « tilt » sans) :
+  défaut antérieur à la mission, non corrigé ici.
+
+- Les créatures n'apparaissaient pas sur les captures : `tools/stage.mjs` arrête la boucle avant que le menu rende le groupe visible.
+  Ce n'était pas un défaut du jeu ; l'outil de capture force `zombies.group.visible`.
+- `check-zombies` et `check-uruks` cliquaient sur le bouton `on`, qui désigne maintenant le Chiendent : ils demandent `classic`
+  (`stage(browser, { hostiles: 'classic' })`), pour continuer à vérifier les anciens modèles.
+
+## Défauts du générateur (rapport du sous-agent, 25/12 à 23h50) : tous corrigés le 26/12
+
+`node tools/test-chiendent.mjs` : 83 réussis et 20 en échec au départ, **103 réussis sur 103** à 1h30.
+
+- [x] Betterave : sabots enterrés. Chaque patte finit par un sabot à part, lié à l'os du pied (qui reste d'aplomb), semelle à 1 cm.
+- [x] Betterave : pieds en appui qui décollent ou glissent. Le corps est désormais **porté par ses pattes** : `Poser.lack` dit de
+      combien une hanche doit descendre (ou avancer) pour que le pied soit où il doit, épaules et croupe descendent chacune de ce
+      qu'il faut, et le corps bascule autour de la ligne des hanches (sinon baisser l'avant reculait les hanches : plongeon).
+      Une patte en l'air ne tire pas le corps (`HOLD`), sa cible est ramenée à portée (`Poser.within`).
+- [x] Galop refait : par bonds (chaque pied au sol 22 % de la foulée, deux temps en l'air), haut sur pattes (`Design.rise`),
+      3 à 4 foulées par seconde selon la longueur des pattes. Avant : jusqu'à 9 foulées par seconde pour les pattes courtes.
+- [x] Cuisses de la Betterave : le bord ouvert du tube dépassait du corps en pointes (« ailes de chauve-souris ») pour les pattes
+      épaisses. Elles naissent fermées et gonflent comme un muscle (`haunch` dans `limb`), épaisseur plafonnée à 2,1.
+- [x] Attente (`idle`) qui ne bouclait pas : `wave(phase * 0.5 …)` → `wave(phase …)`.
+- [x] `correlate` changeait les gènes à chaque appel : séparé en `tend` (tendances, une fois) et `correlate` (contraintes dures).
+- [x] Flétri : jambe tendue à fond. Les hanches descendent de ce que les jambes demandent (`Poser.excess`).
+- [x] Géométrie sous le sol : radicelles et doigts ne passent plus sous le sol (`floor` dans `tendril`), queue de la Betterave et
+      crochets de la Mygale relevés quand ils y passeraient.
+- [ ] Reste, mineur et non testé : pattes qui se croisent à l'œil en course (Betterave, Mygale), cuisses avant et arrière qui se
+      touchent chez les Betteraves courtes aux pattes très épaisses (graine 17).
+
+Banque (`src/chiendent/bank.json`, 72 génomes, 24 par famille, 6 palettes × 4) : régénérée en mode strict après ces corrections
+(voir le journal). Pas encore lue par le jeu.
+
+## Mesures
+
+`tools/check-chiendent.mjs` (vrai jeu, horloge manuelle, rendu logiciel) : tout passe le 25/12 à 23h40. Pousse des 10 génomes sans
+aucun téléchargement ; triangles près / moyen / loin entre 3154 / 1196 / 429 et 4047 / 1588 / 539 ; population 58 en 10 s ; impacts à
+30, 80, 150, 220 et 300 km/h pour les trois familles (corps articulé de 10, 11 et 14 pièces, sève, débris, os qui suivent) ; à 4 km/h
+le véhicule les écarte ; balles : 1 (Flétri), 3 (Betterave), 2 (Mygale) ; poursuite et coup sur Pete à pied ; près / moyen / loin /
+horde de 120 figurines ; réglage à trois positions ; lien `?chiendent` (3 de chaque famille, préférences intactes).
+
+`check-zombies` : échoue **déjà sur la version en ligne** (`cb9cd96`) à `separation < 1.4` (9,45 mesuré) et à deux cas de la fin
+(`layers`, `batched`) ; mêmes résultats avant et après (journaux `scratchpad/cz-old.log`, `cz-new.log`). Pas une régression, non modifié.
+
+`npm run build` : passe (23h41). `test-revolver` : passe.
+
+**26/12 vers 1h, après le patrimoine régional et la banque de 108** (copie figée, rendu logiciel) :
+- `node tools/test-chiendent.mjs` : 106 réussis, 0 en échec. `bank.mjs --check --count 36` : « Banque saine ».
+- `node tools/check-chiendent.mjs` : « Tout est bon », y compris le nouveau volet (désert voisin, horde fidèle, autre monde).
+  Poussés au chargement : 4 Flétris, 2 + 2 féroces ; triangles entre 3103 / 1191 / 429 et 3754 / 1417 / 539.
+- `node tools/check-revolver.mjs first | second | third` sur les anciens modèles (`tools/range.mjs` les demande) : code 0 trois fois.
+- `npm run build` : passe. JavaScript total 6 574 943 → 6 761 439 octets (+186 ko, +60 ko compressés, soit +2,5 %).
+
+### Performances avant / après (26/12, 0h45 à 1h05)
+
+`INTEGRATED=1 CORES=2 RUNS=3 QUERY="length=3000&still=2" npm run ride` : 3 km à 300 km/h, trois passages alternés par version, sur
+la **puce graphique intégrée de la tour** (AMD Radeon du Ryzen 7 7700X, Direct3D 11, 960×540, 2 cœurs). C'est une vraie carte
+graphique, pas un rendu logiciel, mais ce n'est **pas** le portable de référence (i7-8665U / UHD 620), plus lent : à refaire là-bas.
+Rapport complet : `bench-results/chiendent-ride/` (hors dépôt). « avant » = `cb9cd96` (en ligne, zombies et Uruk-hai),
+« après » = cette version avec le Chiendent, « anciens » = cette version avec `?hostiles=classic`.
+
+| | avant | après (Chiendent) | anciens modèles, nouveau code |
+|---|---:|---:|---:|
+| Images par seconde | 96,0 | 104,2 (**+9 %**) | 95,0 (≈) |
+| Image p95 / p99 (ms) | 15,8 / 22,3 | 15,7 / 18,2 (p99 **−18 %**) | 15,8 / 17,1 (≈) |
+| Image la plus longue (ms) | 54 | 62 (≈, non concluant) | 53 (≈) |
+| JavaScript par image (ms) | 4,3 | 4,4 (≈) | 4,4 (≈) |
+| Carte graphique par image (ms) | 8,0 | 7,2 (**−10 %**) | 8,0 (≈) |
+| Appels de dessin | 230 | 228 | 231 |
+| Triangles | 337 222 | 276 191 (**−18 %**) | 344 264 (≈) |
+| Terrain : ms de calcul par seconde | 167 | 176 (**+5 %**) | 170 (≈) |
+| Mémoire de la page à l'arrivée (Mo) | 1 175 | 1 106 (**−6 %**) | 1 180 (≈) |
+
+Lecture : les créatures générées coûtent moins à dessiner que les anciens modèles (moins de triangles), l'ancien chemin n'a pas
+bougé. Le seul chiffre en hausse est le calcul du terrain (+5 % par parcelle) ; explication probable, **non prouvée** : la page
+dessine 9 % d'images en plus sur deux cœurs et laisse moins de processeur au worker. Le terrain reste complet à 1 200 m 100 % du
+temps, aucune parcelle calculée en urgence.
+
+**Refait le 26/12 à 1h45 sur le code publié** (après les corrections de la relecture), même protocole, deux versions :
+
+| | avant (`cb9cd96`) | après (Chiendent) |
+|---|---:|---:|
+| Images par seconde | 97,9 (97,6 à 101,2) | 102,9 (100,2 à 107,0) ≈ |
+| Image p95 / p99 (ms) | 15,8 / 21,5 | 15,7 / 22,2 (≈) |
+| Image la plus longue (ms) | 61 (53 à 61) | 63 (55 à 67) ≈ |
+| Images de plus de 70 ms | 0 | 0 |
+| JavaScript par image (ms) | 4,3 | 4,4 (≈) |
+| Appels de dessin | 230 | 228 |
+| Triangles | 329 140 | 278 322 (**−15 %**) |
+| Terrain : ms de calcul par seconde | 170 | 176 (**+3 %**) |
+| Mémoire de la page à l'arrivée (Mo) | 1 164 | 1 106 (**−5 %**) |
+
+Les écarts d'images par seconde se recouvrent cette fois (≈) : le Chiendent ne coûte pas plus que les anciens modèles, et dessine
+moins de triangles. Terrain complet à 1 200 m 100 % du temps dans les deux cas.
+
+**Images au départ** (`tools/check-departure.mjs`, builds servis, **carte de la tour RTX 4070 Ti SUPER**, donc pas représentatif
+d'un PC ordinaire : sert seulement à comparer) : entre « Mode Libre » et les premières secondes de conduite, aucune image au-delà
+de 33 ms avant comme après (pire image 23,6 ms avant, 23,2 ms après ; médiane 7,6 ms) ; chargement 4,0 s avant, 3,8 s après (plus
+de modèles à télécharger).
+
+**Travaux ponctuels en jeu**, mesurés sur la tour (Node) : une étape de pousse ≤ 0,9 ms, une étape de cuisson des poses lointaines
+0,6 ms, le peuplement d'un désert 0,16 ms, les 24 voix dans un worker (0 ms sur le fil du jeu).
+
+**À faire encore** : mêmes mesures sur le portable de référence et sur téléphone (impossible d'ici) ; scénario dédié de 60
+créatures actives et de centaines de silhouettes (LOT 17).
+
+## Captures
+
+Dossier de travail hors dépôt : le dossier temporaire de la session (`scratchpad/shots/`) (rendu logiciel SwiftShader, pas la vraie carte).

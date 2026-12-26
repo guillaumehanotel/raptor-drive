@@ -2,14 +2,14 @@
  * The actual game world with a manual clock, for tools/check-*.mjs. In the page, `tick(n)` plays n steps
  * and `reset()` empties the desert and brings the vehicle back to the start.
  */
-export async function stage(browser, { viewport = { width: 820, height: 510 }, render = '&render=no-shadows,no-aa', before = async () => {} } = {}) {
+export async function stage(browser, { viewport = { width: 820, height: 510 }, render = '&render=no-shadows,no-aa', before = async () => {}, hostiles = 'chiendent' } = {}) {
   const page = await browser.newPage({ reducedMotion: 'reduce', viewport });
   page.setDefaultTimeout(90000);
   await before(page);
   const errors = [];
   page.on('pageerror', e => { console.error(e); errors.push(e.message); });
   page.on('console', m => { if (m.type() === 'error') { errors.push(m.text()); console.error(m.text().slice(0,600)); } });
-  await page.goto((process.argv.find(arg => arg.startsWith('http')) ?? 'http://localhost:5173/') + `?seed=123&hour=12${render}`);
+  await page.goto((process.argv.find(arg => arg.startsWith('http')) ?? 'http://localhost:5173/') + `?seed=123&hour=12&hostiles=${hostiles}${render}`); // 'classic': the zombies and the Uruk-hai, as before the Chiendent
   await page.waitForFunction(() => window.__game?.zombies.loaded);
   await page.evaluate(() => {
     const g = window.__game;

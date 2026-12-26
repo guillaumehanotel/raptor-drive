@@ -56,7 +56,7 @@ export const STORMS: EventKind[] = [
       if (light <= 0.05) return;
       for (let n = 0; n < 15; n++) {
         const u = (n - 7) * 3.4 + (r(n + 10) - 0.5) * 3, d = 44 + 20 * r(n + 30), px = truck.x + Math.sin(a) * d + Math.cos(a) * u, pz = truck.z + Math.cos(a) * d - Math.sin(a) * u, m = field.compose(px, field.height(px, pz), pz, a + Math.PI + (r(n + 50) - 0.5));
-        if (field.zombies.enabled) field.zombies.figure(slot % 3 ? -1 : n % 2, m, 'idle', n);
+        if (field.zombies.enabled) field.zombies.figure(slot % 3 ? -1 : n % 2, m, 'idle', n, n);
         else if (n % 7 === 3) field.stage.put(one(r(60), ['erector', 'pumpjack', 'watertower', 'dish']), m);
       }
     } };

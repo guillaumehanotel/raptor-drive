@@ -138,7 +138,8 @@ async function main(): Promise<void> {
   const steps = {
     scenery: new Step('download', 'Décor', megabytes),
     car: new Step('download', NAMES[car].full, megabytes),
-    zombies: Zombies.wanted(!!bench) ? new Step('download', 'Zombies et Uruk-hai', megabytes) : null,
+    // The Chiendent grows here, from nothing: only the others are downloaded.
+    zombies: Zombies.wanted(!!bench) && Zombies.kind() === 'classic' ? new Step('download', 'Zombies et Uruk-hai', megabytes) : null,
     terrain: new Step('terrain', 'Terrain', count('zones')),
     materials: new Step('materials', 'Matières', count('compilées')),
     display: new Step('display', 'Premier affichage', count('objets')),
@@ -396,7 +397,7 @@ async function main(): Promise<void> {
   const zombies = new Zombies(scene, world, terrain, audio, () => {
     for (const kit of garage.values()) kit.dirt.clearBlood();
   });
-  zombies.init(!!bench);
+  zombies.init(!!bench, vehicle.chassis.translation());
   void zombies.ready.then(() => zombies.loaded ? steps.zombies?.done() : steps.zombies?.fail());
   // The radio makes room for the voices, and stays in the vehicle when Pete walks away.
   let voices = 1, nearness = 1;
