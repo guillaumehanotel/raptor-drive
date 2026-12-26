@@ -35,6 +35,7 @@ pas être perturbés par les modifications. Le dossier `radio/` y est un lien ve
 | En ligne le 26/12 à 1h30 | `acec53e` : une **autre session** a posé son commit de documentation par-dessus mon commit local `c9749dd` et a poussé les deux le 25/12 à 23h13 (workflow réussi). `c9749dd` n'ajoutait que du code que le jeu ne charge pas, et la page du labo n'était pas dans le build (`creature-lab.html` répond 404 en ligne) : le jeu publié est donc celui de `cb9cd96`, sans Chiendent |
 | Dernier commit de la mission poussé | `ab902e8` le 26/12 à 1h55 : workflow « Publish on GitHub Pages » n° 51873947889 réussi en 52 s |
 | Chiendent dans le jeu publié | **oui, vérifié sur le site réel le 26/12 à 2h00** |
+| Labo interactif publié | `1bffcbf` le 26/12 à 2h40 : workflow n° 51878188034 réussi ; **vérifié sur le site réel** (`check-lab` et `check-online` « Tout est bon », build servi `index-otqqyi-V.js`) |
 
 Preuves de la vérification en production (`node tools/check-online.mjs https://guillaumehanotel.github.io/raptor-drive/`, Chrome
 sur la carte graphique de la tour, à l'heure de l'horloge) : « Tout est bon ».
@@ -49,6 +50,13 @@ sur la carte graphique de la tour, à l'heure de l'horloge) : « Tout est bon »
   et ocre, feuilles, compteur à 3).
 - Préférences : `off` reste sans créature, `classic` ramène zombies et Uruk-hai.
 - Labo : `?creature-lab` ouvre `creature-lab.html`, quatre créatures de 3 400 à 3 600 triangles à côté de Pete.
+
+Vérification du 26/12 à 2h45, après la publication du labo (`1bffcbf`) : `node tools/check-lab.mjs
+https://guillaumehanotel.github.io/raptor-drive/` passe ses 15 contrôles sur le site réel (pupitre, gènes des trois familles,
+essais de choc, chute et tir, génome relu, galerie, téléphone, planches) ; `check-online` rejoué sur le site : ouverture,
+partie (14 Flétris et 6 Mygales au relevé), autre monde (désert n° 4, 16 troupeaux pour 16 créatures poussées), rencontre
+(3 fauchées à 89 km/h, 11 segments, 158 débris), préférences, labo avec son pupitre. Le workflow de `b52ddcc` (documentation)
+avait réussi lui aussi (n° 51874234711).
 
 Retour arrière : `git revert` des seuls commits de la mission (jamais de `push --force`).
 
