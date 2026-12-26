@@ -56,17 +56,27 @@ export const HORIZON_GLSL = `
   vec3 horizon(vec3 d) { return sides(uFar, uHaze, uNear, sunside(d)) + wideGlow(d); }`;
 
 // The haze takes the color of the sky behind it instead of a single one. A material takes part once `linkSky` has run on it.
+// That colour changes slowly with the direction: it is worked out at the vertices, and the pixels only blend it in.
 THREE.ShaderChunk.fog_pars_vertex += `
 #ifdef USE_FOG
   varying vec3 vFogRay;
+  varying vec4 vHaze; // the sky behind, and how much the low sun in front thickens the haze
+  uniform float uSkyLinked;
+  ${HORIZON_GLSL}
 #endif`;
 THREE.ShaderChunk.fog_vertex += `
 #ifdef USE_FOG
   vFogRay = (vec4(mvPosition.xyz, 0.0) * viewMatrix).xyz;
+  vHaze = vec4(0.0);
+  if (uSkyLinked > 0.5) {
+    vec3 hazeRay = vFogRay / max(length(vFogRay), 0.001);
+    vHaze = vec4(horizon(hazeRay), 0.6 * uLow * pow(sunside(hazeRay), 4.0));
+  }
 #endif`;
 THREE.ShaderChunk.fog_pars_fragment += `
 #ifdef USE_FOG
   varying vec3 vFogRay;
+  varying vec4 vHaze;
   uniform float uSkyLinked;
   uniform vec4 uHazeLook;
   uniform vec3 uDust;
@@ -79,8 +89,7 @@ THREE.ShaderChunk.fog_pars_fragment += `
 THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );', `
   vec3 haze = fogColor;
   if (uSkyLinked > 0.5 && fogFactor > 0.0) {
-    vec3 ray = normalize(vFogRay);
-    haze = horizon(ray);
+    haze = vHaze.rgb;
     // Nearby, the haze is the dust of the place in the sun; further, the sky behind it.
     if (uHazeLook.y > 0.0) haze = mix(haze, uDust, uHazeLook.y * (1.0 - smoothstep(0.0, uHazeLook.z, fogFactor)));
     #if defined(ABOVE_HAZE) || defined(FAR_GROUND)
@@ -95,7 +104,7 @@ THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace('gl_Frag
     // The middle distance stays clear, the end of the sight is as closed as ever.
     fogFactor *= mix(1.0, fogFactor, uHazeLook.x);
     // Backlit dust shows more.
-    fogFactor = mix(fogFactor, sqrt(fogFactor), 0.6 * uLow * pow(sunside(ray), 4.0));
+    fogFactor = mix(fogFactor, sqrt(fogFactor), vHaze.a);
     #if defined(ABOVE_HAZE) || defined(FAR_GROUND)
       fogFactor = min(fogFactor, 1.0 - uLayer.x * high * (1.0 - smoothstep(0.3 * uLayer.w, uLayer.w, length(vFogRay))));
     #endif

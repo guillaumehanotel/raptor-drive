@@ -113,11 +113,12 @@ export class Daylight {
 
   /** The deserts around the eye, each for its share: the air and the bounce of the ground follow. */
   place(shares: ArrayLike<number>): void {
-    if (!this.placed) return;
     let change = 0;
     for (let n = 0; n < shares.length; n++) change += Math.abs(shares[n] - (this.shares[n] ?? 0));
     if (change < 0.02) return;
+    // (Kept even under a look that makes nothing of them: another one may be put on without moving.)
     for (let n = 0; n < shares.length; n++) this.shares[n] = shares[n];
+    if (!this.placed) return;
     this.moved += change;
     this.settle();
     this.turn();
