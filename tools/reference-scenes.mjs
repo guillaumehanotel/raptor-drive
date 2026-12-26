@@ -1,0 +1,183 @@
+// The reference scenes of the graphic overhaul, from any build: the real game runs, then one picture per scene.
+//
+//   node tools/reference-scenes.mjs [out] [--build dist] [--only name,name] [--size 1920x1080] [--integrated] [--list]
+//   node tools/reference-scenes.mjs [out] --scout "177:14107,-3593 42:-1262,2279" [--away 600] [--hour 16.6] [--up 1.7]
+//
+// --scout looks at each place from eight sides, `away` m from it: one sheet per place, to choose where a scene stands. In
+// the sheet the headings go 0, 45, 90, 135 on the first row and 180, 225, 270, 315 on the second; the vehicle of a scene
+// that looks along heading h stands at x - sin(h) * (away + 14), z - cos(h) * (away + 14).
+// The scenes are in tools/reference-scenes.json: a place, an hour, a view (chase, cabin, ground, air, foot), sometimes a
+// weather event, a speed or an inner resolution. Each picture is what the player sees, without the interface.
+// out/sheet.jpg puts them side by side, out/scenes.json says how each one was made and what the game was drawing.
+// Events do not start by themselves here (?event=none): only what a scene asks for happens.
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import sharp from 'sharp';
+import { preview } from 'vite';
+import { launchOnCard } from './gpu.mjs';
+
+const args = process.argv.slice(2), flag = (name, fallback) => { const i = args.indexOf('--' + name); return i < 0 ? fallback : args.splice(i, 2)[1]; };
+const has = (name) => { const i = args.indexOf('--' + name); if (i >= 0) args.splice(i, 1); return i >= 0; };
+const build = flag('build', 'dist'), only = flag('only', ''), [width, height] = flag('size', '1920x1080').split('x').map(Number), integrated = has('integrated'), list = has('list');
+const scouted = flag('scout', ''), away = Number(flag('away', 600)), scoutHour = Number(flag('hour', 16.6)), eye = Number(flag('up', 1.7));
+const out = args[0] ?? 'bench-results/reference';
+const library = JSON.parse(await readFile(new URL('./reference-scenes.json', import.meta.url), 'utf8'));
+const scenes = library.scenes.filter((scene) => !only || only.split(',').includes(scene.name)).map((scene) => ({ gen: 4, view: 'chase', gas: 0, wait: 5, scale: 1, ...library.places[scene.place], ...scene }));
+if (list) { for (const s of scenes) console.log(`${s.name.padEnd(26)} ${s.desert.padEnd(17)} ${String(s.hour).padEnd(5)} ${s.view.padEnd(7)} ${s.event ?? ''}`); process.exit(0); }
+if (!scenes.length) throw new Error('No scene of that name: see tools/reference-scenes.json');
+const HIDDEN = 'body > :not(#scene), body > :not(#scene) * { visibility: hidden !important }';
+
+/** Runs in the page: another world if needed, the vehicle put there, the ground loaded, the hour, the weather. */
+async function arrange(scene) {
+  const g = window.__game, { terrain, vehicle } = g, { seed, gen, x, z, heading } = scene;
+  if (g.hero?.out) g.hero.embark();
+  if (g.follow.inside) g.follow.toggle();
+  g.follow.resume();
+  g.follow.recenter();
+  g.events.clear();
+  if (!terrain.generator.is(seed, gen)) { terrain.change(seed, gen); g.props.reset(); g.leftovers?.clear(); }
+  const move = () => {
+    const a = heading * Math.PI / 180;
+    vehicle.chassis.setTranslation({ x, y: terrain.height(x, z) + 1.6, z }, true);
+    vehicle.chassis.setRotation({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) }, true);
+    vehicle.chassis.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    vehicle.chassis.setAngvel({ x: 0, y: 0, z: 0 }, true);
+  };
+  move();
+  const ready = terrain.ready(1200), hold = setInterval(move, 50);
+  await ready;
+  clearInterval(hold);
+  move();
+  vehicle.reset();
+  g.daylight.hour = scene.hour;
+  g.resolution.set(String(scene.scale));
+  // The keyboard still answers (Pete gets out by the door); the pedals are held from here.
+  const poll = (g.controls.__poll ??= g.controls.poll.bind(g.controls));
+  g.controls.poll = scene.view === 'foot' ? poll : () => { poll(); g.input.throttle = scene.gas; g.input.handbrake = !scene.gas; };
+  if (scene.view === 'cabin') g.follow.toggle();
+  if (scene.event) g.events.force(scene.event);
+}
+
+/** Runs in the page: the view of a scene that is not the one of the game, drawn once the game has stopped. `up` in m. */
+function look({ ahead, up, down }) {
+  const g = window.__game, { camera, renderer, scene, terrain, vehicle } = g, p = vehicle.body.position, heading = vehicle.drawnHeading;
+  g.renderer.setAnimationLoop(null);
+  // In front of the vehicle, so that the landscape stands alone.
+  const x = p.x + Math.sin(heading) * ahead, z = p.z + Math.cos(heading) * ahead;
+  camera.fov = 60;
+  camera.updateProjectionMatrix();
+  camera.position.set(x, terrain.height(x, z) + up, z);
+  camera.lookAt(x + Math.sin(heading) * 100, camera.position.y - down, z + Math.cos(heading) * 100);
+  camera.updateMatrixWorld();
+  g.props.aim(camera);
+  terrain.aim(camera);
+  renderer.setRenderTarget(null);
+  renderer.render(scene, camera);
+}
+
+/** Runs in the page: a place seen from eight sides, the ground loaded around it. Gives the pictures. */
+async function around({ seed, gen, x, z, away, hour, up }) {
+  const g = window.__game, { camera, renderer, scene, terrain, vehicle } = g;
+  if (!terrain.generator.is(seed, gen)) { terrain.change(seed, gen); g.props.reset(); g.leftovers?.clear(); }
+  const move = () => {
+    vehicle.chassis.setTranslation({ x, y: terrain.height(x, z) + 1.6, z }, true);
+    vehicle.chassis.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    vehicle.chassis.setAngvel({ x: 0, y: 0, z: 0 }, true);
+  };
+  move();
+  const ready = terrain.ready(1200), hold = setInterval(move, 50);
+  await ready;
+  g.daylight.hour = hour;
+  await new Promise((done) => setTimeout(done, 2500));
+  clearInterval(hold);
+  renderer.setAnimationLoop(null);
+  const pictures = [];
+  for (let k = 0; k < 8; k++) {
+    const a = k * Math.PI / 4, cx = x - Math.sin(a) * away, cz = z - Math.cos(a) * away;
+    camera.fov = 60;
+    camera.updateProjectionMatrix();
+    camera.position.set(cx, terrain.height(cx, cz) + up, cz);
+    camera.lookAt(x, camera.position.y + away * 0.04, z);
+    camera.updateMatrixWorld();
+    g.props.aim(camera);
+    terrain.aim(camera);
+    renderer.setRenderTarget(null);
+    renderer.render(scene, camera);
+    pictures.push(renderer.domElement.toDataURL('image/jpeg', 0.88));
+  }
+  renderer.setAnimationLoop(g.frame);
+  return pictures;
+}
+
+/** Runs in the page: what the game was drawing, to tell a picture of a broken scene from a real one. */
+function facts() {
+  const g = window.__game, { x, z } = g.vehicle.body.position, info = g.renderer.info.render, weights = Array.from(g.terrain.generator.biomesAt(x, z));
+  return {
+    at: [Math.round(x), Math.round(z)], speed: Math.round(g.vehicle.speed * 3.6), hour: +g.daylight.hour.toFixed(2), calls: info.calls, triangles: info.triangles,
+    scale: g.resolution.scale, fog: Math.round(g.scene.fog.far), deserts: weights.map((w) => +w.toFixed(2)), events: g.events.debug().shown, state: g.hero?.state ?? 'driving',
+  };
+}
+
+await mkdir(out, { recursive: true });
+const server = await preview({ logLevel: 'error', build: { outDir: build }, preview: { host: '127.0.0.1', port: 0 } });
+const browser = await launchOnCard({ integrated });
+try {
+  const page = await browser.newPage({ viewport: { width, height } }), errors = new Set();
+  page.setDefaultTimeout(120000);
+  page.on('pageerror', (e) => errors.add('ERR ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall|AudioContext|radio|Radio|deprecated|net::|preload/i.test(m.text())) errors.add('console ' + m.text().slice(0, 300)); });
+  await page.addInitScript(() => { localStorage.setItem('raptor-drive:zombies', 'off'); localStorage.setItem('raptor-drive:view-distance', '1200'); });
+  const first = scenes[0], address = server.resolvedUrls.local[0];
+  await page.goto(`${address}?seed=${first.seed}&gen=${first.gen}&hour=${first.hour}&event=none`);
+  await page.waitForFunction(() => window.__game && !document.body.classList.contains('rehearsal'));
+  await page.evaluate(() => { const g = window.__game; g.menu.play(); g.menu.update(0, 0, g.daylight.hour, 10); });
+  if (scouted) {
+    for (const spot of scouted.trim().split(/\s+/)) {
+      const [seed, at] = spot.split(':'), [x, z] = at.split(',').map(Number), cell = { width: 640, height: Math.round(640 * height / width) };
+      const pictures = await page.evaluate(around, { seed: Number(seed), gen: 4, x, z, away, hour: scoutHour, up: eye }), tiles = [];
+      for (const [k, url] of pictures.entries()) tiles.push({ input: await sharp(Buffer.from(url.split(',')[1], 'base64')).resize(cell.width, cell.height).toBuffer(), left: (k % 4) * cell.width, top: Math.floor(k / 4) * cell.height });
+      const file = `${out}/scout-${seed}_${x}_${z}-${away}-${scoutHour}.jpg`;
+      await sharp({ create: { width: cell.width * 4, height: cell.height * 2, channels: 3, background: '#000' } }).composite(tiles).jpeg({ quality: 86 }).toFile(file);
+      console.log(file);
+    }
+    for (const e of errors) console.log(e);
+    process.exitCode = 0;
+  }
+  const made = [], tiles = [], columns = Math.min(4, scenes.length), cell = { width: 640, height: Math.round(640 * height / width) };
+  for (const [n, scene] of scouted ? [] : scenes.entries()) {
+    await page.evaluate(arrange, scene);
+    await page.waitForTimeout(scene.wait * 1000);
+    // A weather that comes from afar: the picture waits for it.
+    if (scene.until) await page.waitForFunction((key) => window.__game.events.weather[key] > 0.45, scene.until, { timeout: 180000 }).catch(() => console.log(`${scene.name}: ${scene.until} never came`));
+    if (scene.view === 'foot') {
+      // Out by the door, as a player does, then a few steps away from the vehicle.
+      await page.waitForFunction(() => Math.abs(window.__game.vehicle.speed) < 0.3 && !window.__game.vehicle.airborne);
+      await page.keyboard.press('KeyX');
+      await page.waitForFunction(() => window.__game.hero?.state === 'walking');
+      await page.keyboard.down('KeyW');
+      await page.waitForTimeout(2200);
+      await page.keyboard.up('KeyW');
+      await page.waitForTimeout(600);
+    }
+    // The hour moves while the game waits: the picture is taken at the hour asked for.
+    await page.evaluate((hour) => { window.__game.daylight.hour = hour; }, scene.hour);
+    await page.waitForTimeout(400);
+    const found = await page.evaluate(facts);
+    if (scene.view === 'ground') await page.evaluate(look, { ahead: 14, up: 1.7, down: 0 });
+    if (scene.view === 'air') await page.evaluate(look, { ahead: -60, up: 70, down: 26 });
+    const file = `${scene.name}.png`, picture = await page.screenshot({ type: 'png', style: HIDDEN });
+    if (scene.view === 'ground' || scene.view === 'air') await page.evaluate(() => { const g = window.__game; g.renderer.setAnimationLoop(g.frame); });
+    await writeFile(`${out}/${file}`, picture);
+    tiles.push({ input: await sharp(picture).resize(cell.width, cell.height).toBuffer(), left: (n % columns) * cell.width, top: Math.floor(n / columns) * cell.height });
+    made.push({ ...scene, file, link: `?seed=${scene.seed}&gen=${scene.gen}&hour=${scene.hour}${scene.event ? `&event=${scene.event}` : ''}`, found });
+    console.log(`${scene.name}: ${found.calls} appels, ${Math.round(found.triangles / 1000)}k triangles, brume à ${found.fog} m, ${found.speed} km/h${found.events.length ? ', ' + found.events.join(' ; ') : ''}`);
+  }
+  if (!scouted) {
+    await sharp({ create: { width: cell.width * columns, height: cell.height * Math.ceil(scenes.length / columns), channels: 3, background: '#000' } }).composite(tiles).jpeg({ quality: 88 }).toFile(`${out}/sheet.jpg`);
+    await writeFile(`${out}/scenes.json`, JSON.stringify({ build, size: [width, height], card: integrated ? 'integrated' : 'discrete', scenes: made }, null, 1));
+    for (const e of errors) console.log(e);
+    console.log(`${out}/sheet.jpg`);
+  }
+} finally {
+  await browser.close();
+  await server.close();
+}

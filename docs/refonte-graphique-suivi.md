@@ -66,7 +66,7 @@ matériaux et les ombres.
 |---|---|---|---|---|
 | 00 | Audit complet du moteur graphique actuel | `[x]` | — | Fait le 26/12 par lecture du code (section « Audit de l'existant ») ; les faiblesses visuelles restent à confirmer sur capture (lot 02) |
 | 01 | Analyse des projets Three.js de référence | `[x]` | — | Fait le 26/12 : Strada, sable et dunes, lumière, ciel et roches (« Références étudiées »). Code lu, rien d'exécuté ni de mesuré |
-| 02 | Constitution de scènes fixes de référence | `[ ]` | 00 | |
+| 02 | Constitution de scènes fixes de référence | `[x]` | 00 | Fait le 26/12 : 24 scènes (`tools/reference-scenes.json`), outil `tools/reference-scenes.mjs`, images « avant » regardées (section « Scènes de référence ») |
 | 03 | Benchmarks CPU/GPU et mémoire | `[ ]` | 02 | Outils existants : `npm run ride`, `tools/bench.mjs`, `tools/check-departure.mjs` |
 | 04 | Création du laboratoire graphique | `[ ]` | 00 | `?environment-lab` |
 | 05 | Centralisation des paramètres environnementaux | `[ ]` | 00 | |
@@ -395,8 +395,58 @@ exactement sur l'horizon ; base des roches toujours enfouie.
 
 ## Scènes de référence (lot 02)
 
-À remplir : nom de la scène, adresse complète qui la reproduit (graine, désert, position, cap, heure, météo), ce qu'elle
-sert à juger, chemin des captures « avant ».
+**24 scènes, toujours les mêmes, photographiables depuis n'importe quel build** : `tools/reference-scenes.json` (les lieux
+et les scènes) et `tools/reference-scenes.mjs` (l'outil). Le vrai jeu tourne sur la carte graphique de la tour, sans
+interface, sans créatures, sans événement au hasard ; l'outil place le véhicule, attend que le terrain soit chargé, règle
+l'heure et prend l'image en 1920 × 1080.
+
+```sh
+node tools/reference-scenes.mjs --list                                            # ce que contient la bibliothèque
+node tools/reference-scenes.mjs bench-results/refonte/avant --build bench-results/builds/refonte-avant
+npm run build && node tools/reference-scenes.mjs bench-results/refonte/apres       # le build courant (dist)
+node tools/reference-scenes.mjs out --only arizona-afternoon,border-on-foot       # quelques scènes seulement
+node tools/reference-scenes.mjs out --scout "177:14107,-3593" --away 520          # un lieu vu de huit côtés, pour choisir un cadrage
+```
+
+Chaque passage écrit une image par scène, une planche `sheet.jpg` et `scenes.json` (lieu, cap, heure, vue, appels de
+dessin, triangles, portée de la brume : de quoi distinguer une vraie image d'une scène cassée).
+
+| Besoin de la mission | Scènes |
+|---|---|
+| Midi | `namib-noon`, `arizona-noon`, `atacama-noon` |
+| Fin d'après-midi | `arizona-afternoon` (contre-jour, **la scène de travail**), `arizona-side-afternoon` (éclairage de côté), `sahara-afternoon`, `outback-afternoon`, `mojave-afternoon`, `border-afternoon` |
+| Coucher, crépuscule, matin | `arizona-sunset`, `atacama-dusk`, `sahara-morning`, `namib-dunes-evening` |
+| Nuit | `arizona-night` |
+| Tempête | `sahara-storm` (mur de sable forcé, l'image attend qu'il arrive) |
+| Vue au sol | toutes les scènes `ground` (caméra à 1,7 m, devant le véhicule : le paysage seul) |
+| Depuis le véhicule | `outback-cabin` (poste de conduite), scènes `chase` (caméra du jeu) |
+| Vue aérienne | `arizona-air`, `namib-dunes-air` (70 m de haut) |
+| Pete à pied | `border-on-foot` |
+| Véhicule en mouvement | `namib-moving` (144 km/h après 9 s d'accélération) |
+| Plusieurs déserts | les six, plus la frontière Arizona / Mojave (`border-*`, monde 42) |
+| Résolution interne réduite | `border-half-resolution` (50 %) |
+
+État « avant » : le build publié `adc7993`, recopié dans `bench-results/builds/refonte-avant` (hors git ; il se refait par
+`git worktree add <dossier> adc7993 && npm run build`). Images dans `bench-results/refonte/avant/` (hors git).
+
+### Ce que montrent les images « avant » (regardées le 26/12/2026)
+
+Les faiblesses annoncées par l'audit se voient, et quelques-unes s'y ajoutent.
+
+1. **De jour, tout est pâle.** Un voile de cirrus blancs couvre presque tout le ciel, la brume d'horizon est blanche, le
+   sable et la roche sont délavés : l'image manque de contraste et de couleur entre 9 h et 17 h. Les scènes du soir
+   (`arizona-sunset`, `atacama-dusk`) sont au contraire déjà fortes, presque trop violettes au crépuscule.
+2. **Les ombres n'ont pas de couleur.** La face à l'ombre d'une butte est seulement plus brune ; aucune teinte bleue ou
+   violette ne répond à la lumière chaude.
+3. **Les buttes ressemblent à des gâteaux rayés.** Formes de tambour très régulières, strates horizontales parfaites, pied
+   posé net sur le sable, sans éboulis ni cassure. Le monolithe de l'Outback, avec ses flancs cannelés, est la forme la
+   plus convaincante.
+4. **Le sable est une nappe de couleur unie.** Rides visibles seulement de près, pas de crête marquée, pas de différence
+   entre face au soleil et face à l'ombre sur les dunes de jour.
+5. **Le Mojave se confond avec le Sahara pâle** (beige-gris), et la plaine de la frontière Arizona / Mojave est vide : une
+   route, des poteaux, rien d'autre.
+6. **Ce qui marche déjà** : les lointains en couches de brume du Sahara, les cuvettes blanches du Namib, les
+   rochers-champignons et les arches en premier plan, la nuit bleue.
 
 ## Mesures de performance
 
@@ -432,5 +482,5 @@ Rien pour l'instant.
 ## Prochaines actions
 
 1. Finir la mission Chiendent (quatrième famille, dernières passes artistiques, validation finale, publication).
-2. Scènes de référence, captures « avant » et mesures de départ (phase 0).
+2. Mesures de départ sur la tour (lot 03).
 3. Laboratoire `?environment-lab` (phase 1).
