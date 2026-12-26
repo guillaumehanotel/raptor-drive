@@ -35,6 +35,8 @@ export function breedOf(blueprint: Blueprint): Breed {
     heavy: 0.8,
     // It charges straight: the heavier, the wider its turns.
     agile: 1.5 + 1.6 * (behavior.agility ?? 0.5),
+    // The hot-tempered ones paw the ground and bellow nearly every time.
+    roars: 0.2 + 0.75 * (behavior.temper ?? 0.5),
     strike: design.long + 0.95,
     sap: 2,
     voices: { growl: 'snort', roar: 'bellow', attack: 'snort', cry: 'squelch' },
@@ -53,6 +55,8 @@ export function breedOf(blueprint: Blueprint): Breed {
     sturdy: 9 / 3.6,
     heavy: 0.1,
     agile: 8,
+    // It does not come straight: each one runs around its prey on its own side, and the band closes in from everywhere.
+    flank: 0.25 + 0.75 * (behavior.strafe ?? 0.5),
     strike: design.wide + 0.9,
     sap: 3,
     voices: { growl: 'chitter', roar: 'hiss', attack: 'chitter', cry: 'snap' },
@@ -71,6 +75,7 @@ export function breedOf(blueprint: Blueprint): Breed {
     sturdy: 10 / 3.6,
     heavy: 0,
     agile: 4,
+    flock: 0.15 + 0.7 * (behavior.pack ?? 0.5),
     strike: 1.45,
     sap: 1,
     voices: { growl: 'creak', attack: 'creak', cry: 'crack' },

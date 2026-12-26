@@ -26,6 +26,7 @@ export interface Bench {
 }
 
 const BANK = bank.genomes as unknown as Record<Plan, Genome[]>;
+const ASIDE = 'chiendent-selection';
 const FAMILIES: [Plan, string][] = [['wilted', 'Flétri'], ['beet', 'Betterave'], ['spider', 'Mygale']];
 const DESERTS = ['Sahara', 'Mojave', 'Outback', 'Atacama', 'Namib', 'Arizona'];
 const TITLES: Record<Section, string> = { anatomy: 'Anatomie', morphology: 'Morphologie', gait: 'Démarche', physics: 'Physique', appearance: 'Apparence', behavior: 'Comportement', gear: 'Accessoires' };
@@ -171,12 +172,33 @@ export async function open(bench: Bench): Promise<void> {
   const family = pick(FAMILIES, () => genome.plan, (plan) => put(born(plan, genome.seed)));
   const seed = el('input', { type: 'number', min: '0', step: '1', value: String(genome.seed), onchange: () => put(born(genome.plan, Number(seed.value) >>> 0)) });
   const banked = el('select', { onchange: () => { const [plan, k] = banked.value.split(':'); if (plan) put(BANK[plan as Plan][Number(k)]); } });
+  // The choice made by eye: the seeds of the bank set aside stay in this browser until they are copied, as the file the
+  // bank is built with (tools/chiendent/selection.json).
+  const aside: Partial<Record<Plan, number[]>> = JSON.parse(localStorage.getItem(ASIDE) ?? '{}');
+  const banks = () => !edited && BANK[genome.plan].some((one) => one.seed === genome.seed);
+  const selection = () => `${JSON.stringify({ rejected: aside }, null, 2)}\n`;
+  const keep = button('', () => {
+    const seeds = (aside[genome.plan] ??= []), at = seeds.indexOf(genome.seed);
+    if (at >= 0) seeds.splice(at, 1); else seeds.push(genome.seed);
+    if (!seeds.length) delete aside[genome.plan];
+    localStorage.setItem(ASIDE, JSON.stringify(aside));
+    chosen();
+  });
+  const take = button('', () => { navigator.clipboard?.writeText(selection()).catch(() => window.prompt('Sélection', selection())) ?? window.prompt('Sélection', selection()); });
+  function chosen(): void {
+    const count = Object.values(aside).reduce((sum, seeds) => sum + (seeds?.length ?? 0), 0);
+    keep.textContent = aside[genome.plan]?.includes(genome.seed) ? 'Reprendre dans la banque' : 'Écarter de la banque';
+    keep.disabled = !banks();
+    take.textContent = `Copier la sélection (${count})`;
+    take.disabled = !count;
+  }
   const world = el('input', { type: 'number', min: '0', step: '1', value: '1' });
   const desert = el('select', {}, ...DESERTS.map((name, k) => el('option', { value: String(k), textContent: name })));
   const creature = group('Créature',
     family.node,
     row(el('label', {}, 'Graine ', seed), button('Au hasard', () => put(born(genome.plan, Math.floor(Math.random() * 4294967296))))),
     row(el('label', {}, 'Banque ', banked)),
+    row(keep, take),
     row(el('label', {}, 'Monde ', world), desert, button('Son peuple', () => compare(roster(Number(world.value) >>> 0, Number(desert.value)).genomes))),
     row(button('12 au hasard', () => compare(Array.from({ length: 12 }, () => born(genome.plan, Math.floor(Math.random() * 4294967296))))), button('Toute la banque', () => compare(BANK[genome.plan]))),
   );
@@ -195,6 +217,13 @@ export async function open(bench: Bench): Promise<void> {
     cancelAnimationFrame(growing);
     growing = requestAnimationFrame(() => { gallery = null; place(); follow(); });
   }
+  /** These genes as the generator would have them: what the controls show once one of them was moved. */
+  const tidy = (one: Genome): Genome => {
+    const out = copy(one), species = SPECIES[out.plan];
+    species.correlate(out);
+    repair(out, species.schema);
+    return out;
+  };
   const tell = (gene: Gene, value: number) => (gene.whole ? String(value) : value.toFixed(gene.max - gene.min < 2 ? 3 : 2));
   function follow(): void {
     const { schema } = SPECIES[genome.plan];
@@ -265,7 +294,8 @@ export async function open(bench: Bench): Promise<void> {
   const trials = group('Essais',
     range('Vitesse du choc', 5, 300, 5, () => impact, (value) => { impact = value; }, (value) => `${value} km/h`),
     pick(SIDES, () => side, (value) => { side = value; }).node,
-    row(button('Choc', () => { const one = subject(); if (one) { one.busy = true; trial.crash(one, impact, side); } }), button('Chute', () => { const one = subject(); if (one) { one.busy = true; trial.fall(one); } }), aim),
+    // A trial starts from a creature on its feet: one still down from the trial before is stood up first.
+    row(button('Choc', () => { stand(); const one = subject(); if (one) { one.busy = true; trial.crash(one, impact, side); } }), button('Chute', () => { stand(); const one = subject(); if (one) { one.busy = true; trial.fall(one); } }), aim),
     row(button('Relever', stand), button('Nettoyer le sol', () => trial.clean())),
   );
 
@@ -324,6 +354,7 @@ export async function open(bench: Bench): Promise<void> {
         ...(outcome.pieces ? fact('Immobile', outcome.rest === null ? 'pas encore' : `après ${outcome.rest.toFixed(1)} s`) : []),
       ] : []),
     );
+    chosen();
     const wrong = unfit(genome);
     flaws.replaceChildren(...wrong.map((flaw) => el('li', { textContent: flaw })));
     if (document.activeElement !== text) text.value = encode(genome);
@@ -437,5 +468,5 @@ export async function open(bench: Bench): Promise<void> {
   if (from && BANK[from[0] as Plan]?.[Number(from[1]) - 1]) put(BANK[from[0] as Plan][Number(from[1]) - 1]);
   else if (query.has('seeds')) compare((query.get('seeds') ?? '').split(',').map((one) => born(asked && SPECIES[asked] ? asked : 'wilted', Number(one) >>> 0)));
   else put(born(asked && SPECIES[asked] ? asked : 'wilted', Number(query.get('seed') ?? 1) >>> 0));
-  Object.assign(window, { desk: { trial, put, compare, subject, shows, camera, orbit, slide, advance, area: free, get genome() { return genome; }, get edited() { return edited; }, get gallery() { return gallery; } } });
+  Object.assign(window, { desk: { trial, put, compare, subject, stand, tidy, shows, camera, orbit, slide, advance, area: free, get genome() { return genome; }, get edited() { return edited; }, get gallery() { return gallery; } } });
 }

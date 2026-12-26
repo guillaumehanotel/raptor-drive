@@ -15,23 +15,26 @@ const SCHEMA: Schema = {
     thorns: { min: 0, max: 9, whole: true, about: 'Épines sur le dos' },
     tuft: { min: 0, max: 2, whole: true, about: 'Au bout de l’abdomen : rien, pousses sèches, aigrettes' },
     hairs: { min: 0, max: 3, whole: true, about: 'Radicelles sur chaque patte' },
+    crown: { min: 0, max: 4, whole: true, optional: true, about: 'Au collet : rien, fanes, rosette, pousse, fleur sèche' },
   },
   morphology: {
-    girth: { min: 0.27, max: 0.42, about: 'Rayon de l’abdomen (m)' },
+    girth: { min: 0.25, max: 0.46, about: 'Rayon de l’abdomen (m)' },
     length: { min: 0.55, max: 0.9, about: 'Longueur de l’abdomen (m)' },
     point: { min: 1.3, max: 2.6, about: 'Abdomen : en pointe ou en boule' },
     flat: { min: 0.9, max: 1.3, about: 'Plus large que haut' },
-    head: { min: 0.68, max: 0.95, about: 'Taille de l’avant-corps, rapportée à l’abdomen' },
-    height: { min: 0.4, max: 0.66, about: 'Hauteur du corps au-dessus du sol (m)' },
-    reach: { min: 0.8, max: 1.2, about: 'Distance des pieds au corps (m)' },
-    arch: { min: 0.22, max: 0.6, about: 'Hauteur des genoux au-dessus du corps (m)' },
+    head: { min: 0.68, max: 1.2, about: 'Taille de l’avant-corps, rapportée à l’abdomen' },
+    height: { min: 0.36, max: 0.8, about: 'Hauteur du corps au-dessus du sol (m)' },
+    reach: { min: 0.72, max: 1.3, about: 'Distance des pieds au corps (m)' },
+    arch: { min: 0.16, max: 0.8, about: 'Hauteur des genoux au-dessus du corps (m)' },
     thick: { min: 0.7, max: 1.3, about: 'Épaisseur des pattes' },
     spread: { min: 0.8, max: 1.15, about: 'Éventail des pattes' },
     tarsus: { min: 0.08, max: 0.18, about: 'Longueur du dernier segment (m)' },
     knee: { min: 0.35, max: 0.9, about: 'Grosseur des genoux' },
-    skew: { min: 0, max: 0.14, about: 'Pattes inégales' },
+    skew: { min: 0, max: 0.26, about: 'Pattes inégales' },
     fangs: { min: 0.7, max: 1.4, about: 'Taille des crocs' },
-    tilt: { min: -0.1, max: 0.25, about: 'Abdomen relevé' },
+    tilt: { min: -0.1, max: 0.65, about: 'Abdomen relevé' },
+    chin: { min: 0, max: 0.3, optional: true, about: 'Tête relevée' },
+    crook: { min: 0, max: 1, optional: true, about: 'Racines tordues' },
   },
   gait: {
     stride: { min: 0.7, max: 1, about: 'Longueur des foulées' },
@@ -48,7 +51,7 @@ const SCHEMA: Schema = {
     curl: { min: 0.6, max: 1.3, about: 'Pattes qui se replient une fois morte' },
   },
   appearance: {
-    palette: { min: 0, max: 5, whole: true, about: 'Châtaigne, racine grise, gourde, rouille, veuve noire, blanchie' },
+    palette: { min: 0, max: 5, whole: true, about: 'Châtaigne, radis noir, courge verte, rouille, aubergine, navet' },
     dry: { min: 0, max: 1, about: 'Desséchement' },
     mark: { min: 0, max: 3, whole: true, about: 'Dessin sur le dos : aucun, bandes, taches, sablier' },
     eyes: { min: 0.75, max: 1.3, about: 'Taille des yeux' },
@@ -78,20 +81,29 @@ interface Palette { back: Rgb; belly: Rgb; head: Rgb; leg: Rgb; tip: Rgb; knee: 
 const palette = (back: number, belly: number, head: number, leg: number, tip: number, knee: number, mark: number, thorn: number, tile: Palette['tile'] = 'husk'): Palette =>
   ({ back: rgb(back), belly: rgb(belly), head: rgb(head), leg: rgb(leg), tip: rgb(tip), knee: rgb(knee), mark: rgb(mark), thorn: rgb(thorn), tile });
 const PALETTES: Palette[] = [
-  palette(0x6e3f24, 0x9a6a40, 0x58321e, 0x5a3a26, 0xb89468, 0x3a2216, 0xd9a85a, 0xe0c890, 'skin'), // chestnut
-  palette(0x7d7466, 0xa39a86, 0x665e52, 0x6a5e4e, 0xbcae94, 0x40382e, 0xd8d0b8, 0xe6dcc0, 'bark'), // grey root
-  palette(0xc79a48, 0xdcbc78, 0xa87a34, 0x86602e, 0xd6b47a, 0x5a3c1c, 0x7a4a22, 0xf0e0b0), // gourd
-  palette(0x9a4a26, 0xc07a48, 0x7c3a1e, 0x70402a, 0xc49a70, 0x44200f, 0xe8b860, 0xe6c898, 'skin'), // rust
-  palette(0x2a2224, 0x4a3e3e, 0x1e181a, 0x32282a, 0x8a7870, 0x140e10, 0xc23a2a, 0xb8a898, 'skin'), // black widow
-  palette(0xcfc4a8, 0xe4dcc6, 0xb8ac90, 0xa89878, 0xe0d6bc, 0x6e6048, 0x8a6a4a, 0xf4eedc), // bleached
+  palette(0x6e3f24, 0xa8773f, 0x58321e, 0x5a3a26, 0xb89468, 0x3a2216, 0xd9a85a, 0xe0c890, 'skin'), // chestnut
+  palette(0x3c3638, 0x7a6e66, 0x2e2a2c, 0x4a403a, 0xa89880, 0x1c1818, 0xd8d0b8, 0xe6dcc0, 'bark'), // black radish
+  palette(0x6f8a34, 0xc2b866, 0x8a9440, 0x6a5a2e, 0xc8b47a, 0x3e4a1c, 0xe0c860, 0xf0e0b0), // green gourd
+  palette(0x9a4a26, 0xc88a4c, 0x7c3a1e, 0x70402a, 0xc49a70, 0x44200f, 0xe8b860, 0xe6c898, 'skin'), // rust
+  palette(0x45203f, 0x7c466a, 0x351830, 0x3a2430, 0x9a7a80, 0x1c0e1a, 0xd23a2a, 0xc8a8b0, 'skin'), // aubergine
+  palette(0x93497f, 0xece2cc, 0xe2d6bc, 0x8f6c86, 0xd9c6c8, 0x5e3c56, 0xf0e6d0, 0xf4eedc, 'skin'), // turnip: a purple pod, pale where it was in the ground
 ];
-const DARK = rgb(0x140f0e), GLINT = rgb(0xf2e2a0), STRAW = rgb(0xc4ac72);
+const DARK = rgb(0x140f0e), GLINT = rgb(0xf2e2a0), STRAW = rgb(0xc4ac72), LEAF = rgb(0x6d8f2e), SHOOT = rgb(0x9db04a), PETAL = rgb(0xd9772e);
 
 function tend(g: Genome): void {
-  const m = g.morphology, big = share(m.girth, 0.27, 0.42);
+  const m = g.morphology, rng = stream(g, 'build'), build = rng.int(0, 3);
+  // Genes drawn each on its own give creatures that are all average. Three builds, and those left as they fell: squat on
+  // thick roots, perched on long thin ones, its pod raised over uneven legs.
+  const towards = (name: string, low: number, high: number) => { const gene = SCHEMA.morphology[name]; m[name] = lerp(m[name], lerp(gene.min, gene.max, rng.range(low, high)), 0.75); };
+  if (build === 0) { towards('height', 0, 0.25); towards('reach', 0, 0.3); towards('arch', 0, 0.25); towards('thick', 0.7, 1); towards('girth', 0.55, 1); towards('point', 0, 0.35); towards('head', 0.5, 1); }
+  else if (build === 1) { towards('height', 0.7, 1); towards('reach', 0.65, 1); towards('arch', 0.6, 1); towards('thick', 0, 0.35); towards('girth', 0, 0.45); towards('point', 0.5, 1); }
+  else if (build === 2) { towards('tilt', 0.65, 1); towards('skew', 0.5, 1); towards('spread', 0, 0.4); towards('length', 0.5, 1); towards('chin', 0.5, 1); towards('crook', 0.5, 1); }
+  // Something green grows where its two halves meet, nearly always.
+  if (!g.anatomy.crown && rng.chance(0.6)) g.anatomy.crown = rng.int(1, 4);
+  const big = share(m.girth, 0.25, 0.46);
   // A heavier pod hangs from thicker, wider-set legs and runs a little slower.
-  m.thick = lerp(m.thick, 0.75 + 0.5 * big, 0.5);
-  m.reach = lerp(m.reach, 0.85 + 0.35 * big, 0.35);
+  m.thick = lerp(m.thick, 0.75 + 0.5 * big, 0.25);
+  m.reach = lerp(m.reach, 0.85 + 0.35 * big, 0.15);
   g.behavior.rush = lerp(g.behavior.rush, 5.5 - 1.1 * big, 0.4);
   thin(g, HABITS, SCHEMA.gear);
 }
@@ -101,6 +113,10 @@ function correlate(g: Genome): void {
   // The pod never drags: it clears the ground by more than half its own radius.
   m.height = Math.max(m.height, m.girth * 1.25);
   m.length = Math.max(m.length, m.girth * 1.7);
+  // Its forebody is carried, not dragged, and its fangs stop above the ground.
+  m.head = Math.min(m.head, (0.62 * m.height) / (0.86 * m.girth));
+  const front = m.girth * m.head * 0.86;
+  m.fangs = Math.min(m.fangs, (m.height - 0.35 * front - 0.05) / (0.9 * front));
   if (g.gear) limit(g, SLOTS);
 }
 
@@ -109,9 +125,10 @@ const LEGS = [{ name: 'front', along: 0.74, turn: 0.72, group: 0 }, { name: 'mid
 
 /** The two lobes of the body, the same for the bones and for the skin. */
 function trunk(g: Genome) {
-  const m = g.morphology, y = m.height, headLength = m.length * (0.45 + 0.35 * m.head), headRadius = m.girth * m.head * 0.82;
+  const m = g.morphology, y = m.height, chin = m.chin ?? 0, headLength = m.length * (0.45 + 0.35 * m.head), headRadius = m.girth * m.head * 0.86;
   const abdomen = new Bulb({ bottom: v3(0, y + m.tilt * m.length, -m.length), top: v3(0, y, 0.06), bow: v3(0, 0.05, 0), radius: m.girth, belly: 0.42, low: m.point, high: 2.2, flat: m.flat }, UP);
-  const head = new Bulb({ bottom: v3(0, y, -0.1), top: v3(0, y - 0.02, headLength), bow: v3(0, 0.02, 0), radius: headRadius, belly: 0.5, low: 2, high: 2.3, flat: 1.12 }, UP);
+  // Its face looks up at what it runs after: whoever sits in a pick-up sees its eyes.
+  const head = new Bulb({ bottom: v3(0, y, -0.1), top: v3(0, y - 0.02 + chin * headLength, headLength * (1 - 0.25 * chin)), bow: v3(0, 0.02, 0), radius: headRadius, belly: 0.5, low: 2, high: 2.3, flat: 1.12 }, UP);
   return { abdomen, head, headLength, headRadius };
 }
 
@@ -148,9 +165,10 @@ function design(g: Genome): Design {
   for (const spec of LEGS) for (const side of [1, -1]) {
     const tag = `${spec.name}${side > 0 ? 'L' : 'R'}`, turn = spec.turn * (spec.name === 'mid' ? 1 : m.spread > 1 ? 1 / (2 - m.spread) : m.spread) + (spec.name === 'hind' ? (1 - m.spread) * 0.5 : 0);
     const out = v3(side * Math.sin(turn), 0, Math.cos(turn)), length = m.reach * (1 + m.skew * rng.range(-1, 1)) * (spec.name === 'mid' ? 0.92 : 1);
-    const hip = head.center(spec.along).lerp(head.surface(spec.along, -side * 1.15), 0.7);
+    const hip = head.center(spec.along).lerp(head.surface(spec.along, -side * 1.42), 0.78);
     const ankle = v3(hip.x, 0, hip.z).addScaledVector(out, length).setY(m.tarsus * 0.8);
-    const knee = v3(hip.x, 0, hip.z).addScaledVector(out, length * 0.44).setY(m.height + headRadius * 0.4 + m.arch * (spec.name === 'mid' ? 1.08 : 1));
+    // Perched high, its knees go further out: a root too long below the knee cannot fold enough to lift its foot.
+    const knee = v3(hip.x, 0, hip.z).addScaledVector(out, length * (0.44 + 0.24 * share(m.height, 0.5, 0.8))).setY(m.height + headRadius * 0.4 + m.arch * (spec.name === 'mid' ? 1.08 : 1));
     const upper = bone(`${tag}Upper`, at.body, hip), lower = bone(`${tag}Lower`, upper, knee), end = bone(`${tag}Tip`, lower, ankle);
     legs.push({ upper, lower, foot: end, end: ankle, pole: v3(out.x * 0.25, 1, out.z * 0.25).normalize(), side, beat: (spec.group + (side > 0 ? 0 : 1)) % 2 ? 0.5 : 0 });
   }
@@ -200,13 +218,13 @@ function* grow(g: Genome, d: Design, s: Sculpt, detail: number, thrift = 0): Gen
 
   // --- The abdomen: a pod, with whatever the Chiendent has drawn on its back ------------------------------------------
   const marked = (t: number): Rgb => {
-    const base = mix(mix(back, pal.knee, 0.4), back, Math.min(1, t / 0.3));
+    const base = mix(mix(belly, pal.knee, 0.15), back, Math.min(1, Math.max(0, (t - 0.04) / 0.42)) ** 0.8);
     if (look.mark === 1) return mix(base, pal.mark, 0.8 * (0.5 + 0.5 * Math.sin(t * 30)) ** 3);
     if (look.mark === 3) return mix(base, pal.mark, 0.85 * Math.exp(-(((t - 0.48) / 0.07) ** 2)));
     return base;
   };
-  s.tube(abdomen.stations(q.rings(18), () => bind(at.abdomen), marked, 0.02, 0.96), {
-    sides: q.sides(18), tile: pal.tile, turned: look.mark === 1, around: 2, along: 2, up: UP, steady: true, bulge: 0.4,
+  s.tube(abdomen.stations(q.rings(15), () => bind(at.abdomen), marked, 0.02, 0.96), {
+    sides: q.sides(16), tile: pal.tile, turned: look.mark === 1, around: 2, along: 2, up: UP, steady: true, bulge: 0.4,
     ridges: pal.tile === 'husk' ? (q.fine ? 9 : 0) : 0, depth: 0.05, groove: 0.3, lumps: 0.05, grain: 6, seed: g.seed,
   });
   if (look.mark === 2 && q.mid) for (let k = 0; k < 5; k++) {
@@ -216,15 +234,23 @@ function* grow(g: Genome, d: Design, s: Sculpt, detail: number, thrift = 0): Gen
   yield;
 
   // --- The front of the body, where the legs and the eyes are -----------------------------------------------------------
-  s.tube(head.stations(q.rings(12), (t) => t < 0.25 ? { a: at.abdomen, b: at.head, w: t * 4 } : bind(at.head), (t) => mix(mix(back, front, 0.5), front, t), 0.03, 0.97), {
+  s.tube(head.stations(q.rings(11), (t) => t < 0.25 ? { a: at.abdomen, b: at.head, w: t * 4 } : bind(at.head), (t) => mix(mix(back, front, 0.5), front, t), 0.03, 0.97), {
     sides: q.sides(14), tile: pal.tile === 'husk' ? 'skin' : pal.tile, around: 2, up: UP, steady: true, bulge: 0.45, lumps: 0.05, grain: 8, seed: g.seed + 1,
   });
   if (q.mid) {
     // Two eyes that lead, and the others where there was room.
-    const places: [number, number, number][] = [[0.34, 0.14, 1], [-0.34, 0.14, 1], [0.72, 0.36, 0.55], [-0.72, 0.36, 0.55], [0.14, 0.6, 0.45], [-0.14, 0.6, 0.45], [0.46, 0.68, 0.4], [-0.46, 0.68, 0.4]];
+    const places: [number, number, number][] = [[0.34, 0.2, 1], [-0.34, 0.2, 1], [0.72, 0.36, 0.55], [-0.72, 0.36, 0.55], [0.14, 0.6, 0.45], [-0.14, 0.6, 0.45], [0.46, 0.68, 0.4], [-0.46, 0.68, 0.4]];
     for (let k = 0; k < a.eyes; k++) {
-      const [u, v, scale] = places[k], size = 0.27 * headRadius * look.eyes * scale * (1 + rng.range(-0.18, 0.18)), [es, et] = head.cap(u + rng.range(-0.04, 0.04), v);
+      const [u, v, scale] = places[k], size = (k < 2 ? 0.34 : 0.27) * headRadius * look.eyes * scale * (1 + rng.range(-0.18, 0.18)), [es, et] = head.cap(u + rng.range(-0.04, 0.04), v);
       socket(s, { at: head.surface(es, et), out: head.normal(es, et), size, skin: bind(at.head), sides: q.sides(scale > 0.9 ? 10 : 7), dark: DARK, light: q.fine || scale > 0.9 ? GLINT : undefined, pupil: 0.3, stray: [rng.range(-0.25, 0.25), rng.range(-0.2, 0.1)] });
+    }
+  }
+  if (q.mid) {
+    // A ridge of bark over each leading eye, low in the middle: it has seen how the beets frown.
+    const mood = stream(g, 'face'), slant = mood.range(0.02, 0.16), thick = 0.2 * headRadius * mood.range(0.85, 1.2), tone = mix(pal.knee, DARK, 0.35);
+    for (const side of [1, -1]) {
+      const pts = [[side * 0.1, 0.3 - slant * 0.4], [side * 0.36, 0.36 + slant * 0.5], [side * 0.6, 0.33 + slant]].map(([u, v]) => { const [bs, bt] = head.cap(u, v); return head.surface(bs, bt, v3(), 0.035 * headRadius / 0.2); });
+      limb(s, { joints: pts, bones: [at.head, at.head], radii: [thick * 0.5, thick * 0.42, thick * 0.2], colors: [tone, tone, mix(tone, pal.leg, 0.5)], sides: q.sides(6), rings: q.rings(2), look: { start: 'point', end: 'point', rooted: 0, tile: 'bark', bulge: 0.8 } });
     }
   }
   for (const side of [1, -1]) {
@@ -234,25 +260,37 @@ function* grow(g: Genome, d: Design, s: Sculpt, detail: number, thrift = 0): Gen
   }
   yield;
 
-  // --- The legs: arched roots, knotted at the knee, ending in a claw ----------------------------------------------------
-  const boots = shod(g), hidden = wears(g, 'shell') >= 1 && wears(g, 'shell') <= 3;
+  // --- The legs: roots. Round, knotted where they bend, never straight, thick at the body and thin at the ground ------------
+  const boots = shod(g), hidden = wears(g, 'shell') >= 1 && wears(g, 'shell') <= 3, twigs = stream(g, 'legs'), crook = m.crook ?? 0;
   for (const leg of d.legs) {
     const hip = d.bones[leg.upper].at, knee = d.bones[leg.lower].at, ankle = leg.end, out = v3(ankle.x - hip.x, 0, ankle.z - hip.z).normalize(), thick = m.thick * (0.9 + 0.3 * m.girth / 0.3);
-    const dark = mix(pal.leg, pal.knee, 0.35 + 0.65 * look.bands), inside = hip.clone().lerp(head.center(0.5), 0.35);
-    limb(s, {
-      joints: [inside, knee, ankle], bones: [leg.upper, leg.lower], radii: [0.085 * thick, 0.07 * thick, 0.04 * thick], colors: [mix(front, pal.leg, 0.5), dark, mix(pal.leg, pal.tip, 0.35)],
-      sides: q.sides(8), rings: q.rings(5), knuckle: m.knee, collar: 0.5, wobble: 0.035, seed: g.seed + leg.upper, anchor: bind(at.body), blend: 0.22,
-      look: { end: 'point', bulge: 0.3, lumps: 0.08, grain: 11, seed: g.seed + leg.upper, rooted: 0.2 },
-    });
+    const dark = mix(pal.leg, pal.knee, 0.35 + 0.65 * look.bands), inside = hip.clone().lerp(head.center(0.5), 0.3), aside = v3(-out.z, 0, out.x);
+    const sway = twigs.range(-1, 1), kink = twigs.range(-1, 1), radii = [0.105, 0.08, 0.076, 0.052, 0.03].map((r) => r * thick);
+    const colors = [mix(front, pal.leg, 0.5), mix(pal.leg, dark, 0.5), dark, mix(pal.leg, pal.tip, 0.2), mix(pal.leg, pal.tip, 0.45)];
+    const rind = { end: 'point' as const, bulge: 0.3, lumps: 0.07, grain: 9, seed: g.seed + leg.upper, rooted: 0.2, turned: true, around: 2, along: 3 };
+    if (q.mid) {
+      // Each stretch bows its own way: up and out before the knee, back in after it.
+      const rise = hip.distanceTo(knee), fall = knee.distanceTo(ankle);
+      const before = inside.clone().lerp(knee, 0.52).addScaledVector(UP, rise * (0.05 + 0.05 * crook)).addScaledVector(out, rise * 0.06).addScaledVector(aside, rise * 0.14 * crook * sway);
+      const after = knee.clone().lerp(ankle, 0.5).addScaledVector(out, fall * (0.04 + 0.07 * crook)).addScaledVector(aside, fall * 0.16 * crook * kink);
+      // The knee is a knot the root turns around, not a fold: it bends in two places, on either side of the joint.
+      const up = knee.clone().sub(before).normalize(), down = after.clone().sub(knee).normalize(), round = up.clone().sub(down).normalize().multiplyScalar(0.02 * thick);
+      const near = knee.clone().addScaledVector(up, -0.17 * rise).add(round), far = knee.clone().addScaledVector(down, 0.15 * fall).add(round), swollen = 0.3 + 0.5 * m.knee;
+      limb(s, {
+        joints: [inside, before, near, far, after, ankle], bones: [leg.upper, leg.upper, leg.upper, leg.lower, leg.lower], sides: q.sides(q.fine ? 9 : 8), rings: q.rings(3),
+        radii: [radii[0], radii[1], radii[2] * 1.04, radii[2], radii[3], radii[4]], colors: [colors[0], colors[1], colors[2], colors[2], colors[3], colors[4]],
+        knuckle: [0, 0.25 + 0.25 * crook, swollen, swollen, 0.2 + 0.3 * crook, 0], collar: 0.55, wobble: 0.025 + 0.03 * crook, seed: g.seed + leg.upper, anchor: bind(at.body), blend: 0.3, look: rind,
+      });
+    } else limb(s, { joints: [inside, knee, ankle], bones: [leg.upper, leg.lower], radii: [radii[0], radii[2], radii[4]], colors: [colors[0], colors[2], colors[4]], sides: q.sides(9), rings: q.rings(5), knuckle: m.knee, collar: 0.5, anchor: bind(at.body), blend: 0.22, look: rind });
     // The last segment: it stays as the body is, whatever the leg does.
     const toe = v3(ankle.x, 0.012, ankle.z).addScaledVector(out, m.tarsus * 0.75), booted = boots.includes(d.legs.indexOf(leg));
     if (!booted) tendril(s, { base: ankle.clone().add(v3(0, 0.01, 0)), dir: toe.clone().sub(ankle), length: toe.distanceTo(ankle), r: 0.045 * thick, tip: 0.008, skin: (t) => t < 0.15 ? { a: leg.lower, b: leg.foot, w: 0.5 + t * 3.3 } : bind(leg.foot), color: mix(pal.leg, pal.tip, 0.4), end: pal.tip, sides: q.sides(5), rings: 2, look: { rooted: 0 } });
-    if (q.fine) {
-      if (!booted) tendril(s, { base: ankle.clone(), dir: v3(-out.z * 0.7 + out.x * 0.3, -0.5, out.x * 0.7 + out.z * 0.3), length: m.tarsus * 0.6, r: 0.014 * thick, skin: bind(leg.foot), color: pal.tip, sides: 4, rings: 2 });
-      for (let k = 0; k < a.hairs; k++) {
-        const t = rng.range(0.15, 0.85), base = knee.clone().lerp(ankle, t);
-        tendril(s, { base, dir: v3(rng.range(-1, 1), rng.range(-0.2, 1), rng.range(-1, 1)), droop: v3(0, -1, 0), bend: 0.9, length: rng.range(0.05, 0.11), r: 0.008, skin: bind(leg.lower), color: pal.leg, end: pal.tip, sides: 4, rings: 2 });
-      }
+    // The tip forks, as a root does where it met a stone.
+    if (q.fine && !booted) tendril(s, { base: ankle.clone().add(v3(0, 0.012, 0)), dir: v3(-out.z * leg.side * 0.75 + out.x * 0.45, -0.12, out.x * leg.side * 0.75 + out.z * 0.45), droop: v3(0, -1, 0), bend: 0.5, length: m.tarsus * 0.8, r: 0.03 * thick, tip: 0.006, skin: bind(leg.foot), color: mix(pal.leg, pal.tip, 0.4), end: pal.tip, sides: q.sides(4), rings: 2, floor: 0.004, look: { rooted: 0 } });
+    if (q.fine) for (let k = 0; k < Math.min(2, a.hairs); k++) {
+      // Rootlets, where it knots.
+      const t = k ? rng.range(0.2, 0.9) : 0.5, base = knee.clone().lerp(ankle, t);
+      tendril(s, { base, dir: v3(rng.range(-1, 1), rng.range(-0.2, 1), rng.range(-1, 1)), droop: v3(0, -1, 0), bend: 1.1, length: rng.range(0.08, 0.18), r: 0.011, skin: bind(leg.lower), color: pal.leg, end: pal.tip, sides: 3, rings: 2 });
     }
   }
   yield;
@@ -273,11 +311,40 @@ function* grow(g: Genome, d: Design, s: Sculpt, detail: number, thrift = 0): Gen
   }
   yield;
 
+  // --- What is still green on it: at the collar, between its two halves, as on anything pulled out of the ground ---------
+  if (a.crown && q.mid) {
+    const sprout = stream(g, 'crown'), size = 1.55 * m.girth / 0.34, base = abdomen.surface(0.88, 0, v3(), -0.03), skin = () => bind(at.abdomen);
+    const green = mix(LEAF, STRAW, 0.55 * dry), pale = mix(SHOOT, STRAW, 0.6 * dry), up = abdomen.normal(0.88, 0).add(v3(0, 0.6, -0.2)).normalize();
+    if (a.crown === 1) {
+      // Tops, as on a carrot: long, thin, falling back.
+      const count = q.fine ? 6 : 3;
+      for (let k = 0; k < count; k++) {
+        const turn = (k / count) * TAU + sprout.range(-0.3, 0.3), dir = up.clone().add(v3(Math.sin(turn) * 0.55, 0, Math.cos(turn) * 0.45 - 0.25));
+        s.leaf({ base, dir, face: v3(Math.sin(turn), 0.2, Math.cos(turn)), length: sprout.range(0.4, 0.62) * size, width: sprout.range(0.1, 0.14) * size, rows: q.fine ? 4 : 3, bend: sprout.range(0.5, 1.2), fold: 0.45, color: green, tip: pale, skin });
+      }
+    } else if (a.crown === 2) {
+      // A rosette, flat on its back.
+      const count = q.fine ? 7 : 4;
+      for (let k = 0; k < count; k++) {
+        const turn = (k / count) * TAU + sprout.range(-0.2, 0.2), dir = v3(Math.sin(turn), 0.42, Math.cos(turn));
+        s.leaf({ base, dir, face: UP, length: sprout.range(0.24, 0.36) * size, width: sprout.range(0.15, 0.2) * size, rows: 3, bend: sprout.range(0.5, 0.9), fold: 0.3, color: green, tip: mix(green, STRAW, 0.5), skin });
+      }
+    } else {
+      // A shoot, with its first two leaves, or with what is left of a flower.
+      const top = tendril(s, { base, dir: up.clone().add(v3(sprout.range(-0.2, 0.2), 0, sprout.range(-0.3, 0.1))), droop: v3(0, 0, -1), bend: 0.5, length: sprout.range(0.26, 0.42) * size, r: 0.022 * size, tip: 0.012 * size, skin: bind(at.abdomen), color: pale, end: green, sides: q.sides(5), rings: q.rings(3), look: { rooted: 0.3, tile: 'plain' } });
+      if (a.crown === 3) for (const side of [1, -1]) s.leaf({ base: top, dir: v3(side, 0.45, sprout.range(-0.2, 0.2)), face: UP, length: sprout.range(0.16, 0.24) * size, width: 0.11 * size, rows: 3, bend: 0.5, fold: 0.35, color: green, tip: pale, skin });
+      else {
+        s.blob(top, v3(0, 0.02 * size, 0), 0.05 * size, mix(PETAL, STRAW, 0.4 * dry), bind(at.abdomen), { sides: q.sides(6), rings: 2, tile: 'plain' });
+        const count = q.fine ? 6 : 4;
+        for (let k = 0; k < count; k++) { const turn = (k / count) * TAU; s.leaf({ base: top, dir: v3(Math.sin(turn), 0.25, Math.cos(turn)), face: UP, length: 0.11 * size, width: 0.07 * size, rows: 2, bend: 0.7, fold: 0.25, color: mix(PETAL, STRAW, 0.3 + 0.4 * dry), tip: STRAW, skin }); }
+      }
+    }
+  }
+
   // --- What it has picked up along the roads -------------------------------------------------------------------------------
   outfit(g, d, s, q, boots);
   // Underneath, paler: what was in the ground.
   s.weather({ soil: SOILS[look.dust], dust: DUSTS[look.dust], seed: g.seed, reach: 0.16, amount: 0.5 + 0.4 * dry });
-  void belly;
 }
 
 /** Everything it wears and hides in, into the same mesh as the rest of it. */
@@ -314,7 +381,7 @@ function outfit(g: Genome, d: Design, s: Sculpt, q: Detail, boots: number[]): vo
   } else if (shell === 5) {
     // Sheets of metal over its back, one on the other like scales.
     const places: [number, number][] = q.mid ? [[0.3, 0], [0.52, -0.78], [0.52, 0.78], [0.74, 0]] : [[0.5, 0]];
-    for (const [along, theta] of places) sheet(s, laid(abdomen.surface(along, theta, v3(), 0.05), abdomen.normal(along, theta), abdomen.tangent(along), belly), (q.mid ? 0.5 : 0.8) * m.girth, (q.mid ? 0.22 : 0.4) * m.length, rng.chance(0.5) ? rgb(0x7a4a34) : rgb(0x8c6648));
+    for (const [along, theta] of places) sheet(s, laid(abdomen.surface(along, theta, v3(), 0.05), abdomen.normal(along, theta), abdomen.tangent(along), belly), (q.mid ? 0.5 : 0.8) * m.girth, (q.mid ? 0.22 : 0.4) * m.length, rng.chance(0.5) ? rgb(0x7a4a34) : rgb(0x8c6648), 0.32, q.fine);
   } else if (shell === 6) {
     // A work vest laid over it.
     const o = VEST_COLORS[rng.int(0, 1)], from = 0.24, span = 0.56, lift = 0.05, row = (share: number, color: Rgb, off = 0): Hem => ({ s: from + share * span, lift: lift + off, color });

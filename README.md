@@ -88,9 +88,9 @@ chargement à partir d'un **génome**, une fiche de nombres (taille, pattes, pal
 
 | Famille | Corps | Dans le jeu |
 |---|---|---|
-| **Flétri** | bipède voûté, bras longs, 18 os | le plus commun, erre en groupes de 3 à 7, une balle |
-| **Betterave de combat** | quadrupède massif à défenses, 23 os | en bandes de 2 à 4, charge au galop, trois balles |
-| **Mygale racinaire** | six pattes de racine, 24 os | en bandes de 3 à 6, marche en trépied, deux balles |
+| **Flétri** | bipède voûté, bras longs, 18 os | le plus commun, erre en groupes de 3 à 7 et se regroupe, une balle |
+| **Betterave de combat** | quadrupède massif à défenses de sanglier, cinq visages, 23 os | en bandes de 2 à 4, rugit puis charge droit au galop, trois balles |
+| **Mygale racinaire** | six pattes de racine, corps porté haut ou bas, 24 os | en bandes de 3 à 6, marche en trépied et contourne avant de frapper, deux balles |
 
 **Paramètres → Créatures hostiles** choisit entre **Chiendent** (par défaut), **Zombies et Uruk-hai** (les anciens modèles, intacts)
 et **Aucune**. Le choix est mémorisé sous la même clé qu'avant (`raptor-drive:zombies` : `on` ou rien, `classic`, `off`) : qui avait
@@ -102,10 +102,25 @@ amène les trois familles devant le véhicule dès le départ, `?hostiles=classi
   1 800 et 700 triangles), peint par sommet et par une petite texture générée. Une graine redonne toujours la même créature.
 - **La marche est calculée, pas enregistrée** (`pose`) : le pied posé recule exactement à la vitesse du corps, donc il ne glisse
   pas ; chaque patte est résolue en cinématique inverse à deux os. Les créatures lointaines et les hordes relisent la même marche
-  dans une texture de poses, un seul appel de dessin par génome (`herd.ts`).
+  dans une texture de poses, un seul appel de dessin par génome (`herd.ts`). Rien n'est simulé tant qu'elle est debout : la
+  physique ne prend la main qu'au choc.
+- **Chacune ses manières** : trois gènes de comportement passent au jeu (`breed.ts` → `breeds.ts`). `temper` : la part d'une
+  bande de Betteraves qui s'arrête pour rugir avant de charger. `strafe` : de combien une Mygale se déporte au lieu de venir
+  droit. `pack` : l'envie d'un Flétri isolé de rejoindre les siens.
 - **Chocs et balles** : le corps articulé est construit depuis la description anatomique (`carcass.ts`), quel que soit le nombre de
-  pattes. Pas de sang : chaque famille a sa sève (olive, magenta, ambre) sur le sol, les pneus et la carrosserie, et perd feuilles,
-  pelures ou écorces. Les voix sont synthétisées (`src/audio/vegetal.ts`).
+  pattes. Deux chocs ne se ressemblent pas : chaque corps part un peu de côté, plus ou moins loin, et ce qui est léger et pris
+  bas passe parfois par-dessus le capot. Pas de sang : chaque famille a sa sève (olive, magenta, ambre) sur le sol, les pneus
+  et la carrosserie, et perd feuilles, pelures ou écorces dans des bouffées de poussière. Les voix sont synthétisées
+  (`src/audio/vegetal.ts`).
+- **Posées sur le sol** (`src/patches.ts`) : sous chaque créature à moins de 75 m, une tache sombre aux bords fondus qui suit
+  la pente, en un seul appel de dessin pour toutes. Elle tient la créature au sol là où l'ombre du soleil ne porte pas (au-delà
+  de 25 m, ombres coupées, hordes).
+- **Foule** (`src/zombies.ts`) : parmi les créatures que l'image montre de près, les 10 plus proches ont tout (maillage fin,
+  ombre, pieds posés sur la pente), les 16 suivantes leur squelette et le maillage moyen sans ombre, les autres deviennent des
+  figurines parmi leurs semblables, comme au loin. Chaque seuil a deux bords pour que personne ne clignote, celles qui sont sur
+  la trajectoire d'un véhicule rapide passent devant les autres (à 300 km/h, ce qui est à 26 m est percuté un tiers de seconde
+  plus tard), et les figurines d'une horde hors de l'image ne sont plus envoyées à la carte graphique, sauf quand les
+  rétroviseurs les montrent. Les corps au sol sont limités à 12 créatures et 120 pièces physiques.
 - **Ce qu'elles ont ramassé** (`gear.ts`) : une créature sur deux porte un objet trouvé dans le désert, rarement deux : casque
   de chantier, seau, pot de fleurs cassé, pneu, cône, lunettes, gilet, sac de farine, carton, panneau, bidon, tôle, bottes
   dépareillées, fût. L'objet est modelé dans le maillage de la créature (aucun appel de dessin en plus) et vient du désert où on
@@ -115,9 +130,20 @@ amène les trois familles devant le véhicule dès le départ, `?hostiles=classi
   et donne la même créature, nue.
 - **La banque** : `src/chiendent/bank.json` contient 108 génomes (36 par famille, 6 par palette) choisis loin les uns des autres
   par une recherche MAP-Elites, et qui passent tous des contrôles mesurés : pose finie, pieds qui ne glissent ni ne s'enfoncent,
-  pattes qui ne s'étirent pas, maillage sain, budget de triangles. La recherche porte sur les corps nus ; ils sont habillés
-  ensuite, aussi souvent que des nouveau-nés le seraient, et recontrôlés. Toute créature du jeu en sort telle quelle.
-  `node tools/chiendent/bank.mjs --count 36` la refait à l'identique (deux minutes), `--check --count 36` la revérifie.
+  y compris sur une pente de 14° et sur des bosses, pattes qui ne s'étirent pas, maillage sain, budget de triangles. La
+  recherche porte sur les corps nus ; les visages des Betteraves et ce qui pousse au collet des Mygales sont ensuite répartis à
+  parts égales, puis les créatures sont habillées, aussi souvent que des nouveau-nés le seraient, et recontrôlées. Toute créature
+  du jeu en sort telle quelle. `node tools/chiendent/bank.mjs --count 36` la refait à l'identique (deux minutes),
+  `--check --count 36` la revérifie.
+- **D'où vient chaque génome** : la recherche est une évolution hors ligne. Elle part de 3 000 graines par famille, garde le
+  meilleur de chaque case d'une grille de formes, puis essaie 4 000 enfants nés d'une mutation (7 sur 10) ou d'un croisement.
+  `tools/chiendent/bank.report.json` dit pour chaque génome gardé sa lignée (graine, mutation ou croisement, de quels parents,
+  après combien de générations), sa note et ce qui la compose, sa case, son coût, la tenue de ses pieds en pente. Un génome
+  jugé raté à l'œil s'écarte depuis le labo (« Écarter de la banque », puis « Copier la sélection » dans
+  `tools/chiendent/selection.json`) : le suivant du choix prend sa place sans déplacer les autres.
+  `node tools/chiendent/trials.mjs`, après `npm run build`, percute chacun des 108 dans le labo (de face à 80 km/h, de flanc à
+  150, de dos à 300, puis une chute) et ajoute au rapport ce que la physique en fait ; code 1 si un corps ne se brise pas en
+  ses pièces, traverse le sol ou ne s'immobilise pas.
 - **Un peuple par désert** (`roster.ts`) : selon la graine du monde, chacun des six déserts reçoit ses huit créatures, avec une
   famille plus nombreuse, une couleur dominante qui n'appartient qu'à lui (dorée au Sahara, blanchie dans l'Atacama, rouille dans
   l'Outback…), des formes qui lui vont et un ou deux étrangers. Une horde garde les créatures du désert où elle est née. Le
@@ -127,7 +153,8 @@ amène les trois familles devant le véhicule dès le départ, `?hostiles=classi
   charger le jeu : une créature à côté de Pete, autour de laquelle on tourne à la souris ou au doigt (`src/chiendent/lab/`).
   - *Créature* : famille, graine, tirage au hasard, n'importe lequel des 108 génomes de la banque, le peuple d'un désert pour
     une graine de monde, douze nouveau-nés ou toute la banque d'une famille côte à côte (un clic sur l'une d'elles la met sur
-    l'établi).
+    l'établi). Sur un génome de la banque, « Écarter de la banque » et « Reprendre dans la banque » tiennent la sélection
+    faite à l'œil ; « Copier la sélection » la donne à coller dans `tools/chiendent/selection.json`.
   - *Gènes* : un curseur ou une liste par gène, rangés par chapitre (anatomie, morphologie, démarche, physique, apparence,
     comportement, accessoires) ; la créature repousse à chaque réglage, corrigée comme le ferait le générateur, et ses défauts éventuels
     s'affichent en rouge.
@@ -145,7 +172,8 @@ amène les trois familles devant le véhicule dès le départ, `?hostiles=classi
     (`window.lab`).
 - **Tests** : `node tools/test-chiendent.mjs` (110 contrôles sans navigateur : génomes, marche, maillages, banque, peuplement, garde-robes) et,
   serveur de développement démarré, `node tools/check-chiendent.mjs` (le vrai jeu : chocs de 30 à 300 km/h avec chaque famille,
-  balles, coups portés à Pete, hordes, réglage, peuplement par désert, changement de monde ; `--shots <dossier>` ajoute des captures).
+  balles, coups portés à Pete, manières de chaque famille, hordes, réglage, peuplement par désert, changement de monde ;
+  `--shots <dossier>` ajoute des captures).
   `node tools/check-lab.mjs [adresse]` se sert du labo comme quelqu'un à son pupitre (35 s) : chaque commande, les trois
   familles percutées à 80, 150 et 300 km/h, lâchées, visées d'un vrai clic, les pieds qui ne glissent pas, le génome relu, la
   galerie, l'écran d'un téléphone ; ses captures vont dans `bench-results/lab`.
@@ -166,7 +194,7 @@ Sous 10 km/h, un contact repousse le zombie. Au-delà, le membre touché, le pro
 - Le [Zombie Hazmat de LxNazarov](https://sketchfab.com/3d-models/zombie-hazmat-49b3b4307f6a4d2386fdb02354158d04) est sous [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `node tools/build-zombie.mjs` produit le GLB du jeu depuis la source de `assets/sketchfab/`, avec marche sur place, textures réduites et maillage simplifié au loin.
 - L'[Uruk-hai d'Ulrik Langvandsbråten](https://sketchfab.com/3d-models/uruk-hai-lotr-c86d316b3f314d11bf3234771b2cc212) est sous [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Les deux GLB viennent du projet voisin `uruk-hai` (`game/`, produits par son `tools/build-game.mjs`) : un seul maillage, un seul matériau, cinq animations sur place, maillage simplifié au loin. Sans ces fichiers, les zombies occupent tout le désert.
 - `Zombies.count()` compte chaque monstre percuté, marcheur ou silhouette de horde. Le total ne repart jamais à zéro : il est gardé dans le navigateur (`raptor-drive:kills`).
-- Le jeu limite la population à 60 marcheurs, dont 24 Uruk-hai, et 12 corps articulés. Au-delà de 26 m de la caméra, les marcheurs hors de portée du véhicule partagent quatre appels de rendu : deux pour les zombies, un par variante d'Uruk-hai. Les corps immobiles et éloignés passent en veille et se réveillent à moins de 12 m du véhicule. Un corps reste au maximum 20 secondes et les traces au sol 90 secondes. Les lots de particules et de taches recyclent les plus anciennes en cas de saturation.
+- Le jeu limite la population à 60 marcheurs, dont 24 Uruk-hai, et 12 corps articulés (120 pièces physiques au plus). Au-delà de 26 m de la caméra, ou au-delà des 26 plus proches quand une foule se presse (voir « Foule » plus haut), les marcheurs hors de portée du véhicule partagent quatre appels de rendu : deux pour les zombies, un par variante d'Uruk-hai. Les corps immobiles et éloignés passent en veille et se réveillent à moins de 12 m du véhicule. Un corps reste au maximum 20 secondes et les traces au sol 90 secondes. Les lots de particules et de taches recyclent les plus anciennes en cas de saturation.
 - `node tools/check-uruks.mjs` vérifie de même la cohabitation, la poursuite, les coups, les chocs avec chaque véhicule et les sons des Uruk-hai (`--shots <dossier>` ajoute des captures).
 - Avec le serveur de développement démarré, `node tools/check-zombies.mjs` vérifie les sept véhicules, les projections, les surfaces superposées, les traces et le nettoyage. Pour comparer le coût CPU et les appels de rendu avec 30 ou 60 marcheurs et jusqu’à 12 corps, utiliser `node tools/check-zombies.mjs --profile`. Pour mesurer une scène de 30 marcheurs et 4 corps dans Chromium sans ombres, utiliser `node tools/check-zombies.mjs --perf`. Pour comparer les performances, ajouter `&zombies` aux scénarios `?bench=drive` qui les désactivent par défaut.
 

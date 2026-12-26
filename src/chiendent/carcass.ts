@@ -5,7 +5,12 @@ import type { Strike } from '../ragdoll';
 import type { Design, PartSpec } from './anatomy';
 
 const V = THREE.Vector3;
+// Rapier fills the object it is given: a body is looked at hundreds of times an image, without making one each time.
+const facing = (body: RAPIER.RigidBody, out: THREE.Quaternion): THREE.Quaternion => body.rotation(out) as THREE.Quaternion;
+const resting = (body: RAPIER.RigidBody, out: THREE.Vector3): THREE.Vector3 => body.translation(out) as THREE.Vector3;
+const going = (body: RAPIER.RigidBody, out: THREE.Vector3): THREE.Vector3 => body.linvel(out) as THREE.Vector3;
 const Q = THREE.Quaternion;
+const SCOOP = 7; // m/s upwards at most for what is scooped up by a bonnet
 const up = new V(0, 1, 0);
 
 // Muscles: each joint turns towards the wanted pose at `rate` (1/s), closing `grip` of the gap in speed per step.
@@ -88,6 +93,8 @@ export class Carcass {
   private readonly down = new V();
   private readonly heading = new V();
   private readonly turn = new Q();
+  private readonly place = new V();
+  private readonly where = new V();
   private readonly forward = new V(0, 0, 1);
   private readonly left = new V(1, 0, 0);
   private readonly strength: number;
@@ -104,6 +111,14 @@ export class Carcass {
     const leg = list[index].spec.role === 'leg';
     const speed = Math.min(42, velocity.length());
     const direction = velocity.clone().normalize().lerp(normal, 0.34).normalize();
+    // A band never leaves as one heap: each is thrown a little towards the side of the vehicle it stood on, and a little
+    // further, shorter or higher than the next.
+    const aside = THREE.MathUtils.clamp(local.x / 0.9, -1, 1) * 0.2 + (Math.random() - 0.5) * 0.3;
+    direction.addScaledVector(this.axis.crossVectors(up, velocity).setY(0).normalize(), aside * (wheel ? 0.4 : 1)).normalize();
+    // The faster the hit, the less they differ in height: a body already flies far, and must come down again.
+    const far = 0.82 + 0.33 * Math.random(), high = 0.85 + (speed > 30 ? 0.3 : 0.6) * Math.random();
+    // Now and then what is light and caught low is scooped up: it leaves slower than the vehicle and higher, and goes over it.
+    const scooped = !wheel && heavy < 0.3 && local.y < 1.1 && velocity.length() > 11 && Math.random() < 0.45;
     // The harder the hit, the less the body answers. Now and then it is knocked out at once.
     const severity = THREE.MathUtils.clamp((speed - 6) / 26, 0, 1);
     this.strength = Math.random() < severity * 0.4 ? 0.06 : 1 - severity * 0.6;
@@ -111,8 +126,9 @@ export class Carcass {
     this.forward.applyQuaternion(root.quaternion);
     this.left.applyQuaternion(root.quaternion);
     // What is heavy leaves slower and lower, and turns over instead.
-    const launch = direction.clone().multiplyScalar(speed * (wheel ? 0.76 : 1.08) * (1 - 0.42 * heavy));
-    launch.y += speed * (wheel ? 0.18 : leg ? 0.41 : local.y > 1.4 ? 0.14 : 0.3) * (1 - 0.55 * heavy);
+    const launch = direction.clone().multiplyScalar(speed * (wheel ? 0.76 : scooped ? 0.64 : 1.08) * (1 - 0.42 * heavy) * far);
+    // Scooped up, it clears the roof and no more, however fast the vehicle goes.
+    launch.y += (scooped ? Math.min(speed * 0.5, SCOOP) : speed * (wheel ? 0.18 : leg ? 0.41 : local.y > 1.4 ? 0.14 : 0.3)) * (1 - 0.55 * heavy) * high;
     const spin = point.clone().sub(list[0].center).cross(direction).multiplyScalar(speed * 0.45);
     if (heavy > 0.3) spin.addScaledVector(this.axis.crossVectors(up, direction), speed * 0.3 * heavy);
     spin.clampLength(0, 9);
@@ -222,7 +238,7 @@ export class Carcass {
     parent.body.angvel(this.spin);
     speed.sub(this.speed).add(this.spin).multiplyScalar(MUSCLE.grip * tone).clampLength(0, MUSCLE.most * tone);
     // Turning a limb around itself takes far less than swinging it.
-    const along = this.want.copy(limb.axis).applyQuaternion(this.turn.copy(limb.body.rotation()));
+    const along = this.want.copy(limb.axis).applyQuaternion(facing(limb.body, this.turn));
     const twist = speed.dot(along);
     const swing = limb.mass * (limb.length ** 2 / 3 + limb.radius ** 2 / 4), spin = limb.mass * limb.radius ** 2 / 2;
     speed.multiplyScalar(swing).addScaledVector(along, twist * (spin - swing));
@@ -240,7 +256,7 @@ export class Carcass {
       if (limb.parent < 0) continue;
       const { spec } = limb, reflex = spec.reflex ?? {}, strength = tone * limb.tone;
       if (strength < 0.01) continue;
-      const frame = this.inverse.copy(this.segments[limb.parent].body.rotation());
+      const frame = facing(this.segments[limb.parent].body, this.inverse);
       const back = this.relative.copy(frame).invert();
       const beat = (reflex.wave ?? 0.4) * Math.sin(this.age * pace + limb.phase);
       const error = this.turn;
@@ -253,18 +269,18 @@ export class Carcass {
         if (spec.role === 'arm') {
           // Arms go out towards the ground and the way the body flies, wherever the chest is facing.
           this.down.set(0, -1, 0).applyQuaternion(back);
-          this.heading.copy(core.body.linvel()).clampLength(0, 1).applyQuaternion(back);
+          going(core.body, this.heading).clampLength(0, 1).applyQuaternion(back);
           want.addScaledVector(this.down, 0.7).addScaledVector(this.heading, 0.45);
           want.y += reach * Math.cos(this.age * pace * 0.8 + limb.phase);
         }
         error.setFromUnitVectors(limb.axis, want.normalize());
       }
-      error.multiply(back.multiply(this.rotation.copy(limb.body.rotation())).invert());
+      error.multiply(back.multiply(facing(limb.body, this.rotation)).invert());
       this.pull(limb, error, frame, strength);
     }
     if (this.balance && !this.landed && this.age < BALANCE.time) for (const limb of this.segments.slice(0, 2)) {
       // The feet are not simulated: what they would do to keep it up.
-      const lean = this.axis.copy(up).applyQuaternion(this.turn.copy(limb.body.rotation())).cross(up);
+      const lean = this.axis.copy(up).applyQuaternion(facing(limb.body, this.turn)).cross(up);
       limb.body.angvel(this.speed);
       lean.multiplyScalar(8).sub(this.speed).multiplyScalar(0.12 * limb.mass * 0.06 * (1 - this.age / BALANCE.time));
       limb.body.applyTorqueImpulse(lean, true);
@@ -276,9 +292,9 @@ export class Carcass {
     const { body, socket } = limb;
     if (!socket || body.isSleeping()) return;
     const parent = this.segments[limb.parent].body;
-    const frame = this.inverse.copy(parent.rotation());
+    const frame = facing(parent, this.inverse);
     // Resting direction → current one, in the parent's frame.
-    const delta = this.relative.copy(frame).invert().multiply(this.rotation.copy(body.rotation())).multiply(socket.back);
+    const delta = this.relative.copy(frame).invert().multiply(facing(body, this.rotation)).multiply(socket.back);
     if (delta.w < 0) delta.set(-delta.x, -delta.y, -delta.z, -delta.w);
     const along = delta.x * socket.rest.x + delta.y * socket.rest.y + delta.z * socket.rest.z;
     const twist = 2 * Math.atan2(along, delta.w);
@@ -330,7 +346,7 @@ export class Carcass {
     this.muscles();
     for (const limb of this.segments) {
       this.limit(limb);
-      this.spin.copy(limb.body.angvel());
+      limb.body.angvel(this.spin);
       if (this.spin.lengthSq() > WHIP ** 2) limb.body.setAngvel(this.spin.setLength(WHIP), true);
     }
     return distance < 12 ** 2;
@@ -389,8 +405,9 @@ export class Carcass {
     }
   }
 
+  /** Where its core is. The same vector at each call: to be read at once. */
   position() {
-    return this.segments[0].body.translation();
+    return resting(this.segments[0].body, this.where);
   }
 
   /** The bodies, onto the bones they carry. The bones in between keep the pose they had. */
@@ -398,16 +415,16 @@ export class Carcass {
     if (!force && (this.frozen || (this.far && this.poseIn > 0))) return;
     this.poseIn = this.far ? 1 / 30 : 0;
     for (const { body, bone, offset, rest } of this.segments) {
-      const rot = this.relative.copy(body.rotation());
+      const rot = facing(body, this.relative);
       const parent = bone.parent!;
-      if (bone === this.segments[0].bone) bone.position.copy(parent.worldToLocal(this.axis.copy(offset).applyQuaternion(rot).add(body.translation())));
+      if (bone === this.segments[0].bone) bone.position.copy(parent.worldToLocal(this.axis.copy(offset).applyQuaternion(rot).add(resting(body, this.place))));
       bone.quaternion.copy(parent.getWorldQuaternion(this.inverse).invert().multiply(rot).multiply(rest));
     }
     // What came off, once what it was on has its place.
     for (const { body, bone, offset, rest } of this.loose) {
-      const rot = this.relative.copy(body.rotation()), parent = bone.parent!;
+      const rot = facing(body, this.relative), parent = bone.parent!;
       parent.updateWorldMatrix(true, false);
-      bone.position.copy(parent.worldToLocal(this.axis.copy(offset).applyQuaternion(rot).add(body.translation())));
+      bone.position.copy(parent.worldToLocal(this.axis.copy(offset).applyQuaternion(rot).add(resting(body, this.place))));
       bone.quaternion.copy(parent.getWorldQuaternion(this.inverse).invert().multiply(rot).multiply(rest));
     }
   }

@@ -15,15 +15,18 @@ export function floorAt(terrain: Terrain, x: number, z: number, y: number): numb
 
 function stainMap() {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 256;
+  canvas.width = canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
   ctx.fillStyle = 'white';
+  // A soft rim around every drop: the cut of the stain then runs between texels as a curve, not along them as stairs.
+  ctx.shadowColor = 'white';
+  ctx.shadowBlur = 5;
   for (let i = 0; i < 250; i++) {
     const a = random(Math.PI);
-    const d = Math.random() ** 1.7 * 117;
-    const r = (1 - d / 120) ** 3 * 44 + 1 + Math.random() * 3;
+    const d = Math.random() ** 1.7 * 228;
+    const r = (1 - d / 240) ** 3 * 88 + 2 + Math.random() * 6;
     ctx.beginPath();
-    ctx.ellipse(128 + d * Math.cos(a), 128 + d * Math.sin(a), r * 1.4, r, a, 0, 7);
+    ctx.ellipse(256 + d * Math.cos(a), 256 + d * Math.sin(a), r * 1.4, r, a, 0, 7);
     ctx.fill();
   }
   return new THREE.CanvasTexture(canvas);
@@ -160,7 +163,13 @@ export class Blood {
     const ball = new THREE.IcosahedronGeometry(1, 0);
     this.spray = new Batch(scene, ball, new THREE.MeshLambertMaterial(), this.drops.length);
     this.flakes = new Batch(scene, flake(), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), this.drops.length);
-    this.cloud = new Batch(scene, ball, new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.105, depthWrite: false }), this.drops.length);
+    // A puff of dust has no edge: a round ball that thins out towards its rim.
+    const haze = new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.2, depthWrite: false });
+    haze.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', 'diffuseColor.a *= pow(clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 1.7);\n#include <opaque_fragment>');
+    };
+    haze.customProgramCacheKey = () => 'haze';
+    this.cloud = new Batch(scene, new THREE.SphereGeometry(1, 12, 8), haze, this.drops.length);
     const plane = new THREE.PlaneGeometry().rotateX(-Math.PI / 2);
     const paint = new THREE.MeshStandardMaterial({ map: stainMap(), alphaTest: 0.35, roughness: 0.57,
       polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });

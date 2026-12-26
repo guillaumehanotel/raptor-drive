@@ -104,6 +104,8 @@ export interface Strike {
 
 export class Ragdoll {
   private readonly segments: Segment[] = [];
+  /** How many rigid bodies it is made of. */
+  get bodies(): number { return this.segments.length; }
   age = 0;
   landed = false;
   private splashIn = 0;

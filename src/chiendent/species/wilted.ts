@@ -58,7 +58,7 @@ const SCHEMA: Schema = {
     tone: { min: 0.5, max: 1.2, about: 'Force des réflexes après un choc' },
   },
   appearance: {
-    palette: { min: 0, max: 5, whole: true, about: 'Navet, oignon, tubercule, radis noir, rutabaga, céleri' },
+    palette: { min: 0, max: 5, whole: true, about: 'Navet, oignon, vitelotte, radis noir, rutabaga, chou-rave' },
     dry: { min: 0, max: 1, about: 'Desséchement' },
     mood: { min: -1, max: 1, about: 'Sourcils : abattus ou furieux' },
     brow: { min: 0.7, max: 1.5, about: 'Taille des sourcils' },
@@ -95,10 +95,11 @@ const palette = (low: number, mid: number, top: number, root: number, tip: numbe
 const PALETTES: Palette[] = [
   palette(0xe2d6b4, 0xd9c7a2, 0x8a4f7a, 0x6a4a36, 0xc2a57a, 0x7f9a4a, 0xa8793c, 0x4a2f3e), // turnip
   palette(0xdcb777, 0xc08a44, 0x9a6a34, 0x70502f, 0xcaa56a, 0x8d9a52, 0xb48a46, 0x5a3a22, 'husk'), // onion
-  palette(0x9a7a54, 0xb3936a, 0xc2a57e, 0x5e4534, 0xa98e68, 0x7d8f4c, 0x9a7340, 0x4b3526), // tuber
+  // Neither beige nor grey: on sand of any desert those two were lost. A violet potato and a green kohlrabi are not.
+  palette(0x4f3a68, 0x654a82, 0x826a9c, 0x3a2c44, 0xa894b0, 0x86a83e, 0x9a7340, 0x2a1e36), // vitelotte
   palette(0x3f342f, 0x54443c, 0x6a5648, 0x33271f, 0x9a8468, 0x6f8446, 0x8a6a3a, 0x241a15), // black radish
   palette(0xd6b25c, 0xc99a4a, 0x7a5a6e, 0x6b4c30, 0xbfa070, 0x86994a, 0xa67a3a, 0x4d3340), // swede
-  palette(0xb9b88c, 0xa9aa80, 0x8f9670, 0x66583e, 0xb5a67c, 0x7c9450, 0x9c7c44, 0x4a4630), // celeriac
+  palette(0xb4cc78, 0x98b85a, 0x74a046, 0x5a6a38, 0xc4d49a, 0x6f9a3a, 0x9c7c44, 0x3c4a26), // kohlrabi
 ];
 const STRAW = rgb(0xbfa56a), DARK = rgb(0x1c1512), PUPIL = rgb(0xe9e2b0), PINK = rgb(0xdf8f7c), YOLK = rgb(0xe0b64e);
 
@@ -159,7 +160,8 @@ function headwear(g: Genome) {
 /** The hand that holds something, and how. */
 function holding(g: Genome, d: { bones: BoneSpec[]; at: Record<string, number> }) {
   const side = stream(g, 'hold').sign(), tag = side > 0 ? 'L' : 'R', wrist = d.bones[d.at[`hand${tag}`]].at, elbow = d.bones[d.at[`fore${tag}`]].at;
-  return { side, tag, wrist, elbow, up: v3(side * 0.28, 1, 0.18).normalize(), length: Math.min(1.25, Math.max(0.75, g.morphology.height * 1.02 - wrist.y)) };
+  // What it holds leans away from it: a post that stood straight went through its body at every stride.
+  return { side, tag, wrist, elbow, up: v3(side * 0.5, 1, 0.2).normalize(), length: Math.min(1.25, Math.max(0.75, g.morphology.height * 1.02 - wrist.y)) };
 }
 /** Whether that leg ends in a boot: one boot goes on either foot. */
 const shod = (g: Genome, leg: number) => wears(g, 'feet') === 2 || (wears(g, 'feet') === 1 && leg === (g.seed & 1));
@@ -474,7 +476,7 @@ function outfit(g: Genome, d: Design, s: Sculpt, q: Detail, hat: ReturnType<type
   } else if (carry === 3) {
     // A sheet of metal strapped to its forearm: it has seen a shield.
     const hold = holding(g, d), out = v3(hold.side, 0, 0.25).normalize(), middle = hold.elbow.clone().lerp(hold.wrist, 0.35).addScaledVector(out, 0.06 + 0.05 * m.thick);
-    sheet(s, seat(middle, hold.elbow.clone().sub(hold.wrist), out, bind(at[`fore${hold.tag}`])), 0.2, 0.27);
+    sheet(s, seat(middle, hold.elbow.clone().sub(hold.wrist), out, bind(at[`fore${hold.tag}`])), 0.2, 0.27, undefined, 0.36, q.fine);
   }
 
   // --- Boots, never a pair --------------------------------------------------------------------------------------------
@@ -551,6 +553,7 @@ function pose(p: Poser, g: Genome, motion: Motion): void {
   turn(p.q[at.sproutTip], -flop * (0.5 + 0.5 * Math.cos(phase * 2 * TAU + 2.5)) - 0.5 * thrown, 0, flop * 0.6 * wave(phase + 0.8));
 
   // --- The arms: they hang and swing late when it walks, reach out when it comes for someone ------------------------
+  const boxed = wears(g, 'body') === 3;
   for (let s = 0; s < 2; s++) {
     const side = s ? -1 : 1, swing = gait.swing * wave(phase + (side > 0 ? 0.5 : 0) + 0.12);
     let pitch: number, out: number, elbow: number, wrist = 0.15 * wave(phase * 2 + side * 0.2);
@@ -560,6 +563,8 @@ function pose(p: Poser, g: Genome, motion: Motion): void {
     } else if (moving) { pitch = -0.1 - swing * 0.55; out = 0.05; elbow = -0.18 - 0.2 * Math.max(0, -swing); }
     else { pitch = -0.04 + 0.05 * wave(phase + side * 0.2); out = 0.03 + 0.02 * wave(phase); elbow = -0.1; }
     if (strike >= 0) { pitch = lerp(pitch, 2.3, windup); pitch = lerp(pitch, -1.5, thrown); out += 0.3 * windup; elbow = lerp(elbow, -1.1, windup); elbow = lerp(elbow, -0.15, thrown); }
+    // In a cardboard box its arms stay clear of it, like someone in a barrel.
+    if (boxed) out += 0.46;
     turn(p.q[s ? at.armR : at.armL], pitch, 0, side * out);
     turn(p.q[s ? at.foreR : at.foreL], elbow, 0, 0);
     turn(p.q[s ? at.handR : at.handL], wrist, 0, side * 0.1);

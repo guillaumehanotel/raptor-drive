@@ -188,6 +188,8 @@ export class Sculpt {
     base: THREE.Vector3; dir: THREE.Vector3; face: THREE.Vector3; length: number; width: number; rows?: number;
     bend?: number; fold?: number; curl?: number; shape?: (t: number) => number;
     color: Rgb; tip?: Rgb; rim?: Rgb; ramp?: (t: number) => Rgb; skin: (t: number) => Skin; tile?: Tile;
+    /** `ruffle`: how much its edges wave, in shares of its width, `waves` times along it. `vein`: the colour of its midrib. */
+    ruffle?: number; waves?: number; vein?: Rgb;
   }): void {
     const rows = o.rows ?? 4, tile = o.tile ?? 'leaf', shape = o.shape ?? ((t: number) => Math.sin(Math.PI * t ** 0.75) ** 0.8);
     const dir = new THREE.Vector3().copy(o.dir).normalize(), face = new THREE.Vector3().copy(o.face).addScaledVector(dir, -o.face.dot(dir)).normalize();
@@ -196,11 +198,14 @@ export class Sculpt {
     for (let i = 0; i <= rows; i++) {
       const t = i / rows, w = (o.width / 2) * shape(t), fold = (o.fold ?? 0.3) * (1 - 0.5 * t);
       const color = o.ramp ? o.ramp(t) : mix(o.color, o.tip ?? o.color, t), rim = o.ramp ? shade(color, 0.82) : o.rim ?? shade(color, 0.86), skin = o.skin(t);
+      const middle = o.vein ? mix(color, o.vein, 0.8 * (1 - 0.55 * t)) : color;
       for (const e of [-1, 0, 1]) {
-        A.copy(at).addScaledVector(side, e * w * Math.cos(fold)).addScaledVector(face, Math.abs(e) * w * Math.sin(fold));
+        // Each edge waves on its own: one is up where the other is not yet.
+        const wave = o.ruffle ? o.ruffle * Math.sin(t * 2 * Math.PI * (o.waves ?? 2.5) + (e > 0 ? 0 : 1.7)) : 0;
+        A.copy(at).addScaledVector(side, e * w * Math.cos(fold) * (1 + 0.4 * wave)).addScaledVector(face, Math.abs(e) * w * (Math.sin(fold) + wave));
         B.copy(face).addScaledVector(side, -e * Math.sin(fold) * 0.9).normalize();
-        fronts.push(this.vertex(A, B, e ? rim : color, 0.5 + 0.5 * e, t, tile, skin));
-        backs.push(this.vertex(A, back.copy(B).negate(), shade(e ? rim : color, 0.8), 0.5 + 0.5 * e, t, tile, skin));
+        fronts.push(this.vertex(A, B, e ? rim : middle, 0.5 + 0.5 * e, t, tile, skin));
+        backs.push(this.vertex(A, back.copy(B).negate(), shade(e ? rim : middle, 0.8), 0.5 + 0.5 * e, t, tile, skin));
       }
       if (i === rows) break;
       // Drooping: the blade turns around its own width as it goes.

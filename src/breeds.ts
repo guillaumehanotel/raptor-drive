@@ -33,6 +33,12 @@ export interface Breed {
   sturdy: number; // m/s: a vehicle slower than that only pushes it aside
   heavy: number;  // 0..1: how little a bumper throws it
   agile: number;  // 1/s: how fast it turns towards where it goes
+  /** Odds of stopping to roar before a charge. Without it, one in two does. */
+  roars?: number;
+  /** rad: how far aside of its prey it runs while it is still far from it, so that a band comes from all around. */
+  flank?: number;
+  /** Odds that one that wanders heads for its nearest fellow of the same family rather than anywhere: they keep together. */
+  flock?: number;
   blow: number;   // s into its attack, when it lands
   strike: number; // m: how far that blow reaches
   /** What it leaves when hit: 0 blood, then the saps of the Chiendent. */

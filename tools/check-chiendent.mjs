@@ -210,6 +210,47 @@ try {
   console.log('À pied', JSON.stringify(foot));
   for (const [family, r] of Object.entries(foot)) report(`${family} poursuit et frappe Pete à pied`, r);
 
+  // --- Each family has its ways -----------------------------------------------------------------------------------------
+  const ways = await page.evaluate(() => {
+    const g = window.__game, z = g.zombies, car = g.vehicle, out = {};
+    const cast = z.cast, breeds = [...cast.plain, ...cast.bands.flat()];
+    // What the genes say is what the game is told.
+    const near = (a, b) => Math.abs(a - b) < 1e-9;
+    out.genes = breeds.every(({ family, blueprint, roars, flank, flock }) => {
+      const { behavior } = blueprint.genome;
+      return family === 'beet' ? near(roars, 0.2 + 0.75 * behavior.temper) && flank === undefined && flock === undefined
+        : family === 'spider' ? near(flank, 0.25 + 0.75 * behavior.strafe) && roars === undefined
+        : near(flock, 0.15 + 0.7 * behavior.pack) && flank === undefined;
+    });
+    const play = (n, each) => { for (let k = 0; k < n; k++) { z.before(car); g.world.step(); z.step(car, g.dirt, 1 / 60); each?.(k); } };
+    // A spider that has seen the vehicle does not come straight at it, and still gets to it.
+    window.calm();
+    const spider = z.spawn(window.at(0, 34), z.pick(1, 0, z.cast));
+    let aside = 0, closest = Infinity;
+    play(60 * 14, () => { aside = Math.max(aside, Math.abs(spider.at.x)); closest = Math.min(closest, Math.hypot(spider.at.x, spider.at.z)); });
+    out.flank = { aside: +aside.toFixed(1), closest: +closest.toFixed(1), wanted: +spider.breed.flank.toFixed(2) };
+    // A beet does: straight.
+    window.calm();
+    const beet = z.spawn(window.at(0, 34), z.pick(0, 0, z.cast));
+    let wide = 0;
+    // While it comes: once at the vehicle it finds its place around it, which is no longer the charge.
+    play(60 * 5, () => { if (Math.hypot(beet.at.x, beet.at.z) > 8) wide = Math.max(wide, Math.abs(beet.at.x)); });
+    out.straight = +wide.toFixed(1);
+    // Two wilted ones that wander far from anyone drift back to each other, when they always feel like it.
+    window.calm();
+    const breed = z.pick(-1, 0, z.cast), kept = breed.flock, a = z.spawn(window.at(-9, 120), breed), b = z.spawn(window.at(9, 120), breed);
+    breed.flock = 1;
+    let least = Infinity;
+    play(60 * 50, () => { least = Math.min(least, a.at.distanceTo(b.at)); });
+    breed.flock = kept;
+    out.flock = { least: +least.toFixed(1), chase: a.chase || b.chase };
+    return out;
+  });
+  console.log('Manières', JSON.stringify(ways));
+  report('chaque famille a ses manières : la Mygale contourne, la Betterave fonce droit, les Flétris se regroupent', {
+    genes: ways.genes, flank: ways.flank.aside > 2.5 && ways.flank.closest < 8, straight: ways.straight < 2.5, flock: ways.flock.least < 6 && !ways.flock.chase,
+  });
+
   // --- Near, mid distance, far, hordes ----------------------------------------------------------------------------------
   const levels = await page.evaluate(async () => {
     const g = window.__game, z = g.zombies, out = {};

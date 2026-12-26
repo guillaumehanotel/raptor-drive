@@ -363,9 +363,20 @@ export function boot(s: Sculpt, q: Detail, o: { ankle: THREE.Vector3; toe: THREE
   if (o.cowboy && q.fine) slab(s, under, [0, 0.02 * k, -0.035 * k], [0.05 * k, 0.02 * k, 0.04 * k], sole, 'plain', 'y+');
 }
 
-/** A sheet of rusted metal, bolted on. Seat: its middle, up along its long side, front out of its face. */
-export function sheet(s: Sculpt, f: Seat, half: number, tall: number, color: Rgb = RUST): void {
-  s.plate(f.at, f.x.clone().multiplyScalar(half), f.y.clone().multiplyScalar(tall), 0.012, color, f.skin, 'rust');
+/**
+ * A sheet of rusted metal, bolted on. Seat: its middle, up along its long side, front out of its face. It was hammered
+ * around what it covers: folded down its middle by `bend` rad, never flat. `bolts`: a head at each corner, from close.
+ */
+export function sheet(s: Sculpt, f: Seat, half: number, tall: number, color: Rgb = RUST, bend = 0.3, bolts = false): void {
+  for (const side of [1, -1]) {
+    const out = A.copy(f.x).multiplyScalar(side * Math.cos(bend)).addScaledVector(f.z, -Math.sin(bend)).clone();
+    s.plate(f.at.clone().addScaledVector(out, half / 2), out.clone().multiplyScalar(side * half / 2), f.y.clone().multiplyScalar(tall), 0.014, side > 0 ? color : shade(color, 0.9), f.skin, 'rust');
+    if (!bolts) continue;
+    const normal = B.copy(f.z).multiplyScalar(Math.cos(bend)).addScaledVector(f.x, side * Math.sin(bend)).clone();
+    for (const up of [1, -1]) {
+      s.blob(f.at.clone().addScaledVector(out, half * 0.82).addScaledVector(f.y, up * tall * 0.8).addScaledVector(normal, 0.01), normal.clone().multiplyScalar(0.008), 0.017, shade(color, 0.5), f.skin, { sides: 5, rings: 1, tile: 'plain', bulge: 0.2 });
+    }
+  }
 }
 
 /**

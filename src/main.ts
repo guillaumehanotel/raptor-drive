@@ -826,6 +826,8 @@ async function main(): Promise<void> {
     perf.time('terrain', () => terrain.follow(x, z, on ? on.velocity : vehicle.chassis.linvel(), eye));
     perf.time('roads', () => terrain.generator.atlas.prepare(x, z, menu.started ? 1 : 4)); // ms: the menu leaves more time than the road
     perf.time('props', () => { props.update(x, z); leftovers.update(x, z); });
+    // The hordes hand in their pictures during the events: those out of the image are left out.
+    if (zombies.enabled && menu.started) zombies.look(camera, seated && render.mirrors && !!mirrors);
     perf.time('events', () => events.update(dt, vehicle, camera, menu.started && !storm.blind, inside, on));
     daylight.cover(events.weather);
     storm.veil = events.weather.storm;

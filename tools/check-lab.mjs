@@ -99,6 +99,8 @@ try {
       const size = ({ design }) => [design.tall, design.wide, design.long].map((v) => v.toFixed(4)).join();
       const controls = [...document.querySelectorAll('#panel details .range')], before = lab.shown[0].blueprint, was = size(before);
       const first = document.querySelector('#panel details[data-section=morphology] input[type=range]'), name = first.closest('label').title.split(' : ')[0];
+      // Pushed to its end, a gene lands where the generator lets it: a short thick body cannot be as long as the longest.
+      const want = desk.tidy({ ...genome, morphology: { ...genome.morphology, [name]: Number(first.max) } }).morphology[name];
       ui.set(first, first.max);
       await ui.frames(3);
       const grown = lab.shown[0].blueprint, moved = desk.genome.morphology[name];
@@ -106,9 +108,10 @@ try {
       ui.set(list, list.options[list.options.length - 1].value);
       await ui.frames(3);
       out[plan] = {
-        controls: controls.length === count || `${controls.length} réglages pour ${count} gènes`, moved: Math.abs(moved - Number(first.max)) < 1e-6 || moved, regrown: grown !== before && size(grown) !== was,
+        controls: controls.length === count || `${controls.length} réglages pour ${count} gènes`, moved: (Math.abs(moved - want) < 1e-9 && moved > Number(first.min)) || moved, regrown: grown !== before && size(grown) !== was,
         listed: desk.genome.appearance[variety] === Number(list.value), edited: desk.edited && /modifié/.test(ui.fact('Famille')), fit: lab.unfit(desk.genome).length === 0 || lab.unfit(desk.genome),
-        followed: Number(first.value) === desk.genome.morphology[name],
+        // A slider shows no finer than its step.
+        followed: Math.abs(Number(first.value) - desk.genome.morphology[name]) <= Number(first.step) / 2 + 1e-9,
       };
       ui.press('Revenir à la graine');
       out[plan].back = !desk.edited && lab.encode(desk.genome) === lab.encode(lab.born(plan, desk.genome.seed));
@@ -214,6 +217,24 @@ try {
     modes: motion.modes, paused: motion.paused, stepped: motion.stepped, slow: motion.slow, pace: motion.pace, walks: motion.walks,
     feet: worst < 5 || `jusqu’à ${worst} cm par mètre`, measure: /cm par mètre/.test(motion.measure ?? '') || motion.measure, home: motion.home,
   });
+
+  // --- The choice made by eye -----------------------------------------------------------------------------------------------
+  const aside = await page.evaluate(() => {
+    const { ui, desk } = window, out = {}, read = () => JSON.parse(localStorage.getItem('chiendent-selection') ?? '{}');
+    localStorage.removeItem('chiendent-selection');
+    ui.press('Au hasard');
+    out.newborn = ui.button('Écarter de la banque')?.disabled === true; // only what is in the bank can be set aside
+    const banked = document.querySelector('#panel select option[value^="spider:"]');
+    banked.parentElement.value = banked.value;
+    banked.parentElement.dispatchEvent(new Event('change'));
+    const seed = desk.genome.seed;
+    ui.press('Écarter de la banque');
+    out.aside = read().spider?.[0] === seed && !!ui.button('Reprendre dans la banque') && !!ui.button('Copier la sélection (1)');
+    ui.press('Reprendre dans la banque');
+    out.back = Object.keys(read()).length === 0 && !!ui.button('Écarter de la banque') && ui.button('Copier la sélection (0)')?.disabled === true;
+    return out;
+  });
+  report('choix à l’œil : écarter un génome de la banque, le reprendre, copier la sélection', aside);
 
   // --- What happens when it is hit -----------------------------------------------------------------------------------------
   for (const [label, plan] of [['Flétri', 'wilted'], ['Betterave', 'beet'], ['Mygale', 'spider']]) {

@@ -11,15 +11,34 @@ travail après une coupure.
 
 ## Prochaine action
 
-Dans l'ordre (mis à jour le 26/12 à 4h20) :
+Dans l'ordre (mis à jour le 26/12 à 5h30, heure lue sur la machine ; le « 6h30 » écrit plus tôt dans la nuit était une
+estimation fausse) :
 
-1. ~~Première publication~~ : faite et vérifiée en production le 26/12 à 2h00 (`ab902e8`, preuves dans « État de la production »).
-2. ~~Labo interactif (LOT 14)~~ : fait le 26/12 à 2h35, contrôlé par `tools/check-lab.mjs`.
-3. ~~Accessoires (LOT 12)~~ : faits le 26/12 à 4h20, publiés (voir le lot et le journal).
-4. Maintenant, dans cet ordre : passes artistiques avec planches et relectures indépendantes (LOT 18, le labo sert à ça),
-   comportements par famille, outillage d'évolution (LOT 15), quatrième architecture (LOT 16), scénario de performance
-   dédié (LOT 17), validation et déploiement final (LOT 19-20), rapport en 15 points.
-5. Puis la mission 2, sans attendre : `docs/mission-refonte-graphique.md`.
+1. ~~Première publication~~, ~~labo (LOT 14)~~, ~~accessoires (LOT 12)~~ : faits, publiés, vérifiés en production.
+2. **Lot en cours de publication** (voir juste dessous) : manières par famille, outillage d'évolution (LOT 15), passe
+   artistique n° 2, corrections de performance et scénario de foule (LOT 17). Tout est écrit et contrôlé en local ;
+   reste : fin de la comparaison à 300 km/h, `trials.mjs`, `check-lab`, `check-online` local, commit, push, production.
+3. Ensuite : quatrième architecture (LOT 16, Chardon roulant) ; planches manquantes de la passe artistique (Pete à pied
+   poursuivi, le Raptor) et marche du Flétri (point 6 de la relecture) ; validation et déploiement final (LOT 19-20) ;
+   rapport en 15 points.
+4. Puis la mission 2, sans attendre : `docs/mission-refonte-graphique.md`.
+
+### Lot en cours de publication (26/12, 5h30)
+
+- **Manières** (`src/breeds.ts`, `src/chiendent/breed.ts`, `src/zombies.ts`) : la Betterave rugit selon son gène `temper`
+  (`roars`), la Mygale arrive de côté selon `strafe` (`flank`, constantes `FLANK`), les Flétris qui errent se rejoignent
+  selon `pack` (`flock`, constantes `FLOCK`). Contrôle « chaque famille a ses manières » dans `tools/check-chiendent.mjs` :
+  Mygale écartée de 7,3 m puis à 2,9 m du véhicule, Betterave à 0,0 m de la ligne droite pendant sa charge, deux Flétris
+  revenus à 0,6 m l'un de l'autre. La mesure de la Betterave s'arrête à 8 m du véhicule : une fois arrivée elle prend
+  place autour de lui (jusqu'à 3,2 m de côté), ce qui n'est plus la charge.
+- **Évolution** (`tools/chiendent/bank.mjs`, `tools/chiendent/trials.mjs`) : contrôle `terrain` (pentes de 14° et bosses),
+  lignée de chaque génome, rapport `tools/chiendent/bank.report.json`, sélection manuelle `tools/chiendent/selection.json`
+  (boutons « Écarter de la banque » / « Reprendre dans la banque » / « Copier la sélection » du labo), essais de choc
+  simulés sur toute la banque. Nouveau : `deal` répartit à parts égales les visages des Betteraves et les collets des
+  Mygales parmi les génomes gardés (la recherche étale les corps, pas les visages : 30 Betteraves sur 36 avaient le même).
+- **Labo** : « Choc » et « Chute » relèvent d'abord la créature ; `desk.stand` exposé aux outils.
+- **Passe artistique n° 2** : section du même nom plus bas.
+- **Performances** : section « Relecture performances » plus bas, avec ce qui a été fait point par point et les mesures.
 
 Rappels d'outillage : banque à régénérer **sans** `--allow` après chaque changement d'une espèce
 (`node tools/chiendent/bank.mjs --count 36`, ~2 min, puis `--check --count 36`). Les tests du revolver demandent les anciens
@@ -198,8 +217,183 @@ Pas de plantage trouvé. Deux régressions sur les anciens modèles et des trava
 | Allocations à chaque pose (fermetures, noms d'os fabriqués) et dans le corps articulé | boucles simples, os nommés d'avance, vecteur réutilisé |
 | `npm run ride` mesure désormais avec le Chiendent | `hostiles=classic` documenté dans le README pour comparer avec une version plus ancienne |
 
+## Relecture artistique du 26/12 (sous-agent indépendant, sur les planches `scratchpad/shots/art2`)
+
+Notes : **Flétri 7/10, Betterave 5/10, Mygale 3/10.** Verdict sur les dix questions : « partiellement » presque partout,
+« pas en l'état » pour la bande-annonce. À traiter dans cet ordre :
+
+1. **Mygale à refaire en plante** : aujourd'hui une tarentule en poutres (section à pans plats, coude sans nœud, bout en
+   pieu, hanches en tubes au-dessus d'un corps minuscule), 36 génomes = une silhouette en six bruns, rien de végétal,
+   visage invisible de trois quarts et de profil, ton sur ton avec le sable. Demandé : racines à section ronde
+   irrégulière, nœud renflé à chaque articulation, radicelles, pointe fourchue ; hanches noyées dans un collet ; corps
+   ~50 % plus gros, visage remonté ; touffe de feuilles ou fleur sur l'abdomen ; trois gabarits (trapue, haute sur
+   pattes, asymétrique avec une patte cassée) ; une palette avec du vert ou du violet.
+2. **Le choc à 80 km/h** : les corps restent en tas devant le pare-chocs (aucun ne passe sur le capot, aucun membre ne
+   part), poussière en hexagones gris, flaques de sève en aplats pixelisés. Demandé : impulsion vers le haut, corps qui
+   se séparent, bouffées rondes à bord flou, flaques lissées.
+3. **Betterave** : un seul visage pour 36 (demandé : 4 à 5 expressions), pas de vraies défenses (deux défenses courbes
+   aux commissures, dépassant du profil), pattes attachées en X au même point sous le ventre (épaules devant, hanches
+   derrière, cuisses rondes), feuilles en plans pliés (larges, bord ondulé, nervure), version brune lue comme un tonneau,
+   attaque sans anticipation.
+4. **Ancrage et palette** : pas d'ombre de contact au crépuscule ni dans la horde ; palettes beige et gris-vert fondues
+   dans le sable ; un accent saturé par famille ; reflet dans les yeux aux phares.
+5. **Accessoires** : jerrycan flottant sans sangle, poteau de panneau à travers le corps, casque minuscule sur la
+   Betterave, tôles plates non épousées, carton traversé, gilet sans épaisseur, primitives visibles (bidon octogonal,
+   cône à huit pans). Demandé : sangles/ficelles, objets qui épousent, taille adaptée à la famille.
+6. Ensuite : **marche du Flétri** illisible (pas trop courts, bulbe qui ne bascule pas, bras pendants), coudes/épaules
+   sans nœud, yeux géants en boutons, dos pauvre.
+
+**À ne pas casser** : Flétri — pelures en collerette, têtes en chapeau, pousse-antenne, moustaches, lunettes, écarts de
+taille, course bras tendus, objets posés sur un appui naturel. Betterave — face de bouledogue, anneaux concentriques,
+feuilles qui battent, panneau dans le dos. Mygale — crochets et yeux multiples, bottes, touffe de radicelles, silhouette
+dans les phares. Ensemble — trois familles distinctes de loin, échelle face à Pete, gerbe de feuilles, casque qui vole,
+plans de nuit. Non montré par les planches (à produire) : Pete à pied poursuivi, une chute après projection, le Raptor.
+
+### Passe artistique n° 2 : ce qui a été fait (26/12 avant 5h), point par point
+
+Planches regardées : `scratchpad/shots/art3/` (banque des trois familles, visages, chocs, crépuscule), `shots/gear2/`
+(accessoires avant et après), `shots/lod/` (foule de 60).
+
+1. **Mygale** : faite. Pattes à section ronde, nœud à chaque articulation, radicelles, pointe fourchue de près ; corps
+   plus gros porté haut ou bas (gène `height` 0,36 à 0,80 m, troisième axe de la grille de la banque) ; cinq collets
+   (rien, fanes, rosette, pousse, fleur sèche) répartis 8/7/7/7/7 ; palette navet violette. Deux défauts trouvés par
+   les tests et corrigés dans `tend()` : crocs sous le sol chez les grosses têtes basses (7 sur 400), une patte qui
+   manquait son appui de 11 cm chez les plus hautes (genoux écartés selon la hauteur). 400 nouveau-nés : 0 défaut.
+2. **Choc** : fait. Les corps partent de côté et plus ou moins loin, ce qui est léger et pris bas passe par-dessus le
+   capot (`carcass.ts`, `scooped`), bouffées de poussière en boules à bord fondu (`blood.ts`, matériau `haze`), flaques
+   à bord lissé. Borne ajoutée après un échec de `check-chiendent` : une Mygale happée à 150 km/h montait à 17 m et ne
+   retombait pas en 2 s ; l'envol d'un corps happé est limité à 7 m/s vers le haut (`SCOOP`), mesuré ensuite 1,9 m.
+3. **Betterave** : faite. Cinq visages (gène facultatif `face` : renfrognée, sourcil levé, yeux exorbités, paupières
+   lourdes, toutes dents dehors) répartis 8/7/7/7/7 ; défenses de sanglier aux commissures ; cuisses rondes aux quatre
+   attaches ; feuilles larges à bord ondulé et nervure rouge ; palette noire devenue aubergine ; élan avant le coup.
+4. **Ancrage et palette** : fait. Taches de contact sous chaque créature à moins de 75 m (`src/patches.ts`, un appel de
+   dessin), reflet dans l'œil × 1,7, deux palettes du Flétri remplacées (vitelotte violette, chou-rave vert).
+5. **Accessoires** : faits. Tôles pliées en deux et boulonnées de près (`gear.ts` `sheet`), bidons de la Betterave
+   couchés contre le flanc sur une sangle large, casque de chantier × 1,35 sur la Betterave (pièce physique agrandie
+   d'autant), liseré sombre et tissu plus épais au gilet, panneau du Flétri tenu penché hors du corps, bras écartés
+   quand il porte un carton. Restent visibles de très près : bidon à huit pans, cône à huit pans (budget de triangles).
+6. **Marche du Flétri, coudes, yeux, dos** : pas fait, prochain passage.
+
+Planches encore à produire : Pete à pied poursuivi, le Raptor.
+
+## Relecture performances du 26/12 (sous-agent indépendant, lecture seule : estimations, aucune mesure)
+
+Par gravité estimée (fichier:ligne au moment de la relecture) :
+
+1. **Aucun plafond de créatures détaillées** (`zombies.ts` ~1176, 385, 400) : à l'arrêt, jusqu'à 60 squelettes complets
+   (objectif 8 à 12), chacun 2 appels de dessin avec l'ombre. → budget : K plus proches en « près » + ombre, les
+   suivantes en « moyen » sans ombre posées une image sur 3, au-delà d'un second plafond elles restent dans le troupeau.
+2. **Test de choc refait à chaque pas pour rien** autour d'un véhicule lent (`zombies.ts` ~1009) : `rig.strike` pose,
+   alloue ~100 objets et lance des formes, puis le résultat est jeté par `if (w.act === 'attack' && speed < 0.5)`.
+   → remonter ce test avant `rig.strike`.
+3. **Hordes** : 300 à 500 figurines au maillage « loin » (430 à 540 triangles) sans test de champ → index plus grossier
+   sur les mêmes sommets au-delà de ~120 m, test sphère/champ dans `figure()`.
+4. **Rafale de corps articulés** à 300 km/h : aucun plafond par pas ; `MAX_BODIES = 12` compte des créatures (12 Mygales
+   = ~190 corps pour un objectif de ~120) → plafonner en segments, 2 créations par pas au plus.
+5. **Pousse en jeu** : le budget de 1,5 ms n'est pas par image (plusieurs tranches entre deux images), la pousse de
+   l'ancien monde n'est pas annulée → avancer depuis la boucle du jeu, tester la graine entre deux génomes.
+6. **Corps articulés** : `rotation()`, `linvel()`… sans cible (objet neuf à chaque appel), fermetures par segment.
+7. **Niveaux de détail** : pose périmée pendant 1 à 3 images à la promotion (**défaut visible**, correction d'une ligne :
+   `if (!this.fresh || distance < 24 || this.elapsed >= 0.05)`), aucune hystérésis à 19/25/26 m, pas de promotion
+   anticipée sur la trajectoire à 300 km/h.
+8. Créatures derrière la caméra posées et dessinées ; réserves de corps jamais réduites ; `samples()` laisse 2 corps.
+
+### Ce qui a été fait, point par point, et ce que ça donne mesuré (LOT 17, 26/12 vers 5h)
+
+1. **Plafond** : fait (`zombies.ts`, `FULL = 10`, `LIVE = 26`). Parmi les créatures que l'image montre de près, les 10
+   plus proches ont tout (maillage fin, ombre, pieds sur la pente), les 16 suivantes leur squelette et le maillage moyen
+   sans ombre, les autres sont dessinées en figurines parmi leurs semblables. Elles ne sont **pas** posées une image sur
+   trois comme proposé : poser 60 squelettes coûte 0,5 ms, ce n'est pas là qu'est le coût (voir le tableau : ce sont les
+   triangles et les appels de dessin). Vaut aussi pour les anciens modèles.
+2. **Test de choc inutile** : fait, remonté avant `rig.strike`.
+3. **Hordes** : test sphère/champ fait dans `figure()` (le jeu donne le champ avant les événements par `zombies.look`,
+   et garde tout quand les rétroviseurs montrent l'arrière). **Pas** d'index plus grossier au-delà de 120 m : 400
+   figurines coûtent +1,4 à +1,7 ms sur la puce intégrée, le gain ne justifie pas un second maillage par génome.
+4. **Rafale de corps articulés** : plafond en pièces fait (`MAX_PIECES = 120`, en plus des 12 créatures). **Pas** de
+   limite de créations par pas : mesuré, une meute de 36 fauchée à 300 km/h donne un pas de 2,0 à 2,9 ms au pire et
+   0,4 ms en moyenne. Le pic de physique relevé (5,7 à 6,8 ms sur une image) tombe au **tout premier choc de la
+   session**, avec 2 corps au sol, et ne se reproduit pas avec 10 corps et 118 pièces (1,3 ms au pire) : c'est la mise
+   en route du moteur physique, pas le nombre de corps. Non corrigé (existait avant le Chiendent).
+5. **Pousse en jeu** : la pousse d'un monde quitté est maintenant abandonnée entre deux génomes. Le découpage n'a pas
+   changé : une tranche de 1,5 ms rend la main au navigateur, qui dessine l'image si elle est due ; avancer depuis la
+   boucle du jeu rendrait la pousse 5 à 10 fois plus longue et un désert resterait vide plus longtemps.
+6. **Corps articulés** : les lectures de position et de rotation remplissent un objet gardé (Rapier accepte une cible).
+   Les deux fermetures par segment de la lecture des contacts restent.
+7. **Niveaux de détail** : pose périmée corrigée (Chiendent et anciens modèles), seuils à deux bords (18/20 m pour le
+   maillage fin, 24/26 m pour l'ombre, 25/27 m pour le squelette, 3 à 4 rangs pour les paliers du plafond), promotion
+   anticipée sur la trajectoire au-delà de 29 km/h (couloir de 3,5 m, jusqu'à 12 m + 0,8 s de route : 78 m à 300 km/h).
+8. **Derrière la caméra** : hors de l'image et à plus de 4 m de son bord (marge pour l'ombre portée), une créature
+   n'est plus ni posée ni dessinée, sauf rétroviseurs. Réserves limitées à 12 créatures par génome. Les 2 corps de
+   `samples()` restent (une fois par session).
+
+**Foule, avant et après** (`tools/_tmp-crowd.mjs`, outil de travail non versé ; vrai jeu, horloge manuelle, une image
+par pas, attente de la carte par `readPixels` ; **puce intégrée de la tour**, AMD Radeon du Ryzen 7 7700X, 2 cœurs,
+1280×720, ombres activées : une vraie puce graphique, plus rapide que l'UHD 620 du portable de référence, à refaire
+là-bas). Une passe avant, deux après ; l'image vide varie de ±0,8 ms d'une passe à l'autre, donc on lit le **surcoût
+par rapport à l'image vide de la même passe**.
+
+| Scène | Surcoût avant (ms) | Surcoût après (ms) | Appels avant → après | Triangles avant → après |
+|---|---:|---:|---:|---:|
+| 20 créatures autour du véhicule | +3,0 | +2,7 / +2,7 | 268 → 259 | 438 000 → 395 000 |
+| 40 créatures | +4,7 | +3,7 / +3,5 | 321 → 288 | 598 000 → 433 000 |
+| 60 créatures | +6,4 | +4,4 / +4,1 (**−31 à −36 %**) | 360 → 291 | 724 000 → 440 000 |
+| Horde de 400 figurines, toutes dans l'image | +1,7 | +1,5 / +1,4 (≈) | 249 → 250 | 509 000 → 510 000 |
+| Meute de 36 fauchée à 300 km/h | image 21,5 (pire 31) | 22,1 (pire 32) ≈ | — | pièces au sol 139 → 118 |
+
+Image vide : 19,7 ms avant, 19,0 et 20,5 ms après, 220 à 225 appels, 300 000 triangles. JavaScript des créatures dans
+la foule de 60 : pas de simulation 0,1 à 0,2 ms, pose et dessin 0,3 à 0,5 ms. À l'image (`scratchpad/shots/lod/`),
+la foule de 60 se lit pareil avant et après : les figurines sont derrière les 26 premières.
+
+**Parcours de 3 km à 300 km/h**, même protocole qu'à la première publication (`INTEGRATED=1 CORES=2 RUNS=3`, passages
+alternés, rapport `bench-results/chiendent-ride-2/`) : version en ligne (`97fcc5c`, reconstruite dans une copie de
+travail, même nom de fichier que la production) contre cette version.
+
+| | en ligne | cette version |
+|---|---:|---:|
+| Images par seconde | 101,5 (100,9 à 103,0) | 107,0 (106,7 à 108,3) **+5 %** |
+| Image p95 / p99 (ms) | 15,8 / 16,6 | 15,7 / 22,5 (16,4 à 22,7, ≈) |
+| Image la plus longue (ms) | 62 (46 à 67) | 53 (53 à 54) ≈ |
+| Images de plus de 70 ms | 0 | 0 |
+| JavaScript par image (ms) | 4,4 | 4,6 (≈) |
+| Carte graphique par image (ms) | 7,5 | 6,9 (**−8 %**) |
+| Appels de dessin / triangles | 229 / 276 800 | 227 / 271 500 (≈) |
+| Terrain : ms de calcul par seconde | 176 | 183 (**+4 %**, comme la première fois : plus d'images, moins de processeur pour le worker) |
+| Mémoire de la page / du pilote graphique (Mo) | 1 107 / 1 833 | 1 099 / 1 872 (≈ / **+2 %**) |
+
+Terrain complet à 1 200 m 100 % du temps dans les deux cas, aucune parcelle calculée en urgence.
+
+**Mémoire** (`tools/_tmp-memory.mjs`, rendu logiciel : seuls des comptes et le tas après ramasse-miettes forcé sont lus) :
+
+| Moment | Tas JS (Mo) | Géométries / textures sur la carte | Corps physiques / articulations | Troupeaux / peuples / en réserve |
+|---|---:|---:|---:|---:|
+| Départ | 192,5 | 918 / 387 | 35 / 0 | 8 / 1 / 0 |
+| Après 277 fauchées, même désert | 193,2 | 960 / 403 | 35 / 0 | 8 / 1 / 16 |
+| Six déserts poussés, 496 fauchées | 228,4 | 1 040 / 483 | 35 / 0 | 48 / 6 / 96 |
+| Monde suivant n° 1, 538 fauchées | 173,5 | 830 / 395 | 35 / 0 | 8 / 1 / 16 |
+| Monde suivant n° 2, 585 fauchées | 174,2 | 830 / 395 | 35 / 0 | 8 / 1 / 17 |
+| Monde suivant n° 3, 632 fauchées | 174,0 | 829 / 395 | 35 / 0 | 8 / 1 / 16 |
+
+Aucun corps physique ni articulation ne reste après les chocs ; un peuple de désert coûte environ 7 Mo tant que son monde
+est là (six au plus) ; d'un monde au suivant tout revient au même niveau.
+
+**Non mesuré** : le portable de référence (i7-8665U / UHD 620) et un téléphone, impossibles à atteindre d'ici. Les
+triangles par créature dépassent par endroits la cible de la mission (près 3 100 à 4 500 pour une cible de 1 500 à
+4 000 ; loin 430 à 630 pour 150 à 500) : choix assumé pour la lisibilité, coût mesuré ci-dessus.
+
 ## Journal
 
+- 26/12 5h25 — **Passe artistique n° 2, manières, évolution, performances (LOT 15, 17, 18)**. Vérifié sur ce code :
+  `tsc` propre ; `test-chiendent` **110 sur 110** ; banque régénérée (`bank.mjs --count 36`, code 0) puis `--check` :
+  « Banque saine », visages des Betteraves 8/7/7/7/7, collets des Mygales 8/7/7/7/7, habillées 19 / 19 / 15 sur 36, pied
+  en appui à 1,0 cm du sol au pire sur les pentes ; `trials.mjs` : les 108 génomes tiennent leurs 4 essais (immobiles en
+  21,5 s au plus, projetés jusqu'à 389 m à 300 km/h) ; coût des accessoires : 0 hors contrôle sur 400 ; `check-chiendent`
+  complet sur une copie figée : « Tout est bon », 32 contrôles (deux échecs trouvés et traités en route : envol de 17 m
+  d'une Mygale happée à 150 km/h, borné ; mesure de la charge de la Betterave arrêtée à 8 m du véhicule) ; `check-lab` :
+  « Tout est bon », 16 contrôles (le contrôle des curseurs compare maintenant à ce que le générateur corrige, `desk.tidy`,
+  au lieu de supposer qu'aucun gène n'est corrigé : avec la nouvelle banque, la Betterave tirée ne pouvait pas être aussi
+  longue que le maximum) ; `npm run build` passe, JavaScript 6 849 427 → 6 864 219 octets (+0,2 %) ; `check-online` sur le
+  build local, carte graphique : « Tout est bon » (ouverture, partie, autre monde, rencontre, préférences, labo).
+  Mesures de foule, parcours à 300 km/h et mémoire : section « Relecture performances ».
 - 26/12 4h20 — **LOT 12, accessoires**. Vérifié : `tsc` propre ; `test-chiendent` **110 sur 110** (4 nouveaux : compatibilité
   des anciens génomes ×3, garde-robes par désert) ; banque régénérée, **corps identiques au chiffre près à la banque publiée**
   (36/36 ×3), habillées 19 / 19 / 15 sur 36, chaque objet présent au moins une fois, « Banque saine », reproduite à l'identique

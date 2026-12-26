@@ -123,12 +123,14 @@ export class Bulb {
  * `bones[i]` carries the stretch from `joints[i]` to `joints[i + 1]`.
  * `haunch`: for a limb as thick as the body is, it starts closed and at that share of its radius, and swells out of the
  * body like a muscle, where an open end would stick out of it.
+ * `knuckle`: how much it swells at its joints, the same for all or one for each joint.
  */
 export function limb(sculpt: Sculpt, o: {
   joints: THREE.Vector3[]; bones: number[]; radii: number[]; colors: Rgb[]; sides: number; rings: number;
-  knuckle?: number; collar?: number; haunch?: number; wobble?: number; seed?: number; look?: Partial<TubeLook>; anchor?: Skin; blend?: number;
+  knuckle?: number | number[]; collar?: number; haunch?: number; wobble?: number; seed?: number; look?: Partial<TubeLook>; anchor?: Skin; blend?: number;
 }): void {
   const n = o.bones.length, stations: Station[] = [], seed = o.seed ?? 0, blend = o.blend ?? 0.3, p = v3();
+  const knot = (joint: number) => (typeof o.knuckle === 'number' ? o.knuckle : o.knuckle?.[joint] ?? 0);
   for (let i = 0; i < n; i++) for (let k = i ? 1 : 0; k <= o.rings; k++) {
     const u = k / o.rings, f = (i + u) / n;
     along(o.joints, f, p);
@@ -138,7 +140,7 @@ export function limb(sculpt: Sculpt, o: {
     }
     let r = lerp(o.radii[i], o.radii[i + 1], u);
     const swell = (x: number) => Math.exp(-((x / 0.2) ** 2));
-    if (o.knuckle) r *= 1 + o.knuckle * ((i > 0 ? swell(u) : 0) + (i < n - 1 ? swell(1 - u) : 0));
+    if (o.knuckle) r *= 1 + (i > 0 ? knot(i) * swell(u) : 0) + (i < n - 1 ? knot(i + 1) * swell(1 - u) : 0);
     if (o.collar && i === 0) r *= 1 + o.collar * Math.exp(-((u / 0.25) ** 2));
     if (o.haunch && i === 0) r *= o.haunch + (1 - o.haunch) * Math.sin((Math.min(1, u / 0.3) * Math.PI) / 2);
     let skin: Skin = bind(o.bones[i]);
@@ -173,13 +175,15 @@ export function tendril(sculpt: Sculpt, o: {
   return at;
 }
 
+/** The light at the bottom of an eye gives back more than it gets: it is what headlights catch first at night. */
+const GLEAM = 1.7;
 /** A hollow eye flat against the skin, and the pale light at the bottom of it. `stray`: where that light looks, in shares of the eye. */
 export function socket(sculpt: Sculpt, o: { at: THREE.Vector3; out: THREE.Vector3; size: number; skin: Skin; sides: number; dark: Rgb; light?: Rgb; pupil?: number; stray?: [number, number] }): void {
   const { at, out: n, size } = o, across = v3().crossVectors(UP, n).normalize(), upward = v3().crossVectors(n, across);
   sculpt.blob(at.clone().addScaledVector(n, -size * 0.16), n.clone().multiplyScalar(size * 0.24), size, o.dark, o.skin, { tile: 'hollow', sides: o.sides, rings: 3, bulge: 0.2 });
   if (!o.light) return;
   const [x, y] = o.stray ?? [0, 0];
-  sculpt.blob(at.clone().addScaledVector(n, size * 0.12).addScaledVector(across, size * x).addScaledVector(upward, size * y), n.clone().multiplyScalar(size * 0.1), size * (o.pupil ?? 0.26), o.light, o.skin, { sides: Math.max(5, Math.round(o.sides * 0.7)), rings: 2, bulge: 0.3 });
+  sculpt.blob(at.clone().addScaledVector(n, size * 0.12).addScaledVector(across, size * x).addScaledVector(upward, size * y), n.clone().multiplyScalar(size * 0.1), size * (o.pupil ?? 0.26), shade(o.light, GLEAM), o.skin, { sides: Math.max(5, Math.round(o.sides * 0.7)), rings: 2, bulge: 0.3 });
 }
 
 /**

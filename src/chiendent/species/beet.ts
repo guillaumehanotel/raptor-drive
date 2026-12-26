@@ -58,6 +58,7 @@ const SCHEMA: Schema = {
     brow: { min: 0.8, max: 1.5, about: 'Taille des sourcils' },
     eyes: { min: 0.7, max: 1.2, about: 'Taille des yeux' },
     wonky: { min: 0, max: 0.4, about: 'Un œil plus gros que l’autre' },
+    face: { min: 0, max: 4, whole: true, optional: true, about: 'Tête : renfrognée, sourcil levé, yeux exorbités, paupières lourdes, toutes dents dehors' },
     rings: { min: 0, max: 1, about: 'Anneaux marqués' },
     dust: { min: 0, max: 5, whole: true, about: 'Poussière du désert où elle a poussé' },
   },
@@ -80,7 +81,7 @@ const HABITS: Record<string, Habit> = { head: { odds: 0.16 }, back: { odds: 0.24
 const THINGS: Record<string, Thing[]> = { head: ['hardhat', 'sheet'], back: ['sack', 'can', 'carton', 'sign'], coat: ['vest'] };
 const SLOTS = ['back', 'head', 'coat'];
 
-interface Palette { rear: Rgb; mid: Rgb; front: Rgb; root: Rgb; tip: Rgb; stem: Rgb; leaf: Rgb; dead: Rgb; brow: Rgb; tile: 'skin' | 'husk'; band?: Rgb }
+interface Palette { rear: Rgb; mid: Rgb; front: Rgb; root: Rgb; tip: Rgb; stem: Rgb; leaf: Rgb; dead: Rgb; brow: Rgb; tile: 'skin' | 'husk'; band?: Rgb; fade?: Rgb }
 const palette = (rear: number, mid: number, front: number, root: number, tip: number, stem: number, leaf: number, dead: number, brow: number, tile: Palette['tile'] = 'skin'): Palette =>
   ({ rear: rgb(rear), mid: rgb(mid), front: rgb(front), root: rgb(root), tip: rgb(tip), stem: rgb(stem), leaf: rgb(leaf), dead: rgb(dead), brow: rgb(brow), tile });
 const PALETTES: Palette[] = [
@@ -88,7 +89,8 @@ const PALETTES: Palette[] = [
   palette(0xc98a2c, 0xdca43a, 0xc7902e, 0x8a5a26, 0xe0c890, 0xd9a03a, 0x5a8038, 0xa8793c, 0x5a3516), // golden
   { ...palette(0xb3475f, 0xcf6f82, 0xc0586c, 0x7a3444, 0xe8c8c0, 0xc2456a, 0x4a7a3a, 0x94643a, 0x4a1f2c), band: rgb(0xf0dcd0) }, // chioggia
   palette(0xcbbf9a, 0xded3ae, 0xc9bc94, 0x8a7a58, 0xe8dfc4, 0xb8c078, 0x5f8a3c, 0xa88a48, 0x4f432e, 'husk'), // sugar beet
-  palette(0x2f2630, 0x443646, 0x372c3a, 0x241c24, 0x8f7a80, 0x6a2a52, 0x38562e, 0x6e5030, 0x120c12), // black
+  // The black one dries to a dusty mauve: straw over it turns it into a brown barrel.
+  { ...palette(0x34213c, 0x52305a, 0x43284c, 0x281a2c, 0x9a7f92, 0xa82a6e, 0x3f6a38, 0x70553a, 0x140b16), fade: rgb(0x6f5878) }, // black
   palette(0xc2567a, 0xe07a9a, 0xcc5f84, 0x8a3a54, 0xf0c8d0, 0xd8487a, 0x4f8040, 0x9a6a3a, 0x561c34), // pink
 ];
 const STRAW = rgb(0xbfa56a), DARK = rgb(0x1a1012), GLINT = rgb(0xf0d8a0), IVORY = rgb(0xe6dcc0);
@@ -121,6 +123,8 @@ const FORE = 0.69, HIND = 0.3;
 /** Which bone carries the skin, along the body. */
 const skinOf = (at: Record<string, number>) => (t: number): Skin =>
   t < 0.42 ? bind(at.body) : t < 0.58 ? { a: at.body, b: at.chest, w: (t - 0.42) / 0.16 } : t < 0.7 ? bind(at.chest) : t < 0.84 ? { a: at.chest, b: at.head, w: (t - 0.7) / 0.14 } : bind(at.head);
+/** How much bigger than a man's its hard hat is. */
+const HAT = 1.35;
 /** The hard hat: on top of its head, behind the brow, small on a head that size and never straight. */
 function helmet(g: Genome) {
   const { bulb } = trunk(g), rng = stream(g, 'hat'), out = bulb.normal(0.875, 0), yaw = rng.bell() * 0.6;
@@ -184,7 +188,7 @@ function design(g: Genome): Design {
   if (wears(g, 'head') === 1) {
     const hat = helmet(g);
     bone('hat', at.head, hat.at);
-    shed.push({ name: 'hat', bone: at.hat, at: hat.at.clone().addScaledVector(hat.up, 0.07), axis: hat.up, half: 0.07, radius: 0.16, mass: 0.4, hold: 4 });
+    shed.push({ name: 'hat', bone: at.hat, at: hat.at.clone().addScaledVector(hat.up, 0.07 * HAT), axis: hat.up, half: 0.07 * HAT, radius: 0.16 * HAT, mass: 0.5, hold: 4 });
   }
   if (wears(g, 'back') === 3) {
     const { box } = burden(g);
@@ -237,7 +241,7 @@ function design(g: Genome): Design {
 function* grow(g: Genome, d: Design, s: Sculpt, detail: number, thrift = 0): Generator<void, void, void> {
   const m = g.morphology, a = g.anatomy, look = g.appearance, q = quality(detail, thrift), { bulb } = trunk(g), at = d.at, R = m.girth;
   const pal = PALETTES[look.palette], dry = look.dry, rng = stream(g, 'skin');
-  const pale = (c: Rgb) => mix(c, STRAW, 0.35 * dry);
+  const pale = (c: Rgb) => mix(c, pal.fade ?? STRAW, 0.35 * dry);
   const rear = pale(pal.rear), mid = pale(pal.mid), front = pale(pal.front), leafColor = mix(pal.leaf, pal.dead, 0.2 + 0.7 * dry);
 
   // --- The body: one root, rings around it ----------------------------------------------------------------------------
@@ -253,32 +257,65 @@ function* grow(g: Genome, d: Design, s: Sculpt, detail: number, thrift = 0): Gen
 
   // --- The face, on the blunt end: small furious eyes under one heavy brow, a jaw that juts out ---------------------------
   const head = bind(at.head), jaw = bind(at.jaw);
+  // Five ways of being in a bad mood: scowling, one brow up, eyes popping, heavy lids, all teeth out.
+  const face = look.face ?? 0;
   if (q.mid) {
     for (const side of [1, -1]) {
-      const size = 0.15 * R * look.eyes * (1 + side * look.wonky), [es, et] = bulb.cap(side * 0.4, 0.2), p = bulb.surface(es, et), n = bulb.normal(es, et);
-      socket(s, { at: p, out: n, size, skin: head, sides: q.sides(10), dark: DARK, light: GLINT, pupil: 0.3, stray: [-side * 0.25, -0.1] });
+      const raised = face === 1 && side > 0, wide = face === 2 ? 1.38 : face === 1 ? (raised ? 1.22 : 0.86) : 1;
+      const size = 0.15 * R * look.eyes * (1 + side * look.wonky) * wide, [es, et] = bulb.cap(side * 0.4, face === 2 ? 0.23 : 0.2), p = bulb.surface(es, et), n = bulb.normal(es, et);
+      socket(s, { at: p, out: n, size, skin: head, sides: q.sides(10), dark: DARK, light: GLINT, pupil: face === 2 ? 0.17 : 0.3, stray: face === 2 ? [-side * 0.1, 0.04] : face === 3 ? [-side * 0.2, -0.4] : [-side * 0.25, -0.1] });
+      if (face === 3) {
+        // The lid comes down over half of the eye.
+        const across = v3().crossVectors(UP, n).normalize(), upward = v3().crossVectors(n, across);
+        s.blob(p.clone().addScaledVector(upward, size * 0.52).addScaledVector(n, size * 0.02), across.multiplyScalar(size * 1.08), size * 0.66, shade(front, 0.86), head, { sides: q.sides(8), rings: 3, tile: 'plain', bulge: 0.4 });
+      }
       // The brow comes down to the middle: it never looks anything but angry.
-      const low = 0.2 + 0.17 * look.eyes - 0.14 * look.mood, thick = 0.075 * R * look.brow;
-      const pts = [[side * 0.1, low], [side * 0.42, 0.43 + 0.05 * look.brow], [side * 0.76, 0.36 + 0.1 * look.mood]].map(([u, v]) => { const [bs, bt] = bulb.cap(u, v); return bulb.surface(bs, bt, v3(), 0.07); });
+      const low = 0.2 + 0.17 * look.eyes - 0.14 * look.mood, thick = 0.075 * R * look.brow * (face === 2 ? 0.8 : face === 3 ? 1.15 : 1);
+      const line = raised ? [[0.16, 0.5], [0.44, 0.7], [0.76, 0.52]]
+        : face === 2 ? [[0.2, 0.58], [0.44, 0.7], [0.7, 0.64]]
+        : face === 3 ? [[0.1, 0.43], [0.42, 0.5], [0.78, 0.4]]
+        : [[0.1, low - (face === 4 ? 0.05 : face === 1 ? 0.03 : 0)], [0.42, 0.43 + 0.05 * look.brow + (face === 4 ? 0.04 : 0)], [0.76, 0.36 + 0.1 * look.mood + (face === 4 ? 0.08 : 0)]];
+      const pts = line.map(([u, v]) => { const [bs, bt] = bulb.cap(side * u, v); return bulb.surface(bs, bt, v3(), 0.07); });
       limb(s, { joints: pts, bones: [at.head, at.head], radii: [thick * 1.25, thick * 1.1, thick * 0.55], colors: [pal.brow, pal.brow, shade(pal.brow, 1.35)], sides: q.sides(7), rings: q.rings(3), look: { start: 'point', rooted: 0, tile: 'bark', bulge: 0.9 } });
     }
   }
   // The mouth: a dark gash, and under it a lip that sticks out further than the rest of the face.
   const gash: THREE.Vector3[] = [], lip: THREE.Vector3[] = [], n = q.fine ? 8 : 5, width = 0.62, level = -0.3;
+  // A sneer lifts one corner, a slack mouth lets the other hang, a mouth that shouts or shows its teeth gapes.
+  const gape = face === 2 ? 1.75 : face === 4 ? 1.45 : 1;
   for (let i = 0; i <= n; i++) {
-    const u = (i / n - 0.5) * 2 * width, sag = 0.1 * (1 - (u / width) ** 2);
-    const [gs, gt] = bulb.cap(u, level + sag * 0.3), [ls, lt] = bulb.cap(u * 1.08, level - 0.17 * m.jaw + sag * 0.2 - 0.02);
+    const u = (i / n - 0.5) * 2 * width, sag = 0.1 * (1 - (u / width) ** 2) * (face === 3 ? 1.9 : 1);
+    const skew = face === 1 ? 0.1 * (u / width) : face === 3 ? -0.07 * Math.max(0, -u / width) : 0, drop = face === 2 ? 0.07 : face === 4 ? 0.04 : 0;
+    const [gs, gt] = bulb.cap(u, level + sag * 0.3 + skew), [ls, lt] = bulb.cap(u * 1.08, level - 0.17 * m.jaw + sag * 0.2 - 0.02 + skew - drop);
     gash.push(bulb.surface(gs, gt, v3(), 0.015));
     lip.push(bulb.surface(ls, lt, v3(), 0.02 + 0.2 * m.jaw * (1 - 0.5 * (u / width) ** 2)));
   }
-  if (q.mid) s.tube(gash.map((p, i) => ({ at: p, r: 0.085 * R * Math.sin(Math.PI * (i + 0.6) / (n + 1.2)) + 0.006, flat: 0.45, skin: head, color: DARK })), { sides: q.sides(6), tile: 'hollow', bulge: 0.5, up: AHEAD, steady: true });
+  if (q.mid) s.tube(gash.map((p, i) => ({ at: p, r: (0.085 * R * Math.sin(Math.PI * (i + 0.6) / (n + 1.2)) + 0.006) * gape, flat: 0.45, skin: head, color: DARK })), { sides: q.sides(6), tile: 'hollow', bulge: 0.5, up: AHEAD, steady: true });
   s.tube(lip.map((p, i) => ({ at: p, r: 0.105 * R * m.jaw * (0.45 + 0.55 * Math.sin(Math.PI * (i + 0.5) / (n + 1))), skin: i === 0 || i === n ? { a: at.head, b: at.jaw, w: 0.5 } : jaw, color: mix(front, pal.root, 0.35) })), { sides: q.sides(7), tile: 'plain', bulge: 0.8, up: AHEAD, steady: true, lumps: 0.06, grain: 14, seed: g.seed });
+  const stub = (u: number, length: number, r: number, flat: boolean, tilt = 0.5) => {
+    const [ts, tt] = bulb.cap(u, level - 0.1 * m.jaw), base = bulb.surface(ts, tt, v3(), 0.16 * m.jaw);
+    tendril(s, { base, dir: v3(u * tilt, 1, 0.35), droop: v3(0, 0.2, -1), bend: 0.5, length, r, tip: flat ? r * 0.72 : 0.006, skin: jaw, color: mix(IVORY, pal.tip, 0.4), end: IVORY, sides: q.sides(flat ? 5 : 6), rings: q.fine && !flat ? 3 : 2, look: { rooted: 0.3, tile: 'plain', end: flat ? 'flat' : 'point' } });
+  };
   if (a.tusks && q.mid) {
-    const places = a.tusks === 3 ? [-0.46, -0.2, 0.2, 0.46] : [-0.36, 0.36];
-    places.forEach((u, k) => {
-      const [ts, tt] = bulb.cap(u, level - 0.1 * m.jaw), base = bulb.surface(ts, tt, v3(), 0.16 * m.jaw), broken = a.tusks === 2 && k === 0, size = (a.tusks === 3 ? 0.6 : 1) * R / 0.38;
-      tendril(s, { base, dir: v3(u * 0.5, 1, 0.35), droop: v3(0, 0.2, -1), bend: 0.5, length: (broken ? 0.07 : 0.17) * size, r: 0.034 * size, tip: broken ? 0.024 * size : 0.006, skin: jaw, color: mix(IVORY, pal.tip, 0.4), end: IVORY, sides: q.sides(6), rings: q.fine ? 3 : 2, look: { rooted: 0.3, tile: 'plain', end: broken ? 'flat' : 'point' } });
-    });
+    // Tusks like a boar's: out of the corners of its mouth, then up and back along its cheeks.
+    const size = R / 0.38, scale = a.tusks === 3 ? 0.68 : 1;
+    for (const side of [1, -1]) {
+      const broken = a.tusks === 2 && side < 0, [ts, tt] = bulb.cap(side * 0.6, level - 0.07 * m.jaw + (face === 1 ? side * 0.09 : 0)), base = bulb.surface(ts, tt, v3(), 0.1 * m.jaw);
+      tendril(s, {
+        base, dir: v3(side * 0.8, 0.3, 0.55), droop: v3(-side * 0.3, 1, -0.3), bend: 1.3, length: (broken ? 0.11 : 0.3) * size * scale, r: 0.05 * size * scale, tip: broken ? 0.036 * size * scale : 0.006,
+        skin: jaw, color: mix(IVORY, pal.tip, 0.5), end: IVORY, sides: q.sides(7), rings: q.fine ? 5 : 3, look: { rooted: 0.3, tile: 'plain', end: broken ? 'flat' : 'point', bulge: 0.6 },
+      });
+    }
+    if (a.tusks === 3) for (const u of [-0.22, 0.22]) stub(u, 0.1 * size, 0.026 * size, false);
+  }
+  // All teeth out: a row of square ones standing on its lower lip, never two the same height.
+  if (face === 4 && q.mid) {
+    const teeth = q.fine ? 6 : 4, size = R / 0.38, bite = stream(g, 'teeth');
+    for (let k = 0; k < teeth; k++) {
+      const u = ((k + 0.5) / teeth - 0.5) * 0.8;
+      if (a.tusks === 3 && Math.abs(Math.abs(u) - 0.22) < 0.06) { bite.range(0, 1); continue; }
+      stub(u, bite.range(0.05, 0.085) * size, 0.027 * size, true, 0.15);
+    }
   }
   yield;
 
@@ -287,6 +324,17 @@ function* grow(g: Genome, d: Design, s: Sculpt, detail: number, thrift = 0): Gen
     const name = d.bones[leg.upper].name, isFore = name.startsWith('fore'), thick = stump(g, isFore);
     const hip = d.bones[leg.upper].at, knee = d.bones[leg.lower].at, foot = leg.end, anchor = bind(isFore ? at.chest : at.body);
     const inside = hip.clone().lerp(bulb.center(isFore ? FORE : HIND), 0.3);
+    // A shoulder, a haunch: round on its flank, and it rolls under the skin when the leg goes.
+    if (q.mid) {
+      const along = isFore ? FORE : HIND, out = hip.clone().sub(bulb.center(along)).normalize(), down = knee.clone().sub(hip).normalize();
+      const middle = hip.clone().lerp(knee, 0.2).addScaledVector(out, 0.035 * thick);
+      // Never longer than the thigh it sits on, and never down to the ground on short legs.
+      let half = Math.min(0.19 * thick, 0.62 * hip.distanceTo(knee)), round = Math.min(0.168 * thick, 1.6 * half);
+      const reach = Math.hypot(half * down.y, round), most = middle.y - 0.06;
+      if (reach > most) { half *= most / reach; round *= most / reach; }
+      s.blob(middle, down.multiplyScalar(half), round, mix(tone(along), pal.root, 0.22),
+        { a: isFore ? at.chest : at.body, b: leg.upper, w: 0.7 }, { sides: q.sides(9), rings: 3, tile: pal.tile, bulge: 0.5, tip: mix(tone(along), pal.root, 0.5) });
+    }
     // Where it enters the hoof the leg is cut across, and the low side of that cut stays above the ground.
     const slant = Math.hypot(foot.x - knee.x, foot.z - knee.z) / foot.distanceTo(knee), cut = Math.min(0.1 * thick, (foot.y - 0.01) / Math.max(0.1, slant));
     limb(s, {
@@ -328,11 +376,13 @@ function* grow(g: Genome, d: Design, s: Sculpt, detail: number, thrift = 0): Gen
     const spread = count > 1 ? k / (count - 1) - 0.5 : 0, row = k % 2, along = 0.74 - 0.07 * row + rng.range(-0.02, 0.02), theta = spread * 1.5 + rng.range(-0.08, 0.08);
     const base = bulb.surface(along, theta, v3(), -0.05), out = bulb.normal(along, theta);
     s.leaf({
-      base, dir: out.clone().add(v3(0, 0.25, -0.5 - 0.35 * row)), face: v3(0, 0.35, 1).addScaledVector(out, 0.3), length: (0.56 + 0.22 * row) * size * rng.range(0.8, 1.15), width: 0.3 * size * rng.range(0.85, 1.2),
-      rows: q.fine ? 6 : q.mid ? 4 : 3, bend: 1.5 * rng.range(0.8, 1.25), curl: 1, fold: 0.5,
+      base, dir: out.clone().add(v3(0, 0.25, -0.5 - 0.35 * row)), face: v3(0, 0.35, 1).addScaledVector(out, 0.3), length: (0.56 + 0.22 * row) * size * rng.range(0.8, 1.15), width: 0.43 * size * rng.range(0.85, 1.2),
+      rows: q.fine ? 7 : q.mid ? 5 : 3, bend: 1.5 * rng.range(0.8, 1.25), curl: 1, fold: 0.42,
+      // A beet leaf: broad, its edge waving, a red rib down the middle of it.
+      ruffle: q.mid ? 0.2 : 0, waves: 2.3, vein: pal.stem,
       color: pal.stem, ramp: (t) => t < 0.3 ? pal.stem : mix(mix(pal.stem, leafColor, Math.min(1, (t - 0.3) / 0.12)), pal.dead, (0.2 + 0.6 * dry) * Math.max(0, (t - 0.6) / 0.4)), skin: sway,
       // A long stem, then the blade.
-      shape: (t) => t < 0.3 ? 0.14 : 0.14 + 0.86 * Math.sin(Math.PI * ((t - 0.3) / 0.7) ** 0.8) ** 0.7,
+      shape: (t) => t < 0.26 ? 0.1 : 0.1 + 0.9 * Math.sin(Math.PI * ((t - 0.26) / 0.74) ** 0.72) ** 0.5,
     });
   }
   yield;
@@ -360,20 +410,23 @@ function outfit(g: Genome, d: Design, s: Sculpt, q: Detail): void {
   const at = d.at, { bulb } = trunk(g), R = g.morphology.girth, rng = stream(g, 'gear'), skinAt = skinOf(at), head = wears(g, 'head'), back = wears(g, 'back');
   if (wears(g, 'coat')) {
     // A work vest thrown over its back like a rug, open under the belly.
-    const o = VEST_COLORS[rng.int(0, 1)], from = 0.34, span = 0.3, lift = 0.045, row = (share: number, color: Rgb, off = 0): Hem => ({ s: from + share * span, lift: lift + off, color });
+    const o = VEST_COLORS[rng.int(0, 1)], from = 0.34, span = 0.3, lift = 0.058, row = (share: number, color: Rgb, off = 0): Hem => ({ s: from + share * span, lift: lift + off, color });
     const rows: Hem[] = q.fine
-      ? [{ s: from - 0.012, lift: 0.004, color: shade(o, 0.55), shut: -1 }, row(0, o), row(0.2, o), row(0.2, BAND, 0.004), row(0.36, BAND, 0.004), row(0.36, o), row(0.64, o), row(0.64, BAND, 0.004), row(0.8, BAND, 0.004), row(0.8, o), row(1, o), { s: from + span + 0.012, lift: 0.004, color: shade(o, 0.8), shut: 1 }]
+      ? [{ s: from - 0.012, lift: 0.004, color: shade(o, 0.45), shut: -1 }, row(0, shade(o, 0.6)), row(0.05, o), row(0.2, o), row(0.2, BAND, 0.004), row(0.36, BAND, 0.004), row(0.36, o), row(0.64, o), row(0.64, BAND, 0.004), row(0.8, BAND, 0.004), row(0.8, o), row(0.95, o), row(1, shade(o, 0.6)), { s: from + span + 0.012, lift: 0.004, color: shade(o, 0.45), shut: 1 }]
       : q.mid ? [row(0, o), row(0.2, o), row(0.2, BAND), row(0.36, BAND), row(0.36, o), row(1, o)] : [row(0, o), row(0.28, BAND), row(1, o)];
     wrap(s, bulb, rows, { from: -2.1, to: 2.1, cols: q.fine ? 11 : q.mid ? 7 : 5, skin: skinAt });
   }
   if (head === 1) {
     const hat = helmet(g);
-    hardhat(s, seat(hat.at, hat.up, hat.front, bind(at.hat)), q, HAT_COLORS[hat.tint]);
+    // On a head that size a hat is lost: this one was made for a bigger skull than a man's.
+    const f = seat(hat.at, hat.up, hat.front, bind(at.hat));
+    for (const axis of [f.x, f.y, f.z]) axis.multiplyScalar(HAT);
+    hardhat(s, f, q, HAT_COLORS[hat.tint]);
   } else if (head === 2) {
     // Sheets of metal bolted where the horned ones wore iron: on its brow, on its shoulders.
     const [fs, ft] = bulb.cap(0, 0.74);
-    sheet(s, laid(bulb.surface(fs, ft, v3(), 0.035), bulb.normal(fs, ft), UP, bind(at.head)), 0.52 * R, 0.25 * R);
-    if (q.mid) for (const side of [1, -1]) sheet(s, laid(bulb.surface(0.63, side * 0.95, v3(), 0.035), bulb.normal(0.63, side * 0.95), bulb.tangent(0.63), bind(at.chest)), 0.38 * R, 0.42 * R, rng.chance(0.5) ? rgb(0x7a4a34) : rgb(0x8c6648));
+    sheet(s, laid(bulb.surface(fs, ft, v3(), 0.045), bulb.normal(fs, ft), UP, bind(at.head)), 0.52 * R, 0.25 * R, undefined, 0.34, q.fine);
+    if (q.mid) for (const side of [1, -1]) sheet(s, laid(bulb.surface(0.63, side * 0.95, v3(), 0.035), bulb.normal(0.63, side * 0.95), bulb.tangent(0.63), bind(at.chest)), 0.38 * R, 0.42 * R, rng.chance(0.5) ? rgb(0x7a4a34) : rgb(0x8c6648), 0.3, q.fine);
   }
   const rope = (along: number, from: number, to: number) => { if (q.mid) wrap(s, bulb, [{ s: along - 0.012, lift: 0.03, color: ROPE }, { s: along + 0.012, lift: 0.03, color: shade(ROPE, 1.15) }], { from, to, cols: q.fine ? 10 : 6, skin: skinAt, tile: 'bark' }); };
   if (back === 1) {
@@ -387,10 +440,11 @@ function outfit(g: Genome, d: Design, s: Sculpt, q: Detail): void {
     // Two jerrycans, one on each flank, on a rope over its back.
     const first = rng.int(0, 2);
     [1, -1].forEach((side, i) => {
-      const out = bulb.normal(0.46, side * 1.2);
-      can(s, seat(bulb.surface(0.46, side * 1.2).addScaledVector(out, 0.09), UP, out, skinAt(0.46)), q, CAN_COLORS[(first + i) % 3]);
+      // Flat against its flank, hanging from the strap: not standing in the air beside it.
+      const out = bulb.normal(0.46, side * 1.25);
+      can(s, laid(bulb.surface(0.46, side * 1.25).addScaledVector(out, 0.088), out, UP, skinAt(0.46)), q, CAN_COLORS[(first + i) % 3]);
     });
-    rope(0.46, -1.3, 1.3);
+    if (q.mid) wrap(s, bulb, [{ s: 0.46 - 0.028, lift: 0.028, color: shade(ROPE, 0.8) }, { s: 0.46, lift: 0.04, color: ROPE }, { s: 0.46 + 0.028, lift: 0.028, color: shade(ROPE, 1.1) }], { from: -1.5, to: 1.5, cols: q.fine ? 12 : 7, skin: skinAt, tile: 'bark' });
   } else if (back === 3) {
     const { box } = burden(g);
     carton(s, seat(box.at, box.up, AHEAD, bind(at.load)), q, box.half, [rng.next(), rng.next(), rng.next(), rng.next()], true);
@@ -416,7 +470,9 @@ function pose(p: Poser, g: Genome, motion: Motion): void {
   const duty = charging ? DUTY.chase : DUTY.walk, stride = charging ? d.stride.chase : d.stride.walk, cover = moving ? stride * duty : 0;
   const act = mode === 'attack' ? phase * d.acts.attack : mode === 'roar' ? phase * d.acts.roar : -1;
   // The blow: it gathers itself, then throws its head up and forward.
-  const gather = mode === 'attack' ? window01(act, 0, 0.3) * (1 - window01(act, 0.32, 0.44)) : 0;
+  // It gathers itself as far down as its jaw has room above the ground.
+  const room = Math.min(1, Math.max(0.6, (d.bones[at.jaw].at.y - 0.05) / 0.3));
+  const gather = mode === 'attack' ? room * window01(act, 0, 0.3) * (1 - window01(act, 0.32, 0.44)) : 0;
   const thrust = mode === 'attack' ? window01(act, 0.32, 0.44) * (1 - window01(act, 0.55, 0.9)) : 0;
   // The threat: head down, one front leg scraping the ground twice.
   const threat = mode === 'roar' ? window01(act, 0, 0.25) * (1 - window01(act, 1.4, 1.7)) : 0, scrape = mode === 'roar' ? (act / 0.62) % 1 : 0;
@@ -438,16 +494,18 @@ function pose(p: Poser, g: Genome, motion: Motion): void {
     roll = gait.roll * beat;
     yaw = 0.05 * wave(phase + 0.25);
   } else {
-    body.y += 0.008 * wave(phase) - 0.06 * gather - 0.03 * threat;
-    body.z += -0.12 * gather + 0.3 * thrust - 0.05 * threat;
-    pitch = 0.012 * wave(phase + 0.2) + 0.14 * gather - 0.2 * thrust + 0.16 * threat;
+    // It sits back on its haunches, head down, before it throws itself: what is about to hit is seen coming.
+    body.y += 0.008 * wave(phase) - 0.09 * gather - 0.03 * threat;
+    body.z += -0.2 * gather + 0.34 * thrust - 0.05 * threat;
+    pitch = 0.012 * wave(phase + 0.2) + 0.2 * gather - 0.24 * thrust + 0.16 * threat;
+    roll = 0.035 * gather * Math.sin(act * 46);
     yaw = 0.02 * wave(phase);
   }
   turn(p.q[at.body], pitch, yaw, roll);
   turn(p.q[at.chest], charging ? -0.5 * gait.rock * Math.sin((phase - 0.12) * TAU) : 0.03 * twice * (moving ? 1 : 0), moving ? 0.07 * wave(phase + 0.1) : 0, moving && !charging ? -0.5 * roll : 0);
   // The head: low when it charges, nodding when it walks, looking about when it waits.
   const nod = charging ? 0.2 + 0.05 * twice : moving ? 0.05 + 0.06 * Math.cos(phase * 2 * TAU + 0.8) : 0.04 * wave(phase + 0.35);
-  turn(p.q[at.head], nod + 0.3 * gather - 0.55 * thrust + 0.28 * threat + (threat ? 0.06 * wave(act * 5) : 0), moving ? 0.04 * wave(phase + 0.3) : 0.16 * wave(phase + 0.2) * (1 - threat), threat ? 0.1 * wave(act * 2.5) : 0.03 * beat);
+  turn(p.q[at.head], nod + 0.42 * gather - 0.6 * thrust + 0.28 * threat + (threat ? 0.06 * wave(act * 5) : 0), moving ? 0.04 * wave(phase + 0.3) : 0.16 * wave(phase + 0.2) * (1 - threat), threat ? 0.1 * wave(act * 2.5) : 0.03 * beat);
   turn(p.q[at.jaw], 0.04 + (charging ? 0.2 + 0.08 * twice : 0) + 0.5 * thrust + 0.45 * threat * (0.6 + 0.4 * wave(act * 3)) + (moving || act >= 0 ? 0 : 0.05 * Math.max(0, wave(phase * 2))), 0, 0);
   p.settle(0);
 

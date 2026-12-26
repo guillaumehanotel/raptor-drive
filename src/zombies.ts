@@ -9,6 +9,7 @@ import type { Dirt } from './dirt';
 import type { Terrain } from './terrain';
 import { Vehicle } from './vehicle';
 import { Blood, floorAt } from './blood';
+import { Patches } from './patches';
 import { CHARGE, clipOf, HAZMAT, RUN, URUKS, type Breed, type Family, type Mode } from './breeds';
 import type { Motion } from './chiendent/anatomy';
 import { discard, draft, type Blueprint } from './chiendent/blueprint';
@@ -34,9 +35,19 @@ const V = THREE.Vector3;
 const MAX = 60;
 const MAX_URUKS = 24; // of them
 const MAX_BODIES = 12;
+const MAX_PIECES = 120; // rigid bodies of all those that lie around, together
+// Of those the image shows from close: how many get everything (fine mesh, shadow, feet on the slope), and how many
+// their own bones at all. Past that they are pictures among their kind, as those far away.
+const FULL = 10, LIVE = 26;
+const SPARE = 12; // of each kind kept ready when they leave
+const SHADE = 4; // m past the edge of the image from where a shadow still falls into it
+const nearest = (a: Walker, b: Walker) => a.order - b.order;
 const REACH = 1.25;  // m between the bodywork and an Uruk who strikes at it
 const STILL = 3;     // m/s, a vehicle faster than that is run after, not struck at
 const ROARS = 0.5;   // share of a band that stops to roar before it charges
+const FLAT = new THREE.Vector2();
+const FLANK = { near: 7, span: 16 };  // m: within `near` of its prey nothing runs aside any more, `span` further it does fully
+const FLOCK = { close: 4, far: 32 };  // m: a fellow nearer than `close` is close enough, one further than `far` is not looked for
 const TAU = Math.PI * 2;
 const rand = THREE.MathUtils.randFloat;
 const obstacle = new RAPIER.Capsule(0.47, 0.3);
@@ -169,6 +180,17 @@ abstract class Walker {
   /** s left of a jolt, and where it goes. */
   flinch = 0;
   readonly push = new THREE.Vector2();
+  /** How much the ground rises under it, in m per m along x and z, and s left before it is read again. */
+  readonly rise = new THREE.Vector2();
+  riseIn = 0;
+  /** In the image being drawn: m from the camera, whether it shows, and its turn among those that ask for their bones. */
+  far = 0;
+  inSight = false;
+  order = 0;
+  /** Within reach of the vehicle, or on its way. */
+  near = false;
+  /** How it was drawn last: 0 with everything, 1 with its own bones, 2 as a picture among its kind. */
+  tier = 1;
 
   constructor(readonly breed: Breed) {
     this.root.rotation.order = 'YXZ'; // it leans in its own axes
@@ -181,6 +203,7 @@ abstract class Walker {
     this.hunt = this.blow = this.doubt = 0;
     this.goal = null;
     this.life = ++lives;
+    this.tier = 1;
     this.hits = this.breed.hits;
     this.flinch = this.root.rotation.x = this.root.rotation.z = 0;
     this.restIn = this.detour = this.wait = 0;
@@ -233,12 +256,12 @@ abstract class Walker {
     return !!this.act;
   }
 
-  /** How much of it is drawn, by how far it is seen from. */
-  abstract detail(distance: number): void;
+  /** How much of it is drawn, by how far it is seen from. `spare`: one too many to get the best of it. */
+  abstract detail(distance: number, spare?: boolean): void;
   /** Far away: only a place and a moment, among the others of its kind. */
   abstract batch(dt: number): void;
   /** With its own bones. */
-  abstract animate(dt: number, distance: number): void;
+  abstract animate(dt: number, distance: number, spare?: boolean): void;
   dispose(): void {}
 }
 
@@ -248,6 +271,8 @@ class Puppet extends Walker {
   private readonly meshes: { mesh: THREE.SkinnedMesh; full: THREE.BufferGeometry; material: THREE.Material }[] = [];
   private readonly actions = new Map<Mode, THREE.AnimationAction>();
   action?: THREE.AnimationAction;
+  /** Its bones are those of this moment. */
+  private fresh = false;
 
   constructor(breed: Breed, model: GLTF, private readonly crowd?: Crowd) {
     super(breed);
@@ -278,11 +303,13 @@ class Puppet extends Walker {
     return action.getClip().duration;
   }
 
-  detail(distance: number) {
+  detail(distance: number, spare = false) {
     for (const { mesh, full, material } of this.meshes) {
-      mesh.castShadow = distance < 25;
-      mesh.geometry = distance < 19 ? full : distant.get(full) ?? full;
-      mesh.material = distance < 19 ? material : matte.get(material) ?? material;
+      // Each threshold has two sides, a metre apart: one that walks along it does not flicker.
+      const close = !spare && distance < (mesh.material === material ? 20 : 18);
+      mesh.castShadow = !spare && distance < (mesh.castShadow ? 26 : 24);
+      mesh.geometry = close ? full : distant.get(full) ?? full;
+      mesh.material = close ? material : matte.get(material) ?? material;
     }
   }
 
@@ -291,11 +318,12 @@ class Puppet extends Walker {
     const rate = this.breed.clips[mode]!.rate(this.pace);
     action.time = (action.time + (dt + this.elapsed) * rate) % action.getClip().duration;
     this.elapsed = 0;
+    this.fresh = false;
     this.crowd!.add(this.root, action);
   }
 
-  animate(dt: number, distance: number) {
-    this.detail(distance);
+  animate(dt: number, distance: number, spare = false) {
+    this.detail(distance, spare);
     const { mode } = this, next = this.actions.get(mode)!;
     if (this.action !== next) {
       this.action?.fadeOut(0.18);
@@ -304,9 +332,11 @@ class Puppet extends Walker {
     }
     next.timeScale = this.breed.clips[mode]!.rate(this.pace);
     this.elapsed += dt;
-    if (distance < 24 || this.elapsed >= (distance > 65 ? 0.16 : 0.06)) {
+    // Back from being a picture, its bones are those of long ago: not shown before they are set.
+    if (!this.fresh || distance < 24 || this.elapsed >= (distance > 65 ? 0.16 : 0.06)) {
       this.mixer.update(this.elapsed);
       this.elapsed = 0;
+      this.fresh = true;
     }
   }
 }
@@ -376,17 +406,18 @@ class Sprout extends Walker {
     motion.phase = this.phase;
     motion.pace = this.pace;
     motion.drift = Math.atan2(Math.sin(turn), Math.cos(turn));
-    motion.ground = distance < 19 && this.terrain ? this.ground : undefined;
+    motion.ground = (distance <= 0 || this.body.near.visible) && this.terrain ? this.ground : undefined;
     const left = this.fade / FADE;
     this.body.pose(motion, left * left * (3 - 2 * left));
     this.fresh = true;
   }
 
-  detail(distance: number) {
-    const { near, mid } = this.body, close = distance < 19;
+  detail(distance: number, spare = false) {
+    // Each threshold has two sides, a metre apart: one that walks along it does not flicker.
+    const { near, mid } = this.body, close = !spare && distance < (near.visible ? 20 : 18);
     near.visible = close;
     mid.visible = !close;
-    near.castShadow = mid.castShadow = distance < 25;
+    near.castShadow = mid.castShadow = !spare && distance < (near.castShadow ? 26 : 24);
   }
 
   batch(dt: number) {
@@ -397,11 +428,12 @@ class Sprout extends Walker {
     this.herd!.put(this.root.matrix, mode, this.phase);
   }
 
-  animate(dt: number, distance: number) {
-    this.detail(distance);
+  animate(dt: number, distance: number, spare = false) {
+    this.detail(distance, spare);
     this.advance(dt);
     this.elapsed += dt;
-    if (distance < 24 || this.elapsed >= 0.05) {
+    // Back from being a picture, its bones are those of long ago: not shown before they are set.
+    if (!this.fresh || distance < 24 || this.elapsed >= 0.05) {
       this.pose(distance);
       this.elapsed = 0;
     }
@@ -461,11 +493,21 @@ export class Zombies {
   private readonly projection = new THREE.Matrix4();
   private readonly loading = new Set<Kind>();
   private blood?: Blood;
+  private patches?: Patches;
+  /** Where the camera stood at the last image, for what is asked for between two of them. */
+  private readonly eye = new V();
   private spawnIn = 0;
   /** Before the next voice of each family. */
   private readonly quiet: Record<Family, number> = { zombie: 0, uruk: 0, wilted: 0, beet: 0, spider: 0 };
   private readonly view = new THREE.Frustum();
   private readonly bounds = new THREE.Sphere();
+  /** The field above is the one of the image being made, and mirrors show what is behind the camera too. */
+  private looked = false;
+  private rear = false;
+  /** Those that ask for their own bones in this image, the first served first. */
+  private readonly ranked: Walker[] = [];
+  /** How the vehicle moved at the last step. */
+  private readonly velocity = new V();
   enabled = false;
   /** Run over since the first game on this browser. */
   kills = 0;
@@ -579,6 +621,7 @@ export class Zombies {
     let stale = false;
     this.ready = (kind === 'classic' ? this.classic() : this.grow(home, budget)).then((cast) => {
       this.blood ??= new Blood(this.group, this.terrain);
+      this.patches ??= new Patches(this.group);
       if (kind === 'chiendent') {
         // The world was left while they grew: these belong to nobody, those of the new one are grown instead.
         if (seed !== this.terrain.generator.seed) { this.forget(cast); stale = true; return; }
@@ -614,10 +657,12 @@ export class Zombies {
    * of an image it may take, less once the game runs.
    */
   private async grow(climate: number, budget?: number): Promise<Cast> {
-    const tribe = roster(this.terrain.generator.seed, climate);
+    const seed = this.terrain.generator.seed, tribe = roster(seed, climate);
     const cast: Cast = { plain: [], bands: [[], []], odds: tribe.bands };
     try {
       for (const genome of tribe.genomes) {
+        // The world was left meanwhile: no more is grown for it. Who asked sees that too, and lets go of these.
+        if (seed !== this.terrain.generator.seed) return cast;
         const blueprint = await sliced(draft(genome), budget), breed = breedOf(blueprint);
         (genome.plan === 'wilted' ? cast.plain : cast.bands[genome.plan === 'beet' ? 0 : 1]).push(breed);
         const poses = await sliced(bake(blueprint, blueprint.far), budget);
@@ -697,7 +742,9 @@ export class Zombies {
   private recycle(actor: Walker) {
     actor.life = 0;
     actor.root.removeFromParent();
-    this.pool(actor.breed).push(actor);
+    // A few of each wait for their turn; a whole horde that came once is not kept for ever.
+    const pool = this.pool(actor.breed);
+    if (pool.length < SPARE) pool.push(actor); else actor.dispose();
   }
 
   private removeBody(i: number) {
@@ -786,8 +833,22 @@ export class Zombies {
   figure(uruk: number, matrix: THREE.Matrix4, mode: Mode, t: number, who = 0, pace = 0, home?: number): void {
     const breed = this.enabled ? this.pick(uruk, who, this.from(home)) : undefined;
     if (!breed) return;
+    // Out of the image, nothing of it is sent to the graphics card. Mirrors show what is behind: then all are kept.
+    if (this.looked && !this.rear) {
+      const e = matrix.elements;
+      this.bounds.center.set(e[12], e[13] + 0.9, e[14]);
+      this.bounds.radius = breed.height + 1;
+      if (!this.view.intersectsSphere(this.bounds)) return;
+    }
     if (!breed.blueprint) { this.masses.get(breed)?.stand(matrix, breed.clips[mode] ?? breed.clips.walk, t); return; }
     const herd = this.herds.get(breed)!, { stride, acts } = breed.blueprint.design;
+    // A picture close enough to be looked at stands on its patch too, flat: there are too many to read the slope under each.
+    // Those that live come after them in an image, and must find room.
+    const e = matrix.elements, away = Math.hypot(e[12] - this.eye.x, e[13] - this.eye.y, e[14] - this.eye.z);
+    if (this.patches && away < Patches.far && this.patches.used < 96) {
+      const body = breed.family === 'spider' ? 0.52 : 1.2;
+      this.patches.add(e[12], e[13], e[14], Math.max(0.4, body * breed.wide), Math.max(0.4, body * breed.long), Math.atan2(e[8], e[10]), FLAT, away);
+    }
     if (mode === 'walk' || mode === 'chase') {
       // `t` counts the seconds of the clips of those they replace: back to the metres covered, then to their own strides.
       const metres = t * (uruk >= 0 ? (mode === 'walk' ? RUN : CHARGE) : mode === 'walk' ? 1 / 1.8 : 0.65);
@@ -871,6 +932,7 @@ export class Zombies {
     const offset = new V().copy(vehicle.collider.translationWrtParent()!);
     const v = new V().copy(vehicle.chassis.linvel());
     const speed = v.length();
+    this.velocity.copy(v);
     const box = new V(), torso = new V();
     if (this.demo) {
       this.demo = false;
@@ -911,7 +973,7 @@ export class Zombies {
       if (prey?.hidden) w.doubt = chasing && distance < STUBBORN ? w.doubt - dt : 0;
       else w.doubt = DOUBT;
       w.chase = w.doubt > 0 && (distance < breed.sight + (chasing ? breed.grip : 0) || w.hunt > 0);
-      if (breed.clips.roar && w.chase && !chasing && distance > 14 && Math.random() < ROARS) {
+      if (breed.clips.roar && w.chase && !chasing && distance > 14 && Math.random() < (breed.roars ?? ROARS)) {
         w.perform('roar');
         if (breed.voices.roar && this.quiet[breed.family] <= 2) {
           this.audio.creature(breed.voices.roar, beside, 0.4);
@@ -926,6 +988,16 @@ export class Zombies {
         w.timer = rand(1, 5);
         w.pause = Math.random() < 0.32;
         w.yaw = Math.random() * TAU;
+        if (breed.flock && !w.goal && Math.random() < breed.flock) {
+          // Towards the nearest of its own that has strayed: a group that wanders stays a group.
+          let near = FLOCK.far ** 2, x = 0, z = 0;
+          for (const other of this.walkers) {
+            if (other === w || other.breed.family !== breed.family) continue;
+            const far = at.distanceToSquared(other.at);
+            if (far < near && far > FLOCK.close ** 2) { near = far; x = other.at.x - at.x; z = other.at.z - at.z; }
+          }
+          if (x || z) { w.yaw = Math.atan2(x, z) + rand(-0.4, 0.4); w.pause = false; }
+        }
         if (w.goal) {
           // Going somewhere, more or less straight. Once there, it stays around.
           const x = w.goal.x - at.x, z = w.goal.z - at.z, far = Math.hypot(x, z);
@@ -937,6 +1009,8 @@ export class Zombies {
       w.wait -= dt;
       if (w.chase && w.cooldown <= 0 && w.detour <= 0) {
         w.yaw = Math.atan2(target.x - at.x, target.z - at.z);
+        // From the side while it is far, straight in once it is close.
+        if (breed.flank) w.yaw += w.side * breed.flank * Math.min(1, Math.max(0, (distance - FLANK.near) / FLANK.span));
         w.pause = false;
       }
       if (w.busy(dt) || w.wait > 0) w.pause = true;
@@ -1013,10 +1087,11 @@ export class Zombies {
       const b = at.clone().add(torso).sub(center).applyQuaternion(inv).sub(offset);
       const t = sweptHit(a, b, box);
       if (t === null) continue;
+      // Its own arms and blades touch the bodywork: nothing to work out while it strikes at a vehicle that stands.
+      if (w.act === 'attack' && speed < 0.5 && speed < breed.sturdy) continue;
       const contact = this.rig!.strike(w.root,old,this.start,this.startRotation);
       if (!contact) continue;
       if (speed < breed.sturdy) {
-        if (w.act === 'attack' && speed < 0.5) continue; // its own arms and blades touch the bodywork
         w.act = undefined;
         w.yaw = w.root.rotation.y = Math.atan2(at.x - center.x, at.z - center.z);
         w.pause = false;
@@ -1034,16 +1109,31 @@ export class Zombies {
     }
   }
 
+  /** Rigid bodies of those that lie around. */
+  private pieces(): number {
+    let n = 0;
+    for (const { doll } of this.fallen) n += doll.bodies;
+    return n;
+  }
+
+  /** Which of those that lie around goes first: the oldest that nobody sees, or the oldest. Never the one just fallen. */
+  private oldest(): number {
+    for (let i = 0; i < this.fallen.length - 1; i++) if (!this.fallen[i].actor.root.visible) return i;
+    return 0;
+  }
+
   /** Down for good, whatever did it: one body, one more on the counter. */
   private fell(i: number, contact: Strike, velocity: THREE.Vector3): void {
     const [w] = this.walkers.splice(i, 1);
     w.life = 0;
     // The oldest one that nobody sees, or the oldest.
-    if (this.fallen.length >= MAX_BODIES) this.removeBody(Math.max(0, this.fallen.findIndex(({ actor }) => !actor.root.visible)));
+    if (this.fallen.length >= MAX_BODIES) this.removeBody(this.oldest());
     if (!w.root.parent) this.group.add(w.root);
     const { blueprint, heavy, sap } = w.breed;
     const doll = blueprint ? new Carcass(this.world, w.root, blueprint.design, contact, velocity, { heavy, sap }) : new Ragdoll(this.world, w.root, contact, velocity);
     this.fallen.push({ actor: w, doll });
+    // Their pieces count as well: a dozen of the large ones are many more rigid bodies than a dozen of the small.
+    while (this.fallen.length > 1 && this.pieces() > MAX_PIECES) this.removeBody(this.oldest());
     this.count();
   }
 
@@ -1166,29 +1256,87 @@ export class Zombies {
     }
   }
 
+  /** The dark patch under one of them: it lies on the slope, read a few times a second and never all on the same image. */
+  private shade(w: Walker, distance: number, dt: number): void {
+    if ((w.riseIn -= dt) <= 0) {
+      const { x, y, z } = w.at, e = 0.7, terrain = this.terrain;
+      // The ground as it is drawn there: from afar that is all there is to read without computing the world again.
+      const floor = (px: number, pz: number) => { const deck = terrain.deck(px, pz, y); return deck !== undefined && deck <= y + 0.55 ? deck : terrain.drawn(px, pz); };
+      w.riseIn = (distance < 40 ? 0.25 : 0.7) * (1 + 0.6 * Math.random());
+      w.rise.set(
+        THREE.MathUtils.clamp((floor(x + e, z) - floor(x - e, z)) / (2 * e), -0.6, 0.6),
+        THREE.MathUtils.clamp((floor(x, z + e) - floor(x, z - e)) / (2 * e), -0.6, 0.6),
+      );
+    }
+    // Under the body, not under the whole span of long legs.
+    const { breed } = w, body = breed.family === 'spider' ? 0.52 : 1.2, size = w.root.scale.x;
+    this.patches!.add(w.at.x, w.at.y, w.at.z, Math.max(0.4, body * (breed.wide ?? 0.36)) * size, Math.max(0.4, body * (breed.long ?? 0.36)) * size, w.root.rotation.y, w.rise, distance);
+  }
+
+  /**
+   * Where the image is seen from. Asked before the hordes hand in their pictures, so that those out of it are left out;
+   * `draw` asks by itself otherwise. `rear`: mirrors show what is behind the camera too.
+   */
+  look(camera: THREE.Camera, rear = false): void {
+    camera.updateMatrixWorld();
+    this.eye.copy(camera.position);
+    this.view.setFromProjectionMatrix(this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    this.rear = rear;
+    this.looked = true;
+  }
+
   draw(camera: THREE.Camera, dt: number) {
     if (!this.enabled || !this.blood || !this.cast) return;
-    camera.updateMatrixWorld();
-    this.view.setFromProjectionMatrix(this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    if (!this.looked) this.look(camera, this.rear);
+    this.looked = false;
+    const { ranked, velocity, start } = this, speed = Math.hypot(velocity.x, velocity.z);
+    ranked.length = 0;
     for (const w of this.walkers) {
       this.bounds.center.copy(w.at).y += 0.9;
       this.bounds.radius = w.breed.height;
-      const d = w.at.distanceTo(camera.position);
-      const visible = d < 22 || this.view.intersectsSphere(this.bounds);
-      // Keep a live skeleton in striking range even with the chase camera zoomed out.
-      const close = w.at.distanceToSquared(this.start) < 14 ** 2;
-      if (d >= 26 && !close) {
-        if (w.root.parent) w.root.removeFromParent();
-        if (visible) w.batch(dt);
-      } else {
-        if (!w.root.parent) this.group.add(w.root);
-        w.root.visible = visible;
-        if (visible || close) w.animate(dt, close ? Math.min(23,d) : d);
+      const d = w.far = w.at.distanceTo(this.eye), seen = this.view.intersectsSphere(this.bounds);
+      // Just out of the image, its shadow may still fall into it; and mirrors show those behind.
+      let visible = seen;
+      if (!seen && d < 26) {
+        this.bounds.radius += SHADE;
+        visible = (this.rear && d < 22) || this.view.intersectsSphere(this.bounds);
       }
+      w.inSight = visible;
+      if (visible && d < Patches.far) this.shade(w, d, dt);
+      // Keep a live skeleton in striking range even with the chase camera zoomed out, and on the way of a fast vehicle:
+      // at 300 km/h, what is 26 m ahead is hit a third of a second later.
+      const dx = w.at.x - start.x, dz = w.at.z - start.z, apart = dx * dx + dz * dz, along = speed > 8 ? (dx * velocity.x + dz * velocity.z) / speed : 0;
+      const due = speed > 8 && along > -2 && along < 12 + speed * 0.8 && apart - along * along < (3.5 + 0.05 * along) ** 2;
+      w.near = apart < 14 ** 2;
+      if (due || w.near || d < (w.root.parent ? 27 : 25)) {
+        w.order = due ? along - 1e6 : seen ? d : d + 30;
+        ranked.push(w);
+      } else {
+        if (w.root.parent) w.root.removeFromParent();
+        w.tier = 2;
+        if (visible) w.batch(dt);
+      }
+    }
+    // Their turn: those the vehicle is about to hit, then the nearest of the image, then those just out of it. One that
+    // had its bones keeps them a few turns longer than one that asks for them: at the limit, nobody flickers.
+    ranked.sort(nearest);
+    for (let turn = 0; turn < ranked.length; turn++) {
+      const w = ranked[turn], full = turn < FULL || (w.tier === 0 && turn < FULL + 3);
+      const live = full || turn < LIVE || (w.tier === 1 && turn < LIVE + 4);
+      w.tier = full ? 0 : live ? 1 : 2;
+      if (!live) {
+        if (w.root.parent) w.root.removeFromParent();
+        if (w.inSight) w.batch(dt);
+        continue;
+      }
+      if (!w.root.parent) this.group.add(w.root);
+      w.root.visible = w.inSight;
+      if (w.inSight || w.near || w.order < 0) w.animate(dt, w.near ? Math.min(23, w.far) : w.far, !full);
     }
     for (const crowd of this.crowds.values()) crowd.flush();
     for (const mass of this.masses.values()) mass.flush();
     for (const herd of this.herds.values()) herd.flush();
+    this.patches?.flush();
     for (const { doll, actor } of this.fallen) {
       this.bounds.center.copy(doll.position());
       this.bounds.radius = actor.breed.height;

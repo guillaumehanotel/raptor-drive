@@ -15,6 +15,8 @@
  *   --allow beet:rest   a control that marks down instead of refusing, for one family or for all (`--allow rest`), while the
  *                       generator is being fixed; it is written in the bank (`command`) and `--check` is strict without it
  *   --out <file>        another file than src/chiendent/bank.json
+ *   --report <file>     another file than tools/chiendent/bank.report.json for what is known of every genome kept
+ *   --selection <file>  another file than tools/chiendent/selection.json for the genomes set aside by hand
  *   --quiet             only the summary
  *
  * Method: MAP-Elites (Mouret & Clune, arXiv 1504.04909), written here, no dependency.
@@ -26,11 +28,26 @@
  *      therefore already far apart and of different palettes. The worst noted quarter of the boxes of each palette is
  *      left out (`--keep`): the furthest are the most extreme, and the most extreme are where a generator does worst.
  *      The summary prints the spread of shapes kept next to that of the whole grid, to see what this costs.
- *   5. What they wear (section `gear`). The search knows nothing of it: every genome goes through it bare, and those kept
+ *   5. The looks that must all be seen (`LOOKS`: the face of a beet, what grows at the collar of a spider). The search
+ *      spreads bodies, not faces: those kept are dealt each look as often as the others, and checked again; one that no
+ *      longer passes keeps the look it had.
+ *      Then what they wear (section `gear`). The search knows nothing of it: every genome goes through it bare, and those kept
  *      are dressed afterwards, each slot as often as newborns fill it (`habits` of the species) and every thing at least
  *      once, two things at most on one creature. A creature that no longer passes the controls with what it was given
  *      gives it back. So the bodies of the bank do not depend on what there is to wear.
+ *   6. The choice made by eye (`selection.json`: { "rejected": { "spider": [seed, …] } }, filled from the laboratory, button
+ *      « Écarter de la banque »). One set aside keeps its turn in step 4, so that every other choice stays what it was, and
+ *      the next ones chosen take the places left: the bodies of the others do not move, what they wear may.
+ *   7. The report (`bank.report.json`): for every genome kept, its seed, where it comes from (a seed, a mutation, a cross,
+ *      of which parents, after how many generations), its note and what it is made of, its box, what it costs, how its
+ *      feet hold a slope. `tools/chiendent/trials.mjs` adds what the physics does of it when a vehicle hits it.
  * Everything is drawn from `Rng`: the same options give the same genomes (only `made` changes).
+ *
+ * What is simulated and what is not. A creature of the Chiendent does not learn to walk: its gait is written (a cycle of
+ * poses, the feet placed by inverse kinematics where the ground is) and the game moves it forward at the speed of its
+ * genes. Everything measured here about locomotion is therefore the geometry of that cycle, not a physical simulation:
+ * `kinematic` in the report. Only what happens once it is hit is simulated (rigid bodies and joints, Rapier): `simulated`
+ * in the report, measured by `trials.mjs` in the laboratory itself.
  *
  * The controls. Nothing is rendered and nothing is judged by eye: every one is a measure anyone can repeat.
  *   unfit    `unfit(genome)` finds nothing
@@ -47,6 +64,8 @@
  *   ground   walking and running, 16 phases: a foot on the ground stays at the height it rests at (± 2 cm)
  *   slip     …and between two neighbouring phases it goes back by stride / 16 (± 15 %): it does not slide
  *   reach    …and its end is where the pose asked for it (1 mm). Measured, never refusing here: it is `reach` in the note.
+ *   terrain  on the genomes kept and with --check: walking and running up, down and across a slope of 14° and over bumps
+ *            (`GROUNDS`), every pose is sound and a foot that bears is within 4 cm of the ground under it
  * A foot is "on the ground" at a phase when the pose asks for it at the height it rests at: that place is caught as the
  * species calls `poser.reach`. For a leg posed without `reach`, it is on the ground while its end goes backwards (the
  * longest such stretch of the stride, found on 64 phases, its two ends left out).
@@ -76,6 +95,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const BANK = resolve(ROOT, 'src/chiendent/bank.json');
+export const REPORT = resolve(ROOT, 'tools/chiendent/bank.report.json');
+export const SELECTION = resolve(ROOT, 'tools/chiendent/selection.json');
 
 export const MODES = ['idle', 'walk', 'chase', 'roar', 'attack'];
 export const GAITS = ['walk', 'chase'];
@@ -83,9 +104,23 @@ export const LEVELS = ['near', 'mid', 'far'];
 /** Phases looked at in every mode, and how many finer steps between two of them to find when a foot is down. */
 export const PHASES = 16, FINE = 4;
 export const BUDGET = { near: 4500, mid: 1800, far: 700 };
-export const LIMITS = { bones: 32, low: -0.03, high: 0.06, ground: 0.02, slip: 0.15, limb: 0.001, reach: 0.001, weight: 1e-4, unit: 1e-4 };
+export const LIMITS = { bones: 32, low: -0.03, high: 0.06, ground: 0.02, slip: 0.15, limb: 0.001, reach: 0.001, weight: 1e-4, unit: 1e-4, terrain: 0.04 };
+/** A slope of 14°, as a rise per meter. */
+const STEEP = 0.25;
+const rise = (value) => Math.max(-0.3, Math.min(0.3, value));
+/**
+ * The grounds a gait is tried on besides the flat one: how much higher the ground is at a point of the creature's own frame
+ * (+x to its left, +z ahead), as the game tells those seen from close, never more than 30 cm either way.
+ */
+export const GROUNDS = {
+  montée: (x, z) => rise(z * STEEP),
+  descente: (x, z) => rise(-z * STEEP),
+  'dévers à gauche': (x) => rise(x * STEEP),
+  'dévers à droite': (x) => rise(-x * STEEP),
+  bosses: (x, z) => 0.08 * (Math.sin(x * 4.1 + 1) * Math.cos(z * 3.3) - Math.sin(1)),
+};
 /** What refuses a genome. `reach` only marks down. */
-export const BLOCKING = ['unfit', 'build', 'mesh', 'skin', 'bones', 'budget', 'lod', 'rest', 'pose', 'limb', 'stride', 'ground', 'slip'];
+export const BLOCKING = ['unfit', 'build', 'mesh', 'skin', 'bones', 'budget', 'lod', 'rest', 'pose', 'limb', 'stride', 'ground', 'slip', 'terrain'];
 /** What `--allow` may turn into a mark down. */
 const ALLOWABLE = ['budget', 'lod', 'rest', 'stride', 'ground', 'slip'];
 const WEIGHT = { reach: 0.25, ground: 0.1, slip: 0.1, cadence: 0.15, feet: 0.1, floor: 0.1, rest: 0.1, budget: 0.05, shape: 0.05 };
@@ -114,6 +149,7 @@ const AXES = {
   spider: [
     { name: 'envergure', unit: 'm', of: ({ design }) => span(design) },
     { name: 'taille du corps', unit: 'm', of: ({ design, gene }) => gene('morphology.girth') ?? design.mass ** (1 / 3) / 10 },
+    { name: 'hauteur du corps', unit: 'm', of: ({ design }) => design.heart.y },
   ],
 };
 /** A family this file has never heard of still gets a grid. */
@@ -222,7 +258,7 @@ function stretch(flags) {
  * get where the pose sends it. `found` lists what is beyond `LIMITS`; the numbers are the worst of all legs. `blind`: as
  * if the species never said where it wants the feet, to judge on the legs alone.
  */
-export function gait(body, mode, { drift = 0, phases = PHASES, fine = FINE, blind = false } = {}) {
+export function gait(body, mode, { drift = 0, phases = PHASES, fine = FINE, blind = false, ground } = {}) {
   const { species, genome, design, poser } = body, steps = phases * fine, stride = design.stride?.[mode], found = [];
   const ahead = { x: Math.sin(drift), z: Math.cos(drift) };
   const legs = design.legs.map((leg) => {
@@ -244,7 +280,9 @@ export function gait(body, mode, { drift = 0, phases = PHASES, fine = FINE, blin
   try {
     for (let j = 0; j < steps; j++) {
       asked.clear();
-      species.pose(poser, genome, motion(genome, mode, j / steps, drift));
+      const moved = motion(genome, mode, j / steps, drift);
+      if (ground) moved.ground = ground; // how much higher the ground is around it, as the game tells those seen from close
+      species.pose(poser, genome, moved);
       poser.settle();
       if (j % fine === 0 && !bad) { bad = unsound(body); if (bad) bad = `${mode}, phase ${j / fine}/${phases} : ${bad}`; }
       for (const one of legs) {
@@ -272,6 +310,7 @@ export function gait(body, mode, { drift = 0, phases = PHASES, fine = FINE, blin
       const along = one.tips.map((p) => p.x * ahead.x + p.z * ahead.z), back = along.map((a, j) => along[(j + 1) % steps] - a < -1e-9), [start, length] = stretch(back);
       down = (j) => { const o = (j - start + steps) % steps; return length >= steps || (o >= 1 && o <= length - 1); };
     }
+    one.stance = Array.from({ length: steps }, (_, j) => down(j));
     for (let j = 0; j < steps; j++) if (down(j)) one.steps++;
     one.duty = one.steps / steps;
     for (let k = 0; k < phases; k++) {
@@ -294,6 +333,33 @@ export function gait(body, mode, { drift = 0, phases = PHASES, fine = FINE, blin
     ground: worst('ground'), slip: worst('slip'), miss: worst('miss'), extension: worst('extension'), limb: worst('limb'),
     duty: legs.reduce((sum, one) => sum + one.duty, 0) / Math.max(1, legs.length),
   };
+}
+
+/**
+ * The walk and the run on every ground of `GROUNDS`. What is measured: where the end of a leg is, at the phases it bears
+ * on flat ground, against where the ground is under it. Nothing is simulated: the body goes forward because the game moves
+ * it, and the legs are placed so that they hold the ground. `flat`: the two gaits on flat ground, when already measured.
+ */
+export function terrain(body, flat = {}) {
+  const found = [];
+  let off = 0, extension = 0;
+  for (const mode of GAITS) {
+    const level = flat[mode] ?? gait(body, mode);
+    for (const [name, ground] of Object.entries(GROUNDS)) {
+      const walked = gait(body, mode, { ground });
+      extension = Math.max(extension, walked.extension);
+      for (const one of walked.found) if (one.control === 'pose' || one.control === 'limb') found.push({ control: 'terrain', text: `${name} : ${one.text}` });
+      let worst = 0, who = '';
+      walked.legs.forEach((one, k) => one.tips.forEach((tip, j) => {
+        if (!level.legs[k].stance[j]) return;
+        const gap = Math.abs(tip.y - one.leg.end.y - ground(tip.x, tip.z));
+        if (gap > worst) { worst = gap; who = one.name; }
+      }));
+      off = Math.max(off, worst);
+      if (worst > LIMITS.terrain) found.push({ control: 'terrain', text: `${name}, ${mode} : ${who} en appui à ${cm(worst)} du sol` });
+    }
+  }
+  return { found, off, extension };
 }
 
 const finite = (array) => { for (let i = 0; i < array.length; i++) if (!Number.isFinite(array[i])) return false; return true; };
@@ -408,6 +474,10 @@ export function inspect(lab, genome, { allow = [], thorough = false } = {}) {
   if (walk.stride > 0 && chase.stride > 0 && chase.stride < walk.stride) add('stride', `foulée de course (${fixed(chase.stride)} m) plus courte que la foulée de marche (${fixed(walk.stride)} m)`);
   const measures = { stand, walk, chase, descriptors: describe(body), palette: paletteOf(genome) };
   if (!thorough && found.some(refuses)) return out(measures);
+  if (thorough) {
+    try { measures.hills = terrain(body, { walk, chase }); found.push(...measures.hills.found); } catch (error) { add('terrain', `pose impossible sur une pente : ${error.message}`); }
+    measures.cost = { bones: body.design.bones.length, pieces: body.design.parts.length, legs: body.design.legs.length };
+  }
   let blueprint, shape;
   try {
     blueprint = lab.grow(genome);
@@ -444,7 +514,7 @@ function palettesOf(schema) {
 }
 
 /** The furthest from those already chosen, one palette after the other, among the best noted `keep` of each palette. */
-export function choose(elites, count, palettes, keep = 1) {
+export function choose(elites, count, palettes, keep = 1, rejected = () => false) {
   const groups = new Map(palettes.map((palette) => [palette, []])), quota = Math.ceil(count / Math.max(1, palettes.length));
   for (const one of elites) { if (!groups.has(one.palette)) groups.set(one.palette, []); groups.get(one.palette).push(one); }
   for (const list of groups.values()) {
@@ -453,7 +523,8 @@ export function choose(elites, count, palettes, keep = 1) {
     for (const one of list) { one.nearest = Infinity; one.chosen = false; }
   }
   const chosen = [], taken = new Map([...groups.keys()].map((palette) => [palette, 0])), free = (palette) => groups.get(palette).some((one) => !one.chosen);
-  while (chosen.length < count) {
+  let good = 0;
+  while (good < count) {
     const open = [...groups.keys()].filter(free);
     if (!open.length) break;
     const palette = open.reduce((best, other) => (taken.get(other) < taken.get(best) ? other : best));
@@ -462,10 +533,14 @@ export function choose(elites, count, palettes, keep = 1) {
     for (const one of groups.get(palette)) if (!one.chosen && (!pick || (chosen.length && one.nearest > pick.nearest + 1e-12))) pick = one;
     pick.chosen = true;
     chosen.push(pick);
+    if (!rejected(pick)) good++;
     taken.set(palette, taken.get(palette) + 1);
     for (const list of groups.values()) for (const one of list) if (!one.chosen) one.nearest = Math.min(one.nearest, between(one.at, pick.at));
   }
-  return chosen;
+  // One set aside by hand kept its turn, so that every other choice is what it would have been; those chosen past the
+  // count take the places left, in the order they came.
+  const late = chosen.splice(count).filter((one) => !rejected(one));
+  return chosen.map((one) => (rejected(one) ? late.shift() : one)).filter(Boolean);
 }
 
 /** How many times each thing of a slot is given out, `count` in all: once each, then the rest by how often it is found. */
@@ -528,17 +603,43 @@ export function dress(lab, plan, kept, rng, judge) {
   return counts;
 }
 
+/** Looks that a family must show in all their variety: a face, what grows on its back. */
+const LOOKS = { beet: ['appearance.face'], spider: ['anatomy.crown'] };
+
+/**
+ * Deals those looks out evenly among the genomes kept, as what they wear is: the search spreads bodies, and would leave
+ * thirty of them the same face. One that no longer passes with the look it is given keeps the one it had.
+ */
+export function deal(lab, plan, kept, rng, judge) {
+  const species = lab.SPECIES[plan], counts = {};
+  for (const path of LOOKS[plan] ?? []) {
+    const [section, name] = path.split('.'), gene = species.schema[section]?.[name];
+    if (!gene || !kept.length) continue;
+    const kinds = gene.max - gene.min + 1, values = kept.map((_, i) => gene.min + (i % kinds));
+    for (let k = values.length - 1; k > 0; k--) { const other = rng.int(0, k); [values[k], values[other]] = [values[other], values[k]]; }
+    kept.forEach((one, i) => {
+      if (one.genome[section]?.[name] === values[i]) return;
+      const genome = lab.copy(one.genome);
+      (genome[section] ??= {})[name] = values[i];
+      const judged = judge(genome, one.origin);
+      if (judged) Object.assign(one, { genome, parts: judged.parts, quality: judged.quality, low: judged.low, triangles: judged.triangles });
+    });
+    counts[path] = Array.from({ length: kinds }, (_, k) => kept.filter((one) => (one.genome[section]?.[name] ?? gene.min) === gene.min + k).length);
+  }
+  return counts;
+}
+
 /** MAP-Elites for one family. Gives the genomes kept, and what happened on the way. */
 export function search(lab, plan, options, say) {
   const species = lab.SPECIES[plan], { schema, correlate } = species, rng = new lab.Rng(lab.hash(options.seed, `bank/${plan}`));
   const allow = options.allow.filter((one) => !one.plan || one.plan === plan).map((one) => one.control);
   const refusals = {}, allowed = {};
   let order = 0;
-  const judge = (genome) => {
+  const judge = (genome, origin = { how: 'graine', parents: [], generation: 0 }) => {
     const result = inspect(lab, genome, { allow });
     for (const one of result.found) if (allow.includes(one.control)) allowed[one.control] = (allowed[one.control] ?? 0) + 1;
     if (!result.ok) { const { control, text } = result.refused[0]; (refusals[control] ??= { count: 0, text }).count++; return null; }
-    return { genome, quality: result.quality, parts: result.parts, palette: result.palette, descriptors: result.descriptors, low: result.shape.low, order: order++ };
+    return { genome, origin, quality: result.quality, parts: result.parts, palette: result.palette, descriptors: result.descriptors, low: result.shape.low, triangles: result.shape.triangles, order: order++ };
   };
 
   // 1. The first population. Bare: what they were born wearing is left out of the search.
@@ -546,7 +647,7 @@ export function search(lab, plan, options, say) {
   const bare = (genome) => { for (const name of Object.keys(schema[WORN] ?? {})) (genome[WORN] ??= {})[name] = schema[WORN][name].min; return genome; };
   for (let i = 0; i < options.seeds; i++) { const one = judge(bare(lab.born(plan, options.from + i))); if (one) first.push(one); }
   say(`  ${first.length} valides sur ${options.seeds} graines`);
-  const report = { plan, name: species.name, born: first.length, refusals, allowed, kept: [], cells: 0, filled: 0 };
+  const report = { plan, name: species.name, born: first.length, refusals, allowed, kept: [], cells: 0, filled: 0, tried: 0, valid: 0 };
   if (!first.length) return report;
 
   // 2. The grid: axes that can be read, cut between the smallest and the largest of the first population.
@@ -574,20 +675,24 @@ export function search(lab, plan, options, say) {
   // 3. Children.
   let tried = 0, valid = 0, placed = 0;
   for (let i = 0; i < options.iterations; i++) {
-    const a = archive.get(rng.pick(cells)).genome;
-    let child;
+    const mother = archive.get(rng.pick(cells)), a = mother.genome, parents = [mother];
+    let child, how = 'mutation';
     if (cells.length > 1 && rng.chance(0.3)) {
-      let b = archive.get(rng.pick(cells)).genome;
-      for (let again = 0; again < 4 && b === a; again++) b = archive.get(rng.pick(cells)).genome;
-      child = lab.cross(a, b, schema, correlate, rng, shapes);
-      if (rng.chance(0.5)) child = lab.mutate(child, schema, correlate, rng, 0.1, 0.1, shapes);
+      let father = archive.get(rng.pick(cells));
+      for (let again = 0; again < 4 && father === mother; again++) father = archive.get(rng.pick(cells));
+      parents.push(father);
+      how = 'croisement';
+      child = lab.cross(a, father.genome, schema, correlate, rng, shapes);
+      if (rng.chance(0.5)) { child = lab.mutate(child, schema, correlate, rng, 0.1, 0.1, shapes); how = 'croisement puis mutation'; }
     } else child = lab.mutate(a, schema, correlate, rng, 0.25, rng.pick([0.1, 0.2, 0.4]), shapes);
     tried++;
-    const one = judge(child);
+    const one = judge(child, { how, parents: parents.map((parent) => parent.genome.seed), generation: 1 + Math.max(...parents.map((parent) => parent.origin.generation)) });
     if (!one) continue;
     valid++;
     if (place(one)) placed++;
   }
+  report.tried = tried;
+  report.valid = valid;
   report.cells = options.bins ** axes.length * palettes.length;
   report.filled = cells.length;
   say(`  grille : ${filledAtStart} cases sur ${report.cells} après les graines, ${cells.length} après ${tried} enfants (${valid} valides, ${placed} placés dont ${better} meilleurs que l’occupant)`);
@@ -595,8 +700,12 @@ export function search(lab, plan, options, say) {
   // 4. The bank.
   const elites = cells.map((key) => archive.get(key));
   for (const one of elites) one.at = point(lab, one.genome, schema);
-  report.kept = choose(elites, options.count, palettes, options.keep);
-  // 5. What they wear.
+  const aside = new Set(options.rejected?.[plan] ?? []);
+  report.kept = choose(elites, options.count, palettes, options.keep, (one) => aside.has(one.genome.seed));
+  report.aside = elites.filter((one) => one.chosen && aside.has(one.genome.seed)).length;
+  report.box = (one) => box(one);
+  // 5. The looks that must all be seen, then what they wear.
+  report.looks = deal(lab, plan, report.kept, new lab.Rng(lab.hash(options.seed, `bank/${plan}/looks`)), judge);
   report.worn = dress(lab, plan, report.kept, new lab.Rng(lab.hash(options.seed, `bank/${plan}/gear`)), judge);
   report.axes = axes;
   report.palettes = palettes;
@@ -642,6 +751,46 @@ function write(lab, path, command, banks) {
   writeFileSync(path, lines.join('\n'));
 }
 
+const round = (value, digits = 3) => (Number.isFinite(value) ? Number(value.toFixed(digits)) : null);
+
+/** What is known of one genome kept, for the report: nothing here depends on the day nor on the machine. */
+function account(lab, one, index, full, box) {
+  const worn = Object.fromEntries(Object.entries(one.genome[WORN] ?? {}).filter(([, thing]) => thing));
+  return {
+    index: index + 1, seed: one.genome.seed, origin: one.origin.how, generation: one.origin.generation, parents: one.origin.parents,
+    note: round(one.quality), margins: Object.fromEntries(Object.entries(one.parts).map(([name, value]) => [name, round(value)])),
+    box, palette: one.palette, shape: Object.fromEntries(one.descriptors.map((axis) => [axis.name, round(axis.value)])), worn,
+    cost: { ...full.cost, triangles: LEVELS.map((level) => full.shape?.triangles[level] ?? null) },
+    kinematic: {
+      stride: [round(full.walk.stride), round(full.chase.stride)], slip: round(Math.max(full.walk.slip, full.chase.slip)), ground: round(Math.max(full.walk.ground, full.chase.ground), 4),
+      reach: round(Math.max(full.walk.extension, full.chase.extension)), slopes: full.hills ? { off: round(full.hills.off, 4), reach: round(full.hills.extension) } : null,
+    },
+  };
+}
+
+function tell(path, command, selection, families) {
+  const lines = ['{', `  "bank": ${JSON.stringify(shown(BANK))},`, `  "command": ${JSON.stringify(command)},`, `  "selection": ${JSON.stringify(selection)},`,
+    '  "kinematic": "géométrie du cycle de marche écrit : foulée en m (marche, course), glissement d’un pied en appui (part d’un pas), écart au sol en m, extension d’une patte (1 = tendue), et sur les pentes de 14° et les bosses : écart au sol en m d’un pied en appui",',
+    '  "simulated": "ce que fait le corps articulé (Rapier) quand un véhicule le percute : rempli par tools/chiendent/trials.mjs",', '  "families": {'];
+  const plans = Object.keys(families);
+  plans.forEach((plan, p) => {
+    const { genomes, ...facts } = families[plan];
+    lines.push(`    ${JSON.stringify(plan)}: {`, ...Object.entries(facts).map(([name, value]) => `      ${JSON.stringify(name)}: ${JSON.stringify(value)},`), '      "genomes": [');
+    genomes.forEach((one, i) => lines.push(`        ${JSON.stringify(one)}${i < genomes.length - 1 ? ',' : ''}`));
+    lines.push('      ]', `    }${p < plans.length - 1 ? ',' : ''}`);
+  });
+  lines.push('  }', '}', '');
+  writeFileSync(path, lines.join('\n'));
+}
+
+/** The seeds set aside by hand, per family: { plan: number[] }. No file: none. */
+export function selection(path = SELECTION) {
+  if (!existsSync(path)) return {};
+  const data = JSON.parse(readFileSync(path, 'utf8')), rejected = data?.rejected ?? {};
+  for (const [plan, seeds] of Object.entries(rejected)) if (!Array.isArray(seeds) || seeds.some((seed) => !Number.isInteger(seed))) throw new Error(`${shown(path)} : « rejected.${plan} » doit être une liste de graines`);
+  return rejected;
+}
+
 /** The genomes of a bank file, checked for form only: { plan: Genome[] }. Throws on what is not a bank. */
 export function read(lab, path = BANK) {
   const data = JSON.parse(readFileSync(path, 'utf8'));
@@ -655,7 +804,7 @@ export function read(lab, path = BANK) {
 }
 
 function options(argv) {
-  const o = { seeds: 3000, iterations: 4000, count: 24, bins: 6, keep: 0.75, seed: 1, from: 1, allow: [], out: BANK, quiet: false, check: false, help: false };
+  const o = { seeds: 3000, iterations: 4000, count: 24, bins: 6, keep: 0.75, seed: 1, from: 1, allow: [], out: BANK, report: REPORT, selection: SELECTION, quiet: false, check: false, help: false };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i], value = () => { if (i + 1 >= argv.length) throw new Error(`${flag} attend une valeur`); return argv[++i]; };
     const whole = (least) => { const n = Number(value()); if (!Number.isInteger(n) || n < least) throw new Error(`${flag} attend un entier ≥ ${least}`); return n; };
@@ -667,6 +816,8 @@ function options(argv) {
     else if (flag === '--seed') o.seed = whole(0);
     else if (flag === '--from') o.from = whole(0);
     else if (flag === '--out') o.out = resolve(value());
+    else if (flag === '--report') o.report = resolve(value());
+    else if (flag === '--selection') o.selection = resolve(value());
     else if (flag === '--allow') for (const item of value().split(',')) {
       const [a, b] = item.split(':'), control = b ?? a, plan = b ? a : '';
       if (!ALLOWABLE.includes(control)) throw new Error(`--allow ${item} : contrôle inconnu ou qui ne se tolère pas (possibles : ${ALLOWABLE.join(', ')})`);
@@ -695,16 +846,27 @@ const HELP = `Banque de génomes du Chiendent.
   --from 1           première graine tirée
   --allow beet:rest  contrôle qui ne fait que baisser la note, pour une famille ou pour toutes (${ALLOWABLE.join(', ')})
   --out <fichier>    autre fichier que src/chiendent/bank.json
+  --report <fichier>     un autre fichier que tools/chiendent/bank.report.json (lignée, note, coût de chaque génome gardé)
+  --selection <fichier>  un autre fichier que tools/chiendent/selection.json (génomes écartés à la main, depuis le labo)
   --quiet            seulement le résumé
 `;
 
 async function build(lab, o) {
   const say = o.quiet ? () => {} : (line) => console.log(line), banks = {}, short = [];
   const command = `node tools/chiendent/bank.mjs --seeds ${o.seeds} --iterations ${o.iterations} --count ${o.count} --bins ${o.bins} --keep ${o.keep} --seed ${o.seed}${o.from !== 1 ? ` --from ${o.from}` : ''}${allowing(o)}`;
-  const text = [];
+  const text = [], families = {};
+  o.rejected = selection(o.selection);
   for (const plan of lab.PLANS) {
     say(`${lab.SPECIES[plan].name} (${plan})`);
     const report = search(lab, plan, o, say);
+    // Those kept go through everything once more, slopes included, and tell what they are.
+    const allow = o.allow.filter((one) => !one.plan || one.plan === plan).map((one) => one.control);
+    families[plan] = { born: report.born, seeds: o.seeds, children: report.tried, valid: report.valid, boxes: report.cells, filled: report.filled, aside: report.aside ?? 0, axes: (report.axes ?? []).map((axis) => axis.name), genomes: [] };
+    report.kept.forEach((one, i) => {
+      const full = inspect(lab, one.genome, { allow, thorough: true });
+      for (const wrong of full.refused) short.push(`${report.name} n° ${i + 1} (graine ${one.genome.seed}) : [${wrong.control}] ${wrong.text}`);
+      if (full.walk && full.chase) families[plan].genomes.push(account(lab, one, i, full, report.box(one)));
+    });
     const refused = Object.entries(report.refusals).sort((a, b) => b[1].count - a[1].count);
     if (refused.length) say(`  écartés : ${refused.map(([control, { count }]) => `${control} × ${count}`).join(', ')}`);
     for (const [control, { text: example }] of refused) say(`    ${control}, par exemple : ${example}`);
@@ -717,11 +879,16 @@ async function build(lab, o) {
     }
     const lines = summary(lab, plan, report.kept, report.palettes ?? [0]);
     if (report.axes) for (const axis of report.axes) lines.push(`  ${axis.name}, dans toute la grille : ${range(report.archive.map((one) => one.descriptors[axis.i].value))}`);
+    for (const [path, counts] of Object.entries(report.looks ?? {})) lines.push(`  ${path} : ${counts.join(' / ')}`);
     if (report.worn) {
       const bare = report.kept.filter((one) => Object.values(one.genome[WORN] ?? {}).every((thing) => !thing)).length, absent = [];
       for (const [slot, counts] of Object.entries(report.worn)) counts.forEach((count, thing) => { if (thing && !count) absent.push(`${slot} ${thing}`); });
       lines.push(`  portent quelque chose : ${report.kept.length - bare} sur ${report.kept.length} (${Object.entries(report.worn).map(([slot, counts]) => `${slot} ${counts.slice(1).join('/')}`).join(', ')})${absent.length ? ` — absents : ${absent.join(', ')}` : ''}`);
     }
+    if (report.aside) lines.push(`  écartés à la main : ${report.aside}, remplacés par les suivants du choix`);
+    const made = families[plan].genomes, by = (how) => made.filter((one) => one.origin === how).length;
+    if (made.length) lines.push(`  d’où ils viennent : ${by('graine')} graines, ${by('mutation')} mutations, ${made.length - by('graine') - by('mutation')} croisements · jusqu’à ${Math.max(...made.map((one) => one.generation))} générations`,
+      `  sur les pentes de 14° et les bosses : pied en appui à ${cm(Math.max(...made.map((one) => one.kinematic.slopes?.off ?? 0)))} du sol au pire`);
     if (report.kept.some((one) => one.low < LIMITS.low || one.low > LIMITS.high)) lines.push(`  ⚠ point le plus bas au repos : ${range(report.kept.map((one) => one.low))} m, hors de ${LIMITS.low} à ${LIMITS.high} m (toléré par --allow)`);
     text.push(...lines);
   }
@@ -731,7 +898,8 @@ async function build(lab, o) {
     return 1;
   }
   write(lab, o.out, command, banks);
-  console.log(`\n${shown(o.out)} écrit · ${command}`);
+  tell(o.report, command, Object.fromEntries(Object.entries(o.rejected).map(([plan, seeds]) => [plan, seeds.length])), families);
+  console.log(`\n${shown(o.out)} et ${shown(o.report)} écrits · ${command}`);
   return 0;
 }
 
@@ -758,6 +926,13 @@ async function check(lab, o) {
     const missing = palettesOf(species.schema).filter((palette) => !listed.some((one) => one.palette === palette));
     if (missing.length && list.length) failures.push(`${species.name} : palettes absentes de la banque : ${missing.join(', ')}`);
   }
+  if (existsSync(o.report)) {
+    const told = JSON.parse(readFileSync(o.report, 'utf8')).families ?? {};
+    for (const plan of lab.PLANS) {
+      const seeds = (told[plan]?.genomes ?? []).map((one) => one.seed), here = (bank.genomes[plan] ?? []).map((genome) => genome.seed);
+      if (seeds.length !== here.length || seeds.some((seed, i) => seed !== here[i])) failures.push(`${lab.SPECIES[plan].name} : ${shown(o.report)} ne décrit pas cette banque (à refaire : node tools/chiendent/bank.mjs)`);
+    }
+  } else failures.push(`${shown(o.report)} absent : node tools/chiendent/bank.mjs`);
   console.log(`${shown(o.out)} · version ${bank.version} · ${bank.made} · ${bank.command}\n\n${text.join('\n')}`);
   if (!failures.length) { console.log('\nBanque saine : chaque génome passe tous les contrôles.'); return 0; }
   const first = failures.slice(0, 40), built = /--allow (\S+)/.exec(bank.command ?? '');
