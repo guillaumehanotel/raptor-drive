@@ -7,6 +7,7 @@ import { GridAtlas } from './grid-atlas';
 import { Network, type Triangle, triangleOf } from './network';
 import { NetworkAtlas } from './network-atlas';
 import { GIANT, type Landmark, landmarkInCell, LANDMARK_RADIUS, LANDMARK_REACH, LANDMARK_SHADOW, shadowOf } from './landmarks';
+import { type Step, stepAt } from './ledges';
 import { Outcrops, type Stand, type Standing, type Stone } from './outcrops';
 import { fbm, hash, lerp, perlin, random, smoothstep, spline, worleyBorder } from './noise';
 import { type Around, FITS, type Natural, type Opening, openingOf } from './start-scenarios';
@@ -40,6 +41,8 @@ const STONES: { stone: Stone; crowd: number }[] = [
   { stone: 'tower', crowd: 0.4 }, { stone: 'pile', crowd: 0.85 }, { stone: 'whale', crowd: 0.62 },
   { stone: 'cone', crowd: 0.55 }, { stone: 'whale', crowd: 0.16 }, { stone: 'tower', crowd: 0.75 },
 ];
+/** How much of the breakaways each desert has: the red plains live on them, a sea of dunes has none. */
+const STEPS = [0.6, 0.5, 1, 0.55, 0.1, 0.9];
 /** The great shapes that keep a court of lesser rocks around them. */
 const COURTS: FeatureKind[] = ['split', 'gates', 'monolith', 'dryfall', 'cirque', 'forest', 'amphitheatre'];
 const START = { flat: 16, blend: 60 }; // m, level ground at the start
@@ -196,8 +199,40 @@ export class World {
     const r = Math.hypot(x, z);
     if (r < START.blend) p.height = lerp(this.startHeight, p.height, smoothstep(START.flat, START.blend, r));
     this.atlas.shape(p, x, z);
+    if (this.gen > 4) this.terrace(p, x, z, p.away ?? 1e9);
     if (this.outcrops) this.stand(p, x, z, smoothstep(3, 14, p.away ?? 1e9));
     return p;
+  }
+
+  private readonly step: Step = { rise: 0, rock: 0, scree: 0 };
+  /**
+   * The breakaways, laid on the ground once the roads are cut. A road keeps its own level: where it meets a step it
+   * goes through a cutting, whose walls stand `away` from it. Only where the land is a plain: dunes, pans, mountains
+   * and mesas have their own relief.
+   */
+  private terrace(p: Place, x: number, z: number, away: number): void {
+    const gx = x + this.offsetX, gz = z + this.offsetZ, found = stepAt(this.seed, gx, gz, this.step);
+    if (!found) return;
+    const r = this.geography.at(gx, gz);
+    let keep = (1 - smoothstep(0.3, 0.55, r.dunes)) * (1 - smoothstep(0, 30, r.waves + r.lines)) * (1 - smoothstep(0, 40, r.range)) * (1 - smoothstep(0.1, 0.5, r.table)) * (1 - smoothstep(0.5, 1.1, r.mesa));
+    keep *= (1 - smoothstep(0.1, 0.4, p.salt)) * (1 - smoothstep(0.15, 0.5, p.rock)) * smoothstep(150, 320, Math.hypot(x, z));
+    if (keep <= 0) return;
+    const shares = this.biomesAt(x, z);
+    let desert = 0;
+    for (let n = 0; n < shares.length; n++) desert += shares[n] * (STEPS[n] ?? 0);
+    // (The walls of a cutting come closer here, stand back there.)
+    const side = 12 + 14 * (0.5 + 0.5 * perlin(gx / 70, gz / 70, this.seed * 1000 + 765));
+    const wall = smoothstep(side, side + 8, away);
+    keep *= Math.min(1, desert);
+    for (const f of this.featuresOf(Math.floor(x / SPACING), Math.floor((z + 512) / SPACING))) keep *= smoothstep(20, 110, Math.hypot(x - f.x, z - f.z) - f.radius);
+    if (keep <= 0 || wall <= 0) return;
+    // (The wall of a cutting is rock, as high as the step it cuts through.)
+    const rock = Math.max(found.rock * wall, 4 * wall * (1 - wall) * Math.min(1, found.rise / 7)) * keep;
+    keep *= wall;
+    p.height += found.rise * keep;
+    p.rock = Math.max(p.rock, rock);
+    p.gravel = Math.max(p.gravel * (1 - rock), 0.85 * found.scree * keep);
+    p.trail *= 1 - rock;
   }
 
   /** Rocks rise from the ground as it is. `keep`: how much of them the place allows. */
@@ -232,10 +267,10 @@ export class World {
     return { stone, crowd: Math.max(crowd * field * land, 0.9 * court) };
   }
 
-  /** m from a place to the closest road or building. */
   /** The rocks of middle size that stand inside a box, in the coordinates of the game. */
   rocksIn(x0: number, z0: number, x1: number, z1: number): Standing[] { return this.outcrops?.within(x0, z0, x1, z1) ?? []; }
 
+  /** m from a place to the closest road or building. */
   private clearance(x: number, z: number): number {
     const p = this.raw(x + this.offsetX, z + this.offsetZ);
     this.atlas.shape(p, x, z);
@@ -251,6 +286,7 @@ export class World {
   /** The ground without the roads, which do not show from far. */
   relief(x: number, z: number): Place {
     const p = this.raw(x + this.offsetX, z + this.offsetZ);
+    if (this.gen > 4) this.terrace(p, x, z, 1e9);
     if (this.outcrops) this.stand(p, x, z, 1);
     return p;
   }
