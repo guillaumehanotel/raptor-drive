@@ -13,10 +13,8 @@ travail après une coupure.
 
 Dans l'ordre (mis à jour le 26/12 à 1h55) :
 
-1. **Première publication** : dernier passage des contrôles (revolver, à pied, conseils), commit des seuls fichiers de la
-   mission, push, suivi du workflow Pages, puis `node tools/check-online.mjs https://guillaumehanotel.github.io/raptor-drive/`
-   (ouverture, partie, autre monde, rencontre, préférences, labo) et inscription des preuves ci-dessous.
-2. Ensuite, les lots E à H : accessoires (LOT 12), comportements par famille, labo interactif (LOT 14), outillage d'évolution
+1. ~~Première publication~~ : faite et vérifiée en production le 26/12 à 2h00 (`ab902e8`, preuves dans « État de la production »).
+2. Maintenant, les lots E à H : accessoires (LOT 12), comportements par famille, labo interactif (LOT 14), outillage d'évolution
    (LOT 15), quatrième architecture (LOT 16), scénario de performance dédié (LOT 17), passes artistiques avec planches et
    relectures indépendantes (LOT 18), validation et déploiement final (LOT 19-20), rapport en 15 points.
 3. Puis la mission 2, sans attendre : `docs/mission-refonte-graphique.md`.
@@ -34,8 +32,22 @@ pas être perturbés par les modifications. Le dossier `radio/` y est un lien ve
 |---|---|
 | Commit en ligne au lancement | `cb9cd96` (workflow Pages réussi le 25/12 à 22h18) |
 | En ligne le 26/12 à 1h30 | `acec53e` : une **autre session** a posé son commit de documentation par-dessus mon commit local `c9749dd` et a poussé les deux le 25/12 à 23h13 (workflow réussi). `c9749dd` n'ajoutait que du code que le jeu ne charge pas, et la page du labo n'était pas dans le build (`creature-lab.html` répond 404 en ligne) : le jeu publié est donc celui de `cb9cd96`, sans Chiendent |
-| Dernier commit de la mission poussé par moi | aucun |
-| Chiendent dans le jeu publié | non |
+| Dernier commit de la mission poussé | `ab902e8` le 26/12 à 1h55 : workflow « Publish on GitHub Pages » n° 51873947889 réussi en 52 s |
+| Chiendent dans le jeu publié | **oui, vérifié sur le site réel le 26/12 à 2h00** |
+
+Preuves de la vérification en production (`node tools/check-online.mjs https://guillaumehanotel.github.io/raptor-drive/`, Chrome
+sur la carte graphique de la tour, à l'heure de l'horloge) : « Tout est bon ».
+
+- Build servi : `index-BJNQHYmN.js` (avant le push : `index-4Jb300K1.js`) ; `creature-lab.html` répond 200 (404 avant).
+- Ouverture : réglage sur « Chiendent », peuple poussé sans téléchargement, aucun fichier manquant, aucune erreur.
+- Partie : le désert se peuple (10 Flétris et 4 Betteraves au moment du relevé), voix synthétisées prêtes.
+- Autre monde (touche N, tempête) : arrivée dans le désert n° 5, son peuple est prêt quand la tempête retombe, 8 troupeaux pour
+  8 créatures poussées.
+- Rencontre `?chiendent` : 3 Flétris, 3 Betteraves, 3 Mygales devant le véhicule ; 3 fauchées à 98 km/h, corps articulé de 14
+  segments, sève sur la route, 186 débris. Vu : `bench-results/online-prod/encounter-hit.png` (créatures en l'air, taches magenta
+  et ocre, feuilles, compteur à 3).
+- Préférences : `off` reste sans créature, `classic` ramène zombies et Uruk-hai.
+- Labo : `?creature-lab` ouvre `creature-lab.html`, quatre créatures de 3 400 à 3 600 triangles à côté de Pete.
 
 Retour arrière : `git revert` des seuls commits de la mission (jamais de `push --force`).
 
@@ -176,6 +188,9 @@ Pas de plantage trouvé. Deux régressions sur les anciens modèles et des trava
   retombe, 8 troupeaux pour 8 créatures poussées : rien ne fuit), rencontre `?chiendent` (3 + 3 + 3 devant le véhicule, 3 fauchées
   à 87 km/h, corps de 11 segments, sève et 232 débris), préférences `off` et `classic` gardées, labo. Captures regardées :
   `bench-results/online/encounter-before.png`, `encounter-hit.png`, `other-world.png`, `lab.png`.
+- 26/12 2h00 — **première livraison publiée et vérifiée** : commit `ab902e8`, workflow Pages réussi, `check-online` « Tout est
+  bon » sur le site réel. Derniers contrôles avant le push : revolver (3 tiers), à pied, conseils, chargement, tactile à pied et
+  revolver tactile, manette, conduite accélérée de 10 minutes dans trois mondes (« Drive OK »), mesure à 300 km/h refaite.
 
 ## Problèmes et solutions
 
