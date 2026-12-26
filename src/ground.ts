@@ -453,8 +453,42 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         #else
         float grain = hash(floor(p * 60.0)) * (1.0 - smoothstep(4.0, 16.0, vViewPosition.z));
         #endif
-        vec3 warmSand = ${tones('warmSand', 'patches')}, pale = ${tones('gravel', 'patches')};
-        vec3 ground = mix(${tones('sand', 'patches')}, warmSand, vSurface.w) * (0.93 + 0.14 * grain);
+        #ifdef FLAT_GROUND
+        float detail = 0.0;
+        #elif defined(GROUND_LOD)
+        float detail = 1.0 - smoothstep(160.0, ${RELIEF_END.toFixed(1)}, vViewPosition.z);
+        #else
+        float detail = 1.0;
+        #endif
+        // Sand is never one colour: wide stretches lighter or darker, long drifts laid by the wind, then the two sides of a dune.
+        #ifdef BAKED_GROUND
+        vec4 stretch = texture2D(uGroundMap, vGroundPos.xz / ${(PATTERN * 12).toFixed(1)} + 0.37);
+        float drifts = texture2D(uGroundMap, vec2(dot(vGroundPos.xz, uWind), dot(vGroundPos.xz, vec2(-uWind.y, uWind.x))) / vec2(${(PATTERN * 4).toFixed(1)}, ${(PATTERN * 0.35).toFixed(1)})).x;
+        #else
+        vec4 stretch = vec4(0.5);
+        float drifts = 0.5;
+        #endif
+        float tone = clamp(patches + 1.1 * (stretch.x - 0.5) + 0.5 * (stretch.w - 0.5) + 0.6 * (drifts - 0.5), 0.0, 1.0);
+        float lee = dot(upright.xz, uWind); // above 0, the slope looks downwind: sand slides there, smooth and pale
+        // Wind ripples: how much of them a pixel still shows, and where it stands on one.
+        float rippled = 0.0, phase = 0.0;
+        #ifndef FAR_GROUND
+        {
+          #ifdef BAKED_GROUND
+          float bendy = field.w * 9.0;
+          if (detail > 0.0) bendy += noise(uBends, p, ${BENDS.toFixed(1)}) * 1.6;
+          #else
+          float bendy = noise(p, 225.0) * 9.0 + noise(p, ${BENDS.toFixed(1)}) * 1.6;
+          #endif
+          phase = dot(vGroundPos.xz, uWind) * 15.0 + bendy;
+          // They come and go with the drifts, and none holds on the side where the sand slides.
+          rippled = (1.0 - smoothstep(0.5, 1.8, fwidth(phase))) * sandy * detail * (0.3 + 0.7 * smoothstep(0.3, 0.7, drifts)) * (1.0 - smoothstep(0.3, 0.55, lee));
+        }
+        #endif
+        vec3 warmSand = ${tones('warmSand', 'tone')}, pale = ${tones('gravel', 'patches')};
+        vec3 ground = mix(${tones('sand', 'tone')}, warmSand, clamp(vSurface.w + 0.7 * (stretch.z - 0.5), 0.0, 1.0)) * (0.93 + 0.14 * grain);
+        // Seen from above too, at noon: crests pale, hollows dark.
+        ground *= 1.0 + 0.1 * rippled * sin(phase) + 0.1 * smoothstep(0.12, 0.45, lee) - 0.07 * smoothstep(0.05, 0.3, -lee);
 
         #ifndef NEAR_GROUND
         ground = mix(ground, pale * 0.85, gravel);
@@ -488,13 +522,6 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         float bed = vGroundPos.y + (large - 0.5) * 2.2;
         float layer = 0.0, thin = fwidth(bed); // and how many layers in a pixel
         vec3 rockSlope = vec3(0.0);
-        #ifdef FLAT_GROUND
-        float detail = 0.0;
-        #elif defined(GROUND_LOD)
-        float detail = 1.0 - smoothstep(160.0, ${RELIEF_END.toFixed(1)}, vViewPosition.z);
-        #else
-        float detail = 1.0;
-        #endif
         if (rock > 0.01) {
           layer = bed * 0.6 + 0.9 * sin(bed * 0.23) + 0.45 * sin(bed * 0.61); // thick and thin
           thin *= abs(0.6 + 0.207 * cos(bed * 0.23) + 0.2745 * cos(bed * 0.61));
@@ -502,9 +529,13 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           float tint = 0.5;
           #else
           float tint = mix(hash(vec2(floor(layer), 3.7)), hash(vec2(floor(layer) + 1.0, 3.7)), smoothstep(0.55, 1.0, fract(layer)));
+          // Beds come in formations, a few of them that share a tone: wide bands first, thin lines inside them.
+          float formation = layer / 6.0 + 0.35 * sin(layer * 0.21);
+          float banded = mix(hash(vec2(floor(formation), 9.1)), hash(vec2(floor(formation) + 1.0, 9.1)), smoothstep(0.8, 1.0, fract(formation)));
+          tint = mix(banded, tint, 0.3);
           tint = mix(0.25 + 0.5 * patches, tint, stratified()); // chains of old rock have hardly any
           #endif
-          vec3 stone = mix(${tones('rock', 'tint')}, ${tones('warmRock', 'tint')}, vSurface.w);
+          vec3 stone = mix(${tones('rock', 'tint')}, ${tones('warmRock', 'tint')}, clamp(vSurface.w + 0.8 * stratified() * (hash(vec2(floor(formation), 5.3)) - 0.5), 0.0, 1.0));
           #ifndef FAR_GROUND
           if (detail > 0.0) {
             // Drawn on the two vertical planes, each where the cliff faces it.
@@ -625,18 +656,7 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           vec2 slope = vec2(0.0);
           #ifndef FAR_GROUND
           // Wind ripples, faded out before they get smaller than a pixel.
-          #ifdef BAKED_GROUND
-          float bendy = field.w * 9.0 + noise(uBends, p, ${BENDS.toFixed(1)}) * 1.6;
-          #else
-          float bendy = noise(p, 225.0) * 9.0 + noise(p, ${BENDS.toFixed(1)}) * 1.6;
-          #endif
-          float phase = dot(vGroundPos.xz, uWind) * 15.0 + bendy;
-          float visible = 1.0 - smoothstep(0.5, 1.8, fwidth(phase));
-          if (visible * sandy * detail > 0.0) {
-            float patchy = 0.35 + 0.65 * noise(p, 92.0);
-            slope = uWind * (cos(phase) + 0.35 * cos(phase * 2.0 + 0.8)) * 0.17 * visible * patchy * sandy;
-            slope *= detail * (1.0 - max(rut.r, rut.g));
-          }
+          if (rippled > 0.0) slope = uWind * (cos(phase) + 0.35 * cos(phase * 2.0 + 0.8)) * 0.17 * rippled * (1.0 - max(rut.r, rut.g));
           #endif
           #ifdef NEAR_GROUND
           // Stones and rough rock.
