@@ -154,7 +154,8 @@ const CONTRAST: Look = derive(LEGACY, {
   airs: AIRS,
   ambient: { tint: [0.96, 0.94, 1.15], day: 0.74, ground: 1 },
   fog: { clear: 0.7, dust: 0.5, reach: 0.45, lift: 0.6, blue: 0.7 },
-  sky: { cirrus: 0.45, cumulus: 1, shade: 0.8, ranges: 1 },
+  // (A cloud that took most of the sun would leave ground lit by the sky alone: seen from under it, a dull violet place and no shadow.)
+  sky: { cirrus: 0.45, cumulus: 1, shade: 0.55, ranges: 1 },
   grade: { film: 1, gain: 1.3, contrast: 1.13, saturation: 1.1, keep: 0.4, shadows: [1, 0.975, 1.05], lights: [1.03, 1, 0.95] },
 });
 
