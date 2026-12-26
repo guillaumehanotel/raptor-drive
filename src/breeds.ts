@@ -3,7 +3,7 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import type { Blueprint } from './chiendent/blueprint';
 
 export type Mode = 'idle' | 'walk' | 'chase' | 'roar' | 'attack';
-export type Family = 'zombie' | 'uruk' | 'wilted' | 'beet' | 'spider';
+export type Family = 'zombie' | 'uruk' | 'wilted' | 'beet' | 'spider' | 'thistle';
 
 /** `rate` gives the playback speed at a walking speed (m/s). */
 interface Clip { name: string; rate(speed: number): number }
@@ -39,6 +39,10 @@ export interface Breed {
   flank?: number;
   /** Odds that one that wanders heads for its nearest fellow of the same family rather than anywhere: they keep together. */
   flock?: number;
+  /** For what rolls: how much a slope changes its pace, faster down and slower up (share of its speed per unit of slope). */
+  slope?: number;
+  /** How much of its speed the ground gives back to it once it is hit: a rag keeps nothing, a ball half of it. */
+  bounce?: number;
   blow: number;   // s into its attack, when it lands
   strike: number; // m: how far that blow reaches
   /** What it leaves when hit: 0 blood, then the saps of the Chiendent. */
@@ -48,8 +52,8 @@ export interface Breed {
   blueprint?: Blueprint;
 }
 
-export type Voice = 'groan' | 'uruk-growl' | 'uruk-roar' | 'uruk-attack' | 'creak' | 'snort' | 'bellow' | 'chitter' | 'hiss';
-export type Cry = 'pain' | 'uruk-pain' | 'crack' | 'squelch' | 'snap';
+export type Voice = 'groan' | 'uruk-growl' | 'uruk-roar' | 'uruk-attack' | 'creak' | 'snort' | 'bellow' | 'chitter' | 'hiss' | 'rustle' | 'rattle';
+export type Cry = 'pain' | 'uruk-pain' | 'crack' | 'squelch' | 'snap' | 'crunch';
 
 /** What the ones read from a file have in common. */
 const BODY = { torso: 0.81, girth: 0.94, sturdy: 10 / 3.6, heavy: 0, agile: 5, blow: 0.45, strike: 1.7, sap: 0, pack: [3, 7] as [number, number] };

@@ -45,6 +45,8 @@ const TONES: { stain: Tone; mist: Tone; bits: [Tone, Tone]; cuts: [Cut, Cut] }[]
   { stain: [0.52, 0.66, 0.12], mist: [2.1, 2.0, 1.25], bits: [[1.05, 0.72, 0.34], [0.5, 0.72, 0.24]], cuts: [[0.75, 2.1], [0.7, 1.35]] },
   { stain: [0.86, 0.045, 0.27], mist: [2.1, 1.25, 1.5], bits: [[0.95, 0.1, 0.3], [0.36, 0.7, 0.22]], cuts: [[0.8, 1.05], [0.7, 2.3]] },
   { stain: [0.92, 0.44, 0.085], mist: [2.1, 1.75, 1.2], bits: [[0.6, 0.36, 0.2], [1.5, 1.2, 0.72]], cuts: [[0.72, 1.3], [0.13, 3.4]] },
+  // What is dry has no sap: it leaves chaff, bits of straw and a few petals.
+  { stain: [0.8, 0.6, 0.26], mist: [2.1, 1.85, 1.3], bits: [[1.5, 1.15, 0.6], [1.1, 0.24, 0.95]], cuts: [[0.12, 3.6], [0.55, 1.2]] },
 ];
 
 /** A leaf, a strip of peel, a chip of bark: two faces folded along a rib, that catch the light in turn as it tumbles. */

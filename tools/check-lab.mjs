@@ -88,12 +88,12 @@ try {
     out.shown = lab.shown.length === 1 && lab.shown[0].blueprint.genome.plan === 'spider';
     return out;
   });
-  report('famille, graine, hasard, banque', { family: chosen.family, seed: chosen.seed, random: chosen.random, bank: chosen.bank === 109 || chosen.bank, banked: chosen.banked, shown: chosen.shown });
+  report('famille, graine, hasard, banque', { family: chosen.family, seed: chosen.seed, random: chosen.random, bank: chosen.bank === 145 || chosen.bank, banked: chosen.banked, shown: chosen.shown });
 
   // --- Its genes, one control each ------------------------------------------------------------------------------------------
   const genes = await page.evaluate(async () => {
     const { ui, desk, lab } = window, out = {};
-    for (const [plan, label] of [['wilted', 'Flétri'], ['beet', 'Betterave'], ['spider', 'Mygale']]) {
+    for (const [plan, label] of [['wilted', 'Flétri'], ['beet', 'Betterave'], ['spider', 'Mygale'], ['thistle', 'Chardon']]) {
       ui.press(label);
       const genome = desk.genome, count = ['anatomy', 'morphology', 'gait', 'physics', 'appearance', 'behavior', 'gear'].reduce((sum, section) => sum + Object.keys(genome[section]).length, 0);
       const size = ({ design }) => [design.tall, design.wide, design.long].map((v) => v.toFixed(4)).join();
@@ -200,10 +200,26 @@ try {
         if (lab.shown[0].body.root.position.z === from) out.walks = `${label} ${seed} ne bouge pas`;
       }
     }
-    out.walks ??= true;
     ui.run(2);
     await ui.frames(3);
     out.measure = ui.fact('Pieds qui glissent');
+    // What rolls has no foot: the ground under its cage stays where it is, hops or not.
+    for (const seed of [1, 2, 3]) {
+      desk.put(lab.born('thistle', seed));
+      for (const mode of ['Marche', 'Poursuite']) {
+        ui.press(mode);
+        desk.slide.slid = desk.slide.walked = 0;
+        desk.slide.turned = NaN;
+        const from = lab.shown[0].body.root.position.z;
+        ui.run(6);
+        out.slides[`Chardon ${seed} ${mode}`] = +((desk.slide.slid / desk.slide.walked) * 100).toFixed(2);
+        if (lab.shown[0].body.root.position.z === from) out.walks = `Chardon ${seed} ne bouge pas`;
+      }
+    }
+    out.walks ??= true;
+    ui.run(2);
+    await ui.frames(3);
+    out.rolling = ui.fact('Roulement qui glisse');
     ui.tick('Avance');
     ui.run(0.1);
     out.home = lab.shown[0].body.root.position.z === 0;
@@ -215,7 +231,7 @@ try {
   console.log('Glissement des pieds (cm par mètre et par patte) :', JSON.stringify(motion.slides));
   report('modes, pause, image par image, ralenti, allure, marche réelle sans glisser', {
     modes: motion.modes, paused: motion.paused, stepped: motion.stepped, slow: motion.slow, pace: motion.pace, walks: motion.walks,
-    feet: worst < 5 || `jusqu’à ${worst} cm par mètre`, measure: /cm par mètre/.test(motion.measure ?? '') || motion.measure, home: motion.home,
+    feet: worst < 5 || `jusqu’à ${worst} cm par mètre`, measure: /cm par mètre/.test(motion.measure ?? '') || motion.measure, rolling: /cm par mètre/.test(motion.rolling ?? '') || String(motion.rolling), home: motion.home,
   });
 
   // --- The choice made by eye -----------------------------------------------------------------------------------------------
@@ -237,7 +253,7 @@ try {
   report('choix à l’œil : écarter un génome de la banque, le reprendre, copier la sélection', aside);
 
   // --- What happens when it is hit -----------------------------------------------------------------------------------------
-  for (const [label, plan] of [['Flétri', 'wilted'], ['Betterave', 'beet'], ['Mygale', 'spider']]) {
+  for (const [label, plan] of [['Flétri', 'wilted'], ['Betterave', 'beet'], ['Mygale', 'spider'], ['Chardon', 'thistle']]) {
     const trials = await page.evaluate(async (label) => {
       const { ui, desk, lab } = window, out = {}, { trial } = desk;
       ui.press(label);

@@ -15,7 +15,7 @@ const holdOf = (name: string): number => HOLD.find(([start]) => name.startsWith(
 
 const STAINS = 8; // the latest impacts, each with its own shape. Older ones only remain in the soak.
 /** What a stain is made of, fresh: blood, then the saps of the Chiendent (the Flétri, the Betterave, the Mygale). */
-const SAPS = [new THREE.Color(0.14, 0.007, 0.003), new THREE.Color(0.075, 0.105, 0.016), new THREE.Color(0.15, 0.008, 0.055), new THREE.Color(0.13, 0.062, 0.012)];
+const SAPS = [new THREE.Color(0.14, 0.007, 0.003), new THREE.Color(0.075, 0.105, 0.016), new THREE.Color(0.15, 0.008, 0.055), new THREE.Color(0.13, 0.062, 0.012), new THREE.Color(0.15, 0.115, 0.045)];
 const SOAKING = 0.085; // share of the clean surface each impact adds to its side, per meter of stain
 const DRYING = 60; // s, for blood to turn brown and dull
 

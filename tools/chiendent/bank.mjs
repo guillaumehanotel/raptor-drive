@@ -66,6 +66,15 @@
  *   reach    …and its end is where the pose asked for it (1 mm). Measured, never refusing here: it is `reach` in the note.
  *   terrain  on the genomes kept and with --check: walking and running up, down and across a slope of 14° and over bumps
  *            (`GROUNDS`), every pose is sound and a foot that bears is within 4 cm of the ground under it
+ * What rolls has no foot (`design.roll`: the Rolling Thistle). The same controls then read its cage, on the near mesh moved
+ * by its bones as the game moves it, 16 phases of a turn:
+ *   stride   one stride is one whole turn of the cage, always the same way
+ *   ground   walking, its lowest point stays between -3 and 6 cm: it neither sinks nor floats. Running it bounces: never
+ *            under -3 cm, down to the ground at least once a turn, never higher than 25 cm
+ *   slip     between two neighbouring phases, where it touches goes back by what it turned times the height of its axle,
+ *            and forward by stride / 16: the two cancel (± 15 %). It turns as far as it goes
+ *   terrain  on a slope of 14° and over bumps, its lowest point is within 4 cm of the ground under it (walking: never
+ *            more than 10 cm above it either)
  * A foot is "on the ground" at a phase when the pose asks for it at the height it rests at: that place is caught as the
  * species calls `poser.reach`. For a leg posed without `reach`, it is on the ground while its end goes backwards (the
  * longest such stretch of the stride, found on 64 phases, its two ends left out).
@@ -125,6 +134,8 @@ export const BLOCKING = ['unfit', 'build', 'mesh', 'skin', 'bones', 'budget', 'l
 const ALLOWABLE = ['budget', 'lod', 'rest', 'stride', 'ground', 'slip'];
 const WEIGHT = { reach: 0.25, ground: 0.1, slip: 0.1, cadence: 0.15, feet: 0.1, floor: 0.1, rest: 0.1, budget: 0.05, shape: 0.05 };
 const CADENCE = { walk: { full: 1.6, none: 3.2 }, chase: { full: 3, none: 6 } };
+/** For what rolls: m its lowest point may be from the ground walking (as at rest), and m it may leave the ground running. */
+const ROLLING = { low: LIMITS.low, high: LIMITS.high, hop: 0.25 };
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The only place where genes and sections are named. One that no longer exists switches off what reads it, nothing else.
@@ -150,6 +161,11 @@ const AXES = {
     { name: 'envergure', unit: 'm', of: ({ design }) => span(design) },
     { name: 'taille du corps', unit: 'm', of: ({ design, gene }) => gene('morphology.girth') ?? design.mass ** (1 / 3) / 10 },
     { name: 'hauteur du corps', unit: 'm', of: ({ design }) => design.heart.y },
+  ],
+  thistle: [
+    { name: 'diamètre', unit: 'm', of: ({ design }) => 2 * design.roll.radius },
+    { name: 'brins de la cage', unit: 'tiges, un rameau comptant pour un tiers', of: ({ gene }) => 2 * gene('anatomy.ribs') * (1 + gene('anatomy.twigs') / 3) },
+    { name: 'épines', unit: 'm', of: ({ design, gene }) => design.long - gene('morphology.girth') },
   ],
 };
 /** A family this file has never heard of still gets a grid. */
@@ -259,6 +275,7 @@ function stretch(flags) {
  * if the species never said where it wants the feet, to judge on the legs alone.
  */
 export function gait(body, mode, { drift = 0, phases = PHASES, fine = FINE, blind = false, ground } = {}) {
+  if (body.design.roll) return spin(body, mode, { drift, phases, ground });
   const { species, genome, design, poser } = body, steps = phases * fine, stride = design.stride?.[mode], found = [];
   const ahead = { x: Math.sin(drift), z: Math.cos(drift) };
   const legs = design.legs.map((leg) => {
@@ -335,12 +352,137 @@ export function gait(body, mode, { drift = 0, phases = PHASES, fine = FINE, blin
   };
 }
 
+/** rad the bone that rolls has turned about its axle, as the bone that carries it sees it. */
+const spun = (q) => 2 * Math.atan2(q.x, q.w);
+const wrapped = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
+
+/**
+ * One stride of what rolls, on its bones alone: the pose is sound, and the stride is one whole turn of the cage, always the
+ * same way. Whether it stays on the ground and whether it slides is read on its mesh (`rolls`), which fills `ground` and
+ * `slip` here; a leg has nothing to say (`legs` is empty, `extension` is not a number).
+ */
+function spin(body, mode, { drift = 0, phases = PHASES, ground } = {}) {
+  const { species, genome, design, poser } = body, { roll } = design, stride = design.stride?.[mode], found = [], angles = [];
+  let bad = '';
+  for (let k = 0; k < phases; k++) {
+    const moved = motion(genome, mode, k / phases, drift);
+    if (ground) moved.ground = ground;
+    species.pose(poser, genome, moved);
+    poser.settle();
+    if (!bad) { bad = unsound(body); if (bad) bad = `${mode}, phase ${k}/${phases} : ${bad}`; }
+    angles.push(spun(poser.q[roll.bone]));
+  }
+  if (bad) found.push({ control: 'pose', text: bad });
+  if (!(Number.isFinite(stride) && stride > 0)) found.push({ control: 'stride', text: `foulée de ${mode} invalide : ${stride}` });
+  let whole = 0, back = 0;
+  for (let k = 0; k < phases; k++) { const step = wrapped(angles[(k + 1) % phases] - angles[k]); whole += step; if (step <= 0) back++; }
+  if (back) found.push({ control: 'stride', text: `la cage recule ou s’arrête ${back} fois pendant un tour de ${mode}` });
+  if (Math.abs(whole - 2 * Math.PI) > 0.01) found.push({ control: 'stride', text: `une foulée de ${mode} fait ${fixed(whole / (2 * Math.PI), 3)} tour de cage, 1 attendu` });
+  return { mode, stride, found, legs: [], aimed: false, clear: Infinity, ground: 0, slip: 0, miss: 0, extension: NaN, limb: 0, duty: 1, rolls: true, tolerance: -ROLLING.low };
+}
+
+/**
+ * What rolls, on its near mesh moved by its bones as the game moves it (two bones a vertex, bones bound where the design
+ * puts them): 16 phases of a turn, walking and running. Its lowest point says whether it sinks, floats or leaves the
+ * ground; the height of its axle and how far the cage turned say whether it slides. `hills`: on every ground of `GROUNDS`
+ * as well. Gives, per gait, `ground` (m, the furthest its lowest point is from the ground while it should be on it),
+ * `slip` (share of stride / 16), `air` (m, the highest it leaves the ground), and `off` (m) on the hills.
+ */
+export function rolls(blueprint, body, { hills = false } = {}) {
+  const { species, genome, design, poser } = body, { roll } = design, found = [], out = { found, off: 0 };
+  const { position, skinIndex, skinWeight } = blueprint.near.attributes, P = position.array, J = skinIndex.array, W = skinWeight.array, size = skinWeight.itemSize, bones = design.bones;
+  /** The lowest the mesh goes in the pose held, above the ground under it when there is one. */
+  const lowest = (ground) => {
+    let low = Infinity;
+    for (let v = 0; v < position.count; v++) {
+      let x = 0, y = 0, z = 0;
+      for (let k = 0; k < size; k++) {
+        const w = W[v * size + k];
+        if (!w) continue;
+        const b = J[v * size + k], at = bones[b].at, q = poser.wq[b], p = poser.wp[b], vx = P[3 * v] - at.x, vy = P[3 * v + 1] - at.y, vz = P[3 * v + 2] - at.z;
+        const tx = 2 * (q.y * vz - q.z * vy), ty = 2 * (q.z * vx - q.x * vz), tz = 2 * (q.x * vy - q.y * vx);
+        x += w * (p.x + vx + q.w * tx + q.y * tz - q.z * ty);
+        y += w * (p.y + vy + q.w * ty + q.z * tx - q.x * tz);
+        z += w * (p.z + vz + q.w * tz + q.x * ty - q.y * tx);
+      }
+      const gap = ground ? y - ground(x, z) : y;
+      if (gap < low) low = gap;
+    }
+    return low;
+  };
+  /** The lowest point of the mesh at each of 16 phases of a turn. */
+  const turn = (mode, ground) => {
+    const lows = [];
+    for (let k = 0; k < PHASES; k++) {
+      const moved = motion(genome, mode, k / PHASES);
+      if (ground) moved.ground = ground;
+      species.pose(poser, genome, moved);
+      poser.settle();
+      lows.push(lowest(ground));
+    }
+    return lows;
+  };
+  /** The bones alone, four times finer: how far the cage has turned, how high its axle is, how far ahead of its root. */
+  const steps = PHASES * FINE;
+  const ride = (mode) => Array.from({ length: steps }, (_, j) => {
+    species.pose(poser, genome, motion(genome, mode, j / steps));
+    poser.settle();
+    return { angle: spun(poser.q[roll.bone]), axle: poser.wp[roll.bone].y, ahead: poser.wp[roll.bone].z };
+  });
+  // The height of its axle while it walks, on the ground, is its radius at that angle: what a turn must cover.
+  const walked = ride('walk').map((one) => ({ ...one, angle: ((one.angle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) })).sort((a, b) => a.angle - b.angle);
+  const radius = (angle) => {
+    const at = ((angle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    let i = walked.findIndex((one) => one.angle > at);
+    if (i < 0) i = 0;
+    const b = walked[i], a = walked[(i + walked.length - 1) % walked.length], span = ((b.angle - a.angle + 2 * Math.PI) % (2 * Math.PI)) || 1, share = ((at - a.angle + 2 * Math.PI) % (2 * Math.PI)) / span;
+    return a.axle + (b.axle - a.axle) * share;
+  };
+  for (const mode of GAITS) {
+    const stride = design.stride?.[mode], want = stride / PHASES, lows = turn(mode), moved = ride(mode), running = mode === 'chase';
+    const least = Math.min(...lows), most = Math.max(...lows);
+    let slip = 0, ground;
+    if (running) {
+      // It bounces: what matters is that it never goes under the ground, comes down to it, and does not fly.
+      ground = Math.max(0, -least, least - ROLLING.high);
+      if (least < ROLLING.low) found.push({ control: 'ground', text: `la cage s’enfonce de ${cm(-least)} en ${mode}` });
+      if (least > ROLLING.high) found.push({ control: 'ground', text: `la cage ne redescend jamais sous ${cm(least)} du sol en ${mode}` });
+      if (most > ROLLING.hop) found.push({ control: 'ground', text: `la cage décolle de ${cm(most)} en ${mode}` });
+    } else {
+      ground = Math.max(Math.abs(least), Math.abs(most));
+      if (least < ROLLING.low || most > ROLLING.high) found.push({ control: 'ground', text: `en ${mode}, le point le plus bas de la cage va de ${cm(least)} à ${cm(most)} du sol (attendu entre ${cm(ROLLING.low)} et ${cm(ROLLING.high)})` });
+    }
+    for (let k = 0; k < PHASES; k++) {
+      // What the cage unrolls between two phases: each small turn, times its radius there. A bounce does not change that.
+      let unrolled = 0;
+      for (let j = k * FINE; j < (k + 1) * FINE; j++) { const a = moved[j], b = moved[(j + 1) % steps]; unrolled += wrapped(b.angle - a.angle) * (radius(a.angle) + radius(b.angle)) / 2; }
+      slip = Math.max(slip, Math.abs(want + moved[((k + 1) * FINE) % steps].ahead - moved[k * FINE].ahead - unrolled) / want);
+    }
+    if (slip > LIMITS.slip) found.push({ control: 'slip', text: `la cage glisse de ${(slip * 100).toFixed(0)} % d’un pas de phase en ${mode} : elle ne tourne pas autant qu’elle avance` });
+    out[mode] = { ground, slip, air: most, low: least };
+    if (!hills) continue;
+    for (const [name, slope] of Object.entries(GROUNDS)) {
+      const gaps = turn(mode, slope), under = Math.min(...gaps), over = Math.max(...gaps);
+      out.off = Math.max(out.off, -under, running ? 0 : over);
+      if (under < -LIMITS.terrain) found.push({ control: 'terrain', text: `${name}, ${mode} : la cage s’enfonce de ${cm(-under)} dans le sol` });
+      if (!running && over > ROLLING.high + LIMITS.terrain) found.push({ control: 'terrain', text: `${name}, ${mode} : la cage flotte à ${cm(over)} du sol` });
+    }
+  }
+  return out;
+}
+
 /**
  * The walk and the run on every ground of `GROUNDS`. What is measured: where the end of a leg is, at the phases it bears
  * on flat ground, against where the ground is under it. Nothing is simulated: the body goes forward because the game moves
  * it, and the legs are placed so that they hold the ground. `flat`: the two gaits on flat ground, when already measured.
  */
 export function terrain(body, flat = {}) {
+  // What rolls is read on its mesh (`rolls`): here, only that it can be posed on every ground.
+  if (body.design.roll) {
+    const found = [];
+    for (const mode of GAITS) for (const [name, ground] of Object.entries(GROUNDS)) for (const one of gait(body, mode, { ground }).found) found.push({ control: 'terrain', text: `${name} : ${one.text}` });
+    return { found, off: 0, extension: NaN };
+  }
   const found = [];
   let off = 0, extension = 0;
   for (const mode of GAITS) {
@@ -416,7 +558,7 @@ export function mesh(blueprint) {
 export function grade(body, stand, walk, chase, shape) {
   const { genome, species } = body, parts = {};
   parts.reach = clamp01((1 - Math.max(walk.extension, chase.extension)) / 0.15);
-  parts.ground = clamp01(1 - Math.max(walk.ground, chase.ground) / LIMITS.ground);
+  parts.ground = clamp01(1 - Math.max(walk.ground, chase.ground) / (walk.tolerance ?? LIMITS.ground));
   parts.slip = clamp01(1 - Math.max(walk.slip, chase.slip) / LIMITS.slip);
   const beats = [];
   for (const one of [walk, chase]) {
@@ -482,6 +624,14 @@ export function inspect(lab, genome, { allow = [], thorough = false } = {}) {
   try {
     blueprint = lab.grow(genome);
     shape = mesh(blueprint);
+    if (body.design.roll && blueprint.near?.attributes?.skinWeight) {
+      // What the bones alone could not say of what rolls: read on the mesh, and written where a leg would have said it.
+      const rolled = rolls(blueprint, body, { hills: thorough });
+      found.push(...rolled.found);
+      Object.assign(walk, { ground: rolled.walk.ground, slip: rolled.walk.slip, air: rolled.walk.air });
+      Object.assign(chase, { ground: rolled.chase.ground, slip: rolled.chase.slip, air: rolled.chase.air });
+      if (measures.hills) measures.hills.off = rolled.off;
+    }
   } catch (error) {
     add('build', `construction impossible : ${error.message}`);
     return out(measures);
@@ -604,7 +754,7 @@ export function dress(lab, plan, kept, rng, judge) {
 }
 
 /** Looks that a family must show in all their variety: a face, what grows on its back. */
-const LOOKS = { beet: ['appearance.face'], spider: ['anatomy.crown'] };
+const LOOKS = { beet: ['appearance.face'], spider: ['anatomy.crown'], thistle: ['appearance.face'] };
 
 /**
  * Deals those looks out evenly among the genomes kept, as what they wear is: the search spreads bodies, and would leave
@@ -763,6 +913,7 @@ function account(lab, one, index, full, box) {
     cost: { ...full.cost, triangles: LEVELS.map((level) => full.shape?.triangles[level] ?? null) },
     kinematic: {
       stride: [round(full.walk.stride), round(full.chase.stride)], slip: round(Math.max(full.walk.slip, full.chase.slip)), ground: round(Math.max(full.walk.ground, full.chase.ground), 4),
+      ...(full.walk.rolls ? { rolls: true, air: round(full.chase.air) } : {}),
       reach: round(Math.max(full.walk.extension, full.chase.extension)), slopes: full.hills ? { off: round(full.hills.off, 4), reach: round(full.hills.extension) } : null,
     },
   };
@@ -770,7 +921,7 @@ function account(lab, one, index, full, box) {
 
 function tell(path, command, selection, families) {
   const lines = ['{', `  "bank": ${JSON.stringify(shown(BANK))},`, `  "command": ${JSON.stringify(command)},`, `  "selection": ${JSON.stringify(selection)},`,
-    '  "kinematic": "géométrie du cycle de marche écrit : foulée en m (marche, course), glissement d’un pied en appui (part d’un pas), écart au sol en m, extension d’une patte (1 = tendue), et sur les pentes de 14° et les bosses : écart au sol en m d’un pied en appui",',
+    '  "kinematic": "géométrie du cycle de marche écrit : foulée en m (marche, course), glissement d’un pied en appui (part d’un pas), écart au sol en m, extension d’une patte (1 = tendue), et sur les pentes de 14° et les bosses : écart au sol en m d’un pied en appui. Pour ce qui roule (rolls) : foulée = un tour de cage, glissement = écart entre ce que la cage tourne et ce qu’elle avance (part d’un pas), écart au sol = celui du point le plus bas du maillage, air = hauteur des rebonds en course (m)",',
     '  "simulated": "ce que fait le corps articulé (Rapier) quand un véhicule le percute : rempli par tools/chiendent/trials.mjs",', '  "families": {'];
   const plans = Object.keys(families);
   plans.forEach((plan, p) => {
@@ -888,7 +1039,8 @@ async function build(lab, o) {
     if (report.aside) lines.push(`  écartés à la main : ${report.aside}, remplacés par les suivants du choix`);
     const made = families[plan].genomes, by = (how) => made.filter((one) => one.origin === how).length;
     if (made.length) lines.push(`  d’où ils viennent : ${by('graine')} graines, ${by('mutation')} mutations, ${made.length - by('graine') - by('mutation')} croisements · jusqu’à ${Math.max(...made.map((one) => one.generation))} générations`,
-      `  sur les pentes de 14° et les bosses : pied en appui à ${cm(Math.max(...made.map((one) => one.kinematic.slopes?.off ?? 0)))} du sol au pire`);
+      `  sur les pentes de 14° et les bosses : ${made.some((one) => one.kinematic.rolls) ? 'point le plus bas de la cage' : 'pied en appui'} à ${cm(Math.max(...made.map((one) => one.kinematic.slopes?.off ?? 0)))} du sol au pire`);
+    if (made.some((one) => one.kinematic.rolls)) lines.push(`  roulement : glisse de ${(Math.max(...made.map((one) => one.kinematic.slip)) * 100).toFixed(1)} % d’un pas de phase au pire, rebonds de course jusqu’à ${cm(Math.max(...made.map((one) => one.kinematic.air ?? 0)))}`);
     if (report.kept.some((one) => one.low < LIMITS.low || one.low > LIMITS.high)) lines.push(`  ⚠ point le plus bas au repos : ${range(report.kept.map((one) => one.low))} m, hors de ${LIMITS.low} à ${LIMITS.high} m (toléré par --allow)`);
     text.push(...lines);
   }

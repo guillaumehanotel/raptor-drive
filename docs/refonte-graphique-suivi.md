@@ -68,18 +68,18 @@ matériaux et les ombres.
 | 01 | Analyse des projets Three.js de référence | `[x]` | — | Fait le 26/12 : Strada, sable et dunes, lumière, ciel et roches (« Références étudiées »). Code lu, rien d'exécuté ni de mesuré |
 | 02 | Constitution de scènes fixes de référence | `[x]` | 00 | Fait le 26/12 : 24 scènes (`tools/reference-scenes.json`), outil `tools/reference-scenes.mjs`, images « avant » regardées (section « Scènes de référence ») |
 | 03 | Benchmarks CPU/GPU et mémoire | `[ ]` | 02 | Outils existants : `npm run ride`, `tools/bench.mjs`, `tools/check-departure.mjs` |
-| 04 | Création du laboratoire graphique | `[ ]` | 00 | `?environment-lab` |
-| 05 | Centralisation des paramètres environnementaux | `[ ]` | 00 | |
+| 04 | Création du laboratoire graphique | `[~]` | 00 | `?environment-lab`, dans la branche locale `wip/refonte` (`src/environment-lab.ts`). Vérifié sur image : panneau, changement de lieu, réglage en direct, cinq vues de diagnostic du sol, statistiques. Pas encore essayés : caméra libre, vues enregistrées, touche de comparaison, export des valeurs |
+| 05 | Centralisation des paramètres environnementaux | `[~]` | 00 | `src/look.ts` dans `wip/refonte` : un « style » = ambiances du jour, air par désert, ambiance, brume, ciel, étalonnage. Le style `legacy` rend l'image du jeu publié (écart moyen ≤ 0,2 sur 255 là où le ciel ne bouge pas). À fusionner dans `main` |
 | 06 | Mise en place de profils graphiques indépendants | `[ ]` | 00, 05 | |
 
 ### Phase B — Direction artistique et lumière
 
 | Lot | Intitulé | État | Dépend de | Notes |
 |---|---|---|---|---|
-| 07 | Définition des palettes artistiques | `[ ]` | 02, 04 | |
-| 08 | Refonte de la lumière solaire | `[ ]` | 07 | |
-| 09 | Coloration des ombres | `[ ]` | 07 | |
-| 10 | Lumière indirecte réfléchie par le terrain | `[ ]` | 08 | |
+| 07 | Définition des palettes artistiques | `[~]` | 02, 04 | Trois directions écrites et comparées (`solar`, `contrast`, `painted` dans `src/look.ts`), direction B retenue : voir « Décisions ». Air propre à chaque désert (teintes du ciel, de la brume, du soleil, part de cirrus et de cumulus). Reste la nuit et les crépuscules, encore ceux d'avant |
+| 08 | Refonte de la lumière solaire | `[~]` | 07 | Soleil plus fort et plus chaud l'après-midi dans la direction retenue ; à revoir avec les crépuscules |
+| 09 | Coloration des ombres | `[~]` | 07 | Ciel de l'environnement teinté (`ambient.tint`) : les ombres de toutes les matières prennent la teinte, sans coût par image. Premier réglage violet dans le style `contrast` |
+| 10 | Lumière indirecte réfléchie par le terrain | `[~]` | 08 | Le sol de l'environnement prend la couleur du sable du lieu (`ambient.ground`), redessiné au plus toutes les 2 s quand on change de désert |
 | 11 | Harmonisation du ciel et du sol | `[ ]` | 07, 08 | |
 | 12 | Refonte du cycle jour/nuit | `[ ]` | 08, 09, 11 | |
 | 13 | Colorimétrie finale et exposition | `[ ]` | 08 à 12 | |
@@ -89,9 +89,9 @@ matériaux et les ombres.
 | Lot | Intitulé | État | Dépend de | Notes |
 |---|---|---|---|---|
 | 14 | Refonte du ciel procédural | `[ ]` | 07, 11 | |
-| 15 | Plusieurs familles de nuages | `[ ]` | 14 | |
-| 16 | Ombres nuageuses cohérentes | `[ ]` | 15 | |
-| 17 | Perspective atmosphérique | `[ ]` | 07, 11 | |
+| 15 | Plusieurs familles de nuages | `[~]` | 14 | Cumulus ajoutés aux cirrus (`src/clouds.ts`, `wip/refonte`) : voir « Expériences ». Reste : coût à mesurer, nuit, contre-jour, part de ciel couverte par désert |
+| 16 | Ombres nuageuses cohérentes | `[~]` | 15 | L'ombre au sol lit la même carte que le nuage du ciel, décalée vers le soleil. Sol, véhicule et personnage ; pas encore les objets du décor ni le relief lointain |
+| 17 | Perspective atmosphérique | `[~]` | 07, 11 | Brume à deux teintes dans `wip/refonte` : poussière chaude près, bleu sur le relief lointain, milieu dégagé (`fog.clear`, `dust`, `blue`) |
 | 18 | Voile de poussière au ras du sol | `[ ]` | 17 | |
 | 19 | Amélioration du skyline et des transitions | `[ ]` | 17 | |
 | 20 | Refonte de la nuit | `[ ]` | 12, 14 | |
@@ -102,10 +102,10 @@ matériaux et les ombres.
 | Lot | Intitulé | État | Dépend de | Notes |
 |---|---|---|---|---|
 | 22 | Génération des masques géologiques | `[ ]` | 00 | |
-| 23 | Refonte du matériau de sable | `[ ]` | 08, 09, 22 | |
-| 24 | Rides éoliennes multi-échelles | `[ ]` | 22, 23 | |
+| 23 | Refonte du matériau de sable | `[~]` | 08, 09, 22 | Dans `wip/refonte` : grandes plages claires et sombres (une lecture de plus de la carte de bruit, très étirée), traînées dans le sens du vent (une lecture étirée 11 fois), teinte chaude qui varie. Coût à mesurer |
+| 24 | Rides éoliennes multi-échelles | `[~]` | 22, 23 | Les rides marquent maintenant aussi la couleur (crêtes claires, creux sombres) : on les voit à midi. Elles suivent les traînées du vent. Reste une deuxième échelle (grandes rides de 4 m) |
 | 25 | Scintillements minéraux | `[ ]` | 23 | |
-| 26 | Faces d'avalanche et crêtes | `[ ]` | 22, 23 | |
+| 26 | Faces d'avalanche et crêtes | `[~]` | 22, 23 | Versant sous le vent plus clair et sans rides, versant au vent un peu plus sombre, d'après la pente et la direction du vent. Pas encore d'arête nette |
 | 27 | Gravier et surfaces pierreuses | `[ ]` | 22, 23 | |
 | 28 | Argile sèche et fissures | `[ ]` | 22, 23 | |
 | 29 | Sel et salars | `[ ]` | 22, 23 | |
@@ -131,7 +131,7 @@ matériaux et les ombres.
 | Lot | Intitulé | État | Dépend de | Notes |
 |---|---|---|---|---|
 | 41 | Refonte visuelle des falaises | `[ ]` | 08, 09, 22 | |
-| 42 | Stratification géologique régionale | `[ ]` | 41 | |
+| 42 | Stratification géologique régionale | `[~]` | 41 | Les lits se regroupent en formations de six qui partagent une teinte : de larges bandes, des lignes fines dedans. Fini l'effet « gâteau rayé », sans toucher au relief |
 | 43 | Érosion visuelle et fractures | `[ ]` | 41 | |
 | 44 | Éboulis et accumulation naturelle | `[ ]` | 41 | |
 | 45 | Formations rocheuses remarquables | `[ ]` | 41 | |
@@ -461,6 +461,11 @@ l'après, et la commande qui reproduit la mesure.
 
 Journal daté, la plus récente en haut.
 
+- 26/12/2026 — **Direction artistique retenue : B, « contrasté aux ombres violacées », réchauffée.** Un ciel bleu profond,
+  une lumière chaude, des ombres bleu-violet, des lointains bleus, des cumulus. C'est celle qui donne le plus de relief
+  aux buttes et aux dunes, qui tient à midi comme au crépuscule, et qui s'accorde avec les couleurs franches de Pete et
+  du Chiendent. A est plus douce mais laisse le désert pâle ; C est trop artificielle. Le style par défaut ne change
+  qu'au jalon 2, après mesure.
 - 26/12/2026 — L'audit confirme l'ordre : atmosphère par désert, brume, couleur des ombres et rebond du sol ne coûtent
   que des valeurs passées aux shaders et ne cassent aucun ancien lien. Ils passent en premier. Tout ce qui touche au
   relief, aux ombres précalculées ou au placement du décor est regroupé dans une génération 5, plus tard.
@@ -471,16 +476,83 @@ Journal daté, la plus récente en haut.
   matières puis la géologie : c'est l'ordre du document d'idées, et celui qui profite à toutes les machines sans coût par
   image.
 
+## Où est le code (26/12/2026)
+
+Tout le code de la refonte est dans la branche locale `wip/refonte` (jamais poussée), partie de `4139ee5` :
+`git log --oneline main..wip/refonte`. Elle a son propre dossier de travail tant que le Chardon occupe le dossier
+principal (`git worktree list`). Fichiers neufs : `src/look.ts` (toutes les valeurs artistiques, un objet par style),
+`src/grade.ts` (étalonnage glissé dans la courbe de tons de chaque matière, donc sans passe de plus),
+`src/clouds.ts` (cumulus et leurs ombres), `src/environment-lab.ts` (laboratoire, chargé seulement avec
+`?environment-lab`). Fichiers touchés : `daylight.ts`, `sky.ts`, `skyline.ts`, `ground.ts`, `main.ts`, `bake.ts`,
+`events/air.ts`, `player/player.ts`, `tools/reference-scenes.mjs` (options `--url`, `--query`, `--looks`).
+
+Le style par défaut est `USUAL = 'legacy'` dans `src/look.ts` : fusionner la branche ne change rien à l'écran, sauf
+pendant les événements qui demandent des nuages (ils ont maintenant de vrais nuages au-dessus de leurs ombres). Un
+style s'essaie avec `?look=contrast`, et se règle en direct avec `?environment-lab`.
+
+Comparer deux styles sur les scènes de référence, serveur de développement lancé :
+
+```
+node tools/reference-scenes.mjs bench-results/refonte/essais/<nom> --url http://127.0.0.1:<port>/ --looks legacy,contrast --only arizona-side-afternoon,border-road-ground
+```
+
 ## Expériences
 
-À remplir : ce qui a été essayé, ce que l'image a montré, ce que ça coûtait, gardé ou non.
+- **Étalonnage sans passe de plus (gardé).** three.js laisse une fonction `CustomToneMapping` dans le shader de chaque
+  matière : on y met la courbe de film, le contraste, la saturation et la teinte des ombres et des lumières. Aucune
+  cible de rendu, aucun plein écran. En production les valeurs sont des constantes du shader ; dans le laboratoire, des
+  valeurs modifiables en direct.
+- **Cumulus en tranches (gardé après quatre essais, images dans `bench-results/refonte/essais/e2` à `e7`).** Une carte
+  de densité 512² qui se répète tous les 9 km, calculée une fois au chargement. Le ciel la lit sur cinq tranches entre
+  1 400 et 1 800 m : la plus basse cache les autres vue d'en dessous, les plus hautes dépassent vues de côté.
+  1. Tranches nettes : des piles d'assiettes, puis des sapins (`e2`, `e3`). Rejeté.
+  2. Tranches décalées dans la carte : moins régulier, toujours en marches (`e4`). Rejeté.
+  3. Chaque tranche floutée d'autant qu'elle est décalée de sa voisine (niveau de mipmap choisi d'après l'écart) : le
+     flanc devient continu (`e5`). Mais le flou abaisse les bosses, et les nuages bas sur l'horizon disparaissaient :
+     le seuil est maintenant recalculé par niveau de flou pour garder la même part de ciel couverte (`e6`).
+  4. Carte refaite : des champs de nuages séparés par du ciel clair, des dômes plutôt que des cônes, et de petites
+     bosses ajoutées une seule fois par pixel (donc sans marche) (`e7`). C'est l'état gardé : des cumulus de dessin
+     animé, base plate bleutée, sommets clairs.
+  Coût par pixel de ciel : sept lectures de texture. Le ciel est dessiné après le sol, donc seulement là où on le voit.
+  **Pas encore mesuré.**
+- **Ombres des nuages (gardé).** Le sol lit la même carte, décalée de la hauteur des nuages vers le soleil : une
+  lecture de texture à la place de l'ancien bruit calculé. Sous un soleil bas l'ombre ne part pas à des kilomètres :
+  elle s'arrête à un écart maximal et s'efface avec la lumière.
+- **Trois directions comparées (planches `bench-results/refonte/essais/d1`, `d2`).** Six scènes sous l'ancien rendu et
+  les trois directions, puis la retenue sur dix scènes (midi, nuit, deux crépuscules, cinq déserts).
+  - A « solaire » (`?look=solar`) : lumineux, doré, agréable, mais encore pâle ; à midi le sol reste plat.
+  - B « contrasté » (`?look=contrast`) : ciel profond, sable riche, ombres violettes. Premier jet trop rose et ombres
+    trop mauves ; corrigé (lumière moins orange, ombres plus bleues que rouges).
+  - C « pictural » (`?look=painted`) : ciel turquoise, horizon pêche, lointains lavande. Frappant sur une image, criard
+    sur la durée : le turquoise jure avec le sable orange.
+  Les trois restent dans le fichier pour que Guillaume puisse en juger lui-même.
+- **Nuit trop claire et rose avec les cumulus (corrigé).** Les nuages gardaient la couleur du soleil couché, et comme
+  ils sont dessinés dans la carte d'ambiance ils éclairaient tout le sol. Ils ne prennent plus la couleur du soleil
+  quand il est sous l'horizon.
+- **Sable (gardé, images `essais/s1`).** Avant : une seule teinte, plate à midi. Après : de grandes plages plus claires
+  ou plus sombres, des traînées dans le sens du vent, les deux versants des dunes différents, des rides visibles sans
+  ombre. Deux lectures de texture de plus par pixel de sol, un bruit calculé de moins. **Coût pas encore mesuré.**
+- **Strates en formations (gardé, images `essais/r1`).** Voir lot 42.
+- **Premier style « contrasté » (en cours).** Ciel plus profond, ambiance teintée violet, brume à deux teintes,
+  contraste 1,12, saturation 1,12. Sur les six scènes d'essai, l'image passe de « délavée » à « film d'animation ».
+  Défauts vus : sable de l'Arizona très orange et uniforme, graviers qui viraient au bleu (corrigé en tirant la teinte
+  des ombres vers le violet), buttes toujours en gâteau rayé (c'est de la géologie, génération 5).
 
 ## Problèmes rencontrés
 
-Rien pour l'instant.
+- **Comparer deux images du même lieu.** L'heure avance pendant l'attente (corrigé : l'outil la repose juste avant la
+  photo) et les cirrus dérivent avec le temps écoulé depuis le chargement, qui varie d'un passage à l'autre. Là où le
+  ciel est fixe l'écart moyen entre le jeu publié et le style `legacy` est de 0,03 à 0,2 sur 255 ; avec des cirrus dans
+  le champ il monte à 1 à 5, entièrement dans le ciel et son reflet sur le sol. Pour une comparaison stricte, préférer
+  `namib-noon` et `arizona-night`.
+- **Quelques matières hors du circuit commun** (`kit-sheet.ts`, le laboratoire des créatures) gardent l'ancienne courbe
+  de tons : à brancher sur `installGrade` quand le style par défaut changera.
 
 ## Prochaines actions
 
 1. Finir la mission Chiendent (quatrième famille, dernières passes artistiques, validation finale, publication).
-2. Mesures de départ sur la tour (lot 03).
-3. Laboratoire `?environment-lab` (phase 1).
+2. Mesurer la branche contre le jeu publié sur la puce intégrée de la tour (lot 03), quand plus rien d'autre ne tourne.
+3. Air de chaque désert (teintes, cirrus, part de cumulus), puis les trois directions A solaire, B contrasté aux
+   ombres violacées, C pictural, comparées sur les scènes de la frontière ; en choisir une.
+4. Fusionner `wip/refonte` dans `main` une fois le Chardon commité, publier comme point de retour (style `legacy` par
+   défaut), puis passer le style choisi par défaut : c'est le jalon 2.

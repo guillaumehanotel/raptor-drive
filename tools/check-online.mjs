@@ -54,7 +54,7 @@ try {
   console.log('Build servi :', opened.build, '| rendu :', opened.renderer);
   console.log('Réglage :', opened.setting, JSON.stringify(opened.labels));
   report('le jeu s’ouvre avec le Chiendent, sans fichier manquant', {
-    kind: opened.kind === 'chiendent', plain: opened.plain >= 2, bands: opened.bands.length === 2 && opened.bands.every((n) => n >= 2), setting: opened.setting === 'on',
+    kind: opened.kind === 'chiendent', plain: opened.plain >= 2, bands: opened.bands.length === 3 && opened.bands.every((n) => n >= 2), setting: opened.setting === 'on',
     missing: game.missing.length === 0 || game.missing.join(' | '), errors: game.errors.length === 0 || game.errors.join(' | '),
   });
 
@@ -94,7 +94,7 @@ try {
   });
   await game.close();
 
-  // --- An encounter: the three families ahead, the vehicle goes through them ------------------------------------------------
+  // --- An encounter: the four families ahead, the vehicle goes through them ------------------------------------------------
   const demo = await visit('?seed=123&hour=12&chiendent');
   await started(demo.page);
   await demo.page.waitForFunction(() => window.__game.zombies.loaded, null, { timeout: 120000 });
@@ -123,8 +123,8 @@ try {
   }, ahead.stains);
   console.log('Rencontre :', JSON.stringify(ahead.families), '→', JSON.stringify(after));
   await demo.page.screenshot({ path: `${dir}/encounter-after.png` });
-  report('une rencontre : les trois familles devant le véhicule, il en fauche', {
-    wilted: ahead.families.wilted >= 2, beet: ahead.families.beet >= 2, spider: ahead.families.spider >= 2, untouched: ahead.untouched,
+  report('une rencontre : les quatre familles devant le véhicule, il en fauche', {
+    wilted: ahead.families.wilted >= 2, beet: ahead.families.beet >= 2, spider: ahead.families.spider >= 2, thistle: ahead.families.thistle >= 2, untouched: ahead.untouched,
     struck, articulated: after.parts >= 6, sap: after.stained || after.flakes > 0, finite: after.finite,
     missing: demo.missing.length === 0 || demo.missing.join(' | '), errors: demo.errors.length === 0 || demo.errors.join(' | '),
   });

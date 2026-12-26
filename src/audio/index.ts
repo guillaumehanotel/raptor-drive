@@ -14,11 +14,13 @@ const FLESH_LEVEL = 1.7;
 const CRIES = {
   pain: [0.5, 0.35, 'flesh', 1], 'uruk-pain': [0.6, 0.6, 'flesh', 1],
   crack: [0.5, 0.85, 'bush', 1], squelch: [0.62, 0.9, 'tree', 0.8], snap: [0.5, 0.85, 'bush', 1.45],
+  crunch: [0.5, 0.9, 'bush', 1.2],
 } satisfies Partial<Record<SampleKind, [number, number, SampleKind, number]>>;
 /** Level next to the vehicle, and the distance (m) at which it is halved. */
 const VOICES = {
   groan: [0.55, 7], 'uruk-growl': [0.55, 9], 'uruk-roar': [0.95, 18], 'uruk-attack': [0.6, 8],
   creak: [0.5, 7], snort: [0.6, 9], bellow: [0.9, 18], chitter: [0.5, 8], hiss: [0.7, 14],
+  rustle: [0.45, 8], rattle: [0.75, 14],
 } satisfies Partial<Record<SampleKind, [number, number]>>;
 
 /** Runs the synthesizer on the audio thread and feeds it from the game. */

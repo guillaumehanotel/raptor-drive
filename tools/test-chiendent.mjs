@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
-import { BANK, BUDGET, GAITS, LEVELS, LIMITS, MODES, PHASES, gait, mesh, motion, open, poses, read, subject } from './chiendent/bank.mjs';
+import { BANK, BUDGET, GAITS, LEVELS, LIMITS, MODES, PHASES, gait, mesh, motion, open, poses, read, rolls, subject } from './chiendent/bank.mjs';
 
 const MASS = 400, MOVERS = 40, CHILDREN = 300, HEALTHY = 0.85;
 let passed = 0, failed = 0, skipped = 0;
@@ -379,12 +379,22 @@ try {
     return { jump, turn, where };
   };
   for (const plan of PLANS) {
-    const name = named(plan), movers = healthy(plan, MOVERS), by = { pose: [], limb: [], stride: [], ground: [], slip: [], reach: [] }, loops = [], sunk = [], worst = { ground: 0, slip: 0, miss: 0, limb: 0 };
+    const name = named(plan), movers = healthy(plan, MOVERS), by = { pose: [], limb: [], stride: [], ground: [], slip: [], reach: [], terrain: [] }, loops = [], sunk = [], worst = { ground: 0, slip: 0, miss: 0, limb: 0, air: 0, off: 0 };
+    // What rolls has no leg to measure: the same questions are asked of its cage, on its mesh (`rolls` of the bank).
+    const rolling = movers.length > 0 && !!subject(lab, movers[0]).design.roll;
     let threw = '', aimed = true;
     try {
       for (const genome of movers) {
         const body = subject(lab, genome), stand = poses(body), found = [...stand.found];
         if (stand.floor < 0) sunk.push(`graine ${genome.seed} : ${stand.under}`);
+        if (rolling) {
+          const blueprint = lab.grow(genome);
+          try {
+            const rolled = rolls(blueprint, body, { hills: true });
+            found.push(...rolled.found);
+            worst.ground = Math.max(worst.ground, rolled.walk.ground, rolled.chase.ground); worst.slip = Math.max(worst.slip, rolled.walk.slip, rolled.chase.slip); worst.air = Math.max(worst.air, rolled.chase.air); worst.off = Math.max(worst.off, rolled.off);
+          } finally { lab.discard(blueprint); }
+        }
         for (const mode of GAITS) {
           const step = gait(body, mode);
           found.push(...step.found);
@@ -402,15 +412,22 @@ try {
     } catch (error) { threw = `${error.message} (${String(error.stack).split('\n')[1]?.trim()})`; }
     const count = `${movers.length} génomes sains`, each = (list, what) => { sure(!threw, `exception : ${threw}`); sure(movers.length === MOVERS, `seulement ${movers.length} génomes sains trouvés`); none(list, `génomes sur ${movers.length} ${what}`); };
     test(`articulation · ${name} : os finis et quaternions de norme 1 sur ${PHASES} phases des ${MODES.length} modes`, () => { each(by.pose, 'avec une pose fautive'); return count; });
-    test(`articulation · ${name} : segments de patte de longueur constante (1 mm) en walk et chase`, () => { each(by.limb, 'dont une patte s’étire'); return `écart maximal ${(worst.limb * 1000).toFixed(3)} mm`; });
-    test(`locomotion · ${name} : foulées positives, course au moins aussi longue que la marche, chaque patte a un appui`, () => each(by.stride, 'à la foulée fautive'));
-    test(`locomotion · ${name} : pieds en appui au sol (± 2 cm) sur ${PHASES} phases de walk et chase`, () => { each(by.ground, 'dont un pied en appui n’est pas au sol'); return `écart maximal ${(worst.ground * 100).toFixed(2)} cm`; });
-    test(`locomotion · ${name} : pieds en appui sans glissement (± 15 % de stride × Δphase)`, () => { each(by.slip, 'dont un pied en appui glisse'); return `glissement maximal ${(worst.slip * 100).toFixed(1)} %`; });
-    test(`locomotion · ${name} : le bout de chaque patte arrive où la pose le demande (1 mm) en walk et chase`, () => {
-      if (!aimed) skip('la pose ne passe plus par poser.reach : cible inconnue');
-      each(by.reach, 'dont une patte n’atteint pas sa cible');
-      return `écart maximal ${(worst.miss * 1000).toFixed(2)} mm`;
-    });
+    if (rolling) {
+      test(`roulement · ${name} : foulées positives, course au moins aussi longue que la marche, une foulée est un tour complet de la cage, toujours dans le même sens`, () => each(by.stride, 'à la foulée fautive'));
+      test(`roulement · ${name} : la cage reste au sol en walk (${LIMITS.low * 100} à ${LIMITS.high * 100} cm), et en chase rebondit sans s’enfoncer ni s’envoler, sur ${PHASES} phases du maillage near`, () => { each(by.ground, 'dont la cage quitte le sol ou s’y enfonce'); return `écart maximal ${(worst.ground * 100).toFixed(2)} cm, rebonds jusqu’à ${(worst.air * 100).toFixed(1)} cm`; });
+      test(`roulement · ${name} : la cage tourne autant qu’elle avance (± 15 % de stride × Δphase)`, () => { each(by.slip, 'dont la cage glisse'); return `glissement maximal ${(worst.slip * 100).toFixed(2)} %`; });
+      test(`roulement · ${name} : sur une pente de 14°, un dévers et des bosses, la cage ne s’enfonce pas de plus de ${LIMITS.terrain * 100} cm et ne flotte pas à plus de ${(LIMITS.high + LIMITS.terrain) * 100} cm en walk`, () => { each(by.terrain, 'dont la cage s’enfonce ou flotte sur un relief'); return `écart maximal ${(worst.off * 100).toFixed(1)} cm`; });
+    } else {
+      test(`articulation · ${name} : segments de patte de longueur constante (1 mm) en walk et chase`, () => { each(by.limb, 'dont une patte s’étire'); return `écart maximal ${(worst.limb * 1000).toFixed(3)} mm`; });
+      test(`locomotion · ${name} : foulées positives, course au moins aussi longue que la marche, chaque patte a un appui`, () => each(by.stride, 'à la foulée fautive'));
+      test(`locomotion · ${name} : pieds en appui au sol (± 2 cm) sur ${PHASES} phases de walk et chase`, () => { each(by.ground, 'dont un pied en appui n’est pas au sol'); return `écart maximal ${(worst.ground * 100).toFixed(2)} cm`; });
+      test(`locomotion · ${name} : pieds en appui sans glissement (± 15 % de stride × Δphase)`, () => { each(by.slip, 'dont un pied en appui glisse'); return `glissement maximal ${(worst.slip * 100).toFixed(1)} %`; });
+      test(`locomotion · ${name} : le bout de chaque patte arrive où la pose le demande (1 mm) en walk et chase`, () => {
+        if (!aimed) skip('la pose ne passe plus par poser.reach : cible inconnue');
+        each(by.reach, 'dont une patte n’atteint pas sa cible');
+        return `écart maximal ${(worst.miss * 1000).toFixed(2)} mm`;
+      });
+    }
     test(`articulation · ${name} : aucun os ne passe sous le sol sur ${PHASES} phases des ${MODES.length} modes`, () => each(sunk, 'dont un os passe sous le sol'));
     test(`boucle · ${name} : idle, walk et chase reprennent à la phase 0 là où ils finissent à la phase 1`, () => { sure(!threw, `exception : ${threw}`); none(loops, `cycles sur ${movers.length * 3} qui sautent en rebouclant`); });
     test(`articulation · ${name} : une pose ne dépend pas de celle qui la précède`, () => {
@@ -437,7 +454,8 @@ try {
 
   // --- The measures themselves: each must see what it is there for -----------------------------------------------------
   {
-    const [genome] = healthy(PLANS[0], 1), real = subject(lab, genome), { species } = real;
+    const walkers = PLANS.filter((plan) => subject(lab, healthy(plan, 1)[0]).design.legs.length), rollers = PLANS.filter((plan) => subject(lab, healthy(plan, 1)[0]).design.roll);
+    const [genome] = healthy(walkers[0], 1), real = subject(lab, genome), { species } = real;
     const sees = (control, pose, mode = 'walk', options) => gait({ ...real, species: { ...species, pose } }, mode, options).found.some((one) => one.control === control);
     const first = real.design.legs[0];
     test('témoin : un pied qui va deux fois trop vite est vu comme un glissement', () => {
@@ -460,7 +478,7 @@ try {
       sure(poses({ ...real, species: { ...species, pose: (poser, g, m) => { species.pose(poser, g, m); if (m.mode === 'roar') poser.p[1].z = Infinity; } } }).found.length > 0, 'infini non vu dans roar');
     });
     test('témoin : une créature saine ne déclenche aucune de ces mesures, avec ou sans la cible des pattes', () => {
-      const spider = healthy(PLANS[PLANS.length - 1], 1)[0], quiet = [];
+      const spider = healthy(walkers[walkers.length - 1], 1)[0], quiet = [];
       for (const [who, body] of [[genome, real], [spider, subject(lab, spider)]]) for (const mode of GAITS) for (const blind of [false, true]) {
         const found = gait(body, mode, { blind }).found.filter((one) => one.control !== 'reach');
         if (found.length) quiet.push(`${who.plan} graine ${who.seed}, ${mode}${blind ? ', sans cible' : ''} : ${found[0].text}`);
@@ -468,6 +486,29 @@ try {
       // Not a failure of the measure when the generator itself is at fault: say which.
       none(quiet, 'mesures déclenchées (le générateur, ou la mesure sans cible)');
     });
+    for (const plan of rollers) {
+      // The measures of what rolls: each must see what it is there for, and nothing on a sound one.
+      const [roller] = healthy(plan, 1), wheel = subject(lab, roller), blueprint = lab.grow(roller), hub = wheel.design.roll.bone, carrier = wheel.design.bones[hub].parent;
+      const seen = (pose, options) => rolls(blueprint, { ...wheel, species: { ...wheel.species, pose } }, options).found.map((one) => one.control);
+      const twice = (poser, g, m) => { wheel.species.pose(poser, g, m); const q = poser.q[hub], angle = 2 * Math.atan2(q.x, q.w); q.set(Math.sin(angle), 0, 0, Math.cos(angle)); };
+      test(`témoin · ${named(plan)} : une cage qui tourne deux fois trop vite, ou qui ne tourne pas, est vue comme un glissement`, () => {
+        sure(seen(twice).includes('slip'), 'cage deux fois trop rapide non vue');
+        sure(seen((poser, g, m) => { wheel.species.pose(poser, g, m); poser.q[hub].set(0, 0, 0, 1); }).includes('slip'), 'cage qui ne tourne pas non vue');
+        sure(gait({ ...wheel, species: { ...wheel.species, pose: twice } }, 'walk').found.some((one) => one.control === 'stride'), 'deux tours par foulée non vus');
+      });
+      test(`témoin · ${named(plan)} : une cage soulevée de 8 cm ou enfoncée de 5 cm est vue comme une cage qui n’est pas au sol`, () => {
+        sure(seen((poser, g, m) => { wheel.species.pose(poser, g, m); poser.p[carrier].y += 0.08; }).includes('ground'), 'cage soulevée non vue');
+        sure(seen((poser, g, m) => { wheel.species.pose(poser, g, m); poser.p[carrier].y -= 0.05; }).includes('ground'), 'cage enfoncée non vue');
+      });
+      test(`témoin · ${named(plan)} : une cage qui ignore le relief est vue sur les pentes`, () => {
+        sure(seen((poser, g, m) => wheel.species.pose(poser, g, { ...m, ground: undefined }), { hills: true }).includes('terrain'), 'relief ignoré non vu');
+      });
+      test(`témoin · ${named(plan)} : une créature saine ne déclenche aucune de ces mesures`, () => {
+        const found = [...rolls(blueprint, wheel, { hills: true }).found, ...GAITS.flatMap((mode) => gait(wheel, mode).found)];
+        none(found.map((one) => `${plan} graine ${roller.seed} : [${one.control}] ${one.text}`), 'mesures déclenchées (le générateur, ou la mesure)');
+      });
+      lab.discard(blueprint);
+    }
     test('témoin : un sommet NaN, un poids de peau faux, un os inexistant, un pied sous le sol sont vus dans un maillage', () => {
       const spoiled = (spoil) => { const blueprint = lab.grow(genome); spoil(blueprint); const found = mesh(blueprint).found.map((one) => one.control); lab.discard(blueprint); return found; };
       sure(spoiled((b) => { b.near.attributes.position.array[4] = NaN; }).includes('mesh'), 'NaN non vu');
@@ -519,7 +560,8 @@ try {
         if (new Set(tribe.genomes.map((genome) => `${genome.plan}${genome.seed}`)).size !== tribe.genomes.length) bad.push(`${where} : un génome en double`);
         for (const plan of PLANS) if ((families[plan] ?? 0) < 2) bad.push(`${where} : ${families[plan] ?? 0} ${named(plan)}`);
         if (tribe.genomes.length < 7 || tribe.genomes.length > 10) bad.push(`${where} : ${tribe.genomes.length} créatures`);
-        if (tribe.bands.length !== 2 || tribe.bands.some((odds) => !(odds > 0))) bad.push(`${where} : bandes ${tribe.bands}`);
+        // One band of fierce ones per family that runs in bands: every plan but the first, which wanders alone.
+        if (tribe.bands.length !== PLANS.length - 1 || tribe.bands.some((odds) => !(odds > 0))) bad.push(`${where} : bandes ${tribe.bands}`);
       }
       none(bad, 'peuplements fautifs');
       return `${count} créatures sur ${WORLDS.length} mondes`;

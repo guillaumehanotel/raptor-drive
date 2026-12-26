@@ -29,8 +29,8 @@ try {
     window.at = (x, d) => new V(x, g.terrain.height(x, d), d);
     window.look = (from, to) => { g.camera.position.set(...from); g.camera.lookAt(...to); g.camera.updateMatrixWorld(); };
     window.snap = async (name) => { if (!shots) return; z.group.visible = true; z.draw(g.camera, 0); g.renderer.render(g.scene, g.camera); await window.shot(name); };
-    /** One of each family, by the number the events use: -1, 0, 1. */
-    window.FAMILIES = [['wilted', -1], ['beet', 0], ['spider', 1]];
+    /** One of each family, by the number the events use: -1, 0, 1, 2. */
+    window.FAMILIES = [['wilted', -1], ['beet', 0], ['spider', 1], ['thistle', 2]];
     // `tick` leaves the ground alone: the solid ground is brought back under the start, and `run` keeps it under what flies far.
     window.calm = () => { g.terrain.follow(0, 0); window.reset(); z.spawnIn = 1e9; };
     window.run = async (n) => {
@@ -55,9 +55,9 @@ try {
     };
   });
   console.log('Poussés :', growth.plain, 'Flétris,', growth.bands.join(' + '), 'féroces ; triangles près/moyen/loin', JSON.stringify(growth.triangles));
-  report('les trois familles poussent au chargement, sans rien télécharger', {
-    kind: growth.kind === 'chiendent', plain: growth.plain >= 3, bands: growth.bands.length === 2 && growth.bands.every((n) => n >= 2),
-    families: growth.families.join(' ') === 'wilted beet spider', herds: growth.herds >= growth.plain + growth.bands[0] + growth.bands[1],
+  report('les quatre familles poussent au chargement, sans rien télécharger', {
+    kind: growth.kind === 'chiendent', plain: growth.plain >= 3, bands: growth.bands.length === 3 && growth.bands.every((n) => n >= 2),
+    families: growth.families.join(' ') === 'wilted beet spider thistle', herds: growth.herds >= growth.plain + growth.bands[0] + growth.bands[1] + growth.bands[2],
     noFile: files.length === 0 && growth.models === 0,
     budget: growth.triangles.every(([near, mid, far]) => near <= 4500 && mid <= 1800 && far <= 700 && near > mid && mid > far),
     bones: growth.bones.every((n) => n <= 32),
@@ -105,6 +105,11 @@ try {
             window.look([p.x - 6.5, start.y + 1.6, p.z - 2], [p.x, Math.max(p.y, start.y) + 0.3, p.z]);
             await window.snap(`impact-${family}-${kmh}`);
           }
+        }
+        // Caught by a leg, it can be thrown 8 m up: more than these 2 s in the air. It is given the time to come down.
+        for (let k = 0; k < 6 && doll && there() && !doll.landed; k++) {
+          await window.run(20);
+          if (there()) end = { ...doll.position() };
         }
         // Its bones follow its pieces: the furthest bone stays within the reach of the body.
         const kept = !!doll && there();
@@ -216,11 +221,12 @@ try {
     const cast = z.cast, breeds = [...cast.plain, ...cast.bands.flat()];
     // What the genes say is what the game is told.
     const near = (a, b) => Math.abs(a - b) < 1e-9;
-    out.genes = breeds.every(({ family, blueprint, roars, flank, flock }) => {
-      const { behavior } = blueprint.genome;
-      return family === 'beet' ? near(roars, 0.2 + 0.75 * behavior.temper) && flank === undefined && flock === undefined
-        : family === 'spider' ? near(flank, 0.25 + 0.75 * behavior.strafe) && roars === undefined
-        : near(flock, 0.15 + 0.7 * behavior.pack) && flank === undefined;
+    out.genes = breeds.every(({ family, blueprint, roars, flank, flock, slope, bounce, pack }) => {
+      const { behavior, physics } = blueprint.genome;
+      return family === 'beet' ? near(roars, 0.2 + 0.75 * behavior.temper) && flank === undefined && flock === undefined && slope === undefined
+        : family === 'spider' ? near(flank, 0.25 + 0.75 * behavior.strafe) && roars === undefined && slope === undefined
+        : family === 'thistle' ? near(flock, 0.3 + 0.6 * behavior.pack) && near(slope, 0.8 + 1.4 * behavior.slope) && near(bounce, physics.spring) && flank === undefined && pack[0] === 5 && pack[1] === 9
+        : near(flock, 0.15 + 0.7 * behavior.pack) && flank === undefined && slope === undefined;
     });
     const play = (n, each) => { for (let k = 0; k < n; k++) { z.before(car); g.world.step(); z.step(car, g.dirt, 1 / 60); each?.(k); } };
     // A spider that has seen the vehicle does not come straight at it, and still gets to it.
@@ -244,11 +250,45 @@ try {
     play(60 * 50, () => { least = Math.min(least, a.at.distanceTo(b.at)); });
     breed.flock = kept;
     out.flock = { least: +least.toFixed(1), chase: a.chase || b.chase };
+    // A thistle rolls: its cage turns by as much as it goes, whatever it does on the way, and the bud in it stays upright.
+    window.calm();
+    const thistle = z.spawn(window.at(30, 44), z.pick(2, 0, z.cast)), design = thistle.breed.blueprint.design, cage = thistle.body.skeleton.bones[design.roll.bone], heart = thistle.body.skeleton.bones[design.at.heart];
+    const prey = { position: window.at(30, 4).clone(), velocity: new window.V(), heading: 0, view: 0, hidden: false, state: 'walk', shove: () => {} };
+    let turned = 0, gone = 0, last = null, tipped = 0, hops = 0;
+    const before = thistle.at.clone(), up = new window.V();
+    for (let k = 0; k < 60 * 5; k++) {
+      z.before(car); g.world.step(); z.step(car, g.dirt, 1 / 60, prey);
+      // Kept in the picture, from close: what is out of it is not posed, and its bones would say nothing.
+      window.look([thistle.at.x - 9, thistle.at.y + 3, thistle.at.z], [thistle.at.x, thistle.at.y + 0.4, thistle.at.z]);
+      z.draw(g.camera, 1 / 60);
+      const rolling = !thistle.act && !thistle.pause && thistle.chase, angle = 2 * Math.atan2(cage.quaternion.x, cage.quaternion.w);
+      if (rolling && last !== null) {
+        let step = angle - last;
+        step -= 2 * Math.PI * Math.round(step / (2 * Math.PI));
+        turned += step;
+        gone += Math.hypot(thistle.at.x - before.x, thistle.at.z - before.z);
+        up.set(0, 1, 0).applyQuaternion(heart.getWorldQuaternion(new (heart.quaternion.constructor)()));
+        tipped = Math.max(tipped, Math.acos(Math.min(1, up.y)));
+        hops = Math.max(hops, thistle.body.skeleton.bones[design.at.body].position.y);
+      }
+      last = rolling ? angle : null;
+      before.copy(thistle.at);
+    }
+    const radius = design.roll.radius * thistle.root.scale.x;
+    out.roll = { gone: +gone.toFixed(1), turns: +(turned / (2 * Math.PI)).toFixed(2), slip: +(Math.abs(turned * radius - gone) / gone).toFixed(3), tipped: +tipped.toFixed(2) };
+    // Down a slope it gathers speed, up one it labours; those that walk do not care.
+    const paceAt = (w, grade) => { w.chase = true; w.cooldown = 0; w.grade = grade; return w.pace; };
+    const walker = z.spawn(window.at(-20, 60), z.pick(-1, 0, z.cast));
+    out.slope = { down: +paceAt(thistle, -0.2).toFixed(2), flat: +paceAt(thistle, 0).toFixed(2), up: +paceAt(thistle, 0.2).toFixed(2), others: paceAt(walker, -0.2) === paceAt(walker, 0.2) };
     return out;
   });
   console.log('Manières', JSON.stringify(ways));
   report('chaque famille a ses manières : la Mygale contourne, la Betterave fonce droit, les Flétris se regroupent', {
     genes: ways.genes, flank: ways.flank.aside > 2.5 && ways.flank.closest < 8, straight: ways.straight < 2.5, flock: ways.flock.least < 6 && !ways.flock.chase,
+  });
+  report('le Chardon roule sans glisser en jeu, le cœur droit, plus vite en descente qu’en montée', {
+    rolled: ways.roll.gone > 12 && ways.roll.turns > 2, noSlip: ways.roll.slip < 0.05, upright: ways.roll.tipped < 0.6,
+    downhill: ways.slope.down > ways.slope.flat * 1.1, uphill: ways.slope.up < ways.slope.flat * 0.9, others: ways.slope.others,
   });
 
   // --- Near, mid distance, far, hordes ----------------------------------------------------------------------------------
@@ -270,7 +310,7 @@ try {
     const m = new (g.camera.matrix.constructor)();
     let same = true;
     for (let k = 0; k < 120; k++) {
-      const uruk = (k % 3) - 1, p = window.at(-30 + (k % 20) * 3, 40 + Math.floor(k / 20) * 3);
+      const uruk = (k % 4) - 1, p = window.at(-30 + (k % 20) * 3, 40 + Math.floor(k / 20) * 3);
       m.makeTranslation(p.x, p.y, p.z);
       z.figure(uruk, m, k % 2 ? 'walk' : 'chase', k * 0.37, k, uruk < 0 ? 0.7 : 3);
       if (k < 9) { z.summon(p, { uruk, who: k }); same &&= z.walkers.at(-1).breed === z.pick(uruk, k, z.cast); }
@@ -328,8 +368,8 @@ try {
     return { families, untouched: localStorage.getItem('raptor-drive:zombies') === null, once: !z.demo };
   });
   console.log('Lien ?chiendent :', JSON.stringify(shown.families));
-  report('le lien ?chiendent montre les trois familles sans toucher aux préférences', {
-    wilted: shown.families.wilted >= 2, beet: shown.families.beet >= 2, spider: shown.families.spider >= 2, untouched: shown.untouched, once: shown.once,
+  report('le lien ?chiendent montre les quatre familles sans toucher aux préférences', {
+    wilted: shown.families.wilted >= 2, beet: shown.families.beet >= 2, spider: shown.families.spider >= 2, thistle: shown.families.thistle >= 2, untouched: shown.untouched, once: shown.once,
     errors: demo.errors.length === 0 || demo.errors.join(' | '),
   });
 
@@ -346,7 +386,7 @@ try {
     out.nobody = !z.tribes[other] && z.from(other) === undefined && z.summon(here.clone().setZ(here.z + 30), { home: other }) === false;
     out.grown = !!(await until(() => z.tribes[other]));
     const cast = z.tribes[other];
-    out.dust = !!cast && dusts(cast) === String(other) && cast.plain.length >= 2 && cast.bands.length === 2;
+    out.dust = !!cast && dusts(cast) === String(other) && cast.plain.length >= 2 && cast.bands.length === 3;
     out.herds = z.herds.size === all(first).length + (cast ? all(cast).length : 0);
     // A horde born there keeps its looks here.
     const m = new (g.camera.matrix.constructor)().makeTranslation(here.x, here.y, here.z + 30);

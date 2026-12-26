@@ -12,7 +12,7 @@ const BULLET = { speed: 8.5, lift: 0.8 }; // m/s of a body thrown by a shot, as 
 /** The pick-up of the game, as a box: m, and how high its bumper meets a body. */
 const TRUCK = { wide: 2.05, tall: 1.5, long: 5.4, clearance: 0.3, bumper: 0.62 };
 /** The saps of the three families, as the game stains the ground with them. */
-const SAPS = [0x5a1408, 0x6f7a2a, 0x9c1d55, 0x9a6a1c];
+const SAPS = [0x5a1408, 0x6f7a2a, 0x9c1d55, 0x9a6a1c, 0xb89a4a];
 const MARKS = 240;
 
 export type Side = 'front' | 'flank' | 'back';
@@ -62,7 +62,8 @@ export class Trial {
   private constructor(private readonly world: RAPIER.World) {
     world.timestep = STEP;
     // Wide enough for what a pick-up at 300 km/h sends sliding: several hundred meters, with nothing in the way.
-    world.createCollider(RAPIER.ColliderDesc.cuboid(5000, 0.5, 5000).setTranslation(0, -0.5, 0).setFriction(0.9));
+    // Deep, as the ground is: under a plate one metre thick, what the truck squeezes at 300 km/h came out below.
+    world.createCollider(RAPIER.ColliderDesc.cuboid(5000, 25, 5000).setTranslation(0, -25, 0).setFriction(0.9));
     this.chassis = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -50, 0));
     world.createCollider(RAPIER.ColliderDesc.cuboid(TRUCK.wide / 2, (TRUCK.tall - TRUCK.clearance) / 2, TRUCK.long / 2).setFriction(0.3), this.chassis);
     this.truck = truck();
@@ -147,7 +148,7 @@ export class Trial {
     const local = vehicle ? point.clone().sub(new V().copy(this.chassis.translation())).setY(point.y) : point.clone().sub(body.root.position);
     // Once thrown, it is no longer where three.js would look for it to decide whether it is in the picture.
     body.near.frustumCulled = body.mid.frustumCulled = false;
-    this.doll = new Carcass(this.world, body.root, design, { limbs: list, index, local, point: point.clone(), normal: normal.clone(), carry: new V(), wheel: false }, velocity, { heavy: breed.heavy, sap: breed.sap });
+    this.doll = new Carcass(this.world, body.root, design, { limbs: list, index, local, point: point.clone(), normal: normal.clone(), carry: new V(), wheel: false }, velocity, { heavy: breed.heavy, sap: breed.sap, bounce: breed.bounce });
     Object.assign(this.outcome!, { struck: this.doll.struck, pieces: this.doll.size, shed: this.doll.shed, joints: this.world.impulseJoints.len() - joints });
   }
 
@@ -185,7 +186,13 @@ export class Trial {
         // It drives on for a moment, then brakes: where it stops tells how far the body went beyond it.
         if (coming.hit && (coming.left -= STEP) <= 0) {
           coming.speed *= 0.93;
-          if (coming.speed < 0.3) { this.coming = undefined; if (!this.doll) this.reset(); }
+          if (coming.speed < 0.3) {
+            this.coming = undefined;
+            // Stopped, its box leaves the ground: this one weighs nothing and yields to nothing, and what it stops on is
+            // pressed into the ground for ever, where a real pick-up would rest on it. The drawing stays where it stopped.
+            this.chassis.setTranslation({ x: at.x, y: -50, z: at.z }, true);
+            if (!this.doll) this.reset();
+          }
         }
       }
       const doll = this.doll;

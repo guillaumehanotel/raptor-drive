@@ -27,7 +27,7 @@ export interface Bench {
 
 const BANK = bank.genomes as unknown as Record<Plan, Genome[]>;
 const ASIDE = 'chiendent-selection';
-const FAMILIES: [Plan, string][] = [['wilted', 'Flétri'], ['beet', 'Betterave'], ['spider', 'Mygale']];
+const FAMILIES: [Plan, string][] = [['wilted', 'Flétri'], ['beet', 'Betterave'], ['spider', 'Mygale'], ['thistle', 'Chardon']];
 const DESERTS = ['Sahara', 'Mojave', 'Outback', 'Atacama', 'Namib', 'Arizona'];
 const TITLES: Record<Section, string> = { anatomy: 'Anatomie', morphology: 'Morphologie', gait: 'Démarche', physics: 'Physique', appearance: 'Apparence', behavior: 'Comportement', gear: 'Accessoires' };
 const MODES: [Mode, string][] = [['idle', 'Repos'], ['walk', 'Marche'], ['chase', 'Poursuite'], ['roar', 'Menace'], ['attack', 'Attaque']];
@@ -89,7 +89,7 @@ export async function open(bench: Bench): Promise<void> {
   let tracking = false;
   const here = new THREE.Vector3(), seen = new THREE.Vector3(), shift = new THREE.Vector3();
   /** While it walks its lane: m its feet slid on the ground, m it walked, and where each foot was on the ground last. */
-  const slide = { slid: 0, walked: 0, feet: [] as (THREE.Vector3 | null)[] };
+  const slide = { slid: 0, walked: 0, feet: [] as (THREE.Vector3 | null)[], turned: NaN, at: 0 };
   const foot = new THREE.Vector3();
 
   // --- What is on the bench -------------------------------------------------------------------------------------------------
@@ -119,6 +119,7 @@ export async function open(bench: Bench): Promise<void> {
     tracking = !gallery;
     slide.slid = slide.walked = 0;
     slide.feet = [];
+    slide.turned = NaN;
     refresh();
   }
   /** Another creature on the bench. */
@@ -175,7 +176,7 @@ export async function open(bench: Bench): Promise<void> {
   // The choice made by eye: the seeds of the bank set aside stay in this browser until they are copied, as the file the
   // bank is built with (tools/chiendent/selection.json).
   const aside: Partial<Record<Plan, number[]>> = JSON.parse(localStorage.getItem(ASIDE) ?? '{}');
-  const banks = () => !edited && BANK[genome.plan].some((one) => one.seed === genome.seed);
+  const banks = () => !edited && (BANK[genome.plan] ?? []).some((one) => one.seed === genome.seed);
   const selection = () => `${JSON.stringify({ rejected: aside }, null, 2)}\n`;
   const keep = button('', () => {
     const seeds = (aside[genome.plan] ??= []), at = seeds.indexOf(genome.seed);
@@ -200,7 +201,7 @@ export async function open(bench: Bench): Promise<void> {
     row(el('label', {}, 'Banque ', banked)),
     row(keep, take),
     row(el('label', {}, 'Monde ', world), desert, button('Son peuple', () => compare(roster(Number(world.value) >>> 0, Number(desert.value)).genomes))),
-    row(button('12 au hasard', () => compare(Array.from({ length: 12 }, () => born(genome.plan, Math.floor(Math.random() * 4294967296))))), button('Toute la banque', () => compare(BANK[genome.plan]))),
+    row(button('12 au hasard', () => compare(Array.from({ length: 12 }, () => born(genome.plan, Math.floor(Math.random() * 4294967296))))), button('Toute la banque', () => compare(BANK[genome.plan] ?? []))),
   );
 
   // One slider or list per gene, redrawn when the family changes; their values follow what the species corrects.
@@ -254,7 +255,7 @@ export async function open(bench: Bench): Promise<void> {
       drawer.dataset.section = section;
       return drawer;
     }));
-    banked.replaceChildren(el('option', { value: '', textContent: '—' }), ...FAMILIES.flatMap(([plan, label]) => BANK[plan].map((one, k) => el('option', { value: `${plan}:${k}`, textContent: `${label} ${k + 1} · ${paletteOf(one)}` }))));
+    banked.replaceChildren(el('option', { value: '', textContent: '—' }), ...FAMILIES.flatMap(([plan, label]) => (BANK[plan] ?? []).map((one, k) => el('option', { value: `${plan}:${k}`, textContent: `${label} ${k + 1} · ${paletteOf(one)}` }))));
     follow();
     family.mark();
     seed.value = String(genome.seed);
@@ -345,7 +346,9 @@ export async function open(bench: Bench): Promise<void> {
       ...fact('Masse', `${design.mass.toFixed(0)} kg`),
       ...fact('Foulée', `${design.stride.walk.toFixed(2)} m en marche · ${design.stride.chase.toFixed(2)} m en course`),
       ...fact('Allure', `${genome.behavior.pace.toFixed(1)} m/s · ${genome.behavior.rush.toFixed(1)} m/s`),
-      ...(slide.walked > 1 ? fact('Pieds qui glissent', `${((slide.slid / slide.walked / design.legs.length) * 100).toFixed(1)} cm par mètre et par patte`) : []),
+      ...(slide.walked > 1 ? design.roll
+        ? fact('Roulement qui glisse', `${((slide.slid / slide.walked) * 100).toFixed(1)} cm par mètre`)
+        : fact('Pieds qui glissent', `${((slide.slid / slide.walked / design.legs.length) * 100).toFixed(1)} cm par mètre et par patte`) : []),
       ...fact('Balles · fauchée dès', `${breed.hits} · ${Math.round(breed.sturdy * 3.6)} km/h`),
       ...(outcome ? [
         ...fact(outcome.trial, outcome.struck ? `touché : ${outcome.struck}` : 'en approche'),
@@ -416,12 +419,25 @@ export async function open(bench: Bench): Promise<void> {
         if (down && last && !turned) slide.slid += Math.hypot(foot.x - last.x, foot.z - last.z);
         slide.feet[k] = down ? (last ?? new THREE.Vector3()).copy(foot) : null;
       });
+      // What rolls has no foot to watch: the ground under it should not move either. Where it touches goes back by the
+      // radius it has at that angle for each radian it turns, and forward by what it covers. A hop is not a slide.
+      if (design.roll) {
+        const cage = bones[design.roll.bone], hub = foot.setFromMatrixPosition(cage.matrixWorld), angle = 2 * Math.atan2(cage.quaternion.x, cage.quaternion.w);
+        if (!turned && Number.isFinite(slide.turned)) {
+          const spun = Math.atan2(Math.sin(angle - slide.turned), Math.cos(angle - slide.turned)), { lift } = design.roll;
+          const turn = (angle - spun / 2) / (2 * Math.PI), f = (turn - Math.floor(turn)) * lift.length, i = Math.floor(f) % lift.length;
+          slide.slid += Math.abs(hub.z - slide.at - spun * (lift[i] + (lift[(i + 1) % lift.length] - lift[i]) * (f - Math.floor(f))));
+        }
+        slide.turned = angle;
+        slide.at = hub.z;
+      }
       if (!turned) slide.walked += pace * dt;
       trial.step(dt);
       return;
     }
     if (one && !one.busy) one.body.root.position.z = 0;
     slide.feet.length = 0;
+    slide.turned = NaN;
     bench.frame(dt);
     trial.step(dt);
     if (one && one.busy && !trial.busy) one.busy = false;

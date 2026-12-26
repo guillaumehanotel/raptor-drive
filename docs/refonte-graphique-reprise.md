@@ -10,26 +10,32 @@ Fiche courte pour une session qui arrive sans mémoire. Le détail est dans [ref
 4. `.claude/skills/performance/SKILL.md` avant de toucher à quoi que ce soit qui tourne à chaque image.
 5. `docs/suivi-chiendent.md` si la mission Chiendent n'est pas close (elle passe avant).
 
-## Où on en est (26/12/2026, 9h)
+## Où on en est (26/12/2026, 9h40)
 
 - **Chiendent, en ligne et vérifié** : `adc7993` (trois familles, manières, banque évoluée, plafond de foule), preuves
   dans `docs/suivi-chiendent.md`.
 - **Chardon roulant (quatrième famille)** : un sous-agent le construit dans le dossier de travail principal, sans commit
-  ni push. Après une interruption, commencer par `git status` et `git diff` : ce qu'il a laissé n'est ni vérifié ni
-  commité. Ne rien publier sans `tsc`, `test-chiendent`, `check-chiendent` et planches regardées.
-- **Retouches du Flétri** (paupières lourdes, nœuds aux coudes et aux épaules, cicatrices et pelures dans le dos,
-  démarche chaloupée avec un bras tendu) : faites et testées (110 tests sur 110) dans la branche locale
-  `wip/fletri-retouches` (un seul fichier, `src/chiendent/species/wilted.ts`), jamais poussée. Planches dans
-  `bench-results/fletri/` (`v4-*`). Reste : fusionner après le Chardon, régénérer la banque
-  (`node tools/chiendent/bank.mjs --count 36`), `check-chiendent`, publier.
-- **Refonte graphique** : aucune ligne de code. L'audit du rendu et les trois études (Strada ; sable et dunes ; lumière,
-  ciel et roches) sont dans le suivi, rapports complets hors git dans `bench-results/refonte/`.
+  ni push (état dans `docs/suivi-chiendent.md`, section LOT 16). Après une interruption, commencer par `git status` et
+  `git diff` : ce qu'il a laissé n'est ni vérifié ni commité. Ne rien publier sans `tsc`, `test-chiendent`,
+  `check-chiendent` et planches regardées.
+- **Retouches du Flétri** : faites et testées (110 tests sur 110) dans la branche locale `wip/fletri-retouches` (un seul
+  fichier, `src/chiendent/species/wilted.ts`), jamais poussée. Planches dans `bench-results/fletri/` (`v4-*`). Reste :
+  fusionner après le Chardon, régénérer la banque (`node tools/chiendent/bank.mjs --count 36`), `check-chiendent`,
+  publier.
+- **Refonte graphique** : le code est dans la branche locale `wip/refonte` (jamais poussée ; `git worktree list` pour
+  son dossier, `git log --oneline main..wip/refonte` pour ce qu'elle contient). Faits : valeurs artistiques
+  centralisées (`src/look.ts`), étalonnage sans passe de plus, laboratoire `?environment-lab`, cumulus et leurs ombres,
+  trois directions artistiques dont B (`contrast`) retenue, air de chaque désert, sable et strates retravaillés. Le
+  style par défaut reste `legacy` (image du jeu publié), mais le sable et les strates changent dès la fusion. Rien
+  n'est encore mesuré en performance. Détail dans le suivi, sections « Où est le code » et « Expériences ».
 
 ## Prochaine action
 
 1. Finir et publier le Chiendent (Chardon, Flétri, validation finale, rapport en 15 points).
-2. Scènes de référence et captures « avant » sur le build publié (phase 0, lot 02), mesures de départ sur la tour.
-3. Laboratoire `?environment-lab` (phase 1), puis la scène Mojave / Arizona (phase 2).
+2. Mesurer `wip/refonte` contre le build publié (`bench-results/builds/refonte-avant`) sur la puce intégrée de la tour.
+3. Finir la scène de la frontière Arizona / Mojave (phase 2) : sable soufflé par le vent, lointains, pierres et
+   plantes ; vérifier à pied, en mouvement, en demi-résolution.
+4. Fusionner `wip/refonte` dans `main`, publier, vérifier la production, puis passer `contrast` par défaut (jalon 2).
 
 ## Rappels qui évitent une erreur
 

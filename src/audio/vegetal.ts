@@ -2,7 +2,7 @@
  * The voices of the Chiendent, computed instead of recorded: wood that creaks, a root that snorts, twigs that snap. Nothing
  * here is a recording, so nothing has to be downloaded nor credited. Each take is drawn from a number: the same every time.
  */
-export const GROWN = ['creak', 'snort', 'bellow', 'chitter', 'hiss', 'crack', 'squelch', 'snap'] as const;
+export const GROWN = ['creak', 'snort', 'bellow', 'chitter', 'hiss', 'crack', 'squelch', 'snap', 'rustle', 'rattle', 'crunch'] as const;
 export type GrownKind = (typeof GROWN)[number];
 
 const TAKES = 3;
@@ -175,7 +175,52 @@ const snap: Maker = (rate, random) => {
   return finish(out, rate, 0.8);
 };
 
-const MAKERS: Record<GrownKind, Maker> = { creak, snort, bellow, chitter, hiss, crack, squelch, snap };
+/** Dry stems brushing each other as a ball of them turns: grains of noise that come and go with the turning. */
+const rustle: Maker = (rate, random) => {
+  const length = 0.55 + random() * 0.35, out = new Float32Array(Math.floor(length * rate));
+  const high = new Ring(rate).tune(5600 + random() * 1800, 0.8), body = new Ring(rate).tune(1500 + random() * 500, 1.6), turns = 5 + random() * 3;
+  let grain = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / rate, source = random() * 2 - 1;
+    if (i % 150 === 0) grain = random() ** 2.2;
+    out[i] = (high.run(source) + 0.6 * body.run(source)) * grain * (0.4 + 0.6 * Math.max(0, Math.sin(TAU * turns * t)) ** 2) * swell(t, 0.1, length, 0.3);
+  }
+  for (let at = 0.05; at < length - 0.08; at += 0.05 + random() * 0.12) click(out, at, rate, random, 2600 + random() * 2200, 5, 0.004, 0.16);
+  return finish(out, rate, 0.7);
+};
+
+/** Every thorn out, shaken: dry seed heads rattling faster and faster, over the stems that knock. */
+const rattle: Maker = (rate, random) => {
+  const length = 0.95 + random() * 0.35, out = new Float32Array(Math.floor(length * rate));
+  const husk = new Ring(rate).tune(3400 + random() * 900, 2.2), air = new Ring(rate).tune(6800 + random() * 1500, 1), beat = 17 + random() * 7;
+  let phase = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / rate, source = random() * 2 - 1;
+    phase += (beat * (1 + 1.3 * t / length)) / rate;
+    const shake = Math.max(0, Math.sin(TAU * phase)) ** 6;
+    out[i] = (husk.run(source) * 1.2 + air.run(source) * 0.5) * (0.12 + 0.88 * shake) * swell(t, 0.08, length, 0.35);
+  }
+  for (let at = 0.04, gap = 0.09; at < length - 0.12; at += gap, gap = Math.max(0.03, gap * 0.88)) click(out, at, rate, random, 700 + random() * 500, 6, 0.014, 0.4);
+  return finish(out, rate, 0.8);
+};
+
+/** A ball of dry stems crushed: many of them give at once, then the chaff. */
+const crunch: Maker = (rate, random) => {
+  const length = 0.42 + random() * 0.16, out = new Float32Array(Math.floor(length * rate)), chaff = new Ring(rate).tune(6200 + random() * 2200, 0.8);
+  for (let n = 0, at = 0.003; n < 7 + Math.floor(random() * 5) && at < length * 0.55; n++, at += 0.006 + random() * 0.03) {
+    click(out, at, rate, random, 1900 + random() * 3200, 4.5, 0.005 + random() * 0.006, 1 - 0.06 * n);
+    if (n % 3 === 0) click(out, at, rate, random, 520 + random() * 260, 4, 0.02, 0.6);
+  }
+  let grain = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / rate;
+    if (i % 170 === 0) grain = random() ** 1.8;
+    out[i] += chaff.run(random() * 2 - 1) * grain * 0.5 * swell(t, 0.02, length, 0.3);
+  }
+  return finish(out, rate, 0.85);
+};
+
+const MAKERS: Record<GrownKind, Maker> = { creak, snort, bellow, chitter, hiss, crack, squelch, snap, rustle, rattle, crunch };
 
 /** One take: mono, at the rate of the audio context. */
 export function grownTake(kind: GrownKind, take: number, rate: number): Float32Array {
