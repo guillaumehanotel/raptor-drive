@@ -1,3 +1,5 @@
+import { installGrade } from './grade';
+import { LAB, look, lookName, LOOKS, setLook } from './look';
 import '@fontsource/atkinson-hyperlegible/latin-400.css';
 import '@fontsource/atkinson-hyperlegible/latin-700.css';
 import '@fontsource/barlow/latin-500.css';
@@ -172,7 +174,7 @@ async function main(): Promise<void> {
   perf.onCard = (ms) => resolution.drawn(ms / 1000);
   renderer.shadowMap.enabled = !!render.shadows;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  installGrade(renderer);
 
   const scene = new THREE.Scene();
   const HAZE = { near: 80, share: 0.25, least: 150 }; // m where it begins, at most this share of the sight, m always left by the weather
@@ -725,6 +727,8 @@ async function main(): Promise<void> {
     if (render.terrainVariants) terrain.aim(eye);
   };
   let tick = 0;
+  /** The environment lab, when it is open: it has the last word on the camera. */
+  let labFrame: ((dt: number) => void) | null = null;
   const frame = (now: number) => {
     const real = last === null ? 0 : (now - last) / 1000;
     const elapsed = bench ? FIXED_DT : THREE.MathUtils.clamp(real, 0, MAX_LATE);
@@ -829,6 +833,7 @@ async function main(): Promise<void> {
     // The hordes hand in their pictures during the events: those out of the image are left out.
     if (zombies.enabled && menu.started) zombies.look(camera, seated && render.mirrors && !!mirrors);
     perf.time('events', () => events.update(dt, vehicle, camera, menu.started && !storm.blind, inside, on));
+    daylight.place(terrain.generator.biomesAt(camera.position.x, camera.position.z));
     daylight.cover(events.weather);
     storm.veil = events.weather.storm;
     // The haze hides what is not loaded yet, and draws back as the desert comes in.
@@ -877,6 +882,7 @@ async function main(): Promise<void> {
       storm.aim(seated && eye === camera);
     }));
     else mirrors?.update(renderer, scene, camera, false, () => {});
+    labFrame?.(elapsed);
     perf.time('cull', () => prepareView(camera));
     storm.aim(seated);
     reconstruction?.begin(renderer, resolution.scale);
@@ -970,7 +976,8 @@ async function main(): Promise<void> {
   }
 
   // Hooks for automated checks (headless browser).
-  (window as unknown as { __game: unknown }).__game = { hero, map, help, hints, facts, clearness, garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming.size > 0 || !prepared.get(car)!.finished; }, journal, visits, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get detail() { return detail; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, gilbert, debris, leftovers, scene, radio, player, RAPIER };
+  (window as unknown as { __game: unknown }).__game = { hero, map, help, hints, facts, clearness, garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming.size > 0 || !prepared.get(car)!.finished; }, journal, visits, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get detail() { return detail; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, gilbert, debris, leftovers, scene, radio, player, RAPIER, look: { names: Object.keys(LOOKS), name: lookName, get value() { return look; }, set: setLook, use: (name: string) => { if (Object.hasOwn(LOOKS, name)) setLook(LOOKS[name]); } } };
+  if (LAB) labFrame = (await import('./environment-lab')).open((window as unknown as { __game: Parameters<typeof import('./environment-lab').open>[0] }).__game);
 }
 
 main().catch((err) => {

@@ -1,0 +1,65 @@
+import * as THREE from 'three';
+import { LAB, look, type Look } from './look';
+
+/**
+ * The last word on every colour: the curve that turns light into what the screen shows. It lives where three.js puts
+ * its tone mapping, at the end of each material, so that it costs no extra pass: nothing is drawn twice.
+ */
+
+const ROOM = 16, LIVE = ROOM - 1;
+/** In the lab, every material reads the grade from here, so that it changes while the game runs. */
+export const GRADE = { uGrade: { value: new Float32Array(ROOM) } };
+
+const numbers = ({ film, gain, contrast, saturation, keep, shadows, lights }: Look['grade']): number[] => [film, gain, contrast, saturation, keep, ...shadows, ...lights];
+
+/** Call when the look has changed. Only the lab sees it: elsewhere the grade is written into the shaders once. */
+export function refreshGrade(): void {
+  GRADE.uGrade.value.set(numbers(look.grade));
+  GRADE.uGrade.value[LIVE] = 1;
+}
+
+let installed = false;
+/** Before any material is compiled. */
+export function installGrade(renderer: THREE.WebGLRenderer): void {
+  renderer.toneMapping = THREE.CustomToneMapping;
+  if (installed) return;
+  installed = true;
+  const baked = numbers(look.grade);
+  // A material that has not been given the live values reads zeros: it keeps the ones written here.
+  const read = (i: number) => LAB ? `(uGrade[${LIVE}] > 0.5 ? uGrade[${i}] : ${baked[i].toFixed(4)})` : baked[i].toFixed(4);
+  const tint = (i: number) => `vec3(${read(i)}, ${read(i + 1)}, ${read(i + 2)})`;
+  const film = `
+    vec3 gradeCurve(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+    vec3 gradeFilm(vec3 color) {
+      const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+      vec3 c = color * (toneMappingExposure * ${read(1)});
+      // Contrast and saturation on the light itself, before the curve: hues hold.
+      float l = max(dot(c, luma), 0.00001);
+      c *= pow(l / 0.18, ${read(2)} - 1.0);
+      c = max(mix(vec3(dot(c, luma)), c, ${read(3)}), 0.0);
+      // Channel by channel, bright colours wash out to white; scaled as a whole, they keep their hue.
+      float most = max(max(c.r, c.g), max(c.b, 0.00001));
+      vec3 graded = mix(gradeCurve(c), c * (gradeCurve(vec3(most)).r / most), ${read(4)});
+      graded *= mix(${tint(5)}, ${tint(8)}, smoothstep(0.0, 0.5, dot(graded, luma)));
+      return clamp(graded, 0.0, 1.0);
+    }`;
+  const body = LAB ? `
+      float film = ${read(0)};
+      vec3 old = ACESFilmicToneMapping(color);
+      if (film <= 0.0) return old;
+      return mix(old, gradeFilm(color), film);`
+    : baked[0] <= 0 ? 'return ACESFilmicToneMapping(color);'
+    : baked[0] >= 1 ? 'return gradeFilm(color);'
+    : `return mix(ACESFilmicToneMapping(color), gradeFilm(color), ${baked[0].toFixed(4)});`;
+  const plain = 'vec3 CustomToneMapping( vec3 color ) { return color; }';
+  if (!THREE.ShaderChunk.tonemapping_pars_fragment.includes(plain)) throw new Error('three.js changed its tone mapping: the grade has nowhere to go');
+  THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(plain, `
+    ${LAB ? `uniform float uGrade[${ROOM}];` : ''}
+    ${film}
+    vec3 CustomToneMapping(vec3 color) {${body}
+    }`);
+  if (!LAB) return;
+  // Kept as it is, not copied, when a material takes the uniforms of its family: one array for all of them.
+  for (const family of Object.values(THREE.ShaderLib)) (family.uniforms as Record<string, THREE.IUniform>).uGrade = GRADE.uGrade;
+  refreshGrade();
+}

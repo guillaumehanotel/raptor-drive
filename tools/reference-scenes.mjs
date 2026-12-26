@@ -2,7 +2,11 @@
 //
 //   node tools/reference-scenes.mjs [out] [--build dist] [--only name,name] [--size 1920x1080] [--integrated] [--list]
 //   node tools/reference-scenes.mjs [out] --scout "177:14107,-3593 42:-1262,2279" [--away 600] [--hour 16.6] [--up 1.7]
+//   node tools/reference-scenes.mjs [out] --url http://127.0.0.1:5173/ [--query "look=dusk"] [--looks legacy,dusk]
 //
+// --url photographs a server that is already running (the development one) instead of a build; --query adds to the
+// address. --looks takes each scene under several looks of src/look.ts, without leaving the place: one row per scene,
+// one column per look, to compare them. It opens the environment lab, where a look changes while the game runs.
 // --scout looks at each place from eight sides, `away` m from it: one sheet per place, to choose where a scene stands. In
 // the sheet the headings go 0, 45, 90, 135 on the first row and 180, 225, 270, 315 on the second; the vehicle of a scene
 // that looks along heading h stands at x - sin(h) * (away + 14), z - cos(h) * (away + 14).
@@ -19,6 +23,7 @@ const args = process.argv.slice(2), flag = (name, fallback) => { const i = args.
 const has = (name) => { const i = args.indexOf('--' + name); if (i >= 0) args.splice(i, 1); return i >= 0; };
 const build = flag('build', 'dist'), only = flag('only', ''), [width, height] = flag('size', '1920x1080').split('x').map(Number), integrated = has('integrated'), list = has('list');
 const scouted = flag('scout', ''), away = Number(flag('away', 600)), scoutHour = Number(flag('hour', 16.6)), eye = Number(flag('up', 1.7));
+const url = flag('url', ''), looks = flag('looks', '').split(',').filter(Boolean), query = [flag('query', ''), looks.length ? 'environment-lab' : ''].filter(Boolean).join('&');
 const out = args[0] ?? 'bench-results/reference';
 const library = JSON.parse(await readFile(new URL('./reference-scenes.json', import.meta.url), 'utf8'));
 const scenes = library.scenes.filter((scene) => !only || only.split(',').includes(scene.name)).map((scene) => ({ gen: 4, view: 'chase', gas: 0, wait: 5, scale: 1, ...library.places[scene.place], ...scene }));
@@ -74,6 +79,16 @@ function look({ ahead, up, down }) {
   renderer.render(scene, camera);
 }
 
+/** Runs in the page: another look on the same picture. `still`: the game is stopped on a view of its own. */
+function dress({ name, still }) {
+  const g = window.__game;
+  g.look.use(name);
+  g.daylight.update(0, g.vehicle.body.position);
+  if (!still) return;
+  g.renderer.setRenderTarget(null);
+  g.renderer.render(g.scene, g.camera);
+}
+
 /** Runs in the page: a place seen from eight sides, the ground loaded around it. Gives the pictures. */
 async function around({ seed, gen, x, z, away, hour, up }) {
   const g = window.__game, { camera, renderer, scene, terrain, vehicle } = g;
@@ -118,7 +133,7 @@ function facts() {
 }
 
 await mkdir(out, { recursive: true });
-const server = await preview({ logLevel: 'error', build: { outDir: build }, preview: { host: '127.0.0.1', port: 0 } });
+const server = url ? null : await preview({ logLevel: 'error', build: { outDir: build }, preview: { host: '127.0.0.1', port: 0 } });
 const browser = await launchOnCard({ integrated });
 try {
   const page = await browser.newPage({ viewport: { width, height } }), errors = new Set();
@@ -126,8 +141,8 @@ try {
   page.on('pageerror', (e) => errors.add('ERR ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall|AudioContext|radio|Radio|deprecated|net::|preload/i.test(m.text())) errors.add('console ' + m.text().slice(0, 300)); });
   await page.addInitScript(() => { localStorage.setItem('raptor-drive:zombies', 'off'); localStorage.setItem('raptor-drive:view-distance', '1200'); });
-  const first = scenes[0], address = server.resolvedUrls.local[0];
-  await page.goto(`${address}?seed=${first.seed}&gen=${first.gen}&hour=${first.hour}&event=none`);
+  const first = scenes[0], address = url || server.resolvedUrls.local[0];
+  await page.goto(`${address}?seed=${first.seed}&gen=${first.gen}&hour=${first.hour}&event=none${query ? '&' + query : ''}`);
   await page.waitForFunction(() => window.__game && !document.body.classList.contains('rehearsal'));
   await page.evaluate(() => { const g = window.__game; g.menu.play(); g.menu.update(0, 0, g.daylight.hour, 10); });
   if (scouted) {
@@ -142,7 +157,7 @@ try {
     for (const e of errors) console.log(e);
     process.exitCode = 0;
   }
-  const made = [], tiles = [], columns = Math.min(4, scenes.length), cell = { width: 640, height: Math.round(640 * height / width) };
+  const made = [], tiles = [], columns = looks.length || Math.min(4, scenes.length), cell = { width: 640, height: Math.round(640 * height / width) };
   for (const [n, scene] of scouted ? [] : scenes.entries()) {
     await page.evaluate(arrange, scene);
     await page.waitForTimeout(scene.wait * 1000);
@@ -164,20 +179,28 @@ try {
     const found = await page.evaluate(facts);
     if (scene.view === 'ground') await page.evaluate(look, { ahead: 14, up: 1.7, down: 0 });
     if (scene.view === 'air') await page.evaluate(look, { ahead: -60, up: 70, down: 26 });
-    const file = `${scene.name}.png`, picture = await page.screenshot({ type: 'png', style: HIDDEN });
-    if (scene.view === 'ground' || scene.view === 'air') await page.evaluate(() => { const g = window.__game; g.renderer.setAnimationLoop(g.frame); });
-    await writeFile(`${out}/${file}`, picture);
-    tiles.push({ input: await sharp(picture).resize(cell.width, cell.height).toBuffer(), left: (n % columns) * cell.width, top: Math.floor(n / columns) * cell.height });
+    const still = scene.view === 'ground' || scene.view === 'air', file = `${scene.name}.png`;
+    for (const [k, name] of (looks.length ? looks : ['']).entries()) {
+      if (name) {
+        await page.evaluate(dress, { name, still });
+        await page.waitForTimeout(still ? 60 : 500);
+      }
+      const picture = await page.screenshot({ type: 'png', style: HIDDEN });
+      await writeFile(`${out}/${name ? `${scene.name}--${name}.png` : file}`, picture);
+      const at = name ? n * columns + k : n;
+      tiles.push({ input: await sharp(picture).resize(cell.width, cell.height).toBuffer(), left: (at % columns) * cell.width, top: Math.floor(at / columns) * cell.height });
+    }
+    if (still) await page.evaluate(() => { const g = window.__game; g.renderer.setAnimationLoop(g.frame); });
     made.push({ ...scene, file, link: `?seed=${scene.seed}&gen=${scene.gen}&hour=${scene.hour}${scene.event ? `&event=${scene.event}` : ''}`, found });
     console.log(`${scene.name}: ${found.calls} appels, ${Math.round(found.triangles / 1000)}k triangles, brume à ${found.fog} m, ${found.speed} km/h${found.events.length ? ', ' + found.events.join(' ; ') : ''}`);
   }
   if (!scouted) {
-    await sharp({ create: { width: cell.width * columns, height: cell.height * Math.ceil(scenes.length / columns), channels: 3, background: '#000' } }).composite(tiles).jpeg({ quality: 88 }).toFile(`${out}/sheet.jpg`);
-    await writeFile(`${out}/scenes.json`, JSON.stringify({ build, size: [width, height], card: integrated ? 'integrated' : 'discrete', scenes: made }, null, 1));
+    await sharp({ create: { width: cell.width * columns, height: cell.height * Math.ceil(tiles.length / columns), channels: 3, background: '#000' } }).composite(tiles).jpeg({ quality: 88 }).toFile(`${out}/sheet.jpg`);
+    await writeFile(`${out}/scenes.json`, JSON.stringify({ build: url || build, query, looks, size: [width, height], card: integrated ? 'integrated' : 'discrete', scenes: made }, null, 1));
     for (const e of errors) console.log(e);
     console.log(`${out}/sheet.jpg`);
   }
 } finally {
   await browser.close();
-  await server.close();
+  await server?.close();
 }

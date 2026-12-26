@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { look } from './look';
 import { LAYER_OF_HAZE, linkSky } from './sky';
 import { FAR_CELLS, FAR_SIDE, FAR_SIZE, id } from './survey';
 
@@ -12,7 +13,6 @@ const POINTS = FAR_SIDE * FAR_SIDE, CORNERS = FAR_CELLS * FAR_CELLS * 6;
 const AROUND = 2600; // m, where the level of the haze is looked for
 const LIFT = 10; // m above that level, where things start to show
 const SORT = { driven: 150, floor: 3 }; // m, how much changes before the squares to draw are chosen again
-const SHOWN = 0.46; // share of its own color a high place keeps, right behind the ground that is loaded
 
 /** m to a square. */
 const away = (i: number, j: number, x: number, z: number) => Math.hypot(Math.max(i * FAR_SIZE - x, 0, x - (i + 1) * FAR_SIZE), Math.max(j * FAR_SIZE - z, 0, z - (j + 1) * FAR_SIZE));
@@ -196,6 +196,6 @@ export class Skyline {
     this.from.value = Math.max(0, loaded - 30);
     if (count && (Math.hypot(this.sorted.x - x, this.sorted.z - z) > SORT.driven || Math.abs(this.sorted.floor - this.floor) > SORT.floor || Math.abs(this.sorted.from - this.from.value) > SORT.driven)) this.choose(x, z);
     this.mesh.visible = clear > 0.5 && count > 0;
-    LAYER_OF_HAZE.value.set(this.mesh.visible ? SHOWN * THREE.MathUtils.smoothstep(clear, 0.5, 0.9) : 0, (count ? this.floor : 0) + LIFT, 46, REACH * 0.95);
+    LAYER_OF_HAZE.value.set(this.mesh.visible ? look.fog.lift * THREE.MathUtils.smoothstep(clear, 0.5, 0.9) : 0, (count ? this.floor : 0) + LIFT, look.fog.depth, REACH * 0.95);
   }
 }

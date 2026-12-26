@@ -1,5 +1,7 @@
 import { bake } from './bake';
 import { render } from './benchmark';
+import { GRADE } from './grade';
+import { LAB, type Tint } from './look';
 import * as THREE from 'three';
 
 const color = () => ({ value: new THREE.Color() });
@@ -21,6 +23,15 @@ export const SKY = {
   uEclipse: { value: new THREE.Vector2(9, 0) }, // where the moon is in front of the sun, in radii, and how total it is
   uLow: { value: 0 }, // 1 = the sun is on the horizon
   uTime: { value: 0 }, // s
+  uCirrus: { value: 1 }, // strength of the high clouds
+  uGrade: GRADE.uGrade, // read in the lab only
+};
+
+/** What the haze is made of, set by the daylight. x: how much clearer the middle distance is, y: share of the dust of the place nearby, z: share of the sight where it has given way to the sky, w: how much the far relief takes the colour of the sky above. */
+export const HAZE = {
+  uHazeLook: { value: new THREE.Vector4(0, 0, 0.5, 0) },
+  uDust: color(), // the lit dust of the place
+  uAerial: color(), // the sky above, which the far relief takes
 };
 
 /** The haze lies on the ground. x: share of its own color that a high place keeps, y: m where the haze starts to thin out, z: m to be out of it, w: m where nothing shows any more. */
@@ -54,8 +65,11 @@ THREE.ShaderChunk.fog_pars_fragment += `
 #ifdef USE_FOG
   varying vec3 vFogRay;
   uniform float uSkyLinked;
+  uniform vec4 uHazeLook;
+  uniform vec3 uDust;
   #if defined(ABOVE_HAZE) || defined(FAR_GROUND)
     uniform vec4 uLayer;
+    uniform vec3 uAerial;
   #endif
   ${HORIZON_GLSL}
 #endif`;
@@ -64,14 +78,22 @@ THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace('gl_Frag
   if (uSkyLinked > 0.5 && fogFactor > 0.0) {
     vec3 ray = normalize(vFogRay);
     haze = horizon(ray);
+    // Nearby, the haze is the dust of the place in the sun; further, the sky behind it.
+    if (uHazeLook.y > 0.0) haze = mix(haze, uDust, uHazeLook.y * (1.0 - smoothstep(0.0, uHazeLook.z, fogFactor)));
+    #if defined(ABOVE_HAZE) || defined(FAR_GROUND)
+      float high = smoothstep(0.0, uLayer.z, cameraPosition.y + vFogRay.y - uLayer.y);
+      // What stands above the haze is seen through clear air, which is blue.
+      haze = mix(haze, uAerial, uHazeLook.w * high);
+    #endif
     #ifdef TONE_MAPPING
       haze = toneMapping(haze);
     #endif
     haze = linearToOutputTexel(vec4(haze, 1.0)).rgb;
+    // The middle distance stays clear, the end of the sight is as closed as ever.
+    fogFactor *= mix(1.0, fogFactor, uHazeLook.x);
     // Backlit dust shows more.
     fogFactor = mix(fogFactor, sqrt(fogFactor), 0.6 * uLow * pow(sunside(ray), 4.0));
     #if defined(ABOVE_HAZE) || defined(FAR_GROUND)
-      float high = smoothstep(0.0, uLayer.z, cameraPosition.y + vFogRay.y - uLayer.y);
       fogFactor = min(fogFactor, 1.0 - uLayer.x * high * (1.0 - smoothstep(0.3 * uLayer.w, uLayer.w, length(vFogRay))));
     #endif
   }
@@ -80,7 +102,7 @@ THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace('gl_Frag
 /** Call from `onBeforeCompile`. */
 export function linkSky(shader: { uniforms: Record<string, THREE.IUniform> }): void {
   const { uSun, uHaze, uNear, uFar, uGlow, uLow } = SKY;
-  Object.assign(shader.uniforms, { uSun, uHaze, uNear, uFar, uGlow, uLow, uSkyLinked: { value: 1 }, uLayer: LAYER_OF_HAZE });
+  Object.assign(shader.uniforms, { uSun, uHaze, uNear, uFar, uGlow, uLow, uSkyLinked: { value: 1 }, uLayer: LAYER_OF_HAZE }, HAZE, LAB ? GRADE : null);
 }
 
 const CLOUD_GLSL = `
@@ -151,7 +173,7 @@ export function createSky(mask: THREE.Texture | null, uniforms: typeof SKY = SKY
       fragmentShader: `
         ${HORIZON_GLSL}
         uniform vec3 uZenith, uMiddle, uEmber, uBelt, uCloudNear, uCloudFar;
-        uniform float uNight, uTime;
+        uniform float uNight, uTime, uCirrus;
         uniform vec2 uEclipse;
         varying vec3 vDirection;
         vec3 hash3(vec3 p) {
@@ -185,7 +207,7 @@ export function createSky(mask: THREE.Texture | null, uniforms: typeof SKY = SKY
           float cloud = ${render.clouds ? 'cirrus(d)' : '0.0'};
           vec3 lit = mix(uCloudFar, uCloudNear, smoothstep(0.15, 0.95, side));
           lit += uGlow * mix(0.9, 0.35, uLow) * exp(-away * 5.0); // thin ice glows around the sun
-          color = mix(color, lit, cloud * mix(0.5, 0.85, uLow) * (1.0 - 0.6 * uNight));
+          color = mix(color, lit, min(1.0, cloud * uCirrus * mix(0.5, 0.85, uLow)) * (1.0 - 0.6 * uNight));
           color = mix(color, face, disc * (1.0 - 0.35 * cloud));
           if (uEclipse.x < 3.0) {
             vec3 aside = normalize(vec3(uSun.z, 0.35, -uSun.x));
@@ -235,17 +257,20 @@ export class EnvironmentMaker {
     this.scene.add(createSky(mask, this.sky), ground);
   }
 
-  draw(brightness: number): THREE.Texture {
+  /** `tint`: on the light of the sky, what the shade is made of. `ground`: what the sand sends back. */
+  draw(brightness: number, tint: Tint, ground: THREE.Color): THREE.Texture {
     // The ground faces the whole sky, mostly blue: with the true share of red, red sand would turn to blood at dusk.
     const { uZenith, uMiddle } = SKY;
     const cool = uZenith.value.clone().lerp(uMiddle.value, 0.5);
     for (const key of Object.keys(SKY) as (keyof typeof SKY)[]) {
       const [from, to] = [SKY[key].value, this.sky[key]];
-      if (from instanceof THREE.Color) (to.value as THREE.Color).copy(from).lerp(cool, ['uZenith', 'uMiddle', 'uBelt', 'uFar'].includes(key) ? 0 : 0.6 * SKY.uLow.value);
-      else if (from instanceof THREE.Vector3) (to.value as THREE.Vector3).copy(from);
+      if (from instanceof THREE.Color) {
+        (to.value as THREE.Color).copy(from).lerp(cool, ['uZenith', 'uMiddle', 'uBelt', 'uFar'].includes(key) ? 0 : 0.6 * SKY.uLow.value);
+        if (key !== 'uGlow') { const c = to.value as THREE.Color; c.setRGB(c.r * tint[0], c.g * tint[1], c.b * tint[2]); }
+      } else if (from instanceof THREE.Vector3) (to.value as THREE.Vector3).copy(from);
       else to.value = from;
     }
-    this.ground.color.setHex(0xb98450).multiplyScalar(brightness).lerp(cool, 0.45 * SKY.uLow.value);
+    this.ground.color.copy(ground).multiplyScalar(brightness).lerp(cool, 0.45 * SKY.uLow.value);
     // PMREM itself is at least 256 px. A separate capture can be smaller and
     // fromCubemap accepts an existing output, unlike fromScene.
     if (this.capture) {

@@ -1,9 +1,12 @@
 import { render } from './benchmark';
 import * as THREE from 'three';
+import { refreshGrade } from './grade';
 import { SUN_HOUR } from './ground';
+import { type Air, look, lookState, MOOD_COLORS, type Tint } from './look';
 import { FAR_LIGHT } from './skyline';
-import { cloudMask, createSky, EnvironmentMaker, SKY } from './sky';
+import { cloudMask, createSky, EnvironmentMaker, HAZE, SKY } from './sky';
 import { SUN, sunDirection } from './sun';
+import { groundColor } from './tones';
 
 /** Game hours per real second. The night is shorter than it should be: there is less to see. */
 const PACE = { day: 0.7 / 60, night: 2.2 / 60 };
@@ -23,27 +26,19 @@ export function randomHour(): number {
   return (DAY.to + Math.random() * (24 - length)) % 24;
 }
 
-const COLORS = ['zenith', 'middle', 'haze', 'light', 'near', 'far', 'ember', 'belt', 'cloudNear', 'cloudFar'] as const;
+const COLORS = MOOD_COLORS;
 type Mood = Record<(typeof COLORS)[number], THREE.Color> & {
   at: number; // elevation of the sun, degrees
   sun: number; // intensity
   bounce: number; // how bright the ground is, 1 = in the afternoon
 };
-
-/** Colors in the order of COLORS. What they paint is told in sky.ts. */
-const mood = (at: number, sun: number, bounce: number, ...colors: number[]): Mood => ({
-  at, sun, bounce, ...(Object.fromEntries(COLORS.map((name, i) => [name, new THREE.Color(colors[i] ?? 0)])) as Record<(typeof COLORS)[number], THREE.Color>),
+const mood = (at: number, sun: number, bounce: number, colors?: Record<(typeof COLORS)[number], number>): Mood => ({
+  at, sun, bounce, ...(Object.fromEntries(COLORS.map((name) => [name, new THREE.Color(colors?.[name] ?? 0)])) as Record<(typeof COLORS)[number], THREE.Color>),
 });
-const MOODS = [
-  //             zenith    middle    haze      light     near      far       ember     belt      clouds: near, far
-  mood(-14, 0, 0.1, 0x0b1430, 0x142046, 0x202b4a, 0xff7a3c, 0x2e3450, 0x1a2342, 0x1b274d, 0x16224a, 0x202a48, 0x1a2340),
-  mood(-7, 0, 0.2, 0x15244f, 0x2f3d70, 0x574a70, 0xff6a34, 0xc25a38, 0x2b3560, 0x8f5568, 0x3e4274, 0x9c4a56, 0x3c3d68),
-  mood(-1, 0, 0.5, 0x233f7a, 0x6a669c, 0xc07a74, 0xff6a30, 0xff6a24, 0x565c8c, 0xf2955a, 0xb3799c, 0xff5f3e, 0xd87792),
-  mood(3, 1.8, 0.65, 0x2b5290, 0x8d8fb8, 0xe0a07e, 0xff9048, 0xff8c34, 0x8580a6, 0xf8b76c, 0xd49db0, 0xff9a5c, 0xeca2a6),
-  mood(12, 2.7, 0.85, 0x2f66aa, 0x93b2d2, 0xedc190, 0xffc98a, 0xf8c27a, 0xd4bdb0, 0xe6cfac, 0xbac0ce, 0xffe4bc, 0xf2ded2),
-  mood(30, 3.2, 1, 0x2f6fb8, 0x86b6e0, 0xe6cda6, 0xffe2b8, 0xe9cfa4, 0xe2ceae, 0xc2c9c8, 0xb8c7d0, 0xfff8ec, 0xf6f4f0),
-  mood(75, 3.5, 1.15, 0x2a69b6, 0x7fb4e4, 0xe2d2b4, 0xfff0d6, 0xe2d2b4, 0xe2d2b4, 0xb9cbd4, 0xb9cbd4, 0xffffff, 0xffffff),
-];
+/** What the bounce was everywhere, before each place gave its own. */
+const SAND = new THREE.Color(0xb98450);
+const scale = (color: THREE.Color, [r, g, b]: Tint) => color.setRGB(color.r * r, color.g * g, color.b * b);
+const REDRAWN = 2; // s at least between two drawings of the reflections for a change of place
 
 /** Time goes by: the sun and the moon turn, and everything they light follows. */
 export class Daylight {
@@ -58,6 +53,15 @@ export class Daylight {
   private readonly rotation = new THREE.Quaternion();
   private readonly inverse = new THREE.Quaternion();
   private readonly now = mood(0, 0, 0);
+  private moods: Mood[] = [];
+  private revision = -1; // of the look these moods were made from
+  /** Share of each desert around the eye, and what they make of the air together. */
+  private readonly shares: number[] = [];
+  private readonly here: Air = { sky: [1, 1, 1], haze: [1, 1, 1], sun: [1, 1, 1], cirrus: 1 };
+  private readonly sand = new THREE.Color().copy(SAND);
+  private placed = true; // the look has something that depends on the place
+  private moved = 0; // how much the place has changed since the reflections were drawn
+  private waited = REDRAWN;
   private elevation = 90; // of the sun, degrees
   private drawnHour = Infinity;
   private reflected = Infinity; // elevation of the sun in the current reflections
@@ -88,7 +92,8 @@ export class Daylight {
     const golden = 1 - smoothstep(Math.abs(this.elevation - GOLDEN.at), GOLDEN.full, GOLDEN.none);
     this.hour = (this.hour + dt * lerp(PACE.day, PACE.night, this.night) * lerp(1, GOLDEN.pace, golden)) % 24;
     SKY.uTime.value += dt;
-    if (Math.abs(this.hour - this.drawnHour) * 15 > STEP) this.turn();
+    this.waited += dt;
+    if (Math.abs(this.hour - this.drawnHour) * 15 > STEP || this.revision !== lookState.revision) this.turn();
 
     // Move the shadow camera by whole shadow-map texels, otherwise shadow edges shimmer while driving.
     const texel = (2 * SHADOW_SIZE) / this.light.shadow.mapSize.x;
@@ -97,6 +102,36 @@ export class Daylight {
     p.y = Math.round(p.y / texel) * texel;
     p.applyQuaternion(this.rotation);
     this.light.position.copy(p).add(this.offset);
+  }
+
+  /** The deserts around the eye, each for its share: the air and the bounce of the ground follow. */
+  place(shares: ArrayLike<number>): void {
+    if (!this.placed) return;
+    let change = 0;
+    for (let n = 0; n < shares.length; n++) change += Math.abs(shares[n] - (this.shares[n] ?? 0));
+    if (change < 0.02) return;
+    for (let n = 0; n < shares.length; n++) this.shares[n] = shares[n];
+    this.moved += change;
+    this.settle();
+    this.turn();
+  }
+
+  /** What the deserts around make of the air together. */
+  private settle(): void {
+    const { here, shares } = this, total = shares.reduce((sum, share) => sum + share, 0);
+    for (const key of ['sky', 'haze', 'sun'] as const) here[key].fill(total ? 0 : 1);
+    here.cirrus = total ? 0 : 1;
+    for (let n = 0; n < shares.length && total; n++) {
+      const air = look.airs[n], share = shares[n] / total;
+      if (!air || !share) continue;
+      for (const key of ['sky', 'haze', 'sun'] as const) for (let i = 0; i < 3; i++) here[key][i] += share * air[key][i];
+      here.cirrus += share * air.cirrus;
+    }
+    this.sand.copy(SAND);
+    if (total && look.ambient.ground > 0) {
+      const [r, g, b] = groundColor(0, 0, 0.25, 0.4, shares.map((share) => share / total));
+      this.sand.lerp(new THREE.Color().setRGB(r, g, b), look.ambient.ground);
+    }
   }
 
   private gone = 0;
@@ -134,17 +169,30 @@ export class Daylight {
   }
 
   private turn(): void {
+    const changed = this.revision !== lookState.revision;
+    if (changed) {
+      this.revision = lookState.revision;
+      this.moods = look.moods.map(({ at, sun, bounce, ...colors }) => mood(at, sun, bounce, colors));
+      this.placed = look.ambient.ground > 0 || look.airs.some(({ sky, haze, sun, cirrus }) => cirrus !== 1 || [...sky, ...haze, ...sun].some((share) => share !== 1));
+      this.settle();
+      refreshGrade();
+    }
     this.drawnHour = this.hour;
     sunDirection(this.hour, SUN);
     const elevation = Math.asin(SUN.y) * DEG;
     this.elevation = elevation;
-    const { now } = this;
+    const { now, here, moods } = this;
     let k = 1;
-    while (k < MOODS.length - 1 && MOODS[k].at < elevation) k++;
-    const [a, b] = [MOODS[k - 1], MOODS[k]];
+    while (k < moods.length - 1 && moods[k].at < elevation) k++;
+    const [a, b] = [moods[k - 1], moods[k]];
     const t = THREE.MathUtils.clamp((elevation - a.at) / (b.at - a.at), 0, 1);
     for (const key of COLORS) now[key].lerpColors(a[key], b[key], t);
     for (const key of ['sun', 'bounce'] as const) now[key] = THREE.MathUtils.lerp(a[key], b[key], t);
+    if (this.placed) {
+      for (const key of ['zenith', 'middle'] as const) scale(now[key], here.sky);
+      for (const key of ['haze', 'near', 'far', 'ember', 'belt'] as const) scale(now[key], here.haze);
+      scale(now.light, here.sun);
+    }
     this.night = THREE.MathUtils.smoothstep(-elevation, 0, 10);
     this.veil();
 
@@ -170,18 +218,25 @@ export class Daylight {
     SKY.uLow.value = THREE.MathUtils.smoothstep(elevation, -9, -1) * (1 - THREE.MathUtils.smoothstep(elevation, 5, 17));
     SKY.uGlow.value.copy(now.light).multiplyScalar(THREE.MathUtils.smoothstep(elevation, -8, 3));
     SKY.uNight.value = this.night;
+    SKY.uCirrus.value = look.sky.cirrus * here.cirrus;
     this.fog.color.copy(now.haze);
-    this.scene.environmentIntensity = (1 + 1.3 * this.night) * (1 - 0.65 * this.gone); // shadows stay readable
+    const { ambient, fog, grade } = look;
+    this.scene.environmentIntensity = THREE.MathUtils.lerp(ambient.day, ambient.night, this.night) * (1 - 0.65 * this.gone); // shadows stay readable
+    HAZE.uHazeLook.value.set(fog.clear, fog.dust, fog.reach, fog.blue);
+    // Dust in the air: the ground of the place, lit as the ground is, a little of the sky in it.
+    HAZE.uDust.value.copy(now.middle).multiplyScalar(0.35).add(VEIL.copy(this.sand).multiply(this.light.color).multiplyScalar(0.3 * this.light.intensity)).lerp(now.haze, 0.35);
+    HAZE.uAerial.value.copy(now.middle).lerp(now.zenith, 0.25);
     FAR_LIGHT.uFarSun.value.copy(this.light.color).multiplyScalar(this.light.intensity / Math.PI);
     FAR_LIGHT.uFarToward.value.copy(this.offset).normalize();
     FAR_LIGHT.uFarShade.value.copy(now.middle).lerp(now.haze, 0.5).multiplyScalar(this.scene.environmentIntensity);
     this.tint.setScalar(now.bounce).lerp(now.light, elevation > 0 ? 0.25 * now.bounce : 0);
-    this.renderer.toneMappingExposure = THREE.MathUtils.lerp(1.15, 1.8, this.night); // the eye gets used to it
+    this.renderer.toneMappingExposure = THREE.MathUtils.lerp(grade.exposure, grade.night, this.night); // the eye gets used to it
 
-    // Reflections are redrawn less often, except at dusk and dawn when they change fast.
+    // Reflections are redrawn less often, except at dusk and dawn when they change fast, and when the place has changed.
     const precision = elevation < -14 ? 8 : elevation < 12 ? 0.4 : 1.5;
-    if (Math.abs(elevation - this.reflected) < precision) return;
+    if (Math.abs(elevation - this.reflected) < precision && !changed && !(this.moved > 0.12 && this.waited > REDRAWN)) return;
     this.reflected = elevation;
-    this.scene.environment = this.environment.draw(now.bounce);
+    this.moved = this.waited = 0;
+    this.scene.environment = this.environment.draw(now.bounce, ambient.tint, this.sand);
   }
 }

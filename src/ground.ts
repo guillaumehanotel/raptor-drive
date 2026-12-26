@@ -3,6 +3,7 @@ import { render } from './benchmark';
 import * as THREE from 'three';
 import { BIOMES } from './biomes';
 import { Dirt } from './dirt';
+import { LAB } from './look';
 import { PENUMBRA } from './sun';
 import { linkSky } from './sky';
 import type { Surface } from './terrain';
@@ -24,6 +25,9 @@ export function dustColor(s: Surface, target: THREE.Color): THREE.Color {
   const [r, g, b] = groundColor(0, s.salt, s.gravel * 0.5, s.heat, s.biomes);
   return target.setRGB(r, g, b).multiplyScalar(0.92 - 0.62 * s.mud);
 }
+
+/** In the environment lab: what the ground shader knows of each point, shown instead of the image. 0 = the image. */
+export const LAB_VIEW = { uView: { value: 0 } };
 
 /** Time of day for the baked shadows. */
 export const SUN_HOUR: THREE.IUniform<number> = { value: 12 };
@@ -278,6 +282,7 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
     if (tier === 'far') shader.defines.FAR_GROUND = 1;
     if (tier === 'near' && render.tracks) shader.defines.TIRE_MARKS = 1;
     if (render.compactTracks) shader.defines.LOCAL_MARKS = 1;
+    if (LAB) { shader.defines.LAB_VIEW = 1; Object.assign(shader.uniforms, LAB_VIEW); }
     Object.assign(shader.uniforms, {
       uSunHour: SUN_HOUR,
       uTones: { value: mixed ? COLORS.flat() : COLORS[desert] },
@@ -327,6 +332,9 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         ${SUNLIT_GLSL}
         ${AIR_GLSL}
         float damp;
+        #ifdef LAB_VIEW
+        uniform float uView;
+        #endif
         uniform sampler2D uTracks;
         uniform vec2 uTrackCenter;
         uniform vec2 uWind;
@@ -617,6 +625,19 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           if (mirror > 0.0) outgoingLight = mix(outgoingLight, horizon(normalize(seen)), mirror * (1.0 - lake));
         }
         #include <opaque_fragment>`)
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+        #ifdef LAB_VIEW
+        if (uView > 0.5) {
+          vec3 shown = diffuseColor.rgb;
+          if (uView > 1.5) shown = (vec4(normal, 0.0) * viewMatrix).xyz * 0.5 + 0.5;
+          if (uView > 2.5) shown = vec3(sunlit(vLight) * underClouds(vGroundPos.xz));
+          if (uView > 3.5) shown = vec3(rock, salt, gravel);
+          #ifdef USE_FOG
+          if (uView > 4.5) shown = vec3(fogFactor);
+          #endif
+          gl_FragColor = vec4(pow(shown, vec3(0.4545)), 1.0);
+        }
+        #endif`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
           vec2 slope = vec2(0.0);
