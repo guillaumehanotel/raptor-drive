@@ -1,6 +1,6 @@
 import type { Site } from './atlas';
 import { COUNT, strongest } from './biome-map';
-import { BIOMES } from './biomes';
+import { BIOMES, LAGOON } from './biomes';
 import { sights } from './facets';
 import { distanceTo, type Landmark, type LandmarkMesh, LANDMARK_RADIUS, landmarkSand, meshLandmark, shadowOf, type Volume, volumeOf } from './landmarks';
 import { lerp, smoothstep } from './noise';
@@ -138,6 +138,9 @@ export class Survey {
           tone[c] += share * lerp(soil, lerp(mid(palette.rock), mid(palette.warmRock), heat), rock) * (1 - 0.7 * basalt);
         }
       }
+      // A lagoon on a pan shows from afar, as what it mirrors and what lies under it.
+      const brine = salt > 0.5 ? smoothstep(0.1 * LAGOON, 0.4 * LAGOON, p.mud) : 0;
+      if (brine > 0) for (let c = 0; c < 3; c++) tone[c] = lerp(tone[c], [0.1, 0.36, 0.38][c], brine);
       for (let c = 0; c < 3; c++) tones[k * 4 + c] = Math.round(255 * Math.sqrt(Math.min(1, tone[c])));
     }
     const at = (u: number, v: number) => heights[v * FAR_SIDE + u];

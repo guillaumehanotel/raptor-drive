@@ -1,6 +1,6 @@
 import { type Atlas, SPACING } from './atlas';
 import { type BiomeMap, biomeMapOf, type Generation, LATEST, strongest, type Weights } from './biome-map';
-import { type Biome, BIOMES } from './biomes';
+import { type Biome, BIOMES, LAGOON } from './biomes';
 import { CLIFF, type Feature, featureIn, type FeatureKind, featureOf, shapeOf } from './features';
 import { Geography, type Region } from './geography';
 import { GridAtlas } from './grid-atlas';
@@ -41,6 +41,7 @@ const STONES: { stone: Stone; crowd: number }[] = [
   { stone: 'tower', crowd: 0.4 }, { stone: 'pile', crowd: 0.85 }, { stone: 'whale', crowd: 0.62 },
   { stone: 'cone', crowd: 0.55 }, { stone: 'whale', crowd: 0.16 }, { stone: 'tower', crowd: 0.75 },
 ];
+const ATACAMA = 3; // in the order of BIOMES
 /** How much of the breakaways each desert has: the red plains live on them, a sea of dunes has none. */
 const STEPS = [0.6, 0.5, 1, 0.55, 0.1, 0.9];
 /** The great shapes that keep a court of lesser rocks around them. */
@@ -199,9 +200,24 @@ export class World {
     const r = Math.hypot(x, z);
     if (r < START.blend) p.height = lerp(this.startHeight, p.height, smoothstep(START.flat, START.blend, r));
     this.atlas.shape(p, x, z);
-    if (this.gen > 4) this.terrace(p, x, z, p.away ?? 1e9);
+    if (this.gen > 4) {
+      this.terrace(p, x, z, p.away ?? 1e9);
+      this.lagoon(p, x, z, p.away ?? 1e9);
+    }
     if (this.outcrops) this.stand(p, x, z, smoothstep(3, 14, p.away ?? 1e9));
     return p;
+  }
+
+  /** Brine left on the pans of the Atacama, a hand deep: lagoons of a few hundred metres, clear of the roads. */
+  private lagoon(p: Place, x: number, z: number, away: number): void {
+    if (p.salt < 0.55 || away < 30) return;
+    const share = this.biomesAt(x, z)[ATACAMA];
+    if (share < 0.25) return;
+    const gx = x + this.offsetX, gz = z + this.offsetZ, s = this.seed * 1000 + 770;
+    const water = smoothstep(0.1, 0.3, perlin(gx / 380, gz / 380, s) + 0.3 * perlin(gx / 95, gz / 95, s + 1)) * smoothstep(0.55, 0.9, p.salt) * smoothstep(0.25, 0.6, share) * smoothstep(30, 70, away);
+    if (water <= 0) return;
+    p.mud = Math.max(p.mud, LAGOON * water);
+    p.height -= 0.3 * smoothstep(0, 0.5, water);
   }
 
   private readonly step: Step = { rise: 0, rock: 0, scree: 0 };
@@ -286,7 +302,10 @@ export class World {
   /** The ground without the roads, which do not show from far. */
   relief(x: number, z: number): Place {
     const p = this.raw(x + this.offsetX, z + this.offsetZ);
-    if (this.gen > 4) this.terrace(p, x, z, 1e9);
+    if (this.gen > 4) {
+      this.terrace(p, x, z, 1e9);
+      this.lagoon(p, x, z, 1e9);
+    }
     if (this.outcrops) this.stand(p, x, z, 1);
     return p;
   }

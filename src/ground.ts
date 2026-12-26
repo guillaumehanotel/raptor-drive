@@ -2,7 +2,7 @@ import { bake } from './bake';
 import { render } from './benchmark';
 import { CLOUDS, CLOUD_SHADE_GLSL } from './clouds';
 import * as THREE from 'three';
-import { BIOMES } from './biomes';
+import { BIOMES, LAGOON } from './biomes';
 import { Dirt } from './dirt';
 import { LAB } from './look';
 import { PENUMBRA } from './sun';
@@ -207,7 +207,7 @@ export class GroundMesh extends THREE.Mesh {
 /** The colors where deserts meet, each for its share. Never through a flat varying: under Direct3D, it costs as much as all the rest. */
 const each = (f: (share: string, n: number) => string) => BIOMES.map((_, n) => f(`vBiome${n < 4 ? 'A' : 'B'}.${'xyzw'[n % 4]}`, n)).join(' ');
 const MIXING = `
-        uniform float uStrata[${BIOMES.length}], uRipples[${BIOMES.length}];
+        uniform float uStrata[${BIOMES.length}], uRipples[${BIOMES.length}], uMinerals[${BIOMES.length}];
         uniform vec4 uGrowth[${BIOMES.length}];
         uniform vec3 uTones[${BIOMES.length * PER_BIOME}];
         varying vec4 vBiomeA;
@@ -226,6 +226,11 @@ const MIXING = `
         float rippling() {
           float sum = 0.0;
           ${each((share, n) => `sum += ${share} * uRipples[${n}];`)}
+          return sum / total();
+        }
+        float minerals() {
+          float sum = 0.0;
+          ${each((share, n) => `sum += ${share} * uMinerals[${n}];`)}
           return sum / total();
         }
         vec4 growing() {
@@ -295,6 +300,7 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
       uTones: { value: mixed ? COLORS.flat() : COLORS[desert] },
       uStrata: { value: mixed ? BIOMES.map(({ strata }) => strata) : BIOMES[desert].strata },
       uRipples: { value: mixed ? BIOMES.map(({ ripples }) => ripples) : BIOMES[desert].ripples },
+      uMinerals: { value: mixed ? BIOMES.map(({ minerals }) => minerals) : BIOMES[desert].minerals },
       uGrowth: { value: mixed ? BIOMES.map(({ growth }) => new THREE.Vector4(...growth)) : new THREE.Vector4(...BIOMES[desert].growth) },
       uGroundMap: { value: maps?.broad },
       uStoneMap: { value: maps?.stones },
@@ -357,15 +363,24 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         varying vec4 vRoute;
         varying vec4 vSurface; // rock, salt, gravel, heat
         ${mixed ? MIXING : `
-        uniform float uStrata, uRipples;
+        uniform float uStrata, uRipples, uMinerals;
         uniform vec3 uTones[${PER_BIOME}];
         vec3 toned(int k, float t) { return mix(uTones[k], uTones[k + 1], t); }
         uniform vec4 uGrowth;
         float stratified() { return uStrata; }
         float rippling() { return uRipples; }
+        float minerals() { return uMinerals; }
         vec4 growing() { return uGrowth; }`}
 
         ${NOISE}
+        // The salts of the earth, one for each seam: sulphur, rust, verdigris, ash, and a violet one.
+        vec3 mineral(float pick) {
+          if (pick < 0.26) return vec3(0.52, 0.33, 0.06);
+          if (pick < 0.54) return vec3(0.4, 0.085, 0.035);
+          if (pick < 0.72) return vec3(0.1, 0.25, 0.17);
+          if (pick < 0.86) return vec3(0.48, 0.44, 0.38);
+          return vec3(0.22, 0.09, 0.2);
+        }
         uniform sampler2D uGroundMap, uStoneMap, uBorders, uBends;
         uniform float uNight, uSandRelief;
         #ifdef BAKED_GROUND
@@ -629,7 +644,8 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           if (vViewPosition.z < ${SALT_END.toFixed(1)})
             edge = mix(1.0, smoothstep(0.0, 0.07, cellEdge(p + (fine - 0.5) * 0.8, 330.0)), 1.0 - smoothstep(30.0, ${SALT_END.toFixed(1)}, vViewPosition.z));
           #endif
-          ground = mix(ground, ${tones('salt', 'patches')} * (0.72 + 0.28 * edge), salt);
+          // (A pan is not one white: wide stains of rose and of grey, where other salts came up.)
+          ground = mix(ground, ${tones('salt', 'patches')} * (0.64 + 0.36 * edge) * mix(vec3(1.0), mix(vec3(1.07, 0.9, 0.86), vec3(0.88, 0.95, 1.04), smoothstep(0.35, 0.65, stretch.w)), smoothstep(0.25, 0.75, abs(stretch.z - 0.5) * 2.0 + 0.3 * (large - 0.5))), salt);
         }
 
         // Strata: each layer of rock has its own tint, and bends a little.
@@ -678,6 +694,14 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           #endif
           vec3 stone = mix(${tones('rock', 'tint')}, ${tones('warmRock', 'tint')}, clamp(vSurface.w + 0.8 * stratified() * (hash(vec2(floor(formation), 5.3)) - 0.5), 0.0, 1.0));
           stone *= jointed;
+          float ore = minerals();
+          if (ore > 0.0) {
+            // Mineral country: every few beds a seam of another salt, some thick with it and some hardly touched.
+            float seam = formation * 0.9 + 0.5, mixed = smoothstep(0.8, 1.0, fract(seam));
+            vec3 hue = mix(mineral(hash(vec2(floor(seam), 2.9))), mineral(hash(vec2(floor(seam) + 1.0, 2.9))), mixed);
+            float much = mix(hash(vec2(floor(seam), 6.1)), hash(vec2(floor(seam) + 1.0, 6.1)), mixed);
+            stone = mix(stone, hue * (0.55 + 0.9 * tint) * jointed, 0.85 * ore * smoothstep(0.3, 0.6, much));
+          }
           #ifndef FAR_GROUND
           if (detail > 0.0) {
             float up = mod(vGroundPos.y, ${PATTERN.toFixed(1)});
@@ -694,7 +718,19 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           ground = mix(ground, mix(stone, mix(ground, stone, 0.4), dusted), rock);
         }
         ground = mix(ground, vec3(0.074, 0.065, 0.062) * (0.66 + fine), max(-vRoute.w, 0.0));
-        ground = mix(ground, vec3(0.15, 0.084, 0.044) * (0.72 + fine), max(vRoute.w, 0.0));
+        float wet = max(vRoute.w, 0.0), brine = 0.0;
+        if (wet > 0.0) {
+          // Standing water. Around an oasis it is mud. On a pan it is brine, clear over white salt: turquoise where it
+          // is a hand deep, darker further in, and a rim of fresh crust where it dries.
+          float pan = smoothstep(0.4, 0.75, vSurface.y) * (1.0 - asphalt);
+          ground = mix(ground, vec3(0.15, 0.084, 0.044) * (0.72 + fine), wet * (1.0 - pan));
+          if (pan > 0.0) {
+            float deep = wet * ${(1 / LAGOON).toFixed(3)} + 0.1 * ragged;
+            brine = pan * smoothstep(0.1, 0.15, deep);
+            ground = mix(ground, ${tones('salt', '1.0')} * 1.12, 0.75 * pan * smoothstep(0.0, 0.1, deep) * (1.0 - brine));
+            ground = mix(ground, mix(vec3(0.1, 0.5, 0.46), vec3(0.008, 0.17, 0.27), smoothstep(0.15, 0.8, deep)), brine);
+          }
+        }
         if (coverage > 0.0) {
           float across = abs(vRoute.y);
           float width = abs(vRoute.z);
@@ -747,6 +783,7 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           lake = uLake.w * smoothstep(shore, shore * 0.86, length(off));
           damp = max(damp, lake * 0.9);
         }
+        lake = max(lake, brine);
         ground *= 1.0 - damp * (0.44 + 0.12 * asphalt - 0.16 * rock); // sand drinks and goes dull, a road turns black
         diffuseColor.rgb = ground;`)
       .replace('#include <opaque_fragment>', `
@@ -782,7 +819,9 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
             float ripple = sin(w.x + uAir.w * 1.9 + sin(w.y * 0.7)) * sin(w.y * 1.3 - uAir.w * 1.4 + sin(w.x * 0.6)) * smoothstep(70.0, 6.0, far);
             vec3 up = normalize(vec3(-away.x, abs(away.y) + 0.16 + 0.12 * ripple, -away.z));
             vec3 sky = horizon(up) * mix(vec3(1.0), vec3(0.3, 0.55, 0.86), smoothstep(0.1, 0.42, up.y));
-            vec3 water = mix(vec3(0.05, 0.13, 0.15) * (0.35 + dot(outgoingLight, vec3(0.6))), sky, 0.42 + 0.45 * pow(1.0 - max(away.y, 0.0), 4.0) + 0.1 * ripple);
+            // (Brine is clear: what shows from above is the pale floor under it, not the dark of deep water.)
+            vec3 body = mix(vec3(0.05, 0.13, 0.15) * (0.35 + dot(outgoingLight, vec3(0.6))), outgoingLight, brine);
+            vec3 water = mix(body, sky, mix(0.42, 0.06, brine) + mix(0.45, 0.26, brine) * pow(1.0 - max(away.y, 0.0), 4.0) + 0.1 * ripple);
             outgoingLight = mix(outgoingLight, water, smoothstep(0.0, 0.7, lake) * 0.94);
           }
           if (mirror > 0.0) outgoingLight = mix(outgoingLight, horizon(normalize(seen)), mirror * (1.0 - lake));
@@ -858,6 +897,8 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         // Pale sand too: a whole valley in the shade of a hill would read as snow. Red sand turns violet, and stays so.
         float snowy = (1.0 - rock) * (1.0 - salt) * (1.0 - asphalt) * smoothstep(0.25, 0.45, diffuseColor.b / max(diffuseColor.r, 0.001));
         if (snowy > 0.0) around = mix(around, dot(around, vec3(0.3, 0.59, 0.11)) * vec3(1.18, 0.92, 1.02), 0.6 * snowy);
+        // And salt: the shade of a post on a white pan would be a stroke of blue paint.
+        if (salt > 0.0) around = mix(around, dot(around, vec3(0.3, 0.59, 0.11)) * vec3(1.06, 0.96, 1.06), 0.6 * salt);
         iblIrradiance += around;
         radiance += around * RECIPROCAL_PI;
         #endif`)

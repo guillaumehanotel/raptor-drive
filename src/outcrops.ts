@@ -106,7 +106,7 @@ export class Outcrops {
       if (fit < 0.25) return;
       rocks.push(rockOf(stone, px, pz, radius * (0.55 + 0.45 * fit), grain + (dice(n) - 0.5) * 0.9, Math.floor(dice(n + 1) * 1e6), 1));
     };
-    const parent = stone === 'tower' ? 14 + 22 * big : stone === 'pile' ? 19 + 29 * big : stone === 'whale' ? 18 + 30 * big : 18 + 28 * big;
+    const parent = stone === 'tower' ? 14 + 22 * big : stone === 'pile' ? 19 + 29 * big : stone === 'whale' ? 18 + 30 * big : 30 + 46 * big;
     if (!this.gate(x, z, stone, parent, dice, rocks)) add(x, z, parent, 10);
     // The children stand close, along the grain: joints open in one direction.
     const count = 3 + Math.floor(dice(6) * 7);
@@ -146,7 +146,11 @@ function rockOf(stone: Stone, x: number, z: number, radius: number, yaw: number,
     rock.long = 1.5 + 1.2 * roll(2);
     rock.height = radius * (0.34 + 0.26 * roll(3)) * Math.min(1.4, tall);
     rock.reach = radius * rock.long * APRON.whale;
-  } else rock.height = radius * (0.75 + 0.55 * roll(3)) * Math.min(1.3, tall);
+  } else {
+    // (Ash lies at the slope where it stops sliding: a cone is wide for its height.)
+    rock.height = radius * (0.42 + 0.2 * roll(3)) * Math.min(1.3, tall);
+    rock.reach = radius * 1.25;
+  }
   return rock;
 }
 
@@ -180,10 +184,14 @@ function shape(r: Rock, x: number, z: number, dx: number, dz: number): Outcrop |
     const h = H * (1 - q) ** 0.72, sheet = h / 3.2, peeled = 3.2 * (Math.floor(sheet) + smoothstep(0.25, 0.8, sheet - Math.floor(sheet)));
     return { rise: h + 0.4 * (peeled - h), rock: smoothstep(0.4, 2.2, h), scree: 0 };
   }
-  // A cone of soft beds, cut by the rare rains.
-  const d = Math.hypot(dx, dz), q = d / R;
+  // A cinder cone: a ring of ash around its crater, never round, lower on the side where the wind carried the ash
+  // away, its flanks rilled by the rare rains.
+  const d = Math.hypot(dx, dz), turn = Math.atan2(dz, dx), spin = (r.seed % 628) / 100;
+  const q = d / (R * (1 + 0.15 * Math.sin(turn * 2 + spin) + 0.07 * Math.sin(turn * 3 + spin * 1.7)));
   if (q >= 1) return null;
-  const gully = 1 - 0.42 * Math.abs(perlin(dx / Math.max(d, 1) * 3.4, dz / Math.max(d, 1) * 3.4, r.seed)) * smoothstep(0.05, 0.4, q);
-  const h = H * (1 - q) ** 1.2 * gully;
+  const rim = 0.24 + 0.1 * Math.sin(spin * 3.1), breached = 1 - 0.34 * (0.5 + 0.5 * Math.cos(turn - spin * 2.3)) ** 2;
+  const gully = 1 - 0.3 * Math.abs(perlin(dx / Math.max(d, 1) * 3.4, dz / Math.max(d, 1) * 3.4, r.seed)) * smoothstep(rim, 0.6, q) * smoothstep(1, 0.75, q);
+  const flank = ((1 - Math.max(q, rim)) / (1 - rim)) ** 1.3, crater = q < rim ? 0.5 * (1 - (q / rim) ** 2) ** 1.5 : 0;
+  const h = H * breached * (flank * gully - crater);
   return { rise: h, rock: 0.6 * smoothstep(0.5, 3, h), scree: 0 };
 }

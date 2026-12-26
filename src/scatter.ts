@@ -79,7 +79,8 @@ export function scatter(survey: Survey, cx: number, cz: number): Item[] {
   const free = (x: number, z: number) => {
     if (Math.hypot(x, z) < CLEAR_START || (landmark && Math.hypot(x - landmark.x, z - landmark.z) < 16 * landmark.size)) return null;
     const here = world.place(x, z);
-    return here.reserve > 0.01 ? null : here;
+    // (Nothing grows nor lies in the brine of a lagoon.)
+    return here.reserve > 0.01 || (here.mud > 0.04 && here.salt > 0.5) ? null : here;
   };
   const holds = (x: number, z: number) => Math.hypot(world.place(x + 2, z).height - world.place(x - 2, z).height, world.place(x, z + 2).height - world.place(x, z - 2).height) < 4 * CLINGING;
   // Most candidates give nothing, whatever the ground is like: their draw is beyond all the shares below at their highest.
