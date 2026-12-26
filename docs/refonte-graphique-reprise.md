@@ -10,7 +10,7 @@ Fiche courte pour une session qui arrive sans mémoire. Le détail est dans [ref
 4. `.claude/skills/performance/SKILL.md` avant de toucher à quoi que ce soit qui tourne à chaque image.
 5. `docs/suivi-chiendent.md` si la mission Chiendent n'est pas close (elle passe avant).
 
-## Où on en est (26/12/2026, midi)
+## Où on en est (26/12/2026, 9h40)
 
 - **Chiendent, en ligne et vérifié** : `adc7993` (trois familles, manières, banque évoluée, plafond de foule), preuves
   dans `docs/suivi-chiendent.md`.
@@ -25,16 +25,17 @@ Fiche courte pour une session qui arrive sans mémoire. Le détail est dans [ref
 - **Refonte graphique** : le code est dans la branche locale `wip/refonte` (jamais poussée ; `git worktree list` pour
   son dossier, `git log --oneline main..wip/refonte` pour ce qu'elle contient). Faits : valeurs artistiques
   centralisées (`src/look.ts`), étalonnage sans passe de plus, laboratoire `?environment-lab`, cumulus et leurs ombres,
-  premier style `contrast`. Le style par défaut reste `legacy` (image du jeu publié). Rien n'est encore mesuré en
-  performance. Détail dans le suivi, sections « Où est le code » et « Expériences ».
+  trois directions artistiques dont B (`contrast`) retenue, air de chaque désert, sable et strates retravaillés. Le
+  style par défaut reste `legacy` (image du jeu publié), mais le sable et les strates changent dès la fusion. Rien
+  n'est encore mesuré en performance. Détail dans le suivi, sections « Où est le code » et « Expériences ».
 
 ## Prochaine action
 
 1. Finir et publier le Chiendent (Chardon, Flétri, validation finale, rapport en 15 points).
 2. Mesurer `wip/refonte` contre le build publié (`bench-results/builds/refonte-avant`) sur la puce intégrée de la tour.
-3. Air de chaque désert, puis les trois directions artistiques comparées sur les scènes de la frontière
-   (`border-road-ground`, `border-road-afternoon`, `border-afternoon`) ; en choisir une.
-4. Fusionner `wip/refonte` dans `main`, publier, vérifier la production.
+3. Finir la scène de la frontière Arizona / Mojave (phase 2) : sable soufflé par le vent, lointains, pierres et
+   plantes ; vérifier à pied, en mouvement, en demi-résolution.
+4. Fusionner `wip/refonte` dans `main`, publier, vérifier la production, puis passer `contrast` par défaut (jalon 2).
 
 ## Rappels qui évitent une erreur
 
