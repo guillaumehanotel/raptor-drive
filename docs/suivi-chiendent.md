@@ -11,13 +11,14 @@ travail après une coupure.
 
 ## Prochaine action
 
-Dans l'ordre (mis à jour le 26/12 à 1h55) :
+Dans l'ordre (mis à jour le 26/12 à 2h35) :
 
 1. ~~Première publication~~ : faite et vérifiée en production le 26/12 à 2h00 (`ab902e8`, preuves dans « État de la production »).
-2. Maintenant, les lots E à H : accessoires (LOT 12), comportements par famille, labo interactif (LOT 14), outillage d'évolution
-   (LOT 15), quatrième architecture (LOT 16), scénario de performance dédié (LOT 17), passes artistiques avec planches et
-   relectures indépendantes (LOT 18), validation et déploiement final (LOT 19-20), rapport en 15 points.
-3. Puis la mission 2, sans attendre : `docs/mission-refonte-graphique.md`.
+2. ~~Labo interactif (LOT 14)~~ : fait le 26/12 à 2h35, contrôlé par `tools/check-lab.mjs`.
+3. Maintenant, dans cet ordre : passes artistiques avec planches et relectures indépendantes (LOT 18, le labo sert à ça),
+   accessoires (LOT 12), comportements par famille, outillage d'évolution (LOT 15), quatrième architecture (LOT 16), scénario
+   de performance dédié (LOT 17), validation et déploiement final (LOT 19-20), rapport en 15 points.
+4. Puis la mission 2, sans attendre : `docs/mission-refonte-graphique.md`.
 
 Rappels d'outillage : banque à régénérer **sans** `--allow` après chaque changement d'une espèce
 (`node tools/chiendent/bank.mjs --count 36`, ~2 min, puis `--check --count 36`). Les tests du revolver demandent les anciens
@@ -124,7 +125,11 @@ Retour arrière : `git revert` des seuls commits de la mission (jamais de `push 
   déserts ses 8 créatures (table `HABITATS` : famille dominante, couleur dominante propre à chaque désert, goûts de forme,
   un étranger par famille nombreuse), la poussière du lieu sur elles ; une horde garde les créatures du désert où elle est née ;
   le désert d'à côté pousse avant qu'on y arrive ; un autre monde fait repousser les siennes. La génération du terrain n'est pas touchée
-- [ ] LOT 14 — laboratoire (page minimale `creature-lab.html` faite, panneau vide)
+- [x] LOT 14 — laboratoire : pupitre complet (`src/chiendent/lab/desk.ts`, `overlay.ts`, `trial.ts`), chargé à part du jeu.
+  Chaque point de la liste de la mission y est : nouvelle créature, architecture, graine, reproduire une créature de la banque,
+  régler chaque gène de forme et de démarche, squelette / colliders / articulations / appuis / pose de repos, marche, course,
+  poursuite, chute, choc automobile à vitesse réglable, tir, ralenti, pause, Pete en référence, métriques de géométrie et de
+  physique, export et import du génome JSON, galerie. `tools/check-lab.mjs` s'en sert pour ses propres validations
 - [ ] LOT 15 — évolution (MAP-Elites)
 - [ ] LOT 16 — architectures supplémentaires
 - [ ] LOT 17 — performances
@@ -141,7 +146,9 @@ Modifiés : `src/zombies.ts` (Walker → Puppet / Sprout, `Cast`, `choose`, `gro
 `src/dirt.ts` (teinte par tache), `src/audio/index.ts` + `samples.ts`, `src/events/band.ts` + `kinds/trains.ts` + `kinds/storms.ts`
 (`who`, `pace`), `src/main.ts` (étape de chargement), `index.html` (réglage, redirection `?creature-lab`), `vite.config.mjs`,
 `tools/stage.mjs` (`hostiles`), `tools/check-zombies.mjs`, `tools/check-uruks.mjs` (anciens modèles demandés explicitement).
-Outils provisoires à supprimer ou à transformer avant le commit : `tools/_tmp-lab.mjs`, `tools/_tmp-game.mjs`.
+Labo interactif : `src/chiendent/lab/desk.ts` (pupitre), `overlay.ts` (squelette, pièces, articulations, appuis), `trial.ts`
+(choc, chute, tir dans un monde physique à part), `tools/check-lab.mjs`.
+Outils provisoires, hors dépôt, à supprimer à la fin : `tools/_tmp-*.mjs`.
 
 ## Relecture indépendante du 26/12 (sous-agent, lecture seule) : ce qu'elle a trouvé, ce qui a été fait
 
@@ -191,6 +198,11 @@ Pas de plantage trouvé. Deux régressions sur les anciens modèles et des trava
 - 26/12 2h00 — **première livraison publiée et vérifiée** : commit `ab902e8`, workflow Pages réussi, `check-online` « Tout est
   bon » sur le site réel. Derniers contrôles avant le push : revolver (3 tiers), à pied, conseils, chargement, tactile à pied et
   revolver tactile, manette, conduite accélérée de 10 minutes dans trois mondes (« Drive OK »), mesure à 300 km/h refaite.
+- 26/12 2h35 — **labo interactif (LOT 14)** : pupitre écrit (`desk.ts`, `overlay.ts`, `trial.ts`), `tools/check-lab.mjs`
+  « Tout est bon » quatre fois de suite sur le serveur de développement puis sur le build ; captures regardées (dessous de la
+  peau, peuple d'un désert, toute la banque, téléphone, corps à terre après un tir). Le jeu construit revérifié sur la carte
+  graphique (`check-online` « Tout est bon », `check-loading` 3,6 s, `check-departure` aucune image au-dessus de 33 ms),
+  `test-chiendent` 106 sur 106.
 
 ## Problèmes et solutions
 
@@ -214,6 +226,17 @@ Pas de plantage trouvé. Deux régressions sur les anciens modèles et des trava
   Ce n'était pas un défaut du jeu ; l'outil de capture force `zombies.group.visible`.
 - `check-zombies` et `check-uruks` cliquaient sur le bouton `on`, qui désigne maintenant le Chiendent : ils demandent `classic`
   (`stage(browser, { hostiles: 'classic' })`), pour continuer à vérifier les anciens modèles.
+- Labo : « Multiple instances of Three.js » sur le serveur de développement resté ouvert pendant l'ajout d'`OrbitControls` (Vite
+  servait deux générations de ses dépendances pré-assemblées). Pas un défaut du code : serveur relancé, une seule copie ; le
+  build n'a jamais été concerné. `check-lab` échoue désormais si cet avertissement revient.
+- Labo : changer de créature pendant qu'un corps était à terre laissait la caméra décalée de la distance de projection (trouvé
+  par `check-lab`, le tir sur la Mygale manquait une fois sur deux). `place()` ramène la caméra avec la nouvelle créature.
+- Labo : « Relever » pendant une pause laissait la créature couchée jusqu'à la reprise ; elle est reposée tout de suite.
+- Labo : à 300 km/h un corps glisse 300 m (frottement seul, sol plat) et sortait du sol physique de 400 m : sol porté à 10 km,
+  le sol visible, son quadrillage et la lumière suivent la vue par carreaux entiers.
+- Le pupitre partage le moteur physique avec le jeu : le build range désormais ce qui leur est commun dans un fichier à part
+  (`blueprint-*.js`, 4,7 Mo) à côté d'`index-*.js` (0,8 Mo) au lieu d'un seul fichier de 5,4 Mo. Même poids au total, deux
+  téléchargements en parallèle ; chargement mesuré à 3,6 s (4,1 à 4,5 s avant), départ sans image longue.
 
 ## Défauts du générateur (rapport du sous-agent, 25/12 à 23h50) : tous corrigés le 26/12
 
@@ -311,6 +334,16 @@ de modèles à télécharger).
 
 **À faire encore** : mêmes mesures sur le portable de référence et sur téléphone (impossible d'ici) ; scénario dédié de 60
 créatures actives et de centaines de silhouettes (LOT 17).
+
+### Labo : ce que mesurent ses essais (26/12 à 2h35, `check-lab`, rendu logiciel, sol plat)
+
+- Pieds qui glissent, créature marchant vraiment sur 6 s, en cm par mètre parcouru et par patte : Flétri 0,9 à 2,5 ;
+  Betterave 0,2 à 0,5 ; Mygale 0,03 à 0,14 (graines 1 à 3, marche et poursuite). Seuil du contrôle : 5.
+- Corps articulé : Flétri 10 pièces et 9 articulations, Betterave 11 et 10, Mygale 14 et 13.
+- Choc de face à 80 km/h : projeté à 37 à 48 m, 1,1 à 2,4 m de haut, immobile en 4 à 5 s. De flanc à 150 km/h : 106 à 146 m.
+  De dos à 300 km/h : 290 à 330 m, immobile en 9 à 12 s. Le sol du labo est plat et rien n'arrête le corps : ces distances
+  sont celles d'un frottement seul, plus longues que dans le désert.
+- Sous 10 km/h (Flétri), 22 km/h (Betterave), 9 km/h (Mygale), le pick-up ne fauche pas : le labo le dit au lieu de simuler.
 
 ## Captures
 

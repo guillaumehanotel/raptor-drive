@@ -49,9 +49,10 @@ const walk: Walk = { state: 'walking', speed: 0, up: 0, grounded: true, turning:
 animator.begin();
 animator.update(walk, 1 / 60);
 
-interface Shown { body: Body; blueprint: Blueprint; phase: number; x: number }
+/** `busy`: something else holds its bones for now, a trial of the desk. */
+interface Shown { body: Body; blueprint: Blueprint; phase: number; x: number; busy?: boolean }
 let shown: Shown[] = [];
-const state = { mode: 'idle' as Mode, pace: 0, playing: true, speed: 1, silhouette: false, wire: false, level: 0, clock: 0 };
+const state = { mode: 'idle' as Mode, pace: 0, playing: true, speed: 1, silhouette: false, wire: false, level: 0, clock: 0, rest: false, advance: false };
 const black = new THREE.MeshBasicMaterial({ color: 0x0b0b0b });
 
 function clear(): void {
@@ -59,16 +60,16 @@ function clear(): void {
   shown = [];
 }
 
-/** Lines up creatures next to Pete, who stands at the left end. */
-function show(genomes: Genome[], gap = 1.5): string[][] {
+/** Lines up creatures next to Pete, who stands at the left end. `across`: how many in a row before another row starts behind. */
+function show(genomes: Genome[], gap = 1.5, across = Infinity): string[][] {
   clear();
   const flaws: string[][] = [];
   genomes.forEach((genome, i) => {
     flaws.push(unfit(genome));
     const blueprint = grow(genome), body = new Body(blueprint);
     body.root.traverse((o) => { o.castShadow = true; });
-    const x = -(i + 1) * gap;
-    body.root.position.x = x;
+    const x = -((i % across) + 1) * gap;
+    body.root.position.set(x, 0, -Math.floor(i / across) * gap * 1.3);
     scene.add(body.root);
     shown.push({ body, blueprint, phase: (i * 0.37) % 1, x });
   });
@@ -90,7 +91,8 @@ function frame(dt: number): void {
   for (const one of shown) {
     one.phase = (one.phase + dt / span(one)) % 1;
     const pace = state.mode === 'walk' ? state.pace || one.blueprint.genome.behavior.pace : state.mode === 'chase' ? state.pace || one.blueprint.genome.behavior.rush : 0;
-    one.body.pose({ mode: state.mode, phase: one.phase, pace, drift: 0 });
+    if (state.rest && !one.busy) { one.blueprint.poser.rest(); one.blueprint.poser.apply(one.body.skeleton.bones); }
+    else if (!one.busy) one.body.pose({ mode: state.mode, phase: one.phase, pace, drift: 0 });
     const flat = state.silhouette ? black : null;
     one.body.near.visible = state.level === 0;
     one.body.mid.visible = state.level > 0;
@@ -134,14 +136,18 @@ let views: (string | View)[] = ['quarter'], columns = 1, last = performance.now(
 function loop(now: number): void {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  if (state.playing) frame(dt * state.speed);
-  shoot(views, columns);
+  if (lab.draw) lab.draw(dt); // the desk decides what moves and what is seen
+  else {
+    if (state.playing) frame(dt * state.speed);
+    shoot(views, columns);
+  }
   requestAnimationFrame(loop);
 }
 addEventListener('resize', () => renderer.setSize(innerWidth, innerHeight));
 
 const lab = {
   state, born, encode, decode, unfit, show, frame, shoot, figure, scene, sun, sky, ground, renderer,
+  draw: undefined as ((dt: number) => void) | undefined,
   get shown() { return shown; },
   /** A row of newborns: `seeds` for one family. */
   row(plan: Plan, seeds: number[], gap?: number) { return show(seeds.map((seed) => born(plan, seed)), gap); },
@@ -157,5 +163,7 @@ const lab = {
   count() { return shown.map((s) => ({ near: s.blueprint.near.index!.count / 3, mid: s.blueprint.mid.index!.count / 3, far: s.blueprint.far.index!.count / 3, bones: s.blueprint.design.bones.length })); },
 };
 (window as unknown as { lab: typeof lab }).lab = lab;
-lab.row((query.get('plan') as Plan) ?? 'wilted', (query.get('seeds') ?? '1,2,3,4').split(',').map(Number));
+// With `bare`, pictures driven by a script; otherwise the desk, loaded apart: its physics is of no use to the pictures.
+if (query.has('bare')) lab.row((query.get('plan') as Plan) ?? 'wilted', (query.get('seeds') ?? '1,2,3,4').split(',').map(Number));
+else await (await import('./desk')).open(lab);
 if (!query.has('still')) requestAnimationFrame(loop);

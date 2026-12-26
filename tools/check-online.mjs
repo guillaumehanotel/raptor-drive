@@ -150,11 +150,11 @@ try {
   const lab = await visit('?creature-lab');
   await lab.page.waitForFunction(() => window.lab?.shown.length >= 1, null, { timeout: 60000 }).catch(() => {});
   await wait(1);
-  const shown = await lab.page.evaluate(() => ({ page: location.pathname.split('/').pop(), count: window.lab?.shown.length ?? 0, triangles: window.lab?.count().map((one) => one.near) ?? [] }));
+  const shown = await lab.page.evaluate(() => ({ page: location.pathname.split('/').pop(), count: window.lab?.shown.length ?? 0, desk: !!window.desk && document.querySelectorAll('#panel h2').length, triangles: window.lab?.count().map((one) => one.near) ?? [] }));
   await lab.page.screenshot({ path: `${dir}/lab.png` });
   console.log('Labo :', JSON.stringify(shown));
   report('le labo des créatures s’ouvre par ?creature-lab', {
-    page: shown.page === 'creature-lab.html', count: shown.count >= 1, grown: shown.triangles.every((n) => n > 500),
+    page: shown.page === 'creature-lab.html', count: shown.count >= 1, desk: shown.desk === 7 || shown.desk, grown: shown.triangles.every((n) => n > 500),
     missing: lab.missing.length === 0 || lab.missing.join(' | '), errors: lab.errors.length === 0 || lab.errors.join(' | '),
   });
   await lab.close();

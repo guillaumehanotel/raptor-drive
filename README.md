@@ -116,10 +116,31 @@ amène les trois familles devant le véhicule dès le départ, `?hostiles=classi
   peuple d'un désert pousse quand le véhicule s'en approche, par tranches de 1,5 ms pour ne pas faire sauter d'image ; tant
   qu'il n'a pas fini, ce désert reste vide plutôt que d'emprunter les créatures d'un autre.
 - **Laboratoire** : [`?creature-lab`](https://guillaumehanotel.github.io/raptor-drive/?creature-lab) ouvre une page à part, sans
-  charger le jeu, qui montre des créatures à côté de Pete.
+  charger le jeu : une créature à côté de Pete, autour de laquelle on tourne à la souris ou au doigt (`src/chiendent/lab/`).
+  - *Créature* : famille, graine, tirage au hasard, n'importe lequel des 108 génomes de la banque, le peuple d'un désert pour
+    une graine de monde, douze nouveau-nés ou toute la banque d'une famille côte à côte (un clic sur l'une d'elles la met sur
+    l'établi).
+  - *Gènes* : un curseur ou une liste par gène, rangés par chapitre (anatomie, morphologie, démarche, physique, apparence,
+    comportement) ; la créature repousse à chaque réglage, corrigée comme le ferait le générateur, et ses défauts éventuels
+    s'affichent en rouge.
+  - *Animation* : repos, marche, poursuite, menace, attaque ; pause, image par image, ralenti jusqu'à × 0,05, allure imposée ;
+    « Avance » la fait vraiment marcher sur une piste et mesure de combien ses pieds glissent.
+  - *Affichage* : squelette, pièces physiques (les capsules du corps articulé), articulations (bleu : rotule, orange :
+    charnière), appuis (anneau : où le pied se pose au repos ; pastille verte au sol, rouge en l'air), pose de repos,
+    silhouette, fil de fer, les trois niveaux de détail, Pete.
+  - *Essais* : choc d'un pick-up de 5 à 300 km/h de face, de flanc ou de dos, chute, tir sur l'endroit cliqué. C'est le même
+    corps articulé que dans le jeu, sur un sol plat ; les mesures donnent le nombre de pièces, la distance et la hauteur de
+    projection, le temps avant l'immobilité.
+  - *Génome* : le JSON de la créature, à copier, télécharger ou coller pour la retrouver.
+  - Par l'adresse : `?creature-lab&plan=beet&seed=17`, `&bank=spider:4` (comme la liste les numérote), `&plan=wilted&seeds=1,2,3`
+    (plusieurs côte à côte). `&bare&still` retire le pupitre : la page ne fait plus que les planches pilotées par script
+    (`window.lab`).
 - **Tests** : `node tools/test-chiendent.mjs` (106 contrôles sans navigateur : génomes, marche, maillages, banque, peuplement) et,
   serveur de développement démarré, `node tools/check-chiendent.mjs` (le vrai jeu : chocs de 30 à 300 km/h avec chaque famille,
   balles, coups portés à Pete, hordes, réglage, peuplement par désert, changement de monde ; `--shots <dossier>` ajoute des captures).
+  `node tools/check-lab.mjs [adresse]` se sert du labo comme quelqu'un à son pupitre (35 s) : chaque commande, les trois
+  familles percutées à 80, 150 et 300 km/h, lâchées, visées d'un vrai clic, les pieds qui ne glissent pas, le génome relu, la
+  galerie, l'écran d'un téléphone ; ses captures vont dans `bench-results/lab`.
   Après `npm run build`, `node tools/check-online.mjs [adresse]` joue le jeu tel qu'il est servi, à l'heure de l'horloge et sur
   la carte graphique : ouverture, partie, traversée vers un autre monde, rencontre avec les trois familles, préférences gardées,
   labo. Sans adresse c'est le build local ; avec `https://guillaumehanotel.github.io/raptor-drive/`, le jeu publié.
