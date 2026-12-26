@@ -99,7 +99,7 @@ export interface Draft {
 }
 
 const DEG = Math.PI / 180;
-const HORIZON = { reach: 260, step: 1.16, first: 12 * DEG, steep: 22 * DEG }; // m, where hills are looked for
+const HORIZON = { reach: 260, step: 1.16, first: 12 * DEG, steep: 22 * DEG, low: 0.05, closer: 3 }; // m, where hills are looked for; `low`: a rise too slight to throw a shadow worth sharpening
 const REPOSE = 0.64; // sand slides above about 33°
 /** The deserts blend over more than a kilometre: a few points per sheet are enough, straight lines in between. */
 const KNOT = 16; // cells
@@ -336,20 +336,39 @@ export class Survey {
     this.copy(COARSE, (i * size) / wide - border, (j * size) / wide - border, side, coarse);
     const own = (k: number) => fine[(Math.floor(k / SIDE) + pad) * grid + (k % SIDE) + pad];
 
+    /** How steeply the ground `d` m away stands above one point, looking that way. */
+    const rise = (u: number, v: number, h: number, dx: number, dz: number, d: number): number => {
+      const near = d < close, map = near ? fine : coarse, w = near ? grid : side;
+      const gx = near ? u + pad + (dx * d) / cell : u / ratio + border + (dx * d) / wide, gz = near ? v + pad + (dz * d) / cell : v / ratio + border + (dz * d) / wide;
+      const a = Math.floor(gx), b = Math.floor(gz), q = b * w + a, s = gx - a, high = lerp(map[q], map[q + 1], s), low = lerp(map[q + w], map[q + w + 1], s);
+      return (lerp(high, low, gz - b) - h) / d;
+    };
+    /**
+     * The distances looked at are far apart: the brow of a cliff standing between two of them would be seen one step
+     * too far, or not, from one point to its neighbour, and its shadow would end in teeth. Look for the brow itself.
+     */
+    const brow = (k: number, dx: number, dz: number, d: number, best: number): number => {
+      const u = k % SIDE, v = Math.floor(k / SIDE), h = own(k);
+      let low = d / HORIZON.step, high = d;
+      for (let n = 0; n < HORIZON.closer; n++) {
+        const middle = (low + high) / 2, there = rise(u, v, h, dx, dz, middle);
+        if (there > best) best = there, high = middle;
+        else low = middle;
+      }
+      return best;
+    };
     /** Steepest way up toward the sun of that hour, from one point. */
     const climb = (k: number, hour: number): number => {
       const [dx, , dz] = toward(hour), u = k % SIDE, v = Math.floor(k / SIDE), h = own(k);
-      let slope = 0;
+      let slope = 0, where = 0;
       for (let d = Math.max(3, cell * 0.75); d < HORIZON.reach; d *= HORIZON.step) {
-        const near = d < close, map = near ? fine : coarse, w = near ? grid : side;
-        const gx = near ? u + pad + (dx * d) / cell : u / ratio + border + (dx * d) / wide, gz = near ? v + pad + (dz * d) / cell : v / ratio + border + (dz * d) / wide;
-        const a = Math.floor(gx), b = Math.floor(gz), q = b * w + a, s = gx - a, high = lerp(map[q], map[q + 1], s), low = lerp(map[q + w], map[q + w + 1], s);
-        slope = Math.max(slope, (lerp(high, low, gz - b) - h) / d);
+        const there = rise(u, v, h, dx, dz, d);
+        if (there > slope) slope = there, where = d;
       }
-      return slope;
+      return where > 0 ? brow(k, dx, dz, where, slope) : slope;
     };
 
-    const slope = new Float32Array(CORE), column = new Int32Array(SIDE), part = new Float32Array(SIDE), steep = Math.tan(HORIZON.steep);
+    const slope = new Float32Array(CORE), found = new Float32Array(CORE), column = new Int32Array(SIDE), part = new Float32Array(SIDE), steep = Math.tan(HORIZON.steep);
     for (const way of [-1, 1]) {
       // Everybody looks first the same way, so the points looked at are the same squares of the map, moved.
       const [dx, , dz] = toward(12 + way * hoursFromNoon(HORIZON.first));
@@ -364,13 +383,14 @@ export class Survey {
         for (let v = 0, k = 0; v < SIDE; v++) {
           const g = v / scale + shift + (dz * d) / unit, b = Math.floor(g), t = g - b, row = b * w, here = (v + pad) * grid + pad;
           for (let u = 0; u < SIDE; u++, k++) {
-            const q = row + column[u], s = part[u], high = map[q] + (map[q + 1] - map[q]) * s, low = map[q + w] + (map[q + w + 1] - map[q + w]) * s, rise = (high + (low - high) * t - fine[here + u]) / d;
-            if (rise > slope[k]) slope[k] = rise;
+            const q = row + column[u], s = part[u], high = map[q] + (map[q + 1] - map[q]) * s, low = map[q + w] + (map[q + w + 1] - map[q + w]) * s, up = (high + (low - high) * t - fine[here + u]) / d;
+            if (up > slope[k]) slope[k] = up, found[k] = d;
           }
         }
       }
       // Under a high cliff the sun comes out much later, from another direction: look again over there.
       for (let k = 0; k < CORE; k++) {
+        if (slope[k] > HORIZON.low) slope[k] = brow(k, dx, dz, found[k], slope[k]);
         const edge = slope[k] > steep ? climb(k, 12 + way * hoursFromNoon(Math.atan(slope[k]))) : slope[k];
         light[k * 2 + (way + 1) / 2] = 12 + way * hoursFromNoon(Math.atan(edge));
       }
