@@ -22,8 +22,8 @@ Fiche courte pour une session qui arrive sans mémoire. Le détail est dans [ref
   `wip/fletri-retouches` (un seul fichier, `src/chiendent/species/wilted.ts`), jamais poussée. Planches dans
   `bench-results/fletri/` (`v4-*`). Reste : fusionner après le Chardon, régénérer la banque
   (`node tools/chiendent/bank.mjs --count 36`), `check-chiendent`, publier.
-- **Refonte graphique** : aucune ligne de code. L'audit du rendu, l'étude de Strada et celle du sable sont dans le suivi
-  (rapports complets hors git dans `bench-results/refonte/`). L'étude lumière, ciel et roches est en cours.
+- **Refonte graphique** : aucune ligne de code. L'audit du rendu et les trois études (Strada ; sable et dunes ; lumière,
+  ciel et roches) sont dans le suivi, rapports complets hors git dans `bench-results/refonte/`.
 
 ## Prochaine action
 

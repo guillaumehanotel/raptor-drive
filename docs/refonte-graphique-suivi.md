@@ -65,7 +65,7 @@ matériaux et les ombres.
 | Lot | Intitulé | État | Dépend de | Notes |
 |---|---|---|---|---|
 | 00 | Audit complet du moteur graphique actuel | `[x]` | — | Fait le 26/12 par lecture du code (section « Audit de l'existant ») ; les faiblesses visuelles restent à confirmer sur capture (lot 02) |
-| 01 | Analyse des projets Three.js de référence | `[~]` | — | Strada, sable et dunes : faits (« Références étudiées ») ; lumière, ciel et roches : étude reprise, à intégrer |
+| 01 | Analyse des projets Three.js de référence | `[x]` | — | Fait le 26/12 : Strada, sable et dunes, lumière, ciel et roches (« Références étudiées »). Code lu, rien d'exécuté ni de mesuré |
 | 02 | Constitution de scènes fixes de référence | `[ ]` | 00 | |
 | 03 | Benchmarks CPU/GPU et mémoire | `[ ]` | 02 | Outils existants : `npm run ride`, `tools/bench.mjs`, `tools/check-departure.mjs` |
 | 04 | Création du laboratoire graphique | `[ ]` | 00 | `?environment-lab` |
@@ -350,9 +350,48 @@ précision (replier la position avant de la multiplier : notre monde est infini)
 même nombre dans le shader et sur le processeur ; `temps × vitesse` saute quand la vitesse change (accumuler la distance
 sur le processeur) ; mesurer en alternance, machine chaude.
 
-### Lumière, ciel et roches
+### Lumière, ciel et roches (lu le 26/12/2026 ; rapport complet hors git : `bench-results/refonte/ref-lumiere-ciel-roches.md`)
 
-Étude interrompue par la limite d'utilisation le 26/12, reprise ensuite : à intégrer ici.
+Sources réellement lues, toutes sous licence MIT (le code, pas les ressources : aucune n'est reprise) : folio-2025 de Bruno
+Simon (cycle du jour, brouillard, matériau, lumière), pmndrs/sky (brouillard de hauteur, paramètres d'atmosphère), le labo
+de roches et de falaises de Max Liebscher (champ de distance, maillage, matériau), three-stylized et son amont
+stylized-components (herbe, dôme de ciel). Rien n'a été exécuté ni mesuré.
+
+Trois affirmations du document d'idées se sont révélées fausses à la lecture : le labo de roches n'a ni coulures, ni
+arêtes éclaircies, ni occlusion de cavité, ni niveaux de détail ; three-stylized ne contient que de l'herbe et des fleurs
+(ni rampes de tons, ni lumière de contour) ; le « brouillard bicolore » de folio est un dégradé collé à l'écran pour une
+caméra fixe, inutilisable avec une caméra de poursuite. Et pmndrs/sky exige WebGPU : on n'en garde que des formules.
+
+Classement effet / coût :
+
+1. **Ombre teintée** (folio) : une surface à l'ombre n'est pas assombrie, elle glisse vers « sa couleur × une couleur
+   d'ombre ». Un fondu et un mélange par pixel, aucune texture. Une lumière d'ambiance ne peut pas produire cet effet : il
+   passe par le shader, et le point d'accroche existe déjà chez nous (`dimSun()` dans `src/ground.ts`). À faire en premier.
+2. Brume à deux teintes selon la distance (proche, lointaine) : donne les plans colorés, coût nul.
+3. Brouillard de hauteur en formule fermée : les sommets émergent, les pieds se voilent ; deux exponentielles par pixel.
+   Un brouillard exponentiel n'atteint jamais 100 % : garder un rideau avant la limite du terrain chargé.
+4. Strates en altitude sur les faces raides : identité western immédiate, quatre sinus ou une lecture d'une rampe peinte.
+5. Ciel : zones côté soleil et côté opposé, étoiles en sprites, tramage après le tone mapping. Le ciel du jeu a déjà la
+   bonne architecture.
+6. Roches en champ de distance, cuites hors ligne ou au chargement puis instanciées : effet majeur sur les silhouettes
+   (3 000 à 8 000 triangles et un appel de dessin par masse), mais environ 2,65 s de calcul par forme : jamais en roulant.
+7. Occlusion de cavité et arêtes éclaircies cuites en couleurs de sommet : absent des sources, à concevoir ; coût nul à
+   l'affichage.
+8. Vent à deux sinus × hauteur² et translucidité à contre-jour sur les touffes.
+9. Taux de brouillard par canal de couleur : les lointains changent de teinte.
+
+Écartés : diffusion atmosphérique complète, volume de brume, matériau de roche à 9 lectures par pixel, étoiles et nuages
+procéduraux par pixel, filtres de peinture plein écran, génération de roches pendant la conduite.
+
+Valeurs lues, à prendre comme points de départ et non comme palette : dans le préréglage de jour de folio, lumière
+`#ffd2c2` et ombre `#6d3fff` (l'ombre contient 1,5 fois plus de bleu que la lumière) ; l'ombre y vaut 12 % de la luminance
+éclairée le jour et 35 % à l'aube. Constante de toutes les sources : la nuit n'est jamais noire, et l'ombre a une teinte
+complémentaire de la lumière. Brouillard de hauteur calculé pour notre échelle : une densité d'environ 1,2 par kilomètre
+et une hauteur d'échelle de 120 m voilent à 51 % le pied et à 34 % le sommet d'un relief de 150 m situé à 600 m.
+
+Pièges : `smoothstep` à bornes inversées (résultat non défini) ; mots réservés du langage de shader (`sample`, `flat`,
+`filter`, `half`…) ; mesurer la distance du brouillard le long du rayon, pas en profondeur de vue ; ne pas lire le ciel
+exactement sur l'horizon ; base des roches toujours enfouie.
 
 ## Scènes de référence (lot 02)
 
@@ -393,6 +432,5 @@ Rien pour l'instant.
 ## Prochaines actions
 
 1. Finir la mission Chiendent (quatrième famille, dernières passes artistiques, validation finale, publication).
-2. Intégrer ici l'étude lumière, ciel et roches quand elle revient.
-3. Scènes de référence, captures « avant » et mesures de départ (phase 0).
-4. Laboratoire `?environment-lab` (phase 1).
+2. Scènes de référence, captures « avant » et mesures de départ (phase 0).
+3. Laboratoire `?environment-lab` (phase 1).
