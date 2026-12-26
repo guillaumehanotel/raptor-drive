@@ -38,6 +38,8 @@ pas être perturbés par les modifications. Le dossier `radio/` y est un lien ve
 | Chiendent dans le jeu publié | **oui, vérifié sur le site réel le 26/12 à 2h00** |
 | Labo interactif publié | `1bffcbf` le 26/12 à 2h40 : workflow n° 51878188034 réussi ; **vérifié sur le site réel** (`check-lab` et `check-online` « Tout est bon », build servi `index-otqqyi-V.js`) |
 
+| Accessoires publiés | `bbb0db1` le 26/12 à 3h45 : workflow n° 51885691110 réussi ; **vérifié sur le site réel** (`check-online` et `check-lab` « Tout est bon », build servi `index-B78A5BKi.js`) |
+
 Preuves de la vérification en production (`node tools/check-online.mjs https://guillaumehanotel.github.io/raptor-drive/`, Chrome
 sur la carte graphique de la tour, à l'heure de l'horloge) : « Tout est bon ».
 
@@ -58,6 +60,12 @@ essais de choc, chute et tir, génome relu, galerie, téléphone, planches) ; `c
 partie (14 Flétris et 6 Mygales au relevé), autre monde (désert n° 4, 16 troupeaux pour 16 créatures poussées), rencontre
 (3 fauchées à 89 km/h, 11 segments, 158 débris), préférences, labo avec son pupitre. Le workflow de `b52ddcc` (documentation)
 avait réussi lui aussi (n° 51874234711).
+
+Vérification du 26/12 à 3h50, après la publication des accessoires (`bbb0db1`) : `check-online` sur le site réel, carte
+graphique : ouverture sans fichier manquant, partie (10 Flétris et 4 Betteraves au relevé), autre monde (désert n° 2, 8
+troupeaux pour 8 créatures poussées), rencontre (3 fauchées à 96 km/h, 14 segments, 185 débris), préférences, labo. `check-lab`
+sur le site réel : 15 contrôles, dont les gènes des trois familles **avec leur chapitre « Accessoires »** (ce contrôle échoue
+sur un build d'avant). Capture regardée : la rencontre dans l'Atacama, créatures devant le Land Cruiser.
 
 Retour arrière : `git revert` des seuls commits de la mission (jamais de `push --force`).
 
