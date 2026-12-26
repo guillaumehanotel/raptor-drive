@@ -300,3 +300,9 @@ Prends des risques créatifs sur les silhouettes et les expressions.
 
 Livre uniquement la planche finale.
 ~~~
+
+## Planche de référence
+
+![Huit Flétris humanoïdes, de la citrouille à la ceinture trop grande au maïs en chapeau](images/fletris.webp)
+
+Étude visuelle générée par IA avec Pete comme référence. La faisabilité en 3D reste à vérifier.
