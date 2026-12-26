@@ -306,3 +306,9 @@ Livre uniquement la planche finale.
 ![Huit Flétris humanoïdes, de la citrouille à la ceinture trop grande au maïs en chapeau](images/fletris.webp)
 
 Étude visuelle générée par IA avec Pete comme référence. La faisabilité en 3D reste à vérifier.
+
+## Deuxième essai sans référence à Pete
+
+![Huit Flétris plus décrépits, dont une tomate affaissée, un maïs au regard fixe et une pastèque fendue](images/fletris-sans-pete.webp)
+
+Même prompt, sans l’image de Pete ni son paragraphe de référence. Sur cette planche, les paupières dissymétriques de la tomate, les fanes déchirées du poireau et la fente de la pastèque rendent le dépérissement plus visible. Pour les ennemis de foule, conserver ces déformations en grandes masses et simplifier les plis et les vêtements. Le shérif paraît encore capable de donner des ordres. Pousser la perte de lucidité dans le regard et le maintien du corps.
