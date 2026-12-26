@@ -82,14 +82,18 @@ Texte complet à la fin de `docs/mission-refonte-graphique.md`, tableau des note
 - `16e240d` **volcans** noirs côtelés à calotte blanche, lagunes en chapelets de bassins, **nuit de cinéma** (parois
   sombres, cactus refroidis, phares qui portent à 60 m). Tout changement du relief d'une grande forme déplace les
   routes de la génération 5 autour d'elle : les lieux de `--roads 30` changent alors dans ce désert.
+- `b8aec89` **crêtes** (`src/ridges.ts`) : lignes de reliefs de 40 à 130 m dans les plaines, posées après les routes
+  (elles ne les déplacent pas), portes là où une route les croise, lits de rivière creusés (`wash()`), éboulis. Images
+  de travail et défauts connus : `docs/galerie-refonte/en-cours/README.md`.
 - Piège rencontré : dans `Place`, `width` est non nul sur tout le talus d'une route (jusqu'à 118 m du bord), pas
   seulement sur la chaussée. Pour savoir si l'on est sur une route, lire `away` (mètres jusqu'au bord).
 
 ## Prochaine action
 
-Suivre « Prochaines actions » du suivi : crêtes dans les plaines (brouillon prêt : `src/ridges.ts`, à brancher dans
-`place()` et `relief()` de `src/worldgen.ts` comme les gradins), puis Namib, Mojave et Outback (93, 91, 94), ravines
-et descentes (84, 90), bibliothèque de compositions (89), puis mesure de performance avant le jalon 2. Regarder chaque étape depuis la
+Finir l'étape des crêtes (vérifier les scènes de référence après le dégagement des monuments, différencier les dômes
+du Mojave de ceux de l'Outback, dalles nues sur le revers des barres), **mesurer en roulant** (`npm run ride`, build
+`refonte-m` contre `refonte-l`), refaire la galerie, puis Mojave, Namib et Outback (91, 93, 94), bibliothèque de
+compositions (89), jalon 2. Regarder chaque étape depuis la
 caméra de conduite (`--roads 30`), refaire la galerie (`tools/gallery.mjs … --roads <dossier>`), pousser `wip/refonte`.
 
 ## Rappels qui évitent une erreur
