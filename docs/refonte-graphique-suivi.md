@@ -65,7 +65,7 @@ matériaux et les ombres.
 | Lot | Intitulé | État | Dépend de | Notes |
 |---|---|---|---|---|
 | 00 | Audit complet du moteur graphique actuel | `[~]` | — | Audit par lecture du code lancé le 26/12 (rapport à intégrer ici) |
-| 01 | Analyse des projets Three.js de référence | `[~]` | — | Trois études lancées le 26/12 : Strada ; sable et dunes ; lumière, ciel et roches |
+| 01 | Analyse des projets Three.js de référence | `[~]` | — | Strada étudié (voir « Références étudiées ») ; sable et dunes, lumière, ciel et roches : à intégrer ou relancer |
 | 02 | Constitution de scènes fixes de référence | `[ ]` | 00 | |
 | 03 | Benchmarks CPU/GPU et mémoire | `[ ]` | 02 | Outils existants : `npm run ride`, `tools/bench.mjs`, `tools/check-departure.mjs` |
 | 04 | Création du laboratoire graphique | `[ ]` | 00 | `?environment-lab` |
@@ -190,7 +190,37 @@ outils, versionnage du monde).
 
 ## Références étudiées (lot 01)
 
-À remplir : pour chaque projet, ce qui a réellement pu être lu, sa licence, ce qu'on en retient, ce qu'on écarte.
+### Strada (lu le 26/12/2026 ; licence MIT ; rapport complet hors git : `bench-results/refonte/ref-strada.md`)
+
+Le dépôt existe (`github.com/Leonxlnx/Strada`), tout y est en WebGL2, sans WebGPU : 46 shaders écrits à la main, aucune
+lumière ni ombre de three.js. Le code a été lu, rien n'a été exécuté ni mesuré : les coûts ci-dessous sont déduits.
+
+À retenir, par ordre d'intérêt pour notre cible :
+
+1. Sortie plafonnée et résolution interne pilotée : 0,53 à 1,17 million de points calculés, reconstruits puis étirés.
+2. Reconstruction temporelle sans vecteurs de mouvement : décalage de 8 positions dans la projection, image d'avant
+   retrouvée par la profondeur ; une passe, 7 à 8 lectures de texture.
+3. Étiquette de mouvement dans l'alpha de chaque matériau (décor, mobile, véhicule du joueur) : à injecter partout.
+4. Rejet d'historique en quatre garde-fous, avec un lissage de contour là où l'historique est rejeté.
+5. Ombre fixe en cache : une carte calée au texel, refaite par moitiés quand on a assez avancé, fondue avec la précédente.
+6. Ombre du véhicule calculée dans le shader du sol, sans carte d'ombre.
+7. Lumière à trois couleurs (soleil chaud, ambiance froide qui colore les ombres) et étalonnage dans la dernière passe.
+8. Brouillard dans le matériau, réchauffé vers le soleil, avec un second fondu qui cache le bord du terrain chargé.
+9. Ciel dessiné en dernier, nuages précalculés rééclairés selon l'heure.
+10. Sol à deux régimes : shader riche seulement près (détail éteint entre 27 et 72 m), jonction tramée.
+11. Vues secondaires (reflets) au rabais et étalées sur plusieurs images.
+12. Pilote de résolution sur temps mesuré, accumulation à l'arrêt.
+
+À ne pas reprendre : ses constantes d'ombre (à 300 km/h la carte serait refaite 4 fois par seconde), le miroir de route
+mouillée, les rayons de lumière par carte d'ombre, son shader de sol à une vingtaine de lectures, le calcul en valeurs
+d'affichage tel quel (il ne se mélange pas à nos matériaux standard).
+
+À trancher avant de coder la reconstruction : tout en shaders maison, ou matériaux standard avec des cibles 8 bits ; et le
+sort des créatures et des roues, qui seraient reprojetées comme du décor.
+
+### Sable et dunes ; lumière, ciel et roches
+
+Études lancées le 26/12, pas encore intégrées.
 
 ## Scènes de référence (lot 02)
 
