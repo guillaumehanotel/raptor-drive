@@ -449,6 +449,11 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         // Noise on the borders, so that grounds interlock instead of fading evenly.
         float ragged = (noise(p, 300.0) + noise(p, ${BORDERS.toFixed(1)}) * 0.5 - 0.75) * 0.7;
         #endif
+        // A noise whose grains get smaller than a pixel still shows, as blotches the size of what the card averages:
+        // on a far slope that faces the eye, it fades to its mean before.
+        float pixel = length(fwidth(vGroundPos)) * 0.7;
+        fine = mix(0.5, fine, 1.0 - smoothstep(0.35, 0.9, pixel * ${(410 / PATTERN).toFixed(4)}));
+        large = mix(0.5, large, 1.0 - smoothstep(0.35, 0.9, pixel * ${(46 / PATTERN).toFixed(4)}));
         float patches = large * 0.65 + fine * 0.35;
         // Sand cannot rest on a cliff: too steep means rock.
         float steep = 1.0 - smoothstep(0.62, 0.8, upright.y + ragged * 0.22);
@@ -460,7 +465,6 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         float coverage = smoothstep(0.08, 0.91, vRoute.x + ragged * min(0.6, 3.0 * vRoute.x));
         float asphalt = vRoute.z > 0.0 ? coverage : 0.0;
         sandy *= 1.0 - asphalt;
-        float pixel = length(fwidth(vGroundPos)) * 0.7;
         vec2 rut = vec2(0.0);
         #ifdef TIRE_MARKS
         trackDx = dFdx(vGroundPos.xz) / ${TRACK_SIZE.toFixed(1)};
@@ -491,7 +495,7 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         #else
         float detail = 1.0;
         #endif
-        // Sand is never one colour: wide stretches lighter or darker, long drifts laid by the wind, then the two sides of a dune.
+        // No ground is one colour: wide stretches lighter or darker, and on sand long drifts laid by the wind.
         #ifdef SAND_TONES
         vec4 stretch = texture2D(uGroundMap, vGroundPos.xz / ${(PATTERN * 12).toFixed(1)} + 0.37);
         float drifts = texture2D(uGroundMap, vec2(dot(vGroundPos.xz, uWind), dot(vGroundPos.xz, vec2(-uWind.y, uWind.x))) / vec2(${(PATTERN * 4).toFixed(1)}, ${(PATTERN * 0.35).toFixed(1)})).x;
@@ -602,7 +606,8 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           }
           // Thin beds hardly show in massive rock.
           tint = mix(banded, tint, 0.3 * (1.0 - 0.75 * massive));
-          tint = mix(0.25 + 0.5 * patches, tint, stratified()); // chains of old rock have hardly any
+          // Chains of old rock have hardly any beds: wide stretches of one tone, a little rougher from near.
+          tint = mix(0.2 + 0.45 * stretch.x + 0.15 * stretch.w + 0.14 * (patches - 0.5) * (1.0 - smoothstep(1.0, 4.0, pixel)), tint, stratified());
           #endif
           vec3 stone = mix(${tones('rock', 'tint')}, ${tones('warmRock', 'tint')}, clamp(vSurface.w + 0.8 * stratified() * (hash(vec2(floor(formation), 5.3)) - 0.5), 0.0, 1.0));
           stone *= jointed;
