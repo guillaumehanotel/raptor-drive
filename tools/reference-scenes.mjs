@@ -28,7 +28,10 @@ const forced = Number(flag('gen', 0));
 const url = flag('url', ''), looks = flag('looks', '').split(',').filter(Boolean), query = [flag('query', ''), looks.length ? 'environment-lab' : ''].filter(Boolean).join('&');
 const out = args[0] ?? 'bench-results/reference';
 const library = JSON.parse(await readFile(new URL('./reference-scenes.json', import.meta.url), 'utf8'));
-const scenes = library.scenes.filter((scene) => !only || only.split(',').includes(scene.name)).map((scene) => ({ gen: 4, view: 'chase', gas: 0, wait: 5, scale: 1, ...library.places[scene.place], ...scene, ...(forced ? { gen: forced } : {}) }));
+// A place may say where it stands from the fifth generation on (`gen5`): that relief chose another start for some worlds,
+// and the great shapes, which are laid out from the start, are not where they were.
+const scenes = library.scenes.filter((scene) => !only || only.split(',').includes(scene.name)).map((scene) => ({ gen: 4, view: 'chase', gas: 0, wait: 5, scale: 1, ...library.places[scene.place], ...scene, ...(forced ? { gen: forced } : {}) }))
+  .map(({ gen5, ...scene }) => (scene.gen > 4 ? { ...scene, ...gen5 } : scene));
 if (list) { for (const s of scenes) console.log(`${s.name.padEnd(26)} ${s.desert.padEnd(17)} ${String(s.hour).padEnd(5)} ${s.view.padEnd(7)} ${s.event ?? ''}`); process.exit(0); }
 if (!scenes.length) throw new Error('No scene of that name: see tools/reference-scenes.json');
 const HIDDEN = 'body > :not(#scene), body > :not(#scene) * { visibility: hidden !important }';
