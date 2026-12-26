@@ -18,10 +18,22 @@ Dans l'ordre (mis à jour le 26/12 à 12h10, heure lue sur la machine) :
    de foule (LOT 17)~~ : publiés (`adc7993`) et vérifiés en production le 26/12 à 5h30. Détail juste dessous.
 3. ~~Quatrième architecture (LOT 16, Chardon roulant), planches manquantes, marche du Flétri, validation (LOT 18-19)~~ :
    faits le 26/12 à 12h10, détail dans « État final du 26/12 à 12h10 ».
-4. **En cours : déploiement final (LOT 20)** : pousser `main`, suivre le workflow Pages, vérifier la production
-   (`node tools/check-online.mjs https://guillaumehanotel.github.io/raptor-drive/`, labo en ligne), puis rapport en
-   15 points.
-5. Puis la mission 2, sans attendre : `docs/mission-refonte-graphique.md`, suivi dans `docs/refonte-graphique-reprise.md`.
+4. ~~Déploiement final (LOT 20)~~ : `4ccae52` en ligne et vérifié le 26/12 à 12h16. **La mission Chiendent est
+   terminée** ; ce qui reste ouvert est dans « Ce qui reste » ci-dessous.
+5. Suite : la mission 2, sans attendre (`docs/mission-refonte-graphique.md`, reprise dans
+   `docs/refonte-graphique-reprise.md`).
+
+### Ce qui reste (rien de bloquant)
+
+- Jamais joué par un joueur : tout a été jugé par des programmes et sur captures. L'allure, les voix et le plaisir de
+  jeu attendent l'avis de Guillaume.
+- Jamais mesuré sur le portable de référence (Intel UHD 620) ni sur un téléphone : les mesures viennent de la tour
+  (carte intégrée AMD Radeon, deux cœurs).
+- Le Chardon n'a pas d'événement scénarisé à lui (meute qui traverse la route avec le vent) : il n'apparaît que dans la
+  population ordinaire, les hordes de contrôle et le lien `?chiendent`.
+- `check-zombies` et `check-uruks` (anciens modèles) échouent comme avant la mission sur deux critères (`separation`,
+  `Batched`) : à reprendre à part, ce n'est pas le Chiendent.
+- Mineur : pattes qui se croisent à l'œil en course (Betterave, Mygale).
 
 ### Dernier lot publié (`adc7993`, 26/12 à 5h28)
 
@@ -59,6 +71,7 @@ pas être perturbés par les modifications. Le dossier `radio/` y est un lien ve
 
 | Accessoires publiés | `bbb0db1` le 26/12 à 3h45 : workflow n° 51885691110 réussi ; **vérifié sur le site réel** (`check-online` et `check-lab` « Tout est bon », build servi `index-B78A5BKi.js`) |
 | Manières, banque évoluée, passe artistique n° 2, plafond de foule | `adc7993` le 26/12 à 5h28 : workflow n° 51896708011 réussi ; **vérifié sur le site réel** (`check-online` et `check-lab` « Tout est bon », build servi `index-DiHx9otK.js`, le même que celui du commit reconstruit dans une copie propre) |
+| **Version finale** : Chardon roulant, Flétri retouché, corps au sol stabilisés | `4ccae52` (avec `7c2a197`) le 26/12 à 12h11 : workflow n° 51939409438 réussi en 1 min 04 ; **vérifié sur le site réel à 12h16** : `check-online` « Tout est bon » (build servi `index-BpXreesG.js`, quatre familles devant le véhicule, 7 fauchées, labo ouvert), `check-lab` « Tout est bon » sur le site ; la graine 888733289, qui n'existe que dans la banque régénérée, est bien dans les fichiers servis. Captures : `bench-results/chiendent-final/online/` |
 
 Preuves de la vérification en production (`node tools/check-online.mjs https://guillaumehanotel.github.io/raptor-drive/`, Chrome
 sur la carte graphique de la tour, à l'heure de l'horloge) : « Tout est bon ».
@@ -195,7 +208,7 @@ Retour arrière : `git revert` des seuls commits de la mission (jamais de `push 
 - [x] LOT 17 — performances : corrections publiées dans `adc7993`, mesure finale dans « État final du 26/12 à 12h10 »
 - [x] LOT 18 — contrôle artistique : retouches du Flétri et planches manquantes (voir « État final du 26/12 à 12h10 »)
 - [x] LOT 19 — validation (même section)
-- [ ] LOT 20 — déploiement final (en cours : voir « Prochaine action »)
+- [x] LOT 20 — déploiement final : `4ccae52` en ligne et vérifié le 26/12 à 12h16 (voir « État de la production »)
 
 ## LOT 16 — Chardon roulant (plan `thistle`) : terminé, relu, publié avec les retouches du Flétri
 
