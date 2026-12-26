@@ -8,7 +8,7 @@ import { InstanceFilter } from './instance-filter';
 import { Debris, FALLEN, type Loose } from './debris';
 import { dimSun, SUN_HOUR, SUNLIT_GLSL } from './ground';
 import type { Item, Junk, Kind } from './scatter';
-import { linkSky } from './sky';
+import { linkSky, SKY } from './sky';
 import { SUN, sunlit } from './sun';
 import type { Tile } from './survey';
 import { lend } from './gilbert/pile';
@@ -493,6 +493,7 @@ function blendWithGround(material: THREE.Material): void {
     linkSky(shader);
     shader.uniforms.uSunHour = SUN_HOUR;
     shader.uniforms.uWindTime = WIND_TIME;
+    shader.uniforms.uNight = SKY.uNight;
     Object.assign(shader.uniforms, GUST, CLOUDS);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
@@ -531,7 +532,7 @@ function blendWithGround(material: THREE.Material): void {
           vPropGround = vec4(0.0, 0.0, 0.0, 9.0);
           vPropCloud = 1.0;
         #endif`);
-    shader.fragmentShader = `varying vec2 vPropLight;\nvarying vec4 vPropGround;\nvarying float vPropCloud;\n${SUNLIT_GLSL}\n${dimSun(shader.fragmentShader, 'sunlit(vPropLight) * vPropCloud')}`
+    shader.fragmentShader = `varying vec2 vPropLight;\nvarying vec4 vPropGround;\nvarying float vPropCloud;\nuniform float uNight;\n${SUNLIT_GLSL}\n${dimSun(shader.fragmentShader, 'sunlit(vPropLight) * vPropCloud')}`
       .replace('#include <color_fragment>', `#include <color_fragment>
         ${stone ? `{
           // A stone comes from the cliff above it: the relief of the photo, the color of the place.
@@ -541,8 +542,9 @@ function blendWithGround(material: THREE.Material): void {
         diffuseColor.rgb = mix(vPropGround.rgb, diffuseColor.rgb, smoothstep(0.02, 0.42, vPropGround.a) * 0.8 + 0.2);`)
       // Leaves stand upright: under a low sun they would take its light full on and glow above ground that hardly gets any.
       // A plant is lit as a whole, mostly like the ground it grows on.
-      .replace('#include <normal_fragment_maps>', supple ? `#include <normal_fragment_maps>
-        normal = normalize(mix(normal, normalize(viewMatrix[1].xyz), 0.75));` : '#include <normal_fragment_maps>')
+      // Under the moon, which is low and set for the ground, so is everything: an upright side would take it full on and shine in the dark.
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        normal = normalize(mix(normal, normalize(viewMatrix[1].xyz), ${supple ? '0.75' : '0.75 * smoothstep(0.0, 0.25, uNight)'}));`)
       // Smaller images average the leaves with the holes: without this, bushes fade away and leave their shadow behind.
       .replace('#include <alphatest_fragment>', `
         #if defined(USE_ALPHATEST) && defined(USE_MAP)

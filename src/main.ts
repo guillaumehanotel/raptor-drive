@@ -45,6 +45,7 @@ import { Entrance } from './entrance';
 import { MenuCamera } from './menu-camera';
 import { Debris } from './debris';
 import { bakeDirtMap, Dirt } from './dirt';
+import { Cover } from './cover';
 import { Props, WIND_TIME } from './props';
 import { Gilbert } from './gilbert';
 import { pileSamples } from './gilbert/pile';
@@ -217,6 +218,7 @@ async function main(): Promise<void> {
   terrain.follow(0, 0);
   const debris = new Debris(scene, world);
   const scenery = scene.children.length, props = await Props.load(scene, world, terrain, debris);
+  const cover = new Cover(scene, terrain);
   if (!render.props) for (const o of scene.children.slice(scenery)) hide(o);
 
   const leftovers = new KitDebris(terrain, debris);
@@ -356,6 +358,7 @@ async function main(): Promise<void> {
     events.renew(); // the roads and the places of the new one
     await terrain.ready(TRAVEL_DISTANCE);
     props.reset();
+    cover.reset();
     gilbert.begin();
     tracks.clear();
     spray.clear();
@@ -832,7 +835,7 @@ async function main(): Promise<void> {
     const eye = { away: on ? camera.position.distanceTo(on.position) : away, lines: pixels };
     perf.time('terrain', () => terrain.follow(x, z, on ? on.velocity : vehicle.chassis.linvel(), eye));
     perf.time('roads', () => terrain.generator.atlas.prepare(x, z, menu.started ? 1 : 4)); // ms: the menu leaves more time than the road
-    perf.time('props', () => { props.update(x, z); leftovers.update(x, z); });
+    perf.time('props', () => { props.update(x, z); leftovers.update(x, z); cover.update(camera.position.x, camera.position.z); });
     // The hordes hand in their pictures during the events: those out of the image are left out.
     if (zombies.enabled && menu.started) zombies.look(camera, seated && render.mirrors && !!mirrors);
     perf.time('events', () => events.update(dt, vehicle, camera, menu.started && !storm.blind, inside, on));
@@ -913,7 +916,7 @@ async function main(): Promise<void> {
       steps.terrain.done();
     }),
     zombies.ready.then(() => {
-      extras = [terrain.samples(), samples.root, kitSamples(), props.samples(), pileSamples(), zombies.samples(), events.samples(), standIns.samples];
+      extras = [terrain.samples(), samples.root, kitSamples(), props.samples(), cover.samples(), pileSamples(), zombies.samples(), events.samples(), standIns.samples];
       return compile(renderer, scene, camera, extras, steps.materials);
     }),
     bench || rules ? garage.get(car)!.detail!.ready : null, // the same triangles for every run

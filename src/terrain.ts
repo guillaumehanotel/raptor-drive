@@ -106,6 +106,25 @@ interface Standing {
   closest: number;
 }
 
+/** Filled by `Terrain.probe`. */
+export interface Probe {
+  height: number;
+  rock: number;
+  salt: number;
+  gravel: number;
+  heat: number;
+  /** Road, track, mud or basalt: 0 where the ground is the plain one. */
+  route: number;
+  /** Hours between which the sun reaches the place. */
+  from: number;
+  to: number;
+  /** 0 flat, 1 a wall. */
+  steep: number;
+  sheet: Sheet | null;
+  point: number;
+}
+export const newProbe = (): Probe => ({ height: 0, rock: 0, salt: 0, gravel: 0, heat: 0, route: 0, from: 0, to: 24, steep: 0, sheet: null, point: 0 });
+
 export interface Surface {
   rock: number;
   salt: number;
@@ -589,6 +608,25 @@ export class Terrain {
     const mud = Math.max(0, route?.[k * 4 + 3] ?? 0);
     const firm = Math.max(rock, salt, gravel * 0.7, asphalt) * (1 - mud);
     return { rock, salt, gravel, heat, asphalt, dirt, mud, firm, biomes: sheet ? sharesOf(sheet, k) : pure(0) };
+  }
+
+  /** What lies at a place, for small things put there in great numbers: nothing is created. False where no ground is drawn yet. */
+  probe(x: number, z: number, out: Probe): boolean {
+    const sheet = this.under(x, z);
+    if (!sheet) return false;
+    const { cell } = LEVELS[sheet.level], k = Math.round(z / cell - sheet.j * CELLS) * SIDE + Math.round(x / cell - sheet.i * CELLS), { surface, routes, light, slopes } = sheet;
+    out.height = heightOn(sheet, x, z);
+    out.rock = surface[k * 4] / 255;
+    out.salt = surface[k * 4 + 1] / 255;
+    out.gravel = surface[k * 4 + 2] / 255;
+    out.heat = surface[k * 4 + 3] / 255;
+    out.route = routes.length ? Math.max(routes[k * 4], Math.abs(routes[k * 4 + 3])) : 0;
+    out.from = light[k * 4] / DAY;
+    out.to = light[k * 4 + 1] / DAY;
+    out.steep = Math.hypot(slopes[k * 4], slopes[k * 4 + 1]) / 32767;
+    out.sheet = sheet;
+    out.point = k;
+    return true;
   }
 
   /** Hours when the sun comes over the relief, then goes behind it. */

@@ -6,7 +6,7 @@ import { BIOMES } from './biomes';
 import { Dirt } from './dirt';
 import { LAB } from './look';
 import { PENUMBRA } from './sun';
-import { linkSky } from './sky';
+import { linkSky, SKY } from './sky';
 import type { Surface } from './terrain';
 import { groundColor, type Tone, TONES } from './tones';
 import { TRACK_LEVELS, TRACK_SIZE, TRACK_TEXELS, type Tracks } from './tracks';
@@ -157,7 +157,8 @@ function groundMaps(renderer: THREE.WebGLRenderer) {
       return found;
     }
     vec3 loose(vec2 p) {
-      vec3 a = stonesAt(p, 230.0, 0.6), b = stonesAt(p, 97.0, 0.3);
+      // (The large ones are real stones, see cover.ts: painted, they would be flat.)
+      vec3 a = stonesAt(p, 230.0, 0.6), b = stonesAt(p, 97.0, 0.05);
       return b.x * 2.4 > a.x ? vec3(b.x * 2.4, b.yz) : a;
     }
     float heightAt(vec2 p) { return noise(p, 219.0) * 0.6 + noise(p, 66.0) * 2.5 + loose(p).x * 2.2; }
@@ -264,6 +265,7 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
   material.customProgramCacheKey = () => `ground-${tier}${mixed ? '-mixed' : ''}`;
   material.onBeforeCompile = (shader) => {
     linkSky(shader);
+    shader.uniforms.uNight = SKY.uNight;
     shader.defines = { ...shader.defines };
     if (maps) shader.defines.BAKED_GROUND = 1;
     if (maps && render.sandTones) shader.defines.SAND_TONES = 1;
@@ -346,6 +348,7 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
 
         ${NOISE}
         uniform sampler2D uGroundMap, uStoneMap, uBorders, uBends;
+        uniform float uNight;
         #ifdef BAKED_GROUND
         // Same as "noise", its random values read from a map as wide as there are cells.
         float noise(sampler2D values, vec2 p, float cells) {
@@ -538,7 +541,7 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         float pebbles = smoothstep(least, least + 0.14, stones.z) * nearby * (1.0 - rock) * (1.0 - salt);
         ground = mix(ground, pale * 0.92, gravel);
         // A stone is paler than its ground, where the dust settles and the sun bleaches it: darker, it would read as a hole.
-        if (pebbles > 0.0) ground = mix(ground, mix(ground, ${tones('gravel', 'stones.w')}, 0.3) * (1.1 + 0.35 * stones.w), pebbles * 0.8);
+        if (pebbles > 0.0) ground = mix(ground, mix(ground, ${tones('gravel', 'stones.w')}, 0.3) * (1.02 + 0.22 * stones.w), pebbles * 0.7);
         #if NUM_DIR_LIGHTS > 0
         {
           // It stands on the ground and throws a shade away from the light. Seen from where the light comes, a stone hides its own shade.
@@ -546,7 +549,8 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           float thrown = nearby * (1.0 - rock) * (1.0 - salt) * (1.0 - pebbles) * clamp(0.5 - 1.5 * dot(lightWay.xz, (vec4(normalize(vViewPosition), 0.0) * viewMatrix).xz), 0.0, 1.0);
           if (thrown > 0.0) {
             float behind = textureGrad(uStoneMap, stoneUV + lightWay.xz * (${(0.045 / 32).toFixed(6)} / max(lightWay.y, 0.3)), stoneDx, stoneDy).z;
-            ground *= 1.0 - 0.4 * thrown * smoothstep(least, least + 0.14, behind) * sunlit(vLight) * vClouded;
+            // (Not under the moon, which is low: every stone would throw a long black shade in a night without shadows.)
+            ground *= 1.0 - 0.4 * thrown * smoothstep(least, least + 0.14, behind) * sunlit(vLight) * vClouded * (1.0 - smoothstep(0.0, 0.25, uNight));
           }
         }
         #endif
@@ -747,7 +751,7 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           slope += (stones.xy * 2.0 - 1.0) * max(rough * 0.5, pebbles * 0.25 * (1.0 - asphalt)) * (1.0 - 0.5 * uLow);
           // A stone drawn flat would show the side a real one hides behind itself, and read as a pit when the light comes
           // from behind the eye: what is seen of a stone is the side that faces the eye.
-          if (pebbles > 0.0) slope -= (vec4(normalize(vViewPosition), 0.0) * viewMatrix).xz * (pebbles * 0.3 * (1.0 - asphalt) * (1.0 - 0.45 * uLow));
+          if (pebbles > 0.0) slope -= (vec4(normalize(vViewPosition), 0.0) * viewMatrix).xz * (pebbles * 0.3 * (1.0 - asphalt) * (1.0 - 0.45 * uLow) * (1.0 - 0.8 * smoothstep(0.0, 0.25, uNight)));
           #elif !defined(FLAT_GROUND)
           if (rough > 0.01) {
             float d = 0.06;

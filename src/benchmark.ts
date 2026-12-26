@@ -88,6 +88,7 @@ export const render = {
   ranges: !flags.has('no-ranges'), // the far ranges painted on the horizon
   cloudShade: !flags.has('no-cloud-shade'), // their shadows on the ground
   creep: !flags.has('no-creep'), // sand the wind drives along the ground
+  cover: !flags.has('no-cover'), // stones and tufts around the eye
   sandTones: !flags.has('plain-sand'), // wide stretches and drifts of colour in the sand
   grade: !flags.has('no-grade'), // the tone curve of the look
 };
