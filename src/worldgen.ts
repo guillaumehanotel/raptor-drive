@@ -310,15 +310,28 @@ export class World {
     const along = x * WIND.x + z * WIND.z;
     let giant = 0;
     if (r.waves > 0) {
-      const wave = duneProfile(along / 640 + wx / 3100 + 0.5 * perlin(x / 1000, z / 1000, s + 96), 0.31);
       const uneven = 0.25 + 0.9 * smoothstep(-0.5, 0.4, perlin(x / 620, z / 620, s + 97));
+      // (From the fifth generation on their lee side is a slip face: as long as the dune is high, and a crest above it.)
+      const lee = this.gen > 4 ? slipFace(1.22 * r.waves * uneven * (1 - rock) * live * smoothstep(0.3, 0.7, sand), 640, 0.09, 0.4) : 0.31;
+      const wave = duneProfile(along / 640 + wx / 3100 + 0.5 * perlin(x / 1000, z / 1000, s + 96), lee);
       giant += r.waves * Math.max(0, wave * 1.22 - 0.22) * uneven;
     }
     if (r.lines > 0) {
       const phase = (x * WIND.z - z * WIND.x) / 860 + 0.22 * perlin(x / 800, z / 800, s + 98) + 0.05 * perlin(x / 210, z / 210, s + 99);
-      const side = 1 - Math.abs(2 * (phase - Math.floor(phase)) - 1); // 0 in the corridor, 1 on the crest
+      let side = 1 - Math.abs(2 * (phase - Math.floor(phase)) - 1); // 0 in the corridor, 1 on the crest
+      const varied = 0.68 + 0.42 * smoothstep(-0.5, 0.45, perlin(along / 620, Math.floor(phase) * 7.3, s + 100));
+      let tall = r.lines * varied;
+      if (this.gen > 4) {
+        // The dune rises to peaks and drops to saddles, as star dunes do. And its crest wanders from one flank to the
+        // other: the flank it leans over is a slip face, the other a long climb. The higher the dune, the less it can lean.
+        const f = phase - Math.floor(phase), dune = Math.floor(phase) * 3.7;
+        tall *= 0.78 + 0.34 * smoothstep(-0.35, 0.45, perlin(along / 180, dune * 1.9, s + 103));
+        const least = slipFace(1.2 / 1.28 / 0.74 * tall * (1 - rock) * live * smoothstep(0.3, 0.7, sand), 860, 0.2, 0.5);
+        const lean = 0.5 + (0.5 - least) * Math.max(-1, Math.min(1, 1.8 * perlin(along / 330, dune, s + 102)));
+        side = f < lean ? f / lean : (1 - f) / (1 - lean);
+      }
       const body = Math.max(0, (side - 0.26) / 0.74);
-      giant += r.lines * body ** 1.2 * (0.68 + 0.42 * smoothstep(-0.5, 0.45, perlin(along / 620, Math.floor(phase) * 7.3, s + 100)));
+      giant += this.gen > 4 ? tall * body ** 1.2 : r.lines * body ** 1.2 * varied; // (the older order of the products, to the last bit)
       const hollow = smoothstep(0.24, 0.12, side) * smoothstep(0.02, 0.2, perlin(along / 900, Math.floor(phase + 0.5) * 5.1, s + 101)) * r.pans;
       salt = Math.max(salt, hollow * smoothstep(0.5, 0.9, r.pans));
       height -= 4 * hollow;
@@ -328,7 +341,10 @@ export class World {
     const dry = smoothstep(0.085, 0.02, river) * (1 - 0.85 * sand * (1 - rugged)) * (1 - basin) * (1 - salt);
     const bed = Math.max(dry * (1 - r.table), gorge);
     let dunes = 0;
-    if (r.dunes > 0) dunes = this.dunes(x, z, s) * r.dunes * sand * (1 - worn * 0.6) * (1 - rugged * 0.5) * (1 - rock) * (1 - 0.8 * bed) * (1 - salt) * (1 - scree);
+    if (r.dunes > 0 && this.gen > 4) {
+      const strength = r.dunes * sand * (1 - worn * 0.6) * (1 - rugged * 0.5) * (1 - rock) * (1 - 0.8 * bed) * (1 - salt) * (1 - scree);
+      dunes = this.dunes(x, z, s, strength) * strength;
+    } else if (r.dunes > 0) dunes = this.dunes(x, z, s) * r.dunes * sand * (1 - worn * 0.6) * (1 - rugged * 0.5) * (1 - rock) * (1 - 0.8 * bed) * (1 - salt) * (1 - scree);
     let gravel = Math.max((1 - smoothstep(0.1, 0.5, sand)) * (1 - salt), bed * 0.8, 0.9 * scree) * (1 - rock);
     const detail = fbm(x / 48, z / 48, 4, s + 80) * (0.5 + 1.3 * rugged + 0.8 * gravel + 1.2 * rock) * (1 - 0.95 * salt) * r.rough;
 
@@ -366,14 +382,17 @@ export class World {
   }
 
   /** Height of the dunes where sand is plentiful. Three sizes, whose mix changes from place to place. */
-  private dunes(x: number, z: number, s: number): number {
+  private dunes(x: number, z: number, s: number, strength = 0): number {
     const across = x * WIND.x + z * WIND.z;
     const bend = fbm(x / 430, z / 430, 2, s + 90) * 1.15;
     const kind = fbm(x / 900, z / 900, 2, s + 91) * 1.7;
     const crest = smoothstep(-0.5, 0.45, perlin(x / 150, z / 150, s + 92)); // uneven crests, with passes
     const giants = smoothstep(-0.1, 0.35, kind);
-    const big = duneProfile(across / 135 + bend + perlin(x / 120, z / 120, s + 93) * 0.14, 0.27);
-    const medium = duneProfile(across / 62 + bend * 1.9 + perlin(x / 70, z / 70, s + 94) * 0.2, 0.29);
+    // (From the fifth generation on the lee side is a slip face, as long as the dune is high: the crest is an edge.
+    // `strength` is what the place then makes of these heights.)
+    const sharp = this.gen > 4;
+    const big = duneProfile(across / 135 + bend + perlin(x / 120, z / 120, s + 93) * 0.14, sharp ? slipFace(0.86 * strength * giants * (7 + 14 * crest), 135, 0.07, 0.4) : 0.27);
+    const medium = duneProfile(across / 62 + bend * 1.9 + perlin(x / 70, z / 70, s + 94) * 0.2, sharp ? slipFace(0.86 * strength * (1 - 0.65 * giants) * (2 + 6.5 * crest), 62, 0.1, 0.4) : 0.29);
     const small = duneProfile((across + x * 0.35) / 25 + bend * 3 + perlin(x / 40, z / 40, s + 95) * 0.35, 0.32);
     return big * giants * (7 + 14 * crest) + medium * (1 - 0.65 * giants) * (2 + 6.5 * crest) + small * 1.3 * (1 - 0.5 * big);
   }
@@ -511,6 +530,11 @@ export class World {
     return best > -Infinity;
   }
 }
+
+/** Sand comes to rest at one angle: steeper, the ground would be taken for rock. Bends of the dune steepen it further. */
+const SLIP = 0.42;
+/** The share of a dune's length that its slip face takes, for a dune `height` m high every `length` m. */
+const slipFace = (height: number, length: number, least: number, most: number): number => Math.min(most, Math.max(least, 1.28 * height / (SLIP * length)));
 
 /** One dune across the wind, 0 to 1: long gentle climb, sharp crest, short steep slip face. */
 function duneProfile(phase: number, lee: number): number {
