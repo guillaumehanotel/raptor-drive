@@ -536,7 +536,7 @@ function blendWithGround(material: THREE.Material): void {
         ${stone ? `{
           // A stone comes from the cliff above it: the relief of the photo, the color of the place.
           float grey = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), local = dot(vPropGround.rgb, vec3(0.3, 0.59, 0.11));
-          diffuseColor.rgb = mix(diffuseColor.rgb, vPropGround.rgb * 1.5 * grey / max(local, 0.02), 0.8);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vPropGround.rgb * 1.15 * grey / max(local, 0.02), 0.8);
         }` : ''}
         diffuseColor.rgb = mix(vPropGround.rgb, diffuseColor.rgb, smoothstep(0.02, 0.42, vPropGround.a) * 0.8 + 0.2);`)
       // Leaves stand upright: under a low sun they would take its light full on and glow above ground that hardly gets any.
