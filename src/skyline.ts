@@ -67,7 +67,11 @@ export class Skyline {
         varying vec3 vLit;
         ${CLOUD_SHADE_GLSL}
         void main() {
-          vec3 normal = vec3(slope.x, sqrt(max(0.0, 1.0 - dot(slope, slope))), slope.y);
+          // A cliff is a slope here, 64 m from one point to the next: what is steep is taken for the wall it really is,
+          // or it would catch the sun where the real ground beside it stands in its own shade.
+          float steep = length(slope);
+          vec2 wall = slope * (1.0 + (1.0 / max(steep, 0.001) - 1.0) * 0.7 * smoothstep(0.25, 0.6, steep));
+          vec3 normal = vec3(wall.x, sqrt(max(0.0, 1.0 - dot(wall, wall))), wall.y);
           // The shadows of the clouds lie on the far mountains too.
           vLit = tone.rgb * tone.rgb * (uFarSun * (max(dot(normal, uFarToward), 0.0) * cloudShade(position.xz)) + uFarShade * (0.6 + 0.4 * normal.y));
           vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);

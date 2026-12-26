@@ -64,6 +64,7 @@ export class Cover {
   private readonly probe = newProbe();
   private stale = false;
   private shown = true;
+  private world: unknown = null; // the desert the cells were filled from
 
   constructor(scene: THREE.Scene, private readonly terrain: Terrain) {
     // Small stones are everywhere, and only seen from near: a fine grid, close by. The larger ones show from further.
@@ -107,6 +108,8 @@ export class Cover {
       this.tufts.mesh.visible = on && this.tufts.mesh.count > 0;
     }
     if (!on) return;
+    // Another desert under the same place: nothing of the old one stays.
+    if (this.world !== this.terrain.generator) { this.world = this.terrain.generator; this.reset(); }
     for (const one of [this.stones, this.tufts]) {
       for (const grid of one.layers) {
         const ci = Math.floor(x / grid.cell), cj = Math.floor(z / grid.cell), { ring, span, held } = grid;
@@ -116,7 +119,7 @@ export class Cover {
             const i = ci + di, j = cj + dj, slot = wrap(j, span) * span + wrap(i, span);
             if (held[slot * 2] === i && held[slot * 2 + 1] === j) continue;
             const away = di * di + dj * dj;
-            if (away < least) [best, least, bi, bj] = [slot, away, i, j];
+            if (away < least) { best = slot; least = away; bi = i; bj = j; }
           }
           if (best < 0 || !this.fill(grid, best, bi, bj)) break;
           this.stale = true;
