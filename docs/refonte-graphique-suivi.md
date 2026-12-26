@@ -105,7 +105,7 @@ matériaux et les ombres.
 | 23 | Refonte du matériau de sable | `[~]` | 08, 09, 22 | Dans `wip/refonte` : grandes plages claires et sombres (une lecture de plus de la carte de bruit, très étirée), traînées dans le sens du vent (une lecture étirée 11 fois), teinte chaude qui varie. Coût à mesurer |
 | 24 | Rides éoliennes multi-échelles | `[~]` | 22, 23 | Les rides marquent maintenant aussi la couleur (crêtes claires, creux sombres) : on les voit à midi. Elles suivent les traînées du vent. Reste une deuxième échelle (grandes rides de 4 m) |
 | 25 | Scintillements minéraux | `[ ]` | 23 | |
-| 26 | Faces d'avalanche et crêtes | `[~]` | 22, 23 | Versant sous le vent plus clair et sans rides, versant au vent un peu plus sombre, d'après la pente et la direction du vent. Pas encore d'arête nette |
+| 26 | Faces d'avalanche et crêtes | `[~]` | 22, 23 | Versant sous le vent plus clair et sans rides, versant au vent un peu plus sombre, d'après la pente et la direction du vent. Pas encore d'arête nette **Génération 5 (`05ae9bb`)** : la crête est maintenant une arête dans le relief lui-même. Le versant sous le vent prend la longueur qu'il faut pour rester à l'angle de repos du sable (environ 23°) quelle que soit la hauteur de la dune ; les dunes géantes du Namib ont une crête qui passe d'un flanc à l'autre, des sommets et des cols. Le sol ne prend plus ce versant pour de la roche (`4a28fcf`). Vu sur Sahara et Namib (`bench-results/refonte/work/dunes-3`). Reste : un petit pâté rocheux au pied d'une face du Sahara |
 | 27 | Gravier et surfaces pierreuses | `[~]` | 22, 23 | Cailloux du premier plan repris trois fois (voir « Expériences ») : plus clairs que leur sol, tournés vers l'œil, ombre portée. Depuis `f4bb645` les gros cailloux peints ont disparu de la carte cuite, remplacés par de vraies pierres (lot 75) ; les petits restent peints, adoucis |
 | 28 | Argile sèche et fissures | `[ ]` | 22, 23 | |
 | 29 | Sel et salars | `[ ]` | 22, 23 | |
@@ -130,7 +130,7 @@ matériaux et les ombres.
 
 | Lot | Intitulé | État | Dépend de | Notes |
 |---|---|---|---|---|
-| 41 | Refonte visuelle des falaises | `[~]` | 08, 09, 22 | Les lits durs se dressent en parois de roche massive : colonnes légèrement bombées, fissures verticales, ligne sombre au pied. Tout dans le shader du sol, aucun triangle de plus. La silhouette, elle, change avec la génération 5 (`00f080a`, lots 44 et 45) |
+| 41 | Refonte visuelle des falaises | `[~]` | 08, 09, 22 | Les lits durs se dressent en parois de roche massive : colonnes légèrement bombées, fissures verticales, ligne sombre au pied. Tout dans le shader du sol, aucun triangle de plus. La silhouette, elle, change avec la génération 5 (`00f080a`, lots 44 et 45) Depuis `4a28fcf` les fissures ne sont plus à intervalle régulier : chaque joint est décalé au hasard, les colonnes ont des largeurs inégales. Les falaises lointaines sont éclairées comme des murs (`744e4a5`), ce qui rapproche leur teinte de celle du relief proche |
 | 42 | Stratification géologique régionale | `[~]` | 41 | Les lits se regroupent en formations de six qui partagent une teinte : de larges bandes, des lignes fines dedans. Fini l'effet « gâteau rayé », sans toucher au relief |
 | 43 | Érosion visuelle et fractures | `[ ]` | 41 | |
 | 44 | Éboulis et accumulation naturelle | `[~]` | 41 | Génération 5 (`00f080a`) : au pied de chaque mur, un talus de couches tendres en gradins de 4,5 m, à 33° environ, plus haut par endroits ; gravier tout en bas ; les dunes s'arrêtent sur le talus. Reste : de vrais blocs éboulés au pied (pierres du lot 75 en plus gros) |
@@ -183,7 +183,10 @@ matériaux et les ombres.
 
 | Lot | Intitulé | État | Dépend de | Notes |
 |---|---|---|---|---|
-| 75 | Couverture du sol en relief (pierres, touffes) | `[~]` | 23, 27 | `src/cover.ts` (`f4bb645`) : pierres à facettes et touffes sèches posées par grilles autour de la caméra (56 m), sans collision, fonction pure du lieu (rien à verser dans la génération du monde). Les pierres à moins de 27 m portent une ombre. Densité selon le gravier, la roche et le désert ; rien sur les routes, le sel, les pentes raides. Coût mesuré : 0,11 ± 0,02 ms par image sur la puce intégrée de la tour (1,5 %). `render=no-cover` la coupe. Reste : la voir à 300 km/h, blocs éboulés au pied des falaises, couper avec « Détails du paysage : Réduits » si le portable le demande |
+| 75 | Couverture du sol en relief (pierres, touffes) | `[~]` | 23, 27 | `src/cover.ts` (`f4bb645`) : pierres à facettes et touffes sèches posées par grilles autour de la caméra (56 m), sans collision, fonction pure du lieu (rien à verser dans la génération du monde). Les pierres à moins de 27 m portent une ombre. Densité selon le gravier, la roche et le désert ; rien sur les routes, le sel, les pentes raides. Coût mesuré : 0,11 ± 0,02 ms par image sur la puce intégrée de la tour (1,5 %). `render=no-cover` la coupe. Reste : la voir à 300 km/h, blocs éboulés au pied des falaises, couper avec « Détails du paysage : Réduits » si le portable le demande **Allégé le 26/12 (`2098a2a`)** : les petits cailloux ont leur propre forme à 20 faces (80 pour les pierres) et leur propre lot, ne portent d'ombre qu'à moins de 13 m, et toutes les pierres partagent leurs sommets (éclairage à facettes calculé au pixel : 42 points par pierre au lieu de 240). Scène la plus chargée (Arizona, pied de butte) : 623 000 triangles avant, 476 000 après, même image |
+| 76 | Cactus procéduraux (saguaros, cactus tonneaux) | `[~]` | 48 | `src/cactus.ts` (`08f3ffc`) : quatre saguaros et deux tonneaux fabriqués au chargement, de la famille de Pete (côtes, bras, pas de texture), deux niveaux de détail, percutables comme les arbres. Semés en génération 5 seulement, dans l'Arizona (en peuplements au pied des falaises et sur sol caillouteux) et, pour les tonneaux, le Mojave ; aucun sur le sable, le sel ou les lits de rivière. Vus dans `arizona-side-afternoon` : c'est l'image la plus « western » du lot. Reste : vert peut-être un peu vif, coût en triangles de près (982 à 1 286 par modèle) à surveiller |
+| 77 | Nuit lisible | `[~]` | 08, 15 | `a828234` puis `e21b09c` : sous la lune la roche rouge restait rouge vif et le premier plan se couvrait de taches. La lune est plus bleue, les tons sombres et rouges perdent leur couleur (calcul glissé dans l'étalonnage, sans passe ni variable de plus), le relief exagéré du sable et des cailloux peints s'efface la nuit. Vu sur `border-night`, `border-road-night`, `arizona-night`. Reste : premier plan encore un peu rose face à la lune |
+| 78 | Ombres précalculées du relief sans dents de scie | `[~]` | 12 | `1bf68f9`, `src/survey.ts` : l'horizon de chaque point est sondé à des distances espacées de 16 % ; le bord d'une falaise tombait entre deux sondes, vu un cran trop loin d'un point à son voisin, et son ombre finissait en créneaux. Le bord est maintenant cherché par dichotomie (3 pas) entre les deux sondes. Vu au pied du volcan de l'Atacama : les créneaux deviennent des stries douces. Coût dans les workers : mesuré avec le trajet (mesure 10) |
 
 ## Audit de l'existant (lot 00)
 
@@ -627,6 +630,19 @@ place) : sur une machine à la limite, ce surcoût peut donc se traduire par une
 des images en moins.** C'est à regarder sur le portable (point 4 ci-dessous), et c'est la raison d'être des profils
 graphiques du lot 06.
 
+**Mesure 9, 26/12 vers 17h30 — pierres et touffes en vrai relief (build `refonte-k`).** Deux lectures.
+
+- Interrupteur dans le même trajet (`FLAGS=cover`, même commande que la mesure 8) : 7,20 ms par image avec, 7,07 ms
+  sans, soit **0,11 ± 0,02 ms (1,5 %)** sur 115 blocs de 30 images.
+- Trajet complet à 300 km/h (`npm run ride`, puce intégrée, 2 cœurs), arrêté après deux tours sur trois pour libérer
+  la machine : `refonte-j` (sans les pierres) 88,3 puis 87,6 images par seconde ; `refonte-k` dans le même monde 86,0
+  puis 86,6 ; 95 % des images en 16 à 16,1 ms dans les deux cas ; terrain 166 à 176 ms par seconde ; monde 100 % complet
+  et 100 % fin partout. L'écart (1,5 à 2 %) est celui que l'interrupteur annonce.
+
+**Piège : `npm run ride` roule en génération 3 tant que l'adresse ne dit pas `gen=`.** La variante nommée `k5` de ce
+trajet était donc `refonte-k` en génération 3, pas en génération 5. Le coût du relief de la génération 5 (falaises sur
+talus, dunes à crête) reste à mesurer avec `?gen=5` écrit dans `VARIANTS`.
+
 ### À vérifier sur le portable de référence
 
 Tout ce qui précède n'a été mesuré que sur la tour. À faire sur le portable (i7-8665U, UHD 620, Chrome Linux, 1920×1080) :
@@ -642,6 +658,25 @@ Tout ce qui précède n'a été mesuré que sur la tour. À faire sur le portabl
 ## Décisions artistiques et techniques
 
 Journal daté, la plus récente en haut.
+
+- 26/12/2026 — **Dunes : un seul angle pour le versant d'avalanche.** Le sable sec ne tient pas plus raide que 33° ;
+  une dune dont le versant sous le vent dépasse cet angle se lit comme de la roche, et le sol la peignait d'ailleurs en
+  roche. Plutôt que de fixer la part de la dune que prend ce versant (trop raide pour les grandes dunes, mou pour les
+  petites), sa longueur est calculée d'après la hauteur de la dune : la crête est une arête nette partout, et le versant
+  a partout la même pente. Côté sol, là où il n'y a que du sable loin de toute pierre, il faut un vrai mur pour passer
+  en roche.
+- 26/12/2026 — **Nuit : on retire le rouge plutôt qu'on n'assombrit.** La nuit du jeu est une « nuit américaine » de
+  cinéma : claire, bleue, lisible en roulant. Ce qui la trahissait, c'était la roche restée rouge vif et le premier plan
+  rose. La lune éclaire plus bleu, et l'étalonnage retire leur couleur aux tons sombres et rouges, de plus en plus à
+  mesure que la nuit tombe. Aucune variable ni passe de plus : la part de nuit est déduite de l'exposition, qui
+  l'accompagne déjà.
+- 26/12/2026 — **Cactus fabriqués, pas téléchargés.** Les saguaros et les cactus tonneaux sont générés au chargement,
+  dans le dessin de Pete (côtes marquées, volumes simples, aucune texture). Ils n'existent qu'en génération 5 : en
+  ajouter au décor des anciens mondes aurait déplacé leurs obstacles.
+- 26/12/2026 — **Un lieu de référence peut avoir une adresse par génération.** Les grandes formes (buttes fendues,
+  volcans, monolithes) sont posées à partir du point de départ du monde. Dès qu'un changement de relief déplace ce
+  point de départ, elles sont rebattues ailleurs. Les scènes de `tools/reference-scenes.json` portent donc, quand il le
+  faut, un bloc `gen5` avec le lieu équivalent dans la génération 5.
 
 - 26/12/2026 — **Cailloux : ce qu'on voit d'un caillou, c'est la face tournée vers soi.** Un caillou dessiné à plat sur
   le sol montre aussi le côté qu'un vrai caillou cacherait derrière lui. Dès que la lumière vient de derrière la caméra,
@@ -690,6 +725,14 @@ Depuis la critique : `00f080a` (**génération 5 du relief**, `LATEST = 5` dans 
 `src/features.ts`, mesas régionales dans `World.raw()` de `src/worldgen.ts`, tout sous `this.gen > 4`), `f4bb645`
 (**pierres et touffes en relief**, `src/cover.ts`, `Terrain.probe`, interrupteur `render=no-cover`). L'outil de scènes
 accepte `--gen 5` pour photographier les mêmes lieux dans une autre génération. Build de mesure : `refonte-k`.
+
+Depuis le relevé précédent, toujours dans `wip/refonte` : `05ae9bb` (dunes de la génération 5), `08f3ffc` (cactus,
+`src/cactus.ts`, semés par `src/scatter.ts`), `4a28fcf` (fissures irrégulières, sable des replats, versant de dune),
+`a828234` (relief du sable `sand.relief`, lune `ambient.moon`, désaturation de nuit `grade.dim` dans `src/grade.ts`),
+`744e4a5` (falaises lointaines, remise à zéro des pierres), `7f0867d` (lieux `gen5` des scènes), `1bf68f9` (ombres sans
+dents de scie, `src/survey.ts`), `2098a2a` (pierres allégées), `e21b09c` (cailloux peints la nuit). Build de mesure :
+`refonte-l`. Générations 1 à 4 revérifiées identiques au bit près après ces commits (12 comparaisons de 30 000
+valeurs, 0 écart).
 
 Le style par défaut est `USUAL = 'legacy'` dans `src/look.ts` : fusionner la branche ne change rien à l'écran, sauf
 pendant les événements qui demandent des nuages (ils ont maintenant de vrais nuages au-dessus de leurs ombres). Un
@@ -799,6 +842,18 @@ node tools/reference-scenes.mjs bench-results/refonte/essais/<nom> --url http://
 
 ## Problèmes rencontrés
 
+- **Retoucher le relief de la génération 5 a déplacé le départ du monde 177, et toutes ses grandes formes avec lui.**
+  Le jeu choisit le point de départ en notant des lieux candidats d'après leur relief ; les grandes formes sont ensuite
+  posées par rapport à ce départ. En redessinant les dunes, le départ du monde 177 est passé de (−2699, 4125) à
+  (−1167, 3357) : la butte de `arizona-afternoon` avait disparu de la photo, remplacée par une plaine. Le monde 42 n'a
+  pas bougé. Deux conséquences : les scènes ont maintenant un lieu propre à la génération 5 (voir « Décisions »), et
+  **le relief de la génération 5 ne doit plus bouger d'ici la publication**, sauf à refaire ce repérage. Après la
+  publication, tout changement de relief demandera une génération 6. Outils de repérage (temporaires, hors git) :
+  liste des régions par désert et liste des grandes formes d'un monde, à travers le navigateur.
+- **Node ne sait pas exécuter directement les sources du jeu ici** (propriétés déclarées dans les constructeurs,
+  imports sans extension) : pour interroger le générateur du monde, passer par une page du serveur de développement
+  (`window.__game.terrain.generator`), pas par un script Node.
+
 - **La première scène d'une série `--looks` sortait sans cumulus et avec un air neutre.** L'outil change de style avec
   le jeu à l'arrêt ; or tant que l'ancien style était actif, le jeu ne retenait pas dans quel désert on se trouvait, et
   le nouveau style repartait de parts de déserts périmées. Corrigé dans `Daylight.place()` (`8f21c26`). Les comparaisons
@@ -817,10 +872,13 @@ node tools/reference-scenes.mjs bench-results/refonte/essais/<nom> --url http://
 
 ## Prochaines actions
 
-1. **Formes du relief (défaut 1 de la critique)** : génération 5. Profil des mesas (corniche dure en falaise, puis
-   talus d'éboulis), contour entamé par des ravines, crêtes de dunes. Les anciens liens gardent leur génération.
-2. **Premiers plans (défaut 2)** : pierres et plantes en vrai relief, sans collision ; plans intermédiaires.
-3. Refaire les 30 scènes, les regarder, nouvelle critique indépendante.
-4. Vérifier la compilation des shaders sous l'écran de chargement, les tests, le build ; fusionner `wip/refonte` dans
-   `main` avec le style contrasté par défaut ; publier ; vérifier la production : jalon 2.
+1. Mesure 10 (trajet à 300 km/h, jeu publié contre `refonte-l` en générations 4 et 5) : lire le résultat, alléger si
+   le relief de la génération 5 ou les ombres affinées coûtent trop aux workers.
+2. Refaire les 30 scènes en génération 5 (`--gen 5`), les regarder une à une, nouvelle critique indépendante.
+3. Défauts connus à traiter avant ou juste après le jalon 2 : couture du relief lointain dans les scènes de la
+   frontière, identité du Mojave et de l'Atacama (les deux plus faibles), cailloux peints étirés sur les talus raides,
+   vert des cactus, plumets de sable sur les crêtes.
+4. Vérifier la compilation des shaders sous l'écran de chargement (cactus, cailloux), les tests, le build ; fusionner
+   `wip/refonte` dans `main` avec le style contrasté et la génération 5 par défaut ; publier ; vérifier la production :
+   jalon 2.
 5. Identité des six déserts, cycle jour / nuit, météo, puis le récit environnemental du Chiendent.

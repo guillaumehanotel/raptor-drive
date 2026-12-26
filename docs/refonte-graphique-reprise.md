@@ -10,7 +10,7 @@ Fiche courte pour une session qui arrive sans mémoire. Le détail est dans [ref
 4. `.claude/skills/performance/SKILL.md` avant de toucher à quoi que ce soit qui tourne à chaque image.
 5. `docs/suivi-chiendent.md` seulement pour un bug du Chiendent : cette mission-là est close.
 
-## Où on en est (26/12/2026, soir)
+## Où on en est (26/12/2026, fin de soirée)
 
 - **Chiendent : terminé, en ligne et vérifié** (`4ccae52` pour le code, `43a58bc` pour le suivi ; quatre familles).
   Jalon 1 atteint. Plus rien à faire dessus, sauf un bug signalé.
@@ -26,27 +26,28 @@ Fiche courte pour une session qui arrive sans mémoire. Le détail est dans [ref
     contreforts, sommets à deux niveaux, mesas régionales refaites. Générations 1 à 4 vérifiées identiques au bit près.
   - `f4bb645` **pierres et touffes en relief** autour de la caméra (`src/cover.ts`), ombres portées de près ;
     éclairage du décor sous la lune corrigé. Coût : 0,11 ms par image sur la puce intégrée de la tour.
-- **En cours, pas encore commité dans `wip/refonte`** (dossier de travail de la branche) :
-  - `src/cactus.ts` + `src/scatter.ts` : saguaros et cactus tonneaux procéduraux, semés en génération 5 seulement
-    (Arizona, Mojave). Géométrie vérifiée hors écran, **jamais encore vue à l'image**.
-  - `src/ground.ts` : fissures verticales des parois à largeurs inégales (`blocks()`), sable des replats teinté par la
-    roche, `sand.relief` dans `src/look.ts` (la lumière distingue davantage les versants des dunes). **À juger à
-    l'image**, shaders jamais encore compilés.
+- **Commité depuis dans `wip/refonte`** (tout a été vu à l'image, 0 erreur de shader) : dunes de la génération 5 à
+  crête vive (`05ae9bb`), cactus procéduraux (`08f3ffc`), fissures irrégulières et versants de dune (`4a28fcf`), nuit
+  qui perd son rouge (`a828234`, `e21b09c`), falaises lointaines (`744e4a5`), lieux `gen5` des scènes de référence
+  (`7f0867d`), ombres du relief sans dents de scie (`1bf68f9`), pierres allégées (`2098a2a`). Build de mesure
+  `bench-results/builds/refonte-l`.
+- **Piège découvert : le relief de la génération 5 est gelé.** Le retoucher peut déplacer le point de départ d'un
+  monde, et toutes ses grandes formes avec lui (c'est arrivé au monde 177). Les scènes de référence ont pour cela un
+  lieu `gen5`. Détail dans « Problèmes rencontrés » du suivi.
 - **Décision : pas de publication avant une seconde critique** sur les 30 scènes refaites en génération 5. Le style
   par défaut reste `legacy` tant que le jalon 2 n'est pas prêt.
 
 ## Prochaine action
 
-1. Regarder à l'image ce qui est en cours (cactus, fissures, dunes, replats de nuit) sur le serveur de développement
-   de la branche, corriger, commiter.
-2. Défauts restants de la critique : couture et « mesa fantôme » dans les lointains des scènes `border-*`
-   (`src/skyline.ts`), crêtes de dunes, tronc mort lilas au crépuscule, panaches de sable.
-3. Passer les scènes de référence en génération 5 (`--gen 5`, puis `gen` dans `tools/reference-scenes.json`),
-   replacer celles que le nouveau relief a changées (`mojave-afternoon` au moins), refaire les 30, les regarder,
-   seconde critique indépendante (sous-agent sans mes conclusions).
-4. Jalon 2 : mesures (`npm run ride` avec `?gen=5` explicite : sans lui le trajet se fait en génération 3), shaders
-   compilés sous l'écran de chargement, build, fusion dans `main` avec `contrast` par défaut, publication,
-   vérification de la production.
+1. Lire la mesure 10 du suivi (trajet à 300 km/h : jeu publié contre `refonte-l`, générations 4 et 5). Si elle n'y
+   est pas, la relancer : commande dans le suivi, `gen=` écrit dans chaque variante.
+2. Refaire les 30 scènes en génération 5, depuis le dossier de travail de la branche :
+   `node tools/reference-scenes.mjs <dossier absolu> --url http://127.0.0.1:<port>/ --query "look=contrast" --gen 5`,
+   les regarder une à une, puis seconde critique indépendante (sous-agent sans mes conclusions).
+3. Défauts connus : couture du relief lointain dans les scènes `border-*` (`src/skyline.ts`), Mojave et Atacama sans
+   identité forte, cailloux peints étirés sur les talus raides, vert des cactus, plumets de sable sur les crêtes.
+4. Jalon 2 : shaders compilés sous l'écran de chargement, tests, build, fusion dans `main` avec `contrast` et la
+   génération 5 par défaut, publication, vérification de la production.
 
 ## Rappels qui évitent une erreur
 
