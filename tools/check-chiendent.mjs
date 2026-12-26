@@ -80,7 +80,9 @@ try {
       const g = window.__game, z = g.zombies, out = {};
       for (const [family, uruk] of window.FAMILIES) {
         window.calm();
-        const car = g.vehicle, depth = car.collider.halfExtents().z, breed = z.pick(uruk, 1, z.cast), design = breed.blueprint.design;
+        // One that wears something a blow can knock off, if this desert has one of that family.
+        const pool = uruk < 0 ? z.cast.plain : z.cast.bands[uruk];
+        const car = g.vehicle, depth = car.collider.halfExtents().z, breed = pool.find((one) => one.blueprint.design.loose?.length) ?? z.pick(uruk, 1, z.cast), design = breed.blueprint.design;
         const w = z.spawn(window.at(0, depth + 0.4 + design.long), breed);
         w.root.rotation.y = w.yaw = Math.PI;
         w.pause = true;
@@ -90,7 +92,7 @@ try {
         const doll = z.fallen[0]?.doll, start = doll && { ...doll.position() };
         const hit = z.fallen.length, parts = doll?.size, made = g.world.impulseJoints.len() - joints;
         const stain = g.dirt.count.value, tone = g.dirt.tones[0].toArray(), bits = z.blood.flakes.mesh.count;
-        let most = 0, finite = true, seen = false, end = start;
+        let most = 0, finite = true, seen = false, shedFollow = true, end = start;
         // Thrown further than 92 m from the vehicle, a body is taken away: nothing of it may be asked after that.
         const there = () => z.fallen.some((entry) => entry.doll === doll);
         for (let k = 0; k < 6 && doll && there(); k++) {
@@ -109,13 +111,19 @@ try {
         if (kept) {
           window.look([end.x - 8, end.y + 2, end.z], [end.x, end.y, end.z]);
           z.draw(g.camera, 1 / 60);
-          // All of them but the first, which stays where the creature stood: nothing is drawn with it.
-          const core = new window.V().copy(doll.position()), bones = w.body.skeleton.bones.slice(1);
+          // All of them but the first, which stays where the creature stood: nothing is drawn with it. What it wore and
+          // lost (a hat, a sign, a tyre) has flown its own way: that bone is held by its own body, to the centimetre.
+          const core = new window.V().copy(doll.position()), flown = new Set(doll.loose.map((one) => one.bone));
+          const bones = w.body.skeleton.bones.slice(1).filter((bone) => !flown.has(bone));
           seen = bones.every((bone) => bone.getWorldPosition(new window.V()).distanceTo(core) < design.tall + design.long * 2 + 1.5);
+          shedFollow = doll.loose.every(({ bone, body, offset }) => {
+            const held = new window.V().copy(offset).applyQuaternion(body.rotation()).add(body.translation());
+            return Number.isFinite(held.x + held.y + held.z) && bone.getWorldPosition(new window.V()).distanceTo(held) < 0.02;
+          });
         }
         const floor = end && g.terrain.height(end.x, end.z);
         out[family] = {
-          hit, parts, expected: design.parts.length, joints: made, stain, sap: tone[1] > tone[0] * 0.3 || tone[2] > tone[0] * 0.2, bits, finite, seen,
+          hit, parts, expected: design.parts.length, joints: made, shed: doll?.shed ?? 0, wears: (design.loose ?? []).length, shedFollow, stain, sap: tone[1] > tone[0] * 0.3 || tone[2] > tone[0] * 0.2, bits, finite, seen,
           landed: kept && doll.landed, kept, travel: end ? +(end.z - start.z).toFixed(1) : 0, rise: +most.toFixed(2), rest: end ? +(end.y - floor).toFixed(2) : null, struck: doll?.struck,
         };
         z.clear();
@@ -126,7 +134,7 @@ try {
     console.log(`${kmh} km/h`, JSON.stringify(result));
     for (const [family, r] of Object.entries(result)) report(`${family} percuté à ${kmh} km/h`, {
       hit: r.hit === 1, parts: r.parts === r.expected, joints: r.joints === r.expected - 1, stain: r.stain === 1, sap: r.sap, bits: r.bits > 0,
-      finite: r.finite, bonesFollow: r.seen || !r.kept, struck: !!r.struck, travel: r.travel > (kmh >= 80 ? 2 : 0.3), landed: r.landed || kmh >= 220,
+      finite: r.finite, bonesFollow: r.seen || !r.kept, shedFollow: r.shedFollow, shed: r.shed <= r.wears && (kmh < 80 || r.shed === r.wears), struck: !!r.struck, travel: r.travel > (kmh >= 80 ? 2 : 0.3), landed: r.landed || kmh >= 220,
       keptUnder200: r.kept || kmh >= 220, onTheGround: r.rest === null || (r.rest > -0.6 && (r.rest < 2.5 || kmh >= 150)), removed: r.removed,
     });
   }

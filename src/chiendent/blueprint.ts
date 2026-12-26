@@ -39,12 +39,21 @@ export interface Blueprint {
   sphere: THREE.Sphere;
 }
 
+/** The most triangles a creature may have: from close, at mid distance, in a horde. */
+export const BUDGET = [4500, 1800, 700];
+/** What a creature too heavy for its budget saves on its round shapes, step after step: a body full of leaves that also wears three things. */
+const THRIFT = [0, 0.12, 0.24, 0.36];
+
 /** Grows a genome, pausing between its pieces so that nothing holds an image for long. */
 export function* draft(genome: Genome): Generator<void, Blueprint, void> {
   const species = SPECIES[genome.plan], design = species.design(genome), meshes: THREE.BufferGeometry[] = [];
-  for (const detail of [1, 0.5, 0.25]) {
-    const sculpt = new Sculpt();
-    yield* species.grow(genome, design, sculpt, detail);
+  for (const [level, detail] of [1, 0.5, 0.25].entries()) {
+    let sculpt = new Sculpt();
+    for (const thrift of THRIFT) {
+      sculpt = new Sculpt();
+      yield* species.grow(genome, design, sculpt, detail, thrift);
+      if (sculpt.triangles <= BUDGET[level]) break;
+    }
     meshes.push(sculpt.geometry());
     yield;
   }

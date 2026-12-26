@@ -150,17 +150,48 @@ try {
     test(`validation · ${named(plan)} : un gène manquant, non fini ou fractionnaire là où un entier est attendu est signalé`, () => {
       const missed = [];
       for (const { section, name, about, path } of list) {
-        if (!caught((genome) => { delete genome[section][name]; })) missed.push(`${path} absent`);
+        // A gene that came after the first genomes were written may be missing: it then has its lowest value (next test).
+        if (!about.optional && !caught((genome) => { delete genome[section][name]; })) missed.push(`${path} absent`);
         for (const value of [NaN, Infinity, null, '0.5']) if (!caught((genome) => { genome[section][name] = value; })) missed.push(`${path} = ${JSON.stringify(value)}`);
         if (about.whole && !caught((genome) => { genome[section][name] = about.min + 0.5; })) missed.push(`${path} = ${about.min + 0.5}, entier attendu`);
       }
-      for (const section of SECTIONS) if (Object.keys(schema[section]).length) {
+      for (const section of SECTIONS) if (Object.values(schema[section]).some((about) => !about.optional)) {
         let threw = '';
         try { if (!caught((genome) => { delete genome[section]; })) missed.push(`section ${section} absente`); } catch (error) { threw = error.message; }
         if (threw) missed.push(`section ${section} absente : unfit lève « ${threw} » au lieu de la signaler`);
       }
       none(missed, 'défauts non signalés');
       return `${list.length} gènes, ${SECTIONS.length} sections`;
+    });
+    test(`compatibilité · ${named(plan)} : un génome écrit avant les accessoires reste sain et donne la même créature nue`, () => {
+      const late = list.filter(({ about }) => about.optional), sections = [...new Set(late.map(({ section }) => section))], bad = [];
+      sure(late.length, 'aucun gène facultatif dans ce schéma');
+      for (const now of healthy(plan, 6)) {
+        // As it is written today with nothing on, and as it was written before: without those genes, then without their sections.
+        const bare = lab.copy(now);
+        for (const { section, name, about } of late) bare[section][name] = about.min;
+        const before = [lab.copy(bare), lab.copy(bare)];
+        for (const { section, name } of late) delete before[0][section][name];
+        for (const section of sections) if (Object.values(schema[section]).every((about) => about.optional)) delete before[1][section];
+        const wanted = lab.grow(bare);
+        for (const [k, old] of before.entries()) {
+          const where = `graine ${now.seed}, ${k ? 'sections absentes' : 'gènes absents'}`;
+          const found = lab.unfit(old);
+          if (found.length) { bad.push(`${where} : ${found[0]}`); continue; }
+          let read;
+          try { read = lab.decode(JSON.stringify(old)); } catch (error) { bad.push(`${where} : decode lève « ${error.message} »`); continue; }
+          if (!isDeepStrictEqual(lab.complete(read, schema), bare)) { bad.push(`${where} : relu et complété, il diffère du même génome sans rien sur lui (${changed(bare, read).join(', ')})`); continue; }
+          const grown = lab.grow(old);
+          for (const level of LEVELS) {
+            const a = wanted[level].attributes.position.array, b = grown[level].attributes.position.array;
+            if (a.length !== b.length || a.some((value, i) => value !== b[i])) { bad.push(`${where} : maillage ${level} différent`); break; }
+          }
+          lab.discard(grown);
+        }
+        lab.discard(wanted);
+      }
+      none(bad, 'anciens génomes mal relus');
+      return `${late.length} gènes facultatifs, 6 génomes × 2 écritures`;
     });
     test(`validation · ${named(plan)} : un gène inconnu est signalé`, () => {
       const missed = SECTIONS.filter((section) => !caught((genome) => { genome[section].unknownGene = 0.5; }));
@@ -467,7 +498,8 @@ try {
 
   // --- Who lives where -------------------------------------------------------------------------------------------------
   if (existsSync(BANK)) {
-    const { roster, HABITAT_COUNT } = await lab.load('/src/chiendent/roster.ts'), bank = read(lab);
+    const { roster, HABITAT_COUNT, FINDS: _finds } = await lab.load('/src/chiendent/roster.ts'), bank = read(lab);
+    const habitats = { ...(await lab.load('/src/chiendent/habitats.ts')), FINDS: _finds };
     const WORLDS = [1, 2, 7, 123, 424242, 20261226, 4294967295];
     const same = (a, b) => JSON.stringify({ ...a, appearance: { ...a.appearance, dust: 0 } }) === JSON.stringify({ ...b, appearance: { ...b.appearance, dust: 0 } });
 
@@ -491,6 +523,46 @@ try {
       }
       none(bad, 'peuplements fautifs');
       return `${count} créatures sur ${WORLDS.length} mondes`;
+    });
+
+    test('peuplement : ce que portent les créatures vient surtout du désert où on les croise, et la moitié environ ne porte rien', () => {
+      const { FINDS } = habitats, bad = [];
+      const wornBy = (genome) => Object.entries(lab.SPECIES[genome.plan].things ?? {}).map(([slot, things]) => things[(genome.gear?.[slot] ?? 0) - 1]).filter(Boolean);
+      // Every thing a family can wear has a name, and is found somewhere.
+      for (const plan of PLANS) {
+        const { schema, things = {} } = lab.SPECIES[plan];
+        for (const [slot, gene] of Object.entries(schema.gear)) {
+          if ((things[slot] ?? []).length !== gene.max) bad.push(`${named(plan)} : ${slot} a ${gene.max} valeurs et ${(things[slot] ?? []).length} noms`);
+          for (const thing of things[slot] ?? []) if (!FINDS.some((finds) => finds.includes(thing))) bad.push(`${named(plan)} : « ${thing} » ne se trouve dans aucun désert`);
+        }
+      }
+      // In the bank, what a creature wears is found where its colour is at home.
+      let worn = 0, home = 0;
+      for (const plan of PLANS) for (const genome of bank.genomes[plan]) for (const thing of wornBy(genome)) {
+        worn++;
+        if (habitats.homes(plan, genome.appearance.palette).some((finds) => finds.includes(thing))) home++;
+      }
+      sure(home >= worn * 0.75, `banque : ${home} objets sur ${worn} viennent d’un désert où leur porteur est chez lui`);
+      // In a world, desert by desert.
+      let all = 0, dressed = 0, things = 0, local = 0;
+      for (let climate = 0; climate < HABITAT_COUNT; climate++) {
+        let here = 0, found = 0, count = 0, clothed = 0;
+        for (const world of WORLDS) for (const genome of roster(world, climate).genomes) {
+          const wears = wornBy(genome);
+          count++;
+          if (wears.length) clothed++;
+          if (wears.length > 3) bad.push(`monde ${world}, désert ${climate} : graine ${genome.seed} porte ${wears.length} objets`);
+          here += wears.length;
+          found += wears.filter((thing) => FINDS[climate].includes(thing)).length;
+        }
+        if (found < here * 0.55) bad.push(`désert ${climate} : ${found} objets sur ${here} sont du lieu`);
+        if (clothed < count * 0.2 || clothed > count * 0.7) bad.push(`désert ${climate} : ${clothed} créatures habillées sur ${count}`);
+        all += count; dressed += clothed; things += here; local += found;
+      }
+      none(bad, 'garde-robes fautives');
+      sure(local >= things * 0.7, `${local} objets sur ${things} viennent du désert où on les croise`);
+      sure(dressed > all * 0.3 && dressed < all * 0.6, `${dressed} créatures habillées sur ${all}`);
+      return `${local} objets du lieu sur ${things}, ${dressed} créatures habillées sur ${all}`;
     });
 
     test('peuplement : le même monde donne toujours les mêmes créatures, un autre monde en donne d’autres', () => {

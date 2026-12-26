@@ -6,8 +6,8 @@ export const VERSION = 1;
 export type Plan = 'wilted' | 'beet' | 'spider';
 export const PLANS: readonly Plan[] = ['wilted', 'beet', 'spider'];
 
-/** The six kinds of genes: what it is made of, its sizes, how it walks, how it takes a hit, what it looks like, what it wants. */
-export const SECTIONS = ['anatomy', 'morphology', 'gait', 'physics', 'appearance', 'behavior'] as const;
+/** The kinds of genes: what it is made of, its sizes, how it walks, how it takes a hit, what it looks like, what it wants, what it has picked up. */
+export const SECTIONS = ['anatomy', 'morphology', 'gait', 'physics', 'appearance', 'behavior', 'gear'] as const;
 export type Section = typeof SECTIONS[number];
 
 export interface Gene {
@@ -15,6 +15,8 @@ export interface Gene {
   max: number;
   /** A count or a choice in a list, never a fraction. */
   whole?: boolean;
+  /** Came after the first genomes were written: one that lacks it is sound, and has the lowest value. */
+  optional?: boolean;
   /** For the laboratory. */
   about: string;
 }
@@ -33,8 +35,8 @@ const fit = (value: number, gene: Gene) => round(Math.min(gene.max, Math.max(gen
 /** Every gene back within its bounds. */
 export function repair(genome: Genome, schema: Schema): Genome {
   for (const section of SECTIONS) for (const [name, gene] of Object.entries(schema[section])) {
-    const value = genome[section][name];
-    genome[section][name] = fit(Number.isFinite(value) ? value : (gene.min + gene.max) / 2, gene);
+    const value = (genome[section] ??= {})[name];
+    genome[section][name] = fit(Number.isFinite(value) ? value : gene.optional ? gene.min : (gene.min + gene.max) / 2, gene);
   }
   return genome;
 }
@@ -68,7 +70,7 @@ export function conceive(plan: Plan, seed: number, { schema, tend, correlate }: 
   if (!kin) return genome;
   // The stranger it would have been, drawn towards its elder gene by gene.
   for (const section of SECTIONS) for (const [name, gene] of Object.entries(schema[section])) {
-    const elder = kin[section][name], value = genome[section][name];
+    const elder = kin[section]?.[name], value = genome[section][name];
     if (elder === undefined) continue;
     genome[section][name] = fit(gene.whole ? (own[`${section}/${name}`] ? value : elder) : elder + (value - elder) * spread, gene);
   }
@@ -83,6 +85,7 @@ export function problems(genome: Genome, schema: Schema): string[] {
   for (const section of SECTIONS) {
     for (const [name, gene] of Object.entries(schema[section])) {
       const value = genome[section]?.[name];
+      if (value === undefined && gene.optional) continue;
       if (!Number.isFinite(value)) found.push(`${section}.${name} manque`);
       else if (value < gene.min - 1e-9 || value > gene.max + 1e-9) found.push(`${section}.${name} = ${value}, hors de ${gene.min}..${gene.max}`);
       else if (gene.whole && !Number.isInteger(value)) found.push(`${section}.${name} = ${value}, attendu entier`);
@@ -99,28 +102,39 @@ export function mutate(genome: Genome, schema: Schema, correlate: (genome: Genom
   for (const section of only ?? SECTIONS) for (const [name, gene] of Object.entries(schema[section])) {
     if (!rng.chance(rate)) continue;
     const span = gene.max - gene.min;
+    // A genome written before this gene existed has its lowest value.
+    const value = (child[section] ??= {})[name] ?? gene.min;
+    // Things worn are swapped, not nudged: another thing of that slot, or nothing.
+    if (section === 'gear') { child[section][name] = gene.min + ((value - gene.min + 1 + rng.int(0, Math.max(0, span - 1))) % (span + 1)); continue; }
     child[section][name] = gene.whole
-      ? fit(child[section][name] + (rng.chance(0.5) ? 1 : -1) * Math.max(1, Math.round(span * strength * rng.next())), gene)
-      : fit(child[section][name] + rng.bell() * span * strength, gene);
+      ? fit(value + (rng.chance(0.5) ? 1 : -1) * Math.max(1, Math.round(span * strength * rng.next())), gene)
+      : fit(value + rng.bell() * span * strength, gene);
   }
   correlate(child);
   return repair(child, schema);
 }
 
 /** A child of two of the same plan: whole sections tend to come from the same parent, so that what goes together stays together. */
-export function cross(a: Genome, b: Genome, schema: Schema, correlate: (genome: Genome) => void, rng: Rng): Genome {
+export function cross(a: Genome, b: Genome, schema: Schema, correlate: (genome: Genome) => void, rng: Rng, only?: readonly Section[]): Genome {
   if (a.plan !== b.plan) throw new Error(`Croisement impossible entre ${a.plan} et ${b.plan}`);
   const child = copy(a);
   child.seed = (rng.next() * 4294967296) >>> 0;
-  for (const section of SECTIONS) {
+  for (const section of only ?? SECTIONS) {
     const from = rng.chance(0.5) ? a : b, other = from === a ? b : a;
     for (const [name, gene] of Object.entries(schema[section])) {
-      const pick = rng.next();
-      child[section][name] = pick < 0.7 ? from[section][name] : pick < 0.85 ? other[section][name] : fit((a[section][name] + b[section][name]) / 2, gene);
+      // A genome written before this gene existed has its lowest value. Things worn are not blended: half a hat is no hat.
+      const pick = rng.next(), mine = from[section]?.[name] ?? gene.min, theirs = other[section]?.[name] ?? gene.min;
+      (child[section] ??= {})[name] = pick < 0.7 ? mine : pick < 0.85 || section === 'gear' ? theirs : fit((mine + theirs) / 2, gene);
     }
   }
   correlate(child);
   return repair(child, schema);
+}
+
+/** A genome written before some genes existed, as it is written today: those genes at their lowest value. Nothing else moves. */
+export function complete(genome: Genome, schema: Schema): Genome {
+  for (const section of SECTIONS) for (const [name, gene] of Object.entries(schema[section])) if (gene.optional && (genome[section] ??= {})[name] === undefined) genome[section][name] = gene.min;
+  return genome;
 }
 
 export function copy(genome: Genome): Genome {

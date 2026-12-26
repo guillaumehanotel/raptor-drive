@@ -95,7 +95,7 @@ try {
     const { ui, desk, lab } = window, out = {};
     for (const [plan, label] of [['wilted', 'Flétri'], ['beet', 'Betterave'], ['spider', 'Mygale']]) {
       ui.press(label);
-      const genome = desk.genome, count = ['anatomy', 'morphology', 'gait', 'physics', 'appearance', 'behavior'].reduce((sum, section) => sum + Object.keys(genome[section]).length, 0);
+      const genome = desk.genome, count = ['anatomy', 'morphology', 'gait', 'physics', 'appearance', 'behavior', 'gear'].reduce((sum, section) => sum + Object.keys(genome[section]).length, 0);
       const size = ({ design }) => [design.tall, design.wide, design.long].map((v) => v.toFixed(4)).join();
       const controls = [...document.querySelectorAll('#panel details .range')], before = lab.shown[0].blueprint, was = size(before);
       const first = document.querySelector('#panel details[data-section=morphology] input[type=range]'), name = first.closest('label').title.split(' : ')[0];

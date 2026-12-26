@@ -11,14 +11,15 @@ travail après une coupure.
 
 ## Prochaine action
 
-Dans l'ordre (mis à jour le 26/12 à 2h35) :
+Dans l'ordre (mis à jour le 26/12 à 4h20) :
 
 1. ~~Première publication~~ : faite et vérifiée en production le 26/12 à 2h00 (`ab902e8`, preuves dans « État de la production »).
 2. ~~Labo interactif (LOT 14)~~ : fait le 26/12 à 2h35, contrôlé par `tools/check-lab.mjs`.
-3. Maintenant, dans cet ordre : passes artistiques avec planches et relectures indépendantes (LOT 18, le labo sert à ça),
-   accessoires (LOT 12), comportements par famille, outillage d'évolution (LOT 15), quatrième architecture (LOT 16), scénario
-   de performance dédié (LOT 17), validation et déploiement final (LOT 19-20), rapport en 15 points.
-4. Puis la mission 2, sans attendre : `docs/mission-refonte-graphique.md`.
+3. ~~Accessoires (LOT 12)~~ : faits le 26/12 à 4h20, publiés (voir le lot et le journal).
+4. Maintenant, dans cet ordre : passes artistiques avec planches et relectures indépendantes (LOT 18, le labo sert à ça),
+   comportements par famille, outillage d'évolution (LOT 15), quatrième architecture (LOT 16), scénario de performance
+   dédié (LOT 17), validation et déploiement final (LOT 19-20), rapport en 15 points.
+5. Puis la mission 2, sans attendre : `docs/mission-refonte-graphique.md`.
 
 Rappels d'outillage : banque à régénérer **sans** `--allow` après chaque changement d'une espèce
 (`node tools/chiendent/bank.mjs --count 36`, ~2 min, puis `--check --count 36`). Les tests du revolver demandent les anciens
@@ -128,7 +129,20 @@ Retour arrière : `git revert` des seuls commits de la mission (jamais de `push 
 ### Phases E à H
 - [x] LOT 11 — morphologies : banque de **108 génomes validés** (36 par famille, 6 par palette), `src/chiendent/bank.json`,
   refaite à l'identique par `node tools/chiendent/bank.mjs --count 36` ; tout ce qui marche dans le jeu en sort
-- [ ] LOT 12 — accessoires
+- [x] LOT 12 — accessoires (`src/chiendent/gear.ts`, section `gear` du génome, 26/12 à 4h20). Quinze objets à taille réelle,
+  modelés dans le maillage de la créature (zéro appel de dessin en plus), construits avant la patine pour être salis comme elle :
+  casque de chantier, seau, pot de fleurs cassé, pneu, cône, lunettes rondes, lunettes de soudeur, gilet, sac de farine, carton,
+  panneau, bidon, plaque de tôle, bottes dépareillées, fût. Emplacements par famille : Flétri tête / yeux / corps / main / pieds,
+  Betterave tête / dos / corps, Mygale abdomen / avant-corps / pattes. Règles : au plus deux objets (trois pour 15 % des
+  nouveau-nés, jamais plus), carton et bidon incompatibles, une paire de bottes n'est jamais assortie, sous un chapeau les
+  feuilles sortent à plat du bord, une patte bottée n'a ni orteils ni griffe. Probabilités de naissance par emplacement
+  (`HABITS`, 7 à 24 %), objets rares pondérés (pneu, cône, fût). **Perte au choc** : chapeau, pneu, panneau, carton ont leur os
+  et un `LooseSpec` ; au-delà d'une vitesse de tenue (3,5 à 9 m/s) le corps articulé leur donne une pièce physique libre.
+  **Compatibilité** : gènes `optional`, version du génome inchangée, un génome d'avant reste valable et donne la même créature
+  nue (testé, maillages comparés sommet par sommet). **Budget garanti par le générateur** : une créature trop lourde une fois
+  habillée est remodelée avec des formes rondes un peu moins fines (`thrift`, `blueprint.ts`), 0 nouveau-né hors budget sur
+  400 par famille. **Par désert** (`habitats.ts`) : la banque est habillée selon le désert où chaque couleur est chez elle,
+  82 % des objets croisés viennent du désert où on est, une créature sur deux reste nue.
 - [x] LOT 13 — patrimoine régional : `roster(graine du monde, désert)` (`src/chiendent/roster.ts`) donne à chacun des six
   déserts ses 8 créatures (table `HABITATS` : famille dominante, couleur dominante propre à chaque désert, goûts de forme,
   un étranger par famille nombreuse), la poussière du lieu sur elles ; une horde garde les créatures du désert où elle est née ;
@@ -177,6 +191,19 @@ Pas de plantage trouvé. Deux régressions sur les anciens modèles et des trava
 | `npm run ride` mesure désormais avec le Chiendent | `hostiles=classic` documenté dans le README pour comparer avec une version plus ancienne |
 
 ## Journal
+
+- 26/12 4h20 — **LOT 12, accessoires**. Vérifié : `tsc` propre ; `test-chiendent` **110 sur 110** (4 nouveaux : compatibilité
+  des anciens génomes ×3, garde-robes par désert) ; banque régénérée, **corps identiques au chiffre près à la banque publiée**
+  (36/36 ×3), habillées 19 / 19 / 15 sur 36, chaque objet présent au moins une fois, « Banque saine », reproduite à l'identique
+  à la relance ; `check-lab` « Tout est bon » sur le serveur de développement et sur le build ; `check-chiendent` complet « Tout
+  est bon » (31 contrôles, dont le Flétri casqué percuté à 30, 80, 150, 220 et 300 km/h : casque détaché à chaque fois, son os
+  suit sa pièce physique au centimètre) ; `npm run build` ; `check-online` sur le build, carte graphique : « Tout est bon ».
+  Captures regardées : planches par objet et par famille, gros plans des chapeaux, peuples des six déserts pour deux mondes,
+  choc à 80 km/h dans le jeu (casque jaune en l'air au-dessus du Flétri projeté). Défauts trouvés et corrigés en route :
+  feuilles qui traversaient le chapeau, sourcils qui traversaient le casque, lunettes rondes opaques, marque rouge du sac de
+  farine qui ressemblait à du sang (passée en bleu), créature projetée invisible dans le labo (élagage hors champ), 4 Betteraves
+  sur 400 au-dessus du budget une fois habillées, un carton de Mygale 8 cm sous le sol, mutation qui ne changeait jamais un
+  accessoire, `check-chiendent` qui exigeait à tort qu'un chapeau arraché reste près du corps.
 
 - 22h23 — lecture de la mission et des documents, audit du code.
 - 22h45 — Pete photographié dans le labo du revolver pour la direction artistique : formes lisses, textures peintes (lignes sombres,

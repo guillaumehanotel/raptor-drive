@@ -38,6 +38,14 @@ interface Segment {
   phase: number;
 }
 
+/** Something it wore, knocked off: a body of its own, that carries one bone. */
+export interface Shed {
+  bone: THREE.Object3D;
+  body: RAPIER.RigidBody;
+  rest: THREE.Quaternion;
+  offset: THREE.Vector3;
+}
+
 /**
  * The pieces of a creature as they are now, for what hits it: one capsule per piece of its design, wherever its bones are.
  * Same shape as what `anatomy` gives for the models that come from a file.
@@ -61,6 +69,8 @@ export function limbs(root: THREE.Object3D, design: Design, bones: THREE.Object3
  */
 export class Carcass {
   private readonly segments: Segment[] = [];
+  /** What it wore and lost at the blow: each thing with its own body, and the bone that follows it. */
+  readonly loose: Shed[] = [];
   age = 0;
   landed = false;
   private splashIn = 0;
@@ -154,6 +164,35 @@ export class Carcass {
     if (speed > 9 && list[index].spec.role !== 'core' && list[index].spec.role !== 'trunk') {
       this.segments[index].tone = 0.05;
       for (const limb of this.segments) if (limb.parent === index) limb.tone = 0.05;
+    }
+    // What it wore comes off if the hit is hard enough, and goes its own way: the rest of it stays on its bones.
+    for (const item of design.loose ?? []) {
+      if (speed < item.hold) continue;
+      const bone = root.getObjectByName(design.bones[item.bone].name);
+      if (!bone) continue;
+      const scale = root.scale.x, rest = bone.getWorldQuaternion(new Q());
+      const center = new V().subVectors(item.at, design.bones[item.bone].at).applyMatrix4(bone.matrixWorld).add(hit.carry);
+      const offset = new V().setFromMatrixPosition(bone.matrixWorld).add(hit.carry).sub(center);
+      // Lighter than what wore it: it leaves faster and higher, tumbling.
+      const v = launch.clone().multiplyScalar(0.85 + 0.35 * Math.random());
+      v.y += speed * (0.1 + 0.14 * Math.random());
+      v.addScaledVector(this.left, speed * 0.16 * (Math.random() - 0.5));
+      const body = world.createRigidBody(
+        RAPIER.RigidBodyDesc.dynamic()
+          .setTranslation(center.x, center.y, center.z)
+          .setLinvel(v.x, v.y, v.z)
+          .setAngvel({ x: 9 * (Math.random() - 0.5), y: 6 * (Math.random() - 0.5), z: 9 * (Math.random() - 0.5) })
+          .setAngularDamping(0.5)
+          .setLinearDamping(0.1)
+          .setCcdEnabled(true),
+      );
+      world.createCollider(
+        RAPIER.ColliderDesc.cylinder(Math.max(0.02, item.half * scale), item.radius * scale)
+          .setRotation(new Q().setFromUnitVectors(up, this.axis.copy(item.axis).applyQuaternion(rest).normalize()))
+          .setCollisionGroups(0x0004fffb).setFriction(0.6).setRestitution(0.3).setMass(item.mass * scale ** 3),
+        body,
+      );
+      this.loose.push({ bone, body, rest, offset });
     }
     const target = this.segments[index].body;
     target.applyImpulseAtPoint(direction.multiplyScalar(target.mass() * speed * 0.42 * (1 - 0.5 * heavy)), point.clone().add(hit.carry), true);
@@ -262,8 +301,12 @@ export class Carcass {
     if (outward > back) body.setAngvel(this.speed.addScaledVector(axis, back - outward), true);
   }
 
-  /** How many rigid bodies it costs. */
+  /** How many pieces hold together. */
   get size(): number { return this.segments.length; }
+  /** How many things it wore have come off. */
+  get shed(): number { return this.loose.length; }
+  /** How many rigid bodies it costs. */
+  get bodies(): number { return this.segments.length + this.loose.length; }
 
   before(vehicle: THREE.Vector3): boolean {
     const distance = vehicle.distanceToSquared(this.position());
@@ -272,6 +315,7 @@ export class Carcass {
       this.frozen = false;
       this.quiet = 0;
       for (const { body } of this.segments) body.wakeUp();
+      for (const { body } of this.loose) body.wakeUp();
     }
     const far = distance > (this.far ? 14 : 18) ** 2;
     if (far !== this.far) {
@@ -280,6 +324,7 @@ export class Carcass {
         body.setAdditionalSolverIterations(far ? 0 : 4);
         body.enableCcd(!far || !this.landed);
       }
+      for (const { body } of this.loose) body.enableCcd(!far);
     }
     if (this.landed) this.grounded += this.world.timestep;
     this.muscles();
@@ -340,6 +385,7 @@ export class Carcass {
       this.pose(true);
       this.frozen = true;
       for (const { body } of this.segments) body.sleep();
+      for (const { body } of this.loose) body.sleep();
     }
   }
 
@@ -357,9 +403,17 @@ export class Carcass {
       if (bone === this.segments[0].bone) bone.position.copy(parent.worldToLocal(this.axis.copy(offset).applyQuaternion(rot).add(body.translation())));
       bone.quaternion.copy(parent.getWorldQuaternion(this.inverse).invert().multiply(rot).multiply(rest));
     }
+    // What came off, once what it was on has its place.
+    for (const { body, bone, offset, rest } of this.loose) {
+      const rot = this.relative.copy(body.rotation()), parent = bone.parent!;
+      parent.updateWorldMatrix(true, false);
+      bone.position.copy(parent.worldToLocal(this.axis.copy(offset).applyQuaternion(rot).add(body.translation())));
+      bone.quaternion.copy(parent.getWorldQuaternion(this.inverse).invert().multiply(rot).multiply(rest));
+    }
   }
 
   dispose(): void {
     for (const part of this.segments) this.world.removeRigidBody(part.body);
+    for (const part of this.loose) this.world.removeRigidBody(part.body);
   }
 }

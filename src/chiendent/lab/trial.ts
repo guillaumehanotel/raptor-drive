@@ -21,6 +21,8 @@ export interface Outcome {
   trial: string;
   struck: string;
   pieces: number;
+  /** How many things it wore came off. */
+  shed: number;
   joints: number;
   /** m from where it stood, at the furthest; m above the ground, at the highest. */
   far: number;
@@ -132,7 +134,7 @@ export class Trial {
 
   private begin(trial: string): void {
     this.age = 0;
-    this.outcome = { trial, struck: '', pieces: 0, joints: 0, far: 0, high: 0, rest: null };
+    this.outcome = { trial, struck: '', pieces: 0, shed: 0, joints: 0, far: 0, high: 0, rest: null };
   }
 
   /** Down: the bones are handed over to the physics. The piece nearest to `point` takes the hit. */
@@ -143,8 +145,10 @@ export class Trial {
     list.forEach(({ center }, k) => { const d = center.distanceToSquared(point); if (d < near) { near = d; index = k; } });
     const joints = this.world.impulseJoints.len();
     const local = vehicle ? point.clone().sub(new V().copy(this.chassis.translation())).setY(point.y) : point.clone().sub(body.root.position);
+    // Once thrown, it is no longer where three.js would look for it to decide whether it is in the picture.
+    body.near.frustumCulled = body.mid.frustumCulled = false;
     this.doll = new Carcass(this.world, body.root, design, { limbs: list, index, local, point: point.clone(), normal: normal.clone(), carry: new V(), wheel: false }, velocity, { heavy: breed.heavy, sap: breed.sap });
-    Object.assign(this.outcome!, { struck: this.doll.struck, pieces: this.doll.size, joints: this.world.impulseJoints.len() - joints });
+    Object.assign(this.outcome!, { struck: this.doll.struck, pieces: this.doll.size, shed: this.doll.shed, joints: this.world.impulseJoints.len() - joints });
   }
 
   private place(at: THREE.Vector3, yaw: number): void {
@@ -211,6 +215,7 @@ export class Trial {
 
   /** The creature back on its feet where it stood, the pick-up gone. The stains stay until `clean`. */
   reset(): void {
+    if (this.subject) this.subject.body.near.frustumCulled = this.subject.body.mid.frustumCulled = true;
     this.doll?.dispose();
     this.doll = undefined;
     this.coming = undefined;

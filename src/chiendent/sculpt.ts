@@ -80,6 +80,14 @@ export class Sculpt {
   get vertices(): number { return this.position.length / 3; }
   get triangles(): number { return this.index.length / 3; }
 
+  /** Lifts what was added since the vertex `from`, as one piece, until none of it is under `floor`: a box around a belly that hangs low. */
+  settle(from: number, floor = 0.012): void {
+    let low = Infinity;
+    for (let i = from * 3 + 1; i < this.position.length; i += 3) low = Math.min(low, this.position[i]);
+    if (!(low < floor)) return;
+    for (let i = from * 3 + 1; i < this.position.length; i += 3) this.position[i] += floor - low;
+  }
+
   vertex(p: THREE.Vector3, n: THREE.Vector3, c: Rgb, u: number, v: number, tile: Tile, skin: Skin): number {
     const k = TILES.indexOf(tile), column = k % 4, row = k >> 2;
     this.position.push(p.x, p.y, p.z);

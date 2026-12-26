@@ -11,9 +11,12 @@ export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** 0..1: where a gene sits between its bounds. */
 export const share = (value: number, min: number, max: number) => (value - min) / (max - min);
 
-/** How finely a creature is modelled: close, at mid distance, in a horde. */
-export function quality(detail: number) {
-  const k = detail >= 1 ? 1 : detail >= 0.5 ? 0.62 : 0.42;
+/**
+ * How finely a creature is modelled: close, at mid distance, in a horde. `thrift`: 0..1, how much is saved on every round
+ * shape, for the few that would not fit their budget of triangles otherwise.
+ */
+export function quality(detail: number, thrift = 0) {
+  const k = (detail >= 1 ? 1 : detail >= 0.5 ? 0.62 : 0.42) * (1 - thrift);
   return {
     sides: (n: number) => Math.max(3, Math.round(n * k)),
     rings: (n: number) => Math.max(2, Math.round(n * k)),

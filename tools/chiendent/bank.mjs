@@ -26,6 +26,10 @@
  *      therefore already far apart and of different palettes. The worst noted quarter of the boxes of each palette is
  *      left out (`--keep`): the furthest are the most extreme, and the most extreme are where a generator does worst.
  *      The summary prints the spread of shapes kept next to that of the whole grid, to see what this costs.
+ *   5. What they wear (section `gear`). The search knows nothing of it: every genome goes through it bare, and those kept
+ *      are dressed afterwards, each slot as often as newborns fill it (`habits` of the species) and every thing at least
+ *      once, two things at most on one creature. A creature that no longer passes the controls with what it was given
+ *      gives it back. So the bodies of the bank do not depend on what there is to wear.
  * Everything is drawn from `Rng`: the same options give the same genomes (only `made` changes).
  *
  * The controls. Nothing is rendered and nothing is judged by eye: every one is a measure anyone can repeat.
@@ -91,10 +95,12 @@ const CADENCE = { walk: { full: 1.6, none: 3.2 }, chase: { full: 3, none: 6 } };
 // The only place where genes and sections are named. One that no longer exists switches off what reads it, nothing else.
 // ---------------------------------------------------------------------------------------------------------------------
 const GENES = { palette: 'appearance.palette', pace: { walk: 'behavior.pace', chase: 'behavior.rush' } };
+/** The section of what a creature wears: the search leaves it empty, the bank is dressed at the end (`dress`). */
+const WORN = 'gear';
 /** The section whose genes are proportions. */
 const SHAPE = 'morphology';
 /** How much a section counts in the distance between two genomes: what cannot be seen counts less. A new section counts 1. */
-const WEIGHTS = { gait: 0.5, physics: 0.25, behavior: 0.25 };
+const WEIGHTS = { gait: 0.5, physics: 0.25, behavior: 0.25, [WORN]: 0 };
 /** Axes of the grid. `gene(path)` gives nothing when the gene is gone, and an axis that gives nothing is left out. */
 const AXES = {
   wilted: [
@@ -142,7 +148,8 @@ export async function open() {
     const genome = await server.ssrLoadModule('/src/chiendent/genome.ts');
     const rng = await server.ssrLoadModule('/src/chiendent/rng.ts');
     const anatomy = await server.ssrLoadModule('/src/chiendent/anatomy.ts');
-    return { ...blueprint, ...genome, Rng: rng.Rng, hash: rng.hash, Poser: anatomy.Poser, load: (path) => server.ssrLoadModule(path), close: () => server.close() };
+    const habitats = await server.ssrLoadModule('/src/chiendent/habitats.ts');
+    return { ...blueprint, ...genome, Rng: rng.Rng, hash: rng.hash, Poser: anatomy.Poser, homes: habitats.homes, load: (path) => server.ssrLoadModule(path), close: () => server.close() };
   } catch (error) {
     await server.close();
     throw error;
@@ -461,6 +468,66 @@ export function choose(elites, count, palettes, keep = 1) {
   return chosen;
 }
 
+/** How many times each thing of a slot is given out, `count` in all: once each, then the rest by how often it is found. */
+function shares(habit, most, count) {
+  const given = Array.from({ length: most }, () => 1), weight = (k) => habit.rare?.[k + 1] ?? 1;
+  let total = 0;
+  for (let k = 0; k < most; k++) total += weight(k);
+  for (let left = count - most; left > 0; left--) {
+    let best = 0;
+    for (let k = 1; k < most; k++) if ((weight(k) * count) / total - given[k] > (weight(best) * count) / total - given[best] + 1e-9) best = k;
+    given[best]++;
+  }
+  return given;
+}
+
+/**
+ * Dresses the genomes kept, in place: each slot of `gear` as often as the species says newborns fill it, every thing at
+ * least once, never more than two things on one. A thing goes to one whose colour is at home where that thing is found
+ * (`homes`), if there is one left: a cone on a creature of the Mojave. Gives what the family ends up wearing:
+ * { slot: [how many wear nothing, the first thing, the second…] }.
+ */
+export function dress(lab, plan, kept, rng, judge) {
+  const species = lab.SPECIES[plan], genes = species.schema[WORN] ?? {}, habits = species.habits ?? {}, worn = kept.map(() => []);
+  for (const [slot, habit] of Object.entries(habits)) {
+    const most = genes[slot]?.max ?? 0;
+    if (!most || !kept.length) continue;
+    const count = Math.min(kept.length, Math.max(most, Math.round(habit.odds * kept.length)));
+    const things = shares(habit, most, count).flatMap((times, k) => Array(times).fill(k + 1));
+    for (let k = things.length - 1; k > 0; k--) { const other = rng.int(0, k); [things[k], things[other]] = [things[other], things[k]]; }
+    // In an order of its own for each slot: as among newborns, about half of a family ends up bare.
+    const order = kept.map((_, i) => ({ i, draw: rng.next() })).sort((a, b) => a.draw - b.draw).filter(({ i }) => worn[i].length < 2);
+    for (const thing of things) {
+      if (!order.length) break;
+      const name = species.things?.[slot]?.[thing - 1];
+      // The first in that order whose desert has such things; else one of a desert where its colour is also seen; else the first.
+      let pick = -1;
+      for (let rank = 0; rank < 2 && pick < 0 && name; rank++) pick = order.findIndex(({ i }) => lab.homes(plan, kept[i].genome.appearance.palette)[rank].includes(name));
+      worn[order.splice(Math.max(0, pick), 1)[0].i].push([slot, thing]);
+    }
+  }
+  kept.forEach((one, i) => {
+    // With everything it was given, or with less if that no longer passes: the last thing given goes first.
+    for (let most = worn[i].length; most > 0; most--) {
+      const genome = lab.copy(one.genome);
+      for (const [slot, thing] of worn[i].slice(0, most)) genome[WORN][slot] = thing;
+      species.correlate(genome);
+      // Only what it wears may have changed: its body stays, to the last digit, the one the search kept.
+      for (const section of lab.SECTIONS) if (section !== WORN) genome[section] = { ...one.genome[section] };
+      const judged = judge(genome);
+      if (!judged) continue;
+      Object.assign(one, { genome, parts: judged.parts });
+      break;
+    }
+  });
+  const counts = {};
+  for (const [slot, gene] of Object.entries(genes)) {
+    counts[slot] = Array.from({ length: gene.max + 1 }, () => 0);
+    for (const one of kept) counts[slot][one.genome[WORN]?.[slot] ?? 0]++;
+  }
+  return counts;
+}
+
 /** MAP-Elites for one family. Gives the genomes kept, and what happened on the way. */
 export function search(lab, plan, options, say) {
   const species = lab.SPECIES[plan], { schema, correlate } = species, rng = new lab.Rng(lab.hash(options.seed, `bank/${plan}`));
@@ -474,9 +541,10 @@ export function search(lab, plan, options, say) {
     return { genome, quality: result.quality, parts: result.parts, palette: result.palette, descriptors: result.descriptors, low: result.shape.low, order: order++ };
   };
 
-  // 1. The first population.
-  const started = performance.now(), first = [];
-  for (let i = 0; i < options.seeds; i++) { const one = judge(lab.born(plan, options.from + i)); if (one) first.push(one); }
+  // 1. The first population. Bare: what they were born wearing is left out of the search.
+  const started = performance.now(), first = [], shapes = lab.SECTIONS.filter((section) => section !== WORN);
+  const bare = (genome) => { for (const name of Object.keys(schema[WORN] ?? {})) (genome[WORN] ??= {})[name] = schema[WORN][name].min; return genome; };
+  for (let i = 0; i < options.seeds; i++) { const one = judge(bare(lab.born(plan, options.from + i))); if (one) first.push(one); }
   say(`  ${first.length} valides sur ${options.seeds} graines`);
   const report = { plan, name: species.name, born: first.length, refusals, allowed, kept: [], cells: 0, filled: 0 };
   if (!first.length) return report;
@@ -511,9 +579,9 @@ export function search(lab, plan, options, say) {
     if (cells.length > 1 && rng.chance(0.3)) {
       let b = archive.get(rng.pick(cells)).genome;
       for (let again = 0; again < 4 && b === a; again++) b = archive.get(rng.pick(cells)).genome;
-      child = lab.cross(a, b, schema, correlate, rng);
-      if (rng.chance(0.5)) child = lab.mutate(child, schema, correlate, rng, 0.1, 0.1);
-    } else child = lab.mutate(a, schema, correlate, rng, 0.25, rng.pick([0.1, 0.2, 0.4]));
+      child = lab.cross(a, b, schema, correlate, rng, shapes);
+      if (rng.chance(0.5)) child = lab.mutate(child, schema, correlate, rng, 0.1, 0.1, shapes);
+    } else child = lab.mutate(a, schema, correlate, rng, 0.25, rng.pick([0.1, 0.2, 0.4]), shapes);
     tried++;
     const one = judge(child);
     if (!one) continue;
@@ -528,6 +596,8 @@ export function search(lab, plan, options, say) {
   const elites = cells.map((key) => archive.get(key));
   for (const one of elites) one.at = point(lab, one.genome, schema);
   report.kept = choose(elites, options.count, palettes, options.keep);
+  // 5. What they wear.
+  report.worn = dress(lab, plan, report.kept, new lab.Rng(lab.hash(options.seed, `bank/${plan}/gear`)), judge);
   report.axes = axes;
   report.palettes = palettes;
   report.archive = elites;
@@ -647,6 +717,11 @@ async function build(lab, o) {
     }
     const lines = summary(lab, plan, report.kept, report.palettes ?? [0]);
     if (report.axes) for (const axis of report.axes) lines.push(`  ${axis.name}, dans toute la grille : ${range(report.archive.map((one) => one.descriptors[axis.i].value))}`);
+    if (report.worn) {
+      const bare = report.kept.filter((one) => Object.values(one.genome[WORN] ?? {}).every((thing) => !thing)).length, absent = [];
+      for (const [slot, counts] of Object.entries(report.worn)) counts.forEach((count, thing) => { if (thing && !count) absent.push(`${slot} ${thing}`); });
+      lines.push(`  portent quelque chose : ${report.kept.length - bare} sur ${report.kept.length} (${Object.entries(report.worn).map(([slot, counts]) => `${slot} ${counts.slice(1).join('/')}`).join(', ')})${absent.length ? ` — absents : ${absent.join(', ')}` : ''}`);
+    }
     if (report.kept.some((one) => one.low < LIMITS.low || one.low > LIMITS.high)) lines.push(`  ⚠ point le plus bas au repos : ${range(report.kept.map((one) => one.low))} m, hors de ${LIMITS.low} à ${LIMITS.high} m (toléré par --allow)`);
     text.push(...lines);
   }

@@ -41,6 +41,28 @@ export interface PartSpec {
   reflex?: { want?: THREE.Vector3; bend?: number; wave?: number };
 }
 
+/**
+ * Something picked up that a hard enough hit takes off: it has a bone of its own, and once loose it is a short cylinder
+ * that falls and rolls by itself.
+ */
+/** What the Chiendent picks up and wears, whatever the family and wherever it puts it. */
+export type Thing = 'hardhat' | 'bucket' | 'pot' | 'tire' | 'cone' | 'glasses' | 'goggles' | 'vest' | 'sack' | 'carton' | 'sign' | 'can' | 'sheet' | 'boot' | 'drum';
+
+export interface LooseSpec {
+  name: string;
+  bone: number;
+  /** Its middle and its axis at rest, in the frame of the creature. */
+  at: THREE.Vector3;
+  axis: THREE.Vector3;
+  /** m: half its length along its axis, and its radius. */
+  half: number;
+  radius: number;
+  /** kg */
+  mass: number;
+  /** m/s: a hit slower than this leaves it on. */
+  hold: number;
+}
+
 /** Everything that follows from a genome before any triangle: bones, steps, physical pieces, sizes. */
 export interface Design {
   plan: Plan;
@@ -56,6 +78,8 @@ export interface Design {
   mass: number;
   /** Bones by name. */
   at: Record<string, number>;
+  /** What it wears that can come off. */
+  loose?: LooseSpec[];
   /** m travelled during one whole stride, walking then running. */
   stride: { walk: number; chase: number };
   /** m the body stands higher when it runs than when it rests, for those that run up on their legs. */
@@ -217,14 +241,21 @@ export interface Species {
   /** Its name in the game. */
   name: string;
   schema: Schema;
+  /** How often a newborn wears something in each slot of the section `gear`. */
+  habits?: Record<string, { odds: number; rare?: Record<number, number> }>;
+  /** What each value of each slot of `gear` is, from 1 up (0 is nothing): the deserts know things, not numbers. */
+  things?: Record<string, Thing[]>;
   /** Ties between genes that a random draw would break: a heavier body on thicker legs, longer legs for a longer stride. */
   /** What tends to go together, for genes freshly drawn. */
   tend(genome: Genome): void;
   /** What must always hold: applied a second time, it changes nothing. */
   correlate(genome: Genome): void;
   design(genome: Genome): Design;
-  /** Models the whole creature. `detail`: 1 close, 0.5 at mid distance, 0.25 in a horde far away. It pauses between its pieces. */
-  grow(genome: Genome, design: Design, sculpt: Sculpt, detail: number): Generator<void, void, void>;
+  /**
+   * Models the whole creature. `detail`: 1 close, 0.5 at mid distance, 0.25 in a horde far away. `thrift`: 0..1, how much
+   * to save on round shapes (see `quality`). It pauses between its pieces.
+   */
+  grow(genome: Genome, design: Design, sculpt: Sculpt, detail: number, thrift?: number): Generator<void, void, void>;
   pose(poser: Poser, genome: Genome, motion: Motion): void;
   /** What cannot work, in plain words; nothing when the creature is sound. */
   flaws(genome: Genome, design: Design): string[];

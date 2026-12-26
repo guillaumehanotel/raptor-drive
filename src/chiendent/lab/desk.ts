@@ -5,7 +5,7 @@ import bank from '../bank.json';
 import type { Body } from '../body';
 import { born, SPECIES, unfit, type Blueprint } from '../blueprint';
 import { breedOf } from '../breed';
-import { copy, decode, encode, repair, SECTIONS, type Gene, type Genome, type Plan, type Section } from '../genome';
+import { complete, copy, decode, encode, repair, SECTIONS, type Gene, type Genome, type Plan, type Section } from '../genome';
 import { roster } from '../roster';
 import { GROUNDED, Overlay, type Shows } from './overlay';
 import { Trial, type Side } from './trial';
@@ -28,7 +28,7 @@ export interface Bench {
 const BANK = bank.genomes as unknown as Record<Plan, Genome[]>;
 const FAMILIES: [Plan, string][] = [['wilted', 'Flétri'], ['beet', 'Betterave'], ['spider', 'Mygale']];
 const DESERTS = ['Sahara', 'Mojave', 'Outback', 'Atacama', 'Namib', 'Arizona'];
-const TITLES: Record<Section, string> = { anatomy: 'Anatomie', morphology: 'Morphologie', gait: 'Démarche', physics: 'Physique', appearance: 'Apparence', behavior: 'Comportement' };
+const TITLES: Record<Section, string> = { anatomy: 'Anatomie', morphology: 'Morphologie', gait: 'Démarche', physics: 'Physique', appearance: 'Apparence', behavior: 'Comportement', gear: 'Accessoires' };
 const MODES: [Mode, string][] = [['idle', 'Repos'], ['walk', 'Marche'], ['chase', 'Poursuite'], ['roar', 'Menace'], ['attack', 'Attaque']];
 const SIDES: [Side, string][] = [['front', 'De face'], ['flank', 'De flanc'], ['back', 'De dos']];
 const LEVELS = ['Proche', 'Moyen', 'Lointain'];
@@ -123,7 +123,8 @@ export async function open(bench: Bench): Promise<void> {
   /** Another creature on the bench. */
   function put(next: Genome, changed = false): void {
     const several = gallery !== null;
-    genome = copy(next);
+    // One written before there was anything to wear gets those genes, at nothing.
+    genome = complete(copy(next), SPECIES[next.plan].schema);
     edited = changed;
     gallery = null;
     place();
@@ -318,7 +319,7 @@ export async function open(bench: Bench): Promise<void> {
       ...fact('Balles · fauchée dès', `${breed.hits} · ${Math.round(breed.sturdy * 3.6)} km/h`),
       ...(outcome ? [
         ...fact(outcome.trial, outcome.struck ? `touché : ${outcome.struck}` : 'en approche'),
-        ...(outcome.pieces ? fact('Corps articulé', `${outcome.pieces} pièces · ${outcome.joints} articulations`) : []),
+        ...(outcome.pieces ? fact('Corps articulé', `${outcome.pieces} pièces · ${outcome.joints} articulations${outcome.shed ? ` · ${outcome.shed} ${outcome.shed > 1 ? 'objets détachés' : 'objet détaché'}` : ''}`) : []),
         ...(outcome.pieces ? fact('Projeté', `${outcome.far.toFixed(1)} m · ${outcome.high.toFixed(1)} m de haut`) : []),
         ...(outcome.pieces ? fact('Immobile', outcome.rest === null ? 'pas encore' : `après ${outcome.rest.toFixed(1)} s`) : []),
       ] : []),

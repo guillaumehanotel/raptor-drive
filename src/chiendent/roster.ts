@@ -1,6 +1,8 @@
 import bank from './bank.json';
+import type { Thing } from './anatomy';
 import { SPECIES, unfit } from './blueprint';
-import type { Genome, Plan, Section } from './genome';
+import type { Genome, Plan } from './genome';
+import { HABITATS, type Habitat } from './habitats';
 import { hash } from './rng';
 
 /**
@@ -9,53 +11,11 @@ import { hash } from './rng';
  * Nothing here is drawn at random while the game runs: the same world always has the same creatures in the same places.
  */
 
-/** A gene a desert favours: high (`towards` 1) or low (-1), and how much that counts. */
-type Taste = [section: Section, gene: string, towards: number, weight?: number];
-
-interface Habitat {
-  /** Genomes of each family that walk it: the family that does best there has the most faces. */
-  share: Record<Plan, number>;
-  /** Of the bands of fierce ones that show up, how many are beets and how many are spiders. */
-  bands: [beet: number, spider: number];
-  /** The colours at home there, by family: the first is the one most of them wear, and no other desert has it first. */
-  palettes: Record<Plan, number[]>;
-  /** What the place does to those that grow there. */
-  tastes: Partial<Record<Plan, Taste[]>>;
-}
-
-/** In the order of the game (`CLIMATES`): Sahara, Mojave, Outback, Atacama, Namib, Arizona. */
-const HABITATS: Habitat[] = [
-  { // Sahara: pale sand, soft dunes. Golden skins, wide feet that do not sink.
-    share: { wilted: 4, beet: 2, spider: 2 }, bands: [5, 5],
-    palettes: { wilted: [1, 0], beet: [1, 3], spider: [2, 5] },
-    tastes: { wilted: [['morphology', 'girth', 1], ['appearance', 'dry', 1, 0.5]], beet: [['morphology', 'splay', 1], ['morphology', 'thick', 1, 0.6]], spider: [['morphology', 'reach', 1], ['morphology', 'spread', 1, 0.6]] },
-  },
-  { // Mojave: grey scrub and washes. The beets do well; earth and ash colours.
-    share: { wilted: 3, beet: 3, spider: 2 }, bands: [7, 3],
-    palettes: { wilted: [2, 3], beet: [2, 0], spider: [1, 0] },
-    tastes: { wilted: [['morphology', 'hunch', 1, 0.6]], beet: [['morphology', 'length', 1, 0.6], ['anatomy', 'tusks', 1, 0.5]], spider: [['morphology', 'knee', 1, 0.6]] },
-  },
-  { // Outback: red earth. The spiders do well, rust and dark reds.
-    share: { wilted: 2, beet: 2, spider: 4 }, bands: [3, 7],
-    palettes: { wilted: [4, 2], beet: [0, 4], spider: [3, 4] },
-    tastes: { wilted: [['morphology', 'arms', 1, 0.6]], beet: [['morphology', 'mane', 1, 0.6]], spider: [['morphology', 'arch', 1], ['morphology', 'fangs', 1, 0.5]] },
-  },
-  { // Atacama: salt and bare stone. Bleached, dried out, thin.
-    share: { wilted: 4, beet: 2, spider: 2 }, bands: [4, 6],
-    palettes: { wilted: [0, 5], beet: [3, 5], spider: [5, 1] },
-    tastes: { wilted: [['appearance', 'dry', 1], ['morphology', 'girth', -1, 0.6]], beet: [['appearance', 'dry', 1], ['morphology', 'girth', -1, 0.5]], spider: [['appearance', 'dry', 1], ['morphology', 'thick', -1, 0.6]] },
-  },
-  { // Namib: orange dunes under the sea fog. Long legs, pale greens and pinks fed by the mist.
-    share: { wilted: 3, beet: 2, spider: 3 }, bands: [3, 7],
-    palettes: { wilted: [5, 1], beet: [5, 1], spider: [0, 2] },
-    tastes: { wilted: [['morphology', 'legs', 1], ['morphology', 'height', 1, 0.5]], beet: [['morphology', 'legs', 1]], spider: [['morphology', 'height', 1], ['morphology', 'reach', 1, 0.6]] },
-  },
-  { // Arizona: red rock, mesas. Stocky, thick-skinned, dark.
-    share: { wilted: 3, beet: 3, spider: 2 }, bands: [7, 3],
-    palettes: { wilted: [3, 4], beet: [4, 2], spider: [4, 3] },
-    tastes: { wilted: [['morphology', 'thick', 1], ['morphology', 'height', -1, 0.6]], beet: [['morphology', 'thick', 1], ['morphology', 'legs', -1, 0.6]], spider: [['morphology', 'thick', 1], ['morphology', 'height', -1, 0.6]] },
-  },
-];
+/**
+ * What a thing carried all the way from another desert costs the one that wears it. A thing of the place counts for
+ * nothing: the bank is dressed by where each colour is at home, and a tribe should not be dressed more than the bank is.
+ */
+const CARRIED = -0.6;
 
 const PLANS: Plan[] = ['wilted', 'beet', 'spider'];
 const BANK = bank.genomes as unknown as Record<Plan, Genome[]>;
@@ -72,13 +32,18 @@ const noteOf = (genome: Genome, place: number): number => {
   return known[place];
 };
 
-/** How well a genome suits a desert, before the world has its say: its colour first, then its build. */
+/** How well a genome suits a desert, before the world has its say: its colour first, then its build, then what it wears. */
 function suits(genome: Genome, habitat: Habitat): number {
   const rank = habitat.palettes[genome.plan].indexOf(genome.appearance.palette);
   let note = rank < 0 ? 0 : rank ? 1.4 : 3;
   for (const [section, gene, towards, weight = 1] of habitat.tastes[genome.plan] ?? []) {
     const { min, max } = SPECIES[genome.plan].schema[section][gene], share = (genome[section][gene] - min) / (max - min || 1);
     note += weight * (towards > 0 ? share : 1 - share);
+  }
+  // What it wears was picked up here, or it is less at home.
+  for (const [slot, things] of Object.entries(SPECIES[genome.plan].things ?? {})) {
+    const thing = things[(genome.gear?.[slot] ?? 0) - 1];
+    if (thing && !habitat.finds.includes(thing)) note += CARRIED;
   }
   return note;
 }
@@ -116,3 +81,5 @@ export function roster(seed: number, climate: number): Tribe {
 
 /** How many deserts there are to people. */
 export const HABITAT_COUNT = HABITATS.length;
+/** What is found in each desert, in the order of the game. */
+export const FINDS: readonly (readonly Thing[])[] = HABITATS.map((habitat) => habitat.finds);

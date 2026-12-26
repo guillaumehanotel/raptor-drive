@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import type { BoneSpec, Design, LegSpec, Motion, PartSpec, Poser, Species } from '../anatomy';
+import type { BoneSpec, Design, LegSpec, LooseSpec, Motion, PartSpec, Poser, Species, Thing } from '../anatomy';
+import { BAND, can, CAN_COLORS, carton, hardhat, HAT_COLORS, laid, limit, ROPE, seat, sheet, sign, SIGN_KINDS, thin, VEST_COLORS, wears, wrap, type Detail, type Habit, type Hem } from '../gear';
 import type { Genome, Schema } from '../genome';
 import type { Sculpt } from '../sculpt';
 import { AHEAD, bind, Bulb, DUSTS, lerp, limb, mix, quality, rgb, shade, share, socket, SOILS, stream, TAU, tendril, UP, v3, type Rgb, type Skin } from './common';
@@ -67,7 +68,17 @@ const SCHEMA: Schema = {
     agility: { min: 0.5, max: 1.1, about: 'Aisance à tourner en pleine charge' },
     temper: { min: 0, max: 1, about: 'Goût de gratter le sol avant de charger' },
   },
+  gear: {
+    head: { min: 0, max: 2, whole: true, optional: true, about: 'Sur la tête : rien, casque de chantier, armure de tôle' },
+    back: { min: 0, max: 4, whole: true, optional: true, about: 'Sur le dos : rien, sac de farine, bidons, carton, panneau' },
+    coat: { min: 0, max: 1, whole: true, optional: true, about: 'Sur le corps : rien, gilet de chantier' },
+  },
 };
+/** What a newborn tends to have picked up: it carries, as the beasts it copies did. */
+const HABITS: Record<string, Habit> = { head: { odds: 0.16 }, back: { odds: 0.24 }, coat: { odds: 0.1 } };
+/** The same things by their names, in the order of the genes above. */
+const THINGS: Record<string, Thing[]> = { head: ['hardhat', 'sheet'], back: ['sack', 'can', 'carton', 'sign'], coat: ['vest'] };
+const SLOTS = ['back', 'head', 'coat'];
 
 interface Palette { rear: Rgb; mid: Rgb; front: Rgb; root: Rgb; tip: Rgb; stem: Rgb; leaf: Rgb; dead: Rgb; brow: Rgb; tile: 'skin' | 'husk'; band?: Rgb }
 const palette = (rear: number, mid: number, front: number, root: number, tip: number, stem: number, leaf: number, dead: number, brow: number, tile: Palette['tile'] = 'skin'): Palette =>
@@ -89,12 +100,14 @@ function tend(g: Genome): void {
   g.behavior.rush = lerp(g.behavior.rush, 6.5 - 1 * heavy, 0.5);
   g.behavior.agility = lerp(g.behavior.agility, 1.05 - 0.5 * heavy, 0.5);
   g.gait.leap = lerp(g.gait.leap, 0.14 - 0.07 * heavy, 0.4);
+  thin(g, HABITS, SCHEMA.gear);
 }
 
 function correlate(g: Genome): void {
   const m = g.morphology;
   // Never so long that it looks like a sausage, never so short that the legs touch.
   m.length = Math.max(m.girth * 2.9, Math.min(m.length, m.girth * 3.9));
+  if (g.gear) limit(g, SLOTS);
 }
 
 /** The body, the same for the bones and for the skin. */
@@ -105,6 +118,21 @@ function trunk(g: Genome) {
   return { bulb, height };
 }
 const FORE = 0.69, HIND = 0.3;
+/** Which bone carries the skin, along the body. */
+const skinOf = (at: Record<string, number>) => (t: number): Skin =>
+  t < 0.42 ? bind(at.body) : t < 0.58 ? { a: at.body, b: at.chest, w: (t - 0.42) / 0.16 } : t < 0.7 ? bind(at.chest) : t < 0.84 ? { a: at.chest, b: at.head, w: (t - 0.7) / 0.14 } : bind(at.head);
+/** The hard hat: on top of its head, behind the brow, small on a head that size and never straight. */
+function helmet(g: Genome) {
+  const { bulb } = trunk(g), rng = stream(g, 'hat'), out = bulb.normal(0.875, 0), yaw = rng.bell() * 0.6;
+  return { at: bulb.surface(0.875, 0).addScaledVector(out, -0.035), up: out.clone().lerp(UP, 0.35).add(v3(rng.range(-0.12, 0.12), 0, rng.range(-0.04, 0.1))).normalize(), front: v3(Math.sin(yaw), 0, Math.cos(yaw)), tint: rng.int(0, 2) };
+}
+/** What stands on its back: a box that rides there, or a road sign stuck in it. */
+function burden(g: Genome) {
+  const { bulb } = trunk(g), rng = stream(g, 'load'), k = g.morphology.girth / 0.45, side = rng.sign();
+  const up = bulb.normal(0.46, 0), half: [number, number, number] = [0.25 * k, 0.16 * k, 0.21 * k];
+  const lean = v3(side * 0.22, 1, -0.3).normalize();
+  return { box: { at: bulb.surface(0.46, 0).addScaledVector(up, half[1] * 0.78), up, half }, post: { at: bulb.surface(0.52, side * 0.3).addScaledVector(lean, -0.12), up: lean, length: 0.8 } };
+}
 /** How thick a leg is at its end, in times 0.1 m, and how high its ankle stands: the hoof under it is as tall as it is wide. */
 const stump = (g: Genome, fore: boolean) => Math.min(2.1, g.morphology.thick * (fore ? g.morphology.fore : 1) * g.morphology.girth / 0.38);
 const ankle = (g: Genome, fore: boolean) => Math.min(0.16, Math.max(0.06, 0.075 * stump(g, fore)));
@@ -151,6 +179,22 @@ function design(g: Genome): Design {
     legs.push({ upper, lower, foot: end, end: foot, pole: v3(side * 0.3, 0, pole).normalize(), side, beat: WALK[k + (side > 0 ? 0 : 1)] });
   }
 
+  // What a hard enough hit takes off it: its hat, the box or the sign on its back.
+  const shed: LooseSpec[] = [];
+  if (wears(g, 'head') === 1) {
+    const hat = helmet(g);
+    bone('hat', at.head, hat.at);
+    shed.push({ name: 'hat', bone: at.hat, at: hat.at.clone().addScaledVector(hat.up, 0.07), axis: hat.up, half: 0.07, radius: 0.16, mass: 0.4, hold: 4 });
+  }
+  if (wears(g, 'back') === 3) {
+    const { box } = burden(g);
+    bone('load', at.body, box.at);
+    shed.push({ name: 'load', bone: at.load, at: box.at, axis: box.up, half: box.half[1], radius: box.half[0], mass: 3, hold: 6 });
+  } else if (wears(g, 'back') === 4) {
+    const { post } = burden(g);
+    bone('load', at.body, post.at);
+    shed.push({ name: 'load', bone: at.load, at: post.at.clone().addScaledVector(post.up, post.length * 0.55), axis: post.up, half: post.length * 0.55, radius: 0.05, mass: 3, hold: 5 });
+  }
   const volume = (4 / 3) * Math.PI * m.girth * m.girth * m.flat * (m.length / 2) * 0.6, mass = 30 + 420 * volume * g.physics.density;
   const loose = g.physics.limber, parts: PartSpec[] = [];
   const part = (name: string, from: string, tip: THREE.Vector3, radius: number, parent: number, weight: number, role: PartSpec['role'], side: number, joint?: PartSpec['joint'], reflex?: PartSpec['reflex']) =>
@@ -179,7 +223,7 @@ function design(g: Genome): Design {
     return Math.sqrt(Math.max(0, most * most - (leg.end.x - hip.x) ** 2 - (leg.end.z - hip.z) ** 2)) - (hip.y - leg.end.y);
   })));
   return {
-    plan: 'beet', bones, legs, parts, at, mass,
+    plan: 'beet', bones, legs, parts, at, mass, loose: shed,
     tall: bulb.center(0.7).y + m.girth + 0.25 * m.mane, wide: m.girth * m.flat + m.splay, long: m.length / 2,
     heart: bulb.center(0.55),
     // When it charges its legs go as fast as they are short: three to four strides a second, each as long as that leaves,
@@ -190,14 +234,14 @@ function design(g: Genome): Design {
   };
 }
 
-function* grow(g: Genome, d: Design, s: Sculpt, detail: number): Generator<void, void, void> {
-  const m = g.morphology, a = g.anatomy, look = g.appearance, q = quality(detail), { bulb } = trunk(g), at = d.at, R = m.girth;
+function* grow(g: Genome, d: Design, s: Sculpt, detail: number, thrift = 0): Generator<void, void, void> {
+  const m = g.morphology, a = g.anatomy, look = g.appearance, q = quality(detail, thrift), { bulb } = trunk(g), at = d.at, R = m.girth;
   const pal = PALETTES[look.palette], dry = look.dry, rng = stream(g, 'skin');
   const pale = (c: Rgb) => mix(c, STRAW, 0.35 * dry);
   const rear = pale(pal.rear), mid = pale(pal.mid), front = pale(pal.front), leafColor = mix(pal.leaf, pal.dead, 0.2 + 0.7 * dry);
 
   // --- The body: one root, rings around it ----------------------------------------------------------------------------
-  const skinAt = (t: number): Skin => t < 0.42 ? bind(at.body) : t < 0.58 ? { a: at.body, b: at.chest, w: (t - 0.42) / 0.16 } : t < 0.7 ? bind(at.chest) : t < 0.84 ? { a: at.chest, b: at.head, w: (t - 0.7) / 0.14 } : bind(at.head);
+  const skinAt = skinOf(at);
   const plain = (t: number): Rgb => t < 0.5 ? mix(mix(rear, pal.root, 0.35), mid, t / 0.5) : mix(mid, front, (t - 0.5) / 0.5);
   // The chioggia shows its rings on the outside too.
   const tone = (t: number): Rgb => pal.band ? mix(plain(t), pal.band, 0.75 * (0.5 + 0.5 * Math.sin(t * 46)) ** 2 * (0.4 + 0.6 * look.rings)) : plain(t);
@@ -293,6 +337,10 @@ function* grow(g: Genome, d: Design, s: Sculpt, detail: number): Generator<void,
   }
   yield;
 
+  // --- What it has picked up along the roads -------------------------------------------------------------------------------
+  outfit(g, d, s, q);
+  yield;
+
   // --- Knobs along the spine, rootlets under the belly: only from close ---------------------------------------------------
   if (q.fine) {
     for (let k = 0; k < a.knobs; k++) {
@@ -305,6 +353,52 @@ function* grow(g: Genome, d: Design, s: Sculpt, detail: number): Generator<void,
     }
   }
   s.weather({ soil: SOILS[look.dust], dust: DUSTS[look.dust], seed: g.seed, reach: 0.24, amount: 0.55 + 0.4 * dry });
+}
+
+/** Everything it wears and carries, into the same mesh as the rest of it. */
+function outfit(g: Genome, d: Design, s: Sculpt, q: Detail): void {
+  const at = d.at, { bulb } = trunk(g), R = g.morphology.girth, rng = stream(g, 'gear'), skinAt = skinOf(at), head = wears(g, 'head'), back = wears(g, 'back');
+  if (wears(g, 'coat')) {
+    // A work vest thrown over its back like a rug, open under the belly.
+    const o = VEST_COLORS[rng.int(0, 1)], from = 0.34, span = 0.3, lift = 0.045, row = (share: number, color: Rgb, off = 0): Hem => ({ s: from + share * span, lift: lift + off, color });
+    const rows: Hem[] = q.fine
+      ? [{ s: from - 0.012, lift: 0.004, color: shade(o, 0.55), shut: -1 }, row(0, o), row(0.2, o), row(0.2, BAND, 0.004), row(0.36, BAND, 0.004), row(0.36, o), row(0.64, o), row(0.64, BAND, 0.004), row(0.8, BAND, 0.004), row(0.8, o), row(1, o), { s: from + span + 0.012, lift: 0.004, color: shade(o, 0.8), shut: 1 }]
+      : q.mid ? [row(0, o), row(0.2, o), row(0.2, BAND), row(0.36, BAND), row(0.36, o), row(1, o)] : [row(0, o), row(0.28, BAND), row(1, o)];
+    wrap(s, bulb, rows, { from: -2.1, to: 2.1, cols: q.fine ? 11 : q.mid ? 7 : 5, skin: skinAt });
+  }
+  if (head === 1) {
+    const hat = helmet(g);
+    hardhat(s, seat(hat.at, hat.up, hat.front, bind(at.hat)), q, HAT_COLORS[hat.tint]);
+  } else if (head === 2) {
+    // Sheets of metal bolted where the horned ones wore iron: on its brow, on its shoulders.
+    const [fs, ft] = bulb.cap(0, 0.74);
+    sheet(s, laid(bulb.surface(fs, ft, v3(), 0.035), bulb.normal(fs, ft), UP, bind(at.head)), 0.52 * R, 0.25 * R);
+    if (q.mid) for (const side of [1, -1]) sheet(s, laid(bulb.surface(0.63, side * 0.95, v3(), 0.035), bulb.normal(0.63, side * 0.95), bulb.tangent(0.63), bind(at.chest)), 0.38 * R, 0.42 * R, rng.chance(0.5) ? rgb(0x7a4a34) : rgb(0x8c6648));
+  }
+  const rope = (along: number, from: number, to: number) => { if (q.mid) wrap(s, bulb, [{ s: along - 0.012, lift: 0.03, color: ROPE }, { s: along + 0.012, lift: 0.03, color: shade(ROPE, 1.15) }], { from, to, cols: q.fine ? 10 : 6, skin: skinAt, tile: 'bark' }); };
+  if (back === 1) {
+    // A sack of flour slung across its back, sagging on both sides.
+    const along = 0.45, n = q.fine ? 7 : q.mid ? 5 : 3, cloth = rgb(0xc9b27e), line = rgb(0x34527a), k = R / 0.45;
+    s.tube(Array.from({ length: n }, (_, i) => {
+      const u = i / (n - 1), theta = (u - 0.5) * 2.5, fat = Math.sin(Math.PI * (0.12 + 0.76 * u)) ** 0.5;
+      return { at: bulb.surface(along, theta, v3(), 0.015).addScaledVector(bulb.normal(along, theta), 0.105 * k * fat), r: 0.26 * k * fat, flat: 0.5, skin: skinAt(along), color: n > 3 && (i === 1 || i === n - 2) ? line : cloth };
+    }), { sides: q.fine ? 8 : q.mid ? 6 : 4, tile: 'husk', up: AHEAD, steady: true, start: 'point', end: 'point', bulge: 0.5, rooted: 0, around: 2, along: 3 });
+  } else if (back === 2) {
+    // Two jerrycans, one on each flank, on a rope over its back.
+    const first = rng.int(0, 2);
+    [1, -1].forEach((side, i) => {
+      const out = bulb.normal(0.46, side * 1.2);
+      can(s, seat(bulb.surface(0.46, side * 1.2).addScaledVector(out, 0.09), UP, out, skinAt(0.46)), q, CAN_COLORS[(first + i) % 3]);
+    });
+    rope(0.46, -1.3, 1.3);
+  } else if (back === 3) {
+    const { box } = burden(g);
+    carton(s, seat(box.at, box.up, AHEAD, bind(at.load)), q, box.half, [rng.next(), rng.next(), rng.next(), rng.next()], true);
+    rope(0.46, 0.45, TAU - 0.45);
+  } else if (back === 4) {
+    const { post } = burden(g);
+    sign(s, seat(post.at, post.up, AHEAD, bind(at.load)), q, rng.int(0, SIGN_KINDS - 1), post.length, g.seed);
+  }
 }
 
 const E = new THREE.Euler(), FEET = [v3(), v3(), v3(), v3()], HOLD = [0, 0, 0, 0], NEED = new THREE.Vector2();
@@ -440,4 +534,4 @@ function flaws(g: Genome, d: Design): string[] {
   return found;
 }
 
-export const BEET: Species = { plan: 'beet', name: 'Betterave de combat', schema: SCHEMA, tend, correlate, design, grow, pose, flaws };
+export const BEET: Species = { plan: 'beet', name: 'Betterave de combat', schema: SCHEMA, habits: HABITS, things: THINGS, tend, correlate, design, grow, pose, flaws };

@@ -106,9 +106,17 @@ amène les trois familles devant le véhicule dès le départ, `?hostiles=classi
 - **Chocs et balles** : le corps articulé est construit depuis la description anatomique (`carcass.ts`), quel que soit le nombre de
   pattes. Pas de sang : chaque famille a sa sève (olive, magenta, ambre) sur le sol, les pneus et la carrosserie, et perd feuilles,
   pelures ou écorces. Les voix sont synthétisées (`src/audio/vegetal.ts`).
+- **Ce qu'elles ont ramassé** (`gear.ts`) : une créature sur deux porte un objet trouvé dans le désert, rarement deux : casque
+  de chantier, seau, pot de fleurs cassé, pneu, cône, lunettes, gilet, sac de farine, carton, panneau, bidon, tôle, bottes
+  dépareillées, fût. L'objet est modelé dans le maillage de la créature (aucun appel de dessin en plus) et vient du désert où on
+  la croise : cônes, panneaux et pneus dans le Mojave, sacs et bidons au Sahara, casques et lunettes de soudeur dans l'Outback
+  (`habitats.ts`). Un chapeau, un panneau, un pneu ou un carton **s'envole au choc** : il a son propre os et, dès que le coup
+  est assez fort, sa propre pièce physique. Les gènes d'accessoires sont facultatifs : un génome écrit avant eux reste valable
+  et donne la même créature, nue.
 - **La banque** : `src/chiendent/bank.json` contient 108 génomes (36 par famille, 6 par palette) choisis loin les uns des autres
   par une recherche MAP-Elites, et qui passent tous des contrôles mesurés : pose finie, pieds qui ne glissent ni ne s'enfoncent,
-  pattes qui ne s'étirent pas, maillage sain, budget de triangles. Toute créature du jeu en sort telle quelle.
+  pattes qui ne s'étirent pas, maillage sain, budget de triangles. La recherche porte sur les corps nus ; ils sont habillés
+  ensuite, aussi souvent que des nouveau-nés le seraient, et recontrôlés. Toute créature du jeu en sort telle quelle.
   `node tools/chiendent/bank.mjs --count 36` la refait à l'identique (deux minutes), `--check --count 36` la revérifie.
 - **Un peuple par désert** (`roster.ts`) : selon la graine du monde, chacun des six déserts reçoit ses huit créatures, avec une
   famille plus nombreuse, une couleur dominante qui n'appartient qu'à lui (dorée au Sahara, blanchie dans l'Atacama, rouille dans
@@ -121,7 +129,7 @@ amène les trois familles devant le véhicule dès le départ, `?hostiles=classi
     une graine de monde, douze nouveau-nés ou toute la banque d'une famille côte à côte (un clic sur l'une d'elles la met sur
     l'établi).
   - *Gènes* : un curseur ou une liste par gène, rangés par chapitre (anatomie, morphologie, démarche, physique, apparence,
-    comportement) ; la créature repousse à chaque réglage, corrigée comme le ferait le générateur, et ses défauts éventuels
+    comportement, accessoires) ; la créature repousse à chaque réglage, corrigée comme le ferait le générateur, et ses défauts éventuels
     s'affichent en rouge.
   - *Animation* : repos, marche, poursuite, menace, attaque ; pause, image par image, ralenti jusqu'à × 0,05, allure imposée ;
     « Avance » la fait vraiment marcher sur une piste et mesure de combien ses pieds glissent.
@@ -129,13 +137,13 @@ amène les trois familles devant le véhicule dès le départ, `?hostiles=classi
     charnière), appuis (anneau : où le pied se pose au repos ; pastille verte au sol, rouge en l'air), pose de repos,
     silhouette, fil de fer, les trois niveaux de détail, Pete.
   - *Essais* : choc d'un pick-up de 5 à 300 km/h de face, de flanc ou de dos, chute, tir sur l'endroit cliqué. C'est le même
-    corps articulé que dans le jeu, sur un sol plat ; les mesures donnent le nombre de pièces, la distance et la hauteur de
-    projection, le temps avant l'immobilité.
+    corps articulé que dans le jeu, sur un sol plat ; les mesures donnent le nombre de pièces, les objets détachés, la distance
+    et la hauteur de projection, le temps avant l'immobilité.
   - *Génome* : le JSON de la créature, à copier, télécharger ou coller pour la retrouver.
   - Par l'adresse : `?creature-lab&plan=beet&seed=17`, `&bank=spider:4` (comme la liste les numérote), `&plan=wilted&seeds=1,2,3`
     (plusieurs côte à côte). `&bare&still` retire le pupitre : la page ne fait plus que les planches pilotées par script
     (`window.lab`).
-- **Tests** : `node tools/test-chiendent.mjs` (106 contrôles sans navigateur : génomes, marche, maillages, banque, peuplement) et,
+- **Tests** : `node tools/test-chiendent.mjs` (110 contrôles sans navigateur : génomes, marche, maillages, banque, peuplement, garde-robes) et,
   serveur de développement démarré, `node tools/check-chiendent.mjs` (le vrai jeu : chocs de 30 à 300 km/h avec chaque famille,
   balles, coups portés à Pete, hordes, réglage, peuplement par désert, changement de monde ; `--shots <dossier>` ajoute des captures).
   `node tools/check-lab.mjs [adresse]` se sert du labo comme quelqu'un à son pupitre (35 s) : chaque commande, les trois
