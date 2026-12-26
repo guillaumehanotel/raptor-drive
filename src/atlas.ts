@@ -220,7 +220,7 @@ export abstract class Atlas {
     const natural = p.height;
     let best = limit, priority = 0, axis = 0, lane: Segment | undefined, laneWidth = 0;
     // The paint follows a single road, but the ground answers to all of them: exact on each carriageway, blended between.
-    let total = 0, level = 0, cover = 0, own = 0;
+    let total = 0, level = 0, cover = 0, own = 0, away = Infinity; // away: m to the closest road or building
     for (let k = 0; k < segments.length;) {
       const { way } = segments[k];
       let near = limit, closest: Segment | undefined, along = 0, painted = false, pull = 0, heights = 0;
@@ -246,6 +246,7 @@ export abstract class Atlas {
       }
       if (!closest) continue;
       const d = Math.sqrt(near), w = closest.taper ? closest.width + along * closest.taper : closest.width;
+      away = Math.min(away, d - w);
       const grade = closest.profile ? closest.profile(x, z) : heights / pull;
       let bank = Math.min(BANK.most, Math.max(BANK.least, Math.abs(p.height - grade) * 1.9));
       if (closest.tight) bank = lerp(bank, 13, closest.tight(x, z));
@@ -295,6 +296,7 @@ export abstract class Atlas {
       let d = Math.sqrt(u * u + v * v);
       if (kind === 'airfield') d = Math.max(Math.abs(u) + 270, Math.abs(v));
       if (d > site.radius + 65) continue;
+      away = Math.min(away, d - site.radius);
       const flat = smoothstep(site.radius + (site.skirt ?? (minor(site) ? 7 : 52)), site.radius, d);
       if (flat === 0) continue;
       let h = site.y;
@@ -326,5 +328,6 @@ export abstract class Atlas {
       p.rock *= 1 - flat;
       p.reserve = Math.max(p.reserve, flat);
     }
+    p.away = away;
   }
 }

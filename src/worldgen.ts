@@ -1,12 +1,13 @@
 import { type Atlas, SPACING } from './atlas';
 import { type BiomeMap, biomeMapOf, type Generation, LATEST, strongest, type Weights } from './biome-map';
 import { type Biome, BIOMES } from './biomes';
-import { CLIFF, type Feature, featureIn, featureOf, shapeOf } from './features';
+import { CLIFF, type Feature, featureIn, type FeatureKind, featureOf, shapeOf } from './features';
 import { Geography, type Region } from './geography';
 import { GridAtlas } from './grid-atlas';
 import { Network, type Triangle, triangleOf } from './network';
 import { NetworkAtlas } from './network-atlas';
 import { type Landmark, landmarkInCell, LANDMARK_SHADOW } from './landmarks';
+import { Outcrops, type Stand, type Stone } from './outcrops';
 import { fbm, lerp, perlin, random, smoothstep, spline, worleyBorder } from './noise';
 import { type Around, FITS, type Natural, type Opening, openingOf } from './start-scenarios';
 import { follows } from './themes';
@@ -32,6 +33,13 @@ export const SIDE = CELLS + 1;
 export const WIND = { x: 0.414, z: 0.91 };
 
 const LANDMARK_CELL = 520; // m
+/** The rocks of each desert, in the order of BIOMES, and how many of the places that could have a family have one. */
+const STONES: { stone: Stone; crowd: number }[] = [
+  { stone: 'tower', crowd: 0.4 }, { stone: 'pile', crowd: 0.85 }, { stone: 'whale', crowd: 0.62 },
+  { stone: 'cone', crowd: 0.55 }, { stone: 'whale', crowd: 0.16 }, { stone: 'tower', crowd: 0.75 },
+];
+/** The great shapes that keep a court of lesser rocks around them. */
+const COURTS: FeatureKind[] = ['split', 'gates', 'monolith', 'dryfall', 'cirque', 'forest', 'amphitheatre'];
 const START = { flat: 16, blend: 60 }; // m, level ground at the start
 
 const ALTITUDE = spline([[-0.8, -20], [-0.4, -9], [-0.12, -1], [0.12, 2], [0.28, 15], [0.6, 22], [0.9, 34]]);
@@ -64,6 +72,8 @@ export interface Place {
   mud: number;
   reserve: number;
   trail: number; // dry river bed: the natural way through
+  /** m to the closest road or building, once the roads are cut. */
+  away?: number;
 }
 
 export class World {
@@ -82,6 +92,8 @@ export class World {
   private featureJ = NaN;
   private featuresHere: Feature[] = [];
   private settled = false; // the start is chosen, features have their place
+  /** From generation 5 on: the rocks that stand between a pebble and a mesa. */
+  private outcrops: Outcrops | null = null;
 
   readonly atlas: Atlas;
   private readonly biomes: BiomeMap;
@@ -102,6 +114,7 @@ export class World {
       this.atlas = new NetworkAtlas(seed, height, (x, z) => height(x, z, false), network, (t) => this.shapeIn(t), formAt, themesAt, (x, z) => this.climateAt(x, z), this.opening);
     } else this.atlas = new GridAtlas(seed, height, (i, j) => this.feature(i, j), formAt, themesAt);
     this.settled = true;
+    if (gen > 4) this.outcrops = new Outcrops(seed * 1000 + 700, (x, z) => this.standAt(x, z), (x, z) => this.clearance(x, z));
     const arch = this.opening?.arch;
     if (arch) this.arch = { ...arch, y: this.place(arch.x, arch.z).height };
   }
@@ -180,7 +193,47 @@ export class World {
     const r = Math.hypot(x, z);
     if (r < START.blend) p.height = lerp(this.startHeight, p.height, smoothstep(START.flat, START.blend, r));
     this.atlas.shape(p, x, z);
+    if (this.outcrops) this.stand(p, x, z, smoothstep(3, 14, p.away ?? 1e9));
     return p;
+  }
+
+  /** Rocks rise from the ground as it is. `keep`: how much of them the place allows. */
+  private stand(p: Place, x: number, z: number, keep: number): void {
+    const found = keep > 0 ? this.outcrops!.at(x, z) : null;
+    if (!found) return;
+    const rock = found.rock * keep;
+    p.height += found.rise * keep;
+    p.rock = Math.max(p.rock, rock);
+    p.gravel = Math.max(p.gravel * (1 - rock), 0.9 * found.scree * keep);
+    p.salt *= 1 - rock;
+    p.trail *= 1 - rock;
+  }
+
+  /** What kind of rocks could stand around a place, if any: open, fairly level ground, clear of the great shapes. */
+  private standAt(x: number, z: number): Stand | null {
+    if (Math.hypot(x, z) < 170) return null;
+    const p = this.raw(x + this.offsetX, z + this.offsetZ);
+    if (p.salt > 0.25 || p.rock > 0.2 || p.trail > 0.55) return null;
+    for (let k = 0; k < 4; k++) if (Math.abs(this.raw(x + this.offsetX + (k < 2 ? 26 : 0) * (k % 2 ? 1 : -1), z + this.offsetZ + (k < 2 ? 0 : 26) * (k % 2 ? 1 : -1)).height - p.height) > 5.5) return null;
+    // Around a great shape, what the same erosion left standing: its court.
+    let court = 0;
+    for (const f of this.featuresOf(Math.floor(x / SPACING), Math.floor((z + 512) / SPACING))) {
+      const d = Math.hypot(x - f.x, z - f.z) - f.radius;
+      if (d < 30) return null;
+      if (COURTS.includes(f.kind)) court = Math.max(court, smoothstep(360, 60, d));
+    }
+    const desert = this.climateAt(x, z), { stone, crowd } = STONES[desert] ?? STONES[0], form = this.region(x, z).kind.form;
+    // Wide lands with rocks, wide lands without: a field, not a sprinkling.
+    const field = smoothstep(-0.14, 0.1, perlin((x + this.offsetX) / 760, (z + this.offsetZ) / 760, this.seed * 1000 + 710));
+    const land = form === 'sand' ? 0.2 : form === 'rocks' || form === 'plateau' ? 1.25 : 1;
+    return { stone, crowd: Math.max(crowd * field * land, 0.9 * court) };
+  }
+
+  /** m from a place to the closest road or building. */
+  private clearance(x: number, z: number): number {
+    const p = this.raw(x + this.offsetX, z + this.offsetZ);
+    this.atlas.shape(p, x, z);
+    return p.away ?? Infinity;
   }
 
   /** The region around a place, whatever stands there. */
@@ -190,7 +243,11 @@ export class World {
 
   /** The relief alone, without roads, and without the great `shapes` when they are being placed. */
   /** The ground without the roads, which do not show from far. */
-  relief(x: number, z: number): Place { return this.raw(x + this.offsetX, z + this.offsetZ); }
+  relief(x: number, z: number): Place {
+    const p = this.raw(x + this.offsetX, z + this.offsetZ);
+    if (this.outcrops) this.stand(p, x, z, 1);
+    return p;
+  }
 
   private raw(x: number, z: number, shapes = true): Place {
     const s = this.seed * 1000;

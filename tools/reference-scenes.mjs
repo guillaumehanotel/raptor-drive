@@ -14,6 +14,9 @@
 // weather event, a speed or an inner resolution. Each picture is what the player sees, without the interface.
 // out/sheet.jpg puts them side by side, out/scenes.json says how each one was made and what the game was drawing.
 // --gen takes every scene in that generation of the world instead of its own: the same places, as an older or newer relief makes them.
+// --roads 30 forgets the chosen scenes: it takes that many places drawn at random on the paved roads around the six
+// deserts of world 177, always the same ones, and shows each from the driving camera. What the world is like on
+// average, and not at its best. [--reach 2600] m around each desert, [--hour 16.6].
 // Events do not start by themselves here (?event=none): only what a scene asks for happens.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
@@ -24,13 +27,13 @@ const args = process.argv.slice(2), flag = (name, fallback) => { const i = args.
 const has = (name) => { const i = args.indexOf('--' + name); if (i >= 0) args.splice(i, 1); return i >= 0; };
 const build = flag('build', 'dist'), only = flag('only', ''), [width, height] = flag('size', '1920x1080').split('x').map(Number), integrated = has('integrated'), list = has('list');
 const scouted = flag('scout', ''), away = Number(flag('away', 600)), scoutHour = Number(flag('hour', 16.6)), eye = Number(flag('up', 1.7));
-const forced = Number(flag('gen', 0));
+const forced = Number(flag('gen', 0)), roads = Number(flag('roads', 0)), reach = Number(flag('reach', 2600));
 const url = flag('url', ''), looks = flag('looks', '').split(',').filter(Boolean), query = [flag('query', ''), looks.length ? 'environment-lab' : ''].filter(Boolean).join('&');
 const out = args[0] ?? 'bench-results/reference';
 const library = JSON.parse(await readFile(new URL('./reference-scenes.json', import.meta.url), 'utf8'));
 // A place may say where it stands from the fifth generation on (`gen5`): that relief chose another start for some worlds,
 // and the great shapes, which are laid out from the start, are not where they were.
-const scenes = library.scenes.filter((scene) => !only || only.split(',').includes(scene.name)).map((scene) => ({ gen: 4, view: 'chase', gas: 0, wait: 5, scale: 1, ...library.places[scene.place], ...scene, ...(forced ? { gen: forced } : {}) }))
+let scenes = library.scenes.filter((scene) => roads || !only || only.split(',').includes(scene.name)).map((scene) => ({ gen: 4, view: 'chase', gas: 0, wait: 5, scale: 1, ...library.places[scene.place], ...scene, ...(forced ? { gen: forced } : {}) }))
   .map(({ gen5, ...scene }) => (scene.gen > 4 ? { ...scene, ...gen5 } : scene));
 if (list) { for (const s of scenes) console.log(`${s.name.padEnd(26)} ${s.desert.padEnd(17)} ${String(s.hour).padEnd(5)} ${s.view.padEnd(7)} ${s.event ?? ''}`); process.exit(0); }
 if (!scenes.length) throw new Error('No scene of that name: see tools/reference-scenes.json');
@@ -65,6 +68,34 @@ async function arrange(scene) {
   g.controls.poll = scene.view === 'foot' ? poll : () => { poll(); g.input.throttle = scene.gas; g.input.handbrake = !scene.gas; };
   if (scene.view === 'cabin') g.follow.toggle();
   if (scene.event) g.events.force(scene.event);
+}
+
+/** Runs in the page: places on the paved roads around given spots, drawn with dice that never change. */
+function roadPlaces({ anchors, per, reach, dice }) {
+  const g = window.__game, { terrain } = g, TILE = 128, NAMES = ['Sahara', 'Mojave', 'Outback', 'Atacama', 'Namib', 'Arizona'];
+  const world = terrain.generator, found = [];
+  let state = 20261226 + dice * 7919;
+  const rnd = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
+  for (const anchor of anchors) {
+    world.atlas.prepare(anchor.x, anchor.z, 30000);
+    for (let n = 0, tries = 0; n < per && tries < per * 30; tries++) {
+      const x = anchor.x + (rnd() * 2 - 1) * reach, z = anchor.z + (rnd() * 2 - 1) * reach, flip = rnd() < 0.5;
+      let best = null;
+      for (let ring = 0; ring <= 12 && !best; ring++) for (let j = -ring; j <= ring; j++) for (let i = -ring; i <= ring; i++) {
+        if (Math.max(Math.abs(i), Math.abs(j)) !== ring) continue;
+        for (const s of world.atlas.tile(Math.floor(x / TILE) + i, Math.floor(z / TILE) + j).segments) {
+          if (s.dirt || s.width < 4) continue;
+          const d = Math.hypot(s.x + s.dx / 2 - x, s.z + s.dz / 2 - z);
+          if (!best || d < best.d) best = { d, x: s.x + s.dx / 2, z: s.z + s.dz / 2, heading: Math.atan2(s.dx, s.dz) * 180 / Math.PI + (flip ? 180 : 0) };
+        }
+      }
+      if (!best || found.some((o) => Math.hypot(o.x - best.x, o.z - best.z) < 300)) continue;
+      const weights = Array.from(world.biomesAt(best.x, best.z));
+      found.push({ x: Math.round(best.x), z: Math.round(best.z), heading: Math.round(best.heading), desert: NAMES[weights.indexOf(Math.max(...weights))] });
+      n++;
+    }
+  }
+  return found;
 }
 
 /** Runs in the page: the view of a scene that is not the one of the game, drawn once the game has stopped. `up` in m. */
@@ -150,6 +181,22 @@ try {
   await page.goto(`${address}?seed=${first.seed}&gen=${first.gen}&hour=${first.hour}&event=none${query ? '&' + query : ''}`);
   await page.waitForFunction(() => window.__game && !document.body.classList.contains('rehearsal'));
   await page.evaluate(() => { const g = window.__game; g.menu.play(); g.menu.update(0, 0, g.daylight.hour, 10); });
+  if (roads) {
+    // One anchor per desert: the first place of the library that is wholly in it.
+    const anchors = [], gen = forced || 5;
+    for (const place of Object.values(library.places)) {
+      const at = gen > 4 ? { ...place, ...place.gen5 } : place;
+      if (place.seed === 177 && !place.desert.includes('/') && !anchors.some((a) => a.desert === place.desert)) anchors.push({ desert: place.desert, x: at.x, z: at.z });
+    }
+    // The roads are only known around the vehicle: it goes to each desert in turn.
+    const places = [];
+    for (const [k, anchor] of anchors.entries()) {
+      await page.evaluate(arrange, { seed: 177, gen, view: 'chase', gas: 0, scale: 1, hour: scoutHour, heading: 0, ...anchor });
+      places.push(...await page.evaluate(roadPlaces, { anchors: [anchor], per: Math.ceil(roads / anchors.length), reach, dice: k }));
+    }
+    scenes = places.slice(0, roads).map((place, k) => ({ name: `road-${String(k + 1).padStart(2, '0')}-${place.desert.toLowerCase()}`, seed: 177, gen, view: 'chase', gas: 0, wait: 5, scale: 1, hour: scoutHour, ...place }))
+      .filter((scene) => !only || only.split(',').some((name) => scene.name.includes(name)));
+  }
   if (scouted) {
     for (const spot of scouted.trim().split(/\s+/)) {
       const [seed, at] = spot.split(':'), [x, z] = at.split(',').map(Number), cell = { width: 640, height: Math.round(640 * height / width) };
