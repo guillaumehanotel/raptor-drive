@@ -4,7 +4,7 @@ import type { WorldAudio } from '../audio/world';
 import type { Drivetrain } from '../audio/drivetrain';
 import type { FollowCamera } from '../camera';
 import type { Facts, Invitation } from '../control-hints';
-import { underClouds } from '../ground';
+import { cloudShade } from '../clouds';
 import { type Controls, DOOR_HOLD, type DriveInput } from '../input';
 import type { Props } from '../props';
 import type { Spray } from '../spray';
@@ -910,7 +910,7 @@ export class Hero {
     const ground = motion.grounded || state === 'rooted' ? position.y : terrain.deck(position.x, position.z, position.y) ?? terrain.height(position.x, position.z);
     figure.shade(motion.grounded && state !== 'rooted' ? position.y : ground, motion.grounded ? this.slope : UP);
     const light = terrain.sunlight(position.x, position.z);
-    figure.sunlight.value += (light * underClouds(position.x, position.z) - figure.sunlight.value) * (1 - Math.exp(-10 * dt));
+    figure.sunlight.value += (light * cloudShade(position.x, position.z) - figure.sunlight.value) * (1 - Math.exp(-10 * dt));
     if ((this.sunIn -= dt) <= 0) { this.sunIn = 0.25; this.effects.sun = light; this.effects.light.copy(tint); }
     this.effects.hum(state === 'ball' && motion.grounded ? motion.speed : 0, state === 'gliding' ? this.flight.speed : 0, state === 'ball' || motion.grounded ? 0 : -motion.up);
   }

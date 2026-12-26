@@ -1,5 +1,6 @@
 import { bake } from './bake';
 import { render } from './benchmark';
+import { CLOUDS, CUMULUS_GLSL } from './clouds';
 import { GRADE } from './grade';
 import { LAB, type Tint } from './look';
 import * as THREE from 'three';
@@ -25,6 +26,7 @@ export const SKY = {
   uTime: { value: 0 }, // s
   uCirrus: { value: 1 }, // strength of the high clouds
   uGrade: GRADE.uGrade, // read in the lab only
+  ...CLOUDS,
 };
 
 /** What the haze is made of, set by the daylight. x: how much clearer the middle distance is, y: share of the dust of the place nearby, z: share of the sight where it has given way to the sky, w: how much the far relief takes the colour of the sky above. */
@@ -182,6 +184,7 @@ export function createSky(mask: THREE.Texture | null, uniforms: typeof SKY = SKY
           return fract((p.xxy + p.yxx) * p.zyx);
         }
         ${mask ? 'uniform sampler2D uCloudMask;' : CLOUD_GLSL}
+        ${render.clouds ? CUMULUS_GLSL : ''}
         float cirrus(vec3 d) {
           vec2 p = d.xz / (max(d.y, 0.0) + 0.1) + vec2(0.0021, 0.0046) * uTime;
           float cloud = ${mask ? 'texture2D(uCloudMask, p / 20.0 + 0.5).r' : 'density(p)'};
@@ -208,7 +211,10 @@ export function createSky(mask: THREE.Texture | null, uniforms: typeof SKY = SKY
           vec3 lit = mix(uCloudFar, uCloudNear, smoothstep(0.15, 0.95, side));
           lit += uGlow * mix(0.9, 0.35, uLow) * exp(-away * 5.0); // thin ice glows around the sun
           color = mix(color, lit, min(1.0, cloud * uCirrus * mix(0.5, 0.85, uLow)) * (1.0 - 0.6 * uNight));
-          color = mix(color, face, disc * (1.0 - 0.35 * cloud));
+          vec4 heaps = ${render.clouds ? 'cumulus(d)' : 'vec4(0.0)'};
+          color = mix(color, heaps.rgb, heaps.a);
+          cloud = max(cloud, heaps.a);
+          color = mix(color, face, disc * (1.0 - 0.35 * cloud) * (1.0 - heaps.a));
           if (uEclipse.x < 3.0) {
             vec3 aside = normalize(vec3(uSun.z, 0.35, -uSun.x));
             float moonAway = length(d - normalize(uSun + aside * uEclipse.x * 0.0128)), ring = max(0.0, away - radius);

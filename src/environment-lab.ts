@@ -267,7 +267,8 @@ export function open(game: Game): (dt: number) => void {
   /** Once per image, after the game has placed its own camera. */
   return (dt: number) => {
     const { camera, vehicle, terrain } = game;
-    if (state.frozen) game.daylight.hour = state.hour;
+    // Held where it is, unless somebody else has just set another hour.
+    if (state.frozen && Math.abs(game.daylight.hour - state.hour) < 0.01) game.daylight.hour = state.hour;
     else state.hour = game.daylight.hour;
     hourOut.textContent = `${Math.floor(state.hour)} h ${String(Math.floor((state.hour % 1) * 60)).padStart(2, '0')}`;
     if (document.activeElement !== hourIn) hourIn.value = String(state.hour);

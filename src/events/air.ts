@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import { ASKED } from '../daylight';
 import { AIR } from '../ground';
 import { GUST } from '../props';
 import { clamp, during, smooth } from './climate';
@@ -19,7 +20,8 @@ export class Air {
     const { weather, time, eye, truck, hour, puffs, sound } = field, { direction, gust, sand, storm, rain, hail } = weather;
     this.shade += (this.clouds - this.shade) * (1 - Math.exp(-dt * 0.2));
     const heat = during(hour, 11.5, 16) * (1 - weather.wet) * (1 - sand) * (1 - weather.dark) * (1 - storm);
-    AIR.uAir.value.set(weather.wet, this.shade * 0.62, heat, time);
+    AIR.uAir.value.set(weather.wet, 0, heat, time);
+    ASKED.clouds = this.shade;
     AIR.uShower.value.set(this.shower.x, this.shower.z, Math.max(1, this.shower.radius), this.shower.strength);
     AIR.uLake.value.set(this.lake.x, this.lake.z, Math.max(1, this.lake.radius), this.lake.strength);
     this.shower.strength = this.lake.strength = 0;
@@ -60,7 +62,7 @@ export class Air {
   }
 
   clear(): void {
-    this.shade = this.clouds = 0;
+    this.shade = this.clouds = ASKED.clouds = 0;
     this.shower.strength = 0;
     AIR.uAir.value.set(0, 0, 0, 0);
     AIR.uShower.value.set(0, 0, 1, 0);

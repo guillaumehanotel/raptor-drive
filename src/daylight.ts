@@ -1,5 +1,6 @@
 import { render } from './benchmark';
 import * as THREE from 'three';
+import { CLOUDS, makeClouds, moveClouds } from './clouds';
 import { refreshGrade } from './grade';
 import { SUN_HOUR } from './ground';
 import { type Air, look, lookState, MOOD_COLORS, type Tint } from './look';
@@ -39,6 +40,8 @@ const mood = (at: number, sun: number, bounce: number, colors?: Record<(typeof C
 const SAND = new THREE.Color(0xb98450);
 const scale = (color: THREE.Color, [r, g, b]: Tint) => color.setRGB(color.r * r, color.g * g, color.b * b);
 const REDRAWN = 2; // s at least between two drawings of the reflections for a change of place
+/** What the weather asks of the sky: clouds that pass, 0..1. */
+export const ASKED = { clouds: 0 };
 
 /** Time goes by: the sun and the moon turn, and everything they light follows. */
 export class Daylight {
@@ -57,7 +60,7 @@ export class Daylight {
   private revision = -1; // of the look these moods were made from
   /** Share of each desert around the eye, and what they make of the air together. */
   private readonly shares: number[] = [];
-  private readonly here: Air = { sky: [1, 1, 1], haze: [1, 1, 1], sun: [1, 1, 1], cirrus: 1 };
+  private readonly here: Air = { sky: [1, 1, 1], haze: [1, 1, 1], sun: [1, 1, 1], cirrus: 1, cumulus: 0 };
   private readonly sand = new THREE.Color().copy(SAND);
   private placed = true; // the look has something that depends on the place
   private moved = 0; // how much the place has changed since the reflections were drawn
@@ -84,6 +87,7 @@ export class Daylight {
     const mask = cloudMask(renderer);
     scene.add(createSky(mask), this.light, this.light.target);
     this.environment = new EnvironmentMaker(renderer, mask);
+    if (render.clouds) makeClouds(renderer);
     this.turn();
   }
 
@@ -93,6 +97,9 @@ export class Daylight {
     this.hour = (this.hour + dt * lerp(PACE.day, PACE.night, this.night) * lerp(1, GOLDEN.pace, golden)) % 24;
     SKY.uTime.value += dt;
     this.waited += dt;
+    // Clouds the weather asks for come on top of those of the place; under the moon they cast nothing.
+    const cover = Math.min(0.85, look.sky.cumulus * this.here.cumulus + 0.5 * ASKED.clouds), lit = THREE.MathUtils.smoothstep(this.elevation, 0, 9);
+    moveClouds(dt, around, SUN, cover, Math.min(0.95, look.sky.shade + 0.15 * ASKED.clouds) * lit);
     if (Math.abs(this.hour - this.drawnHour) * 15 > STEP || this.revision !== lookState.revision) this.turn();
 
     // Move the shadow camera by whole shadow-map texels, otherwise shadow edges shimmer while driving.
@@ -121,11 +128,13 @@ export class Daylight {
     const { here, shares } = this, total = shares.reduce((sum, share) => sum + share, 0);
     for (const key of ['sky', 'haze', 'sun'] as const) here[key].fill(total ? 0 : 1);
     here.cirrus = total ? 0 : 1;
+    here.cumulus = 0;
     for (let n = 0; n < shares.length && total; n++) {
       const air = look.airs[n], share = shares[n] / total;
       if (!air || !share) continue;
       for (const key of ['sky', 'haze', 'sun'] as const) for (let i = 0; i < 3; i++) here[key][i] += share * air[key][i];
       here.cirrus += share * air.cirrus;
+      here.cumulus += share * air.cumulus;
     }
     this.sand.copy(SAND);
     if (total && look.ambient.ground > 0) {
@@ -173,7 +182,7 @@ export class Daylight {
     if (changed) {
       this.revision = lookState.revision;
       this.moods = look.moods.map(({ at, sun, bounce, ...colors }) => mood(at, sun, bounce, colors));
-      this.placed = look.ambient.ground > 0 || look.airs.some(({ sky, haze, sun, cirrus }) => cirrus !== 1 || [...sky, ...haze, ...sun].some((share) => share !== 1));
+      this.placed = look.ambient.ground > 0 || look.sky.cumulus > 0 || look.airs.some(({ sky, haze, sun, cirrus }) => cirrus !== 1 || [...sky, ...haze, ...sun].some((share) => share !== 1));
       this.settle();
       refreshGrade();
     }
@@ -219,6 +228,9 @@ export class Daylight {
     SKY.uGlow.value.copy(now.light).multiplyScalar(THREE.MathUtils.smoothstep(elevation, -8, 3));
     SKY.uNight.value = this.night;
     SKY.uCirrus.value = look.sky.cirrus * here.cirrus;
+    // Heaps of cloud: their sunny side takes the light of the hour, their base the colour of the sky they hide.
+    CLOUDS.uCloudLit.value.copy(now.cloudNear).lerp(now.light, 0.25).multiplyScalar(1.06);
+    CLOUDS.uCloudDark.value.copy(now.middle).lerp(now.zenith, 0.3).lerp(now.cloudFar, 0.3).multiplyScalar(0.7);
     this.fog.color.copy(now.haze);
     const { ambient, fog, grade } = look;
     this.scene.environmentIntensity = THREE.MathUtils.lerp(ambient.day, ambient.night, this.night) * (1 - 0.65 * this.gone); // shadows stay readable

@@ -1,5 +1,6 @@
 import { bake } from './bake';
 import { render } from './benchmark';
+import { CLOUDS, CLOUD_SHADE_GLSL } from './clouds';
 import * as THREE from 'three';
 import { BIOMES } from './biomes';
 import { Dirt } from './dirt';
@@ -31,7 +32,7 @@ export const LAB_VIEW = { uView: { value: 0 } };
 
 /** Time of day for the baked shadows. */
 export const SUN_HOUR: THREE.IUniform<number> = { value: 12 };
-/** What the weather does to the ground: wet 0..1, shadows of clouds 0..1, hot air 0..1, time in s. */
+/** What the weather does to the ground: wet 0..1, (free), hot air 0..1, time in s. The shadows of the clouds are in clouds.ts. */
 export const AIR = {
   uAir: { value: new THREE.Vector4(0, 0, 0, 0) },
   uShower: { value: new THREE.Vector4(0, 0, 1, 0) }, // x, z, radius in m, strength: rain on one place only
@@ -50,28 +51,9 @@ const PUDDLE_GLSL = `
     float d = length(fract(at) - 0.5 - 0.3 * (vec2(chance, fract(chance * 17.0)) - 0.5)) - 0.5 * t;
     return sin(d * 55.0) * smoothstep(0.11, 0.0, abs(d)) * (1.0 - t);
   }`;
-const CLOUD_CELL = 620; // m
-const cloudHash = (x: number, y: number) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
-/** Share of the sun left under the passing clouds: same as `underClouds` below. */
-export function underClouds(x: number, z: number): number {
-  const { y: strength, w: time } = AIR.uAir.value;
-  if (strength <= 0) return 1;
-  const u = x / CLOUD_CELL - time * 0.0108, v = z / CLOUD_CELL - time * 0.0238, i = Math.floor(u), j = Math.floor(v);
-  const a = (u - i) ** 2 * (3 - 2 * (u - i)), b = (v - j) ** 2 * (3 - 2 * (v - j));
-  const n = (cloudHash(i, j) * (1 - a) + cloudHash(i + 1, j) * a) * (1 - b) + (cloudHash(i, j + 1) * (1 - a) + cloudHash(i + 1, j + 1) * a) * b;
-  return 1 - strength * THREE.MathUtils.smoothstep(n, 0.52, 0.74);
-}
 const AIR_GLSL = `
   uniform vec4 uAir, uShower, uLake;
-  uniform float uRain;
-  float cloudHash(vec2 c) { return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
-  float underClouds(vec2 at) {
-    if (uAir.y <= 0.0) return 1.0;
-    vec2 q = at / ${CLOUD_CELL.toFixed(1)} - uAir.w * vec2(0.0108, 0.0238), i = floor(q), f = fract(q);
-    f = f * f * (3.0 - 2.0 * f);
-    float n = mix(mix(cloudHash(i), cloudHash(i + vec2(1, 0)), f.x), mix(cloudHash(i + vec2(0, 1)), cloudHash(i + vec2(1, 1)), f.x), f.y);
-    return 1.0 - uAir.y * smoothstep(0.52, 0.74, n);
-  }${PUDDLE_GLSL}`;
+  uniform float uRain;${CLOUD_SHADE_GLSL}${PUDDLE_GLSL}`;
 /** Same as `sunlit` in sun.ts. */
 export const SUNLIT_GLSL = `
   uniform float uSunHour;
@@ -326,8 +308,8 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
         vRoute = isRock ? vec4(0.0) : route;
         vSurface = surface;
 ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
-    Object.assign(shader.uniforms, AIR, FADE);
-    shader.fragmentShader = dimSun(shader.fragmentShader, 'sunlit(vLight) * underClouds(vGroundPos.xz)')
+    Object.assign(shader.uniforms, AIR, FADE, CLOUDS);
+    shader.fragmentShader = dimSun(shader.fragmentShader, 'sunlit(vLight) * cloudShade(vGroundPos.xz)')
       .replace('#include <common>', `#include <common>
         ${SUNLIT_GLSL}
         ${AIR_GLSL}
@@ -630,7 +612,7 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         if (uView > 0.5) {
           vec3 shown = diffuseColor.rgb;
           if (uView > 1.5) shown = (vec4(normal, 0.0) * viewMatrix).xyz * 0.5 + 0.5;
-          if (uView > 2.5) shown = vec3(sunlit(vLight) * underClouds(vGroundPos.xz));
+          if (uView > 2.5) shown = vec3(sunlit(vLight) * cloudShade(vGroundPos.xz));
           if (uView > 3.5) shown = vec3(rock, salt, gravel);
           #ifdef USE_FOG
           if (uView > 4.5) shown = vec3(fogFactor);

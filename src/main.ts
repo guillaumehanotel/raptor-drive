@@ -50,7 +50,8 @@ import { pileSamples } from './gilbert/pile';
 import { RADIO_URL, RadioPlayer, type Station } from './radio/player';
 import { RadioWheel } from './radio/wheel';
 import { blend, type Generation, generationOf, LATEST } from './biome-map';
-import { GroundMaterials, dustColor, shadeTruck, underClouds } from './ground';
+import { cloudShade } from './clouds';
+import { GroundMaterials, dustColor, shadeTruck } from './ground';
 import { Regions } from './regions';
 import { Ride } from './ride';
 import { Pod } from './pod';
@@ -847,7 +848,7 @@ async function main(): Promise<void> {
     crossing.hidden = !storm.blind;
     terrain.skyline?.update(dt, x, z, terrain.loadedDistance, (fog.far + 10) / (terrain.viewDistance * clearness(camera.position.x, camera.position.z)));
     const truck = vehicle.body.position;
-    sunlight.value += (terrain.sunlight(truck.x, truck.z) * underClouds(truck.x, truck.z) - sunlight.value) * (1 - Math.exp(-10 * dt));
+    sunlight.value += (terrain.sunlight(truck.x, truck.z) * cloudShade(truck.x, truck.z) - sunlight.value) * (1 - Math.exp(-10 * dt));
     spray.update(dt, camera, pixels, vehicle.body);
     const outside = away - vehicle.extent.getSize(new THREE.Vector3()).length() / 2;
     detail.update(seated ? 0 : outside * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / pixels);
