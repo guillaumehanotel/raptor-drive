@@ -18,8 +18,8 @@ import { groundColor } from './tones';
 const REACH = 56; // m, nothing shows further
 const FADE = 14; // m, over which things grow out of the ground as one comes
 const HASTE = 6; // cells filled per image, the closest first
-const MOST = { stones: 2800, tufts: 1400 };
-const CASTING = 27; // m, as far as the shadows of the sun are drawn around the truck
+const MOST = { stones: 1400, pebbles: 2000, tufts: 1400 };
+const CASTING = { stones: 27, pebbles: 13 }; // m, as far as they throw a shadow: no further than the shadows of the sun are drawn around the truck
 
 /** A grid of cells around the eye: what each one holds is drawn once, when it comes in reach. */
 interface Layer {
@@ -54,13 +54,17 @@ interface Batch {
   mesh: THREE.InstancedMesh;
   light: THREE.InstancedBufferAttribute;
   layers: Layer[];
+  /** m: closer than that, they throw a shadow. */
+  reach: number;
   /** How many of those drawn throw a shadow: they come first. */
   casting: number;
 }
 
 export class Cover {
   private readonly stones: Batch;
+  private readonly pebbles: Batch;
   private readonly tufts: Batch;
+  private readonly all: Batch[];
   private readonly probe = newProbe();
   private stale = false;
   private shown = true;
@@ -68,19 +72,25 @@ export class Cover {
 
   constructor(scene: THREE.Scene, private readonly terrain: Terrain) {
     // Small stones are everywhere, and only seen from near: a fine grid, close by. The larger ones show from further.
-    this.stones = batch(scene, stoneShape(), coverMaterial('stone'), MOST.stones, [layer('stones', 10, 5, 12), layer('pebbles', 4, 5, 18)]);
-    this.tufts = batch(scene, tuftShape(), coverMaterial('tuft'), MOST.tufts, [layer('tufts', 10, 5, 16)]);
+    // (And they are most of what is drawn: a pebble has a quarter of the faces of a stone.)
+    const stone = coverMaterial('stone');
+    this.stones = batch(scene, stoneShape(1, 11), stone, MOST.stones, CASTING.stones, [layer('stones', 10, 5, 12)]);
+    this.pebbles = batch(scene, stoneShape(0, 5), stone, MOST.pebbles, CASTING.pebbles, [layer('pebbles', 4, 5, 18)]);
+    this.tufts = batch(scene, tuftShape(), coverMaterial('tuft'), MOST.tufts, 0, [layer('tufts', 10, 5, 16)]);
+    this.all = [this.stones, this.pebbles, this.tufts];
     // Only the closest throw a shadow: they come first in the list.
-    const { mesh } = this.stones;
-    let all = 0;
-    mesh.castShadow = true;
-    mesh.onBeforeShadow = () => { all = mesh.count; mesh.count = this.stones.casting; };
-    mesh.onAfterShadow = () => { mesh.count = all; };
+    for (const one of [this.stones, this.pebbles]) {
+      const { mesh } = one;
+      let all = 0;
+      mesh.castShadow = true;
+      mesh.onBeforeShadow = () => { all = mesh.count; mesh.count = one.casting; };
+      mesh.onAfterShadow = () => { mesh.count = all; };
+    }
   }
 
   /** Another world: nothing of the old one stays. */
   reset(): void {
-    for (const { layers } of [this.stones, this.tufts]) for (const one of layers) {
+    for (const { layers } of this.all) for (const one of layers) {
       one.held.fill(1 << 30);
       one.counts.fill(0);
     }
@@ -90,7 +100,7 @@ export class Cover {
   /** One of each, drawn once under the loading screen: the card prepares a shader the first time it is used. */
   samples(): THREE.Object3D {
     const root = new THREE.Group();
-    for (const { mesh } of [this.stones, this.tufts]) {
+    for (const { mesh } of this.all) {
       const one = new THREE.InstancedMesh(mesh.geometry, mesh.material, 1);
       one.castShadow = mesh.castShadow;
       one.frustumCulled = false;
@@ -104,13 +114,12 @@ export class Cover {
     const on = render.cover && render.props;
     if (on !== this.shown) {
       this.shown = on;
-      this.stones.mesh.visible = on && this.stones.mesh.count > 0;
-      this.tufts.mesh.visible = on && this.tufts.mesh.count > 0;
+      for (const { mesh } of this.all) mesh.visible = on && mesh.count > 0;
     }
     if (!on) return;
     // Another desert under the same place: nothing of the old one stays.
     if (this.world !== this.terrain.generator) { this.world = this.terrain.generator; this.reset(); }
-    for (const one of [this.stones, this.tufts]) {
+    for (const one of this.all) {
       for (const grid of one.layers) {
         const ci = Math.floor(x / grid.cell), cj = Math.floor(z / grid.cell), { ring, span, held } = grid;
         for (let done = 0; done < HASTE; done++) {
@@ -128,8 +137,7 @@ export class Cover {
     }
     if (this.stale) {
       this.stale = false;
-      gather(this.stones, x, z);
-      gather(this.tufts, x, z);
+      for (const one of this.all) gather(one, x, z);
     }
   }
 
@@ -200,7 +208,7 @@ const roll = (a: number, b: number, k: number, seed: number) => hash(a, b + k * 
 const wrap = (n: number, span: number) => ((n % span) + span) % span;
 const matrix = new THREE.Matrix4(), position = new THREE.Vector3(), scale = new THREE.Vector3(), turn = new THREE.Quaternion(), euler = new THREE.Euler();
 
-function batch(scene: THREE.Scene, shape: THREE.BufferGeometry, material: THREE.Material, most: number, layers: Layer[]): Batch {
+function batch(scene: THREE.Scene, shape: THREE.BufferGeometry, material: THREE.Material, most: number, reach: number, layers: Layer[]): Batch {
   const light = new THREE.InstancedBufferAttribute(new Float32Array(most * 2), 2);
   shape.setAttribute('instanceLight', light);
   const mesh = new THREE.InstancedMesh(shape, material, most);
@@ -211,12 +219,12 @@ function batch(scene: THREE.Scene, shape: THREE.BufferGeometry, material: THREE.
   mesh.count = 0;
   mesh.visible = false;
   scene.add(mesh);
-  return { mesh, light, layers, casting: 0 };
+  return { mesh, light, layers, reach, casting: 0 };
 }
 
 /** Puts side by side what the cells in reach hold: the card draws the first ones of the list. Those close enough to throw a shadow come first. */
 function gather(batch: Batch, x: number, z: number): void {
-  const { mesh, light, layers } = batch;
+  const { mesh, light, layers, reach } = batch;
   const most = mesh.instanceMatrix.count, to = mesh.instanceMatrix.array as Float32Array, tint = mesh.instanceColor!.array as Float32Array, hours = light.array as Float32Array;
   let n = 0;
   for (const close of [true, false]) {
@@ -225,7 +233,7 @@ function gather(batch: Batch, x: number, z: number): void {
       for (let dj = -ring; dj <= ring; dj++) for (let di = -ring; di <= ring; di++) {
         const i = ci + di, j = cj + dj, slot = wrap(j, span) * span + wrap(i, span), count = Math.min(counts[slot], most - n), from = slot * tries;
         if (!count || held[slot * 2] !== i || held[slot * 2 + 1] !== j) continue;
-        if ((Math.max(Math.abs((i + 0.5) * cell - x), Math.abs((j + 0.5) * cell - z)) < CASTING) !== close) continue;
+        if ((Math.max(Math.abs((i + 0.5) * cell - x), Math.abs((j + 0.5) * cell - z)) < reach) !== close) continue;
         to.set(matrices.subarray(from * 16, (from + count) * 16), n * 16);
         tint.set(colors.subarray(from * 3, (from + count) * 3), n * 3);
         hours.set(lights.subarray(from * 2, (from + count) * 2), n * 2);
@@ -240,10 +248,10 @@ function gather(batch: Batch, x: number, z: number): void {
 }
 
 /** A stone one m across, lying on y = 0: a ball cut by a few planes, as rock breaks, darker where it meets the ground. */
-function stoneShape(): THREE.BufferGeometry {
-  const ball = mergeVertices(new THREE.IcosahedronGeometry(0.5, 1).deleteAttribute('uv').deleteAttribute('normal')), at = ball.getAttribute('position') as THREE.BufferAttribute;
+function stoneShape(detail: number, cuts: number): THREE.BufferGeometry {
+  const ball = mergeVertices(new THREE.IcosahedronGeometry(0.5, detail).deleteAttribute('uv').deleteAttribute('normal')), at = ball.getAttribute('position') as THREE.BufferAttribute;
   const point = new THREE.Vector3(), cut = new THREE.Vector3();
-  for (let n = 0; n < 11; n++) {
+  for (let n = 0; n < cuts; n++) {
     const draw = (k: number) => roll(n, 0, k, 4711);
     cut.set(draw(0) * 2 - 1, draw(1) * 1.3 - 0.4, draw(2) * 2 - 1).normalize();
     // (Cut less from above: a stone stands, a slab is something else.)
@@ -255,12 +263,12 @@ function stoneShape(): THREE.BufferGeometry {
   }
   // The lower part is in the ground.
   for (let v = 0; v < at.count; v++) at.setY(v, Math.max(at.getY(v), -0.1) + 0.1);
-  // Faces, not a pebble from a river: each keeps its own light.
-  const shape = ball.toNonIndexed(), points = shape.getAttribute('position') as THREE.BufferAttribute, shades = new Float32Array(points.count * 3);
-  for (let v = 0; v < points.count; v++) shades.fill(0.55 + 0.45 * THREE.MathUtils.smoothstep(points.getY(v), 0, 0.25), v * 3, v * 3 + 3);
-  shape.setAttribute('color', new THREE.BufferAttribute(shades, 3));
-  shape.computeVertexNormals();
-  return shape;
+  // Faces, not a pebble from a river: the material lights each one flat. Corners stay shared: five times fewer points to move.
+  const shades = new Float32Array(at.count * 3);
+  for (let v = 0; v < at.count; v++) shades.fill(0.55 + 0.45 * THREE.MathUtils.smoothstep(at.getY(v), 0, 0.25), v * 3, v * 3 + 3);
+  ball.setAttribute('color', new THREE.BufferAttribute(shades, 3));
+  ball.computeVertexNormals(); // (for the bias of the shadows only)
+  return ball;
 }
 
 /** A tuft one m tall: blades that leave upright and bend away from its middle, darker at the foot, no two of the same tone. */
@@ -293,7 +301,7 @@ function tuftShape(): THREE.BufferGeometry {
 /** Lit like the ground they are on: the shade of the relief and of the clouds, the haze, and the wind in the grass. */
 function coverMaterial(kind: 'stone' | 'tuft'): THREE.Material {
   const tuft = kind === 'tuft';
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: tuft ? THREE.DoubleSide : THREE.FrontSide });
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: tuft ? THREE.DoubleSide : THREE.FrontSide, flatShading: !tuft });
   material.name = `cover-${kind}`;
   material.onBeforeCompile = (shader) => {
     linkSky(shader);
