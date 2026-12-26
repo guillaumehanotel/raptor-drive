@@ -7,7 +7,7 @@ import { GridAtlas } from './grid-atlas';
 import { Network, type Triangle, triangleOf } from './network';
 import { NetworkAtlas } from './network-atlas';
 import { GIANT, type Landmark, landmarkInCell, LANDMARK_RADIUS, LANDMARK_REACH, LANDMARK_SHADOW, shadowOf } from './landmarks';
-import { Outcrops, type Stand, type Stone } from './outcrops';
+import { Outcrops, type Stand, type Standing, type Stone } from './outcrops';
 import { fbm, hash, lerp, perlin, random, smoothstep, spline, worleyBorder } from './noise';
 import { type Around, FITS, type Natural, type Opening, openingOf } from './start-scenarios';
 import { follows } from './themes';
@@ -233,6 +233,9 @@ export class World {
   }
 
   /** m from a place to the closest road or building. */
+  /** The rocks of middle size that stand inside a box, in the coordinates of the game. */
+  rocksIn(x0: number, z0: number, x1: number, z1: number): Standing[] { return this.outcrops?.within(x0, z0, x1, z1) ?? []; }
+
   private clearance(x: number, z: number): number {
     const p = this.raw(x + this.offsetX, z + this.offsetZ);
     this.atlas.shape(p, x, z);

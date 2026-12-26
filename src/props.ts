@@ -490,7 +490,7 @@ const SUPPLE = /quiver_tree|searsia|rooibos/;
 /** Baked sun shade, like the terrain, wind in the plants, and sand gathered around the foot. */
 function blendWithGround(material: THREE.Material): void {
   const supple = SUPPLE.test(material.name);
-  const stone = /boulder/.test(material.name);
+  const stone = /boulder|mound/.test(material.name);
   material.onBeforeCompile = (shader) => {
     linkSky(shader);
     shader.uniforms.uSunHour = SUN_HOUR;

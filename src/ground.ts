@@ -130,6 +130,8 @@ float noise(vec2 p, float cells) { return noise(p, vec2(cells)); }
 
 /** Noise cells per pattern: on the borders between grounds, along the ripples of the sand. */
 const BORDERS = 1400, BENDS = 1126;
+/** m, the width over which the map of the tufts repeats: its discs are tufts of 0.8 to 1.5 m. */
+const TUFTS = 400;
 
 // The broad map keeps the original 1 km period. Only sub-metre relief repeats
 // over 32 m, with integral cell counts so that filtering can cross the edges.
@@ -206,6 +208,7 @@ export class GroundMesh extends THREE.Mesh {
 const each = (f: (share: string, n: number) => string) => BIOMES.map((_, n) => f(`vBiome${n < 4 ? 'A' : 'B'}.${'xyzw'[n % 4]}`, n)).join(' ');
 const MIXING = `
         uniform float uStrata[${BIOMES.length}], uRipples[${BIOMES.length}];
+        uniform vec4 uGrowth[${BIOMES.length}];
         uniform vec3 uTones[${BIOMES.length * PER_BIOME}];
         varying vec4 vBiomeA;
         varying vec2 vBiomeB;
@@ -223,6 +226,11 @@ const MIXING = `
         float rippling() {
           float sum = 0.0;
           ${each((share, n) => `sum += ${share} * uRipples[${n}];`)}
+          return sum / total();
+        }
+        vec4 growing() {
+          vec4 sum = vec4(0.0);
+          ${each((share, n) => `sum += ${share} * uGrowth[${n}];`)}
           return sum / total();
         }`;
 
@@ -287,6 +295,7 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
       uTones: { value: mixed ? COLORS.flat() : COLORS[desert] },
       uStrata: { value: mixed ? BIOMES.map(({ strata }) => strata) : BIOMES[desert].strata },
       uRipples: { value: mixed ? BIOMES.map(({ ripples }) => ripples) : BIOMES[desert].ripples },
+      uGrowth: { value: mixed ? BIOMES.map(({ growth }) => new THREE.Vector4(...growth)) : new THREE.Vector4(...BIOMES[desert].growth) },
       uGroundMap: { value: maps?.broad },
       uStoneMap: { value: maps?.stones },
       uBorders: { value: maps?.borders },
@@ -351,8 +360,10 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         uniform float uStrata, uRipples;
         uniform vec3 uTones[${PER_BIOME}];
         vec3 toned(int k, float t) { return mix(uTones[k], uTones[k + 1], t); }
+        uniform vec4 uGrowth;
         float stratified() { return uStrata; }
-        float rippling() { return uRipples; }`}
+        float rippling() { return uRipples; }
+        vec4 growing() { return uGrowth; }`}
 
         ${NOISE}
         uniform sampler2D uGroundMap, uStoneMap, uBorders, uBends;
@@ -587,6 +598,30 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         #else
         float pebbles = smoothstep(0.58, 0.78, noise(p, 7000.0)) * nearby;
         ground = mix(ground, pale * (0.85 + 0.6 * pebbles * noise(p, 3100.0)), gravel);
+        #endif
+        #ifdef BAKED_GROUND
+        {
+          // What grows, seen from afar, is paint: a round tuft each, as long as the eye can tell them apart, and further
+          // on the tint of a field of them. Whole districts are thick with it, others bare. The real tufts stand among them.
+          vec4 growth = growing();
+          if (growth.a > 0.0 && upright.y > 0.93) {
+            float fields = smoothstep(0.3, 0.72, 0.7 * stretch.x + 0.3 * stretch.w + 0.25 * (large - 0.5)) * smoothstep(0.93, 0.985, upright.y) * (1.0 - rock) * (1.0 - asphalt) * (1.0 - salt);
+            if (fields > 0.0) {
+              // (The map of the loose stones, read forty times larger: discs of a metre, each with its rank and its shade.)
+              // (Read one level sharper than the card would: a tuft stays a tuft half as far again.)
+              vec4 tuft = texture2D(uStoneMap, vGroundPos.xz / ${TUFTS.toFixed(1)}, -1.0);
+              float told = 1.0 - smoothstep(1.0, 3.2, pixel * ${(1024 / TUFTS / 0.7).toFixed(3)});
+              float least = 1.0 - 0.56 * growth.a * fields;
+              float grown = mix(0.17 * growth.a * fields, smoothstep(least - 0.1, least + 0.12, tuft.z), told) * smoothstep(9.0, 30.0, vViewPosition.z);
+              // A tuft is a dome: its side toward the light is bright, the other one dark. Flat, it would be a stain.
+              float lit = 1.0;
+              #if NUM_DIR_LIGHTS > 0
+              lit += told * clamp(-5.0 * dot(tuft.xy - 0.5, (vec4(directionalLights[0].direction, 0.0) * viewMatrix).xz), -0.5, 0.45);
+              #endif
+              ground = mix(ground, growth.rgb * (0.62 + 0.7 * tuft.w) * lit, min(grown, 0.92));
+            }
+          }
+        }
         #endif
         float edge = 1.0;
         if (salt > 0.01) {

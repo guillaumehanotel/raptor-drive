@@ -53,7 +53,13 @@ const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, -0.7], [0.7
 const MARGIN = 6; // points of the coarse ground around the tile, as far as cliffs are looked for
 const STEEP = 0.6; // m per m: only rock steeper than that sheds stones
 const CLINGING = 0.64; // m per m: nothing holds on steeper ground
-const MOJAVE = 1, ARIZONA = 5; // in the order of BIOMES
+const SAHARA = 0, MOJAVE = 1, OUTBACK = 2, ATACAMA = 3, NAMIB = 4, ARIZONA = 5; // in the order of BIOMES
+/** Things that gather, from the fifth generation on: as many more in a chunk, where a group stands. */
+const GATHERED = 46;
+const GROVE = 176; // m, at most one grove in each cell
+/** How many of the cells hold a grove, at their most, desert by desert. */
+const GROVES = [0.3, 0.62, 0.7, 0.07, 0.2, 0.55];
+const MOUNDS = ['mound_a', 'mound_b', 'mound_c'], SPINIFEX = ['spinifex_a', 'spinifex_b'], BIG_STONES = ['boulder_3', 'boulder_4', 'boulder_4', 'boulder_2'];
 /** Cactuses, at their thickest: tall ones, then low ones, then Joshua trees. They came with the fifth generation of the world. */
 const CACTUS = { tall: 0.3, low: 0.42, joshua: 0.75 };
 /** Their models, made in cactus.ts (not read from here: this runs in a worker, which has no use for three.js). */
@@ -181,6 +187,7 @@ export function scatter(survey: Survey, cx: number, cz: number): Item[] {
       item('tree', JOSHUAS[age < 0.14 ? 0 : age < 0.4 ? 1 : age < 0.64 ? 2 : age < 0.84 ? 3 : 4], 2.4 + 1.4 * rnd(), 0.05, 0.04, 0.9 + 0.2 * rnd());
     }
   }
+  if (world.gen > 4) gather(world, cx, cz, items, free, holds);
   // Water: a ring of trees and bushes, on ground kept clear of everything else.
   for (const pond of world.atlas.around(cx, cz)) {
     if (pond.kind !== 'oasis') continue;
@@ -200,6 +207,145 @@ export function scatter(survey: Survey, cx: number, cz: number): Item[] {
     }
   }
   return items;
+}
+
+/**
+ * What gathers, and why. Stones fallen from each rock of middle size lie at its foot, half buried, with what grows in
+ * its shelter; and groves stand where the ground lets them, each desert its own: Joshua trees, tall cactuses, termite
+ * mounds in the spinifex, dead trees on a pan. More of them beside the roads: that is where they are seen from.
+ * A group is drawn from its own seed, and each chunk lays the part of it that stands on its ground.
+ */
+function gather(world: World, cx: number, cz: number, items: Item[], free: (x: number, z: number) => Place | null, holds: (x: number, z: number) => boolean): void {
+  const seed = world.seed * 1000 + 830, [x0, z0] = [cx * CHUNK, cz * CHUNK], most = items.length + GATHERED;
+  const lay = (kind: Kind, prop: string, x: number, z: number, scale: number, tilt: number, sink: number, tint: number, yaw: number, lean: number): void => {
+    if (items.length >= most || x <= x0 || z <= z0 || x >= x0 + CHUNK || z >= z0 + CHUNK) return;
+    const ground = free(x, z);
+    // (Nothing on a road, nor on its verge: `free` keeps the road itself clear.)
+    if (!ground || (ground.away ?? 99) < 4 + 0.6 * scale || !holds(x, z)) return;
+    if (kind !== 'bush' && items.some((o) => o.kind !== 'bush' && Math.hypot(o.x - x, o.z - z) < 1.2 + 0.5 * (o.scale + scale))) return;
+    items.push({ kind, prop, scale, x, z, y: 0, sink, yaw, tilt: lean * tilt, tint, light: [0, 24], ground: groundColor(ground.rock, ground.salt, ground.gravel, ground.heat, world.biomesAt(x, z)), state: 'standing' });
+  };
+  const desertAt = (x: number, z: number): number => { const shares = world.biomesAt(x, z); let best = 0; for (let n = 1; n < shares.length; n++) if (shares[n] > shares[best]) best = n; return best; };
+
+  // At the foot of the rocks.
+  const reach = 90;
+  for (const rock of world.rocksIn(x0 - reach, z0 - reach, x0 + CHUNK + reach, z0 + CHUNK + reach)) {
+    const r = (n: number) => random(rock.seed, n, seed), desert = desertAt(rock.x, rock.z), size = Math.min(1.5, Math.max(0.6, rock.radius / 18));
+    const around = (far: number, angle: number): [number, number] => {
+      // The foot of the rock is as long as it is, along its grain.
+      const u = Math.cos(angle) * far * rock.long, v = Math.sin(angle) * far;
+      return [rock.x + u * rock.cos - v * rock.sin, rock.z + u * rock.sin + v * rock.cos];
+    };
+    // Fallen blocks: most against the foot, a few rolled further, the largest as tall as the truck twice over.
+    const blocks = Math.round((rock.stone === 'pile' ? 7 + 8 * r(1) : rock.stone === 'tower' ? 5 + 7 * r(1) : 2 + 4 * r(1)) * size);
+    for (let k = 0; k < blocks; k++) {
+      const scale = (0.45 + 1.9 * r(10 + k) ** 2.2) * size, [x, z] = around(rock.radius * (1.02 + 0.85 * r(30 + k) ** 1.8) + scale, r(50 + k) * Math.PI * 2);
+      lay('boulder', BIG_STONES[Math.floor(r(70 + k) * BIG_STONES.length)], x, z, scale, 0.22, 0.42 * scale, 0.85 + 0.3 * r(90 + k), r(110 + k) * 6.28, r(130 + k) * 2 - 1);
+    }
+    // In its shelter, on the side away from the wind and from the afternoon sun: a few, never a ring.
+    const side = r(2) * Math.PI * 2, plants = Math.round([3, 7, 9, 1, 2, 6][desert] * (0.5 + r(3)) * size);
+    for (let k = 0; k < plants; k++) {
+      const [x, z] = around(rock.radius * (1.25 + 1.3 * r(150 + k)) + 3, side + (r(170 + k) - 0.5) * 2.6), pick = r(190 + k), grown = r(210 + k), yaw = r(230 + k) * 6.28, lean = r(250 + k) * 2 - 1;
+      if (desert === ARIZONA) {
+        if (pick < 0.3) lay('tree', SAGUAROS[Math.floor(grown * 4)], x, z, 2.5 + 2 * grown, 0.035, 0.05, 0.9 + 0.2 * grown, yaw, lean);
+        else if (pick < 0.6) lay('bush', BARRELS[grown < 0.6 ? 0 : 1], x, z, 1 + 1.2 * grown, 0.08, 0.02, 0.9 + 0.2 * grown, yaw, lean);
+        else lay('bush', grown < 0.5 ? 'bush_a' : 'bush_b', x, z, 1.6 + 2 * grown, 0.12, 0.03, 1.5 + 0.8 * grown, yaw, lean);
+      } else if (desert === MOJAVE) {
+        if (pick < 0.42) lay('tree', JOSHUAS[Math.floor(grown * 5)], x, z, 2.6 + 1.8 * grown, 0.05, 0.04, 0.9 + 0.2 * grown, yaw, lean);
+        else if (pick < 0.55) lay('bush', BARRELS[0], x, z, 1 + grown, 0.08, 0.02, 0.9 + 0.2 * grown, yaw, lean);
+        else lay('bush', grown < 0.5 ? 'bush_a' : 'bush_b', x, z, 1.8 + 2.2 * grown, 0.12, 0.03, 1.5 + 0.8 * grown, yaw, lean);
+      } else if (desert === OUTBACK) {
+        if (pick < 0.2) lay('boulder', MOUNDS[Math.floor(grown * 3)], x, z, 1.4 + 2.6 * grown ** 2, 0.05, 0.05, 0.9 + 0.2 * grown, yaw, lean);
+        else lay('bush', SPINIFEX[grown < 0.6 ? 0 : 1], x, z, 0.9 + 1.5 * grown, 0.1, 0.02, 0.9 + 0.25 * grown, yaw, lean);
+      } else lay('bush', grown < 0.5 ? 'bush_a' : 'bush_b', x, z, 1.4 + 1.8 * grown, 0.12, 0.03, 1.5 + 0.8 * grown, yaw, lean);
+    }
+  }
+
+  // Beside the roads, what one drives past: every few hundred metres a group close to the verge, tall enough to be seen
+  // coming from far. A desert is told by what stands along its roads.
+  for (const road of world.atlas.paved(x0 - 60, z0 - 60, x0 + CHUNK + 60, z0 + CHUNK + 60)) {
+    const r = (n: number) => random(Math.round(road.x * 3) + n, Math.round(road.z * 3), seed + 80 + n), long = Math.hypot(road.dx, road.dz) || 1;
+    const lush = 0.3 + 1.5 * smoothstep(-0.2, 0.35, perlin(road.x / 800, road.z / 800, seed + 5));
+    if (r(0) > (long / 230) * lush) continue;
+    const way = r(1) < 0.5 ? 1 : -1, off = road.width + 13 + 40 * r(2) ** 2, x = road.x + (road.dz / long) * way * off, z = road.z - (road.dx / long) * way * off;
+    if (Math.hypot(x, z) < 90) continue;
+    const desert = desertAt(x, z), wide = 8 + 13 * r(3), tall = 3 + Math.floor(r(4) * 5), low = 5 + Math.floor(r(5) * 9);
+    for (let k = 0; k < tall + low; k++) {
+      const big = k < tall, angle = r(10 + k) * Math.PI * 2, out = wide * (big ? 0.75 : 1.2) * r(30 + k) ** 0.7;
+      const [px, pz] = [x + Math.cos(angle) * out, z + Math.sin(angle) * out], pick = r(50 + k), grown = r(70 + k), yaw = r(90 + k) * 6.28, lean = r(110 + k) * 2 - 1;
+      const stone = () => lay('boulder', BIG_STONES[Math.floor(pick * 4)], px, pz, big ? 1.1 + 1.7 * grown ** 1.6 : 0.4 + 0.7 * grown, 0.2, 0.4 * (big ? 1.1 + 1.7 * grown ** 1.6 : 0.4 + 0.7 * grown), 0.85 + 0.3 * grown, yaw, lean);
+      const bush = (least: number) => lay('bush', grown < 0.5 ? 'bush_a' : 'bush_b', px, pz, least + 2 * grown, 0.12, 0.03, 1.5 + 0.8 * grown, yaw, lean);
+      if (desert === ARIZONA) {
+        if (!big) pick < 0.4 ? lay('bush', BARRELS[grown < 0.6 ? 0 : 1], px, pz, 1.1 + 1.3 * grown, 0.08, 0.02, 0.9 + 0.2 * grown, yaw, lean) : bush(1.8);
+        else if (pick < 0.62) lay('tree', SAGUAROS[grown < 0.3 ? 0 : grown < 0.75 ? 2 : 3], px, pz, 3.4 + 2.4 * grown, 0.03, 0.05, 0.9 + 0.2 * grown, yaw, lean);
+        else stone();
+      } else if (desert === MOJAVE) {
+        if (!big) pick < 0.2 ? lay('bush', BARRELS[0], px, pz, 1 + grown, 0.08, 0.02, 0.9 + 0.2 * grown, yaw, lean) : bush(2);
+        else if (pick < 0.55) lay('tree', JOSHUAS[grown < 0.5 ? 0 : grown < 0.8 ? 1 : 2], px, pz, 3.3 + 1.9 * grown, 0.05, 0.04, 0.9 + 0.2 * grown, yaw, lean);
+        else stone();
+      } else if (desert === OUTBACK) {
+        if (!big) lay('bush', SPINIFEX[grown < 0.6 ? 0 : 1], px, pz, 1.1 + 1.7 * grown, 0.1, 0.02, 0.9 + 0.25 * grown, yaw, lean);
+        else if (pick < 0.72) lay('boulder', MOUNDS[Math.floor(grown * 2.99)], px, pz, 3 + 4.6 * r(130 + k) ** 1.5, 0.05, 0.05, 0.9 + 0.2 * grown, yaw, lean);
+        else if (pick < 0.86) lay('tree', 'dead_trunk', px, pz, 2.4 + 1.8 * grown, 0.14, 0.1, 0.8 + 0.3 * grown, yaw, lean);
+        else stone();
+      } else if (desert === SAHARA) {
+        if (!big) bush(1.6);
+        else if (pick < 0.5) lay('tree', grown < 0.5 ? 'searsia_a' : 'searsia_b', px, pz, 2.9 + 1.7 * grown, 0.05, 0.05, 0.85 + 0.3 * grown, yaw, lean);
+        else stone();
+      } else if (desert === NAMIB) {
+        if (!big) { if (pick < 0.6) bush(1.4); }
+        else if (pick < 0.45) lay('tree', grown < 0.6 ? 'quiver_a' : 'quiver_b', px, pz, 2.5 + 1.5 * grown, 0.07, 0.1, 0.85 + 0.3 * grown, yaw, lean);
+        else if (pick < 0.7) lay('tree', 'dead_trunk', px, pz, 2.6 + 2 * grown, 0.14, 0.12, 0.55 + 0.25 * grown, yaw, lean);
+        else stone();
+      } else if (big || pick < 0.3) stone();
+    }
+  }
+
+  // Groves.
+  const far = 60;
+  for (let b = Math.floor((z0 - far) / GROVE); b <= Math.floor((z0 + CHUNK + far) / GROVE); b++) for (let a = Math.floor((x0 - far) / GROVE); a <= Math.floor((x0 + CHUNK + far) / GROVE); a++) {
+    const r = (n: number) => random(a * 7 + n, b * 13 + n, seed + 40 + n), x = (a + 0.15 + 0.7 * r(1)) * GROVE, z = (b + 0.15 + 0.7 * r(2)) * GROVE;
+    const wide = 13 + 34 * r(3) ** 1.7;
+    if (x + wide < x0 || z + wide < z0 || x - wide > x0 + CHUNK || z - wide > z0 + CHUNK) continue;
+    const here = world.place(x, z), desert = desertAt(x, z);
+    if (here.reserve > 0.01 || here.rock > 0.5 || Math.hypot(x, z) < 60) continue;
+    // Whole districts have them, others none; and a road brings them out, as water runs off it.
+    const fertile = smoothstep(-0.15, 0.3, perlin(x / 900, z / 900, seed + 3)), road = smoothstep(190, 70, here.away ?? Infinity) * smoothstep(8, 25, here.away ?? Infinity);
+    const pan = desert === NAMIB ? smoothstep(0.3, 0.7, here.salt) : 0, sand = world.region(x, z).kind.form === 'sand' ? 0.25 : 1;
+    const salty = desert === NAMIB ? 1 : 1 - smoothstep(0.15, 0.45, here.salt);
+    if (r(4) > GROVES[desert] * (0.12 + 0.88 * fertile) * (1 + 0.9 * road + 2.5 * pan) * sand * salty) continue;
+    const count = Math.round((6 + 24 * r(5)) * (wide / 30) ** 1.3);
+    for (let k = 0; k < count; k++) {
+      const g = (n: number) => random(a * 31 + k, b * 37 + n, seed + 60 + n), angle = g(1) * Math.PI * 2, out = wide * g(2) ** 0.75;
+      const [px, pz] = [x + Math.cos(angle) * out, z + Math.sin(angle) * out], pick = g(3), grown = g(4), yaw = g(5) * 6.28, lean = g(6) * 2 - 1, core = 1 - out / wide;
+      if (desert === MOJAVE) {
+        // An open wood of Joshua trees, the old ones in the middle, over creosote.
+        if (pick < 0.4) lay('tree', JOSHUAS[Math.min(4, Math.floor((1 - core * grown) * 5))], px, pz, 2.9 + 2.9 * grown * (0.5 + core), 0.05, 0.04, 0.9 + 0.2 * grown, yaw, lean);
+        else if (pick < 0.5) lay('bush', BARRELS[grown < 0.6 ? 0 : 1], px, pz, 1 + grown, 0.08, 0.02, 0.9 + 0.2 * grown, yaw, lean);
+        else if (pick < 0.94) lay('bush', grown < 0.5 ? 'bush_a' : 'bush_b', px, pz, 1.7 + 2.3 * grown, 0.12, 0.03, 1.5 + 0.8 * grown, yaw, lean);
+        else lay('boulder', BIG_STONES[Math.floor(grown * 4)], px, pz, 0.6 + 1.2 * grown, 0.2, 0.4 * (0.6 + 1.2 * grown), 0.85 + 0.3 * grown, yaw, lean);
+      } else if (desert === ARIZONA) {
+        // A stand of saguaros, a giant or two among them.
+        if (pick < 0.34) lay('tree', SAGUAROS[grown < 0.2 ? 1 : grown < 0.5 ? 3 : grown < 0.8 ? 0 : 2], px, pz, (2.7 + 2.1 * grown) * (g(7) < 0.14 ? 1.5 : 1), 0.035, 0.05, 0.9 + 0.2 * grown, yaw, lean);
+        else if (pick < 0.56) lay('bush', BARRELS[grown < 0.6 ? 0 : 1], px, pz, 1 + 1.2 * grown, 0.08, 0.02, 0.9 + 0.2 * grown, yaw, lean);
+        else lay('bush', grown < 0.5 ? 'bush_a' : 'bush_b', px, pz, 1.5 + 2.1 * grown, 0.12, 0.03, 1.5 + 0.8 * grown, yaw, lean);
+      } else if (desert === OUTBACK) {
+        // Termite mounds in the spinifex, and a dead tree.
+        if (pick < 0.24) lay('boulder', MOUNDS[Math.floor(g(7) * 2.99)], px, pz, 1.6 + 4.6 * grown ** 2, 0.05, 0.05, 0.9 + 0.2 * grown, yaw, lean);
+        else if (pick < 0.24) lay('tree', 'dead_trunk', px, pz, 1.6 + 1.6 * grown, 0.14, 0.1, 0.85 + 0.3 * grown, yaw, lean);
+        else lay('bush', SPINIFEX[grown < 0.6 ? 0 : 1], px, pz, 0.9 + 1.6 * grown, 0.1, 0.02, 0.9 + 0.25 * grown, yaw, lean);
+      } else if (desert === NAMIB) {
+        // On a pan, the trees that died when the water left: black, and tall.
+        if (here.salt > 0.3) { if (pick < 0.55) lay('tree', 'dead_trunk', px, pz, 2.4 + 2.4 * grown, 0.14, 0.12, 0.5 + 0.2 * grown, yaw, lean); }
+        else if (pick < 0.12) lay('tree', grown < 0.6 ? 'quiver_a' : 'quiver_b', px, pz, 1.8 + 1.5 * grown, 0.07, 0.1, 0.85 + 0.3 * grown, yaw, lean);
+        else if (pick < 0.6) lay('bush', grown < 0.5 ? 'bush_a' : 'bush_b', px, pz, 1.3 + 1.6 * grown, 0.12, 0.03, 1.5 + 0.8 * grown, yaw, lean);
+      } else if (desert === SAHARA) {
+        // Thorn trees over low bushes.
+        if (pick < 0.16) lay('tree', grown < 0.5 ? 'searsia_a' : 'searsia_b', px, pz, 1.8 + 1.5 * grown, 0.05, 0.05, 0.85 + 0.3 * grown, yaw, lean);
+        else if (pick < 0.8) lay('bush', grown < 0.5 ? 'bush_a' : 'bush_b', px, pz, 1.4 + 1.9 * grown, 0.12, 0.03, 1.5 + 0.8 * grown, yaw, lean);
+      } else if (desert === ATACAMA && pick < 0.5) lay('bush', grown < 0.5 ? 'bush_a' : 'bush_b', px, pz, 1.2 + 1.3 * grown, 0.12, 0.03, 1.4 + 0.6 * grown, yaw, lean);
+    }
+  }
 }
 
 /** A few places where somebody left things behind, off the steep ground. */

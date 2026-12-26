@@ -156,6 +156,33 @@ function joshua(shape: Shape, seed: number, height: number, girth: number, forks
 }
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
+const CLAY = new THREE.Color(0xa87850), STRAW = new THREE.Color(0xd6b25a);
+interface Spire { x: number; z: number; height: number; girth: number; lean: number; turn: number }
+
+/**
+ * A termite mound of the red deserts: spires of baked earth, fluted by the rain, the tall one a little off the plumb
+ * line and lesser ones against its foot. It is made of the ground it stands on, and takes its colour (see props.ts).
+ */
+function mound(shape: Shape, spires: Spire[], fine: boolean): void {
+  for (const { x, z, height, girth, lean, turn } of spires) {
+    const out = new THREE.Vector3(Math.cos(turn), 0, Math.sin(turn));
+    const path = [-0.1, 0.07, 0.22, 0.4, 0.58, 0.75, 0.9].map((t) => new THREE.Vector3(x, height * t, z).addScaledVector(out, lean * height * t * t));
+    // Wide at the foot, pinched here and there, and a blunt point.
+    limb(shape, path, new THREE.Vector3().crossVectors(UP, out).normalize(), (t) => girth * (1.3 - 0.98 * t ** 0.75 + 0.1 * Math.sin(t * 8 + turn * 3)), 7, fine, CLAY);
+  }
+}
+
+/** A hummock of spinifex: a dome of stiff golden blades, the grass of the red deserts. */
+function hummock(shape: Shape, seed: number, width: number, fine: boolean): void {
+  const leaves = fine ? 44 : 12, way = new THREE.Vector3(), heart = new THREE.Vector3();
+  for (let n = 0; n < leaves; n++) {
+    const tilt = Math.acos(1 - 0.93 * (n + 0.5) / leaves), turn = n * 2.39996 + seed, dice = Math.sin(n * 12.9898 + seed * 78.233) ** 2;
+    way.set(Math.cos(turn) * Math.sin(tilt), Math.cos(tilt), Math.sin(turn) * Math.sin(tilt));
+    heart.set(way.x * width * 0.16, -0.02 * width, way.z * width * 0.16);
+    blade(shape, heart, way, width * (0.5 + 0.32 * dice), width * (fine ? 0.04 : 0.1), STRAW, 0.42, 1.12);
+  }
+}
+
 /** By the names scatter.ts gives them. */
 const MODELS: Record<string, (shape: Shape, fine: boolean) => void> = {
   saguaro_a: (shape, fine) => saguaro(shape, 2.3, 0.105, [
@@ -176,11 +203,20 @@ const MODELS: Record<string, (shape: Shape, fine: boolean) => void> = {
   joshua_e: (shape, fine) => joshua(shape, 52, 0.95, 0.1, 0, fine),
   barrel_a: (shape, fine) => barrel(shape, 0, 0, 1, fine),
   barrel_b: (shape, fine) => { barrel(shape, 0.12, 0.05, 1, fine); barrel(shape, -0.3, 0.16, 0.7, fine); barrel(shape, -0.02, -0.34, 0.55, fine); },
+  mound_a: (shape, fine) => mound(shape, [{ x: 0, z: 0, height: 1, girth: 0.2, lean: 0.07, turn: 0.6 }], fine),
+  mound_b: (shape, fine) => mound(shape, [
+    { x: 0, z: 0, height: 1, girth: 0.21, lean: 0.05, turn: 2.2 }, { x: 0.2, z: 0.08, height: 0.56, girth: 0.14, lean: 0.12, turn: 0.3 }, { x: -0.1, z: -0.2, height: 0.36, girth: 0.12, lean: 0.1, turn: 4.4 },
+  ], fine),
+  mound_c: (shape, fine) => mound(shape, [{ x: 0, z: 0, height: 0.62, girth: 0.3, lean: 0.03, turn: 1.1 }, { x: 0.24, z: -0.1, height: 0.4, girth: 0.17, lean: 0.14, turn: 5.6 }], fine),
+  spinifex_a: (shape, fine) => hummock(shape, 1, 1, fine),
+  spinifex_b: (shape, fine) => { hummock(shape, 4, 0.8, fine); hummock(shape, 9, 0.55, fine); },
 };
 
 /** Every one of them, near and far, named as the scattered things expect. */
 export function cactusModels(): THREE.Object3D[] {
   const material = new THREE.MeshStandardMaterial({ name: 'cactus', vertexColors: true, roughness: 0.82, metalness: 0 });
+  // (Named as a stone is: props.ts gives it the colour of the ground at its foot.)
+  const earth = new THREE.MeshStandardMaterial({ name: 'mound', vertexColors: true, roughness: 1, metalness: 0 });
   return Object.entries(MODELS).flatMap(([name, build]) => [true, false].map((fine) => {
     const shape: Shape = { points: [], colors: [], index: [] }, geometry = new THREE.BufferGeometry();
     build(shape, fine);
@@ -189,7 +225,7 @@ export function cactusModels(): THREE.Object3D[] {
     geometry.setIndex(shape.index);
     geometry.computeVertexNormals();
     geometry.computeBoundingBox();
-    const mesh = new THREE.Mesh(geometry, material);
+    const mesh = new THREE.Mesh(geometry, name.startsWith('mound') ? earth : material);
     mesh.name = `${name}_${fine ? 'near' : 'far'}`;
     return mesh;
   }));

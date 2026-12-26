@@ -13,6 +13,8 @@ export interface Stand { stone: Stone; crowd: number }
 /** What a rock does to a place: m above the ground, and what the ground becomes. */
 export interface Outcrop { rise: number; rock: number; scree: number }
 
+/** What is known of a rock from outside. */
+export interface Standing { x: number; z: number; radius: number; height: number; stone: Stone; seed: number; long: number; cos: number; sin: number }
 interface Rock {
   x: number; z: number; radius: number; height: number; stone: Stone; seed: number;
   cos: number; sin: number; long: number; // its grain, and how much longer it is along it
@@ -49,6 +51,15 @@ export class Outcrops {
         else if (one.rise > found.rise) [found.rise, found.rock, found.scree] = [one.rise, Math.max(found.rock, one.rock), Math.max(found.scree, one.scree)];
         else [found.rock, found.scree] = [Math.max(found.rock, one.rock), Math.max(found.scree, one.scree)];
       }
+    }
+    return found;
+  }
+
+  /** The rocks that stand inside a box: stones gather at their foot, and plants in their shelter. */
+  within(x0: number, z0: number, x1: number, z1: number): Standing[] {
+    const found: Standing[] = [], far = FAR + 260;
+    for (let b = Math.floor((z0 - far) / CELL); b <= Math.floor((z1 + far) / CELL); b++) for (let a = Math.floor((x0 - far) / CELL); a <= Math.floor((x1 + far) / CELL); a++) {
+      for (const rock of this.family(a, b)?.rocks ?? []) if (rock.x >= x0 && rock.x <= x1 && rock.z >= z0 && rock.z <= z1) found.push(rock);
     }
     return found;
   }
