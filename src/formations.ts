@@ -1,4 +1,4 @@
-import { butte, type Feature, type Shape } from './features';
+import { butte, type Feature, type Shape, tallOf } from './features';
 import { hash, perlin, smoothstep, spline } from './noise';
 
 /**
@@ -45,7 +45,7 @@ const NECK = 0.72;
 
 /** What a formation does to a place: (u, v) in its axes, `d` m from its middle, `uneven` a slow noise around 0. */
 export function formationShape(f: Feature, u: number, v: number, d: number, uneven: number, risen: { x: number; z: number } | null = null): Shape {
-  const r = f.radius, t = d / r, edge = smoothstep(r, r * 0.95, d), H = f.height;
+  const r = f.radius, t = d / r, edge = smoothstep(r, r * 0.95, d), H = tallOf(f, !!risen);
   /** `outside`: m from the foot of the side that shows from far; `inside`: of the walls one drives along. */
   const cliff = (outside: number, inside: number, thick: number, floor: number): Shape => {
     const cover = smoothstep(1, 0.9, t);
@@ -107,7 +107,8 @@ export function formationShape(f: Feature, u: number, v: number, d: number, unev
       const CELL = 47, i = Math.floor(u / CELL), j = Math.floor(v / CELL);
       let rise = 0;
       for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) {
-        const dice = hash(a, b, f.seed), wide = 7 + 7 * ((dice >>> 16) & 255) / 255;
+        // (From generation 5 on they are needles three times as high: stouter, so that they stand.)
+        const dice = hash(a, b, f.seed), wide = (7 + 7 * ((dice >>> 16) & 255) / 255) * (risen ? 1.55 : 1);
         const pu = (a + 0.22 + 0.56 * (dice & 255) / 255) * CELL, pv = (b + 0.22 + 0.56 * ((dice >>> 8) & 255) / 255) * CELL;
         // A lane through the middle, and a clearing.
         if (dice >>> 24 < 40 || Math.abs(pv) < wide + 9 || pu * pu + pv * pv < 58 * 58 || pu * pu + pv * pv > 0.8 * r * r) continue;

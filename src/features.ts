@@ -40,6 +40,13 @@ export const nounsOf = (kind: FeatureKind): string[] => (isFormation(kind) ? FOR
 /** The free rectangle in the middle of a district, between its roads: center and half size, m from its south-west junction. */
 const ROOM = { x: 1536, z: 840, halfX: 640, halfZ: 610 };
 
+/**
+ * From generation 5 on, what is there to be looked at stands much higher than its size on the map would have it: a
+ * western drawn for the screen, where a butte is a tower. What is driven up (ramps, passes, crests) keeps its height.
+ */
+const TALL: Partial<Record<FeatureKind, number>> = { split: 1.9, gates: 2, cirque: 1.7, dryfall: 2, monolith: 1.45, forest: 2.6, volcano: 1.35, cinder: 1.3, horseshoe: 1.8 };
+export const tallOf = (f: Feature, risen: boolean): number => (risen ? f.height * (TALL[f.kind] ?? 1) : f.height);
+
 /** Foot to top of a cliff made of two hard layers: talus, wall, ledge, wall. In 0..1, out 0..1. */
 export const CLIFF = spline([[0, 0], [0.26, 0.1], [0.34, 0.16], [0.52, 0.54], [0.68, 0.58], [0.86, 0.97], [1, 1]]);
 
@@ -50,15 +57,18 @@ export const CLIFF = spline([[0, 0], [0.26, 0.1], [0.34, 0.16], [0.52, 0.54], [0
  */
 export function butte(wall: number, height: number, x: number, z: number, seed: number): { rise: number; rock: number; scree: number } {
   if (wall <= 0) return { rise: 0, rock: 0, scree: 0 };
-  // The slope climbs higher under some parts of the wall than under others, at about 33 degrees.
-  const share = 0.38 + 0.3 * perlin(x / 170, z / 170, seed + 5), width = share * height / 0.65, along = Math.min(1, wall / width);
+  // The slope climbs higher under some parts of the wall than under others, at about 33 degrees. Under a tower it is
+  // no higher than under a table: what stands above is all wall.
+  const share = (0.38 + 0.3 * perlin(x / 170, z / 170, seed + 5)) * Math.min(1, (110 / height) ** 0.85), width = share * height / 0.65, along = Math.min(1, wall / width);
   // The wall is far from following the foot: wide alcoves and headlands, then buttresses that stand out of it.
   const face = Math.min(wall - 4, wall - width + 30 * perlin(x / 140, z / 140, seed + 7) + 12 * (1 - 2.1 * Math.abs(perlin(x / 37, z / 37, seed + 6))));
   const sheer = smoothstep(0, 6, face);
   // Soft beds wear into small steps.
   const bed = share * along ** 1.2 * height / STEP, slope = (bed + 0.5 * (Math.floor(bed) + smoothstep(0.15, 0.75, bed - Math.floor(bed)) - bed)) * STEP / height;
   // The cap is not one table: parts of it stand a storey higher.
-  const top = 0.72 + 0.22 * smoothstep(0.02, 0.1, perlin(x / 230, z / 230, seed + 8));
+  // And its rim is cut into towers: here and there a notch comes down a third of the wall.
+  const notch = smoothstep(-0.14, -0.32, perlin(x / 52, z / 52, seed + 9)) * smoothstep(64, 14, face);
+  const top = (0.72 + 0.22 * smoothstep(0.02, 0.1, perlin(x / 230, z / 230, seed + 8))) * (1 - 0.38 * notch);
   const rock = Math.max(smoothstep(-1.5, 2.5, face), 0.85 * smoothstep(0.3, 0.55, along));
   return { rise: slope + (top - share) * sheer + 0.06 * smoothstep(6, 70, face), rock, scree: (1 - rock) * smoothstep(0, 0.12, along) };
 }
@@ -125,19 +135,20 @@ export function shapeOf(f: Feature, x: number, z: number, risen = false): Shape 
   const edge = smoothstep(f.radius, f.radius * 0.96, d); // whatever the outline, nothing is left at the radius
   const uneven = perlin(x / 75, z / 75, f.seed) * 0.045 + perlin(x / 210, z / 210, f.seed + 1) * 0.07;
   if (isFormation(f.kind)) return formationShape(f, u, v, d, uneven, risen ? { x, z } : null);
+  const H = tallOf(f, risen);
   if (f.kind === 'volcano' || f.kind === 'cinder') {
     const t = d / f.radius, rim = f.kind === 'volcano' ? 0.17 : 0.24;
     const gullies = perlin(dx / Math.max(d, 1) * 5, dz / Math.max(d, 1) * 5, f.seed + 2) * smoothstep(0.05, 0.35, t) * smoothstep(1, 0.6, t);
     const cone = (1 - Math.max(t, rim)) ** 1.5 + 0.045 * gullies;
     const crater = t < rim ? 0.24 * (1 - (t / rim) ** 2) : 0;
     const basalt = smoothstep(0.96, 0.7, t + uneven * 2) * smoothstep(1, 0.88, t);
-    return { cover: 0, height: f.height * (cone - crater), rock: 0.2 * basalt, basalt, floor: 0 };
+    return { cover: 0, height: H * (cone - crater), rock: 0.2 * basalt, basalt, floor: 0 };
   }
   if (f.kind === 'monolith') {
     const ribs = 0.05 * perlin(u / 26, v / 90, f.seed + 2);
     const e = superellipse(u / (f.radius * 0.92), v / (f.radius * 0.55)) + uneven * 0.7;
     const body = smoothstep(1, 0.72, e + ribs * smoothstep(0.6, 0.9, e)) ** 0.8;
-    return { cover: edge * smoothstep(1.02, 0.94, e), height: edge * f.height * body * (0.84 + 0.16 * (1 - Math.min(1, e * e))), rock: edge * smoothstep(1.01, 0.96, e), basalt: 0, floor: 0 };
+    return { cover: edge * smoothstep(1.02, 0.94, e), height: edge * H * body * (0.84 + 0.16 * (1 - Math.min(1, e * e))), rock: edge * smoothstep(1.01, 0.96, e), basalt: 0, floor: 0 };
   }
   // m from the foot of the cliff, toward the rock: on the side that shows from far, and on the side one drives along.
   let outside: number, inside = Infinity, floor = 0;
@@ -160,7 +171,7 @@ export function shapeOf(f: Feature, x: number, z: number, risen = false): Shape 
     return { cover, height: f.height * rise, rock: smoothstep(0.03, 0.12, rise), basalt: 0, floor: floor * edge };
   }
   // Rubble on the outside only: the walls one drives along stay walls.
-  const out = butte(outside, f.height, x, z, f.seed), within = CLIFF(inside / 44), sheer = within < out.rise;
+  const out = butte(outside, H, x, z, f.seed), within = CLIFF(inside / 44), sheer = within < out.rise;
   const rise = Math.min(out.rise, within) * edge;
-  return { cover, height: f.height * rise, rock: sheer ? smoothstep(0.03, 0.12, rise) : out.rock, scree: sheer ? 0 : out.scree * edge, basalt: 0, floor: floor * edge };
+  return { cover, height: H * rise, rock: sheer ? smoothstep(0.03, 0.12, rise) : out.rock, scree: sheer ? 0 : out.scree * edge, basalt: 0, floor: floor * edge };
 }
