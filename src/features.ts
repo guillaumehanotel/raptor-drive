@@ -123,6 +123,29 @@ export function featureIn(
   return { kind: rule.kind, x, z, radius, height: height[0] + (height[1] - height[0]) * roll(6), yaw: toward ? Math.atan2(z - toward.z, toward.x - x) : roll(7) * Math.PI * 2, seed: Math.floor(roll(8) * 1e6) };
 }
 
+/**
+ * From generation 5 on, a volcano is black lava from its foot up, never round: the lava went further on one side than
+ * on another, ravines run down from the rim and leave ribs between them, one side of the crater gave way, and an
+ * older vent stands on its shoulder. Its upper cone is burnt rock of every colour, and the great ones wear a white cap.
+ */
+function vent(f: Feature, dx: number, dz: number, d: number, H: number): Shape {
+  const turn = Math.atan2(dz, dx) - f.yaw, spin = (f.seed % 628) / 100, cx = dx / Math.max(d, 1), cz = dz / Math.max(d, 1);
+  const t = d / (f.radius * (0.83 + 0.11 * Math.sin(turn * 2 + spin) + 0.06 * Math.sin(turn * 3 + spin * 1.7)));
+  if (t >= 1) return { cover: 0, height: 0, rock: 0, basalt: 0, floor: 0 };
+  const great = f.kind === 'volcano', rim = great ? 0.17 : 0.24;
+  const ravine = 1 - smoothstep(0, 0.3, Math.abs(perlin(cx * 5.5, cz * 5.5, f.seed + 2))), fine = perlin(cx * 14, cz * 14, f.seed + 3);
+  const flank = smoothstep(rim, rim + 0.2, t) * smoothstep(1, 0.72, t);
+  const breach = Math.max(0, Math.cos(turn)) ** 3, lowered = 1 - 0.3 * breach * smoothstep(0.5, rim, t);
+  const cone = (1 - Math.max(t, rim)) ** 1.5 * lowered - flank * (0.055 * ravine + 0.012 * fine);
+  const hollow = t < rim ? 0.2 * (1 - (t / rim) ** 2) : 0;
+  const sx = Math.cos(spin * 4.1) * f.radius * 0.36, sz = Math.sin(spin * 4.1) * f.radius * 0.36;
+  const shoulder = 0.13 * Math.exp(-((dx - sx) ** 2 + (dz - sz) ** 2) / (f.radius * 0.11) ** 2);
+  const foot = smoothstep(1, 0.9, t), burnt = smoothstep(0.56, 0.32, t + 0.05 * fine + 0.06 * ravine);
+  // (What is white up there stays longer in the ravines, out of the sun.)
+  const cap = great ? smoothstep(0.31, 0.23, t - 0.07 * ravine + 0.03 * fine) : 0;
+  return { cover: smoothstep(1, 0.85, t), height: H * (cone - hollow + shoulder), rock: Math.max(0.2 * foot, 0.8 * burnt) * (1 - cap), basalt: foot * (1 - 0.85 * burnt), floor: 0, salt: cap };
+}
+
 const superellipse = (u: number, v: number) => (Math.abs(u) ** 2.6 + Math.abs(v) ** 2.6) ** (1 / 2.6);
 
 /** `risen`: from generation 5 on, cliffs stand on their rubble (see `butte`). */
@@ -136,6 +159,7 @@ export function shapeOf(f: Feature, x: number, z: number, risen = false): Shape 
   const uneven = perlin(x / 75, z / 75, f.seed) * 0.045 + perlin(x / 210, z / 210, f.seed + 1) * 0.07;
   if (isFormation(f.kind)) return formationShape(f, u, v, d, uneven, risen ? { x, z } : null);
   const H = tallOf(f, risen);
+  if (risen && (f.kind === 'volcano' || f.kind === 'cinder')) return vent(f, dx, dz, d, H);
   if (f.kind === 'volcano' || f.kind === 'cinder') {
     const t = d / f.radius, rim = f.kind === 'volcano' ? 0.17 : 0.24;
     const gullies = perlin(dx / Math.max(d, 1) * 5, dz / Math.max(d, 1) * 5, f.seed + 2) * smoothstep(0.05, 0.35, t) * smoothstep(1, 0.6, t);

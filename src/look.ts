@@ -124,7 +124,7 @@ const AIRS = airs(
   // Outback: red dust on the horizon under a deep sky. Old ranges worn down to long level lines.
   air([0.94, 0.98, 1.06], [1.08, 0.97, 0.9], [1.03, 0.99, 0.95], 0.35, 0.14, [0.022, 0.9]),
   // Atacama: thin air of the heights, the darkest and purest sky, a cold light. The wall of the Andes.
-  air([0.86, 0.93, 1.06], [0.97, 1, 1.05], [0.99, 1, 1.03], 0.25, 0.02, [0.085, 0]),
+  air([0.68, 0.81, 1.02], [0.8, 0.9, 1.05], [0.99, 1, 1.03], 0.25, 0.02, [0.085, 0]),
   // Namib: the mist of the coast, apricot. The escarpment inland.
   air([1.02, 1, 0.98], [1.06, 0.99, 0.93], [1.03, 1, 0.95], 0.6, 0.07, [0.035, 0.2]),
   // Arizona: the clouds of the monsoon over the red rock. Tablelands, one behind the other.
@@ -158,11 +158,12 @@ const CONTRAST: Look = derive(LEGACY, {
     mood(75, 3.6, 1.15, 0x1a58b0, 0x5ea3e0, 0xd4dde2, 0xfff3e0, 0xe6e2d4, 0xc6d6e6, 0x9cc4e2, 0x93bfe2, 0xffffff, 0xf4f6fa),
   ],
   airs: AIRS,
-  ambient: { tint: [0.96, 0.94, 1.15], day: 0.74, ground: 1, moon: [0.55, 0.82, 1.1] },
+  // (A night to be looked at: little light from the sky, so that what the moon does not reach stays dark.)
+  ambient: { tint: [0.96, 0.94, 1.15], day: 0.74, night: 1.2, ground: 1, moon: [0.4, 0.7, 1.12] },
   fog: { clear: 0.7, dust: 0.5, reach: 0.45, lift: 0.6, blue: 0.7 },
   // (A cloud that took most of the sun would leave ground lit by the sky alone: seen from under it, a dull violet place and no shadow.)
   sky: { cirrus: 0.45, cumulus: 1, shade: 0.55, ranges: 1 },
-  grade: { film: 1, gain: 1.3, contrast: 1.13, saturation: 1.1, dim: 0.45, keep: 0.4, shadows: [1, 0.975, 1.05], lights: [1.03, 1, 0.95] },
+  grade: { film: 1, night: 1.5, gain: 1.3, contrast: 1.13, saturation: 1.1, dim: 0.3, keep: 0.4, shadows: [1, 0.975, 1.05], lights: [1.03, 1, 0.95] },
   sand: { relief: 0.55 },
 });
 

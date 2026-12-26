@@ -9,7 +9,7 @@ const LAMPS = {
 const GAUGES = { materials: ['Interieur_speed', 'Interieur_consol'], day: 0.85, night: 0.6 };
 const TAIL = 0.35; // brake lamps at night, when nobody brakes
 const RISING = 0.55; // s, for pop-up headlights
-const BEAM = { intensity: 75, reach: 160, angle: 0.55, decay: 1 };
+const BEAM = { intensity: 95, reach: 190, angle: 0.46, decay: 0.8 };
 
 // A lamp that is out stays in the scene, as removing it would recompile every material. What it does not reach passes over it.
 for (const kind of ['point', 'spot']) {
@@ -71,8 +71,9 @@ export class Lights {
     this.popups = model.getObjectByName('popups');
     this.popups?.rotation.set(this.popups.userData.folded, 0, 0); // after the halos took their place
     // Always in the scene, even by day: adding a light would recompile every material.
-    this.beam.position.set(0, 0.95, bike ? 0.7 : 2.75);
-    this.beam.target.position.set(0, 0.3, 22);
+    // (Higher than the lamps: from their height the light would graze the ground and die ten metres ahead.)
+    this.beam.position.set(0, bike ? 1.9 : 2.9, bike ? 0.7 : 1.6);
+    this.beam.target.position.set(0, -2, 42);
     model.add(this.beam, this.beam.target);
   }
 

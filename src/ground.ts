@@ -375,11 +375,11 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         ${NOISE}
         // The salts of the earth, one for each seam: sulphur, rust, verdigris, ash, and a violet one.
         vec3 mineral(float pick) {
-          if (pick < 0.26) return vec3(0.52, 0.33, 0.06);
-          if (pick < 0.54) return vec3(0.4, 0.085, 0.035);
-          if (pick < 0.72) return vec3(0.1, 0.25, 0.17);
-          if (pick < 0.86) return vec3(0.48, 0.44, 0.38);
-          return vec3(0.22, 0.09, 0.2);
+          if (pick < 0.28) return vec3(0.55, 0.39, 0.1);
+          if (pick < 0.56) return vec3(0.42, 0.11, 0.05);
+          if (pick < 0.7) return vec3(0.21, 0.26, 0.19);
+          if (pick < 0.86) return vec3(0.52, 0.47, 0.4);
+          return vec3(0.27, 0.12, 0.15);
         }
         uniform sampler2D uGroundMap, uStoneMap, uBorders, uBends;
         uniform float uNight, uSandRelief;
@@ -717,7 +717,7 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           float dusted = smoothstep(0.86, 0.97, vGroundNormal.y) * (0.35 + 0.5 * fine);
           ground = mix(ground, mix(stone, mix(ground, stone, 0.4), dusted), rock);
         }
-        ground = mix(ground, vec3(0.074, 0.065, 0.062) * (0.66 + fine), max(-vRoute.w, 0.0));
+        ground = mix(ground, vec3(0.05, 0.043, 0.042) * (0.7 + 0.8 * fine), max(-vRoute.w, 0.0));
         float wet = max(vRoute.w, 0.0), brine = 0.0;
         if (wet > 0.0) {
           // Standing water. Around an oasis it is mud. On a pan it is brine, clear over white salt: turquoise where it
@@ -728,7 +728,8 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
             float deep = wet * ${(1 / LAGOON).toFixed(3)} + 0.1 * ragged;
             brine = pan * smoothstep(0.1, 0.15, deep);
             ground = mix(ground, ${tones('salt', '1.0')} * 1.12, 0.75 * pan * smoothstep(0.0, 0.1, deep) * (1.0 - brine));
-            ground = mix(ground, mix(vec3(0.1, 0.5, 0.46), vec3(0.008, 0.17, 0.27), smoothstep(0.15, 0.8, deep)), brine);
+            // (A hand of water: the crust shows through it near the shore, and goes dark further in.)
+            ground = mix(ground, mix(vec3(0.16, 0.44, 0.4), vec3(0.012, 0.16, 0.24), smoothstep(0.15, 0.8, deep)), brine * (0.5 + 0.5 * smoothstep(0.15, 0.6, deep)));
           }
         }
         if (coverage > 0.0) {
@@ -785,6 +786,9 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         }
         lake = max(lake, brine);
         ground *= 1.0 - damp * (0.44 + 0.12 * asphalt - 0.16 * rock); // sand drinks and goes dull, a road turns black
+        // By night a wall is a dark mass against the sky: the moon is low, it would take its light full on and be the
+        // brightest thing in sight.
+        if (uNight > 0.0) ground *= 1.0 - 0.6 * uNight * smoothstep(0.95, 0.6, upright.y);
         diffuseColor.rgb = ground;`)
       .replace('#include <opaque_fragment>', `
         float far = length(vViewPosition);
@@ -816,12 +820,13 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           }
           if (lake > 0.0) { // a hand of water: its own colour from above, the sky broken by ripples from the side
             vec2 w = vGroundPos.xz * 5.3;
-            float ripple = sin(w.x + uAir.w * 1.9 + sin(w.y * 0.7)) * sin(w.y * 1.3 - uAir.w * 1.4 + sin(w.x * 0.6)) * smoothstep(70.0, 6.0, far);
-            vec3 up = normalize(vec3(-away.x, abs(away.y) + 0.16 + 0.12 * ripple, -away.z));
+            float ripple = sin(w.x + uAir.w * 1.9 + sin(w.y * 0.7)) * sin(w.y * 1.3 - uAir.w * 1.4 + sin(w.x * 0.6)) * smoothstep(70.0, 6.0, far) * (1.0 - 0.7 * brine);
+            // (Brine is milky with salts: it keeps its colour from the side, and what it mirrors is the blue higher up.)
+            vec3 up = normalize(vec3(-away.x, abs(away.y) + mix(0.16, 0.44, brine) + 0.12 * ripple, -away.z));
             vec3 sky = horizon(up) * mix(vec3(1.0), vec3(0.3, 0.55, 0.86), smoothstep(0.1, 0.42, up.y));
             // (Brine is clear: what shows from above is the pale floor under it, not the dark of deep water.)
             vec3 body = mix(vec3(0.05, 0.13, 0.15) * (0.35 + dot(outgoingLight, vec3(0.6))), outgoingLight, brine);
-            vec3 water = mix(body, sky, mix(0.42, 0.06, brine) + mix(0.45, 0.26, brine) * pow(1.0 - max(away.y, 0.0), 4.0) + 0.1 * ripple);
+            vec3 water = mix(body, sky, mix(0.42, 0.08, brine) + mix(0.45, 0.4, brine) * pow(1.0 - max(away.y, 0.0), 4.0) + 0.1 * ripple);
             outgoingLight = mix(outgoingLight, water, smoothstep(0.0, 0.7, lake) * 0.94);
           }
           if (mirror > 0.0) outgoingLight = mix(outgoingLight, horizon(normalize(seen)), mirror * (1.0 - lake));

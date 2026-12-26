@@ -214,10 +214,16 @@ export class World {
     const share = this.biomesAt(x, z)[ATACAMA];
     if (share < 0.25) return;
     const gx = x + this.offsetX, gz = z + this.offsetZ, s = this.seed * 1000 + 770;
-    const water = smoothstep(0.1, 0.3, perlin(gx / 380, gz / 380, s) + 0.3 * perlin(gx / 95, gz / 95, s + 1)) * smoothstep(0.55, 0.9, p.salt) * smoothstep(0.25, 0.6, share) * smoothstep(30, 70, away);
+    // Pools of one to four hundred metres, in strings: whole reaches of the pan have none.
+    const strung = smoothstep(-0.3, 0.1, perlin(gx / 1100, gz / 1100, s + 3));
+    if (strung <= 0) return;
+    const field = perlin(gx / 310, gz / 310, s) + 0.3 * perlin(gx / 80, gz / 80, s + 1) + 0.09 * perlin(gx / 21, gz / 21, s + 2) - 0.45 * (1 - strung);
+    const water = smoothstep(0.1, 0.5, field) * smoothstep(0.55, 0.9, p.salt) * smoothstep(0.25, 0.6, share) * smoothstep(30, 70, away);
     if (water <= 0) return;
+    const shape = this.settled ? this.featureAt(x, z) : null;
+    if (shape && Math.hypot(x - shape.x, z - shape.z) < shape.radius) return; // the white cap of a volcano is not a pan
     p.mud = Math.max(p.mud, LAGOON * water);
-    p.height -= 0.3 * smoothstep(0, 0.5, water);
+    p.height -= 0.3 * smoothstep(0, 0.3, water);
   }
 
   private readonly step: Step = { rise: 0, rock: 0, scree: 0 };

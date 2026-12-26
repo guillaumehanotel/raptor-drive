@@ -41,10 +41,11 @@ export function installGrade(renderer: THREE.WebGLRenderer): void {
       c *= pow(l / 0.18, ${read(2)} - 1.0);
       ${moon ? `
       // By night the exposure is raised (the eye gets used to the dark): that tells the night here, without one more
-      // uniform in every material. Under a moon the eye sees little red: what is dark and warm goes to a cold grey.
-      // The blue of the sky stays, and so does whatever a lamp lights.
+      // uniform in every material. Under a moon the eye sees neither red nor green: what is dark and is not blue goes
+      // to a cold grey, the rock and the cactus alike. The blue of the sky stays, and so does whatever a lamp lights.
+      float warmest = max(c.r, c.g);
       float moonlit = clamp((toneMappingExposure - ${read(12)}) / max(${read(13)} - ${read(12)}, 0.001), 0.0, 1.0)
-        * (1.0 - smoothstep(0.12, 0.9, l)) * clamp(2.0 * (c.r - c.b) / max(c.r + c.b, 0.0001), 0.0, 1.0);
+        * (1.0 - smoothstep(0.12, 0.9, l)) * clamp(2.5 * (warmest - c.b) / max(warmest + c.b, 0.0001), 0.0, 1.0);
       c = max(mix(vec3(dot(c, luma)) * mix(vec3(1.0), vec3(0.9, 0.98, 1.14), moonlit), c, mix(${read(3)}, ${read(11)}, moonlit)), 0.0);`
       : `c = max(mix(vec3(dot(c, luma)), c, ${read(3)}), 0.0);`}
       // Channel by channel, bright colours wash out to white; scaled as a whole, they keep their hue.

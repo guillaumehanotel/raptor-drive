@@ -135,9 +135,10 @@ export class Survey {
         for (let c = 0; c < 3; c++) {
           const mid = (pair: readonly (readonly number[])[]) => (pair[0][c] + pair[1][c]) / 2;
           const soil = lerp(lerp(lerp(mid(palette.sand), mid(palette.warmSand), heat), mid(palette.gravel), 0.6 * gravel), mid(palette.salt), salt);
-          tone[c] += share * lerp(soil, lerp(mid(palette.rock), mid(palette.warmRock), heat), rock) * (1 - 0.7 * basalt);
+          tone[c] += share * lerp(soil, lerp(mid(palette.rock), mid(palette.warmRock), heat), rock);
         }
       }
+      if (basalt > 0) for (let c = 0; c < 3; c++) tone[c] = lerp(tone[c], [0.06, 0.052, 0.05][c], basalt); // lava is black from any distance
       // A lagoon on a pan shows from afar, as what it mirrors and what lies under it.
       const brine = salt > 0.5 ? smoothstep(0.1 * LAGOON, 0.4 * LAGOON, p.mud) : 0;
       if (brine > 0) for (let c = 0; c < 3; c++) tone[c] = lerp(tone[c], [0.1, 0.36, 0.38][c], brine);
