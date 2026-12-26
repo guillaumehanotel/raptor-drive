@@ -106,7 +106,7 @@ matériaux et les ombres.
 | 24 | Rides éoliennes multi-échelles | `[~]` | 22, 23 | Les rides marquent maintenant aussi la couleur (crêtes claires, creux sombres) : on les voit à midi. Elles suivent les traînées du vent. Reste une deuxième échelle (grandes rides de 4 m) |
 | 25 | Scintillements minéraux | `[ ]` | 23 | |
 | 26 | Faces d'avalanche et crêtes | `[~]` | 22, 23 | Versant sous le vent plus clair et sans rides, versant au vent un peu plus sombre, d'après la pente et la direction du vent. Pas encore d'arête nette |
-| 27 | Gravier et surfaces pierreuses | `[~]` | 22, 23 | Cailloux du premier plan repris trois fois (voir « Expériences ») : plus clairs que leur sol, tournés vers l'œil, ombre portée. Restent des taches floues de très près (un point de leur carte fait 3 cm) : de vrais petits cailloux en relief, sans collision, sont à poser au premier plan |
+| 27 | Gravier et surfaces pierreuses | `[~]` | 22, 23 | Cailloux du premier plan repris trois fois (voir « Expériences ») : plus clairs que leur sol, tournés vers l'œil, ombre portée. Depuis `f4bb645` les gros cailloux peints ont disparu de la carte cuite, remplacés par de vraies pierres (lot 75) ; les petits restent peints, adoucis |
 | 28 | Argile sèche et fissures | `[ ]` | 22, 23 | |
 | 29 | Sel et salars | `[ ]` | 22, 23 | |
 | 30 | Basalte et roches volcaniques | `[ ]` | 22, 23 | |
@@ -130,13 +130,13 @@ matériaux et les ombres.
 
 | Lot | Intitulé | État | Dépend de | Notes |
 |---|---|---|---|---|
-| 41 | Refonte visuelle des falaises | `[~]` | 08, 09, 22 | Les lits durs se dressent en parois de roche massive : colonnes légèrement bombées, fissures verticales, ligne sombre au pied. Tout dans le shader du sol, aucun triangle de plus. La silhouette des buttes ne change pas (génération 5) |
+| 41 | Refonte visuelle des falaises | `[~]` | 08, 09, 22 | Les lits durs se dressent en parois de roche massive : colonnes légèrement bombées, fissures verticales, ligne sombre au pied. Tout dans le shader du sol, aucun triangle de plus. La silhouette, elle, change avec la génération 5 (`00f080a`, lots 44 et 45) |
 | 42 | Stratification géologique régionale | `[~]` | 41 | Les lits se regroupent en formations de six qui partagent une teinte : de larges bandes, des lignes fines dedans. Fini l'effet « gâteau rayé », sans toucher au relief |
 | 43 | Érosion visuelle et fractures | `[ ]` | 41 | |
-| 44 | Éboulis et accumulation naturelle | `[ ]` | 41 | |
-| 45 | Formations rocheuses remarquables | `[ ]` | 41 | |
+| 44 | Éboulis et accumulation naturelle | `[~]` | 41 | Génération 5 (`00f080a`) : au pied de chaque mur, un talus de couches tendres en gradins de 4,5 m, à 33° environ, plus haut par endroits ; gravier tout en bas ; les dunes s'arrêtent sur le talus. Reste : de vrais blocs éboulés au pied (pierres du lot 75 en plus gros) |
+| 45 | Formations rocheuses remarquables | `[~]` | 41 | Génération 5 (`00f080a`) : la ligne du mur ne suit plus le pied (alcôves et caps de 140 m, contreforts de 37 m), le sommet a deux niveaux, des aiguilles se détachent. Vaut pour les portes, cirques, fentes et chutes sèches, et pour les mesas régionales (tablier, talus, corniche entaillée, second étage). Autres formes inchangées |
 | 46 | Arches et surplombs | `[ ]` | 45 | |
-| 47 | Canyons et grandes compositions naturelles | `[ ]` | 45 | Toute modification des hauteurs, des routes ou des collisions : nouvelle génération (`gen=5`), les mondes `gen=4` restent identiques |
+| 47 | Canyons et grandes compositions naturelles | `[~]` | 45 | Toute modification des hauteurs, des routes ou des collisions : nouvelle génération (`gen=5`), les mondes `gen=4` restent identiques. **Vérifié le 26/12** : sol des générations 1 à 4 identique au bit près entre `main` et `wip/refonte` (3 graines × 4 générations × 6 000 points × 5 valeurs, 0 écart) |
 | 48 | Différenciation artistique des six déserts | `[ ]` | 07 à 47 | |
 
 ### Phase G — Technologies de rendu inspirées de Strada
@@ -181,7 +181,9 @@ matériaux et les ombres.
 
 ### Lots ajoutés en cours de route
 
-Aucun pour l'instant.
+| Lot | Intitulé | État | Dépend de | Notes |
+|---|---|---|---|---|
+| 75 | Couverture du sol en relief (pierres, touffes) | `[~]` | 23, 27 | `src/cover.ts` (`f4bb645`) : pierres à facettes et touffes sèches posées par grilles autour de la caméra (56 m), sans collision, fonction pure du lieu (rien à verser dans la génération du monde). Les pierres à moins de 27 m portent une ombre. Densité selon le gravier, la roche et le désert ; rien sur les routes, le sel, les pentes raides. Coût mesuré : 0,11 ± 0,02 ms par image sur la puce intégrée de la tour (1,5 %). `render=no-cover` la coupe. Reste : la voir à 300 km/h, blocs éboulés au pied des falaises, couper avec « Détails du paysage : Réduits » si le portable le demande |
 
 ## Audit de l'existant (lot 00)
 
@@ -684,6 +686,11 @@ paysage »), et les corrections d'après critique jusqu'à `501879a`. Chaque poi
 `?environment-lab`). Fichiers touchés : `daylight.ts`, `sky.ts`, `skyline.ts`, `ground.ts`, `main.ts`, `bake.ts`,
 `events/air.ts`, `player/player.ts`, `tools/reference-scenes.mjs` (options `--url`, `--query`, `--looks`).
 
+Depuis la critique : `00f080a` (**génération 5 du relief**, `LATEST = 5` dans `src/biome-map.ts` ; profil `butte()` dans
+`src/features.ts`, mesas régionales dans `World.raw()` de `src/worldgen.ts`, tout sous `this.gen > 4`), `f4bb645`
+(**pierres et touffes en relief**, `src/cover.ts`, `Terrain.probe`, interrupteur `render=no-cover`). L'outil de scènes
+accepte `--gen 5` pour photographier les mêmes lieux dans une autre génération. Build de mesure : `refonte-k`.
+
 Le style par défaut est `USUAL = 'legacy'` dans `src/look.ts` : fusionner la branche ne change rien à l'écran, sauf
 pendant les événements qui demandent des nuages (ils ont maintenant de vrais nuages au-dessus de leurs ombres). Un
 style s'essaie avec `?look=contrast`, et se règle en direct avec `?environment-lab`.
@@ -695,6 +702,28 @@ node tools/reference-scenes.mjs bench-results/refonte/essais/<nom> --url http://
 ```
 
 ## Expériences
+
+- **Buttes : première version « boîte à chapeau » (écartée), seconde gardée (`00f080a`, images `work/gen5-1`,
+  `work/gen5-2`, `work/scout5`).** Un talus puis un mur droit ne suffisent pas : avec un contour en ellipse lisse et un
+  sommet plat, la butte reste un tambour posé sur un cône. Ce qui lui donne du caractère : une ligne de mur qui ne suit
+  pas le pied (lobes de 30 m, bornés pour que le mur ne commence jamais à moins de 4 m du pied), un sommet à deux
+  niveaux, et un talus en gradins rendu comme de la roche (les couches tendres), l'éboulis seulement tout en bas.
+  Mesas régionales : l'entaille de la corniche doit surtout retirer de la matière, sinon elle sème des aiguilles d'un
+  seul sommet de maillage.
+- **Pierres et touffes en relief : trois essais (`f4bb645`, images `work/cover-1` à `cover-6`).** Premier essai :
+  pierres rares, lisses et orange (« haricots »), touffes pâles et fantomatiques. Deuxième : pierres à facettes plates
+  (80 triangles), plus sombres que leur sol, deux grilles (cailloux fins près de l'œil, pierres plus loin), touffes plus
+  fournies. Troisième : les pierres les plus proches portent une ombre (triées par distance, les 27 premiers mètres
+  seulement entrent dans la carte d'ombres), brins plus fins. Ce qui a compté : la facette plate et l'ombre portée ;
+  sans elles une pierre se lit comme une tache.
+- **Sous la lune, tout ce qui se dresse brillait (corrigé, `f4bb645`).** La lune est basse et sa lumière est réglée
+  pour le sol : un flanc de pierre la prenait de face et devenait blanc dans une plaine sombre ; les cailloux peints,
+  eux, gardaient une face éclairée et une ombre noire. Au crépuscule et de nuit, pierres, éléments posés et cailloux
+  peints sont maintenant éclairés comme le sol qui les porte (normale ramenée vers la verticale à mesure que la nuit
+  tombe). Même mécanisme que le « buisson fluo » de la critique.
+- **Sable des replats : « neige » la nuit (en cours).** Le sable posé sur les replats de roche est bien plus clair que
+  le mur dessous ; avec les gradins de la génération 5, le talus se lisait comme des terrasses enneigées sous la lune.
+  Le sable des replats prend maintenant 40 % de la teinte de la roche (à juger sur image).
 
 - **Le « midi raté » était une ombre de nuage (corrigé, `c00a35b`).** Le relecteur voyait un sable « vieux rose terne »
   à midi. Première piste, fausse : les grandes plages de teinte du sable. Leur amplitude divisée par deux, la couleur

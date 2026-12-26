@@ -10,35 +10,43 @@ Fiche courte pour une session qui arrive sans mémoire. Le détail est dans [ref
 4. `.claude/skills/performance/SKILL.md` avant de toucher à quoi que ce soit qui tourne à chaque image.
 5. `docs/suivi-chiendent.md` seulement pour un bug du Chiendent : cette mission-là est close.
 
-## Où on en est (26/12/2026, 20h)
+## Où on en est (26/12/2026, soir)
 
 - **Chiendent : terminé, en ligne et vérifié** (`4ccae52` pour le code, `43a58bc` pour le suivi ; quatre familles).
   Jalon 1 atteint. Plus rien à faire dessus, sauf un bug signalé.
-- **Refonte graphique** : tout le code est commité dans la branche locale `wip/refonte` (jamais poussée ;
-  `git worktree list` pour son dossier, `git log --oneline main..wip/refonte` pour ce qu'elle contient). Dernier point
-  de retour : `501879a`. Elle contient : valeurs artistiques centralisées (`src/look.ts`), étalonnage sans passe de
-  plus, laboratoire `?environment-lab`, cumulus et leurs ombres, direction B (`contrast`) retenue, air de chaque
-  désert, sable et strates retravaillés, sable qui rampe, falaises en roche massive, chaînes lointaines peintes,
-  cailloux refaits, réglage « Détails du paysage » dans le menu, outil de mesure `tools/ab.mjs`.
-- **Critique indépendante faite le 26/12** sur les 30 scènes (`bench-results/refonte/milestone2-b/`) : « à moitié
-  convaincant ». Couleur et atmosphère réussies ; les formes du relief et les premiers plans vides ne le sont pas.
-  Tableau complet et suites données dans le suivi, section « Critique indépendante ». Les reculs qu'elle signalait sont
-  corrigés (midi terne, tempête affadie, ombres bleu vif sur la route, buisson fluo, taches sur les versants lointains).
-- **Décision : pas de publication avant d'avoir refait les formes** (mesas en gâteaux, dunes sans crête) et meublé les
-  premiers plans. Le style par défaut reste `legacy` tant que le jalon 2 n'est pas prêt.
-- **Performance** (puce intégrée de la tour seulement) : le style contrasté coûte environ 12 % de temps de carte
-  graphique de plus que le jeu publié, soit 102 images par seconde contre 112 à demi-résolution. Détail par effet et
-  piège des deux régimes de la puce dans le suivi, section « Mesures de performance ». À remesurer après le relief.
+- **Refonte graphique** : tout le code est dans la branche locale `wip/refonte` (jamais poussée ;
+  `git worktree list` pour son dossier, `git log --oneline main..wip/refonte` pour ce qu'elle contient). Elle contient :
+  valeurs artistiques centralisées (`src/look.ts`), étalonnage sans passe de plus, laboratoire `?environment-lab`,
+  cumulus et leurs ombres, direction B (`contrast`) retenue, air de chaque désert, sable et strates retravaillés, sable
+  qui rampe, falaises en roche massive, chaînes lointaines peintes, réglage « Détails du paysage », `tools/ab.mjs`.
+- **Critique indépendante du 26/12** sur 30 scènes (`bench-results/refonte/milestone2-b/`) : « à moitié convaincant ».
+  Couleur et atmosphère réussies ; formes du relief et premiers plans vides, non. Tableau dans le suivi.
+- **Réponse aux deux défauts les plus graves, commitée** :
+  - `00f080a` **génération 5 du relief** (`LATEST = 5`) : falaises sur talus en gradins, ligne de mur à alcôves et
+    contreforts, sommets à deux niveaux, mesas régionales refaites. Générations 1 à 4 vérifiées identiques au bit près.
+  - `f4bb645` **pierres et touffes en relief** autour de la caméra (`src/cover.ts`), ombres portées de près ;
+    éclairage du décor sous la lune corrigé. Coût : 0,11 ms par image sur la puce intégrée de la tour.
+- **En cours, pas encore commité dans `wip/refonte`** (dossier de travail de la branche) :
+  - `src/cactus.ts` + `src/scatter.ts` : saguaros et cactus tonneaux procéduraux, semés en génération 5 seulement
+    (Arizona, Mojave). Géométrie vérifiée hors écran, **jamais encore vue à l'image**.
+  - `src/ground.ts` : fissures verticales des parois à largeurs inégales (`blocks()`), sable des replats teinté par la
+    roche, `sand.relief` dans `src/look.ts` (la lumière distingue davantage les versants des dunes). **À juger à
+    l'image**, shaders jamais encore compilés.
+- **Décision : pas de publication avant une seconde critique** sur les 30 scènes refaites en génération 5. Le style
+  par défaut reste `legacy` tant que le jalon 2 n'est pas prêt.
 
 ## Prochaine action
 
-1. Génération 5 du relief : profil des mesas (falaise puis talus d'éboulis), contours entamés, crêtes de dunes. Lire
-   d'abord `src/biome-map.ts` (`Generation`, `LATEST`) et le code du relief ; les anciens liens gardent leur génération.
-2. Pierres et plantes du premier plan en vrai relief, sans collision.
-3. Refaire les 30 scènes (`node tools/reference-scenes.mjs bench-results/refonte/milestone2-c --build
-   bench-results/builds/<dernier> --query look=contrast`), les regarder, nouvelle critique indépendante.
-4. Jalon 2 : shaders compilés sous l'écran de chargement (`src/warmup.ts`), tests, build, fusion dans `main` avec
-   `contrast` par défaut, publication, vérification de la production.
+1. Regarder à l'image ce qui est en cours (cactus, fissures, dunes, replats de nuit) sur le serveur de développement
+   de la branche, corriger, commiter.
+2. Défauts restants de la critique : couture et « mesa fantôme » dans les lointains des scènes `border-*`
+   (`src/skyline.ts`), crêtes de dunes, tronc mort lilas au crépuscule, panaches de sable.
+3. Passer les scènes de référence en génération 5 (`--gen 5`, puis `gen` dans `tools/reference-scenes.json`),
+   replacer celles que le nouveau relief a changées (`mojave-afternoon` au moins), refaire les 30, les regarder,
+   seconde critique indépendante (sous-agent sans mes conclusions).
+4. Jalon 2 : mesures (`npm run ride` avec `?gen=5` explicite : sans lui le trajet se fait en génération 3), shaders
+   compilés sous l'écran de chargement, build, fusion dans `main` avec `contrast` par défaut, publication,
+   vérification de la production.
 
 ## Rappels qui évitent une erreur
 
