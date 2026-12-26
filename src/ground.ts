@@ -553,7 +553,13 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         float pebbles = smoothstep(least, least + 0.14, stones.z) * nearby * (1.0 - rock) * (1.0 - salt);
         ground = mix(ground, pale * 0.92, gravel);
         // A stone is paler than its ground, where the dust settles and the sun bleaches it: darker, it would read as a hole.
-        if (pebbles > 0.0) ground = mix(ground, mix(ground, ${tones('gravel', 'stones.w')}, 0.3) * (1.02 + 0.22 * stones.w), pebbles * 0.7);
+        if (pebbles > 0.0) {
+          // (It takes the tint of the gravel of the place, never its darkness: where that gravel is dark, only the shade
+          // of each stone would show, and the ground would look pitted.)
+          vec3 stone = mix(ground, ${tones('gravel', 'stones.w')}, 0.3);
+          stone *= dot(ground, vec3(0.3, 0.59, 0.11)) / max(dot(stone, vec3(0.3, 0.59, 0.11)), 0.001);
+          ground = mix(ground, stone * (1.05 + 0.22 * stones.w), pebbles * 0.7);
+        }
         #if NUM_DIR_LIGHTS > 0
         {
           // It stands on the ground and throws a shade away from the light. Seen from where the light comes, a stone hides its own shade.
