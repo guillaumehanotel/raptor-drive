@@ -106,6 +106,11 @@ try {
             await window.snap(`impact-${family}-${kmh}`);
           }
         }
+        // Caught by a leg, it can be thrown 8 m up: more than these 2 s in the air. It is given the time to come down.
+        for (let k = 0; k < 6 && doll && there() && !doll.landed; k++) {
+          await window.run(20);
+          if (there()) end = { ...doll.position() };
+        }
         // Its bones follow its pieces: the furthest bone stays within the reach of the body.
         const kept = !!doll && there();
         if (kept) {

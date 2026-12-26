@@ -17,10 +17,22 @@ const up = new V(0, 1, 0);
 const MUSCLE = { rate: 9, grip: 0.3, most: 7 };
 const WHIP = 24;      // rad/s, no limb turns faster
 /** What rolls: rad/s it may turn at, and how its turning is held back in the air, on the ground, and once it is slow enough for its thorns to catch. */
-const ROLL = { whip: 90, air: 0.15, ground: 1.6, caught: 14, slow: 1.6 };
+const ROLL = { whip: 90, air: 0.15, ground: 2.6, caught: 14, slow: 2.2 };
 const SHOCK = 0.2;    // s, the body whips freely before any reflex
 const LIMP = 0.45;    // s, how fast the muscles let go on the ground
 const WRITHE = 2.4;   // s on the ground with a little movement left
+/** m/s: no piece goes up faster than `most`, nor than `share` of the speed of the hit (and `least` for the slowest): a thrown body rises at 0.6 of it at most. */
+const RISE = { most: 26, share: 0.7, least: 7 };
+const WILD = 45;      // steps in a row at the fastest a limb may turn, on the ground, before the joints of the body let go
+const FREE = 100;     // rad: limits no hinge reaches
+const BLOWN = 140;    // m/s: faster than anything a vehicle throws or pushes, a piece has been torn from its joints
+const STILL = { x: 0, y: 0, z: 0 };
+/**
+ * Down, limp and slow for a while, a body settles: m/s under which it is slow, s it must stay so, what holds it back then,
+ * and how little its joints push back to their limits; after `off` s they let go for good, after `pin` s it is pinned where
+ * it lies, and `hold` is how many times more it is held back at each of these stages.
+ */
+const SETTLE = { speed: 0.6, after: 1.2, linear: 3.5, angular: 9, ease: 0.06, off: 3, pin: 6, hold: [1, 1, 4, 90] };
 const BALANCE = { speed: 8, time: 0.8 }; // m/s, s: below this speed what stands upright fights to stay up
 
 type Limb = Strike['limbs'][number] & { spec: PartSpec };
@@ -43,6 +55,10 @@ interface Segment {
   socket?: { rest: THREE.Vector3; back: THREE.Quaternion; cone: number; twist: number };
   tone: number;          // share of the strength left in this limb
   phase: number;
+  /** How many steps in a row it has turned as fast as it may. */
+  wild?: number;
+  /** Its hinge, when it has one. */
+  joint?: RAPIER.RevoluteImpulseJoint;
 }
 
 /** Something it wore, knocked off: a body of its own, that carries one bone. */
@@ -82,10 +98,17 @@ export class Carcass {
   landed = false;
   private splashIn = 0;
   private quiet = 0;
+  /** s it has been down, limp and slow, and whether it is held back for that. */
+  private settling = 0;
+  private settled = false;
+  private held = 0;
+  /** Its joints hold no limit any more: see `slacken`. */
+  private slack = false;
   private far = false;
   private frozen = false;
   private poseIn = 0;
   private readonly speed = new V();
+  private readonly pace = new V();
   private readonly spin = new V();
   private readonly relative = new Q();
   private readonly inverse = new Q();
@@ -100,6 +123,8 @@ export class Carcass {
   private readonly forward = new V(0, 0, 1);
   private readonly left = new V(1, 0, 0);
   private readonly strength: number;
+  /** m/s: how fast its pieces may go up. */
+  private readonly rise: number;
   private readonly balance: boolean;
   private grounded = 0;
   readonly struck: string;
@@ -112,6 +137,7 @@ export class Carcass {
     this.sap = sap;
     const leg = list[index].spec.role === 'leg';
     const speed = Math.min(42, velocity.length());
+    this.rise = Math.min(RISE.most, Math.max(RISE.least, RISE.share * speed));
     const direction = velocity.clone().normalize().lerp(normal, 0.34).normalize();
     // A band never leaves as one heap: each is thrown a little towards the side of the vehicle it stood on, and a little
     // further, shorter or higher than the next.
@@ -177,6 +203,7 @@ export class Carcass {
         }
         const made = world.createImpulseJoint(RAPIER.JointData.revolute(anchor, offset, hinge.normalize()), p, body, true);
         (made as RAPIER.RevoluteImpulseJoint).setLimits(-bend, Math.max(0.1, joint.most - bend));
+        segment.joint = made as RAPIER.RevoluteImpulseJoint;
         segment.hinge = hinge;
         segment.bend = bend;
       }
@@ -315,12 +342,14 @@ export class Carcass {
   }
 
   private stop(body: RAPIER.RigidBody, parent: RAPIER.RigidBody, axis: THREE.Vector3, excess: number, frame: THREE.Quaternion): void {
-    if (excess <= 0 || axis.lengthSq() < 1e-9) return;
+    // Settled, a joint held past its limit by the weight that lies on it is only eased back: pushed as hard as in the air, it
+    // would lift the body, which falls again, and so on for ever. Slack, it is left as it lies.
+    if (excess <= 0 || axis.lengthSq() < 1e-9 || this.slack) return;
     axis.normalize().applyQuaternion(frame);
     parent.angvel(this.spin);
     body.angvel(this.speed);
     const outward = this.speed.dot(axis) - this.spin.dot(axis);
-    const back = -Math.min(12 * excess, 8);
+    const back = -Math.min(12 * excess, 8) * (this.settled ? SETTLE.ease : 1);
     if (outward > back) body.setAngvel(this.speed.addScaledVector(axis, back - outward), true);
   }
 
@@ -351,25 +380,66 @@ export class Carcass {
     }
     if (this.landed) this.grounded += this.world.timestep;
     this.muscles();
+    let wild = false;
     for (const limb of this.segments) {
       this.limit(limb);
       limb.body.angvel(this.spin);
       const most = limb.spec.rolls ? ROLL.whip : WHIP;
-      if (this.spin.lengthSq() > most ** 2) limb.body.setAngvel(this.spin.setLength(most), true);
+      if (this.spin.lengthSq() > most ** 2) {
+        limb.body.setAngvel(this.spin.setLength(most), true);
+        // Limp on the ground, a limb that keeps turning as fast as it may is wound up at each step by a joint that pushes it
+        // back to its limit, into the ground that throws it out again: it would whirl for as long as it lies there.
+        if (!limb.spec.rolls && !this.slack && this.grounded > WRITHE && (limb.wild = (limb.wild ?? 0) + 1) > WILD) wild = true;
+      } else if (limb.wild) limb.wild = 0;
       // Down and slow, its thorns catch in the sand: it does not roll on for ever, nor down every slope.
       if (limb.spec.rolls && this.landed) {
         limb.body.linvel(this.speed);
         limb.body.setAngularDamping(ROLL.ground + (ROLL.caught - ROLL.ground) * Math.max(0, 1 - this.speed.length() / ROLL.slow));
+      } else if (this.landed && limb.parent >= 0 && this.segments[limb.parent].spec.rolls) {
+        // What hangs in it comes to rest with it: it does not swing on and rock a ball that has stopped.
+        this.segments[limb.parent].body.linvel(this.speed);
+        limb.body.setAngularDamping(Math.max(this.settled ? SETTLE.angular : 2, 2 + (ROLL.caught - 2) * Math.max(0, 1 - this.speed.length() / ROLL.slow)));
       }
     }
+    if (wild) this.slacken();
     return distance < 12 ** 2;
+  }
+
+  /**
+   * Its joints stop holding their limits, for good: what is left is a rag, that nothing winds up again, and that comes to
+   * rest. Never by putting a body that still moves to sleep: Rapier then lets some of its pieces fall on, through the ground.
+   */
+  private slacken(): void {
+    this.slack = true;
+    for (const limb of this.segments) {
+      limb.wild = 0;
+      limb.joint?.setLimits(-FREE, FREE);
+    }
+  }
+
+  /**
+   * Rammed by a vehicle or squeezed between it and the ground, the joints can give way in one step and send the pieces
+   * anywhere, under the ground as well: each goes back where it was last drawn, and all of them leave again together, at
+   * the pace the core had before.
+   */
+  private recall(): void {
+    this.pace.clampLength(0, BLOWN * 0.65);
+    for (const { body, bone, offset, rest, previous } of this.segments) {
+      const rot = bone.getWorldQuaternion(this.rotation).multiply(this.inverse.copy(rest).invert());
+      body.setTranslation(bone.getWorldPosition(this.place).sub(this.axis.copy(offset).applyQuaternion(rot)), true);
+      body.setRotation(rot, true);
+      body.setLinvel(this.pace, true);
+      body.setAngvel(STILL, true);
+      previous.copy(this.pace);
+    }
   }
 
   contacts(dt: number, blood: Blood): void {
     if (this.frozen) return;
     this.poseIn -= dt;
     this.splashIn -= dt;
-    let still = this.landed;
+    let still = this.landed, fastest = 0;
+    this.pace.copy(this.segments[0].previous);
     const wasLanded = this.landed;
     for (const segment of this.segments) {
       const { body, previous } = segment;
@@ -387,6 +457,14 @@ export class Carcass {
       });
       body.linvel(this.speed);
       const now = this.speed;
+      // Caught between a bumper and the ground, or torn from its joint for one step by the ground it meets, a piece can
+      // leave upwards far faster than anything is thrown, and take the body a hundred metres up with it. Only upwards:
+      // ahead, the vehicle must stay free to push it as fast as it goes.
+      if (now.y > this.rise) {
+        now.y = this.rise;
+        body.setLinvel(now, true);
+      }
+      fastest = Math.max(fastest, now.lengthSq());
       if (still) {
         body.angvel(this.spin);
         still = now.lengthSq() < 0.035 && this.spin.lengthSq() < 0.36;
@@ -409,6 +487,27 @@ export class Carcass {
       previous.copy(now);
     }
     if (this.far && !wasLanded && this.landed) for (const { body } of this.segments) body.enableCcd(false);
+    // Nothing rocks for ever on its own joints, nor creeps on: slow for a while, it is held back until something moves it again.
+    const slow = this.landed && this.grounded > WRITHE && fastest < SETTLE.speed ** 2;
+    this.settling = slow ? this.settling + dt : 0;
+    const held = this.settling > SETTLE.pin ? 3 : this.settling > SETTLE.off ? 2 : this.settling > SETTLE.after ? 1 : 0;
+    if (held !== this.held) {
+      // Lying on a knee bent to its limit, it would tremble for ever between that limit and the ground.
+      if (held > 1 && !this.slack) this.slacken();
+      // At rest for good, it weighs nothing any more: what a hair of weight kept sinking into the ground, and the ground
+      // kept pushing out, stops. Never by putting it to sleep, see `slacken`; the first thing that moves it frees it.
+      const pinned = held === 3;
+      if (pinned !== (this.held === 3)) for (const { body } of this.segments) body.setGravityScale(pinned ? 0 : 1, true);
+      this.held = held;
+      this.settled = held > 0;
+      const hold = SETTLE.hold[held];
+      for (const { body, spec } of this.segments) {
+        body.setLinearDamping(held ? SETTLE.linear * hold : 0.12);
+        if (!spec.rolls || pinned) body.setAngularDamping(held ? SETTLE.angular * hold : 2);
+      }
+    }
+    // Not `>`: a speed that is no number at all is torn as well.
+    if (!(fastest < BLOWN ** 2)) this.recall();
     this.quiet = still ? this.quiet + dt : 0;
     if (this.far && this.quiet > 0.45) {
       this.pose(true);

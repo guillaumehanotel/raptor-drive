@@ -117,7 +117,10 @@ amène les quatre familles devant le véhicule dès le départ, `?hostiles=class
   ralentit en montée (la pente est celle qui incline déjà sa tache de contact).
 - **Chocs et balles** : le corps articulé est construit depuis la description anatomique (`carcass.ts`), quel que soit le nombre de
   pattes. Deux chocs ne se ressemblent pas : chaque corps part un peu de côté, plus ou moins loin, et ce qui est léger et pris
-  bas passe parfois par-dessus le capot. Pas de sang : chaque famille a sa sève (olive, magenta, ambre) sur le sol, les pneus
+  bas passe parfois par-dessus le capot. Un corps tombé finit toujours par se poser : lent depuis 1,2 s il est freiné, depuis
+  3 s ses articulations lâchent, depuis 6 s il est épinglé jusqu'à ce qu'on le bouscule (`SETTLE`) ; une pièce ne monte jamais
+  plus vite que 0,7 fois la vitesse du choc (`RISE`), et un corps embouti dont les articulations cèdent est remis où il était
+  dessiné (`recall`). On n'endort jamais de force un corps qui bouge : Rapier en laisse alors tomber des pièces à travers le sol. Pas de sang : chaque famille a sa sève (olive, magenta, ambre) sur le sol, les pneus
   et la carrosserie, et perd feuilles, pelures ou écorces dans des bouffées de poussière ; le Chardon, sec, ne laisse que de la
   paille et quelques pétales. Sa cage est une seule pièce ronde qui rebondit et roule loin, pendant que ses fleurs et ce qu'il
   avait pris dans ses épines se détachent. Les voix sont synthétisées (`src/audio/vegetal.ts`).

@@ -11,16 +11,17 @@ travail après une coupure.
 
 ## Prochaine action
 
-Dans l'ordre (mis à jour le 26/12 à 5h30, heure lue sur la machine ; le « 6h30 » écrit plus tôt dans la nuit était une
-estimation fausse) :
+Dans l'ordre (mis à jour le 26/12 à 12h10, heure lue sur la machine) :
 
 1. ~~Première publication~~, ~~labo (LOT 14)~~, ~~accessoires (LOT 12)~~ : faits, publiés, vérifiés en production.
 2. ~~Manières par famille, outillage d'évolution (LOT 15), passe artistique n° 2, corrections de performance et scénario
    de foule (LOT 17)~~ : publiés (`adc7993`) et vérifiés en production le 26/12 à 5h30. Détail juste dessous.
-3. Ensuite : quatrième architecture (LOT 16, Chardon roulant) ; planches manquantes de la passe artistique (Pete à pied
-   poursuivi, le Raptor) et marche du Flétri (point 6 de la relecture) ; validation et déploiement final (LOT 19-20) ;
-   rapport en 15 points.
-4. Puis la mission 2, sans attendre : `docs/mission-refonte-graphique.md`.
+3. ~~Quatrième architecture (LOT 16, Chardon roulant), planches manquantes, marche du Flétri, validation (LOT 18-19)~~ :
+   faits le 26/12 à 12h10, détail dans « État final du 26/12 à 12h10 ».
+4. **En cours : déploiement final (LOT 20)** : pousser `main`, suivre le workflow Pages, vérifier la production
+   (`node tools/check-online.mjs https://guillaumehanotel.github.io/raptor-drive/`, labo en ligne), puis rapport en
+   15 points.
+5. Puis la mission 2, sans attendre : `docs/mission-refonte-graphique.md`, suivi dans `docs/refonte-graphique-reprise.md`.
 
 ### Dernier lot publié (`adc7993`, 26/12 à 5h28)
 
@@ -153,12 +154,14 @@ Retour arrière : `git revert` des seuls commits de la mission (jamais de `push 
 ### Phase C
 - [x] LOT 6 — corps articulés génériques (`src/chiendent/carcass.ts`, construit depuis `Design.parts`)
 - [x] LOT 7 — collisions automobiles : vérifié à 80 km/h pour les trois familles ; reste 30/150/220/300 km/h et la séquence d'images
-- [ ] LOT 8 — revolver et Pete (code branché : capsule de visée orientée, 1/3/2 balles ; à vérifier avec `test-revolver` et un tir réel)
+- [x] LOT 8 — revolver et Pete : capsule de visée orientée, 1 / 3 / 2 / 1 balles (Flétri, Betterave, Mygale, Chardon) ; `test-revolver`,
+  `check-revolver first | second | third` et le volet « Balles » de `check-chiendent` passent sur l'état final (26/12 à 12h)
 - [x] LOT 9 — effets végétaux : sèves par famille (sol, pneus, carrosserie), feuilles/pelures/écorces qui volent, voix synthétisées
   (`src/audio/vegetal.ts`, jamais écoutées : jugées sur mesures seulement)
 
 ### Phase D
-- [ ] LOT 10 — première publication (réglage du menu fait, lien `?chiendent` fait, entrée `?creature-lab` faite)
+- [x] LOT 10 — première publication (réglage du menu, lien `?chiendent`, entrée `?creature-lab`) : en ligne depuis le 26/12 à 1h30,
+  vérifiée en production à chaque lot
 
 ### Phases E à H
 - [x] LOT 11 — morphologies : banque de **108 génomes validés** (36 par famille, 6 par palette), `src/chiendent/bank.json`,
@@ -186,12 +189,13 @@ Retour arrière : `git revert` des seuls commits de la mission (jamais de `push 
   régler chaque gène de forme et de démarche, squelette / colliders / articulations / appuis / pose de repos, marche, course,
   poursuite, chute, choc automobile à vitesse réglable, tir, ralenti, pause, Pete en référence, métriques de géométrie et de
   physique, export et import du génome JSON, galerie. `tools/check-lab.mjs` s'en sert pour ses propres validations
-- [ ] LOT 15 — évolution (MAP-Elites)
+- [x] LOT 15 — évolution (MAP-Elites) : `tools/chiendent/bank.mjs` (grille de 6 × 6 par palette, lignée, contrôles de terrain) et
+  `tools/chiendent/trials.mjs` (essais de choc simulés sur toute la banque), publiés dans `adc7993`
 - [x] LOT 16 — architectures supplémentaires : quatrième famille, le Chardon roulant (voir la section du lot)
-- [ ] LOT 17 — performances
-- [ ] LOT 18 — contrôle artistique
-- [ ] LOT 19 — validation
-- [ ] LOT 20 — déploiement final
+- [x] LOT 17 — performances : corrections publiées dans `adc7993`, mesure finale dans « État final du 26/12 à 12h10 »
+- [x] LOT 18 — contrôle artistique : retouches du Flétri et planches manquantes (voir « État final du 26/12 à 12h10 »)
+- [x] LOT 19 — validation (même section)
+- [ ] LOT 20 — déploiement final (en cours : voir « Prochaine action »)
 
 ## LOT 16 — Chardon roulant (plan `thistle`) : terminé, relu, publié avec les retouches du Flétri
 
@@ -346,7 +350,7 @@ pilote graphique 1 847 → 1 872 Mo (+1 %).
 - `src/chiendent/species/wilted.ts` n'a pas été touché. Champs communs ajoutés, tous facultatifs : `Design.roll`,
   `PartSpec.rolls`, `Breed.slope`, `Breed.bounce`.
 
-**Relecture avant publication (26/12, 10h15)** : planches regardées une à une (banque, gros plans, trois niveaux de
+**Relecture avant publication (26/12, vers 9h50)** : planches regardées une à une (banque, gros plans, trois niveaux de
 détail, meute derrière le véhicule à midi et au crépuscule, choc, horde), changements du code partagé relus, `tsc`,
 `test-chiendent` (145 sur 145) et `bank.mjs --check` relancés. Un défaut corrigé : au niveau lointain une fleur n'était
 plus qu'un losange rose posé à côté de la cage ; c'est maintenant une seule pièce, de la tige à la touffe (budget de
@@ -357,6 +361,93 @@ retouches du Flétri (voir LOT 18).
 corps des trois autres familles sont identiques, et les planches montrent une silhouette qu'on ne confond avec aucune
 autre. Réserve honnête : c'est la famille la moins spectaculaire de près (une cage et un cœur, pas de membres), son
 intérêt est dans le mouvement et le choc, donc à juger en jeu plus que sur les planches du labo.
+
+## État final du 26/12 à 12h10 : Flétri retouché, corps au sol stabilisés, tout revalidé
+
+### Retouches du Flétri (LOT 18, point 6 de la relecture artistique)
+
+`src/chiendent/species/wilted.ts` : paupières, nœuds aux coudes, dos, et surtout la marche : la foulée est bornée par ce que
+la jambe peut atteindre (plus de pied qui glisse ni de jambe tendue à fond). Banque régénérée ensuite sans `--allow`
+(`node tools/chiendent/bank.mjs --count 36`) : Betteraves et Mygales identiques au génome près, 36 Flétris nouveaux, 34
+Chardons sur 36 nouveaux (diamètre 0,65 à 1,14 m, note 0,81 à 0,91). Planches regardées : `bench-results/fletri/v4-*`.
+
+Planches qui manquaient à la passe artistique, prises sur la carte graphique et regardées une à une
+(`bench-results/chiendent-final/`) : Pete à pied poursuivi par les quatre familles à 16h30 et au crépuscule (`foot-*`),
+le Ranger Raptor avec la tribu autour de lui et la meute à ses trousses (`raptor-*`). Verdict : les quatre familles
+tiennent à côté de Pete et du pick-up, de jour comme à la tombée du jour ; rien à reprendre.
+
+### Corps au sol : ce qui clochait et ce qui a été changé (`src/chiendent/carcass.ts`)
+
+Point de départ : après la régénération de la banque, `check-lab` a échoué (un Chardon abattu d'une balle roulait 30,5 m,
+limite 30), puis `tools/chiendent/trials.mjs` s'est montré **instable par nature** : le lancer d'un corps tire au hasard
+(`Math.random()` : côté, hauteur, force), donc deux passages ne rejouent pas la même chose. Sur 8 passages avant toute
+correction, 4 échouaient, chaque fois sur un génome différent (« ne s'immobilise pas en 40 s », « monte à 62 m »). Les
+trois premières familles avaient donc ces défauts dans le code déjà en ligne, à raison d'un essai sur 500 à 1 000.
+Aucun seuil des essais n'a été relâché ; ce sont les corps qui ont été corrigés.
+
+| Défaut observé | Cause trouvée | Correction |
+|---|---|---|
+| Chardon abattu qui roule 30 m | épines trop peu freinées au sol, cœur qui se balance dans la cage arrêtée | `ROLL.ground` 1,6 → 2,6, `ROLL.slow` 1,6 → 2,2 ; ce qui pend dans une boule est freiné avec elle |
+| Corps qui se balance sans fin | une articulation tenue hors de sa limite par le poids du corps est repoussée à 8 rad/s, ce qui soulève le corps, qui retombe | posé et lent depuis 1,2 s (`SETTLE`), le corps est freiné et ses articulations ne poussent plus qu'à 6 % |
+| Pièce projetée à 60 ou 150 m de haut | coincée entre le pare-chocs et le sol, elle repart vers le haut bien plus vite que tout lancer | vitesse **vers le haut** bornée (`RISE` : 0,7 fois la vitesse du choc, 26 m/s au plus) ; vers l'avant le véhicule reste libre de pousser |
+| Membre qui tournoie sans fin au sol | un rappel d'articulation l'enfonce dans le sol, qui le rejette à chaque pas | un membre au maximum de sa vitesse de rotation 45 pas de suite, au sol : les articulations du corps lâchent pour de bon (`slacken` : plus de limite de charnière, plus de rappel) |
+| Corps qui tremble de moins d'un millimètre par pas | genou plié à sa limite sous le corps | posé depuis 3 s : `slacken` ; depuis 6 s : épinglé (gravité coupée, freinage × 90) jusqu'à ce que quelque chose le bouscule |
+| Pièces envoyées n'importe où, parfois sous le sol | le véhicule rattrape le corps et l'emboutit : les articulations cèdent en un pas | une pièce à plus de 140 m/s (ou une vitesse qui n'est plus un nombre) : chaque pièce revient où elle était dessinée, et toutes repartent à l'allure du corps (`recall`) |
+
+Deux pièges notés pour la suite :
+- **Ne jamais endormir de force (`body.sleep()`) un corps articulé qui bouge encore.** Rapier laisse alors certaines pièces
+  marquées « endormies » continuer de tomber sans collision : elles traversent le sol (relevé pas à pas : trois pièces
+  endormies à −1,3 m et 5 m/s pendant que les sept autres restaient posées). Deux essais d'endormissement ont été
+  retirés pour cette raison. Le gel des corps lointains et immobiles depuis 0,45 s, lui, existait déjà et reste.
+- Le sol du labo était une plaque d'un mètre : le camion du labo (une boîte sans masse, que rien n'arrête) faisait
+  traverser ce qu'il écrasait à 300 km/h. `src/chiendent/lab/trial.ts` : sol de 50 m d'épaisseur, et la boîte du camion
+  quitte le sol une fois arrêté (elle écrasait pour toujours le corps sur lequel elle s'arrêtait, là où un vrai
+  pick-up, qui a un poids, reposerait dessus). Ce sont deux défauts du banc d'essai, pas du jeu : le véhicule du jeu
+  est un corps pesant.
+
+Dans le jeu un corps est retiré après 20 s ou à 92 m du véhicule : ces défauts y étaient rares et brefs, mais visibles
+quand ils tombaient près du joueur (corps qui s'agite sans fin, pièce qui part au ciel).
+
+### Validations relancées sur le code final (26/12, 11h40 à 12h10)
+
+| Commande | Résultat |
+|---|---|
+| `npx tsc --noEmit -p .` | propre |
+| `node tools/test-chiendent.mjs` | 145 réussis, 0 en échec |
+| `node tools/chiendent/bank.mjs --check --count 36` | « Banque saine » (144 génomes) |
+| `npm run build` | passe |
+| `node tools/check-chiendent.mjs http://localhost:5173/` | 41 vérifications, « Tout est bon » |
+| `node tools/check-lab.mjs http://127.0.0.1:5177/` (version construite) | « Tout est bon » ; Chardon abattu : 22,4 m |
+| `node tools/chiendent/trials.mjs` (144 génomes × 4 essais) | **13 passages sur 13 réussis** (7 488 essais) ; immobile au pire après 13,4 s (Flétri), 16,3 s (Betterave), 16,6 s (Mygale), 18,8 s (Chardon) ; projeté jusqu'à 448 m à 300 km/h |
+| Chocs à grande vitesse martelés (150, 220 et 300 km/h, outil de travail) | 6 048 chocs, aucun corps perdu, aucun qui ne s'immobilise pas, hauteur maximale 28 m |
+| `node tools/check-online.mjs http://127.0.0.1:5177/` (version construite, carte graphique) | « Tout est bon » |
+| `node tools/test-revolver.mjs` | passe |
+| `node tools/check-revolver.mjs first`, `second`, `third` | code 0 trois fois |
+| `node tools/check-zombies.mjs`, `node tools/check-uruks.mjs` (anciens modèles) | échouent **comme avant la mission** : `separation` (9,3 m mesurés, 8,6 m sur `cb9cd96`) et `Batched`, relancés sur la copie d'avant la mission (`scratchpad/baseline`) pour comparer. Pas des régressions, non modifiés. `check-uruks missing` passe |
+
+Le contrôle `check-chiendent` a été corrigé sur un point, sans relâcher ce qu'il exige : une créature fauchée par une
+patte peut monter à 8 m, soit plus de 2 s de vol, et le contrôle n'attendait que 2 s avant d'exiger qu'elle soit
+retombée (échec une fois sur trois passages, Mygale à 150 km/h, 7,7 m de haut). Il lui laisse maintenant le temps de
+retomber, puis exige toujours l'atterrissage.
+
+### Coût en roulant, version d'avant la mission contre version finale
+
+`INTEGRATED=1 CORES=2 RUNS=3 QUERY="length=3000&still=2" VARIANTS="avant@bench-results/builds/chiendent-avant final@bench-results/builds/chiendent-final" npm run ride`,
+26/12 de 12h00 à 12h07, rien d'autre sur la machine. **Mesure faite sur la tour** (carte intégrée AMD Radeon, deux
+cœurs) : ce n'est pas le portable de référence (Intel UHD 620), qui reste à mesurer.
+
+| | avant la mission | version finale |
+|---|---:|---:|
+| Images par seconde | 95,8 (94,9 à 97,9) | 104,9 (101,8 à 107,9), **+9 %** |
+| Image p95 (ms) | 15,9 | 15,6 (≈) |
+| Image la plus longue (ms) | 56 | 54 (≈) |
+| Images de plus de 70 ms | 0 | 0 |
+| Appels de dessin | 230 | 228 (≈) |
+| Triangles | 341 712 | 277 463, **−19 %** |
+| JavaScript par image (ms) | 4,3 | 4,5 (≈) |
+| Physique par image (ms) | 0,4 | 0,4 (≈) |
+| Terrain : ms de calcul par seconde | 167 | 179, **+7 %** (déjà vu aux mesures précédentes : plus d'images, donc moins de processeur pour le worker sur deux cœurs) |
+| Mémoire de la page (Mo) | 1 167 | 1 119, **−4 %** |
 
 ## Fichiers de la mission
 
