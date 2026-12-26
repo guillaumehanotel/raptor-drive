@@ -55,6 +55,7 @@ const STEEP = 0.6; // m per m: only rock steeper than that sheds stones
 const CLINGING = 0.64; // m per m: nothing holds on steeper ground
 const SAHARA = 0, MOJAVE = 1, OUTBACK = 2, ATACAMA = 3, NAMIB = 4, ARIZONA = 5; // in the order of BIOMES
 /** Things that gather, from the fifth generation on: as many more in a chunk, where a group stands. */
+const FALLEN = 16; // places looked at in each tile for the rubble of a wall
 const GATHERED = 46;
 const GROVE = 176; // m, at most one grove in each cell
 /** How many of the cells hold a grove, at their most, desert by desert. */
@@ -260,6 +261,17 @@ function gather(world: World, cx: number, cz: number, items: Item[], free: (x: n
         else lay('bush', SPINIFEX[grown < 0.6 ? 0 : 1], x, z, 0.9 + 1.5 * grown, 0.1, 0.02, 0.9 + 0.25 * grown, yaw, lean);
       } else lay('bush', grown < 0.5 ? 'bush_a' : 'bush_b', x, z, 1.4 + 1.8 * grown, 0.12, 0.03, 1.5 + 0.8 * grown, yaw, lean);
     }
+  }
+
+  // At the foot of the walls, on the slope of rubble: what fell from them, the largest as tall as the truck.
+  for (let k = 0; k < FALLEN; k++) {
+    const r = (n: number) => random(cx * 53 + k, cz * 29 + n, seed + 300), x = x0 + r(0) * CHUNK, z = z0 + r(1) * CHUNK, ground = free(x, z);
+    if (!ground || ground.gravel < 0.6 || ground.rock > 0.35 || ground.salt > 0.2) continue;
+    // (Gravel alone is a plain: rubble lies on a slope.)
+    const steep = Math.max(Math.abs(world.place(x + 5, z).height - ground.height), Math.abs(world.place(x, z + 5).height - ground.height));
+    if (steep < 1.4) continue;
+    const scale = 0.5 + 2.1 * r(2) ** 2.4;
+    lay('boulder', BIG_STONES[Math.floor(r(3) * BIG_STONES.length)], x, z, scale, 0.25, 0.4 * scale, 0.85 + 0.3 * r(4), r(5) * 6.28, r(6) * 2 - 1);
   }
 
   // Beside the roads, what one drives past: every few hundred metres a group close to the verge, tall enough to be seen

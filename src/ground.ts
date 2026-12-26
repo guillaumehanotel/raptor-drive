@@ -375,11 +375,11 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         ${NOISE}
         // The salts of the earth, one for each seam: sulphur, rust, verdigris, ash, and a violet one.
         vec3 mineral(float pick) {
-          if (pick < 0.28) return vec3(0.55, 0.39, 0.1);
+          if (pick < 0.28) return vec3(0.5, 0.36, 0.13);
           if (pick < 0.56) return vec3(0.42, 0.11, 0.05);
           if (pick < 0.7) return vec3(0.21, 0.26, 0.19);
           if (pick < 0.86) return vec3(0.52, 0.47, 0.4);
-          return vec3(0.27, 0.12, 0.15);
+          return vec3(0.26, 0.13, 0.13);
         }
         uniform sampler2D uGroundMap, uStoneMap, uBorders, uBends;
         uniform float uNight, uSandRelief;
