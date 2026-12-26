@@ -13,7 +13,12 @@
     "outback-flank": {"seed": 177, "x": 16193, "z": 12477, "heading": 180, "gen5": {"x": 13956, "z": 8284, "heading": 180}, "desert": "Outback", "what": "the furrowed flank of the monolith"},
     "mojave-range": {"seed": 177, "x": 9777, "z": 19618, "heading": 0, "gen5": {"x": 6911, "z": 20015, "heading": 135, "what": "a grey basin, a low ridge, ranges in the haze"}, "desert": "Mojave", "what": "grey gravel hills and a low cliff"},
     "border-split": {"seed": 42, "x": -1600, "z": 1850, "heading": 38, "desert": "Arizona", "what": "a split butte near the Mojave border"},
-    "border-road": {"seed": 42, "x": 5868, "z": -1500, "heading": 180, "desert": "Mojave / Arizona", "what": "the main road where Arizona (left) meets the Mojave (right)"}
+    "border-road": {"seed": 42, "x": 5868, "z": -1500, "heading": 180, "desert": "Mojave / Arizona", "what": "the main road where Arizona (left) meets the Mojave (right)"},
+    "outback-walls": {"seed": 177, "x": 11399, "z": 10199, "heading": 45, "desert": "Outback", "what": "banded walls of red rock and the slot between them (fifth generation only)"},
+    "arizona-barrier": {"seed": 177, "x": 9549, "z": -7261, "heading": 45, "desert": "Arizona", "what": "a wall of leaning beds, its pinnacles and saguaros (fifth generation only)"},
+    "mojave-heaps": {"seed": 177, "x": 9664, "z": 21300, "heading": 270, "desert": "Mojave", "what": "heaps of ochre granite behind Joshua trees (fifth generation only)"},
+    "atacama-painted": {"seed": 177, "x": 1064, "z": -13976, "heading": 45, "desert": "Atacama", "what": "painted hills above the cracked salt (fifth generation only)"},
+    "atacama-lagoon": {"seed": 177, "x": 966, "z": -13740, "heading": 90, "desert": "Atacama", "what": "a turquoise lagoon under the painted hills (fifth generation only)"}
   },
   "scenes": [
     {"name": "namib-noon", "place": "namib-start", "hour": 12, "view": "chase"},
@@ -45,6 +50,11 @@
     {"name": "border-night", "place": "border-split", "hour": 23, "view": "ground"},
     {"name": "border-road-noon", "place": "border-road", "hour": 12, "view": "chase"},
     {"name": "border-road-night", "place": "border-road", "hour": 23, "view": "chase"},
-    {"name": "border-road-moving", "place": "border-road", "hour": 16.6, "view": "chase", "gas": 1, "wait": 9}
+    {"name": "border-road-moving", "place": "border-road", "hour": 16.6, "view": "chase", "gas": 1, "wait": 9},
+    {"name": "outback-walls-afternoon", "place": "outback-walls", "hour": 16.6, "view": "chase"},
+    {"name": "arizona-barrier-afternoon", "place": "arizona-barrier", "hour": 16.6, "view": "chase"},
+    {"name": "mojave-heaps-afternoon", "place": "mojave-heaps", "hour": 16.6, "view": "chase"},
+    {"name": "atacama-painted-afternoon", "place": "atacama-painted", "hour": 16.6, "view": "chase"},
+    {"name": "atacama-lagoon-afternoon", "place": "atacama-lagoon", "hour": 16.6, "view": "ground"}
   ]
 }

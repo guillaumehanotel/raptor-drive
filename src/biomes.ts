@@ -127,7 +127,8 @@ const MOJAVE: Biome = {
   palette: {
     sand: [[0.42, 0.3, 0.185], [0.58, 0.44, 0.29]], warmSand: [[0.41, 0.255, 0.145], [0.55, 0.37, 0.225]],
     gravel: [[0.22, 0.165, 0.115], [0.37, 0.29, 0.21]], salt: [[0.62, 0.59, 0.53], [0.82, 0.8, 0.74]],
-    rock: [[0.15, 0.105, 0.08], [0.33, 0.245, 0.185]], warmRock: [[0.17, 0.095, 0.065], [0.36, 0.22, 0.15]],
+    // (Granite gone ochre in the sun, against the pale ground and the blue ranges.)
+    rock: [[0.19, 0.115, 0.07], [0.44, 0.285, 0.17]], warmRock: [[0.22, 0.11, 0.06], [0.48, 0.27, 0.14]],
   },
   strata: 0.2, ripples: 0.3, minerals: 0, growth: [0.1, 0.12, 0.05, 0.6], visibility: 1, plants: 1, view: { rock: 1, salt: 0.5, high: 2, basalt: 0 },
   themes: { industry: 2, dry: 1.4, military: 3, ghost: 2.2, open: 2.4 },

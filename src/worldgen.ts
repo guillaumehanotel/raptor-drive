@@ -44,6 +44,7 @@ const STONES: { stone: Stone; crowd: number }[] = [
 ];
 const ATACAMA = 3; // in the order of BIOMES
 const CLEARING = 520; // m of open ground around a great shape, where no ridge rises
+const FLARE = { foot: 9, gain: 1.08 }; // m of height over which a ridge leaves the plain; what it grows to make up for it
 /** The great shapes that keep a court of lesser rocks around them. */
 const COURTS: FeatureKind[] = ['split', 'gates', 'monolith', 'dryfall', 'cirque', 'forest', 'amphitheatre'];
 const START = { flat: 16, blend: 60 }; // m, level ground at the start
@@ -95,11 +96,8 @@ export class World {
   private readonly giants = new Map<string, Landmark | null>();
 
   private readonly features = new Map<string, Feature[]>();
-  private readonly clearings = new Map<string, Feature[]>();
-  private clearI = NaN;
-  private clearJ = NaN;
-  private clearHere: Feature[] = [];
   private readonly shapes = new Map<string, Feature | null>();
+  private readonly reaches = new Map<Feature, { x: number; z: number; radius: number }>();
   private readonly network: Network | null = null;
   private featureI = NaN;
   private featureJ = NaN;
@@ -159,23 +157,6 @@ export class World {
     [this.featureI, this.featureJ, this.featuresHere] = [i, j, found];
     return found;
   }
-  /** The great shapes whose open ground reaches a district. */
-  private clearingsOf(i: number, j: number): Feature[] {
-    if (i === this.clearI && j === this.clearJ) return this.clearHere;
-    const key = `${i},${j}`;
-    let found = this.clearings.get(key);
-    if (!found) {
-      const all = new Set<Feature>(), [x0, z0] = [i * SPACING, j * SPACING - 512];
-      for (let p = i - 1; p <= i + 1; p++) for (let q = j - 1; q <= j + 1; q++) for (const f of this.featuresOf(p, q)) {
-        const reach = f.radius + CLEARING;
-        if (f.x > x0 - reach && f.x < x0 + SPACING + reach && f.z > z0 - reach && f.z < z0 + SPACING + reach) all.add(f);
-      }
-      found = [...all];
-      this.clearings.set(key, found);
-    }
-    [this.clearI, this.clearJ, this.clearHere] = [i, j, found];
-    return found;
-  }
   /** The one of a district, in the worlds where roads follow a grid. */
   feature(i: number, j: number): Feature | null { return this.featuresOf(i, j)[0] ?? null; }
 
@@ -213,8 +194,18 @@ export class World {
       shape = this.network!.crossed(t) ? null : featureIn(t, 175, opening ? formations : features, (x, z) => this.region(x, z).kind.form, roll, start, opening ? this.network!.gate(t, roll(9))?.foot ?? null : undefined);
       if (shape && opening?.shape && Math.hypot(shape.x - opening.shape.x, shape.z - opening.shape.z) < shape.radius + opening.shape.radius) shape = null;
       this.shapes.set(t.key, shape);
+      if (shape) this.reaches.set(shape, t);
     }
     return shape;
+  }
+
+  /**
+   * How much of its wide open ground a great shape keeps at a place: all of it, then less and less toward where the
+   * districts stop knowing the shape. A district only knows the shapes standing within their own triangle of roads.
+   */
+  private court(f: Feature, x: number, z: number): number {
+    const t = this.reaches.get(f);
+    return t ? smoothstep(t.radius, t.radius - 200, Math.max(Math.abs(x - t.x), Math.abs(z - t.z))) : 0;
   }
 
   /** Terrain before sand slides, with the level start area. */
@@ -224,8 +215,9 @@ export class World {
     if (r < START.blend) p.height = lerp(this.startHeight, p.height, smoothstep(START.flat, START.blend, r));
     this.atlas.shape(p, x, z);
     if (this.gen > 4) {
+      const bare = p.rock;
       this.ridge(p, x, z, p.away ?? 1e9);
-      this.terrace(p, x, z, p.away ?? 1e9);
+      this.terrace(p, x, z, p.away ?? 1e9, bare);
       this.wash(p, x, z, p.away ?? 1e9);
       this.lagoon(p, x, z, p.away ?? 1e9);
     }
@@ -280,8 +272,12 @@ export class World {
     if (keep <= 0) return;
     const hard = r.hard / amount, lofty = r.lofty / amount, beads = r.beads / amount, land = ridgeLand(this.seed, gx, gz);
     if (land === 0) return;
-    // (A monument stands on open ground: it is seen whole from afar, and nothing rises in front of it.)
-    for (const f of this.clearingsOf(Math.floor(x / SPACING), Math.floor((z + 512) / SPACING))) keep *= smoothstep(CLEARING * 0.38, CLEARING, Math.hypot(x - f.x, z - f.z) - f.radius);
+    // (A monument stands on open ground: it is seen whole from afar, and nothing rises in front of it. Only the shapes
+    // this district already knows; `court` keeps that without a step where the next district takes over.)
+    for (const f of this.featuresOf(Math.floor(x / SPACING), Math.floor((z + 512) / SPACING))) {
+      const beyond = Math.hypot(x - f.x, z - f.z) - f.radius;
+      if (beyond < CLEARING) keep *= lerp(smoothstep(60, 160, beyond), smoothstep(CLEARING * 0.38, CLEARING, beyond), this.court(f, x, z));
+    }
     if (keep <= 0) return;
     const found = ridgeAt(this.seed, gx, gz, land, hard, lofty, beads, this.crest);
     if (!found) return;
@@ -289,24 +285,28 @@ export class World {
     const side = 13 + 12 * (0.5 + 0.5 * perlin(gx / 70, gz / 70, this.seed * 1000 + 785));
     const wall = smoothstep(side, side + 7 + 0.4 * found.rise, away);
     if (wall <= 0) return;
-    const rock = Math.max(found.rock * wall, 4 * wall * (1 - wall) * Math.min(1, found.rise / 9)) * keep;
     keep *= wall;
-    p.height += found.rise * keep;
+    // Rock never comes out of the plain at an angle: it flares into it, over a skirt of rubble. (A wall standing
+    // straight on flat ground would be drawn in teeth, the ground being a grid of points 2 to 8 m apart.)
+    const straight = found.rise * keep, rise = FLARE.gain * straight * straight / (straight + FLARE.foot), skirt = smoothstep(1, 5, rise);
+    const rock = Math.max(found.rock * wall, 4 * wall * (1 - wall) * Math.min(1, found.rise / 9)) * keep * skirt;
+    p.height += rise;
     p.rock = Math.max(p.rock, rock);
-    p.gravel = Math.max(p.gravel * (1 - rock), found.scree * keep);
-    p.trail *= (1 - Math.max(rock, found.scree * keep)) * (1 - smoothstep(0, 3, found.rise * keep));
+    p.gravel = Math.max(p.gravel * (1 - rock), found.scree * keep, smoothstep(0.2, 1, rise) * (1 - skirt));
+    p.trail *= (1 - Math.max(rock, found.scree * keep)) * (1 - smoothstep(0, 3, rise));
   }
 
   /**
    * The breakaways, laid on the ground once the roads are cut. A road keeps its own level: where it meets a step it
    * goes through a cutting, whose walls stand `away` from it. Only where the land is a plain: dunes, pans, mountains
-   * and mesas have their own relief.
+   * and mesas have their own relief. `bare`: the rock of the land before the ridges rose, which stand on the steps
+   * (a step that stopped at their foot would leave a moat around each of them).
    */
-  private terrace(p: Place, x: number, z: number, away: number): void {
+  private terrace(p: Place, x: number, z: number, away: number, bare: number): void {
     if (away < 12) return; // the cutting itself
     const gx = x + this.offsetX, gz = z + this.offsetZ, r = this.geography.at(gx, gz);
     let keep = (1 - smoothstep(0.3, 0.55, r.dunes)) * (1 - smoothstep(0, 30, r.waves + r.lines)) * (1 - smoothstep(0, 40, r.range)) * (1 - smoothstep(0.1, 0.5, r.table)) * (1 - smoothstep(0.5, 1.1, r.mesa));
-    keep *= (1 - smoothstep(0.1, 0.4, p.salt)) * (1 - smoothstep(0.15, 0.5, p.rock)) * smoothstep(150, 320, Math.hypot(x, z)) * Math.min(1, r.ledges);
+    keep *= (1 - smoothstep(0.1, 0.4, p.salt)) * (1 - smoothstep(0.15, 0.5, bare)) * smoothstep(150, 320, Math.hypot(x, z)) * Math.min(1, r.ledges);
     if (keep <= 0) return;
     const found = stepAt(this.seed, gx, gz, this.step);
     if (!found) return;
@@ -376,8 +376,9 @@ export class World {
   relief(x: number, z: number): Place {
     const p = this.raw(x + this.offsetX, z + this.offsetZ);
     if (this.gen > 4) {
+      const bare = p.rock;
       this.ridge(p, x, z, 1e9);
-      this.terrace(p, x, z, 1e9);
+      this.terrace(p, x, z, 1e9, bare);
       this.wash(p, x, z, 1e9);
       this.lagoon(p, x, z, 1e9);
     }

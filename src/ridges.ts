@@ -80,7 +80,7 @@ export function ridgeAt(seed: number, x: number, z: number, land: number, sharp:
   if (beads > 0) {
     // Domes: steep all round, one after the other along the line, each of its own height.
     // (Most of the ground between two lines is clear of them: it is told so before anything costly.)
-    const wide = Math.min(BETWEEN - 80, Math.max(70, 2.3 * full)), off = Math.abs(d - 36 - wide / 2) / (wide / 2), near = off < 1.1 + 28 / wide;
+    const wide = Math.min(BETWEEN - 80, Math.max(70, 2.3 * full)), off = Math.abs(d - 36 - wide / 2) / (wide / 2), near = off < 1.25 + 28 / wide;
     const turn = near ? (along + 70 * perlin(along / 310, line * 2.3, s + 10)) / BEAD + line * 0.38 : 0, bead = 0.5 + 0.5 * Math.cos(turn * Math.PI * 2);
     const ragged = near ? perlin(x / 41, z / 41, s + 12) : 0;
     const stands = near ? smoothstep(0.07, 0.3, bead + 0.06 * ragged) : 0;
@@ -92,11 +92,16 @@ export function ridgeAt(seed: number, x: number, z: number, land: number, sharp:
       const knobby = (1 - sharp) ** 2;
       const lumps = 1 + (0.14 + 0.2 * knobby) * perlin(x / 68, z / 68, s + 14) + (0.04 + 0.16 * knobby) * perlin(x / 27, z / 27, s + 15) + 0.07 * ragged;
       // (And a heap of knobs comes to a point where a smooth head is a loaf.)
-      const dome = t < 1 ? H * lumps * Math.sqrt(stands) * (1 - 0.5 * knobby * (1 - bead)) * (1 - Math.max(0, t) ** (2.3 - 0.9 * knobby)) ** (0.55 + 0.3 * knobby) : 0;
-      const ring = smoothstep(1 + 28 / wide, 1, t) * smoothstep(0, 0.4, stands);
+      // Its foot is an apron of what fell from it, wide around a heap of knobs, narrow around a smooth head: a rock
+      // that came straight down to the plain would end in teeth, the ground being drawn point by point.
+      const apron = 0.06 + 0.2 * knobby, brow = 1 - apron, end = 1 + 0.5 * apron, bulge = 2.3 - 0.9 * knobby, fall = 0.55 + 0.3 * knobby;
+      const profile = t <= 0 ? 1 : t < brow ? (1 - t ** bulge) ** fall : t < end ? (1 - brow ** bulge) ** fall * (end - t) / (end - brow) : 0;
+      const dome = H * lumps * Math.sqrt(stands) * (1 - 0.5 * knobby * (1 - bead)) * profile;
+      const ring = smoothstep(end + 28 / wide, brow, t) * smoothstep(0, 0.4, stands);
+      const bare = smoothstep(0.5, 2.5, dome) * (1 - smoothstep(brow - 0.02, brow + 0.05, t));
       rise = rise * (1 - beads) + dome * beads;
-      rock = Math.max(rock * (1 - beads), Math.min(1, 2 * beads) * smoothstep(0.5, 2.5, dome));
-      scree = Math.max(scree * (1 - beads), Math.min(1, 2 * beads) * 0.85 * ring * (1 - smoothstep(0.5, 2.5, dome)));
+      rock = Math.max(rock * (1 - beads), Math.min(1, 2 * beads) * bare);
+      scree = Math.max(scree * (1 - beads), Math.min(1, 2 * beads) * 0.85 * ring * (1 - bare));
     } else {
       rise *= 1 - beads;
       rock *= 1 - beads;

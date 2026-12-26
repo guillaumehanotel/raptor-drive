@@ -648,8 +648,11 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           ground = mix(ground, ${tones('salt', 'patches')} * (0.64 + 0.36 * edge) * mix(vec3(1.0), mix(vec3(1.07, 0.9, 0.86), vec3(0.88, 0.95, 1.04), smoothstep(0.35, 0.65, stretch.w)), smoothstep(0.25, 0.75, abs(stretch.z - 0.5) * 2.0 + 0.3 * (large - 0.5))), salt);
         }
 
-        // Strata: each layer of rock has its own tint, and bends a little.
-        float bed = vGroundPos.y + (large - 0.5) * 2.2;
+        // Strata: each layer of rock has its own tint, and bends a little. The beds are not level either: they were
+        // folded, and dip one way here, the other way half a kilometre on.
+        float bed = vGroundPos.y + (large - 0.5) * 2.2
+          + 11.0 * sin(dot(vGroundPos.xz, vec2(0.0071, 0.0043)) + 2.0 * sin(dot(vGroundPos.xz, vec2(-0.0019, 0.0031))))
+          + 7.0 * sin(dot(vGroundPos.xz, vec2(-0.0037, 0.0083)));
         float layer = 0.0, thin = fwidth(bed); // and how many layers in a pixel
         vec3 rockSlope = vec3(0.0);
         float massive = 0.0, turned = 0.0; // how much of a wall of blocks this is, and how far the block here is turned aside

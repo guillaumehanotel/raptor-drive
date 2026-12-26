@@ -55,7 +55,7 @@ const STEEP = 0.6; // m per m: only rock steeper than that sheds stones
 const CLINGING = 0.64; // m per m: nothing holds on steeper ground
 const SAHARA = 0, MOJAVE = 1, OUTBACK = 2, ATACAMA = 3, NAMIB = 4, ARIZONA = 5; // in the order of BIOMES
 /** Things that gather, from the fifth generation on: as many more in a chunk, where a group stands. */
-const FALLEN = 16; // places looked at in each tile for the rubble of a wall
+const FALLEN = 8; // places looked at in each tile for the rubble of a wall
 const GATHERED = 46;
 const GROVE = 176; // m, at most one grove in each cell
 /** How many of the cells hold a grove, at their most, desert by desert. */
@@ -270,7 +270,8 @@ function gather(world: World, cx: number, cz: number, items: Item[], free: (x: n
     // (Gravel alone is a plain: rubble lies on a slope.)
     const steep = Math.max(Math.abs(world.place(x + 5, z).height - ground.height), Math.abs(world.place(x, z + 5).height - ground.height));
     if (steep < 1.4) continue;
-    const scale = 0.5 + 2.1 * r(2) ** 2.4;
+    // (Only blocks worth seeing from the road: the small stones are the business of the cover of the ground.)
+    const scale = 1 + 2.4 * r(2) ** 2;
     lay('boulder', BIG_STONES[Math.floor(r(3) * BIG_STONES.length)], x, z, scale, 0.25, 0.4 * scale, 0.85 + 0.3 * r(4), r(5) * 6.28, r(6) * 2 - 1);
   }
 
