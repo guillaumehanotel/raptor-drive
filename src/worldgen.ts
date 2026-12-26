@@ -44,14 +44,6 @@ const STONES: { stone: Stone; crowd: number }[] = [
 ];
 const ATACAMA = 3; // in the order of BIOMES
 const CLEARING = 520; // m of open ground around a great shape, where no ridge rises
-/**
- * The ridges of each desert: how much of them it has, how sharp they are (1 = a wall and a ramp, 0 = round hills), how
- * high, and how far they break into separate domes. Hogbacks of red rock in Arizona, granite domes in the Mojave, beehives
- * in the Outback, painted hills in the Atacama, a few sandstone bars in the Sahara, none under the dunes of the Namib.
- */
-const RIDGES = [0.45, 1, 1, 1, 0, 1], SHARP = [0.8, 0.1, 0.45, 0.05, 0, 1], LOFTY = [0.6, 1.15, 1.05, 1.3, 0, 1.1], BEADS = [0, 0.6, 0.85, 0.15, 0, 0];
-/** How much of the breakaways each desert has: the red plains live on them, a sea of dunes has none. */
-const STEPS = [0.6, 0.5, 1, 0.55, 0.1, 0.9];
 /** The great shapes that keep a court of lesser rocks around them. */
 const COURTS: FeatureKind[] = ['split', 'gates', 'monolith', 'dryfall', 'cirque', 'forest', 'amphitheatre'];
 const START = { flat: 16, blend: 60 }; // m, level ground at the start
@@ -244,14 +236,15 @@ export class World {
   /** Brine left on the pans of the Atacama, a hand deep: lagoons of a few hundred metres, clear of the roads. */
   private lagoon(p: Place, x: number, z: number, away: number): void {
     if (p.salt < 0.55 || away < 30) return;
-    const share = this.biomesAt(x, z)[ATACAMA];
-    if (share < 0.25) return;
     const gx = x + this.offsetX, gz = z + this.offsetZ, s = this.seed * 1000 + 770;
     // Pools of one to four hundred metres, in strings: whole reaches of the pan have none.
     const strung = smoothstep(-0.3, 0.1, perlin(gx / 1100, gz / 1100, s + 3));
     if (strung <= 0) return;
     const field = perlin(gx / 310, gz / 310, s) + 0.3 * perlin(gx / 80, gz / 80, s + 1) + 0.09 * perlin(gx / 21, gz / 21, s + 2) - 0.45 * (1 - strung);
-    const water = smoothstep(0.1, 0.5, field) * smoothstep(0.55, 0.9, p.salt) * smoothstep(0.25, 0.6, share) * smoothstep(30, 70, away);
+    const wet = smoothstep(0.1, 0.5, field) * smoothstep(0.55, 0.9, p.salt) * smoothstep(30, 70, away);
+    if (wet <= 0) return;
+    // (Which desert this is, asked last: it is the costly question.)
+    const water = wet * smoothstep(0.25, 0.6, this.biomesAt(x, z)[ATACAMA]);
     if (water <= 0) return;
     const shape = this.settled ? this.featureAt(x, z) : null;
     if (shape && Math.hypot(x - shape.x, z - shape.z) < shape.radius) return; // the white cap of a volcano is not a pan
@@ -261,11 +254,6 @@ export class World {
 
   private readonly step: Step = { rise: 0, rock: 0, scree: 0 };
   private readonly crest: Ridge = { rise: 0, rock: 0, scree: 0 };
-  /**
-   * The breakaways, laid on the ground once the roads are cut. A road keeps its own level: where it meets a step it
-   * goes through a cutting, whose walls stand `away` from it. Only where the land is a plain: dunes, pans, mountains
-   * and mesas have their own relief.
-   */
   /**
    * An arroyo cut into the wide bed of a dry river: a flat floor of gravel between two banks a few metres high, that
    * shows from far where the water ran. A road fords it.
@@ -281,32 +269,26 @@ export class World {
     p.gravel = Math.max(p.gravel * (1 - bank), 0.85 * smoothstep(0.6, 1, cut));
   }
 
-  /** Hogbacks and lines of hills across the plains: see ridges.ts. A road that meets one goes through it in a cutting. */
+  /** Hogbacks, hills and strings of domes across the plains: see ridges.ts. A road that meets a line goes through it by a gate. */
   private ridge(p: Place, x: number, z: number, away: number): void {
-    const gx = x + this.offsetX, gz = z + this.offsetZ, land = ridgeLand(this.seed, gx, gz);
-    if (land === 0) return;
-    const shares = this.biomesAt(x, z);
-    let amount = 0, sharp = 0, lofty = 0, beads = 0;
-    for (let n = 0; n < shares.length; n++) {
-      const share = shares[n] * (RIDGES[n] ?? 0);
-      amount += share;
-      sharp += share * SHARP[n];
-      lofty += share * LOFTY[n];
-      beads += share * BEADS[n];
-    }
+    if (away < 13) return; // the gate itself
+    // (The cheap reasons to have none come first: this runs for every point of the ground.)
+    const gx = x + this.offsetX, gz = z + this.offsetZ, r = this.geography.at(gx, gz), amount = r.ridges;
     if (amount < 0.02) return;
-    const found = ridgeAt(this.seed, gx, gz, land, sharp / amount, lofty / amount, beads / amount, this.crest);
-    if (!found) return;
-    const r = this.geography.at(gx, gz);
     let keep = (1 - smoothstep(0.3, 0.55, r.dunes)) * (1 - smoothstep(0, 30, r.waves + r.lines)) * (1 - (p.massif ?? 0)) * (1 - smoothstep(0.1, 0.5, r.table)) * (1 - smoothstep(0.5, 1.1, r.mesa));
     keep *= (1 - smoothstep(0.1, 0.4, p.salt)) * (1 - smoothstep(0.15, 0.5, p.rock)) * smoothstep(260, 520, Math.hypot(x, z)) * Math.min(1, amount);
     if (keep <= 0) return;
+    const hard = r.hard / amount, lofty = r.lofty / amount, beads = r.beads / amount, land = ridgeLand(this.seed, gx, gz);
+    if (land === 0) return;
     // (A monument stands on open ground: it is seen whole from afar, and nothing rises in front of it.)
     for (const f of this.clearingsOf(Math.floor(x / SPACING), Math.floor((z + 512) / SPACING))) keep *= smoothstep(CLEARING * 0.38, CLEARING, Math.hypot(x - f.x, z - f.z) - f.radius);
+    if (keep <= 0) return;
+    const found = ridgeAt(this.seed, gx, gz, land, hard, lofty, beads, this.crest);
+    if (!found) return;
     // (A gate: its walls stand close to the road, and lean back a little the higher they are.)
     const side = 13 + 12 * (0.5 + 0.5 * perlin(gx / 70, gz / 70, this.seed * 1000 + 785));
     const wall = smoothstep(side, side + 7 + 0.4 * found.rise, away);
-    if (keep <= 0 || wall <= 0) return;
+    if (wall <= 0) return;
     const rock = Math.max(found.rock * wall, 4 * wall * (1 - wall) * Math.min(1, found.rise / 9)) * keep;
     keep *= wall;
     p.height += found.rise * keep;
@@ -315,20 +297,22 @@ export class World {
     p.trail *= (1 - Math.max(rock, found.scree * keep)) * (1 - smoothstep(0, 3, found.rise * keep));
   }
 
+  /**
+   * The breakaways, laid on the ground once the roads are cut. A road keeps its own level: where it meets a step it
+   * goes through a cutting, whose walls stand `away` from it. Only where the land is a plain: dunes, pans, mountains
+   * and mesas have their own relief.
+   */
   private terrace(p: Place, x: number, z: number, away: number): void {
-    const gx = x + this.offsetX, gz = z + this.offsetZ, found = stepAt(this.seed, gx, gz, this.step);
-    if (!found) return;
-    const r = this.geography.at(gx, gz);
+    if (away < 12) return; // the cutting itself
+    const gx = x + this.offsetX, gz = z + this.offsetZ, r = this.geography.at(gx, gz);
     let keep = (1 - smoothstep(0.3, 0.55, r.dunes)) * (1 - smoothstep(0, 30, r.waves + r.lines)) * (1 - smoothstep(0, 40, r.range)) * (1 - smoothstep(0.1, 0.5, r.table)) * (1 - smoothstep(0.5, 1.1, r.mesa));
-    keep *= (1 - smoothstep(0.1, 0.4, p.salt)) * (1 - smoothstep(0.15, 0.5, p.rock)) * smoothstep(150, 320, Math.hypot(x, z));
+    keep *= (1 - smoothstep(0.1, 0.4, p.salt)) * (1 - smoothstep(0.15, 0.5, p.rock)) * smoothstep(150, 320, Math.hypot(x, z)) * Math.min(1, r.ledges);
     if (keep <= 0) return;
-    const shares = this.biomesAt(x, z);
-    let desert = 0;
-    for (let n = 0; n < shares.length; n++) desert += shares[n] * (STEPS[n] ?? 0);
+    const found = stepAt(this.seed, gx, gz, this.step);
+    if (!found) return;
     // (The walls of a cutting come closer here, stand back there.)
     const side = 12 + 14 * (0.5 + 0.5 * perlin(gx / 70, gz / 70, this.seed * 1000 + 765));
     const wall = smoothstep(side, side + 8, away);
-    keep *= Math.min(1, desert);
     for (const f of this.featuresOf(Math.floor(x / SPACING), Math.floor((z + 512) / SPACING))) keep *= smoothstep(20, 110, Math.hypot(x - f.x, z - f.z) - f.radius);
     if (keep <= 0 || wall <= 0) return;
     // (The wall of a cutting is rock, as high as the step it cuts through.)

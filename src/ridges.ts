@@ -53,7 +53,17 @@ export function ridgeAt(seed: number, x: number, z: number, land: number, sharp:
     if (back >= 10 && d < face + back) {
       const front = d < foot ? (1 - share) * H * (d / foot) ** 1.15 : (1 - share) * H + share * H * smoothstep(foot, face, d);
       const u = Math.max(0, (d - face) / back), cut = sharp * (1 - smoothstep(0, 0.1 + 0.45 * u, saw)) * smoothstep(0, 0.25, u);
-      const behind = d < face ? H * (1 + (face - d) / back) : H * (1 - u) ** 1.2 * (1 - 0.55 * cut);
+      let behind = d < face ? H * (1 + (face - d) / back) : H * (1 - u) ** 1.2 * (1 - 0.55 * cut), edge = 0, tread = 0;
+      // The back of a hogback is bed upon bed, not one plane: each ends in a little edge of bare rock, and sand lies
+      // on the tread behind it.
+      if (d > face && sharp > 0.3 && behind > 4) {
+        const beds = 9 + 6 * random(line, 8, s + 16); // m of height from an edge to the next
+        const lap = (behind + 3 * perlin(x / 70, z / 70, s + 17)) / beds, part = lap - Math.floor(lap), riser = smoothstep(0.6, 0.92, part);
+        const stepped = smoothstep(0.3, 0.7, sharp) * smoothstep(4, 4 + beds, behind) * (1 - 0.6 * cut), band = smoothstep(0.58, 0.68, part) * (1 - smoothstep(0.88, 0.98, part));
+        behind += 0.7 * stepped * beds * (riser - part);
+        edge = stepped * band;
+        tread = stepped * (1 - band);
+      }
       // (A rounded crest where the rock is soft, an edge where it is hard.)
       const round = (1.2 + 9 * (1 - sharp)) * Math.min(1, H / 30);
       rise = Math.max(0, -round * Math.log(Math.exp(-front / round) + Math.exp(-behind / round)));
@@ -62,22 +72,27 @@ export function ridgeAt(seed: number, x: number, z: number, land: number, sharp:
       // bedrock over the upper half of a hill.
       const bare = d > face ? smoothstep(-0.3, 0.15, perlin(x / 64, z / 64, s + 7) + 1.1 * (1 - u) - 0.5) * (1 - 0.8 * cut) : 0;
       const mantle = smoothstep(0.2, 0.6, rise / H) * smoothstep(-0.25, 0.15, perlin(x / 38, z / 38, s + 8));
-      rock = Math.max(wall, (0.35 + 0.6 * sharp) * bare, (0.7 - 0.5 * sharp) * mantle);
+      rock = Math.max(wall, edge, (0.35 + 0.6 * sharp) * bare * (1 - 0.5 * tread * smoothstep(0.25, 0.6, u)), (0.7 - 0.5 * sharp) * mantle);
       scree = d < foot ? 0.9 * smoothstep(0, 5, d) * (1 - wall) : 0;
     }
   }
 
   if (beads > 0) {
     // Domes: steep all round, one after the other along the line, each of its own height.
-    const turn = (along + 70 * perlin(along / 310, line * 2.3, s + 10)) / BEAD + line * 0.38, bead = 0.5 + 0.5 * Math.cos(turn * Math.PI * 2);
-    const ragged = perlin(x / 41, z / 41, s + 12);
-    const stands = smoothstep(0.07, 0.3, bead + 0.06 * ragged);
+    // (Most of the ground between two lines is clear of them: it is told so before anything costly.)
+    const wide = Math.min(BETWEEN - 80, Math.max(70, 2.3 * full)), off = Math.abs(d - 36 - wide / 2) / (wide / 2), near = off < 1.1 + 28 / wide;
+    const turn = near ? (along + 70 * perlin(along / 310, line * 2.3, s + 10)) / BEAD + line * 0.38 : 0, bead = 0.5 + 0.5 * Math.cos(turn * Math.PI * 2);
+    const ragged = near ? perlin(x / 41, z / 41, s + 12) : 0;
+    const stands = near ? smoothstep(0.07, 0.3, bead + 0.06 * ragged) : 0;
     if (stands > 0) {
       const H = full * (0.65 + 0.6 * random(Math.round(turn), line, s + 13));
-      const wide = Math.min(BETWEEN - 80, Math.max(70, 2.3 * full)), t = Math.abs(d - 36 - wide / 2) / (wide / 2) + 0.1 * ragged;
-      // (No two heads alike: one is a loaf, the next a knob with a lump on its shoulder.)
-      const lumps = 1 + 0.2 * perlin(x / 68, z / 68, s + 14) + 0.07 * ragged;
-      const dome = t < 1 ? H * lumps * Math.sqrt(stands) * (1 - Math.max(0, t) ** 2.3) ** 0.55 : 0;
+      const t = off + 0.1 * ragged;
+      // (No two heads alike: one is a loaf, the next a knob with a lump on its shoulder. Soft rock and granite weather
+      // into heaps of knobs, hard beds into smooth heads.)
+      const knobby = (1 - sharp) ** 2;
+      const lumps = 1 + (0.14 + 0.2 * knobby) * perlin(x / 68, z / 68, s + 14) + (0.04 + 0.16 * knobby) * perlin(x / 27, z / 27, s + 15) + 0.07 * ragged;
+      // (And a heap of knobs comes to a point where a smooth head is a loaf.)
+      const dome = t < 1 ? H * lumps * Math.sqrt(stands) * (1 - 0.5 * knobby * (1 - bead)) * (1 - Math.max(0, t) ** (2.3 - 0.9 * knobby)) ** (0.55 + 0.3 * knobby) : 0;
       const ring = smoothstep(1 + 28 / wide, 1, t) * smoothstep(0, 0.4, stands);
       rise = rise * (1 - beads) + dome * beads;
       rock = Math.max(rock * (1 - beads), Math.min(1, 2 * beads) * smoothstep(0.5, 2.5, dome));

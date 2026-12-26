@@ -60,6 +60,11 @@ export class Geography {
     recipe.lakes = m[i + 14] * a + m[j + 14] * b + m[k + 14] * c + m[l + 14] * d;
     recipe.basalt = m[i + 15] * a + m[j + 15] * b + m[k + 15] * c + m[l + 15] * d;
     recipe.rough = m[i + 16] * a + m[j + 16] * b + m[k + 16] * c + m[l + 16] * d;
+    recipe.ridges = m[i + 17] * a + m[j + 17] * b + m[k + 17] * c + m[l + 17] * d;
+    recipe.hard = m[i + 18] * a + m[j + 18] * b + m[k + 18] * c + m[l + 18] * d;
+    recipe.lofty = m[i + 19] * a + m[j + 19] * b + m[k + 19] * c + m[l + 19] * d;
+    recipe.beads = m[i + 20] * a + m[j + 20] * b + m[k + 20] * c + m[l + 20] * d;
+    recipe.ledges = m[i + 21] * a + m[j + 21] * b + m[k + 21] * c + m[l + 21] * d;
     return recipe;
   }
 

@@ -120,7 +120,7 @@ const AIRS = airs(
   // Sahara: dust in the air, a pale sky, hardly a cloud. Far off, the low edge of a plateau of stone.
   air([1.06, 1.02, 0.94], [1.04, 1, 0.9], [1.02, 1, 0.96], 0.7, 0.04, [0.02, 0.4]),
   // Mojave: dry and clear, a few heaps in the afternoon. A basin between jagged ranges.
-  air([0.96, 0.99, 1.04], [0.98, 1, 1.03], [1, 1, 1], 0.5, 0.2, [0.06, 0]),
+  air([0.86, 0.93, 1.05], [0.93, 0.97, 1.06], [1.02, 1, 0.96], 0.5, 0.2, [0.06, 0]),
   // Outback: red dust on the horizon under a deep sky. Old ranges worn down to long level lines.
   air([0.94, 0.98, 1.06], [1.08, 0.97, 0.9], [1.03, 0.99, 0.95], 0.35, 0.14, [0.022, 0.9]),
   // Atacama: thin air of the heights, the darkest and purest sky, a cold light. The wall of the Andes.

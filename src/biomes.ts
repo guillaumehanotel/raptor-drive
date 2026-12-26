@@ -31,9 +31,15 @@ export interface Recipe {
   lakes: number; // small dry lakes in the basins
   basalt: number; // 0..1, share of black volcanic ground
   rough: number; // strength of the small bumps
+  ridges: number; // 0..1, how much of its open ground carries lines of ridges (from generation 5 on)
+  hard: number; // times `ridges`. 1: hogbacks, a wall of hard rock over a slab. 0: soft hills
+  lofty: number; // times `ridges`. Their height, 1 = 45 to 110 m
+  beads: number; // times `ridges`. 1: strings of domes instead of long crests
+  ledges: number; // 0..1, how much its open ground steps down in ledges (from generation 5 on)
 }
 export const FIELDS = [
   'base', 'swell', 'sand', 'heat', 'dunes', 'waves', 'lines', 'pans', 'mesa', 'cover', 'bold', 'table', 'range', 'salt', 'lakes', 'basalt', 'rough',
+  'ridges', 'hard', 'lofty', 'beads', 'ledges',
 ] as const satisfies readonly (keyof Recipe)[];
 
 export interface RegionKind {
@@ -70,20 +76,27 @@ export interface Biome {
   view: { rock: number; salt: number; high: number; basalt: number };
 }
 
+/** The lines of ridges of a region: how much of them, how hard their rock, how high, how beaded. And its ledges. */
+const ridged = (ridges: number, hard: number, lofty: number, beads: number, ledges: number): Partial<Recipe> => ({ ridges, hard: ridges * hard, lofty: ridges * lofty, beads: ridges * beads, ledges });
+// What the rock of each desert makes of them. Sahara: a few bars of sandstone. Mojave: heaps of granite knobs.
+// Outback: strings of striped domes. Atacama: soft painted hills. Namib: none, its dunes are the ridges. Arizona: hogbacks.
+const BARS = ridged(0.6, 0.8, 0.6, 0, 0.6), KNOBS = ridged(1, 0.1, 1.15, 1, 0.5), DOMES = ridged(1, 0.45, 1.05, 1, 1);
+const PAINTED = ridged(1, 0.05, 1.3, 0, 0.55), BARE = ridged(0, 0, 0, 0, 0.1), HOGBACKS = ridged(1, 1, 1.1, 0, 0.9);
 const region = (share: number, form: Landform, nouns: string[], recipe: Partial<Recipe>): RegionKind => ({
   share, form, nouns,
   recipe: {
     base: 0, swell: 0.6, sand: 0, heat: 0, dunes: 0, waves: 0, lines: 0, pans: 0, mesa: 0, cover: 0, bold: 0, table: 0, range: 0, salt: 0, lakes: 0, basalt: 0, rough: 1,
+    ridges: 0, hard: 0, lofty: 0, beads: 0, ledges: 0,
     ...recipe,
   },
 });
 
 const SAHARA: Biome = {
   regions: [
-    region(0.2, 'plain', ['Reg', 'Bassin', 'Tanezrouft'], { swell: 0.35, sand: -0.02, dunes: 0.35, lakes: 0.6, base: -6 }),
-    region(0.3, 'sand', ['Dunes', 'Edeyen'], { sand: 0.4, dunes: 1.1 }),
-    region(0.44, 'sand', ['Grand Erg', 'Erg', 'Mer de dunes'], { sand: 0.75, swell: 0.4, dunes: 0.5, waves: 62, heat: -0.1 }),
-    region(0.06, 'mountain', ['Djebel', 'Tassili', 'Adrar'], { sand: 0.2, dunes: 0.5, range: 95, heat: 0.4 }),
+    region(0.2, 'plain', ['Reg', 'Bassin', 'Tanezrouft'], { swell: 0.35, sand: -0.02, dunes: 0.35, lakes: 0.6, base: -6, ...BARS }),
+    region(0.3, 'sand', ['Dunes', 'Edeyen'], { sand: 0.4, dunes: 1.1, ...BARS }),
+    region(0.44, 'sand', ['Grand Erg', 'Erg', 'Mer de dunes'], { sand: 0.75, swell: 0.4, dunes: 0.5, waves: 62, heat: -0.1, ...BARS }),
+    region(0.06, 'mountain', ['Djebel', 'Tassili', 'Adrar'], { sand: 0.2, dunes: 0.5, range: 95, heat: 0.4, ...BARS }),
   ],
   features: [],
   formations: [
@@ -101,10 +114,10 @@ const SAHARA: Biome = {
 
 const MOJAVE: Biome = {
   regions: [
-    region(0.12, 'salt', ['Lac sec', 'Playa'], { salt: 1, base: -14, swell: 0.1, sand: -0.3, rough: 0.3 }),
-    region(0.42, 'plain', ['Plaine', 'Bajada', 'Vallée'], { base: -4, swell: 0.45, sand: -0.5, dunes: 0.3, lakes: 0.4 }),
-    region(0.14, 'rocks', ['Collines', 'Rochers'], { base: 4, sand: -0.38, dunes: 0.3, mesa: 0.7, cover: 0.02, heat: 0.2 }),
-    region(0.32, 'mountain', ['Monts', 'Chaîne', 'Sierra'], { base: 8, swell: 0.5, sand: -0.55, range: 235, heat: 0.1 }),
+    region(0.12, 'salt', ['Lac sec', 'Playa'], { salt: 1, base: -14, swell: 0.1, sand: -0.3, rough: 0.3, ...KNOBS }),
+    region(0.42, 'plain', ['Plaine', 'Bajada', 'Vallée'], { base: -4, swell: 0.45, sand: -0.5, dunes: 0.3, lakes: 0.4, ...KNOBS }),
+    region(0.14, 'rocks', ['Collines', 'Rochers'], { base: 4, sand: -0.38, dunes: 0.3, mesa: 0.7, cover: 0.02, heat: 0.2, ...KNOBS }),
+    region(0.32, 'mountain', ['Monts', 'Chaîne', 'Sierra'], { base: 8, swell: 0.5, sand: -0.55, range: 235, heat: 0.1, ...KNOBS }),
   ],
   features: [{ kind: 'cinder', forms: ['plain', 'rocks', 'salt'], chance: 0.35 }],
   formations: [
@@ -122,10 +135,10 @@ const MOJAVE: Biome = {
 
 const OUTBACK: Biome = {
   regions: [
-    region(0.07, 'salt', ['Lac salé', 'Lac sec'], { salt: 1, base: -8, swell: 0.1, rough: 0.3 }),
-    region(0.6, 'plain', ['Plaine', 'Grande Plaine', 'Pays Rouge'], { swell: 0.16, sand: 0.05, heat: 0.2, dunes: 0.06, rough: 0.55 }),
-    region(0.2, 'sand', ['Dunes', 'Sables'], { swell: 0.25, sand: 0.3, heat: 0.4, dunes: 0.5 }),
-    region(0.13, 'rocks', ['Bluffs', 'Falaises', 'Escarpement'], { swell: 0.4, sand: -0.2, heat: 0.3, mesa: 0.62, cover: 0, bold: 0.8, dunes: 0.1 }),
+    region(0.07, 'salt', ['Lac salé', 'Lac sec'], { salt: 1, base: -8, swell: 0.1, rough: 0.3, ...DOMES }),
+    region(0.6, 'plain', ['Plaine', 'Grande Plaine', 'Pays Rouge'], { swell: 0.16, sand: 0.05, heat: 0.2, dunes: 0.06, rough: 0.55, ...DOMES }),
+    region(0.2, 'sand', ['Dunes', 'Sables'], { swell: 0.25, sand: 0.3, heat: 0.4, dunes: 0.5, ...DOMES }),
+    region(0.13, 'rocks', ['Bluffs', 'Falaises', 'Escarpement'], { swell: 0.4, sand: -0.2, heat: 0.3, mesa: 0.62, cover: 0, bold: 0.8, dunes: 0.1, ...DOMES }),
   ],
   features: [{ kind: 'monolith', forms: ['plain', 'rocks', 'sand'], chance: 0.34 }],
   formations: [
@@ -143,10 +156,10 @@ const OUTBACK: Biome = {
 
 const ATACAMA: Biome = {
   regions: [
-    region(0.2, 'salt', ['Salar', 'Lagune sèche'], { salt: 1, base: 2, swell: 0.08, rough: 0.2 }),
-    region(0.24, 'plain', ['Pampa', 'Désert', 'Llano'], { base: 10, swell: 0.7, sand: -0.05, dunes: 0.25, lakes: 0.4 }),
-    region(0.3, 'plateau', ['Puna', 'Coulée noire', 'Champ de lave'], { base: 22, swell: 0.8, sand: -0.5, basalt: 1, rough: 1.7, mesa: 0.35, cover: -0.02 }),
-    region(0.26, 'mountain', ['Cordillère', 'Cerros', 'Volcans'], { base: 26, sand: -0.35, range: 270, basalt: 0.55 }),
+    region(0.2, 'salt', ['Salar', 'Lagune sèche'], { salt: 1, base: 2, swell: 0.08, rough: 0.2, ...PAINTED }),
+    region(0.24, 'plain', ['Pampa', 'Désert', 'Llano'], { base: 10, swell: 0.7, sand: -0.05, dunes: 0.25, lakes: 0.4, ...PAINTED }),
+    region(0.3, 'plateau', ['Puna', 'Coulée noire', 'Champ de lave'], { base: 22, swell: 0.8, sand: -0.5, basalt: 1, rough: 1.7, mesa: 0.35, cover: -0.02, ...PAINTED }),
+    region(0.26, 'mountain', ['Cordillère', 'Cerros', 'Volcans'], { base: 26, sand: -0.35, range: 270, basalt: 0.55, ...PAINTED }),
   ],
   features: [{ kind: 'volcano', forms: ['plain', 'plateau', 'salt'], chance: 0.42 }],
   formations: [
@@ -164,9 +177,9 @@ const ATACAMA: Biome = {
 
 const NAMIB: Biome = {
   regions: [
-    region(0.16, 'plain', ['Plaine', 'Namib', 'Vlei'], { base: -4, swell: 0.3, sand: -0.05, dunes: 0.2, lakes: 0.5 }),
-    region(0.7, 'sand', ['Mer de sable', 'Grandes Dunes', 'Dunes rouges'], { swell: 0.2, sand: 0.8, heat: 0.15, dunes: 0.22, lines: 104, pans: 1 }),
-    region(0.14, 'rocks', ['Inselbergs', 'Kopje'], { sand: 0.15, dunes: 0.6, mesa: 1.3, cover: -0.1, bold: 0.7 }),
+    region(0.16, 'plain', ['Plaine', 'Namib', 'Vlei'], { base: -4, swell: 0.3, sand: -0.05, dunes: 0.2, lakes: 0.5, ...BARE }),
+    region(0.7, 'sand', ['Mer de sable', 'Grandes Dunes', 'Dunes rouges'], { swell: 0.2, sand: 0.8, heat: 0.15, dunes: 0.22, lines: 104, pans: 1, ...BARE }),
+    region(0.14, 'rocks', ['Inselbergs', 'Kopje'], { sand: 0.15, dunes: 0.6, mesa: 1.3, cover: -0.1, bold: 0.7, ...BARE }),
   ],
   features: [],
   formations: [
@@ -184,9 +197,9 @@ const NAMIB: Biome = {
 
 const ARIZONA: Biome = {
   regions: [
-    region(0.24, 'plain', ['Plaine', 'Mesa basse', 'Désert peint'], { base: -4, swell: 0.4, sand: -0.12, heat: 0.1, dunes: 0.25, lakes: 0.5 }),
-    region(0.4, 'rocks', ['Buttes', 'Monuments', 'Aiguilles'], { swell: 0.35, sand: -0.05, heat: 0.25, dunes: 0.25, mesa: 1.75, cover: 0.18, bold: 1 }),
-    region(0.36, 'plateau', ['Plateau', 'Mesa', 'Tables'], { base: 4, swell: 0.5, sand: -0.2, heat: 0.35, dunes: 0.2, table: 1 }),
+    region(0.24, 'plain', ['Plaine', 'Mesa basse', 'Désert peint'], { base: -4, swell: 0.4, sand: -0.12, heat: 0.1, dunes: 0.25, lakes: 0.5, ...HOGBACKS }),
+    region(0.4, 'rocks', ['Buttes', 'Monuments', 'Aiguilles'], { swell: 0.35, sand: -0.05, heat: 0.25, dunes: 0.25, mesa: 1.75, cover: 0.18, bold: 1, ...HOGBACKS }),
+    region(0.36, 'plateau', ['Plateau', 'Mesa', 'Tables'], { base: 4, swell: 0.5, sand: -0.2, heat: 0.35, dunes: 0.2, table: 1, ...HOGBACKS }),
   ],
   features: [
     { kind: 'gates', forms: ['plain', 'rocks'], chance: 0.4 }, { kind: 'cirque', forms: ['plain', 'rocks'], chance: 0.4 },
