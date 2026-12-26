@@ -3,6 +3,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import type { Material } from './audio/impacts';
 import { loadModel } from './loading';
 import { render } from './benchmark';
+import { CLOUDS, CLOUD_SHADE_GLSL } from './clouds';
 import { InstanceFilter } from './instance-filter';
 import { Debris, FALLEN, type Loose } from './debris';
 import { dimSun, SUN_HOUR, SUNLIT_GLSL } from './ground';
@@ -492,7 +493,7 @@ function blendWithGround(material: THREE.Material): void {
     linkSky(shader);
     shader.uniforms.uSunHour = SUN_HOUR;
     shader.uniforms.uWindTime = WIND_TIME;
-    Object.assign(shader.uniforms, GUST);
+    Object.assign(shader.uniforms, GUST, CLOUDS);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         #ifdef USE_INSTANCING
@@ -502,11 +503,15 @@ function blendWithGround(material: THREE.Material): void {
           uniform vec4 uDraught;
         #endif
         varying vec2 vPropLight;
-        varying vec4 vPropGround;`)
+        varying vec4 vPropGround;
+        varying float vPropCloud;
+        ${CLOUD_SHADE_GLSL}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         #ifdef USE_INSTANCING
           vPropLight = instanceLight;
           vPropGround = vec4(instanceGround, position.y * length(instanceMatrix[1].xyz));
+          // Under a cloud, the whole plant at once: read where it stands, once per point of its shape.
+          vPropCloud = cloudShade(instanceMatrix[3].xz);
           ${supple ? `{
             // Gusts cross the desert: neighbors bend one after the other. The foot does not move.
             float phase = uWindTime * 1.7 - dot(instanceMatrix[3].xz, vec2(0.05, 0.11));
@@ -524,8 +529,9 @@ function blendWithGround(material: THREE.Material): void {
         #else
           vPropLight = vec2(0.0, 24.0);
           vPropGround = vec4(0.0, 0.0, 0.0, 9.0);
+          vPropCloud = 1.0;
         #endif`);
-    shader.fragmentShader = `varying vec2 vPropLight;\nvarying vec4 vPropGround;\n${SUNLIT_GLSL}\n${dimSun(shader.fragmentShader, 'sunlit(vPropLight)')}`
+    shader.fragmentShader = `varying vec2 vPropLight;\nvarying vec4 vPropGround;\nvarying float vPropCloud;\n${SUNLIT_GLSL}\n${dimSun(shader.fragmentShader, 'sunlit(vPropLight) * vPropCloud')}`
       .replace('#include <color_fragment>', `#include <color_fragment>
         ${stone ? `{
           // A stone comes from the cliff above it: the relief of the photo, the color of the place.

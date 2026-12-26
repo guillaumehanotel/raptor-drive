@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import { ASKED } from '../daylight';
-import { AIR } from '../ground';
+import { AIR, CREEP } from '../ground';
 import { GUST } from '../props';
 import { clamp, during, smooth } from './climate';
 import type { Field } from './field';
@@ -15,6 +15,8 @@ export class Air {
   lake = { x: 0, z: 0, radius: 1, strength: 0 };
   private shade = 0;
   private bolt = 0;
+  /** m, how far the sand driven along the ground has run: its two veils, each within its own pattern. */
+  private readonly crept = [0, 0];
 
   update(field: Field, dt: number, fog: THREE.Fog): void {
     const { weather, time, eye, truck, hour, puffs, sound } = field, { direction, gust, sand, storm, rain, hail } = weather;
@@ -26,6 +28,11 @@ export class Air {
     AIR.uLake.value.set(this.lake.x, this.lake.z, Math.max(1, this.lake.radius), this.lake.strength);
     this.shower.strength = this.lake.strength = 0;
     this.clouds = 0;
+    // Sand runs along the ground with each gust, on dry ground: it comes and goes.
+    this.crept[0] = (this.crept[0] + dt * 6.5 * gust) % CREEP[0][0];
+    this.crept[1] = (this.crept[1] + dt * 10 * gust) % CREEP[1][0];
+    AIR.uCreep.value.set(this.crept[0], this.crept[1], clamp((gust - 0.7) * 1.1) * (1 - weather.wet) * (1 - rain));
+    AIR.uCreepWay.value.copy(direction);
     GUST.uGust.value = 0.6 + 1.5 * Math.max(0, gust - 0.6);
     GUST.uDraught.value.set(truck.x, truck.z, 3 + 0.09 * truck.speed, 0.55 * clamp((truck.speed - 9) / 26));
 
@@ -67,6 +74,7 @@ export class Air {
     AIR.uAir.value.set(0, 0, 0, 0);
     AIR.uShower.value.set(0, 0, 1, 0);
     AIR.uLake.value.set(0, 0, 1, 0);
+    AIR.uCreep.value.z = 0;
     GUST.uDraught.value.w = 0;
     GUST.uGust.value = 1;
   }

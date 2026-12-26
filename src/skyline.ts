@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CLOUDS, CLOUD_SHADE_GLSL } from './clouds';
 import { look } from './look';
 import { LAYER_OF_HAZE, linkSky } from './sky';
 import { FAR_CELLS, FAR_SIDE, FAR_SIZE, id } from './survey';
@@ -57,16 +58,18 @@ export class Skyline {
     this.geometry.setDrawRange(0, 3); // a triangle without a size: the card prepares the shader while loading
     const material = new THREE.ShaderMaterial({
       name: 'skyline', fog: true, defines: { ABOVE_HAZE: 1 },
-      uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...FAR_LIGHT, uFrom: this.from },
+      uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...FAR_LIGHT, ...CLOUDS, uFrom: this.from },
       vertexShader: `
         #include <fog_pars_vertex>
         attribute vec2 slope;
         attribute vec4 tone;
         uniform vec3 uFarSun, uFarShade, uFarToward;
         varying vec3 vLit;
+        ${CLOUD_SHADE_GLSL}
         void main() {
           vec3 normal = vec3(slope.x, sqrt(max(0.0, 1.0 - dot(slope, slope))), slope.y);
-          vLit = tone.rgb * tone.rgb * (uFarSun * max(dot(normal, uFarToward), 0.0) + uFarShade * (0.6 + 0.4 * normal.y));
+          // The shadows of the clouds lie on the far mountains too.
+          vLit = tone.rgb * tone.rgb * (uFarSun * (max(dot(normal, uFarToward), 0.0) * cloudShade(position.xz)) + uFarShade * (0.6 + 0.4 * normal.y));
           vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
           gl_Position = projectionMatrix * mvPosition;
           // Behind all that is really there, in front of the sky, and in order.

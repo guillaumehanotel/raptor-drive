@@ -38,7 +38,12 @@ export const AIR = {
   uShower: { value: new THREE.Vector4(0, 0, 1, 0) }, // x, z, radius in m, strength: rain on one place only
   uLake: { value: new THREE.Vector4(0, 0, 1, 0) }, // x, z, radius in m, strength: a hand of water on the salt
   uRain: { value: 0 }, // falling now, 0..1: rings in the puddles
+  /** Sand the wind drives along the ground: how far its two veils have run (m, each within its own pattern), then how much of it there is, 0..1. */
+  uCreep: { value: new THREE.Vector3(0, 0, 0) },
+  uCreepWay: { value: new THREE.Vector2(WIND.x, WIND.z) }, // where the wind blows to
 };
+/** m, what the two veils of driven sand repeat after, along the wind then across. */
+export const CREEP = [[PATTERN * 0.22, PATTERN * 0.03], [PATTERN * 0.14, PATTERN * 0.019]] as const;
 /** Where the water stays once it has rained: above PUDDLE. The same in the shader, so that what splashes is what one sees. */
 export const PUDDLE = 0.83;
 export const puddle = (x: number, z: number): number => 0.5 + 0.25 * Math.sin(x * 0.31 + 2 * Math.sin(z * 0.17)) + 0.25 * Math.sin(z * 0.27 + 1.7 * Math.sin(x * 0.13));
@@ -53,6 +58,8 @@ const PUDDLE_GLSL = `
   }`;
 const AIR_GLSL = `
   uniform vec4 uAir, uShower, uLake;
+  uniform vec3 uCreep;
+  uniform vec2 uCreepWay;
   uniform float uRain;${CLOUD_SHADE_GLSL}${PUDDLE_GLSL}`;
 /** Same as `sunlit` in sun.ts. */
 export const SUNLIT_GLSL = `
@@ -587,6 +594,16 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
             ground = mix(ground, mix(tar, paint, marks), coverage);
           }
         }
+        #if defined(BAKED_GROUND) && !defined(FAR_GROUND)
+        if (uCreep.z > 0.0 && detail > 0.0) {
+          // Sand the wind drives along the ground, across the road too: two veils that run at their own pace, seen where both pass.
+          vec2 run = vec2(dot(vGroundPos.xz, uCreepWay), dot(vGroundPos.xz, vec2(-uCreepWay.y, uCreepWay.x)));
+          float veil = texture2D(uGroundMap, (run - vec2(uCreep.x, 0.0)) / vec2(${CREEP[0][0].toFixed(2)}, ${CREEP[0][1].toFixed(2)})).x
+            * texture2D(uGroundMap, (run - vec2(uCreep.y, 9.0)) / vec2(${CREEP[1][0].toFixed(2)}, ${CREEP[1][1].toFixed(2)})).x;
+          veil = smoothstep(0.3, 0.52, veil) * uCreep.z * detail * (1.0 - rock) * smoothstep(0.8, 0.96, upright.y);
+          ground = mix(ground, ${tones('sand', '1.0')} * 1.06, veil * (0.3 + 0.45 * asphalt));
+        }
+        #endif
         ground *= 1.0 - (0.3 + 0.6 * asphalt) * rut.r + 0.06 * rut.g;
         float lake = 0.0;
         damp = uAir.x;
