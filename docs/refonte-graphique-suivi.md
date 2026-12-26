@@ -22,6 +22,39 @@ node tools/gallery.mjs bench-results/refonte/avant <dossier des photos « après
 La branche `wip/refonte` est poussée sur GitHub après chaque étape (demande de Guillaume du 26/12 au soir), sans être
 fusionnée dans `main` avant le jalon 2.
 
+## Critique de la galerie par Guillaume (26/12/2026, tard le soir) : la priorité devient la composition
+
+Texte complet à la fin de `docs/mission-refonte-graphique.md` (section « Critique de la galerie et nouvelle
+priorité »). Verdict : progression réelle (rendu global passé de 3 à 5,5 sur 10), fondations bonnes (couleur, falaises
+de l'Arizona, ombres colorées, cumulus, profondeur), mais **loin du film d'animation**. Le problème n'est plus le
+shader : c'est **la composition des paysages**. « Le moteur commence à savoir faire de jolies images. Il lui reste à
+apprendre à fabriquer de beaux endroits. »
+
+| Scène | Note | Ce qui manque |
+|---|---:|---|
+| Arizona, butte de côté | 7 | Premier plan « saupoudré comme une pizza » ; aucune échelle entre le caillou de 30 cm et la falaise |
+| Arizona, butte fendue | 7,5 | Strates trop horizontales et régulières ; oser plus haut, des surplombs, de la roche qui défie la gravité |
+| Conduite sur la route | 5 | La plus importante. Route droite, terrain plat, horizon vide, aucune destination visuelle |
+| Mojave | 4 | Vide et générique. Doit être reconnaissable en noir et blanc : Joshua exagérés, granit, bosquets, lits secs |
+| Atacama | 3 | Sol blanc surexposé, volcan gris. Doit évoquer une autre planète : sel polygonal, lagunes turquoise, volcans noirs |
+| Namib | 6 | Plus de monumentalité : dunes gigantesques, crêtes fines, panaches de sable, bassins blancs, arbres noirs |
+| Outback | 5 | Rides du sable en « champ labouré » ; il faut terre rouge compacte, gravier, argile craquelée, herbes jaunes |
+| Nuit | 5,5 | Falaise éclairée comme en plein jour, cactus phosphorescents ; pas de hiérarchie lumineuse |
+
+Les deux échelles qui manquent : **1 à 5 m** (buissons, cactus, blocs) et surtout **5 à 100 m** (amas rocheux, grands
+arbres, ravines, collines, éperons, petites falaises).
+
+Ce que cela change dans la façon de travailler :
+
+- **Raisonner en level designer** : une bibliothèque de compositions paramétriques (porte du désert, canyon sec,
+  oasis morte, champ de granit, forêt de cactus, arche monumentale, ancienne rivière, cirque, dune cathédrale, mer de
+  sel, vallée des géants, cratère contaminé, cimetière végétal, corridor du vent, falaise suspendue), et les routes
+  qui révèlent ces paysages. La liberté de rouler partout reste.
+- **Juger depuis la caméra de conduite** autant que depuis une caméra libre, et sur **une trentaine de lieux tirés au
+  hasard le long de plusieurs trajets**, pas seulement sur les plus beaux endroits.
+- **Oser** : exagérations, proportions impossibles, silhouettes expressives, paysages fantastiques.
+- Performances : surveillées, sans redevenir le sujet. Les 74 lots continuent ; la galerie est refaite régulièrement.
+
 ## Cap artistique
 
 « Un western stylisé avec un rendu de film d'animation haut de gamme. » Références : Rango (matières, poussière, chaleur),
@@ -200,6 +233,30 @@ matériaux et les ombres.
 | 76 | Cactus procéduraux (saguaros, cactus tonneaux) | `[~]` | 48 | `src/cactus.ts` (`08f3ffc`) : quatre saguaros et deux tonneaux fabriqués au chargement, de la famille de Pete (côtes, bras, pas de texture), deux niveaux de détail, percutables comme les arbres. Semés en génération 5 seulement, dans l'Arizona (en peuplements au pied des falaises et sur sol caillouteux) et, pour les tonneaux, le Mojave ; aucun sur le sable, le sel ou les lits de rivière. Vus dans `arizona-side-afternoon` : c'est l'image la plus « western » du lot. Reste : vert peut-être un peu vif, coût en triangles de près (982 à 1 286 par modèle) à surveiller |
 | 77 | Nuit lisible | `[~]` | 08, 15 | `a828234` puis `e21b09c` : sous la lune la roche rouge restait rouge vif et le premier plan se couvrait de taches. La lune est plus bleue, les tons sombres et rouges perdent leur couleur (calcul glissé dans l'étalonnage, sans passe ni variable de plus), le relief exagéré du sable et des cailloux peints s'efface la nuit. Vu sur `border-night`, `border-road-night`, `arizona-night`. Reste : premier plan encore un peu rose face à la lune |
 | 78 | Ombres précalculées du relief sans dents de scie | `[~]` | 12 | `1bf68f9`, `src/survey.ts` : l'horizon de chaque point est sondé à des distances espacées de 16 % ; le bord d'une falaise tombait entre deux sondes, vu un cran trop loin d'un point à son voisin, et son ombre finissait en créneaux. Le bord est maintenant cherché par dichotomie (3 pas) entre les deux sondes. Vu au pied du volcan de l'Atacama : les créneaux deviennent des stries douces. Coût dans les workers : mesuré avec le trajet (mesure 10) |
+
+### Phase J — Composition des paysages (demandée le 26/12/2026 au soir)
+
+| Lot | Intitulé | État | Dépend de | Notes |
+|---|---|---|---|---|
+| 79 | Arbres de Josué procéduraux | `[~]` | 76 | `2808e91` : cinq âges, coudes, rosettes. Encore trop petits et trop clairsemés (critique : Mojave 4/10). |
+| 80 | Buttes monumentales | `[~]` | 41 | `2c75aa0` : en génération 5, ce qui se regarde est rehaussé (tours de 150 à 220 m), rebord découpé en tours, aiguilles trois fois plus hautes. |
+| 81 | Formations de taille intermédiaire (5 à 40 m) : chicots, tours, dômes de granit | `[ ]` | 80 | Couche de relief posée après les routes, jusqu'au bord du bas-côté. |
+| 82 | Regroupements naturels : amas autour d'un rocher parent, espaces vierges | `[ ]` | 81 | |
+| 83 | Blocs de 1 à 5 m, à demi enterrés, éboulis au pied des falaises | `[ ]` | 81 | Modèles fabriqués au chargement, percutables. |
+| 84 | Ravines et anciens lits de rivières | `[ ]` | | Les lits existants font 100 m de large pour 6 m de creux : illisibles. |
+| 85 | Végétation regroupée selon la géologie, buissons de plusieurs mètres, densités très variables | `[ ]` | 76, 83 | |
+| 86 | Ruptures de terrain : gradins, petites falaises, collines | `[ ]` | | |
+| 87 | Arches et rochers géants visibles de loin, route sous une arche | `[ ]` | | Les rochers en 3D existants font 17 à 29 m. |
+| 88 | Formations végétales du Chiendent : racines géantes, squelettes végétaux | `[ ]` | 87 | |
+| 89 | Bibliothèque de compositions (porte, canyon sec, oasis morte, champ de granit, forêt de cactus, vallée des géants, cratère contaminé, cimetière végétal, falaise suspendue…) | `[ ]` | 81 à 88 | Une partie existe déjà comme « grandes formes » (`src/features.ts`, `src/formations.ts`). |
+| 90 | Routes et paysages : ce que la route révèle | `[ ]` | 89 | Aujourd'hui le terrain est nivelé sur 57 à 118 m de chaque côté d'une route : c'est ce qui la rend plate. |
+| 91 | Mojave : forêts de Joshua exagérés, granit, bosquets, arbres morts, lits secs, terre craquelée | `[ ]` | 79, 81 | |
+| 92 | Atacama : sel polygonal marqué, lagunes turquoise, volcans noirs, reliefs multicolores, concrétions | `[ ]` | | |
+| 93 | Namib : dunes gigantesques, crêtes fines, panaches de sable, bassins blancs, arbres noirs | `[ ]` | 26 | |
+| 94 | Outback : fin du « champ labouré », terre rouge compacte, gravier, argile craquelée, herbes jaunes | `[ ]` | | |
+| 95 | Nuit de cinéma : falaises et cactus moins éclairés, lune stylisée, voie lactée, brume basse, lueurs | `[ ]` | 77 | |
+| 96 | Strates moins régulières, surplombs | `[ ]` | 41 | |
+| 97 | Trente lieux tirés au hasard le long de plusieurs trajets, caméra de conduite | `[ ]` | | Mesure la qualité moyenne du monde, pas ses meilleurs endroits. |
 
 ## Audit de l'existant (lot 00)
 
@@ -912,13 +969,13 @@ node tools/reference-scenes.mjs bench-results/refonte/essais/<nom> --url http://
 
 ## Prochaines actions
 
-1. Mesure 10 (trajet à 300 km/h, jeu publié contre `refonte-l` en générations 4 et 5) : lire le résultat, alléger si
-   le relief de la génération 5 ou les ombres affinées coûtent trop aux workers.
-2. Refaire les 30 scènes en génération 5 (`--gen 5`), les regarder une à une, nouvelle critique indépendante.
-3. Défauts connus à traiter avant ou juste après le jalon 2 : couture du relief lointain dans les scènes de la
-   frontière, identité du Mojave et de l'Atacama (les deux plus faibles), cailloux peints étirés sur les talus raides,
-   vert des cactus, plumets de sable sur les crêtes.
-4. Vérifier la compilation des shaders sous l'écran de chargement (cactus, cailloux), les tests, le build ; fusionner
-   `wip/refonte` dans `main` avec le style contrasté et la génération 5 par défaut ; publier ; vérifier la production :
-   jalon 2.
-5. Identité des six déserts, cycle jour / nuit, météo, puis le récit environnemental du Chiendent.
+Ordre retenu après la critique du 26/12 au soir (composition d'abord, la vue de conduite comme juge) :
+
+1. Lots 81 à 83 : formations intermédiaires en amas, jusqu'au bord des routes ; blocs et éboulis.
+2. Lots 87 et 88 : arches et rochers géants, racines du Chiendent visibles de loin.
+3. Lot 97 : l'outil qui photographie trente lieux au hasard depuis la caméra de conduite, puis regarder.
+4. Lots 84 à 86 et 90 : ravines, gradins, collines, végétation en bosquets, ce que la route révèle.
+5. Lots 91 à 95 : Mojave, Atacama, Namib, Outback, nuit.
+6. Refaire la galerie (`tools/gallery.mjs`) et pousser `wip/refonte` après chaque étape visible.
+7. Jalon 2 seulement ensuite : seconde critique indépendante, shaders compilés sous l'écran de chargement, tests,
+   build, fusion dans `main` avec le style contrasté et la génération 5 par défaut, publication, vérification.

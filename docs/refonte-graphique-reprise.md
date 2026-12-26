@@ -53,17 +53,27 @@ Texte complet à la fin de `docs/mission-refonte-graphique.md`. En résumé :
 - **Galerie avant / après** dans le dépôt (`docs/galerie-refonte/`, douze scènes en WebP, réussies et ratées) : la
   refaire avec `tools/gallery.mjs` après chaque étape visible.
 
+## Critique de la galerie par Guillaume (26/12/2026, tard le soir) : elle fixe la priorité
+
+Texte complet à la fin de `docs/mission-refonte-graphique.md`, tableau des notes dans le suivi. L'essentiel :
+
+- Rendu global noté 5,5 sur 10 (3 avant). Couleur, ciel, falaises de l'Arizona : bonnes fondations.
+- **Le problème n'est plus le shader, c'est la composition des paysages.** Il manque les échelles de 1 à 100 m :
+  buissons, blocs, amas rocheux, ravines, collines, petites falaises. Les pierres sont « saupoudrées comme sur une
+  pizza ». La vue de conduite (route droite, terrain plat, horizon vide) est la plus mal notée et la plus importante.
+- Demandé : raisonner en level designer, bibliothèque de compositions paramétriques, routes qui révèlent des
+  panoramas, formations végétales fantastiques du Chiendent, identité géométrique de chaque désert, oser les
+  proportions impossibles.
+- **Nouveau critère** : juger depuis la caméra de conduite, sur une trentaine de lieux tirés au hasard le long de
+  plusieurs trajets, pas seulement les plus beaux endroits.
+- Lots 79 à 97 (phase J du suivi).
+
 ## Prochaine action
 
-1. Lire la mesure 10 du suivi (trajet à 300 km/h : jeu publié contre `refonte-l`, générations 4 et 5). Si elle n'y
-   est pas, la relancer : commande dans le suivi, `gen=` écrit dans chaque variante.
-2. Refaire les 30 scènes en génération 5, depuis le dossier de travail de la branche :
-   `node tools/reference-scenes.mjs <dossier absolu> --url http://127.0.0.1:<port>/ --query "look=contrast" --gen 5`,
-   les regarder une à une, puis seconde critique indépendante (sous-agent sans mes conclusions).
-3. Défauts connus : couture du relief lointain dans les scènes `border-*` (`src/skyline.ts`), Mojave et Atacama sans
-   identité forte, cailloux peints étirés sur les talus raides, vert des cactus, plumets de sable sur les crêtes.
-4. Jalon 2 : shaders compilés sous l'écran de chargement, tests, build, fusion dans `main` avec `contrast` et la
-   génération 5 par défaut, publication, vérification de la production.
+Suivre « Prochaines actions » du suivi : formations intermédiaires en amas jusqu'au bord des routes (lots 81 à 83),
+arches géantes et racines du Chiendent (87, 88), outil des trente lieux au hasard (97), puis ravines, gradins,
+bosquets (84 à 86, 90), puis chaque désert (91 à 95). Regarder chaque étape depuis la caméra de conduite, refaire la
+galerie, pousser `wip/refonte`.
 
 ## Rappels qui évitent une erreur
 
