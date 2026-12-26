@@ -66,6 +66,7 @@ const CACTUS = { tall: 0.3, low: 0.42, joshua: 0.75 };
 /** Their models, made in cactus.ts (not read from here: this runs in a worker, which has no use for three.js). */
 const SAGUAROS = ['saguaro_a', 'saguaro_b', 'saguaro_c', 'saguaro_d'], BARRELS = ['barrel_a', 'barrel_b'], JOSHUAS = ['joshua_a', 'joshua_b', 'joshua_c', 'joshua_d', 'joshua_e'], SNAGS = ['snag_a', 'snag_b', 'snag_c'];
 const WOOD = { share: 0.42, least: 70, most: 190, room: 95 }; // of the groves of the Mojave and of Arizona; m across; m² for each thing in it
+const VLEI = 78; // how many trees a cell of white pan would hold in the Namib, were it all clay: a dead forest
 
 export function scatter(survey: Survey, cx: number, cz: number): Item[] {
   const { world } = survey, seed = world.seed * 1000 + 800, items: Item[] = [];
@@ -313,6 +314,20 @@ function gather(world: World, cx: number, cz: number, items: Item[], free: (x: n
         else if (pick < 0.7) lay('tree', SNAGS[Math.floor(grown * 2.99)], px, pz, 2.4 + 2 * grown, 0.08, 0.12, 0.45 + 0.2 * grown, yaw, lean);
         else stone();
       } else if (big || pick < 0.3) stone();
+    }
+  }
+
+  // The dead forests of the Namib: on the white pans between the dunes, the trees that died when the river stopped
+  // coming. Black, by the dozen, each of them on the clay. Whole pans have them, others none.
+  for (let b = Math.floor(z0 / GROVE); b <= Math.floor((z0 + CHUNK) / GROVE); b++) for (let a = Math.floor(x0 / GROVE); a <= Math.floor((x0 + CHUNK) / GROVE); a++) {
+    if (desertAt((a + 0.5) * GROVE, (b + 0.5) * GROVE) !== NAMIB) continue;
+    for (let k = 0; k < VLEI; k++) {
+      const g = (n: number) => random(a * 41 + k, b * 43 + n, seed + 90 + n), px = (a + g(1)) * GROVE, pz = (b + g(2)) * GROVE;
+      if (px <= x0 || pz <= z0 || px >= x0 + CHUNK || pz >= z0 + CHUNK) continue;
+      const thick = smoothstep(-0.25, 0.15, perlin(px / 420, pz / 420, seed + 5));
+      if (g(3) > thick || (free(px, pz)?.salt ?? 0) < 0.6) continue;
+      const grown = g(4);
+      lay('tree', g(5) < 0.05 ? 'snag_d' : SNAGS[Math.floor(g(6) * 2.99)], px, pz, 2.6 + 3.6 * grown * grown, 0.08, 0.12, 0.34 + 0.14 * grown, g(7) * 6.28, g(8) * 2 - 1);
     }
   }
 

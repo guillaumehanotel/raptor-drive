@@ -51,6 +51,9 @@ const START = { flat: 16, blend: 60 }; // m, level ground at the start
 
 const VALE = 34; // m, how deep the valley of a dry river is at its deepest
 const WALL = 0.5; // of that depth, how much falls at once where the valley is a canyon
+// The vleis of the Namib, white pans closed in by the dunes: one in most cells of `cell` m, `least` to `most` m long from
+// its middle to its end, the dunes back at their full height `rise` m from its shore.
+const VLEI = { cell: 2000, share: 0.75, least: 190, most: 330, rise: 330 };
 const ALTITUDE = spline([[-0.8, -20], [-0.4, -9], [-0.12, -1], [0.12, 2], [0.28, 15], [0.6, 22], [0.9, 34]]);
 const RUGGED = spline([[-0.45, 1], [-0.22, 0.75], [-0.02, 0], [1, 0]]);
 const WORN = spline([[0.08, 0], [0.32, 1]]);
@@ -218,22 +221,23 @@ export class World {
     const p = this.raw(x + this.offsetX, z + this.offsetZ);
     const r = Math.hypot(x, z), pan = this.pan;
     if (r < START.blend) p.height = lerp(this.startHeight, p.height, smoothstep(START.flat, START.blend, r));
-    const level = p.height;
+    const level = p.height, salty = p.salt;
     this.atlas.shape(p, x, z);
     if (this.gen > 4) {
       const bare = p.rock;
       this.ridge(p, x, z, p.away ?? 1e9);
       this.terrace(p, x, z, p.away ?? 1e9, bare);
+      const moved = Math.abs(p.height - level);
+      if (moved > 0.3 && salty > 0) {
+        // Salt and clay lie level: none on the talus of a butte, on the bank of a road, on the side of a cutting.
+        const gone = Math.min(p.salt, salty) * smoothstep(0.3, 1.5, moved);
+        p.salt -= gone;
+        if (pan > 0) p.gravel = Math.max(p.gravel, 0.8 * Math.min(pan, gone) * (1 - p.rock));
+      }
       this.wash(p, x, z, p.away ?? 1e9);
       this.lagoon(p, x, z, p.away ?? 1e9);
     }
     if (this.outcrops) this.stand(p, x, z, smoothstep(3, 14, p.away ?? 1e9));
-    if (pan > 0 && Math.abs(p.height - level) > 0.3) {
-      // A claypan is level ground: it does not climb the talus of a butte, nor hang on the side of a cutting.
-      const gone = pan * smoothstep(0.3, 1.2, Math.abs(p.height - level));
-      p.salt = Math.max(0, p.salt - gone);
-      p.gravel = Math.max(p.gravel, 0.8 * gone * (1 - p.rock));
-    }
     return p;
   }
 
@@ -553,6 +557,8 @@ export class World {
         // other: the flank it leans over is a slip face, the other a long climb. The higher the dune, the less it can lean.
         const f = phase - Math.floor(phase), dune = Math.floor(phase) * 3.7;
         tall *= 0.78 + 0.34 * smoothstep(-0.35, 0.45, perlin(along / 180, dune * 1.9, s + 103));
+        // And here and there one of them soars: a third higher again, as steep as sand holds. (Not while the start is looked for.)
+        if (!this.seeking) tall *= 1 + 0.36 * smoothstep(-0.1, 0.5, perlin(along / 1300, dune * 2.3, s + 104));
         const least = slipFace(1.2 / 1.28 / 0.74 * tall * (1 - rock) * live * smoothstep(0.3, 0.7, sand), 860, 0.2, 0.5);
         const lean = 0.5 + (0.5 - least) * Math.max(-1, Math.min(1, 1.8 * perlin(along / 330, dune, s + 102)));
         side = f < lean ? f / lean : (1 - f) / (1 - lean);
@@ -562,6 +568,16 @@ export class World {
       const hollow = smoothstep(0.24, 0.12, side) * smoothstep(0.02, 0.2, perlin(along / 900, Math.floor(phase + 0.5) * 5.1, s + 101)) * r.pans;
       salt = Math.max(salt, hollow * smoothstep(0.5, 0.9, r.pans));
       height -= 4 * hollow;
+      if (this.gen > 4 && !this.seeking && r.pans > 0.5) {
+        // A vlei: where a river died among the dunes, a white floor of clay, and the dunes standing around it.
+        const out = this.vlei(x, z, s);
+        if (out < VLEI.rise) {
+          const t = Math.max(0, out / VLEI.rise), share = smoothstep(0.5, 0.9, r.pans), floor = smoothstep(14, -14, out) * share;
+          giant *= lerp(1, 0.5 * t + 0.5 * t * t * (3 - 2 * t), share);
+          salt = Math.max(salt, floor);
+          height -= 3 * floor;
+        }
+      }
     }
     if (rim > 0) rock = Math.max(rock, rim);
     if (foot > 0) scree = Math.max(scree, foot * (1 - rock));
@@ -605,6 +621,17 @@ export class World {
     return {
       height, rock, salt, gravel, heat, trail: bed, road: 0, axis: 0, width: 0, reserve: 0, massif, mud: -basalt,
     };
+  }
+
+  /** Meters beyond the shore of the vlei of this cell, less than nothing on its floor. Infinity where the cell has none. */
+  private vlei(x: number, z: number, s: number): number {
+    const a = Math.floor(x / VLEI.cell), b = Math.floor(z / VLEI.cell), dice = (n: number) => random(a, b, s + 110 + n);
+    if (dice(0) > VLEI.share) return Infinity;
+    // (Well inside its cell: no other cell has to be looked at.)
+    const dx = x - (a + 0.35 + 0.3 * dice(1)) * VLEI.cell, dz = z - (b + 0.35 + 0.3 * dice(2)) * VLEI.cell;
+    const long = lerp(VLEI.least, VLEI.most, dice(3)), wide = long * (0.5 + 0.3 * dice(4)), turn = dice(5) * Math.PI;
+    const u = dx * Math.cos(turn) + dz * Math.sin(turn), v = dz * Math.cos(turn) - dx * Math.sin(turn), ratio = Math.hypot(u / long, v / wide);
+    return (ratio > 1e-6 ? Math.hypot(u, v) * (1 - 1 / ratio) : -wide) + 28 * perlin(x / 130, z / 130, s + 111);
   }
 
   /**
