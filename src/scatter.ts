@@ -65,7 +65,7 @@ const MOUNDS = ['mound_a', 'mound_b', 'mound_c'], SPINIFEX = ['spinifex_a', 'spi
 const CACTUS = { tall: 0.3, low: 0.42, joshua: 0.75 };
 /** Their models, made in cactus.ts (not read from here: this runs in a worker, which has no use for three.js). */
 const SAGUAROS = ['saguaro_a', 'saguaro_b', 'saguaro_c', 'saguaro_d'], BARRELS = ['barrel_a', 'barrel_b'], JOSHUAS = ['joshua_a', 'joshua_b', 'joshua_c', 'joshua_d', 'joshua_e'];
-const WOOD = { share: 0.42, least: 70, most: 190, room: 95 }; // of the groves of the Mojave; m across; m² for each thing in it
+const WOOD = { share: 0.42, least: 70, most: 190, room: 95 }; // of the groves of the Mojave and of Arizona; m across; m² for each thing in it
 
 export function scatter(survey: Survey, cx: number, cz: number): Item[] {
   const { world } = survey, seed = world.seed * 1000 + 800, items: Item[] = [];
@@ -320,10 +320,10 @@ function gather(world: World, cx: number, cz: number, items: Item[], free: (x: n
   const far = WOOD.most;
   for (let b = Math.floor((z0 - far) / GROVE); b <= Math.floor((z0 + CHUNK + far) / GROVE); b++) for (let a = Math.floor((x0 - far) / GROVE); a <= Math.floor((x0 + CHUNK + far) / GROVE); a++) {
     const r = (n: number) => random(a * 7 + n, b * 13 + n, seed + 40 + n), x = (a + 0.15 + 0.7 * r(1)) * GROVE, z = (b + 0.15 + 0.7 * r(2)) * GROVE;
-    // (A grove is a few dozen metres across. In the Mojave some are woods, hundreds of metres of Joshua trees.)
+    // (A grove is a few dozen metres across. Some are woods, hundreds of metres of Joshua trees in the Mojave, of saguaros in Arizona.)
     const grove = 13 + 34 * r(3) ** 1.7, forest = r(6) < WOOD.share, reach = forest ? lerp(WOOD.least, WOOD.most, r(3)) : grove;
     if (x + reach < x0 || z + reach < z0 || x - reach > x0 + CHUNK || z - reach > z0 + CHUNK) continue;
-    const here = world.place(x, z), desert = desertAt(x, z), wood = forest && desert === MOJAVE && here.salt < 0.15, wide = wood ? reach : grove;
+    const here = world.place(x, z), desert = desertAt(x, z), wood = forest && (desert === MOJAVE || desert === ARIZONA) && here.salt < 0.15, wide = wood ? reach : grove;
     if (x + wide < x0 || z + wide < z0 || x - wide > x0 + CHUNK || z - wide > z0 + CHUNK) continue;
     if (here.reserve > 0.01 || here.rock > 0.5 || Math.hypot(x, z) < 60) continue;
     // Whole districts have them, others none; and a road brings them out, as water runs off it.
@@ -339,7 +339,7 @@ function gather(world: World, cx: number, cz: number, items: Item[], free: (x: n
         // On the cracked clay of a dry lake: what is left of the trees that drank from it, and they were giants.
         if (pick < 0.3) lay('tree', 'dead_trunk', px, pz, 3.6 + 4.4 * grown * (0.4 + core), 0.12, 0.12, 0.6 + 0.25 * grown, yaw, lean);
         else if (pick < 0.42) lay('boulder', BIG_STONES[Math.floor(grown * 4)], px, pz, 0.5 + 0.9 * grown, 0.2, 0.3 * (0.5 + 0.9 * grown), 0.85 + 0.3 * grown, yaw, lean);
-      } else if (wood) {
+      } else if (wood && desert === MOJAVE) {
         // A wood of Joshua trees: young ones at its edge, and in its heart the ancient ones, as tall as a house.
         if (pick < 0.03 * (0.3 + core)) lay('tree', 'joshua_f', px, pz, 4.4 + 2.6 * grown, 0.03, 0.05, 0.9 + 0.2 * grown, yaw, lean);
         else if (pick < 0.6) lay('tree', JOSHUAS[Math.min(4, Math.floor((1 - (0.35 + 0.65 * core) * grown) * 5))], px, pz, 2.6 + 3.4 * grown * (0.4 + core), 0.05, 0.04, 0.9 + 0.2 * grown, yaw, lean);
@@ -352,6 +352,12 @@ function gather(world: World, cx: number, cz: number, items: Item[], free: (x: n
         else if (pick < 0.5) lay('bush', BARRELS[grown < 0.6 ? 0 : 1], px, pz, 1 + grown, 0.08, 0.02, 0.9 + 0.2 * grown, yaw, lean);
         else if (pick < 0.94) lay('bush', grown < 0.5 ? 'bush_a' : 'bush_b', px, pz, 1.7 + 2.3 * grown, 0.12, 0.03, 1.5 + 0.8 * grown, yaw, lean);
         else lay('boulder', BIG_STONES[Math.floor(grown * 4)], px, pz, 0.6 + 1.2 * grown, 0.2, 0.4 * (0.6 + 1.2 * grown), 0.85 + 0.3 * grown, yaw, lean);
+      } else if (wood) {
+        // A forest of saguaros: columns by the hundred, and in its heart the many-armed old ones, three times a truck's length high.
+        if (pick < 0.5) lay('tree', SAGUAROS[grown < 0.25 ? 1 : grown < 0.5 ? 3 : grown < 0.8 ? 0 : 2], px, pz, (2.5 + 2.7 * grown * (0.4 + core)) * (g(7) < 0.1 * (0.3 + core) ? 1.6 : 1), 0.035, 0.05, 0.9 + 0.2 * grown, yaw, lean);
+        else if (pick < 0.62) lay('bush', BARRELS[grown < 0.6 ? 0 : 1], px, pz, 1 + 1.2 * grown, 0.08, 0.02, 0.9 + 0.2 * grown, yaw, lean);
+        else if (pick < 0.95) lay('bush', grown < 0.5 ? 'bush_a' : 'bush_b', px, pz, 1.5 + 2.1 * grown, 0.12, 0.03, 1.5 + 0.8 * grown, yaw, lean);
+        else lay('boulder', BIG_STONES[Math.floor(grown * 4)], px, pz, 0.6 + 1.6 * grown, 0.2, 0.4 * (0.6 + 1.6 * grown), 0.85 + 0.3 * grown, yaw, lean);
       } else if (desert === ARIZONA) {
         // A stand of saguaros, a giant or two among them.
         if (pick < 0.34) lay('tree', SAGUAROS[grown < 0.2 ? 1 : grown < 0.5 ? 3 : grown < 0.8 ? 0 : 2], px, pz, (2.7 + 2.1 * grown) * (g(7) < 0.14 ? 1.5 : 1), 0.035, 0.05, 0.9 + 0.2 * grown, yaw, lean);

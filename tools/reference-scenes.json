@@ -15,7 +15,7 @@
     "border-split": {"seed": 42, "x": -1600, "z": 1850, "heading": 38, "desert": "Arizona", "what": "a split butte near the Mojave border"},
     "border-road": {"seed": 42, "x": 5868, "z": -1500, "heading": 180, "desert": "Mojave / Arizona", "what": "the main road where Arizona (left) meets the Mojave (right)"},
     "outback-walls": {"seed": 177, "x": 11399, "z": 10199, "heading": 45, "desert": "Outback", "what": "banded walls of red rock and the slot between them (fifth generation only)"},
-    "arizona-barrier": {"seed": 177, "x": 9549, "z": -7261, "heading": 45, "desert": "Arizona", "what": "a wall of leaning beds, its pinnacles and saguaros (fifth generation only)"},
+    "arizona-barrier": {"seed": 177, "x": 9538, "z": -7250, "heading": 45, "desert": "Arizona", "what": "a wall of leaning beds, its pinnacles and saguaros (fifth generation only)"},
     "mojave-heaps": {"seed": 177, "x": 9664, "z": 21300, "heading": 270, "desert": "Mojave", "what": "heaps of ochre granite behind Joshua trees (fifth generation only)"},
     "atacama-painted": {"seed": 177, "x": 1064, "z": -13976, "heading": 45, "desert": "Atacama", "what": "painted hills above the cracked salt (fifth generation only)"},
     "atacama-lagoon": {"seed": 177, "x": 966, "z": -13740, "heading": 90, "desert": "Atacama", "what": "a turquoise lagoon under the painted hills (fifth generation only)"},
