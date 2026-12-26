@@ -37,6 +37,22 @@ Fiche courte pour une session qui arrive sans mémoire. Le détail est dans [ref
 - **Décision : pas de publication avant une seconde critique** sur les 30 scènes refaites en génération 5. Le style
   par défaut reste `legacy` tant que le jalon 2 n'est pas prêt.
 
+## Recadrage de Guillaume (26/12/2026 au soir) : à relire avant tout
+
+Texte complet à la fin de `docs/mission-refonte-graphique.md`. En résumé :
+
+- **L'effort va à la transformation visible**, plus à la mesure : un surcoût graphique raisonnable est accepté, les
+  micro-optimisations attendent la stabilisation. Seules les régressions importantes se surveillent.
+- **Critère** : interface masquée, trois secondes de regard, on a changé de dimension graphique. Un avant / après doit
+  se comprendre sans explication.
+- **Exagérer** : formes, proportions, couleurs, géologie, végétation. Monde conçu pour Pete, formations impossibles
+  permises si elles tiennent dans l'univers (réseau de racines géantes du Chiendent, civilisation végétale).
+- **Trois paysages dignes d'une bande-annonce avant de généraliser** aux autres régions. Question à se poser :
+  « quelqu'un qui ne connaît pas le projet aurait-il envie de découvrir ce jeu ? »
+- **Pousser `wip/refonte` sur GitHub régulièrement**, sans la fusionner prématurément dans `main`.
+- **Galerie avant / après** dans le dépôt (`docs/galerie-refonte/`, douze scènes en WebP, réussies et ratées) : la
+  refaire avec `tools/gallery.mjs` après chaque étape visible.
+
 ## Prochaine action
 
 1. Lire la mesure 10 du suivi (trajet à 300 km/h : jeu publié contre `refonte-l`, générations 4 et 5). Si elle n'y

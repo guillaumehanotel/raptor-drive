@@ -9,6 +9,19 @@ Document de travail permanent de la mission « refonte graphique » (consignes d
 Un lot n'est `[x]` que si : le code est écrit, le build passe, **les captures ont été regardées** et comparées à l'avant,
 le coût a été mesuré à réglages comparables, et la décision de garder est notée ici.
 
+## Galerie avant / après
+
+[docs/galerie-refonte/README.md](galerie-refonte/README.md) : une douzaine de scènes de référence, avant (jeu publié)
+et après (branche `wip/refonte`), réussies ou encore à reprendre, chacune avec son verdict. Elle se refait d'une
+commande après chaque étape visible :
+
+```sh
+node tools/gallery.mjs bench-results/refonte/avant <dossier des photos « après »> --after "branche \`wip/refonte\` au commit \`<sha>\`"
+```
+
+La branche `wip/refonte` est poussée sur GitHub après chaque étape (demande de Guillaume du 26/12 au soir), sans être
+fusionnée dans `main` avant le jalon 2.
+
 ## Cap artistique
 
 « Un western stylisé avec un rendu de film d'animation haut de gamme. » Références : Rango (matières, poussière, chaleur),
@@ -642,6 +655,33 @@ graphiques du lot 06.
 **Piège : `npm run ride` roule en génération 3 tant que l'adresse ne dit pas `gen=`.** La variante nommée `k5` de ce
 trajet était donc `refonte-k` en génération 3, pas en génération 5. Le coût du relief de la génération 5 (falaises sur
 talus, dunes à crête) reste à mesurer avec `?gen=5` écrit dans `VARIANTS`.
+
+**Mesure 10, 26/12 vers 20h — le jeu publié contre la branche, générations 4 et 5 (build `refonte-l`).** Trajet
+complet à 300 km/h, puce intégrée de la tour, 2 cœurs, pleine résolution, trois tours. Médianes :
+
+| | Jeu publié (gén. 4) | Refonte, gén. 4 | Refonte, gén. 5 |
+|---|---:|---:|---:|
+| Images par seconde | 108,5 | 92,0 (−15 %) | 93,3 (−14 %) |
+| Carte graphique par image | 7,0 ms | 8,7 ms | 8,3 ms |
+| JavaScript par image | 3,7 ms | 3,9 ms | 4,2 ms |
+| Terrain, calcul par seconde de conduite | 152 ms | 143 ms | 149 ms |
+| Appels de dessin | 260 | 264 | 277 |
+| Triangles (trajet) | 256 000 | 260 000 | 271 000 |
+| Images de plus de 100 ms | 0 | 0 | 0 (0 à 2) |
+
+Lecture : la refonte coûte environ **1,5 ms de carte graphique par image** sur cette puce, soit 14 à 15 % d'images en
+moins, sans à-coup de plus. **Le relief de la génération 5 et les ombres affinées ne coûtent rien de mesurable aux
+calculs du terrain** (149 contre 152 ms par seconde) : le surcoût est entièrement dans le dessin (cumulus, ombres des
+nuages, étalonnage, pierres, cactus). Le monde reste complet et fin à 100 % du trajet.
+
+```sh
+R=$PWD/bench-results/builds
+INTEGRATED=1 CORES=2 RUNS=3 QUERY="length=3000&still=2&event=none" OUT=bench-results/ride-refonte-10 VARIANTS="publie@$R/chiendent-final?render=no-zombies&gen=4 refonte-g4@$R/refonte-l?look=contrast&render=no-zombies&gen=4 refonte-g5@$R/refonte-l?look=contrast&render=no-zombies&gen=5" npm run ride
+```
+
+**Décision de Guillaume du 26/12 au soir** : ce surcoût est accepté pour l'instant. La priorité passe à la
+transformation visible du paysage ; les performances restent surveillées (régressions importantes), les
+micro-optimisations attendent la phase de stabilisation.
 
 ### À vérifier sur le portable de référence
 
