@@ -64,8 +64,8 @@ matériaux et les ombres.
 
 | Lot | Intitulé | État | Dépend de | Notes |
 |---|---|---|---|---|
-| 00 | Audit complet du moteur graphique actuel | `[~]` | — | Audit par lecture du code lancé le 26/12 (rapport à intégrer ici) |
-| 01 | Analyse des projets Three.js de référence | `[~]` | — | Strada étudié (voir « Références étudiées ») ; sable et dunes, lumière, ciel et roches : à intégrer ou relancer |
+| 00 | Audit complet du moteur graphique actuel | `[x]` | — | Fait le 26/12 par lecture du code (section « Audit de l'existant ») ; les faiblesses visuelles restent à confirmer sur capture (lot 02) |
+| 01 | Analyse des projets Three.js de référence | `[~]` | — | Strada, sable et dunes : faits (« Références étudiées ») ; lumière, ciel et roches : étude reprise, à intégrer |
 | 02 | Constitution de scènes fixes de référence | `[ ]` | 00 | |
 | 03 | Benchmarks CPU/GPU et mémoire | `[ ]` | 02 | Outils existants : `npm run ride`, `tools/bench.mjs`, `tools/check-departure.mjs` |
 | 04 | Création du laboratoire graphique | `[ ]` | 00 | `?environment-lab` |
@@ -185,8 +185,108 @@ Aucun pour l'instant.
 
 ## Audit de l'existant (lot 00)
 
-À remplir avec le rapport d'audit (pipeline, terrain, lumière, ciel, météo, géologie, palettes, profils de qualité, budgets,
-outils, versionnage du monde).
+Audit fait le 26/12/2026 sur `8461f0f`, **par lecture du code seulement** : rien n'a été lancé, donc tout ce qui touche à
+l'aspect de l'image est déduit et reste à confirmer sur capture. Rapport complet (660 lignes, numéros de ligne, palettes
+exactes, commandes) hors git : `bench-results/refonte/audit-rendu.md`.
+
+### Comment une image est faite aujourd'hui
+
+- **Une seule passe, sans post-traitement.** `THREE.WebGLRenderer` dessine droit dans le canevas ; lumière, brume, tone
+  mapping ACES et conversion sRGB sont calculés dans le shader de chaque matière (`src/main.ts:156-179`). Il n'existe ni
+  bloom, ni étalonnage, ni occlusion ambiante, ni filtre temporel. Ajouter un effet « en post » veut dire créer une chaîne
+  qui n'existe pas et perdre le lissage des bords du canevas (MSAA, 2,2 ms de carte graphique aujourd'hui).
+- **Passes en plus** : la carte d'ombres (une seule, 2 048², 50 m de côté autour du véhicule), les traces de pneus, un
+  rétroviseur par image en vue conducteur, un flou radial pendant le boost.
+- **Résolution** : réglage auto / 100 / 75 / 50 %, le mode auto descend par paliers quand la carte graphique est la cause
+  (`src/resolution.ts`). Une reconstruction avec accentuation existe (`?render=sharp`) mais n'est pas le chemin par défaut.
+- **La brume est mélangée après le tone mapping**, dans l'espace d'affichage : le projet tone-mappe lui-même la couleur de
+  brume avant le mélange (`src/sky.ts:62-78`). Ces retouches sont faites dans les morceaux de shader communs de three.js :
+  y toucher change toutes les matières du jeu d'un coup.
+- **Toute matière nouvelle doit entrer dans la mise en chauffe** (`src/warmup.ts`), pour l'écran et pour le rétroviseur,
+  sinon sa première apparition gèle l'image de 50 à 350 ms.
+
+### Terrain et sol
+
+- Un worker calcule trois niveaux emboîtés (mailles de 2, 4 et 8 m ; portées 280 m, 560 m, distance de vue), avec érosion,
+  ombres du relief et parts des déserts. Budget : environ 160 à 176 ms de calcul par seconde à 300 km/h.
+- Une feuille de terrain = un appel de dessin. Le sol est **un seul shader procédural très chargé**, en trois paliers de
+  distance (près jusqu'à 130 m, milieu jusqu'à 300 m, loin au-delà) et 6 programmes en tout. Presque toute la richesse de
+  l'image, et presque tout son coût par pixel, sont là : chaque couche ajoutée au palier proche se paie sur la moitié
+  basse de l'écran.
+- Au-delà de 300 m, le sol n'a plus ni rides ni microrelief : seulement couleurs, strates, routes et ombres précalculées.
+- Les parois sont des mailles étirées dont le détail vient de bruits calculés (jusqu'à une vingtaine par appel, deux
+  appels par pixel de roche proche) : c'est déjà le poste le plus cher par pixel de roche.
+
+### Lumière et ombres
+
+- **Une seule lumière directionnelle** sert au soleil puis à la lune. Pas de lumière d'ambiance : l'indirect vient d'une
+  carte d'environnement faite du ciel et d'un disque de sol de couleur fixe (`0xb98450`), la même dans les six déserts.
+- **Ombres dynamiques sur 25 m seulement.** Au-delà, les ombres du relief sont précalculées par sommet dans le worker
+  (l'heure où le soleil atteint le point et celle où il le quitte) : gratuites à l'affichage, mais portée de 260 m, finesse
+  de la maille, rien sous la lune.
+- **Les ombres de nuages n'existent que pendant certains événements**, et ne correspondent pas aux nuages dessinés.
+- **L'ombre n'a pas de couleur à elle** : aucune teinte violette ou bleutée n'est pilotée.
+
+### Ciel, brume, lointains
+
+- Le ciel est un dégradé peint (pas de diffusion atmosphérique), avec une seule famille de nuages : des cirrus cuits au
+  démarrage dans un masque de 2 048².
+- **Une seule table de couleurs pour les six déserts** (`MOODS`, `src/daylight.ts:37`), indexée par la hauteur du soleil.
+  La seule valeur d'atmosphère propre à un désert est sa visibilité.
+- Brume linéaire, d'une couleur par direction (celle de l'horizon derrière) ; pas d'effet de hauteur pour le sol proche,
+  pas de bleuissement des lointains.
+- Silhouettes lointaines jusqu'à 6 km : un point tous les 64 m, une teinte par sommet, sans strates.
+
+### Vent, météo, décor
+
+- **Le vent n'a pas de source commune** : une douzaine de directions indépendantes (dunes, rides, nuages, ombres de
+  nuages, plantes, tempête), dont la plupart écrites en dur. Quand un front fait tourner le vent, seules les traînées et la
+  pluie suivent.
+- Météo des événements : murs de sable, pluie, brume, tourbillons, cendres, éclairs, faits de cartes transparentes triées
+  sur le processeur (1 400 au plus).
+- **La même végétation dans les six déserts** : cinq arbres, deux buissons, cinq rochers, une branche, d'espèces d'Afrique
+  australe. Aucun cactus. Seule la densité change.
+- Deux sortes de repères rocheux en volume (arche, rocher-champignon). Tout le reste du relief est un champ de hauteurs :
+  pas de surplomb.
+
+### Ce qui casse les anciens liens
+
+`tools/test-links.mjs` compare des empreintes des mondes existants. **Changer le relief, l'érosion, le calcul des ombres
+précalculées, la répartition roche / sel / gravier, les repères rocheux ou le placement de la végétation les casse**, même
+si l'intention est purement visuelle : il faut alors une génération 5, qui garde l'ancien chemin pour les générations 1 à 4.
+**Shaders, palettes, ciel, brume et lumière ne touchent à rien de cela.** Le parcours de mesure est écrit pour la
+génération 3 : une génération 5 ne serait mesurée qu'en le demandant.
+
+### Les dix faiblesses, par ordre de rendement
+
+1. Une seule atmosphère pour six déserts : des couleurs de ciel, de brume et de soleil par désert ne coûtent que des
+   valeurs passées au shader.
+2. Brume simple : une courbe exponentielle, une densité selon la hauteur et une teinte selon la distance s'ajoutent en un
+   seul endroit.
+3. Ombres courtes et sans couleur : une teinte d'ombre pilotée, puis des ombres de nuages permanentes liées au ciel.
+4. Rebond de lumière de la même couleur partout : prendre la couleur du sol du lieu.
+5. Sable sans réponse à la lumière : teinte selon la face au vent, lueur de crête, scintillement de près.
+6. Roches décrites par un champ de hauteurs : travailler la silhouette et les strates plutôt que le microrelief.
+7. Même végétation partout : un jeu de modèles par désert (le placement est dans les empreintes : génération 5, ou
+   remplacement modèle pour modèle).
+8. Une seule famille de nuages : d'autres canaux dans le masque déjà cuit.
+9. Vent sans source commune : un seul bloc de valeurs lu par le sol, les plantes, le ciel et la tempête.
+10. Lointains plats et pas d'étalonnage : strates dans les silhouettes, étalonnage glissé dans le tone mapping des
+    matières plutôt qu'une passe en plus.
+
+### Outils déjà là
+
+`tools/shoot-deserts.mjs` (six déserts, deux vues, par heure), `tools/compare.mjs` (avant / après et image des écarts),
+`tools/live.mjs` (le vrai jeu qui tourne), `tools/check-events.mjs` (météo forcée), `npm run ride`, `window.__game`. Deux
+pièges : leurs mondes par défaut sont les générations 1 à 3 (passer `--gen 4`), et les deux premiers dessinent une image à
+la main sans faire tourner la boucle du jeu (silhouettes lointaines, météo et brume peuvent manquer : à contrôler sur la
+première planche). Les pages `creature-lab.html` et `audio-lab.html` donnent le modèle d'un `environment-lab.html`.
+
+### Non lu ou non trouvé
+
+`src/menu.ts`, `src/sites.ts` et les modèles de lieux n'ont pas été lus. Aucune mesure n'existe sur la machine de
+référence, ni du coût isolé du ciel, de la brume, du sol par palier ou des particules : à mesurer avant de toucher à
+chacun.
 
 ## Références étudiées (lot 01)
 
@@ -218,9 +318,41 @@ d'affichage tel quel (il ne se mélange pas à nos matériaux standard).
 À trancher avant de coder la reconstruction : tout en shaders maison, ou matériaux standard avec des cibles 8 bits ; et le
 sort des créatures et des roues, qui seraient reprojetées comme du décor.
 
-### Sable et dunes ; lumière, ciel et roches
+### Sable et dunes (lu le 26/12/2026 ; rapport complet hors git : `bench-results/refonte/ref-sable.md`)
 
-Études lancées le 26/12, pas encore intégrées.
+Sources réellement lues : le dépôt Directed Desert (MIT, lu en entier pour le sable et le vent), l'article et la démo de
+The Desert Dunes (**aucune licence** : idées seulement, aucune ligne ni palette à reprendre), les notes de l'orateur de la
+conférence « Sand Rendering in Journey » (SIGGRAPH 2012), les tutoriels d'Alan Zucconi (libres avec crédit), le jour 19
+du Codevember 2026 de mrdoob (MIT). Rien n'a été exécuté. Les deux projets de dunes sont en WebGPU, mais ce qui nous
+intéresse n'en dépend pas : ce sont des calculs de pixel ordinaires.
+
+Le sable complet de Directed Desert compte une quarantaine de bruits par pixel au premier plan : hors de portée d'une
+puce intégrée. On en prend les idées une à une, chacune mesurée seule. Classement effet / coût :
+
+1. Un masque « face d'avalanche » et une exposition au vent par sommet, calculés dans le worker : coût quasi nul à
+   l'affichage, et il débloque la teinte, les stries et la coupure des rides. (Attribut en plus : pas dans les empreintes
+   si l'on n'altère pas les champs existants, à vérifier.)
+2. La diagonale des carreaux du maillage alignée sur les crêtes : supprime les dents de scie des arêtes, coût nul.
+3. Ombres chaudes (rebond du sable) et ciel bleu d'en haut : une dizaine d'opérations.
+4. Lueur de crête à contre-jour et reflet large : « la moitié de l'ambiance ».
+5. Microrelief coupé dans l'ombre et sur les pentes raides : corrige des points parasites.
+6. Diffus contrasté réglable (de Lambert vers celui de Journey).
+7. Rides enrichies (second train, fourches, profil dissymétrique) : une ou deux octaves, pas trois.
+8. Fondu des rides et du grain selon la vitesse : aucune source n'en parle, toutes sont pensées pour un marcheur. Nos
+   rides de 42 cm clignotent dès 23 km/h en travers : indispensable chez nous.
+9. Sable rampant dans le shader du sol : le meilleur effet de vent sans transparence.
+10. Brume par canal de couleur ; panaches aux grandes crêtes en boîtes instanciées (à mesurer) ; argile craquelée par
+    texture ; scintillements par empreinte de pixel (cher : de près, à basse vitesse, face au soleil).
+
+Pièges relevés chez leurs auteurs : jamais de tramage par pixel sans filtre temporel ; un reflet étroit lu en un point
+clignote ; toujours fondre un effet vers zéro avant de sauter son calcul ; loin de l'origine les bruits fins perdent leur
+précision (replier la position avant de la multiplier : notre monde est infini) ; un hachage par sinus ne donne pas le
+même nombre dans le shader et sur le processeur ; `temps × vitesse` saute quand la vitesse change (accumuler la distance
+sur le processeur) ; mesurer en alternance, machine chaude.
+
+### Lumière, ciel et roches
+
+Étude interrompue par la limite d'utilisation le 26/12, reprise ensuite : à intégrer ici.
 
 ## Scènes de référence (lot 02)
 
@@ -240,9 +372,15 @@ l'après, et la commande qui reproduit la mesure.
 
 Journal daté, la plus récente en haut.
 
+- 26/12/2026 — L'audit confirme l'ordre : atmosphère par désert, brume, couleur des ombres et rebond du sol ne coûtent
+  que des valeurs passées aux shaders et ne cassent aucun ancien lien. Ils passent en premier. Tout ce qui touche au
+  relief, aux ombres précalculées ou au placement du décor est regroupé dans une génération 5, plus tard.
+- 26/12/2026 — Pas de chaîne de post-traitement tant qu'une mesure ne la justifie pas : l'étalonnage se glisse dans le
+  tone mapping des matières. La reconstruction temporelle à la Strada reste une expérience de la phase G, à juger sur
+  mesure.
 - 26/12/2026 — Le chantier commence par la lumière et la couleur sur la géométrie actuelle (phases B et C), avant les
   matières puis la géologie : c'est l'ordre du document d'idées, et celui qui profite à toutes les machines sans coût par
-  image. À confirmer par l'audit.
+  image.
 
 ## Expériences
 
@@ -255,6 +393,6 @@ Rien pour l'instant.
 ## Prochaines actions
 
 1. Finir la mission Chiendent (quatrième famille, dernières passes artistiques, validation finale, publication).
-2. Intégrer ici le rapport d'audit et les trois études de références.
+2. Intégrer ici l'étude lumière, ciel et roches quand elle revient.
 3. Scènes de référence, captures « avant » et mesures de départ (phase 0).
 4. Laboratoire `?environment-lab` (phase 1).
