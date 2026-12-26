@@ -93,7 +93,7 @@ if (roads) {
     '![les trente lieux](routes/planche.webp)',
     '',
     'De gauche à droite et de haut en bas : Namib 1 à 5, Arizona 6 à 10, Sahara et Namib 11 à 15, Atacama 16 à 20,',
-    'Outback 21 à 25, Mojave 26 à 30.',
+    'Outback 21 à 25 (le 22 tombe dans le Namib voisin), Mojave 26 à 30.',
     '',
   );
   for (const view of views) {

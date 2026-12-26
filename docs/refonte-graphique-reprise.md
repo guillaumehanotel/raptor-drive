@@ -10,7 +10,7 @@ Fiche courte pour une session qui arrive sans mémoire. Le détail est dans [ref
 4. `.claude/skills/performance/SKILL.md` avant de toucher à quoi que ce soit qui tourne à chaque image.
 5. `docs/suivi-chiendent.md` seulement pour un bug du Chiendent : cette mission-là est close.
 
-## Où on en est (26/12/2026, 23 h)
+## Où on en est (27/12/2026, 0 h 30)
 
 - **Chiendent : terminé, en ligne et vérifié** (`4ccae52` pour le code, `43a58bc` pour le suivi ; quatre familles).
   Jalon 1 atteint. Plus rien à faire dessus, sauf un bug signalé.
@@ -31,9 +31,12 @@ Fiche courte pour une session qui arrive sans mémoire. Le détail est dans [ref
   qui perd son rouge (`a828234`, `e21b09c`), falaises lointaines (`744e4a5`), lieux `gen5` des scènes de référence
   (`7f0867d`), ombres du relief sans dents de scie (`1bf68f9`), pierres allégées (`2098a2a`). Build de mesure
   `bench-results/builds/refonte-l`.
-- **Piège découvert : le relief de la génération 5 est gelé.** Le retoucher peut déplacer le point de départ d'un
-  monde, et toutes ses grandes formes avec lui (c'est arrivé au monde 177). Les scènes de référence ont pour cela un
-  lieu `gen5`. Détail dans « Problèmes rencontrés » du suivi.
+- **Piège découvert : retoucher le relief de la génération 5 peut déplacer le point de départ d'un monde**, et
+  toutes ses grandes formes avec lui (c'est arrivé au monde 177, puis au monde 42 avec les vallées). Parade en place :
+  le départ est cherché sur le relief d'avant les vallées et le sol dur (drapeau `seeking` de `src/worldgen.ts`) ;
+  tout ajout au relief brut doit être coupé pendant cette recherche. Après un tel ajout, vérifier que
+  `world.offsetX` / `offsetZ` des mondes 42 et 177 n'ont pas bougé. Les routes, elles, se déplacent : les scènes de
+  référence ont pour cela un lieu `gen5`. Détail dans « Problèmes rencontrés » du suivi.
 - **Décision : pas de publication avant une seconde critique** sur les 30 scènes refaites en génération 5. Le style
   par défaut reste `legacy` tant que le jalon 2 n'est pas prêt.
 
@@ -91,14 +94,21 @@ Texte complet à la fin de `docs/mission-refonte-graphique.md`, tableau des note
 - **Mesures 12 et 13** (suivi, section des mesures) : tout le chantier de composition coûte 10 % d'images et 28 % de
   calcul de terrain sur la puce intégrée de la tour ; les crêtes seules, 3 %. Attention : le build `refonte-l` date de
   18h34 (`e21b09c`), avant tout ce chantier. Une passe de performance est due avant le jalon 2.
+- `5c7300f`, `3b86067` **bois** : arbres de Josué (Mojave) et saguaros (Arizona) par centaines sur 70 à 190 m de
+  rayon, géants au cœur ; troisième niveau de détail au-delà de 200 m ; lacs secs du Mojave en argile ocre craquelée.
+- `ac8dce3` **vallées** : chaque rivière à sec coule au fond d'une vallée de 200 à 350 m de large et de 7 à 41 m de
+  profondeur, avec une paroi de roche par endroits ; les routes y descendent. **Arbres morts** à grande ramure sur
+  les lacs secs et les cuvettes. Lieux de référence repris (`arizona-side`, `arizona-cirque`, `border-road`).
+- `d5e77ce` **Outback** : nappes de terre rouge tassée et de gravier, cuvettes d'argile terre cuite, spinifex doré,
+  rides du sable plus rares et plus basses hors des mers de dunes.
 - Piège rencontré : dans `Place`, `width` est non nul sur tout le talus d'une route (jusqu'à 118 m du bord), pas
   seulement sur la chaussée. Pour savoir si l'on est sur une route, lire `away` (mètres jusqu'au bord).
 
 ## Prochaine action
 
-Mojave (lot 91, noté 4 sur 10) : forêts de Joshua géants, terre craquelée des lacs secs, arbres morts monumentaux,
-formations du Chiendent. Puis Namib (93), Outback (94), les routes pâles du salar de l'Atacama, la bibliothèque de
-compositions (89), la passe de performance, le jalon 2. Regarder chaque étape depuis la caméra de conduite
+Namib (lot 93, le seul désert pas encore repris) : dunes plus hautes à crêtes fines, grandes cuvettes blanches semées
+d'arbres morts, sable soufflé. Puis un arbre pétrifié géant pour le Mojave, les routes pâles du salar de l'Atacama,
+la bibliothèque de compositions (89), la passe de performance (build `refonte-p` prêt), le jalon 2. Regarder chaque étape depuis la caméra de conduite
 (`--roads 30`), refaire la galerie (`node tools/gallery.mjs bench-results/refonte/avant <après> --roads <dossier>
 --places <après>`), pousser `wip/refonte`.
 
