@@ -2,7 +2,8 @@ import * as THREE from 'three';
 
 /**
  * The plants of the American deserts, made here, of the same family as Pete: ribbed columns with raised arms, barrels
- * with a flower on top, and Joshua trees, whose every branch ends in a ball of daggers.
+ * with a flower on top, and Joshua trees, whose every branch ends in a ball of daggers. And the dead trees of the
+ * pans, which are of every desert.
  * They join the models of `props.glb` under the same names (`<name>_near`, `<name>_far`), so the scattered things take
  * them as any other: instances, shadows, a trunk one drives into. Trees have a third copy, `<name>_distant`: what is
  * left of them at a few hundred metres, a few dozen triangles that keep the outline.
@@ -17,7 +18,7 @@ interface Arm { at: number; turn: number; reach: number; bend: number; rise: num
 const GREEN = new THREE.Color(0x6c8f47), FLOWER = new THREE.Color(0xf08a24), UP = new THREE.Vector3(0, 1, 0);
 const BARK = new THREE.Color(0x86705a), LEAF = new THREE.Color(0x7d8c4c), THATCH = new THREE.Color(0xa9966e);
 const RIB = 0.17; // share of the radius between a rib and the groove beside it
-const TREES = /^(saguaro|joshua)/; // the ones that stand by the hundred in a view
+const TREES = /^(saguaro|joshua|snag)/; // the ones that stand by the hundred in a view
 /** Set while the third copy of a tree is drawn: straight wood of three or four sides, a few blades for a head. */
 let distant = false;
 
@@ -161,6 +162,34 @@ function joshua(shape: Shape, seed: number, height: number, girth: number, forks
 }
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
+const DEADWOOD = new THREE.Color(0x6b5a4c);
+/**
+ * A dead tree, as they stand on the pans the water left: a stout trunk that splits low into crooked limbs, each of
+ * them splitting again and ending in a point. No leaf and no bark: wood the sun has bleached or burnt, furrowed along
+ * its grain. `spread`: how far its limbs lean out, in radians.
+ */
+function snag(shape: Shape, seed: number, height: number, girth: number, forks: number, spread: number, fine: boolean): void {
+  let draws = seed;
+  const draw = (): number => { const v = Math.sin(++draws * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  const grow = (from: THREE.Vector3, turn: number, lean: number, length: number, thick: number, more: number): void => {
+    const out = new THREE.Vector3(Math.cos(turn), 0, Math.sin(turn)), path = [from.clone()], at = from.clone(), steps = fine ? 5 : 3;
+    // Crooked: it leans out, straightens, leans again.
+    const kink = (draw() - 0.5) * 1.3, twigs = more <= (distant ? 1 : 0); // (from afar the twigs are not there: the limbs that bore them end in a point)
+    for (let k = 1; k <= steps; k++) {
+      const t = (k - 0.5) / steps, tilt = lean * (1 - 0.45 * smooth(t)) + kink * Math.sin(t * Math.PI * 2) * 0.45;
+      at.addScaledVector(out, Math.sin(tilt) * length / steps).setY(at.y + Math.cos(tilt) * length / steps);
+      path.push(at.clone());
+    }
+    limb(shape, path, new THREE.Vector3().crossVectors(UP, out).normalize(), (t) => thick * (twigs ? 1 - 0.86 * t : 1 - 0.3 * t), thick > 0.07 ? 6 : 3, fine, DEADWOOD);
+    if (twigs) return;
+    const end = path[steps], ahead = end.clone().sub(path[steps - 1]).normalize(), branches = draw() < 0.4 ? 3 : 2, first = draw() * Math.PI * 2;
+    for (let n = 0; n < branches; n++) {
+      grow(end.clone().addScaledVector(ahead, -thick * 0.4), first + (n / branches) * Math.PI * 2 + (draw() - 0.5) * 0.9, spread * (0.65 + 0.7 * draw()), length * (0.6 + 0.3 * draw()), thick * 0.62, more - 1);
+    }
+  };
+  grow(new THREE.Vector3(0, -0.06 * height, 0), draw() * 6.28, 0.05 + 0.2 * draw(), height * 0.36, girth, forks);
+}
+
 const CLAY = new THREE.Color(0xa87850), STRAW = new THREE.Color(0xd6b25a);
 interface Spire { x: number; z: number; height: number; girth: number; lean: number; turn: number }
 
@@ -208,6 +237,11 @@ const MODELS: Record<string, (shape: Shape, fine: boolean) => void> = {
   joshua_e: (shape, fine) => joshua(shape, 52, 0.95, 0.1, 0, fine),
   // (The ancient one: a trunk as thick as a truck is wide, and a wide crown.)
   joshua_f: (shape, fine) => joshua(shape, 71, 2.7, 0.19, 3, fine),
+  snag_a: (shape, fine) => snag(shape, 5, 2.2, 0.15, 3, 1, fine),
+  snag_b: (shape, fine) => snag(shape, 19, 1.9, 0.13, 2, 0.8, fine),
+  snag_c: (shape, fine) => snag(shape, 33, 1.5, 0.14, 2, 1.2, fine),
+  // (What is left of a giant: a trunk two men could not circle, limbs as thick as trees.)
+  snag_d: (shape, fine) => snag(shape, 47, 2.6, 0.22, 3, 0.9, fine),
   barrel_a: (shape, fine) => barrel(shape, 0, 0, 1, fine),
   barrel_b: (shape, fine) => { barrel(shape, 0.12, 0.05, 1, fine); barrel(shape, -0.3, 0.16, 0.7, fine); barrel(shape, -0.02, -0.34, 0.55, fine); },
   mound_a: (shape, fine) => mound(shape, [{ x: 0, z: 0, height: 1, girth: 0.2, lean: 0.07, turn: 0.6 }], fine),

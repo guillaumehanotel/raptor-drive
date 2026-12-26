@@ -49,6 +49,8 @@ const FLARE = { foot: 9, gain: 1.08 }; // m of height over which a ridge leaves 
 const COURTS: FeatureKind[] = ['split', 'gates', 'monolith', 'dryfall', 'cirque', 'forest', 'amphitheatre'];
 const START = { flat: 16, blend: 60 }; // m, level ground at the start
 
+const VALE = 34; // m, how deep the valley of a dry river is at its deepest
+const WALL = 0.5; // of that depth, how much falls at once where the valley is a canyon
 const ALTITUDE = spline([[-0.8, -20], [-0.4, -9], [-0.12, -1], [0.12, 2], [0.28, 15], [0.6, 22], [0.9, 34]]);
 const RUGGED = spline([[-0.45, 1], [-0.22, 0.75], [-0.02, 0], [1, 0]]);
 const WORN = spline([[0.08, 0], [0.32, 1]]);
@@ -103,6 +105,7 @@ export class World {
   private featureJ = NaN;
   private featuresHere: Feature[] = [];
   private settled = false; // the start is chosen, features have their place
+  private seeking = true; // the start is being looked for: on the broad relief, as it was before the dry rivers cut their valleys
   /** From generation 5 on: the rocks that stand between a pebble and a mesa. */
   private outcrops: Outcrops | null = null;
 
@@ -114,6 +117,8 @@ export class World {
     this.biomes = biomeMapOf(seed, gen);
     this.geography = new Geography(seed * 1000 + 400, this.biomes);
     this.findStart();
+    this.seeking = false;
+    if (gen > 4) this.startHeight = this.raw(this.offsetX, this.offsetZ).height; // (a valley may run there)
     const height = (x: number, z: number, shapes = true) => (!x && !z ? this.startHeight : this.raw(x + this.offsetX, z + this.offsetZ, shapes).height);
     const formAt = (x: number, z: number) => this.region(x, z).kind.form, themesAt = (x: number, z: number) => this.biomeAt(x, z).themes;
     if (gen > 2) {
@@ -407,7 +412,26 @@ export class World {
     const basin = smoothstep(-0.12, -0.34, altitude);
     if (r.lakes > 0) salt = Math.max(salt, r.lakes * worn * basin * smoothstep(0.75, 0.5, sand));
     const live = 1 - salt;
-    const level = r.base + ALTITUDE(altitude) * r.swell * (1 - 0.85 * r.salt); // now: looking for a great shape asks for other places, and `r` with them
+    const plain = r.base + ALTITUDE(altitude) * r.swell * (1 - 0.85 * r.salt); // now: looking for a great shape asks for other places, and `r` with them
+    // From the fifth generation on, the dry rivers run in valleys: a few hundred metres wide, the plain above them on
+    // both sides. A road that crosses one goes down into it and up again, and from one rim the other is a landscape.
+    // Hardly a dip here, a canyon there. None in the sand seas nor on the pans.
+    let vale = 0, rim = 0, foot = 0;
+    const cut = this.gen > 4 && !this.seeking ? smoothstep(0.34, 0.07, river) : 0; // 0 on the plain, 1 on the floor of the valley
+    if (cut > 0) {
+      const deep = VALE * (0.2 + smoothstep(-0.35, 0.45, perlin(x / 2600, z / 2600, s + 12))) * (1 - smoothstep(0.5, 0.9, sand)) * live;
+      vale = deep * cut;
+      // In hard country, part of the way down is a wall of bare rock under the rim, notched, rubble at its foot. It
+      // gives way every few hundred metres: a valley is entered anywhere, a canyon by its breaches.
+      const wall = deep > 3 && cut > 0.1 && cut < 0.6 ? WALL * r.ledges * smoothstep(-0.25, 0.3, perlin(x / 1700, z / 1700, s + 13)) * smoothstep(-0.12, 0.1, perlin(wx / 240, wz / 240, s + 14)) : 0;
+      if (wall > 0.02) {
+        const at = cut + 0.03 * perlin(wx / 41, wz / 41, s + 15), high = smoothstep(2.5, 7, deep * wall);
+        vale = deep * (cut * (1 - wall) + wall * smoothstep(0.2, 0.26, at));
+        rim = high * smoothstep(0.17, 0.2, at) * (1 - smoothstep(0.27, 0.3, at));
+        foot = high * smoothstep(0.26, 0.29, at) * (1 - smoothstep(0.33, 0.48, at));
+      }
+    }
+    const level = plain - vale;
     let height = level;
 
     // Mountain chains: spines several kilometers long, side by side, with spurs, ravines and a gravel skirt.
@@ -531,6 +555,8 @@ export class World {
       salt = Math.max(salt, hollow * smoothstep(0.5, 0.9, r.pans));
       height -= 4 * hollow;
     }
+    if (rim > 0) rock = Math.max(rock, rim);
+    if (foot > 0) scree = Math.max(scree, foot * (1 - rock));
     giant *= (1 - rock) * live * smoothstep(0.3, 0.7, sand);
 
     const dry = smoothstep(0.085, 0.02, river) * (1 - 0.85 * sand * (1 - rugged)) * (1 - basin) * (1 - salt);

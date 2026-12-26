@@ -64,7 +64,7 @@ const MOUNDS = ['mound_a', 'mound_b', 'mound_c'], SPINIFEX = ['spinifex_a', 'spi
 /** Cactuses, at their thickest: tall ones, then low ones, then Joshua trees. They came with the fifth generation of the world. */
 const CACTUS = { tall: 0.3, low: 0.42, joshua: 0.75 };
 /** Their models, made in cactus.ts (not read from here: this runs in a worker, which has no use for three.js). */
-const SAGUAROS = ['saguaro_a', 'saguaro_b', 'saguaro_c', 'saguaro_d'], BARRELS = ['barrel_a', 'barrel_b'], JOSHUAS = ['joshua_a', 'joshua_b', 'joshua_c', 'joshua_d', 'joshua_e'];
+const SAGUAROS = ['saguaro_a', 'saguaro_b', 'saguaro_c', 'saguaro_d'], BARRELS = ['barrel_a', 'barrel_b'], JOSHUAS = ['joshua_a', 'joshua_b', 'joshua_c', 'joshua_d', 'joshua_e'], SNAGS = ['snag_a', 'snag_b', 'snag_c'];
 const WOOD = { share: 0.42, least: 70, most: 190, room: 95 }; // of the groves of the Mojave and of Arizona; m across; m² for each thing in it
 
 export function scatter(survey: Survey, cx: number, cz: number): Item[] {
@@ -301,7 +301,7 @@ function gather(world: World, cx: number, cz: number, items: Item[], free: (x: n
       } else if (desert === OUTBACK) {
         if (!big) lay('bush', SPINIFEX[grown < 0.6 ? 0 : 1], px, pz, 1.1 + 1.7 * grown, 0.1, 0.02, 0.9 + 0.25 * grown, yaw, lean);
         else if (pick < 0.72) lay('boulder', MOUNDS[Math.floor(grown * 2.99)], px, pz, 3 + 4.6 * r(130 + k) ** 1.5, 0.05, 0.05, 0.9 + 0.2 * grown, yaw, lean);
-        else if (pick < 0.86) lay('tree', 'dead_trunk', px, pz, 2.4 + 1.8 * grown, 0.14, 0.1, 0.8 + 0.3 * grown, yaw, lean);
+        else if (pick < 0.86) lay('tree', SNAGS[Math.floor(grown * 2.99)], px, pz, 2.2 + 1.8 * grown, 0.08, 0.1, 0.8 + 0.3 * grown, yaw, lean);
         else stone();
       } else if (desert === SAHARA) {
         if (!big) bush(1.6);
@@ -310,7 +310,7 @@ function gather(world: World, cx: number, cz: number, items: Item[], free: (x: n
       } else if (desert === NAMIB) {
         if (!big) { if (pick < 0.6) bush(1.4); }
         else if (pick < 0.45) lay('tree', grown < 0.6 ? 'quiver_a' : 'quiver_b', px, pz, 2.5 + 1.5 * grown, 0.07, 0.1, 0.85 + 0.3 * grown, yaw, lean);
-        else if (pick < 0.7) lay('tree', 'dead_trunk', px, pz, 2.6 + 2 * grown, 0.14, 0.12, 0.55 + 0.25 * grown, yaw, lean);
+        else if (pick < 0.7) lay('tree', SNAGS[Math.floor(grown * 2.99)], px, pz, 2.4 + 2 * grown, 0.08, 0.12, 0.45 + 0.2 * grown, yaw, lean);
         else stone();
       } else if (big || pick < 0.3) stone();
     }
@@ -337,7 +337,8 @@ function gather(world: World, cx: number, cz: number, items: Item[], free: (x: n
       const [px, pz] = [x + Math.cos(angle) * out, z + Math.sin(angle) * out], pick = g(3), grown = g(4), yaw = g(5) * 6.28, lean = g(6) * 2 - 1, core = 1 - out / wide;
       if (desert === MOJAVE && pan > 0.5) {
         // On the cracked clay of a dry lake: what is left of the trees that drank from it, and they were giants.
-        if (pick < 0.3) lay('tree', 'dead_trunk', px, pz, 3.6 + 4.4 * grown * (0.4 + core), 0.12, 0.12, 0.6 + 0.25 * grown, yaw, lean);
+        if (pick < 0.3) g(7) < 0.1 * (0.3 + core) ? lay('tree', 'snag_d', px, pz, 5.5 + 3 * grown, 0.05, 0.12, 0.75 + 0.2 * grown, yaw, lean)
+          : lay('tree', SNAGS[Math.floor(g(8) * 2.99)], px, pz, 2.6 + 3.2 * grown * (0.4 + core), 0.08, 0.12, 0.75 + 0.25 * grown, yaw, lean);
         else if (pick < 0.42) lay('boulder', BIG_STONES[Math.floor(grown * 4)], px, pz, 0.5 + 0.9 * grown, 0.2, 0.3 * (0.5 + 0.9 * grown), 0.85 + 0.3 * grown, yaw, lean);
       } else if (wood && desert === MOJAVE) {
         // A wood of Joshua trees: young ones at its edge, and in its heart the ancient ones, as tall as a house.
@@ -366,11 +367,11 @@ function gather(world: World, cx: number, cz: number, items: Item[], free: (x: n
       } else if (desert === OUTBACK) {
         // Termite mounds in the spinifex, and a dead tree.
         if (pick < 0.24) lay('boulder', MOUNDS[Math.floor(g(7) * 2.99)], px, pz, 1.6 + 4.6 * grown ** 2, 0.05, 0.05, 0.9 + 0.2 * grown, yaw, lean);
-        else if (pick < 0.24) lay('tree', 'dead_trunk', px, pz, 1.6 + 1.6 * grown, 0.14, 0.1, 0.85 + 0.3 * grown, yaw, lean);
+        else if (pick < 0.3) lay('tree', SNAGS[Math.floor(g(8) * 2.99)], px, pz, 1.8 + 1.8 * grown, 0.08, 0.1, 0.85 + 0.3 * grown, yaw, lean);
         else lay('bush', SPINIFEX[grown < 0.6 ? 0 : 1], px, pz, 0.9 + 1.6 * grown, 0.1, 0.02, 0.9 + 0.25 * grown, yaw, lean);
       } else if (desert === NAMIB) {
         // On a pan, the trees that died when the water left: black, and tall.
-        if (here.salt > 0.3) { if (pick < 0.55) lay('tree', 'dead_trunk', px, pz, 2.4 + 2.4 * grown, 0.14, 0.12, 0.5 + 0.2 * grown, yaw, lean); }
+        if (here.salt > 0.3) { if (pick < 0.7) lay('tree', g(7) < 0.07 * (0.3 + core) ? 'snag_d' : SNAGS[Math.floor(g(8) * 2.99)], px, pz, 2.2 + 2.8 * grown * (0.5 + core), 0.08, 0.12, 0.4 + 0.15 * grown, yaw, lean); }
         else if (pick < 0.12) lay('tree', grown < 0.6 ? 'quiver_a' : 'quiver_b', px, pz, 1.8 + 1.5 * grown, 0.07, 0.1, 0.85 + 0.3 * grown, yaw, lean);
         else if (pick < 0.6) lay('bush', grown < 0.5 ? 'bush_a' : 'bush_b', px, pz, 1.3 + 1.6 * grown, 0.12, 0.03, 1.5 + 0.8 * grown, yaw, lean);
       } else if (desert === SAHARA) {
