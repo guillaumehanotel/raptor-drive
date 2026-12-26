@@ -3,6 +3,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import type { Material } from './audio/impacts';
 import { loadModel } from './loading';
 import { render } from './benchmark';
+import { cactusModels } from './cactus';
 import { CLOUDS, CLOUD_SHADE_GLSL } from './clouds';
 import { InstanceFilter } from './instance-filter';
 import { Debris, FALLEN, type Loose } from './debris';
@@ -69,6 +70,7 @@ export class Props {
 
   static async load(scene: THREE.Scene, world: RAPIER.World, terrain: Terrain, debris: Debris): Promise<Props> {
     const { scene: models } = await loadModel('props.glb');
+    models.add(...cactusModels());
     return new Props(scene, world, terrain, debris, models);
   }
 

@@ -53,6 +53,11 @@ const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, -0.7], [0.7
 const MARGIN = 6; // points of the coarse ground around the tile, as far as cliffs are looked for
 const STEEP = 0.6; // m per m: only rock steeper than that sheds stones
 const CLINGING = 0.64; // m per m: nothing holds on steeper ground
+const MOJAVE = 1, ARIZONA = 5; // in the order of BIOMES
+/** Cactuses, at their thickest: tall ones, then low ones. They came with the fifth generation of the world. */
+const CACTUS = { tall: 0.3, low: 0.42 };
+/** Their models, made in cactus.ts (not read from here: this runs in a worker, which has no use for three.js). */
+const SAGUAROS = ['saguaro_a', 'saguaro_b', 'saguaro_c', 'saguaro_d'], BARRELS = ['barrel_a', 'barrel_b'];
 
 export function scatter(survey: Survey, cx: number, cz: number): Item[] {
   const { world } = survey, seed = world.seed * 1000 + 800, items: Item[] = [];
@@ -72,7 +77,8 @@ export function scatter(survey: Survey, cx: number, cz: number): Item[] {
   };
   const holds = (x: number, z: number) => Math.hypot(world.place(x + 2, z).height - world.place(x - 2, z).height, world.place(x, z + 2).height - world.place(x, z - 2).height) < 4 * CLINGING;
   // Most candidates give nothing, whatever the ground is like: their draw is beyond all the shares below at their highest.
-  const highest = (stone.some((s) => s > 0) ? 2.4 : 0) + 0.054 * Math.max(1, life) + (0.055 * life + 0.16) * CLUMP + (0.36 * life * CLUMP + 0.34) + (0.034 * life + 0.11);
+  const highest = (stone.some((s) => s > 0) ? 2.4 : 0) + 0.054 * Math.max(1, life) + (0.055 * life + 0.16) * CLUMP + (0.36 * life * CLUMP + 0.34) + (0.034 * life + 0.11)
+    + (world.gen > 4 ? (CACTUS.tall + CACTUS.low) * Math.max(1, life) * CLUMP : 0);
   for (let n = 0; n < CANDIDATES && items.length < MOST; n++) {
     let draw = 0;
     const rnd = () => random(cx * 131 + n, cz * 137 + draw, seed + draw++);
@@ -97,7 +103,8 @@ export function scatter(survey: Survey, cx: number, cz: number): Item[] {
     const hollow = Math.max(smoothstep(0.5, 2.2, rim - heights[k]), smoothstep(0.02, 0.12, salt) * smoothstep(0.5, 0.25, salt));
     // Small groups with wide empty stretches in between, rather than an even sprinkle.
     const clump = CLUMP - 2 + 2 * smoothstep(0.05, 0.45, perlin(x / 85, z / 85, seed));
-    const bare = (1 - 0.97 * smoothstep(0.1, 0.4, salt)) * blend(world.biomesAt(x, z), (biome) => biome.plants);
+    const shares = world.biomesAt(x, z);
+    const bare = (1 - 0.97 * smoothstep(0.1, 0.4, salt)) * blend(shares, (biome) => biome.plants);
     // River beds are the roads of this desert: no boulder in the middle.
     const boulder = (2.4 * cliff * (1 - rock * 0.7) + (0.05 * gravel + 0.004) * life) * (1 - 0.92 * smoothstep(0.2, 0.6, bed)) * bare;
     const tree = (0.05 * gravel * life + 0.16 * bed + 0.005 * life) * clump * (1 - rock) * bare;
@@ -105,6 +112,14 @@ export function scatter(survey: Survey, cx: number, cz: number): Item[] {
     const bank = smoothstep(0.08, 0.3, bed) * smoothstep(0.85, 0.5, bed);
     const bush = ((0.26 * gravel + 0.02 + 0.08 * rock) * life * clump + 0.34 * bank) * bare;
     const dead = ((0.012 + 0.022 * gravel) * life + 0.11 * hollow) * lerp(1, 0.5, rock) * (salt > 0.6 ? 0.3 : 1);
+    // Cactuses: tall ones stand in loose stands on the stony ground of Arizona, at the foot of its cliffs above all;
+    // barrels dot it, and the Mojave. None on the sand, on salt or in a river bed.
+    let tall = 0, low = 0;
+    if (world.gen > 4 && shares[ARIZONA] + shares[MOJAVE] > 0.02) {
+      const open = (1 - smoothstep(0.1, 0.4, salt)) * (1 - 0.9 * smoothstep(0.2, 0.6, bed)), stand = 0.05 + smoothstep(-0.1, 0.4, perlin(x / 240, z / 240, seed + 7));
+      tall = CACTUS.tall * shares[ARIZONA] * (0.16 + 0.84 * smoothstep(0.05, 0.6, gravel)) * life * stand * (1 - rock) * open;
+      low = CACTUS.low * (shares[ARIZONA] + 0.7 * shares[MOJAVE]) * (0.14 + 0.6 * gravel + 0.26 * rock) * life * clump * open / CLUMP;
+    }
 
     let roll = rnd() / DENSITY;
     const item = (kind: Kind, prop: string, scale: number, tilt: number, sink: number, tint = 0.85 + 0.3 * rnd(), at = { x, z }, ground: Place = here): void => {
@@ -152,6 +167,12 @@ export function scatter(survey: Survey, cx: number, cz: number): Item[] {
         }
       }
       else item('branch', 'dead_branch', 1.8 + rnd() * 2, 0.5, 0.05);
+    } else if ((roll -= tall) < 0) {
+      // Old ones have arms, young ones are a single column: most are neither very old nor very young.
+      const age = rnd();
+      item('tree', SAGUAROS[age < 0.22 ? 1 : age < 0.5 ? 3 : age < 0.8 ? 0 : 2], 2.3 + 1.5 * rnd(), 0.035, 0.05, 0.9 + 0.2 * rnd());
+    } else if ((roll -= low) < 0) {
+      item('bush', BARRELS[rnd() < 0.6 ? 0 : 1], 0.9 + 1.1 * rnd(), 0.08, 0.02, 0.9 + 0.2 * rnd());
     }
   }
   // Water: a ring of trees and bushes, on ground kept clear of everything else.
