@@ -10,11 +10,11 @@ Fiche courte pour une session qui arrive sans mémoire. Le détail est dans [ref
 4. `.claude/skills/performance/SKILL.md` avant de toucher à quoi que ce soit qui tourne à chaque image.
 5. `docs/suivi-chiendent.md` seulement pour un bug du Chiendent : cette mission-là est close.
 
-## Où on en est (26/12/2026, fin de soirée)
+## Où on en est (26/12/2026, 20 h)
 
 - **Chiendent : terminé, en ligne et vérifié** (`4ccae52` pour le code, `43a58bc` pour le suivi ; quatre familles).
   Jalon 1 atteint. Plus rien à faire dessus, sauf un bug signalé.
-- **Refonte graphique** : tout le code est dans la branche locale `wip/refonte` (jamais poussée ;
+- **Refonte graphique** : tout le code est dans la branche `wip/refonte` (poussée sur GitHub depuis le 26/12 ;
   `git worktree list` pour son dossier, `git log --oneline main..wip/refonte` pour ce qu'elle contient). Elle contient :
   valeurs artistiques centralisées (`src/look.ts`), étalonnage sans passe de plus, laboratoire `?environment-lab`,
   cumulus et leurs ombres, direction B (`contrast`) retenue, air de chaque désert, sable et strates retravaillés, sable
@@ -37,7 +37,7 @@ Fiche courte pour une session qui arrive sans mémoire. Le détail est dans [ref
 - **Décision : pas de publication avant une seconde critique** sur les 30 scènes refaites en génération 5. Le style
   par défaut reste `legacy` tant que le jalon 2 n'est pas prêt.
 
-## Recadrage de Guillaume (26/12/2026 au soir) : à relire avant tout
+## Recadrage de Guillaume (26/12/2026) : à relire avant tout
 
 Texte complet à la fin de `docs/mission-refonte-graphique.md`. En résumé :
 
@@ -53,7 +53,7 @@ Texte complet à la fin de `docs/mission-refonte-graphique.md`. En résumé :
 - **Galerie avant / après** dans le dépôt (`docs/galerie-refonte/`, douze scènes en WebP, réussies et ratées) : la
   refaire avec `tools/gallery.mjs` après chaque étape visible.
 
-## Critique de la galerie par Guillaume (26/12/2026, tard le soir) : elle fixe la priorité
+## Critique de la galerie par Guillaume (26/12/2026) : elle fixe la priorité
 
 Texte complet à la fin de `docs/mission-refonte-graphique.md`, tableau des notes dans le suivi. L'essentiel :
 
@@ -68,12 +68,29 @@ Texte complet à la fin de `docs/mission-refonte-graphique.md`, tableau des note
   plusieurs trajets, pas seulement les plus beaux endroits.
 - Lots 79 à 97 (phase J du suivi).
 
+## Fait depuis cette critique (26/12/2026, dans `wip/refonte`, poussée sur GitHub)
+
+- `2d8f032` **rochers de 4 à 78 m en familles** (`src/outcrops.ts` : tours, tas de granit, dos de baleine, cônes),
+  **portes** à cheval sur les routes, outil `tools/reference-scenes.mjs --roads 30` (trente lieux de route au hasard,
+  caméra de conduite) et `--drive "x,z,cap"`.
+- `aa930b6` **géants** : arche monumentale sous laquelle passe la route, **racines du Chiendent** à tête de chardon
+  magenta (`giantIn()` de `src/worldgen.ts`, `src/roots.ts`) ; rides du sable par plaques et par désert.
+- `864e63a` **bords de route composés** (`gather()` de `src/scatter.ts`) : blocs au pied des rochers, plantes à
+  l'abri, bosquets par désert, groupes hauts le long des routes ; termitières et spinifex ; touffes peintes au loin.
+- `418b0ad` **gradins** (`src/ledges.ts`) : petites falaises de 6 à 16 m dans les plaines, routes en tranchée.
+- `88bede1` **Atacama** : lagunes turquoise, sel teinté, montagnes rayées de veines minérales, cônes de cendre.
+- `16e240d` **volcans** noirs côtelés à calotte blanche, lagunes en chapelets de bassins, **nuit de cinéma** (parois
+  sombres, cactus refroidis, phares qui portent à 60 m). Tout changement du relief d'une grande forme déplace les
+  routes de la génération 5 autour d'elle : les lieux de `--roads 30` changent alors dans ce désert.
+- Piège rencontré : dans `Place`, `width` est non nul sur tout le talus d'une route (jusqu'à 118 m du bord), pas
+  seulement sur la chaussée. Pour savoir si l'on est sur une route, lire `away` (mètres jusqu'au bord).
+
 ## Prochaine action
 
-Suivre « Prochaines actions » du suivi : formations intermédiaires en amas jusqu'au bord des routes (lots 81 à 83),
-arches géantes et racines du Chiendent (87, 88), outil des trente lieux au hasard (97), puis ravines, gradins,
-bosquets (84 à 86, 90), puis chaque désert (91 à 95). Regarder chaque étape depuis la caméra de conduite, refaire la
-galerie, pousser `wip/refonte`.
+Suivre « Prochaines actions » du suivi : crêtes dans les plaines (brouillon prêt : `src/ridges.ts`, à brancher dans
+`place()` et `relief()` de `src/worldgen.ts` comme les gradins), puis Namib, Mojave et Outback (93, 91, 94), ravines
+et descentes (84, 90), bibliothèque de compositions (89), puis mesure de performance avant le jalon 2. Regarder chaque étape depuis la
+caméra de conduite (`--roads 30`), refaire la galerie (`tools/gallery.mjs … --roads <dossier>`), pousser `wip/refonte`.
 
 ## Rappels qui évitent une erreur
 

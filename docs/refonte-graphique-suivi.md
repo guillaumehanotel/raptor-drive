@@ -16,13 +16,21 @@ et après (branche `wip/refonte`), réussies ou encore à reprendre, chacune ave
 commande après chaque étape visible :
 
 ```sh
-node tools/gallery.mjs bench-results/refonte/avant <dossier des photos « après »> --after "branche \`wip/refonte\` au commit \`<sha>\`"
+node tools/gallery.mjs bench-results/refonte/avant <dossier des photos « après »> --roads <dossier de --roads 30> --after "branche \`wip/refonte\` au commit \`<sha>\`"
 ```
 
-La branche `wip/refonte` est poussée sur GitHub après chaque étape (demande de Guillaume du 26/12 au soir), sans être
+Depuis le 26/12 au soir (commit `16e240d`), elle a treize scènes (l'Atacama au crépuscule en plus) et une seconde
+partie, **« Depuis la caméra de conduite »** : la planche des trente lieux de route tirés au hasard, plus neuf vues
+commentées, bonnes et mauvaises (`docs/galerie-refonte/routes.json` les nomme ; à revoir quand les routes bougent, car
+le tirage change avec elles). Verdict des trente lieux à `16e240d` : bons en Arizona (porte et arche, saguaros au
+bord), dans les tranchées de l'Outback et devant le volcan de l'Atacama ; encore plats et vides dans les plaines de
+l'Outback (21, 23, 25), sur le salar (16, 20) et dans le bassin du Mojave (28, 30). Un lieu du Namib (3) monte à
+432 appels de dessin contre 190 à 270 ailleurs : à comprendre.
+
+La branche `wip/refonte` est poussée sur GitHub après chaque étape (demande de Guillaume du 26/12), sans être
 fusionnée dans `main` avant le jalon 2.
 
-## Critique de la galerie par Guillaume (26/12/2026, tard le soir) : la priorité devient la composition
+## Critique de la galerie par Guillaume (26/12/2026) : la priorité devient la composition
 
 Texte complet à la fin de `docs/mission-refonte-graphique.md` (section « Critique de la galerie et nouvelle
 priorité »). Verdict : progression réelle (rendu global passé de 3 à 5,5 sur 10), fondations bonnes (couleur, falaises
@@ -234,29 +242,29 @@ matériaux et les ombres.
 | 77 | Nuit lisible | `[~]` | 08, 15 | `a828234` puis `e21b09c` : sous la lune la roche rouge restait rouge vif et le premier plan se couvrait de taches. La lune est plus bleue, les tons sombres et rouges perdent leur couleur (calcul glissé dans l'étalonnage, sans passe ni variable de plus), le relief exagéré du sable et des cailloux peints s'efface la nuit. Vu sur `border-night`, `border-road-night`, `arizona-night`. Reste : premier plan encore un peu rose face à la lune |
 | 78 | Ombres précalculées du relief sans dents de scie | `[~]` | 12 | `1bf68f9`, `src/survey.ts` : l'horizon de chaque point est sondé à des distances espacées de 16 % ; le bord d'une falaise tombait entre deux sondes, vu un cran trop loin d'un point à son voisin, et son ombre finissait en créneaux. Le bord est maintenant cherché par dichotomie (3 pas) entre les deux sondes. Vu au pied du volcan de l'Atacama : les créneaux deviennent des stries douces. Coût dans les workers : mesuré avec le trajet (mesure 10) |
 
-### Phase J — Composition des paysages (demandée le 26/12/2026 au soir)
+### Phase J — Composition des paysages (demandée le 26/12/2026)
 
 | Lot | Intitulé | État | Dépend de | Notes |
 |---|---|---|---|---|
-| 79 | Arbres de Josué procéduraux | `[~]` | 76 | `2808e91` : cinq âges, coudes, rosettes. Encore trop petits et trop clairsemés (critique : Mojave 4/10). |
+| 79 | Arbres de Josué procéduraux | `[~]` | 76 | `2808e91` : cinq âges, coudes, rosettes. `864e63a` : plus de 10 m de haut pour les plus vieux, dans les bosquets et au bord des routes. |
 | 80 | Buttes monumentales | `[~]` | 41 | `2c75aa0` : en génération 5, ce qui se regarde est rehaussé (tours de 150 à 220 m), rebord découpé en tours, aiguilles trois fois plus hautes. |
-| 81 | Formations de taille intermédiaire (5 à 40 m) : chicots, tours, dômes de granit | `[ ]` | 80 | Couche de relief posée après les routes, jusqu'au bord du bas-côté. |
-| 82 | Regroupements naturels : amas autour d'un rocher parent, espaces vierges | `[ ]` | 81 | |
-| 83 | Blocs de 1 à 5 m, à demi enterrés, éboulis au pied des falaises | `[ ]` | 81 | Modèles fabriqués au chargement, percutables. |
+| 81 | Formations de taille intermédiaire (5 à 40 m) : chicots, tours, dômes de granit | `[x]` | 80 | `2d8f032`, `src/outcrops.ts` : rochers de 4 à 78 m posés sur le sol après les routes, quatre natures (tours et cheminées, tas de granit, dos de baleine, cônes), une par désert. |
+| 82 | Regroupements naturels : amas autour d'un rocher parent, espaces vierges | `[x]` | 81 | `2d8f032` : familles (un grand rocher, ses petits alignés sur le grain du terrain), une famille au plus par case de 230 m, des districts entiers sans rien. **Portes** : une famille proche d'une route se pose à cheval dessus, un grand rocher de chaque côté. |
+| 83 | Blocs de 1 à 5 m, à demi enterrés, éboulis au pied des falaises | `[~]` | 81 | `864e63a` : blocs de 1 à 5 m enfoncés de 40 % au pied de chaque rocher de taille intermédiaire (`gather()` de `src/scatter.ts`). Reste : le pied des grandes falaises. |
 | 84 | Ravines et anciens lits de rivières | `[ ]` | | Les lits existants font 100 m de large pour 6 m de creux : illisibles. |
-| 85 | Végétation regroupée selon la géologie, buissons de plusieurs mètres, densités très variables | `[ ]` | 76, 83 | |
-| 86 | Ruptures de terrain : gradins, petites falaises, collines | `[ ]` | | |
-| 87 | Arches et rochers géants visibles de loin, route sous une arche | `[ ]` | | Les rochers en 3D existants font 17 à 29 m. |
-| 88 | Formations végétales du Chiendent : racines géantes, squelettes végétaux | `[ ]` | 87 | |
+| 85 | Végétation regroupée selon la géologie, buissons de plusieurs mètres, densités très variables | `[~]` | 76, 83 | `864e63a` : plantes à l'abri des rochers, bosquets propres à chaque désert (un au plus par case de 176 m, par districts entiers, plus nombreux près des routes), un groupe haut tous les 130 à 770 m le long des routes goudronnées, touffes peintes dans le sol jusqu'à l'horizon (`growth` de `src/biomes.ts`). |
+| 86 | Ruptures de terrain : gradins, petites falaises, collines | `[~]` | | `418b0ad`, `src/ledges.ts` : dans les plaines le sol monte d'un coup de 6 à 16 m le long d'une ligne sinueuse, reste plat derrière, remonte parfois une seconde fois ; pied en éboulis, rebord de roche nue. Par grandes contrées, dosé par désert (Outback et Arizona surtout, presque rien dans le Namib). Reste : collines douces. |
+| 87 | Arches et rochers géants visibles de loin, route sous une arche | `[~]` | | `aa930b6` : un « géant » par case de 1 150 m (`giantIn()` de `src/worldgen.ts`), jusqu'à trois fois la taille ordinaire ; 85 % sont des arches posées à cheval sur une route goudronnée, qui passe dessous. Reste : cheminées de fée géantes. |
+| 88 | Formations végétales du Chiendent : racines géantes, squelettes végétaux | `[~]` | 87 | `aa930b6` : racines géantes (arceaux noueux à épines, crosse haute à tête de chardon magenta), par districts, matière propre (`src/roots.ts`). Reste : écorce en relief de près, lueur des fleurs la nuit, racines à cheval sur une route. |
 | 89 | Bibliothèque de compositions (porte, canyon sec, oasis morte, champ de granit, forêt de cactus, vallée des géants, cratère contaminé, cimetière végétal, falaise suspendue…) | `[ ]` | 81 à 88 | Une partie existe déjà comme « grandes formes » (`src/features.ts`, `src/formations.ts`). |
-| 90 | Routes et paysages : ce que la route révèle | `[ ]` | 89 | Aujourd'hui le terrain est nivelé sur 57 à 118 m de chaque côté d'une route : c'est ce qui la rend plate. |
+| 90 | Routes et paysages : ce que la route révèle | `[~]` | 89 | `418b0ad` : la route garde son niveau, donc là où elle rencontre un gradin elle passe en tranchée entre deux parois de roche, à 12 à 26 m du bord. Avec les portes (`2d8f032`) et les arches à cheval (`aa930b6`), trois façons qu'a la route d'entrer dans un paysage. Reste : le terrain nivelé sur 57 à 118 m de chaque côté hors des gradins, les descentes dans une vallée. |
 | 91 | Mojave : forêts de Joshua exagérés, granit, bosquets, arbres morts, lits secs, terre craquelée | `[ ]` | 79, 81 | |
-| 92 | Atacama : sel polygonal marqué, lagunes turquoise, volcans noirs, reliefs multicolores, concrétions | `[ ]` | | |
+| 92 | Atacama : sel polygonal marqué, lagunes turquoise, volcans noirs, reliefs multicolores, concrétions | `[~]` | | `88bede1` : lagunes turquoise de quelques centaines de mètres sur les salars (eau d'une main de profondeur, liseré de croûte blanche, reflet du ciel ; on y roule comme dans du sable), sel moins blanc et teinté de rose et de gris, polygones plus marqués, veines minérales dans la roche (soufre, rouille, vert-de-gris, cendre, violet : les chaînes deviennent des montagnes rayées), cônes de cendre à cratère à la place des pyramides, ombre sur le sel qui n'est plus bleu vif. `16e240d` : volcans refaits (lave noire dès le pied, côtes et ravines, cratère ébréché, épaule d'un ancien évent, sommet de roche brûlée aux couleurs minérales, calotte blanche sur les grands), lagunes en chapelets de bassins de 100 à 400 m (la première version noyait 800 m de salar), eau laiteuse qui garde son turquoise vue de côté, ciel d'altitude plus profond et brume bleutée, lave noire aussi dans les lointains. La scène `atacama-volcano` est déplacée sur la rive d'un bassin. Ce changement de relief a déplacé des routes de l'Atacama en génération 5 (une route passe maintenant devant le volcan). Reste : concrétions sur le sel, sel encore très clair à midi. |
 | 93 | Namib : dunes gigantesques, crêtes fines, panaches de sable, bassins blancs, arbres noirs | `[ ]` | 26 | |
-| 94 | Outback : fin du « champ labouré », terre rouge compacte, gravier, argile craquelée, herbes jaunes | `[ ]` | | |
-| 95 | Nuit de cinéma : falaises et cactus moins éclairés, lune stylisée, voie lactée, brume basse, lueurs | `[ ]` | 77 | |
+| 94 | Outback : fin du « champ labouré », terre rouge compacte, gravier, argile craquelée, herbes jaunes | `[~]` | | `aa930b6` : rides du sable par plaques et dosées par désert (`ripples` de `src/biomes.ts`). `864e63a` : termitières de 1 à 8 m, spinifex doré. Reste : sol compact, gravier, argile craquelée, dos de baleine en roche sombre. |
+| 95 | Nuit de cinéma : falaises et cactus moins éclairés, lune stylisée, voie lactée, brume basse, lueurs | `[~]` | 77 | `16e240d` : moins de lumière du ciel (`ambient.night` 1,2 au lieu de 2,3), exposition de nuit 1,5 au lieu de 1,8, lune plus bleue ; tout ce qui est sombre et n'est pas bleu part vers un gris froid (`src/grade.ts` : avant, seul le rouge y partait, et les cactus restaient vert fluo) ; les parois raides sont assombries de nuit dans le shader du sol (une falaise face à la lune basse était l'objet le plus clair de l'image) ; phares posés plus haut et plus longs (le faisceau rasait le sol et mourait à 15 m, il porte à 60 m). Reste : voie lactée, contre-jour de lune, lueur des fleurs du Chiendent, brume basse. |
 | 96 | Strates moins régulières, surplombs | `[ ]` | 41 | |
-| 97 | Trente lieux tirés au hasard le long de plusieurs trajets, caméra de conduite | `[ ]` | | Mesure la qualité moyenne du monde, pas ses meilleurs endroits. |
+| 97 | Trente lieux tirés au hasard le long de plusieurs trajets, caméra de conduite | `[x]` | | `2d8f032` : `tools/reference-scenes.mjs --roads 30` (cinq lieux de route goudronnée par désert du monde 177, tirage déterministe), `--drive "x,z,cap"` pour un lieu choisi. Mesure la qualité moyenne du monde, pas ses meilleurs endroits. |
 
 ## Audit de l'existant (lot 00)
 
@@ -736,7 +744,7 @@ R=$PWD/bench-results/builds
 INTEGRATED=1 CORES=2 RUNS=3 QUERY="length=3000&still=2&event=none" OUT=bench-results/ride-refonte-10 VARIANTS="publie@$R/chiendent-final?render=no-zombies&gen=4 refonte-g4@$R/refonte-l?look=contrast&render=no-zombies&gen=4 refonte-g5@$R/refonte-l?look=contrast&render=no-zombies&gen=5" npm run ride
 ```
 
-**Décision de Guillaume du 26/12 au soir** : ce surcoût est accepté pour l'instant. La priorité passe à la
+**Décision de Guillaume du 26/12** : ce surcoût est accepté pour l'instant. La priorité passe à la
 transformation visible du paysage ; les performances restent surveillées (régressions importantes), les
 micro-optimisations attendent la phase de stabilisation.
 
@@ -807,7 +815,7 @@ Journal daté, la plus récente en haut.
 
 ## Où est le code (26/12/2026)
 
-Tout le code de la refonte est dans la branche locale `wip/refonte` (jamais poussée), partie de `4139ee5` :
+Tout le code de la refonte est dans la branche `wip/refonte` (poussée sur GitHub, jamais fusionnée), partie de `4139ee5` :
 `git log --oneline main..wip/refonte`. Elle a son propre dossier de travail (`git worktree list`). Derniers points de
 retour : `4c4eddc` (falaises massives, chaînes lointaines, style allégé), `8f21c26` (brume aux sommets, cailloux, voiles
 de sable sur la route). Puis `44650e2` (sable qui rampe allégé, `tools/ab.mjs`), `3a68c41` (réglage « Détails du
@@ -830,6 +838,15 @@ Depuis le relevé précédent, toujours dans `wip/refonte` : `05ae9bb` (dunes de
 dents de scie, `src/survey.ts`), `2098a2a` (pierres allégées), `e21b09c` (cailloux peints la nuit). Build de mesure :
 `refonte-l`. Générations 1 à 4 revérifiées identiques au bit près après ces commits (12 comparaisons de 30 000
 valeurs, 0 écart).
+
+Depuis la critique de la galerie (26/12), dans `wip/refonte`, qui est désormais **poussée sur GitHub**
+après chaque étape visible : `2d8f032` (rochers de taille intermédiaire en familles, `src/outcrops.ts` ; portes à
+cheval sur les routes ; outil `--roads`), `aa930b6` (géants : arche monumentale sur une route et racines du Chiendent,
+`giantIn()` de `src/worldgen.ts`, `src/roots.ts` ; rides du sable par plaques ; ombre du sable pâle), `864e63a`
+(bords de route composés, `gather()` de `src/scatter.ts` ; termitières et spinifex, `src/cactus.ts` ; touffes peintes
+dans le sol), `418b0ad` (gradins, `src/ledges.ts`, routes en tranchée), `88bede1` et `16e240d` (Atacama, volcans, nuit). Tout cela ne joue qu'en
+génération 5 (non publiée), sauf ce qui est purement de l'image (rides, touffes peintes, sel, veines minérales), qui
+vaut pour toutes les générations dans le style contrasté.
 
 Le style par défaut est `USUAL = 'legacy'` dans `src/look.ts` : fusionner la branche ne change rien à l'écran, sauf
 pendant les événements qui demandent des nuages (ils ont maintenant de vrais nuages au-dessus de leurs ombres). Un
@@ -969,13 +986,20 @@ node tools/reference-scenes.mjs bench-results/refonte/essais/<nom> --url http://
 
 ## Prochaines actions
 
-Ordre retenu après la critique du 26/12 au soir (composition d'abord, la vue de conduite comme juge) :
+Ordre retenu après la critique du 26/12 (composition d'abord, la vue de conduite comme juge) :
 
-1. Lots 81 à 83 : formations intermédiaires en amas, jusqu'au bord des routes ; blocs et éboulis.
-2. Lots 87 et 88 : arches et rochers géants, racines du Chiendent visibles de loin.
-3. Lot 97 : l'outil qui photographie trente lieux au hasard depuis la caméra de conduite, puis regarder.
-4. Lots 84 à 86 et 90 : ravines, gradins, collines, végétation en bosquets, ce que la route révèle.
-5. Lots 91 à 95 : Mojave, Atacama, Namib, Outback, nuit.
-6. Refaire la galerie (`tools/gallery.mjs`) et pousser `wip/refonte` après chaque étape visible.
-7. Jalon 2 seulement ensuite : seconde critique indépendante, shaders compilés sous l'écran de chargement, tests,
+Fait depuis : lots 81, 82, 97 ; en bonne partie 83, 85 à 88, 90, 92, 94 (voir la phase J). Reste, dans l'ordre :
+
+1. Crêtes (lot 86, en cours) : lignes de reliefs de 20 à 70 m dans les plaines, paroi sur éboulis d'un côté, longue
+   rampe de l'autre ; collines rondes là où la roche est tendre. C'est ce qui manque le plus aux vues de conduite.
+2. Namib (lot 93) : dunes plus hautes, cuvettes blanches à arbres morts ; Mojave (lot 91) : tas de granit plus gros,
+   lits secs ; Outback : dos de baleine en roche sombre, sol compact.
+3. Ravines et lits de rivières (lot 84), collines, descentes de route dans une vallée (lot 90).
+4. Bibliothèque de compositions (lot 89) : canyon sec, cirque, vallée des géants, cratère contaminé, falaise suspendue.
+5. Strates irrégulières et surplombs (lot 96) ; écorce des racines de près, cheminées de fée géantes.
+6. **Mesure de performance** de la branche contre le jeu publié (`npm run ride`) : pas refaite depuis les rochers
+   intermédiaires. Les appels de dessin montent à 250 à 270 dans les lieux chargés (budget : environ 230).
+7. Refaire la galerie (`tools/gallery.mjs`, option `--roads` pour les vues de conduite) et pousser `wip/refonte` après
+   chaque étape visible.
+8. Jalon 2 seulement ensuite : seconde critique indépendante, shaders compilés sous l'écran de chargement, tests,
    build, fusion dans `main` avec le style contrasté et la génération 5 par défaut, publication, vérification.

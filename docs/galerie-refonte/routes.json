@@ -1,0 +1,11 @@
+[
+  {"name": "road-10-arizona", "title": "Arizona : une porte de roche, puis une arche", "state": "réussie", "note": "Ce que la critique demandait : la route passe entre deux tours, et l'arche monumentale se découvre derrière, à 400 m. Tout est sorti du générateur, sans retouche."},
+  {"name": "road-07-arizona", "title": "Arizona : saguaros au bord, buttes au fond", "state": "réussie", "note": "Les groupes de cactus se tiennent près de l'accotement, les buttes ferment l'horizon sur trois plans."},
+  {"name": "road-18-atacama", "title": "Atacama : le volcan au bout de la route", "state": "réussie", "note": "Volcan noir côtelé à calotte blanche dans l'axe, champ de lave sombre, chaînes bleues en couches."},
+  {"name": "road-22-outback", "title": "Outback : la route en tranchée", "state": "réussie", "note": "Là où la route rencontre un gradin, elle le traverse entre deux parois de roche rayée, avec des blocs tombés au pied."},
+  {"name": "road-02-namib", "title": "Namib : tunnel entre deux dunes", "state": "correcte", "note": "Les dunes montent des deux côtés et la route passe dessous. Les crêtes pourraient être plus fines et plus hautes."},
+  {"name": "road-27-mojave", "title": "Mojave : arbres de Josué le long de la route", "state": "correcte", "note": "Le Mojave commence à se reconnaître à ce qui pousse au bord. Il lui manque du relief : c'est le chantier des crêtes."},
+  {"name": "road-25-outback", "title": "Outback : plaine rouge vide", "state": "à reprendre", "note": "Le défaut que la critique pointait : une surface plane, rien entre le premier plan et l'horizon. Les crêtes en cours visent ces lieux-là."},
+  {"name": "road-20-atacama", "title": "Atacama : salar plat", "state": "à reprendre", "note": "Le sel a sa matière et un bassin turquoise passe à gauche, mais rien ne ferme l'image."},
+  {"name": "road-30-mojave", "title": "Mojave : large route dans le bassin", "state": "à reprendre", "note": "Trop pâle et trop vide : ni vallée ni granit en vue."}
+]
