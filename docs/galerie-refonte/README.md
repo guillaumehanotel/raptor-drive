@@ -1,6 +1,6 @@
 # Refonte graphique : avant / après
 
-Une douzaine de scènes de référence, les réussies comme celles qui restent à reprendre. Mise à jour du 26/12/2026, branche `wip/refonte` au commit `16e240d`.
+Une douzaine de scènes de référence, les réussies comme celles qui restent à reprendre. Mise à jour du 26/12/2026, branche `wip/refonte` au commit `61fb90e`.
 
 - **Avant** : le jeu publié au début de la mission (génération 4 du monde, ancien style).
 - **Après** : la branche de travail, en génération 5 et dans le style contrasté (`?gen=5&look=contrast`).
@@ -48,7 +48,7 @@ La formation a du caractère (gradins, aiguilles, contreforts). Le plan intermé
 |---|---|
 | ![avant](avant/border-road-afternoon.webp) | ![après](apres/border-road-afternoon.webp) |
 
-La vue de conduite de référence. Depuis la critique : des pierres et des touffes au bord, des arbres de Josué, et au loin une racine géante du Chiendent à têtes magenta. Elle reste plate : c'est le chantier des crêtes en cours.
+La vue de conduite de référence. Depuis la critique : des pierres et des touffes au bord, des arbres de Josué, une ligne de reliefs à droite et, au loin, une racine géante du Chiendent à têtes magenta. Le sol entre la route et les reliefs reste trop nu.
 
 ## 🟡 Namib : dunes géantes le soir
 
@@ -88,7 +88,7 @@ Le rouge et la masse du monolithe portent l'image. Les rides du sable sont moins
 |---|---|
 | ![avant](avant/mojave-afternoon.webp) | ![après](apres/mojave-afternoon.webp) |
 
-Toujours le désert le moins identifiable depuis ce point de vue : bassin mauve, relief mou. Les arbres de Josué, les tas de granit et les bosquets sont arrivés le long des routes (voir les vues de conduite), pas encore ici.
+Toujours le désert le moins identifiable depuis ce point de vue : bassin mauve, relief mou. Les dômes de granit, les arbres de Josué et les lits creusés sont arrivés ailleurs (voir les lieux nés avec la génération 5 et les vues de conduite), pas encore ici.
 
 ## 🟢 Atacama : bassin turquoise et volcan, midi
 
@@ -113,6 +113,41 @@ Le même lieu au crépuscule : le bassin prend le violet du ciel, le volcan se d
 | ![avant](avant/arizona-night.webp) | ![après](apres/arizona-night.webp) |
 
 Nuit reprise depuis la critique (« cactus fluorescents, falaises trop éclairées ») : la paroi est une masse sombre, les cactus sont gris-bleu, les phares portent à une soixantaine de mètres et sont la seule lumière chaude. Reste : la Voie lactée, un contre-jour de lune sur les crêtes.
+
+# Paysages nés avec la génération 5
+
+Ces lieux n'existent pas dans le jeu publié : ce sont les crêtes, les dômes, les collines peintes et les lits
+creusés que le générateur pose désormais dans les plaines. Au même point, le jeu publié montre une plaine.
+
+## 🟢 Arizona : une barre de falaises et ses aiguilles
+
+![arizona-barrier-afternoon](lieux/arizona-barrier-afternoon.webp)
+
+Une ligne de falaises longue de plusieurs kilomètres, avec ses aiguilles détachées, son éboulis et ses saguaros au pied. Dans le jeu publié, on roule ici sur une plaine nue. C'est l'échelle qui manquait entre le caillou et la butte : des reliefs de 40 à 130 m, alignés.
+
+## 🟡 Mojave : dômes de granit ocre et arbres de Josué
+
+![mojave-heaps-afternoon](lieux/mojave-heaps-afternoon.webp)
+
+Le Mojave prend enfin un visage : granit ocre en dômes bosselés, bois clair d'arbres de Josué au pied, bloc isolé au premier plan. Reste à faire : des arbres plus grands et plus nombreux, un sol moins uniforme.
+
+## 🟡 Outback : deux dômes rouges et la fente entre eux
+
+![outback-walls-afternoon](lieux/outback-walls-afternoon.webp)
+
+Deux monolithes de grès rayé séparés par un passage étroit où l'on peut rouler. La masse et la couleur sont là. De près, la roche manque de détail et le sol reste trop régulier.
+
+## 🟡 Atacama : lagune turquoise au pied des collines peintes
+
+![atacama-lagoon-afternoon](lieux/atacama-lagoon-afternoon.webp)
+
+Une lagune de saumure dans un creux des collines aux couleurs minérales (soufre, rouille, rose, gris). L'eau est encore trop lisse et la berge trop nette.
+
+## 🔴 Atacama : collines peintes vues du salar
+
+![atacama-painted-afternoon](lieux/atacama-painted-afternoon.webp)
+
+Les couleurs existent mais, vues de près, les bandes sont trop larges et trop droites, et la roche devient floue. Il faut des bandes plus fines et plissées, et une échelle intermédiaire au pied (ravines, éboulis).
 
 # Depuis la caméra de conduite : trente lieux tirés au hasard
 
@@ -159,13 +194,19 @@ Les dunes montent des deux côtés et la route passe dessous. Les crêtes pourra
 
 ![road-27-mojave](routes/road-27-mojave.webp)
 
-Le Mojave commence à se reconnaître à ce qui pousse au bord. Il lui manque du relief : c'est le chantier des crêtes.
+Le Mojave se reconnaît à ce qui pousse au bord. Les arbres sont encore petits et clairsemés : le prochain chantier en fait de vrais bois.
 
-## 🔴 Outback : plaine rouge vide
+## 🟡 Mojave : lit de rivière à sec et crête de granit
+
+![road-28-mojave](routes/road-28-mojave.webp)
+
+À gauche, un ancien lit de rivière creusé entre deux berges ; à droite, une crête de granit avec ses arbres de Josué ; une arche au bout de la route. Trois échelles dans la même image, sorties du générateur.
+
+## 🟡 Outback : des dômes là où il n'y avait rien
 
 ![road-25-outback](routes/road-25-outback.webp)
 
-Le défaut que la critique pointait : une surface plane, rien entre le premier plan et l'horizon. Les crêtes en cours visent ces lieux-là.
+À la galerie précédente, ce lieu servait d'exemple du défaut : une plaine rouge vide. Les dômes de grès posés par le générateur encadrent maintenant la route sur trois plans. Le premier plan reste nu.
 
 ## 🔴 Atacama : salar plat
 
@@ -177,4 +218,4 @@ Le sel a sa matière et un bassin turquoise passe à gauche, mais rien ne ferme 
 
 ![road-30-mojave](routes/road-30-mojave.webp)
 
-Trop pâle et trop vide : ni vallée ni granit en vue.
+Quelques dômes de granit sont arrivés à droite, mais l'image reste pâle et vide au centre : ni bois, ni vallée dans l'axe.

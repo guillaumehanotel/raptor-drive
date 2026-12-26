@@ -10,7 +10,7 @@ Fiche courte pour une session qui arrive sans mémoire. Le détail est dans [ref
 4. `.claude/skills/performance/SKILL.md` avant de toucher à quoi que ce soit qui tourne à chaque image.
 5. `docs/suivi-chiendent.md` seulement pour un bug du Chiendent : cette mission-là est close.
 
-## Où on en est (26/12/2026, 20 h)
+## Où on en est (26/12/2026, 23 h)
 
 - **Chiendent : terminé, en ligne et vérifié** (`4ccae52` pour le code, `43a58bc` pour le suivi ; quatre familles).
   Jalon 1 atteint. Plus rien à faire dessus, sauf un bug signalé.
@@ -83,18 +83,24 @@ Texte complet à la fin de `docs/mission-refonte-graphique.md`, tableau des note
   sombres, cactus refroidis, phares qui portent à 60 m). Tout changement du relief d'une grande forme déplace les
   routes de la génération 5 autour d'elle : les lieux de `--roads 30` changent alors dans ce désert.
 - `b8aec89` **crêtes** (`src/ridges.ts`) : lignes de reliefs de 40 à 130 m dans les plaines, posées après les routes
-  (elles ne les déplacent pas), portes là où une route les croise, lits de rivière creusés (`wash()`), éboulis. Images
-  de travail et défauts connus : `docs/galerie-refonte/en-cours/README.md`.
+  (elles ne les déplacent pas), portes là où une route les croise, lits de rivière creusés (`wash()`), éboulis.
+- `1010f84` crêtes dosées par région (`ridged()` de `src/biomes.ts`), `61fb90e` **pied des crêtes sans fossé ni
+  dents de scie** (les gradins passent dessous, le pied s'évase), strates ondulées, granit ocre du Mojave, cinq lieux
+  de génération 5 dans les scènes de référence (`outback-walls`, `arizona-barrier`, `mojave-heaps`,
+  `atacama-painted`, `atacama-lagoon`).
+- **Mesures 12 et 13** (suivi, section des mesures) : tout le chantier de composition coûte 10 % d'images et 28 % de
+  calcul de terrain sur la puce intégrée de la tour ; les crêtes seules, 3 %. Attention : le build `refonte-l` date de
+  18h34 (`e21b09c`), avant tout ce chantier. Une passe de performance est due avant le jalon 2.
 - Piège rencontré : dans `Place`, `width` est non nul sur tout le talus d'une route (jusqu'à 118 m du bord), pas
   seulement sur la chaussée. Pour savoir si l'on est sur une route, lire `away` (mètres jusqu'au bord).
 
 ## Prochaine action
 
-Finir l'étape des crêtes (vérifier les scènes de référence après le dégagement des monuments, différencier les dômes
-du Mojave de ceux de l'Outback, dalles nues sur le revers des barres), **mesurer en roulant** (`npm run ride`, build
-`refonte-m` contre `refonte-l`), refaire la galerie, puis Mojave, Namib et Outback (91, 93, 94), bibliothèque de
-compositions (89), jalon 2. Regarder chaque étape depuis la
-caméra de conduite (`--roads 30`), refaire la galerie (`tools/gallery.mjs … --roads <dossier>`), pousser `wip/refonte`.
+Mojave (lot 91, noté 4 sur 10) : forêts de Joshua géants, terre craquelée des lacs secs, arbres morts monumentaux,
+formations du Chiendent. Puis Namib (93), Outback (94), les routes pâles du salar de l'Atacama, la bibliothèque de
+compositions (89), la passe de performance, le jalon 2. Regarder chaque étape depuis la caméra de conduite
+(`--roads 30`), refaire la galerie (`node tools/gallery.mjs bench-results/refonte/avant <après> --roads <dossier>
+--places <après>`), pousser `wip/refonte`.
 
 ## Rappels qui évitent une erreur
 

@@ -253,7 +253,7 @@ matériaux et les ombres.
 | 83 | Blocs de 1 à 5 m, à demi enterrés, éboulis au pied des falaises | `[~]` | 81 | `864e63a` : blocs de 1 à 5 m enfoncés de 40 % au pied de chaque rocher de taille intermédiaire (`gather()` de `src/scatter.ts`). Reste : le pied des grandes falaises. |
 | 84 | Ravines et anciens lits de rivières | `[~]` | | `b8aec89`, `wash()` de `src/worldgen.ts` : les lits existants (larges et presque plats, illisibles) sont creusés d'un chenal à fond de gravier entre deux berges de 4 à 6 m, posé après les routes (une route le passe à gué). 3 à 4 % des plaines. Vu en Arizona : le lit serpente entre les rochers. Reste : arbres le long des berges, ravines au pied des reliefs. |
 | 85 | Végétation regroupée selon la géologie, buissons de plusieurs mètres, densités très variables | `[~]` | 76, 83 | `864e63a` : plantes à l'abri des rochers, bosquets propres à chaque désert (un au plus par case de 176 m, par districts entiers, plus nombreux près des routes), un groupe haut tous les 130 à 770 m le long des routes goudronnées, touffes peintes dans le sol jusqu'à l'horizon (`growth` de `src/biomes.ts`). |
-| 86 | Ruptures de terrain : gradins, petites falaises, collines | `[~]` | | `418b0ad`, `src/ledges.ts` : dans les plaines le sol monte d'un coup de 6 à 16 m le long d'une ligne sinueuse, reste plat derrière, remonte parfois une seconde fois ; pied en éboulis, rebord de roche nue. Par grandes contrées, dosé par désert (Outback et Arizona surtout, presque rien dans le Namib). Reste : collines douces. `b8aec89`, `src/ridges.ts` : **crêtes**, des lignes de reliefs de 40 à 130 m dans les plaines, posées après les routes comme les gradins. Trois familles que chaque désert dose : barres à paroi et dalles (Arizona, Sahara), collines (Atacama), chapelets de dômes (Outback, Mojave). Première version trop timide (26 m au plus, 3 % du terrain, invisible depuis la route) : refaite en grand. Les abords des monuments restent dégagés sur 520 m (une crête masquait la butte étalon). Images : `docs/galerie-refonte/en-cours/`. |
+| 86 | Ruptures de terrain : gradins, petites falaises, collines | `[~]` | | `418b0ad`, `src/ledges.ts` : dans les plaines le sol monte d'un coup de 6 à 16 m le long d'une ligne sinueuse, reste plat derrière, remonte parfois une seconde fois ; pied en éboulis, rebord de roche nue. Par grandes contrées, dosé par désert (Outback et Arizona surtout, presque rien dans le Namib). Reste : collines douces. `b8aec89`, `src/ridges.ts` : **crêtes**, des lignes de reliefs de 40 à 130 m dans les plaines, posées après les routes comme les gradins. Trois familles que chaque désert dose : barres à paroi et dalles (Arizona, Sahara), collines (Atacama), chapelets de dômes (Outback, Mojave). Première version trop timide (26 m au plus, 3 % du terrain, invisible depuis la route) : refaite en grand. Les abords des monuments restent dégagés sur 520 m (une crête masquait la butte étalon). `61fb90e` : les gradins s'arrêtaient au pied des crêtes et y laissaient un fossé de 2 à 5 m que la grille du sol dessinait en dents de scie ; ils passent maintenant dessous, et le pied d'une crête s'évase dans la plaine sur une jupe d'éboulis. Dos des barres en gradins de couches, tas de granit pointus et ocre dans le Mojave. Images : section « Paysages nés avec la génération 5 » de `docs/galerie-refonte/`. |
 | 87 | Arches et rochers géants visibles de loin, route sous une arche | `[~]` | | `aa930b6` : un « géant » par case de 1 150 m (`giantIn()` de `src/worldgen.ts`), jusqu'à trois fois la taille ordinaire ; 85 % sont des arches posées à cheval sur une route goudronnée, qui passe dessous. Reste : cheminées de fée géantes. |
 | 88 | Formations végétales du Chiendent : racines géantes, squelettes végétaux | `[~]` | 87 | `aa930b6` : racines géantes (arceaux noueux à épines, crosse haute à tête de chardon magenta), par districts, matière propre (`src/roots.ts`). Reste : écorce en relief de près, lueur des fleurs la nuit, racines à cheval sur une route. |
 | 89 | Bibliothèque de compositions (porte, canyon sec, oasis morte, champ de granit, forêt de cactus, vallée des géants, cratère contaminé, cimetière végétal, falaise suspendue…) | `[ ]` | 81 à 88 | Une partie existe déjà comme « grandes formes » (`src/features.ts`, `src/formations.ts`). |
@@ -263,7 +263,7 @@ matériaux et les ombres.
 | 93 | Namib : dunes gigantesques, crêtes fines, panaches de sable, bassins blancs, arbres noirs | `[ ]` | 26 | |
 | 94 | Outback : fin du « champ labouré », terre rouge compacte, gravier, argile craquelée, herbes jaunes | `[~]` | | `aa930b6` : rides du sable par plaques et dosées par désert (`ripples` de `src/biomes.ts`). `864e63a` : termitières de 1 à 8 m, spinifex doré. Reste : sol compact, gravier, argile craquelée, dos de baleine en roche sombre. |
 | 95 | Nuit de cinéma : falaises et cactus moins éclairés, lune stylisée, voie lactée, brume basse, lueurs | `[~]` | 77 | `16e240d` : moins de lumière du ciel (`ambient.night` 1,2 au lieu de 2,3), exposition de nuit 1,5 au lieu de 1,8, lune plus bleue ; tout ce qui est sombre et n'est pas bleu part vers un gris froid (`src/grade.ts` : avant, seul le rouge y partait, et les cactus restaient vert fluo) ; les parois raides sont assombries de nuit dans le shader du sol (une falaise face à la lune basse était l'objet le plus clair de l'image) ; phares posés plus haut et plus longs (le faisceau rasait le sol et mourait à 15 m, il porte à 60 m). Reste : voie lactée, contre-jour de lune, lueur des fleurs du Chiendent, brume basse. |
-| 96 | Strates moins régulières, surplombs | `[ ]` | 41 | |
+| 96 | Strates moins régulières, surplombs | `[~]` | 41 | `61fb90e`, `src/ground.ts` : les couches peintes sur la roche ne sont plus de niveau, elles ondulent et pendent d'un côté puis de l'autre (trois ondes de 500 m à 3 km, 7 à 11 m d'amplitude). Vu sur la butte étalon : les bandes se courbent sans se décoller des gradins de la paroi. Reste : surplombs (le sol est une grille de hauteurs, un surplomb demande un objet posé). |
 | 97 | Trente lieux tirés au hasard le long de plusieurs trajets, caméra de conduite | `[x]` | | `2d8f032` : `tools/reference-scenes.mjs --roads 30` (cinq lieux de route goudronnée par désert du monde 177, tirage déterministe), `--drive "x,z,cap"` pour un lieu choisi. Mesure la qualité moyenne du monde, pas ses meilleurs endroits. |
 
 ## Audit de l'existant (lot 00)
@@ -744,6 +744,63 @@ R=$PWD/bench-results/builds
 INTEGRATED=1 CORES=2 RUNS=3 QUERY="length=3000&still=2&event=none" OUT=bench-results/ride-refonte-10 VARIANTS="publie@$R/chiendent-final?render=no-zombies&gen=4 refonte-g4@$R/refonte-l?look=contrast&render=no-zombies&gen=4 refonte-g5@$R/refonte-l?look=contrast&render=no-zombies&gen=5" npm run ride
 ```
 
+**Mesures 12 et 13, 26/12 au soir — tout le chantier de composition (builds `refonte-n` = `1010f84`, puis
+`refonte-o` = `61fb90e`).** Même trajet, mêmes réglages, trois tours, les trois versions tour à tour. Médianes de
+la mesure 13 (la 12 donne les mêmes chiffres à 1 % près) :
+
+| | Jeu publié (gén. 4) | Refonte à 18h34 (`refonte-l`, commit `e21b09c`) | Refonte avec la composition (`refonte-o`) |
+|---|---:|---:|---:|
+| Images par seconde | 111,2 | 93,8 (−16 %) | 83,9 (−25 %) |
+| Image médiane | 7,7 ms | 8,0 ms | 14,5 ms |
+| Carte graphique par image | 6,8 ms | 8,3 ms | 9,5 ms |
+| JavaScript par image | 3,6 ms | 4,0 ms | 4,3 ms |
+| Terrain, calcul par seconde de conduite | 151 ms | 149 ms | 192 ms (+28 %) |
+| Une parcelle, en moyenne | 6,7 ms | 6,7 ms | 8,6 ms |
+| Demande → en place, 95 % des cas | 50 ms | 53 ms | 71 ms |
+| Appels de dessin | 260 | 278 | 285 |
+| Triangles (trajet) | 256 000 | 272 000 | 297 000 |
+| Images de plus de 70 ms | 0 | 0 | 0 |
+| Monde complet et fin à 300 km/h | 100 % | 100 % | 100 % |
+
+**Ce que ces chiffres comparent vraiment.** `refonte-l` n'est pas « juste avant les crêtes » comme je l'avais
+écrit : il date de 18h34 (`e21b09c`), avant les rochers intermédiaires, les géants, les bords de route composés,
+les gradins, les lagunes, les volcans et les crêtes. L'écart mesuré est donc **le coût de tout le chantier de
+composition** : 10 % d'images en moins et 28 % de calcul de terrain en plus, sur cette puce graphique.
+
+- *L'image médiane passe de 8 à 14,5 ms* alors que la moyenne ne perd que 10 % : la carte graphique dépasse
+  maintenant la durée d'une image à 120 Hz (8,3 ms), et une image en retard attend le rafraîchissement suivant.
+  C'est un effet de seuil propre à cet écran et à cette puce ; ce qu'il faut regagner, c'est environ 1,2 ms de
+  carte graphique par image (25 000 triangles et 7 appels de dessin de plus dans la vue).
+- *Les crêtes elles-mêmes ne coûtent presque rien* : les 809 calculs de parcelles du trajet, rejoués un par un
+  hors du jeu avec le code de chaque version (même ordre, même oubli des caches que le worker), prennent
+  3 320 ms à 18h34, 4 160 à 4 290 ms juste avant les crêtes (`16e240d`) et 4 270 à 4 510 ms avec (+3 %).
+- *D'où viennent les 28 %*, d'après le même rejeu : chercher les géants (les routes de chaque case de 1 150 m
+  sont lues pour y poser une arche) pèse 10 % du total ; rochers, gradins, crêtes, lits et lagunes réunis 5 % ;
+  le reste est dans les grandes parcelles de 512 m (+50 %) et dans la pose des objets (bosquets, blocs au pied
+  des rochers : une parcelle d'objets passe de 0,5 à 1 ms).
+- *Affichage coupé* (`render=no-ground,no-props,…`), l'écart de calcul reste le même (165 à 181 contre 219 à
+  226 ms par seconde) : ce n'est pas la carte graphique qui ralentit le worker.
+- Une première version des crêtes demandait « dans quel désert suis-je ? » pour chaque point du sol : mesure 11
+  (build `refonte-m` = `b8aec89`, `bench-results/ride-refonte-11`), 84,2 images par seconde et 220 ms de terrain
+  par seconde. Corrigé dans `1010f84` : le dosage est lu dans les recettes de région, déjà en cache.
+
+**Deux erreurs de ma part, corrigées ici** : j'ai attribué ce surcoût aux crêtes, puis aux abords dégagés des
+monuments (« les routes des districts voisins »). Aucune des deux explications ne tient devant le rejeu. Le
+changement fait sur ces abords (`court()` de `src/worldgen.ts`) reste, parce qu'il est plus simple et sans marche
+aux frontières de district (vérifié sur 32 000 points), pas parce qu'il rend le jeu plus rapide.
+
+**À faire avant le jalon 2** (publication sur `main`) : une passe de performance sur ce chantier. Leviers repérés :
+la recherche des géants, la pose des objets par parcelle, les triangles ajoutés (rochers, bosquets, géants).
+
+```sh
+R=$PWD/bench-results/builds
+INTEGRATED=1 CORES=2 RUNS=3 QUERY="length=3000&still=2&event=none" OUT=bench-results/ride-refonte-13 VARIANTS="publie@$R/chiendent-final?render=no-zombies&gen=4 refonte-l@$R/refonte-l?look=contrast&render=no-zombies&gen=5 cretes@$R/refonte-o?look=contrast&render=no-zombies&gen=5" npm run ride
+```
+
+(Le rejeu hors du jeu est une sonde temporaire : elle charge `src/survey.ts` et `src/worldgen.ts` dans une page du
+serveur de développement de chaque version et appelle `survey.sheet()` et `survey.tile()` pour les 809 parcelles
+relevées dans `bench-results/ride-refonte-13/results.json`.)
+
 **Décision de Guillaume du 26/12** : ce surcoût est accepté pour l'instant. La priorité passe à la
 transformation visible du paysage ; les performances restent surveillées (régressions importantes), les
 micro-optimisations attendent la phase de stabilisation.
@@ -844,7 +901,7 @@ après chaque étape visible : `2d8f032` (rochers de taille intermédiaire en fa
 cheval sur les routes ; outil `--roads`), `aa930b6` (géants : arche monumentale sur une route et racines du Chiendent,
 `giantIn()` de `src/worldgen.ts`, `src/roots.ts` ; rides du sable par plaques ; ombre du sable pâle), `864e63a`
 (bords de route composés, `gather()` de `src/scatter.ts` ; termitières et spinifex, `src/cactus.ts` ; touffes peintes
-dans le sol), `418b0ad` (gradins, `src/ledges.ts`, routes en tranchée), `88bede1` et `16e240d` (Atacama, volcans, nuit), `b8aec89` (crêtes, `src/ridges.ts`, lits de rivière creusés). Tout cela ne joue qu'en
+dans le sol), `418b0ad` (gradins, `src/ledges.ts`, routes en tranchée), `88bede1` et `16e240d` (Atacama, volcans, nuit), `b8aec89` (crêtes, `src/ridges.ts`, lits de rivière creusés), `1010f84` (crêtes dosées par région dans `src/biomes.ts`, lues en cache par `src/geography.ts`), `61fb90e` (pied des crêtes sans fossé, `court()` et `FLARE` de `src/worldgen.ts` ; strates ondulées ; cinq lieux de génération 5 dans `tools/reference-scenes.json`). Builds de mesure : `refonte-m`, `refonte-n`, `refonte-o`. Tout cela ne joue qu'en
 génération 5 (non publiée), sauf ce qui est purement de l'image (rides, touffes peintes, sel, veines minérales), qui
 vaut pour toutes les générations dans le style contrasté.
 
@@ -990,16 +1047,16 @@ Ordre retenu après la critique du 26/12 (composition d'abord, la vue de conduit
 
 Fait depuis : lots 81, 82, 97 ; en bonne partie 83, 85 à 88, 90, 92, 94 (voir la phase J). Reste, dans l'ordre :
 
-1. Crêtes (lot 86, en cours) : lignes de reliefs de 20 à 70 m dans les plaines, paroi sur éboulis d'un côté, longue
-   rampe de l'autre ; collines rondes là où la roche est tendre. C'est ce qui manque le plus aux vues de conduite.
-2. Namib (lot 93) : dunes plus hautes, cuvettes blanches à arbres morts ; Mojave (lot 91) : tas de granit plus gros,
-   lits secs ; Outback : dos de baleine en roche sombre, sol compact.
-3. Ravines et lits de rivières (lot 84), collines, descentes de route dans une vallée (lot 90).
-4. Bibliothèque de compositions (lot 89) : canyon sec, cirque, vallée des géants, cratère contaminé, falaise suspendue.
-5. Strates irrégulières et surplombs (lot 96) ; écorce des racines de près, cheminées de fée géantes.
-6. **Mesure de performance** de la branche contre le jeu publié (`npm run ride`) : pas refaite depuis les rochers
-   intermédiaires. Les appels de dessin montent à 250 à 270 dans les lieux chargés (budget : environ 230).
-7. Refaire la galerie (`tools/gallery.mjs`, option `--roads` pour les vues de conduite) et pousser `wip/refonte` après
-   chaque étape visible.
-8. Jalon 2 seulement ensuite : seconde critique indépendante, shaders compilés sous l'écran de chargement, tests,
+1. Mojave (lot 91) : noté 4 sur 10 par la critique. Forêts de Joshua géants, terre craquelée des lacs secs, arbres
+   morts monumentaux, formations du Chiendent ; les tas de granit ocre sont posés (`61fb90e`).
+2. Namib (lot 93) : dunes plus hautes à crêtes fines, cuvettes blanches à arbres morts, sable soufflé ; Outback
+   (lot 94) : sol compact, gravier, argile craquelée ; Atacama : routes du salar encore pâles et vides.
+3. Bibliothèque de compositions (lot 89) : cratère contaminé, cirque, vallée des géants, oasis morte, falaise
+   suspendue ; descentes de route dans une vallée (lot 90).
+4. Surplombs (lot 96), écorce des racines de près, cheminées de fée géantes, arbres le long des lits (lot 84).
+5. **Passe de performance avant le jalon 2** : le chantier de composition coûte 10 % d'images et 28 % de calcul de
+   terrain (mesures 12 et 13). Leviers : recherche des géants, pose des objets par parcelle, triangles ajoutés.
+6. Refaire la galerie (`tools/gallery.mjs`, options `--roads` et `--places`) et pousser `wip/refonte` après chaque
+   étape visible.
+7. Jalon 2 seulement ensuite : seconde critique indépendante, shaders compilés sous l'écran de chargement, tests,
    build, fusion dans `main` avec le style contrasté et la génération 5 par défaut, publication, vérification.
