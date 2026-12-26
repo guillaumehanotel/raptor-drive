@@ -20,7 +20,7 @@ export interface Feature {
 }
 
 /** What a feature does to a place: `cover` 1 replaces the ground, `height` stands above its level. */
-export interface Shape { cover: number; height: number; rock: number; basalt: number; floor: number; salt?: number }
+export interface Shape { cover: number; height: number; rock: number; basalt: number; floor: number; salt?: number; scree?: number }
 
 /** Where features may stand, and how often. */
 export interface FeatureRule { kind: FeatureKind; forms: Landform[]; chance: number }
@@ -42,6 +42,28 @@ const ROOM = { x: 1536, z: 840, halfX: 640, halfZ: 610 };
 
 /** Foot to top of a cliff made of two hard layers: talus, wall, ledge, wall. In 0..1, out 0..1. */
 export const CLIFF = spline([[0, 0], [0.26, 0.1], [0.34, 0.16], [0.52, 0.54], [0.68, 0.58], [0.86, 0.97], [1, 1]]);
+
+/**
+ * From generation 5 on, a cliff is a wall of hard rock standing on a slope of soft beds, worn back and buried in its
+ * own rubble at the foot. `wall`: m from the foot toward the rock, `height`: m. Out: the share of the height reached,
+ * how much of the place is bare rock, and how much is rubble.
+ */
+export function butte(wall: number, height: number, x: number, z: number, seed: number): { rise: number; rock: number; scree: number } {
+  if (wall <= 0) return { rise: 0, rock: 0, scree: 0 };
+  // The slope climbs higher under some parts of the wall than under others, at about 33 degrees.
+  const share = 0.38 + 0.3 * perlin(x / 170, z / 170, seed + 5), width = share * height / 0.65, along = Math.min(1, wall / width);
+  // The wall is far from following the foot: wide alcoves and headlands, then buttresses that stand out of it.
+  const face = Math.min(wall - 4, wall - width + 30 * perlin(x / 140, z / 140, seed + 7) + 12 * (1 - 2.1 * Math.abs(perlin(x / 37, z / 37, seed + 6))));
+  const sheer = smoothstep(0, 6, face);
+  // Soft beds wear into small steps.
+  const bed = share * along ** 1.2 * height / STEP, slope = (bed + 0.5 * (Math.floor(bed) + smoothstep(0.15, 0.75, bed - Math.floor(bed)) - bed)) * STEP / height;
+  // The cap is not one table: parts of it stand a storey higher.
+  const top = 0.72 + 0.22 * smoothstep(0.02, 0.1, perlin(x / 230, z / 230, seed + 8));
+  const rock = Math.max(smoothstep(-1.5, 2.5, face), 0.85 * smoothstep(0.3, 0.55, along));
+  return { rise: slope + (top - share) * sheer + 0.06 * smoothstep(6, 70, face), rock, scree: (1 - rock) * smoothstep(0, 0.12, along) };
+}
+/** m, how high the steps of soft beds are. */
+const STEP = 4.5;
 
 /** The feature of district (i, j), whose south-west junction is at (x0, z0). `formAt` tells what the region is made of. */
 export function featureOf(
@@ -93,7 +115,8 @@ export function featureIn(
 
 const superellipse = (u: number, v: number) => (Math.abs(u) ** 2.6 + Math.abs(v) ** 2.6) ** (1 / 2.6);
 
-export function shapeOf(f: Feature, x: number, z: number): Shape | null {
+/** `risen`: from generation 5 on, cliffs stand on their rubble (see `butte`). */
+export function shapeOf(f: Feature, x: number, z: number, risen = false): Shape | null {
   const [dx, dz] = [x - f.x, z - f.z];
   const d = Math.hypot(dx, dz);
   if (d >= f.radius) return null;
@@ -101,7 +124,7 @@ export function shapeOf(f: Feature, x: number, z: number): Shape | null {
   const [u, v] = [dx * c - dz * s, dx * s + dz * c];
   const edge = smoothstep(f.radius, f.radius * 0.96, d); // whatever the outline, nothing is left at the radius
   const uneven = perlin(x / 75, z / 75, f.seed) * 0.045 + perlin(x / 210, z / 210, f.seed + 1) * 0.07;
-  if (isFormation(f.kind)) return formationShape(f, u, v, d, uneven);
+  if (isFormation(f.kind)) return formationShape(f, u, v, d, uneven, risen ? { x, z } : null);
   if (f.kind === 'volcano' || f.kind === 'cinder') {
     const t = d / f.radius, rim = f.kind === 'volcano' ? 0.17 : 0.24;
     const gullies = perlin(dx / Math.max(d, 1) * 5, dz / Math.max(d, 1) * 5, f.seed + 2) * smoothstep(0.05, 0.35, t) * smoothstep(1, 0.6, t);
@@ -116,20 +139,28 @@ export function shapeOf(f: Feature, x: number, z: number): Shape | null {
     const body = smoothstep(1, 0.72, e + ribs * smoothstep(0.6, 0.9, e)) ** 0.8;
     return { cover: edge * smoothstep(1.02, 0.94, e), height: edge * f.height * body * (0.84 + 0.16 * (1 - Math.min(1, e * e))), rock: edge * smoothstep(1.01, 0.96, e), basalt: 0, floor: 0 };
   }
-  let wall: number, floor = 0; // m from the foot of the cliff, toward the rock
+  // m from the foot of the cliff, toward the rock: on the side that shows from far, and on the side one drives along.
+  let outside: number, inside = Infinity, floor = 0;
   if (f.kind === 'gates') {
     // Two towers of rock, and a way between them.
     const side = v < 0 ? -1 : 1;
     const e = superellipse(u / (f.radius * 0.58), (v - side * (f.radius * 0.45 + 21)) / (f.radius * 0.45));
-    wall = (1 - e - uneven * 0.8) * f.radius * 0.45;
+    outside = (1 - e - uneven * 0.8) * f.radius * 0.45;
     floor = smoothstep(26, 18, Math.abs(v)) * smoothstep(f.radius * 0.6, f.radius * 0.6 - 12, Math.abs(u));
   } else {
     // A bowl in a block of rock, with a single door.
-    const inner = d - f.radius * (0.52 + uneven), outer = f.radius * (0.93 + uneven) - d;
-    const door = u > 0 ? Math.abs(v + 18 * Math.sin(u / 60)) - 17 : Infinity;
-    wall = Math.min(inner, outer, door);
-    floor = smoothstep(6, -6, Math.min(inner, door)) * smoothstep(0, 30, outer);
+    const inner = d - f.radius * (0.52 + uneven), door = u > 0 ? Math.abs(v + 18 * Math.sin(u / 60)) - 17 : Infinity;
+    outside = f.radius * (0.93 + uneven) - d;
+    inside = Math.min(inner, door);
+    floor = smoothstep(6, -6, inside) * smoothstep(0, 30, outside);
   }
-  const rise = CLIFF(wall / 44) * edge;
-  return { cover: smoothstep(f.radius, f.radius * 0.93, d), height: f.height * rise, rock: smoothstep(0.03, 0.12, rise), basalt: 0, floor: floor * edge };
+  const cover = smoothstep(f.radius, f.radius * 0.93, d);
+  if (!risen) {
+    const rise = CLIFF(Math.min(outside, inside) / 44) * edge;
+    return { cover, height: f.height * rise, rock: smoothstep(0.03, 0.12, rise), basalt: 0, floor: floor * edge };
+  }
+  // Rubble on the outside only: the walls one drives along stay walls.
+  const out = butte(outside, f.height, x, z, f.seed), within = CLIFF(inside / 44), sheer = within < out.rise;
+  const rise = Math.min(out.rise, within) * edge;
+  return { cover, height: f.height * rise, rock: sheer ? smoothstep(0.03, 0.12, rise) : out.rock, scree: sheer ? 0 : out.scree * edge, basalt: 0, floor: floor * edge };
 }

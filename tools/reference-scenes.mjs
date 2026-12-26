@@ -1,6 +1,6 @@
 // The reference scenes of the graphic overhaul, from any build: the real game runs, then one picture per scene.
 //
-//   node tools/reference-scenes.mjs [out] [--build dist] [--only name,name] [--size 1920x1080] [--integrated] [--list]
+//   node tools/reference-scenes.mjs [out] [--build dist] [--only name,name] [--size 1920x1080] [--integrated] [--list] [--gen 4]
 //   node tools/reference-scenes.mjs [out] --scout "177:14107,-3593 42:-1262,2279" [--away 600] [--hour 16.6] [--up 1.7]
 //   node tools/reference-scenes.mjs [out] --url http://127.0.0.1:5173/ [--query "look=dusk"] [--looks legacy,dusk]
 //
@@ -13,6 +13,7 @@
 // The scenes are in tools/reference-scenes.json: a place, an hour, a view (chase, cabin, ground, air, foot), sometimes a
 // weather event, a speed or an inner resolution. Each picture is what the player sees, without the interface.
 // out/sheet.jpg puts them side by side, out/scenes.json says how each one was made and what the game was drawing.
+// --gen takes every scene in that generation of the world instead of its own: the same places, as an older or newer relief makes them.
 // Events do not start by themselves here (?event=none): only what a scene asks for happens.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
@@ -23,10 +24,11 @@ const args = process.argv.slice(2), flag = (name, fallback) => { const i = args.
 const has = (name) => { const i = args.indexOf('--' + name); if (i >= 0) args.splice(i, 1); return i >= 0; };
 const build = flag('build', 'dist'), only = flag('only', ''), [width, height] = flag('size', '1920x1080').split('x').map(Number), integrated = has('integrated'), list = has('list');
 const scouted = flag('scout', ''), away = Number(flag('away', 600)), scoutHour = Number(flag('hour', 16.6)), eye = Number(flag('up', 1.7));
+const forced = Number(flag('gen', 0));
 const url = flag('url', ''), looks = flag('looks', '').split(',').filter(Boolean), query = [flag('query', ''), looks.length ? 'environment-lab' : ''].filter(Boolean).join('&');
 const out = args[0] ?? 'bench-results/reference';
 const library = JSON.parse(await readFile(new URL('./reference-scenes.json', import.meta.url), 'utf8'));
-const scenes = library.scenes.filter((scene) => !only || only.split(',').includes(scene.name)).map((scene) => ({ gen: 4, view: 'chase', gas: 0, wait: 5, scale: 1, ...library.places[scene.place], ...scene }));
+const scenes = library.scenes.filter((scene) => !only || only.split(',').includes(scene.name)).map((scene) => ({ gen: 4, view: 'chase', gas: 0, wait: 5, scale: 1, ...library.places[scene.place], ...scene, ...(forced ? { gen: forced } : {}) }));
 if (list) { for (const s of scenes) console.log(`${s.name.padEnd(26)} ${s.desert.padEnd(17)} ${String(s.hour).padEnd(5)} ${s.view.padEnd(7)} ${s.event ?? ''}`); process.exit(0); }
 if (!scenes.length) throw new Error('No scene of that name: see tools/reference-scenes.json');
 const HIDDEN = 'body > :not(#scene), body > :not(#scene) * { visibility: hidden !important }';
@@ -148,7 +150,7 @@ try {
   if (scouted) {
     for (const spot of scouted.trim().split(/\s+/)) {
       const [seed, at] = spot.split(':'), [x, z] = at.split(',').map(Number), cell = { width: 640, height: Math.round(640 * height / width) };
-      const pictures = await page.evaluate(around, { seed: Number(seed), gen: 4, x, z, away, hour: scoutHour, up: eye }), tiles = [];
+      const pictures = await page.evaluate(around, { seed: Number(seed), gen: forced || 4, x, z, away, hour: scoutHour, up: eye }), tiles = [];
       for (const [k, url] of pictures.entries()) tiles.push({ input: await sharp(Buffer.from(url.split(',')[1], 'base64')).resize(cell.width, cell.height).toBuffer(), left: (k % 4) * cell.width, top: Math.floor(k / 4) * cell.height });
       const file = `${out}/scout-${seed}_${x}_${z}-${away}-${scoutHour}.jpg`;
       await sharp({ create: { width: cell.width * 4, height: cell.height * 2, channels: 3, background: '#000' } }).composite(tiles).jpeg({ quality: 86 }).toFile(file);

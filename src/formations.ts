@@ -1,4 +1,4 @@
-import type { Feature, Shape } from './features';
+import { butte, type Feature, type Shape } from './features';
 import { hash, perlin, smoothstep, spline } from './noise';
 
 /**
@@ -44,11 +44,18 @@ const face = (f: Feature) => ({ foot: 0.66 * f.radius, top: 0.12 * f.radius });
 const NECK = 0.72;
 
 /** What a formation does to a place: (u, v) in its axes, `d` m from its middle, `uneven` a slow noise around 0. */
-export function formationShape(f: Feature, u: number, v: number, d: number, uneven: number): Shape {
+export function formationShape(f: Feature, u: number, v: number, d: number, uneven: number, risen: { x: number; z: number } | null = null): Shape {
   const r = f.radius, t = d / r, edge = smoothstep(r, r * 0.95, d), H = f.height;
-  const cliff = (wall: number, thick: number, floor: number): Shape => {
-    const rise = WALL(wall / thick) * edge;
-    return { cover: smoothstep(1, 0.9, t), height: H * rise, rock: smoothstep(0.03, 0.12, rise), basalt: 0, floor: floor * edge };
+  /** `outside`: m from the foot of the side that shows from far; `inside`: of the walls one drives along. */
+  const cliff = (outside: number, inside: number, thick: number, floor: number): Shape => {
+    const cover = smoothstep(1, 0.9, t);
+    if (!risen) {
+      const rise = WALL(Math.min(outside, inside) / thick) * edge;
+      return { cover, height: H * rise, rock: smoothstep(0.03, 0.12, rise), basalt: 0, floor: floor * edge };
+    }
+    // From generation 5 on, rubble at the foot of what shows from far: the walls one drives along stay walls.
+    const out = butte(outside, H, risen.x, risen.z, f.seed), within = WALL(inside / thick), sheer = within < out.rise, rise = Math.min(out.rise, within) * edge;
+    return { cover, height: H * rise, rock: sheer ? smoothstep(0.03, 0.12, rise) : out.rock, scree: sheer ? 0 : out.scree * edge, basalt: 0, floor: floor * edge };
   };
   switch (f.kind) {
     case 'meteor': {
@@ -61,7 +68,7 @@ export function formationShape(f: Feature, u: number, v: number, d: number, unev
     }
     case 'split': {
       const e = block(u / (0.92 * r), v / (0.64 * r)) + uneven * 0.6, across = Math.abs(v - slot(f, u)) - slotWidth(u) - 3 * perlin(u / 19, v / 40, f.seed + 2);
-      return cliff(Math.min((1 - e) * 0.5 * r, across * 1.7), 44, smoothstep(5, -3, across) * smoothstep(0, 0.08, 1 - e));
+      return cliff((1 - e) * 0.5 * r, across * 1.7, 44, smoothstep(5, -3, across) * smoothstep(0, 0.08, 1 - e));
     }
     case 'ramp': {
       const top = climbed(f), e = block(u / (0.9 * r), v / (0.6 * r)) + uneven * 0.55, body = WALL((1 - e) * 0.5 * r / 44);
@@ -79,7 +86,7 @@ export function formationShape(f: Feature, u: number, v: number, d: number, unev
     case 'dryfall': {
       const e = block(u / (0.92 * r), v / (0.82 * r)) + uneven * 0.6, pool = d - 54 - 26 * uneven;
       const across = u > 0 ? Math.abs(v - gully(u)) - (19 + 24 * u / r) : Infinity, inner = Math.min(pool, across);
-      const shape = cliff(Math.min((1 - e) * 0.5 * r, inner * 1.5), 40, smoothstep(5, -3, inner));
+      const shape = cliff((1 - e) * 0.5 * r, inner * 1.5, 40, smoothstep(5, -3, inner));
       // On the top, the bed of the river that used to fall here.
       if (u < -30) shape.height -= 8 * smoothstep(20, 7, Math.abs(v - 16 * Math.sin(u / 46))) * smoothstep(0.6, 0.95, shape.height / H);
       shape.salt = 0.9 * smoothstep(33, 26, d + 60 * uneven);

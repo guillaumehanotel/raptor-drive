@@ -40,6 +40,8 @@ const WORN = spline([[0.08, 0], [0.32, 1]]);
 const SAND = spline([[-0.4, 0], [-0.12, 0.45], [0.15, 0.9], [0.4, 1]]);
 // Talus at the foot, cliff, ledge, second cliff, flat top.
 const MESA = spline([[0.16, 0], [0.3, 6], [0.335, 9], [0.39, 27], [0.56, 31], [0.6, 47], [1.1, 52]]);
+/** From generation 5 on: the foot keeps its place, then a cone of rubble, the wall of the hard cap, and its top. In 0..1 each. */
+const APRON = spline([[0.16, 0], [0.3, 6]]), TALUS = spline([[0.3, 0], [0.4, 1]]), CAP = spline([[0.4, 0], [0.418, 0.9], [0.5, 1]]);
 
 /** Edge of the tablelands, from the share of the region to the share of the height: two walls and a ledge. */
 const BRINK = spline([[0.36, 0], [0.47, 0.1], [0.49, 0.16], [0.512, 0.54], [0.565, 0.58], [0.59, 0.97], [0.62, 1]]);
@@ -215,7 +217,7 @@ export class World {
     let height = level;
 
     // Mountain chains: spines several kilometers long, side by side, with spurs, ravines and a gravel skirt.
-    let rock = 0, skirt = 0;
+    let rock = 0, skirt = 0, scree = 0; // scree: rubble at the foot of a cliff
     if (r.range > 0) {
       const spine = 1 - Math.abs(perlin((wx * 0.94 + wz * 0.34) / 2100, (wz * 0.94 - wx * 0.34) / 5600, s + 55)) * 3;
       const strength = r.range * live;
@@ -244,13 +246,44 @@ export class World {
         outline += r.bold * (fbm(wx / 980, wz / 980, 2, s + 71) * 1.1 + 0.1 * perlin(wx / 120, wz / 120, s + 72) - crack * 0.7);
       }
       outline += r.cover;
-      let mesa = MESA(outline) * smoothstep(0.05, 0.1, river) * live;
-      if (mesa > 0) {
-        // Strata: hard layers stand out as small steps.
-        const layer = mesa / 5.5;
-        mesa = lerp(mesa, 5.5 * (Math.floor(layer) + smoothstep(0.1, 0.7, layer - Math.floor(layer))), 0.6);
-        rock = Math.max(rock, smoothstep(5, 9, mesa) * smoothstep(0.1, 0.4, r.mesa));
-        height += mesa * r.mesa;
+      const open = smoothstep(0.05, 0.1, river) * live;
+      if (this.gen > 4) {
+        if (outline > 0.16 && open > 0) {
+          // A hard cap on a slope of soft beds. No two alike: the slope climbs more or less high, the cap is more or less thick, some have a second one.
+          let mesa = APRON(outline), bare = 0;
+          if (outline > 0.3) {
+            // Soft beds wear into small steps.
+            const up = TALUS(outline), bed = 19 * (0.55 + 0.9 * smoothstep(-0.4, 0.4, perlin(wx / 800, wz / 800, s + 63))) * up ** 1.2 / 4.5;
+            mesa += 4.5 * (bed + 0.5 * (Math.floor(bed) + smoothstep(0.15, 0.75, bed - Math.floor(bed)) - bed));
+            bare = 0.85 * smoothstep(0.3, 0.55, up);
+            scree = smoothstep(0.3, 0.33, outline);
+          }
+          if (outline > 0.34) {
+            // Alcoves go into the wall, and what is left between two of them stands out as a buttress.
+            const notched = outline + 0.03 * smoothstep(0.34, 0.38, outline) * (0.4 - 2.1 * Math.abs(perlin(wx / 37, wz / 37, s + 62)));
+            const wall = CAP(notched);
+            if (wall > 0) {
+              const cap = 21 * (0.7 + 1.1 * smoothstep(-0.4, 0.4, perlin(wx / 610, wz / 610, s + 64)));
+              mesa += cap * wall + 5 * smoothstep(0.5, 1.1, outline);
+              if (notched > 0.6) mesa += 0.6 * cap * smoothstep(-0.1, 0.25, perlin(wx / 700, wz / 700, s + 65)) * smoothstep(0.6, 0.618, notched);
+              bare = Math.max(bare, smoothstep(0.1, 0.5, wall));
+            }
+          }
+          bare *= smoothstep(0.1, 0.4, r.mesa) * open;
+          rock = Math.max(rock, bare);
+          scree *= (1 - bare) * open;
+          mesa *= open;
+          height += mesa * r.mesa;
+        }
+      } else {
+        let mesa = MESA(outline) * open;
+        if (mesa > 0) {
+          // Strata: hard layers stand out as small steps.
+          const layer = mesa / 5.5;
+          mesa = lerp(mesa, 5.5 * (Math.floor(layer) + smoothstep(0.1, 0.7, layer - Math.floor(layer))), 0.6);
+          rock = Math.max(rock, smoothstep(5, 9, mesa) * smoothstep(0.1, 0.4, r.mesa));
+          height += mesa * r.mesa;
+        }
       }
     }
     // Tablelands, cut by two networks of canyons that cross each other: whoever enters by one finds a way out.
@@ -295,20 +328,20 @@ export class World {
     const dry = smoothstep(0.085, 0.02, river) * (1 - 0.85 * sand * (1 - rugged)) * (1 - basin) * (1 - salt);
     const bed = Math.max(dry * (1 - r.table), gorge);
     let dunes = 0;
-    if (r.dunes > 0) dunes = this.dunes(x, z, s) * r.dunes * sand * (1 - worn * 0.6) * (1 - rugged * 0.5) * (1 - rock) * (1 - 0.8 * bed) * (1 - salt);
-    let gravel = Math.max((1 - smoothstep(0.1, 0.5, sand)) * (1 - salt), bed * 0.8) * (1 - rock);
+    if (r.dunes > 0) dunes = this.dunes(x, z, s) * r.dunes * sand * (1 - worn * 0.6) * (1 - rugged * 0.5) * (1 - rock) * (1 - 0.8 * bed) * (1 - salt) * (1 - scree);
+    let gravel = Math.max((1 - smoothstep(0.1, 0.5, sand)) * (1 - salt), bed * 0.8, 0.9 * scree) * (1 - rock);
     const detail = fbm(x / 48, z / 48, 4, s + 80) * (0.5 + 1.3 * rugged + 0.8 * gravel + 1.2 * rock) * (1 - 0.95 * salt) * r.rough;
 
     height += 0.86 * dunes + giant - bed * (1 - gorge) * 6 * Math.min(1, r.swell * 1.5) + detail * (0.85 + 0.32 * basalt) * (1 - 0.7 * gorge);
     const feature = shapes && this.settled ? this.featureAt(x - this.offsetX, z - this.offsetZ) : null;
-    const shape = feature && shapeOf(feature, x - this.offsetX, z - this.offsetZ);
+    const shape = feature && shapeOf(feature, x - this.offsetX, z - this.offsetZ, this.gen > 4);
     if (shape) {
       const pan = shape.salt ?? 0;
       height = lerp(height, level + detail * 0.8 * (1 - 0.95 * pan), shape.cover) + shape.height;
       rock = Math.max(rock * (1 - shape.cover), shape.rock);
       basalt = Math.max(basalt, shape.basalt);
       if (shape.basalt) salt *= 1 - shape.basalt;
-      gravel = Math.max(gravel * (1 - shape.rock), 0.6 * shape.basalt);
+      gravel = Math.max(gravel * (1 - shape.rock), 0.6 * shape.basalt, 0.9 * (shape.scree ?? 0));
       return { height, rock, salt: Math.max(pan, salt * (1 - shape.cover)), gravel: gravel * (1 - pan), heat, trail: Math.max(bed * (1 - shape.cover), shape.floor), road: 0, axis: 0, width: 0, reserve: 0, mud: -basalt };
     }
 

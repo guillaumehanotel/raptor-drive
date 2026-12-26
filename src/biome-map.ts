@@ -20,10 +20,10 @@ export interface BiomeMap {
  * 3: the roads are a network of their own, and no longer follow a grid. 4: curiosity. How the drive begins, where places
  * hide, what one does there and what lies between the roads are composed.
  */
-export type Generation = 1 | 2 | 3 | 4;
-export const LATEST: Generation = 4;
+export type Generation = 1 | 2 | 3 | 4 | 5;
+export const LATEST: Generation = 5;
 /** The one a link asks for. Links older than `gen` have a seed alone. */
-export const generationOf = (gen: string | null): Generation => (gen === '4' ? 4 : gen === '3' ? 3 : gen === '2' ? 2 : 1);
+export const generationOf = (gen: string | null): Generation => (gen === '5' ? 5 : gen === '4' ? 4 : gen === '3' ? 3 : gen === '2' ? 2 : 1);
 
 export const pure = (biome: number): Weights => PURE[biome];
 const PURE = BIOMES.map((_, n) => Float64Array.from(BIOMES, (_, k) => +(k === n)));
