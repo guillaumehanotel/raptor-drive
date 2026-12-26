@@ -21,7 +21,7 @@
     "atacama-painted": {"seed": 177, "x": 1064, "z": -13976, "heading": 45, "desert": "Atacama", "what": "painted hills above the cracked salt (fifth generation only)"},
     "atacama-lagoon": {"seed": 177, "x": 966, "z": -13740, "heading": 90, "desert": "Atacama", "what": "a turquoise lagoon under the painted hills (fifth generation only)"},
     "mojave-wood": {"seed": 177, "x": 10508, "z": 21759, "heading": 135, "desert": "Mojave", "what": "a wood of Joshua trees, ancient ones in its heart (fifth generation only)"},
-    "mojave-playa": {"seed": 177, "x": 5280, "z": 18400, "heading": 225, "desert": "Mojave", "what": "a dry lake of cracked clay (fifth generation only)"}
+    "mojave-playa": {"seed": 177, "x": 5250, "z": 18150, "heading": 185, "desert": "Mojave", "what": "a dry lake of cracked clay (fifth generation only)"}
   },
   "scenes": [
     {"name": "namib-noon", "place": "namib-start", "hour": 12, "view": "chase"},

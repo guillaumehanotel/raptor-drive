@@ -635,7 +635,7 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
               vec4 tuft = texture2D(uStoneMap, vGroundPos.xz / ${TUFTS.toFixed(1)}, -1.0);
               float told = 1.0 - smoothstep(1.0, 3.2, pixel * ${(1024 / TUFTS / 0.7).toFixed(3)});
               float least = 1.0 - 0.56 * growth.a * fields;
-              float grown = mix(0.17 * growth.a * fields, smoothstep(least - 0.1, least + 0.12, tuft.z), told) * smoothstep(9.0, 30.0, vViewPosition.z);
+              float grown = mix(0.17 * growth.a * fields, smoothstep(least - 0.1, least + 0.12, tuft.z), told) * smoothstep(18.0, 70.0, vViewPosition.z); // (close by, a disc of paint is seen flat: the real tufts stand there)
               // A tuft is a dome: its side toward the light is bright, the other one dark. Flat, it would be a stain.
               float lit = 1.0;
               #if NUM_DIR_LIGHTS > 0

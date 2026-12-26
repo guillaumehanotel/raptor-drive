@@ -216,8 +216,9 @@ export class World {
   /** Terrain before sand slides, with the level start area. */
   place(x: number, z: number): Place {
     const p = this.raw(x + this.offsetX, z + this.offsetZ);
-    const r = Math.hypot(x, z);
+    const r = Math.hypot(x, z), pan = this.pan;
     if (r < START.blend) p.height = lerp(this.startHeight, p.height, smoothstep(START.flat, START.blend, r));
+    const level = p.height;
     this.atlas.shape(p, x, z);
     if (this.gen > 4) {
       const bare = p.rock;
@@ -227,6 +228,12 @@ export class World {
       this.lagoon(p, x, z, p.away ?? 1e9);
     }
     if (this.outcrops) this.stand(p, x, z, smoothstep(3, 14, p.away ?? 1e9));
+    if (pan > 0 && Math.abs(p.height - level) > 0.3) {
+      // A claypan is level ground: it does not climb the talus of a butte, nor hang on the side of a cutting.
+      const gone = pan * smoothstep(0.3, 1.2, Math.abs(p.height - level));
+      p.salt = Math.max(0, p.salt - gone);
+      p.gravel = Math.max(p.gravel, 0.8 * gone * (1 - p.rock));
+    }
     return p;
   }
 
@@ -251,6 +258,7 @@ export class World {
 
   private readonly step: Step = { rise: 0, rock: 0, scree: 0 };
   private readonly crest: Ridge = { rise: 0, rock: 0, scree: 0 };
+  private pan = 0; // how much of the salt of the last point of raw() is a claypan of the hard ground
   /**
    * An arroyo cut into the wide bed of a dry river: a flat floor of gravel between two banks a few metres high, that
    * shows from far where the water ran. A road fords it.
@@ -561,12 +569,13 @@ export class World {
 
     // Hard ground in sheets between the sand: packed earth and gravel, and at the heart of the widest a claypan.
     let sheet = 0;
+    this.pan = 0;
     if (this.gen > 4 && !this.seeking && r.pavement > 0.02) {
       const wide = perlin(x / 330, z / 330, s + 86) + 0.4 * perlin(x / 90, z / 90, s + 87) + 0.45 * (r.pavement - 1);
       sheet = smoothstep(-0.08, 0.14, wide) * Math.min(1, r.pavement * 1.4) * (1 - smoothstep(0.2, 0.7, r.dunes));
       const pan = smoothstep(0.44, 0.54, wide) * live * (1 - rock) * (1 - scree);
       if (pan > 0) {
-        salt = Math.max(salt, pan);
+        if (pan > salt) { this.pan = pan - salt; salt = pan; }
         height -= 0.7 * pan;
       }
     }
