@@ -780,6 +780,8 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         #ifdef USE_ENVMAP
         // As rough as can be: it mirrors the sky from the same place, as blurred, as the light it gets from it.
         vec3 around = getIBLIrradiance(geometryNormal);
+        // Grey tar would take the pure blue of the sky in the shade, and a shadow on the road would read as paint.
+        if (asphalt > 0.0) around = mix(around, vec3(dot(around, vec3(0.3, 0.59, 0.11))), 0.55 * asphalt);
         iblIrradiance += around;
         radiance += around * RECIPROCAL_PI;
         #endif`)
