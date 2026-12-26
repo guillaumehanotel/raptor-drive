@@ -8,34 +8,41 @@ Fiche courte pour une session qui arrive sans mémoire. Le détail est dans [ref
 2. Cette fiche, puis `docs/refonte-graphique-suivi.md`.
 3. `docs/idees-graphismes.md` (les 74 lots et les références).
 4. `.claude/skills/performance/SKILL.md` avant de toucher à quoi que ce soit qui tourne à chaque image.
-5. `docs/suivi-chiendent.md` si la mission Chiendent n'est pas close (elle passe avant).
+5. `docs/suivi-chiendent.md` seulement pour un bug du Chiendent : cette mission-là est close.
 
-## Où on en est (26/12/2026, 9h40)
+## Où on en est (26/12/2026, 14h)
 
-- **Chiendent, en ligne et vérifié** : `adc7993` (trois familles, manières, banque évoluée, plafond de foule), preuves
-  dans `docs/suivi-chiendent.md`.
-- **Chardon roulant (quatrième famille)** : un sous-agent le construit dans le dossier de travail principal, sans commit
-  ni push (état dans `docs/suivi-chiendent.md`, section LOT 16). Après une interruption, commencer par `git status` et
-  `git diff` : ce qu'il a laissé n'est ni vérifié ni commité. Ne rien publier sans `tsc`, `test-chiendent`,
-  `check-chiendent` et planches regardées.
-- **Retouches du Flétri** : faites et testées (110 tests sur 110) dans la branche locale `wip/fletri-retouches` (un seul
-  fichier, `src/chiendent/species/wilted.ts`), jamais poussée. Planches dans `bench-results/fletri/` (`v4-*`). Reste :
-  fusionner après le Chardon, régénérer la banque (`node tools/chiendent/bank.mjs --count 36`), `check-chiendent`,
-  publier.
+- **Chiendent : terminé, en ligne et vérifié** (`4ccae52` pour le code, `43a58bc` pour le suivi ; quatre familles).
+  Jalon 1 atteint. Plus rien à faire dessus, sauf un bug signalé.
 - **Refonte graphique** : le code est dans la branche locale `wip/refonte` (jamais poussée ; `git worktree list` pour
-  son dossier, `git log --oneline main..wip/refonte` pour ce qu'elle contient). Faits : valeurs artistiques
-  centralisées (`src/look.ts`), étalonnage sans passe de plus, laboratoire `?environment-lab`, cumulus et leurs ombres,
-  trois directions artistiques dont B (`contrast`) retenue, air de chaque désert, sable et strates retravaillés. Le
-  style par défaut reste `legacy` (image du jeu publié), mais le sable et les strates changent dès la fusion. Rien
-  n'est encore mesuré en performance. Détail dans le suivi, sections « Où est le code » et « Expériences ».
+  son dossier, `git log --oneline main..wip/refonte` pour ce qu'elle contient ; `main` y a été fusionné le 26/12,
+  `b8be543`). Faits et commités : valeurs artistiques centralisées (`src/look.ts`), étalonnage sans passe de plus,
+  laboratoire `?environment-lab`, cumulus et leurs ombres (sol, décor, lointains), trois directions artistiques dont
+  B (`contrast`) retenue, air de chaque désert, sable et strates retravaillés, sable qui rampe au sol.
+- **En cours, pas encore commité dans la branche** (commencer par `git status` et `git diff` dans son dossier) :
+  1. allègements du style contrasté (pente des cumulus écrite dans leur carte, quatre tranches, ombre des nuages aux
+     sommets du sol, sable rampant en une lecture, une division de moins dans l'étalonnage) et un interrupteur par
+     effet dans `?render=` ;
+  2. falaises en roche massive : joints verticaux, blocs tournés chacun à sa façon (`blocks()` dans `src/ground.ts`) ;
+  3. chaînes lointaines peintes sur l'horizon du ciel, une silhouette par désert (`uRanges` dans `src/sky.ts`,
+     `ranges` dans `src/look.ts`).
+  Les points 2 et 3 n'ont pas encore été regardés à l'image : ne pas les croire sur parole.
+- **Performance** : mesurée sur la puce intégrée de la tour seulement. L'ancien style de la branche coûte comme le jeu
+  publié ; le style contrasté coûtait +13 % de temps de carte graphique avant allègement. Chiffres et commandes dans
+  le suivi, section « Mesures de performance ».
+- Le style par défaut reste `legacy` (image du jeu publié), mais le sable et les strates changent dès la fusion.
 
 ## Prochaine action
 
-1. Finir et publier le Chiendent (Chardon, Flétri, validation finale, rapport en 15 points).
-2. Mesurer `wip/refonte` contre le build publié (`bench-results/builds/refonte-avant`) sur la puce intégrée de la tour.
-3. Finir la scène de la frontière Arizona / Mojave (phase 2) : sable soufflé par le vent, lointains, pierres et
-   plantes ; vérifier à pied, en mouvement, en demi-résolution.
-4. Fusionner `wip/refonte` dans `main`, publier, vérifier la production, puis passer `contrast` par défaut (jalon 2).
+1. Regarder les falaises et les chaînes lointaines sur les scènes de référence (`node tools/reference-scenes.mjs
+   <dossier> --url http://127.0.0.1:5180/ --looks contrast --only border-afternoon,arizona-side-afternoon,…`), corriger,
+   recommencer. Puis midi, nuit, crépuscule, demi-résolution, à pied, en roulant.
+2. Mesurer de nouveau (`npm run ride`, jeu publié contre refonte, sans puis avec créatures), viser un style contrasté
+   au prix du jeu publié. Compiler les nouveaux shaders sous l'écran de chargement (`src/warmup.ts`).
+3. Critique indépendante de la scène par un sous-agent (sans lui donner mes conclusions).
+4. Fusionner `wip/refonte` dans `main` (style par défaut encore `legacy`), tests, build, publier, vérifier la
+   production ; puis passer `contrast` par défaut (jalon 2), mêmes contrôles.
+5. Ensuite : pierres et plantes du premier plan, profil des mesas (falaise puis talus), ce qui demande la génération 5.
 
 ## Rappels qui évitent une erreur
 

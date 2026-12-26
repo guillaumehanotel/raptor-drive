@@ -42,7 +42,7 @@ matériaux et les ombres.
 
 | Jalon | État | Commit | Vérifié en production |
 |---|---|---|---|
-| 1. Chiendent terminé et fonctionnel | en cours (quatrième famille en fabrication) | — | — |
+| 1. Chiendent terminé et fonctionnel | **atteint le 26/12/2026** (quatre familles, 144 génomes) | `4ccae52` (code), `43a58bc` (suivi) | oui, le 26/12 à 12h16 : `check-online` et `check-lab` passent sur le site (preuves dans `docs/suivi-chiendent.md`) |
 | 2. Première refonte artistique convaincante | à faire | — | — |
 | 3. Refonte complète des environnements | à faire | — | — |
 | 4. Stabilisation et optimisations finales | à faire | — | — |
@@ -51,9 +51,9 @@ matériaux et les ombres.
 
 | Phase | Contenu | État |
 |---|---|---|
-| 0 | Audit, captures et performances de référence, bibliothèque de scènes | `[~]` audit et étude des références lancés le 26/12 |
-| 1 | Laboratoire `?environment-lab` | `[ ]` |
-| 2 | Une première scène exceptionnelle (frontière Mojave / Arizona), trois directions comparées | `[ ]` |
+| 0 | Audit, captures et performances de référence, bibliothèque de scènes | `[x]` audit, références, 24 scènes, première mesure de référence (section « Mesures de performance ») |
+| 1 | Laboratoire `?environment-lab` | `[~]` ouvert et utilisé pour les captures ; caméra libre, vues gardées et export pas encore éprouvés |
+| 2 | Une première scène exceptionnelle (frontière Mojave / Arizona), trois directions comparées | `[~]` direction B retenue ; restent les falaises, les lointains, le premier plan, puis midi, nuit, demi-résolution, vitesse, à pied |
 | 3 | Feuille de route complète (les 74 lots) | `[ ]` |
 | 4 | Une identité pour chacun des six déserts | `[ ]` |
 | 5 | Le désert raconte le Chiendent (narration par le décor) | `[ ]` |
@@ -67,10 +67,10 @@ matériaux et les ombres.
 | 00 | Audit complet du moteur graphique actuel | `[x]` | — | Fait le 26/12 par lecture du code (section « Audit de l'existant ») ; les faiblesses visuelles restent à confirmer sur capture (lot 02) |
 | 01 | Analyse des projets Three.js de référence | `[x]` | — | Fait le 26/12 : Strada, sable et dunes, lumière, ciel et roches (« Références étudiées »). Code lu, rien d'exécuté ni de mesuré |
 | 02 | Constitution de scènes fixes de référence | `[x]` | 00 | Fait le 26/12 : 24 scènes (`tools/reference-scenes.json`), outil `tools/reference-scenes.mjs`, images « avant » regardées (section « Scènes de référence ») |
-| 03 | Benchmarks CPU/GPU et mémoire | `[ ]` | 02 | Outils existants : `npm run ride`, `tools/bench.mjs`, `tools/check-departure.mjs` |
+| 03 | Benchmarks CPU/GPU et mémoire | `[~]` | 02 | Trois mesures sur la puce intégrée de la tour (section « Mesures de performance »). `tools/bench.mjs` accepte `INTEGRATED=1` et `CORES=2`. Reste : mémoire sur un long trajet, et tout le portable |
 | 04 | Création du laboratoire graphique | `[~]` | 00 | `?environment-lab`, dans la branche locale `wip/refonte` (`src/environment-lab.ts`). Vérifié sur image : panneau, changement de lieu, réglage en direct, cinq vues de diagnostic du sol, statistiques. Pas encore essayés : caméra libre, vues enregistrées, touche de comparaison, export des valeurs |
 | 05 | Centralisation des paramètres environnementaux | `[~]` | 00 | `src/look.ts` dans `wip/refonte` : un « style » = ambiances du jour, air par désert, ambiance, brume, ciel, étalonnage. Le style `legacy` rend l'image du jeu publié (écart moyen ≤ 0,2 sur 255 là où le ciel ne bouge pas). À fusionner dans `main` |
-| 06 | Mise en place de profils graphiques indépendants | `[ ]` | 00, 05 | |
+| 06 | Mise en place de profils graphiques indépendants | `[~]` | 00, 05 | Un interrupteur par effet nouveau dans `?render=` (`no-cumulus`, `no-cloud-shade`, `no-creep`, `plain-sand`, `no-grade`) : ils servent à mesurer, et serviront de briques aux profils. Pas encore de profils nommés ni de réglage dans le menu |
 
 ### Phase B — Direction artistique et lumière
 
@@ -90,7 +90,7 @@ matériaux et les ombres.
 |---|---|---|---|---|
 | 14 | Refonte du ciel procédural | `[ ]` | 07, 11 | |
 | 15 | Plusieurs familles de nuages | `[~]` | 14 | Cumulus ajoutés aux cirrus (`src/clouds.ts`, `wip/refonte`) : voir « Expériences ». Reste : coût à mesurer, nuit, contre-jour, part de ciel couverte par désert |
-| 16 | Ombres nuageuses cohérentes | `[~]` | 15 | L'ombre au sol lit la même carte que le nuage du ciel, décalée vers le soleil. Sol, véhicule et personnage ; pas encore les objets du décor ni le relief lointain |
+| 16 | Ombres nuageuses cohérentes | `[~]` | 15 | L'ombre lit la même carte que le nuage du ciel, décalée vers le soleil : sol (aux sommets), objets du décor (un point par objet), relief lointain, véhicule et personnage. Reste : les créatures, et un contrôle au soleil rasant |
 | 17 | Perspective atmosphérique | `[~]` | 07, 11 | Brume à deux teintes dans `wip/refonte` : poussière chaude près, bleu sur le relief lointain, milieu dégagé (`fog.clear`, `dust`, `blue`) |
 | 18 | Voile de poussière au ras du sol | `[ ]` | 17 | |
 | 19 | Amélioration du skyline et des transitions | `[ ]` | 17 | |
@@ -120,7 +120,7 @@ matériaux et les ombres.
 | 33 | Champ de vent unifié | `[ ]` | 05 | |
 | 34 | Détection des crêtes | `[ ]` | 22 | |
 | 35 | Panaches de sable | `[ ]` | 33, 34 | |
-| 36 | Sable rampant au niveau du sol | `[ ]` | 33 | |
+| 36 | Sable rampant au niveau du sol | `[~]` | 33 | Des filets de sable clair courent au sol et en travers de la route quand le vent forcit, s'arrêtent sous la pluie et sur sol mouillé. Une lecture de texture. Reste : le voir en mouvement, et le lier au champ de vent unifié (lot 33) |
 | 37 | Rafales localisées | `[ ]` | 33 | |
 | 38 | Tourbillons et éléments emportés | `[ ]` | 33 | |
 | 39 | Mirages thermiques | `[ ]` | 08 | |
@@ -450,12 +450,68 @@ Les faiblesses annoncées par l'audit se voient, et quelques-unes s'y ajoutent.
 
 ## Mesures de performance
 
-À remplir. Chaque ligne dit : la scène ou le parcours, la carte graphique, la résolution, le profil de qualité, l'avant,
-l'après, et la commande qui reproduit la mesure.
+Toutes ces mesures sont prises sur **la puce intégrée de la tour** (AMD Radeon du Ryzen 7 7700X, Chrome sous Windows,
+deux cœurs laissés au navigateur). **Ce n'est pas le portable de référence** (Intel UHD 620), qui est plus lent : elles
+disent ce qu'un changement coûte en proportion, pas le nombre d'images par seconde que Guillaume verra.
+
+La méthode qui tranche est le trajet (`npm run ride` : 3 km à 300 km/h, vue à 1 200 m, demi-résolution, le vrai jeu) :
+d'un passage à l'autre la scène se tient à 0,1 ms près, sauf quand la puce change de régime (la passe de flou, toujours
+identique, passe alors de 0,52 à 0,70 ms : c'est le témoin à regarder). Le banc à l'arrêt (`tools/bench.mjs`, pleine
+résolution) varie de 5 à 10 % entre deux passages identiques : il ne départage pas des écarts de cette taille.
+
+**Mesure 1, 26/12 vers 12h45 (`bench-results/ride-refonte-1`) — avec les créatures, trois passages.**
+
+| | jeu publié (`4ccae52`) | refonte, ancien style | refonte, style contrasté |
+|---|---:|---:|---:|
+| Images par seconde | 106,9 | 98,8 (−8 %) | 97,7 (−9 %) |
+| Carte graphique, la scène (ms par image) | 6,3 | 6,9 | 7,2 |
+| JavaScript par image (ms) | 4,4 | 4,8 | 4,7 |
+
+L'écart de l'ancien style ne se retrouve pas sans les créatures (mesure 2) : il vient de ce que fait la horde d'un
+passage à l'autre (corps au sol, donc physique et dessin), pas du décor. Compté à part sur les deux builds, quatre
+trajets chacun : 20 à 38 corps éveillés en moyenne selon le passage, sans écart entre les builds. **À retenir : mesurer
+le décor avec `render=no-zombies`, et ne comparer deux builds avec créatures que sur cinq passages ou plus.**
+
+**Mesure 2, 26/12 de 13h05 à 13h35 (`bench-results/ride-refonte-2`) — sans créatures, un interrupteur par effet.**
+
+| Variante | Scène (ms par image), les trois passages | Lecture |
+|---|---|---|
+| jeu publié | 6,58 · 6,58 · 6,65 | référence |
+| refonte, ancien style | 6,46 · 6,50 · 6,63 | le sable retravaillé, les strates en formations et le sable qui rampe ne coûtent rien de mesurable |
+| … sans les teintes du sable (`plain-sand`) | 6,31 · 6,38 · 6,75 | dans le bruit |
+| … sans le sable qui rampe (`no-creep`) | 6,21 · 6,65 · 6,75 | dans le bruit |
+| refonte, style contrasté | 7,41 · 7,46 · 7,46 | **+13 %** : c'est le style qui coûte, pas le sol |
+| … sans les cumulus (`no-cumulus`) | 6,75 · 7,19 · 7,28 | environ un tiers du surcoût |
+| … sans l'ombre des nuages (`no-cloud-shade`) | 6,83 · 6,84 · 7,31 | environ un tiers |
+| … sans l'étalonnage (`no-grade`) | 6,76 · 6,82 · 7,30 | environ un tiers |
+
+Commande :
+
+```sh
+R=bench-results/builds/refonte-b
+INTEGRATED=1 CORES=2 RUNS=3 QUERY="length=3000&still=2" VARIANTS="avant@bench-results/builds/chiendent-final?render=no-zombies contraste@$R?look=contrast&render=no-zombies sans-cumulus@$R?look=contrast&render=no-zombies,no-cumulus" npm run ride
+```
+
+**Ce qui a été allégé ensuite (mesure 3 à venir).**
+
+- Cumulus : la pente de la densité est écrite dans la carte (canaux vert et bleu), le ciel ne la relit plus ; quatre
+  tranches au lieu de cinq (comparées de près, `bench-results/refonte/work/opt-2-layers.jpg` : pas de différence
+  visible). Sept lectures de texture par point de ciel → cinq.
+- Ombre des nuages : calculée aux sommets du sol et non plus à chaque point (une ombre de nuage fait des dizaines de
+  mètres de flou, un sommet tous les quelques mètres suffit).
+- Sable qui rampe : une lecture au lieu de deux (des filets qui courent dans les couloirs des traînées déjà lues).
+- Étalonnage : une division de moins. Une formule sans puissance et à une seule division a été cherchée par
+  ajustement numérique (`grade-fit`, hors dépôt) : elle s'écarte de 3 niveaux sur 255 en moyenne et jusqu'à 70 sur des
+  couleurs vives, donc écartée ; la courbe par canal est gardée.
 
 ### À vérifier sur le portable de référence
 
-À remplir au fil des lots : tout ce qui n'a pu être mesuré que sur la tour.
+Tout ce qui précède n'a été mesuré que sur la tour. À faire sur le portable (i7-8665U, UHD 620, Chrome Linux, 1920×1080) :
+
+1. `npm run ride` du jeu publié contre la refonte (`?look=contrast`), pour le chiffre réel en images par seconde.
+2. Le même avec `&render=no-cumulus`, puis `no-cloud-shade`, puis `no-grade` : sur une puce Intel le calcul pèse plus
+   que les lectures de texture, la répartition du coût peut différer de celle de la tour.
+3. Un relevé F8 en jouant vraiment (les mesures automatiques ne disent rien du ressenti).
 
 ## Décisions artistiques et techniques
 
