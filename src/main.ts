@@ -1,4 +1,5 @@
 import { installGrade } from './grade';
+import { Landscape } from './landscape';
 import { LAB, look, lookName, LOOKS, setLook } from './look';
 import '@fontsource/atkinson-hyperlegible/latin-400.css';
 import '@fontsource/atkinson-hyperlegible/latin-700.css';
@@ -176,6 +177,7 @@ async function main(): Promise<void> {
   renderer.shadowMap.enabled = !!render.shadows;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   installGrade(renderer);
+  const landscape = new Landscape();
 
   const scene = new THREE.Scene();
   const HAZE = { near: 80, share: 0.25, least: 150 }; // m where it begins, at most this share of the sight, m always left by the weather
@@ -977,7 +979,7 @@ async function main(): Promise<void> {
   }
 
   // Hooks for automated checks (headless browser).
-  (window as unknown as { __game: unknown }).__game = { render, hero, map, help, hints, facts, clearness, garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming.size > 0 || !prepared.get(car)!.finished; }, journal, visits, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get detail() { return detail; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, gilbert, debris, leftovers, scene, radio, player, RAPIER, look: { names: Object.keys(LOOKS), name: lookName, get value() { return look; }, set: setLook, use: (name: string) => { if (Object.hasOwn(LOOKS, name)) setLook(LOOKS[name]); } } };
+  (window as unknown as { __game: unknown }).__game = { render, landscape, hero, map, help, hints, facts, clearness, garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming.size > 0 || !prepared.get(car)!.finished; }, journal, visits, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get detail() { return detail; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, gilbert, debris, leftovers, scene, radio, player, RAPIER, look: { names: Object.keys(LOOKS), name: lookName, get value() { return look; }, set: setLook, use: (name: string) => { if (Object.hasOwn(LOOKS, name)) setLook(LOOKS[name]); } } };
   if (LAB) labFrame = (await import('./environment-lab')).open((window as unknown as { __game: Parameters<typeof import('./environment-lab').open>[0] }).__game);
 }
 
