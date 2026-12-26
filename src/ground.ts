@@ -6,7 +6,7 @@ import { BIOMES } from './biomes';
 import { Dirt } from './dirt';
 import { LAB } from './look';
 import { PENUMBRA } from './sun';
-import { linkSky, SKY } from './sky';
+import { linkSky, SAND_LOOK, SKY } from './sky';
 import type { Surface } from './terrain';
 import { groundColor, type Tone, TONES } from './tones';
 import { TRACK_LEVELS, TRACK_SIZE, TRACK_TEXELS, type Tracks } from './tracks';
@@ -266,6 +266,7 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
   material.onBeforeCompile = (shader) => {
     linkSky(shader);
     shader.uniforms.uNight = SKY.uNight;
+    shader.uniforms.uSandRelief = SAND_LOOK.uSandRelief;
     shader.defines = { ...shader.defines };
     if (maps) shader.defines.BAKED_GROUND = 1;
     if (maps && render.sandTones) shader.defines.SAND_TONES = 1;
@@ -348,7 +349,7 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
 
         ${NOISE}
         uniform sampler2D uGroundMap, uStoneMap, uBorders, uBends;
-        uniform float uNight;
+        uniform float uNight, uSandRelief;
         #ifdef BAKED_GROUND
         // Same as "noise", its random values read from a map as wide as there are cells.
         float noise(sampler2D values, vec2 p, float cells) {
@@ -399,15 +400,24 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           float bent = along + 2.4 * sin(along * ${(60 * 2 * Math.PI / PATTERN).toFixed(5)} + band * 1.7) + 0.9 * sin(along * ${(184 * 2 * Math.PI / PATTERN).toFixed(5)} + band * 4.1);
           vec2 size = vec2(${BLOCKS[0].toFixed(1)}, ${BLOCKS[1].toFixed(1)});
           vec2 at = (bent + lean * vec2(1.6, 0.7)) / size + band * vec2(0.37, 0.61);
-          vec2 cell = floor(at), u = at - cell;
-          vec2 own = vec2(hash(vec2(mod(cell.x, ${(PATTERN / BLOCKS[0]).toFixed(1)}), band)), hash(vec2(mod(cell.y, ${(PATTERN / BLOCKS[1]).toFixed(1)}), band + 31.0)));
+          vec2 cell = floor(at), u = at - cell, turns = vec2(${(PATTERN / BLOCKS[0]).toFixed(1)}, ${(PATTERN / BLOCKS[1]).toFixed(1)});
+          // No two are as wide: a joint stands somewhere inside its cell, never on its edge. A block goes from the joint
+          // of its cell to that of the next one, on the side where the point is.
+          vec2 mine = 0.2 + 0.6 * vec2(hash(vec2(mod(cell.x, turns.x), band + 3.0)), hash(vec2(mod(cell.y, turns.y), band + 37.0)));
+          vec2 after = step(mine, u), next = cell + after * 2.0 - 1.0;
+          vec2 theirs = 0.2 + 0.6 * vec2(hash(vec2(mod(next.x, turns.x), band + 3.0)), hash(vec2(mod(next.y, turns.y), band + 37.0)));
+          vec2 from = mix(theirs - 1.0, mine, after), width = mix(mine, theirs + 1.0, after) - from, v = (u - from) / width;
+          vec2 block = cell + after - 1.0, crack = block + step(0.5, v); // the block, and the closest of its two joints
+          vec2 own = vec2(hash(vec2(mod(block.x, turns.x), band)), hash(vec2(mod(block.y, turns.y), band + 31.0)));
+          vec2 deep = vec2(hash(vec2(mod(crack.x, turns.x), band + 53.0)), hash(vec2(mod(crack.y, turns.y), band + 71.0)));
           // A joint is a hand wide: drawn wider and paler where a pixel is wider than it, it never flickers.
           vec2 wide = vec2(0.3, 0.12) + pixel * 0.9;
-          vec2 joint = (1.0 - smoothstep(vec2(0.0), wide, min(u, 1.0 - u) * size)) * min(vec2(1.0), vec2(0.9, 0.5) / wide);
-          joint.y *= 0.3 + 0.7 * own.y; // some hardly show
+          vec2 joint = (1.0 - smoothstep(vec2(0.0), wide, min(v, 1.0 - v) * width * size)) * min(vec2(1.0), vec2(0.9, 0.5) / wide);
+          // Some hardly show, and none runs the whole height of the wall: a row of even bars would read as a fence.
+          joint *= (0.3 + 0.7 * deep) * (0.4 + 0.6 * smoothstep(-0.3, 0.4, sin(up * vec2(0.37, 0.9) + deep * 40.0)));
           float small = 1.0 - smoothstep(0.9, 2.4, pixel); // the columns melt into their buttress with the distance
           // A buttress bulges, and each column on it: lit on one side, in the shade on the other.
-          return vec3((u.x - 0.5) * 0.6 + ((u.y - 0.5) * 0.45 + (own.y - 0.5) * 0.15) * small, max(joint.x, joint.y * small), 0.97 + 0.06 * own.x + (0.05 * own.y - 0.025) * small);
+          return vec3((v.x - 0.5) * 0.6 + ((v.y - 0.5) * 0.45 + (own.y - 0.5) * 0.15) * small, max(joint.x, joint.y * small), 0.97 + 0.06 * own.x + (0.05 * own.y - 0.025) * small);
         }
         #ifdef NEAR_GROUND
         // Worley noise: distance to the edge of a cell, for the polygons of dry salt.
@@ -458,8 +468,10 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         fine = mix(0.5, fine, 1.0 - smoothstep(0.35, 0.9, pixel * ${(410 / PATTERN).toFixed(4)}));
         large = mix(0.5, large, 1.0 - smoothstep(0.35, 0.9, pixel * ${(46 / PATTERN).toFixed(4)}));
         float patches = large * 0.65 + fine * 0.35;
-        // Sand cannot rest on a cliff: too steep means rock.
-        float steep = 1.0 - smoothstep(0.62, 0.8, upright.y + ragged * 0.22);
+        // Sand cannot rest on a cliff: too steep means rock. But where there is nothing but sand, far from any stone, it
+        // takes a real wall: the slip face of a dune stands at the very angle where sand stops sliding.
+        float soft = 0.14 * (1.0 - smoothstep(0.0, 0.25, vSurface.x)) * (1.0 - smoothstep(0.0, 0.3, vSurface.z));
+        float steep = 1.0 - smoothstep(0.62 - soft, 0.8 - soft, upright.y + ragged * (0.22 - soft));
         float rock = max(steep, smoothstep(0.35, 0.65, vSurface.x + ragged * 0.5));
         float salt = smoothstep(0.3, 0.7, vSurface.y + ragged * 0.6) * (1.0 - rock);
         float gravel = smoothstep(0.25, 0.75, vSurface.z + ragged) * (1.0 - rock) * (1.0 - salt);
@@ -625,9 +637,10 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
             rockSlope = detail * vec3(alongX.y * facing.y, alongZ.z * facing.x + alongX.z * facing.y, alongZ.y * facing.x);
           }
           #endif
-          // Blown sand settles on the flat parts.
+          // Blown sand settles on the flat parts, mixed with what falls from the rock: it takes some of its colour.
+          // (Pure sand up there is much paler than the wall under it, and reads as snow, by night above all.)
           float dusted = smoothstep(0.86, 0.97, vGroundNormal.y) * (0.35 + 0.5 * fine);
-          ground = mix(ground, mix(stone, ground, dusted), rock);
+          ground = mix(ground, mix(stone, mix(ground, stone, 0.4), dusted), rock);
         }
         ground = mix(ground, vec3(0.074, 0.065, 0.062) * (0.66 + fine), max(-vRoute.w, 0.0));
         ground = mix(ground, vec3(0.15, 0.084, 0.044) * (0.72 + fine), max(vRoute.w, 0.0));
@@ -771,6 +784,9 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           #endif
           vec3 worldNormal = upright;
           float cliff = rock * (1.0 - smoothstep(0.55, 0.85, worldNormal.y));
+          // Sand tells its slopes apart more than the light alone would: the upright part of what the light sees is cut down.
+          // (A dune climbs at ten degrees: lit as it stands, its two sides hardly differ, and it reads as a swell.)
+          worldNormal.y *= mix(1.0, uSandRelief, sandy);
           if (cliff > 0.0) { // ledges catch the light, joints below them stay dark
             float level = fract(layer), joint = smoothstep(1.0 - clamp(thin * 1.5, 0.08, 0.5), 1.0, level);
             worldNormal.y += cliff * mix(0.5 - level, 0.5, joint) * 0.55 * (1.0 - smoothstep(0.3, 1.0, thin)) * (1.0 - 0.6 * massive);
