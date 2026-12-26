@@ -70,7 +70,7 @@ matériaux et les ombres.
 | 03 | Benchmarks CPU/GPU et mémoire | `[~]` | 02 | Sept mesures sur la puce intégrée de la tour (section « Mesures de performance »). `tools/bench.mjs` accepte `INTEGRATED=1` et `CORES=2`. Reste : mémoire sur un long trajet, et tout le portable |
 | 04 | Création du laboratoire graphique | `[~]` | 00 | `?environment-lab`, dans la branche locale `wip/refonte` (`src/environment-lab.ts`). Vérifié sur image : panneau, changement de lieu, réglage en direct, cinq vues de diagnostic du sol, statistiques. Pas encore essayés : caméra libre, vues enregistrées, touche de comparaison, export des valeurs |
 | 05 | Centralisation des paramètres environnementaux | `[~]` | 00 | `src/look.ts` dans `wip/refonte` : un « style » = ambiances du jour, air par désert, ambiance, brume, ciel, étalonnage. Le style `legacy` rend l'image du jeu publié (écart moyen ≤ 0,2 sur 255 là où le ciel ne bouge pas). À fusionner dans `main` |
-| 06 | Mise en place de profils graphiques indépendants | `[~]` | 00, 05 | Un interrupteur par effet nouveau dans `?render=` (`no-cumulus`, `no-cloud-shade`, `no-creep`, `plain-sand`, `no-grade`) : ils servent à mesurer, et serviront de briques aux profils. Pas encore de profils nommés ni de réglage dans le menu |
+| 06 | Mise en place de profils graphiques indépendants | `[x]` | 00, 05 | Un interrupteur par effet nouveau dans `?render=` (`no-cumulus`, `no-cloud-shade`, `no-creep`, `plain-sand`, `no-grade`, `no-ranges`), pour mesurer. Dans le menu, réglage « Détails du paysage » : « Tous » ou « Réduits », qui coupe les cumulus, leur ombre au sol et le sable qui rampe ; le style, les couleurs et les cirrus restent. Retenu d'une session à l'autre, ignoré par les mesures (`src/landscape.ts`, `3a68c41`). Vérifié en cliquant dans le menu (les trois effets passent à faux, le choix est mémorisé) et à l'image |
 
 ### Phase B — Direction artistique et lumière
 
@@ -448,6 +448,39 @@ Les faiblesses annoncées par l'audit se voient, et quelques-unes s'y ajoutent.
 6. **Ce qui marche déjà** : les lointains en couches de brume du Sahara, les cuvettes blanches du Namib, les
    rochers-champignons et les arches en premier plan, la nuit bleue.
 
+## Critique indépendante du 26/12/2026 (avant le jalon 2)
+
+Un sous-agent sans mes conclusions a reçu le cap artistique et les deux séries d'images (`bench-results/refonte/avant/`
+et `milestone2-b/`, 30 scènes du build `refonte-j`). Son verdict : **« à moitié convaincant »**. La couleur et
+l'atmosphère sont réellement refaites (ciels, ombres colorées, brume, crépuscule, nuit), mais le monde a les mêmes
+formes qu'avant : « un bel étalonnage posé sur le même relief ». Publiable comme étape, aucune image cassée.
+
+Ses défauts, du plus grave au moins grave, et ce que j'en fais :
+
+| # | Défaut | Nature | Suite donnée |
+|---|---|---|---|
+| 1 | Silhouettes sans caractère : mesas en troncs de cône lisses, sans éboulis ; dunes sans arête | relief | **À faire, c'est le chantier suivant** (génération 5 : falaise puis talus, éboulis, crêtes de dunes) |
+| 2 | Premiers plans vides : 45 à 55 % de l'image en sol nu, aucun plan intermédiaire | composition | **À faire** : pierres et plantes en vrai relief, ravines |
+| 3 | Roche lue comme de la brique ou de la frange (rainures trop régulières, joints en « code-barres ») | matière | À faire avec le lot 41 / 42 |
+| 4 | Midi raté : sable « vieux rose terne » | lumière | **Corrigé** (`c00a35b`) : c'était l'ombre d'un nuage, voir « Expériences » |
+| 5 | Identités inégales : Mojave sans caractère, Atacama générique à midi | couleur, relief | À faire (phase 4) |
+| 6 | Soleil bas et nuit : cheminées orange vif, buisson fluo, tronc mort lilas | lumière | **Corrigé en partie** : plantes (`ec9bc70`), rochers posés (`501879a`). Reste le tronc mort |
+| 7 | Désert immobile ; tempête devenue un voile uniforme | vie | Tempête **corrigée** (`da449b8`) ; panaches et sable sur les crêtes à faire (phase E) |
+| 8 | Vu du ciel ou de loin : sol flou, taches en gros pixels, ombres en dents de scie | matière | Taches **corrigées** (`5c54774`) ; le reste à faire |
+| 9 | Cailloux en autocollants | matière | À faire avec le défaut 2 (vraies pierres) |
+| 10 | Route : ombres bleu cobalt sur le bitume | couleur | **Corrigé** (`cf8bdd3`) |
+
+Ce qu'il juge réussi : les ciels, la profondeur atmosphérique (mesas bleues étagées), la lumière rasante sur la roche,
+Pete « chez lui » dans le paysage, les nuits lisibles. Plus belles scènes : `outback-afternoon`, `border-road-ground`,
+`arizona-side-afternoon`. Plus faibles : `atacama-noon`, `mojave-afternoon`, `namib-dunes-air`.
+
+Artefacts qu'il signale et qui existaient déjà avant la refonte : une « mesa fantôme » translucide et un plateau
+coupé par une couture verticale dans les lointains des scènes `border-*` (jonction entre le sol réel et le relief
+lointain) ; à reprendre avec le lot 19.
+
+**Décision : pas de publication tout de suite.** Le jalon 2 s'appelle « première refonte artistique convaincante » et
+la scène de la frontière doit être exceptionnelle : il faut d'abord répondre aux défauts 1 et 2.
+
 ## Mesures de performance
 
 Toutes ces mesures sont prises sur **la puce intégrée de la tour** (AMD Radeon du Ryzen 7 7700X, Chrome sous Windows,
@@ -643,7 +676,8 @@ Journal daté, la plus récente en haut.
 Tout le code de la refonte est dans la branche locale `wip/refonte` (jamais poussée), partie de `4139ee5` :
 `git log --oneline main..wip/refonte`. Elle a son propre dossier de travail (`git worktree list`). Derniers points de
 retour : `4c4eddc` (falaises massives, chaînes lointaines, style allégé), `8f21c26` (brume aux sommets, cailloux, voiles
-de sable sur la route). Chaque point de retour a son build pour mesure dans `bench-results/builds/refonte-b` à
+de sable sur la route). Puis `44650e2` (sable qui rampe allégé, `tools/ab.mjs`), `3a68c41` (réglage « Détails du
+paysage »), et les corrections d'après critique jusqu'à `501879a`. Chaque point de retour a son build pour mesure dans `bench-results/builds/refonte-b` à
 `refonte-f` (hors git). Fichiers neufs : `src/look.ts` (toutes les valeurs artistiques, un objet par style),
 `src/grade.ts` (étalonnage glissé dans la courbe de tons de chaque matière, donc sans passe de plus),
 `src/clouds.ts` (cumulus et leurs ombres), `src/environment-lab.ts` (laboratoire, chargé seulement avec
@@ -662,6 +696,22 @@ node tools/reference-scenes.mjs bench-results/refonte/essais/<nom> --url http://
 
 ## Expériences
 
+- **Le « midi raté » était une ombre de nuage (corrigé, `c00a35b`).** Le relecteur voyait un sable « vieux rose terne »
+  à midi. Première piste, fausse : les grandes plages de teinte du sable. Leur amplitude divisée par deux, la couleur
+  ne bougeait pas (187,125,110 → 191,129,112). Sans l'ombre des nuages (`render=no-cloud-shade`) : 241,183,137, un
+  pêche lumineux. Un nuage prenait 80 % du soleil ; son ombre, large et douce, couvrait tout le premier plan sans bord
+  visible, et le sol éclairé par le seul ciel virait au violet terne. Réglé à 55 %. Leçon : les cumulus dérivent, deux
+  photos du même lieu ne sont pas sous le même nuage ; pour comparer des couleurs de sol, couper leur ombre.
+- **Montagne tachetée de l'Atacama (corrigé, `5c54774`).** Trois essais jetables pour trouver la source : roche peinte
+  d'une seule couleur (aucun effet : ce n'est pas de la roche mais du basalte), relief lointain éclairé sans ses pentes
+  (aucun effet : la montagne est dans le sol réel), tout le sol d'une seule couleur (taches disparues : c'est la
+  teinte). Cause : un bruit dont les grains passent sous la taille d'un pixel reste visible, en taches de la taille de
+  ce que la carte moyenne. Les deux bruits du sol fondent maintenant vers leur moyenne avant.
+- **Buisson fluo au crépuscule (corrigé, `ec9bc70`).** Défaut d'avant la refonte, dans tous les styles : les feuilles,
+  verticales, prenaient la lumière rasante de plein fouet. Une plante est maintenant éclairée aux trois quarts comme
+  le sol qui la porte. À midi elle n'est plus presque noire non plus.
+- **Mur de sable (corrigé, `da449b8`).** Dans le nouveau style il se fondait dans une brume moutarde : sa couleur était
+  remplacée par celle de l'horizon à mesure que la tempête réduisait la vue. Il garde sa couleur, assombrie.
 - **Parois en briques (écarté), puis en colonnes (gardé ; images `bench-results/refonte/work/blocks-1` à `blocks-4`).**
   Premier essai : chaque bloc avait sa propre teinte (±10 %) et sa propre orientation tirée au hasard. Résultat : un mur
   de briques. Deuxième essai : des colonnes bombées, mais dont les fissures ondulaient avec la hauteur, ce qui donnait
@@ -738,12 +788,10 @@ node tools/reference-scenes.mjs bench-results/refonte/essais/<nom> --url http://
 
 ## Prochaines actions
 
-1. Refaire les 30 scènes de référence depuis le dernier build, les regarder, puis critique indépendante par un
-   sous-agent (images et cap artistique, sans mes conclusions).
-2. Profils graphiques (lot 06) : un réglage « Paysage » complet ou léger, le style restant le même.
-3. Vérifier la compilation des shaders sous l'écran de chargement, les tests, le build ; fusionner `wip/refonte` dans
-   `main` avec le style contrasté par défaut ; publier ; vérifier la production : c'est le jalon 2. Pas de publication
-   intermédiaire en ancien style (elle coûterait 7 % de carte graphique sans rien montrer de neuf).
-4. Pierres et plantes du premier plan en vrai relief (sans collision), puis la géologie de la génération 5 : profil des
-   mesas (falaise puis talus), éboulis, canyons.
+1. **Formes du relief (défaut 1 de la critique)** : génération 5. Profil des mesas (corniche dure en falaise, puis
+   talus d'éboulis), contour entamé par des ravines, crêtes de dunes. Les anciens liens gardent leur génération.
+2. **Premiers plans (défaut 2)** : pierres et plantes en vrai relief, sans collision ; plans intermédiaires.
+3. Refaire les 30 scènes, les regarder, nouvelle critique indépendante.
+4. Vérifier la compilation des shaders sous l'écran de chargement, les tests, le build ; fusionner `wip/refonte` dans
+   `main` avec le style contrasté par défaut ; publier ; vérifier la production : jalon 2.
 5. Identité des six déserts, cycle jour / nuit, météo, puis le récit environnemental du Chiendent.
