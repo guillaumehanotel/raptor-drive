@@ -61,6 +61,31 @@ export function breedOf(blueprint: Blueprint): Breed {
     sap: 3,
     voices: { growl: 'chitter', roar: 'hiss', attack: 'chitter', cry: 'snap' },
   };
+  if (plan === 'thistle') return {
+    ...common,
+    family: 'thistle',
+    clips: { idle: clip('idle'), walk: clip('walk'), chase: clip('chase'), roar: clip('roar'), attack: clip('attack') },
+    wander: [pace * 0.85, pace * 1.15],
+    chase: [rush * 0.92, rush * 1.08],
+    grip: 16,
+    space: design.wide * 2 + 0.2,
+    hits: 1,
+    fierce: true,
+    pack: [5, 9],
+    sturdy: 6 / 3.6,
+    heavy: 0,
+    // It turns where it rolls: wide at speed, like a wheel.
+    agile: 3.2,
+    // They roll together, as the wind would have it.
+    flock: 0.3 + 0.6 * (behavior.pack ?? 0.5),
+    roars: 0.25,
+    // Down a slope it lets itself go, up one it labours.
+    slope: 0.8 + 1.4 * (behavior.slope ?? 0.5),
+    bounce: genome.physics.spring,
+    strike: design.long + 0.85,
+    sap: 4,
+    voices: { growl: 'rustle', roar: 'rattle', attack: 'rustle', cry: 'crunch' },
+  };
   return {
     ...common,
     family: 'wilted',

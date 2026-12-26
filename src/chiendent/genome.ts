@@ -3,8 +3,8 @@ import { hash, Rng } from './rng';
 /** Raised whenever the same genes would no longer build the same creature. An older genome is then refused, not misread. */
 export const VERSION = 1;
 
-export type Plan = 'wilted' | 'beet' | 'spider';
-export const PLANS: readonly Plan[] = ['wilted', 'beet', 'spider'];
+export type Plan = 'wilted' | 'beet' | 'spider' | 'thistle';
+export const PLANS: readonly Plan[] = ['wilted', 'beet', 'spider', 'thistle'];
 
 /** The kinds of genes: what it is made of, its sizes, how it walks, how it takes a hit, what it looks like, what it wants, what it has picked up. */
 export const SECTIONS = ['anatomy', 'morphology', 'gait', 'physics', 'appearance', 'behavior', 'gear'] as const;

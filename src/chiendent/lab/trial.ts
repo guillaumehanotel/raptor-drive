@@ -12,7 +12,7 @@ const BULLET = { speed: 8.5, lift: 0.8 }; // m/s of a body thrown by a shot, as 
 /** The pick-up of the game, as a box: m, and how high its bumper meets a body. */
 const TRUCK = { wide: 2.05, tall: 1.5, long: 5.4, clearance: 0.3, bumper: 0.62 };
 /** The saps of the three families, as the game stains the ground with them. */
-const SAPS = [0x5a1408, 0x6f7a2a, 0x9c1d55, 0x9a6a1c];
+const SAPS = [0x5a1408, 0x6f7a2a, 0x9c1d55, 0x9a6a1c, 0xb89a4a];
 const MARKS = 240;
 
 export type Side = 'front' | 'flank' | 'back';
@@ -147,7 +147,7 @@ export class Trial {
     const local = vehicle ? point.clone().sub(new V().copy(this.chassis.translation())).setY(point.y) : point.clone().sub(body.root.position);
     // Once thrown, it is no longer where three.js would look for it to decide whether it is in the picture.
     body.near.frustumCulled = body.mid.frustumCulled = false;
-    this.doll = new Carcass(this.world, body.root, design, { limbs: list, index, local, point: point.clone(), normal: normal.clone(), carry: new V(), wheel: false }, velocity, { heavy: breed.heavy, sap: breed.sap });
+    this.doll = new Carcass(this.world, body.root, design, { limbs: list, index, local, point: point.clone(), normal: normal.clone(), carry: new V(), wheel: false }, velocity, { heavy: breed.heavy, sap: breed.sap, bounce: breed.bounce });
     Object.assign(this.outcome!, { struck: this.doll.struck, pieces: this.doll.size, shed: this.doll.shed, joints: this.world.impulseJoints.len() - joints });
   }
 

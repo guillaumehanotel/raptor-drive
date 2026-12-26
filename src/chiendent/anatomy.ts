@@ -39,6 +39,24 @@ export interface PartSpec {
   joint?: { kind: 'ball'; cone: number; twist: number } | { kind: 'hinge'; most: number };
   /** What it does once hit: where a ball joint wants to point (creature frame, for the left side), how far a hinge bends, how much it beats. */
   reflex?: { want?: THREE.Vector3; bend?: number; wave?: number };
+  /** A ball: once hit it bounces and rolls where the others flop, and what hangs inside it is left to swing. */
+  rolls?: boolean;
+}
+
+/**
+ * For what rolls where the others take steps: the bone that turns about its x, and what makes that turning match the
+ * ground. A whole stride is one whole turn, and its centre stands as high as its shape asks at each angle.
+ */
+export interface RollSpec {
+  bone: number;
+  /** m: the distance of one whole turn, over 2π. */
+  radius: number;
+  /** m: how high its centre stands at each of `lift.length` angles of a whole turn. */
+  lift: number[];
+  /** m: how far it has rolled at each of those angles; one value more, the last is a whole turn. */
+  far: number[];
+  /** rad: how far it has turned at each share of that distance; one value more, the last is 2π. */
+  turn: number[];
 }
 
 /**
@@ -84,6 +102,8 @@ export interface Design {
   stride: { walk: number; chase: number };
   /** m the body stands higher when it runs than when it rests, for those that run up on their legs. */
   rise?: number;
+  /** For the ones that roll: they have no legs. */
+  roll?: RollSpec;
   /** s of the things done on the spot. */
   acts: { idle: number; roar: number; attack: number; blow: number };
 }

@@ -4,9 +4,10 @@ import { conceive, problems, type Genome, type Plan } from './genome';
 import { Sculpt } from './sculpt';
 import { BEET } from './species/beet';
 import { SPIDER } from './species/spider';
+import { THISTLE } from './species/thistle';
 import { WILTED } from './species/wilted';
 
-export const SPECIES: Record<Plan, Species> = { wilted: WILTED, beet: BEET, spider: SPIDER };
+export const SPECIES: Record<Plan, Species> = { wilted: WILTED, beet: BEET, spider: SPIDER, thistle: THISTLE };
 
 /** A new creature of that family, from a number. */
 export function born(plan: Plan, seed: number, kin?: Genome, spread?: number): Genome {

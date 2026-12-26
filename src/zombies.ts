@@ -27,7 +27,11 @@ const KEY = 'raptor-drive:zombies';
 export type Kind = 'chiendent' | 'classic';
 /** Who is asked for: the common ones, then each band of the fierce ones, and how often each band shows up. */
 interface Cast { plain: Breed[]; bands: Breed[][]; odds?: number[] }
-const FAMILIES: Family[] = ['zombie', 'uruk', 'wilted', 'beet', 'spider'];
+const FAMILIES: Family[] = ['zombie', 'uruk', 'wilted', 'beet', 'spider', 'thistle'];
+/** Which band of fierce ones a family of the Chiendent runs in. */
+const BANDS: Partial<Record<Family, number>> = { beet: 0, spider: 1, thistle: 2 };
+/** How much of its width the stain under it takes: not the whole span of long legs, nor of thorns. */
+const UNDER: Partial<Record<Family, number>> = { spider: 0.52, thistle: 0.8 };
 const FADE = 0.2; // s from one thing they do to the next
 const IN_GAME = 1.5; // ms of an image that growing creatures may take once the game runs
 const KILLS_KEY = 'raptor-drive:kills';
@@ -183,6 +187,8 @@ abstract class Walker {
   /** How much the ground rises under it, in m per m along x and z, and s left before it is read again. */
   readonly rise = new THREE.Vector2();
   riseIn = 0;
+  /** For what rolls: m the ground rises per m it goes, as it has felt it lately. */
+  grade = 0;
   /** In the image being drawn: m from the camera, whether it shows, and its turn among those that ask for their bones. */
   far = 0;
   inSight = false;
@@ -232,7 +238,9 @@ abstract class Walker {
   /** m/s */
   get pace(): number {
     // Stepping back after a blow: the grown ones at their own pace, the others as they always did.
-    return this.cooldown > 0 ? (this.breed.blueprint ? Math.max(2.8, this.breed.wander[1]) : 2.8) : this.chase ? this.charge : this.speed;
+    const pace = this.cooldown > 0 ? (this.breed.blueprint ? Math.max(2.8, this.breed.wander[1]) : 2.8) : this.chase ? this.charge : this.speed;
+    // What rolls gathers speed down a slope and labours up one.
+    return this.breed.slope ? pace * THREE.MathUtils.clamp(1 - this.breed.slope * this.grade, 0.6, 1.5) : pace;
   }
 
   perform(act: 'roar' | 'attack') {
@@ -498,7 +506,7 @@ export class Zombies {
   private readonly eye = new V();
   private spawnIn = 0;
   /** Before the next voice of each family. */
-  private readonly quiet: Record<Family, number> = { zombie: 0, uruk: 0, wilted: 0, beet: 0, spider: 0 };
+  private readonly quiet: Record<Family, number> = { zombie: 0, uruk: 0, wilted: 0, beet: 0, spider: 0, thistle: 0 };
   private readonly view = new THREE.Frustum();
   private readonly bounds = new THREE.Sphere();
   /** The field above is the one of the image being made, and mirrors show what is behind the camera too. */
@@ -598,12 +606,12 @@ export class Zombies {
     this.choose(on ? kind : null);
   }
 
-  /** `?chiendent`: the three families come to meet the vehicle as the game starts, instead of waiting for a group to show up. */
+  /** `?chiendent`: the four families come to meet the vehicle as the game starts, instead of waiting for a group to show up. */
   private demo = false;
   private showcase(center: THREE.Vector3, heading: number): void {
-    for (let k = 0; k < 9; k++) {
-      const angle = heading + (k - 4) * 0.17, far = 19 + 4 * (k % 3), x = center.x + Math.sin(angle) * far, z = center.z + Math.cos(angle) * far;
-      this.summon(new V(x, floorAt(this.terrain, x, z, center.y), z), { uruk: (k % 3) - 1, who: Math.floor(k / 3), yaw: angle + Math.PI, still: true });
+    for (let k = 0; k < 12; k++) {
+      const angle = heading + (k - 5.5) * 0.14, far = 19 + 4 * (k % 3), x = center.x + Math.sin(angle) * far, z = center.z + Math.cos(angle) * far;
+      this.summon(new V(x, floorAt(this.terrain, x, z, center.y), z), { uruk: (k % 4) - 1, who: Math.floor(k / 4), yaw: angle + Math.PI, still: true });
     }
   }
 
@@ -658,13 +666,13 @@ export class Zombies {
    */
   private async grow(climate: number, budget?: number): Promise<Cast> {
     const seed = this.terrain.generator.seed, tribe = roster(seed, climate);
-    const cast: Cast = { plain: [], bands: [[], []], odds: tribe.bands };
+    const cast: Cast = { plain: [], bands: [[], [], []], odds: tribe.bands };
     try {
       for (const genome of tribe.genomes) {
         // The world was left meanwhile: no more is grown for it. Who asked sees that too, and lets go of these.
         if (seed !== this.terrain.generator.seed) return cast;
         const blueprint = await sliced(draft(genome), budget), breed = breedOf(blueprint);
-        (genome.plan === 'wilted' ? cast.plain : cast.bands[genome.plan === 'beet' ? 0 : 1]).push(breed);
+        (genome.plan === 'wilted' ? cast.plain : cast.bands[BANDS[genome.plan] ?? 0]).push(breed);
         const poses = await sliced(bake(blueprint, blueprint.far), budget);
         this.herds.set(breed, new Herd(this.group, blueprint.far, poses, breed.fierce ? MAX_URUKS + 150 : MAX + 280));
       }
@@ -846,7 +854,7 @@ export class Zombies {
     // Those that live come after them in an image, and must find room.
     const e = matrix.elements, away = Math.hypot(e[12] - this.eye.x, e[13] - this.eye.y, e[14] - this.eye.z);
     if (this.patches && away < Patches.far && this.patches.used < 96) {
-      const body = breed.family === 'spider' ? 0.52 : 1.2;
+      const body = UNDER[breed.family] ?? 1.2;
       this.patches.add(e[12], e[13], e[14], Math.max(0.4, body * breed.wide), Math.max(0.4, body * breed.long), Math.atan2(e[8], e[10]), FLAT, away);
     }
     if (mode === 'walk' || mode === 'chase') {
@@ -1045,6 +1053,7 @@ export class Zombies {
         at.x += Math.sin(w.root.rotation.y) * d;
         at.z += Math.cos(w.root.rotation.y) * d;
         at.y = floorAt(this.terrain, at.x, at.z, old.y);
+        if (breed.slope && d > 1e-4) w.grade += (THREE.MathUtils.clamp((at.y - old.y) / d, -0.6, 0.6) - w.grade) * Math.min(1, 4 * dt);
         w.checkIn -= dt;
         const blocked = w.checkIn <= 0 && !this.free(at);
         if (w.checkIn <= 0) {
@@ -1129,8 +1138,8 @@ export class Zombies {
     // The oldest one that nobody sees, or the oldest.
     if (this.fallen.length >= MAX_BODIES) this.removeBody(this.oldest());
     if (!w.root.parent) this.group.add(w.root);
-    const { blueprint, heavy, sap } = w.breed;
-    const doll = blueprint ? new Carcass(this.world, w.root, blueprint.design, contact, velocity, { heavy, sap }) : new Ragdoll(this.world, w.root, contact, velocity);
+    const { blueprint, heavy, sap, bounce } = w.breed;
+    const doll = blueprint ? new Carcass(this.world, w.root, blueprint.design, contact, velocity, { heavy, sap, bounce }) : new Ragdoll(this.world, w.root, contact, velocity);
     this.fallen.push({ actor: w, doll });
     // Their pieces count as well: a dozen of the large ones are many more rigid bodies than a dozen of the small.
     while (this.fallen.length > 1 && this.pieces() > MAX_PIECES) this.removeBody(this.oldest());
@@ -1269,7 +1278,7 @@ export class Zombies {
       );
     }
     // Under the body, not under the whole span of long legs.
-    const { breed } = w, body = breed.family === 'spider' ? 0.52 : 1.2, size = w.root.scale.x;
+    const { breed } = w, body = UNDER[breed.family] ?? 1.2, size = w.root.scale.x;
     this.patches!.add(w.at.x, w.at.y, w.at.z, Math.max(0.4, body * (breed.wide ?? 0.36)) * size, Math.max(0.4, body * (breed.long ?? 0.36)) * size, w.root.rotation.y, w.rise, distance);
   }
 

@@ -187,11 +187,176 @@ Retour arrière : `git revert` des seuls commits de la mission (jamais de `push 
   poursuite, chute, choc automobile à vitesse réglable, tir, ralenti, pause, Pete en référence, métriques de géométrie et de
   physique, export et import du génome JSON, galerie. `tools/check-lab.mjs` s'en sert pour ses propres validations
 - [ ] LOT 15 — évolution (MAP-Elites)
-- [ ] LOT 16 — architectures supplémentaires
+- [x] LOT 16 — architectures supplémentaires : quatrième famille, le Chardon roulant (voir la section du lot)
 - [ ] LOT 17 — performances
 - [ ] LOT 18 — contrôle artistique
 - [ ] LOT 19 — validation
 - [ ] LOT 20 — déploiement final
+
+## LOT 16 — Chardon roulant (plan `thistle`) : terminé, relu, publié avec les retouches du Flétri
+
+Journal tenu au fil de l'eau par le fork chargé du lot (reprise le 26/12 à 8h13 après une coupure à 5h50 : la première
+tranche n'avait fait que lire le code, aucun fichier écrit).
+
+**Décisions prises avant d'écrire**
+
+- Corps : une cage de tiges (os `cage`, qui tourne autour de l'essieu) autour d'un cœur sombre (os `heart`, enfant de
+  `body`, donc jamais entraîné par la cage) ; six os `sector` gonflent la cage pour la menace ; fleurs et objet pris dans
+  les épines sur leurs propres os (ils se détachent au choc).
+- Roulement sans glissement exact : l'angle de la cage vient de la distance par une table `distance ↔ angle` calculée sur
+  la forme réelle de la cage (hauteur du centre selon l'angle), pas d'un rayon moyen. Une foulée = un tour complet, pour
+  que les os reviennent à leur place en fin de cycle (contrôle de bouclage inchangé).
+- Jeu : troisième bande féroce (`bands` passe de 2 à 3 entrées), meutes de 5 à 9, une balle, environ 8 kg, deux chardons
+  par désert (un peuple reste à 10 créatures au plus : le contrôle de peuplement 7 à 10 n'a pas à changer).
+- Choc : pièce centrale en boule (drapeau `rolls` sur la pièce), bonne restitution, cœur pendu à l'essieu par une rotule
+  libre ; les autres familles ne passent par aucune ligne nouvelle.
+
+**Avancement**
+
+- [x] espèce `src/chiendent/species/thistle.ts` et enregistrements (genome, anatomy, blueprint, breeds, breed, habitats,
+  roster) : `tsc` propre
+- [x] jeu (`zombies.ts` : troisième bande, pente, taches), voix synthétisées (`rustle`, `rattle`, `crunch`), sève
+  (paille), choc (`carcass.ts` : pièce `rolls`)
+- [x] labo : famille « Chardon », fait « Roulement qui glisse » à la place de « Pieds qui glissent »
+- [x] contrôles de rouleur dans `tools/chiendent/bank.mjs` (`rolls` : sol, glissement, rebonds, reliefs) ; première
+  banque de 36 produite (à refaire après la dernière passe visuelle)
+- [x] planches : deux passes critique → amélioration au labo, une en jeu sur la carte graphique, série finale refaite
+  sur la banque définitive (labo, jeu à midi et au crépuscule)
+- [x] `tools/test-chiendent.mjs`, `check-chiendent.mjs`, `check-lab.mjs`, `check-online.mjs` étendus à la famille
+- [x] validations sur l'état final : toutes passent (détail dans « État final » plus bas)
+- [x] README (table des familles, banque de 144, contrôles du rouleur, dix créatures par désert)
+- [x] coût (`_tmp-crowd`, `npm run ride`) : mesuré seul de 9h38 à 9h47, chiffres dans « Coût » plus bas
+
+**Journal**
+
+- 26/12, 8h48. Espèce complète et enregistrée partout. Mesuré sur 400 nouveau-nés : 386 passent tous les contrôles
+  (7 refusés par l'espèce pour cage trop bosselée, 4 pour le sol, 3 pour les bosses), glissement 0,0 à 0,2 % d'un pas de
+  phase, triangles 3 094 à 4 500 / 1 151 à 1 800 / 448 à 700, 17 à 21 os. Première banque en 2 min 19 s : 36 chardons,
+  six palettes × 6, note 0,82 à 0,91.
+- Corrigé en route : sur une pente la cage s'enfonçait de 4 à 12 cm (elle se posait sur ce qu'il y a sous son milieu) ;
+  elle suit maintenant le sol comme une roue (essieu incliné selon le dévers, appui sur la partie de la cage qui fait
+  face à la pente) : 119 sur 120 passent les pentes de 14°, le dévers et les bosses.
+- Passe visuelle 1 (labo) : fleurs qui ressemblaient à des masses d'armes refaites en capitule épineux + aigrette
+  évasée ; yeux plus grands, pupilles larges ; bras de racine affinés ; palette « os » illisible sur le sable remplacée
+  par « ronce » (tiges prune, fleur bleue) ; rameaux moins réguliers.
+- Diamètre : la première banque montait à 1,33 m épines comprises ; rayon de boule ramené à 0,26–0,47 m, la banque
+  tient maintenant 0,64 à 1,15 m (0,58 à 1,20 m dans toute la grille de recherche).
+- Passe visuelle 2 (labo, à côté de Pete et des trois familles, puis en jeu sur la carte graphique) : aigrettes en
+  mégaphone refaites avec une couronne de filaments ; tiges 30 % plus épaisses et fleurs 20 % plus grosses (la famille
+  manquait de poids à côté des autres) ; casque et pot réservés aux boules d'au moins 0,72 m (un casque aussi gros que
+  la boule la cachait) ; niveau lointain arrondi (6 à 8 points par tige au lieu de 5 quand le budget le permet : en
+  horde les cages étaient des polyèdres) ; fleurs et objet toujours dans l'enveloppe de la boule (sur une petite boule
+  ils pointent le long de l'essieu), ce qui ramène les nouveau-nés refusés pour cage bosselée de 12 % à 2 %.
+- Deux défauts trouvés par les contrôles et corrigés : un NaN dans le maillage quand l'objet coiffe le moyeu d'une
+  petite boule (graine 308) ; deux génomes sur 600 hors budget à l'économie maximale (les rameaux cèdent maintenant en
+  dernier recours). Sur 1 500 nouveau-nés : 1 464 passent tous les contrôles, aucun hors budget, aucun maillage fautif.
+- 26/12, 9h15. Banque finale (quatrième tirage, 2 min 30 s) : 36 chardons, six palettes × 6, diamètre 0,60 à 1,16 m,
+  note 0,82 à 0,91, glissement 0,1 % au pire, rebonds de course jusqu'à 13,3 cm, cage à 4,1 cm du sol au pire sur les
+  reliefs ; Flétris, Betteraves et Mygales : 36 sur 36 identiques chacun, ordre compris, à la banque d'avant.
+  `node tools/test-chiendent.mjs` : 145 réussis, 0 en échec (110 avant ; les 5 contrôles de pieds restent pour les trois
+  familles à pattes, 4 contrôles de roulement et 4 témoins s'ajoutent pour le Chardon). `node tools/check-chiendent.mjs`
+  sur la copie figée : 41 ok, 0 échec. Chocs du Chardon : projeté à 9,9 m à 30 km/h (2,3 à 2,6 m pour les trois autres),
+  30 m à 80, 73 m à 150, 99 m à 220, 139 m à 300 ; 7 pièces sur 7, 4 objets détachés sur 4, immobile à hauteur de boule,
+  retiré. En jeu : 30,5 m roulés en 12,96 tours, écart rotation / distance 0,4 %, cœur penché de 0,18 rad au plus ;
+  allure 9,84 m/s en descente, 8,21 à plat, 6,59 en montée (pente de 20 %), celle d'un Flétri inchangée.
+- Un faux échec corrigé dans le contrôle lui-même (pas dans le jeu) : la caméra du contrôle de roulement ne voyait pas le
+  chardon pendant une partie de la course ; une créature hors de l'image n'est pas posée, ses os ne disaient donc rien
+  (16,8 % d'écart apparent). La caméra le suit maintenant ; le seuil de 5 % n'a pas bougé.
+- Pousse d'un peuple (Node, 18 peuples) : 48 ms pour 8 créatures avant, 68 ms pour 10 après ; un chardon coûte 9,9 ms à
+  faire pousser (Flétri 5,3, Betterave 7,1, Mygale 6,0) parce qu'il a beaucoup de tubes ; plus longue tranche entre deux
+  pauses 1,06 ms (1,07 à 1,41 pour les autres), cuisson des poses 0,68 ms au plus : rien au-dessus de 2 ms.
+- Voix : les huit prises existantes sont identiques à l'octet à celles d'avant (empreintes comparées), les trois
+  nouvelles (`rustle`, `rattle`, `crunch`) sont finies, de 0,5 à 1,3 s, crête 0,7 à 0,85.
+- 26/12, 9h30. Dernières retouches après la série de planches en jeu, puis tout revalidé :
+  fleurs ramenées au violet et au magenta dans les six palettes (« ronce » avait une fleur bleue et « brûlé » une fleur
+  orange, ce qui cassait l'accent de la famille demandé par la consigne) ; un Chardon est écarté sans être fauché sous
+  6 km/h au lieu de 5 (le labo percute à 5 km/h pile et attend que la créature reste debout, comme les trois autres) ;
+  deux oublis dans mes propres extensions de contrôles corrigés (`check-online` attendait encore deux bandes féroces,
+  le contrôle de roulement de `check-chiendent` filmait à côté du chardon).
+
+**État final (26/12, 9h30) : commandes lancées et résultats**
+
+| Commande | Résultat |
+|---|---|
+| `npx tsc --noEmit -p .` | propre |
+| `node tools/chiendent/bank.mjs --seeds 3000 --iterations 4000 --count 36 --bins 6 --keep 0.75 --seed 1` | 2 min 30 s ; Chardon : 2 934 graines valides sur 3 000, 36 gardés parmi 971 cases, six palettes × 6, six visages × 6, diamètre 0,60 à 1,16 m, épines 5 à 13 cm, note 0,823 à 0,911, 11 sur 36 portent un objet, glissement 0,1 % au pire, rebonds de course 13,3 cm au plus, cage à 4,1 cm du sol au pire sur pente de 14°, dévers et bosses |
+| comparaison avec la banque d'avant le lot | Flétri 36/36, Betterave 36/36, Mygale 36/36 identiques, ordre compris |
+| `node tools/chiendent/bank.mjs --check --count 36` | « Banque saine : chaque génome passe tous les contrôles » |
+| `node tools/test-chiendent.mjs` | 145 réussis, 0 en échec (110 avant le lot) |
+| `node tools/check-chiendent.mjs http://localhost:5176/` (copie figée) | 41 ok, 0 échec, aucune erreur console ; roulement en jeu : 40,5 m en 15,6 tours, écart 0,0 %, cœur penché de 0,24 rad au plus ; 9,47 m/s en descente, 7,91 à plat, 6,34 en montée |
+| `npm run build` | réussi |
+| `node tools/check-lab.mjs` (build local) | 18 ok, 0 échec ; cage du Chardon : 0,13 à 0,21 cm de glissement par mètre ; chocs : 7 pièces, 73,5 m à 80 km/h, 134 m à 150, 406 m à 300, chute immobile en 5,7 s, tir : 24,5 m |
+| `node tools/chiendent/trials.mjs` (build local, 144 génomes × 4 essais) | « Chaque génome de la banque tient ses 4 essais » ; Chardon immobile au plus tard après 36,0 s (limite 40 s), projeté jusqu'à 456 m à 300 km/h |
+| `node tools/check-online.mjs` (build local, carte graphique) | « Tout est bon » : ouverture, partie, autre monde, rencontre des quatre familles, préférences, labo |
+
+Chocs en jeu (`check-chiendent`, premier passage) : 9,9 m à 30 km/h, 30 m à 80, 73 m à 150, 99 m à 220, 139 m à 300 ;
+7 pièces sur 7, 4 objets détachés sur 4 à chaque vitesse ; à 4 km/h le véhicule l'écarte ; une balle l'abat ; il
+poursuit et frappe Pete à pied.
+
+**Coût** (carte intégrée AMD Radeon, deux cœurs, 1280 × 720 ; mesure du 26/12 de 9h38 à 9h47, rien d'autre sur la
+carte graphique ; une première prise de 9h28 à 9h38, faite pendant des captures du pilote, est écartée et gardée à part
+sous `*-disturbed*`)
+
+`INTEGRATED=1 CORES=2 OUT=$S/perf node tools/_tmp-crowd.mjs thistle`, à comparer à la référence à trois familles
+(`crowd-after2.json`) : image entière en ms, appels de dessin, triangles.
+
+| Scène | Trois familles | Avec le Chardon |
+|---|---|---|
+| vide | 20,51 · 225 · 302 k | 20,34 · 224 · 301 k |
+| 20 créatures autour du véhicule | 23,16 · 259 · 395 k | 23,20 · 260 · 406 k |
+| 40 créatures | 23,99 · 288 · 433 k | 23,78 · 284 · 420 k |
+| 60 créatures | 24,59 · 291 · 440 k | 24,49 · 292 · 443 k |
+| horde de 400 | 21,94 · 250 · 510 k | 21,49 · 245 · 521 k |
+| fauchées à 300 km/h | 22,08 (p95 26,8, max 32,2) · 201 · 353 k | 21,54 (p95 26,4, max 31,5) · 197 · 345 k |
+
+Aucun appel de dessin en plus, 2 à 3 % de triangles en plus quand des chardons sont à l'image, temps d'image dans le
+bruit (± 0,5 ms). La logique des créatures passe de 0,10–0,17 à 0,13–0,18 ms par image ; la physique au choc garde le
+même pic (6,5 ms une image, 6,8 avant).
+
+`INTEGRATED=1 CORES=2 RUNS=3 QUERY="length=3000&still=2" VARIANTS="publie@bench-results/builds/chiendent-publie nouveau"
+OUT=bench-results/chiendent-ride-3 npm run ride` (médiane de 3 passages alternés, publié → nouveau) : 104,0 → 106,1
+images par seconde (non concluant), p95 15,7 → 15,7 ms, p99 22,3 → 22,5 ms, image la plus longue 53 → 52 ms, aucune
+image de plus de 70 ms, JavaScript 4,5 → 4,6 ms par image, appels de dessin 229 → 228. Seuls écarts hors bruit :
+processeur de la page 728 → 748 ms par seconde (+3 %), processeur du pilote graphique 575 → 587 (+2 %), mémoire du
+pilote graphique 1 847 → 1 872 Mo (+1 %).
+
+**Planches à regarder** (dossier `/tmp/claude-1000/s/572294470162/scratchpad/shots/thistle/`)
+
+- `final/bank-36.png` : les 36 de la banque ; `final/close.png` : six de près ; `final/lod.png` : les trois niveaux de
+  détail ; `final/families.png` : trois chardons à côté d'une Mygale, d'une Betterave, d'un Flétri et de Pete.
+- `p4-motion.png` : marche, poursuite, menace, attaque, repos (prise avant le retour des fleurs au violet).
+- `game/pack-front-12.png`, `game/pack-low-12.png`, `game/pack-front-19.5.png` : la meute derrière le véhicule, midi et
+  crépuscule ; `game/blow-2-12.png`, `game/blow-4-12.png`, `game/blow-3-19.5.png` : le choc ;
+  `game/tribe-wide-12.png` : les quatre familles ; `game/horde-thistles-12.png` : figurines de horde.
+
+**Écarts et limites connues**
+
+- La famille est petite et légère à l'écran : à côté des trois autres elle a moins de présence, par construction
+  (0,6 à 1,2 m, en meute). De loin on lit une boule et des points roses, pas un visage.
+- Un chardon met longtemps à s'arrêter : 36,0 s au pire dans les essais pour une limite de 40 s, et une balle le fait
+  rouler 24,5 m au labo. C'est le comportement demandé (une balle qui roule loin), mais la marge est faible ; les
+  constantes sont dans `ROLL` de `src/chiendent/carcass.ts`.
+- 2 % des nouveau-nés sont refusés par l'espèce (cage trop bosselée pour rouler), contre moins de 0,1 % pour les autres ;
+  la banque n'en contient aucun.
+- Le pot de fleurs (objet 6) n'apparaît dans aucun des 36 de la banque : il est rare et réservé aux grosses boules.
+- Les chardons n'entrent pas dans les événements scénarisés (`src/events/kinds/hordes.ts` alterne toujours deux
+  familles féroces) : on les croise dans le peuplement ordinaire, par `?chiendent` et par les hordes des contrôles.
+- Un peuple met 68 ms à pousser au lieu de 48 (dix créatures au lieu de huit, un chardon coûte 9,9 ms), toujours par
+  tranches de moins de 1,1 ms.
+- `src/chiendent/species/wilted.ts` n'a pas été touché. Champs communs ajoutés, tous facultatifs : `Design.roll`,
+  `PartSpec.rolls`, `Breed.slope`, `Breed.bounce`.
+
+**Relecture avant publication (26/12, 10h15)** : planches regardées une à une (banque, gros plans, trois niveaux de
+détail, meute derrière le véhicule à midi et au crépuscule, choc, horde), changements du code partagé relus, `tsc`,
+`test-chiendent` (145 sur 145) et `bank.mjs --check` relancés. Un défaut corrigé : au niveau lointain une fleur n'était
+plus qu'un losange rose posé à côté de la cage ; c'est maintenant une seule pièce, de la tige à la touffe (budget de
+700 triangles toujours tenu sur 400 nouveau-nés). Les contrôles en jeu sont refaits sur l'état final, après les
+retouches du Flétri (voir LOT 18).
+
+**Avis** : publiable. Les mêmes validations que les trois familles passent sans qu'un seuil ait été abaissé, les
+corps des trois autres familles sont identiques, et les planches montrent une silhouette qu'on ne confond avec aucune
+autre. Réserve honnête : c'est la famille la moins spectaculaire de près (une cage et un cœur, pas de membres), son
+intérêt est dans le mouvement et le choc, donc à juger en jeu plus que sur les planches du labo.
 
 ## Fichiers de la mission
 

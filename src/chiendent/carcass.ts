@@ -16,6 +16,8 @@ const up = new V(0, 1, 0);
 // Muscles: each joint turns towards the wanted pose at `rate` (1/s), closing `grip` of the gap in speed per step.
 const MUSCLE = { rate: 9, grip: 0.3, most: 7 };
 const WHIP = 24;      // rad/s, no limb turns faster
+/** What rolls: rad/s it may turn at, and how its turning is held back in the air, on the ground, and once it is slow enough for its thorns to catch. */
+const ROLL = { whip: 90, air: 0.15, ground: 1.6, caught: 14, slow: 1.6 };
 const SHOCK = 0.2;    // s, the body whips freely before any reflex
 const LIMP = 0.45;    // s, how fast the muscles let go on the ground
 const WRITHE = 2.4;   // s on the ground with a little movement left
@@ -147,11 +149,14 @@ export class Carcass {
           .setAdditionalSolverIterations(4)
           .setLinvel(v.x, v.y, v.z)
           .setAngvel(spin)
-          .setAngularDamping(0.7)
+          .setAngularDamping(spec.rolls ? ROLL.air : 0.7)
           .setLinearDamping(0.12)
           .setCcdEnabled(true),
       );
-      world.createCollider(new RAPIER.ColliderDesc(shape).setRotation(rot).setCollisionGroups(0x0004fffb).setFriction(0.68).setRestitution(bounce).setMass(mass), body);
+      const collider = new RAPIER.ColliderDesc(shape).setRotation(rot).setCollisionGroups(0x0004fffb).setFriction(spec.rolls ? 0.9 : 0.68).setRestitution(bounce).setMass(mass);
+      // A ball gets back from the ground what it is made to give, whatever the ground is made of.
+      if (spec.rolls) collider.setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max);
+      world.createCollider(collider, body);
       const offset = start.clone().sub(center);
       const segment: Segment = { body, bone, offset, previous: v, rest: bone.getWorldQuaternion(new Q()), parent, mass, length, radius: shape.radius, axis, spec, bend: 0, tone: 1, phase: Math.random() * Math.PI * 2 };
       this.segments.push(segment);
@@ -176,6 +181,8 @@ export class Carcass {
         segment.bend = bend;
       }
     }
+    // What hangs in a ball is not held to it by any muscle: the ball turns around it.
+    for (const limb of this.segments) if (limb.parent >= 0 && this.segments[limb.parent].spec.rolls) limb.tone = 0;
     // A limb hit hard hangs loose, down to its end.
     if (speed > 9 && list[index].spec.role !== 'core' && list[index].spec.role !== 'trunk') {
       this.segments[index].tone = 0.05;
@@ -347,7 +354,13 @@ export class Carcass {
     for (const limb of this.segments) {
       this.limit(limb);
       limb.body.angvel(this.spin);
-      if (this.spin.lengthSq() > WHIP ** 2) limb.body.setAngvel(this.spin.setLength(WHIP), true);
+      const most = limb.spec.rolls ? ROLL.whip : WHIP;
+      if (this.spin.lengthSq() > most ** 2) limb.body.setAngvel(this.spin.setLength(most), true);
+      // Down and slow, its thorns catch in the sand: it does not roll on for ever, nor down every slope.
+      if (limb.spec.rolls && this.landed) {
+        limb.body.linvel(this.speed);
+        limb.body.setAngularDamping(ROLL.ground + (ROLL.caught - ROLL.ground) * Math.max(0, 1 - this.speed.length() / ROLL.slow));
+      }
     }
     return distance < 12 ** 2;
   }
@@ -381,7 +394,7 @@ export class Carcass {
       if (ground && this.age > 0.09) {
         const force = Math.min(-previous.y, now.y - previous.y);
         if (!this.landed || (force > 2.4 && this.splashIn <= 0)) {
-          if (!this.landed) for (const { body } of this.segments) body.setAngularDamping(2);
+          if (!this.landed) for (const { body, spec } of this.segments) body.setAngularDamping(spec.rolls ? ROLL.ground : 2);
           this.landed = true;
           this.splashIn = 0.14;
           blood.land(ground, previous, Math.min(1, Math.max(0.2, force / 11)), this.sap);

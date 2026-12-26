@@ -84,18 +84,19 @@ construction, des sangles après cinq d'affilée, du béton à la 25ᵉ, et à l
 ## Le Chiendent
 
 Les créatures hostiles du désert sont des plantes qui marchent. Aucune n'a de fichier de modèle : le navigateur les fabrique au
-chargement à partir d'un **génome**, une fiche de nombres (taille, pattes, palette, démarche…). Trois familles, trois squelettes :
+chargement à partir d'un **génome**, une fiche de nombres (taille, pattes, palette, démarche…). Quatre familles, quatre squelettes :
 
 | Famille | Corps | Dans le jeu |
 |---|---|---|
 | **Flétri** | bipède voûté, bras longs, 18 os | le plus commun, erre en groupes de 3 à 7 et se regroupe, une balle |
 | **Betterave de combat** | quadrupède massif à défenses de sanglier, cinq visages, 23 os | en bandes de 2 à 4, rugit puis charge droit au galop, trois balles |
 | **Mygale racinaire** | six pattes de racine, corps porté haut ou bas, 24 os | en bandes de 3 à 6, marche en trépied et contourne avant de frapper, deux balles |
+| **Chardon roulant** | boule ajourée de tiges sèches et d'épines, de 0,6 à 1,2 m, qui roule autour d'un cœur sombre resté droit ; fleurs violettes ou magenta, 17 à 22 os | en meutes de 5 à 9, roule vite derrière le véhicule, plus vite en descente qu'en montée ; une balle, 4 à 11 kg : au choc il part comme un ballon |
 
 **Paramètres → Créatures hostiles** choisit entre **Chiendent** (par défaut), **Zombies et Uruk-hai** (les anciens modèles, intacts)
 et **Aucune**. Le choix est mémorisé sous la même clé qu'avant (`raptor-drive:zombies` : `on` ou rien, `classic`, `off`) : qui avait
 coupé les zombies reste sans créature. Le temps d'une visite : [`?chiendent`](https://guillaumehanotel.github.io/raptor-drive/?chiendent)
-amène les trois familles devant le véhicule dès le départ, `?hostiles=classic` ou `?hostiles=chiendent` force une population.
+amène les quatre familles devant le véhicule dès le départ, `?hostiles=classic` ou `?hostiles=chiendent` force une population.
 
 - **Du génome à la créature** (`src/chiendent/`) : `genome.ts` décrit les gènes et leurs bornes, chaque famille (`species/`) en tire
   un squelette et des volumes (`design`), puis un maillage en trois niveaux de détail avec ses poids de peau (`grow`, au plus 4 500,
@@ -104,14 +105,22 @@ amène les trois familles devant le véhicule dès le départ, `?hostiles=classi
   pas ; chaque patte est résolue en cinématique inverse à deux os. Les créatures lointaines et les hordes relisent la même marche
   dans une texture de poses, un seul appel de dessin par génome (`herd.ts`). Rien n'est simulé tant qu'elle est debout : la
   physique ne prend la main qu'au choc.
-- **Chacune ses manières** : trois gènes de comportement passent au jeu (`breed.ts` → `breeds.ts`). `temper` : la part d'une
+- **Le Chardon roule sans glisser** : il n'a pas de pied, c'est sa cage qui touche le sol. Elle n'est pas ronde, donc l'espèce
+  mesure une fois pour toutes, sur 48 angles, à quelle hauteur se tient le moyeu et quelle distance a été parcourue ; la pose
+  relit cette table, si bien que la cage tourne exactement d'autant qu'elle avance et qu'une foulée est un tour complet. Le
+  cœur ne tourne pas : il reste droit, regarde où il va et se penche dans les virages. En poursuite la boule rebondit, pour
+  frapper elle prend son élan et bondit, pour menacer elle hérisse ses épines. Sur une pente elle s'appuie comme une roue,
+  penchée par le dévers.
+- **Chacune ses manières** : quatre gènes de comportement passent au jeu (`breed.ts` → `breeds.ts`). `temper` : la part d'une
   bande de Betteraves qui s'arrête pour rugir avant de charger. `strafe` : de combien une Mygale se déporte au lieu de venir
-  droit. `pack` : l'envie d'un Flétri isolé de rejoindre les siens.
+  droit. `pack` : l'envie d'un Flétri isolé de rejoindre les siens. `slope` : de combien un Chardon accélère en descente et
+  ralentit en montée (la pente est celle qui incline déjà sa tache de contact).
 - **Chocs et balles** : le corps articulé est construit depuis la description anatomique (`carcass.ts`), quel que soit le nombre de
   pattes. Deux chocs ne se ressemblent pas : chaque corps part un peu de côté, plus ou moins loin, et ce qui est léger et pris
   bas passe parfois par-dessus le capot. Pas de sang : chaque famille a sa sève (olive, magenta, ambre) sur le sol, les pneus
-  et la carrosserie, et perd feuilles, pelures ou écorces dans des bouffées de poussière. Les voix sont synthétisées
-  (`src/audio/vegetal.ts`).
+  et la carrosserie, et perd feuilles, pelures ou écorces dans des bouffées de poussière ; le Chardon, sec, ne laisse que de la
+  paille et quelques pétales. Sa cage est une seule pièce ronde qui rebondit et roule loin, pendant que ses fleurs et ce qu'il
+  avait pris dans ses épines se détachent. Les voix sont synthétisées (`src/audio/vegetal.ts`).
 - **Posées sur le sol** (`src/patches.ts`) : sous chaque créature à moins de 75 m, une tache sombre aux bords fondus qui suit
   la pente, en un seul appel de dessin pour toutes. Elle tient la créature au sol là où l'ombre du soleil ne porte pas (au-delà
   de 25 m, ombres coupées, hordes).
@@ -128,12 +137,14 @@ amène les trois familles devant le véhicule dès le départ, `?hostiles=classi
   (`habitats.ts`). Un chapeau, un panneau, un pneu ou un carton **s'envole au choc** : il a son propre os et, dès que le coup
   est assez fort, sa propre pièce physique. Les gènes d'accessoires sont facultatifs : un génome écrit avant eux reste valable
   et donne la même créature, nue.
-- **La banque** : `src/chiendent/bank.json` contient 108 génomes (36 par famille, 6 par palette) choisis loin les uns des autres
+- **La banque** : `src/chiendent/bank.json` contient 144 génomes (36 par famille, 6 par palette) choisis loin les uns des autres
   par une recherche MAP-Elites, et qui passent tous des contrôles mesurés : pose finie, pieds qui ne glissent ni ne s'enfoncent,
-  y compris sur une pente de 14° et sur des bosses, pattes qui ne s'étirent pas, maillage sain, budget de triangles. La
+  y compris sur une pente de 14° et sur des bosses, pattes qui ne s'étirent pas, maillage sain, budget de triangles. Pour le
+  Chardon, qui n'a pas de pied, les mêmes contrôles portent sur sa cage : elle tourne autant qu'elle avance, ne s'enfonce pas
+  de plus de 3 cm, ne flotte pas, ne décolle pas de plus de 25 cm en poursuite, et suit pentes, dévers et bosses. La
   recherche porte sur les corps nus ; les visages des Betteraves et ce qui pousse au collet des Mygales sont ensuite répartis à
   parts égales, puis les créatures sont habillées, aussi souvent que des nouveau-nés le seraient, et recontrôlées. Toute créature
-  du jeu en sort telle quelle. `node tools/chiendent/bank.mjs --count 36` la refait à l'identique (deux minutes),
+  du jeu en sort telle quelle. `node tools/chiendent/bank.mjs --count 36` la refait à l'identique (deux minutes et demie),
   `--check --count 36` la revérifie.
 - **D'où vient chaque génome** : la recherche est une évolution hors ligne. Elle part de 3 000 graines par famille, garde le
   meilleur de chaque case d'une grille de formes, puis essaie 4 000 enfants nés d'une mutation (7 sur 10) ou d'un croisement.
@@ -141,17 +152,17 @@ amène les trois familles devant le véhicule dès le départ, `?hostiles=classi
   après combien de générations), sa note et ce qui la compose, sa case, son coût, la tenue de ses pieds en pente. Un génome
   jugé raté à l'œil s'écarte depuis le labo (« Écarter de la banque », puis « Copier la sélection » dans
   `tools/chiendent/selection.json`) : le suivant du choix prend sa place sans déplacer les autres.
-  `node tools/chiendent/trials.mjs`, après `npm run build`, percute chacun des 108 dans le labo (de face à 80 km/h, de flanc à
+  `node tools/chiendent/trials.mjs`, après `npm run build`, percute chacun des 144 dans le labo (de face à 80 km/h, de flanc à
   150, de dos à 300, puis une chute) et ajoute au rapport ce que la physique en fait ; code 1 si un corps ne se brise pas en
   ses pièces, traverse le sol ou ne s'immobilise pas.
-- **Un peuple par désert** (`roster.ts`) : selon la graine du monde, chacun des six déserts reçoit ses huit créatures, avec une
+- **Un peuple par désert** (`roster.ts`) : selon la graine du monde, chacun des six déserts reçoit ses dix créatures, avec une
   famille plus nombreuse, une couleur dominante qui n'appartient qu'à lui (dorée au Sahara, blanchie dans l'Atacama, rouille dans
   l'Outback…), des formes qui lui vont et un ou deux étrangers. Une horde garde les créatures du désert où elle est née. Le
   peuple d'un désert pousse quand le véhicule s'en approche, par tranches de 1,5 ms pour ne pas faire sauter d'image ; tant
   qu'il n'a pas fini, ce désert reste vide plutôt que d'emprunter les créatures d'un autre.
 - **Laboratoire** : [`?creature-lab`](https://guillaumehanotel.github.io/raptor-drive/?creature-lab) ouvre une page à part, sans
   charger le jeu : une créature à côté de Pete, autour de laquelle on tourne à la souris ou au doigt (`src/chiendent/lab/`).
-  - *Créature* : famille, graine, tirage au hasard, n'importe lequel des 108 génomes de la banque, le peuple d'un désert pour
+  - *Créature* : famille, graine, tirage au hasard, n'importe lequel des 144 génomes de la banque, le peuple d'un désert pour
     une graine de monde, douze nouveau-nés ou toute la banque d'une famille côte à côte (un clic sur l'une d'elles la met sur
     l'établi). Sur un génome de la banque, « Écarter de la banque » et « Reprendre dans la banque » tiennent la sélection
     faite à l'œil ; « Copier la sélection » la donne à coller dans `tools/chiendent/selection.json`.
@@ -159,7 +170,8 @@ amène les trois familles devant le véhicule dès le départ, `?hostiles=classi
     comportement, accessoires) ; la créature repousse à chaque réglage, corrigée comme le ferait le générateur, et ses défauts éventuels
     s'affichent en rouge.
   - *Animation* : repos, marche, poursuite, menace, attaque ; pause, image par image, ralenti jusqu'à × 0,05, allure imposée ;
-    « Avance » la fait vraiment marcher sur une piste et mesure de combien ses pieds glissent.
+    « Avance » la fait vraiment marcher sur une piste et mesure de combien ses pieds glissent (pour un Chardon, de combien sa
+    cage glisse).
   - *Affichage* : squelette, pièces physiques (les capsules du corps articulé), articulations (bleu : rotule, orange :
     charnière), appuis (anneau : où le pied se pose au repos ; pastille verte au sol, rouge en l'air), pose de repos,
     silhouette, fil de fer, les trois niveaux de détail, Pete.
@@ -170,15 +182,15 @@ amène les trois familles devant le véhicule dès le départ, `?hostiles=classi
   - Par l'adresse : `?creature-lab&plan=beet&seed=17`, `&bank=spider:4` (comme la liste les numérote), `&plan=wilted&seeds=1,2,3`
     (plusieurs côte à côte). `&bare&still` retire le pupitre : la page ne fait plus que les planches pilotées par script
     (`window.lab`).
-- **Tests** : `node tools/test-chiendent.mjs` (110 contrôles sans navigateur : génomes, marche, maillages, banque, peuplement, garde-robes) et,
+- **Tests** : `node tools/test-chiendent.mjs` (145 contrôles sans navigateur : génomes, marche, roulement, maillages, banque, peuplement, garde-robes) et,
   serveur de développement démarré, `node tools/check-chiendent.mjs` (le vrai jeu : chocs de 30 à 300 km/h avec chaque famille,
   balles, coups portés à Pete, manières de chaque famille, hordes, réglage, peuplement par désert, changement de monde ;
   `--shots <dossier>` ajoute des captures).
-  `node tools/check-lab.mjs [adresse]` se sert du labo comme quelqu'un à son pupitre (35 s) : chaque commande, les trois
-  familles percutées à 80, 150 et 300 km/h, lâchées, visées d'un vrai clic, les pieds qui ne glissent pas, le génome relu, la
+  `node tools/check-lab.mjs [adresse]` se sert du labo comme quelqu'un à son pupitre (45 s) : chaque commande, les quatre
+  familles percutées à 80, 150 et 300 km/h, lâchées, visées d'un vrai clic, les pieds qui ne glissent pas, la cage du Chardon qui roule sans glisser, le génome relu, la
   galerie, l'écran d'un téléphone ; ses captures vont dans `bench-results/lab`.
   Après `npm run build`, `node tools/check-online.mjs [adresse]` joue le jeu tel qu'il est servi, à l'heure de l'horloge et sur
-  la carte graphique : ouverture, partie, traversée vers un autre monde, rencontre avec les trois familles, préférences gardées,
+  la carte graphique : ouverture, partie, traversée vers un autre monde, rencontre avec les quatre familles, préférences gardées,
   labo. Sans adresse c'est le build local ; avec `https://guillaumehanotel.github.io/raptor-drive/`, le jeu publié.
 
 Tout est écrit dans ce dépôt, sans modèle, texture ni son venus d'ailleurs.

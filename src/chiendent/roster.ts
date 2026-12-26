@@ -17,7 +17,7 @@ import { hash } from './rng';
  */
 const CARRIED = -0.6;
 
-const PLANS: Plan[] = ['wilted', 'beet', 'spider'];
+const PLANS: Plan[] = ['wilted', 'beet', 'spider', 'thistle'];
 const BANK = bank.genomes as unknown as Record<Plan, Genome[]>;
 const unit = (seed: number, label: string) => hash(seed, label) / 4294967296;
 
@@ -51,8 +51,8 @@ function suits(genome: Genome, habitat: Habitat): number {
 export interface Tribe {
   /** Its creatures, the dust of the place on them. */
   genomes: Genome[];
-  /** Odds of a band being of each fierce family: beets, spiders. */
-  bands: [number, number];
+  /** Odds of a band being of each fierce family: beets, spiders, thistles. */
+  bands: [number, number, number];
 }
 
 /**
