@@ -229,7 +229,8 @@ export class Daylight {
     SKY.uNight.value = this.night;
     SKY.uCirrus.value = look.sky.cirrus * here.cirrus;
     // Heaps of cloud: their sunny side takes the light of the hour, their base the colour of the sky they hide.
-    CLOUDS.uCloudLit.value.copy(now.cloudNear).lerp(now.light, 0.25).multiplyScalar(1.06);
+    // (Only while the sun is up: by night its colour is still that of the last ember, and nothing lights them.)
+    CLOUDS.uCloudLit.value.copy(now.cloudNear).lerp(now.light, 0.25 * Math.min(1, now.sun / 2)).multiplyScalar(1.06);
     CLOUDS.uCloudDark.value.copy(now.middle).lerp(now.zenith, 0.3).lerp(now.cloudFar, 0.3).multiplyScalar(0.7);
     this.fog.color.copy(now.haze);
     const { ambient, fog, grade } = look;

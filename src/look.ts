@@ -104,27 +104,75 @@ const derive = (base: Look, change: Change): Look => {
 const airs = (sahara: Air, mojave: Air, outback: Air, atacama: Air, namib: Air, arizona: Air): Air[] => [sahara, mojave, outback, atacama, namib, arizona];
 const air = (sky: Tint, haze: Tint, sun: Tint, cirrus: number, cumulus: number): Air => ({ sky, haze, sun, cirrus, cumulus });
 
-/** Clear air: a deep sky, blue distances, violet shade under a warm sun. */
+// The nights and the twilights of the three directions below are still those of the game as it was.
+const DARK: Mood[] = LEGACY.moods.slice(0, 3);
+
+/** What each desert does to its air, the same under the three directions. */
+const AIRS = airs(
+  // Sahara: dust in the air, a pale sky, hardly a cloud.
+  air([1.06, 1.02, 0.94], [1.04, 1, 0.9], [1.02, 1, 0.96], 0.7, 0.04),
+  // Mojave: dry and clear, a few heaps in the afternoon.
+  air([0.96, 0.99, 1.04], [0.98, 1, 1.03], [1, 1, 1], 0.5, 0.2),
+  // Outback: red dust on the horizon under a deep sky.
+  air([0.94, 0.98, 1.06], [1.08, 0.97, 0.9], [1.03, 0.99, 0.95], 0.35, 0.14),
+  // Atacama: thin air of the heights, the darkest and purest sky, a cold light.
+  air([0.86, 0.93, 1.06], [0.97, 1, 1.05], [0.99, 1, 1.03], 0.25, 0.02),
+  // Namib: the mist of the coast, apricot.
+  air([1.02, 1, 0.98], [1.06, 0.99, 0.93], [1.03, 1, 0.95], 0.6, 0.07),
+  // Arizona: the clouds of the monsoon over the red rock.
+  air([0.94, 0.99, 1.06], [1, 0.99, 1.02], [1.01, 1, 0.98], 0.45, 0.28),
+);
+
+/** A: sunny. A bright golden day, warm dust in the air, soft shade. */
+const SOLAR: Look = derive(LEGACY, {
+  moods: [
+    ...DARK,
+    //            zenith    middle    haze      light     near      far       ember     belt      clouds: near, far
+    mood(3, 2.1, 0.65, 0x2d5a98, 0x93a0c4, 0xf0b088, 0xff9a52, 0xff9a48, 0x9a8cae, 0xfcc078, 0xdcaab4, 0xffa468, 0xf0b0a8),
+    mood(12, 3.1, 0.85, 0x2e6eb4, 0x8cb6da, 0xf4d09c, 0xffcc8a, 0xfccb86, 0xd8c8b8, 0xf0d6a8, 0xc4c8d0, 0xffe6be, 0xf4e2d4),
+    mood(30, 3.8, 1, 0x2a74c4, 0x74b6e6, 0xf0dcb6, 0xffe0aa, 0xf6dcae, 0xdcd6c4, 0xd0d6cc, 0xc0d2da, 0xfffaf0, 0xf8f4ec),
+    mood(75, 3.9, 1.15, 0x266fc2, 0x70b4e8, 0xecdcc0, 0xfff2da, 0xeedcbc, 0xe0d8c6, 0xc4d2d6, 0xbcd0dc, 0xffffff, 0xfbf9f4),
+  ],
+  airs: AIRS,
+  ambient: { tint: [1.04, 0.98, 1], day: 0.95, ground: 1 },
+  fog: { clear: 0.5, dust: 0.8, reach: 0.6, lift: 0.5, blue: 0.35 },
+  sky: { cirrus: 0.55, cumulus: 1, shade: 0.72 },
+  grade: { film: 1, gain: 1.35, contrast: 1.06, saturation: 1.1, keep: 0.5, shadows: [1.02, 0.99, 0.98], lights: [1.04, 1, 0.93] },
+});
+
+/** B: contrasted. Clear air, a deep sky, blue distances, violet shade under a warm sun. The one chosen: see the journal of the overhaul. */
 const CONTRAST: Look = derive(LEGACY, {
   moods: [
-    //             zenith    middle    haze      light     near      far       ember     belt      clouds: near, far
-    mood(-14, 0, 0.1, 0x0b1430, 0x142046, 0x202b4a, 0xff7a3c, 0x2e3450, 0x1a2342, 0x1b274d, 0x16224a, 0x202a48, 0x1a2340),
-    mood(-7, 0, 0.2, 0x15244f, 0x2f3d70, 0x574a70, 0xff6a34, 0xc25a38, 0x2b3560, 0x8f5568, 0x3e4274, 0x9c4a56, 0x3c3d68),
-    mood(-1, 0, 0.5, 0x233f7a, 0x6a669c, 0xc07a74, 0xff6a30, 0xff6a24, 0x565c8c, 0xf2955a, 0xb3799c, 0xff5f3e, 0xd87792),
+    ...DARK,
     mood(3, 2.0, 0.65, 0x27508f, 0x8a88b8, 0xe89f7a, 0xff8840, 0xff8a3a, 0x7f7cab, 0xf9b060, 0xc892b0, 0xff9058, 0xe89aa8),
-    mood(12, 3.0, 0.85, 0x2460a8, 0x7fa8d0, 0xf0c79a, 0xffbf7a, 0xffc078, 0xb9b8d6, 0xf2cfa0, 0xb4b9d8, 0xffdcae, 0xe8d2d6),
-    mood(30, 3.9, 1, 0x1c5cb2, 0x5a9ddb, 0xdcd6cc, 0xffd49c, 0xf4dcb4, 0xbfcfe4, 0xb6cddc, 0x9cc0e0, 0xfff6e6, 0xeef0f4),
+    mood(12, 3.0, 0.85, 0x2460a8, 0x7fa8d0, 0xf0c79a, 0xffc584, 0xffc078, 0xb9b8d6, 0xf2cfa0, 0xb4b9d8, 0xffdcae, 0xe8d2d6),
+    mood(30, 3.9, 1, 0x1c5cb2, 0x5a9ddb, 0xdcd6cc, 0xffdba6, 0xf4dcb4, 0xbfcfe4, 0xb6cddc, 0x9cc0e0, 0xfff6e6, 0xeef0f4),
     mood(75, 3.6, 1.15, 0x1a58b0, 0x5ea3e0, 0xd4dde2, 0xfff3e0, 0xe6e2d4, 0xc6d6e6, 0x9cc4e2, 0x93bfe2, 0xffffff, 0xf4f6fa),
   ],
-  ambient: { tint: [0.98, 0.93, 1.14], day: 0.72, night: 2.3, ground: 1 },
+  airs: AIRS,
+  ambient: { tint: [0.96, 0.94, 1.15], day: 0.74, ground: 1 },
   fog: { clear: 0.7, dust: 0.5, reach: 0.45, lift: 0.6, blue: 0.7 },
   sky: { cirrus: 0.45, cumulus: 1, shade: 0.8 },
-  grade: { film: 1, gain: 1.3, contrast: 1.12, saturation: 1.12, keep: 0.4, shadows: [1.0, 0.97, 1.04], lights: [1.03, 1, 0.95] },
+  grade: { film: 1, gain: 1.3, contrast: 1.13, saturation: 1.1, keep: 0.4, shadows: [1, 0.975, 1.05], lights: [1.03, 1, 0.95] },
 });
-/** For trials: the same under a sky half covered. */
-const CLOUDY: Look = derive(CONTRAST, { sky: { cumulus: 2.4 } });
 
-export const LOOKS: Record<string, Look> = { legacy: LEGACY, contrast: CONTRAST, cloudy: CLOUDY };
+/** C: painted. Gouache: a teal sky, peach haze, lavender distances, colours that keep their hue in the light. */
+const PAINTED: Look = derive(LEGACY, {
+  moods: [
+    ...DARK,
+    mood(3, 2.0, 0.65, 0x2a5a8c, 0x8e8ab4, 0xf0a48a, 0xff8c50, 0xff8e4c, 0x8a78b0, 0xfab070, 0xd090b8, 0xff9862, 0xe89cb4),
+    mood(12, 3.0, 0.85, 0x27689c, 0x7fb0c4, 0xf4c8a4, 0xffc282, 0xfcc490, 0xc0b0d4, 0xf2caa8, 0xb8b8d8, 0xffe0b8, 0xecd0dc),
+    mood(30, 3.7, 1, 0x22709e, 0x66b4c8, 0xf0d4bc, 0xffd8a2, 0xf6d6b6, 0xc8bcdc, 0xdccfc4, 0xa8cad4, 0xfff4e2, 0xf0dce6),
+    mood(75, 3.7, 1.15, 0x1f6c9c, 0x62b2cc, 0xe8d8c8, 0xfff0d8, 0xecdac4, 0xccc4dc, 0xbcd0d4, 0xa6cad6, 0xffffff, 0xf4eaf0),
+  ],
+  airs: AIRS,
+  ambient: { tint: [1.03, 0.9, 1.1], day: 0.85, ground: 1 },
+  fog: { clear: 0.3, dust: 0.7, reach: 0.5, lift: 0.7, depth: 60, blue: 0.9 },
+  sky: { cirrus: 0.5, cumulus: 1, shade: 0.75 },
+  grade: { film: 1, gain: 1.28, contrast: 1.04, saturation: 1.2, keep: 0.75, shadows: [1.04, 0.96, 1.08], lights: [1.03, 0.99, 0.94] },
+});
+
+export const LOOKS: Record<string, Look> = { legacy: LEGACY, solar: SOLAR, contrast: CONTRAST, painted: PAINTED };
 /** The one the game shows when the address names none. */
 export const USUAL = 'legacy';
 
