@@ -123,3 +123,14 @@ la bibliothèque de compositions (89), la passe de performance (build `refonte-p
   https://guillaumehanotel.github.io/raptor-drive/`). Pas de `push --force`.
 - Ce qui change les hauteurs, les routes ou les collisions du monde demande une nouvelle version de génération.
 - Ne jamais commiter : `docs/mission-*.md`, `tools/_tmp-*.mjs`. Le dépôt est public : ni musique, ni fichier privé.
+
+## Arrêt du 27/12/2026 (limite d'usage atteinte)
+
+- `wip/refonte` est à `c202cd3` : vleis du Namib (cuvettes blanches fermées par les dunes, forêt d'arbres morts sur
+  l'argile), dunes rehaussées par endroits (+36 %), sel retiré de tout sol relevé de plus de 0,3 m par une route ou une
+  grande forme. `tsc` propre, 0 erreur de shader sur les prises de vue ; **`npm run build` non relancé sur ce commit**.
+- Vérifié : le point de départ des mondes 42, 177 et 7 n'a pas bougé. Vleis du monde 177 : (317, 1447), (2270, 3815),
+  (373, 3711), (4203, 7698). Images de travail : `bench-results/refonte/work/vlei-1`, `vlei-1d`, `vlei-2d`.
+- Pas encore fait : build complet, série complète des 37 scènes et des 30 routes (les routes du Namib ont pu être
+  retracées, les lieux `namib-*` sont à revoir), lieu de référence sur un vlei, ligne 93 du suivi, galerie, mesure de
+  performance, sable soufflé sur les crêtes. Le vlei (433, -2116) a un fond entre -7 et 27 m : à regarder.
