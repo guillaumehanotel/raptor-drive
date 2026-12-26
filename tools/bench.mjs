@@ -37,12 +37,13 @@ async function imageError(page, id, key) {
 }
 
 await mkdir(dir, { recursive: true });
-// DIST: another build, to compare two versions of the game.
+// DIST: another build, to compare two versions of the game. CARD=1: on the graphics card of the machine; with
+// INTEGRATED=1 its small chip, with CORES=2 only that many processors (see gpu.mjs). QUERY: added to every address.
 const server = await preview({ ...env.DIST && { build: { outDir: env.DIST } }, preview: { host: '127.0.0.1', port: 0 } });
 const url = server.resolvedUrls.local[0];
 let browser;
 try {
-  browser = env.CARD ? await launchOnCard() : await chromium.launch({ headless: !env.HEADED, args: env.SOFTWARE ? ['--enable-unsafe-swiftshader'] : [] });
+  browser = env.CARD ? await launchOnCard({ integrated: Boolean(env.INTEGRATED), cores: Number(env.CORES || 0) }) : await chromium.launch({ headless: !env.HEADED, args: env.SOFTWARE ? ['--enable-unsafe-swiftshader'] : [] });
   for (const scene of scenarios) for (const scale of scales) for (let run = 1; run <= runs; run++) {
     for (const variant of variants) {
       const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });

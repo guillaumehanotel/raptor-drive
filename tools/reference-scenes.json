@@ -39,6 +39,12 @@
     {"name": "border-on-foot", "place": "border-split", "hour": 16.6, "view": "foot"},
     {"name": "border-road-afternoon", "place": "border-road", "hour": 16.6, "view": "chase"},
     {"name": "border-road-ground", "place": "border-road", "hour": 16.6, "view": "ground"},
-    {"name": "border-half-resolution", "place": "border-split", "hour": 16.6, "view": "ground", "scale": 0.5}
+    {"name": "border-half-resolution", "place": "border-split", "hour": 16.6, "view": "ground", "scale": 0.5},
+    {"name": "border-noon", "place": "border-split", "hour": 12, "view": "ground"},
+    {"name": "border-dusk", "place": "border-split", "hour": 19, "view": "ground"},
+    {"name": "border-night", "place": "border-split", "hour": 23, "view": "ground"},
+    {"name": "border-road-noon", "place": "border-road", "hour": 12, "view": "chase"},
+    {"name": "border-road-night", "place": "border-road", "hour": 23, "view": "chase"},
+    {"name": "border-road-moving", "place": "border-road", "hour": 16.6, "view": "chase", "gas": 1, "wait": 9}
   ]
 }

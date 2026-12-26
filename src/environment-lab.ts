@@ -11,13 +11,18 @@ import { look, lookName, LOOKS, lookState, MOOD_COLORS, setLook, type Look } fro
 
 const DESERTS = ['Sahara', 'Mojave', 'Outback', 'Atacama', 'Namib', 'Arizona'];
 const WEATHERS = ['sand-front', 'blown-sand', 'crest-dust', 'dust-devil', 'giant-whirl', 'desert-rain', 'hailstorm', 'dry-lightning', 'electric-storm', 'ash-cloud', 'eclipse', 'flash-flood'];
-const FLAGS = ['no-clouds', 'no-skyline', 'no-shadows', 'no-props', 'no-sites', 'no-vehicle', 'no-zombies', 'no-events', 'no-spray', 'no-tracks', 'no-mirrors', 'flat', 'single-ground', 'full-detail'];
+const FLAGS = ['no-clouds', 'no-cumulus', 'no-cloud-shade', 'no-ranges', 'no-grade', 'no-creep', 'plain-sand', 'no-skyline', 'no-shadows', 'no-props', 'no-sites', 'no-vehicle', 'no-zombies', 'no-events', 'no-spray', 'no-tracks', 'no-mirrors', 'flat', 'single-ground', 'full-detail'];
 const VIEWS = ['Image', 'Couleur du sol', 'Normales', 'Ombres du relief', 'Matières', 'Brume'];
 /** least, most, step of each kind of value, by its name. */
 const RANGES: Record<string, [number, number, number]> = {
   at: [-20, 90, 1], sun: [0, 6, 0.05], bounce: [0, 2, 0.01], cirrus: [0, 2, 0.01], day: [0, 3, 0.01], night: [0, 4, 0.01], ground: [0, 1, 0.01],
   clear: [0, 1, 0.01], dust: [0, 1, 0.01], reach: [0.05, 1, 0.01], lift: [0, 1, 0.01], depth: [5, 200, 1], blue: [0, 1, 0.01],
   film: [0, 1, 0.01], exposure: [0.3, 3, 0.01], gain: [0.3, 3, 0.01], contrast: [0.5, 2, 0.01], saturation: [0, 2, 0.01], keep: [0, 1, 0.01],
+  cumulus: [0, 1, 0.01], shade: [0, 1, 0.01], ranges: [0, 1, 0.01],
+};
+/** A pair of values under one name: what each is called, and its least, most and step. */
+const PAIRS: Record<string, [string, [number, number, number]][]> = {
+  ranges: [['hauteur', [0, 0.1, 0.001]], ['sommets plats', [0, 1, 0.01]]],
 };
 const LABELS: Record<string, string> = {
   moods: 'Ciel et lumière selon la hauteur du soleil', airs: 'Air de chaque désert', ambient: 'Ombre', fog: 'Brume', sky: 'Ciel', grade: 'Étalonnage',
@@ -25,6 +30,7 @@ const LABELS: Record<string, string> = {
   belt: 'bande opposée', cloudNear: 'nuages côté soleil', cloudFar: 'nuages opposés', cirrus: 'cirrus', tint: 'teinte', day: 'jour', night: 'nuit', ground: 'couleur du lieu',
   clear: 'milieu dégagé', dust: 'poussière proche', reach: 'portée de la poussière', lift: 'relief hors brume', depth: 'épaisseur (m)', blue: 'lointains bleus',
   film: 'nouvelle courbe', exposure: 'exposition', gain: 'gain', contrast: 'contraste', saturation: 'saturation', keep: 'teintes vives', shadows: 'tons sombres', lights: 'tons clairs', at: 'hauteur (°)',
+  cumulus: 'cumulus', shade: 'ombre des nuages', ranges: 'chaînes lointaines',
 };
 const STYLE = `
 #environment-lab { position: fixed; top: 0; right: 0; bottom: 0; width: 340px; z-index: 50; overflow-y: auto; padding: 10px 12px 40px; background: rgb(18 20 24 / 0.9); color: #e8e2d6; font: 12px/1.35 system-ui, sans-serif; }
@@ -220,6 +226,9 @@ export function open(game: Game): (dt: number) => void {
       else if (Array.isArray(value) && value.length === 3 && typeof value[0] === 'number') {
         const tint = value as unknown as Record<string, number>;
         into.append(el('details', {}, el('summary', { textContent: label }), ...['rouge', 'vert', 'bleu'].map((name, i) => number(tint, String(i), name, [0, 2, 0.01]))));
+      } else if (Array.isArray(value) && typeof value[0] === 'number') {
+        const pair = value as unknown as Record<string, number>;
+        into.append(el('details', {}, el('summary', { textContent: label }), ...value.map((_, i) => number(pair, String(i), PAIRS[key]?.[i]?.[0] ?? String(i), PAIRS[key]?.[i]?.[1] ?? [0, 2, 0.01]))));
       } else if (Array.isArray(value)) {
         const group = el('details', {}, el('summary', { textContent: label }));
         value.forEach((item: { at?: number }, i) => {

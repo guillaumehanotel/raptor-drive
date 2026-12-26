@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { bake } from './bake';
+import { render } from './benchmark';
 import { WIND } from './worldgen';
 
 /**
@@ -12,13 +13,15 @@ const TILE = 9000; // m, the field repeats after this
 const SIZE = 512;
 const BASE = 1400; // m above the eye
 const THICK = 400; // m from the base to the top
-const LAYERS = 5; // slices between the two: the base hides the top from below, the top shows from the side
+const LAYERS = 4; // slices between the two: the base hides the top from below, the top shows from the side
 const DOME = 60000; // m, radius of the round sky they lie on: at the horizon they are 13 km away, not at infinity
 const SPEED = 9; // m/s
 const TAPER = 0.04; // how much each slice is narrower than the one below
 const LOWEST = 0.12; // sine of the elevation of the sun under which the shadows stop running away
 const BLURS = 6; // levels of blur of the field the sky may read
 const LUMPS = 0.1; // how much the small heaps dent the outline of the large ones
+const SIDE = 0.011; // tiles: how far apart the two densities that tell which side of a heap faces the sun
+const SLOPE = 1.1; // what the difference of density across that distance is multiplied by, to fit in a byte
 
 export const CLOUDS = {
   uCloudMap: { value: null as THREE.Texture | null },
@@ -56,7 +59,7 @@ export const CUMULUS_GLSL = `
     vec4 seen = vec4(0.0);
     if (uCumulus.w > 0.0 && d.y > 0.004) {
       const float r = ${DOME.toFixed(1)};
-      vec2 toSun = normalize(uSun.xz + 0.0001) * 0.011;
+      vec2 toSun = normalize(uSun.xz + 0.0001);
       float facing = 0.0, under = r * r * d.y * d.y;
       vec2 base = d.xz * ((sqrt(under + ${(2 * DOME * BASE + BASE * BASE).toFixed(1)}) - r * d.y) / ${TILE.toFixed(1)});
       vec2 top = d.xz * ((sqrt(under + ${(2 * DOME * (BASE + THICK) + (BASE + THICK) * (BASE + THICK)).toFixed(1)}) - r * d.y) / ${TILE.toFixed(1)});
@@ -72,9 +75,10 @@ export const CUMULUS_GLSL = `
       for (int k = ${LAYERS - 1}; k >= 0; k--) {
         float height = float(k) / ${(LAYERS - 1).toFixed(1)};
         vec2 p = uCloudEye + mix(base, top, height);
-        float n = textureLod(uCloudMap, p, blur).r, edge = level.x + ${TAPER.toFixed(3)} * level.y * float(k), soft = uCumulus.y * level.y;
-        // The side that faces the sun is where the cloud gets thinner toward it.
-        if (k == 0) facing = clamp((n - textureLod(uCloudMap, p + toSun, blur).r) * 7.0 / level.y, -1.0, 1.0);
+        vec3 read = textureLod(uCloudMap, p, blur).rgb;
+        float n = read.r, edge = level.x + ${TAPER.toFixed(3)} * level.y * float(k), soft = uCumulus.y * level.y;
+        // The side that faces the sun is where the cloud gets thinner toward it: the map holds its slope too.
+        if (k == 0) facing = clamp(-dot(read.gb - 0.5, toSun) * ${(7 / SLOPE).toFixed(3)} / level.y, -1.0, 1.0);
         n += lumps;
         float a = smoothstep(edge, edge + soft, n);
         // Thick in the middle, seen from below: the heart of the base is the darkest.
@@ -162,12 +166,16 @@ export function makeClouds(renderer: THREE.WebGLRenderer): void {
       // Round on top, not pointed.
       return 1.0 - min(1.0, 2.2 * nearest);
     }
-    void main() {
-      vec2 p = UV;
+    float dense(vec2 p) {
       // Fields of clouds with clear sky between. Inside, heaps of three sizes: fewer clouds means whole heaps gone, not all of them smaller.
       float gathered = smoothstep(0.3, 0.7, 0.62 * value(p, 4.0) + 0.38 * value(p + 0.37, 9.0));
-      float d = 0.42 * gathered + 0.58 * (0.58 * heaps(p, 7.0) + 0.28 * heaps(p + 0.13, 17.0) + 0.14 * heaps(p + 0.71, 41.0));
-      gl_FragColor = vec4(d, d, d, 1.0);
+      return 0.42 * gathered + 0.58 * (0.58 * heaps(p, 7.0) + 0.28 * heaps(p + 0.13, 17.0) + 0.14 * heaps(p + 0.71, 41.0));
+    }
+    void main() {
+      // Red: the density. Green and blue: how much it rises toward x and toward z, across the width of a flank.
+      const float e = ${(SIDE / 2).toFixed(5)};
+      vec2 slope = vec2(dense(UV + vec2(e, 0.0)) - dense(UV - vec2(e, 0.0)), dense(UV + vec2(0.0, e)) - dense(UV - vec2(0.0, e)));
+      gl_FragColor = vec4(dense(UV), 0.5 + ${SLOPE.toFixed(2)} * slope, 1.0);
     }`, THREE.RGBAFormat, true, pixels);
   field = new Uint8Array(SIZE * SIZE);
   let values: Float32Array = new Float32Array(SIZE * SIZE);
@@ -194,7 +202,7 @@ let drift = 0;
 export function moveClouds(dt: number, eye: { x: number; z: number }, sun: { x: number; y: number; z: number }, cover: number, shade: number): void {
   drift += dt * SPEED;
   const { uCumulus, uCloudEye, uCloudCast, uCloudLevels } = CLOUDS, on = cover > 0.004 && !!field, share = Math.round(THREE.MathUtils.clamp(cover, 0, 1) * SHARES);
-  uCumulus.value.set(on ? edges[0][share] : 2, 0.09, on ? shade : 0, on ? 1 : 0);
+  uCumulus.value.set(on ? edges[0][share] : 2, 0.09, on && render.cloudShade ? shade : 0, on && render.cumulus ? 1 : 0);
   for (let level = 0; level < BLURS; level++) uCloudLevels.value[level].set(on ? edges[level][share] : 2, contrast[level]);
   uCloudEye.value.set((eye.x - drift * WIND.x) / TILE, (eye.z - drift * WIND.z) / TILE);
   // Under a low sun the shadows would run kilometres away: they stop there, and fade with the light.

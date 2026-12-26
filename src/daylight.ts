@@ -60,7 +60,7 @@ export class Daylight {
   private revision = -1; // of the look these moods were made from
   /** Share of each desert around the eye, and what they make of the air together. */
   private readonly shares: number[] = [];
-  private readonly here: Air = { sky: [1, 1, 1], haze: [1, 1, 1], sun: [1, 1, 1], cirrus: 1, cumulus: 0 };
+  private readonly here: Air = { sky: [1, 1, 1], haze: [1, 1, 1], sun: [1, 1, 1], cirrus: 1, cumulus: 0, ranges: [0, 0] };
   private readonly sand = new THREE.Color().copy(SAND);
   private placed = true; // the look has something that depends on the place
   private moved = 0; // how much the place has changed since the reflections were drawn
@@ -129,12 +129,14 @@ export class Daylight {
     for (const key of ['sky', 'haze', 'sun'] as const) here[key].fill(total ? 0 : 1);
     here.cirrus = total ? 0 : 1;
     here.cumulus = 0;
+    here.ranges.fill(0);
     for (let n = 0; n < shares.length && total; n++) {
       const air = look.airs[n], share = shares[n] / total;
       if (!air || !share) continue;
       for (const key of ['sky', 'haze', 'sun'] as const) for (let i = 0; i < 3; i++) here[key][i] += share * air[key][i];
       here.cirrus += share * air.cirrus;
       here.cumulus += share * air.cumulus;
+      for (let i = 0; i < 2; i++) here.ranges[i] += share * air.ranges[i];
     }
     this.sand.copy(SAND);
     if (total && look.ambient.ground > 0) {
@@ -182,7 +184,7 @@ export class Daylight {
     if (changed) {
       this.revision = lookState.revision;
       this.moods = look.moods.map(({ at, sun, bounce, ...colors }) => mood(at, sun, bounce, colors));
-      this.placed = look.ambient.ground > 0 || look.sky.cumulus > 0 || look.airs.some(({ sky, haze, sun, cirrus }) => cirrus !== 1 || [...sky, ...haze, ...sun].some((share) => share !== 1));
+      this.placed = look.ambient.ground > 0 || look.sky.cumulus > 0 || look.sky.ranges > 0 || look.airs.some(({ sky, haze, sun, cirrus }) => cirrus !== 1 || [...sky, ...haze, ...sun].some((share) => share !== 1));
       this.settle();
       refreshGrade();
     }
@@ -228,6 +230,7 @@ export class Daylight {
     SKY.uGlow.value.copy(now.light).multiplyScalar(THREE.MathUtils.smoothstep(elevation, -8, 3));
     SKY.uNight.value = this.night;
     SKY.uCirrus.value = look.sky.cirrus * here.cirrus;
+    SKY.uRanges.value.set(here.ranges[0], here.ranges[1], render.ranges ? look.sky.ranges : 0, 0);
     // Heaps of cloud: their sunny side takes the light of the hour, their base the colour of the sky they hide.
     // (Only while the sun is up: by night its colour is still that of the last ember, and nothing lights them.)
     CLOUDS.uCloudLit.value.copy(now.cloudNear).lerp(now.light, 0.25 * Math.min(1, now.sun / 2)).multiplyScalar(1.06);

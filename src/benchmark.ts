@@ -83,4 +83,11 @@ export const render = {
   spray: !flags.has('no-spray'),
   zombies: !flags.has('no-zombies'),
   events: !flags.has('no-events'),
+  // What the graphic overhaul added, one by one: to see what each costs, and for the lighter profiles.
+  cumulus: !flags.has('no-cumulus'), // the heaps of cloud in the sky
+  ranges: !flags.has('no-ranges'), // the far ranges painted on the horizon
+  cloudShade: !flags.has('no-cloud-shade'), // their shadows on the ground
+  creep: !flags.has('no-creep'), // sand the wind drives along the ground
+  sandTones: !flags.has('plain-sand'), // wide stretches and drifts of colour in the sand
+  grade: !flags.has('no-grade'), // the tone curve of the look
 };

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { render } from './benchmark';
 import { LAB, look, type Look } from './look';
 
 /**
@@ -25,6 +26,7 @@ export function installGrade(renderer: THREE.WebGLRenderer): void {
   if (installed) return;
   installed = true;
   const baked = numbers(look.grade);
+  if (!render.grade) baked[0] = 0;
   // A material that has not been given the live values reads zeros: it keeps the ones written here.
   const read = (i: number) => LAB ? `(uGrade[${LIVE}] > 0.5 ? uGrade[${i}] : ${baked[i].toFixed(4)})` : baked[i].toFixed(4);
   const tint = (i: number) => `vec3(${read(i)}, ${read(i + 1)}, ${read(i + 2)})`;
@@ -38,8 +40,9 @@ export function installGrade(renderer: THREE.WebGLRenderer): void {
       c *= pow(l / 0.18, ${read(2)} - 1.0);
       c = max(mix(vec3(dot(c, luma)), c, ${read(3)}), 0.0);
       // Channel by channel, bright colours wash out to white; scaled as a whole, they keep their hue.
-      float most = max(max(c.r, c.g), max(c.b, 0.00001));
-      vec3 graded = mix(gradeCurve(c), c * (gradeCurve(vec3(most)).r / most), ${read(4)});
+      // (The curve of the brightest channel, divided by it: one division instead of two.)
+      float most = max(max(c.r, c.g), c.b);
+      vec3 graded = mix(gradeCurve(c), c * ((2.51 * most + 0.03) / (most * (2.43 * most + 0.59) + 0.14)), ${read(4)});
       graded *= mix(${tint(5)}, ${tint(8)}, smoothstep(0.0, 0.5, dot(graded, luma)));
       return clamp(graded, 0.0, 1.0);
     }`;

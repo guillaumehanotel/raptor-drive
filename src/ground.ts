@@ -38,12 +38,14 @@ export const AIR = {
   uShower: { value: new THREE.Vector4(0, 0, 1, 0) }, // x, z, radius in m, strength: rain on one place only
   uLake: { value: new THREE.Vector4(0, 0, 1, 0) }, // x, z, radius in m, strength: a hand of water on the salt
   uRain: { value: 0 }, // falling now, 0..1: rings in the puddles
-  /** Sand the wind drives along the ground: how far its two veils have run (m, each within its own pattern), then how much of it there is, 0..1. */
-  uCreep: { value: new THREE.Vector3(0, 0, 0) },
+  /** Sand the wind drives along the ground: how far it has run (m, within its pattern), then how much of it there is, 0..1. */
+  uCreep: { value: new THREE.Vector2(0, 0) },
   uCreepWay: { value: new THREE.Vector2(WIND.x, WIND.z) }, // where the wind blows to
 };
-/** m, what the two veils of driven sand repeat after, along the wind then across. */
-export const CREEP = [[PATTERN * 0.22, PATTERN * 0.03], [PATTERN * 0.14, PATTERN * 0.019]] as const;
+/** m, how wide the buttresses of a wall of massive rock are, then the blocks they are made of. Both divide the pattern. */
+const BLOCKS = [16, 4] as const;
+/** m, what the veil of driven sand repeats after, along the wind then across. */
+export const CREEP = [PATTERN * 0.22, PATTERN * 0.03] as const;
 /** Where the water stays once it has rained: above PUDDLE. The same in the shader, so that what splashes is what one sees. */
 export const PUDDLE = 0.83;
 export const puddle = (x: number, z: number): number => 0.5 + 0.25 * Math.sin(x * 0.31 + 2 * Math.sin(z * 0.17)) + 0.25 * Math.sin(z * 0.27 + 1.7 * Math.sin(x * 0.13));
@@ -58,9 +60,8 @@ const PUDDLE_GLSL = `
   }`;
 const AIR_GLSL = `
   uniform vec4 uAir, uShower, uLake;
-  uniform vec3 uCreep;
-  uniform vec2 uCreepWay;
-  uniform float uRain;${CLOUD_SHADE_GLSL}${PUDDLE_GLSL}`;
+  uniform vec2 uCreep, uCreepWay;
+  uniform float uRain;${PUDDLE_GLSL}`;
 /** Same as `sunlit` in sun.ts. */
 export const SUNLIT_GLSL = `
   uniform float uSunHour;
@@ -265,6 +266,7 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
     linkSky(shader);
     shader.defines = { ...shader.defines };
     if (maps) shader.defines.BAKED_GROUND = 1;
+    if (maps && render.sandTones) shader.defines.SAND_TONES = 1;
     if (render.lod) shader.defines.GROUND_LOD = 1;
     if (!render.details) shader.defines.FLAT_GROUND = 1;
     if (tier === 'near') shader.defines.NEAR_GROUND = 1;
@@ -297,8 +299,10 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
         varying vec3 vGroundPos;
         varying vec3 vGroundNormal;
         varying vec2 vLight;
+        varying float vClouded; // share of the sun the clouds leave: their shadows are wide and soft, a vertex is fine enough
         varying vec4 vRoute;
         varying vec4 vSurface;
+        ${CLOUD_SHADE_GLSL}
         ${mixed ? 'varying vec4 vBiomeA; varying vec2 vBiomeB;' : ''}`)
       .replace('#include <beginnormal_vertex>', `
         bool isRock = piece.z > 0.5;
@@ -312,11 +316,12 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
         vGroundPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
         vGroundNormal = objectNormal;
         vLight = isRock ? vec2(0.0, 24.0) : 24.0 * mix(light.xy, light.zw, faded);
+        vClouded = cloudShade(vGroundPos.xz);
         vRoute = isRock ? vec4(0.0) : route;
         vSurface = surface;
 ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
     Object.assign(shader.uniforms, AIR, FADE, CLOUDS);
-    shader.fragmentShader = dimSun(shader.fragmentShader, 'sunlit(vLight) * cloudShade(vGroundPos.xz)')
+    shader.fragmentShader = dimSun(shader.fragmentShader, 'sunlit(vLight) * vClouded')
       .replace('#include <common>', `#include <common>
         ${SUNLIT_GLSL}
         ${AIR_GLSL}
@@ -330,6 +335,7 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         varying vec3 vGroundPos;
         varying vec3 vGroundNormal;
         varying vec2 vLight;
+        varying float vClouded;
         varying vec4 vRoute;
         varying vec4 vSurface; // rock, salt, gravel, heat
         ${mixed ? MIXING : `
@@ -382,6 +388,24 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           return vec3(shade, slope);
         }
         #endif
+        // A wall of massive rock, seen from the front: upright joints cut it into buttresses, and those into columns.
+        // x: how far the face here is turned aside, y: how dark the joint is, z: the shade of the column.
+        vec3 blocks(float along, float up, float pixel, float band) {
+          // The joints lean and wander with the height, each bed of rock has its own, and no two columns are as wide.
+          float lean = 0.3 * sin(up * 0.19 + band * 2.3) + 0.14 * sin(up * 0.53 + band);
+          float bent = along + 2.4 * sin(along * ${(60 * 2 * Math.PI / PATTERN).toFixed(5)} + band * 1.7) + 0.9 * sin(along * ${(184 * 2 * Math.PI / PATTERN).toFixed(5)} + band * 4.1);
+          vec2 size = vec2(${BLOCKS[0].toFixed(1)}, ${BLOCKS[1].toFixed(1)});
+          vec2 at = (bent + lean * vec2(1.6, 0.7)) / size + band * vec2(0.37, 0.61);
+          vec2 cell = floor(at), u = at - cell;
+          vec2 own = vec2(hash(vec2(mod(cell.x, ${(PATTERN / BLOCKS[0]).toFixed(1)}), band)), hash(vec2(mod(cell.y, ${(PATTERN / BLOCKS[1]).toFixed(1)}), band + 31.0)));
+          // A joint is a hand wide: drawn wider and paler where a pixel is wider than it, it never flickers.
+          vec2 wide = vec2(0.3, 0.12) + pixel * 0.9;
+          vec2 joint = (1.0 - smoothstep(vec2(0.0), wide, min(u, 1.0 - u) * size)) * min(vec2(1.0), vec2(0.9, 0.5) / wide);
+          joint.y *= 0.3 + 0.7 * own.y; // some hardly show
+          float small = 1.0 - smoothstep(0.9, 2.4, pixel); // the columns melt into their buttress with the distance
+          // A buttress bulges, and each column on it: lit on one side, in the shade on the other.
+          return vec3((u.x - 0.5) * 0.6 + ((u.y - 0.5) * 0.45 + (own.y - 0.5) * 0.15) * small, max(joint.x, joint.y * small), 0.97 + 0.06 * own.x + (0.05 * own.y - 0.025) * small);
+        }
         #ifdef NEAR_GROUND
         // Worley noise: distance to the edge of a cell, for the polygons of dry salt.
         float cellEdge(vec2 p, float cells) {
@@ -468,7 +492,7 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         float detail = 1.0;
         #endif
         // Sand is never one colour: wide stretches lighter or darker, long drifts laid by the wind, then the two sides of a dune.
-        #ifdef BAKED_GROUND
+        #ifdef SAND_TONES
         vec4 stretch = texture2D(uGroundMap, vGroundPos.xz / ${(PATTERN * 12).toFixed(1)} + 0.37);
         float drifts = texture2D(uGroundMap, vec2(dot(vGroundPos.xz, uWind), dot(vGroundPos.xz, vec2(-uWind.y, uWind.x))) / vec2(${(PATTERN * 4).toFixed(1)}, ${(PATTERN * 0.35).toFixed(1)})).x;
         #else
@@ -505,11 +529,12 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         vec4 stones = vec4(0.5);
         if (nearby > 0.0)
           stones = textureGrad(uStoneMap, stoneUV, stoneDx, stoneDy);
-        // Gravel shows nearly every stone, sand only a few of them, in patches.
-        float least = mix(mix(1.0, 0.72, smoothstep(0.4, 0.75, fine)), 0.36, gravel);
+        // Gravel shows many of the stones, sand only a few of them, and both in patches.
+        float least = mix(mix(1.0, 0.72, smoothstep(0.4, 0.75, fine)), mix(0.3, 0.8, smoothstep(0.3, 0.7, patches)), gravel);
         float pebbles = smoothstep(least, least + 0.14, stones.z) * nearby * (1.0 - rock) * (1.0 - salt);
         ground = mix(ground, pale * 0.92, gravel);
-        if (pebbles > 0.0) ground = mix(ground, ${tones('gravel', 'stones.w')} * (0.95 + 0.5 * stones.w), pebbles * 0.8);
+        // A stone is paler on top, where the dust settles and the sun bleaches it: darker than its ground, it would read as a hole.
+        if (pebbles > 0.0) ground = mix(ground, mix(${tones('gravel', 'stones.w')}, ground, 0.45) * (1.12 + 0.5 * stones.w), pebbles * 0.8);
         #elif defined(FLAT_GROUND)
         ground = mix(ground, pale, gravel);
         #else
@@ -529,26 +554,45 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         float bed = vGroundPos.y + (large - 0.5) * 2.2;
         float layer = 0.0, thin = fwidth(bed); // and how many layers in a pixel
         vec3 rockSlope = vec3(0.0);
+        float massive = 0.0, turned = 0.0; // how much of a wall of blocks this is, and how far the block here is turned aside
         if (rock > 0.01) {
           layer = bed * 0.6 + 0.9 * sin(bed * 0.23) + 0.45 * sin(bed * 0.61); // thick and thin
           thin *= abs(0.6 + 0.207 * cos(bed * 0.23) + 0.2745 * cos(bed * 0.61));
           #ifdef FLAT_GROUND
-          float tint = 0.5;
+          float tint = 0.5, formation = 0.0, wall = 0.0, jointed = 1.0;
+          vec2 facing = vec2(0.5);
           #else
           float tint = mix(hash(vec2(floor(layer), 3.7)), hash(vec2(floor(layer) + 1.0, 3.7)), smoothstep(0.55, 1.0, fract(layer)));
           // Beds come in formations, a few of them that share a tone: wide bands first, thin lines inside them.
           float formation = layer / 6.0 + 0.35 * sin(layer * 0.21);
           float banded = mix(hash(vec2(floor(formation), 9.1)), hash(vec2(floor(formation) + 1.0, 9.1)), smoothstep(0.8, 1.0, fract(formation)));
-          tint = mix(banded, tint, 0.3);
+          // Drawn on the two vertical planes, each where the cliff faces it.
+          vec2 facing = pow(abs(upright.xz) + 0.001, vec2(4.0));
+          facing /= facing.x + facing.y;
+          float wall = 1.0 - smoothstep(0.35, 0.6, upright.y);
+          // Hard beds stand as walls of massive rock, soft ones weather into slopes of thin beds: most are hard.
+          float band = mod(floor(formation), 64.0);
+          massive = smoothstep(0.28, 0.4, hash(vec2(band, 7.7))) * wall * stratified();
+          float jointed = 1.0;
+          if (massive > 0.0) {
+            vec3 onZ = vec3(0.0, 0.0, 1.0), onX = onZ;
+            if (facing.x > 0.02) onZ = blocks(p.y, bed, pixel, band);
+            if (facing.y > 0.02) onX = blocks(p.x, bed, pixel, band);
+            // (A bulge turns the face towards the side it is on: which way that is depends on where the wall looks.)
+            vec3 block = onZ * facing.x * vec3(sign(upright.x), 1.0, 1.0) + onX * facing.y * vec3(-sign(upright.z), 1.0, 1.0);
+            // The bed a wall stands on shows as a dark line under it.
+            float foot = (1.0 - smoothstep(0.0, 0.05 + thin * 0.25, fract(formation))) * (1.0 - smoothstep(0.5, 2.0, thin));
+            turned = block.x * massive;
+            jointed = (1.0 - 0.5 * massive * max(block.y, 0.7 * foot)) * mix(1.0, block.z, massive);
+          }
+          // Thin beds hardly show in massive rock.
+          tint = mix(banded, tint, 0.3 * (1.0 - 0.75 * massive));
           tint = mix(0.25 + 0.5 * patches, tint, stratified()); // chains of old rock have hardly any
           #endif
           vec3 stone = mix(${tones('rock', 'tint')}, ${tones('warmRock', 'tint')}, clamp(vSurface.w + 0.8 * stratified() * (hash(vec2(floor(formation), 5.3)) - 0.5), 0.0, 1.0));
+          stone *= jointed;
           #ifndef FAR_GROUND
           if (detail > 0.0) {
-            // Drawn on the two vertical planes, each where the cliff faces it.
-            vec2 facing = pow(abs(upright.xz) + 0.001, vec2(4.0));
-            facing /= facing.x + facing.y;
-            float wall = 1.0 - smoothstep(0.35, 0.6, upright.y);
             float up = mod(vGroundPos.y, ${PATTERN.toFixed(1)});
             vec3 alongZ = vec3(1.0, 0.0, 0.0), alongX = alongZ;
             if (facing.x > 0.02) alongZ = cliffSide(vec2(p.y, up), pixel, wall);
@@ -595,12 +639,11 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           }
         }
         #if defined(BAKED_GROUND) && !defined(FAR_GROUND)
-        if (uCreep.z > 0.0 && detail > 0.0) {
-          // Sand the wind drives along the ground, across the road too: two veils that run at their own pace, seen where both pass.
+        if (uCreep.y > 0.0 && detail > 0.0) {
+          // Sand the wind drives along the ground, across the road too: thin wisps that run down the lanes where the drifts lie.
           vec2 run = vec2(dot(vGroundPos.xz, uCreepWay), dot(vGroundPos.xz, vec2(-uCreepWay.y, uCreepWay.x)));
-          float veil = texture2D(uGroundMap, (run - vec2(uCreep.x, 0.0)) / vec2(${CREEP[0][0].toFixed(2)}, ${CREEP[0][1].toFixed(2)})).x
-            * texture2D(uGroundMap, (run - vec2(uCreep.y, 9.0)) / vec2(${CREEP[1][0].toFixed(2)}, ${CREEP[1][1].toFixed(2)})).x;
-          veil = smoothstep(0.3, 0.52, veil) * uCreep.z * detail * (1.0 - rock) * smoothstep(0.8, 0.96, upright.y);
+          float veil = texture2D(uGroundMap, (run - vec2(uCreep.x, 0.0)) / vec2(${CREEP[0].toFixed(2)}, ${CREEP[1].toFixed(2)})).x * drifts;
+          veil = smoothstep(0.3, 0.52, veil) * uCreep.y * detail * (1.0 - rock) * smoothstep(0.8, 0.96, upright.y);
           ground = mix(ground, ${tones('sand', '1.0')} * 1.06, veil * (0.3 + 0.45 * asphalt));
         }
         #endif
@@ -660,7 +703,7 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         if (uView > 0.5) {
           vec3 shown = diffuseColor.rgb;
           if (uView > 1.5) shown = (vec4(normal, 0.0) * viewMatrix).xyz * 0.5 + 0.5;
-          if (uView > 2.5) shown = vec3(sunlit(vLight) * cloudShade(vGroundPos.xz));
+          if (uView > 2.5) shown = vec3(sunlit(vLight) * vClouded);
           if (uView > 3.5) shown = vec3(rock, salt, gravel);
           #ifdef USE_FOG
           if (uView > 4.5) shown = vec3(fogFactor);
@@ -679,7 +722,7 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           // Stones and rough rock.
           float rough = (gravel * 0.5 + rock * 0.7) * nearby;
           #ifdef BAKED_GROUND
-          slope += (stones.xy * 2.0 - 1.0) * max(rough, pebbles * 0.8 * (1.0 - asphalt));
+          slope += (stones.xy * 2.0 - 1.0) * max(rough * 0.7, pebbles * 0.45 * (1.0 - asphalt));
           #elif !defined(FLAT_GROUND)
           if (rough > 0.01) {
             float d = 0.06;
@@ -701,7 +744,9 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           float cliff = rock * (1.0 - smoothstep(0.55, 0.85, worldNormal.y));
           if (cliff > 0.0) { // ledges catch the light, joints below them stay dark
             float level = fract(layer), joint = smoothstep(1.0 - clamp(thin * 1.5, 0.08, 0.5), 1.0, level);
-            worldNormal.y += cliff * mix(0.5 - level, 0.5, joint) * 0.55 * (1.0 - smoothstep(0.3, 1.0, thin));
+            worldNormal.y += cliff * mix(0.5 - level, 0.5, joint) * 0.55 * (1.0 - smoothstep(0.3, 1.0, thin)) * (1.0 - 0.6 * massive);
+            // Each block of a massive wall faces its own way: turned about the upright.
+            worldNormal.xz += turned * cliff * vec2(-worldNormal.z, worldNormal.x);
           }
           worldNormal = normalize(worldNormal - vec3(slope.x, 0.0, slope.y) * (1.0 - cliff) - rockSlope * cliff);
           normal = normalize((viewMatrix * vec4(worldNormal, 0.0)).xyz);

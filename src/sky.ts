@@ -25,6 +25,7 @@ export const SKY = {
   uLow: { value: 0 }, // 1 = the sun is on the horizon
   uTime: { value: 0 }, // s
   uCirrus: { value: 1 }, // strength of the high clouds
+  uRanges: { value: new THREE.Vector4() }, // the far ranges on the horizon. x: how high they stand, y: how level their tops are, z: how strong
   uGrade: GRADE.uGrade, // read in the lab only
   ...CLOUDS,
 };
@@ -185,6 +186,23 @@ export function createSky(mask: THREE.Texture | null, uniforms: typeof SKY = SKY
         }
         ${mask ? 'uniform sampler2D uCloudMask;' : CLOUD_GLSL}
         ${render.clouds ? CUMULUS_GLSL : ''}
+        uniform vec4 uRanges;
+        // The far ranges, too far to ever be reached: a line of crests around the horizon, the same after a full turn.
+        float notch(float cell, float cells, float seed) { return fract(sin(mod(cell, cells) * 12.9898 + seed) * 43758.5453); }
+        float around(float turn, float cells, float seed) {
+          float at = turn * cells, cell = floor(at), f = at - cell;
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(notch(cell, cells, seed), notch(cell + 1.0, cells, seed), f);
+        }
+        // How high a range stands in that direction, 0..1.
+        float range(float turn, float seed) {
+          float mass = 0.22 + 0.78 * smoothstep(0.25, 0.65, around(turn, 7.0, seed)); // high here, a low line there
+          float body = around(turn, 31.0, seed + 3.0);
+          float peaks = body * (0.5 + 0.5 * (1.0 - abs(2.0 * around(turn, 97.0, seed + 7.0) - 1.0))) + 0.07 * around(turn, 293.0, seed + 11.0);
+          // Tablelands: the same masses cut level, a step below the top.
+          float tables = 0.5 * smoothstep(0.4, 0.46, body) + 0.3 * smoothstep(0.6, 0.64, body) + 0.03 * around(turn, 293.0, seed + 11.0);
+          return mass * mix(peaks, tables, uRanges.y);
+        }
         float cirrus(vec3 d) {
           vec2 p = d.xz / (max(d.y, 0.0) + 0.1) + vec2(0.0021, 0.0046) * uTime;
           float cloud = ${mask ? 'texture2D(uCloudMask, p / 20.0 + 0.5).r' : 'density(p)'};
@@ -207,6 +225,19 @@ export function createSky(mask: THREE.Texture | null, uniforms: typeof SKY = SKY
           vec3 face = uGlow * mix(vec3(6.0), mix(vec3(2.2, 0.75, 0.2), vec3(5.0, 3.4, 1.7), smoothstep(-radius, radius, offset.y)), uLow);
           color += uGlow * (mix(0.35, 0.1, uLow) * exp(-away * 8.0) + mix(2.2, 0.12, uLow) * exp(-away * 45.0)) * smoothstep(-0.03, 0.01, d.y);
 
+          // The far ranges: two of them, one behind the other, paler as they are further, and lost in the haze at their foot.
+          float ranged = 0.0, grain = 1.5 * fwidth(d.y) + 0.0002;
+          if (uRanges.z > 0.0 && d.y < uRanges.x && d.y > -0.004) {
+            float turn = atan(d.z, d.x) * 0.15915494 + 0.5;
+            float foot = smoothstep(-0.001, 0.003 + 0.12 * uRanges.x, d.y) * uRanges.z;
+            vec3 air = horizon(d), stone = mix(uMiddle, uZenith, 0.25) * (0.86 - 0.3 * uLow);
+            float behind = (1.0 - smoothstep(-grain, 0.0, d.y - uRanges.x * 0.6 * range(turn + 0.43, 17.0))) * foot;
+            float front = (1.0 - smoothstep(-grain, 0.0, d.y - uRanges.x * range(turn, 41.0))) * foot;
+            color = mix(color, mix(air, stone, 0.3), behind);
+            color = mix(color, mix(air, stone, 0.52), front);
+            ranged = max(behind, front);
+          }
+
           float cloud = ${render.clouds ? 'cirrus(d)' : '0.0'};
           vec3 lit = mix(uCloudFar, uCloudNear, smoothstep(0.15, 0.95, side));
           lit += uGlow * mix(0.9, 0.35, uLow) * exp(-away * 5.0); // thin ice glows around the sun
@@ -214,7 +245,7 @@ export function createSky(mask: THREE.Texture | null, uniforms: typeof SKY = SKY
           vec4 heaps = ${render.clouds ? 'cumulus(d)' : 'vec4(0.0)'};
           color = mix(color, heaps.rgb, heaps.a);
           cloud = max(cloud, heaps.a);
-          color = mix(color, face, disc * (1.0 - 0.35 * cloud) * (1.0 - heaps.a));
+          color = mix(color, face, disc * (1.0 - 0.35 * cloud) * (1.0 - heaps.a) * (1.0 - ranged));
           if (uEclipse.x < 3.0) {
             vec3 aside = normalize(vec3(uSun.z, 0.35, -uSun.x));
             float moonAway = length(d - normalize(uSun + aside * uEclipse.x * 0.0128)), ring = max(0.0, away - radius);
@@ -231,7 +262,7 @@ export function createSky(mask: THREE.Texture | null, uniforms: typeof SKY = SKY
             float moon = dot(d, -uSun);
             float moonDisc = smoothstep(0.99966, 0.99974, moon);
             float seas = 0.75 + 0.25 * smoothstep(-0.3, 0.5, sin(d.x * 160.0 + 1.0) * sin(d.y * 210.0) + 0.5 * sin(d.z * 330.0));
-            color += uNight * smoothstep(0.03, 0.25, h) * (1.0 - cloud) * (1.0 - moonDisc) * spot * step(0.93, star.z) * (0.3 + star.x) * vec3(0.85, 0.92, 1.0);
+            color += uNight * smoothstep(0.03, 0.25, h) * (1.0 - max(cloud, ranged)) * (1.0 - moonDisc) * spot * step(0.93, star.z) * (0.3 + star.x) * vec3(0.85, 0.92, 1.0);
             color += uNight * vec3(0.75, 0.85, 1.0) * (moonDisc * 1.6 * seas + pow(max(moon, 0.0), 220.0) * 0.07) * smoothstep(-0.01, 0.02, d.y);
           }
           gl_FragColor = vec4(color, 1.0);
