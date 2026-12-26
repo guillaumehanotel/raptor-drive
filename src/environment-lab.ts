@@ -25,7 +25,7 @@ const PAIRS: Record<string, [string, [number, number, number]][]> = {
   ranges: [['hauteur', [0, 0.1, 0.001]], ['sommets plats', [0, 1, 0.01]]],
 };
 const LABELS: Record<string, string> = {
-  moods: 'Ciel et lumière selon la hauteur du soleil', airs: 'Air de chaque désert', ambient: 'Ombre', fog: 'Brume', sky: 'Ciel', grade: 'Étalonnage',
+  moods: 'Ciel et lumière selon la hauteur du soleil', airs: 'Air de chaque désert', ambient: 'Ombre', fog: 'Brume', sky: 'Ciel', grade: 'Étalonnage', sand: 'Sable', relief: 'pentes telles quelles', moon: 'lune', dim: 'couleur des ombres, la nuit',
   sun: 'soleil', bounce: 'rebond du sol', zenith: 'zénith', middle: 'ciel moyen', haze: 'horizon', light: 'lumière', near: 'sous le soleil', far: 'à l’opposé', ember: 'bande côté soleil',
   belt: 'bande opposée', cloudNear: 'nuages côté soleil', cloudFar: 'nuages opposés', cirrus: 'cirrus', tint: 'teinte', day: 'jour', night: 'nuit', ground: 'couleur du lieu',
   clear: 'milieu dégagé', dust: 'poussière proche', reach: 'portée de la poussière', lift: 'relief hors brume', depth: 'épaisseur (m)', blue: 'lointains bleus',

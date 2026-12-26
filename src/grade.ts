@@ -11,7 +11,7 @@ const ROOM = 16, LIVE = ROOM - 1;
 /** In the lab, every material reads the grade from here, so that it changes while the game runs. */
 export const GRADE = { uGrade: { value: new Float32Array(ROOM) } };
 
-const numbers = ({ film, gain, contrast, saturation, keep, shadows, lights }: Look['grade']): number[] => [film, gain, contrast, saturation, keep, ...shadows, ...lights];
+const numbers = ({ film, gain, contrast, saturation, keep, shadows, lights, dim, exposure, night }: Look['grade']): number[] => [film, gain, contrast, saturation, keep, ...shadows, ...lights, dim, exposure, night];
 
 /** Call when the look has changed. Only the lab sees it: elsewhere the grade is written into the shaders once. */
 export function refreshGrade(): void {
@@ -30,6 +30,7 @@ export function installGrade(renderer: THREE.WebGLRenderer): void {
   // A material that has not been given the live values reads zeros: it keeps the ones written here.
   const read = (i: number) => LAB ? `(uGrade[${LIVE}] > 0.5 ? uGrade[${i}] : ${baked[i].toFixed(4)})` : baked[i].toFixed(4);
   const tint = (i: number) => `vec3(${read(i)}, ${read(i + 1)}, ${read(i + 2)})`;
+  const moon = LAB || baked[11] < 0.999;
   const film = `
     vec3 gradeCurve(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
     vec3 gradeFilm(vec3 color) {
@@ -38,7 +39,14 @@ export function installGrade(renderer: THREE.WebGLRenderer): void {
       // Contrast and saturation on the light itself, before the curve: hues hold.
       float l = max(dot(c, luma), 0.00001);
       c *= pow(l / 0.18, ${read(2)} - 1.0);
-      c = max(mix(vec3(dot(c, luma)), c, ${read(3)}), 0.0);
+      ${moon ? `
+      // By night the exposure is raised (the eye gets used to the dark): that tells the night here, without one more
+      // uniform in every material. Under a moon the eye sees little red: what is dark and warm goes to a cold grey.
+      // The blue of the sky stays, and so does whatever a lamp lights.
+      float moonlit = clamp((toneMappingExposure - ${read(12)}) / max(${read(13)} - ${read(12)}, 0.001), 0.0, 1.0)
+        * (1.0 - smoothstep(0.12, 0.9, l)) * clamp(2.0 * (c.r - c.b) / max(c.r + c.b, 0.0001), 0.0, 1.0);
+      c = max(mix(vec3(dot(c, luma)) * mix(vec3(1.0), vec3(0.9, 0.98, 1.14), moonlit), c, mix(${read(3)}, ${read(11)}, moonlit)), 0.0);`
+      : `c = max(mix(vec3(dot(c, luma)), c, ${read(3)}), 0.0);`}
       // Channel by channel, bright colours wash out to white; scaled as a whole, they keep their hue.
       // (The curve of the brightest channel, divided by it: one division instead of two.)
       float most = max(max(c.r, c.g), c.b);

@@ -5,7 +5,7 @@ import { refreshGrade } from './grade';
 import { SUN_HOUR } from './ground';
 import { type Air, look, lookState, MOOD_COLORS, type Tint } from './look';
 import { FAR_LIGHT } from './skyline';
-import { cloudMask, createSky, EnvironmentMaker, HAZE, SKY } from './sky';
+import { cloudMask, createSky, EnvironmentMaker, HAZE, SAND_LOOK, SKY } from './sky';
 import { SUN, sunDirection } from './sun';
 import { groundColor } from './tones';
 
@@ -214,6 +214,7 @@ export class Daylight {
     this.rotation.setFromRotationMatrix(new THREE.Matrix4().lookAt(this.offset, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)));
     this.inverse.copy(this.rotation).invert();
     this.light.color.copy(moonlit ? MOON.color : now.light);
+    if (moonlit) { const [r, g, b] = look.ambient.moon; this.light.color.setRGB(this.light.color.r * r, this.light.color.g * g, this.light.color.b * b); }
     this.light.intensity = moonlit ? MOON.intensity * THREE.MathUtils.smoothstep(-elevation, 5, 14) : now.sun;
     SUN_HOUR.value = moonlit ? 12 : this.hour; // the relief casts no shadow under the moon
 
@@ -240,6 +241,8 @@ export class Daylight {
     const { ambient, fog, grade } = look;
     this.scene.environmentIntensity = THREE.MathUtils.lerp(ambient.day, ambient.night, this.night) * (1 - 0.65 * this.gone); // shadows stay readable
     HAZE.uHazeLook.value.set(fog.clear, fog.dust, fog.reach, fog.blue);
+    // Under a low moon, slopes drawn steeper than they are turn every ripple and pebble into a hard spot of light.
+    SAND_LOOK.uSandRelief.value = THREE.MathUtils.lerp(look.sand.relief, 1, 0.75 * this.night);
     // Dust in the air: the ground of the place, lit as the ground is, a little of the sky in it.
     HAZE.uDust.value.copy(now.middle).multiplyScalar(0.35).add(VEIL.copy(this.sand).multiply(this.light.color).multiplyScalar(0.3 * this.light.intensity)).lerp(now.haze, 0.35);
     HAZE.uAerial.value.copy(now.middle).lerp(now.zenith, 0.25);

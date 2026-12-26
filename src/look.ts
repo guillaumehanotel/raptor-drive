@@ -38,6 +38,7 @@ export interface Look {
     day: number; // strength of that light by day
     night: number; // and by night
     ground: number; // 0 = the same bounce everywhere, 1 = the colour of the ground of the place
+    moon: Tint; // on the light of the moon: the bluer, the less red rock stays red by night
   };
   fog: {
     clear: number; // 0 = the haze grows evenly with the distance, 1 = the middle distance stays twice clearer
@@ -60,9 +61,13 @@ export interface Look {
     gain: number; // of the curve below, on top of the exposure
     contrast: number; // around middle grey, 1 = none added
     saturation: number;
+    dim: number; // by night, the saturation left to what is dark and warm: under a moon the eye sees little red (1 = as by day)
     keep: number; // 0 = bright colours wash out to white, 1 = they keep their hue
     shadows: Tint; // on the dark tones
     lights: Tint; // on the bright ones
+  };
+  sand: {
+    relief: number; // 1 = sand takes the light as its slopes are; lower, they are told apart more: a dune of ten degrees reads as a dune
   };
 }
 
@@ -85,10 +90,11 @@ const LEGACY: Look = {
     mood(75, 3.5, 1.15, 0x2a69b6, 0x7fb4e4, 0xe2d2b4, 0xfff0d6, 0xe2d2b4, 0xe2d2b4, 0xb9cbd4, 0xb9cbd4, 0xffffff, 0xffffff),
   ],
   airs: Array.from({ length: DESERTS }, still),
-  ambient: { tint: [1, 1, 1], day: 1, night: 2.3, ground: 0 },
+  ambient: { tint: [1, 1, 1], day: 1, night: 2.3, ground: 0, moon: [1, 1, 1] },
   fog: { clear: 0, dust: 0, reach: 0.5, lift: 0.46, depth: 46, blue: 0 },
   sky: { cirrus: 1, cumulus: 0, shade: 0.62, ranges: 0 },
-  grade: { film: 0, exposure: 1.15, night: 1.8, gain: 1.2, contrast: 1, saturation: 1, keep: 0, shadows: [1, 1, 1], lights: [1, 1, 1] },
+  grade: { film: 0, exposure: 1.15, night: 1.8, gain: 1.2, contrast: 1, saturation: 1, dim: 1, keep: 0, shadows: [1, 1, 1], lights: [1, 1, 1] },
+  sand: { relief: 1 },
 };
 
 type Change = { [K in keyof Look]?: Look[K] extends unknown[] ? Look[K] : Partial<Look[K]> };
@@ -152,11 +158,12 @@ const CONTRAST: Look = derive(LEGACY, {
     mood(75, 3.6, 1.15, 0x1a58b0, 0x5ea3e0, 0xd4dde2, 0xfff3e0, 0xe6e2d4, 0xc6d6e6, 0x9cc4e2, 0x93bfe2, 0xffffff, 0xf4f6fa),
   ],
   airs: AIRS,
-  ambient: { tint: [0.96, 0.94, 1.15], day: 0.74, ground: 1 },
+  ambient: { tint: [0.96, 0.94, 1.15], day: 0.74, ground: 1, moon: [0.55, 0.82, 1.1] },
   fog: { clear: 0.7, dust: 0.5, reach: 0.45, lift: 0.6, blue: 0.7 },
   // (A cloud that took most of the sun would leave ground lit by the sky alone: seen from under it, a dull violet place and no shadow.)
   sky: { cirrus: 0.45, cumulus: 1, shade: 0.55, ranges: 1 },
-  grade: { film: 1, gain: 1.3, contrast: 1.13, saturation: 1.1, keep: 0.4, shadows: [1, 0.975, 1.05], lights: [1.03, 1, 0.95] },
+  grade: { film: 1, gain: 1.3, contrast: 1.13, saturation: 1.1, dim: 0.45, keep: 0.4, shadows: [1, 0.975, 1.05], lights: [1.03, 1, 0.95] },
+  sand: { relief: 0.55 },
 });
 
 /** C: painted. Gouache: a teal sky, peach haze, lavender distances, colours that keep their hue in the light. */

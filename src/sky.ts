@@ -37,6 +37,9 @@ export const HAZE = {
   uAerial: color(), // the sky above, which the far relief takes
 };
 
+/** How sand takes the light, set by the daylight: see `sand.relief` of the look. */
+export const SAND_LOOK = { uSandRelief: { value: 1 } };
+
 /** The haze lies on the ground. x: share of its own color that a high place keeps, y: m where the haze starts to thin out, z: m to be out of it, w: m where nothing shows any more. */
 export const LAYER_OF_HAZE = { value: new THREE.Vector4(0, 0, 46, 6000) };
 
