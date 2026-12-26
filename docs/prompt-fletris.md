@@ -312,3 +312,13 @@ Livre uniquement la planche finale.
 ![Huit Flétris plus décrépits, dont une tomate affaissée, un maïs au regard fixe et une pastèque fendue](images/fletris-sans-pete.webp)
 
 Même prompt, sans l’image de Pete ni son paragraphe de référence. Sur cette planche, les paupières dissymétriques de la tomate, les fanes déchirées du poireau et la fente de la pastèque rendent le dépérissement plus visible. Pour les ennemis de foule, conserver ces déformations en grandes masses et simplifier les plis et les vêtements. Le shérif paraît encore capable de donner des ordres. Pousser la perte de lucidité dans le regard et le maintien du corps.
+
+## Stade terminal de corruption
+
+### Variante A
+
+![Huit Flétris au regard égaré, le piment bouche ouverte et la pastèque un bras en l’air](images/fletris-terminal-a.webp)
+
+### Variante B
+
+![Les huit Flétris avec de nouvelles expressions, le piment au sourire démesuré et la pastèque en appui sur les mains](images/fletris-terminal-b.webp)
