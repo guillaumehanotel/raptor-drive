@@ -67,7 +67,7 @@ matériaux et les ombres.
 | 00 | Audit complet du moteur graphique actuel | `[x]` | — | Fait le 26/12 par lecture du code (section « Audit de l'existant ») ; les faiblesses visuelles restent à confirmer sur capture (lot 02) |
 | 01 | Analyse des projets Three.js de référence | `[x]` | — | Fait le 26/12 : Strada, sable et dunes, lumière, ciel et roches (« Références étudiées »). Code lu, rien d'exécuté ni de mesuré |
 | 02 | Constitution de scènes fixes de référence | `[x]` | 00 | Fait le 26/12 : 24 scènes (`tools/reference-scenes.json`), outil `tools/reference-scenes.mjs`, images « avant » regardées (section « Scènes de référence ») |
-| 03 | Benchmarks CPU/GPU et mémoire | `[~]` | 02 | Trois mesures sur la puce intégrée de la tour (section « Mesures de performance »). `tools/bench.mjs` accepte `INTEGRATED=1` et `CORES=2`. Reste : mémoire sur un long trajet, et tout le portable |
+| 03 | Benchmarks CPU/GPU et mémoire | `[~]` | 02 | Sept mesures sur la puce intégrée de la tour (section « Mesures de performance »). `tools/bench.mjs` accepte `INTEGRATED=1` et `CORES=2`. Reste : mémoire sur un long trajet, et tout le portable |
 | 04 | Création du laboratoire graphique | `[~]` | 00 | `?environment-lab`, dans la branche locale `wip/refonte` (`src/environment-lab.ts`). Vérifié sur image : panneau, changement de lieu, réglage en direct, cinq vues de diagnostic du sol, statistiques. Pas encore essayés : caméra libre, vues enregistrées, touche de comparaison, export des valeurs |
 | 05 | Centralisation des paramètres environnementaux | `[~]` | 00 | `src/look.ts` dans `wip/refonte` : un « style » = ambiances du jour, air par désert, ambiance, brume, ciel, étalonnage. Le style `legacy` rend l'image du jeu publié (écart moyen ≤ 0,2 sur 255 là où le ciel ne bouge pas). À fusionner dans `main` |
 | 06 | Mise en place de profils graphiques indépendants | `[~]` | 00, 05 | Un interrupteur par effet nouveau dans `?render=` (`no-cumulus`, `no-cloud-shade`, `no-creep`, `plain-sand`, `no-grade`) : ils servent à mesurer, et serviront de briques aux profils. Pas encore de profils nommés ni de réglage dans le menu |
@@ -93,7 +93,7 @@ matériaux et les ombres.
 | 16 | Ombres nuageuses cohérentes | `[~]` | 15 | L'ombre lit la même carte que le nuage du ciel, décalée vers le soleil : sol (aux sommets), objets du décor (un point par objet), relief lointain, véhicule et personnage. Reste : les créatures, et un contrôle au soleil rasant |
 | 17 | Perspective atmosphérique | `[~]` | 07, 11 | Brume à deux teintes dans `wip/refonte` : poussière chaude près, bleu sur le relief lointain, milieu dégagé (`fog.clear`, `dust`, `blue`) |
 | 18 | Voile de poussière au ras du sol | `[ ]` | 17 | |
-| 19 | Amélioration du skyline et des transitions | `[ ]` | 17 | |
+| 19 | Amélioration du skyline et des transitions | `[~]` | 17 | Deux silhouettes de chaînes lointaines peintes dans le ciel, sous l'horizon du relief réel, réglées par désert (`ranges` dans `AIRS` de `src/look.ts`) : tables en Arizona et dans l'Outback, pics dans l'Atacama et le Mojave, presque rien au Sahara. Limite : accrochées aux points cardinaux, pas au terrain (voir « Décisions »). Interrupteur `no-ranges` |
 | 20 | Refonte de la nuit | `[ ]` | 12, 14 | |
 | 21 | Couchers et levers de soleil | `[ ]` | 12, 14, 17 | |
 
@@ -106,7 +106,7 @@ matériaux et les ombres.
 | 24 | Rides éoliennes multi-échelles | `[~]` | 22, 23 | Les rides marquent maintenant aussi la couleur (crêtes claires, creux sombres) : on les voit à midi. Elles suivent les traînées du vent. Reste une deuxième échelle (grandes rides de 4 m) |
 | 25 | Scintillements minéraux | `[ ]` | 23 | |
 | 26 | Faces d'avalanche et crêtes | `[~]` | 22, 23 | Versant sous le vent plus clair et sans rides, versant au vent un peu plus sombre, d'après la pente et la direction du vent. Pas encore d'arête nette |
-| 27 | Gravier et surfaces pierreuses | `[ ]` | 22, 23 | |
+| 27 | Gravier et surfaces pierreuses | `[~]` | 22, 23 | Cailloux du premier plan repris trois fois (voir « Expériences ») : plus clairs que leur sol, tournés vers l'œil, ombre portée. Restent des taches floues de très près (un point de leur carte fait 3 cm) : de vrais petits cailloux en relief, sans collision, sont à poser au premier plan |
 | 28 | Argile sèche et fissures | `[ ]` | 22, 23 | |
 | 29 | Sel et salars | `[ ]` | 22, 23 | |
 | 30 | Basalte et roches volcaniques | `[ ]` | 22, 23 | |
@@ -130,7 +130,7 @@ matériaux et les ombres.
 
 | Lot | Intitulé | État | Dépend de | Notes |
 |---|---|---|---|---|
-| 41 | Refonte visuelle des falaises | `[ ]` | 08, 09, 22 | |
+| 41 | Refonte visuelle des falaises | `[~]` | 08, 09, 22 | Les lits durs se dressent en parois de roche massive : colonnes légèrement bombées, fissures verticales, ligne sombre au pied. Tout dans le shader du sol, aucun triangle de plus. La silhouette des buttes ne change pas (génération 5) |
 | 42 | Stratification géologique régionale | `[~]` | 41 | Les lits se regroupent en formations de six qui partagent une teinte : de larges bandes, des lignes fines dedans. Fini l'effet « gâteau rayé », sans toucher au relief |
 | 43 | Érosion visuelle et fractures | `[ ]` | 41 | |
 | 44 | Éboulis et accumulation naturelle | `[ ]` | 41 | |
@@ -454,10 +454,20 @@ Toutes ces mesures sont prises sur **la puce intégrée de la tour** (AMD Radeon
 deux cœurs laissés au navigateur). **Ce n'est pas le portable de référence** (Intel UHD 620), qui est plus lent : elles
 disent ce qu'un changement coûte en proportion, pas le nombre d'images par seconde que Guillaume verra.
 
-La méthode qui tranche est le trajet (`npm run ride` : 3 km à 300 km/h, vue à 1 200 m, demi-résolution, le vrai jeu) :
-d'un passage à l'autre la scène se tient à 0,1 ms près, sauf quand la puce change de régime (la passe de flou, toujours
-identique, passe alors de 0,52 à 0,70 ms : c'est le témoin à regarder). Le banc à l'arrêt (`tools/bench.mjs`, pleine
-résolution) varie de 5 à 10 % entre deux passages identiques : il ne départage pas des écarts de cette taille.
+La méthode qui tranche est le trajet (`npm run ride` : 3 km à 300 km/h, vue à 1 200 m, demi-résolution, le vrai jeu).
+Le banc à l'arrêt (`tools/bench.mjs`, pleine résolution) varie de 5 à 10 % entre deux passages identiques : il ne
+départage pas des écarts de cette taille.
+
+**Piège découvert à la mesure 4 : la puce a deux régimes.** Le même build, mesuré plusieurs fois de suite, donne tantôt
+un temps, tantôt un autre plus long de 0,4 ms (7 %) à demi-résolution, de 0,9 ms (6 %) en pleine résolution (mesure 6 :
+le même build deux fois, 15,4 à 15,6 ms ou 16,4 ms). Dans un régime donné, deux passages se tiennent à 0,1 ms près.
+Cause inconnue : ce ne sont ni les événements au hasard (mesure 5, sans eux : pareil), ni la passe de flou prise un
+temps pour témoin (elle bascule aussi, mais pas en même temps). Conséquences :
+
+- **comparer le passage le plus rapide de chaque variante** (ou régime contre régime), jamais des moyennes ;
+- **cinq passages par variante**, pour être sûr d'en avoir au moins un dans le régime rapide ;
+- un écart inférieur à 0,15 ms (2 %) ne se lit pas ;
+- les lectures des mesures 1 et 2 ci-dessous sont en partie fausses pour cette raison : voir la mesure 7, qui les corrige.
 
 **Mesure 1, 26/12 vers 12h45 (`bench-results/ride-refonte-1`) — avec les créatures, trois passages.**
 
@@ -492,7 +502,11 @@ R=bench-results/builds/refonte-b
 INTEGRATED=1 CORES=2 RUNS=3 QUERY="length=3000&still=2" VARIANTS="avant@bench-results/builds/chiendent-final?render=no-zombies contraste@$R?look=contrast&render=no-zombies sans-cumulus@$R?look=contrast&render=no-zombies,no-cumulus" npm run ride
 ```
 
-**Ce qui a été allégé ensuite (mesure 3 à venir).**
+**Correction (mesure 7) : la ligne « ancien style » de ce tableau est trompeuse.** Les trois passages du jeu publié
+étaient dans le régime lent, ceux de la refonte dans le régime rapide. En réalité la branche coûte déjà 7 % dans
+l'ancien style.
+
+**Ce qui a été allégé ensuite.**
 
 - Cumulus : la pente de la densité est écrite dans la carte (canaux vert et bleu), le ciel ne la relit plus ; quatre
   tranches au lieu de cinq (comparées de près, `bench-results/refonte/work/opt-2-layers.jpg` : pas de différence
@@ -504,6 +518,80 @@ INTEGRATED=1 CORES=2 RUNS=3 QUERY="length=3000&still=2" VARIANTS="avant@bench-re
   ajustement numérique (`grade-fit`, hors dépôt) : elle s'écarte de 3 niveaux sur 255 en moyenne et jusqu'à 70 sur des
   couleurs vives, donc écartée ; la courbe par canal est gardée.
 
+**Mesure 3, 26/12 vers 14h (`bench-results/ride-refonte-3`) — quatre passages, avant et après les allègements.**
+Scène en ms par image, passage par passage. Jeu publié : 6,57 · 6,34 · 6,15 · 6,60. Style contrasté avant allègements
+(`refonte-b`) : 6,95 · 7,03 · 7,42 · 7,30. Après (`refonte-c`) : 7,29 · 6,81 · 6,88 · 6,88. Au plus rapide : +13 % avant,
++11 % après. Avec les créatures : jeu publié 6,37 à 6,41, style contrasté 6,92 à 6,97 (+9 %), JavaScript 4,5 contre
+4,6 ms, physique 0,4 ms des deux côtés : l'écart « avec créatures » de la mesure 1 ne se retrouve pas.
+
+**Mesure 4, 26/12 de 14h28 à 14h49 (`ride-refonte-4`) — la brume calculée aux sommets.** Jeu publié : 6,57 · 6,13 ·
+6,54 · 6,16. Ancien style sur la branche (`refonte-e`) : 7,00 · 6,54 · 6,57 · 6,52. Style contrasté avant la brume aux
+sommets (`refonte-d`) : 7,36 · 6,81 · 7,32 · 6,90 ; après (`refonte-e`) : 6,89 · 7,34 · 6,94 · 6,89. **La brume aux
+sommets ne rapporte rien de mesurable sur cette puce** (elle reste, l'image étant identique et le calcul plus léger).
+
+**Mesure 5 (`ride-refonte-5`) — sans événements au hasard (`event=none`).** Jeu publié : 6,01 · 6,39 · 5,93 · 6,40.
+Ancien style (`refonte-e`) : 6,72 · 6,60 · 6,79 · 6,37. Style contrasté : 6,95 · 7,11 · 6,67 · 6,61. Les deux régimes
+sont toujours là : les événements n'y sont pour rien.
+
+**Mesure 7, 26/12 de 15h25 à 16h02 (`ride-refonte-7`) — cinq passages, ce que coûte chaque ajout (build `refonte-f`,
+sans créatures ni événements).**
+
+| Variante | Scène (ms par image), les cinq passages | Au plus rapide | Images par seconde |
+|---|---|---:|---:|
+| jeu publié | 6,41 · 5,99 · 5,95 · 6,35 · 6,02 | 5,95 | 108 à 117 |
+| refonte, ancien style | 7,02 · 6,49 · 6,40 · 6,95 · 6,92 | 6,40 (**+7,5 %**) | 101 à 108 |
+| … sans les teintes du sable (`plain-sand`) | 6,74 · 6,79 · 6,33 · 6,44 · 6,80 | 6,33 | 103 à 107 |
+| … sans les teintes ni le sable qui rampe (`plain-sand,no-creep`) | 6,58 · 6,56 · 6,58 · 6,11 · 6,21 | 6,11 | 103 à 110 |
+| refonte, style contrasté | 7,36 · 6,78 · 6,78 · 7,23 · 7,27 | 6,78 (**+14 %**) | 100 à 104 |
+
+(`no-grade` et `no-cloud-shade` ne changent rien dans l'ancien style, qui n'a ni étalonnage ni cumulus : la ligne
+« ancien style sans étalonnage », 6,39 à 6,53, est une seconde mesure de l'ancien style.)
+
+Lecture, au plus rapide, sur 0,83 ms de surcoût total :
+
+- **le sable qui rampe : environ 0,2 ms (3 %)**. Il court dès que le vent dépasse un seuil, c'est-à-dire presque tout
+  l'après-midi. C'est le plus mauvais rapport effet / coût de la branche : à réserver aux coups de vent, ou à refaire ;
+- **les teintes du sable : environ 0,07 ms (1 %)** pour deux lectures de texture sur tout le sol ;
+- **le reste de l'ancien style : environ 0,15 ms (2,5 %)** : strates en formations, parois massives, ombre des cailloux,
+  rides qui marquent la couleur ;
+- **le style contrasté lui-même : environ 0,4 ms (6 %)** : cumulus, ombre des nuages, étalonnage, chaînes lointaines.
+
+Le reste ne bouge pas : 209 appels de dessin, 3,2 ms de JavaScript par image, pire image sur vingt à 15,5-15,8 ms,
+aucune image de plus de 70 ms, terrain complet à 100 %.
+
+Commande de la mesure 7 :
+
+```sh
+R=bench-results/builds
+INTEGRATED=1 CORES=2 RUNS=5 QUERY="length=3000&still=2&event=none" OUT=bench-results/ride-refonte-7 VARIANTS="avant@$R/chiendent-final?render=no-zombies ancien-f@$R/refonte-f?render=no-zombies ancien-sable-uni@$R/refonte-f?render=no-zombies,plain-sand ancien-nu@$R/refonte-f?render=no-zombies,plain-sand,no-creep contraste-f@$R/refonte-f?look=contrast&render=no-zombies" npm run ride
+```
+
+**Mesure 8, 26/12 vers 16h30 — un effet allumé et éteint dans le même trajet (`tools/ab.mjs`).** Pour lire les petits
+écarts malgré les deux régimes, l'outil bascule un interrupteur toutes les 30 images pendant un trajet : les deux états
+voient la même route au même moment. Il donne le coût à 0,02-0,03 ms près, en 75 secondes par effet. Il ne mesure que
+ce que le jeu relit à chaque image (`creep`, `cumulus`, `cloudShade`), pas ce qui est écrit une fois pour toutes dans
+les shaders (teintes du sable, étalonnage).
+
+| Effet (style contrasté, demi-résolution) | Coût sur la scène |
+|---|---:|
+| sable qui rampe, avant allègement (`refonte-g`) | 0,23 ± 0,03 ms (3,3 %) |
+| sable qui rampe, après (`refonte-h`) : calculé seulement là où un voile peut se voir | **0,11 ± 0,02 ms (1,7 %)** |
+| cumulus | 0,18 ± 0,02 ms (2,7 %) |
+| ombre des nuages | 0,08 ± 0,03 ms (1,1 %) |
+
+```sh
+FLAGS=creep,cumulus,cloudShade DIST=bench-results/builds/refonte-h QUERY="look=contrast" INTEGRATED=1 CORES=2 node tools/ab.mjs
+```
+
+**Bilan au 26/12, 16h30.** Le style contrasté coûte environ 0,7 ms de plus par image que le jeu publié sur la puce
+intégrée de la tour, à demi-résolution : 12 % du temps de la carte graphique, 7 à 9 % d'images par seconde en moins
+(102 contre 112). Répartition connue : cumulus 0,18, sable qui rampe 0,11, ombre des nuages 0,08, teintes du sable
+0,07 ; le reste (0,25) se partage entre l'étalonnage, les chaînes lointaines, les strates, les parois et les cailloux.
+**Le jeu règle seul sa résolution quand la carte graphique dépasse 16,7 ms par image (réglage « auto », déjà en
+place) : sur une machine à la limite, ce surcoût peut donc se traduire par une image un cran moins nette plutôt que par
+des images en moins.** C'est à regarder sur le portable (point 4 ci-dessous), et c'est la raison d'être des profils
+graphiques du lot 06.
+
 ### À vérifier sur le portable de référence
 
 Tout ce qui précède n'a été mesuré que sur la tour. À faire sur le portable (i7-8665U, UHD 620, Chrome Linux, 1920×1080) :
@@ -512,11 +600,29 @@ Tout ce qui précède n'a été mesuré que sur la tour. À faire sur le portabl
 2. Le même avec `&render=no-cumulus`, puis `no-cloud-shade`, puis `no-grade` : sur une puce Intel le calcul pèse plus
    que les lectures de texture, la répartition du coût peut différer de celle de la tour.
 3. Un relevé F8 en jouant vraiment (les mesures automatiques ne disent rien du ressenti).
+4. Avec la résolution sur « auto » : à quel cran elle se stabilise avec le jeu publié, puis avec la refonte. Si elle
+   descend d'un cran, le surcoût se paie en netteté : il faudra alors alléger encore, ou proposer le profil léger par
+   défaut sur cette machine.
 
 ## Décisions artistiques et techniques
 
 Journal daté, la plus récente en haut.
 
+- 26/12/2026 — **Cailloux : ce qu'on voit d'un caillou, c'est la face tournée vers soi.** Un caillou dessiné à plat sur
+  le sol montre aussi le côté qu'un vrai caillou cacherait derrière lui. Dès que la lumière vient de derrière la caméra,
+  ce côté sombre se retrouve en haut de la tache et l'œil lit un trou (c'est l'illusion du cratère : on suppose toujours
+  la lumière venue d'en haut de l'image). Le caillou est donc éclairé comme une petite face tournée vers la caméra, il
+  est toujours plus clair que son sol, et son ombre n'est dessinée que lorsqu'elle tombe vers soi ou sur le côté.
+- 26/12/2026 — **Chaînes lointaines peintes dans le ciel.** Le relief réel s'arrête à 1 200 m : au-delà, l'horizon était
+  vide. Deux silhouettes bleutées y sont dessinées par le shader du ciel, plus ou moins hautes et plus ou moins plates
+  selon le désert. Elles ne coûtent presque rien et ne touchent pas au monde. **Limite assumée** : c'est une toile de
+  fond, accrochée aux points cardinaux. On ne les atteint jamais, elles ne grossissent pas quand on roule vers elles, et
+  elles n'ont aucun rapport avec le relief qui apparaîtra réellement. À remplacer par de vrais lointains le jour où le
+  monde est connu au-delà de la distance de vue.
+- 26/12/2026 — **Falaises : roche massive plutôt que lits fins.** Deux formations sur trois sont « dures » : elles se
+  dressent en colonnes larges de 16 m, séparées par des fissures verticales, avec une ligne d'ombre au pied. Les autres
+  restent des pentes finement litées. C'est ce contraste dur / tendre qui fait une falaise de l'Ouest américain ; il
+  est obtenu sans un triangle de plus, donc sans toucher aux collisions ni aux anciens liens.
 - 26/12/2026 — **Direction artistique retenue : B, « contrasté aux ombres violacées », réchauffée.** Un ciel bleu profond,
   une lumière chaude, des ombres bleu-violet, des lointains bleus, des cumulus. C'est celle qui donne le plus de relief
   aux buttes et aux dunes, qui tient à midi comme au crépuscule, et qui s'accorde avec les couleurs franches de Pete et
@@ -535,8 +641,10 @@ Journal daté, la plus récente en haut.
 ## Où est le code (26/12/2026)
 
 Tout le code de la refonte est dans la branche locale `wip/refonte` (jamais poussée), partie de `4139ee5` :
-`git log --oneline main..wip/refonte`. Elle a son propre dossier de travail tant que le Chardon occupe le dossier
-principal (`git worktree list`). Fichiers neufs : `src/look.ts` (toutes les valeurs artistiques, un objet par style),
+`git log --oneline main..wip/refonte`. Elle a son propre dossier de travail (`git worktree list`). Derniers points de
+retour : `4c4eddc` (falaises massives, chaînes lointaines, style allégé), `8f21c26` (brume aux sommets, cailloux, voiles
+de sable sur la route). Chaque point de retour a son build pour mesure dans `bench-results/builds/refonte-b` à
+`refonte-f` (hors git). Fichiers neufs : `src/look.ts` (toutes les valeurs artistiques, un objet par style),
 `src/grade.ts` (étalonnage glissé dans la courbe de tons de chaque matière, donc sans passe de plus),
 `src/clouds.ts` (cumulus et leurs ombres), `src/environment-lab.ts` (laboratoire, chargé seulement avec
 `?environment-lab`). Fichiers touchés : `daylight.ts`, `sky.ts`, `skyline.ts`, `ground.ts`, `main.ts`, `bake.ts`,
@@ -554,6 +662,22 @@ node tools/reference-scenes.mjs bench-results/refonte/essais/<nom> --url http://
 
 ## Expériences
 
+- **Parois en briques (écarté), puis en colonnes (gardé ; images `bench-results/refonte/work/blocks-1` à `blocks-4`).**
+  Premier essai : chaque bloc avait sa propre teinte (±10 %) et sa propre orientation tirée au hasard. Résultat : un mur
+  de briques. Deuxième essai : des colonnes bombées, mais dont les fissures ondulaient avec la hauteur, ce qui donnait
+  des nœuds de bois. Version gardée : fissures presque droites, bombé régulier, teinte à ±3 %.
+- **Cailloux du premier plan (trois essais ; images `work/stones-5` à `stones-7`).** 1) Dômes éclairés par leur relief :
+  des cratères bleus au soleil rasant. 2) Plus clairs, relief divisé par deux : encore des cratères au crépuscule et sous
+  la lune. 3) Tournés vers l'œil, avec une ombre portée (une lecture de texture de plus, seulement à moins de 40 m et
+  seulement quand l'ombre tombe vers soi) : ils se lisent enfin comme des pierres claires posées sur le sol, à toute
+  heure. Voir « Décisions ».
+- **Brume calculée aux sommets (gardé).** La couleur de la brume changeait très lentement d'un point à l'autre : elle est
+  calculée aux sommets des triangles puis étirée entre eux, pour toutes les matières. Image identique à l'ancien style
+  (`node tools/compare.mjs` entre `refonte-d` et `refonte-e` : 0 à 0,003 % d'écart, aucun point nettement différent).
+  Gain non mesurable sur la tour (voir mesure 4).
+- **Quatre tranches de cumulus au lieu de cinq (gardé).** Regardé de près (`work/opt-2-layers.jpg`) : aucune différence.
+- **Voiles de sable sur le goudron (retouché ; `work/veils-1`).** À midi dans le Namib ils barbouillaient la route de
+  larges taches orange : sur le goudron, seuls les filets les plus épais se voient maintenant, et à 45 % au plus.
 - **Étalonnage sans passe de plus (gardé).** three.js laisse une fonction `CustomToneMapping` dans le shader de chaque
   matière : on y met la courbe de film, le contraste, la saturation et la teinte des ombres et des lumières. Aucune
   cible de rendu, aucun plein écran. En production les valeurs sont des constantes du shader ; dans le laboratoire, des
@@ -596,19 +720,30 @@ node tools/reference-scenes.mjs bench-results/refonte/essais/<nom> --url http://
 
 ## Problèmes rencontrés
 
+- **La première scène d'une série `--looks` sortait sans cumulus et avec un air neutre.** L'outil change de style avec
+  le jeu à l'arrêt ; or tant que l'ancien style était actif, le jeu ne retenait pas dans quel désert on se trouvait, et
+  le nouveau style repartait de parts de déserts périmées. Corrigé dans `Daylight.place()` (`8f21c26`). Les comparaisons
+  faites avant ce correctif sur une première scène de série ne valent rien ; celles faites depuis un build avec
+  `--query look=contrast` n'étaient pas touchées.
+- **`cast` est un mot réservé du langage des shaders** (GLSL ES 3) : une variable de ce nom fait échouer la compilation
+  du sol, qui devient noir. Le message n'apparaît que dans la console du navigateur ; l'outil de scènes la recopie dans
+  son journal, à lire après chaque changement de shader.
 - **Comparer deux images du même lieu.** L'heure avance pendant l'attente (corrigé : l'outil la repose juste avant la
   photo) et les cirrus dérivent avec le temps écoulé depuis le chargement, qui varie d'un passage à l'autre. Là où le
   ciel est fixe l'écart moyen entre le jeu publié et le style `legacy` est de 0,03 à 0,2 sur 255 ; avec des cirrus dans
   le champ il monte à 1 à 5, entièrement dans le ciel et son reflet sur le sol. Pour une comparaison stricte, préférer
   `namib-noon` et `arizona-night`.
-- **Quelques matières hors du circuit commun** (`kit-sheet.ts`, le laboratoire des créatures) gardent l'ancienne courbe
-  de tons : à brancher sur `installGrade` quand le style par défaut changera.
+- **Quelques matières hors du circuit commun** (`kit-sheet.ts`, le laboratoire des créatures) gardaient l'ancienne
+  courbe de tons : branchées sur `installGrade` (`44650e2`), vérifié à l'image dans le laboratoire avec `?look=contrast`.
 
 ## Prochaines actions
 
-1. Finir la mission Chiendent (quatrième famille, dernières passes artistiques, validation finale, publication).
-2. Mesurer la branche contre le jeu publié sur la puce intégrée de la tour (lot 03), quand plus rien d'autre ne tourne.
-3. Air de chaque désert (teintes, cirrus, part de cumulus), puis les trois directions A solaire, B contrasté aux
-   ombres violacées, C pictural, comparées sur les scènes de la frontière ; en choisir une.
-4. Fusionner `wip/refonte` dans `main` une fois le Chardon commité, publier comme point de retour (style `legacy` par
-   défaut), puis passer le style choisi par défaut : c'est le jalon 2.
+1. Refaire les 30 scènes de référence depuis le dernier build, les regarder, puis critique indépendante par un
+   sous-agent (images et cap artistique, sans mes conclusions).
+2. Profils graphiques (lot 06) : un réglage « Paysage » complet ou léger, le style restant le même.
+3. Vérifier la compilation des shaders sous l'écran de chargement, les tests, le build ; fusionner `wip/refonte` dans
+   `main` avec le style contrasté par défaut ; publier ; vérifier la production : c'est le jalon 2. Pas de publication
+   intermédiaire en ancien style (elle coûterait 7 % de carte graphique sans rien montrer de neuf).
+4. Pierres et plantes du premier plan en vrai relief (sans collision), puis la géologie de la génération 5 : profil des
+   mesas (falaise puis talus), éboulis, canyons.
+5. Identité des six déserts, cycle jour / nuit, météo, puis le récit environnemental du Chiendent.
