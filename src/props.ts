@@ -539,6 +539,10 @@ function blendWithGround(material: THREE.Material): void {
           diffuseColor.rgb = mix(diffuseColor.rgb, vPropGround.rgb * 1.5 * grey / max(local, 0.02), 0.8);
         }` : ''}
         diffuseColor.rgb = mix(vPropGround.rgb, diffuseColor.rgb, smoothstep(0.02, 0.42, vPropGround.a) * 0.8 + 0.2);`)
+      // Leaves stand upright: under a low sun they would take its light full on and glow above ground that hardly gets any.
+      // A plant is lit as a whole, mostly like the ground it grows on.
+      .replace('#include <normal_fragment_maps>', supple ? `#include <normal_fragment_maps>
+        normal = normalize(mix(normal, normalize(viewMatrix[1].xyz), 0.75));` : '#include <normal_fragment_maps>')
       // Smaller images average the leaves with the holes: without this, bushes fade away and leave their shadow behind.
       .replace('#include <alphatest_fragment>', `
         #if defined(USE_ALPHATEST) && defined(USE_MAP)
