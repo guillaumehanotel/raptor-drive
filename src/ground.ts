@@ -761,7 +761,8 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           // Stones and rough rock.
           float rough = (gravel * 0.5 + rock * 0.7) * nearby;
           #ifdef BAKED_GROUND
-          slope += (stones.xy * 2.0 - 1.0) * max(rough * 0.5, pebbles * 0.25 * (1.0 - asphalt)) * (1.0 - 0.5 * uLow);
+          // (Under the moon, which is low, each of them would have a side as dark as a hole.)
+          slope += (stones.xy * 2.0 - 1.0) * max(rough * 0.5, pebbles * 0.25 * (1.0 - asphalt)) * (1.0 - 0.5 * uLow) * (1.0 - 0.75 * smoothstep(0.0, 0.25, uNight));
           // A stone drawn flat would show the side a real one hides behind itself, and read as a pit when the light comes
           // from behind the eye: what is seen of a stone is the side that faces the eye.
           if (pebbles > 0.0) slope -= (vec4(normalize(vViewPosition), 0.0) * viewMatrix).xz * (pebbles * 0.3 * (1.0 - asphalt) * (1.0 - 0.45 * uLow) * (1.0 - 0.8 * smoothstep(0.0, 0.25, uNight)));
