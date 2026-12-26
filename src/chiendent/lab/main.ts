@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { installGrade } from '../../grade';
 import { loadModel } from '../../loading';
 import { Animator, type Motion as Walk } from '../../player/animation';
 import { Figure } from '../../player/figure';
@@ -15,7 +16,7 @@ const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));
 renderer.setSize(innerWidth, innerHeight);
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+installGrade(renderer); // the creatures as the game shows them
 renderer.shadowMap.enabled = true;
 renderer.setScissorTest(true);
 

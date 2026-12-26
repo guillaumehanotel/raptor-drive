@@ -654,10 +654,11 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           }
         }
         #if defined(BAKED_GROUND) && !defined(FAR_GROUND)
-        if (uCreep.y > 0.0 && detail > 0.0) {
+        // (Only where a veil can show: on flat ground that is not rock, down the lanes where the drifts lie.)
+        if (uCreep.y > 0.0 && detail > 0.0 && drifts > 0.3 && rock < 1.0 && upright.y > 0.8) {
           // Sand the wind drives along the ground, across the road too: thin wisps that run down the lanes where the drifts lie.
           vec2 run = vec2(dot(vGroundPos.xz, uCreepWay), dot(vGroundPos.xz, vec2(-uCreepWay.y, uCreepWay.x)));
-          float veil = texture2D(uGroundMap, (run - vec2(uCreep.x, 0.0)) / vec2(${CREEP[0].toFixed(2)}, ${CREEP[1].toFixed(2)})).x * drifts;
+          float veil = textureLod(uGroundMap, (run - vec2(uCreep.x, 0.0)) / vec2(${CREEP[0].toFixed(2)}, ${CREEP[1].toFixed(2)}), log2(max(1.0, pixel * ${(1024 / CREEP[1]).toFixed(1)}))).x * drifts;
           // (On the tar only the thickest of them show, and thinly: the road stays a road.)
           veil = smoothstep(0.3 + 0.14 * asphalt, 0.52 + 0.14 * asphalt, veil) * uCreep.y * detail * (1.0 - rock) * smoothstep(0.8, 0.96, upright.y);
           ground = mix(ground, ${tones('sand', '1.0')} * 1.06, veil * (0.3 + 0.15 * asphalt));

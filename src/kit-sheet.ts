@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { installGrade } from './grade';
 import { hasKit, kitExtras, kitNames, kitParts, kitScene, type Level, loadKit } from './kit';
 
 // Only for tools/shoot-kit.mjs: the game never imports it.
@@ -8,7 +9,7 @@ export async function sheet(wanted: string[], level: Level): Promise<string> {
   const [W, H, COLUMNS] = [400, 290, 4], rows = Math.ceil(names.length / COLUMNS);
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(W, H);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  installGrade(renderer); // the models as the game shows them
   renderer.shadowMap.enabled = true;
   const canvas = Object.assign(document.createElement('canvas'), { width: W * COLUMNS, height: H * rows }), ctx = canvas.getContext('2d')!;
   names.forEach((name, n) => {
