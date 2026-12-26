@@ -56,7 +56,7 @@ const CLINGING = 0.64; // m per m: nothing holds on steeper ground
 const SAHARA = 0, MOJAVE = 1, OUTBACK = 2, ATACAMA = 3, NAMIB = 4, ARIZONA = 5; // in the order of BIOMES
 /** Things that gather, from the fifth generation on: as many more in a chunk, where a group stands. */
 const FALLEN = 8; // places looked at in each tile for the rubble of a wall
-const GATHERED = 46;
+const GATHERED = 64;
 const GROVE = 176; // m, at most one grove in each cell
 /** How many of the cells hold a grove, at their most, desert by desert. */
 const GROVES = [0.3, 0.62, 0.7, 0.07, 0.2, 0.55];
@@ -65,6 +65,7 @@ const MOUNDS = ['mound_a', 'mound_b', 'mound_c'], SPINIFEX = ['spinifex_a', 'spi
 const CACTUS = { tall: 0.3, low: 0.42, joshua: 0.75 };
 /** Their models, made in cactus.ts (not read from here: this runs in a worker, which has no use for three.js). */
 const SAGUAROS = ['saguaro_a', 'saguaro_b', 'saguaro_c', 'saguaro_d'], BARRELS = ['barrel_a', 'barrel_b'], JOSHUAS = ['joshua_a', 'joshua_b', 'joshua_c', 'joshua_d', 'joshua_e'];
+const WOOD = { share: 0.42, least: 70, most: 190, room: 95 }; // of the groves of the Mojave; m across; m² for each thing in it
 
 export function scatter(survey: Survey, cx: number, cz: number): Item[] {
   const { world } = survey, seed = world.seed * 1000 + 800, items: Item[] = [];
@@ -316,23 +317,36 @@ function gather(world: World, cx: number, cz: number, items: Item[], free: (x: n
   }
 
   // Groves.
-  const far = 60;
+  const far = WOOD.most;
   for (let b = Math.floor((z0 - far) / GROVE); b <= Math.floor((z0 + CHUNK + far) / GROVE); b++) for (let a = Math.floor((x0 - far) / GROVE); a <= Math.floor((x0 + CHUNK + far) / GROVE); a++) {
     const r = (n: number) => random(a * 7 + n, b * 13 + n, seed + 40 + n), x = (a + 0.15 + 0.7 * r(1)) * GROVE, z = (b + 0.15 + 0.7 * r(2)) * GROVE;
-    const wide = 13 + 34 * r(3) ** 1.7;
+    // (A grove is a few dozen metres across. In the Mojave some are woods, hundreds of metres of Joshua trees.)
+    const grove = 13 + 34 * r(3) ** 1.7, forest = r(6) < WOOD.share, reach = forest ? lerp(WOOD.least, WOOD.most, r(3)) : grove;
+    if (x + reach < x0 || z + reach < z0 || x - reach > x0 + CHUNK || z - reach > z0 + CHUNK) continue;
+    const here = world.place(x, z), desert = desertAt(x, z), wood = forest && desert === MOJAVE && here.salt < 0.15, wide = wood ? reach : grove;
     if (x + wide < x0 || z + wide < z0 || x - wide > x0 + CHUNK || z - wide > z0 + CHUNK) continue;
-    const here = world.place(x, z), desert = desertAt(x, z);
     if (here.reserve > 0.01 || here.rock > 0.5 || Math.hypot(x, z) < 60) continue;
     // Whole districts have them, others none; and a road brings them out, as water runs off it.
     const fertile = smoothstep(-0.15, 0.3, perlin(x / 900, z / 900, seed + 3)), road = smoothstep(190, 70, here.away ?? Infinity) * smoothstep(8, 25, here.away ?? Infinity);
-    const pan = desert === NAMIB ? smoothstep(0.3, 0.7, here.salt) : 0, sand = world.region(x, z).kind.form === 'sand' ? 0.25 : 1;
-    const salty = desert === NAMIB ? 1 : 1 - smoothstep(0.15, 0.45, here.salt);
+    const dry = desert === NAMIB || desert === MOJAVE, pan = dry ? smoothstep(0.3, 0.7, here.salt) : 0, sand = world.region(x, z).kind.form === 'sand' ? 0.25 : 1;
+    const salty = dry ? 1 : 1 - smoothstep(0.15, 0.45, here.salt);
     if (r(4) > GROVES[desert] * (0.12 + 0.88 * fertile) * (1 + 0.9 * road + 2.5 * pan) * sand * salty) continue;
-    const count = Math.round((6 + 24 * r(5)) * (wide / 30) ** 1.3);
+    const count = wood ? Math.round(wide * wide / WOOD.room) : Math.round((6 + 24 * r(5)) * (wide / 30) ** 1.3);
     for (let k = 0; k < count; k++) {
       const g = (n: number) => random(a * 31 + k, b * 37 + n, seed + 60 + n), angle = g(1) * Math.PI * 2, out = wide * g(2) ** 0.75;
       const [px, pz] = [x + Math.cos(angle) * out, z + Math.sin(angle) * out], pick = g(3), grown = g(4), yaw = g(5) * 6.28, lean = g(6) * 2 - 1, core = 1 - out / wide;
-      if (desert === MOJAVE) {
+      if (desert === MOJAVE && pan > 0.5) {
+        // On the cracked clay of a dry lake: what is left of the trees that drank from it, and they were giants.
+        if (pick < 0.3) lay('tree', 'dead_trunk', px, pz, 3.6 + 4.4 * grown * (0.4 + core), 0.12, 0.12, 0.6 + 0.25 * grown, yaw, lean);
+        else if (pick < 0.42) lay('boulder', BIG_STONES[Math.floor(grown * 4)], px, pz, 0.5 + 0.9 * grown, 0.2, 0.3 * (0.5 + 0.9 * grown), 0.85 + 0.3 * grown, yaw, lean);
+      } else if (wood) {
+        // A wood of Joshua trees: young ones at its edge, and in its heart the ancient ones, as tall as a house.
+        if (pick < 0.03 * (0.3 + core)) lay('tree', 'joshua_f', px, pz, 4.4 + 2.6 * grown, 0.03, 0.05, 0.9 + 0.2 * grown, yaw, lean);
+        else if (pick < 0.6) lay('tree', JOSHUAS[Math.min(4, Math.floor((1 - (0.35 + 0.65 * core) * grown) * 5))], px, pz, 2.6 + 3.4 * grown * (0.4 + core), 0.05, 0.04, 0.9 + 0.2 * grown, yaw, lean);
+        else if (pick < 0.66) lay('bush', BARRELS[grown < 0.6 ? 0 : 1], px, pz, 1 + grown, 0.08, 0.02, 0.9 + 0.2 * grown, yaw, lean);
+        else if (pick < 0.96) lay('bush', grown < 0.5 ? 'bush_a' : 'bush_b', px, pz, 1.7 + 2.3 * grown, 0.12, 0.03, 1.5 + 0.8 * grown, yaw, lean);
+        else lay('boulder', BIG_STONES[Math.floor(grown * 4)], px, pz, 0.6 + 1.6 * grown, 0.2, 0.4 * (0.6 + 1.6 * grown), 0.85 + 0.3 * grown, yaw, lean);
+      } else if (desert === MOJAVE) {
         // An open wood of Joshua trees, the old ones in the middle, over creosote.
         if (pick < 0.4) lay('tree', JOSHUAS[Math.min(4, Math.floor((1 - core * grown) * 5))], px, pz, 2.9 + 2.9 * grown * (0.5 + core), 0.05, 0.04, 0.9 + 0.2 * grown, yaw, lean);
         else if (pick < 0.5) lay('bush', BARRELS[grown < 0.6 ? 0 : 1], px, pz, 1 + grown, 0.08, 0.02, 0.9 + 0.2 * grown, yaw, lean);

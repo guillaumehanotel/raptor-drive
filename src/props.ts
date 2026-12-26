@@ -18,6 +18,9 @@ import type { Vehicle } from './vehicle';
 
 const REFRESH = 6; // m driven between two updates of what is drawn
 const NEAR = 48; // m, detailed meshes, which also cast real shadows
+const DISTANT = 200; // m, from there on the lightest copy of what has one: an outline, a metre of it is five pixels
+const LUMP = 3; // cells across a stone seen from that far
+const LUMPS = /^(boulder|mound)_/;
 const SOLID = 90; // m, boulders with collisions
 const REACH: Record<Kind, number> = { boulder: Infinity, tree: Infinity, bush: 260, branch: 200 }; // m, within the view
 const PATCH_REACH = 560; // m, shadows on the ground
@@ -26,7 +29,7 @@ const JUNK_OUT = 300;
 const SOLID_BOULDER = 0.6; // m tall: the truck rolls over anything lower
 const TRUCK = { halfWidth: 1.1, halfLength: 3 }; // m
 const JUNK_SCALE = { barrel: 1.05, tire: 1.35, jerrycan: 1.2, crate: 1.45 };
-const CAPACITY = { near: 220, far: 1600, shadow: 1600 };
+const CAPACITY = { near: 220, far: 1600, distant: 3200, shadow: 1600 };
 
 const UP = new THREE.Vector3(0, 1, 0);
 const SUN_STEP = 0.1; // hours between two updates of the shadows on the ground
@@ -45,7 +48,7 @@ interface Model {
   size: THREE.Vector3;
   near: THREE.Mesh[];
   hull: Float32Array;
-  batches: { near: Batch; far: Batch } | null;
+  batches: { near: Batch; far: Batch; distant?: Batch } | null;
 }
 
 /** Draws the scattered plants and stones, gives them a body, and lets the truck wreck them. */
@@ -96,13 +99,18 @@ export class Props {
     for (const name of names) {
       const near = meshesOf(`${name}_near`);
       const far = meshesOf(`${name}_far`);
+      // (Trees bring their own copy for the distance; a stone is easy to make one for.)
+      const distant = source.getObjectByName(`${name}_distant`) ? meshesOf(`${name}_distant`) : LUMPS.test(name) ? far.map(lump) : [];
       const box = new THREE.Box3();
       for (const mesh of near) box.union(mesh.geometry.computeBoundingBox() ?? mesh.geometry.boundingBox!);
       this.models.set(name, {
         near,
         size: box.getSize(new THREE.Vector3()),
         hull: outline((far[0] ?? near[0]).geometry.getAttribute('position')),
-        batches: far.length ? { near: createBatch(scene, near, CAPACITY.near, true), far: createBatch(scene, far, CAPACITY.far, false) } : null,
+        batches: far.length ? {
+          near: createBatch(scene, near, CAPACITY.near, true), far: createBatch(scene, far, CAPACITY.far, false),
+          distant: distant.length ? createBatch(scene, distant, CAPACITY.distant, false) : undefined,
+        } : null,
       });
     }
     for (const material of materials) blendWithGround(material);
@@ -221,7 +229,7 @@ export class Props {
     this.last.set(x, z);
     this.lastRevision = revision;
 
-    for (const { batches } of this.models.values()) if (batches) batches.near.count = batches.far.count = 0;
+    for (const { batches } of this.models.values()) if (batches) for (const batch of [batches.near, batches.far, batches.distant]) if (batch) batch.count = 0;
     this.close = [];
     let patches = 0;
     const solid = new Set<Item>();
@@ -237,13 +245,14 @@ export class Props {
         const model = this.models.get(item.prop)!;
         const grow = 1 - THREE.MathUtils.smoothstep(d, reach * 0.85, reach); // rises from the ground instead of popping up
         place(item, grow);
-        this.put(d < NEAR ? model.batches!.near : model.batches!.far, item);
+        const { near, far, distant } = model.batches!;
+        this.put(d < NEAR ? near : distant && d > DISTANT ? distant : far, item);
         if (d > 18 && d < PATCH_REACH && patches < CAPACITY.shadow && item.state === 'standing') this.patch(patches++, item, model, d, grow);
         if (d < 24) this.close.push(item);
         if (item.kind === 'boulder' && d < SOLID && model.size.y * item.scale > SOLID_BOULDER) solid.add(item);
       }
     }
-    for (const { batches } of this.models.values()) if (batches) [batches.near, batches.far].forEach(flush);
+    for (const { batches } of this.models.values()) if (batches) for (const batch of [batches.near, batches.far, batches.distant]) if (batch) flush(batch);
     if (this.shadowFilter) this.shadowFilter.capture(patches);
     else {
       this.shadows.count = patches;
@@ -257,7 +266,10 @@ export class Props {
   /** Each mirror and the main camera need their own selection, even at a standstill. */
   aim(camera: THREE.Camera): void {
     this.frustum.setFromProjectionMatrix(this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    for (const { batches } of this.models.values()) batches?.far.filter?.select(this.frustum);
+    for (const { batches } of this.models.values()) {
+      batches?.far.filter?.select(this.frustum);
+      batches?.distant?.filter?.select(this.frustum);
+    }
     this.shadowFilter?.select(this.frustum);
   }
 
@@ -466,6 +478,39 @@ function createBatch(scene: THREE.Scene, parts: THREE.Mesh[], capacity: number, 
   for (const mesh of meshes) mesh.instanceMatrix = meshes[0].instanceMatrix;
   const filter = render.cullProps && !casts ? new InstanceFilter(meshes, [colors, light, ground], true) : undefined;
   return { meshes, light, ground, count: 0, capacity, filter };
+}
+
+/** A stone from afar: its corners gathered on a coarse grid, and the faces that are left of it. A few dozen triangles. */
+function lump(part: THREE.Mesh): THREE.Mesh {
+  const from = part.geometry, at = from.getAttribute('position'), box = new THREE.Box3().setFromBufferAttribute(at as THREE.BufferAttribute);
+  const size = box.getSize(new THREE.Vector3()), cell = (v: number, low: number, wide: number) => Math.min(LUMP - 1, Math.floor(((v - low) / (wide || 1)) * LUMP));
+  const slots = new Map<number, number>(), into = new Int32Array(at.count), shares: number[] = [];
+  for (let i = 0; i < at.count; i++) {
+    const key = cell(at.getX(i), box.min.x, size.x) + LUMP * (cell(at.getY(i), box.min.y, size.y) + LUMP * cell(at.getZ(i), box.min.z, size.z));
+    let slot = slots.get(key);
+    if (slot === undefined) { slots.set(key, slot = slots.size); shares.push(0); }
+    into[i] = slot;
+    shares[slot]++;
+  }
+  const geometry = new THREE.BufferGeometry();
+  for (const [name, attribute] of Object.entries(from.attributes)) {
+    const n = attribute.itemSize, mean = new Float32Array(slots.size * n);
+    for (let i = 0; i < at.count; i++) for (let k = 0; k < n; k++) mean[into[i] * n + k] += attribute.getComponent(i, k) / shares[into[i]];
+    geometry.setAttribute(name, new THREE.BufferAttribute(mean, n));
+  }
+  const index: number[] = [], seen = new Set<number>(), corners = from.index;
+  for (let i = 0; i < (corners ? corners.count : at.count); i += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => into[corners ? corners.getX(i + k) : i + k]), [low, mid, high] = [a, b, c].sort((p, q) => p - q);
+    if (low === mid || mid === high || seen.has(low + 32 * (mid + 32 * high))) continue;
+    seen.add(low + 32 * (mid + 32 * high));
+    index.push(a, b, c);
+  }
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  geometry.computeBoundingBox();
+  const mesh = new THREE.Mesh(geometry, part.material);
+  mesh.name = part.name;
+  return mesh;
 }
 
 function flush(batch: Batch): void {

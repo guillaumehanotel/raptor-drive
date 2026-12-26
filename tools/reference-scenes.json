@@ -18,7 +18,9 @@
     "arizona-barrier": {"seed": 177, "x": 9549, "z": -7261, "heading": 45, "desert": "Arizona", "what": "a wall of leaning beds, its pinnacles and saguaros (fifth generation only)"},
     "mojave-heaps": {"seed": 177, "x": 9664, "z": 21300, "heading": 270, "desert": "Mojave", "what": "heaps of ochre granite behind Joshua trees (fifth generation only)"},
     "atacama-painted": {"seed": 177, "x": 1064, "z": -13976, "heading": 45, "desert": "Atacama", "what": "painted hills above the cracked salt (fifth generation only)"},
-    "atacama-lagoon": {"seed": 177, "x": 966, "z": -13740, "heading": 90, "desert": "Atacama", "what": "a turquoise lagoon under the painted hills (fifth generation only)"}
+    "atacama-lagoon": {"seed": 177, "x": 966, "z": -13740, "heading": 90, "desert": "Atacama", "what": "a turquoise lagoon under the painted hills (fifth generation only)"},
+    "mojave-wood": {"seed": 177, "x": 10508, "z": 21759, "heading": 135, "desert": "Mojave", "what": "a wood of Joshua trees, ancient ones in its heart (fifth generation only)"},
+    "mojave-playa": {"seed": 177, "x": 5280, "z": 18400, "heading": 225, "desert": "Mojave", "what": "a dry lake of cracked clay (fifth generation only)"}
   },
   "scenes": [
     {"name": "namib-noon", "place": "namib-start", "hour": 12, "view": "chase"},
@@ -55,6 +57,8 @@
     {"name": "arizona-barrier-afternoon", "place": "arizona-barrier", "hour": 16.6, "view": "chase"},
     {"name": "mojave-heaps-afternoon", "place": "mojave-heaps", "hour": 16.6, "view": "chase"},
     {"name": "atacama-painted-afternoon", "place": "atacama-painted", "hour": 16.6, "view": "chase"},
-    {"name": "atacama-lagoon-afternoon", "place": "atacama-lagoon", "hour": 16.6, "view": "ground"}
+    {"name": "atacama-lagoon-afternoon", "place": "atacama-lagoon", "hour": 16.6, "view": "ground"},
+    {"name": "mojave-wood-afternoon", "place": "mojave-wood", "hour": 16.6, "view": "chase"},
+    {"name": "mojave-playa-afternoon", "place": "mojave-playa", "hour": 16.6, "view": "chase"}
   ]
 }

@@ -4,7 +4,8 @@ import * as THREE from 'three';
  * The plants of the American deserts, made here, of the same family as Pete: ribbed columns with raised arms, barrels
  * with a flower on top, and Joshua trees, whose every branch ends in a ball of daggers.
  * They join the models of `props.glb` under the same names (`<name>_near`, `<name>_far`), so the scattered things take
- * them as any other: instances, shadows, a trunk one drives into.
+ * them as any other: instances, shadows, a trunk one drives into. Trees have a third copy, `<name>_distant`: what is
+ * left of them at a few hundred metres, a few dozen triangles that keep the outline.
  *
  * Sizes are for a scale of 1, and a third of the real plant: what stands as a tree is given a trunk of a tenth of its
  * scale (see props.ts), and a saguaro is thick.
@@ -16,10 +17,14 @@ interface Arm { at: number; turn: number; reach: number; bend: number; rise: num
 const GREEN = new THREE.Color(0x6c8f47), FLOWER = new THREE.Color(0xf08a24), UP = new THREE.Vector3(0, 1, 0);
 const BARK = new THREE.Color(0x86705a), LEAF = new THREE.Color(0x7d8c4c), THATCH = new THREE.Color(0xa9966e);
 const RIB = 0.17; // share of the radius between a rib and the groove beside it
+const TREES = /^(saguaro|joshua)/; // the ones that stand by the hundred in a view
+/** Set while the third copy of a tree is drawn: straight wood of three or four sides, a few blades for a head. */
+let distant = false;
 
 /** A ribbed limb along a path that stays in one upright plane, closed by a round end. `fine`: with its ribs. */
 function limb(shape: Shape, path: THREE.Vector3[], across: THREE.Vector3, radius: (t: number) => number, ribs: number, fine: boolean, tint = GREEN): void {
-  const around = fine ? ribs * 2 : Math.max(ribs < 5 ? 4 : 5, Math.round(ribs * 0.6)), last = path.length - 1;
+  if (distant) path = path.length > 3 ? [path[0], path[path.length >> 1], path[path.length - 1]] : [path[0], path[path.length - 1]];
+  const around = fine ? ribs * 2 : distant ? (ribs < 5 ? 3 : 4) : Math.max(ribs < 5 ? 4 : 5, Math.round(ribs * 0.6)), last = path.length - 1;
   const tangent = new THREE.Vector3(), other = new THREE.Vector3(), point = new THREE.Vector3(), color = new THREE.Color();
   const rings: { at: THREE.Vector3; side: THREE.Vector3; r: number; t: number }[] = [];
   for (let k = 0; k <= last; k++) {
@@ -28,7 +33,7 @@ function limb(shape: Shape, path: THREE.Vector3[], across: THREE.Vector3, radius
   }
   // The end: two more rings on a dome, then its top.
   const end = rings[last], ahead = tangent.clone();
-  for (const lift of [0.5, 0.86]) rings.push({ at: end.at.clone().addScaledVector(ahead, end.r * lift * 0.9), side: end.side, r: end.r * Math.sqrt(1 - lift * lift), t: 1 });
+  for (const lift of distant ? [] : [0.5, 0.86]) rings.push({ at: end.at.clone().addScaledVector(ahead, end.r * lift * 0.9), side: end.side, r: end.r * Math.sqrt(1 - lift * lift), t: 1 });
   const first = shape.points.length / 3;
   for (const ring of rings) for (let s = 0; s < around; s++) {
     const a = (s / around) * Math.PI * 2, groove = fine && s % 2 === 1;
@@ -113,15 +118,15 @@ function rosette(shape: Shape, at: THREE.Vector3, ahead: THREE.Vector3, size: nu
   const one = new THREE.Vector3().crossVectors(ahead, Math.abs(ahead.y) < 0.9 ? UP : new THREE.Vector3(1, 0, 0)).normalize(), two = new THREE.Vector3().crossVectors(ahead, one);
   const way = new THREE.Vector3(), heart = new THREE.Vector3();
   const aim = (tilt: number, turn: number) => way.copy(ahead).multiplyScalar(Math.cos(tilt)).addScaledVector(one, Math.sin(tilt) * Math.cos(turn)).addScaledVector(two, Math.sin(tilt) * Math.sin(turn));
-  const leaves = fine ? 22 : 8;
+  const leaves = fine ? 22 : distant ? 4 : 8;
   for (let n = 0; n < leaves; n++) {
     // By the golden angle: no two leaves hide each other.
     aim(Math.acos(1 - 1.5 * (n + 0.5) / leaves), n * 2.39996 + spin);
     heart.copy(at).addScaledVector(way, size * 0.06);
-    blade(shape, heart, way, size * (0.78 + 0.22 * Math.sin(n * 12.9898 + spin) ** 2), size * (fine ? 0.085 : 0.19), LEAF, 0.45, 1.15);
+    blade(shape, heart, way, size * (0.78 + 0.22 * Math.sin(n * 12.9898 + spin) ** 2), size * (fine ? 0.085 : distant ? 0.3 : 0.19), LEAF, 0.45, 1.15);
   }
   // The shag: three rows of dry leaves folded back along the branch, shorter and shorter.
-  const rows = fine ? 3 : 1;
+  const rows = fine ? 3 : distant ? 0 : 1;
   for (let row = 0; row < rows; row++) for (let n = 0; n < (fine ? 6 : 4); n++) {
     aim(2.45 + 0.12 * row + 0.25 * Math.sin(n * 7.1 + row), n * (Math.PI * 2 / (fine ? 6 : 4)) + row * 0.5 + spin * 1.7);
     heart.copy(at).addScaledVector(ahead, -size * (0.2 + 0.42 * row));
@@ -144,7 +149,7 @@ function joshua(shape: Shape, seed: number, height: number, girth: number, forks
       at.addScaledVector(out, Math.sin(tilt) * length / steps).setY(at.y + Math.cos(tilt) * length / steps);
       path.push(at.clone());
     }
-    limb(shape, path, new THREE.Vector3().crossVectors(UP, out).normalize(), (t) => thick * (1 - 0.18 * t), 3, fine, BARK);
+    limb(shape, path, new THREE.Vector3().crossVectors(UP, out).normalize(), (t) => thick * (1 - 0.18 * t), thick > 0.13 ? 6 : 3, fine, BARK); // (old wood is furrowed)
     const end = path[steps], ahead = end.clone().sub(path[steps - 1]).normalize();
     if (more <= 0) return rosette(shape, end.clone().addScaledVector(ahead, thick * 0.4), ahead, 0.2 + thick * 1.5, draw() * 6.28, fine);
     const branches = draw() < 0.3 ? 3 : 2, first = draw() * Math.PI * 2;
@@ -201,6 +206,8 @@ const MODELS: Record<string, (shape: Shape, fine: boolean) => void> = {
   joshua_c: (shape, fine) => joshua(shape, 24, 1.75, 0.118, 2, fine),
   joshua_d: (shape, fine) => joshua(shape, 37, 1.35, 0.108, 1, fine),
   joshua_e: (shape, fine) => joshua(shape, 52, 0.95, 0.1, 0, fine),
+  // (The ancient one: a trunk as thick as a truck is wide, and a wide crown.)
+  joshua_f: (shape, fine) => joshua(shape, 71, 2.7, 0.19, 3, fine),
   barrel_a: (shape, fine) => barrel(shape, 0, 0, 1, fine),
   barrel_b: (shape, fine) => { barrel(shape, 0.12, 0.05, 1, fine); barrel(shape, -0.3, 0.16, 0.7, fine); barrel(shape, -0.02, -0.34, 0.55, fine); },
   mound_a: (shape, fine) => mound(shape, [{ x: 0, z: 0, height: 1, girth: 0.2, lean: 0.07, turn: 0.6 }], fine),
@@ -212,21 +219,23 @@ const MODELS: Record<string, (shape: Shape, fine: boolean) => void> = {
   spinifex_b: (shape, fine) => { hummock(shape, 4, 0.8, fine); hummock(shape, 9, 0.55, fine); },
 };
 
-/** Every one of them, near and far, named as the scattered things expect. */
+/** Every one of them, near and far (and from very far, for trees), named as the scattered things expect. */
 export function cactusModels(): THREE.Object3D[] {
   const material = new THREE.MeshStandardMaterial({ name: 'cactus', vertexColors: true, roughness: 0.82, metalness: 0 });
   // (Named as a stone is: props.ts gives it the colour of the ground at its foot.)
   const earth = new THREE.MeshStandardMaterial({ name: 'mound', vertexColors: true, roughness: 1, metalness: 0 });
-  return Object.entries(MODELS).flatMap(([name, build]) => [true, false].map((fine) => {
+  return Object.entries(MODELS).flatMap(([name, build]) => (TREES.test(name) ? ['near', 'far', 'distant'] : ['near', 'far']).map((level) => {
     const shape: Shape = { points: [], colors: [], index: [] }, geometry = new THREE.BufferGeometry();
-    build(shape, fine);
+    distant = level === 'distant';
+    build(shape, level === 'near');
+    distant = false;
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(shape.points, 3));
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(shape.colors, 3));
     geometry.setIndex(shape.index);
     geometry.computeVertexNormals();
     geometry.computeBoundingBox();
     const mesh = new THREE.Mesh(geometry, name.startsWith('mound') ? earth : material);
-    mesh.name = `${name}_${fine ? 'near' : 'far'}`;
+    mesh.name = `${name}_${level}`;
     return mesh;
   }));
 }

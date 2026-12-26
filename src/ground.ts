@@ -207,7 +207,7 @@ export class GroundMesh extends THREE.Mesh {
 /** The colors where deserts meet, each for its share. Never through a flat varying: under Direct3D, it costs as much as all the rest. */
 const each = (f: (share: string, n: number) => string) => BIOMES.map((_, n) => f(`vBiome${n < 4 ? 'A' : 'B'}.${'xyzw'[n % 4]}`, n)).join(' ');
 const MIXING = `
-        uniform float uStrata[${BIOMES.length}], uRipples[${BIOMES.length}], uMinerals[${BIOMES.length}];
+        uniform float uStrata[${BIOMES.length}], uRipples[${BIOMES.length}], uMinerals[${BIOMES.length}], uCracks[${BIOMES.length}];
         uniform vec4 uGrowth[${BIOMES.length}];
         uniform vec3 uTones[${BIOMES.length * PER_BIOME}];
         varying vec4 vBiomeA;
@@ -231,6 +231,11 @@ const MIXING = `
         float minerals() {
           float sum = 0.0;
           ${each((share, n) => `sum += ${share} * uMinerals[${n}];`)}
+          return sum / total();
+        }
+        float cracked() {
+          float sum = 0.0;
+          ${each((share, n) => `sum += ${share} * uCracks[${n}];`)}
           return sum / total();
         }
         vec4 growing() {
@@ -301,6 +306,7 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
       uStrata: { value: mixed ? BIOMES.map(({ strata }) => strata) : BIOMES[desert].strata },
       uRipples: { value: mixed ? BIOMES.map(({ ripples }) => ripples) : BIOMES[desert].ripples },
       uMinerals: { value: mixed ? BIOMES.map(({ minerals }) => minerals) : BIOMES[desert].minerals },
+      uCracks: { value: mixed ? BIOMES.map(({ cracks }) => cracks) : BIOMES[desert].cracks },
       uGrowth: { value: mixed ? BIOMES.map(({ growth }) => new THREE.Vector4(...growth)) : new THREE.Vector4(...BIOMES[desert].growth) },
       uGroundMap: { value: maps?.broad },
       uStoneMap: { value: maps?.stones },
@@ -363,13 +369,14 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         varying vec4 vRoute;
         varying vec4 vSurface; // rock, salt, gravel, heat
         ${mixed ? MIXING : `
-        uniform float uStrata, uRipples, uMinerals;
+        uniform float uStrata, uRipples, uMinerals, uCracks;
         uniform vec3 uTones[${PER_BIOME}];
         vec3 toned(int k, float t) { return mix(uTones[k], uTones[k + 1], t); }
         uniform vec4 uGrowth;
         float stratified() { return uStrata; }
         float rippling() { return uRipples; }
         float minerals() { return uMinerals; }
+        float cracked() { return uCracks; }
         vec4 growing() { return uGrowth; }`}
 
         ${NOISE}
@@ -641,8 +648,12 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         float edge = 1.0;
         if (salt > 0.01) {
           #if defined(NEAR_GROUND) && !defined(FLAT_GROUND)
-          if (vViewPosition.z < ${SALT_END.toFixed(1)})
+          if (vViewPosition.z < ${SALT_END.toFixed(1)}) {
             edge = mix(1.0, smoothstep(0.0, 0.07, cellEdge(p + (fine - 0.5) * 0.8, 330.0)), 1.0 - smoothstep(30.0, ${SALT_END.toFixed(1)}, vViewPosition.z));
+            // Clay split again as it dried: small plates inside the large ones, with thin joints. Salt did not.
+            float clay = cracked() * (1.0 - smoothstep(16.0, 55.0, vViewPosition.z));
+            if (clay > 0.01) edge *= mix(1.0, 0.4 + 0.6 * smoothstep(0.0, 0.1, cellEdge(p + (fine - 0.5) * 0.25 + 17.0, 1180.0)), clay);
+          }
           #endif
           // (A pan is not one white: wide stains of rose and of grey, where other salts came up.)
           ground = mix(ground, ${tones('salt', 'patches')} * (0.64 + 0.36 * edge) * mix(vec3(1.0), mix(vec3(1.07, 0.9, 0.86), vec3(0.88, 0.95, 1.04), smoothstep(0.35, 0.65, stretch.w)), smoothstep(0.25, 0.75, abs(stretch.z - 0.5) * 2.0 + 0.3 * (large - 0.5))), salt);
