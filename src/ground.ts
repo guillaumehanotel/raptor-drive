@@ -205,7 +205,7 @@ export class GroundMesh extends THREE.Mesh {
 /** The colors where deserts meet, each for its share. Never through a flat varying: under Direct3D, it costs as much as all the rest. */
 const each = (f: (share: string, n: number) => string) => BIOMES.map((_, n) => f(`vBiome${n < 4 ? 'A' : 'B'}.${'xyzw'[n % 4]}`, n)).join(' ');
 const MIXING = `
-        uniform float uStrata[${BIOMES.length}];
+        uniform float uStrata[${BIOMES.length}], uRipples[${BIOMES.length}];
         uniform vec3 uTones[${BIOMES.length * PER_BIOME}];
         varying vec4 vBiomeA;
         varying vec2 vBiomeB;
@@ -218,6 +218,11 @@ const MIXING = `
         float stratified() {
           float sum = 0.0;
           ${each((share, n) => `sum += ${share} * uStrata[${n}];`)}
+          return sum / total();
+        }
+        float rippling() {
+          float sum = 0.0;
+          ${each((share, n) => `sum += ${share} * uRipples[${n}];`)}
           return sum / total();
         }`;
 
@@ -281,6 +286,7 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
       uSunHour: SUN_HOUR,
       uTones: { value: mixed ? COLORS.flat() : COLORS[desert] },
       uStrata: { value: mixed ? BIOMES.map(({ strata }) => strata) : BIOMES[desert].strata },
+      uRipples: { value: mixed ? BIOMES.map(({ ripples }) => ripples) : BIOMES[desert].ripples },
       uGroundMap: { value: maps?.broad },
       uStoneMap: { value: maps?.stones },
       uBorders: { value: maps?.borders },
@@ -342,10 +348,11 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         varying vec4 vRoute;
         varying vec4 vSurface; // rock, salt, gravel, heat
         ${mixed ? MIXING : `
-        uniform float uStrata;
+        uniform float uStrata, uRipples;
         uniform vec3 uTones[${PER_BIOME}];
         vec3 toned(int k, float t) { return mix(uTones[k], uTones[k + 1], t); }
-        float stratified() { return uStrata; }`}
+        float stratified() { return uStrata; }
+        float rippling() { return uRipples; }`}
 
         ${NOISE}
         uniform sampler2D uGroundMap, uStoneMap, uBorders, uBends;
@@ -531,8 +538,11 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           float bendy = noise(p, 225.0) * 9.0 + noise(p, ${BENDS.toFixed(1)}) * 1.6;
           #endif
           phase = dot(vGroundPos.xz, uWind) * 15.0 + bendy;
-          // They come and go with the drifts, and none holds on the side where the sand slides.
-          rippled = (1.0 - smoothstep(0.5, 1.8, fwidth(phase))) * sandy * detail * (0.3 + 0.7 * smoothstep(0.3, 0.7, drifts)) * (1.0 - smoothstep(0.3, 0.55, lee));
+          // They come and go with the drifts, and none holds on the side where the sand slides. Only a sea of dunes is
+          // rippled all over: elsewhere the wind leaves them in sheets, with bare ground between. (Everywhere, at the
+          // same strength, a low sun turns the desert into a ploughed field.)
+          float cover = rippling(), sheets = smoothstep(0.85 - cover, 1.15 - cover, 0.55 * stretch.x + 0.45 * stretch.w + 0.35 * (drifts - 0.5));
+          rippled = (1.0 - smoothstep(0.5, 1.8, fwidth(phase))) * sandy * detail * sheets * (0.3 + 0.7 * smoothstep(0.3, 0.7, drifts)) * (1.0 - smoothstep(0.3, 0.55, lee));
         }
         #endif
         vec3 warmSand = ${tones('warmSand', 'tone')}, pale = ${tones('gravel', 'patches')};
@@ -761,7 +771,8 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           vec2 slope = vec2(0.0);
           #ifndef FAR_GROUND
           // Wind ripples, faded out before they get smaller than a pixel.
-          if (rippled > 0.0) slope = uWind * (cos(phase) + 0.35 * cos(phase * 2.0 + 0.8)) * 0.17 * rippled * (1.0 - max(rut.r, rut.g));
+          // (As deep whatever the look makes of the slopes of the sand, see below.)
+          if (rippled > 0.0) slope = uWind * (cos(phase) + 0.35 * cos(phase * 2.0 + 0.8)) * 0.2 * rippled * uSandRelief * (1.0 - max(rut.r, rut.g));
           #endif
           #ifdef NEAR_GROUND
           // Stones and rough rock.
@@ -809,6 +820,9 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         vec3 around = getIBLIrradiance(geometryNormal);
         // Grey tar would take the pure blue of the sky in the shade, and a shadow on the road would read as paint.
         if (asphalt > 0.0) around = mix(around, vec3(dot(around, vec3(0.3, 0.59, 0.11))), 0.55 * asphalt);
+        // Pale sand too: a whole valley in the shade of a hill would read as snow. Red sand turns violet, and stays so.
+        float snowy = (1.0 - rock) * (1.0 - salt) * (1.0 - asphalt) * smoothstep(0.25, 0.45, diffuseColor.b / max(diffuseColor.r, 0.001));
+        if (snowy > 0.0) around = mix(around, dot(around, vec3(0.3, 0.59, 0.11)) * vec3(1.18, 0.92, 1.02), 0.6 * snowy);
         iblIrradiance += around;
         radiance += around * RECIPROCAL_PI;
         #endif`)

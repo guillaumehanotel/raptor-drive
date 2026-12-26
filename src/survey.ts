@@ -2,7 +2,7 @@ import type { Site } from './atlas';
 import { COUNT, strongest } from './biome-map';
 import { BIOMES } from './biomes';
 import { sights } from './facets';
-import { distanceTo, type Landmark, type LandmarkMesh, LANDMARK_RADIUS, LANDMARK_SHADOW, landmarkSand, meshLandmark, type Volume, volumeOf } from './landmarks';
+import { distanceTo, type Landmark, type LandmarkMesh, LANDMARK_RADIUS, landmarkSand, meshLandmark, shadowOf, type Volume, volumeOf } from './landmarks';
 import { lerp, smoothstep } from './noise';
 import { abandoned, type Item, type Junk, scatter } from './scatter';
 import type { Outline } from './skyline';
@@ -411,7 +411,7 @@ export class Survey {
 
   /** The shadow of a rock on the points it can reach, looked for in the distances already known around it. */
   private shade(l: Landmark, light: Float32Array, cell: number, x0: number, z0: number, own: (k: number) => number): void {
-    const volume = this.volume(l), far = LANDMARK_SHADOW + 5, first = (c: number, from: number) => Math.max(0, Math.ceil((c - far - from) / cell)), last = (c: number, from: number) => Math.min(CELLS, Math.floor((c + far - from) / cell));
+    const volume = this.volume(l), far = shadowOf(l) + 5, first = (c: number, from: number) => Math.max(0, Math.ceil((c - far - from) / cell)), last = (c: number, from: number) => Math.min(CELLS, Math.floor((c + far - from) / cell));
     for (let v = first(l.z, z0); v <= last(l.z, z0); v++) for (let u = first(l.x, x0); u <= last(l.x, x0); u++) {
       const x = x0 + u * cell - l.x, z = z0 + v * cell - l.z;
       if (x * x + z * z > far * far) continue;
@@ -454,7 +454,7 @@ const STOPS = [80, 64, 50, 38, 28, 20, 13, 7, 2].map((elevation) => {
 /** Does the rock stand between the sun and a point? The point is given from the foot of the rock. */
 function hides(l: Landmark, { field, nx, ny, nz, half, low, step }: Volume, x: number, y: number, z: number, [dx, rise, dz]: [number, number, number]): boolean {
   const along = -(x * dx + z * dz), radius = LANDMARK_RADIUS * l.size;
-  if (along < -radius || along > LANDMARK_SHADOW || Math.abs(x * dz - z * dx) > radius) return false;
+  if (along < -radius || along > shadowOf(l) || Math.abs(x * dz - z * dx) > radius) return false;
   if (y + rise * Math.max(0, along - radius) > 23 * l.size) return false; // over the top
   const long = Math.hypot(1, rise), [ex, ey, ez] = [dx / long, rise / long, dz / long], end = (along + radius) * long, layer = nx * ny;
   for (let t = Math.max(0.5, (along - radius) * long), n = 0; n < 60 && t < end; n++) {

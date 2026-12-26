@@ -17,6 +17,7 @@
 // --roads 30 forgets the chosen scenes: it takes that many places drawn at random on the paved roads around the six
 // deserts of world 177, always the same ones, and shows each from the driving camera. What the world is like on
 // average, and not at its best. [--reach 2600] m around each desert, [--hour 16.6].
+// --drive "x,z,heading …" does the same for places given by hand (heading in degrees, 0 = toward +z).
 // Events do not start by themselves here (?event=none): only what a scene asks for happens.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
@@ -27,13 +28,13 @@ const args = process.argv.slice(2), flag = (name, fallback) => { const i = args.
 const has = (name) => { const i = args.indexOf('--' + name); if (i >= 0) args.splice(i, 1); return i >= 0; };
 const build = flag('build', 'dist'), only = flag('only', ''), [width, height] = flag('size', '1920x1080').split('x').map(Number), integrated = has('integrated'), list = has('list');
 const scouted = flag('scout', ''), away = Number(flag('away', 600)), scoutHour = Number(flag('hour', 16.6)), eye = Number(flag('up', 1.7));
-const forced = Number(flag('gen', 0)), roads = Number(flag('roads', 0)), reach = Number(flag('reach', 2600));
+const forced = Number(flag('gen', 0)), roads = Number(flag('roads', 0)), reach = Number(flag('reach', 2600)), driven = flag('drive', '');
 const url = flag('url', ''), looks = flag('looks', '').split(',').filter(Boolean), query = [flag('query', ''), looks.length ? 'environment-lab' : ''].filter(Boolean).join('&');
 const out = args[0] ?? 'bench-results/reference';
 const library = JSON.parse(await readFile(new URL('./reference-scenes.json', import.meta.url), 'utf8'));
 // A place may say where it stands from the fifth generation on (`gen5`): that relief chose another start for some worlds,
 // and the great shapes, which are laid out from the start, are not where they were.
-let scenes = library.scenes.filter((scene) => roads || !only || only.split(',').includes(scene.name)).map((scene) => ({ gen: 4, view: 'chase', gas: 0, wait: 5, scale: 1, ...library.places[scene.place], ...scene, ...(forced ? { gen: forced } : {}) }))
+let scenes = library.scenes.filter((scene) => roads || driven || !only || only.split(',').includes(scene.name)).map((scene) => ({ gen: 4, view: 'chase', gas: 0, wait: 5, scale: 1, ...library.places[scene.place], ...scene, ...(forced ? { gen: forced } : {}) }))
   .map(({ gen5, ...scene }) => (scene.gen > 4 ? { ...scene, ...gen5 } : scene));
 if (list) { for (const s of scenes) console.log(`${s.name.padEnd(26)} ${s.desert.padEnd(17)} ${String(s.hour).padEnd(5)} ${s.view.padEnd(7)} ${s.event ?? ''}`); process.exit(0); }
 if (!scenes.length) throw new Error('No scene of that name: see tools/reference-scenes.json');
@@ -197,6 +198,11 @@ try {
     scenes = places.slice(0, roads).map((place, k) => ({ name: `road-${String(k + 1).padStart(2, '0')}-${place.desert.toLowerCase()}`, seed: 177, gen, view: 'chase', gas: 0, wait: 5, scale: 1, hour: scoutHour, ...place }))
       .filter((scene) => !only || only.split(',').some((name) => scene.name.includes(name)));
   }
+  // --drive "x,z,heading 42:x,z,heading": chosen places, seen from the driving camera (world 177 unless a seed is given).
+  if (driven) scenes = driven.trim().split(/\s+/).map((spot, k) => {
+    const [x, z, heading] = spot.split(':').at(-1).split(',').map(Number);
+    return { name: `drive-${String(k + 1).padStart(2, '0')}`, seed: spot.includes(':') ? Number(spot.split(':')[0]) : 177, gen: forced || 5, view: 'chase', gas: 0, wait: 5, scale: 1, hour: scoutHour, x, z, heading: heading || 0 };
+  });
   if (scouted) {
     for (const spot of scouted.trim().split(/\s+/)) {
       const [seed, at] = spot.split(':'), [x, z] = at.split(',').map(Number), cell = { width: 640, height: Math.round(640 * height / width) };

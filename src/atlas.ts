@@ -206,6 +206,15 @@ export abstract class Atlas {
     return this.tile(cx, cz).sites.filter(s => Math.floor(s.x / TILE) === cx && Math.floor(s.z / TILE) === cz);
   }
 
+  /** The pieces of paved road that start inside a box. */
+  paved(x0: number, z0: number, x1: number, z1: number): Segment[] {
+    const found: Segment[] = [];
+    for (let j = Math.floor((z0 + 512) / SPACING); j <= Math.floor((z1 + 512) / SPACING); j++) for (let i = Math.floor(x0 / SPACING); i <= Math.floor(x1 / SPACING); i++) {
+      for (const s of this.district(i, j).segments) if (!s.dirt && s.width >= 4 && s.x >= x0 && s.x <= x1 && s.z >= z0 && s.z <= z1) found.push(s);
+    }
+    return found;
+  }
+
   /** Every place whose ground reaches this tile, wherever its centre is. */
   around(cx: number, cz: number): Site[] { return this.tile(cx, cz).sites; }
 

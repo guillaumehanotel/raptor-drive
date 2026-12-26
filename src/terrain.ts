@@ -6,7 +6,8 @@ import { COUNT, type Generation, LATEST, pure, sharesOf, type Weights } from './
 import RAPIER from '@dimforge/rapier3d-compat';
 import { CELLS, CHUNK, SIDE, World } from './worldgen';
 import { facets, ROOM } from './facets';
-import { goesUnder } from './landmarks';
+import { goesUnder, LANDMARK_RADIUS } from './landmarks';
+import { ROOT_MATERIAL } from './roots';
 import { type BiomeAttributes, FADE, FADING, type GroundMaterials, GroundMesh, MIXED, SUN_HOUR } from './ground';
 import { SETTLED } from './settled-sand';
 import { sunlit } from './sun';
@@ -100,6 +101,8 @@ interface Ground {
 interface Standing {
   tile: Tile;
   landmark: GroundMesh | null;
+  /** Roots of the Chiendent: not rock, and not drawn as the ground is. */
+  root: THREE.Mesh | null;
   colliders: RAPIER.Collider[];
   sites: BuiltSite[];
   reach: number;
@@ -479,7 +482,7 @@ export class Terrain {
       }
     }
     for (const one of this.standing.values()) {
-      if (!one.sites.length && !one.landmark) continue;
+      if (!one.sites.length && !one.landmark && !one.root) continue;
       const d = distanceTo(one.tile.cx, one.tile.cz, x, z);
       for (const site of one.sites) site.update(d, time);
       if (d > one.reach + 30) this.soften(one);
@@ -680,13 +683,23 @@ export class Terrain {
     this.installed.sites += sites.length;
     for (const site of sites) this.scene.add(site.root);
     if (!render.sites) for (const site of sites) hide(site.root);
-    const reach = SOLID_DISTANCE + tile.sites.reduce((r, s) => Math.max(r, s.radius), 0);
-    const one: Standing = { tile, landmark: null, colliders: [], sites, reach, closest: Infinity };
+    // (A giant reaches well beyond its tile.)
+    const reach = SOLID_DISTANCE + tile.sites.reduce((r, s) => Math.max(r, s.radius), tile.landmark ? LANDMARK_RADIUS * tile.landmark.size * 0.9 : 0);
+    const one: Standing = { tile, landmark: null, root: null, colliders: [], sites, reach, closest: Infinity };
     if (!tile.landmark) return one;
     const { position, normal, index, x, y, z } = tile.landmark, count = position.length / 3, geometry = new THREE.BufferGeometry();
     geometry.setIndex(new THREE.BufferAttribute(index, 1));
     geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
     geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+    if (tile.landmark.color) {
+      geometry.setAttribute('color', new THREE.BufferAttribute(tile.landmark.color, 3));
+      one.root = new THREE.Mesh(geometry, ROOT_MATERIAL);
+      one.root.position.set(x, y, z);
+      one.root.castShadow = one.root.receiveShadow = true;
+      this.scene.add(one.root);
+      if (!render.ground) hide(one.root);
+      return one;
+    }
     const heat = 255 * this.generator.place(x, z).heat, shares = Array.from(this.generator.biomesAt(x, z));
     const surface = new Uint8ClampedArray(count * 4), piece = new Uint8Array(count * 3), biomes = new Uint8Array(count * 8);
     for (let k = 0; k < count; k++) {
@@ -718,9 +731,9 @@ export class Terrain {
   private dismantle(key: number, one: Standing): void {
     this.soften(one);
     this.log?.gone(nameOf(TILES, one.tile.cx, one.tile.cz), one.closest);
-    if (one.landmark) {
-      this.scene.remove(one.landmark);
-      release(one.landmark.geometry);
+    for (const rock of [one.landmark, one.root]) if (rock) {
+      this.scene.remove(rock);
+      release(rock.geometry);
     }
     for (const site of one.sites) site.dispose();
     this.standing.delete(key);

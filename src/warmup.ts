@@ -1,3 +1,4 @@
+import { rootSample } from './roots';
 import * as THREE from 'three';
 import { render } from './benchmark';
 import { buildSite } from './sites';
@@ -175,7 +176,7 @@ export const texturesOf = (material: THREE.Material): THREE.Texture[] =>
 export function siteSamples(): { root: THREE.Object3D; dispose(): void } {
   const kinds: Kind[] = ['fuel', 'wreck', 'oasis', 'sign', 'power', 'rail', 'ruins', 'depot', 'camp', 'wind', 'pyramid'];
   const sites = kinds.map((kind) => buildSite({ kind, seed: 0, x: 0, y: 0, z: 0, radius: 30, yaw: 0 }));
-  const root = new THREE.Group();
-  root.add(...sites.map((site) => site.root));
-  return { root, dispose: () => sites.forEach((site) => site.dispose()) };
+  const root = new THREE.Group(), plant = rootSample();
+  root.add(...sites.map((site) => site.root), plant);
+  return { root, dispose: () => { sites.forEach((site) => site.dispose()); plant.geometry.dispose(); } };
 }

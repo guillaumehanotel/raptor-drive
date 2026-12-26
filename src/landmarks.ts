@@ -1,8 +1,10 @@
 import { hash, random, smoothstep, valueNoise3 } from './noise';
 
 /**
- * Rock arches and mushroom rocks. A height map has one height per point, so it cannot
- * make overhangs: these are 3D density functions, turned into a mesh.
+ * Rock arches and mushroom rocks, and the roots of the Chiendent where they come out of the ground. A height map has
+ * one height per point, so it cannot make overhangs: these are 3D density functions, turned into a mesh.
+ *
+ * Everything is in units of the size of the landmark: a giant is the same shape, three or four times as large.
  */
 export interface Landmark {
   x: number;
@@ -10,29 +12,48 @@ export interface Landmark {
   z: number;
   yaw: number;
   size: number;
-  kind: 'arch' | 'mushroom';
+  kind: 'arch' | 'mushroom' | 'root';
   seed: number;
   /** Yaw of the road that passes under it: no sand is banked there. */
   clear?: number;
+  /** m, half the width its opening leaves free on the ground: a road and its verges. */
+  room?: number;
 }
 
 export interface LandmarkMesh {
   position: Float32Array; // relative to the landmark
   normal: Float32Array;
   index: Uint32Array;
+  /** Roots: they are not rock, and bring their own colours. */
+  color?: Float32Array;
 }
 
 export const LANDMARK_RADIUS = 20; // m, for size 1
-export const LANDMARK_SHADOW = 130; // m, how far it can fall
+export const LANDMARK_SHADOW = 130; // m, how far it can fall, for the common sizes
+/** The size of the largest: seen from a kilometre away. */
+export const GIANT = 4.2;
+const COMMON = 1.45; // the size of the largest of the others
+/** m, how far the shadow of one can fall. */
+export const shadowOf = (l: Landmark): number => LANDMARK_SHADOW * Math.max(1, l.size / COMMON);
+/** The same for the largest there can be. */
+export const LANDMARK_REACH = (LANDMARK_SHADOW * GIANT) / COMMON;
 
 // Each landmark draws its own proportions from its seed: no two look alike.
 interface Column {
   x: number; z: number; height: number; stem: number; flare: number; pinch: number;
   leanX: number; leanZ: number; cap: number; capThick: number; capX: number; capZ: number; tilt: number;
 }
+/** A root that comes out of the ground and dives back into it: half an ellipse, upright or nearly. */
+interface Loop { x: number; z: number; turn: number; span: number; rise: number; thick: number; taper: number; lean: number; sway: number; swayAt: number; knots: number; thorns: Thorn[] }
+/** On the back of a root, pointing away from it: where it stands on the ellipse (cosine, sine), which way it points, how long it is. */
+interface Thorn { cos: number; sin: number; du: number; dv: number; dw: number; length: number }
+/** A shoot that ends in a crook, as a young fern does, with the bud of a thistle inside. */
+interface Crook { x: number; z: number; turn: number; height: number; lean: number; thick: number; coil: number }
 interface Shape {
   warp: number; rough: number; strata: number; strataFreq: number; strataPhase: number;
   columns: Column[];
+  loops?: Loop[];
+  crooks?: Crook[];
   ring?: { span: number; rise: number; thick: number; topThin: number; asym: number; depth: number };
   fin?: { length: number; height: number; width: number; holeX: number; holeY: number; holeW: number; holeH: number; slope: number };
 }
@@ -43,7 +64,36 @@ function shapeOf(l: Landmark): Shape {
     warp: 0.8 + 1.3 * r(1), rough: 0.6 + 0.7 * r(2), strata: 0.08 + 0.24 * r(3), strataFreq: 1.3 + 1.8 * r(4),
     strataPhase: r(5) * 9, columns: [],
   };
-  if (l.kind === 'mushroom') {
+  if (l.kind === 'root') {
+    // Two to four roots whose planes cross: the first is the great one, the others lean on it.
+    const count = 2 + Math.floor(r(200) * 2.99), first = r(201) * Math.PI;
+    shape.warp = 0.5 + 0.8 * r(1);
+    shape.loops = [];
+    for (let i = 0; i < count; i++) {
+      const span = i ? 4.5 + 4.5 * r(220 + i) : 8 + 3.5 * r(220), rise = i ? 5.5 + 7 * r(250 + i) : 12.5 + 4.5 * r(250), thorns: Thorn[] = [];
+      // Thorns on its back, a few, pointing out and a little to one side then the other: the Chiendent is a thistle.
+      for (let k = 0, most = 3 + Math.floor(r(400 + i) * 4); k < most; k++) {
+        const angle = Math.PI * (0.14 + 0.72 * (k + 0.2 + 0.6 * r(410 + i * 9 + k)) / most), cos = Math.cos(angle), sin = Math.sin(angle);
+        const out = Math.hypot(cos * rise, sin * span), side = (k % 2 ? 0.55 : -0.55) * (0.5 + r(420 + i * 9 + k)), long = Math.hypot(1, side);
+        thorns.push({ cos, sin, du: (cos * rise) / out / long, dv: (sin * span) / out / long, dw: side / long, length: 2.3 + 1.9 * r(430 + i * 9 + k) });
+      }
+      shape.loops.push({
+        x: i ? (r(230 + i) - 0.5) * 7 : 0, z: i ? (r(240 + i) - 0.5) * 7 : 0, turn: first + (i / count) * Math.PI + (r(210 + i) - 0.5) * 0.6,
+        span, rise, thick: i ? 1.3 + 0.6 * r(260 + i) : 1.9 + 0.6 * r(260), taper: 0.55 + 0.3 * r(270 + i), lean: (r(280 + i) - 0.5) * 0.36,
+        sway: 0.6 + 1.1 * r(290 + i), swayAt: r(295 + i) * 6.28, knots: 0.1 + 0.14 * r(298 + i), thorns,
+      });
+    }
+    shape.crooks = [];
+    // A giant always flowers: one shoot at least, above its roots, seen from as far as they are.
+    const giant = l.size > 2, shoots = giant ? 1 + Math.floor(r(202) * 2) : Math.floor(r(202) * 2.6);
+    for (let i = 0; i < shoots; i++) {
+      const angle = r(300 + i) * Math.PI * 2, far = 4 + 6 * r(310 + i);
+      shape.crooks.push({
+        x: Math.cos(angle) * far, z: Math.sin(angle) * far, turn: angle + (r(320 + i) - 0.5) * 2.4, height: (giant && !i ? 12.5 : 7.5) + (giant && !i ? 4 : 6.5) * r(330 + i),
+        lean: 1 + 2.5 * r(340 + i), thick: 1.15 + 0.4 * r(350 + i), coil: 2.6 + 0.9 * r(360 + i),
+      });
+    }
+  } else if (l.kind === 'mushroom') {
     // A cluster of hoodoos: one main pillar, up to three lesser ones, some only eroded spires.
     const count = 1 + Math.floor(r(6) * 3.99);
     for (let i = 0; i < count; i++) {
@@ -57,9 +107,16 @@ function shapeOf(l: Landmark): Shape {
         capX: (r(120 + i) - 0.5) * 1.0, capZ: (r(130 + i) - 0.5) * 1.0, tilt: (r(140 + i) - 0.5) * 0.35,
       });
     }
-  } else if (r(7) < 0.5) {
+  } else if (l.room !== undefined || r(7) < 0.5) {
     shape.ring = { span: 6.5 + 6 * r(150), rise: 7.5 + 7 * r(151), thick: 1.5 + 1.7 * r(152), topThin: 0.45 + 0.4 * r(153),
       asym: (r(154) - 0.5) * 0.7, depth: 0.55 + 0.6 * r(155) };
+    // What passes under it must pass: the feet stand outside the room asked for.
+    if (l.room !== undefined) {
+      const { ring } = shape;
+      ring.asym *= 0.5;
+      ring.span = Math.min(13.5, Math.max(ring.span, l.room / l.size + ring.thick * (1 + Math.abs(ring.asym)) + 2.2));
+      ring.rise = Math.max(ring.rise, 0.8 * ring.span);
+    }
   } else {
     // A sandstone fin with a window worn through it.
     const height = 10 + 6 * r(160), holeH = 2.6 + 3 * r(161);
@@ -84,8 +141,9 @@ export function distanceTo(l: Landmark): Distance {
   const known = distances.get(l);
   if (known) return known;
   const { size, seed } = l, [c, s] = [Math.cos(l.yaw), Math.sin(l.yaw)];
-  const { warp, rough, strata, strataFreq, strataPhase, columns, ring, fin } = shapeOf(l);
+  const { warp, rough, strata, strataFreq, strataPhase, columns, ring, fin, loops, crooks } = shapeOf(l);
   const top = Math.max(...columns.map((col) => col.height));
+  const turned = [...loops ?? [], ...crooks ?? []].map(({ turn }) => [Math.cos(turn), Math.sin(turn)]);
   const noise = (x: number, y: number, z: number, k: number) => valueNoise3(x * 0.09, y * 0.09, z * 0.09, seed + k) - 0.5;
   const distance: Distance = (wx, wy, wz) => {
     const dx = (wx - l.x) / size, dy0 = (wy - l.y) / size, dz = (wz - l.z) / size;
@@ -124,6 +182,42 @@ export function distanceTo(l: Landmark): Distance {
       const hole = (Math.hypot((x - fin.holeX) / fin.holeW, (dy - fin.holeY) / fin.holeH) - 1) * Math.min(fin.holeW, fin.holeH);
       d = smax(slab, -hole, 0.9);
     }
+    if (loops) {
+      d = 1e6; // (not infinity: a smooth minimum would make nothing of it)
+      for (const [n, loop] of loops.entries()) {
+        const [cos, sin] = turned[n], u = (x - loop.x) * cos + (z - loop.z) * sin, v = dy + 1.5, where = Math.atan2(v, u);
+        // It does not stay in its plane: it sways from one side to the other on its way over.
+        const across = (z - loop.z) * cos - (x - loop.x) * sin - loop.lean * dy - loop.sway * Math.sin(where * 2 + loop.swayAt) * smoothstep(0, 3, dy);
+        const round = Math.abs(Math.hypot(u / loop.span, v / loop.rise) - 1) * (loop.span + loop.rise) * 0.5;
+        // Thick where it comes out, thinner where it dives back, and at the top; knotted all along.
+        const radius = loop.thick * (1 - 0.3 * smoothstep(0.2, 1, v / loop.rise)) * (loop.taper + (1 - loop.taper) * smoothstep(-0.7, 0.7, u / loop.span)) * (1 + loop.knots * Math.sin(where * 9 + loop.swayAt * 3))
+          + 0.9 * smoothstep(3.5, -1.5, dy);
+        d = smin(d, Math.hypot(round, across) - radius, 0.7);
+        for (const thorn of loop.thorns) {
+          const pu = u - loop.span * thorn.cos, pv = v - loop.rise * thorn.sin;
+          if (Math.abs(pu) + Math.abs(pv) > thorn.length + 4) continue;
+          const t = Math.max(0, Math.min(1, (pu * thorn.du + pv * thorn.dv + across * thorn.dw) / thorn.length)), far = thorn.length * t;
+          d = smin(d, Math.hypot(pu - thorn.du * far, pv - thorn.dv * far, across - thorn.dw * far) - loop.thick * 0.68 * (1 - 0.8 * t), 0.35);
+        }
+      }
+      for (const [n, crook] of crooks!.entries()) {
+        const [cos, sin] = turned[loops.length + n], t = Math.max(0, Math.min(1, (dy + 3) / (crook.height + 3)));
+        // The shoot, from under the ground to where it starts to curl.
+        const sx = crook.x + cos * crook.lean * t * t, sz = crook.z + sin * crook.lean * t * t;
+        const stem = Math.hypot(x - sx, dy - (-3 + t * (crook.height + 3)), z - sz) - crook.thick * (1.25 - 0.4 * t) - 0.8 * smoothstep(3, -1.5, dy);
+        // The crook: a ring in the upright plane of the shoot, thinner and thinner, around a bud.
+        const cx = crook.x + cos * (crook.lean + crook.coil), cz = crook.z + sin * (crook.lean + crook.coil), cy = crook.height;
+        const a = (x - cx) * cos + (z - cz) * sin, b = dy - cy, w = (z - cz) * cos - (x - cx) * sin;
+        const around = Math.atan2(b, -a), along = (around < -0.6 ? around + Math.PI * 2 : around) / (Math.PI * 2);
+        const coil = Math.hypot(Math.hypot(a, b) - crook.coil, w) - crook.thick * (0.92 - 0.3 * along);
+        // The head of a thistle: bristling, not a ball.
+        const bud = Math.hypot(a, b, w * 1.25) - (crook.coil - crook.thick * 0.5) - 1.5 * (valueNoise3(a * 1.1, b * 1.1, w * 1.1, seed + 41 + n) - 0.45);
+        d = smin(d, smin(smin(stem, coil, 0.6), bud, 0.5), 0.7);
+      }
+      // Bark: long lumps, no layers.
+      const gnarl = (valueNoise3(x * 0.3, dy * 0.16, z * 0.3, seed + 21) - 0.5) * 1.3 + (valueNoise3(x * 0.9, dy * 0.45, z * 0.9, seed + 23) - 0.5) * 0.6;
+      return (d + gnarl * 0.6 * rough) * 0.8 * size;
+    }
     // Ledges of harder sandstone, then grain.
     const ledge = Math.sin(dy * strataFreq + strataPhase + noise(x, dy, z, 13) * 3) * strata;
     const bumps = (valueNoise3(x * 0.22, dy * 0.22, z * 0.22, seed) * 2 - 1) * 0.9 + (valueNoise3(x * 0.7, dy * 0.7, z * 0.7, seed + 9) - 0.5) * 0.7;
@@ -133,6 +227,29 @@ export function distanceTo(l: Landmark): Distance {
   };
   distances.set(l, distance);
   return distance;
+}
+
+/** Linear colours: the dark and the pale of the bark, the green of what is young, the dark and the pale of the bloom. */
+const BARK = [[0.026, 0.017, 0.013], [0.14, 0.085, 0.045]], SAGE = [0.1, 0.15, 0.035], BLOOM = [[0.2, 0.008, 0.11], [0.62, 0.05, 0.36]];
+/** The colour of a root at one of its points: bark, greener toward the sky, and the bloom of a thistle in each crook. */
+function barkOf(l: Landmark): (x: number, y: number, z: number, out: Float32Array, at: number) => void {
+  const { size, seed } = l, [c, s] = [Math.cos(l.yaw), Math.sin(l.yaw)], crooks = shapeOf(l).crooks ?? [];
+  return (wx, wy, wz, out, at) => {
+    const dx = (wx - l.x) / size, dy = (wy - l.y) / size, dz = (wz - l.z) / size, x = dx * c - dz * s, z = dx * s + dz * c;
+    // Fibres run along the root, which mostly climbs: stripes that turn slowly around the upright.
+    const fibre = valueNoise3(x * 1.3, dy * 0.22, z * 1.3, seed + 31), patch = valueNoise3(x * 0.18, dy * 0.18, z * 0.18, seed + 33);
+    const young = 0.55 * smoothstep(5, 15, dy) * smoothstep(0.35, 0.75, patch);
+    let bloom = 0;
+    for (const crook of crooks) {
+      const cos = Math.cos(crook.turn), sin = Math.sin(crook.turn), cx = crook.x + cos * (crook.lean + crook.coil), cz = crook.z + sin * (crook.lean + crook.coil);
+      // (The warp of the shape moves the bud by a metre or two: the bloom is wider than it.)
+      bloom = Math.max(bloom, smoothstep(crook.coil + 0.2, crook.coil - crook.thick * 0.9, Math.hypot(x - cx, dy - crook.height, z - cz)));
+    }
+    for (let k = 0; k < 3; k++) {
+      const bark = BARK[0][k] + (BARK[1][k] - BARK[0][k]) * fibre, grown = bark + (SAGE[k] - bark) * young;
+      out[at + k] = grown + (BLOOM[0][k] + (BLOOM[1][k] - BLOOM[0][k]) * fibre - grown) * bloom;
+    }
+  };
 }
 
 /** Whether the way from one point to the next goes through the opening of an arch. Nothing solid lets anybody through elsewhere. */
@@ -169,7 +286,9 @@ export function landmarkSand(l: Landmark, wx: number, wz: number, windX: number,
   // Longer tail on the lee side, as the wind drops its sand behind the rock.
   const lee = smoothstep(-2, 12, (dx * windX + dz * windZ) / l.size);
   const fall = smoothstep(reach * (1 + 0.9 * lee), 0, Math.max(0, rock));
-  const height = (2 + 1.8 * random(l.seed, 1, 4051)) * l.size * (l.clear === undefined ? 1 : 0.5 * smoothstep(10, 24, Math.abs(dx * Math.cos(l.clear) - dz * Math.sin(l.clear))));
+  // Under an arch the road stays clear, as wide as it is. A root has thrown the ground up rather than gathered sand.
+  const room = l.room ?? 10;
+  const height = (2 + 1.8 * random(l.seed, 1, 4051)) * (l.kind === 'root' ? 0.75 : 1) * Math.min(l.size, 2.6) * (l.clear === undefined ? 1 : 0.5 * smoothstep(room, room + 14, Math.abs(dx * Math.cos(l.clear) - dz * Math.sin(l.clear))));
   return height * fall ** 1.6 * (0.7 + 0.6 * valueNoise3(wx * 0.12, 0, wz * 0.12, l.seed + 17));
 }
 
@@ -322,5 +441,8 @@ export function meshLandmark(l: Landmark, { field, exact, nx, ny, nz, half, low,
     const len = Math.hypot(gx, gy, gz) || 1;
     normal.set([gx / len, gy / len, gz / len], v);
   }
-  return { position: new Float32Array(position), normal, index: new Uint32Array(index) };
+  if (l.kind !== 'root') return { position: new Float32Array(position), normal, index: new Uint32Array(index) };
+  const color = new Float32Array(position.length), bark = barkOf(l);
+  for (let v = 0; v < position.length; v += 3) bark(l.x + position[v], l.y + position[v + 1], l.z + position[v + 2], color, v);
+  return { position: new Float32Array(position), normal, index: new Uint32Array(index), color };
 }

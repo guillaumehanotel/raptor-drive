@@ -6,9 +6,9 @@ import { Geography, type Region } from './geography';
 import { GridAtlas } from './grid-atlas';
 import { Network, type Triangle, triangleOf } from './network';
 import { NetworkAtlas } from './network-atlas';
-import { type Landmark, landmarkInCell, LANDMARK_SHADOW } from './landmarks';
+import { GIANT, type Landmark, landmarkInCell, LANDMARK_RADIUS, LANDMARK_REACH, LANDMARK_SHADOW, shadowOf } from './landmarks';
 import { Outcrops, type Stand, type Stone } from './outcrops';
-import { fbm, lerp, perlin, random, smoothstep, spline, worleyBorder } from './noise';
+import { fbm, hash, lerp, perlin, random, smoothstep, spline, worleyBorder } from './noise';
 import { type Around, FITS, type Natural, type Opening, openingOf } from './start-scenarios';
 import { follows } from './themes';
 
@@ -33,6 +33,8 @@ export const SIDE = CELLS + 1;
 export const WIND = { x: 0.414, z: 0.91 };
 
 const LANDMARK_CELL = 520; // m
+/** m: at most one giant in each, an arch astride a road or roots of the Chiendent come out of the ground. From the fifth generation on. */
+const GIANT_CELL = 1150;
 /** The rocks of each desert, in the order of BIOMES, and how many of the places that could have a family have one. */
 const STONES: { stone: Stone; crowd: number }[] = [
   { stone: 'tower', crowd: 0.4 }, { stone: 'pile', crowd: 0.85 }, { stone: 'whale', crowd: 0.62 },
@@ -84,6 +86,7 @@ export class World {
   opening: Opening | null = null;
   private arch: Landmark | null = null;
   private readonly landmarks = new Map<string, Landmark | null>();
+  private readonly giants = new Map<string, Landmark | null>();
 
   private readonly features = new Map<string, Feature[]>();
   private readonly shapes = new Map<string, Feature | null>();
@@ -458,6 +461,15 @@ export class World {
   landmarksNear(cx: number, cz: number): Landmark[] {
     const found: Landmark[] = [], { arch } = this;
     if (arch && Math.abs((cx + 0.5) * CHUNK - arch.x) < CHUNK / 2 + LANDMARK_SHADOW && Math.abs((cz + 0.5) * CHUNK - arch.z) < CHUNK / 2 + LANDMARK_SHADOW) found.push(arch);
+    // The giants first: a tile holds one rock, and it is theirs.
+    if (this.gen > 4) {
+      const cells = (c: number) => [Math.floor((c * CHUNK - LANDMARK_REACH) / GIANT_CELL), Math.floor(((c + 1) * CHUNK + LANDMARK_REACH) / GIANT_CELL)];
+      const [x0, x1] = cells(cx), [z0, z1] = cells(cz);
+      for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+        const giant = this.giantIn(x, z);
+        if (giant && Math.abs((cx + 0.5) * CHUNK - giant.x) < CHUNK / 2 + shadowOf(giant) && Math.abs((cz + 0.5) * CHUNK - giant.z) < CHUNK / 2 + shadowOf(giant)) found.push(giant);
+      }
+    }
     const reach = LANDMARK_SHADOW; // m
     const cells = (c: number) => [Math.floor((c * CHUNK - reach) / LANDMARK_CELL), Math.floor(((c + 1) * CHUNK + reach) / LANDMARK_CELL)];
     const [x0, x1] = cells(cx);
@@ -475,9 +487,62 @@ export class World {
     return found;
   }
 
+  /**
+   * The giant of a cell, if it has one. Where a paved road crosses the cell, an arch stands astride it: whoever drives
+   * there sees it a kilometre ahead and goes under it. Elsewhere, or beside the road, roots of the Chiendent.
+   */
+  private giantIn(a: number, b: number): Landmark | null {
+    const key = `${a},${b}`, known = this.giants.get(key);
+    if (known !== undefined) return known;
+    const s = this.seed * 1000 + 230, dice = (n: number) => random(a, b, s + n), edge = 140;
+    const [x0, z0] = [a * GIANT_CELL + edge, b * GIANT_CELL + edge], side = GIANT_CELL - 2 * edge;
+    const roads = this.atlas.paved(x0, z0, x0 + side, z0 + side);
+    /** Nothing built within `far` m, and far enough from the start. */
+    const open = (x: number, z: number, far: number) => Math.hypot(x, z) > 420 && !(this.arch && Math.hypot(x - this.arch.x, z - this.arch.z) < 400)
+      && !this.atlas.around(Math.floor(x / CHUNK), Math.floor(z / CHUNK)).some((site) => Math.hypot(site.x - x, site.z - z) - site.radius < far);
+    let found: Landmark | null = null;
+    const size = 2.6 + (GIANT - 2.6) * dice(1) ** 1.5, seed = hash(a, b, s) % 10000;
+    if (roads.length && dice(2) < 0.85) for (let k = 0; k < 6 && !found; k++) {
+      const road = roads[Math.floor(dice(10 + k) * roads.length)], long = Math.hypot(road.dx, road.dz) || 1, [ux, uz] = [road.dx / long, road.dz / long];
+      const x = road.x + road.dx / 2, z = road.z + road.dz / 2, room = road.width + 8, feet = room + 4.5 * size;
+      if (road.width > 9 || !open(x, z, 130)) continue;
+      // Straight on for a while, both ways, and level ground for its feet.
+      const here = this.place(x, z);
+      if ([-70, -35, 35, 70].some((t) => this.place(x + ux * t, z + uz * t).width === 0)) continue;
+      if ([-1, 1].some((way) => { const foot = this.place(x + uz * feet * way, z - ux * feet * way); return foot.rock > 0.25 || Math.abs(foot.height - here.height) > 4 || foot.reserve > 0.01; })) continue;
+      const yaw = Math.atan2(ux, uz);
+      found = { x, z, y: here.height, yaw, size, kind: 'arch', seed, clear: yaw, room };
+    }
+    // Roots come up by districts, where the Chiendent is at work under the ground: many there, hardly any elsewhere.
+    const weed = smoothstep(0.02, 0.3, perlin((x0 + side / 2) / 2400, (z0 + side / 2) / 2400, this.seed * 1000 + 240));
+    if (!found && dice(3) < 0.05 + 0.5 * weed) for (let k = 0; k < 6 && !found; k++) {
+      // Beside a road if there is one, where it will be seen: but well off it.
+      let x = x0 + dice(20 + k) * side, z = z0 + dice(30 + k) * side;
+      if (roads.length) {
+        const road = roads[Math.floor(dice(40 + k) * roads.length)], long = Math.hypot(road.dx, road.dz) || 1, far = (120 + 170 * dice(50 + k)) * (dice(60 + k) < 0.5 ? -1 : 1);
+        [x, z] = [road.x + (road.dz / long) * far, road.z - (road.dx / long) * far];
+      }
+      const p = this.place(x, z), foot = LANDMARK_RADIUS * size * 0.8;
+      if (!open(x, z, foot + 40) || p.reserve > 0 || p.rock > 0.25 || (p.away ?? Infinity) < foot + 25) continue;
+      let [low, high] = [p.height, p.height];
+      for (let n = 0; n < 8; n++) {
+        const h = this.place(x + Math.cos(n * 0.785) * foot * 0.6, z + Math.sin(n * 0.785) * foot * 0.6).height;
+        [low, high] = [Math.min(low, h), Math.max(high, h)];
+      }
+      if (high - low > 3.2 * size) continue;
+      found = { x, z, y: (low + p.height) / 2, yaw: dice(70 + k) * 6.28, size, kind: 'root', seed };
+    }
+    this.giants.set(key, found);
+    return found;
+  }
+
   /** Landmarks stand on open, fairly level ground, away from big dunes and the start. */
   private landmarkSpot(x: number, z: number, roll: number): { y: number; kind: Landmark['kind'] } | null {
     if (Math.hypot(x, z) < 110 || (this.arch && Math.hypot(x - this.arch.x, z - this.arch.z) < 130)) return null;
+    if (this.gen > 4) for (let b = Math.floor((z - 300) / GIANT_CELL); b <= Math.floor((z + 300) / GIANT_CELL); b++) for (let a = Math.floor((x - 300) / GIANT_CELL); a <= Math.floor((x + 300) / GIANT_CELL); a++) {
+      const giant = this.giantIn(a, b);
+      if (giant && Math.hypot(x - giant.x, z - giant.z) < LANDMARK_RADIUS * giant.size + 90) return null;
+    }
     const p = this.place(x, z);
     if (p.reserve > 0 || Math.abs(p.width) > 0 || p.rock > 0.02 || p.salt > 0.5 || p.trail > 0.3) return null;
     let [low, high] = [p.height, p.height];
@@ -487,6 +552,9 @@ export class World {
       high = Math.max(high, h);
     }
     if (high - low > 4.5) return null;
+    // Where the Chiendent is at work under the ground, some of what stands is its roots: whole districts of them.
+    const weed = this.gen > 4 ? smoothstep(0.02, 0.3, perlin(x / 2400, z / 2400, this.seed * 1000 + 240)) : 0;
+    if ((roll * 977) % 1 < 0.6 * weed) return { y: (low + p.height) / 2, kind: 'root' };
     return { y: (low + p.height) / 2, kind: roll < 0.6 ? 'arch' : 'mushroom' };
   }
 

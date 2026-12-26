@@ -55,6 +55,7 @@ export interface Biome {
   formations: FeatureRule[];
   palette: Palette;
   strata: number; // 0..1, how much the layers show in the rock
+  ripples: number; // 0..1, share of the sand the wind has rippled: a sea of dunes is all ripples, hard ground hardly any
   visibility: number; // share of the view distance left by the haze
   plants: number; // density of what grows and lies around
   /** What people did there: weight of each theme. */
@@ -88,7 +89,7 @@ const SAHARA: Biome = {
     gravel: [[0.27, 0.17, 0.09], [0.44, 0.3, 0.18]], salt: [[0.66, 0.6, 0.5], [0.86, 0.81, 0.71]],
     rock: [[0.2, 0.115, 0.065], [0.4, 0.25, 0.145]], warmRock: [[0.17, 0.085, 0.05], [0.34, 0.18, 0.1]],
   },
-  strata: 0.45, visibility: 0.86, plants: 0.43, view: { rock: 0.2, salt: 0, high: 2, basalt: 0 },
+  strata: 0.45, ripples: 0.85, visibility: 0.86, plants: 0.43, view: { rock: 0.2, salt: 0, high: 2, basalt: 0 },
   themes: { industry: 2, dry: 2.2, military: 2, ghost: 2.6, open: 2.4 },
 };
 
@@ -109,7 +110,7 @@ const MOJAVE: Biome = {
     gravel: [[0.22, 0.165, 0.115], [0.37, 0.29, 0.21]], salt: [[0.62, 0.59, 0.53], [0.82, 0.8, 0.74]],
     rock: [[0.15, 0.105, 0.08], [0.33, 0.245, 0.185]], warmRock: [[0.17, 0.095, 0.065], [0.36, 0.22, 0.15]],
   },
-  strata: 0.2, visibility: 1, plants: 1, view: { rock: 1, salt: 0.5, high: 2, basalt: 0 },
+  strata: 0.2, ripples: 0.3, visibility: 1, plants: 1, view: { rock: 1, salt: 0.5, high: 2, basalt: 0 },
   themes: { industry: 2, dry: 1.4, military: 3, ghost: 2.2, open: 2.4 },
 };
 
@@ -130,7 +131,7 @@ const OUTBACK: Biome = {
     gravel: [[0.23, 0.085, 0.04], [0.37, 0.16, 0.08]], salt: [[0.64, 0.52, 0.44], [0.84, 0.73, 0.64]],
     rock: [[0.27, 0.085, 0.04], [0.5, 0.19, 0.09]], warmRock: [[0.25, 0.06, 0.028], [0.47, 0.145, 0.06]],
   },
-  strata: 0.75, visibility: 0.96, plants: 1.3, view: { rock: 2, salt: 0, high: 1, basalt: 0 },
+  strata: 0.75, ripples: 0.2, visibility: 0.96, plants: 1.3, view: { rock: 2, salt: 0, high: 1, basalt: 0 },
   themes: { industry: 3.4, dry: 1, military: 1, ghost: 1.8, open: 3 },
 };
 
@@ -151,7 +152,7 @@ const ATACAMA: Biome = {
     gravel: [[0.21, 0.135, 0.1], [0.34, 0.235, 0.18]], salt: [[0.74, 0.72, 0.7], [0.93, 0.92, 0.9]],
     rock: [[0.14, 0.085, 0.065], [0.32, 0.2, 0.15]], warmRock: [[0.17, 0.075, 0.05], [0.37, 0.17, 0.11]],
   },
-  strata: 0.15, visibility: 1, plants: 0.23, view: { rock: 0.5, salt: 2.5, high: 2, basalt: 1 },
+  strata: 0.15, ripples: 0.3, visibility: 1, plants: 0.23, view: { rock: 0.5, salt: 2.5, high: 2, basalt: 1 },
   themes: { industry: 3, dry: 2, military: 1, ghost: 1.4, open: 2.8 },
 };
 
@@ -171,7 +172,7 @@ const NAMIB: Biome = {
     gravel: [[0.36, 0.25, 0.17], [0.54, 0.41, 0.3]], salt: [[0.72, 0.66, 0.57], [0.92, 0.88, 0.8]],
     rock: [[0.19, 0.11, 0.075], [0.38, 0.24, 0.165]], warmRock: [[0.21, 0.095, 0.055], [0.42, 0.2, 0.115]],
   },
-  strata: 0.3, visibility: 0.9, plants: 0.36, view: { rock: 0, salt: 1, high: 2.5, basalt: 0 },
+  strata: 0.3, ripples: 1, visibility: 0.9, plants: 0.36, view: { rock: 0, salt: 1, high: 2.5, basalt: 0 },
   themes: { industry: 1.2, dry: 2.6, military: 1.2, ghost: 2.8, open: 2.6 },
 };
 
@@ -193,7 +194,7 @@ const ARIZONA: Biome = {
     gravel: [[0.33, 0.145, 0.08], [0.48, 0.245, 0.145]], salt: [[0.68, 0.58, 0.49], [0.87, 0.78, 0.68]],
     rock: [[0.36, 0.125, 0.06], [0.66, 0.36, 0.2]], warmRock: [[0.31, 0.08, 0.038], [0.6, 0.23, 0.105]],
   },
-  strata: 1, visibility: 0.95, plants: 0.85, view: { rock: 3, salt: 0, high: 1, basalt: 0 },
+  strata: 1, ripples: 0.45, visibility: 0.95, plants: 0.85, view: { rock: 3, salt: 0, high: 1, basalt: 0 },
   themes: { industry: 1.2, dry: 1.8, military: 1.8, ghost: 2.4, open: 2.6 },
 };
 
