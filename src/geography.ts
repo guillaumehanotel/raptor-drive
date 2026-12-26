@@ -65,6 +65,7 @@ export class Geography {
     recipe.lofty = m[i + 19] * a + m[j + 19] * b + m[k + 19] * c + m[l + 19] * d;
     recipe.beads = m[i + 20] * a + m[j + 20] * b + m[k + 20] * c + m[l + 20] * d;
     recipe.ledges = m[i + 21] * a + m[j + 21] * b + m[k + 21] * c + m[l + 21] * d;
+    recipe.pavement = m[i + 22] * a + m[j + 22] * b + m[k + 22] * c + m[l + 22] * d;
     return recipe;
   }
 

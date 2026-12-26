@@ -575,7 +575,8 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           // rippled all over: elsewhere the wind leaves them in sheets, with bare ground between. (Everywhere, at the
           // same strength, a low sun turns the desert into a ploughed field.)
           float cover = rippling(), sheets = smoothstep(0.85 - cover, 1.15 - cover, 0.55 * stretch.x + 0.45 * stretch.w + 0.35 * (drifts - 0.5));
-          rippled = (1.0 - smoothstep(0.5, 1.8, fwidth(phase))) * sandy * detail * sheets * (0.3 + 0.7 * smoothstep(0.3, 0.7, drifts)) * (1.0 - smoothstep(0.3, 0.55, lee));
+          // (And where they are few they are low: packed, coarse sand does not hold the ripples a sea of dunes does.)
+          rippled = (1.0 - smoothstep(0.5, 1.8, fwidth(phase))) * sandy * detail * sheets * (0.3 + 0.7 * smoothstep(0.3, 0.7, drifts)) * (1.0 - smoothstep(0.3, 0.55, lee)) * (0.5 + 0.5 * cover);
         }
         #endif
         vec3 warmSand = ${tones('warmSand', 'tone')}, pale = ${tones('gravel', 'patches')};

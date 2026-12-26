@@ -44,7 +44,7 @@ const layer = (kind: Layer['kind'], cell: number, ring: number, tries: number): 
 const KINDS = [
   { stones: 0.35, tufts: 0.3, straw: [0.36, 0.29, 0.12] }, // Sahara
   { stones: 1, tufts: 0.9, straw: [0.33, 0.3, 0.14] }, // Mojave
-  { stones: 0.6, tufts: 1.5, straw: [0.42, 0.36, 0.14] }, // Outback: spinifex
+  { stones: 0.6, tufts: 1.5, straw: [0.56, 0.43, 0.11] }, // Outback: spinifex, gold on the red earth
   { stones: 1.3, tufts: 0.06, straw: [0.3, 0.26, 0.14] }, // Atacama
   { stones: 0.3, tufts: 0.7, straw: [0.44, 0.37, 0.15] }, // Namib
   { stones: 0.9, tufts: 0.8, straw: [0.37, 0.3, 0.12] }, // Arizona

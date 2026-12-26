@@ -36,10 +36,11 @@ export interface Recipe {
   lofty: number; // times `ridges`. Their height, 1 = 45 to 110 m
   beads: number; // times `ridges`. 1: strings of domes instead of long crests
   ledges: number; // 0..1, how much its open ground steps down in ledges (from generation 5 on)
+  pavement: number; // 0..1, how much of its open ground is hard: sheets of packed earth and gravel between the sand, a claypan at the heart of the widest (from generation 5 on)
 }
 export const FIELDS = [
   'base', 'swell', 'sand', 'heat', 'dunes', 'waves', 'lines', 'pans', 'mesa', 'cover', 'bold', 'table', 'range', 'salt', 'lakes', 'basalt', 'rough',
-  'ridges', 'hard', 'lofty', 'beads', 'ledges',
+  'ridges', 'hard', 'lofty', 'beads', 'ledges', 'pavement',
 ] as const satisfies readonly (keyof Recipe)[];
 
 export interface RegionKind {
@@ -87,7 +88,7 @@ const region = (share: number, form: Landform, nouns: string[], recipe: Partial<
   share, form, nouns,
   recipe: {
     base: 0, swell: 0.6, sand: 0, heat: 0, dunes: 0, waves: 0, lines: 0, pans: 0, mesa: 0, cover: 0, bold: 0, table: 0, range: 0, salt: 0, lakes: 0, basalt: 0, rough: 1,
-    ridges: 0, hard: 0, lofty: 0, beads: 0, ledges: 0,
+    ridges: 0, hard: 0, lofty: 0, beads: 0, ledges: 0, pavement: 0,
     ...recipe,
   },
 });
@@ -139,9 +140,9 @@ const MOJAVE: Biome = {
 const OUTBACK: Biome = {
   regions: [
     region(0.07, 'salt', ['Lac salé', 'Lac sec'], { salt: 1, base: -8, swell: 0.1, rough: 0.3, ...DOMES }),
-    region(0.6, 'plain', ['Plaine', 'Grande Plaine', 'Pays Rouge'], { swell: 0.16, sand: 0.05, heat: 0.2, dunes: 0.06, rough: 0.55, ...DOMES }),
-    region(0.2, 'sand', ['Dunes', 'Sables'], { swell: 0.25, sand: 0.3, heat: 0.4, dunes: 0.5, ...DOMES }),
-    region(0.13, 'rocks', ['Bluffs', 'Falaises', 'Escarpement'], { swell: 0.4, sand: -0.2, heat: 0.3, mesa: 0.62, cover: 0, bold: 0.8, dunes: 0.1, ...DOMES }),
+    region(0.6, 'plain', ['Plaine', 'Grande Plaine', 'Pays Rouge'], { swell: 0.16, sand: 0.05, heat: 0.2, dunes: 0.06, rough: 0.55, pavement: 1, ...DOMES }),
+    region(0.2, 'sand', ['Dunes', 'Sables'], { swell: 0.25, sand: 0.3, heat: 0.4, dunes: 0.5, pavement: 0.3, ...DOMES }),
+    region(0.13, 'rocks', ['Bluffs', 'Falaises', 'Escarpement'], { swell: 0.4, sand: -0.2, heat: 0.3, mesa: 0.62, cover: 0, bold: 0.8, dunes: 0.1, pavement: 0.7, ...DOMES }),
   ],
   features: [{ kind: 'monolith', forms: ['plain', 'rocks', 'sand'], chance: 0.34 }],
   formations: [
@@ -150,10 +151,10 @@ const OUTBACK: Biome = {
   ],
   palette: {
     sand: [[0.44, 0.125, 0.038], [0.58, 0.21, 0.07]], warmSand: [[0.4, 0.082, 0.024], [0.53, 0.135, 0.04]],
-    gravel: [[0.23, 0.085, 0.04], [0.37, 0.16, 0.08]], salt: [[0.64, 0.52, 0.44], [0.84, 0.73, 0.64]],
+    gravel: [[0.2, 0.06, 0.028], [0.33, 0.115, 0.05]], salt: [[0.44, 0.2, 0.105], [0.6, 0.31, 0.175]], // (its dry lakes are claypans: terracotta, not white)
     rock: [[0.27, 0.085, 0.04], [0.5, 0.19, 0.09]], warmRock: [[0.25, 0.06, 0.028], [0.47, 0.145, 0.06]],
   },
-  strata: 0.75, ripples: 0.2, minerals: 0, cracks: 1, growth: [0.42, 0.33, 0.12, 0.9], visibility: 0.96, plants: 1.3, view: { rock: 2, salt: 0, high: 1, basalt: 0 },
+  strata: 0.75, ripples: 0.12, minerals: 0, cracks: 1, growth: [0.42, 0.33, 0.12, 0.9], visibility: 0.96, plants: 1.3, view: { rock: 2, salt: 0, high: 1, basalt: 0 },
   themes: { industry: 3.4, dry: 1, military: 1, ghost: 1.8, open: 3 },
 };
 
@@ -200,8 +201,8 @@ const NAMIB: Biome = {
 
 const ARIZONA: Biome = {
   regions: [
-    region(0.24, 'plain', ['Plaine', 'Mesa basse', 'Désert peint'], { base: -4, swell: 0.4, sand: -0.12, heat: 0.1, dunes: 0.25, lakes: 0.5, ...HOGBACKS }),
-    region(0.4, 'rocks', ['Buttes', 'Monuments', 'Aiguilles'], { swell: 0.35, sand: -0.05, heat: 0.25, dunes: 0.25, mesa: 1.75, cover: 0.18, bold: 1, ...HOGBACKS }),
+    region(0.24, 'plain', ['Plaine', 'Mesa basse', 'Désert peint'], { base: -4, swell: 0.4, sand: -0.12, heat: 0.1, dunes: 0.25, lakes: 0.5, pavement: 0.5, ...HOGBACKS }),
+    region(0.4, 'rocks', ['Buttes', 'Monuments', 'Aiguilles'], { swell: 0.35, sand: -0.05, heat: 0.25, dunes: 0.25, mesa: 1.75, cover: 0.18, bold: 1, pavement: 0.45, ...HOGBACKS }),
     region(0.36, 'plateau', ['Plateau', 'Mesa', 'Tables'], { base: 4, swell: 0.5, sand: -0.2, heat: 0.35, dunes: 0.2, table: 1, ...HOGBACKS }),
   ],
   features: [

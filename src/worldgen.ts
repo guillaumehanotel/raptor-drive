@@ -559,6 +559,17 @@ export class World {
     if (foot > 0) scree = Math.max(scree, foot * (1 - rock));
     giant *= (1 - rock) * live * smoothstep(0.3, 0.7, sand);
 
+    // Hard ground in sheets between the sand: packed earth and gravel, and at the heart of the widest a claypan.
+    let sheet = 0;
+    if (this.gen > 4 && !this.seeking && r.pavement > 0.02) {
+      const wide = perlin(x / 330, z / 330, s + 86) + 0.4 * perlin(x / 90, z / 90, s + 87) + 0.45 * (r.pavement - 1);
+      sheet = smoothstep(-0.08, 0.14, wide) * Math.min(1, r.pavement * 1.4) * (1 - smoothstep(0.2, 0.7, r.dunes));
+      const pan = smoothstep(0.44, 0.54, wide) * live * (1 - rock) * (1 - scree);
+      if (pan > 0) {
+        salt = Math.max(salt, pan);
+        height -= 0.7 * pan;
+      }
+    }
     const dry = smoothstep(0.085, 0.02, river) * (1 - 0.85 * sand * (1 - rugged)) * (1 - basin) * (1 - salt);
     const bed = Math.max(dry * (1 - r.table), gorge);
     let dunes = 0;
@@ -566,7 +577,7 @@ export class World {
       const strength = r.dunes * sand * (1 - worn * 0.6) * (1 - rugged * 0.5) * (1 - rock) * (1 - 0.8 * bed) * (1 - salt) * (1 - scree);
       dunes = this.dunes(x, z, s, strength) * strength;
     } else if (r.dunes > 0) dunes = this.dunes(x, z, s) * r.dunes * sand * (1 - worn * 0.6) * (1 - rugged * 0.5) * (1 - rock) * (1 - 0.8 * bed) * (1 - salt) * (1 - scree);
-    let gravel = Math.max((1 - smoothstep(0.1, 0.5, sand)) * (1 - salt), bed * 0.8, 0.9 * scree) * (1 - rock);
+    let gravel = Math.max((1 - smoothstep(0.1, 0.5, sand)) * (1 - salt), bed * 0.8, 0.9 * scree, 0.8 * sheet * (1 - salt)) * (1 - rock);
     const detail = fbm(x / 48, z / 48, 4, s + 80) * (0.5 + 1.3 * rugged + 0.8 * gravel + 1.2 * rock) * (1 - 0.95 * salt) * r.rough;
 
     height += 0.86 * dunes + giant - bed * (1 - gorge) * 6 * Math.min(1, r.swell * 1.5) + detail * (0.85 + 0.32 * basalt) * (1 - 0.7 * gorge);
