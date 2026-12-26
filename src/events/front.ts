@@ -37,14 +37,15 @@ export function front(field: Field, h: Happening, age: number, o: Front): Passag
 
   // The wall itself: always across the whole horizon, but each billow keeps its own place.
   if (ahead > -60 && ahead < 9000) {
-    const ground = field.dust(truck.x, truck.z), day = 1 - 0.82 * field.night, tone: Rgb = [mix(ground.r, 0.72, 0.35) * day, mix(ground.g, 0.42, 0.35) * day * (1 - 0.55 * red), mix(ground.b, 0.2, 0.35) * day * (1 - 0.7 * red)];
-    const first = Math.round(aside / CELL) - COLUMNS / 2, haze = field.haze(Math.max(0, ahead), 9500) * 0.85;
+    // (It stands in its own shade: darker and duller than the sunlit sand in front of it.)
+    const ground = field.dust(truck.x, truck.z), day = 0.7 * (1 - 0.82 * field.night), tone: Rgb = [mix(ground.r, 0.62, 0.4) * day, mix(ground.g, 0.4, 0.4) * day * (1 - 0.55 * red), mix(ground.b, 0.22, 0.4) * day * (1 - 0.7 * red)];
+    const first = Math.round(aside / CELL) - COLUMNS / 2, haze = 0.85 * (0.12 + 0.75 * (1 - Math.exp(-Math.max(0, ahead) / 9500))); // by its distance alone: the sight it takes away is itself
     for (let c = 0; c < COLUMNS; c++) for (let row = 0; row < 5; row++) {
       const id = (first + c) * 5 + row, r = (n: number) => random(id & 0xffff, n, h.seed & 0xffff), u = row / 4;
       const turn = time * (0.02 + 0.02 * r(1)) + r(2) * 6.28, size = o.height * (0.62 + 0.4 * r(3)) * (1 - 0.3 * u), top = o.height * (0.72 + 0.4 * random(first + c, 9, h.seed & 0xffff));
       const lateral = (first + c + 0.5 * (row % 2) + 0.5 * (r(4) - 0.5)) * CELL, push = (row - 1) * -0.11 * o.height + 26 * Math.sin(turn * 2) + 70 * r(5) - (row === 0 ? 40 : 0);
       const v = at - push - 0.35 * size, x = h.x + fx * v + fz * lateral, z = h.z + fz * v - fx * lateral, y = field.height(x, z) + u * top + 16 * Math.sin(turn * 1.7 + row);
-      const d = Math.hypot(x - eye.x, z - eye.z), light = 0.62 + 0.42 * u + 0.16 * (r(6) - 0.5);
+      const d = Math.hypot(x - eye.x, z - eye.z), light = 0.56 + 0.5 * u + 0.26 * (r(6) - 0.5);
       puffs.add(x, y, z, { look: (id + row) % 3 ? 'smoke' : 'dust', size, spin: turn, color: [tone[0] * light, tone[1] * light, tone[2] * light], alpha: 0.96 * k * smooth(NEAR * 0.35, NEAR, d + 0.15 * size), haze });
     }
     // Its foot runs ahead of it, low and pale.
