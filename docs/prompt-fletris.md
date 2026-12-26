@@ -322,3 +322,9 @@ Même prompt, sans l’image de Pete ni son paragraphe de référence. Sur cette
 ### Variante B
 
 ![Les huit Flétris avec de nouvelles expressions, le piment au sourire démesuré et la pastèque en appui sur les mains](images/fletris-terminal-b.webp)
+
+### Référence pour une modélisation 3D simplifiée
+
+![Les huit Flétris au stade terminal avec des volumes simplifiés, des feuilles épaisses et des yeux blancs](images/fletris-terminal-3d-simple.webp)
+
+Pour le premier prototype Three.js, reprendre les grandes masses de cette planche. Garder les sourcils décalés, les dents espacées et les silhouettes asymétriques qui rendent la corruption lisible. Les plis, nervures et déchirures des variantes A et B peuvent rester des détails de texture. Cette image sert de cible visuelle. Les articulations et le coût de rendu restent à tester.
