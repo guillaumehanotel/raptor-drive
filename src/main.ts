@@ -290,7 +290,7 @@ async function main(): Promise<void> {
       if (!flames) vehicle.shell.add(unlitGlow());
       const person = vehicle.rider ?? vehicle.driver;
       if (person) vehicle.shell.add(person);
-      const mirrors = pod || ['verona', 'tuktuk', 'sandshark', 'hopper', 'batmobile', 'impala', 'delorean', 'citroen', 'sv650', 'gti', 'nissan', 'forklift', 'boomlift'].includes(car) ? null : new Mirrors(vehicle.shell.getObjectByName('fork') ?? vehicle.shell, car);
+      const mirrors = pod || ['verona', 'tuktuk', 'sandshark', 'hopper', 'barbie', 'impala', 'delorean', 'citroen', 'sv650', 'gti', 'nissan', 'forklift', 'boomlift'].includes(car) ? null : new Mirrors(vehicle.shell.getObjectByName('fork') ?? vehicle.shell, car);
       const cabin = car !== 'ranger' ? null : new Cabin(vehicle.body, player);
       const kit = { vehicle, dirt, flames, mirrors, cabin, detail: null as Detail | null };
       garage.set(car, kit);
@@ -332,7 +332,7 @@ async function main(): Promise<void> {
     else if (car === 'sandshark') follow.eye.set(0.215, 1.24, 0);
     else if (car === 'hopper') follow.eye.set(0.247, 1.33, -0.22);
     else if (car === 'multipla') follow.eye.set(-0.405, 1.3, 0.12);
-    else if (car === 'batmobile') follow.eye.set(0.285, 1.17, 0);
+    else if (car === 'barbie') follow.eye.set(0.36, 1.1, -0.3);
     else if (car === 'impala') follow.eye.set(0.488, 1.13, -0.05);
     else if (car === 'delorean') follow.eye.set(0.462, 0.96, -0.08);
     else if (car === 'citroen') follow.eye.set(0.255, 1.27, -0.05);
@@ -344,8 +344,8 @@ async function main(): Promise<void> {
     else if (car === 'sv650') follow.eye.set(0, 1.5, -0.2);
     else if (peugeot) follow.eye.set(0.36, 1.17, 0.06);
     else follow.eye.copy(fordEye);
-    const authors = { landcruiser: '', peugeot: 'sohyalebret', tuktuk: 'iraida', verona: 'oksana_grym', vw: 'jesseroberts', teemto: 'Rafael Fernández Calvo', multipla: 'Betier Models', batmobile: 'sam146', impala: 'Negrin', sandshark: 'Little Pancake', hopper: 'joshuawatt811', citroen: 'MaximePages', sv650: 'johnnokomis', gti: 'Little Pancake', nissan: 'LOWpolyMartin', forklift: 'Little Pancake', boomlift: 'Little Pancake' };
-    credit.textContent = car === 'ranger' ? fordCredit : car === 'delorean' ? 'DeLorean · auteur du modèle inconnu' : car === 'landcruiser' ? 'Toyota Land Cruiser Troop Carrier · modèle maison' : NAMES[car].full + ' · modèle adapté de ' + authors[car] + (authors[car] === 'Little Pancake' ? ' (CC0)' : car === 'hopper' || car === 'nissan' ? ' (Sketchfab)' : ' (Sketchfab), CC BY 4.0');
+    const authors = { landcruiser: '', peugeot: 'sohyalebret', tuktuk: 'iraida', verona: 'oksana_grym', vw: 'jesseroberts', teemto: 'Rafael Fernández Calvo', multipla: 'Betier Models', barbie: '', impala: 'Negrin', sandshark: 'Little Pancake', hopper: 'joshuawatt811', citroen: 'MaximePages', sv650: 'johnnokomis', gti: 'Little Pancake', nissan: 'LOWpolyMartin', forklift: 'Little Pancake', boomlift: 'Little Pancake' };
+    credit.textContent = car === 'ranger' ? fordCredit : car === 'delorean' ? 'DeLorean · auteur du modèle inconnu' : car === 'landcruiser' ? 'Toyota Land Cruiser Troop Carrier · modèle maison' : car === 'barbie' ? NAMES[car].full + ' · modèle maison' : NAMES[car].full + ' · modèle adapté de ' + authors[car] + (authors[car] === 'Little Pancake' ? ' (CC0)' : car === 'hopper' || car === 'nissan' ? ' (Sketchfab)' : ' (Sketchfab), CC BY 4.0');
   }
   showCar();
   const storm = new Sandstorm(scene, fog, daylight);

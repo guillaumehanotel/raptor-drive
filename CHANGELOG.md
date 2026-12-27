@@ -2,6 +2,10 @@
 
 Lu par le jeu (`src/changelog.ts`) : le premier numéro est celui affiché sur l’accueil. Une ligne par nouveauté visible en jouant, écrite pour un joueur.
 
+## 12 — 2026-12-27
+
+- La décapotable Barbie rose chromée remplace la Batmobile
+
 ## 11 — 2026-12-27
 
 - Numéro de version sur l’accueil, avec la liste des nouveautés

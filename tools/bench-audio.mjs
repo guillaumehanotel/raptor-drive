@@ -12,7 +12,7 @@ import { preview } from 'vite';
 import { bundle, RATE, simulate, synthesizer } from './worklet.mjs';
 
 const { DIST = 'dist', VOICE, SAVE, MODULE, SCENES = 'downshift,hundred', CHROME = '1' } = process.env;
-const motors = process.argv.slice(2).length ? process.argv.slice(2) : ['ranger', 'impala', 'batmobile', 'sv650', 'multipla', 'landcruiser'];
+const motors = process.argv.slice(2).length ? process.argv.slice(2) : ['ranger', 'impala', 'barbie', 'sv650', 'multipla', 'landcruiser'];
 const wasm = () => { const file = readFileSync('src/audio/engine.wasm'); return file.buffer.slice(file.byteOffset, file.byteOffset + file.length); };
 
 if (!MODULE) {

@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { isMainThread, workerData } from 'node:worker_threads';
 import { answer, brightness, bundle, loudness, play, RATE, share, simulate, spectrum, synthesizer, wav } from './worklet.mjs';
 
-const MOTORS = ['ranger', 'peugeot', 'landcruiser', 'tuktuk', 'vw', 'teemto', 'sandshark', 'hopper', 'multipla', 'batmobile', 'impala', 'delorean', 'citroen', 'sv650', 'gti', 'nissan', 'forklift', 'boomlift', 'verona'];
+const MOTORS = ['ranger', 'peugeot', 'landcruiser', 'tuktuk', 'vw', 'teemto', 'sandshark', 'hopper', 'multipla', 'barbie', 'impala', 'delorean', 'citroen', 'sv650', 'gti', 'nissan', 'forklift', 'boomlift', 'verona'];
 const { NAME = 'after', DIST = 'dist', SCENES, VOICE, PLACE = 'behind', MIX, PICTURES = '1', SAVE } = process.env;
 
 if (isMainThread) {

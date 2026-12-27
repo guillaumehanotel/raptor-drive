@@ -98,11 +98,10 @@ const V8 = {
   'turbo.enabled': false, 'turbo.twin': false, 'turbo.bov': 'none', 'exhaust.length': 2.6, 'exhaust.muffler': 0.24, 'exhaust.crossover': 0.05,
   'pops.crackle': 0.24,
 };
-// The same number of cylinders, supercharged by a turbine.
-const TURBINE_V8 = {
-  ...V8, 'engine.basePitch': 34, 'engine.decay': 20, 'engine.idleRough': 1.2, 'engine.harmonics': 0.42,
-  'turbo.enabled': true, 'turbo.twin': true, 'turbo.level': 0.62, 'turbo.lag': 0.7, 'turbo.whistleMax': 3600, 'exhaust.length': 1.3, 'exhaust.diameter': 90, 'exhaust.muffler': 0.1,
-  'pops.backfire': 0.3,
+// A small V8 that breathes through long headers: quicker, tighter, brighter.
+const SMALL_V8 = {
+  ...V8, 'engine.basePitch': 46, 'engine.pitchRise': 7, 'engine.decay': 23, 'engine.idleRough': 1.5, 'engine.harmonics': 0.44,
+  'exhaust.length': 1.9, 'exhaust.diameter': 64, 'exhaust.muffler': 0.2, 'exhaust.crossover': 0.3, 'pops.backfire': 0.2,
 };
 // The PRV: a plain V6 without a turbo, well silenced.
 const PRV = {
@@ -152,7 +151,7 @@ const SITE_DIESEL = {
 type Voice = Record<string, number | string | boolean>;
 /** The bicycle has no engine, and the podracer has its turbines. */
 const VOICES: Partial<Record<Motor, Voice>> = {
-  ranger: V6, peugeot: TRIPLE, landcruiser: STRAIGHT_SIX, tuktuk: SINGLE, vw: BOXER, sandshark: FOUR, hopper: RACING_V6, multipla: DIESEL, batmobile: TURBINE_V8,
+  ranger: V6, peugeot: TRIPLE, landcruiser: STRAIGHT_SIX, tuktuk: SINGLE, vw: BOXER, sandshark: FOUR, hopper: RACING_V6, multipla: DIESEL, barbie: SMALL_V8,
   impala: V8, delorean: PRV, citroen: FLAT_TWIN, sv650: SPORT_TWIN, gti: XU9, nissan: TURBO_FOUR, forklift: GAS_FOUR, boomlift: SITE_DIESEL,
 };
 

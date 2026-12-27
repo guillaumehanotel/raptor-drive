@@ -7,7 +7,7 @@
 
 namespace motors {
 
-constexpr const char* NAMES[] = {"ranger", "peugeot", "landcruiser", "multipla", "impala", "batmobile", "delorean", "gti", "nissan", "vw", "tuktuk", "citroen", "sandshark", "hopper",
+constexpr const char* NAMES[] = {"ranger", "peugeot", "landcruiser", "multipla", "impala", "barbie", "delorean", "gti", "nissan", "vw", "tuktuk", "citroen", "sandshark", "hopper",
                                  "sv650", "forklift", "boomlift"};
 constexpr int COUNT = sizeof NAMES / sizeof NAMES[0];
 
@@ -86,15 +86,15 @@ template <class S> bool describe(const char* name, S& s) {
         s.block = {{780, 1750, 3400}};
         return true;
     }
-    if (is("batmobile")) {                                 // 5.7 V8 under a Roots blower, short open pipes
-        fires(s, {0, 90, 180, 270, 360, 450, 540, 630}, {0, 1, 1, 0, 1, 0, 0, 1}, {0.70, 0.78, 0.66, 0.82, 0.74, 0.68, 0.85, 0.72});
-        s.litres = 5.7; s.boreStroke = 1.15; s.compression = 8.8; s.inertia = 0.30;
-        s.evo = 110; s.evc = 392; s.ivo = 330; s.ivc = 604; s.burnVar = 0.08;
-        s.headerDia = 0.050;
-        s.exhaust = {{0.70, 0.080, 11000, 0.985}, {0.35, 0.120, 7000, 0.97}, {0.40, 0.082, 11000, 0.985}};
-        s.crossAfter = 0; s.crossMix = 0.2; s.steep = 1.25; s.exNoise = 1.3; s.crackle = 0.55; s.bare = 1;
-        s.blown = Blown::Roots; s.boostBar = 0.8; s.whistle = 1.6;
-        s.inLevel = 0.50; s.mechLevel = 0.18;
+    if (is("barbie")) {                                    // 5.7 small block: tubular headers, two pairs of pipes side by side
+        fires(s, {0, 90, 180, 270, 360, 450, 540, 630}, {0, 1, 1, 0, 1, 0, 0, 1}, {0.62, 0.70, 0.58, 0.74, 0.66, 0.60, 0.76, 0.64});
+        s.litres = 5.67; s.boreStroke = 1.077; s.compression = 10.5; s.inertia = 0.22;
+        s.evo = 114; s.evc = 386; s.ivo = 336; s.ivc = 598; s.burnVar = 0.06;
+        s.headerDia = 0.044;
+        s.exhaust = {{0.90, 0.064, 8500, 0.975}, {0.70, 0.062, 8000, 0.97}, {0.48, 0.150, 3400, 0.94}, {0.45, 0.062, 8500, 0.975}};
+        s.crossAfter = 0; s.crossMix = 0.45; s.steep = 1.1; s.exNoise = 1.1; s.crackle = 0.5;
+        s.plenum = 3.5; s.inLevel = 0.42; s.mechLevel = 0.18;
+        s.block = {{840, 1850, 3500}};
         return true;
     }
     if (is("delorean")) {                                  // 2.85 PRV: a V8 short of two cylinders, so it fires after 90 degrees, then 150
@@ -234,7 +234,7 @@ template <class F> F frenzyOf(const char* name) {
     if (is("landcruiser")) { f.pressure = 0.8; f.whistle = 1.8; f.clatter = 0.4; f.roar = 1.0; f.cutout = 0.25; }     // a rumble and a whistle
     if (is("multipla"))    { f.pressure = 0.8; f.whistle = 1.0; f.clatter = 1.2; f.cutout = 0.4; }                    // about to burst
     if (is("impala"))      { f.cutout = 1.0; f.misfire = 0.03; }                                                      // open pipes
-    if (is("batmobile"))   { f.pressure = 0.4; f.whistle = 1.2; f.roar = 4.0; f.cutout = 0.5; }                       // a jet
+    if (is("barbie"))      { f.gulp = 1.0; f.cutout = 0.8; f.misfire = 0.02; }                                        // wide open, and it crackles
     if (is("delorean"))    { f.gulp = 1.4; f.cutout = 0.3; }                                                          // wide open intake
     if (is("gti"))         { f.gulp = 1.6; f.cutout = 0.25; }                                                         // it barks through its intake
     if (is("nissan"))      { f.pressure = 0.8; f.whistle = 1.5; f.cutout = 0.35; f.misfire = 0.03; }                  // turbo, then the valve

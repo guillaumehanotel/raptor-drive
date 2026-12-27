@@ -24,7 +24,7 @@ const { EXCLUDE_SENSORS } = RAPIER.QueryFilterFlags;
 /** « Monter … » */
 const INTO: Record<Car, string> = {
   landcruiser: 'dans le Land Cruiser', ranger: 'dans le Raptor', peugeot: 'dans la 308', tuktuk: 'dans le tuk-tuk', verona: 'sur le vélo', vw: 'dans le van',
-  teemto: 'dans le podracer', multipla: 'dans la Multipla', batmobile: 'dans la Batmobile', impala: 'dans l’Impala', sandshark: 'dans le Sandshark', hopper: 'dans le Dune Hopper',
+  teemto: 'dans le podracer', multipla: 'dans la Multipla', barbie: 'dans la Barbie', impala: 'dans l’Impala', sandshark: 'dans le Sandshark', hopper: 'dans le Dune Hopper',
   delorean: 'dans la DeLorean', citroen: 'dans la 2CV', sv650: 'sur la moto', gti: 'dans la 205', nissan: 'dans la 200SX', forklift: 'sur le chariot', boomlift: 'dans la nacelle',
 };
 

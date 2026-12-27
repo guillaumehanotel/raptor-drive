@@ -30,7 +30,7 @@ export class Flames {
       : car === 'sandshark' ? [new THREE.Vector3(0.151, 0.99, -1.42), new THREE.Vector3(-0.151, 0.99, -1.42)]
       : car === 'hopper' ? [new THREE.Vector3(0.37, 1.18, -2.42), new THREE.Vector3(-0.37, 1.18, -2.42)]
       : car === 'multipla' ? [new THREE.Vector3(0.29, 0.27, -1.9)]
-      : car === 'batmobile' ? [new THREE.Vector3(0, 0.66, -2.5)]
+      : car === 'barbie' ? [new THREE.Vector3(0.215, 0.318, -2.09), new THREE.Vector3(-0.215, 0.318, -2.09)]
       : car === 'impala' ? [new THREE.Vector3(0.6, 0.27, -2.95), new THREE.Vector3(-0.6, 0.27, -2.95)]
       : car === 'delorean' ? [new THREE.Vector3(0.36, 0.98, -2.2), new THREE.Vector3(-0.36, 0.98, -2.2)]
       : car === 'citroen' ? [new THREE.Vector3(0.52, 0.31, -1.8)]
@@ -41,11 +41,10 @@ export class Flames {
       : car === 'boomlift' ? [new THREE.Vector3(0.45, 1.15, -1.3)]
       : car === 'sv650' ? [new THREE.Vector3(-0.22, 0.59, -0.83)]
       : peugeot ? [new THREE.Vector3(0.64, 0.28, -2.12), new THREE.Vector3(-0.64, 0.28, -2.12)] : TIPS;
-    const girth = car === 'batmobile' ? 2.3 : 1; // a single turbine
     // `uv.y` runs from the tip of the pipe (0) to the end of the flame (1).
     const profile = Array.from({ length: 17 }, (_, i) => {
       const t = i / 16;
-      return new THREE.Vector2(RADIUS * girth * (0.55 + 1.5 * t) * (1 - t) ** 0.8 + 1e-4, t * LENGTH);
+      return new THREE.Vector2(RADIUS * (0.55 + 1.5 * t) * (1 - t) ** 0.8 + 1e-4, t * LENGTH);
     });
     const geometry = new THREE.LatheGeometry(profile, 14).rotateX(-Math.PI / 2); // along -Z, backward
     const material = new THREE.ShaderMaterial({

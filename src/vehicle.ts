@@ -13,7 +13,7 @@ import type { TireMark } from './tracks';
 
 // Model space (three.js, from the Blender export): front = +Z, left = +X, up = +Y,
 // origin on the ground under the middle of the truck.
-const ALL_CARS = ['landcruiser', 'ranger', 'peugeot', 'tuktuk', 'verona', 'vw', 'teemto', 'multipla', 'batmobile', 'impala', 'sandshark', 'hopper', 'delorean', 'citroen', 'sv650', 'gti', 'nissan', 'forklift', 'boomlift'] as const;
+const ALL_CARS = ['landcruiser', 'ranger', 'peugeot', 'tuktuk', 'verona', 'vw', 'teemto', 'multipla', 'barbie', 'impala', 'sandshark', 'hopper', 'delorean', 'citroen', 'sv650', 'gti', 'nissan', 'forklift', 'boomlift'] as const;
 export type Car = typeof ALL_CARS[number];
 /** Only those whose files are there: the Dune Hopper's is parked in assets/parked/. The tools that run outside vite.config have no list. */
 export const CARS: readonly Car[] = ALL_CARS.filter((car) => typeof MODELS === 'undefined' || `${car}.glb` in MODELS);
@@ -21,7 +21,7 @@ export const CARS: readonly Car[] = ALL_CARS.filter((car) => typeof MODELS === '
 /** The box around the body, in metres. `halfZ` when something sticks out of it: the forks, the boom and its basket. */
 const BOXES: Partial<Record<Car, { halfX: number; bottom: number; top: number; halfZ?: number }>> = {
   multipla: { halfX: 0.9, bottom: 0.2, top: 1.61 },
-  batmobile: { halfX: 1.68, bottom: 0.32, top: 1.4 },
+  barbie: { halfX: 0.89, bottom: 0.18, top: 1.2 },
   impala: { halfX: 0.98, bottom: 0.25, top: 1.34 },
   delorean: { halfX: 0.96, bottom: 0.23, top: 1.16 },
   sandshark: { halfX: 0.85, bottom: 0.36, top: 1.24 },
@@ -174,8 +174,6 @@ export class Vehicle {
   private auto = false; // a somersault from the throttle held since the ramp
   private braking = 0; // 0..1, for the airbrakes of the pod
   private readonly crank?: THREE.Object3D;
-  /** The Batmobile's front mudguards wrap the tires: they steer with them. */
-  private readonly fenders: THREE.Object3D[] = [];
   /** The DeLorean lays its wheels flat in the air, on these arms. */
   private readonly struts?: THREE.Object3D;
   private fold = 0; // 0 = on the road, 1 = in flight
@@ -302,13 +300,6 @@ export class Vehicle {
     this.lights = new Lights(model, bike);
     this.struts = model.getObjectByName('struts');
     if (this.struts) this.struts.visible = false;
-    for (const name of ['fender_FL', 'fender_FR']) {
-      const fender = model.getObjectByName(name);
-      if (!fender) continue;
-      this.fenders.push(fender);
-      // The glow of a headlight follows it.
-      for (const o of [...model.children]) if (o instanceof THREE.Sprite && o.position.z > 0 && o.position.x * fender.position.x > 0) fender.attach(o);
-    }
     // The wheels are no longer part of the model.
     this.body.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
@@ -1038,11 +1029,6 @@ export class Vehicle {
       if (!i && this.fork && this.forkAxis !== UP) wheel.position.sub(this.fork.position).applyQuaternion(this.steerQuat).add(this.fork.position);
       this.spinQuat.setFromAxisAngle(AXLE, spin);
       wheel.quaternion.copy(this.steerQuat).multiply(this.spinQuat).multiply(this.wheelBaseQuat[index]);
-      const fender = this.fenders[i];
-      if (fender) {
-        fender.quaternion.copy(this.steerQuat);
-        fender.position.y = wheel.position.y;
-      }
       if (this.fold) this.layFlat(wheel, i);
       if (this.rider) {
         wheel.position.applyQuaternion(this.shell.quaternion);
