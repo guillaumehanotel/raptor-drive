@@ -1,0 +1,19 @@
+#round-hud { position: fixed; z-index: 2; top: 18px; left: 50%; translate: -50%; display: grid; justify-items: center; padding: 6px 70px 0; background: linear-gradient(90deg, transparent, rgb(24 28 32 / 0.55) 26%, rgb(24 28 32 / 0.55) 74%, transparent) 0 0 / 100% 92px no-repeat; text-shadow: var(--shadow); font: 700 24px/1.1 var(--display); white-space: nowrap; pointer-events: none; }
+#round-hud[hidden], #round-card[hidden], .orbiting #round-hud, .bare :is(#round-hud, #round-card) { display: none; }
+#round-hud b { font-size: 50px; line-height: 1; font-variant-numeric: tabular-nums; }
+#round-hud p { display: flex; align-items: center; gap: 10px; margin: 4px 0 8px; font-variant-numeric: tabular-nums; }
+#round-hud i { width: 24px; height: 24px; background: var(--amber); clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%); }
+#round-hud em { min-height: 32px; font-size: 30px; font-style: normal; font-variant-numeric: tabular-nums; }
+#round-hud .ahead { color: #9fd69a; }
+#round-hud .behind { color: #ff9c86; }
+#round-card { position: fixed; z-index: 6; inset: 0; margin: auto; width: min(420px, calc(100vw - 40px)); height: max-content; max-height: calc(100dvh - 40px); overflow-y: auto; box-sizing: border-box; padding: 22px 26px 24px; background: rgb(24 28 32 / 0.93); touch-action: pan-y; }
+#round-card h2 { margin: 0; font: 700 27px/1.1 var(--display); }
+#round-card > b { display: block; font: 700 84px/1 var(--display); color: var(--amber); font-variant-numeric: tabular-nums; }
+#round-card p { margin: 2px 0 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#round-card ol { margin: 0 0 18px; padding: 0; list-style: none; }
+#round-card li { display: flex; justify-content: space-between; padding: 5px 0; border-top: 1px solid rgb(242 239 230 / 0.16); font-variant-numeric: tabular-nums; }
+#round-card div { display: flex; flex-wrap: wrap; gap: 8px; }
+#round-card button { flex: 1; min-height: 48px; padding: 0 14px; border: 0; background: rgb(242 239 230 / 0.14); color: var(--bone); font: 700 20px/1 var(--display); white-space: nowrap; cursor: pointer; }
+#round-card button:first-child { background: var(--amber); color: var(--graphite); }
+#round-card button:focus-visible { outline: 2px solid var(--bone); outline-offset: 2px; }
+@media (max-height: 560px) { #round-hud b { font-size: 34px; } #round-hud { font-size: 19px; top: 8px; background-size: 100% 70px; } #round-card > b { font-size: 54px; } }

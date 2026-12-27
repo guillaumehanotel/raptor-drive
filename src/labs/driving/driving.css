@@ -1,0 +1,22 @@
+#chart { position: fixed; top: 16px; right: 16px; width: 264px; height: 160px; filter: drop-shadow(0 1px 5px rgb(0 0 0 / 0.5)); pointer-events: none; }
+#chart canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.orbiting #chart, .bare #chart { display: none; }
+#crossings-open { width: 100%; }
+#crossings { width: min(880px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); box-sizing: border-box; padding: 24px 28px; border: 0; background: var(--graphite); color: var(--bone); overflow: auto; touch-action: pan-x pan-y; }
+#crossings::backdrop { background: rgb(0 0 0 / 0.55); }
+#crossings header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+#crossings h2 { margin: 0; font: 700 34px/1 var(--display); }
+#crossings button { min-height: 44px; padding: 0 18px; border: 0; background: rgb(242 239 230 / 0.14); color: var(--bone); font: 600 16px/1 Barlow, sans-serif; cursor: pointer; }
+#crossings fieldset { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 0 0 12px; padding: 0; border: 0; }
+#crossings legend { float: left; min-width: 118px; padding: 0; font-weight: 600; }
+#crossings label { position: relative; }
+#crossings input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+#crossings label span { display: grid; place-items: center; min-height: 40px; padding: 0 14px; background: rgb(242 239 230 / 0.12); font-weight: 600; }
+#crossings input:checked + span { background: var(--amber); color: var(--graphite); }
+#crossings input:focus-visible + span, #crossings button:focus-visible { outline: 2px solid var(--bone); outline-offset: 2px; }
+#crossings table { width: 100%; margin-top: 16px; border-collapse: collapse; font-size: 17px; font-variant-numeric: tabular-nums; }
+#crossings caption { padding: 14px 0 4px; text-align: left; font: 700 22px/1.1 var(--display); }
+#crossings :is(th, td) { padding: 9px 10px 9px 0; border-bottom: 1px solid rgb(242 239 230 / 0.18); text-align: right; font-weight: 500; white-space: nowrap; }
+#crossings :is(th, td):first-child { text-align: left; font-weight: 700; }
+#crossings thead th { color: var(--muted); font-weight: 600; font-size: 15px; }
+@media (max-width: 760px), (max-height: 560px) { #chart { width: 182px; height: 110px; } }
