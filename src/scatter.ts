@@ -3,6 +3,7 @@ import { blend } from './biome-map';
 import { BIOMES } from './biomes';
 import { lerp, perlin, random, smoothstep } from './noise';
 import { LEVELS, type Survey } from './survey';
+import { SPAN } from './tableaux';
 import { groundColor } from './tones';
 import { CHUNK, type Place, type World } from './worldgen';
 
@@ -41,7 +42,7 @@ export interface Junk {
 const CANDIDATES = 80; // per chunk, most of them give nothing
 /** How full the desert is. Emptiness is the point: 1 is already crowded. */
 const DENSITY = 0.12;
-const MOST = 24; // things in one chunk
+export const MOST = 24; // isolated things in one chunk
 const CLUMP = 2.1; // in the middle of a group, against 0.1 between two
 const PLANTS = Math.max(1, ...BIOMES.map((biome) => biome.plants));
 const CAMPS = 0.015; // share of the chunks where somebody left things
@@ -56,7 +57,7 @@ const CLINGING = 0.64; // m per m: nothing holds on steeper ground
 const SAHARA = 0, MOJAVE = 1, OUTBACK = 2, ATACAMA = 3, NAMIB = 4, ARIZONA = 5; // in the order of BIOMES
 /** Things that gather, from the fifth generation on: as many more in a chunk, where a group stands. */
 const FALLEN = 8; // places looked at in each tile for the rubble of a wall
-const GATHERED = 64;
+export const GATHERED = 64;
 const GROVE = 176; // m, at most one grove in each cell
 /** How many of the cells hold a grove, at their most, desert by desert. */
 const GROVES = [0.3, 0.62, 0.7, 0.07, 0.2, 0.55];
@@ -76,16 +77,31 @@ export function scatter(survey: Survey, cx: number, cz: number): Item[] {
   const flat = form === 'plain' || form === 'salt' || form === 'sand';
   const life = flat ? 0.12 + 1.3 * smoothstep(-0.12, 0.3, perlin(middle[0] / 1300, middle[1] / 1300, seed + 5)) : 1;
   const { cell } = LEVELS.at(-1)!, { heights, rock: stone, side } = survey.outline(cx, cz, MARGIN + 1);
-  const landmark = world.landmarksNear(cx, cz).find((l) => Math.floor(l.x / CHUNK) === cx && Math.floor(l.z / CHUNK) === cz);
+  const marks = world.landmarksNear(cx, cz);
+  const landmark = marks.find((l) => Math.floor(l.x / CHUNK) === cx && Math.floor(l.z / CHUNK) === cz);
+  const read = world.gen > 4 ? (x: number, z: number) => survey.seedbed(x, z) : (x: number, z: number) => world.place(x, z);
   const steep = (q: number) => Math.max(...[1, -1, side, -side].map((o) => Math.abs(heights[q + o] - heights[q]))) > STEEP * cell;
   /** What is there, unless nothing may stand on it. */
   const free = (x: number, z: number) => {
     if (Math.hypot(x, z) < CLEAR_START || (landmark && Math.hypot(x - landmark.x, z - landmark.z) < 16 * landmark.size)) return null;
-    const here = world.place(x, z);
+    if (world.gen > 4) for (const l of marks) {
+      if (l !== landmark && (x - l.x) ** 2 + (z - l.z) ** 2 < (12 * l.size) ** 2) return null;
+    }
+    const here = read(x, z);
     // (Nothing grows nor lies in the brine of a lagoon.)
     return here.reserve > 0.01 || (here.mud > 0.04 && here.salt > 0.5) ? null : here;
   };
-  const holds = (x: number, z: number) => Math.hypot(world.place(x + 2, z).height - world.place(x - 2, z).height, world.place(x, z + 2).height - world.place(x, z - 2).height) < 4 * CLINGING;
+  const holds = (x: number, z: number) => {
+    if (world.gen > 4) {
+      const i = Math.floor((x - cx * CHUNK) / cell), j = Math.floor((z - cz * CHUNK) / cell);
+      const k = (j + MARGIN + 1) * side + i + MARGIN + 1;
+      const low = Math.min(heights[k], heights[k + 1], heights[k + side], heights[k + side + 1]);
+      const high = Math.max(heights[k], heights[k + 1], heights[k + side], heights[k + side + 1]);
+      if (high - low < cell * 0.29) return true;
+      if (high - low > cell * 1.4) return false;
+    }
+    return Math.hypot(world.place(x + 2, z).height - world.place(x - 2, z).height, world.place(x, z + 2).height - world.place(x, z - 2).height) < 4 * CLINGING;
+  };
   // Most candidates give nothing, whatever the ground is like: their draw is beyond all the shares below at their highest.
   const highest = (stone.some((s) => s > 0) ? 2.4 : 0) + 0.054 * Math.max(1, life) + (0.055 * life + 0.16) * CLUMP + (0.36 * life * CLUMP + 0.34) + (0.034 * life + 0.11)
     + (world.gen > 4 ? (CACTUS.tall + CACTUS.low + CACTUS.joshua) * Math.max(1, life) * CLUMP : 0);
@@ -163,7 +179,7 @@ export function scatter(survey: Survey, cx: number, cz: number): Item[] {
       item('bush', rnd() < 0.5 ? 'bush_a' : 'bush_b', 1.3 + rnd() * 1.5, 0.12, 0.03, 1.5 + 0.8 * rnd());
       // Along a river, the others follow the bank.
       if (bank > 0.4) {
-        const gx = world.place(x + 2, z).trail - world.place(x - 2, z).trail, gz = world.place(x, z + 2).trail - world.place(x, z - 2).trail, slope = Math.hypot(gx, gz);
+        const gx = read(x + 2, z).trail - read(x - 2, z).trail, gz = read(x, z + 2).trail - read(x, z - 2).trail, slope = Math.hypot(gx, gz);
         if (slope > 1e-4) for (const way of [-1, 1]) {
           const r = way * (5 + rnd() * 5), off = rnd() * 2 - 1;
           beside((-gz * r + gx * off) / slope, (gx * r + gz * off) / slope,
@@ -191,7 +207,7 @@ export function scatter(survey: Survey, cx: number, cz: number): Item[] {
       item('tree', JOSHUAS[age < 0.14 ? 0 : age < 0.4 ? 1 : age < 0.64 ? 2 : age < 0.84 ? 3 : 4], 2.4 + 1.4 * rnd(), 0.05, 0.04, 0.9 + 0.2 * rnd());
     }
   }
-  if (world.gen > 4) gather(world, cx, cz, items, free, holds);
+  if (world.gen > 4) gather(world, cx, cz, items, free, holds, read);
   // Water: a ring of trees and bushes, on ground kept clear of everything else.
   for (const pond of world.atlas.around(cx, cz)) {
     if (pond.kind !== 'oasis') continue;
@@ -219,7 +235,7 @@ export function scatter(survey: Survey, cx: number, cz: number): Item[] {
  * mounds in the spinifex, dead trees on a pan. More of them beside the roads: that is where they are seen from.
  * A group is drawn from its own seed, and each chunk lays the part of it that stands on its ground.
  */
-function gather(world: World, cx: number, cz: number, items: Item[], free: (x: number, z: number) => Place | null, holds: (x: number, z: number) => boolean): void {
+function gather(world: World, cx: number, cz: number, items: Item[], free: (x: number, z: number) => Place | null, holds: (x: number, z: number) => boolean, read: (x: number, z: number) => Place): void {
   const seed = world.seed * 1000 + 830, [x0, z0] = [cx * CHUNK, cz * CHUNK], most = items.length + GATHERED;
   const lay = (kind: Kind, prop: string, x: number, z: number, scale: number, tilt: number, sink: number, tint: number, yaw: number, lean: number): void => {
     if (items.length >= most || x <= x0 || z <= z0 || x >= x0 + CHUNK || z >= z0 + CHUNK) return;
@@ -230,6 +246,33 @@ function gather(world: World, cx: number, cz: number, items: Item[], free: (x: n
     items.push({ kind, prop, scale, x, z, y: 0, sink, yaw, tilt: lean * tilt, tint, light: [0, 24], ground: groundColor(ground.rock, ground.salt, ground.gravel, ground.heat, world.biomesAt(x, z)), state: 'standing' });
   };
   const desertAt = (x: number, z: number): number => { const shares = world.biomesAt(x, z); let best = 0; for (let n = 1; n < shares.length; n++) if (shares[n] > shares[best]) best = n; return best; };
+
+  // The old inhabitants planted beside water. The broken posts still follow its shore, the trees
+  // have died in groups and the thistles lean towards the last water at the bottom of a sink.
+  const tableau = world.tableaux!.inCell(Math.floor(x0 / SPAN), Math.floor(z0 / SPAN));
+  if (tableau && (tableau.kind === 'oasis' || tableau.kind === 'sink')) {
+    const t = tableau, dry = t.kind === 'oasis', reach = t.radius * 0.8;
+    if (Math.abs(t.x - x0 - 64) < reach + 64 && Math.abs(t.z - z0 - 64) < reach + 64) {
+      for (let k = 0; k < (dry ? 92 : 108); k++) {
+        const dice = (n: number) => random(k, n, t.seed), post = dry && k < 18;
+        const angle = post ? 0.4 + k * 0.29 : 6.28 * (Math.floor(k / 9) * 0.382 + 0.09 * dice(1));
+        if (post && (k === 3 || k === 4 || k === 13)) continue;
+        const radius = t.radius * (post ? 0.59 : dry ? 0.43 + 0.27 * dice(2) : 0.13 + 0.59 * dice(2));
+        const u = radius * Math.cos(angle), v = radius * Math.sin(angle) / (dry ? 1.42 : 1);
+        const x = t.x + u * t.sin + v * t.cos, z = t.z + u * t.cos - v * t.sin;
+        const yaw = Math.atan2(t.x - x, t.z - z), lean = dice(3) * 2 - 1;
+        if (post) {
+          const broken = dice(4) < 0.45, scale = broken ? 3.8 : 6.6;
+          lay('boulder', broken ? 'irrigation_b' : 'irrigation_a', x, z, scale, 0.12, scale * 0.04, 0.96, yaw, lean);
+        } else if (dry || dice(5) < 0.25) {
+          lay('tree', SNAGS[Math.floor(dice(6) * 3)], x, z, 2.8 + 4.1 * dice(7), 0.17, 0.18, 0.47 + 0.2 * dice(8), yaw, lean);
+        } else {
+          const scale = 1.7 + 4.6 * dice(7) ** 2;
+          lay('tree', dice(6) < 0.5 ? 'blight_a' : 'blight_b', x, z, scale, 0.18, 0.04 * scale, 0.96, yaw, lean);
+        }
+      }
+    }
+  }
 
   // At the foot of the rocks.
   const reach = 90;
@@ -270,11 +313,22 @@ function gather(world: World, cx: number, cz: number, items: Item[], free: (x: n
     const r = (n: number) => random(cx * 53 + k, cz * 29 + n, seed + 300), x = x0 + r(0) * CHUNK, z = z0 + r(1) * CHUNK, ground = free(x, z);
     if (!ground || ground.gravel < 0.6 || ground.rock > 0.35 || ground.salt > 0.2) continue;
     // (Gravel alone is a plain: rubble lies on a slope.)
-    const steep = Math.max(Math.abs(world.place(x + 5, z).height - ground.height), Math.abs(world.place(x, z + 5).height - ground.height));
+    const steep = Math.max(Math.abs(read(x + 5, z).height - ground.height), Math.abs(read(x, z + 5).height - ground.height));
     if (steep < 1.4) continue;
     // (Only blocks worth seeing from the road: the small stones are the business of the cover of the ground.)
     const scale = 1 + 2.4 * r(2) ** 2;
     lay('boulder', BIG_STONES[Math.floor(r(3) * BIG_STONES.length)], x, z, scale, 0.25, 0.4 * scale, 0.85 + 0.3 * r(4), r(5) * 6.28, r(6) * 2 - 1);
+  }
+
+  // Ribbons of trees that stop where the channel widens. Keep the ford and the floor free.
+  const desert = desertAt(x0 + 64, z0 + 64);
+  if (desert !== ATACAMA && perlin(x0 / 590, z0 / 590, seed + 301) > -0.02) for (let k = 0; k < 21; k++) {
+    const r = (n: number) => random(cx * 23 + k, cz, seed + 302 + n);
+    const x = x0 + r(0) * CHUNK, z = z0 + r(1) * CHUNK, bank = read(x, z);
+    if (bank.trail < 0.14 || bank.trail > 0.48 || bank.rock > 0.35 || bank.salt > 0.35) continue;
+    const dry = desert === NAMIB || desert === SAHARA || r(4) < 0.36;
+    const species = dry ? SNAGS[Math.floor(3 * r(5))] : desert === MOJAVE ? 'joshua_b' : 'searsia_b';
+    lay('tree', species, x, z, 2.2 + 2.7 * r(2), 0.08, 0.12, dry ? 0.68 : 1, r(3) * 6.28, 2 * r(6) - 1);
   }
 
   // Beside the roads, what one drives past: every few hundred metres a group close to the verge, tall enough to be seen
@@ -344,7 +398,8 @@ function gather(world: World, cx: number, cz: number, items: Item[], free: (x: n
       const g = (n: number) => random(a * 47 + k, b * 53 + n, seed + 130 + n), angle = g(1) * Math.PI * 2, out = wide * g(2) ** 1.3, core = 1 - out / wide;
       // (One in twenty-five is a colossus: a tower as high as a house of several floors, seen from the road.)
       const tall = g(7) < 0.04, scale = tall ? 11 + 12 * g(4) : 1.4 + 8 * g(4) ** 2 * (0.35 + core);
-      lay('boulder', tall ? 'tufa_d' : TUFAS[Math.floor(g(3) * 2.99)], x + Math.cos(angle) * out, z + Math.sin(angle) * out, scale, 0.04, 0.04 * scale, 0.95 + 0.15 * g(4), g(5) * 6.28, g(6) * 2 - 1);
+      const prop = tall ? 'tufa_d' : r(6) < 0.32 && g(8) < 0.65 ? 'crystal_a' : TUFAS[Math.floor(g(3) * 2.99)];
+      lay('boulder', prop, x + Math.cos(angle) * out, z + Math.sin(angle) * out, scale, 0.04, 0.04 * scale, 0.95 + 0.15 * g(4), g(5) * 6.28, g(6) * 2 - 1);
     }
   }
 

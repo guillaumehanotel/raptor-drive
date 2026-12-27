@@ -1,24 +1,25 @@
 import * as THREE from 'three';
+import { blight, crystal, irrigation } from './desert-relics';
 
 /**
  * The plants of the American deserts, made here, of the same family as Pete: ribbed columns with raised arms, barrels
  * with a flower on top, and Joshua trees, whose every branch ends in a ball of daggers. And the dead trees of the
  * pans, which are of every desert.
  * They join the models of `props.glb` under the same names (`<name>_near`, `<name>_far`), so the scattered things take
- * them as any other: instances, shadows, a trunk one drives into. Trees have a third copy, `<name>_distant`: what is
+ * them as any other: instances, shadows, a trunk one drives into. Trees and relics have a third copy, `<name>_distant`: what is
  * left of them at a few hundred metres, a few dozen triangles that keep the outline.
  *
  * Sizes are for a scale of 1, and a third of the real plant: what stands as a tree is given a trunk of a tenth of its
  * scale (see props.ts), and a saguaro is thick.
  */
 
-interface Shape { points: number[]; colors: number[]; index: number[] }
+export interface Shape { points: number[]; colors: number[]; index: number[] }
 interface Arm { at: number; turn: number; reach: number; bend: number; rise: number }
 
 const GREEN = new THREE.Color(0x6c8f47), FLOWER = new THREE.Color(0xf08a24), UP = new THREE.Vector3(0, 1, 0);
 const BARK = new THREE.Color(0x86705a), LEAF = new THREE.Color(0x7d8c4c), THATCH = new THREE.Color(0xa9966e);
 const RIB = 0.17; // share of the radius between a rib and the groove beside it
-const TREES = /^(saguaro|joshua|snag)/; // the ones that stand by the hundred in a view
+const SILHOUETTES = /^(saguaro|joshua|snag|blight|irrigation|crystal)/;
 /** Set while the third copy of a tree is drawn: straight wood of three or four sides, a few blades for a head. */
 let distant = false;
 
@@ -237,7 +238,7 @@ function hummock(shape: Shape, seed: number, width: number, fine: boolean): void
 }
 
 /** By the names scatter.ts gives them. */
-const MODELS: Record<string, (shape: Shape, fine: boolean) => void> = {
+const MODELS: Record<string, (shape: Shape, fine: boolean, detail: 0 | 1 | 2) => void> = {
   saguaro_a: (shape, fine) => saguaro(shape, 2.3, 0.105, [
     { at: 0.95, turn: 0.3, reach: 0.37, bend: 0.15, rise: 0.78 },
     { at: 1.28, turn: 3.75, reach: 0.33, bend: 0.14, rise: 0.46 },
@@ -285,24 +286,32 @@ const MODELS: Record<string, (shape: Shape, fine: boolean) => void> = {
   ], fine, 14),
   spinifex_a: (shape, fine) => hummock(shape, 1, 1, fine),
   spinifex_b: (shape, fine) => { hummock(shape, 4, 0.8, fine); hummock(shape, 9, 0.55, fine); },
+  irrigation_a: (shape, _, detail) => irrigation(shape, false, detail),
+  irrigation_b: (shape, _, detail) => irrigation(shape, true, detail),
+  blight_a: (shape, _, detail) => blight(shape, false, detail),
+  blight_b: (shape, _, detail) => blight(shape, true, detail),
+  crystal_a: (shape, _, detail) => crystal(shape, detail),
 };
 
-/** Every one of them, near and far (and from very far, for trees), named as the scattered things expect. */
+/** Every one of them, named as the scattered things expect. */
 export function cactusModels(): THREE.Object3D[] {
   const material = new THREE.MeshStandardMaterial({ name: 'cactus', vertexColors: true, roughness: 0.82, metalness: 0 });
+  // Props selects the wind shader by material name. Only these two tufts bend.
+  const grass = material.clone();
+  grass.name = 'spinifex';
   // (Named as a stone is: props.ts gives it the colour of the ground at its foot.)
   const earth = new THREE.MeshStandardMaterial({ name: 'mound', vertexColors: true, roughness: 1, metalness: 0 });
-  return Object.entries(MODELS).flatMap(([name, build]) => (TREES.test(name) ? ['near', 'far', 'distant'] : ['near', 'far']).map((level) => {
+  return Object.entries(MODELS).flatMap(([name, build]) => (SILHOUETTES.test(name) ? ['near', 'far', 'distant'] : ['near', 'far']).map((level) => {
     const shape: Shape = { points: [], colors: [], index: [] }, geometry = new THREE.BufferGeometry();
     distant = level === 'distant';
-    build(shape, level === 'near');
+    build(shape, level === 'near', level === 'near' ? 2 : distant ? 0 : 1);
     distant = false;
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(shape.points, 3));
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(shape.colors, 3));
     geometry.setIndex(shape.index);
     geometry.computeVertexNormals();
     geometry.computeBoundingBox();
-    const mesh = new THREE.Mesh(geometry, name.startsWith('mound') ? earth : material);
+    const mesh = new THREE.Mesh(geometry, name.startsWith('mound') ? earth : name.startsWith('spinifex') ? grass : material);
     mesh.name = `${name}_${level}`;
     return mesh;
   }));
