@@ -7,9 +7,10 @@ import type { Belt } from './belt';
 
 export const CARRY = {
   most: 40, // kg he lifts
+  push: 1700, shove: 1.25, // N against what is too heavy, m/s at most
   slow: 0.72, // of his speed, the arms full
   throw: 9.5, lift: 3.2, // m/s, and m/s upwards
-  high: 0.72, // m from his feet to the bottom of what he holds
+  high: 0.44, // m from his feet to the bottom of what he holds
 };
 
 /** Something he can take in his arms. `half`: m, from its middle. */
@@ -94,7 +95,15 @@ export class Carry {
   }
 
   private step(): void {
-    if (this.load && this.arena.hero.state !== 'walking') this.release(false);
+    const { load, arena: { hero, world } } = this, { character, walk } = hero;
+    if (load && hero.state !== 'walking') this.release(false);
+    const body = !load && this.enabled && hero.state === 'walking' && character.grounded && walk.wanted > 1 ? this.before() : null;
+    if (!body || body.mass() <= CARRY.most) return;
+    this.pushing = 0.2;
+    const v = body.linvel(), sin = Math.sin(walk.heading), cos = Math.cos(walk.heading), short = CARRY.shove - v.x * sin - v.z * cos;
+    if (short <= 0) return;
+    const push = Math.min(CARRY.push * world.timestep, short * body.mass() + 8 * body.mass() * world.timestep), t = body.translation();
+    body.applyImpulseAtPoint({ x: sin * push, y: 0, z: cos * push }, { x: t.x, y: t.y - 0.15, z: t.z }, true);
   }
 
   private follow(): void {
@@ -111,19 +120,17 @@ export class Carry {
   private pose(dt: number): void {
     const { arena: { hero } } = this, { guard } = hero.animator, ease = 1 - Math.exp(-14 * dt);
     guard.carry = (guard.carry ?? 0) + (Number(!!this.load) - (guard.carry ?? 0)) * ease;
-    const { character, walk } = hero;
-    // Leaning on what does not come by itself.
-    const heavy = !this.load && hero.state === 'walking' && character.grounded && walk.wanted > 1 && character.bumped && Math.hypot(character.real.x, character.real.z) < 0.7 * walk.wanted && this.before();
-    this.pushing = heavy ? 0.25 : this.pushing - dt;
+    this.pushing -= dt;
     guard.push = (guard.push ?? 0) + (Number(this.pushing > 0) - (guard.push ?? 0)) * ease;
   }
 
   /** Something that can move, against his chest. */
-  private before(): boolean {
+  private before(): RAPIER.RigidBody | null {
     const { character: { at, collider }, walk: { heading } } = this.arena.hero;
     RAY.origin.x = at.x; RAY.origin.y = at.y + 0.5; RAY.origin.z = at.z;
     RAY.dir.x = Math.sin(heading); RAY.dir.z = Math.cos(heading);
-    return !!this.arena.world.castRay(RAY, BODY.radius + 0.35, true, EXCLUDE_SENSORS, SEEN, collider)?.collider.parent()?.isDynamic();
+    const body = this.arena.world.castRay(RAY, BODY.radius + 0.2, true, EXCLUDE_SENSORS, SEEN, collider)?.collider.parent();
+    return body?.isDynamic() && body !== this.arena.vehicle.chassis ? body : null;
   }
 }
 const RAY = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 });

@@ -484,7 +484,7 @@ export class Hero {
     character.velocity.set(0, -2, 0);
     character.step(dt);
     walk.turning = 0;
-    if (!character.grounded) this.pullUp();
+    if (!character.grounded && character.clearance > 0.25) this.pullUp(); // in a hollow, one step without contact is no fall
   }
 
   private stepHeld(dt: number): void {

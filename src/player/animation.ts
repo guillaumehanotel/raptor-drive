@@ -49,6 +49,8 @@ export interface Guard {
   /** 0..1: arms around a crate, or flat against one. */
   carry?: number;
   push?: number;
+  /** 0..1: no water left. At 1 he lies folded on the ground. */
+  wilt?: number;
 }
 
 /** Everything that gives him his way of moving. */
@@ -223,6 +225,7 @@ export class Animator {
     }
     this.land(pose, motion);
     this.burden(pose);
+    this.droop(pose);
     this.look(pose, motion);
     this.write(pose, motion, dt);
   }
@@ -422,8 +425,17 @@ export class Animator {
   private burden(p: Pose): void {
     const { carry = 0, push = 0 } = this.guard, k = Math.max(carry, push);
     if (k < 0.01) return;
-    arm(p, true, k, -1.2, push > carry ? -0.35 : -0.15, push > carry ? 0.25 : 0.75, 0.1); arm(p, false, k, -1.2, push > carry ? -0.35 : -0.15, push > carry ? 0.25 : 0.75, 0.1);
+    for (const right of [true, false]) arm(p, right, k, push > carry ? -1.3 : -0.8, push > carry ? -0.3 : 0.02, push > carry ? 0.3 : 0.55, 0.05);
     p[SX] += 0.3 * push - 0.1 * carry; p[CX] += 0.12 * push; p[NX] -= 0.25 * push;
+  }
+
+  private droop(p: Pose): void {
+    const { wilt: k = 0 } = this.guard;
+    if (k < 0.01) return;
+    const slow = Math.sin(this.clock * 1.3), flat = smoothstep(k, 0.75, 1);
+    p[SX] += 0.34 * k + 0.5 * flat; p[CX] += 0.26 * k + 0.25 * flat; p[NX] += 0.5 * k + 0.03 * slow * k; p[NZ] += 0.2 * k; p[HAT] += 0.2 * k;
+    p[HY] -= 0.05 * k + 0.2 * flat; p[ALX] += 0.2 * k; p[ARX] += 0.2 * k; p[BROW] -= 0.6 * k;
+    p[RX] += 0.25 * flat;
   }
 
   private look(p: Pose, m: Motion): void {

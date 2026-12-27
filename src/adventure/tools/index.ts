@@ -9,6 +9,8 @@
  *   winch.hitch({ kind: 'loose', at, body, local, name: 'à la caisse' }); // the lasso takes it, the key ties and unties; `drum`: a motor winds the cable
  *   const carry = new Carry(belt);                   // keeps the trigger while his arms are full: it throws
  *   carry.add({ body, half });
+ *   const quills = new Quills(belt);                 // spines; `quills.hard.add(collider.handle)`: metal that sends them back
+ *   quills.mark({ at, radius, struck: (way, bounces) => … });
  *   new Climb(arena); new Valve(arena, wheel, at, (open) => …); new Lever(arena, stick, at, label, (on) => …); inspect(arena, at, text);
  *
  * Something heavy that the vehicle has to drag, a tank lying on its side for example (dynamic body, 700 kg, friction about 0.5):
@@ -28,6 +30,7 @@ export { Belt, place, type Kind, type Target, type Tool } from './belt';
 export { Carry, CARRY, type Load } from './carry';
 export { Climb, CLIMB } from './climb';
 export { Grapple, GRAPPLE } from './grapple';
+export { Quills, QUILLS, type Mark } from './quills';
 export { RopeLine } from './line';
 export { Winch, WINCH, type Hitch, type Tie } from './winch';
 export { inspect, Lever, Valve } from './works';

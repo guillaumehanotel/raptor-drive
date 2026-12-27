@@ -13,6 +13,8 @@ export const BASIN = { x: -24, z: -2, radius: 4.2, deep: 0.5, wet: 0 };
 
 const gorgeAt = (x: number) => GORGE.z + 2.2 * Math.sin(x * 0.07 + 0.5) - 1.1;
 const gorge = (x: number, z: number) => (1 - smoothstep(GORGE.half - 1.4, GORGE.half + 1.2, Math.abs(z - gorgeAt(x)) + 0.9 * fbm(x * 0.12, z * 0.12, 2, 4))) * (1 - smoothstep(24, 62, Math.abs(x)));
+/** 0..1, how wet the ground is. */
+export const dampAt = (x: number, z: number) => damp(x, z) * BASIN.wet;
 const damp = (x: number, z: number) => 1 - smoothstep(0.85, 1.55, Math.hypot(x - BASIN.x, z - BASIN.z) / BASIN.radius);
 const basin = (x: number, z: number) => 1 - smoothstep(0.55, 1, Math.hypot(x - BASIN.x, z - BASIN.z) / BASIN.radius);
 

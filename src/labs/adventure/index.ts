@@ -1,14 +1,18 @@
-import { Belt, Carry, CARRY, Climb, Grapple, GRAPPLE, Winch, WINCH } from '../../adventure/tools';
+import { Belt, Carry, CARRY, Climb, Grapple, GRAPPLE, Quills, QUILLS, Winch, WINCH } from '../../adventure/tools';
+import { Health, HEALTH } from '../../adventure/health';
 import { Stage } from '../stage';
 import { asked, askedNumber, Panel, type Slide } from '../ui';
 import { hourSlide } from '../common';
-import { LAND, Yard } from './yard';
+import { Course } from './course';
+import { Range } from './range';
+import { dampAt, LAND, Yard } from './yard';
 import { Works } from './works';
 
 export async function open(): Promise<void> {
   const hour = askedNumber('hour', 16.6), stage = await Stage.open({ land: LAND, hour, start: { x: 14, z: -4, heading: 0 }, car: 'landcruiser' });
   const belt = new Belt(stage), grapple = new Grapple(belt), winch = new Winch(belt), carry = new Carry(belt), climb = new Climb(stage), yard = new Yard(stage, belt), works = await Works.build(stage, yard, winch, carry);
   stage.putPete(0, -4, 0);
+  const quills = new Quills(belt), health = new Health(stage, { damp: dampAt }), range = new Range(stage, yard, quills, health), course = new Course(stage, yard.stops, health);
 
   const panel = new Panel('Les outils de Pete');
   /** A slider for one number of a tool. */
@@ -40,10 +44,25 @@ export async function open(): Promise<void> {
   power('carry', carry);
   tune('carry', CARRY, 'throw', { label: 'Force du lancer', min: 3, max: 18, step: 0.5, unit: 'm/s' });
   tune('carry', CARRY, 'most', { label: 'Charge maximale', min: 5, max: 200, step: 5, unit: 'kg' });
+  panel.group('Épines', false);
+  power('quills', quills);
+  tune('quills', QUILLS, 'speed', { label: 'Vitesse', min: 12, max: 60, step: 1, unit: 'm/s' });
+  tune('quills', QUILLS, 'bounces', { label: 'Ricochets', min: 0, max: 8, step: 1 });
+  tune('quills', QUILLS, 'help', { label: 'Aide à la visée', min: 0, max: 0.4, step: 0.02, unit: 'rad' });
+  panel.group('Eau', false);
+  power('health', health);
+  tune('health', HEALTH, 'chambers', { label: 'Compartiments', min: 5, max: 8, step: 1 });
+  tune('health', HEALTH, 'roots', { label: 'Racines, par seconde', min: 0.1, max: 2, step: 0.05 });
+  tune('health', HEALTH, 'safe', { label: 'Répit après un coup', min: 0.2, max: 3, step: 0.1, unit: 's' });
+  panel.button('Perdre un compartiment', () => { health.safe = 0; health.hurt(1); });
+  panel.button('Faire le plein', () => { health.water = health.chambers; });
+  health.water = health.chambers;
   panel.group('Terrain');
   power('climb', climb, 'Escalade des rebords');
   hourSlide(panel, stage, hour);
-  panel.button('Tout remettre en place', () => works.reset());
-  Object.assign(window, { __lab: { stage, belt, grapple, winch, carry, climb, yard, works, GRAPPLE, WINCH, CARRY } });
+  panel.button('Tout remettre en place', () => { works.reset(); range.reset(); });
+  Object.assign(window, { __lab: { stage, belt, grapple, winch, carry, climb, quills, health, yard, works, range, course, GRAPPLE, WINCH, CARRY, QUILLS, HEALTH } });
+  // What is behind him now would otherwise stop the picture for seconds, the first time he turns round.
+  await stage.renderer.compileAsync(stage.scene, stage.camera);
   stage.run();
 }

@@ -80,11 +80,11 @@ export class Build {
     return mesh;
   }
 
-  /** Where it is, for good. */
-  settle(scene: THREE.Scene, world: RAPIER.World): THREE.Mesh {
+  /** Where it is, for good. `into`: takes the handles of its colliders. */
+  settle(scene: THREE.Scene, world: RAPIER.World, into?: Set<number>): THREE.Mesh {
     const mesh = this.mesh();
     scene.add(mesh);
-    for (const one of this.colliders) world.createCollider(one);
+    for (const one of this.colliders) { const { handle } = world.createCollider(one); into?.add(handle); }
     return mesh;
   }
 }

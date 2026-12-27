@@ -142,7 +142,8 @@ export class Works {
       if (jet.visible) stage.sound.loop('jet', 'water', jet.position, 0.35 * flow, 22, 1.1);
       pool.visible = BASIN.wet > 0.02;
       pool.position.y = -BASIN.deep - 0.02 + 0.32 * BASIN.wet;
-      if (Math.abs(BASIN.wet - drawn) > 0.12 || (BASIN.wet === 1 && drawn < 1)) { drawn = BASIN.wet; stage.ground.refresh(BASIN.x, BASIN.z, 1.6 * BASIN.radius); }
+      if (stage.hero.state === 'rooted') return; // the ground is built again: it would pull his roots out
+      if (Math.abs(BASIN.wet - drawn) > 0.12 || (BASIN.wet === 1 && drawn < 1) || (!BASIN.wet && drawn)) { drawn = BASIN.wet; stage.ground.refresh(BASIN.x, BASIN.z, 1.6 * BASIN.radius); }
     } });
     inspect(stage, new THREE.Vector3(x, 0.8, z + 1.4), () => (BASIN.wet > 0.9 ? 'Citerne n° 3. Le bassin est plein.' : 'Citerne n° 3. Il reste de l’eau dedans.'));
   }
@@ -158,13 +159,19 @@ export class Works {
     stick.position.set(x + 0.2, 0.88, z - 1.9);
     stage.scene.add(stick);
     const lever: Lever = new Lever(stage, stick, stick.position, () => (lever.on ? 'Descendre' : 'Monter'), (on) => { lift.wanted = on ? 1 : 0; });
-    const above = new THREE.Vector3(x, top, z);
-    stage.actions.add({ at: above, reach: 1.6, weight: 0.2, label: 'Descendre', ready: () => lever.on && lift.y > 0.98, run: () => lever.set(false) });
+    const aboard = new THREE.Vector3(x, 0.16, z);
+    stage.actions.add({ at: aboard, reach: 0.95, weight: 0.8, label: () => (lift.y > 0.5 ? 'Descendre' : 'Monter'), ready: () => lift.y === lift.wanted, run: () => lever.set(!lever.on) });
     stage.add({ step: (dt) => {
       const before = lift.y;
       lift.y = THREE.MathUtils.clamp(lift.y + Math.sign(lift.wanted - lift.y) * Math.min(Math.abs(lift.wanted - lift.y), dt / 3.4), 0, 1);
       if (lift.y !== before) stage.sound.loop('hoist', 'whirr', deck.translation() as THREE.Vector3, 0.25, 20, 0.6);
-      deck.setNextKinematicTranslation({ x, y: 0.16 + (top - 0.1) * lift.y, z });
+      aboard.y = 0.16 + (top - 0.1) * lift.y;
+      deck.setNextKinematicTranslation(aboard);
+    }, after: () => { // what rises under his feet is one step ahead of him: he would sink into it
+      const { character } = stage.hero, { at } = character;
+      if (lift.y === lift.wanted || !stage.hero.out || Math.abs(at.x - x) > 1.2 || Math.abs(at.z - z) > 1.2 || at.y > aboard.y + 0.015 || at.y < aboard.y - 0.3) return;
+      at.y = aboard.y + 0.03;
+      character.nudge();
     } });
   }
 
