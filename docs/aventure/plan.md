@@ -9,11 +9,11 @@ Priorité 0 : 0, B, E, F (un quartier), G, H (grappin, treuil), N. Priorité 1 :
 - [x] Outil de capture sur la vraie carte graphique
 
 ## A. Recherches
-- [ ] Cartes finies, densité, temps de trajet
-- [ ] Villes à parcourir en voiture et à pied, génération de rues et de bâtiments
-- [ ] Reconstruction de territoires, alternance conduite et plateforme
-- [ ] Grappins, treuils et cordes avec Rapier ; caméras à la troisième personne
-- [ ] Chaque source aboutit à une décision, un essai ou une critique
+- [x] Cartes finies, densité, temps de trajet
+- [x] Villes à parcourir en voiture et à pied, génération de rues et de bâtiments
+- [x] Reconstruction de territoires, alternance conduite et plateforme
+- [x] Grappins, treuils et cordes avec Rapier ; caméras à la troisième personne
+- [x] Chaque source aboutit à une décision, un essai ou une critique
 
 ## B. Carte du monde fini (`?world-lab`)
 - [ ] Vue aérienne, zoom, déplacement, inspection
@@ -37,9 +37,9 @@ Priorité 0 : 0, B, E, F (un quartier), G, H (grappin, treuil), N. Priorité 1 :
 - [ ] Atlas de progression, remis à zéro à part
 
 ## E. Bâtiments (`?architecture-lab`)
-- [ ] Matières et pièces communes
-- [ ] Maisons, boulangerie, garage, station, entrepôt, serre, tour, château d’eau, fontaine, marché, mobilier
-- [ ] Dimensions, couleurs, matériaux, ouvertures, étages, usure
+- [x] Matières et pièces communes
+- [x] Maisons, boulangerie, garage, station, entrepôt, serre, tour, château d’eau, fontaine, marché, mobilier
+- [x] Dimensions, couleurs, matériaux, ouvertures, étages, usure
 - [ ] Niveaux de détail
 
 ## F. Villes (`?city-lab`)
@@ -48,9 +48,9 @@ Priorité 0 : 0, B, E, F (un quartier), G, H (grappin, treuil), N. Priorité 1 :
 - [ ] Abandonné ou réhabilité
 
 ## G. Relais (`?restoration-lab`)
-- [ ] Quatre états, touchant architecture, sable, racines, eau, plantes, enseignes, lumières, habitants
-- [ ] Première activité jouable de bout en bout
-- [ ] Sauvegarde, remise à zéro, avant et après depuis le même point
+- [x] Quatre états, touchant architecture, sable, racines, eau, plantes, enseignes, lumières, habitants
+- [x] Première activité jouable de bout en bout
+- [x] Sauvegarde, remise à zéro, avant et après depuis le même point
 
 ## H. Outils de Pete (`?adventure-lab`)
 - [ ] Caméra et déplacements
@@ -67,9 +67,9 @@ Priorité 0 : 0, B, E, F (un quartier), G, H (grappin, treuil), N. Priorité 1 :
 - [x] Chronos et tournées, comparaison des tailles de carte
 
 ## K. Univers (`docs/univers/`)
-- [ ] Bible, chronologie, régions, villes, personnages
-- [ ] Vingt situations de jeu
-- [ ] Contradictions et décisions à prendre
+- [x] Bible, chronologie, régions, villes, personnages
+- [x] Vingt situations de jeu
+- [x] Contradictions et décisions à prendre
 
 ## L. Garage (`?garage-lab`)
 - [x] Lieu visitable, porte, pont élévateur, carte murale
@@ -79,4 +79,4 @@ Priorité 0 : 0, B, E, F (un quartier), G, H (grappin, treuil), N. Priorité 1 :
 - [ ] Vignettes, états, liens, remise à zéro, tablette
 
 ## N. Tranche jouable
-- [ ] Du garage à l’eau rétablie, avec sauvegarde
+- [x] Du garage à l’eau rétablie, avec sauvegarde
