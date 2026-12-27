@@ -198,6 +198,27 @@ amène les quatre familles devant le véhicule dès le départ, `?hostiles=class
 
 Tout est écrit dans ce dépôt, sans modèle, texture ni son venus d'ailleurs.
 
+
+## Les Flétris de Bestiarium
+
+**Paramètres → Créatures hostiles → Flétris de Bestiarium** remplace la population par huit créatures dessinées d'après des
+illustrations dans [Bestiarium](https://github.com/guillaumehanotel/bestiarium) : poireau et maïs (communs), aubergine, oignon et
+piment (bande nerveuse), citrouille, pastèque et artichaut (bande lourde). [`?bestiary`](https://guillaumehanotel.github.io/raptor-drive/?bestiary)
+les amène devant le véhicule dès le départ, le temps d'une visite ; `?hostiles=bestiary` force seulement la population.
+
+- **Des fichiers, aucun lien entre les deux programmes** : `public/models/bestiary/<id>.glb` porte trois maillages (4 400, 1 700 et
+  680 triangles), un squelette, cinq animations et une fiche (taille, foulées, pièces, ce qui se détache). 1,5 Mo en tout,
+  téléchargés seulement si l'option est choisie.
+- **Refaire les fichiers** : dans Bestiarium `node scripts/export-game.mjs <dossier>`, puis ici `node tools/build-bestiary.mjs <dossier>`.
+- **Caractères de jeu** (`src/bestiary/characters.ts`) : bande, vitesse de course, balles encaissées, sève. Ajouter une créature =
+  un fichier et une ligne ici.
+- **Le reste est celui du Chiendent** : `src/bestiary/creature.ts` lit un fichier et rend le même `Blueprint`, dont la pose vient des
+  animations au lieu d'être calculée. Corps, foule, chocs et revolver sont communs. De près, les pieds suivent la pente.
+- **Contrôles** : `node tools/check-bestiary.mjs` (serveur de développement démarré ; `--only=life|slow|fast|foot|menu` pour une partie,
+  `--shots <dossier>` pour des images). `npm run build && node tools/measure-horde.mjs` compare 20, 50 et 100 créatures au Chiendent.
+  Mesuré le 27/12/2026 sur la puce AMD Radeon intégrée de la tour, en 1280 × 720 : 100 créatures ajoutent 5,5 ms par image,
+  contre 4,5 ms pour 100 du Chiendent.
+
 ## Zombies et Uruk-hai
 
 **Paramètres → Créatures hostiles → Zombies et Uruk-hai** ramène les deux anciennes populations et leurs effets. Les groupes de 3 à 7 errent près des routes et des installations. À moins de 35 m, ils se rapprochent du véhicule sans infliger de dégâts. Les missions restent inchangées.
