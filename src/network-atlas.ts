@@ -86,7 +86,7 @@ export class NetworkAtlas extends Atlas {
   constructor(seed: number, ground: (x: number, z: number) => number, private readonly bare: (x: number, z: number) => number, readonly network: Network, private readonly feature: (t: Triangle) => Feature | null,
     formAt: (x: number, z: number) => Landform, sharesAt: (x: number, z: number) => Shares, private readonly desertAt: (x: number, z: number) => number,
     /** From generation 4 on. */
-    private readonly opening: Opening | null = null) { super(seed, ground, formAt, sharesAt); }
+    private readonly opening: Opening | null = null, scenic = false) { super(seed, ground, formAt, sharesAt, scenic); }
 
   /** Pyramids are only in the Sahara. Drawn apart: nothing else moves. */
   protected override local(place: Kind | null, i: number, j: number): Kind | null {
@@ -291,6 +291,20 @@ export class NetworkAtlas extends Atlas {
       const rows = Math.max(6, Math.round(length / TURN)), knots = Math.max(12, Math.round(length / KNOT)), gap = length / rows, rise = length / knots;
       const ground = (s: number, across: number) => this.ground(a.x + ux * s + uz * across, a.z + uz * s - ux * across);
       const room = this.room(link, rows), taste: Taste = { bend: kind.bend, grade: GRADE }, heights = new Map<number, number>();
+      if (this.scenic && !start && !kind.dirt && length > 1850) {
+        // room() has already placed both of these. Keep its limits and every crossing, grade and bend constraint.
+        let best = 0;
+        for (const t of this.triangles(link)) {
+          const f = this.feature(t);
+          if (!f || f.height < 38) continue;
+          const dx = f.x - a.x, dz = f.z - a.z, along = dx * ux + dz * uz, side = dx * uz - dz * ux;
+          const across = side - Math.sign(side) * f.radius * 0.55;
+          const worth = f.height / (400 + Math.abs(across));
+          if (along < 520 || along > length - 520 || Math.abs(across) > 1020 || worth <= best) continue;
+          taste.vista = { along, across };
+          best = worth;
+        }
+      }
       const [first, last] = [network.exit(link, a), network.exit(link, b)], bridges = [network.joint(a).interchange, network.joint(b).interchange].map((yaw) => yaw !== null);
       const ends: Hold[] = [];
       const hold = (k: number, value: number) => ends.push({ from: k, to: k, value });

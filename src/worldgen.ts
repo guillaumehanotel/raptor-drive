@@ -130,7 +130,7 @@ export class World {
         return p.theme === 'open' || p.theme !== q.theme ? 0 : this.opening && follows(p, q) ? 0.55 : 0.2;
       }, this.opening?.mirror);
       this.network = network;
-      this.atlas = new NetworkAtlas(seed, height, (x, z) => height(x, z, false), network, (t) => this.shapeIn(t), formAt, themesAt, (x, z) => this.climateAt(x, z), this.opening);
+      this.atlas = new NetworkAtlas(seed, height, (x, z) => height(x, z, false), network, (t) => this.shapeIn(t), formAt, themesAt, (x, z) => this.climateAt(x, z), this.opening, gen > 4);
     } else this.atlas = new GridAtlas(seed, height, (i, j) => this.feature(i, j), formAt, themesAt);
     this.settled = true;
     if (gen > 4) this.outcrops = new Outcrops(seed * 1000 + 700, (x, z) => this.standAt(x, z), (x, z) => this.clearance(x, z));

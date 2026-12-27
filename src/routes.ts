@@ -39,7 +39,22 @@ export class Curve {
 export interface Hold { from: number; to: number; value?: number }
 
 /** What a road avoids, and how much it hates to turn. */
-export interface Taste { bend: number; grade: number }
+export interface Taste {
+  bend: number; grade: number;
+  /** One local sightline in road coordinates. Only a preference among comparably easy roads. */
+  vista?: { along: number; across: number };
+}
+
+/** Aim at the near shoulder of a great shape, then turn away well before its foot. Symmetric for the return trip. */
+function sightline(taste: Taste, s: number, x: number, slope: number): number {
+  const target = taste.vista;
+  if (!target) return 0;
+  const ahead = target.along - s, distance = Math.abs(ahead);
+  if (distance < 360 || distance > 1220) return 0;
+  const aim = Math.max(-0.45, Math.min(0.45, (target.across - x) / ahead));
+  const weight = Math.min(1, (distance - 360) / 280, (1220 - distance) / 280);
+  return weight * Math.min(12, 42 * (slope - aim) ** 2);
+}
 
 const LANES = 13;
 const STEEPEST_TURN = 1.15; // sideways over forward
@@ -75,7 +90,8 @@ export function findWay(
   const step = (k: number, a: number, b: number) => {
     const side = place(k, b) - place(k - 1, a), run = Math.hypot(gap, side), rise = Math.abs(height(k, b) - height(k - 1, a));
     const excess = Math.max(0, rise - taste.grade * run);
-    return excess + 0.012 * excess * excess + 0.25 * rise + (run - gap) * 0.12;
+    return excess + 0.012 * excess * excess + 0.25 * rise + (run - gap) * 0.12
+      + sightline(taste, k * gap, place(k, b), side / gap);
   };
   // cost[b * LANES + a]: cheapest way to be at lane b of this row, coming from lane a.
   let cost = new Float64Array(LANES * LANES).fill(Infinity);
@@ -124,7 +140,9 @@ export function settle(way: Curve, ground: Ground, holds: Hold[], taste: Taste, 
       const rise = Math.abs(height - h[n]);
       total += Math.max(0, rise - taste.grade * gap) + 0.25 * rise;
     }
-    return total + taste.bend * ((points[k - 1] + points[k + 1] - 2 * across) / gap) ** 2;
+    return total + taste.bend * ((points[k - 1] + points[k + 1] - 2 * across) / gap) ** 2
+      + sightline(taste, k * gap, across, (across - points[k - 1]) / gap)
+      + sightline(taste, (k + 1) * gap, points[k + 1], (points[k + 1] - across) / gap);
   };
   for (let k = 1; k < points.length - 1; k++) {
     if (held[k]) continue;

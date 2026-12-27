@@ -83,11 +83,14 @@ export function distanceSquared(p: Point, segment: Segment): number {
 export abstract class Atlas {
   private readonly programmes = new Map<string, Programme>();
   private readonly tiles = new Map<string, District>();
+  /** Shared by roadside groves and the large arches. Dies with the district, including after a long drive. */
+  private readonly paving = new WeakMap<District, Map<number, { order: number; segment: Segment }[]>>();
   private lastX = Infinity;
   private lastZ = Infinity;
   private last!: District;
   constructor(readonly seed: number, protected readonly ground: (x: number, z: number) => number,
-    protected readonly formAt: (x: number, z: number) => Landform, protected readonly sharesAt: (x: number, z: number) => Shares) {}
+    protected readonly formAt: (x: number, z: number) => Landform, protected readonly sharesAt: (x: number, z: number) => Shares,
+    protected readonly scenic = false) {}
 
   /** The roads and places of a district. */
   abstract district(i: number, j: number): District;
@@ -208,9 +211,30 @@ export abstract class Atlas {
 
   /** The pieces of paved road that start inside a box. */
   paved(x0: number, z0: number, x1: number, z1: number): Segment[] {
-    const found: Segment[] = [];
+    const found: Segment[] = [], cell = 384;
     for (let j = Math.floor((z0 + 512) / SPACING); j <= Math.floor((z1 + 512) / SPACING); j++) for (let i = Math.floor(x0 / SPACING); i <= Math.floor(x1 / SPACING); i++) {
-      for (const s of this.district(i, j).segments) if (!s.dirt && s.width >= 4 && s.x >= x0 && s.x <= x1 && s.z >= z0 && s.z <= z1) found.push(s);
+      const district = this.district(i, j);
+      let index = this.paving.get(district);
+      if (!index) {
+        this.paving.set(district, index = new Map());
+        for (const [order, segment] of district.segments.entries()) {
+          if (segment.dirt || segment.width < 4) continue;
+          const key = Math.floor(segment.x / cell) * 0x400000 + Math.floor(segment.z / cell);
+          let list = index.get(key);
+          if (!list) index.set(key, list = []);
+          list.push({ order, segment });
+        }
+      }
+      const matches = [];
+      for (let b = Math.floor(z0 / cell); b <= Math.floor(z1 / cell); b++) for (let a = Math.floor(x0 / cell); a <= Math.floor(x1 / cell); a++) {
+        const bucket = index.get(a * 0x400000 + b);
+        if (bucket) for (const entry of bucket) {
+          const s = entry.segment;
+          if (s.x >= x0 && s.x <= x1 && s.z >= z0 && s.z <= z1) matches.push(entry);
+        }
+      }
+      // The order of the original walk is part of the seeded draw.
+      for (const entry of matches.sort((a, b) => a.order - b.order)) found.push(entry.segment);
     }
     return found;
   }
@@ -257,7 +281,11 @@ export abstract class Atlas {
       const d = Math.sqrt(near), w = closest.taper ? closest.width + along * closest.taper : closest.width;
       away = Math.min(away, d - w);
       const grade = closest.profile ? closest.profile(x, z) : heights / pull;
-      let bank = Math.min(BANK.most, Math.max(BANK.least, Math.abs(p.height - grade) * 1.9));
+      // The pavement, five metres of verge and high embankments are unchanged. In a cutting let the rock
+      // come right up to the verge, then open out into a wide plain again on leaving the pass.
+      const cutting = this.scenic && !closest.dirt && !closest.profile
+        ? smoothstep(1, 13, natural - grade) * smoothstep(170, 400, Math.abs(x) + Math.abs(z)) : 0;
+      let bank = Math.min(BANK.most, Math.max(BANK.least - 31 * cutting, Math.abs(p.height - grade) * 1.9));
       if (closest.tight) bank = lerp(bank, 13, closest.tight(x, z));
       const mix = smoothstep(w + 5 + bank, w + 5, d);
       if (painted) own = mix;
