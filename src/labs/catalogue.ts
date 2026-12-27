@@ -17,7 +17,7 @@ export interface Lab {
 export const LABS: Lab[] = [
   { id: 'restoration-lab', name: 'Le relais à réhabiliter', about: 'Une station à sec, de la première racine au premier pain.', state: 'Essai', keeps: ['jpl-relay'], load: () => import('./restoration') },
   { id: 'city-lab', name: 'Trois villes', about: 'La Corolle, Les Balcons et Port-à-Sec.', state: 'Essai', load: () => import('./city') },
-  { id: 'architecture-lab', name: 'Bâtiments', about: 'Les pièces dont les villes sont faites, réglables une à une.', state: 'Essai', load: () => import('./architecture') },
+  { id: 'architecture-lab', name: 'Bâtiments', about: 'Les pièces dont les villes sont faites, réglables une à une.', state: 'Jouable', ready: true, load: () => import('./architecture') },
   { id: 'world-lab', name: 'Carte du monde fini', about: 'Un monde avec des bords : routes, villes, distances et durées de trajet.', state: 'Essai', keeps: ['jpl-realm'], load: () => import('./world') },
   { id: 'adventure-lab', name: 'Les outils de Pete', about: 'Grappin, treuil, objets à porter, santé.', state: 'Essai', keeps: ['jpl-tools'], load: () => import('./adventure') },
   { id: 'driving-lab', name: 'Conduite du mode Histoire', about: 'Un boost qui se vide, des tournées et des chronos.', state: 'Essai', keeps: ['jpl-driving'], load: () => import('./driving') },

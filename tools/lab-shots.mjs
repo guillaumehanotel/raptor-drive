@@ -12,9 +12,10 @@ const [out, ...rest] = process.argv.slice(2);
 if (!out || !rest.length) { console.error('node tools/lab-shots.mjs <dossier> <script.mjs | adresse…>'); process.exit(2); }
 await mkdir(out, { recursive: true });
 // Its own cache and no reload: several workshops edit the sources at the same time.
-const server = await createServer({ logLevel: 'error', cacheDir: `/tmp/raptor-lab-vite-${process.pid}`, server: { host: '127.0.0.1', port: 0, strictPort: false, hmr: false, watch: null } });
-await server.listen();
-const { port } = server.httpServer.address(), base = `http://127.0.0.1:${port}/`;
+// BASE: a server already running, for many short runs in a row.
+const server = process.env.BASE ? null : await createServer({ logLevel: 'error', cacheDir: `/tmp/raptor-lab-vite-${process.pid}`, server: { host: '127.0.0.1', port: 0, strictPort: false, hmr: false, watch: null } });
+await server?.listen();
+const base = process.env.BASE ?? `http://127.0.0.1:${server.httpServer.address().port}/`;
 const browser = await launchOnCard();
 let failed = 0;
 try {
@@ -32,6 +33,6 @@ try {
   else for (const [i, query] of rest.entries()) { await open(query); await shot(`${String(i).padStart(2, '0')}-${query.replace(/[^a-z0-9]+/gi, '-').slice(0, 70)}`); }
 } catch (error) { failed++; console.error(error); } finally {
   await browser.close();
-  await server.close();
+  await server?.close();
 }
 process.exit(failed ? 1 : 0);
