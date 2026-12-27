@@ -1,0 +1,2 @@
+#touch-moves #touch-fire.tool svg { width: 56%; height: 56%; }
+#touch-moves #touch-fire.tool:not(.ready) svg { opacity: 0.55; }

@@ -134,13 +134,13 @@ export class WalkCamera {
     const { camera, look, arm } = this, { state } = who, ease = (rate: number) => 1 - Math.exp(-rate * dt);
     this.quiet += dt;
     this.follow(who, ease, dt);
-    const lens = state === 'gliding' ? VIEW.glide : state === 'ball' ? THREE.MathUtils.lerp(VIEW.fov, VIEW.ball + 6, Math.min(1, who.speed / 18)) : who.sprinting ? VIEW.sprint : state === 'thrown' ? VIEW.sprint : VIEW.fov;
+    const lens = state === 'gliding' ? VIEW.glide : state === 'ball' ? THREE.MathUtils.lerp(VIEW.fov, VIEW.ball + 6, Math.min(1, who.speed / 18)) : who.sprinting ? VIEW.sprint : state === 'thrown' || state === 'held' ? VIEW.sprint : VIEW.fov;
     this.lens += (lens - this.lens) * ease(3.5);
 
     // The steps and the bumps are his: the picture only follows the height of the ground.
     const gap = who.at.y - this.height;
     this.height = Math.abs(gap) > 4 ? who.at.y : this.height + gap * ease(state === 'walking' || state === 'rooted' ? 11 : 26);
-    const far = state === 'gliding' ? 1.35 : state === 'ball' ? 1.1 + Math.min(0.5, who.speed / 40) : state === 'thrown' ? 1.25 : 1;
+    const far = state === 'gliding' ? 1.35 : state === 'ball' ? 1.1 + Math.min(0.5, who.speed / 40) : state === 'thrown' || state === 'held' ? 1.25 : 1;
     look.set(who.at.x, this.height + (state === 'ball' ? 0.75 : VIEW.target), who.at.z);
     const cos = Math.cos(this.pitch), fx = Math.sin(this.yaw) * cos, fy = Math.sin(this.pitch), fz = Math.cos(this.yaw) * cos;
     this.duel += ((who.armed && state === 'walking' ? 1 : 0) - this.duel) * ease(VIEW.duel.ease);
@@ -184,7 +184,7 @@ export class WalkCamera {
     } else if (aimed !== null) {
       const away = wrap(aimed - this.yaw), { duel } = VIEW;
       if (speed < 1 && this.quiet > duel.after && Math.abs(away) > duel.off) this.yaw = wrap(this.yaw + THREE.MathUtils.clamp((away - Math.sign(away) * duel.off) * ease(duel.rate), -duel.most * dt, duel.most * dt));
-    } else if (this.quiet > (state === 'gliding' ? 0.5 : behind.after) && speed > 1.2 && Math.abs(off) < 2.3) {
+    } else if (state !== 'held' && this.quiet > (state === 'gliding' ? 0.5 : behind.after) && speed > 1.2 && Math.abs(off) < 2.3) {
       const rate = state === 'gliding' ? behind.glide : state === 'ball' ? behind.ball * Math.min(1, speed / 8) : behind.rate;
       this.yaw = wrap(this.yaw + off * ease(rate));
       const pitch = state === 'gliding' ? VIEW.pitch - 0.12 : VIEW.pitch;

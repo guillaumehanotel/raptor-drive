@@ -26,6 +26,8 @@ export interface Motion {
   roll: number;
   /** Way through a door, 0..1. */
   crossing: number;
+  /** Held by a ledge, not by a rope. */
+  climbing?: boolean;
   /** What the eyes look for, rad from where he faces: to his left, and up. */
   lookSide: number;
   lookUp: number;
@@ -142,9 +144,9 @@ class Spring {
   kick(rate: number): void { this.rate += rate; }
 }
 
-const LAYERS = ['stand', 'move', 'air', 'thrown', 'slide', 'glide', 'ball', 'rooted', 'seat'] as const;
+const LAYERS = ['stand', 'move', 'air', 'thrown', 'slide', 'glide', 'ball', 'rooted', 'seat', 'hang', 'climb'] as const;
 type Layer = typeof LAYERS[number];
-const PACES: Record<Layer, number> = { stand: 14, move: 14, air: 16, thrown: 14, slide: 10, glide: 11, ball: 16, rooted: 9, seat: 18 }; // 1/s
+const PACES: Record<Layer, number> = { stand: 14, move: 14, air: 16, thrown: 14, slide: 10, glide: 11, ball: 16, rooted: 9, seat: 18, hang: 14, climb: 22 }; // 1/s
 
 /**
  * The walk is not a film played faster: each foot goes down, holds the ground while the body passes over it, pushes, and comes
@@ -223,7 +225,7 @@ export class Animator {
 
   private choose(m: Motion, dt: number): void {
     const { weights } = this, moving = smoothstep(this.pace, 0.12, 0.8);
-    const main: Layer = m.state === 'exiting' || m.state === 'entering' ? 'seat' : m.state === 'thrown' ? 'thrown' : m.state === 'gliding' ? 'glide' : m.state === 'ball' ? 'ball' : m.state === 'rooted' ? 'rooted'
+    const main: Layer = m.state === 'exiting' || m.state === 'entering' ? 'seat' : m.state === 'thrown' ? 'thrown' : m.state === 'gliding' ? 'glide' : m.state === 'ball' ? 'ball' : m.state === 'rooted' ? 'rooted' : m.state === 'held' ? (m.climbing ? 'climb' : 'hang')
       : m.sliding ? 'slide' : !m.grounded && (m.air > 0.09 || m.up > 1) ? 'air' : 'stand';
     for (const name of LAYERS) {
       const wanted = main !== 'stand' ? Number(name === main) : name === 'stand' ? 1 - moving : name === 'move' ? moving : 0;
@@ -375,6 +377,23 @@ export class Animator {
   }
 
   private rooted(p: Pose): void { saguaro(p, 1); }
+
+  /** Both hands on the rope, the body along it, the legs late behind. */
+  private hang(p: Pose, m: Motion): void {
+    const sway = Math.sin(this.clock * 3.1), late = clamp(-m.ahead * 0.012, -0.25, 0.25);
+    p[TX] = clamp(0.75 * m.path, -0.9, 0.9); p[TZ] = clamp(-m.roll, -1.1, 1.1);
+    arms(p, -0.35, 1.25, 0.12);
+    p[ALX] = -0.7; p[ALZ] = 0.95; p[EL] = 0.6;
+    p[FLZ] = 0.06 + late + 0.02 * sway; p[FRZ] = -0.05 + late - 0.02 * sway; p[FLY] = 0.05; p[FRY] = 0.015; p[FLP] = 0.5; p[FRP] = 0.7;
+    p[NX] = -0.3 - 0.4 * clamp(m.path, -0.5, 0.8); p[SX] = -0.05; p[BROW] = 0.7;
+  }
+
+  /** Over a ledge: the hands push it down, a knee comes up. */
+  private climb(p: Pose, m: Motion): void {
+    const up = Math.sin(PI * clamp(m.crossing, 0, 1));
+    arms(p, -1.25 + 0.9 * m.crossing, 0.35 - 1.1 * m.crossing, 0.5);
+    p[SX] = 0.25 + 0.2 * up; p[NX] = -0.3; p[FLY] = 0.2 * up + 0.03; p[FLZ] = 0.16; p[FRY] = 0.06; p[FRZ] = -0.1; p[FRP] = 0.7; p[BROW] = -0.6;
+  }
 
   /** Through a door: feet off the ground, one arm on the frame. */
   private seat(p: Pose, m: Motion): void {
