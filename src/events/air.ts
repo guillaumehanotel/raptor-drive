@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import { render } from '../benchmark';
 import { ASKED } from '../daylight';
 import { AIR, CREEP } from '../ground';
-import { GUST } from '../props';
+import { BREEZE, DRAUGHT, driftSand, gustAt } from '../wind';
 import { clamp, during, smooth } from './climate';
 import type { Field } from './field';
 
@@ -30,20 +30,19 @@ export class Air {
     this.shower.strength = this.lake.strength = 0;
     this.clouds = 0;
     // Sand runs along the ground with each gust, on dry ground: it comes and goes.
-    this.crept = (this.crept + dt * 8 * gust) % CREEP[0];
-    AIR.uCreep.value.set(this.crept, render.creep ? clamp((gust - 0.7) * 1.1) * (1 - weather.wet) * (1 - rain) : 0);
+    this.crept = driftSand(dt, eye.x, eye.z, direction, gust, AIR.uCreepWay.value, this.crept, CREEP);
+    AIR.uCreep.value.set(this.crept, render.creep && render.wind ? clamp((gust - 0.55) * 1.25) * (1 - weather.wet) * (1 - rain) : 0);
     AIR.uCreepWay.value.copy(direction);
-    GUST.uGust.value = 0.6 + 1.5 * Math.max(0, gust - 0.6);
-    GUST.uDraught.value.set(truck.x, truck.z, 3 + 0.09 * truck.speed, 0.55 * clamp((truck.speed - 9) / 26));
+    DRAUGHT.value.set(truck.x, truck.z, 3 + 0.09 * truck.speed, 0.55 * clamp((truck.speed - 9) / 26));
 
     // Streaks of sand along the ground once the wind is up.
     const veil = clamp((gust - 1.35) * 0.55 + sand * 0.7 + storm) * (1 - rain);
-    if (veil > 0.05 && !(fog.far < 60)) {
+    if (render.wind && veil > 0.05 && !(fog.far < 60)) {
       const count = Math.round(34 * veil), color = field.dust(truck.x, truck.z);
       for (let k = 0; k < count; k++) {
         const lap = Math.floor(time * 0.7 + k * 0.618), u = (time * 0.7 + k * 0.618) % 1, a = field.roll(lap, k) * 6.283, r = 6 + 52 * field.roll(lap, k + 70), run = (u - 0.5) * 12 * gust;
         const x = eye.x + Math.sin(a) * r + direction.x * run, z = eye.z + Math.cos(a) * r + direction.y * run, y = field.height(x, z), long = 2.4 + 2 * gust;
-        puffs.beam({ x, y: y + 0.12, z }, { x: x + direction.x * long, y: field.height(x + direction.x * long, z + direction.y * long) + 0.2, z: z + direction.y * long }, { look: 'wisp', size: 0.55 + 0.7 * field.roll(lap, k + 9), color, alpha: 0.5 * veil * Math.sin(u * Math.PI) });
+        puffs.beam({ x, y: y + 0.12, z }, { x: x + direction.x * long, y: field.height(x + direction.x * long, z + direction.y * long) + 0.2, z: z + direction.y * long }, { look: 'wisp', size: 0.55 + 0.7 * field.roll(lap, k + 9), color, alpha: 0.58 * veil * gustAt(x, z) * Math.sin(u * Math.PI) });
       }
     }
     if (hail > 0.05) {
@@ -75,7 +74,6 @@ export class Air {
     AIR.uShower.value.set(0, 0, 1, 0);
     AIR.uLake.value.set(0, 0, 1, 0);
     AIR.uCreep.value.y = 0;
-    GUST.uDraught.value.w = 0;
-    GUST.uGust.value = 1;
+    this.crept = BREEZE.uCreepSlip.value = DRAUGHT.value.w = 0;
   }
 }

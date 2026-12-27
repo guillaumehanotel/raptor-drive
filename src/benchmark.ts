@@ -89,6 +89,12 @@ export const render = {
   cloudShade: !flags.has('no-cloud-shade'), // their shadows on the ground
   creep: !flags.has('no-creep'), // sand the wind drives along the ground
   cover: !flags.has('no-cover'), // stones and tufts around the eye
+  surface: !flags.has('no-surface'),
+  characterLight: !flags.has('no-character-light'),
+  wind: !flags.has('no-wind'),
+  plumes: !flags.has('no-plumes'),
+  nightSky: !flags.has('no-night-sky'),
+  mist: !flags.has('no-mist'),
   sandTones: !flags.has('plain-sand'), // wide stretches and drifts of colour in the sand
   grade: !flags.has('no-grade'), // the tone curve of the look
 };

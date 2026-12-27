@@ -1,8 +1,9 @@
 import { render } from './benchmark';
+import { meteor, turbulence } from './atmosphere';
 import * as THREE from 'three';
 import { CLOUDS, makeClouds, moveClouds } from './clouds';
 import { refreshGrade } from './grade';
-import { SUN_HOUR } from './ground';
+import { AIR, SUN_HOUR } from './ground';
 import { type Air, look, lookState, MOOD_COLORS, type Tint } from './look';
 import { FAR_LIGHT } from './skyline';
 import { cloudMask, createSky, EnvironmentMaker, HAZE, SAND_LOOK, SKY } from './sky';
@@ -87,6 +88,8 @@ export class Daylight {
     const mask = cloudMask(renderer);
     scene.add(createSky(mask), this.light, this.light.target);
     this.environment = new EnvironmentMaker(renderer, mask);
+    // Shared for the lifetime of the scene, including across world changes.
+    SKY.uTurbulence.value = turbulence(renderer);
     if (render.clouds) makeClouds(renderer);
     this.turn();
   }
@@ -96,6 +99,9 @@ export class Daylight {
     const golden = 1 - smoothstep(Math.abs(this.elevation - GOLDEN.at), GOLDEN.full, GOLDEN.none);
     this.hour = (this.hour + dt * lerp(PACE.day, PACE.night, this.night) * lerp(1, GOLDEN.pace, golden)) % 24;
     SKY.uTime.value += dt;
+    if (SKY.uStarlight.value > 0) meteor(SKY.uTime.value, SKY.uStreak.value);
+    else SKY.uStreak.value.w = 0;
+    SKY.uScorch.value = render.mist ? AIR.uAir.value.z * Math.min(1, (this.shares[0] ?? 0) + 0.7 * (this.shares[4] ?? 0) + 0.45 * (this.shares[2] ?? 0)) : 0;
     this.waited += dt;
     // Clouds the weather asks for come on top of those of the place; under the moon they cast nothing.
     const cover = Math.min(0.85, look.sky.cumulus * this.here.cumulus + 0.5 * ASKED.clouds), lit = THREE.MathUtils.smoothstep(this.elevation, 0, 9);
@@ -200,6 +206,15 @@ export class Daylight {
     const t = THREE.MathUtils.clamp((elevation - a.at) / (b.at - a.at), 0, 1);
     for (const key of COLORS) now[key].lerpColors(a[key], b[key], t);
     for (const key of ['sun', 'bounce'] as const) now[key] = THREE.MathUtils.lerp(a[key], b[key], t);
+    // A cold blue hour before sunrise. The sunset keeps its long copper afterglow.
+    if (this.hour < 12 && look.sky.dawn > 0) {
+      const dawn = look.sky.dawn * THREE.MathUtils.smoothstep(elevation, -14, -5) * (1 - THREE.MathUtils.smoothstep(elevation, 2, 14));
+      for (const key of ['middle', 'haze', 'near', 'ember', 'belt', 'cloudNear'] as const) {
+        now[key].r *= 1 - 0.19 * dawn;
+        now[key].g *= 1 + 0.19 * dawn;
+        now[key].b *= 1 + 0.32 * dawn;
+      }
+    }
     if (this.placed) {
       for (const key of ['zenith', 'middle'] as const) scale(now[key], here.sky);
       for (const key of ['haze', 'near', 'far', 'ember', 'belt'] as const) scale(now[key], here.haze);
@@ -231,6 +246,7 @@ export class Daylight {
     SKY.uLow.value = THREE.MathUtils.smoothstep(elevation, -9, -1) * (1 - THREE.MathUtils.smoothstep(elevation, 5, 17));
     SKY.uGlow.value.copy(now.light).multiplyScalar(THREE.MathUtils.smoothstep(elevation, -8, 3));
     SKY.uNight.value = this.night;
+    SKY.uStarlight.value = render.nightSky ? (look.sky.stars ?? 0) * THREE.MathUtils.smoothstep(-elevation, 4, 13) * (1 - this.gone) : 0;
     SKY.uCirrus.value = look.sky.cirrus * here.cirrus;
     SKY.uRanges.value.set(here.ranges[0], here.ranges[1], render.ranges ? look.sky.ranges : 0, 0);
     // Heaps of cloud: their sunny side takes the light of the hour, their base the colour of the sky they hide.

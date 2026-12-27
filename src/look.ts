@@ -53,6 +53,8 @@ export interface Look {
     cumulus: number; // of the heaps of cloud: 0 = none, 1 = what each desert says
     shade: number; // share of the sun a cloud takes from the ground under it
     ranges: number; // of the far ranges painted on the horizon: 0 = none, 1 = what each desert says
+    stars: number; // Milky Way, moonlight through dust and silver linings
+    dawn: number; // how much cooler the east is before sunrise than the west after sunset
   };
   grade: {
     film: number; // 0 = the ACES curve alone, 1 = the curve below
@@ -92,7 +94,7 @@ const LEGACY: Look = {
   airs: Array.from({ length: DESERTS }, still),
   ambient: { tint: [1, 1, 1], day: 1, night: 2.3, ground: 0, moon: [1, 1, 1] },
   fog: { clear: 0, dust: 0, reach: 0.5, lift: 0.46, depth: 46, blue: 0 },
-  sky: { cirrus: 1, cumulus: 0, shade: 0.62, ranges: 0 },
+  sky: { cirrus: 1, cumulus: 0, shade: 0.62, ranges: 0, stars: 0, dawn: 0 },
   grade: { film: 0, exposure: 1.15, night: 1.8, gain: 1.2, contrast: 1, saturation: 1, dim: 1, keep: 0, shadows: [1, 1, 1], lights: [1, 1, 1] },
   sand: { relief: 1 },
 };
@@ -111,9 +113,6 @@ const derive = (base: Look, change: Change): Look => {
 /** The six deserts, in the order of BIOMES. */
 const airs = (sahara: Air, mojave: Air, outback: Air, atacama: Air, namib: Air, arizona: Air): Air[] => [sahara, mojave, outback, atacama, namib, arizona];
 const air = (sky: Tint, haze: Tint, sun: Tint, cirrus: number, cumulus: number, ranges: [number, number]): Air => ({ sky, haze, sun, cirrus, cumulus, ranges });
-
-// The nights and the twilights of the three directions below are still those of the game as it was.
-const DARK: Mood[] = LEGACY.moods.slice(0, 3);
 
 /** What each desert does to its air, the same under the three directions. */
 const AIRS = airs(
@@ -134,7 +133,9 @@ const AIRS = airs(
 /** A: sunny. A bright golden day, warm dust in the air, soft shade. */
 const SOLAR: Look = derive(LEGACY, {
   moods: [
-    ...DARK,
+    mood(-14, 0, 0.11, 0x0d1735, 0x172b52, 0x253856, 0xff794a, 0x3e395b, 0x264164, 0x323054, 0x1d3255, 0x363054, 0x263953),
+    mood(-7, 0, 0.22, 0x1a2962, 0x405280, 0x85637b, 0xff773f, 0xe4723d, 0x515785, 0xc36a66, 0x76618f, 0xcc5b50, 0x555787),
+    mood(-1, 0, 0.5, 0x31528f, 0x807aa3, 0xd7816d, 0xff7032, 0xff8126, 0x7d74a4, 0xffaa52, 0xd3879c, 0xff693c, 0xec8d85),
     //            zenith    middle    haze      light     near      far       ember     belt      clouds: near, far
     mood(3, 2.1, 0.65, 0x2d5a98, 0x93a0c4, 0xf0b088, 0xff9a52, 0xff9a48, 0x9a8cae, 0xfcc078, 0xdcaab4, 0xffa468, 0xf0b0a8),
     mood(12, 3.1, 0.85, 0x2e6eb4, 0x8cb6da, 0xf4d09c, 0xffcc8a, 0xfccb86, 0xd8c8b8, 0xf0d6a8, 0xc4c8d0, 0xffe6be, 0xf4e2d4),
@@ -144,14 +145,17 @@ const SOLAR: Look = derive(LEGACY, {
   airs: AIRS,
   ambient: { tint: [1.04, 0.98, 1], day: 0.95, ground: 1 },
   fog: { clear: 0.5, dust: 0.8, reach: 0.6, lift: 0.5, blue: 0.35 },
-  sky: { cirrus: 0.55, cumulus: 1, shade: 0.72, ranges: 0.7 },
+  sky: { cirrus: 0.55, cumulus: 1, shade: 0.72, ranges: 0.7, stars: 0.75, dawn: 0.75 },
   grade: { film: 1, gain: 1.35, contrast: 1.06, saturation: 1.1, keep: 0.5, shadows: [1.02, 0.99, 0.98], lights: [1.04, 1, 0.93] },
 });
 
 /** B: contrasted. Clear air, a deep sky, blue distances, violet shade under a warm sun. The one chosen: see the journal of the overhaul. */
 const CONTRAST: Look = derive(LEGACY, {
   moods: [
-    ...DARK,
+    // At night, ink under the stars and bright air over the ridges opposite the sun.
+    mood(-14, 0, 0.10, 0x090e26, 0x132447, 0x26355b, 0xff7050, 0x322c50, 0x274771, 0x272450, 0x1d3563, 0x262848, 0x344972),
+    mood(-7, 0, 0.21, 0x102054, 0x304678, 0x714f79, 0xff6634, 0xd24e38, 0x354d83, 0xbc4664, 0x644d91, 0xbd4455, 0x4c467a),
+    mood(-1, 0, 0.49, 0x1e3c81, 0x6a66a1, 0xc47170, 0xff6026, 0xff751e, 0x625e9d, 0xff9556, 0xc1749d, 0xff5232, 0xd66486),
     mood(3, 2.0, 0.65, 0x27508f, 0x8a88b8, 0xe89f7a, 0xff8840, 0xff8a3a, 0x7f7cab, 0xf9b060, 0xc892b0, 0xff9058, 0xe89aa8),
     mood(12, 3.0, 0.85, 0x2460a8, 0x7fa8d0, 0xf0c79a, 0xffc584, 0xffc078, 0xb9b8d6, 0xf2cfa0, 0xb4b9d8, 0xffdcae, 0xe8d2d6),
     mood(30, 3.9, 1, 0x1c5cb2, 0x5a9ddb, 0xdcd6cc, 0xffdba6, 0xf4dcb4, 0xbfcfe4, 0xb6cddc, 0x9cc0e0, 0xfff6e6, 0xeef0f4),
@@ -162,7 +166,7 @@ const CONTRAST: Look = derive(LEGACY, {
   ambient: { tint: [0.96, 0.94, 1.15], day: 0.74, night: 1.2, ground: 1, moon: [0.4, 0.7, 1.12] },
   fog: { clear: 0.7, dust: 0.5, reach: 0.45, lift: 0.6, blue: 0.7 },
   // (A cloud that took most of the sun would leave ground lit by the sky alone: seen from under it, a dull violet place and no shadow.)
-  sky: { cirrus: 0.45, cumulus: 1, shade: 0.55, ranges: 1 },
+  sky: { cirrus: 0.45, cumulus: 1, shade: 0.55, ranges: 1, stars: 1, dawn: 1 },
   grade: { film: 1, night: 1.5, gain: 1.3, contrast: 1.13, saturation: 1.1, dim: 0.3, keep: 0.4, shadows: [1, 0.975, 1.05], lights: [1.03, 1, 0.95] },
   sand: { relief: 0.55 },
 });
@@ -170,7 +174,9 @@ const CONTRAST: Look = derive(LEGACY, {
 /** C: painted. Gouache: a teal sky, peach haze, lavender distances, colours that keep their hue in the light. */
 const PAINTED: Look = derive(LEGACY, {
   moods: [
-    ...DARK,
+    mood(-14, 0, 0.10, 0x0a1937, 0x13314e, 0x293d5c, 0xff8152, 0x422f57, 0x244962, 0x352654, 0x193552, 0x383051, 0x2d455f),
+    mood(-7, 0, 0.21, 0x1a3159, 0x465483, 0x83567e, 0xff7048, 0xe05b54, 0x435f82, 0xcb5a86, 0x8c6a9c, 0xd54d70, 0x75538e),
+    mood(-1, 0, 0.5, 0x225083, 0x857699, 0xe79089, 0xff7236, 0xff833e, 0x846e9d, 0xf98b6f, 0xe488a2, 0xff7050, 0xee79a4),
     mood(3, 2.0, 0.65, 0x2a5a8c, 0x8e8ab4, 0xf0a48a, 0xff8c50, 0xff8e4c, 0x8a78b0, 0xfab070, 0xd090b8, 0xff9862, 0xe89cb4),
     mood(12, 3.0, 0.85, 0x27689c, 0x7fb0c4, 0xf4c8a4, 0xffc282, 0xfcc490, 0xc0b0d4, 0xf2caa8, 0xb8b8d8, 0xffe0b8, 0xecd0dc),
     mood(30, 3.7, 1, 0x22709e, 0x66b4c8, 0xf0d4bc, 0xffd8a2, 0xf6d6b6, 0xc8bcdc, 0xdccfc4, 0xa8cad4, 0xfff4e2, 0xf0dce6),
@@ -179,7 +185,7 @@ const PAINTED: Look = derive(LEGACY, {
   airs: AIRS,
   ambient: { tint: [1.03, 0.9, 1.1], day: 0.85, ground: 1 },
   fog: { clear: 0.3, dust: 0.7, reach: 0.5, lift: 0.7, depth: 60, blue: 0.9 },
-  sky: { cirrus: 0.5, cumulus: 1, shade: 0.75, ranges: 1 },
+  sky: { cirrus: 0.5, cumulus: 1, shade: 0.75, ranges: 1, stars: 0.9, dawn: 1.2 },
   grade: { film: 1, gain: 1.28, contrast: 1.04, saturation: 1.2, keep: 0.75, shadows: [1.04, 0.96, 1.08], lights: [1.03, 0.99, 0.94] },
 });
 

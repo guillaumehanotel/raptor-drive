@@ -22,6 +22,9 @@ scope.onmessage = ({ data: order }) => {
   const outline = layer === FAR ? survey.panorama(i, j) : undefined, sheet = layer >= TILES ? null : survey.sheet(layer, i, j), tile = layer === TILES ? survey.tile(i, j) : null;
   if (++served % TIDY === 0) survey.forget(order.x, order.z, order.view);
   if (order.slow) for (const end = start + (performance.now() - start) * order.slow; performance.now() < end;);
-  const arrays = outline ? [outline.heights, outline.slopes, outline.tones] : sheet ? [sheet.heights, sheet.slopes, sheet.light, sheet.surface, sheet.trail, sheet.routes, sheet.biomes, sheet.sight] : tile?.landmark ? [tile.landmark.position, tile.landmark.normal, tile.landmark.index] : [];
+  const arrays = outline ? [outline.heights, outline.slopes, outline.tones]
+    : sheet ? [sheet.heights, sheet.slopes, sheet.light, sheet.surface, sheet.masks, sheet.trail, sheet.routes, sheet.biomes, sheet.sight]
+    : tile?.landmark ? [tile.landmark.position, tile.landmark.normal, tile.landmark.index] : [];
+  if (tile?.landmark?.color) arrays.push(tile.landmark.color);
   scope.postMessage({ order, sheet, tile, outline, ms: performance.now() - start }, arrays.filter((a) => a.length).map((a) => a.buffer as ArrayBuffer));
 };

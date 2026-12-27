@@ -2,12 +2,14 @@ import type { Site } from './atlas';
 import { COUNT, strongest } from './biome-map';
 import { BIOMES, LAGOON } from './biomes';
 import { sights } from './facets';
+import { lava } from './ground-detail';
 import { distanceTo, type Landmark, type LandmarkMesh, LANDMARK_RADIUS, landmarkSand, meshLandmark, shadowOf, type Volume, volumeOf } from './landmarks';
 import { lerp, smoothstep } from './noise';
 import { abandoned, type Item, type Junk, scatter } from './scatter';
 import type { Outline } from './skyline';
 import { hoursFromNoon, sunDirection } from './sun';
-import { CELLS, CHUNK, SIDE, WIND, type World } from './worldgen';
+import { bendAt, MASK_STRIDE } from './surface-masks';
+import { CELLS, CHUNK, type Place, SIDE, WIND, type World } from './worldgen';
 
 /**
  * How finely the ground is known, by distance from the truck. Each level is made of squares of 64 cells, four of which
@@ -61,6 +63,8 @@ export interface Sheet {
   light: Uint16Array;
   /** Rock, salt, gravel, heat. 255 is all of it. */
   surface: Uint8ClampedArray;
+  /** Curvature at the two resolutions and contamination. Empty before generation five. */
+  masks: Uint8Array;
   trail: Uint8ClampedArray;
   /** Empty outside the network and special soils. Otherwise coverage, lateral offset, signed half-width and mud or negative basalt. */
   routes: Float32Array;
@@ -83,10 +87,13 @@ export interface Tile {
 
 /** Points of the world that nobody will compute again, 16 × 16 at once, before the sand slides. */
 interface Block {
+  /** Metres to a road or structure. Only kept on the coarsest grid for the seeds of plants. */
+  free?: Uint8ClampedArray;
   heights: Float32Array;
   hard: Float32Array;
   surface: Uint8ClampedArray;
   trail: Uint8ClampedArray;
+  blight: Uint8ClampedArray | null;
   routes: Float32Array | null;
 }
 const N = 16;
@@ -95,6 +102,7 @@ const N = 16;
 export interface Draft {
   heights: Float32Array;
   slopes: Float32Array;
+  bend: Uint8Array | null;
   light: Float32Array;
 }
 
@@ -104,7 +112,15 @@ const REPOSE = 0.64; // sand slides above about 33°
 /** The deserts blend over more than a kilometre: a few points per sheet are enough, straight lines in between. */
 const KNOT = 16; // cells
 const KNOTS = CELLS / KNOT + 1;
-const NONE = { routes: new Float32Array(0), biomes: new Uint8Array(0) };
+const NONE = { routes: new Float32Array(0), biomes: new Uint8Array(0), masks: new Uint8Array(0) };
+const FAR_TONES = BIOMES.map(({ palette }) => {
+  const mid = ([a, b]: readonly (readonly number[])[]) => a.map((v, k) => (v + b[k]) / 2);
+  return {
+    sand: mid(palette.sand), warm: mid(palette.warmSand), gravel: mid(palette.gravel),
+    salt: mid(palette.salt), rock: mid(palette.rock), burnt: mid(palette.warmRock),
+  };
+});
+const RIM_POINTS = 4096; // a few rows of the travelling horizon, never the whole journey
 
 /**
  * The ground of the world, computed at the fineness its distance calls for. A point that several levels share is
@@ -115,39 +131,53 @@ export class Survey {
   private readonly blocks = LEVELS.map(() => new Map<number, Block>());
   private readonly drafts = LEVELS.map(() => new Map<number, Draft>());
   private readonly volumes = new Map<Landmark, Volume>();
+  private readonly rim = new Map<number, Place>();
 
   constructor(readonly world: World) {}
 
   /** A kilometre of relief as it shows from far: no road, no sand against the rocks. */
   panorama(i: number, j: number): Outline {
     const cell = FAR_SIZE / FAR_CELLS, count = FAR_SIDE * FAR_SIDE, heights = new Float32Array(count), slopes = new Int8Array(count * 2), tones = new Uint8Array(count * 4);
-    const corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => this.world.biomesAt((i + a) * FAR_SIZE, (j + b) * FAR_SIZE));
+    // The generator reuses the weights array, including during relief(). Keep the four corners independent.
+    const corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => Array.from(this.world.biomesAt((i + a) * FAR_SIZE, (j + b) * FAR_SIZE)));
+    // Both sides of the joint need the same slope. Share a ring of three points (edge and its two neighbours).
+    if (this.rim.size > RIM_POINTS) this.rim.clear();
+    const sample = (u: number, v: number): Place => {
+      const a = i * FAR_CELLS + u, b = j * FAR_CELLS + v;
+      if (u > 1 && v > 1 && u < FAR_CELLS - 1 && v < FAR_CELLS - 1) return this.world.relief(a * cell, b * cell);
+      const key = id(a, b), found = this.rim.get(key);
+      if (found) return found;
+      const p = this.world.relief(a * cell, b * cell);
+      this.rim.set(key, p);
+      return p;
+    };
+    const tone = [0, 0, 0];
     let middle = 0;
     for (let v = 0, k = 0; v < FAR_SIDE; v++) for (let u = 0; u < FAR_SIDE; u++, k++) {
-      const p = this.world.relief(i * FAR_SIZE + u * cell, j * FAR_SIZE + v * cell), s = u / FAR_CELLS, t = v / FAR_CELLS, tone = [0, 0, 0];
+      const p = sample(u, v), s = u / FAR_CELLS, t = v / FAR_CELLS;
+      tone.fill(0);
       heights[k] = p.height;
       middle += p.height / count;
       const { rock, salt, gravel, heat } = p, basalt = Math.max(0, -p.mud);
       for (let n = 0; n < COUNT; n++) {
         const share = lerp(lerp(corners[0][n], corners[1][n], s), lerp(corners[2][n], corners[3][n], s), t);
         if (share < 0.01) continue;
-        const { palette } = BIOMES[n];
+        const colors = FAR_TONES[n];
         for (let c = 0; c < 3; c++) {
-          const mid = (pair: readonly (readonly number[])[]) => (pair[0][c] + pair[1][c]) / 2;
-          const soil = lerp(lerp(lerp(mid(palette.sand), mid(palette.warmSand), heat), mid(palette.gravel), 0.6 * gravel), mid(palette.salt), salt);
-          tone[c] += share * lerp(soil, lerp(mid(palette.rock), mid(palette.warmRock), heat), rock);
+          const soil = lerp(lerp(lerp(colors.sand[c], colors.warm[c], heat), colors.gravel[c], 0.6 * gravel), colors.salt[c], salt);
+          tone[c] += share * lerp(soil, lerp(colors.rock[c], colors.burnt[c], heat), rock);
         }
       }
-      if (basalt > 0) for (let c = 0; c < 3; c++) tone[c] = lerp(tone[c], [0.06, 0.052, 0.05][c], basalt); // lava is black from any distance
+      tones[k * 4 + 3] = Math.round(255 * (this.world.gen > 4 ? lava(basalt, salt) : basalt));
       // A lagoon on a pan shows from afar, as what it mirrors and what lies under it.
       const brine = salt > 0.5 ? smoothstep(0.1 * LAGOON, 0.4 * LAGOON, p.mud) : 0;
       if (brine > 0) for (let c = 0; c < 3; c++) tone[c] = lerp(tone[c], [0.1, 0.36, 0.38][c], brine);
       for (let c = 0; c < 3; c++) tones[k * 4 + c] = Math.round(255 * Math.sqrt(Math.min(1, tone[c])));
     }
-    const at = (u: number, v: number) => heights[v * FAR_SIDE + u];
+    const at = (u: number, v: number) => u < 0 || v < 0 || u >= FAR_SIDE || v >= FAR_SIDE
+      ? Math.fround(sample(u, v).height) : heights[v * FAR_SIDE + u];
     for (let v = 0, k = 0; v < FAR_SIDE; v++) for (let u = 0; u < FAR_SIDE; u++, k++) {
-      const [u0, u1, v0, v1] = [Math.max(0, u - 1), Math.min(FAR_CELLS, u + 1), Math.max(0, v - 1), Math.min(FAR_CELLS, v + 1)];
-      const nx = (at(u0, v) - at(u1, v)) / ((u1 - u0) * cell), nz = (at(u, v0) - at(u, v1)) / ((v1 - v0) * cell), long = Math.hypot(nx, 1, nz);
+      const nx = (at(u - 1, v) - at(u + 1, v)) / (2 * cell), nz = (at(u, v - 1) - at(u, v + 1)) / (2 * cell), long = Math.hypot(nx, 1, nz);
       slopes[k * 2] = Math.round(127 * nx / long);
       slopes[k * 2 + 1] = Math.round(127 * nz / long);
     }
@@ -158,6 +188,7 @@ export class Survey {
     const own = this.draft(level, i, j), above = level < COARSE ? this.draft(level + 1, i >> 1, j >> 1) : null;
     if (!level) this.drafts[0].delete(id(i, j)); // nothing finer will ask for it
     const heights = new Float32Array(POINTS * 2), slopes = new Int16Array(POINTS * 4), light = new Uint16Array(POINTS * 4);
+    const masks = own.bend ? new Uint8Array(POINTS * MASK_STRIDE) : NONE.masks;
     const [left, top] = [(i & 1) * (CELLS / 2), (j & 1) * (CELLS / 2)];
     let least = Infinity, most = -Infinity;
     for (let v = 0, k = 0; v < SIDE; v++) for (let u = 0; u < SIDE; u++, k++) {
@@ -165,6 +196,7 @@ export class Survey {
       if (h < least) least = h;
       if (h > most) most = h;
       heights[k * 2] = heights[k * 2 + 1] = h;
+      if (own.bend) masks[k * MASK_STRIDE] = masks[k * MASK_STRIDE + 1] = own.bend[k];
       for (let n = 0; n < 2; n++) {
         slopes[k * 4 + n] = slopes[k * 4 + 2 + n] = Math.round(own.slopes[k * 2 + n] * FULL);
         light[k * 4 + n] = light[k * 4 + 2 + n] = Math.round(own.light[k * 2 + n] * DAY);
@@ -173,6 +205,7 @@ export class Survey {
       // In the middle of an edge of the level above, or of the diagonal that cuts its cells in two.
       const p = (top + (v >> 1)) * SIDE + left + (u >> 1), from = u & v & 1 ? p + 1 : p, to = v & 1 ? p + SIDE : u & 1 ? p + 1 : p;
       const seen = (above.heights[from] + above.heights[to]) / 2;
+      if (above.bend) masks[k * MASK_STRIDE + 1] = (above.bend[from] + above.bend[to] + 1) >> 1;
       heights[k * 2 + 1] = seen;
       if (seen < least) least = seen;
       if (seen > most) most = seen;
@@ -181,10 +214,12 @@ export class Survey {
         light[k * 4 + 2 + n] = Math.round(((above.light[from * 2 + n] + above.light[to * 2 + n]) / 2) * DAY);
       }
     }
-    const { surface, trail, routes } = this.gather(level, i, j), { biomes, climate } = this.deserts(level, i, j);
+    const { surface, trail, routes } = this.gather(level, i, j, masks), { biomes, climate } = this.deserts(level, i, j);
+    // A bend is derived from the heights and slopes already used to choose triangles. It must not split them again.
+    if (masks.length) HEM.forEach((k, n) => masks.copyWithin((CORE + n) * MASK_STRIDE, k * MASK_STRIDE, (k + 1) * MASK_STRIDE));
     const carried = [[heights, 2, UNSEEN.heights], [slopes, 4, UNSEEN.slopes], [light, 4, UNSEEN.light], [surface, 4, UNSEEN.surface], [routes, 4, UNSEEN.routes], [biomes, 8, UNSEEN.biomes]] as const;
     for (const [values, size] of carried) if (values.length) HEM.forEach((k, n) => values.copyWithin((CORE + n) * size, k * size, (k + 1) * size));
-    return { level, i, j, least, most, heights, slopes, light, surface, trail, routes, biomes, climate, sight: sights(carried) };
+    return { level, i, j, least, most, heights, slopes, light, surface, masks, trail, routes, biomes, climate, sight: sights(carried) };
   }
 
   tile(cx: number, cz: number): Tile {
@@ -200,6 +235,34 @@ export class Survey {
     const side = CHUNK / LEVELS[COARSE].cell + 1 + 2 * margin, heights = new Float32Array(side * side), rock = new Float32Array(side * side);
     this.copy(COARSE, cx * N - margin, cz * N - margin, side, heights, undefined, rock);
     return { heights, rock, side };
+  }
+
+  /**
+   * Four samples of the same coarse grid, whatever order the finer sheets arrived in. outline() has
+   * already filled these blocks. Fall back to the exact point on built land and at the water's edge.
+   * Props takes the final altitude and shadow from the rendered triangles.
+   */
+  seedbed(x: number, z: number): Place {
+    const cell = LEVELS[COARSE].cell, i = Math.floor(x / cell), j = Math.floor(z / cell);
+    const u = x / cell - i, v = z / cell - j;
+    let height = 0, rock = 0, salt = 0, gravel = 0, heat = 0, trail = 0, blight = 0, away = 255;
+    for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) {
+      const m = i + a, n = j + b, bi = Math.floor(m / N), bj = Math.floor(n / N);
+      const block = this.block(COARSE, bi, bj), k = (n - bj * N) * N + m - bi * N;
+      const space = block.free?.[k] ?? 255;
+      if (space <= 18 || (block.routes?.[k * 4 + 3] ?? 0) > 0) return this.world.place(x, z);
+      away = Math.min(away, space);
+      const share = (a ? u : 1 - u) * (b ? v : 1 - v);
+      height += share * block.heights[k];
+      rock += share * block.surface[k * 4];
+      salt += share * block.surface[k * 4 + 1];
+      gravel += share * block.surface[k * 4 + 2];
+      heat += share * block.surface[k * 4 + 3];
+      trail += share * block.trail[k];
+      blight += share * (block.blight?.[k] ?? 0);
+    }
+    return { height, rock: rock / 255, salt: salt / 255, gravel: gravel / 255, heat: heat / 255,
+      trail: trail / 255, blight: blight / 255, away, road: 0, width: 0, axis: 0, reserve: 0, mud: 0 };
   }
 
   /** Lets go of what the truck has left behind. */
@@ -226,14 +289,15 @@ export class Survey {
     const ground = new Float32Array(grid * grid), hard = new Float32Array(grid * grid);
     this.copy(level, i * CELLS - pad, j * CELLS - pad, grid, ground, hard);
     slide(ground, hard, grid, cell, steps, rate);
-    const heights = new Float32Array(CORE), slopes = new Float32Array(CORE * 2);
+    const heights = new Float32Array(CORE), slopes = new Float32Array(CORE * 2), bend = this.world.gen > 4 ? new Uint8Array(CORE) : null;
     for (let v = 0, k = 0; v < SIDE; v++) for (let u = 0; u < SIDE; u++, k++) {
       const g = (v + pad) * grid + u + pad, nx = ground[g - 1] - ground[g + 1], nz = ground[g - grid] - ground[g + grid], long = Math.hypot(nx, 2 * cell, nz);
       heights[k] = ground[g];
       slopes[k * 2] = nx / long;
       slopes[k * 2 + 1] = nz / long;
+      if (bend) bend[k] = bendAt(ground, g, grid, cell);
     }
-    const draft = { heights, slopes, light: this.light(level, i, j, ground, grid) };
+    const draft = { heights, slopes, bend, light: this.light(level, i, j, ground, grid) };
     this.drafts[level].set(key, draft);
     return draft;
   }
@@ -242,7 +306,7 @@ export class Survey {
     const key = id(bi, bj), known = this.blocks[level].get(key);
     if (known) return known;
     const { cell } = LEVELS[level], size = N * cell;
-    const block: Block = { heights: new Float32Array(N * N), hard: new Float32Array(N * N), surface: new Uint8ClampedArray(N * N * 4), trail: new Uint8ClampedArray(N * N), routes: null };
+    const block: Block = { heights: new Float32Array(N * N), hard: new Float32Array(N * N), surface: new Uint8ClampedArray(N * N * 4), trail: new Uint8ClampedArray(N * N), blight: null, routes: null };
     // One place out of four is a point of the level above.
     const above = level < COARSE ? this.blocks[level + 1].get(id(bi >> 1, bj >> 1)) : undefined, left = (bi & 1) * (N / 2), top = (bj & 1) * (N / 2);
     const landmarks = this.world.landmarksNear(Math.floor((bi * size) / CHUNK), Math.floor((bj * size) / CHUNK));
@@ -252,6 +316,7 @@ export class Survey {
         block.heights[k] = above.heights[from];
         block.hard[k] = above.hard[from];
         block.trail[k] = above.trail[from];
+        if (above.blight?.[from]) (block.blight ??= new Uint8ClampedArray(N * N))[k] = above.blight[from];
         for (let n = 0; n < 4; n++) block.surface[k * 4 + n] = above.surface[from * 4 + n];
         // Nothing is kept for a block without a road, whichever level was asked first.
         if (above.routes && (above.routes[from * 4 + 2] || above.routes[from * 4 + 3])) {
@@ -261,6 +326,9 @@ export class Survey {
         continue;
       }
       const x = bi * size + i * cell, z = bj * size + j * cell, p = this.world.place(x, z);
+      if (level === COARSE && this.world.gen > 4 && ((p.away ?? Infinity) < 255 || p.reserve > 0)) {
+        (block.free ??= new Uint8ClampedArray(N * N).fill(255))[k] = p.reserve > 0 ? 0 : p.away!;
+      }
       // Sand banked against the rocks: their feet disappear into the desert instead of standing on it.
       for (const l of landmarks) {
         const sand = landmarkSand(l, x, z, WIND.x, WIND.z);
@@ -269,6 +337,7 @@ export class Survey {
       block.heights[k] = p.height;
       block.hard[k] = p.reserve === 1 ? 2 : Math.max(p.rock, p.reserve);
       block.trail[k] = 255 * p.trail;
+      if (p.blight) (block.blight ??= new Uint8ClampedArray(N * N))[k] = 255 * p.blight;
       block.surface[k * 4] = 255 * p.rock;
       block.surface[k * 4 + 1] = 255 * p.salt;
       block.surface[k * 4 + 2] = 255 * p.gravel;
@@ -297,7 +366,7 @@ export class Survey {
     }
   }
 
-  private gather(level: number, i: number, j: number): Pick<Sheet, 'surface' | 'trail' | 'routes'> {
+  private gather(level: number, i: number, j: number, masks: Uint8Array): Pick<Sheet, 'surface' | 'trail' | 'routes'> {
     const surface = new Uint8ClampedArray(POINTS * 4), trail = new Uint8ClampedArray(CORE), across = CELLS / N;
     let { routes } = NONE;
     for (let b = 0; b <= across; b++) for (let a = 0; a <= across; a++) {
@@ -306,6 +375,7 @@ export class Survey {
         const from = row * N, to = (b * N + row) * SIDE + a * N;
         surface.set(block.surface.subarray(from * 4, (from + wide) * 4), to * 4);
         trail.set(block.trail.subarray(from, from + wide), to);
+        if (block.blight) for (let n = 0; n < wide; n++) masks[(to + n) * MASK_STRIDE + 2] = block.blight[from + n];
         if (!block.routes) continue;
         if (!routes.length) routes = new Float32Array(POINTS * 4);
         routes.set(block.routes.subarray(from * 4, (from + wide) * 4), to * 4);
@@ -369,7 +439,7 @@ export class Survey {
         const there = rise(u, v, h, dx, dz, d);
         if (there > slope) slope = there, where = d;
       }
-      return where > 0 ? brow(k, dx, dz, where, slope) : slope;
+      return this.world.gen > 4 && where > 0 ? brow(k, dx, dz, where, slope) : slope;
     };
 
     const slope = new Float32Array(CORE), found = new Float32Array(CORE), column = new Int32Array(SIDE), part = new Float32Array(SIDE), steep = Math.tan(HORIZON.steep);
@@ -394,7 +464,7 @@ export class Survey {
       }
       // Under a high cliff the sun comes out much later, from another direction: look again over there.
       for (let k = 0; k < CORE; k++) {
-        if (slope[k] > HORIZON.low) slope[k] = brow(k, dx, dz, found[k], slope[k]);
+        if (this.world.gen > 4 && slope[k] > HORIZON.low) slope[k] = brow(k, dx, dz, found[k], slope[k]);
         const edge = slope[k] > steep ? climb(k, 12 + way * hoursFromNoon(Math.atan(slope[k]))) : slope[k];
         light[k * 2 + (way + 1) / 2] = 12 + way * hoursFromNoon(Math.atan(edge));
       }

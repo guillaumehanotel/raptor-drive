@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { render } from './benchmark';
 import { CLOUDS, CLOUD_SHADE_GLSL } from './clouds';
+import { BASALT } from './ground-detail';
 import { look } from './look';
 import { LAYER_OF_HAZE, linkSky } from './sky';
 import { FAR_CELLS, FAR_SIDE, FAR_SIZE, id } from './survey';
@@ -73,7 +75,9 @@ export class Skyline {
           vec2 wall = slope * (1.0 + (1.0 / max(steep, 0.001) - 1.0) * 0.7 * smoothstep(0.25, 0.6, steep));
           vec3 normal = vec3(wall.x, sqrt(max(0.0, 1.0 - dot(wall, wall))), wall.y);
           // The shadows of the clouds lie on the far mountains too.
-          vLit = tone.rgb * tone.rgb * (uFarSun * (max(dot(normal, uFarToward), 0.0) * cloudShade(position.xz)) + uFarShade * (0.6 + 0.4 * normal.y));
+          // The fourth channel is the share of black lava. Its silhouette holds, even across a biome boundary.
+          vec3 soil = mix(tone.rgb * tone.rgb, vec3(${render.surface ? BASALT.join(', ') : '0.06, 0.052, 0.05'}), tone.a);
+          vLit = soil * (uFarSun * (max(dot(normal, uFarToward), 0.0) * cloudShade(position.xz)) + uFarShade * (0.6 + 0.4 * normal.y));
           vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
           gl_Position = projectionMatrix * mvPosition;
           // Behind all that is really there, in front of the sky, and in order.

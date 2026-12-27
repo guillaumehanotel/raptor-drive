@@ -46,7 +46,7 @@ import { MenuCamera } from './menu-camera';
 import { Debris } from './debris';
 import { bakeDirtMap, Dirt } from './dirt';
 import { Cover } from './cover';
-import { Props, WIND_TIME } from './props';
+import { Props } from './props';
 import { Gilbert } from './gilbert';
 import { pileSamples } from './gilbert/pile';
 import { RADIO_URL, RadioPlayer, type Station } from './radio/player';
@@ -81,7 +81,8 @@ import { HOP, Sandstorm } from './sandstorm';
 import { Events } from './events';
 import { FAUNA_FILE, loadBeasts } from './events/beasts';
 import { CARS, type Car, GRAVITY, Vehicle } from './vehicle';
-import { WIND } from './worldgen';
+import { advanceWind, gustAt } from './wind';
+import { Plumes } from './plumes';
 
 const CAR_KEY = 'raptor-drive:car';
 const FIXED_DT = 1 / 60;
@@ -220,6 +221,7 @@ async function main(): Promise<void> {
   const scenery = scene.children.length, props = await Props.load(scene, world, terrain, debris);
   const cover = new Cover(scene, terrain);
   if (!render.props) for (const o of scene.children.slice(scenery)) hide(o);
+  const plumes = new Plumes(scene, terrain);
 
   const leftovers = new KitDebris(terrain, debris);
 
@@ -692,15 +694,16 @@ async function main(): Promise<void> {
   /** Sand carried by the wind around the parked truck. */
   let puffs = 0;
   const breeze = (dt: number) => {
-    const { x, z } = focus();
+    if (!render.wind) return;
+    const { x, z } = focus(), { direction, gust } = events.weather;
     for (puffs += BREEZE.rate * dt; puffs >= 1; puffs--) {
-      const around = () => (Math.random() - 0.5) * 2 * BREEZE.reach;
-      const [px, pz] = [x + around() - WIND.x * 5, z + around() - WIND.z * 5];
+      const px = x + (Math.random() * 2 - 1) * BREEZE.reach - direction.x * 5;
+      const pz = z + (Math.random() * 2 - 1) * BREEZE.reach - direction.y * 5;
       const surface = terrain.surface(px, pz);
       if (Math.random() < surface.rock + surface.salt + surface.asphalt + surface.mud) continue;
       dustColor(surface, dust).multiplyScalar(0.35 + 0.65 * terrain.sunlight(px, pz)).multiply(daylight.tint);
-      const speed = BREEZE.speed * (0.7 + 0.6 * Math.random());
-      spray.drift(new THREE.Vector3(px, terrain.height(px, pz), pz), new THREE.Vector3(WIND.x * speed, 0.1, WIND.z * speed), dust);
+      const speed = BREEZE.speed * gustAt(px, pz) * gust * (0.9 + 0.4 * Math.random());
+      spray.drift(new THREE.Vector3(px, terrain.height(px, pz), pz), new THREE.Vector3(direction.x * speed, 0.1, direction.y * speed), dust);
     }
   };
 
@@ -811,7 +814,7 @@ async function main(): Promise<void> {
       breeze(dt);
       trail(elapsed);
     }
-    WIND_TIME.value += dt;
+    advanceWind(dt, events.weather.direction, render.wind ? (events.enabled ? events.weather.gust : 1) : 0, on ? 0 : vehicle.speed);
     if (ears.drivetrain.running !== wasRunning) {
       wasRunning = ears.drivetrain.running;
       if (wasRunning) vehicle.lean.shudder();
@@ -841,6 +844,7 @@ async function main(): Promise<void> {
     perf.time('events', () => events.update(dt, vehicle, camera, menu.started && !storm.blind, inside, on));
     daylight.place(terrain.generator.biomesAt(camera.position.x, camera.position.z));
     daylight.cover(events.weather);
+    plumes.update(camera.position, events.weather);
     storm.veil = events.weather.storm;
     // The haze hides what is not loaded yet, and draws back as the desert comes in.
     const clear = Math.max(Math.max(terrain.loadedDistance * clearness(camera.position.x, camera.position.z), 300) * events.weather.sight - 10, HAZE.least);

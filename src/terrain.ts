@@ -4,7 +4,8 @@ import { bench, render, ride, trial } from './benchmark';
 import * as THREE from 'three';
 import { COUNT, type Generation, LATEST, pure, sharesOf, type Weights } from './biome-map';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { CELLS, CHUNK, SIDE, World } from './worldgen';
+import { CELLS, CHUNK, SIDE, WIND, World } from './worldgen';
+import { BEND_SCALE, exposure, LEVEL_BEND, MASK_STRIDE } from './surface-masks';
 import { facets, ROOM } from './facets';
 import { goesUnder, LANDMARK_RADIUS } from './landmarks';
 import { ROOT_MATERIAL } from './roots';
@@ -58,6 +59,7 @@ const GRIDS = LEVELS.map(({ cell }, level) => {
 /** Never read: but without normals of their own, sheets would need other shaders than rocks. */
 const NORMALS = share(new THREE.BufferAttribute(new Float32Array(POINTS * 3), 3));
 const NO_ROUTE = share(new THREE.BufferAttribute(new Float32Array(POINTS * 4), 4));
+const NO_MASKS = share(new THREE.BufferAttribute(new Uint8Array(POINTS * MASK_STRIDE), MASK_STRIDE));
 /** Sheets inside a single desert, nearly all of them, share the same two buffers. */
 const WHOLE = Array.from({ length: COUNT }, (_, n) => {
   const shares = new Uint8Array(POINTS * 8);
@@ -72,7 +74,7 @@ function setBiomes(geometry: THREE.BufferGeometry, [a, b]: BiomeAttributes): voi
   geometry.setAttribute('biomeA', a).setAttribute('biomeB', b);
 }
 /** What the graphics card gets of a sheet. */
-function dress({ level, heights, slopes, light, surface, routes, biomes, climate }: Omit<Sheet, 'i' | 'j' | 'least' | 'most' | 'trail' | 'sight'>): THREE.BufferGeometry {
+function dress({ level, heights, slopes, light, surface, masks, routes, biomes, climate }: Omit<Sheet, 'i' | 'j' | 'least' | 'most' | 'trail' | 'sight'>): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
   geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(ROOM), 1));
   geometry.setAttribute('position', GRIDS[level].position).setAttribute('piece', GRIDS[level].piece).setAttribute('normal', NORMALS);
@@ -80,6 +82,7 @@ function dress({ level, heights, slopes, light, surface, routes, biomes, climate
   geometry.setAttribute('slopes', new THREE.BufferAttribute(slopes, 4, true));
   geometry.setAttribute('light', new THREE.BufferAttribute(light, 4, true));
   geometry.setAttribute('surface', new THREE.BufferAttribute(surface, 4, true));
+  geometry.setAttribute('masks', masks.length ? new THREE.BufferAttribute(masks, MASK_STRIDE) : NO_MASKS);
   geometry.setAttribute('route', routes.length ? new THREE.BufferAttribute(routes, 4) : NO_ROUTE);
   setBiomes(geometry, biomes.length ? biomeAttributes(biomes) : WHOLE[climate]);
   return geometry;
@@ -123,10 +126,18 @@ export interface Probe {
   to: number;
   /** 0 flat, 1 a wall. */
   steep: number;
+  /** 0..1, curvature on opposite sides, windward exposure and the spread of the weed. */
+  crest: number;
+  cavity: number;
+  exposure: number;
+  blight: number;
   sheet: Sheet | null;
   point: number;
 }
-export const newProbe = (): Probe => ({ height: 0, rock: 0, salt: 0, gravel: 0, heat: 0, route: 0, from: 0, to: 24, steep: 0, sheet: null, point: 0 });
+export const newProbe = (): Probe => ({
+  height: 0, rock: 0, salt: 0, gravel: 0, heat: 0, route: 0, from: 0, to: 24, steep: 0, sheet: null, point: 0,
+  crest: 0, cavity: 0, exposure: 0.5, blight: 0,
+});
 
 export interface Surface {
   rock: number;
@@ -199,7 +210,10 @@ export class Terrain {
   private readonly here = new THREE.Vector2();
   private readonly soon = new THREE.Vector2();
   /** What is not there yet, the closest to being seen first. */
-  private missing: { layer: number; i: number; j: number; late: number }[] = [];
+  private readonly missing: { layer: number; i: number; j: number; late: number }[] = [];
+  /** One pass to find how far refinement can go, one to reveal those quarters. Reused across levels and frames. */
+  private readonly quarters: (Ground | undefined)[] = [];
+  private readonly distances: number[] = [];
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -242,7 +256,7 @@ export class Terrain {
   samples(): THREE.Object3D {
     const root = new THREE.Group(), geometry = dress({
       level: 0, heights: new Float32Array(POINTS * 2), slopes: new Int16Array(POINTS * 4), light: new Uint16Array(POINTS * 4),
-      surface: new Uint8ClampedArray(POINTS * 4), routes: new Float32Array(0), biomes: new Uint8Array(0), climate: 0,
+      surface: new Uint8ClampedArray(POINTS * 4), masks: new Uint8Array(0), routes: new Float32Array(0), biomes: new Uint8Array(0), climate: 0,
     });
     for (const material of this.materials.samples()) root.add(new THREE.Mesh(geometry, material));
     return root;
@@ -251,10 +265,10 @@ export class Terrain {
   /** Squares in place, out of those `ready` waits for. */
   progress(): { done: number; total: number } {
     let done = 0, total = 0;
-    for (const { layer, i, j } of this.around((layer) => this.needed(layer))) {
+    this.around((layer) => this.needed(layer), (layer, i, j) => {
       total++;
       if (this.has(layer, i, j)) done++;
-    }
+    });
     return { done, total };
   }
 
@@ -286,14 +300,16 @@ export class Terrain {
     return [...found.values()];
   }
 
-  /** Every square closer than a distance, which depends on the layer. */
-  private *around(far: (layer: number) => number): Iterable<{ layer: number; i: number; j: number; d: number }> {
+  /** Every square closer than a distance, which depends on the layer. No temporary object per visited tile. */
+  private around(far: (layer: number) => number, visit: (layer: number, i: number, j: number, gap: number, now: number) => void): void {
     const { here, soon } = this;
+    const still = here.x === soon.x && here.y === soon.y;
     for (let layer = TILES; layer >= 0; layer--) {
-      const size = sizeOf(layer), reach = far(layer), [x1, z1] = [Math.max(here.x, soon.x) + reach, Math.max(here.y, soon.y) + reach];
+      const size = sizeOf(layer), reach = far(layer), x1 = Math.max(here.x, soon.x) + reach, z1 = Math.max(here.y, soon.y) + reach;
       for (let j = Math.floor((Math.min(here.y, soon.y) - reach) / size); j * size < z1; j++) for (let i = Math.floor((Math.min(here.x, soon.x) - reach) / size); i * size < x1; i++) {
-        const d = this.gap(layer, i, j);
-        if (d < reach) yield { layer, i, j, d };
+        const now = distanceTo(i, j, here.x, here.y, size);
+        const gap = still ? now : Math.min(now, distanceTo(i, j, soon.x, soon.y, size));
+        if (gap < reach) visit(layer, i, j, gap, now);
       }
     }
   }
@@ -321,36 +337,43 @@ export class Terrain {
 
   /** Throws away what is behind. */
   private clear(): void {
-    const { x, y: z } = this.here;
+    const { x, y: z } = this.here, { soon } = this;
     for (let layer = 0; layer <= TILES; layer++) {
       const far = this.kept(layer), size = sizeOf(layer);
-      if (layer === TILES) for (const [key, one] of this.standing) {
-        one.closest = Math.min(one.closest, distanceTo(one.tile.cx, one.tile.cz, x, z));
-        if (this.gap(layer, one.tile.cx, one.tile.cz) > far) this.dismantle(key, one);
-      } else for (const [key, one] of this.grounds[layer]) {
-        one.closest = Math.min(one.closest, distanceTo(one.sheet.i, one.sheet.j, x, z, size));
-        if (this.gap(layer, one.sheet.i, one.sheet.j) > far) this.remove(key, one);
+      if (layer === TILES) for (const one of this.standing.values()) {
+        const { cx, cz } = one.tile, d = distanceTo(cx, cz, x, z);
+        one.closest = Math.min(one.closest, d);
+        if (d > far && distanceTo(cx, cz, soon.x, soon.y) > far) this.dismantle(id(cx, cz), one);
+      } else for (const one of this.grounds[layer].values()) {
+        const { i, j } = one.sheet, d = distanceTo(i, j, x, z, size);
+        one.closest = Math.min(one.closest, d);
+        if (d > far && distanceTo(i, j, soon.x, soon.y, size) > far) this.remove(id(i, j), one);
       }
     }
   }
   private kept(layer: number): number { return this.reachOf(layer) + AHEAD[layer] + KEPT; }
 
   private request(): void {
-    const { x, y: z } = this.here;
-    let nearest = Infinity, wanting = false;
-    this.missing = [];
-    for (const { layer, i, j, d } of this.around((layer) => this.reachOf(layer) + AHEAD[layer])) {
-      if (this.has(layer, i, j)) continue;
-      const away = distanceTo(i, j, x, z, sizeOf(layer)), needed = away < this.needed(layer);
+    let nearest = Infinity, wanting = false, count = 0;
+    this.around((layer) => this.reachOf(layer) + AHEAD[layer], (layer, i, j, d, away) => {
+      if (this.has(layer, i, j)) return;
+      const needed = away < this.needed(layer);
       if (away < URGENT_DISTANCE && (!layer || layer === TILES)) {
         this.hurry(layer, i, j);
-        continue;
+        return;
       }
       // While loading, first what the start waits for.
-      this.missing.push({ layer, i, j, late: d - this.reachOf(layer) + (this.loading && !needed ? 1e5 : 0) });
+      const late = d - this.reachOf(layer) + (this.loading && !needed ? 1e5 : 0), entry = this.missing[count++];
+      if (entry) {
+        entry.layer = layer;
+        entry.i = i;
+        entry.j = j;
+        entry.late = late;
+      } else this.missing.push({ layer, i, j, late });
       if (layer >= COARSE) nearest = Math.min(nearest, away);
       wanting ||= needed;
-    }
+    });
+    this.missing.length = count;
     this.missing.sort((a, b) => a.late - b.late);
     this.loadedDistance = Math.min(nearest, this.viewDistance);
     // Include what lies beyond the view in the benchmark so its installation cannot skew the first samples.
@@ -410,37 +433,41 @@ export class Terrain {
 
   /** Which squares are drawn: the finest that are there, each within the reach of its level. `growth`: m that a level can take back. */
   private arrange(growth: number): void {
-    const { value: reach } = FADE.uReach, { x, y: z } = this.here;
-    let above = [...this.grounds[COARSE].values()];
-    const drawn = new Set(above);
+    const { value: reach } = FADE.uReach, { x, y: z } = this.here, { quarters, distances, grounds } = this;
+    // At first only the coarsest level is showing. Every finer sheet must be invited by its parent.
+    for (let level = COARSE; level >= 0; level--) for (const one of grounds[level].values()) one.mesh.visible = level === COARSE;
     for (let level = COARSE - 1; level >= 0; level--) {
-      const size = sizeOf(level), finer: Ground[] = [];
-      const quarter = ({ sheet: { i, j } }: Ground, q: number) => {
-        const [a, b] = [i * 2 + (q & 1), j * 2 + (q >> 1)];
-        return { d: distanceTo(a, b, x, z, size), ground: this.grounds[level].get(id(a, b)) };
-      };
+      const size = sizeOf(level), above = grounds[level + 1], finer = grounds[level];
+      let n = 0;
       // Its edges have the shape of the level above, which must not have started to fade there.
       let most = Math.min(LEVELS[level].reach, Math.max(SURE_DISTANCE, reach.getComponent(level + 1) * (1 - FADING) - size * Math.SQRT2));
-      for (const one of above) for (let q = 0; q < 4; q++) {
-        const { d, ground } = quarter(one, q);
-        if (!ground) most = Math.min(most, d); // late: the level ends before it
+      for (const one of above.values()) {
+        if (!one.mesh.visible) continue;
+        const { i, j } = one.sheet;
+        for (let q = 0; q < 4; q++, n++) {
+          const a = i * 2 + (q & 1), b = j * 2 + (q >> 1);
+          distances[n] = distanceTo(a, b, x, z, size);
+          quarters[n] = finer.get(id(a, b));
+          if (!quarters[n]) most = Math.min(most, distances[n]); // late: the level ends before it
+        }
       }
       const far = Math.max(1, Math.min(most, reach.getComponent(level) + growth));
       reach.setComponent(level, far);
-      for (const one of above) {
+      n = 0;
+      for (const one of above.values()) {
+        if (!one.mesh.visible) continue;
         let mask = 15;
-        for (let q = 0; q < 4; q++) {
-          const { d, ground } = quarter(one, q);
-          if (!ground || d >= far) continue;
+        for (let q = 0; q < 4; q++, n++) {
+          const ground = quarters[n];
+          quarters[n] = undefined; // never retain a discarded sheet
+          if (!ground || distances[n] >= far) continue;
           mask &= ~(1 << q);
-          finer.push(ground);
+          ground.mesh.visible = true;
         }
         this.uncover(one, mask);
+        one.mesh.visible = mask !== 0;
       }
-      for (const one of finer) drawn.add(one);
-      above = finer;
     }
-    for (const grounds of this.grounds) for (const ground of grounds.values()) ground.mesh.visible = ground.mask > 0 && drawn.has(ground);
   }
 
   private uncover(ground: Ground, mask: number): void {
@@ -627,6 +654,11 @@ export class Terrain {
     out.from = light[k * 4] / DAY;
     out.to = light[k * 4 + 1] / DAY;
     out.steep = Math.hypot(slopes[k * 4], slopes[k * 4 + 1]) / 32767;
+    const masks = sheet.masks, bend = masks.length ? (masks[k * MASK_STRIDE] - LEVEL_BEND) / BEND_SCALE : 0;
+    out.crest = Math.max(0, bend);
+    out.cavity = Math.max(0, -bend);
+    out.exposure = exposure((slopes[k * 4] * WIND.x + slopes[k * 4 + 1] * WIND.z) / 32767, bend);
+    out.blight = masks.length ? masks[k * MASK_STRIDE + 2] / 255 : 0;
     out.sheet = sheet;
     out.point = k;
     return true;
@@ -695,22 +727,25 @@ export class Terrain {
       geometry.setAttribute('color', new THREE.BufferAttribute(tile.landmark.color, 3));
       one.root = new THREE.Mesh(geometry, ROOT_MATERIAL);
       one.root.position.set(x, y, z);
+      one.root.matrixAutoUpdate = false;
+      one.root.updateMatrix();
       one.root.castShadow = one.root.receiveShadow = true;
       this.scene.add(one.root);
       if (!render.ground) hide(one.root);
       return one;
     }
     const heat = 255 * this.generator.place(x, z).heat, shares = Array.from(this.generator.biomesAt(x, z));
-    const surface = new Uint8ClampedArray(count * 4), piece = new Uint8Array(count * 3), biomes = new Uint8Array(count * 8);
+    const only = shares.findIndex((n) => n === 1);
+    const surface = new Uint8ClampedArray(count * 4), piece = new Uint8Array(count * 3), biomes = only < 0 ? new Uint8Array(count * 8) : null;
     for (let k = 0; k < count; k++) {
-      surface.set([255, 0, 0, heat], k * 4);
+      surface[k * 4] = 255;
+      surface[k * 4 + 3] = heat;
       piece[k * 3 + 2] = 1;
-      for (let n = 0; n < 8; n++) biomes[k * 8 + n] = 255 * (shares[n] ?? 0);
+      if (biomes) for (let n = 0; n < COUNT; n++) biomes[k * 8 + n] = 255 * shares[n];
     }
     geometry.setAttribute('piece', new THREE.BufferAttribute(piece, 3));
     geometry.setAttribute('surface', new THREE.BufferAttribute(surface, 4, true));
-    setBiomes(geometry, biomeAttributes(biomes));
-    const only = shares.findIndex((n) => n === 1);
+    if (biomes) setBiomes(geometry, biomeAttributes(biomes));
     one.landmark = new GroundMesh(geometry, this.materials, only < 0 ? MIXED : only);
     one.landmark.place(x, y, z);
     one.landmark.castShadow = one.landmark.receiveShadow = true;

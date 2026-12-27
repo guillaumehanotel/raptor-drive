@@ -12,7 +12,8 @@ import { look, lookName, LOOKS, lookState, MOOD_COLORS, setLook, type Look } fro
 const DESERTS = ['Sahara', 'Mojave', 'Outback', 'Atacama', 'Namib', 'Arizona'];
 const WEATHERS = ['sand-front', 'blown-sand', 'crest-dust', 'dust-devil', 'giant-whirl', 'desert-rain', 'hailstorm', 'dry-lightning', 'electric-storm', 'ash-cloud', 'eclipse', 'flash-flood'];
 const FLAGS = ['no-clouds', 'no-cumulus', 'no-cloud-shade', 'no-ranges', 'no-grade', 'no-creep', 'plain-sand', 'no-skyline', 'no-shadows', 'no-props', 'no-sites', 'no-vehicle', 'no-zombies', 'no-events', 'no-spray', 'no-tracks', 'no-mirrors', 'flat', 'single-ground', 'full-detail'];
-const VIEWS = ['Image', 'Couleur du sol', 'Normales', 'Ombres du relief', 'Matières', 'Brume'];
+FLAGS.push('no-cover', 'no-surface', 'no-wind', 'no-plumes', 'no-night-sky', 'no-mist', 'no-character-light');
+const VIEWS = ['Image', 'Couleur du sol', 'Normales', 'Ombres du relief', 'Matières', 'Brume', 'Crêtes et creux', 'Contamination'];
 /** least, most, step of each kind of value, by its name. */
 const RANGES: Record<string, [number, number, number]> = {
   at: [-20, 90, 1], sun: [0, 6, 0.05], bounce: [0, 2, 0.01], cirrus: [0, 2, 0.01], day: [0, 3, 0.01], night: [0, 4, 0.01], ground: [0, 1, 0.01],
@@ -56,7 +57,7 @@ body.lab-bare > :not(#scene):not(#environment-lab) { visibility: hidden !importa
 /** What the lab uses of the game. */
 interface Game {
   camera: THREE.PerspectiveCamera; renderer: THREE.WebGLRenderer; scene: THREE.Scene;
-  terrain: { generator: { is(seed: number, gen: number): boolean; biomesAt(x: number, z: number): ArrayLike<number>; seed: number }; change(seed: number, gen: number): void; height(x: number, z: number): number; ready(distance?: number): Promise<void> };
+  terrain: { generator: { is(seed: number, gen: number): boolean; biomesAt(x: number, z: number): ArrayLike<number>; seed: number; gen: number }; change(seed: number, gen: number): void; height(x: number, z: number): number; ready(distance?: number): Promise<void> };
   vehicle: { body: THREE.Object3D; chassis: { setTranslation(p: object, wake: boolean): void; setRotation(q: object, wake: boolean): void; setLinvel(v: object, wake: boolean): void; setAngvel(v: object, wake: boolean): void }; reset(): void; drawnHeading: number };
   daylight: { hour: number }; events: { force(type: string): unknown; clear(): void }; menu: { play(): void; update(x: number, z: number, hour: number, dt: number): void; started: boolean };
   controls: { paused: boolean }; zombies: { group: THREE.Object3D }; props: { reset(): void }; leftovers?: { clear(): void }; resolution: { scale: number };
@@ -79,7 +80,7 @@ export function open(game: Game): (dt: number) => void {
   const changed = () => { lookState.revision++; };
 
   // The place, the hour, the weather.
-  const state = { hour: game.daylight.hour, frozen: true, free: false, yaw: 0, pitch: 0, speed: 30, hideVehicle: false, hideCreatures: true, gen: 4 };
+  const state = { hour: game.daylight.hour, frozen: true, free: false, yaw: 0, pitch: 0, speed: 30, hideVehicle: false, hideCreatures: true, gen: game.terrain.generator.gen };
   const eye = new THREE.Vector3(), keys = new Set<string>();
   const go = async (seed: number, gen: number, x: number, z: number, heading: number) => {
     const { terrain, vehicle } = game;
@@ -103,8 +104,12 @@ export function open(game: Game): (dt: number) => void {
   const places = el('select');
   places.append(el('option', { value: '', textContent: 'Aller à…' }), ...Object.entries(library.places).map(([name, place]) => el('option', { value: name, textContent: `${place.desert} · ${name}` })));
   places.onchange = () => {
-    const place = (library.places as Record<string, { seed: number; x: number; z: number; heading: number }>)[places.value];
-    if (place) { setFree(false); void go(place.seed, 4, place.x, place.z, place.heading); }
+    const place = library.places[places.value as keyof typeof library.places];
+    if (!place) return;
+    const gen = game.terrain.generator.gen;
+    const view = gen >= 5 && 'gen5' in place ? { ...place, ...place.gen5 } : place;
+    setFree(false);
+    void go(place.seed, gen, view.x, view.z, view.heading);
   };
   row(places);
   const hourOut = el('output'), hourIn = el('input', { type: 'range', min: '0', max: '23.95', step: '0.05', value: String(state.hour) });
@@ -162,7 +167,7 @@ export function open(game: Game): (dt: number) => void {
             return;
           }
           const facing = game.camera.getWorldDirection(new THREE.Vector3()), { x, y, z } = game.camera.position;
-          saved[n] = { seed: game.terrain.generator.seed, gen: state.gen, x, y, z, yaw: Math.atan2(facing.x, facing.z), pitch: Math.asin(facing.y), hour: game.daylight.hour };
+          saved[n] = { seed: game.terrain.generator.seed, gen: game.terrain.generator.gen, x, y, z, yaw: Math.atan2(facing.x, facing.z), pitch: Math.asin(facing.y), hour: game.daylight.hour };
           localStorage.setItem(KEY, JSON.stringify(saved));
           drawSlots();
         },

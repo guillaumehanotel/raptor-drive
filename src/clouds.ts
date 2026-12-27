@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { bake } from './bake';
 import { render } from './benchmark';
-import { WIND } from './worldgen';
+import { BREEZE } from './wind';
 
 /**
  * Fair-weather clouds: heaps with a flat base that drift with the wind, and their shadows on the ground. One field of
@@ -31,6 +31,8 @@ export const CLOUDS = {
   uCloudEye: { value: new THREE.Vector2() },
   /** From a point of the ground to the cloud that stands between it and the sun, in tiles. */
   uCloudCast: { value: new THREE.Vector2() },
+  /** Overhead ice clouds, in their own repeating map. */
+  uCirrusDrift: { value: new THREE.Vector2() },
   /** Per level of blur: density above which there is a cloud, and share of the contrast the blur has left. */
   uCloudLevels: { value: Array.from({ length: BLURS }, () => new THREE.Vector2(2, 1)) },
   uCloudLit: { value: new THREE.Color(1, 1, 1) },
@@ -60,6 +62,7 @@ export const CUMULUS_GLSL = `
     if (uCumulus.w > 0.0 && d.y > 0.004) {
       const float r = ${DOME.toFixed(1)};
       vec2 toSun = normalize(uSun.xz + 0.0001);
+      if (uStarlight > 0.0 && uSun.y < -0.07) toSun = -toSun;
       float facing = 0.0, under = r * r * d.y * d.y;
       vec2 base = d.xz * ((sqrt(under + ${(2 * DOME * BASE + BASE * BASE).toFixed(1)}) - r * d.y) / ${TILE.toFixed(1)});
       vec2 top = d.xz * ((sqrt(under + ${(2 * DOME * (BASE + THICK) + (BASE + THICK) * (BASE + THICK)).toFixed(1)}) - r * d.y) / ${TILE.toFixed(1)});
@@ -95,6 +98,11 @@ export const CUMULUS_GLSL = `
       float away = length(d - uSun);
       seen.rgb = mix(seen.rgb, uCloudDark * 0.85, 0.55 * thick * exp(-away * 2.5));
       seen.rgb += uGlow * mix(0.8, 0.45, uLow) * exp(-away * 5.0) * (1.0 - thick);
+      // A silver lining follows the moon around the upper edge, never through an opaque bank.
+      if (uStarlight > 0.0) {
+        float toward = max(0.0, -dot(d, uSun));
+        seen.rgb += uStarlight * vec3(0.065, 0.105, 0.19) * pow(toward, 14.0) * (1.0 - thick);
+      }
       // Far away they take the colour of the air, and melt into the horizon.
       float low = 1.0 - smoothstep(0.0, 0.3, d.y);
       seen.rgb = mix(seen.rgb, horizon(d), 0.6 * low * low);
@@ -194,18 +202,22 @@ export function cloudShade(x: number, z: number): number {
   return 1 - strength * THREE.MathUtils.smoothstep(n, edge - 0.02, edge + 0.1);
 }
 
-let drift = 0;
+const drift = new THREE.Vector2();
 /**
  * Once per image. `cover`: share of the sky under clouds, 0..1. `shade`: share of the sun they take from the ground.
  * `sun`: unit vector toward it.
  */
 export function moveClouds(dt: number, eye: { x: number; z: number }, sun: { x: number; y: number; z: number }, cover: number, shade: number): void {
-  drift += dt * SPEED;
+  const wind = BREEZE.uFlow.value, run = dt * SPEED * Math.min(wind.z, 2.4), ice = CLOUDS.uCirrusDrift.value;
+  drift.x = (drift.x + run * wind.x) % TILE;
+  drift.y = (drift.y + run * wind.y) % TILE;
+  ice.x = (ice.x + run * wind.x / 1800) % 20;
+  ice.y = (ice.y + run * wind.y / 1800) % 20;
   const { uCumulus, uCloudEye, uCloudCast, uCloudLevels } = CLOUDS, on = cover > 0.004 && !!field, share = Math.round(THREE.MathUtils.clamp(cover, 0, 1) * SHARES);
   uCumulus.value.set(on ? edges[0][share] : 2, 0.09, on && render.cloudShade ? shade : 0, on && render.cumulus ? 1 : 0);
   for (let level = 0; level < BLURS; level++) uCloudLevels.value[level].set(on ? edges[level][share] : 2, contrast[level]);
-  uCloudEye.value.set((eye.x - drift * WIND.x) / TILE, (eye.z - drift * WIND.z) / TILE);
+  uCloudEye.value.set((eye.x - drift.x) / TILE, (eye.z - drift.y) / TILE);
   // Under a low sun the shadows would run kilometres away: they stop there, and fade with the light.
   const reach = BASE / Math.max(sun.y, LOWEST);
-  uCloudCast.value.set((sun.x * reach - drift * WIND.x) / TILE, (sun.z * reach - drift * WIND.z) / TILE);
+  uCloudCast.value.set((sun.x * reach - drift.x) / TILE, (sun.z * reach - drift.y) / TILE);
 }

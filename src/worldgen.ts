@@ -646,10 +646,13 @@ export class World {
       gravel = Math.max(gravel * (1 - shape.rock), 0.6 * shape.basalt, 0.9 * (shape.scree ?? 0));
       // (Salt lies level: from the fifth generation on, none climbs the talus of what stands on a pan.)
       if (this.gen > 4 && !this.seeking) salt *= 1 - smoothstep(0.3, 1.5, Math.abs(shape.height));
-      return { height, rock, salt: Math.max(pan, salt * (1 - shape.cover)), gravel: gravel * (1 - pan), heat, trail: Math.max(bed * (1 - shape.cover), shape.floor), road: 0, axis: 0, width: 0, reserve: 0, massif, mud: -basalt };
+      const place: Place = { height, rock, salt: Math.max(pan, salt * (1 - shape.cover)), gravel: gravel * (1 - pan), heat, trail: Math.max(bed * (1 - shape.cover), shape.floor), road: 0, axis: 0, width: 0, reserve: 0, mud: -basalt };
+      if (this.gen > 4) place.massif = massif;
+      return place;
     }
 
-    const place: Place = { height, rock, salt, gravel, heat, trail: bed, road: 0, axis: 0, width: 0, reserve: 0, massif, mud: -basalt };
+    const place: Place = { height, rock, salt, gravel, heat, trail: bed, road: 0, axis: 0, width: 0, reserve: 0, mud: -basalt };
+    if (this.gen > 4) place.massif = massif;
     if (duneWall > 0) place.rim = duneWall;
     return place;
   }

@@ -4,12 +4,15 @@ import { CLOUDS, CLOUD_SHADE_GLSL } from './clouds';
 import * as THREE from 'three';
 import { BIOMES, LAGOON } from './biomes';
 import { Dirt } from './dirt';
+import { SURFACE_GLSL } from './ground-detail';
 import { LAB } from './look';
 import { PENUMBRA } from './sun';
 import { linkSky, SAND_LOOK, SKY } from './sky';
+import { BEND_SCALE, LEVEL_BEND } from './surface-masks';
 import type { Surface } from './terrain';
 import { groundColor, type Tone, TONES } from './tones';
 import { TRACK_LEVELS, TRACK_SIZE, TRACK_TEXELS, type Tracks } from './tracks';
+import { BREEZE, BREEZE_GLSL } from './wind';
 import { WIND } from './worldgen';
 
 const PATTERN = 1024; // m, the fine patterns repeat after this: shader hashes lose precision far from the origin
@@ -195,6 +198,8 @@ export class GroundMesh extends THREE.Mesh {
     this.geometry.computeBoundingSphere();
     this.geometry.computeBoundingBox();
     this.bounds.copy(this.geometry.boundingBox!).translate(this.position);
+    this.matrixAutoUpdate = false;
+    this.updateMatrix();
     this.updateMatrixWorld();
   }
 
@@ -293,6 +298,7 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
     shader.defines = { ...shader.defines };
     if (maps) shader.defines.BAKED_GROUND = 1;
     if (maps && render.sandTones) shader.defines.SAND_TONES = 1;
+    if (render.surface && render.details) shader.defines.SCULPT_GROUND = 1;
     if (render.lod) shader.defines.GROUND_LOD = 1;
     if (!render.details) shader.defines.FLAT_GROUND = 1;
     if (tier === 'near') shader.defines.NEAR_GROUND = 1;
@@ -315,6 +321,7 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
       uTracks: { value: tracks.target.texture },
       uTrackCenter: { value: tracks.center },
       uWind: { value: new THREE.Vector2(WIND.x, WIND.z) },
+      uSurfaceTime: SKY.uTime,
     });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
@@ -323,6 +330,11 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
         attribute vec4 slopes, light; // the same, two by two
         attribute vec4 surface;
         attribute vec4 route;
+        #if defined(SCULPT_GROUND) || defined(LAB_VIEW)
+        attribute vec3 masks;
+        varying vec3 vSculpt;
+        uniform vec2 uWind;
+        #endif
         ${mixed ? 'attribute vec4 biomeA, biomeB;' : ''}
         uniform vec2 uFocus;
         uniform vec3 uReach;
@@ -349,12 +361,25 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
         vClouded = cloudShade(vGroundPos.xz);
         vRoute = isRock ? vec4(0.0) : route;
         vSurface = surface;
+        #if defined(SCULPT_GROUND) || defined(LAB_VIEW)
+        // A whole byte of zero means no mask on this mesh. On the other sheets the bend fades with the silhouette.
+        float bend = 0.0, blight = 0.0;
+        if (!isRock && masks.x > 0.0) {
+          bend = (mix(masks.x, masks.y, faded) - ${LEVEL_BEND.toFixed(1)}) / ${BEND_SCALE.toFixed(1)};
+          blight = masks.z / 255.0;
+        }
+        vSculpt = vec3(bend, clamp(0.5 - 0.95 * dot(objectNormal.xz, uWind) + 0.4 * bend, 0.0, 1.0), blight);
+        #endif
 ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
-    Object.assign(shader.uniforms, AIR, FADE, CLOUDS);
+    Object.assign(shader.uniforms, AIR, FADE, CLOUDS, BREEZE);
     shader.fragmentShader = dimSun(shader.fragmentShader, 'sunlit(vLight) * vClouded')
       .replace('#include <common>', `#include <common>
         ${SUNLIT_GLSL}
         ${AIR_GLSL}
+        ${BREEZE_GLSL}
+        #if defined(SCULPT_GROUND) || defined(LAB_VIEW)
+        varying vec3 vSculpt; // signed bend, exposure to the prevailing wind, spread of the weed
+        #endif
         float damp;
         #ifdef LAB_VIEW
         uniform float uView;
@@ -380,6 +405,9 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         vec4 growing() { return uGrowth; }`}
 
         ${NOISE}
+        #ifdef SCULPT_GROUND
+        ${SURFACE_GLSL}
+        #endif
         // The salts of the earth, one for each seam: sulphur, rust, verdigris, ash, and a violet one.
         vec3 mineral(float pick) {
           if (pick < 0.28) return vec3(0.5, 0.36, 0.13);
@@ -423,6 +451,11 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           float crack = 1.0 - smoothstep(0.0, 0.03 + pixel * 0.35, abs(noise(q, vec2(300.0, 34.0)) - 0.5));
           crack *= smoothstep(0.45, 0.7, noise(q, vec2(110.0, 90.0))) * (1.0 - smoothstep(0.1, 0.5, pixel));
           float shade = (1.0 + 0.55 * h) * (1.0 - 0.32 * varnish * wall) * (1.0 - 0.4 * crack * wall);
+          #ifdef SCULPT_GROUND
+          // A dark streak reaches down only from some ledges. The broken tip exposes the pale bed behind it.
+          float flow = smoothstep(0.21, 0.64, varnish + crack * 0.3) * smoothstep(0.35, 0.8, 0.5 + 0.5 * sin(q.y * 0.3 + h));
+          shade *= 1.0 - wall * (0.32 * flow + 0.12 * max(-vSculpt.x, 0.0));
+          #endif
           vec2 slope = vec2(0.0);
           if (pixel < 0.35) {
             float e = max(0.03, pixel);
@@ -512,12 +545,28 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         // takes a real wall: the slip face of a dune stands at the very angle where sand stops sliding.
         float soft = 0.14 * (1.0 - smoothstep(0.0, 0.25, vSurface.x)) * (1.0 - smoothstep(0.0, 0.3, vSurface.z));
         float steep = 1.0 - smoothstep(0.62 - soft, 0.8 - soft, upright.y + ragged * (0.22 - soft));
+        #ifdef SCULPT_GROUND
+        // The soft material fills hollows first. Vary the level along the shore, not across the whole salt pan.
+        float crest = max(vSculpt.x, 0.0), hollow = max(-vSculpt.x, 0.0);
+        float broken = (large - 0.5) * 0.23 + ragged * 0.49;
+        float rock = max(steep, smoothstep(0.29, 0.71, vSurface.x + broken + 0.15 * vSculpt.x));
+        float salt = smoothstep(0.19, 0.76, vSurface.y + broken + 0.14 * hollow - 0.17 * crest) * (1.0 - rock);
+        float gravel = smoothstep(0.22, 0.78, vSurface.z + ragged * 0.65 + 0.18 * hollow) * (1.0 - rock) * (1.0 - salt);
+        #else
         float rock = max(steep, smoothstep(0.35, 0.65, vSurface.x + ragged * 0.5));
         float salt = smoothstep(0.3, 0.7, vSurface.y + ragged * 0.6) * (1.0 - rock);
         float gravel = smoothstep(0.25, 0.75, vSurface.z + ragged) * (1.0 - rock) * (1.0 - salt);
+        #endif
         float sandy = (1.0 - rock) * (1.0 - salt) * (1.0 - gravel);
 
         float coverage = smoothstep(0.08, 0.91, vRoute.x + ragged * min(0.6, 3.0 * vRoute.x));
+        #ifdef SCULPT_GROUND
+        // Show the tar through the dust inside each lane. Respect a missing span, the median and genuine gaps.
+        if (vRoute.z > 0.0) {
+          float inside = smoothstep(0.1, 1.8, vRoute.z - abs(vRoute.y));
+          coverage = max(coverage, smoothstep(0.025, 0.55, vRoute.x) * inside * (0.88 + 0.12 * salt));
+        }
+        #endif
         float asphalt = vRoute.z > 0.0 ? coverage : 0.0;
         sandy *= 1.0 - asphalt;
         vec2 rut = vec2(0.0);
@@ -561,7 +610,7 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         float tone = clamp(patches + 1.1 * (stretch.x - 0.5) + 0.5 * (stretch.w - 0.5) + 0.6 * (drifts - 0.5), 0.0, 1.0);
         float lee = dot(upright.xz, uWind); // above 0, the slope looks downwind: sand slides there, smooth and pale
         // Wind ripples: how much of them a pixel still shows, and where it stands on one.
-        float rippled = 0.0, phase = 0.0;
+        float rippled = 0.0, phase = 0.0, train = 0.0, swell = 0.0;
         #ifndef FAR_GROUND
         {
           #ifdef BAKED_GROUND
@@ -577,12 +626,26 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           float cover = rippling(), sheets = smoothstep(0.85 - cover, 1.15 - cover, 0.55 * stretch.x + 0.45 * stretch.w + 0.35 * (drifts - 0.5));
           // (And where they are few they are low: packed, coarse sand does not hold the ripples a sea of dunes does.)
           rippled = (1.0 - smoothstep(0.5, 1.8, fwidth(phase))) * sandy * detail * sheets * (0.3 + 0.7 * smoothstep(0.3, 0.7, drifts)) * (1.0 - smoothstep(0.3, 0.55, lee)) * (0.5 + 0.5 * cover);
+          #ifdef SCULPT_GROUND
+          // Four metres between the long ribs. Keep them on exposed flanks when speed has blurred the finer ripples.
+          train = dot(vGroundPos.xz, uWind) * 1.570796 + 2.4 * large + 1.6 * drifts + 0.18 * vGroundPos.y;
+          float clearRoad = 1.0 - max(rut.r, rut.g);
+          float swept = smoothstep(0.12, 0.61, vSculpt.y) * (1.0 - smoothstep(0.30, 0.54, lee));
+          swell = (1.0 - smoothstep(0.6, 2.1, fwidth(train))) * detail * sandy * cover * swept * clearRoad;
+          rippled *= (1.0 - 0.88 * smoothstep(12.0, 55.0, uDriveSpeed)) * (0.38 + 0.62 * swept);
+          #endif
         }
         #endif
         vec3 warmSand = ${tones('warmSand', 'tone')}, pale = ${tones('gravel', 'patches')};
         vec3 ground = mix(${tones('sand', 'tone')}, warmSand, clamp(vSurface.w + 0.7 * (stretch.z - 0.5), 0.0, 1.0)) * (0.93 + 0.14 * grain);
         // Seen from above too, at noon: crests pale, hollows dark.
         ground *= 1.0 + 0.1 * rippled * sin(phase) + 0.1 * smoothstep(0.12, 0.45, lee) - 0.07 * smoothstep(0.05, 0.3, -lee);
+        #ifdef SCULPT_GROUND
+        ground *= 1.0 + sandy * (0.28 * crest - 0.19 * hollow + 0.09 * smoothstep(0.36, 0.55, lee));
+        #ifndef FAR_GROUND
+        ground *= 1.0 + swell * (0.085 * sin(train) - 0.025 * sin(train * 2.0));
+        #endif
+        #endif
 
         #ifndef NEAR_GROUND
         ground = mix(ground, pale * 0.85, gravel);
@@ -632,8 +695,18 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
             if (fields > 0.0) {
               // (The map of the loose stones, read forty times larger: discs of a metre, each with its rank and its shade.)
               // (Read one level sharper than the card would: a tuft stays a tuft half as far again.)
+              #if defined(FAR_GROUND) && defined(SCULPT_GROUND)
+              // Beyond the last visible tuft only the field colour remains. No stone-map lookup in this program.
+              vec4 tuft = vec4(0.5);
+              float told = 0.0;
+              #else
               vec4 tuft = texture2D(uStoneMap, vGroundPos.xz / ${TUFTS.toFixed(1)}, -1.0);
               float told = 1.0 - smoothstep(1.0, 3.2, pixel * ${(1024 / TUFTS / 0.7).toFixed(3)});
+              #ifdef SCULPT_GROUND
+              told *= detail;
+              tuft.w = mix(0.5, tuft.w, detail);
+              #endif
+              #endif
               float least = 1.0 - 0.56 * growth.a * fields;
               float grown = mix(0.17 * growth.a * fields, smoothstep(least - 0.1, least + 0.12, tuft.z), told) * smoothstep(18.0, 70.0, vViewPosition.z); // (close by, a disc of paint is seen flat: the real tufts stand there)
               // A tuft is a dome: its side toward the light is bright, the other one dark. Flat, it would be a stain.
@@ -682,14 +755,17 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           // What stands upright is drawn on the two vertical planes, each where the cliff faces it.
           float wall = 1.0 - smoothstep(0.35, 0.6, upright.y), jointed = 1.0;
           vec2 facing = vec2(0.5);
+          #if !defined(FAR_GROUND) || !defined(SCULPT_GROUND)
           if (wall > 0.0 || detail > 0.0) {
             facing = pow(abs(upright.xz) + 0.001, vec2(4.0));
             facing /= facing.x + facing.y;
           }
+          #endif
           if (wall > 0.0) {
             // Hard beds stand as walls of massive rock, soft ones weather into slopes of thin beds: most are hard.
             float band = mod(floor(formation), 64.0);
             massive = smoothstep(0.28, 0.4, hash(vec2(band, 7.7))) * wall * stratified();
+            #if !defined(FAR_GROUND) || !defined(SCULPT_GROUND)
             if (massive > 0.0) {
               vec3 onZ = vec3(0.0, 0.0, 1.0), onX = onZ;
               if (facing.x > 0.02) onZ = blocks(p.y, bed, pixel, band);
@@ -700,7 +776,13 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
               float foot = (1.0 - smoothstep(0.0, 0.05 + thin * 0.25, fract(formation))) * (1.0 - smoothstep(0.5, 2.0, thin));
               turned = block.x * massive;
               jointed = (1.0 - 0.5 * massive * max(block.y, 0.7 * foot)) * mix(1.0, block.z, massive);
+              #ifdef SCULPT_GROUND
+              // Keep the great beds from afar. Dissolve the little joints before the lighter shader takes over.
+              turned *= detail;
+              jointed = mix(1.0, jointed, detail);
+              #endif
             }
+            #endif
           }
           // Thin beds hardly show in massive rock.
           tint = mix(banded, tint, 0.3 * (1.0 - 0.75 * massive));
@@ -709,6 +791,9 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           #endif
           vec3 stone = mix(${tones('rock', 'tint')}, ${tones('warmRock', 'tint')}, clamp(vSurface.w + 0.8 * stratified() * (hash(vec2(floor(formation), 5.3)) - 0.5), 0.0, 1.0));
           stone *= jointed;
+          #ifdef SCULPT_GROUND
+          stone *= 1.0 + 0.16 * crest - 0.28 * hollow;
+          #endif
           float ore = minerals();
           if (ore > 0.0) {
             // Mineral country: every few beds a seam of another salt, some thick with it and some hardly touched.
@@ -732,7 +817,19 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           float dusted = smoothstep(0.86, 0.97, vGroundNormal.y) * (0.35 + 0.5 * fine);
           ground = mix(ground, mix(stone, mix(ground, stone, 0.4), dusted), rock);
         }
+        #ifdef SCULPT_GROUND
+        if (vRoute.w < 0.0) {
+          // Basalt keeps a cold black core between the copper seams. Leave the caps white.
+          float lava = min(1.0, -vRoute.w * (1.45 + 0.45 * vRoute.w)) * (1.0 - salt);
+          vec3 crust = basaltTone * (0.6 + 0.65 * fine + 0.45 * large) * (1.0 - 0.34 * hollow);
+          crust += vec3(0.085, 0.022, 0.009) * smoothstep(0.62, 0.85, patches) * smoothstep(0.3, 0.84, stretch.z);
+          ground = mix(ground, crust, lava);
+        }
+        float sap = 0.0;
+        if (vSculpt.z > 0.0) sap = weedVein(ground, vSculpt.z * (1.0 - coverage), hollow, large, fine, pixel);
+        #else
         ground = mix(ground, vec3(0.05, 0.043, 0.042) * (0.7 + 0.8 * fine), max(-vRoute.w, 0.0));
+        #endif
         float wet = max(vRoute.w, 0.0), brine = 0.0;
         if (wet > 0.0) {
           // Standing water. Around an oasis it is mud. On a pan it is brine, clear over white salt: turquoise where it
@@ -783,9 +880,13 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         if (uCreep.y > 0.0 && detail > 0.0 && drifts > 0.3 && rock < 1.0 && upright.y > 0.8) {
           // Sand the wind drives along the ground, across the road too: thin wisps that run down the lanes where the drifts lie.
           vec2 run = vec2(dot(vGroundPos.xz, uCreepWay), dot(vGroundPos.xz, vec2(-uCreepWay.y, uCreepWay.x)));
-          float veil = textureLod(uGroundMap, (run - vec2(uCreep.x, 0.0)) / vec2(${CREEP[0].toFixed(2)}, ${CREEP[1].toFixed(2)}), log2(max(1.0, pixel * ${(1024 / CREEP[1]).toFixed(1)}))).x * drifts;
+          float veil = textureLod(uGroundMap, (run - vec2(uCreep.x, uCreepSlip)) / vec2(${CREEP[0].toFixed(2)}, ${CREEP[1].toFixed(2)}), log2(max(1.0, pixel * ${(1024 / CREEP[1]).toFixed(1)}))).x * drifts;
           // (On the tar only the thickest of them show, and thinly: the road stays a road.)
           veil = smoothstep(0.3 + 0.14 * asphalt, 0.52 + 0.14 * asphalt, veil) * uCreep.y * detail * (1.0 - rock) * smoothstep(0.8, 0.96, upright.y);
+          veil *= gustAt(vGroundPos.xz) * (1.0 - brine);
+          #ifdef SCULPT_GROUND
+          veil *= 0.45 + vSculpt.y;
+          #endif
           ground = mix(ground, ${tones('sand', '1.0')} * 1.06, veil * (0.3 + 0.15 * asphalt));
         }
         #endif
@@ -807,17 +908,38 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         diffuseColor.rgb = ground;`)
       .replace('#include <opaque_fragment>', `
         float far = length(vViewPosition);
+        #ifdef SCULPT_GROUND
+        if (sap > 0.0) {
+          float pulse = 0.84 + 0.16 * sin(1.45 * uSurfaceTime + 4.0 * large);
+          outgoingLight += vec3(0.18, 0.009, 0.085) * sap * pulse * smoothstep(0.0, 0.6, uNight);
+        }
+        #ifdef NEAR_GROUND
+        if (far < 18.0 && uDriveSpeed < 24.0 && pixel < 0.045 && uNight < 0.3) {
+          float visible = (1.0 - smoothstep(6.0, 18.0, far)) * (1.0 - smoothstep(0.012, 0.045, pixel)) * (1.0 - smoothstep(5.0, 24.0, uDriveSpeed));
+          // Direct light already includes the local shadow, the clouds and the shade of the relief.
+          float bright = min(0.65, dot(reflectedLight.directDiffuse, vec3(0.45, 0.46, 0.09)));
+          float dust = min(1.0, sandy + 0.4 * gravel + salt) * (1.0 - coverage) * (1.0 - damp) * (1.0 - lake);
+          vec3 toEye = (vec4(normalize(vViewPosition), 0.0) * viewMatrix).xyz;
+          outgoingLight += vec3(1.0, 0.88, 0.65) * bright * visible * dust * quartz(p, toEye, uSun, pixel) * (1.0 - smoothstep(0.0, 0.3, uNight));
+        }
+        #endif
+        #endif
         bool hot = uAir.z > 0.0 && far > 70.0;
         if (hot || damp > 0.2 || lake > 0.0) {
           // Hot air bends the sky onto the flat ground far away, and puddles hold it when it has rained.
           vec3 away = (vec4(normalize(vViewPosition), 0.0) * viewMatrix).xyz;
           float level = smoothstep(0.9965, 0.9995, upright.y);
           float mirror = 0.0;
+          vec3 seen = -away;
           if (hot) {
+            #ifdef SCULPT_GROUND
+            float heat = uAir.z * max(0.8 * asphalt, max(0.75 * salt, 0.58 * sandy * rippling())) * vClouded * sunlit(vLight);
+            mirror = hotAir(vGroundPos.xz, seen, away.y, far, heat, level);
+            #else
             float shimmer = 0.006 * sin(vGroundPos.x * 0.21 + uAir.w * 5.0) + 0.004 * sin(vGroundPos.z * 0.33 - uAir.w * 7.0);
             mirror = uAir.z * smoothstep(0.034, 0.016, away.y + shimmer) * smoothstep(70.0, 210.0, far) * level * max(vRoute.z > 0.0 ? vRoute.x : 0.0, 0.75 * vSurface.y);
+            #endif
           }
-          vec3 seen = -away;
           if (damp > 0.2) {
             float grazing = 1.0 - max(away.y, 0.0);
             // A wet road is a film of water: nothing from above, the whole sky from the side.
@@ -834,14 +956,25 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
             }
           }
           if (lake > 0.0) { // a hand of water: its own colour from above, the sky broken by ripples from the side
+            #ifdef SCULPT_GROUND
+            vec3 wave = waterSlope(vGroundPos.xz, pixel, far);
+            vec3 reflected = reflect(-away, wave);
+            float ripple = (reflected.y - away.y) * 4.0;
+            vec3 up = normalize(reflected + vec3(0.0, mix(0.16, 0.36, brine), 0.0));
+            #else
             vec2 w = vGroundPos.xz * 5.3;
             float ripple = sin(w.x + uAir.w * 1.9 + sin(w.y * 0.7)) * sin(w.y * 1.3 - uAir.w * 1.4 + sin(w.x * 0.6)) * smoothstep(70.0, 6.0, far) * (1.0 - 0.7 * brine);
             // (Brine is milky with salts: it keeps its colour from the side, and what it mirrors is the blue higher up.)
             vec3 up = normalize(vec3(-away.x, abs(away.y) + mix(0.16, 0.44, brine) + 0.12 * ripple, -away.z));
+            #endif
             vec3 sky = horizon(up) * mix(vec3(1.0), vec3(0.3, 0.55, 0.86), smoothstep(0.1, 0.42, up.y));
             // (Brine is clear: what shows from above is the pale floor under it, not the dark of deep water.)
             vec3 body = mix(vec3(0.05, 0.13, 0.15) * (0.35 + dot(outgoingLight, vec3(0.6))), outgoingLight, brine);
             vec3 water = mix(body, sky, mix(0.42, 0.08, brine) + mix(0.45, 0.4, brine) * pow(1.0 - max(away.y, 0.0), 4.0) + 0.1 * ripple);
+            #ifdef SCULPT_GROUND
+            float sunPath = smoothstep(0.985, 0.9998, dot(reflected, uSun)) * sunlit(vLight) * vClouded;
+            water += uGlow * sunPath * (1.0 - uNight) * 0.66;
+            #endif
             outgoingLight = mix(outgoingLight, water, smoothstep(0.0, 0.7, lake) * 0.94);
           }
           if (mirror > 0.0) outgoingLight = mix(outgoingLight, horizon(normalize(seen)), mirror * (1.0 - lake));
@@ -857,6 +990,8 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           #ifdef USE_FOG
           if (uView > 4.5) shown = vec3(fogFactor);
           #endif
+          if (uView > 5.5) shown = vec3(max(vSculpt.x, 0.0), 0.19 * vSculpt.y, max(-vSculpt.x, 0.0));
+          if (uView > 6.5) shown = vec3(vSculpt.z, 0.0, 0.42 * vSculpt.z);
           gl_FragColor = vec4(pow(shown, vec3(0.4545)), 1.0);
         }
         #endif`)
@@ -867,6 +1002,9 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           // Wind ripples, faded out before they get smaller than a pixel.
           // (As deep whatever the look makes of the slopes of the sand, see below.)
           if (rippled > 0.0) slope = uWind * (cos(phase) + 0.35 * cos(phase * 2.0 + 0.8)) * 0.2 * rippled * uSandRelief * (1.0 - max(rut.r, rut.g));
+          #ifdef SCULPT_GROUND
+          if (swell > 0.0) slope += uWind * (cos(train) - 0.48 * cos(train * 2.0)) * 0.094 * swell * uSandRelief;
+          #endif
           #endif
           #ifdef NEAR_GROUND
           // Stones and rough rock.

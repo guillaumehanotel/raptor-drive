@@ -15,6 +15,7 @@ import type { Tile } from './survey';
 import { lend } from './gilbert/pile';
 import type { Terrain } from './terrain';
 import type { Vehicle } from './vehicle';
+import { BREEZE, DRAUGHT, SWAY_GLSL } from './wind';
 
 const REFRESH = 6; // m driven between two updates of what is drawn
 const NEAR = 48; // m, detailed meshes, which also cast real shadows
@@ -526,11 +527,7 @@ function flush(batch: Batch): void {
   batch.light.needsUpdate = batch.ground.needsUpdate = true;
 }
 
-/** Seconds, makes the plants move. */
-export const WIND_TIME: THREE.IUniform<number> = { value: 0 };
-/** Strength of the wind (1 = a breeze), then the truck: what it blows aside when it passes fast. x, z, reach in m, strength. */
-export const GUST = { uGust: { value: 1 } as THREE.IUniform<number>, uDraught: { value: new THREE.Vector4(0, 0, 1, 0) } };
-const SUPPLE = /quiver_tree|searsia|rooibos/;
+const SUPPLE = /quiver_tree|searsia|rooibos|spinifex/;
 
 /** Baked sun shade, like the terrain, wind in the plants, and sand gathered around the foot. */
 function blendWithGround(material: THREE.Material): void {
@@ -539,15 +536,15 @@ function blendWithGround(material: THREE.Material): void {
   material.onBeforeCompile = (shader) => {
     linkSky(shader);
     shader.uniforms.uSunHour = SUN_HOUR;
-    shader.uniforms.uWindTime = WIND_TIME;
+    shader.uniforms.uDraught = DRAUGHT;
     shader.uniforms.uNight = SKY.uNight;
-    Object.assign(shader.uniforms, GUST, CLOUDS);
+    Object.assign(shader.uniforms, BREEZE, CLOUDS);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         #ifdef USE_INSTANCING
           attribute vec2 instanceLight;
           attribute vec3 instanceGround;
-          uniform float uWindTime, uGust;
+          ${supple ? SWAY_GLSL : ''}
           uniform vec4 uDraught;
         #endif
         varying vec2 vPropLight;
@@ -562,17 +559,14 @@ function blendWithGround(material: THREE.Material): void {
           vPropCloud = cloudShade(instanceMatrix[3].xz);
           ${supple ? `{
             // Gusts cross the desert: neighbors bend one after the other. The foot does not move.
-            float phase = uWindTime * 1.7 - dot(instanceMatrix[3].xz, vec2(0.05, 0.11));
-            float gust = 0.6 + 0.4 * sin(uWindTime * 0.31 + phase * 0.2);
-            float bend = 0.02 * gust * uGust * min(position.y * position.y, 6.0 * position.y);
+            float bend = 0.03 * min(position.y * position.y, 6.0 * position.y);
             vec2 apart = instanceMatrix[3].xz - uDraught.xy;
             float blown = uDraught.w * exp(-dot(apart, apart) / (uDraught.z * uDraught.z)) * min(position.y, 1.5);
             // Straight aside, whatever way the plant is turned.
             vec2 push = normalize(apart + 0.001) * blown;
             transformed.xz += vec2(dot(push, instanceMatrix[0].xz), dot(push, instanceMatrix[2].xz)) / max(dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), 0.01);
             transformed.y -= 0.3 * blown;
-            transformed.x += bend * (0.5 + sin(phase));
-            transformed.z += bend * (0.5 * sin(phase * 1.37) + 0.12 * sin(phase * 5.0 + position.x * 4.0));
+            transformed.xz += sway(instanceMatrix, bend);
           }` : ''}
         #else
           vPropLight = vec2(0.0, 24.0);

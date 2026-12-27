@@ -1,4 +1,5 @@
 import { bake } from './bake';
+import { STARS_GLSL } from './atmosphere';
 import { render } from './benchmark';
 import { CLOUDS, CUMULUS_GLSL } from './clouds';
 import { GRADE } from './grade';
@@ -24,6 +25,10 @@ export const SKY = {
   uEclipse: { value: new THREE.Vector2(9, 0) }, // where the moon is in front of the sun, in radii, and how total it is
   uLow: { value: 0 }, // 1 = the sun is on the horizon
   uTime: { value: 0 }, // s
+  uStarlight: { value: 0 }, // under clear night skies
+  uStreak: { value: new THREE.Vector4(0, 0, 1, 0) },
+  uTurbulence: { value: null as THREE.Texture | null },
+  uScorch: { value: 0 }, // rising heat over the far ranges
   uCirrus: { value: 1 }, // strength of the high clouds
   uRanges: { value: new THREE.Vector4() }, // the far ranges on the horizon. x: how high they stand, y: how level their tops are, z: how strong
   uGrade: GRADE.uGrade, // read in the lab only
@@ -188,8 +193,8 @@ export function createSky(mask: THREE.Texture | null, uniforms: typeof SKY = SKY
       fragmentShader: `
         ${HORIZON_GLSL}
         uniform vec3 uZenith, uMiddle, uEmber, uBelt, uCloudNear, uCloudFar;
-        uniform float uNight, uTime, uCirrus;
-        uniform vec2 uEclipse;
+        uniform float uNight, uTime, uCirrus, uStarlight, uScorch;
+        uniform vec2 uEclipse, uCirrusDrift;
         varying vec3 vDirection;
         vec3 hash3(vec3 p) {
           p = fract(p * vec3(0.1031, 0.1030, 0.0973));
@@ -197,6 +202,7 @@ export function createSky(mask: THREE.Texture | null, uniforms: typeof SKY = SKY
           return fract((p.xxy + p.yxx) * p.zyx);
         }
         ${mask ? 'uniform sampler2D uCloudMask;' : CLOUD_GLSL}
+        ${STARS_GLSL}
         ${render.clouds ? CUMULUS_GLSL : ''}
         uniform vec4 uRanges;
         // The far ranges, too far to ever be reached: a line of crests around the horizon, the same after a full turn.
@@ -216,7 +222,7 @@ export function createSky(mask: THREE.Texture | null, uniforms: typeof SKY = SKY
           return mass * mix(peaks, tables, uRanges.y);
         }
         float cirrus(vec3 d) {
-          vec2 p = d.xz / (max(d.y, 0.0) + 0.1) + vec2(0.0021, 0.0046) * uTime;
+          vec2 p = d.xz / (max(d.y, 0.0) + 0.1) - uCirrusDrift;
           float cloud = ${mask ? 'texture2D(uCloudMask, p / 20.0 + 0.5).r' : 'density(p)'};
           return cloud * smoothstep(0.015, 0.12, d.y);
         }
@@ -243,8 +249,15 @@ export function createSky(mask: THREE.Texture | null, uniforms: typeof SKY = SKY
             float turn = atan(d.z, d.x) * 0.15915494 + 0.5;
             float foot = smoothstep(-0.001, 0.003 + 0.12 * uRanges.x, d.y) * uRanges.z;
             vec3 air = horizon(d), stone = mix(uMiddle, uZenith, 0.25) * (0.86 - 0.3 * uLow);
-            float behind = (1.0 - smoothstep(-grain, 0.0, d.y - uRanges.x * 0.6 * range(turn + 0.43, 17.0))) * foot;
-            float front = (1.0 - smoothstep(-grain, 0.0, d.y - uRanges.x * range(turn, 41.0))) * foot;
+            // Heat rising above hot flats. Confined to a strip over the horizon, never across the road.
+            float line = d.y;
+            if (uScorch > 0.0 && d.y < 0.035) {
+              vec2 airUV = vec2(38.0 * turn + uTime * 0.04, d.y * 19.0 - uTime * 0.35);
+              vec2 eddy = textureLod(uTurbulence, airUV, 0.0).rg - 0.5;
+              line += uScorch * (1.0 - smoothstep(0.005, 0.035, d.y)) * dot(eddy, vec2(0.0028, 0.0012));
+            }
+            float behind = (1.0 - smoothstep(-grain, 0.0, line - uRanges.x * 0.6 * range(turn + 0.43, 17.0))) * foot;
+            float front = (1.0 - smoothstep(-grain, 0.0, line - uRanges.x * range(turn, 41.0))) * foot;
             color = mix(color, mix(air, stone, 0.3), behind);
             color = mix(color, mix(air, stone, 0.52), front);
             ranged = max(behind, front);
@@ -253,6 +266,7 @@ export function createSky(mask: THREE.Texture | null, uniforms: typeof SKY = SKY
           float cloud = ${render.clouds ? 'cirrus(d)' : '0.0'};
           vec3 lit = mix(uCloudFar, uCloudNear, smoothstep(0.15, 0.95, side));
           lit += uGlow * mix(0.9, 0.35, uLow) * exp(-away * 5.0); // thin ice glows around the sun
+          if (uStarlight > 0.0) lit += uStarlight * vec3(0.14, 0.24, 0.42) * pow(max(0.0, -dot(d, uSun)), 12.0);
           color = mix(color, lit, min(1.0, cloud * uCirrus * mix(0.5, 0.85, uLow)) * (1.0 - 0.6 * uNight));
           vec4 heaps = ${render.clouds ? 'cumulus(d)' : 'vec4(0.0)'};
           color = mix(color, heaps.rgb, heaps.a);
@@ -274,8 +288,17 @@ export function createSky(mask: THREE.Texture | null, uniforms: typeof SKY = SKY
             float moon = dot(d, -uSun);
             float moonDisc = smoothstep(0.99966, 0.99974, moon);
             float seas = 0.75 + 0.25 * smoothstep(-0.3, 0.5, sin(d.x * 160.0 + 1.0) * sin(d.y * 210.0) + 0.5 * sin(d.z * 330.0));
-            color += uNight * smoothstep(0.03, 0.25, h) * (1.0 - max(cloud, ranged)) * (1.0 - moonDisc) * spot * step(0.93, star.z) * (0.3 + star.x) * vec3(0.85, 0.92, 1.0);
-            color += uNight * vec3(0.75, 0.85, 1.0) * (moonDisc * 1.6 * seas + pow(max(moon, 0.0), 220.0) * 0.07) * smoothstep(-0.01, 0.02, d.y);
+            float clearSky = (1.0 - max(ranged, heaps.a)) * (1.0 - min(1.0, cloud * uCirrus));
+            float shine = smoothstep(0.03, 0.25, h) * clearSky * (1.0 - moonDisc);
+            float twinkle = 1.0;
+            if (uStarlight > 0.0) {
+              twinkle += 0.12 * sin(uTime * 2.0 + 74.0 * star.y);
+              color += galaxy(d) * uStarlight * shine;
+              if (moonDisc > 0.0) seas = moonFace(d, -uSun);
+              color += uStarlight * clearSky * vec3(0.05, 0.115, 0.23) * pow(max(0.0, moon), 22.0);
+            }
+            color += uNight * shine * spot * step(0.93, star.z) * (0.3 + star.x) * twinkle * vec3(0.85, 0.92, 1.0);
+            color += uNight * clearSky * vec3(0.75, 0.85, 1.0) * (moonDisc * 1.6 * seas + pow(max(moon, 0.0), 220.0) * 0.07) * smoothstep(-0.01, 0.02, d.y);
           }
           gl_FragColor = vec4(color, 1.0);
           #include <tonemapping_fragment>

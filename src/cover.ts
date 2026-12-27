@@ -5,7 +5,7 @@ import { pure, sharesOf } from './biome-map';
 import { CLOUDS, CLOUD_SHADE_GLSL } from './clouds';
 import { dimSun, SUN_HOUR, SUNLIT_GLSL } from './ground';
 import { hash, perlin } from './noise';
-import { GUST, WIND_TIME } from './props';
+import { BREEZE, SWAY_GLSL } from './wind';
 import { linkSky, SKY } from './sky';
 import { newProbe, type Terrain } from './terrain';
 import { groundColor } from './tones';
@@ -434,13 +434,12 @@ function coverMaterial(kind: 'stone' | 'tuft' | 'shrub' | 'scrub'): THREE.Materi
   material.onBeforeCompile = (shader) => {
     linkSky(shader);
     shader.uniforms.uSunHour = SUN_HOUR;
-    shader.uniforms.uWindTime = WIND_TIME;
     shader.uniforms.uNight = SKY.uNight;
-    Object.assign(shader.uniforms, GUST, CLOUDS);
+    Object.assign(shader.uniforms, BREEZE, CLOUDS);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec2 instanceLight;
-        uniform float uWindTime, uGust;
+        ${tuft || shrub ? SWAY_GLSL : ''}
         varying vec2 vCoverLight;
         varying float vCoverCloud;
         ${CLOUD_SHADE_GLSL}`)
@@ -456,10 +455,7 @@ function coverMaterial(kind: 'stone' | 'tuft' | 'shrub' | 'scrub'): THREE.Materi
         }
         ${tuft || shrub ? `{
           // Gusts cross the desert: neighbors bend one after the other. The foot does not move.
-          float phase = uWindTime * 1.9 - dot(instanceMatrix[3].xz, vec2(0.05, 0.11));
-          float bend = ${shrub ? '0.022' : '0.07'} * (0.6 + 0.4 * sin(uWindTime * 0.31 + phase * 0.2)) * uGust * position.y * position.y;
-          transformed.x += bend * (0.6 + sin(phase));
-          transformed.z += bend * (0.5 * sin(phase * 1.37) + 0.2 * sin(phase * 5.0 + position.x * 9.0));
+          transformed.xz += sway(instanceMatrix, ${shrub ? '0.034' : '0.125'} * transformed.y * transformed.y);
         }` : ''}`);
     shader.fragmentShader = `varying vec2 vCoverLight;\nvarying float vCoverCloud;\nuniform float uNight;\n${SUNLIT_GLSL}\n${dimSun(shader.fragmentShader, 'sunlit(vCoverLight) * vCoverCloud')}`
       // Blades stand upright: under a low sun they would glow above ground that hardly gets any light. Grass is lit like its ground.

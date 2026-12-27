@@ -365,6 +365,6 @@ export abstract class Atlas {
       p.rock *= 1 - flat;
       p.reserve = Math.max(p.reserve, flat);
     }
-    p.away = away;
+    if (this.scenic) p.away = away;
   }
 }
