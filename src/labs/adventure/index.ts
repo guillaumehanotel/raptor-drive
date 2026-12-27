@@ -8,10 +8,14 @@ import { Range } from './range';
 import { dampAt, LAND, Yard } from './yard';
 import { Works } from './works';
 
+/** Where he starts: `&at=`. */
+const STARTS: Record<string, [x: number, z: number, heading: number]> = { course: [0, -4, 0], winch: [20, -5, 0.5], range: [-14, -17, Math.PI], water: [-28, -8, 0.3] };
+
 export async function open(): Promise<void> {
   const hour = askedNumber('hour', 16.6), stage = await Stage.open({ land: LAND, hour, start: { x: 14, z: -4, heading: 0 }, car: 'landcruiser' });
   const belt = new Belt(stage), grapple = new Grapple(belt), winch = new Winch(belt), carry = new Carry(belt), climb = new Climb(stage), yard = new Yard(stage, belt), works = await Works.build(stage, yard, winch, carry);
-  stage.putPete(0, -4, 0);
+  const [x, z, heading] = STARTS[asked('at', 'course')] ?? STARTS.course;
+  stage.putPete(x, z, heading);
   const quills = new Quills(belt), health = new Health(stage, { damp: dampAt }), range = new Range(stage, yard, quills, health), course = new Course(stage, yard.stops, health);
 
   const panel = new Panel('Les outils de Pete');

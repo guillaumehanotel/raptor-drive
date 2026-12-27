@@ -18,6 +18,7 @@ export class Range {
   open = 0;
   switched = false;
   /** s the mill stands still. */
+  readonly hub = new THREE.Vector3();
   jam = 0;
   private readonly plates: { mesh: THREE.Object3D; turn: number; wanted: number }[] = [];
 
@@ -135,7 +136,7 @@ export class Range {
     const { stage, yard, health } = this, x = RANGE.x - 6, z = RANGE.z - 6.5, y = LAND.height(x, z), long = 2.5;
     const arms = new Build().pole(PAINT.warning, 0.24, 1.75, {}, 0.2, 12);
     for (const s of [1, -1]) arms.pole(PAINT.timber, 0.06, long, { x: 0, y: 0.85, roll: (s * -Math.PI) / 2, ghost: true }, 0.06, 7).pole(PAINT.canvas, 0.2, 0.9, { x: s * (long - 0.95), y: 0.85, roll: (s * -Math.PI) / 2, ghost: true }, 0.2, 12);
-    const { body } = yard.mobile(arms, RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y, z)), hub = new THREE.Vector3(x, y + 1.45, z), tip = new THREE.Vector3(), turn = new THREE.Quaternion();
+    const { body } = yard.mobile(arms, RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y, z)), hub = this.hub.set(x, y + 1.45, z), tip = new THREE.Vector3(), turn = new THREE.Quaternion();
     let angle = 0, speed = 0;
     this.quills.mark({ at: hub, radius: 0.32, keeps: true, body, local: new THREE.Vector3(0, 1.45, 0), ready: () => this.jam <= 0, struck: () => { this.jam = 6; stage.sound.play('creak', hub, 0.9, 40, 0.8); } });
     stage.add({ step: (dt) => {

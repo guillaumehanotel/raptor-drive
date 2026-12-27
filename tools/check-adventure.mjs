@@ -19,13 +19,14 @@ const start = async (options = {}) => {
     document.getElementById('panel').classList.add('folded');
     const { stage, grapple } = window.__lab, { hero, world } = stage;
     // Watched at every step, whatever is played: no NaN, and his middle never inside a wall.
-    window.log = { nan: 0, inside: 0, where: '', stretch: 0, top: -99, kept: [], before: 0, was: '', states: new Set() };
+    window.log = { nan: 0, inside: 0, where: '', stretch: 0, top: -99, kept: [], before: 0, was: '', last: [], states: new Set() };
     stage.add({ after() {
       const p = hero.position, { velocity: v, at } = hero.character;
       if (![p.x, p.y, p.z, v.x, v.y, v.z].every(Number.isFinite)) log.nan++;
       if (hero.afoot && hero.state !== 'ball') world.intersectionsWithPoint({ x: at.x, y: at.y + 0.67, z: at.z }, (c) => { if (c !== hero.character.collider && c.parent()?.isDynamic() !== true && c.shapeType() !== 7) { log.inside++; log.where = `${hero.state} ${at.x.toFixed(1)} ${at.y.toFixed(1)} ${at.z.toFixed(1)}`; } return true; });
       if (hero.state === 'held' && grapple.phase === 'hung') log.stretch = Math.max(log.stretch, grapple.line.length() - grapple.length);
       if (log.was === 'held' && hero.state === 'thrown') log.kept.push([log.before, v.length()]);
+      if (log.was !== hero.state) { log.last.push(hero.state); if (log.last.length > 8) log.last.shift(); }
       log.before = v.length(); log.was = hero.state; log.top = Math.max(log.top, p.y); log.states.add(hero.state);
     } });
   });
@@ -39,7 +40,7 @@ const near = (n, digits = 2) => Number(n).toFixed(digits);
 
 const parts = {
   async grapple({ page, lab, key, put, wait, until }) {
-    await put(0, 22); await key('KeyJ'); await until(() => __lab.stage.hero.character.grounded && __lab.stage.hero.position.y > 5);
+    await put(0, 22); await until(() => __lab.belt.aimed); await key('KeyJ'); await until(() => __lab.stage.hero.character.grounded && __lab.stage.hero.position.y > 5);
     const { y, top } = await lab(() => ({ y: __lab.stage.hero.position.y, top: log.top }));
     say(`du sol au toit : pieds à ${near(y)} m, au plus haut ${near(top)} m`);
     assert.ok(y > 5.3 && y < 5.7);
@@ -122,15 +123,17 @@ await put(6.32, 33, -Math.PI / 2, { y: 0.2 }); await key('KeyE'); await until(()
     const blows = await lab(() => [__lab.health.hurt(1), __lab.health.hurt(1), __lab.health.water]); assert.deepEqual(blows, [true, false, 3]); say('un coup prend un compartiment, le suivant ne compte pas pendant le répit');
     await wait(1500); await lab(() => { __lab.health.safe = 0; __lab.health.water = 1; __lab.health.hurt(1); }); assert.ok(await lab(() => __lab.health.down > 0)); await until(() => __lab.health.down === 0, 5000); assert.equal(await lab(() => __lab.health.water), 3); assert.equal(await lab(() => __lab.stage.controls.enabled), true); say('à sec, il tombe, puis revient avec trois compartiments');
     await put(-29, -3.7, 0); await until(() => __lab.stage.actions.current?.during); await page.keyboard.down('KeyE'); await wait(3000); await page.keyboard.up('KeyE'); assert.ok(await lab(() => __lab.works.valve.open === 1));
-    await wait(6500); await put(-24, -2); await wait(400); await lab(() => { __lab.health.water = 1; }); await key('ControlLeft'); await until(() => __lab.stage.hero.state === 'rooted', 5000); await wait(3000);
+    await wait(6500); await put(-24, -2); await wait(400); await lab(() => { __lab.health.water = 1; }); await key('KeyQ'); await until(() => __lab.stage.hero.state === 'rooted', 5000); await wait(3000);
     const drunk = await lab(() => __lab.health.water); say(`enraciné 3 s dans le bassin rempli par la vanne : ${near(drunk)} compartiments sur 6`); assert.ok(drunk > 2);
   },
-  async quills({ lab, put, wait, key, page }) {
+  async quills({ lab, put, wait, key, until, page }) {
     await put(-19, -20, Math.PI); await key('KeyJ'); await wait(500); assert.equal(await lab(() => __lab.range.flipped), 1);
     await put(-12, -20, Math.PI, { pitch: 0.4 }); await key('KeyJ'); await wait(500); assert.equal(await lab(() => __lab.range.bell), 1); say('cible retournée, cloche sonnée, une épine chacune');
     await put(-29, -17, Math.PI); for (let i = 0; i < 3; i++) { await key('KeyJ'); await wait(320); } assert.equal(await lab(() => __lab.range.dummies.filter((d) => d.down > 0).length), 1); say('mannequin couché en trois épines');
     let how = null; for (const p of [0, 0.03, 0.06]) for (let i = 0; i <= 3 && !how; i++) { await put(-2.1, -24, Math.PI + i * 0.025, { pitch: p }); await page.keyboard.down('KeyJ'); await wait(260); await page.keyboard.up('KeyJ'); await wait(500); if (await lab(() => __lab.range.switched)) how = true; }
     assert.ok(how); await wait(900); await lab(() => { __lab.health.water = 2; }); await put(-9, -27); await wait(900); const water = await lab(() => __lab.health.water); say(`interrupteur touché par ricochet, la source s’ouvre : ${near(water)} compartiments`); assert.ok(water > 2.5);
+    const { x, z } = await lab(() => ({ ...__lab.range.hub })); await put(x + 1.9, z); await lab(() => { __lab.health.water = 6; __lab.health.safe = 0; }); await until(() => __lab.health.water <= 5, 5000);
+    await put(x, z + 5, Math.PI, { pitch: 0.02 }); await key('KeyJ'); await wait(700); const jammed = await lab(() => __lab.range.jam); say(`tourniquet : un compartiment perdu au passage du bras, puis bloqué d’une épine (${near(jammed, 1)} s)`); assert.ok(jammed > 0);
   },
   async course({ page, lab, put, key, until, wait }) {
     await lab(() => { localStorage.removeItem('jpl-tools.best'); __lab.course.best = 0; }); await put(0, -2); await page.keyboard.down('KeyW'); const past = (n) => page.waitForFunction((n) => __lab.stage.hero.position.z > n, n, { timeout: 9000 });
@@ -139,11 +142,18 @@ await put(6.32, 33, -Math.PI / 2, { y: 0.2 }); await key('KeyE'); await until(()
     await until(() => __lab.stage.hero.position.z > 61 && __lab.stage.hero.character.velocity.y > 0); await page.keyboard.up('KeyW'); await key('Space'); await until(() => __lab.stage.hero.position.y < 6 && __lab.stage.hero.character.grounded, 9000).catch(() => {});
     const reached = await lab(() => ({ next: __lab.course.next, z: __lab.stage.hero.position.z, y: __lab.stage.hero.position.y })); say(`parcours : ${near(reached.z, 1)} m après la passerelle, repère n° ${reached.next}`);
     assert.ok(reached.next >= 3, 'the first four marks in one go');
-    // The end from the tower, under the poncho.
-    await lab(() => { __lab.course.next = 4; }); await put(-15.5, 87, Math.PI, { y: 13.1 }); await page.keyboard.down('KeyW'); await until(() => !__lab.stage.hero.character.grounded && __lab.stage.hero.position.y < 12.6); await key('Space', 200);
-    await until(() => __lab.course.next === 0 && __lab.course.best > 0, 25000).catch(() => {});
-    const end = await lab(() => ({ next: __lab.course.next, best: __lab.course.best, p: __lab.stage.hero.position })); await page.keyboard.up('KeyW');
-    say(`du haut de la tour, sans tourner : repère ${end.next}, x ${near(end.p.x, 1)}, z ${near(end.p.z, 1)}`);
+    // The end from the tower, under the poncho, steered with the keys as a hand would: A and D for the side, W and S for the slope.
+    await lab(() => { __lab.course.next = 4; }); await put(-15.5, 86, Math.PI, { y: 13.1 }); await page.keyboard.down('KeyW'); await until(() => !__lab.stage.hero.character.grounded); await wait(330); await key('Space', 200); await page.keyboard.up('KeyW');
+    const held = new Set(), hold = async (code, on) => { if (on === held.has(code)) return; held[on ? 'add' : 'delete'](code); await page.keyboard[on ? 'down' : 'up'](code); };
+    let end;
+    for (let t = 0; t < 400; t++) {
+      end = await lab(() => { const { stage: { hero }, course, yard } = __lab, s = yard.stops[course.next], p = hero.position, v = hero.velocity; return { next: course.next, best: course.best, state: hero.state, x: p.x, y: p.y, z: p.z, turn: Math.atan2(Math.sin(Math.atan2(s.x - p.x, s.z - p.z) - Math.atan2(v.x, v.z)), Math.cos(Math.atan2(s.x - p.x, s.z - p.z) - Math.atan2(v.x, v.z))), rise: Math.atan2(s.y - p.y, Math.hypot(s.x - p.x, s.z - p.z)) }; });
+      if (!end.next || (end.state !== 'gliding' && t > 10)) break;
+      await hold('KeyA', end.turn > 0.07); await hold('KeyD', end.turn < -0.07); await hold('KeyW', end.rise < -0.24); await hold('KeyS', end.rise > -0.08); await wait(40);
+    }
+    for (const code of [...held]) await hold(code, false);
+    say(`du haut de la tour au disque, par les trois cerceaux : repère ${end.next} (0 = arrivé), ${end.state}, x ${near(end.x, 1)}, y ${near(end.y, 1)}, z ${near(end.z, 1)}, record ${near(end.best, 1)} s`);
+    assert.ok(end.next === 0 && end.best > 0 && await lab(() => Number(localStorage.getItem('jpl-tools.best')) === __lab.course.best), 'the last marks under the poncho, and the record kept');
     // Fallen in the gorge: put back.
     await lab(() => { __lab.course.back.set(0, 5.45, 36); }); await put(3, 52, 0, { y: -13 }); await until(() => __lab.stage.hero.position.y > 4, 6000); say('tombé dans la gorge : ramené au dernier repère');
   },
@@ -185,7 +195,7 @@ try {
         console.log('ok     ', name);
       } catch (error) {
         failed++;
-        console.log('FAILED ', name, error.message.split('\n').slice(0, 3).join(' '), JSON.stringify(await game.lab(() => [__lab.stage.hero.walk.ground, __lab.stage.hero.character.normal, __lab.stage.hero.character.support?.parent()?.bodyType()]).catch((e) => e.message.slice(0, 80))), JSON.stringify(await game.lab(() => ({ p: __lab.stage.hero.position, st: __lab.stage.hero.state, aim: __lab.belt.aimed?.kind, act: __lab.stage.actions.current?.label.toString().slice(0, 40), next: __lab.course.next })).catch(() => null)));
+        console.log('FAILED ', name, error.message.split('\n').slice(0, 3).join(' '), JSON.stringify(await game.lab(() => [log.last, __lab.works.level, __lab.stage.hero.walk.ground, __lab.stage.hero.character.normal, __lab.stage.hero.character.support?.parent()?.bodyType()]).catch((e) => e.message.slice(0, 80))), JSON.stringify(await game.lab(() => ({ p: __lab.stage.hero.position, st: __lab.stage.hero.state, aim: __lab.belt.aimed?.kind, act: __lab.stage.actions.current?.label.toString().slice(0, 40), next: __lab.course.next })).catch(() => null)));
         for (const code of ['KeyW', 'KeyS', 'KeyJ', 'KeyE', 'Space']) await game.page.keyboard.up(code);
         await game.lab(() => { log.nan = log.inside = 0; __lab.stage.setMode('walk'); __lab.stage.controls.enabled = true; });
       }

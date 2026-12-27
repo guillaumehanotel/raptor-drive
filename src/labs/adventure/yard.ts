@@ -76,9 +76,9 @@ export class Yard implements Part {
   }
 
   /** A ring one can hang from, on whatever holds it. */
-  private ring(build: Build, x: number, y: number, z: number, yaw = 0, perch?: THREE.Vector3): Target {
+  private ring(build: Build, x: number, y: number, z: number, yaw = 0, perch?: THREE.Vector3, reach?: number): Target {
     build.ring(PAINT.ring, 0.27, 0.055, { x, y, z, yaw });
-    return this.belt.aim({ kind: 'anchor', at: new THREE.Vector3(x, y, z), perch });
+    return this.belt.aim({ kind: 'anchor', at: new THREE.Vector3(x, y, z), perch, reach });
   }
 
   private arrow(build: Build, x: number, y: number, z: number, yaw: number): void {
@@ -140,6 +140,9 @@ export class Yard implements Part {
     b.box(PAINT.rose, 6.5, top + 0.5, 6.5, { x, y: -0.5, z }).box(PAINT.cream, 6.9, 0.2, 6.9, { x, y: top - 0.2, z }).box(PAINT.cream, 6.7, 0.18, 6.7, { x, y: 6, z });
     for (const y of [2.4, 7.6]) for (const dx of [-1.5, 1.5]) b.box(PAINT.cobalt, 1, 1.5, 0.1, { x: x + dx, y, z: z - 3.27, ghost: true }).box(PAINT.cream, 1.25, 0.12, 0.25, { x: x + dx, y: y - 0.12, z: z - 3.3, ghost: true });
     b.pole(PAINT.pipe, 0.11, top + 0.8, { x: x + 3.4, z: z - 2.6, ghost: true });
+    // Only from the crane: too high for whoever stands below.
+    b.box(PAINT.iron, 0.5, 0.12, 0.12, { x: x + 3.45, y: top - 0.24, z: z - 0.8, ghost: true });
+    this.ring(b, x + 3.68, top - 0.5, z - 0.8, Math.PI / 2, new THREE.Vector3(x + 1.6, top + 0.05, z - 0.8), 11);
     this.arrow(b, x - 1.8, top, z - 2.2, Math.PI);
     b.pole(PAINT.timber, 0.05, 3, { x: x + 2.6, y: top, z: z + 2.6 }, 0.04, 6).box(PAINT.canvas, 0.03, 0.7, 1.3, { x: x + 2.6, y: top + 2.2, z: z + 1.95, ghost: true });
 

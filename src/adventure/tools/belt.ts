@@ -73,6 +73,9 @@ export class Belt implements Part {
   aimed: Target | null = null;
   /** The one he hangs from: not to be proposed again. */
   taken: Target | null = null;
+  /** The one he just let go, and s before it is shown again: he goes on to the next one. */
+  private past: Target | null = null;
+  private pastFor = 0;
   /** What else may take the trigger first: a crate in his arms. True: it did. */
   first: ((held: boolean, tapped: boolean) => boolean) | null = null;
   private readonly tools: Tool[] = [];
@@ -122,6 +125,7 @@ export class Belt implements Part {
   }
 
   update(dt: number): void {
+    if (this.taken) { this.past = this.taken; this.pastFor = 0.9; } else this.pastFor -= dt;
     if ((this.lookIn -= dt) <= 0) { this.lookIn = LOOK.every; this.look(); }
     const { aimed, sprite } = this;
     sprite.visible = !!aimed;
@@ -146,7 +150,7 @@ export class Belt implements Part {
     for (let i = 0; i < LOOK.tries; i++) {
       let best: Target | null = null, score = Infinity;
       for (const one of this.targets) {
-        if (one === this.taken || blind.has(one) || (one.ready && !one.ready())) continue;
+        if (one === this.taken || (one === this.past && this.pastFor > 0) || blind.has(one) || (one.ready && !one.ready())) continue;
         const tool = this.toolFor(one.kind);
         if (!tool || (this.busy && this.busy !== tool)) continue;
         const away = way.copy(one.at).sub(hero.position).length();
