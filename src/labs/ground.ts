@@ -17,10 +17,16 @@ export interface Land {
   tint?(x: number, z: number): [r: number, g: number, b: number, share: number] | null;
   /** Rank of the desert in BIOMES: Sahara, Mojave, Outback, Atacama, Namib, Arizona. Mojave by default. */
   biome?: number;
+  /** Shares of the deserts at a place, where several meet: goes before `biome`. */
+  biomesAt?(x: number, z: number): Weights;
   /** m between two points where one stands. 2 by default. */
   cell?: number;
   /** m, how far it is drawn. */
   sight?: number;
+  /** Sizes of squares, each twice the one before: 4 by default. One more with each halving of `cell`. */
+  levels?: number;
+  /** How far the finest squares go, in times their half side: 1.6 by default. */
+  fine?: number;
 }
 
 const CELLS = 32, SIDE = CELLS + 1, LEVELS = 4, SOLID = 1; // each level is twice as coarse, squares twice as wide
@@ -59,7 +65,7 @@ export class LabGround {
   surface(x: number, z: number, y?: number): Surface {
     const { rock = 0, salt = 0, gravel = 0.25, heat = 0.4, asphalt = 0, dirt = 0, mud = 0 } = this.land.surface?.(x, z) ?? {};
     const paved = y !== undefined && this.deck(x, z, y) !== undefined ? 1 : asphalt;
-    return { rock, salt, gravel, heat, asphalt: paved, dirt, mud, firm: Math.max(rock, salt, gravel * 0.7, paved) * (1 - mud), biomes: this.biomes };
+    return { rock, salt, gravel, heat, asphalt: paved, dirt, mud, firm: Math.max(rock, salt, gravel * 0.7, paved) * (1 - mud), biomes: this.land.biomesAt?.(x, z) ?? this.biomes };
   }
   slick(): number { return 0; }
   blocked: (x: number, z: number) => boolean = () => false;
@@ -69,11 +75,11 @@ export class LabGround {
 
   /** Builds what is missing around the eye. `most`: squares per call, so that no image waits. */
   follow(eye: { x: number; z: number }, most = 3): number {
-    const wanted = new Map<string, [level: number, i: number, j: number, gap: number]>(), top = LEVELS - 1, wide = this.side(top);
+    const wanted = new Map<string, [level: number, i: number, j: number, gap: number]>(), top = (this.land.levels ?? LEVELS) - 1, wide = this.side(top);
     const visit = (level: number, i: number, j: number) => {
       const side = this.side(level), gap = Math.hypot(Math.max(0, i * side - eye.x, eye.x - (i + 1) * side), Math.max(0, j * side - eye.z, eye.z - (j + 1) * side));
       if (gap > this.viewDistance) return;
-      if (level && gap < NEAR * side / 2) for (let k = 0; k < 4; k++) visit(level - 1, i * 2 + (k & 1), j * 2 + (k >> 1));
+      if (level && gap < (this.land.fine ?? NEAR) * side / 2) for (let k = 0; k < 4; k++) visit(level - 1, i * 2 + (k & 1), j * 2 + (k >> 1));
       else wanted.set(`${level}:${i}:${j}`, [level, i, j, gap]);
     };
     const reach = Math.ceil(this.viewDistance / wide), ci = Math.floor(eye.x / wide), cj = Math.floor(eye.z / wide);
@@ -118,7 +124,7 @@ export class LabGround {
       const nx = heights[h - 1] - heights[h + 1], nz = heights[h - wide] - heights[h + wide], long = Math.hypot(nx, 2 * step, nz);
       normal.set([nx / long, (2 * step) / long, nz / long], k * 3);
       const { rock = 0, salt = 0, gravel = 0.25, heat = 0.4, asphalt = 0, dirt = 0, mud = 0 } = land.surface?.(x, z) ?? {};
-      const cliff = Math.max(rock, smoothstep(0.84, 0.68, (2 * step) / long)), rgb = groundColor(cliff, salt, gravel, heat, biomes);
+      const cliff = Math.max(rock, smoothstep(0.84, 0.68, (2 * step) / long)), rgb = groundColor(cliff, salt, gravel, heat, land.biomesAt?.(x, z) ?? biomes);
       const own = land.tint?.(x, z);
       if (own) for (let c = 0; c < 3; c++) rgb[c] += (own[c] - rgb[c]) * own[3];
       for (let c = 0; c < 3; c++) color[k * 3 + c] = (rgb[c] * (1 - asphalt) + [0.11, 0.1, 0.098][c] * asphalt) * (1 - 0.18 * dirt - 0.5 * mud);
