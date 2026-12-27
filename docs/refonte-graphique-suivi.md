@@ -1,5 +1,7 @@
 # Refonte graphique de l'environnement : suivi
 
+> État le plus récent : [refonte-graphique-etat.md](refonte-graphique-etat.md). Ce suivi s'arrête au matin du 27/12/2026.
+
 Document de travail permanent de la mission « refonte graphique » (consignes du 25/12/2026, recopiées dans
 `docs/mission-refonte-graphique.md`, fichier local non versé). Les idées de départ et les 74 lots viennent de
 [idees-graphismes.md](idees-graphismes.md). Pour reprendre vite après une interruption : [refonte-graphique-reprise.md](refonte-graphique-reprise.md).

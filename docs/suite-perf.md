@@ -2,16 +2,10 @@
 
 État au 24/12/2026, après la refonte du terrain. Règles et méthode : `.claude/skills/performance/SKILL.md`.
 
-## À vérifier en premier : le portable
-Aucun gain n'a encore été mesuré sur l'i7-8665U / UHD 620. Dans un terminal de son bureau (pas en SSH), sur secteur :
-
-```sh
-git clone https://github.com/guillaumehanotel/raptor-drive raptor-perf
-cd raptor-perf && npm ci && npm run measure
-```
-
-Environ 1 h pour les séries utiles, 3 h en tout ; Ctrl+C puis la même commande reprend. Rapporter
-`bench-results/measure/raptor-<machine>.json.gz`. Critères sur trois passages : p95 ≤ 35 ms, p99 ≤ 52 ms, moins d'une
+## Le portable (i7-8665U / UHD 620)
+Premières mesures le 27/12/2026, à 300 km/h, image calculée en 960×540 : jeu publié 57 images/s (p95 16,8 ms), refonte 45 à 47
+(p95 33,4 ms). Détail dans [refonte-graphique-etat.md](refonte-graphique-etat.md). Reste à faire : la série longue
+(`npm run measure`, 1 à 3 h, sur secteur, rien à côté). Critères sur trois passages : p95 ≤ 35 ms, p99 ≤ 52 ms, moins d'une
 image sur 1 000 au-delà de 70 ms, aucune au-delà de 100 ms, temps simulé ≥ 99 %, vue complète ≥ 99 % du trajet.
 
 ## Le son : dans son budget sur la tour, à mesurer ailleurs

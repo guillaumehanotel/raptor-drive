@@ -1,13 +1,9 @@
 # Refonte graphique : où reprendre
 
-> **Mission arrêtée le 27/12/2026 à la demande de Guillaume, et transmise à Codex.** Commencer par
-> [passation-refonte-codex.md](passation-refonte-codex.md) : état du dépôt, carte du code, lots classés, backlog, dette,
-> vérifications reportées. Cette fiche garde le fil des étapes et les pièges.
+> **Commencer par [refonte-graphique-etat.md](refonte-graphique-etat.md)** : ce qui est fait, mesuré et ouvert au soir du 27/12/2026.
+> Codex a repris la mission le matin du 27/12, Claude l'a continuée dans la journée. Cette fiche garde le fil des étapes et les pièges.
 >
-> - Dernier code : `85dafe6` sur `wip/refonte` (arbustes de `src/cover.ts`, **WIP**, ni entièrement vus ni mesurés).
-> - **Priorité nouvelle** : programmer le moteur et les fonctions graphiques manquantes ; regrouper les vérifications
->   visuelles plus tard. Une capture non regardée ne bloque plus un chantier codé.
-> - La documentation à jour est sur `wip/refonte` ; celle de `main` s'arrête à `9d5ee4d` (pousser `main` publie le site).
+> La documentation à jour est sur `wip/refonte` ; celle de `main` s'arrête à `9d5ee4d` (pousser `main` publie le site).
 
 Fiche courte pour une session qui arrive sans mémoire. Le détail est dans [refonte-graphique-suivi.md](refonte-graphique-suivi.md).
 

@@ -238,6 +238,8 @@ monde 177 (−1166,629 ; 3357,126), monde 42 (−5713,475 ; −670,049), monde 7
 
 ## D. Inventaire des lots
 
+> Dépassé depuis le soir du 27/12/2026 : voir [refonte-graphique-etat.md](refonte-graphique-etat.md) pour les lots repris et ceux qui restent.
+
 Classement refait d'après **le code**, pas d'après les anciennes cases du suivi : plusieurs lots notés « à faire » y ont été
 couverts par un autre (28, 29, 30, 43…). « À vérifier » veut dire codé ; la colonne « Reste à voir » dit ce que personne
 n'a encore contrôlé. Les lots 65 à 72 sont des validations : non commencés, mais sans code à écrire.
@@ -531,6 +533,8 @@ publication : ensuite, tout changement de relief demande `gen=6`.
 À ne jamais confier à deux agents à la fois : `ground.ts`, `worldgen.ts`, `biomes.ts`, `main.ts`. E2 et E10 se font seuls.
 
 ## F. Dette technique et performances
+
+> Le portable cible a été mesuré depuis : chiffres dans [refonte-graphique-etat.md](refonte-graphique-etat.md).
 
 **Matériel des mesures** : puce **intégrée** AMD de la tour (Ryzen 7 7700X), deux cœurs laissés au navigateur, Chrome sous
 Windows. **Rien n'a été mesuré sur le portable cible** (i7-8665U, **Intel UHD 620**, 32 Go, Chrome Linux, 1920×1080), nettement

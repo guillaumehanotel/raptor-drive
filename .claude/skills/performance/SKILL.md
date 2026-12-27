@@ -98,6 +98,10 @@ Un pic se voit plus qu'une moyenne : regarder le p99 et l'image la plus longue, 
 Les mesures repassent sur des shaders déjà connus du pilote. Une première visite, ou la première après un changement
 de shader, est plus lente : la vérifier à part, du chargement aux premières secondes de conduite.
 
+Pour attribuer un coût à une famille ou essayer un shader : `node tools/frame-cost.mjs` fige une image et compare en alternance, à
+0,3 ms près, en une minute. `node tools/check-lean-ground.mjs` prouve que le sol léger dessine la même image que le complet.
+three.js dessine les matières dans leur ordre de création : créer les proches avant les lointaines (1 ms sur l'UHD 620).
+
 Beaucoup d'images longues sont l'attente d'un processeur, pas du travail : `TRACE=1` sépare les deux.
 
 ## Déjà essayé, sans gain
