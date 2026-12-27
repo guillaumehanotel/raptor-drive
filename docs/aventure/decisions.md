@@ -10,3 +10,20 @@
 
 ## Propositions qui attendent un avis
 
+### Univers
+
+1. **D'où vient la Coupure.** Proposition : la plante n'est pas méchante, elle a mis l'eau de côté en attendant un ordre de livraison qui n'est jamais venu. La fin consisterait à la remettre au travail, pas à la tuer.
+2. **Où sont passés les habitants.** Proposition : endormis, desséchés, et réveillés par l'eau. Les Flétris et le Chiendent seraient des remplaçants vides, pas les habitants eux-mêmes.
+3. **L'affiche de la mairie** (« Coupure d'eau, deux heures ») : en donner la faute à Gilbert.
+4. **Le premier colis** : le levain Jean-Pierre, que Dédé nourrit depuis onze ans.
+5. **Les répliques** de `docs/univers/tranche-jouable.md`, désormais audibles en jeu dans `?first-delivery`.
+
+### Monde
+
+6. **Ne pas tout ouvrir d'un coup.** Une carte de 36 × 36 km semble trop grande à remplir : commencer par 12 à 14 km autour de La Corolle.
+7. **La carte retenue**, parmi les trois recommandées.
+
+### Jeu
+
+8. **Le style de boost** du mode Histoire : `?driving-lab` en propose trois.
+9. **La santé et l'outil offensif** : à garder, à réduire ou à abandonner. Rien n'est branché hors du laboratoire.
