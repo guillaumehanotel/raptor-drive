@@ -21,7 +21,10 @@
     "atacama-painted": {"seed": 177, "x": 1064, "z": -13976, "heading": 45, "desert": "Atacama", "what": "painted hills above the cracked salt (fifth generation only)"},
     "atacama-lagoon": {"seed": 177, "x": 966, "z": -13740, "heading": 90, "desert": "Atacama", "what": "a turquoise lagoon under the painted hills (fifth generation only)"},
     "mojave-wood": {"seed": 177, "x": 10508, "z": 21759, "heading": 135, "desert": "Mojave", "what": "a wood of Joshua trees, ancient ones in its heart (fifth generation only)"},
-    "mojave-playa": {"seed": 177, "x": 5250, "z": 18150, "heading": 185, "desert": "Mojave", "what": "a dry lake of cracked clay (fifth generation only)"}
+    "mojave-playa": {"seed": 177, "x": 5250, "z": 18150, "heading": 185, "desert": "Mojave", "what": "a dry lake of cracked clay (fifth generation only)"},
+    "mojave-stonetree": {"seed": 177, "x": 9083, "z": 16809, "heading": 180, "desert": "Mojave", "what": "a giant petrified tree above the Joshua trees (fifth generation only)"},
+    "atacama-towers": {"seed": 177, "x": 262, "z": -13830, "heading": 330, "desert": "Atacama", "what": "towers of salt on a salt flat, a root of the Chiendent behind (fifth generation only)"},
+    "atacama-root": {"seed": 177, "x": -1212, "z": -13308, "heading": 225, "desert": "Atacama", "what": "a volcano above a lagoon, a giant root of the Chiendent at its foot (fifth generation only)"}
   },
   "scenes": [
     {"name": "namib-noon", "place": "namib-start", "hour": 12, "view": "chase"},
@@ -60,6 +63,9 @@
     {"name": "atacama-painted-afternoon", "place": "atacama-painted", "hour": 16.6, "view": "chase"},
     {"name": "atacama-lagoon-afternoon", "place": "atacama-lagoon", "hour": 16.6, "view": "ground"},
     {"name": "mojave-wood-afternoon", "place": "mojave-wood", "hour": 16.6, "view": "chase"},
-    {"name": "mojave-playa-afternoon", "place": "mojave-playa", "hour": 16.6, "view": "chase"}
+    {"name": "mojave-playa-afternoon", "place": "mojave-playa", "hour": 16.6, "view": "chase"},
+    {"name": "mojave-stonetree-afternoon", "place": "mojave-stonetree", "hour": 16.6, "view": "chase"},
+    {"name": "atacama-towers-afternoon", "place": "atacama-towers", "hour": 16.6, "view": "chase"},
+    {"name": "atacama-root-afternoon", "place": "atacama-root", "hour": 16.6, "view": "chase"}
   ]
 }
