@@ -79,6 +79,8 @@ export class Relay implements Part {
   private flood = -1; // s since everything is connected
   private walkTo: { who: Folk; to: THREE.Vector3; then?: () => void } | null = null;
   private smoke = 0;
+  private leads = true;
+  readonly center: THREE.Vector3;
   private near = false;
   private tied = true;
   private turning = 0;
@@ -86,6 +88,7 @@ export class Relay implements Part {
 
   constructor(private readonly arena: Arena, private readonly options: RelayOptions) {
     const { site, winch, belt } = options, { mood } = this, { at, heading } = site;
+    this.center = at.clone().setY(at.y + 3);
     this.work = this.read();
     this.materials = { wall: wallMaterial(mood), plant: plantMaterial(mood) };
     this.talk = options.talk ?? new Talk(arena);
@@ -297,8 +300,13 @@ export class Relay implements Part {
     if (this.work.tank === this.tied) { this.tied = !this.work.tank; if (this.tied) this.options.winch.hitch(this.tankHitch); else this.options.winch.unhitch(this.tankHitch); }
   }
 
+  /** False: somebody else says what is to be done. */
+  get guided(): boolean { return this.leads; }
+  set guided(on: boolean) { this.leads = on; this.guide(); }
+
   /** The next thing to do, the closest first. */
   private guide(): void {
+    if (!this.guided) return;
     const { work, spots, objective, arena } = this;
     if (this.flood >= 0) { objective.set('Écouter'); return; }
     if (work.water) { if (work.jar === 2) objective.set(''); else objective.set(work.jar ? 'Poser le bocal devant Fernand' : 'Apporter le bocal de levain à Fernand', work.jar ? spots.sill : arena.vehicle.body.position); return; }

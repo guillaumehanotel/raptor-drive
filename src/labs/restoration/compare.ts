@@ -13,7 +13,8 @@ export async function compare(stage: Stage, relay: Relay, frame: () => void): Pr
   for (const [state, hour] of [[0, 15.8], [3, 19.25]] as [Renewal, number][]) {
     relay.jump(state);
     stage.daylight.hour = hour;
-    await settle(900);
+    stage.ground.follow(stage.camera.position, 999);
+    await settle(700);
     // The drawing is only kept until the end of its image.
     await new Promise<void>((done) => { const part = { update() { stage.remove(part); queueMicrotask(() => { stage.renderer.render(stage.scene, stage.camera); pictures.push(stage.renderer.domElement.toDataURL('image/jpeg', 0.92)); done(); }); } }; stage.add(part); });
   }

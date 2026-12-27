@@ -27,6 +27,8 @@ export interface Land {
   levels?: number;
   /** How far the finest squares go, in times their half side: 1.6 by default. */
   fine?: number;
+  /** Whether the finest squares serve at a place, a square of `side` metres around it. Everywhere without it. */
+  finest?(x: number, z: number, side: number): boolean;
 }
 
 const CELLS = 32, SIDE = CELLS + 1, LEVELS = 4, SOLID = 1; // each level is twice as coarse, squares twice as wide
@@ -43,6 +45,8 @@ export class LabGround {
   /** Decks over the ground: bridges, floors one drives on. Asked by the wheels, which otherwise take the ground below for theirs. */
   readonly decks: ((x: number, z: number, y: number) => number | undefined)[] = [];
   private readonly squares = new Map<string, Square>();
+  /** Those whose land has changed: drawn again a few at a time, the old ones staying until then. */
+  private readonly stale = new Set<string>();
   private readonly biomes: Weights;
   private readonly cell: number;
 
@@ -79,16 +83,28 @@ export class LabGround {
     const visit = (level: number, i: number, j: number) => {
       const side = this.side(level), gap = Math.hypot(Math.max(0, i * side - eye.x, eye.x - (i + 1) * side), Math.max(0, j * side - eye.z, eye.z - (j + 1) * side));
       if (gap > this.viewDistance) return;
-      if (level && gap < (this.land.fine ?? NEAR) * side / 2) for (let k = 0; k < 4; k++) visit(level - 1, i * 2 + (k & 1), j * 2 + (k >> 1));
+      if (level && gap < (this.land.fine ?? NEAR) * side / 2 && (level > 1 || (this.land.finest?.((i + 0.5) * side, (j + 0.5) * side, side) ?? true))) for (let k = 0; k < 4; k++) visit(level - 1, i * 2 + (k & 1), j * 2 + (k >> 1));
       else wanted.set(`${level}:${i}:${j}`, [level, i, j, gap]);
     };
     const reach = Math.ceil(this.viewDistance / wide), ci = Math.floor(eye.x / wide), cj = Math.floor(eye.z / wide);
     for (let j = cj - reach; j <= cj + reach; j++) for (let i = ci - reach; i <= ci + reach; i++) visit(top, i, j);
     const missing = [...wanted].filter(([key]) => !this.squares.has(key)).sort((a, b) => a[1][3] - b[1][3]);
-    for (const [key, [level, i, j]] of missing.slice(0, most)) this.squares.set(key, this.build(level, i, j));
+    // While one plays, whatever the land costs: a square at least, and no more than there is time for.
+    const start = performance.now(), late = () => most < 30 && performance.now() - start > 3;
+    let made = 0;
+    for (const [key, [level, i, j]] of missing.slice(0, most)) { if (made && late()) break; this.squares.set(key, this.build(level, i, j)); made++; }
+    if (this.stale.size && !(made && late())) for (const key of this.stale) {
+      this.stale.delete(key);
+      const one = this.squares.get(key);
+      if (!one) continue;
+      const [level, i, j] = key.split(':').map(Number);
+      this.drop(key, one);
+      this.squares.set(key, this.build(level, i, j));
+      if (late()) break;
+    }
     // The old ones leave once all the new ones are there: no hole in between.
-    if (missing.length <= most) for (const [key, one] of this.squares) if (!wanted.has(key)) this.drop(key, one);
-    return Math.max(0, missing.length - most);
+    if (missing.length <= made) for (const [key, one] of this.squares) if (!wanted.has(key)) this.drop(key, one);
+    return missing.length - made + this.stale.size;
   }
 
   /** The land has changed inside a circle (everywhere, without one). */
@@ -96,8 +112,7 @@ export class LabGround {
     for (const [key, one] of [...this.squares]) {
       const [level, i, j] = key.split(':').map(Number), side = this.side(level);
       if (Math.hypot(Math.max(0, i * side - x, x - (i + 1) * side), Math.max(0, j * side - z, z - (j + 1) * side)) > radius) continue;
-      this.drop(key, one);
-      this.squares.set(key, this.build(level, i, j));
+      if (one) this.stale.add(key);
     }
   }
 

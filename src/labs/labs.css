@@ -70,3 +70,6 @@ body.orbiting :is(#touch, #lab-speed, #prompt, #lab-action, #cylinder, #mark) { 
 #lab-list nav { display: flex; flex-wrap: wrap; gap: 4px 16px; font-weight: 600; }
 #lab-list nav :is(a, button) { min-height: 32px; display: inline-flex; align-items: center; }
 #lab-list button { padding: 0; border: 0; background: none; color: var(--amber); font: inherit; text-decoration: underline; cursor: pointer; }
+
+/* The clock of a round takes the top of the screen. */
+body:has(#round-hud:not([hidden])) #lab-say { top: 20vh; }

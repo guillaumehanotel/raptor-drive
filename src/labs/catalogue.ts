@@ -15,9 +15,10 @@ export interface Lab {
 }
 
 export const LABS: Lab[] = [
+  { id: 'first-delivery', name: 'La première livraison', about: 'Du garage de Pete aux Trois-Gouttes : une route, un relais à sec, un bocal.', state: 'Jouable', ready: true, links: [['Au garage', 'step=call'], ['Au relais', 'step=relay'], ['Après l’eau', 'step=after']], keeps: ['jpl-pilot'], load: () => import('./pilot') },
   { id: 'restoration-lab', name: 'Le relais à réhabiliter', about: 'Une station à sec, de la première racine au premier pain.', state: 'Jouable', ready: true, links: [['À sec', 'state=0&view=picture'], ['Réhabilité, au soir', 'state=3&view=picture&hour=19.35']], keeps: ['jpl-relay'], load: () => import('./restoration') },
-  { id: 'city-lab', name: 'Trois villes', about: 'La Corolle, Les Balcons et Port-à-Sec.', state: 'Essai', load: () => import('./city') },
-  { id: 'architecture-lab', name: 'Bâtiments', about: 'Les pièces dont les villes sont faites, réglables une à une.', state: 'Jouable', ready: true, load: () => import('./architecture') },
+  { id: 'city-lab', name: 'Trois villes', about: 'La Corolle, Les Balcons et Port-à-Sec.', state: 'À explorer', ready: true, links: [['La rue de l’Horloge', 'city=corolla&view=street'], ['La même, abandonnée', 'city=corolla&view=street&state=ruin'], ['Vue aérienne', 'city=corolla&view=above']], load: () => import('./city') },
+  { id: 'architecture-lab', name: 'Bâtiments', about: 'Les pièces dont les villes sont faites, réglables une à une.', state: 'Jouable', ready: true, links: [['La gamme', 'piece=all&hour=17'], ['La boulangerie, au soir', 'piece=bakery&hour=19.2']], load: () => import('./architecture') },
   { id: 'world-lab', name: 'Carte du monde fini', about: 'Un monde avec des bords : routes, villes, distances et durées de trajet.', state: 'Essai', keeps: ['jpl-realm'], load: () => import('./world') },
   { id: 'adventure-lab', name: 'Les outils de Pete', about: 'Grappin, treuil, objets à porter, santé.', state: 'Essai', keeps: ['jpl-tools'], load: () => import('./adventure') },
   { id: 'driving-lab', name: 'Conduite du mode Histoire', about: 'Un boost qui se vide, des tournées et des chronos.', state: 'Essai', keeps: ['jpl-driving'], load: () => import('./driving') },
