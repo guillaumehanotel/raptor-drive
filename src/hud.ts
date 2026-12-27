@@ -19,7 +19,7 @@ const SUGGEST_KEY = 'raptor-drive:destination';
 const KILL_TIME = 1800; // ms the count stays on a touch screen
 const BANNER_TIME = 6; // s « Replacer le véhicule » stays in the middle, then the list of the commands has it
 const BESIDE = 12; // m, closer than that the vehicle needs no mark
-const RESULT_TIME = 1.4; // s a finished jump or drift stays on screen
+const RESULT_TIME = 1.4; // s a finished drift stays on screen
 
 export interface HudState {
   hour: number;
@@ -79,7 +79,6 @@ export class Hud {
   /** The line in the middle of the screen says so. */
   banner = false;
   private saying = 0; // s
-  private air = { time: 0, left: 0 };
   private drift = { time: 0, left: 0, angle: 0 };
 
   constructor(private readonly terrain: Terrain) {
@@ -254,17 +253,7 @@ export class Hud {
   }
 
   private tricks(s: HudState, dt: number): void {
-    const { air, drift } = this;
-    if (s.airborne) {
-      if (air.left > 0) air.time = air.left = 0;
-      air.time += dt;
-    } else if (air.time > 0 && air.left <= 0) air.left = RESULT_TIME;
-    if (!s.airborne && air.left > 0 && (air.left -= dt) <= 0) air.time = 0;
-    const flying = air.time > 0.45;
-    setHidden($('air'), !flying);
-    if (flying) setText($('air-value'), `${decimal(air.time)} s`);
-    $('air').classList.toggle('done', !s.airborne);
-
+    const { drift } = this;
     if (s.drifting) {
       if (drift.left > 0) drift.time = drift.left = drift.angle = 0;
       drift.time += dt;

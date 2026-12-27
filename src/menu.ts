@@ -1,4 +1,5 @@
 import { showReleases } from './changelog';
+import { checkUpdate, watchUpdates } from './update';
 import type { Carousel } from './carousel';
 import type { XboxPad } from './gamepad';
 import { clock } from './hud';
@@ -53,6 +54,7 @@ export class Menu {
     $('open-credits').addEventListener('click', () => this.show('credits'));
     $('open-versions').addEventListener('click', () => this.show('versions'));
     showReleases();
+    watchUpdates();
     for (const back of Array.from(document.querySelectorAll('#menu .back'))) back.addEventListener('click', () => this.show(this.home));
 
     window.addEventListener('keydown', (e) => {
@@ -250,6 +252,7 @@ export class Menu {
   }
 
   private show(panel: Panel): void {
+    if (panel === 'entries') void checkUpdate();
     const from = this.panel;
     this.panel = panel;
     for (const id of PANELS) $(id).hidden = id !== panel;

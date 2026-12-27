@@ -2,6 +2,11 @@
 
 Lu par le jeu (`src/changelog.ts`) : le premier numéro est celui affiché sur l’accueil. Une ligne par nouveauté visible en jouant, écrite pour un joueur.
 
+## 15 — 2026-12-27
+
+- Bouton « Mettre à jour » sur l’accueil dès qu’une nouvelle version est en ligne, sans fermer l’application
+- La durée des sauts ne s’affiche plus
+
 ## 14 — 2026-12-27
 
 - Menu pause refait : actions, réglages rapides et sortie séparés, raccourcis utilisables, distance et vitesse de la partie

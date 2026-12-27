@@ -436,6 +436,8 @@ body:is(.pad, .touch) .keys, body:not(.pad) .buttons, body:not(.touch) .touches,
 #entries .pair { display: flex; align-items: baseline; gap: 26px; }
 .touch #entries .pair { display: contents; }
 #menu #open-versions { font-size: 20px; font-variant-numeric: tabular-nums; color: #dcdad1; }
+#menu #update { font-size: 20px; color: var(--amber); }
+#menu #update[hidden] { display: none; }
 #menu > #versions { width: min(440px, 88vw); overflow: hidden; }
 #menu > #versions:not([hidden]) { display: flex; flex-direction: column; gap: 12px; }
 #release-list { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgb(242 239 230 / 0.4) transparent; }
@@ -485,7 +487,6 @@ body:is(.pad, .touch) .keys, body:not(.pad) .buttons, body:not(.touch) .touches,
 #menu-hour { margin-top: 5px; }
 #loading:not(.hidden) ~ #menu-place, #menu[hidden] ~ #menu-place { opacity: 0; }
 /* The name of the desert speaks alone. */
-body:has(#title:not([hidden])) #air { display: none; }
 body:has(#verdict:not([hidden])) #title { opacity: 0; }
 body:has(#verdict:not([hidden])) #tricks { translate: 0 11vh; }
 

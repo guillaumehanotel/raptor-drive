@@ -47,7 +47,31 @@ const asked = async () => {
   assert.deepEqual(await page.evaluate(() => [window.__game.zombies.enabled, window.__game.zombies.kind]), [true, 'bestiary']);
   console.log('ok    ?hostiles= passe avant le réglage « Aucune »');
 };
-const results = await Promise.allSettled([...checks, asked].map((check) => check()));
+// Against a build only (`npx vite preview`): the page online names another script, the button shows up and reloads the game.
+const update = async () => {
+  for (const options of [{ viewport: { width: 1280, height: 720 } }, { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }]) {
+    const { page } = await open('', options), button = page.locator('#update');
+    await page.waitForTimeout(500);
+    if (await page.locator('script[src^="/@vite"]').count()) return console.log('--    mise à jour : à lancer sur un build');
+    assert.equal(await button.isVisible(), false, 'rien à mettre à jour');
+    const back = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.route((url) => url.pathname === new URL(address).pathname, async (route) => {
+      if (route.request().isNavigationRequest()) return route.continue();
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()).replace(/(<script type="module"[^>]*src=")[^"]+/, '$1./assets/other.js') });
+    });
+    await back();
+    await button.waitFor({ timeout: 5000 });
+    const box = await button.boundingBox(), strip = await page.locator('#garage').boundingBox(), { width } = page.viewportSize();
+    assert.ok(box.x >= 0 && box.x + box.width <= width && box.y + box.height <= strip.y + 1, `le bouton tient à l’écran (${JSON.stringify([box, strip])})`);
+    if (shots) await page.screenshot({ path: `${shots}/update-${width}.png` });
+    await page.evaluate(() => { window.before = true; });
+    await Promise.all([page.waitForEvent('load', { timeout: 30000 }), options.hasTouch ? button.tap() : button.click()]);
+    assert.equal(await page.evaluate(() => window.before), undefined);
+  }
+  console.log('ok    mise à jour');
+};
+const results = await Promise.allSettled([...checks, asked, update].map((check) => check()));
 await browser.close();
 for (const { reason } of results) if (reason) console.error('ÉCHEC', reason.message);
 process.exit(results.some(({ reason }) => reason) ? 1 : 0);

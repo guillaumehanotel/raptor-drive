@@ -497,6 +497,8 @@ l'autre. Un appui sur une touche du clavier ou de la manette les cache, un doigt
 - Sur Android, « Mode Libre » et « Reprendre la partie » passent en plein écran, et couchent l'image sur un téléphone. Pas sur iPad : y glisser un doigt vers le bas quitte le plein écran.
 - **Installer le jeu** : menu du navigateur → « Ajouter à l'écran d'accueil » (sur iPhone et iPad : Partager → « Sur l'écran d'accueil »). Il s'ouvre alors
   sans barre d'adresse (`public/manifest.webmanifest`). Icônes : `node tools/build-icons.mjs`. Pas de mode hors ligne.
+  Sans bouton « recharger », c'est l'accueil qui propose « Mettre à jour » (`src/update.ts`) : le script d'entrée de la page en ligne n'a plus le même nom.
+  Regardé à l'affichage de l'accueil et au retour dans l'application. Test : `npx vite preview`, puis `node tools/check-versions.mjs http://localhost:4173/`.
 - Petits écrans : fin de `src/style.css`. Debout, le menu place le véhicule entre le titre et les boutons (`covered` dans `src/menu-camera.ts`).
 - Les boutons réagissent au doigt posé (`onTap`), jamais à `click` : un navigateur n'en produit pas quand un autre doigt tient déjà Gaz.
 
