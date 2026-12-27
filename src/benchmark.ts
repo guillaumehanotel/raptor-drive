@@ -67,6 +67,7 @@ export const render = {
   lod: !reference && !flags.has('full-detail'),
   diffuse: flags.has('diffuse'),
   tracks: !flags.has('no-tracks'),
+  trackWear: !flags.has('no-track-wear'),
   compactTracks: !reference && !flags.has('old-tracks'),
   anisotropy: flags.has('linear') ? 1 : 8,
   shadows: flags.has('no-shadows') ? 0 : flags.has('small-shadows') ? 1024 : 2048,

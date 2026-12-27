@@ -860,7 +860,7 @@ async function main(): Promise<void> {
     spray.update(dt, camera, pixels, vehicle.body);
     const outside = away - vehicle.extent.getSize(new THREE.Vector3()).length() / 2;
     detail.update(seated ? 0 : outside * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / pixels);
-    if (render.tracks) perf.pass('tracks', () => tracks.render(renderer, x, z));
+    if (render.tracks) perf.pass('tracks', () => tracks.render(renderer, x, z, dt, events.weather, terrain));
 
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(vehicle.body.quaternion);
     if (!menu.started) hud.prepare(x, z);
