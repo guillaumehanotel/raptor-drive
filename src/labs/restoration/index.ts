@@ -3,6 +3,7 @@ import { Belt, Climb, Grapple, Winch } from '../../adventure/tools';
 import { Mood } from '../../architecture/material';
 import { Builder } from '../../architecture/mesh';
 import { Model } from '../../architecture/model';
+import { underLamps } from '../../garage';
 import { moss, paving, Relay, shape, type Site } from '../../relay';
 import { skyline } from '../../relay/draw';
 import { world } from '../../relay/site';
@@ -37,6 +38,7 @@ export async function open(): Promise<void> {
   let states: { set(value: string): void } | null = null;
   relay = new Relay(stage, { site, belt, winch, key: 'jpl-relay', refresh: (x, z, r) => stage.ground.refresh(x, z, r), onChange: (state) => states?.set(String(state)) });
   shadeGround(stage.ground, relay.mood);
+  underLamps(relay.mood, vehicle.body, stage.hero.figure.root);
   await relay.bake();
 
   // The town behind, too far to go there.

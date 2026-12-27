@@ -5,7 +5,7 @@ import { Belt, Climb, Grapple, Winch } from '../../adventure/tools';
 import { Mood } from '../../architecture/material';
 import { Builder } from '../../architecture/mesh';
 import { Model } from '../../architecture/model';
-import { buildGarage } from '../../garage';
+import { buildGarage, underLamps } from '../../garage';
 import { Roadside } from '../../pilot/roadside';
 import { read, STEPS, Story, type Step } from '../../pilot/story';
 import { drive, layOut, onRoad, yard } from '../../pilot/way';
@@ -57,6 +57,12 @@ export async function open(): Promise<void> {
 
   const garageOnly = stage.scene.children.filter((one) => !bare.has(one) && !relayOnly.includes(one));
   farAway(stage, [[relayOnly, site.at], [garageOnly, new THREE.Vector3(way.garage.at.x, way.garage.at.y, way.garage.at.z)]]);
+
+  // Pete and his vehicle are lit by the place they are closest to.
+  const worn = new Mood(), wear = ({ uniforms }: Mood) => { const own = worn.uniforms as Record<string, { value: unknown }>; for (const [name, one] of Object.entries(uniforms)) own[name].value = one.value; };
+  underLamps(worn, vehicle.body, stage.hero.figure.root);
+  wear(garage.mood);
+  stage.add({ update() { wear(near(stage.focus.x, stage.focus.z, 300) ? relay!.mood : garage.mood); } });
 
   // The roads take the height of what was levelled.
   const levelled = Object.create(realm, { height: { value: (x: number, z: number) => height(x - center.x, z - center.z) } }) as Realm, ways = new Ways(stage, levelled, center, SIGHT - 400);
