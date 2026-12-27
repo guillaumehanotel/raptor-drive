@@ -78,6 +78,7 @@ export const render = {
   temporal: flags.has('temporal'),
   glow: flags.has('glow'),
   msaa: !flags.has('no-aa') && !reconstruct,
+  leanGround: !reference && !flags.has('full-ground'), // a lighter shader where there is no water and by day
   // Whole families of things, taken out to see what each one costs.
   ground: !flags.has('no-ground'),
   props: !flags.has('no-props'),
@@ -99,6 +100,7 @@ export const render = {
   plumes: !flags.has('no-plumes'),
   nightSky: !flags.has('no-night-sky'),
   mist: !flags.has('no-mist'),
+  dust: !flags.has('no-dust'), // sand lying on the buildings and the wrecks
   sandTones: !flags.has('plain-sand'), // wide stretches and drifts of colour in the sand
   grade: !flags.has('no-grade'), // the tone curve of the look
 };

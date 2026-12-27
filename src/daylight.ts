@@ -61,7 +61,7 @@ export class Daylight {
   private revision = -1; // of the look these moods were made from
   /** Share of each desert around the eye, and what they make of the air together. */
   private readonly shares: number[] = [];
-  private readonly here: Air = { sky: [1, 1, 1], haze: [1, 1, 1], sun: [1, 1, 1], cirrus: 1, cumulus: 0, ranges: [0, 0] };
+  private readonly here: Air = { sky: [1, 1, 1], haze: [1, 1, 1], sun: [1, 1, 1], cirrus: 1, cumulus: 0, towers: 400, ranges: [0, 0] };
   private readonly sand = new THREE.Color().copy(SAND);
   private placed = true; // the look has something that depends on the place
   private moved = 0; // how much the place has changed since the reflections were drawn
@@ -105,7 +105,7 @@ export class Daylight {
     this.waited += dt;
     // Clouds the weather asks for come on top of those of the place; under the moon they cast nothing.
     const cover = Math.min(0.85, look.sky.cumulus * this.here.cumulus + 0.5 * ASKED.clouds), lit = THREE.MathUtils.smoothstep(this.elevation, 0, 9);
-    moveClouds(dt, around, SUN, cover, Math.min(0.95, look.sky.shade + 0.15 * ASKED.clouds) * lit);
+    moveClouds(dt, around, SUN, cover, Math.min(0.95, look.sky.shade + 0.15 * ASKED.clouds) * lit, this.here.towers + 500 * ASKED.clouds);
     if (Math.abs(this.hour - this.drawnHour) * 15 > STEP || this.revision !== lookState.revision) this.turn();
 
     // Move the shadow camera by whole shadow-map texels, otherwise shadow edges shimmer while driving.
@@ -136,6 +136,7 @@ export class Daylight {
     for (const key of ['sky', 'haze', 'sun'] as const) here[key].fill(total ? 0 : 1);
     here.cirrus = total ? 0 : 1;
     here.cumulus = 0;
+    here.towers = total ? 0 : 400;
     here.ranges.fill(0);
     for (let n = 0; n < shares.length && total; n++) {
       const air = look.airs[n], share = shares[n] / total;
@@ -143,6 +144,7 @@ export class Daylight {
       for (const key of ['sky', 'haze', 'sun'] as const) for (let i = 0; i < 3; i++) here[key][i] += share * air[key][i];
       here.cirrus += share * air.cirrus;
       here.cumulus += share * air.cumulus;
+      here.towers += share * air.towers;
       for (let i = 0; i < 2; i++) here.ranges[i] += share * air.ranges[i];
     }
     this.sand.copy(SAND);

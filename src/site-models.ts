@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { loadModel } from './loading';
-import { linkSky } from './sky';
+import { dusted } from './dust';
 
 // Models that replace the boxes of buildSite, with levels of detail: tools/build-sites.mjs, and assets/sites/wreck for the pick-ups.
 // Until they are loaded, or if loading fails, buildSite keeps the boxes.
@@ -23,7 +23,7 @@ export const SITE_FILES = [...new Set(packs.flatMap((pack) => LEVELS.map((level)
 const scenes = new Map<string, THREE.Object3D>();
 
 function prepare(material: THREE.Material): void {
-  material.onBeforeCompile = linkSky;
+  material.onBeforeCompile = dusted;
   // The exporter may leave filters unset: tiled asphalt and concrete need mipmaps to avoid moiré.
   for (const value of Object.values(material)) {
     if (!(value instanceof THREE.Texture)) continue;

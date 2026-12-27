@@ -12,7 +12,7 @@ import { BREEZE } from './wind';
 const TILE = 9000; // m, the field repeats after this
 const SIZE = 512;
 const BASE = 1400; // m above the eye
-const THICK = 400; // m from the base to the top
+const THICK = 400; // m from the base to the top, unless the desert has its own kind of clouds
 const LAYERS = 4; // slices between the two: the base hides the top from below, the top shows from the side
 const DOME = 60000; // m, radius of the round sky they lie on: at the horizon they are 13 km away, not at infinity
 const SPEED = 9; // m/s
@@ -22,6 +22,8 @@ const BLURS = 6; // levels of blur of the field the sky may read
 const LUMPS = 0.1; // how much the small heaps dent the outline of the large ones
 const SIDE = 0.011; // tiles: how far apart the two densities that tell which side of a heap faces the sun
 const SLOPE = 1.1; // what the difference of density across that distance is multiplied by, to fit in a byte
+
+const summit = (thick: number): number => 2 * DOME * (BASE + thick) + (BASE + thick) ** 2;
 
 export const CLOUDS = {
   uCloudMap: { value: null as THREE.Texture | null },
@@ -35,6 +37,8 @@ export const CLOUDS = {
   uCirrusDrift: { value: new THREE.Vector2() },
   /** Per level of blur: density above which there is a cloud, and share of the contrast the blur has left. */
   uCloudLevels: { value: Array.from({ length: BLURS }, () => new THREE.Vector2(2, 1)) },
+  /** What the distance to the tops of the clouds is made of: see `CUMULUS_GLSL`. */
+  uCloudTop: { value: summit(THICK) },
   uCloudLit: { value: new THREE.Color(1, 1, 1) },
   uCloudDark: { value: new THREE.Color(0.5, 0.55, 0.65) },
 };
@@ -57,6 +61,7 @@ export const CUMULUS_GLSL = `
   uniform vec2 uCloudEye;
   uniform vec2 uCloudLevels[${BLURS}];
   uniform vec3 uCloudLit, uCloudDark;
+  uniform float uCloudTop;
   vec4 cumulus(vec3 d) {
     vec4 seen = vec4(0.0);
     if (uCumulus.w > 0.0 && d.y > 0.004) {
@@ -65,7 +70,7 @@ export const CUMULUS_GLSL = `
       if (uStarlight > 0.0 && uSun.y < -0.07) toSun = -toSun;
       float facing = 0.0, under = r * r * d.y * d.y;
       vec2 base = d.xz * ((sqrt(under + ${(2 * DOME * BASE + BASE * BASE).toFixed(1)}) - r * d.y) / ${TILE.toFixed(1)});
-      vec2 top = d.xz * ((sqrt(under + ${(2 * DOME * (BASE + THICK) + (BASE + THICK) * (BASE + THICK)).toFixed(1)}) - r * d.y) / ${TILE.toFixed(1)});
+      vec2 top = d.xz * ((sqrt(under + uCloudTop) - r * d.y) / ${TILE.toFixed(1)});
       // Seen from the side, a slice is far aside of the one below: each is blurred by as much, and they melt into one flank
       // instead of showing as a pile of plates. Right above, nothing is blurred.
       float blur = clamp(log2(max(1.0, length(top - base) * ${(SIZE / (LAYERS - 1)).toFixed(1)})), 0.0, ${(BLURS - 1).toFixed(1)});
@@ -205,9 +210,10 @@ export function cloudShade(x: number, z: number): number {
 const drift = new THREE.Vector2();
 /**
  * Once per image. `cover`: share of the sky under clouds, 0..1. `shade`: share of the sun they take from the ground.
- * `sun`: unit vector toward it.
+ * `sun`: unit vector toward it. `thick`: m from their base to their top.
  */
-export function moveClouds(dt: number, eye: { x: number; z: number }, sun: { x: number; y: number; z: number }, cover: number, shade: number): void {
+export function moveClouds(dt: number, eye: { x: number; z: number }, sun: { x: number; y: number; z: number }, cover: number, shade: number, thick = THICK): void {
+  CLOUDS.uCloudTop.value = summit(thick);
   const wind = BREEZE.uFlow.value, run = dt * SPEED * Math.min(wind.z, 2.4), ice = CLOUDS.uCirrusDrift.value;
   drift.x = (drift.x + run * wind.x) % TILE;
   drift.y = (drift.y + run * wind.y) % TILE;

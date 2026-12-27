@@ -26,6 +26,7 @@ export interface Air {
   sun: Tint; // on the light of the sun
   cirrus: number; // share of the high clouds it keeps
   cumulus: number; // share of its sky under heaps of cloud, 0..1
+  towers: number; // m, how thick those heaps are: 150 = a thin sheet, 1000 = the towers of the monsoon
   ranges: [number, number]; // the far ranges on its horizon: how high they stand (the sine of the angle), and how level their tops are (0 = peaks, 1 = tablelands)
 }
 
@@ -77,7 +78,7 @@ const mood = (at: number, sun: number, bounce: number, ...colors: number[]): Moo
   at, sun, bounce, ...(Object.fromEntries(MOOD_COLORS.map((name, i) => [name, colors[i] ?? 0])) as Record<MoodColor, number>),
 });
 const DESERTS = 6;
-const still = (): Air => ({ sky: [1, 1, 1], haze: [1, 1, 1], sun: [1, 1, 1], cirrus: 1, cumulus: 0.2, ranges: [0, 0] });
+const still = (): Air => ({ sky: [1, 1, 1], haze: [1, 1, 1], sun: [1, 1, 1], cirrus: 1, cumulus: 0.2, towers: 400, ranges: [0, 0] });
 
 /** The game as it was before the overhaul: kept to compare with, and so that nothing changes by accident. */
 const LEGACY: Look = {
@@ -112,22 +113,22 @@ const derive = (base: Look, change: Change): Look => {
 };
 /** The six deserts, in the order of BIOMES. */
 const airs = (sahara: Air, mojave: Air, outback: Air, atacama: Air, namib: Air, arizona: Air): Air[] => [sahara, mojave, outback, atacama, namib, arizona];
-const air = (sky: Tint, haze: Tint, sun: Tint, cirrus: number, cumulus: number, ranges: [number, number]): Air => ({ sky, haze, sun, cirrus, cumulus, ranges });
+const air = (sky: Tint, haze: Tint, sun: Tint, cirrus: number, cumulus: number, towers: number, ranges: [number, number]): Air => ({ sky, haze, sun, cirrus, cumulus, towers, ranges });
 
 /** What each desert does to its air, the same under the three directions. */
 const AIRS = airs(
   // Sahara: dust in the air, a pale sky, hardly a cloud. Far off, the low edge of a plateau of stone.
-  air([1.06, 1.02, 0.94], [1.04, 1, 0.9], [1.02, 1, 0.96], 0.7, 0.04, [0.02, 0.4]),
+  air([1.06, 1.02, 0.94], [1.04, 1, 0.9], [1.02, 1, 0.96], 0.7, 0.04, 220, [0.02, 0.4]),
   // Mojave: dry and clear, a few heaps in the afternoon. A basin between jagged ranges.
-  air([0.86, 0.93, 1.05], [0.93, 0.97, 1.06], [1.02, 1, 0.96], 0.5, 0.2, [0.06, 0]),
+  air([0.86, 0.93, 1.05], [0.93, 0.97, 1.06], [1.02, 1, 0.96], 0.5, 0.2, 420, [0.06, 0]),
   // Outback: red dust on the horizon under a deep sky. Old ranges worn down to long level lines.
-  air([0.94, 0.98, 1.06], [1.08, 0.97, 0.9], [1.03, 0.99, 0.95], 0.35, 0.14, [0.022, 0.9]),
+  air([0.94, 0.98, 1.06], [1.08, 0.97, 0.9], [1.03, 0.99, 0.95], 0.35, 0.14, 560, [0.022, 0.9]),
   // Atacama: thin air of the heights, the darkest and purest sky, a cold light. The wall of the Andes.
-  air([0.68, 0.81, 1.02], [0.8, 0.9, 1.05], [0.99, 1, 1.03], 0.25, 0.02, [0.085, 0]),
+  air([0.68, 0.81, 1.02], [0.8, 0.9, 1.05], [0.99, 1, 1.03], 0.25, 0.02, 260, [0.085, 0]),
   // Namib: the mist of the coast, apricot. The escarpment inland.
-  air([1.02, 1, 0.98], [1.06, 0.99, 0.93], [1.03, 1, 0.95], 0.6, 0.07, [0.035, 0.2]),
+  air([1.02, 1, 0.98], [1.06, 0.99, 0.93], [1.03, 1, 0.95], 0.6, 0.07, 170, [0.035, 0.2]),
   // Arizona: the clouds of the monsoon over the red rock. Tablelands, one behind the other.
-  air([0.94, 0.99, 1.06], [1, 0.99, 1.02], [1.01, 1, 0.98], 0.45, 0.28, [0.045, 1]),
+  air([0.94, 0.99, 1.06], [1, 0.99, 1.02], [1.01, 1, 0.98], 0.45, 0.28, 950, [0.045, 1]),
 );
 
 /** A: sunny. A bright golden day, warm dust in the air, soft shade. */

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { dusted } from './dust';
 import { linkSky } from './sky';
 import { loadModel } from './loading';
 import { SETTLED, SETTLED_GLSL } from './settled-sand';
@@ -77,7 +78,7 @@ export async function loadKit(): Promise<void> {
           const { name, map } = source;
           if (map) map.anisotropy = 4;
           material = new THREE.MeshLambertMaterial({ name, map, side: THREE.DoubleSide, color: 0xffffff });
-          material.onBeforeCompile = linkSky;
+          material.onBeforeCompile = dusted;
           made.set(source, material);
         }
         return material;
