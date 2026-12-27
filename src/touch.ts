@@ -26,12 +26,12 @@ const PEDALS: [Pedal, string, string][] = [
 ];
 /** The rest is in the pause: the screen of a phone belongs to the desert. */
 const ACTIONS: [Command, string, string][] = [
-  ['help', 'Pause', pauseIcon], ['radio', 'Choisir une radio', radioIcon], ['horn', 'Klaxonner', hornIcon],
+  ['pause', 'Pause', pauseIcon], ['radio', 'Choisir une radio', radioIcon], ['horn', 'Klaxonner', hornIcon],
 ];
 /** The same drawings for the help. */
 export const TOUCH_ICONS = {
   throttle: throttleIcon, reverse: brakeIcon, handbrake: handbrakeIcon, boost: boostIcon,
-  help: pauseIcon, radio: radioIcon, horn: hornIcon,
+  pause: pauseIcon, radio: radioIcon, horn: hornIcon,
   door: doorIcon, jump: jumpIcon, ability: abilityIcon, fire: fireIcon,
 };
 type Move = 'jump' | 'ability' | 'door' | 'fire';

@@ -26,7 +26,7 @@ export interface WalkInput {
   fireTap: boolean;
 }
 
-export type Command = 'reset' | 'recenter' | 'view' | 'newWorld' | 'help' | 'horn' | 'map' | 'radio';
+export type Command = 'reset' | 'recenter' | 'view' | 'newWorld' | 'help' | 'horn' | 'map' | 'radio' | 'pause' | 'photo';
 /** What is in the hands of the player: the labels follow. */
 export type Device = 'keys' | 'pad' | 'touch';
 
@@ -39,7 +39,7 @@ const DRIVE_KEYS = {
   handbrake: ['Space'],
   boost: ['ShiftLeft', 'AltLeft'],
 };
-const COMMAND_KEYS: Record<string, Command> = { KeyR: 'reset', KeyC: 'recenter', KeyV: 'view', KeyN: 'newWorld', KeyH: 'help', KeyG: 'horn' };
+const COMMAND_KEYS: Record<string, Command> = { KeyR: 'reset', KeyC: 'recenter', KeyV: 'view', KeyN: 'newWorld', KeyH: 'help', KeyG: 'horn', KeyP: 'photo' };
 const RADIO_KEY = 'KeyE';
 const WALK_KEYS = {
   sprint: ['ShiftLeft', 'ShiftRight'],
@@ -74,7 +74,7 @@ export class Controls {
   ctrlSafe = true;
   /** The menu is open: it has the keys and the buttons. */
   enabled = false;
-  /** The large map or the help is open: same thing, for a moment. */
+  /** The large map, the help, the pause or the photo mode is open: same thing, for a moment. */
   paused = false;
   /** Physically down, whatever the game makes of it, mouse button included: for the keys drawn on the screen. */
   private readonly hands = new Set<string>();
@@ -98,7 +98,7 @@ export class Controls {
       if (!e.repeat) this.touched(e.code);
       const command = isMapKey(e) ? 'map' : COMMAND_KEYS[e.code];
       if (e.code === 'KeyW' && !e.ctrlKey) this.ctrlSafe = e.key.toLowerCase() !== 'w';
-      if (!this.enabled && command !== 'newWorld') return;
+      if (this.paused || (!this.enabled && command !== 'newWorld')) return;
       if (e.code === 'ControlLeft' && !this.ctrlSafe) return;
       if (held.has(e.code)) {
         e.preventDefault();

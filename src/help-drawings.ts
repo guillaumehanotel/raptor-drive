@@ -128,7 +128,7 @@ export function drawTablet(afoot = false): { root: SVGElement; keys: Drawn[] } {
     part(`touch-${name}`, 'rect', { x, y, width, height, rx: 6 }, TOUCH_ICONS[name], x + width / 2, y + height / 2, Math.min(width, height) * 0.62);
   part('touch-scene', 'rect', { x: 210, y: 90, width: 210, height: 220, rx: 14 });
   const ring = (name: keyof typeof TOUCH_ICONS, cx: number, cy: number, r: number) => part(`touch-${name}`, 'circle', { cx, cy, r }, TOUCH_ICONS[name], cx, cy, r * 1.2);
-  block('help', 400, 34, 38, 38);
+  block('pause', 400, 34, 38, 38);
   block('radio', 446, 34, 38, 38);
   ring('horn', 52, 212, 20);
   part('touch-map', 'circle', { cx: 556, cy: 80, r: 50 });

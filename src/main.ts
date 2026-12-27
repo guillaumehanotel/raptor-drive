@@ -35,6 +35,8 @@ import { Hud } from './hud';
 import { WorldMap } from './world-map';
 import { PHONE } from './device';
 import { TouchSettings } from './touch-settings';
+import { Mute } from './mute';
+import { keepPicture, Photo } from './photo';
 import { Controls } from './input';
 import { onTap } from './touch';
 import { Daylight, randomHour } from './daylight';
@@ -134,6 +136,8 @@ async function loadStations(): Promise<Station[]> {
   }
 }
 
+const PHOTO = { least: 2560, most: 4096 }; // points on the long side of a picture
+const STILL_TIME = 400; // ms a waiting game keeps drawing after a change
 const TOGETHER = 18; // m between Pete and his vehicle: closer, the menu shows the vehicle
 const STANDING = new THREE.Box3(new THREE.Vector3(-0.9, 0, -0.9), new THREE.Vector3(0.9, 1.9, 0.9));
 
@@ -392,6 +396,8 @@ async function main(): Promise<void> {
     view: () => { if (!hero?.out) follow.toggle(); },
     newWorld: leaveWorld,
     help: () => openHelp(),
+    pause: () => menu.hold(),
+    photo: () => openPhoto(),
     horn: () => { if (hero?.out) hero.whistle(); else events.honk(); },
     map: () => openMap(),
     radio: () => { if (!hero?.out) radio?.pick(); },
@@ -405,6 +411,7 @@ async function main(): Promise<void> {
   const ears = new Ears(vehicle, world, terrain);
   props.onKnock = (material, strength, at) => ears.hit(material, strength, at);
   const audio = new GameAudio(player, (event, data) => journal.event(event, data));
+  new Mute(audio);
   const zombies = new Zombies(scene, world, terrain, audio, () => {
     for (const kit of garage.values()) kit.dirt.clearBlood();
   });
@@ -415,7 +422,7 @@ async function main(): Promise<void> {
   const loudness = () => player?.duck(voices * nearness);
   const events = new Events(scene, world, terrain, debris, zombies, audio, daylight, (share) => { voices = share; loudness(); });
   events.init(!!bench);
-  document.querySelector('#new-world')!.addEventListener('click', leaveWorld);
+  document.querySelector('#new-world')!.addEventListener('click', () => { menu.resume(); leaveWorld(); });
   const hud = new Hud(terrain);
   const gilbert = new Gilbert(scene, world, terrain, debris, spray, events.sound, (kind, strength, at) => ears.hit(kind, strength, at), (lines) => hud.say(lines), (speed) => {
     if (hero?.out) return hero.shove(0, speed, 0);
@@ -432,11 +439,20 @@ async function main(): Promise<void> {
   const walker = () => (hero?.out ? hero : null);
   /** Where the player is: the world lives around this point. The vehicle may be far from it. */
   const focus = () => walker()?.position ?? vehicle.body.position;
-  const map = new WorldMap(hud, (open) => {
-    if (open) hero?.rest();
-    controls.paused = open;
-    audio.hush(open);
-  }, travel);
+  /** ms, until when the picture of a game that waits is drawn again. */
+  let drawing = 0;
+  const redraw = () => { drawing = performance.now() + STILL_TIME; };
+  /** Something covers the game, or not any more. `held`: keys still down, which the game must not take for its own. */
+  const settle = (held?: string[]) => {
+    const busy = map.isOpen || help.isOpen || photo.isOpen || menu.paused;
+    if (busy) hero?.rest();
+    controls.paused = busy;
+    if (held) controls.release(held);
+    if (held && !busy) controls.pad.hush(); // the button that closed it is still down
+    audio.hush(busy);
+    redraw();
+  };
+  const map = new WorldMap(hud, () => settle(), travel);
   const openMap = () => {
     if (!menu.started || storm.blowing || radio?.isOpen) return;
     const { x, z } = focus(), there = vehicle.body.position, on = walker();
@@ -452,18 +468,67 @@ async function main(): Promise<void> {
   };
   document.getElementById('play')!.addEventListener('click', () => { touchSettings.wake(); fillScreen(); });
   document.getElementById('resume')!.addEventListener('click', () => { if (menu.started) fillScreen(); });
-  document.getElementById('pause-view')!.addEventListener('click', () => follow.toggle());
-  document.getElementById('pause-reset')!.addEventListener('click', putBack);
   const help = new Help((open, held) => {
-    if (open) hero?.rest();
-    controls.paused = open;
-    controls.release(held);
-    audio.hush(open);
+    settle(held);
+    if (!open && menu.paused) document.getElementById('pause-help')!.focus({ preventScroll: true });
   });
   const openHelp = () => {
     if (menu.departing || storm.blowing || radio?.isOpen || map.isOpen) return;
     help.open(menu.started, !!hero?.out);
   };
+  const regions = new Regions(terrain);
+  // What the photo mode changes, given back when it closes.
+  let before = { hour: 0, near: 0, fov: 0, inside: false, reduced: 0, at: new THREE.Vector3(), turn: new THREE.Quaternion() };
+  const photo = new Photo((x, z) => terrain.height(x, z), (open, held) => {
+    if (!open) {
+      camera.position.copy(before.at);
+      camera.quaternion.copy(before.turn);
+      camera.near = before.near;
+      camera.fov = before.fov;
+      camera.updateProjectionMatrix();
+      follow.inside = before.inside;
+      daylight.hour = before.hour;
+      landscape.limit(before.reduced);
+    }
+    settle(held);
+    if (!open && menu.paused) document.getElementById('pause-photo')!.focus({ preventScroll: true });
+  });
+  const openPhoto = () => {
+    if (!menu.started || menu.progress < 1 || storm.blowing || radio?.isOpen) return;
+    before = { hour: daylight.hour, near: camera.near, fov: camera.fov, inside: follow.inside, reduced: landscape.reduced, at: camera.position.clone(), turn: camera.quaternion.clone() };
+    if (follow.inside && !hero?.out) { // nobody photographs a dashboard: from behind the vehicle
+      follow.inside = false;
+      follow.update(vehicle.body, vehicle.viewHeading, vehicle.speed, 0, 0);
+    }
+    landscape.limit(0);
+    photo.open(camera, focus(), daylight.hour);
+  };
+  /** The picture alone, larger than the screen and with everything in it. */
+  const takePhoto = () => {
+    const { innerWidth: w, innerHeight: h } = window, long = Math.max(w, h) * Math.min(window.devicePixelRatio, 2);
+    resolution.hold(Math.min(PHOTO.most, renderer.capabilities.maxTextureSize, Math.max(PHOTO.least, long)));
+    drawStill(1);
+    // At once: the browser forgets the picture at the end of this task.
+    canvas.toBlob((blob) => {
+      if (!blob) return photo.said('Photo impossible');
+      const { x, z } = focus(), place = regions.at(x, z).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const now = new Date(), two = (n: number) => String(n).padStart(2, '0');
+      const name = `jpl-${place}-${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}.png`;
+      void keepPicture(blob, name, document.body.classList.contains('touch')).then((kept) => { if (kept) photo.said('Photo enregistrée'); });
+    }, 'image/png');
+    resolution.hold(null);
+    drawStill();
+    photo.blink();
+    journal.event('photo');
+  };
+  document.getElementById('pause-view')!.addEventListener('click', () => { follow.toggle(); redraw(); });
+  document.getElementById('pause-reset')!.addEventListener('click', () => { menu.resume(); putBack(); });
+  document.getElementById('pause-help')!.addEventListener('click', () => openHelp());
+  document.getElementById('radio-button')!.addEventListener('click', () => menu.resume()); // chosen from the help, over the road
+  document.getElementById('pause-photo')!.addEventListener('click', openPhoto);
+  document.getElementById('settings')!.addEventListener('input', () => redraw());
+  window.addEventListener('resize', () => redraw());
+  document.addEventListener('visibilitychange', () => redraw()); // a hidden tab may lose its picture
   for (const id of ['help-button', 'open-help']) document.getElementById(id)!.addEventListener('click', openHelp);
   // What can be done here, in the corner, and beside Pete when it cannot wait.
   const hints = new ControlHints(controls), hintList = new HintList(hints), facts = newFacts();
@@ -486,7 +551,7 @@ async function main(): Promise<void> {
   const head = new Head();
   const carousel = new Carousel(cars, car, (id, direction) => void chooseCar(id, direction));
   const entrance = new Entrance(terrain);
-  const menu = new Menu(controls.pad, carousel, new Regions(terrain), player, audio, {
+  const menu = new Menu(controls.pad, carousel, regions, player, audio, {
     get inside() { return follow.inside; },
     toggle: () => follow.toggle(),
   }, {
@@ -495,7 +560,14 @@ async function main(): Promise<void> {
   }, resolution, speedBlur, visits, {
     get value() { return vehicle.handling; },
     set: (handling) => vehicle.setHandling(handling),
-  }, () => { journal.event('jouer'); journal.detail(); visits.leave(); if (hero?.out) ears.drivetrain.shutDown(); else ears.drivetrain.start(); }, () => { journal.event('commandes rendues'); controls.enabled = atWheel = true; }, () => { journal.event('retour au menu'); controls.enabled = atWheel = false; });
+  }, () => { journal.event('jouer'); journal.detail(); visits.leave(); if (hero?.out) ears.drivetrain.shutDown(); else ears.drivetrain.start(); }, () => { journal.event('commandes rendues'); controls.enabled = atWheel = true; }, () => { journal.event('retour au menu'); controls.enabled = atWheel = false; }, (paused) => {
+    document.getElementById('pause-reset')!.textContent = hero?.out ? 'Replacer Pete' : 'Replacer le véhicule';
+    document.getElementById('pause-view')!.hidden = !!hero?.out;
+    const { x, z } = focus();
+    if (paused) menu.locate(x, z, daylight.hour);
+    journal.event(paused ? 'pause' : 'reprise');
+    settle([]);
+  });
 
   const failed = new Set<Car>();
   const warming = new Set<Car>();
@@ -504,8 +576,15 @@ async function main(): Promise<void> {
   let afterImage: (() => void)[] = []; // for the vehicles being prepared
   const nextImage = () => new Promise<void>((resolve) => {
     afterImage.push(resolve);
-    setTimeout(resolve, 100); // no image comes when the loop is stopped
+    setTimeout(() => { if (!still()) resolve(); }, 100); // no image comes when the loop is stopped
   });
+  /** The game waits in full view. What is drawn aside then has to follow an image: alone, it would wipe out the one on screen. */
+  const still = () => photo.isOpen || menu.paused;
+  const flushAside = () => {
+    const next = afterImage;
+    afterImage = [];
+    for (const go of next) go();
+  };
   const saveData = (navigator as Navigator & {connection?: {saveData?: boolean}}).connection?.saveData;
   const prepared = new Map<Car, Pick<Dressing, 'sketched' | 'done' | 'finished' | 'wear'>>([[car, { sketched: Promise.resolve(), done: Promise.resolve(), finished: true, wear() {} }]]);
   /** Everything the graphics card needs to show a vehicle, a little per image. The others wait for the menu. */
@@ -737,6 +816,66 @@ async function main(): Promise<void> {
     if (render.cullProps) props.aim(eye);
     if (render.terrainVariants) terrain.aim(eye);
   };
+  /** What the eye sees, once everything has its place. */
+  const present = (seated: boolean, blur: number, cut: boolean, scale = resolution.scale) => {
+    perf.time('cull', () => prepareView(camera));
+    storm.aim(seated);
+    reconstruction?.begin(renderer, scale, camera, terrain.generator, cut);
+    perf.pass('scene', () => renderer.render(scene, camera));
+    if (reconstruction) perf.pass('upscale', () => reconstruction.present(renderer, camera));
+    if (blur > 0.01) perf.pass('blur', () => speedBlur.render(renderer, blur));
+  };
+  const drawMirrors = (pixels: number) => mirrors?.update(renderer, scene, camera, true, (eye, height) => {
+    if (eye !== camera) prepareView(eye);
+    glare.hidden = eye !== camera;
+    spray.aim(eye, eye === camera ? pixels : height);
+    storm.aim(eye === camera);
+  });
+
+  /** The game as it stands, seen from elsewhere, at another hour or with other settings: no time goes by. */
+  const drawStill = (scale = resolution.scale) => {
+    const on = walker(), { x, z } = focus(), taking = photo.isOpen;
+    const inside = follow.inside && !on, seated = inside && menu.progress > 0.6, person = vehicle.rider ?? vehicle.driver;
+    if (person) person.visible = !seated && !on;
+    vehicle.clearWindows(seated);
+    document.body.classList.toggle('cockpit', seated);
+    if (taking) {
+      photo.place(camera);
+      daylight.hour = photo.hour;
+    } else if (!on && menu.progress >= 1) {
+      if (inside) follow.ride(vehicle.pod?.seat ?? vehicle.shell, head, vehicle.viewHeading - vehicle.drawnHeading, vehicle.speed, vehicle.boostLevel, 0);
+      else follow.update(vehicle.body, vehicle.viewHeading, vehicle.speed, vehicle.boostLevel, 0);
+    }
+    daylight.update(0, focus());
+    vehicle.lights.night = Math.max(daylight.night, events.weather.gloom);
+    vehicle.lights.update(1); // s, the time to come on or go out
+    flames?.update(vehicle.boostLevel, daylight.night, 0);
+    glare.update(camera, vehicle.body, seated, 1); // at once
+    const pixels = reconstruction ? Math.floor(renderer.domElement.height * scale) : renderer.domElement.height, away = camera.position.distanceTo(vehicle.body.position);
+    terrain.follow(x, z, undefined, { away: on ? camera.position.distanceTo(on.position) : away, lines: pixels });
+    terrain.generator.atlas.prepare(x, z, 4);
+    props.update(x, z);
+    leftovers.update(x, z);
+    cover.update(camera.position.x, camera.position.z);
+    if (zombies.enabled) zombies.look(camera, seated && render.mirrors && !!mirrors);
+    events.field.shake = 0;
+    events.update(0, vehicle, camera, true, inside, on);
+    daylight.place(terrain.generator.biomesAt(camera.position.x, camera.position.z));
+    daylight.cover(events.weather);
+    plumes.update(camera.position, events.weather);
+    fog.far = Math.max(Math.max(terrain.loadedDistance * clearness(camera.position.x, camera.position.z), 300) * events.weather.sight - 10, HAZE.least);
+    fog.near = Math.min(HAZE.near, HAZE.share * fog.far);
+    terrain.skyline?.update(0, x, z, terrain.loadedDistance, (fog.far + 10) / (terrain.viewDistance * clearness(camera.position.x, camera.position.z)));
+    const truck = vehicle.body.position;
+    sunlight.value = terrain.sunlight(truck.x, truck.z) * cloudShade(truck.x, truck.z);
+    spray.update(0, camera, pixels, vehicle.body);
+    detail.update(seated ? 0 : (away - vehicle.extent.getSize(new THREE.Vector3()).length() / 2) * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / pixels);
+    if (zombies.enabled) zombies.draw(camera, 0);
+    if (seated && render.mirrors) drawMirrors(pixels);
+    else mirrors?.update(renderer, scene, camera, false, () => {});
+    present(seated, seated || on || taking ? 0 : speedBlur.strength(vehicle.boostLevel, vehicle.speed), true, scale);
+  };
+
   let tick = 0;
   /** The environment lab, when it is open: it has the last word on the camera. */
   let labFrame: ((dt: number) => void) | null = null;
@@ -752,6 +891,21 @@ async function main(): Promise<void> {
     if (help.isOpen) {
       controls.poll();
       help.update(controls.pad);
+      return;
+    }
+    if (still()) {
+      controls.poll();
+      if (!photo.isOpen) menu.wait();
+      else if (photo.update(controls.pad, Math.min(real, 0.1))) redraw();
+      // Only while something changes: a picture that stands still costs nothing. Closed just now: the game draws the next one.
+      if (still() && (now < drawing || terrain.ordered || terrain.waiting || afterImage.length)) {
+        drawStill();
+        flushAside();
+      }
+      if (photo.isOpen && photo.wanted) {
+        photo.wanted = false;
+        takePhoto();
+      }
       return;
     }
     if (!perf.frame(real)) return;
@@ -887,24 +1041,11 @@ async function main(): Promise<void> {
       zombies.group.visible = menu.started;
       if (menu.started) perf.time('zombies', () => zombies.draw(camera, dt));
     }
-    if (seated && render.mirrors) perf.pass('mirrors', () => mirrors?.update(renderer, scene, camera, true, (eye, height) => {
-      if (eye !== camera) prepareView(eye);
-      glare.hidden = eye !== camera;
-      spray.aim(eye, eye === camera ? pixels : height);
-      storm.aim(seated && eye === camera);
-    }));
+    if (seated && render.mirrors) perf.pass('mirrors', () => drawMirrors(pixels));
     else mirrors?.update(renderer, scene, camera, false, () => {});
     labFrame?.(elapsed);
-    perf.time('cull', () => prepareView(camera));
-    storm.aim(seated);
-    reconstruction?.begin(renderer, resolution.scale, camera, terrain.generator, storm.blind || elapsed > 0.15);
-    perf.pass('scene', () => renderer.render(scene, camera));
-    if (reconstruction) perf.pass('upscale', () => reconstruction.present(renderer, camera));
-    const blur = seated || on ? 0 : speedBlur.strength(vehicle.boostLevel, vehicle.speed); // it would smear the dashboard
-    if (blur > 0.01) perf.pass('blur', () => speedBlur.render(renderer, blur));
-    const next = afterImage;
-    afterImage = [];
-    for (const go of next) go();
+    present(seated, seated || on ? 0 : speedBlur.strength(vehicle.boostLevel, vehicle.speed), storm.blind || elapsed > 0.15); // the blur would smear the dashboard
+    flushAside();
     advanceGarage();
     ride?.end();
   };
@@ -1003,7 +1144,7 @@ async function main(): Promise<void> {
   }
 
   // Hooks for automated checks (headless browser).
-  (window as unknown as { __game: unknown }).__game = { render, landscape, hero, map, help, hints, facts, clearness, garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming.size > 0 || !prepared.get(car)!.finished; }, journal, visits, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get detail() { return detail; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, gilbert, debris, leftovers, scene, radio, player, RAPIER, look: { names: Object.keys(LOOKS), name: lookName, get value() { return look; }, set: setLook, use: (name: string) => { if (Object.hasOwn(LOOKS, name)) setLook(LOOKS[name]); } } };
+  (window as unknown as { __game: unknown }).__game = { render, landscape, hero, map, help, photo, hints, facts, clearness, garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming.size > 0 || !prepared.get(car)!.finished; }, journal, visits, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get detail() { return detail; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, gilbert, debris, leftovers, scene, radio, player, RAPIER, look: { names: Object.keys(LOOKS), name: lookName, get value() { return look; }, set: setLook, use: (name: string) => { if (Object.hasOwn(LOOKS, name)) setLook(LOOKS[name]); } } };
   if (LAB) labFrame = (await import('./environment-lab')).open((window as unknown as { __game: Parameters<typeof import('./environment-lab').open>[0] }).__game);
 }
 

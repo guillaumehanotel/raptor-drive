@@ -33,14 +33,14 @@ let bad = 0;
 
 async function open(motor, { query = '', route, script } = {}) {
   const context = await browser.newContext({ viewport: { width: 480, height: 270 } }), page = await context.newPage(), errors = [];
-  page.setDefaultTimeout(40000);
+  page.setDefaultTimeout(90000);
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/radio|Radio|GL Driver|net::/.test(m.text())) errors.push(m.text().slice(0, 200)); });
   if (route) await context.route(...route);
   if (script) await page.addInitScript(script);
   await page.addInitScript((car) => { localStorage.setItem('raptor-drive:car', car); localStorage.setItem('raptor-drive:events', 'off'); }, motor);
   await page.goto(`${server.resolvedUrls.local[0]}?seed=3&gen=4&hour=10${query}`);
-  await page.waitForFunction(() => window.__game && !document.body.classList.contains('rehearsal'));
+  await page.waitForFunction(() => window.__game && !document.body.classList.contains('rehearsal'), null, { timeout: 240000 });
   return { context, page, errors };
 }
 

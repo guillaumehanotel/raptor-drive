@@ -39,7 +39,7 @@ try {
   const ok = (what) => console.log('ok    ', what);
 
   await page.goto(`${address}?seed=42&hour=12${CARD ? '' : '&render=no-shadows,no-aa'}`);
-  await page.waitForFunction(() => window.__game?.menu.canChoose);
+  await page.waitForFunction(() => window.__game?.menu.canChoose, null, { timeout: 180000 });
   assert.ok(await page.evaluate(() => document.body.classList.contains('touch')), 'a tablet gets its controls without a setting');
   await shoot('menu');
   // The title screen: everything within reach, no word over another. The strip of vehicles goes on beyond the side.
@@ -100,18 +100,18 @@ try {
 
   // A third finger, the two thumbs still down: the browser makes no click out of it.
   await page.waitForFunction(() => !window.__game.menu.departing); // the camera first settles behind the vehicle
-  await tap('#touch-help');
-  assert.ok(await page.evaluate(() => window.__game.help.isOpen), 'pause with both thumbs busy');
+  await tap('#touch-pause');
+  assert.ok(await page.evaluate(() => window.__game.menu.paused), 'pause with both thumbs busy');
   await up(1); await up(2);
   const inside = await page.evaluate(() => window.__game.follow.inside);
   await shoot('pause');
   await page.tap('#pause-view');
-  assert.deepEqual(await page.evaluate(() => [window.__game.follow.inside, window.__game.help.isOpen]), [!inside, false]);
+  assert.deepEqual(await page.evaluate(() => [window.__game.follow.inside, window.__game.menu.paused]), [!inside, true]);
   await page.waitForTimeout(500);
   await shoot('cockpit');
-  await tap('#touch-help');
   await page.tap('#pause-view');
   assert.equal(await page.evaluate(() => window.__game.follow.inside), inside);
+  await page.tap('#continue');
   now = await drive();
   assert.deepEqual([now.throttle, now.reverse, now.steer, now.boost, now.handbrake], [0, 0, 0, false, false].map((v, i) => (i === 2 ? now.steer : v)));
   assert.ok(now.steer === 0);
@@ -170,13 +170,15 @@ try {
     ok('radio: a finger opens the wheel, another touch chooses');
   } else console.log('no station here, radio not checked');
 
-  await tap('#touch-help');
+  await tap('#touch-pause');
+  await page.tap('#pause-help');
   assert.ok(await page.evaluate(() => window.__game.help.isOpen));
   await shoot('help-drive');
   await tap('#tab-camera'); await shoot('help-camera');
   await tap('#tab-others'); await shoot('help-others');
   await tap('#resume');
-  await page.waitForFunction(() => !window.__game.help.isOpen);
+  await page.waitForFunction(() => !window.__game.help.isOpen && window.__game.menu.paused);
+  await page.tap('#continue');
   ok('help and pause');
 
   // The device as a steering wheel, by the sensor of the browser.

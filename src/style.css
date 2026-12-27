@@ -161,7 +161,7 @@ body:has(dialog[open]) #hints { visibility: hidden; }
 #help h1 { margin: 0; font: 700 3em/1 var(--display); text-transform: uppercase; letter-spacing: 0.02em; }
 #help p { margin: 0; }
 #help-paused { font-size: 1.25em; color: var(--muted); }
-#help[data-from='home'] :is(#help-paused, .road, #radio-button), #help[data-from='road'] .home, #help.afoot #pause-view { display: none; }
+#help[data-from='home'] :is(#help-paused, .road, #radio-button), #help[data-from='road'] .home { display: none; }
 #help :focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
 
 #help-tabs { display: flex; align-items: center; gap: 0.6em; margin-top: 1.3em; border-bottom: 2px solid rgb(242 239 230 / 0.2); }
@@ -429,13 +429,13 @@ body:is(.pad, .touch) .keys, body:not(.pad) .buttons, body:not(.touch) .touches,
 #menu a:is(:hover, :focus-visible) { color: var(--amber); }
 .setting { display: block; font: 600 22px/1 var(--display); }
 .setting output { margin-left: 8px; font-weight: 400; opacity: 0.7; }
-#settings input[type='range'] { appearance: none; width: 300px; height: 30px; margin: 0 0 14px; background: none; cursor: pointer; }
-#settings input::-webkit-slider-runnable-track { height: 6px; background: linear-gradient(90deg, var(--amber) var(--value), rgb(242 239 230 / 0.3) 0); }
-#settings input::-moz-range-track { height: 6px; background: linear-gradient(90deg, var(--amber) var(--value), rgb(242 239 230 / 0.3) 0); }
-#settings input::-webkit-slider-thumb { appearance: none; width: 12px; height: 24px; margin-top: -9px; background: var(--bone); }
-#settings input::-moz-range-thumb { width: 12px; height: 24px; border: 0; border-radius: 0; background: var(--bone); }
-#settings input:focus-visible::-webkit-slider-thumb { background: var(--amber); }
-#settings input:focus-visible::-moz-range-thumb { background: var(--amber); }
+:is(#settings, #photo) input[type='range'] { appearance: none; width: 300px; height: 30px; margin: 0 0 14px; background: none; cursor: pointer; }
+:is(#settings, #photo) input::-webkit-slider-runnable-track { height: 6px; background: linear-gradient(90deg, var(--amber) var(--value), rgb(242 239 230 / 0.3) 0); }
+:is(#settings, #photo) input::-moz-range-track { height: 6px; background: linear-gradient(90deg, var(--amber) var(--value), rgb(242 239 230 / 0.3) 0); }
+:is(#settings, #photo) input::-webkit-slider-thumb { appearance: none; width: 12px; height: 24px; margin-top: -9px; background: var(--bone); }
+:is(#settings, #photo) input::-moz-range-thumb { width: 12px; height: 24px; border: 0; border-radius: 0; background: var(--bone); }
+:is(#settings, #photo) input:focus-visible::-webkit-slider-thumb { background: var(--amber); }
+:is(#settings, #photo) input:focus-visible::-moz-range-thumb { background: var(--amber); }
 #settings fieldset { display: flex; gap: 8px; margin: 0 0 16px; padding: 0; border: 0; }
 #settings legend { margin-bottom: 9px; padding: 0; }
 #settings input[type='radio'] { position: absolute; opacity: 0; }
@@ -505,7 +505,50 @@ body:has(#verdict:not([hidden])) #tricks { translate: 0 11vh; }
 body.menu:has(#garage:not([hidden])) #credit { display: none; } /* behind the vehicles; also under Crédits */
 
 /* The HUD waits for the driver. */
-body.menu :is(#touch, #cylinder, #flawless, #mark, #place, #compass, #title, #verdict, #tricks, #rescue, #prompt, #map, #playing, #hints, #lesson, #kills, #speedometer) { visibility: hidden; opacity: 0; }
+body:is(.menu, .paused, .photo) :is(#touch, #cylinder, #flawless, #mark, #place, #compass, #title, #verdict, #tricks, #rescue, #prompt, #map, #playing, #hints, #lesson, #kills, #speedometer) { visibility: hidden; opacity: 0; }
+
+/* On the road, everything waiting: the same menu without its title, its vehicles and its shade for them. */
+.paused #menu { padding-bottom: 0; }
+.paused #menu > :is(#logo, #motto), .paused #credit { display: none; }
+#menu > #pause { height: auto; }
+#pause h2 { margin: 0 0 24px; font: italic 700 clamp(56px, 10vh, 104px)/0.9 var(--display); }
+#menu #pause button { min-height: 48px; font-size: 30px; }
+@media (max-height: 640px) { #pause h2 { margin-bottom: 10px; font-size: 48px; } #menu #pause button { min-height: 40px; font-size: 25px; } }
+
+/* The photo mode: the picture first, a narrow panel beside it. */
+#photo { position: fixed; inset: 0; z-index: 2; }
+#photo[hidden] { display: none; }
+#photo-view { position: absolute; inset: 0; cursor: grab; touch-action: none; }
+#photo-view:active { cursor: grabbing; }
+#photo-panel { position: absolute; right: var(--margin); bottom: var(--margin); box-sizing: border-box; width: 300px; max-height: calc(100% - 2 * var(--margin)); padding: 18px 20px; overflow-y: auto; background: rgb(24 28 32 / 0.82); font: 600 20px/1 var(--display); }
+.bare #photo-panel { display: none; }
+#photo-panel label { display: flex; justify-content: space-between; }
+#photo-panel output { font-weight: 400; font-variant-numeric: tabular-nums; }
+#photo-panel input[type='range'] { box-sizing: border-box; width: 100%; margin-inline: 0; outline: none; }
+#photo-panel button { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; min-height: 38px; padding: 0 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+#photo-panel button kbd { margin-left: auto; }
+#photo-panel #photo-take { min-height: 46px; margin: 4px 0 6px; background: var(--amber); color: var(--graphite); font-size: 24px; font-weight: 700; }
+#photo-panel button:not(#photo-take):is(:hover, :focus-visible) { color: var(--amber); outline: none; }
+#photo-take:is(:hover, :focus-visible) { background: var(--bone); outline: none; }
+#photo-panel ul { display: grid; gap: 7px; margin: 10px 0 0; padding: 12px 0 0; border-top: 1px solid rgb(242 239 230 / 0.2); list-style: none; font-size: 17px; font-weight: 500; }
+#photo-panel ul kbd { margin-right: 4px; }
+#photo-said { position: absolute; left: 50%; bottom: calc(var(--margin) + 12px); translate: -50% 0; padding: 10px 18px; background: rgb(24 28 32 / 0.86); font: 600 24px/1 var(--display); }
+body.photo :is(#menu, #menu-place, #muted, #credit) { display: none; }
+@media (max-height: 500px) {
+  .touch #menu > #pause:not([hidden]) { display: grid; grid-template-columns: repeat(2, max-content); column-gap: 44px; }
+  .touch #pause h2 { grid-column: 1 / -1; }
+}
+@media (max-height: 640px) {
+  #photo-panel { padding: 12px 18px; }
+  #photo-panel input[type='range'] { margin-bottom: 6px; }
+  #photo-panel button { min-height: 32px; }
+  #photo-panel ul { gap: 4px; margin-top: 6px; padding-top: 8px; }
+  .touch #photo-panel { padding: 8px 16px; width: 270px; }
+  .touch #photo-panel button { min-height: 40px; }
+  .touch #photo-panel input[type='range'] { height: 28px; margin-bottom: 2px; }
+  .touch #photo-panel ul { display: none; }
+}
+@media (max-width: 600px) and (orientation: portrait) { #photo-panel { left: var(--margin); width: auto; } #photo-panel ul { display: none; } #photo-said { bottom: auto; top: 40px; } }
 /* Drawn once under the loading screen, which must not be opaque or the browser would skip what it covers. */
 body.rehearsal :is(#touch, #place, #compass, #title, #tricks, #rescue, #map, #playing, #hints, #lesson, #kills, #speedometer) { visibility: visible; opacity: 1; }
 body.rehearsal #loading { opacity: 0.999; transition: none; }
@@ -521,6 +564,10 @@ body.arriving :is(#touch, #place, #compass, #title, #prompt, #map, #playing, #hi
   #menu #garage-strip button { padding-block: 3px; } #garage-strip button:not(.failed) span { display: none; } }
 @media (max-height: 640px) { #menu #motto { margin: 16px 0 22px; } #menu > #entries { height: auto; } }
 
+#muted { position: fixed; left: calc(50% + 262px); top: 30px; z-index: 1; color: var(--bone); filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.7)); pointer-events: none; }
+#muted[hidden] { display: none; }
+#muted svg { display: block; width: 28px; height: 28px; }
+@media (max-width: 1100px) { #muted { left: calc(50% + 180px); } }
 #frame-rate { position: fixed; left: var(--margin); top: 5px; z-index: 100; color: var(--bone); font: 600 15px/1.2 var(--display); font-variant-numeric: tabular-nums; text-shadow: var(--shadow); pointer-events: none; }
 #frame-rate[hidden] { display: none; }
 #perf { position: fixed; top: 8px; right: 8px; z-index: 100; margin: 0; padding: 6px 8px; background: rgb(0 0 0 / 0.6); color: #fff; font: 12px/1.35 ui-monospace, monospace; pointer-events: none; }
@@ -608,7 +655,7 @@ body.touch > :not(dialog, main) { touch-action: none; }
 .lefty #touch-stick, .lefty #touch #touch-horn { left: auto; right: var(--margin); }
 .lefty #touch-pedals { right: auto; left: 0; padding-inline: var(--margin) 24px; }
 /* Seen while they are being adjusted. */
-body.menu:has(#settings :is(#touch-size, #touch-opacity, [name^='touch-']):focus) #touch { visibility: visible; opacity: 1; }
+body:is(.menu, .paused):has(#settings :is(#touch-size, #touch-opacity, [name^='touch-']):focus) #touch { visibility: visible; opacity: 1; }
 
 /* The rest of the screen makes room for the thumbs. */
 .touch #region { overflow: hidden; font-size: 22px; text-overflow: ellipsis; white-space: nowrap; }
@@ -653,7 +700,6 @@ body.menu:has(#settings :is(#touch-size, #touch-opacity, [name^='touch-']):focus
 .tablet .key .line { stroke-width: 2; }
 .tablet .key.used .line { stroke: var(--graphite); }
 .touch #help footer { flex-wrap: wrap; gap: 8px 14px; }
-#help footer .extra { padding: 0 1em; border: 2px solid var(--muted); border-radius: 4px; background: none; color: var(--bone); font-size: 1.25em; }
 /* Fingers are wider than a pointer. */
 .touch #menu #garage-head button { width: 52px; height: 44px; }
 .touch #world-map button { min-height: 48px; padding-inline: 20px; }
@@ -682,7 +728,8 @@ body.menu:has(#settings :is(#touch-size, #touch-opacity, [name^='touch-']):focus
   .touch #menu > section { overflow-y: auto; scrollbar-width: none; }
   .touch #help .car { width: 9em; }
   .touch #menu > section .back { position: sticky; bottom: 0; width: 100%; min-height: 48px; background: #181c20; }
-  body.touch.menu:has(#menu > section:not([hidden])) :is(#menu-place, #credit) { display: none; }
+  body.touch:is(.menu, .paused):has(#menu > section:not([hidden])) :is(#menu-place, #credit) { display: none; }
+  body.touch.paused #menu:has(> #pause:not([hidden])) { background: rgb(24 28 32 / 0.5); } /* the entries go over the middle of the picture */
   .touch #menu-place { top: 14px; }
   .touch #menu-region { font-size: 19px; }
   .touch #menu-hour { margin-top: 2px; font-size: 14px; }

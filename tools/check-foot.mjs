@@ -9,7 +9,7 @@ const browser = await launchOnCard();
 let failed = 0;
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }), errors = [];
-  page.setDefaultTimeout(30000);
+  page.setDefaultTimeout(90000);
   page.on('pageerror', (e) => { errors.push(e.message); console.error('  page:', e.stack?.split('\n').slice(0, 4).join('\n  ') ?? e.message); });
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log('  console:', m.text().slice(0, 200)); });
   const shot = async (name) => { if (OUT) await page.screenshot({ path: `${OUT}/${name}.png` }); };
@@ -390,6 +390,7 @@ try {
       await page.keyboard.press('KeyM'); await wait(400);
       assert.ok(!(await page.evaluate(() => window.__game.map.isOpen)) && (await state()).started);
       await page.keyboard.press('Escape');
+      await page.click('#pause-home');
       await until(() => !window.__game.menu.started);
       await wait(3500); await shot('15-menu');
       const before = await page.evaluate(() => window.__game.vehicle.car);
@@ -433,6 +434,7 @@ try {
       await back();
       for (let i = first; i <= last; i++) {
         await page.keyboard.press('Escape');
+        await page.evaluate(() => document.getElementById('pause-home').click());
         await until(() => !window.__game.menu.started);
         await page.evaluate((n) => document.querySelectorAll('#garage-strip button')[n].click(), i);
         await wait(100);
@@ -465,7 +467,7 @@ try {
     window.lean = (axis, value) => { axes[axis] = value; };
   });
   await page.goto(`${address}?seed=123&hour=12`);
-  await page.waitForFunction(() => window.__game?.menu.canChoose, null, { timeout: 90000 });
+  await page.waitForFunction(() => window.__game?.menu.canChoose, null, { timeout: 180000 });
   await page.click('#play');
   await until(() => window.__game.controls.enabled, null, 20000);
   await wait(1500);

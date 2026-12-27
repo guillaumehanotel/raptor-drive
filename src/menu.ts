@@ -14,7 +14,8 @@ const RETURN_TIME = 1.6; // s, the same trip backward
 const PLACE_REFRESH = 0.5; // s
 
 const $ = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!;
-type Panel = 'entries' | 'settings' | 'credits';
+const PANELS = ['entries', 'settings', 'credits', 'pause'] as const;
+type Panel = (typeof PANELS)[number];
 
 /** The title screen, laid over the running game. */
 export class Menu {
@@ -22,6 +23,8 @@ export class Menu {
   progress = 0;
   /** The player drives. */
   started = false;
+  /** On the road, and everything stands still behind this menu. */
+  paused = false;
   private waiting = false; // for the chosen vehicle
   private deaf = 0; // ms, until when Escape is the one already heard
   private eager = false; // "Mode Libre" was pressed meanwhile
@@ -29,7 +32,9 @@ export class Menu {
   private leaving = -1; // s since "Mode Libre", -1 = still in the menu
   private played = false;
   private panel: Panel = 'entries';
-  private wait = 0;
+  /** Settings that also have a key on the road: read again each time they are shown. */
+  private readonly synced: (() => void)[] = [];
+  private refresh = 0; // s before the place is written again
 
   constructor(
     private readonly pad: XboxPad,
@@ -46,22 +51,24 @@ export class Menu {
     private readonly onLeave: () => void,
     private readonly onArrive: () => void,
     private readonly onReturn: () => void,
+    private readonly onPause: (paused: boolean) => void,
   ) {
     $('play').addEventListener('click', () => this.play());
-    $('home-button').addEventListener('click', () => this.pause());
+    for (const id of ['home-button', 'pause-home']) $(id).addEventListener('click', () => this.quit());
+    $('continue').addEventListener('click', () => this.resume());
+    $('pause-settings').addEventListener('click', () => this.show('settings'));
     $('open-settings').addEventListener('click', () => this.show('settings'));
     $('open-credits').addEventListener('click', () => this.show('credits'));
-    for (const back of Array.from(document.querySelectorAll('#menu .back'))) back.addEventListener('click', () => this.show('entries'));
+    for (const back of Array.from(document.querySelectorAll('#menu .back'))) back.addEventListener('click', () => this.show(this.home));
 
-    const slider = (id: string, value: number, change: (value: number) => void) => {
+    const slider = (id: string, value: () => number, change: (value: number) => void) => {
       const input = $<HTMLInputElement>(id);
-      input.valueAsNumber = value * 10;
       const draw = () => input.style.setProperty('--value', `${input.valueAsNumber * 10}%`);
-      draw();
+      this.synced.push(() => { input.valueAsNumber = value() * 10; draw(); });
       input.addEventListener('input', () => { change(input.valueAsNumber / 10); draw(); });
     };
-    slider('truck-volume', audio.volume, (volume) => audio.setVolume(volume));
-    if (player) slider('music-volume', player.volume, (volume) => player.setVolume(volume));
+    slider('truck-volume', () => audio.volume, (volume) => audio.setVolume(volume));
+    if (player) slider('music-volume', () => player.volume, (volume) => player.setVolume(volume));
     $('music-row').hidden = !player;
     const range = $<HTMLInputElement>('view-distance');
     const { min, max, step } = VIEW_DISTANCES;
@@ -86,7 +93,7 @@ export class Menu {
       radio.addEventListener('change', () => { if (radio.checked) handling.set(radio.value as Handling); });
     }
     for (const radio of Array.from(document.querySelectorAll<HTMLInputElement>('input[name="view"]'))) {
-      radio.checked = (radio.value === 'inside') === view.inside;
+      this.synced.push(() => { radio.checked = (radio.value === 'inside') === view.inside; });
       radio.addEventListener('change', () => { if ((radio.value === 'inside') !== view.inside) view.toggle(); });
     }
 
@@ -95,7 +102,7 @@ export class Menu {
         if (!e.repeat && performance.now() > this.deaf) this.pause();
         return;
       }
-      if (this.leaving >= 0) return;
+      if (this.leaving >= 0 && !this.paused) return;
       if ((e.code === 'ArrowDown' || e.code === 'ArrowUp') && !(e.target as HTMLElement).matches?.('input[type="radio"]')) {
         e.preventDefault(); // a slider moves with left and right only
         this.move(e.code === 'ArrowDown' ? 1 : -1);
@@ -163,9 +170,17 @@ export class Menu {
     this.onLeave();
   }
 
-  /** Escape, or the menu button of a gamepad: to the title screen, back to its entries, then back to the road. */
+  /** The panel the others go back to. */
+  private get home(): Panel {
+    return this.paused ? 'pause' : 'entries';
+  }
+
+  /** Escape, or the menu button of a gamepad: stops everything on the road; elsewhere, back to the first entries, then to the road. */
   private pause(): void {
-    if (this.started) this.comeBack();
+    if (this.paused) {
+      if (this.panel === 'pause') this.resume();
+      else this.show('pause');
+    } else if (this.started) this.hold();
     else if (this.leaving >= 0) return;
     else if (this.panel === 'entries' && this.played) this.play();
     else this.show('entries');
@@ -173,16 +188,57 @@ export class Menu {
 
   /** The Escape key, told by the browser in another way. It may also send the key itself. */
   interrupt(): void {
-    if (!this.started) return;
+    if (!this.started || this.paused) return;
     this.deaf = performance.now() + 300;
-    this.comeBack();
+    this.hold();
+  }
+
+  /** The game waits where it is. */
+  hold(): void {
+    if (!this.started || this.paused) return;
+    this.paused = true;
+    document.body.classList.add('paused');
+    $('menu').hidden = false;
+    this.show('pause');
+    this.onPause(true);
+  }
+
+  resume(): void {
+    if (!this.paused) return;
+    this.paused = false;
+    document.body.classList.remove('paused');
+    $('menu').hidden = true;
+    (document.activeElement as HTMLElement | null)?.blur(); // the space bar is the handbrake
+    this.onPause(false);
+  }
+
+  private quit(): void {
+    this.resume();
+    if (this.started) this.comeBack();
+  }
+
+  /** Once per image while the game waits, for the gamepad. */
+  wait(): void {
+    const { menu } = this.pad;
+    if (menu.pause || (menu.back && this.panel === 'pause')) return this.pause();
+    this.browse();
+  }
+
+  private browse(): void {
+    const { menu } = this.pad;
+    if (menu.move) this.move(menu.move);
+    const sideways = menu.change || menu.page;
+    if (sideways && this.canChoose) this.carousel.step(sideways);
+    else if (menu.change) this.change(menu.change);
+    if (menu.confirm) this.focused()?.click();
+    if (menu.back) this.show(this.home);
   }
 
   /** From the road to the title screen: the truck stops where it is. */
   private comeBack(): void {
     this.started = false;
     this.leaving = -1;
-    this.wait = 0;
+    this.refresh = 0;
     this.player?.setSoftness(SOFT);
     document.body.classList.remove('arriving');
     document.body.classList.add('menu');
@@ -204,15 +260,14 @@ export class Menu {
       return;
     }
     if (this.progress > 0) this.progress = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.max(0, this.progress - dt / RETURN_TIME);
-    const { menu } = this.pad;
-    if (menu.move) this.move(menu.move);
-    const sideways = menu.change || menu.page;
-    if (sideways && this.canChoose) this.carousel.step(sideways);
-    else if (menu.change) this.change(menu.change);
-    if (menu.confirm) this.focused()?.click();
-    if (menu.back) this.show('entries');
-    if ((this.wait -= dt) > 0) return;
-    this.wait = PLACE_REFRESH;
+    this.browse();
+    if ((this.refresh -= dt) > 0) return;
+    this.refresh = PLACE_REFRESH;
+    this.locate(x, z, hour);
+  }
+
+  /** Writes where and when. */
+  locate(x: number, z: number, hour: number): void {
     $('menu-region').textContent = this.regions.at(x, z);
     $('menu-hour').textContent = clock(hour);
   }
@@ -229,10 +284,12 @@ export class Menu {
   private show(panel: Panel): void {
     const from = this.panel;
     this.panel = panel;
-    for (const id of ['entries', 'settings', 'credits']) $(id).hidden = id !== panel;
+    if (panel === 'settings') for (const sync of this.synced) sync();
+    for (const id of PANELS) $(id).hidden = id !== panel;
     $('garage').hidden = panel !== 'entries';
     // Back on the entry that was opened.
-    const target = panel === 'entries' && from !== 'entries' ? $(`open-${from}`) : this.choices()[0];
+    const opened = panel === 'entries' ? `open-${from}` : panel === 'pause' ? `pause-${from}` : '';
+    const target = (opened && document.getElementById(opened)) || this.choices()[0];
     target?.focus({ preventScroll: true });
   }
 

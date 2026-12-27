@@ -34,7 +34,7 @@ export class Help {
   constructor(private readonly onToggle: (open: boolean, held: string[]) => void) {
     const { dialog } = this;
     dialog.addEventListener('close', () => this.close());
-    for (const id of ['resume', 'pause-view', 'pause-reset', 'home-button', 'new-world', 'radio-button']) $(id).addEventListener('click', () => this.close());
+    for (const id of ['resume', 'home-button', 'new-world', 'radio-button']) $(id).addEventListener('click', () => this.close());
 
     // Before the game and its menu, which must not hear these keys.
     window.addEventListener('keydown', (e) => {
@@ -73,7 +73,6 @@ export class Help {
     this.hovered = null;
     this.dialog.dataset.from = playing ? 'road' : 'home';
     this.dialog.classList.toggle('afoot', afoot);
-    $('pause-reset').textContent = afoot ? 'Replacer Pete' : 'Replacer le véhicule';
     this.show(afoot ? LESSONS.findIndex(({ id }) => id === 'foot') : 0);
     this.dialog.showModal();
     $('resume').focus({ preventScroll: true });

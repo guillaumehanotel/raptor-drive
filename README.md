@@ -20,7 +20,7 @@ Chaque véhicule est chargé une seule fois par session. Après la première ima
 
 Après un nouvel export des véhicules, lancer `node --experimental-strip-types tools/pack-cars.mjs` : il retire les triangles qui ne se voient pas (1 mm d’écart au plus, vitres intactes), puis compresse les fichiers GLB de `public/models` avec Meshopt et WebP. Les véhicules déjà traités sont ignorés.
 
-Commandes : Z/↑ accélérer · S/↓ freiner puis reculer · Q/D ou ←/→ tourner · Espace frein à main · Maj ou Alt gauche boost (X à la manette) · M carte · R remettre sur ses roues · Échap menu.
+Commandes : Z/↑ accélérer · S/↓ freiner puis reculer · Q/D ou ←/→ tourner · Espace frein à main · Maj ou Alt gauche boost (X à la manette) · M carte · R remettre sur ses roues · P photo · B couper le son · Échap pause.
 
 À pied : X descendre ou monter · Z/Q/S/D marcher · Maj courir · clic gauche ou J tirer · Espace sauter, puis ouvrir le poncho · Ctrl boule, ou racines à l'arrêt · G siffler le véhicule.
 
@@ -454,8 +454,7 @@ les situations de combat, `check-revolver-animation.mjs` mesure la main et dessi
 
 Manette Xbox (ou toute manette reconnue « standard » par le navigateur), en même temps que le clavier : `src/gamepad.ts`.
 Appuyer sur un bouton suffit pour que le navigateur la voie. RT/LT et le stick gauche sont progressifs, A ou RB = frein à
-main, stick droit = regarder autour, Y = replacer (maintenu : descendre), Menu (☰) = accueil pour changer
-de véhicule puis reprise de la route, croix gauche = aide, Affichage = autre désert, croix droite = son. Elle vibre
+main, stick droit = regarder autour, Y = replacer (maintenu : descendre), Menu (☰) = pause, croix gauche = aide, Affichage = autre désert, croix droite = son. Elle vibre
 aux chocs, en glisse et sur le gravier (pas dans Firefox). L'aide affiche les boutons de l'appareil utilisé.
 
 ## Tablette et téléphone
@@ -507,7 +506,17 @@ tailles d'écran, au volant puis à pied (`OUT=dossier` garde les images, `CARD=
   Raptor garé (angle de départ au hasard), puis « Mode Libre » démarre le moteur et l'emmène sans coupure jusqu'à la vue de
   conduite (par la portière en vue conducteur). Les commandes sont rendues à 2,1 s, la caméra arrive à 3 s.
   « Paramètres » règle les volumes, la physique, la vue, la distance de vue, la résolution, le flou de vitesse et les statistiques anonymes (mémorisés).
-  Échap (Menu à la manette) en conduite ramène au menu (le pick-up freine sur place), et Échap dans le menu reprend la route.
+  Depuis l'accueil, Échap reprend la route.
+- **Pause** : Échap (☰ à la manette, bouton Pause au doigt) fige tout sur place, avec Reprendre, Mode photo, Paramètres, Comment jouer ?, Couper le son
+  et Quitter vers l'accueil. C'est un panneau de plus de `src/menu.ts` : les réglages sont les mêmes et se voient derrière. `settle()` (`src/main.ts`)
+  est le seul endroit qui arrête et relance le jeu, que ce soit pour la carte, l'aide, la pause ou la photo. `drawStill()` redessine l'image figée
+  quand un réglage change, puis plus rien n'est calculé.
+- **Son coupé** (`src/mute.ts`) : touche B, pause ou Paramètres. Un dernier gain coupe tout, radio comprise, sans toucher aux volumes. Gardé d'une
+  visite à l'autre (`raptor-drive:muted`) ; une icône le rappelle.
+- **Mode photo** (`src/photo.ts`) : touche P ou pause, au volant comme à pied. Caméra libre à 60 m au plus, heure, zoom et inclinaison. L'image est
+  un PNG d'au moins 2 560 points de long, sans interface et avec tous les effets, quel que soit le réglage de résolution ; sur téléphone, elle
+  passe par le partage du système. Idées pour la suite : `docs/suite-photo.md`.
+  `node tools/check-pause.mjs [url] [shots=dossier] [pause foot sound photo pad touch]` vérifie la pause, le son coupé et la photo.
 - `src/regions.ts` : découpe le désert en régions nommées d'après leur terrain (erg, reg, sebkha, canyon…).
 - **Commandes du moment**, en bas à gauche : quatre lignes au plus, choisies selon la situation, puis `H` « Toutes les commandes ».
   `src/control-hints.ts` décide quoi montrer (il ne lit que des faits, remplis dans `main.ts` et `player.ts`), `src/hint-list.ts` dessine.

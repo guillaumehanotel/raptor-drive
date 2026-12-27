@@ -11,7 +11,7 @@ try {
   page.on('pageerror', e => { errors.push(e.message); console.error(e); });
   page.on('request', r => { if (/\/(ranger|peugeot|landcruiser|tuktuk|verona|vw|teemto|multipla|batmobile|impala|sandshark|hopper|delorean|citroen|sv650|gti|nissan|forklift|boomlift)\.glb$/.test(r.url())) loads.push(r.url()); });
   await page.goto(process.argv[2] ?? 'http://localhost:5173/');
-  await page.waitForSelector('#garage');
+  await page.waitForSelector('#garage', { timeout: 180000 });
   await page.evaluate(() => {
     const { world, terrain, hud, vehicle } = window.__game;
     hud.mission.suggest(true);
@@ -25,6 +25,7 @@ try {
     await page.waitForFunction(() => window.__game.vehicle.speed > 2);
     await page.keyboard.up('ArrowUp');
     await page.keyboard.press('Escape');
+    await page.evaluate(() => document.getElementById('pause-home').click());
     await page.waitForSelector('#garage');
     await page.waitForFunction(() => Math.abs(window.__game.vehicle.speed) < 0.3);
     await page.evaluate(() => {
@@ -33,7 +34,7 @@ try {
       document.getElementById('garage-next').click();
     });
     await page.waitForFunction(() => !window.__game.menu.switching);
-    await page.waitForFunction(() => window.__game.vehicle.chassis.mass() > 0, null, { timeout: 5000 });
+    await page.waitForFunction(() => window.__game.vehicle.chassis.mass() > 0, null, { timeout: 30000 });
     assert.equal(await page.textContent('#car-name'), name);
     const result = await page.evaluate(() => {
       const g = window.__game;

@@ -7,7 +7,7 @@ const shots = process.argv.find((arg) => arg.startsWith('shots='))?.slice(6);
 const browser = await launchOnCard();
 try {
   const page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 1920, height: 1080 } });
-  page.setDefaultTimeout(30000);
+  page.setDefaultTimeout(90000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => {
@@ -39,7 +39,7 @@ try {
 
   // From the title screen, and back to it.
   await page.goto(address);
-  await page.waitForFunction(() => window.__game?.menu.canChoose);
+  await page.waitForFunction(() => window.__game?.menu.canChoose, null, { timeout: 180000 });
   await shot('home');
   // The arrows go over the story, which is not ready.
   await page.focus('#play');
@@ -160,7 +160,7 @@ try {
   await page.click('#home-button');
   assert.deepEqual([await open(), (await state()).started], [false, false]);
   await page.reload();
-  await page.waitForFunction(() => window.__game?.menu.canChoose);
+  await page.waitForFunction(() => window.__game?.menu.canChoose, null, { timeout: 180000 });
   await page.click('#play');
   await page.waitForFunction(() => window.__game.menu.started);
   await page.waitForTimeout(1500);

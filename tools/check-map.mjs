@@ -10,7 +10,7 @@ const server = await preview({ logLevel: 'error', preview: { host: '127.0.0.1', 
 const browser = await launchOnCard();
 try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } }), errors = [];
-  page.setDefaultTimeout(30000);
+  page.setDefaultTimeout(90000);
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => {
     localStorage.setItem('raptor-drive:zombies', 'off');

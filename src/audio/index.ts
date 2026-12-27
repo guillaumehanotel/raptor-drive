@@ -8,6 +8,7 @@ import workletUrl from './synth.worklet.ts?worker&url';
 import type { News, Reply } from './synth.worklet';
 
 const VOLUME_KEY = 'raptor-drive:truck-volume';
+const MUTED_KEY = 'raptor-drive:muted';
 const VOLUME = 0.68; // leaves room for the radio
 const FLESH_LEVEL = 1.7;
 /** Level, the share of the bodies that cry out, then what the body itself sounds like when hit, and how fast that is played. */
@@ -27,9 +28,14 @@ const VOICES = {
 export class GameAudio {
   /** 0..1, of the truck alone: the radio has its own. */
   volume: number;
+  /** Nothing is heard at all, the radio included. The volumes stay as they were chosen. */
+  muted = localStorage.getItem(MUTED_KEY) === '1';
+  onMute: (muted: boolean) => void = () => {};
   private context: AudioContext | null = null;
   private node: AudioWorkletNode | null = null;
   private gain: GainNode | null = null;
+  /** The last one before the loudspeakers: everything goes through it. */
+  private master: GainNode | null = null;
   private ready = false;
   private hushed = false;
   private readonly simulator: Promise<ArrayBuffer | null>;
@@ -63,6 +69,13 @@ export class GameAudio {
     this.volume = volume;
     localStorage.setItem(VOLUME_KEY, String(volume));
     this.refresh();
+  }
+
+  mute(muted: boolean): void {
+    this.muted = muted;
+    localStorage.setItem(MUTED_KEY, muted ? '1' : '0');
+    if (this.master && this.context) this.master.gain.setTargetAtTime(muted ? 0 : 1, this.context.currentTime, 0.02);
+    this.onMute(muted);
   }
 
   /** Where the sounds of the world plug in, once the browser lets anything be heard. */
@@ -139,7 +152,8 @@ export class GameAudio {
     this.gain.gain.value = 0;
     // The engine and the music together may exceed what the sound card takes.
     const limiter = new DynamicsCompressorNode(context, { threshold: -3, knee: 0, ratio: 20, attack: 0.002, release: 0.15 });
-    this.node.connect(this.gain).connect(limiter).connect(context.destination);
+    this.master = new GainNode(context, { gain: this.muted ? 0 : 1 });
+    this.node.connect(this.gain).connect(limiter).connect(this.master).connect(context.destination);
     this.radio?.connect(context, limiter);
     this.refresh();
     this.takes.samples = await loadSamples(context);

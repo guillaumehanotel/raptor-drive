@@ -160,8 +160,6 @@
       </section>
       <footer>
         <button id="resume" type="button"><span class="road">Reprendre la partie</span><span class="home">Retour à l’accueil</span><kbd class="keys">Échap</kbd><kbd class="buttons">B</kbd></button>
-        <button id="pause-view" class="road touches extra" type="button">Changer de vue</button>
-        <button id="pause-reset" class="road touches extra" type="button">Replacer le véhicule</button>
         <button id="home-button" class="road" type="button">Quitter vers l’accueil</button>
       </footer>
     </dialog>
@@ -174,6 +172,31 @@
       <span id="loading-percent" aria-hidden="true">0 %</span>
       <div id="loading-bar" role="progressbar" aria-label="Chargement" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
     </div>
+    <section id="photo" aria-label="Mode photo" hidden>
+      <div id="photo-view"></div>
+      <div id="photo-said" class="reveal" role="status" hidden></div>
+      <div id="photo-panel">
+        <label for="photo-hour">Heure <output id="photo-hour-value"></output></label><input id="photo-hour" type="range" min="0" max="23.99" step="any" />
+        <label for="photo-zoom">Zoom <output id="photo-zoom-value"></output></label><input id="photo-zoom" type="range" min="15" max="90" step="any" />
+        <label for="photo-tilt">Inclinaison <output id="photo-tilt-value"></output></label><input id="photo-tilt" type="range" min="-45" max="45" step="1" />
+        <button id="photo-take" type="button">Photo<kbd class="keys">Entrée</kbd><kbd class="buttons">A</kbd></button>
+        <button id="photo-reset" type="button">Réinitialiser<kbd class="buttons">X</kbd></button>
+        <button id="photo-hide" type="button">Masquer les réglages<kbd class="keys">H</kbd><kbd class="buttons">Y</kbd></button>
+        <button id="photo-close" type="button">Fermer<kbd class="keys">Échap</kbd><kbd class="buttons">B</kbd></button>
+        <ul>
+          <li class="keys"><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> Se déplacer</li>
+          <li class="keys"><kbd>A</kbd><kbd>E</kbd> Descendre, monter</li>
+          <li class="keys"><kbd>Maj</kbd> Plus vite</li>
+          <li class="buttons"><kbd>Stick gauche</kbd> Se déplacer</li>
+          <li class="buttons"><kbd>LT</kbd><kbd>RT</kbd> Descendre, monter</li>
+          <li class="buttons"><kbd>Stick droit</kbd> Regarder</li>
+          <li class="buttons"><kbd>Croix</kbd> Réglages</li>
+          <li class="touches"><kbd>Un doigt</kbd> Regarder</li>
+          <li class="touches"><kbd>Deux doigts</kbd> Se déplacer</li>
+        </ul>
+      </div>
+    </section>
+
     <main id="menu">
       <h1 id="logo">JPL<i></i></h1>
       <p id="motto">Jantes, poussière &amp; liberté</p>
@@ -197,7 +220,24 @@
         <div id="garage-strip"></div>
       </div>
 
+      <nav id="pause" aria-label="Pause" hidden>
+        <h2>Pause</h2>
+        <button id="continue" type="button">Reprendre</button>
+        <button id="pause-photo" type="button">Mode photo</button>
+        <button id="pause-settings" type="button">Paramètres</button>
+        <button id="pause-help" type="button">Comment jouer ?</button>
+        <button id="pause-sound" type="button">Couper le son</button>
+        <button id="pause-view" class="touches" type="button">Changer de vue</button>
+        <button id="pause-reset" class="touches" type="button">Replacer le véhicule</button>
+        <button id="pause-home" type="button">Quitter vers l’accueil</button>
+      </nav>
+
       <section id="settings" aria-label="Paramètres" hidden>
+        <fieldset>
+          <legend class="setting">Son</legend>
+          <label><input type="radio" name="sound" value="on" /><span>Oui</span></label>
+          <label><input type="radio" name="sound" value="off" /><span>Non</span></label>
+        </fieldset>
         <label class="setting" for="truck-volume">Véhicule</label><input id="truck-volume" type="range" min="0" max="10" />
         <div id="music-row"><label class="setting" for="music-volume">Radio</label><input id="music-volume" type="range" min="0" max="10" /></div>
         <label class="setting" for="view-distance">Distance de vue <output id="view-distance-value"></output></label><input id="view-distance" type="range" />

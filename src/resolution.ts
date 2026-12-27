@@ -61,6 +61,12 @@ export class Resolution {
     this.apply();
   }
 
+  /** This many pixels on the long side, for one picture; null: back to the choice of the player. */
+  hold(long: number | null): void {
+    if (long === null) return this.apply();
+    this.renderer.setPixelRatio(long / Math.max(window.innerWidth, window.innerHeight));
+  }
+
   /** The time the graphics card took for a frame, in s, known a few frames later. Some browsers never say. */
   drawn(seconds: number): void {
     if (this.choice === 'auto' && this.wait <= 0) this.card.push(seconds);

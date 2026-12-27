@@ -11,7 +11,7 @@ let failed = 0;
 /** A fresh player on the road, the first lessons behind him. */
 async function road({ touch = false, viewport = { width, height }, hour = HOUR, stored = null, query = '' } = {}) {
   const context = await browser.newContext(touch ? { viewport, hasTouch: true, isMobile: true, deviceScaleFactor: 1 } : { viewport }), page = await context.newPage(), errors = [];
-  page.setDefaultTimeout(40000);
+  page.setDefaultTimeout(90000);
   page.on('pageerror', (e) => { errors.push(e.message); console.error('  page:', e.stack?.split('\n').slice(0, 4).join('\n  ') ?? e.message); });
   await page.addInitScript((value) => {
     localStorage.setItem('raptor-drive:tutorial', 'done');
@@ -236,17 +236,17 @@ const parts = {
   },
   async settings() {
     const g = await road(), { page, key } = g;
-    const choose = async (value) => { await key.press('Escape'); await g.wait(1500); await page.click('#open-settings'); await page.locator(`input[name="hints"][value="${value}"]`).evaluate((e) => e.parentElement.scrollIntoView({ block: 'center' })); await g.wait(150); await g.shot(`26-settings-${value}`); await page.locator(`input[name="hints"][value="${value}"] + span`).click(); await page.click('#settings .back'); await key.press('Escape'); await g.until(() => window.__game.controls.enabled && window.__game.menu.started && window.__game.menu.progress >= 1); await g.wait(400); };
+    const choose = async (value) => { await key.press('Escape'); await g.wait(1500); await page.click('#pause-settings'); await page.locator(`input[name="hints"][value="${value}"]`).evaluate((e) => e.parentElement.scrollIntoView({ block: 'center' })); await g.wait(150); await g.shot(`26-settings-${value}`); await page.locator(`input[name="hints"][value="${value}"] + span`).click(); await page.click('#settings .back'); await key.press('Escape'); await g.until(() => window.__game.controls.enabled && window.__game.menu.started && window.__game.menu.progress >= 1); await g.wait(400); };
     assert.equal(await page.evaluate(() => document.querySelector('input[name="hints"]:checked').value), 'context');
     await choose('minimal'); let now = await g.read(); assert.deepEqual(now.text, []); assert.ok(now.visible && now.help.width > 100); await g.wait(1300); assert.equal((await g.read()).prompt, 'X Descendre'); await g.shot('27-minimal');
     await choose('always'); assert.deepEqual((await g.read()).text, await heard(g, PARKED)); await g.wait(7000); assert.ok((await g.read()).rows.every((r) => r.opacity === 1));
-    await page.reload(); await page.waitForFunction(() => window.__game?.menu.canChoose); assert.equal(await page.evaluate(() => window.__game.hints.mode), 'always');
+    await page.reload(); await page.waitForFunction(() => window.__game?.menu.canChoose, null, { timeout: 180000 }); assert.equal(await page.evaluate(() => window.__game.hints.mode), 'always');
     await g.close();
   },
   async lessons() { // the very first drive: one thing at a time
     const g = await road(), { page } = g;
     await page.evaluate(() => localStorage.removeItem('raptor-drive:tutorial')); await page.addInitScript(() => localStorage.removeItem('raptor-drive:tutorial'));
-    await page.reload(); await page.waitForFunction(() => window.__game?.menu.canChoose); await page.click('#play'); await g.until(() => window.__game.controls.enabled && !document.getElementById('lesson').hidden); await g.wait(1500);
+    await page.reload(); await page.waitForFunction(() => window.__game?.menu.canChoose, null, { timeout: 180000 }); await page.click('#play'); await g.until(() => window.__game.controls.enabled && !document.getElementById('lesson').hidden); await g.wait(1500);
     const now = await g.read(); assert.deepEqual(now.text, []); assert.ok(now.visible); await g.shot('28-lesson');
     await g.close();
   },

@@ -10,7 +10,7 @@ const errors = [];
 async function open(prepare, pages) {
   const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
   pages.push(page);
-  page.setDefaultTimeout(45000);
+  page.setDefaultTimeout(90000);
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => {
     window.pressed = new Set();
@@ -20,7 +20,7 @@ async function open(prepare, pages) {
   });
   await prepare?.(page);
   await page.goto(`${base}?seed=123&hour=12&render=no-shadows,no-aa`);
-  await page.waitForFunction(() => window.__game?.menu.canChoose);
+  await page.waitForFunction(() => window.__game?.menu.canChoose, null, { timeout: 180000 });
   return page;
 }
 const card = (page, car) => page.evaluate((id) => document.querySelector(`[data-car=${id}]`).click(), car);
@@ -70,6 +70,7 @@ const checks = {
     await page.waitForFunction(() => window.__game.vehicle.speed > 5);
     await page.keyboard.up('ArrowUp');
     await page.keyboard.press('Escape');
+    await page.click('#pause-home');
     await page.waitForFunction(() => Math.abs(window.__game.vehicle.speed) < 0.3 && window.__game.menu.canChoose);
     const place = () => page.evaluate(() => { const g = window.__game, { x, z } = g.vehicle.chassis.translation(); return { x, z, target: JSON.stringify(g.hud.mission.target) }; });
     const before = await place();

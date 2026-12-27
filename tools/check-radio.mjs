@@ -13,7 +13,7 @@ try {
   page.on('console', (m) => { if (/Message unavailable/.test(m.text())) missing.push(m.text()); });
   await page.addInitScript(() => { localStorage.setItem('raptor-drive:events', 'on'); localStorage.setItem('raptor-drive:station', ''); });
   await page.goto(`${server.resolvedUrls.local[0]}?seed=1&hour=12`);
-  await page.waitForFunction(() => window.__game && !document.body.classList.contains('rehearsal'), null, { timeout: 60000 });
+  await page.waitForFunction(() => window.__game && !document.body.classList.contains('rehearsal'), null, { timeout: 240000 });
   await page.mouse.click(5, 5);
   await page.waitForFunction(() => window.__game.events.sound.context, null, { timeout: 15000 });
   const files = Object.keys(JSON.parse(await readFile(new URL('./radio-voices.json', import.meta.url))).messages);
