@@ -1,12 +1,13 @@
 # Refonte graphique : état au 27/12/2026 (soir)
 
 La page à lire en premier. Elle remplace le classement des lots de [passation-refonte-codex.md](passation-refonte-codex.md)
-(section D), arrêté le matin du 27/12 : Codex puis Claude ont continué depuis. Tout est sur `wip/refonte`, rien n'est publié.
+(section D), arrêté le matin du 27/12 : Codex puis Claude ont continué depuis. **Publiée le 27/12/2026 à la demande de Guillaume**, avec le style
+`contrast` par défaut (`USUAL` dans `src/look.ts`). Le relief de la génération 5 est donc figé : le changer demande `gen=6`.
 
 - **Implémenté** : le code est branché et tourne. **Testé** : tests, compilation, shaders sans erreur sur la vraie carte.
 - **Vu** : une image a été regardée pour vérifier que le système marche. Ce n'est **pas** une validation artistique.
-- **Mesuré** : chiffre pris sur le portable de référence (i7-8665U, Intel UHD 620). **Publiable** : aucun lot ne l'est encore, il
-  manque la campagne de [validation-visuelle-a-faire.md](validation-visuelle-a-faire.md) et l'accord de Guillaume.
+- **Mesuré** : chiffre pris sur le portable de référence (i7-8665U, Intel UHD 620). La campagne visuelle
+  de [validation-visuelle-a-faire.md](validation-visuelle-a-faire.md) reste à faire, après publication.
 
 ## Ce qui a changé depuis la passation
 
@@ -51,12 +52,12 @@ Trajet de 1,5 km à 300 km/h, monde 177, image calculée en 960×540, sans zombi
 
 | | Images/s | Carte graphique | JavaScript | Calcul du terrain |
 |---|---:|---:|---:|---:|
-| Jeu publié (génération 4) | 57 | 11,1 ms | 10,3 ms | 270 ms/s |
+| Jeu publié avant la refonte (génération 4) | 57 | 11,1 ms | 10,3 ms | 270 ms/s |
 | Branche, le matin (`5457310`) | 42 | 15,6 ms | 14,2 ms | 443 ms/s |
 | Branche, tous les effets | 45,5 | 14,3 ms | 13,7 ms | 445 ms/s |
 | Branche, réglage réduit par « Auto » | 47,4 | 13,2 ms | 14,7 ms | 490 ms/s |
 
-- **La refonte reste 17 à 20 % plus lente que le jeu publié sur cette machine.** C'est le premier frein à la publication.
+- **La refonte reste 17 à 20 % plus lente que le jeu publié sur cette machine.** C'est le premier chantier à poursuivre.
 - Une seule série, avec d'autres programmes en marche (7 à 17 % du processeur) : bon ordre de grandeur, à refaire au calme.
 - Le dernier allègement du décor (un tiers plus vite) n'est pas dans ces chiffres.
 - Trajet long (12 km, dernière version, tous les effets) : 48,4 images/s en moyenne, un seul passage. **Aucune fuite de mémoire** (lot 72) : 1 109 → 1 055

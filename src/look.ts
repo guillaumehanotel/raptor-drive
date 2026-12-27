@@ -192,7 +192,7 @@ const PAINTED: Look = derive(LEGACY, {
 
 export const LOOKS: Record<string, Look> = { legacy: LEGACY, solar: SOLAR, contrast: CONTRAST, painted: PAINTED };
 /** The one the game shows when the address names none. */
-export const USUAL = 'legacy';
+export const USUAL = 'contrast';
 
 const params = typeof location === 'undefined' ? new URLSearchParams() : new URLSearchParams(location.search);
 /** The environment lab is open: the grade is read from live values, and more of the shaders can be looked into. */

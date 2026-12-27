@@ -43,7 +43,7 @@ Fiche courte pour une session qui arrive sans mémoire. Le détail est dans [ref
   `world.offsetX` / `offsetZ` des mondes 42 et 177 n'ont pas bougé. Les routes, elles, se déplacent : les scènes de
   référence ont pour cela un lieu `gen5`. Détail dans « Problèmes rencontrés » du suivi.
 - **Décision : pas de publication avant une seconde critique** sur les 30 scènes refaites en génération 5. Le style
-  par défaut reste `legacy` tant que le jalon 2 n'est pas prêt.
+  par défaut est `contrast` depuis la publication du 27/12/2026 au soir.
 
 ## Recadrage de Guillaume (26/12/2026) : à relire avant tout
 

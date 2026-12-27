@@ -79,8 +79,8 @@ Ne garder une image que si le journal de l'outil ne contient pas `Shader Error`.
 - Vue cabine, vue à pied, vol.
 - Mondes anciens : ouvrir un lien partagé (`?seed=42&gen=4`). Leur relief est prouvé identique, leur rendu ne l'est pas.
 
-## 6. Avant de publier
+## 6. Après la publication du 27/12/2026
 
 1. Critique d'ensemble sur les 40 scènes de référence et 30 routes, par quelqu'un qui n'a pas fait le travail.
-2. Choix du style par défaut : `USUAL` vaut encore `legacy` dans `src/look.ts`.
-3. Accord de Guillaume : pousser sur `main` publie le site, et fige le relief de la génération 5.
+2. Style par défaut : `contrast`. L'ancien se revoit avec `look=legacy`, et se remet en changeant `USUAL` dans `src/look.ts`.
+3. Le relief de la génération 5 est figé : le corriger demande `gen=6`. Couleurs, matières et ciel restent libres.
