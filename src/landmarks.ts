@@ -1,4 +1,5 @@
-import { hash, random, smoothstep, valueNoise3 } from './noise';
+import { hash, lerp, random, smoothstep, valueNoise3 } from './noise';
+import { type Crook, type Loop, type Thorn, rootArch, shelfOf, smax, smin, tendril } from './monument-forms';
 
 /**
  * Rock arches and mushroom rocks, the roots of the Chiendent where they come out of the ground, and the trees of
@@ -13,7 +14,7 @@ export interface Landmark {
   z: number;
   yaw: number;
   size: number;
-  kind: 'arch' | 'mushroom' | 'root' | 'tree';
+  kind: 'arch' | 'mushroom' | 'root' | 'tree' | 'shelf' | 'rootArch' | 'tendril';
   seed: number;
   /** Yaw of the road that passes under it: no sand is banked there. */
   clear?: number;
@@ -44,12 +45,6 @@ interface Column {
   x: number; z: number; height: number; stem: number; flare: number; pinch: number;
   leanX: number; leanZ: number; cap: number; capThick: number; capX: number; capZ: number; tilt: number;
 }
-/** A root that comes out of the ground and dives back into it: half an ellipse, upright or nearly. */
-interface Loop { x: number; z: number; turn: number; span: number; rise: number; thick: number; taper: number; lean: number; sway: number; swayAt: number; knots: number; thorns: Thorn[] }
-/** On the back of a root, pointing away from it: where it stands on the ellipse (cosine, sine), which way it points, how long it is. */
-interface Thorn { cos: number; sin: number; du: number; dv: number; dw: number; length: number }
-/** A shoot that ends in a crook, as a young fern does, with the bud of a thistle inside. */
-interface Crook { x: number; z: number; turn: number; height: number; lean: number; thick: number; coil: number }
 /** What is left of a limb: where it leaves the trunk (of its height), which way, how steeply, how long, how thick (of the trunk there). */
 interface Limb { at: number; turn: number; rise: number; long: number; thick: number; bend: number; twig: number }
 /** A trunk wider than a house, broken off, buttressed at its foot. */
@@ -57,6 +52,7 @@ interface Trunk { height: number; girth: number; taper: number; leanX: number; l
 interface Shape {
   warp: number; rough: number; strata: number; strataFreq: number; strataPhase: number;
   columns: Column[];
+  shelf?: Distance;
   trunk?: Trunk;
   loops?: Loop[];
   crooks?: Crook[];
@@ -70,7 +66,11 @@ function shapeOf(l: Landmark): Shape {
     warp: 0.8 + 1.3 * r(1), rough: 0.6 + 0.7 * r(2), strata: 0.08 + 0.24 * r(3), strataFreq: 1.3 + 1.8 * r(4),
     strataPhase: r(5) * 9, columns: [],
   };
-  if (l.kind === 'tree') {
+  if (l.kind === 'shelf') {
+    shape.shelf = shelfOf(r);
+    shape.warp = 0.6 + 0.5 * r(1);
+    shape.rough = 0.65;
+  } else if (l.kind === 'tree') {
     // A tree of another age, turned to stone where it stood: a short trunk, four to six great limbs that fork, and
     // the leader that went on up from where the trunk ends. All of them broken off.
     const count = 4 + Math.floor(r(500) * 2.99), first = r(502) * 6.28, limbs: Limb[] = [];
@@ -83,9 +83,9 @@ function shapeOf(l: Landmark): Shape {
     limbs.push({ at: 0.98, turn: r(580) * 6.28, rise: 1.1 + 0.3 * r(581), long: 7 + 3 * r(582), thick: 0.7, bend: 0.1, twig: r(583) });
     shape.trunk = { height: 8 + 2.5 * r(501), girth: 1.9 + 0.7 * r(503), taper: 0.55 + 0.12 * r(504), leanX: (r(505) - 0.5) * 0.2, leanZ: (r(506) - 0.5) * 0.2,
       sway: 0.5 + r(507), swayAt: r(508) * 6.28, roots: 4 + Math.floor(r(509) * 2.99), limbs };
-  } else if (l.kind === 'root') {
+  } else if (l.kind === 'root' || l.kind === 'rootArch' || l.kind === 'tendril') {
     // Two to four roots whose planes cross: the first is the great one, the others lean on it.
-    const count = 2 + Math.floor(r(200) * 2.99), first = r(201) * Math.PI;
+    const count = l.kind === 'root' ? 2 + Math.floor(r(200) * 2.99) : 2, first = r(201) * Math.PI;
     shape.warp = 0.5 + 0.8 * r(1);
     shape.loops = [];
     for (let i = 0; i < count; i++) {
@@ -103,6 +103,12 @@ function shapeOf(l: Landmark): Shape {
       });
     }
     shape.crooks = [];
+    if (l.kind === 'rootArch' || l.kind === 'tendril') {
+      shape.warp *= 0.72;
+      if (l.kind === 'rootArch') rootArch(r, (l.room ?? 10) / l.size, shape.loops, shape.crooks);
+      else tendril(r, shape.loops, shape.crooks);
+      return shape;
+    }
     // A giant always flowers: one shoot at least, above its roots, seen from as far as they are.
     const giant = l.size > 2, shoots = giant ? 1 + Math.floor(r(202) * 2) : Math.floor(r(202) * 2.6);
     for (let i = 0; i < shoots; i++) {
@@ -145,12 +151,6 @@ function shapeOf(l: Landmark): Shape {
   return shape;
 }
 
-const smin = (a: number, b: number, k: number) => {
-  const h = Math.max(0, Math.min(1, 0.5 + (0.5 * (b - a)) / k));
-  return b + (a - b) * h - k * h * (1 - h);
-};
-const smax = (a: number, b: number, k: number) => -smin(-a, -b, k);
-
 /** Signed distance to one rock, in meters (negative inside), from a world position. */
 export type Distance = (x: number, y: number, z: number) => number;
 const distances = new WeakMap<Landmark, Distance>();
@@ -160,7 +160,7 @@ export function distanceTo(l: Landmark): Distance {
   const known = distances.get(l);
   if (known) return known;
   const { size, seed } = l, [c, s] = [Math.cos(l.yaw), Math.sin(l.yaw)];
-  const { warp, rough, strata, strataFreq, strataPhase, columns, ring, fin, loops, crooks, trunk } = shapeOf(l);
+  const { warp, rough, strata, strataFreq, strataPhase, columns, ring, fin, loops, crooks, trunk, shelf } = shapeOf(l);
   const top = Math.max(...columns.map((col) => col.height));
   /** Where the middle of the trunk is at a height, and how thick it is there, flutes and buttresses aside. */
   const axis = (y: number): [number, number, number] => {
@@ -190,7 +190,7 @@ export function distanceTo(l: Landmark): Distance {
     const x = x0 + warp * 2 * noise(x0, dy0, z0, 3);
     const dy = dy0 + warp * 1.2 * noise(x0, dy0, z0, 5);
     const z = z0 + warp * 2 * noise(x0, dy0, z0, 7);
-    let d = Infinity;
+    let d = shelf ? shelf(x, dy, z) : Infinity;
     for (const col of columns) {
       const cx = col.x + col.leanX * dy, cz = col.z + col.leanZ * dy;
       const t = Math.max(0, Math.min(1, dy / col.height));
@@ -237,7 +237,8 @@ export function distanceTo(l: Landmark): Distance {
     }
     if (loops) {
       d = 1e6; // (not infinity: a smooth minimum would make nothing of it)
-      for (const [n, loop] of loops.entries()) {
+      for (let n = 0; n < loops.length; n++) {
+        const loop = loops[n];
         const [cos, sin] = turned[n], u = (x - loop.x) * cos + (z - loop.z) * sin, v = dy + 1.5, where = Math.atan2(v, u);
         // It does not stay in its plane: it sways from one side to the other on its way over.
         const across = (z - loop.z) * cos - (x - loop.x) * sin - loop.lean * dy - loop.sway * Math.sin(where * 2 + loop.swayAt) * smoothstep(0, 3, dy);
@@ -253,7 +254,8 @@ export function distanceTo(l: Landmark): Distance {
           d = smin(d, Math.hypot(pu - thorn.du * far, pv - thorn.dv * far, across - thorn.dw * far) - loop.thick * 0.68 * (1 - 0.8 * t), 0.35);
         }
       }
-      for (const [n, crook] of crooks!.entries()) {
+      for (let n = 0; n < crooks!.length; n++) {
+        const crook = crooks![n];
         const [cos, sin] = turned[loops.length + n], t = Math.max(0, Math.min(1, (dy + 3) / (crook.height + 3)));
         // The shoot, from under the ground to where it starts to curl.
         const sx = crook.x + cos * crook.lean * t * t, sz = crook.z + sin * crook.lean * t * t;
@@ -269,7 +271,14 @@ export function distanceTo(l: Landmark): Distance {
       }
       // Bark: long lumps, no layers.
       const gnarl = (valueNoise3(x * 0.3, dy * 0.16, z * 0.3, seed + 21) - 0.5) * 1.3 + (valueNoise3(x * 0.9, dy * 0.45, z * 0.9, seed + 23) - 0.5) * 0.6;
-      return (d + gnarl * 0.6 * rough) * 0.8 * size;
+      d += gnarl * 0.6 * rough;
+      if (l.kind === 'rootArch') {
+        // Cut the clear span AFTER the warp, up to 12 m over a road climbing 10% either way.
+        // Two more grid cells leave room for the corners cut by the mesh.
+        const room = (l.room ?? 10) / size, high = 12 / size + 0.1 * Math.abs(z0);
+        d = smax(d, Math.min(room - Math.abs(x0), high - dy0) + 1.6, 0.6);
+      }
+      return d * 0.8 * size;
     }
     // Ledges of harder sandstone, then grain.
     const ledge = Math.sin(dy * strataFreq + strataPhase + noise(x, dy, z, 13) * 3) * strata;
@@ -322,7 +331,7 @@ function stoneOf(l: Landmark): (x: number, y: number, z: number, out: Float32Arr
 
 /** Whether the way from one point to the next goes through the opening of an arch. Nothing solid lets anybody through elsewhere. */
 export function goesUnder(l: Landmark, from: Point, to: Point): boolean {
-  if (l.kind !== 'arch') return false;
+  if (l.kind !== 'arch' && l.kind !== 'rootArch') return false;
   const c = Math.cos(l.yaw), s = Math.sin(l.yaw), depth = (p: Point) => (p.x - l.x) * s + (p.z - l.z) * c, a = depth(from), b = depth(to);
   if (a > 0 === b > 0) return false;
   const t = a / (a - b), at = (u: number, v: number) => (u + (v - u) * t) / l.size;
@@ -337,8 +346,9 @@ const openings = new WeakMap<Landmark, { x: number; half: number; top: number }>
 function openingOf(l: Landmark): { x: number; half: number; top: number } {
   let opening = openings.get(l);
   if (!opening) {
-    const { ring, fin } = shapeOf(l);
-    opening = ring ? { x: 0, half: ring.span, top: ring.rise } : { x: fin!.holeX, half: fin!.holeW, top: fin!.holeY + fin!.holeH };
+    const { ring, fin, loops } = shapeOf(l);
+    opening = loops ? { x: 0, half: loops[0].span, top: loops[1].rise - 1.5 }
+      : ring ? { x: 0, half: ring.span, top: ring.rise } : { x: fin!.holeX, half: fin!.holeW, top: fin!.holeY + fin!.holeH };
     openings.set(l, opening);
   }
   return opening;
@@ -346,6 +356,8 @@ function openingOf(l: Landmark): { x: number; half: number; top: number } {
 
 /** Height of the sand banked against the foot of a landmark, 0 away from it (world metres above l.y). */
 export function landmarkSand(l: Landmark, wx: number, wz: number, windX: number, windZ: number): number {
+  // Raising the valley floor to a shelf or a crater rim would fill in the gap under it.
+  if (l.kind === 'shelf' || l.kind === 'tendril') return 0;
   const reach = 18 * l.size;
   const [dx, dz] = [wx - l.x, wz - l.z];
   if (Math.hypot(dx, dz) > (LANDMARK_RADIUS + 18) * l.size) return 0;
@@ -356,7 +368,7 @@ export function landmarkSand(l: Landmark, wx: number, wz: number, windX: number,
   const fall = smoothstep(reach * (1 + 0.9 * lee), 0, Math.max(0, rock));
   // Under an arch the road stays clear, as wide as it is. A root has thrown the ground up rather than gathered sand.
   const room = l.room ?? 10;
-  const height = (2 + 1.8 * random(l.seed, 1, 4051)) * (l.kind === 'root' ? 0.75 : 1) * Math.min(l.size, 2.6) * (l.clear === undefined ? 1 : 0.5 * smoothstep(room, room + 14, Math.abs(dx * Math.cos(l.clear) - dz * Math.sin(l.clear))));
+  const height = (2 + 1.8 * random(l.seed, 1, 4051)) * (l.kind === 'root' || l.kind === 'rootArch' ? 0.75 : 1) * Math.min(l.size, 2.6) * (l.clear === undefined ? 1 : 0.5 * smoothstep(room, room + 14, Math.abs(dx * Math.cos(l.clear) - dz * Math.sin(l.clear))));
   return height * fall ** 1.6 * (0.7 + 0.6 * valueNoise3(wx * 0.12, 0, wz * 0.12, l.seed + 17));
 }
 
@@ -447,6 +459,8 @@ export function meshLandmark(l: Landmark, { field, exact, nx, ny, nz, half, low,
   const vertexOf = new Int32Array(field.length).fill(-1);
   const position: number[] = [];
   const index: number[] = [];
+  // Only for the new forms. The old ones keep their original shading, even on a previously shared link.
+  const gradients: number[] | null = l.kind === 'shelf' || l.kind === 'rootArch' || l.kind === 'tendril' ? [] : null;
   for (let k = 0; k < nz - 1; k++) {
     for (let j = 0; j < ny - 1; j++) {
       for (let i = 0; i < nx - 1; i++) {
@@ -465,6 +479,18 @@ export function meshLandmark(l: Landmark, { field, exact, nx, ny, nz, half, low,
         }
         vertexOf[c] = position.length / 3;
         position.push(...place(i + sx / n, j + sy / n, k + sz / n));
+        if (gradients) {
+          // Interpolate the four parallel edges of each axis at the vertex. Almost all eight values
+          // are already known, saving six full evaluations of the shape per vertex.
+          const x = sx / n, y = sy / n, z = sz / n;
+          const a = read(i, j, k), b = read(i + 1, j, k), e = read(i, j + 1, k), f = read(i + 1, j + 1, k);
+          const g = read(i, j, k + 1), h = read(i + 1, j, k + 1), m = read(i, j + 1, k + 1), r = read(i + 1, j + 1, k + 1);
+          gradients.push(
+            lerp(lerp(b - a, f - e, y), lerp(h - g, r - m, y), z),
+            lerp(lerp(e - a, f - b, x), lerp(m - g, r - h, x), z),
+            lerp(lerp(g - a, h - b, x), lerp(m - e, r - f, x), y),
+          );
+        }
       }
     }
   }
@@ -501,6 +527,15 @@ export function meshLandmark(l: Landmark, { field, exact, nx, ny, nz, half, low,
 
   const normal = new Float32Array(position.length);
   for (let v = 0; v < position.length; v += 3) {
+    if (gradients) {
+      const gx = gradients[v], gy = gradients[v + 1], gz = gradients[v + 2], len = Math.hypot(gx, gy, gz);
+      if (len > 0.35 * step) {
+        normal[v] = gx / len;
+        normal[v + 1] = gy / len;
+        normal[v + 2] = gz / len;
+        continue;
+      }
+    }
     const [x, y, z] = [l.x + position[v], l.y + position[v + 1], l.z + position[v + 2]];
     const e = 0.3;
     const gx = distance(x + e, y, z) - distance(x - e, y, z);
@@ -509,7 +544,7 @@ export function meshLandmark(l: Landmark, { field, exact, nx, ny, nz, half, low,
     const len = Math.hypot(gx, gy, gz) || 1;
     normal.set([gx / len, gy / len, gz / len], v);
   }
-  if (l.kind !== 'root' && l.kind !== 'tree') return { position: new Float32Array(position), normal, index: new Uint32Array(index) };
+  if (l.kind !== 'root' && l.kind !== 'tree' && l.kind !== 'rootArch' && l.kind !== 'tendril') return { position: new Float32Array(position), normal, index: new Uint32Array(index) };
   const color = new Float32Array(position.length), bark = l.kind === 'tree' ? stoneOf(l) : barkOf(l);
   for (let v = 0; v < position.length; v += 3) bark(l.x + position[v], l.y + position[v + 1], l.z + position[v + 2], color, v);
   return { position: new Float32Array(position), normal, index: new Uint32Array(index), color };
