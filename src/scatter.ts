@@ -337,7 +337,7 @@ function gather(world: World, cx: number, cz: number, items: Item[], free: (x: n
     const r = (n: number) => random(a * 17 + n, b * 19 + n, seed + 120 + n), x = (a + 0.15 + 0.7 * r(1)) * GROVE, z = (b + 0.15 + 0.7 * r(2)) * GROVE, wide = 18 + 50 * r(3) ** 1.5;
     if (x + wide < x0 || z + wide < z0 || x - wide > x0 + CHUNK || z - wide > z0 + CHUNK || desertAt(x, z) !== ATACAMA) continue;
     const here = world.place(x, z);
-    if (here.salt < 0.6 || here.reserve > 0.01) continue;
+    if (here.salt < 0.6 || here.reserve > 0.01 || world.featureAt(x, z)) continue; // (the white cap of a volcano is not a pan)
     const district = smoothstep(-0.1, 0.3, perlin(x / 700, z / 700, seed + 7)), road = smoothstep(260, 90, here.away ?? Infinity);
     if (r(4) > 0.6 * district + 0.35 * road) continue;
     for (let k = 0, count = Math.round((7 + 26 * r(5)) * (wide / 40)); k < count; k++) {

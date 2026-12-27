@@ -200,6 +200,13 @@ export class World {
       const roll = (n: number) => random(Math.round(t.x), Math.round(t.z), this.seed * 1000 + 600 + n);
       const { features, formations } = this.biomeAt(t.x, t.z);
       shape = this.network!.crossed(t) ? null : featureIn(t, 175, opening ? formations : features, (x, z) => this.region(x, z).kind.form, roll, start, opening ? this.network!.gate(t, roll(9))?.foot ?? null : undefined);
+      // From generation 5 on the Atacama is a land of volcanoes: a triangle of roads left empty has a second chance at
+      // one, a better one on a salt flat. (Only one shape out of five may stand on salt: the flats had none, where a
+      // black cone above the white is what the desert is known for.)
+      if (!shape && this.gen > 4 && opening && !start && !this.network!.crossed(t)) {
+        const rule = formations.find((f) => f.kind === 'volcano');
+        if (rule) shape = featureIn(t, 175, [{ ...rule, chance: this.region(t.x, t.z).kind.form === 'salt' ? 0.75 : 0.45 }], (x, z) => this.region(x, z).kind.form, (n) => roll(n + 20), false, this.network!.gate(t, roll(9))?.foot ?? null);
+      }
       if (shape && opening?.shape && Math.hypot(shape.x - opening.shape.x, shape.z - opening.shape.z) < shape.radius + opening.shape.radius) shape = null;
       this.shapes.set(t.key, shape);
       if (shape) this.reaches.set(shape, t);
