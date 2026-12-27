@@ -44,7 +44,6 @@ Les lots 00 à 11, 13, 16 à 19, 23, 26 à 30, 36, 41, 42, 44, 47, 48, 75 à 83,
 | 45 | Vieilles formes de `formations.ts` (rampe, lacets, fer à cheval) | Pas redessinées en génération 5 |
 | 91 | Sol pâle du Mojave entre les bois | Les arbustes y répondent en partie |
 | 65 à 71 | Campagne de validation | Reportée sur consigne |
-| 72 | Mémoire sur un long trajet | Outil prêt (`MEMORY=1 HEADLESS=1 npm run ride`), jamais lancé |
 
 ## Performances sur le portable de référence
 
@@ -60,6 +59,8 @@ Trajet de 1,5 km à 300 km/h, monde 177, image calculée en 960×540, sans zombi
 - **La refonte reste 17 à 20 % plus lente que le jeu publié sur cette machine.** C'est le premier frein à la publication.
 - Une seule série, avec d'autres programmes en marche (7 à 17 % du processeur) : bon ordre de grandeur, à refaire au calme.
 - Le dernier allègement du décor (un tiers plus vite) n'est pas dans ces chiffres.
+- Trajet long (12 km, dernière version, tous les effets) : 48,4 images/s en moyenne, un seul passage. **Aucune fuite de mémoire** (lot 72) : 1 109 → 1 055
+  géométries, 370 textures et 232 programmes constants, mémoire JavaScript 276 → 231 Mo.
 - Première visite, cache du pilote vide : 49 s de chargement pour le jeu publié, 69 s pour la branche. Les visites suivantes : 14 à 18 s.
 - Le surcoût vient du sol (environ 1,6 ms), réparti en petites parts, puis des sommets, du décor et du terrain.
 
