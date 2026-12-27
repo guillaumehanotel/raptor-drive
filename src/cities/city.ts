@@ -23,6 +23,8 @@ export interface Piece {
   far?: boolean;
   /** m over the land from where it can be seen: what lies flat, far behind the houses. */
   above?: number;
+  /** True where the houses hide it, for this turn. */
+  hidden?(turn: number, x: number, z: number, high: number): boolean;
 }
 /** Where one looks from: the eye of a bird, or the feet of Pete, or the wheel. */
 export type View =
@@ -38,6 +40,10 @@ export interface City {
   way?: Way;
   /** x, y, z, heading: the foot of a stair, for the tests. */
   steps?: number[];
+  /** Cabins that carry Pete between two floors. `out`: where one stands to call it, below then above. */
+  lifts?: { at: [x: number, z: number]; low: number; high: number; out: [[x: number, z: number], [x: number, z: number]] }[];
+  /** Wheels in the wind, turned to the north. `at`: the hub. */
+  mills?: { at: [x: number, y: number, z: number]; r: number }[];
   /** What the lamps and the shade are worked out for. Nothing above `top`. */
   box: { x0: number; x1: number; z0: number; z1: number; top: number };
 }
@@ -53,7 +59,8 @@ function bySize(geometry: THREE.BufferGeometry, marks: number[]): Order {
     for (let k = marks[m], end = marks[m + 1] ?? index.length; k < end; k++) { const v = index[k] * 3, x = position[v], y = position[v + 1], z = position[v + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
     // The middle one of its three sides: a wire is long, and thin all the same.
     const sides = [x1 - x0, y1 - y0, z1 - z0].sort((a, b) => a - b);
-    size[m] = x1 < x0 ? 0 : Math.max(sides[1], sides[2] * 0.12);
+    // A wall counts by its area: without it a house has no body left.
+    size[m] = x1 < x0 ? 0 : sides[1] > 2.4 ? Math.sqrt(sides[1] * sides[2]) : Math.max(sides[1], sides[2] * 0.12);
   }
   const order = Array.from({ length: count }, (_, m) => m).sort((a, b) => size[b] - size[a]), next = new (index.constructor as Uint32ArrayConstructor)(index.length), sizes = new Float32Array(count), ends = new Uint32Array(count);
   let at = 0;
@@ -68,14 +75,14 @@ export class Standing {
   readonly group = new THREE.Group();
   readonly triangles: number;
   private readonly bodies: { when?: State; body: RAPIER.RigidBody }[] = [];
-  private readonly parts: { when?: State; group: THREE.Group; above: number; far?: boolean; meshes: Sorted[] }[] = [];
+  private readonly parts: { when?: State; group: THREE.Group; above: number; far?: boolean; hidden?: Piece['hidden']; turn: number; meshes: Sorted[] }[] = [];
   private state: State = 'alive';
   private readonly eye = new THREE.Vector3(Infinity, 0, 0);
 
   constructor(private readonly city: City, private readonly mood: Mood, world: RAPIER.World, private readonly ground: (x: number, z: number) => number, private readonly pieces = city.pieces()) {
     const materials = { wall: wallMaterial(mood), plant: plantMaterial(mood) };
     let triangles = 0;
-    for (const { builder, when, solid = true, turns = [0], far, above = -Infinity } of pieces) {
+    for (const { builder, when, solid = true, turns = [0], far, above = -Infinity, hidden } of pieces) {
       const model = new Model(builder, mood, materials), { position, index } = builder.hull, [walls, leaves] = model.group.children as THREE.Mesh[], sorted = [bySize(walls.geometry, builder.solid.marks), ...(leaves ? [bySize(leaves.geometry, builder.plants.marks)] : [])];
       triangles += model.triangles * turns.length;
       turns.forEach((turn, k) => {
@@ -85,7 +92,7 @@ export class Standing {
         group.updateMatrixWorld(true);
         group.traverse((one) => { one.matrixAutoUpdate = false; if (far) one.castShadow = false; });
         this.group.add(group);
-        this.parts.push({ when, group, above, far, meshes: group.children.map((mesh, n) => {
+        this.parts.push({ when, group, above, far, hidden, turn, meshes: group.children.map((mesh, n) => {
           // Its own count of triangles, over the same buffers.
           if (k) { const shared = (mesh as THREE.Mesh).geometry, own = new THREE.BufferGeometry(); for (const [name, attribute] of Object.entries(shared.attributes)) own.setAttribute(name, attribute); own.setIndex(shared.index); own.boundingSphere = shared.boundingSphere; (mesh as THREE.Mesh).geometry = own; }
           return { geometry: (mesh as THREE.Mesh).geometry, turn, ...sorted[n] };
@@ -110,8 +117,8 @@ export class Standing {
   watch(eye: THREE.Vector3, high: number): void {
     if (this.eye.distanceToSquared(eye) < 4) return;
     this.eye.copy(eye);
-    for (const { when, group, above, far, meshes } of this.parts) {
-      group.visible = (!when || when === this.state) && high > above;
+    for (const { when, group, above, far, hidden, turn: side, meshes } of this.parts) {
+      group.visible = (!when || when === this.state) && high > above && !hidden?.(side, eye.x, eye.z, high);
       if (group.visible) for (const { geometry, turn, box, sizes, ends } of meshes) {
         const sin = Math.sin(turn), cos = Math.cos(turn), least = SMALLEST * (far ? (high < 14 ? 3.4 : 1.25) : 1) * Math.sqrt(box.distanceToPoint(near.set(eye.x * cos - eye.z * sin, eye.y, eye.x * sin + eye.z * cos)) ** 2 + 1);
         let low = 0, top = sizes.length;

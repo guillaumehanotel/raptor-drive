@@ -226,6 +226,9 @@ export function corolla(seed: number): City {
     const others = [0, 1, 2, 3, 5, 6, 7].map((k) => k * STEP), all = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => k * STEP), of = (list: number[], kind: number) => list.filter((_, k) => k % 3 === kind);
     for (const kind of [0, 1]) { const b = new Builder(false, 0.15).reseed(seed * 7 + kind), water = new Builder(false, 0.1); wedge(b, water, 60, 240); const turns = others.filter((_, k) => k % 2 === kind); out.push({ builder: b, turns, far: true }, { builder: water, turns, when: 'alive', solid: false, far: true, above: 14 }); }
     for (const kind of [0, 1, 2]) { const b = new Builder(false, 0.15).reseed(seed * 11 + kind), water = new Builder(false, 0.1); wedge(b, water, 240, 1125); const turns = of(all, kind); out.push({ builder: b, turns, far: true }, { builder: water, turns, when: 'alive', solid: false, far: true, above: 14 }); }
+    // In the bend of the street, only what lies at its northern end can be seen.
+    const hidden: Piece['hidden'] = (turn, x, z, high) => high < 9 && z < -78 && z > -232 && Math.abs(x - 16) < 22 && Math.abs(turn - Math.PI) > STEP * 1.1;
+    for (const one of out) if (one.turns && one.far) one.hidden = hidden;
     const wall = new Builder(false, 0.2).reseed(seed), bays = 45;
     for (let k = 0; k < bays; k++) { const a = ((k + 0.5) / bays - 0.5) * STEP; wall.at([Math.sin(a) * WALL, 0, Math.cos(a) * WALL], a, () => viaductBay(wall, (STEP * WALL) / bays + 0.06, 9, 11)); }
     for (const s of [-1, 0.42]) { const a = (s * STEP) / 2 + 0.02; wall.at([Math.sin(a) * (WALL + 34), 0, Math.cos(a) * (WALL + 34)], 0, () => { const b = wall, far = new Builder(true); void far; waterTower(b, 17, 5.4); }); }
