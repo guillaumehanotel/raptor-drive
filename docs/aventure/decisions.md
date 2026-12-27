@@ -27,3 +27,8 @@
 
 8. **Le style de boost** du mode Histoire : `?driving-lab` en propose trois.
 9. **La santé et l'outil offensif** : à garder, à réduire ou à abandonner. Rien n'est branché hors du laboratoire.
+10. **Les raccourcis** des tournées font gagner de 13 à 49 % du temps : peut-être trop dans les dunes et sur le sel.
+11. **L'arche à 666 km/h** : vrai moyen de déplacement, ou simple recharge du boost.
+12. **Les épines** : seulement pour le décor, ou aussi contre des créatures.
+13. **L'escalade des rebords** : automatique, ou à la demande.
+14. **La personnalisation** : souvenirs de voyage d'abord, puis préparations réversibles sur le seul Land Cruiser (`personnalisation.md`).

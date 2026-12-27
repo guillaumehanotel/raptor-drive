@@ -5,6 +5,7 @@ Lu par le jeu (`src/changelog.ts`) : le premier numéro est celui affiché sur l
 ## 16 — 2026-12-28
 
 - Laboratoires du mode Aventure, à ouvrir en ajoutant ?labs à l’adresse : première livraison jouable, relais à réhabiliter, trois villes, garage de Pete, grappin et treuil, tournées, carte du monde fini
+- À pied, Pete ne ralentit plus et ne se bloque plus sur les sols bien plats
 
 ## 15 — 2026-12-27
 

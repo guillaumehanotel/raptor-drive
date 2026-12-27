@@ -53,14 +53,14 @@ Priorité 0 : 0, B, E, F (un quartier), G, H (grappin, treuil), N. Priorité 1 :
 - [x] Sauvegarde, remise à zéro, avant et après depuis le même point
 
 ## H. Outils de Pete (`?adventure-lab`)
-- [ ] Caméra et déplacements
-- [ ] Grappin
-- [ ] Treuil et lasso
-- [ ] Attraper, porter, lancer, pousser, tourner une vanne
+- [x] Caméra et déplacements
+- [x] Grappin
+- [x] Treuil et lasso
+- [x] Attraper, porter, lancer, pousser, tourner une vanne
 
 ## I. Santé (laboratoire seulement)
-- [ ] Réserve d’eau, dégâts, sources, enracinement, mise hors combat
-- [ ] Un outil offensif au moins
+- [x] Réserve d’eau, dégâts, sources, enracinement, mise hors combat
+- [x] Un outil offensif au moins
 
 ## J. Conduite du mode Histoire (`?driving-lab`)
 - [x] Boost limité, réserve, recharge
@@ -76,7 +76,7 @@ Priorité 0 : 0, B, E, F (un quartier), G, H (grappin, treuil), N. Priorité 1 :
 - [x] Étude de la personnalisation
 
 ## M. Portail (`?labs`)
-- [ ] Vignettes, états, liens, remise à zéro, tablette
+- [x] Vignettes, états, liens, remise à zéro, tablette
 
 ## N. Tranche jouable
 - [x] Du garage à l’eau rétablie, avec sauvegarde
