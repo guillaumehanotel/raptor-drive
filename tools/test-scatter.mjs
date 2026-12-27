@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { fork } from 'node:child_process';
 import { createServer } from 'vite';
 
-const TILES = 60, MOST = 24;
-/** Things per tile, at most twice what the game had before they came in groups (0.45 to 1.94). */
-const MEAN = [0.15, 3.9];
+const TILES = 60, MOST = 24 + 64; // what is sown, and what gathers around the rocks and along the roads (see scatter.ts)
+/** Things per tile: from the empty sands to the woods of the Mojave (measured on generation 5: see the output). */
+const MEAN = [0.15, 26];
 
 if (process.argv[2]) {
   globalThis.location = new URL('http://localhost/');

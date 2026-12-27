@@ -87,6 +87,8 @@ export interface Place {
   trail: number; // dry river bed: the natural way through
   /** m to the closest road or building, once the roads are cut. */
   away?: number;
+  /** 0..1: how much the banks of a road have reshaped the ground, once the roads are cut. */
+  bank?: number;
   /** 0..1: how much of a mountain chain stands here. Its skirt does not count: foothills come up through it. */
   massif?: number;
   /** Share of the Chiendent on the surface, from the fifth generation on. */
@@ -245,7 +247,7 @@ export class World {
     this.atlas.shape(p, x, z);
     if (this.gen > 4) {
       // (On a salt lake the crust comes up to the road, and what has drifted over the asphalt is salt: no bank of sand.)
-      if (salty > p.salt && p.width !== 0) p.salt = salty;
+      if (salty > p.salt && p.bank) p.salt = lerp(p.salt, salty, smoothstep(0, 0.15, p.bank));
       this.finish(p, x, z, p.away ?? 1e9, level, salty, pan);
     }
     return p;
@@ -458,8 +460,9 @@ export class World {
       vale = deep * cut;
       // In hard country, part of the way down is a wall of bare rock under the rim, notched, rubble at its foot. It
       // gives way every few hundred metres: a valley is entered anywhere, a canyon by its breaches.
-      const wall = deep > 3 && cut > 0.1 && cut < 0.6 ? WALL * r.ledges * smoothstep(-0.25, 0.3, perlin(x / 1700, z / 1700, s + 13)) * smoothstep(-0.12, 0.1, perlin(wx / 240, wz / 240, s + 14)) : 0;
-      if (wall > 0.02) {
+      // (Over the whole way down: stopping it at the foot of the wall left a bare step of several metres in the slope.)
+      const wall = deep > 3 && r.ledges > 0 ? smoothstep(3, 6, deep) * WALL * r.ledges * smoothstep(-0.25, 0.3, perlin(x / 1700, z / 1700, s + 13)) * smoothstep(-0.12, 0.1, perlin(wx / 240, wz / 240, s + 14)) : 0;
+      if (wall > 0) {
         const at = cut + 0.03 * perlin(wx / 41, wz / 41, s + 15), high = smoothstep(2.5, 7, deep * wall);
         vale = deep * (cut * (1 - wall) + wall * smoothstep(0.2, 0.26, at));
         rim = high * smoothstep(0.17, 0.2, at) * (1 - smoothstep(0.27, 0.3, at));
@@ -523,9 +526,10 @@ export class World {
               bare = Math.max(bare, smoothstep(0.1, 0.5, wall));
             }
           }
-          bare *= smoothstep(0.1, 0.4, r.mesa) * open;
+          const share = smoothstep(0.1, 0.4, r.mesa); // (no rubble either where there is hardly a mesa)
+          bare *= share * open;
           rock = Math.max(rock, bare);
-          scree *= (1 - bare) * open;
+          scree *= (1 - bare) * open * share;
           mesa *= open;
           height += mesa * r.mesa;
         }

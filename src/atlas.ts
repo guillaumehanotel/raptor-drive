@@ -73,6 +73,22 @@ export function offset(origin: Point, yaw: number, x: number, z: number): Point 
   return { x: origin.x + c * x + s * z, y: origin.y, z: origin.z - s * x + c * z };
 }
 
+/**
+ * m from a place to the yard of a site. A tile only knows the sites whose yard is within 91 m of its ground: past 65 m
+ * the count runs faster, to be further than anything asks (118 m) where a site is forgotten. A plain distance that
+ * stopped there left a step in whatever fades with it.
+ */
+function roomAround(site: Site, dx: number, dz: number): number {
+  let d = dx * dx + dz * dz;
+  if (site.kind === 'airfield') {
+    const c = Math.cos(site.yaw), s = Math.sin(site.yaw);
+    d = Math.max(Math.abs(dx * c - dz * s) + 270, Math.abs(dx * s + dz * c));
+  } else if (d > square(site.radius + 91)) return Infinity;
+  else d = Math.sqrt(d);
+  const room = d - site.radius;
+  return room > 91 ? Infinity : room > 65 ? 65 + 2.3 * (room - 65) : room;
+}
+
 export function distanceSquared(p: Point, segment: Segment): number {
   const u = p.x - segment.x, v = p.z - segment.z;
   const t = Math.min(1, Math.max(0, (u * segment.dx + v * segment.dz) * segment.inverse));
@@ -296,8 +312,10 @@ export abstract class Atlas {
       cover = Math.max(cover, mix);
     }
     if (total > 0) p.height = lerp(p.height, level / total, cover);
+    let bank = 0;
     if (lane) {
       const d = Math.sqrt(best), w = laneWidth;
+      bank = own;
       if (own > 0) {
         const a = perlin(x / 8, z / 8, this.seed + 44);
         const patch = smoothstep(0.12, 0.46, perlin(x / 32, z / 39, this.seed + 49) + 0.13 * a);
@@ -327,13 +345,13 @@ export abstract class Atlas {
     }
     for (const site of sites) {
       const dx = x - site.x, dz = z - site.z, kind = site.kind;
+      if (this.scenic) away = Math.min(away, roomAround(site, dx, dz));
       if (kind !== 'airfield' && dx * dx + dz * dz > square(site.radius + 65)) continue;
       const c = Math.cos(site.yaw), s = Math.sin(site.yaw);
       const u = dx * c - dz * s, v = dx * s + dz * c;
       let d = Math.sqrt(u * u + v * v);
       if (kind === 'airfield') d = Math.max(Math.abs(u) + 270, Math.abs(v));
       if (d > site.radius + 65) continue;
-      away = Math.min(away, d - site.radius);
       const flat = smoothstep(site.radius + (site.skirt ?? (minor(site) ? 7 : 52)), site.radius, d);
       if (flat === 0) continue;
       let h = site.y;
@@ -365,6 +383,9 @@ export abstract class Atlas {
       p.rock *= 1 - flat;
       p.reserve = Math.max(p.reserve, flat);
     }
-    if (this.scenic) p.away = away;
+    if (this.scenic) {
+      p.away = away;
+      p.bank = bank;
+    }
   }
 }

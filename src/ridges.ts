@@ -59,7 +59,8 @@ export function ridgeAt(seed: number, x: number, z: number, land: number, sharp:
       if (d > face && sharp > 0.3 && behind > 4) {
         const beds = 9 + 6 * random(line, 8, s + 16); // m of height from an edge to the next
         const lap = (behind + 3 * perlin(x / 70, z / 70, s + 17)) / beds, part = lap - Math.floor(lap), riser = smoothstep(0.6, 0.92, part);
-        const stepped = smoothstep(0.3, 0.7, sharp) * smoothstep(4, 4 + beds, behind) * (1 - 0.6 * cut), band = smoothstep(0.58, 0.68, part) * (1 - smoothstep(0.88, 0.98, part));
+        const stepped = smoothstep(0.3, 0.7, sharp) * smoothstep(4, 4 + beds, behind) * smoothstep(0, 9, d - face) // (none on the crest itself: it would break there)
+          * (1 - 0.6 * cut), band = smoothstep(0.58, 0.68, part) * (1 - smoothstep(0.88, 0.98, part));
         behind += 0.7 * stepped * beds * (riser - part);
         edge = stepped * band;
         tread = stepped * (1 - band);
@@ -73,7 +74,7 @@ export function ridgeAt(seed: number, x: number, z: number, land: number, sharp:
       const bare = d > face ? smoothstep(-0.3, 0.15, perlin(x / 64, z / 64, s + 7) + 1.1 * (1 - u) - 0.5) * (1 - 0.8 * cut) : 0;
       const mantle = smoothstep(0.2, 0.6, rise / H) * smoothstep(-0.25, 0.15, perlin(x / 38, z / 38, s + 8));
       rock = Math.max(wall, edge, (0.35 + 0.6 * sharp) * bare * (1 - 0.5 * tread * smoothstep(0.25, 0.6, u)), (0.7 - 0.5 * sharp) * mantle);
-      scree = d < foot ? 0.9 * smoothstep(0, 5, d) * (1 - wall) : 0;
+      scree = 0.9 * smoothstep(0, 5, d) * smoothstep(foot + 3, foot - 3, d) * (1 - wall);
     }
   }
 
@@ -83,7 +84,8 @@ export function ridgeAt(seed: number, x: number, z: number, land: number, sharp:
     const wide = Math.min(BETWEEN - 80, Math.max(70, 2.3 * full)), off = Math.abs(d - 36 - wide / 2) / (wide / 2), near = off < 1.25 + 28 / wide;
     const turn = near ? (along + 70 * perlin(along / 310, line * 2.3, s + 10)) / BEAD + line * 0.38 : 0, bead = 0.5 + 0.5 * Math.cos(turn * Math.PI * 2);
     const ragged = near ? perlin(x / 41, z / 41, s + 12) : 0;
-    const stands = near ? smoothstep(0.07, 0.3, bead + 0.06 * ragged) : 0;
+    // (Nothing on the line where the next one takes over.)
+    const stands = near ? smoothstep(0.07, 0.3, bead + 0.06 * ragged) * smoothstep(0, 14, d) * smoothstep(BETWEEN, BETWEEN - 14, d) : 0;
     if (stands > 0) {
       const H = full * (0.65 + 0.6 * random(Math.round(turn), line, s + 13));
       const t = off + 0.1 * ragged;

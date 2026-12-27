@@ -252,13 +252,16 @@ export function sculpt(t: Tableau, p: Place, x: number, z: number, away: number)
     }
     case 'spires': {
       // Joints in the sandstone leave a broken procession of towers on either side of the pass.
-      const row = Math.round(u / 72), side = v < 0 ? -1 : 1;
-      const d = Math.hypot(u - row * 72, v - side * (74 + 96 * random(row, side, t.seed))) + grain * 4;
-      const radius = 11 + 12 * random(row, side, t.seed + 1);
-      const tower = smoothstep(radius + 3, radius - 5, d);
-      rise = t.height * (0.55 + 0.55 * random(row, side, t.seed + 2)) * (0.84 * tower + 0.16 * smoothstep(35, 7, d));
-      rock = tower;
-      gravel = smoothstep(36, 20, d);
+      const side = v < 0 ? -1 : 1, nearest = Math.round(u / 72);
+      // (The rubble of a tower goes past the middle of the gap: its neighbours are asked too, or it would end in a step.)
+      for (let row = nearest - 1; row <= nearest + 1; row++) {
+        const d = Math.hypot(u - row * 72, v - side * (74 + 96 * random(row, side, t.seed))) + grain * 4;
+        if (d > 36) continue;
+        const radius = 11 + 12 * random(row, side, t.seed + 1), tower = smoothstep(radius + 3, radius - 5, d);
+        rise = Math.max(rise, t.height * (0.55 + 0.55 * random(row, side, t.seed + 2)) * (0.84 * tower + 0.16 * smoothstep(35, 7, d)));
+        rock = Math.max(rock, tower);
+        gravel = Math.max(gravel, smoothstep(36, 20, d));
+      }
     }
   }
   p.height += rise * edge;

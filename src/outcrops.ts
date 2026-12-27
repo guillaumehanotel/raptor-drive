@@ -21,7 +21,8 @@ interface Rock {
   reach: number; // m, nothing of it lies further
   lobes?: Float32Array; // a pile: x, z, radius and height of the middle of each boulder
 }
-interface Family { x: number; z: number; reach: number; rocks: Rock[] }
+interface Family { x: number; z: number; rocks: Rock[] }
+const keyOf = (a: number, b: number): number => (a + 32768) * 65536 + b + 32768;
 
 const CELL = 230; // m, at most one family in each
 const FAR = 150; // m from the parent to the furthest of its children
@@ -32,27 +33,49 @@ const APRON: Record<Stone, number> = { tower: 2, pile: 1.5, whale: 1.15, cone: 1
 
 export class Outcrops {
   private readonly families = new Map<number, Family | null>();
+  /** The rocks that reach into a cell, whichever family they are of. */
+  private readonly reaching = new Map<number, Rock[]>();
+  private lastCell = NaN;
+  private lastRocks: Rock[] = [];
 
   /** `clear`: m from a place to the closest road or building. */
   constructor(private readonly seed: number, private readonly standAt: (x: number, z: number) => Stand | null, private readonly clear: (x: number, z: number) => number) {}
 
   at(x: number, z: number): Outcrop | null {
-    const a0 = Math.floor(x / CELL), b0 = Math.floor(z / CELL);
+    const a = Math.floor(x / CELL), b = Math.floor(z / CELL), key = keyOf(a, b);
+    if (key !== this.lastCell) {
+      this.lastRocks = this.rocksOver(a, b, key);
+      this.lastCell = key;
+    }
     let found: Outcrop | null = null;
-    for (let b = b0 - 1; b <= b0 + 1; b++) for (let a = a0 - 1; a <= a0 + 1; a++) {
-      const family = this.family(a, b);
-      if (!family || (x - family.x) ** 2 + (z - family.z) ** 2 > family.reach ** 2) continue;
-      for (const rock of family.rocks) {
-        const dx = x - rock.x, dz = z - rock.z;
-        if (dx * dx + dz * dz > rock.reach ** 2) continue;
-        const one = shape(rock, x, z, dx, dz);
-        if (!one) continue;
-        if (!found) found = one;
-        else if (one.rise > found.rise) [found.rise, found.rock, found.scree] = [one.rise, Math.max(found.rock, one.rock), Math.max(found.scree, one.scree)];
-        else [found.rock, found.scree] = [Math.max(found.rock, one.rock), Math.max(found.scree, one.scree)];
+    for (const rock of this.lastRocks) {
+      const dx = x - rock.x, dz = z - rock.z;
+      if (dx * dx + dz * dz > rock.reach ** 2) continue;
+      const one = shape(rock, x, z, dx, dz);
+      if (!one) continue;
+      if (!found) found = one;
+      else {
+        found.rise = Math.max(found.rise, one.rise);
+        found.rock = Math.max(found.rock, one.rock);
+        found.scree = Math.max(found.scree, one.scree);
       }
     }
     return found;
+  }
+
+  /** (Two cells away and not one: a family astride a road goes further than its neighbours, and would be cut at a border.) */
+  private rocksOver(a: number, b: number, key: number): Rock[] {
+    let rocks = this.reaching.get(key);
+    if (rocks) return rocks;
+    rocks = [];
+    const x0 = a * CELL, z0 = b * CELL;
+    for (let j = b - 2; j <= b + 2; j++) for (let i = a - 2; i <= a + 2; i++) for (const rock of this.family(i, j)?.rocks ?? []) {
+      const dx = Math.max(x0 - rock.x, 0, rock.x - x0 - CELL), dz = Math.max(z0 - rock.z, 0, rock.z - z0 - CELL);
+      if (dx * dx + dz * dz <= rock.reach ** 2) rocks.push(rock);
+    }
+    if (this.reaching.size >= 4096) this.reaching.delete(this.reaching.keys().next().value!);
+    this.reaching.set(key, rocks);
+    return rocks;
   }
 
   /** The rocks that stand inside a box: stones gather at their foot, and plants in their shelter. */
@@ -65,7 +88,7 @@ export class Outcrops {
   }
 
   private family(a: number, b: number): Family | null {
-    const key = (a + 32768) * 65536 + b + 32768;
+    const key = keyOf(a, b);
     let family = this.families.get(key);
     if (family === undefined) {
       if (this.families.size >= 4096) this.families.delete(this.families.keys().next().value!);
@@ -119,7 +142,7 @@ export class Outcrops {
       add(x + Math.sin(angle) * away, z + Math.cos(angle) * away, Math.max(6, parent * (0.28 + 0.45 * dice(n + 3) ** 1.5)), n + 4);
     }
     if (!rocks.length) return null;
-    return { x, z, rocks, reach: Math.max(...rocks.map((r) => Math.hypot(r.x - x, r.z - z) + r.reach)) };
+    return { x, z, rocks };
   }
 }
 
@@ -133,7 +156,7 @@ function rockOf(stone: Stone, x: number, z: number, radius: number, yaw: number,
     rock.long = thin ? 1 : 1 + 0.9 * roll(2);
     if (thin) rock.radius = radius = Math.min(11, Math.max(6.5, radius * 0.5));
     rock.height = thin ? Math.min(64, radius * (3.4 + 3 * roll(3))) : Math.min(78, radius * (0.9 + 1.5 * roll(3)) * tall);
-    rock.reach = radius * rock.long * APRON.tower;
+    rock.reach = radius * rock.long * APRON.tower * 1.22; // (its outline is squarer than a circle, and wavers)
   } else if (stone === 'pile') {
     // Boulders heaped on one another: a large one, others leaning on it, sometimes one perched on top.
     const count = 5 + Math.floor(roll(1) * 7), lobes = new Float32Array(count * 4), main = radius * (0.5 + 0.12 * roll(2)) * Math.min(1.25, tall);
@@ -144,6 +167,7 @@ function rockOf(stone: Stone, x: number, z: number, radius: number, yaw: number,
       lobes.set(perched ? [far * 0.3 * Math.cos(angle), far * 0.3 * Math.sin(angle), r, 0.78 * main + 0.3 * r] : [far * Math.cos(angle), far * Math.sin(angle), r, r * (-0.2 + 0.75 * roll(40 + k))], k * 4);
     }
     rock.lobes = lobes;
+    rock.reach *= 1.13; // (its rubble wavers)
     rock.height = main;
   } else if (stone === 'whale') {
     rock.long = 1.5 + 1.2 * roll(2);

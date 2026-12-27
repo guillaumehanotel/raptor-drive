@@ -48,14 +48,16 @@ if (process.argv[2]) {
           const next = at(d).height;
           if (Math.abs(next - last) > 1.4) {
             let [a, b, ha, hb] = [d - 2, d, last, next];
-            while (b - a > 1e-3) {
+            while (b - a > 1e-5) { // (a wall of rock may be very steep: only a true break stays as high however close one looks)
               const m = (a + b) / 2, hm = at(m).height;
               if (Math.abs(hm - ha) > Math.abs(hb - hm)) [b, hb] = [m, hm]; else [a, ha] = [m, hm];
             }
             const [x, z] = [s.x + s.dz / run * a, s.z - s.dx / run * a];
             // The walls of buildings are steps on purpose.
             const wall = world.atlas.district(i, j).sites.some((o) => o.radius > 20 && Math.hypot(o.x - x, o.z - z) < o.radius + 20);
-            assert.ok(wall || Math.abs(hb - ha) < 0.25, `seed ${seed}: step of ${Math.abs(hb - ha).toFixed(2)} m in the bank of ${s.way}, ${x.toFixed(0)}, ${z.toFixed(0)}`);
+            // So are the sides of a boulder that leans on another: it overhangs, and a height cannot.
+            const boulder = world.rocksIn(x - 90, z - 90, x + 90, z + 90).some((o) => o.stone === 'pile' && Math.hypot(o.x - x, o.z - z) < o.radius * 1.6 + 2);
+            assert.ok(wall || boulder || Math.abs(hb - ha) < 0.25, `seed ${seed}: step of ${Math.abs(hb - ha).toFixed(2)} m in the bank of ${s.way}, ${x.toFixed(0)}, ${z.toFixed(0)}`);
           }
           last = next;
         }
@@ -77,5 +79,6 @@ if (process.argv[2]) {
   if (found.includes(null)) process.exit(1);
   const share = found.reduce((s, r) => s + r.far, 0) / found.reduce((s, r) => s + r.total, 0);
   console.log(`paved roads more than ${FAR} m away from the ground: ${(share * 100).toFixed(1)} %`);
-  assert.ok(share < 0.15, 'the roads ignore the ground');
+  // (0.15 up to generation 4. The valleys of the fifth, up to 41 m deep, are crossed on longer slopes.)
+  assert.ok(share < 0.17, 'the roads ignore the ground');
 }
