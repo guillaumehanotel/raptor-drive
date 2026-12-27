@@ -33,6 +33,7 @@ export async function open(): Promise<void> {
   new Climb(stage);
   winch.hitch({ kind: 'loose', at: new THREE.Vector3(), body: vehicle.chassis, local: new THREE.Vector3(0, min.y + 0.62, max.z + 0.02), collider: vehicle.chassis.collider(0), name: 'au pare-chocs', drum: true, shy: true });
   const panel = new Panel('Le relais à réhabiliter');
+  if (!['state', 'view'].some((key) => new URLSearchParams(location.search).has(key))) panel.root.classList.add('folded');
   let states: { set(value: string): void } | null = null;
   relay = new Relay(stage, { site, belt, winch, key: 'jpl-relay', refresh: (x, z, r) => stage.ground.refresh(x, z, r), onChange: (state) => states?.set(String(state)) });
   shadeGround(stage.ground, relay.mood);

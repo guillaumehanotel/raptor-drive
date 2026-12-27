@@ -42,6 +42,8 @@ const LOOKS: Record<Renewal, { sand: number; uGrime: number; uSandy: number; uGr
   3: { sand: 0, uGrime: 0.14, uSandy: 0.04, uGrow: 1, uLife: 1, power: 1 },
 };
 const FLOW = 2.6, STEP = 1 / 16; // m/s of the first water, and how finely the drifts go down
+/** Those are heard even late. */
+const KEPT = new Set<LineId>(['water_back', 'baker_wakes', 'baker_date', 'baker_starter', 'mender_awning', 'radio_news', 'radio_outage', 'baker_batch']);
 const SAND = new THREE.Color(0xc99a63);
 
 /** A model that comes and goes, around its own foot. */
@@ -78,6 +80,7 @@ export class Relay implements Part {
   private walkTo: { who: Folk; to: THREE.Vector3; then?: () => void } | null = null;
   private smoke = 0;
   private near = false;
+  private tied = true;
   private turning = 0;
   private evening = false;
 
@@ -185,7 +188,7 @@ export class Relay implements Part {
     if (this.said.has(id)) return;
     this.said.add(id);
     const [who, text] = LINES[id];
-    this.talk.say(who, text);
+    this.talk.say(who, text, KEPT.has(id));
   }
 
   // --- What is kept ----------------------------------------------------------------------------------------------
@@ -222,6 +225,14 @@ export class Relay implements Part {
     this.keep();
     this.settle();
     this.options.onChange?.(state);
+  }
+  /** Back to work done earlier, as it was left. */
+  resume(work: Work): void {
+    this.work = work;
+    this.setTank(work.tankAt ?? (work.tank ? this.away() : null));
+    this.keep();
+    this.settle();
+    this.options.onChange?.(this.state);
   }
   reset(): void { this.said.clear(); this.jump(0); }
 
@@ -282,7 +293,8 @@ export class Relay implements Part {
     for (const left of [1, 2, 3]) set(`roots ${left}`, work.roots === left);
     for (const gift of this.gifts) gift.wanted = alive ? 1 : 0;
     this.jarModel.group.visible = work.jar === 2;
-    if (this.work.tank) this.options.belt.forget(this.tankHitch); else this.options.belt.aim(this.tankHitch);
+    // Free of the inlet, it is let go: the cable goes back on its drum.
+    if (this.work.tank === this.tied) { this.tied = !this.work.tank; if (this.tied) this.options.winch.hitch(this.tankHitch); else this.options.winch.unhitch(this.tankHitch); }
   }
 
   /** The next thing to do, the closest first. */

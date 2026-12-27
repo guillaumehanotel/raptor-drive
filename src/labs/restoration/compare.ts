@@ -7,7 +7,7 @@ const settle = (ms: number) => new Promise((next) => setTimeout(next, ms));
 
 /** The same place, from the same eye: two pictures taken one after the other, and an edge to slide between them. */
 export async function compare(stage: Stage, relay: Relay, frame: () => void): Promise<void> {
-  const before = { work: structuredClone(relay.work), state: relay.state, hour: stage.daylight.hour }, pictures: string[] = [];
+  const before = { work: structuredClone(relay.work), hour: stage.daylight.hour }, pictures: string[] = [];
   document.getElementById('compare')?.remove();
   frame();
   for (const [state, hour] of [[0, 15.8], [3, 19.25]] as [Renewal, number][]) {
@@ -17,8 +17,7 @@ export async function compare(stage: Stage, relay: Relay, frame: () => void): Pr
     // The drawing is only kept until the end of its image.
     await new Promise<void>((done) => { const part = { update() { stage.remove(part); queueMicrotask(() => { stage.renderer.render(stage.scene, stage.camera); pictures.push(stage.renderer.domElement.toDataURL('image/jpeg', 0.92)); done(); }); } }; stage.add(part); });
   }
-  relay.jump(before.state);
-  relay.work = before.work;
+  relay.resume(before.work);
   stage.daylight.hour = before.hour;
 
   const box = document.createElement('div'), [dry, alive] = pictures.map((src) => { const image = new Image(); image.src = src; image.alt = ''; return image; });
