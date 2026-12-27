@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { characterLight } from '../character-light';
 import type { Mode } from './anatomy';
 import type { Blueprint } from './blueprint';
 import { materials } from './paint';
@@ -53,6 +54,7 @@ function matter(poses: THREE.DataTexture): THREE.Material {
         vec3 objectNormal = normalize(texelFetch(poses, texel + ivec2(0, 1), 0).xyz);
       `)
       .replace('#include <begin_vertex>', 'vec3 transformed = texelFetch(poses, texel, 0).xyz;');
+    characterLight(shader);
   };
   // One program for every herd: only the picture of the poses differs, and each mesh brings its own.
   material.customProgramCacheKey = () => 'chiendent-herd';

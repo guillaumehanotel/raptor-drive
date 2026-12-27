@@ -25,6 +25,23 @@ try {
   }
 
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const { SUN } = await server.ssrLoadModule('/src/sun.ts');
+  const plane = (x, z) => 0.21 * x - 0.34 * z + 6;
+  props.terrain.drawn = plane;
+  for (const dir of [[1, 0.17, 0.3], [0, 1, 0], [-0.5, 0.8, -0.5]]) {
+    const unit = new THREE.Vector3(...dir).normalize();
+    Object.assign(SUN, { x: unit.x, y: unit.y, z: unit.z });
+    const item = { x: 25, z: -17, y: plane(25, -17) - 0.1, sink: 0.1, scale: 4, light: [0, 24], kind: 'tree' };
+    for (const distance of [2, 22, 240]) {
+      props.patch(0, item, props.models.get('irrigation_a'), distance, 1);
+      const m = new THREE.Matrix4();
+      props.shadows.getMatrixAt(0, m);
+      for (const x of [-0.5, 0.5]) for (const z of [-0.5, 0.5]) {
+        a.set(x, 0, z).applyMatrix4(m);
+        assert.ok(Math.abs(a.y - plane(a.x, a.z) - 0.036) < 1e-4);
+      }
+    }
+  }
   for (const name of ['irrigation_a', 'irrigation_b', 'blight_a', 'blight_b', 'crystal_a']) {
     const model = props.models.get(name);
     if (!name.startsWith('blight')) assert.ok(RAPIER.ColliderDesc.convexHull(model.hull));

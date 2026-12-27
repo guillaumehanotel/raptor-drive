@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { sunTruck } from '../ground';
+import { characterLight } from '../character-light';
 import { loadModel } from '../loading';
 import { Rider } from '../rider';
 import { Sail } from './glider';
@@ -74,7 +74,6 @@ export class Figure {
   }
   private readonly prepare = (material: THREE.Material): void => {
     material.onBeforeCompile = (shader) => {
-      sunTruck(shader, this.sunlight);
       shader.uniforms.uFlash = this.flash;
       shader.fragmentShader = `uniform vec4 uFlash;\n${shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         if (uFlash.w > 0.0) {
@@ -82,6 +81,7 @@ export class Figure {
           float farFlash = dot(toFlash, toFlash);
           reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.56, 0.2) * uFlash.w * max(0.0, 0.25 + 0.75 * dot(normal, toFlash * inversesqrt(farFlash + 1e-4))) / (0.12 + 7.0 * farFlash);
         }`)}`;
+      characterLight(shader, this);
     };
     material.customProgramCacheKey = () => 'pete';
   };

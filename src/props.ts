@@ -67,7 +67,9 @@ export class Props {
   private readonly projection = new THREE.Matrix4();
   private readonly shadowFilter?: InstanceFilter;
   private readonly shadowAlpha: THREE.InstancedBufferAttribute;
-  private close: Item[] = [];
+  private readonly close: Item[] = [];
+  private readonly solid = new Set<Item>();
+  private readonly loaded = new Set<Tile>();
   private readonly last = new THREE.Vector2(Infinity, Infinity);
   private lastRevision = -1;
   private lastHour = Infinity;
@@ -156,7 +158,9 @@ export class Props {
     this.fallen.length = 0;
     this.junk.clear();
     this.solidify(new Set());
-    this.close = [];
+    this.close.length = 0;
+    this.solid.clear();
+    this.loaded.clear();
     this.last.set(Infinity, Infinity);
   }
 
@@ -231,10 +235,11 @@ export class Props {
     this.lastRevision = revision;
 
     for (const { batches } of this.models.values()) if (batches) for (const batch of [batches.near, batches.far, batches.distant]) if (batch) batch.count = 0;
-    this.close = [];
+    this.close.length = 0;
     let patches = 0;
-    const solid = new Set<Item>();
-    const loaded = new Set<Tile>();
+    const { solid, loaded } = this;
+    solid.clear();
+    loaded.clear();
     for (const tile of this.terrain.tiles()) {
       loaded.add(tile);
       if (tile.items.length) this.settle(tile);
@@ -248,7 +253,7 @@ export class Props {
         place(item, grow);
         const { near, far, distant } = model.batches!;
         this.put(d < NEAR ? near : distant && d > DISTANT ? distant : far, item);
-        if (d > 18 && d < PATCH_REACH && patches < CAPACITY.shadow && item.state === 'standing') this.patch(patches++, item, model, d, grow);
+        if (d < PATCH_REACH && patches < CAPACITY.shadow && item.state === 'standing') this.patch(patches++, item, model, d, grow);
         if (d < 24) this.close.push(item);
         if (item.kind === 'boulder' && d < SOLID && model.size.y * item.scale > SOLID_BOULDER) solid.add(item);
       }
@@ -304,17 +309,27 @@ export class Props {
   private patch(n: number, item: Item, model: Model, d: number, grow: number): void {
     const height = model.size.y * item.scale * grow;
     const width = Math.max(model.size.x, model.size.z) * item.scale * (item.kind === 'tree' ? 0.75 : 1.15);
-    const flat = Math.hypot(SUN.x, SUN.z);
-    const length = height * Math.min(flat / Math.max(SUN.y, 0.01), LONGEST_SHADOW) + width * 0.7;
-    const back = length / 2 - width * 0.35;
-    position.set(item.x - (SUN.x / flat) * back, 0, item.z - (SUN.z / flat) * back);
-    position.y = this.terrain.height(position.x, position.z) + 0.07;
-    this.terrain.normal(position.x, position.z, normal);
-    turn.setFromUnitVectors(UP, normal).multiply(yaw.setFromAxisAngle(UP, Math.atan2(SUN.x, SUN.z)));
-    this.shadows.setMatrixAt(n, matrix.compose(position, turn, scale.set(width, 1, length)));
-    const shown = sunlit(...item.light, SUN_HOUR.value) * THREE.MathUtils.smoothstep(SUN.y, 0, 0.12);
+    const flat = Math.hypot(SUN.x, SUN.z), ux = flat > 1e-5 ? SUN.x / flat : 0, uz = flat > 1e-5 ? SUN.z / flat : 1;
+    const cast = THREE.MathUtils.smoothstep(d, 18, 27) * sunlit(...item.light, SUN_HOUR.value) * THREE.MathUtils.smoothstep(SUN.y, 0, 0.12);
+    // At the foot, just contact. Beyond the dynamic map, project onto the plane through the foot and
+    // the tip. Use the triangles actually drawn, even where physics would have queried the generator.
+    const back = 0.5 * cast * height * Math.min(flat / Math.max(SUN.y, 0.01), LONGEST_SHADOW);
+    const length = back * 2 + width * 0.7;
+    const x = item.x - ux * back, z = item.z - uz * back, center = this.terrain.drawn(x, z);
+    const half = Math.max(0.65, width * 0.38);
+    const side = (this.terrain.drawn(x + uz * half, z - ux * half) - this.terrain.drawn(x - uz * half, z + ux * half)) / (2 * half);
+    const slope = back > half
+      ? (item.y + item.sink - this.terrain.drawn(x - ux * back, z - uz * back)) / (2 * back)
+      : (this.terrain.drawn(x + ux * half, z + uz * half) - this.terrain.drawn(x - ux * half, z - uz * half)) / (2 * half);
+    const anchored = item.y + item.sink - back * slope;
+    const crease = Math.abs(center - anchored);
+    matrix.set(uz * width, 0, ux * length, x,
+      side * width, 1, slope * length, Math.min(center, anchored) + 0.036,
+      -ux * width, 0, uz * length, z, 0, 0, 0, 1);
+    this.shadows.setMatrixAt(n, matrix);
     const density = item.kind === 'boulder' ? 0.62 : item.kind === 'tree' ? 0.42 : 0.4;
-    this.shadowAlpha.setX(n, density * shown * THREE.MathUtils.smoothstep(d, 18, 27));
+    const contact = 0.34 * (1 - THREE.MathUtils.smoothstep(d, 15, 55));
+    this.shadowAlpha.setX(n, density * Math.max(contact, cast) * (1 - THREE.MathUtils.smoothstep(crease, 0.18, 1.15)));
   }
 
   private solidify(wanted: Set<Item>): void {
@@ -418,7 +433,6 @@ const LAID = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0),
 const matrix = new THREE.Matrix4();
 const position = new THREE.Vector3();
 const scale = new THREE.Vector3();
-const normal = new THREE.Vector3();
 const turn = new THREE.Quaternion();
 const yaw = new THREE.Quaternion();
 const tiltAxis = new THREE.Vector3(1, 0, 0);

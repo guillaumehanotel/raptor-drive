@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { characterLight } from '../character-light';
 import { Rng } from './rng';
 import { TILES, type Tile } from './sculpt';
 
@@ -119,5 +120,9 @@ export function materials() {
   map.colorSpace = THREE.SRGBColorSpace;
   const near = new THREE.MeshStandardMaterial({ name: 'Chiendent', map, vertexColors: true, roughness: 0.88, metalness: 0 });
   const far = new THREE.MeshLambertMaterial({ name: 'Chiendent au loin', map, vertexColors: true });
+  for (const material of [near, far]) {
+    material.onBeforeCompile = shader => characterLight(shader);
+    material.customProgramCacheKey = () => 'chiendent-skin';
+  }
   return (look = { near, far, map });
 }
