@@ -1765,3 +1765,7 @@ Et surtout, je résumerais la philosophie d'écriture du jeu en une phrase :
 **Les personnages vivent sérieusement dans un monde devenu complètement absurde. Ils ont autre chose à faire que d'être drôles pour le joueur.**
 
 C'est ce qui différencierait ton jeu d'une succession de sketchs post-apocalyptiques.
+
+## Recherches visuelles
+
+[Les villes du désert végétal](idees-villes-vegetales.md) — trois silhouettes de villes, une rue de La Corolle et un relais avant et après la livraison de Pete.

@@ -1,0 +1,49 @@
+# Les villes du désert végétal
+
+Recherches de direction artistique pour [Le dernier livreur](idees-dernier-livreur.md) · 26 décembre 2026  
+Trois planches préparatoires générées par IA. Les lieux, les noms et les mécaniques restent des propositions.
+
+## Trois villes à reconnaître depuis la route
+
+Même à sec, une ville doit montrer où passait l’eau. Depuis son pick-up, Pete voit d’abord un collecteur à l’horizon, un aqueduc au-dessus du canyon ou des quais suspendus en plein désert. Chacune de ces silhouettes annonce une manière de conduire.
+
+![De haut en bas, La Corolle et ses avenues radiales, Les Balcons à flanc de canyon et Port-à-Sec sur pilotis](villes-vegetales/trois-villes.png)
+
+### La Corolle
+
+Une couronne de serres et de quartiers entoure un château d’eau en forme de fleur. Ses grandes coupelles turquoise recueillaient la rosée. Les avenues suivent les conduites qui distribuaient l’eau du centre vers la périphérie.
+
+**Première ville à explorer.** Pour rejoindre le centre, on garde la tour dans le pare-brise. Pour livrer plusieurs quartiers, on emprunte le boulevard circulaire. Une racine qui soulève une avenue oblige Pete à trouver la sortie suivante. La tour reste visible au-dessus des toits pendant le détour.
+
+### Les Balcons
+
+Deux parois de grès rouge, des maisons creusées dans la roche et un aqueduc habité qui relie les rives. Les serres occupent les terrasses à la lumière. Les réserves restent au frais dans la falaise.
+
+Depuis le fond du canyon, Pete aperçoit déjà le quai de livraison juste au-dessus de lui. Il faudra négocier les lacets, traverser l’aqueduc et redescendre de l’autre côté. Une rampe de maintenance offre un raccourci risqué au retour.
+
+### Port-à-Sec
+
+La ligne des quais marque encore le niveau du lac disparu. Les grues dominent des ferries échoués dont les coques ont été percées par les racines. Les habitants ont gardé leurs commerces à l’étage. La route passe désormais sous leurs pieds.
+
+Sur le sel, le joueur peut prendre de la vitesse. Sous les jetées, les rangées de pilotis resserrent la poursuite. Pour trouver le dépôt depuis le fond du lac, il suffit de repérer la grue qui descend encore des caisses.
+
+## La Corolle à hauteur de pare-brise
+
+![Pete livre le boulanger à côté du garage. En dessous, études du bain de racines, du four semi-enterré et du toit collecteur](villes-vegetales/la-corolle.png)
+
+Le décor mêle le western désertique aux stations routières des années 1960. Béton clair, tôle rouillée et stores rayés prennent la couleur du sable. Le turquoise signale le circuit d’eau, des coupelles du château d’eau aux tuyaux en façade. Les grosses racines brunes permettent de repérer de loin l’endroit où le réseau a cédé.
+
+- **Bain de racines.** Sur un banc municipal au-dessus de la rigole, Gilbert laisse tremper ses racines pendant sa pause. Quand le quartier est à sec, il s’assoit toujours au même endroit.
+- **Four à l’ombre.** Les boulangers champignons travaillent dans un local semi-enterré. Depuis la route, on reconnaît le fournil à son enseigne en forme de pain et à la lueur du four.
+- **Toit collecteur.** Deux pans inclinés vers le milieu alimentent une citerne extérieure. L’auvent de la station reprend ce profil de feuille pliée.
+- **Rigole centrale.** Des plaques de tôle permettent de traverser le canal devant les commerces. Prévoir des passages assez larges pour que le Raptor puisse tourner et se garer.
+
+## Le relais reprend vie
+
+![Le même relais ensablé puis remis en service, avec une conduite réparée, un potager et un four allumé](villes-vegetales/relais.png)
+
+Au premier passage, le sable monte à mi-hauteur des pompes. Derrière elles, une silhouette de brindilles promène un seau vide. De loin, on pourrait la prendre pour un employé.
+
+Après la livraison d’un raccord, un collier rouge apparaît sur la conduite. Un filet d’eau rejoint le fournil. Au passage suivant, quelques pousses dessinent le trajet de l’eau, le boulanger a rallumé son four et un poireau répare le store. Le reste du désert reste sec.
+
+**Premier essai en jeu.** Reprendre exactement le même trajet en plein jour avant et après la réparation. Si le joueur remarque le changement depuis la route, sans texte ni changement d’éclairage, le décor raconte déjà ce que sa livraison a permis.
