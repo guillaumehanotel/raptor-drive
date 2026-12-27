@@ -445,6 +445,17 @@ body:is(.pad, .touch) .keys, body:not(.pad) .buttons, body:not(.touch) .touches,
 #credits dl { display: grid; gap: 2px; margin: 0 0 12px; }
 #credits dt { font: 600 18px/1.1 var(--display); }
 #credits dd { margin: 0 0 7px; color: #dcdad1; }
+#entries .pair { display: flex; align-items: baseline; gap: 26px; }
+.touch #entries .pair { display: contents; }
+#menu #open-versions { font-size: 20px; font-variant-numeric: tabular-nums; color: #dcdad1; }
+#menu > #versions { width: min(440px, 88vw); overflow: hidden; }
+#menu > #versions:not([hidden]) { display: flex; flex-direction: column; gap: 12px; }
+#release-list { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgb(242 239 230 / 0.4) transparent; }
+#release-list article:focus-visible h2 { color: var(--amber); }
+#release-list h2 { margin: 0; font: 700 26px/1 var(--display); }
+#release-list p { margin: 4px 0 6px; color: #dcdad1; }
+#release-list ul { margin: 0 0 22px; padding-left: 1.1em; }
+#release-list li { margin-bottom: 4px; }
 #menu:has(> section:not([hidden])) { --strip: 0px; }
 
 /* The vehicles, side by side over the desert */
@@ -573,7 +584,7 @@ body.arriving :is(#touch, #place, #compass, #title, #prompt, #map, #playing, #hi
 #perf { position: fixed; top: 8px; right: 8px; z-index: 100; margin: 0; padding: 6px 8px; background: rgb(0 0 0 / 0.6); color: #fff; font: 12px/1.35 ui-monospace, monospace; pointer-events: none; }
 
 @media (max-height: 720px) {
-  #menu:has(#credits:not([hidden])) :is(#logo, #motto) { display: none; }
+  #menu:has(:is(#credits, #versions):not([hidden])) :is(#logo, #motto) { display: none; }
 }
 @media (max-height: 500px) {
   #menu #logo { font-size: 15vh; }
@@ -583,7 +594,7 @@ body.arriving :is(#touch, #place, #compass, #title, #prompt, #map, #playing, #hi
   #menu #entries button:not(#play, #story) { padding-block: 5px; font-size: 21px; }
   #menu-region { font-size: 24px; }
 }
-#menu > #credits { height: auto; max-height: 90vh; overflow-y: auto; }
+#menu > :is(#credits, #versions) { height: auto; max-height: 90vh; overflow-y: auto; }
 
 /* Touch screen: steering under a thumb, pedals under the other. The desert comes first: they are small and see-through, on larger zones. */
 #revs { display: none; }
@@ -764,7 +775,7 @@ body:is(.menu, .paused):has(#settings :is(#touch-size, #touch-opacity, [name^='t
   .touch #menu #play { width: 280px; margin: 0 100px 4px 0; font-size: 30px; }
   .touch #menu #entries button:not(#play) { min-height: 44px; font-size: 22px; }
   .touch #menu:has(section:not([hidden])) #logo { display: none; }
-  .touch #menu > :is(#settings, #credits) { width: 400px; height: auto; max-height: calc(100vh - 16px); }
+  .touch #menu > :is(#settings, #credits, #versions) { width: 400px; height: auto; max-height: calc(100vh - 16px); }
   .touch #help section:not([hidden]) { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); }
 }
 @media (max-height: 320px) {
@@ -802,7 +813,7 @@ body:is(.menu, .paused):has(#settings :is(#touch-size, #touch-opacity, [name^='t
   .touch #menu #entries button:not(#play) { min-height: 44px; font-size: 21px; }
   .touch #menu:has(> section:not([hidden])) { padding-top: 16px; background: rgb(24 28 32 / 0.8); }
   .touch #menu:has(> section:not([hidden])) #logo { display: none; }
-  .touch #menu > :is(#settings, #credits) { grid-row: 1 / -1; width: calc(100vw - 2 * var(--margin)); height: auto; max-height: calc(100vh - 24px); }
+  .touch #menu > :is(#settings, #credits, #versions) { grid-row: 1 / -1; width: calc(100vw - 2 * var(--margin)); height: auto; max-height: calc(100vh - 24px); }
   .touch #settings input[type='range'] { width: 100%; }
   .touch #menu-place { left: var(--margin); right: var(--margin); display: flex; justify-content: space-between; gap: 12px; text-align: left; }
   .touch #map-legend { bottom: 72px; flex-direction: column; }

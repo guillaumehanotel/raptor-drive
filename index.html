@@ -206,7 +206,10 @@
         <button id="story" type="button" disabled>Mode Histoire<span>WIP</span></button>
         <button id="open-help" type="button">Comment jouer ?</button>
         <button id="open-settings" type="button">Paramètres</button>
-        <button id="open-credits" type="button">Crédits</button>
+        <div class="pair">
+          <button id="open-credits" type="button">Crédits</button>
+          <button id="open-versions" type="button">Versions</button>
+        </div>
       </nav>
 
       <div id="garage" role="group" aria-label="Véhicule" hidden>
@@ -309,6 +312,11 @@
           <label><input type="radio" name="statistics" value="on" /><span>Oui</span></label>
           <label><input type="radio" name="statistics" value="off" /><span>Non</span></label>
         </fieldset>
+        <button class="back" type="button">Retour</button>
+      </section>
+
+      <section id="versions" aria-label="Versions" hidden>
+        <div id="release-list"></div>
         <button class="back" type="button">Retour</button>
       </section>
 

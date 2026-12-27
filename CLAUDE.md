@@ -1,5 +1,9 @@
 # Raptor Drive
 
+## Versions
+
+Une nouveauté visible en jouant s’ajoute en tête de `CHANGELOG.md` avant de publier, sous un nouveau numéro (entier suivant, date du jour). Le jeu lit ce fichier : numéro sur l’accueil, liste derrière. Rien pour un changement que le joueur ne remarque pas.
+
 ## Performances
 
 Avant d’ajouter ou de modifier ce qui tourne à chaque image ou en roulant (modèle, événement, effet, shader, interface, terrain, worker), lis le skill `performance` (`.claude/skills/performance/SKILL.md`) : budgets, pièges mesurés, façon de comparer. Ce qui reste à faire est dans `docs/suite-perf.md`.

@@ -1,4 +1,5 @@
 import type { GameAudio } from './audio';
+import { showReleases } from './changelog';
 import type { Carousel } from './carousel';
 import type { XboxPad } from './gamepad';
 import { clock } from './hud';
@@ -14,7 +15,7 @@ const RETURN_TIME = 1.6; // s, the same trip backward
 const PLACE_REFRESH = 0.5; // s
 
 const $ = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!;
-const PANELS = ['entries', 'settings', 'credits', 'pause'] as const;
+const PANELS = ['entries', 'settings', 'credits', 'versions', 'pause'] as const;
 type Panel = (typeof PANELS)[number];
 
 /** The title screen, laid over the running game. */
@@ -59,6 +60,8 @@ export class Menu {
     $('pause-settings').addEventListener('click', () => this.show('settings'));
     $('open-settings').addEventListener('click', () => this.show('settings'));
     $('open-credits').addEventListener('click', () => this.show('credits'));
+    $('open-versions').addEventListener('click', () => this.show('versions'));
+    showReleases();
     for (const back of Array.from(document.querySelectorAll('#menu .back'))) back.addEventListener('click', () => this.show(this.home));
 
     const slider = (id: string, value: () => number, change: (value: number) => void) => {
@@ -294,7 +297,7 @@ export class Menu {
   }
 
   private choices(): HTMLElement[] {
-    return Array.from($(this.panel).querySelectorAll<HTMLElement>('button, a, input'))
+    return Array.from($(this.panel).querySelectorAll<HTMLElement>('button, a, input, article'))
       .filter((e) => e.offsetParent && !e.matches(':disabled') && !(e instanceof HTMLInputElement && e.type === 'radio' && !e.checked));
   }
 

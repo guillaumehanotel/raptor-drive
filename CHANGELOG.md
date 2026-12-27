@@ -1,0 +1,73 @@
+# Versions
+
+Lu par le jeu (`src/changelog.ts`) : le premier numéro est celui affiché sur l’accueil. Une ligne par nouveauté visible en jouant, écrite pour un joueur.
+
+## 11 — 2026-12-27
+
+- Numéro de version sur l’accueil, avec la liste des nouveautés
+- Huit Flétris dessinés dans Bestiarium : pastèque, citrouille, maïs, artichaut… À choisir dans Paramètres → Créatures hostiles, le Chiendent reste par défaut
+
+## 10 — 2026-12-27
+
+- Désert redessiné : lumière, sable, vallées, forêts de saguaros, lacs salés, volcans
+- Menu pause, coupure du son et mode photo
+- Créatures et ombres plus lisibles la nuit
+
+## 9 — 2026-12-26
+
+- Le Chiendent, une population de créatures végétales, remplace les zombies et les Uruk-hai
+
+## 8 — 2026-12-25
+
+- Pete descend du véhicule, saute, roule en boule et plane avec son poncho
+- Revolver à visée automatique
+- Nouveau monde : départs variés, formations où l’on entre, silhouettes au loin
+- Virées sur la carte : Balade, Vitesse, Exploration
+- 29 installations de Gilbert à détruire
+- Pluie refaite, et passer sous une arche lance le véhicule à 666 km/h
+- Moteurs simulés pour presque tous les véhicules
+- Nissan 200SX S13
+
+## 7 — 2026-12-24
+
+- Une conduite propre à chaque véhicule, notée dans le garage
+- Commandes tactiles sur téléphone et tablette
+- Écran « Comment jouer ? » et première partie guidée
+- Lieux inconnus jusqu’à leur découverte
+- Moins d’à-coups en roulant
+
+## 6 — 2026-12-23
+
+- Un seul monde avec six déserts, et une carte en plein écran
+- Trains, circulation, animaux, orages, tornades et hordes
+- Routes qui suivent le relief, avec tunnels et viaducs
+- Toyota Land Cruiser
+
+## 5 — 2026-12-22
+
+- Six déserts aux couleurs et au relief différents
+- Uruk-hai
+- 2CV, Suzuki SV650, Peugeot 205 GTI, chariot élévateur, nacelle et Sandshark
+- Bruits de choc enregistrés
+
+## 4 — 2026-12-21
+
+- Garage, avec le choix du véhicule en images
+- Zombies
+- Prickly Pete au volant
+- Podracer, Multipla, Batmobile, Impala et DeLorean
+- Villes en ruine
+
+## 3 — 2026-12-18
+
+- Destinations à atteindre
+- Boost illimité, et méga boost après un salto
+
+## 2 — 2026-12-17
+
+- Station-service, épaves, voies ferrées et pipelines
+- Distance de vue réglable
+
+## 1 — 2026-12-16
+
+- Le Ford Raptor dans un désert infini, de jour comme de nuit

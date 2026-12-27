@@ -561,7 +561,8 @@ export class Zombies {
   static wanted(benchmark: boolean): boolean {
     if (ride || !render.zombies) return render.zombies;
     const query = new URLSearchParams(location.search);
-    return benchmark ? query.has('zombies') : query.has('chiendent') || query.has('bestiary') || localStorage.getItem(KEY) !== 'off';
+    const asked = KINDS.some((kind) => query.has(kind) || query.get('hostiles') === kind);
+    return benchmark ? query.has('zombies') : asked || localStorage.getItem(KEY) !== 'off';
   }
 
   /** Which ones: `?hostiles=classic`, `?chiendent` or `?bestiary` for one visit, else what the player chose. The Chiendent unless asked. */
