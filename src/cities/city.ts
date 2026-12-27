@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { plantMaterial, wallMaterial, type Mood } from '../architecture/material';
 import type { Builder, Lamp } from '../architecture/mesh';
 import { Model } from '../architecture/model';
+import type { Way } from '../architecture/street';
 import type { Land } from '../labs/ground';
 
 /** What a town is going through: left dry, or alive again. */
@@ -33,10 +34,12 @@ export interface City {
   pieces(): Piece[];
   /** Roads over the land. */
   deck?(x: number, z: number, y: number): number | undefined;
+  /** Its main street, for the tests. */
+  way?: Way;
+  /** x, y, z, heading: the foot of a stair, for the tests. */
+  steps?: number[];
   /** What the lamps and the shade are worked out for. Nothing above `top`. */
   box: { x0: number; x1: number; z0: number; z1: number; top: number };
-  /** Moves with the water and the wind. */
-  live?(scene: THREE.Object3D): (dt: number) => void;
 }
 
 const SMALLEST = 0.0042, near = new THREE.Vector3(); // share of its distance
@@ -65,7 +68,7 @@ export class Standing {
   readonly group = new THREE.Group();
   readonly triangles: number;
   private readonly bodies: { when?: State; body: RAPIER.RigidBody }[] = [];
-  private readonly parts: { when?: State; group: THREE.Group; above: number; meshes: Sorted[] }[] = [];
+  private readonly parts: { when?: State; group: THREE.Group; above: number; far?: boolean; meshes: Sorted[] }[] = [];
   private state: State = 'alive';
   private readonly eye = new THREE.Vector3(Infinity, 0, 0);
 
@@ -82,7 +85,7 @@ export class Standing {
         group.updateMatrixWorld(true);
         group.traverse((one) => { one.matrixAutoUpdate = false; if (far) one.castShadow = false; });
         this.group.add(group);
-        this.parts.push({ when, group, above, meshes: group.children.map((mesh, n) => {
+        this.parts.push({ when, group, above, far, meshes: group.children.map((mesh, n) => {
           // Its own count of triangles, over the same buffers.
           if (k) { const shared = (mesh as THREE.Mesh).geometry, own = new THREE.BufferGeometry(); for (const [name, attribute] of Object.entries(shared.attributes)) own.setAttribute(name, attribute); own.setIndex(shared.index); own.boundingSphere = shared.boundingSphere; (mesh as THREE.Mesh).geometry = own; }
           return { geometry: (mesh as THREE.Mesh).geometry, turn, ...sorted[n] };
@@ -107,10 +110,10 @@ export class Standing {
   watch(eye: THREE.Vector3, high: number): void {
     if (this.eye.distanceToSquared(eye) < 4) return;
     this.eye.copy(eye);
-    for (const { when, group, above, meshes } of this.parts) {
+    for (const { when, group, above, far, meshes } of this.parts) {
       group.visible = (!when || when === this.state) && high > above;
       if (group.visible) for (const { geometry, turn, box, sizes, ends } of meshes) {
-        const sin = Math.sin(turn), cos = Math.cos(turn), least = SMALLEST * Math.sqrt(box.distanceToPoint(near.set(eye.x * cos - eye.z * sin, eye.y, eye.x * sin + eye.z * cos)) ** 2 + 1);
+        const sin = Math.sin(turn), cos = Math.cos(turn), least = SMALLEST * (far ? (high < 14 ? 3.4 : 1.25) : 1) * Math.sqrt(box.distanceToPoint(near.set(eye.x * cos - eye.z * sin, eye.y, eye.x * sin + eye.z * cos)) ** 2 + 1);
         let low = 0, top = sizes.length;
         while (low < top) { const k = (low + top) >> 1; if (sizes[k] >= least) low = k + 1; else top = k; }
         geometry.setDrawRange(0, low ? ends[low - 1] : 0);

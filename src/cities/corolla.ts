@@ -1,10 +1,10 @@
-import { greatCorolla, longHouse, mesa, ringBand, sail, tree, tunnel, viaductBay } from '../architecture/afar';
+import { greatCorolla, longHouse, giantAgave, mesa, ringBand, sail, tree, tunnel, viaductBay } from '../architecture/afar';
 import { burrow, fountain, market, townhouse, waterTower, type Ground, type Plan } from '../architecture/buildings';
 import { board, folk, table } from '../architecture/folk';
 import { curve, rectangle, type Builder as Hand, type P3 } from '../architecture/mesh';
 import { Builder } from '../architecture/mesh';
 import * as parts from '../architecture/parts';
-import { band, carriageway, conduit, drift, gallery, greatRoot, rubble, STREET, TOWN, Way } from '../architecture/street';
+import { band, carriageway, conduit, drift, gallery, greatRoot, rubble, mural, underArches, STREET, TOWN, Way } from '../architecture/street';
 import { fbm, smoothstep } from '../noise';
 import type { City, Piece } from './city';
 
@@ -21,8 +21,8 @@ const dome = (r: number) => 13 * (1 - smoothstep(30, 760, r));
 const STREET_WAY = new Way([[-4, -250], [13, -216], [25, -178], [28, -140], [22, -102], [10, -66], [0, -33]]);
 const level = (x: number, z: number) => dome(Math.hypot(x, z));
 /** The road that comes down from the bluff in the north. */
-const ARRIVAL = new Way([[330, -2120], [250, -1960], [60, -1850], [-120, -1730], [-90, -1590], [20, -1440], [10, -1290], [0, -1120], [0, -700], [0, -420], [-4, -262]], 4);
-const bluff = (x: number, z: number) => 92 * smoothstep(1420, 1990, -z + 0.12 * x);
+const ARRIVAL = new Way([[480, -2060], [440, -1930], [395, -1800], [220, -1705], [-60, -1675], [-300, -1590], [-320, -1470], [-150, -1385], [-12, -1290], [0, -1120], [0, -700], [0, -420], [-4, -262]], 4), FOOT = ARRIVAL.locate(-12, -1290, 20)!.s;
+const bluff = (x: number, z: number) => 128 * smoothstep(1400, 1760, -z + 0.1 * x);
 
 function land(x: number, z: number): number {
   const r = Math.hypot(x, z);
@@ -30,16 +30,18 @@ function land(x: number, z: number): number {
   if (r > 1180) {
     const out = smoothstep(1180, 1700, r);
     y += out * (4 * fbm(x * 0.004, z * 0.004, 3, 5) + 2);
-    if (z < -1200) y += bluff(x, z) * smoothstep(1500, 700, Math.abs(x)) * (0.86 + 0.28 * fbm(x * 0.006, z * 0.006, 3, 8));
-    const road = z < -1100 && Math.abs(x) < 500 ? ARRIVAL.locate(x, z, 70) : null;
-    if (road) y += (arrivalLevel(road.s) - 0.25 - y) * (1 - smoothstep(9, 60, Math.abs(road.off)));
+    if (z < -1200) y += bluff(x, z) * smoothstep(1900, 900, Math.abs(x)) * (0.86 + 0.28 * fbm(x * 0.006, z * 0.006, 3, 8));
+    const road = z < -1100 && z > -2100 && Math.abs(x) < 900 ? ARRIVAL.locate(x, z, 260) : null;
+    // Nothing between the road and the town below.
+    if (road && road.off > 0) { const most = arrivalLevel(road.s) - 0.07 * road.off, t = smoothstep(260, 150, road.off); if (y > most) y += (most - y) * t; }
+    if (road && Math.abs(road.off) < 62) y += (arrivalLevel(road.s) - 0.25 - y) * (1 - smoothstep(9, 60, Math.abs(road.off)));
   }
   // The channel is dug under the street, which covers the rest of the trench.
   if (r < 262 && z < -28 && Math.abs(x) < 60) { const near = STREET_WAY.locate(x, z, 9); if (near) y -= 0.14 + 1.3 * (1 - smoothstep(3.4, 6.2, Math.abs(near.off))); }
   else if (r < EDGE && r > 262 && z < 0 && Math.abs(x) < 9) y -= 0.3;
   return y;
 }
-const arrivalLevel = (s: number) => { const t = Math.max(0, Math.min(1, s / 830)); return 2 + 90 * (1 - t) ** 1.25 * (1 - smoothstep(0.85, 1, t)); };
+const arrivalLevel = (s: number) => { const t = Math.max(0, Math.min(1, s / FOOT)); return 2.2 + 128 * (1 - smoothstep(-0.55, 1, t)) / (1 - smoothstep(-0.55, 1, 0)); };
 
 interface House { w: number; on: Ground | 'gallery' | 'gap'; floors?: number; d?: number; hue?: number; accent?: number; step?: number }
 const [CREAM, CHALK, SAND, WHEAT, ROSE, OCHRE] = WALLS;
@@ -71,8 +73,9 @@ export function corolla(seed: number): City {
   const on = (b: Hand, s: number, off: number, draw: () => void, turn = 0, up = 0) => { const [x, z] = way.beside(s, off), m = way.at(s); b.at([x, level(m.x, m.z) + up, z], way.heading(s) + turn, draw); };
   const WALK = STREET.walk + 0.02;
 
+  const steps: number[] = [];
   function pieces(): Piece[] {
-    const out: Piece[] = [], chunks = 5, near = (when?: Piece['when']) => Array.from({ length: chunks }, (_, k) => { const builder = new Builder(false, 0.12).reseed(seed * 31 + k + (when ? 77 : 0)); out.push({ builder, when, shade: true }); return builder; });
+    const out: Piece[] = [], chunks = 4, near = (when?: Piece['when']) => Array.from({ length: when ? 2 : chunks }, (_, k) => { const builder = new Builder(false, 0.12).reseed(seed * 31 + k + (when ? 77 : 0)); out.push({ builder, when, shade: true }); return builder; }).flatMap((one) => (when ? [one, one] : [one]));
     const base = near(), alive = near('alive'), ruin = near('ruin'), span = (street.to - street.from) / chunks, chunk = (s: number) => Math.max(0, Math.min(chunks - 1, Math.floor((s - street.from) / span)));
 
     // --- The road
@@ -84,8 +87,8 @@ export function corolla(seed: number): City {
     const doors: { on: House['on']; side: number; s: number }[] = [], door = (on: House['on'], nth = 0, side = 1) => doors.filter((one) => one.on === on && one.side === side)[nth]?.s ?? 60;
     for (const [side, list] of [[1, LEFT], [-1, RIGHT]] as const) {
       let s = street.from + 4;
-      for (const [k, one] of list.entries()) {
-        if (s > way.length - 22) break;
+      for (const [k, one] of [...list, ...list.slice(1, 3)].entries()) {
+        if (s > way.length - 17) break;
         const { to, ...place } = seat(side, s, one.w), n = chunk((s + to) / 2), b = base[n], d = one.d ?? dice.between(9, 11.5), hue = one.hue ?? dice.pick(WALLS), accent = one.accent ?? dice.pick([P.red, P.turquoise, P.blue]);
         if (one.on === 'gap') { gap = { s, to }; s = to; continue; }
         doors.push({ on: one.on, side, s: (s + to) / 2 });
@@ -100,6 +103,12 @@ export function corolla(seed: number): City {
             b.at([one.w * 0.25, 0, 0], 0, () => townhouse(b, { ...plan, w: one.w * 0.5 - 0.02, floors: 1, seed: plan.seed + 2 }, 'home'));
             gallery(b, one.w - 0.1, { hue, accent });
           } else townhouse(b, plan, one.on as Ground);
+          if (one.on === 'arcade') underArches(b, plan.w, d, accent);
+          // The walls beside the square are seen from it: one paints them.
+          const next = list[k + 1]?.on === 'gap' ? 1 : list[k - 1]?.on === 'gap' ? -1 : 0;
+          const last = to > way.length - 17 ? 1 : 0;
+          if (last) b.at([(side * one.w) / 2 + side * 0.02, 0, -d / 2 - 0.2], (side * Math.PI) / 2, () => mural(b, d - 1.4, plan.high * 2, accent));
+          if (next) { const wall = -side * next * -1, h = one.on === 'gallery' ? 4 : plan.high * 2; b.at([(wall * one.w) / 2 + wall * 0.02, 0, -d / 2 - 0.2], (wall * Math.PI) / 2, () => mural(b, d - 1.4, h, accent)); }
         });
         s = to;
       }
@@ -140,12 +149,20 @@ export function corolla(seed: number): City {
     square(sqRuin, 7.5, -19.5, R, () => { for (const x of [-6, 0, 6]) for (const z of [-4, 4]) sqRuin.at([x, 0, z], 0, () => { sqRuin.box(0.55, 0.35, 0.55, { color: P.stone, kind: 'stone' }); sqRuin.lathe([[0.13, 0.3], [0.09, 2.1], [0.12, 3.9], [0.34, 4.2]], 10, { color: P.turquoise, kind: 'metal', wear: 0.4 }); }); parts.cloth(sqRuin, [[-6, 4.2, -4], [0, 4.2, -4], [-0.4, 2.2, 3], [-5.6, 0.4, 3.8]], 0.7, P.red); sqRuin.at([2, 0, 1], 0.4, () => parts.crate(sqRuin, 0.8)); sqRuin.at([3.4, 0, -1.4], 0.9, () => sqRuin.box(2.4, 0.75, 1, { color: P.wood, kind: 'wood' }), 0, 0.3); });
     square(sq, -1.5, -11.6, L + Math.PI, () => parts.rootBath(sq, 3.4)); square(sq, -11.5, -12, L + Math.PI, () => parts.rootBath(sq, 3.4));
     square(sq, 1.5, -39.5, R, () => burrow(sq, 13, 5, 9, { hue: P.cream }));
-    for (const [ds, off, size] of [[-13.5, -24, 1.5], [-13, -33, 1.2], [14, -32, 1.4], [14.2, -10.5, 1.1], [-1, -27, 1.3]]) square(sq, ds, off, 0, () => { sq.lathe([[size, 0], [size * 1.05, 0.5], [size * 0.9, 0.52], [size * 0.86, 0.36], [0, 0.36]], 18, { color: P.stone, kind: 'stone' }); if (size > 1.25) parts.cactus(sq, [0, 0.35, 0], 3.6); for (let k = 0; k < 5; k++) { const a = k * 1.3; parts.agave(sq, [Math.sin(a) * size * 0.6, 0.35, Math.cos(a) * size * 0.6], sq.between(0.6, 1.1)); } });
+    for (const [ds, off, size] of [[-11, -26, 1.5], [-13, -33, 1.2], [14, -32, 1.4], [14.2, -10.5, 1.1], [-1, -27, 1.3]]) square(sq, ds, off, 0, () => { sq.lathe([[size, 0], [size * 1.05, 0.5], [size * 0.9, 0.52], [size * 0.86, 0.36], [0, 0.36]], 18, { color: P.stone, kind: 'stone' }); if (size > 1.25) parts.cactus(sq, [0, 0.35, 0], 3.6); for (let k = 0; k < 5; k++) { const a = k * 1.3; parts.agave(sq, [Math.sin(a) * size * 0.6, 0.35, Math.cos(a) * size * 0.6], sq.between(0.6, 1.1)); } });
+    // A flight of steps up to a terrace, from where one sees the tower.
+    { const at = middle - half + 1.35, [x, z] = way.beside(at, -10.9), m = way.at(at); steps.splice(0, 4, x, floor(at, -10.9), z, Math.atan2(-m.dz, m.dx)); }
+    square(sq, -half + 1.35, -11.4, R, () => {
+      const long = parts.stairs(sq, 1.8, 3.3, { color: P.stone, kind: 'stone' }, 0.18, 0.31);
+      sq.at([0, 0, -long - 2.4], 0, () => { sq.box(2.5, 3.3, 4.8, { color: CREAM, bevel: 0.06 }); sq.at([0, 0, 0], 0, () => sq.box(2.54, 0.8, 4.84, { color: P.red, wear: 0.15, ghost: true })); sq.at([-1.16, 3.3, 0], Math.PI / 2, () => parts.railing(sq, 4.8)); sq.at([0, 3.3, -2.3], 0, () => { parts.railing(sq, 2.4); sq.at([0, 0, 0.45], 0, () => parts.bed(sq, 2, 0.5, 0)); }); sq.at([-0.2, 3.3, 0.4], -Math.PI / 2, () => { sq.at([0, 0.4, 0], 0, () => sq.box(1.6, 0.07, 0.4, { color: P.wood, kind: 'wood' })); for (const x of [-0.6, 0.6]) sq.at([x, 0, 0], 0, () => sq.box(0.08, 0.4, 0.34, { color: P.iron, kind: 'metal' })); }); });
+      for (const x of [-0.95]) { sq.tube([[x, 0.95, 0], [x, 4.25, -long]], 0.035, 6, { color: P.rust, kind: 'metal', ghost: true }); for (let t = 0; t <= 5; t++) sq.tube([[x, (3.3 * t) / 5, (-long * t) / 5], [x, 0.95 + (3.3 * t) / 5, (-long * t) / 5]], 0.026, 5, { color: P.rust, kind: 'metal', ghost: true }); }
+    });
     for (const ds of [-9, 3.5]) square(sq, ds, -14.4, L, () => parts.lantern(sq, 5, 1.6));
 
     // --- Who lives here
     put(bakery + 1.2, 6.9, L + 0.5, (b) => folk(b, 'baker', { gives: 'loaf' }), 'alive'); put(garage - 0.6, 6.9, L - 0.4, (b) => folk(b, 'mechanic', { gives: 'wrench' }), 'alive');
     put(post - 1, 7, L + 0.8, (b) => folk(b, 'carrot', { gives: 'parcel' }), 'alive'); put(cafe, 8.4, L, (b) => folk(b, 'leek'), 'alive'); put(door('arcade', 3) - 0.6, 7.85, L, (b) => folk(b, 'potato', { sits: true }), 'alive'); put(shop + 2, 7.4, L - 0.7, (b) => folk(b, 'onion', { gives: 'parcel' }), 'alive'); put(door('gallery', 2, -1) + 1.5, -7.2, R + 1, (b) => folk(b, 'mechanic'), 'alive');
+    for (const [s, off, turn, who] of [[36, 7.6, 2.8, 'onion'], [38, 7.9, 0.4, 'leek'], [door('home', 2) + 1, 7.3, 0.3, 'baker'], [door('garage', 1) + 1, 7.1, L, 'mechanic'], [door('cafe', 1) - 2, 7.2, 3, 'potato'], [door('home', 0, -1) + 1, -7.3, 0.2, 'carrot'], [door('gallery', 0, -1), -7.6, 2.9, 'leek'], [door('gallery', 3, -1), -7.7, 0.4, 'onion'], [door('gallery', 4, -1), -7.4, R, 'baker']] as const) put(s, off, turn, (b) => folk(b, who), 'alive');
     square(sqAlive, -1.9, -11.75, L + Math.PI, () => folk(sqAlive, 'potato', { sits: true })); square(sqAlive, -11, -12.15, L + Math.PI, () => folk(sqAlive, 'carrot', { sits: true }));
     square(sqAlive, 3.4, -18, 0.6, () => folk(sqAlive, 'leek')); square(sqAlive, 8.6, -13.8, 2.6, () => folk(sqAlive, 'baker', { gives: 'parcel' })); square(sqAlive, 5.6, -13.4, -1.2, () => folk(sqAlive, 'onion')); square(sqAlive, -3.4, -33, R, () => folk(sqAlive, 'baker'));
     for (const [s, off, turn, draw, when] of spots) { const b = everywhere(s, when); on(b, s, off, () => draw(b), turn, WALK); }
@@ -180,7 +197,7 @@ export function corolla(seed: number): City {
     const backs = [new Builder(true, 0.15).reseed(seed + 5), new Builder(true, 0.15).reseed(seed + 6)];
     backs.forEach((b, k) => {
       const side = k ? -1 : 1;
-      out.push({ builder: b, shade: true });
+      out.push({ builder: b, shade: true, far: !k });
       for (const [off, floors] of k ? [[27, [2, 2]], [44, [2, 3]], [62, [3, 4]]] as const : [[25.5, [4, 5]], [41, [5, 6]], [57, [5, 7]]] as const) for (let s = 6; s < way.length - 26;) {
         const w = b.between(8, 13), [x, z] = way.beside(s + w / 2, side * off), r = Math.hypot(x, z);
         s += w * (k ? 1.06 : 0.94) + (b.random() < 0.15 ? 3 : 0);
@@ -217,11 +234,11 @@ export function corolla(seed: number): City {
     // --- The road from the north, and the rocks it comes down from
     const road = new Builder(false, 0.2).reseed(seed + 3), rocks = new Builder(false, 0).reseed(3);
     const high = (x: number, z: number) => { const near = ARRIVAL.locate(x, z, 30); return near ? (z < -1180 ? arrivalLevel(near.s) : 0.1 + dome(Math.hypot(x, z))) : land(x, z); };
-    for (const [from, to] of [[0, 860]]) { band(road, ARRIVAL, high, [from, to], [-5.4, 0], [5.4, 0], { color: 0x6d655f, kind: 'stone', wear: 0.15 }, 7); for (const side of [-0.16, 0.16]) band(road, ARRIVAL, high, [from, to], [side - 0.07, 0.025], [side + 0.07, 0.025], { color: P.gold, kind: 'plain', ghost: true }, 7); }
-    for (let s = 6; s < 640; s += 7) for (const side of [-1, 1]) { const m = ARRIVAL.at(s), [x, z] = ARRIVAL.beside(s, side * 5.8); road.at([x, high(m.x, m.z) - 0.6, z], ARRIVAL.heading(s) + Math.PI / 2, () => road.at([0, 0, -0.2], 0, () => road.slab(rectangle(7.06, 1.5, 0, 0, 0.75), 0.4, { color: P.cream, wear: 0.2 }, [rectangle(1.7, 0.5, 0.2, -1.6, 0.88), rectangle(1.7, 0.5, 0.2, 1.6, 0.88)]))); }
-    for (const [x, z, r, h] of [[-420, -2150, 160, 150], [620, -2250, 210, 190], [-1500, -1500, 260, 210], [1650, -1250, 300, 230], [-1950, 300, 320, 240], [1900, 700, 280, 200], [900, 1850, 330, 230], [-700, 1900, 280, 210], [-1500, 1350, 240, 170], [60, 2250, 260, 260]]) rocks.at([x, land(x, z) - 14, z], 0, () => mesa(rocks, r, h, { sides: 56 }));
-    for (const [s, off, r, h] of [[40, 34, 15, 26], [70, 44, 20, 17], [110, -40, 17, 14], [235, 42, 22, 24], [330, -46, 20, 22]]) { const [x, z] = ARRIVAL.beside(s, off); rocks.at([x, land(x, z) - 3, z], 0, () => mesa(rocks, r, h, { sides: 34, rows: 12, talus: 0.25 })); }
-    { const [x, z] = ARRIVAL.beside(62, 24), y = land(x, z) - 1; for (let k = 0; k < 15; k++) road.blade([x, y, z], k * 2.399, 0.55 + k * 0.06, road.between(12, 19), 4.4, 0.6, 0x5f7f4a, k % 3 ? 0x7f9a55 : 0xb08a3c, 9); }
+    for (const [from, to] of [[0, FOOT + 170]]) { band(road, ARRIVAL, high, [from, to], [-5.4, 0], [5.4, 0], { color: 0x6d655f, kind: 'stone', wear: 0.15 }, 7); for (const side of [-0.16, 0.16]) band(road, ARRIVAL, high, [from, to], [side - 0.07, 0.025], [side + 0.07, 0.025], { color: P.gold, kind: 'plain', ghost: true }, 7); }
+    for (let s = 6; s < FOOT; s += 7) for (const side of [-1, 1]) { const m = ARRIVAL.at(s), [x, z] = ARRIVAL.beside(s, side * 5.8); road.at([x, high(m.x, m.z) - 0.6, z], ARRIVAL.heading(s) + Math.PI / 2, () => road.at([0, 0, -0.2], 0, () => road.slab(rectangle(7.06, 1.5, 0, 0, 0.75), 0.4, { color: P.cream, wear: 0.2 }, [rectangle(1.7, 0.5, 0.2, -1.6, 0.88), rectangle(1.7, 0.5, 0.2, 1.6, 0.88)]))); }
+    for (const [x, z, r, h] of [[-520, -2250, 130, 120], [1050, -2150, 150, 170], [-1500, -1500, 260, 210], [1650, -1250, 300, 230], [-1950, 300, 320, 240], [1900, 700, 280, 200], [900, 1850, 330, 230], [-700, 1900, 280, 210], [-1500, 1350, 240, 170], [60, 2250, 260, 260]]) rocks.at([x, land(x, z) - 14, z], 0, () => mesa(rocks, r, h, { sides: 72, rows: 11 }));
+    for (const [s, off, r, h] of [[30, -36, 13, 26], [105, -40, 15, 18], [250, -48, 17, 30], [420, -44, 14, 22], [760, -44, 15, 20]]) { const [x, z] = ARRIVAL.beside(s, off); rocks.at([x, land(x, z) - 3, z], 0, () => mesa(rocks, r, h, { sides: 44, rows: 8 })); }
+    for (const [s, off, size] of [[128, -21, 17], [520, -22, 13]]) { const [x, z] = ARRIVAL.beside(s, off); road.at([x, land(x, z) - 1, z], 0.7, () => giantAgave(road, size)); }
     out.push({ builder: road, far: true }, { builder: rocks, far: true });
     return out;
   }
@@ -240,12 +257,12 @@ export function corolla(seed: number): City {
       if (inner > from) rows.push([inner + 9, -1]);
       if (!outerRing) rows.push([r - 9, 1]);
       for (const [front, facing] of rows) for (const side of [-1, 1]) for (let a = 12.5 / front; a < half - 6 / front;) {
-        const long = Math.min(half - 1.5 / front - a, (poor ? b.between(11, 24) : b.between(20, 42)) / front), depth = b.between(11, 17), a0 = side > 0 ? a : -a - long;
+        const long = Math.min(half - 1.5 / front - a, (poor ? b.between(11, 24) : b.between(26, 52)) / front), depth = b.between(14, 21), a0 = side > 0 ? a : -a - long;
         if (long * front > 8 && b.random() < (poor ? 0.82 : 0.94)) longHouse(b, front, a0, a0 + long, depth, Math.round(b.between(floors[0], floors[1])), dome(front), facing);
         a += long + (b.random() < 0.3 ? b.between(4, 9) : 0.6) / front;
       }
       const deep = r - inner - 56;
-      if (deep > 62) for (const front of [inner + 40, r - 40]) for (const side of [-1, 1]) for (let a = b.between(22, 40) / front; a < half - 20 / front;) { const long = b.between(12, 30) / front, a0 = side > 0 ? a : -a - long; longHouse(b, front, a0, a0 + long, b.between(9, 14), b.random() < 0.5 ? 1 : 2, dome(front), b.pick([1, -1] as const)); a += long + b.between(6, 40) / front; }
+      if (deep > 62) for (const front of [inner + 40, r - 40]) for (const side of [-1, 1]) for (let a = b.between(22, 40) / front; a < half - 20 / front;) { const long = b.between(16, 38) / front, a0 = side > 0 ? a : -a - long; longHouse(b, front, a0, a0 + long, b.between(11, 18), b.random() < 0.5 ? 2 : 3, dome(front), b.pick([1, -1] as const)); a += long + b.between(5, 26) / front; }
       // Between two rows: crops under glass, workshops, gardens.
       const wide = deep > 62 ? deep - 42 : r - inner - 52, mid = (r + inner) / 2;
       if (wide > 18) for (const side of [-1, 1]) for (let a = 24 / mid; a < half - 30 / mid;) {
@@ -253,6 +270,7 @@ export function corolla(seed: number): City {
         if (draw < 0.42 && long * mid > 34) tunnel(b, mid, a0, a0 + long, Math.min(30, wide * 0.62), b.between(9, 13), dome(mid));
         else if (draw < 0.62) b.at(at(center, 0), center, () => { b.at([0, -1.5, 0], 0, () => b.box(34, 9, 20, { color: P.sand, bevel: 0 })); for (let t = 0; t < 4; t++) b.at([-12.75 + t * 8.5, 7.5, 0], 0, () => b.sheet((u, v) => [(0.5 - u) * 8.5, 0.2 + 4 * u ** 1.2, (v - 0.5) * 21], 4, 1, 0.2, { color: P.red, kind: 'metal' })); for (const x of [-12, 13]) b.at([x, 7, -7], 0, () => b.lathe([[1.1, 0], [0.8, 13], [1.05, 13.4]], 9, { color: P.brick, bevel: 0 })); });
         else {
+          ringBand(water, mid - Math.min(20, wide * 0.4), mid + Math.min(20, wide * 0.4), a0, a0 + long, dome, 0.35, { color: b.pick([0x7d9450, 0x8fa05a, 0x6c8a4a, 0xa89a55]), kind: 'plain' });
           for (let t = 0; t < 22; t++) tree(b, at(b.between(a0, a0 + long), b.between(-wide / 2, wide / 2)), b.between(3, 8));
           if (draw > 0.72) b.at(at(center, 0), 0, () => { const tall = b.between(14, 24), size = b.between(5, 9); b.lathe([[size * 0.3, -1], [size * 0.16, tall * 0.3], [size * 0.12, tall * 0.8], [size * 0.25, tall]], 9, { color: P.chalk, bevel: 0 }); b.at([0, tall - 0.3, 0], 0, () => b.lathe([[size * 0.1, 0], [size * 0.6, size * 0.24], [size, size * 0.72], [size * 0.95, size * 0.74], [size * 0.55, size * 0.3], [0, size * 0.1]], 16, { color: P.turquoise, kind: 'metal', wear: 0.1 })); });
           else if (draw > 0.66) b.at(at(center, 0), center, () => sail(b, 16, 17, P.red));
@@ -264,7 +282,7 @@ export function corolla(seed: number): City {
 
   const start = way.beside(49, 2.2), car = way.beside(56, 4.5);
   return {
-    land: { height: land, tint: (x, z) => { const r = Math.hypot(x, z); return r > 1190 ? null : [0.62, 0.43, 0.26, 0.75 * smoothstep(1190, 1120, r)]; }, biome: 5, sight: 2600, cell: 3, surface: (x, z) => ({ gravel: 0.4, heat: 0.35, rock: Math.hypot(x, z) > 1300 ? 0.15 : 0 }) },
+    land: { height: land, tint: (x, z) => { const r = Math.hypot(x, z); return r > 1190 ? null : [0.5, 0.315, 0.17, 0.75 * smoothstep(1190, 1120, r)]; }, biome: 5, sight: 2600, cell: 3, surface: (x, z) => ({ gravel: 0.4, heat: 0.35, rock: Math.hypot(x, z) > 1300 ? 0.15 : 0 }) },
     box: { x0: -46, x1: 66, z0: -262, z1: -20, top: 26 },
     deck: (x, z, y) => {
       if (y < -5) return undefined;
@@ -284,10 +302,11 @@ export function corolla(seed: number): City {
       square: { name: 'La placette', mode: 'walk', at: [...way.beside(86, -7.4), way.heading(86) - 1.1] },
       root: { name: 'La racine', mode: 'walk', at: [...way.beside(122, 3), way.heading(122)] },
       tower: { name: 'Le grand collecteur', mode: 'walk', at: [...way.beside(way.length - 14, 3.2), way.heading(way.length - 8)] },
-      above: { name: 'Vue aérienne', mode: 'orbit', look: [0, -120, 1250, Math.PI + 0.25, 0.42] },
+      above: { name: 'Vue aérienne', mode: 'orbit', look: [0, 60, 640, Math.PI + 0.3, 0.3] },
       roofs: { name: 'Au-dessus des toits', mode: 'orbit', look: [14, -120, 120, Math.PI - 0.25, 0.42] },
-      arrival: { name: 'L’arrivée', mode: 'drive', at: [...ARRIVAL.beside(24, -2.7), ARRIVAL.heading(24)] },
+      arrival: { name: 'L’arrivée', mode: 'drive', at: [...ARRIVAL.beside(170, -2.7), ARRIVAL.heading(170)] },
     },
     pieces,
+    way, steps,
   };
 }

@@ -84,7 +84,7 @@ export function carriageway(b: Builder, way: Way, level: Level, span: [number, n
 }
 function joint(b: Builder, way: Way, level: Level, s: number, from: number, to: number, y0: number, y1 = y0): void {
   const { x, z } = way.at(s), a = way.beside(s, from), c = way.beside(s, to), y = level(x, z);
-  b.tube([[a[0], y + y0 - 0.012, a[1]], [c[0], y + y1 - 0.012, c[1]]], 0.018, 4, { color: TOWN.seam, kind: 'plain', ghost: true, fine: true }, false);
+  b.tube([[a[0], y + y0 - 0.012, a[1]], [c[0], y + y1 - 0.012, c[1]]], 0.015, 4, { color: TOWN.seam, kind: 'plain', ghost: true, fine: true }, false);
 }
 function crackLine(b: Builder, way: Way, level: Level, s: number, off: number, long: number): void {
   const line: P3[] = [];
@@ -125,6 +125,22 @@ export function gallery(b: Builder, w: number, look: { hue: number; accent: numb
     for (let k = 0; k <= count; k++) b.at([Math.max(-w / 2 + 0.15, Math.min(w / 2 - 0.15, (k / count - 0.5) * w)) - 0.09, h, 0], -Math.PI / 2, () => b.slab([[0.1, 0], [out + 0.3, 0], [out + 0.9, 0.0], [0.1, 0.95]], 0.18, { color: hue, ghost: true }), 0);
   }
   if (terrace) { b.at([0, h, out - 0.2], 0, () => b.box(w, 0.5, 0.34, { ...skin, bevel: 0.07 })); b.at([0, h, out - 0.62], 0, () => parts.bed(b, w * 0.9, 0.45, 0)); for (let k = 0; k < w / 1.9; k++) parts.vines(b, [b.between(-w / 2, w / 2 - 1), h + 0.48, out - 0.02], b.between(0.5, 1.2), b.between(0.6, 2)); }
+}
+
+/** What lives under the arches of a house on arcades: doors, lit panes, benches, somebody's things. The front is at z = 0. */
+export function underArches(b: Builder, w: number, d: number, accent: number): void {
+  const count = Math.max(1, Math.round((w - 1.2) / 4)), back = -0.34 - Math.min(d - 0.9, 4.2) + 0.13;
+  for (let k = 0; k < count; k++) b.at([((k + 0.5) / count - 0.5) * (w - 1.3), 0, back], 0, () => {
+    const kind = (k + Math.floor(b.random() * 2)) % 3;
+    if (kind === 0) { b.at([-0.5, 0.02, 0], 0, () => { b.slab(arch(1.45, 2.5, 0, 0, 0.6, 12), 0.05, { color: P.chalk, bevel: 0.02, ghost: true }); b.at([0, 0, 0.05], 0, () => b.slab(arch(1.1, 2.3, 0, 0, 0.5, 12), 0.05, { color: accent, kind: 'wood', ghost: true }, [disc(0.2, 0, 1.6, 14)])); b.at([0, 0, 0.055], 0, () => b.slab(disc(0.2, 0, 1.6, 14), 0.02, { color: P.glass, kind: 'glass', glow: 0.8, ghost: true, front: true, bevel: 0 })); }); parts.pot(b, [0.75, 0.02, 0.45], 0.6); b.at([1.25, 0.02, 0.5], 0, () => parts.barrel(b, P.turquoise)); }
+    else if (kind === 1) { b.at([0, 0.9, 0.03], 0, () => parts.glazing(b, arch(2.1, 1.7, 0, 0, 0.7, 12), { bars: [4, 3], lit: 1, frame: P.wood })); b.at([0, 0.02, 0.5], 0, () => { b.at([0, 0.4, 0], 0, () => b.box(2, 0.07, 0.42, { color: P.wood, kind: 'wood' })); for (const s of [-0.8, 0.8]) b.at([s, 0, 0], 0, () => b.box(0.09, 0.4, 0.36, { color: P.iron, kind: 'metal' })); }); }
+    else { b.at([0.2, 1.75, 0.02], 0, () => parts.emblem(b, b.pick(['leaf', 'sun', 'flower', 'wheel'] as const), 1.5, 1.2, b.pick([P.rust, P.sea, P.brick]))); for (const [x, y, t] of [[-0.9, 0.02, 0.1], [-0.25, 0.02, 0.4], [-0.6, 0.62, 0.2]]) b.at([x, y, 0.6], t, () => parts.crate(b, 0.6, y ? P.gold : 0)); b.at([0.8, 0.02, 0.5], 0, () => parts.barrel(b, P.red)); }
+  });
+}
+/** A blind wall that somebody has painted, facing +z, on y = 0. */
+export function mural(b: Builder, w: number, h: number, accent: number): void {
+  b.at([0, 0, 0], 0, () => b.slab(rectangle(w, 1.1, 0, 0, 0.55), 0.03, { color: accent, wear: 0.15, ghost: true, front: true }));
+  b.at([0, h * 0.36, 0.02], 0, () => parts.mark(b, 'fan', Math.min(w * 0.42, h * 0.5), accent));
 }
 
 /** Sand that the wind has pushed against something: against the wall when `lean`, else all round. */

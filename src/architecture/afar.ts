@@ -82,16 +82,31 @@ export function viaductBay(b: Builder, long: number, h: number, wide: number): v
   for (const s of [-1, 1]) b.at([0, h, s * (wide / 2 - 0.2)], 0, () => b.box(long, 0.95, 0.4, { color: P.cream, bevel: 0 }));
 }
 
-/** Layered rock whose outline is given from above by `rim(a)`: the radius at an angle. Flat on top. */
-export function mesa(b: Builder, r: number, h: number, look: { tones?: number[]; sides?: number; rows?: number; talus?: number } = {}): void {
-  const { tones = [0x9c4a2c, 0xb35f38, 0x8a3d27, 0xc27a4d, 0xa5502f], sides = 40, rows = 16, talus = 0.42 } = look, p = b.between(0, 9), q = b.between(0, 9), beds = Array.from({ length: rows + 1 }, () => b.between(-1, 1)), tints = Array.from({ length: rows + 1 }, () => b.pick(tones));
-  const wave = (a: number) => 1 + 0.2 * Math.sin(a * 2 + p) + 0.11 * Math.sin(a * 5 + q) + 0.05 * Math.sin(a * 11 + p * 2) + 0.03 * Math.sin(a * 19 + q);
+export const SANDSTONE = [0x9a5236, 0xae6644, 0x874430, 0xb97a55, 0xa35c3c, 0x7c3f2e];
+/** Beds of rock, each with an upright face and a ledge. For v in 0..1: how high (0..1), how far back (0..1), and which bed. */
+export function beds(b: Builder, count: number, talus = 0.3): (v: number) => [up: number, back: number, bed: number] {
+  const tall = Array.from({ length: count }, () => b.between(0.5, 1.7)), deep = tall.map((_, k) => (k / count < talus ? b.between(1.6, 2.6) : b.random() < 0.25 ? b.between(1.2, 2.2) : b.between(-0.12, 0.6))), up = [0], back = [0];
+  for (let k = 0; k < count; k++) { up.push(up[k] + tall[k]); back.push(back[k] + deep[k]); }
+  return (v) => { const t = Math.min(count - 1e-6, Math.max(0, v * count)), k = Math.floor(t), f = t - k; return [(up[k] + tall[k] * Math.min(1, f / 0.5)) / up[count], (back[k] + deep[k] * Math.max(0, (f - 0.5) / 0.5)) / back[count], k]; };
+}
+/** Layered rock standing alone, flat on top. */
+export function mesa(b: Builder, r: number, h: number, look: { sides?: number; rows?: number; talus?: number } = {}): void {
+  const { sides = 48, rows = 9, talus = 0.3 } = look, p = b.between(0, 9), q = b.between(0, 9), form = beds(b, rows, talus), tints = Array.from({ length: rows }, () => b.pick(SANDSTONE));
+  tints.push(tints[rows - 1]);
+  const wave = (a: number, up: number) => 1 + 0.17 * Math.sin(a * 2 + p) + 0.1 * Math.sin(a * 5 + q) + 0.05 * Math.sin(a * 11 + p * 2) + (0.045 - 0.02 * up) * Math.abs(Math.sin(a * 13 + q + up)) + 0.03 * Math.sin(a * 23 + p + up * 2);
   b.sheet((u, v) => {
-    const a = -u * Math.PI * 2, bed = beds[Math.min(rows, Math.round(v * rows))], steep = v < talus ? 1.55 - (0.5 * v) / talus : 1.02 - 0.12 * v;
-    if (v > 0.985) return [0, h, 0];
-    const own = r * wave(a) * (steep + (v < talus ? 0.03 * Math.sin(a * 23 + p) : 0.022 * bed + 0.03 * Math.sin(a * 31 + q) * (1 - v)));
-    return [Math.sin(a) * own, v > 0.95 ? h : (v / 0.95) * h, Math.cos(a) * own];
-  }, sides, rows, 0.5, { color: tones[0], kind: 'stone', wear: -0.1 }, undefined, (_, v) => tints[Math.min(rows, Math.floor(v * rows))]);
+    const a = -u * Math.PI * 2;
+    if (v > 0.985) return [0, h * 1.01, 0];
+    const [up, back, bed] = form(v / 0.97), own = r * wave(a, up) * (1.62 - 0.72 * back + 0.02 * Math.sin(a * 7 + bed * 2.1));
+    return [Math.sin(a) * own, up * h, Math.cos(a) * own];
+  }, sides, rows * 4, 0.5, { color: SANDSTONE[0], kind: 'stone', wear: -0.1 }, undefined, (_, v) => tints[Math.min(rows, Math.floor((v / 0.97) * rows))]);
+}
+/** The leaves of an agave from before, as tall as a house. */
+export function giantAgave(b: Builder, size: number): void {
+  for (let k = 0; k < 9; k++) {
+    const yaw = k * 2.399, rise = 0.75 + 0.075 * k, long = size * b.between(0.75, 1.05), wide = size * 0.3, tint = k % 3 === 1 ? 0xa98a3a : k % 3 ? 0x4f7a58 : 0x6d8a4c;
+    b.at([0, 0, 0], yaw, () => b.sheet((u, v) => { const s = u * 2 - 1, w = wide * Math.sin(Math.PI * Math.min(1, 0.2 + 0.8 * v) ** 0.85) ** 0.8 * 0.5, bend = rise - 0.75 * v * v * (1.3 - rise * 0.5), y = Math.sin(bend) * long * v, z = Math.cos(bend) * long * v; return [-s * w, y + Math.abs(s) ** 1.5 * w * 0.5, z - Math.abs(s) * w * 0.12]; }, 8, 12, size * 0.02, { color: tint, kind: 'plain' }, { color: 0x7f8f5c, kind: 'plain' }, (u, v) => (Math.abs(u - 0.5) > 0.43 || v > 0.93 ? 0x8a5a34 : tint)));
+  }
 }
 
 /** The great collector of La Corolle: a trunk of pale concrete that opens like a flower. */
