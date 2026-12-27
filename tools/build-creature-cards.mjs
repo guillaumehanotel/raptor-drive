@@ -9,8 +9,7 @@ const OUT = new URL('../public/creatures/', import.meta.url).pathname;
 const [WIDTH, HEIGHT] = [480, 270];
 /** Who stands there: [band, which one, m to the right, m away]. Band -1: the common ones. */
 const FAMILIES = {
-  chiendent: [[-1, 0, -1.9, 6.2], [0, 0, -0.5, 5.4], [1, 0, 1, 6.4], [2, 0, 2.5, 7.4]],
-  bestiary: [[-1, 0, -2.9, 7.4], [0, 1, -1.8, 6], [1, 0, -0.5, 7.2], [1, 1, 0.75, 6.2], [0, 2, 1.7, 7.4], [-1, 1, 2.5, 6.4]],
+  both: [[-1, 0, -2.7, 7], [0, 3, -1.5, 5.8], [1, 0, -0.1, 7.6], [0, 0, 1, 6], [-1, 3, 2.3, 6.2], [0, 1, 2.9, 8]],
   classic: [[-1, 0, -1.3, 5.2], [0, 0, 0.3, 5.4], [1, 0, 1.8, 6]],
   none: [],
 };

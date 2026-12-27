@@ -93,10 +93,10 @@ chargement à partir d'un **génome**, une fiche de nombres (taille, pattes, pal
 | **Mygale racinaire** | six pattes de racine, corps porté haut ou bas, 24 os | en bandes de 3 à 6, marche en trépied et contourne avant de frapper, deux balles |
 | **Chardon roulant** | boule ajourée de tiges sèches et d'épines, de 0,6 à 1,2 m, qui roule autour d'un cœur sombre resté droit ; fleurs violettes ou magenta, 17 à 22 os | en meutes de 5 à 9, roule vite derrière le véhicule, plus vite en descente qu'en montée ; une balle, 4 à 11 kg : au choc il part comme un ballon |
 
-**Paramètres → Créatures** choisit entre **Chiendent** (par défaut), **Zombies et Uruk-hai** (les anciens modèles, intacts)
+**Paramètres → Créatures** choisit entre **Chiendent et Flétris** (par défaut), **Zombies et Uruk-hai** (les anciens modèles, intacts)
 et **Aucune**. Le choix est mémorisé sous la même clé qu'avant (`raptor-drive:zombies` : `on` ou rien, `classic`, `off`) : qui avait
 coupé les zombies reste sans créature. Le temps d'une visite : [`?chiendent`](https://guillaumehanotel.github.io/raptor-drive/?chiendent)
-amène les quatre familles devant le véhicule dès le départ, `?hostiles=classic` ou `?hostiles=chiendent` force une population.
+amène les quatre familles devant le véhicule dès le départ, `?hostiles=classic` force les anciens modèles, `?hostiles=chiendent` le Chiendent seul (pour les outils).
 
 - **Du génome à la créature** (`src/chiendent/`) : `genome.ts` décrit les gènes et leurs bornes, chaque famille (`species/`) en tire
   un squelette et des volumes (`design`), puis un maillage en trois niveaux de détail avec ses poids de peau (`grow`, au plus 4 500,
@@ -201,20 +201,20 @@ Tout est écrit dans ce dépôt, sans modèle, texture ni son venus d'ailleurs.
 
 ## Les Flétris de Bestiarium
 
-**Paramètres → Créatures → Les Flétris** remplace la population par huit créatures dessinées d'après des
-illustrations dans [Bestiarium](https://github.com/guillaumehanotel/bestiarium) : poireau et maïs (communs), aubergine, oignon et
-piment (bande nerveuse), citrouille, pastèque et artichaut (bande lourde). [`?bestiary`](https://guillaumehanotel.github.io/raptor-drive/?bestiary)
-les amène devant le véhicule dès le départ, le temps d'une visite ; `?hostiles=bestiary` force seulement la population.
+Huit créatures dessinées d'après des illustrations dans [Bestiarium](https://github.com/guillaumehanotel/bestiarium) vivent **avec
+le Chiendent, dans les mêmes groupes et les mêmes hordes**, dans tous les déserts (`Zombies.mix`) : poireau et maïs parmi les communs,
+aubergine, oignon et piment avec les Araignées, citrouille, pastèque et artichaut avec les Betteraves. [`?bestiary`](https://guillaumehanotel.github.io/raptor-drive/?bestiary)
+les amène devant le véhicule dès le départ, le temps d'une visite ; `?hostiles=bestiary` les laisse seuls (pour les outils).
 
 - **Des fichiers, aucun lien entre les deux programmes** : `public/models/bestiary/<id>.glb` porte trois maillages (4 400, 1 700 et
   680 triangles), un squelette, cinq animations et une fiche (taille, foulées, pièces, ce qui se détache). 1,5 Mo en tout,
-  téléchargés seulement si l'option est choisie.
+  téléchargés au chargement du jeu, sauf si les créatures sont coupées ou anciennes. Sans eux, le Chiendent marche seul.
 - **Refaire les fichiers** : dans Bestiarium `node scripts/export-game.mjs <dossier>`, puis ici `node tools/build-bestiary.mjs <dossier>`.
 - **Caractères de jeu** (`src/bestiary/characters.ts`) : bande, vitesse de course, balles encaissées, sève. Ajouter une créature =
   un fichier et une ligne ici.
 - **Le reste est celui du Chiendent** : `src/bestiary/creature.ts` lit un fichier et rend le même `Blueprint`, dont la pose vient des
   animations au lieu d'être calculée. Corps, foule, chocs et revolver sont communs. De près, les pieds suivent la pente.
-- **Contrôles** : `node tools/check-bestiary.mjs` (serveur de développement démarré ; `--only=life|slow|fast|foot|menu` pour une partie,
+- **Contrôles** : `node tools/check-bestiary.mjs` (serveur de développement démarré ; `--only=life|slow|fast|foot|menu|mix` pour une partie,
   `--shots <dossier>` pour des images). `npm run build && node tools/measure-horde.mjs` compare 20, 50 et 100 créatures au Chiendent.
   Mesuré le 27/12/2026 sur la puce AMD Radeon intégrée de la tour, en 1280 × 720 : 100 créatures ajoutent 5,5 ms par image,
   contre 4,5 ms pour 100 du Chiendent.

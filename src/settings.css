@@ -142,7 +142,7 @@ body.touch #menu > #settings:has(#panel-controls .touches :focus) { background: 
   .touch.paused #menu { background: linear-gradient(90deg, rgb(23 26 29 / 0.94), rgb(23 26 29 / 0.8) 74%, transparent); }
   .touch #pause h2 { align-self: center; margin: 0; font-size: 44px; }
   .touch #pause .group { display: contents; }
-  .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .cards span { padding: 7px 8px; font-size: 18px; }
 }
 @media (max-width: 600px) and (orientation: portrait) {

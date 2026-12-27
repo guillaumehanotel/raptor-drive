@@ -2,12 +2,16 @@
 
 Lu par le jeu (`src/changelog.ts`) : le premier numéro est celui affiché sur l’accueil. Une ligne par nouveauté visible en jouant, écrite pour un joueur.
 
-## 13 — 2026-12-27
+## 14 — 2026-12-27
 
 - Menu pause refait : actions, réglages rapides et sortie séparés, raccourcis utilisables, distance et vitesse de la partie
 - Paramètres rangés en six catégories, sans rien qui déborde de l’écran, avec clavier, manette et doigt
 - Créatures hostiles à choisir en images
 - Profils graphiques Automatique, Fluidité et Qualité
+
+## 13 — 2026-12-27
+
+- Le Chiendent et les huit Flétris se promènent ensemble, dans les mêmes groupes et les mêmes hordes, sans rien régler
 
 ## 12 — 2026-12-27
 
@@ -16,7 +20,7 @@ Lu par le jeu (`src/changelog.ts`) : le premier numéro est celui affiché sur l
 ## 11 — 2026-12-27
 
 - Numéro de version sur l’accueil, avec la liste des nouveautés
-- Huit Flétris dessinés dans Bestiarium : pastèque, citrouille, maïs, artichaut… À choisir dans Paramètres → Créatures hostiles, le Chiendent reste par défaut
+- Huit Flétris dessinés dans Bestiarium : pastèque, citrouille, maïs, artichaut…
 
 ## 10 — 2026-12-27
 
