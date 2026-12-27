@@ -93,6 +93,7 @@ export const render = {
   ranges: !flags.has('no-ranges'), // the far ranges painted on the horizon
   cloudShade: !flags.has('no-cloud-shade'), // their shadows on the ground
   creep: !flags.has('no-creep'), // sand the wind drives along the ground
+  stones: !flags.has('no-stones'), // loose stones, cracks and quartz at our feet: the first forty metres fill half the screen
   cover: !flags.has('no-cover'), // stones and tufts around the eye
   surface: !flags.has('no-surface'),
   characterLight: !flags.has('no-character-light'),

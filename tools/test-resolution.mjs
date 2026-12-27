@@ -59,6 +59,8 @@ try {
   };
   {
     const { landscape, resolution, run } = machine({ mist: false });
+    let bare = 0;
+    landscape.onBare = () => { bare++; };
     run(4, 8, 41);
     assert.equal(landscape.reduced, 0, 'a slow processor must not cost us the sky');
     run(1.3, 30);
@@ -67,13 +69,18 @@ try {
     assert.equal(resolution.scale, 1);
     run(1.5, 30);
     assert.equal(landscape.reduced, 2);
-    assert.ok(!render.cumulus && !render.cloudShade && render.grade);
+    assert.ok(!render.cumulus && !render.cloudShade && render.stones && render.grade);
+    assert.equal(resolution.scale, 1);
+    assert.equal(bare, 0, 'no shader is asked for before it is needed');
+    run(1.5, 30);
+    assert.equal(landscape.reduced, 3);
+    assert.ok(!render.stones && bare > 0);
     assert.equal(resolution.scale, 1);
     run(2, 30);
     assert.ok(resolution.scale < 1);
     run(90, 4);
     assert.equal(resolution.scale, 1);
-    assert.ok(landscape.full && render.plumes && render.creep && render.cumulus && render.cloudShade);
+    assert.ok(landscape.full && render.plumes && render.creep && render.cumulus && render.cloudShade && render.stones);
     assert.equal(render.mist, false, 'a flag that the address left off must stay off');
     assert.equal(settings.size, 0, 'automatic limits are temporary');
   }
@@ -91,14 +98,14 @@ try {
     assert.ok(landscape.full && render.mist && resolution.scale < 1);
     landscape.set('light');
     run(90, 3);
-    assert.ok(!render.plumes && !render.mist && !render.creep && !render.cumulus && !render.cloudShade);
+    assert.ok(!render.plumes && !render.mist && !render.creep && !render.cumulus && !render.cloudShade && !render.stones);
     assert.equal(settings.get('raptor-drive:landscape'), 'light');
   }
   {
     const { resolution, run } = machine();
     run(3.3, 95);
     assert.equal(resolution.scale, 0.5, 'no extra waiting on a severely overloaded card');
-    assert.ok(!render.plumes && !render.cumulus);
+    assert.ok(!render.plumes && !render.cumulus && !render.stones);
   }
   Object.assign(render, defaults);
   globalThis.location = new URL('http://localhost/?environment-lab');

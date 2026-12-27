@@ -9,7 +9,7 @@ import { BEND_SCALE, exposure, LEVEL_BEND, MASK_STRIDE } from './surface-masks';
 import { facets, ROOM } from './facets';
 import { goesUnder, LANDMARK_RADIUS } from './landmarks';
 import { ROOT_MATERIAL } from './roots';
-import { type BiomeAttributes, FADE, FADING, type GroundMaterials, GroundMesh, MIXED, SUN_HOUR } from './ground';
+import { type BiomeAttributes, FADE, FADING, type GroundMaterials, GroundMesh, MIXED, type Spare, SUN_HOUR } from './ground';
 import { SETTLED } from './settled-sand';
 import { sunlit } from './sun';
 import { COARSE, DAY, FAR, HEM, id, LEVELS, POINTS, type Sheet, sizeOf, Survey, type Tile, TILES } from './survey';
@@ -263,8 +263,8 @@ export class Terrain {
   }
 
   /** The lighter shaders of the ground, prepared once the game is on screen. */
-  spares(): THREE.Object3D { return this.samples(this.materials.spares()); }
-  adopt(): void { this.materials.adopt(); }
+  spares(kind: Spare): THREE.Object3D { return this.samples(this.materials.spares(kind)); }
+  adopt(kind: Spare): void { this.materials.adopt(kind); }
 
   /** Squares in place, out of those `ready` waits for. */
   progress(): { done: number; total: number } {

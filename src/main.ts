@@ -53,7 +53,7 @@ import { RADIO_URL, RadioPlayer, type Station } from './radio/player';
 import { RadioWheel } from './radio/wheel';
 import { blend, type Generation, generationOf, LATEST } from './biome-map';
 import { cloudShade } from './clouds';
-import { GroundMaterials, dustColor, shadeTruck } from './ground';
+import { GroundMaterials, type Spare, dustColor, shadeTruck } from './ground';
 import { Regions } from './regions';
 import { Ride } from './ride';
 import { Pod } from './pod';
@@ -944,8 +944,12 @@ async function main(): Promise<void> {
   menuCamera.settle();
   void tidyModels().catch(() => {});
   // The game starts with the shaders that draw everything, and takes the lighter ones when the card has them.
-  const lighten = (pause: () => Promise<void>) => prepareAside(renderer, scene, camera, terrain.spares(), pause).then(() => terrain.adopt());
-  if (bench || rules) await lighten(async () => {});
+  let lighter: Promise<void> = Promise.resolve();
+  const lighten = (kind: Spare, pause: () => Promise<void>) => {
+    lighter = lighter.then(() => prepareAside(renderer, scene, camera, terrain.spares(kind), pause)).then(() => terrain.adopt(kind)).catch((error) => console.warn('Lighter ground', kind, error));
+    return lighter;
+  };
+  if (bench || rules) for (const kind of render.stones ? ['lean'] as const : ['lean', 'bare'] as const) await lighten(kind, async () => {});
   if (rules) {
     ride = new Ride(terrain, renderer, rules);
     perf.onFrame = (ms, js, gpu) => {
@@ -976,7 +980,13 @@ async function main(): Promise<void> {
     for (let i = 0; i < 6 && !document.hidden; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
     settle();
     document.body.classList.remove('rehearsal');
-    void lighten(nextImage).catch((error) => console.warn('Lighter ground', error));
+    void lighten('lean', nextImage);
+    let asked = false;
+    landscape.onBare = () => {
+      if (!asked) void lighten('bare', nextImage);
+      asked = true;
+    };
+    if (!render.stones) landscape.onBare();
     reveal(() => { menu.open(); visits.open(renderer); });
     const garageStrip = document.getElementById('garage')!;
     const upright = matchMedia('(max-width: 600px) and (orientation: portrait)');

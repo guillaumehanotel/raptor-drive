@@ -1,8 +1,8 @@
 import { bench, render, ride } from './benchmark';
 
 const STORAGE_KEY = 'raptor-drive:landscape';
-/** All of these can come back without a new shader. Keep the clouds and their shade together. */
-const BANDS = [['plumes', 'mist', 'creep'], ['cumulus', 'cloudShade']] as const;
+/** In the order they go. Keep the clouds and their shade together. The stones last: they save the most, and are seen the closest. */
+const BANDS = [['plumes', 'mist', 'creep'], ['cumulus', 'cloudShade'], ['stones']] as const;
 type Choice = 'auto' | 'full' | 'light';
 const params = new URLSearchParams(location.search);
 const fixed = !!(bench || ride || params.has('environment-lab') || params.get('render')?.split(',').some(key => key === 'full-detail' || key === 'reference'));
@@ -13,6 +13,8 @@ export class Landscape {
   /** Exclude everything the address switched off. Ignore empty steps when running against the budget. */
   private readonly bands = BANDS.map(keys => keys.filter(key => render[key])).filter(keys => keys.length);
   private suspended = 0;
+  /** Told when the ground at our feet has to do without its stones: another shader, which not every machine needs. */
+  onBare: () => void = () => {};
   get full(): boolean { return this.choice !== 'light' && !this.suspended; }
   get reduced(): number { return this.suspended; }
 
@@ -48,5 +50,6 @@ export class Landscape {
     this.bands.forEach((keys, n) => {
       for (const key of keys) render[key] = this.choice !== 'light' && n >= this.suspended;
     });
+    if (!render.stones) this.onBare();
   }
 }

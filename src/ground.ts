@@ -181,7 +181,10 @@ function groundMaps(renderer: THREE.WebGLRenderer) {
 // once every fragment in a mesh has lost the corresponding detail.
 const SALT_END = 130;
 const RELIEF_END = 300;
-type Tier = 'near' | 'middle' | 'far';
+/** `bare`: near, without the stones, the cracks and the quartz. The tire marks stay. */
+type Tier = 'near' | 'bare' | 'middle' | 'far';
+/** What the card is given once the game is on screen: the shaders without the rare things, then those without the small ones. */
+export type Spare = 'lean' | 'bare';
 
 /** The six shares, as two attributes over the same bytes. */
 export type BiomeAttributes = [THREE.InterleavedBufferAttribute, THREE.InterleavedBufferAttribute];
@@ -256,27 +259,42 @@ export const FADING = 0.17; // share of the reach over which it happens: a level
 
 type Tiers = [near: THREE.Material, middle: THREE.Material, far: THREE.Material];
 
+const DESERTS = [...BIOMES.keys(), MIXED];
+
 export class GroundMaterials {
   /** By desert, then where they meet. One shader for all those of a single desert: mixing colors costs a lot, even when there is nothing to mix. */
   private readonly sets: Tiers[];
   /** The same without what most of the ground never shows, see `LEAN_GROUND`. Empty until the card has them: the others draw everything. */
   private lean: Tiers[] | null = null;
   private readonly leaner: Tiers[] | null;
+  /** In place of the near one when the card is late, by desert: whole, then lean. */
+  private bare: THREE.Material[][] | null = null;
+  private readonly barer: THREE.Material[][];
   private clear = false; // a dry day, high sun
 
   constructor(private readonly tracks: Tracks, renderer: THREE.WebGLRenderer) {
     const maps = render.groundCache && render.details ? groundMaps(renderer) : null;
-    const make = (lean: boolean) => [...BIOMES.keys(), MIXED].map((desert): Tiers => {
-      const tier = (tier: Tier) => createGroundMaterial(tracks, maps, tier, desert, lean), near = tier('near');
-      return render.terrainVariants ? [near, tier('middle'), tier('far')] : [near, near, near];
-    });
-    this.sets = make(false);
-    this.leaner = render.leanGround && !LAB ? make(true) : null;
+    // three.js draws materials in the order they were made. From the closest tier to the furthest, whatever the shader:
+    // a slope drawn after what it hides is paid twice, 1 ms on a small card. (A material costs nothing before it is drawn.)
+    const leans = render.leanGround && !LAB ? [false, true] : [false];
+    const make = (tier: Tier) => leans.map((lean) => DESERTS.map((desert) => createGroundMaterial(tracks, maps, tier, desert, lean)));
+    const near = make('near'), variants = render.terrainVariants;
+    this.barer = variants ? make('bare') : [];
+    const middle = variants ? make('middle') : near, far = variants ? make('far') : near;
+    const tiers = (n: number) => DESERTS.map((_, desert): Tiers => [near[n][desert], middle[n][desert], far[n][desert]]);
+    this.sets = tiers(0);
+    this.leaner = leans[1] ? tiers(1) : null;
   }
 
   /** What is left to prepare once the game is on screen, then `adopt` them. */
-  spares(): THREE.Material[] { return [...new Set(this.leaner?.flat())]; }
-  adopt(): void { this.lean = this.leaner; }
+  spares(kind: Spare): THREE.Material[] {
+    return [...new Set((kind === 'lean' ? this.leaner : this.barer)?.flat())];
+  }
+
+  adopt(kind: Spare): void {
+    if (kind === 'lean') this.lean = this.leaner;
+    else this.bare = this.barer;
+  }
 
   /** Once per image, before the choices: both draw the same picture as long as this holds. */
   look(): void {
@@ -300,8 +318,9 @@ export class GroundMaterials {
     const { x, y: z } = this.tracks.center;
     const r = TRACK_SIZE / 2;
     const tracks = render.tracks && min.x <= x + r && max.x >= x - r && min.z <= z + r && max.z >= z - r;
-    const sets = this.lean && this.clear && mesh.plain ? this.lean : this.sets;
-    mesh.material = sets[mesh.desert][tracks || depth <= SALT_END ? 0 : depth <= RELIEF_END ? 1 : 2];
+    const light = this.lean !== null && this.clear && mesh.plain, near = tracks || depth <= SALT_END;
+    const bare = near && !render.stones ? this.bare?.[Number(light)]?.[mesh.desert] : undefined;
+    mesh.material = bare ?? (light ? this.lean! : this.sets)[mesh.desert][near ? 0 : depth <= RELIEF_END ? 1 : 2];
   }
 }
 
@@ -324,7 +343,7 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
     if (lean) shader.defines.LEAN_GROUND = 1;
     if (tier === 'near') shader.defines.NEAR_GROUND = 1;
     if (tier === 'far') shader.defines.FAR_GROUND = 1;
-    if (tier === 'near' && render.tracks) shader.defines.TIRE_MARKS = 1;
+    if ((tier === 'near' || tier === 'bare') && render.tracks) shader.defines.TIRE_MARKS = 1;
     if (render.compactTracks) shader.defines.LOCAL_MARKS = 1;
     if (LAB) { shader.defines.LAB_VIEW = 1; Object.assign(shader.uniforms, LAB_VIEW); }
     Object.assign(shader.uniforms, {

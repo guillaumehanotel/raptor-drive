@@ -37,6 +37,10 @@ try {
     const families = Map.groupBy(drawn.filter((o) => o.visible), family), cases = [{ name: 'whole', on() {}, off() {} }];
     for (const [name, meshes] of families) cases.push({ name: `no ${name}`, on() { for (const m of meshes) m.visible = false; }, off() { for (const m of meshes) m.visible = true; } });
     cases.push({ name: 'no shadows drawn', on() { renderer.shadowMap.autoUpdate = false; }, off() { renderer.shadowMap.autoUpdate = true; } });
+    // Materials are drawn in the order they were made: a copy has to keep the place of its model, or it would be drawn
+    // after what it hides, and pay for both.
+    const place = new Map(), placed = (o) => place.get(o.material) ?? o.material.id;
+    renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || placed(a) - placed(b) || a.z - b.z || a.id - b.id);
     for (const { name, match, edit } of list) {
       const change = (0, eval)(`(${edit.replace(/^edit\s*\(/, 'function edit(')})`), wanted = new RegExp(match), made = new Map();
       const meshes = drawn.filter((o) => !Array.isArray(o.material) && wanted.test(named(o))), usual = meshes.map((m) => m.material);
@@ -45,6 +49,7 @@ try {
         let to = made.get(from);
         if (!to) {
           to = from.clone();
+          place.set(to, from.id);
           // (The clone of a shader material copies its uniforms: they have to stay those of the game.)
           if (from.isShaderMaterial) { to.uniforms = from.uniforms; apply(to); }
           else {
