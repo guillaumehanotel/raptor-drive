@@ -158,8 +158,8 @@ export function findSites(config: RealmConfig, world: RealmWorld, survey: Survey
     const inward = n ? -3 : 3;
     for (let k = n * 3, steps = 0; k >= 0 && k < points.length && steps < 400; k += inward, steps++) {
       const d = border.distance(points[k], points[k + 1]);
-      if (d < 0) continue;
-      if (steps && d < 260) closed.push({ x: points[k], z: points[k + 1], noun: 'Route condamnée', content: 'free', bonus: kind === 'highway' ? 1.5 : 0 });
+      if (d < 40) continue;
+      if (steps && d < 300) closed.push({ x: points[k], z: points[k + 1], noun: 'Route condamnée', content: 'free', bonus: kind === 'highway' ? 1.5 : 0 });
       break;
     }
   }

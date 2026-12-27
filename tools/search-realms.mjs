@@ -26,7 +26,7 @@ if (!isMainThread) {
   if (verb === 'scan') await scan(Number(rest[0]), Number(rest[1]), ...size(rest[2]), await known());
   else if (verb === 'list') show((await known()).slice(0, Number(rest[0] ?? 30)));
   else if (verb === 'keep') await keep(JSON.parse(await readFile(rest[0], 'utf8')));
-  else if (verb === 'picture') { const [width, height] = size(rest[1]), api = await import(await bundle('src/realm/index.ts')), seed = Number(rest[0]); await picture(api, api.createRealm(api.defaultConfig(seed, { width, height })), `bench-results/realm-${seed}.webp`); } else { console.error('scan, list, keep ou picture'); process.exit(2); }
+  else if (verb === 'picture') { const [width, height] = size(rest[1]), api = await import(await bundle('src/realm/index.ts')), seed = Number(rest[0]); await picture(api, api.createRealm(api.defaultConfig(seed, { width, height })), `bench-results/realm-${seed}-${width / 1000}x${height / 1000}.webp`); } else { console.error('scan, list, keep ou picture'); process.exit(2); }
 }
 
 function show(list) { for (const r of list) console.log(String(r.seed).padStart(6), `${r.width / 1000}x${r.height / 1000}`, r.layout.padEnd(5), r.total.toFixed(1), Object.entries(r.marks).map(([k, m]) => `${k} ${Math.round(100 * m.mark)}`).join(' ')); }
@@ -78,5 +78,7 @@ async function picture({ paint, CLOSED }, realm, file) {
     return `<circle cx="${x}" cy="${y}" r="${r}" fill="${r > 9 ? '#a3301c' : '#43261f'}" stroke="#f7ecd3" stroke-width="3"/>${font ? `<text x="${left ? x - r - 7 : x + r + 7}" y="${y + font * 0.32}" text-anchor="${left ? 'end' : 'start'}" font-family="Barlow Condensed, Arial Narrow, DejaVu Sans Condensed, sans-serif" font-weight="700" font-size="${font}" fill="${r > 9 ? '#7c1f10' : '#43261f'}" stroke="#f6e9cd" stroke-width="6" stroke-linejoin="round" paint-order="stroke">${name}</text>` : ''}`;
   });
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDE}" height="${HIGH}"><g fill="none" stroke-linejoin="round"><path d="${lines.road}" stroke="#43261f" stroke-width="2.6"/><path d="${lines.road}" stroke="#f3dfb4" stroke-width="1.1"/><path d="${lines.highway}" stroke="#43261f" stroke-width="5"/><path d="${lines.highway}" stroke="#d9622b" stroke-width="3"/></g>${dots.join('')}</svg>`;
-  await sharp(Buffer.from(image.buffer), { raw: { width: WIDE, height: HIGH, channels: 4 } }).composite([{ input: Buffer.from(svg) }]).resize(800).webp({ quality: 80 }).toFile(file);
+  // (sharp would shrink the ground before laying the lines on it.)
+  const whole = await sharp(Buffer.from(image.buffer), { raw: { width: WIDE, height: HIGH, channels: 4 } }).composite([{ input: Buffer.from(svg) }]).png().toBuffer();
+  await sharp(whole).resize(800).webp({ quality: 80 }).toFile(file);
 }

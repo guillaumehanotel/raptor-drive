@@ -57,7 +57,8 @@ export async function open(config: RealmConfig, at: Point): Promise<void> {
 
   const panel = new Panel('Carte du monde fini');
   panel.group('Visite');
-  panel.button('Revenir à la carte', () => back());
+  panel.button('Revenir à la carte (M)', () => back());
+  addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'm' && !e.repeat && !e.ctrlKey && !e.metaKey) back(); });
   const modes = modeButtons(panel, stage, mode);
   hourSlide(panel, stage, askedNumber('hour', 16.5));
   panel.group('Ici');

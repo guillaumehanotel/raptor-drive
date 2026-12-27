@@ -42,7 +42,7 @@
 #realm-card .stages button { padding: 6px 2px; font-size: 13px; }
 #realm-card form { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 #realm-card form input { grid-column: 1 / -1; }
-#realm-scale { position: fixed; z-index: 3; right: 76px; top: 20px; padding: 2px 4px; border: solid #43261f; border-width: 0 2px 2px; color: #43261f; font: 700 16px/1.1 var(--display); text-align: center; pointer-events: none; }
+#realm-scale { position: fixed; z-index: 3; right: 76px; top: 20px; padding: 2px 4px; background: rgb(246 233 205 / 0.75); border: solid #43261f; border-width: 0 2px 2px; color: #43261f; font: 700 16px/1.1 var(--display); text-align: center; pointer-events: none; }
 #realm-busy { position: fixed; z-index: 4; left: 50%; top: 18px; translate: -50%; padding: 9px 16px; background: rgb(24 28 32 / 0.9); font: 700 20px/1.1 var(--display); }
 #realm-busy[hidden] { display: none; }
 @media (max-width: 899px) { #realm-card { right: 8px; bottom: 8px; max-height: 50dvh; } #realm-tools { right: 8px; top: 8px; } #realm-scale { right: 64px; } }

@@ -119,7 +119,8 @@ export class Survey {
     const smooth = points.map((p, n): [number, number] => (n && n < points.length - 1 ? [(points[n - 1][0] + 2 * p[0] + points[n + 1][0]) / 4, (points[n - 1][1] + 2 * p[1] + points[n + 1][1]) / 4] : p));
     let distance = 0;
     for (let n = 1; n < smooth.length; n++) distance += Math.hypot(smooth[n][0] - smooth[n - 1][0], smooth[n][1] - smooth[n - 1][1]);
-    return { distance: distance * 0.97, duration: time[goal] * 0.96, off: distance * 0.97, points: smooth };
+    const straight = Math.hypot(a.x - b.x, a.z - b.z), long = Math.max(straight, distance * 0.97);
+    return { distance: long, duration: Math.max(straight / (speeds.offroad / 3.6), time[goal] * 0.96), off: long, points: smooth };
   }
 
   /** Dijkstra over the points, eight neighbours each. */

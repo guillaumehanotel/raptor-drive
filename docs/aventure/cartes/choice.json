@@ -1,0 +1,20 @@
+{ "maps": [
+  { "id": "carrefour", "name": "Le Carrefour", "seed": 15, "rank": 1,
+    "pros": ["Trois régions à moins de cinq minutes de La Corolle, posée à leur rencontre", "Une mer de sel de 60 km² devant Port-à-Sec, bordée par la mer de sable", "Les six régions se lisent d’un coup d’œil"],
+    "cons": ["Deux liaisons sur neuf n’ont qu’une seule bonne route", "Midi-Moins-Cinq et Poste 9 sont vite atteints, Bis est à huit minutes"] },
+  { "id": "lac-blanc", "name": "Le Lac Blanc", "seed": 170, "rank": 2,
+    "pros": ["La Corolle au milieu d’un grand lac pâle : sa fleur se verra de très loin", "Le site le plus rocheux des douze pour Les Balcons, sur 265 m de dénivelé", "Un seul grand axe du nord au sud, facile à retenir"],
+    "cons": ["Port-à-Sec est à onze minutes, au bout du monde : tard dans l’histoire", "Le tour du lac est plat, les premières minutes manquent de relief", "Une région n’a que neuf installations, épaves ou relais"] },
+  { "id": "compacte", "name": "La Compacte", "seed": 14, "width": 36000, "height": 36000, "rank": 3,
+    "pros": ["Une côte de sel continue de La Corolle à Port-à-Sec, à quatre minutes", "Aucune ville à plus de dix minutes de la capitale", "Un lieu tous les 1,1 km"],
+    "cons": ["Port-à-Sec et Tribord arrivent très tôt", "Le plus petit des trois mondes : la sensation de grand voyage est plus faible", "Deux liaisons sur neuf sans autre route"] },
+  { "id": "aiguillage", "name": "L’Aiguillage", "seed": 186, "pros": ["Chaque liaison a une seconde route", "La Corolle au centre exact"], "cons": ["Petit bassin à Port-à-Sec, coincé dans la roche noire", "8 % des routes coupées du reste du réseau"] },
+  { "id": "ponant", "name": "Le Ponant", "seed": 239, "pros": ["Capitale à l’est : le monde s’éloigne toujours dans le même sens", "Réseau presque entièrement relié"], "cons": ["Le Grand Sel tient dans un coin", "Relief le moins varié des douze"] },
+  { "id": "deux-rangees", "name": "Les Deux Rangées", "seed": 41, "pros": ["Les Balcons sur 330 m de dénivelé", "Les trois grandes villes à six minutes les unes des autres"], "cons": ["Tout se joue dans la moitié est", "Une liaison sur trois sans autre route"] },
+  { "id": "port-du-bout", "name": "Le Port du Bout", "seed": 154, "pros": ["Un bassin de 43 km² contre la mer de sable, loin de tout", "Quatre petites villes à moins de cinq minutes de La Corolle"], "cons": ["Le réseau le plus morcelé des douze", "Les Balcons sans route principale"] },
+  { "id": "descente", "name": "La Descente", "seed": 126, "pros": ["Un axe unique du nord-est au sud-ouest relie presque tout", "Bassin de 49 km² ouvert sur la faille"], "cons": ["Les trois grandes villes à moins de six minutes : le reste se visite peu", "Les Hautes-Rigoles presque sans grande route"] },
+  { "id": "deux-lacs", "name": "Les Deux Lacs", "seed": 176, "pros": ["La Corolle entre deux lacs, au nœud des grandes routes", "Réseau relié à 95 %"], "cons": ["Un lieu reste loin de toute route", "Les lieux se tassent : de 22 à 44 par région"] },
+  { "id": "coeur-pale", "name": "Le Cœur Pâle", "seed": 82, "width": 36000, "height": 36000, "pros": ["Capitale sur un lac central, dans un petit monde", "Chaque liaison a une seconde route"], "cons": ["Port-à-Sec regarde surtout le lac de Midi, pas une mer de sel", "Les Dunes Rouges reléguées dans un coin"] },
+  { "id": "phare-du-nord", "name": "Le Phare du Nord", "seed": 89, "width": 36000, "height": 36000, "pros": ["Une vraie traversée du nord au sud, de Port-à-Sec aux Balcons", "Chaque liaison a une seconde route"], "cons": ["Trois zones corrompues serrées autour de Port-à-Sec", "Les Balcons sur le site le moins rocheux"] },
+  { "id": "grand-carrefour", "name": "Le Carrefour, en grand", "seed": 15, "width": 48000, "height": 36000, "pros": ["La même géographie que Le Carrefour, sur un tiers de surface en plus", "Une mer de sel de 80 km²"], "cons": ["Un lieu tous les 1,4 km : le même contenu y paraît plus vide", "Treize minutes entre Les Balcons et Port-à-Sec"] }
+] }

@@ -85,6 +85,8 @@ export class View {
     if (!small) this.listen();
     new ResizeObserver(() => this.resize()).observe(this.canvas);
     this.resize();
+    // A canvas does not wait for its letters.
+    for (const weight of [600, 700]) void document.fonts.load(`${weight} 20px 'Barlow Condensed'`).then(() => this.touch());
     requestAnimationFrame((now) => this.frame(now));
   }
 
