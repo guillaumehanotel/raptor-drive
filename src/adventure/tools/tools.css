@@ -1,2 +1,9 @@
 #touch-moves #touch-fire.tool svg { width: 56%; height: 56%; }
 #touch-moves #touch-fire.tool:not(.ready) svg { opacity: 0.55; }
+#strain { position: fixed; z-index: 3; inset: auto 0 calc(17vh + 62px); width: 190px; margin: auto; display: flex; align-items: center; gap: 9px; pointer-events: none; }
+#strain[hidden], .bare #strain, .orbiting #strain { display: none; }
+#strain svg { flex: none; width: 26px; height: 26px; color: var(--bone); filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.7)); }
+#strain::after { content: ''; position: absolute; left: 35px; right: 0; height: 10px; background: rgb(24 28 32 / 0.72); }
+#strain i { position: relative; z-index: 1; flex: 1; height: 6px; margin: 0 2px; background: var(--amber); transform-origin: left; }
+#strain i.hot { background: #ff4a26; }
+.touch #strain { bottom: calc(30vh + 70px); }

@@ -13,6 +13,8 @@ export interface Action {
   run(): void;
   /** s the key is held. 0 or nothing: a press. */
   hold?: number;
+  /** Instead of `run`: at each image for as long as the key is held. A valve, a winch. */
+  during?(dt: number): void;
   /** Who can: Pete on foot unless said otherwise. */
   who?: 'pete' | 'vehicle' | 'both';
   ready?(): boolean;
@@ -79,7 +81,8 @@ export class Actions {
       const label = typeof best.label === 'string' ? best.label : best.label();
       if (this.text.textContent !== label) this.text.textContent = label;
       const wait = best.hold ?? 0;
-      if (!this.served && (now || (this.tapped && !wait))) {
+      if (best.during) { if (now && !this.served) best.during(dt); }
+      else if (!this.served && (now || (this.tapped && !wait))) {
         this.held += dt;
         if (this.held >= wait) { this.served = true; this.held = 0; best.run(); }
       }

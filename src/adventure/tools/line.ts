@@ -31,6 +31,8 @@ export class RopeLine {
   private time = 0;
   /** m, of the wave that runs along it: a shot, a jerk. It fades by itself. */
   wave = 0;
+  /** Hemp, unless it is a cable. */
+  readonly color = HEMP.clone();
 
   constructor(private readonly scene: THREE.Scene, private readonly floor: (x: number, z: number) => number, private readonly thick = 1) {
     const geometry = new THREE.BufferGeometry(), index: number[] = [], uv = new Float32Array(ALONG * AROUND * 2);
@@ -80,7 +82,7 @@ export class RopeLine {
       }
     }
     position.needsUpdate = normal.needsUpdate = true;
-    mesh.material.color.copy(HEMP).lerp(HOT, THREE.MathUtils.smoothstep(strain, 0.55, 1));
+    mesh.material.color.copy(this.color).lerp(HOT, THREE.MathUtils.smoothstep(strain, 0.55, 1));
   }
 
   hide(): void { this.mesh.visible = false; }

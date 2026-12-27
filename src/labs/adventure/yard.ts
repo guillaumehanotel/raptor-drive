@@ -13,6 +13,7 @@ export const BASIN = { x: -24, z: -2, radius: 4.2, deep: 0.5, wet: 0 };
 
 const gorgeAt = (x: number) => GORGE.z + 2.2 * Math.sin(x * 0.07 + 0.5) - 1.1;
 const gorge = (x: number, z: number) => (1 - smoothstep(GORGE.half - 1.4, GORGE.half + 1.2, Math.abs(z - gorgeAt(x)) + 0.9 * fbm(x * 0.12, z * 0.12, 2, 4))) * (1 - smoothstep(24, 62, Math.abs(x)));
+const damp = (x: number, z: number) => 1 - smoothstep(0.85, 1.55, Math.hypot(x - BASIN.x, z - BASIN.z) / BASIN.radius);
 const basin = (x: number, z: number) => 1 - smoothstep(0.55, 1, Math.hypot(x - BASIN.x, z - BASIN.z) / BASIN.radius);
 
 export const LAND: Land = {
@@ -23,10 +24,10 @@ export const LAND: Land = {
     return dunes + 0.1 * (1 - far) * fbm(x * 0.09, z * 0.09, 2, 2) - GORGE.deep * gorge(x, z) - BASIN.deep * basin(x, z);
   },
   surface(x, z) {
-    const g = gorge(x, z), b = basin(x, z);
+    const g = gorge(x, z), b = damp(x, z);
     return { rock: 0.75 * smoothstep(0.02, 0.4, g) * (1 - 0.8 * smoothstep(0.9, 1, g)), gravel: 0.3, heat: 0.6, mud: b * BASIN.wet };
   },
-  tint(x, z) { const b = basin(x, z) * BASIN.wet; return b > 0.02 ? [0.09, 0.055, 0.03, 0.7 * b] : null; },
+  tint(x, z) { const b = damp(x, z) * BASIN.wet; return b > 0.02 ? [0.09, 0.055, 0.03, 0.7 * b] : null; },
 };
 
 /** Where Pete goes, in order. */
@@ -146,8 +147,8 @@ export class Yard implements Part {
       for (const s of [1, -1]) b.pole(PAINT.timber, 0.09, hy - LAND.height(hx + s * 2.4, hz) + 0.4, { x: hx + s * 2.4, y: LAND.height(hx + s * 2.4, hz) - 0.4, z: hz, ghost: true }, 0.07, 6);
     }
     b.shape(PAINT.canvas, new THREE.CylinderGeometry(3.4, 3.4, 0.05, 40), { x: DISC.x, y: 0.05, z: DISC.z });
-    b.shape(PAINT.cream, new THREE.CylinderGeometry(2.2, 2.2, 0.06, 36), { x: DISC.x, y: 0.055, z: DISC.z });
-    b.shape(PAINT.canvas, new THREE.CylinderGeometry(1, 1, 0.07, 28), { x: DISC.x, y: 0.06, z: DISC.z });
+    b.shape(PAINT.cream, new THREE.CylinderGeometry(2.2, 2.2, 0.06, 36), { x: DISC.x, y: 0.075, z: DISC.z });
+    b.shape(PAINT.canvas, new THREE.CylinderGeometry(1, 1, 0.07, 28), { x: DISC.x, y: 0.1, z: DISC.z });
 
     this.stops.push(
       { x: 0, y: 0, z: 2.2, radius: 3.4 }, { x: 0, y: 0, z: 19.5, radius: 3.4 }, { x: 0, y: 5.4, z: 36, radius: 3.6 }, { x: 0, y: 3.4, z: 69, radius: 4 },

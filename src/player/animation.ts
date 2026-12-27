@@ -46,6 +46,9 @@ export interface Guard {
   crouch: number;
   /** His hands are taken: no gesture of his own. */
   busy: boolean;
+  /** 0..1: arms around a crate, or flat against one. */
+  carry?: number;
+  push?: number;
 }
 
 /** Everything that gives him his way of moving. */
@@ -219,6 +222,7 @@ export class Animator {
       for (let i = 0; i < COUNT; i++) pose[i] += part[i] * share;
     }
     this.land(pose, motion);
+    this.burden(pose);
     this.look(pose, motion);
     this.write(pose, motion, dt);
   }
@@ -413,6 +417,13 @@ export class Animator {
     const k = t >= 1 ? 0 : Math.sin(PI * Math.min(1, t ** 0.45)) * (0.35 + 0.65 * hard) * (1 - 0.45 * Math.min(1, m.speed / 6));
     p[HY] -= STYLE.crouch * k; p[SX] += 0.42 * k; p[CX] += 0.16 * k; p[NX] -= 0.22 * k;
     p[ALZ] += 0.65 * k; p[ARZ] += 0.65 * k; p[ALX] += 0.3 * k; p[ARX] += 0.3 * k; p[BROW] -= k;
+  }
+
+  private burden(p: Pose): void {
+    const { carry = 0, push = 0 } = this.guard, k = Math.max(carry, push);
+    if (k < 0.01) return;
+    arm(p, true, k, -1.2, push > carry ? -0.35 : -0.15, push > carry ? 0.25 : 0.75, 0.1); arm(p, false, k, -1.2, push > carry ? -0.35 : -0.15, push > carry ? 0.25 : 0.75, 0.1);
+    p[SX] += 0.3 * push - 0.1 * carry; p[CX] += 0.12 * push; p[NX] -= 0.25 * push;
   }
 
   private look(p: Pose, m: Motion): void {
