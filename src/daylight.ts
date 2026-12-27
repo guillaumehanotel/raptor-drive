@@ -257,7 +257,7 @@ export class Daylight {
     CLOUDS.uCloudDark.value.copy(now.middle).lerp(now.zenith, 0.3).lerp(now.cloudFar, 0.3).multiplyScalar(0.7);
     this.fog.color.copy(now.haze);
     const { ambient, fog, grade } = look;
-    this.scene.environmentIntensity = THREE.MathUtils.lerp(ambient.day, ambient.night, this.night) * (1 - 0.65 * this.gone); // shadows stay readable
+    this.scene.environmentIntensity = THREE.MathUtils.lerp(THREE.MathUtils.lerp(ambient.low, ambient.day, THREE.MathUtils.smoothstep(elevation, 0, 14)), ambient.night, this.night) * (1 - 0.65 * this.gone); // shadows stay readable
     HAZE.uHazeLook.value.set(fog.clear, fog.dust, fog.reach, fog.blue);
     // Under a low moon, slopes drawn steeper than they are turn every ripple and pebble into a hard spot of light.
     SAND_LOOK.uSandRelief.value = THREE.MathUtils.lerp(look.sand.relief, 1, 0.75 * this.night);

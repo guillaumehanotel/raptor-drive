@@ -33,6 +33,12 @@ La page à lire en premier. Elle remplace le classement des lots de [passation-r
 
 Les lots 00 à 11, 13, 16 à 19, 23, 26 à 30, 36, 41, 42, 44, 47, 48, 75 à 83, 85 à 87, 91, 92, 94, 97 et 98 gardent la fiche de la passation.
 
+## Retours de Guillaume après la publication
+
+- Nouvelles couleurs : validées.
+- Ombre des dunes trop noire au lever, au coucher et la nuit : la lumière du ciel (`ambient` dans `src/look.ts`) y est doublée,
+  avec une valeur `low` pour le soleil à l'horizon. Rien ne change quand le soleil est à plus de 14° (environ 6 h 20 à 17 h 40).
+
 ## Encore ouvert
 
 | Lot | Ce qui manque | Pourquoi ce n'est pas fait |

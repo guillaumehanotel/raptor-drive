@@ -37,6 +37,7 @@ export interface Look {
   ambient: {
     tint: Tint; // on the light of the sky: what the shade is made of
     day: number; // strength of that light by day
+    low: number; // when the sun stands on the horizon: whole valleys are in the shade then, with nothing else to light them
     night: number; // and by night
     ground: number; // 0 = the same bounce everywhere, 1 = the colour of the ground of the place
     moon: Tint; // on the light of the moon: the bluer, the less red rock stays red by night
@@ -93,7 +94,7 @@ const LEGACY: Look = {
     mood(75, 3.5, 1.15, 0x2a69b6, 0x7fb4e4, 0xe2d2b4, 0xfff0d6, 0xe2d2b4, 0xe2d2b4, 0xb9cbd4, 0xb9cbd4, 0xffffff, 0xffffff),
   ],
   airs: Array.from({ length: DESERTS }, still),
-  ambient: { tint: [1, 1, 1], day: 1, night: 2.3, ground: 0, moon: [1, 1, 1] },
+  ambient: { tint: [1, 1, 1], day: 1, low: 1, night: 2.3, ground: 0, moon: [1, 1, 1] },
   fog: { clear: 0, dust: 0, reach: 0.5, lift: 0.46, depth: 46, blue: 0 },
   sky: { cirrus: 1, cumulus: 0, shade: 0.62, ranges: 0, stars: 0, dawn: 0 },
   grade: { film: 0, exposure: 1.15, night: 1.8, gain: 1.2, contrast: 1, saturation: 1, dim: 1, keep: 0, shadows: [1, 1, 1], lights: [1, 1, 1] },
@@ -144,7 +145,7 @@ const SOLAR: Look = derive(LEGACY, {
     mood(75, 3.9, 1.15, 0x266fc2, 0x70b4e8, 0xecdcc0, 0xfff2da, 0xeedcbc, 0xe0d8c6, 0xc4d2d6, 0xbcd0dc, 0xffffff, 0xfbf9f4),
   ],
   airs: AIRS,
-  ambient: { tint: [1.04, 0.98, 1], day: 0.95, ground: 1 },
+  ambient: { tint: [1.04, 0.98, 1], day: 0.95, low: 0.95, ground: 1 },
   fog: { clear: 0.5, dust: 0.8, reach: 0.6, lift: 0.5, blue: 0.35 },
   sky: { cirrus: 0.55, cumulus: 1, shade: 0.72, ranges: 0.7, stars: 0.75, dawn: 0.75 },
   grade: { film: 1, gain: 1.35, contrast: 1.06, saturation: 1.1, keep: 0.5, shadows: [1.02, 0.99, 0.98], lights: [1.04, 1, 0.93] },
@@ -163,8 +164,8 @@ const CONTRAST: Look = derive(LEGACY, {
     mood(75, 3.6, 1.15, 0x1a58b0, 0x5ea3e0, 0xd4dde2, 0xfff3e0, 0xe6e2d4, 0xc6d6e6, 0x9cc4e2, 0x93bfe2, 0xffffff, 0xf4f6fa),
   ],
   airs: AIRS,
-  // (A night to be looked at: little light from the sky, so that what the moon does not reach stays dark.)
-  ambient: { tint: [0.96, 0.94, 1.15], day: 0.74, night: 1.2, ground: 1, moon: [0.4, 0.7, 1.12] },
+  // (Deep shade at noon, next to a strong sun. From dusk to dawn the shade is where one drives: the ground has to be read there.)
+  ambient: { tint: [0.96, 0.94, 1.15], day: 0.74, low: 1.5, night: 2.4, ground: 1, moon: [0.4, 0.7, 1.12] },
   fog: { clear: 0.7, dust: 0.5, reach: 0.45, lift: 0.6, blue: 0.7 },
   // (A cloud that took most of the sun would leave ground lit by the sky alone: seen from under it, a dull violet place and no shadow.)
   sky: { cirrus: 0.45, cumulus: 1, shade: 0.55, ranges: 1, stars: 1, dawn: 1 },
@@ -184,7 +185,7 @@ const PAINTED: Look = derive(LEGACY, {
     mood(75, 3.7, 1.15, 0x1f6c9c, 0x62b2cc, 0xe8d8c8, 0xfff0d8, 0xecdac4, 0xccc4dc, 0xbcd0d4, 0xa6cad6, 0xffffff, 0xf4eaf0),
   ],
   airs: AIRS,
-  ambient: { tint: [1.03, 0.9, 1.1], day: 0.85, ground: 1 },
+  ambient: { tint: [1.03, 0.9, 1.1], day: 0.85, low: 0.85, ground: 1 },
   fog: { clear: 0.3, dust: 0.7, reach: 0.5, lift: 0.7, depth: 60, blue: 0.9 },
   sky: { cirrus: 0.5, cumulus: 1, shade: 0.75, ranges: 1, stars: 0.9, dawn: 1.2 },
   grade: { film: 1, gain: 1.28, contrast: 1.04, saturation: 1.2, keep: 0.75, shadows: [1.04, 0.96, 1.08], lights: [1.03, 0.99, 0.94] },
