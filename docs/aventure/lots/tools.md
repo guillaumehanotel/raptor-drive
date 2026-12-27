@@ -25,7 +25,7 @@
 | Caméra contre sept obstacles | aucune image coupée par un mur sur 3 132 |
 
 - **Corde** : l’articulation `rope` de Rapier et un ressort amorti maison sont stables tous les deux. Le ressort est gardé pour le treuil et le lasso, car l’articulation ne dit pas sa force en JavaScript : sans elle, ni tension ni rupture. Il s’étire un peu plus (0,2 à 0,7 m dans le pire essai, contre 0 à 0,5).
-- **Défaut de déplacement corrigé** (`src/player/character.ts`) : sur un plancher bien plat, Pete perdait parfois un pas sur trois, ou restait bloqué. Il ne se bloque plus. La correction vaut aussi en mode Libre.
+- **Défaut de déplacement corrigé** (`src/player/character.ts`) : sur un plancher bien plat, Pete perdait jusqu’à un pas sur trois, ou restait bloqué. Il ne se bloque plus. La correction vaut aussi en mode Libre.
 - **Caméra** : aucun défaut trouvé près des murs, donc rien de changé là.
 - Mode Libre à pied : `check-foot` et `check-foot-touch` passent en entier.
 

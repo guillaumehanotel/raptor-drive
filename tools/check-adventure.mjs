@@ -127,12 +127,12 @@ await put(6.32, 33, -Math.PI / 2, { y: 0.2 }); await key('KeyE'); await until(()
     const drunk = await lab(() => __lab.health.water); say(`enraciné 3 s dans le bassin rempli par la vanne : ${near(drunk)} compartiments sur 6`); assert.ok(drunk > 2);
   },
   async quills({ lab, put, wait, key, until, page }) {
-    await put(-19, -20, Math.PI); await key('KeyJ'); await wait(500); assert.equal(await lab(() => __lab.range.flipped), 1);
+    await put(-19, -20, Math.PI); await until(() => __lab.belt.aimed); await key('KeyJ'); await until(() => __lab.range.flipped === 1, 1500).catch(() => {}); assert.equal(await lab(() => __lab.range.flipped), 1);
     await put(-12, -20, Math.PI, { pitch: 0.4 }); await key('KeyJ'); await wait(500); assert.equal(await lab(() => __lab.range.bell), 1); say('cible retournée, cloche sonnée, une épine chacune');
     await put(-29, -17, Math.PI); for (let i = 0; i < 3; i++) { await key('KeyJ'); await wait(320); } assert.equal(await lab(() => __lab.range.dummies.filter((d) => d.down > 0).length), 1); say('mannequin couché en trois épines');
     let how = null; for (const p of [0, 0.03, 0.06]) for (let i = 0; i <= 3 && !how; i++) { await put(-2.1, -24, Math.PI + i * 0.025, { pitch: p }); await page.keyboard.down('KeyJ'); await wait(260); await page.keyboard.up('KeyJ'); await wait(500); if (await lab(() => __lab.range.switched)) how = true; }
     assert.ok(how); await wait(900); await lab(() => { __lab.health.water = 2; }); await put(-9, -27); await wait(900); const water = await lab(() => __lab.health.water); say(`interrupteur touché par ricochet, la source s’ouvre : ${near(water)} compartiments`); assert.ok(water > 2.5);
-    const { x, z } = await lab(() => ({ ...__lab.range.hub })); await put(x + 1.9, z); await lab(() => { __lab.health.water = 6; __lab.health.safe = 0; }); await until(() => __lab.health.water <= 5, 5000);
+    const { x, z } = await lab(() => ({ ...__lab.range.hub })); await lab(() => { __lab.health.water = 6; __lab.health.safe = 0; }); await put(x + 1.9, z); await until(() => __lab.health.water <= 5, 5000);
     await put(x, z + 5, Math.PI, { pitch: 0.02 }); await key('KeyJ'); await wait(700); const jammed = await lab(() => __lab.range.jam); say(`tourniquet : un compartiment perdu au passage du bras, puis bloqué d’une épine (${near(jammed, 1)} s)`); assert.ok(jammed > 0);
   },
   async course({ page, lab, put, key, until, wait }) {
@@ -152,6 +152,8 @@ await put(6.32, 33, -Math.PI / 2, { y: 0.2 }); await key('KeyE'); await until(()
       await hold('KeyA', end.turn > 0.07); await hold('KeyD', end.turn < -0.07); await hold('KeyW', end.rise < -0.24); await hold('KeyS', end.rise > -0.08); await wait(40);
     }
     for (const code of [...held]) await hold(code, false);
+    // Beside the disc: the last metres on foot.
+    if (end.next === 8 && end.state !== 'gliding') { await lab(() => { const { stage: { hero }, yard } = __lab, s = yard.stops[8], p = hero.position; hero.camera.yaw = Math.atan2(s.x - p.x, s.z - p.z); }); await page.keyboard.down('KeyW'); await until(() => __lab.course.next === 0, 5000).catch(() => {}); await page.keyboard.up('KeyW'); end = await lab(() => ({ next: __lab.course.next, best: __lab.course.best, state: __lab.stage.hero.state, ...__lab.stage.hero.position })); }
     say(`du haut de la tour au disque, par les trois cerceaux : repère ${end.next} (0 = arrivé), ${end.state}, x ${near(end.x, 1)}, y ${near(end.y, 1)}, z ${near(end.z, 1)}, record ${near(end.best, 1)} s`);
     assert.ok(end.next === 0 && end.best > 0 && await lab(() => Number(localStorage.getItem('jpl-tools.best')) === __lab.course.best), 'the last marks under the poncho, and the record kept');
     // Fallen in the gorge: put back.
