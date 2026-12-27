@@ -32,3 +32,10 @@ assets/sketchfab/abandoned-train-car-free-raw-scan-920706.glb
 
 assets/landcruiser-draft.glb
 assets/.sheets-*/
+
+# Photographs of the toy car, taken in a shop: kept on this machine only
+/assets/private/barbie/
+
+# Rebuilt by tools/build-barbie.mjs
+assets/barbie.blend
+assets/barbie-draft.glb

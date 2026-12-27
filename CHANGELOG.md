@@ -2,9 +2,13 @@
 
 Lu par le jeu (`src/changelog.ts`) : le premier numéro est celui affiché sur l’accueil. Une ligne par nouveauté visible en jouant, écrite pour un joueur.
 
-## 12 — 2026-12-27
+## 13 — 2026-12-27
 
 - Le Chiendent et les huit Flétris se promènent ensemble, dans les mêmes groupes et les mêmes hordes, sans rien régler
+
+## 12 — 2026-12-27
+
+- La décapotable Barbie rose chromée remplace la Batmobile
 
 ## 11 — 2026-12-27
 

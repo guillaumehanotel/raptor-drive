@@ -23,7 +23,7 @@ const LEVELS: Partial<Record<Motor, readonly [number, number]>> = {
   landcruiser: [0.12, 0.15],
   multipla: [0.13, 0.33],
   impala: [0.51, 0.18],
-  batmobile: [0.43, 0.17],
+  barbie: [0.56, 0.18],
   delorean: [0.32, 0.16],
   gti: [0.28, 0.36],
   nissan: [0.43, 0.25],

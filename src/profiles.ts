@@ -158,10 +158,10 @@ export const PROFILES: Partial<Record<Car, Partial<Tuning>>> = {
     mass: 1400, power: 1.05, launch: 0.35, topSpeed: 60, brakeForce: 200, cornering: 17, cornerAssist: 10.5, steerInRate: 5, sideGrip: 0.24,
     leanRoll: 1.5, driftAngle: 18 * DEG, driftAngleIn: 32 * DEG, driftOut: 3.2, landingSlide: 0.2, boostPush: 27, boostKick: 14, boostSpeed: 98,
   },
-  // Brutal in a straight line, nailed to the ground, never leans.
-  batmobile: {
-    mass: 2600, power: 1.6, launch: 0.35, topSpeed: 100, brakeForce: 150, cornering: 14, steerInRate: 3.6, suspensionStiffness: 38, suspensionTravel: 0.28,
-    leanRoll: 0.25, leanPitch: 1.3, leanFrequency: 2, hugPull: 55, hugClimb: 19, driftAngle: 20 * DEG, driftAngleIn: 38 * DEG, airSpin: 0.9, boostPush: 26, boostKick: 20, boostSpeed: 94,
+  // A toy: light, eager, flat on its big wheels, and it swings its tail as soon as it is asked.
+  barbie: {
+    mass: 1150, power: 1.15, launch: 0.2, topSpeed: 76, brakeForce: 155, cornering: 18, cornerAssist: 10.5, steerInRate: 6.5, steerOutRate: 11, suspensionStiffness: 28, suspensionTravel: 0.32,
+    leanRoll: 0.75, leanPitch: 1.1, leanFrequency: 1.9, driftIn: 2, driftAngle: 30 * DEG, driftAngleIn: 52 * DEG, driftOut: 2.4, airSpin: 1.25, boostPush: 20, boostKick: 13, boostSpeed: 98,
   },
   // Queen of the slide: slow to answer, then sideways for as long as you like.
   impala: {

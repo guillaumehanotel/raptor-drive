@@ -34,7 +34,7 @@ const TABLE = {
   landcruiser: { idle: 700, redline: 4200, gearbox: 'manual', swap: 0.42, diesel: true, spirit: 0.6, ratios: [4.1, 2.35, 1.52, 1.12, 0.88], reverse: 4, radius: 0.4 },
   multipla: { idle: 850, redline: 4500, gearbox: 'manual', swap: 0.3, diesel: true, spirit: 0.75, ratios: [3.9, 2.24, 1.44, 1.03, 0.77], reverse: 3.9, radius: 0.31 },
   impala: { idle: 640, redline: 5500, gearbox: 'slushbox', spirit: 0.85, ratios: [2.48, 1.48, 1], reverse: 2.08, radius: 0.338 },
-  batmobile: { idle: 720, redline: 6500, gearbox: 'automatic', spirit: 1.2, ratios: [3.1, 2.1, 1.55, 1.2, 0.96, 0.76], reverse: 3, radius: 0.66 },
+  barbie: { idle: 760, redline: 6600, gearbox: 'manual', swap: 0.2, spirit: 1.25, ratios: [2.66, 1.78, 1.3, 1, 0.8], reverse: 2.9, radius: 0.39 },
   delorean: { idle: 870, redline: 6000, gearbox: 'manual', swap: 0.28, ratios: [3.36, 2.06, 1.38, 1.06, 0.82], reverse: 3.18, radius: 0.32 },
   gti: { idle: 900, redline: 6800, gearbox: 'manual', swap: 0.21, spirit: 1.3, ratios: [2.92, 1.85, 1.36, 1.07, 0.87], reverse: 3.33, radius: 0.279 },
   nissan: { idle: 850, redline: 7200, gearbox: 'manual', swap: 0.2, spirit: 1.15, ratios: [3.32, 1.9, 1.31, 1, 0.76], reverse: 3.38, radius: 0.311 },

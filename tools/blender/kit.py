@@ -232,8 +232,8 @@ def slopes(lift, u, v, sign, e=2e-4):
     return unit(n) * sign
 
 
-def panel(outline, holes, lift, us, vs, kind, out, flange=0.014, bevel=0.0025, step=0.05, shift=0.0, edge=None):
-    """Sheet metal: a flat outline with its holes, bent by `lift(u, v)`, its edges folded in by `flange`."""
+def panel(outline, holes, lift, us, vs, kind, out, flange=0.014, bevel=0.0025, step=0.05, shift=0.0, edge=None, lines=()):
+    """Sheet metal: a flat outline with its holes, bent by `lift(u, v)`, its edges folded in by `flange`. `lines`: folds the triangles have to follow."""
     loops = []
     for k, p in enumerate([outline, *holes]):
         p = spread(p, step)
@@ -245,12 +245,28 @@ def panel(outline, holes, lift, us, vs, kind, out, flange=0.014, bevel=0.0025, s
     q = q[within(q, loops)]
     for p in loops:
         q = q[away(q, p) > 0.007]
-    points = np.concatenate([*loops, q])
+    folds = []
+    for p in lines:
+        p = spread(p, step, closed=False)
+        ok = within(p, loops)
+        for loop in [*loops, *folds]:
+            ok &= away(p, loop, closed=not any(loop is f for f in folds)) > 0.006
+        # Only unbroken runs: a fold stops where it meets an edge.
+        for run in np.split(np.arange(len(p)), np.flatnonzero(np.diff(ok.astype(int))) + 1):
+            if ok[run[0]] and len(run) > 1:
+                folds.append(p[run])
+    for p in folds:
+        q = q[away(q, p, closed=False) > 0.008]
+    points = np.concatenate([*loops, q, *folds])
     sides, start = [], 0
     for p in loops:
         n = len(p)
         sides += [(start + i, start + (i + 1) % n) for i in range(n)]
         start += n
+    start += len(q)
+    for p in folds:
+        sides += [(start + i, start + i + 1) for i in range(len(p) - 1)]
+        start += len(p)
     flat, _, tris, *_ = delaunay_2d_cdt([Vector(p) for p in points], sides, [], 0, 1e-7)
     flat, tris = np.array([tuple(p) for p in flat]), np.array([t for t in tris if len(t) == 3])
     tris = tris[within(flat[tris].mean(1), loops)]

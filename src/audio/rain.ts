@@ -21,7 +21,7 @@ const CABINS: Partial<Record<Car, Cabin>> = {
   citroen: { closed: 0.55, roof: 1.15, glass: 0.7, tone: 5400, pitch: 1.18 },
   vw: { closed: 0.66, roof: 1.2, glass: 0.75, tone: 1700, pitch: 0.76 },
   multipla: { closed: 0.84, roof: 0.55, glass: 1.15, tone: 2600, pitch: 1 },
-  batmobile: { closed: 0.97, roof: 0.42, glass: 0.4, tone: 900, pitch: 0.82 },
+  barbie: { closed: 0.1, roof: 0, glass: 0.45, tone: 2600, pitch: 1.05 },
   impala: { closed: 0.78, roof: 0.9, glass: 0.6, tone: 2600, pitch: 0.9 },
   delorean: { closed: 0.88, roof: 1, glass: 0.55, tone: 4600, pitch: 1.1 },
   nissan: { closed: 0.8, roof: 0.8, glass: 0.95, tone: 3300, pitch: 1.06 },

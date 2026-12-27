@@ -1,4 +1,4 @@
-// The Fiat Multipla, the Batmobile, the Impala, the DeLorean and the Nissan 200SX. Licences in assets/sketchfab/CREDITS.md;
+// The Fiat Multipla, the Impala, the DeLorean and the Nissan 200SX. Licences in assets/sketchfab/CREDITS.md;
 // those of the DeLorean and the Nissan are in doubt: their sources stay in assets/private/.
 // Every connected piece is sorted by its place in the source file, then given a node and a material.
 // Names starting with Pneus, Phare, Feux, Vitres, Miroir and Interieur mean something to the game.
@@ -79,53 +79,6 @@ const MODELS = {
         case 'Car_brakedisk': return [group, 'Disque'];
         case 'CAR_mattemetal': return [null, 'Chassis'];
         default: return [group, 'Plastique'];
-      }
-    },
-  },
-  batmobile: {
-    file: 'assets/sketchfab/batman-v-superman-batmobile-abea4c',
-    // The source looks toward -X.
-    base: new Matrix4().makeRotationY(Math.PI / 2).multiply(new Matrix4().makeTranslation(0.217, 0, 0)),
-    tolerance: 0.0008,
-    pivots: {
-      wheel_FL: [-2.255, 0.525, 1.27], wheel_FR: [-2.255, 0.525, -1.27],
-      wheel_RL: [1.825, 0.66, 1.25], wheel_RR: [1.825, 0.66, -1.25],
-      // The front mudguards wrap the tyres: they steer with them.
-      fender_FL: [-2.255, 0.525, 1.27], fender_FR: [-2.255, 0.525, -1.27],
-      handwheel: [-0.475, 0.925, 0.285],
-    },
-    materials: {
-      Blindage: [[0.05, 0.051, 0.055], 0.85, 0.55],
-      Noir: [[0.008, 0.008, 0.009], 0.25, 0.75],
-      Chrome: [[0.6, 0.6, 0.62], 1, 0.35],
-      Pneus: [[0.012, 0.012, 0.013], 0, 0.85],
-      Vitres: [[0.01, 0.011, 0.014], 0.4, 0.12, 0.6],
-      Interieur_noir: [[0.012, 0.012, 0.013], 0, 0.85],
-      Interieur_siege: [[0.059, 0.059, 0.062], 0, 0.8],
-      Interieur_metal: [[0.3, 0.3, 0.32], 0.9, 0.45],
-      Interieur_orange: [[1, 0.235, 0], 0, 0.6],
-      Interieur_rouge: [[0.553, 0, 0], 0, 0.6],
-      Phare_blanc: [[0.85, 0.85, 0.85], 0.3, 0.2],
-      Feux_red_light: [[0.4, 0.005, 0.004], 0, 0.3],
-      Feux_orange: [[1, 0.4, 0], 0, 0.3],
-    },
-    sort(node, material, c, box, triangles, face) {
-      const side = c.z > 0 ? 'L' : 'R';
-      if (node.includes('wheel')) return [Math.abs(face.z) > 0.78 ? `wheel_${face.x < 0 ? 'F' : 'R'}${face.z > 0 ? 'L' : 'R'}` : null, 'Pneus'];
-      const cabin = node.includes('interior');
-      if (cabin && material === '03_-_Default') return ['handwheel', 'Interieur_metal'];
-      const group = node.includes('body') && face.x < -2.1 && Math.abs(face.z) > 0.9 ? `fender_F${side}` : null;
-      const lamp = c.x < -2.5 && triangles === 54;
-      switch (material) {
-        case '03_-_Default': return box.min.x > 2.45 && triangles === 2 ? [null, 'Feux_red_light'] : [group, 'Blindage'];
-        case '15_-_Default': return cabin ? [null, 'Interieur_metal'] : [group, lamp ? 'Phare_blanc' : 'Chrome'];
-        case '11_-_Default': return [group, node.includes('body') ? 'Feux_orange' : 'Chrome'];
-        case '12_-_Default': return [null, cabin ? 'Interieur_metal' : 'Chrome'];
-        case '09_-_Default': case '09_-_Default_0': return [null, 'Vitres'];
-        case '16_-_Default': return [null, 'Interieur_orange'];
-        case '17_-_Default': return [null, 'Interieur_siege'];
-        case '18_-_Default': return [null, 'Interieur_rouge'];
-        default: return material.startsWith('Material') ? [null, 'Chrome'] : [group, cabin ? 'Interieur_noir' : 'Noir'];
       }
     },
   },

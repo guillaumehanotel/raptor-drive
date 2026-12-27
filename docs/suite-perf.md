@@ -13,7 +13,7 @@ Le moteur simulé (25/12/2026) se calcule sur le fil audio, qui a 2,67 ms par bl
 à 160 µs (V8) pour le moteur, 136 à 273 µs pour tout le son. Budget : 200 et 375 µs, soit 0,8 et 1,5 ms sur un portable supposé
 quatre fois plus lent. Avant l'allègement du cœur, les V8 prenaient 206 µs.
 
-Sur le PC banal imité, avec le son et le véhicule le plus lourd (`SOUND=1`, `car=batmobile`, trois passages chacun) : 94,7 images/s
+Sur le PC banal imité, avec le son et le véhicule le plus lourd (`SOUND=1`, `car=batmobile`, retirée depuis, trois passages chacun) : 94,7 images/s
 contre 90,9 avec l'ancien moteur, écart non concluant, donc rien de perdu ; page 12 % moins gourmande en processeur ; aucune coupure.
 
 Reste à faire sur le portable et sur un téléphone : ouvrir `?audio-lab`, « Mesurer », puis « Copier ». Le jeu revient de lui-même à

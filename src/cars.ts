@@ -10,7 +10,7 @@ export const NAMES: Record<Car, { full: string; short: string }> = {
   vw: { full: 'VW Van', short: 'VW Van' },
   teemto: { full: 'Teemto Podracer', short: 'Podracer' },
   multipla: { full: 'Fiat Multipla', short: 'Multipla' },
-  batmobile: { full: 'Batmobile', short: 'Batmobile' },
+  barbie: { full: 'Décapotable Barbie', short: 'Barbie' },
   impala: { full: 'Chevrolet Impala 1967', short: 'Impala 1967' },
   sandshark: { full: 'Sandshark', short: 'Sandshark' },
   hopper: { full: 'Dune Hopper', short: 'Dune Hopper' },

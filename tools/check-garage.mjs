@@ -12,7 +12,7 @@ try {
   const own = (list) => list.filter((id) => !guests.includes(id));
   page.on('pageerror', e => errors.push(e.message));
   page.on('request', r => {
-    const id = r.url().match(/\/(ranger|peugeot|landcruiser|tuktuk|verona|vw|teemto|multipla|batmobile|impala|sandshark|hopper|delorean|citroen|sv650|gti|nissan|forklift|boomlift)\.glb$/)?.[1];
+    const id = r.url().match(/\/(ranger|peugeot|landcruiser|tuktuk|verona|vw|teemto|multipla|barbie|impala|sandshark|hopper|delorean|citroen|sv650|gti|nissan|forklift|boomlift)\.glb$/)?.[1];
     if (id) loads.push(id);
   });
   const held = Promise.withResolvers();
