@@ -1,4 +1,5 @@
 import { bench, render, ride } from './benchmark';
+import type { Landscape } from './landscape';
 import type * as THREE from 'three';
 
 /** Scale along each axis: the GPU cost grows with it, the rest of the page stays sharp. */
@@ -14,6 +15,7 @@ const FIXED = 0.2; // share of that time which does not depend on the pixels
 const ENOUGH = 5; // times given by the card in a window, to rely on them
 const WINDOW = 1; // s over which frames are averaged
 const SETTLE = 2; // s after a change before judging again (the new size must be allocated and warm)
+const SETTLE_EFFECTS = 0.35; // s, discard measurements still in flight, no canvas or texture to resize
 const PATIENCE = [4, 20, 60]; // s of fast frames before going back up to a step that was already too slow, then more and more
 
 /**
@@ -30,10 +32,15 @@ export class Resolution {
   private count = 0;
   private wait = SETTLE;
   private fastFor = 0;
-  private card: number[] = [];
+  private readonly card: number[] = [];
   private readonly failures = STEPS.map(() => 0);
+  private readonly attempts: number[] = []; // how often each group of effects has exceeded the budget
 
-  constructor(private readonly renderer: THREE.WebGLRenderer, private readonly onChange: (scale: number) => void = () => {}) {
+  constructor(
+    private readonly renderer: THREE.WebGLRenderer,
+    private readonly onChange: (scale: number) => void = () => {},
+    private readonly landscape?: Landscape,
+  ) {
     const stored = localStorage.getItem(STORAGE_KEY) as ResolutionChoice | null;
     this.choice = bench || ride ? String((bench ?? ride)!.scale) as ResolutionChoice : stored && RESOLUTION_CHOICES.includes(stored) ? stored : 'auto';
     this.apply();
@@ -47,7 +54,10 @@ export class Resolution {
     this.choice = choice;
     localStorage.setItem(STORAGE_KEY, choice);
     this.step = 0;
+    this.fastFor = 0;
+    this.attempts.length = 0;
     this.failures.fill(0);
+    this.landscape?.limit(0);
     this.apply();
   }
 
@@ -64,12 +74,21 @@ export class Resolution {
     this.sum += Math.min(elapsed, 0.1);
     this.count++;
     if (this.sum < WINDOW) return;
-    const mean = this.sum / this.count, { step, scale } = this, last = STEPS.length - 1;
+    const mean = this.sum / this.count, { step, scale, landscape } = this, last = STEPS.length - 1;
     const card = this.card.length < ENOUGH ? null : this.card.sort((a, b) => a - b)[this.card.length >> 1];
     this.clear();
     /** What a frame would take at another size: at least that on the way down, for a part of it does not depend on the pixels. */
     const at = (other: number, fixed = 0) => (card ?? mean) * (fixed + (1 - fixed) * (STEPS[other] / scale) ** 2);
     if (mean > SLOW && step < last && (card === null || card > CARD.most)) {
+      // Try the lightest sacrifice first. A severely overloaded card cannot wait through several trials.
+      if (landscape?.limit(landscape.reduced + 1)) {
+        this.fastFor = 0;
+        if ((card ?? mean) < 0.05) {
+          this.wait = SETTLE_EFFECTS;
+          return;
+        }
+        landscape.limit(Infinity);
+      }
       // Far over budget, even the next size would be too slow: skip it, retest it on recovery.
       const enough = STEPS.findIndex((_, k) => k > step && at(k) <= (card === null ? SLOW * 1.5 : CARD.most));
       this.failures[step]++;
@@ -78,6 +97,16 @@ export class Resolution {
       this.fastFor += WINDOW;
       const above = this.failures[step - 1];
       if (this.fastFor >= PATIENCE[Math.min(above, PATIENCE.length - 1)]) this.move(-1);
+    } else if (step === 0 && landscape?.reduced && mean < FAST && (card === null || card < CARD.room * 0.9)) {
+      // Restore sharpness first, then clouds, then blowing sand. Each unsuccessful trial makes the next one rarer.
+      this.fastFor += WINDOW;
+      const group = landscape.reduced - 1, attempts = this.attempts[group] ?? 0;
+      if (this.fastFor >= PATIENCE[Math.min(attempts, PATIENCE.length - 1)]) {
+        landscape.limit(group);
+        this.attempts[group] = attempts + 1;
+        this.fastFor = 0;
+        this.wait = SETTLE_EFFECTS;
+      }
     } else this.fastFor = 0;
   }
 
@@ -96,6 +125,6 @@ export class Resolution {
 
   private clear(): void {
     this.sum = this.count = 0;
-    this.card = [];
+    this.card.length = 0;
   }
 }

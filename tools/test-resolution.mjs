@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 
 globalThis.location = new URL('http://localhost/');
-globalThis.localStorage = { getItem: () => null, setItem() {} };
+const settings = new Map();
+globalThis.localStorage = { getItem: k => settings.get(k) ?? null, setItem: (k, value) => settings.set(k, value) };
 globalThis.window = { devicePixelRatio: 1 };
-globalThis.document = { hidden: false };
-const server = await createServer({ configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
+globalThis.document = { hidden: false, querySelectorAll: () => [] };
+const modules = () => createServer({ configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
+const server = await modules();
 try {
   const { Resolution } = await server.ssrLoadModule('/src/resolution.ts');
 
@@ -40,6 +42,81 @@ try {
   check('places that change all the time', { processor: 9, fixed: 5, pixels: 20, heavy: (t) => 1 + 0.35 * Math.sin(t / 5) }, ({ changes }) => assert.ok(changes.length <= 8, `${changes.length} changes in two minutes`));
   check('a small card that says nothing', { processor: 12, fixed: 7, pixels: 45, tells: false }, ({ scale }) => assert.ok(scale <= 0.6));
   check('a fast machine that says nothing', { processor: 9, fixed: 2, pixels: 5, tells: false }, ({ changes }) => assert.equal(changes.length, 0));
+  const { Landscape } = await server.ssrLoadModule('/src/landscape.ts');
+  const { render } = await server.ssrLoadModule('/src/benchmark.ts');
+  const defaults = { ...render };
+  const machine = (placed = {}) => {
+    settings.clear();
+    Object.assign(render, defaults, placed);
+    const landscape = new Landscape(), resolution = new Resolution({ setPixelRatio() {} }, undefined, landscape);
+    const run = (seconds, card, frame = Math.max(1000 / 60, card + 1)) => {
+      for (let ms = 0; ms < seconds * 1000; ms += frame) {
+        resolution.drawn(card / 1000);
+        resolution.update(frame / 1000);
+      }
+    };
+    return { landscape, resolution, run };
+  };
+  {
+    const { landscape, resolution, run } = machine({ mist: false });
+    run(4, 8, 41);
+    assert.equal(landscape.reduced, 0, 'a slow processor must not cost us the sky');
+    run(1.3, 30);
+    assert.equal(landscape.reduced, 1);
+    assert.ok(!render.plumes && !render.mist && !render.creep && render.cumulus && render.cloudShade && render.grade);
+    assert.equal(resolution.scale, 1);
+    run(1.5, 30);
+    assert.equal(landscape.reduced, 2);
+    assert.ok(!render.cumulus && !render.cloudShade && render.grade);
+    assert.equal(resolution.scale, 1);
+    run(2, 30);
+    assert.ok(resolution.scale < 1);
+    run(90, 4);
+    assert.equal(resolution.scale, 1);
+    assert.ok(landscape.full && render.plumes && render.creep && render.cumulus && render.cloudShade);
+    assert.equal(render.mist, false, 'a flag that the address left off must stay off');
+    assert.equal(settings.size, 0, 'automatic limits are temporary');
+  }
+  {
+    const { landscape, resolution, run } = machine();
+    run(3.2, 28);
+    assert.equal(landscape.reduced, 1);
+    resolution.set('0.75');
+    run(5, 30);
+    assert.ok(landscape.full && render.creep && render.mist && render.plumes);
+    assert.equal(resolution.scale, 0.75);
+    resolution.set('auto');
+    landscape.set('full');
+    run(12, 38);
+    assert.ok(landscape.full && render.mist && resolution.scale < 1);
+    landscape.set('light');
+    run(90, 3);
+    assert.ok(!render.plumes && !render.mist && !render.creep && !render.cumulus && !render.cloudShade);
+    assert.equal(settings.get('raptor-drive:landscape'), 'light');
+  }
+  {
+    const { resolution, run } = machine();
+    run(3.3, 95);
+    assert.equal(resolution.scale, 0.5, 'no extra waiting on a severely overloaded card');
+    assert.ok(!render.plumes && !render.cumulus);
+  }
+  Object.assign(render, defaults);
+  globalThis.location = new URL('http://localhost/?environment-lab');
+  const LabLandscape = (await server.ssrLoadModule('/src/landscape.ts?lab')).Landscape;
+  assert.equal(new LabLandscape().limit(2), false, 'a lab comparison must not depend on frame time');
+  // The benchmark reads its address at module load. Give it a fresh module graph, as on a new visit.
+  globalThis.location = new URL('http://localhost/?bench=ride&scale=auto&render=no-mist');
+  settings.set('raptor-drive:landscape', 'light');
+  const ride = await modules();
+  try {
+    const { Landscape } = await ride.ssrLoadModule('/src/landscape.ts');
+    const { render } = await ride.ssrLoadModule('/src/benchmark.ts');
+    const measured = new Landscape();
+    assert.equal(measured.limit(2), false);
+    assert.ok(measured.full && render.plumes && render.creep && !render.mist && render.cumulus);
+  } finally {
+    await ride.close();
+  }
   console.log('Resolution OK');
 } finally {
   await server.close();

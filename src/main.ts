@@ -174,13 +174,12 @@ async function main(): Promise<void> {
     frameRate.frame(ms);
     if (atWheel) visits.frame(ms, car);
   };
-  const resolution = new Resolution(renderer, (scale) => { perf.scale = scale; });
+  const landscape = new Landscape();
+  const resolution = new Resolution(renderer, (scale) => { perf.scale = scale; }, landscape);
   perf.onCard = (ms) => resolution.drawn(ms / 1000);
   renderer.shadowMap.enabled = !!render.shadows;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   installGrade(renderer);
-  const landscape = new Landscape();
-
   const scene = new THREE.Scene();
   const HAZE = { near: 80, share: 0.25, least: 150 }; // m where it begins, at most this share of the sight, m always left by the weather
   const fog = new THREE.Fog(0, HAZE.near, 600);

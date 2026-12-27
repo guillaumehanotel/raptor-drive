@@ -1,32 +1,52 @@
 import { bench, render, ride } from './benchmark';
 
 const STORAGE_KEY = 'raptor-drive:landscape';
-/** What a slow graphics card can do without: the heaps of clouds, their shadows on the ground, the sand the wind drives along it. */
-const EXTRAS = ['cumulus', 'cloudShade', 'creep'] as const;
+/** All of these can come back without a new shader. Keep the clouds and their shade together. */
+const BANDS = [['plumes', 'mist', 'creep'], ['cumulus', 'cloudShade']] as const;
+type Choice = 'auto' | 'full' | 'light';
+const params = new URLSearchParams(location.search);
+const fixed = !!(bench || ride || params.has('environment-lab') || params.get('render')?.split(',').some(key => key === 'full-detail' || key === 'reference'));
 
-/** How much of the landscape is drawn: everything, or what costs the least. The look stays the same. */
+/** A manual choice is permanent. In auto the resolution controller can suspend groups, never the chosen look. */
 export class Landscape {
-  full: boolean;
-  /** What the address asked for: the setting never brings back what it left out. */
-  private readonly asked = EXTRAS.map((key) => render[key]);
+  choice: Choice;
+  /** Exclude everything the address switched off. Ignore empty steps when running against the budget. */
+  private readonly bands = BANDS.map(keys => keys.filter(key => render[key])).filter(keys => keys.length);
+  private suspended = 0;
+  get full(): boolean { return this.choice !== 'light' && !this.suspended; }
+  get reduced(): number { return this.suspended; }
 
   constructor() {
-    // A measure decides by its address alone.
-    this.full = bench || ride ? true : localStorage.getItem(STORAGE_KEY) !== 'light';
+    const stored = localStorage.getItem(STORAGE_KEY);
+    this.choice = bench || ride ? 'full' : stored === 'light' || stored === 'full' ? stored : 'auto';
     this.apply();
     for (const radio of Array.from(document.querySelectorAll<HTMLInputElement>('input[name="landscape"]'))) {
-      radio.checked = (radio.value === 'full') === this.full;
-      radio.addEventListener('change', () => { if (radio.checked) this.set(radio.value === 'full'); });
+      radio.checked = radio.value === this.choice;
+      radio.addEventListener('change', () => { if (radio.checked) this.set(radio.value as Choice); });
     }
   }
 
-  set(full: boolean): void {
-    this.full = full;
-    localStorage.setItem(STORAGE_KEY, full ? 'full' : 'light');
+  set(choice: Choice | boolean): void {
+    if (bench || ride) return;
+    this.choice = typeof choice === 'boolean' ? choice ? 'full' : 'light' : choice;
+    this.suspended = 0;
+    localStorage.setItem(STORAGE_KEY, this.choice);
     this.apply();
   }
 
+  /** A temporary limit is never saved as the player's preference. */
+  limit(groups: number): boolean {
+    if (fixed || this.choice !== 'auto') return false;
+    const next = Math.max(0, Math.min(this.bands.length, groups));
+    if (next === this.suspended) return false;
+    this.suspended = next;
+    this.apply();
+    return true;
+  }
+
   private apply(): void {
-    EXTRAS.forEach((key, n) => { render[key] = this.asked[n] && this.full; });
+    this.bands.forEach((keys, n) => {
+      for (const key of keys) render[key] = this.choice !== 'light' && n >= this.suspended;
+    });
   }
 }
