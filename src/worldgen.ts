@@ -12,6 +12,7 @@ import { type Ridge, ridgeAt, ridgeLand } from './ridges';
 import { Outcrops, type Stand, type Standing, type Stone } from './outcrops';
 import { fbm, hash, lerp, perlin, random, smoothstep, spline, worleyBorder } from './noise';
 import { type Around, FITS, type Natural, type Opening, openingOf } from './start-scenarios';
+import { infestation, sculpt, SPAN, Tableaux } from './tableaux';
 import { follows } from './themes';
 
 /**
@@ -88,6 +89,10 @@ export interface Place {
   away?: number;
   /** 0..1: how much of a mountain chain stands here. Its skirt does not count: foothills come up through it. */
   massif?: number;
+  /** Share of the Chiendent on the surface, from the fifth generation on. */
+  blight?: number;
+  /** Height of the windward rim of a clay pan, applied after cutting the roads. */
+  rim?: number;
 }
 
 export class World {
@@ -102,7 +107,7 @@ export class World {
 
   private readonly features = new Map<string, Feature[]>();
   private readonly shapes = new Map<string, Feature | null>();
-  private readonly reaches = new Map<Feature, { x: number; z: number; radius: number }>();
+  private readonly reaches = new WeakMap<Feature, { x: number; z: number; radius: number }>();
   private readonly network: Network | null = null;
   private featureI = NaN;
   private featureJ = NaN;
@@ -112,6 +117,7 @@ export class World {
   /** From generation 5 on: the rocks that stand between a pebble and a mesa. */
   private outcrops: Outcrops | null = null;
 
+  readonly tableaux?: Tableaux;
   readonly atlas: Atlas;
   private readonly biomes: BiomeMap;
   private readonly geography: Geography;
@@ -134,6 +140,11 @@ export class World {
     } else this.atlas = new GridAtlas(seed, height, (i, j) => this.feature(i, j), formAt, themesAt);
     this.settled = true;
     if (gen > 4) this.outcrops = new Outcrops(seed * 1000 + 700, (x, z) => this.standAt(x, z), (x, z) => this.clearance(x, z));
+    if (gen > 4) this.tableaux = new Tableaux(this, (x, z) => this.raw(x + this.offsetX, z + this.offsetZ), (x, z) => {
+      let gap = Infinity;
+      for (const f of this.featuresOf(Math.floor(x / SPACING), Math.floor((z + 512) / SPACING))) gap = Math.min(gap, Math.hypot(x - f.x, z - f.z) - f.radius);
+      return gap;
+    });
     const arch = this.opening?.arch;
     if (arch) this.arch = { ...arch, y: this.place(arch.x, arch.z).height };
   }
@@ -160,6 +171,7 @@ export class World {
         const feature = featureOf(i, j, i * SPACING, j * SPACING - 512, this.seed * 1000 + 600, rules, (x, z) => this.region(x, z).kind.form, this.gen > 1);
         found = feature ? [feature] : [];
       }
+      if (this.features.size >= 256) this.features.delete(this.features.keys().next().value!);
       this.features.set(key, found);
     }
     [this.featureI, this.featureJ, this.featuresHere] = [i, j, found];
@@ -208,6 +220,7 @@ export class World {
         if (rule) shape = featureIn(t, 175, [{ ...rule, chance: this.region(t.x, t.z).kind.form === 'salt' ? 0.75 : 0.45 }], (x, z) => this.region(x, z).kind.form, (n) => roll(n + 20), false, this.network!.gate(t, roll(9))?.foot ?? null);
       }
       if (shape && opening?.shape && Math.hypot(shape.x - opening.shape.x, shape.z - opening.shape.z) < shape.radius + opening.shape.radius) shape = null;
+      if (this.shapes.size >= 2048) this.shapes.delete(this.shapes.keys().next().value!);
       this.shapes.set(t.key, shape);
       if (shape) this.reaches.set(shape, t);
     }
@@ -233,21 +246,30 @@ export class World {
     if (this.gen > 4) {
       // (On a salt lake the crust comes up to the road, and what has drifted over the asphalt is salt: no bank of sand.)
       if (salty > p.salt && p.width !== 0) p.salt = salty;
-      const bare = p.rock;
-      this.ridge(p, x, z, p.away ?? 1e9);
-      this.terrace(p, x, z, p.away ?? 1e9, bare);
-      const moved = Math.abs(p.height - level);
-      if (moved > 0.3 && salty > 0) {
-        // Salt and clay lie level: none on the talus of a butte, on the bank of a road, on the side of a cutting.
-        const gone = Math.min(p.salt, salty) * smoothstep(0.3, 1.5, moved);
-        p.salt -= gone;
-        if (pan > 0) p.gravel = Math.max(p.gravel, 0.8 * Math.min(pan, gone) * (1 - p.rock));
-      }
-      this.wash(p, x, z, p.away ?? 1e9);
-      this.lagoon(p, x, z, p.away ?? 1e9);
+      this.finish(p, x, z, p.away ?? 1e9, level, salty, pan);
     }
-    if (this.outcrops) this.stand(p, x, z, smoothstep(3, 14, p.away ?? 1e9));
     return p;
+  }
+
+  /** Shared with the horizon. Neither finding the start nor laying out roads can read these late layers. */
+  private finish(p: Place, x: number, z: number, away: number, level: number, salty: number, pan: number): void {
+    const bare = p.rock;
+    this.ridge(p, x, z, away);
+    this.terrace(p, x, z, away, bare);
+    const moved = Math.abs(p.height - level);
+    if (moved > 0.3 && salty > 0) {
+      const gone = Math.min(p.salt, salty) * smoothstep(0.3, 1.5, moved);
+      p.salt -= gone;
+      if (pan > 0) p.gravel = Math.max(p.gravel, 0.8 * Math.min(pan, gone) * (1 - p.rock));
+    }
+    this.wash(p, x, z, away);
+    if (p.rim) p.height += p.rim * smoothstep(13, 118, away) * (1 - p.rock);
+    const scene = this.tableaux!.at(x, z);
+    if (scene) sculpt(scene, p, x, z, away);
+    if (!scene || scene.kind !== 'oasis') this.lagoon(p, x, z, away);
+    let keep = smoothstep(3, 14, away);
+    if (scene) keep *= smoothstep(scene.radius * 0.68, scene.radius, Math.hypot(x - scene.x, z - scene.z));
+    this.stand(p, x, z, keep);
   }
 
   /** Brine left on the pans of the Atacama, a hand deep: lagoons of a few hundred metres, clear of the roads. */
@@ -397,18 +419,10 @@ export class World {
     return this.geography.region(x + this.offsetX, z + this.offsetZ, current);
   }
 
-  /** The relief alone, without roads, and without the great `shapes` when they are being placed. */
   /** The ground without the roads, which do not show from far. */
   relief(x: number, z: number): Place {
     const p = this.raw(x + this.offsetX, z + this.offsetZ);
-    if (this.gen > 4) {
-      const bare = p.rock;
-      this.ridge(p, x, z, 1e9);
-      this.terrace(p, x, z, 1e9, bare);
-      this.wash(p, x, z, 1e9);
-      this.lagoon(p, x, z, 1e9);
-    }
-    if (this.outcrops) this.stand(p, x, z, 1);
+    if (this.gen > 4) this.finish(p, x, z, 1e9, p.height, p.salt, this.pan);
     return p;
   }
 
@@ -548,7 +562,7 @@ export class World {
 
     // Giant dunes. Where the wind keeps one direction they line up along it, otherwise they are waves across it.
     const along = x * WIND.x + z * WIND.z;
-    let giant = 0;
+    let giant = 0, duneWall = 0;
     if (r.waves > 0) {
       const uneven = 0.25 + 0.9 * smoothstep(-0.5, 0.4, perlin(x / 620, z / 620, s + 97));
       // (From the fifth generation on their lee side is a slip face: as long as the dune is high, and a crest above it.)
@@ -583,6 +597,12 @@ export class World {
         if (out < VLEI.rise) {
           const t = Math.max(0, out / VLEI.rise), share = smoothstep(0.5, 0.9, r.pans), floor = smoothstep(14, -14, out) * share * (1 - smoothstep(0.05, 0.35, rock)); // (no clay on a hill of rock)
           giant *= lerp(1, 0.5 * t + 0.5 * t * t * (3 - 2 * t), share);
+          // A bright, scalloped edge backing the white clay. The long back runs out into the surrounding
+          // dunes. Leave a saddle where the dead river used to come in.
+          const wall = smoothstep(-0.25, 0.14, perlin(x / 575, z / 575, s + 118));
+          const lip = 147 + 23 * perlin(x / 220, z / 220, s + 119);
+          const face = out <= lip ? smoothstep(7, lip, out) : smoothstep(VLEI.rise, lip, out);
+          duneWall = 63 * wall * share * face * (1 - hollow) * smoothstep(320, 620, Math.hypot(x - this.offsetX, z - this.offsetZ));
           salt = Math.max(salt, floor);
           height -= 3 * floor;
         }
@@ -629,9 +649,9 @@ export class World {
       return { height, rock, salt: Math.max(pan, salt * (1 - shape.cover)), gravel: gravel * (1 - pan), heat, trail: Math.max(bed * (1 - shape.cover), shape.floor), road: 0, axis: 0, width: 0, reserve: 0, massif, mud: -basalt };
     }
 
-    return {
-      height, rock, salt, gravel, heat, trail: bed, road: 0, axis: 0, width: 0, reserve: 0, massif, mud: -basalt,
-    };
+    const place: Place = { height, rock, salt, gravel, heat, trail: bed, road: 0, axis: 0, width: 0, reserve: 0, massif, mud: -basalt };
+    if (duneWall > 0) place.rim = duneWall;
+    return place;
   }
 
   /** Meters beyond the shore of the vlei of this cell, less than nothing on its floor. Infinity where the cell has none. */
@@ -680,8 +700,18 @@ export class World {
   landmarksNear(cx: number, cz: number): Landmark[] {
     const found: Landmark[] = [], { arch } = this;
     if (arch && Math.abs((cx + 0.5) * CHUNK - arch.x) < CHUNK / 2 + LANDMARK_SHADOW && Math.abs((cz + 0.5) * CHUNK - arch.z) < CHUNK / 2 + LANDMARK_SHADOW) found.push(arch);
-    // The giants first: a tile holds one rock, and it is theirs.
+    // The giants first: a tile holds one monument, including in the shadow pass.
     if (this.gen > 4) {
+      const reach = LANDMARK_REACH + CHUNK / 2, px = (cx + 0.5) * CHUNK, pz = (cz + 0.5) * CHUNK;
+      for (let b = Math.floor((pz - reach) / SPAN); b <= Math.floor((pz + reach) / SPAN); b++)
+        for (let a = Math.floor((px - reach) / SPAN); a <= Math.floor((px + reach) / SPAN); a++) {
+          const t = this.tableaux!.inCell(a, b);
+          if (!t || Math.abs(t.x - px) > t.radius + reach || Math.abs(t.z - pz) > t.radius + reach) continue;
+          for (const l of this.tableaux!.landmarks(t)) {
+            const range = CHUNK / 2 + shadowOf(l);
+            if (Math.abs(l.x - px) < range && Math.abs(l.z - pz) < range) found.push(l);
+          }
+        }
       const cells = (c: number) => [Math.floor((c * CHUNK - LANDMARK_REACH) / GIANT_CELL), Math.floor(((c + 1) * CHUNK + LANDMARK_REACH) / GIANT_CELL)];
       const [x0, x1] = cells(cx), [z0, z1] = cells(cz);
       for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
@@ -697,6 +727,7 @@ export class World {
       for (let x = x0; x <= x1; x++) {
         const key = `${x},${z}`;
         if (!this.landmarks.has(key)) {
+          if (this.landmarks.size >= 1536) this.landmarks.delete(this.landmarks.keys().next().value!);
           this.landmarks.set(key, landmarkInCell(x, z, LANDMARK_CELL, this.seed * 1000 + 200, (px, pz, roll) => this.landmarkSpot(px, pz, roll)));
         }
         const l = this.landmarks.get(key);
@@ -716,9 +747,12 @@ export class World {
     if (known !== undefined) return known;
     const s = this.seed * 1000 + 230, dice = (n: number) => random(a, b, s + n), edge = 140;
     const [x0, z0] = [a * GIANT_CELL + edge, b * GIANT_CELL + edge], side = GIANT_CELL - 2 * edge;
+    // A giant must stay in its own cell, including one shifted sideways from a road.
     const roads = this.atlas.paved(x0, z0, x0 + side, z0 + side);
+    const weed = infestation(x0 + side / 2, z0 + side / 2, this.seed);
     /** Nothing built within `far` m, and far enough from the start. */
-    const open = (x: number, z: number, far: number) => Math.hypot(x, z) > 420 && !(this.arch && Math.hypot(x - this.arch.x, z - this.arch.z) < 400)
+    const open = (x: number, z: number, far: number) => x >= x0 - 20 && x <= x0 + side + 20 && z >= z0 - 20 && z <= z0 + side + 20
+      && !this.tableaux!.at(x, z) && Math.hypot(x, z) > 420 && !(this.arch && Math.hypot(x - this.arch.x, z - this.arch.z) < 400)
       && !this.atlas.around(Math.floor(x / CHUNK), Math.floor(z / CHUNK)).some((site) => Math.hypot(site.x - x, site.z - z) - site.radius < far);
     let found: Landmark | null = null;
     const size = 2.6 + (GIANT - 2.6) * dice(1) ** 1.5, seed = hash(a, b, s) % 10000;
@@ -728,13 +762,15 @@ export class World {
       if (road.width > 9 || !open(x, z, 130)) continue;
       // Straight on for a while, both ways, and level ground for its feet.
       const here = this.place(x, z);
-      if ([-70, -35, 35, 70].some((t) => this.place(x + ux * t, z + uz * t).width === 0)) continue;
+      if ([-70, -35, 35, 70].some((t) => {
+        const along = this.place(x + ux * t, z + uz * t);
+        return along.width <= 0 || Math.abs(along.axis) > 4 || (along.away ?? Infinity) > 0;
+      })) continue;
       if ([-1, 1].some((way) => { const foot = this.place(x + uz * feet * way, z - ux * feet * way); return foot.rock > 0.25 || Math.abs(foot.height - here.height) > 4 || foot.reserve > 0.01; })) continue;
       const yaw = Math.atan2(ux, uz);
-      found = { x, z, y: here.height, yaw, size, kind: 'arch', seed, clear: yaw, room };
+      found = { x, z, y: here.height, yaw, size, kind: dice(80) < 0.07 + 0.65 * weed ? 'rootArch' : 'arch', seed, clear: yaw, room };
     }
     // Roots come up by districts, where the Chiendent is at work under the ground: many there, hardly any elsewhere.
-    const weed = smoothstep(0.02, 0.3, perlin((x0 + side / 2) / 2400, (z0 + side / 2) / 2400, this.seed * 1000 + 240));
     const shares = this.biomesAt(x0 + side / 2, z0 + side / 2), stone = dice(4) < 0.04 + 0.6 * shares[MOJAVE] + 0.22 * shares[OUTBACK];
     if (!found && (stone ? dice(5) < 0.7 : dice(3) < 0.05 + 0.5 * weed)) for (let k = 0; k < 6 && !found; k++) {
       // Beside a road if there is one, where it will be seen: but well off it.
@@ -753,6 +789,7 @@ export class World {
       if (high - low > 3.2 * size) continue;
       found = { x, z, y: (low + p.height) / 2, yaw: dice(70 + k) * 6.28, size, kind: stone ? 'tree' : 'root', seed };
     }
+    if (this.giants.size >= 768) this.giants.delete(this.giants.keys().next().value!);
     this.giants.set(key, found);
     return found;
   }
@@ -760,6 +797,7 @@ export class World {
   /** Landmarks stand on open, fairly level ground, away from big dunes and the start. */
   private landmarkSpot(x: number, z: number, roll: number): { y: number; kind: Landmark['kind'] } | null {
     if (Math.hypot(x, z) < 110 || (this.arch && Math.hypot(x - this.arch.x, z - this.arch.z) < 130)) return null;
+    if (this.tableaux?.at(x, z)) return null;
     if (this.gen > 4) for (let b = Math.floor((z - 300) / GIANT_CELL); b <= Math.floor((z + 300) / GIANT_CELL); b++) for (let a = Math.floor((x - 300) / GIANT_CELL); a <= Math.floor((x + 300) / GIANT_CELL); a++) {
       const giant = this.giantIn(a, b);
       if (giant && Math.hypot(x - giant.x, z - giant.z) < LANDMARK_RADIUS * giant.size + 90) return null;
@@ -774,7 +812,7 @@ export class World {
     }
     if (high - low > 4.5) return null;
     // Where the Chiendent is at work under the ground, some of what stands is its roots: whole districts of them.
-    const weed = this.gen > 4 ? smoothstep(0.02, 0.3, perlin(x / 2400, z / 2400, this.seed * 1000 + 240)) : 0;
+    const weed = this.gen > 4 ? infestation(x, z, this.seed) : 0;
     if ((roll * 977) % 1 < 0.6 * weed) return { y: (low + p.height) / 2, kind: 'root' };
     // And in the Mojave, some of it is a tree of another age, turned to stone.
     if (this.gen > 4 && (roll * 613) % 1 < 0.45 * this.biomesAt(x, z)[MOJAVE]) return { y: (low + p.height) / 2, kind: 'tree' };

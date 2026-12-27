@@ -67,7 +67,10 @@ export class Outcrops {
   private family(a: number, b: number): Family | null {
     const key = (a + 32768) * 65536 + b + 32768;
     let family = this.families.get(key);
-    if (family === undefined) this.families.set(key, (family = this.gather(a, b)));
+    if (family === undefined) {
+      if (this.families.size >= 4096) this.families.delete(this.families.keys().next().value!);
+      this.families.set(key, (family = this.gather(a, b)));
+    }
     return family;
   }
 
