@@ -21,6 +21,8 @@ try {
     ...[['sandshark', 'Sandshark'], ['hopper', 'Dune Hopper'], ['delorean', 'DeLorean'], ['citroen', 'Citroën 2CV Charleston'], ['sv650', 'Suzuki SV650'], ['gti', 'Peugeot 205 GTI'], ['nissan', 'Nissan 200SX S13'], ['forklift', 'Chariot élévateur'], ['boomlift', 'Nacelle Manitou']].filter(([id]) => GARAGE.includes(id)).map(([, name]) => name), 'Toyota Land Cruiser Troop Carrier', 'Ford Ranger Raptor']) {
     await page.evaluate(() => document.getElementById('play').click());
     await page.waitForFunction(() => window.__game.controls.enabled);
+    // A worker looks for the destination: a few seconds on the laptop.
+    await page.waitForFunction(() => window.__game.hud.mission.target, null, { timeout: 60000 });
     await page.keyboard.down('ArrowUp');
     await page.waitForFunction(() => window.__game.vehicle.speed > 2);
     await page.keyboard.up('ArrowUp');

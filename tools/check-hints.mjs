@@ -91,8 +91,8 @@ const parts = {
     for (const [code, label] of [['KeyV', 'Changer de vue'], ['KeyV', 'Changer de vue']]) {
       await key.down(code); await g.wait(60);
       assert.match((await g.read()).rows.find((r) => r.label === label).classes, /\blit\b/); await g.shot('02-pressed');
-      await key.up(code); await g.wait(350);
-      assert.doesNotMatch((await g.read()).rows.find((r) => r.label === label).classes, /\blit\b/);
+      await key.up(code); // the first look inside the cabin can hold one picture for more than half a second
+      await g.until(() => !document.querySelector('.hint-line.lit'), null, 5000);
     }
     // The map and the help cover it.
     await key.press('KeyM'); await g.wait(300); assert.equal((await g.read()).visible, false, 'under the map'); await key.press('KeyM'); await g.wait(200);
