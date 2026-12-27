@@ -104,7 +104,7 @@ async function rounds() {
     }
     return { ...done, ...total, mean: total.distance / total.t, name: COURSES[index].name, state: round.state, time: round.time, splits: [...round.splits], kept: Object.keys(localStorage).some((k) => k.startsWith('jpl-driving:round')), card: !document.getElementById('round-card').hidden };
   }, { index, risky })));
-  results.forEach((r, i) => check(r.state === 'done' && r.kept && r.card, `${r.name}, ${jobs[i][1] ? 'raccourcis' : 'route     '} ${clock(r.time ?? r.t)}  ${(r.distance / 1000).toFixed(1)} km  ${(r.mean * 3.6).toFixed(0)} km/h, pointe ${(r.fastest * 3.6).toFixed(0)}, boost ${r.boosted?.toFixed(0)} s, remises ${r.resets}, chocs ${r.hits?.join(' ') || 0}  [${r.splits?.map((s) => s.toFixed(0)).join(' ')}] ${r.failed ?? ''} ${r.state === 'done' ? '' : JSON.stringify(r.at)}`));
+  results.forEach((r, i) => check(r.state === 'done' && r.kept && r.card, `${r.name}, ${jobs[i][1] ? 'raccourcis' : 'route     '} ${clock(r.time ?? r.t)}  ${(r.distance / 1000).toFixed(1)} km  ${(r.mean * 3.6).toFixed(0)} km/h, pointe ${(r.fastest * 3.6).toFixed(0)}, boost ${r.boosted?.toFixed(0)} s, remises ${r.resets}, chocs ${r.hits?.slice(0, 8).join(' ') || 0}  [${r.splits?.map((s) => s.toFixed(0)).join(' ')}] ${r.failed ?? ''} ${r.state === 'done' ? '' : JSON.stringify(r.at)}`));
 }
 
 async function tank() {
@@ -132,6 +132,19 @@ async function tank() {
     stage.place(-1500, 330, -Math.PI / 2); settle(); key('ArrowUp', true); for (let i = 0; i < 260; i++) tick();
     boost.settings.trickle = 0; boost.left = 0; let slid = 0; key('Space', true); key('ArrowLeft', true); for (let i = 0; i < 150; i++) { tick(); if (vehicle.drifting) slid += DT; } key('Space', false); key('ArrowLeft', false);
     out.drift = near(boost.left); out.slid = near(slid); out.driftSaid = gains.drift; key('ArrowUp', false);
+    // Over the canyon, then past a pole at arm's length.
+    const told = {}; boost.onGain = (deed, s) => { told[deed] = (told[deed] ?? 0) + s; };
+    stage.place(620, 1470, 0); settle(); vehicle.chassis.setLinvel({ x: 0, y: 0, z: 62 }, true); boost.left = 0; key('ArrowUp', true);
+    let air = 0, flight = 0; for (let i = 0; i < 600; i++) { tick(); air = vehicle.airborne ? air + DT : 0; flight = Math.max(flight, air); }
+    key('ArrowUp', false); out.jump = near(told.jump ?? 0); out.flight = near(flight); out.jumpSaid = gains.jump;
+    let pole; stage.world.forEachCollider((one) => { if (!pole && one.shapeType() === 10 && one.radius() < 0.3) pole = one; });
+    for (const [name, gap] of [['graze', 0.7], ['far', 2.5]]) {
+      stage.place(-1500, 330, -Math.PI / 2); settle(); const { x, y, z } = vehicle.chassis.translation(), { extent } = vehicle;
+      pole.setTranslation({ x: x - 60, y: y + 2, z: z + extent.max.x + pole.radius() + gap });
+      told.graze = 0; boost.left = 0; vehicle.chassis.setLinvel({ x: -30, y: 0, z: 0 }, true); key('ArrowUp', true); for (let i = 0; i < 200; i++) tick(); key('ArrowUp', false);
+      out[name] = near(told.graze);
+    }
+    out.grazeSaid = gains.graze;
     // Endless: the figures of the vehicle itself come back.
     const { boostSpeed, topSpeed } = vehicle.tuning; boost.settings.turbo = 0.7; boost.settings.engine = 0.7; boost.fit(); out.cut = [vehicle.tuning.boostSpeed / boostSpeed, vehicle.tuning.topSpeed / topSpeed].map(near);
     boost.endless = true; boost.fit(); out.whole = vehicle.tuning.boostSpeed === boostSpeed && vehicle.tuning.topSpeed === topSpeed;
@@ -147,6 +160,8 @@ async function tank() {
   check(seen.arch === seen.archSaid && seen.again, `une arche rend ${seen.arch} s, et le boost repart`);
   check(seen.figure === seen.figureSaid && !seen.mega, `une figure rend ${seen.figure} s, sans le boost renforcé`);
   check(seen.slid > 0.6 && close(seen.drift, seen.slid * seen.driftSaid, 0.15), `dérapage de ${seen.slid} s : ${seen.drift} s rendues`);
+  check(seen.flight > 0.8 && close(seen.jump, Math.min(2.5, seen.flight) * seen.jumpSaid, 0.05), `saut de ${seen.flight} s : ${seen.jump} s rendues`);
+  check(close(seen.graze, seen.grazeSaid, 0.01) && !seen.far, `un poteau à 70 cm rend ${seen.graze} s, à 2,5 m rien`);
   check(seen.cut.every((n) => close(n, 0.7, 0.01)) && seen.whole && seen.given, 'les vitesses réglées, puis celles du véhicule rendues telles quelles');
   check(seen.endless > 14.5, `sans limite : ${seen.endless} s de boost sur 15`);
 }

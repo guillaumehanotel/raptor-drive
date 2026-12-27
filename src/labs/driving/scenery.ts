@@ -147,7 +147,7 @@ export class Scenery implements Part {
 
   /** Where several roads meet: one slab, instead of their edges over each other. */
   private crossings(): void {
-    const material = new THREE.MeshLambertMaterial({ color: 0x35302c, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }), rim = new THREE.MeshLambertMaterial({ color: 0xc9b58f, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -14 });
+    const material = new THREE.MeshLambertMaterial({ color: 0x4b4645, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }), rim = new THREE.MeshLambertMaterial({ color: 0xc9b58f, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -14 });
     material.onBeforeCompile = rim.onBeforeCompile = linkSky;
     for (const [x, z, r] of [[0, 0, 17], [60, 1100, 10], [1480, 690, 10]]) {
       const y = height(x, z) + 0.13, slab = new THREE.Mesh(new THREE.CircleGeometry(r, 48).rotateX(-Math.PI / 2), material);
@@ -251,8 +251,8 @@ export class Scenery implements Part {
     this.stage.scene.add(pile.mesh());
     this.solid(w, h + 1, d, hx, y, hz, facing);
     const sign = big ? 6.6 : 4.2, sx = Math.sin(facing), sz = Math.cos(facing);
-    this.boards.add([name.toUpperCase()], hx + sx * (d / 2 + 1.05), y + h + 0.55, hz + sz * (d / 2 + 1.05), facing, sign);
-    const back = new Pile().stand(hx + sx * (d / 2 + 1.05), y + h + 0.55, hz + sz * (d / 2 + 1.05), facing).box(sign + 0.2, sign * 160 / 512 + 0.2, 0.1, DARKWOOD, 0, -0.1);
+    this.boards.add([name.toUpperCase()], hx + sx * (d / 2 + 1.05), y + h + 1.1, hz + sz * (d / 2 + 1.05), facing, sign);
+    const back = new Pile().stand(hx + sx * (d / 2 + 1.05), y + h + 1.1, hz + sz * (d / 2 + 1.05), facing).box(sign + 0.2, sign * 160 / 512 + 0.2, 0.1, DARKWOOD, 0, -0.1);
     this.stage.scene.add(back.mesh());
   }
 
@@ -262,7 +262,8 @@ export class Scenery implements Part {
     {
       const { x, y, z } = near('depot', 34, 30);
       pile.stand(x, y, z, 0.4);
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { pile.bar([sx * 4.2, -0.5, sz * 4.2], [sx * 2.8, 16, sz * 2.8], 0.5, DARKWOOD); this.post(0.5, 8, x + sx * 4, y, z + sz * 4); }
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { pile.bar([sx * 4.2, -0.5, sz * 4.2], [sx * 2.8, 16, sz * 2.8], 0.5, DARKWOOD); }
+      this.solid(8.8, 8, 8.8, x, y, z); // whole: a small car gets caught between legs
       for (const h of [5, 10.5]) { const w = 4.2 - 1.4 * h / 16; for (const s of [-1, 1]) pile.bar([-w, h, s * w], [w, h, s * w], 0.26, DARKWOOD).bar([s * w, h, -w], [s * w, h, w], 0.26, DARKWOOD).bar([-w, h, s * w], [w * 0.86, h + 5, s * w * 0.9], 0.16, IRON); }
       pile.tube(4.6, 4.4, 7.5, 0xc7a071, 0, 16, 0, 18).tube(5.1, 0.2, 2.8, 0x7d3b2a, 0, 23.5, 0, 18);
       for (const h of [17, 19.6, 22.2]) pile.tube(4.66, 4.66, 0.22, IRON, 0, h, 0, 18);
@@ -271,7 +272,8 @@ export class Scenery implements Part {
     {
       const { x, y, z } = near('lookout', -26, 22);
       pile.stand(x, y, z, 0.2);
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { pile.bar([sx * 3.4, -0.5, sz * 3.4], [sx * 1.9, 24, sz * 1.9], 0.42, RUST); this.post(0.4, 8, x + sx * 3.3, y, z + sz * 3.3); }
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { pile.bar([sx * 3.4, -0.5, sz * 3.4], [sx * 1.9, 24, sz * 1.9], 0.42, RUST); }
+      this.solid(7.2, 8, 7.2, x, y, z); // whole: a small car gets caught between legs
       for (let h = 0; h < 24; h += 6) { const w = 3.4 - h / 16, v = 3.4 - (h + 6) / 16; for (const s of [-1, 1]) pile.bar([-w, h, s * w], [v, h + 6, s * v], 0.18, RUST).bar([w, h, s * w], [-v, h + 6, s * v], 0.18, RUST).bar([s * w, h, -w], [s * v, h + 6, v], 0.18, RUST).bar([s * w, h, w], [s * v, h + 6, -v], 0.18, RUST); }
       pile.box(6.4, 0.3, 6.4, DARKWOOD, 0, 24).box(4, 3, 4, 0xc9d2bd, 0, 24.3).tube(4, 0.2, 2.2, 0x3f6f68, 0, 27.3, 0, 4);
     }
@@ -284,9 +286,10 @@ export class Scenery implements Part {
     }
     // The mill: a wind pump, whose wheel turns.
     {
-      const { x, y, z } = near('mill', -24, -26);
+      const { x, y, z } = near('mill', 26, -34);
       pile.stand(x, y, z);
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { pile.bar([sx * 3, -0.5, sz * 3], [sx * 0.5, 22, sz * 0.5], 0.34, WHITE); this.post(0.4, 6, x + sx * 2.8, y, z + sz * 2.8); }
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { pile.bar([sx * 3, -0.5, sz * 3], [sx * 0.5, 22, sz * 0.5], 0.34, WHITE); }
+      this.solid(6.2, 8, 6.2, x, y, z); // whole: a small car gets caught between legs
       for (let h = 0; h < 20; h += 5) { const w = 3 - h * 0.114, v = 3 - (h + 5) * 0.114; for (const s of [-1, 1]) pile.bar([-w, h, s * w], [v, h + 5, s * v], 0.13, IRON).bar([s * w, h, w], [s * v, h + 5, -v], 0.13, IRON); }
       pile.tube(4, 4, 2.2, 0xa9a294, 7, -0.4, 0, 20).tube(3.7, 3.7, 0.1, 0x3d7f86, 7, 1.75, 0, 20);
       this.post(4, 2, x + 7, y, z);
@@ -391,7 +394,7 @@ export class Scenery implements Part {
     this.beside('canyon', 60, ['LE PUITS 2,1 KM']);
     this.beside('salt', 60, ['LA SALINE 1 KM']);
     this.beside('crests', 90, ['PAR LES CRÊTES', 'LE MOULIN 1,4 KM'], 4.4, false, '#f2efe6', '#a63a28');
-    this.beside('brine', 50, ['PAR LA SAUMURE', 'LE MÂT 1,6 KM'], 4.4, false, '#f2efe6', '#a63a28');
+    this.beside('brine', 120, ['PAR LA SAUMURE', 'LE MÂT 1,6 KM'], 4.4, false, '#f2efe6', '#a63a28');
     this.beside('rush', 60, ['LA GRANDE ARCHE', '666 KM/H'], 4.4, false, '#f2efe6', '#a63a28');
     this.beside('hills', 60, ['LE DÉPÔT 2,7 KM']);
     // Bends of the winding road and of the causeway: the arrows are on the outside.
