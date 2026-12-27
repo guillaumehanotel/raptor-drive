@@ -68,7 +68,9 @@ export async function open(): Promise<void> {
   const levelled = Object.create(realm, { height: { value: (x: number, z: number) => height(x - center.x, z - center.z) } }) as Realm, ways = new Ways(stage, levelled, center, SIGHT - 400);
   ways.fill();
   stage.add(ways);
-  new Roadside(stage, way, height, (x, z) => near(x, z, RADIUS) || Math.hypot(x - way.garage.at.x, z - way.garage.at.z) < 34 || drive(way, x, z) > 0);
+  // Nothing on any road, nor just beside it: those that cross count too.
+  const paved = (x: number, z: number) => [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].some(([a, b]) => { const { asphalt = 0, dirt = 0 } = land.surface!(x + a, z + b); return asphalt > 0.05 || dirt > 0.2; });
+  new Roadside(stage, way, height, (x, z) => paved(x, z) || near(x, z, RADIUS) || Math.hypot(x - way.garage.at.x, z - way.garage.at.z) < 34 || drive(way, x, z) > 0);
 
   // The capital, smaller and closer than it is: nobody goes there today.
   const far = new Builder(true, 0.1), cx = site.at.x + 1500 * Math.sin(way.city), cz = site.at.z + 1500 * Math.cos(way.city);
@@ -80,14 +82,23 @@ export async function open(): Promise<void> {
 
   const story = new Story(stage, way, garage, relay, talk, objective), panel = new Panel('La première livraison'), wanted = asked('step', '') as Step;
   panel.root.classList.add('folded');
-  const go = (step: Step) => { if (step === 'call' || step === 'road') relay!.reset(); if (step === 'after') relay!.jump(3); if (step === 'relay' && relay!.state === 3) relay!.reset(); talk.hush(); story.resume(step); };
+  const go = (step: Step) => { if (step === 'call' || step === 'road') relay!.reset(); if (step === 'after') relay!.jump(3); if (step === 'relay' && relay!.state === 3) relay!.reset(); talk.hush(); story.resume(step); return settle(); };
+  /** The land where one wakes up, before one sees it. */
+  const settle = async () => {
+    const curtain = document.getElementById('lab-loading')!, { x, z } = stage.mode === 'drive' ? vehicle.chassis.translation() : stage.hero.position, eye = { x, z };
+    curtain.hidden = false;
+    stage.paused = true;
+    do await new Promise((next) => setTimeout(next)); while (stage.ground.follow(eye, 60) > 0);
+    stage.paused = false;
+    curtain.hidden = true;
+  };
   panel.group('Reprendre à');
-  for (const step of STEPS.slice(0, 4)) panel.button(NAMES[step], () => go(step));
+  for (const step of STEPS.slice(0, 4)) panel.button(NAMES[step], () => void go(step));
   panel.group('Partie');
-  panel.button('Tout recommencer', () => { localStorage.removeItem('jpl-pilot'); go('call'); });
+  panel.button('Tout recommencer', () => { localStorage.removeItem('jpl-pilot'); void go('call'); });
   panel.group('Commandes', false);
   panel.keys([['E', 'Agir, attacher'], ['J', 'Lasso, grappin'], ['F', 'Monter, descendre'], ['Maj', 'Boost']]);
-  if (STEPS.includes(wanted)) go(wanted); else story.resume(read());
+  if (STEPS.includes(wanted)) await go(wanted); else { story.resume(read()); await settle(); }
   Object.assign(window, { __lab: { stage, realm, way, relay, garage, story, winch, belt } });
   stage.run();
 }

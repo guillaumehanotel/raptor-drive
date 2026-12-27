@@ -132,8 +132,9 @@ export class Relay implements Part {
     const start = this.spots.tank, turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), heading + Math.PI + 0.75), saved = this.work.tankAt;
     this.tank = arena.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(start.x, start.y + 0.25, start.z).setRotation(turn).setLinearDamping(0.5).setAngularDamping(3.5));
     if (saved) this.setTank(saved);
+    this.tank.setEnabled(false);
     arena.world.createCollider(RAPIER.ColliderDesc.cylinder(1.25, 1.12).setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2))).setMass(720).setFriction(0.75), this.tank);
-    this.tankHitch = winch.hitch({ kind: 'loose', at: start.clone(), body: this.tank, local: new THREE.Vector3(1.6, 0.3, 0), name: 'à la citerne', grasp: 2.2, pulled: () => { this.tell('tank_anchor'); } });
+    this.tankHitch = winch.hitch({ kind: 'loose', at: start.clone(), body: this.tank, local: new THREE.Vector3(1.6, 0.3, 0), name: 'à la citerne', grasp: 2.6, pulled: () => { this.tell('tank_anchor'); } });
     belt.aim({ kind: 'anchor', at: this.spots.hook, perch: spot([PLACE.hook[0] + 1, PLACE.hook[1] - 1.7], ROOF + 0.1), reach: 22 });
 
     this.stream = new Stream(CANAL.map(([x, z], k) => { const p = spot([x, z], -DEEP + 0.02 - 0.0015 * k); return [p.x, p.y, p.z]; }), 1.2, 0.62, mood);
@@ -317,10 +318,23 @@ export class Relay implements Part {
     else objective.set('Réparer la conduite', spots.break);
   }
 
+  /** The ground is only solid around the player: elsewhere the tank waits, or it would fall through the world. */
+  private bear(): void {
+    const { tank, arena, down, options: { site } } = this, t = tank.translation(), level = arena.terrain.height(t.x, t.z);
+    if (t.y < level - 1.5) { this.setTank(this.work.tank ? this.away() : null); return; }
+    down.origin.x = t.x; down.origin.y = Math.max(t.y, site.at.y) + 0.5; down.origin.z = t.z;
+    const borne = Math.hypot(arena.focus.x - t.x, arena.focus.z - t.z) < 70 && !!arena.world.castRay(down, 8, true, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC);
+    if (borne !== tank.isEnabled()) tank.setEnabled(borne);
+  }
+  private unsure = 0;
+  private readonly down = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
+
   // --- At each step and image ------------------------------------------------------------------------------------
 
-  after(): void {
+  after(dt: number): void {
     const { tank, work, spots } = this, t = tank.translation();
+    if ((this.unsure -= dt) < 0) { this.unsure = 0.25; this.bear(); }
+    if (!tank.isEnabled()) return;
     if (!work.tank) {
       if (Math.hypot(t.x - spots.tank.x, t.z - spots.tank.z) > 3.8) {
         work.tank = true;
