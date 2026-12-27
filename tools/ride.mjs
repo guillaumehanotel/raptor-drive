@@ -9,6 +9,8 @@
 // AGAIN=6: how many runs may be made again because other programs took more than DISTURBED=25 % during them.
 // TRACE=1: tells the work of an image from the time it waits for a processor.
 // SOUND=1: with the sound, muted. The report says how far it fell behind: what it lost, one heard as cuts.
+// MEMORY=1: one long ride that only counts what the game keeps (geometries, textures, programs, heap): nothing else is noted,
+// so that the measure itself does not grow. QUERY="length=40000&gen=5". HEADLESS=1: on Linux, the card without a window.
 // From WSL the pictures come from Chrome on Windows, the only way to the graphics card that is safe there.
 // SOFTWARE=1: no graphics card, to check the tool itself.
 // An ordinary machine, more or less, from a fast one on Windows: INTEGRATED=1 for the small graphics chip of the processor,
@@ -39,6 +41,7 @@ export function parse(variant) {
 export function open() {
   if (process.env.SOFTWARE) return chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   if (WINDOWS) return launchOnCard({ cores: Number(process.env.CORES) || 0, integrated: Boolean(process.env.INTEGRATED) });
+  if (process.env.HEADLESS) return launchOnCard();
   const options = { headless: false, args: ['--hide-scrollbars', '--autoplay-policy=no-user-gesture-required'] };
   return chromium.launch({ ...options, channel: 'chrome' }).catch(() => chromium.launch(options));
 }
@@ -137,13 +140,13 @@ export async function runOnce({ dist, query }, common, trace = Boolean(process.e
   const clock = meter(), others = await calm(clock), server = await preview({ logLevel: 'error', build: { outDir: dist }, preview: { host: '127.0.0.1', port: 0 } });
   const browser = await open();
   try {
-    const desktop = !WINDOWS && !process.env.SOFTWARE, page = await browser.newPage(desktop ? { viewport: null } : { viewport: SCREEN, deviceScaleFactor: 1 }), errors = new Set();
+    const desktop = !WINDOWS && !process.env.SOFTWARE && !process.env.HEADLESS, page = await browser.newPage(desktop ? { viewport: null } : { viewport: SCREEN, deviceScaleFactor: 1 }), errors = new Set();
     const fullscreen = desktop ? await fill(page) : null, power = powerOf();
     page.on('pageerror', (e) => errors.add(e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !/radio|net::/i.test(m.text())) errors.add(m.text().slice(0, 300)); });
     if (process.env.SLOWER) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOWER) });
     const cdp = await browser.newBrowserCDPSession(), processes = async () => (await cdp.send('SystemInfo.getProcessInfo')).processInfo;
-    const params = new URLSearchParams({ bench: 'ride' });
+    const params = new URLSearchParams({ bench: 'ride', ...(process.env.MEMORY ? { memory: '1' } : {}) });
     for (const [k, v] of new URLSearchParams([common, query].filter(Boolean).join('&'))) params.set(k, v);
     // At least that far: between two looks, a page whose images are long may have left a state already.
     const limit = Number(process.env.LIMIT || 900) * 1000, reach = (state) => page.waitForFunction((late) => late.includes(window.__rideState) || document.querySelector('#loading-text')?.textContent.startsWith('Erreur'), STATES.slice(STATES.indexOf(state)), { timeout: limit, polling: 250 });
@@ -216,6 +219,17 @@ export function table(results) {
   return lines.join('\n');
 }
 
+const RESOURCES = { geometries: ['Géométries', 1], textures: ['Textures', 1], programs: ['Programmes', 1], heapUsedBytes: ['Mémoire JavaScript (Mo)', 2 ** 20] };
+/** What a long ride keeps: a delta that stays near zero once the first kilometres are over means that nothing leaks. */
+export function resources(results) {
+  const lines = ['| | Après les premiers kilomètres | À l’arrivée | Écart | Au plus haut |', '|---|---:|---:|---:|---:|'];
+  for (const r of results.filter((o) => !o.failed)) for (const [key, [title, unit]] of Object.entries(RESOURCES)) {
+    const m = r.resources.metrics[key], show = (n) => (n === null || n === undefined ? '—' : round(n / unit, unit > 1 ? 1 : 0));
+    if (m) lines.push(`| ${r.variant} : ${title} | ${show(m.settled)} | ${show(m.end)} | ${show(m.delta)} | ${show(m.peak)} (à ${round(m.peakMetres / 1000)} km) |`);
+  }
+  return lines.join('\n');
+}
+
 /** `plugged` is null for a machine that does not say. */
 export function powerOf() {
   const mains = list('/sys/class/power_supply').filter((n) => read(`/sys/class/power_supply/${n}/type`) === 'Mains').map((n) => read(`/sys/class/power_supply/${n}/online`));
@@ -239,18 +253,19 @@ export async function ride({ variants, runs, query = '', out, pause = 0, again =
       console.log(`${n}/${runs} ${variant.name}: refait, les autres programmes ont pris ${result.meanwhile} % du processeur`);
     }
     await writeFile(`${out}/results.json`, JSON.stringify({ conditions, results }));
-    console.log(`${n}/${runs} ${variant.name}: ${result.failed ?? `${result.whole.fps} images/s, p95 ${result.whole.ms.p95} ms, terrain ${result.whole.ground.cost} ms/s, ${Math.round(result.whole.covered * 100)} % complet${result.whole.sharp ? `, ${Math.round(result.whole.sharp.time * 100)} % fin` : ''}, autres programmes ${result.meanwhile} %${result.errors.length ? `, ${result.errors.length} erreurs : ${result.errors[0]}` : ''}`} (${Math.round((Date.now() - started) / 1000)} s)`);
+    if (process.env.MEMORY) console.log(`${n}/${runs} ${variant.name}: ${result.failed ?? `${result.whole.fps} images/s sur ${result.rules.length / 1000} km`} (${Math.round((Date.now() - started) / 1000)} s)`);
+    else console.log(`${n}/${runs} ${variant.name}: ${result.failed ?? `${result.whole.fps} images/s, p95 ${result.whole.ms.p95} ms, terrain ${result.whole.ground.cost} ms/s, ${Math.round(result.whole.covered * 100)} % complet${result.whole.sharp ? `, ${Math.round(result.whole.sharp.time * 100)} % fin` : ''}, autres programmes ${result.meanwhile} %${result.errors.length ? `, ${result.errors.length} erreurs : ${result.errors[0]}` : ''}`} (${Math.round((Date.now() - started) / 1000)} s)`);
     if (pause) await sleep(pause * 1000);
   }
   const first = results.find((r) => !r.failed);
   const report = [`# ${title}`, '', `${conditions.date.slice(0, 16).replace('T', ' ')} · ${conditions.machine} · ${conditions.processor} · ${first?.device.gpu ?? 'aucun passage réussi'} · dessiné en ${first?.device.drawn ?? '?'}`, '',
-    `Médiane de ${runs} passage(s) alterné(s), avec le plus petit et le plus grand. En gras, l’écart avec la première colonne quand les passages ne se recouvrent pas ; ≈ : non concluant.`, '', table(results), ''].join('\n');
+    `Médiane de ${runs} passage(s) alterné(s), avec le plus petit et le plus grand. En gras, l’écart avec la première colonne quand les passages ne se recouvrent pas ; ≈ : non concluant.`, '', process.env.MEMORY ? resources(results) : table(results), ''].join('\n');
   await writeFile(`${out}/report.md`, report);
   return { conditions, results, report };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { env } = process, { report, results } = await ride({ variants: (env.VARIANTS || 'default').trim().split(/\s+/), runs: Number(env.RUNS || 3), again: Number(env.AGAIN ?? 6), query: env.QUERY, out: env.OUT || `bench-results/ride-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}`, pause: Number(env.PAUSE || 0) });
+  const { env } = process, { report, results } = await ride({ variants: (env.VARIANTS || 'default').trim().split(/\s+/), runs: Number(env.RUNS || (env.MEMORY ? 1 : 3)), again: Number(env.AGAIN ?? 6), query: env.QUERY, out: env.OUT || `bench-results/ride-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}`, pause: Number(env.PAUSE || 0) });
   console.log(`\n${report}`);
   if (results.some((r) => r.failed || r.errors.length)) process.exitCode = 1;
 }

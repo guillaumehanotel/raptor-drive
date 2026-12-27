@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { render, ride as given, trial } from './benchmark';
 import type { DriveInput } from './input';
 import { stats } from './perf';
+import { RideMemory } from './ride-memory';
 import { COARSE, sizeOf } from './survey';
 import type { Delivery, Order } from './survey.worker';
 import SurveyWorker from './survey.worker?worker';
@@ -61,6 +62,9 @@ export class Ride {
   private readonly path: Point[] = [];
   private readonly images: Image[] = [];
   private readonly log = new TileLog();
+  private readonly resources: RideMemory;
+  private frames = 0;
+  private elapsed = 0;
   private readonly speeds: { t: number; ms: number }[] = [];
   private readonly begun = performance.now();
   private state: 'waiting' | 'riding' | 'arriving' | 'done' = 'waiting';
@@ -79,6 +83,7 @@ export class Ride {
   private readonly basis = new THREE.Matrix4();
 
   constructor(private readonly terrain: Terrain, private readonly renderer: THREE.WebGLRenderer, private readonly rules: NonNullable<typeof given>) {
+    this.resources = new RideMemory(rules.length, new URLSearchParams(location.search).get('memory') === '1');
     this.trace();
     renderer.info.autoReset = false; // several passes draw each image
     document.addEventListener('visibilitychange', () => { this.hidden ||= document.hidden; });
@@ -117,7 +122,8 @@ export class Ride {
   /** Once the ground is there, before the clock starts. */
   async prepare(): Promise<void> {
     if (trial.ready) this.terrain.stock = await this.compute();
-    this.terrain.log = this.log;
+    // On a long memory run the benchmark must not retain an object per tile or per image.
+    if (!this.resources.only) this.terrain.log = this.log;
   }
 
   /** All the ground of the way, by as many threads as there are, each with its own coarse squares. */
@@ -159,10 +165,16 @@ export class Ride {
     this.entered = performance.now();
     this.steps = 0;
     this.lost += real - played;
-    if (this.state === 'waiting' && this.leaving >= 0) this.enter('riding');
-    if (this.state === 'riding' && this.at >= this.rules.length) this.enter('arriving');
+    if (this.state === 'waiting' && this.leaving >= 0) {
+      this.enter('riding');
+      this.resources.note(0, this.renderer.info);
+    }
+    if (this.state === 'riding') {
+      this.resources.note(this.at, this.renderer.info);
+      if (this.at >= this.rules.length) this.enter('arriving');
+    }
     if (this.state === 'arriving' && --this.drain < 0) this.finish();
-    if (this.leaving >= this.nextWitness) this.witness();
+    if (!this.resources.only && this.leaving >= this.nextWitness) this.witness();
   }
 
   end(): void { this.main = performance.now() - this.entered; }
@@ -194,6 +206,10 @@ export class Ride {
     const { calls, triangles } = this.renderer.info.render;
     this.renderer.info.reset();
     if (this.state === 'arriving' || this.state === 'done' || !(ms > 0)) return;
+    if (this.resources.only) {
+      if (this.leaving >= 0) { this.frames++; this.elapsed += ms; }
+      return;
+    }
     const { terrain } = this;
     this.images.push({
       t: this.leaving, at: this.at, ms, steps: this.steps, main: this.main, loaded: terrain.loadedDistance, sharp: terrain.sharpness, waiting: terrain.waiting, pending: terrain.ordered, lines: this.renderer.domElement.height, calls, triangles, js, gpu,
@@ -232,6 +248,19 @@ export class Ride {
 
   private report() {
     const gl = this.renderer.getContext(), debug = gl.getExtension('WEBGL_debug_renderer_info');
+    const header = {
+      date: new Date().toISOString(), version: VERSION, url: location.href, rules: this.rules, trial, render,
+      resources: this.resources.report(),
+      loading: round((this.started - this.begun) / SECOND - this.rules.still, 1), // s from the ground in place to the start
+      device: {
+        gpu: String(gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)), userAgent: navigator.userAgent, cores: navigator.hardwareConcurrency,
+        screen: `${window.innerWidth}×${window.innerHeight} @${devicePixelRatio}`, drawn: `${this.renderer.domElement.width}×${this.renderer.domElement.height}`, hidden: this.hidden,
+      },
+    };
+    if (this.resources.only) {
+      const seconds = this.elapsed / SECOND;
+      return { ...header, whole: { images: this.frames, seconds: round(seconds), fps: seconds > 0 ? round(this.frames / seconds, 1) : 0 } };
+    }
     const home = this.rules.seed === HOME.seed && this.rules.gen === HOME.gen;
     const parts = home ? Object.fromEntries(Object.entries(STRETCHES).filter(([, [from]]) => from < this.rules.length).map(([name, [from, to]]) => [name, this.sum((i) => i.t >= 0 && i.at >= from && i.at < to)])) : {};
     const columns = (key: 'js' | 'gpu') => {
@@ -239,13 +268,7 @@ export class Ride {
       return Object.fromEntries(names.map((name) => [name, this.images.map((i) => (name in i[key] ? round(i[key][name]) : null))]));
     };
     return {
-      date: new Date().toISOString(), version: VERSION, url: location.href, rules: this.rules, trial, render,
-      loading: round((this.started - this.begun) / SECOND - this.rules.still, 1), // s from the ground in place to the start
-      device: {
-        gpu: String(gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)), userAgent: navigator.userAgent, cores: navigator.hardwareConcurrency,
-        screen: `${window.innerWidth}×${window.innerHeight} @${devicePixelRatio}`, drawn: `${this.renderer.domElement.width}×${this.renderer.domElement.height}`, hidden: this.hidden,
-      },
-      still: this.sum((i) => i.t < 0 && i.t > -this.rules.still + 1), whole: this.sum((i) => i.t >= 0), ...parts,
+      ...header, still: this.sum((i) => i.t < 0 && i.t > -this.rules.still + 1), whole: this.sum((i) => i.t >= 0), ...parts,
       witness: this.speeds.map(({ ms }) => round(ms)),
       images: {
         t: this.images.map((i) => round(i.t, 3)), at: this.images.map((i) => round(i.at, 1)), ms: this.images.map((i) => round(i.ms)), steps: this.images.map((i) => i.steps),

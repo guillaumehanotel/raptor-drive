@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer as createHttpServer } from 'node:http';
 import { createServer } from 'node:net';
@@ -48,6 +49,11 @@ async function install() {
  * that comes with the processor, when there is one, instead of the card.
  */
 export async function launchOnCard({ cores = 0, integrated = false } = {}) {
+  if (!existsSync('/mnt/c/Windows')) {
+    // A plain Linux machine, such as the reference laptop: its own browser reaches the card, without opening a window.
+    const options = { headless: true, args: ['--ignore-gpu-blocklist', '--enable-gpu', '--autoplay-policy=no-user-gesture-required'] };
+    return chromium.launch({ ...options, channel: 'chrome' }).catch(() => chromium.launch({ ...options, channel: 'chromium' }));
+  }
   const dir = await install();
   const args = [integrated ? '--force_low_power_gpu' : '--force_high_performance_gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'];
   const host = spawn('/mnt/c/Program Files/nodejs/node.exe', ['host.cjs', JSON.stringify(args), String(cores)], { cwd: dir, stdio: ['pipe', 'pipe', 'pipe'] });
