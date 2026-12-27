@@ -74,7 +74,7 @@ function setBiomes(geometry: THREE.BufferGeometry, [a, b]: BiomeAttributes): voi
   geometry.setAttribute('biomeA', a).setAttribute('biomeB', b);
 }
 /** What the graphics card gets of a sheet. */
-function dress({ level, heights, slopes, light, surface, masks, routes, biomes, climate }: Omit<Sheet, 'i' | 'j' | 'least' | 'most' | 'trail' | 'sight'>): THREE.BufferGeometry {
+function dress({ level, heights, slopes, light, surface, masks, routes, biomes, climate }: Omit<Sheet, 'i' | 'j' | 'least' | 'most' | 'trail' | 'plain' | 'sight'>): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
   geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(ROOM), 1));
   geometry.setAttribute('position', GRIDS[level].position).setAttribute('piece', GRIDS[level].piece).setAttribute('normal', NORMALS);
@@ -253,14 +253,18 @@ export class Terrain {
   }
 
   /** An empty sheet for each shader of the ground: the graphics card prepares them while the first ones are being computed. */
-  samples(): THREE.Object3D {
+  samples(materials = this.materials.samples()): THREE.Object3D {
     const root = new THREE.Group(), geometry = dress({
       level: 0, heights: new Float32Array(POINTS * 2), slopes: new Int16Array(POINTS * 4), light: new Uint16Array(POINTS * 4),
       surface: new Uint8ClampedArray(POINTS * 4), masks: new Uint8Array(0), routes: new Float32Array(0), biomes: new Uint8Array(0), climate: 0,
     });
-    for (const material of this.materials.samples()) root.add(new THREE.Mesh(geometry, material));
+    for (const material of materials) root.add(new THREE.Mesh(geometry, material));
     return root;
   }
+
+  /** The lighter shaders of the ground, prepared once the game is on screen. */
+  spares(): THREE.Object3D { return this.samples(this.materials.spares()); }
+  adopt(): void { this.materials.adopt(); }
 
   /** Squares in place, out of those `ready` waits for. */
   progress(): { done: number; total: number } {
@@ -519,6 +523,7 @@ export class Terrain {
 
   /** Called after updating the camera matrices, once per rendered view. */
   aim(camera: THREE.Camera): void {
+    this.materials.look();
     for (const grounds of this.grounds) for (const { mesh } of grounds.values()) if (mesh.visible) this.materials.select(mesh, camera.matrixWorldInverse);
     for (const { landmark } of this.standing.values()) if (landmark) this.materials.select(landmark, camera.matrixWorldInverse);
   }
@@ -696,7 +701,7 @@ export class Terrain {
 
   private lay(sheet: Sheet): GroundMesh {
     const { level, i, j } = sheet, size = sizeOf(level), geometry = dress(sheet);
-    const mesh = new GroundMesh(geometry, this.materials, sheet.biomes.length ? MIXED : sheet.climate);
+    const mesh = new GroundMesh(geometry, this.materials, sheet.biomes.length ? MIXED : sheet.climate, sheet.plain);
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
     mesh.position.set((i + 0.5) * size, 0, (j + 0.5) * size);
@@ -746,7 +751,7 @@ export class Terrain {
     geometry.setAttribute('piece', new THREE.BufferAttribute(piece, 3));
     geometry.setAttribute('surface', new THREE.BufferAttribute(surface, 4, true));
     if (biomes) setBiomes(geometry, biomeAttributes(biomes));
-    one.landmark = new GroundMesh(geometry, this.materials, only < 0 ? MIXED : only);
+    one.landmark = new GroundMesh(geometry, this.materials, only < 0 ? MIXED : only, true);
     one.landmark.place(x, y, z);
     one.landmark.castShadow = one.landmark.receiveShadow = true;
     this.scene.add(one.landmark);

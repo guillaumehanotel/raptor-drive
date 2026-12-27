@@ -190,7 +190,8 @@ export type BiomeAttributes = [THREE.InterleavedBufferAttribute, THREE.Interleav
 export class GroundMesh extends THREE.Mesh {
   readonly bounds = new THREE.Box3();
 
-  constructor(geometry: THREE.BufferGeometry, materials: GroundMaterials, readonly desert: number) { super(geometry, materials.of(desert)[0]); }
+  /** `plain`: no water, no lava and no weed anywhere on it. */
+  constructor(geometry: THREE.BufferGeometry, materials: GroundMaterials, readonly desert: number, readonly plain: boolean) { super(geometry, materials.of(desert)[0]); }
 
   /** Puts a rock where it stands. */
   place(x: number, y: number, z: number): void {
@@ -258,13 +259,29 @@ type Tiers = [near: THREE.Material, middle: THREE.Material, far: THREE.Material]
 export class GroundMaterials {
   /** By desert, then where they meet. One shader for all those of a single desert: mixing colors costs a lot, even when there is nothing to mix. */
   private readonly sets: Tiers[];
+  /** The same without what most of the ground never shows, see `LEAN_GROUND`. Empty until the card has them: the others draw everything. */
+  private lean: Tiers[] | null = null;
+  private readonly leaner: Tiers[] | null;
+  private clear = false; // a dry day, high sun
 
   constructor(private readonly tracks: Tracks, renderer: THREE.WebGLRenderer) {
     const maps = render.groundCache && render.details ? groundMaps(renderer) : null;
-    this.sets = [...BIOMES.keys(), MIXED].map((desert) => {
-      const make = (tier: Tier) => createGroundMaterial(tracks, maps, tier, desert), near = make('near');
-      return render.terrainVariants ? [near, make('middle'), make('far')] : [near, near, near];
+    const make = (lean: boolean) => [...BIOMES.keys(), MIXED].map((desert): Tiers => {
+      const tier = (tier: Tier) => createGroundMaterial(tracks, maps, tier, desert, lean), near = tier('near');
+      return render.terrainVariants ? [near, tier('middle'), tier('far')] : [near, near, near];
     });
+    this.sets = make(false);
+    this.leaner = render.leanGround && !LAB ? make(true) : null;
+  }
+
+  /** What is left to prepare once the game is on screen, then `adopt` them. */
+  spares(): THREE.Material[] { return [...new Set(this.leaner?.flat())]; }
+  adopt(): void { this.lean = this.leaner; }
+
+  /** Once per image, before the choices: both draw the same picture as long as this holds. */
+  look(): void {
+    const { uAir, uShower, uLake } = AIR;
+    this.clear = SKY.uNight.value === 0 && SKY.uLow.value === 0 && uAir.value.x === 0 && uShower.value.w === 0 && uLake.value.w === 0;
   }
 
   of(desert: number): Tiers { return this.sets[desert]; }
@@ -283,14 +300,15 @@ export class GroundMaterials {
     const { x, y: z } = this.tracks.center;
     const r = TRACK_SIZE / 2;
     const tracks = render.tracks && min.x <= x + r && max.x >= x - r && min.z <= z + r && max.z >= z - r;
-    mesh.material = this.sets[mesh.desert][tracks || depth <= SALT_END ? 0 : depth <= RELIEF_END ? 1 : 2];
+    const sets = this.lean && this.clear && mesh.plain ? this.lean : this.sets;
+    mesh.material = sets[mesh.desert][tracks || depth <= SALT_END ? 0 : depth <= RELIEF_END ? 1 : 2];
   }
 }
 
-function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps> | null, tier: Tier, desert: number): THREE.Material {
+function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps> | null, tier: Tier, desert: number, lean: boolean): THREE.Material {
   const mixed = desert === MIXED;
   const material = render.diffuse ? new THREE.MeshLambertMaterial() : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
-  material.customProgramCacheKey = () => `ground-${tier}${mixed ? '-mixed' : ''}`;
+  material.customProgramCacheKey = () => `ground-${tier}${mixed ? '-mixed' : ''}${lean ? '-lean' : ''}`;
   material.onBeforeCompile = (shader) => {
     linkSky(shader);
     shader.uniforms.uNight = SKY.uNight;
@@ -301,6 +319,9 @@ function createGroundMaterial(tracks: Tracks, maps: ReturnType<typeof groundMaps
     if (render.surface && render.details) shader.defines.SCULPT_GROUND = 1;
     if (render.lod) shader.defines.GROUND_LOD = 1;
     if (!render.details) shader.defines.FLAT_GROUND = 1;
+    // By day, in dry weather, on ground without water, lava or weed: the branches for the rest are never taken, but the
+    // registers they hold slow down every pixel.
+    if (lean) shader.defines.LEAN_GROUND = 1;
     if (tier === 'near') shader.defines.NEAR_GROUND = 1;
     if (tier === 'far') shader.defines.FAR_GROUND = 1;
     if (tier === 'near' && render.tracks) shader.defines.TIRE_MARKS = 1;
@@ -417,7 +438,12 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           return vec3(0.26, 0.13, 0.13);
         }
         uniform sampler2D uGroundMap, uStoneMap, uBorders, uBends;
-        uniform float uNight, uSandRelief;
+        uniform float uSandRelief;
+        #ifdef LEAN_GROUND
+        const float uNight = 0.0;
+        #else
+        uniform float uNight;
+        #endif
         #ifdef BAKED_GROUND
         // Same as "noise", its random values read from a map as wide as there are cells.
         float noise(sampler2D values, vec2 p, float cells) {
@@ -821,6 +847,7 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           ground = mix(ground, mix(stone, mix(ground, stone, 0.4), dusted), rock);
         }
         #ifdef SCULPT_GROUND
+        #ifndef LEAN_GROUND
         if (vRoute.w < 0.0) {
           // Basalt keeps a cold black core between the copper seams. Leave the caps white.
           float lava = min(1.0, -vRoute.w * (1.45 + 0.45 * vRoute.w)) * (1.0 - salt);
@@ -828,12 +855,17 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           crust += vec3(0.085, 0.022, 0.009) * smoothstep(0.62, 0.85, patches) * smoothstep(0.3, 0.84, stretch.z);
           ground = mix(ground, crust, lava);
         }
+        #endif
         float sap = 0.0;
+        #ifndef LEAN_GROUND
         if (vSculpt.z > 0.0) sap = weedVein(ground, vSculpt.z * (1.0 - coverage), hollow, large, fine, pixel);
-        #else
+        #endif
+        #elif !defined(LEAN_GROUND)
         ground = mix(ground, vec3(0.05, 0.043, 0.042) * (0.7 + 0.8 * fine), max(-vRoute.w, 0.0));
         #endif
-        float wet = max(vRoute.w, 0.0), brine = 0.0;
+        float brine = 0.0;
+        #ifndef LEAN_GROUND
+        float wet = max(vRoute.w, 0.0);
         if (wet > 0.0) {
           // Standing water. Around an oasis it is mud. On a pan it is brine, clear over white salt: turquoise where it
           // is a hand deep, darker further in, and a rim of fresh crust where it dries.
@@ -847,6 +879,7 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
             ground = mix(ground, mix(vec3(0.16, 0.44, 0.4), vec3(0.012, 0.16, 0.24), smoothstep(0.15, 0.8, deep)), brine * (0.5 + 0.5 * smoothstep(0.15, 0.6, deep)));
           }
         }
+        #endif
         if (coverage > 0.0) {
           float across = abs(vRoute.y);
           float width = abs(vRoute.z);
@@ -895,6 +928,8 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         #endif
         ground *= 1.0 - (0.3 + 0.6 * asphalt) * rut.r + 0.06 * rut.g;
         float lake = 0.0;
+        damp = 0.0;
+        #ifndef LEAN_GROUND
         damp = uAir.x;
         if (uShower.w > 0.0) damp = max(damp, uShower.w * smoothstep(uShower.z, uShower.z * 0.6, distance(vGroundPos.xz, uShower.xy)));
         if (uLake.w > 0.0) {
@@ -904,6 +939,7 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           damp = max(damp, lake * 0.9);
         }
         lake = max(lake, brine);
+        #endif
         ground *= 1.0 - damp * (0.44 + 0.12 * asphalt - 0.16 * rock); // sand drinks and goes dull, a road turns black
         // By night a wall is a dark mass against the sky: the moon is low, it would take its light full on and be the
         // brightest thing in sight.
@@ -1064,13 +1100,15 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
         radiance += around * RECIPROCAL_PI;
         #endif`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+        #ifndef LEAN_GROUND
         if (uLow > 0.0) {
           // Looking at the low sun, its light comes through the edges of the dunes.
           vec3 toEye = (vec4(normalize(vViewPosition), 0.0) * viewMatrix).xyz;
           float edgeOn = pow(1.0 - max(dot(normalize(vViewPosition), normal), 0.0), 4.0);
           float against = pow(max(dot(-toEye, uSun), 0.0), 3.0);
           reflectedLight.directDiffuse += uGlow * diffuseColor.rgb * (1.3 * uLow * edgeOn * against * sunlit(vLight) * (1.0 - rock));
-        }`);
+        }
+        #endif`);
   };
   return material;
 }

@@ -21,7 +21,7 @@ import { Hero } from './player/player';
 import { REVOLVER_FILE, WeaponModel } from './player/combat/weapon-model';
 import { Journal } from './journal';
 import { Visits } from './visits';
-import { compile, siteSamples, warmUp } from './warmup';
+import { compile, prepareAside, siteSamples, warmUp } from './warmup';
 import { GameAudio } from './audio';
 import { Ears } from './audio/ears';
 import { MOTORS } from './audio/motors';
@@ -502,6 +502,10 @@ async function main(): Promise<void> {
   const stocked = new Set<Car>([car]);
   let stocking = false;
   let afterImage: (() => void)[] = []; // for the vehicles being prepared
+  const nextImage = () => new Promise<void>((resolve) => {
+    afterImage.push(resolve);
+    setTimeout(resolve, 100); // no image comes when the loop is stopped
+  });
   const saveData = (navigator as Navigator & {connection?: {saveData?: boolean}}).connection?.saveData;
   const prepared = new Map<Car, Pick<Dressing, 'sketched' | 'done' | 'finished' | 'wear'>>([[car, { sketched: Promise.resolve(), done: Promise.resolve(), finished: true, wear() {} }]]);
   /** Everything the graphics card needs to show a vehicle, a little per image. The others wait for the menu. */
@@ -509,10 +513,7 @@ async function main(): Promise<void> {
     let job = prepared.get(id);
     if (!job) {
       journal.event('compilation des matières', { car: id });
-      const pause = () => (id === car ? undefined : yieldToMenu(id)) ?? new Promise<void>((resolve) => {
-        afterImage.push(resolve);
-        setTimeout(resolve, 100); // no image comes when the loop is stopped
-      });
+      const pause = () => (id === car ? undefined : yieldToMenu(id)) ?? nextImage();
       job = new Dressing({
         renderer, scene, camera, standIns,
         upload: (texture) => {
@@ -942,6 +943,9 @@ async function main(): Promise<void> {
   menuCamera.fit(vehicle.extent);
   menuCamera.settle();
   void tidyModels().catch(() => {});
+  // The game starts with the shaders that draw everything, and takes the lighter ones when the card has them.
+  const lighten = (pause: () => Promise<void>) => prepareAside(renderer, scene, camera, terrain.spares(), pause).then(() => terrain.adopt());
+  if (bench || rules) await lighten(async () => {});
   if (rules) {
     ride = new Ride(terrain, renderer, rules);
     perf.onFrame = (ms, js, gpu) => {
@@ -972,6 +976,7 @@ async function main(): Promise<void> {
     for (let i = 0; i < 6 && !document.hidden; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
     settle();
     document.body.classList.remove('rehearsal');
+    void lighten(nextImage).catch((error) => console.warn('Lighter ground', error));
     reveal(() => { menu.open(); visits.open(renderer); });
     const garageStrip = document.getElementById('garage')!;
     const upright = matchMedia('(max-width: 600px) and (orientation: portrait)');

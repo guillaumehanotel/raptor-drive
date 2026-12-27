@@ -86,6 +86,19 @@ export function drawAside(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam
   }
 }
 
+/** Shaders the game can do without at first: one at a time while it is on screen, compiled by the driver's own threads, then drawn once. */
+export async function prepareAside(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, root: THREE.Object3D, pause: () => Promise<void>): Promise<void> {
+  for (const one of root.children.slice() as THREE.Mesh[]) {
+    await pause();
+    launch(renderer, scene, camera, [one]);
+    await ready(renderer, one.material as THREE.Material);
+    for (const view of VIEWS) {
+      await pause();
+      drawAside(renderer, scene, camera, root, [one], view);
+    }
+  }
+}
+
 /** Draw every object of the scene and the samples, wherever they are, then put everything back. */
 async function drawOnce(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, samples: THREE.Object3D[], display?: Step): Promise<void> {
   const eye = camera.clone();

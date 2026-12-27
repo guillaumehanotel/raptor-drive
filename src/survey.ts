@@ -66,6 +66,8 @@ export interface Sheet {
   /** Curvature at the two resolutions and contamination. Empty before generation five. */
   masks: Uint8Array;
   trail: Uint8ClampedArray;
+  /** No water, no lava and no weed anywhere on it. */
+  plain: boolean;
   /** Empty outside the network and special soils. Otherwise coverage, lateral offset, signed half-width and mud or negative basalt. */
   routes: Float32Array;
   /** Shares of the deserts, 8 numbers of which the first ones serve. Empty: all of it is in `climate`. */
@@ -112,6 +114,12 @@ const REPOSE = 0.64; // sand slides above about 33°
 /** The deserts blend over more than a kilometre: a few points per sheet are enough, straight lines in between. */
 const KNOT = 16; // cells
 const KNOTS = CELLS / KNOT + 1;
+function isPlain(routes: Float32Array, masks: Uint8Array): boolean {
+  for (let k = 3; k < routes.length; k += 4) if (routes[k]) return false;
+  for (let k = 2; k < masks.length; k += MASK_STRIDE) if (masks[k]) return false;
+  return true;
+}
+
 const NONE = { routes: new Float32Array(0), biomes: new Uint8Array(0), masks: new Uint8Array(0) };
 const FAR_TONES = BIOMES.map(({ palette }) => {
   const mid = ([a, b]: readonly (readonly number[])[]) => a.map((v, k) => (v + b[k]) / 2);
@@ -219,7 +227,7 @@ export class Survey {
     if (masks.length) HEM.forEach((k, n) => masks.copyWithin((CORE + n) * MASK_STRIDE, k * MASK_STRIDE, (k + 1) * MASK_STRIDE));
     const carried = [[heights, 2, UNSEEN.heights], [slopes, 4, UNSEEN.slopes], [light, 4, UNSEEN.light], [surface, 4, UNSEEN.surface], [routes, 4, UNSEEN.routes], [biomes, 8, UNSEEN.biomes]] as const;
     for (const [values, size] of carried) if (values.length) HEM.forEach((k, n) => values.copyWithin((CORE + n) * size, k * size, (k + 1) * size));
-    return { level, i, j, least, most, heights, slopes, light, surface, masks, trail, routes, biomes, climate, sight: sights(carried) };
+    return { level, i, j, least, most, heights, slopes, light, surface, masks, trail, routes, plain: isPlain(routes, masks), biomes, climate, sight: sights(carried) };
   }
 
   tile(cx: number, cz: number): Tile {
