@@ -14,7 +14,7 @@ Une ville se tient sur trois choses : ce qu’on voit de loin, ce que ses habita
 
 **Ce qu’ils se reprochent.** Les Trop-Pleins ont toujours été servis en dernier. Le jour de la Coupure, ils avaient des bidons d’avance, par habitude. Ce sont donc eux qui sont restés debout. Aujourd’hui la ville tient grâce à ceux qu’elle servait en dernier, et la Margelle dort.
 
-> — Le maire ? Au troisième. Il préside. Ne claquez pas la porte, il lui manque déjà un doigt de feuille.
+> — Le maire ? Au troisième. Il préside. Fermez doucement, il a horreur des courants d’air.
 
 **Au volant** : le boulevard circulaire se prend vite. Une racine a soulevé l’avenue de l’Horloge, on peut la sauter. **À pied** : les toits, les coupelles, les galeries sous les tôles.
 

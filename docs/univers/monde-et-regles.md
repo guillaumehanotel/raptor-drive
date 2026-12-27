@@ -52,7 +52,7 @@ La question laissée ouverte par nos documents : si les Flétris sont d’ancien
 
 Trois règles pour que ce soit clair en une seconde, à pleine vitesse :
 
-1. **Un endormi ne bouge jamais, n’attaque jamais, ne se casse jamais.** Il est à l’abri, dans un bâtiment ou sous un auvent, jamais au milieu d’une piste.
+1. **Un endormi ne bouge jamais, n’attaque jamais, ne se casse jamais.** Il est à l’abri, dans un bâtiment, une voiture arrêtée ou sous un auvent, jamais au milieu d’une piste.
 2. **Il a la couleur de la paille et tient encore un objet de sa vie.** Aucun violet sur lui.
 3. **Ce qui bouge et porte du violet n’est personne.**
 
