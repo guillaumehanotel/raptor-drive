@@ -3,6 +3,7 @@
 Analyse extérieure du jeu, collée telle quelle le 27/12/2026 · Rien de ce qu’elle propose n’est encore codé ni décidé.
 Prolonge [le jeu d’aventure](idees-aventure.md), [Le dernier livreur](idees-dernier-livreur.md) et [les objectifs de jeu](idees-objectifs.md).
 La partie 11 est une consigne prête à donner à Claude pour l’épisode pilote : elle n’a pas été lancée.
+Avis révisé le même jour dans [Un monde fini à réhabiliter](idees-monde-aventure.md) : le monde d’abord, la campagne ensuite.
 
 ---
 
