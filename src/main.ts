@@ -149,7 +149,7 @@ async function main(): Promise<void> {
   const steps = {
     scenery: new Step('download', 'Décor', megabytes),
     car: new Step('download', NAMES[car].full, megabytes),
-    // The Chiendent grows here, from nothing: only the others are downloaded.
+    // The Chiendent grows here, from nothing: those of Bestiarium, and the old ones, are downloaded.
     zombies: Zombies.wanted(!!bench) && Zombies.kind() !== 'chiendent' ? new Step('download', 'Créatures', megabytes) : null,
     terrain: new Step('terrain', 'Terrain', count('zones')),
     materials: new Step('materials', 'Matières', count('compilées')),

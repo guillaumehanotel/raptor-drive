@@ -1,13 +1,13 @@
 // What a horde costs, one population against the other, in the built game on the small graphics chip (see gpu.mjs):
 //   npm run build && node tools/measure-horde.mjs
-// COUNTS="20 50 100", RUNS=3, CARD=1 for the real graphics card, SOFTWARE=1 to check the tool itself. Of 100 creatures, 60 are
+// COUNTS="20 50 100", RUNS=3, KINDS="chiendent both" (or bestiary), CARD=1 for the real graphics card, SOFTWARE=1 to check the tool itself. Of 100 creatures, 60 are
 // alive, as many as the game allows, and 40 are pictures of a horde. Each image is waited for: its time is the whole work, by
 // the processor and the graphics chip.
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 import { launchOnCard } from './gpu.mjs';
 
-const { env } = process, counts = (env.COUNTS ?? '20 50 100').split(' ').map(Number), runs = Number(env.RUNS ?? 3), KINDS = ['chiendent', 'bestiary'];
+const { env } = process, counts = (env.COUNTS ?? '20 50 100').split(' ').map(Number), runs = Number(env.RUNS ?? 3), KINDS = (env.KINDS ?? 'chiendent both').split(' ');
 const median = (values) => [...values].sort((a, b) => a - b)[values.length >> 1];
 const server = await preview({ logLevel: 'error', preview: { host: '127.0.0.1', port: 0 } }), url = server.resolvedUrls.local[0];
 const browser = env.SOFTWARE ? await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }) : await launchOnCard({ integrated: !env.CARD, cores: Number(env.CORES) || 0 });
@@ -19,7 +19,7 @@ try {
     await page.waitForFunction(() => window.__game?.zombies.loaded, null, { timeout: 90000 });
     await page.evaluate(() => { window.__game.renderer.setAnimationLoop(null); window.__game.menu.play(); window.__game.menu.update(0, 0, 12, 1); });
   }
-  console.log(await pages.bestiary.evaluate(() => { const gl = window.__game.renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'); return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '?'; }));
+  console.log(await pages[KINDS[0]].evaluate(() => { const gl = window.__game.renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'); return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '?'; }));
   const found = {};
   for (let run = 0; run < runs; run++) for (const count of counts) for (const kind of run % 2 ? [...KINDS].reverse() : KINDS) {
     await pages[kind].bringToFront();
@@ -29,7 +29,7 @@ try {
       const { x: cx, z: cz } = vehicle.chassis.translation(), m = new (camera.matrix.constructor)(), alive = Math.min(60, count);
       const place = (k) => { const x = cx - 13.5 + (k % 10) * 3 + (k % 3) * 0.4, d = cz + 9 + Math.floor(k / 10) * 4; return new V(x, terrain.height(x, d), d); };
       const kindOf = (k) => (k % 3) - 1;
-      for (let k = 0; k < alive; k++) { const w = z.spawn(place(k), z.pick(kindOf(k), k, z.cast)); w.phase = (k * 0.37) % 1; }
+      for (let k = 0; k < alive; k++) { const w = z.spawn(place(k), z.pick(kindOf(k), k, z.from())); w.phase = (k * 0.37) % 1; }
       camera.position.set(cx, terrain.height(cx, cz) + 4, cz - 1);
       camera.lookAt(cx, terrain.height(cx, cz + 25) + 0.5, cz + 25);
       camera.updateMatrixWorld();

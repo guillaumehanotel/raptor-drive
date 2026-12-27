@@ -2,10 +2,14 @@
 
 Lu par le jeu (`src/changelog.ts`) : le premier numéro est celui affiché sur l’accueil. Une ligne par nouveauté visible en jouant, écrite pour un joueur.
 
+## 12 — 2026-12-27
+
+- Le Chiendent et les huit Flétris se promènent ensemble, dans les mêmes groupes et les mêmes hordes, sans rien régler
+
 ## 11 — 2026-12-27
 
 - Numéro de version sur l’accueil, avec la liste des nouveautés
-- Huit Flétris dessinés dans Bestiarium : pastèque, citrouille, maïs, artichaut… À choisir dans Paramètres → Créatures hostiles, le Chiendent reste par défaut
+- Huit Flétris dessinés dans Bestiarium : pastèque, citrouille, maïs, artichaut…
 
 ## 10 — 2026-12-27
 

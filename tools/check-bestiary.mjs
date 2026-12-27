@@ -1,6 +1,6 @@
 // Start Vite first. The creatures drawn in Bestiarium, in the actual game with a manual clock: their files, how they stand on
 // the ground, impacts at every speed, bullets, blows on foot, mixed hordes, the setting of the menu, the demonstration link.
-// `--only=<part>` plays one part (life, slow, fast, foot, menu); `--shots <folder>` also takes pictures.
+// `--only=<part>` plays one part (life, slow, fast, foot, menu, mix); `--shots <folder>` also takes pictures.
 import { chromium } from 'playwright';
 import { stage } from './stage.mjs';
 
@@ -15,8 +15,8 @@ const report = (title, cases) => {
 };
 const NAMES = ['leek', 'corn', 'aubergine', 'onion', 'pepper', 'pumpkin', 'watermelon', 'artichoke'];
 
-async function desert(extra = '') {
-  const made = await stage(browser, { viewport: { width: 960, height: 540 }, render: `&render=no-aa${shots ? '' : ',no-shadows,no-sky,no-clouds,no-props,no-sites,no-stones,no-ranges'}${extra}`, hostiles: 'bestiary' }), { page } = made;
+async function desert(extra = '', hostiles = 'bestiary', before = async () => {}) {
+  const made = await stage(browser, { viewport: { width: 960, height: 540 }, render: `&render=no-aa${shots ? '' : ',no-shadows,no-sky,no-clouds,no-props,no-sites,no-stones,no-ranges'}${extra}`, hostiles, before }), { page } = made;
   await page.exposeFunction('shot', async (name) => { if (shots) await page.screenshot({ style: 'body > :not(#scene) { visibility:hidden !important }', path: `${shots}/${name}.png` }); });
   if (shots) await page.waitForTimeout(2500); // the game fades in
   await page.evaluate(([names, wanted]) => {
@@ -248,30 +248,26 @@ async function foot() {
 }
 
 async function menu() {
-  const { page, errors } = await desert('&bestiary');
+  const { page, errors } = await desert('&bestiary', 'both');
   const demo = await page.evaluate(async () => {
     const g = window.__game, z = g.zombies;
     window.tick(2);
     const { x, y, z: d } = g.vehicle.body.position, near = z.walkers.filter((w) => w.at.distanceTo(g.vehicle.body.position) < 40);
     window.look([x, y + 3.2, d + 3], [x, y + 0.6, d + 22]);
     await window.snap('demo');
-    return { eight: near.length === 8 && new Set(near.map((w) => w.breed)).size === 8, untouched: localStorage.getItem('raptor-drive:zombies') === null, checked: document.querySelector('input[name="zombies"]:checked').value === 'bestiary' };
+    return { eight: near.length === 8 && new Set(near.map((w) => w.breed)).size === 8, untouched: localStorage.getItem('raptor-drive:zombies') === null, checked: document.querySelector('input[name="zombies"]:checked').value === 'on' };
   });
   report('le lien ?bestiary fait venir les huit créatures sans toucher aux préférences', demo);
   const setting = await page.evaluate(async () => {
     const z = window.__game.zombies, out = {}, KEY = 'raptor-drive:zombies';
     const choose = async (value) => { document.querySelector(`input[name="zombies"][value="${value}"]`).click(); await z.ready; window.tick(300); };
     const all = (test) => z.enabled && z.walkers.length >= 3 && z.walkers.every(test);
-    await choose('on');
-    out.chiendent = z.kind === 'chiendent' && all((w) => w.breed.blueprint?.genome) && localStorage.getItem(KEY) === 'on';
-    await choose('bestiary');
-    out.back = z.kind === 'bestiary' && all((w) => w.breed.family === 'bestiary') && localStorage.getItem(KEY) === 'bestiary';
     await choose('classic');
     out.classic = z.kind === 'classic' && all((w) => !w.breed.blueprint);
     await choose('off');
     out.off = !z.enabled && !z.walkers.length;
-    await choose('bestiary');
-    out.again = all((w) => w.breed.family === 'bestiary');
+    await choose('on');
+    out.again = z.kind === 'both' && all((w) => !!w.breed.blueprint) && localStorage.getItem(KEY) === 'on';
     return out;
   });
   report('le réglage passe d’une population à l’autre', setting);
@@ -279,7 +275,62 @@ async function menu() {
   await page.close();
 }
 
-const parts = { life, slow: () => impacts([20, 80]), fast: () => impacts([130, 200]), foot, menu };
+/** The Chiendent and those of the bestiary together, as everybody plays. */
+async function mix() {
+  const { page, errors } = await desert('', 'both');
+  const found = await page.evaluate(async () => {
+    const g = window.__game, z = g.zombies, out = {}, drawn = (breed) => breed.family === 'bestiary', cast = z.from();
+    const lists = [cast.plain, ...cast.bands];
+    out.eight = lists.flat().filter(drawn).length === 8;
+    out.all = lists.flat().length === new Set(lists.flat()).size && z.casts.chiendent.plain.every((breed) => cast.plain.includes(breed));
+    // The hordes call the first two bands: both must hold some of each.
+    out.lists = [0, 1, 2].every((k) => lists[k].some(drawn) && lists[k].some((breed) => !drawn(breed)));
+    const groups = { mixed: 0, all: 0 }, seen = new Set();
+    let spread = Infinity;
+    for (let n = 0; n < 60; n++) {
+      window.calm();
+      if (n % 2) for (let k = 0; k < 12; k++) z.spawn(window.at(-60 + k * 3, 90), cast.plain[0]); // then it is the turn of a band
+      const before = z.walkers.length;
+      z.populate(g.vehicle.chassis.translation(), 0);
+      const group = z.walkers.slice(before);
+      if (!group.length) continue;
+      groups.all++;
+      if (group.some((w) => drawn(w.breed)) && group.some((w) => !drawn(w.breed))) groups.mixed++;
+      for (const a of group) { seen.add(a.breed); for (const b of group) if (a !== b) spread = Math.min(spread, a.at.distanceTo(b.at)); }
+    }
+    out.groups = groups.all > 40 && groups.mixed / groups.all > 0.6 || JSON.stringify(groups);
+    out.seen = [...seen].filter(drawn).length === 8 || [...seen].filter(drawn).length;
+    out.apart = spread > 1.4 || spread;
+    window.calm();
+    z.spawnIn = 0;
+    window.tick(1500);
+    out.crowd = z.walkers.some((w) => drawn(w.breed)) && z.walkers.some((w) => !drawn(w.breed)) && z.walkers.length <= 60;
+    // The next desert has its own Chiendent, and the same guests.
+    const next = (z.here + 1) % 6;
+    for (let k = 0; k < 200 && !z.from(next); k++) await new Promise((done) => { setTimeout(done, 50); });
+    const other = z.from(next);
+    out.next = !!other && other !== cast && [other.plain, ...other.bands].flat().filter(drawn).length === 8;
+    // Another world lets go of its Chiendent, not of the guests.
+    const guests = lists.flat().filter(drawn);
+    z.uproot({ x: 0, z: 0 });
+    await z.ready;
+    out.world = z.kind === 'both' && z.loaded && guests.every((breed) => z.herds.has(breed)) && [z.from().plain, ...z.from().bands].flat().filter(drawn).length === 8;
+    window.reset(); z.spawnIn = 1e9;
+    z.populate(g.vehicle.chassis.translation(), 0);
+    window.look([-7, g.terrain.height(-7, 58) + 3, 58], [0, g.terrain.height(0, 72), 72]);
+    window.tick(30);
+    await window.snap('mixed');
+    return out;
+  });
+  report('le Chiendent et les Flétris dans les mêmes groupes, les mêmes hordes et tous les déserts', found);
+  report('aucune erreur dans la console (mélange)', { errors: errors.length === 0 || errors.join(' | ') });
+  await page.close();
+  const alone = await desert('', 'both', (page) => page.route('**/models/bestiary/*', (route) => route.abort()));
+  report('sans leurs fichiers, le Chiendent marche seul', await alone.page.evaluate(() => { const z = window.__game.zombies; return { alone: z.enabled && [z.from().plain, ...z.from().bands].flat().every((breed) => breed.family !== 'bestiary') }; }));
+  await alone.page.close();
+}
+
+const parts = { life, slow: () => impacts([20, 80]), fast: () => impacts([130, 200]), foot, menu, mix };
 try {
   for (const [name, play] of Object.entries(parts)) if (!only || only === name) await play();
 } finally { await browser.close(); }

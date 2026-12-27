@@ -349,8 +349,9 @@ try {
     window.tick(300);
     cases.classic = z.enabled && z.kind === 'classic' && z.walkers.length >= 3 && z.walkers.every((w) => !w.breed.blueprint) && localStorage.getItem('raptor-drive:zombies') === 'classic';
     radio('on');
+    await z.ready; // with those of Bestiarium, which this page had not read
     window.tick(300);
-    cases.back = z.enabled && z.kind === 'chiendent' && z.walkers.length >= 3 && z.walkers.every((w) => !!w.breed.blueprint) && localStorage.getItem('raptor-drive:zombies') === 'on';
+    cases.back = z.enabled && z.kind === 'both' && z.walkers.length >= 3 && z.walkers.every((w) => !!w.breed.blueprint) && localStorage.getItem('raptor-drive:zombies') === 'on';
     return cases;
   });
   report('le réglage « Créatures hostiles » : Chiendent, anciens modèles, aucune', setting);

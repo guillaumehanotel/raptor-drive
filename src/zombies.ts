@@ -24,12 +24,16 @@ import { Crowd, Mass } from './crowd';
 import { ImpactRig } from './impact';
 import { anatomy, Ragdoll, type Strike } from './ragdoll';
 
-/** `on` is the Chiendent, which took the place of the others; `classic` brings them back; `bestiary`: those drawn in Bestiarium. */
+/** `both`: the Chiendent and those drawn in Bestiarium, in the same groups; `classic` brings back those they replaced. Alone, `chiendent` and `bestiary` are for the tools. */
 const KEY = 'raptor-drive:zombies';
-export type Kind = 'chiendent' | 'classic' | 'bestiary';
-const KINDS: readonly Kind[] = ['chiendent', 'classic', 'bestiary'];
+export type Kind = 'both' | 'chiendent' | 'classic' | 'bestiary';
+const KINDS: readonly Kind[] = ['both', 'chiendent', 'classic', 'bestiary'];
 /** Who is asked for: the common ones, then each band of the fierce ones, and how often each band shows up. */
-interface Cast { plain: Breed[]; bands: Breed[][]; odds?: number[] }
+interface Cast { plain: Breed[]; bands: Breed[][]; odds?: number[]; kin?: Family[] }
+/** The family of the Chiendent each band of the bestiary runs with: the heavy ones together, the nervous ones together. */
+const KIN: Record<'nervous' | 'heavy', Family> = { nervous: 'spider', heavy: 'beet' };
+/** One of each in turn, so that a small group already shows both. */
+const braid = <T>(a: readonly T[], b: readonly T[]): T[] => Array.from({ length: Math.max(a.length, b.length) }, (_, k) => [a[k], b[k]]).flat().filter((one) => one !== undefined);
 const FAMILIES: Family[] = ['zombie', 'uruk', 'wilted', 'beet', 'spider', 'thistle', 'bestiary'];
 /** Which band of fierce ones a family of the Chiendent runs in. */
 const BANDS: Partial<Record<Family, number>> = { beet: 0, spider: 1, thistle: 2 };
@@ -495,7 +499,9 @@ export class Zombies {
   /** The desert around the player, looked up now and then. */
   private here = 0;
   /** Which ones walk this desert. */
-  kind: Kind = 'chiendent';
+  kind: Kind = 'both';
+  /** Some of them grow from the desert they walk. */
+  private get rooted(): boolean { return this.kind === 'both' || this.kind === 'chiendent'; }
   private readonly start = new V();
   private readonly startRotation = new THREE.Quaternion();
   private readonly models = new Map<Breed, GLTF>();
@@ -561,15 +567,19 @@ export class Zombies {
   static wanted(benchmark: boolean): boolean {
     if (ride || !render.zombies) return render.zombies;
     const query = new URLSearchParams(location.search);
-    const asked = KINDS.some((kind) => query.has(kind) || query.get('hostiles') === kind);
+    const asked = !!Zombies.shown(query) || KINDS.some((kind) => query.get('hostiles') === kind);
     return benchmark ? query.has('zombies') : asked || localStorage.getItem(KEY) !== 'off';
   }
 
-  /** Which ones: `?hostiles=classic`, `?chiendent` or `?bestiary` for one visit, else what the player chose. The Chiendent unless asked. */
+  /** `?chiendent`, `?bestiary`: which ones come to meet the vehicle as the game starts, instead of waiting for a group to show up. */
+  private static shown(query: URLSearchParams): 'chiendent' | 'bestiary' | null {
+    return query.has('bestiary') ? 'bestiary' : query.has('chiendent') ? 'chiendent' : null;
+  }
+
+  /** Which ones: `?hostiles=classic` for one visit, else what the player chose. */
   static kind(): Kind {
     const query = new URLSearchParams(location.search), asked = query.get('hostiles');
-    const kept = localStorage.getItem(KEY);
-    return KINDS.find((kind) => kind === asked) ?? KINDS.find((kind) => query.has(kind)) ?? KINDS.find((kind) => kind === kept) ?? 'chiendent';
+    return KINDS.find((kind) => kind === asked) ?? (!Zombies.shown(query) && localStorage.getItem(KEY) === 'classic' ? 'classic' : 'both');
   }
 
   /** One more. A horde brings dozens per second: the total is written once per second. */
@@ -594,30 +604,31 @@ export class Zombies {
       window.addEventListener('pagehide', () => this.save());
     }
     const options = document.querySelectorAll<HTMLInputElement>('input[name="zombies"]');
-    const on = Zombies.wanted(benchmark), kind = Zombies.kind(), chosen = !on ? 'off' : kind === 'chiendent' ? 'on' : kind;
+    const on = Zombies.wanted(benchmark), kind = Zombies.kind(), chosen = !on ? 'off' : kind === 'classic' ? kind : 'on';
     for (const radio of Array.from(options)) {
       radio.checked = radio.value === chosen;
       radio.onchange = () => {
         if (!radio.checked) return;
         localStorage.setItem(KEY, radio.value);
-        this.choose(radio.value === 'off' ? null : KINDS.find((one) => one === radio.value) ?? 'chiendent');
+        this.choose(radio.value === 'off' ? null : radio.value === 'classic' ? 'classic' : 'both');
       };
     }
     this.kind = kind;
-    this.demo = !benchmark && kind !== 'classic' && new URLSearchParams(location.search).has(kind);
+    this.demo = !benchmark && kind !== 'classic' ? Zombies.shown(new URLSearchParams(location.search)) : null;
     this.choose(on ? kind : null);
   }
 
-  /** `?chiendent`, `?bestiary`: one of each comes to meet the vehicle as the game starts, instead of waiting for a group to show up. */
-  private demo = false;
+  private demo: 'chiendent' | 'bestiary' | null = null;
   private showcase(center: THREE.Vector3, heading: number): void {
     // Those of the Chiendent are four families of many looks; those of the bestiary, one of each.
-    const { cast } = this, called = this.kind === 'bestiary' && cast
-      ? [cast.plain, ...cast.bands].flatMap((band, k) => band.map((_, who) => ({ uruk: k - 1, who })))
-      : Array.from({ length: 12 }, (_, k) => ({ uruk: (k % 4) - 1, who: Math.floor(k / 4) }));
+    const cast = this.from(), drawn = this.demo === 'bestiary';
+    if (!cast) return; // still growing: asked again
+    this.demo = null;
+    const lists = [cast.plain, ...cast.bands].map((band, k) => band.map((breed, who) => ({ breed, uruk: k - 1, who })).filter(({ breed }) => (breed.family === 'bestiary') === drawn)).filter((list) => list.length);
+    const called = drawn ? lists.flat() : [0, 1, 2].flatMap((turn) => lists.map((list) => list[turn % list.length]));
     for (const [k, who] of called.entries()) {
       const angle = heading + (k - (called.length - 1) / 2) * 0.14, far = 19 + 4 * (k % 3), x = center.x + Math.sin(angle) * far, z = center.z + Math.cos(angle) * far;
-      this.summon(new V(x, floorAt(this.terrain, x, z, center.y), z), { ...who, yaw: angle + Math.PI, still: true });
+      this.summon(new V(x, floorAt(this.terrain, x, z, center.y), z), { uruk: who.uruk, who: who.who, yaw: angle + Math.PI, still: true });
     }
   }
 
@@ -633,13 +644,16 @@ export class Zombies {
     this.loading.add(kind);
     const seed = this.terrain.generator.seed, home = this.here = this.climateAt(this.center.x, this.center.z);
     let stale = false;
-    this.ready = (kind === 'classic' ? this.classic() : kind === 'bestiary' ? this.drawn(budget) : this.grow(home, budget)).then((cast) => {
+    const grown = kind === 'both' || kind === 'chiendent';
+    this.ready = (kind === 'classic' ? this.classic() : kind === 'bestiary' ? this.drawn(budget) : this.grow(home, budget)).then(async (cast) => {
+      // Without the files of the others, the Chiendent walks alone.
+      if (kind === 'both') this.casts.bestiary ??= await this.drawn(budget).catch((error) => { console.error('bestiary', error); return undefined; });
       this.blood ??= new Blood(this.group, this.terrain);
       this.patches ??= new Patches(this.group);
-      if (kind === 'chiendent') {
+      if (grown) {
         // The world was left while they grew: these belong to nobody, those of the new one are grown instead.
         if (seed !== this.terrain.generator.seed) { this.forget(cast); stale = true; return; }
-        this.tribes[home] = cast;
+        this.tribes[home] = this.casts.chiendent = cast;
         this.grownFor = seed;
       }
       this.casts[kind] = cast;
@@ -677,7 +691,26 @@ export class Zombies {
     }
     if (!bands.common.length) throw new Error('No creature could be read');
     const fierce = [bands.nervous, bands.heavy];
-    return { plain: bands.common, bands: fierce.filter((band) => band.length), odds: [6, 4].filter((_, k) => fierce[k].length) };
+    const there = <T>(list: T[]) => list.filter((_, k) => fierce[k].length);
+    return { plain: bands.common, bands: there(fierce), odds: there([6, 4]), kin: there([KIN.nervous, KIN.heavy]) };
+  }
+
+  /** The Chiendent of a desert and those of the bestiary, in the same groups and the same hordes. */
+  private readonly mixes = new WeakMap<Cast, Cast>();
+  private mix(tribe: Cast): Cast {
+    const guests = this.casts.bestiary;
+    if (!guests) return tribe;
+    let mixed = this.mixes.get(tribe);
+    if (!mixed) {
+      const bands = [...tribe.bands], odds = [...tribe.odds ?? tribe.bands.map(() => 1)];
+      guests.bands.forEach((band, k) => {
+        const kin = tribe.bands.findIndex(([first]) => first.family === guests.kin?.[k]);
+        if (kin >= 0) bands[kin] = braid(tribe.bands[kin], band);
+        else { bands.push(band); odds.push(guests.odds?.[k] ?? 1); }
+      });
+      this.mixes.set(tribe, mixed = { plain: braid(tribe.plain, guests.plain), bands, odds });
+    }
+    return mixed;
   }
 
   /** Which of the six deserts this is. */
@@ -726,8 +759,10 @@ export class Zombies {
    * keeps its looks when it walks out of it. Nobody while they grow. The classic ones are the same everywhere.
    */
   private from(home = this.here): Cast | undefined {
-    const cast = this.cast;
-    return cast && this.kind === 'chiendent' ? this.tribe(home) : cast;
+    const { cast } = this;
+    if (!cast || !this.rooted) return cast;
+    const tribe = this.tribe(home);
+    return tribe && this.kind === 'both' ? this.mix(tribe) : tribe;
   }
 
   /** Lets go of what was grown for a desert. */
@@ -749,9 +784,10 @@ export class Zombies {
     this.tribes.length = 0;
     this.barren.clear();
     delete this.casts.chiendent;
+    delete this.casts.both;
     this.grownFor = NaN;
     this.scout = 0;
-    this.choose('chiendent', IN_GAME);
+    this.choose(this.kind, IN_GAME);
   }
 
   private async load(breed: Breed, capacity: number) {
@@ -901,7 +937,7 @@ export class Zombies {
     const { plain, bands } = cast;
     const fierce = this.walkers.filter(w => w.breed.fierce).length, common = this.walkers.length - fierce;
     const share = bands.length ? MAX_URUKS : 0;
-    // The Uruk-hai mix in one band. The families of the Chiendent keep to themselves.
+    // The Uruk-hai mix in one band. The others go band by band, each with its own manners.
     return fierce / share < common / (MAX - share) && share - fierce >= 3
       ? { breeds: this.kind === 'classic' ? bands.flat() : this.band(cast), room: share - fierce }
       : { breeds: plain, room: MAX - share - common };
@@ -913,7 +949,7 @@ export class Zombies {
     const { breeds, room } = this.next(cast);
     if (room < 3) return;
     const first = !this.walkers.length;
-    const [least, most] = breeds[0].pack, apart = Math.max(1.5, breeds[0].space * 1.3) ** 2, shift = Math.floor(Math.random() * breeds.length);
+    const [least, most] = breeds[0].pack, apart = Math.max(1.5, Math.max(...breeds.map(({ space }) => space)) * 1.3) ** 2, shift = Math.floor(Math.random() * breeds.length);
     const n = Math.min(room, THREE.MathUtils.randInt(least, most));
     const sites = this.terrain.generator.atlas;
     let best = -Infinity, anchor = new V();
@@ -953,7 +989,7 @@ export class Zombies {
   }
 
   step(vehicle: Vehicle, dirt: Dirt, dt: number, prey: Prey | null = null) {
-    if (this.enabled && this.kind === 'chiendent' && this.casts.chiendent && this.grownFor !== this.terrain.generator.seed) this.uproot(Vehicle.ARRIVAL);
+    if (this.enabled && this.rooted && this.cast && this.grownFor !== this.terrain.generator.seed) this.uproot(Vehicle.ARRIVAL);
     if (!this.enabled || !this.blood || !this.cast) return;
     const center = new V().copy(vehicle.chassis.translation()), target = prey?.position ?? center;
     this.center.copy(target);
@@ -965,17 +1001,14 @@ export class Zombies {
     const speed = v.length();
     this.velocity.copy(v);
     const box = new V(), torso = new V();
-    if (this.demo) {
-      this.demo = false;
-      this.showcase(target, prey?.heading ?? vehicle.drawnHeading);
-    }
+    if (this.demo) this.showcase(target, prey?.heading ?? vehicle.drawnHeading);
     // Now and then: the desert a few seconds ahead grows its own before the vehicle gets there.
-    if (this.kind === 'chiendent' && (this.scout -= dt) <= 0) {
+    if (this.rooted && (this.scout -= dt) <= 0) {
       this.scout = 1;
       this.tribe(this.climateAt(center.x + v.x * 8, center.z + v.z * 8));
     }
     if ((this.spawnIn -= dt) <= 0) {
-      if (this.kind === 'chiendent') this.here = this.climateAt(target.x, target.z); // which desert this is
+      if (this.rooted) this.here = this.climateAt(target.x, target.z); // which desert this is
       this.populate(target, prey?.heading ?? vehicle.drawnHeading);
       this.spawnIn = 0.6;
     }
