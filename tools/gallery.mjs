@@ -67,8 +67,9 @@ if (places) {
   page.push(
     '# Paysages nés avec la génération 5',
     '',
-    'Ces lieux n\'existent pas dans le jeu publié : ce sont les crêtes, les dômes, les collines peintes et les lits',
-    'creusés que le générateur pose désormais dans les plaines. Au même point, le jeu publié montre une plaine.',
+    'Ces lieux n\'existent pas dans le jeu publié : ce sont les crêtes, les dômes, les collines peintes, les lits creusés,',
+    'les volcans, les tours de sel et les arbres pétrifiés que le générateur pose désormais dans les plaines. Au même',
+    'point, le jeu publié montre une plaine.',
     '',
   );
   for (const view of views) {

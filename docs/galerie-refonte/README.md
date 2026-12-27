@@ -1,6 +1,6 @@
 # Refonte graphique : avant / après
 
-Une douzaine de scènes de référence, les réussies comme celles qui restent à reprendre. Mise à jour du 27/12/2026, branche `wip/refonte` au commit `b9edcc4`.
+Une douzaine de scènes de référence, les réussies comme celles qui restent à reprendre. Mise à jour du 27/12/2026, branche `wip/refonte` au commit `804b195`.
 
 - **Avant** : le jeu publié au début de la mission (génération 4 du monde, ancien style).
 - **Après** : la branche de travail, en génération 5 et dans le style contrasté (`?gen=5&look=contrast`).
@@ -50,13 +50,13 @@ La formation a du caractère (gradins, aiguilles, contreforts). Le plan intermé
 
 La vue de conduite de référence. La route descend maintenant dans une vallée : paroi de l'Arizona à gauche, pics en enfilade, arbres de Josué et dômes à droite, chaînes au loin. L'« après » est pris 700 m plus loin que l'« avant » : les vallées ont déplacé la route. Défaut visible : de très près, la roche de la paroi de gauche a un grain grossier.
 
-## 🟡 Namib : dunes géantes le soir
+## 🟡 Namib : une cuvette blanche et ses arbres morts, le soir
 
 | Avant | Après |
 |---|---|
 | ![avant](avant/namib-dunes-evening.webp) | ![après](apres/namib-dunes-evening.webp) |
 
-Le sable abricot et le partage ombre / lumière fonctionnent. C'est le dernier désert à reprendre : monumentalité des dunes, crêtes fines, grandes cuvettes blanches et leurs arbres morts.
+Le Namib a maintenant ses vleis : une cuvette d'argile blanche semée d'arbres morts noirs, entre des dunes abricot que la génération 5 a montées d'un tiers. Les dunes du fond restent des bosses rondes : il manque le grand mur de sable à crête fine derrière la cuvette, et les rides du premier plan sont trop régulières.
 
 ## 🟡 Namib : les portes du départ, midi
 
@@ -64,7 +64,7 @@ Le sable abricot et le partage ombre / lumière fonctionnent. C'est le dernier d
 |---|---|
 | ![avant](avant/namib-noon.webp) | ![après](apres/namib-noon.webp) |
 
-Les deux mesas du départ encadrent la route. Leur découpe reste régulière.
+Les deux mesas du départ encadrent la route, avec désormais des bandes d'argile blanche à leur pied. La découpe des mesas reste régulière et les bandes d'argile ont des bords trop droits.
 
 ## 🔴 Sahara : dunes dans la brume de sable
 
@@ -90,21 +90,21 @@ Le sol dur est arrivé dans l'Outback (voir les vues de conduite et les lieux pl
 
 Toujours le désert le moins identifiable depuis ce point de vue : bassin mauve, relief mou. Les bois d'arbres de Josué, les lacs secs craquelés et leurs arbres morts sont arrivés ailleurs (voir les lieux nés avec la génération 5 et les vues de conduite), pas encore ici.
 
-## 🟢 Atacama : bassin turquoise et volcan, midi
+## 🟢 Atacama : un volcan au-dessus d'une lagune, midi
 
 | Avant | Après |
 |---|---|
 | ![avant](avant/atacama-noon.webp) | ![après](apres/atacama-noon.webp) |
 
-Refaite depuis la critique (« sol blanc surexposé, volcan générique »). Sel en polygones, bassin turquoise, volcan noir côtelé à calotte blanche et sommet aux couleurs minérales, ciel d'altitude plus profond. Le volcan pâlit encore trop dans la brume de midi.
+Refaite deux fois depuis la critique (« sol blanc surexposé, volcan générique »). Un vrai cône côtelé, à calotte blanche et à sommet rayé de couleurs minérales, posé sur le salar au bord d'une lagune turquoise ; une montagne peinte et un viaduc à droite, des tours de sel sur la rive. L'Atacama du monde 177 porte maintenant sept volcans au lieu d'un seul. Reste à faire : l'eau est trop lisse et prend la moitié de l'image, le cône tire sur le gris plutôt que sur le noir.
 
-## 🟢 Atacama : le même bassin au crépuscule
+## 🟢 Atacama : le même volcan au crépuscule
 
 | Avant | Après |
 |---|---|
 | ![avant](avant/atacama-dusk.webp) | ![après](apres/atacama-dusk.webp) |
 
-Le même lieu au crépuscule : le bassin prend le violet du ciel, le volcan se découpe en sombre. Le sel du premier plan reste un peu trop clair pour l'heure.
+Le même lieu au crépuscule : la lagune prend le violet du ciel, le volcan et la montagne peinte se découpent en sombre, les premières étoiles sortent.
 
 ## 🟡 Arizona : nuit de pleine lune
 
@@ -116,8 +116,9 @@ Nuit reprise depuis la critique (« cactus fluorescents, falaises trop éclairé
 
 # Paysages nés avec la génération 5
 
-Ces lieux n'existent pas dans le jeu publié : ce sont les crêtes, les dômes, les collines peintes et les lits
-creusés que le générateur pose désormais dans les plaines. Au même point, le jeu publié montre une plaine.
+Ces lieux n'existent pas dans le jeu publié : ce sont les crêtes, les dômes, les collines peintes, les lits creusés,
+les volcans, les tours de sel et les arbres pétrifiés que le générateur pose désormais dans les plaines. Au même
+point, le jeu publié montre une plaine.
 
 ## 🟢 Arizona : une barre de falaises et ses aiguilles
 
@@ -137,6 +138,12 @@ Le Mojave prend enfin un visage : granit ocre en dômes bosselés, bois clair d'
 
 Argile ocre craquelée à deux tailles de plaques, bosquet d'arbres morts dont un géant à gros tronc, blocs épars, et une racine du Chiendent qui entre par la droite. La critique notait le Mojave 4 sur 10 : « beaucoup trop vide et générique ».
 
+## 🟡 Mojave : un arbre pétrifié géant au-dessus des arbres de Josué
+
+![mojave-stonetree-afternoon](lieux/mojave-stonetree-afternoon.webp)
+
+Un des « arbres pétrifiés gigantesques » demandés : un tronc de pierre brune aux branches cassées, haut de plusieurs dizaines de mètres, qui dépasse du bois d'arbres de Josué et se voit à plus d'un kilomètre. Dômes de granit à gauche. Le sol entre les arbres reste pâle et uniforme.
+
 ## 🟡 Mojave : un bois d'arbres de Josué
 
 ![mojave-wood-afternoon](lieux/mojave-wood-afternoon.webp)
@@ -148,6 +155,18 @@ Un vrai bois : des dizaines d'arbres, jeunes au bord, anciens au cœur. Le tronc
 ![outback-walls-afternoon](lieux/outback-walls-afternoon.webp)
 
 Deux monolithes de grès rayé séparés par un passage étroit où l'on peut rouler. Le sol est maintenant une terre rouge tassée semée de pierres et de touffes dorées, sans rides. De près, la roche manque encore de détail.
+
+## 🟢 Atacama : un volcan, une lagune et une racine du Chiendent
+
+![atacama-root-afternoon](lieux/atacama-root-afternoon.webp)
+
+Le paysage que la critique demandait pour l'Atacama, vu depuis la caméra de conduite : sel en polygones au premier plan, lagune turquoise, cône côtelé à calotte blanche, montagnes sombres et dunes de sel derrière, et au pied du volcan une racine géante du Chiendent à tête magenta.
+
+## 🟡 Atacama : un champ de tours de sel
+
+![atacama-towers-afternoon](lieux/atacama-towers-afternoon.webp)
+
+Des concrétions crème et côtelées, de la pousse d'un mètre au colosse de plus de vingt mètres, plantées sur le salar ; une racine du Chiendent derrière. La moitié gauche du cadre reste vide et les anneaux de rouille des tours ne se voient presque pas.
 
 ## 🟡 Atacama : lagune turquoise au pied des collines peintes
 
@@ -214,11 +233,17 @@ La route descend entre deux versants vers un bassin dans la brume, un pont au fo
 
 Rochers champignons, arbres de Josué, un lit de rivière à gauche et, au milieu à gauche, une racine géante du Chiendent à tête magenta. L'image reste pâle : rien de grand près de la route.
 
-## 🟡 Atacama : ligne droite sous les collines peintes
+## 🟡 Atacama : une station-service au pied d'un volcan
+
+![road-16-atacama](routes/road-16-atacama.webp)
+
+Route de sel en ligne droite, station-service abandonnée au pied d'un cône à calotte blanche, trois autres cônes et une rangée de tours de sel à l'horizon, une lagune à gauche. Le sel recouvre la chaussée par plaques : au premier plan, le goudron paraît sale plutôt qu'enseveli.
+
+## 🔴 Atacama : sol sombre sous l'oléoduc
 
 ![road-18-atacama](routes/road-18-atacama.webp)
 
-Sol sombre, oléoduc orange, collines rayées de couleurs minérales à gauche. De l'identité, mais une image vide au centre.
+Le tirage tombe ailleurs depuis l'arrivée des volcans (les routes voisines ont bougé). Sol sombre à l'ombre d'un versant, oléoduc orange : de l'identité, mais l'image est bouchée, presque tout le cadre est noir.
 
 ## 🟡 Namib : entre deux dunes
 
@@ -226,8 +251,8 @@ Sol sombre, oléoduc orange, collines rayées de couleurs minérales à gauche. 
 
 Les dunes montent des deux côtés et la route passe entre elles. Les crêtes pourraient être plus fines et plus hautes : c'est le prochain chantier.
 
-## 🔴 Atacama : salar plat
+## 🟡 Atacama : salar, lagunes et volcan
 
 ![road-20-atacama](routes/road-20-atacama.webp)
 
-Le sel a sa matière, mais rien ne ferme l'image : ni lagune, ni volcan dans l'axe.
+Le même tirage qu'avant, à un autre endroit : un cône ferme maintenant l'horizon à droite, une lagune s'ouvre de chaque côté, la ligne de poteaux file vers une montagne. Le premier plan reste une grande dalle de sel où la chaussée s'efface par plaques.

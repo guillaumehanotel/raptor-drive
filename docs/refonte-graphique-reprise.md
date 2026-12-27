@@ -10,7 +10,7 @@ Fiche courte pour une session qui arrive sans mémoire. Le détail est dans [ref
 4. `.claude/skills/performance/SKILL.md` avant de toucher à quoi que ce soit qui tourne à chaque image.
 5. `docs/suivi-chiendent.md` seulement pour un bug du Chiendent : cette mission-là est close.
 
-## Où on en est (27/12/2026, 8 h 30)
+## Où on en est (27/12/2026, 8 h 42)
 
 - **Chiendent : terminé, en ligne et vérifié** (`4ccae52` pour le code, `43a58bc` pour le suivi ; quatre familles).
   Jalon 1 atteint. Plus rien à faire dessus, sauf un bug signalé.
@@ -108,14 +108,18 @@ Texte complet à la fin de `docs/mission-refonte-graphique.md`, tableau des note
   référence `namib-dunes` posé sur un vlei.
 - `2ddab3a` **Atacama** : champs de concrétions de sel (tours crème, `tufa_*` de `src/cactus.ts`), croûte de sel
   jusque sur les routes des salars, lieu `atacama-volcano` au bord d'une lagune face à une montagne rayée.
+- `73d2af8` **volcans de l'Atacama** : un triangle de routes resté vide retente sa chance pour un volcan (`shapeIn()`
+  de `src/worldgen.ts`, génération 5 seulement). Monde 177 : sept volcans au lieu d'un, dont (-1909, -14025) et
+  (797, -15033) au-dessus de lagunes. `804b195` : lieux de référence `atacama-root`, `atacama-towers`,
+  `mojave-stonetree`. Galerie refaite à ce commit (images dans `bench-results/refonte/work/gal-7` et `gal-7r`).
 - Piège rencontré : dans `Place`, `width` est non nul sur tout le talus d'une route (jusqu'à 118 m du bord), pas
   seulement sur la chaussée. Pour savoir si l'on est sur une route, lire `away` (mètres jusqu'au bord).
 
 ## Prochaine action
 
-Tous les déserts ont été repris une fois. Dans l'ordre : volcans de l'Atacama (presque absents du monde 177, voir
-la ligne 92 du suivi), Mojave encore pâle entre ses bois, sable soufflé sur les crêtes du Namib, bibliothèque de
-compositions (lot 89), passe de performance (aucune mesure depuis `61fb90e`), jalon 2. Regarder chaque étape depuis
+Tous les déserts ont été repris une fois. Dans l'ordre : Mojave encore pâle entre ses bois (routes 27 à 29 du
+tirage, scène `mojave-afternoon`), mur de dunes et sable soufflé du Namib, bibliothèque de compositions (lot 89 :
+tableau « où en est chacune » dans le suivi), passe de performance (aucune mesure depuis `61fb90e`), jalon 2. Regarder chaque étape depuis
 la caméra de conduite (`--roads 30`), refaire la galerie (`node tools/gallery.mjs bench-results/refonte/avant <après>
 --roads <dossier> --places <après>`), pousser `wip/refonte`.
 
