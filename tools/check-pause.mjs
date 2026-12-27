@@ -106,11 +106,26 @@ const checks = {
     await images();
     let now = await read();
     assert.deepEqual([now.help, now.paused, now.frozen], [false, true, true]);
-    for (const key of ['KeyM', 'KeyN', 'KeyR', 'KeyV', 'KeyH', 'KeyP']) await page.keyboard.press(key);
+    for (const key of ['KeyM', 'KeyN', 'KeyC', 'KeyG']) await page.keyboard.press(key);
     await images();
     now = await read();
     assert.deepEqual([now.help, now.photo, now.paused, now.inside], [false, false, true, false]);
     assert.ok(await page.evaluate(() => !window.__game.map.isOpen && !window.__game.storm.blowing));
+    // Those written beside the entries do what they say, and once.
+    await page.keyboard.press('KeyV');
+    assert.deepEqual([(await read()).inside, await page.textContent('#pause-view-value')], [true, 'Conducteur']);
+    await page.keyboard.press('KeyV');
+    await page.keyboard.press('KeyH');
+    assert.ok((await read()).help);
+    await page.keyboard.press('KeyH');
+    assert.deepEqual([(await read()).help, (await read()).paused], [false, true]);
+    await page.keyboard.press('KeyP');
+    assert.ok((await read()).photo);
+    await page.keyboard.press('KeyP');
+    assert.deepEqual([(await read()).photo, (await read()).paused], [false, true]);
+    await page.keyboard.press('KeyR');
+    assert.equal((await read()).paused, false);
+    await page.keyboard.press('Escape');
     // A smaller window empties the canvas: it is drawn again.
     await page.setViewportSize({ width: 960, height: 540 });
     await images(20);
@@ -133,6 +148,94 @@ const checks = {
     assert.ok(await page.evaluate(() => window.__game.storm.blowing && !window.__game.menu.paused));
     await page.waitForFunction(() => !window.__game.storm.blowing, null, { timeout: 90000 });
     await end();
+  },
+
+  /** Categories, rows, profiles: with the keys, the mouse and a gamepad. */
+  async settings() {
+    const { page, images, press, shot, end } = await road();
+    const active = () => page.evaluate(() => document.activeElement.name || document.activeElement.id || document.activeElement.className);
+    const value = (name) => page.evaluate((n) => document.querySelector(`input[name="${n}"]:checked`).value, name);
+    const keys = async (...all) => { for (const key of all) await page.keyboard.press(key); };
+    await keys('Escape');
+    await page.click('#pause-settings');
+    assert.equal(await active(), 'tab-set-game');
+    await keys('ArrowRight');
+    assert.equal(await active(), 'handling');
+    await keys('ArrowRight');
+    assert.deepEqual([await value('handling'), await page.evaluate(() => window.__game.vehicle.handling)], ['default', 'default']);
+    assert.match(await page.textContent('#settings-note'), /méga boost/);
+    await keys('ArrowDown', 'ArrowDown');
+    assert.equal(await active(), 'events');
+    await keys('Space');
+    assert.equal(await value('events'), 'off');
+    await keys('Enter');
+    assert.equal(await value('events'), 'on');
+    await page.click('#settings-reset');
+    assert.equal(await value('handling'), 'free', 'the category as it was at first');
+    // The whole row answers the mouse, its arrows go both ways.
+    await page.click('.row:has([name=destination]) b');
+    assert.equal(await value('destination'), 'on');
+    await page.click('.row:has([name=destination]) b');
+    assert.equal(await value('destination'), 'off');
+    // Profiles.
+    const graphics = async () => [await value('graphics'), await value('resolution'), await page.evaluate(() => window.__game.terrain.viewDistance), await value('landscape')];
+    await page.click('#tab-set-graphics');
+    const first = await graphics();
+    assert.deepEqual(first, ['auto', 'auto', 1200, 'auto']);
+    await page.click('.row:has([name=graphics]) .next');
+    assert.deepEqual(await graphics(), ['smooth', '0.5', 800, 'light']);
+    assert.deepEqual(await page.evaluate(() => [window.__game.resolution.choice, window.__game.landscape.choice]), ['0.5', 'light']);
+    await page.click('.row:has([name=graphics]) .next');
+    assert.deepEqual(await graphics(), ['quality', '1', 2000, 'full']);
+    await page.click('.row:has([name=resolution]) .previous');
+    assert.equal(await value('graphics'), 'custom');
+    await shot('settings-graphics');
+    await page.click('#settings-reset');
+    assert.deepEqual(await graphics(), first);
+    // The same with a gamepad: the shoulder buttons change category, B goes back.
+    await page.evaluate(() => { window.withPad = true; });
+    await press(5);
+    assert.equal(await active(), 'tab-set-audio');
+    await press(0); await press(0);
+    assert.deepEqual([await active(), await value('sound')], ['sound', 'off']);
+    await press(15);
+    assert.equal(await value('sound'), 'on');
+    await press(13); await press(14);
+    assert.equal(await page.textContent('#truck-volume-value'), '90 %');
+    await press(1);
+    assert.ok(await page.isVisible('#pause'));
+    await images();
+    await end();
+  },
+
+  /** Nothing slides sideways, and the way back never leaves the screen. */
+  async sizes() {
+    const all = [[1024, 600, true], [1280, 800, true], [1366, 768, false], [844, 390, true], [568, 320, true], [390, 844, true]];
+    const one = async ([width, height, touch]) => {
+      const { page, shot, end } = await road({ viewport: { width, height }, hasTouch: touch, isMobile: touch }), name = `${width}x${height}`, go = (selector) => (touch ? page.tap(selector) : page.click(selector));
+      await page.evaluate(() => window.__game.menu.hold());
+      await go('#pause-settings');
+      for (const tab of ['game', 'creatures', 'graphics', 'audio', 'controls', 'privacy']) {
+        await go(`#tab-set-${tab}`);
+        const found = await page.evaluate(() => {
+          const wrong = [], inside = (e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; };
+          const body = document.getElementById('settings-body'), edge = body.getBoundingClientRect().right;
+          for (const e of [document.getElementById('settings'), body]) if (e.scrollWidth > e.clientWidth) wrong.push(`${e.id} slides sideways`);
+          for (const e of body.querySelectorAll('.row, .row > *, .cards label')) if (e.offsetParent && e.getBoundingClientRect().right > edge + 1) wrong.push(`${e.className || e.tagName} sticks out`);
+          if (!inside(document.querySelector('#settings .back'))) wrong.push('no way back');
+          if (!inside(document.querySelector('#settings-tabs [aria-selected=true]'))) wrong.push('category out of sight');
+          return wrong;
+        });
+        await shot(`settings-${name}-${tab}`);
+        assert.deepEqual(found, [], `${name}, ${tab}`);
+      }
+      await go('#settings .back');
+      const cut = await page.$$eval('#pause button', (all) => all.filter((e) => { const r = e.getBoundingClientRect(); return e.offsetParent && (r.top < 0 || r.bottom > innerHeight || r.right > innerWidth); }).map((e) => e.id));
+      assert.deepEqual(cut, [], `${name}: the pause fits`);
+      await end();
+    };
+    // Three games at a time on the graphics card.
+    for (let i = 0; i < all.length; i += 3) await Promise.all(all.slice(i, i + 3).map(one));
   },
 
   async foot() {
@@ -172,15 +275,15 @@ const checks = {
     const { page, images, shot, end } = await road();
     const read = () => page.evaluate(() => ({
       muted: window.__game.audio.muted, gain: window.__game.audio.master?.gain.value, volume: window.__game.audio.volume, radio: window.__game.player?.volume,
-      sign: !document.getElementById('muted').hidden, entry: document.getElementById('pause-sound').textContent, setting: document.querySelector('input[name="sound"]:checked').value,
+      sign: !document.getElementById('muted').hidden, entry: document.getElementById('pause-sound').ariaChecked, setting: document.querySelector('input[name="sound"]:checked').value,
     }));
     await page.waitForFunction(() => window.__game.audio.master);
     const first = await read();
-    assert.deepEqual([first.muted, first.gain, first.sign, first.entry, first.setting], [false, 1, false, 'Couper le son', 'on']);
+    assert.deepEqual([first.muted, first.gain, first.sign, first.entry, first.setting], [false, 1, false, 'true', 'on']);
     await page.keyboard.press('KeyB');
     await page.waitForFunction(() => window.__game.audio.master.gain.value < 0.001);
     const off = await read();
-    assert.deepEqual([off.muted, off.sign, off.entry, off.setting, off.volume, off.radio], [true, true, 'Remettre le son', 'off', first.volume, first.radio]);
+    assert.deepEqual([off.muted, off.sign, off.entry, off.setting, off.volume, off.radio], [true, true, 'false', 'off', first.volume, first.radio]);
     await shot('muted');
     await page.reload();
     await page.waitForFunction(() => window.__game?.menu.canChoose, null, { timeout: 180000 });
@@ -196,7 +299,7 @@ const checks = {
     assert.ok((await read()).muted);
     await page.keyboard.press('KeyB');
     await images();
-    assert.equal((await read()).entry, 'Couper le son');
+    assert.equal((await read()).entry, 'true');
     await end();
   },
 

@@ -42,6 +42,9 @@ import { Controls } from './input';
 import { onTap } from './touch';
 import { Daylight, randomHour } from './daylight';
 import { Menu } from './menu';
+import { drawIcons } from './icons';
+import { Session } from './session';
+import { Settings } from './settings';
 import { Carousel } from './carousel';
 import { NAMES } from './cars';
 import { Entrance } from './entrance';
@@ -522,7 +525,8 @@ async function main(): Promise<void> {
     photo.blink();
     journal.event('photo');
   };
-  document.getElementById('pause-view')!.addEventListener('click', () => { follow.toggle(); redraw(); });
+  const writeView = () => { document.getElementById('pause-view-value')!.textContent = follow.inside ? 'Conducteur' : 'Extérieure'; };
+  document.getElementById('pause-view')!.addEventListener('click', () => { follow.toggle(); writeView(); redraw(); });
   document.getElementById('pause-reset')!.addEventListener('click', () => { menu.resume(); putBack(); });
   document.getElementById('pause-help')!.addEventListener('click', () => openHelp());
   document.getElementById('radio-button')!.addEventListener('click', () => menu.resume()); // chosen from the help, over the road
@@ -552,17 +556,18 @@ async function main(): Promise<void> {
   const head = new Head();
   const carousel = new Carousel(cars, car, (id, direction) => void chooseCar(id, direction));
   const entrance = new Entrance(terrain);
-  const menu = new Menu(controls.pad, carousel, regions, player, audio, {
-    get inside() { return follow.inside; },
-    toggle: () => follow.toggle(),
-  }, {
-    get value() { return terrain.viewDistance; },
-    set: setViewDistance,
-  }, resolution, speedBlur, visits, {
-    get value() { return vehicle.handling; },
-    set: (handling) => vehicle.setHandling(handling),
-  }, () => { journal.event('jouer'); journal.detail(); visits.leave(); if (hero?.out) ears.drivetrain.shutDown(); else ears.drivetrain.start(); }, () => { journal.event('commandes rendues'); controls.enabled = atWheel = true; }, () => { journal.event('retour au menu'); controls.enabled = atWheel = false; }, (paused) => {
-    document.getElementById('pause-reset')!.textContent = hero?.out ? 'Replacer Pete' : 'Replacer le véhicule';
+  drawIcons();
+  const session = new Session();
+  const settings = new Settings({
+    audio, player, session, resolution, blur: speedBlur, statistics: visits,
+    view: { get inside() { return follow.inside; }, toggle: () => follow.toggle() },
+    distance: { get value() { return terrain.viewDistance; }, set: setViewDistance },
+    handling: { get value() { return vehicle.handling; }, set: (handling) => vehicle.setHandling(handling) },
+  });
+  const menu = new Menu(controls.pad, carousel, regions, player, settings, () => { journal.event('jouer'); journal.detail(); visits.leave(); if (hero?.out) ears.drivetrain.shutDown(); else ears.drivetrain.start(); }, () => { journal.event('commandes rendues'); session.begin(zombies.kills); controls.enabled = atWheel = true; }, () => { journal.event('retour au menu'); controls.enabled = atWheel = false; }, (paused) => {
+    document.getElementById('pause-reset-label')!.textContent = hero?.out ? 'Replacer Pete' : 'Replacer le véhicule';
+    writeView();
+    if (paused) session.write(zombies.kills);
     document.getElementById('pause-view')!.hidden = !!hero?.out;
     const { x, z } = focus();
     if (paused) menu.locate(x, z, daylight.hour);
@@ -946,6 +951,7 @@ async function main(): Promise<void> {
     const { x, z } = focus();
     menu.update(x, z, daylight.hour, elapsed);
     const driving = menu.progress >= 1;
+    if (driving && menu.started && !on) session.drive(vehicle.speed, dt, real);
     const inside = follow.inside && !on;
     const idle = tuning || !menu.started;
     if (!on) {
@@ -1145,7 +1151,7 @@ async function main(): Promise<void> {
   }
 
   // Hooks for automated checks (headless browser).
-  (window as unknown as { __game: unknown }).__game = { render, landscape, hero, map, help, photo, hints, facts, clearness, garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming.size > 0 || !prepared.get(car)!.finished; }, journal, visits, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get detail() { return detail; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, gilbert, debris, leftovers, scene, radio, player, RAPIER, look: { names: Object.keys(LOOKS), name: lookName, get value() { return look; }, set: setLook, use: (name: string) => { if (Object.hasOwn(LOOKS, name)) setLook(LOOKS[name]); } } };
+  (window as unknown as { __game: unknown }).__game = { render, session, landscape, hero, map, help, photo, hints, facts, clearness, garage, carousel, entrance, menuCamera, get preparing() { return halted.size; }, get warming() { return warming.size > 0 || !prepared.get(car)!.finished; }, journal, visits, zombies, events, storm, get cabin() { return cabin; }, head, get mirrors() { return mirrors; }, glare, menu, daylight, get vehicle() { return vehicle; }, get detail() { return detail; }, get dirt() { return dirt; }, controls, input, world, camera, renderer, frame, terrain, tracks, perf, resolution, follow, ears, audio, hud, get flames() { return flames; }, speedBlur, props, gilbert, debris, leftovers, scene, radio, player, RAPIER, look: { names: Object.keys(LOOKS), name: lookName, get value() { return look; }, set: setLook, use: (name: string) => { if (Object.hasOwn(LOOKS, name)) setLook(LOOKS[name]); } } };
   if (LAB) labFrame = (await import('./environment-lab')).open((window as unknown as { __game: Parameters<typeof import('./environment-lab').open>[0] }).__game);
 }
 

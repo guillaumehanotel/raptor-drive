@@ -236,7 +236,7 @@ const parts = {
   },
   async settings() {
     const g = await road(), { page, key } = g;
-    const choose = async (value) => { await key.press('Escape'); await g.wait(1500); await page.click('#pause-settings'); await page.locator(`input[name="hints"][value="${value}"]`).evaluate((e) => e.parentElement.scrollIntoView({ block: 'center' })); await g.wait(150); await g.shot(`26-settings-${value}`); await page.locator(`input[name="hints"][value="${value}"] + span`).click(); await page.click('#settings .back'); await key.press('Escape'); await g.until(() => window.__game.controls.enabled && window.__game.menu.started && window.__game.menu.progress >= 1); await g.wait(400); };
+    const choose = async (value) => { await key.press('Escape'); await g.wait(1500); await page.click('#pause-settings'); await page.click('#tab-set-controls'); await g.wait(150); await g.shot(`26-settings-${value}`); await page.locator(`input[name="hints"][value="${value}"]`).evaluate((e) => e.click()); await page.click('#settings .back'); await key.press('Escape'); await g.until(() => window.__game.controls.enabled && window.__game.menu.started && window.__game.menu.progress >= 1); await g.wait(400); };
     assert.equal(await page.evaluate(() => document.querySelector('input[name="hints"]:checked').value), 'context');
     await choose('minimal'); let now = await g.read(); assert.deepEqual(now.text, []); assert.ok(now.visible && now.help.width > 100); await g.wait(1300); assert.equal((await g.read()).prompt, 'X Descendre'); await g.shot('27-minimal');
     await choose('always'); assert.deepEqual((await g.read()).text, await heard(g, PARKED)); await g.wait(7000); assert.ok((await g.read()).rows.every((r) => r.opacity === 1));

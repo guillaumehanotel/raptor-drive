@@ -7,6 +7,7 @@ const KEY = 'KeyB';
 export class Mute {
   private readonly sign = document.createElement('div');
   private readonly entry = document.getElementById('pause-sound')!;
+  private readonly value = document.getElementById('pause-sound-value')!;
   private readonly radios = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="sound"]'));
 
   constructor(private readonly audio: GameAudio) {
@@ -27,7 +28,8 @@ export class Mute {
   private draw(): void {
     const { muted } = this.audio;
     this.sign.hidden = !muted;
-    this.entry.textContent = muted ? 'Remettre le son' : 'Couper le son';
+    this.entry.ariaChecked = String(!muted);
+    this.value.textContent = muted ? 'Coupé' : 'Activé';
     for (const radio of this.radios) radio.checked = (radio.value === 'off') === muted;
   }
 }

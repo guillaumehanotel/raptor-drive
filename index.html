@@ -14,6 +14,7 @@
     <meta name="apple-mobile-web-app-title" content="JPL" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/settings.css" />
   </head>
   <body class="menu">
     <canvas id="scene"></canvas>
@@ -225,94 +226,180 @@
 
       <nav id="pause" aria-label="Pause" hidden>
         <h2>Pause</h2>
-        <button id="continue" type="button">Reprendre</button>
-        <button id="pause-photo" type="button">Mode photo</button>
-        <button id="pause-settings" type="button">Paramètres</button>
-        <button id="pause-help" type="button">Comment jouer ?</button>
-        <button id="pause-sound" type="button">Couper le son</button>
-        <button id="pause-view" class="touches" type="button">Changer de vue</button>
-        <button id="pause-reset" class="touches" type="button">Replacer le véhicule</button>
-        <button id="pause-home" type="button">Quitter vers l’accueil</button>
+        <button id="continue" type="button"><i data-icon="play"></i><span>Reprendre</span><kbd class="keys">Échap</kbd><kbd class="buttons">B</kbd></button>
+        <div class="group">
+          <button id="pause-photo" type="button"><i data-icon="camera"></i><span>Mode photo</span><kbd class="keys">P</kbd></button>
+          <button id="pause-reset" type="button"><i data-icon="tool"></i><span id="pause-reset-label">Replacer le véhicule</span><kbd class="keys">R</kbd></button>
+          <button id="pause-settings" type="button"><i data-icon="settings"></i><span>Paramètres</span></button>
+          <button id="pause-help" type="button"><i data-icon="help"></i><span>Comment jouer ?</span><kbd class="keys">H</kbd></button>
+        </div>
+        <div class="group">
+          <button id="pause-sound" type="button" role="switch" aria-checked="true"><i data-icon="volume"></i><span>Son</span><em id="pause-sound-value"></em><kbd class="keys">B</kbd></button>
+          <button id="pause-view" type="button"><i data-icon="video"></i><span>Caméra</span><em id="pause-view-value"></em><kbd class="keys">V</kbd></button>
+        </div>
+        <div class="group">
+          <button id="pause-home" type="button"><i data-icon="back"></i><span>Retour à l’accueil</span></button>
+        </div>
       </nav>
+      <ul id="session" aria-label="Cette partie"></ul>
 
-      <section id="settings" aria-label="Paramètres" hidden>
-        <fieldset>
-          <legend class="setting">Son</legend>
-          <label><input type="radio" name="sound" value="on" /><span>Oui</span></label>
-          <label><input type="radio" name="sound" value="off" /><span>Non</span></label>
-        </fieldset>
-        <label class="setting" for="truck-volume">Véhicule</label><input id="truck-volume" type="range" min="0" max="10" />
-        <div id="music-row"><label class="setting" for="music-volume">Radio</label><input id="music-volume" type="range" min="0" max="10" /></div>
-        <label class="setting" for="view-distance">Distance de vue <output id="view-distance-value"></output></label><input id="view-distance" type="range" />
-        <fieldset>
-          <legend class="setting">Physique</legend>
-          <label><input type="radio" name="handling" value="default" /><span>Default</span></label>
-          <label><input type="radio" name="handling" value="free" /><span>Libre</span></label>
-        </fieldset>
-        <fieldset>
-          <legend class="setting">Vue</legend>
-          <label><input type="radio" name="view" value="outside" /><span>Extérieure</span></label>
-          <label><input type="radio" name="view" value="inside" /><span>Conducteur</span></label>
-        </fieldset>
-        <fieldset class="touches">
-          <legend class="setting">Direction</legend>
-          <label><input type="radio" name="touch-steering" value="stick" /><span>Au pouce</span></label>
-          <label><input type="radio" name="touch-steering" value="tilt" /><span>Inclinaison</span></label>
-        </fieldset>
-        <fieldset class="touches">
-          <legend class="setting">Pédales</legend>
-          <label><input type="radio" name="touch-pedals" value="left" /><span>À gauche</span></label>
-          <label><input type="radio" name="touch-pedals" value="right" /><span>À droite</span></label>
-        </fieldset>
-        <div class="touches"><label class="setting" for="touch-size">Taille des commandes <output id="touch-size-value"></output></label><input id="touch-size" type="range" min="80" max="120" step="5" /></div>
-        <div class="touches"><label class="setting" for="touch-opacity">Opacité des commandes <output id="touch-opacity-value"></output></label><input id="touch-opacity" type="range" min="30" max="100" step="10" /></div>
-        <fieldset>
-          <legend class="setting">Résolution</legend>
-          <label><input type="radio" name="resolution" value="auto" /><span>Auto</span></label>
-          <label><input type="radio" name="resolution" value="1" /><span>100 %</span></label>
-          <label><input type="radio" name="resolution" value="0.75" /><span>75 %</span></label>
-          <label><input type="radio" name="resolution" value="0.5" /><span>50 %</span></label>
-        </fieldset>
-        <fieldset>
-          <legend class="setting">Flou de vitesse</legend>
-          <label><input type="radio" name="speed-blur" value="on" /><span>Oui</span></label>
-          <label><input type="radio" name="speed-blur" value="off" /><span>Non</span></label>
-        </fieldset>
-        <fieldset>
-          <legend class="setting">Détails du paysage</legend>
-          <label><input type="radio" name="landscape" value="auto" /><span>Auto</span></label>
-          <label><input type="radio" name="landscape" value="full" /><span>Tous</span></label>
-          <label><input type="radio" name="landscape" value="light" /><span>Réduits</span></label>
-        </fieldset>
-        <fieldset>
-          <legend class="setting">Créatures hostiles</legend>
-          <label><input type="radio" name="zombies" value="on" /><span>Chiendent</span></label>
-          <label><input type="radio" name="zombies" value="bestiary" /><span>Flétris de Bestiarium</span></label>
-          <label><input type="radio" name="zombies" value="classic" /><span>Zombies et Uruk-hai</span></label>
-          <label><input type="radio" name="zombies" value="off" /><span>Aucune</span></label>
-        </fieldset>
-        <fieldset class="no-touch">
-          <legend class="setting">Aide des commandes</legend>
-          <label><input type="radio" name="hints" value="context" /><span>Contextuelle</span></label>
-          <label><input type="radio" name="hints" value="always" /><span>Toujours visible</span></label>
-          <label><input type="radio" name="hints" value="minimal" /><span>Minimaliste</span></label>
-        </fieldset>
-        <fieldset>
-          <legend class="setting">Événements</legend>
-          <label><input type="radio" name="events" value="on" /><span>Oui</span></label>
-          <label><input type="radio" name="events" value="off" /><span>Non</span></label>
-        </fieldset>
-        <fieldset>
-          <legend class="setting">Destination proposée</legend>
-          <label><input type="radio" name="destination" value="on" /><span>Oui</span></label>
-          <label><input type="radio" name="destination" value="off" /><span>Non</span></label>
-        </fieldset>
-        <fieldset>
-          <legend class="setting">Statistiques anonymes</legend>
-          <label><input type="radio" name="statistics" value="on" /><span>Oui</span></label>
-          <label><input type="radio" name="statistics" value="off" /><span>Non</span></label>
-        </fieldset>
-        <button class="back" type="button">Retour</button>
+      <section id="settings" aria-labelledby="settings-title" hidden>
+        <h2 id="settings-title">Paramètres</h2>
+        <div id="settings-tabs" role="tablist" aria-label="Catégories" aria-orientation="vertical">
+          <button id="tab-set-game" type="button" role="tab" aria-selected="true">Jeu</button>
+          <button id="tab-set-creatures" type="button" role="tab" aria-selected="false">Créatures</button>
+          <button id="tab-set-graphics" type="button" role="tab" aria-selected="false">Graphismes</button>
+          <button id="tab-set-audio" type="button" role="tab" aria-selected="false">Audio</button>
+          <button id="tab-set-controls" type="button" role="tab" aria-selected="false">Commandes</button>
+          <button id="tab-set-privacy" type="button" role="tab" aria-selected="false">Confidentialité</button>
+        </div>
+        <div id="settings-body">
+          <h3 id="settings-name">Jeu</h3>
+          <div id="panel-game" class="panel" role="tabpanel" aria-labelledby="tab-set-game">
+            <div class="row choice" role="radiogroup" aria-label="Style de conduite" data-default="free">
+              <b>Style de conduite</b>
+              <div class="values">
+                <label><input type="radio" name="handling" value="default" data-help="Le véhicule reste collé à ses roues : ni figures, ni méga boost." /><span>Classique</span></label>
+                <label><input type="radio" name="handling" value="free" data-help="En l’air, les pédales et la direction font tourner le véhicule. Une figure bien reçue donne 15 secondes de méga boost." /><span>Cascades</span></label>
+              </div>
+            </div>
+            <div class="row choice" role="radiogroup" aria-label="Caméra" data-default="outside">
+              <b>Caméra</b>
+              <div class="values">
+                <label><input type="radio" name="view" value="outside" /><span>Extérieure</span></label>
+                <label><input type="radio" name="view" value="inside" /><span>Conducteur</span></label>
+              </div>
+            </div>
+            <div class="row toggle" role="radiogroup" aria-label="Événements" data-default="on" data-help="Trains, trafic, animaux, tempêtes et accidents rencontrés en route.">
+              <b>Événements</b>
+              <div class="values">
+                <label><input type="radio" name="events" value="on" /><span>Activé</span></label>
+                <label><input type="radio" name="events" value="off" /><span>Désactivé</span></label>
+              </div>
+            </div>
+            <div class="row toggle" role="radiogroup" aria-label="Suggérer une destination" data-default="off" data-help="Un lieu à rejoindre est toujours épinglé sur la boussole et la carte.">
+              <b>Suggérer une destination</b>
+              <div class="values">
+                <label><input type="radio" name="destination" value="on" /><span>Activé</span></label>
+                <label><input type="radio" name="destination" value="off" /><span>Désactivé</span></label>
+              </div>
+            </div>
+          </div>
+          <div id="panel-creatures" class="panel" role="tabpanel" aria-labelledby="tab-set-creatures" hidden>
+            <div class="cards" role="radiogroup" aria-label="Créatures hostiles" data-default="on">
+              <label><input type="radio" name="zombies" value="on" /><img src="/creatures/chiendent.webp" alt="" loading="lazy" width="480" height="270" /><span>Le Chiendent</span></label>
+              <label><input type="radio" name="zombies" value="bestiary" /><img src="/creatures/bestiary.webp" alt="" loading="lazy" width="480" height="270" /><span>Les Flétris</span></label>
+              <label><input type="radio" name="zombies" value="classic" /><img src="/creatures/classic.webp" alt="" loading="lazy" width="480" height="270" /><span>Zombies et Uruk-hai</span></label>
+              <label><input type="radio" name="zombies" value="off" /><img src="/creatures/none.webp" alt="" loading="lazy" width="480" height="270" /><span>Aucune</span></label>
+            </div>
+          </div>
+          <div id="panel-graphics" class="panel" role="tabpanel" aria-labelledby="tab-set-graphics" hidden>
+            <div class="row choice" role="radiogroup" aria-label="Profil" data-default="auto" data-help="Règle d’un coup les quatre lignes suivantes.">
+              <b>Profil</b>
+              <div class="values">
+                <label><input type="radio" name="graphics" value="auto" /><span>Automatique</span></label>
+                <label><input type="radio" name="graphics" value="smooth" /><span>Fluidité</span></label>
+                <label><input type="radio" name="graphics" value="quality" /><span>Qualité</span></label>
+                <label><input type="radio" name="graphics" value="custom" /><span>Personnalisé</span></label>
+              </div>
+            </div>
+            <div class="row choice" role="radiogroup" aria-label="Résolution">
+              <b>Résolution</b>
+              <div class="values">
+                <label><input type="radio" name="resolution" value="auto" data-help="L’image perd en netteté si le jeu ralentit, et la retrouve dès que possible." /><span>Automatique</span></label>
+                <label><input type="radio" name="resolution" value="1" /><span>100 %</span></label>
+                <label><input type="radio" name="resolution" value="0.75" /><span>75 %</span></label>
+                <label><input type="radio" name="resolution" value="0.5" /><span>50 %</span></label>
+              </div>
+            </div>
+            <div class="row slide" data-help="Voir plus loin demande plus de calcul. À réduire si le jeu saccade à grande vitesse.">
+              <label for="view-distance">Distance d’affichage</label><input id="view-distance" type="range"  /><output id="view-distance-value" for="view-distance"></output>
+            </div>
+            <div class="row choice" role="radiogroup" aria-label="Densité du décor">
+              <b>Densité du décor</b>
+              <div class="values">
+                <label><input type="radio" name="landscape" value="auto" data-help="Poussière, nuages puis cailloux disparaissent si la carte graphique ne suit pas." /><span>Automatique</span></label>
+                <label><input type="radio" name="landscape" value="full" /><span>Complète</span></label>
+                <label><input type="radio" name="landscape" value="light" data-help="Sans nuages, ni poussière au loin, ni cailloux au sol." /><span>Réduite</span></label>
+              </div>
+            </div>
+            <div class="row toggle" role="radiogroup" aria-label="Flou de vitesse" data-help="Visible seulement pendant un boost.">
+              <b>Flou de vitesse</b>
+              <div class="values">
+                <label><input type="radio" name="speed-blur" value="on" /><span>Activé</span></label>
+                <label><input type="radio" name="speed-blur" value="off" /><span>Désactivé</span></label>
+              </div>
+            </div>
+            <p id="pace" hidden></p>
+          </div>
+          <div id="panel-audio" class="panel" role="tabpanel" aria-labelledby="tab-set-audio" hidden>
+            <div class="row toggle" role="radiogroup" aria-label="Son" data-default="on">
+              <b>Son</b>
+              <div class="values">
+                <label><input type="radio" name="sound" value="on" /><span>Activé</span></label>
+                <label><input type="radio" name="sound" value="off" /><span>Désactivé</span></label>
+              </div>
+            </div>
+            <div class="row slide" data-default="10">
+              <label for="truck-volume">Véhicule</label><input id="truck-volume" type="range" min="0" max="10" /><output id="truck-volume-value" for="truck-volume"></output>
+            </div>
+            <div class="row slide" id="music-row" data-default="6">
+              <label for="music-volume">Radio</label><input id="music-volume" type="range" min="0" max="10" /><output id="music-volume-value" for="music-volume"></output>
+            </div>
+          </div>
+          <div id="panel-controls" class="panel" role="tabpanel" aria-labelledby="tab-set-controls" hidden>
+            <div class="row choice touches" role="radiogroup" aria-label="Direction" data-default="stick">
+              <b>Direction</b>
+              <div class="values">
+                <label><input type="radio" name="touch-steering" value="stick" /><span>Joystick tactile</span></label>
+                <label><input type="radio" name="touch-steering" value="tilt" data-help="L’appareil se penche comme un volant." /><span>Incliner l’appareil</span></label>
+              </div>
+            </div>
+            <div class="row choice touches" role="radiogroup" aria-label="Pédales" data-default="right">
+              <b>Pédales</b>
+              <div class="values">
+                <label><input type="radio" name="touch-pedals" value="left" /><span>À gauche</span></label>
+                <label><input type="radio" name="touch-pedals" value="right" /><span>À droite</span></label>
+              </div>
+            </div>
+            <div class="row slide touches" data-default="100">
+              <label for="touch-size">Taille des commandes</label><input id="touch-size" type="range" min="80" max="120" step="5" /><output id="touch-size-value" for="touch-size"></output>
+            </div>
+            <div class="row slide touches" data-default="80">
+              <label for="touch-opacity">Opacité des commandes</label><input id="touch-opacity" type="range" min="30" max="100" step="10" /><output id="touch-opacity-value" for="touch-opacity"></output>
+            </div>
+            <div class="row choice no-touch" role="radiogroup" aria-label="Aide des commandes" data-default="context">
+              <b>Aide des commandes</b>
+              <div class="values">
+                <label><input type="radio" name="hints" value="context" data-help="Seulement les touches utiles sur le moment." /><span>Contextuelle</span></label>
+                <label><input type="radio" name="hints" value="always" /><span>Toujours visible</span></label>
+                <label><input type="radio" name="hints" value="minimal" data-help="Seulement l’accès à la liste complète des commandes." /><span>Minimaliste</span></label>
+              </div>
+            </div>
+          </div>
+          <div id="panel-privacy" class="panel" role="tabpanel" aria-labelledby="tab-set-privacy" hidden>
+            <div class="row toggle" role="radiogroup" aria-label="Partager des statistiques anonymes">
+              <b>Partager des statistiques anonymes</b>
+              <div class="values">
+                <label><input type="radio" name="statistics" value="on" /><span>Activé</span></label>
+                <label><input type="radio" name="statistics" value="off" /><span>Désactivé</span></label>
+              </div>
+            </div>
+            <h4>Données envoyées</h4>
+            <ul id="collected">
+              <li>Pays, date, version du jeu, première visite ou non</li>
+              <li>Véhicules et durée de conduite</li>
+              <li>Temps de chargement, images par seconde</li>
+              <li>Carte graphique, cœurs, mémoire, taille d’écran</li>
+            </ul>
+            <p id="kept-back">Ni adresse IP, ni identifiant.</p>
+          </div>
+        </div>
+        <button class="back" type="button"><i data-icon="back"></i><span>Retour</span><kbd class="buttons">B</kbd></button>
+        <div id="settings-foot">
+          <p id="settings-note" aria-live="polite"></p>
+          <button id="settings-reset" type="button">Réinitialiser</button>
+        </div>
       </section>
 
       <section id="versions" aria-label="Versions" hidden>

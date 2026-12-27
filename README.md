@@ -36,7 +36,7 @@ Toujours actif et léger : **F8** télécharge `raptor-perf-<date>.json`. Il con
 
 ### Visites
 
-Le jeu en ligne envoie un résumé anonyme de chaque visite au Raspberry Pi (`src/visits.ts`) : au menu, au départ, toutes les 2 min et quand l'onglet se cache. Pays, date, version, déjà venu ou non, chargement, véhicules et durée de conduite, images par seconde, carte graphique, cœurs, mémoire, taille d'écran ; ni adresse IP ni identifiant. « Statistiques anonymes » dans Paramètres coupe l'envoi sur ce navigateur. Rien ne part d'une copie locale ni d'un navigateur piloté. Le service et sa page privée sont dans le dépôt du Pi (`selfhosted/web/raptor-stats`). `node tools/check-visits.mjs [url]` vérifie l'envoi.
+Le jeu en ligne envoie un résumé anonyme de chaque visite au Raspberry Pi (`src/visits.ts`) : au menu, au départ, toutes les 2 min et quand l'onglet se cache. Pays, date, version, déjà venu ou non, chargement, véhicules et durée de conduite, images par seconde, carte graphique, cœurs, mémoire, taille d'écran ; ni adresse IP ni identifiant. Paramètres → Confidentialité coupe l'envoi sur ce navigateur. Rien ne part d'une copie locale ni d'un navigateur piloté. Le service et sa page privée sont dans le dépôt du Pi (`selfhosted/web/raptor-stats`). `node tools/check-visits.mjs [url]` vérifie l'envoi.
 
 ### Chargement
 
@@ -93,7 +93,7 @@ chargement à partir d'un **génome**, une fiche de nombres (taille, pattes, pal
 | **Mygale racinaire** | six pattes de racine, corps porté haut ou bas, 24 os | en bandes de 3 à 6, marche en trépied et contourne avant de frapper, deux balles |
 | **Chardon roulant** | boule ajourée de tiges sèches et d'épines, de 0,6 à 1,2 m, qui roule autour d'un cœur sombre resté droit ; fleurs violettes ou magenta, 17 à 22 os | en meutes de 5 à 9, roule vite derrière le véhicule, plus vite en descente qu'en montée ; une balle, 4 à 11 kg : au choc il part comme un ballon |
 
-**Paramètres → Créatures hostiles** choisit entre **Chiendent** (par défaut), **Zombies et Uruk-hai** (les anciens modèles, intacts)
+**Paramètres → Créatures** choisit entre **Chiendent** (par défaut), **Zombies et Uruk-hai** (les anciens modèles, intacts)
 et **Aucune**. Le choix est mémorisé sous la même clé qu'avant (`raptor-drive:zombies` : `on` ou rien, `classic`, `off`) : qui avait
 coupé les zombies reste sans créature. Le temps d'une visite : [`?chiendent`](https://guillaumehanotel.github.io/raptor-drive/?chiendent)
 amène les quatre familles devant le véhicule dès le départ, `?hostiles=classic` ou `?hostiles=chiendent` force une population.
@@ -201,7 +201,7 @@ Tout est écrit dans ce dépôt, sans modèle, texture ni son venus d'ailleurs.
 
 ## Les Flétris de Bestiarium
 
-**Paramètres → Créatures hostiles → Flétris de Bestiarium** remplace la population par huit créatures dessinées d'après des
+**Paramètres → Créatures → Les Flétris** remplace la population par huit créatures dessinées d'après des
 illustrations dans [Bestiarium](https://github.com/guillaumehanotel/bestiarium) : poireau et maïs (communs), aubergine, oignon et
 piment (bande nerveuse), citrouille, pastèque et artichaut (bande lourde). [`?bestiary`](https://guillaumehanotel.github.io/raptor-drive/?bestiary)
 les amène devant le véhicule dès le départ, le temps d'une visite ; `?hostiles=bestiary` force seulement la population.
@@ -221,7 +221,7 @@ les amène devant le véhicule dès le départ, le temps d'une visite ; `?hostil
 
 ## Zombies et Uruk-hai
 
-**Paramètres → Créatures hostiles → Zombies et Uruk-hai** ramène les deux anciennes populations et leurs effets. Les groupes de 3 à 7 errent près des routes et des installations. À moins de 35 m, ils se rapprochent du véhicule sans infliger de dégâts. Les missions restent inchangées.
+**Paramètres → Créatures → Zombies et Uruk-hai** ramène les deux anciennes populations et leurs effets. Les groupes de 3 à 7 errent près des routes et des installations. À moins de 35 m, ils se rapprochent du véhicule sans infliger de dégâts. Les missions restent inchangées.
 
 Des bandes d'Uruk-hai se mêlent aux zombies, les deux variantes ensemble : deux épées, ou casque et bouclier. Ils trottent d'un lieu à l'autre, voient le véhicule à 50 m, rugissent parfois, puis chargent à 19-22 km/h. Autour d'un véhicule arrêté, ils se répartissent et le frappent, sans dégâts non plus. Tout le reste (chocs, corps articulés, sang) est commun aux zombies ; ce qui distingue une espèce tient dans `src/breeds.ts`.
 
@@ -512,7 +512,7 @@ tailles d'écran, au volant puis à pied (`OUT=dossier` garde les images, `CARD=
   derniers). Ce qui fait partie de la route (ponts, tunnels, échangeurs…) n'est jamais caché.
 - `src/mission.ts` : la destination est facultative. On la choisit sur la carte du monde, et la choisir de nouveau la retire.
   Elle est écrite sous l'heure, épinglée sur la boussole (collée au bord quand elle est hors du bandeau) et sur la mini-carte
-  (collée au bord du cercle). Entrer dans le lieu affiche « Arrivé ». Avec **Paramètres → Destination proposée** (« Non » au
+  (collée au bord du cercle). Entrer dans le lieu affiche « Arrivé ». Avec **Paramètres → Jeu → Suggérer une destination** (désactivé au
   départ), le jeu en tire toujours une, à 10 km au moins (14 au plus). `node tools/test-mission.mjs` vérifie l'ensemble.
 - `src/journeys.ts` : les **virées**, de deux à cinq lieux à la suite, choisies sur la carte du monde (boutons, touches 1 à 3, Y à
   la manette). **Balade** fait une boucle par ce qui vaut le coup d'œil, **Vitesse** file le long des routes goudronnées,
@@ -526,10 +526,14 @@ tailles d'écran, au volant puis à pied (`OUT=dossier` garde les images, `CARD=
 - `src/menu.ts` et `src/menu-camera.ts` : menu d'accueil posé sur le vrai désert. La caméra tourne lentement autour du
   Raptor garé (angle de départ au hasard), puis « Mode Libre » démarre le moteur et l'emmène sans coupure jusqu'à la vue de
   conduite (par la portière en vue conducteur). Les commandes sont rendues à 2,1 s, la caméra arrive à 3 s.
-  « Paramètres » règle les volumes, la physique, la vue, la distance de vue, la résolution, le flou de vitesse et les statistiques anonymes (mémorisés).
   Depuis l'accueil, Échap reprend la route.
-- **Pause** : Échap (☰ à la manette, bouton Pause au doigt) fige tout sur place, avec Reprendre, Mode photo, Paramètres, Comment jouer ?, Couper le son
-  et Quitter vers l'accueil. C'est un panneau de plus de `src/menu.ts` : les réglages sont les mêmes et se voient derrière. `settle()` (`src/main.ts`)
+- **Paramètres** (`src/settings.ts`, `src/settings.css`) : six catégories, tout est mémorisé. Une ligne (`.row`) est faite de vrais boutons radio
+  (`toggle` : interrupteur, `choice` : flèches) ou d'un curseur (`slide`) ; le module qui possède le réglage écoute `input[name=…]`, l'habillage est
+  en CSS. `data-help` : l'explication en bas du panneau, `data-default` : ce que remet « Réinitialiser ». Les profils graphiques (`PROFILES`)
+  posent résolution, distance, décor et flou ; un autre mélange s'affiche « Personnalisé ». Les images par seconde affichées sont mesurées en
+  conduite (`src/session.ts`). Vignettes des créatures : `node tools/build-creature-cards.mjs`.
+- **Pause** : Échap (☰ à la manette, bouton Pause au doigt) fige tout sur place. P, R, H, V et B y font ce qui est écrit à côté des lignes.
+  Quitter ne demande rien : « Mode Libre » reprend au même endroit. C'est un panneau de plus de `src/menu.ts` : les réglages sont les mêmes et se voient derrière. `settle()` (`src/main.ts`)
   est le seul endroit qui arrête et relance le jeu, que ce soit pour la carte, l'aide, la pause ou la photo. `drawStill()` redessine l'image figée
   quand un réglage change, puis plus rien n'est calculé.
 - **Son coupé** (`src/mute.ts`) : touche B, pause ou Paramètres. Un dernier gain coupe tout, radio comprise, sans toucher aux volumes. Gardé d'une
@@ -537,7 +541,7 @@ tailles d'écran, au volant puis à pied (`OUT=dossier` garde les images, `CARD=
 - **Mode photo** (`src/photo.ts`) : touche P ou pause, au volant comme à pied. Caméra libre à 60 m au plus, heure, zoom et inclinaison. L'image est
   un PNG d'au moins 2 560 points de long, sans interface et avec tous les effets, quel que soit le réglage de résolution ; sur téléphone, elle
   passe par le partage du système. Idées pour la suite : `docs/suite-photo.md`.
-  `node tools/check-pause.mjs [url] [shots=dossier] [pause foot sound photo pad touch]` vérifie la pause, le son coupé et la photo.
+  `node tools/check-pause.mjs [url] [shots=dossier] [pause settings sizes foot sound photo pad touch]` vérifie la pause, les paramètres (six tailles d'écran), le son coupé et la photo.
 - `src/regions.ts` : découpe le désert en régions nommées d'après leur terrain (erg, reg, sebkha, canyon…).
 - **Commandes du moment**, en bas à gauche : quatre lignes au plus, choisies selon la situation, puis `H` « Toutes les commandes ».
   `src/control-hints.ts` décide quoi montrer (il ne lit que des faits, remplis dans `main.ts` et `player.ts`), `src/hint-list.ts` dessine.

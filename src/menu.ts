@@ -1,13 +1,10 @@
-import type { GameAudio } from './audio';
 import { showReleases } from './changelog';
 import type { Carousel } from './carousel';
 import type { XboxPad } from './gamepad';
 import { clock } from './hud';
 import type { RadioPlayer } from './radio/player';
-import { VIEW_DISTANCES } from './terrain';
-import type { Resolution, ResolutionChoice } from './resolution';
 import type { Regions } from './regions';
-import type { Handling } from './handling';
+import type { Settings } from './settings';
 
 const SOFT = 0.45; // share of the radio volume while nothing happens
 const DEPARTURE = { time: 3, arrival: 2.1 }; // s: the camera travels, the HUD and the pedals come a little earlier
@@ -17,6 +14,8 @@ const PLACE_REFRESH = 0.5; // s
 const $ = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!;
 const PANELS = ['entries', 'settings', 'credits', 'versions', 'pause'] as const;
 type Panel = (typeof PANELS)[number];
+/** The same keys as on the road, written beside the entries of the pause. The sound has its own, heard everywhere. */
+const SHORTCUTS: Record<string, string> = { KeyP: 'pause-photo', KeyR: 'pause-reset', KeyH: 'pause-help', KeyV: 'pause-view' };
 
 /** The title screen, laid over the running game. */
 export class Menu {
@@ -33,8 +32,6 @@ export class Menu {
   private leaving = -1; // s since "Mode Libre", -1 = still in the menu
   private played = false;
   private panel: Panel = 'entries';
-  /** Settings that also have a key on the road: read again each time they are shown. */
-  private readonly synced: (() => void)[] = [];
   private refresh = 0; // s before the place is written again
 
   constructor(
@@ -42,13 +39,7 @@ export class Menu {
     private readonly carousel: Carousel,
     private readonly regions: Regions,
     private readonly player: RadioPlayer | null,
-    audio: GameAudio,
-    view: { inside: boolean; toggle: () => void },
-    distance: { value: number; set: (distance: number) => void },
-    resolution: Resolution,
-    blur: { enabled: boolean; set: (enabled: boolean) => void },
-    statistics: { enabled: boolean; set: (enabled: boolean) => void },
-    handling: { value: Handling; set: (handling: Handling) => void },
+    private readonly settings: Settings,
     private readonly onLeave: () => void,
     private readonly onArrive: () => void,
     private readonly onReturn: () => void,
@@ -64,50 +55,17 @@ export class Menu {
     showReleases();
     for (const back of Array.from(document.querySelectorAll('#menu .back'))) back.addEventListener('click', () => this.show(this.home));
 
-    const slider = (id: string, value: () => number, change: (value: number) => void) => {
-      const input = $<HTMLInputElement>(id);
-      const draw = () => input.style.setProperty('--value', `${input.valueAsNumber * 10}%`);
-      this.synced.push(() => { input.valueAsNumber = value() * 10; draw(); });
-      input.addEventListener('input', () => { change(input.valueAsNumber / 10); draw(); });
-    };
-    slider('truck-volume', () => audio.volume, (volume) => audio.setVolume(volume));
-    if (player) slider('music-volume', () => player.volume, (volume) => player.setVolume(volume));
-    $('music-row').hidden = !player;
-    const range = $<HTMLInputElement>('view-distance');
-    const { min, max, step } = VIEW_DISTANCES;
-    Object.assign(range, { min: String(min), max: String(max), step: String(step) });
-    range.valueAsNumber = distance.value;
-    const drawRange = () => {
-      range.style.setProperty('--value', `${((range.valueAsNumber - min) / (max - min)) * 100}%`);
-      $('view-distance-value').textContent = `${range.valueAsNumber.toLocaleString('fr-FR')} m`;
-    };
-    drawRange();
-    range.addEventListener('input', () => { distance.set(range.valueAsNumber); drawRange(); });
-    for (const radio of Array.from(document.querySelectorAll<HTMLInputElement>('input[name="resolution"]'))) {
-      radio.checked = radio.value === resolution.choice;
-      radio.addEventListener('change', () => { if (radio.checked) resolution.set(radio.value as ResolutionChoice); });
-    }
-    for (const [name, choice] of [['speed-blur', blur], ['statistics', statistics]] as const) for (const radio of Array.from(document.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`))) {
-      radio.checked = (radio.value === 'on') === choice.enabled;
-      radio.addEventListener('change', () => { if (radio.checked) choice.set(radio.value === 'on'); });
-    }
-    for (const radio of Array.from(document.querySelectorAll<HTMLInputElement>('input[name="handling"]'))) {
-      radio.checked = radio.value === handling.value;
-      radio.addEventListener('change', () => { if (radio.checked) handling.set(radio.value as Handling); });
-    }
-    for (const radio of Array.from(document.querySelectorAll<HTMLInputElement>('input[name="view"]'))) {
-      this.synced.push(() => { radio.checked = (radio.value === 'inside') === view.inside; });
-      radio.addEventListener('change', () => { if ((radio.value === 'inside') !== view.inside) view.toggle(); });
-    }
-
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Escape') {
         if (!e.repeat && performance.now() > this.deaf) this.pause();
         return;
       }
       if (this.leaving >= 0 && !this.paused) return;
-      if ((e.code === 'ArrowDown' || e.code === 'ArrowUp') && !(e.target as HTMLElement).matches?.('input[type="radio"]')) {
-        e.preventDefault(); // a slider moves with left and right only
+      if (this.panel === 'settings') return this.settings.key(e);
+      if (this.paused && SHORTCUTS[e.code] && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (this.panel === 'pause') $(SHORTCUTS[e.code]).click();
+      } else if (e.code === 'ArrowDown' || e.code === 'ArrowUp') {
+        e.preventDefault();
         this.move(e.code === 'ArrowDown' ? 1 : -1);
       } else if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && this.canChoose) {
         e.preventDefault();
@@ -229,10 +187,17 @@ export class Menu {
 
   private browse(): void {
     const { menu } = this.pad;
+    if (this.panel === 'settings') {
+      if (menu.move) this.settings.move(menu.move);
+      if (menu.change) this.settings.change(menu.change);
+      else if (menu.page) this.settings.turn(menu.page);
+      if (menu.confirm) (document.activeElement?.matches('#settings .back') ? this.show(this.home) : this.settings.confirm());
+      else if (menu.back) this.show(this.home);
+      return;
+    }
     if (menu.move) this.move(menu.move);
     const sideways = menu.change || menu.page;
     if (sideways && this.canChoose) this.carousel.step(sideways);
-    else if (menu.change) this.change(menu.change);
     if (menu.confirm) this.focused()?.click();
     if (menu.back) this.show(this.home);
   }
@@ -287,9 +252,9 @@ export class Menu {
   private show(panel: Panel): void {
     const from = this.panel;
     this.panel = panel;
-    if (panel === 'settings') for (const sync of this.synced) sync();
     for (const id of PANELS) $(id).hidden = id !== panel;
     $('garage').hidden = panel !== 'entries';
+    if (panel === 'settings') return this.settings.show();
     // Back on the entry that was opened.
     const opened = panel === 'entries' ? `open-${from}` : panel === 'pause' ? `pause-${from}` : '';
     const target = (opened && document.getElementById(opened)) || this.choices()[0];
@@ -297,8 +262,7 @@ export class Menu {
   }
 
   private choices(): HTMLElement[] {
-    return Array.from($(this.panel).querySelectorAll<HTMLElement>('button, a, input, article'))
-      .filter((e) => e.offsetParent && !e.matches(':disabled') && !(e instanceof HTMLInputElement && e.type === 'radio' && !e.checked));
+    return Array.from($(this.panel).querySelectorAll<HTMLElement>('button, a, article')).filter((e) => e.offsetParent && !e.matches(':disabled'));
   }
 
   private focused(): HTMLElement | undefined {
@@ -309,20 +273,5 @@ export class Menu {
     const choices = this.choices();
     const now = choices.indexOf(document.activeElement as HTMLElement);
     choices[now < 0 ? 0 : (now + step + choices.length) % choices.length]?.focus({ focusVisible: true } as FocusOptions);
-  }
-
-  /** Left and right on a gamepad. */
-  private change(step: number): void {
-    const input = this.focused();
-    if (!(input instanceof HTMLInputElement)) return;
-    if (input.type === 'range') {
-      if (step > 0) input.stepUp(); else input.stepDown(); // += would be rounded back on a coarse step
-      input.dispatchEvent(new Event('input'));
-    } else {
-      const group = Array.from(document.querySelectorAll<HTMLInputElement>(`input[name="${input.name}"]`));
-      const other = group[(group.indexOf(input) + step + group.length) % group.length];
-      other.click();
-      other.focus({ focusVisible: true } as FocusOptions);
-    }
   }
 }

@@ -2,6 +2,13 @@
 
 Lu par le jeu (`src/changelog.ts`) : le premier numéro est celui affiché sur l’accueil. Une ligne par nouveauté visible en jouant, écrite pour un joueur.
 
+## 13 — 2026-12-27
+
+- Menu pause refait : actions, réglages rapides et sortie séparés, raccourcis utilisables, distance et vitesse de la partie
+- Paramètres rangés en six catégories, sans rien qui déborde de l’écran, avec clavier, manette et doigt
+- Créatures hostiles à choisir en images
+- Profils graphiques Automatique, Fluidité et Qualité
+
 ## 12 — 2026-12-27
 
 - La décapotable Barbie rose chromée remplace la Batmobile

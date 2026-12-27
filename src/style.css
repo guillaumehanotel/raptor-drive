@@ -403,13 +403,9 @@ body:is(.pad, .touch) .keys, body:not(.pad) .buttons, body:not(.touch) .touches,
 #menu[hidden] { display: none; opacity: 0; pointer-events: none; }
 #menu > :is(nav, section) { width: 340px; height: 300px; }
 #menu p { margin: 0; }
-#menu > #settings { height: auto; max-height: 78vh; overflow-y: auto; }
 #logo { display: flex; align-items: flex-end; margin: 0; font: italic 700 clamp(120px, 25vh, 250px)/0.78 var(--display); }
 #logo i { width: 0.17em; height: 0.17em; margin-left: 0.05em; background: var(--amber); transform: skewX(-12deg); }
 #menu #motto { margin: 26px 0 44px; font: 600 clamp(24px, 3.6vh, 36px)/1 var(--display); text-transform: uppercase; letter-spacing: 0.06em; }
-/* The settings need the height of the title. */
-#menu:has(#settings:not([hidden])) #logo { font-size: clamp(56px, 12vh, 130px); margin-bottom: clamp(16px, 4vh, 44px); }
-#menu:has(#settings:not([hidden])) #motto { display: none; }
 #menu button { display: flex; align-items: center; padding: 9px 0; border: 0; background: none; color: inherit; font: 600 27px/1 var(--display);
   text-shadow: inherit; cursor: pointer; transition: color 0.12s, translate 0.12s; }
 #menu button:hover { color: var(--amber); }
@@ -427,21 +423,13 @@ body:is(.pad, .touch) .keys, body:not(.pad) .buttons, body:not(.touch) .touches,
 #menu button:not(#play):focus-visible { color: var(--amber); translate: 8px 0; }
 #menu a { color: inherit; text-underline-offset: 3px; }
 #menu a:is(:hover, :focus-visible) { color: var(--amber); }
-.setting { display: block; font: 600 22px/1 var(--display); }
-.setting output { margin-left: 8px; font-weight: 400; opacity: 0.7; }
-:is(#settings, #photo) input[type='range'] { appearance: none; width: 300px; height: 30px; margin: 0 0 14px; background: none; cursor: pointer; }
-:is(#settings, #photo) input::-webkit-slider-runnable-track { height: 6px; background: linear-gradient(90deg, var(--amber) var(--value), rgb(242 239 230 / 0.3) 0); }
-:is(#settings, #photo) input::-moz-range-track { height: 6px; background: linear-gradient(90deg, var(--amber) var(--value), rgb(242 239 230 / 0.3) 0); }
-:is(#settings, #photo) input::-webkit-slider-thumb { appearance: none; width: 12px; height: 24px; margin-top: -9px; background: var(--bone); }
-:is(#settings, #photo) input::-moz-range-thumb { width: 12px; height: 24px; border: 0; border-radius: 0; background: var(--bone); }
-:is(#settings, #photo) input:focus-visible::-webkit-slider-thumb { background: var(--amber); }
-:is(#settings, #photo) input:focus-visible::-moz-range-thumb { background: var(--amber); }
-#settings fieldset { display: flex; gap: 8px; margin: 0 0 16px; padding: 0; border: 0; }
-#settings legend { margin-bottom: 9px; padding: 0; }
-#settings input[type='radio'] { position: absolute; opacity: 0; }
-#settings fieldset span { display: block; padding: 8px 14px; background: rgb(242 239 230 / 0.17); font: 600 20px/1 var(--display); white-space: nowrap; cursor: pointer; }
-#settings :checked + span { background: var(--bone); color: var(--graphite); text-shadow: none; }
-#settings :focus-visible + span { background: var(--amber); color: var(--graphite); }
+#photo input[type='range'] { appearance: none; width: 300px; height: 30px; margin: 0 0 14px; background: none; cursor: pointer; }
+#photo input::-webkit-slider-runnable-track { height: 6px; background: linear-gradient(90deg, var(--amber) var(--value), rgb(242 239 230 / 0.3) 0); }
+#photo input::-moz-range-track { height: 6px; background: linear-gradient(90deg, var(--amber) var(--value), rgb(242 239 230 / 0.3) 0); }
+#photo input::-webkit-slider-thumb { appearance: none; width: 12px; height: 24px; margin-top: -9px; background: var(--bone); }
+#photo input::-moz-range-thumb { width: 12px; height: 24px; border: 0; border-radius: 0; background: var(--bone); }
+#photo input:focus-visible::-webkit-slider-thumb { background: var(--amber); }
+#photo input:focus-visible::-moz-range-thumb { background: var(--amber); }
 #credits dl { display: grid; gap: 2px; margin: 0 0 12px; }
 #credits dt { font: 600 18px/1.1 var(--display); }
 #credits dd { margin: 0 0 7px; color: #dcdad1; }
@@ -518,13 +506,9 @@ body.menu:has(#garage:not([hidden])) #credit { display: none; } /* behind the ve
 /* The HUD waits for the driver. */
 body:is(.menu, .paused, .photo) :is(#touch, #cylinder, #flawless, #mark, #place, #compass, #title, #verdict, #tricks, #rescue, #prompt, #map, #playing, #hints, #lesson, #kills, #speedometer) { visibility: hidden; opacity: 0; }
 
-/* On the road, everything waiting: the same menu without its title, its vehicles and its shade for them. */
+/* On the road, everything waiting: the same menu without its title, its vehicles and its shade for them. See also settings.css. */
 .paused #menu { padding-bottom: 0; }
 .paused #menu > :is(#logo, #motto), .paused #credit { display: none; }
-#menu > #pause { height: auto; }
-#pause h2 { margin: 0 0 24px; font: italic 700 clamp(56px, 10vh, 104px)/0.9 var(--display); }
-#menu #pause button { min-height: 48px; font-size: 30px; }
-@media (max-height: 640px) { #pause h2 { margin-bottom: 10px; font-size: 48px; } #menu #pause button { min-height: 40px; font-size: 25px; } }
 
 /* The photo mode: the picture first, a narrow panel beside it. */
 #photo { position: fixed; inset: 0; z-index: 2; }
@@ -545,10 +529,6 @@ body:is(.menu, .paused, .photo) :is(#touch, #cylinder, #flawless, #mark, #place,
 #photo-panel ul kbd { margin-right: 4px; }
 #photo-said { position: absolute; left: 50%; bottom: calc(var(--margin) + 12px); translate: -50% 0; padding: 10px 18px; background: rgb(24 28 32 / 0.86); font: 600 24px/1 var(--display); }
 body.photo :is(#menu, #menu-place, #muted, #credit) { display: none; }
-@media (max-height: 500px) {
-  .touch #menu > #pause:not([hidden]) { display: grid; grid-template-columns: repeat(2, max-content); column-gap: 44px; }
-  .touch #pause h2 { grid-column: 1 / -1; }
-}
 @media (max-height: 640px) {
   #photo-panel { padding: 12px 18px; }
   #photo-panel input[type='range'] { margin-bottom: 6px; }
@@ -665,8 +645,6 @@ body.touch > :not(dialog, main) { touch-action: none; }
 .lefty #touch #touch-door { left: auto; right: calc(var(--margin) + 54px); }
 .lefty #touch-stick, .lefty #touch #touch-horn { left: auto; right: var(--margin); }
 .lefty #touch-pedals { right: auto; left: 0; padding-inline: var(--margin) 24px; }
-/* Seen while they are being adjusted. */
-body:is(.menu, .paused):has(#settings :is(#touch-size, #touch-opacity, [name^='touch-']):focus) #touch { visibility: visible; opacity: 1; }
 
 /* The rest of the screen makes room for the thumbs. */
 .touch #region { overflow: hidden; font-size: 22px; text-overflow: ellipsis; white-space: nowrap; }
@@ -714,8 +692,6 @@ body:is(.menu, .paused):has(#settings :is(#touch-size, #touch-opacity, [name^='t
 /* Fingers are wider than a pointer. */
 .touch #menu #garage-head button { width: 52px; height: 44px; }
 .touch #world-map button { min-height: 48px; padding-inline: 20px; }
-.touch #settings fieldset span { padding: 12px 15px; }
-.touch #settings input[type='range'] { height: 44px; margin-bottom: 6px; }
 @media (max-width: 900px) {
   .touch #compass { display: none; }
   .touch #compass + #title { inset: 32vh 20px auto; font-size: clamp(30px, 6vw, 54px); }
@@ -736,11 +712,10 @@ body:is(.menu, .paused):has(#settings :is(#touch-size, #touch-opacity, [name^='t
   .touch #menu #garage-head button { display: none; }
   .touch #car-count { margin: 0; font-size: 20px; }
   .touch #garage-strip { grid: 1fr / none; grid-auto-flow: column; grid-auto-columns: 104px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin-inline: calc(-1 * var(--margin)); padding-inline: var(--margin); }
-  .touch #menu > section { overflow-y: auto; scrollbar-width: none; }
+  .touch #menu > :is(#credits, #versions) { overflow-y: auto; scrollbar-width: none; }
   .touch #help .car { width: 9em; }
-  .touch #menu > section .back { position: sticky; bottom: 0; width: 100%; min-height: 48px; background: #181c20; }
+  .touch #menu > :is(#credits, #versions) .back { position: sticky; bottom: 0; width: 100%; min-height: 48px; background: #181c20; }
   body.touch:is(.menu, .paused):has(#menu > section:not([hidden])) :is(#menu-place, #credit) { display: none; }
-  body.touch.paused #menu:has(> #pause:not([hidden])) { background: rgb(24 28 32 / 0.5); } /* the entries go over the middle of the picture */
   .touch #menu-place { top: 14px; }
   .touch #menu-region { font-size: 19px; }
   .touch #menu-hour { margin-top: 2px; font-size: 14px; }
@@ -775,7 +750,7 @@ body:is(.menu, .paused):has(#settings :is(#touch-size, #touch-opacity, [name^='t
   .touch #menu #play { width: 280px; margin: 0 100px 4px 0; font-size: 30px; }
   .touch #menu #entries button:not(#play) { min-height: 44px; font-size: 22px; }
   .touch #menu:has(section:not([hidden])) #logo { display: none; }
-  .touch #menu > :is(#settings, #credits, #versions) { width: 400px; height: auto; max-height: calc(100vh - 16px); }
+  .touch #menu > :is(#credits, #versions) { width: 400px; height: auto; max-height: calc(100vh - 16px); }
   .touch #help section:not([hidden]) { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); }
 }
 @media (max-height: 320px) {
@@ -813,8 +788,7 @@ body:is(.menu, .paused):has(#settings :is(#touch-size, #touch-opacity, [name^='t
   .touch #menu #entries button:not(#play) { min-height: 44px; font-size: 21px; }
   .touch #menu:has(> section:not([hidden])) { padding-top: 16px; background: rgb(24 28 32 / 0.8); }
   .touch #menu:has(> section:not([hidden])) #logo { display: none; }
-  .touch #menu > :is(#settings, #credits, #versions) { grid-row: 1 / -1; width: calc(100vw - 2 * var(--margin)); height: auto; max-height: calc(100vh - 24px); }
-  .touch #settings input[type='range'] { width: 100%; }
+  .touch #menu > :is(#credits, #versions) { grid-row: 1 / -1; width: calc(100vw - 2 * var(--margin)); height: auto; max-height: calc(100vh - 24px); }
   .touch #menu-place { left: var(--margin); right: var(--margin); display: flex; justify-content: space-between; gap: 12px; text-align: left; }
   .touch #map-legend { bottom: 72px; flex-direction: column; }
   .touch #help .rows li { grid-template-columns: 7.5em 1fr; gap: 0 1em; }
