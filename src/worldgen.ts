@@ -224,6 +224,8 @@ export class World {
     const level = p.height, salty = p.salt;
     this.atlas.shape(p, x, z);
     if (this.gen > 4) {
+      // (On a salt lake the crust comes up to the road, and what has drifted over the asphalt is salt: no bank of sand.)
+      if (salty > p.salt && p.width !== 0) p.salt = salty;
       const bare = p.rock;
       this.ridge(p, x, z, p.away ?? 1e9);
       this.terrace(p, x, z, p.away ?? 1e9, bare);

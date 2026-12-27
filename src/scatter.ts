@@ -60,7 +60,7 @@ const GATHERED = 64;
 const GROVE = 176; // m, at most one grove in each cell
 /** How many of the cells hold a grove, at their most, desert by desert. */
 const GROVES = [0.3, 0.62, 0.7, 0.07, 0.2, 0.55];
-const MOUNDS = ['mound_a', 'mound_b', 'mound_c'], SPINIFEX = ['spinifex_a', 'spinifex_b'], BIG_STONES = ['boulder_3', 'boulder_4', 'boulder_4', 'boulder_2'];
+const TUFAS = ['tufa_a', 'tufa_b', 'tufa_c'], MOUNDS = ['mound_a', 'mound_b', 'mound_c'], SPINIFEX = ['spinifex_a', 'spinifex_b'], BIG_STONES = ['boulder_3', 'boulder_4', 'boulder_4', 'boulder_2'];
 /** Cactuses, at their thickest: tall ones, then low ones, then Joshua trees. They came with the fifth generation of the world. */
 const CACTUS = { tall: 0.3, low: 0.42, joshua: 0.75 };
 /** Their models, made in cactus.ts (not read from here: this runs in a worker, which has no use for three.js). */
@@ -328,6 +328,23 @@ function gather(world: World, cx: number, cz: number, items: Item[], free: (x: n
       if (g(3) > thick || (free(px, pz)?.salt ?? 0) < 0.6) continue;
       const grown = g(4);
       lay('tree', g(5) < 0.05 ? 'snag_d' : SNAGS[Math.floor(g(6) * 2.99)], px, pz, 2.6 + 3.6 * grown * grown, 0.08, 0.12, 0.34 + 0.14 * grown, g(7) * 6.28, g(8) * 2 - 1);
+    }
+  }
+
+  // The concretions of the salars of the Atacama: towers of salt and lime where springs came up under the old lake,
+  // by fields of a few dozen, the tall ones in the middle. Whole districts have them, others none; a road finds more.
+  for (let b = Math.floor((z0 - 80) / GROVE); b <= Math.floor((z0 + CHUNK + 80) / GROVE); b++) for (let a = Math.floor((x0 - 80) / GROVE); a <= Math.floor((x0 + CHUNK + 80) / GROVE); a++) {
+    const r = (n: number) => random(a * 17 + n, b * 19 + n, seed + 120 + n), x = (a + 0.15 + 0.7 * r(1)) * GROVE, z = (b + 0.15 + 0.7 * r(2)) * GROVE, wide = 18 + 50 * r(3) ** 1.5;
+    if (x + wide < x0 || z + wide < z0 || x - wide > x0 + CHUNK || z - wide > z0 + CHUNK || desertAt(x, z) !== ATACAMA) continue;
+    const here = world.place(x, z);
+    if (here.salt < 0.6 || here.reserve > 0.01) continue;
+    const district = smoothstep(-0.1, 0.3, perlin(x / 700, z / 700, seed + 7)), road = smoothstep(260, 90, here.away ?? Infinity);
+    if (r(4) > 0.6 * district + 0.35 * road) continue;
+    for (let k = 0, count = Math.round((7 + 26 * r(5)) * (wide / 40)); k < count; k++) {
+      const g = (n: number) => random(a * 47 + k, b * 53 + n, seed + 130 + n), angle = g(1) * Math.PI * 2, out = wide * g(2) ** 1.3, core = 1 - out / wide;
+      // (One in twenty-five is a colossus: a tower as high as a house of several floors, seen from the road.)
+      const tall = g(7) < 0.04, scale = tall ? 11 + 12 * g(4) : 1.4 + 8 * g(4) ** 2 * (0.35 + core);
+      lay('boulder', tall ? 'tufa_d' : TUFAS[Math.floor(g(3) * 2.99)], x + Math.cos(angle) * out, z + Math.sin(angle) * out, scale, 0.04, 0.04 * scale, 0.95 + 0.15 * g(4), g(5) * 6.28, g(6) * 2 - 1);
     }
   }
 

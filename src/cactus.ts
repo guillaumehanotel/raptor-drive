@@ -206,6 +206,25 @@ function mound(shape: Shape, spires: Spire[], fine: boolean): void {
   }
 }
 
+const LIME = new THREE.Color(0xe6dccb);
+/**
+ * A concretion of the salt lakes: towers of salt and lime that grew around a spring under the water, and stand in the
+ * dry now. Knobbly, stacked, never plumb; paler than the crust it stands on, ringed with the ochre of its layers.
+ */
+function tufa(shape: Shape, spires: Spire[], fine: boolean, ribs = 10): void {
+  for (const { x, z, height, girth, lean, turn } of spires) {
+    const out = new THREE.Vector3(Math.cos(turn), 0, Math.sin(turn));
+    const path = [-0.08, 0.05, 0.16, 0.28, 0.4, 0.52, 0.64, 0.76, 0.88, 0.97].map((t) => new THREE.Vector3(x, height * t, z).addScaledVector(out, lean * height * (t * t + 0.12 * Math.sin(t * 9 + turn))));
+    const from = shape.colors.length;
+    limb(shape, path, new THREE.Vector3().crossVectors(UP, out).normalize(), (t) => girth * (1.15 - 0.78 * t ** 0.9) * (1 + 0.18 * Math.sin(t * 13 + turn * 5) + 0.11 * Math.sin(t * 29 + turn)), ribs, fine, LIME);
+    // It grew by layers: rings of ochre where the spring ran with iron, most of them near the foot, and a rusty skirt.
+    for (let k = from; k < shape.colors.length; k += 3) {
+      const t = Math.max(0, shape.points[k + 1] / height), ring = 0.5 + 0.5 * Math.sin(t * 31 + turn * 7), rust = (1 - smooth(Math.min(1, Math.max(0, (t - 0.05) / 0.55)))) * 0.75 + 0.3 * ring * ring * (1 - 0.6 * t);
+      shape.colors[k] *= 1 - 0.14 * rust; shape.colors[k + 1] *= 1 - 0.36 * rust; shape.colors[k + 2] *= 1 - 0.55 * rust;
+    }
+  }
+}
+
 /** A hummock of spinifex: a dome of stiff golden blades, the grass of the red deserts. */
 function hummock(shape: Shape, seed: number, width: number, fine: boolean): void {
   const leaves = fine ? 44 : 12, way = new THREE.Vector3(), heart = new THREE.Vector3();
@@ -249,6 +268,21 @@ const MODELS: Record<string, (shape: Shape, fine: boolean) => void> = {
     { x: 0, z: 0, height: 1, girth: 0.21, lean: 0.05, turn: 2.2 }, { x: 0.2, z: 0.08, height: 0.56, girth: 0.14, lean: 0.12, turn: 0.3 }, { x: -0.1, z: -0.2, height: 0.36, girth: 0.12, lean: 0.1, turn: 4.4 },
   ], fine),
   mound_c: (shape, fine) => mound(shape, [{ x: 0, z: 0, height: 0.62, girth: 0.3, lean: 0.03, turn: 1.1 }, { x: 0.24, z: -0.1, height: 0.4, girth: 0.17, lean: 0.14, turn: 5.6 }], fine),
+  tufa_a: (shape, fine) => tufa(shape, [
+    { x: 0, z: 0, height: 1, girth: 0.2, lean: 0.06, turn: 0.9 }, { x: 0.24, z: 0.1, height: 0.55, girth: 0.15, lean: 0.1, turn: 2.8 }, { x: -0.16, z: 0.2, height: 0.34, girth: 0.13, lean: 0.08, turn: 4.9 },
+  ], fine),
+  tufa_b: (shape, fine) => tufa(shape, [
+    { x: -0.1, z: 0, height: 1, girth: 0.17, lean: 0.1, turn: 3.4 }, { x: 0.16, z: -0.06, height: 0.78, girth: 0.16, lean: 0.09, turn: 0.2 }, { x: 0.05, z: 0.24, height: 0.3, girth: 0.14, lean: 0.05, turn: 1.7 },
+  ], fine),
+  tufa_c: (shape, fine) => tufa(shape, [
+    { x: 0, z: 0, height: 0.5, girth: 0.3, lean: 0.03, turn: 1.3 }, { x: 0.3, z: 0.12, height: 0.36, girth: 0.16, lean: 0.12, turn: 0.4 },
+    { x: -0.26, z: -0.14, height: 0.28, girth: 0.15, lean: 0.1, turn: 3.9 }, { x: 0.02, z: -0.3, height: 0.2, girth: 0.13, lean: 0.06, turn: 5.5 },
+  ], fine),
+  // (The colossus of a field: a tower as high as a house of several floors, lesser ones against its foot.)
+  tufa_d: (shape, fine) => tufa(shape, [
+    { x: 0, z: 0, height: 1, girth: 0.17, lean: 0.07, turn: 2.1 }, { x: 0.2, z: 0.06, height: 0.7, girth: 0.13, lean: 0.1, turn: 0.5 }, { x: -0.12, z: 0.17, height: 0.46, girth: 0.12, lean: 0.12, turn: 4.2 },
+    { x: -0.16, z: -0.14, height: 0.3, girth: 0.11, lean: 0.08, turn: 3.3 }, { x: 0.1, z: -0.2, height: 0.22, girth: 0.1, lean: 0.05, turn: 5.6 },
+  ], fine, 14),
   spinifex_a: (shape, fine) => hummock(shape, 1, 1, fine),
   spinifex_b: (shape, fine) => { hummock(shape, 4, 0.8, fine); hummock(shape, 9, 0.55, fine); },
 };
