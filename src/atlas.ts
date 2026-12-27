@@ -323,7 +323,8 @@ export abstract class Atlas {
         const sand = patch * (0.32 + lane.wear) * damage;
         const hole = lane.wear * damage * smoothstep(0.34, 0.56, perlin(x / 5, z / 5, this.seed + 42));
         const median = w > 10 ? smoothstep(1.7, 0.8, d) : 0;
-        const mask = smoothstep(w + 1, w - 1, d + a * 0.55) * (1 - median);
+        // (From generation 5 on the strip in the middle is drawn by the ground shader: narrower than the grid, it came out in teeth.)
+        const mask = smoothstep(w + 1, w - 1, d + a * 0.55) * (this.scenic ? 1 : 1 - median);
         const lost = lane.lost ? lane.lost(x, z) : 0;
         p.road = mask * Math.max(0, 1 - sand - hole * 0.65) * (1 - lost);
         p.width = lane.dirt ? -w : w;

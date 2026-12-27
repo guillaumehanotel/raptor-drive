@@ -18,6 +18,7 @@
 // deserts of world 177, always the same ones, and shows each from the driving camera. What the world is like on
 // average, and not at its best. [--reach 2600] m around each desert, [--hour 16.6].
 // --drive "x,z,heading …" does the same for places given by hand (heading in degrees, 0 = toward +z).
+// --pages 3 plays the game in several windows at once, each taking its share of the scenes (3 from nine scenes on).
 // Events do not start by themselves here (?event=none): only what a scene asks for happens.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
@@ -28,7 +29,7 @@ const args = process.argv.slice(2), flag = (name, fallback) => { const i = args.
 const has = (name) => { const i = args.indexOf('--' + name); if (i >= 0) args.splice(i, 1); return i >= 0; };
 const build = flag('build', 'dist'), only = flag('only', ''), [width, height] = flag('size', '1920x1080').split('x').map(Number), integrated = has('integrated'), list = has('list');
 const scouted = flag('scout', ''), away = Number(flag('away', 600)), scoutHour = Number(flag('hour', 16.6)), eye = Number(flag('up', 1.7));
-const forced = Number(flag('gen', 0)), roads = Number(flag('roads', 0)), reach = Number(flag('reach', 2600)), driven = flag('drive', '');
+const forced = Number(flag('gen', 0)), roads = Number(flag('roads', 0)), reach = Number(flag('reach', 2600)), driven = flag('drive', ''), windows = Number(flag('pages', 0));
 const url = flag('url', ''), looks = flag('looks', '').split(',').filter(Boolean), query = [flag('query', ''), looks.length ? 'environment-lab' : ''].filter(Boolean).join('&');
 const out = args[0] ?? 'bench-results/reference';
 const library = JSON.parse(await readFile(new URL('./reference-scenes.json', import.meta.url), 'utf8'));
@@ -173,15 +174,20 @@ await mkdir(out, { recursive: true });
 const server = url ? null : await preview({ logLevel: 'error', build: { outDir: build }, preview: { host: '127.0.0.1', port: 0 } });
 const browser = await launchOnCard({ integrated });
 try {
-  const page = await browser.newPage({ viewport: { width, height } }), errors = new Set();
-  page.setDefaultTimeout(120000);
-  page.on('pageerror', (e) => errors.add('ERR ' + e.message));
-  page.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall|AudioContext|radio|Radio|deprecated|net::|preload/i.test(m.text())) errors.add('console ' + m.text().slice(0, 300)); });
-  await page.addInitScript(() => { localStorage.setItem('raptor-drive:zombies', 'off'); localStorage.setItem('raptor-drive:view-distance', '1200'); });
-  const first = scenes[0], address = url || server.resolvedUrls.local[0];
-  await page.goto(`${address}?seed=${first.seed}&gen=${first.gen}&hour=${first.hour}&event=none${query ? '&' + query : ''}`);
-  await page.waitForFunction(() => window.__game && !document.body.classList.contains('rehearsal'));
-  await page.evaluate(() => { const g = window.__game; g.menu.play(); g.menu.update(0, 0, g.daylight.hour, 10); });
+  const errors = new Set(), first = scenes[0], address = url || server.resolvedUrls.local[0];
+  const open = async () => {
+    // (A context of its own: a window that is not in front would not be drawn.)
+    const page = await (await browser.newContext({ viewport: { width, height } })).newPage();
+    page.setDefaultTimeout(120000);
+    page.on('pageerror', (e) => errors.add('ERR ' + e.message));
+    page.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall|AudioContext|radio|Radio|deprecated|net::|preload/i.test(m.text())) errors.add('console ' + m.text().slice(0, 300)); });
+    await page.addInitScript(() => { localStorage.setItem('raptor-drive:zombies', 'off'); localStorage.setItem('raptor-drive:view-distance', '1200'); });
+    await page.goto(`${address}?seed=${first.seed}&gen=${first.gen}&hour=${first.hour}&event=none${query ? '&' + query : ''}`);
+    await page.waitForFunction(() => window.__game && !document.body.classList.contains('rehearsal'));
+    await page.evaluate(() => { const g = window.__game; g.menu.play(); g.menu.update(0, 0, g.daylight.hour, 10); });
+    return page;
+  };
+  const page = await open();
   if (roads) {
     // One anchor per desert: the first place of the library that is wholly in it.
     const anchors = [], gen = forced || 5;
@@ -216,7 +222,7 @@ try {
     process.exitCode = 0;
   }
   const made = [], tiles = [], columns = looks.length || Math.min(4, scenes.length), cell = { width: 640, height: Math.round(640 * height / width) };
-  for (const [n, scene] of scouted ? [] : scenes.entries()) {
+  const take = async (page, n, scene) => {
     await page.evaluate(arrange, scene);
     await page.waitForTimeout(scene.wait * 1000);
     // A weather that comes from afar: the picture waits for it.
@@ -249,8 +255,15 @@ try {
       tiles.push({ input: await sharp(picture).resize(cell.width, cell.height).toBuffer(), left: (at % columns) * cell.width, top: Math.floor(at / columns) * cell.height });
     }
     if (still) await page.evaluate(() => { const g = window.__game; g.renderer.setAnimationLoop(g.frame); });
-    made.push({ ...scene, file, link: `?seed=${scene.seed}&gen=${scene.gen}&hour=${scene.hour}${scene.event ? `&event=${scene.event}` : ''}`, found });
+    made[n] = ({ ...scene, file, link: `?seed=${scene.seed}&gen=${scene.gen}&hour=${scene.hour}${scene.event ? `&event=${scene.event}` : ''}`, found });
     console.log(`${scene.name}: ${found.calls} appels, ${Math.round(found.triangles / 1000)}k triangles, brume à ${found.fog} m, ${found.speed} km/h${found.events.length ? ', ' + found.events.join(' ; ') : ''}`);
+  };
+  if (!scouted) {
+    const queue = [...scenes.entries()], count = Math.min(windows || (scenes.length > 8 ? 3 : 1), scenes.length);
+    await Promise.all(Array.from({ length: count }, async (_, k) => {
+      const own = k ? await open() : page;
+      for (let next = queue.shift(); next; next = queue.shift()) await take(own, ...next);
+    }));
   }
   if (!scouted) {
     await sharp({ create: { width: cell.width * columns, height: cell.height * Math.ceil(tiles.length / columns), channels: 3, background: '#000' } }).composite(tiles).jpeg({ quality: 88 }).toFile(`${out}/sheet.jpg`);

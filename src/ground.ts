@@ -567,6 +567,9 @@ ${mixed ? 'vBiomeA = biomeA; vBiomeB = biomeB.xy;' : ''}`);
           coverage = max(coverage, smoothstep(0.025, 0.55, vRoute.x) * inside * (0.88 + 0.12 * salt));
         }
         #endif
+        // The strip of ground between the two ways of a wide road.
+        float strip = 1.35 * smoothstep(10.0, 10.8, vRoute.z);
+        if (strip > 0.0) coverage *= smoothstep(strip - 0.35, strip, abs(vRoute.y) + 0.5 * ragged * strip);
         float asphalt = vRoute.z > 0.0 ? coverage : 0.0;
         sandy *= 1.0 - asphalt;
         vec2 rut = vec2(0.0);
