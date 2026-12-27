@@ -13,7 +13,7 @@ export class Body {
   readonly mid: THREE.SkinnedMesh;
 
   constructor(readonly blueprint: Blueprint) {
-    const look = materials();
+    const look = blueprint.look ?? materials();
     this.skeleton = skeleton(blueprint);
     this.root.add(this.skeleton.bones[0]);
     this.near = this.skin(blueprint.near, look.near);
@@ -45,8 +45,8 @@ export class Body {
 
   /** What it is doing right now, onto its bones. `keep`: 0..1, how much of the pose held is still in it. */
   pose(motion: Motion, keep = 0): void {
-    const { species, genome, poser } = this.blueprint, { bones } = this.skeleton;
-    species.pose(poser, genome, motion);
+    const { poser } = this.blueprint, { bones } = this.skeleton;
+    this.blueprint.pose(motion);
     poser.apply(bones);
     if (keep > 0 && this.held.length) for (let i = 0; i < bones.length; i++) {
       bones[i].quaternion.slerp(this.held[i].q, keep);

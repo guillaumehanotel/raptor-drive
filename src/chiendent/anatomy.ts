@@ -83,7 +83,8 @@ export interface LooseSpec {
 
 /** Everything that follows from a genome before any triangle: bones, steps, physical pieces, sizes. */
 export interface Design {
-  plan: Plan;
+  /** `bestiary`: drawn elsewhere, read from a file. */
+  plan: Plan | 'bestiary';
   bones: BoneSpec[];
   legs: LegSpec[];
   parts: PartSpec[];

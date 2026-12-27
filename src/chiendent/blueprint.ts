@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { Poser, type Design, type Species } from './anatomy';
+import { Poser, type Design, type Motion, type Species } from './anatomy';
 import { conceive, problems, type Genome, type Plan } from './genome';
+import type { Look } from './paint';
 import { Sculpt } from './sculpt';
 import { BEET } from './species/beet';
 import { SPIDER } from './species/spider';
@@ -23,11 +24,17 @@ export function unfit(genome: Genome): string[] {
   return found.length ? found : species.flaws(genome, species.design(genome));
 }
 
-/** Everything shared by the creatures grown from one genome: their three meshes, their bones at rest, their sizes. */
+/** Everything shared by the creatures of one kind: their three meshes, their bones at rest, their sizes, how they move. */
 export interface Blueprint {
-  genome: Genome;
-  species: Species;
   design: Design;
+  /** m/s at which it usually wanders and chases. */
+  pace: { walk: number; chase: number };
+  /** What it does at that moment, into `poser`. */
+  pose(motion: Motion): void;
+  /** Its own matter, when it is not the painted sheet of the Chiendent. */
+  look?: Look;
+  /** Moments of each movement kept for the hordes, 16 unless told. */
+  frames?: number;
   /** From close, at mid distance, in a horde. */
   near: THREE.BufferGeometry;
   mid: THREE.BufferGeometry;
@@ -40,13 +47,19 @@ export interface Blueprint {
   sphere: THREE.Sphere;
 }
 
+/** One of the Chiendent: it comes from a genome. */
+export interface Grown extends Blueprint {
+  genome: Genome;
+  species: Species;
+}
+
 /** The most triangles a creature may have: from close, at mid distance, in a horde. */
 export const BUDGET = [4500, 1800, 700];
 /** What a creature too heavy for its budget saves on its round shapes, step after step: a body full of leaves that also wears three things. */
 const THRIFT = [0, 0.12, 0.24, 0.36];
 
 /** Grows a genome, pausing between its pieces so that nothing holds an image for long. */
-export function* draft(genome: Genome): Generator<void, Blueprint, void> {
+export function* draft(genome: Genome): Generator<void, Grown, void> {
   const species = SPECIES[genome.plan], design = species.design(genome), meshes: THREE.BufferGeometry[] = [];
   for (const [level, detail] of [1, 0.5, 0.25].entries()) {
     let sculpt = new Sculpt();
@@ -60,18 +73,21 @@ export function* draft(genome: Genome): Generator<void, Blueprint, void> {
   }
   const [near, mid, far] = meshes;
   near.computeBoundingSphere();
+  const poser = new Poser(design);
   // Arms thrown forward, a tail raised, a leap: wider than at rest.
   const sphere = new THREE.Sphere(near.boundingSphere!.center.clone(), near.boundingSphere!.radius * 1.4 + 0.15);
   for (const mesh of meshes) mesh.boundingSphere = sphere.clone();
   return {
     genome, species, design, near, mid, far, sphere,
     inverses: design.bones.map((bone) => new THREE.Matrix4().makeTranslation(-bone.at.x, -bone.at.y, -bone.at.z)),
-    poser: new Poser(design),
+    poser,
+    pace: { walk: genome.behavior.pace, chase: genome.behavior.rush },
+    pose: (motion) => species.pose(poser, genome, motion),
   };
 }
 
 /** The same, in one go: for tools and tests. */
-export function grow(genome: Genome): Blueprint {
+export function grow(genome: Genome): Grown {
   const steps = draft(genome);
   for (;;) { const step = steps.next(); if (step.done) return step.value; }
 }

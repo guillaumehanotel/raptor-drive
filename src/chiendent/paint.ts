@@ -111,18 +111,26 @@ function sheet(): HTMLCanvasElement {
   return canvas;
 }
 
-let look: { near: THREE.MeshStandardMaterial; far: THREE.MeshLambertMaterial; map: THREE.CanvasTexture } | undefined;
+/** What a creature is drawn with: from close, then further, both over the same picture. */
+export interface Look { near: THREE.MeshStandardMaterial; far: THREE.MeshLambertMaterial; map: THREE.Texture }
 
-/** One matter for every creature of the Chiendent, close and far: one program each, whatever the species. */
-export function materials() {
-  if (look) return look;
-  const map = new THREE.CanvasTexture(sheet());
-  map.colorSpace = THREE.SRGBColorSpace;
-  const near = new THREE.MeshStandardMaterial({ name: 'Chiendent', map, vertexColors: true, roughness: 0.88, metalness: 0 });
-  const far = new THREE.MeshLambertMaterial({ name: 'Chiendent au loin', map, vertexColors: true });
+/** Two matters over a picture, in the light of the game: one program each, whatever the picture. */
+export function look(name: string, map: THREE.Texture, side: THREE.Side = THREE.FrontSide): Look {
+  const near = new THREE.MeshStandardMaterial({ name, map, vertexColors: true, roughness: 0.88, metalness: 0 });
+  const far = new THREE.MeshLambertMaterial({ name: `${name} au loin`, map, vertexColors: true, side });
   for (const material of [near, far]) {
     material.onBeforeCompile = shader => characterLight(shader);
     material.customProgramCacheKey = () => 'chiendent-skin';
   }
-  return (look = { near, far, map });
+  return { near, far, map };
+}
+
+let shared: Look | undefined;
+
+/** One matter for every creature of the Chiendent, close and far, whatever the species. */
+export function materials(): Look {
+  if (shared) return shared;
+  const map = new THREE.CanvasTexture(sheet());
+  map.colorSpace = THREE.SRGBColorSpace;
+  return (shared = look('Chiendent', map));
 }

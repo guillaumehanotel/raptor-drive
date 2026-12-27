@@ -3,7 +3,7 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import type { Blueprint } from './chiendent/blueprint';
 
 export type Mode = 'idle' | 'walk' | 'chase' | 'roar' | 'attack';
-export type Family = 'zombie' | 'uruk' | 'wilted' | 'beet' | 'spider' | 'thistle';
+export type Family = 'zombie' | 'uruk' | 'wilted' | 'beet' | 'spider' | 'thistle' | 'bestiary';
 
 /** `rate` gives the playback speed at a walking speed (m/s). */
 interface Clip { name: string; rate(speed: number): number }

@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Mode } from '../anatomy';
 import bank from '../bank.json';
 import type { Body } from '../body';
-import { born, SPECIES, unfit, type Blueprint } from '../blueprint';
+import { born, SPECIES, unfit, type Grown } from '../blueprint';
 import { breedOf } from '../breed';
 import { complete, copy, decode, encode, repair, SECTIONS, type Gene, type Genome, type Plan, type Section } from '../genome';
 import { roster } from '../roster';
@@ -18,7 +18,7 @@ export interface Bench {
   ground: THREE.Object3D;
   sun: THREE.DirectionalLight;
   state: { mode: Mode; pace: number; playing: boolean; speed: number; silhouette: boolean; wire: boolean; level: number; rest: boolean; advance: boolean };
-  readonly shown: { body: Body; blueprint: Blueprint; phase: number; x: number; busy?: boolean }[];
+  readonly shown: { body: Body; blueprint: Grown; phase: number; x: number; busy?: boolean }[];
   show(genomes: Genome[], gap?: number, across?: number): string[][];
   frame(dt: number): void;
   /** Called in place of the pictures of the page, once per image. */

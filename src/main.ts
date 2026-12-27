@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { fetchModel, loadModel, parseModel, prefetch, stock, tidyModels } from './loading';
 import { count, failLoading, megabytes, reveal, Step } from './loading-screen';
+import { CHARACTERS } from './bestiary/characters';
 import { Zombies } from './zombies';
 import { BREEDS } from './breeds';
 import { Rider } from './rider';
@@ -149,7 +150,7 @@ async function main(): Promise<void> {
     scenery: new Step('download', 'Décor', megabytes),
     car: new Step('download', NAMES[car].full, megabytes),
     // The Chiendent grows here, from nothing: only the others are downloaded.
-    zombies: Zombies.wanted(!!bench) && Zombies.kind() === 'classic' ? new Step('download', 'Zombies et Uruk-hai', megabytes) : null,
+    zombies: Zombies.wanted(!!bench) && Zombies.kind() !== 'chiendent' ? new Step('download', 'Créatures', megabytes) : null,
     terrain: new Step('terrain', 'Terrain', count('zones')),
     materials: new Step('materials', 'Matières', count('compilées')),
     display: new Step('display', 'Premier affichage', count('objets')),
@@ -158,7 +159,7 @@ async function main(): Promise<void> {
   prefetch(`${car}.glb`, steps.car);
   prefetch('pete.glb', steps.car);
   if (!bench && !rules) for (const file of [PETE_FILE, REVOLVER_FILE]) prefetch(file, steps.car);
-  if (steps.zombies) for (const { file } of BREEDS) prefetch(file, steps.zombies);
+  if (steps.zombies) for (const file of Zombies.kind() === 'classic' ? BREEDS.map((breed) => breed.file) : CHARACTERS.map(({ id }) => `bestiary/${id}.glb`)) prefetch(file, steps.zombies);
   const tuning = bench || rules ? Promise.resolve([]) : loadStations();
   await RAPIER.init();
 

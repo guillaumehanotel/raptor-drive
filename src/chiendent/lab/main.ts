@@ -7,7 +7,7 @@ import { Figure } from '../../player/figure';
 import { Rider } from '../../rider';
 import type { Mode } from '../anatomy';
 import { Body } from '../body';
-import { born, discard, grow, unfit, type Blueprint } from '../blueprint';
+import { born, discard, grow, unfit, type Grown } from '../blueprint';
 import { decode, encode, type Genome, type Plan } from '../genome';
 
 const query = new URLSearchParams(location.search);
@@ -51,7 +51,7 @@ animator.begin();
 animator.update(walk, 1 / 60);
 
 /** `busy`: something else holds its bones for now, a trial of the desk. */
-interface Shown { body: Body; blueprint: Blueprint; phase: number; x: number; busy?: boolean }
+interface Shown { body: Body; blueprint: Grown; phase: number; x: number; busy?: boolean }
 let shown: Shown[] = [];
 const state = { mode: 'idle' as Mode, pace: 0, playing: true, speed: 1, silhouette: false, wire: false, level: 0, clock: 0, rest: false, advance: false };
 const black = new THREE.MeshBasicMaterial({ color: 0x0b0b0b });

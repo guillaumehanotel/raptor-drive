@@ -1,11 +1,11 @@
 import type { Breed } from '../breeds';
-import type { Blueprint } from './blueprint';
+import type { Grown } from './blueprint';
 
 const still = () => 1;
 const clip = (name: string) => ({ name, rate: still });
 
 /** What the rules of the game need to know about the creatures grown from one genome. Their clips are only names: they move by themselves. */
-export function breedOf(blueprint: Blueprint): Breed {
+export function breedOf(blueprint: Grown): Breed {
   const { design, genome } = blueprint, { behavior } = genome, { plan } = design;
   const pace = behavior.pace, rush = behavior.rush;
   const common = {

@@ -2,7 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import type { Blood } from '../../blood';
 import type { Body } from '../body';
-import type { Blueprint } from '../blueprint';
+import type { Grown } from '../blueprint';
 import { breedOf } from '../breed';
 import { Carcass, limbs } from '../carcass';
 
@@ -32,7 +32,7 @@ export interface Outcome {
 }
 
 /** A creature and what holds it, as the trials need them. */
-export interface Subject { body: Body; blueprint: Blueprint }
+export interface Subject { body: Body; blueprint: Grown }
 
 /**
  * What happens to a creature of the laboratory when something hits it: the same articulated body as in the game, on flat
