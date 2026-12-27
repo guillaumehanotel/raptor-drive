@@ -21,6 +21,6 @@ export const LABS: Lab[] = [
   { id: 'architecture-lab', name: 'Bâtiments', about: 'Les pièces dont les villes sont faites, réglables une à une.', state: 'Jouable', ready: true, links: [['La gamme', 'piece=all&hour=17'], ['La boulangerie, au soir', 'piece=bakery&hour=19.2']], load: () => import('./architecture') },
   { id: 'world-lab', name: 'Carte du monde fini', about: 'Un monde avec des bords : routes, villes, distances et durées de trajet.', state: 'Essai', keeps: ['jpl-realm'], load: () => import('./world') },
   { id: 'adventure-lab', name: 'Les outils de Pete', about: 'Grappin, treuil, objets à porter, santé.', state: 'Essai', keeps: ['jpl-tools'], load: () => import('./adventure') },
-  { id: 'driving-lab', name: 'Conduite du mode Histoire', about: 'Un boost qui se vide, des tournées et des chronos.', state: 'Essai', keeps: ['jpl-driving'], load: () => import('./driving') },
-  { id: 'garage-lab', name: 'Le garage de Pete', about: 'Son atelier, son bureau et sa carte murale.', state: 'Essai', keeps: ['jpl-garage'], load: () => import('./garage') },
+  { id: 'driving-lab', name: 'Conduite du mode Histoire', about: 'Un boost qui se vide, des tournées et des chronos.', state: 'Jouable', ready: true, links: [['Le canyon', 'round=canyon'], ['Les dunes', 'round=dunes'], ['Le lac salé', 'round=salt']], keeps: ['jpl-driving'], load: () => import('./driving') },
+  { id: 'garage-lab', name: 'Le garage de Pete', about: 'Entrer en voiture, lever le véhicule, lire la carte, dormir dans le hamac.', state: 'Jouable', ready: true, keeps: ['jpl-garage'], links: [['De nuit', 'hour=21.5'], ['Sur le pont', 'mode=orbit&lift=1&hour=12'], ['Le coin de Pete', 'mode=walk&at=bed&hour=19.5']], load: () => import('./garage') },
 ];

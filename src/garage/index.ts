@@ -2,7 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import * as parts from '../architecture/garage-parts';
 import { BAY, BED, CROWN, DESK, FLOWER, GATE, HALL, HAT, HATCH, MAP, SIGN, type Souvenir, SOUVENIRS, type Spot, SWITCH, WING } from '../architecture/garage-parts';
-import { Mood } from '../architecture/material';
+import { Mood, receiveVolume } from '../architecture/material';
 import { Builder } from '../architecture/mesh';
 import { Model } from '../architecture/model';
 import type { Action } from '../labs/actions';
@@ -189,7 +189,7 @@ export class Garage implements Part {
     const mapLabel = () => (this.view ? 'Reculer' : 'Regarder la carte');
     const gate = () => (this.gate.open ? 'Fermer la porte' : 'Ouvrir la porte'), turn = () => { this.gate.set(!this.gate.open); };
     for (const z of [0.35, -HALL.wall - 0.35]) add(frame.out(GATE.w / 2 + 0.42, 0.5, z), 1.35, gate, turn);
-    add(frame.out(0, 0.6, GATE.z), 10, gate, turn, { who: 'vehicle', ready: () => { const p = frame.into(hero.position, this.spare); return Math.abs(p.x) < 4.5 && p.z > -12 && Math.abs(this.arena.vehicle.speed) < 12; } });
+    add(frame.out(0, 0.6, GATE.z), 22, gate, turn, { who: 'vehicle', ready: () => { const p = frame.into(hero.position, this.spare); return Math.abs(p.x) < 4.5 && p.z > -12 && Math.abs(this.arena.vehicle.speed) < 12; } });
     add(frame.out(BAY.post + 0.5, 0.5, BAY.z), 1.5, () => (this.lift.up ? 'Descendre le pont' : 'Monter le pont'), () => { this.lift.set(!this.lift.up); }, { ready: () => this.lift.up || this.lift.ready() });
     add(frame.out(SWITCH[0], 0.6, SWITCH[2]), 1.35, () => (this.lamps ? 'Éteindre les lampes' : 'Allumer les lampes'), () => { this.light(!this.lamps); this.arena.sound.play('latch', frame.out(...SWITCH, this.spare), 0.5, 5, 1.7); });
     add(spots.radio.at, 1.0, () => (this.radio ? 'Éteindre la radio' : 'Allumer la radio'), () => { this.playRadio(!this.radio); this.arena.sound.play('latch', spots.radio.at, 0.4, 4, 1.9); });
@@ -223,7 +223,7 @@ export class Garage implements Part {
 
   update(dt: number, alpha: number): void {
     const { arena, mood } = this, { uClock, uPower } = mood.uniforms, { night } = arena.daylight;
-    const auto = Math.min(1, 0.22 + night * 0.95), wanted = !this.lamps ? 0 : this.forced ? Math.max(0.8, auto) : auto;
+    const auto = Math.min(1, 0.38 + night * 0.7), wanted = !this.lamps ? 0 : this.forced ? Math.max(0.8, auto) : auto;
     uPower.value += (wanted - uPower.value) * (1 - Math.exp(-7 * dt));
     this.glass.material.emissiveIntensity = Math.max(0, uPower.value - 0.22) * night * 0.55;
     if (arena.focus.distanceToSquared(this.frame.at) > FAR ** 2) { this.wireless.update(arena.camera.position); return; }
@@ -251,7 +251,7 @@ export class Garage implements Part {
     this.night = null;
     root.rotation.set(0, 0, 0);
     controls.enabled = true;
-    hero.stand(this.spots.bed.at, this.spots.bed.heading + Math.PI);
+    hero.stand(this.spots.bed.at, this.spots.bed.heading);
     this.show(null);
     this.onSleep?.(own.hours);
   }
@@ -289,7 +289,8 @@ export class Garage implements Part {
   dispose(): void {
     if (this.gone) return;
     this.gone = true;
-    const { arena } = this;
+    const { arena } = this, { character } = arena.hero;
+    character.support = character.struck = null; // he may have stood on what goes away
     for (const action of this.actions) arena.actions.remove(action);
     if (this.night) { arena.controls.enabled = true; arena.hero.figure.root.rotation.set(0, 0, 0); }
     if (this.view === 'map') arena.hero.figure.show(true);
@@ -309,6 +310,23 @@ export class Garage implements Part {
   }
 }
 const NO_TURN = { x: 0, y: 0, z: 0, w: 1 };
+
+/** Pete and his vehicle take the shade of the roofs and the light of the lamps too. Once, before the first image: their materials follow this mood alone. */
+export function underLamps(mood: Mood, ...roots: THREE.Object3D[]): void {
+  const done = new Set<THREE.Material>();
+  for (const root of roots) root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    for (const material of [o.material].flat() as THREE.Material[]) {
+      if (done.has(material) || !(material instanceof THREE.MeshStandardMaterial || material instanceof THREE.MeshLambertMaterial)) continue;
+      done.add(material);
+      const before = material.onBeforeCompile, key = material.customProgramCacheKey.call(material);
+      material.onBeforeCompile = (shader, renderer) => { before.call(material, shader, renderer); receiveVolume(shader, mood); };
+      material.customProgramCacheKey = () => `${key}-lamps`;
+      material.defines = { ...material.defines, LAMPLIT: 1 };
+      material.needsUpdate = true;
+    }
+  });
+}
 
 export const buildGarage = (arena: Arena, options: GarageOptions): Garage => new Garage(arena, options);
 

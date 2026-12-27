@@ -86,11 +86,12 @@ export async function wallMap(realm: Realm | null, notes: MapNotes = {}, sheet =
     c.globalAlpha = 1;
   }
   c.setLineDash([]);
+  const taken: [number, number, number, number][] = [];
   // The name of each desert, in its middle.
   const middle = new Map<Desert, [x: number, z: number, n: number]>();
   for (let z = -height / 2; z < height / 2; z += height / 24) for (let x = -width / 2; x < width / 2; x += width / 24) { if (!realm.inside(x, z)) continue; const own = realm.regionAt(x, z), sum = middle.get(own) ?? [0, 0, 0]; middle.set(own, [sum[0] + x, sum[1] + z, sum[2] + 1]); }
-  for (const [desert, [x, z, n]] of middle) { const [u, v] = at(x / n, z / n); c.globalAlpha = 0.8; text(REGION_NAMES[desert].toUpperCase(), u, v, 40, INK, 'center', 7); c.globalAlpha = 1; }
-  const taken: [number, number, number, number][] = [], known = notes.known ?? (() => true);
+  for (const [desert, [x, z, n]] of middle) { const [u, v] = at(x / n, z / n); const name = REGION_NAMES[desert].toUpperCase(); c.globalAlpha = 0.8; text(name, u, v, 40, INK, 'center', 7); c.globalAlpha = 1; const w = c.measureText(name).width; taken.push([u - w / 2, v - 34, w, 40]); }
+  const known = notes.known ?? (() => true);
   const free = (x: number, y: number, w: number, h: number) => !taken.some(([a, b, p, q]) => x < a + p && a < x + w && y < b + q && b < y + h);
   for (const category of ['capital', 'city', 'town', 'village', 'relay'] as const) for (const place of realm.places) {
     if (place.category !== category || !known(place.id)) continue;

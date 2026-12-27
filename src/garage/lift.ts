@@ -50,7 +50,7 @@ export class Lift {
     return Math.abs(nose.z) > 0.96;
   }
   set(up: boolean): boolean {
-    if (up && !this.held && !this.ready()) { this.arena.say('Le véhicule doit être entre les deux colonnes'); return false; }
+    if (up && !this.held && !this.ready()) { this.arena.say(this.arena.hero.out ? 'Le véhicule doit être entre les deux colonnes' : 'Descendez d’abord du véhicule'); return false; }
     if (up !== this.raising) this.arena.sound.play('latch', this.frame.out(BAY.post, 1.2, BAY.z, this.spot), 0.7, 8);
     this.raising = up;
     return true;

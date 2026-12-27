@@ -179,9 +179,12 @@ export function workshop(b: Builder): void {
   const F = HALL.floor, right = HALL.w / 2 - 0.38;
   // Paint on the floor: where the wheels go.
   for (const s of [-1, 1]) flat(b, [s * 1.45, F, -5.6], () => b.slab(rectangle(0.1, 9.6), 0.004, { color: P.gold, kind: 'plain', bevel: 0, front: true, ...ghost }));
-  for (let k = 0; k < 7; k++) flat(b, [-1.35 + k * 0.45, F, -10.5], () => b.slab([[-0.2, -0.11], [0, -0.11], [0.2, 0.11], [0, 0.11]], 0.004, { color: P.gold, kind: 'plain', bevel: 0, front: true, ...ghost }));
+  for (let k = 0; k < 7; k++) flat(b, [-1.35 + k * 0.45, F, -10.8], () => b.slab([[-0.2, -0.11], [0, -0.11], [0.2, 0.11], [0, 0.11]], 0.004, { color: P.gold, kind: 'plain', bevel: 0, front: true, ...ghost }));
   flat(b, [0, F, BAY.z], () => b.slab(rectangle(1.1, 3.4, 0.1), 0.006, { color: 0x4a403a, kind: 'metal', bevel: 0, front: true, ...ghost }));
   for (let k = 0; k < 11; k++) flat(b, [0, F + 0.006, BAY.z - 1.5 + k * 0.3], () => b.slab(rectangle(0.95, 0.05), 0.006, { color: 0x1c1816, kind: 'plain', bevel: 0, front: true, fine: true, ...ghost }));
+
+  // Two bumpers: the nose against them, the vehicle is between the posts.
+  for (const s of [-1, 1]) b.at([s * 0.62, F, -10.35], 0, () => { b.box(0.16, 0.75, 0.2, { color: P.gold, kind: 'metal' }); b.at([0, 0.14, 0.13], 0, () => b.box(0.26, 0.5, 0.1, { color: 0x2a2422, kind: 'plain', bevel: 0.03 })); });
 
   // The two posts of the lift, joined over the vehicle.
   for (const s of [-1, 1]) b.at([s * BAY.post, F, BAY.z], 0, () => {

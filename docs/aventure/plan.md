@@ -63,8 +63,8 @@ Priorité 0 : 0, B, E, F (un quartier), G, H (grappin, treuil), N. Priorité 1 :
 - [ ] Un outil offensif au moins
 
 ## J. Conduite du mode Histoire (`?driving-lab`)
-- [ ] Boost limité, réserve, recharge
-- [ ] Chronos et tournées, comparaison des tailles de carte
+- [x] Boost limité, réserve, recharge
+- [x] Chronos et tournées, comparaison des tailles de carte
 
 ## K. Univers (`docs/univers/`)
 - [ ] Bible, chronologie, régions, villes, personnages
@@ -72,8 +72,8 @@ Priorité 0 : 0, B, E, F (un quartier), G, H (grappin, treuil), N. Priorité 1 :
 - [ ] Contradictions et décisions à prendre
 
 ## L. Garage (`?garage-lab`)
-- [ ] Lieu visitable, porte, pont élévateur, carte murale
-- [ ] Étude de la personnalisation
+- [x] Lieu visitable, porte, pont élévateur, carte murale
+- [x] Étude de la personnalisation
 
 ## M. Portail (`?labs`)
 - [ ] Vignettes, états, liens, remise à zéro, tablette
