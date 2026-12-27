@@ -9,6 +9,11 @@ Document de travail permanent de la mission « refonte graphique » (consignes d
 Un lot n'est `[x]` que si : le code est écrit, le build passe, **les captures ont été regardées** et comparées à l'avant,
 le coût a été mesuré à réglages comparables, et la décision de garder est notée ici.
 
+**Mission arrêtée le 27/12/2026 et transmise à Codex** : voir [passation-refonte-codex.md](passation-refonte-codex.md).
+Son inventaire (section D) reclasse les lots d'après le code et **fait foi pour leur état**, car plusieurs cases `[ ]`
+ci-dessous ont été couvertes par un autre lot (13, 14, 20, 28, 29, 30, 43, 46, 48, 63). Règle changée le même jour par
+Guillaume : un chantier codé peut être transmis sans que ses captures aient été regardées ; il est alors « à vérifier ».
+
 ## Galerie avant / après
 
 [docs/galerie-refonte/README.md](galerie-refonte/README.md) : une douzaine de scènes de référence, avant (jeu publié)
@@ -265,6 +270,7 @@ matériaux et les ombres.
 | 95 | Nuit de cinéma : falaises et cactus moins éclairés, lune stylisée, voie lactée, brume basse, lueurs | `[~]` | 77 | `16e240d` : moins de lumière du ciel (`ambient.night` 1,2 au lieu de 2,3), exposition de nuit 1,5 au lieu de 1,8, lune plus bleue ; tout ce qui est sombre et n'est pas bleu part vers un gris froid (`src/grade.ts` : avant, seul le rouge y partait, et les cactus restaient vert fluo) ; les parois raides sont assombries de nuit dans le shader du sol (une falaise face à la lune basse était l'objet le plus clair de l'image) ; phares posés plus haut et plus longs (le faisceau rasait le sol et mourait à 15 m, il porte à 60 m). Reste : voie lactée, contre-jour de lune, lueur des fleurs du Chiendent, brume basse. |
 | 96 | Strates moins régulières, surplombs | `[~]` | 41 | `61fb90e`, `src/ground.ts` : les couches peintes sur la roche ne sont plus de niveau, elles ondulent et pendent d'un côté puis de l'autre (trois ondes de 500 m à 3 km, 7 à 11 m d'amplitude). Vu sur la butte étalon : les bandes se courbent sans se décoller des gradins de la paroi. Reste : surplombs (le sol est une grille de hauteurs, un surplomb demande un objet posé). |
 | 97 | Trente lieux tirés au hasard le long de plusieurs trajets, caméra de conduite | `[x]` | | `2d8f032` : `tools/reference-scenes.mjs --roads 30` (cinq lieux de route goudronnée par désert du monde 177, tirage déterministe), `--drive "x,z,cap"` pour un lieu choisi. Mesure la qualité moyenne du monde, pas ses meilleurs endroits. |
+| 98 | Arbustes en relief autour de la caméra (ajouté le 27/12) | `[~]` | 75 | `85dafe6`, **WIP** : `src/cover.ts`, deux lots d'instances des mêmes arbustes (feuillage à moins de 70 m, silhouette jusqu'à 240 m), par contrées et fourrés, dosés par désert, hors des lieux construits. Reste à vérifier : six déserts, nuit, relais à 70 m, vitesse ; coût non mesuré. |
 
 ### Bibliothèque de compositions (lot 89) : où en est chacune
 
@@ -1097,7 +1103,19 @@ node tools/reference-scenes.mjs bench-results/refonte/essais/<nom> --url http://
 - **Quelques matières hors du circuit commun** (`kit-sheet.ts`, le laboratoire des créatures) gardaient l'ancienne
   courbe de tons : branchées sur `installGrade` (`44650e2`), vérifié à l'image dans le laboratoire avec `?look=contrast`.
 
+## Arrêt du 27/12/2026
+
+- Consigne de Guillaume : tout arrêter, sauvegarder, transmettre à Codex, puis privilégier le développement du moteur et
+  des fonctions graphiques, avec des vérifications visuelles regroupées plus tard.
+- La campagne de captures des arbustes (`bench-results/refonte/work/gal-8`) a été coupée à 8 images sur 40, non regardées.
+- Essai abandonné : buissons semés comme objets dans `gather()`, invisibles depuis la route et trop chers (environ 500
+  triangles chacun, appels à `world.place()`). Remplacé par la couverture instanciée. Première forme en boules à facettes
+  abandonnée aussi : elle se lisait comme des choux low-poly.
+- `npm run build` réussit sur `8bcaeda`. Aucune mesure de performance depuis `61fb90e`.
+
 ## Prochaines actions
+
+**Remplacées par la section E de la passation.** Gardées pour mémoire :
 
 Ordre retenu après la critique du 26/12 (composition d'abord, la vue de conduite comme juge) :
 

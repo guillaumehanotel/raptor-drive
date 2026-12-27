@@ -1,5 +1,14 @@
 # Refonte graphique : où reprendre
 
+> **Mission arrêtée le 27/12/2026 à la demande de Guillaume, et transmise à Codex.** Commencer par
+> [passation-refonte-codex.md](passation-refonte-codex.md) : état du dépôt, carte du code, lots classés, backlog, dette,
+> vérifications reportées. Cette fiche garde le fil des étapes et les pièges.
+>
+> - Dernier code : `85dafe6` sur `wip/refonte` (arbustes de `src/cover.ts`, **WIP**, ni entièrement vus ni mesurés).
+> - **Priorité nouvelle** : programmer le moteur et les fonctions graphiques manquantes ; regrouper les vérifications
+>   visuelles plus tard. Une capture non regardée ne bloque plus un chantier codé.
+> - La documentation à jour est sur `wip/refonte` ; celle de `main` s'arrête à `9d5ee4d` (pousser `main` publie le site).
+
 Fiche courte pour une session qui arrive sans mémoire. Le détail est dans [refonte-graphique-suivi.md](refonte-graphique-suivi.md).
 
 ## À lire d'abord, dans cet ordre
@@ -115,7 +124,13 @@ Texte complet à la fin de `docs/mission-refonte-graphique.md`, tableau des note
 - Piège rencontré : dans `Place`, `width` est non nul sur tout le talus d'une route (jusqu'à 118 m du bord), pas
   seulement sur la chaussée. Pour savoir si l'on est sur une route, lire `away` (mètres jusqu'au bord).
 
+- `85dafe6` **arbustes en relief** (`src/cover.ts`, lot 98) : tapis par contrées et fourrés jusqu'à 240 m, deux niveaux de
+  détail, hors des lieux construits. Travail interrompu : détail en section H de la passation.
+- `tools/probes/` : les sondes utiles au générateur, versées pour la reprise.
+
 ## Prochaine action
+
+**Remplacée le 27/12 par le backlog de la passation (section E).** Pour mémoire, l'ordre prévu avant l'arrêt :
 
 Tous les déserts ont été repris une fois. Dans l'ordre : Mojave encore pâle entre ses bois (routes 27 à 29 du
 tirage, scène `mojave-afternoon`), mur de dunes et sable soufflé du Namib, bibliothèque de compositions (lot 89 :
@@ -125,7 +140,7 @@ la caméra de conduite (`--roads 30`), refaire la galerie (`node tools/gallery.m
 
 ## Rappels qui évitent une erreur
 
-- Aucune échéance : la qualité passe avant la vitesse. Une compaction de contexte n'est pas une fin de mission.
+- Aucune échéance : la qualité passe avant la vitesse.
 - Regarder réellement chaque capture avant de conclure. Ne jamais donner une mesure prise en rendu logiciel pour
   représentative, ni inventer un chiffre.
 - La machine de référence (i7-8665U, Intel UHD 620) n'est pas atteignable d'ici : les mesures se prennent sur la tour
