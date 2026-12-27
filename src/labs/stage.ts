@@ -139,7 +139,7 @@ export class Stage implements Arena {
     self.setMode(options.mode ?? 'walk');
     addEventListener('resize', () => self!.resize());
     self.resize();
-    controls.enabled = true;
+    controls.enabled = self.mode !== 'orbit';
     const wake = () => audio.wake();
     addEventListener('pointerdown', wake);
     addEventListener('keydown', wake);
