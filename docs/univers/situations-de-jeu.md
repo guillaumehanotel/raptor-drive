@@ -121,7 +121,7 @@ Chacune répond à cinq questions : où, quel problème, que fait le joueur, qu�
 ### 14. Trois centimètres
 
 **Problème** : une croûte de sel ferme la retenue de Port-à-Sec.
-**Au volant** : la fendre à pleine vitesse, en ligne, sans s’arrêter : elle casse derrière le véhicule. Une seule traversée, treize kilomètres.
+**Au volant** : la fendre à pleine vitesse, en ligne, sans s’arrêter : elle casse derrière le véhicule. Une seule traversée, dix kilomètres.
 **À pied** : avant, planter les fanions qui donnent la ligne.
 **Ce qui change** : trois centimètres d’eau sur dix kilomètres. On conduit dans le ciel. Tous les sauts font un bruit de gifle.
 **Réplique** : un Quai : « La mer est revenue. » Un Vase : « Je l’ai sur les chaussettes. »
