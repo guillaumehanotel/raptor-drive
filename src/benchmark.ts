@@ -55,6 +55,7 @@ export const bench = params.has('bench') && !ride ? {
 // Select once, before creating the GL context and compiling the materials.
 const flags = new Set(params.get('render')?.split(','));
 const reference = flags.has('reference');
+const reconstruct = flags.has('sharp') || flags.has('temporal') || flags.has('glow');
 export const render = {
   tightBounds: !reference && !flags.has('wide-bounds'),
   cullProps: !reference && !flags.has('all-props'),
@@ -73,8 +74,10 @@ export const render = {
   shadows: flags.has('no-shadows') ? 0 : flags.has('small-shadows') ? 1024 : 2048,
   mirrors: !flags.has('no-mirrors'),
   smallReflections: flags.has('small-reflections'),
-  sharpen: flags.has('sharp'),
-  msaa: !flags.has('no-aa') && !flags.has('sharp'),
+  sharpen: reconstruct,
+  temporal: flags.has('temporal'),
+  glow: flags.has('glow'),
+  msaa: !flags.has('no-aa') && !reconstruct,
   // Whole families of things, taken out to see what each one costs.
   ground: !flags.has('no-ground'),
   props: !flags.has('no-props'),

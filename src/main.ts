@@ -161,7 +161,9 @@ async function main(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: render.msaa });
   renderer.setSize(window.innerWidth, window.innerHeight);
-  const reconstruction = render.sharpen ? new Reconstruction() : null;
+  if (render.sharpen && !renderer.extensions.has('EXT_color_buffer_float') && !renderer.extensions.has('EXT_color_buffer_half_float')) render.sharpen = false;
+  const reconstruction = render.sharpen ? new Reconstruction(render.temporal, render.glow) : null;
+  if (reconstruction) window.addEventListener('pagehide', event => { if (!event.persisted) reconstruction.dispose(); });
   const perf = new Perf(renderer);
   // Filled in once the game objects exist; F8 downloads the journal.
   let describe: () => Record<string, string | number | boolean> = () => ({ phase: 'chargement' });
@@ -894,9 +896,9 @@ async function main(): Promise<void> {
     labFrame?.(elapsed);
     perf.time('cull', () => prepareView(camera));
     storm.aim(seated);
-    reconstruction?.begin(renderer, resolution.scale);
+    reconstruction?.begin(renderer, resolution.scale, camera, terrain.generator, storm.blind || elapsed > 0.15);
     perf.pass('scene', () => renderer.render(scene, camera));
-    if (reconstruction) perf.pass('upscale', () => reconstruction.present(renderer));
+    if (reconstruction) perf.pass('upscale', () => reconstruction.present(renderer, camera));
     const blur = seated || on ? 0 : speedBlur.strength(vehicle.boostLevel, vehicle.speed); // it would smear the dashboard
     if (blur > 0.01) perf.pass('blur', () => speedBlur.render(renderer, blur));
     const next = afterImage;
@@ -935,6 +937,7 @@ async function main(): Promise<void> {
   if (render.mirrors) mirrors?.warmUp(renderer, scene);
   if (speedBlur.enabled) speedBlur.render(renderer, 0);
   if (render.tracks) tracks.warmUp(renderer);
+  reconstruction?.warmUp(renderer, camera);
   const menuCamera = new MenuCamera(camera, (x, z) => terrain.height(x, z), vehicle.drawnHeading);
   menuCamera.fit(vehicle.extent);
   menuCamera.settle();

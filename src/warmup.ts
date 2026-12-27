@@ -11,7 +11,7 @@ const SLICE = 24; // objects per draw, so that the bar keeps moving
 const FRAME = 40; // ms of work between two updates of the loading screen
 
 // The mirrors draw into a texture of this kind (mirrors.ts), which takes other shaders than the screen.
-const mirror = render.mirrors ? new THREE.WebGLRenderTarget(64, 16, { type: THREE.HalfFloatType, samples: 2 }) : null;
+const mirror = render.mirrors || render.sharpen ? new THREE.WebGLRenderTarget(64, 16, { type: THREE.HalfFloatType, samples: render.mirrors ? 2 : 0 }) : null;
 export const VIEWS = mirror ? [null, mirror] : [null];
 
 export type Drawn = THREE.Mesh | THREE.Points | THREE.Line | THREE.Sprite;
