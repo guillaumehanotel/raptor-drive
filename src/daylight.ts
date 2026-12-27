@@ -267,6 +267,7 @@ export class Daylight {
     FAR_LIGHT.uFarSun.value.copy(this.light.color).multiplyScalar(this.light.intensity / Math.PI);
     FAR_LIGHT.uFarToward.value.copy(this.offset).normalize();
     FAR_LIGHT.uFarShade.value.copy(now.middle).lerp(now.haze, 0.5).multiplyScalar(this.scene.environmentIntensity);
+    FAR_LIGHT.uDuskFill.value.copy(FAR_LIGHT.uFarShade.value).multiplyScalar(1 - THREE.MathUtils.smoothstep(elevation, 0, 14));
     this.tint.setScalar(now.bounce).lerp(now.light, elevation > 0 ? 0.25 * now.bounce : 0);
     this.renderer.toneMappingExposure = THREE.MathUtils.lerp(grade.exposure, grade.night, this.night); // the eye gets used to it
 

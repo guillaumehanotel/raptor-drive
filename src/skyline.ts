@@ -25,6 +25,8 @@ export const FAR_LIGHT = {
   uFarSun: { value: new THREE.Color() },
   uFarShade: { value: new THREE.Color() },
   uFarToward: { value: new THREE.Vector3(0, 1, 0) },
+  /** Light of the sky that dark skins still give back once the sun is low: none by day (character-light.ts). */
+  uDuskFill: { value: new THREE.Color(0) },
 };
 
 /**

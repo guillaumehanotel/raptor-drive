@@ -38,6 +38,9 @@ Les lots 00 à 11, 13, 16 à 19, 23, 26 à 30, 36, 41, 42, 44, 47, 48, 75 à 83,
 - Nouvelles couleurs : validées.
 - Ombre des dunes trop noire au lever, au coucher et la nuit : la lumière du ciel (`ambient` dans `src/look.ts`) y est doublée,
   avec une valeur `low` pour le soleil à l'horizon. Rien ne change quand le soleil est à plus de 14° (environ 6 h 20 à 17 h 40).
+- Créatures presque noires au crépuscule et la nuit : les peaux sombres (aubergine, radis noir) reçoivent un peu de lumière du ciel (`uDuskFill`,
+  `src/character-light.ts`), nulle au-dessus de 14° de soleil. Les peaux claires ne changent presque pas.
+- Poncho enfoncé dans le dossier du Sandshark : Pete est assis 7 cm plus en avant (`SEATS`, `src/rider.ts`).
 
 ## Encore ouvert
 

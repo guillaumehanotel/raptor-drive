@@ -21,6 +21,7 @@ export function characterLight(shader: THREE.WebGLProgramParametersWithUniforms,
   } else shader.uniforms.uFeet = { value: pete.root.position };
   Object.assign(shader.uniforms, {
     uKeyColor: FAR_LIGHT.uFarSun, uKeyDirection: FAR_LIGHT.uFarToward, uWeather: AIR.uAir,
+    ...(pete ? null : { uDuskFill: FAR_LIGHT.uDuskFill }),
   });
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', `#include <common>
@@ -45,7 +46,7 @@ export function characterLight(shader: THREE.WebGLProgramParametersWithUniforms,
     .replace('#include <common>', `#include <common>
       varying vec2 vCharacter;
       uniform vec3 uKeyColor, uKeyDirection;
-      uniform vec4 uWeather;`)
+      uniform vec4 uWeather;${pete ? '' : '\n      uniform vec3 uDuskFill;'}`)
     .replace('#include <color_fragment>', `#include <color_fragment>
       #ifdef USE_FOG
         // A hem of local dust, washed away by rain. Keep the dark marks in the painted skin.
@@ -64,6 +65,12 @@ export function characterLight(shader: THREE.WebGLProgramParametersWithUniforms,
         float edge = rim * rim * rim * against * smoothstep(-0.25, 0.35, dot(normal, keyDir));
         reflectedLight.indirectDiffuse += diffuseColor.rgb * uDust * (0.08 + 0.32 * underside) * (0.45 + 0.55 * sunShare);
         reflectedLight.directDiffuse += uKeyColor * (0.17 + 0.28 * diffuseColor.rgb) * edge * sunShare;
+        ${pete ? '' : `// Aubergine and black radish give back next to nothing: from dusk to dawn they were holes in the picture. The sky
+        // draws their volume from above and their outline, in their own hue; pale skins hardly change.
+        float pale = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
+        vec3 hue = diffuseColor.rgb / max(pale, 0.02);
+        float open = 0.35 + 0.65 * smoothstep(-0.6, 0.9, dot(normal, viewMatrix[1].xyz));
+        reflectedLight.indirectDiffuse += uDuskFill * mix(vec3(1.0), hue, 0.7) * (0.11 * open + 0.16 * rim * rim) * (1.0 - smoothstep(0.05, 0.4, pale));`}
         // Compress the brightest diffuse colours as a whole, before Pete's muzzle flash and specular glints.
         vec3 litSkin = reflectedLight.indirectDiffuse + reflectedLight.directDiffuse;
         float peak = max(litSkin.r, max(litSkin.g, litSkin.b));
