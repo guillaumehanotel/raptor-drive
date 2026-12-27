@@ -789,6 +789,26 @@ export class Hero {
     this.rooted = 0;
   }
 
+  /** On his feet at a place at once, wherever he was: for the labs and the activities, never through a door. */
+  stand(at: THREE.Vector3, heading: number): void {
+    if (this.state === 'driving') this.leaveSeat(true);
+    this.ball.disable();
+    this.combat?.reset();
+    this.figure.sail.open = 0;
+    this.handover.stop();
+    this.set.follow.enabled = false;
+    this.character.ignored = null;
+    this.character.enable(at, undefined, true);
+    this.state = 'walking';
+    this.rooted = this.crossing = this.aloft = this.pause = 0;
+    this.heading = heading;
+    this.walk.begin(heading);
+    this.animator.begin();
+    this.velocity.set(0, 0, 0);
+    this.position.copy(at);
+    this.camera.begin(this.position, heading, true);
+  }
+
   /** Whistles: too far to be seen, or out of sight, the vehicle is brought back behind him. */
   whistle(): void {
     if (!this.afoot || this.recalled > 0) return;

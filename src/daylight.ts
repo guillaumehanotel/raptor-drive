@@ -75,15 +75,17 @@ export class Daylight {
     private readonly fog: THREE.Fog,
     private readonly renderer: THREE.WebGLRenderer,
     startHour: number,
+    /** m around the player that cast a shadow, m to the lamp: the labs show buildings, the desert a truck. */
+    private readonly shade = { size: SHADOW_SIZE, distance: DISTANCE },
   ) {
     this.hour = startHour;
     const { shadow } = this.light;
     this.light.castShadow = !!render.shadows;
     shadow.mapSize.setScalar(render.shadows || 2048);
-    shadow.camera.left = shadow.camera.bottom = -SHADOW_SIZE;
-    shadow.camera.right = shadow.camera.top = SHADOW_SIZE;
+    shadow.camera.left = shadow.camera.bottom = -shade.size;
+    shadow.camera.right = shadow.camera.top = shade.size;
     shadow.camera.near = 1;
-    shadow.camera.far = 130;
+    shadow.camera.far = 14 + 2 * shade.distance;
     shadow.normalBias = 0.03;
     const mask = cloudMask(renderer);
     scene.add(createSky(mask), this.light, this.light.target);
@@ -109,7 +111,7 @@ export class Daylight {
     if (Math.abs(this.hour - this.drawnHour) * 15 > STEP || this.revision !== lookState.revision) this.turn();
 
     // Move the shadow camera by whole shadow-map texels, otherwise shadow edges shimmer while driving.
-    const texel = (2 * SHADOW_SIZE) / this.light.shadow.mapSize.x;
+    const texel = (2 * this.shade.size) / this.light.shadow.mapSize.x;
     const p = this.light.target.position.copy(around).applyQuaternion(this.inverse);
     p.x = Math.round(p.x / texel) * texel;
     p.y = Math.round(p.y / texel) * texel;
@@ -227,7 +229,7 @@ export class Daylight {
 
     // One light for both: the full moon faces the sun, and neither shines while they change over.
     const moonlit = elevation < -1;
-    this.offset.copy(SUN as THREE.Vector3).multiplyScalar(moonlit ? -DISTANCE : DISTANCE);
+    this.offset.copy(SUN as THREE.Vector3).multiplyScalar(moonlit ? -this.shade.distance : this.shade.distance);
     this.rotation.setFromRotationMatrix(new THREE.Matrix4().lookAt(this.offset, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)));
     this.inverse.copy(this.rotation).invert();
     this.light.color.copy(moonlit ? MOON.color : now.light);

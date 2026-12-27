@@ -1,0 +1,72 @@
+/* The labs: one panel, one key, one line, over the picture of the game. */
+body.lab { touch-action: none; }
+#lab-loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; gap: 16px; background: var(--graphite); font: 700 30px/1 var(--display); }
+#lab-loading[hidden] { display: none; }
+#lab-loading.failed .chevrons { display: none; }
+#panel { position: fixed; z-index: 5; top: 14px; left: 14px; width: 300px; max-height: calc(100dvh - 28px); display: flex; flex-direction: column; background: rgb(24 28 32 / 0.88); overflow: hidden; touch-action: pan-y; }
+#panel[hidden], .bare :is(#panel, #touch, #lab-action, #lab-say, #lab-speed, #prompt) { display: none !important; }
+#panel header { display: grid; grid-template-columns: 1fr 44px; align-items: center; padding: 10px 6px 8px 16px; }
+#panel header a { grid-column: 1; color: var(--amber); font-size: 14px; font-weight: 600; text-decoration: none; padding: 4px 0; }
+#panel h1 { grid-column: 1; margin: 0; font: 700 26px/1.05 var(--display); }
+#panel-fold { grid-area: 1 / 2 / span 2; width: 44px; height: 44px; padding: 0; background: none; border: 0; cursor: pointer; }
+#panel-fold::before { content: ''; display: block; width: 11px; height: 11px; margin: auto; border: solid var(--bone); border-width: 0 3px 3px 0; rotate: -135deg; translate: 0 3px; }
+#panel.folded #panel-fold::before { rotate: 45deg; translate: 0 -3px; }
+#panel.folded { width: auto; }
+#panel.folded #panel-body { display: none; }
+#panel-body { overflow-y: auto; padding: 0 16px 14px; scrollbar-width: thin; scrollbar-color: #6a6f73 transparent; }
+#panel-body details { border-top: 1px solid rgb(242 239 230 / 0.16); }
+#panel-body summary { padding: 11px 0; font: 700 19px/1 var(--display); cursor: pointer; }
+#panel-body details > div { padding-bottom: 12px; }
+#panel-body .slide { display: grid; grid-template-columns: 1fr auto; padding: 4px 0; font-size: 14px; }
+#panel-body .slide input { grid-column: 1 / -1; width: 100%; height: 26px; margin: 0; accent-color: var(--amber); }
+#panel-body output { font-variant-numeric: tabular-nums; }
+#panel-body .choice { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; padding: 0; border: 0; }
+#panel-body legend { padding: 0 0 5px; font-size: 14px; }
+#panel-body .choice label { position: relative; }
+#panel-body .choice input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+#panel-body .choice span, #panel-body button { display: inline-block; box-sizing: border-box; min-height: 36px; padding: 9px 11px; border: 0; background: rgb(242 239 230 / 0.12); color: var(--bone); font: 600 14px/1.25 Barlow, sans-serif; }
+#panel-body .choice input:checked + span { background: var(--amber); color: var(--graphite); }
+#panel :focus-visible, #panel-body .choice input:focus-visible + span { outline: 2px solid var(--bone); outline-offset: 2px; }
+#panel-body button { margin: 3px 4px 3px 0; cursor: pointer; }
+#panel-body button:is(:hover, :active) { background: rgb(242 239 230 / 0.26); }
+#panel-body button:disabled { opacity: 0.4; cursor: default; }
+#panel-body .toggle { display: flex; align-items: center; gap: 9px; min-height: 36px; font-size: 14px; cursor: pointer; }
+#panel-body .toggle input { width: 18px; height: 18px; margin: 0; accent-color: var(--amber); }
+#panel-body dl { display: grid; grid-template-columns: auto 1fr; gap: 7px 12px; align-items: center; margin: 4px 0; font-size: 14px; }
+#panel-body dt { display: flex; gap: 3px; }
+#panel-body dd { margin: 0; }
+#panel-body kbd { font-size: 14px; min-width: 22px; height: 22px; }
+.facts { display: block; white-space: pre-line; font-size: 14px; line-height: 1.5; }
+body.touch #panel { max-height: 62dvh; }
+@media (min-width: 900px) { body.touch #panel { max-height: calc(100dvh - 330px); } }
+body.touch #touch-actions { right: var(--margin); }
+
+#lab-action { position: fixed; z-index: 3; inset: auto 0 17vh; display: flex; align-items: center; gap: 10px; width: max-content; max-width: 80vw; margin: auto; padding: 9px 18px 9px 11px; background: rgb(24 28 32 / 0.86); color: var(--bone); font: 700 23px/1.2 var(--display); cursor: pointer; overflow: hidden; touch-action: none; user-select: none; }
+#lab-action[hidden] { display: none; }
+#lab-action kbd { min-width: 30px; height: 30px; background: var(--bone); color: var(--graphite); font-size: 20px; }
+#lab-action svg { display: block; width: 28px; height: 28px; }
+#lab-action i { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--amber); transform-origin: left; scale: 0 1; }
+.touch #lab-action { min-height: 56px; bottom: 30vh; }
+#lab-say { position: fixed; inset: 12vh 20vw auto; text-align: center; text-wrap: balance; font: 700 clamp(22px, 2.6vw, 34px)/1.2 var(--display); text-shadow: 0 1px 10px rgb(0 0 0 / 0.7); pointer-events: none; }
+#lab-speed { position: fixed; right: 28px; bottom: 24px; font: 700 44px/1 var(--display); font-variant-numeric: tabular-nums; text-shadow: var(--shadow); }
+.touch #lab-speed { right: 50%; translate: 50%; bottom: 14px; font-size: 32px; }
+body.orbiting :is(#touch, #lab-speed, #prompt, #lab-action, #cylinder, #mark) { display: none; }
+
+/* The portal */
+#lab-page { position: fixed; inset: 0; overflow-y: auto; padding: clamp(20px, 4vw, 56px); background: var(--graphite); touch-action: pan-y; }
+#lab-page[hidden] { display: none; }
+#lab-page > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 28px; margin-bottom: 28px; }
+#lab-page h1 { margin: 0; font: 700 clamp(38px, 5vw, 64px)/1 var(--display); }
+#lab-page a { color: var(--amber); }
+#lab-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 32px 24px; margin: 0; padding: 0; list-style: none; }
+#lab-list .shot { display: block; aspect-ratio: 16 / 9; background: #2a3036; overflow: hidden; }
+#lab-list .shot:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
+#lab-list img { width: 100%; height: 100%; object-fit: cover; transition: scale 0.3s ease-out; }
+#lab-list .shot:hover img { scale: 1.03; }
+#lab-list h2 { margin: 12px 0 4px; font: 700 27px/1.1 var(--display); }
+#lab-list h2 a { color: var(--bone); text-decoration: none; }
+#lab-list p { margin: 0 0 8px; color: var(--muted); text-wrap: pretty; }
+#lab-list .state { color: var(--bone); }
+#lab-list nav { display: flex; flex-wrap: wrap; gap: 4px 16px; font-weight: 600; }
+#lab-list nav :is(a, button) { min-height: 32px; display: inline-flex; align-items: center; }
+#lab-list button { padding: 0; border: 0; background: none; color: var(--amber); font: inherit; text-decoration: underline; cursor: pointer; }

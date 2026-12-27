@@ -1,0 +1,25 @@
+/** Every lab, in the order of the portal. `load` gives a module with `open()`: nothing of a lab is fetched before it is chosen. */
+export interface Lab {
+  id: string;
+  name: string;
+  /** What can be done there. */
+  about: string;
+  state: 'Jouable' | 'À explorer' | 'Essai';
+  /** Starting points, as addresses. */
+  links?: [label: string, query: string][];
+  /** Prefixes of what it keeps in localStorage: erased by « Réinitialiser ». */
+  keeps?: string[];
+  /** Listed in the portal only once it stands. */
+  ready?: boolean;
+  load(): Promise<{ open(): Promise<void> | void }>;
+}
+
+export const LABS: Lab[] = [
+  { id: 'restoration-lab', name: 'Le relais à réhabiliter', about: 'Une station à sec, de la première racine au premier pain.', state: 'Essai', keeps: ['jpl-relay'], load: () => import('./restoration') },
+  { id: 'city-lab', name: 'Trois villes', about: 'La Corolle, Les Balcons et Port-à-Sec.', state: 'Essai', load: () => import('./city') },
+  { id: 'architecture-lab', name: 'Bâtiments', about: 'Les pièces dont les villes sont faites, réglables une à une.', state: 'Essai', load: () => import('./architecture') },
+  { id: 'world-lab', name: 'Carte du monde fini', about: 'Un monde avec des bords : routes, villes, distances et durées de trajet.', state: 'Essai', keeps: ['jpl-realm'], load: () => import('./world') },
+  { id: 'adventure-lab', name: 'Les outils de Pete', about: 'Grappin, treuil, objets à porter, santé.', state: 'Essai', keeps: ['jpl-tools'], load: () => import('./adventure') },
+  { id: 'driving-lab', name: 'Conduite du mode Histoire', about: 'Un boost qui se vide, des tournées et des chronos.', state: 'Essai', keeps: ['jpl-driving'], load: () => import('./driving') },
+  { id: 'garage-lab', name: 'Le garage de Pete', about: 'Son atelier, son bureau et sa carte murale.', state: 'Essai', keeps: ['jpl-garage'], load: () => import('./garage') },
+];
