@@ -124,9 +124,10 @@ export function freeze(config: RealmConfig): RealmConfig {
     return [...all.map((f) => mine.get(f.id) ?? f), ...hand.filter((h) => !all.some((f) => f.id === h.id))].filter((one) => !refused.has(one.id));
   };
   const places = merge(found.places, config.places), moved = new Set((config.places ?? []).map((p) => p.id)), roads: RoadSpec[] = [];
+  // (Found on a grid of 160 m: near a frontier the grid may say the other side.)
+  for (const place of places) place.region = bare.regionAt(place.x, place.z);
   for (const place of places) if (moved.has(place.id)) {
     // Somebody moved it: level it where it is now, and join it again.
-    place.region = bare.regionAt(place.x, place.z);
     if (place.level !== undefined) place.level = Math.round(bare.height(place.x, place.z) * 10) / 10;
     const road = connect(place, world, bare.survey, bare.roads);
     if (road) roads.push(road);

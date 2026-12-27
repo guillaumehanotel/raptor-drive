@@ -52,7 +52,7 @@ function openMap(first: RealmConfig): void {
   document.body.classList.add('mapping');
   let config = first, sheet: Sheet | null = null, progress = new Progress(config.name), measuring = false, moving: PlaceSpec | null = null, later = 0;
   const crew = new Crew(), view = new View(crew, document.body), panel = new Panel('Carte du monde fini'), hidden = new Set<Category>();
-  const speeds: Speeds = { ...SPEEDS, road: askedNumber('road', SPEEDS.road), offroad: askedNumber('off', SPEEDS.offroad) }, boost = { speed: askedNumber('boost', 230), share: askedNumber('boosted', 30) };
+  const speeds: Speeds = { ...SPEEDS, road: askedNumber('road', SPEEDS.road), offroad: askedNumber('off', SPEEDS.offroad) }, boost = { speed: askedNumber('boost', 290), share: askedNumber('boosted', 30) };
   const tools = make('div'), card = make('section'), scale = make('div'), busy = make('div', 'Le monde se dessine');
   tools.id = 'realm-tools'; card.id = 'realm-card'; scale.id = 'realm-scale'; busy.id = 'realm-busy';
   card.hidden = true;
@@ -87,6 +87,7 @@ function openMap(first: RealmConfig): void {
   };
   let fresh = !new URLSearchParams(location.search).has('at');
   crew.onTile = () => view.touch();
+  crew.onClosed = (closed) => { view.extent = closed; if (!fresh) return view.touch(); view.clear(); view.fit(closed.width + 3000, closed.height + 3000); };
   crew.onFail = (why) => { busy.hidden = false; busy.textContent = `La carte n’a pas pu se dessiner : ${why}`; };
   crew.onSheet = (found) => {
     sheet = found;
@@ -157,9 +158,9 @@ function openMap(first: RealmConfig): void {
 
   panel.group('Vitesses tenues', false);
   const rate = (key: string, label: string, value: number, min: number, max: number, unit: string, set: (v: number) => void) => panel.slide({ key, label, min, max, step: 5, value, unit, change: (v) => { set(v); if (view.trace?.b) void measure(); } });
-  rate('road', 'Sur la route', speeds.road, 50, 220, 'km/h', (v) => { speeds.road = v; });
-  rate('off', 'Hors piste', speeds.offroad, 20, 160, 'km/h', (v) => { speeds.offroad = v; });
-  rate('boost', 'Avec le boost', boost.speed, 150, 300, 'km/h', (v) => { boost.speed = v; });
+  rate('road', 'Sur la route', speeds.road, 50, 240, 'km/h', (v) => { speeds.road = v; });
+  rate('off', 'Hors piste', speeds.offroad, 20, 200, 'km/h', (v) => { speeds.offroad = v; });
+  rate('boost', 'Avec le boost', boost.speed, 200, 320, 'km/h', (v) => { boost.speed = v; });
   rate('boosted', 'Part du trajet en boost', boost.share, 0, 100, '%', (v) => { boost.share = v; });
 
   panel.group('Atlas', false);
@@ -303,7 +304,7 @@ function openMap(first: RealmConfig): void {
   const measure = async () => {
     const trace = view.trace!, { a, b } = trace;
     if (!b) return;
-    const { road, land } = await crew.route(a, b, { ...speeds, highway: speeds.road * SPEEDS.highway / SPEEDS.road, track: speeds.road * SPEEDS.track / SPEEDS.road, lane: speeds.road / 2 });
+    const { road, land } = await crew.route(a, b, { ...speeds, highway: speeds.road * SPEEDS.highway / SPEEDS.road, track: speeds.road * SPEEDS.track / SPEEDS.road, lane: speeds.road / 3 });
     if (view.trace !== trace) return;
     Object.assign(trace, { road, land });
     view.touch();
@@ -311,8 +312,10 @@ function openMap(first: RealmConfig): void {
     const faster = (route: NonNullable<typeof road>, most: number) => { const mean = route.distance / route.duration, part = boost.share / 100, quick = Math.max(mean, Math.min(most, boost.speed) / 3.6); return route.duration * (1 - part) + route.distance * part / quick; };
     const nameOf = (p: Point) => sheet!.config.places!.find((q) => Math.hypot(q.x - p.x, q.z - p.z) < 1)?.name ?? `${whole(p.x)} ; ${whole(p.z)}`;
     const rows: [string, string][] = [['À vol d’oiseau', km(Math.hypot(a.x - b.x, a.z - b.z))]];
-    if (road) { rows.push(['Par la route', km(road.distance)], ['Durée', clock(road.duration)], ['Avec le boost', clock(faster(road, 400))]); if (road.off > 0) rows.push(['dont hors route', km(road.off)]); } else rows.push(['Par la route', 'Aucune']);
-    if (land) rows.push(['Hors piste', km(land.distance)], ['Durée', clock(land.duration)], ['Avec le boost', clock(faster(land, boost.speed * 0.7))]); else rows.push(['Hors piste', 'Infranchissable']);
+    for (const [name, way, most] of [['Par la route', road, 400], ['Hors piste', land, boost.speed * 0.5]] as const) if (way) {
+      rows.push([name, `${km(way.distance)}, ${clock(way.duration)}`], [`${name}, avec le boost`, clock(faster(way, most))]);
+      if (way.off > 0 && way === road) rows.push(['dont hors route', km(way.off)]);
+    } else rows.push([name, name === 'Hors piste' ? 'Infranchissable' : 'Aucune']);
     card.hidden = false;
     card.replaceChildren(make('h2', `${nameOf(a)} → ${nameOf(b)}`), shut(), table(rows));
   };

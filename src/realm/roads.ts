@@ -10,8 +10,8 @@ export type WayKind = (typeof WAYS)[number];
 export interface Way { name: string; kind: WayKind; width: number; points: Float32Array }
 /** km/h held on average. */
 export interface Speeds { highway: number; road: number; track: number; lane: number; offroad: number }
-/** Half-throttle driving, corners and sand included. With the boost: see docs/aventure/lots/world.md for what was measured. */
-export const SPEEDS: Speeds = { highway: 150, road: 120, track: 85, lane: 60, offroad: 70 };
+/** Four fifths of what tools/realm-ride.mjs holds without the boost, foot down and never wrong: 229, 224, 197 and 130 km/h. With it: 298, 288, 273 and 140. */
+export const SPEEDS: Speeds = { highway: 185, road: 180, track: 155, lane: 60, offroad: 100 };
 export interface Route {
   /** m, with the first and last steps off the road. */
   distance: number;

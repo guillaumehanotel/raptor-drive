@@ -60,6 +60,8 @@ export class View {
   onMove: () => void = () => {};
   /** px kept clear on the left by the panel. */
   inset = 0;
+  /** m, known before the rest. */
+  extent = { width: 0, height: 0 };
   private sheet: Sheet | null = null;
   private lines: { path: Path2D; closed: Path2D; kind: string; box: [number, number, number, number] }[] = [];
   private beds: HTMLCanvasElement | null = null;
@@ -88,8 +90,12 @@ export class View {
 
   touch(): void { this.dirty = true; }
 
+  /** Another ground is coming: nothing of the former one is drawn over it. */
+  clear(): void { this.sheet = null; this.touch(); }
+
   show(sheet: Sheet): void {
     this.sheet = sheet;
+    this.extent = sheet.config;
     this.lines = sheet.ways.map(({ points, kind }, n) => {
       const path = new Path2D(), closed = new Path2D(), open = sheet.open[n], box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
       let before = 0;
@@ -208,7 +214,7 @@ export class View {
   private ground(): void {
     const { ctx, crew, scale, wide, tall, style } = this, exact = 1 / (scale * Math.min(1.5, this.ratio));
     const step = 2 ** Math.max(1, Math.min(7, Math.round(Math.log2(exact)))), wanted: { key: string; x: number; z: number; step: number; style: Style; far: number }[] = [];
-    const { width, height } = this.sheet?.config ?? { width: 0, height: 0 }, over = 3000;
+    const { width, height } = this.extent, over = 3000;
     // Coarser squares first: something is always there while the fine ones come.
     for (const level of [128, 64, 32, 16, 8, 4, 2].filter((s) => s >= step)) {
       const side = level * TILE, a = this.toWorld(0, 0), b = this.toWorld(wide, tall);

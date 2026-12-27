@@ -70,3 +70,4 @@
 #realm-corner .realm-map { position: absolute; }
 .bare #realm-corner { display: none; }
 @media (max-width: 899px) { #realm-corner { width: 128px; height: 128px; right: 8px; top: 8px; } }
+#panel-body button { min-height: 40px; }

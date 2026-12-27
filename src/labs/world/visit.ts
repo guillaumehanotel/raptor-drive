@@ -76,6 +76,7 @@ export async function open(config: RealmConfig, at: Point): Promise<void> {
   document.body.append(corner);
   const view = new View(crew, corner, true), me = { x: center.x, z: center.z, heading: 0 };
   view.scale = 0.034;
+  view.extent = realm.config;
   view.layers.regions = false;
   view.me = me;
   view.stageOf = (p) => progress.of(p.id);
