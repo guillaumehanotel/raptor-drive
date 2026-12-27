@@ -10,7 +10,7 @@ Fiche courte pour une session qui arrive sans mémoire. Le détail est dans [ref
 4. `.claude/skills/performance/SKILL.md` avant de toucher à quoi que ce soit qui tourne à chaque image.
 5. `docs/suivi-chiendent.md` seulement pour un bug du Chiendent : cette mission-là est close.
 
-## Où on en est (27/12/2026, 0 h 30)
+## Où on en est (27/12/2026, 8 h 30)
 
 - **Chiendent : terminé, en ligne et vérifié** (`4ccae52` pour le code, `43a58bc` pour le suivi ; quatre familles).
   Jalon 1 atteint. Plus rien à faire dessus, sauf un bug signalé.
@@ -101,16 +101,23 @@ Texte complet à la fin de `docs/mission-refonte-graphique.md`, tableau des note
   les lacs secs et les cuvettes. Lieux de référence repris (`arizona-side`, `arizona-cirque`, `border-road`).
 - `d5e77ce` **Outback** : nappes de terre rouge tassée et de gravier, cuvettes d'argile terre cuite, spinifex doré,
   rides du sable plus rares et plus basses hors des mers de dunes.
+- `c202cd3` **Namib** : vleis (cuvettes d'argile blanche de 190 à 330 m fermées par les dunes, forêt d'arbres morts
+  dessus), dunes rehaussées par endroits, plus de sel sur un sol relevé par une route ou une grande forme.
+  Vleis du monde 177 : (317, 1447), (2270, 3815), (373, 3711), (4203, 7698), (2476, 5478).
+- `cec37ba` **arbres pétrifiés géants** (`kind: 'tree'` de `src/landmarks.ts`), surtout dans le Mojave ; lieu de
+  référence `namib-dunes` posé sur un vlei.
+- `2ddab3a` **Atacama** : champs de concrétions de sel (tours crème, `tufa_*` de `src/cactus.ts`), croûte de sel
+  jusque sur les routes des salars, lieu `atacama-volcano` au bord d'une lagune face à une montagne rayée.
 - Piège rencontré : dans `Place`, `width` est non nul sur tout le talus d'une route (jusqu'à 118 m du bord), pas
   seulement sur la chaussée. Pour savoir si l'on est sur une route, lire `away` (mètres jusqu'au bord).
 
 ## Prochaine action
 
-Namib (lot 93, le seul désert pas encore repris) : dunes plus hautes à crêtes fines, grandes cuvettes blanches semées
-d'arbres morts, sable soufflé. Puis un arbre pétrifié géant pour le Mojave, les routes pâles du salar de l'Atacama,
-la bibliothèque de compositions (89), la passe de performance (build `refonte-p` prêt), le jalon 2. Regarder chaque étape depuis la caméra de conduite
-(`--roads 30`), refaire la galerie (`node tools/gallery.mjs bench-results/refonte/avant <après> --roads <dossier>
---places <après>`), pousser `wip/refonte`.
+Tous les déserts ont été repris une fois. Dans l'ordre : volcans de l'Atacama (presque absents du monde 177, voir
+la ligne 92 du suivi), Mojave encore pâle entre ses bois, sable soufflé sur les crêtes du Namib, bibliothèque de
+compositions (lot 89), passe de performance (aucune mesure depuis `61fb90e`), jalon 2. Regarder chaque étape depuis
+la caméra de conduite (`--roads 30`), refaire la galerie (`node tools/gallery.mjs bench-results/refonte/avant <après>
+--roads <dossier> --places <après>`), pousser `wip/refonte`.
 
 ## Rappels qui évitent une erreur
 
@@ -123,14 +130,3 @@ la bibliothèque de compositions (89), la passe de performance (build `refonte-p
   https://guillaumehanotel.github.io/raptor-drive/`). Pas de `push --force`.
 - Ce qui change les hauteurs, les routes ou les collisions du monde demande une nouvelle version de génération.
 - Ne jamais commiter : `docs/mission-*.md`, `tools/_tmp-*.mjs`. Le dépôt est public : ni musique, ni fichier privé.
-
-## Arrêt du 27/12/2026 (limite d'usage atteinte)
-
-- `wip/refonte` est à `c202cd3` : vleis du Namib (cuvettes blanches fermées par les dunes, forêt d'arbres morts sur
-  l'argile), dunes rehaussées par endroits (+36 %), sel retiré de tout sol relevé de plus de 0,3 m par une route ou une
-  grande forme. `tsc` propre, 0 erreur de shader sur les prises de vue ; **`npm run build` non relancé sur ce commit**.
-- Vérifié : le point de départ des mondes 42, 177 et 7 n'a pas bougé. Vleis du monde 177 : (317, 1447), (2270, 3815),
-  (373, 3711), (4203, 7698). Images de travail : `bench-results/refonte/work/vlei-1`, `vlei-1d`, `vlei-2d`.
-- Pas encore fait : build complet, série complète des 37 scènes et des 30 routes (les routes du Namib ont pu être
-  retracées, les lieux `namib-*` sont à revoir), lieu de référence sur un vlei, ligne 93 du suivi, galerie, mesure de
-  performance, sable soufflé sur les crêtes. Le vlei (433, -2116) a un fond entre -7 et 27 m : à regarder.
