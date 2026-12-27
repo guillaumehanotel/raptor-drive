@@ -43,6 +43,7 @@ export { CLOSED, SPEEDS, type Route, type Speeds, type Way, type WayKind } from 
 
 export type Point = { x: number; z: number };
 type Where = string | Point;
+const KNOWN = 4093; // points kept: a square of ground and what the wheels ask for
 
 export class Realm {
   readonly world: RealmWorld;
@@ -53,9 +54,8 @@ export class Realm {
   private knownRoads?: Roads;
   private knownSurvey?: Survey;
   private knownShapes?: Feature[];
-  private last: Place | null = null;
-  private lastX = NaN;
-  private lastZ = NaN;
+  private readonly known: (Place | undefined)[] = new Array(KNOWN);
+  private readonly knownAt = new Float64Array(2 * KNOWN).fill(NaN);
 
   /** `config` is closed: its places, its roads and its zones are all there. */
   constructor(readonly config: RealmConfig) {
@@ -65,10 +65,11 @@ export class Realm {
     this.byId = new Map(this.places.map((p) => [p.id, p]));
   }
 
-  /** All that is known of a point of the ground. (Height, surface and colour are asked for one after the other: it is read once.) */
+  /** All that is known of a point of the ground. (Heights, surfaces and colours of a square are asked for in turn: the last points are kept.) */
   at(x: number, z: number): Place {
-    if (x !== this.lastX || z !== this.lastZ) { this.last = this.world.place(x - this.world.origin.x, z - this.world.origin.z); this.lastX = x; this.lastZ = z; }
-    return this.last!;
+    const { known, knownAt, world } = this, slot = ((Math.imul(Math.floor(x * 4), 73856093) ^ Math.imul(Math.floor(z * 4), 19349663)) >>> 0) % KNOWN;
+    if (knownAt[2 * slot] !== x || knownAt[2 * slot + 1] !== z) { known[slot] = world.place(x - world.origin.x, z - world.origin.z); knownAt[2 * slot] = x; knownAt[2 * slot + 1] = z; }
+    return known[slot]!;
   }
   height(x: number, z: number): number { return this.at(x, z).height; }
   surface(x: number, z: number): Required<NonNullable<ReturnType<NonNullable<Land['surface']>>>> {
@@ -102,7 +103,7 @@ export class Realm {
 
   landAt(center: Point, radius = 1600): Land {
     const { x, z } = center;
-    return { height: (a, b) => this.height(a + x, b + z), surface: (a, b) => this.surface(a + x, b + z), tint: (a, b) => this.tint(a + x, b + z), biomesAt: (a, b) => this.biomesAt(a + x, b + z), sight: radius };
+    return { height: (a, b) => this.height(a + x, b + z), surface: (a, b) => this.surface(a + x, b + z), tint: (a, b) => this.tint(a + x, b + z), biomesAt: (a, b) => this.biomesAt(a + x, b + z), sight: radius, levels: radius > 2000 ? 6 : 4 };
   }
 
   /** Corrupted ground is grey, and violet at the bottom of its holes. */
@@ -110,7 +111,7 @@ export class Realm {
     const sick = Math.max(this.corruption(x, z), this.border(x, z).limit === 'blight' ? smoothstep(900, 150, this.border(x, z).distance) : 0);
     if (!sick) return null;
     const wet = Math.min(1, 2 * Math.max(0, this.at(x, z).mud));
-    return [0.2 - 0.09 * wet, 0.155 - 0.12 * wet, 0.175 + 0.13 * wet, 0.62 * sick + 0.3 * wet * sick];
+    return [0.2 - 0.11 * wet, 0.155 - 0.11 * wet, 0.175 - 0.055 * wet, 0.62 * sick + 0.3 * wet * sick];
   }
 }
 

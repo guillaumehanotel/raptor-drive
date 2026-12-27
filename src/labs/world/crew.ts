@@ -11,6 +11,8 @@ export class Crew {
   readonly tiles = new Map<string, ImageBitmap>();
   sheet: Sheet | null = null;
   onSheet: (sheet: Sheet) => void = () => {};
+  /** Every place is known: the map can be opened elsewhere. */
+  onClosed: (config: RealmConfig) => void = () => {};
   onTile: () => void = () => {};
   onFail: (why: string) => void = () => {};
   private id = 0;
@@ -51,6 +53,7 @@ export class Crew {
       this.tiles.clear();
       for (const p of this.painters) this.send(p.worker, { do: 'open', id: this.id, config: reply.config, survey: false });
       this.ready = true;
+      this.onClosed(reply.config);
       this.onTile();
     } else if (reply.do === 'sheet') { this.sheet = reply.sheet; this.onSheet(reply.sheet); } else if (reply.do === 'failed') this.onFail(reply.why);
     else if (reply.do === 'tile') {
