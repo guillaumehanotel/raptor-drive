@@ -24,6 +24,8 @@ export class Mood {
     /** Plants: how much is out of the ground, how green. */
     uGrow: { value: 1 },
     uLife: { value: 1 },
+    /** Where the water comes from, x and z, and over how many metres the growth is late. */
+    uSpring: { value: new THREE.Vector3(0, 0, 1e6) },
     uClock: { value: 0 },
   };
   set(values: Partial<Record<'uGrime' | 'uSandy' | 'uPower' | 'uGrow' | 'uLife', number>>): this { for (const [key, value] of Object.entries(values)) (this.uniforms as unknown as Record<string, { value: number }>)[key].value = value!; return this; }
@@ -71,7 +73,7 @@ export const VOLUME_GLSL = `
     v.w *= v.w;
     return mix(vec4(0.0, 0.0, 1.0, 0.0), v, inside);
   }`;
-const LAMP = 'vec3(1.0, 0.44, 0.115)';
+const LAMP = 'vec3(1.0, 0.44, 0.12)', LIT = 'moonlight = 1.0 - smoothstep(0.0, 0.12, around.w * uPower);';
 
 /** For a ground under buildings: contact with the walls, shade of the roofs, pools of lamplight. Call after its own changes. */
 export function receiveVolume(shader: THREE.WebGLProgramParametersWithUniforms, mood: Mood): void {
@@ -80,7 +82,8 @@ export function receiveVolume(shader: THREE.WebGLProgramParametersWithUniforms, 
   shader.fragmentShader = `varying vec3 vStreet;\n${VOLUME_GLSL}\n${shader.fragmentShader}`.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
     vec4 around = volumeAt(vStreet, vec3(0.0, 1.0, 0.0));
     reflectedLight.indirectDiffuse *= mix(0.22, 1.0, around.z) * (1.0 - 0.5 * smoothstep(0.3, 0.75, around.y));
-    reflectedLight.indirectDiffuse += diffuseColor.rgb * ${LAMP} * around.w * 3.0 * uPower;`);
+    reflectedLight.indirectDiffuse += diffuseColor.rgb * ${LAMP} * around.w * 3.4 * uPower;
+        ${LIT}`);
 }
 
 let noise: THREE.DataTexture | null = null;
@@ -120,6 +123,7 @@ function link(shader: THREE.WebGLProgramParametersWithUniforms, mood: Mood): voi
 /** Walls, metal, wood, glass, cloth: one material, so that a street is one drawing. */
 export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
+  material.defines!.LAMPLIT = 1;
   material.onBeforeCompile = (shader) => {
     link(shader, mood);
     shader.vertexShader = `attribute vec4 tint;\nattribute vec4 traits;\n${VARYINGS}\n${CLOUD_SHADE_GLSL}\n${shader.vertexShader}`.replace('#include <project_vertex>', `#include <project_vertex>
@@ -213,11 +217,13 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
         }
         // What the sunlit street sends back under the arches.
         reflectedLight.indirectDiffuse += diffuseColor.rgb * uSand * 0.16 * (1.0 - around.z) * smoothstep(0.4, -0.8, facing.y) * vCloud * (1.0 - uPower);
-        reflectedLight.indirectDiffuse += diffuseColor.rgb * ${LAMP} * around.w * 3.0 * uPower;`)
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * ${LAMP} * around.w * 3.4 * uPower;
+        ${LIT}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float lampGlow = vTraits.y * (abs(kind - 3.0) < 0.5 ? max(0.0, uPower - 0.22) * 1.28 : uPower);
         if (abs(kind - 3.0) < 0.5) totalEmissiveRadiance += ${LAMP} * lampGlow * (0.55 + 0.5 * broad.r) * 1.1;
-        else totalEmissiveRadiance += mix(${LAMP}, diffuseColor.rgb, 0.35) * lampGlow * 2.2;`), 'vCloud');
+        else totalEmissiveRadiance += (${LAMP} * 1.5 + diffuseColor.rgb * 0.25) * lampGlow;
+        if (lampGlow > 0.05) moonlight = 0.0;`), 'vCloud');
   };
   material.customProgramCacheKey = () => 'jpl-wall';
   return material;
@@ -226,8 +232,10 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
 /** Leaves: they come out of the ground with `uGrow`, dry out without `uLife`, and follow the wind of the game. */
 export function plantMaterial(mood: Mood): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+  material.defines = { LAMPLIT: 1 };
   const move = (vertex: string) => vertex.replace('#include <begin_vertex>', `
-      float own = clamp(uGrow * 1.6 - traits.w * 0.6, 0.0, 1.0);
+      float late = 0.3 * traits.w + 0.5 * min(1.0, distance((modelMatrix * vec4(root.xyz, 1.0)).xz, uSpring.xy) / uSpring.z);
+      float own = clamp((uGrow - late * (1.0 - uGrow)) * (1.0 + 0.2 * traits.w), 0.0, 1.0);
       own = own * own * (3.0 - 2.0 * own);
       vec3 transformed = root.xyz + (position - root.xyz) * own;
       float puff = sin(uClock * 1.7 + position.x * 0.6 + position.z * 0.8 + traits.w * 6.0) + 0.5 * sin(uClock * 4.1 + traits.w * 20.0);
@@ -235,7 +243,7 @@ export function plantMaterial(mood: Mood): THREE.MeshLambertMaterial {
   material.onBeforeCompile = (shader) => {
     link(shader, mood);
     shader.uniforms.uFlow = BREEZE.uFlow;
-    shader.vertexShader = move(`attribute vec4 tint;\nattribute vec4 traits;\nattribute vec4 root;\nuniform float uGrow, uClock;\nuniform vec4 uFlow;\n${VARYINGS}\n${CLOUD_SHADE_GLSL}\n${shader.vertexShader}`).replace('#include <project_vertex>', `#include <project_vertex>
+    shader.vertexShader = move(`attribute vec4 tint;\nattribute vec4 traits;\nattribute vec4 root;\nuniform float uGrow, uClock;\nuniform vec3 uSpring;\nuniform vec4 uFlow;\n${VARYINGS}\n${CLOUD_SHADE_GLSL}\n${shader.vertexShader}`).replace('#include <project_vertex>', `#include <project_vertex>
       vTint = tint;
       vTraits = traits;
       vPlace = (modelMatrix * vec4(transformed, 1.0)).xyz;
@@ -252,7 +260,8 @@ export function plantMaterial(mood: Mood): THREE.MeshLambertMaterial {
         reflectedLight.indirectDiffuse *= mix(0.25, 1.0, around.z);
         // The sun goes through a leaf.
         reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.5, 0.55, 0.12) * 0.35 * around.z * vCloud * (1.0 - uPower) * uLife;
-        reflectedLight.indirectDiffuse += diffuseColor.rgb * ${LAMP} * around.w * 2.4 * uPower;`), 'vCloud');
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * ${LAMP} * around.w * 3.0 * uPower;
+        ${LIT}`), 'vCloud');
   };
   material.customProgramCacheKey = () => 'jpl-plant';
   return material;

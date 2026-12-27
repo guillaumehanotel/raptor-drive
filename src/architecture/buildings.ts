@@ -208,8 +208,8 @@ export function lowGarage(b: Builder, w = 13, d = 6.5, h = 3.4, hue: number = P.
 }
 
 /** Half buried under its planted roof, a round door on the side and a sheaf of gilded metal on top. */
-export function burrow(b: Builder, w = 10, h = 4.3, d = 8, look: { hue?: number; ear?: boolean; planted?: boolean; torn?: number } = {}): void {
-  const { hue = P.cream, ear = true, planted = true, torn = 0 } = look, front = (x: number) => h * Math.max(0, 1 - Math.abs((x * 2) / w) ** 2.6) ** 0.62;
+export function burrow(b: Builder, w = 10, h = 4.3, d = 8, look: { hue?: number; ear?: boolean; planted?: boolean; torn?: number; /** Without its awning, drawn apart. */ bare?: boolean } = {}): void {
+  const { hue = P.cream, ear = true, planted = true, torn = 0, bare = false } = look, front = (x: number) => h * Math.max(0, 1 - Math.abs((x * 2) / w) ** 2.6) ** 0.62;
   const outline: P2[] = [[-w / 2, 0], [w / 2, 0]];
   for (let k = 1; k < 26; k++) { const x = w / 2 - (k / 26) * w; outline.push([x, front(x)]); }
   const bay = (grow = 0): P2[] => { const x0 = -w * 0.34 - grow, x1 = w * 0.16 + grow, ring: P2[] = [[x0, 0.55 - grow], [x1, 0.55 - grow], [x1, 2.35 + grow]]; for (let k = 1; k < 10; k++) { const t = k / 10, x = x1 + (x0 - x1) * t; ring.push([x, Math.min(front(x) - 0.62, 2.35 + 0.6 * Math.sin(t * Math.PI)) + grow]); } ring.push([x0, 1.35 + grow]); return ring; };
@@ -220,7 +220,7 @@ export function burrow(b: Builder, w = 10, h = 4.3, d = 8, look: { hue?: number;
   b.at([-w * 0.06, 0, -0.42], 0, () => room(b, w * 0.6, Math.min(2.9, h - 1), d * 0.42, 'bakery'));
   b.at([0, 0, -0.3], 0, () => { const ring = bay(0.001); parts.glazing(b, ring, { bars: [6, 3], clear: true, frame: P.wood }); });
   b.at([w * 0.3, 0, -0.2], 0, () => door(b, 1.35, 2.3, P.red));
-  b.at([-w * 0.09, 2.95, 0.02], 0, () => parts.awning(b, w * 0.47, 1.25, 0.55, P.red, P.white, torn));
+  if (!bare) b.at([-w * 0.09, 2.95, 0.02], 0, () => parts.awning(b, w * 0.47, 1.25, 0.55, P.red, P.white, torn));
   b.at([w * 0.3 - 1.25, 2.6, 0.02], 0, () => { b.box(0.22, 0.3, 0.2, { color: 0xffd9a0, kind: 'lamp', glow: 1, ghost: true, fine: true }); b.lamp([0, 0.1, 0.45], 7, 0.9); });
   b.at([w * 0.42, 0, 0.45], 0, () => parts.pot(b, [0, 0, 0], 0.6, 'cactus'));
   if (planted) for (let k = 0; k < 60; k++) { const x = b.between(-0.46, 0.46) * w, v = b.between(0.05, 0.6), y = front(x * 0.985) * (1 - v ** 2.4) - 0.05 - 0.25 * v; if (b.random() < 0.35) parts.agave(b, [x * (1 - 0.18 * v), y, -0.2 - v * d], b.between(0.45, 0.95)); else parts.tuft(b, [x * (1 - 0.18 * v), y, -0.2 - v * d], b.between(0.3, 0.6), b.pick([P.sage, P.lime, P.green]), b.random() < 0.2 ? P.flower : 0); }

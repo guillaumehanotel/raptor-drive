@@ -1,0 +1,25 @@
+/** Who says what, and when: docs/univers/tranche-jouable.md. Pete never answers. */
+export const LINES = {
+  relay_arrival: ['Dédé', 'C’est là. Avant, tu klaxonnais trois fois et y avait un café qui sortait.'],
+  relay_baker: ['Dédé', 'Fernand est derrière le comptoir ? Touche à rien. Il dort. Je crois qu’il dort.'],
+  relay_bucket: ['Dédé', 'Le machin avec le seau, il fait l’aller-retour toute la journée. Il est vide, son seau.'],
+  tank_found: ['Dédé', 'La citerne est tombée sur l’arrivée d’eau. Ton treuil, il tient encore ?'],
+  tank_anchor: ['Dédé', 'Cale-toi bien. Sinon c’est elle qui te tire, et après on a deux problèmes.'],
+  tank_done: ['Dédé', 'Voilà. Elle penchait déjà le jour de l’inauguration, de toute façon.'],
+  valve_seen: ['Dédé', 'La vanne est sur le toit. Me demande pas pourquoi. C’est la mairie.'],
+  valve_stuck: ['Dédé', 'Elle force ? Elle a toujours forcé. Insiste, mais poliment.'],
+  roots_seen: ['Dédé', 'Des racines dans la pompe. Bah oui. Elles ont soif aussi, les racines.'],
+  roots_done: ['Dédé', 'C’est plus calme, là. Non ? Moi d’ici, je trouve que c’est plus calme.'],
+  part_missing: ['Dédé', 'Il manque le raccord rouge. Regarde dans les caisses de Gilbert. Y a de tout.'],
+  part_found: ['Dédé', 'Y a une flèche dessus. La flèche, c’est vers le bas. Ou c’est vers la ville.'],
+  water_wait: ['Dédé', 'Attends. Tais-toi. … Oui, bon, tu dis jamais rien. Mais écoute.'],
+  water_back: ['Dédé', 'Ça coule. … Dis donc. Ça coule.'],
+  baker_wakes: ['Fernand', '… et avec ceci ?'],
+  baker_date: ['Fernand', 'Vous avez du sable partout. Ah non, c’est moi. On est toujours lundi ?'],
+  baker_starter: ['Fernand', 'C’est mon bocal, ça. Il est en pleine forme. Qui s’en est occupé ?'],
+  mender_awning: ['Josette', 'Le store, c’est les rayures dehors. Onze ans qu’il est à l’envers, ça m’énerve.'],
+  radio_news: ['Véra', 'Les Trois-Gouttes ont de l’eau. Je le répète, parce que ça me fait plaisir.'],
+  radio_outage: ['Véra', 'La coupure aura duré deux heures et onze ans. La mairie s’excuse pour les deux heures.'],
+  baker_batch: ['Fernand', 'Première fournée. Elle est ratée. Prenez-en deux.'],
+} as const;
+export type LineId = keyof typeof LINES;

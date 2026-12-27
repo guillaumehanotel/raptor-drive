@@ -78,7 +78,8 @@ export function agave(b: Builder, at: P3, size = 1, low: number = P.sage, high: 
 export function tuft(b: Builder, at: P3, size = 0.35, tint: number = P.sage, flower = 0): void {
   const count = b.far ? 3 : Math.round(b.between(5, 8));
   for (let k = 0; k < count; k++) b.blade(at, k * 2.399 + b.random(), b.between(0.8, 1.45), size * b.between(0.6, 1.1), size * 0.12, b.between(0.3, 1.2), tint, tint, 3);
-  if (flower && b.random() < 0.8) b.bud([at[0], at[1] + size * 0.9, at[2]], size * 0.17, size * 0.22, flower, at);
+  if (flower) b.blade(at, b.random() * 6.28, 1.52, size * 0.95, 0.03, 0.05, tint, tint, 2);
+  if (flower) b.bud([at[0], at[1] + size * 0.88, at[2]], size * 0.17, size * 0.22, flower, at);
 }
 /** Hangs over an edge: from `from`, along x for `w`, down for `long`. z is out of the wall. */
 export function vines(b: Builder, from: P3, w: number, long: number, thick = 1): void {

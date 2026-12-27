@@ -1,0 +1,7 @@
+#compare { position: fixed; inset: 0; z-index: 40; background: #000; --at: 50%; }
+#compare img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#compare img + img { clip-path: inset(0 calc(100% - var(--at)) 0 0); }
+#compare i { position: absolute; inset: 0 auto 0 var(--at); width: 4px; margin-left: -2px; background: #fff3dc; pointer-events: none; }
+#compare i::after { content: '↔'; position: absolute; top: 50%; left: 50%; translate: -50% -50%; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: #fff3dc; color: #2a211a; font: 700 24px/1 Barlow, sans-serif; }
+#compare input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: none; }
+#compare button { position: absolute; top: max(16px, env(safe-area-inset-top)); right: 16px; min-height: 44px; padding: 0 20px; border: 0; border-radius: 10px; background: #1b1a18e0; color: #fff3dc; font: 600 17px Barlow, sans-serif; cursor: pointer; }

@@ -10,6 +10,7 @@ export function shadeGround(ground: LabGround, mood: Mood): void {
   const { material } = ground, before = material.onBeforeCompile, key = material.customProgramCacheKey.call(material);
   material.onBeforeCompile = (shader, renderer) => { before.call(material, shader, renderer); receiveVolume(shader, mood); };
   material.customProgramCacheKey = () => `${key}-volume`;
+  material.defines = { ...material.defines, LAMPLIT: 1 };
   material.needsUpdate = true;
 }
 

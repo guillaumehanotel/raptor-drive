@@ -15,7 +15,7 @@ export interface Lab {
 }
 
 export const LABS: Lab[] = [
-  { id: 'restoration-lab', name: 'Le relais à réhabiliter', about: 'Une station à sec, de la première racine au premier pain.', state: 'Essai', keeps: ['jpl-relay'], load: () => import('./restoration') },
+  { id: 'restoration-lab', name: 'Le relais à réhabiliter', about: 'Une station à sec, de la première racine au premier pain.', state: 'Jouable', ready: true, links: [['À sec', 'state=0&view=picture'], ['Réhabilité, au soir', 'state=3&view=picture&hour=19.35']], keeps: ['jpl-relay'], load: () => import('./restoration') },
   { id: 'city-lab', name: 'Trois villes', about: 'La Corolle, Les Balcons et Port-à-Sec.', state: 'Essai', load: () => import('./city') },
   { id: 'architecture-lab', name: 'Bâtiments', about: 'Les pièces dont les villes sont faites, réglables une à une.', state: 'Jouable', ready: true, load: () => import('./architecture') },
   { id: 'world-lab', name: 'Carte du monde fini', about: 'Un monde avec des bords : routes, villes, distances et durées de trajet.', state: 'Essai', keeps: ['jpl-realm'], load: () => import('./world') },
