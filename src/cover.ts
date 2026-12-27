@@ -31,6 +31,10 @@ interface Layer {
   ring: number; // cells around the one of the eye
   tries: number; // per cell, most of them give nothing
   span: number;
+  /** Every cell of the window from that of the eye, x then z, the closest first. */
+  order: Int16Array;
+  /** The cell of the eye when the whole window was last found full: nothing to look for until it changes. */
+  full: [i: number, j: number];
   /** For each slot of the window, the cell it holds: a cell keeps its slot as long as it is in reach. */
   held: Int32Array;
   counts: Uint8Array;
@@ -40,7 +44,8 @@ interface Layer {
 }
 const layer = (kind: Layer['kind'], cell: number, ring: number, tries: number, haste = HASTE): Layer => {
   const span = 2 * ring + 1, slots = span * span * tries;
-  return { kind, cell, haste, ring, tries, span, held: new Int32Array(span * span * 2).fill(1 << 30), counts: new Uint8Array(span * span), matrices: new Float32Array(slots * 16), colors: new Float32Array(slots * 3), lights: new Float32Array(slots * 2) };
+  const order = Array.from({ length: span * span }, (_, k) => [k % span - ring, Math.floor(k / span) - ring]).sort((a, b) => a[0] ** 2 + a[1] ** 2 - b[0] ** 2 - b[1] ** 2);
+  return { kind, cell, haste, ring, tries, span, order: Int16Array.from(order.flat()), full: [NaN, NaN], held: new Int32Array(span * span * 2).fill(1 << 30), counts: new Uint8Array(span * span), matrices: new Float32Array(slots * 16), colors: new Float32Array(slots * 3), lights: new Float32Array(slots * 2) };
 };
 
 /**
@@ -64,6 +69,8 @@ interface Batch {
   reach: number;
   /** How many of those drawn throw a shadow: they come first. */
   casting: number;
+  /** A cell of it was filled or emptied: its list is made again and sent to the card, and only its own. */
+  stale: boolean;
 }
 
 /** What crosses the land and leaves it as it was. */
@@ -77,7 +84,6 @@ export class Cover {
   private readonly scrub: Batch;
   private readonly all: Batch[];
   private readonly probe = newProbe();
-  private stale = false;
   private shown = true;
   private world: unknown = null; // the desert the cells were filled from
   /** The yards of the places built around: x, z and the square of their reach, m. No shrub grows in them. */
@@ -109,13 +115,16 @@ export class Cover {
 
   /** Another world: nothing of the old one stays. */
   reset(): void {
-    for (const { layers } of this.all) for (const one of layers) {
-      one.held.fill(1 << 30);
-      one.counts.fill(0);
+    for (const batch of this.all) {
+      batch.stale = true;
+      for (const one of batch.layers) {
+        one.held.fill(1 << 30);
+        one.counts.fill(0);
+        one.full[0] = NaN;
+      }
     }
     this.yards.length = 0;
     this.known = -1;
-    this.stale = true;
   }
 
   /**
@@ -137,7 +146,8 @@ export class Cover {
           if (held[slot * 2] === 1 << 30 || ((held[slot * 2] + 0.5) * cell - fresh[n]) ** 2 + ((held[slot * 2 + 1] + 0.5) * cell - fresh[n + 1]) ** 2 > reach) continue;
           held[slot * 2] = 1 << 30;
           counts[slot] = 0;
-          this.stale = true;
+          grid.full[0] = NaN;
+          this.all[b].stale = true;
         }
       }
     }
@@ -176,23 +186,21 @@ export class Cover {
     if (this.known !== this.terrain.installed.sites) this.survey();
     for (const one of this.all) {
       for (const grid of one.layers) {
-        const ci = Math.floor(x / grid.cell), cj = Math.floor(z / grid.cell), { ring, span, held } = grid;
-        for (let done = 0; done < grid.haste; done++) {
-          let best = -1, least = Infinity, bi = 0, bj = 0;
-          for (let dj = -ring; dj <= ring; dj++) for (let di = -ring; di <= ring; di++) {
-            const i = ci + di, j = cj + dj, slot = wrap(j, span) * span + wrap(i, span);
-            if (held[slot * 2] === i && held[slot * 2 + 1] === j) continue;
-            const away = di * di + dj * dj;
-            if (away < least) { best = slot; least = away; bi = i; bj = j; }
-          }
-          if (best < 0 || !this.fill(grid, best, bi, bj)) break;
-          this.stale = true;
+        const ci = Math.floor(x / grid.cell), cj = Math.floor(z / grid.cell), { span, held, order, full } = grid;
+        if (full[0] === ci && full[1] === cj) continue;
+        let done = 0, k = 0;
+        for (; k < order.length; k += 2) {
+          const i = ci + order[k], j = cj + order[k + 1], slot = wrap(j, span) * span + wrap(i, span);
+          if (held[slot * 2] === i && held[slot * 2 + 1] === j) continue;
+          if (done++ === grid.haste || !this.fill(grid, slot, i, j)) break;
+          one.stale = true;
         }
+        if (k === order.length) { full[0] = ci; full[1] = cj; }
       }
-    }
-    if (this.stale) {
-      this.stale = false;
-      for (const one of this.all) gather(one, x, z);
+      if (one.stale) {
+        one.stale = false;
+        gather(one, x, z);
+      }
     }
   }
 
@@ -292,7 +300,7 @@ function batch(scene: THREE.Scene, shape: THREE.BufferGeometry, material: THREE.
   mesh.count = 0;
   mesh.visible = false;
   scene.add(mesh);
-  return { mesh, light, layers, reach, casting: 0 };
+  return { mesh, light, layers, reach, casting: 0, stale: false };
 }
 
 /** Puts side by side what the cells in reach hold: the card draws the first ones of the list. Those close enough to throw a shadow come first. */
@@ -317,7 +325,12 @@ function gather(batch: Batch, x: number, z: number): void {
   }
   mesh.count = n;
   mesh.visible = n > 0;
-  mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = light.needsUpdate = true;
+  // Only what is drawn goes to the card: most of the room is for the thickest places.
+  for (const values of [mesh.instanceMatrix, mesh.instanceColor!, light]) {
+    values.clearUpdateRanges();
+    values.addUpdateRange(0, n * values.itemSize);
+    values.needsUpdate = n > 0;
+  }
 }
 
 /** A stone one m across, lying on y = 0: a ball cut by a few planes, as rock breaks, darker where it meets the ground. */
