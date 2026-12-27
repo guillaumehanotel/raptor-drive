@@ -46,6 +46,6 @@ else {
   })));
   assert.ok(codes.every((code) => code === 0), 'a world failed');
   if (process.argv[2] === '--write') await writeFile(FILE, JSON.stringify(Object.fromEntries(Object.keys(now).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).map((name) => [name, now[name]])), null, 1) + '\n');
-  else assert.deepEqual(now, JSON.parse(await readFile(FILE, 'utf8')));
+  else assert.deepEqual(now, JSON.parse(await readFile(process.argv[2] === '--against' ? process.argv[3] : FILE, 'utf8')));
   console.log(`Links OK (${Object.keys(now).length} worlds shared before are the same)`);
 }

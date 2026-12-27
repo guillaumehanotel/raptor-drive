@@ -152,7 +152,7 @@ export function scatter(survey: Survey, cx: number, cz: number): Item[] {
     let roll = rnd() / DENSITY;
     const item = (kind: Kind, prop: string, scale: number, tilt: number, sink: number, tint = 0.85 + 0.3 * rnd(), at = { x, z }, ground: Place = here): void => {
       const yaw = rnd() * Math.PI * 2, lean = (rnd() - 0.5) * 2 * tilt;
-      if (holds(at.x, at.z)) items.push({ kind, prop, scale, ...at, y: 0, sink, yaw, tilt: lean, tint, light: [0, 24], ground: groundColor(ground.rock, ground.salt, ground.gravel, ground.heat, world.biomesAt(at.x, at.z)), state: 'standing' });
+      if (holds(at.x, at.z)) items.push({ kind, prop, scale, ...at, y: 0, sink, yaw, tilt: lean, tint, light: [0, 24], ground: groundColor(ground.rock, ground.salt, ground.gravel, ground.heat, world.biomesAt(at.x, at.z), world.gen < 5), state: 'standing' });
     };
     /** More of the same nearby, inside this tile only. */
     const beside = (dx: number, dz: number, place: (at: { x: number; z: number }, ground: Place) => void) => {
@@ -222,7 +222,7 @@ export function scatter(survey: Survey, cx: number, cz: number): Item[] {
       items.push({
         kind: tree ? 'tree' : 'bush', prop: tree ? rnd(3) < 0.5 ? 'searsia_a' : 'searsia_b' : rnd(3) < 0.5 ? 'bush_a' : 'bush_b',
         scale: tree ? 2.2 + 1.7 * rnd(4) : 1.4 + 1.6 * rnd(4), x, z, y: 0, sink: 0.06, yaw: rnd(5) * 6.28, tilt: 0.05 * (rnd(6) - 0.5),
-        tint: tree ? 0.95 + 0.35 * rnd(7) : 1.4 + 0.6 * rnd(7), light: [0, 24], ground: groundColor(rock, salt, gravel, heat, world.biomesAt(x, z)), state: 'standing',
+        tint: tree ? 0.95 + 0.35 * rnd(7) : 1.4 + 0.6 * rnd(7), light: [0, 24], ground: groundColor(rock, salt, gravel, heat, world.biomesAt(x, z), world.gen < 5), state: 'standing',
       });
     }
   }
