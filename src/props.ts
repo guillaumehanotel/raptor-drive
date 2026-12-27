@@ -14,6 +14,7 @@ import { SUN, sunlit } from './sun';
 import type { Tile } from './survey';
 import { lend } from './gilbert/pile';
 import type { Terrain } from './terrain';
+import { CHUNK } from './worldgen';
 import type { Vehicle } from './vehicle';
 import { BREEZE, DRAUGHT, SWAY_GLSL } from './wind';
 
@@ -240,14 +241,16 @@ export class Props {
     const { solid, loaded } = this;
     solid.clear();
     loaded.clear();
+    const view = this.terrain.viewDistance;
     for (const tile of this.terrain.tiles()) {
       loaded.add(tile);
       if (tile.items.length) this.settle(tile);
+      // (Thousands of things, most of them too far: the cheapest questions first.)
+      if (Math.hypot(Math.max(tile.cx * CHUNK - x, x - (tile.cx + 1) * CHUNK, 0), Math.max(tile.cz * CHUNK - z, z - (tile.cz + 1) * CHUNK, 0)) > view) continue;
       for (const item of tile.items) {
-        if (item.state === 'gone' || this.cleared(item.x, item.z)) continue;
-        const d = Math.hypot(item.x - x, item.z - z);
-        const reach = Math.min(REACH[item.kind], this.terrain.viewDistance);
-        if (d > reach) continue;
+        const reach = Math.min(REACH[item.kind], view), dx = item.x - x, dz = item.z - z, away = dx * dx + dz * dz;
+        if (away > reach * reach || item.state === 'gone' || this.cleared(item.x, item.z)) continue;
+        const d = Math.sqrt(away);
         const model = this.models.get(item.prop)!;
         const grow = 1 - THREE.MathUtils.smoothstep(d, reach * 0.85, reach); // rises from the ground instead of popping up
         place(item, grow);
@@ -298,11 +301,14 @@ export class Props {
   /** Uses the matrix left by `place`. */
   private put(batch: Batch, item: Item): void {
     if (batch.count >= batch.capacity) return;
-    const n = batch.count++;
-    batch.meshes[0].setMatrixAt(n, matrix);
-    batch.meshes[0].setColorAt(n, color.setScalar(item.tint));
-    batch.light.setXY(n, ...item.light);
-    batch.ground.set(item.ground, n * 3);
+    const n = batch.count++, k = n * 3, mesh = batch.meshes[0], colors = mesh.instanceColor!.array, light = batch.light.array, ground = batch.ground.array;
+    mesh.setMatrixAt(n, matrix);
+    colors[k] = colors[k + 1] = colors[k + 2] = item.tint;
+    light[n * 2] = item.light[0];
+    light[n * 2 + 1] = item.light[1];
+    ground[k] = item.ground[0];
+    ground[k + 1] = item.ground[1];
+    ground[k + 2] = item.ground[2];
   }
 
   /** The long shadow of the morning or the evening, laid on the slope. */
@@ -434,9 +440,6 @@ const matrix = new THREE.Matrix4();
 const position = new THREE.Vector3();
 const scale = new THREE.Vector3();
 const turn = new THREE.Quaternion();
-const yaw = new THREE.Quaternion();
-const tiltAxis = new THREE.Vector3(1, 0, 0);
-const color = new THREE.Color();
 
 /** The farthest points of a mesh in 40 directions. The full mesh has near-duplicate points, which crash Rapier's convex hull. */
 function outline(points: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): Float32Array {
@@ -459,7 +462,9 @@ function outline(points: THREE.BufferAttribute | THREE.InterleavedBufferAttribut
 
 /** Fills `matrix` and `turn`. */
 function place(item: Item, grow: number): void {
-  turn.setFromAxisAngle(tiltAxis, item.tilt).multiply(yaw.setFromAxisAngle(UP, item.yaw));
+  // The product of a tilt about x and a turn about y, written out.
+  const a = item.tilt / 2, b = item.yaw / 2, sa = Math.sin(a), ca = Math.cos(a), sb = Math.sin(b), cb = Math.cos(b);
+  turn.set(sa * cb, ca * sb, sa * sb, ca * cb);
   const s = item.scale * grow;
   matrix.compose(position.set(item.x, item.y, item.z), turn, scale.set(s, item.state === 'flat' ? s * 0.22 : s, s));
 }
