@@ -85,7 +85,10 @@ const PARTS = {
         const next = at(d);
         if (Math.abs(next - last) > 0.8) {
           let [a, b, ha, hb] = [d - 1, d, last, next];
-          while (b - a > 1e-3) { const m = (a + b) / 2, hm = at(m); if (Math.abs(hm - ha) > Math.abs(hb - hm)) [b, hb] = [m, hm]; else [a, ha] = [m, hm]; }
+          while (b - a > 1e-5) { const m = (a + b) / 2, hm = at(m); if (Math.abs(hm - ha) > Math.abs(hb - hm)) [b, hb] = [m, hm]; else [a, ha] = [m, hm]; }
+          // The boulders of a pile stand sheer, or overhang: the same exception as in test-roads.mjs.
+          const [x, z] = across ? [cx + a, cz + line] : [cx + line, cz + a];
+          if (world.rocksIn(x - 90, z - 90, x + 90, z + 90).some((o) => o.stone === 'pile' && Math.hypot(o.x - x, o.z - z) < o.radius * 1.6 + 2)) { last = next; continue; }
           assert.ok(Math.abs(hb - ha) < 0.25, `seed ${seed}: step of ${Math.abs(hb - ha).toFixed(2)} m near ${cx}, ${cz}`);
         }
         last = next;

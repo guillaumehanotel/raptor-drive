@@ -151,7 +151,8 @@ if (process.argv[2]) {
     for (const [x, z] of [[7000, -5000], ...[[0.49, 0.49], [-0.49, 0.49], [0.49, -0.49], [-0.49, -0.49]].map(([a, b]) => [(2 + a) * 3072, (b - 2) * 3072 - 512])]) {
       ready.atlas.prepare(x, z, Infinity);
       const before = known(), found = land.sites(x, z, 4500);
-      for (let a = 0; a < 6.2; a += 0.4) ready.place(x + 3600 * Math.cos(a), z + 3600 * Math.sin(a));
+      // (The game shows 2000 m at most. The rocks around a point ask for the roads up to a kilometre further than itself.)
+      for (let a = 0; a < 6.2; a += 0.4) ready.place(x + 3000 * Math.cos(a), z + 3000 * Math.sin(a));
       check(known() === before, `${known() - before} pieces of road left to work out around ${spot({ x, z })}`);
       const those = found.map((s) => `${s.kind} ${s.x} ${s.z}`), all = places.concat(structures).filter((s) => Math.abs(s.x - x) < 4500 && Math.abs(s.z - z) < 4500);
       check(all.length === those.length && all.every((s) => those.includes(`${s.kind} ${s.x} ${s.z}`)), `${those.length} places found around ${spot({ x, z })} out of ${all.length}`);

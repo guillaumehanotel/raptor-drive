@@ -1,6 +1,6 @@
 // Technical smoke test of the actual build, including the shaders and the survey worker.
 // npm run build && node tools/check-refonte.mjs. On the graphics card; SOFTWARE=1 draws without one, far slower.
-// Several addresses, separated by spaces: QUERY="seed=177&gen=5 seed=42&gen=4". SHOTS=folder keeps pictures. Never a benchmark.
+// DIST: another build than dist. Several addresses, separated by spaces: QUERY="seed=177&gen=5 seed=42&gen=4". SHOTS=folder keeps pictures. Never a benchmark.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
@@ -15,7 +15,7 @@ const QUERIES = env.QUERY?.split(/\s+/) ?? [
   `seed=42&gen=4&hour=10&event=none`,
   `seed=177&gen=5&hour=16&${LOOK},temporal,glow`,
 ];
-const server = await preview({ logLevel: 'error', preview: { host: '127.0.0.1', port: 0 } });
+const server = await preview({ logLevel: 'error', build: { outDir: env.DIST || 'dist' }, preview: { host: '127.0.0.1', port: 0 } });
 const address = server.resolvedUrls.local[0];
 if (env.SHOTS) await mkdir(env.SHOTS, { recursive: true });
 
