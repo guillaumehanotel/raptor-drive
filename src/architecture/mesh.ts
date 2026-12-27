@@ -35,6 +35,8 @@ class Channel {
   readonly tint: number[] = [];
   readonly traits: number[] = [];
   readonly index: number[] = [];
+  /** Where each piece starts in `index`: a town leaves out the small ones when they are far. */
+  readonly marks: number[] = [];
   /** Plants only: where each leaf is held, and how far it bends. */
   readonly root: number[] = [];
   get count(): number { return this.position.length / 3; }
@@ -90,6 +92,7 @@ export class Builder {
   private piece = 0;
   private begin(look: Look): boolean {
     if (this.far && look.fine) return false;
+    this.solid.marks.push(this.solid.index.length);
     this.piece = this.random();
     return true;
   }
@@ -281,6 +284,7 @@ export class Builder {
   blade(from: P3, yaw: number, rise: number, length: number, width: number, flop: number, low: number, high: number, parts = 4): void {
     if (this.far) parts = 2;
     this.piece = this.random();
+    this.plants.marks.push(this.plants.index.length);
     const to = this.plants, root = this.place(from), first = to.count, sin = Math.sin(yaw), cos = Math.cos(yaw), a = new THREE.Color(low), b = new THREE.Color(high), tone = new THREE.Color();
     let x = 0, y = 0;
     const shape = (t: number) => Math.sin(Math.PI * Math.min(1, 0.18 + 0.82 * t) ** 0.8) ** 0.8;
@@ -300,6 +304,7 @@ export class Builder {
   bud(at: P3, radius: number, tall: number, tint: number, root: P3 = at): void {
     if (this.far) return;
     this.piece = this.random();
+    this.plants.marks.push(this.plants.index.length);
     const to = this.plants, held = this.place(root), first = to.count, rings = 4, sides = 7;
     for (let j = 0; j <= rings; j++) for (let i = 0; i <= sides; i++) {
       const v = (j / rings) * Math.PI, a = (i / sides) * Math.PI * 2, x = Math.sin(v) * Math.sin(a), y = -Math.cos(v), z = Math.sin(v) * Math.cos(a);

@@ -38,7 +38,7 @@ export class Way {
     for (let i = 0; i < spots.length; i += 6) { const d = (spots[i].x - x) ** 2 + (spots[i].z - z) ** 2; if (d < best) [best, k] = [d, i]; }
     for (let i = Math.max(0, k - 6), end = Math.min(spots.length - 1, k + 6), from = i; i <= end; i++) { const d = (spots[i].x - x) ** 2 + (spots[i].z - z) ** 2; if (d < best || i === from) if (d <= best) [best, k] = [d, i]; }
     const { x: ax, z: az, dx, dz } = this.at(k * gap), along = (x - ax) * dx + (z - az) * dz, off = (x - ax) * dz - (z - az) * dx;
-    return Math.abs(off) > reach || Math.abs(along) > 2 ? null : { s: k * gap + along, off };
+    return Math.abs(off) > reach || ((k === 0 || k === spots.length - 1) && Math.abs(along) > gap + 1) ? null : { s: k * gap + along, off };
   }
 }
 export type Level = (x: number, z: number) => number;
