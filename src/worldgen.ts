@@ -42,7 +42,7 @@ const STONES: { stone: Stone; crowd: number }[] = [
   { stone: 'tower', crowd: 0.4 }, { stone: 'pile', crowd: 0.85 }, { stone: 'whale', crowd: 0.62 },
   { stone: 'cone', crowd: 0.55 }, { stone: 'whale', crowd: 0.16 }, { stone: 'tower', crowd: 0.75 },
 ];
-const ATACAMA = 3; // in the order of BIOMES
+const MOJAVE = 1, OUTBACK = 2, ATACAMA = 3; // in the order of BIOMES
 const CLEARING = 520; // m of open ground around a great shape, where no ridge rises
 const FLARE = { foot: 9, gain: 1.08 }; // m of height over which a ridge leaves the plain; what it grows to make up for it
 /** The great shapes that keep a court of lesser rocks around them. */
@@ -572,7 +572,7 @@ export class World {
         // A vlei: where a river died among the dunes, a white floor of clay, and the dunes standing around it.
         const out = this.vlei(x, z, s);
         if (out < VLEI.rise) {
-          const t = Math.max(0, out / VLEI.rise), share = smoothstep(0.5, 0.9, r.pans), floor = smoothstep(14, -14, out) * share;
+          const t = Math.max(0, out / VLEI.rise), share = smoothstep(0.5, 0.9, r.pans), floor = smoothstep(14, -14, out) * share * (1 - smoothstep(0.05, 0.35, rock)); // (no clay on a hill of rock)
           giant *= lerp(1, 0.5 * t + 0.5 * t * t * (3 - 2 * t), share);
           salt = Math.max(salt, floor);
           height -= 3 * floor;
@@ -615,6 +615,8 @@ export class World {
       basalt = Math.max(basalt, shape.basalt);
       if (shape.basalt) salt *= 1 - shape.basalt;
       gravel = Math.max(gravel * (1 - shape.rock), 0.6 * shape.basalt, 0.9 * (shape.scree ?? 0));
+      // (Salt lies level: from the fifth generation on, none climbs the talus of what stands on a pan.)
+      if (this.gen > 4 && !this.seeking) salt *= 1 - smoothstep(0.3, 1.5, Math.abs(shape.height));
       return { height, rock, salt: Math.max(pan, salt * (1 - shape.cover)), gravel: gravel * (1 - pan), heat, trail: Math.max(bed * (1 - shape.cover), shape.floor), road: 0, axis: 0, width: 0, reserve: 0, massif, mud: -basalt };
     }
 
@@ -697,7 +699,8 @@ export class World {
 
   /**
    * The giant of a cell, if it has one. Where a paved road crosses the cell, an arch stands astride it: whoever drives
-   * there sees it a kilometre ahead and goes under it. Elsewhere, or beside the road, roots of the Chiendent.
+   * there sees it a kilometre ahead and goes under it. Elsewhere, or beside the road, roots of the Chiendent, or a
+   * tree of another age turned to stone: the Mojave is the country of those.
    */
   private giantIn(a: number, b: number): Landmark | null {
     const key = `${a},${b}`, known = this.giants.get(key);
@@ -723,7 +726,8 @@ export class World {
     }
     // Roots come up by districts, where the Chiendent is at work under the ground: many there, hardly any elsewhere.
     const weed = smoothstep(0.02, 0.3, perlin((x0 + side / 2) / 2400, (z0 + side / 2) / 2400, this.seed * 1000 + 240));
-    if (!found && dice(3) < 0.05 + 0.5 * weed) for (let k = 0; k < 6 && !found; k++) {
+    const shares = this.biomesAt(x0 + side / 2, z0 + side / 2), stone = dice(4) < 0.04 + 0.6 * shares[MOJAVE] + 0.22 * shares[OUTBACK];
+    if (!found && (stone ? dice(5) < 0.7 : dice(3) < 0.05 + 0.5 * weed)) for (let k = 0; k < 6 && !found; k++) {
       // Beside a road if there is one, where it will be seen: but well off it.
       let x = x0 + dice(20 + k) * side, z = z0 + dice(30 + k) * side;
       if (roads.length) {
@@ -738,7 +742,7 @@ export class World {
         [low, high] = [Math.min(low, h), Math.max(high, h)];
       }
       if (high - low > 3.2 * size) continue;
-      found = { x, z, y: (low + p.height) / 2, yaw: dice(70 + k) * 6.28, size, kind: 'root', seed };
+      found = { x, z, y: (low + p.height) / 2, yaw: dice(70 + k) * 6.28, size, kind: stone ? 'tree' : 'root', seed };
     }
     this.giants.set(key, found);
     return found;
@@ -763,6 +767,8 @@ export class World {
     // Where the Chiendent is at work under the ground, some of what stands is its roots: whole districts of them.
     const weed = this.gen > 4 ? smoothstep(0.02, 0.3, perlin(x / 2400, z / 2400, this.seed * 1000 + 240)) : 0;
     if ((roll * 977) % 1 < 0.6 * weed) return { y: (low + p.height) / 2, kind: 'root' };
+    // And in the Mojave, some of it is a tree of another age, turned to stone.
+    if (this.gen > 4 && (roll * 613) % 1 < 0.45 * this.biomesAt(x, z)[MOJAVE]) return { y: (low + p.height) / 2, kind: 'tree' };
     return { y: (low + p.height) / 2, kind: roll < 0.6 ? 'arch' : 'mushroom' };
   }
 

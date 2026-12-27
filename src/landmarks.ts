@@ -1,8 +1,9 @@
 import { hash, random, smoothstep, valueNoise3 } from './noise';
 
 /**
- * Rock arches and mushroom rocks, and the roots of the Chiendent where they come out of the ground. A height map has
- * one height per point, so it cannot make overhangs: these are 3D density functions, turned into a mesh.
+ * Rock arches and mushroom rocks, the roots of the Chiendent where they come out of the ground, and the trees of
+ * another age, turned to stone where they stood. A height map has one height per point, so it cannot make overhangs:
+ * these are 3D density functions, turned into a mesh.
  *
  * Everything is in units of the size of the landmark: a giant is the same shape, three or four times as large.
  */
@@ -12,7 +13,7 @@ export interface Landmark {
   z: number;
   yaw: number;
   size: number;
-  kind: 'arch' | 'mushroom' | 'root';
+  kind: 'arch' | 'mushroom' | 'root' | 'tree';
   seed: number;
   /** Yaw of the road that passes under it: no sand is banked there. */
   clear?: number;
@@ -24,7 +25,7 @@ export interface LandmarkMesh {
   position: Float32Array; // relative to the landmark
   normal: Float32Array;
   index: Uint32Array;
-  /** Roots: they are not rock, and bring their own colours. */
+  /** Roots and stone trees: they are not the rock of the place, and bring their own colours. */
   color?: Float32Array;
 }
 
@@ -49,9 +50,14 @@ interface Loop { x: number; z: number; turn: number; span: number; rise: number;
 interface Thorn { cos: number; sin: number; du: number; dv: number; dw: number; length: number }
 /** A shoot that ends in a crook, as a young fern does, with the bud of a thistle inside. */
 interface Crook { x: number; z: number; turn: number; height: number; lean: number; thick: number; coil: number }
+/** What is left of a limb: where it leaves the trunk (of its height), which way, how steeply, how long, how thick (of the trunk there). */
+interface Limb { at: number; turn: number; rise: number; long: number; thick: number; bend: number; twig: number }
+/** A trunk wider than a house, broken off, buttressed at its foot. */
+interface Trunk { height: number; girth: number; taper: number; leanX: number; leanZ: number; sway: number; swayAt: number; roots: number; limbs: Limb[] }
 interface Shape {
   warp: number; rough: number; strata: number; strataFreq: number; strataPhase: number;
   columns: Column[];
+  trunk?: Trunk;
   loops?: Loop[];
   crooks?: Crook[];
   ring?: { span: number; rise: number; thick: number; topThin: number; asym: number; depth: number };
@@ -64,7 +70,20 @@ function shapeOf(l: Landmark): Shape {
     warp: 0.8 + 1.3 * r(1), rough: 0.6 + 0.7 * r(2), strata: 0.08 + 0.24 * r(3), strataFreq: 1.3 + 1.8 * r(4),
     strataPhase: r(5) * 9, columns: [],
   };
-  if (l.kind === 'root') {
+  if (l.kind === 'tree') {
+    // A tree of another age, turned to stone where it stood: a short trunk, four to six great limbs that fork, and
+    // the leader that went on up from where the trunk ends. All of them broken off.
+    const count = 4 + Math.floor(r(500) * 2.99), first = r(502) * 6.28, limbs: Limb[] = [];
+    shape.warp = 0.3 + 0.45 * r(1);
+    // (Each a good third of a turn after the one below: none hides another.)
+    for (let i = 0; i < count; i++) limbs.push({
+      at: 0.55 + 0.4 * (i + r(510 + i)) / count, turn: first + i * 2.4 + (r(520 + i) - 0.5) * 0.9, rise: 0.2 + 0.6 * r(530 + i),
+      long: 8 + 4 * r(540 + i), thick: 0.42 + 0.14 * r(550 + i), bend: 0.3 + 0.6 * r(560 + i), twig: r(570 + i),
+    });
+    limbs.push({ at: 0.98, turn: r(580) * 6.28, rise: 1.1 + 0.3 * r(581), long: 7 + 3 * r(582), thick: 0.7, bend: 0.1, twig: r(583) });
+    shape.trunk = { height: 8 + 2.5 * r(501), girth: 1.9 + 0.7 * r(503), taper: 0.55 + 0.12 * r(504), leanX: (r(505) - 0.5) * 0.2, leanZ: (r(506) - 0.5) * 0.2,
+      sway: 0.5 + r(507), swayAt: r(508) * 6.28, roots: 4 + Math.floor(r(509) * 2.99), limbs };
+  } else if (l.kind === 'root') {
     // Two to four roots whose planes cross: the first is the great one, the others lean on it.
     const count = 2 + Math.floor(r(200) * 2.99), first = r(201) * Math.PI;
     shape.warp = 0.5 + 0.8 * r(1);
@@ -141,8 +160,27 @@ export function distanceTo(l: Landmark): Distance {
   const known = distances.get(l);
   if (known) return known;
   const { size, seed } = l, [c, s] = [Math.cos(l.yaw), Math.sin(l.yaw)];
-  const { warp, rough, strata, strataFreq, strataPhase, columns, ring, fin, loops, crooks } = shapeOf(l);
+  const { warp, rough, strata, strataFreq, strataPhase, columns, ring, fin, loops, crooks, trunk } = shapeOf(l);
   const top = Math.max(...columns.map((col) => col.height));
+  /** Where the middle of the trunk is at a height, and how thick it is there, flutes and buttresses aside. */
+  const axis = (y: number): [number, number, number] => {
+    const t = Math.max(0, Math.min(1, (y + 3) / (trunk!.height + 3)));
+    return [trunk!.leanX * y + trunk!.sway * Math.sin(t * 3.1 + trunk!.swayAt) * t, trunk!.leanZ * y + trunk!.sway * Math.cos(t * 2.3 + trunk!.swayAt) * t, trunk!.girth * (1 - (1 - trunk!.taper) * t)];
+  };
+  // Each limb is two straight lengths, the second steeper than the first, and a fork where they meet: a start, a
+  // direction, a length, the radius at both ends. (Nothing thinner than half a unit: the mesh would tear it.)
+  const boughs: number[][] = [];
+  if (trunk) for (const limb of trunk.limbs) {
+    const y = limb.at * trunk.height, [ax, az, girth] = axis(y), wide = girth * limb.thick;
+    const piece = (x0: number, y0: number, z0: number, turn: number, rise: number, long: number, from: number, to: number): number[] => {
+      const [ux, uy, uz] = [Math.cos(turn) * Math.cos(rise), Math.sin(rise), Math.sin(turn) * Math.cos(rise)];
+      boughs.push([x0, y0, z0, ux, uy, uz, long, from, to]);
+      return [x0 + ux * long, y0 + uy * long, z0 + uz * long];
+    };
+    const elbow = piece(ax, y - 0.6, az, limb.turn, limb.rise, limb.long * 0.45, wide * 1.15, Math.max(0.6, wide * 0.8));
+    piece(elbow[0], elbow[1], elbow[2], limb.turn + (limb.twig - 0.5) * 0.9, Math.min(1.3, limb.rise + limb.bend), limb.long * 0.55, Math.max(0.6, wide * 0.8), 0.5);
+    piece(elbow[0], elbow[1], elbow[2], limb.turn + (limb.twig < 0.5 ? -1 : 1) * (0.7 + 0.5 * limb.twig), 0.15 + 0.6 * limb.twig, limb.long * (0.25 + 0.2 * limb.twig), Math.max(0.55, wide * 0.6), 0.5);
+  }
   const turned = [...loops ?? [], ...crooks ?? []].map(({ turn }) => [Math.cos(turn), Math.sin(turn)]);
   const noise = (x: number, y: number, z: number, k: number) => valueNoise3(x * 0.09, y * 0.09, z * 0.09, seed + k) - 0.5;
   const distance: Distance = (wx, wy, wz) => {
@@ -181,6 +219,21 @@ export function distanceTo(l: Landmark): Distance {
       const slab = smax(smax(Math.abs(x) - fin.length, dy - crest, 1.4), Math.abs(z) - width, 0.8);
       const hole = (Math.hypot((x - fin.holeX) / fin.holeW, (dy - fin.holeY) / fin.holeH) - 1) * Math.min(fin.holeW, fin.holeH);
       d = smax(slab, -hole, 0.9);
+    }
+    if (trunk) {
+      const [ax, az, girth] = axis(dy), px = x - ax, pz = z - az, around = Math.atan2(pz, px);
+      // Buttresses at its foot, as wide again as the trunk; flutes all the way up, as bark has.
+      const foot = smoothstep(4.5, -1, dy), radius = girth * (1 + 0.75 * foot * (1 + 0.5 * Math.sin(around * trunk.roots + trunk.swayAt))) * (1 + 0.07 * Math.sin(around * 11 + dy * 0.35));
+      // Broken off, not sawn: its top is a splintered slope.
+      const broken = trunk.height + 1.6 * Math.sin(around * 2 + trunk.swayAt) + 2.2 * (valueNoise3(px * 0.8, 0, pz * 0.8, seed + 51) - 0.5);
+      d = smax(Math.hypot(px, pz) - radius, dy - broken, 0.5);
+      for (const [x0, y0, z0, ux, uy, uz, long, from, to] of boughs) {
+        const t = Math.max(0, Math.min(1, ((x - x0) * ux + (dy - y0) * uy + (z - z0) * uz) / long)), far = long * t;
+        d = smin(d, Math.hypot(x - x0 - ux * far, dy - y0 - uy * far, z - z0 - uz * far) - (from + (to - from) * t), 0.8);
+      }
+      // Bark turned to stone: long lumps along the trunk, and the grain of the rock it has become.
+      const gnarl = (valueNoise3(x * 0.4, dy * 0.12, z * 0.4, seed + 21) - 0.5) * 1.2 + (valueNoise3(x * 1.1, dy * 0.4, z * 1.1, seed + 23) - 0.5) * 0.5;
+      return (d + gnarl * 0.5 * rough) * 0.8 * size;
     }
     if (loops) {
       d = 1e6; // (not infinity: a smooth minimum would make nothing of it)
@@ -248,6 +301,21 @@ function barkOf(l: Landmark): (x: number, y: number, z: number, out: Float32Arra
     for (let k = 0; k < 3; k++) {
       const bark = BARK[0][k] + (BARK[1][k] - BARK[0][k]) * fibre, grown = bark + (SAGE[k] - bark) * young;
       out[at + k] = grown + (BLOOM[0][k] + (BLOOM[1][k] - BLOOM[0][k]) * fibre - grown) * bloom;
+    }
+  };
+}
+
+/** Linear colours of wood turned to stone: the dark and the rust of its bark, the pale of the mineral that took its place. */
+const STONEWOOD = [[0.024, 0.017, 0.014], [0.15, 0.068, 0.036]], MINERAL = [0.38, 0.26, 0.16];
+/** The colour of a stone tree at one of its points: streaks along the trunk, and bands of paler mineral across them. */
+function stoneOf(l: Landmark): (x: number, y: number, z: number, out: Float32Array, at: number) => void {
+  const { size, seed } = l, [c, s] = [Math.cos(l.yaw), Math.sin(l.yaw)];
+  return (wx, wy, wz, out, at) => {
+    const dx = (wx - l.x) / size, dy = (wy - l.y) / size, dz = (wz - l.z) / size, x = dx * c - dz * s, z = dx * s + dz * c;
+    const fibre = valueNoise3(x * 1.2, dy * 0.14, z * 1.2, seed + 31), band = smoothstep(0.56, 0.78, valueNoise3(x * 0.16, dy * 0.55, z * 0.16, seed + 33)) * 0.7;
+    for (let k = 0; k < 3; k++) {
+      const bark = STONEWOOD[0][k] + (STONEWOOD[1][k] - STONEWOOD[0][k]) * fibre;
+      out[at + k] = bark + (MINERAL[k] * (0.6 + 0.4 * fibre) - bark) * band;
     }
   };
 }
@@ -441,8 +509,8 @@ export function meshLandmark(l: Landmark, { field, exact, nx, ny, nz, half, low,
     const len = Math.hypot(gx, gy, gz) || 1;
     normal.set([gx / len, gy / len, gz / len], v);
   }
-  if (l.kind !== 'root') return { position: new Float32Array(position), normal, index: new Uint32Array(index) };
-  const color = new Float32Array(position.length), bark = barkOf(l);
+  if (l.kind !== 'root' && l.kind !== 'tree') return { position: new Float32Array(position), normal, index: new Uint32Array(index) };
+  const color = new Float32Array(position.length), bark = l.kind === 'tree' ? stoneOf(l) : barkOf(l);
   for (let v = 0; v < position.length; v += 3) bark(l.x + position[v], l.y + position[v + 1], l.z + position[v + 2], color, v);
   return { position: new Float32Array(position), normal, index: new Uint32Array(index), color };
 }
