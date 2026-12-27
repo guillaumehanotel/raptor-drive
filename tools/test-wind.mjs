@@ -63,7 +63,7 @@ try {
   const tally = () => {
     for (let n = 0; n < 13; n++) plumes.update(eye, weather);
     const counts = [0, 0, 0];
-    for (let k = 0; k < sources.count; k++) if (sources.getW(k)) counts[timing.getX(k)]++;
+    for (let k = 0; k < 169; k++) if (sources.getW(k)) counts[timing.getX(k)]++;
     assert.ok(sources.data.array.every(Number.isFinite));
     return counts;
   };
@@ -80,6 +80,41 @@ try {
     crests += counts[0];
   }
   assert.ok(crests > 0);
+  assert.ok(mesh.geometry.instanceCount >= 169 && mesh.geometry.instanceCount <= 193);
+  // Flat Outback, then the same place stripped of vegetation. Leaves share a column's exact origin and clock.
+  const flat = { ...test, most: 0, biomes: new Uint8Array(), climate: 2 };
+  terrain.generator = { gen: 5, seed: 177 };
+  terrain.probe = (_x, _z, out) => {
+    Object.assign(out, { sheet: flat, height: 2, steep: 0, salt: 0, rock: 0, blight: 0, route: 0, from: 6, to: 18 });
+    return true;
+  };
+  eye.set(0, 3, 0);
+  assert.ok(tally()[2] > 0);
+  const strips = mesh.geometry.instanceCount;
+  assert.ok(strips > 169 && strips <= 193 && scene.children.length === 1);
+  for (let k = 169; k < strips; k++) {
+    assert.ok(timing.getX(k) >= 3);
+    let found = false;
+    for (let i = 0; i < 169; i++) if (timing.getX(i) === 2 && timing.getY(i) === timing.getY(k) &&
+      sources.getX(i) === sources.getX(k) && sources.getZ(i) === sources.getZ(k)) found = true;
+    assert.ok(found);
+  }
+  const spin = mesh.material.uniforms.uWhirl;
+  assert.ok(spin.value > 0);
+  const version = sources.data.version;
+  for (const key of ['rain', 'wet', 'storm']) {
+    weather[key] = 0.6;
+    plumes.update(eye, weather);
+    assert.equal(spin.value, 0);
+    weather[key] = 0;
+  }
+  advanceWind(0, east, 0, 0);
+  plumes.update(eye, weather);
+  assert.equal(spin.value, 0);
+  assert.equal(sources.data.version, version, 'weather rewrote the dry debris');
+  flat.climate = 3;
+  terrain.generator = { gen: 5, seed: 177 };
+  assert.equal(tally()[2], 0);
   assert.equal(mesh.geometry.instanceCount, 169);
   terrain.generator = { gen: 4 };
   plumes.update(eye, weather);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { render } from './benchmark';
+import { BIOMES } from './biomes';
 import { CLOUDS, CLOUD_SHADE_GLSL } from './clouds';
 import type { Weather } from './events/weather';
 import { SUN_HOUR, SUNLIT_GLSL } from './ground';
@@ -19,6 +20,7 @@ import { CELLS, CHUNK, SIDE } from './worldgen';
 const STEP = CHUNK / 2, RADIUS = 6, SPAN = 2 * RADIUS + 1, COUNT = SPAN * SPAN;
 const CHECKS = 13; // a full sweep in 13 frames, also when standing still and finer ground comes in
 const FIELDS = 8;
+const LITTER = 24; // extra strips in the same draw, up to five dry leaves or stems per nearby whirl
 const CREST = LEVEL_BEND + Math.round(0.17 * BEND_SCALE);
 const MIST = [0.52, 0.39, 0.62, 0.28, 0.85, 0.46]; // windblown dust or mist over flats, in biome order
 const wrap = (n: number) => ((n % SPAN) + SPAN) % SPAN;
@@ -48,10 +50,12 @@ export class Plumes {
   private readonly ground = newProbe();
   private readonly held = new Float64Array(COUNT).fill(NaN);
   private readonly levels = new Uint8Array(COUNT);
-  private readonly data = new Float32Array(COUNT * FIELDS);
+  private readonly data = new Float32Array((COUNT + LITTER) * FIELDS);
   private readonly buffer = new THREE.InstancedInterleavedBuffer(this.data, FIELDS, 1).setUsage(THREE.DynamicDrawUsage);
   private readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   private readonly air = { value: new THREE.Vector4() };
+  private readonly whirl = { value: 0 };
+  private centre = NaN;
   private cursor = 0;
   private world: unknown;
   private sources = 0;
@@ -67,7 +71,7 @@ export class Plumes {
       name: 'Sable et brume des crêtes',
       uniforms: {
         ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...CLOUDS, ...BREEZE,
-        uTurbulence: SKY.uTurbulence, uNight: SKY.uNight, uTime: SKY.uTime, uSunHour: SUN_HOUR, uAirborne: this.air,
+        uTurbulence: SKY.uTurbulence, uNight: SKY.uNight, uTime: SKY.uTime, uSunHour: SUN_HOUR, uAirborne: this.air, uWhirl: this.whirl,
       },
       fog: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
       vertexShader: VERTEX, fragmentShader: FRAGMENT,
@@ -78,6 +82,22 @@ export class Plumes {
     this.mesh.frustumCulled = this.mesh.visible = false;
     this.mesh.renderOrder = 8;
     scene.add(this.mesh);
+  }
+
+  /** Reuse the column's anchor, light and clock. No live particles to advance or sort. */
+  private litter(cx: number, cz: number): number {
+    const data = this.data;
+    let count = COUNT;
+    for (let k = 0; k < COUNT * FIELDS && count < COUNT + LITTER; k += FIELDS) {
+      if (!data[k + 3] || data[k + 4] !== 2) continue;
+      if (Math.abs(data[k] / STEP - cx - 0.5) > 3 || Math.abs(data[k + 2] / STEP - cz - 0.5) > 3) continue;
+      const leaves = Math.round(8 * data[k + 3]) - 3;
+      for (let n = 0; n < leaves && count < COUNT + LITTER; n++, count++) {
+        data.copyWithin(count * FIELDS, k, k + FIELDS);
+        data[count * FIELDS + 4] = 3 + n;
+      }
+    }
+    return count;
   }
 
   update(eye: THREE.Vector3, weather: Weather): void {
@@ -121,10 +141,12 @@ export class Plumes {
       } else {
         if (ground.route > 0.02 || ground.rock > 0.22 || ground.steep > 0.11) continue;
         // Dry, open flats occasionally spin up. Salt pans and hollows hold the dawn mist longer.
-        const whirl = roll < 0.07 && ground.salt < 0.12;
+        // The same regional growth as the grass shader, thinned on contaminated ground.
+        const growth = BIOMES[biome].growth[3] * (1 - 0.85 * ground.blight);
+        const whirl = roll < 0.07 && ground.salt < 0.12 && growth > 0.05;
         if (!whirl && roll > 0.22 + 0.38 * ground.salt + 0.3 * ground.cavity) continue;
         kind = whirl ? 2 : 1;
-        strength = whirl ? 0.7 : Math.min(1, MIST[biome] + 0.4 * ground.salt + 0.3 * ground.cavity);
+        strength = whirl ? 0.35 + 0.65 * growth : Math.min(1, MIST[biome] + 0.4 * ground.salt + 0.3 * ground.cavity);
         data[offset] = x;
         data[offset + 2] = z;
       }
@@ -137,9 +159,15 @@ export class Plumes {
       this.sources++;
       changed = true;
     }
-    if (changed) this.buffer.needsUpdate = true;
-    mesh.geometry.instanceCount = COUNT;
+    if (changed || this.centre !== id(cx, cz)) {
+      this.centre = id(cx, cz);
+      mesh.geometry.instanceCount = this.litter(cx, cz);
+      this.buffer.needsUpdate = true;
+    }
     mesh.visible = this.sources > 0;
+    const { smoothstep } = THREE.MathUtils;
+    this.whirl.value = sand ? (1 - smoothstep(Math.max(weather.rain, weather.wet), 0.02, 0.28))
+      * (1 - smoothstep(weather.storm, 0.1, 0.5)) * smoothstep(BREEZE.uFlow.value.z, 0.3, 0.75) : 0;
     this.air.value.set(sand ? (1 - weather.wet) * (1 - weather.rain) : 0,
       mist ? 0.35 + 0.55 * SKY.uLow.value + 0.35 * SKY.uNight.value + 0.3 * weather.mist : 0,
       Math.min(1, weather.sand + weather.storm), 1 - 0.8 * weather.dark);
@@ -153,13 +181,23 @@ const VERTEX = `
   ${BREEZE_GLSL}
   attribute vec4 source, timing;
   uniform vec4 uAirborne;
-  uniform float uNight, uTime;
+  uniform float uNight, uTime, uWhirl;
   uniform vec3 uDust;
   varying vec4 vTone;
   varying vec4 vDrift;
   void main() {
     float dist = distance(source.xyz, cameraPosition);
-    float gain = source.w * smoothstep(44.0, 90.0, dist) * (1.0 - smoothstep(270.0, 380.0, dist));
+    bool whirl = timing.x > 1.5, leaf = timing.x > 2.5;
+    float gain = source.w;
+    if (whirl) {
+      float age = fract(0.029 * uTime + timing.y);
+      gain *= uWhirl * smoothstep(0.0, 0.08, age) * (1.0 - smoothstep(0.16, 0.24, age));
+      gain *= smoothstep(8.0, 21.0, dist) * (1.0 - smoothstep(160.0, 235.0, dist));
+      if (leaf) gain *= 1.0 - smoothstep(80.0, 148.0, dist);
+    } else {
+      gain *= smoothstep(44.0, 90.0, dist) * (1.0 - smoothstep(270.0, 380.0, dist));
+      if ((timing.x < 0.5 && uAirborne.x == 0.0) || (timing.x > 0.5 && uAirborne.y == 0.0)) gain = 0.0;
+    }
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     if (gain > 0.0) {
       vec3 p = source.xyz;
@@ -181,11 +219,28 @@ const VERTEX = `
         gain *= uAirborne.y * (0.12 + 0.13 * pulse + 0.12 * uAirborne.z) * smoothstep(74.0, 145.0, dist);
       } else {
         // A brief, narrow column. Its foot remains planted while the tip is bent by the same gust.
-        float age = fract(0.029 * uTime + seed);
-        p.y += u * (7.0 + 10.0 * seed);
-        p.xz += uFlow.xy * (u * u * 3.0 * force);
-        p += right * (v * (0.95 + 2.8 * u) + sin(9.0 * u - roll * 2.0) * u);
-        gain *= uAirborne.x * 0.38 * smoothstep(0.0, 0.08, age) * (1.0 - smoothstep(0.16, 0.24, age));
+        float rise = u;
+        gain *= smoothstep(0.17, 0.65, force);
+        if (leaf) {
+          // A dry blade spirals up, twists in the gust and falls back. Its ends are narrower than its middle.
+          float lap = fract(uTime * 0.31 + seed + timing.x * 0.618);
+          rise = 2.5 * lap * (1.0 - lap);
+          float spin = 2.0 * roll + timing.x * 2.4 + 5.0 * lap;
+          p.xz += vec2(cos(spin), sin(spin)) * (0.65 + 2.35 * rise);
+          vec3 up = vec3(viewMatrix[0].y, viewMatrix[1].y, viewMatrix[2].y);
+          float turn = spin * 2.0 + 1.3 * u;
+          float width = mix(0.023, 0.11, mod(timing.x, 2.0)) * (1.0 - abs(u * 2.0 - 1.0));
+          vec2 blade = vec2((u - 0.5) * 0.54, v * width);
+          blade = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * blade;
+          p += blade.x * right + blade.y * up;
+          gain *= smoothstep(0.0, 0.07, lap) * (1.0 - smoothstep(0.88, 1.0, lap));
+        } else {
+          p += right * v * (0.95 + 2.8 * u);
+          gain *= 0.38;
+        }
+        p.y += rise * (7.0 + 10.0 * seed);
+        p.xz += uFlow.xy * (rise * rise * 3.0 * force);
+        p += right * sin(9.0 * rise - roll * 2.0) * rise;
       }
       vec4 mvPosition = viewMatrix * vec4(p, 1.0);
       gl_Position = projectionMatrix * mvPosition;
@@ -194,8 +249,9 @@ const VERTEX = `
       float back = max(0.0, dot(normalize(source.xyz - cameraPosition), uSun));
       vec3 tone = mix(uDust, uFar, 0.72 * uNight);
       tone *= (0.77 + 0.75 * light + (0.9 + uLow) * light * pow(back, 6.0)) * uAirborne.w;
+      if (leaf) tone *= vec3(0.9, 0.54, 0.19) * (0.55 + 0.4 * sin(timing.x + roll * 3.0));
       vTone = vec4(tone, gain);
-      vDrift = vec4(uv, seed, roll * 0.15915494);
+      vDrift = vec4(uv, seed, leaf ? -1.0 : roll * 0.15915494);
     }
   }`;
 
@@ -210,6 +266,7 @@ const FRAGMENT = `
     float wisps = dot(n, vec3(0.56, 0.31, 0.13));
     float alpha = vTone.a * (1.0 - q.y * q.y) * smoothstep(0.0, 0.12, p.x) * (1.0 - smoothstep(0.2, 1.0, p.x));
     gl_FragColor = vec4(vTone.rgb, alpha * smoothstep(0.17, 0.84, wisps));
+    if (vDrift.w < 0.0) gl_FragColor.a = vTone.a;
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     #include <fog_fragment>
