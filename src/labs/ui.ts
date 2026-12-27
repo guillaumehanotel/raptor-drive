@@ -29,7 +29,7 @@ export class Panel {
     this.body.id = 'panel-body';
     this.root.replaceChildren(head, this.body);
     this.root.hidden = false;
-    if (innerWidth < 900 || read().has('bare')) this.root.classList.add('folded');
+    if (innerWidth < 1000 || matchMedia('(pointer: coarse)').matches || read().has('bare')) this.root.classList.add('folded');
     document.body.classList.toggle('bare', read().has('bare'));
     // The keys drive the vehicle: a control must not keep them once it has been used.
     this.root.addEventListener('change', () => (document.activeElement as HTMLElement | null)?.blur());
