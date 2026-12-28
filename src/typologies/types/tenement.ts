@@ -148,7 +148,7 @@ function facing(b: Builder, own: Own): void {
   const { width: w, floors: n, seed } = own.design, t = b.random() < 0.5 ? -1 : 1, shell = new Shell(b, own), lw = w * 0.31 + 0.3, rw = w * 0.27 + 0.2, gap = w - lw - rw, x1 = -t * (w / 2 - lw / 2), x2 = t * (w / 2 - rw / 2), in1 = x1 + (t * lw) / 2, in2 = x2 - (t * rw) / 2, mid = (in1 + in2) / 2, z1 = -0.2, z2 = -0.55, y1 = level(n) + 0.25, bridge = level(n - 1), back = -5.8;
   const other: Look = { color: own.alive ? (seed % 4 < 2 ? 0x9fb0a6 : 0xd99a78) : bleached(0x9fb0a6, 0.4), kind: own.wall.kind, wear: own.wall.wear };
   const slant = outline([[-1.3, 0], [0.5, 0], [0.5, 1.75], [0.25, 1.85], [-1.1, 0.55], [-1.3, 0.4]]);
-  shell.hole({ flat: archway(1.62, 2.12), at: [mid, 0, -0.95], deep: 4.9, flare: 0.05, frame: [0.16, 0.06] });
+  shell.hole({ flat: archway(1.62, 2.32), at: [mid, -0.2, -0.95], deep: 4.9, flare: 0.05, frame: [0.16, 0.06] });
   shell.coat(box(rw + 0.62, y1 + 2, 8, 0.02).at(x2 + t * 0.2, -1, -3).uneven(0.05, 0.4, seed + 3), other);
   shell.coat(reach(mid - t * 0.1, 1.5, -0.95, 1.15, 1.35, seed + 11, 0.7), { color: own.dress.foot, wear: 0.15 });
   // Who sleeps: every leaf drawn to. Who lives: all is open and hangs out.
