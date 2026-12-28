@@ -258,6 +258,8 @@ class Post extends Tale {
     if (hall.step(dt) && this.is('trap')) this.air.crater(hall.level, FULL, (x, z) => hall.height(x, z));
     sorting.step(dt); cellar.step(dt);
     if (hero.character.enabled && (hero.state === 'walking' || hero.state === 'thrown')) this.buoy(cellar);
+    // It asks him to jump in: whoever does is taken, without a key. From the cellar, on his feet, he still chooses.
+    if (this.open && letters.count && !this.done && !hero.character.grounded && hero.character.velocity.y < -1) { const { x, y, z } = this.own(hero.character.at); if (y < 3 && y > CELLAR + 1 && Math.hypot(x - TRAP.x, z - TRAP.z) < 1) this.ride(); }
     // The lift.
     lift.before = lift.y;
     lift.y = approach(lift.y, lift.to, lift.speed * dt);

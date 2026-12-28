@@ -137,7 +137,8 @@ const STEPS = [
     await walk(-0.3, -1.0, { near: 0.5, stop: (n) => n.act.includes('poncho') }); await this.fly();
     need(await until((n) => n.done, 40000, async (n) => { if (n.state === 'gliding') await set({ KeyW: true, Space: false }); }), 'l’histoire ne finit pas'); await free(); await wait(600);
   }, async fly() {
-    await act('Ouvrir le poncho'); need(await until((n) => n.flying, 1500), 'il ne monte pas');
+    // By the trap he is taken as he falls; from the cellar he asks.
+    if (!(await until((n) => n.flying, 700))) await act('Ouvrir le poncho'); need(await until((n) => n.flying, 1500), 'il ne monte pas');
     await until((n) => n.y > 3, 4000); if (way !== 'hasty') await picture('rise'); /* a picture can take as long as the flight */ need(await until((n) => n.y > 16, 5000), 'pas sorti par la lanterne'); await picture('out');
     need(await until((n) => n.state === 'gliding', 3000), 'le poncho ne reste pas ouvert'); await wait(1900); await picture('glide'); await wait(2400); await picture('house'); await wait(2200);
   } },
@@ -148,15 +149,15 @@ const HASTY = [
   { name: 'early', at: { put: [-0.6, -4.4, 0, -4.8], memory: DONE.hall }, async run() {
     need((await read()).letters === 0, 'le sac n’est pas vide'); await turn('Lancer la Soufflante', (n) => n.blown, 'la Soufflante ne part pas'); await mark('Prendre une lettre'); need(await until((n) => n.open, 14000), 'la colonne ne monte pas');
     await walk(-0.9, -2.4, { near: 0.5, limit: 4000 }).catch(() => {}); await walk(-0.3, -1.0, { near: 0.5, stop: (n) => n.act.includes('poncho') });
-    await STEPS.find(({ name }) => name === 'wind').fly(); await until((n) => n.grounded && n.y > 4.5, 40000, async (n) => { if (n.state === 'gliding') await set({ KeyW: true, Space: false }); }); await free(); await wait(800);
-    const n = await read(); need(!n.done, 'finie sans une lettre'); need(n.y > 3, 'retombé dedans'); await picture('early');
+    await STEPS.find(({ name }) => name === 'wind').fly(); await until((n) => n.grounded && (n.y > 4.5 || Math.hypot(n.x, n.z) > 14), 40000, async (n) => { if (n.state === 'gliding') await set({ KeyW: true, Space: false }); }); await free(); await wait(800);
+    const n = await read(); need(!n.done, 'finie sans une lettre'); need(n.y > 3 || Math.hypot(n.x, n.z) > 14, 'retombé dedans'); await picture('early');
   } },
   // Set down again by the skylight: the walk there is what the usual way plays.
   { name: 'again', at: { put: [-2.6, -9.6, 0, 7.4] }, async run() {
     await mark('Trouver une entrée'); await walk(SKY[0], SKY[1], { near: 0.5, stop: (n) => n.y < 5.5 }); need(await until((n) => n.y < 5.4 && n.grounded, 4000), 'pas tombé dans le grenier');
     await mark('Prendre une lettre'); await walk(-4.3, -6.7, { near: 0.5 }); await aim([-4.7, 6, -5.6], 1500); await letter(1); await mark('Sauter dans la colonne');
     await walk(-1.2, -5.4, { near: 0.4 }); await walk(-1.2, -3.4, { near: 0.4 }); await walk(0.1, -3.2, { near: 0.4 }); await aim([0, 0, 1], 900); await picture('again');
-    await walk(0.1, -1.0, { near: 0.5, stop: (n) => n.act.includes('poncho') || n.y < 1 }); await walk(0, 0.4, { near: 1.6, stop: (n) => n.act.includes('poncho') });
+    await walk(0.1, -1.0, { near: 0.3, stop: (n) => n.y < 2.5 || n.flying }); await walk(0, 0.4, { near: 0.5, stop: (n) => n.flying });
     await STEPS.find(({ name }) => name === 'wind').fly(); need(await until((n) => n.done, 40000, async (n) => { if (n.state === 'gliding') await set({ KeyW: true, Space: false }); }), 'l’histoire ne finit pas');
   } },
 ];
