@@ -1,7 +1,7 @@
 import { chimney, STONE, tinted, worn } from '../architecture/clay/masonry';
-import { box, capsule, carve, ellipsoid, fuse, noise, outline, prism, torus, type Shape } from '../architecture/clay/sdf';
+import { archway, box, capsule, carve, ellipsoid, fuse, noise, outline, prism, rule, torus, type Shape } from '../architecture/clay/sdf';
 import type { Builder, Look, P2, P3 } from '../architecture/mesh';
-import { foliage, HUE, timber } from '../quarter/fittings';
+import { boards, foliage, HUE, timber } from '../quarter/fittings';
 
 /** What only Les Balcons have: seamed copper, struts, rails, yellow rings, the lemon parapet. */
 export const TONE = {
@@ -107,14 +107,27 @@ export function barrel(b: Builder, r = 0.36, h = 0.9): void {
 export function strut(b: Builder, x: number, down: number, out: number, thick = 0.2): void { timber(b, [x, -down, 0.05], [x, -0.12, out], thick, thick * 1.1, DARK); b.at([x, -down, 0.1], 0, () => b.box(thick * 1.7, 0.34, 0.16, IRON)); }
 /** Two stacks of the Porch: a pink brick, a flat hat. */
 export function stack(b: Builder, h = 1.1, w = 0.5): void { chimney(b, h, w, { color: 0xc77a5e, kind: 'stone', wear: 0.2 }, { color: 0xa85842, kind: 'stone' }); }
-/** Steps of the rock itself, that go up toward −z from the origin: the walls of the gorge are climbed this way. */
-export function flight(b: Builder, rise: number, go: number, wide = 1.5, { look = { color: 0xe0bb95, kind: 'stone', wear: 0.12 } as Look, side = 0 }: { look?: Look; side?: -1 | 0 | 1 } = {}): void {
-  const n = Math.max(2, Math.round(rise / 0.3)), up = rise / n, long = go / n;
-  for (let k = 0; k < n; k++) b.at([b.between(-0.03, 0.03), k * up, -(k + 0.5) * long], b.between(-0.02, 0.02), () => b.clay(worn(b, box(wide * b.between(0.96, 1.05), up + 0.35, long + 0.12, 0.05).at(0, -0.35, 0), { bites: 4, deep: 0.06, uneven: 0.014, nicks: 1 }), { ...look, color: tinted(b, look.color, 0.07) }, { cell: 0.085, error: 0.012, care: 0.4, bump: 0.05 }));
-  const run: P2[] = [[0, -1.6], [go, rise - 1.8], [go, rise - 0.12], [0, -0.12]];
-  b.clay(prism(outline(run), -wide / 2 + 0.06, wide / 2 - 0.06, 0.05).at(0, 0, 0, Math.PI / 2).uneven(0.08, 0.9, 7), { color: 0xb8654a, kind: 'rock', wear: 0 }, { cell: 0.16, error: 0.02, care: 0.4 });
-  for (const s of side ? [side] : []) for (let k = 0; k < n; k += 3) b.at([s * (wide / 2 + 0.12), k * up, -(k + 1) * long], 0, () => b.clay(worn(b, box(0.3, 0.75, long * 3.1, 0.06), { bites: 5, deep: 0.07, uneven: 0.015 }), { color: tinted(b, 0xe2c4a0, 0.05), wear: 0.2 }, { cell: 0.09, error: 0.012, care: 0.4 }));
+/**
+ * Steps that go up toward −z from the origin, on a wall of stacked stones that goes down to the ground: `down` m under their
+ * foot. High enough, the wall is open: an arch, somebody's store. On the side `side`, a low wall follows them.
+ */
+export function flight(b: Builder, rise: number, go: number, wide = 1.5, { look = { color: 0xe0bb95, kind: 'stone', wear: 0.12 } as Look, side = 0, down = 1.2 }: { look?: Look; side?: -1 | 0 | 1; down?: number } = {}): void {
+  const n = Math.max(2, Math.round(rise / 0.3)), up = rise / n, long = go / n, tilt = rise / go;
+  for (let k = 0; k < n; k++) b.at([b.between(-0.03, 0.03), k * up, -(k + 0.5) * long], b.between(-0.02, 0.02), () => b.clay(worn(b, box(wide * b.between(0.98, 1.05), up + 0.35, long + 0.12, 0.05).at(0, -0.35, 0), { bites: 4, deep: 0.06, uneven: 0.014, nicks: 1 }), { ...look, color: tinted(b, look.color, 0.07) }, { cell: 0.085, error: 0.012, care: 0.4, bump: 0.05 }));
+  // Rows of rough stones: each row a little out, joints that do not follow each other.
+  const half = wide / 2 - 0.02, foot = -down, mass = outline([[0.04, foot - 0.4], [go, foot - 0.4], [go, rise - 0.1], [0.04, -0.1]]), holes: Shape[] = [];
+  for (let s = go - 0.55; s > 1.2;) { const w = Math.min(2.6, 1.3 + 0.16 * (s * tilt + down)), h = Math.min((s - w) * tilt + down - 0.75, w * 2.1); if (h < 1.5 || s - w < 0.6) break; holes.push(prism(archway(w, h, s - w / 2, foot), -9, 9).at(0, 0, 0, Math.PI / 2)); s -= w + 0.75; }
+  const wall = rule((x, y, z) => {
+    const row = Math.floor(y / 0.34 + 0.3 * noise(x * 0.3, 4, z * 0.4)), v = y / 0.34 + 0.3 * noise(x * 0.3, 4, z * 0.4) - row, u = (z + row * 0.37) / (0.62 + 0.1 * Math.sin(row * 2.4)), i = Math.floor(u), own = noise(i * 3.7 + 0.5, row * 2.3 + 0.5, x > 0 ? 1.5 : 8.5), joint = Math.min(v, 1 - v, (u - i) * 1.6, (1 - u + i) * 1.6);
+    return Math.max(mass.d(-z, y), Math.abs(x) - half - 0.05 * own + 0.06 * Math.max(0, 1 - joint / 0.16) - 0.05 * Math.min(6, Math.max(0, -z * tilt - y)) * 0.5);
+  }, [-half - 0.35, foot - 0.4, -go, half + 0.35, rise, 0.1], 1.5);
+  b.clay(holes.length ? carve(0.04, wall, ...holes) : wall, (x, y, z) => { const row = Math.floor(y / 0.34 + 0.3 * noise(x * 0.3, 4, z * 0.4)), i = Math.floor((z + row * 0.37) / (0.62 + 0.1 * Math.sin(row * 2.4))); return STACKED[Math.abs((i * 7 + row * 13) % STACKED.length)]; }, { cell: b.far ? 0.16 : 0.1, error: 0.014, care: 0.4 });
+  if (!side) return;
+  // One line from the first step to the last, its foot in them; low where one comes in.
+  const crest: P2[] = [[-0.15, -0.5], [-0.15, 0.42]]; for (let k = 0; k <= 10; k++) { const s = 0.25 + ((go - 0.25) * k) / 10; crest.push([s, s * tilt + 0.3 + 0.4 * Math.min(1, k / 2)]); } crest.push([go + 0.05, rise + 0.62], [go + 0.05, rise - 0.8]);
+  b.at([side * (wide / 2 + 0.08), 0, 0], Math.PI / 2, () => b.clay(prism(outline(crest), -0.17, 0.17, 0.05).uneven(0.03, 0.5, Math.floor(b.random() * 90), 2), { color: tinted(b, 0xe2c4a0, 0.05), kind: 'plaster', wear: 0.2 }, { cell: 0.09, error: 0.011, care: 0.4 }));
 }
+const STACKED: Look[] = [0xb98568, 0xc9977a, 0xa87058, 0xd0a486, 0xb27a62, 0xc08c70, 0x9c6a56].map((color) => ({ color, kind: 'stone', wear: 0.1 }));
 /** Rope from a point to another, that sags. */
 export function rope(b: Builder, from: P3, to: P3, sag = 0, r = 0.028, look: Look = ROPE): void { const n = sag ? 12 : 2; b.tube(Array.from({ length: n + 1 }, (_, k) => { const t = k / n; return [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t - sag * 4 * t * (1 - t), from[2] + (to[2] - from[2]) * t] as P3; }), r, 6, look); }
 export { capsule, carve, ellipsoid, foliage, fuse, HUE, STONE, timber };
@@ -128,4 +141,15 @@ export function shade(b: Builder, w: number, { out = 1.15, drop = 0.55, a = TONE
   }
   timber(b, [-w / 2 - 0.12, 0.02, 0.06], [w / 2 + 0.12, 0.02, 0.06], 0.13, 0.13, { ...WOOD, ghost: true }); timber(b, [-w / 2 - 0.1, -drop - 0.09, out - 0.06], [w / 2 + 0.1, -drop - 0.09, out - 0.06], 0.075, 0.075, { ...WOOD, ghost: true });
   for (const s of [-1, 1]) timber(b, [s * (w / 2 - 0.1), -drop - 0.7, 0.04], [s * (w / 2 - 0.1), -drop - 0.12, out - 0.08], 0.09, 0.11, { ...WOOD, ghost: true });
+}
+/** A door with two faces, on its hinges: open or not, it is a hand thick. In a recess whose back is at z = 0. */
+export function leafDoor(b: Builder, w: number, h: number, color: number, ajar = 0, { arch = w / 2, frame = TONE.wood as number }: { arch?: number; frame?: number } = {}): void {
+  const rim: P3[] = [[-w / 2 - 0.05, 0, 0.05], [-w / 2 - 0.05, h - arch, 0.05]];
+  for (let k = 1; k < 12; k++) { const a = Math.PI - (k / 12) * Math.PI; rim.push([Math.cos(a) * (w / 2 + 0.05), h - arch + Math.sin(a) * (arch + 0.05), 0.05]); }
+  rim.push([w / 2 + 0.05, h - arch, 0.05], [w / 2 + 0.05, 0, 0.05]); b.tube(rim, 0.06, 6, { color: frame, kind: 'wood', wear: 0.1, ghost: true });
+  b.at([-w / 2, 0, 0.06], -ajar, () => b.at([w / 2, 0, 0], 0, () => {
+    const look: Look = { color, kind: 'wood', wear: 0.2 };
+    boards(b, w, h, look, { arch }); b.at([0, 0, 0], Math.PI, () => boards(b, w, h, { ...look, color: tinted(b, color, 0.06), ghost: true }, { arch }));
+    for (const s of [0, Math.PI]) b.at([0, 0, 0], s, () => b.at([(s ? -1 : 1) * w * 0.33, h * 0.46, 0.07], 0, () => b.lathe([[0.02, 0], [0.018, 0.03], [0.036, 0.045], [0.034, 0.07], [0, 0.08]], 9, { color: 0xc99a3c, kind: 'metal', ghost: true }), Math.PI / 2));
+  }));
 }

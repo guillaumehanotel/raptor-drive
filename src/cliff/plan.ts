@@ -52,6 +52,9 @@ export const PLACES: Record<string, Place> = {
   mender: { x: 31, off: 4.7, dug: [[0, 0, -2.4, 7, 4.4, 5], [1.5, 0, 1.6, 19, 6.4, 4.4]] },
   keeper: { x: -84, off: 4.7, dug: [[0, 0, -2.2, 4, 9.4, 4.6], [0.6, 0, 1.6, 9.5, 9.8, 4.6]] },
   landing: { x: -40, off: 4.7, dug: [[0, 0, -2.4, 8, 6.4, 5]] },
+  // Along the road (wayside.ts): what is too thick to lean on the rock is set in it.
+  'store-west': { x: -64.5, off: 4.75, dug: [[0, 0, -1.3, 4.8, 3.3, 2.5], [0, 0, 1.2, 7.4, 4.9, 2.7]] }, 'store-east': { x: 47.5, off: 4.75, dug: [[0, 0, -1.3, 4.8, 3.3, 2.5], [0, 0, 1.2, 7.4, 4.9, 2.7]] },
+  'shrine-west': { x: -71.5, off: 4.9, dug: [[0, 0, 0.8, 3.2, 3.1, 1.9]] }, 'shrine-east': { x: 21.5, off: 4.9, dug: [[0, 0, 0.8, 3.2, 3.1, 1.9]] }, trough: { x: -52.5, off: 4.7, dug: [[-0.2, 0, 0.9, 10.5, 3.9, 2.4]] },
 };
 /** Its frame: origin and turn. */
 export function placeOf({ x, off, up = 0, across }: Place): { at: P3; yaw: number } {
@@ -96,18 +99,18 @@ export const HAMLET = 8;
 
 /** A place of a terrace, by its two axes from −1 to 1. */
 export const onTerrace = (k: number, u: number, v: number, up = 0): P3 => { const { x, z, a, b, y, turn = 0 } = TERRACES[k], c = Math.cos(turn), s = Math.sin(turn); return [x + u * a * c + v * b * s, y + up, z - u * a * s + v * b * c]; };
-/** The stairs of the Rive du Matin, from the lowest ledge to the street of the bridge: foot, head, width, side of its wall. */
-export const CLIMBS: readonly [P3, P3, number, -1 | 0 | 1][] = [
-  [[-37, -24.2, -11], [-43, -18.4, -12], 1.5, 1], [[-49, -18.4, -10.9], [-43.4, -13.6, -14.5], 1.5, -1], [[-40.4, -13.6, -15.8], [-46.4, -7.4, -16.6], 1.5, 1], [[-52.4, -7.4, -14.1], [-43.2, 1.6, -18.7], 1.6, -1],
+/** The stairs of the Rive du Matin, from the lowest ledge to the street of the bridge: foot, head, width, side of its wall, m of wall under its foot. */
+export const CLIMBS: readonly [P3, P3, number, -1 | 0 | 1, number?][] = [
+  [[-37, -24.2, -11], [-43, -18.4, -12], 1.5, 1], [[-49, -18.4, -10.9], [-43.4, -13.6, -14.5], 1.5, -1], [[-40.4, -13.6, -15.8], [-46.4, -7.4, -16.6], 1.5, 1], [[-52.4, -7.4, -14.1], [-43.2, 1.6, -18.7], 1.6, -1, 6.4],
   [[-42.7, 1.6, -24.2], [-42.1, 4, -28.3], 1.3, 0], [[-41.4, 1.6, -20.3], [-49.4, 10.5, -23.8], 1.6, 1], [[-52.4, 10.5, -23.4], [-57.8, 16.5, -28.4], 1.5, -1],
-  // The last two hang from nothing: they go up to the street of the bridge.
-  [[-62.5, 16.5, -37], [-54.6, 24.8, -39.4], 1.5, -1], [[-54, 24.8, -40.6], [-66.6, 33, -41.8], 1.5, 1],
+  // The last two go up to the street of the bridge.
+  [[-62.5, 16.5, -37], [-54.6, 24.8, -39.4], 1.5, -1], [[-54, 24.8, -40.6], [-66.6, 33, -41.8], 1.5, 1, 8.8],
 ];
 /** Whether a place is left free, for whoever goes up or down: ends of the stairs and of the footbridge. */
 export const onWay = ([x, y, z]: P3, r = 1.35): boolean => [...CLIMBS.flatMap(([a, c]) => [a, c]), CATWALK_2[1]].some(([a, h, c]) => Math.abs(h - y) < 1.6 && Math.hypot(a - x, c - z) < r);
 /** The wheel of buckets: its axle. The cabin of the post: the middle of its front, and its rope. */
-export const WHEEL = { at: [-32.4, -10.6, -12.2] as P3, yaw: 0.5 }, /** The houses that hang, up the river. */
-  HANG = { at: [15, 1.5, -47.6] as P3, yaw: 0.34 }, GLASS = { at: [-49, 24.95, -40.2] as P3, yaw: 0.45 }, SPOUT: P3 = [-31, -5.6, -13], POST = { at: [-77, 16.5, -30.4] as P3, yaw: -0.75, rope: 40 };
+export const WHEEL = { at: [-26.2, -11.4, -18.6] as P3, yaw: 1.45 }, /** The houses that hang, up the river. */
+  HANG = { at: [15, 1.5, -47.6] as P3, yaw: 0.34 }, GLASS = { at: [-49, 24.95, -40.2] as P3, yaw: 0.45 }, SPOUT: P3 = [-24.75, -6.1, -19.6], POST = { at: [-77, 16.5, -30.4] as P3, yaw: -0.75, rope: 40 };
 
 /**
  * Homes in the wall itself, sill and size. Without `z` they are set on the first rock met coming from the south; `yaw`
@@ -127,6 +130,8 @@ export const NOOKS: readonly Nook[] = [
 /** Its south end; its x axis runs to the north, its z axis toward whoever comes along the corniche. */
 export const BRIDGE = { x: -125, z: 24, y: 33, yaw: Math.atan2(0.7958, 0.6055), long: 115.6, wide: 11, piers: [0.7, 19.7, 38.7, 57.7, 76.7, 95.7] as readonly number[], span: 19 };
 export const onBridge = (x: number, y: number, z: number): P3 => { const c = Math.cos(BRIDGE.yaw), s = Math.sin(BRIDGE.yaw); return [BRIDGE.x + x * c + z * s, BRIDGE.y + y, BRIDGE.z - x * s + z * c]; };
+/** The channel of the aqueduct, in the frame of the bridge: its middle, half its width. */
+export const CHANNEL = { z: -4.02, half: 0.62 };
 
 /** Where the bridge goes into the plateau: a street cut in the rock, that climbs. Height of its floor, or null. */
 export function cutting(x: number, z: number): number | null {
@@ -146,6 +151,8 @@ const wave = (x: number, z: number): number => 1.6 * Math.sin(x * 0.021 + z * 0.
 export const plateau = (x: number, z: number): number => RIM + wave(x, z) * 0.8;
 /** The river: its middle. */
 export const riverZ = (x: number): number => { const n = northZ(x), s = roadZ(x) - EDGE, m = (n + s) / 2; return m + (s - n) * 0.16 * Math.sin(x * 0.031 + 0.6) + (x > -72 && x < -26 ? 15 * ease(-72, -56, x) * (1 - ease(-42, -26, x)) : 0); };
+/** Half the width of the river. */
+export const riverHalf = (x: number): number => 3.6 + 0.9 * Math.sin(x * 0.05) + 5 * ease(60, 260, Math.abs(x + 40));
 /**
  * Height of the land in the frame of the town, a pure function. It stays behind the sculpted rock: what shows of it is
  * the bed of the river and the plateau. Beyond the town it is the gorge itself, on both sides.

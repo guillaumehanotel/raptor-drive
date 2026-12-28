@@ -1,11 +1,11 @@
-import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import { floorMaterial } from '../architecture/ground';
 import type { Mood } from '../architecture/material';
+import type { Ensemble } from '../quarter/ensemble';
 import { along, EDGE, roadLevel, WAY } from './plan';
 
 /** The ground of the corniche: beaten earth with its ruts, a strip along the way, with its collider. */
-export function road(mood: Mood, world: RAPIER.World): THREE.Mesh {
+export function road(mood: Mood, town: Ensemble): THREE.Mesh {
   const s0 = along(326), s1 = along(-326), offs = [-EDGE - 0.35, -3.6, -3, -2.4, -1.75, -1.35, -0.95, -0.55, -0.1, 0.35, 0.75, 1.15, 1.55, 2.2, 3, 3.8, 4.8, 6.4], position: number[] = [], normal: number[] = [], lay: number[] = [], color: number[] = [], index: number[] = [];
   const earth = new THREE.Color(0xe6ab7e), rose = new THREE.Color(0xcf8560), one = new THREE.Color();
   let rows = 0;
@@ -16,7 +16,7 @@ export function road(mood: Mood, world: RAPIER.World): THREE.Mesh {
       const e = 0.2, [ax] = WAY.beside(s, off + e), [bx] = WAY.beside(s + e, off), dx = (roadLevel(ax, off + e) - y) / e, ds = (roadLevel(bx, off) - y) / e, { dx: tx, dz: tz } = WAY.at(s), n = new THREE.Vector3(-(tx * ds + tz * dx), 1, -(tz * ds - tx * dx)).normalize();
       normal.push(n.x, n.y, n.z);
       const rut = Math.exp(-(((Math.abs(off - 0.1) - 0.85) / 0.45) ** 2)), side = Math.max(0, Math.abs(off) - 2.6) / 1.6;
-      lay.push(0, 0, Math.min(1, 0.25 + 0.6 * side), rut);
+      lay.push(0.75 * Math.exp(-(((off - 0.1) / 0.34) ** 2)) * Math.max(0, Math.sin(s * 0.37) + 0.35 * Math.sin(s * 1.3)), 0, Math.min(1, 0.25 + 0.6 * side), rut);
       one.copy(earth).lerp(rose, Math.min(1, 0.6 * rut + 0.3 * side));
       color.push(one.r, one.g, one.b);
     }
@@ -37,6 +37,6 @@ export function road(mood: Mood, world: RAPIER.World): THREE.Mesh {
   g.computeBoundingSphere();
   const mesh = new THREE.Mesh(g, floorMaterial(mood, { paving: 'flags', coloured: true }));
   mesh.receiveShadow = true;
-  world.createCollider(RAPIER.ColliderDesc.trimesh(Float32Array.from(position), Uint32Array.from(index), RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(0.9));
+  void town.pave(position, index);
   return mesh;
 }

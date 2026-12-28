@@ -7,7 +7,7 @@ import { barrel, DARK, decking, fruit, gibbet, IRON, lemonWall, railing, ring, r
 import { perch } from './places';
 import { along, EDGE, LIFT, roadLevel, WAY } from './plan';
 
-/** A place along the road, for what is drawn in the frame of the town: x along it, toward the west; z toward the cliff. */
+/** A place along the road, for what is drawn in the frame of the town: x along it, toward the west; +z toward the void. */
 export const beside = (s: number, off: number, up = 0): { at: P3; yaw: number } => { const [x, z] = WAY.beside(s, off), { dx, dz } = WAY.at(s); return { at: [x, roadLevel(x, off) + up, z], yaw: Math.atan2(-dz, dx) }; };
 const on = (b: Builder, x: number, off: number, draw: () => void, up = 0, turn = 0): void => { const { at, yaw } = beside(along(x), off, up); b.at(at, yaw + turn, draw); };
 
@@ -110,5 +110,5 @@ export function verge(b: Builder): void {
   on(b, 2.6, 3.8, () => { const n = 18; for (let k = 0; k < n; k++) b.blade([0, 0, 0], k * 2.4, 0.5 + (k / n) * 0.9, b.between(0.6, 0.85), 0.16, 0.3, 0x5f8a5a, 0xa3bd74, 4); });
   on(b, -20.6, 3.9, () => { crate(b, 0.7, 0.5, 0.36, () => heap(b, 0.6, 0.4, 0.09, [0xe58a2e, TONE.tomato])); b.at([0.85, 0, 0.1], 0.5, () => sack(b, 0.6)); });
 }
-export const RIDERS: Dweller[] = [{ who: 'aubergine', at: [0.05, 0.02, -0.1], face: 0.5, act: 'watch', size: 1.15 }];
-export const DRINKERS: Dweller[] = [{ who: 'pear', at: [-1.35, 0, 1.75], face: 1.1, act: 'talk', size: 1.05 }, { who: 'potato', at: [0.3, 0, 2.0], face: -0.9, act: 'talk', size: 1.0 }];
+export const RIDERS: Dweller[] = [{ who: 'aubergine', at: [0.1, 0.02, -0.25], face: 0.7, act: 'wave', size: 1.55 }];
+export const DRINKERS: Dweller[] = [{ who: 'pear', at: [-2.05, 0, 2.02], face: 1.25, act: 'tell', size: 1.32 }, { who: 'potato', at: [-0.65, 0, 2.05], face: -1.25, act: 'laugh', size: 1.28 }];

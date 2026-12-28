@@ -1,18 +1,14 @@
 import { boulder } from '../architecture/clay/masonry';
 import { noise, rule } from '../architecture/clay/sdf';
 import type { Builder, Look, P3, Tone } from '../architecture/mesh';
-import { BED, cliffLand, ease, EDGE, northZ, QUAY, riverZ, roadZ } from './plan';
+import { BED, cliffLand, ease, EDGE, northZ, QUAY, riverHalf, riverZ, roadZ } from './plan';
 import { strataAt } from './rock';
 
-const WATER: Look = { color: 0x9fd0d6, kind: 'water', glow: 0.16, ghost: true };
-/** Half the width of the river. */
-export const riverHalf = (x: number): number => 3.1 + 0.8 * Math.sin(x * 0.05) + 5 * ease(60, 260, Math.abs(x + 40));
 /** The bottom of the gorge: gravel, its bars, the river that shines between them. */
 export function floor(b: Builder): void {
-  const X0 = -640, X1 = 320, nx = 200, xAt = (t: number) => X0 + (X1 - X0) * t, level = (x: number, z: number) => { const bank = ease(0.75, 1.9, Math.abs(z - riverZ(x)) / riverHalf(x)); const flat = ease(24, 14, Math.hypot(x - QUAY[0], z - QUAY[2])); return BED + 0.4 + bank * (1 - flat) * (2.4 + 0.8 * noise(x * 0.09, 1, z * 0.09) + 1.2 * noise(x * 0.03, 4, z * 0.05)) + bank * flat * 2.85; };
-  const land = (from: (x: number) => number, to: (x: number) => number, n: number) => b.sheet((u, v): P3 => { const x = xAt(u), z = from(x) + (to(x) - from(x)) * v; return [x, Math.max(level(x, z), cliffLand(x, z) + 0.15), z]; }, nx, n, 0.2, { color: 0xa8674c, kind: 'sand', ghost: true }, undefined, (u, v) => { const x = xAt(u), z = from(x) + (to(x) - from(x)) * v, damp = 1 - ease(1, 2.2, Math.abs(z - riverZ(x)) / riverHalf(x)), green = noise(x * 0.05, 9, z * 0.08); return damp > 0.5 ? 0x6d4a38 : green > 0.2 ? 0x5f7034 : green > 0.05 ? 0x7d6038 : 0x8a5040; });
-  land((x) => roadZ(x) - EDGE + 4, riverZ, 12); land(riverZ, (x) => northZ(x) - 6, 12);
-  b.sheet((u, v): P3 => { const x = xAt(u), z = riverZ(x) + (0.5 - v) * 2 * riverHalf(x) * 1.25; return [x, BED + 1.5, z]; }, nx, 3, 0.05, WATER);
+  const X0 = -640, X1 = 320, nx = 380, xAt = (t: number) => X0 + (X1 - X0) * t, level = (x: number, z: number) => { const bank = ease(0.75, 1.9, Math.abs(z - riverZ(x)) / riverHalf(x)); const flat = ease(24, 14, Math.hypot(x - QUAY[0], z - QUAY[2])); return BED + 0.4 + bank * (1 - flat) * (2.4 + 0.8 * noise(x * 0.09, 1, z * 0.09) + 1.2 * noise(x * 0.03, 4, z * 0.05)) + bank * flat * 2.85; };
+  const land = (from: (x: number) => number, to: (x: number) => number, n: number, spread: (v: number) => number) => b.sheet((u, w): P3 => { const x = xAt(u), v = spread(w), z = from(x) + (to(x) - from(x)) * v; return [x, Math.max(level(x, z), cliffLand(x, z) + 0.15), z]; }, nx, n, 0.2, { color: 0xa8674c, kind: 'sand', ghost: true }, undefined, (u, w) => { const x = xAt(u), v = spread(w), z = from(x) + (to(x) - from(x)) * v, damp = 1 - ease(1, 2.2, Math.abs(z - riverZ(x)) / riverHalf(x)), green = noise(x * 0.05, 9, z * 0.08); return damp > 0.55 ? 0x54392e : damp > 0.2 ? 0x74503f : green > 0.2 ? 0x5f7034 : green > 0.05 ? 0x7d6038 : 0x8a5040; });
+  land((x) => roadZ(x) - EDGE + 4, riverZ, 16, (v) => 1 - (1 - v) ** 2.2); land(riverZ, (x) => northZ(x) - 6, 16, (v) => v ** 2.2);
   for (let k = 0; k < 46; k++) { const x = b.between(-230, 120), side = b.random() < 0.5 ? -1 : 1, z = riverZ(x) + side * riverHalf(x) * b.between(0.8, 3.2), r = b.between(0.7, 2.6); b.at([x, level(x, z) - 0.2 * r, z], b.random() * 6, () => boulder(b, r, { color: 0x9a5540, kind: 'rock' })); }
 }
 /** Tables of rock on the plateau, toward the evening: [x, z, half length, half width, height over the plateau, turn]. */

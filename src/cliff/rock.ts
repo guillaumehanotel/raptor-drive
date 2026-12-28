@@ -25,15 +25,23 @@ function blocks(x: number, y: number, z: number, wide: number, tall: number, see
   const gap = (Math.sqrt(f2) - Math.sqrt(f1)) * wide * 0.6, mix = 0.5 + 0.5 * step(0, crack, gap);
   return d1 * mix + d2 * (1 - mix) - groove * (1 - step(0, crack * 1.5, gap));
 }
+/** Beds that come out and go in: each one its own height (3 to 8 m) and its own ledge, m. `q`: height across the beds. */
+function shelves(p: number, q: number, r: number): number {
+  const v = q / 5.4, j = Math.floor(v), line = (k: number) => k + 0.62 * (hash(k, 7, 3, 5) - 0.5), k = v < line(j) ? j - 1 : v < line(j + 1) ? j : j + 1;
+  const out = (n: number) => 2.9 * (hash(n, 2, 9, 5) - 0.5) + 2.1 * noise(p * 0.035 + n * 7.3, n * 1.9, r * 0.035), up = (line(k + 1) - v) * 5.4, down = (v - line(k)) * 5.4;
+  // The top of a bed is a shelf, its foot is eaten.
+  return out(k) + (out(k + 1) - out(k)) * step(0.7, 0, up) * 0.5 + (out(k - 1) - out(k)) * step(0.7, 0, down) * 0.5 - 0.5 * step(1.1, 0, down);
+}
 /** How far the face of the rock stands out at a place, m. */
 function relief(x: number, y: number, z: number): number {
   // The lines of the rock are never ruled.
   const p = x + 1.1 * noise(y * 0.08, z * 0.07, 3.1), q = y + 0.8 * noise(x * 0.08, 7.7, z * 0.08) + 0.035 * x, r = z + 1.1 * noise(x * 0.07, y * 0.08, 11.3);
   const bed = noise(3.7, q * 0.17, 1.1) * 0.7;
-  const wild = step(80, 150, Math.abs(x + 25));
-  // Far from the houses the blocks are those of a mountain; near them, those of a wall one touches.
-  if (wild >= 1) return 1.3 * blocks(p, q, r, 24, 46, 11, 2.6, 0.34, 1.4, 1.2) + bed * 1.6;
-  return blocks(p, q, r, 11, 24, 11, 1.7, 0.42, 0.4, 0.6) + step(66, 40, Math.abs(x + 25)) * blocks(p, q, r, 4.6, 8.5, 31, 0.4, 0.24, 0.16, 0.32) + bed + 0.05 * noise(x * 0.9, y * 0.55, z * 0.9);
+  const wild = step(62, 104, Math.abs(x + 25)), far = wild <= 0 ? 0 : 1.15 * shelves(p, q, r) + blocks(p, q * 0.42, r, 12, 15, 17, 1.7, 0.3, 0.8, 1.5) + bed;
+  // Far from the houses the walls are those of a mountain, with its shelves; near them, those of a wall one touches.
+  if (wild >= 1) return far;
+  const near = blocks(p, q, r, 11, 24, 11, 1.7, 0.42, 0.4, 0.6) + step(66, 40, Math.abs(x + 25)) * blocks(p, q, r, 4.6, 8.5, 31, 0.4, 0.24, 0.16, 0.32) + bed + 0.05 * noise(x * 0.9, y * 0.55, z * 0.9);
+  return near + (far - near) * wild;
 }
 
 // ---- What is taken out of it ----
@@ -138,13 +146,16 @@ const LOOKS = new Map<number, Look>();
 const look = (color: number): Look => { let own = LOOKS.get(color); if (!own) LOOKS.set(color, (own = { color, kind: 'rock', wear: -0.05 })); return own; };
 export const rockTone: Tone = (x, y, z) => {
   let c = strataAt(x, y, z);
+  // Three families of rock, by the hundred metres: brick, pale ochre, rosy brown.
+  const vein = noise(x * 0.018 + 3.3, y * 0.03, z * 0.02), other = noise(x * 0.027, y * 0.045 + 5.1, z * 0.024);
+  if (vein > 0.05) c = mixed(c, 0xcf9a66, 0.75 * step(0.05, 0.5, vein)); if (other > 0.05) c = mixed(c, 0xa06a5e, 0.7 * step(0.05, 0.5, other));
   // Paler and pinker on the side of the morning.
   const north = step(0, -10, z - (roadZ(x) + northZ(x)) / 2);
-  c = mixed(c, 0xd9805c, 0.45 * north);
+  c = mixed(c, 0xcf8465, 0.34 * north);
   // What the water has left down a wall, dark; what the wind has left on a ledge, light.
   const run = noise(x * 0.33 + z * 0.29, y * 0.02, 6.6);
-  if (run > 0.42) c = mixed(c, 0x6e3329, (run - 0.42) * 0.9);
-  return look(mixed(c, 0xc4977c, 0.2));
+  if (run > 0.42) c = mixed(c, 0x64383a, (run - 0.42) * 0.9);
+  return look(mixed(c, 0xc0a08a, 0.2));
 };
 
 /** A piece of the gorge, cut between two boxes of the world. `cell`: m. */
@@ -160,10 +171,10 @@ export interface Piece { side: Side; x0: number; x1: number; cell: number; error
 export const PIECES: Record<string, Piece> = {
   s0: { side: 'south', x0: -22, x1: 2, cell: 0.24, error: 0.022, sharp: true }, s1: { side: 'south', x0: -48, x1: -22, cell: 0.26, error: 0.025, sharp: true }, s2: { side: 'south', x0: 2, x1: 28, cell: 0.26, error: 0.025, sharp: true },
   s3: { side: 'south', x0: -84, x1: -48, cell: 0.34, error: 0.035, sharp: true }, s4: { side: 'south', x0: -126, x1: -84, cell: 0.36, error: 0.04, sharp: true }, s5: { side: 'south', x0: 28, x1: 70, cell: 0.36, error: 0.04, sharp: true },
-  s6: { side: 'south', x0: -190, x1: -126, cell: 0.8, error: 0.12, sharp: false }, s7: { side: 'south', x0: 70, x1: 140, cell: 0.8, error: 0.12, sharp: false }, s8: { side: 'south', x0: 140, x1: 246, cell: 0.9, error: 0.14, sharp: false }, s9: { side: 'south', x0: -330, x1: -190, cell: 1, error: 0.16, sharp: false },
+  s6: { side: 'south', x0: -190, x1: -126, cell: 0.6, error: 0.09, sharp: false }, s7: { side: 'south', x0: 70, x1: 140, cell: 0.6, error: 0.09, sharp: false }, s8: { side: 'south', x0: 140, x1: 246, cell: 0.9, error: 0.14, sharp: false }, s9: { side: 'south', x0: -330, x1: -190, cell: 1, error: 0.16, sharp: false },
   n0: { side: 'north', x0: -52, x1: -20, cell: 0.32, error: 0.035, sharp: true }, n1: { side: 'north', x0: -92, x1: -52, cell: 0.34, error: 0.04, sharp: true },
-  n2: { side: 'north', x0: -20, x1: 40, cell: 0.42, error: 0.05, sharp: true }, n3: { side: 'north', x0: 40, x1: 130, cell: 0.8, error: 0.12, sharp: false }, n4: { side: 'north', x0: 130, x1: 260, cell: 1, error: 0.16, sharp: false },
-  n5: { side: 'north', x0: -170, x1: -92, cell: 0.8, error: 0.12, sharp: false }, n6: { side: 'north', x0: -330, x1: -170, cell: 1.1, error: 0.18, sharp: false }, n7: { side: 'north', x0: -620, x1: -330, cell: 1.5, error: 0.25, sharp: false }, s10: { side: 'south', x0: -620, x1: -330, cell: 1.5, error: 0.25, sharp: false },
+  n2: { side: 'north', x0: -20, x1: 40, cell: 0.42, error: 0.05, sharp: true }, n3: { side: 'north', x0: 40, x1: 130, cell: 0.62, error: 0.09, sharp: false }, n4: { side: 'north', x0: 130, x1: 260, cell: 1, error: 0.16, sharp: false },
+  n5: { side: 'north', x0: -170, x1: -92, cell: 0.62, error: 0.09, sharp: false }, n6: { side: 'north', x0: -330, x1: -170, cell: 1.1, error: 0.18, sharp: false }, n7: { side: 'north', x0: -620, x1: -330, cell: 1.5, error: 0.25, sharp: false }, s10: { side: 'south', x0: -620, x1: -330, cell: 1.5, error: 0.25, sharp: false },
   needle: { side: 'needle', x0: -25, x1: 6, cell: 0.2, error: 0.018, sharp: true },
 };
 export function piece(b: Builder, name: string): void {

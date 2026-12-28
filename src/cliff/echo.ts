@@ -1,0 +1,80 @@
+import * as THREE from 'three';
+import { SUN } from '../sun';
+
+const TINT = new THREE.Color();
+/**
+ * The light of a gorge. The red rock in the sun lights the shade across, and that shade leans to violet; the air thickens
+ * with the depth; the rock keeps its beds as far as one sees it. Uniforms for the whole town, no light of the scene.
+ */
+export class Echo {
+  readonly uniforms = {
+    uEcho: { value: new THREE.Color(0) }, uEchoWay: { value: new THREE.Vector3(1, 0, 0) }, /** What the sky gives to the shade. */ uFill: { value: new THREE.Color(0) }, /** 0..1: day. */ uDay: { value: 1 },
+    uAir: { value: new THREE.Color() }, uAirHigh: { value: new THREE.Color() }, uAirSun: { value: new THREE.Color() }, uSunWay: { value: new THREE.Vector3(0, 1, 0) },
+    /** y of the corniche. */ uAirBase: { value: 0 }, /** 0..1: how much of that air there is, for who looks from outside. */ uAirShare: { value: 1 },
+  };
+  private hour = -9;
+  /** `rock`: the material paints cliffs. */
+  wear(material: THREE.Material): void {
+    const before = material.onBeforeCompile, key = material.customProgramCacheKey.call(material);
+    material.onBeforeCompile = (shader, renderer) => {
+      before.call(material, shader, renderer);
+      Object.assign(shader.uniforms, this.uniforms);
+      const swap = (from: string, to: string) => { shader.fragmentShader = shader.fragmentShader.split(from).join(to); };
+      shader.fragmentShader = `uniform float uAirBase, uAirShare, uDay;\nuniform vec3 uEcho, uEchoWay, uFill, uAir, uAirHigh, uAirSun, uSunWay;\n${shader.fragmentShader}`;
+      // Lamps: a pool of honey, not a furnace.
+      swap('around.w * 3.4 * uPower', 'around.w * 1.9 * uPower'); swap('vec3(1.0, 0.44, 0.12)', 'vec3(1.0, 0.5, 0.2)');
+      // The rock of the gorge is drawn larger than that of the hills. Farther than that drawing goes, the same one takes over at the size of a wall: the beds are seen from the other bank.
+      swap('vec4(ROCK, 5.0, 5.0, 1.15)', 'vec4(ROCK, 9.5, 7.0, 0.7)');
+      swap('paint *= mix(1.0, value, 1.05) *', `
+            float afar = smoothstep(24.0, 60.0, away);
+            if (afar > 0.0) {
+              if (close <= 0.0) spread(vOwn, flatWay, vec3(0.0, 1.0, 0.0));
+              Skin wall = skinAt(ROCK, vec2(44.0, 27.0), vec2(0.13, 0.41));
+              value = mix(value, 1.0 + (wall.tone.r * 2.0 - 1.0) * 1.7, afar); warm = mix(warm, (wall.tone.g - 0.5) * 1.5, afar);
+              hollow = mix(hollow, mix(0.5, 1.0, smoothstep(0.12, 0.5, wall.curve)), afar);
+              lean += wall.push * 1.5 * afar * (1.0 - smoothstep(240.0, 420.0, away));
+            }
+            // Thin beds, pale or dark, that go on from one side to the other.
+            float level = vPlace.y - uAirBase + 0.035 * vPlace.x + 2.6 * (broad.r - 0.5), sheet = texture2D(uNoise, vec2(level * 0.019, 0.31 + 0.0006 * vPlace.x)).g, line = texture2D(uNoise, vec2(level * 0.043 + 0.37, 0.77 + 0.0009 * vPlace.z)).b;
+            paint *= mix(vec3(1.0), mix(vec3(0.76, 0.72, 0.78), vec3(1.24, 1.2, 1.12), smoothstep(0.32, 0.68, sheet)), upright) * (1.0 - 0.3 * upright * (1.0 - smoothstep(0.0, 0.35, line)));
+            paint *= mix(1.0, value, 0.6) *`);
+      // The light under the roofs is worked out up to a height: above it the sky comes back slowly, not at a line.
+      swap('* step(0.0, rim.y);', '* step(0.0, p.y) * smoothstep(0.0, 9.0, (1.0 - p.y) * uBoxSize.y);');
+      const lamps = shader.fragmentShader.includes('vec4 around') ? 'around.w * uPower' : '0.0';
+      swap('#include <opaque_fragment>', `
+        // In the shade the red goes quiet and leans to violet: gold and violet share the picture. What a lamp lights stays warm.
+        float sunny = dot(reflectedLight.directDiffuse, vec3(0.3, 0.6, 0.1)), seen = max(1e-4, dot(outgoingLight, vec3(0.3, 0.6, 0.1)));
+        float shady = uDay * (1.0 - smoothstep(0.05, 0.6, sunny / seen)) * (1.0 - smoothstep(0.02, 0.2, ${lamps}));
+        outgoingLight = mix(outgoingLight, dot(outgoingLight, vec3(0.3, 0.52, 0.18)) * vec3(1.2, 1.0, 1.2), 0.16 * shady * smoothstep(0.6, 0.86, (diffuseColor.r - diffuseColor.b) / max(1e-3, diffuseColor.r)));
+        // The air of the gorge: violet at the bottom, rose above, gold toward the sun. It thickens with the distance and the depth.
+        vec3 airWay = (vec4(-vViewPosition, 0.0) * viewMatrix).xyz;
+        float airFar = length(airWay), airDepth = clamp(-(cameraPosition.y - uAirBase + 0.5 * airWay.y) / 60.0, -0.8, 1.0);
+        float air = 1.0 - exp(-max(0.0, airFar - 34.0) * (0.0031 + 0.0026 * airDepth));
+        float airSun = pow(max(0.0, dot(airWay / airFar, uSunWay)), 5.0);
+        vec3 airTone = mix(mix(uAirHigh, uAir, clamp(0.5 + 0.8 * airDepth, 0.0, 1.0)), uAirSun, airSun * 0.8);
+        outgoingLight = mix(outgoingLight, airTone, uAirShare * min(0.9, air * (1.0 + 0.25 * airSun)));
+        #include <opaque_fragment>`);
+      swap('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        vec3 echoSide = inverseTransformDirection(normal, viewMatrix);
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * (uEcho * (0.45 + 0.55 * clamp(0.5 + 0.5 * dot(echoSide, uEchoWay), 0.0, 1.0)) * (1.0 - 0.35 * max(0.0, echoSide.y)) + uFill * (0.6 + 0.4 * echoSide.y));`);
+    };
+    material.customProgramCacheKey = () => `${key}-echo2`;
+  }
+  /** Once per image, no more than a comparison when nothing has moved. */
+  turn(): boolean {
+    if (Math.abs(SUN.y - this.hour) < 0.002) return false;
+    this.hour = SUN.y;
+    const day = THREE.MathUtils.smoothstep(SUN.y, -0.02, 0.16), low = 1 - THREE.MathUtils.smoothstep(SUN.y, 0.25, 0.8), { uEcho, uEchoWay, uFill, uDay, uAir, uAirHigh, uAirSun, uSunWay } = this.uniforms;
+    uDay.value = day;
+    uEcho.value.setRGB(1.06, 0.76, 0.56).multiplyScalar(day * (0.3 + 0.62 * low));
+    uFill.value.setRGB(0.3, 0.33, 0.52).multiplyScalar(day * (0.2 + 0.1 * low));
+    const lit = day, dark = 1 - day;
+    uAir.value.setHex(0x3f3072).lerp(TINT.setHex(0xa98a9c), 1 - low).multiplyScalar(lit).add(TINT.setHex(0x1a2250).multiplyScalar(dark * 0.6));
+    uAirHigh.value.setHex(0x8a5f8e).lerp(TINT.setHex(0xd8c6c4), 1 - low).multiplyScalar(lit).add(TINT.setHex(0x2a2f68).multiplyScalar(dark * 0.6));
+    uAirSun.value.setHex(0xe89f68).multiplyScalar(lit * (0.45 + 0.4 * low));
+    uSunWay.value.set(SUN.x, SUN.y, SUN.z);
+    // It comes from the side away from the sun, where the lit wall is.
+    uEchoWay.value.set(-SUN.x, -0.25, -SUN.z).normalize();
+    return true;
+  }
+}

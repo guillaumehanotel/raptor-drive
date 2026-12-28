@@ -5,19 +5,21 @@ import { basket, foliage, lantern, main, parcel, pot, valve } from '../quarter/f
 import type { Dweller } from '../quarter/house';
 import { catwalk } from './corniche';
 import { home, lowWall } from './homes';
-import { barrel, copper, DARK, decking, flight, gibbet, IRON, railing, rope, strut, timber, TONE, tresses, WOOD } from './kit';
-import { CATWALK_2, CLIMBS, onTerrace, onWay, POST, TERRACES, WHEEL } from './plan';
+import { barrel, copper, DARK, decking, flight, gibbet, IRON, railing, rope, STRAP, strut, timber, TONE, tresses, WOOD } from './kit';
+import { CATWALK_2, CLIMBS, onTerrace, onWay, POST, SPOUT, TERRACES, WHEEL } from './plan';
 
 /** Stairs from a place to a higher one, in the frame of the town. */
-const climb = (b: Builder, [ax, ay, az]: P3, [cx, cy, cz]: P3, wide = 1.4, side: -1 | 0 | 1 = 0): void => b.at([ax, ay, az], Math.atan2(-(cx - ax), -(cz - az)), () => flight(b, cy - ay, Math.hypot(cx - ax, cz - az), wide, { side }));
+const climb = (b: Builder, [ax, ay, az]: P3, [cx, cy, cz]: P3, wide = 1.4, side: -1 | 0 | 1 = 0, down = 1.2): void => b.at([ax, ay, az], Math.atan2(-(cx - ax), -(cz - az)), () => flight(b, cy - ay, Math.hypot(cx - ax, cz - az), wide, { side, down }));
 /** A place of a terrace: along its two axes, −1 to 1, and which way it looks. */
 const at = (b: Builder, k: number, u: number, v: number, yaw: number, draw: () => void): void => b.at(onTerrace(k, u, v), yaw, draw);
 /** The wall along the edge of a terrace, from an angle to another (0: +x, π/2: toward the void). */
 const edge = (b: Builder, k: number, from: number, to: number, gaps = 0.12): void => {
   let run: P3[] = [];
-  const close = (): void => { if (run.length > 1) lowWall(b, run, { gaps }); run = []; };
+  const close = (): void => { if (run.length > 1) lowWall(b, run, { gaps, deep: 0.95 }); run = []; };
   for (let i = 0; i <= 24; i++) { const a = from + ((to - from) * i) / 24, c = Math.cos(a), s = Math.sin(a), r = 0.94 / (Math.abs(c) ** 3.4 + Math.abs(s) ** 3.4) ** (1 / 3.4), at = onTerrace(k, c * r, s * r); if (onWay(at)) close(); else run.push(at); }
   close();
+  // The ends of the beams that hold the edge.
+  for (let a = from + 0.1; a < to; a += 0.24) { const c = Math.cos(a), s = Math.sin(a), r = 0.94 / (Math.abs(c) ** 3.4 + Math.abs(s) ** 3.4) ** (1 / 3.4), p = onTerrace(k, c * r * 0.93, s * r * 0.93, -0.42), q = onTerrace(k, c * r * 1.05, s * r * 1.05, -0.45); if (!onWay([p[0], p[1] + 0.42, p[2]])) timber(b, p, q, 0.17, 0.19, { ...DARK, ghost: true }); }
 };
 /** Green that falls over the edge of a terrace. */
 const spill = (b: Builder, k: number, a: number, w: number, long: number): void => { const c = Math.cos(a), s = Math.sin(a), r = 0.99 / (Math.abs(c) ** 3.4 + Math.abs(s) ** 3.4) ** (1 / 3.4), p = onTerrace(k, c * r, s * r); b.at([p[0], p[1] + 0.12, p[2]], Math.PI / 2 - a + (TERRACES[k].turn ?? 0), () => tresses(b, w, long, { thick: 0.8 })); };
@@ -81,31 +83,36 @@ export function post(b: Builder): void {
 }
 /** La roue à seaux: nine metres, stopped; its buckets are planted. Seen along +z, its axle at the origin. */
 export function wheel(b: Builder): void {
-  const R = 4.5, look: Look = { color: 0x5f3d2a, kind: 'wood', wear: 0.2 }, n = 14;
-  for (const z of [-0.75, 0.75]) {
-    for (const r of [R, R * 0.62]) for (let k = 0; k < n * 2; k++) { const a = (k / (n * 2)) * Math.PI * 2, c = ((k + 1) / (n * 2)) * Math.PI * 2; timber(b, [Math.cos(a) * r, Math.sin(a) * r, z], [Math.cos(c) * r, Math.sin(c) * r, z], 0.16, r === R ? 0.36 : 0.2, { ...look, color: tinted(b, look.color, 0.1), ghost: r !== R }); }
-    for (let k = 0; k < n; k++) { const a = ((k + 0.5) / n) * Math.PI * 2; timber(b, [Math.cos(a) * 0.4, Math.sin(a) * 0.4, z], [Math.cos(a) * (R + 0.1), Math.sin(a) * (R + 0.1), z], 0.13, 0.17, { ...look, color: tinted(b, look.color, 0.1), ghost: true }); }
+  const R = 4.5, look: Look = { color: 0x9c6a42, kind: 'wood', wear: 0.2 }, n = 10;
+  for (const z of [-0.72, 0.72]) {
+    for (const [r, tall, thick] of [[R, 0.62, 0.24], [R * 0.44, 0.34, 0.2]]) for (let k = 0; k < n * 2; k++) { const a = (k / (n * 2)) * Math.PI * 2, c = ((k + 1) / (n * 2)) * Math.PI * 2; timber(b, [Math.cos(a) * r, Math.sin(a) * r, z], [Math.cos(c) * r, Math.sin(c) * r, z], thick, tall, { ...look, color: tinted(b, look.color, 0.1), ghost: r !== R }); }
+    for (let k = 0; k < n; k++) { const a = ((k + 0.5) / n) * Math.PI * 2; timber(b, [Math.cos(a) * 0.4, Math.sin(a) * 0.4, z], [Math.cos(a) * (R + 0.1), Math.sin(a) * (R + 0.1), z], 0.24, 0.3, { ...look, color: tinted(b, 0x8a5836, 0.1), ghost: true }); }
   }
   b.at([0, 0, -1.7], 0, () => b.clay(cylinder(0.42, 3.4, 0.05), look, { cell: 0.09 }), Math.PI / 2);
   for (const z of [-0.95, 0.8]) b.at([0, 0, z], 0, () => b.lathe([[0.4, 0], [0.62, 0], [0.62, 0.16], [0.4, 0.16]], 16, IRON), Math.PI / 2);
   for (let k = 0; k < n; k++) {
     const a = (k / n) * Math.PI * 2, x = Math.cos(a) * (R + 0.15), y = Math.sin(a) * (R + 0.15);
     // A bucket always hangs right side up: it turns on its pin.
-    b.at([x, y - 0.35, 0], 0, () => { b.box(0.7, 0.55, 1.25, { ...look, color: tinted(b, 0x7a5233, 0.1) }); if (k % 3 !== 1) foliage(b, [{ at: [0, 0.65, -0.3], r: 0.34 }, { at: [0.05, 0.62, 0.3], r: 0.36 }], { low: 0x55782c, high: 0xa3bf45, leaf: 0.2, thick: 0.9, flower: k % 2 ? 0.35 : 0, tints: [0xd8379a, 0xf0cf5a, 0xe58a2e] }); });
+    b.at([x, y - 0.35, 0], 0, () => { b.box(0.95, 0.66, 1.3, { ...look, color: tinted(b, 0xb07c4a, 0.1) }); if (k % 3 !== 1) foliage(b, [{ at: [0, 0.65, -0.3], r: 0.34 }, { at: [0.05, 0.62, 0.3], r: 0.36 }], { low: 0x55782c, high: 0xa3bf45, leaf: 0.2, thick: 0.9, flower: k % 2 ? 0.35 : 0, tints: [0xd8379a, 0xf0cf5a, 0xe58a2e] }); });
   }
 }
 /** What holds the wheel, what brings the water, the spout that has poured beside it since. */
 export function wheelhouse(b: Builder): void {
   const [x, y, z] = WHEEL.at, wet: Look = { color: 0xc98f72, kind: 'stone', wear: 0.2 };
   b.at([x, y, z], WHEEL.yaw, () => {
-    for (const side of [-1.55]) b.clay(fuse(0.15, box(1.5, 14.2, 0.75, 0.1).at(0, -14.2, side), box(2.2, 6, 0.95, 0.12).at(0, -14.2, side), box(1.85, 0.5, 0.95, 0.08).at(0, -5.2, side)).uneven(0.06, 0.5, 3), { color: tinted(b, 0xd9a888, 0.05), wear: 0.25 }, { cell: 0.13 });
-    // In front, a trestle: one still sees the wheel.
-    for (const s of [-1, 1]) timber(b, [s * 3.6, -13.8, 2.6], [s * 0.15, 0.3, 1.35], 0.34, 0.36, DARK); timber(b, [-2.4, -8.6, 2.2], [2.4, -8.6, 2.2], 0.2, 0.24, DARK); timber(b, [-0.8, -0.1, 1.4], [0.8, -0.1, 1.4], 0.36, 0.4, DARK);
-    // The spout: a box of wood on trestles, its mouth over the wheel, a hand's breadth too short.
-    for (let k = 0; k < 3; k++) timber(b, [6.6, 5.5, -0.45 + k * 0.45], [1.7, 5.1, -0.45 + k * 0.45], 0.44, 0.1, { ...WOOD, color: 0x6d4a34 }); for (const s of [-0.7, 0.7]) timber(b, [6.6, 5.75, s], [1.7, 5.35, s], 0.1, 0.5, { ...WOOD, color: 0x7a5233 });
-    b.at([4.15, 5.42, 0], 0, () => b.box(4.9, 0.05, 1.2, { color: 0x86c4cc, kind: 'water', ghost: true }), 0, 0.082);
-    for (const px of [6.2, 4.4]) for (const s of [-0.6, 0.6]) { timber(b, [px, -13.8, s * 2.2], [px, 5.4, s], 0.2, 0.2, DARK); for (const y of [-9.5, -5, -0.5]) timber(b, [px, y, -1.6 + 0.07 * (y + 9.5)], [px, y + 3.4, 1.4 - 0.07 * (y + 9.5)], 0.1, 0.12, { ...DARK, ghost: true }); }
+    // Nothing stands in front of it: its axle comes out of a pier built against the rock, held by two brackets.
+    b.clay(fuse(0.15, box(2.3, 7.4, 2.6, 0.16).at(0, -5.4, -3), box(2.9, 0.6, 3, 0.12).at(0, 1.6, -3.1), box(3.1, 3.4, 3.1, 0.2).at(0, -8.6, -3.3)).uneven(0.07, 0.5, 3), { color: tinted(b, 0xd9a888, 0.05), wear: 0.25 }, { cell: 0.13 });
+    for (const s of [-1, 1]) { timber(b, [s * 3.4, 0.2, -5.2], [s * 0.7, -0.1, -1.55], 0.32, 0.36, DARK); timber(b, [s * 1.5, -6.2, -3], [s * 1.25, -0.5, -1.7], 0.28, 0.32, DARK); }
+    timber(b, [-1.6, -0.3, -1.6], [1.6, -0.3, -1.6], 0.36, 0.42, DARK); b.at([0, 0, -1.6], 0, () => b.box(1, 0.9, 0.2, IRON));
   });
+  // The channel of wood that comes along the rock: its mouth stops a hand's breadth beside the buckets.
+  const from: P3 = [-24.9, -3, -28.6], [mx, my, mz] = SPOUT, turn = Math.atan2(mx - from[0], mz - from[2]), long = Math.hypot(mx - from[0], mz - from[2]) + 0.3, tilt = Math.atan2(from[1] - 0.3 - my, long);
+  b.at(from, turn, () => {
+    for (const s of [-0.4, 0, 0.4]) timber(b, [s, -0.32, -0.6], [s, -0.32, long], 0.42, 0.1, { ...WOOD, color: 0x6d4a34 });
+    for (const s of [-0.62, 0.62]) timber(b, [s, -0.1, -0.6], [s, -0.1, long], 0.1, 0.52, { ...WOOD, color: 0x7a5233 });
+    b.at([0, -0.14, long / 2 - 0.2], Math.PI / 2, () => b.box(long + 0.8, 0.05, 1.14, { color: 0x8fd0d4, kind: 'water', ghost: true }));
+    for (const s of [1.2, 4.2, 7.2]) { timber(b, [-1.5, -0.46, s], [0.95, -0.46, s], 0.18, 0.2, DARK); timber(b, [-2.2, -2.6, s], [0.6, -0.55, s], 0.18, 0.2, DARK); for (const e of [-0.78, 0.78]) timber(b, [e, -0.55, s], [e, 0.42, s], 0.12, 0.14, { ...DARK, ghost: true }); }
+  }, tilt);
   const pool = onTerrace(5, -0.4, 0.8);
   b.at(pool, 0.4, () => { adobe(b, { look: { color: 0xe0b392, wear: 0.2 }, cell: 0.1, bodies: [{ w: 3.4, h: 0.85, d: 2.6, at: [0, 0, 0], round: 0.3, parapet: [0.6, 0.3] }] }); b.at([0, 0.6, 0], 0, () => b.box(2.9, 0.04, 2.1, { color: 0x6fb8bc, kind: 'water', ghost: true })); });
   at(b, 5, 0.6, 0.1, 0.45, () => home(b, { w: 4, h: 3, d: 3.4, color: 0xe6b496, eyes: [{ x: -0.9, y: 0, kind: 'door' }, { x: 0.9, y: 1, kind: 'shut', color: TONE.green }, { x: 0, y: 1.1, kind: 'slit', side: true }], top: 'lean', scars: 2 }));
@@ -130,12 +137,15 @@ export function round(b: Builder): void {
 }
 /** The stairs of the Rive du Matin, from the lowest ledge to the highest; the pipe that climbs with them. */
 export function stairways(b: Builder): void {
-  for (const [from, to, wide, side] of CLIMBS) climb(b, from, to, wide, side);
+  for (const [from, to, wide, side, down] of CLIMBS) climb(b, from, to, wide, side, down);
   // Between them a landing, and the door of the glasshouse.
   b.at([-52.9, 24.86, -38.3], 0.2, () => { decking(b, 3.9, 4.8, { joists: 3 }); railing(b, [[-1.8, 0, 0.6], [-1.8, 0, 2.3], [-0.9, 0, 2.3]], 0.9, 0.34, { solid: true }); for (const x of [-1.5, 0.2, 1.6]) b.at([0, -0.2, -2.4], 0, () => strut(b, x, 3.2, 4.4, 0.24)); timber(b, [1.75, 0, 0.2], [1.75, 2.4, 0.2], 0.13, 0.13, DARK); b.at([1.75, 2.3, 0.45], 0, () => lantern(b, 0.2, 1.1, 1.6, 9)); });
   catwalk(b, CATWALK_2[0], CATWALK_2[1], 1.2, 1.1);
   // Water that comes from the bridge: along the wall, over the houses, down to the spout.
-  main(b, [[-30, 13, -46], [-30, 8.4, -42.4], [-29.4, 8.4, -40], [-28.4, 4.8, -39.4], [-28.4, 4.7, -31], [-25.2, 4.6, -30.4], [-25.2, -4.2, -29.4], [-26.4, -4.7, -15.6]], 0.36, { every: 2.4 }); b.at([-25.2, 0.4, -29.1], 0.4, () => valve(b, 0.6, 0.35));
+  main(b, [[-23.6, 13, -47], [-23.6, 8.4, -42.6], [-23.2, 1.6, -42], [-23.2, -1.5, -40.6], [-24.4, -1.7, -33], [-24.6, -2.7, -27.6]], 0.36, { every: 2.4 }); b.at([-22.9, 1.2, -41.6], 0, () => valve(b, 0.5, 0.2));
+  for (const [x, y, z, turn] of [[-23.6, 10.4, -44.6, 0], [-23.3, 4.6, -42.2, 0], [-23.2, -0.2, -41.3, 0]] as const) b.at([x, y, z], turn, () => b.box(1.2, 0.16, 0.5, STRAP));
+  // Where the footbridge lands: two posts that hold its ropes, a lantern, somebody's plant.
+  { const [ax, , az] = CATWALK_2[0], [ex, ey, ez] = CATWALK_2[1], turn = Math.atan2(ax - ex, az - ez); b.at([ex, ey, ez], turn, () => { for (const x of [-0.86, 0.86]) { timber(b, [x, -1.4, 0.1], [x, 1.7, 0.1], 0.26, 0.26, DARK); b.at([x, 1.7, 0.1], 0, () => b.box(0.34, 0.08, 0.34, IRON)); for (const y of [0.55, 1.05]) b.at([x, y, 0.1], 0, () => b.box(0.31, 0.12, 0.31, { color: 0x9a7448, kind: 'straw', ghost: true })); } timber(b, [0.86, 1.52, 0.1], [0.86, 1.56, -0.62], 0.09, 0.1, IRON); b.at([0.86, 1.5, -0.55], 0, () => lantern(b, 0.18, 1.1, 1.3, 9)); b.at([-1.5, 0, -0.7], 0, () => pot(b, 0.34, 0.5, 0x9a6a48, 'agave')); }); }
   for (const [x, y, z] of [[-42.4, 1.6, -21.6], [-41.6, -13.6, -16.8], [-46.4, -18.4, -11.4], [-52, 10.5, -21.8], [-50.5, -7.4, -15]] as P3[]) b.at([x, y, z], 0.6, () => { timber(b, [0, 0, 0], [0, 2.3, 0], 0.13, 0.13, DARK); timber(b, [0, 2.2, 0], [0, 2.25, 0.5], 0.08, 0.09, IRON); b.at([0, 2.18, 0.45], 0, () => lantern(b, 0.15, 1.1, 1.4, 9)); });
 }
 export const NEIGHBOURS: { at: P3; yaw: number; folk: Dweller }[] = [
