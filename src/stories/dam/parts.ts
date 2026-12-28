@@ -1,6 +1,7 @@
 import { archway, stone, tinted } from '../../architecture/clay/masonry';
 import { box, carve, cylinder, ellipsoid, fuse, noise, prism, torus } from '../../architecture/clay/sdf';
 import { curve, type Builder, type Look, type P3 } from '../../architecture/mesh';
+import { bush, GREENS, poplarTree } from '../../quarter/trees';
 import { banner, boards, crate, HUE, lantern, main, pot, sack, shelf, timber, valve } from '../../quarter/fittings';
 import { boots, jar, planks, railing, stool, WATER } from '../../quarter/parts-e';
 import { ARM, BALCONY, BARREL, BASIN, FIST, FLOOR, GATE, GUTTER, LIFT, PIPE, PORTAL, ROOM, TANK, TAP } from './plan';
@@ -241,3 +242,8 @@ export function reeds(b: Builder): void {
   for (let k = 0; k < 5; k++) { const a = b.random() * TAU, r = b.random() * 0.45, h = b.between(1.0, 1.6); b.tube([[Math.sin(a) * r, 0, Math.cos(a) * r], [Math.sin(a) * r * 1.25, h, Math.cos(a) * r * 1.25]], 0.016, 4, { color: 0x7d9a3a, kind: 'plain', ghost: true }); b.at([Math.sin(a) * r * 1.25, h, Math.cos(a) * r * 1.25], 0, () => b.lathe([[0.012, 0], [0.05, 0.04], [0.05, 0.24], [0.01, 0.29]], 7, { color: 0x7a4628, kind: 'cloth', ghost: true })); }
   for (let k = 0; k < 4; k++) { const a = b.random() * TAU, r = 0.3 + b.random() * 0.4; b.bud([Math.sin(a) * r, 0.35 + 0.2 * b.random(), Math.cos(a) * r], 0.09, 0.14, b.pick([0xd23a86, 0xe9a93a, 0xf0e0d0])); }
 }
+/** What stands along the river, a hundred times over: drawn once, seen from the crest. */
+export const bank = {
+  bush(b: Builder): void { b.reseed(12); bush(b, [{ at: [0, 0.45, 0], r: 0.85 }, { at: [0.95, 0.3, 0.35], r: 0.6 }, { at: [-0.65, 0.25, 0.7], r: 0.5 }], { ...GREENS.broad, leaf: 0.34, bloom: 0.12 }); },
+  poplar(b: Builder): void { b.reseed(5); poplarTree(b, 7.5); },
+};

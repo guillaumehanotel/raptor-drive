@@ -230,7 +230,7 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
           if (vTint.a > 0.95) {
             // Worn out: water that falls. Three to five strands, whole and white at the lip, torn on the way down, white again where they strike; turquoise only where they are
             // thick, and the wet stone between them. In its paint: red, the share fallen; green, how near its edge.
-            float fallen = vTint.r, run = vPlace.y * 0.05 + dot(vPlace.xz, vec2(-0.71, 0.83)) * 0.1 * abs(facing.y) + uClock * (0.34 + 0.1 * fallen) * (1.0 - 0.75 * abs(facing.y));
+            float fallen = vTint.r, run = vPlace.y * 0.05 - 0.1 * fallen * abs(facing.y) + uClock * 0.34; // what varies along it never multiplies the clock nor a place: both are large, and strands turn into stripes
             float strand = texture2D(uNoise, vec2(across * 0.19 + 0.13, run * 0.1)).r, thread = texture2D(uNoise, vec2(across * 0.4, run * 0.8)).g, clot = texture2D(uNoise, vec2(across * 0.23 + 0.4, run * 0.55)).r;
             float strike = smoothstep(0.62, 1.0, fallen), lip = smoothstep(0.16, 0.0, fallen), thick = smoothstep(0.46, 0.62, strand) * (1.0 - strike) * (1.0 - lip);
             float white = clamp(0.3 + 0.75 * smoothstep(0.42, 0.62, thread) + 0.4 * strike + 0.3 * lip, 0.0, 1.0);
@@ -462,8 +462,8 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
           // Seen from low down it is a mirror: of the houses over it, then of the sky. By night their windows run down in it.
           if (kind == 8 && vTint.a <= 0.95) {
             float house = smoothstep(0.62, 0.3, mirrored.y) * 0.72, streak = smoothstep(0.5, 0.68, texture2D(uNoise, vec2(dot(vPlace.xz, vec2(0.12, 0.09)), 0.3)).r);
-            vec3 wall = uSand * vec3(0.85, 0.62, 0.5) * dot(radiance, vec3(0.3, 0.5, 0.2)) + ${LAMP} * (0.25 + 1.6 * streak) * max(0.0, uPower - 0.22);
-            reflectedLight.indirectSpecular += mix(radiance * vec3(0.45, 0.72, 0.85) * mix(1.0, 0.22, MOONISH), wall, house) * (0.03 + 0.55 * glancing) * (0.35 + 0.65 * around.z);
+            vec3 wall = uSand * vec3(0.85, 0.62, 0.5) * dot(radiance, vec3(0.3, 0.5, 0.2)) + ${LAMP} * (0.25 + 1.6 * streak) * max(0.0, uPower - 0.22) * uBaked; // a river far from any house has no window to show
+            reflectedLight.indirectSpecular += mix(radiance * vec3(0.45, 0.72, 0.85) * mix(1.0, 0.22, MOONISH), wall, house) * (0.03 + 0.55 * glancing) * (0.35 + 0.65 * around.z) * mix(0.45, 1.0, uBaked);
           }
           #endif
         }

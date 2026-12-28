@@ -68,7 +68,7 @@ class Dam extends Tale {
     this.steps();
     this.keep(() => { this.afar.hide(false); });
     await this.bake((x, z) => kit.canton.country.land.height(x, z), 0.6);
-    this.resume();
+    this.resume(); void this.afar.sow();
     const mine = this.wheels; this.stage.ground.decks.push(mine); this.keep(() => { const { decks } = this.stage.ground, k = decks.indexOf(mine); if (k >= 0) decks.splice(k, 1); });
     this.live({ step: (dt) => this.move(dt), update: (dt, alpha) => this.draw(dt, alpha) });
     void world;
@@ -233,7 +233,7 @@ class Dam extends Tale {
     if (this.is('crest')) { this.falls = 1; arm.gone = 0.45; }
     if (this.is('fist')) { fist.fresh = 1; fist.gone = 0.72; this.wet.cup.visible = true; this.aside = this.vaneAt = 1; }
     if (this.is('valve')) { this.open = 1; this.filled = 1; tap.fresh = 0.55; tap.plump = 0.08; }
-    if (this.is('freed')) { tap.fresh = 1; tap.plump = 0.14; tap.gone = 0.56; this.afar.flood(1); this.box.position.set(66, this.ground(66, 15) - 0.1, 15); this.box.rotation.set(0.2, 0.6, 0.12); }
+    if (this.is('freed')) { tap.fresh = 1; tap.plump = 0.14; tap.gone = 0.56; this.leaf.rotation.z = -1.5; this.afar.flood(1); void this.afar.sow().then(() => { if (!this.over) this.trunks(); }); this.box.position.set(66, this.ground(66, 15) - 0.1, 15); this.box.rotation.set(0.2, 0.6, 0.12); }
     for (const one of this.blooms) one.open = one.root.fresh >= 1 ? 1 : 0;
     if (this.is('freed')) this.settleBucket();
   }
@@ -358,6 +358,7 @@ class Dam extends Tale {
     if (this.filled > 0 && this.me.distanceTo(this.spare.set(...BASIN.at)) < 90) sound.loop('dam basin', 'water', this.at(...BASIN.at), 0.5, 40, 1);
     if (this.freed >= 0) this.burst(dt);
     if (this.is('freed')) { sound.loop('dam river', 'water', this.at(PORTAL.x + 6, PORTAL.y, 0), 1, 150, 0.6); if (this.view.y < 30 && this.view.distanceTo(this.spare.set(PORTAL.x + 6, PORTAL.y, 0)) < 130) for (let n = 0; n < 2; n++) spray.puff(this.at(PORTAL.x + 5 + Math.random() * 3, PORTAL.y + 0.4, (Math.random() - 0.5) * 6), this.other.set((Math.random() - 0.3) * 2, 1.6 * Math.random(), (Math.random() - 0.5) * 2), FOAM, 0.9, 1.3, 2.4, 0.4, 0.1); }
+    this.wade(dt);
     if (this.shared >= 0 && (this.shared += dt) > 7 && !this.memory.teller.busy) { this.shared = -1; this.finish(); this.weather(); this.settleBucket(); }
     for (const root of [arm, tap, fist]) root.draw(dt, this.view);
     for (const one of [this.tugs.arm, this.tugs.tap]) if (one) this.ring(one);
@@ -371,6 +372,19 @@ class Dam extends Tale {
     }
     if (bucket.fallen >= 0) { const { body } = bucket.load, p = body.translation(); this.frame.in(p, bucket.group.position); bucket.group.quaternion.copy(this.spun.copy(this.frame.quaternion).invert()).multiply(this.turned.copy(body.rotation() as THREE.Quaternion)); bucket.group.position.add(this.other.set(0, -0.2, 0).applyQuaternion(bucket.group.quaternion)); }
   }
+  /** The trees of the banks stop a truck, once they are there. */
+  private trunks(): void { const { trunks } = this.afar; if (trunks.length) this.fixed(...trunks.map(({ x, y, z }) => RAPIER.ColliderDesc.cylinder(2.5, 0.28).setTranslation(x, y + 2, z))); }
+  private over = false;
+  /** Wheels and boots in the river. */
+  private wade(dt: number): void {
+    const { stage: { hero, vehicle, spray, sound } } = this, v = hero.driving ? vehicle.chassis.linvel() : hero.character.velocity, fast = Math.hypot(v.x, v.z);
+    if (!this.is('freed') || fast < 1.5) return;
+    const p = this.frame.in(hero.driving ? vehicle.chassis.translation() : hero.character.at, this.other), level = this.afar.over(p.x, p.y, p.z);
+    if (!level) return;
+    const wide = hero.driving ? 1.3 : 0.25, { x, y, z } = p, much = Math.min(5, (hero.driving ? 0.5 : 0.25) * fast * dt * 60 * 0.4);
+    for (let n = Math.random(); n < much; n++) spray.puff(this.at(x + (Math.random() - 0.5) * wide * 2, level.y + 0.1, z + (Math.random() - 0.5) * wide * 2), this.spare.set(v.x * 0.35 + (Math.random() - 0.5) * 3, 1 + Math.random() * 0.22 * fast, v.z * 0.35 + (Math.random() - 0.5) * 3), FOAM, hero.driving ? 0.3 : 0.12, 0.7, 1.4, 0.7, 0.9);
+    sound.loop('dam wade', 'water', this.at(x, y, z), Math.min(0.8, 0.12 * fast), 30, 1.2);
+  }
   private get bowl(): number { return this.floor0 ??= this.ground(BASIN.at[0], BASIN.at[2]) - 0.1; }
   private floor0?: number;
   /** The great gate falls, and what was behind it goes. */
@@ -383,7 +397,7 @@ class Dam extends Tale {
     if (t > 0.5 && t - dt <= 0.5) sound.play('rumble', this.at(PORTAL.x, PORTAL.y, 0), 1, 300, 0.5);
     if (t > 0.9) { this.box.position.lerp(this.spare.set(66, this.ground(66, 15) - 0.1, 15), 1 - Math.exp(-2.4 * dt)); this.box.rotation.set(0.2, 0.6 + 3 * Math.exp(-t), 0.12); }
     this.mood.uniforms.uGrow.value = Math.max(this.mood.uniforms.uGrow.value, 0.4 + 0.6 * ease(t / 9)); this.mood.uniforms.uLife.value = Math.max(this.mood.uniforms.uLife.value, 0.4 + 0.6 * ease(t / 9));
-    if (t > 14) { this.freed = -1; this.afar.flood(1); this.weather(); }
+    if (t > 14) { this.freed = -1; this.afar.flood(1); this.weather(); this.trunks(); }
   }
 
   override update(dt: number): void {
@@ -422,7 +436,7 @@ class Dam extends Tale {
         /** A place of the dam, in the world; the ground of the canyon there without `y`. */ spot: (x: number, y: number | null, z: number) => at(own.at(x, y ?? own.ground(x, z), z)) };
     } };
   }
-  override dispose(): void { if (this.told) this.objective.set(''); if (this.freed >= 0) this.afar.flood(1); super.dispose(); }
+  override dispose(): void { this.over = true; if (this.told) this.objective.set(''); if (this.freed >= 0) this.afar.flood(1); super.dispose(); }
 }
 void UP; void TANK;
 
