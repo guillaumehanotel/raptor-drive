@@ -92,8 +92,8 @@ class Dam extends Tale {
     const promenade: P3[][] = [], run: P3[][] = [], z0 = SLIDE.z;
     for (let z = -190; z <= 124; z += 8) { const { x, y } = crest(z); promenade.push([[x + 5.6, y + FLOOR, z], [x + EDGE + 0.3, y + FLOOR, z]]); }
     for (let x = EDGE - 0.3; x <= SLIDE.to; x += 1.5) run.push([[x, slide(x), z0 - SLIDE.half - 0.1], [x, slide(x), z0 + SLIDE.half + 0.1]]);
-    const walls: RAPIER.ColliderDesc[] = [];
-    for (let x = 14; x < SLIDE.to; x += 7) { const y0 = slide(x), y1 = slide(x + 7), long = Math.hypot(7, y1 - y0), turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.atan2(y1 - y0, 7)); for (const s of [-1, 1]) walls.push(RAPIER.ColliderDesc.cuboid(long / 2 + 0.2, 1.7, 0.42).setTranslation(x + 3.5, (y0 + y1) / 2 - 0.15, z0 + s * (SLIDE.half + 0.44)).setRotation(turn).setFriction(0.2)); }
+    // They lean out a little, without a joint: a truck slides along them.
+    const walls = [-1, 1].map((side) => { const rows: P3[][] = []; for (let x = EDGE + 1; x <= SLIDE.to; x += 1.5) { const low: P3 = [x, slide(x) - 0.4, z0 + side * (SLIDE.half - 0.1)], high: P3 = [x, slide(x) + 2.1, z0 + side * (SLIDE.half + 0.25)]; rows.push(side < 0 ? [high, low] : [low, high]); } return strip(rows).setFriction(0.04).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min); });
     for (const [x, half] of [[18, 3], [31.5, 1.6], [46.6, 2.4], [62.5, 2.7], [78.3, 2.4], [96, 7]]) { const top = slide(x + half) - 1.5; walls.push(RAPIER.ColliderDesc.cuboid(half, (top + 70) / 2, SLIDE.half + 0.8).setTranslation(x, (top - 70) / 2, z0)); }
     const { x: [x0, x1], y, z: [a, c] } = ROOM;
     this.fixed(strip(promenade), strip(run), ...walls, RAPIER.ColliderDesc.cuboid((14.6 - x0) / 2 + 0.2, 0.5, (c - a) / 2 + 0.2).setTranslation((14.6 + x0) / 2, y - 0.5, (a + c) / 2).setFriction(0.9), RAPIER.ColliderDesc.cuboid(1.1, 0.5, 1.4).setTranslation(13.4, y - 0.5, 20.6)); void x1;
@@ -390,6 +390,9 @@ class Dam extends Tale {
     super.update(dt);
     const { me } = this, { mode, hero } = this.stage;
     if (!this.is('met') && Math.abs(me.x) < 11 && me.y > -3 && ((mode === 'walk' && hero.out && Math.hypot(me.x - DESK.at[0], me.z - DESK.at[1]) < 30) || Math.hypot(me.x - DESK.at[0], me.z - DESK.at[1]) < 16)) { this.mark('met'); this.take(); this.cue('arrive'); }
+    // In the wall his lanterns are lit at any hour.
+    const { uPower } = this.mood.uniforms, inside = 1 - THREE.MathUtils.smoothstep(this.view.distanceTo(this.spare.set(3, ROOM.y + 2, 30)), 9, 17);
+    uPower.value = Math.max(uPower.value, (this.is('valve') ? 1 : 0.85) * inside);
     this.guide();
   }
   private guide(): void {

@@ -156,6 +156,7 @@ export function gallery(b: Builder): void {
   b.at([7.0, y, 25.2], 0, () => { b.tube([[0, 3.4, -0.1], [0, 1.6, -0.1], [-0.15, 1.45, 0]], 0.05, 8, { color: HUE.brass, kind: 'metal', wear: 0.15, ghost: true }); b.at([-0.18, 1.43, 0.02], -Math.PI / 2, () => b.lathe([[0.05, 0], [0.09, 0.08], [0.2, 0.18]], 14, { color: HUE.brass, kind: 'metal', wear: 0.1, ghost: true }), Math.PI / 2); });
   b.at([3.4, y, 36.4], 2.6, () => jar(b, 0.95, 0x3b4a9a)); b.at([4.7, y, 36.7], 0, () => sack(b, 0.6)); b.at([6.6, y, 36.2], 0.3, () => crate(b, 0.7, 0.5, 0.36)); b.at([13.7, y, g0 + 0.8], 0, () => pot(b, 0.32, 0.5, 0xb8623c, 'agave')); b.at([13.7, y, 33.8], 0, () => pot(b, 0.28, 0.44, 0x3b5f9a, 'flower')); b.at([12.4, y, 23.2], 0.4, () => stool(b, 0.44));
   b.at([(x0 + x1) / 2 + 1, y + 4.7, 31], 0, () => lantern(b, 0.5, 1.4));
+  b.at([-1.5, y + 4.4, 26.9], 0, () => lantern(b, 0.9, 1.3)); b.at([0.3, y + 4.4, 35.2], 0, () => lantern(b, 0.8, 1.3));
 }
 /** The plate that sends the water one way or the other: about its pin. Its length along +z. */
 export function vane(b: Builder): void { b.at([0, 0.1, 0.3], 0, () => b.box(0.06, 0.42, 0.72, { ...IRON, color: 0x8d4b32, bevel: 0.02, ghost: true })); b.at([0, 0.1, 0], 0, () => { b.lathe([[0.05, -0.1], [0.05, 0.75], [0, 0.77]], 9, { ...IRON, ghost: true }); b.at([0, 0.72, 0.16], 0, () => b.box(0.05, 0.05, 0.4, { ...YELLOW, ghost: true })); }); }

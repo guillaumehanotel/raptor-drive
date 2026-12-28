@@ -113,23 +113,24 @@ const STEPS = [
   } },
   { name: 'room', at: { walk: [12.4, -21.8, 36, Math.PI], drive: [0.5, 57, 0], memory: CREST }, async run() {
     await by(12.4, 35.5, { near: 0.7 }); await by(11.6, 30.6, { near: 0.6 }); await by(6.6, 30.4, { near: 0.6 }); await picture('room');
-    await by(1.6, 33.6, { near: 0.8, stop: (n) => n.act.includes('robinet') }); await act('Ouvrir le robinet'); await wait(900); await picture('drain');
-    await by(1.9, 30.2, { near: 0.8, stop: (n) => n.act.includes('aiguille') }); await act('Tourner l’aiguille');
+    await by(0.5, 33.2, { near: 0.8, stop: (n) => n.act.includes('robinet') }); await act('Ouvrir le robinet'); await wait(900); await picture('drain');
+    await by(1.6, 30.0, { near: 0.8, stop: (n) => n.act.includes('aiguille') }); await act('Tourner l’aiguille');
     need(await until((n) => has(n, 'fist'), 6000), 'la racine garde le volant'); await picture('fist'); await wait(1500);
-    await by(-1.4, 29, { near: 0.7, stop: (n) => n.act.includes('vanne') }); await act('Tourner la vanne', { hold: 2300 });
-    need(await until((n) => has(n, 'valve'), 1500), 'la vanne reste fermée'); await wait(300);
+    await by(3.4, 34.2, { near: 0.8 }); await by(5.2, 32, { near: 0.8 }); await by(3.2, 28.4, { near: 0.8 }); // round the gutter
+    await by(-1.2, 27.3, { near: 0.7, stop: (n) => n.act.includes('vanne') }); await act('Tourner la vanne', { hold: 2300 });
+    need(await until((n) => has(n, 'valve'), 1500), 'la vanne reste fermée'); await by(3.2, 28.4, { near: 0.8 });
   } },
   { name: 'fill', at: { walk: [8, -21.8, 30.4, Math.PI / 2], drive: [0.5, 57, 0], memory: { ...CREST, fist: true } }, async run() {
-    if (!has(await read(), 'valve')) { await by(-1.4, 29, { near: 0.7, stop: (n) => n.act.includes('vanne') }); await act('Tourner la vanne', { hold: 2300 }); }
-    await by(6.6, 30.4, { near: 0.8 }); await by(13, 30.4, { near: 0.8 }); await aim(await D(50, -58, 14)); await picture('pipe'); need(await until((n) => n.busy.rush < 0, 11000), 'le bassin ne se remplit pas'); await picture('basin');
-    await by(12.6, 36.4, { near: 0.6 }); await by(12.6, 39, { near: 0.5 });
+    if (!has(await read(), 'valve')) { await by(-1.2, 27.3, { near: 0.7, stop: (n) => n.act.includes('vanne') }); await act('Tourner la vanne', { hold: 2300 }); }
+    await by(6.6, 30.4, { near: 0.8 }); await by(14.1, 30.4, { near: 0.5 }); await aim(await D(56, -58, 10)); await picture('pipe'); need(await until((n) => n.busy.rush < 0, 11000), 'le bassin ne se remplit pas'); await picture('basin');
+    await by(12.6, 36.4, { near: 0.6 }); if ((await read()).cage.s !== 1) { await act('Appeler la nacelle'); need(await until((n) => n.cage.s === 1, 14000), 'la nacelle ne vient pas'); } await by(12.6, 39, { near: 0.5 });
     if (down === 'drive') { const [x, y, z] = await D(10, -21, 39.4); await aim([x, y, z]); await act('Remonter'); need(await until((n) => n.cage.s === 0, 14000), 'la nacelle ne remonte pas'); await by(8.4, 39, { near: 0.7 }); } else { const [x, y, z] = await D(15, -22.5, 39.6); await aim([x, y, z]); await act('Descendre'); need(await until((n) => n.cage.s === 2, 18000), 'la nacelle ne descend pas'); await by(25.2, 36, { near: 0.8 }); await by(31, 32, { near: 1.2 }); }
   } },
   { name: 'slide', at: { walk: [6, 0.2, 50, 0], drive: [0.5, 57, 0], memory: VALVE }, async run() {
     if (down === 'drive') {
       await cabin(); await driveBy(0.8, 70, { most: 6 }); await driveBy(4.5, 79.5, { most: 5, near: 2.4 }); await driveBy(12, 83.25, { most: 6, near: 2 });
       const low = need(await until((n) => n.me[0] > 60, 12000, async (n) => { const a = 0.22 * (83.25 - n.me[2]); await set({ KeyA: a > 0.12 && n.me[0] < 100, KeyD: a < -0.12, KeyW: n.speed < 9 }); }), 'il ne descend pas le déversoir'); await picture('slide'); need(low.me[1] < -25, 'il n’est pas dans la glissière');
-      need(await until((n) => n.me[0] > 116, 12000, (n) => set({ KeyA: n.me[2] < 82.6, KeyD: n.me[2] > 83.9, KeyW: false })), 'il s’arrête en route');
+      need(await until((n) => n.me[0] > 116, 12000, (n) => set({ KeyA: n.me[2] < 82.6, KeyD: n.me[2] > 83.9, KeyW: n.speed < 7 })), 'il s’arrête en route');
       await set({ KeyA: false, KeyD: false }); await halt(); need((await read()).me[1] < -55, 'il n’est pas au fond');
     } else { await tap('KeyT', 90); need(await until((n) => { const [x, , z] = n.truck; return Math.hypot(x - n.x, z - n.z) < 16; }, 60000), 'il ne vient pas quand on le siffle'); await cabin(); }
   } },

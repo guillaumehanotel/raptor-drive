@@ -45,7 +45,7 @@ const PROFILE: number[] = [];
 export function slide(x: number): number { const t = Math.min(PROFILE.length - 1.001, Math.max(0, (x - SLIDE.from) / 0.5)), k = Math.floor(t); return PROFILE[k] + (PROFILE[k + 1] - PROFILE[k]) * (t - k); }
 
 /** A cage on two rails: the promenade, the gallery, the bed. */
-export const LIFT = { z: 39, half: 1.15, stops: [[11.95, FLOOR - 0.18], [12.6, -22], [25.2, -59.3]] as [number, number][], speed: 4.2 } as const;
+export const LIFT = { z: 39, half: 1.15, stops: [[11.95, FLOOR - 0.26], [12.6, -22.04], [25.2, -59.34]] as [number, number][], speed: 4.2 } as const;
 /** The room in the wall. */
 export const ROOM = { x: [-3.6, 7.6], z: [21.6, 37.6], y: -22, high: 5.6, door: 30.2 } as const;
 export const BALCONY = { x: 14.6, z: [19.6, 37.75] } as const;
@@ -76,6 +76,22 @@ export const MOUTHS: readonly P3[] = [[17.2, -46, -30.25], [17.2, -46, -56.75], 
 export const LAKE_LEVEL = { dry: -56, full: -43 } as const;
 /** Of the river: the lowest ground of the canyon, east of the rail then along it. */
 export const RIVER: readonly [number, number][] = [[23, 0], [34, 6], [52, 24], [78, 40], [108, 62], [140, 82], [176, 92], [214, 100], [252, 112], [292, 128], [330, 150], [372, 172], [414, 196], [452, 214], [492, 226]];
+
+/** Where nothing of the desert stands: the foot of the wall, the way down, the bed of the river. World m, for src/canton/planter.ts. */
+export function swept(x: number, z: number, margin: number): boolean {
+  const dx = x - 2803.3, dz = z + 5240.5;
+  if (dx * dx + dz * dz > 620 * 620) return false;
+  const s = Math.sin(-1.41515), c = Math.cos(-1.41515), u = dx * c - dz * s, v = dx * s + dz * c;
+  if (u < 0) return false;
+  if (u < 86 + margin && v > -44 - margin && v < 34 + margin) return true;
+  if (u > 60 && u < 158 + margin && Math.abs(v - 80) < 12 + margin) return true;
+  const reach = 8 + margin;
+  for (let k = 1; k < RIVER.length; k++) {
+    const [ax, az] = RIVER[k - 1], [bx, bz] = RIVER[k], ex = bx - ax, ez = bz - az, t = Math.min(1, Math.max(0, ((u - ax) * ex + (v - az) * ez) / (ex * ex + ez * ez)));
+    if ((u - ax - ex * t) ** 2 + (v - az - ez * t) ** 2 < reach * reach) return true;
+  }
+  return false;
+}
 
 /** The frame of the dam in the world. */
 export class Frame {

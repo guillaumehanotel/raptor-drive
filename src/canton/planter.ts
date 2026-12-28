@@ -1,4 +1,5 @@
 import { fbm, perlin, random, smoothstep } from '../noise';
+import { swept } from '../stories/dam/plan';
 import type { CantonLand } from './land';
 import { FURNITURE, OUTSKIRTS, PLACES, SIGNS, WRECKS } from './plan';
 import type { Line } from './roads';
@@ -35,6 +36,7 @@ export class Planter {
   /** m of free ground between a thing and the closest road. */
   private free(x: number, z: number): number { let gap = 70; for (const o of this.land.roads.around(x, z)) gap = Math.min(gap, o.gap - o.road.half); return gap; }
   private taken(x: number, z: number, margin: number): boolean {
+    if (swept(x, z, margin)) return true;
     for (const p of PLACES) { const reach = (p.kind === 'town' ? p.radius + 12 : p.flat ?? (p.id === 'trois-gouttes' ? 58 : p.id === 'poste-engloutie' ? 24 : 0)) + margin; if ((p.x - x) ** 2 + (p.z - z) ** 2 < reach * reach) return true; }
     if (x * x + z * z < 1500 * 1500) for (const lot of OUTSKIRTS) if ((lot.x - x) ** 2 + (lot.z - z) ** 2 < (20 + margin) ** 2) return true;
     return false;
@@ -55,7 +57,7 @@ export class Planter {
       if (steep > 0.3) { if (roll < 0.34 * smoothstep(0.25, 0.7, steep)) { const r = 0.8 + 3.4 * size ** 3; if (free > r + 2) lay(pick < 0.4 ? 'block' : pick < 0.75 ? 'slab' : 'round', r, 0.3); continue; } if (steep > 0.62) continue; }
       if (dune > 0.5) { if (roll < 0.05) this.put('sage', x, y, z, 0.8 + 0.7 * size, yaw, this.leaf(pick, 0.5)); continue; }
       const rocky = smoothstep(0.62, 0.95, stones);
-      if (roll < 0.014 * rocky + 0.0016) { const r = 3 + 7 * size * size; if (free > r * 1.6 + 4 && land.steep(x + 20, z) < 0.45 && !this.piped(x, z, r + 4)) { this.scene(x, z, r, i * 7 + j); continue; } }
+      if (roll < 0.014 * rocky + 0.0016) { const r = 3 + 7 * size * size; if (free > r * 1.6 + 4 && land.steep(x + 20, z) < 0.45 && !swept(x, z, 2.4 * r) && !this.piped(x, z, r + 4)) { this.scene(x, z, r, i * 7 + j); continue; } }
       if (roll > 0.955 - 0.1 * rocky && roll < 0.965) { const r = 0.7 + 2.6 * size ** 3; if (free > r + 1) lay(pick < 0.45 ? 'block' : pick < 0.7 ? 'slab' : 'round', r, 0.32); continue; }
       const wet = 1 + 1.1 * wash;
       if (roll < 0.1 * plants * grove && free > 5) {
