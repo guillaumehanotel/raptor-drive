@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { stone, tinted } from '../architecture/clay/masonry';
 import { box, capsule, carve, cylinder, ellipsoid, fuse, lathe, noise, outline, prism, rect, rule, type Flat, type Shape } from '../architecture/clay/sdf';
-import { curve, rectangle, type Builder, type Look, type P3, type Tone } from '../architecture/mesh';
+import { bent, curve, rectangle, type Builder, type Look, type P3, type Tone } from '../architecture/mesh';
 import { bracket, foliage, HUE, plaque, timber } from '../quarter/fittings';
-import { chain, log, rim, tool, tyre } from '../quarter/parts-a';
+import { chain, lerp, log, rim, tin, tool, tyre } from '../quarter/parts-a';
 import { FALLEN } from '../quarter/parts-b';
 import type { Own } from './design';
 
@@ -73,6 +73,11 @@ export function hearth(b: Builder, wide: number, tall: number, lit = true): void
   for (let k = 0; k < 14; k++) b.at([b.between(-0.5, 0.5) * wide, 0.015, b.between(0.02, 0.24)], b.random() * 6, () => b.lathe([[0, 0], [0.035, 0.004], [0.03, 0.03], [0, 0.036]], 6, lit && k % 3 ? { color: 0xe03c08, kind: 'lamp', glow: 0.12, ghost: true } : { color: lit ? 0x3a2018 : 0x8a7a6c, kind: 'rock', ghost: true }), 0, 0, b.between(0.7, 1.4));
 }
 /** Smoke of eleven years over something: from `base` to black, `t` 0..1. */
+/** The inside of an oven, closed whatever has been dug beside it: half an egg of black bricks around the origin, its mouth toward +z, its floor at y = -0.02. */
+export function vault(b: Builder, rx: number, ry: number, rz: number): void {
+  const tone = (y: number) => smoked(0xa05c3e, 0.35 + (0.5 * Math.max(0, y)) / ry);
+  b.sheet((u, v) => { const a = u * TAU, q = 0.82 + v * (Math.PI - 0.82), flat = Math.sin(q); return [Math.cos(a) * flat * rx, Math.max(-0.02, Math.sin(a) * flat * ry), Math.cos(q) * rz]; }, 16, 8, 0, { color: 0x5a3426, kind: 'brick', wear: 0.2, ghost: true }, { color: 0x2a1812, kind: 'plain', ghost: true }, (u, v) => tone(Math.sin(u * TAU) * Math.sin(0.82 + v * 2.32) * ry));
+}
 export function smoked(base: number, t: number): number { return new THREE.Color(base).lerp(new THREE.Color(0x3a241b), Math.min(0.86, Math.max(0, t))).getHex(); }
 
 // --- What time does to a wall -------------------------------------------------------------------------------------
@@ -219,6 +224,21 @@ export function jib(b: Builder, own: Own, h: number, reach: number, low: number,
   b.at([hx, hy, 0], 0, () => { for (const x of [-0.035, 0.035]) b.tube([[x, 0.12, 0.1], [x, 0.12, -0.1], [x, -0.2, -0.1], [x, -0.3, -0.03], [x, -0.3, 0.03], [x, -0.2, 0.1], [x, 0.12, 0.1]], 0.016, 5, IRON, false); b.at([0, -0.23, 0], 0, () => b.lathe([[0, -0.05], [0.12, -0.05], [0.09, 0], [0.12, 0.05], [0, 0.05]], 14, { color: 0x5f4a3e, kind: 'metal', wear: 0.3, ghost: true }), 0, Math.PI / 2); });
   chain(b, [hx, hy - 0.28, 0], [hx, low, 0], 0.045, HUE.iron);
   b.at([hx, low, 0], 0, load);
+}
+/** The wood of the winter under a lean-to of tin, against a wall at z = 0: 2.8 m of it along x. */
+export function woodpile(b: Builder, own: Own): void {
+  for (let k = 0; k < 11; k++) for (let j = 0; j < 4 - (k > 7 ? 2 : 0) - (own.alive ? 0 : 2); j++) b.at([-0.95 + k * 0.19 + (j % 2) * 0.09, 0.1 + j * 0.17, 0.32 + b.between(-0.06, 0.06)], 0, () => b.lathe([[0, 0.26], [0.09, 0.255], [0.092, -0.26], [0, -0.26]].reverse() as [number, number][], 7, { color: tinted(b, k % 4 ? 0x9a7048 : 0xc79a62, 0.12), kind: 'wood', wear: 0.2, ghost: true }), Math.PI / 2);
+    for (const x of [-1.2, 1.2]) { timber(b, [x, 0, 0.62], [x, 1.3, 0.62], 0.11, 0.11, own.wood); timber(b, [x, 1.5, -0.12], [x, 1.32, 0.75], 0.09, 0.1, own.wood); } tin(b, (u, v) => [lerp(-1.4, 1.4, u), 1.6 - 0.26 * v - 0.04 * Math.sin(u * 3), lerp(-0.1, 0.9, v)], [3, 1], { waves: 4, colors: [0x9b8f84, 0xa5674c, own.dress.door], nv: 2 });
+}
+/** A pipe of the water company, for a house: one collar near each end of its long parts, and no more. */
+export function pipe(b: Builder, points: P3[], r: number): void {
+  const look: Look = { color: HUE.water, kind: 'metal', wear: 0.2 }, from = new THREE.Vector3(), way = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), turn = new THREE.Euler();
+  b.tube(bent(points, r * 2.3), r, 13, look);
+  points.slice(1).forEach((to, k) => {
+    from.set(...points[k]); way.set(...to).sub(from); const long = way.length(); if (long < r * 9) return; way.normalize();
+    turn.setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(up, way), 'YXZ');
+    for (const d of long > 1.6 ? [r * 3, long - r * 3] : [long / 2]) b.at([from.x + way.x * d, from.y + way.y * d, from.z + way.z * d], turn.y, () => b.lathe([[r * 0.9, -r * 0.42], [r * 1.5, -r * 0.42], [r * 1.5, r * 0.42], [r * 0.9, r * 0.42]], 13, { ...look, wear: 0.34, ghost: true }), turn.x, turn.z);
+  });
 }
 /** What a flat roof carries: eight lengths of pipe along x on two bearers, no two alike, one new; roped, for they have already rolled once. */
 export function load(b: Builder, long: number, many: number, fresh: number, wood: Look): void {

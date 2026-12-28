@@ -2,10 +2,10 @@ import { archway, box, carve, cylinder, ellipsoid, fuse, outline, prism, rect, t
 import { stone, tinted, voussoirs } from '../../architecture/clay/masonry';
 import { curve, type Builder, type Look, type P3 } from '../../architecture/mesh';
 import { foliage, HUE, lantern, main, timber } from '../../quarter/fittings';
-import { drum, lerp, log, shade, table, tin } from '../../quarter/parts-a';
+import { drum, lerp, log, shade, tin } from '../../quarter/parts-a';
 import { drift } from '../../quarter/parts-d';
 import { fall } from '../../quarter/parts-e';
-import { aged, belt, cog, cogRadius, hearth, hoop, IRON, jar, jib, load, meshed, pulley, sign, smoked, TAU, toolBoard, toned, turnedBy } from '../craft';
+import { aged, belt, cog, cogRadius, hearth, hoop, IRON, jar, jib, load, meshed, pulley, sign, smoked, TAU, toolBoard, toned, turnedBy, woodpile } from '../craft';
 import type { Own, Typology } from '../design';
 import { Front, vine } from '../front';
 
@@ -180,8 +180,7 @@ function rotunda(b: Builder, own: Own): void {
   b.at([cx, 0, zm - 0.04], 0, () => voussoirs(b, mw, 1.4, { rise: 0.75, tall: 0.24, deep: 0.26, out: 0.08, count: 15, look: { color: 0xa8543a, kind: 'brick', wear: 0.14 } }));
   b.at([cx - s * 0.1, 0, cz - 0.35], 0, () => { b.clay(carve(0.03, cylinder(0.72, 0.8, 0.08), cylinder(0.5, 0.5, 0.05).at(0, 0.62, 0)), { color: 0x9a5a3c, kind: 'brick', wear: 0.2 }, { cell: 0.08, error: 0.008 }); b.at([0, 0.63, 0.05], 0, () => { hearth(b, 0.85, 0.75, own.alive); if (own.alive) b.lamp([0, 0.45, 0.9], 5, 2.4); }); b.lathe([[0.75, 2.0], [0.72, 2.05], [0.3, 2.5], [0.24, 2.62]], 14, { ...IRON, color: 0x5a463c, ghost: true }); });
   // Behind, against the warm wall: the wood of the winter, under a sheet that has served before.
-  b.at([cx, 0, cz - R - 0.12], Math.PI, () => { for (let k = 0; k < 11; k++) for (let j = 0; j < 4 - (k > 7 ? 2 : 0) - (own.alive ? 0 : 2); j++) b.at([-0.95 + k * 0.19 + (j % 2) * 0.09, 0.1 + j * 0.17, 0.32 + b.between(-0.06, 0.06)], 0, () => b.lathe([[0, 0.26], [0.09, 0.255], [0.092, -0.26], [0, -0.26]].reverse() as [number, number][], 7, { color: tinted(b, k % 4 ? 0x9a7048 : 0xc79a62, 0.12), kind: 'wood', wear: 0.2, ghost: true }), Math.PI / 2);
-    for (const x of [-1.2, 1.2]) { timber(b, [x, 0, 0.62], [x, 1.3, 0.62], 0.11, 0.11, own.wood); timber(b, [x, 1.5, -0.12], [x, 1.32, 0.75], 0.09, 0.1, own.wood); } tin(b, (u, v) => [lerp(-1.4, 1.4, u), 1.6 - 0.26 * v - 0.04 * Math.sin(u * 3), lerp(-0.1, 0.9, v)], [3, 1], { waves: 4, colors: [0x9b8f84, 0xa5674c, own.dress.door], nv: 2 }); });
+  b.at([cx, 0, cz - R - 0.12], Math.PI, () => woodpile(b, own));
   // The anvil on its stump, in the light of the door; what lies on it is a leaf.
   b.at([cx + s * mw * 0.16, 0, zm - 0.42], 0.3 * s, () => { b.clay(cylinder(0.25, 0.5, 0.03).uneven(0.02, 0.2, 3), { color: 0x7a5236, kind: 'wood', wear: 0.2 }, { cell: 0.07, error: 0.008, floor: 0 }); b.clay(carve(0.02, box(0.6, 0.26, 0.2, 0.03).at(0, 0.5, 0), cylinder(0.12, 0.6).at(-0.2, 0.58, -0.3, 0, Math.PI / 2), cylinder(0.12, 0.6).at(0.2, 0.58, -0.3, 0, Math.PI / 2)), { color: 0x5b5550, kind: 'metal', wear: 0.5 }, { cell: 0.045, error: 0.005 }); own.lived(b, () => { b.sheet((u, v) => { const q = v * 2 - 1, wide = 0.11 * Math.sqrt(1 - q * q) + 0.004; return [q * 0.26, 0.775 + 0.05 * q * q, (0.5 - u) * 2 * wide]; }, 4, 9, 0.012, { color: 0xff7a28, kind: 'lamp', glow: 0.4, ghost: true }); b.tube([[0.1, 0.8, 0.02], [0.42, 0.95, 0.2]], 0.016, 5, { color: 0xa5733f, kind: 'wood', ghost: true }); b.at([0.08, 0.82, 0.01], 0, () => b.box(0.08, 0.08, 0.15, { ...IRON, bevel: 0.01, ghost: true }), 0, 0.4); }); });
   b.at([cx + s * (mw / 2 + 0.36), 2.4, zm - 0.12], 0, () => sign(b, 0.9, 0.82, 0.56, REPAIR, WHEEL, { lost: !own.alive }));

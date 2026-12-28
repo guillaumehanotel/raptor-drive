@@ -1,12 +1,12 @@
 import { archway, box, carve, cylinder, ellipsoid, type Shape } from '../../architecture/clay/sdf';
 import { stone, tinted, type Body } from '../../architecture/clay/masonry';
 import { curve, type Builder, type Look, type P3 } from '../../architecture/mesh';
-import { HUE, lantern, main, timber, valve } from '../../quarter/fittings';
+import { HUE, lantern, timber, valve } from '../../quarter/fittings';
 import { bucket, chevrons, drum, hoist, lerp, log, rim, shade, stool, table, tin, TOOL, tyre, washingLine } from '../../quarter/parts-a';
 import { copperLeaf, trickle } from '../../quarter/parts-C';
 import { drift } from '../../quarter/parts-d';
 import { patched } from '../../quarter/parts-e';
-import { aged, atWork, chassis, drawn, engine, IRON, jar, jib, moving, repotting, seedling, sign, soil, toolBoard, toned, truck, turnedBy } from '../craft';
+import { aged, atWork, chassis, drawn, engine, IRON, jar, jib, moving, repotting, seedling, sign, soil, toolBoard, toned, truck, turnedBy, pipe } from '../craft';
 import type { Own, Typology } from '../design';
 import { Front, vine } from '../front';
 
@@ -94,7 +94,7 @@ function vault(b: Builder, own: Own): void {
     b.at([ox0 + s * 0.42, oh - 0.32, zo - 0.75], s > 0 ? 0 : Math.PI, () => jib(b, own, 3.35, Math.max(1.7, ow - 0.55), 2.45, () => { b.at([0, 0, 0], 0, () => b.tube(curve([[0, 0.05, 0], [0.06, -0.05, 0], [0, -0.13, 0], [-0.07, -0.07, 0]], 10), 0.022, 7, { color: HUE.hand, kind: 'metal', wear: 0.1, ghost: true })); b.at([0, -0.1, 0], 0, () => moving(b, own.alive, own.dress.bright, 0.92)); }, false));
     own.lived(b, () => b.at([ox1 - s * 0.85, oh - 0.32, zo - 0.75], 0, () => jar(b, 0.44, 0.52, HUE.tile, false)));
     b.at([ox + s * ow * 0.12, oh + 0.05, zo - 3.0], 0, () => dew(b, s, 0.85));
-    main(b, [[ox + s * ow * 0.12, oh + 0.2, zo - 3.0], [ox1 + s * 0.1, oh + 0.2, zo - 3.0], [ox1 + s * 0.1, 0.62, zo - 3.0], [ox1 + s * 0.1, 0.62, zo + 0.3]], 0.085, { every: 5 });
+    pipe(b, [[ox + s * ow * 0.12, oh + 0.2, zo - 3.0], [ox1 + s * 0.1, oh + 0.2, zo - 3.0], [ox1 + s * 0.1, 0.62, zo - 3.0], [ox1 + s * 0.1, 0.62, zo + 0.3]], 0.085);
     b.at([ox1 + s * 0.02, 0, zo + 0.6], 0, () => jar(b, 0.3, 0.62, own.dress.door, own.alive));
   }
   b.at([cx, 0.02, 0.3], 0, () => own.lived(b, () => {}, () => drift(b, H * 1.5, 0.36, 1.1)));
@@ -135,7 +135,7 @@ function butterfly(b: Builder, own: Own): void {
   b.sheet((u, v) => { const a = (v - 0.5) * 2.6; return [cx + Math.sin(a) * 0.26, roof(cx, z1, 0.2) - Math.cos(a) * 0.24 - 0.12 * u, lerp(z0, z1 + 0.16, u)]; }, 8, 8, 0.03, { color: HUE.copper, kind: 'copper', wear: 0.2, ghost: true }, { color: HUE.oxide, kind: 'copper' });
   b.at([cx, 0, cz], 0, () => {
     own.lived(b, () => { trickle(b, [0, low - 0.06, z1 + 0.1 - cz], low - 0.62, 0.03); b.at([0, 0.5, r + 0.32], 0, () => b.slabRound(0.34, { color: 0x3fb8bd, kind: 'water', ghost: true, front: true })); b.at([0, 2.5, 0], 0, () => b.slabRound(r * 0.7, { color: 0x3fb8bd, kind: 'water', ghost: true, front: true })); });
-    main(b, [[-s * 0.62, 1.05, r * 0.72], [-s * 0.62, 1.05, r + 0.2], [0, 1.05, r + 0.2], [0, 0.86, r + 0.2]].map((p) => p as P3), 0.05, { every: 9 }); b.at([-s * 0.3, 1.05, r + 0.22], 0, () => valve(b, 0.13, 0.12));
+    pipe(b, [[-s * 0.62, 1.05, r * 0.72], [-s * 0.62, 1.05, r + 0.2], [0, 1.05, r + 0.2], [0, 0.86, r + 0.2]].map((p) => p as P3), 0.05); b.at([-s * 0.3, 1.05, r + 0.22], 0, () => valve(b, 0.13, 0.12));
   });
   b.at([-s * w * 0.27, 0.04, -1.3], 0.05 * s, () => b.at([0, 0, -1.1], Math.PI, () => truck(b, own.alive ? 0xb9684a : 0x9a7a62, { bed: () => { for (const [k, [x, z, rr]] of [[-0.42, 0.55, 0.17], [0.05, 0.6, 0.21], [0.45, 0.4, 0.15], [-0.35, 0.0, 0.2], [0.3, -0.15, 0.18]].entries()) if (own.alive || k % 2) b.at([x, 0, -z], k, () => seedling(b, rr, 0.5 + 0.12 * k, k % 2 ? HUE.tile : own.dress.door, own.alive)); } })));
   b.at([s * (out(s) - 0.45), 2.55, 0.5], 0, () => sign(b, 0.8, 0.8, 0.55, REPAIR, WRENCH, { lost: !own.alive }));
@@ -211,7 +211,7 @@ function gantry(b: Builder, own: Own): void {
   own.extra(b, 0.4, () => b.at([gx - 0.12, 0.02, 0.95], -0.08, () => repotting(b, own.dress.door, own.alive)));
   const tx = s * (w / 2 - 1.2), ty = floors > 1 ? h + 2.25 : 3.95;
   b.at([tx, ty, zb - 1.7], 0, () => dew(b, s, 1.1));
-  main(b, [[tx, ty + 0.2, zb - 1.7], [s * (w / 2 + 0.02), ty + 0.2, zb - 1.7], [s * (w / 2 + 0.02), ty + 0.2, zb + 0.18], [s * (w / 2 + 0.02), 0.7, zb + 0.18], [s * (w / 2 - 0.35), 0.7, zb + 0.18]].map((p) => p as P3), 0.09, { every: 5 });
+  pipe(b, [[tx, ty + 0.2, zb - 1.7], [s * (w / 2 + 0.02), ty + 0.2, zb - 1.7], [s * (w / 2 + 0.02), ty + 0.2, zb + 0.18], [s * (w / 2 + 0.02), 0.7, zb + 0.18], [s * (w / 2 - 0.35), 0.7, zb + 0.18]].map((p) => p as P3), 0.09);
   b.at([s * (w / 2 - 0.5), 0, zb + 0.4], 0, () => jar(b, 0.3, 0.6, own.dress.door, own.alive));
   vine(b, own, [[-s * (w / 2 - 0.1), 0, zb + 0.05], [-s * (w / 2 - 0.25), 1.4, zb + 0.12], [-s * (w / 2 - 0.5), 2.5, zb + 0.12], [-s * (w / 2 - 1.3), h - 0.1, zb + 0.14]], 0.45, 0.4);
 }
