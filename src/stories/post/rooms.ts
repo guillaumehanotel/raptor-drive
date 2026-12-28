@@ -8,7 +8,7 @@ import { rope } from '../../quarter/parts-b';
 import { bundle, envelope } from '../../quarter/parts-C';
 import { stool } from '../../quarter/parts-e';
 import { write } from '../../relay/letters';
-import { BACK, BLOWER, BOOTH, CEIL, CELLAR, COUNTER, GALLERY, HALL, LANDING, LANTERN, LEVER, LIFT, LOFT, RIDGE, roofAt, SKYLIGHT, SLUICE, SORTING, STAIRS, stairAt, TRAP, WELL, WHEEL, CRANK } from './plan';
+import { BACK, BLOWER, BOOTH, CEIL, CELLAR, COUNTER, GALLERY, HALL, LANDING, LANTERN, LEONIE, LEVER, LIFT, LOFT, RIDGE, roofAt, SKYLIGHT, SLUICE, SORTING, STAIRS, stairAt, TRAP, WELL, WHEEL, CRANK } from './plan';
 import { BRASS, cube, ENAMEL, IRON, IVORY, TAU, TEAL, WOOD } from './shell';
 
 const OAK: Look = { color: 0x8a5a34, kind: 'wood', wear: 0.15 }, DARK: Look = { color: 0x5f3f2a, kind: 'wood', wear: 0.2 }, PAPER = 0xf0e3c4;
@@ -99,7 +99,7 @@ function counter(b: Builder): void {
   b.at([3.4, h, z - 0.32], 0, () => { b.lathe([[0.14, 0], [0.12, 0.03], [0.03, 0.05], [0.03, 0.3], [0, 0.32]], 12, { ...BRASS, ghost: true }); b.tube([[-0.24, 0.26, 0], [0.24, 0.31, 0]], 0.012, 6, { ...BRASS, ghost: true }); for (const s of [-1, 1]) b.at([s * 0.24, 0.16 + s * 0.025, 0], 0, () => b.lathe([[0.02, 0], [0.12, 0.03], [0.12, 0.04], [0, 0.02]], 14, { ...BRASS, ghost: true })); });
   // Behind: pigeonholes under the gallery, full.
   pigeonholes(b, [2.7, 0, HALL.z0 + 0.02], 0, 3.2, 3.1, 9, 8, 3);
-  b.at([1.5, 0, -2.5], 0, () => { stool(b, 0.62, 0.21, 0xa83a2c); });
+  b.at([LEONIE[0], 0, LEONIE[2]], 0, () => { stool(b, LEONIE[1], 0.21, 0xa83a2c); });
 }
 /** A wall of boxes with what waits in them. Its back against the wall. */
 export function pigeonholes(b: Builder, at: P3, yaw: number, w: number, h: number, cols: number, rows: number, seed: number): void {

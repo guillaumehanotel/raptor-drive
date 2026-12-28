@@ -43,7 +43,8 @@ export const LIFT = { x: 2.6, z: -6.6, half: 0.92 } as const;
 export const WELL = { x: 4.95, z: -8.35, half: 0.7 } as const;
 export const COUNTER = { x0: -2.2, x1: 6, z: -1.6, deep: 0.62, h: 1.08 } as const;
 export const BOOTH = { x: 5.25, z: 2.3, half: 0.62, h: 2.45 } as const;
-export const LEONIE: P3 = [1.5, 0, -2.5];
+/** On her high stool: her face is in the arch of the window. */
+export const LEONIE: P3 = [1.5, 0.98, -2.45];
 
 export const WHEEL: P3 = [5.0, LOFT + 1.05, -3.86];
 export const CRANK: P3 = [-2.15, 1.15, -3.9];

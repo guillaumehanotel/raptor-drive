@@ -68,12 +68,15 @@ class Settled implements Near {
 const at = (id: string): THREE.Vector3 => { const { x, y, z } = ESTATES.find((one) => one.id === id)!; return new THREE.Vector3(x, y, z); };
 
 /** La Corolle: the street of the Clock, the collector, the ring and all the houses of the hill. At the origin of the canton. */
-export async function corolle({ stage, frame }: Kit): Promise<Near> {
-  const [{ Quarter }, { deck }] = await Promise.all([import('../quarter/quarter'), import('../quarter/plan')]), mood = new Mood().set({ uGrime: 0.2, uSandy: 0.12, uMoss: 0.3, uGrow: 1, uLife: 1 });
+export async function corolle(kit: Kit): Promise<Near> {
+  const { stage, frame } = kit, [{ Quarter }, { deck }, { street }] = await Promise.all([import('../quarter/quarter'), import('../quarter/plan'), import('../stories/street')]), mood = new Mood().set({ uGrime: 0.2, uSandy: 0.12, uMoss: 0.3, uGrow: 1, uLife: 1 });
   await frame();
   const town = await Quarter.open(mood, stage.world);
   await town.light();
-  return new Settled(stage, town, deck, {}).warm(frame);
+  // Some of its people wait for a letter.
+  const mail = street(kit, town.seated, town.origin), near = await new Settled(stage, town, deck, mail).warm(frame), { dispose } = near;
+  near.dispose = () => { mail.dispose(); dispose.call(near); };
+  return near;
 }
 /** Les Balcons, in their gorge. */
 export async function balcons({ stage, frame }: Kit): Promise<Near> {

@@ -30,6 +30,8 @@ export class Objective implements Part {
     this.box.getAnimations().forEach((one) => one.cancel());
     if (text) this.box.animate([{ opacity: 0, translate: '0 -8px' }, { opacity: 1, translate: '0 0' }], { duration: 300, easing: 'ease-out' });
   }
+  /** What is written, '' for nothing: whoever only has something small to say waits for its turn. */
+  get said(): string { return this.text; }
   update(): void {
     const { at, spot, mark, arena: { camera, focus } } = this, away = at ? at.distanceTo(focus) : 0;
     if (!at || away < 2.2) { mark.hidden = true; return; }

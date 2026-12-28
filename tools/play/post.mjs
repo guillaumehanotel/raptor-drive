@@ -89,7 +89,7 @@ const STEPS = [
   } },
   { name: 'loft', at: { put: way === 'lantern' ? [0.2, -3.2, Math.PI, 4.05] : [-2.9, -6, 0, 4.7], memory: DONE.loft }, async run() {
     if (way !== 'lantern') { await walk(-4.3, -6.7, { near: 0.5 }); await aim([-4.7, 6, -5.6], 1500); await picture('letter-mill'); await letter(1); }
-    if (way === 'shaft') { await walk(0.6, -6.6, { near: 0.5 }); await walk(2.5, -6.6, { near: 0.4, stop: (n) => n.y < 2 }); need(await until((n) => n.y < -4 && n.grounded, 5000), 'pas tombé au fond'); return; }
+    if (way === 'shaft') { await walk(0.6, -6.6, { near: 0.5 }); await walk(2.5, -6.6, { near: 0.4, stop: (n) => n.y < 2 }); need(await until((n) => n.y < -2 && n.grounded, 5000), 'pas tombé sur la cabine'); await walk(1.0, -6.6, { near: 0.5, hop: true, stop: (n) => n.y < -4 }); need(await until((n) => n.y < -4 && n.grounded, 3000), 'pas descendu de la cabine'); return; }
     if (way !== 'lantern') { await walk(-1.2, -5.4, { near: 0.4 }); await walk(-1.2, -3.4, { near: 0.4 }); }
     await aim([0, 3.6, 1], 1500); await picture('gallery');
     await walk(4.6, -3.25, { near: 0.5 }); await aim([5, 5, -4], 1200); await turn('Ouvrir la trappe', (n) => n.hall < 3.8, 'le sable ne coule pas');
@@ -121,6 +121,7 @@ const STEPS = [
   } },
   { name: 'cellar', at: { put: way === 'shaft' ? [2.3, -6.6, 0, -4.7] : [0, -2, Math.PI, -3], memory: way === 'shaft' ? DONE.loft : { ...DONE.sorting } }, async run() {
     let count = (await read()).letters;
+    if (way === 'shaft') { if ((await read()).x > 2) await walk(3.9, -4.9, { near: 0.5 }); await walk(1.0, -4.9, { near: 0.5 }); await walk(1.0, -6.5, { near: 0.4 }); await walk(2.3, -6.6, { near: 0.35 }); }
     if (way !== 'shaft') { await walk(0.6, -3.4, { near: 0.6 }); await aim([-3, -3, -6.6], 1200); await picture('cellar'); await walk(1.1, -5.4, { near: 0.5 }); await walk(1.6, -6.6, { near: 0.4 }); await walk(2.3, -6.6, { near: 0.35 }); }
     await letter(++count); need(await until((n) => n.y > 3.8 && !n.moving, 5000), 'le monte-charge ne part pas'); await picture('shot-up');
     await act('Descendre'); need(await until((n) => Math.abs(n.y) < 0.3 && !n.moving, 4000), 'pas à la salle de tri'); await act('Descendre'); need(await until((n) => n.y < -4.5 && !n.moving, 4000), 'pas à la cave');

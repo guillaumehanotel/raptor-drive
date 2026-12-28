@@ -23,6 +23,8 @@ import { threads } from './threads';
 const PEACH = new THREE.Color(0xffc8a2), PALE = new THREE.Color(0xe9eff2);
 /** The street of the Clock, with what one sees from it: the collector, the ring, the hill and the plain. */
 export class Quarter extends Ensemble {
+  /** Who lives in each house, in the order of its file: `seat` in src/lore/people.ts. */
+  readonly seated = new Map<string, Person[]>();
   static async open(mood: Mood, world: RAPIER.World): Promise<Quarter> {
     const self = new Quarter(mood, world, townLand), town = new THREE.Group();
     const floor = new THREE.Mesh(await layFloor('street'), floorMaterial(mood, { paving: 'flags', stone: 0xb98a72, earth: 0xc99664, trodden: true }));
@@ -40,7 +42,7 @@ export class Quarter extends Ensemble {
     const seated = async (id: string) => {
       const seat = SEATS.get(id)!, house = await HOUSES[id]();
       await self.part(id, new THREE.Vector3(seat.x, seat.y, seat.z), seat.yaw, { reach: seat.w * 0.5 });
-      self.settle(house.folk ?? [], seat, seat.yaw);
+      self.seated.set(id, self.settle(house.folk ?? [], seat, seat.yaw));
     };
     const zero = new THREE.Vector3();
     await Promise.all([

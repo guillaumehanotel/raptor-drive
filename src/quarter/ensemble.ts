@@ -118,9 +118,11 @@ export class Ensemble {
   }
 
   /** Its people, given in the frame of the part. */
-  settle(folk: readonly Dweller[], { x, y, z }: { x: number; y: number; z: number }, yaw: number): void {
+  settle(folk: readonly Dweller[], { x, y, z }: { x: number; y: number; z: number }, yaw: number): Person[] {
+    const first = this.folk.length;
     const sin = Math.sin(yaw), cos = Math.cos(yaw);
     for (const { at: [px, py, pz], face = 0, who, act, holds, size, hours } of folk) this.folk.push(this.crowd.add({ who, size, hours, stops: [{ at: [x + px * cos + pz * sin, z - px * sin + pz * cos, y + py], face: yaw + face, act, holds }] }));
+    return this.folk.slice(first);
   }
   /** The light under the arches. Once, before the first image. `ground`: the floor, where the sky starts. */
   async bake(ground: (x: number, z: number) => number, cell = 0.32): Promise<void> {

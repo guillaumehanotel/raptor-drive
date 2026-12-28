@@ -118,6 +118,8 @@ export function pose(to: Pose, act: Act, t: number, { hip, shoulder: [sx, sy, sz
   }
   if (!holds) return;
   // Raised over the letter it never came down on.
+  // Awake, it comes down: twice a letter, then the next one.
+  if (holds === 'stamp' && act === 'serve') { const k = t * 0.55 + whim, down = k % 1 < 0.62 ? beat(k * 3.2) : 0; set(to.right, -sx * 0.6, sy + long * (0.36 - 0.62 * down), sz + long * 0.62); set(to.left, sx * 0.5, hold - 0.05, sz + long * 0.5); to.nod = 0.14; to.lean = 0.05 + 0.04 * down; to.elbows = 0.7; return; }
   if (holds === 'stamp') { set(to.right, -sx * 0.9, sy + long * 0.5 + 0.006 * breath, sz + long * 0.66); to.elbows = 0.8; return; }
   if (!ONE_HAND.has(holds)) { if (!OWN_HANDS.has(act)) both(hold, front, 0.17); return; }
   if (act === 'sip' || act === 'counter' || act === 'serve') return;

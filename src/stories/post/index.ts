@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { geometry } from '../../architecture/geometry';
 import { Builder } from '../../architecture/mesh';
 import { vent, type Vent } from '../../adventure/world/vent';
+import { save } from '../../atlas/save';
 import type { Kit, Near } from '../../canton/sites';
 import type { Arena, Part as Living } from '../../labs/contract';
 import type { Place } from '../../lore';
@@ -47,6 +48,8 @@ class Post extends Tale {
   private taken(id: LetterId): boolean { return letters.taken(id); }
   private get hallTo(): number { return !this.is('trap') ? FULL : this.is('bag') ? EMPTY : JAMMED; }
   private get heapTo(): number { return this.is('blown') ? -1.5 : this.is('bag') ? 2.7 : this.is('trap') ? 1.5 : -0.6; }
+  private get awake(): boolean { return save.job('dam-root') === 'done'; }
+  private get out(): boolean { const { hour } = this.stage.daylight; return save.job('roots-bistro') === 'done' && (hour >= 15 || hour < 1); }
   /** The floor of the hall can be seen. */
   private get clear(): boolean { return this.hall.level < -3.2; }
 
@@ -67,7 +70,11 @@ class Post extends Tale {
     inside.add(this.hall.mesh, this.sorting.mesh, this.cellar.mesh);
     await this.mount(); await kit.frame();
     this.furnish();
-    this.person('leonie', { at: [LEONIE[0], LEONIE[2], 0.62], act: 'sleep', holds: 'stamp', present: () => this.clear }, false);
+    // Asleep on her stool until the water of the dam is shared; then at work, but for the evenings when the bistro is open.
+    const seat: [number, number, number] = [LEONIE[0], LEONIE[2], LEONIE[1]], face = this.spot(LEONIE[0], 1.6, LEONIE[2]), nowhere = new THREE.Vector3(0, 1e6, 0);
+    this.person('leonie', { at: seat, act: 'sleep', holds: 'stamp', present: () => this.clear && !this.awake }, false);
+    this.person('leonie', { at: seat, act: 'serve', holds: 'stamp', present: () => this.clear && this.awake && !this.out });
+    this.mind('leonie', { at: () => (this.clear && this.awake && !this.out ? face : nowhere), within: 9, cone: 0.5, time: 0.6 }, () => this.say('wakes'));
     if (!this.done) this.mind('roof', { at: this.spot(0, LANTERN.sill, LANTERN.z), within: 16, cone: 0.7, time: 0.6 }, () => { if (!this.is('trap')) this.say('post', 'phone'); });
     const own: Living = { step: (dt) => this.move(dt), update: (dt) => this.draw(dt) };
     stage.add(own); this.keep(() => stage.remove(own)); this.keep(() => air.dispose());
@@ -321,10 +328,11 @@ class Post extends Tale {
     const within = inPit(x, z) && y < roofAt(z) - 1.2, tally = `Lettres ${letters.count} / ${LETTER_IDS.length}`;
     if (this.flying || this.flown) return set('');
     if (!within) return set('Trouver une entrée', goals.entry);
-    if (!this.is('trap') && !this.is('blown')) return set('Ouvrir la trappe', goals.wheel);
+    // By the shaft of the lift one is in the cellar before anything was opened.
+    if (y < -1 && !this.is('blown')) return set(letters.count ? `${tally}. Lancer la Soufflante` : tally, letters.count ? goals.lever : null);
+    if (!this.is('trap')) return set('Ouvrir la trappe', goals.wheel);
     if (!this.is('bag')) return set('Dégager le sac', this.hall.level < JAMMED + 0.1 ? goals.bag : null);
-    if (this.is('blown')) return set(letters.count ? 'Sauter dans la colonne' : 'Prendre une lettre', letters.count ? (y < -1 ? goals.horn : goals.bag) : null);
-    if (y < -1) return set(letters.count ? `${tally}. Lancer la Soufflante` : tally, letters.count ? goals.lever : null);
+    if (this.is('blown')) return set(letters.count === LETTER_IDS.length ? 'Sauter dans la colonne' : letters.count ? `${tally}. Sauter dans la colonne` : 'Prendre une lettre', letters.count ? (y < -1 ? goals.horn : goals.bag) : null);
     if (!this.is('gate')) return set(`${tally}. Lever la porte`, this.clear ? goals.crank : null);
     set(`${tally}. Descendre à la cave`, goals.bag);
   }
