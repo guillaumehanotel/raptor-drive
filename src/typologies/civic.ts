@@ -215,7 +215,7 @@ export function beam(b: Builder, from: P3, to: P3, w: number, h: number, look: L
 
 // --- Water --------------------------------------------------------------------------------------------------------
 
-export const WET: Look = { color: 0x3fb8bd, kind: 'water', ghost: true, front: true };
+export const WET: Look = { color: 0x3fb8c8, kind: 'water', ghost: true, front: true };
 export const BLUE: Look = { color: HUE.water, kind: 'metal', wear: 0.2 };
 /** A jar somebody has carried there, two bands painted on its belly. `dry`: nothing in it. */
 export function urn(b: Builder, h: number, color: number, stripe: number, full = true): void {
@@ -246,8 +246,33 @@ export function coats(own: Own, hue: (x: number, y: number, z: number) => number
   if (own.wall.kind !== 'plaster') return own.wall;
   return ((x: number, y: number, z: number) => { const c = hue(x, y, z); return c === null ? own.wall : { ...own.wall, color: c }; }) as unknown as Look;
 }
-/** The stones of an arch cut in a round wall: `r` its radius at a height, `yaw` where it opens, `top` the height of its crown. */
+/** The stones of an arch cut in a round wall: `r` its radius at a height, `yaw` where it opens, `top` the height of its crown. Cut as wedges, a finger of joint between them. */
 export function archRing(b: Builder, [x0, , z0]: P3, r: (y: number) => number, yaw: number, w: number, top: number, look: Look, tall = 0.24, count = 11): void {
-  const half = w / 2, mid = top - half;
-  for (let k = 0; k < count; k++) { const q = ((k + 0.5) / count - 0.5) * Math.PI, x = Math.sin(q) * (half + tall * 0.42), y = mid + Math.cos(q) * (half + tall * 0.42), out = r(y), a = yaw + Math.asin(Math.max(-0.95, Math.min(0.95, x / out))); b.at([x0 + Math.sin(a) * (out - 0.13), y, z0 + Math.cos(a) * (out - 0.13)], a, () => b.at([0, 0, 0], 0, () => b.box(((half + tall / 2) * Math.PI) / count - 0.014, tall * b.between(0.94, 1.08), 0.32, { ...look, color: tinted(b, look.color, 0.1), bevel: 0.028, soft: true }), 0, -q)); }
+  const half = w / 2, mid = top - half, step = Math.PI / count;
+  for (let k = 0; k < count; k++) {
+    const q = ((k + 0.5) / count - 0.5) * Math.PI, high = tall * b.between(0.93, 1.08) * (k * 2 + 1 === count ? 1.25 : 1), at = half + high * 0.42, x = Math.sin(q) * at, y = mid + Math.cos(q) * at, out = r(y), a = yaw + Math.asin(Math.max(-0.95, Math.min(0.95, x / out)));
+    const low = (half - 0.03) * step - 0.015, up = (half + high) * step - 0.015, ring: P2[] = [[-low / 2, -high / 2], [low / 2, -high / 2], [up / 2, high / 2], [-up / 2, high / 2]];
+    b.at([x0 + Math.sin(a) * (out - 0.13), y, z0 + Math.cos(a) * (out - 0.13)], a, () => b.at([0, 0, 0], 0, () => b.slab(ring, 0.17 + b.between(0, 0.025), { ...look, color: tinted(b, look.color, 0.1), bevel: 0.03, soft: true }), 0, -q));
+  }
+}
+/** What tears it in threads and slides them down is in the wall material: water with `wear` 1. In its paint: red, the share fallen; green, how near its edge. */
+const FALLING: Look = { color: 0x808080, kind: 'water', wear: 1, ghost: true };
+const HEART: Look = { color: 0x58bfcc, kind: 'plain', wear: -0.3, ghost: true };
+const foam = (b: Builder, count: number, wide: number, deep: number, size: number): void => { for (let k = 0; k < count; k++) { const s = size * b.between(0.5, 1.1); b.at([b.between(-0.5, 0.5) * wide, 0, b.between(-0.5, 0.5) * deep], 0, () => b.lathe([[s * 1.35, -0.015], [s, s * 0.26], [0, s * 0.38]], 7, { ...FALLING, color: 0xff0000 })); } };
+const beads = (b: Builder, at: P3, r: number): void => b.at(at, 0, () => b.lathe([[0, -r * 1.7], [r * 0.95, -r * 0.4], [r * 0.7, r * 0.7], [0, r * 2.2]], 6, { color: 0xcff2ee, kind: 'plain', wear: -0.3, ghost: true, fine: true }));
+/** Water that falls straight from a mouth at the origin: a rope which draws in, twists, then tears. */
+export function stream(b: Builder, h: number, r = 0.16): void {
+  const turn = b.random() * 9, size = (t: number, a: number) => r * (1 - 0.34 * Math.sin(Math.min(1, t * 1.5) * Math.PI) + 0.34 * t * t) * (1 + 0.22 * Math.sin(a * 2 + t * 5 + turn) + 0.12 * Math.sin(a * 5 - t * 9));
+  // Whole in its middle whatever the threads do around it.
+  b.sheet((u, v) => { const t = 1 - v, a = u * TAU, own = size(t, a) * 0.62; return [Math.sin(a) * own + 0.02 * Math.sin(t * 6 + turn), -h * t, Math.cos(a) * own]; }, 9, Math.max(5, Math.round(h * 3)), 0.01, HEART, undefined, (u, v) => (Math.sin(u * 19 + v * 2 + turn) > 0.8 ? 0xe2f5f1 : v < 0.12 ? 0xa5e2e4 : 0x58bfcc));
+  for (const q of [1]) b.sheet((u, v) => { const t = 1 - v, a = u * TAU, own = size(t, a) * q; return [Math.sin(a) * own + 0.02 * Math.sin(t * 6 + turn), -h * t, Math.cos(a) * own]; }, 11, Math.max(5, Math.round(h * 3.4)), 0.012, FALLING, undefined, (_, v) => Math.round(255 * Math.min(0.4, (1 - v) * (q < 1 ? 0.1 : 0.5))) << 16);
+  for (let k = 0; k < 9; k++) { const t = b.between(0.5, 0.97), a = b.random() * TAU; beads(b, [Math.sin(a) * r * (1 + t * 0.5), -h * t, Math.cos(a) * r * (1 + t * 0.5)], b.between(0.01, 0.022)); }
+  b.at([0, -h, 0], 0, () => { foam(b, 8, r * 4.2, r * 4.2, r * 0.8); for (const [q, w] of [[2.2, 0.04], [3.5, 0.028]]) b.sheet((u, v) => { const a = u * TAU, own = r * q * (1 + 0.03 * Math.sin(a * 3 + q)) + w * (0.5 - v); return [Math.sin(a) * own, 0.008, Math.cos(a) * own]; }, 24, 1, 0.005, { color: 0x9fe0da, kind: 'plain', wear: -0.3, ghost: true, fine: true }); });
+}
+/** Water over a lip, from the origin toward +z: one skin whose folds open as they fall, foam below. */
+export function spill(b: Builder, wide: number, drop: number, out = 0.16): void {
+  const folds = b.random() * 6, skin = (out2: number, part: number) => (u: number, w: number): P3 => { const v = 1 - w, x = (u - 0.5) * wide * part; return [x * (1 - 0.12 * v), 0.02 - drop * v ** 1.6, out * (v < 0.08 ? v * 4 - 0.32 : 0.7 * ((v - 0.08) / 0.92) ** 0.7) + (0.012 + 0.04 * v) * Math.sin(x * 9 + folds + v * 3) - out2]; };
+  b.sheet(skin(0.02, 0.86), Math.max(6, Math.round(wide / 0.09)), Math.max(4, Math.round(drop * 5)), 0.012, HEART, undefined, (u, w) => (Math.sin(u * wide * 34 + folds + w * 2) > 0.78 ? 0xe2f5f1 : w < 0.15 ? 0xa5e2e4 : 0x58bfcc));
+  b.sheet(skin(0, 1), Math.max(5, Math.round(wide / 0.14)), Math.max(5, Math.round(drop * 6)), 0.014, FALLING, undefined, (u, w) => (Math.round(255 * Math.min(0.3, (1 - w) * (0.1 + drop * 0.25))) << 16) | (Math.round(255 * Math.abs(2 * u - 1) ** 2) << 8));
+  b.at([0, -drop, out * 0.8], 0, () => foam(b, Math.max(4, Math.round(wide * 8)), wide * 0.95, 0.2, 0.1));
 }
