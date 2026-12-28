@@ -268,7 +268,7 @@ export class Stage implements Arena {
     const person = vehicle.rider ?? vehicle.driver, inside = follow.inside && !hero.out && !above;
     if (person) person.visible = !hero.out && !inside;
     vehicle.clearWindows(inside);
-    this.dashboard?.update(dt, inside);
+    this.dashboard?.update(dt, inside, this.daylight.night);
     if (above) orbit.update(dt, controls);
     else {
       follow.steer(hero.out ? { x: 0, y: 0 } : controls.look, controls.pad.zoom, dt);
