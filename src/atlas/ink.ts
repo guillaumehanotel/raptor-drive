@@ -42,8 +42,8 @@ function label(name: string, side: Spot['tag'], seed: number, away: number): str
 }
 /** Pencil, over a place where the print was rubbed out a little. */
 function aside(text: string, x: number, y: number, seed: number, { ink = 'lead', struck = false, size = 11 } = {}): string {
-  const rows = wrap(text, 20), turn = f((dice(seed + 5)() - 0.5) * 9), w = Math.max(...rows.map((one) => widthOf(one, { size })));
-  let out = `<g class="aside" transform="translate(${f(x)} ${f(y)}) rotate(${turn})"><rect class="rubbed" x="${f(-w / 2 - 5)}" y="-13.500" width="${f(w + 10)}" height="${rows.length * 15 + 4}" rx="7"/>`;
+  const rows = wrap(text, 17), turn = f((dice(seed + 5)() - 0.5) * 9), w = Math.max(...rows.map((one) => widthOf(one, { size })));
+  let out = `<g class="aside" transform="translate(${f(x)} ${f(y < 0 ? y - (rows.length - 1) * 15 : y)}) rotate(${turn})"><rect class="rubbed" x="${f(-w / 2 - 5)}" y="-13.500" width="${f(w + 10)}" height="${rows.length * 15 + 4}" rx="7"/>`;
   for (const [k, one] of rows.entries()) { out += `<path class="lead" pathLength="1" style="stroke:url(#ink-${ink})" d="${write(one, { size, y: k * 15, anchor: 'middle', shake: 1, seed: seed + k })}"/>`; if (struck) out += `<path class="lead" pathLength="1" d="${sketch(`M${f(-w / 2 - 3)} ${f(k * 15 - 4)}L${f(w / 2 + 3)} ${f(k * 15 - 6)}`, seed + k, 0.5, true)}"/>`; }
   return `${out}</g>`;
 }
@@ -51,9 +51,10 @@ function aside(text: string, x: number, y: number, seed: number, { ink = 'lead',
 /** The roads once and for all: their soft line in units, and how long. */
 const WAYS = new Map(ROADS.map(({ id, kind, points }) => [id, { kind, points: smooth(points.map(([x, z]) => [ux(x), uy(z)] as const), 8) }]));
 /** Part of a way, `from` and `to` 0..1 of its length. */
-function stretch(points: readonly (readonly [number, number])[], from: number, to: number): string {
+function stretch(points: readonly (readonly [number, number])[], from: number, to: number, beside = 0): string {
   let long = 0; const sums = points.map((p, k) => (long += k ? Math.hypot(p[0] - points[k - 1][0], p[1] - points[k - 1][1]) : 0));
-  return line(points.filter((_, k) => sums[k] >= from * long && sums[k] <= to * long));
+  const part = points.filter((_, k) => sums[k] >= from * long && sums[k] <= to * long);
+  return line(beside ? part.map(([x, y], k) => { const a = part[Math.max(0, k - 2)], b = part[Math.min(part.length - 1, k + 2)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [x - ((b[1] - a[1]) / l) * beside, y + ((b[0] - a[0]) / l) * beside] as const; }) : part);
 }
 /** Share of a way at the place closest to one. */
 export function shareAt(id: string, x: number, z: number): { t: number; gap: number } {
@@ -66,7 +67,7 @@ export const TRACKS: readonly string[] = ROADS.filter(({ kind }) => kind === 'tr
 /** The places of a region, and how many are known. The help comes late: three quarters found, not all. */
 export function tally(save: Save, region: RegionId): { all: Spot[]; found: number; missing: Spot[]; help: boolean } {
   const all = SPOTS.filter((one) => one.region === region), missing = all.filter(({ id }) => save.level(id) < 2), found = all.length - missing.length;
-  return { all, found, missing, help: missing.length > 0 && found >= all.length * 0.7 };
+  return { all, found, missing, help: missing.length > 0 && found >= all.length * 0.8 };
 }
 /** Is this part of the sheet unfolded? */
 export const opened = (sheet: { west: number; south: number }, x: number, z: number): boolean => { const need = foldOf(x, z); return need.west <= sheet.west && need.south <= sheet.south; };
@@ -77,13 +78,13 @@ export function draw(save: Save, sheet: { west: number; south: number }, pose: P
   let out = '';
   const mark = (x: number, z: number, body: string, more = '') => { out += `<g transform="translate(${f(ux(x))} ${f(uy(z))})"><g class="mark ${more}">${body}</g></g>`; };
   // The water that was brought back: blue crayon along the road, from place to place.
-  for (const [id, pieces] of PIPES) if (save.level(id) >= 5) for (const [road, from, to] of pieces) out += `<path class="main${fresh.has(id) ? ' fresh' : ''}" d="${stretch(WAYS.get(road)!.points, Math.min(from, to), Math.max(from, to))}"/>`;
+  for (const [id, pieces] of PIPES) if (save.level(id) >= 5) for (const [road, from, to] of pieces) out += `<path class="main${fresh.has(id) ? ' fresh" pathLength="1' : ''}" d="${stretch(WAYS.get(road)!.points, Math.min(from, to), Math.max(from, to), 7.5)}"/>`;
   // The tracks were never printed: he draws those he drives.
   for (const id of TRACKS) { const own = save.trail(id); if (own) out += `<path class="trail" d="${stretch(WAYS.get(id)!.points, own[0], own[1])}"/>`; }
   // The help: where to look, not what for.
   for (const { id } of REGIONS) {
     const { missing, help } = tally(save, id);
-    if (help) for (const spot of missing) if (opened(sheet, spot.x, spot.z)) { const next = dice(seedOf(spot.id)), x = spot.x + (next() - 0.5) * 700, z = spot.z + (next() - 0.5) * 700; out += `<g transform="translate(${f(ux(x))} ${f(uy(z))})"><path d="${sketch('M4 -56C-40 -60 -62 -28 -58 8C-52 48 -8 62 24 50C60 36 66 -8 48 -36C34 -58 0 -64 -24 -54C-52 -42 -66 -4 -50 26', seedOf(spot.id), 1.6)}" fill="none" stroke="url(#ink-lead)" stroke-linecap="round" style="stroke-width:calc(1.8px * var(--p))"/><g class="mark"><path class="lead" transform="scale(0.9)" d="${QUESTION}"/></g></g>`; }
+    if (help) for (const spot of missing) if (!save.level(spot.id) && opened(sheet, spot.x, spot.z)) { const next = dice(seedOf(spot.id)), x = spot.x + (next() - 0.5) * 700, z = spot.z + (next() - 0.5) * 700; out += `<g transform="translate(${f(ux(x))} ${f(uy(z))})"><path d="${sketch('M4 -56C-40 -60 -62 -28 -58 8C-52 48 -8 62 24 50C60 36 66 -8 48 -36C34 -58 0 -64 -24 -54C-52 -42 -66 -4 -50 26', seedOf(spot.id), 1.6)}" fill="none" stroke="url(#ink-lead)" stroke-linecap="round" style="stroke-width:calc(1.8px * var(--p))"/><g class="mark"><path class="lead" transform="scale(0.9)" d="${QUESTION}"/></g></g>`; }
   }
   // The small things first: they go under the rest.
   const shown = SPOTS.filter(({ x, z }) => opened(sheet, x, z)).sort((a, b) => a.z - b.z);
@@ -91,7 +92,7 @@ export function draw(save: Save, sheet: { west: number; south: number }, pose: P
     const level = save.level(spot.id), seed = seedOf(spot.id), news = fresh.has(spot.id) ? ' fresh' : '';
     if (!level || spot.kind === 'place') continue;
     if (level === 1) { mark(spot.x, spot.z, `<path class="lead" pathLength="1" transform="scale(0.8)" d="${QUESTION}"/>`, `small${news}`); continue; }
-    if (spot.kind === 'sight') { const [ax, ay] = spot.aside, w = widthOf(spot.note, { size: 11 }) / 2, side = Math.abs(ay) > 30 ? 0 : 1; mark(spot.x, spot.z, `<g class="aside"><path class="lead" pathLength="1" d="${arrow(side ? ax - Math.sign(ax) * (w + 7) : ax, side ? ay - 4 : ay + (ay > 0 ? -16 : 7), 0, 0, seed)}"/></g>${aside(spot.note, ax, ay, seed)}`, news); continue; }
+    if (spot.kind === 'sight') { const [ax, ay] = spot.aside, w = widthOf(spot.note, { size: 11 }) / 2, side = Math.abs(ay) > 30 ? 0 : 1; mark(spot.x, spot.z, `<g class="aside"><path class="lead" pathLength="1" d="${arrow(side ? ax - Math.sign(ax) * (w + 7) : ax, side ? ay - 4 : ay + (ay > 0 ? -16 : 7), 0, 0, seed)}"/></g>${aside(spot.note, ax, ay, seed)}`, `sight${news}`); continue; }
     const own = spot.kind === 'view' ? VIEW : JUMP, best = save.best(spot.id.replace('jump.', ''));
     mark(spot.x, spot.z, `<path class="lead" pathLength="1" style="stroke-width:2" d="${own}"/>${level >= 3 || best !== null ? aside(spot.note, spot.aside[0], spot.aside[1] + 6, seed) : ''}`, `small${news}`);
   }
@@ -99,22 +100,22 @@ export function draw(save: Save, sheet: { west: number; south: number }, pose: P
     const level = save.level(spot.id), seed = seedOf(spot.id), news = fresh.has(spot.id) ? 'fresh' : '', [x, z] = spot.desk ?? [spot.x, spot.z];
     if (!level || spot.kind !== 'place') continue;
     if (level === 1) { mark(x, z, `<path class="lead" pathLength="1" d="${QUESTION}"/>`, news); continue; }
-    const drawing = level >= 3 ? drawingOf(spot.id) : null, away = drawing ? 33 : 20;
+    const drawing = level >= 3 ? drawingOf(spot.id) : null, away = save.followed === spot.id ? 41 : drawing ? 34 : 20;
     let body = '';
     if (drawing) {
       body += '<ellipse class="rubbed" rx="33" ry="25" cy="-3" style="opacity:.78"/>';
       if (level >= 5) for (const [crayon, path] of drawing.paint) body += `<path d="${path}" fill="url(#ink-${crayon})"/>`;
       body += `<path class="lead" pathLength="1" d="${drawing.lines}"/>`;
     } else body += `<path class="lead" pathLength="1" style="stroke-width:2.1" d="${CIRCLE}"/>`;
-    let word = label(spot.name, spot.tag, seed, away);
+    let word = spot.desk ? '' : label(spot.name, spot.tag, seed, away); // the town is printed in large letters: nothing to glue
     const after = level >= 5 && spot.after, [ax, ay] = spot.aside, down = Math.sign(ay) || 1;
     if (spot.note && level >= 2) word += aside(spot.note, ax, drawing ? ay : ay * 0.86, seed, { struck: !!after }) + (after ? aside(after, ax + 4, ay + down * 18, seed + 9, { ink: 'blue' }) : '');
     // The postmark, across a corner of the drawing.
-    if (level >= 4) { const flip = spot.tag === 'e' ? -1 : 1, turn = f((dice(seed + 3)() - 0.6) * 34); word += `<g class="stamp" transform="translate(${flip * 31} ${spot.tag === 'n' ? 11 : -13}) rotate(${turn})"><path d="${STAMP.rings}" fill="none" stroke="url(#ink-stamp)" stroke-width="1.9"/><path d="${STAMP.waves}" transform="scale(${flip} 1)" fill="none" stroke="url(#ink-stamp)" stroke-width="1.5"/><path d="${write('42', { size: 9.5, y: 4.8, anchor: 'middle', slab: 1.1 })}" fill="none" stroke="url(#ink-stamp)" stroke-width="1.9"/></g>`; }
+    if (level >= 4) { const flip = spot.tag === 'e' ? -1 : 1, turn = f((dice(seed + 3)() - 0.6) * 34); word += `<g class="stamp" transform="translate(${flip * 31} ${spot.tag === 'n' ? -5 : -13}) rotate(${turn})"><path d="${STAMP.rings}" fill="none" stroke="url(#ink-stamp)" stroke-width="1.9"/><path d="${STAMP.waves}" transform="scale(${flip} 1)" fill="none" stroke="url(#ink-stamp)" stroke-width="1.5"/><path d="${write('42', { size: 9.5, y: 4.8, anchor: 'middle', slab: 1.1 })}" fill="none" stroke="url(#ink-stamp)" stroke-width="1.9"/></g>`; }
     mark(x, z, `${body}<g class="word">${word}</g>`, news);
   }
   // A letter where somebody waits.
-  for (const job of JOBS) { const state = save.job(job.id), spot = spotOf(job.at); if (!spot || !state || state === 'done' || !opened(sheet, spot.x, spot.z)) continue; const [x, z] = spot.desk ?? [spot.x, spot.z], side = spot.tag === 'e' ? -1 : 1; mark(x, z, `<g transform="translate(${side * -30} ${spot.tag === 'n' ? 12 : -20}) rotate(${job.side ? 9 : -9})"><path d="${JOB}" transform="translate(1.2 2.2)" fill="#3a2416" opacity="0.4"/><path d="${JOB}" fill="${job.side ? '#fbf4e1' : '#eebf57'}" stroke="#33261f" stroke-width="1.6" stroke-linejoin="round"/>${state === 'taken' ? '<circle cy="1.500" r="3.200" fill="#b83a27"/>' : ''}</g>`, fresh.has(job.id) ? 'fresh' : ''); }
+  for (const job of JOBS) { const state = save.job(job.id), spot = spotOf(job.at); if (!spot || !state || state === 'done' || !opened(sheet, spot.x, spot.z)) continue; const [x, z] = spot.desk ?? [spot.x, spot.z], side = spot.tag === 'e' || spot.tag === 'w' && save.level(spot.id) < 4 ? -1 : 1; mark(x, z, `<g transform="translate(${side * -30} ${spot.tag === 'n' ? 12 : -20}) rotate(${job.side ? 9 : -9})"><path d="${JOB}" transform="translate(1.2 2.2)" fill="#3a2416" opacity="0.4"/><path d="${JOB}" fill="${job.side ? '#fbf4e1' : '#eebf57'}" stroke="#33261f" stroke-width="1.6" stroke-linejoin="round"/>${state === 'taken' ? '<circle cy="1.500" r="3.200" fill="#b83a27"/>' : ''}</g>`, fresh.has(job.id) ? 'fresh' : ''); }
   for (const one of save.marks) if (opened(sheet, one.x, one.z)) mark(one.x, one.z, `<path d="${SIGNS[one.sign]}" fill="none" stroke="url(#ink-red)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>`);
   const aim = target(save);
   if (aim && opened(sheet, aim.x, aim.z)) { const [x, z] = aim.desk ?? [aim.x, aim.z]; mark(x, z, `<path class="ring" d="${RING}" transform="scale(1.42 1.24)" fill="none" stroke="url(#ink-red)" stroke-width="2.7" stroke-linecap="round"/>`); }

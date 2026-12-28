@@ -39,7 +39,7 @@ const WORDS: Record<string, Words> = {
   garage: ['miroir', 'Chez moi', undefined, 'n', [0, 32]],
   'pneu-creve': ['miroir', 'Encore un', 'Rustiné', 'w', [0, 32]],
   'trois-gouttes': ['miroir', 'Zéro goutte', 'Trois. J’ai compté', 's', [0, -34]],
-  corolle: ['cuvette', 'Prendre du pain', undefined, 'w', [0, 34], [-1900, 60]],
+  corolle: ['cuvette', 'Prendre du pain', undefined, 'w', [-18, 34], [-1900, 60]],
   'arrose-toi': ['lac-blanc', 'Avec quoi ?', 'Avec ça', 'n', [0, 32]],
   'ombre-payante': ['lac-blanc', 'Trop cher', 'Toujours trop cher', 's', [0, -34]],
   train: ['marches', 'En retard', 'Onze ans de retard', 'e', [0, 32]],
@@ -51,12 +51,12 @@ const WORDS: Record<string, Words> = {
 const VIEWS: Record<string, [RegionId, string]> = { seuil: ['miroir', 'Tous les matins'], miroir: ['miroir', 'Fermer un œil'], relais: ['miroir', 'Jolie panne'], pont: ['marches', 'Ne pas baisser les yeux'], balcon: ['cuvette', 'S’asseoir ici'], barrage: ['marches', 'Rien à droite, rien à gauche'], col: ['cuvette', 'Freins ?'] };
 const JUMPS: Record<string, [string, RegionId, string]> = { 'saut-du-gue': ['Le saut du Gué', 'dunes', 'À refaire'], 'saut-de-la-crete': ['Le saut de la Crête', 'cuvette', 'Colis fragile : non'], 'saut-du-sel': ['Le saut du Sel', 'miroir', 'Chapeau perdu'], 'saut-des-dunes': ['Le saut des Dunes', 'dunes', 'Sable partout'] };
 const SIGHTS: readonly Spot[] = [
-  { id: 'lake.miroir', name: 'Le Miroir', kind: 'sight', region: 'miroir', x: 5760, z: -2150, note: 'Le bac est à pied', tag: 's', aside: [-52, 40] },
-  { id: 'soeurs', name: 'Les Trois Sœurs', kind: 'sight', region: 'miroir', x: 7130, z: -1870, note: 'Ne se parlent plus', tag: 's', aside: [-40, -46] },
+  { id: 'lake.miroir', name: 'Le Miroir', kind: 'sight', region: 'miroir', x: 5760, z: -2150, note: 'Le bac est à pied', tag: 's', aside: [-54, -38] },
+  { id: 'soeurs', name: 'Les Trois Sœurs', kind: 'sight', region: 'miroir', x: 7130, z: -1870, note: 'Ne se parlent plus', tag: 's', aside: [-62, -40] },
   { id: 'pont-des-midis', name: 'Le pont des Midis', kind: 'sight', region: 'marches', x: 2760, z: -2222, note: 'Haut', tag: 's', aside: [44, -34] },
   { id: 'tunnel-de-la-crete', name: 'Le tunnel de la Crête', kind: 'sight', region: 'cuvette', x: 1080, z: -2430, note: 'Phares !', tag: 's', aside: [48, 34] },
   { id: 'lake.lac-blanc', name: 'Le Lac Blanc', kind: 'sight', region: 'lac-blanc', x: -1800, z: -4350, note: 'Pour le bleu, voir la carte', tag: 's', aside: [10, 62] },
-  { id: 'pont-du-gue', name: 'Le pont du Gué', kind: 'sight', region: 'dunes', x: 5254, z: 530, note: 'Tient', tag: 's', aside: [46, -30] },
+  { id: 'pont-du-gue', name: 'Le pont du Gué', kind: 'sight', region: 'dunes', x: 5254, z: 530, note: 'Tient', tag: 's', aside: [56, 30] },
 ];
 export const SPOTS: readonly Spot[] = [
   ...PLACES.filter(({ id }) => id in WORDS).map(({ id, name, x, z }): Spot => { const [region, note, after, tag, aside, desk] = WORDS[id]; return { id, name, kind: 'place', region, x, z, note, after, tag, aside, desk }; }),
@@ -92,7 +92,7 @@ export const COLLECTIONS: Collection[] = [
 export interface RecordInfo { name: string; title: string; unit: 'm' | 's' | 'km/h' | ''; low?: boolean }
 export const RECORDS: (Omit<RecordInfo, 'title'> & { id: string })[] = [
   ...RAMPS.filter(({ id }) => id in JUMPS).map(({ id }) => ({ id, name: JUMPS[id][0], unit: 'm' as const })),
-  { id: 'salt-speed', name: 'Vitesse sur le sel', unit: 'km/h' }, { id: 'garage-corolle', name: 'Du garage à La Corolle', unit: 's', low: true },
+  { id: 'salt-speed', name: 'Vitesse sur le sel', unit: 'km/h' }, { id: 'garage-corolle', name: 'Garage – Corolle', unit: 's', low: true },
 ];
 /** « 41,5 m », « 12 min 08 ». */
 export function measure(value: number, unit: RecordInfo['unit']): string {

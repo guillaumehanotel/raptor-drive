@@ -61,6 +61,8 @@ export class Atlas {
   private press = 0;
   private settle = 0;
   private frame = 0;
+  /** A drawing asked for: many changes make one. */
+  private due = 0;
   private last = 0;
   private readonly held = new Set<string>();
   private pads = new Set<number>();
@@ -71,7 +73,7 @@ export class Atlas {
   constructor(private readonly host: AtlasHost, private readonly save: Save = theirs) {
     this.off = save.on((change) => {
       if (change.kind === 'stage') this.fresh.add(change.id); else if (change.kind === 'job') this.fresh.add(change.id); else if (change.kind === 'all') { this.fresh.clear(); this.seen = null; }
-      if (this.isOpen) this.refresh();
+      if (this.isOpen && !this.due) this.due = requestAnimationFrame(() => { this.due = 0; if (this.isOpen) this.refresh(); });
     });
     addEventListener('keydown', this.onKey, { capture: true });
     addEventListener('keyup', this.onKeyUp, { capture: true });
@@ -161,7 +163,7 @@ export class Atlas {
     field.addEventListener('wheel', (e) => { e.preventDefault(); this.zoomBy(Math.exp(-clamp(e.deltaMode ? e.deltaY * 30 : e.deltaY, -240, 240) * 0.0016), e.clientX, e.clientY); }, { passive: false });
     this.book.addEventListener('click', (e) => { const row = (e.target as Element).closest<HTMLElement>('[data-at]'); if (row) { this.show(row.dataset.at!); if (this.narrow) this.read(false); } });
     this.slip.addEventListener('click', (e) => { const act = (e.target as Element).closest<HTMLElement>('[data-act]')?.dataset.act; if (act) this.act(act); });
-    addEventListener('resize', () => { if (this.isOpen) { this.fit(); this.lay(); } });
+    addEventListener('resize', () => { if (this.isOpen) this.fit(); });
   }
 
   // ---- Open, closed
@@ -174,8 +176,8 @@ export class Atlas {
     await this.prepare();
     if (!this.isOpen) return;
     const { root, save, host } = this, pose = host.pose();
-    this.closing?.cancel();
-    this.closing = null;
+    if (this.closing) { this.closing.onfinish = null; this.closing = null; }
+    this.rest();
     if (pose) { const need = foldOf(pose.x, pose.z); save.unfold(SHEET.id, need.west, need.south); }
     this.sheet = this.extent();
     const before = this.seen ?? this.sheet;
@@ -200,18 +202,17 @@ export class Atlas {
     cancelAnimationFrame(this.frame);
     this.held.clear();
     this.fingers.clear();
-    this.fresh.clear();
     clearTimeout(this.press);
     clearTimeout(this.settle);
     if (!this.root || this.root.hidden) return;
     const { root } = this;
     root.classList.remove('reading');
     if (this.host.sound) rustle(this.host.sound, 'shut');
-    const end = () => { root.hidden = true; for (const one of root.getAnimations({ subtree: true })) one.cancel(); };
+    const end = () => { this.closing = null; root.hidden = true; this.rest(); };
     if (still.matches) end();
     else {
       const how: KeyframeAnimationOptions = { duration: SHUT, easing: 'cubic-bezier(0.5, 0, 0.9, 0.5)', fill: 'forwards' };
-      for (const [c, strip] of this.strips.entries()) if (c && c < this.sheet.west) strip.animate([{ transform: 'none' }, { transform: `rotateY(${c % 2 ? -178 : 178}deg)` }], how);
+      for (const [c, strip] of this.strips.entries()) if (c && c < this.sheet.west) strip.animate([{ transform: 'none' }, { transform: `rotateY(${c % 2 ? 178 : -178}deg)` }], how);
       for (const list of this.panels) for (const [r, panel] of list.entries()) if (r && r < this.sheet.south) panel.animate([{ transform: 'none' }, { transform: `rotateX(${r % 2 ? 178 : -178}deg)` }], { ...how, delay: 30, duration: SHUT - 30 });
       this.closing = root.animate([{ opacity: 1 }, { opacity: 1, offset: 0.55 }, { opacity: 0 }], how);
       this.closing.onfinish = end;
@@ -220,6 +221,7 @@ export class Atlas {
     this.host.onToggle?.(false);
   }
 
+  private rest(): void { for (const one of this.root.getAnimations({ subtree: true })) one.cancel(); }
   private extent(): { west: number; south: number } { const { start } = SHEET, own = this.save.sheet(SHEET.id); return { west: clamp(Math.max(start.west, own.west), 1, SHEET.cols), south: clamp(Math.max(start.south, own.south), 1, SHEET.rows) }; }
 
   /** The gesture: it turns over, falls open downwards, then to the west. What was never open comes last, slower. */
@@ -227,10 +229,10 @@ export class Atlas {
     if (still.matches) return;
     const ease = 'cubic-bezier(0.2, 0.7, 0.25, 1)', { sheet } = this;
     this.turn.style.transformOrigin = `${(-PANEL.w * this.laid) / 2}px ${(PANEL.h * this.laid) / 2}px`;
-    this.turn.animate([{ transform: 'translateY(34vh) rotateY(168deg) scale(0.62)' }, { transform: 'none' }], { duration: OPEN * 0.62, easing: 'cubic-bezier(0.3, 0.5, 0.3, 1)' });
+    this.turn.animate([{ transform: 'translateY(30vh) rotateY(172deg) scale(0.85)' }, { transform: 'none' }], { duration: OPEN * 0.66, easing: 'cubic-bezier(0.45, 0.2, 0.3, 1)' });
     this.root.animate([{ backgroundColor: 'transparent', opacity: 0.2 }, { opacity: 1 }], { duration: 90 });
-    for (const list of this.panels) for (let r = 1; r < sheet.south; r++) { const late = r >= before.south; list[r].animate([{ transform: `rotateX(${r % 2 ? 178 : -178}deg)` }, { transform: 'none' }], { duration: late ? 420 : OPEN * 0.6, delay: late ? OPEN + 60 : OPEN * 0.14, easing: ease, fill: 'backwards' }); }
-    for (let c = 1; c < sheet.west; c++) { const late = c >= before.west; this.strips[c].animate([{ transform: `rotateY(${c % 2 ? -178 : 178}deg)` }, { transform: 'none' }], { duration: late ? 460 : OPEN * 0.62, delay: late ? OPEN + 60 : OPEN * 0.38, easing: ease, fill: 'backwards' }); }
+    for (const list of this.panels) for (let r = 1; r < sheet.south; r++) { const late = r >= before.south; list[r].animate([{ transform: `rotateX(${r % 2 ? 178 : -178}deg)` }, { transform: 'none' }], { duration: late ? 420 : OPEN * 0.38, delay: late ? OPEN + 60 : OPEN * 0.2, easing: ease, fill: 'backwards' }); }
+    for (let c = 1; c < sheet.west; c++) { const late = c >= before.west; this.strips[c].animate([{ transform: `rotateY(${c % 2 ? 178 : -178}deg)` }, { transform: 'none' }], { duration: late ? 460 : OPEN * 0.5, delay: late ? OPEN + 60 : OPEN * 0.5, easing: ease, fill: 'backwards' }); }
     if (before.west < sheet.west || before.south < sheet.south) { if (this.host.sound) rustle(this.host.sound, 'more', (OPEN + 60) / 1000); }
     for (const one of Array.from(this.root.querySelectorAll<HTMLElement>('.shadow, .wad'))) one.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, delay: OPEN - 90, fill: 'backwards' });
     this.book.animate([{ translate: '110% -50%' }, { translate: '0 -50%' }], { duration: OPEN - 60, delay: 40, easing: ease, fill: 'backwards' });
@@ -247,11 +249,11 @@ export class Atlas {
   /** The whole of what is open; closer when that would be too small to read, around the player. */
   private fit(): void {
     const { room, sheet } = this, w = sheet.west * PANEL.w, h = sheet.south * PANEL.h, whole = Math.min(room.w / w, room.h / h), pose = this.host.pose();
-    this.zoom = clamp(whole, 0.62, 1.7);
+    this.zoom = clamp(whole, this.narrow ? 0.62 : 0.5, 1.7);
     this.x = room.x + room.w / 2 + (w * this.zoom) / 2;
     this.y = room.y + room.h / 2 - (h * this.zoom) / 2;
     if (this.zoom > whole * 1.02 && pose) { const at = this.toScreen(pose.x, pose.z); this.x += this.middle - at.x; this.y += innerHeight / 2 - at.y; }
-    this.lay();
+    this.lay(0);
   }
   private get least(): number { const { room, sheet } = this; return Math.min(1, room.w / (sheet.west * PANEL.w), room.h / (sheet.south * PANEL.h)) * 0.94; }
   private zoomBy(by: number, x: number, y: number): void {
@@ -264,13 +266,13 @@ export class Atlas {
     this.settle = window.setTimeout(() => this.lay(), 130);
   }
   /** The paper follows the hand, never out of sight. */
-  private place(): void {
+  private place(loose = 0.1): void {
     const { room, sheet } = this, w = sheet.west * PANEL.w * this.zoom, h = sheet.south * PANEL.h * this.zoom, cx = room.x + room.w / 2, cy = room.y + room.h / 2;
-    this.x = w < room.w ? clamp(this.x, room.x + w * 0.9, room.x + room.w + w * 0.1) : clamp(this.x, cx + room.w * 0.1, cx - room.w * 0.1 + w);
-    this.y = h < room.h ? clamp(this.y, room.y - h * 0.1, room.y + room.h - h * 0.9) : clamp(this.y, cy - room.h * 0.1, cy + room.h * 0.1 - h);
+    this.x = w < room.w ? clamp(this.x, room.x + w * (1 - loose), room.x + room.w + w * loose) : loose ? clamp(this.x, cx + room.w * loose, cx - room.w * loose + w) : clamp(this.x, room.x + room.w, room.x + w);
+    this.y = h < room.h ? clamp(this.y, room.y - h * loose, room.y + room.h - h * (1 - loose)) : loose ? clamp(this.y, cy - room.h * loose, cy + room.h * loose - h) : clamp(this.y, room.y + room.h - h, room.y);
     this.view.style.transform = `translate(${this.x.toFixed(1)}px, ${this.y.toFixed(1)}px) scale(${(this.zoom / (this.laid || this.zoom)).toFixed(4)})`;
   }
-  private lay(): void {
+  private lay(loose?: number): void {
     const { sheet, zoom } = this, w = PANEL.w * zoom, h = PANEL.h * zoom;
     this.laid = zoom;
     for (const [c, strip] of this.strips.entries()) { strip.style.cssText = `width:${w}px;height:${h}px;${c ? '' : `left:${-w}px;top:0;`}${c < sheet.west ? '' : 'display:none'}`; for (const [r, panel] of this.panels[c].entries()) panel.style.cssText = `width:${w}px;height:${h}px;${r < sheet.south ? '' : 'display:none'}`; }
@@ -281,11 +283,14 @@ export class Atlas {
     const p = clamp(zoom / 0.78, 0.6, 1.3), l = clamp(zoom / 0.9, 0.9, 1.22);
     this.root.style.setProperty('--p', (p / zoom).toFixed(4));
     this.root.style.setProperty('--l', (l / p).toFixed(4));
-    this.view.classList.toggle('far', zoom < NEAR);
-    this.view.classList.toggle('tiny', zoom < 0.5);
+    this.root.style.setProperty('--small', zoom < NEAR ? 'hidden' : 'visible');
+    this.root.style.setProperty('--sight', zoom < 0.8 ? 'hidden' : 'visible');
+    this.root.style.setProperty('--aside', zoom < 0.5 ? 'hidden' : 'visible');
+    this.root.style.setProperty('--gap', `${(18 + Math.max(0, this.room.w - W) / 2).toFixed(0)}px`);
     this.root.classList.toggle('narrow', this.narrow);
     this.root.style.setProperty('--middle', `${this.middle.toFixed(0)}px`);
-    this.place();
+    this.x = Math.round(this.x); this.y = Math.round(this.y);
+    this.place(loose);
   }
 
   // ---- What is on it
@@ -296,6 +301,7 @@ export class Atlas {
     const next = this.extent();
     if (next.west !== this.sheet.west || next.south !== this.sheet.south) { this.sheet = next; this.fit(); }
     this.inks.innerHTML = draw(this.save, this.sheet, this.host.pose(), this.fresh);
+    this.fresh.clear();
     this.write();
     this.tell();
   }
@@ -344,7 +350,7 @@ export class Atlas {
     const far = this.zoom < NEAR, test = (id: string, at: { x: number; y: number }, bias = 0) => { const d = Math.hypot(at.x - x, at.y - y) + bias; if (d < gap) [best, gap] = [id, d]; };
     const spots: readonly Spot[] = SPOTS;
     for (const spot of spots) {
-      if (!this.save.level(spot.id) || !opened(this.sheet, spot.x, spot.z) || (far && (spot.kind === 'view' || spot.kind === 'jump'))) continue;
+      if (!this.save.level(spot.id) || !opened(this.sheet, spot.x, spot.z) || (far && (spot.kind === 'view' || spot.kind === 'jump')) || (this.zoom < 0.8 && spot.kind === 'sight' && this.save.level(spot.id) > 1)) continue;
       const [px, pz] = spot.desk ?? [spot.x, spot.z];
       test(spot.id, this.toScreen(px, pz), spot.kind === 'place' ? 0 : 6);
       if (spot.desk) test(spot.id, this.toScreen(spot.x, spot.z));
