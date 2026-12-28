@@ -164,6 +164,12 @@ export const STRATA_GLSL = `
     f = f * f * (3.0 - 2.0 * f);
     return mix(mix(cHash(i), cHash(i + vec2(1.0, 0.0)), f.x), mix(cHash(i + vec2(0.0, 1.0)), cHash(i + 1.0), f.x), f.y);
   }
+  // Which way that noise goes up, and how fast.
+  vec2 cSlope(vec2 p) {
+    vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+    float a = cHash(i), b = cHash(i + vec2(1.0, 0.0)), c = cHash(i + vec2(0.0, 1.0)), d = cHash(i + 1.0);
+    return 6.0 * f * (1.0 - f) * (vec2(b - a, c - a) + (a - b - c + d) * u.yx);
+  }
   // Broad beds of a painter, each of its own tone, with a thin dark line under the hard ones.
   vec3 strata(vec3 rock, vec3 at) {
     float y = at.y + 5.0 * cNoise(at.xz * 0.006) + 1.1 * cNoise(at.xz * 0.045);
@@ -184,13 +190,22 @@ export const GORGE_AIR = { uAirBase: { value: 0 }, uAirShare: { value: 0 }, uAir
 export const TOWN_NIGHT = { uTownFill: { value: new THREE.Vector3() }, uTown: { value: new THREE.Vector3(0, 0, 1) } };
 export const TOWN_NIGHT_GLSL = `#include <lights_fragment_end>
   reflectedLight.indirectDiffuse += diffuseColor.rgb * uTownFill * (1.0 - smoothstep(uTown.z, uTown.z + 330.0, distance(vAt.xz, uTown.xy)));`;
-const AIR_GLSL = `
-  if (uAirShare > 0.0) {
-    vec3 airWay = vAt - cameraPosition;
-    float airFar = length(airWay), airDepth = clamp(-(cameraPosition.y - uAirBase + 0.5 * airWay.y) / 60.0, -0.8, 1.0), air = 1.0 - exp(-max(0.0, airFar - 34.0) * (0.0031 + 0.0026 * airDepth)), airSun = pow(max(0.0, dot(airWay / airFar, uSunWay)), 5.0);
-    vec3 airTone = mix(mix(uAirHigh, uAir, clamp(0.5 + 0.8 * airDepth, 0.0, 1.0)), uAirSun, airSun * 0.8);
-    outgoingLight = mix(outgoingLight, airTone, uAirShare * min(0.9, air * (1.0 + 0.25 * airSun)));
-  }
+/** That air between the eye and a place of the country, and how much of it: the same for the ground, the roads and all that stands on them. */
+export const GORGE_AIR_GLSL = `
+  uniform float uAirBase, uAirShare;
+  uniform vec3 uAir, uAirHigh, uAirSun, uSunWay;
+  vec4 gorgeAir(vec3 at) {
+    vec4 there = vec4(0.0);
+    if (uAirShare > 0.0) {
+      vec3 airWay = at - cameraPosition;
+      float airFar = max(0.01, length(airWay)), airDepth = clamp(-(cameraPosition.y - uAirBase + 0.5 * airWay.y) / 60.0, -0.8, 1.0), air = 1.0 - exp(-max(0.0, airFar - 34.0) * (0.0031 + 0.0026 * airDepth)), airSun = pow(max(0.0, dot(airWay / airFar, uSunWay)), 5.0);
+      there = vec4(mix(mix(uAirHigh, uAir, clamp(0.5 + 0.8 * airDepth, 0.0, 1.0)), uAirSun, airSun * 0.8), uAirShare * min(0.9, air * (1.0 + 0.25 * airSun)));
+    }
+    return there;
+  }`;
+export const AIR_GLSL = `
+  vec4 between = gorgeAir(vAt);
+  outgoingLight = mix(outgoingLight, between.rgb, between.a);
   #include <opaque_fragment>`;
 
 function landMaterial({ slope, light }: Atlas): THREE.MeshLambertMaterial {
@@ -206,11 +221,11 @@ function landMaterial({ slope, light }: Atlas): THREE.MeshLambertMaterial {
       vCloud = cloudShade(vAt.xz);`);
     shader.fragmentShader = dimSun(`varying vec4 vLoose, vStone;\nvarying vec3 vAt, vUp;\nvarying float vCloud;
       uniform sampler2D uSlope;
-      uniform float uAirBase, uAirShare, uMoonlit;
-      uniform vec3 uAir, uAirHigh, uAirSun, uSunWay, uTownFill, uTown, uEcho, uFill;
+      uniform float uMoonlit;
+      uniform vec3 uTownFill, uTown, uEcho, uFill;
       uniform highp sampler2DArray uTone, uForm;
       float lit;
-      ${STRATA_GLSL}\n${RELIEF_GLSL}\n${CONTACT_GLSL}\n${shader.fragmentShader}`.replace('#include <color_fragment>', `
+      ${STRATA_GLSL}\n${RELIEF_GLSL}\n${CONTACT_GLSL}\n${GORGE_AIR_GLSL}\n${shader.fragmentShader}`.replace('#include <color_fragment>', `
       float away = length(vViewPosition);
       vec2 broadSlope = texture2D(uSlope, (vAt.xz - vec2(${GRID.x0.toFixed(1)}, ${GRID.z0.toFixed(1)})) / ${(GRID.size * GRID.cell).toFixed(1)}).rg * 2.0 - 1.0;
       vec3 up = normalize(vUp), broadUp = vec3(broadSlope.x, sqrt(max(0.02, 1.0 - dot(broadSlope, broadSlope))), broadSlope.y);
@@ -305,6 +320,8 @@ function landMaterial({ slope, light }: Atlas): THREE.MeshLambertMaterial {
         color = mix(color * (1.0 - 0.2 * fallen * smoothstep(0.5, 0.35, shard.b)), vStone.rgb * (1.1 + 1.3 * (shard.r - 0.5)), 0.8 * there);
         lean.xz = mix(lean.xz, tilt * 1.2, there);
       }
+      // A low sky lights the ground from one side: its hollows and swells, which nobody sees at noon, are all there is to see then.
+      if (uLow * near > 0.0) lean.xz += uLow * near * (1.0 - bare) * (1.0 - salt) * (0.26 * cSlope(vAt.xz * 0.15 + 0.4 * middle) + 0.17 * cSlope(vAt.zx * 0.52).yx);
       // What sees little of the sky is darker, and bluer: it has no other light.
       color *= mix(vec3(0.5, 0.53, 0.62), vec3(1.0), smoothstep(0.25, 0.95, relief.z));
       if (away < 40.0) color *= contactAt(vAt);
@@ -312,7 +329,12 @@ function landMaterial({ slope, light }: Atlas): THREE.MeshLambertMaterial {
       lean *= 1.0 - 0.68 * uMoonlit; // a low moon turns every ripple and pebble into a hard spot of light
       vec3 leaning = normalize(up - lean + up * dot(up, lean));`).replace('#include <normal_fragment_maps>', `
       normal = normalize((viewMatrix * vec4(leaning, 0.0)).xyz);`).replace('#include <lights_fragment_end>', `${TOWN_NIGHT_GLSL}
-      reflectedLight.indirectDiffuse += diffuseColor.rgb * (uEcho * 0.72 + uFill * 0.6) * smoothstep(0.92, 0.55, up.y) * (1.0 - smoothstep(380.0, 560.0, distance(vAt.xz, uTown.xy)));`).replace('#include <opaque_fragment>', AIR_GLSL), 'lit');
+      reflectedLight.indirectDiffuse += diffuseColor.rgb * (uEcho * 0.72 + uFill * 0.6) * smoothstep(0.92, 0.55, up.y) * (1.0 - smoothstep(380.0, 560.0, distance(vAt.xz, uTown.xy)));
+      if (uLow > 0.0) {
+        float toward = dot(leaning.xz, normalize(uSun.xz + 1e-5)) * (1.0 - 0.75 * salt); // (the plates of the salt already stand out)
+        reflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(0.62, 0.66, 0.86), uLow * smoothstep(0.02, -0.4, toward));
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * uNear * uLow * 0.55 * smoothstep(-0.12, 0.42, toward);
+      }`).replace('#include <opaque_fragment>', AIR_GLSL), 'lit');
   };
   return material;
 }

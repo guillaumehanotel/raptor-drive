@@ -272,7 +272,7 @@ export const LOOKOUTS: readonly Lookout[] = [
   { id: 'greve', name: 'La grève de Port-à-Sec', x: 5760, z: -1804, sees: ['port-a-sec', 'soeur-1'] },
   { id: 'col', name: 'Le col du Saut', x: 1965, z: -432, sees: ['corolle', 'table-ouest'] },
   { id: 'canyon', name: 'Le fond du canyon', x: 2717, z: -1959, sees: ['train'], look: 2.78, truck: [2725.5, -1967.5, 2.1] },
-  { id: 'pied-du-barrage', name: 'Le pied du barrage', x: 2794, z: -4909, sees: ['barrage'], look: 3.12, truck: [2800, -4919, 2.4] },
+  { id: 'pied-du-barrage', name: 'Le pied du barrage', x: 2781, z: -5022, sees: ['barrage'], look: 3.12, truck: [2775, -5033, 2.5] },
 ];
 
 /**

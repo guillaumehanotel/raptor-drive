@@ -34,6 +34,14 @@ export class Echo {
               value = mix(value, 1.0 + (wall.tone.r * 2.0 - 1.0) * 1.7, afar); warm = mix(warm, (wall.tone.g - 0.5) * 1.5, afar);
               hollow = mix(hollow, mix(0.5, 1.0, smoothstep(0.12, 0.5, wall.curve)), afar);
               lean += wall.push * 1.5 * afar * (1.0 - smoothstep(240.0, 420.0, away));
+              // Drawn that large alone it is a blur from the other bank: its ledges and its joints, three times smaller, over it.
+              float across = afar * (1.0 - smoothstep(130.0, 260.0, away));
+              if (across > 0.0) {
+                Skin ledge = skinAt(ROCK, vec2(13.0, 8.5), vec2(0.71, 0.08));
+                value *= mix(1.0, 0.42 + 1.16 * ledge.tone.r, across);
+                hollow *= mix(1.0, mix(0.55, 1.0, smoothstep(0.15, 0.5, ledge.curve)), across);
+                lean += ledge.push * 1.1 * across;
+              }
             }
             // Thin beds, pale or dark, that go on from one side to the other.
             float level = vPlace.y - uAirBase + 0.035 * vPlace.x + 2.6 * (broad.r - 0.5), sheet = texture2D(uNoise, vec2(level * 0.019, 0.31 + 0.0006 * vPlace.x)).g, line = texture2D(uNoise, vec2(level * 0.043 + 0.37, 0.77 + 0.0009 * vPlace.z)).b;
@@ -42,21 +50,29 @@ export class Echo {
             nigh = 1.0 - smoothstep(12.0, 26.0, away);
             if (nigh > 0.0) {
               Skin grit = skinAt(ROCK, vec2(2.3, 1.7), vec2(0.57, 0.23));
-              float flank = 1.0 - smoothstep(0.55, 0.8, facing.y);
+              float flank = 1.0 - smoothstep(0.42, 0.72, facing.y);
               value = mix(value, value * (0.3 + 1.4 * grit.tone.r), nigh);
               hollow *= mix(1.0, mix(0.6, 1.0, smoothstep(0.15, 0.5, grit.curve)), nigh);
               lean = mix(lean, lean * 0.6 + grit.push * 0.85, nigh);
               if (flank < 1.0) {
-                Skin slab = skinAt(FLAGS, vec2(7.3, 6.1), vec2(0.21, 0.64));
-                float split = (1.0 - flank) * nigh * smoothstep(0.3, 0.55, broad.g);
-                value *= mix(1.0, mix(0.45, 0.86 + 0.28 * slab.tone.r, smoothstep(0.05, 0.22, slab.tone.a)), split);
-                lean += slab.push * 0.9 * split;
+                // The strokes of a wall mean nothing once it lies flat: they look like a picture pulled by its corner. There, a pavement
+                // split by the sun, large plates then small ones, its broken crumbs, and sand in all that is low.
+                float lies = (1.0 - flank) * nigh;
+                Skin slab = skinAt(FLAGS, vec2(7.3, 6.1), vec2(0.21, 0.64)), chip = skinAt(FLAGS, vec2(2.3, 2.6), vec2(0.43, 0.11)), crumb = skinAt(EARTH, vec2(1.7, 1.7), vec2(0.0));
+                float split = smoothstep(0.05, 0.2, slab.tone.a), small = smoothstep(0.42, 0.66, broad.b + 0.5 * (slab.tone.b - 0.5)), joint = mix(1.0, smoothstep(0.03, 0.2, chip.tone.a), small);
+                float level = 0.6 * slab.tone.b + 0.4 * chip.tone.b;
+                value = mix(value, (0.78 + 0.44 * slab.tone.r) * mix(1.0, 0.7 + 0.6 * chip.tone.r, 0.4 + 0.6 * small) * (0.82 + 0.36 * crumb.tone.r) * mix(0.5, 1.0, split) * mix(0.62, 1.0, joint) * (0.72 + 0.56 * broad.g), lies);
+                warm = mix(warm, 0.6 * (chip.tone.g - 0.5) + 0.5 * (slab.tone.g - 0.5), lies);
+                hollow = mix(hollow, mix(0.6, 1.0, smoothstep(0.2, 0.5, slab.curve)), lies);
+                lean = mix(lean, slab.push * 1.1 + chip.push * (0.35 + 0.55 * small) + crumb.push * 0.45, lies);
+                drifted = lies * smoothstep(0.62, 0.3, level + 0.9 * (broad.r - 0.42)) * (0.55 + 0.45 * crumb.tone.b);
               }
             }
             paint *= mix(1.0, value, 0.6 + 0.35 * nigh) *`);
-      swap('float hollow = 1.0;', 'float hollow = 1.0, nigh = 0.0;');
+      swap('float hollow = 1.0;', 'float hollow = 1.0, nigh = 0.0, drifted = 0.0;');
       // Sand lies in what the stone leaves it, not over all of it.
       swap('float lying = smoothstep(0.55, 0.95, facing.y) *', 'float lying = (1.0 - 0.72 * nigh) * smoothstep(0.55, 0.95, facing.y) *');
+      swap('paint = mix(paint, uSand * (0.8 + 0.3 * value * 0.5), lying);', 'lying = max(lying, drifted);\n            paint = mix(paint, uSand * (0.8 + 0.3 * value * 0.5), lying);');
       // The light under the roofs is worked out up to a height: above it the sky comes back slowly, not at a line.
       swap('* step(0.0, rim.y);', '* step(0.0, p.y) * smoothstep(0.0, 9.0, (1.0 - p.y) * uBoxSize.y);');
       const lamps = shader.fragmentShader.includes('vec4 around') ? 'around.w * uPower' : '0.0';
@@ -79,7 +95,7 @@ export class Echo {
         vec3 echoSide = inverseTransformDirection(normal, viewMatrix);
         reflectedLight.indirectDiffuse += diffuseColor.rgb * (uEcho * (0.45 + 0.55 * clamp(0.5 + 0.5 * dot(echoSide, uEchoWay), 0.0, 1.0)) * (1.0 - 0.35 * max(0.0, echoSide.y)) + uFill * (0.6 + 0.4 * echoSide.y));`);
     };
-    material.customProgramCacheKey = () => `${key}-echo6`;
+    material.customProgramCacheKey = () => `${key}-echo7`;
   }
   /** Once per image, no more than a comparison when nothing has moved. */
   turn(): boolean {

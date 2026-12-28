@@ -6,7 +6,7 @@ import { dimSun, SUN_HOUR } from '../ground';
 import { linkSky } from '../sky';
 import { CAST } from './contact';
 import type { Crew } from './crew';
-import { RELIEF_GLSL, STRATA_GLSL, type Atlas } from './ground';
+import { GORGE_AIR, GORGE_AIR_GLSL, RELIEF_GLSL, STRATA_GLSL, type Atlas } from './ground';
 import { models, type Model } from './models';
 import { NEAR_CELL, STRIDE, WIDE_CELL } from './planter';
 
@@ -168,28 +168,31 @@ export class Herds {
 }
 const ahead = new THREE.Vector3(), matrix = new THREE.Matrix4(), at = new THREE.Vector3(), size = new THREE.Vector3(), shift = new THREE.Vector3(), turn = new THREE.Quaternion();
 
-/** The shade of the relief and of the clouds on a thing, by its foot. */
+/** The shade of the relief and of the clouds on a thing, and the air before it, by its foot. */
 const FOOT = `
       vec4 footAt = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0), relief = textureLod(uRelief, (footAt.xz - vec2(ORIGIN)) / EXTENT, 0.0);
       vLit = cloudShade(footAt.xz) * mix(1.0, sunlit(4.0 + 16.0 * relief.xy), smoothstep(30.0, 90.0, distance(footAt.xyz, cameraPosition)) * 0.92 + 0.08);
-      vSky = smoothstep(0.25, 0.95, relief.z);`;
+      vSky = smoothstep(0.25, 0.95, relief.z);
+      vAir = gorgeAir(footAt.xyz);`;
 const footed = (vertex: string, more = '') => {
   const [, origin, extent] = /- vec2\(([^)]+)\)\) \/ ([\d.]+)\)/.exec(RELIEF_GLSL)!;
-  return `varying float vLit, vSky;\nuniform float uClock;\n${more}${CLOUD_SHADE_GLSL}\n${RELIEF_GLSL}\n${vertex}`.replace('#include <begin_vertex>', `#include <begin_vertex>${FOOT.replace('ORIGIN', origin).replace('EXTENT', extent)}`);
+  return `varying float vLit, vSky;\nvarying vec4 vAir;\nuniform float uClock;\n${more}${CLOUD_SHADE_GLSL}\n${RELIEF_GLSL}\n${GORGE_AIR_GLSL}\n${vertex}`.replace('#include <begin_vertex>', `#include <begin_vertex>${FOOT.replace('ORIGIN', origin).replace('EXTENT', extent)}`);
 };
+/** The air of the gorge takes them as it takes the ground they stand on. */
+const aired = (fragment: string) => `varying vec4 vAir;\n${fragment}`.replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, vAir.rgb, vAir.a);\n#include <opaque_fragment>');
 const SKY_SHADE = 'diffuseColor.rgb *= mix(vec3(0.5, 0.53, 0.62), vec3(1.0), vSky);';
 
 function plantMaterial({ light }: Atlas, alive: boolean): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: alive ? THREE.DoubleSide : THREE.FrontSide });
   material.onBeforeCompile = (shader) => {
     linkSky(shader);
-    Object.assign(shader.uniforms, CLOUDS, { uSunHour: SUN_HOUR, uRelief: { value: light }, uClock: clock });
+    Object.assign(shader.uniforms, CLOUDS, { uSunHour: SUN_HOUR, uRelief: { value: light }, uClock: clock }, GORGE_AIR);
     shader.vertexShader = footed(shader.vertexShader);
     if (alive) shader.vertexShader = shader.vertexShader.replace('vSky = smoothstep', `
       float gust = sin(uClock * 1.7 + footAt.x * 0.21 + footAt.z * 0.17) + 0.5 * sin(uClock * 4.3 + footAt.x * 0.7 + position.y * 3.0);
       transformed.xz += color.a * color.a * gust * 0.035;
       vSky = smoothstep`);
-    shader.fragmentShader = dimSun(`varying float vLit, vSky;\n${shader.fragmentShader}`.replace('#include <color_fragment>', `#include <color_fragment>\n${SKY_SHADE}`), 'vLit');
+    shader.fragmentShader = dimSun(`varying float vLit, vSky;\n${aired(shader.fragmentShader)}`.replace('#include <color_fragment>', `#include <color_fragment>\n${SKY_SHADE}`), 'vLit');
     // Leaves are lit as the ball they make, whichever side is seen.
     if (alive) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;');
   };
@@ -200,9 +203,9 @@ function signMaterial({ light }: Atlas, map: THREE.Texture): THREE.MeshLambertMa
   const material = new THREE.MeshLambertMaterial({ map });
   material.onBeforeCompile = (shader) => {
     linkSky(shader);
-    Object.assign(shader.uniforms, CLOUDS, { uSunHour: SUN_HOUR, uRelief: { value: light }, uClock: clock });
+    Object.assign(shader.uniforms, CLOUDS, { uSunHour: SUN_HOUR, uRelief: { value: light }, uClock: clock }, GORGE_AIR);
     shader.vertexShader = footed(shader.vertexShader);
-    shader.fragmentShader = dimSun(`varying float vLit, vSky;\n${shader.fragmentShader}`.replace('#include <color_fragment>', `#include <color_fragment>\n${SKY_SHADE}`), 'vLit');
+    shader.fragmentShader = dimSun(`varying float vLit, vSky;\n${aired(shader.fragmentShader)}`.replace('#include <color_fragment>', `#include <color_fragment>\n${SKY_SHADE}`), 'vLit');
   };
   material.customProgramCacheKey = () => 'canton-sign';
   return material;
@@ -212,13 +215,13 @@ function stoneMaterial({ light }: Atlas): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial();
   material.onBeforeCompile = (shader) => {
     linkSky(shader);
-    Object.assign(shader.uniforms, CLOUDS, { uSunHour: SUN_HOUR, uRelief: { value: light }, uClock: clock, uTone: SKINS.uTone, uForm: SKINS.uForm });
+    Object.assign(shader.uniforms, CLOUDS, { uSunHour: SUN_HOUR, uRelief: { value: light }, uClock: clock, uTone: SKINS.uTone, uForm: SKINS.uForm }, GORGE_AIR);
     shader.vertexShader = footed(shader.vertexShader, 'varying vec3 vAt, vUp;\nvarying float vFoot;\n').replace('vSky = smoothstep', `
       vAt = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;
       vUp = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
       vFoot = position.y;
       vSky = smoothstep`);
-    shader.fragmentShader = dimSun(`varying float vLit, vSky, vFoot;\nvarying vec3 vAt, vUp;\nuniform highp sampler2DArray uTone, uForm;\n${STRATA_GLSL}\n${shader.fragmentShader}`.replace('#include <color_fragment>', `
+    shader.fragmentShader = dimSun(`varying float vLit, vSky, vFoot;\nvarying vec3 vAt, vUp;\nuniform highp sampler2DArray uTone, uForm;\n${STRATA_GLSL}\n${aired(shader.fragmentShader)}`.replace('#include <color_fragment>', `
       vec3 up = normalize(vUp), dx = dFdx(vAt), dy = dFdy(vAt), lean = vec3(0.0), tint = vColor.rgb, rock = strata(tint, vAt);
       float away = length(vViewPosition), close = 1.0 - smoothstep(60.0, 300.0, away);
       bool east = abs(up.x) > abs(up.z);
@@ -246,8 +249,8 @@ function stoneMaterial({ light }: Atlas): THREE.MeshLambertMaterial {
 function shadeMaterial({ light, slope }: Atlas): THREE.ShaderMaterial {
   const [, origin, extent] = /- vec2\(([^)]+)\)\) \/ ([\d.]+)\)/.exec(RELIEF_GLSL)!;
   return new THREE.ShaderMaterial({
-    uniforms: { ...CLOUDS, ...CAST, uSunHour: SUN_HOUR, uRelief: { value: light }, uSlope: { value: slope } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
-    vertexShader: `uniform vec4 uCast;\nuniform vec2 uFocus;\nuniform sampler2D uSlope;\nvarying vec3 vSpot;\nvarying float vDark;\n${CLOUD_SHADE_GLSL}\n${RELIEF_GLSL}
+    uniforms: { ...CLOUDS, ...CAST, ...GORGE_AIR, uSunHour: SUN_HOUR, uRelief: { value: light }, uSlope: { value: slope } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
+    vertexShader: `uniform vec4 uCast;\nuniform vec2 uFocus;\nuniform sampler2D uSlope;\nvarying vec3 vSpot;\nvarying float vDark;\n${CLOUD_SHADE_GLSL}\n${RELIEF_GLSL}\n${GORGE_AIR_GLSL}
       vec2 leanAt(vec2 at) { vec2 n = textureLod(uSlope, (at - vec2(${origin})) / ${extent}, 0.0).rg * 2.0 - 1.0; return -n / sqrt(max(0.05, 1.0 - dot(n, n))); }
       void main() {
         vec3 foot = instanceMatrix[3].xyz;
@@ -260,7 +263,7 @@ function shadeMaterial({ light, slope }: Atlas): THREE.ShaderMaterial {
           at = uCast.xy * position.y * min(70.0, high * uCast.z) + vec2(-uCast.y, uCast.x) * position.x * wide * 1.25;
           vDark = uCast.w * far * cloudShade(foot.xz) * sunlit(4.0 + 16.0 * relief.xy);
         }
-        vDark *= 1.0 - smoothstep(290.0, 420.0, away);
+        vDark *= (1.0 - smoothstep(290.0, 420.0, away)) * (1.0 - gorgeAir(foot).a);
         vec2 lean = instanceMatrix[2].xy;
         if (position.z > 0.5) lean = 0.5 * (leanAt(foot.xz) + leanAt(foot.xz + at));
         vec4 seen = viewMatrix * vec4(foot.x + at.x, foot.y + dot(lean, at) + 0.04, foot.z + at.y, 1.0);

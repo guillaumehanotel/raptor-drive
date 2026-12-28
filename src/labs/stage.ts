@@ -69,6 +69,8 @@ export class Stage implements Arena {
   clock = 0;
   /** 0..1: the headlights, whatever the hour, for whoever is under a rock. Null: as the day wants. */
   beams: number | null = null;
+  private beam?: THREE.SpotLight;
+  private readonly spread = { full: 0, shown: 0 };
   /** Of whoever looks from the driver's seat: still, here. */
   private readonly head = new Head();
   private dashboard: Dashboard | null = null;
@@ -93,6 +95,7 @@ export class Stage implements Arena {
     readonly sound: WorldAudio, readonly audio: GameAudio, readonly ears: Ears, readonly follow: FollowCamera, readonly vehicle: Vehicle, readonly hero: Hero, private readonly flames: Flames | null,
   ) {
     this.detail = new Detail(vehicle.body);
+    vehicle.body.traverse((o) => { if (o instanceof THREE.SpotLight) this.beam = o; });
     this.orbit = new Orbit(this.camera, renderer.domElement, (x, z) => ground.height(x, z));
     this.actions = new Actions(controls);
   }
@@ -288,6 +291,11 @@ export class Stage implements Arena {
     const eye = above ? orbit.target : focus;
     daylight.update(dt * (this.clock || 1e-6), eye);
     vehicle.lights.night = this.beams ?? Math.max(daylight.night, THREE.MathUtils.smoothstep(-SUN.y, -0.14, -0.03)); // on as the sun gets low, before it is dark
+    // Lit so early, they hardly show on the ground: full strength there would be a yellow pool with an edge, brighter than the sky.
+    // (The vehicle writes it at its own steps, and not at all when it sleeps.)
+    const { beam } = this;
+    if (beam && beam.intensity !== this.spread.shown) this.spread.full = beam.intensity;
+    if (beam) beam.intensity = this.spread.shown = this.spread.full * Math.max(this.beams ?? 0, THREE.MathUtils.lerp(0.2, 1, THREE.MathUtils.smoothstep(-SUN.y, 0.01, 0.16)));
     this.flames?.update(vehicle.boostLevel, daylight.night, dt);
     ground.follow(camera.position, above ? 8 : 2);
     daylight.place(ground.surface(camera.position.x, camera.position.z).biomes as ArrayLike<number>);
