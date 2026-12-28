@@ -23,16 +23,24 @@ function chiselled(b: Builder, [x0, y0, z0, x1, y1, z1]: Shape['bounds'], bites:
   const planes: [number, number, number, number][] = [], c = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], h = [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2];
   for (let k = 0; k < bites; k++) {
     // An edge more often than a corner: one of the three ways stays small.
-    const flat = Math.floor(b.random() * 3), n = [0, 1, 2].map((i) => (b.random() < 0.5 ? -1 : 1) * (i === flat ? b.between(0, 0.3) : b.between(0.5, 1))), l = Math.hypot(...n), u = n.map((v) => v / l);
+    const flat = Math.floor(b.random() * 3), n = [0, 1, 2].map((i) => (b.random() < 0.5 ? -1 : 1) * (i === flat ? (b.between(0, 0.35) * Math.min(...h)) / h[i] : b.between(0.5, 1))), l = Math.hypot(...n), u = n.map((v) => v / l);
     const out = ball ? Math.hypot(...u.map((v, i) => v * h[i])) : u.reduce((sum, v, i) => sum + Math.abs(v) * h[i], 0), at = u.reduce((sum, v, i) => sum + v * c[i], 0);
     planes.push([u[0], u[1], u[2], at + out - deep * b.between(0.35, 1.1) - (ball ? 0 : (out - Math.max(...u.map((v, i) => Math.abs(v) * h[i]))) * 0.12)]);
   }
   return facets(planes, everywhere);
 }
-export interface Rough { /** m, how round its edges are. */ round?: number; /** How many corners are gone. */ bites?: number; /** m, how much of each. */ deep?: number; cell?: number; uneven?: number }
+export interface Rough { /** m, how round its edges are. */ round?: number; /** How many corners are gone. */ bites?: number; /** m, how much of each. */ deep?: number; cell?: number; uneven?: number; /** How many blows its edges have taken. */ nicks?: number }
 /** Any block, worn: its edges round, some corners gone, its faces not quite flat. */
-export function worn(b: Builder, shape: Shape, { bites = 5, deep = 0.05, uneven = 0.008 }: Rough = {}): Shape {
-  const cut = bites ? meet(0.012, shape, chiselled(b, shape.bounds, bites, deep)) : shape;
+export function worn(b: Builder, shape: Shape, { bites = 5, deep = 0.05, uneven = 0.008, nicks = 2 }: Rough = {}): Shape {
+  let cut = bites ? meet(0.008, shape, chiselled(b, shape.bounds, bites, deep)) : shape;
+  if (nicks) {
+    // A blow on an edge, now and then: a small hollow with flat sides.
+    const [x0, y0, z0, x1, y1, z1] = shape.bounds, size = [x1 - x0, y1 - y0, z1 - z0], low = [x0, y0, z0], list = Array.from({ length: nicks }, () => {
+      const free = b.random() < 0.75 ? size.indexOf(Math.max(...size)) : Math.floor(b.random() * 3), at = [0, 1, 2].map((i) => low[i] + size[i] * (i === free ? b.between(0.08, 0.92) : i === 1 ? (b.random() < 0.75 ? 1 : 0) : b.random() < 0.5 ? 0 : 1)), s = b.between(0.04, 0.1);
+      return box(s * b.between(1, 2.2), s, s, 0.008).at(0, -s / 2, 0).at(at[0], at[1], at[2], b.random() * 3, b.between(-0.7, 0.7), b.between(-0.7, 0.7));
+    });
+    cut = carve(0.01, cut, ...list);
+  }
   return uneven ? cut.uneven(uneven, 0.28, seedOf(b), 2) : cut;
 }
 /** One stone standing on y = 0. */
@@ -148,7 +156,7 @@ export function patch([x, y, z]: P3, size: number, tall = 0.7, seed = 0): Shape 
 }
 /** Several bodies of one clay, their holes and their paint: a house without its doors. */
 export function adobeShape(plan: Adobe, seed = 1): { shape: Shape; scars: Shape | null; tools: Shape | null; trims: Shape | null } {
-  const { bodies, holes = [], more = [], cut = [], soft = 0.05, hand = 0.028, foot, scars = [], chips = 0 } = plan, tools: Shape[] = [...cut], add: Shape[] = [], trims: Shape[] = [], gone: Shape[] = [];
+  const { bodies, holes = [], more = [], cut = [], soft = 0.05, hand = 0.042, foot, scars = [], chips = 0 } = plan, tools: Shape[] = [...cut], add: Shape[] = [], trims: Shape[] = [], gone: Shape[] = [];
   let turn = seed * 1.37;
   const next = () => { turn = (turn * 9301 + 0.4973) % 1; return turn; };
   for (const { w, h, d, at = [0, 0, 0], yaw = 0, round: r = 0.22, batter = 0.1, parapet, worn: dips = 0 } of bodies) {
@@ -175,7 +183,7 @@ export function adobeShape(plan: Adobe, seed = 1): { shape: Shape; scars: Shape 
   let shape = fuse(0.09, ...add, ...more);
   shape = carve(soft, shape, ...tools);
   if (gone.length) shape = carve(0.018, shape, fuse(0, ...gone));
-  if (hand) shape = shape.wobble(hand, 1.7, seed).uneven(hand * 0.42, 0.75, seed + 3, 2);
+  if (hand) shape = shape.wobble(hand, 2.1, seed).uneven(hand * 0.36, 0.7, seed + 3, 2);
   const fallen = scars.length ? fuse(0, ...scars.map(({ at, size, tall }, k) => patch(at, size, tall, seed + k))) : null;
   if (fallen) shape = peel(shape, fallen, 0.04);
   const bare = fallen || gone.length ? fuse(0, ...(fallen ? [fallen] : []), ...gone.map((one) => one.grow(0.02))) : null;
@@ -222,7 +230,7 @@ export function claustra(w: number, h: number, thick = 0.2): { plate: Shape; hol
   // A drop along a ray, its round end outside, `wide` across there. It never leaves the plate.
   const ray = (a: number, from: number, to: number, wide: number) => { for (const s of a ? [-1, 1] : [1]) { const u = Math.sin(a) * s, v = Math.cos(a), k = wide * r * 0.5, far = Math.min(to * r, limit(u, v)) - k; if (far > from * r + k * 0.5) holes.push(drop([u * from * r, foot + v * from * r], k * 0.22, [u * far, foot + v * far], k)); } };
   ray(0, 0.2, 0.72, 0.17); ray(0.36, 0.24, 0.74, 0.18); ray(0.74, 0.28, 0.8, 0.19); ray(1.12, 0.3, 0.86, 0.19); ray(1.43, 0.34, 0.9, 0.14);
-  for (const [a, from, wide] of [[0.19, 0.76, 0.13], [0.56, 0.8, 0.15], [0.94, 0.9, 0.18], [1.29, 0.95, 0.15]] as const) ray(a, from, 2, wide);
+  for (const [a, from, wide] of [[0.19, 0.78, 0.17], [0.56, 0.82, 0.2], [0.94, 0.92, 0.22], [1.29, 0.98, 0.2]] as const) ray(a, from, 2, wide);
   const inside = rect(w - 0.06, h - 0.06, 0, h / 2, 0.12), all = both(...holes), flat: Flat = { box: all.box, d: (x, y) => Math.max(all.d(x, y), inside.d(x, y)) };
   return { plate: carve(0.016, prism(rect(w + 0.24, h + 0.24, 0, h / 2, 0.05), -thick, 0, 0.02), prism(flat, -thick - 0.1, 0.1, 0, 0.16, -thick * 0.5)), holes: flat };
 }
@@ -263,13 +271,13 @@ export function parapet(b: Builder, path: Path, { h = 0.92, thick = 0.4, bay = 0
   for (let k = 0; k < count; k++) {
     // From one pier to the next: its joints are in the middle of the piers.
     const s = (k + 0.5) * step, one = carve(0.035, box(step - 0.01, under + 0.35, thick, 0.022).at(0, -0.35, 0), prism(hole, -thick, thick, 0, 0.22, 0.02), prism(hole, -thick, thick, 0, 0.22, 0.02).at(0, 0, 0, Math.PI)).at(s, 0, 0);
-    b.clay(worn(b, one, { bites: 0, uneven: 0.011 }).wobble(0.014, 0.8, seed).bend(path), { ...look, color: tinted(b, look.color, 0.05) }, { cell: 0.05, error: 0.005, care: CARE, among: around, bump: 0.08, floor: -0.3 });
+    b.clay(worn(b, one, { bites: 0, uneven: 0.011, nicks: 1 }).wobble(0.014, 0.8, seed).bend(path), { ...look, color: tinted(b, look.color, 0.05) }, { cell: 0.05, error: 0.007, care: CARE, among: around, bump: 0.08, floor: -0.3 });
   }
   // The coping has its own joints: longer stones, their backs round, sagging a little.
   const stones = Math.max(1, Math.round(path.long / 1.05)), run = path.long / stones;
   for (let k = 0; k < stones; k++) {
-    const half = thick / 2 + 0.06, back = (half * half + 0.0081) / 0.18, own = meet(0.035, box(run - 0.014, 0.21, half * 2, 0.035), prism(round(back, 0, 0.215 - back), -run, run).at(0, 0, 0, Math.PI / 2));
-    b.clay(worn(b, own, { bites: 5, deep: 0.05, uneven: 0.012 }).at((k + 0.5) * run, under - 0.005 + b.between(-0.006, 0.006), 0).bend(path), { ...cap, color: tinted(b, cap.color, 0.06) }, { cell: 0.05, error: 0.005, care: CARE, bump: 0.08 });
+    const half = thick / 2 + 0.06, back = (half * half + 0.003) / 0.11, own = meet(0.03, box(run - 0.014, 0.21, half * 2, 0.026), prism(round(back, 0, 0.215 - back), -run, run).at(0, 0, 0, Math.PI / 2));
+    b.clay(worn(b, own, { bites: 7, deep: 0.055, uneven: 0.01, nicks: 4 }).at((k + 0.5) * run, under - 0.005 + b.between(-0.006, 0.006), 0).bend(path), { ...cap, color: tinted(b, cap.color, 0.06) }, { cell: 0.05, error: 0.005, care: CARE, bump: 0.08 });
   }
   if (ends) for (const s of [0, path.long]) { const { at, yaw } = path.spot(s); b.at([at[0], at[1] - 0.3, at[2]], yaw, () => { stone(b, 0.62, h + 0.3, thick + 0.2, { ...look, color: tinted(b, look.color, 0.04) }, { round: 0.07, bites: 6, deep: 0.07 }); b.at([0, h + 0.29, 0], 0, () => stone(b, 0.74, 0.17, thick + 0.32, { ...cap, color: tinted(b, cap.color, 0.04) }, { round: 0.065, bites: 5 })); }); }
 }
@@ -291,7 +299,7 @@ export function bridge(b: Builder, long: number, wide: number, { rise = 0.75, sp
     const shares = Array.from({ length: parts }, () => b.between(0.7, 1.3)), sum = shares.reduce((a, c) => a + c, 0);
     for (const share of shares) {
       const d = ((wide - 0.02) * share) / sum, { at, yaw } = middle.spot(s + w / 2), { at: next } = middle.spot(s + w), { at: last } = middle.spot(s), pitch = Math.atan2(next[1] - last[1], w), zz = z + d / 2;
-      b.at([at[0] + Math.sin(yaw) * zz, at[1] - 0.12 + b.between(-0.008, 0.008), at[2] + Math.cos(yaw) * zz], yaw, () => stone(b, w - 0.018, 0.14, d - 0.018, { ...slab, color: tinted(b, slab.color, 0.09) }, { round: 0.03, bites: 5, deep: 0.05, cell: 0.05, uneven: 0.007 }), 0, pitch);
+      b.at([at[0] + Math.sin(yaw) * zz, at[1] - 0.12 + b.between(-0.008, 0.008), at[2] + Math.cos(yaw) * zz], yaw, () => stone(b, w - 0.018, 0.14, d - 0.018, { ...slab, color: tinted(b, slab.color, 0.09) }, { round: 0.022, bites: 6, deep: 0.05, cell: 0.05, uneven: 0.007 }, { error: 0.006 }), 0, pitch);
       z += d;
     }
     s += w;
@@ -305,7 +313,7 @@ export function kerb(b: Builder, path: Path, { wide = 0.32, h = 0.16, each = 0.7
 /** Flat stones of every shape, close together: a yard. Within a rectangle about the origin, where `inside` says so. */
 export function flags(b: Builder, w: number, d: number, { size = 0.75, look = { color: 0xb88b74, kind: 'stone' } as Look, inside }: { size?: number; look?: Look; inside?: (x: number, z: number) => boolean } = {}): void {
   const nx = Math.ceil(w / size) + 2, nz = Math.ceil(d / size) + 2, seeds: P2[] = [];
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) seeds.push([(i - nx / 2 + 0.5 + (j % 2 ? 0.25 : -0.25) + b.between(-0.3, 0.3)) * size, (j - nz / 2 + 0.5 + b.between(-0.3, 0.3)) * size]);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) seeds.push([(i - nx / 2 + 0.5 + (j % 2 ? 0.25 : -0.25) + b.between(-0.42, 0.42)) * size, (j - nz / 2 + 0.5 + b.between(-0.42, 0.42)) * size]);
   seeds.forEach(([x, z], k) => {
     if (Math.abs(x) > w / 2 || Math.abs(z) > d / 2 || (inside && !inside(x, z))) return;
     let ring: P2[] = [[x - size * 1.4, z - size * 1.4], [x + size * 1.4, z - size * 1.4], [x + size * 1.4, z + size * 1.4], [x - size * 1.4, z + size * 1.4]];
@@ -357,22 +365,29 @@ export function oven(r = 0.9): Shape {
 // --- Rock ---------------------------------------------------------------------------------------------------------
 
 /** Sandstone as it stands: tall buttresses parted by fissures, all cut by the same beds, thick ones that bulge and thin ones that the wind has eaten. Along x, `w` long, about `h` high, its face about z = 0, the rock behind it. `lean`: m, how far each height stands out. */
-export function cliffShape(b: Builder, w: number, h: number, { deep = 3, bed = 2.3, column = 5, rough = 0.9, lean = () => 0 }: { deep?: number; bed?: number; column?: number; rough?: number; lean?: (t: number, x: number) => number } = {}): { shape: Shape; beds: number[] } {
+export function cliffShape(b: Builder, w: number, h: number, { deep = 3, bed = 3, column = 7, rough = 1.1, lean = () => 0 }: { deep?: number; bed?: number; column?: number; rough?: number; lean?: (t: number, x: number) => number } = {}): { shape: Shape; beds: number[]; /** z of what stands farthest back. */ back: number } {
   const blocks: Shape[] = [], beds: number[] = [-0.8];
-  for (let y = -0.8, k = 0; y < h * 1.15; k++) beds.push((y += bed * (k % 3 === 1 ? b.between(0.16, 0.26) : b.between(0.6, 1.5))));
+  for (let y = -0.8, k = 0; y < h * 1.2; k++) beds.push((y += bed * (k % 3 === 1 ? b.between(0.13, 0.22) : b.between(0.55, 1.5))));
+  let back = 0, top = h, before = 0;
   for (let x = -w / 2 - column * 0.3; x < w / 2;) {
-    const wide = column * b.between(0.45, 1.5), out = b.between(-rough, rough), top = h * b.between(0.8, 1.1), yaw = b.between(-0.16, 0.16), middle = x + wide / 2;
-    for (let k = 0; k + 1 < beds.length && beds[k] < top; k++) {
-      const y = beds[k], tall = beds[k + 1] - y, thin = k % 3 === 1, r = Math.min(tall * 0.3, 0.34), parts = !thin && b.random() < 0.34 ? b.between(0.3, 0.7) : 1;
+    // Wide ones that come forward, narrow ones between them, farther back. Their tops go up and down together.
+    const wide = column * (before > 0 ? b.between(0.3, 0.7) : b.between(0.8, 1.5)), out = before > 0 ? -b.between(0.3, 1) * rough : b.between(0.1, 1) * rough, yaw = b.between(-0.13, 0.13), middle = x + wide / 2;
+    before = out;
+    top += (h * b.between(0.84, 1.1) - top) * 0.65;
+    for (let k = 0; k + 1 < beds.length && beds[k] + (beds[k + 1] - beds[k]) * 0.4 < top; k++) {
+      const y = beds[k], tall = beds[k + 1] - y, thin = k % 3 === 1, r = Math.min(tall * 0.3, 0.42), parts = !thin && wide > column * 0.8 && b.random() < 0.3 ? b.between(0.3, 0.7) : 1;
+      // Most beds follow the one below: a joint is a line there. A few have slid, or have lost their front.
+      const slid = thin ? -b.between(0.18, 0.5) : b.random() < 0.3 ? b.between(-0.7, 0.35) : b.between(-0.08, 0.08);
       for (const [from, to] of parts < 1 ? [[0, parts], [parts, 1]] : [[0, 1]]) {
-        const own = wide * (to - from), one = box(own + 0.22, tall + 0.2, deep * 2, r), step = lean(Math.max(0, y) / h, middle) + out + (thin ? -b.between(0.3, 0.6) : b.between(-0.22, 0.22));
-        blocks.push(meet(0.06, one, chiselled(b, one.bounds, thin ? 2 : 5, Math.min(0.75, tall * 0.4))).at(x + wide * ((from + to) / 2), y - 0.1, step - deep, yaw + b.between(-0.06, 0.06), b.between(-0.04, 0.04), b.between(-0.025, 0.025)));
+        const own = wide * (to - from), one = box(own + 0.5, tall + 0.24, deep * 2, r), step = lean(Math.max(0, y) / h, middle) + out + slid + (from ? b.between(-0.3, 0.1) : 0);
+        back = Math.min(back, step);
+        blocks.push(meet(0.05, one, chiselled(b, one.bounds, thin ? 2 : 6, Math.min(0.9, tall * 0.38))).at(x + wide * ((from + to) / 2), y - 0.12, step - deep, yaw + b.between(-0.03, 0.03), b.between(-0.03, 0.03), b.between(-0.012, 0.012)));
       }
     }
     x += wide;
   }
   const seed = seedOf(b);
-  return { shape: fuse(0.09, ...blocks).wobble(0.16, 2.6, seed).uneven(0.075, 1.5, seed + 2, 3, 3.2), beds };
+  return { shape: fuse(0.12, ...blocks).wobble(0.2, 3.1, seed).uneven(0.09, 1.7, seed + 2, 3, 3.2), beds, back };
 }
 /** The tints of the beds, one over the other. */
 export function strata(beds: number[], tints: number[], look: Look = { color: 0, kind: 'rock', wear: -0.05 }): Tone {
@@ -381,8 +396,8 @@ export function strata(beds: number[], tints: number[], look: Look = { color: 0,
 }
 const RED = [0xbd7354, 0xca8562, 0xb06650, 0xd29a78, 0xc07a5e];
 export function cliff(b: Builder, w: number, h: number, options: Parameters<typeof cliffShape>[3] & { tints?: number[]; cell?: number } = {}): void {
-  const { shape, beds } = cliffShape(b, w, h, options);
-  b.clay(shape, strata(beds, options.tints ?? RED), { cell: options.cell ?? Math.min(0.24, 0.1 + h * 0.007), error: 0.02, care: 0.6, among: ground(), floor: -0.2, bump: 0.15, within: [-LARGE * 4, -1, -(options.deep ?? 3) * 0.8, LARGE * 4, LARGE * 4, LARGE] });
+  const { shape, beds, back } = cliffShape(b, w, h, options);
+  b.clay(shape, strata(beds, options.tints ?? RED), { cell: options.cell ?? Math.min(0.24, 0.1 + h * 0.007), error: 0.02, care: 0.6, among: ground(), floor: -0.2, bump: 0.15, within: [-LARGE * 4, -1, back - 1.6, LARGE * 4, LARGE * 4, LARGE] });
 }
 /** One large rock, its foot in the ground: flat facets, soft ridges. */
 export function boulder(b: Builder, r = 1, look: Look = { color: 0xb8674a, kind: 'rock' }): void {

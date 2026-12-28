@@ -43,6 +43,8 @@ export interface Cast {
 const N = 8, S = N + 1, REACH = 0.62;
 /** Outward, how far one looks for what hides the sky, and how much each look counts. */
 const TAPS = [0.045, 0.12, 0.28, 0.6], SHARES = [0.2, 0.26, 0.28, 0.26];
+/** What a shape takes from itself, and what the ground takes from a wall: half of the sky is still there. */
+const OWN = 0.9, AMONG = 0.5;
 /** m that a normal turned by one counts for, among the errors. */
 const CARE = 1;
 /** m, how far from an edge its wear shows. */
@@ -125,7 +127,10 @@ function dense(shape: Shape, cell: number, among: Shape | undefined, [x0, y0, z0
       position.push3(x, y, z);
       normal.push3(gx, gy, gz);
       let open = 1;
-      for (let t = 0; t < TAPS.length; t++) { const h = TAPS[t], e = wide.d(x + gx * h, y + gy * h, z + gz * h); if (e < h) open -= SHARES[t] * (1 - Math.max(0, e) / h); }
+      for (let t = 0; t < TAPS.length; t++) {
+        const h = TAPS[t], px = x + gx * h, py = y + gy * h, pz = z + gz * h, e = 1 - Math.max(0, wide.d(px, py, pz)) / h, f = among ? AMONG * (1 - Math.max(0, among.d(px, py, pz)) / h) : 0, lost = e * OWN > f ? e * OWN : f;
+        if (lost > 0) open -= SHARES[t] * lost;
+      }
       const inner = near.d(x - gx * WORN, y - gy * WORN, z - gz * WORN);
       light.push3(open, Math.min(1, Math.max(0, (1 + inner / WORN) * 1.6 - 0.12)), 0);
     }
@@ -141,7 +146,7 @@ function dense(shape: Shape, cell: number, among: Shape | undefined, [x0, y0, z0
     const h = size / 2;
     for (let n = 0; n < 8; n++) go(i + (n & 1 ? h : 0), j + (n & 2 ? h : 0), k + (n & 4 ? h : 0), h, own, far);
   };
-  go(0, 0, 0, 2 ** Math.ceil(Math.log2(Math.max(nx, ny, nz, 1))), shape, among ? new Least(shape, among) : shape);
+  go(0, 0, 0, 2 ** Math.ceil(Math.log2(Math.max(nx, ny, nz, 1))), shape, shape);
 
   const p = position.list, index = new Ints(), places = new Int32Array(names.length * 3);
   for (let n = 0; n < slot.length; n++) if (slot[n] >= 0) { places[slot[n] * 3] = n % nx; places[slot[n] * 3 + 1] = Math.floor(n / nx) % ny; places[slot[n] * 3 + 2] = Math.floor(n / nx / ny); }
@@ -164,15 +169,6 @@ function dense(shape: Shape, cell: number, among: Shape | undefined, [x0, y0, z0
   if (told) { told.cells = names.length; told.dense = index.size / 3; told.felt = felt + count * 13; }
   return { position: p.slice(), normal: normal.list.slice(), cavity, edge, index: index.list.slice() };
 }
-/** The nearest of two: what hides the sky. */
-class Least {
-  steep: number; bounds;
-  constructor(private readonly a: Shape, private readonly b: Shape) { this.steep = Math.max(a.steep, b.steep); this.bounds = a.bounds; }
-  d(x: number, y: number, z: number): number { return Math.min(this.a.d(x, y, z), this.b.d(x, y, z)); }
-  focus(x: number, y: number, z: number, r: number): Shape { const e = this.b.d(x, y, z), a = this.a.focus(x, y, z, r); return e - r * this.b.steep > r ? a : (new Least(a, this.b.focus(x, y, z, r)) as unknown as Shape); }
-}
-interface Least extends Shape {}
-
 /** Cuts the triangles along the border of each zone, so that its line is as clean as the shape is. */
 function part(mesh: Dense, zones: Shape[]): { from: Dense; zone: Uint8Array } {
   let { index } = mesh, count = mesh.position.length / 3;
