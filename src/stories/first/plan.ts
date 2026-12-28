@@ -15,6 +15,13 @@ export const STARTS = { relay: { x: 5163, z: -210 }, after: { x: 5034, z: -193 }
 /** The great flower as seen from the east: the middle of its corolla, m, and half its height over the horizon there. */
 export const FLOWER = { x: 0, y: 118, z: 0, half: 15 } as const;
 
+/** Whether something as tall as a saguaro would stand there before the flower, for an eye in the telescope. */
+export function hides(x: number, z: number): boolean {
+  const dx = x - EYE.x, dz = z - EYE.z, far = -(dx * EYE.x + dz * EYE.z) / EYE.away; // the flower is at 0, 0
+  return far > -4 && far < 1400 && Math.abs(dx * EYE.z - dz * EYE.x) / EYE.away < 4 + 0.05 * far;
+}
+const EYE = { x: 5524.8, z: -299.1, away: Math.hypot(5524.8, 299.1) };
+
 /** Who waits for bread. `x`, `z`: where the loaf is given, in the frame of the place; `reach`: m, how close the truck must be for a loaf to be in his arms when he steps out. */
 export interface Stop { id: 'port-a-sec' | 'pneu-creve' | 'garage'; goal: string; reach: number }
 export const STOPS: readonly Stop[] = [

@@ -31,6 +31,8 @@ export class FollowCamera {
   readonly look = new THREE.Vector3();
   private glance = { x: 0, y: 0 };
   private head = { yaw: 0, pitch: 0 };
+  /** Something beside the driver draws his eyes, rad: added to where the head is turned. */
+  readonly drawn = { yaw: 0, pitch: 0 };
   private drift = 0;
   private time = 0;
   /** Seen by the driver. */
@@ -111,8 +113,8 @@ export class FollowCamera {
     const rush = THREE.MathUtils.smoothstep(Math.abs(speed), 12, FOV.speed);
     this.lens((this.bike ? 78 : SEAT.fov) + (SEAT.fast - SEAT.fov) * rush + BOOST.seatFov * boost, NEAR.inside, 1);
     this.drift += (towardTravel - this.drift) * (1 - Math.exp(-4 * dt));
-    const yaw = THREE.MathUtils.clamp(this.head.yaw - this.glance.x * GLANCE.yaw + this.drift, -SEAT.maxYaw, SEAT.maxYaw);
-    const pitch = THREE.MathUtils.clamp((this.bike ? -0.19 : SEAT.pitch) + this.head.pitch + head.nod - this.glance.y * GLANCE.pitch, -1.1, 0.9);
+    const yaw = THREE.MathUtils.clamp(this.head.yaw + this.drawn.yaw - this.glance.x * GLANCE.yaw + this.drift, -SEAT.maxYaw, SEAT.maxYaw);
+    const pitch = THREE.MathUtils.clamp((this.bike ? -0.19 : SEAT.pitch) + this.head.pitch + this.drawn.pitch + head.nod - this.glance.y * GLANCE.pitch, -1.1, 0.9);
     cabin.updateWorldMatrix(true, false);
     this.camera.position.copy(this.eye).add(head.offset).applyMatrix4(cabin.matrixWorld);
     // Cameras look along -Z, the truck along +Z.

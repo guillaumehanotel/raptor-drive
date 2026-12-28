@@ -5,6 +5,8 @@ import type { Prop, Props } from './set';
 
 /** Beside the driver of the old pickup, in its own frame: where one sits, and the window next to it. */
 const SEAT = new THREE.Vector3(-0.4, 1.12, -0.12), WINDOW = new THREE.Vector3(-0.86, 1.36, -0.02);
+/** Rad: on the seat, his face to whoever drives. */
+const TURNED = 0.95;
 /** m/s² that wake him: a bend taken fast, a hole, a wall. What he keeps of it, and how fast he forgets, 1/s. */
 const QUIET = 7, STIR = 0.0028, CALM = 0.011;
 /** From which he makes bubbles, then comes out of his jar, then of the window. */
@@ -59,7 +61,7 @@ export class Jar {
     if (where === 0) {
       if (pot.parent !== vehicle.shell) { vehicle.shell.add(pot); pot.rotation.set(0, 0, 0); }
       pot.position.copy(SEAT).setY(SEAT.y + 0.02);
-      pot.rotation.y = 0;
+      pot.rotation.y = TURNED;
     } else {
       if (pot.parent !== scene) scene.add(pot);
       const { hand_L: left, hand_R: right } = hero.figure.bones;

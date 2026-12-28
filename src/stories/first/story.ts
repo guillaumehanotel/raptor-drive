@@ -13,6 +13,7 @@ import type { Stage } from '../../labs/stage';
 import { onCue, type Memory, type PersonId, type Place } from '../../lore';
 import type { Ensemble } from '../../quarter/ensemble';
 import type { Relay } from '../../relay';
+import { smoothstep } from '../../noise';
 import { isMapKey } from '../../world-map';
 import { letters } from '../letters';
 import { deeds, memoryOf } from '../tale';
@@ -74,6 +75,8 @@ export class First implements Part {
   /** Seen from the seat until he is out of the workshop. */
   private seated = false;
   private wasOut = true;
+  /** s since he sat beside a jar, and looked at it; below 0 once that is done. */
+  private beside = -1;
   private giving: { stop: Stop; left: number } | null = null;
   /** m along the road. */
   private boothAt = 0;
@@ -255,6 +258,16 @@ export class First implements Part {
     if (this.coughs > 2) this.coughs = -1;
   }
 
+  /** His first look is for who sits beside him; then for the desert in the door. Whoever wants to leave looks ahead at once. */
+  private notice(dt: number): void {
+    const { stage: { follow, controls: { drive } } } = this;
+    if (this.beside < 0) return;
+    this.beside += drive.throttle || drive.reverse ? 5 * dt : dt;
+    const t = this.beside, k = this.seated ? smoothstep(0.25, 0.85, t) * smoothstep(2.9, 2.1, t) : 0;
+    follow.drawn.yaw = -1.8 * k; follow.drawn.pitch = -0.27 * k;
+    if (t > 2.9 || !this.seated) this.beside = -1;
+  }
+
   // --- The road ----------------------------------------------------------------------------------------------------
 
   private road(dt: number): void {
@@ -277,7 +290,7 @@ export class First implements Part {
   private look(): void {
     const { scope, memory: { known } } = this;
     if (!scope.open) return;
-    if (scope.seen > 0.7 && !this.talking) { if (!known.includes('phone.dede.city_seen')) { this.cue('city_seen', 'phone', true); scope.seen = 0.05; } else if (scope.seen > 3.2) this.cue('city_later', 'phone', true); }
+    if (scope.seen > 0.3 && !this.talking) { if (!known.includes('phone.dede.city_seen')) { this.cue('city_seen', 'phone', true); scope.seen = 0.05; } else if (scope.seen > 3.2) this.cue('city_later', 'phone', true); }
   }
 
   // --- The relay ---------------------------------------------------------------------------------------------------
@@ -414,12 +427,13 @@ export class First implements Part {
       this.wasOut = hero.out;
       if (!hero.out) {
         // From his seat as long as there is a wall behind him: the jar beside him, the desert in the door.
-        if (step === 'call') { this.coughs = 0; if (this.home?.under(vehicle.body.position)) { stage.follow.inside = true; this.seated = true; } }
+        if (step === 'call') { this.coughs = 0; if (this.home?.under(vehicle.body.position)) { stage.follow.inside = true; this.seated = true; this.beside = 0; } }
         if (this.relay?.jar === 1) this.relay.jar = 0;
         if (this.batch === 'arms') this.load();
       }
     }
     this.cough(dt);
+    this.notice(dt);
     if (this.seated && (hero.out || this.fromGarage > 11)) { this.seated = false; stage.follow.inside = localStorage.getItem('raptor-drive:inside') === '1'; if (!hero.out) stage.follow.recenter(); }
     if (step === 'call') this.garage();
     else if (step === 'road') this.road(dt);

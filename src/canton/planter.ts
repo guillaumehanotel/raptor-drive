@@ -1,5 +1,6 @@
 import { fbm, perlin, random, smoothstep } from '../noise';
 import { swept } from '../stories/dam/plan';
+import { hides } from '../stories/first/plan';
 import type { CantonLand } from './land';
 import { FURNITURE, OUTSKIRTS, PLACES, SIGNS, WRECKS } from './plan';
 import type { Line } from './roads';
@@ -57,10 +58,11 @@ export class Planter {
       if (steep > 0.3) { if (roll < 0.34 * smoothstep(0.25, 0.7, steep)) { const r = 0.8 + 3.4 * size ** 3; if (free > r + 2) lay(pick < 0.4 ? 'block' : pick < 0.75 ? 'slab' : 'round', r, 0.3); continue; } if (steep > 0.62) continue; }
       if (dune > 0.5) { if (roll < 0.05) this.put('sage', x, y, z, 0.8 + 0.7 * size, yaw, this.leaf(pick, 0.5)); continue; }
       const rocky = smoothstep(0.62, 0.95, stones);
-      if (roll < 0.014 * rocky + 0.0016) { const r = 3 + 7 * size * size; if (free > r * 1.6 + 4 && land.steep(x + 20, z) < 0.45 && !swept(x, z, 2.4 * r) && !this.piped(x, z, r + 4)) { this.scene(x, z, r, i * 7 + j); continue; } }
+      if (roll < 0.014 * rocky + 0.0016) { const r = 3 + 7 * size * size; if (free > r * 1.6 + 4 && land.steep(x + 20, z) < 0.45 && !swept(x, z, 2.4 * r) && !this.piped(x, z, r + 4) && !hides(x, z)) { this.scene(x, z, r, i * 7 + j); continue; } }
       if (roll > 0.955 - 0.1 * rocky && roll < 0.965) { const r = 0.7 + 2.6 * size ** 3; if (free > r + 1) lay(pick < 0.45 ? 'block' : pick < 0.7 ? 'slab' : 'round', r, 0.32); continue; }
       const wet = 1 + 1.1 * wash;
       if (roll < 0.1 * plants * grove && free > 5) {
+        if (hides(x, z)) continue;
         const kind = random(i, j, 7), high = y > 60 ? 0.35 : 0.72;
         if (kind < high) this.put(pick < 0.4 ? 'saguaro_a' : pick < 0.75 ? 'saguaro_c' : 'saguaro_d', x, y - 0.1, z, 2.3 + 2 * size, yaw);
         else if (kind < high + 0.2) this.put('joshua_b', x, y - 0.1, z, 2.2 + 1.5 * size, yaw);
@@ -136,7 +138,7 @@ export class Planter {
     // Now a rock, now a grove, on one side then the other: the road is never bare for long, nor full on both sides.
     for (const road of land.roads.lines) if (road.kind !== 'rail') for (let s = 40, k = 0, side = 1; s < road.long - 60; s += (road.kind === 'track' ? 120 : 75) + 110 * random(k, 1, 62), k++, side *= random(k, 2, 62) < 0.7 ? -1 : 1) {
       const r = 2.2 + 6.5 * random(k, 3, 62 + road.rank) ** 1.7, p = road.beside(s, side * (road.half + 6 + r * 1.5 + 16 * random(k, 4, 62) ** 2)), steep = land.steep(p.x, p.z);
-      if (road.spanAt(road.at(s).k) || land.salt(p.x, p.z) > 0.1 || land.dune(p.x, p.z) > 0.4 || steep > 0.6 || this.taken(p.x, p.z, r + 8) || this.piped(p.x, p.z, r * 1.2 + 3) || SIGNS.some(({ at: [x, z] }) => Math.hypot(x - p.x, z - p.z) < 70)) continue;
+      if (road.spanAt(road.at(s).k) || land.salt(p.x, p.z) > 0.1 || land.dune(p.x, p.z) > 0.4 || steep > 0.6 || this.taken(p.x, p.z, r + 8) || hides(p.x, p.z) || this.piped(p.x, p.z, r * 1.2 + 3) || SIGNS.some(({ at: [x, z] }) => Math.hypot(x - p.x, z - p.z) < 70)) continue;
       this.scene(p.x, p.z, r, Math.round(s) + road.rank * 977, into);
     }
     for (const { type, x, z, heading, size = 1, sink = 0 } of WRECKS) put(type, x, land.height(x, z) - sink, z, heading, 0, 1, WHITE, size);

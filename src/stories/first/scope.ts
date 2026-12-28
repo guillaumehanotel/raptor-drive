@@ -49,7 +49,7 @@ export class Scope {
   enter(): void {
     const { stage: { camera, controls, sound }, back } = this;
     this.open = true; this.seen = 0; this.pressed = true;
-    this.yaw = LEFT; this.pitch = -0.012;
+    this.yaw = LEFT; this.pitch = 0;
     this.keys.clear();
     back.at.copy(camera.position); back.turn.copy(camera.quaternion); back.fov = camera.fov;
     controls.enabled = false;
@@ -61,7 +61,7 @@ export class Scope {
   shows(): boolean {
     const { stage: { camera }, spot, height } = this, { position: from } = camera;
     spot.set(FLOWER.x, FLOWER.y, FLOWER.z).project(camera);
-    if (spot.z > 1 || Math.hypot(spot.x * camera.aspect, spot.y) > (this.open ? 0.62 : 0.8)) return false;
+    if (spot.z > 1 || Math.hypot(spot.x * camera.aspect, spot.y) > (this.open ? 0.5 : 0.8)) return false;
     const away = Math.hypot(FLOWER.x - from.x, FLOWER.z - from.z), tall = FLOWER.half / away / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     if (tall < 0.03) return false;
     for (let d = 60; d < away - 300; d += 45) { const t = d / away; if (height(from.x + (FLOWER.x - from.x) * t, from.z + (FLOWER.z - from.z) * t) > from.y + (FLOWER.y - from.y) * t) return false; }
