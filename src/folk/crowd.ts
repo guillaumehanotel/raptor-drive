@@ -349,6 +349,7 @@ export class Crowd {
       sphere.center.set(at.x, at.y + 0.6, at.z);
       // Out of sight but close: the shadow may still be seen.
       if (away > NEAR || (away > 9 && !frustum.intersectsSphere(sphere))) { person.fresh = false; continue; }
+      if (passer && this.hides(person, camera, passer)) { person.fresh = false; continue; }
       if (!rests || !person.fresh) this.write(person, since);
       person.fresh = true;
       this.show(kind, slot, away);
@@ -362,6 +363,17 @@ export class Crowd {
     const rows = Math.max(32, Math.ceil(people.length / 32) * 32);
     if (this.joints.value.image.height < rows) { this.joints.value.dispose(); this.joints.value = this.table(rows); }
     this.joints.value.needsUpdate = true;
+  }
+  /** Between the eye and the one it follows, one steps aside; whoever is still in the way is not drawn: never a hat as wide as the street. */
+  private hides(person: Person, { position: eye }: THREE.Camera, { at: to }: Passer): boolean {
+    const { at } = person, wx = to.x - eye.x, wz = to.z - eye.z, long = wx * wx + wz * wz, dx = at.x - eye.x, dz = at.z - eye.z;
+    if (long < 0.5 || long > 400 || eye.y > at.y + 2.6) return false;
+    const t = (dx * wx + dz * wz) / long;
+    if (t < -0.15 || t > 0.86) return false;
+    const far = Math.sqrt(long), aside = (dx * wz - dz * wx) / far, near = Math.abs(aside);
+    if (near < 1.35 && t > 0.05 && person.pace > 0.2) { const side = aside < 0 ? -1 : 1; person.push.set((wz / far) * side, (-wx / far) * side).multiplyScalar(1.1); }
+    // Close to the eye the picture is narrow: half a metre there hides a house.
+    return near < 0.42 + 0.3 * person.build[0] * person.size - 0.1 * t || dx * dx + dz * dz < 1.44;
   }
   /** Who is with somebody: the closest one in front of them, seated beside them, or whose hands they reach for. */
   private meet(person: Person): void {
