@@ -1,0 +1,124 @@
+import * as THREE from 'three';
+import { tinted, worn } from '../architecture/clay/masonry';
+import { box, capsule, carve, cylinder, ellipsoid, fuse, lathe, outline, prism, type Flat } from '../architecture/clay/sdf';
+import { curve, type Builder, type Look, type P2, type P3 } from '../architecture/mesh';
+import { boards, HUE, timber } from './fittings';
+
+/** What the baths, the market, the hotel and the notary share: things of water, of roots and of trade. */
+const TAU = Math.PI * 2, H = HUE;
+const WOOD: Look = { color: H.wood, kind: 'wood', wear: 0.12, ghost: true }, IRON: Look = { color: H.iron, kind: 'metal', wear: 0.18, ghost: true };
+export const WATER: Look = { color: 0x3fb8bd, kind: 'water', ghost: true };
+const mixed = (a: number, c: number, t: number): number => new THREE.Color(a).lerp(new THREE.Color(c), t).getHex();
+
+// --- Water --------------------------------------------------------------------------------------------------------
+
+/** Still or running, flat: a ring or a piece of one about the origin. `from`, `to`: rad, 0 = +z, turning toward +x. */
+export function pool(b: Builder, r0: number, r1: number, from = 0, to = TAU, look: Look = WATER): void {
+  b.sheet((u, v) => { const a = from + (to - from) * u, r = r0 + (r1 - r0) * (1 - v); return [Math.sin(a) * r, 0, Math.cos(a) * r]; }, Math.max(4, Math.round((to - from) * 7)), 1, 0.02, look);
+}
+/** Falls from the origin: a cord of several strands that opens as it goes down, white where it breaks. */
+export function fall(b: Builder, h: number, r = 0.12, strands = 6, push = 0): void {
+  for (let k = 0; k < strands; k++) {
+    const a = (k / strands) * TAU + b.random(), own = r * b.between(0.35, 0.95), long = h * b.between(0.9, 1), wide = r * b.between(0.35, 0.62);
+    b.tube(Array.from({ length: 7 }, (_, n) => { const t = n / 6, out = own * (0.55 + 0.75 * t); return [Math.sin(a) * out, -long * t ** 1.4, Math.cos(a) * out + push * Math.sqrt(t)] as P3; }), (t) => wide * (0.7 + 0.45 * t), 6, { color: k % 3 ? 0x9fe0e0 : 0xf2fbf7, kind: 'plain', wear: -0.3, ghost: true }, false);
+  }
+  b.at([0, -h, push], 0, () => { for (let k = 0; k < 9; k++) { const a = k * 2.4, d = r * b.between(0.8, 2.6), s = r * b.between(0.18, 0.5); b.at([Math.sin(a) * d, 0, Math.cos(a) * d], 0, () => b.lathe([[s * 1.2, 0], [s, s * 0.5], [0, s * 0.8]], 7, { color: 0xe6f6f2, kind: 'plain', ghost: true, fine: true })); } });
+}
+/** A thick thread of water from high up: glassy cords that twist, thin out and break into beads, foam where it lands. */
+export function cascade(b: Builder, h: number, r = 0.18, cords = 13): void {
+  for (let k = 0; k < cords; k++) {
+    const a = k * 2.399, own = r * Math.sqrt((k + 0.5) / cords), from = b.between(0, 0.08), to = k < 4 ? 1 : b.between(0.45, 1), wide = r * b.between(0.1, 0.24), turn = b.between(-0.7, 0.7), white = k % 3 === 0;
+    b.tube(Array.from({ length: 12 }, (_, n) => { const t = from + ((to - from) * n) / 11, out = own * (1 - 0.35 * Math.sin(Math.min(1, t * 1.6) * Math.PI) + 0.7 * t * t), w = a + turn * t + 0.25 * Math.sin(t * 9 + k); return [Math.sin(w) * out, -h * t, Math.cos(w) * out] as P3; }), (t) => wide * (0.55 + 0.45 * Math.sin(t * 14 + k)) * (1 - 0.55 * t * t) + 0.004, 6, { color: white ? 0xf4fffb : 0x8fe3e2, kind: white ? 'plain' : 'water', wear: -0.3, ghost: true }, false);
+    if (to < 1) for (let n = 1; n < 6; n++) { const t = to + n * 0.07; if (t > 0.97) break; const w = a + turn * t, out = own * (1 + 0.7 * t * t); b.at([Math.sin(w) * out, -h * t, Math.cos(w) * out], 0, () => b.lathe([[0, -0.07], [wide * 0.6, -0.03], [wide * 0.5, 0.03], [0, 0.09]], 6, { color: 0xd9f7f3, kind: 'plain', wear: -0.3, ghost: true, fine: true })); }
+  }
+  // Rings that go away, and foam.
+  b.at([0, -h + 0.012, 0], 0, () => {
+    for (const [q, w] of [[1.7, 0.05], [2.9, 0.035], [4.4, 0.022]]) b.sheet((u, v) => { const a = u * TAU, own = r * q * (1 + 0.012 * Math.sin(a * 3 + q)) + w * (0.5 - v); return [Math.sin(a) * own, 0, Math.cos(a) * own]; }, 44, 1, 0.006, { color: 0x8fdcd6, kind: 'plain', wear: -0.3, ghost: true, fine: true });
+    for (let k = 0; k < 16; k++) { const a = k * 2.399, d = r * (0.5 + 1.1 * Math.sqrt(k / 16)), s = r * b.between(0.2, 0.5); b.at([Math.sin(a) * d, 0, Math.cos(a) * d], 0, () => b.lathe([[s, 0], [s * 0.8, s * 0.16], [0, s * 0.24]], 7, { color: 0xf2fffb, kind: 'plain', wear: -0.3, ghost: true, fine: true })); }
+  });
+}
+/** What a wet foot of five roots leaves on a stone, its toes toward +z. */
+export function footprint(b: Builder, color: number = 0x6d4c42): void {
+  for (const a of [-0.75, -0.36, 0, 0.36, 0.75]) b.at([0, 0, 0], a, () => b.at([0, 0, 0], 0, () => b.slab([[-0.013, -0.03], [0.013, -0.03], [0.017, 0.07], [0, 0.125 - Math.abs(a) * 0.03], [-0.017, 0.07]].map(([x, y]) => [x, -y] as P2), 0.003, { color, kind: 'plain', bevel: 0, front: true, ghost: true, fine: true }), -Math.PI / 2));
+}
+/** A great leaf of beaten copper from the origin along +z: ribs, a rolled edge, rust along the middle. */
+export function copperLeaf(b: Builder, long: number, wide: number, { lift = 0.3, droop = 0.5, cup = 0.16, color = H.copper as number }: { lift?: number; droop?: number; cup?: number; color?: number } = {}): void {
+  const half = (v: number) => wide * 0.5 * Math.sin(Math.PI * Math.min(1, 0.12 + 0.88 * v) ** 0.85) ** 0.75 + 0.02, line = (v: number): P2 => [v * long, lift * Math.sin(v * 2.2) * long - droop * v * v * long * 0.8];
+  const at = (u: number, v: number, off = 0): P3 => { const s = u * 2 - 1, [z, y] = line(v), w = half(v); return [-s * w, y + cup * s * s * w * 2 + 0.012 * Math.cos(s * 14) + off, z]; };
+  b.sheet((u, v) => at(u, v), 12, 10, 0.02, { color: tinted(b, color, 0.06), kind: 'copper', wear: 0.25, ghost: true }, { color: H.oxide, kind: 'copper' });
+  b.tube(Array.from({ length: 11 }, (_, k) => at(0.5, k / 10, 0.01)), (t) => 0.05 * (1 - 0.7 * t), 6, { color: H.oxide, kind: 'copper', ghost: true });
+}
+
+// --- Things people leave ------------------------------------------------------------------------------------------
+
+/** One boot, its toe toward +z. */
+export function boot(b: Builder, kind = 0, color: number = 0x6a4128): void {
+  const [tall, r] = [[0.24, 0.055], [0.15, 0.062], [0.34, 0.05]][kind % 3], s = 0.13;
+  b.clay(carve(0.008, fuse(0.03, capsule([0, 0.05, 0], [0.004, tall, -0.012], r, r * 1.12), ellipsoid(0.06, 0.05, 0.1).at(0, 0.045, s * 0.5), box(0.115, 0.03, 0.24, 0.012).at(0, 0, s * 0.35)), cylinder(r * 0.82, 0.3).at(0, tall - 0.02, -0.012)), (_, y) => ({ color: y < 0.028 ? 0x3a251a : y > tall - 0.01 ? mixed(color, 0xe8c79a, 0.3) : color, kind: 'plain', wear: 0.2, ghost: true }), { cell: 0.03, error: 0.008, care: 0.2, floor: 0 });
+}
+export function boots(b: Builder, kind = 0, color = 0x6a4128, apart = 0.075): void { const name = `boot${kind}${color}`; for (const s of [-1, 1]) b.at([s * apart, 0, 0], s * 0.12 + b.between(-0.15, 0.15), () => b.stamp(name, (o) => boot(o, kind, color))); }
+/** A sock for a foot of five roots, hung by its top at the origin. */
+export function rootSock(b: Builder, color: number, stripe: number, s = 1): void {
+  const spread = [-0.5, -0.24, 0, 0.24, 0.5];
+  b.clay(fuse(0.025, prism(outline([[-0.055, 0], [0.055, 0], [0.065, -0.17], [-0.065, -0.17]]), -0.016, 0.016, 0.012), ...spread.map((a, k) => capsule([a * 0.09, -0.17, 0], [Math.sin(a) * 0.15, -0.17 - Math.cos(a) * (0.12 + 0.03 * (k % 2)), 0.012 * (k % 2)], 0.02, 0.011))), (_, y) => ({ color: y > -0.03 || Math.sin(y * 70) > 0.35 ? stripe : color, kind: 'cloth', ghost: true }), { cell: 0.016, error: 0.003, care: 0.3 });
+  void s;
+}
+/** Washing between two points: what each thing is, in order. Shirts, cloths, socks with five toes. */
+export function washing(b: Builder, from: P3, to: P3, list: readonly ('shirt' | 'cloth' | 'sock' | 'none')[], sag = 0.22, colors: readonly number[] = [H.linen, 0xb9583f, 0x7d94a8, 0xd9b36a, 0xe6d6bd]): void {
+  const at = (t: number): P3 => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t - sag * 4 * t * (1 - t), from[2] + (to[2] - from[2]) * t], yaw = Math.atan2(-(to[2] - from[2]), to[0] - from[0]);
+  b.tube(Array.from({ length: 13 }, (_, k) => at(k / 12)), 0.009, 4, { color: 0x8a6a48, kind: 'straw', ghost: true });
+  list.forEach((what, k) => { if (what === 'none') return; const t = (k + 0.7) / (list.length + 0.4), c = colors[(k * 2 + 1) % colors.length], lean = b.between(-0.14, 0.14); b.at(at(t), yaw, () => {
+    if (what === 'sock') { for (const s of [-0.08, 0.08]) b.at([s, 0, 0], 0, () => rootSock(b, c, k % 2 ? 0xa83a2c : 0xefd9ae), 0, lean * 0.5 + s * 0.4); }
+    else if (what === 'cloth') { const w = b.between(0.36, 0.5), h = b.between(0.4, 0.62), p = b.random() * 9; b.sheet((u, v) => [(u - 0.5) * w * (1 - 0.06 * v), 0.02 - v * h - 0.03 * Math.sin(u * Math.PI) * (1 - v), 0.05 * Math.sin(u * 7 + p) * v + lean * v * 0.4], 7, 6, 0.012, { color: c, kind: 'cloth', ghost: true }, undefined, (_, v) => (v > 0.8 && v < 0.92 ? H.red : c)); }
+    else { const w = 0.3, p = b.random() * 9, ring: P2[] = [[-w / 2, -0.46], [w / 2, -0.44], [w / 2, -0.17], [w / 2 + 0.13, -0.24], [w / 2 + 0.18, -0.12], [w / 2 - 0.02, 0.0], [0.06, 0.02], [0, -0.03], [-0.06, 0.02], [-w / 2 + 0.02, 0.0], [-w / 2 - 0.18, -0.12], [-w / 2 - 0.13, -0.24], [-w / 2, -0.17]]; b.at([0, 0, 0.01], 0, () => b.slab(ring, 0.03, { color: c, kind: 'cloth', soft: true, bevel: 0.012, ghost: true }), lean, 0.04 * Math.sin(p)); }
+    for (const s of what === 'sock' ? [-0.08, 0.08] : [-0.13, 0.13]) b.at([s, 0.02, 0.012], 0, () => b.box(0.018, 0.05, 0.02, { color: 0xb98548, kind: 'wood', bevel: 0.004, ghost: true, fine: true }));
+  }); });
+}
+/** A stool of three legs. */
+export function stool(b: Builder, h = 0.4, r = 0.17, color: number = H.wood): void {
+  b.at([0, h - 0.05, 0], 0, () => b.lathe([[r * 0.9, 0], [r, 0.015], [r, 0.04], [r * 0.86, 0.052], [0, 0.046]], 14, { color: tinted(b, color), kind: 'wood', wear: 0.15 }));
+  for (let k = 0; k < 3; k++) { const a = (k / 3) * TAU + 0.4; b.tube([[Math.sin(a) * r * 1.05, 0, Math.cos(a) * r * 1.05], [Math.sin(a) * r * 0.55, h - 0.04, Math.cos(a) * r * 0.55]], 0.024, 6, { ...WOOD, color }); }
+}
+/** A big jar for water, the fan of the town painted on its belly. */
+export function jar(b: Builder, h = 0.9, color: number = 0x3b4a9a, { fan = true, lid = false }: { fan?: boolean; lid?: boolean } = {}): void {
+  const r = h * 0.4, seed = Math.floor(b.random() * 99), wall = (y: number) => { const t = y / h; return r * (0.62 + 0.62 * Math.sin(Math.min(1, t / 0.86) * 2.35 + 0.12) ** 1.2 * (t < 0.86 ? 1 : 0) + (t >= 0.86 ? 0.13 : 0)); };
+  void wall;
+  const own: P2[] = [[0, 0], [r * 0.6, 0], [r * 0.82, h * 0.16], [r, h * 0.42], [r * 0.98, h * 0.6], [r * 0.78, h * 0.78], [r * 0.6, h * 0.86], [r * 0.6, h * 0.91], [r * 0.7, h * 0.95], [r * 0.68, h], [0, h]];
+  b.clay(carve(0.02, lathe(outline(own)).uneven(0.008, 0.3, seed), cylinder(r * 0.52, h).at(0, h * 0.8, 0)), (x, y, z) => {
+    if (y < h * 0.13) return { color: 0xb5663f, kind: 'terracotta', wear: 0.12 };
+    if (fan && z > 0) { const u = x / r, v = (y - h * 0.3) / r, d = Math.hypot(u, v), a = Math.atan2(u, v), k = Math.round(a / 0.42); if (Math.abs(k) <= 3 && d > 0.2 && d < 0.95 - 0.06 * Math.abs(k) && Math.abs(a - k * 0.42) * d < 0.115 * Math.sin(((d - 0.2) / 0.75) * Math.PI) + 0.01) return { color: H.ivory, kind: 'terracotta', wear: 0.08 }; }
+    return { color, kind: 'terracotta', wear: 0.12 };
+  }, { cell: 0.034, error: 0.0035, care: 0.5, floor: 0 });
+  if (lid) b.at([0, h, 0], 0, () => b.lathe([[r * 0.74, 0], [r * 0.72, 0.03], [r * 0.2, 0.08], [r * 0.12, 0.1], [r * 0.16, 0.14], [0, 0.16]], 14, { color, kind: 'terracotta', wear: 0.1, ghost: true }));
+}
+/** A cone of earth, poured there an hour ago, on a cloth or in a tray. */
+export function mound(b: Builder, r: number, h: number, color: number): void {
+  b.clay(lathe({ box: [-r, 0, r, h], d: (x, y) => Math.max((x - r * (1 - (y / h) ** 0.8)) * 0.7, -y) }).uneven(r * 0.07, r * 0.35, Math.floor(b.random() * 99), 2), { color, kind: 'sand', ghost: true }, { cell: r / 5, error: 0.006, care: 0.4, floor: 0 });
+}
+/** Steps, a floor, a shelf: thick planks along x, laid across, not one like the next. Their tops at y = 0. */
+export function planks(b: Builder, w: number, d: number, color: number = H.wood, each = 0.2, thick = 0.05): void {
+  const count = Math.max(1, Math.round(d / each));
+  for (let k = 0; k < count; k++) b.at([b.between(-0.02, 0.02), -thick, ((k + 0.5) / count - 0.5) * d], b.between(-0.006, 0.006), () => b.box(w + b.between(-0.05, 0.05), thick, d / count - 0.012, { color: tinted(b, color, 0.12), kind: 'wood', wear: 0.2, bevel: 0.012, soft: true, ghost: k % 4 !== 0 }));
+}
+/** A turned post from y = 0 to `h`, fatter in its middle, on a stone. */
+export function post(b: Builder, h: number, r = 0.07, look: Look = { color: H.wood, kind: 'wood', wear: 0.12 }, base = true): void {
+  if (base) b.clay(worn(b, box(r * 3.4, 0.22, r * 3.4, 0.03), { bites: 3 }), { color: tinted(b, 0xd9bf92), kind: 'stone', wear: 0.05 }, { cell: 0.05, error: 0.006, care: 0.3 });
+  b.lathe([[r, 0.18], [r * 1.06, h * 0.3], [r, h * 0.62], [r * 0.84, h]], 9, { ...look, color: tinted(b, look.color, 0.09) });
+}
+/** The stones of an arch cut in a round wall of radius `r` about the origin, its middle toward +z. */
+export function roundArch(b: Builder, r: number, w: number, spring: number, { rise = w / 2, tall = 0.26, deep = 0.3, out = 0.04, count = 11, look = { color: 0xd4b377, kind: 'stone' } as Look, key, jambs = 0 }: { rise?: number; tall?: number; deep?: number; out?: number; count?: number; look?: Look; key?: Look; jambs?: number } = {}): void {
+  const set = (x: number, y: number, roll: number, wide: number, high: number, own: Look, more = 0) => { const turn = Math.asin(Math.max(-1, Math.min(1, x / r))); b.at([Math.sin(turn) * (r + out - deep / 2), y, Math.cos(turn) * (r + out - deep / 2)], turn, () => b.clay(worn(b, prism(outline([[-wide * 0.46, -high / 2], [wide * 0.46, -high / 2], [wide * 0.5, high / 2], [-wide * 0.5, high / 2]]), -deep / 2, deep / 2 + more, 0.03), { bites: 4, deep: 0.03 }), { ...own, color: tinted(b, own.color) }, { cell: 0.048, error: 0.005, care: 0.35, bump: 0.05 }), 0, roll); };
+  for (let k = 0; k < count; k++) {
+    const a = ((k + 0.5) / count) * Math.PI, middle = k === (count - 1) / 2 && key, high = tall * (middle ? 1.35 : b.between(0.94, 1.08)), step = (Math.PI / count) * (w / 2 + rise + tall) / 2 * 1.04;
+    set(-Math.cos(a) * (w / 2 + high / 2 - 0.02), spring + Math.sin(a) * (rise + high / 2 - 0.02), Math.atan2(Math.cos(a) * rise, Math.sin(a) * w / 2) , step, high, middle ? key : look, middle ? 0.05 : 0);
+  }
+  if (jambs) for (const s of [-1, 1]) { let y = spring; while (y > spring - jambs + 0.08) { const h = Math.min(b.between(0.26, 0.4), y - spring + jambs); set(s * (w / 2 + tall / 2 - 0.02), y - h / 2, 0, tall * b.between(0.9, 1.15), h - 0.012, look); y -= h; } }
+}
+/** A line of flat drawing: strokes of even width, as `Flat`. */
+export const strokes = (lines: P2[][], half: number): Flat => { const xs = lines.flat().map((p) => p[0]), ys = lines.flat().map((p) => p[1]); return { box: [Math.min(...xs) - half, Math.min(...ys) - half, Math.max(...xs) + half, Math.max(...ys) + half], d(x, y) { let e = Infinity; for (const line of lines) for (let k = 0; k + 1 < line.length; k++) { const [ax, ay] = line[k], ex = line[k + 1][0] - ax, ey = line[k + 1][1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey))); e = Math.min(e, Math.hypot(x - ax - ex * t, y - ay - ey * t)); } return e - half; } }; };
+/** Warm damp air: a few soft rolls that rise and lean. */
+export function steam(b: Builder, h = 1.2, r = 0.3, color = 0xf4efe6): void {
+  const parts = Array.from({ length: 6 }, (_, k) => { const t = k / 5, own = r * (0.45 + 0.75 * t) * (1 - 0.35 * t * t); return ellipsoid(own, own * 0.8, own * 0.9).at(0.34 * h * t * t + 0.35 * r * Math.sin(k * 2.3), h * t, 0.3 * r * Math.cos(k * 1.7)); });
+  b.clay(fuse(r * 0.5, ...parts).uneven(r * 0.16, r * 0.6, Math.floor(b.random() * 99), 2), { color, kind: 'plain', wear: -0.3, ghost: true }, { cell: r * 0.2, error: r * 0.03, care: 0.5 });
+}
+export { boards, curve, timber, IRON, WOOD };
