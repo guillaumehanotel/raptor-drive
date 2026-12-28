@@ -8,7 +8,7 @@ import { BACK, CEIL, CELLAR, dune, HALL, LANDING, LANTERN, LIFT, LOFT, OUT, RIDG
 
 export const TAU = Math.PI * 2;
 /** The yellow of the Posts, and what goes with it. */
-export const YELLOW = 0xe3ae45, IVORY = 0xf1e0b8, TEAL = 0x2f7f78, ENAMEL = 0x274f7a, DRIFT = 0xdba868;
+export const YELLOW = 0xe3ae45, IVORY = 0xf1e0b8, TEAL = 0x2f7f78, ENAMEL = 0x274f7a, DRIFT = 0xefc182;
 export const WALL: Look = { color: YELLOW, kind: 'plaster', wear: 0.16 }, TRIM: Look = { color: IVORY, kind: 'plaster', wear: 0.12 }, WOOD: Look = { color: HUE.wood, kind: 'wood', wear: 0.18 }, IRON: Look = { color: HUE.iron, kind: 'metal', wear: 0.2 }, BRASS: Look = { color: HUE.brass, kind: 'metal', wear: 0.12 };
 export const v = (x: number, y: number, z: number): P3 => [x, y, z];
 /** A box by its corners. */
@@ -191,9 +191,10 @@ export function collar(b: Builder): void {
   const band = rule((x, y, z) => Math.max(y - over(x, z), over(x, z) - 0.55 - y) * 0.8, [-9.4, 2, -13, 9.4, 9.6, 8.4], 1.3);
   b.clay(carve(0.02, band, hole), { color: DRIFT, kind: 'sand', wear: 0 }, { cell: 0.2, error: 0.016, bump: 0.05 });
   // What lies on the tiles.
-  const lying = (x: number, z: number) => Math.max(over(x, z), roofAt(z) + 0.02 + 0.55 * Math.max(0, 1 - Math.hypot((x - 5.6) / 2.2, (z + 0.4) / 5)) - 0.18 + 0.12 * noise(x * 0.8, 3, z * 0.8) + 0.3 * Math.max(0, 1 - Math.hypot((x + 5.6) / 1.8, (z - 2.4) / 3)));
+  // Behind the walls it slides under the rest: no seam.
+  const lying = (x: number, z: number) => Math.max(over(x, z) + 0.03 - 0.16 * Math.max(0, -10.7 - z), roofAt(z) + 0.02 + 0.55 * Math.max(0, 1 - Math.hypot((x - 5.6) / 2.2, (z + 0.4) / 5)) - 0.18 + 0.12 * noise(x * 0.8, 3, z * 0.8) + 0.3 * Math.max(0, 1 - Math.hypot((x + 5.6) / 1.8, (z - 2.4) / 3)));
   const opening = (dx: number, dz: number, w: number, d: number) => Math.min(w - Math.abs(dx), d - Math.abs(dz));
-  const skin = rule((x, y, z) => Math.max(y - lying(x, z), roofAt(z) - 0.1 - y, Math.abs(x) - OUT.x - 0.3, z - OUT.z1 - 0.35, OUT.z0 + 0.1 - z, LANTERN.r + 0.2 - Math.hypot(x, z - LANTERN.z), opening(x - SKYLIGHT.x, z - SKYLIGHT.z, SKYLIGHT.w / 2 + 0.1, SKYLIGHT.d / 2 + 0.1), opening(x - WELL.x, z - WELL.z, 0.85, 0.9)) * 0.75, [-7.4, 3.8, -10.7, 7.4, 11.4, 6.5], 1.4);
+  const skin = rule((x, y, z) => Math.max(y - lying(x, z), roofAt(z) - 0.1 - y, Math.abs(x) - OUT.x - 0.3, z - OUT.z1 - 0.35, -11.5 - z, LANTERN.r + 0.2 - Math.hypot(x, z - LANTERN.z), opening(x - SKYLIGHT.x, z - SKYLIGHT.z, SKYLIGHT.w / 2 + 0.1, SKYLIGHT.d / 2 + 0.1), opening(x - WELL.x, z - WELL.z, 0.85, 0.9)) * 0.75, [-7.4, 3.8, -11.6, 7.4, 11.4, 6.5], 1.4);
   b.clay(skin, { color: DRIFT, kind: 'sand', wear: 0 }, { cell: 0.2, error: 0.018, bump: 0.05 });
 }
 export { round, rect, stone, climber, plaque };

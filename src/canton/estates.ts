@@ -1,7 +1,7 @@
 import { cliffLand, cliffSoil, EDGE, roadY, roadZ } from '../cliff/plan';
 import { harbourLand, harbourSoil } from '../harbour/plan';
 import { homeLand, homeSoil } from '../home/plan';
-import { smoothstep } from '../noise';
+import { fbm, smoothstep } from '../noise';
 import { soil, TOWN, townLand } from '../quarter/plan';
 import { postLand } from '../stories/post/plan';
 import { PLACES } from './plan';
@@ -29,6 +29,8 @@ const place = (id: string) => { const one = PLACES.find((p) => p.id === id)!; re
 const still = (id: string) => ({ ...place(id), cos: 1, sin: 0 });
 const pete = place('garage'), /** Its hall stands a little over the plain: a dune was blown up around it. */
   post = { ...place('poste-engloutie'), y: 24.6 };
+/** Deep sand all around the post office, up to its walls: it is what swallowed it. */
+export const DRIFTED = { x: post.x, z: post.z, whole: 46, gone: 74 };
 const BEHIND = [[3, 0], [-3, 0], [0, 3], [0, -3]] as const;
 /** Where the corniche leaves the town nothing is sculpted under it any more: the rock comes up to its edge by itself. */
 export function gorge(x: number, z: number): number {
@@ -37,7 +39,9 @@ export function gorge(x: number, z: number): number {
   // Its walls are sculpted: the ground keeps a little behind them, or its corners come through.
   if (off < -14 || off > 12) for (const [dx, dz] of BEHIND) own = Math.min(own, cliffLand(x + dx, z + dz));
   if (end <= 0) return own;
-  return Math.max(own, roadY(x) - 0.3 - 3.4 * Math.max(0, -EDGE - 1 - off) - 70 * (1 - end));
+  // Its floor of beaten earth is not cut at its end: the land comes over it, along no line.
+  const over = 0.36 * smoothstep(303, 319, Math.abs(x) + 9 * fbm(x * 0.12, z * 0.3, 2, 57));
+  return Math.max(own, roadY(x) - 0.3 + over - 3.4 * Math.max(0, -EDGE - 1 - off) - 70 * (1 - end));
 }
 export const ESTATES: readonly Estate[] = [
   { ...still('corolle'), whole: TOWN - 0.01, gone: TOWN, tinted: 1000, over: true, land: townLand, soil },

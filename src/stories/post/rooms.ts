@@ -177,7 +177,8 @@ export function loft(b: Builder): void {
   b.lamp([-4.6, 5.6, -7.6], 5, 0.7);
   rope(b, [-5.9, 6.0, -8.8], [-3.95, 6.3, -5.6], 0.35);
   // The wheel of the trap, its pipe of chain along the wall.
-  b.at([WHEEL[0], WHEEL[1], HALL.z0 + 0.01], 0, () => { b.slab([[-0.75, -0.72], [0.75, -0.72], [0.75, 0.98], [-0.75, 0.98]], 0.05, { color: ENAMEL, kind: 'metal', wear: 0.25, bevel: 0.02, ghost: true }); b.at([0, 0.74, 0.055], 0, () => write(b, 'TRAPPE', 0.16, 0xf6ead0, 0.15)); b.lathe([[0.1, 0], [0.1, 0.06]], 14, { ...BRASS, ghost: true }); });
+  b.at([WHEEL[0], WHEEL[1], HALL.z0 + 0.01], 0, () => { b.slab([[-0.75, -0.72], [0.75, -0.72], [0.75, 0.98], [-0.75, 0.98]], 0.05, { color: IVORY, kind: 'metal', wear: 0.25, bevel: 0.02, ghost: true }); b.at([0, 0.74, 0.055], 0, () => write(b, 'TRAPPE', 0.16, 0xa8392c, 0.15)); b.lathe([[0.1, 0], [0.1, 0.06]], 14, { ...BRASS, ghost: true }); });
+  b.at([WHEEL[0] - 0.1, 7.35, HALL.z0 + 0.85], 0, () => { shade(b, 0.55, 0.26, 0xa8392c, 0.95); b.lamp([0, -0.85, 0], 5, 1.25); });
   // The landing and its frame.
   for (const s of [-1, 1]) b.at([LANDING.x + s * (LANDING.w / 2 + 0.09), y, HALL.z0 + 0.03], 0, () => b.box(0.18, LANDING.h - 0.25, 0.09, { color: TEAL, kind: 'wood', wear: 0.2, bevel: 0.02 }));
 }
@@ -224,7 +225,7 @@ export function cellar(b: Builder): void {
   for (const [x, z, h] of [[5.2, 4.2, 0], [4.3, 4.3, 0], [5.1, 4.25, 0.45]] as const) b.at([x, y + h, z], h, () => b.stamp('post cellar crate', (s) => crate(s, 0.76, 0.56, 0.44)));
   pipe(b, [[-5.8, y + 2.7, -9.2], [-5.8, y + 2.7, 4.7], [-1.5, y + 2.7, 4.7]], 0.1, 0x2f55a4);
   tubeway(b, [[bx - 0.4, y + 3.0, bz], [bx - 0.4, y + 3.9, bz], [bx - 0.4, y + 3.9, -9.2], [1.0, y + 3.9, -9.2], [1.0, CEIL, -9.2]]); tubeway(b, [[bx + 0.1, y + 3.0, bz], [bx + 0.1, y + 3.7, bz], [bx + 0.1, y + 3.7, -4.4], [-5.6, y + 3.7, -4.4], [-5.6, y + 3.7, 4.6]]);
-  for (const [px, pz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) b.at([LIFT.x + px * 0.98, y, LIFT.z + pz * 0.98], 0, () => b.box(0.11, 4.4, 0.11, { ...IRON, bevel: 0.015 }));
+  for (const [px, pz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) b.at([LIFT.x + px * 0.98, y, LIFT.z + pz * 0.98], 0, () => b.box(0.11, 4.4, 0.11, { ...IRON, bevel: 0.015, ghost: true }));
   for (const [x, z, k] of [[-1.6, 0.5, 0], [3.9, -0.4, 1], [-0.4, -7.6, 2], [4.3, -4.7, 1], [-4.6, -4.9, 0]] as const) b.at([x, CEIL, z], 0, () => { shade(b, 0.9, 0.28, [0xa8392c, 0x2f6f68, 0xa8392c][k], 0.95); b.lamp([0, -1.15, 0], 8, 1.25); });
 }
 export { flags, rubble, sack, tuft, LANTERN, SLUICE, CRANK, type P2 };

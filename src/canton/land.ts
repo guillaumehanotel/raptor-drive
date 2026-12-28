@@ -1,5 +1,5 @@
 import { fbm, lerp, perlin, smoothstep } from '../noise';
-import { estateAt, lay, petrify, stain } from './estates';
+import { DRIFTED, estateAt, lay, petrify, stain } from './estates';
 import { GRID, PLACES, REGIONS, SOILS, type Soil } from './plan';
 import { brink, local, moss, RADIUS as COURT, shape, type Site as Court } from '../relay/site';
 import { RoadMap, type RoadLine } from './roads';
@@ -58,7 +58,7 @@ export class CantonLand {
     return ((list[k] * (1 - a) + list[k + 3] * a) * (1 - b) + (list[k + w] * (1 - a) + list[k + w + 3] * a) * b) / 255;
   }
   salt(x: number, z: number): number { return this.layer(this.baked.kinds, 0, x, z); }
-  dune(x: number, z: number): number { return this.layer(this.baked.kinds, 1, x, z); }
+  dune(x: number, z: number): number { return Math.max(this.layer(this.baked.kinds, 1, x, z), smoothstep(DRIFTED.gone, DRIFTED.whole, Math.hypot(x - DRIFTED.x, z - DRIFTED.z))); }
   /** Where water ran, a long time ago: gravel, and what still grows. */
   wash(x: number, z: number): number { return this.layer(this.baked.kinds, 2, x, z); }
   /** Hours between which the sun is over the relief. */
