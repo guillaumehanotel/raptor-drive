@@ -1,5 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
+import { geometry } from '../../architecture/geometry';
+import { Builder } from '../../architecture/mesh';
 import { vent, type Vent } from '../../adventure/world/vent';
 import type { Kit, Near } from '../../canton/sites';
 import type { Arena, Part as Living } from '../../labs/contract';
@@ -10,7 +12,7 @@ import { LETTER_IDS, letters, type LetterId } from '../letters';
 import { Tale } from '../tale';
 import { Air } from './air';
 import { Prop } from './pieces';
-import { BOOTH, CELLAR, CRANK, inPit, LANTERN, LEONIE, LETTERS, LEVER, LIFT, LOFT, roofAt, SKYLIGHT, SLUICE, TOWER, TRAP, WHEEL } from './plan';
+import { BOOTH, CELLAR, CRANK, inPit, LANTERN, LEONIE, LETTERS, LEVER, LIFT, LOFT, POLE, POLES, roofAt, SKYLIGHT, SLUICE, TOWER, TRAP, WHEEL } from './plan';
 import { Basin, cellarBed, EMPTY, FULL, hallBed, HEAPED, JAMMED, sortingBed, SWEPT } from './sand';
 
 const TAU = Math.PI * 2, UP = new THREE.Vector3(0, 1, 0), GRIT = new THREE.Color(0xc99a63);
@@ -30,7 +32,7 @@ class Post extends Tale {
   private readonly mail = new Map<LetterId, { prop: Prop; from: THREE.Vector3; fallen: number }>();
   private readonly swarm: THREE.Object3D[] = [];
   private lift!: { body: RAPIER.RigidBody; y: number; before: number; to: number; speed: number; shake: number };
-  private gateBody!: RAPIER.RigidBody; private flap!: RAPIER.RigidBody; private pli: RAPIER.Collider | null = null;
+  private gateBody!: RAPIER.RigidBody; private flap!: RAPIER.RigidBody; private pli: RAPIER.Collider | null = null; private pane!: RAPIER.Collider;
   private draught!: Vent;
   private turned = 0; private tugged = 0; private raised = 0; private pulled = 0; private opened = 0; private sunk = 0; // 0..1: the wheel, the bag, the gate, the lever, the booth, the lid
   private clock = 0; private ring = 0; private told = ''; private flying = false; private flown = false; private green = 0; private lost = false;
@@ -54,8 +56,9 @@ class Post extends Tale {
     this.green = this.done ? 1 : 0;
     this.tint();
     frame.position.copy(foot); frame.rotation.y = yaw; frame.add(inside, air.group); group.add(frame); frame.updateMatrixWorld(true);
-    for (const name of ['walls', 'roof', 'lantern', 'tower']) { await this.part(`stories.post.${name}`, foot, yaw); await kit.frame(); }
+    for (const name of ['walls', 'roof', 'lantern', 'tower', 'yard']) { await this.part(`stories.post.${name}`, foot, yaw); await kit.frame(); }
     await this.part('stories.post.collar', foot, yaw, { sharp: false }); await kit.frame();
+    await this.telegraph();
     for (const name of ['hall', 'booth', 'sorting', 'loft', 'cellar']) { this.rooms.push(await this.part(`stories.post.${name}`, foot, yaw, { sharp: false })); await kit.frame(); }
     await this.bake((x, z) => kit.canton.country.land.height(x, z)); await kit.frame();
     this.hall = new Basin(this, hallBed, this.hallTo); await kit.frame();
@@ -70,6 +73,20 @@ class Post extends Tale {
     stage.add(own); this.keep(() => stage.remove(own)); this.keep(() => air.dispose());
   }
 
+  /** Poles that lean each its own way, and the wires that still hold them. */
+  private async telegraph(): Promise<void> {
+    const { kit, frame } = this, b = new Builder(true), ends: THREE.Vector3[][] = [], turn = new THREE.Quaternion(), at = new THREE.Vector3(), euler = new THREE.Euler();
+    ends.push([-0.95, -0.44, 0.44, 0.95].map((x) => new THREE.Vector3(6.9, 8.6 - 0.1 * Math.abs(x), 1.6 + x * 0.6)));
+    for (const [k, [x, z]] of POLES.entries()) {
+      const p = this.spot(x, 0, z), y = kit.canton.country.land.height(p.x, p.z) - this.site.at.y, yaw = Math.atan2(12, 15), pitch = [0.1, -0.05, 0.07, -0.03][k], roll = [-0.13, 0.06, -0.05, 0.09][k];
+      euler.set(pitch, yaw, roll, 'YXZ'); turn.setFromEuler(euler);
+      const part = await this.part('stories.post.pole', this.spot(x, y, z), this.site.heading + yaw, { lit: false }); part.group.quaternion.setFromAxisAngle(UP, this.site.heading).multiply(turn); part.group.updateMatrixWorld(true);
+      ends.push([-0.95, -0.44, 0.44, 0.95].map((q) => at.set(q, POLE + 0.28, 0.12).applyQuaternion(turn).add(this.other.set(x, y, z)).clone()));
+      await kit.frame();
+    }
+    for (let k = 0; k + 1 < ends.length; k++) for (let n = 0; n < 4; n++) { if (k === 1 && n === 2) continue; const a = ends[k][n], c = ends[k + 1][n], sag = 0.045 * a.distanceTo(c) * (1 + 0.25 * n); b.tube(Array.from({ length: 11 }, (_, q) => { const t = q / 10; return [a.x + (c.x - a.x) * t, a.y + (c.y - a.y) * t - sag * 4 * t * (1 - t), a.z + (c.z - a.z) * t]; }), 0.017, 3, { color: 0x3a302a, kind: 'metal', ghost: true }, false); }
+    const wires = new THREE.Mesh(geometry(b.solid), this.materials.wall); wires.castShadow = false; frame.add(wires);
+  }
   private async mount(): Promise<void> {
     const { frame, inside, kit, stage: { world } } = this, load = async (name: string, to: THREE.Object3D = inside) => { const prop = await Prop.load(this, name); to.add(prop.group); await kit.frame(); return prop; };
     this.props = { cap: await load('cap', frame), wheel: await load('wheel'), crank: await load('crank'), lever: await load('lever'), gate: await load('gate'), jam: await load('jam'), door: await load('door'), lid: await load('lid'), receiver: await load('receiver'), cage: await load('cage'), sprout: await load('sprout'), garden: await load('garden', frame), flying: await load('flying', frame), flag: await load('flag', frame) };
@@ -99,7 +116,7 @@ class Post extends Tale {
     wall(g, 0.05, g, 0, -0.05, 0); wall(g, 0.05, g, 0, 2.27, 0); wall(0.03, 1.1, g, g, 1.1, 0); wall(g, 1.1, 0.03, 0, 1.1, g); wall(g, 1.1, 0.03, 0, 1.1, -g);
     this.raised = this.is('gate') ? 1 : 0; this.pulled = this.is('blown') ? 1 : 0; this.opened = this.is('booth') ? 1 : 0; this.sunk = this.is('trap') ? 1 : 0; this.lost = this.is('bag');
     this.gateBody = moving(SLUICE.x, this.raised * 2.4, -4.3); world.createCollider(RAPIER.ColliderDesc.cuboid(SLUICE.w / 2 + 0.08, SLUICE.h / 2, 0.06).setTranslation(0, SLUICE.h / 2, 0), this.gateBody);
-    this.flap = moving(BOOTH.x - BOOTH.half, 0, BOOTH.z - BOOTH.half); world.createCollider(RAPIER.ColliderDesc.cuboid(0.03, 1, BOOTH.half - 0.04).setTranslation(0, 1.1, BOOTH.half), this.flap);
+    this.flap = moving(BOOTH.x - BOOTH.half, 0, BOOTH.z - BOOTH.half); this.pane = world.createCollider(RAPIER.ColliderDesc.cuboid(0.03, 1, BOOTH.half - 0.04).setTranslation(0, 1.1, BOOTH.half), this.flap); this.pane.setEnabled(!this.is('booth')) /* open, it would only be in the way */
     if (!this.taken('letter-sea')) { const [x, , z] = LETTERS['letter-sea'].at, still = moving(x, 0, z); this.pli = world.createCollider(RAPIER.ColliderDesc.cuboid(0.05, 0.9, 1.05).setTranslation(0, 0.9, 0), still); }
   }
 
@@ -118,7 +135,7 @@ class Post extends Tale {
       if (Math.floor(this.raised * 7) !== Math.floor((this.raised + dt / 2) * 7)) sound.play('rattle', this.spot(...CRANK), 0.4, 18, 0.8);
       this.raised = Math.min(1, this.raised + dt / 2); if (this.raised >= 1) { this.mark('gate'); sound.play('latch', this.spot(...CRANK), 0.6, 20, 0.8); }
     } });
-    this.act({ at: this.spot(BOOTH.x - BOOTH.half - 0.5, 0, BOOTH.z), reach: 1.6, label: 'Ouvrir la cabine', ready: () => this.clear && !this.is('booth'), run: () => { this.mark('booth'); sound.play('creak', this.spot(BOOTH.x, 1, BOOTH.z), 0.4, 16, 1.2); } });
+    this.act({ at: this.spot(BOOTH.x - BOOTH.half - 0.5, 0, BOOTH.z), reach: 1.6, label: 'Ouvrir la cabine', ready: () => this.clear && !this.is('booth'), run: () => { this.mark('booth'); this.pane.setEnabled(false); sound.play('creak', this.spot(BOOTH.x, 1, BOOTH.z), 0.4, 16, 1.2); } });
     for (const [id, one] of this.mail) {
       const { reach = 1.7 } = LETTERS[id];
       this.act({ at: one.from, reach, weight: 0.3, label: id === 'letter-sea' ? 'Prendre le pli' : 'Prendre la lettre', ready: () => !this.taken(id) && this.within(id), run: () => this.pick(id) });
@@ -231,7 +248,7 @@ class Post extends Tale {
   }
 
   // ---- Each image
-  private tint(): void { const { green } = this; this.mood.set({ uGrow: 0.3 + 0.7 * green, uLife: 0.5 + 0.5 * green, uMoss: 0.04 + 0.2 * green, uSandy: 0.62 - 0.24 * green, uGrime: 0.34 }); }
+  private tint(): void { const { green } = this; this.mood.set({ uGrow: 0.75 + 0.25 * green, uLife: 0.7 + 0.3 * green, uMoss: 0.04 + 0.2 * green, uSandy: 0.62 - 0.24 * green, uGrime: 0.34 }); }
   private draw(dt: number): void {
     if (!this.group.visible) return;
     const { props, hall, sorting, cellar, lift, air, clock, stage: { sound, camera, daylight, hero, focus }, spare } = this, eye = this.own(camera.position), near = Math.hypot(eye.x, eye.z) < 48;
@@ -302,7 +319,8 @@ class Post extends Tale {
     const { objective, goals } = this, set = (text: string, at: THREE.Vector3 | null = null) => { this.told = text; objective.set(text, at); };
     if (this.done || away > 95 || !this.kit.memory.get('met', false)) { if (this.told) { objective.set(''); this.told = ''; } return; }
     const within = inPit(x, z) && y < roofAt(z) - 1.2, tally = `Lettres ${letters.count} / ${LETTER_IDS.length}`;
-    if (!within) return set(this.flown ? '' : 'Trouver une entrée', this.flown ? null : goals.entry);
+    if (this.flying || this.flown) return set('');
+    if (!within) return set('Trouver une entrée', goals.entry);
     if (!this.is('trap') && !this.is('blown')) return set('Ouvrir la trappe', goals.wheel);
     if (!this.is('bag')) return set('Dégager le sac', this.hall.level < JAMMED + 0.1 ? goals.bag : null);
     if (this.is('blown')) return set(letters.count ? 'Sauter dans la colonne' : 'Prendre une lettre', letters.count ? (y < -1 ? goals.horn : goals.bag) : null);
@@ -316,7 +334,7 @@ class Post extends Tale {
   /** `seen`: what a player sees of it, for tools/play/post.mjs, which only reads. */
   override near(): Near & { seen: object } {
     const near = super.near(), own = this;
-    return { ...near, get triangles() { return own.triangles; }, get seen() { return { hall: own.hall.level, sorting: own.sorting.level, heap: own.cellar.level, clear: own.clear, lift: own.lift.y, moving: own.lift.y !== own.lift.to, open: own.open, flying: own.flying, letters: letters.count, done: own.done, blowing: own.air.blowing }; } };
+    return { ...near, get triangles() { return own.triangles; }, get seen() { return { hall: own.hall.level, sorting: own.sorting.level, heap: own.cellar.level, gate: own.raised, blown: own.is('blown'), clear: own.clear, lift: own.lift.y, moving: own.lift.y !== own.lift.to, open: own.open, flying: own.flying, letters: letters.count, done: own.done, blowing: own.air.blowing }; } };
   }
   override dispose(): void { if (this.told) this.objective.set(''); super.dispose(); }
 }

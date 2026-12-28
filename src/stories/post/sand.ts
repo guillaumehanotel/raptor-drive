@@ -5,8 +5,7 @@ import { wallShadow } from '../../architecture/material';
 import { geometry } from '../../architecture/geometry';
 import { perlin } from '../../noise';
 import type { Tale } from '../tale';
-import { CELLAR, HALL, LEONIE, SLUICE, SORTING, TRAP } from './plan';
-import { SAND } from './shell';
+import { CELLAR, HALL, LEONIE, SAND, SLUICE, SORTING, TRAP } from './plan';
 
 const EVERY = 0.12; // s between two shapes of a sand that runs
 export const REST = 0.62; // slope of a sand that has just stopped
@@ -71,12 +70,12 @@ const around = (x: number, z: number): number => { const dx = Math.max(0, Math.a
 const ripple = (x: number, z: number, seed: number): number => 0.09 * perlin(x / 1.6, z / 1.6, seed) + 0.018 * Math.sin(x * 4.2 + z * 7.5 + 2 * perlin(x / 2, z / 2, seed + 1));
 
 /** Levels of the hall: full; what the bag lets go; empty. */
-export const FULL = 3.9, JAMMED = -0.55, EMPTY = -5.4;
+export const FULL = 3.9, JAMMED = -0.32, EMPTY = -5.4;
 /** What stays in the corners for ever, and round Léonie. */
 const hallRest = (x: number, z: number): number => -0.42 + Math.max(0.95 * hump(x, z, LEONIE[0], LEONIE[2] - 0.15, 1.25, 0.75), 1.5 * hump(x, z, 5.9, 5.2, 1.7, 1.2), 1.2 * hump(x, z, -5.9, -3.7, 1.0, 1.2), 1.15 * hump(x, z, 0, 5.1, 1.8, 0.7), 1.0 * hump(x, z, -3.4, 5.1, 1.6, 0.8)) + ripple(x, z, 41);
 export const hallSand = (x: number, z: number, level: number): number => {
   const first = 3.35 + 0.55 * hump(x, z, 0.3, 1.2, 2.4, 2) + 0.35 * hump(x, z, -5.2, -1.6, 2.6, 2.6) + ripple(x, z, 43), run = level + REST * around(x, z) + 0.7 * ripple(x, z, 45);
-  return Math.max(hallRest(x, z), Math.min(first, run));
+  return around(x, z) < 1.05 ? Math.min(first, run) : Math.max(hallRest(x, z), Math.min(first, run));
 };
 export const hallBed: Bed = { x0: HALL.x0 - 0.1, x1: HALL.x1 + 0.1, z0: HALL.z0 - 0.1, z1: HALL.z1 + 0.1, cell: 0.4, height: hallSand, floor: -0.02, hole: (x, z) => Math.abs(x - TRAP.x) < TRAP.half + 0.2 && Math.abs(z - TRAP.z) < TRAP.half + 0.2 };
 

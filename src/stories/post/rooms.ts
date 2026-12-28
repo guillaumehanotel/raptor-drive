@@ -1,5 +1,5 @@
 import { flags, rubble, tinted } from '../../architecture/clay/masonry';
-import { box, carve, cylinder, ellipsoid, fuse, prism, archway, type Shape } from '../../architecture/clay/sdf';
+import { archway, box, capsule as capsule_, carve, cylinder, ellipsoid, fuse, prism, rule, type Shape } from '../../architecture/clay/sdf';
 import { bent, type Builder, type Look, type P2, type P3 } from '../../architecture/mesh';
 import { pipe, tuft } from '../../architecture/parts';
 import { boards, crate, HUE, jug, parcel, pot, sack, timber } from '../../quarter/fittings';
@@ -46,18 +46,26 @@ export function hall(b: Builder): void {
   // Beams over the void, the tubes that ran along them, two lamps.
   for (const x of [-4.4, -2.35, 2.35, 4.4]) { timber(b, [x, 7.55, HALL.z0 - 0.1], [x, 7.55, HALL.z1 + 0.1], 0.24, 0.3, DARK); for (const s of [-1, 1]) timber(b, [x, 7.6, RIDGE.z + s * 0.2], [x, roofAt(RIDGE.z + s * 2.6) - 0.35, RIDGE.z + s * 2.6], 0.14, 0.18, DARK); timber(b, [x, 7.6, RIDGE.z], [x, RIDGE.y - 0.35, RIDGE.z], 0.18, 0.18, DARK); }
   for (const s of [-1, 1]) timber(b, [-6, roofAt(RIDGE.z + s * 2.8) - 0.34, RIDGE.z + s * 2.8], [6, roofAt(RIDGE.z + s * 2.8) - 0.34, RIDGE.z + s * 2.8], 0.18, 0.2, DARK);
-  for (const [k, x] of [-0.7, 1.5, 3.7].entries()) { tubeway(b, [[x + 0.5, 1.5, -2.35], [x + 0.5, 3.35, -2.35], [x + 0.5, 3.35, -3.6 + k * 0.03], [x + 0.5, 3.45, -3.8], [-1.95 + k * 0.24, 3.45, -3.8], [-1.95 + k * 0.24, 6.9, -3.8], [-1.95 + k * 0.24, 6.9, 2 + k * 0.4]]); mouth(b, [x + 0.5, 1.5, -2.35]); }
-  tubeway(b, [[-1.95, 6.9, 2], [-1.95, 6.9, 4.7], [-5.8, 6.9, 4.7], [-5.8, 1.6, 4.7]]); tubeway(b, [[-1.47, 6.9, 2.8], [5.75, 6.9, 2.8], [5.75, 5.4, 2.8], [5.75, 5.4, -3.7]]);
+  for (const [k, x] of [-0.7, 1.5, 3.7].entries()) { tubeway(b, [[x + 0.5, 1.5, -2.35], [x + 0.5, 3.35, -2.35], [x + 0.5, 3.35, -3.6 + k * 0.03], [x + 0.5, 3.45, -3.8], [-2.75 + k * 0.24, 3.45, -3.8], [-2.75 + k * 0.24, 6.9, -3.8], [-2.75 + k * 0.24, 6.9, 2 + k * 0.4]]); mouth(b, [x + 0.5, 1.5, -2.35]); }
+  tubeway(b, [[-2.75, 6.9, 2], [-2.75, 6.9, 4.7], [-5.8, 6.9, 4.7], [-5.8, 1.6, 4.7]]); tubeway(b, [[-2.27, 6.9, 2.8], [5.75, 6.9, 2.8], [5.75, 5.4, 2.8], [5.75, 5.4, -3.7]]);
   for (const [x, z, y] of [[-3.3, 1.2, 7.4], [3.4, 1.2, 7.4]] as const) b.at([x, y, z], 0, () => { shade(b, 2.0, 0.34, 0x2f6f68, 0.95); b.lamp([0, -2.3, 0], 9, 1.15); });
   b.lamp([1.4, 3.0, -3.1], 5, 0.8);
+  b.at([-3.4, 3.7, -3.25], 0, () => { shade(b, 0.45, 0.24, 0xa8392c, 0.95); b.lamp([0, -0.75, 0], 5.5, 1.1); });
   // Bags that never left, and what stands in the corners.
   for (const [x, z, h, a, k] of [[-5.3, 4.35, 0.95, 0.3, 0], [4.9, 4.4, 0.9, 1.2, 1], [3.9, 4.45, 0.75, 2.2, 2]] as const) b.at([x, 0, z], a, () => mailbag(b, h, k));
   b.at([-5.4, 0, -3.3], 0, () => pot(b, 0.3, 0.55, 0x3b4a9a, 'agave'));
 }
-/** A bag of the Post: grey linen, a red band, its number. */
+/** A bag of the Post: grey linen that has slumped, a red band, a gathered neck with its cord and its label. */
 export function mailbag(b: Builder, h = 0.9, k = 0): void {
-  b.stamp(`post bag ${k} ${h}`, (s) => { mould(s, fuse(0.12, ellipsoid(h * 0.42, h * 0.42, h * 0.36).at(0, h * 0.4, 0), ellipsoid(h * 0.26, h * 0.34, h * 0.24).at(0.02, h * 0.68, 0), cylinder(h * 0.1, h * 0.2, 0.03).at(0.03, h * 0.88, 0)).uneven(0.03 * h, 0.22, k + 2, 2), { color: [0xd2c09a, 0xc4b08a, 0xdccba6][k % 3], kind: 'cloth', wear: 0.15 }, 0.05);
-    s.lathe([[h * 0.13, h * 0.9], [h * 0.15, h * 0.92], [h * 0.13, h * 0.95]], 12, { color: 0x8a5a34, kind: 'straw', ghost: true }); s.at([0, h * 0.36, h * 0.35], 0, () => write(s, '9', h * 0.24, 0xa8392c, 0.16), -0.05); });
+  b.stamp(`post bag ${k} ${h}`, (s) => {
+    const linen: Look = { color: [0xbfae8c, 0xa99a7c, 0xcbb996][k % 3], kind: 'plain', wear: 0.12 }, lean = [0.07, -0.09, 0.04][k % 3] * h, base = fuse(0.16 * h, box(h * 0.72, h * 0.3, h * 0.56, h * 0.13), ellipsoid(h * 0.39, h * 0.36, h * 0.31).at(lean * 0.4, h * 0.36, 0), ellipsoid(h * 0.2, h * 0.24, h * 0.18).at(lean, h * 0.62, 0));
+    // Folds that run down from the neck.
+    const cut = Array.from({ length: 9 }, (_, n) => { const a = (n / 9) * TAU + k; return capsule_([lean + Math.sin(a) * h * 0.1, h * 0.8, Math.cos(a) * h * 0.09], [Math.sin(a) * h * (0.4 + 0.05 * (n % 2)), h * (0.3 + 0.12 * (n % 3)), Math.cos(a) * h * 0.34], h * 0.022); });
+    const neck = fuse(0.02 * h, cylinder(h * 0.07, h * 0.1, 0.01).at(lean, h * 0.78, 0), ...Array.from({ length: 7 }, (_, n) => { const a = (n / 7) * TAU; return ellipsoid(h * 0.055, h * 0.085, h * 0.03).at(lean + Math.sin(a) * h * 0.075, h * 0.91, Math.cos(a) * h * 0.075, a); }));
+    const band = rule((_, y) => Math.abs(y - h * 0.3) - h * 0.045, [-h, 0, -h, h, h, h]);
+    s.clay(fuse(0.03 * h, carve(0.05 * h, base.uneven(0.025 * h, 0.3 * h, k + 2, 2), ...cut), neck), linen, { cell: h * 0.045, error: h * 0.005, bump: 0.05, zones: [{ in: band, look: { color: 0xa8392c, kind: 'plain', wear: 0.2 } }] });
+    s.at([lean, h * 0.8, 0], 0, () => { s.lathe([[h * 0.075, 0], [h * 0.1, h * 0.012], [h * 0.1, h * 0.035], [h * 0.075, h * 0.05]], 12, { color: 0x7a4c2e, kind: 'straw', ghost: true }); s.at([h * 0.05, -h * 0.02, h * 0.1], 0.2, () => s.slab([[-h * 0.05, -h * 0.16], [h * 0.05, -h * 0.16], [h * 0.05, -h * 0.02], [0, 0], [-h * 0.05, -h * 0.02]], 0.01, { color: 0xe3ae45, kind: 'cloth', ghost: true, bevel: 0 }), -0.35); });
+  });
 }
 function stairs(b: Builder): void {
   const { x0, x1, z0, z1 } = STAIRS, n = 20, w = x1 - x0, go = (z0 - z1) / n;
@@ -200,9 +208,10 @@ export function cellar(b: Builder): void {
     b.at([0, 1.72, 0.52], 0, () => { b.at([0, 0, 0], 0, () => b.lathe([[0.52, -0.06], [0.62, 0], [0.64, 0.1], [0.56, 0.14], [0.5, 0.06]], 26, green), Math.PI / 2); for (let k = -3; k <= 3; k++) { const h = Math.sqrt(0.5 ** 2 - (k * 0.13) ** 2); b.tube([[k * 0.13, -h, 0.08], [k * 0.13, h, 0.08]], 0.016, 5, { ...IRON, ghost: true }); } });
     b.at([0, 2.62, 0.53], 0, () => { b.slab([[-0.66, 0], [0.66, 0], [0.62, 0.26], [-0.62, 0.26]], 0.03, { color: 0xa8392c, kind: 'metal', wear: 0.2, ghost: true }); b.at([0, 0.055, 0.032], 0, () => write(b, 'LA SOUFFLANTE', 0.105, 0xf6ead0, 0.15)); });
   });
-  // Its duct: along the floor, then up under the trap, where it opens like a horn.
-  const duct: Look = { color: 0xb07c34, kind: 'metal', wear: 0.25 };
-  b.tube(bent([[bx + 1.45, y + 0.72, bz], [TRAP.x + 0.3, y + 0.72, bz], [TRAP.x + 0.3, y + 0.55, -3.2], [TRAP.x, y + 0.4, -1.6]], 0.7), 0.42, 16, duct);
+  // Its duct: under the ceiling, out of the way, then down and up again under the trap, where it opens like a horn.
+  const duct: Look = { color: 0xb07c34, kind: 'metal', wear: 0.25 }, dx = -1.35, high = y + 3.0, line: P3[] = [[bx + 1.45, y + 0.72, bz], [dx, y + 0.72, bz], [dx, high, bz], [dx, high, -2.1], [dx, y + 0.62, -2.1], [TRAP.x, y + 0.4, -0.9]];
+  b.tube(bent(line, 0.62), 0.36, 16, duct);
+  for (const p of [[dx, y + 1.9, bz, 0], [dx, high, -5.2, 1], [dx, high, -3.6, 1], [dx, y + 1.8, -2.1, 0]] as const) b.at([p[0], p[1], p[2]], 0, () => b.lathe([[0.35, -0.07], [0.43, -0.06], [0.43, 0.06], [0.35, 0.07]], 18, { color: 0x8a6428, kind: 'metal', wear: 0.2, ghost: true }), p[3] ? Math.PI / 2 : 0);
   mould(b, carve(0.03, fuse(0.12, cylinder(1.12, 0.5, 0.08).at(TRAP.x, y, TRAP.z), box(0.95, 0.75, 1.5, 0.12).at(TRAP.x, y, -1.0)), cylinder(0.92, 1).at(TRAP.x, y + 0.36, TRAP.z)), duct, 0.07);
   for (let k = -5; k <= 5; k++) { const h = Math.sqrt(0.92 ** 2 - (k * 0.16) ** 2); b.tube([[TRAP.x + k * 0.16, y + 0.42, TRAP.z - h], [TRAP.x + k * 0.16, y + 0.42, TRAP.z + h]], 0.022, 6, { ...IRON, ghost: true }); }
   b.at([TRAP.x, y + 0.42, TRAP.z], 0, () => b.stopPlate(1.8, 1.8), -Math.PI / 2);
@@ -211,11 +220,11 @@ export function cellar(b: Builder): void {
   // The sprout: it found a letter full of earth, then the light.
   b.at([WELL.x, y, WELL.z], 0, () => { mould(b, fuse(0.12, ellipsoid(0.62, 0.3, 0.5), ellipsoid(0.36, 0.36, 0.34).at(0.05, 0.02, 0)).uneven(0.03, 0.25, 6, 2), { color: 0x6b4630, kind: 'sand', wear: 0 }, 0.05); });
   // Barrels of ink, crates, a bench of spare tubes, the pipes along the wall.
-  for (const [x, z, h, k] of [[5.3, -4.6, 0.85, 0], [4.7, -5.0, 0.8, 1], [-5.3, 1.2, 0.9, 2], [-5.4, 0.3, 0.8, 1], [-4.8, -0.2, 0.7, 0], [5.3, 1.6, 0.9, 1]] as const) b.at([x, y, z], k * 1.7, () => mailbag(b, h, k));
+  for (const [x, z, h, k] of [[5.45, -3.9, 0.85, 0], [5.5, -3.0, 0.8, 1], [-5.3, 1.2, 0.9, 2], [-5.4, 0.3, 0.8, 1], [-4.8, -0.2, 0.7, 0], [5.3, 1.6, 0.9, 1]] as const) b.at([x, y, z], k * 1.7, () => mailbag(b, h, k));
   for (const [x, z, h] of [[5.2, 4.2, 0], [4.3, 4.3, 0], [5.1, 4.25, 0.45]] as const) b.at([x, y + h, z], h, () => b.stamp('post cellar crate', (s) => crate(s, 0.76, 0.56, 0.44)));
   pipe(b, [[-5.8, y + 2.7, -9.2], [-5.8, y + 2.7, 4.7], [-1.5, y + 2.7, 4.7]], 0.1, 0x2f55a4);
   tubeway(b, [[bx - 0.4, y + 3.0, bz], [bx - 0.4, y + 3.9, bz], [bx - 0.4, y + 3.9, -9.2], [1.0, y + 3.9, -9.2], [1.0, CEIL, -9.2]]); tubeway(b, [[bx + 0.1, y + 3.0, bz], [bx + 0.1, y + 3.7, bz], [bx + 0.1, y + 3.7, -4.4], [-5.6, y + 3.7, -4.4], [-5.6, y + 3.7, 4.6]]);
   for (const [px, pz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) b.at([LIFT.x + px * 0.98, y, LIFT.z + pz * 0.98], 0, () => b.box(0.11, 4.4, 0.11, { ...IRON, bevel: 0.015 }));
-  for (const [x, z, k] of [[-1.6, 0.5, 0], [3.9, -0.4, 1], [-0.4, -7.6, 2]] as const) b.at([x, CEIL, z], 0, () => { shade(b, 0.9, 0.28, [0xa8392c, 0x2f6f68, 0xa8392c][k], 0.95); b.lamp([0, -1.15, 0], 8, 1.25); });
+  for (const [x, z, k] of [[-1.6, 0.5, 0], [3.9, -0.4, 1], [-0.4, -7.6, 2], [4.3, -4.7, 1]] as const) b.at([x, CEIL, z], 0, () => { shade(b, 0.9, 0.28, [0xa8392c, 0x2f6f68, 0xa8392c][k], 0.95); b.lamp([0, -1.15, 0], 8, 1.25); });
 }
 export { flags, rubble, sack, tuft, LANTERN, SLUICE, CRANK, type P2 };

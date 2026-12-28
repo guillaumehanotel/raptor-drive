@@ -26,6 +26,12 @@ export const TRAP = { x: 0, z: 0.6, half: 1.05 } as const;
 export const LANTERN = { x: 0, z: 0.6, r: 1.95, sill: 10.15, top: 12.7 } as const;
 export const SKYLIGHT = { x: -2.9, z: -5.9, w: 1.7, d: 1.5 } as const;
 export const TOWER = { x: -8.9, z: 3.1, w: 3.6, top: 17.2, dial: 14.6, r: 1.28, lean: 0.055 } as const;
+/** The telegraph, from the house to the road. */
+export const POLES = [[13, 9.5], [25, 24], [38, 40], [50.5, 55.5]] as const;
+/** m, up to the arm that holds the wires. */
+export const POLE = 6.4;
+/** Colour of the sand that came in. */
+export const SAND = 0xc99a63;
 export const GALLERY = { z: -2.6, thick: 0.28 } as const;
 export const STAIRS = { x0: -6, x1: -4.85, z0: 3.9, z1: -2.6 } as const;
 export const stairAt = (z: number): number => ((STAIRS.z0 - z) / (STAIRS.z0 - STAIRS.z1)) * LOFT;
@@ -53,14 +59,14 @@ export const LETTERS: Readonly<Record<string, { at: P3; from: P3; reach?: number
   'letter-train': { at: [-4.91, 0, -6.8], from: [-4.6, 0, -6.3], turn: [0.3, 0, 0] },
   'letter-sea': { at: [1.12, 0.92, -6.6], from: [0.5, 0, -6.6], reach: 2.1, turn: [-Math.PI / 2, -0.09, 0] },
   'letter-dam': { at: [LIFT.x + 0.2, CELLAR + 0.16, LIFT.z - 0.1], from: [LIFT.x - 0.4, CELLAR + 0.1, LIFT.z], reach: 1.9, turn: [-1.3, -Math.PI / 2, 0] },
-  'letter-soil': { at: [WELL.x - 0.3, CELLAR + 0.3, WELL.z + 0.42], from: [WELL.x - 0.6, CELLAR, WELL.z + 0.9], reach: 1.9, turn: [-0.3, -0.9, 0] },
+  'letter-soil': { at: [WELL.x - 0.3, CELLAR + 0.3, WELL.z + 0.42], from: [WELL.x - 0.35, CELLAR, WELL.z + 0.95], reach: 1.35, turn: [-0.3, -0.9, 0] },
 };
 
 const hump = (x: number, z: number, cx: number, cz: number, wx: number, wz: number): number => Math.exp(-(((x - cx) / wx) ** 2) - ((z - cz) / wz) ** 2);
 /** The sand outside. The wind dug in front of the sign, and leans on the side of the tower. */
 export function dune(x: number, z: number): number {
-  const front = hump(x, z, 0.6, 9.4, 7.5, 3.1), behind = smoothstep(-5, -11, z) * smoothstep(13, 7, Math.abs(x));
-  return DUNE - 2.3 * front - 0.95 * behind + 0.75 * hump(x, z, 9.6, 0.5, 3.4, 6) + 0.9 * hump(x, z, -12.6, 2.2, 3, 4.5) - 0.5 * hump(x, z, -8.6, 7.4, 2.6, 2) + 0.5 * hump(x, z, 2, 17, 12, 4)
+  const front = hump(x, z, 0.4, 8.8, 7.2, 3.3), behind = smoothstep(-5, -11, z) * smoothstep(13, 7, Math.abs(x));
+  return DUNE - 3.05 * front - 0.95 * behind + 0.75 * hump(x, z, 9.6, 0.5, 3.4, 6) + 0.9 * hump(x, z, -12.6, 2.2, 3, 4.5) - 0.5 * hump(x, z, -8.6, 7.4, 2.6, 2) + 0.5 * hump(x, z, 2, 17, 12, 4)
     + 0.5 * perlin(x / 13 + 3.1, z / 11, 61) + 0.07 * Math.sin(x * 1.15 + z * 2.4 + 2.2 * perlin(x / 5, z / 5, 62));
 }
 /** Inside the walls there is no dune: the ground is under the cellar. A little wider than the rooms, so that its edge is lost in the walls. `filled`: for who draws it from afar. */
