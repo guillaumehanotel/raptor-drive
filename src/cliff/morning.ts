@@ -23,7 +23,12 @@ const edge = (b: Builder, k: number, from: number, to: number, gaps = 0.12): voi
 };
 /** Green that falls over the edge of a terrace. */
 const spill = (b: Builder, k: number, a: number, w: number, long: number): void => { const c = Math.cos(a), s = Math.sin(a), r = 0.99 / (Math.abs(c) ** 3.4 + Math.abs(s) ** 3.4) ** (1 / 3.4), p = onTerrace(k, c * r, s * r); b.at([p[0], p[1] + 0.12, p[2]], Math.PI / 2 - a + (TERRACES[k].turn ?? 0), () => tresses(b, w, long, { thick: 0.8 })); };
-const bush = (b: Builder, [x, y, z]: P3, r: number, n = 4, flower = 0.1): void => foliage(b, Array.from({ length: n }, () => ({ at: [x + b.between(-1, 1) * r, y + b.between(0.2, 0.8) * r, z + b.between(-1, 1) * r] as P3, r: r * b.between(0.5, 0.8) })), { low: 0x55782c, high: 0x98b43e, leaf: 0.24, thick: 0.7, flower, tints: [0xd8379a, 0xe58a2e, 0xf0cf5a] });
+const bush = (b: Builder, [x, y, z]: P3, r: number, n = 4, flower = 0.1): void => {
+  const clumps = Array.from({ length: n }, () => ({ at: [x + b.between(-1, 1) * r, y + b.between(0.35, 0.85) * r, z + b.between(-1, 1) * r] as P3, r: r * b.between(0.55, 0.8) }));
+  // Wood below, shade inside, small leaves around.
+  for (const { at: [cx, cy, cz], r: own } of clumps) { b.tube([[x, y - 0.1, z], [(x + cx) / 2, y + 0.25 * r, (z + cz) / 2], [cx, cy, cz]], (t) => 0.05 * (1 - 0.6 * t), 5, { color: 0x6d5138, kind: 'wood', ghost: true }); b.at([cx, cy - own * 0.5, cz], cx, () => b.lathe([[0, 0], [own * 0.5, own * 0.12], [own * 0.68, own * 0.5], [own * 0.45, own * 0.95], [0, own * 1.1]], 8, { color: 0x35502a, kind: 'plain', ghost: true })); }
+  foliage(b, clumps, { low: 0x4a6e2c, high: 0x98b43e, leaf: 0.135, thick: 1.5, flower, tints: [0xd8379a, 0xe25aa8, 0xc42a68] });
+};
 
 /** The top: three houses against the cliff, the post at the end of the ledge. */
 export function heights(b: Builder): void {
@@ -93,7 +98,7 @@ export function wheel(b: Builder): void {
   for (let k = 0; k < n; k++) {
     const a = (k / n) * Math.PI * 2, x = Math.cos(a) * (R + 0.15), y = Math.sin(a) * (R + 0.15);
     // A bucket always hangs right side up: it turns on its pin.
-    b.at([x, y - 0.35, 0], 0, () => { b.box(0.95, 0.66, 1.3, { ...look, color: tinted(b, 0xb07c4a, 0.1) }); if (k % 3 !== 1) foliage(b, [{ at: [0, 0.65, -0.3], r: 0.34 }, { at: [0.05, 0.62, 0.3], r: 0.36 }], { low: 0x55782c, high: 0xa3bf45, leaf: 0.2, thick: 0.9, flower: k % 2 ? 0.35 : 0, tints: [0xd8379a, 0xf0cf5a, 0xe58a2e] }); });
+    b.at([x, y - 0.35, 0], 0, () => { b.box(0.95, 0.66, 1.3, { ...look, color: tinted(b, 0xb07c4a, 0.1) }); if (k % 3 !== 1) foliage(b, [{ at: [0, 0.65, -0.3], r: 0.34 }, { at: [0.05, 0.62, 0.3], r: 0.36 }], { low: 0x55782c, high: 0xa3bf45, leaf: 0.14, thick: 1.4, flower: k % 2 ? 0.25 : 0, tints: [0xd8379a, 0xe25aa8, 0xf0cf5a] }); });
   }
 }
 /** What holds the wheel, what brings the water, the spout that has poured beside it since. */
@@ -128,7 +133,7 @@ export function round(b: Builder): void {
   const [tx, ty, tz] = onTerrace(6, -0.15, 0.5);
   b.tube([[tx - 0.3, ty - 0.2, tz], [tx - 0.15, ty + 1.3, tz + 0.1], [tx + 0.3, ty + 2.5, tz], [tx + 0.2, ty + 3.6, tz]], (t) => 0.24 * (1 - 0.55 * t), 9, { color: 0x7a5238, kind: 'wood', wear: 0.2 });
   for (let k = 0; k < 6; k++) { const a = k * 1.05; b.tube([[tx + 0.2, ty + 3.2, tz], [tx + 0.2 + Math.cos(a) * 1.1, ty + 3.9, tz + Math.sin(a) * 1.1], [tx + 0.2 + Math.cos(a) * 1.9, ty + 4.2, tz + Math.sin(a) * 1.9]], (t) => 0.09 * (1 - 0.6 * t), 6, { color: 0x7a5238, kind: 'wood', ghost: true }); }
-  foliage(b, Array.from({ length: 17 }, (_, k) => { const a = k * 2.4, r = 2.5 * Math.sqrt((k + 0.5) / 17); return { at: [tx + 0.2 + Math.cos(a) * r, ty + 4.45 - 0.09 * r * r + b.between(-0.1, 0.1), tz + Math.sin(a) * r] as P3, r: b.between(0.6, 0.8) }; }), { low: 0x55782c, high: 0xa3bf45, leaf: 0.26, thick: 0.75 });
+  foliage(b, Array.from({ length: 17 }, (_, k) => { const a = k * 2.4, r = 2.5 * Math.sqrt((k + 0.5) / 17); return { at: [tx + 0.2 + Math.cos(a) * r, ty + 4.45 - 0.09 * r * r + b.between(-0.1, 0.1), tz + Math.sin(a) * r] as P3, r: b.between(0.6, 0.8) }; }), { low: 0x55782c, high: 0xa3bf45, leaf: 0.17, thick: 1.4 });
   // Around it a bench; a balustrade along the void.
   for (let k = 0; k < 9; k++) { const a = (k / 9) * Math.PI * 2; b.at([tx + Math.cos(a) * 1.15, ty, tz + Math.sin(a) * 1.15], -a + Math.PI / 2, () => stone(b, 0.76, 0.42, 0.42, { color: tinted(b, 0xe2c4a0, 0.06), kind: 'stone', wear: 0.15 })); }
   edge(b, 6, -0.6, 3.0, 0); spill(b, 6, 1.2, 1.8, 2.6);

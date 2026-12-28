@@ -41,7 +41,7 @@ export function glasshouse(b: Builder): void {
   for (const x of [-3.6, 0, 3.6]) { timber(b, [x, h + 3.6, -2.4], [x, h + 3.7, d + 0.6], 0.32, 0.36, DARK); rope(b, [x, h + 3.5, d + 0.2], [x, 0, d + 0.2], 0, 0.04, IRON); b.at([0, -0.25, -0.6], 0, () => strut(b, x, 3.2, d + 0.2, 0.26)); }
   b.at([3.6, h + 3.45, d + 0.5], 0, () => ring(b, 0.6, 0.42));
   // What grows in it: everything that has paid.
-  for (let k = 0; k < 9; k++) { const x = (-0.44 + (0.88 * k) / 8) * w, z = b.between(0.8, 3); b.at([x, 0.05, z], k, () => pot(b, 0.26, 0.4, [0x9a6a48, 0x5f7f8a, 0xc98a4a][k % 3], 'none')); foliage(b, Array.from({ length: 3 }, (_, i) => ({ at: [x + b.between(-0.2, 0.2), 0.75 + i * 0.5, z + b.between(-0.2, 0.2)] as P3, r: b.between(0.35, 0.55) })), { low: 0x5f8a2e, high: 0xb4cf4a, leaf: 0.17, thick: 0.9, flower: 0.26, tints: [0xd8379a, 0xf0cf5a, 0xe58a2e, 0xf4e4d0] }); }
+  for (let k = 0; k < 9; k++) { const x = (-0.44 + (0.88 * k) / 8) * w, z = b.between(0.8, 3); b.at([x, 0.05, z], k, () => pot(b, 0.26, 0.4, [0x9a6a48, 0x5f7f8a, 0xc98a4a][k % 3], 'none')); foliage(b, Array.from({ length: 3 }, (_, i) => ({ at: [x + b.between(-0.2, 0.2), 0.75 + i * 0.5, z + b.between(-0.2, 0.2)] as P3, r: b.between(0.35, 0.55) })), { low: 0x5f8a2e, high: 0xb4cf4a, leaf: 0.14, thick: 1.3, flower: 0.26, tints: [0xd8379a, 0xf0cf5a, 0xe58a2e, 0xf4e4d0] }); }
   for (const x of [-3, 0.4, 3.4]) b.at([x, h + 1.1, 1.4], 0, () => lantern(b, 0.3, 1.2, 1.6, 8));
   b.at([-2, 0.05, d + 0.2], 0, () => tresses(b, 2.4, 2.4, { flower: 0.4 })); b.at([2.4, 0.05, d + 0.2], 0, () => tresses(b, 1.8, 1.7, { flower: 0.4 }));
 }

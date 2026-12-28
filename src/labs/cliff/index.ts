@@ -10,7 +10,7 @@ import { asked, askedNumber, Panel } from '../ui';
 type Spot = [x: number, y: number, z: number];
 /** Places to look from, in the frame of the town: the eye, then what it looks at. */
 const PLACES: Record<string, { label: string; at: Spot; to: Spot }> = {
-  arrival: { label: 'L’arrivée', at: [3, 3.3, -2.5], to: [-40, 2, -4.9] },
+  arrival: { label: 'L’arrivée', at: [4, 3.05, -2.8], to: [-40, 2.6, -5.2] },
   east: { label: 'La route de l’est', at: [42, 4.6, -14], to: [28, 2, -5] },
   grocer: { label: 'Le primeur', at: [-9, 1.7, -0.6], to: [-11, 2.6, 6] },
   porch: { label: 'Le Porche, côté couchant', at: [-31, 1.6, 10.4], to: [-8, 2.6, 0] },
@@ -26,7 +26,7 @@ const PLACES: Record<string, { label: string; at: Spot; to: Spot }> = {
 
 /** Les Balcons, whole. */
 export async function open(): Promise<void> {
-  const hour = askedNumber('hour', 17.6), mode = asked('mode', 'walk') as Mode, place = PLACES[asked('place', 'arrival')] ?? PLACES.arrival, s = along(1.6), heading = WAY.heading(s), [px, pz] = WAY.beside(s, -0.9), [cx, cz] = WAY.beside(along(-4.4), 0.7);
+  const hour = askedNumber('hour', 17.6), mode = asked('mode', 'walk') as Mode, place = PLACES[asked('place', 'arrival')] ?? PLACES.arrival, s = along(1.6), heading = WAY.heading(s), [px, pz] = WAY.beside(s, -0.9), [cx, cz] = WAY.beside(along(-3.7), 0.75);
   const stage = await Stage.open({ land: { height: cliffLand, tint: cliffSoil, surface: () => ({ gravel: 0.6, heat: 0.2 }), biome: 5, sight: 2400, haze: 150, levels: 5, fine: 1.2 }, hour, start: { x: cx, z: cz, heading }, mode, shade: 62 });
   const mood = new Mood().set({ uGrime: 0.22, uSandy: 0.2, uMoss: 0.2, uGrow: 1, uLife: 1 });
   shadeGround(stage.ground, mood);
@@ -40,7 +40,7 @@ export async function open(): Promise<void> {
   modeButtons(panel, stage, mode);
   hourSlide(panel, stage, hour);
   const facts = panel.facts(), passer = { at: new THREE.Vector3(), velocity: new THREE.Vector3(), driving: false };
-  stage.vehicle.deliver(cx, cz, heading, roadLevel(cx, 0.7));
+  stage.vehicle.deliver(cx, cz, heading, roadLevel(cx, 0.75));
   if (mode === 'walk') stage.putPete(px, pz, heading, roadLevel(px, -0.9));
   stage.focus.set(px, roadLevel(px, -0.9), pz);
   let eye: { at: THREE.Vector3; to: THREE.Vector3 } | null = null;

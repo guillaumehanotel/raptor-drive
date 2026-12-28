@@ -4,7 +4,7 @@ import { BED, BRIDGE } from './plan';
 
 const step = (a: number, b: number, v: number): number => { const s = (v - a) / (b - a), t = s < 0 ? 0 : s > 1 ? 1 : s; return t * t * (3 - 2 * t); };
 // One matter for all of it: the card slides from one kind to the next across a triangle, through all those between.
-const GOLD: Look = { color: 0xd99a48, kind: 'stone', wear: 0.16 }, PALE: Look = { color: 0xe3b066, kind: 'stone', wear: 0.12 }, DARK: Look = { color: 0xc4813a, kind: 'stone', wear: 0.14 }, MID: Look = { color: 0xd49a50, kind: 'stone', wear: 0.12 }, COURSE: Look = { color: 0xdcae6c, kind: 'stone', wear: 0.1 }, BARE: Look = { color: 0xb8793c, kind: 'stone', wear: 0.3 };
+const GOLD: Look = { color: 0xdd9636, kind: 'plaster', wear: 0.16 }, PALE: Look = { color: 0xdd9a42, kind: 'plaster', wear: 0.12 }, DARK: Look = { color: 0xc67c2a, kind: 'plaster', wear: 0.14 }, MID: Look = { color: 0xd28c36, kind: 'plaster', wear: 0.12 }, COURSE: Look = { color: 0xdda04c, kind: 'plaster', wear: 0.1 }, BARE: Look = { color: 0xb46f30, kind: 'plaster', wear: 0.3 };
 export const DECK = { crown: -2.5, spring: -9.9, mouth: 14.6, half: BRIDGE.wide / 2 };
 
 /** m from its axis to the face of a pier, along the bridge and across it: thin at the waist, as if it stood on tiptoe. */
@@ -37,7 +37,7 @@ const tone: Tone = (x, y, z) => {
   const ring = az > half - 1.3 && y > DECK.spring - 0.4 ? ringOf(x, y) : null;
   if (ring && ring.r < 1.2) return [PALE, MID, DARK, MID, PALE][(ring.k * 7) % 5];
   if (Math.abs(y - DECK.spring + 0.9) < 1.1) return MID;
-  return n > 0.72 ? BARE : n < -0.7 ? { ...GOLD, color: 0xcf8d42 } : GOLD;
+  return n > 0.72 ? BARE : n < -0.7 ? DARK : GOLD;
 };
 /** The aqueduct, bare: what stands on it is in `deck.ts`. */
 export function aqueduct(b: Builder): void {

@@ -37,7 +37,7 @@ export function gardens(b: Builder): void {
   const green = (k: number, a: number, r: number, n = 3, flower = 0.12): void => {
     const c = Math.cos(a), s = Math.sin(a), far = 0.8 / (Math.abs(c) ** 3.4 + Math.abs(s) ** 3.4) ** (1 / 3.4), [x, y, z] = onTerrace(k, c * far, s * far);
     if (onWay([x, y, z], 2.1)) return;
-    foliage(b, Array.from({ length: n }, (_, i) => ({ at: [x + b.between(-0.9, 0.9) * r, y + r * b.between(0.25, 0.8), z + b.between(-0.7, 0.7) * r] as P3, r: r * b.between(0.5, 0.75) + 0 * i })), { low: 0x55782c, high: 0xa9c548, leaf: 0.26, thick: 0.9, flower, tints: [0xe58a2e, 0xd8379a, 0xf0cf5a, 0xd8452c] });
+    foliage(b, Array.from({ length: n }, (_, i) => ({ at: [x + b.between(-0.9, 0.9) * r, y + r * b.between(0.25, 0.8), z + b.between(-0.7, 0.7) * r] as P3, r: r * b.between(0.5, 0.75) + 0 * i })), { low: 0x55782c, high: 0xa9c548, leaf: 0.15, thick: 1.5, flower, tints: [0xd8379a, 0xe25aa8, 0xd8452c] });
   };
   for (const [k, ...list] of [[0, 0.2, 0.75, 1.9], [1, -0.05, 0.5, 1.75], [2, 0.15, 1.3, 1.75], [3, 0.1, 0.62, 1.1, 1.7], [4, 0.3, 0.9, 1.5, 2.1], [5, -0.2, 0.35, 0.85, 1.4], [6, 0.5, 1.2, 1.9], [7, 0.1, 0.7, 1.35, 1.8]]) for (const a of list) green(k, a, b.between(0.75, 1.25), 4, b.random() < 0.3 ? 0.4 : 0.1);
 }

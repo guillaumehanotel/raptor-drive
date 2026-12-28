@@ -34,7 +34,7 @@ export function mender(b: Builder): void {
   main(b, [[4.6, 6.5, 0.1], [4.6, 1.2, 0.45], [6.4, 0.9, 0.5]], 0.28, { every: 1.7 }); b.at([4.6, 2.6, 0.78], 0, () => valve(b, 0.44, 0.25));
   // The trough: its water comes from the pipe; whoever goes down stops here.
   b.at([8.0, 0, 0.6], 0, () => { for (const [x, z, w, d] of [[0, 0.62, 3, 0.26], [0, -0.62, 3, 0.26], [-1.42, 0, 0.26, 1.2], [1.42, 0, 0.26, 1.2]]) b.at([x, 0, z], 0, () => stone(b, w, 0.62, d, { color: tinted(b, 0xe0bb95, 0.05), kind: 'stone', wear: 0.2 })); b.at([0, 0.44, 0], 0, () => b.box(2.7, 0.04, 1.1, { color: 0x5fb4b8, kind: 'water', ghost: true })); });
-  tomatoes(b, [[-3.4, 0.4, 0.3], [-3.3, 1.5, 0.25], [-3.0, 2.5, 0.2]], { r: 0.4, fruits: 6 }); foliage(b, [{ at: [9.9, 0.3, 0.2], r: 0.6 }, { at: [10.5, 0.2, 0.5], r: 0.4 }], { leaf: 0.2, flower: 0.2 });
+  tomatoes(b, [[-3.4, 0.4, 0.3], [-3.3, 1.5, 0.25], [-3.0, 2.5, 0.2]], { r: 0.4, fruits: 6 }); foliage(b, [{ at: [9.9, 0.3, 0.2], r: 0.6 }, { at: [10.5, 0.2, 0.5], r: 0.4 }], { leaf: 0.14, thick: 1.4, flower: 0.12 });
   b.at([1.4, 2.95, 0.5], 0, () => lantern(b, 0.2, 1, 1.2, 8)); timber(b, [1.4, 3.0, -0.1], [1.4, 3.0, 0.55], 0.07, 0.08, IRON);
 }
 /** The keeper of the arch, in the west: he hears the bridge. A tower no wider than its stairs. It looks at the road. */

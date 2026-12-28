@@ -89,7 +89,7 @@ export function tomatoes(b: Builder, line: P3[], { r = 0.42, leaf = 0.2, fruits 
   for (let k = 0; k < fruits; k++) { const p = clumps[Math.floor(b.random() * clumps.length)], a = b.between(-1.2, 1.2); fruit(b, [p.at[0] + Math.sin(a) * p.r * 0.95, p.at[1] - b.between(0, 0.8) * p.r, p.at[2] + Math.cos(a) * p.r * 0.85], size * b.between(0.7, 1.15), b.random() < 0.3 ? 0xe58a2e : TONE.tomato); }
 }
 /** Green that falls from a sill or a deck: long tresses with small flowers. Along x, `w` wide, from the origin. */
-export function tresses(b: Builder, w: number, long = 1.2, { flower = 0.25, tints = [0xe9b23a, 0xe0752c, 0xf0cf5a] as readonly number[], thick = 1 }: { flower?: number; tints?: readonly number[]; thick?: number } = {}): void {
+export function tresses(b: Builder, w: number, long = 1.2, { flower = 0.14, tints = [0xe9b23a, 0xd8379a, 0xf0cf5a] as readonly number[], thick = 1 }: { flower?: number; tints?: readonly number[]; thick?: number } = {}): void {
   const n = Math.max(2, Math.round((w / 0.34) * thick));
   foliage(b, Array.from({ length: n }, (_, k) => ({ at: [((k + 0.5) / n - 0.5) * w, 0.05, 0.02] as P3, r: b.between(0.2, 0.3) })), { low: 0x55802e, high: 0x9cba42, leaf: 0.13, thick: 1, flower, tints });
   for (let k = 0; k < n * 1.6; k++) {

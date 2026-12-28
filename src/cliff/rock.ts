@@ -1,6 +1,6 @@
 import { noise, rule, type Bounds, type Shape } from '../architecture/clay/sdf';
 import type { Builder, Look, P3, Tone } from '../architecture/mesh';
-import { BED, BRIDGE, CLIMBS, cutting, EDGE, FOOT, LANDINGS, LEAN, NEEDLE, NOOKS, northZ, placeOf, PLACES, plateau, RIM, roadY, roadZ, slope, TERRACES, type Nook } from './plan';
+import { BED, BRIDGE, CLIMBS, cutting, EDGE, FOOT, HOUSES, LANDINGS, LEAN, NEEDLE, NOOKS, northZ, onTerrace, placeOf, PLACES, plateau, RIM, roadY, roadZ, slope, TERRACES, type Nook } from './plan';
 
 /**
  * The rock of the gorge, one shape from one end to the other: every piece of it is cut in the same block, so that a joint
@@ -68,6 +68,8 @@ const caves = (): Cave[] => (holes ??= [...CAVES, ...NOOKS.filter((n) => n.kind 
 /** Boxes taken out for what is built: middle of the foot, sizes, yaw. */
 export interface Seat { x: number; y: number; z: number; w: number; h: number; d: number; yaw: number }
 export const SEATS: Seat[] = Object.values(PLACES).flatMap((place) => { const { at: [x, y, z], yaw } = placeOf(place), c = Math.cos(yaw), s = Math.sin(yaw); return (place.dug ?? []).map(([dx, dy, dz, w, h, d]) => ({ x: x + dx * c + dz * s, y: y + dy, z: z - dx * s + dz * c, w, h, d, yaw })); });
+// The rooms of the terraces, a hand inside their walls, and a metre clear before their doors.
+for (const [k, u, v, yaw, w, h, d] of HOUSES) { const [x, y, z] = onTerrace(k, u, v), c = Math.cos(yaw), s = Math.sin(yaw), put = (dz: number, w: number, h: number, d: number): void => { SEATS.push({ x: x + dz * s, y: y + 0.02, z: z + dz * c, w, h, d, yaw }); }; put(-d / 2, w - 0.24, h - 0.3, d - 0.2); put(0.45, w + 0.5, h + 0.3, 1.3); }
 
 function dug(x: number, y: number, z: number): number {
   let e = 1e9;
@@ -91,6 +93,10 @@ function dug(x: number, y: number, z: number): number {
   return e;
 }
 
+/** Down the river, beyond the bridge: middle, half sizes, height of its top, the wall it comes from. */
+const SPURS: readonly { x: number; z: number; a: number; b: number; top: number; from: 'south' | 'north' }[] = [
+  { x: -192, z: -104, a: 22, b: 40, top: 6, from: 'north' }, { x: -258, z: 26, a: 26, b: 46, top: -6, from: 'south' }, { x: -335, z: -92, a: 32, b: 48, top: 16, from: 'north' }, { x: -420, z: 58, a: 36, b: 60, top: 6, from: 'south' },
+];
 export type Side = 'south' | 'north' | 'needle' | 'all';
 /** The whole gorge, or one side of it: negative in the rock. */
 export function gorge(x: number, y: number, z: number, side: Side = 'all'): number {
@@ -122,6 +128,12 @@ function whole(x: number, y: number, z: number, side: Side): number {
   if (morning && x > -70 && x < -32 && z > -44 && z < -6) for (const [[lx, ly, lz], r] of LANDINGS) {
     const under = ly - y; if (under > 9 || under < -1) continue;
     e = smin(e, smax(Math.hypot(x - lx, z - lz) - r - out * 0.3 * step(0, 1, under) + 0.55 * Math.max(0, under - 0.8), y - ly, 0.12), 0.25 * step(0, 0.6, under) + 0.01);
+  }
+  // Down the river the walls come forward in turn, and the water goes round each: one behind the other, paler and paler.
+  if (x < -140 && x > -470) for (const { x: sx, z: sz, a, b, top, from } of SPURS) {
+    if (!(all || side === from)) continue;
+    const u = (x - sx) / a, v = (z - sz) / b, far = Math.sqrt(u * u + v * v), under = top - y; if (far > 4.5) continue;
+    e = smin(e, smax((far - 1) * Math.min(a, b) * 0.9 - 0.34 * Math.max(0, under) - out * 1.2 - 4 * noise(x * 0.04, 6.1, z * 0.04) - 5 * step(0.1, 0.9, noise(sx, y * 0.06, 1.7)), y - top - 5 * noise(x * 0.05, 9, z * 0.05) + 7 * step(0.35, 1.1, far), 2.6), 3);
   }
   // The needle: narrow at its waist, heavy at its head, a floor cut in its side.
   if (all || side === 'needle') {
@@ -192,7 +204,7 @@ export function piece(b: Builder, name: string): void {
   const { side, x0, x1, cell, error } = PIECES[name], list = Array.from({ length: 13 }, (_, k) => x0 + ((x1 - x0) * k) / 12), lap = cell * 1.2;
   if (side === 'needle') { rock(b, side, [x0, BED - 1, -28, x1, 14, 2], { cell, error }); return; }
   const zs = list.map(side === 'south' ? roadZ : northZ), low = Math.min(...zs), high = Math.max(...zs), terraced = side === 'north' && x1 > -90 && x0 < -12;
-  rock(b, side, side === 'south' ? [x0 - lap, BED - 1, low - 19, x1 + lap, RIM + 7, high + 21] : [x0 - lap, BED - 1, low - 18, x1 + lap, RIM + 9, terraced ? -5 : name === 'n5' ? -34 : high + 26], { cell, error });
+  rock(b, side, side === 'south' ? [x0 - lap, BED - 1, low - (x1 <= -190 ? 72 : 19), x1 + lap, RIM + 7, high + 21] : [x0 - lap, BED - 1, low - 18, x1 + lap, RIM + 9, terraced ? -5 : name === 'n5' ? -34 : high + (x1 <= -170 ? 92 : 26)], { cell, error });
 }
 /** The far ends of the gorge are drawn in one go each: light pieces, seen together. */
 export const ENDS: Record<string, string[]> = { 'end-east': ['n3', 'n4', 's7', 's8'], 'end-west': ['n6', 'n7', 's6', 's9', 's10'] };

@@ -56,6 +56,8 @@ export function falls(mood: Mood, list: readonly Fall[]): THREE.Mesh {
         // Thick and turquoise at the break, white where it tears.
         diffuseColor.rgb = mix(vec3(0.16, 0.5, 0.56), vec3(0.8, 0.9, 0.92), clamp(smoothstep(0.42, 0.68, fine * 0.6 + thread * 0.45) * 0.9 + 0.6 * t, 0.0, 1.0));
       }
+      // By night it is only what the moon gives it.
+      diffuseColor.rgb *= mix(vec3(0.5, 0.42, 0.4), vec3(1.0), uDay);
       if (diffuseColor.a < 0.012) discard;`);
   };
   const mesh = new THREE.Mesh(g, material);

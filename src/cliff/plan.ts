@@ -47,7 +47,7 @@ export const roadLevel = (x: number, off: number): number => roadY(x) + 0.05 * c
 /** Where the houses of the corniche stand: their middle by x, m from the middle of the road, m over it. They look at the road, or along it (`across`). */
 export interface Place { x: number; off: number; up?: number; across?: boolean; /** What is dug in the rock behind it, in its frame: middle of the foot, sizes. */ dug?: [x: number, y: number, z: number, w: number, h: number, d: number][] }
 export const PLACES: Record<string, Place> = {
-  grocer: { x: -12.6, off: 4.5, dug: [[-3.1, 0.3, -2.6, 3.6, 3.4, 5.2], [2.1, 0.3, -2.2, 2.8, 3, 4.4], [-14.1, 0.3, -2, 2.8, 2.8, 4]] },
+  grocer: { x: -12.6, off: 4.5, dug: [[-3.1, 0.3, -2.6, 3.6, 3.4, 5.2], [2.1, 0.3, -2.2, 2.8, 3, 4.4], [-14.1, 0.3, -2, 2.8, 2.8, 4], [-15.6, 0, 1.3, 7.6, 4.9, 2.7]] },
   porch: { x: -23.4, off: 0, across: true, dug: [[-6.6, 0, 0, 7, 9.4, 5.4], [0, 0, 0, 10, 10.6, 5.4]] },
   mender: { x: 31, off: 4.7, dug: [[0, 0, -2.4, 7, 4.4, 5], [1.5, 0, 1.6, 19, 6.4, 4.4]] },
   keeper: { x: -84, off: 4.7, dug: [[0, 0, -2.2, 4, 9.4, 4.6], [0.6, 0, 1.6, 9.5, 9.8, 4.6]] },
@@ -99,6 +99,11 @@ export const HAMLET = 8;
 
 /** A place of a terrace, by its two axes from −1 to 1. */
 export const onTerrace = (k: number, u: number, v: number, up = 0): P3 => { const { x, z, a, b, y, turn = 0 } = TERRACES[k], c = Math.cos(turn), s = Math.sin(turn); return [x + u * a * c + v * b * s, y + up, z - u * a * s + v * b * c]; };
+/** The houses of the terraces, as morning.ts sets them: terrace, its two axes, yaw, sizes. The rock is taken out where they are. */
+export const HOUSES: readonly (readonly [k: number, u: number, v: number, yaw: number, w: number, h: number, d: number])[] = [
+  [0, 0.15, -0.35, 0.5, 4.6, 3.2, 3.6], [0, -0.55, -0.1, 0.75, 3.6, 4.6, 3.4], [0, 0.7, -0.45, 0.35, 3, 2.5, 3], [1, 0.4, 0.22, 0.5, 5, 3, 3.8], [1, -0.4, 0.3, 0.3, 3.4, 2.6, 3], [2, -0.1, -0.2, 0.42, 5.4, 4.9, 4.4],
+  [3, 0.74, 0.36, 0.35, 4.2, 3.4, 3.4], [3, 0.02, 0.5, 0.25, 3, 2.4, 2.6], [4, 0.5, 0.5, 0.4, 4.6, 2.9, 3.4], [4, -0.02, 0.58, 0.2, 3, 3.6, 3], [5, 0.6, 0.1, 0.45, 4, 3, 3.4], [5, 0, 0.5, 0.25, 3.2, 4.2, 3], [6, -0.5, 0.42, 0.25, 3, 2.6, 2.6], [7, -0.1, 0.2, 0.3, 4.4, 2.7, 3.4],
+];
 /** The stairs of the Rive du Matin, from the lowest ledge to the street of the bridge: foot, head, width, side of its wall, m of wall under its foot, m under its foot where its arches start. */
 export const CLIMBS: readonly [P3, P3, number, -1 | 0 | 1, number?, number?][] = [
   [[-37, -24.2, -11], [-43, -18.4, -12], 1.5, 1], [[-49, -18.4, -10.9], [-43.4, -13.6, -14.5], 1.5, -1], [[-40.6, -13.6, -17.3], [-46.9, -7.4, -15], 1.5, 1], [[-52.4, -7.4, -14.1], [-43.2, 1.6, -18.7], 1.6, -1, 6.4, 0],

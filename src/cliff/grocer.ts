@@ -6,7 +6,7 @@ import type { Dweller } from '../quarter/house';
 import * as THREE from 'three';
 import { barrel, copper, fruit, HUE, rope, timber, TONE, tomatoes, tresses, WOOD } from './kit';
 
-const LEMON: Look = { color: 0xbfae45, wear: 0.2 }, CREAM: Look = { color: 0xe3c896, wear: 0.16 }, IN: Look = { color: 0x7e4632, kind: 'rock', wear: 0.1 }, BARE: Look = { color: 0xb5674a, kind: 'stone', wear: 0.1 };
+const HUE_IRON: Look = { color: 0x3a3230, kind: 'metal', wear: 0.12 }, LEMON: Look = { color: 0xbfae45, wear: 0.2 }, CREAM: Look = { color: 0xe3c896, wear: 0.16 }, IN: Look = { color: 0x7e4632, kind: 'rock', wear: 0.1 }, BARE: Look = { color: 0xb5674a, kind: 'stone', wear: 0.1 };
 /** An arch with a point, as wind digs them. */
 const pointed = (w: number, h: number): Flat => outline([[-w / 2, 0], [w / 2, 0], [w / 2, h * 0.52], [w * 0.42, h * 0.74], [w * 0.22, h * 0.92], [0, h], [-w * 0.22, h * 0.92], [-w * 0.42, h * 0.74], [-w / 2, h * 0.52]]);
 /**
@@ -20,11 +20,14 @@ export function grocer(b: Builder): void {
       { w: 7.2, h: 5.1, d: 4, at: [-3.7, 0, -2.15], batter: 0.2, round: 0.3 },
       { w: 5.4, h: 3.7, d: 4, at: [2.3, 0, -2.2], batter: 0.16, round: 0.3 },
       { w: 5.2, h: 3.4, d: 4, at: [-14.2, 0, -2.0], batter: 0.2, round: 0.34 },
+      // Its end toward the morning: a thick round return, that goes into the rock.
+      { w: 2.0, h: 4.3, d: 3.4, at: [-17.0, 0, -1.45], batter: 0.34, round: 0.8 },
     ],
     holes: [
       { flat: archway(2.7, 3.15, 0, 0.36, 1.45), at: [-3.1, 0, 0], deep: 6, flare: 0.03, frame: [0.17, 0.06] },
       { flat: pointed(1.75, 2.85), at: [2.1, 0.36, 0], deep: 6, flare: 0.03, frame: [0.15, 0.06] },
       { flat: archway(2.2, 2.3, 0, 0.36, 0.95), at: [-14.1, 0, 0], deep: 6, flare: 0.04 },
+      { flat: archway(0.6, 0.85, 0, 0, 0.2), at: [-17.9, 1.75, -1.1], yaw: -Math.PI / 2, deep: 0.36, frame: [0.1, 0.05] },
       { flat: archway(0.42, 0.62), at: [4.3, 1.75, 0], deep: 0.34, frame: [0.08, 0.04] },
       { flat: archway(0.5, 0.75), at: [-0.75, 3.6, 0], deep: 0.32 },
     ],
@@ -33,6 +36,11 @@ export function grocer(b: Builder): void {
   });
   // The bastion of the near end, painted lemon as the parapet: it keeps the falling stones off the shop.
   adobe(b, { look: LEMON, bare: BARE, soft: 0.1, chips: 7, cell: 0.085, bodies: [{ w: 4.2, h: 8.4, d: 5.4, at: [-9.4, 0, -0.95], batter: 0.42, round: 0.42 }, { w: 2.0, h: 1.15, d: 2.2, at: [-11.9, 0, 0.75], batter: 0.14, round: 0.2 }], scars: [{ at: [-7.9, 1.3, 1.5], size: 0.9, tall: 0.8 }, { at: [-10.2, 4.9, 1.4], size: 1.1, tall: 0.6 }, { at: [-7.6, 5.6, 1.3], size: 0.8, tall: 1 }] });
+  // What one sees of it first when one comes: a lit window, the red cloth, what the wind has brought.
+  b.at([-17.62, 1.75, -1.1], -Math.PI / 2, () => sash(b, 0.6, 0.83, { lit: 0.8, bars: [2, 2] })); b.at([-16.75, 3.45, 0.42], 0, () => banner(b, 0.95, 1.9));
+  b.at([-17.95, 2.75, -1.75], -Math.PI / 2, () => { timber(b, [0, 0.3, -0.5], [0, 0.34, 0.6], 0.08, 0.09, HUE_IRON); timber(b, [0, -0.1, -0.2], [0, 0.3, 0.3], 0.06, 0.07, HUE_IRON); b.at([0, 0.28, 0.5], 0, () => lantern(b, 0.16, 1, 1.1, 7)); });
+  b.at([-18.6, 0, -0.4], 0.3, () => pot(b, 0.4, 0.62, HUE.tile, 'agave')); b.at([-17.6, 0, 0.75], 0, () => barrel(b, 0.36, 0.86)); b.at([-16.75, 0, 0.8], 0.2, () => crate(b, 0.72, 0.55, 0.42));
+  climber(b, [[-15.85, 0.1, 0.35], [-15.7, 1.5, 0.3], [-15.85, 2.7, 0.2], [-15.5, 3.4, 0.1]], { r: 0.34, hang: 0.7, flower: 0.12, thick: 1.4 });
   // Its step, along the road.
   for (let x = -5.2; x < 4.9; ) { const w = b.between(0.8, 1.5); b.at([x + w / 2, 0, 0.92], b.between(-0.02, 0.02), () => stone(b, w - 0.02, 0.33 * b.between(0.92, 1.05), 0.62, { color: tinted(b, 0xd9a888, 0.06), kind: 'stone', wear: 0.15 }, { bites: 5, deep: 0.05 })); x += w; }
 
