@@ -14,6 +14,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 export class Parked {
   readonly input: DriveInput = { throttle: 0, reverse: 0, steer: 0, handbrake: false, boost: false };
   asleep = false;
+  /** It answers a whistle: writes into `input` and says true, for as long as it comes by itself. Adventure mode only. */
+  comes: ((input: DriveInput, dt: number) => boolean) | null = null;
   /** Too far for the physics, but still rolling. */
   private readonly run = new THREE.Vector3();
   private readonly normal = new THREE.Vector3();
@@ -47,6 +49,7 @@ export class Parked {
       if (away < WAKE) this.wake(vehicle);
       return;
     }
+    if (this.comes?.(this.input, dt)) { vehicle.driven = true; vehicle.update(this.input, dt); return; }
     if (away > SLEEP) {
       const v = chassis.linvel();
       this.run.set(v.x, 0, v.z);

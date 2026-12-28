@@ -10,13 +10,15 @@ import { RopeLine } from './line';
 
 /** Everything that decides how the grapple feels. The panel of the lab writes here. */
 export const GRAPPLE = {
-  reach: 24, flight: 62, // m, m/s of the hook
+  reach: 26, flight: 78, // m, m/s of the hook
   shortest: 1.7, clearance: 0.6, // m of rope at least, m under his feet at the lowest of the swing
   haul: 10, reel: 6.5, // m/s: when it catches, then while the trigger is held
   tug: 4.5, // m/s towards the ring when it catches
   pump: 9, drag: 0.03, most: 23, // m/s² of the legs, 1/s, m/s
   stretch: 0, // 0 = a cable, 1 = a rubber band
   hop: 3.4, // m/s up when he lets go
+  fling: 3.2, // m/s more along his way, let go on the rise: the whole reason to wait for it
+  keep: 0.92, // of the speed he came with, turned along the swing when the rope goes taut
   zip: 14, // m/s, all the way to a perch
 };
 const GRIP = 1.28; // m from his feet to his hands
@@ -53,6 +55,7 @@ export class Grapple implements Tool, Hold {
   private since = 0;
   private ground = 0; // s with his feet on it
   private hopping = false;
+  private caught = false; // the rope has pulled at least once
   private readonly meant = new THREE.Vector3(); // his velocity before the walls had their say
   private readonly hook = new THREE.Vector3();
   private readonly hookBefore = new THREE.Vector3();
@@ -127,14 +130,14 @@ export class Grapple implements Tool, Hold {
     this.phase = 'hung';
     this.belt.taken = target;
     this.since = this.ground = 0;
-    this.hopping = false;
+    this.hopping = this.caught = false;
     velocity.add(character.carry);
     character.carry.set(0, 0, 0);
     line.copy(this.hook).sub(this.handAt(this.hand));
     this.length = line.length();
     this.wanted = target!.perch ? 0 : Math.max(GRAPPLE.shortest, Math.min(this.length, this.room()));
     velocity.addScaledVector(line, GRAPPLE.tug / Math.max(1, this.length));
-    velocity.y = Math.max(velocity.y, 2.5);
+    velocity.y = Math.max(velocity.y, Math.min(2.5, velocity.y + 5)); // off the ground, but a fall is speed to swing with
     walk.heading = Math.atan2(line.x, line.z);
     this.rope.wave = 0.12;
     hero.jolt = Math.max(hero.jolt, 0.35);
@@ -188,12 +191,15 @@ export class Grapple implements Tool, Hold {
     const px = hook.x - hand.x - velocity.x * dt, py = hook.y - hand.y - velocity.y * dt, pz = hook.z - hand.z - velocity.z * dt, d = Math.hypot(px, py, pz), over = d - this.length;
     this.taut = over > -SLACK;
     this.load = 0;
+    const came = velocity.length();
     if (over > 0) {
       const share = GRAPPLE.stretch > 0.01 ? 10 ** (-0.9 - 1.1 * GRAPPLE.stretch) : 1, k = (over / dt) * share / d;
       velocity.x += px * k; velocity.y += py * k; velocity.z += pz * k;
       this.load = (over / dt / dt) * share;
       if (share < 1) { const out = -(velocity.x * px + velocity.y * py + velocity.z * pz) / d; if (out > 0) { const calm = (0.06 * out) / d; velocity.x += px * calm; velocity.y += py * calm; velocity.z += pz * calm; } }
     }
+    // The first pull of the rope turns a fall, or a car at full speed, into a swing.
+    if (over > 0 && !this.caught) { this.caught = true; const goes = velocity.length(), wanted = Math.min(GRAPPLE.keep * came, GRAPPLE.most); if (goes > 2 && goes < wanted) velocity.multiplyScalar(wanted / goes); }
     meant.copy(velocity);
     // He faces the way he swings, and keeps facing it on the way back.
     const flat = Math.hypot(velocity.x, velocity.z);
@@ -232,6 +238,8 @@ export class Grapple implements Tool, Hold {
   release(): void {
     const { hero, sound } = this.arena, { velocity } = hero.character;
     if (this.phase !== 'hung') { this.leave(); return; }
+    const speed = velocity.length();
+    if (speed > 6 && velocity.y > -1) velocity.multiplyScalar(1 + (GRAPPLE.fling * THREE.MathUtils.clamp((velocity.y + 1) / 4, 0, 1)) / speed);
     velocity.y += GRAPPLE.hop * THREE.MathUtils.clamp(1 + velocity.y / 6, 0.4, 1);
     this.released = velocity.length();
     this.finish();

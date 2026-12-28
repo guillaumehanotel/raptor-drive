@@ -38,6 +38,8 @@ export interface StageOptions {
   mode?: Mode;
   /** The revolver in his hand: only the labs that need it. */
   armed?: boolean;
+  /** What that revolver may aim at (src/adventure/foes/quarry.ts). Nobody without it. */
+  foes?: Zombies;
   /** m around the player that cast shadows. 25 in the game, 70 here: buildings. */
   shade?: number;
   /** The hour goes by. Off by default: a comparison needs the same light. */
@@ -128,7 +130,7 @@ export class Stage implements Arena {
     const nothing = { block: () => false, trunk: () => Infinity } as unknown as Props;
     const hero = new Hero({
       world, terrain, camera, canvas, controls, follow, props: nothing, tracks: { stamp() {} } as unknown as Tracks, spray, sound, drivetrain: ears.drivetrain, weather, tint: daylight.tint, daylight,
-      zombies: nobody, gilbert: { struck: () => 0 } as unknown as Gilbert, weapon, onEscape() {},
+      zombies: options.foes ?? nobody, gilbert: { struck: () => 0 } as unknown as Gilbert, weapon, onEscape() {},
     }, vehicle, figure);
     if (hero.combat) scene.add(...hero.combat.samples);
 

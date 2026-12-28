@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import icon from '@tabler/icons/outline/cactus.svg?raw';
 import type { Arena } from '../../labs/contract';
 import { SEEN } from '../../player/character';
-import { type Belt, place, type Target, type Tool } from './belt';
+import { type Belt, type Mark, place, type Tool } from './belt';
+export type { Mark } from './belt';
 
 export const QUILLS = {
   reach: 32, // m, of the help to aim
@@ -17,9 +18,6 @@ export const QUILLS = {
 const POOL = 48, GRAIN = 0.28, DOTS = 44; // m between two dots
 const { EXCLUDE_SENSORS } = RAPIER.QueryFilterFlags;
 
-/** What a spine can strike: a bell, a switch, a dummy. */
-export interface Mark extends Target { kind: 'mark'; radius: number; /** The spine stays in it. */ keeps?: boolean; struck(way: THREE.Vector3, bounces: number): void }
-
 interface Quill { at: THREE.Vector3; way: THREE.Vector3; left: number; bounces: number; body: RAPIER.RigidBody | null; local: THREE.Vector3; turn: THREE.Quaternion; state: 'free' | 'flies' | 'stuck' }
 
 /** His own spines: they bounce off metal and stay in everything else. */
@@ -30,6 +28,8 @@ export class Quills implements Tool {
   /** What sends them back. */
   readonly hard = new Set<number>();
   shot = 0;
+  /** Asked for each piece of a flight, from a to b: something else took it. */
+  bite: ((a: THREE.Vector3, b: THREE.Vector3, way: THREE.Vector3) => boolean) | null = null;
   private readonly all: Quill[] = Array.from({ length: POOL }, () => ({ at: new THREE.Vector3(), way: new THREE.Vector3(), left: 0, bounces: 0, body: null, local: new THREE.Vector3(), turn: new THREE.Quaternion(), state: 'free' as const }));
   private readonly mesh: THREE.InstancedMesh;
   private readonly dots: THREE.InstancedMesh;
@@ -56,10 +56,12 @@ export class Quills implements Tool {
   get busy(): boolean { return this.aiming >= 0; }
   mark(mark: Omit<Mark, 'kind'>): Mark { return this.belt.aim({ kind: 'mark', ...mark } as Mark) as Mark; }
 
-  fire(): void { if (this.rest <= 0 && this.arena.hero.state !== 'held') this.aiming = 0; }
+  /** Climbing takes both hands; hanging from a rope leaves him one. */
+  private get able(): boolean { const { state, hold } = this.arena.hero; return state !== 'ball' && !(state === 'held' && hold?.pose === 'climb'); }
+  fire(): void { if (this.rest <= 0 && this.able) this.aiming = 0; }
   squeeze(held: boolean): void {
     if (this.aiming < 0) return;
-    if (this.arena.hero.state === 'held' || this.arena.hero.state === 'ball') { this.aiming = -1; return; }
+    if (!this.able) { this.aiming = -1; return; }
     if (!held) { this.aiming = -1; this.shoot(); }
   }
 
@@ -129,6 +131,7 @@ export class Quills implements Tool {
       const { at, way } = quill;
       this.spare.copy(at);
       const met = this.advance(at, way, dt), mark = this.through(this.spare, at);
+      if (!mark && this.bite?.(this.spare, at, way)) { quill.state = 'free'; continue; }
       if (mark) {
         mark.struck(way, quill.bounces);
         if (!mark.keeps) { quill.state = 'free'; continue; }

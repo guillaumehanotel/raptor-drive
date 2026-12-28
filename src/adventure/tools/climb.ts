@@ -6,14 +6,14 @@ import type { Intent } from '../../player/locomotion';
 import type { Hold } from '../../player/player';
 
 export const CLIMB = {
-  least: 0.07, stride: 0.85, high: 1.25, // m over his feet: the lip of a wall that holds him back, a ledge he climbs from the ground, one he catches in the air
+  least: 0.07, stride: 1.25, high: 1.6, // m over his feet: the lip of a wall that holds him back, a ledge he climbs from the ground, one he catches in the air
   reach: 0.3, deep: 0.34, // m before him, m of flat ground needed
-  push: 0.09, // s against the wall before he climbs
+  push: 0.09, chest: 0.16, // s against the wall before he climbs, and over 0.85 m
   time: 0.17, slower: 0.17, // s, s per m
   keep: 0.75, // of the speed he came with
 };
 const HEAVY = 200; // kg: he does not climb on what would roll away
-const FEELERS = [0.05, 0.3, 0.75, 1.15]; // m over his feet
+const FEELERS = [0.05, 0.3, 0.75, 1.15, 1.5]; // m over his feet
 const { EXCLUDE_SENSORS } = RAPIER.QueryFilterFlags;
 const ease = (t: number) => { t = THREE.MathUtils.clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 
@@ -35,12 +35,14 @@ export class Climb implements Hold {
 
   private watch(dt: number): void {
     const { hero } = this.arena, { character, walk, intent } = hero;
-    if (!this.on || hero.state !== 'walking' || walk.wanted < 1 || hero.tug || intent.slow) { this.pushing = 0; return; }
+    // Thrown at a roof he missed by a hand: he takes its edge.
+    const flies = hero.state === 'thrown' || hero.state === 'gliding';
+    if (!this.on || !(hero.state === 'walking' ? walk.wanted >= 1 : flies && Math.hypot(intent.x, intent.y) > 0.3) || hero.tug || intent.slow) { this.pushing = 0; return; }
     const { at, velocity, grounded } = character;
     if (!grounded && velocity.y > 3.2) return; // still going up: he may pass over it
     const top = this.ledge(grounded ? CLIMB.stride : CLIMB.high);
     if (top === null) { this.pushing = 0; return; }
-    if (grounded && (Math.hypot(character.real.x, character.real.z) > 0.5 * walk.wanted || (this.pushing += dt) < CLIMB.push)) return;
+    if (grounded && (Math.hypot(character.real.x, character.real.z) > 0.5 * walk.wanted || (this.pushing += dt) < (top - at.y > 0.85 ? CLIMB.chest : CLIMB.push))) return;
     this.pushing = 0;
     this.speed = Math.max(2, Math.hypot(velocity.x, velocity.z));
     this.time = CLIMB.time + CLIMB.slower * (top - at.y);

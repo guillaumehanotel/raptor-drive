@@ -4,7 +4,7 @@ import { setHidden } from '../../svg';
 import type { Deed, StoryBoost } from './story-boost';
 import './gauge.css';
 
-const DEEDS: Record<Deed, string> = { jump: 'Saut', drift: 'Dérapage', graze: 'Frôlement', arch: 'Arche', figure: 'Figure' };
+const DEEDS: Record<Deed, string> = { jump: 'Saut', drift: 'Dérapage', graze: 'Frôlement', arch: 'Arche', figure: 'Figure', rough: 'Terrain cassant' };
 const seconds = (n: number): string => `+${n.toFixed(1).replace('.', ',')} s`;
 
 /** One slanted mark for each second of the tank. On a touch screen the ring of the boost button says the same. */

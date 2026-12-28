@@ -22,6 +22,8 @@ export class Flight {
   heading = 0;
   roll = 0; // rad, positive = to the left
   stalled = false;
+  /** m/s, of the air that rises where he is. 0 in the desert: nothing changes. */
+  rise = 0;
   readonly velocity = new THREE.Vector3();
 
   open(velocity: THREE.Vector3, heading: number): void {
@@ -51,6 +53,7 @@ export class Flight {
     this.velocity.set(Math.sin(this.heading) * flat + wind.x * FLIGHT.wind, Math.sin(this.slope) * this.speed, Math.cos(this.heading) * flat + wind.y * FLIGHT.wind);
     // Without speed a poncho is only a parachute.
     if (this.stalled) this.velocity.y = Math.min(this.velocity.y, -4.2);
+    this.velocity.y += this.rise;
   }
 }
 

@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import type { Arena, Part } from '../../labs/contract';
 import { SEEN } from '../../player/character';
+import type { Game, Quarry } from '../foes/quarry';
 import './tools.css';
 
 /** What a target is for: a ring one hangs from, a thing one throws the lasso at, a thing one shoots at. */
@@ -24,6 +25,16 @@ export interface Target {
   /** Of an anchor or a loose thing: what holds gives way over this pull, N. */
   bears?: number;
 }
+/** What a bullet, a spine or something thrown can strike: a bell, a switch, a dummy. */
+export interface Mark extends Target {
+  kind: 'mark';
+  radius: number;
+  /** The spine stays in it. */
+  keeps?: boolean;
+  /** `spine`: only his spines reach it, by a bounce for example. The gun does not look at it. */
+  by?: 'all' | 'spine';
+  struck(way: THREE.Vector3, bounces: number): void;
+}
 
 /** What the trigger works. One at a time has it: `busy` until it is done. */
 export interface Tool {
@@ -38,7 +49,13 @@ export interface Tool {
   squeeze(held: boolean, tapped: boolean): void;
 }
 
-const LOOK = { every: 0.05, aside: 0.5, up: 0.85, near: 0.02, keep: 0.09, tries: 3 }; // s, rad, rad, rad per m, rad in favour of the one shown, rays per look
+const LOOK = {
+  every: 0.05, aside: 0.55, up: 0.9, near: 0.014, keep: 0.09, tries: 4, // s, rad, rad, rad per m, rad in favour of the one shown, rays per look
+  air: { aside: 0.85, up: 1.15, from: 7 }, // rad, rad, m/s: thrown over a canyon he takes what he can, on his way as well as in the middle of the picture
+  threat: 0.3, // rad in favour of a creature about to strike
+  eager: 0.3, // s: a press just before a ring comes within reach is not lost
+};
+const SECOND = 'KeyK', TRIGGER = 0.35; // the other trigger of a gamepad
 const { EXCLUDE_SENSORS } = RAPIER.QueryFilterFlags;
 const COLORS: Record<Kind, string> = { anchor: '#ffc53d', loose: '#ffc53d', mark: '#ff6a3d' };
 
@@ -64,8 +81,9 @@ function drawing(kind: Kind): THREE.SpriteMaterial {
 }
 
 /**
- * The trigger of Pete when he has no gun: J or the click, the right trigger, the large button on a screen.
- * It looks for what stands before the camera, shows it, and gives the press to the tool that takes such things.
+ * The trigger of Pete: J or the click, the right trigger, the large button on a screen. One button, and what it does is what is shown:
+ *   a ring or a hook over there: the grapple; a crate, a lever: the lasso; a creature, a switch, or nothing: the revolver, with its own help to aim;
+ *   in the air, where he cannot hold the gun: his spines. The other trigger (K, the right click, the left trigger) is always the spines.
  */
 export class Belt implements Part {
   readonly targets = new Set<Target>();
@@ -90,34 +108,77 @@ export class Belt implements Part {
   private icon = '';
   private grow = 0;
   private stale = false; // held since something else had it
+  private given = false; // this press went to a tool: the gun waits for the next one
+  private eager = 0;
+  private second = false;
+  private bySecond = false;
+  private readonly heading = new THREE.Vector3();
+  private readonly gunIcon: ChildNode[];
+  private readonly games = new Map<Target, Game>();
+  private readonly offs: (() => void)[] = [];
 
-  constructor(readonly arena: Arena) {
+  constructor(readonly arena: Arena, readonly quarry: Quarry | null = null) {
     this.drawings = { anchor: drawing('anchor'), loose: drawing('loose'), mark: drawing('mark') };
     this.sprite = new THREE.Sprite(this.drawings.anchor);
     this.sprite.renderOrder = 20;
     this.sprite.visible = false;
     arena.scene.add(this.sprite);
+    this.gunIcon = Array.from(this.button.childNodes);
     arena.hero.equip(this);
     arena.add(this);
+    const on = <K extends keyof WindowEventMap>(name: K, run: (e: WindowEventMap[K]) => void) => { addEventListener(name, run); this.offs.push(() => removeEventListener(name, run)); };
+    const free = () => arena.controls.enabled && !arena.controls.paused;
+    on('keydown', (e) => { if (e.code === SECOND && free()) this.second = true; });
+    on('keyup', (e) => { if (e.code === SECOND) this.second = false; });
+    on('mousedown', (e) => { if (e.button === 2 && free() && e.target instanceof HTMLCanvasElement) this.second = true; });
+    on('mouseup', (e) => { if (e.button === 2) this.second = false; });
+    on('contextmenu', (e) => { if (e.target instanceof HTMLCanvasElement) e.preventDefault(); });
+    on('blur', () => { this.second = false; });
   }
 
   add<T extends Tool>(tool: T): T { this.tools.push(tool); return tool; }
-  aim(target: Target): Target { this.targets.add(target); return target; }
-  forget(target: Target): void { this.targets.delete(target); if (this.aimed === target) this.aimed = null; }
+  aim(target: Target): Target {
+    this.targets.add(target);
+    if (target.kind === 'mark' && this.quarry && (target as Mark).by !== 'spine') {
+      const mark = target as Mark, low = new THREE.Vector3();
+      // The gun goes for six tenths of its height: that is the middle of the mark.
+      this.games.set(target, this.quarry.add({ get at() { return low.copy(mark.at).setY(mark.at.y - 1.2 * mark.radius); }, tall: 2 * mark.radius, wide: mark.radius, menace: 0, hits: 1, ready: () => !mark.ready || mark.ready(), struck: (way) => { mark.struck(way, 0); return 'hurt'; } }));
+    }
+    return target;
+  }
+  forget(target: Target): void {
+    this.targets.delete(target);
+    if (this.aimed === target) this.aimed = null;
+    const game = this.games.get(target);
+    if (game) { this.quarry!.remove(game); this.games.delete(target); }
+  }
   private toolFor(kind: Kind): Tool | undefined { return this.tools.find((tool) => tool.on && tool.takes === kind); }
-  get busy(): Tool | undefined { return this.tools.find((tool) => tool.busy); }
+  /** The one the trigger works. Spines shot by the other trigger are nobody's business. */
+  get busy(): Tool | undefined { return this.tools.find((tool) => tool.busy && !(this.bySecond && tool.takes === 'mark')); }
 
   control(active: boolean, held: boolean, tapped: boolean): void {
-    if (!held) this.stale = false;
-    if (!active) { this.stale = held; this.busy?.squeeze(false, false); return; }
-    if (this.first?.(held, tapped)) { this.stale = true; return; }
-    if (this.stale) held = false;
-    const { busy } = this;
-    if (busy) busy.squeeze(held, tapped);
-    else if (tapped) {
-      const tool = this.aimed ? this.toolFor(this.aimed.kind) : this.toolFor('mark') ?? this.toolFor('anchor');
-      tool?.fire(this.aimed);
-    }
+    const { arena: { hero, controls }, aimed } = this, { combat, state } = hero;
+    if (!held) this.stale = this.given = false;
+    if (!active) { this.stale = held; this.second = this.bySecond = false; this.eager = 0; this.busy?.squeeze(false, false); combat?.control(false, false, false); return; }
+    if (this.first?.(held, tapped)) { this.stale = true; combat?.control(true, false, false); return; }
+    const second = this.second || (controls.device === 'pad' && controls.pad.brake > TRIGGER), { busy } = this, spines = this.toolFor('mark');
+    if (this.stale) held = tapped = false;
+    let shoots = false;
+    if (this.bySecond) { spines?.squeeze(second, false); this.bySecond = second; }
+    else if (second && spines && busy !== spines) { this.bySecond = true; combat?.drop(true); spines.fire(null); }
+    if (busy) { this.given = true; busy.squeeze(held, tapped); }
+    else if (tapped && aimed && aimed.kind !== 'mark') this.give(this.toolFor(aimed.kind), aimed);
+    else if (combat && (state === 'walking' || state === 'ball')) shoots = true;
+    else if (tapped && !combat) (aimed ? this.toolFor(aimed.kind) : spines ?? this.toolFor('anchor'))?.fire(aimed);
+    else if (tapped && (state === 'thrown' || state === 'gliding')) { if (aimed) spines?.fire(aimed); else this.eager = LOOK.eager; }
+    combat?.control(true, shoots && held && !this.given && !this.bySecond, shoots && tapped, state === 'walking' || state === 'ball');
+  }
+
+  private give(tool: Tool | undefined, target: Target): void {
+    this.eager = 0;
+    this.given = true;
+    this.arena.hero.combat?.drop();
+    tool?.fire(target);
   }
 
   step(): void {
@@ -127,7 +188,12 @@ export class Belt implements Part {
   update(dt: number): void {
     if (this.taken) { this.past = this.taken; this.pastFor = 0.9; } else this.pastFor -= dt;
     if ((this.lookIn -= dt) <= 0) { this.lookIn = LOOK.every; this.look(); }
-    const { aimed, sprite } = this;
+    const { aimed, sprite, arena: { hero } } = this;
+    if (this.eager > 0) {
+      const { state } = hero, flies = state === 'thrown' || state === 'gliding';
+      if (aimed?.kind === 'anchor' && flies) this.give(this.toolFor('anchor'), aimed);
+      else if ((this.eager -= dt) <= 0 && flies && !this.busy) { const spines = this.toolFor('mark'); spines?.fire(null); spines?.squeeze(false, false); }
+    }
     sprite.visible = !!aimed;
     if (aimed) {
       if (sprite.material !== this.drawings[aimed.kind]) { sprite.material = this.drawings[aimed.kind]; this.grow = 1; }
@@ -135,32 +201,50 @@ export class Belt implements Part {
       sprite.position.copy(aimed.at);
       sprite.scale.setScalar(0.062 * (1 + 0.7 * this.grow));
     }
-    const icon = (this.busy ?? (aimed ? this.toolFor(aimed.kind) : this.toolFor('mark') ?? this.toolFor('anchor')))?.icon ?? '';
-    if (icon !== this.icon) { this.icon = icon; this.button.innerHTML = icon; this.button.classList.toggle('tool', !!icon); }
+    const gun = hero.combat && (hero.state === 'walking' || hero.state === 'ball') && (!aimed || aimed.kind === 'mark') && !this.busy;
+    const icon = gun ? 'gun' : (this.busy ?? (aimed ? this.toolFor(aimed.kind) : this.toolFor('mark') ?? this.toolFor('anchor')))?.icon ?? '';
+    if (icon !== this.icon) {
+      this.icon = icon;
+      if (gun) this.button.replaceChildren(...this.gunIcon); else this.button.innerHTML = icon;
+      this.button.classList.toggle('tool', !!icon && !gun);
+    }
     this.button.classList.toggle('ready', !!aimed);
   }
 
-  /** The closest to the middle of the picture, that nothing hides from him. */
+  /** The closest to the middle of the picture, that nothing hides from him. A creature that is a better choice leaves nothing aimed: the gun has it. */
   private look(): void {
-    const { arena: { hero, camera }, view, way, blind } = this, before = this.aimed;
+    const { arena: { hero, camera }, view, way, blind, heading } = this, before = this.aimed;
     this.aimed = null;
     if (!hero.afoot || hero.state === 'rooted') return;
     camera.getWorldDirection(view);
     blind.clear();
+    const { velocity } = hero.character, fast = !hero.character.grounded && hero.state !== 'walking' && Math.hypot(velocity.x, velocity.z) > LOOK.air.from, { aside: wide, up: high } = fast ? LOOK.air : LOOK;
+    if (fast) heading.copy(velocity);
+    // What the gun would rather have.
+    let foe = Infinity;
+    if (this.quarry && hero.combat && !this.busy) this.quarry.each((game) => {
+      if (game.menace <= 0) return;
+      way.copy(game.at).sub(hero.position);
+      const away = way.length(), aside = Math.abs(turnBetween(way, view));
+      if (away < 26 && (aside < 0.8 || away < 5)) foe = Math.min(foe, (away < 5 ? 0.3 : 1) * aside + LOOK.near * away - LOOK.threat * game.menace);
+    });
     for (let i = 0; i < LOOK.tries; i++) {
-      let best: Target | null = null, score = Infinity;
+      let best: Target | null = null, score = foe;
       for (const one of this.targets) {
         if (one === this.taken || (one === this.past && this.pastFor > 0) || blind.has(one) || (one.ready && !one.ready())) continue;
         const tool = this.toolFor(one.kind);
         if (!tool || (this.busy && this.busy !== tool)) continue;
         const away = way.copy(one.at).sub(hero.position).length();
         if (away > (one.reach ?? tool.reach) || away < 1.2) continue;
+        // A ring behind him and lower is no help to who falls.
+        if (fast && one.kind === 'anchor' && way.y < -2) continue;
         way.copy(one.at).sub(camera.position);
         // What is higher or lower than the middle of the picture counts less: nobody looks up while he swings.
-        const aside = Math.abs(turnBetween(way, view)), up = Math.abs(Math.asin(way.y / way.length()) - Math.asin(view.y));
-        if (aside > LOOK.aside || up > LOOK.up) continue;
-        const angle = Math.hypot(aside, 0.45 * up);
-        const value = angle + LOOK.near * away - (one === before ? LOOK.keep : 0);
+        let aside = Math.abs(turnBetween(way, view));
+        const up = Math.abs(Math.asin(way.y / way.length()) - Math.asin(view.y));
+        if (fast) aside = Math.min(aside, Math.abs(turnBetween(way.copy(one.at).sub(hero.position), heading)) + 0.08);
+        if (aside > wide || up > high) continue;
+        const value = Math.hypot(aside, 0.45 * up) + LOOK.near * away - (one === before ? LOOK.keep : 0);
         if (value < score) [best, score] = [one, value];
       }
       if (!best) return;
@@ -181,11 +265,13 @@ export class Belt implements Part {
     way.divideScalar(far);
     ray.origin.x = x; ray.origin.y = y + 1.25; ray.origin.z = z;
     ray.dir.x = way.x; ray.dir.y = way.y; ray.dir.z = way.z;
-    return !world.castRay(ray, Math.max(0, far - 0.35), true, EXCLUDE_SENSORS, SEEN, target.collider, target.body);
+    return !world.castRay(ray, Math.max(0, far - 0.6), true, EXCLUDE_SENSORS, SEEN, target.collider, target.body);
   }
 
   dispose(): void {
     this.arena.scene.remove(this.sprite);
+    for (const off of this.offs) off();
+    if (this.icon && this.icon !== 'gun') this.button.replaceChildren(...this.gunIcon);
     this.arena.hero.equip(null);
   }
 }

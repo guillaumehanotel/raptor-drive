@@ -5,31 +5,34 @@ import type { Tuning } from '../../profiles';
 import type { Vehicle } from '../../vehicle';
 
 /** What fills the tank besides the time that goes by. */
-export type Deed = 'jump' | 'drift' | 'graze' | 'arch' | 'figure';
+export type Deed = 'jump' | 'drift' | 'graze' | 'arch' | 'figure' | 'rough';
 export interface BoostSettings {
   /** s of boost when full. */
   tank: number;
   /** s of boost regained per second, once the button has been released for `rest` seconds. */
   trickle: number;
   rest: number;
-  /** s of boost for each deed. `jump` and `drift`: for each second in the air, or sliding. */
+  /** s of boost for each deed. `jump`, `drift` and `rough`: for each second in the air, sliding, or shaken by the ground. */
   gains: Record<Deed, number>;
   /** Top speeds, as shares of those of the vehicle in free roaming. */
   engine: number;
   turbo: number;
 }
 
-export type Style = 'sober' | 'generous' | 'earned';
+export type Style = 'sober' | 'generous' | 'earned' | 'toy';
 export const STYLES: Record<Style, BoostSettings> = {
-  sober: { tank: 5, trickle: 0.12, rest: 1.5, gains: { jump: 0.4, drift: 0.35, graze: 0.4, arch: 3, figure: 3 }, engine: 1, turbo: 1 },
-  generous: { tank: 8, trickle: 0.3, rest: 0.8, gains: { jump: 0.9, drift: 0.8, graze: 0.9, arch: 8, figure: 8 }, engine: 1, turbo: 1 },
-  earned: { tank: 6, trickle: 0.05, rest: 1.5, gains: { jump: 1.2, drift: 1, graze: 1.2, arch: 6, figure: 6 }, engine: 1, turbo: 1 },
+  sober: { tank: 5, trickle: 0.12, rest: 1.5, gains: { jump: 0.4, drift: 0.35, graze: 0.4, arch: 3, figure: 3, rough: 0.1 }, engine: 1, turbo: 1 },
+  generous: { tank: 8, trickle: 0.3, rest: 0.8, gains: { jump: 0.9, drift: 0.8, graze: 0.9, arch: 8, figure: 8, rough: 0.25 }, engine: 1, turbo: 1 },
+  earned: { tank: 6, trickle: 0.05, rest: 1.5, gains: { jump: 1.2, drift: 1, graze: 1.2, arch: 6, figure: 6, rough: 0.3 }, engine: 1, turbo: 1 },
+  // A short burst, there again after one jump or one good slide: played with all the time, and never missed for long.
+  toy: { tank: 3.2, trickle: 0.16, rest: 0.7, gains: { jump: 1.6, drift: 1.1, graze: 1, arch: 3.2, figure: 3.2, rough: 0.35 }, engine: 1, turbo: 1.04 },
 };
 export const settingsOf = (style: Style): BoostSettings => ({ ...STYLES[style], gains: { ...STYLES[style].gains } });
 
 const RESTART = 0.5; // s of boost under which it does not start again: a puff would only be a hiccup
 const JUMP = { from: 0.8, most: 2.5, settle: 0.5, keep: 0.6 }; // s in the air, s counted at most, s to prove the landing, share of the speed kept
 const DRIFT = { from: 0.6, speed: 9 }; // s, m/s
+const ROUGH = { speed: 14, shake: 5, ease: 3, from: 1.2 }; // m/s, m/s² up and down on average, 1/s, s of it before it counts
 const GRAZE = { side: 1.3, speed: 18, keep: 0.8, again: 6, low: 0.8, high: 1.9 }; // m each side, m/s, share of the speed kept, s before the same thing counts again, m above the wheels
 
 /**
@@ -57,6 +60,9 @@ export class StoryBoost implements Part {
   private landed = 0;
   private flight = 0;
   private slide = 0;
+  private shake = 0;
+  private shaken = 0; // s
+  private rose = 0; // m/s
   private clock = 0;
   private readonly close = new Map<number, { speed: number; seen: number }>();
   private readonly known = new Map<number, number>();
@@ -93,7 +99,7 @@ export class StoryBoost implements Part {
   gain(deed: Deed, amount = 1): void {
     if (this.endless) return;
     const seconds = Math.min(this.settings.gains[deed] * amount, this.settings.tank - this.left);
-    if (deed !== 'drift') this.onGain?.(deed, seconds);
+    if (deed !== 'drift' && deed !== 'rough') this.onGain?.(deed, seconds);
     if (seconds <= 0) return;
     this.left += seconds;
     if (this.left >= RESTART) this.dry = false;
@@ -125,7 +131,8 @@ export class StoryBoost implements Part {
       this.left = Math.max(0, this.left - dt);
       if (!this.left && !this.dry) { this.dry = true; this.onDry?.(); }
     } else if ((this.released += dt) > settings.rest) this.left = Math.min(settings.tank, this.left + settings.trickle * dt);
-    if (!driving || rushing) { this.air = this.flight = this.slide = 0; return; }
+    if (!driving || rushing) { this.air = this.flight = this.slide = this.shake = this.shaken = 0; return; }
+    this.watchGround(vehicle, dt);
     this.watchJump(vehicle, dt);
     this.watchDrift(vehicle, dt);
     this.watchClose(vehicle);
@@ -157,6 +164,20 @@ export class StoryBoost implements Part {
     } else if (this.slide) {
       if (this.slide >= DRIFT.from) this.onGain?.('drift', this.settings.gains.drift * this.slide);
       this.slide = 0;
+    }
+  }
+
+  /** Stones and ridges taken at full speed: what shakes him pays him. */
+  private watchGround(vehicle: Vehicle, dt: number): void {
+    const { y } = vehicle.chassis.linvel(), hit = vehicle.airborne ? 0 : Math.min(40, Math.abs(y - this.rose) / dt);
+    this.rose = y;
+    this.shake += (hit - this.shake) * Math.min(1, ROUGH.ease * dt);
+    if (this.shake > ROUGH.shake && Math.abs(vehicle.speed) > ROUGH.speed) {
+      this.shaken += dt;
+      if (this.shaken > ROUGH.from) this.gain('rough', dt);
+    } else if (this.shaken) {
+      if (this.shaken > ROUGH.from + 1) this.onGain?.('rough', this.settings.gains.rough * (this.shaken - ROUGH.from));
+      this.shaken = 0;
     }
   }
 

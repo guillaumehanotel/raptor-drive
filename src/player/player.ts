@@ -152,6 +152,8 @@ export class Hero {
   /** Bends the velocity of his legs, before he moves: a rope that pulls, a crate in his arms. */
   tug: ((velocity: THREE.Vector3, dt: number) => void) | null = null;
   private trigger: Hand | null = null;
+  /** Answers the whistle in the place of the usual recall: true when it did. */
+  caller: (() => boolean) | null = null;
   private nimble = false; // in the air because he wanted it
 
   private readonly wind = new THREE.Vector2();
@@ -840,6 +842,9 @@ export class Hero {
     this.pause = 0;
   }
 
+  /** Knocked over by a landing, and not because he chose to roll. */
+  get rolledByFall(): boolean { return this.state === 'ball' && this.auto; }
+
   /** Out of its hands, on his feet. */
   land(): void {
     if (this.state !== 'held') return;
@@ -899,6 +904,7 @@ export class Hero {
     const { vehicle, position } = this;
     this.effects.say('whistle', null, 0.4);
     this.recalled = RECALL.pause;
+    if (this.caller?.()) return;
     if (!this.apart) return; // it is right there
     this.parked.end(vehicle);
     const found = this.doors.recall(vehicle, position, this.view);
