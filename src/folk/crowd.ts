@@ -1,3 +1,4 @@
+import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 import * as THREE from 'three';
 import { VOLUME_GLSL, type Mood } from '../architecture/material';
 import { CLOUDS, CLOUD_SHADE_GLSL } from '../clouds';
@@ -26,6 +27,8 @@ export interface Passer { at: THREE.Vector3; velocity: THREE.Vector3; driving: b
 
 const ROOM = 256, WIDE = BONES * 3;
 const NEAR = 95, SIGHT = 5.2; // m
+/** m: from here one sees a person without the last of their folds. Moved surfaces, m: for whoever is that far, then in the shadows. */
+const PLAIN = 13, WORN = [0.006, 0.012] as const;
 const DOWN = new THREE.Vector3(0, -1, 0);
 
 const SKIN_GLSL = `
@@ -217,7 +220,17 @@ export class Person {
 }
 
 const GONE = new THREE.Matrix4().makeScale(0, 0, 0).setPosition(0, -1e3, 0), foothold = new THREE.Vector3();
-const base = new THREE.Matrix4(), hull = new THREE.Matrix4(), local = new THREE.Matrix4(), pivot = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), s0 = new THREE.Vector3(), h0 = new THREE.Vector3(), elbow = new THREE.Vector3(), hint = new THREE.Vector3(), way = new THREE.Vector3(), scale = new THREE.Vector3(), sphere = new THREE.Sphere(new THREE.Vector3(), 1.3), frustum = new THREE.Frustum(), view = new THREE.Matrix4();
+const trunk = new THREE.Matrix4(), head = new THREE.Matrix4(), base = new THREE.Matrix4(), hull = new THREE.Matrix4(), local = new THREE.Matrix4(), pivot = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), s0 = new THREE.Vector3(), h0 = new THREE.Vector3(), elbow = new THREE.Vector3(), hint = new THREE.Vector3(), way = new THREE.Vector3(), scale = new THREE.Vector3(), sphere = new THREE.Sphere(new THREE.Vector3(), 1.3), frustum = new THREE.Frustum(), view = new THREE.Matrix4();
+
+interface Drawing { mesh: THREE.Mesh<THREE.InstancedBufferGeometry>; slots: THREE.InstancedBufferAttribute }
+await MeshoptSimplifier.ready;
+const cast = function (this: THREE.Mesh) { this.geometry.drawRange.count = Infinity; }, hide = function (this: THREE.Mesh) { this.geometry.drawRange.count = 0; };
+/** The same shape on the same points, with the triangles that count. */
+function plainer(from: THREE.InstancedBufferGeometry, error: number): THREE.InstancedBufferGeometry {
+  const g = new THREE.InstancedBufferGeometry(), points = from.attributes.position.array as Float32Array, [index] = MeshoptSimplifier.simplify(Uint32Array.from(from.index!.array), points, 3, 0, error, ['ErrorAbsolute', 'Permissive', 'Prune']);
+  for (const [name, attribute] of Object.entries(from.attributes)) g.setAttribute(name, attribute);
+  return g.setIndex(new THREE.BufferAttribute(Uint16Array.from(index), 1));
+}
 
 /** All the people of a place: one drawing for each kind, whatever their number. */
 export class Crowd {
@@ -227,7 +240,8 @@ export class Crowd {
   private readonly joints: THREE.IUniform<THREE.DataTexture>;
   private readonly material: THREE.MeshStandardMaterial;
   private readonly depth: THREE.MeshDepthMaterial;
-  private readonly meshes = new Map<Who | Thing, { mesh: THREE.Mesh<THREE.InstancedBufferGeometry>; slots: THREE.InstancedBufferAttribute }>();
+  /** For each kind: drawn from close by, from away, and what casts the shadow of all of them. */
+  private readonly meshes = new Map<Who | Thing, Drawing[]>();
   /** Drawn at the last image, and their triangles. */
   readonly stats = { people: 0, triangles: 0 };
 
@@ -241,22 +255,31 @@ export class Crowd {
   add(life: Life): Person { if (this.people.length >= ROOM) throw new Error('Too many people'); const person = new Person(life, this.people.length); person.at.y = life.stops[0].at[2] ?? this.height(person.at.x, person.at.z, 1e4); this.people.push(person); return person; }
   remove(person: Person): void { person.out = false; }
 
-  private mesh(key: Who | Thing) {
+  private drawings(key: Who | Thing): Drawing[] {
     let entry = this.meshes.get(key);
     if (!entry) {
-      const geometry = sculpt(key).geometry(), slots = new THREE.InstancedBufferAttribute(new Float32Array(ROOM), 1).setUsage(THREE.DynamicDrawUsage), mesh = new THREE.Mesh(geometry, this.material);
-      geometry.setAttribute('person', slots);
-      mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true; mesh.customDepthMaterial = this.depth;
-      this.group.add(mesh);
-      this.meshes.set(key, (entry = { mesh, slots }));
+      const whole = sculpt(key).geometry();
+      entry = [whole, ...WORN.map((error) => plainer(whole, error))].map((geometry, level) => {
+        const slots = new THREE.InstancedBufferAttribute(new Float32Array(ROOM), 1).setUsage(THREE.DynamicDrawUsage), mesh = new THREE.Mesh(geometry, this.material);
+        geometry.setAttribute('person', slots);
+        mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = level === 2;
+        if (level === 2) { mesh.customDepthMaterial = this.depth; mesh.onBeforeShadow = cast; mesh.onBeforeRender = hide; }
+        this.group.add(mesh);
+        return { mesh, slots };
+      });
+      this.meshes.set(key, entry);
     }
     return entry;
+  }
+  private show(key: Who | Thing, slot: number, away: number): void {
+    const all = this.drawings(key), seen = away < PLAIN ? 0 : 1;
+    for (const level of [seen, 2]) { const { mesh, slots } = all[level]; slots.setX(mesh.geometry.instanceCount++, slot); if (level < 2) this.stats.triangles += mesh.geometry.index!.count / 3; }
   }
 
   update(dt: number, camera: THREE.Camera, hour: number, passer: Passer | null): void {
     const { people, stats } = this;
     frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    for (const { mesh } of this.meshes.values()) mesh.geometry.instanceCount = 0;
+    for (const all of this.meshes.values()) for (const { mesh } of all) mesh.geometry.instanceCount = 0;
     stats.people = stats.triangles = 0;
     for (const person of people) {
       const { life: { hours, present, who }, at } = person, away = Math.hypot(at.x - camera.position.x, at.y - camera.position.y, at.z - camera.position.z);
@@ -267,10 +290,11 @@ export class Crowd {
       // Out of sight but close: the shadow may still be seen.
       if (away > NEAR || (away > 9 && !frustum.intersectsSphere(sphere))) continue;
       this.write(person, dt);
-      for (const key of person.holds ? [who, person.holds] : [who]) { const { mesh, slots } = this.mesh(key); slots.setX(mesh.geometry.instanceCount++, person.slot); stats.triangles += mesh.geometry.index!.count / 3; }
+      this.show(who, person.slot, away);
+      if (person.holds) this.show(person.holds, person.slot, away);
       stats.people++;
     }
-    for (const { mesh, slots } of this.meshes.values()) { mesh.visible = mesh.geometry.instanceCount > 0; if (!mesh.visible) continue; slots.clearUpdateRanges(); slots.addUpdateRange(0, mesh.geometry.instanceCount); slots.needsUpdate = true; }
+    for (const all of this.meshes.values()) for (const { mesh, slots } of all) { mesh.visible = mesh.geometry.instanceCount > 0; if (!mesh.visible) continue; slots.clearUpdateRanges(); slots.addUpdateRange(0, mesh.geometry.instanceCount); slots.needsUpdate = true; }
     this.joints.value.needsUpdate = true;
   }
 
@@ -306,9 +330,9 @@ export class Crowd {
     const low = seat ? seat / size - hip[1] + 0.02 : 0, wide = 1 / Math.sqrt(1 + now.stretch);
     // The belly turns about the hips and squeezes.
     hull.compose(way.set(0, hip[1] + now.up + low, 0), q.setFromEuler(e.set(now.lean, now.twist + person.look * 0.3, now.tilt, 'YXZ')), scale.set(wide, 1 + now.stretch, wide)).multiply(pivot.makeTranslation(0, -hip[1], 0));
-    const trunk = hull.clone().premultiply(base);
+    trunk.copy(hull).premultiply(base);
     this.put(slot, BONE.body, trunk);
-    const head = this.about(trunk, [0, neck, 0], now.nod, now.turn + person.look * 0.65, now.roll, new THREE.Matrix4());
+    this.about(trunk, [0, neck, 0], now.nod, now.turn + person.look * 0.65, now.roll, head);
     this.put(slot, BONE.head, head);
     const sway = 0.035 * Math.sin(person.time * 1.9 + whim * 9) + (walking ? 0.05 * Math.sin(person.stride * 2) * person.pace : 0);
     this.put(slot, BONE.lace, this.about(head, [0, neck, 0], -now.lean * 0.5 + sway, 0, Math.max(-0.35, Math.min(0.35, person.lag)) - now.tilt * 0.6, local));
@@ -342,6 +366,6 @@ export class Crowd {
   }
   private eyes(who: Who): number { return EYES[who]; }
 
-  dispose(): void { this.group.removeFromParent(); for (const { mesh } of this.meshes.values()) mesh.geometry.dispose(); this.material.dispose(); this.depth.dispose(); this.joints.value.dispose(); }
+  dispose(): void { this.group.removeFromParent(); for (const all of this.meshes.values()) for (const { mesh } of all) mesh.geometry.dispose(); this.material.dispose(); this.depth.dispose(); this.joints.value.dispose(); }
 }
 const EYES: Record<Who, number> = { mushroom: 0.76, onion: 0.55, beet: 0.54, pumpkin: 0.6, leek: 0.87, tomato: 0.47, garlic: 0.51, carrot: 0.88, aubergine: 0.82, potato: 0.68, pear: 0.43 };

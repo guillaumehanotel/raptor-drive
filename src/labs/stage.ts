@@ -16,6 +16,8 @@ import { WeaponModel } from '../player/combat/weapon-model';
 import { Figure } from '../player/figure';
 import { Hero } from '../player/player';
 import type { Props } from '../props';
+import { dressForStory } from '../player/attire';
+import { Detail } from '../lighten';
 import { Rider } from '../rider';
 import { Spray } from '../spray';
 import type { Terrain } from '../terrain';
@@ -68,6 +70,7 @@ export class Stage implements Arena {
   private readonly dust = new THREE.Color();
   private readonly line = document.getElementById('lab-say')!;
   private readonly dial = document.getElementById('lab-speed')!;
+  private readonly detail: Detail;
   private silence = 0;
   private late = 0;
   private last = 0;
@@ -81,6 +84,7 @@ export class Stage implements Arena {
     readonly renderer: THREE.WebGLRenderer, readonly ground: LabGround, readonly daylight: Daylight, readonly controls: Controls, readonly spray: Spray,
     readonly sound: WorldAudio, readonly audio: GameAudio, readonly ears: Ears, readonly follow: FollowCamera, readonly vehicle: Vehicle, readonly hero: Hero, private readonly flames: Flames | null,
   ) {
+    this.detail = new Detail(vehicle.body);
     this.orbit = new Orbit(this.camera, renderer.domElement, (x, z) => ground.height(x, z));
     this.actions = new Actions(controls);
   }
@@ -104,9 +108,10 @@ export class Stage implements Arena {
     const audio = new GameAudio(null), sound = new WorldAudio(audio), follow = new FollowCamera(camera, canvas, (x, z) => ground.height(x, z)), sunlight = { value: 1 };
     try {
       const pete = await loadModel('pete.glb');
+      await dressForStory(pete.scene);
       Rider.pete = { model: pete.scene, shoulders: pete.scene.userData.shoulders, width: pete.scene.userData.width };
     } catch (error) { console.warn('Pete', error); }
-    const car = options.car ?? 'landcruiser', [figure, gltf] = await Promise.all([Figure.load(), fetchModel(`${car}.glb`).then(parseModel)]);
+    const car = options.car ?? 'oldtimer', [figure, gltf] = await Promise.all([Figure.load(), fetchModel(`${car}.glb`).then(parseModel)]);
     const weapon = options.armed ? await WeaponModel.load(figure) : null;
     scene.add(...figure.samples());
     await bakeDirtMap(gltf.scene);
@@ -282,6 +287,7 @@ export class Stage implements Arena {
     this.dial.textContent = `${Math.round(Math.abs(vehicle.speed) * 3.6)} km/h`;
     if ((this.silence -= dt) <= 0) this.line.hidden = true;
     controls.forgetStruck();
+    this.detail.update(Math.max(0, camera.position.distanceTo(this.vehicle.body.position) - 3) * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / this.renderer.domElement.height);
     this.renderer.render(scene, camera);
     this.pace.ms += (performance.now() - start - this.pace.ms) * 0.05;
     if (real > 0) this.pace.fps += (1 / real - this.pace.fps) * 0.05;
