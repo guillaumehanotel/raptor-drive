@@ -1,7 +1,7 @@
 import { fbm, lerp, perlin, smoothstep } from '../noise';
 import { estateAt, lay, petrify, stain } from './estates';
 import { GRID, PLACES, REGIONS, SOILS, type Soil } from './plan';
-import { RADIUS as COURT, shape, type Site as Court } from '../relay/site';
+import { moss, RADIUS as COURT, shape, type Site as Court } from '../relay/site';
 import { RoadMap, type RoadLine } from './roads';
 
 /**
@@ -136,6 +136,9 @@ export class CantonLand {
     }
     const estate = estateAt(x, z, 'tinted');
     if (estate) stain(estate, x, z, out, at, rock);
+    // The court of the relay drinks as its sand leaves.
+    const { at: court } = this.court, green = this.sand < 0.95 && (x - court.x) ** 2 + (z - court.z) ** 2 < COURT * COURT ? moss(this.court, x, z, this.sand) : null;
+    if (green) for (let c = 0; c < 3; c++) out[at + c] += (green[c] - out[at + c]) * green[3];
   }
 }
 
