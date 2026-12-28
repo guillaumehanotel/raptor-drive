@@ -42,7 +42,7 @@ export const RINGS: { at: P3; name: string }[] = [
 ];
 /** N·m: what keeps it down. `bag`: for each suitcase, per metre off the middle; the crate counts for two. `turn`: kg·m². */
 /** `full`: about what it is with every suitcase on the side of the road. `own` low enough for four suitcases out of five, roughly put down, to be enough. */
-export const HEEL = { own: 1800, bag: 3300, full: 26800, turn: 9000, damp: 9000 } as const;
+export const HEEL = { own: 1200, bag: 3300, full: 26200, turn: 9000, damp: 9000 } as const;
 /** The suitcases, on the side of the road, in the frame of the car: middle, and half their size. */
 export const BAGS: { at: P3; half: P3; color: number; name: string }[] = [
   { at: [1.12, 0.32, -3.6], half: [0.2, 0.3, 0.42], color: 0x8b4a32, name: 'la valise' },

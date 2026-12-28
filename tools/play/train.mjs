@@ -166,6 +166,7 @@ const STEPS = [
     await picture('cab'); await act('Tirer le sifflet');
     need(await until((n) => n.phase === 'run' && n.drive > 1.5, 8000), 'il ne part pas'); await wait(200); await picture('leaves');
     need(await until((n) => n.run > 60 && n.carried, 20000), 'Pete n’est pas emmené'); await picture('aboard');
+    await act('Tirer le sifflet'); // for the pleasure of it, on the way
     need((await read()).done, 'l’histoire n’est pas finie');
     if (args.includes('--ride')) { need(await until((n) => n.phase === 'parked', 120000), 'il ne s’arrête pas'); need(await until((n) => n.grounded && !n.carried, 4000), 'Pete n’est plus à bord'); await wait(800); await picture('parked'); }
   } },

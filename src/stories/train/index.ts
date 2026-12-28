@@ -82,7 +82,7 @@ class LastTrain extends Tale {
     await this.crowd.prepare();
     await warm(stage, group, () => kit.frame(), () => false);
     group.visible = true;
-    this.act({ at: this.cordAt, reach: 2.1, weight: 0.5, label: 'Tirer le sifflet', ready: () => this.steam && this.phase !== 'run', run: () => this.whistle() });
+    this.act({ at: this.cordAt, reach: 2.1, weight: 0.5, label: 'Tirer le sifflet', ready: () => this.steam && this.tugged <= 0, run: () => this.whistle() });
     const honk = (event: KeyboardEvent) => { if (event.code === 'KeyG' && !event.repeat) this.loud(); };
     window.addEventListener('keydown', honk); this.keep(() => window.removeEventListener('keydown', honk));
     this.keep(() => { if (this.stage.hero.tug === this.guided) this.stage.hero.tug = null; });
@@ -178,7 +178,8 @@ class LastTrain extends Tale {
     if (this.left) this.stow();
     const { load: { body } } = this.bags[BAGS.length], at = new THREE.Vector3();
     this.crateAt = at; at.copy(body.translation() as THREE.Vector3);
-    this.act({ at, reach: 1.7, weight: 0.12, hold: 0.6, label: 'Ouvrir la caisse', ready: () => !kit.memory.get('moulds', false) && !carry.load && this.phase !== 'run', run: () => this.open() });
+    const upright = () => this.upright; // the suitcases first for as long as they serve, the crate after
+    this.act({ at, reach: 1.7, get weight() { return upright() ? 0.6 : 0.12; }, hold: 0.6, label: 'Ouvrir la caisse', ready: () => !kit.memory.get('moulds', false) && !carry.load && this.phase !== 'run', run: () => this.open() });
   }
   private crateAt!: THREE.Vector3;
   /** All of it back where luggage goes, now that the train moves. */
@@ -326,7 +327,7 @@ class LastTrain extends Tale {
     if (this.nest && !this.blown) this.blown = 0.001;
     sound.play('train-horn', at, 1, 160, 1.25);
     for (let n = 0; n < 16; n++) this.stage.spray.puff(at, this.other.set(Math.random() - 0.5, 4 + 3 * Math.random(), Math.random() - 0.5), STEAM, 0.35, 1.6, 3.2, 0.6, 0);
-    if (this.phase === 'parked') return;
+    if (this.phase !== 'still') return;
     if (this.clear && this.upright) { this.leave(); return; }
     this.jolt = 1; hero.jolt = Math.max(hero.jolt, 0.35);
     sound.play('creak', this.cars[CARS.five].spot(0, 1, 0, new THREE.Vector3()), 0.8, 60, 0.6);
