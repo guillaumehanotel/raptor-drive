@@ -4,7 +4,7 @@ import type { Packed } from '../architecture/clay/pack';
 import { Model } from '../architecture/model';
 
 /** m up to which each of the three models is drawn, the second less far for what is small; the shadows only reach the first two. */
-const REACH = [20, 72] as const, SMALL = 5, SOON = 52, SHADED = 60;
+const REACH = [20, 72] as const, SMALL = 5, SOON = 52, SHADED = 44;
 interface Kind { places: Float32Array; middle: THREE.Vector3; radius: number; /** What stops people, of one of them. */ hull: Packed['hull']; levels: THREE.InstancedMesh[][] }
 const frustum = new THREE.Frustum(), view = new THREE.Matrix4(), ball = new THREE.Sphere();
 

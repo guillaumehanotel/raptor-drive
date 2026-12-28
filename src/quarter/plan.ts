@@ -219,7 +219,7 @@ export function soil(x: number, z: number): [r: number, g: number, b: number, sh
   return [(0.56 * tone * sand + a * left) / share, (0.3 * tone * sand + b * left) / share, (0.128 * sand + c * left) / share, share];
 }
 /** Parts of the street with a light model for whoever is far. */
-export const SHARP = ['canal', 'bridge', 'things', 'square', 'climb', 'sills', 'shade', 'wares', 'threshold', 'roadside'];
+export const SHARP = ['canal', 'bridge', 'alley', 'things', 'square', 'climb', 'sills', 'shade', 'wares', 'threshold', 'roadside'];
 /** The first terrace over the forecourt, for whoever is up there. */
 function terrace(x: number, z: number, y: number): number | undefined { const r = Math.hypot(x, z), { low, high, yaw } = COURT, { half } = low; return y > low.y - 1.2 && r < low.r - 0.3 && r > high.r && Math.abs(Math.atan2(Math.sin(Math.atan2(x, z) - yaw), Math.cos(Math.atan2(x, z) - yaw))) < half ? low.y : undefined; }
 /** What one stands on in the street: the paving, the bed of the canal; nothing where the ground of the town is bare. */
