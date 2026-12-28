@@ -219,7 +219,7 @@ const checks = {
     await page.click('#tab-set-labs');
     assert.match(await page.textContent('#settings-note'), /quitte la partie/);
     const links = await page.$$eval('#panel-labs a', (all) => all.map((a) => a.getAttribute('href')));
-    assert.equal(links.length, 21);
+    assert.equal(links.length, 22);
     await page.waitForFunction(() => document.querySelector('#panel-labs img').naturalWidth > 0);
     assert.ok(fetched.length > 0);
     // The arrows go from card to card, and from line to line.
@@ -232,8 +232,8 @@ const checks = {
     await page.keyboard.press('ArrowUp');
     await page.keyboard.press('ArrowUp');
     assert.equal(await active(), 'tab-set-labs');
-    for (let i = 0; i < 30 && await active() !== links[17]; i++) await page.keyboard.press(i ? 'ArrowDown' : 'ArrowRight');
-    assert.equal(await active(), links[17], 'the creatures, under the adventure');
+    for (let i = 0; i < 30 && await active() !== links[18]; i++) await page.keyboard.press(i ? 'ArrowDown' : 'ArrowRight');
+    assert.equal(await active(), links[18], 'the creatures, under the adventure');
     // With the gamepad: A opens it, and there is a way back.
     await page.evaluate(() => { window.withPad = true; });
     await images();

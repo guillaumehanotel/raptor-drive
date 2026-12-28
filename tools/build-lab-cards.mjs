@@ -18,6 +18,7 @@ const PAGES = {
   'architecture-lab': { query: 'labs.html?architecture-lab&type=post&compare=plan&hour=16&bare', ready: lab, bare: true, wait: 9000 },
   'adventure-lab': { query: 'labs.html?adventure-lab&at=pompe', ready: lab, bare: true },
   'folk-lab': { query: 'labs.html?folk-lab', ready: lab, bare: true },
+  'vehicles-lab': { query: 'labs.html?vehicles-lab&see=corner', ready: lab, bare: true },
   'materials-lab': { query: 'labs.html?materials-lab', ready: lab, bare: true },
   'clay-lab': { query: 'labs.html?clay-lab', ready: lab, bare: true },
   'atlas-lab': { query: 'labs.html?atlas-lab', ready: (page) => page.waitForFunction(() => document.getElementById('lab-loading')?.hidden) },

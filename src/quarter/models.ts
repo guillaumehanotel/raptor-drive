@@ -9,7 +9,7 @@ import { country } from './threshold';
 /** `near`: drawn with everything. `far`: a second file, light, for whoever is away from it. `low`: a third, for the skyline. */
 export interface Source { draw: (b: Builder) => void; near?: boolean; far?: boolean; low?: boolean }
 /** Registries of all the towns: a file `models.ts` each, which exports MODELS, its names starting with that of its folder. */
-export const REGISTRIES = import.meta.glob<{ MODELS: Record<string, () => Promise<Source>> }>('../{cliff,harbour,home,relay,stories}/models.ts');
+export const REGISTRIES = import.meta.glob<{ MODELS: Record<string, () => Promise<Source>> }>('../{cliff,harbour,home,relay,stories,wagons}/models.ts');
 const now = (one: Source) => () => Promise.resolve(one);
 /** All that is sculpted beforehand (tools/build-quarter.mjs), by the name of its file. Houses in their own frame, the street in that of the town. */
 export const MODELS: Record<string, () => Promise<Source>> = {
