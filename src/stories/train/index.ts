@@ -65,7 +65,7 @@ class LastTrain extends Tale {
     }
     const five = this.cars[CARS.five];
     for (const { at: local, name } of RINGS) {
-      const spot = new THREE.Vector3(), hitch: Hitch = { kind: 'loose', at: spot, body: five.body, local: new THREE.Vector3(...local), name, grasp: local[1] > 2 ? 4.3 : 2.2, ready: () => !this.upright, pulled: (force, way) => this.heel(force, way, local) };
+      const spot = new THREE.Vector3(), hitch: Hitch = { kind: 'loose', at: spot, body: five.body, local: new THREE.Vector3(...local), name, grasp: local[1] > 2 ? 4.9 : 2.2, ready: () => !this.upright, pulled: (force, way) => this.heel(force, way, local) };
       if (!this.upright && !this.left) { this.hands.winch.hitch(hitch); this.keep(() => this.hands.winch.unhitch(hitch)); }
     }
     await this.fall(); await kit.frame();

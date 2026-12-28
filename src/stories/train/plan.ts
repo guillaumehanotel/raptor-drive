@@ -37,7 +37,7 @@ export const TABLE: P3 = [0.62, ENGINE.floor, -4.7];
 /** Where Pete can put a hook on car five, and what it is worth. `side`: 1 = the road. */
 export const RINGS: { at: P3; name: string }[] = [
   { at: [-1.62, 3.72, 0], name: 'à l’anneau du toit' }, { at: [1.62, 3.72, 0], name: 'à l’anneau du toit' },
-  { at: [-1.6, 0.88, 0], name: 'au châssis' }, { at: [1.6, 0.88, 0], name: 'au châssis' },
+  { at: [-1.6, 0.88, 3.3], name: 'au châssis' }, { at: [1.6, 0.88, 3.3], name: 'au châssis' },
 ];
 /** N·m: what keeps it down. `bag`: for each suitcase, per metre off the middle; the crate counts for two. `turn`: kg·m². */
 export const HEEL = { own: 4400, bag: 3300, turn: 9000, damp: 9000 } as const;

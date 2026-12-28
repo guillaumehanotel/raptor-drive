@@ -67,7 +67,7 @@ const drive = async (x, z, { near = 3, limit = 16000, most = 9 } = {}) => {
 const halt = async () => { await set({ Space: true }); need(await until((n) => n.speed < 0.4, 6000), 'le camion ne s’arrête pas'); await set({ Space: false }); };
 /** The key of the place, once it says what is expected. */
 const act = async (label, { hold = 0, limit = 3000 } = {}) => { need(await until((n) => n.act.includes(label), limit), `pas de touche « ${label} » : « ${(await read()).act} »`); if (hold) { await set({ KeyE: true }); await wait(hold); await set({ KeyE: false }); } else await tap('KeyE', 90); };
-const door = async (state) => { await tap('KeyX', 90); need(await until((n) => (n.state === 'driving') === (state === 'driving') && (state === 'driving' || n.state === 'walking'), 5000), state === 'driving' ? 'il ne remonte pas' : 'il ne descend pas'); await wait(400); };
+const door = async (state) => { await wait(250); await tap('KeyX', 90); need(await until((n) => (n.state === 'driving') === (state === 'driving') && (state === 'driving' || n.state === 'walking'), 5000), state === 'driving' ? 'il ne remonte pas' : 'il ne descend pas'); await wait(400); };
 
 // ---- The steps. `at`: where --from sets him down, with what was done.
 const onRail = async (s, off, set = {}) => { const [x, , z] = await R(s, off); return walk(x, z, { what: `aller en s ${s}, ${off}`, ...set }); }, driveRail = async (s, off, set) => { const [x, , z] = await R(s, off); return drive(x, z, set); };
@@ -107,14 +107,15 @@ const STEPS = [
       if ((await read()).state !== 'driving') await cabin();
       await driveRail(2520, -38, { most: 13, near: 6 }); await driveRail(2440, -40, { most: 13, near: 6 }); await driveRail(2368, -26, { most: 11, near: 5 }); await driveRail(2351, -4, { most: 6 }); await driveRail(2354, 11, { most: 6 }); await driveRail(2386, 21, { most: 6 }); await driveRail(2399, 14, { most: 4, near: 2.2 }); await halt();
       await door('out'); await bumper('Prendre le câble');
-      const [x, , z] = (await read()).rings[0]; await walk(x, z, { near: 1.4, stop: (n) => n.act.includes('anneau du toit') });
+      await inCar(4, -4.0, 0, { near: 0.3, hop: false, stop: (n) => n.act.includes('anneau du toit') }); await wait(200); if (!(await read()).act.includes('anneau du toit')) await inCar(4, -4.0, 0, { near: 0.3 });
       await act('Attacher à l’anneau du toit'); await picture('ring');
       await cabin(); await set({ KeyE: true }); need(await until((n) => n.lean < 0.1, 14000), 'la voiture ne bouge pas'); await picture('heave');
       need(await until((n) => n.upright, 6000), 'la voiture ne se redresse pas'); await set({ KeyE: false }); await wait(500); await picture('upright');
       await door('out');
     } else {
-      if ((await read()).state === 'driving') await door('out');
-      await onRail(2394, -6, { limit: 40000, run: true, near: 1.4 }); await inCar(4, 2.4, -5.65, { near: 0.5 }); await inCar(4, 0, -5.65, { near: 0.4 }); await inCar(4, 0, -4.2);
+      if ((await read()).state !== 'driving') await cabin();
+      await driveRail(2520, -38, { most: 13, near: 6 }); await driveRail(2440, -40, { most: 13, near: 6 }); await driveRail(2399, -20, { most: 8, near: 4 }); await halt(); await door('out');
+      await onRail(2394, -6, { limit: 20000, near: 1.4 }); await inCar(4, 2.4, -5.65, { near: 0.5 }); await inCar(4, 0, -5.65, { near: 0.4 }); await inCar(4, 0, -4.2);
       for (const k of [0, 1, 5, 2, 3, 4]) {
         if ((await read()).upright) break;
         const [x, , z] = (await read()).bags[k]; await walk(x, z, { near: 0.8, stop: (n) => n.act.includes('Prendre'), limit: 5000 }); await act('Prendre');

@@ -217,7 +217,7 @@ function carpeted(b: Builder): void {
   // Its end comes down the steps toward who arrives by the road.
   b.sheet((u, v) => { const t = v * 2.9, x = t < 0.5 ? 0.48 + t : t < 1.2 ? 0.98 + 0.03 * Math.sin(t) : t < 1.95 ? 1.0 + (t - 1.2) : 1.76 + Math.max(0, t - 2.45) * 0.9, y = t < 0.5 ? floor : t < 1.2 ? floor - (t - 0.5) : t < 1.95 ? STEP : Math.max(-0.33, STEP - (t - 1.95)); return [x + 0.012, y + 0.02, 5.65 + (0.5 - u) * 0.58]; }, 6, b.far ? 8 : 34, 0.02, cloth(0x9e2f2a, 0.1), cloth(0x6d211e), (u) => (Math.abs(u - 0.5) > 0.38 ? 0xd9a441 : 0xa8332c));
   if (b.far) return;
-  for (let n = 0; n < 9; n++) for (const [s, x] of [[1, 0.16], [-1, -0.16]]) b.at([x, floor + 0.027, -4.2 + n * 1.05], 0, () => b.slab([[-0.09, 0], [0, -0.14], [0.09, 0], [0, 0.14]], 0.004, { ...cloth(0xd9a441), fine: true }), -Math.PI / 2, 0, [s, 1, 1]);
+  for (let n = 0; n < 9; n++) for (const x of [0.16, -0.16]) b.at([x, floor + 0.027, -4.2 + n * 1.05], 0, () => b.slab([[-0.09, 0], [0, -0.14], [0.09, 0], [0, 0.14]], 0.004, { ...cloth(0xd9a441), fine: true }), -Math.PI / 2);
   benches(b, 1, [-3.4, -0.95, 1.5], 0x3f6a4c); benches(b, -1, [-2.6, 0.2, 2.7], 0x3f6a4c);
   // His shoes, side by side: he only goes barefoot on it.
   b.at([-0.92, floor, 4.35], 1.2, () => boots(b, 0, 0x4a2c20)); b.at([0.98, floor, 4.3], -1.1, () => boots(b, 1, 0x7a3a28)); b.at([1.12, floor, 3.95], -1.4, () => boots(b, 0, 0x3a2a22));
@@ -232,7 +232,7 @@ function carpeted(b: Builder): void {
 function luggage(b: Builder): void {
   // The rings one pulls by: on the roof, on the frame. Yellow, as everything that asks for a hook.
   const eye = (r: number) => { b.tube(Array.from({ length: 21 }, (_, n) => { const a = (n / 20) * TAU; return [Math.sin(a) * r, Math.cos(a) * r - r, 0.05] as P3; }), r * 0.2, b.far ? 5 : 9, metal(HUE.hand, 0.2)); b.at([0, -0.02, -0.03], 0, () => b.slab([[-r * 1.3, -r * 0.4], [r * 1.3, -r * 0.4], [r * 1.3, r * 0.9], [-r * 1.3, r * 0.9]], 0.05, IRON)); };
-  for (const s of [-1, 1]) { b.at([s * (wide + 0.17), floor + high - 0.02, 0], (s * Math.PI) / 2, () => eye(0.2)); b.at([s * (wide + 0.14), 0.94, 0], (s * Math.PI) / 2, () => eye(0.13)); }
+  for (const s of [-1, 1]) { b.at([s * (wide + 0.17), floor + high - 0.02, 0], (s * Math.PI) / 2, () => eye(0.2)); b.at([s * (wide + 0.14), 0.94, 3.3], (s * Math.PI) / 2, () => eye(0.13)); }
   // On the roof, what did not fit: tied down, on the side of the road too.
   b.at([0.35, floor + high + 0.72, 0], 0, () => { for (const [x, z, w, h, d, c] of [[0.5, -3.1, 0.9, 0.36, 0.6, 0x8b5a3a], [0.62, -2.1, 0.8, 0.3, 0.55, 0x3f6f74], [0.5, -2.7, 0.7, 0.3, 0.5, 0xb98a3e], [0.55, 1.9, 0.95, 0.4, 0.6, 0x7a4f6a], [0.6, 2.85, 0.7, 0.32, 0.5, 0x9c4a38]] as const) b.at([x - 0.3, z === -2.7 ? 0.34 : -0.04, z], Math.PI / 2 + b.between(-0.15, 0.15), () => suitcase(b, w, h, d, c), 0, 0); });
   if (b.far) return;
