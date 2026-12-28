@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cactusModels } from '../cactus';
 import { random } from '../noise';
+import { relics } from './relics';
 import { SIGNS } from './plan';
 
 /** `reach`: m up to which each level of detail is drawn. `solid`: half sizes of what one runs into, for a size of 1; `y`: its middle. */
-export interface Model { stuff: 'plant' | 'stone' | 'gear' | 'sign'; near?: boolean; levels: { geometry: THREE.BufferGeometry; reach: number }[]; shade: number; solid?: { x: number; y: number; z: number; at?: [number, number, number] }; map?: THREE.Texture }
+export interface Model { stuff: 'plant' | 'stone' | 'gear' | 'sign' | 'shade'; near?: boolean; levels: { geometry: THREE.BufferGeometry; reach: number }[]; shade: number; solid?: { x: number; y: number; z: number; at?: [number, number, number] }; map?: THREE.Texture }
 
 const color = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
 /** Points, colours and triangles, by hand. `sway` is what the wind moves, 0..1. */
@@ -187,9 +188,10 @@ function mill(fine: boolean): THREE.BufferGeometry {
   list.push([new THREE.TorusGeometry(0.72, 0.03, 4, 16).translate(0, tall + 0.1, 1), RUST], [new THREE.TorusGeometry(1.6, 0.03, 4, 20).translate(0, tall + 0.1, 1), RUST]);
   return pile(...list);
 }
-function wire(steps: number): THREE.BufferGeometry {
+/** Two wires between two poles, seen from both sides. `thick`: m, more from afar, where a true one is thinner than a point of the screen. */
+function wire(steps: number, thick: number): THREE.BufferGeometry {
   const net = new Net(), ink = rgb(0x2c2320);
-  for (const x of [-0.95, 0.95]) { let last: number[] | null = null; for (let s = 0; s <= steps; s++) { const t = s / steps, y = 8.15 - 4 * 1.3 * t * (1 - t), row = [net.point(x, y, t * 46, 0, 1, 0, ...ink), net.point(x, y + 0.045, t * 46, 0, 1, 0, ...ink)]; if (last) { net.tri(last[0], last[1], row[0]); net.tri(last[1], row[1], row[0]); } last = row; } }
+  for (const [x, sag] of [[-0.95, 1.15], [0.95, 1.45]]) for (const face of [1, -1]) { let last: number[] | null = null; for (let s = 0; s <= steps; s++) { const t = s / steps, y = 8.15 - 4 * sag * t * (1 - t), row = [net.point(x - thick / 2, y - thick / 2, 0.12 + t * 46, face, 0.6, 0, ...ink), net.point(x + thick / 2, y + thick / 2, 0.12 + t * 46, face, 0.6, 0, ...ink)]; if (last) { if (face > 0) { net.tri(last[0], last[1], row[0]); net.tri(last[1], row[1], row[0]); } else { net.tri(last[0], row[0], last[1]); net.tri(last[1], row[0], row[1]); } } last = row; } }
   return net.geometry();
 }
 function rails(fine: boolean): THREE.BufferGeometry {
@@ -197,6 +199,17 @@ function rails(fine: boolean): THREE.BufferGeometry {
   if (fine) for (let k = 0; k < 12; k++) list.push([box(2.5, 0.16, 0.26, 0, 0.04, (k + 0.5) * (8 / 12), 0, 0.05 * (random(k, 1, 3) - 0.5)), 0x5a4234, 0.3]);
   for (const x of [-0.72, 0.72]) list.push([box(0.075, 0.17, 8, x, 0.2, 4), 0x8a5a42, 0.4]);
   return pile(...list);
+}
+
+/** The dark at the foot of a thing, then what it throws on the ground: see `shadeMaterial` in herds.ts. x across, y along, z: which of the two. */
+function shade(): THREE.BufferGeometry {
+  const p: number[] = [], index: number[] = [], steps = 6;
+  for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) p.push(x, y, 0);
+  index.push(0, 2, 1, 1, 2, 3);
+  for (let k = 0; k <= steps; k++) { p.push(-1, k / steps, 1, 1, k / steps, 1); if (k) { const v = 4 + k * 2; index.push(v - 2, v, v - 1, v - 1, v, v + 1); } }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(index);
+  return g;
 }
 
 /** All the signs, painted on one sheet each: few of them, and their words must be read from the wheel. */
@@ -239,11 +252,11 @@ export function models(): Map<string, Model> {
   stone('tower', (d) => ledge(8, d, true), [10, 5, 2, 1], [100, 300, 800, 2600], { x: 0.75, y: 1.1, z: 0.7, at: [0, 0.6, 0] });
   const gear = (name: string, levels: Model['levels'], shade = 90, solid?: Model['solid']) => out.set(name, { stuff: 'gear', shade, solid, levels });
   gear('pipe', [{ geometry: pipe(16), reach: 110 }, { geometry: pipe(8), reach: 1500 }], 110, { x: 0.72, y: 0.72, z: 5.5, at: [0, 0, 5.5] });
-  gear('support', [{ geometry: pile([box(1.7, 6, 0.9, 0, -3.55, 0), CONCRETE, 0.4], [box(2, 0.5, 1.1, 0, -0.62, 0), CONCRETE, 0.3], [box(0.24, 0.8, 0.8, 0.86, -0.1, 0), CONCRETE, 0.3], [box(0.24, 0.8, 0.8, -0.86, -0.1, 0), CONCRETE, 0.3]), reach: 900 }], 90, { x: 0.85, y: 3, z: 0.45, at: [0, -3.5, 0] });
+  for (const [name, model] of relics()) out.set(name, model);
   gear('bracket', [{ geometry: pile([box(0.3, 0.3, 3.4, 0, -0.9, 0, 0, Math.PI / 2), RUST, 0.6], [new THREE.TorusGeometry(0.82, 0.09, 5, 14), RUST, 0.6]), reach: 420 }]);
   gear('valve', [{ geometry: pile([tube(0.3, 0.24, 1.1, 8, 0, 0.6), BLUE, 0.6], [new THREE.TorusGeometry(0.42, 0.06, 6, 14).rotateX(Math.PI / 2).translate(0, 1.72, 0), 0xc99a35, 0.3], [box(0.84, 0.05, 0.07, 0, 1.72), 0xc99a35, 0.3], [box(0.07, 0.05, 0.84, 0, 1.72), 0xc99a35, 0.3]), reach: 260 }]);
   gear('pole', [{ geometry: pile([tube(0.16, 0.11, 9.2, 8), 0x6d4f38, 0.25], [box(2.5, 0.16, 0.14, 0, 8.3, 0.12), 0x6d4f38, 0.2], [box(1.7, 0.13, 0.12, 0, 7.5, 0.12), 0x6d4f38, 0.2], ...[-0.95, 0.95, -0.55, 0.55].map((x, k): Solid => [tube(0.05, 0.07, 0.2, 6, x, k < 2 ? 8.38 : 7.56, 0.12), 0x77aba0, 0])), reach: 160 }, { geometry: pile([tube(0.16, 0.11, 9.2, 4), 0x6d4f38, 0.25], [box(2.5, 0.16, 0.14, 0, 8.3, 0.12), 0x6d4f38, 0.2]), reach: 1300 }], 110, { x: 0.15, y: 4, z: 0.15, at: [0, 4, 0] });
-  gear('wire', [{ geometry: wire(9), reach: 280 }], 0);
+  gear('wire', [{ geometry: wire(9, 0.055), reach: 95 }, { geometry: wire(5, 0.12), reach: 430 }], 0);
   gear('fence', [{ geometry: pile([tube(0.09, 0.08, 1.35, 6, 0, -0.25), WOOD, 0.3], [box(0.06, 0.13, 3.5, 0.05, 0.86, 1.7), WOOD, 0.25], [box(0.06, 0.13, 3.5, 0.05, 0.45, 1.7, 0.02), WOOD, 0.25]), reach: 420 }], 70);
   gear('guard', [{ geometry: pile([box(0.2, 1.1, 0.2, 0, 0.1), 0xdccdb0, 0.3], [box(0.12, 0.3, 4.05, -0.02, 0.62, 2), 0xb9b0a2, 0.8], [box(0.16, 0.07, 4.05, -0.02, 0.62, 2), 0x8d7a68, 0.8]), reach: 700 }], 60, { x: 0.1, y: 0.5, z: 2, at: [0, 0.4, 2] });
   gear('post', [{ geometry: pile([tube(0.075, 0.07, 0.78, 6), 0xece0c8, 0.2], [tube(0.08, 0.075, 0.22, 6, 0, 0.78), 0xb5402c, 0.1]), reach: 420 }], 40);
@@ -255,6 +268,7 @@ export function models(): Map<string, Model> {
   gear('drum', [{ geometry: pile([tube(0.3, 0.3, 0.88, 14), 0xa9452e, 0.7], [tube(0.32, 0.32, 0.05, 14, 0, 0.29), 0x7a3324], [tube(0.32, 0.32, 0.05, 14, 0, 0.58), 0x7a3324]), reach: 260 }]);
   gear('tires', [{ geometry: pile(...[0, 1, 2].map((k): Solid => [new THREE.TorusGeometry(0.36, 0.14, 7, 14).rotateX(Math.PI / 2).translate(0.05 * k, 0.15 + 0.27 * k, 0.04 * (k % 2)), 0x2b2523, 0.25]), [new THREE.TorusGeometry(0.36, 0.14, 7, 14).rotateX(1.1).translate(0.75, 0.36, 0.1), 0x2b2523, 0.25]), reach: 260 }]);
   gear('crate', [{ geometry: pile([box(0.9, 0.9, 0.9, 0, 0.45), 0x9a7350, 0.3], [box(0.7, 0.6, 0.7, 1, 0.3, 0.2, 0, 0.4), 0x9a7350, 0.3], [box(0.96, 0.1, 0.96, 0, 0.1), 0x6d4f38], [box(0.96, 0.1, 0.96, 0, 0.8), 0x6d4f38]), reach: 260 }]);
+  out.set('shade', { stuff: 'shade', shade: 0, levels: [{ geometry: shade(), reach: 430 }] });
   SIGNS.forEach(({ style }, n) => { const { geometry, map } = sign(n); out.set(`sign_${n}`, { stuff: 'sign', map, shade: 110, levels: [{ geometry, reach: style === 'bill' ? 1400 : 600 }] }); });
   return out;
 }

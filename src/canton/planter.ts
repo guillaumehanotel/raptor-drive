@@ -2,7 +2,7 @@ import { fbm, perlin, random, smoothstep } from '../noise';
 import { swept } from '../stories/dam/plan';
 import { hides } from '../stories/first/plan';
 import type { CantonLand } from './land';
-import { FURNITURE, OUTSKIRTS, PLACES, SIGNS, WRECKS } from './plan';
+import { FURNITURE, OUTSKIRTS, PLACES, RELICS, SIGNS, WRECKS } from './plan';
 import type { Line } from './roads';
 
 /** Everything that stands in the canton by the thousand. Its shapes are in `models.ts`. */
@@ -11,6 +11,14 @@ export const NEAR_CELL = 64, WIDE_CELL = 256; // m
 export const STRIDE = 19;
 export type Sown = { type: string; list: Float32Array }[];
 
+type Put = (type: string, x: number, y: number, z: number, yaw: number, pitch?: number, long?: number, tint?: Rgb, size?: number) => void;
+const WIND = 0.35; // rad, where it goes
+/** For a size of 1: m of the dark at its foot, height and half width of what stops the sun. */
+const FEET: Record<string, readonly [round: number, high: number, wide: number]> = {
+  saguaro_a: [0.42, 1.9, 0.3], saguaro_c: [0.42, 1.9, 0.3], saguaro_d: [0.42, 1.9, 0.3], joshua_b: [0.42, 1.6, 0.5], ocotillo: [0.34, 0.95, 0.3], sage: [1.1, 0.8, 0.85], agave: [0.95, 0.7, 0.7], prickly: [0.7, 0.8, 0.5],
+  tower: [1.35, 1.9, 0.75], ledge: [1.5, 1.0, 1.0], block: [1.15, 0.7, 0.8], slab: [1.2, 0.42, 0.9], round: [1.15, 0.62, 0.85],
+  pole: [0.5, 8.6, 0.13], post: [0.2, 1, 0.08], support: [0, 0.5, 0.9], fence: [0.2, 1, 0.07], boat: [1.8, 1.1, 1.5], ribs: [2.6, 2.4, 2.4], buoy: [1.5, 3.3, 0.8], chair: [1.1, 3.2, 0.6], anchor: [1.2, 1.8, 0.4], wreck: [1.7, 1.4, 1.2], trailer: [2, 2.5, 1.6], tank: [3.4, 5.2, 2.6], mill: [1.8, 10, 0.7],
+};
 type Rgb = readonly [number, number, number];
 const WHITE: Rgb = [1, 1, 1];
 
@@ -33,6 +41,13 @@ export class Planter {
     // Turned around y, then leaning forward, then sideways.
     const cy = Math.cos(yaw), siy = Math.sin(yaw), cx = Math.cos(pitch), six = Math.sin(pitch), cz = Math.cos(roll), siz = Math.sin(roll);
     list.push((cy * cz + siy * six * siz) * size, cx * siz * size, (-siy * cz + cy * six * siz) * size, 0, (-cy * siz + siy * six * cz) * sy, cx * cz * sy, (siy * siz + cy * six * cz) * sy, 0, siy * cx * sz, -six * sz, cy * cx * sz, 0, x, y, z, 1, tint[0], tint[1], tint[2]);
+    const foot = FEET[type];
+    if (!foot) return;
+    let shades = lists.get('shade');
+    if (!shades) lists.set('shade', shades = []);
+    // (The sixth number is what `Herds` reads as its size.)
+    const low = this.land.height(x, z), out = Math.max(0.15, Math.min(1, 1 - (low - y) / (foot[1] * sy)));
+    shades.push(foot[0] * size * out, foot[1] * sy * out, 0, 0, foot[2] * size, Math.max(0.8, size), 0, 0, 0, 0, 0, 0, x, low, z, 1, 1, 1, 1);
   }
   /** m of free ground between a thing and the closest road. */
   private free(x: number, z: number): number { let gap = 70; for (const o of this.land.roads.around(x, z)) gap = Math.min(gap, o.gap - o.road.half); return gap; }
@@ -51,7 +66,7 @@ export class Planter {
       if (salt > 0.35 || this.taken(x, z, 6)) continue;
       const free = this.free(x, z);
       if (free < 3) continue;
-      const y = land.height(x, z), plants = land.plants(x, z), dune = land.dune(x, z), wash = land.wash(x, z), grove = 0.5 + 0.9 * fbm(x / 230, z / 230, 2, 97), stones = 0.5 + 0.9 * fbm(x / 170, z / 170, 2, 98);
+      const y = land.height(x, z), plants = land.plants(x, z), dune = land.dune(x, z), wash = land.wash(x, z), grove = (0.5 + 0.9 * fbm(x / 230, z / 230, 2, 97)) * (0.2 + 1.65 * smoothstep(0.4, 0.62, 0.5 + 0.9 * fbm(x / 58, z / 58, 2, 99))), stones = 0.5 + 0.9 * fbm(x / 170, z / 170, 2, 98);
       const lay = (type: string, r: number, sink: number, squat = 1) => { land.stone(x, z, stone, 0.1 + 0.4 * pick); this.put(type, x, y - sink * r, z, r * (0.85 + 0.3 * pick), yaw, stone, 0.2 * (size - 0.5), 0.24 * (pick - 0.5), r * squat, r); };
       if (steep > 1.05) continue;
       // Rubble at the foot of the walls; blocks that rolled further; then what stands out of the ground, in families.
@@ -64,10 +79,10 @@ export class Planter {
       if (roll < 0.1 * plants * grove && free > 5) {
         if (hides(x, z)) continue;
         const kind = random(i, j, 7), high = y > 60 ? 0.35 : 0.72;
-        if (kind < high) this.put(pick < 0.4 ? 'saguaro_a' : pick < 0.75 ? 'saguaro_c' : 'saguaro_d', x, y - 0.1, z, 2.3 + 2 * size, yaw);
+        if (kind < high) this.put(pick < 0.4 ? 'saguaro_a' : pick < 0.75 ? 'saguaro_c' : 'saguaro_d', x, y - 0.1, z, 1.7 + 3.3 * size ** 1.7, yaw);
         else if (kind < high + 0.2) this.put('joshua_b', x, y - 0.1, z, 2.2 + 1.5 * size, yaw);
         else this.put('ocotillo', x, y - 0.05, z, 2.4 + 1.6 * size, yaw);
-      } else if (roll < 0.74 * plants * grove * wet) this.put('sage', x, y - 0.06, z, 0.65 + 0.85 * size, yaw, this.leaf(pick, wash));
+      } else if (roll < 0.74 * plants * grove * wet) this.put('sage', x, y - 0.06, z, 0.5 + 1.15 * size ** 1.4, yaw, this.leaf(pick, wash));
       else if (roll < 0.8 * plants * grove * wet) this.put('agave', x, y - 0.04, z, 0.7 + 0.8 * size, yaw, [0.9 + 0.2 * pick, 1, 0.95]);
       else if (roll < 0.85 * plants * grove * wet) this.put('prickly', x, y - 0.05, z, 0.8 + 0.7 * size, yaw);
     }
@@ -121,14 +136,16 @@ export class Planter {
         list.forEach((p, k) => { p.y = top[k]; });
       }
       for (let k = 0; k <= count; k++) hung[k] = over(s0 + k * step) > 0.98;
+      const crossed = (k: number) => land.roads.around((list[k].x + list[k + 1].x) / 2, (list[k].z + list[k + 1].z) / 2).some((o) => o.road !== road && o.gap < o.road.half + (kind === 'poles' ? 1 : 3)), whole = (k: number) => k >= 0 && k < count && random(n, k, 41) <= keep && !crossed(k);
+      if (kind === 'pipe') this.breaks(n, list, whole, hung, put);
       for (let k = 0; k < count; k++) {
         const a = list[k], b = list[k + 1], dx = b.x - a.x, dz = b.z - a.z, flat = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz), pitch = -Math.atan2(b.y - a.y, flat), long = Math.hypot(flat, b.y - a.y) / step, luck = random(n, k, 41);
         // Nothing across another road.
-        if (kind !== 'rail' && land.roads.around((a.x + b.x) / 2, (a.z + b.z) / 2).some((o) => o.road !== road && o.gap < o.road.half + (kind === 'poles' ? 1 : 3))) continue;
+        if (kind !== 'rail' && crossed(k)) continue;
         if (kind === 'poles') { if (luck > 0.97 * keep) continue; put('pole', a.x, a.y - 0.4, a.z, yaw + 0.05 * (luck - 0.5), 0.05 * (luck - 0.5)); if (luck < 0.86) put('wire', a.x, a.y, a.z, yaw, pitch, long); continue; }
         if (luck > keep) continue;
         const [middle, high] = [(a.x + b.x) / 2, (a.z + b.z) / 2];
-        if (kind === 'pipe') { this.pipes.push({ x: middle, z: high }); put('pipe', a.x, a.y, a.z, yaw, pitch, long, luck < 0.3 ? [0.86, 0.82, 0.8] : luck < 0.6 ? [1.05, 1.05, 1.05] : WHITE); put(hung[k] ? 'bracket' : 'support', a.x, a.y, a.z, yaw); if (k % 9 === 4) put('valve', middle, (a.y + b.y) / 2, high, yaw); }
+        if (kind === 'pipe') { this.pipes.push({ x: middle, z: high }); put('pipe', a.x, a.y, a.z, yaw, pitch, long, luck < 0.3 ? [0.86, 0.82, 0.8] : luck < 0.6 ? [1.05, 1.05, 1.05] : WHITE); this.hold(n, k, a, yaw, hung[k], put); if (k % 9 === 4) put('valve', middle, (a.y + b.y) / 2, high, yaw); }
         else if (kind === 'fence') put('fence', a.x, a.y, a.z, yaw, pitch, long, [0.85 + 0.3 * luck, 0.85 + 0.25 * luck, 0.85 + 0.2 * luck]);
         else if (kind === 'rail') put('rails', a.x, a.y + 0.05, a.z, yaw, pitch, long);
         else if (kind === 'guard') put('guard', a.x, a.y, a.z, yaw, pitch, long);
@@ -142,6 +159,37 @@ export class Planter {
       this.scene(p.x, p.z, r, Math.round(s) + road.rank * 977, into);
     }
     for (const { type, x, z, heading, size = 1, sink = 0 } of WRECKS) put(type, x, land.height(x, z) - sink, z, heading, 0, 1, WHITE, size);
+    const main = land.roads.line('grande-route');
+    for (const { type, s, off, turn, size = 1 } of RELICS) { const p = main.beside(s, off); put(type, p.x, land.height(p.x, p.z), p.z, p.heading + turn, 0, 1, WHITE, size); }
     SIGNS.forEach(({ road: id, at: [x, z], side, back, off }, n) => { const road = land.roads.line(id), p = road.beside(near(road, [x, z]), (off ?? road.half + 2.6) * side), turn = p.heading + (back ? 0 : Math.PI) + (back ? 0.12 : -0.12) * side; put(`sign_${n}`, p.x, land.height(p.x, p.z) - 0.1, p.z, turn); });
+  }
+
+  /** What carries the great pipe at one of its joints, and what the wind heaped against it. */
+  private hold(n: number, k: number, at: { x: number; y: number; z: number }, yaw: number, hung: boolean, put: Put): void {
+    put(hung ? 'bracket' : 'support', at.x, at.y, at.z, yaw);
+    const { land } = this, luck = random(n, k, 43), low = land.height(at.x, at.z);
+    if (hung || at.y - low > 4.4 || luck < 0.28) return;
+    // Always on the same side: the wind comes from the south-west.
+    land.color(at.x, at.z, low, 0, this.tone, 0);
+    const soft = 0.86 + 0.1 * luck;
+    put('drift', at.x + 0.3, low - 0.04, at.z - 0.55, WIND + 0.5 * (luck - 0.5), 0, 0.8 + 0.5 * luck, [this.tone[0] * soft, this.tone[1] * soft, this.tone[2] * soft], 0.75 + 0.45 * random(n, k, 44));
+  }
+  private readonly tone = new Float32Array(3);
+  /** Where the pipe stops: its iron torn on both sides, a last pillar, and between them the piece that fell with its joint. */
+  private breaks(n: number, list: readonly { x: number; y: number; z: number }[], whole: (k: number) => boolean, hung: readonly boolean[], put: Put): void {
+    const { land } = this, count = list.length - 1;
+    for (let k = 0; k <= count; k++) {
+      const before = whole(k - 1), after = whole(k);
+      if (before === after || hung[k]) continue;
+      const a = list[k], [from, to] = before ? [list[k - 1], a] : [list[k + 1], a], dx = to.x - from.x, dz = to.z - from.z, flat = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz), low = land.height(a.x + (dx / flat) * 1.5, a.z + (dz / flat) * 1.5);
+      put('torn', a.x, a.y, a.z, yaw, -Math.atan2(to.y - from.y, flat));
+      if (before) this.hold(n, k, a, yaw, false, put);
+      if (a.y - low < 3.2) put('crust', a.x + (dx / flat) * 1.25, low - 0.015, a.z + (dz / flat) * 1.25, yaw);
+      // (A long gap has its piece too, close to where it broke.)
+      if (!before || k >= count) continue;
+      const luck = random(n, k, 45), side = luck < 0.5 ? 1 : -1, x = a.x + (dx / flat) * 5.6 + (dz / flat) * side * (0.8 + luck), z = a.z + (dz / flat) * 5.6 - (dx / flat) * side * (0.8 + luck);
+      if (land.roads.around(x, z).some((o) => o.gap < o.road.half + 3)) continue;
+      put('fallen', x, land.height(x, z) - 0.12, z, yaw + side * (0.25 + 0.5 * luck));
+    }
   }
 }

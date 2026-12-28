@@ -260,17 +260,19 @@ export const PLACES: readonly PlacePlan[] = [
 ];
 
 /** Where one stops to look. `sees`: what must show from there, checked by the tool. */
-export interface Lookout { id: string; name: string; x: number; z: number; sees: string[]; /** On something built: its height. */ y?: number }
+export interface Lookout { id: string; name: string; x: number; z: number; sees: string[]; /** On something built: its height. */ y?: number; /** Where one looks on arriving: toward the first thing seen without it. */ look?: number; /** Where the truck waits when one is on foot, out of the way of the view: x, z, heading, height. */ truck?: readonly [x: number, z: number, heading: number, y?: number] }
 export const LOOKOUTS: readonly Lookout[] = [
-  { id: 'seuil', name: 'Le seuil du garage', x: 5790, z: -5450, sees: ['proue', 'pneu-creve'] },
+  { id: 'seuil', name: 'Le seuil du garage', x: 5790, z: -5450, sees: ['proue', 'pneu-creve'], look: 0, truck: [5797, -5441, -0.7] },
   { id: 'miroir', name: 'La rive du Miroir', x: 5420, z: -3420, sees: ['soeur-1', 'enclume'] },
   { id: 'relais', name: 'Le parking du relais', x: 5030, z: -180, sees: ['veilleur', 'gardien'] },
   { id: 'pont', name: 'Le milieu du pont', x: 2760, z: -2230, sees: ['train', 'enseigne'] },
-  { id: 'balcon', name: 'Le balcon de la Crête', x: 960, z: -2330, sees: ['corolle', 'table-ouest'] },
+  { id: 'balcon', name: 'Le balcon de la Crête', x: 972, z: -2222, sees: ['corolle', 'table-ouest'], look: -0.41, truck: [964.3, -2217.4, 0.35] },
   { id: 'barrage', name: 'La crête du barrage', x: 2800, z: -5240, sees: ['chapeau', 'gradins'] },
-  { id: 'gorge', name: 'Le bord de la gorge', x: 1985, z: -3959.4, y: 112.6, sees: ['balcons'] },
+  { id: 'gorge', name: 'Le bord de la gorge', x: 1870, z: -3930.5, y: 116, sees: ['balcons'], look: -1.34, truck: [1985, -3959.4, -1.5, 112.6] },
   { id: 'greve', name: 'La grève de Port-à-Sec', x: 5760, z: -1804, sees: ['port-a-sec', 'soeur-1'] },
   { id: 'col', name: 'Le col du Saut', x: 1965, z: -432, sees: ['corolle', 'table-ouest'] },
+  { id: 'canyon', name: 'Le fond du canyon', x: 2717, z: -1959, sees: ['train'], look: 2.78, truck: [2725.5, -1967.5, 2.1] },
+  { id: 'pied-du-barrage', name: 'Le pied du barrage', x: 2794, z: -4909, sees: ['barrage'], look: 3.12, truck: [2800, -4919, 2.4] },
 ];
 
 /**
@@ -350,4 +352,11 @@ export const WRECKS: readonly Wreck[] = [
   { type: 'mill', x: 5300, z: -4104, heading: 2 }, { type: 'mill', x: 5490, z: -5010, heading: 1.2 }, { type: 'mill', x: 905, z: -4236, heading: 2.4, size: 1.15 }, { type: 'mill', x: -3580, z: -4318, heading: 0.7 }, { type: 'mill', x: 4180, z: -430, heading: 2.9 }, { type: 'mill', x: -380, z: -1480, heading: 0.3 },
   { type: 'drum', x: 5296, z: -4142, heading: 0 }, { type: 'drum', x: 5297.2, z: -4142.6, heading: 1 }, { type: 'drum', x: 3035, z: -2052, heading: 0 }, { type: 'drum', x: 940, z: -2327, heading: 2 }, { type: 'drum', x: 5463, z: -4752, heading: 0.5 },
   { type: 'tires', x: 5300, z: -4128, heading: 0 }, { type: 'tires', x: 5303, z: -4126, heading: 1 }, { type: 'tires', x: 5432, z: -4766, heading: 2 }, { type: 'crate', x: 5268, z: -4064, heading: 0.3 }, { type: 'crate', x: 3966, z: -683, heading: 0.6 },
+];
+
+/** What the lake of the Miroir left beside the main road: one thing at a time, on one side, never twice in the same picture. `s`: m from the start of the road; `off`: m from its middle, positive on the right; `turn`: from the way of the road. */
+export interface Relic { type: 'boat' | 'ribs' | 'buoy' | 'chair' | 'jetty' | 'anchor'; s: number; off: number; turn: number; size?: number }
+export const RELICS: readonly Relic[] = [
+  { type: 'chair', s: 6612, off: -13, turn: 1.9 }, { type: 'boat', s: 6768, off: -11.5, turn: 0.7 }, { type: 'jetty', s: 6948, off: -23, turn: 1.75 }, { type: 'ribs', s: 7112, off: -29, turn: 0.95 }, { type: 'buoy', s: 7290, off: 25, turn: 0.6 }, { type: 'anchor', s: 7462, off: -11, turn: 2.4 },
+  { type: 'boat', s: 7640, off: -14, turn: 3.6 }, { type: 'ribs', s: 7842, off: 34, turn: 2.3, size: 0.85 }, { type: 'buoy', s: 8015, off: -12.5, turn: 3.9 }, { type: 'jetty', s: 8180, off: -24, turn: 1.3 }, { type: 'boat', s: 8478, off: -12, turn: 2 },
 ];

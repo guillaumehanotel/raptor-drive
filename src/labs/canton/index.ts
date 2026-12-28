@@ -2,7 +2,7 @@ import { outfit } from '../../adventure/kit';
 import { Objective } from '../../adventure/objective';
 import { Talk } from '../../adventure/talk';
 import { Canton, CantonGround, openCountry } from '../../canton';
-import { LOOKOUTS, PLACES } from '../../canton/plan';
+import { LOOKOUTS, PLACES, type Lookout } from '../../canton/plan';
 import { Memory } from '../../canton/sites';
 import { pace } from '../../architecture/pace';
 import { roadY, roadZ, WAY as cliffWay } from '../../cliff/plan';
@@ -37,13 +37,14 @@ export async function open(): Promise<void> {
   document.body.append(veil);
   let busy = false;
   /** To a place by the road that passes there, or on the spot. The picture comes back once all is there. */
-  const go = async (x: number, z: number, heading: number, y?: number, built = false) => {
+  const go = async (x: number, z: number, heading: number, y?: number, built = false, truck?: Lookout['truck']) => {
     if (busy) return;
     busy = true;
     veil.style.opacity = '1';
     await new Promise((next) => setTimeout(next, 260));
     const set = () => {
       if (stage.mode === 'orbit') stage.orbit.look(x, z, 90, heading + Math.PI, 0.22, y);
+      else if (truck && stage.mode === 'walk') { stage.place(...truck); stage.putPete(x, z, heading, y); }
       else { stage.place(x, z, heading, y); if (stage.mode === 'walk') stage.putPete(x + 2.4 * Math.cos(heading), z - 2.4 * Math.sin(heading), heading, y); }
     };
     set();
@@ -65,7 +66,7 @@ export async function open(): Promise<void> {
     let { y } = view, bridge = false;
     // The highest road that passes there: on a bridge, not under it.
     if (y === undefined) for (const near of land.roads.around(view.x, view.z)) if (Math.abs(near.gap) < 9 && near.road.kind !== 'rail' && near.y > (y ?? -Infinity)) { y = near.y; bridge = near.span > 0; }
-    return go(view.x, view.z, seen ? Math.atan2(seen.x - view.x, seen.z - view.z) : 0, y, view.y !== undefined || bridge);
+    return go(view.x, view.z, view.look ?? (seen ? Math.atan2(seen.x - view.x, seen.z - view.z) : 0), y, view.y !== undefined || bridge, view.truck);
   };
   panel.group('Regarder');
   modeButtons(panel, stage, begun?.mode ?? mode);

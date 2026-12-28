@@ -3,6 +3,7 @@ import { SKINS } from '../architecture/skins';
 import { CLOUDS, CLOUD_SHADE_GLSL } from '../clouds';
 import { dimSun, SUN_HOUR } from '../ground';
 import { linkSky } from '../sky';
+import { CONTACT, CONTACT_GLSL } from './contact';
 import { RELIEF_GLSL, STRATA_GLSL, TOWN_NIGHT, TOWN_NIGHT_GLSL, type Atlas } from './ground';
 import { KINDS } from './plan';
 import type { Line, RoadMap } from './roads';
@@ -49,7 +50,7 @@ function tar({ light }: Atlas): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   material.onBeforeCompile = (shader) => {
     linkSky(shader);
-    Object.assign(shader.uniforms, CLOUDS, { uSunHour: SUN_HOUR, uRelief: { value: light }, uTone: SKINS.uTone, uForm: SKINS.uForm }, TOWN_NIGHT);
+    Object.assign(shader.uniforms, CLOUDS, { uSunHour: SUN_HOUR, uRelief: { value: light }, uTone: SKINS.uTone, uForm: SKINS.uForm }, TOWN_NIGHT, CONTACT);
     shader.vertexShader = `attribute vec4 lane;\nvarying vec4 vLane;\nvarying vec3 vAt;\nvarying float vCloud;\n${CLOUD_SHADE_GLSL}\n${shader.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
       vLane = lane;
       vAt = position;
@@ -61,7 +62,7 @@ function tar({ light }: Atlas): THREE.MeshLambertMaterial {
       uniform highp sampler2DArray uTone, uForm;
       uniform vec3 uTownFill, uTown;
       float lit;
-      ${STRATA_GLSL}\n${RELIEF_GLSL}
+      ${STRATA_GLSL}\n${RELIEF_GLSL}\n${CONTACT_GLSL}
       // Distance to the closest seam between plates, 0 on it.
       float seams(vec2 p) {
         vec2 id = floor(p), f = fract(p);
@@ -127,6 +128,7 @@ function tar({ light }: Atlas): THREE.MeshLambertMaterial {
         alpha = smoothstep(halfWide + 1.3, halfWide + 0.4, side + 0.8 * (small - 0.5)) * 0.95;
       }
       color *= mix(vec3(0.5, 0.53, 0.62), vec3(1.0), smoothstep(0.25, 0.95, relief.z));
+      if (away < 40.0) color *= contactAt(vAt);
       diffuseColor = vec4(color, alpha);
       vec3 leaning = normalize(vec3(0.0, 1.0, 0.0) - lean);`).replace('#include <normal_fragment_maps>', `
       normal = normalize(normal * faceDirection + (viewMatrix * vec4(leaning - vec3(0.0, 1.0, 0.0), 0.0)).xyz);`).replace('#include <lights_fragment_end>', TOWN_NIGHT_GLSL), 'lit');

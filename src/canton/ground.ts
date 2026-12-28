@@ -7,6 +7,7 @@ import { dimSun, SUN_HOUR, SUNLIT_GLSL } from '../ground';
 import { LabGround, type Land } from '../labs/ground';
 import { linkSky } from '../sky';
 import type { Surface } from '../terrain';
+import { CONTACT, CONTACT_GLSL } from './contact';
 import type { Crew } from './crew';
 import type { CantonLand } from './land';
 import { CELLS, sideOf, squareIndex, type SquareMesh } from './mesh';
@@ -196,7 +197,7 @@ function landMaterial({ slope, light }: Atlas): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial();
   material.onBeforeCompile = (shader) => {
     linkSky(shader);
-    Object.assign(shader.uniforms, CLOUDS, { uSunHour: SUN_HOUR, uRelief: { value: light }, uSlope: { value: slope }, uTone: SKINS.uTone, uForm: SKINS.uForm }, GORGE_AIR, TOWN_NIGHT);
+    Object.assign(shader.uniforms, CLOUDS, { uSunHour: SUN_HOUR, uRelief: { value: light }, uSlope: { value: slope }, uTone: SKINS.uTone, uForm: SKINS.uForm }, GORGE_AIR, TOWN_NIGHT, CONTACT);
     shader.vertexShader = `attribute vec4 loose, stone;\nvarying vec4 vLoose, vStone;\nvarying vec3 vAt, vUp;\nvarying float vCloud;\n${CLOUD_SHADE_GLSL}\n${shader.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
       vLoose = vec4(loose.rgb * loose.rgb, loose.a);
       vStone = vec4(stone.rgb * stone.rgb, stone.a);
@@ -209,7 +210,7 @@ function landMaterial({ slope, light }: Atlas): THREE.MeshLambertMaterial {
       uniform vec3 uAir, uAirHigh, uAirSun, uSunWay, uTownFill, uTown, uEcho, uFill;
       uniform highp sampler2DArray uTone, uForm;
       float lit;
-      ${STRATA_GLSL}\n${RELIEF_GLSL}\n${shader.fragmentShader}`.replace('#include <color_fragment>', `
+      ${STRATA_GLSL}\n${RELIEF_GLSL}\n${CONTACT_GLSL}\n${shader.fragmentShader}`.replace('#include <color_fragment>', `
       float away = length(vViewPosition);
       vec2 broadSlope = texture2D(uSlope, (vAt.xz - vec2(${GRID.x0.toFixed(1)}, ${GRID.z0.toFixed(1)})) / ${(GRID.size * GRID.cell).toFixed(1)}).rg * 2.0 - 1.0;
       vec3 up = normalize(vUp), broadUp = vec3(broadSlope.x, sqrt(max(0.02, 1.0 - dot(broadSlope, broadSlope))), broadSlope.y);
@@ -238,13 +239,30 @@ function landMaterial({ slope, light }: Atlas): THREE.MeshLambertMaterial {
       vec3 color = vLoose.rgb * (0.84 + 0.2 * broad + 0.14 * middle) * mix(vec3(1.0), vec3(0.8, 0.74, 0.72), grit * 0.55);
       color *= 1.0 + 1.5 * (value - 0.5) * near + 0.1 * (high - 0.5) * near;
       color = mix(color, color * vec3(1.13, 1.08, 1.0), smoothstep(0.6, 0.9, patchy) * (1.0 - grit));
-      // The crust of the salt: plates, with a darker seam between them.
+      // The crust of the salt: plates of one to three metres, pushed up against one another, dust in their hollows. Further, only its broad stains.
       if (salt > 0.02) {
-        vec2 cell = vAt.xz * 0.36 + 0.8 * vec2(middle, broad), id = floor(cell), f = fract(cell);
-        float first = 9.0, second = 9.0;
-        for (int n = 0; n < 9; n++) { vec2 o = vec2(float(n % 3) - 1.0, float(n / 3) - 1.0), h = o + 0.16 + 0.68 * vec2(cHash(id + o), cHash(id + o + 17.0)) - f; float d = dot(h, h); if (d < first) { second = first; first = d; } else if (d < second) second = d; }
-        float seam = (1.0 - smoothstep(0.02, 0.14, sqrt(second) - sqrt(first))) * (1.0 - smoothstep(35.0, 130.0, away));
-        color *= mix(1.0, 0.98 - 0.2 * seam + 0.07 * (cHash(id) - 0.5), salt);
+        vec2 stretch = vec2(cNoise(vAt.xz * 0.0052 + 9.0), cNoise(vAt.xz * 0.013 + 31.0));
+        float damp = smoothstep(0.42, 0.6, 0.6 * stretch.x + 0.4 * stretch.y + 0.1 * (middle - 0.5)), close = 1.0 - smoothstep(55.0, 190.0, away);
+        vec3 crust = vLoose.rgb * mix(vec3(0.9, 0.89, 0.88), vec3(0.62, 0.53, 0.45), damp) * (0.93 + 0.14 * middle);
+        // Sand the wind drew across it.
+        float veil = smoothstep(0.6, 0.86, cNoise(vec2(vAt.x * 0.94 - vAt.z * 0.34, (vAt.x * 0.34 + vAt.z * 0.94) * 0.16) * 0.11 + 3.0)) * (0.45 + 0.4 * patchy);
+        if (close > 0.0) {
+          vec2 cell = vAt.xz * 0.46 + 0.75 * vec2(middle, cNoise(vAt.zx * 0.19 + 5.0)), id = floor(cell), f = fract(cell), to = vec2(0.0), next = vec2(0.0), mine = id;
+          float first = 9.0, second = 9.0;
+          for (int n = 0; n < 9; n++) { vec2 o = vec2(float(n % 3) - 1.0, float(n / 3) - 1.0), h = o + 0.12 + 0.76 * vec2(cHash(id + o), cHash(id + o + 17.0)) - f; float d = dot(h, h); if (d < first) { second = first; next = to; first = d; to = h; mine = id + o; } else if (d < second) { second = d; next = h; } }
+          vec2 across = next - to;
+          float gap = (second - first) / (2.0 * max(0.05, length(across))) / 0.46, own = cHash(mine + 3.0), blur = 0.6 * length(fwidth(vAt.xz)), wide = 0.13 + 0.1 * own + 0.5 * blur, rim = exp(-gap * gap / (wide * wide)), sharp = close * (0.13 + 0.1 * own) / wide;
+          // The rim rises, white; a dark line runs along it where it split.
+          lean.xz += normalize(across + 1e-5) * rim * (gap / wide) * 1.5 * sharp * smoothstep(0.0, 0.05, gap);
+          crust *= mix(1.0, (0.9 + 0.17 * own) * (1.0 + 0.3 * rim) - 0.3 * smoothstep(0.42, 0.0, gap) * smoothstep(0.02, 0.3, gap) * (1.0 - rim), sharp);
+          crust *= 1.0 - 0.5 * smoothstep(0.035 + blur, 0.0, gap) * sharp * step(0.35, own);
+        }
+        color = mix(color, mix(crust, vec3(0.6, 0.38, 0.23) * (0.8 + 0.3 * middle), veil * 0.6), salt);
+      }
+      // La Corolle from afar: what it waters is green around it. Close by, its own gardens are there.
+      if (away > 420.0 && dot(vAt.xz, vAt.xz) < 1.0e6) {
+        float grown = smoothstep(420.0, 900.0, away) * smoothstep(980.0, 360.0, length(vAt.xz)) * smoothstep(0.4, 0.58, 0.62 * cNoise(vAt.xz * 0.013 + 70.0) + 0.38 * cNoise(vAt.xz * 0.05 + 12.0));
+        color = mix(color, vec3(0.17, 0.2, 0.075) * (0.8 + 0.5 * middle), 0.72 * grown);
       }
       // Bare stone where it is steep, and its rubble just under.
       float bare = smoothstep(0.86, 0.7, up.y + 0.09 * (middle - 0.5) + 0.06 * (patchy - 0.5)) * (1.0 - salt);
@@ -263,6 +281,7 @@ function landMaterial({ slope, light }: Atlas): THREE.MeshLambertMaterial {
       }
       // What sees little of the sky is darker, and bluer: it has no other light.
       color *= mix(vec3(0.5, 0.53, 0.62), vec3(1.0), smoothstep(0.25, 0.95, relief.z));
+      if (away < 40.0) color *= contactAt(vAt);
       diffuseColor.rgb = color;
       vec3 leaning = normalize(up - lean + up * dot(up, lean));`).replace('#include <normal_fragment_maps>', `
       normal = normalize((viewMatrix * vec4(leaning, 0.0)).xyz);`).replace('#include <lights_fragment_end>', `${TOWN_NIGHT_GLSL}

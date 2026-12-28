@@ -3,6 +3,7 @@ import { pace } from '../architecture/pace';
 import { Mood, plantMaterial, wallMaterial } from '../architecture/material';
 import { loadSkins } from '../architecture/skins';
 import type { Stage } from '../labs/stage';
+import { Contact } from './contact';
 import { atlas, CantonGround, type Atlas } from './ground';
 import { Crew } from './crew';
 import { CantonLand, fetchLand } from './land';
@@ -38,6 +39,7 @@ export class Canton {
   /** Dust and lamps of all that people built in the country. The places the player enters have their own. */
   readonly mood = new Mood().set({ uSandy: 0.35, uGrime: 0.4, uMoss: 0 });
   private readonly paints: readonly THREE.Material[];
+  private readonly contact: Contact;
   private warmed = false;
   constructor(readonly stage: Stage, readonly country: Country, gear: Gear | null = null) {
     this.roads = ribbons(country.land.roads, country.sheets);
@@ -50,6 +52,8 @@ export class Canton {
     this.coach = new Coach(stage, country.land.roads.line('grande-route'), this.mood, paints);
     stage.add(this.coach);
     stage.scene.add(this.roads, this.herds.group, this.fleet.group);
+    this.contact = new Contact(stage);
+    stage.daylight.lowSun({ sun: 1.45, sky: 0.74 });
     stage.add(this);
   }
   update(dt: number): void {
@@ -58,6 +62,7 @@ export class Canton {
     uPower.value = 0.12 + this.stage.daylight.night * 0.9;
     this.herds.update(this.stage.camera, this.stage.focus, dt);
     this.sites.update(dt);
+    this.contact.update();
     this.fleet.update(this.stage.camera.position, this.stage.focus);
   }
   /** All that is around the eye, at once: before the first image, and after a jump. */

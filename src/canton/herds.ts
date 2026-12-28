@@ -4,6 +4,7 @@ import { SKINS } from '../architecture/skins';
 import { CLOUDS, CLOUD_SHADE_GLSL } from '../clouds';
 import { dimSun, SUN_HOUR } from '../ground';
 import { linkSky } from '../sky';
+import { CAST } from './contact';
 import type { Crew } from './crew';
 import { RELIEF_GLSL, STRATA_GLSL, type Atlas } from './ground';
 import { models, type Model } from './models';
@@ -25,6 +26,7 @@ export class Herds {
   private readonly hulls = new Map<string, Float32Array>();
   private readonly seen = { x: Infinity, z: Infinity, turn: 0, half: 0 };
   private readonly around = { x: Infinity, z: Infinity };
+  private dark: THREE.Material | null = null;
   private queue: Herd[] = [];
   private visible: { cell: Cell; gap: number }[] = [];
   private fresh = false;
@@ -32,7 +34,8 @@ export class Herds {
   count = 0;
 
   constructor(private readonly world: RAPIER.World, private readonly crew: Crew, sheets: Atlas) {
-    const stuffs = { plant: plantMaterial(sheets, true), gear: plantMaterial(sheets, false), stone: stoneMaterial(sheets) };
+    const stuffs = { plant: plantMaterial(sheets, true), gear: plantMaterial(sheets, false), stone: stoneMaterial(sheets), shade: shadeMaterial(sheets) };
+    this.dark = stuffs.shade;
     for (const [type, model] of models()) {
       const material = model.stuff === 'sign' ? signMaterial(sheets, model.map!) : stuffs[model.stuff];
       this.herds.push({ type, model, levels: model.levels.map(({ geometry, reach }, level) => ({ mesh: this.draw(geometry, material, 64, `${type} ${level}`), reach })) });
@@ -49,6 +52,8 @@ export class Herds {
     mesh.receiveShadow = true;
     mesh.count = 0;
     mesh.visible = false;
+    // Over the ground and the roads, which are laid on it.
+    if (material === this.dark) { mesh.receiveShadow = false; mesh.renderOrder = 5; }
     this.group.add(mesh);
     return mesh;
   }
@@ -233,4 +238,39 @@ function stoneMaterial({ light }: Atlas): THREE.MeshLambertMaterial {
   };
   material.customProgramCacheKey = () => 'canton-stone';
   return material;
+}
+/**
+ * The dark at the foot of a plant or a rock, and beyond what the lamp of the sun covers around the player, the shade it
+ * throws: at dawn the whole desert is striped by it. Of each instance, only a foot, sizes (`FEET` in planter.ts), no matrix.
+ */
+function shadeMaterial({ light, slope }: Atlas): THREE.ShaderMaterial {
+  const [, origin, extent] = /- vec2\(([^)]+)\)\) \/ ([\d.]+)\)/.exec(RELIEF_GLSL)!;
+  return new THREE.ShaderMaterial({
+    uniforms: { ...CLOUDS, ...CAST, uSunHour: SUN_HOUR, uRelief: { value: light }, uSlope: { value: slope } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
+    vertexShader: `uniform vec4 uCast;\nuniform vec2 uFocus;\nuniform sampler2D uSlope;\nvarying vec3 vSpot;\nvarying float vDark;\n${CLOUD_SHADE_GLSL}\n${RELIEF_GLSL}
+      vec2 leanAt(vec2 at) { vec2 n = textureLod(uSlope, (at - vec2(${origin})) / ${extent}, 0.0).rg * 2.0 - 1.0; return -n / sqrt(max(0.05, 1.0 - dot(n, n))); }
+      void main() {
+        vec3 foot = instanceMatrix[3].xyz;
+        float round = instanceMatrix[0].x, high = instanceMatrix[0].y, wide = instanceMatrix[1].x, away = distance(foot, cameraPosition), far = smoothstep(52.0, 68.0, distance(foot.xz, uFocus));
+        vec2 at;
+        vSpot = position;
+        if (position.z < 0.5) { at = position.xy * round * 1.3; vDark = 0.5; }
+        else {
+          vec4 relief = textureLod(uRelief, (foot.xz - vec2(${origin})) / ${extent}, 0.0);
+          at = uCast.xy * position.y * min(70.0, high * uCast.z) + vec2(-uCast.y, uCast.x) * position.x * wide * 1.25;
+          vDark = uCast.w * far * cloudShade(foot.xz) * sunlit(4.0 + 16.0 * relief.xy);
+        }
+        vDark *= 1.0 - smoothstep(290.0, 420.0, away);
+        vec2 lean = 0.5 * (leanAt(foot.xz) + leanAt(foot.xz + at));
+        vec4 seen = viewMatrix * vec4(foot.x + at.x, foot.y + dot(lean, at) + 0.04, foot.z + at.y, 1.0);
+        seen.xyz *= 1.0 - (position.z < 0.5 ? 0.012 : 0.05);
+        gl_Position = projectionMatrix * seen;
+      }`,
+    fragmentShader: `varying vec3 vSpot;\nvarying float vDark;
+      void main() {
+        float dark = vDark * (vSpot.z < 0.5 ? pow(max(0.0, 1.0 - length(vSpot.xy)), 1.3) * 1.5 : smoothstep(1.0, 0.55, abs(vSpot.x)) * smoothstep(1.0, 0.8, vSpot.y) * (1.0 - 0.35 * vSpot.y));
+        if (dark < 0.004) discard;
+        gl_FragColor = vec4(0.1, 0.045, 0.09, min(0.8, dark));
+      }`,
+  });
 }

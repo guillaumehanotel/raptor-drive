@@ -156,6 +156,10 @@ export class Daylight {
     }
   }
 
+  private golden: { sun: number; sky: number } | null = null;
+  /** Asked for by the Adventure only: near the horizon the sun gains, and the sky fills less, times so much each. Long shadows are then seen. */
+  lowSun(golden: { sun: number; sky: number }): void { this.golden = golden; this.turn(); }
+
   private gone = 0;
   private readonly air = { dark: 0, red: 0, sand: 0, ash: 0, eclipse: 0 };
   /** The weather takes light away and colours the haze. Redrawn only when it shows. */
@@ -225,6 +229,8 @@ export class Daylight {
       scale(now.light, here.sun);
     }
     this.night = THREE.MathUtils.smoothstep(-elevation, 0, 10);
+    const low = this.golden ? THREE.MathUtils.smoothstep(elevation, -0.5, 2.5) * (1 - THREE.MathUtils.smoothstep(elevation, 9, 24)) : 0;
+    if (low) now.sun *= THREE.MathUtils.lerp(1, this.golden!.sun, low);
     this.veil();
 
     // One light for both: the full moon faces the sun, and neither shines while they change over.
@@ -261,6 +267,7 @@ export class Daylight {
     this.fog.color.copy(now.haze);
     const { ambient, fog, grade } = look;
     this.scene.environmentIntensity = THREE.MathUtils.lerp(THREE.MathUtils.lerp(ambient.low, ambient.day, THREE.MathUtils.smoothstep(elevation, 0, 14)), ambient.night, this.night) * (1 - 0.65 * this.gone); // shadows stay readable
+    if (low) this.scene.environmentIntensity *= THREE.MathUtils.lerp(1, this.golden!.sky, low);
     HAZE.uHazeLook.value.set(fog.clear, fog.dust, fog.reach, fog.blue);
     // Under a low moon, slopes drawn steeper than they are turn every ripple and pebble into a hard spot of light.
     SAND_LOOK.uSandRelief.value = THREE.MathUtils.lerp(look.sand.relief, 1, 0.75 * this.night);
