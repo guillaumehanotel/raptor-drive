@@ -51,19 +51,19 @@ export function shade(b: Builder, leaf: Shade, { veins = 9, alive = true, gone =
   return on;
 }
 /** A leaf that lies on the water, though there is no water: round, slit to its heart, its rim turned up. Its stalk comes under the origin. Gives a point of it: `a` around (0 = +z), `t` from its heart. */
-export function pad(b: Builder, r: number, { alive = true, slit = 0.6, rim = 0.09, ribs = 13, tilt = [0, 0] as readonly [number, number] }: { alive?: boolean; slit?: number; rim?: number; ribs?: number; /** How much it drops toward +z, and toward +x. */ tilt?: readonly [number, number] } = {}): (a: number, t: number, out?: number) => P3 {
+export function pad(b: Builder, r: number, { alive = true, slit = 0.6, rim = 0.09, ribs = 13, tilt = [0, 0] as readonly [number, number], spout }: { /** Where its rim is folded down and lets the water go (rad). */ spout?: number; alive?: boolean; slit?: number; rim?: number; ribs?: number; /** How much it drops toward +z, and toward +x. */ tilt?: readonly [number, number] } = {}): (a: number, t: number, out?: number) => P3 {
   const open = 0.24, o = b.random() * 9, on = (a: number, t: number, out = 0): P3 => {
-    const q = r * t * (1 + 0.025 * Math.sin(a * 5 + o) * t), x = Math.sin(a) * q, z = Math.cos(a) * q;
-    return [x, r * (0.05 * t * t + rim * ease(t, 0.8, 1.0)) + 0.02 * r * Math.sin(a * 3 + o) * t * t - tilt[0] * z - tilt[1] * x + out, z];
+    const off = spout === undefined ? 9 : ((((a - spout) % TAU) + TAU * 1.5) % TAU) - TAU / 2, fold = Math.exp(-((off / 0.15) ** 2)) * ease(t, 0.55, 1), q = r * t * (1 + 0.025 * Math.sin(a * 5 + o) * t + 0.17 * fold), x = Math.sin(a) * q, z = Math.cos(a) * q;
+    return [x, r * (0.05 * t * t + rim * ease(t, 0.8, 1.0) * (1 - fold)) - r * 0.085 * fold + 0.02 * r * Math.sin(a * 3 + o) * t * t - tilt[0] * z - tilt[1] * x + out, z];
   };
   const from = slit + open, span = TAU - open * 2, rusty: Look = { color: 0x7a4530, kind: 'copper', wear: 0.12, ghost: true }, green = new THREE.Color(alive ? 0x6fc2a8 : 0x93ab93), pale = new THREE.Color(0xa6dcc6), wet = new THREE.Color(0x3f8574), brown = new THREE.Color(HUE.oxide), tone = new THREE.Color();
   // Near its heart the slit closes.
   const turn = (u: number, t: number) => { const close = 1 - ease(t, 0.12, 0.42); return from + span * u + (u < 0.5 ? -1 : 1) * open * close * Math.abs(u * 2 - 1) ** 6; };
-  for (let k = 0; k < ribs; k++) { const u0 = k / ribs, u1 = (k + 1) / ribs, own = b.between(-0.2, 0.25); b.sheet((u, v) => on(turn(lerp(u0, u1, u), 0.03 + 0.97 * (1 - v)), 0.03 + 0.97 * (1 - v), 0.006 * (k % 2)), 3, 8, 0.03, { color: 0x6fc2a8, kind: 'copper', wear: alive ? 0.12 : 0.3 }, { color: tinted(b, 0x9c5038, 0.1), kind: 'copper', wear: 0.08 }, (u, v) => { const t = 1 - v; tone.copy(green).lerp(own > 0 ? pale : wet, Math.abs(own) * 1.5).lerp(brown, 0.8 * Math.exp(-((t / 0.2) ** 2)) + 0.45 * Math.exp(-((Math.min(u, 1 - u) / 0.14) ** 2)) + (t > 0.97 ? 0.4 : 0)); if (Math.sin(t * 11 + k * 2 + o) > 0.7) tone.lerp(pale, 0.4); return tone.getHex(); }); }
+  for (let k = 0; k < ribs; k++) { const u0 = k / ribs, u1 = (k + 1) / ribs, own = b.between(-0.2, 0.25); b.sheet((u, v) => on(turn(lerp(u0, u1, u), 0.03 + 0.97 * (1 - v)), 0.03 + 0.97 * (1 - v), 0.006 * (k % 2)), spout === undefined || Math.min(...[u0, u1, (u0 + u1) / 2].map((u) => Math.abs(((((turn(u, 1) - spout) % TAU) + TAU * 1.5) % TAU) - TAU / 2))) > 0.55 ? 3 : 9, 8, 0.03, { color: 0x6fc2a8, kind: 'copper', wear: alive ? 0.12 : 0.3 }, { color: tinted(b, 0x9c5038, 0.1), kind: 'copper', wear: 0.08 }, (u, v) => { const t = 1 - v; tone.copy(green).lerp(own > 0 ? pale : wet, Math.abs(own) * 1.5).lerp(brown, 0.8 * Math.exp(-((t / 0.2) ** 2)) + 0.45 * Math.exp(-((Math.min(u, 1 - u) / 0.14) ** 2)) + (t > 0.97 ? 0.4 : 0)); if (Math.sin(t * 11 + k * 2 + o) > 0.7) tone.lerp(pale, 0.4); return tone.getHex(); }); }
   // Under it, what makes it carry a child: ribs that fork, and three hoops.
   for (let k = 0; k <= ribs; k++) { const u = k / ribs; b.tube([0.04, 0.3, 0.55, 0.8, 0.97].map((t) => on(turn(u, t), t, -0.06 + 0.02 * t)), (t) => r * (0.03 - 0.019 * t), 6, rusty); }
   for (const t of [0.36, 0.62, 0.84]) b.tube(Array.from({ length: ribs * 2 + 1 }, (_, k) => on(turn(k / (ribs * 2), t), t, -0.045)), r * 0.011, 5, rusty);
-  b.tube(Array.from({ length: ribs * 3 + 1 }, (_, k) => on(turn(k / (ribs * 3), 1), 1, 0)), Math.max(0.022, r * 0.012), 6, { ...rusty, color: 0x8a6440 });
+  const steps = ribs * (spout === undefined ? 3 : 7); b.tube(Array.from({ length: steps + 1 }, (_, k) => on(turn(k / steps, 1), 1, 0)), Math.max(0.022, r * 0.012), 6, { ...rusty, color: 0x8a6440 });
   for (const u of [0, 1]) b.tube([0.42, 0.6, 0.8, 1].map((t) => on(turn(u, t), t, 0)), 0.024, 5, { ...rusty, color: 0x8a6440 });
   return on;
 }
@@ -88,6 +88,17 @@ export function budLamp(b: Builder, r: number, own: Own): void {
   if (own.alive) b.lamp([0, r * 1.4, 0.1], 4, 0.6);
 }
 const DROP: P2[] = Array.from({ length: 18 }, (_, k) => { const a = (k / 18) * TAU, up = Math.max(0, Math.sin(a)); return [0.27 * Math.cos(a) * (1 - up ** 3 * 0.95), -0.12 + 0.27 * Math.sin(a) + 0.28 * up ** 4]; });
+/** Water that leaves a lip in one sheet, thins as it goes, and tears before it lands. */
+export function pour(b: Builder, from: P3, to: P3, r = 0.045): void {
+  const wet: Look = { color: 0x3fb8bd, kind: 'water', ghost: true }, light: Look = { color: 0xbdeceb, kind: 'plain', ghost: true }, o = b.random() * 9, on = (t: number, side = 0): P3 => [lerp(from[0], to[0], Math.sqrt(t)) + side, lerp(from[1], to[1], t), lerp(from[2], to[2], Math.sqrt(t))], part = (t0: number, t1: number, side: number, k: number, look: Look) => b.tube(cuts(t0, t1, Math.max(3, Math.round((t1 - t0) * 12))).map((t) => on(t, side + 0.012 * Math.sin(t * 9 + o))), (u) => r * k * (1 - 0.62 * lerp(t0, t1, u)) * Math.sin(Math.PI * lerp(t0 ? 0.08 : 0.5, 0.94, u)) ** 0.6 * (1 + 0.16 * Math.sin(u * 23 + o)), 6, look);
+  part(0, 0.34, 0, 1, wet); part(0.27, 0.5, 0.012, 0.8, wet); part(0.46, 0.66, -0.01, 0.95, wet); part(0.64, 0.8, 0.01, 0.8, wet); part(0.8, 0.99, -0.008, 0.95, wet); part(0.3, 0.44, -r * 0.7, 0.4, wet); part(0.7, 0.84, -r * 0.7, 0.42, wet); part(0.02, 0.36, r * 0.75, 0.32, light); part(0.42, 0.7, -r * 0.6, 0.3, light); part(0.62, 0.95, r * 0.8, 0.34, wet);
+  for (let k = 0; k < 14; k++) { const t = b.between(0.35, 0.98), [x, y, z] = on(t), s = b.between(0.007, 0.016); b.at([x + b.between(-1, 1) * 0.09 * t, y, z + b.between(-1, 1) * 0.09 * t], 0, () => b.lathe([[0, -s], [s, 0], [0, s * 2.4]], 5, k % 2 ? light : wet)); }
+  b.at(to, 0, () => { for (const [q, c] of [[0.05, 1], [0.13, 0.7], [0.23, 0.45]] as const) b.tube(cuts(0, TAU, 14).map((a): P3 => [Math.sin(a) * q * 1.15, 0.004, Math.cos(a) * q]), 0.006 * c + 0.003, 4, light, false); for (let k = 0; k < 8; k++) { const a = k * 2.4, q = b.between(0.04, 0.14), s = b.between(0.008, 0.017); b.at([Math.sin(a) * q, b.between(0.03, 0.14), Math.cos(a) * q], 0, () => b.lathe([[0, -s], [s, 0], [0, s * 1.8]], 5, light)); } });
+}
+/** What the water has done to the ground: dark, with a tongue on the side where it runs. */
+export function damp(b: Builder, w: number, d: number, color = 0x4a3c34): void {
+  const o = b.random() * 9; skin(b, (u, v) => { const a = u * TAU, q = (1 - v) * (1 + 0.13 * Math.sin(a * 3 + o) + 0.1 * Math.sin(a * 5 + o * 2) + 0.3 * Math.max(0, Math.sin(a + o)) ** 6); return [(Math.sin(a) * q * w) / 2, 0, (Math.cos(a) * q * d) / 2]; }, 26, 1, { color, kind: 'plain', ghost: true, front: true });
+}
 /** A pump as tall as whoever serves you: enamel, a dial, a handle that every elbow has polished. Looks at +z, stands on y = 0. `hose`: where its mouth rests. */
 export function pump(b: Builder, own: Own, color: number, { h = 1.5, hose, side = 1, hot = true }: { h?: number; hose?: readonly P3[]; side?: 1 | -1; /** Fuel, or water: what its drop is painted of. */ hot?: boolean } = {}): void {
   const w = 0.6, d = 0.44, t = 0.27, arch = outline([[-w / 2 - 0.02, 0], [w / 2 + 0.02, 0], [w / 2 - 0.02, h - t], ...Array.from({ length: 9 }, (_, k): P2 => { const a = (k / 8) * Math.PI; return [Math.cos(a) * (w / 2 - 0.02), h - t + Math.sin(a) * t]; }), [-w / 2 + 0.02, h - t]]);
@@ -109,23 +120,34 @@ export function pump(b: Builder, own: Own, color: number, { h = 1.5, hose, side 
   if (!hose) b.at(hook, 0, () => { b.tube([[0, 0, 0], [0, 0.12, 0.015], [-side * 0.02, 0.2, 0.09]], (v) => 0.026 - 0.01 * v, 7, BRASS); b.box(0.07, 0.03, 0.12, { ...IRON }); });
   b.at([0, h - 0.015, 0], 0, () => budLamp(b, 0.18, own));
 }
-/** What forty who waited have left on the ground: one stain each, in file, the last ones hardly dry. */
+/** What forty who waited have left on the ground, stretched the way they were going: drops, plates, one or two pools; rare on the road, one over the other where one stands to be served (the end of the line). */
 export function stains(b: Builder, line: readonly P3[], count = 40): void {
-  const path = curve([...line], count);
-  path.slice(0, count).forEach(([x, y, z], k) => { const t = k / count, r = b.between(0.05, 0.1) + 0.09 * t * b.random(), look: Look = { color: mix(0x5a463c, 0x241a1c, 0.35 + 0.6 * t), kind: 'plain', ghost: true }; b.at([x + b.between(-0.04, 0.04), y + 0.004 + 0.0015 * (k % 3), z + (k % 2 ? 0.1 : -0.1) + b.between(-0.08, 0.08)], b.random() * 6, () => b.lathe([[r, 0], [r * 0.6, 0.003], [0, 0.003]], 9, look), 0, 0, [b.between(0.8, 1.3), 1, b.between(0.75, 1.1)]); });
+  const path = curve([...line], 60);
+  for (let k = 0; k < count; k++) {
+    const t = b.random() < 0.72 ? 1 - 0.3 * b.random() ** 1.6 : b.random() * 0.72, i = Math.min(58, Math.floor(t * 59)), [x, y, z] = path[i], q = path[i + 1], way = Math.atan2(q[0] - x, q[2] - z), big = b.random(), size = big < 0.62 ? b.between(0.03, 0.07) : big < 0.92 ? b.between(0.1, 0.16) : b.between(0.2, 0.27), long = b.between(1.1, 2.1), side = (b.random() < 0.7 ? (b.random() < 0.5 ? -1 : 1) * 0.13 : 0) + b.between(-0.22, 0.22) * (t > 0.7 ? 1.7 : 1), o = b.random() * 9;
+    b.at([x + Math.cos(way) * side, y + 0.004 + 0.001 * (k % 5), z - Math.sin(way) * side], way + b.between(-0.12, 0.12), () => skin(b, (u, v) => { const a = u * TAU, e = size * (1 - v) * (1 + 0.22 * Math.sin(a * 2 + o) + 0.16 * Math.sin(a * 5 + o * 2)); return [Math.sin(a) * e, 0, Math.cos(a) * e * long]; }, size > 0.09 ? 13 : 8, 1, { color: mix(0x54423a, 0x211819, b.between(0.2, 1)), kind: 'plain', ghost: true, front: true }));
+  }
 }
-/** Tar poured by hand, its border eaten by the sand, grass in the crack. Its top at `h`, about the origin. */
+/** Tar poured by hand thirty years ago: slabs have cracked off its edge, the road comes back through it, the sand holds a third of it, grass has the joints. Its top at `h`, about the origin. */
 export function apron(b: Builder, w: number, d: number, h: number, color: number, alive: boolean): void {
-  const seed = b.random() * 9, ring: P2[] = [], n = 46;
-  for (let k = 0; k < n; k++) { const a = (k / n) * TAU, c = Math.cos(a), s = Math.sin(a), q = 1 / (Math.abs(c) ** 7 + Math.abs(s) ** 7) ** (1 / 7), eat = 1 - 0.045 * (1 + Math.sin(a * 5 + seed) + 0.4 * Math.sin(a * 11 + seed * 2)); ring.push([(c * q * w * eat) / 2, (s * q * d * eat) / 2]); }
-  b.at([0, h, 0], 0, () => b.at([0, -h - 0.12, 0], 0, () => b.slab(ring, h + 0.12, { color, kind: 'plaster', wear: 0.2, bevel: 0.05, soft: true }), -Math.PI / 2));
-  const crack = (from: P2, way: number, long: number) => { let [x, z] = from, a = way; const line: P3[] = [[x, h + 0.003, z]]; for (let k = 0; k < Math.round(long / 0.28); k++) { a += b.between(-0.7, 0.7); x += Math.cos(a) * 0.28; z += Math.sin(a) * 0.28; line.push([x, h + 0.003, z]); a += (way - a) * 0.5; } b.tube(line, (t) => 0.016 * (1 - 0.7 * t), 4, { color: 0x3a302e, kind: 'plain', ghost: true, fine: true }); if (alive) for (let k = 0; k < 7; k++) { const p = line[1 + Math.floor(b.random() * (line.length - 1))]; b.blade(p, b.random() * 6.3, 1.1, b.between(0.09, 0.2), 0.03, 0.5, HUE.deep, HUE.young, 3); } };
-  crack([-w * 0.44, d * 0.1], -0.3, w * 0.24); crack([w * 0.46, -d * 0.2], 2.6, w * 0.2); crack([w * 0.08, d * 0.46], -1.4, d * 0.4);
+  const n = 52, bites = Array.from({ length: 6 }, (_, k) => [(k / 6) * TAU + b.between(-0.4, 0.4), b.between(0.1, 0.24), b.between(0.07, 0.17)] as const), ring: P2[] = [], look: Look = { color, kind: 'plaster', wear: 0.25, bevel: 0.022 }, tar = (c: number): Look => ({ ...look, color: c }), under = -h - 0.12;
+  const reach = (a: number): number => { const c = Math.cos(a), s = Math.sin(a), q = 1 / (Math.abs(c) ** 5 + Math.abs(s) ** 5) ** (1 / 5); let eat = 1; for (const [at, wide, deep] of bites) { const off = Math.abs(((a - at + Math.PI * 5) % TAU) - Math.PI); if (off < wide) eat = Math.min(eat, 1 - deep * (0.75 + 0.25 * Math.sin(off * 40))); } return q * eat; };
+  for (let k = 0; k < n; k++) { const a = (k / n) * TAU, q = reach(a) * (1 - 0.045 * b.random() ** 2); ring.push([(Math.cos(a) * q * w) / 2, (Math.sin(a) * q * d) / 2]); }
+  // Holes: what was there before is still there.
+  const holes = Array.from({ length: 4 }, (_, k): P2[] => { const cx = ((k + 0.5) / 4 - 0.5) * w * 0.8 + b.between(-0.5, 0.5), cy = (k % 2 ? 1 : -1) * d * b.between(0.24, 0.31), size = b.between(0.24, 0.5), m = 9; return Array.from({ length: m }, (_, i): P2 => { const a = -(i / m) * TAU, q = size * b.between(0.65, 1.15); return [cx + Math.cos(a) * q * 1.4, cy + Math.sin(a) * q * 0.8]; }); });
+  b.at([0, h, 0], 0, () => b.at([0, under, 0], 0, () => b.slab(ring, h + 0.12, look, holes), -Math.PI / 2));
+  // What has come off lies a hand away, not quite flat.
+  for (const [at, wide] of bites) for (let k = 0; k < 2; k++) { const a = at + (k - 0.5) * wide * b.between(0.7, 1.2), q = reach(at) + b.between(0.05, 0.11), size = b.between(0.2, 0.42), m = 6 + k; b.at([(Math.cos(a) * q * w) / 2, h * 0.55, (-Math.sin(a) * q * d) / 2], b.random() * 6, () => b.at([0, -h * 0.9, 0], 0, () => b.slab(Array.from({ length: m }, (_, i): P2 => { const e = (i / m) * TAU, l = size * b.between(0.7, 1.15); return [Math.cos(e) * l * 1.3, Math.sin(e) * l * 0.85]; }), h * 0.95, tar(tinted(b, color, 0.1))), -Math.PI / 2), b.between(-0.07, 0.07), b.between(-0.07, 0.07)); }
+  const crack = (from: P2, way: number, long: number) => { let [x, z] = from, a = way; const line: P3[] = [[x, h + 0.003, z]]; for (let k = 0; k < Math.round(long / 0.28); k++) { a += b.between(-0.7, 0.7); x += Math.cos(a) * 0.28; z += Math.sin(a) * 0.28; line.push([x, h + 0.003, z]); a += (way - a) * 0.5; } b.tube(line, (t) => 0.016 * (1 - 0.7 * t), 4, { color: 0x3a302e, kind: 'plain', ghost: true, fine: true }); if (alive) for (let k = 0; k < 9; k++) { const p = line[1 + Math.floor(b.random() * (line.length - 1))]; b.blade(p, b.random() * 6.3, 1.1, b.between(0.09, 0.22), 0.03, 0.5, HUE.deep, HUE.young, 3); } };
+  crack([-w * 0.42, d * 0.1], -0.3, w * 0.24); crack([w * 0.42, -d * 0.2], 2.6, w * 0.2); crack([w * 0.08, d * 0.42], -1.4, d * 0.4);
+  if (alive) for (const hole of holes) for (let k = 0; k < 7; k++) { const [x, y] = hole[Math.floor(b.random() * hole.length)]; b.blade([x * 0.985, 0.02, -y], b.random() * 6.3, 1.15, b.between(0.12, 0.26), 0.035, 0.5, 0x7d7a3a, 0xc2b25a, 3); }
+  // The wind brings the desert in from one corner.
+  const side = b.random() < 0.5 ? -1 : 1; b.at([side * w * 0.36, h - 0.035, d * 0.2], b.between(-0.4, 0.4), () => dune(b, w * 0.42, d * 0.62, 0.075)); b.at([-side * w * 0.42, h - 0.035, -d * 0.28], b.between(-0.4, 0.4), () => dune(b, w * 0.22, d * 0.42, 0.065)); b.at([side * w * 0.1, h - 0.035, d * 0.42], 0.1, () => dune(b, w * 0.26, d * 0.2, 0.06));
 }
 /** Sand the wind has left: a long slope on its side (+x), a short one under the lee, ripples, a foot that nobody can find. About the origin. */
 export function dune(b: Builder, w: number, d: number, h: number, color = 0xcfa06a): void {
   const o = b.random() * 9;
-  b.sheet((u, v) => { const x = (u - 0.5) * 2, z = (0.5 - v) * 2, a = Math.atan2(z, x), q = Math.min(1, Math.hypot(x, z) / (0.86 + 0.13 * Math.sin(a * 3 + o) + 0.06 * Math.sin(a * 7 + o))), lean = x > -0.15 ? (x + 0.15) / 1.15 : (-0.15 - x) / 0.85 * 1.25, y = h * Math.max(0, 1 - Math.hypot(lean, z)) ** 1.25 * (1 - q ** 6); return [(x * w) / 2 + 0.05 * Math.sin(z * 4 + o), y + 0.012 * Math.sin(x * 17 + 3 * Math.sin(z * 3 + o)) * (1 - q) - 0.03 * q, (z * d) / 2]; }, 18, 12, 0, { color, kind: 'sand', ghost: true, front: true });
+  skin(b, (u, v) => { const x = (u - 0.5) * 2, z = (0.5 - v) * 2, a = Math.atan2(z, x), q = Math.min(1, Math.hypot(x, z) / (0.86 + 0.13 * Math.sin(a * 3 + o) + 0.06 * Math.sin(a * 7 + o))), lean = x > -0.15 ? (x + 0.15) / 1.15 : (-0.15 - x) / 0.85 * 1.25, y = h * Math.max(0, 1 - Math.hypot(lean, z)) ** 1.25 * (1 - q ** 6); return [(x * w) / 2 + 0.05 * Math.sin(z * 4 + o), y + 0.012 * Math.sin(x * 17 + 3 * Math.sin(z * 3 + o)) * (1 - q) - 0.03 * q, (z * d) / 2]; }, 16, 10, { color, kind: 'sand', ghost: true, front: true });
 }
 /** Sand that the wind has leant against somebody who does not move. */
 export function banked(b: Builder, w: number, h: number): void { b.at([w * 0.5, 0, 0.1], b.between(-0.3, 0.3), () => dune(b, w * 4, w * 2.8, h)); }
@@ -288,8 +310,13 @@ export function shadoof(b: Builder, own: Own, high = 5.4, away = 2.0): void {
 /** What has come down since spring, thrown there by the shovel: low, slumped, its edge nowhere, a few still running before the wind. About the origin. */
 export function leaves(b: Builder, w: number, d: number, h: number, many = 40, stray = 0.25): void {
   const tints = [0x9a5a28, 0xb9742c, 0x7c4326, 0xcf9638, 0x8c3f2c, 0x6b4128, 0xa86a34], o = b.random() * 9, lump = (x: number, z: number) => 0.8 + 0.2 * Math.sin(x * 4.3 + o) * Math.sin(z * 5.1 + o * 2) + 0.12 * Math.sin(x * 9 + z * 7 + o), top = (x: number, z: number): number => { const q = Math.hypot(x / (w / 2), z / (d / 2)); return h * Math.max(0, 1 - q) ** 0.75 * (0.35 + 0.65 * Math.max(0, 1 - q)) * 1.25 * lump(x, z); };
-  const n = Math.max(14, Math.round((w + d) * 4)), rows = 6, hue = Array.from({ length: (n + 1) * (rows + 1) }, () => tinted(b, b.pick(tints), 0.1)); b.sheet((u, v) => { const a = -u * TAU, q = (1 - v) ** 0.9 * (0.9 + 0.12 * Math.sin(a * 3 + o) + 0.07 * Math.sin(a * 7 + o * 3)), x = (Math.sin(a) * q * w) / 2, z = (Math.cos(a) * q * d) / 2; return [x, top(x, z) + (v ? 0.012 : -0.02), z]; }, n, rows, 0, { color: tints[0], kind: 'plain', ghost: true, front: true }, undefined, (u, v) => hue[Math.round(v * rows) * (n + 1) + Math.round(u * n)]);
+  const n = Math.max(14, Math.round((w + d) * 4)), rows = 6, hue = Array.from({ length: (n + 1) * (rows + 1) }, () => tinted(b, b.pick(tints), 0.1)); skin(b, (u, v) => { const a = u * TAU, q = (1 - v) ** 0.9 * (0.9 + 0.12 * Math.sin(a * 3 + o) + 0.07 * Math.sin(a * 7 + o * 3)), x = (Math.sin(a) * q * w) / 2, z = (Math.cos(a) * q * d) / 2; return [x, top(x, z) + (v ? 0.012 : -0.02), z]; }, n, rows, { color: tints[0], kind: 'plain', ghost: true }, (u, v) => hue[Math.round(v * rows) * (n + 1) + Math.round(u * n)]);
   for (let k = 0; k < (b.far ? many * 0.2 : many); k++) { const out = b.random() < stray, a = b.random() * TAU, q = out ? b.between(0.95, 1.45) : Math.sqrt(b.random()), x = (Math.sin(a) * q * w) / 2, z = (Math.cos(a) * q * d) / 2, c = b.pick(tints), l = b.between(0.12, 0.23) * (b.far ? 1.8 : 1); b.blade([x, (out ? 0 : top(x, z)) + 0.015, z], b.random() * 6.3, b.between(-0.05, 0.55), l, l * 0.66, b.between(0.2, 1.3), c, mix(c, 0xe6b45c, b.between(0.1, 0.45)), 2); }
+}
+/** A crate one sees from below: boards and shade, a tenth of the true one. */
+export function packing(b: Builder, w: number, d: number, h: number, color = 0xa5733f): void {
+  const at = (x: number, y: number, z: number, a: number, c: number, e: number) => b.at([x, y, z], b.between(-0.012, 0.012), () => b.box(a, c, e, { color: tinted(b, color, 0.12), kind: 'wood', wear: 0.2, bevel: 0, ghost: true }));
+  for (const y of [0.03, 0.52]) { for (const s of [-1, 1]) { at(0, y * h, (s * d) / 2, w, h * 0.42, 0.025); at((s * w) / 2, y * h, 0, 0.025, h * 0.42, d); } } for (const x of [-1, 1]) for (const z of [-1, 1]) at(x * (w / 2 - 0.03), 0, z * (d / 2 - 0.03), 0.05, h * 1.02, 0.05); at(0, h * 0.12, 0, w - 0.03, 0.02, d - 0.03);
 }
 /** What one carries here, for a fifth of what a woven one costs. */
 export function pannier(b: Builder, r: number, h: number, fill: () => void = () => {}): void {
