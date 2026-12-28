@@ -221,7 +221,7 @@ function noria(b: Builder, own: Own): void {
   own.extra(b, 0.05, () => (own.alive ? b.at([wx + t * r * 0.1, 0, 0.1], 0, () => pairs(b, own, Math.min(2.2, r * 1.1), own.some(6, 2))) : b.at([bx + 0.4, 0, -0.1], 0.4, () => boots(b, 0x8a7a66, 1, 0.12))));
   own.lived(b, () => { b.at([bx - t * (bw / 2 + 0.55), 0, z + 0.5], 0, () => (own.design.rich > 0.2 ? pot(b, 0.22, 0.34, HUE.tile, 'agave') : undefined)); for (let k = 0; k < own.some(3, 0); k++) b.at([-t * (w / 2 - 0.9 - k * 0.9), n > 1 ? h : low, -4.2], 0, () => clipped(b, 0.8, 0.26, own.dress.foot)); }, () => { b.at([bx, 0, -0.8], 0, () => drift(b, bw * 1.2, 0.42, 1.3)); b.at([wx, 0, 0.0], 0, () => drift(b, r * 1.5, 0.35, 0.8)); b.at([-t * w * 0.3, low, -3.5], 0, () => stalk(b, 0.7, 0.2, 0)); });
   pipe(b, [[wx + t * r * 0.6, 0.7, z + 0.1], [wx + t * r * 0.6, 0.95, z + 0.1], [t * (w / 2 - 0.2), 0.95, z + 0.1], [t * (w / 2 - 0.2), low + 0.6, z + 0.1]], 0.05); b.at([t * (w / 2 - 0.2), 1.6, z + 0.16], 0, () => valve(b, 0.15, 0.08, 5));
-  b.at([up, low - 0.12, z], 0, () => stubs(b, Math.min(rw * 0.4, bw), 3, 0.3)); b.at([0, h, -4.4], 0, () => b.lathe([[0.26, 0], [0.24, 1.0], [0.32, 1.05], [0.32, 1.15], [0.16, 1.2], [0.16, 1.42], [0, 1.44]], 12, { color: HUE.tile, kind: 'terracotta', wear: 0.15 }));
+  b.at([up, low - 0.12, z], 0, () => stubs(b, Math.min(rw * 0.4, bw), 3, 0.3)); b.at([up + t * 0.3, (n > 1 ? h : low) - 0.05, -4.3], 0, () => b.lathe([[0.26, 0], [0.24, 1.0], [0.32, 1.05], [0.32, 1.15], [0.16, 1.2], [0.16, 1.42], [0, 1.44]], 12, { color: HUE.tile, kind: 'terracotta', wear: 0.15 }));
   vine(b, own, [[-t * (w / 2 - 0.15), 0, z + 0.16], [-t * (w / 2 - 0.15), 1.4, z + 0.16], [-t * (w / 2 - 0.3), 2.7, z + 0.12], [-t * (w / 2 - 1.0), 3.2, z + 0.08]], 0.4, 0.45);
 }
 

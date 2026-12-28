@@ -93,7 +93,7 @@ function sizes(b: Builder, own: Own): void {
       // Its boards, their beams, a skirt of tiles that keeps the sun off who is below.
       b.at([mid(k), y[k] - 0.07, (core + z) / 2 - 0.05], 0, () => { b.box(deckW + 0.16, 0.07, z - core + 0.1, { color: 0x8a6545, kind: 'wood', wear: 0.25 }); });
       for (const zz of [z - 0.06, core + 0.6]) bar(b, [mid(k) - deckW / 2 - 0.12, y[k] - 0.15, zz], [mid(k) + deckW / 2 + 0.12, y[k] - 0.15, zz], 0.15, 0.17, beam);
-      b.at([mid(k), y[k] - 0.05, z + 0.02], 0, () => roofing(b, deckW + 0.3, { run: 0.62, drop: 0.3, sag: 0.02, color: tileOf(own), tile: 0.34, step: 0.38, rafters: 0, ridge: false, board: 0.1 }));
+      b.at([mid(k), y[k] - 0.05, z + 0.02], 0, () => roofing(b, deckW + 0.3, { run: 0.62, drop: 0.3, sag: 0.02, color: tileOf(own), tile: 0.4, step: 0.65, rafters: 0, ridge: false, board: 0.1 }));
     }
     for (let i = 0; i < posts; i++) { const x = left + t * (0.14 + ((over - 0.28) * i) / (posts - 1)); b.at([x, y[k], z - 0.06], 0, () => post(b, h, r, beam)); for (const s of [-1, 1]) if ((i || s === t) && (i < posts - 1 || s === -t)) bar(b, [x + s * r, y[k] + h - 0.42 * (h / 2.6), z - 0.06], [x + s * 0.42 * (h / 2.6), y[k] + h - 0.02, z - 0.06], r * 0.9, r, beam); }
     if (k) {
@@ -116,7 +116,7 @@ function sizes(b: Builder, own: Own): void {
   b.at([mid(0) - t * wide[0] * 0.05, y[0] + H[0] - 0.24, -0.95], 0, () => lantern(b, 0.15, 1.1, own.alive ? 1 : 0, 7)); b.at([mid(1) - t * 0.4, y[1] + H[1] - 0.24, -1.1], 0, () => lantern(b, 0.05, 0.75, own.alive ? 0.8 : 0, 4));
   // --- The roof: a gable to the street, sawn like a lace, the moon in it.
   const last = n - 1, ry = y[n], rw = wide[last] / 2 + 0.4, up = rw * 0.72, zt = front(last) + 0.25, cx = mid(last), long = zt - back + 0.1;
-  for (const s of [-1, 1]) b.at([cx, ry + up, (zt + back) / 2 - 0.05], (s * Math.PI) / 2, () => roofing(b, long, { run: rw, drop: up, sag: 0.05, color: tileOf(own), tile: 0.44, step: 0.62, rafters: 0.9, ridge: s > 0, board: 0.12 }));
+  for (const s of [-1, 1]) b.at([cx, ry + up, (zt + back) / 2 - 0.05], (s * Math.PI) / 2, () => roofing(b, long, { run: rw, drop: up, sag: 0.05, color: tileOf(own), tile: 0.5, step: 0.8, rafters: 0.9, ridge: s > 0, board: 0.12 }));
   b.at([cx, ry - 0.1, (zt + back) / 2], 0, () => b.box(rw * 2 - 0.4, 0.06, long - 0.3, { color: 0x7a5636, kind: 'wood', wear: 0.2 }));
   const gable = (z: number, look: Look) => b.at([cx, ry - 0.06, z], 0, () => b.slab([[-rw + 0.28, 0], [rw - 0.28, 0], [0, up - 0.2]], 0.07, look));
   gable(zt - 0.2, paint); gable(back + 0.1, beam);
@@ -160,7 +160,7 @@ function tiers(b: Builder, own: Own): void {
   const bw = long - aisle - 0.45, bx = x0 + t * (aisle + 0.18 + bw / 2), pick: Night[] = ['bell', 'asleep', 'asleep', 'bell', 'open', 'asleep', 'bell', 'asleep'], chosen = 1;
   for (let i = 0; i < rows; i++) {
     b.at([bx, top(i) - 0.02, face(i) - 0.1], 0, () => slabs(b, bw, 0.08, 0.3, { color: foot, kind: 'terracotta' }, 0.75));
-    const size = [0.56, 0.7, 0.84, 0.9][i], count = Math.max(2, Math.floor(bw / (size + 0.36)));
+    const size = [0.56, 0.7, 0.84, 0.9][i], count = Math.max(2, Math.floor(bw / (size + 0.5)));
     for (let k = 0; k < count; k++) b.apart(() => { const made = i === Math.min(1, rows - 1) && k === chosen, state: Night = made ? 'tucked' : own.alive ? pick[(k * 3 + i * 5) % 8] : 'open'; if (!made && !own.alive && b.random() < 0.3) return; b.at([bx + ((k + 0.5) / count - 0.5) * bw, top(i), face(i) - 0.86], own.alive ? 0 : b.between(-0.2, 0.2), () => bed(b, own, size, Math.min(1.08, size * 1.45), state)); });
     b.at([bx, top(i) + 0.03, face(i) - 1.44], 0, () => { for (const s of [-1, 1]) b.at([0, 0, s * 0.055], 0, () => b.box(bw, 0.07, 0.015, { color: 0x9aa3a0, kind: 'metal', wear: 0.2 })); if (own.alive) b.at([0, 0.03, 0], 0, () => b.box(bw, 0.012, 0.1, { color: 0x5fb3b0, kind: 'water', ghost: true })); });
   }
@@ -199,15 +199,15 @@ function roofed(b: Builder, own: Own): void {
   shell.raise([{ w: w - 0.2, h: eave + 0.12, d: z0 - back, at: [0, 0, (z0 + back) / 2], round: 0.18, batter: 0.14 }], { more, scars: [{ at: [gx - 1.75, 1.5, z0], size: 0.9, tall: 0.6 }] });
   // --- The roof. It has sunk between its two gables, as backs do.
   const front = z0 + 0.72 - zr, W = w + 0.5, color = tileOf(own);
-  b.at([0, ridge, zr], 0, () => roofing(b, W, { run: front, drop: front * slope, sag: 0.24, droop: (u, v) => 0.18 * v * Math.max(0, (t > 0 ? 1 - u : u) - 0.6) / 0.4, color, share: 0.09, tile: 0.42, step: 0.6, moss: 0.24, rafters: 0.8 }));
+  b.at([0, ridge, zr], 0, () => roofing(b, W, { run: front, drop: front * slope, sag: 0.24, droop: (u, v) => 0.18 * v * Math.max(0, (t > 0 ? 1 - u : u) - 0.6) / 0.4, color, share: 0.09, tile: 0.5, step: 0.85, moss: 0.24, rafters: 0.8 }));
   for (let k = 0; k < 3; k++) b.at([(k - 1) * (W / 3), ridge + 0.14 - (k === 1 ? 0.04 : 0), zr], Math.PI, () => sheeting(b, W / 3 + 0.12, zr - back + 0.45, (zr - back + 0.45) * ((ridge - eave) / (zr - back)) - 0.2, hue(own, [0xa5503f, 0x8f9a94, 0x9a7a5a][k])));
   // Where it leaked: two sheets of tin and a stone. The roofer has left his ladder: he comes back every autumn.
-  { const z = -1.35, x = t * w * 0.13; b.at([x, on(z) + 0.0, z], 0, () => sheeting(b, 1.15, 0.95, 0.95 * slope, hue(own, 0x8f9a94))); b.at([x + 0.6, on(z) - 0.12, z + 0.16], 0.05, () => sheeting(b, 0.85, 0.8, 0.8 * slope, hue(own, 0x5f7fa0))); const lx = t * w * 0.4; for (const s of [-1, 1]) b.tube([[lx + s * 0.19, on(zr + 0.3) + 0.13, zr + 0.3], [lx + s * 0.21, on(-1.3) + 0.13, -1.3]], 0.034, 6, { color: 0x9a7048, kind: 'wood', ghost: true }); for (let k = 0; k < 9; k++) { const q = zr + 0.45 + k * 0.26; b.tube([[lx - 0.25, on(q) + 0.16, q], [lx + 0.25, on(q) + 0.16, q]], 0.022, 5, { color: tinted(b, 0x9a7048, 0.1), kind: 'wood', ghost: true }); } }
+  { const z = -1.35, x = t * w * 0.13; b.at([x, on(z) + 0.15, z], 0, () => sheeting(b, 1.15, 0.95, 0.95 * slope, hue(own, 0x8f9a94))); b.at([x + 0.6, on(z + 0.16) + 0.18, z + 0.16], 0.05, () => sheeting(b, 0.85, 0.8, 0.8 * slope, hue(own, 0x5f7fa0))); const lx = t * w * 0.4; for (const s of [-1, 1]) b.tube([[lx + s * 0.19, on(zr + 0.3) + 0.13, zr + 0.3], [lx + s * 0.21, on(-1.3) + 0.13, -1.3]], 0.034, 6, { color: 0x9a7048, kind: 'wood', ghost: true }); for (let k = 0; k < 9; k++) { const q = zr + 0.45 + k * 0.26; b.tube([[lx - 0.25, on(q) + 0.16, q], [lx + 0.25, on(q) + 0.16, q]], 0.022, 5, { color: tinted(b, 0x9a7048, 0.1), kind: 'wood', ghost: true }); } }
   // --- Three dormers: large, middling, small. The small one is always the last awake.
   const dorm = (x: number, z: number, dw: number, dh: number, state: number) => b.apart(() => { const y = on(z) - 0.28, deep = Math.min(z - zr, (dh + 0.55) / slope + 0.4); b.at([x, y, z], 0, () => {
     const paint = [own.dress.door, own.dress.bright, own.dress.cloth[0]][state], up = dw * 0.42, side = dw / 2 + 0.24;
     cabin(b, own, { w: dw, h: dh, d: deep, colors: [paint, paint, tinted(b, paint, 0.1), own.dress.wood], frame: own.dress.wood, window: { x: 0, y: dh * 0.3, w: dw * 0.58, h: dh * 0.56, open: state === 1 ? undefined : state ? HUE.chevron : 0xefe2c2, shut: state === 1 }, back: false });
-    for (const s of [-1, 1]) b.at([0, dh + up, -deep / 2 + 0.12], (s * Math.PI) / 2, () => roofing(b, deep + 0.42, { run: side, drop: up, sag: 0.01, color, tile: 0.32, step: 0.4, rafters: 0, ridge: s > 0, board: 0.08 }));
+    for (const s of [-1, 1]) b.at([0, dh + up, -deep / 2 + 0.12], (s * Math.PI) / 2, () => roofing(b, deep + 0.42, { run: side, drop: up, sag: 0.01, color, tile: 0.4, step: 0.6, rafters: 0, ridge: s > 0, board: 0.08 }));
     b.at([0, dh - 0.02, 0.03], 0, () => b.slab([[-dw / 2, 0], [dw / 2, 0], [0, up - 0.08]], 0.06, { color: paint, kind: 'wood', wear: 0.25 })); b.at([0, dh + up * 0.4, 0.07], 0, () => b.lathe([[up * 0.2, 0], [up * 0.19, 0.03], [0, 0.04]], 12, { color: hue(own, 0xf0c03a), kind: 'metal' }), Math.PI / 2);
     own.lived(b, () => { if (state !== 1) own.extra(b, 0.3, () => b.at([dw * 0.12, dh * 0.3, 0.14], 0, () => pot(b, 0.09 * dw + 0.03, 0.14 * dw + 0.04, HUE.tile, 'flower'))); if (!state) own.extra(b, 0.4, () => b.at([-dw * 0.14, dh * 0.3 + 0.02, 0.2], 0, () => rug(b, 0.5, 0.75, [own.dress.cloth[0], HUE.ivory, own.dress.cloth[0]], HUE.chevron, { folds: 0.03 }))); });
   }); });
