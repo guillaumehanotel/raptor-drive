@@ -241,3 +241,13 @@ export function basin(b: Builder, w: number, d: number, h: number, look: Look, f
 }
 /** Drops one behind the other: a leak that has been there for years. */
 export function leak(b: Builder, at: P3, fall: number): void { for (let y = 0.05, k = 0; y < fall; k++) { b.at([at[0], at[1] - y, at[2]], 0, () => b.lathe([[0, -0.05], [0.016, -0.015], [0.009, 0.02], [0, 0.05]], 5, { color: 0xbfeeea, kind: 'plain', wear: -0.3, ghost: true, fine: true })); y += 0.16 + 0.07 * k; } }
+/** The wall of the house, but where `hue` gives another paint. Only over a coat: brick and stone keep their own. */
+export function coats(own: Own, hue: (x: number, y: number, z: number) => number | null): Look {
+  if (own.wall.kind !== 'plaster') return own.wall;
+  return ((x: number, y: number, z: number) => { const c = hue(x, y, z); return c === null ? own.wall : { ...own.wall, color: c }; }) as unknown as Look;
+}
+/** The stones of an arch cut in a round wall: `r` its radius at a height, `yaw` where it opens, `top` the height of its crown. */
+export function archRing(b: Builder, [x0, , z0]: P3, r: (y: number) => number, yaw: number, w: number, top: number, look: Look, tall = 0.24, count = 11): void {
+  const half = w / 2, mid = top - half;
+  for (let k = 0; k < count; k++) { const q = ((k + 0.5) / count - 0.5) * Math.PI, x = Math.sin(q) * (half + tall * 0.42), y = mid + Math.cos(q) * (half + tall * 0.42), out = r(y), a = yaw + Math.asin(Math.max(-0.95, Math.min(0.95, x / out))); b.at([x0 + Math.sin(a) * (out - 0.13), y, z0 + Math.cos(a) * (out - 0.13)], a, () => b.at([0, 0, 0], 0, () => b.box(((half + tall / 2) * Math.PI) / count - 0.014, tall * b.between(0.94, 1.08), 0.32, { ...look, color: tinted(b, look.color, 0.1), bevel: 0.028, soft: true }), 0, -q)); }
+}
