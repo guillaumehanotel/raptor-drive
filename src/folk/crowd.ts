@@ -1,6 +1,6 @@
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 import * as THREE from 'three';
-import { VOLUME_GLSL, type Mood } from '../architecture/material';
+import { MOONLIT, VOLUME_GLSL, type Mood } from '../architecture/material';
 import { CLOUDS, CLOUD_SHADE_GLSL } from '../clouds';
 import { dimSun } from '../ground';
 import { linkSky } from '../sky';
@@ -91,6 +91,7 @@ function skin(mood: Mood, joints: THREE.IUniform<THREE.DataTexture>): THREE.Mesh
         vec4 around = volumeAt(vPlace, facing);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        ${MOONLIT}
         reflectedLight.indirectDiffuse *= mix(0.25, 1.0, around.z);
         // The flesh of a vegetable lets some light through: its edges glow, its shade is never black.
         float flesh = stuff < 0.5 || abs(stuff - 4.0) < 0.5 ? 1.0 : 0.35, rim = pow(1.0 - clamp(dot(seenFrom, facing), 0.0, 1.0), 3.0);

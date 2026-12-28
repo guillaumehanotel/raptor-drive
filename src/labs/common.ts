@@ -1,6 +1,6 @@
 import { layGround } from '../architecture/ground';
 import type { Mood } from '../architecture/material';
-import { receiveVolume } from '../architecture/material';
+import { lampPower, receiveVolume } from '../architecture/material';
 import type { Part } from './contract';
 import type { LabGround } from './ground';
 import type { Panel } from './ui';
@@ -20,7 +20,7 @@ export function liveMood(stage: Stage, mood: Mood, power: () => number = () => 1
   return { update(dt) {
     const { uClock, uPower } = mood.uniforms;
     uClock.value = (uClock.value + dt) % 3600;
-    uPower.value = Math.min(1, 0.22 + stage.daylight.night * 0.95) * power(); // by day the shops keep a lamp on
+    uPower.value = lampPower(stage.daylight.hour, stage.daylight.night) * power();
   } };
 }
 

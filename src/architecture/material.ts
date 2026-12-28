@@ -77,9 +77,20 @@ export const VOLUME_GLSL = `
     v.w *= v.w;
     return mix(vec4(0.0, 0.0, 1.0, 0.0), v, inside);
   }`;
-const LAMP = 'vec3(1.0, 0.44, 0.12)', LIT = 'moonlight = 1.0 - smoothstep(0.0, 0.12, around.w * uPower);';
+const LAMP = 'vec3(1.0, 0.44, 0.12)';
+/** The moon draws the relief of stones as a sharp black and white print: it is made softer than the sun, and blue. */
+export const MOONLIT = `
+        #if NUM_DIR_LIGHTS > 0
+        { float moon = smoothstep(1.0, 1.25, directionalLights[0].color.b / max(directionalLights[0].color.r, 1e-4)); vec3 soft = mix(vec3(1.0), vec3(0.3, 0.42, 0.82), moon); reflectedLight.directDiffuse *= soft; reflectedLight.directSpecular *= mix(vec3(1.0), soft * 0.25, moon); }
+        #endif`;
+const LIT = 'moonlight = 1.0 - smoothstep(0.0, 0.12, around.w * uPower);';
 
 /** For a ground under buildings: contact with the walls, shade of the roofs, pools of lamplight. Call after its own changes. */
+/** How much the lamps give: one kept on by day in the shops, all of them from the end of the afternoon. */
+export function lampPower(hour: number, night: number): number {
+  const ramp = (from: number, to: number) => Math.min(1, Math.max(0, (hour - from) / (to - from))), late = Math.max(ramp(17.7, 18.5), 1 - ramp(6, 6.8));
+  return Math.min(1, 0.22 + Math.max(night * 0.95, late * 0.62));
+}
 export function receiveVolume(shader: THREE.WebGLProgramParametersWithUniforms, mood: Mood): void {
   Object.assign(shader.uniforms, mood.uniforms);
   shader.vertexShader = `varying vec3 vStreet;\n${shader.vertexShader}`.replace('#include <project_vertex>', '#include <project_vertex>\n vStreet = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -87,6 +98,7 @@ export function receiveVolume(shader: THREE.WebGLProgramParametersWithUniforms, 
     vec4 around = volumeAt(vStreet, vec3(0.0, 1.0, 0.0));
     reflectedLight.indirectDiffuse *= mix(0.22, 1.0, around.z) * (1.0 - 0.5 * smoothstep(0.3, 0.75, around.y));
     reflectedLight.indirectDiffuse += diffuseColor.rgb * ${LAMP} * around.w * 3.4 * uPower;
+        ${MOONLIT}
         ${LIT}`);
 }
 
@@ -381,6 +393,7 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
         // What the sunlit street sends back: under the arches, and on the foot of the walls.
         reflectedLight.indirectDiffuse += diffuseColor.rgb * uSand * 0.16 * (1.0 - around.z) * smoothstep(0.4, -0.8, facing.y) * vCloud * (1.0 - uPower);
         reflectedLight.indirectDiffuse += diffuseColor.rgb * ${LAMP} * around.w * 3.4 * uPower * mix(0.5, 1.0, small);
+        ${MOONLIT}
         ${LIT}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float lampGlow = vTraits.y * (kind == 3 ? max(0.0, uPower - 0.22) * 1.28 : uPower);
@@ -447,6 +460,7 @@ export function plantMaterial(mood: Mood): THREE.MeshLambertMaterial {
         }
         #endif
         reflectedLight.indirectDiffuse += diffuseColor.rgb * ${LAMP} * around.w * 3.0 * uPower;
+        ${MOONLIT}
         ${LIT}`), 'vCloud');
   };
   material.customProgramCacheKey = () => 'jpl-plant';
