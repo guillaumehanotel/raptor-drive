@@ -4,7 +4,7 @@ import type { Builder, Look, P3 } from '../../architecture/mesh';
 import { strand } from '../../home/iron';
 import { HUE, sack as openSack, timber } from '../../quarter/fittings';
 import { cascade, pool } from '../../quarter/parts-e';
-import { BOARD, KNOTS, LOWER, SAILS, UPPER, VAT, WHEEL } from './plan';
+import { BOARD, LOWER, SAILS, UPPER, VAT, WHEEL } from './plan';
 import { TAU } from './tower';
 
 const IRON: Look = { color: HUE.iron, kind: 'metal', wear: 0.25, ghost: true };
@@ -110,4 +110,3 @@ export function stump(b: Builder): void { root(b, [[-0.6, 0.1, 0], [-0.1, 0.22, 
 
 /** The water in the trough, in the runnel, and what falls from the pipe. */
 export function stream(b: Builder): void { b.at([0, 0, 0], 0, () => cascade(b, 0.95, 0.13)); }
-void KNOTS; void carve;

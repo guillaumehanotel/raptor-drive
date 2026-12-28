@@ -55,9 +55,9 @@ export function attic(b: Builder): void {
   });
   stairs(b);
   // What was fallen of the stairs, and the sacks he climbs on: one, two, and the slope.
-  for (const [a, r, n, y] of [[2.42, 3.55, 0.85, 0], [2.78, 3.75, 0.95, 0], [2.92, 3.45, 0.85, 0.72], [2.86, 4.1, 0.85, 0.72]] as const) { const [x, , z] = around(a, r, 1); b.at([x, vault(r) - 0.02 + y, z], a * 3, () => { b.stamp(`mill big sack ${n}`, (s) => sack(s, n, 0xcbb187)); }); }
+  for (const [a, r, n, y] of [[2.42, 3.55, 0.85, 0], [2.78, 3.75, 0.95, 0], [2.92, 3.45, 0.85, 0.94], [2.86, 4.1, 0.85, 0.94]] as const) { const [x, , z] = around(a, r, 1); b.at([x, vault(r) - 0.02 + y, z], a * 3, () => { b.stamp(`mill big sack ${n}`, (s) => sack(s, n, 0xcbb187)); }); }
   // Solid steps under the sacks: a pile does not roll under him.
-  for (const [a, r, h] of [[2.42, 3.6, 0.8], [2.85, 3.78, 1.62]] as const) { const [x, , z] = around(a, r, 1); b.at([x, vault(r), z], a, () => { b.stamp(`mill bale ${h}`, (s) => { s.clay(box(1.25, h - 0.1, 1.05, 0.16).uneven(0.04, 0.3, 4, 2), { color: 0xb99a6c, kind: 'cloth', wear: 0.2 }, { cell: 0.06, error: 0.008 }); for (const x1 of [-0.3, 0.3]) s.at([x1, 0, 0], 0, () => s.box(0.05, h - 0.075, 1.09, { color: 0x7a4c2e, kind: 'straw', bevel: 0.02, ghost: true })); }); }); }
+  for (const [a, r, h, w] of [[2.4, 3.55, 0.92, 1.35], [2.84, 3.72, 1.84, 1.6]] as const) { const [x, , z] = around(a, r, 1); b.at([x, vault(r), z], a, () => { b.stamp(`mill bale ${h}`, (s) => { s.clay(box(w, h - 0.1, 1.25, 0.16).uneven(0.04, 0.3, 4, 2), { color: 0xb99a6c, kind: 'cloth', wear: 0.2 }, { cell: 0.06, error: 0.008 }); for (const x1 of [-0.3, 0.3]) s.at([x1, 0, 0], 0, () => s.box(0.05, h - 0.075, 1.29, { color: 0x7a4c2e, kind: 'straw', bevel: 0.02, ghost: true })); }); }); }
   { const [x, , z] = around(2.16, 3.3, 1); b.at([x, 0.6, z], 0.6, () => course(b, 0.9, 0.24, 0.35, { color: 0xeadcbd, kind: 'plaster', wear: 0.2 }, { each: 0.45 })); }
   { const [x, , z] = around(1.98, 3.95, 1); b.at([x, 0.62, z], 1.9, () => stone(b, 0.9, 0.2, 0.34, { color: 0xd8c49b, kind: 'plaster', wear: 0.2 })); }
   // The sieve for flour, on its frame: a cloth stretched tight as a drum.

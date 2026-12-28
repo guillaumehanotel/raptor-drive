@@ -32,7 +32,7 @@ export const rampAt = (a: number): number => 0.75 + ((a - RAMP.foot) / (RAMP.to 
 export const WELL = { from: 4.12, to: RAMP.to, in: 3.1 } as const;
 
 /** The sails: `z` of the arms and of the boards that hang from them, in front of the gallery. */
-export const SAILS = { z: 8.5, boards: 7.72, r: 7.5, long: 8.1, hang: 1.9, speed: 0.26, stuck: 0.42 } as const;
+export const SAILS = { z: 8.5, boards: 7.72, r: 7.5, long: 8.1, hang: 1.9, speed: 0.26, stuck: 0.24 } as const;
 export const BOARD = { w: 1.7, d: 1.0 } as const;
 /** m from the axle where a board meets the ground. */
 export const LANDING = Math.sqrt(SAILS.r ** 2 - (AXLE - SAILS.hang) ** 2);

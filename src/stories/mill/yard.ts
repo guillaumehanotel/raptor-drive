@@ -1,12 +1,12 @@
 import { boulder, ground, rubble, stone, tinted } from '../../architecture/clay/masonry';
-import { box, ellipsoid, fuse, leaf, noise, rule, type Shape } from '../../architecture/clay/sdf';
+import { box, ellipsoid, fuse, noise, rule, type Shape } from '../../architecture/clay/sdf';
 import { type Builder, type P3 } from '../../architecture/mesh';
 import { agave, pipe, tuft } from '../../architecture/parts';
 import { strand } from '../../home/iron';
 import { crate, HUE, lantern, pot, sack, sheaf, timber } from '../../quarter/fittings';
 import { bench } from '../../quarter/parts-b';
 import { pool, tool, washing, WATER } from '../../quarter/parts-e';
-import { around, CELLAR, HATCH, inner, LANDING, outer, SAILS, SKYLIGHT, TROUGH } from './plan';
+import { around, CELLAR, HATCH, LANDING, outer, SAILS, SKYLIGHT, TROUGH } from './plan';
 import { onWall, upside } from './tower';
 
 const SAND = 0xe9bf80;
@@ -75,7 +75,6 @@ export function yard(b: Builder): void {
   for (const [x, z] of [[-6.6, 1.2], [6.6, -2.0]] as const) b.at([x, 0, z], 0, () => rubble(b, 1.1, 6, 0.3, { color: 0xc48a63, kind: 'rock' }));
   // What a dry root does to a wall, under the window.
   onWall(b, HATCH.a, 0, () => b.at([0.4, 0, 1.0], 0, () => rubble(b, 0.9, 7, 0.32, { color: 0xb5553a, kind: 'brick' })));
-  void inner; void fuse; void box; void leaf;
 }
 
 /** The root outside: out of the ground behind, round the tower, through the gallery and in by the door. */

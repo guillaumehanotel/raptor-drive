@@ -108,7 +108,7 @@ export function upsideDownMill(b: Builder): void {
         timber(b, [0, 0, 0], [0, 8.1, 0], 0.24, 0.24);
         if (k === 2) { for (let i = 0; i < 8; i++) b.at([0, 1.4 + i * 0.75, 0], 0, () => b.box(2, 0.09, 0.09, { color: 0x3f7f78, kind: 'wood' })); b.at([0, 1.5, 0.08], 0, () => b.box(1.5, 5.3, 0.05, { color: 0xd98a6a, kind: 'cloth' })); }
         else for (let i = 0; i < 9; i++) for (const s of [-1, 1]) b.at([s * 0.55, 1.5 + i * 0.7, 0], 0, () => b.slab([[-0.52, -0.12], [0, -0.26], [0.52, 0.1], [0.05, 0.26]].map(([x, y]) => [x * s, y] as [number, number]), 0.05, { color: 0xb28a56, kind: 'wood', wear: 0.3 }));
-      }, 0, 0.42 + (k * Math.PI) / 2);
+      }, 0, 0.24 + (k * Math.PI) / 2);
     });
     // The furrow, the sign, what is planted along the way.
     for (const z of [7.3, 9.8]) b.at([0, 0, z], 0, () => b.lathe([[1, -0.1], [0.6, 0.3], [0, 0.42]], 9, { color: 0xe3bb80, kind: 'sand' }), 0, 0, 1.6);

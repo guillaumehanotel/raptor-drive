@@ -28,13 +28,14 @@ Ensuite, l’eau court dans la cour, le potager et la grimpante poussent, l’ar
 
 Touches et souris réelles, sur la tour, à 16 h.
 
-- Chemin des épines, du volant au sac, sans interruption : 163 s pour le script, qui connaît la route.
-- Chemin du camion, avec rechargement de la page avant les étapes : l’avancement revient à chaque fois. Le script repose alors Pete au début de l’étape. Ce chemin n’a pas été joué d’une traite sans rechargement.
+- Chemin des épines et chemin du camion, du volant au sac puis retour après rechargement, d’une traite : 152 s et 158 s pour le script, qui connaît la route.
+- Chemin du camion avec rechargement avant les étapes : l’avancement revient à chaque fois. Le script repose alors Pete au début de l’étape. Joué avant les derniers réglages (sacs plus réguliers, ailes arrêtées plus haut).
 - Frein lâché avant la racine : les ailes partent dès que la racine cède.
 
 Vérifié en plaçant directement Pete ou le camion :
 
 - Camion posé dans le sillon, trois endroits : une aile le repousse, le moulin ralentit puis repart.
+- Traversée du sillon, ailes à l’arrêt : 31 passages, aucun arrêt.
 - Rebond sur la toile, saut maintenu : 5,7 m, le pied de l’escalier est à 3,2 m. L’arrivée sur l’escalier par ce chemin n’a pas été jouée.
 - Images par seconde, sur la tour seulement : médiane de 6 ms par image, pointes isolées de 21 à 83 ms (la plus forte au grenier, juste après un déplacement forcé). Le moulin compte 116 000 triangles vu de la route et 374 000 au plus près.
 - Captures regardées à 7 h, midi, 16 h, 18 h 30 et 22 h 30. Silhouette lisible à 300 et 500 m ; depuis le sud-est, une dune la cache.
@@ -43,7 +44,7 @@ Vérifié en plaçant directement Pete ou le camion :
 
 - La durée : l’objectif est de 6 à 12 minutes, aucun joueur ne l’a mesurée.
 - Comprend-on seul qu’il faut monter sur une planche ?
-- Le saut des sacs à l’escalier : le script s’y reprend parfois à deux fois.
+- Les sauts des sacs à l’escalier : les marches ont été rendues plus régulières, à confirmer à la main.
 - La caméra dans le grenier et la cave, où un montant passe par moments devant Pete.
 - Les sons, qui n’ont pas été écoutés.
 
@@ -52,4 +53,4 @@ Vérifié en plaçant directement Pete ou le camion :
 - Montée au grappin sur l’anneau d’une planche : codée, pas jouée.
 - Manette et écran tactile : pas essayés, les actions passent par les commandes communes.
 - Portable et téléphone : pas mesurés.
-- Défaut du personnage commun (`src/player/character.ts`) : posé à 1 ou 2 cm du flanc d’une planche, Pete reste figé. Reproduit seulement en le plaçant de force, jamais en marchant.
+- Défaut du personnage commun (`src/player/character.ts`) : au contact du flanc d’une planche immobile, Pete peut rester figé, même en marchant. Au moulin, les ailes à l’arrêt ne laissent plus de planche à sa hauteur ; la cause reste à corriger, elle peut se montrer ailleurs.
