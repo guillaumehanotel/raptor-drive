@@ -55,10 +55,10 @@ function tar(b: Builder): void {
     for (let r = 0; r < count; r++) {
       const s0 = TAR.from + r * step, s1 = Math.min(stop, s0 + step), m = (s0 + s1) / 2;
       if (s1 - s0 < 0.05) break;
-      const mended = ((Math.floor((m + 200) / 11.2) * 7 + (mid > 0 ? 3 : 0)) % 5) === 0 && wide > 0.3, worn = fbm(m * 0.31, mid * 0.2, 2, 3);
-      const base = blend(0x6d625c, 0x82766e, 0.5 + 0.9 * fbm(m * 0.07, mid * 0.1, 2, 6)), color = yellow && worn > -0.22 ? 0xe2a63c : white && worn > -0.16 ? 0xdccfb6 : mended ? 0x524b4a : base;
-      const under = Math.max(smoothstep(stop - 7, stop, m) * 0.9, smoothstep(0.12, 0.42, fbm(m * 0.09, mid * 0.22, 2, 41)) * 0.45 * smoothstep(1.6, 4.6, Math.abs(mid)));
-      list.push({ at: [spot(s0, u1), spot(s0, u0), spot(s1, u0), spot(s1, u1)], way: [0, 1, 0], color: blend(color, SAND, under), kind: 'sand', wear: 0.1 });
+      const bay = Math.floor((m + 200) / 8), mended = (bay * 7) % 3 === 0 && (m + 200) % 8 < 3.2 + ((bay * 5) % 4) && wide > 0.3 && Math.abs(mid - (((bay * 13) % 7) - 3)) < 1.3, worn = fbm(m * 0.31, mid * 0.2, 2, 3);
+      const base = blend(0x6d625c, 0x82766e, 0.5 + 0.9 * fbm(m * 0.07, mid * 0.1, 2, 6)), color = yellow && worn > -0.22 ? 0xe2a63c : white && worn > -0.16 ? 0xdccfb6 : mended ? 0x5e5654 : base;
+      const under = (way: number, side: number): number => Math.max(smoothstep(stop - 7, stop, way) * 0.9, smoothstep(0.12, 0.42, fbm(way * 0.09, side * 0.22, 2, 41)) * 0.45 * smoothstep(1.6, 4.6, Math.abs(side))), dusted = (way: number, side: number): number => blend(color, SAND, under(way, side));
+      list.push({ at: [spot(s0, u1), spot(s0, u0), spot(s1, u0), spot(s1, u1)], way: [0, 1, 0], color: [dusted(s0, u1), dusted(s0, u0), dusted(s1, u0), dusted(s1, u1)], kind: under(m, mid) > 0.55 ? 'sand' : 'plain', wear: 0.1, piece: 0.37 });
     }
   }
   b.paste(quads(list));
