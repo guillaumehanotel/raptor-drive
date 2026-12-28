@@ -8,12 +8,14 @@ const UP = new THREE.Vector3(0, 1, 0), SIDE = new THREE.Vector3(1, 0, 0), AHEAD 
 
 type Block = [x: number, y: number, z: number, hx: number, hy: number, hz: number];
 /** One wide step half way up: he climbs both by himself (src/adventure/tools/climb.ts); treads for feet would be too narrow for his body. */
-const step = (side: number, x: number, z: number, half: number): Block => [side * (x + 0.38), STEP - 0.08, z, 0.38, 0.08, half];
+/** Thick enough for the feelers of his climb (0.30 and 0.75 m over his feet) never to pass both over and under it. */
+const step = (side: number, x: number, z: number, half: number): Block => [side * (x + 0.38), STEP - 0.2, z, 0.38, 0.2, half];
 /** What stops people in a car, wheels against it, ropes over it: boxes, middle then half sizes. */
 function* solids(k: number): Generator<Block> {
   const sides = [-1, 1];
   if (k === 0) {
     const { cab: [z0, z1], floor, wide, roof, nose, boiler } = ENGINE, mid = (z0 + z1) / 2, half = (z1 - z0) / 2;
+    yield [0, floor - 0.12, z0 - 0.75, 0.75, 0.09, 0.75]; // the plate over the gap
     yield [0, floor - 0.32, (z0 + nose) / 2 - 0.35, 1.25, 0.32, (nose - z0) / 2 + 0.35];
     yield [0, boiler.y, (z1 + nose) / 2, boiler.r * 0.86, boiler.r * 0.86, (nose - z1) / 2]; // the boiler
     yield [0, 0.7, 1, 1.0, 0.5, 5];
@@ -28,6 +30,7 @@ function* solids(k: number): Generator<Block> {
     yield [0, top / 2 + 0.3, 0.35, 1.35, top / 2 - 0.3, half - 0.35];
     yield [0, step / 2 + 0.3, -half + 0.0, 0.8, step / 2 - 0.3, 0.45];
     for (const s of sides) yield [s * 1.02, top + 0.28, 2.4, 0.32, 0.28, 1.85]; // the wood
+    for (const s of sides) for (const e of sides) yield [s * 1.3, 1.6, e * (half + 1), 0.05, 0.5, 0.95]; // nobody falls off
     yield [0, 1.05, -half - 1, 1.35, 0.1, 1.05]; yield [0, 1.05, half + 1, 1.35, 0.1, 1.05];
     return;
   }

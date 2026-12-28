@@ -109,6 +109,7 @@ export function engine(b: Builder): void {
   b.at([-0.55, roof + 0.4, -4.6], 0, () => { b.lathe([[0.09, 0], [0.09, 0.4]], 10, IRON); b.at([0, 0.4, 0], 0, () => b.lathe([[0.19, 0], [0.12, 0.12], [0, 0.17]], 10, IRON)); });
   b.at([0.75, roof + 0.3, -3.4], 0, () => pottedCactus(b, 0.42, 0.11));
   b.at([0, floor - 0.01, mid], 0, () => deck(b, 2.7, half * 2, wood(0x9a6b42, 0.25), { each: 0.24, thick: 0.06 }));
+  b.at([0, floor - 0.03, z0 - 0.75], 0, () => b.box(1.5, 0.05, 1.5, { ...metal(0x74655a, 0.35), bevel: 0.015 }), 0.05);
   // Eleven years of napkins between the kitchen and the stack.
   b.at([0, 0, 0], 0, () => { washingLine(b, [0.5, roof + 0.45, z1 + 0.2], [0.34, y + r + 1.12, stack[2] - 0.36], 0.3, [['towel', 0xf3e8d0, 0xb9402f], ['sock', 0x3f7f78, CREAM], ['towel', 0xe9c270, 0xb9402f], ['sock', 0xb9402f, CREAM], ['towel', 0xf3e8d0, 0x2d6276], ['shirt', 0x8fb0b4], ['towel', 0xe8b0a0, 0xb9402f], ['towel', 0xf3e8d0, 0x5d7f5c]]); });
   for (const [x, z, l] of [[-1.2, 0.6, 1.5], [1.2, 3.2, 1.0]]) b.clay(ellipsoid(0.2, 0.11, l).at(x, floor + 0.0, z).uneven(0.03, 0.3, 4, 2), { color: DUST, kind: 'sand', ghost: true }, { cell: 0.07, error: 0.01, floor: floor });
@@ -154,6 +155,10 @@ export function tender(b: Builder): void {
   for (const z of [-3.9, 3.9]) for (const s of [-1, 1]) { b.clay(fuse(0.06, box(0.12, 0.16, 2.25, 0.04).at(s * 0.94, 0.5, z), box(0.14, 0.34, 0.3, 0.04).at(s * 0.94, 0.3, z - 0.8), box(0.14, 0.34, 0.3, 0.04).at(s * 0.94, 0.3, z + 0.8)), metal(0x4a3d38, 0.3), { cell: b.far ? 0.12 : 0.06, error: 0.012 }); }
   for (const [z, d] of [[-half - 1, 2.1], [half + 1, 2.1]]) b.at([0, 1.15, z], 0, () => deck(b, 2.7, d, wood(0x9a6b42, 0.3), { each: 0.22, thick: 0.08 }));
   for (const s of [-1, 1]) b.at([0, 0.8, s * (half + 1.95)], 0, () => b.clay(fuse(0.04, box(0.2, 0.2, 0.5, 0.05), cylinder(0.14, 0.24, 0.04).at(0, -0.02, 0)), IRON, { cell: 0.06, error: 0.01 }));
+  for (const s of [-1, 1]) for (const e of [-1, 1]) {
+    for (const z of [half + 0.12, half + 1.92]) b.at([s * 1.3, 1.15, e * z], 0, () => b.lathe([[0.04, 0], [0.03, 0.06], [0.03, 0.9], [0.055, 0.95], [0, 1.02]], 9, IRON));
+    b.tube([[s * 1.3, 2.08, e * (half + 0.12)], [s * 1.3, 2.08, e * (half + 1.92)]], 0.03, 7, BRASS); chain(b, [s * 1.3, 1.62, e * (half + 0.12)], [s * 1.3, 1.62, e * (half + 1.92)], 0.05);
+  }
   // The tank: sheets with a seam, bands, a sun on each side.
   b.at([0, low, 0.35], 0, () => {
     b.box(2.68, top - low - 0.05, half * 2 - 0.7, { ...metal(RED, -0.1), bevel: 0.05, soft: true }, 0.12);

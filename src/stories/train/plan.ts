@@ -17,7 +17,7 @@ import type { P3 } from '../../architecture/mesh';
  */
 export const CARS = { count: 7, pitch: 13.4, five: 4 } as const; // `five` counts from the engine, 0
 /** m, of a carriage: half of its box, of its platforms; its floor over the rail, its ceiling over the floor; half its width inside. */
-export const CAR = { half: 4.9, end: 6.7, floor: 1.15, high: 2.6, wide: 1.45, wall: 0.12, door: 1.34, doorHigh: 2.12, stairs: [5.25, 6.05] } as const;
+export const CAR = { half: 4.9, end: 6.7, floor: 1.15, high: 2.6, wide: 1.45, wall: 0.12, door: 1.34, doorHigh: 2.12, stairs: [5.12, 6.46] } as const;
 /** The windows, along the wall. */
 export const PANES = { count: 5, each: 1.84, w: 1.32, sill: 0.86, h: 1.12 } as const;
 export const pane = (k: number): number => (k - (PANES.count - 1) / 2) * PANES.each;

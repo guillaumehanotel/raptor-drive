@@ -11,7 +11,7 @@ import type { Person } from '../../folk/crowd';
 import { fetchModel } from '../../quarter/ensemble';
 import { Tale } from '../tale';
 import { Car, Thing } from './rolling';
-import { ARM, BAGS, BEAM, CARS, CORD, CRATE, ENGINE, FALL, FILL, HEEL, LEAN, RINGS, ROCKS, RUN, TABLE, TOWER } from './plan';
+import { CAR, ARM, BAGS, BEAM, CARS, CORD, CRATE, ENGINE, FALL, FILL, HEEL, LEAN, RINGS, ROCKS, RUN, TABLE, TOWER } from './plan';
 
 const UP = new THREE.Vector3(0, 1, 0), EARTH = new THREE.Color(0xc99a63), STEAM = new THREE.Color(0xf4efe6), SOOT = new THREE.Color(0x6a625c), WATER = new THREE.Color(0xbfe3e6);
 type Fallen = [number, number, number, number, number, number, number];
@@ -79,6 +79,7 @@ class LastTrain extends Tale {
     this.act({ at: this.cordAt, reach: 2.1, weight: 0.5, label: 'Tirer le sifflet', ready: () => this.steam && this.phase !== 'run', run: () => this.whistle() });
     const honk = (event: KeyboardEvent) => { if (event.code === 'KeyG' && !event.repeat) this.loud(); };
     window.addEventListener('keydown', honk); this.keep(() => window.removeEventListener('keydown', honk));
+    this.keep(() => { if (this.stage.hero.tug === this.guided) this.stage.hero.tug = null; });
     this.live({ step: (dt) => this.move(dt), update: (dt, alpha) => this.draw(dt, alpha) });
   }
   /** What moves on the engine, what lies beside the fall, and what the crate holds. */
@@ -195,7 +196,7 @@ class LastTrain extends Tale {
   private populate(): void {
     const seat = (person: Person, car: number, x: number, y: number, z: number, face: number) => { this.riders.push({ person, car, at: new THREE.Vector3(x, y, z), face }); return person; };
     const life = { at: [0, 0, 0] as [number, number, number] };
-    seat(this.person('hector', { ...life, act: 'watch', holds: 'lantern' }), 5, 0.62, 1.15, 5.55, 1.2);
+    seat(this.person('hector', { ...life, act: 'watch', holds: 'lantern' }), 5, -0.95, 1.15, 5.65, 1.2);
     seat(this.person('celestin', { ...life, act: 'sleep', present: () => !this.steam }, false), 0, TABLE[0], TABLE[1], TABLE[2], Math.PI);
     seat(this.person('celestin', { ...life, act: 'wrench', present: () => this.steam }), 0, 0.72, ENGINE.floor, -3.6, 0);
     seat(this.somebodyNew('pear', 'sit'), 6, 0.95, 1.6, 1.0, -Math.PI / 2);
@@ -342,8 +343,30 @@ class LastTrain extends Tale {
     void this.light();
   }
 
+  /** The way along a car that brings him before its steps, and whether he pushes beside them. */
+  private readonly aside = new THREE.Vector3();
+  private readonly guided = (velocity: THREE.Vector3): void => { velocity.x += this.aside.x; velocity.z += this.aside.z; };
+  /** Against the end of a car but a step aside of the opening, his body does not pass between the wall and the rail: he slides to it. */
+  private slip(): void {
+    const { hero, mode } = this.stage;
+    if (hero.tug === this.guided) hero.tug = null;
+    if (mode !== 'walk' || !hero.out || hero.tug || hero.state !== 'walking' || hero.walk.wanted < 1) return;
+    for (const car of this.cars) {
+      if (car.k < 2) continue;
+      const { x, y, z } = car.local(hero.character.at, this.other), side = Math.sign(x), end = Math.sign(z), [low, high] = CAR.stairs, mid = (low + high) / 2, off = Math.abs(z) - mid;
+      if (Math.abs(x) < 1.6 || Math.abs(x) > 2.2 || Math.abs(y) > 0.6 || Math.abs(off) > 0.9 || Math.abs(off) < 0.22) continue;
+      const o = car.spot(0, 0, 0, this.other), ox = o.x, oz = o.z, across = car.spot(1, 0, 0, this.other), inward = -side * (Math.sin(hero.walk.heading) * (across.x - ox) + Math.cos(hero.walk.heading) * (across.z - oz));
+      if (inward < 0.6) return;
+      const along = car.spot(0, 0, 1, this.other), pace = -1.5 * Math.sign(off) * end;
+      this.aside.set((along.x - ox) * pace, 0, (along.z - oz) * pace);
+      hero.tug = this.guided;
+      return;
+    }
+  }
+
   // ---- Each step
   private move(dt: number): void {
+    this.slip();
     if (this.phase !== 'parked') { this.swayFive(dt); this.turnArm(dt); }
     if (this.jolt > 0) { this.jolt = Math.max(0, this.jolt - dt / 1.6); this.jerk = 0.22 * Math.sin((1 - this.jolt) * Math.PI) ** 2; } else this.jerk = 0;
     if (this.phase === 'run') this.drive(dt);

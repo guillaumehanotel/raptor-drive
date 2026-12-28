@@ -47,15 +47,16 @@ const aim = (point, limit = 4000) => { let n = 0; return until(() => n > 1, limi
 const towards = (a) => ({ KeyW: Math.cos(a) > 0.38, KeyS: Math.cos(a) < -0.38, KeyA: Math.sin(a) > 0.38, KeyD: Math.sin(a) < -0.38 });
 /** On foot to a point, the view following him as a hand would. */
 const walk = async (x, z, { near = 0.6, limit = 9000, run = false, stop = () => false, hop = false, view = true, what = `aller en ${x}, ${z}` } = {}) => {
-  let hopped = 0;
+  let hopped = 0; const trail = [], from = Date.now();
   const done = await until((n) => Math.hypot(x - n.x, z - n.z) < near || stop(n), limit, async (n) => {
+    trail.push([Date.now() - from, +Math.hypot(x - n.x, z - n.z).toFixed(2), +n.y.toFixed(2), +wrap(Math.atan2(x - n.x, z - n.z) - n.yaw).toFixed(2), n.state[0]].join('/'));
     const a = wrap(Math.atan2(x - n.x, z - n.z) - n.yaw);
     if (view && Math.abs(a) > (Math.hypot(x - n.x, z - n.z) > 1.4 ? 0.16 : 0.6)) await look(n, [n.x + 9 * Math.sin(Math.atan2(x - n.x, z - n.z)), n.y + 0.2, n.z + 9 * Math.cos(Math.atan2(x - n.x, z - n.z))]);
     await set({ ...towards(a), ShiftLeft: run });
     if (hop && n.grounded && Date.now() - hopped > 700) { hopped = Date.now(); await tap('Space', 160); }
   });
   await set({ KeyW: false, KeyA: false, KeyS: false, KeyD: false, ShiftLeft: false });
-  if (!done) { const n = await read(); throw new Fail(`${what} : resté en ${n.x.toFixed(1)}, ${n.y.toFixed(1)}, ${n.z.toFixed(1)} (${n.state})`); }
+  if (!done) { const n = await read(); throw new Fail(`${what} : resté en ${n.x.toFixed(1)}, ${n.y.toFixed(1)}, ${n.z.toFixed(1)} (${n.state}) ${trail.slice(0, 3)} … ${trail.slice(-9)}`); }
   return done;
 };
 const around = (a, r) => [Math.sin(a) * r, Math.cos(a) * r];
@@ -71,7 +72,7 @@ const door = async (state) => { await wait(250); await tap('KeyX', 90); need(awa
 
 // ---- The steps. `at`: where --from sets him down, with what was done.
 const onRail = async (s, off, set = {}) => { const [x, , z] = await R(s, off); return walk(x, z, { what: `aller en s ${s}, ${off}`, ...set }); }, driveRail = async (s, off, set) => { const [x, , z] = await R(s, off); return drive(x, z, set); };
-const inCar = async (k, x, z, set = {}) => { const [px, , pz] = await C(k, x, 1.2, z); return walk(px, pz, { near: 0.55, limit: 7000, what: `aller dans la voiture ${k}, ${x}, ${z}`, ...set }); };
+const inCar = async (k, x, z, set = {}) => { const [px, , pz] = await C(k, x, 1.2, z); return walk(px, pz, { near: 0.55, limit: 12000, what: `aller dans la voiture ${k}, ${x}, ${z}`, ...set }); };
 const cabin = async () => { const { truck: [x, , z], heading: h } = await read(); await walk(x + 2 * Math.cos(h), z - 2 * Math.sin(h), { near: 0.9 }).catch(() => {}); await door('driving'); };
 const bumper = async (label) => { const { truck: [x, , z], heading: h } = await read(); await walk(x + 3.3 * Math.sin(h) + 0.8 * Math.cos(h), z + 3.3 * Math.cos(h) - 0.8 * Math.sin(h), { near: 0.8, stop: (n) => /Prendre le câble|Enrouler/.test(n.act) }); if (label) await act(label); };
 const HEADING = 0.52, MEM = { met: true }, CLEAR = { ...MEM, clear: true, fallen: [[2683, 13.8, -2726, 0, 0, 0, 1], [2690, 13.8, -2722, 0, 0, 0, 1], [2688, 13.8, -2728, 0, 0, 0, 1], [2686, 13.5, -2718, 0, 0, 0, 1]] };
@@ -115,12 +116,11 @@ const STEPS = [
     } else {
       if ((await read()).state !== 'driving') await cabin();
       await driveRail(2520, -38, { most: 13, near: 6 }); await driveRail(2440, -40, { most: 13, near: 6 }); await driveRail(2399, -20, { most: 8, near: 4 }); await halt(); await door('out');
-      await onRail(2394, -6, { limit: 20000, near: 1.4 }); await inCar(4, 3, -5.65, { near: 0.25 }); await inCar(4, 0, -5.65, { near: 0.4 }); await inCar(4, 0, -4.2);
-      for (const k of [0, 1, 5, 2, 3, 4]) {
+      await onRail(2392, -6, { limit: 20000, near: 1.4 }); await inCar(5, 3, 5.65, { near: 0.25 }); await picture('carpet'); await inCar(5, 0.2, 5.65, { near: 0.4 }); await inCar(4, 0, -5.65, { near: 0.5 }); await inCar(4, 0, -4.2);
+      for (const [k, z] of [[0, -3.6], [1, -2.5], [5, -1.15], [2, 0.55], [3, 1.75], [4, 2.9]]) {
         if ((await read()).upright) break;
-        const [x, , z] = (await read()).bags[k]; await walk(x, z, { near: 0.8, stop: (n) => n.act.includes('Prendre'), limit: 5000 }); await act('Prendre');
-        const here = await page.evaluate((k) => { const s = __lab.canton.sites.near('train').seen, a = s.spot(4, 0, 0, 0), b = s.spot(4, 0, 0, 1), p = __lab.stage.hero.character.at; return (p.x - a[0]) * (b[0] - a[0]) + (p.z - a[2]) * (b[2] - a[2]); });
-        await inCar(4, -0.75, here, { near: 0.3 }); await act('Poser'); await picture(`bag-${k}`); await inCar(4, 0, here);
+        await inCar(4, 0.25, z, { near: 0.35 }); await act('Prendre'); await wait(250);
+        await inCar(4, -0.5, z, { near: 0.25 }); await act('Poser'); await wait(250); await picture(`bag-${k}`);
       }
       need(await until((n) => n.upright, 5000), `la voiture penche encore (${(await read()).weight})`); await picture('upright');
     }
@@ -145,7 +145,7 @@ const STEPS = [
     need(await until((n) => n.steam, 12000), 'la chaudière ne chauffe pas'); await wait(400); await picture('steam');
   } },
   { name: 'depart', at: { car: [1, 0, 0, 2.8], memory: { ...CLEAR, upright: true, moulds: true, arm: true, steam: true } }, async run() {
-    await inCar(1, 0, 4.2); await inCar(1, 0, 5.4, { near: 0.5 }); await inCar(0, 0, -4.4, { near: 0.5, hop: true }); await inCar(0, -0.4, -3.5, { near: 0.4 });
+    await inCar(1, 0, 4.2); await inCar(1, 0, 5.6, { near: 0.5 }); await inCar(0, 0, -4.4, { near: 0.5 }); await inCar(0, -0.4, -3.5, { near: 0.4 });
     await picture('cab'); await act('Tirer le sifflet');
     need(await until((n) => n.phase === 'run' && n.drive > 1.5, 8000), 'il ne part pas'); await wait(200); await picture('leaves');
     need(await until((n) => n.run > 60 && n.carried, 20000), 'Pete n’est pas emmené'); await picture('aboard');
