@@ -29,6 +29,7 @@ import type { Zombies } from '../zombies';
 import { Actions } from './actions';
 import type { Arena, Part } from './contract';
 import { LabGround, type Land } from './ground';
+import { Dashboard, EYE } from './dashboard';
 import { Orbit } from './orbit';
 
 export interface StageOptions {
@@ -69,6 +70,7 @@ export class Stage implements Arena {
   beams: number | null = null;
   /** Of whoever looks from the driver's seat: still, here. */
   private readonly head = new Head();
+  private dashboard: Dashboard | null = null;
   /** Images per second and time spent in them, for who measures. */
   readonly pace = { ms: 0, fps: 60 };
   private readonly parts = new Set<Part>();
@@ -150,6 +152,7 @@ export class Stage implements Arena {
 
     self = new Stage(scene, fog, camera, world, weather, renderer, ground, daylight, controls, spray, sound, audio, ears, follow, vehicle, hero, flames);
     self.clock = options.clock ? 1 : 0;
+    if (car === 'oldtimer') { self.dashboard = new Dashboard(vehicle); follow.eye.copy(EYE); }
     self.place(start.x, start.z, start.heading ?? 0);
     world.step();
     self.setMode(options.mode ?? 'walk');
@@ -264,6 +267,7 @@ export class Stage implements Arena {
     const person = vehicle.rider ?? vehicle.driver, inside = follow.inside && !hero.out && !above;
     if (person) person.visible = !hero.out && !inside;
     vehicle.clearWindows(inside);
+    this.dashboard?.update(dt, inside);
     if (above) orbit.update(dt, controls);
     else {
       follow.steer(hero.out ? { x: 0, y: 0 } : controls.look, controls.pad.zoom, dt);
