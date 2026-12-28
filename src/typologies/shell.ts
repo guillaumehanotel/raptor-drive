@@ -49,6 +49,7 @@ export class Shell {
     this.holes.push({ flat, at, yaw, deep: air ? 0.85 : deep, flare: 0.08, frame: frame ? [0.1, 0.05] : undefined });
     this.later.push(() => b.at(at, yaw, () => {
       if (air) b.apart(() => this.room(w, high, typeof open === 'number' ? open : dress.cloth[1]));
+      else if (Math.abs(yaw) > 3 || w < 0.4) b.at([0, 0, -deep + 0.02], 0, () => casement(b, w + 0.04, high + 0.04, top === 'arch', top === 'round', paint, alive ? lit : 0));
       else b.at([0, 0, -deep + 0.02], 0, () => sash(b, w + 0.04, high + 0.04, { round: top === 'round' ? 1 : 0, frame: paint, lit: alive ? lit : 0 }));
       if (stones) archStones(b, w, h, w / 2 - 0.001, { tall: 0.17, deep: 0.16, out: 0.05, each: 0.22, look: { color: dress.foot, kind: 'terracotta' } });
       if (top === 'lintel') bar(b, [-w / 2 - 0.18, h + 0.07, 0.0], [w / 2 + 0.18, h + 0.06 + b.between(-0.02, 0.02), 0.0], 0.16, 0.15, own.wood);
@@ -107,13 +108,19 @@ export function bar(b: Builder, from: P3, to: P3, w = 0.12, h = w, look: Look = 
   const [x, y, z] = from, dx = to[0] - x, dy = to[1] - y, dz = to[2] - z, long = Math.hypot(dx, dy, dz), flat = Math.hypot(dx, dz);
   b.at(from, flat > 1e-3 ? Math.atan2(dx, dz) : 0, () => b.at([0, -h / 2, long / 2], 0, () => b.box(w, h, long, { ...look, color: tinted(b, look.color, 0.09), bevel: Math.min(0.022, w * 0.22, h * 0.22) }), 0, b.between(-0.02, 0.02)), -Math.atan2(dy, flat));
 }
+/** A frame, a pane, a cross: what a small window or one of the yard needs. */
+export function casement(b: Builder, w: number, h: number, arch: boolean, disc: boolean, color: number, lit: number): void {
+  const line = (q: number): [number, number][] => (disc ? Array.from({ length: 14 }, (_, k) => [Math.cos((k / 14) * TAU) * (w / 2 - q), h / 2 + Math.sin((k / 14) * TAU) * (h / 2 - q)]) : arch ? [[-w / 2 + q, q], [w / 2 - q, q], ...Array.from({ length: 9 }, (_, k): [number, number] => [Math.cos((k / 8) * Math.PI) * (w / 2 - q), h - w / 2 + Math.sin((k / 8) * Math.PI) * (w / 2 - q)])] : [[-w / 2 + q, q], [w / 2 - q, q], [w / 2 - q, h - q], [-w / 2 + q, h - q]]), wood: Look = { color, kind: 'wood', wear: 0.2, bevel: 0, ghost: true };
+  b.slab(line(0), 0.05, wood, [line(0.045)]); b.at([0, 0, -0.012], 0, () => b.slab(line(0.03), 0.01, { color: HUE.glass, kind: 'glass', glow: lit, bevel: 0, ghost: true }));
+  b.box(0.028, h - 0.04, 0.035, wood); b.at([0, h * 0.5, 0], 0, () => b.box(w - 0.04, 0.028, 0.035, wood));
+}
 /** Two louvred leaves either side of a window whose foot is the origin, each turned on its hinge by `open` (0: on the wall, pi: drawn to). */
 export function blinds(b: Builder, w: number, h: number, color: number, open: [number, number] = [0.1, 0.2]): void {
   const own = w / 2, rows = Math.round(h / 0.1), tall = h - 0.12;
   for (const s of [-1, 1]) b.at([s * (w / 2 + 0.03), 0, 0.03], -s * open[s < 0 ? 0 : 1], () => b.at([(s * w) / 4 + s * 0.02, h / 2, 0], 0, () => {
     const look: Look = { color: tinted(b, color, 0.05), kind: 'wood', wear: 0.25, ghost: true };
     for (const e of [-1, 1]) { b.at([e * (own / 2 - 0.028), -h / 2, 0], 0, () => b.box(0.056, h, 0.042, { ...look, bevel: 0.008 })); b.at([0, e * (h / 2 - 0.03) - 0.03, 0], 0, () => b.box(own - 0.1, 0.06, 0.036, { ...look, bevel: 0.008 })); }
-    b.sheet((u, v) => { const k = v * rows, f = k - Math.floor(k + 1e-6); return [(u - 0.5) * (own - 0.09), (v - 0.5) * tall, 0.018 - 0.036 * (Math.round(k * 2) % 2 ? 1 : 0) - f * 0]; }, 1, rows * 2, 0.006, { ...look, soft: false });
+    b.sheet((u, v) => { const k = v * rows; return [(u - 0.5) * (own - 0.1), (v - 0.5) * tall, 0.012 - 0.024 * (Math.round(k * 2) % 2)]; }, 1, rows * 2, 0.006, { ...look, soft: false });
   }));
 }
 /** Corrugated tin from y = 0 at its back down along +z, with a corner that has curled up. */
@@ -237,4 +244,45 @@ export function flight(b: Builder, from: P3, to: P3, wide: number, look: Look, r
   for (const s of [-1, 1]) bar(b, side((s * wide) / 2, [x0, y0 - 0.04, z0]), side((s * wide) / 2, [x1, y1 - 0.06, z1]), 0.06, 0.24, look);
   for (let k = 1; k < n; k++) { const t = k / n; b.at([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t - 0.02, z0 + (z1 - z0) * t], Math.atan2(ux, uz), () => b.box(wide - 0.05, 0.045, 0.27, { ...look, color: tinted(b, look.color, 0.12), bevel: 0.01 }), 0, b.between(-0.015, 0.015)); }
   if (rail) { const at = (t: number, up: number): P3 => side((rail * wide) / 2, [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + up, z0 + (z1 - z0) * t]); for (const t of [0.04, 0.5, 0.96]) b.tube([at(t, 0), at(t, 0.86)], 0.024, 6, look); b.tube([at(0.0, 0.84), at(0.5, 0.82), at(1.0, 0.86)], 0.03, 7, { ...look, wear: 0.05 }); }
+}
+
+// --- What money puts before a wall --------------------------------------------------------------------------------
+
+/** Bars and their spears from x = 0 to `w`, on y = 0. `twist`: every other bar has been turned by the smith. */
+export function grille(b: Builder, w: number, h: number, { color = 0x2a2d36, tip = 0xc9a24a, each = 0.15, wear = 0.03 }: { color?: number; tip?: number; each?: number; wear?: number } = {}): void {
+  const iron: Look = { color, kind: 'metal', wear, ghost: true }, n = Math.max(2, Math.round(w / each));
+  for (const y of [0.1, h * 0.78]) b.at([w / 2, y, 0], 0, () => b.box(w, 0.035, 0.05, { ...iron, bevel: 0.006 }));
+  for (let k = 0; k <= n; k++) { const x = (k / n) * w, tall = h * (k % 2 ? 0.94 : 1.04); b.tube([[x, 0, 0], [x, tall, 0]], 0.013, 5, iron); b.at([x, tall - 0.01, 0], 0, () => b.lathe([[0.012, 0], [0.034, 0.035], [0.02, 0.075], [0, 0.14]], 5, { color: tip, kind: 'metal', wear: wear * 2, ghost: true })); }
+}
+/** A drum, its foot and its head of cut stone. */
+export function column(b: Builder, h: number, r: number, look: Look): void {
+  const foot = r * 1.5; b.box(foot * 2, 0.12, foot * 2, { ...look, bevel: 0.02 });
+  b.lathe([[r * 1.35, 0.12], [r * 1.38, 0.18], [r * 1.05, 0.24], [r, 0.3], [r * 1.02, h * 0.45], [r * 0.88, h - 0.3], [r * 1.02, h - 0.28], [r * 1.02, h - 0.23], [r * 0.9, h - 0.21], [r * 1.4, h - 0.1], [0, h - 0.1]], 14, look);
+  b.at([0, h - 0.11, 0], 0, () => b.box(foot * 2.1, 0.11, foot * 2.1, { ...look, bevel: 0.02 }));
+}
+/** A basin of stone and its cup on a stem; `flow`: the water falls from the cup, all day. */
+export function jet(b: Builder, r: number, look: Look, water: 'runs' | 'dry' = 'runs'): void {
+  b.lathe([[r * 0.96, 0], [r, 0.05], [r * 0.93, 0.14], [r * 0.95, 0.36], [r * 1.06, 0.42], [r * 1.07, 0.52], [r * 0.99, 0.55], [r * 0.86, 0.53], [r * 0.84, 0.2], [0, 0.2]], 22, look);
+  b.lathe([[r * 0.26, 0.2], [r * 0.2, 0.3], [r * 0.12, 0.45], [r * 0.17, 0.75], [r * 0.1, 0.95], [r * 0.16, 1.08], [r * 0.44, 1.2], [r * 0.52, 1.31], [r * 0.48, 1.34], [r * 0.38, 1.27], [r * 0.09, 1.24], [r * 0.12, 1.42], [r * 0.05, 1.5], [0, 1.58]], 16, look);
+  if (water !== 'runs') { b.at([0, 0.2, 0], 0, () => b.lathe([[r * 0.83, 0], [r * 0.4, 0.05], [0, 0.06]], 16, { color: 0xc4ab8a, kind: 'sand' })); return; }
+  const wet: Look = { color: 0x5fb3b0, kind: 'water', ghost: true };
+  b.at([0, 0.44, 0], 0, () => b.lathe([[r * 0.86, 0], [0, 0.004]], 20, wet)); b.at([0, 1.3, 0], 0, () => b.lathe([[r * 0.45, 0], [r * 0.1, 0.005]], 16, wet));
+  for (let k = 0; k < 9; k++) { const a = (k / 9) * TAU + b.between(-0.15, 0.15), far = r * b.between(0.6, 0.68); b.tube(curve([[Math.sin(a) * r * 0.49, 1.33, Math.cos(a) * r * 0.49], [Math.sin(a) * r * 0.58, 1.22, Math.cos(a) * r * 0.58], [Math.sin(a) * far, 0.44, Math.cos(a) * far]], 6), (t) => 0.016 - 0.006 * t, 5, { color: 0xbfe6e0, kind: 'water', ghost: true }); }
+  for (let k = 0; k < 5; k++) { const a = k * 1.26; b.tube(curve([[0, 1.55, 0], [Math.sin(a) * 0.05, 1.85 - 0.04 * (k % 2), Math.cos(a) * 0.05], [Math.sin(a) * r * 0.3, 1.32, Math.cos(a) * r * 0.3]], 7), 0.01, 5, { color: 0xbfe6e0, kind: 'water', ghost: true }); }
+}
+/** One who has just come from the barber: a stem, one ball or two, not a leaf that passes. Stands in its box. */
+export function clipped(b: Builder, h: number, r: number, box: number, balls = 1, alive = true): void {
+  b.lathe([[0.02, 0], [r * 0.62, 0], [r * 0.78, r * 0.9], [r * 0.86, r * 0.92], [r * 0.86, r * 1.05], [r * 0.7, r * 1.05], [0, r * 0.98]], 4, { color: box, kind: 'wood', wear: 0.1 });
+  b.tube([[0, r, 0], [0.01, h * 0.6, 0], [0, h, 0]], 0.028, 6, { color: 0x6a4a34, kind: 'wood', ghost: true });
+  if (!alive) { for (let k = 0; k < 7; k++) { const a = k * 2.4; b.tube([[0, h * (0.72 + 0.04 * k), 0], [Math.sin(a) * r * 0.8, h * (0.8 + 0.05 * k), Math.cos(a) * r * 0.8]], 0.01, 4, { color: 0x7a5f48, kind: 'wood', ghost: true }); } return; }
+  for (let k = 0; k < balls; k++) { const q = r * (1 - 0.28 * k), y = h + k * r * 1.45; b.at([0, y, 0], 0, () => b.lathe(Array.from({ length: 7 }, (_, i): [number, number] => [q * 0.86 * Math.sin((i / 6) * Math.PI), -q * 0.86 * Math.cos((i / 6) * Math.PI)]), 10, { color: HUE.deep, kind: 'cloth', ghost: true })); foliage(b, [{ at: [0, y, 0], r: q }], { leaf: 0.1, thick: 1.5 }); }
+}
+/** Four posts or six, beams across, canes; a creeper has taken it. Centred, `w` along x, on y = 0. */
+export function pergola(b: Builder, own: Own, w: number, d: number, h: number, flower = 0.25): void {
+  const n = Math.max(2, Math.round(w / 2) + 1);
+  for (let k = 0; k < n; k++) for (const s of [-1, 1]) { const x = (k / (n - 1) - 0.5) * w; bar(b, [x, 0, (s * d) / 2], [x + b.between(-0.03, 0.03), h, (s * d) / 2], 0.11, 0.11, own.wood); }
+  for (const s of [-1, 1]) bar(b, [-w / 2 - 0.3, h + 0.05, (s * d) / 2], [w / 2 + 0.3, h + 0.05 + b.between(-0.04, 0.04), (s * d) / 2], 0.11, 0.13, own.wood);
+  const m = Math.round(w / 0.42); for (let k = 0; k <= m; k++) { const x = (k / m - 0.5) * (w + 0.3); bar(b, [x, h + 0.14, -d / 2 - b.between(0.2, 0.4)], [x + b.between(-0.04, 0.04), h + 0.14, d / 2 + b.between(0.2, 0.42)], 0.06, 0.08, own.wood); }
+  if (own.alive) foliage(b, Array.from({ length: Math.round(w * 2.2) }, () => ({ at: [b.between(-0.5, 0.5) * w, h + b.between(0.1, 0.32), b.between(-0.5, 0.55) * d] as P3, r: b.between(0.26, 0.42) })), { leaf: 0.2, thick: 0.75, flower });
+  else for (let k = 0; k < 4; k++) b.tube(curve([[-w / 2, h * 0.3, d / 2], [-w * 0.3, h + 0.2, d * b.between(-0.4, 0.4)], [w * b.between(0, 0.5), h + 0.25, d * b.between(-0.4, 0.4)]], 8), 0.018, 5, { color: 0x7a5f48, kind: 'wood', ghost: true });
 }
