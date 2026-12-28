@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Objective } from '../adventure/objective';
+import type { Kit as Hands } from '../adventure/kit';
 import type { Talk } from '../adventure/talk';
 import type { Belt, Winch } from '../adventure/tools';
 import type { Renewal } from '../labs/contract';
@@ -10,9 +11,10 @@ import type { Mason } from './mason';
 import { OUTSKIRTS, PLACES } from './plan';
 import type { Poses } from './places';
 import { TRAIN } from './places/stories';
+import { STORIES } from '../stories';
 
 /** What the player carries, for the places that need it. */
-export interface Gear { belt: Belt; winch: Winch; talk?: Talk; objective?: Objective }
+export interface Gear { belt: Belt; winch: Winch; talk?: Talk; objective?: Objective; /** All that Pete can do on foot. */ hands?: Hands }
 /** What a place is built with. */
 export interface Kit {
   stage: Stage; canton: Canton; mason: Mason; gear: Gear | null; site: Site; memory: Memory;
@@ -66,7 +68,7 @@ type Own = Pick<Site, 'silhouette' | 'body' | 'load' | 'beside'> & { reach?: Par
 const OWN: Record<string, Own> = {
   garage: { silhouette: 'garage', reach: { near: 230 }, load: (kit) => import('./homes').then(({ home }) => home(kit)) },
   'trois-gouttes': { silhouette: 'relay', reach: { near: 420 }, load: (kit) => import('./homes').then(({ threeDrops }) => threeDrops(kit)) },
-  corolle: { silhouette: 'town', reach: { near: 2400, show: 1000 }, load: ({ stage, mason, frame }) => import('./town').then(({ Town }) => Town.raise(stage, mason, frame)) },
+  corolle: { silhouette: 'town', reach: { near: 2400, show: 700 }, load: ({ stage, mason, frame }) => import('./town').then(({ Town }) => Town.raise(stage, mason, frame)) },
   'arrose-toi': { silhouette: 'village', body: 'village', reach: { body: 420 } },
   'pneu-creve': { silhouette: 'flat-tyre', body: 'flat-tyre' },
   'ombre-payante': { silhouette: 'shade', body: 'shade' },
@@ -100,10 +102,10 @@ export class Sites {
     const faubourg = [...sides.values()].map((lots, n): Site => {
       const poses = lots.map((k) => { const { x, z, turn } = OUTSKIRTS[k]; return [x, land.height(x, z), z, turn, k]; }), mean = (c: number) => poses.reduce((sum, p) => sum + p[c], 0) / poses.length, at = new THREE.Vector3(mean(0), 0, mean(2));
       for (const p of poses) { p[0] -= at.x; p[2] -= at.z; }
-      return { id: `faubourg-${n}`, name: 'Le faubourg', at, radius: Math.max(...poses.map(([x, , z]) => Math.hypot(x, z))) + 20, heading: 0, silhouette: 'outskirts', body: 'outskirts', poses, reach: { body: 260, near: 0 } };
+      return { id: `faubourg-${n}`, name: 'Le faubourg', at, radius: Math.max(...poses.map(([x, , z]) => Math.hypot(x, z))) + 20, heading: 0, silhouette: 'outskirts', body: 'outskirts', poses, reach: { body: 190, near: 0 } };
     });
     this.list = [...faubourg, ...PLACES.flatMap((plan) => {
-      const own = OWN[plan.id];
+      const story = STORIES[plan.id], drawn = OWN[plan.id], own: Own | undefined = story ? { ...drawn, load: story.load, beside: story.beside, reach: { ...drawn?.reach, ...story.reach } } : drawn;
       if (!own) return [];
       const flat = plan.id === 'train', { x, z, radius, heading, id, name } = plan;
       return [{ id, name, radius, at: new THREE.Vector3(x, id === 'corolle' || flat ? 0 : id === 'trois-gouttes' ? land.court.at.y : land.height(x, z), z), heading: id === 'corolle' || flat ? 0 : heading, silhouette: own.silhouette, body: own.body, load: own.load, beside: own.beside, poses: own.poses?.(canton), reach: { body: own.reach?.body ?? 260, near: own.reach?.near ?? 200, show: own.reach?.show } }];
@@ -120,7 +122,10 @@ export class Sites {
   /** Nothing is awaited where the eye is. */
   get whole(): boolean { return !this.loading; }
 
+  /** Nothing is drawn before the player is somewhere: the first `settle` says so. */
+  private awake = false;
   update(dt: number): void {
+    if (!this.awake) return;
     for (const next of this.frames.splice(0)) next();
     const { stage } = this.canton, { focus } = stage, eye = stage.camera.position;
     let solid = true;
@@ -130,7 +135,7 @@ export class Sites {
       if (site.silhouette && !one.far && !coming.has('far')) this.make(one, 'far', site.silhouette, true);
       if (site.body) {
         if (gap < Sites.AHEAD && one.far) void this.mason.draw(site.body, false, site.poses);
-        if (wanted('body', !!one.body)) { if (!one.body && !coming.has('body')) this.make(one, 'body', site.body, false); } else if (one.body) { one.body.dispose(); one.body = null; }
+        if (wanted('body', !!one.body) && !(one.near && !site.beside && gap < (reach.show ?? Infinity))) { if (!one.body && !coming.has('body')) this.make(one, 'body', site.body, false); } else if (one.body) { one.body.dispose(); one.body = null; }
       }
       if (site.load) {
         if (wanted('near', !!one.near)) { if (!one.near && !one.lost && !coming.has('near') && !this.loading) void this.load(one); } else if (one.near) { one.near.dispose(); one.near = null; }
@@ -170,6 +175,7 @@ export class Sites {
 
   /** Whether all that should be seen from here is there. Called until it is, behind a dark screen. */
   settle(): boolean {
+    this.awake = true;
     this.update(0);
     let whole = !this.loading;
     for (const { site, far, body, near, coming, gap, lost } of this.standing.values()) {
@@ -179,6 +185,8 @@ export class Sites {
     }
     return whole;
   }
+  /** What is still awaited, for who asks why. */
+  get missing(): string { return [...this.standing.values()].flatMap(({ site: { id }, coming }) => [...coming].map((what) => `${id} ${what}`)).join(', '); }
   /** For who shows a list, or a map. */
   state(id: string): Renewal { return new Memory(id).get<Renewal>('state', 0); }
   dispose(): void { for (const { far, body, near } of this.standing.values()) { far?.dispose(); body?.dispose(); near?.dispose(); } this.group.removeFromParent(); }

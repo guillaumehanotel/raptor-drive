@@ -1,4 +1,4 @@
-import { Belt, Climb, Grapple, Winch } from '../../adventure/tools';
+import { outfit } from '../../adventure/kit';
 import { Objective } from '../../adventure/objective';
 import { Talk } from '../../adventure/talk';
 import { Canton, CantonGround, openCountry } from '../../canton';
@@ -16,11 +16,9 @@ export async function open(): Promise<void> {
   // In front of his door, his back to it: the way goes down to the plain.
   const start = { x: number('x', home.x + Math.sin(home.heading) * 15), z: number('z', home.z + Math.cos(home.heading) * 15), heading: number('heading', home.heading) }, hour = number('hour', 16.4), mode = (query.get('mode') ?? 'drive') as Mode;
   const stage = await Stage.open({ land: { height: (x, z) => land.height(x, z) }, ground: (scene, world) => new CantonGround(scene, world, land, crew, sheets), lens: [0.3, 14000], hour, start, mode });
-  const belt = new Belt(stage), winch = new Winch(belt), { vehicle } = stage, { min, max } = vehicle.extent;
-  new Grapple(belt);
-  new Climb(stage);
+  const hands = await outfit(stage), { belt, winch } = hands, { vehicle } = stage, { min, max } = vehicle.extent;
   winch.hitch({ kind: 'loose', at: new THREE.Vector3(), body: vehicle.chassis, local: new THREE.Vector3(0, min.y + 0.62, max.z + 0.02), collider: vehicle.chassis.collider(0), name: 'au pare-chocs', drum: true, shy: true });
-  const canton = new Canton(stage, country, { belt, winch, talk: new Talk(stage), objective: new Objective(stage) });
+  const canton = new Canton(stage, country, { belt, winch, hands, talk: new Talk(stage), objective: new Objective(stage) });
 
   const panel = new Panel('Le premier canton'), veil = document.createElement('div');
   veil.style.cssText = 'position:fixed;inset:0;background:#1c1410;opacity:0;transition:opacity .25s;pointer-events:none;z-index:4';

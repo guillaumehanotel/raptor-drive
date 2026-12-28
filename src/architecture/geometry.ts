@@ -5,12 +5,14 @@ import { grainOf } from './skins';
 
 const GRAINED = [KIND.wood, KIND.straw];
 /** What comes out of a file is in bytes already. */
-const bytes = (list: ArrayLike<number>) => (list instanceof Uint8Array ? list : Uint8Array.from(list, (v) => Math.max(0, Math.min(255, Math.round(v * 255)))));
+const bytes = (list: ArrayLike<number>) => (list instanceof Uint8Array ? list : filled(new Uint8Array(list.length), list, 255));
+/** (`from` with a function takes ten times as long, and a place is half a million numbers.) */
+function filled<T extends Uint8Array | Int8Array>(to: T, list: ArrayLike<number>, scale: number): T { const low = scale === 255 ? 0 : -128, high = scale === 255 ? 255 : 127; for (let k = 0; k < list.length; k++) { const v = Math.round(list[k] * scale); to[k] = v < low ? low : v > high ? high : v; } return to; }
 /** One channel of a builder, ready for the card. */
 export function geometry(channel: Drawn): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(channel.position), 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(channel.normal instanceof Int8Array ? channel.normal : Int8Array.from(channel.normal, (v) => Math.round(v * 127)), 3, true));
+  g.setAttribute('normal', new THREE.BufferAttribute(channel.normal instanceof Int8Array ? channel.normal : filled(new Int8Array(channel.normal.length), channel.normal, 127), 3, true));
   g.setAttribute('tint', new THREE.BufferAttribute(bytes(channel.tint), 4, true));
   g.setAttribute('traits', new THREE.BufferAttribute(bytes(channel.traits), 4, true));
   g.setAttribute('cavity', new THREE.BufferAttribute(bytes(channel.cavity), 1, true));

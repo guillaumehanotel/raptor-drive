@@ -46,12 +46,15 @@ export class Canton {
   }
   /** All that is around the eye, at once: before the first image, and after a jump. */
   async settle(): Promise<void> {
-    const { stage, herds } = this;
+    const { stage, herds } = this, { camera, focus } = stage;
+    // The camera only comes with the first image: what is loaded is what is around the player.
+    if (stage.mode !== 'orbit' && camera.position.distanceTo(focus) > 60) { camera.position.copy(focus); camera.position.y += 3; }
     for (let n = 0; n < 900; n++) {
       const left = stage.ground.follow(stage.camera.position, 60), there = this.sites.settle();
       herds.update(stage.camera, stage.focus, 0, true);
       if (!left && there && herds.whole && n > 2) break;
       await new Promise((next) => setTimeout(next, 30));
+      if (n === 899) console.warn('Canton, il manque', left, herds.waiting, this.sites.missing);
     }
     herds.update(stage.camera, stage.focus, 0, true);
   }

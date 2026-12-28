@@ -35,12 +35,13 @@ export class Herds {
     const stuffs = { plant: plantMaterial(sheets, true), gear: plantMaterial(sheets, false), stone: stoneMaterial(sheets) };
     for (const [type, model] of models()) {
       const material = model.stuff === 'sign' ? signMaterial(sheets, model.map!) : stuffs[model.stuff];
-      this.herds.push({ type, model, levels: model.levels.map(({ geometry, reach }) => ({ mesh: this.draw(geometry, material, 64), reach })) });
+      this.herds.push({ type, model, levels: model.levels.map(({ geometry, reach }, level) => ({ mesh: this.draw(geometry, material, 64, `${type} ${level}`), reach })) });
       if (model.solid && model.stuff === 'stone') this.hulls.set(type, (model.levels[model.levels.length - 1].geometry.attributes.position.array as Float32Array).slice());
     }
   }
-  private draw(geometry: THREE.BufferGeometry, material: THREE.Material, room: number): THREE.InstancedMesh {
+  private draw(geometry: THREE.BufferGeometry, material: THREE.Material, room: number, name: string): THREE.InstancedMesh {
     const mesh = new THREE.InstancedMesh(geometry, material, room);
+    mesh.name = name;
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(room * 3), 3);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
@@ -76,6 +77,7 @@ export class Herds {
   }
   /** Whether everything around has come. */
   get whole(): boolean { return !this.asked.size; }
+  get waiting(): number { return this.asked.size; }
 
   private want(x: number, z: number): void {
     const ask: { key: string; near: boolean; i: number; j: number; side: number; gap: number }[] = [];
@@ -109,7 +111,7 @@ export class Herds {
         let { mesh } = levels[level];
         const to = counts[level]++;
         if (to >= mesh.instanceMatrix.count) {
-          const wider = this.draw(mesh.geometry, mesh.material as THREE.Material, mesh.instanceMatrix.count * 2);
+          const wider = this.draw(mesh.geometry, mesh.material as THREE.Material, mesh.instanceMatrix.count * 2, mesh.name);
           (wider.instanceMatrix.array as Float32Array).set(mesh.instanceMatrix.array); (wider.instanceColor!.array as Float32Array).set(mesh.instanceColor!.array);
           wider.castShadow = mesh.castShadow;
           this.group.remove(mesh); mesh.dispose();

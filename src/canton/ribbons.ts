@@ -7,7 +7,7 @@ import { RELIEF_GLSL, STRATA_GLSL, type Atlas } from './ground';
 import { KINDS } from './plan';
 import type { Line, RoadMap } from './roads';
 
-const PIECE = 40, SKIRT = 2.2; // points of a piece; m drawn past the edge, where the sand comes over it
+const PIECE = 150, SKIRT = 2.2; // points of a piece; m drawn past the edge, where the sand comes over it
 /** The roads, laid on the ground: tar and its paint, ruts of the tracks, ballast of the railway. All of it stays: 20 000 triangles for the whole canton. */
 export function ribbons(roads: RoadMap, sheets: Atlas): THREE.Group {
   const group = new THREE.Group(), material = tar(sheets);
@@ -44,7 +44,7 @@ function strip(road: Line, first: number, last: number): THREE.BufferGeometry {
 }
 
 function tar({ light }: Atlas): THREE.MeshLambertMaterial {
-  const material = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const material = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   material.onBeforeCompile = (shader) => {
     linkSky(shader);
     Object.assign(shader.uniforms, CLOUDS, { uSunHour: SUN_HOUR, uRelief: { value: light }, uTone: SKINS.uTone, uForm: SKINS.uForm });
@@ -86,8 +86,8 @@ function tar({ light }: Atlas): THREE.MeshLambertMaterial {
         if (close > 0.0) {
           // Cracks: long wandering ones, and nets of them where the ground gave way.
           vec2 bent = vAt.xz + 1.5 * vec2(cNoise(vAt.xz * 0.7), cNoise(vAt.zx * 0.7 + 9.0)) + 0.35 * vec2(small, cNoise(vAt.zx * 1.9));
-          float wide = smoothstep(0.012 + 0.018 * small, 0.0, seams(bent * 0.16)) * smoothstep(0.42, 0.62, middle + 0.25 * broad), net = smoothstep(0.045, 0.0, seams(bent * 0.85)) * smoothstep(0.6 - old * 0.3, 0.78, cNoise(vAt.xz * 0.11 + 70.0));
-          color *= 1.0 - 0.78 * max(wide, 0.8 * net) * close;
+          float wide = smoothstep(0.008 + 0.014 * small, 0.0, seams(bent * 0.16)) * smoothstep(0.42, 0.62, middle + 0.25 * broad), net = smoothstep(0.045, 0.0, seams(bent * 0.85)) * smoothstep(0.6 - old * 0.3, 0.78, cNoise(vAt.xz * 0.11 + 70.0));
+          color *= 1.0 - 0.58 * max(wide, 0.75 * net) * close;
         }
         // Paint, worn by what drives on it.
         float worn = smoothstep(0.28, 0.62, 0.6 * cNoise(vAt.xz * 2.4) + 0.4 * middle + 0.22 - old * 0.3), soft = max(0.012, 0.7 * pixel);

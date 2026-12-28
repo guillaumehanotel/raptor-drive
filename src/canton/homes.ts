@@ -11,7 +11,8 @@ import type { Kit, Near } from './sites';
 export async function home({ stage, site, canton, frame }: Kit): Promise<Near> {
   await frame();
   const garage = buildGarage(stage, { at: site.at, heading: site.heading, realm: loadRealm().catch(() => null), open: true, ground: (x, z) => canton.country.land.height(x, z) });
-  await garage.ready;
+  // (Its light takes some seconds to be worked out, in a thread: it comes over the walls once it is there.)
+  void garage.ready;
   return { dispose: () => garage.dispose() };
 }
 

@@ -72,3 +72,4 @@ self.onmessage = ({ data }: MessageEvent<MasonOrder>) => {
   answer({ key, shade: { position: Float32Array.from(position), index: Uint32Array.from(index), lamps } });
   answer({ key, done: true });
 };
+(self as unknown as Worker).postMessage('ready');

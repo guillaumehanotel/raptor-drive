@@ -7,6 +7,9 @@ export class Mason {
   private worker: Worker | null = null;
   private next = 1;
   private rest = 0;
+  /** It waits for its libraries before it listens, and what is sent meanwhile is lost: it says when. */
+  private ready = false;
+  private readonly orders: MasonOrder[] = [];
   private readonly wait = new Map<number, (answer: MasonAnswer) => boolean>();
   /** What was drawn once: small, and asked for again each time one comes back. */
   private readonly kept = new Map<string, Promise<Cast>>();
@@ -15,14 +18,16 @@ export class Mason {
     clearTimeout(this.rest);
     this.wait.set(order.key, done);
     if (!this.worker) {
-      this.worker = new Worker(new URL('./mason.worker.ts', import.meta.url), { type: 'module' });
+      this.ready = false;
+      const worker = this.worker = new Worker(new URL('./mason.worker.ts', import.meta.url), { type: 'module' });
       this.worker.onerror = (error) => console.error('Canton, places', error.message);
-      this.worker.onmessage = ({ data }: MessageEvent<MasonAnswer>) => {
+      this.worker.onmessage = ({ data }: MessageEvent<MasonAnswer | 'ready'>) => {
+        if (data === 'ready') { this.ready = true; for (const one of this.orders.splice(0)) worker.postMessage(one); return; }
         if (this.wait.get(data.key)?.(data)) this.wait.delete(data.key);
         if (!this.wait.size) this.rest = window.setTimeout(() => { this.worker?.terminate(); this.worker = null; }, 20000);
       };
     }
-    this.worker.postMessage(order);
+    if (this.ready) this.worker.postMessage(order); else this.orders.push(order);
   }
   draw(name: string, far: boolean, poses: Poses = []): Promise<Cast> {
     const id = `${name}/${far}/${poses[0] ?? ''}`;

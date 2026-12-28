@@ -18,10 +18,18 @@ export const BRANCH = { s0: 28.75, s1: 30.35, to: 13 } as const;
 export const BRIDGE = { s: 29.55, off: 2.85, long: 5.5, wide: 2.0, rise: 0.5 } as const;
 /** m along the street where the water falls by a step. */
 export const FALLS: readonly number[] = [45, 84, 116, 150];
-/** Past the last house: gardens held by walls on both sides, the water that comes down by steps, and where one turns round. */
-export const CLIMB = { s0: 125, s1: 184, left: 6.8, right: 9.3, wall: 3.1, end: 190 } as const;
-/** m from the axis: the wall of the climb on that side. */
+/** Past the last house: gardens held by walls on both sides, then the forecourt of the tower, where one turns round. `left`, `right`: how far the paving goes, under the walls too. */
+export const CLIMB = { s0: 125, s1: 169, left: 13, right: 13, end: 199 } as const;
+/** m from the axis: the end of the paving on that side. */
 export const climbWall = (off: number) => (off > 0 ? CLIMB.left : CLIMB.right);
+/** The walls of the climb, length by length: from where to where, how far from the axis, how high. No two alike, and a garden in each hollow. */
+export interface Bank { s0: number; s1: number; off: number; h: number }
+export const BANKS: { left: readonly Bank[]; right: readonly Bank[] } = {
+  left: [{ s0: 125, s1: 132, off: 6.8, h: 3.5 }, { s0: 132, s1: 141.6, off: 11.8, h: 2.5 }, { s0: 141.6, s1: 149.6, off: 7.2, h: 2.7 }, { s0: 149.6, s1: 159.4, off: 11.2, h: 1.9 }, { s0: 159.4, s1: 168.6, off: 7.6, h: 3.7 }],
+  right: [{ s0: 125, s1: 133.6, off: 9.3, h: 2.4 }, { s0: 133.6, s1: 145, off: 12.4, h: 3.1 }, { s0: 145, s1: 156.4, off: 9.3, h: 3.6 }, { s0: 156.4, s1: 168.6, off: 10.2, h: 1.7 }],
+};
+/** The forecourt and the terraces over it, about the foot of the tower. `yaw`: the way they look. `low`, `high`: the front of each, m from the tower, and its floor. `half`: rad, how far they go on each side. */
+export const COURT = { yaw: Math.PI - 0.149, off: 13.3, low: { r: 66, back: 62.2, y: 24.18, half: 0.225 }, high: { r: 60, y: 29.05, half: 0.6 } } as const;
 export const SQUARE = { s0: 64.5, s1: 82.5, deep: 27 } as const;
 
 /** A house: its file in houses/, where it starts, how far its front is from the axis; its width is in the file. */
@@ -50,7 +58,7 @@ export const HOLDS: readonly number[] = [0.125, 0.375, 0.625, 0.875].map((t) => 
 export function waterLevel(s: number): number {
   let from = -30, to: number = FALLS[0];
   for (let k = 0; k < FALLS.length; k++) if (s >= FALLS[k]) { from = FALLS[k]; to = FALLS[k + 1] ?? FALLS[k] + 40; }
-  return streetLevel(s) - 0.3 - 0.55 * Math.min(1, Math.max(0, (s - from) / (to - from)));
+  return streetLevel(s) - 0.17 - 0.3 * Math.min(1, Math.max(0, (s - from) / (to - from)));
 }
 
 /** Where the front of a house is, in the frame of the town. */
@@ -82,16 +90,37 @@ function along(x: number, z: number, reach: number): { s: number; off: number } 
   const [x0, z0] = WAY.beside(0, 0), [x1, z1] = WAY.beside(0, 1), lx = x1 - x0, lz = z1 - z0, off = (x - x0) * lx + (z - z0) * lz, dx = lz, dz = -lx, way = WAY.at(0), s = ((x - x0) * dx + (z - z0) * dz) * Math.sign(dx * way.dx + dz * way.dz);
   return s < 0 ? (s > -40 && Math.abs(off) < reach ? { s, off } : null) : WAY.locate(x, z, reach);
 }
+/** m into the earth held by the walls of the climb and of the forecourt, less than 0 in the open; and how high that earth is. */
+function held(s: number, off: number): { deep: number; top: number } {
+  const side = Math.abs(off), level = streetLevel(s);
+  let deep = Infinity, near = Infinity, top = COURT.low.y - 0.12;
+  const room = (a: number, c: number, out: number) => { const u = Math.max(a - s, s - c), v = side - out; return u > 0 && v > 0 ? Math.hypot(u, v) : Math.max(u, v); };
+  deep = Math.min(room(-1e3, CLIMB.s0, off > 0 ? 6.8 : 9.3), room(CLIMB.s1 - 0.4, 1e3, COURT.off));
+  for (const { s0, s1, off: out, h } of off > 0 ? BANKS.left : BANKS.right) {
+    deep = Math.min(deep, room(s0, s1, out));
+    const gap = Math.max(s0 - s, s - s1);
+    if (gap < near && s < CLIMB.s1) { near = gap; top = level + h; }
+  }
+  return { deep, top };
+}
 /** The land under the town, within the ring road. The paving and the houses cover the trench of the street. */
 export function townLand(x: number, z: number): number {
   const r = Math.hypot(x, z), base = dome(r);
   if (r > TOWN) return base;
   const free = base + hill(r), near = z < -26 && Math.abs(x) < 90 ? along(x, z, 60) : null;
   if (!near) return free;
-  const { s, off } = near, level = streetLevel(s), square = s > SQUARE.s0 - 6 && s < SQUARE.s1 + 6 && off < 0, side = Math.abs(off), late = smoothstep(CLIMB.s0 - 1, CLIMB.s0 + 3, s) * (1 - smoothstep(CLIMB.s1 - 3, CLIMB.s1 + 1, s));
-  // Along the climb the gardens stand on the first wall, the hill behind them.
-  const town = lerp(level, free, smoothstep(square ? 40 : 19, square ? 58 : 44, side)), garden = lerp(level, Math.min(free, level + CLIMB.wall), smoothstep(climbWall(off) + 0.35, climbWall(off) + 1, side)), y = lerp(town, lerp(garden, free, smoothstep(17, 34, side)), late);
-  return y - 2.4 * (1 - smoothstep(square ? 28 : lerp(11.5, climbWall(off) - 0.9, late), square ? 31 : lerp(13.5, climbWall(off) - 0.1, late), side)) * smoothstep(-7.5, -5, s) * (1 - smoothstep(CLIMB.end - 1, CLIMB.end + 3, s));
+  const { s, off } = near, level = streetLevel(s), square = s > SQUARE.s0 - 6 && s < SQUARE.s1 + 6 && off < 0, side = Math.abs(off), late = smoothstep(CLIMB.s0 - 1, CLIMB.s0 + 3, s);
+  let y = lerp(level, free, smoothstep(square ? 40 : 19, square ? 58 : 44, side)), under = 1 - smoothstep(square ? 28 : 11.5, square ? 31 : 13.5, side);
+  if (late > 0) {
+    // Along the climb the gardens stand on the first wall, the hill behind them.
+    const { deep, top } = held(s, off), garden = lerp(lerp(level, Math.min(free, top), smoothstep(0.35, 1, deep)), free, smoothstep(17, 34, side));
+    y = lerp(y, garden, late); under = lerp(under, 1 - smoothstep(-0.9, -0.1, deep), late);
+  }
+  y -= 2.4 * under * smoothstep(-7.5, -5, s) * (1 - smoothstep(CLIMB.end - 1, CLIMB.end + 3, s));
+  // The earth behind the arcades of the forecourt, a terrace higher each time.
+  if (s < CLIMB.s1) return y;
+  const { low, high } = COURT;
+  return lerp(lerp(y, Math.max(y, low.y - 0.5), 1 - smoothstep(low.back - 2.1, low.back - 1.1, r)), Math.min(free, high.y - 0.4), 1 - smoothstep(high.r - 2.6, high.r - 1.4, r));
 }
 
 /** m from the tower within which the land is this one, and no other. */
@@ -110,12 +139,15 @@ export function soil(x: number, z: number): [r: number, g: number, b: number, sh
 }
 /** Parts of the street with a light model for whoever is far. */
 export const SHARP = ['canal', 'bridge', 'things', 'square', 'climb', 'sills', 'shade', 'wares'];
+/** The first terrace over the forecourt, for whoever is up there. */
+function terrace(x: number, z: number, y: number): number | undefined { const r = Math.hypot(x, z), { low, high, yaw } = COURT, { half } = low; return y > low.y - 1.2 && r < low.r - 0.3 && r > high.r && Math.abs(Math.atan2(Math.sin(Math.atan2(x, z) - yaw), Math.cos(Math.atan2(x, z) - yaw))) < half ? low.y : undefined; }
 /** What one stands on in the street: the paving, the bed of the canal; nothing where the ground of the town is bare. */
 export function deck(x: number, z: number, y: number): number | undefined {
   const near = WAY.locate(x, z, 40);
   if (!near || near.s < -3 || near.s > CLIMB.end) return undefined;
-  const { s, off } = near, climb = s > CLIMB.s0 && s < CLIMB.s1, square = s > SQUARE.s0 - 1.2 && s < SQUARE.s1 + 1.2;
-  if (off > 13 || off < (square ? -32 : -13.5) || (climb && Math.abs(off) > climbWall(off) - 0.5)) return undefined;
+  const { s, off } = near, climb = s > CLIMB.s0, square = s > SQUARE.s0 - 1.2 && s < SQUARE.s1 + 1.2;
+  if (off > 13 || off < (square ? -32 : -13.5) || (climb && held(s, off).deep > -0.5)) return terrace(x, z, y);
+  if (y > COURT.low.y - 1.2 && terrace(x, z, y) !== undefined) return COURT.low.y;
   const inside = off > CANAL.far + 0.15 && off < CANAL.near - 0.15 && (s < COVERED[0] || s > COVERED[1]) && s < 148, level = floorLevel(s, off);
   // Ankle-deep: one jumps out of it. A foot bridge is a solid, above.
   if (inside && y < level + 0.25) return waterLevel(s) - 0.2;
