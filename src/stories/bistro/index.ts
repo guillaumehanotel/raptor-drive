@@ -96,8 +96,6 @@ class Bistro extends Tale {
     const body = (desc: RAPIER.RigidBodyDesc): RAPIER.RigidBody => { const one = world.createRigidBody(desc); this.keep(() => world.removeRigidBody(one)); return one; };
     const pot = this.pot = { bit: await load('pot'), body: body(RAPIER.RigidBodyDesc.kinematicPositionBased()), lift: this.hung ? 1 : 0, swing: 0, before: 0 };
     world.createCollider(RAPIER.ColliderDesc.cylinder(POT.tall / 2 - 0.08, POT.r * 0.86).setTranslation(0, -POT.tall / 2, 0), pot.body);
-    // By night the copper is warm with what burns inside.
-    this.warm = new THREE.Mesh(pot.bit.skin.geometry, new THREE.MeshBasicMaterial({ name: 'Marmite chaude', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); pot.bit.group.add(this.warm);
     this.poise(true);
     const coil = new Coil(await load('coil'), COIL); coil.gone = this.free ? 1 : 0; coil.draw(0, 0);
     const holds = this.free ? null : world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(...this.spot(...GRIP).toArray()).setRotation(this.turned.setFromAxisAngle(UP, this.site.heading)));
@@ -164,7 +162,7 @@ class Bistro extends Tale {
     sound.play('cloth', focus, 0.6, 12, 1.2); this.cue(`show-${id}`); this.cook.suddenly('cheer', 2.4);
     if (Object.values(found()).filter((how) => how === 2).length === FIND_IDS.length) { this.lit = 0.5; sound.play('hum', this.spot(...POT.up), 0.5, 26, 1); for (const { person } of this.guests.there) person.suddenly('cheer', 3); }
   }
-  private core = 0; private warm!: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private core = 0;
   private within(x: number, z: number): boolean { const { at, heading } = this.site, dx = x - at.x, dz = z - at.z, s = Math.sin(heading), c = Math.cos(heading), u = dx * c - dz * s, v = dx * s + dz * c; return ((u - 0.2) / 9.7) ** 2 + ((v - 1.6) / 8.6) ** 4 < 1 && v > HOUSE.front; }
 
   private async populate(level: (x: number, z: number) => number): Promise<void> {
@@ -408,7 +406,6 @@ class Bistro extends Tale {
     if (this.water) { const to = this.shared ? 1 : 0.6; if (this.green < to) this.green = Math.min(to, this.green + dt / 8); }
     this.dress();
     this.lamps.update(this.lit, Math.min(1, Math.max(daylight.night * 1.05, daylight.hour > 18 || daylight.hour < 6.3 ? 0.5 : 0)));
-    const heat = this.lit < 0 ? 0 : Math.min(1, this.lit) * daylight.night; this.warm.visible = heat > 0.02; this.warm.material.color.setRGB(0.24 * heat, 0.07 * heat, 0.012 * heat);
     const seated = this.seat ? 1 : 0; this.sat += (seated - this.sat) * Math.min(1, dt * 9); if (this.sat > 0.002 || seated) hero.animator.guard.sit = this.sat; else if (hero.animator.guard.sit) hero.animator.guard.sit = 0;
     const away = camera.position.distanceTo(spare.copy(this.site.at));
     if (away < 70) {

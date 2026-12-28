@@ -100,13 +100,13 @@ export function sign(b: Builder): void {
   timber(b, [-1.65, 3.55, 0], [1.65, 3.62, 0], 0.2, 0.24, oak);
   // The board and its bowl, on both faces.
   b.at([0, 2.25, 0], 0, () => {
-    b.clay(box(1.75, 1.75, 0.1, 0.05).uneven(0.012, 0.3, 4), { color: 0x2f3d63, kind: 'wood', wear: 0.18 }, { cell: 0.06, error: 0.006 });
-    for (const s of [0, Math.PI]) b.at([0, 0, 0], s, () => b.at([0, 0.02, 0.085], 0, () => { for (const one of BOWL) b.clay(prism({ box: one.box.map((v) => v * 1.25) as typeof one.box, d: (u, v) => one.d(u / 1.25, v / 1.25) * 1.25 }, 0, 0.06, 0.018), { color: 0xf1dcae, kind: 'plain', wear: 0.1, ghost: true }, { cell: 0.028, error: 0.004, care: 0.3 }); }));
+    b.clay(box(1.75, 1.75, 0.1, 0.05).at(0, -0.58, 0).uneven(0.012, 0.3, 4), { color: 0x2f3d63, kind: 'plain', wear: 0.02 }, { cell: 0.06, error: 0.006 });
+    for (const s of [0, Math.PI]) b.at([0, 0, 0], s, () => b.at([0, 0.02, 0.085], 0, () => { for (const one of BOWL) b.clay(prism({ box: one.box.map((v) => v * 1.25) as typeof one.box, d: (u, v) => one.d(u / 1.25, v / 1.25) * 1.25 }, 0, 0.06, 0.018), { color: 0xf1dcae, kind: 'plain', wear: 0, ghost: true }, { cell: 0.028, error: 0.004, care: 0.3 }); }));
   });
   for (const x of [-0.7, 0.7]) b.tube([[x, 3.1, 0], [x, 3.5, 0]], 0.02, 6, { color: 0x4a3530, kind: 'metal', ghost: true });
   for (const x of [-1.55, 1.55]) b.at([x, 3.48, 0], 0, () => lantern(b, 0.12, 1.5, 0.45, 5));
   // The ladle, over the beam: its handle towards the lane.
-  b.at([0, 3.75, 0], 0, () => { b.clay(fuse(0.06, carve(0.03, cylinder(0.52, 0.5, 0.24).at(-0.2, 0.1, 0), cylinder(0.44, 0.6, 0.2).at(-0.2, 0.2, 0))), { color: 0xb8683a, kind: 'metal', wear: 0.2, ghost: true }, { cell: 0.045, error: 0.005 }); b.tube(curve([[0.28, 0.45, 0], [0.7, 0.8, 0], [1.5, 1.7, 0], [2.0, 2.0, 0], [2.3, 1.85, 0], [2.26, 1.65, 0]], 22), 0.055, 8, { color: 0xb8683a, kind: 'metal', wear: 0.2, ghost: true }); });
+  b.at([0, 3.75, 0], 0, () => { b.clay(fuse(0.06, carve(0.03, cylinder(0.52, 0.5, 0.24).at(-0.2, 0.1, 0), cylinder(0.44, 0.6, 0.2).at(-0.2, 0.2, 0))), { color: 0xb8683a, kind: 'metal', wear: 0.04, ghost: true }, { cell: 0.045, error: 0.005 }); b.tube(curve([[0.28, 0.45, 0], [0.7, 0.8, 0], [1.5, 1.7, 0], [2.0, 2.0, 0], [2.3, 1.85, 0], [2.26, 1.65, 0]], 22), 0.055, 8, { color: 0xb8683a, kind: 'metal', wear: 0.04, ghost: true }); });
   for (let k = 0; k < 9; k++) { const a = k * 0.7; b.at([Math.sin(a) * 1.5, -0.05, Math.cos(a) * 0.6], k, () => b.stamp(`bistro foot ${k % 3}`, (s) => stone(s, 0.34, 0.26, 0.26, { color: [0xd6a878, 0xb97a52, 0xc98f63][k % 3], kind: 'rock', ghost: true }, { bites: 5, cell: 0.05 }))); }
   for (const x of [-1.9, 1.75]) agave(b, [x, 0, 0.7], 0.7);
 }

@@ -49,7 +49,7 @@ const walk = async (x, z, { near = 0.6, limit = 9000, run = false, stop = () => 
   let hopped = 0;
   const done = await until((n) => Math.hypot(x - n.x, z - n.z) < near || stop(n), limit, async (n) => {
     const a = wrap(Math.atan2(x - n.x, z - n.z) - n.yaw);
-    if (view && Math.abs(a) > 0.5) await look(n, [n.x + 9 * Math.sin(Math.atan2(x - n.x, z - n.z)), n.y + 0.2, n.z + 9 * Math.cos(Math.atan2(x - n.x, z - n.z))]);
+    if (view && Math.abs(a) > 0.28) await look(n, [n.x + 9 * Math.sin(Math.atan2(x - n.x, z - n.z)), n.y + 0.2, n.z + 9 * Math.cos(Math.atan2(x - n.x, z - n.z))]);
     await set({ ...towards(a), ShiftLeft: run });
     if (hop && n.grounded && Date.now() - hopped > 700) { hopped = Date.now(); await tap('Space', 160); }
   });

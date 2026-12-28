@@ -35,6 +35,8 @@ function totem(b: Builder): void {
   // Two hub caps for eyes: it looks at who comes.
   for (const s of [-1, 1]) { const way = -2.6 + s * 0.36; b.at([Math.sin(way) * 0.83, 4.12, Math.cos(way) * 0.83], way, () => { b.lathe([[0.2, 0], [0.19, 0.05], [0.11, 0.1], [0, 0.13]], 16, { color: 0xf0e8d4, kind: 'metal', wear: 0.05, ghost: true }); b.at([-0.03 * s, 0.09, -0.02], 0, () => b.lathe([[0.08, 0], [0.07, 0.03], [0, 0.05]], 12, { color: 0x241c1a, kind: 'plain', ghost: true })); }, Math.PI / 2); }
 }
+/** The ground around the till, as measured there: it climbs away from the track and falls ahead. */
+const fall = (x: number, z: number): number => 0.04 * (x - 5.9) - 0.045 * z - 0.03;
 export function shop(b: Builder): void {
   b.at(SHOP.totem, 0, () => totem(b));
   const [tx, ty, tz] = SHOP.till;
@@ -54,13 +56,13 @@ export function shop(b: Builder): void {
   b.tube([[bx, by + 0.02, bz], [bx - 1.6, 0.55, bz - 4.6], [bx - 1.9, 0.46, bz - 9], [NAILS.half + 0.7, 0.36, NAILS.z + 0.6], [NAILS.half - 0.1, 0.06, NAILS.z]], 0.011, 4, { color: 0xc9b58c, kind: 'straw', ghost: true });
   for (const [x, z] of [[bx - 1.6, bz - 4.6], [bx - 1.9, bz - 9], [NAILS.half + 0.7, NAILS.z + 0.6]] as const) timber(b, [x, -0.3, z], [x, 0.62, z], 0.05, 0.05, { ...GREY, ghost: true });
   // Its stock: they lean, they lie, one rolled away.
-  for (const [x, z, size, n] of [[12.4, 5.4, 1.3, 4], [11.6, 2.2, 1.05, 3], [12.2, -1.2, 1.5, 2], [7.0, 6.4, 0.95, 5]] as const) for (let k = 0; k < n; k++) b.at([x + b.between(-0.08, 0.08), size * 0.14 + k * size * 0.27, z + b.between(-0.08, 0.08)], k * 2, () => tyre(b, k + n), 0, 0, size);
-  b.at([11.05, 0.62, -0.7], 0.5, () => tyre(b, 1), 1.25, 0, 1.35); b.at([4.4, 0.42, 5.4], 1.2, () => tyre(b, 2), 1.4, 0, 0.9);
-  b.at([7.1, 0, -2.6], 0.4, () => crate(b, 0.6, 0.44, 0.3));
+  for (const [x, z, size, n] of [[12.4, 5.4, 1.3, 4], [11.6, 2.2, 1.05, 3], [12.2, -1.2, 1.5, 2], [7.0, 6.4, 0.95, 5]] as const) for (let k = 0; k < n; k++) b.at([x + b.between(-0.08, 0.08), fall(x, z) + size * 0.14 + k * size * 0.27, z + b.between(-0.08, 0.08)], k * 2, () => tyre(b, k + n), 0, 0, size);
+  b.at([11.05, 0.62 + fall(11.05, -0.7), -0.7], 0.5, () => tyre(b, 1), 1.25, 0, 1.35); b.at([4.4, 0.42 + fall(4.4, 5.4), 5.4], 1.2, () => tyre(b, 2), 1.4, 0, 0.9);
+  b.at([7.1, fall(7.1, -2.6), -2.6], 0.4, () => crate(b, 0.6, 0.44, 0.3));
   // The board of the house, tied to its trunk: a tyre, an arrow, another tyre.
   b.at([SHOP.totem[0] - 0.62, 2.0, SHOP.totem[2] - 0.86], -2.6, () => { b.box(1.7, 0.78, 0.06, { color: 0xeadcb8, kind: 'plain', wear: 0, bevel: 0.02, ghost: true }); for (const s of [-1, 1]) b.at([s * 0.52, 0.39, 0.04], 0, () => b.lathe([[0.26, 0], [0.24, 0.03], [0.15, 0.03], [0.13, 0]], 22, { color: 0x352f2c, kind: 'plain', ghost: true }), Math.PI / 2); b.at([0, 0.39, 0.05], 0, () => b.slab([[-0.14, -0.035], [0.03, -0.035], [0.03, -0.1], [0.16, 0], [0.03, 0.1], [0.03, 0.035], [-0.14, 0.035]], 0.02, { color: HUE.red, kind: 'plain', ghost: true })); });
-  for (const [x, z, s] of [[10.4, -3.4, 0.4], [4.1, 3.0, 0.35], [13.4, 2.0, 0.5], [7.9, 6.4, 0.4]] as const) tuft(b, [x, 0, z], s, 0xb0a860);
-  for (const [x, z] of [[3.6, 0.9], [3.7, -1.8], [4.2, -3.6], [3.5, 3.4]] as const) b.at([x, 0, z], x * 9, () => stone(b, 0.34, 0.22, 0.28, { color: 0xe4d3b4, kind: 'rock', ghost: true }, { bites: 5, cell: 0.05 }));
+  for (const [x, z, s] of [[10.4, -3.4, 0.4], [4.1, 3.0, 0.35], [13.4, 2.0, 0.5], [7.9, 6.4, 0.4]] as const) tuft(b, [x, fall(x, z), z], s, 0xb0a860);
+  for (const [x, z] of [[3.6, 0.9], [3.7, -1.8], [4.2, -3.6], [3.5, 3.4]] as const) b.at([x, fall(x, z), z], x * 9, () => stone(b, 0.34, 0.22, 0.28, { color: 0xe4d3b4, kind: 'rock', ghost: true }, { bites: 5, cell: 0.05 }));
 }
 /** Across the wheel tracks: about its middle, along x. */
 export function nails(b: Builder): void {
@@ -115,7 +117,7 @@ export function float(b: Builder): void { b.lathe([[0, -0.13], [0.07, -0.08], [0
 // ---- In the tunnel
 /** Modelled by whoever painted the vault: green by day, and it shines. Its nose along +x, hung by a wire. */
 export function glowfish(b: Builder): void {
-  const look: Look = { color: 0x9ff0c0, kind: 'lamp', glow: 0.55, ghost: true };
+  const look: Look = { color: 0x6fe3a4, kind: 'lamp', glow: 0.12, ghost: true };
   b.clay(fuse(0.03, ellipsoid(0.2, 0.115, 0.06), capsule([-0.17, 0, 0], [-0.31, 0.1, 0], 0.026), capsule([-0.17, 0, 0], [-0.31, -0.09, 0], 0.026), capsule([-0.02, 0.09, 0], [-0.1, 0.17, 0], 0.02)), look, { cell: 0.022, error: 0.003 });
   for (const s of [-1, 1]) b.at([0.12, 0.025, s * 0.045], 0, () => b.lathe([[0, 0.02], [0.022, 0.012], [0.024, 0]], 9, { color: 0x1a2320, kind: 'plain', ghost: true }), s * Math.PI / 2);
   b.tube([[0, 0.1, 0], [0.01, 0.34, 0]], 0.006, 4, IRON);

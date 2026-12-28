@@ -109,11 +109,15 @@ class Tunnel extends Secret {
     const { dark } = this, shut = Math.min(1, dark * 3.2);
     this.river.visible = this.veil.visible = dark > 0;
     if (!this.taken) this.prize.group.visible = this.seen;
+    this.mood.uniforms.uPower.value = 1; // what is painted with that paint shines at noon too
     if (!dark) return;
-    kit.canton.mood.uniforms.uPower.value *= 1 - shut; this.mood.uniforms.uPower.value = 1;
+    kit.canton.mood.uniforms.uPower.value *= 1 - shut;
     this.veil.material.opacity = 0.9 * shut; uniforms.uDark.value = dark; uniforms.uClock.value = (uniforms.uClock.value + dt) % 3600;
     const { from, to: end } = VAULT, now = uniforms.uClock.value;
+    // The first one does not swim: it hangs on the wall, warmer than the others, for whoever comes back on foot.
+    this.lay(0, HUNG.s, -0.12, this.taken ? 0 : 1.5, this.taken ? 0 : 0.95);
     this.swim.forEach((one, k) => {
+      if (!k) return;
       one.s += one.pace * dt; if (one.s > end) one.s = from;
       const a = Math.PI / 2 + 0.55 * Math.sin(one.s * 0.055) + 0.2 * Math.sin(one.s * 0.13 + 1) + one.a + 0.05 * Math.sin(now * 0.7 + one.phase);
       this.lay(k, one.s, Math.min(3.0, Math.max(0.14, a)), one.size, one.size * 0.62, 0.16 * Math.sin(now * 0.7 + one.phase + 1.2));
