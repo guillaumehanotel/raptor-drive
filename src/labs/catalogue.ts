@@ -8,4 +8,5 @@ export const LOADS: Record<string, () => Promise<{ open(): Promise<void> | void 
   'adventure-lab': () => import('./adventure'),
   'driving-lab': () => import('./driving'),
   'garage-lab': () => import('./garage'),
+  'folk-lab': () => import('./folk'),
 };
