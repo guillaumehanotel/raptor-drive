@@ -13,6 +13,7 @@ export const LOADS: Record<string, () => Promise<{ open(): Promise<void> | void 
   'cliff-lab': () => import('./cliff'),
   'harbour-lab': () => import('./harbour'),
   'materials-lab': () => import('./materials'),
+  'atlas-lab': () => import('./atlas'),
   'gallery-lab': () => import('./gallery'),
   'canton-lab': () => import('./canton'),
 };
