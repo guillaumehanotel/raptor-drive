@@ -178,10 +178,10 @@ function office(b: Builder): void {
   for (const [x, r] of [[2.95, 0.12], [5.0, 0.1], [5.22, 0.13]] as const) b.at([x, 2.7, zf - 0.18], 0, () => pot(b, r, r * 1.6, HUE.tile, 'herb'));
   // The leaf that drinks the dew, its tank, and the main that takes the rest to the street.
   b.at([5.45, 4.0, zf - 2.8], 0, () => { main(b, [[0, 0, 0], [0, 0.95, 0]], 0.11, { every: 3 }); b.sheet((u, v) => { const a = u * Math.PI * 2, r = 0.08 + v * 1.15, lobe = 1 + 0.09 * Math.cos(a * 5); return [Math.cos(a) * r * lobe, 0.9 + 0.55 * v ** 1.7, -Math.sin(a) * r * lobe]; }, 30, 6, 0.03, { color: HUE.copper, kind: 'copper', wear: 0.25, ghost: true }, { color: HUE.oxide, kind: 'copper' }); });
-  main(b, [[6.1, 3.86, zf - 2.0], [6.1, 3.86, 1.1], [6.55, 3.86, 1.1]], 0.15, { every: 2.2 });
-  b.at([6.1, 3.72, 0.55], 0, () => { log(b, [0, -4.1, 0], [0, -0.05, 0], 0.13, 0.11, BEAM); log(b, [0, -0.75, 0], [0, -0.02, -0.7], 0.06, 0.055, BEAM); });
-  b.at([5.95, 3.86, -1.3], -Math.PI / 2, () => valve(b, 0.26, 0.24));
-  b.tube(bent([[6.1, 3.72, -0.05], [6.1, 1.2, -0.05], [5.5, 1.08, -0.05], [5.5, 0.72, -0.05]], 0.12), 0.05, 9, { color: HUE.water, kind: 'metal', wear: 0.2, ghost: true });
+  main(b, [[6.1, 3.95, zf - 2.0], [6.1, 3.95, 1.1], [6.99, 3.95, 1.1]], 0.17, { every: 2.2 });
+  b.at([6.1, 3.79, 0.55], 0, () => { log(b, [0, -4.1, 0], [0, -0.05, 0], 0.13, 0.11, BEAM); log(b, [0, -0.75, 0], [0, -0.02, -0.7], 0.06, 0.055, BEAM); });
+  b.at([5.95, 3.95, -1.3], -Math.PI / 2, () => valve(b, 0.26, 0.24));
+  b.tube(bent([[6.1, 3.8, -0.05], [6.1, 1.2, -0.05], [5.5, 1.08, -0.05], [5.5, 0.72, -0.05]], 0.12), 0.05, 9, { color: HUE.water, kind: 'metal', wear: 0.2, ghost: true });
 }
 
 /** What waits in the sun: the chassis in flower, the trough where the roots are washed. */
