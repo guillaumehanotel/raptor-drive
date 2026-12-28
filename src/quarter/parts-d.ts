@@ -28,6 +28,16 @@ export function deck(b: Builder, x0: number, x1: number, deep: number, look: Loo
   }
 }
 
+/** Dressed stones side by side along x, centred, their tops at y = `h`: larger and cleaner than `coping`, seen from farther. */
+export function band(b: Builder, w: number, h: number, wide: number, look: Look, each = 1.25): void {
+  const count = Math.max(1, Math.round(w / each)), step = w / count;
+  for (let k = 0; k < count; k++) b.at([(k + 0.5) * step - w / 2, b.between(-0.005, 0.005), 0], b.between(-0.008, 0.008), () => ashlar(b, step - 0.014, h, wide, look));
+}
+/** One dressed block standing on y = 0. */
+export function ashlar(b: Builder, w: number, h: number, d: number, look: Look, round = 0.03, bites = 2): void {
+  b.clay(worn(b, box(w, h * b.between(0.98, 1.02), d + b.between(-0.012, 0.012), Math.min(round, h * 0.3)), { bites, deep: 0.035, uneven: 0.005, nicks: 1 }), { ...look, color: tinted(b, look.color, 0.06) }, { cell: Math.min(0.085, h / 3), error: 0.014, care: 0.2, bump: 0.05 });
+}
+
 // --- Left at the door ---------------------------------------------------------------------------------------------
 
 /** One boot, its toe toward +z, 30 cm high: a stamp for each leather. */
@@ -131,12 +141,21 @@ export function wrench(b: Builder, color = 0xa8432e): void {
   b.clay(prism(WRENCH[0], -0.028, 0.028, 0.012).uneven(0.003, 0.1, 4), (_, y) => ({ color: y > -0.13 ? 0x6d625b : color, kind: 'metal', wear: 0.25, ghost: true }), { cell: 0.018, error: 0.003, care: 0.3 });
   b.at([-0.045, -0.02, 0], 0, () => b.lathe([[0.045, -0.02], [0.05, -0.01], [0.05, 0.01], [0.045, 0.02]], 10, { color: HUE.brass, kind: 'metal', ghost: true }));
 }
-/** A leaf of beaten copper with its ribs, held at its foot: `long` out along +z, rising then falling. */
-export function petal(b: Builder, long: number, wide: number, rise: number, fall: number, tint = 0): void {
+/** A leaf of beaten copper with its ribs, held at its foot: `long` out along +z, rising then falling. `thin`: the sun comes through it. */
+export function petal(b: Builder, long: number, wide: number, rise: number, fall: number, tint = 0, thin = false): void {
   const width = (v: number) => wide * Math.sin(Math.PI * Math.min(1, 0.1 + 0.9 * v) ** 1.35) ** 0.75 + 0.05, form = (u: number, v: number): P3 => { const x = (u - 0.5) * width(v), t = v; return [x, rise * Math.sin(t * 1.75) - fall * t * t + 0.55 * (x * x) / Math.max(0.2, wide) + 0.018 * Math.cos(u * 18), long * t * (1 - 0.04 * Math.cos((u - 0.5) * 5))]; };
   const green = tinted(b, tint || HUE.copper, 0.06);
-  b.sheet((u, v) => form(1 - u, v), 10, 14, 0.028, { color: green, kind: 'copper', wear: 0.2 }, { color: HUE.oxide, kind: 'copper', wear: 0.1 });
+  b.sheet((u, v) => form(1 - u, v), 10, 14, 0.028, { color: green, kind: 'copper', wear: 0.2 }, thin ? { color: tinted(b, 0x5fae9c, 0.06), kind: 'cloth', wear: 0.05 } : { color: HUE.oxide, kind: 'copper', wear: 0.1 });
   for (const k of [-0.32, 0, 0.32]) b.tube(Array.from({ length: 12 }, (_, j) => { const v = 0.02 + (j / 11) * (k ? 0.8 : 0.97), [x, y, z] = form(0.5 + k * (0.25 + 0.75 * v), v); return [x, y - 0.035, z] as P3; }), (t) => 0.03 * (1 - 0.6 * t), 6, { color: HUE.oxide, kind: 'copper', ghost: true });
+}
+/** One of the `n` panes of a dish that gathers the rain, as the great collector does: glass between ribs of brass, its outer edge a lobe. In the frame of the dish, whose middle is the origin. */
+export function pane(b: Builder, k: number, n: number, r: number, rise: number): void {
+  const from = 0.09 * r, form = (u: number, v: number): P3 => { const a = ((k + u) / n) * TAU, lobe = 1 + 0.07 * Math.sin(u * Math.PI) * v, own = (from + (r - from) * v) * lobe; return [Math.sin(a) * own, rise * (v ** 1.7) - 0.05 * Math.max(0, v - 0.8) * 5, Math.cos(a) * own]; };
+  b.sheet((u, v) => form(u, 1 - v), 6, 7, 0.022, { color: HUE.copper, kind: 'copper', wear: 0.2 }, { color: tinted(b, 0x86d2c2, 0.05), kind: 'glass', wear: 0.05 });
+  const rib: Look = { color: 0x9a7440, kind: 'metal', wear: 0.15, ghost: true };
+  for (const u of [0, 0.5, 1]) if (u || k === 0) b.tube(Array.from({ length: 8 }, (_, j) => { const [x, y, z] = form(u, j / 7); return [x, y - 0.035, z] as P3; }), (t) => (u === 0.5 ? 0.017 : 0.03) * (1.25 - 0.5 * t), 6, rib);
+  b.tube(Array.from({ length: 7 }, (_, j) => { const [x, y, z] = form(j / 6, 1); return [x, y - 0.012, z] as P3; }), 0.026, 6, rib);
+  b.tube(Array.from({ length: 5 }, (_, j) => { const [x, y, z] = form(j / 4, 0.55); return [x, y - 0.034, z] as P3; }), 0.013, 5, { ...rib, fine: true });
 }
 /** A sheet of rusty iron with waves, laid down a slope: `w` across, `run` out, `drop` down. From y = 0 at the wall. */
 export function tin(b: Builder, w: number, run: number, drop: number, color: number, wave = 0.1): void {
@@ -152,3 +171,50 @@ export function drip(b: Builder, from: number, to: number, color = 0x8fc3bf): vo
 }
 export { boulder, cylinder, rect, STONE, timber, worn };
 export type { Flat, Shape };
+
+// --- Left in the queue --------------------------------------------------------------------------------------------
+
+/** A tile of clay a customer has signed with a foot: five roots. Stands in the xy plane about the origin, its back at z = 0. */
+export function footprint(b: Builder, kind: number, side = 0.42): void {
+  b.stamp(`footprint ${kind % 5} ${side}`, (s) => {
+    const spread = [0.46, 0.36, 0.52, 0.42, 0.4][kind % 5], long = [0.5, 0.56, 0.42, 0.52, 0.47][kind % 5], heel = [0.15, 0.1, 0.18, 0.12, 0.14][kind % 5], lean = [0.1, -0.12, 0.05, -0.05, 0.2][kind % 5];
+    const toes: Shape[] = Array.from({ length: 5 }, (_, k) => { const a = (k - 2) * spread + lean, l = long * (1 - 0.1 * Math.abs(k - 2)); return capsule([0, -0.2 * side, 0], [Math.sin(a) * l * side, (-0.2 + Math.cos(a) * l * 1.1) * side, 0], heel * side * 0.5, side * 0.036); });
+    s.clay(carve(0.007, box(side, side, 0.07, 0.02).at(0, -side / 2, 0.035), fuse(0.012, ellipsoid(heel * side * 1.1, heel * side * 1.3, 0.05).at(0, -0.24 * side, 0), ...toes).at(0, 0, 0.072)), (_, __, z) => ({ color: z > 0.055 ? [0xdba27c, 0xe6b592, 0xcf9270, 0xdfaa86, 0xd59b76][kind % 5] : 0x8a5440, kind: 'terracotta', ghost: true }), { cell: 0.028, error: 0.0045, care: 0.35 });
+  });
+}
+/** A case of thick card, its corners in leather, tied with string. */
+export function suitcase(b: Builder, w = 0.52, h = 0.36, d = 0.17, color = 0x8b5a3a): void {
+  b.at([0, 0, 0], 0, () => b.slab(rectangle(w, h, 0.05, 0, h / 2), d, { color, kind: 'cloth', wear: 0.3, bevel: 0.03, soft: true }));
+  for (const s of [-1, 1]) for (const y of [0.05, h - 0.05]) b.at([s * (w / 2 - 0.045), y, d / 2], 0, () => b.box(0.1, 0.1, d + 0.012, { color: 0x4e3326, kind: 'plain', bevel: 0.02, soft: true, ghost: true }, 0), 0, 0, [1, 1, 1]);
+  for (const x of [-0.13, 0.15]) b.tube([[x, -0.002, -0.006], [x, h + 0.006, -0.006], [x + 0.01, h + 0.006, d + 0.006], [x + 0.01, 0, d + 0.006]], 0.009, 5, { color: 0xc9b083, kind: 'straw', ghost: true });
+  b.tube(curve([[-0.08, h, d / 2], [-0.06, h + 0.05, d / 2], [0.06, h + 0.05, d / 2], [0.08, h, d / 2]], 8), 0.014, 6, { color: 0x4e3326, kind: 'plain', ghost: true });
+}
+/** A chair with a straw seat, looking along +z. */
+export function chair(b: Builder, color = 0x6f8a84): void {
+  const look: Look = { color, kind: 'wood', wear: 0.35, ghost: true };
+  for (const x of [-0.17, 0.17]) { b.tube([[x, 0, 0.16], [x * 0.96, 0.4, 0.15]], 0.02, 7, look); b.tube([[x, 0, -0.17], [x, 0.4, -0.16], [x * 1.04, 0.86, -0.24]], 0.021, 7, look); }
+  for (const y of [0.52, 0.66, 0.8]) b.sheet((u, v) => [(0.5 - u) * 0.35, y + (v - 0.5) * 0.07 + 0.012 * Math.sin(u * 3.14), -0.18 - (y - 0.4) * 0.17 - 0.03 * Math.sin(u * 3.14)], 5, 1, 0.018, look);
+  for (const [a, c] of [[[-0.17, 0.2, 0.155], [0.17, 0.2, 0.155]], [[-0.17, 0.24, 0.155], [-0.17, 0.24, -0.165]], [[0.17, 0.24, 0.155], [0.17, 0.24, -0.165]]] as [P3, P3][]) b.tube([a, c], 0.013, 6, look);
+  b.at([0, 0.385, 0], 0, () => b.box(0.38, 0.045, 0.36, { color: 0xc09a5c, kind: 'straw', bevel: 0.018, soft: true }));
+}
+/** A can with a long neck, its rose toward +x. */
+export function wateringCan(b: Builder, color = 0x7f9a90): void {
+  const look: Look = { color, kind: 'metal', wear: 0.35, ghost: true };
+  b.lathe([[0.125, 0], [0.13, 0.02], [0.115, 0.24], [0.12, 0.25], [0.1, 0.24], [0, 0.2]], 16, { ...look, ghost: false });
+  b.tube(curve([[0.1, 0.06, 0], [0.24, 0.16, 0], [0.38, 0.33, 0]], 8), (t) => 0.026 - 0.01 * t, 8, look);
+  b.at([0.385, 0.335, 0], 0, () => b.lathe([[0.014, -0.03], [0.055, 0.03], [0.05, 0.036], [0, 0.04]], 12, look), 0, -0.85);
+  b.tube(curve([[-0.11, 0.05, 0], [-0.24, 0.12, 0], [-0.2, 0.34, 0], [0, 0.38, 0], [0.09, 0.24, 0]], 14), 0.012, 6, look);
+}
+/** A column of a cactus and its arms, in a pot too small for it. `h`: m, of the plant. */
+export function pottedCactus(b: Builder, h: number, r = 0.13, color = 0x6f8d52): void {
+  b.lathe([[r * 1.0, 0], [r * 1.35, 0.24], [r * 1.5, 0.25], [r * 1.5, 0.3], [r * 1.3, 0.3], [0, 0.27]], 16, { color: 0xb0623f, kind: 'terracotta', wear: 0.2 });
+  const rib = (r0: number, y0: number, y1: number, x = 0, z = 0) => b.sheet((u, v) => { const a = u * TAU, t = v, own = r0 * (1 + 0.13 * Math.cos(a * 9)) * Math.min(1, Math.sqrt(Math.max(0, 1 - ((Math.max(0, t - 0.86) / 0.14) ** 2)))) * (0.9 + 0.1 * Math.sin(t * 9)); return [x + Math.sin(a) * own, y0 + (y1 - y0) * t, z + Math.cos(a) * own]; }, 27, 8, 0.004, { color, kind: 'plain', wear: 0.1 }, { color, kind: 'plain' }, (u) => (Math.cos(u * TAU * 9) > 0.55 ? 0x93a868 : Math.cos(u * TAU * 9) < -0.6 ? 0x4d6a3e : color));
+  rib(r, 0.26, 0.26 + h);
+  for (const [s, y, up] of [[1, 0.42, 0.42], [-1, 0.58, 0.3]] as const) { b.clay(capsule([s * r * 0.8, 0.26 + h * y, 0], [s * r * 2.1, 0.3 + h * y, 0], r * 0.5), { color, kind: 'plain', ghost: true }, { cell: 0.03, error: 0.004 }); rib(r * 0.6, 0.28 + h * y - 0.03, 0.28 + h * (y + up), s * r * 2.15); }
+  b.bud([0.02, 0.24 + h, 0.02], r * 0.32, 0.09, 0xd8587e); b.bud([-r * 2.15 + 0.02, 0.28 + h * 0.88 - 0.01, 0.01], r * 0.26, 0.07, 0xe79ab0);
+}
+/** A post of brass for a rope. Returns nothing: the rope is drawn from (0, 0.72, 0). */
+export function ropePost(b: Builder): void {
+  b.lathe([[0.14, 0], [0.14, 0.025], [0.05, 0.05], [0.024, 0.09], [0.022, 0.66], [0.036, 0.68], [0.036, 0.74], [0.02, 0.76], [0.042, 0.81], [0.03, 0.855], [0, 0.87]], 14, { color: 0xc6963c, kind: 'metal', wear: 0.15 });
+}
+export const rope = (b: Builder, from: P3, to: P3, sag = 0.16, color = 0x7d4a52): void => b.tube(Array.from({ length: 11 }, (_, k) => { const t = k / 10; return [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t - sag * 4 * t * (1 - t), from[2] + (to[2] - from[2]) * t] as P3; }), 0.022, 7, { color, kind: 'cloth', wear: 0.2, ghost: true });
