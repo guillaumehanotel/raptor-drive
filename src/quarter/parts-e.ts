@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { tinted, worn } from '../architecture/clay/masonry';
-import { box, capsule, carve, cylinder, ellipsoid, fuse, lathe, outline, prism, type Flat } from '../architecture/clay/sdf';
+import { both, box, capsule, carve, cylinder, ellipsoid, fuse, lathe, leaf, outline, prism, type Flat } from '../architecture/clay/sdf';
 import { curve, type Builder, type Look, type P2, type P3 } from '../architecture/mesh';
 import { boards, HUE, timber } from './fittings';
 
@@ -60,7 +60,7 @@ export function boots(b: Builder, kind = 0, color = 0x6a4128, apart = 0.075): vo
 /** A sock for a foot of five roots, hung by its top at the origin. */
 export function rootSock(b: Builder, color: number, stripe: number, s = 1): void {
   const spread = [-0.5, -0.24, 0, 0.24, 0.5];
-  b.clay(fuse(0.025, prism(outline([[-0.055, 0], [0.055, 0], [0.065, -0.17], [-0.065, -0.17]]), -0.016, 0.016, 0.012), ...spread.map((a, k) => capsule([a * 0.09, -0.17, 0], [Math.sin(a) * 0.15, -0.17 - Math.cos(a) * (0.12 + 0.03 * (k % 2)), 0.012 * (k % 2)], 0.02, 0.011))), (_, y) => ({ color: y > -0.03 || Math.sin(y * 70) > 0.35 ? stripe : color, kind: 'cloth', ghost: true }), { cell: 0.016, error: 0.003, care: 0.3 });
+  b.clay(fuse(0.025, prism(outline([[-0.055, 0], [0.055, 0], [0.065, -0.17], [-0.065, -0.17]]), -0.016, 0.016, 0.012), ...spread.map((a, k) => capsule([a * 0.09, -0.17, 0], [Math.sin(a) * 0.15, -0.17 - Math.cos(a) * (0.12 + 0.03 * (k % 2)), 0.012 * (k % 2)], 0.02, 0.011))), (_, y) => ({ color: y > -0.045 || y < -0.27 ? stripe : color, kind: 'cloth', ghost: true }), { cell: 0.016, error: 0.003, care: 0.3 });
   void s;
 }
 /** Washing between two points: what each thing is, in order. Shirts, cloths, socks with five toes. */
@@ -81,14 +81,11 @@ export function stool(b: Builder, h = 0.4, r = 0.17, color: number = H.wood): vo
 }
 /** A big jar for water, the fan of the town painted on its belly. */
 export function jar(b: Builder, h = 0.9, color: number = 0x3b4a9a, { fan = true, lid = false }: { fan?: boolean; lid?: boolean } = {}): void {
-  const r = h * 0.4, seed = Math.floor(b.random() * 99), wall = (y: number) => { const t = y / h; return r * (0.62 + 0.62 * Math.sin(Math.min(1, t / 0.86) * 2.35 + 0.12) ** 1.2 * (t < 0.86 ? 1 : 0) + (t >= 0.86 ? 0.13 : 0)); };
-  void wall;
+  const r = h * 0.4, seed = Math.floor(b.random() * 99);
   const own: P2[] = [[0, 0], [r * 0.6, 0], [r * 0.82, h * 0.16], [r, h * 0.42], [r * 0.98, h * 0.6], [r * 0.78, h * 0.78], [r * 0.6, h * 0.86], [r * 0.6, h * 0.91], [r * 0.7, h * 0.95], [r * 0.68, h], [0, h]];
-  b.clay(carve(0.02, lathe(outline(own)).uneven(0.008, 0.3, seed), cylinder(r * 0.52, h).at(0, h * 0.8, 0)), (x, y, z) => {
-    if (y < h * 0.13) return { color: 0xb5663f, kind: 'terracotta', wear: 0.12 };
-    if (fan && z > 0) { const u = x / r, v = (y - h * 0.3) / r, d = Math.hypot(u, v), a = Math.atan2(u, v), k = Math.round(a / 0.42); if (Math.abs(k) <= 3 && d > 0.2 && d < 0.95 - 0.06 * Math.abs(k) && Math.abs(a - k * 0.42) * d < 0.115 * Math.sin(((d - 0.2) / 0.75) * Math.PI) + 0.01) return { color: H.ivory, kind: 'terracotta', wear: 0.08 }; }
-    return { color, kind: 'terracotta', wear: 0.12 };
-  }, { cell: 0.034, error: 0.0035, care: 0.5, floor: 0 });
+  b.clay(carve(0.02, lathe(outline(own)).uneven(0.008, 0.3, seed), cylinder(r * 0.42, h).at(0, h * 0.84, 0)), { color, kind: 'terracotta', wear: 0.12 }, { cell: Math.min(0.042, h * 0.06), error: 0.006, care: 0.4, floor: 0, zones: [
+    ...(fan ? [{ in: prism(both(...[-2, -1, 0, 1, 2].map((k) => { const a = k * 0.6, long = 1.02 - 0.07 * Math.abs(k), at = (d: number): P2 => [Math.sin(a) * d * r, h * 0.27 + Math.cos(a) * d * r]; return leaf(at(0.32), at(long), 0.27 * r); })), 0, r * 2), look: { color: H.ivory, kind: 'terracotta', wear: 0.1 } as Look }] : []),
+    { in: box(h * 3, h * 0.13, h * 3), look: { color: 0xb5663f, kind: 'terracotta', wear: 0.12 } }] });
   if (lid) b.at([0, h, 0], 0, () => b.lathe([[r * 0.74, 0], [r * 0.72, 0.03], [r * 0.2, 0.08], [r * 0.12, 0.1], [r * 0.16, 0.14], [0, 0.16]], 14, { color, kind: 'terracotta', wear: 0.1, ghost: true }));
 }
 /** A cone of earth, poured there an hour ago, on a cloth or in a tray. */
@@ -120,5 +117,88 @@ export const strokes = (lines: P2[][], half: number): Flat => { const xs = lines
 export function steam(b: Builder, h = 1.2, r = 0.3, color = 0xf4efe6): void {
   const parts = Array.from({ length: 6 }, (_, k) => { const t = k / 5, own = r * (0.45 + 0.75 * t) * (1 - 0.35 * t * t); return ellipsoid(own, own * 0.8, own * 0.9).at(0.34 * h * t * t + 0.35 * r * Math.sin(k * 2.3), h * t, 0.3 * r * Math.cos(k * 1.7)); });
   b.clay(fuse(r * 0.5, ...parts).uneven(r * 0.16, r * 0.6, Math.floor(b.random() * 99), 2), { color, kind: 'plain', wear: -0.3, ghost: true }, { cell: r * 0.2, error: r * 0.03, care: 0.5 });
+}
+// --- A market -----------------------------------------------------------------------------------------------------
+
+/** Cloth of several pieces stretched between four ropes: front left, front right, back right, back left. */
+export function patched(b: Builder, corners: [P3, P3, P3, P3], tints: readonly number[], sag = 0.5, { patches = 3, ropes = 0.35 }: { patches?: number; ropes?: number } = {}): void {
+  const [a, c, d, e] = corners.map((p) => new THREE.Vector3(...p)), n = tints.length, phase = b.random() * 9;
+  const at = (u: number, v: number, off = 0): P3 => {
+    // Its edges are drawn in between the corners, its belly hangs and ripples toward them.
+    const hold = 0.075, s = u + (0.5 - u) * 4 * hold * v * (1 - v) * 2, t = v + (0.5 - v) * 4 * hold * u * (1 - u) * 2, p = a.clone().lerp(c, s).lerp(e.clone().lerp(d, s), t);
+    return [p.x, p.y + off - sag * 16 * s * (1 - s) * t * (1 - t) * 0.7 - 0.05 * Math.sin(u * 13 + phase) * Math.sin(v * Math.PI) * (0.4 + 0.6 * Math.abs(v - 0.5)), p.z];
+  };
+  const lines = Array.from({ length: n + 1 }, (_, k) => (k === 0 || k === n ? k / n : k / n + b.between(-0.03, 0.03)));
+  for (let k = 0; k < n; k++) { const tone = tinted(b, tints[k], 0.05), look: Look = { color: tone, kind: 'cloth', wear: 0.18, ghost: true }; b.sheet((u, v) => at(lines[k] + (lines[k + 1] - lines[k]) * u, v), 3, 12, 0.016, look, { ...look, color: mixed(tone, 0xffffff, 0.06) }); }
+  for (let k = 1; k < n; k++) b.tube(Array.from({ length: 11 }, (_, i) => at(lines[k], i / 10, 0.004)), 0.013, 4, { color: mixed(tints[k], 0x3a2418, 0.35), kind: 'cloth', ghost: true, fine: true });
+  for (let k = 0; k < patches; k++) { const u0 = b.between(0.12, 0.7), v0 = b.between(0.12, 0.7), w = b.between(0.1, 0.17), h = b.between(0.1, 0.2), lean = b.between(-0.03, 0.03); for (const up of [1, -1]) b.sheet((u, v) => at(u0 + (up > 0 ? u : 1 - u) * w + lean * v, v0 + v * h, up > 0 ? 0.012 : -0.024), 3, 3, 0.004, { color: tinted(b, b.pick([0xb8604a, 0xd9b36a, 0x7d94a8, 0xe6d6bd, 0x8f9a5a]), 0.05), kind: 'cloth', ghost: true, fine: true }); }
+  // A rope sewn in the hem; an eye and a knot at each corner.
+  for (const side of [(t: number) => at(t, 0), (t: number) => at(1, t), (t: number) => at(1 - t, 1), (t: number) => at(0, 1 - t)]) b.tube(Array.from({ length: 10 }, (_, k) => side(k / 9)), 0.017, 5, { color: 0xb08a58, kind: 'straw', ghost: true });
+  const middle = a.clone().add(c).add(d).add(e).multiplyScalar(0.25);
+  for (const corner of [a, c, d, e]) { const away = corner.clone().sub(middle).setY(0).normalize().multiplyScalar(ropes); b.tube([[corner.x, corner.y, corner.z], [corner.x + away.x, corner.y + ropes * 0.18, corner.z + away.z]], 0.014, 5, { color: 0xb08a58, kind: 'straw', ghost: true }); }
+}
+const zig = (t: number): number => { const k = (((t % 1) + 1) % 1); return Math.abs(k * 2 - 1) * 2 - 1; };
+/** Hung from y = 0, seen from both sides: bands, and the broken line of the old water round. */
+export function rug(b: Builder, w: number, h: number, bands: readonly number[], mark: number = H.chevron, { teeth = 4, folds = 0.05, fringe = true }: { teeth?: number; folds?: number; fringe?: boolean } = {}): void {
+  const n = bands.length, phase = b.random() * 9, at = (u: number, y: number, off = 0): P3 => [(u - 0.5) * w, y - 0.03 * Math.sin(u * Math.PI) * (1 + y / h), folds * Math.sin(u * 8 + phase) * (0.35 - y / h) + 0.02 * Math.sin(y * 5 + phase) + off];
+  for (let k = 0; k < n; k++) b.sheet((u, v) => at(u, -((k + 1 - v) / n) * h), Math.max(9, Math.round(w * 5)), 2, 0.018, { color: tinted(b, bands[k], 0.04), kind: 'cloth', wear: 0.12, ghost: true });
+  for (const [row, tall] of [[0.3, 0.1], [0.62, 0.1]]) for (const s of [1, -1]) b.sheet((u, v) => { const q = s > 0 ? u : 1 - u; return at(0.04 + q * 0.92, -row * h + zig(q * teeth) * h * 0.075 + (0.5 - v) * tall * h, s > 0 ? 0.02 : -0.036); }, teeth * 4, 1, 0.004, { color: mark, kind: 'cloth', ghost: true, fine: s < 0 });
+  if (fringe) for (let k = 0; k < Math.round(w / 0.07); k++) { const u = (k + 0.5) / Math.round(w / 0.07), p = at(u, -h); b.tube([p, [p[0] + b.between(-0.02, 0.02), p[1] - 0.09, p[2] + b.between(-0.01, 0.01)]], 0.011, 4, { color: 0xe6d6bd, kind: 'straw', ghost: true, fine: true }, false); }
+}
+/** Shade for one, its hem at y = 0 or so: gores of two cloths over eight ribs, a fringe. `pole`: m, down to the hand. */
+export function parasol(b: Builder, r = 0.8, a: number = H.red, c: number = H.ivory, pole = 1.2, up = 0): void {
+  const n = 8, rise = r * 0.42, at = (t: number, v: number): P3 => { const x = r * v * (1 - 0.06 * Math.sin((t * n % 1) * Math.PI) * v); return [Math.sin(t * TAU) * x, rise * (1 - v ** 1.7) - 0.05 * Math.sin((t * n % 1) * Math.PI) * v * v, Math.cos(t * TAU) * x]; };
+  for (let k = 0; k < n; k++) {
+    b.sheet((u, v) => at((k + u * 0.9995) / n, 1 - v * 0.98), 3, 6, 0.014, { color: tinted(b, k % 2 ? c : a, 0.05), kind: 'cloth', wear: 0.15, ghost: true });
+    b.sheet((u, v) => { const p = at((k + u * 0.9995) / n, 1), hang = 0.13 * (1 - v) * (0.65 + 0.35 * Math.sin(u * Math.PI)); return [p[0] * (1 + 0.02 * (1 - v)), p[1] - hang, p[2] * (1 + 0.02 * (1 - v))]; }, 4, 1, 0.012, { color: tinted(b, k % 2 ? a : c, 0.05), kind: 'cloth', ghost: true });
+    b.tube([[0, rise * 0.55, 0], ...[0.5, 0.95].map((v) => { const p = at(k / n, v); return [p[0], p[1] - 0.03, p[2]] as P3; })], 0.011, 4, { ...WOOD, fine: true });
+  }
+  b.tube([[0, rise + 0.08 + up, 0], [0, -pole, 0]], 0.022, 7, WOOD);
+  b.at([0, rise, 0], 0, () => b.lathe([[0.05, 0], [0.045, 0.05], [0.02, 0.09], [0, 0.1]], 8, { color: H.brass, kind: 'metal', ghost: true }));
+}
+/** An open box of thin boards, full to the brim of `fill`. */
+export function bin(b: Builder, w = 0.62, d = 0.44, h = 0.3, fill: () => void = () => {}, color: number = 0xa5733f): void {
+  const board = (at: P3, yaw: number, long: number, high: number): void => b.at(at, yaw, () => b.slab([[-long / 2, 0], [long / 2, 0], [long / 2, high], [-long / 2, high]], 0.026, { color: tinted(b, color, 0.12), kind: 'wood', wear: 0.12, bevel: 0.007, ghost: true }));
+  for (const y of [0.02, 0.53]) for (const s of [-1, 1]) { board([0, y * h, s * d / 2 - 0.013], b.between(-0.01, 0.01), w, h * 0.45); board([s * w / 2 - 0.013, y * h, 0], Math.PI / 2, d - 0.03, h * 0.45); }
+  for (const x of [-1, 1]) for (const z of [-1, 1]) b.at([x * (w / 2 - 0.035), h / 2 - 0.01, z * (d / 2 - 0.035)], 0, () => b.box(0.04, h + 0.02, 0.04, { color, kind: 'wood', bevel: 0, ghost: true }));
+  b.at([0, h * 0.3, 0], 0, () => b.box(w - 0.05, h * 0.58, d - 0.05, { color: H.dark, kind: 'wood', bevel: 0 }));
+  b.at([0, h * 0.62, 0], 0, fill);
+}
+/** Round fruit in one layer over a hump, in a rectangle. */
+export function pile(b: Builder, w: number, d: number, r: number, colors: readonly number[], hump = 0.1): void {
+  const nx = Math.max(1, Math.round((w - r) / (r * 1.86))), nz = Math.max(1, Math.round((d - r) / (r * 1.86)));
+  b.at([0, -0.02, 0], 0, () => b.box(w * 0.96, 0.03 + hump * 0.4, d * 0.96, { color: 0x4a3024, kind: 'plain', bevel: 0.01, ghost: true }));
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+    const u = (i + 0.5) / nx - 0.5, v = (j + 0.5) / nz - 0.5, own = r * b.between(0.88, 1.1), y = hump * (1 - 4 * u * u) * (1 - 3 * v * v) + b.between(-0.1, 0.25) * r;
+    b.at([u * (w - r) + b.between(-0.25, 0.25) * r, y, v * (d - r) + b.between(-0.25, 0.25) * r], b.random() * 6, () => { b.lathe([[0, 0], [own * 0.8, own * 0.35], [own, own * 0.95], [own * 0.68, own * 1.6], [own * 0.12, own * 1.78]], 8, { color: tinted(b, b.pick(colors), 0.12), kind: 'plain', ghost: true }); if (!b.far && b.random() < 0.4) b.blade([0, own * 1.7, 0], 0, 0.5, own * 1.1, own * 0.6, 0.8, H.deep, H.leaf, 2); }, b.between(-0.3, 0.3));
+  }
+}
+/** Two trestles and planks, the top at y = 0.78 or `h`. */
+export function trestle(b: Builder, w: number, d = 0.7, h = 0.78, color: number = H.wood): void {
+  b.at([0, h, 0], 0, () => planks(b, w, d, color, 0.2, 0.05));
+  for (const s of [-1, 1]) { const x = s * (w / 2 - 0.22); timber(b, [x, h - 0.09, -d / 2 + 0.04], [x, h - 0.09, d / 2 - 0.04], 0.07, 0.08, { ...WOOD, color }); for (const z of [-1, 1]) timber(b, [x + s * 0.05, 0, z * (d / 2)], [x, h - 0.08, z * 0.08], 0.06, 0.07, { ...WOOD, color }); timber(b, [x, h * 0.34, -d * 0.34], [x, h * 0.34, d * 0.34], 0.045, 0.05, { ...WOOD, color }); }
+}
+/** Leaning or hung, its handle up along y, its iron at the foot. */
+export function tool(b: Builder, kind: 'rake' | 'spade' | 'fork' | 'crook', long = 1.25): void {
+  b.tube([[0, 0.1, 0], [0.008, long * 0.55, 0.01], [0, long, 0]], 0.02, 7, { color: tinted(b, 0xa9743f), kind: 'wood', ghost: true });
+  if (kind === 'spade') b.at([0, 0.13, 0], 0, () => b.slab([[-0.09, 0], [-0.085, -0.17], [0, -0.25], [0.085, -0.17], [0.09, 0]], 0.018, { ...IRON, color: 0x6f6a68, bevel: 0.006 }));
+  if (kind === 'rake') { b.at([0, 0.09, 0], 0, () => b.box(0.36, 0.035, 0.04, { ...WOOD, bevel: 0.008 })); for (let k = 0; k < 6; k++) b.tube([[-0.15 + k * 0.06, 0.1, 0], [-0.15 + k * 0.06, 0.0, 0.03]], 0.009, 4, { ...IRON, fine: true }); }
+  if (kind === 'fork') for (const x of [-0.07, 0, 0.07]) b.tube([[0, 0.18, 0], [x, 0.11, 0.01], [x, -0.1, 0.02]], 0.011, 5, IRON);
+  if (kind === 'crook') b.tube([[0, long - 0.02, 0], [0.02, long + 0.1, 0], [0.1, long + 0.15, 0], [0.16, long + 0.08, 0]], 0.018, 6, { ...WOOD, color: 0xa9743f });
+}
+/** Its spout toward +x. */
+export function watering(b: Builder, s = 1, color = 0x7f9aa0): void {
+  const tin: Look = { color, kind: 'metal', wear: 0.2, ghost: true };
+  b.lathe([[0.11 * s, 0], [0.12 * s, 0.01], [0.115 * s, 0.2 * s], [0.1 * s, 0.22 * s], [0.06 * s, 0.21 * s], [0, 0.19 * s]], 14, tin);
+  b.tube([[0.1 * s, 0.05 * s, 0], [0.22 * s, 0.15 * s, 0], [0.3 * s, 0.26 * s, 0]], 0.018 * s, 6, tin);
+  b.at([0.31 * s, 0.27 * s, 0], 0, () => b.lathe([[0.018 * s, -0.03 * s], [0.05 * s, 0.01 * s], [0, 0.02 * s]], 9, tin), 0, -0.8);
+  b.tube(curve([[-0.1 * s, 0.06 * s, 0], [-0.2 * s, 0.16 * s, 0], [-0.12 * s, 0.3 * s, 0], [0.04 * s, 0.31 * s, 0], [0.07 * s, 0.21 * s, 0]], 12), 0.013 * s, 5, tin);
+}
+/** Two pans under a beam, hung from the origin; it leans to one side. */
+export function scales(b: Builder, w = 0.55, lean = 0.14): void {
+  const brass: Look = { color: H.brass, kind: 'metal', wear: 0.15, ghost: true };
+  b.tube([[0, 0, 0], [0, -0.14, 0]], 0.012, 5, brass);
+  b.at([0, -0.16, 0], 0, () => { b.tube([[-w / 2, 0, 0], [0, 0.02, 0], [w / 2, 0, 0]], 0.014, 6, brass); }, 0, lean);
+  for (const s of [-1, 1]) { const x = (s * w * Math.cos(lean)) / 2, y = -0.16 + (s * w * Math.sin(lean)) / 2; b.at([x, y, 0], 0, () => { for (let k = 0; k < 3; k++) { const a = (k / 3) * TAU; b.tube([[0, 0, 0], [Math.sin(a) * 0.12, -0.32, Math.cos(a) * 0.12]], 0.005, 4, brass); } b.at([0, -0.36, 0], 0, () => b.lathe([[0.02, 0], [0.09, 0.01], [0.135, 0.045], [0.12, 0.045], [0, 0.02]], 14, brass)); }); }
 }
 export { boards, curve, timber, IRON, WOOD };
