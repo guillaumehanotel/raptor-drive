@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CLOUD_SHADE_GLSL } from '../clouds';
 import { dimSun } from '../ground';
 import { link, noiseMap, receiveVolume, type Mood } from './material';
-import { SKINS, SKIN_GLSL, loadSkins } from './skins';
+import { SKINS, SKIN_GLSL, loadSkins, skinSide } from './skins';
 
 /** What lies on the floor at a place, 0..1 each: paving stones (0 = bare earth), water it has drunk, sand blown in, wheels that passed. */
 export type Lay = [paving: number, damp: number, sand: number, ruts: number];
@@ -30,7 +30,7 @@ export function layGround(shader: THREE.WebGLProgramParametersWithUniforms, mood
   shader.fragmentShader = `varying vec3 vFloor;\nvarying vec3 vFloorWay;\nuniform sampler2D uNoise;\nuniform vec3 uSand, uPavingTint, uEarthTint;\nuniform vec2 uRows;\nuniform float uMoss, uLife, uSandy;\n${SKIN_GLSL}\n${shader.fragmentShader}`
     .replace('#include <alphatest_fragment>', `
       vec3 floorLean = vec3(0.0), floorWay = normalize(vFloorWay);
-      float floorRough = 0.95, floorHollow = 1.0, floorAway = length(vViewPosition), floorClose = 1.0 - smoothstep(60.0, 85.0, floorAway);
+      float floorRough = 0.95, floorHollow = 1.0, floorAway = length(vViewPosition), floorClose = 1.0 - smoothstep(${skinSide() < 1024 ? '26.0, 38.0' : '60.0, 85.0'}, floorAway);
       {
         vec4 lay = clamp(${lay}, 0.0, 1.0);
         float steep = ${steep};

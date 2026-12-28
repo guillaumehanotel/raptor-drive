@@ -4,7 +4,7 @@ import { dimSun } from '../ground';
 import { linkSky } from '../sky';
 import { BREEZE } from '../wind';
 import { type Lamp } from './mesh';
-import { SKINS, SKIN_GLSL, loadSkins } from './skins';
+import { SKINS, SKIN_GLSL, loadSkins, skinSide } from './skins';
 import type { VolumeOrder } from './volume';
 
 /** What a place is going through: shared by its walls, its plants and its lamps, and changed at any moment for nothing. */
@@ -175,7 +175,7 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
         int kind = int(vTraits.x * 16.0 + 0.5);
         vec3 flatWay = normalize(vFacing), facing = normalize(turned * flatWay);
         float away = length(vViewPosition), edge = vTraits.z, piece = floor(vTraits.w * 255.0 + 0.5) / 255.0;
-        float close = 1.0 - smoothstep(48.0, 62.0, away);
+        float close = 1.0 - smoothstep(${skinSide() < 1024 ? '22.0, 32.0' : '48.0, 62.0'}, away); // a small machine draws the relief less far
         vec3 paint = pow(vTint.rgb, vec3(2.2)), tone0 = paint;
         float wear = clamp(vTint.a * 0.75 + uGrime * 0.55, 0.0, 1.0);
         float upright = 1.0 - smoothstep(0.35, 0.7, abs(facing.y)), lum = dot(paint, vec3(0.25, 0.65, 0.1));
@@ -321,7 +321,7 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
             if (kind == 4 || kind == 12) {
               paint *= 0.88 + 0.24 * fract(piece * 7.0);
               paint = mix(paint, paint * vec3(0.7, 0.6, 0.56), smoothstep(0.55, 0.85, coat.tone.r) * (0.12 + 0.35 * wear));
-              float share = (0.05 + 0.6 * wear) * edge * edge + wear * 0.05, left = coat.tone.a - share, over = smoothstep(0.0, 0.03, left);
+              float share = (0.05 + 0.6 * wear) * edge * edge, left = coat.tone.a - share + 0.05 * (1.0 - edge), over = smoothstep(0.0, 0.03, left);
               paint = mix(mix(paint * 1.35, kind == 4 ? vec3(0.8, 0.62, 0.42) : vec3(0.62, 0.3, 0.17), 0.45) * value, paint, over);
               lean += coat.push * 0.35 * over * (1.0 - smoothstep(0.0, 0.08, left)) * close;
               paint = mix(paint, paint * 1.3 + 0.03, worn * 0.5 * over);

@@ -1,3 +1,4 @@
+import { layGround } from '../architecture/ground';
 import type { Mood } from '../architecture/material';
 import { receiveVolume } from '../architecture/material';
 import type { Part } from './contract';
@@ -8,7 +9,7 @@ import type { Mode, Stage } from './stage';
 /** The ground takes the shade of the roofs and the light of the lamps. Before the first image. */
 export function shadeGround(ground: LabGround, mood: Mood): void {
   const { material } = ground, before = material.onBeforeCompile, key = material.customProgramCacheKey.call(material);
-  material.onBeforeCompile = (shader, renderer) => { before.call(material, shader, renderer); receiveVolume(shader, mood); };
+  material.onBeforeCompile = (shader, renderer) => { before.call(material, shader, renderer); layGround(shader, mood, { lay: 'vec4(0.0, 0.5 * vKind.w, 0.0, 0.0)', steep: 'vKind.x' }); receiveVolume(shader, mood); };
   material.customProgramCacheKey = () => `${key}-volume`;
   material.defines = { ...material.defines, LAMPLIT: 1 };
   material.needsUpdate = true;
