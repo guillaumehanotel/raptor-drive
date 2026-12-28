@@ -146,8 +146,10 @@ export class Character {
     controller.computeColliderMovement(this.collider, want, EXCLUDE_SENSORS, SEEN, this.meets);
     controller.computedMovement(moved);
     // On a flat plank Rapier sometimes stumbles over the floor itself and gives nothing back: once more, a hair higher.
-    if (wasGrounded && Math.hypot(moved.x, moved.z) < 0.2 * Math.hypot(want.x, want.z) && !this.walled()) {
-      want.y += 0.004;
+    // On one that goes down it stumbles all the way, and he slips off it: there he goes along first, and down after, held to it.
+    const sinks = carry.y < 0;
+    if (wasGrounded && Math.hypot(moved.x, moved.z) < (sinks ? 0.97 : 0.2) * Math.hypot(want.x, want.z) && !this.walled()) {
+      want.y = sinks ? 0.004 : want.y + 0.004;
       controller.computeColliderMovement(this.collider, want, EXCLUDE_SENSORS, SEEN, this.meets);
       controller.computedMovement(moved);
     }
