@@ -27,6 +27,6 @@ export const UPDRAFTS: readonly Updraft[] = [
 export interface Ledge { name: string; at: P3; r: number }
 export const LEDGES: readonly Ledge[] = [
   { name: 'the corniche', at: beside(along(-15), -EDGE + 2).at, r: 2.5 }, { name: 'the café', at: from([CAFE.x, CAFE.y, CAFE.z], CAFE.yaw, [-1.2, 0, 1.4]), r: 1.4 }, { name: 'the quay of the lift', at: beside(along(LIFT.x), -3.9, 0.05).at, r: 1.4 },
-  ...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({ name: `ledge ${k + 1} of the morning`, at: onTerrace(k, 0.25, 0.68), r: 1.8 })),
+  ...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({ name: `ledge ${k + 1} of the morning`, at: k === 1 ? onTerrace(1, 0.6, 0.55) : k === 6 ? [-46.8, -18.4, -10.7] as P3 : onTerrace(k, 0.25, 0.68), r: k === 1 ? 1.2 : k === 6 ? 0.9 : 1.8 })),
   { name: 'the balcony of the tavern', at: onBridge(52.9, 0, 6.2), r: 0.9 }, { name: 'the street of the bridge', at: onBridge(40, 0, -0.6), r: 2.4 },
 ];

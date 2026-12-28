@@ -137,6 +137,8 @@ export function round(b: Builder): void {
   // Around it a bench; a balustrade along the void.
   for (let k = 0; k < 9; k++) { const a = (k / 9) * Math.PI * 2; b.at([tx + Math.cos(a) * 1.15, ty, tz + Math.sin(a) * 1.15], -a + Math.PI / 2, () => stone(b, 0.76, 0.42, 0.42, { color: tinted(b, 0xe2c4a0, 0.06), kind: 'stone', wear: 0.15 })); }
   edge(b, 6, -0.6, 3.0, 0); spill(b, 6, 1.2, 1.8, 2.6);
+  // Whoever comes down running is stopped before the void.
+  lowWall(b, [[-50.3, -18.4, -9.75], [-48.2, -18.4, -9.2], [-46.4, -18.4, -9.05], [-45.1, -18.4, -9.45]], { h: 0.66, gaps: 0, deep: 0.8 });
   for (const [u, v] of [[0.8, 0.25], [0.0, 0.8]]) at(b, 6, u, v, u, () => pot(b, 0.3, 0.52, 0x9a6a48, 'agave'));
   at(b, 6, -0.5, 0.42, 0.25, () => home(b, { w: 3, h: 2.6, d: 2.6, color: 0xe8b898, eyes: [{ x: 0, y: 0, kind: 'door', color: TONE.indigo, }, { x: 0, y: 1, kind: 'slit', side: true, lit: 1 }], top: 'garden' }));
 }

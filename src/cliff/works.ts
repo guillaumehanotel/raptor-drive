@@ -4,7 +4,7 @@ import { cafe, catwalk, lift, rim, verge } from './corniche';
 import { deckNorth, deckSouth, laundry, tavern } from './deck';
 import { dens, gardens } from './dens';
 import { hanging, keeper, mender } from './east';
-import { floor, horizon } from './far';
+import { farLife, floor, horizon } from './far';
 import { grocer } from './grocer';
 import { heights, middle, post, round, stairways, twoDoors, wheel, wheelhouse } from './morning';
 import { CATWALK, POST, WHEEL } from './plan';
@@ -15,9 +15,9 @@ import { yards } from './yards';
 
 /** All that is built in the gorge, by the name of its file (after `cliff.`). */
 export const WORKS: Record<string, Source> = {
-  bridge: { draw: aqueduct }, floor: { draw: floor }, horizon: { draw: (b) => { horizon(b); hamlet(b); b.at([-352, 0, -52], 1.45, () => viaduct(b)); } },
+  bridge: { draw: aqueduct }, floor: { draw: floor }, horizon: { draw: (b) => { horizon(b); hamlet(b); farLife(b); b.at([-352, 0, -52], 1.45, () => viaduct(b)); } },
   // The same without the rocks of the skyline, for a country that has its own.
-  beyond: { draw: (b) => { hamlet(b); b.at([-352, 0, -52], 1.45, () => viaduct(b)); } },
+  beyond: { draw: (b) => { hamlet(b); farLife(b); b.at([-352, 0, -52], 1.45, () => viaduct(b)); } },
   grocer: { draw: grocer }, porch: { draw: porch }, cafe: { draw: cafe }, lift: { draw: lift },
   'deck-south': { draw: deckSouth }, tavern: { draw: tavern }, 'deck-north': { draw: deckNorth }, laundry: { draw: laundry },
   'dens-west': { draw: dens(0, 10) }, 'dens-east': { draw: dens(10, 20) },

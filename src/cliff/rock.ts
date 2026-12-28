@@ -94,7 +94,7 @@ function dug(x: number, y: number, z: number): number {
 }
 
 /** Down the river, beyond the bridge: middle, half sizes, height of its top, the wall it comes from. */
-const SPURS: readonly { x: number; z: number; a: number; b: number; top: number; from: 'south' | 'north' }[] = [
+export const SPURS: readonly { x: number; z: number; a: number; b: number; top: number; from: 'south' | 'north' }[] = [
   { x: -192, z: -104, a: 22, b: 40, top: 6, from: 'north' }, { x: -258, z: 26, a: 26, b: 46, top: -6, from: 'south' }, { x: -335, z: -92, a: 32, b: 48, top: 16, from: 'north' }, { x: -420, z: 58, a: 36, b: 60, top: 6, from: 'south' },
 ];
 export type Side = 'south' | 'north' | 'needle' | 'all';
