@@ -4,9 +4,9 @@ import { noiseMap, type Mood } from '../architecture/material';
 
 /**
  * Falls from very high: `wide` at the lip, parted in three strands that spread, fray and break into clots, and the mist where
- * they land. `sprays`: that mist alone, where nearer falls strike. Crossed ribbons, one mesh for them all.
+ * they land. `sprays`: that mist alone, where nearer falls strike, or the smoke of a chimney. `life`: 0..1, how much of it all there is. Crossed ribbons, one mesh for them all.
  */
-export function threads(mood: Mood, list: readonly { from: P3; to: number; wide: number }[], sprays: readonly { at: P3; wide: number; tall: number }[] = []): THREE.Mesh {
+export function threads(mood: Mood, list: readonly { from: P3; to: number; wide: number }[], sprays: readonly { at: P3; wide: number; tall: number; smoke?: boolean }[] = [], life: THREE.IUniform<number> = mood.uniforms.uLife): THREE.Mesh {
   const position: number[] = [], along: number[] = [], index: number[] = [], ROWS = 14;
   const ribbon = (rows: number, seed: number, at: (t: number, side: number) => P3, how: (t: number) => [down: number, share: number]) => {
     const first = position.length / 3;
@@ -23,7 +23,11 @@ export function threads(mood: Mood, list: readonly { from: P3; to: number; wide:
     }
     mist([x, to - 0.2, z], wide * 1.5, 7.5, out);
   }
-  for (const { at, wide, tall } of sprays) mist(at, wide, tall, Math.atan2(at[0], at[2]));
+  for (const { at, wide, tall, smoke } of sprays) {
+    if (!smoke) { mist(at, wide, tall, Math.atan2(at[0], at[2])); continue; }
+    // It leans a little, always the same way: there is one wind for the whole town.
+    for (const turn of [0.3, 1.87]) ribbon(6, (at[0] + at[2] + turn) % 5, (t, side) => { const w = wide * (0.22 + 0.78 * t) * side; return [at[0] + Math.cos(turn) * w + 0.32 * tall * t * t, at[1] + tall * t, at[2] + Math.sin(turn) * w + 0.12 * tall * t]; }, (t) => [t * tall, 4 + t]);
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   g.setAttribute('along', new THREE.Float32BufferAttribute(along, 4));
@@ -31,12 +35,16 @@ export function threads(mood: Mood, list: readonly { from: P3; to: number; wide:
   g.computeBoundingSphere();
   const material = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, color: 0xf0fbfb });
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uNoise: { value: noiseMap() }, uClock: mood.uniforms.uClock, uLife: mood.uniforms.uLife });
+    Object.assign(shader.uniforms, { uNoise: { value: noiseMap() }, uClock: mood.uniforms.uClock, uLife: life });
     shader.vertexShader = `attribute vec4 along;\nvarying vec4 vAlong;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n vAlong = along;').replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);');
     // Along a strand: x across, y the metres fallen, w from the lip to where it breaks. From 2 on, the mist.
     shader.fragmentShader = `varying vec4 vAlong;\nuniform sampler2D uNoise;\nuniform float uClock, uLife;\n${shader.fragmentShader}`.replace('#include <color_fragment>', `
       float t = vAlong.w;
-      if (t > 1.9) {
+      if (t > 3.9) {
+        float up = t - 4.0, curl = texture2D(uNoise, vec2(vAlong.x * 0.09 + vAlong.z, vAlong.y * 0.05 - uClock * 0.045)).r;
+        diffuseColor.a = uLife * 0.6 * smoothstep(0.0, 0.08, up) * (1.0 - up) * smoothstep(1.0, 0.2, abs(vAlong.x) + (curl - 0.5) * 1.9);
+        diffuseColor.rgb = vec3(0.86, 0.82, 0.8);
+      } else if (t > 1.9) {
         float up = 3.0 - t, puff = texture2D(uNoise, vec2(vAlong.x * 0.12 + vAlong.z, up * 0.16 - uClock * 0.05)).r;
         diffuseColor.a = uLife * 0.5 * smoothstep(1.0, 0.1, length(vec2(vAlong.x, up * 1.05)) + (puff - 0.5) * 0.8);
       } else {
@@ -52,5 +60,6 @@ export function threads(mood: Mood, list: readonly { from: P3; to: number; wide:
   };
   const mesh = new THREE.Mesh(g, material);
   mesh.renderOrder = 3;
+  mesh.name = 'threads';
   return mesh;
 }

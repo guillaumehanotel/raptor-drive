@@ -256,7 +256,7 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
             // A little light gathered by the ripples dances on it.
             bed *= 1.0 + 1.1 * smoothstep(0.035, 0.0, abs(level - 0.5)) * around.z * calm;
             vec3 left = exp(-way * vec3(2.3, 0.85, 0.8)) * calm;
-            paint = mix(paint * vec3(0.55, 0.72, 0.68) * (0.88 + 0.4 * smoothstep(0.38, 0.62, level)), bed, left);
+            paint = mix(paint * vec3(0.42, 0.53, 0.52) * (0.88 + 0.4 * smoothstep(0.38, 0.62, level)), bed, left);
             rough = 0.05;
           }
         } else if (kind != 6) {
@@ -292,6 +292,7 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
           if (kind != 1 && kind != 5 && kind != 7) paint = mix(vec3(lum), paint, 0.92);
 
           if (kind == 0) { // lime on adobe
+            value = mix(value, 1.0, 0.4 * uBounce * (1.0 - around.z));
             paint *= mix(1.0, value, 1.05) * drift * (0.84 + 0.34 * broad.g) * mix(0.88, 1.1, smoothstep(0.3, 0.68, other.g));
             // Bleached where the sky sees it, a repair here and there of a slightly other mix.
             paint = mix(paint, mix(vec3(dot(paint, vec3(0.33))), vec3(1.0, 0.93, 0.8), 0.35) * 1.12, 0.16 * around.z * smoothstep(0.35, 0.75, broad.r));
@@ -457,7 +458,7 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
           if (kind == 8 && vTint.a <= 0.95) {
             float house = smoothstep(0.62, 0.3, mirrored.y) * 0.72, streak = smoothstep(0.5, 0.68, texture2D(uNoise, vec2(dot(vPlace.xz, vec2(0.12, 0.09)), 0.3)).r);
             vec3 wall = uSand * vec3(0.85, 0.62, 0.5) * dot(radiance, vec3(0.3, 0.5, 0.2)) + ${LAMP} * (0.25 + 1.6 * streak) * max(0.0, uPower - 0.22);
-            reflectedLight.indirectSpecular += mix(radiance * vec3(0.45, 0.72, 0.85) * mix(1.0, 0.5, MOONISH), wall, house) * (0.03 + 0.55 * glancing) * (0.35 + 0.65 * around.z);
+            reflectedLight.indirectSpecular += mix(radiance * vec3(0.45, 0.72, 0.85) * mix(1.0, 0.22, MOONISH), wall, house) * (0.03 + 0.55 * glancing) * (0.35 + 0.65 * around.z);
           }
           #endif
         }

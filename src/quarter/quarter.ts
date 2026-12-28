@@ -14,11 +14,13 @@ import { BLOCKS, GROVES, PLANT } from './blocks';
 import { RING, SPRAYS, THREADS } from './collector';
 import { Ensemble, fetchAll, fetchModel } from './ensemble';
 import { HOUSES } from './houses';
-import { approach, COURT, floorLevel, HOLDS, SEATS, SHARP, streetLevel, townLand, WAY } from './plan';
+import { approach, CANAL, COURT, floorLevel, HOLDS, SEATS, SHARP, streetLevel, townLand, WAY } from './plan';
 import { layFloor } from './sculptor';
 import { canalBed, STREET, streetWater } from './street';
 import { threads } from './threads';
 
+/** The horizon of the first hours, and the sky of noon. */
+const PEACH = new THREE.Color(0xffc8a2), PALE = new THREE.Color(0xe9eff2);
 /** The street of the Clock, with what one sees from it: the collector, the ring, the hill and the plain. */
 export class Quarter extends Ensemble {
   static async open(mood: Mood, world: RAPIER.World): Promise<Quarter> {
@@ -44,7 +46,7 @@ export class Quarter extends Ensemble {
     await Promise.all([
       ...ids.map((id) => seated(id).catch((error) => console.warn(id, error))),
       ...away.map((id) => self.part(`street.${id}`, zero, 0, { sharp: SHARP.includes(id) })),
-      self.passers(),
+      self.passers(), self.wake(),
       self.monument(town), self.ring(town), self.hill(),
     ]);
     return self;
@@ -135,9 +137,11 @@ export class Quarter extends Ensemble {
 
     // Toward the tower: hats, baskets and shades, that make the end of the street go on.
     const walk = (who: Who, from: number, to: number, off: number, holds?: Thing, pace = 0.75, back = off, hours: [number, number] = [6.2, 20.6]) => go(who, [[from, off, undefined, 0, holds], [to, off], [to + Math.sign(to - from), (off + back) / 2, 'stand', 3], [to, back], [from, back]], pace, { hours });
-    walk('aubergine.5', 101, 124, 0.9, 'basket', 0.7, -1.6); walk('garlic.2', 101.4, 124.4, 1.7, undefined, 0.7, -0.9); walk('potato.0', 118, 96, -1.9, 'crate', 0.8, 2.7);
-    walk('tomato.2', 126, 166, 2.2, 'basket', 0.8, 0.8); walk('onion.1', 126.6, 166.6, 3.0, undefined, 0.8, 1.6); walk('beet.0', 160, 128, -0.8, 'parasol', 0.6, -1.9, [9, 19]); walk('carrot.4', 146, 112, 0.4, undefined, 0.75, -1.7);
-    walk('pumpkin.1', 138, 176, 1.2, undefined, 0.7, 4.2); walk('leek.5', 172, 134, 3.6, 'watering', 0.75, -1.2); walk('garlic.0', 178, 140, -0.4, 'basket', 0.8, 2.4); walk('mushroom.2', 181, 150, 2.6, undefined, 0.7, 5.0);
+    // Nobody walks at noon who can help it.
+    const FRESH: [number, number] = [5.6, 11.6], COOL: [number, number] = [14.4, 21.4];
+    walk('aubergine.5', 101, 124, 0.9, 'basket', 0.7, -1.6, COOL); walk('garlic.2', 101.4, 124.4, 1.7, undefined, 0.7, -0.9, COOL); walk('potato.0', 118, 96, -1.9, 'crate', 0.8, 2.7);
+    walk('tomato.2', 126, 166, 2.2, 'basket', 0.8, 0.8); walk('onion.1', 126.6, 166.6, 3.0, undefined, 0.8, 1.6); walk('beet.0', 160, 128, -0.8, 'parasol', 0.6, -1.9, [9, 19]); walk('carrot.4', 146, 112, 0.4, undefined, 0.75, -1.7, FRESH);
+    walk('pumpkin.1', 138, 176, 1.2, undefined, 0.7, 4.2); walk('leek.5', 172, 134, 3.6, 'watering', 0.75, -1.2, FRESH); walk('garlic.0', 178, 140, -0.4, 'basket', 0.8, 2.4); walk('mushroom.2', 181, 150, 2.6, undefined, 0.7, 5.0);
     walk('potato.3', 134, 114, 1.6, 'cane', 0.5, -0.4); walk('tomato.1', 182, 156, 4.2, 'basket', 0.8, 0.2); walk('aubergine.2', 152, 184, 0.2, 'parasol', 0.65, -2.6, [9, 19]);
     be('pumpkin.0', [171.2, 1.8], 'talk', [172.4, 1.4]); be('beet.5', [172.4, 1.3], 'laugh', [171.2, 1.8]); be('onion.0', [171.9, 0.4], 'stand', [171.8, 1.6], { holds: 'cane', hours: [6.4, 20.8] });
     be('carrot.1', [117.6, 0.6], 'talk', [118.7, 1.0], { hours: DAY }); be('mushroom.5', [118.7, 1.1], 'scoff', [117.6, 0.6], { holds: undefined, hours: DAY });
@@ -175,6 +179,17 @@ export class Quarter extends Ensemble {
     const { yaw } = COURT, race = ([[8.6, 32.9], [5.9, 43.3], [0.4, 55.4]] as const).map(([y, z]) => ({ at: [Math.sin(yaw) * z, y, Math.cos(yaw) * z] as P3, wide: 1.7, tall: 2.6 }));
     group.add(threads(this.mood, THREADS, [...SPRAYS.map(({ at: [x, y, z], ...one }) => ({ ...one, at: [x, y - foot, z] as P3 })), ...race]));
     to.add(group);
+  }
+  /** What breathes in the first hours: the water of the canal, and the chimneys that have just been lit. */
+  private wake(): void {
+    const list: { at: P3; wide: number; tall: number; smoke?: boolean }[] = [];
+    for (let s = 27; s < 147; s += 3.4) { const [x, z] = WAY.beside(s, CANAL.axis + 0.5 * Math.sin(s * 1.7)); list.push({ at: [x, floorLevel(s, 0) - 0.75, z], wide: 1.9 + 0.5 * Math.sin(s), tall: 1.7 + 0.4 * Math.sin(s * 2.3) }); }
+    for (const [id, x, y, z] of [['bakery', 4.4, 4.7, -4.6], ['four-floors', -0.5, 9.4, -3.9], ['repose', -7.05, 4.2, -2.95], ['pot-house', 1.05, 3.9, -3]] as const) {
+      const seat = SEATS.get(id);
+      if (seat) list.push({ at: [seat.x + Math.cos(seat.yaw) * x + Math.sin(seat.yaw) * z, seat.y + y, seat.z - Math.sin(seat.yaw) * x + Math.cos(seat.yaw) * z], wide: 1.1, tall: 7, smoke: true });
+    }
+    this.breath = threads(this.mood, [], list, this.dawn);
+    this.group.add(this.breath);
   }
   private async ring(to: THREE.Group): Promise<void> {
     const [bay, gate] = await Promise.all([fetchAll('collector.bay'), fetchModel('collector.gate')]), start = WAY.at(0), zero = Math.atan2(start.x, start.z), places: THREE.Matrix4[] = [], up = streetLevel(0) - 0.1;
@@ -276,12 +291,25 @@ export class Quarter extends Ensemble {
     const { x, z } = camera.position, away = Math.hypot(x - this.origin.x, z - this.origin.z), here = 1 - THREE.MathUtils.smoothstep(away, 330, 420);
     if (!here && !this.lit) return;
     this.lit = here > 0;
-    const { uNightFill, uBounce, uAiry } = this.mood.uniforms, night = SKY.uNight.value * here;
+    const { uNightFill, uBounce, uAiry } = this.mood.uniforms, night = SKY.uNight.value * here, { x: east, y: high } = SKY.uSun.value;
+    // The first hours: cool shade, a peach horizon, mist on the canal and smoke over the roofs. At noon the sky pales.
+    const morning = here * THREE.MathUtils.smoothstep(east, 0.02, 0.3) * THREE.MathUtils.smoothstep(high, -0.06, 0.1) * (1 - THREE.MathUtils.smoothstep(high, 0.52, 0.86)), noon = here * THREE.MathUtils.smoothstep(high, 0.93, 0.985);
     uNightFill.value.set(0.062, 0.068, 0.165).multiplyScalar(night);
-    FAR_LIGHT.uTownNight.value.setRGB(0.1, 0.105, 0.2).multiplyScalar(night);
-    uBounce.value = 0.72 * here; uAiry.value = here;
+    uNightFill.value.x += 0.055 * morning; uNightFill.value.y += 0.06 * morning; uNightFill.value.z += 0.17 * morning;
+    this.dawn.value = morning; if (this.breath) this.breath.visible = morning > 0.01;
+    // The daylight writes these when the hour moves: what is still ours is left alone.
+    if (!SKY.uMiddle.value.equals(this.tinted)) {
+      SKY.uMiddle.value.lerp(PEACH, 0.3 * morning).lerp(PALE, 0.2 * noon); SKY.uZenith.value.lerp(PALE, 0.1 * noon);
+      for (const one of [SKY.uHaze, SKY.uNear, SKY.uFar, SKY.uBelt]) one.value.lerp(PEACH, 0.6 * morning).lerp(PALE, 0.25 * noon);
+      this.tinted.copy(SKY.uMiddle.value);
+    }
+    FAR_LIGHT.uTownNight.value.setRGB(0.21, 0.19, 0.29).multiplyScalar(night);
+    uBounce.value = (0.72 - 0.4 * morning) * here; uAiry.value = here * (1 + 1.6 * morning);
   }
   private lit = false;
+  private readonly dawn = { value: 0 };
+  private readonly tinted = new THREE.Color(-1, 0, 0);
+  private breath: THREE.Mesh | null = null;
 
   /** Before the first image. */
   light(): Promise<void> { return this.bake((x, z) => { const near = WAY.locate(x, z, 40); return near ? streetLevel(near.s) : townLand(x, z); }); }
