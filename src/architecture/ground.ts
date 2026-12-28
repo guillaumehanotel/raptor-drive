@@ -70,7 +70,7 @@ export function layGround(shader: THREE.WebGLProgramParametersWithUniforms, mood
             // The paving ends stone by stone: each one is there or not.
             float there = body * smoothstep(0.0, 0.07, paved * 1.7 - 0.85 + (one - 0.5) * 0.7 + (tone.b - 0.6) * 0.5 + 0.12 * (grit - 0.5));
             float ridge = max(0.0, form.z - 0.5) * 2.0;
-            vec3 slab = stones * mix(1.0, tone.r * 2.0, 1.35) * mix(vec3(0.88, 0.96, 1.16), vec3(1.13, 0.99, 0.82), clamp(0.5 + (tone.g - 0.5) * 1.6, 0.0, 1.0));
+            vec3 slab = stones * mix(1.0, tone.r * 2.0, 1.6) * mix(0.72, 1.22, one) * mix(vec3(0.88, 0.96, 1.16), vec3(1.13, 0.99, 0.82), clamp(0.5 + (tone.g - 0.5) * 1.6, 0.0, 1.0));
             slab = mix(slab, slab * 1.12 + vec3(0.016, 0.012, 0.008), clamp(ridge * 0.6, 0.0, 1.0));
             // Where the wheels pass, the stone is polished: paler, its hollows gone. Each lot of stones came from its own quarry.
             slab = mix(slab, stones * mix(1.0, tone.r * 2.0, 0.5) * vec3(1.24, 1.16, 1.06), 0.75 * smoothstep(0.1, 0.6, lay.w));
@@ -84,7 +84,7 @@ export function layGround(shader: THREE.WebGLProgramParametersWithUniforms, mood
             joint = mix(joint, vec3(0.12, 0.17, 0.035) * (0.5 + grit), green);
             slab = mix(slab, slab * vec3(0.72, 0.8, 0.5), green * smoothstep(0.5, 0.25, tone.b) * 0.7);
             vec3 floorLeanSlab = (vec3(uRows.x, 0.0, -uRows.y) * way.x + vec3(-uRows.y, 0.0, -uRows.x) * way.y);
-            floorLean = mix(floorLean, floorLeanSlab * 1.05, max(there, gap));
+            floorLean = mix(floorLean, floorLeanSlab * 1.6, max(there, gap));
             floorHollow = mix(floorHollow, mix(0.4, 1.0, smoothstep(0.12, 0.5, form.z)), max(there, gap));
             ground = mix(mix(ground, joint, gap), slab, there);
             rise = mix(rise, tone.b, max(there, gap));

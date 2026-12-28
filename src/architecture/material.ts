@@ -249,7 +249,7 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
             if (kind != 3 && kind != 5 && kind != 7 && kind != 14 && kind != 15) coat = skinAt(COAT, vec2(kind == 1 || kind == 11 ? 1.6 : 3.4), shift.yx);
             skin.tone = mix(vec4(0.5), skin.tone, close);
             skin.curve = mix(0.5, skin.curve, close);
-            lean = skin.push * how.w * close;
+            lean = skin.push * how.w * (kind == 0 ? 1.45 : 1.2) * close;
           }
           // Two drawings of different lengths: a patch never comes back at the same place.
           vec4 other = texture2D(uNoise, (abs(facing.y) > 0.6 ? vOwn.xz : vec2(vOwn.x + vOwn.z, vOwn.y)) * 0.079 + piece * 5.0);
@@ -262,7 +262,7 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
           if (kind != 1 && kind != 5 && kind != 7) paint = mix(vec3(lum), paint, 0.92);
 
           if (kind == 0) { // lime on adobe
-            paint *= mix(1.0, value, 0.62) * drift * (0.9 + 0.24 * broad.g);
+            paint *= mix(1.0, value, 1.05) * drift * (0.84 + 0.34 * broad.g) * mix(0.88, 1.1, smoothstep(0.3, 0.68, other.g));
             // Bleached where the sky sees it, a repair here and there of a slightly other mix.
             paint = mix(paint, mix(vec3(dot(paint, vec3(0.33))), vec3(1.0, 0.93, 0.8), 0.35) * 1.12, 0.16 * around.z * smoothstep(0.35, 0.75, broad.r));
             float mend = smoothstep(0.62, 0.64, broad.b * 0.5 + 0.35 * coat.tone.r) * step(0.35, wear);
