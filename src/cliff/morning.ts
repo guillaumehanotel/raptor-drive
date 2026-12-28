@@ -3,9 +3,10 @@ import { box, cylinder, fuse } from '../architecture/clay/sdf';
 import type { Builder, Look, P3 } from '../architecture/mesh';
 import { basket, foliage, lantern, main, parcel, pot, valve } from '../quarter/fittings';
 import type { Dweller } from '../quarter/house';
+import { catwalk } from './corniche';
 import { home, lowWall } from './homes';
 import { barrel, copper, DARK, decking, flight, gibbet, IRON, railing, rope, strut, timber, TONE, tresses, WOOD } from './kit';
-import { onTerrace, POST, TERRACES, WHEEL } from './plan';
+import { CATWALK_2, onTerrace, POST, TERRACES, WHEEL } from './plan';
 
 /** Stairs from a place to a higher one, in the frame of the town. */
 const climb = (b: Builder, [ax, ay, az]: P3, [cx, cy, cz]: P3, wide = 1.4, side: -1 | 0 | 1 = 0): void => b.at([ax, ay, az], Math.atan2(-(cx - ax), -(cz - az)), () => flight(b, cy - ay, Math.hypot(cx - ax, cz - az), wide, { side }));
@@ -45,7 +46,7 @@ export function twoDoors(b: Builder): void {
     b.at([0.2, 0.03, 1.1], 0, () => { for (let k = 0; k < 5; k++) b.at([-0.5 + k * 0.25, 0, 0], 0, () => b.box(0.24, 0.03, 1.5 - 0.06 * (k % 2), { color: stripes[k], kind: 'cloth', ghost: true })); });
     b.at([1.15, 1.15, 0.06], 0, () => letterbox(b));
   });
-  edge(b, 2, -0.7, 1.9); spill(b, 2, 0.4, 1.8, 3); spill(b, 2, 1.25, 2.0, 2.4); bush(b, onTerrace(2, 0.6, 0.4), 0.7, 4, 0.25);
+  edge(b, 2, -0.7, 0.0); edge(b, 2, 0.6, 1.9); spill(b, 2, 0.4, 1.8, 3); spill(b, 2, 1.25, 2.0, 2.4); bush(b, onTerrace(2, 0.6, 0.4), 0.7, 4, 0.25);
   // The cellar, on the lowest ledge: the same doors, the other half.
   at(b, 7, -0.1, 0.2, 0.3, () => {
     home(b, { w: 4.4, h: 2.7, d: 3.4, color: 0xdba88c, eyes: [{ x: 0.2, y: 0, w: 1.0, h: 2.0, kind: 'door', color: TONE.indigo }, { x: -1.4, y: 0.95, kind: 'shut', lit: 1 }, { x: 0.3, y: 1.0, kind: 'slit', side: true, lit: 1 }], top: 'garden', cell: 0.1 });
@@ -92,7 +93,9 @@ export function wheel(b: Builder): void {
 export function wheelhouse(b: Builder): void {
   const [x, y, z] = WHEEL.at, wet: Look = { color: 0xc98f72, kind: 'stone', wear: 0.2 };
   b.at([x, y, z], WHEEL.yaw, () => {
-    for (const side of [-1.55, 1.55]) b.clay(fuse(0.15, box(1.5, 14.2, 0.75, 0.1).at(0, -14.2, side), box(2.2, 6, 0.95, 0.12).at(0, -14.2, side), box(1.85, 0.5, 0.95, 0.08).at(0, -5.2, side)).uneven(0.06, 0.5, 3), { color: tinted(b, 0xd9a888, 0.05), wear: 0.25 }, { cell: 0.13 });
+    for (const side of [-1.55]) b.clay(fuse(0.15, box(1.5, 14.2, 0.75, 0.1).at(0, -14.2, side), box(2.2, 6, 0.95, 0.12).at(0, -14.2, side), box(1.85, 0.5, 0.95, 0.08).at(0, -5.2, side)).uneven(0.06, 0.5, 3), { color: tinted(b, 0xd9a888, 0.05), wear: 0.25 }, { cell: 0.13 });
+    // In front, a trestle: one still sees the wheel.
+    for (const s of [-1, 1]) timber(b, [s * 3.6, -13.8, 2.6], [s * 0.15, 0.3, 1.35], 0.34, 0.36, DARK); timber(b, [-2.4, -8.6, 2.2], [2.4, -8.6, 2.2], 0.2, 0.24, DARK); timber(b, [-0.8, -0.1, 1.4], [0.8, -0.1, 1.4], 0.36, 0.4, DARK);
     // The spout: a box of wood on trestles, its mouth over the wheel, a hand's breadth too short.
     for (let k = 0; k < 3; k++) timber(b, [6.6, 5.5, -0.45 + k * 0.45], [1.7, 5.1, -0.45 + k * 0.45], 0.44, 0.1, { ...WOOD, color: 0x6d4a34 }); for (const s of [-0.7, 0.7]) timber(b, [6.6, 5.75, s], [1.7, 5.35, s], 0.1, 0.5, { ...WOOD, color: 0x7a5233 });
     b.at([4.15, 5.42, 0], 0, () => b.box(4.9, 0.05, 1.2, { color: 0x86c4cc, kind: 'water', ghost: true }), 0, 0.082);
@@ -125,6 +128,9 @@ export function stairways(b: Builder): void {
   climb(b, [-37, -24.2, -11], [-43, -18.4, -12], 1.5, 1); climb(b, [-49.5, -18.4, -12.4], [-45.2, -13.6, -15.8], 1.5, -1);
   climb(b, [-40.4, -13.6, -15.8], [-46.4, -7.4, -16.6], 1.5, 1); climb(b, [-53, -7.4, -14.6], [-44.4, 1.6, -19.6], 1.6, -1);
   climb(b, [-38.6, 1.6, -24.4], [-38.2, 4, -27.8], 1.5); climb(b, [-41.4, 1.6, -20.3], [-49.4, 10.5, -23.8], 1.6, 1); climb(b, [-52.4, 10.5, -23.4], [-57.8, 16.5, -28.4], 1.5, -1);
+  // The last two hang from nothing: they go up to the street of the bridge.
+  climb(b, [-62.5, 16.5, -37], [-54.6, 24.8, -39.4], 1.5, -1); climb(b, [-54, 24.8, -40.6], [-66.6, 33, -41.8], 1.5, 1);
+  catwalk(b, CATWALK_2[0], CATWALK_2[1], 1.2, 1.1);
   // Water that comes from the bridge: along the wall, over the houses, down to the spout.
   main(b, [[-30, 13, -46], [-30, 8.4, -42.4], [-29.4, 8.4, -40], [-28.4, 4.8, -39.4], [-28.4, 4.7, -31], [-25.2, 4.6, -30.4], [-25.2, -4.2, -29.4], [-26.4, -4.7, -15.6]], 0.36, { every: 2.4 }); b.at([-25.2, 0.4, -29.1], 0.4, () => valve(b, 0.6, 0.35));
   for (const [x, y, z] of [[-42.4, 1.6, -21.6], [-41.6, -13.6, -16.8], [-46.4, -18.4, -11.4], [-52, 10.5, -21.8], [-50.5, -7.4, -15]] as P3[]) b.at([x, y, z], 0.6, () => { timber(b, [0, 0, 0], [0, 2.3, 0], 0.13, 0.13, DARK); timber(b, [0, 2.2, 0], [0, 2.25, 0.5], 0.08, 0.09, IRON); b.at([0, 2.18, 0.45], 0, () => lantern(b, 0.15, 1.1, 1.4, 9)); });

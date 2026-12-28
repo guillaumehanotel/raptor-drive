@@ -49,7 +49,9 @@ export interface Place { x: number; off: number; up?: number; across?: boolean; 
 export const PLACES: Record<string, Place> = {
   grocer: { x: -12.6, off: 4.5, dug: [[-3.1, 0.3, -2.6, 3.6, 3.4, 5.2], [2.1, 0.3, -2.2, 2.8, 3, 4.4], [-14.1, 0.3, -2, 2.8, 2.8, 4]] },
   porch: { x: -23.4, off: 0, across: true, dug: [[-6.6, 0, 0, 7, 9.4, 5.4], [0, 0, 0, 10, 10.6, 5.4]] },
-  landing: { x: -41, off: 4.6, dug: [[0, 0, -2.4, 7, 6, 5]] },
+  mender: { x: 31, off: 4.7, dug: [[0, 0, -2.4, 7, 4.4, 5], [1.5, 0, 1.6, 19, 6.4, 4.4]] },
+  keeper: { x: -84, off: 4.7, dug: [[0, 0, -2.2, 4, 9.4, 4.6], [0.6, 0, 1.6, 9.5, 9.8, 4.6]] },
+  landing: { x: -40, off: 4.7, dug: [[0, 0, -2.4, 8, 6.4, 5]] },
 };
 /** Its frame: origin and turn. */
 export function placeOf({ x, off, up = 0, across }: Place): { at: P3; yaw: number } {
@@ -61,6 +63,10 @@ export function placeOf({ x, off, up = 0, across }: Place): { at: P3; yaw: numbe
 export const LIFT = { x: -10, z: -4.4, y: 0.05, beam: 14.5 };
 /** The needle of rock with the café, off the corniche: its axis. */
 export const NEEDLE = { x: -6.2, z: -13.2, r: 3.9, y: 0.9 };
+/** The landing of the river, under the hoist of the post. */
+export const QUAY: P3 = [-86, -58.6, -27.2];
+/** From the café to the third ledge: the only way on foot to the Rive du Matin. */
+export const CATWALK_2: [P3, P3] = [[-9.9, 0.97, -10.5], [-27.4, 4.05, -32.4]];
 /** The way the café of the needle looks. */
 export const LEAN = [0.25, 0.968] as const;
 /** The café of the needle: the middle of its opening, and the way it looks. */
@@ -83,18 +89,45 @@ export const TERRACES: readonly Terrace[] = [
   { x: -38, z: -24.5, a: 10, b: 9.5, y: -13.6 },
   { x: -50.5, z: -16.8, a: 8.5, b: 7.2, y: -18.4 },
   { x: -38, z: -17.5, a: 10, b: 7.5, y: -24.2, turn: 0.1 },
+  // Beyond the bridge: a hamlet, on its own spur.
+  { x: -98, z: -55, a: 13, b: 10, y: -14, turn: 0.4 },
 ];
+export const HAMLET = 8;
 
 /** A place of a terrace, by its two axes from −1 to 1. */
 export const onTerrace = (k: number, u: number, v: number, up = 0): P3 => { const { x, z, a, b, y, turn = 0 } = TERRACES[k], c = Math.cos(turn), s = Math.sin(turn); return [x + u * a * c + v * b * s, y + up, z - u * a * s + v * b * c]; };
 /** The wheel of buckets: its axle. The cabin of the post: the middle of its front, and its rope. */
-export const WHEEL = { at: [-32.4, -10.6, -12.2] as P3, yaw: 0.5 }, SPOUT: P3 = [-31, -5.6, -13], POST = { at: [-77, 16.5, -30.4] as P3, yaw: -0.75, rope: 40 };
+export const WHEEL = { at: [-32.4, -10.6, -12.2] as P3, yaw: 0.5 }, /** The houses that hang, up the river. */
+  HANG = { at: [15, 1.5, -47.6] as P3, yaw: 0.34 }, GLASS = { at: [-49, 25.5, -40.2] as P3, yaw: 0.45 }, SPOUT: P3 = [-31, -5.6, -13], POST = { at: [-77, 16.5, -30.4] as P3, yaw: -0.75, rope: 40 };
+
+/**
+ * Homes in the wall itself, sill and size. Without `z` they are set on the first rock met coming from the south; `yaw`
+ * then follows its face. The first ten answer the right of the arrival, the others the walk up the river.
+ */
+export interface Nook { x: number; y: number; w: number; h: number; kind: 'vault' | 'front'; z?: number; yaw?: number }
+export const NOOKS: readonly Nook[] = [
+  { x: -54, y: 2.6, w: 4.2, h: 4.8, kind: 'vault' }, { x: -49.8, y: 6.4, w: 3.2, h: 2.7, kind: 'front' }, { x: -49.1, y: 5.6, z: -29.3, yaw: 1.3, w: 3.4, h: 2.9, kind: 'front' }, { x: -53.6, y: 11, z: -35.9, yaw: 1.13, w: 3.4, h: 4.2, kind: 'vault' },
+  { x: -43.6, y: -6.2, w: 4.8, h: 5.4, kind: 'vault', yaw: 0.7 }, { x: -38.4, y: -4.6, w: 3.6, h: 4.4, kind: 'front', yaw: 0.8 }, { x: -36.4, y: -13.6, z: -25, yaw: 1.2, w: 4.2, h: 4.6, kind: 'vault' }, { x: -46.8, y: -13.2, w: 3.4, h: 2.8, kind: 'front', yaw: 0.6 },
+  { x: -31.2, y: -20.4, w: 4.2, h: 4.8, kind: 'vault', yaw: 0.5 }, { x: -66, y: 8.8, w: 4, h: 4.4, kind: 'vault' },
+  { x: -21, y: 8, w: 4.4, h: 5, kind: 'vault' }, { x: -13.5, y: 13.5, w: 3.6, h: 2.9, kind: 'front' }, { x: -15, y: -4, w: 3.8, h: 4.4, kind: 'front' }, { x: -4, y: 5, w: 5, h: 5.6, kind: 'vault' }, { x: 3, y: 15.5, w: 3.4, h: 2.8, kind: 'front' },
+  { x: 2, y: -8, w: 4.2, h: 4.6, kind: 'vault' }, { x: 31, y: 1, w: 4.6, h: 5.2, kind: 'vault' }, { x: 37, y: 7.5, w: 3.6, h: 4.5, kind: 'front' }, { x: 24, y: 13, w: 3.8, h: 4.4, kind: 'vault' }, { x: 24.5, y: -9, w: 3.6, h: 2.8, kind: 'front' },
+];
 
 // ---- The bridge --------------------------------------------------------------------------------------------------
 
 /** Its south end; its x axis runs to the north, its z axis toward whoever comes along the corniche. */
 export const BRIDGE = { x: -125, z: 24, y: 33, yaw: Math.atan2(0.7958, 0.6055), long: 115.6, wide: 11, piers: [0.7, 19.7, 38.7, 57.7, 76.7, 95.7] as readonly number[], span: 19 };
 export const onBridge = (x: number, y: number, z: number): P3 => { const c = Math.cos(BRIDGE.yaw), s = Math.sin(BRIDGE.yaw); return [BRIDGE.x + x * c + z * s, BRIDGE.y + y, BRIDGE.z - x * s + z * c]; };
+
+/** Where the bridge goes into the plateau: a street cut in the rock, that climbs. Height of its floor, or null. */
+export function cutting(x: number, z: number): number | null {
+  const c = Math.cos(BRIDGE.yaw), s = Math.sin(BRIDGE.yaw), dx = x - BRIDGE.x, dz = z - BRIDGE.z, long = dx * c - dz * s;
+  const side = Math.abs(dx * s + dz * c);
+  // Its mouth is open: no blade of rock left standing on either side.
+  if (side > 6.1 && side < 20 && long > 76 && long < 104) return BRIDGE.y + 1.6 + 0.14 * (side - 6.1) + 9 * ease(96, 104, long);
+  if (side > 6.1 || (long > -2 && long < 80) || long < -48 || long > 150) return null;
+  return BRIDGE.y - 0.25 + (long > 0 ? 9.5 * ease(100, 136, long) : 5.6 * ease(6, 36, -long));
+}
 
 // ---- The land under it all ---------------------------------------------------------------------------------------
 
@@ -108,7 +141,8 @@ export const riverZ = (x: number): number => { const n = northZ(x), s = roadZ(x)
  * Height of the land in the frame of the town, a pure function. It stays behind the sculpted rock: what shows of it is
  * the bed of the river and the plateau. Beyond the town it is the gorge itself, on both sides.
  */
-export function cliffLand(x: number, z: number): number {
+export function cliffLand(x: number, z: number): number { const own = slab(x, z), cut = own > BRIDGE.y - 1 ? cutting(x, z) : null; return cut === null ? own : Math.min(own, cut - 0.35); }
+function slab(x: number, z: number): number {
   const road = roadZ(x), edge = road - EDGE, north = northZ(x), rim = plateau(x, z), off = z - road, near = 1 - ease(150, 250, Math.abs(x + 20));
   // South: the bed, a rise hidden in the rock under the road, the road, the wall behind the houses.
   const deck = roadY(x) - 1.6, bed = BED + 1.4 * Math.min(1, Math.abs(z - riverZ(x)) / 9) ** 2 + 0.5 * Math.sin(x * 0.19 + z * 0.13);

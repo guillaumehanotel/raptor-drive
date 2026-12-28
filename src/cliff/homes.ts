@@ -1,8 +1,8 @@
 import { adobe, stone, tinted, vigas } from '../architecture/clay/masonry';
 import { archway, box } from '../architecture/clay/sdf';
 import type { Builder, Look, P3 } from '../architecture/mesh';
-import { awning, door, foliage, lantern, pot, sash, shutters, towel } from '../quarter/fittings';
-import { copper, DARK, decking, railing, strut, timber, TONE, tresses, WOOD } from './kit';
+import { door, foliage, lantern, pot, sash, shutters, towel } from '../quarter/fittings';
+import { copper, DARK, decking, railing, shade as canopy, strut, timber, TONE, tresses, WOOD } from './kit';
 
 /** An opening of a wall: m along it, m over the floor, sizes. `kind`: a door, a small window, one with shutters. Along the front, or along the side that looks to +x. */
 export interface Eye { x: number; y: number; w?: number; h?: number; kind?: 'door' | 'slit' | 'shut' | 'big'; side?: boolean; /** On the back wall. */ back?: boolean; lit?: number; color?: number }
@@ -33,7 +33,7 @@ export function home(b: Builder, { w, h, d, color = TONE.lime, eyes, top = 'bare
     });
   }
   if (beams) b.at([0, h - 0.62, 0], 0, () => vigas(b, w * 0.86, beams, 0.34, 0.075));
-  if (shade) b.at([shade[0], shade[2], 0.02], 0, () => awning(b, shade[1], { out: 1.15, drop: 0.55, a: TONE.green, c: TONE.cream, hem: 0.2 }));
+  if (shade) b.at([shade[0], shade[2], 0.02], 0, () => canopy(b, shade[1]));
   if (balcony) b.at([balcony[0], balcony[1], 0.55], 0, () => { decking(b, balcony[2], 1.15, { joists: 2 }); railing(b, [[-balcony[2] / 2, 0, -0.5], [-balcony[2] / 2, 0, 0.52], [balcony[2] / 2, 0, 0.52], [balcony[2] / 2, 0, -0.5]], 0.85, 0.3, { solid: false }); for (const x of [-0.36, 0.36]) b.at([0, -0.2, -0.6], 0, () => strut(b, x * balcony[2], 0.9, 0.95, 0.12)); b.at([0.2 * balcony[2], 0.05, 0.58], 0, () => tresses(b, 0.7, 0.8)); });
   if (top === 'garden') { foliage(b, Array.from({ length: Math.round(w * 1.1) }, (_, k) => ({ at: [(-0.42 + (0.84 * (k + 0.5)) / Math.round(w * 1.1)) * w, h + 0.12 + b.between(0, 0.25), -d * b.between(0.12, 0.6)] as P3, r: b.between(0.34, 0.6) })), { low: 0x587a2e, high: 0x9ab53f, leaf: 0.2, thick: 0.9, flower: 0.08, tints: [0xe58a2e, 0xf0cf5a, TONE.tomato] }); b.at([-w * 0.2, h - 0.03, 0.05], 0, () => tresses(b, w * 0.34, 0.9)); }
   if (top === 'pergola') {

@@ -1,10 +1,10 @@
 import { adobe, stone, tinted } from '../architecture/clay/masonry';
 import { archway, box } from '../architecture/clay/sdf';
 import type { Builder, Look, P3 } from '../architecture/mesh';
-import { awning, basket, crate, door, HUE, jug, lantern, main, sack, sash, towel, valve } from '../quarter/fittings';
+import { basket, crate, door, HUE, jug, lantern, main, sack, sash, towel, valve } from '../quarter/fittings';
 import type { Dweller } from '../quarter/house';
 import { gable, home } from './homes';
-import { barrel, DARK, decking, gibbet, IRON, railing, ring, stack, strut, timber, TONE, tresses, WOOD } from './kit';
+import { barrel, DARK, decking, gibbet, IRON, railing, ring, shade, stack, strut, timber, TONE, tresses, WOOD } from './kit';
 import { BRIDGE } from './plan';
 
 /**
@@ -66,7 +66,7 @@ export function tavern(b: Builder): void {
     for (const x of [-3.9, 3.9]) b.at([x, 0, 0], 0, () => gable(b, 3.4, 3.45, d, 1.0));
     b.at([0, 0, -0.3], 0, () => gable(b, 4.6, 6.15, 4.2, 1.25));
     b.at([-1.4, 6.9, -3.3], 0, () => stack(b, 1.6, 0.62));
-    for (const x of [-3.6, 3.6]) { b.at([x, 3.05, 0.02], 0, () => awning(b, 2.4, { out: 0.95, drop: 0.45, a: TONE.green, c: TONE.cream })); b.at([x, 0.72, 0.06], 0, () => tresses(b, 1.7, 1.5, { flower: 0.4 })); }
+    for (const x of [-3.6, 3.6]) { b.at([x, 3.05, 0.02], 0, () => shade(b, 2.4, { out: 0.95, drop: 0.45, a: TONE.green, c: TONE.cream })); b.at([x, 0.72, 0.06], 0, () => tresses(b, 1.7, 1.5, { flower: 0.4 })); }
     // The two clocks: a face for each bank.
     for (const [x, long, turn] of [[-1.55, 0.6, 0.9], [1.55, 1.1, 1.25]]) b.at([x, 4.9, 0.06], 0, () => { b.at([0, 0, 0], 0, () => b.lathe([[0, 0.05], [0.4, 0.05], [0.46, 0.09], [0.52, 0.06], [0.52, 0]], 24, { color: x < 0 ? TONE.pale : TONE.indigo, kind: 'metal', wear: 0.2, ghost: true }), Math.PI / 2); b.at([0, 0, 0.055], 0, () => b.lathe([[0, 0], [0.4, 0]], 24, { color: 0xf0e2c0, kind: 'lamp', glow: 0.35, ghost: true, front: true }), Math.PI / 2); for (let k = 0; k < 12; k++) b.at([Math.sin(k * 0.5236) * 0.33, Math.cos(k * 0.5236) * 0.33 - 0.03, 0.06], 0, () => b.box(0.035, 0.06, 0.02, { color: 0x4a2c20, kind: 'plain', ghost: true, fine: true })); for (const [r, a] of [[0.2, long], [0.3, turn * 3]]) b.tube([[0, 0, 0.085], [Math.sin(a) * r, Math.cos(a) * r, 0.085]], 0.016, 5, { color: 0x4a2c20, kind: 'metal', ghost: true }); });
     // Inside: the bar, from one bank to the other, its gutter, the level laid on it.
@@ -86,7 +86,7 @@ export function tavern(b: Builder): void {
 }
 /** North: the high crane, the tower of water, the hut that smokes, the breach from which the river falls. */
 export function deckNorth(b: Builder): void {
-  rail(b, 58.5, 118, -1); rail(b, 77.5, 81.2, 1); rail(b, 87, 92, 1); rail(b, 104, 118, 1);
+  rail(b, 58.5, 118, -1); rail(b, 77.5, 81.2, 1); rail(b, 104, 118, 1);
   b.at([60.8, 0, 3.4], 0.25, () => crane(b, 4.8, 5.2));
   b.at([65.8, 0, 4.9], 0, () => home(b, { w: 4.6, h: 3.3, d: 3.8, color: TONE.hut, eyes: [{ x: -1.1, y: 1, kind: 'shut' }, { x: 0.9, y: 0.9, kind: 'big' }, { x: 0, y: 0, kind: 'door', back: true }, { x: 0, y: 1.1, kind: 'slit', side: true }], top: 'gable' }));
   b.at([64.4, 3.6, 3.4], 0, () => stack(b, 1.7, 0.6));

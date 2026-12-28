@@ -60,7 +60,7 @@ export function gibbet(b: Builder, out = 2.6, { chain = 0.6, r = 0.34, tall = 1.
   b.at([0, 0.02, out - 0.16], 0, () => ring(b, chain, r));
 }
 /** One block of the parapet, chipped, along x. */
-const lump = (b: Builder, long: number, h: number, thick: number): Shape => worn(b, box(long, h + 0.4, thick, 0.075).at(0, -0.4, 0, b.between(-0.03, 0.03), 0, b.between(-0.025, 0.025)), { bites: 8, deep: 0.12, uneven: 0.022, nicks: 3 });
+const lump = (b: Builder, long: number, h: number, thick: number): Shape => worn(b, box(long, h + 0.4, thick, 0.05).at(0, -0.4, 0, b.between(-0.03, 0.03), 0, b.between(-0.03, 0.03)), { bites: 7, deep: 0.1, uneven: 0.012, nicks: 3 });
 /** The wall of the corniche, faded lemon and red rock, stone after stone, held by blue iron. `line`: gives the ground of a place `s` m along. */
 export function lemonWall(b: Builder, s0: number, s1: number, spot: (s: number) => { at: P3; yaw: number }, { h = 0.86, thick = 0.58, gaps = [] }: { h?: number; thick?: number; /** Where stones are missing: from, to, what is left of its height. */ gaps?: [number, number, number][] } = {}): void {
   let red = 2;
@@ -72,7 +72,7 @@ export function lemonWall(b: Builder, s0: number, s1: number, spot: (s: number) 
       // The paint has gone from its edges and where the wheels rub.
       b.clay(own, { color, kind: bare ? 'rock' : 'plaster', wear: bare ? 0 : 0.2 }, { cell: 0.07, error: 0.008, care: 0.6, floor: -0.35, zones: bare ? [] : [{ in: ellipsoid(long * b.between(0.2, 0.34), 0.16, 0.2).at(b.between(-0.3, 0.3), tall * b.between(0.3, 1), thick / 2 * (b.random() < 0.7 ? 1 : -1)).uneven(0.07, 0.16, Math.floor(b.random() * 90), 2), look: { color: 0xb5674a, kind: 'stone', wear: 0.1 } }] });
       // A cramp across the joint, now and then: somebody has put the wall together again.
-      if (!gap && b.random() < 0.3) b.at([long / 2, tall - 0.02, 0], 0, () => { b.box(0.17, 0.05, thick + 0.12, STRAP, 0.012); for (const side of [-1, 1]) b.at([0, -0.42, side * (thick / 2 + 0.045)], 0, () => { b.box(0.17, 0.46, 0.05, STRAP, 0.012); for (const y of [0.1, 0.32]) b.at([0, y, side * 0.03], 0, () => b.clay(ellipsoid(0.03, 0.03, 0.02), { ...IRON, fine: true }, { cell: 0.018 })); }); });
+      if (!gap && b.random() < 0.17) b.at([long / 2, tall - 0.07, 0], 0, () => { b.box(0.17, 0.05, thick + 0.12, STRAP, 0.012); for (const side of [-1, 1]) b.at([0, -0.42, side * (thick / 2 + 0.045)], 0, () => { b.box(0.17, 0.46, 0.05, STRAP, 0.012); for (const y of [0.1, 0.32]) b.at([0, y, side * 0.03], 0, () => b.clay(ellipsoid(0.03, 0.03, 0.02), { ...IRON, fine: true }, { cell: 0.018 })); }); });
     });
     s += long;
   }
@@ -118,3 +118,14 @@ export function flight(b: Builder, rise: number, go: number, wide = 1.5, { look 
 /** Rope from a point to another, that sags. */
 export function rope(b: Builder, from: P3, to: P3, sag = 0, r = 0.028, look: Look = ROPE): void { const n = sag ? 12 : 2; b.tube(Array.from({ length: n + 1 }, (_, k) => { const t = k / n; return [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t - sag * 4 * t * (1 - t), from[2] + (to[2] - from[2]) * t] as P3; }), r, 6, look); }
 export { capsule, carve, ellipsoid, foliage, fuse, HUE, STONE, timber };
+/** A cloth over a door, that hangs from y = 0 at the wall toward +z: green and cream, its under side in its own shade. */
+export function shade(b: Builder, w: number, { out = 1.15, drop = 0.55, a = TONE.green as number, c = TONE.cream as number, hem = 0.2, band = 0.32 }: { out?: number; drop?: number; a?: number; c?: number; hem?: number; band?: number } = {}): void {
+  const n = Math.max(3, Math.round(w / band)) | 1, one = w / n, phase = b.random() * 9;
+  const cloth = (x: number, t: number): P3 => { const on = Math.min(1, t), over = Math.max(0, t - 1); return [x, -drop * on - Math.sin(on * Math.PI) * 0.07 - Math.sin((x / w + 0.5) * Math.PI) * 0.06 * on - over, out * on + 0.03 * Math.sin(x * 6 + phase) * Math.min(1, over * 6)]; };
+  for (let k = 0; k < n; k++) {
+    const x1 = -w / 2 + (k + 1) * one, long = hem * b.between(0.92, 1.08), tone = k % 2 ? c : a;
+    b.sheet((u, v) => cloth(x1 - one * u, v < 0.7 ? v / 0.7 : 1 + ((v - 0.7) / 0.3) * long * (0.7 + 0.3 * Math.sqrt(Math.max(0, 1 - (u * 2 - 1) ** 2)))), b.far ? 2 : 4, b.far ? 4 : 9, 0.016, { color: tinted(b, tone, 0.05), kind: 'cloth', wear: 0.14, ghost: true }, { color: k % 2 ? 0xcbb285 : 0x46683f, kind: 'cloth', ghost: true });
+  }
+  timber(b, [-w / 2 - 0.12, 0.02, 0.06], [w / 2 + 0.12, 0.02, 0.06], 0.13, 0.13, { ...WOOD, ghost: true }); timber(b, [-w / 2 - 0.1, -drop - 0.09, out - 0.06], [w / 2 + 0.1, -drop - 0.09, out - 0.06], 0.075, 0.075, { ...WOOD, ghost: true });
+  for (const s of [-1, 1]) timber(b, [s * (w / 2 - 0.1), -drop - 0.7, 0.04], [s * (w / 2 - 0.1), -drop - 0.12, out - 0.08], 0.09, 0.11, { ...WOOD, ghost: true });
+}

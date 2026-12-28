@@ -1,9 +1,9 @@
 import { adobe, buttress, stone, tinted, voussoirs } from '../architecture/clay/masonry';
 import { archway, box, ellipsoid, fuse } from '../architecture/clay/sdf';
 import type { Builder, Look, P3 } from '../architecture/mesh';
-import { awning, foliage, HUE, lantern, pot, sash, sill, timber } from '../quarter/fittings';
+import { foliage, HUE, lantern, pot, sash, sill, timber } from '../quarter/fittings';
 import type { Dweller } from '../quarter/house';
-import { copper, DARK, decking, IRON, railing, stack, STRAP, strut, TONE, tresses, WOOD } from './kit';
+import { copper, DARK, decking, IRON, railing, shade, stack, STRAP, strut, TONE, tresses, WOOD } from './kit';
 
 const PLASTER: Look = { color: TONE.plaster, wear: 0.18 }, IN: Look = { color: 0xb98a5c, wear: 0.24 }, BARE: Look = { color: 0xc27a58, kind: 'stone', wear: 0.12 };
 /** Of the way through it: 5.7 m wide, 4.2 m high at the key. */
@@ -37,10 +37,10 @@ export function porch(b: Builder): void {
     b.clay(fuse(0.3, ellipsoid(1.1, 2.0, 1.0).at(4.85, -0.5, 0.35), ellipsoid(0.9, 1.3, 0.8).at(5.6, 1.3, -0.4), ellipsoid(0.7, 0.8, 0.6).at(4.1, -0.1, 0.55)).uneven(0.2, 1.1, 3, 2), { color: 0xba5a42, kind: 'rock', wear: 0 }, { cell: 0.12, error: 0.012, care: 0.6 });
     // A strap around the corner, and the old truss that holds the wall since the crack.
     b.at([4.5, 1.95, 0.42], 0, () => { b.box(1.75, 0.3, 0.09, STRAP, 0.02); for (const x of [-0.7, 0.7]) b.at([x, 0.15, 0.05], 0, () => b.clay(ellipsoid(0.06, 0.06, 0.05), IRON, { cell: 0.025 })); }); b.at([5.42, 1.95, -0.3], Math.PI / 2, () => b.box(1.5, 0.3, 0.09, STRAP, 0.02));
-    timber(b, [-3.0, 4.75, 0.12], [-1.15, 4.75, 0.12], 0.22, 0.34, DARK); timber(b, [-3.7, 3.0, 0.14], [-1.55, 3.75, 0.14], 0.2, 0.3, DARK); timber(b, [-2.35, 4.65, 0.2], [-1.95, 2.85, 0.2], 0.3, 0.2, { ...IRON, ghost: false });
+timber(b, [-3.9, 4.95, 0.16], [-1.25, 4.95, 0.16], 0.24, 0.3, DARK); timber(b, [-3.75, 3.2, 0.14], [-1.75, 4.85, 0.18], 0.22, 0.26, DARK); for (const [x, y] of [[-3.75, 4.95], [-1.4, 4.95], [-3.6, 3.32]]) b.at([x, y - 0.17, 0.16], 0, () => b.box(0.16, 0.36, 0.34, IRON));
 
     // --- The window of whoever watches: awning, flowers, a horn.
-    b.at([0.25, 6.98, 0.02], 0, () => awning(b, 1.9, { out: 0.85, drop: 0.75, a: TONE.green, c: TONE.cream, hem: 0.2, band: 0.27 }));
+    b.at([0.25, 6.98, 0.02], 0, () => shade(b, 1.9, { out: 0.85, drop: 0.75, a: TONE.green, c: TONE.cream, hem: 0.2, band: 0.27 }));
     b.at([0.25, 5.6, 0], 0, () => { sill(b, 1.8, 0.5, { color: 0xd9a888, kind: 'stone' }); b.at([-0.1, 0, 0.22], 0, () => tresses(b, 1.1, 1.0, { flower: 0.5, tints: [0xe0503a, 0xe58a2e, 0xf0b94a] })); });
     b.at([0.25, 5.6, -1.28], 0, () => { b.slab([[-0.9, 0], [0.9, 0], [0.9, 1.5], [-0.9, 1.5]], 0.02, { color: 0x4a2c20, kind: 'lamp', glow: 0.42, front: true, bevel: 0, ghost: true }); b.at([0.45, 0.02, 0.4], 0, () => pot(b, 0.13, 0.22, 0x8a5a3a, 'herb')); });
     b.lamp([0.25, 6.3, -0.8], 4, 1.4);

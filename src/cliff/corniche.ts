@@ -4,6 +4,7 @@ import type { Builder, P3 } from '../architecture/mesh';
 import { basket, boards, crate, foliage, heap, lantern, parcel, pot, sack, shelf, valve } from '../quarter/fittings';
 import type { Dweller } from '../quarter/house';
 import { barrel, DARK, decking, fruit, gibbet, IRON, lemonWall, railing, ring, rope, strut, timber, TONE, tresses, WOOD } from './kit';
+import { perch } from './places';
 import { along, EDGE, LIFT, roadLevel, WAY } from './plan';
 
 /** A place along the road, for what is drawn in the frame of the town: x along it, toward the west; z toward the cliff. */
@@ -37,7 +38,7 @@ export function lift(b: Builder): void {
   });
   // Ropes: two that carry, one that comes back to the winch.
   for (const side of [-0.2, 0.2]) rope(b, [x, top - 0.4, z + side], [x, y + 3.35, z + side], 0, 0.036);
-  for (const side of [-0.2, 0.2]) rope(b, [x, y - 0.2, z + side], [x, y - 44, z + side], 0, 0.036);
+  for (const side of [-0.2, 0.2]) rope(b, [x, y - 0.2, z + side], [x, y - 58, z + side], 0, 0.036);
   // The cage.
   b.at([x, y, z], yaw + Math.PI, () => {
     const w = 2.5, d = 1.9;
@@ -71,7 +72,7 @@ function terrace(b: Builder): void {
   const w = 6.2, d = 2.6;
   b.at([0, 0, d / 2 - 0.2], 0, () => { decking(b, w, d + 0.6, { each: 0.27, joists: 4 }); });
   b.at([0, 0, -1.6], 0, () => decking(b, 5.6, 2.4, { each: 0.3 }));
-  railing(b, [[-w / 2 + 0.1, 0, 0.1], [-w / 2 + 0.1, 0, d], [w / 2 - 0.1, 0, d], [w / 2 - 0.1, 0, 1.5]], 0.95, 0.28);
+  railing(b, [[-w / 2 + 0.1, 0, 1.4], [-w / 2 + 0.1, 0, d], [w / 2 - 0.1, 0, d], [w / 2 - 0.1, 0, 1.5]], 0.95, 0.28);
   for (const x of [-2.6, -0.9, 0.9, 2.6]) b.at([0, -0.25, -0.35], 0, () => strut(b, x, 2.9, d + 0.1, 0.24));
   // The cloth: two lengths that have not faded alike, on posts.
   for (const x of [-w / 2 + 0.15, -0.9, w / 2 - 0.15]) timber(b, [x, 0, d - 0.1], [x, x > 0 ? 2.75 : 2.35, d - 0.1], 0.15, 0.15, WOOD);
@@ -89,7 +90,8 @@ function terrace(b: Builder): void {
   for (const [x, z, r] of [[-2.7, 0.5, 0.2], [2.75, 0.7, 0.24]]) b.at([x, 0, z], 0, () => pot(b, r, r * 1.6, 0x9a6a48, 'herb'));
   b.at([-2.6, 0, -1.6], 0, () => sack(b, 0.55)); b.at([-1.9, 0, -2.1], 0.2, () => barrel(b, 0.36, 0.85));
   // Its hoist: the ring that swings over the void.
-  b.at([3.1, 5.6, -1.6], 0.12, () => gibbet(b, 5.2, { chain: 0.85, r: 0.42, tall: 2.6 }));
+  b.at([2.6, 6.6, -2.6], 0.05, () => gibbet(b, 5.4, { chain: 0.85, r: 0.42, tall: 2.5 }));
+  perch(b);
 }
 /** The way to it: planks on ropes, from the parapet. In the frame of the town. */
 export function catwalk(b: Builder, from: P3, to: P3, wide = 1.15, sag = 0.55): void {

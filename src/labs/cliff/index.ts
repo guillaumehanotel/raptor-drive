@@ -10,7 +10,7 @@ import { asked, askedNumber, Panel } from '../ui';
 type Spot = [x: number, y: number, z: number];
 /** Places to look from, in the frame of the town: the eye, then what it looks at. */
 const PLACES: Record<string, { label: string; at: Spot; to: Spot }> = {
-  arrival: { label: 'L’arrivée', at: [3, 3.5, -2.5], to: [-40, 1.9, -6.5] },
+  arrival: { label: 'L’arrivée', at: [3, 3.3, -2.5], to: [-40, 2, -4.9] },
 };
 
 /** Les Balcons, whole. */
