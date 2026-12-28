@@ -134,8 +134,9 @@ export function gutter(b: Builder, long: number, w = 0.3, deep = 0.17, water: nu
   for (let k = 1, n = Math.round(long / 1.1); k < n; k++) b.tube(Array.from({ length: 9 }, (_, j) => { const [x, y, z] = at(k / n, j / 8); return [x, y - 0.012, z * 1.05] as P3; }), 0.014, 6, { ...ZINC, color: 0xb9b6a8, ghost: true, fine: true });
 }
 /** The pipe wrench of Marthe: 0.9 m, red once. Its jaw up, along y, flat in the xy plane; the middle of its jaw at the origin. */
+const rod = (x: number, y: number, x0: number, y0: number, x1: number, y1: number, r: number, end: number): number => { const u = x1 - x0, v = y1 - y0, t = Math.min(1, Math.max(0, ((x - x0) * u + (y - y0) * v) / (u * u + v * v))); return Math.hypot(x - x0 - u * t, y - y0 - v * t) - r - (end - r) * t; };
 export const WRENCH: Flat[] = [
-  { box: [-0.1, -0.78, 0.15, 0.16], d: (x, y) => { const stem = Math.max(Math.abs(x + 0.045) - (0.026 + 0.012 * Math.max(0, -y - 0.55)), y - 0.13, -0.78 - y), top = Math.max(Math.abs(x - 0.03) - 0.105, Math.abs(y - 0.11) - 0.035), heel = Math.max(Math.abs(x - 0.03) - 0.1, Math.abs(y + 0.075) - 0.042); return Math.min(stem, top, heel); } },
+  { box: [-0.13, -0.8, 0.18, 0.27], d: (x, y) => Math.min(rod(x, y, -0.06, -0.08, -0.075, 0.12, 0.036, 0.04), rod(x, y, -0.075, 0.12, 0.0, 0.2, 0.04, 0.05), rod(x, y, 0.0, 0.2, 0.13, 0.13, 0.05, 0.016), rod(x, y, -0.05, -0.11, 0.1, -0.06, 0.05, 0.026), rod(x, y, -0.05, -0.11, -0.03, -0.62, 0.03, 0.04), Math.abs(Math.hypot(x + 0.027, y + 0.7) - 0.056) - 0.024) },
 ];
 export function wrench(b: Builder, color = 0xa8432e): void {
   b.clay(prism(WRENCH[0], -0.028, 0.028, 0.012).uneven(0.003, 0.1, 4), (_, y) => ({ color: y > -0.13 ? 0x6d625b : color, kind: 'metal', wear: 0.25, ghost: true }), { cell: 0.018, error: 0.003, care: 0.3 });
