@@ -32,7 +32,7 @@ export function installGrade(renderer: THREE.WebGLRenderer): void {
   const tint = (i: number) => `vec3(${read(i)}, ${read(i + 1)}, ${read(i + 2)})`;
   const moon = LAB || baked[11] < 0.999;
   const film = `
-    #ifdef LAMPLIT // a material that knows its lamps says where their colours hold: 0 = by lamplight
+    #if defined(LAMPLIT) || defined(ROOMLIT) // a material that knows its lamps says where their colours hold: 0 = by lamplight
     float moonlight = 1.0;
     #else
     const float moonlight = 1.0;

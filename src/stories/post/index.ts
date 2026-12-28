@@ -366,12 +366,20 @@ class Post extends Tale {
     const { uPower } = this.mood.uniforms; uPower.value = this.done ? Math.max(uPower.value, 0.75) : 0.3 + 0.25 * uPower.value + (this.is('blown') ? 0.3 : 0);
     const { stage: { mode, hero, focus }, memory, pending } = this;
     if (pending.length && !memory.teller.busy) { const [name, place] = pending.shift()!; this.cue(name, place); }
+    this.lamps(dt);
     if (!this.group.visible || mode === 'orbit') return;
     const { x, y, z } = this.own(focus), away = Math.hypot(x, z);
     if (away < 46 && !this.kit.memory.get('met', false)) { this.kit.memory.set('met', true); this.take(); }
     if (this.flown && hero.character.grounded) this.flown = false;
     this.guide(x, y, z, away);
   }
+  /** The lamps of the house on Pete, at night: the walls have their own drawing of them, he has only the sky. */
+  private lamps(dt: number): void {
+    const { hero, daylight } = this.stage, { x, y, z } = this.own(hero.position), here = this.group.visible && inPit(x, z) && y < roofAt(z) - 0.6;
+    this.lamp += ((here ? daylight.night : 0) - this.lamp) * Math.min(1, dt * 5);
+    if (this.lamp > 0.004) hero.figure.lamps.value.setRGB(0.42, 0.27, 0.14).multiplyScalar(this.lamp); else if (this.lamp) { this.lamp = 0; hero.figure.lamps.value.setRGB(0, 0, 0); }
+  }
+  private lamp = 0;
   /** What is to be done, and where. */
   private guide(x: number, y: number, z: number, away: number): void {
     const { objective, goals } = this, set = (text: string, at: THREE.Vector3 | null = null) => { this.told = text; objective.set(text, at); };
@@ -395,7 +403,7 @@ class Post extends Tale {
     const near = super.near(), own = this;
     return { ...near, get triangles() { return own.triangles; }, get seen() { return { hall: own.hall.level, sorting: own.sorting.level, heap: own.cellar.level, gate: own.raised, blown: own.is('blown'), clear: own.clear, lift: own.lift.y, moving: own.lift.y !== own.lift.to, open: own.open, flying: own.flying, letters: letters.count, done: own.done, blowing: own.air.blowing }; } };
   }
-  override dispose(): void { if (this.told) this.objective.set(''); super.dispose(); }
+  override dispose(): void { if (this.lamp) this.stage.hero.figure.lamps.value.setRGB(0, 0, 0); if (this.told) this.objective.set(''); super.dispose(); }
 }
 
 export async function STORY(kit: Kit): Promise<Near> { return (await Post.raise(kit)).near(); }

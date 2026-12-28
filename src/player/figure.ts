@@ -46,6 +46,8 @@ export class Figure {
   readonly sunlight = { value: 1 };
   /** A flash close to him: where, seen from the camera (m), then its strength. No lamp: one more would change every program of the game. */
   readonly flash = { value: new THREE.Vector4(0, 0, 0, 0) };
+  /** What the lamps of a room give him at night, from above: black outside. Whoever has the room sets it, and takes it back. */
+  readonly lamps = { value: new THREE.Color(0, 0, 0) };
   measures: Measures = { height: 1.389, hip: 0.4824, thigh: 0.24, shin: 0.168, ankle: 0.0744 };
   private poncho?: THREE.Object3D;
 
@@ -73,9 +75,12 @@ export class Figure {
     return material;
   }
   private readonly prepare = (material: THREE.Material): void => {
+    material.defines = { ...material.defines, ROOMLIT: 1 }; // see src/grade.ts: his colours hold by lamplight
     material.onBeforeCompile = (shader) => {
-      shader.uniforms.uFlash = this.flash;
-      shader.fragmentShader = `uniform vec4 uFlash;\n${shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      shader.uniforms.uFlash = this.flash; shader.uniforms.uLamps = this.lamps;
+      shader.fragmentShader = `uniform vec4 uFlash; uniform vec3 uLamps;\n${shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * uLamps * (0.62 + 0.38 * dot(normal, viewMatrix[1].xyz));
+        moonlight = min(moonlight, 1.0 - clamp(uLamps.r * 4.0, 0.0, 1.0));
         if (uFlash.w > 0.0) {
           vec3 toFlash = uFlash.xyz + vViewPosition;
           float farFlash = dot(toFlash, toFlash);
