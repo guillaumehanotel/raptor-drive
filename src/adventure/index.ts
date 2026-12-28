@@ -14,7 +14,7 @@
  *   switchAt(kit, { at, heading, high, onSwitch, again?, by?, label? })  a disc: a bullet, a spine, a thrown object, a pull of the lasso or his hand turn it
  *   hungLoad(kit, { from, long, half, onFall, onLand })       a net of crates over somebody; its rope is shot or pulled
  *   new FoldingBridge(stage, { from, to, wide, onOpen })      `.unfold()`; give its `deck` to `ground.decks`, the wheels need it
- *   kit.recall.road({ points, open?, garage? })               the vehicle comes by itself along it when he whistles
+ *   kit.recall.road({ points, open?, garage?, through? })     the vehicle comes by itself along it when he whistles
  *   kit.foes.add(kind, at, { heading, size })                 a creature that keeps the place; `onClear`, `reset()`, `calm()`
  *   kit.health.well({ at, radius, rate })                     where he drinks; `home` / `near` decide where he comes back
  *   kit.winch.hitch(…), new Valve(…), new Lever(…)            see src/adventure/tools/index.ts

@@ -44,7 +44,8 @@ export class Health implements Tank {
   onDodge: (from?: THREE.Vector3) => void = () => {};
   /** Whether he may come back there, asked for the places he walked on. `null`: only `home` counts. */
   near: ((at: THREE.Vector3) => boolean) | null = null;
-  private readonly trail: { at: THREE.Vector3; heading: number }[] = [];
+  private readonly trail: THREE.Vector3[] = [];
+  private readonly look = new THREE.Vector3();
   private firm = 0; // s on the same firm ground
   private readonly wells = new Set<Well>();
   private readonly gauge: WaterGauge;
@@ -141,8 +142,8 @@ export class Health implements Tank {
       this.falling = 0;
       const { support } = character;
       this.firm = !support?.parent() || support.parent()!.isFixed() ? this.firm + dt : 0;
-      if (this.firm > 0.4 && character.normal.y > 0.85 && (!trail.length || trail[trail.length - 1].at.distanceTo(character.at) > HEALTH.trail)) {
-        trail.push({ at: character.at.clone(), heading: walk.heading });
+      if (this.firm > 0.4 && character.normal.y > 0.85 && (!trail.length || trail[trail.length - 1].distanceTo(character.at) > HEALTH.trail)) {
+        trail.push(character.at.clone());
         if (trail.length > 24) trail.shift();
       }
     } else {
@@ -153,9 +154,9 @@ export class Health implements Tank {
       else if (this.falling > HEALTH.fall) { this.falling = 0; this.hurt(1, undefined, 'fall'); }
     }
   }
-  /** The last place he walked on that will do, or `home`. */
+  /** The last place he walked on that will do, the view turned as it was; or `home`. */
   private place(): { at: THREE.Vector3; heading: number } {
-    if (this.near) for (let i = this.trail.length - 1; i >= 0; i--) if (this.near(this.trail[i].at)) return this.trail[i];
+    if (this.near) for (let i = this.trail.length - 1; i >= 0; i--) if (this.near(this.trail[i])) { const { x, z } = this.arena.camera.getWorldDirection(this.look); return { at: this.trail[i], heading: Math.atan2(x, z) }; }
     return { at: this.home, heading: this.homeHeading };
   }
   /** He is elsewhere for good: the way he came no longer counts. */
