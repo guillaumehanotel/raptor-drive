@@ -62,6 +62,7 @@ export class Character {
   private readonly want = new THREE.Vector3();
   private readonly moved = new THREE.Vector3();
   private readonly middle = new THREE.Vector3();
+  private readonly goal = new THREE.Vector3();
   private readonly blow = new THREE.Vector3();
   private readonly safe = new THREE.Vector3();
   private readonly meets = (other: RAPIER.Collider) => other !== this.ignored;
@@ -160,6 +161,8 @@ export class Character {
       controller.computedMovement(moved);
       controller.setNormalNudgeFactor(1e-4);
     }
+    // A hair closer than the skin to the flank of a plank, it meets that plank twenty times over and gives nothing back, even to go away from it or along it.
+    if (wasGrounded && this.leapt <= 0 && Math.hypot(want.x, want.z) > 0.3 * dt && Math.hypot(moved.x, moved.z) < 0.1 * Math.hypot(want.x, want.z) && this.leaves()) moved.copy(this.goal).sub(this.middle);
     at.add(moved);
     real.copy(moved).divideScalar(dt).sub(carry);
 
@@ -183,6 +186,26 @@ export class Character {
     const { controller } = this;
     for (let i = controller.numComputedCollisions() - 1; i >= 0; i--) if (Math.abs(controller.computedCollision(i)!.normal1.y) < 0.7) return true;
     return false;
+  }
+
+  /** `goal`, from `middle`: where he asks to go, along what he leans on. True if it is free, and no closer to anything he met. */
+  private leaves(): boolean {
+    const { controller, whole, middle, goal, at, want } = this;
+    if (want.x ** 2 + want.z ** 2 > BODY.radius ** 2) return false;
+    middle.set(at.x, at.y + HALF, at.z);
+    goal.copy(middle);
+    goal.x += want.x; goal.z += want.z;
+    for (let i = Math.min(8, controller.numComputedCollisions()) - 1; i >= 0; i--) {
+      const { x, y, z } = controller.computedCollision(i)!.normal1, into = (goal.x - middle.x) * x + (goal.z - middle.z) * z, flat = x * x + z * z;
+      if (Math.abs(y) < 0.7 && into < 0) { goal.x -= (x * into) / flat; goal.z -= (z * into) / flat; }
+    }
+    for (let i = Math.min(8, controller.numComputedCollisions()) - 1; i >= 0; i--) {
+      const other = controller.computedCollision(i)!.collider;
+      if (!other) return false;
+      const { shape } = other, t = other.translation(), r = other.rotation(), then = whole.contactShape(goal, UPRIGHT, shape, t, r, 0.1);
+      if (then && then.distance < 1.5 * SKIN && then.distance < (whole.contactShape(middle, UPRIGHT, shape, t, r, 0.2)?.distance ?? 0.2) - 1e-4) return false;
+    }
+    return !this.world.intersectionWithShape(goal, UPRIGHT, this.whole, EXCLUDE_SENSORS, SEEN, this.collider, this.body, this.meets);
   }
 
   /** Rapier takes a wall that leans by a few degrees for a ground: he only touches that, and nothing is under his feet. */
