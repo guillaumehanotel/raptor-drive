@@ -28,7 +28,8 @@ function moved(message: unknown, list = new Set<ArrayBuffer>()): ArrayBuffer[] {
 }
 const send = (message: unknown, over: ArrayBuffer[] = []) => (self as unknown as Worker).postMessage(message, over);
 const floor = async (name: string) => { const drawn = await FLOORS[name](); if (!drawn.boundingSphere) drawn.computeBoundingSphere(); return { solid: { made: sheet(drawn) }, lamps: [] }; };
-self.onmessage = ({ data: { key, url } }: MessageEvent<{ key: number; url: string }>) => {
+self.onmessage = ({ data: { key, url, hull } }: MessageEvent<{ key: number; url: string; hull?: { position: Float32Array; index: Uint32Array } }>) => {
+  if (hull) { const packed = { tiles: tiles(hull.position, hull.index), lamps: [] }; send({ key, packed }, moved(packed)); return; }
   if (url.startsWith('floor:')) { void floor(url.slice(6)).then((packed) => send({ key, packed }, moved(packed)), (error: Error) => send({ key, error: error.message })); return; }
   void make(url).then((packed) => send({ key, packed }, moved(packed)), (error: Error) => send({ key, error: error.message }));
 };

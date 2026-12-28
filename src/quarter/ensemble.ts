@@ -5,10 +5,10 @@ import { plantMaterial, wallMaterial, type Mood } from '../architecture/material
 import type { Lamp } from '../architecture/mesh';
 import { Model } from '../architecture/model';
 import { paced } from '../architecture/pace';
-import { solidify, tiles } from '../architecture/tiles';
+import { solidify } from '../architecture/tiles';
 import { Crowd, type Person } from '../folk/crowd';
 import type { Dweller } from './house';
-import { sculpt } from './sculptor';
+import { cutTiles, sculpt } from './sculptor';
 import { Throng } from './throng';
 
 const HOME = `${import.meta.env.BASE_URL}models/quarter/`;
@@ -86,7 +86,7 @@ export class Ensemble {
   stop(shape: RAPIER.ColliderDesc): void { const { x, y, z } = shape.translation, { origin } = this; this.still.push(this.world.createCollider(shape.setTranslation(x + origin.x, y + origin.y, z + origin.z))); }
 
   /** A floor, square by square: for one of thousands of faces. In the frame of the town. */
-  async pave(position: ArrayLike<number>, index: ArrayLike<number>): Promise<void> { const all = await paced(() => tiles(position, index)); await solidify(this.world, this.stand(this.origin), all, () => this.gone); }
+  async pave(position: ArrayLike<number>, index: ArrayLike<number>): Promise<void> { const all = await cutTiles(position, index); await solidify(this.world, this.stand(this.origin), all, () => this.gone); }
   private stand({ x, y, z }: THREE.Vector3, turn = new THREE.Quaternion()): RAPIER.RigidBody { const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, y, z).setRotation(turn)); this.bodies.push(body); return body; }
 
   /** The camera as the town sees it: what `crowd.update` wants. The same one when the town is at the origin. */

@@ -1,4 +1,3 @@
-import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 import * as THREE from 'three';
 import { paced } from '../architecture/pace';
 import { MOONLIT, VOLUME_GLSL, type Mood } from '../architecture/material';
@@ -6,9 +5,10 @@ import { CLOUDS, CLOUD_SHADE_GLSL } from '../clouds';
 import { dimSun } from '../ground';
 import { linkSky } from '../sky';
 import { BARE, blank, ease, GOING, ONE_HAND, pose, SOCIAL, type Act, type Pose } from './acts';
-import { castOf, CROWNS, dyes, HAT_UNIT, HATS, PACKS, SNUG } from './cast';
-import { BONE, BONES, DYES, Sculpt, type V3 } from './sculpt';
-import { SPECIES, THINGS, type Hat, type Kind, type Pack, type Thing, type Who } from './species';
+import { carve, carveAside, type Shape } from './carving';
+import { castOf, CROWNS, dyes, HAT_UNIT, SNUG } from './cast';
+import { BONE, BONES, DYES, type V3 } from './sculpt';
+import { SPECIES, type Kind, type Thing, type Who } from './species';
 
 /** A place where somebody goes, and what they do there. */
 export interface Stop { at: [x: number, z: number, y?: number]; /** Rad, or a point to look at. Without it: the way they came. */ face?: number | [x: number, z: number]; act?: Act; /** s. 0 = only passes. */ time?: number; holds?: Thing | null; /** m over the ground, when they sit. */ seat?: number; /** How they come here. */ gait?: Gait }
@@ -44,7 +44,7 @@ const NEAR = 170, CALM = 42, SIGHT = 5.2;
 /** m: how close one stands to talk. */
 const COMPANY = 2.3;
 /** m: from here one sees a person without the last of their folds. Moved surfaces, m: for whoever is that far, then in the shadows. */
-const PLAIN = 10, FAR = 32, WORN = [0.006, 0.026, 0.012] as const, SMALL = [0.005, 0.02, 0.02] as const;
+const PLAIN = 10, FAR = 32;
 const DOWN = new THREE.Vector3(0, -1, 0), AHEAD = new THREE.Vector3(0, 0, 1);
 
 const SKIN_GLSL = `
@@ -132,14 +132,6 @@ function shadow(joints: THREE.IUniform<THREE.DataTexture>): THREE.MeshDepthMater
   };
   material.customProgramCacheKey = () => 'jpl-folk-shadow';
   return material;
-}
-
-type Shape = Kind | Thing | Hat | Pack;
-const shapes = new Map<Shape, Sculpt>(), DRAWERS: Record<string, (s: Sculpt) => void> = { ...THINGS, ...HATS, ...PACKS };
-function sculpt(key: Shape): Sculpt {
-  let one = shapes.get(key);
-  if (!one) { one = new Sculpt(); if (key in SPECIES) { const { frame, draw } = SPECIES[key as Kind]; draw(one, frame); } else DRAWERS[key](one); shapes.set(key, one); }
-  return one;
 }
 
 /** Somebody, where they are and what goes through their head. */
@@ -280,21 +272,7 @@ const trunk = new THREE.Matrix4(), head = new THREE.Matrix4(), base = new THREE.
 /** Of the drawings of a shape, the one that casts the shadows; m: beyond, nobody sees them. */
 const CASTS = 3, SHADED = 80;
 interface Drawing { mesh: THREE.Mesh<THREE.InstancedBufferGeometry>; slots: THREE.InstancedBufferAttribute }
-await MeshoptSimplifier.ready;
 const cast = function (this: THREE.Mesh) { this.geometry.drawRange.count = Infinity; }, hide = function (this: THREE.Mesh) { this.geometry.drawRange.count = 0; };
-/** Of a shape: its points, and the triangles that count at each distance. Worked out once, whatever the number of crowds. */
-const cuts = new Map<Shape, { from: THREE.InstancedBufferGeometry; lists: Uint16Array<ArrayBuffer>[] }>();
-/** One step of that work, a few ms; true when nothing is left. A hat or a basket is little: the first two are the same. */
-function carve(key: Shape): boolean {
-  const one = cuts.get(key);
-  if (!one) { if (!shapes.has(key)) sculpt(key); else cuts.set(key, { from: sculpt(key).geometry(), lists: [] }); return false; }
-  const { from, lists } = one, body = key in SPECIES, errors = [body ? 0 : 0.002, ...(body ? WORN : SMALL)], error = errors[lists.length];
-  if (error === undefined) return true;
-  const full = from.index!.array;
-  lists.push(Uint16Array.from(error ? MeshoptSimplifier.simplify(Uint32Array.from(full), from.attributes.position.array as Float32Array, 3, 0, error, ['ErrorAbsolute', 'Permissive', 'Prune'])[0] : full));
-  return lists.length === errors.length;
-}
-
 /** All the people of a place: one drawing for each kind, whatever their number. */
 export class Crowd {
   readonly group = new THREE.Group();
@@ -323,15 +301,17 @@ export class Crowd {
   async prepare(): Promise<void> {
     const wanted = new Set<Shape>();
     for (const { cast: { kind, costume }, holds, life: { stops } } of this.people) for (const one of [kind, holds, costume.hat, costume.pack, ...stops.map(({ holds: thing }) => thing)]) if (one) wanted.add(one);
-    for (const key of wanted) { while (!(await paced(() => carve(key)))); await paced(() => this.drawings(key)); }
+    await carveAside(wanted);
+    for (const key of wanted) await paced(() => this.drawings(key));
   }
   private drawings(key: Shape): Drawing[] {
     let entry = this.meshes.get(key);
     if (!entry) {
-      while (!carve(key));
-      const { from, lists } = cuts.get(key)!, points = Object.entries(from.attributes).map(([name, a]) => [name, new THREE.BufferAttribute(a.array, a.itemSize, a.normalized)] as const);
+      const { from, lists } = carve(key), points = Object.entries(from.attributes).map(([name, a]) => [name, new THREE.BufferAttribute(a.array, a.itemSize, a.normalized)] as const);
       entry = lists.map((list, level) => {
         const geometry = new THREE.InstancedBufferGeometry();
+        // (It starts at Infinity: a crowd that is ready but that nobody has moved yet would be drawn as many times as there is room.)
+        geometry.instanceCount = 0;
         for (const [name, attribute] of points) geometry.setAttribute(name, attribute);
         geometry.setIndex(new THREE.BufferAttribute(list, 1));
         const slots = new THREE.InstancedBufferAttribute(new Float32Array(ROOM), 1).setUsage(THREE.DynamicDrawUsage), mesh = new THREE.Mesh(geometry, this.material);
