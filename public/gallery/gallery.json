@@ -1,0 +1,288 @@
+{
+ "places": {
+  "corolla": "La Corolle",
+  "balcons": "Les Balcons",
+  "port": "Port-à-Sec",
+  "relay": "Le relais",
+  "garage": "Le garage de Pete",
+  "buildings": "Bâtiments",
+  "road": "La route"
+ },
+ "versions": {
+  "v16": {
+   "commit": "902a7f4",
+   "date": "2026-12-28"
+  }
+ },
+ "shots": [
+  {
+   "id": "corolla-street",
+   "title": "Rue de l’Horloge",
+   "place": "corolla",
+   "lab": "city-lab&city=corolla&view=street&mode=walk&hour=16.25",
+   "eye": "player",
+   "art": "la-corolle-boulangerie",
+   "in": [
+    "v16"
+   ]
+  },
+  {
+   "id": "corolla-street-back",
+   "title": "La même rue, en se retournant",
+   "place": "corolla",
+   "lab": "city-lab&city=corolla&view=street&hour=16.25",
+   "eye": "player",
+   "in": [
+    "v16"
+   ]
+  },
+  {
+   "id": "corolla-shop",
+   "title": "Devant une boutique",
+   "place": "corolla",
+   "lab": "city-lab&city=corolla&view=street&hour=16.25",
+   "eye": "player",
+   "in": [
+    "v16"
+   ]
+  },
+  {
+   "id": "corolla-morning",
+   "title": "Rue de l’Horloge, 8 h",
+   "place": "corolla",
+   "lab": "city-lab&city=corolla&view=street&hour=8",
+   "eye": "player",
+   "in": [
+    "v16"
+   ]
+  },
+  {
+   "id": "corolla-night",
+   "title": "Rue de l’Horloge, 21 h",
+   "place": "corolla",
+   "lab": "city-lab&city=corolla&view=street&hour=21",
+   "eye": "player",
+   "in": [
+    "v16"
+   ]
+  },
+  {
+   "id": "corolla-square",
+   "title": "La placette",
+   "place": "corolla",
+   "lab": "city-lab&city=corolla&view=square&hour=15.5",
+   "eye": "player",
+   "in": [
+    "v16"
+   ]
+  },
+  {
+   "id": "corolla-tower",
+   "title": "Au pied du grand collecteur",
+   "place": "corolla",
+   "lab": "city-lab&city=corolla&view=tower&hour=16",
+   "eye": "player",
+   "in": [
+    "v16"
+   ]
+  },
+  {
+   "id": "corolla-arrival",
+   "title": "L’arrivée à La Corolle",
+   "place": "corolla",
+   "lab": "city-lab&city=corolla&view=arrival&hour=16.25",
+   "eye": "player",
+   "art": "la-corolle-arrivee",
+   "in": [
+    "v16"
+   ]
+  },
+  {
+   "id": "corolla-above",
+   "title": "La Corolle vue d’avion",
+   "place": "corolla",
+   "lab": "city-lab&city=corolla&view=above&hour=15.5",
+   "eye": "lab",
+   "art": "la-corolle-vue-aerienne",
+   "in": [
+    "v16"
+   ]
+  },
+  {
+   "id": "corolla-roofs",
+   "title": "Au-dessus des toits",
+   "place": "corolla",
+   "lab": "city-lab&city=corolla&view=roofs&hour=18",
+   "eye": "lab",
+   "in": [
+    "v16"
+   ]
+  },
+  {
+   "id": "balcons-arrival",
+   "title": "L’arrivée aux Balcons",
+   "place": "balcons",
+   "lab": "city-lab&city=balcons&view=arrival&hour=17",
+   "eye": "player",
+   "art": "les-balcons-arrivee",
+   "in": [
+    "v16"
+   ]
+  },
+  {
+   "id": "balcons-street",
+   "title": "La corniche",
+   "place": "balcons",
+   "lab": "city-lab&city=balcons&view=street&hour=15.75",
+   "eye": "player",
+   "in": [
+    "v16"
+   ]
+  },
+  {
+   "id": "balcons-above",
+   "title": "Le canyon",
+   "place": "balcons",
+   "lab": "city-lab&city=balcons&view=above&hour=15.75",
+   "eye": "lab",
+   "in": [
+    "v16"
+   ]
+  },
+  {
+   "id": "port-evening",
+   "title": "L’arrivée à Port-à-Sec, le soir",
+   "place": "port",
+   "lab": "city-lab&city=port&view=arrival&hour=19.3",
+   "eye": "player",
+   "art": "port-a-sec-soir",
+   "in": [
+    "v16"
+   ]
+  },
+  {
+   "id": "port-ship",
+   "title": "Le grand navire",
+   "place": "port",
+   "lab": "city-lab&city=port&view=ship&hour=15.5",
+   "eye": "player",
+   "in": [
+    "v16"
+   ]
+  },
+  {
+   "id": "port-under",
+   "title": "Le marché sous la coque",
+   "place": "port",
+   "lab": "city-lab&city=port&view=under&hour=19",
+   "eye": "player",
+   "in": [
+    "v16"
+   ]
+  },
+  {
+   "id": "relay-dry",
+   "title": "Le relais à sec",
+   "place": "relay",
+   "lab": "restoration-lab&state=0&view=picture&hour=15.8",
+   "eye": "lab",
+   "art": "relais-top",
+   "in": [
+    "v16"
+   ]
+  },
+  {
+   "id": "relay-alive",
+   "title": "Le relais réhabilité",
+   "place": "relay",
+   "lab": "restoration-lab&state=3&view=picture&hour=19.25",
+   "eye": "lab",
+   "art": "relais-bottom",
+   "in": [
+    "v16"
+   ]
+  },
+  {
+   "id": "relay-ground",
+   "title": "Devant les pompes, à 1,60 m",
+   "place": "relay",
+   "lab": "restoration-lab&state=3&mode=walk&hour=15",
+   "eye": "free",
+   "in": [
+    "v16"
+   ]
+  },
+  {
+   "id": "garage-day",
+   "title": "Devant le garage",
+   "place": "garage",
+   "lab": "garage-lab&mode=drive&hour=16.75&clock=0",
+   "eye": "player",
+   "in": [
+    "v16"
+   ]
+  },
+  {
+   "id": "garage-night",
+   "title": "Le garage, la nuit",
+   "place": "garage",
+   "lab": "garage-lab&mode=orbit&hour=21.5&clock=0",
+   "eye": "lab",
+   "in": [
+    "v16"
+   ]
+  },
+  {
+   "id": "bakery",
+   "title": "La boulangerie",
+   "place": "buildings",
+   "lab": "architecture-lab&piece=bakery&hour=16.5",
+   "eye": "lab",
+   "art": "kit-boulangerie-etapes",
+   "in": [
+    "v16"
+   ]
+  },
+  {
+   "id": "house",
+   "title": "Une maison",
+   "place": "buildings",
+   "lab": "architecture-lab&piece=home&hour=16.5",
+   "eye": "lab",
+   "art": "kit-habitations",
+   "in": [
+    "v16"
+   ]
+  },
+  {
+   "id": "road",
+   "title": "La route de la première livraison",
+   "place": "road",
+   "lab": "first-delivery&step=road",
+   "eye": "player",
+   "in": [
+    "v16"
+   ]
+  },
+  {
+   "id": "road-wheel",
+   "title": "La même route, depuis le siège",
+   "place": "road",
+   "lab": "first-delivery&step=road",
+   "eye": "player",
+   "in": [
+    "v16"
+   ]
+  },
+  {
+   "id": "road-relay",
+   "title": "Le relais en vue",
+   "place": "road",
+   "lab": "first-delivery&step=relay",
+   "eye": "player",
+   "in": [
+    "v16"
+   ]
+  }
+ ]
+}

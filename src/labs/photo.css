@@ -12,7 +12,9 @@
 #photo-bar button:first-child:hover { background: var(--bone); }
 #photo-bar button:disabled { opacity: 0.6; cursor: default; }
 #photo-bar button:focus-visible { outline: 2px solid var(--bone); outline-offset: 2px; }
-.touch #photo-bar kbd { display: none; }
+.touch :is(#photo-bar kbd, #photo-tools dl) { display: none; }
+@media (pointer: coarse) { :is(#photo-bar kbd, #photo-tools dl) { display: none; } }
+@media (max-width: 1000px) { body.photo #panel { max-height: calc(100dvh - 96px); } }
 #photo-said { position: fixed; z-index: 5; inset: auto 0 84px; width: max-content; max-width: calc(100vw - 24px); margin: auto; padding: 10px 18px; background: rgb(24 28 32 / 0.88); font: 600 22px/1.2 var(--display); }
 :is(#photo-view, #photo-grid, #photo-bar, #photo-said, #photo-tools)[hidden], #panel-body button[hidden] { display: none; }
 /* Whatever a lab has put on the screen for the player. */

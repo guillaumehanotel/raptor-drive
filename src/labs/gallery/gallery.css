@@ -1,0 +1,38 @@
+#gallery-filters { display: flex; flex-wrap: wrap; gap: 12px 36px; margin-bottom: 24px; }
+.filter { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.filter legend { padding: 0 0 6px; color: var(--muted); }
+.filter label { position: relative; }
+.filter input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.filter span { display: grid; place-items: center; box-sizing: border-box; min-height: 44px; padding: 0 14px; background: rgb(242 239 230 / 0.12); font: 600 16px/1.2 Barlow, sans-serif; }
+.filter input:hover + span { background: rgb(242 239 230 / 0.24); }
+.filter input:checked + span { background: var(--amber); color: var(--graphite); }
+.filter input:focus-visible + span { outline: 2px solid var(--bone); outline-offset: 2px; }
+#gallery-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 34px 26px; margin: 0; padding: 0; list-style: none; }
+#gallery-list h2 { margin: 12px 0 3px; font: 700 27px/1.1 var(--display); }
+#gallery-list p { margin: 0 0 4px; color: var(--muted); text-wrap: pretty; }
+#gallery-list .note { color: var(--bone); }
+#gallery-list nav { display: flex; gap: 4px 20px; font-weight: 600; }
+#gallery-list nav :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; }
+#gallery-list button { padding: 0; border: 0; background: none; color: var(--amber); font: inherit; text-decoration: underline; cursor: pointer; }
+#lab-page footer { margin-top: 40px; color: var(--muted); }
+#lab-page footer p { margin: 0 0 2px; }
+
+.compare { --at: 50%; position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #2a3036; }
+.compare img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.compare img:has(+ .art) { object-fit: contain; }
+/* The first picture lies over the second one, cut at the edge. */
+.compare:has(input) img:first-child { z-index: 1; clip-path: inset(0 calc(100% - var(--at)) 0 0); }
+.compare .side { position: absolute; z-index: 2; top: 10px; left: 10px; padding: 5px 10px; background: rgb(24 28 32 / 0.86); font: 700 18px/1.1 var(--display); pointer-events: none; }
+.compare .side.after { left: auto; right: 10px; }
+.compare .side.art { background: var(--bone); color: var(--graphite); }
+.compare i { position: absolute; z-index: 2; inset: 0 auto 0 var(--at); width: 4px; margin-left: -2px; background: var(--bone); pointer-events: none; }
+.compare i::after { content: '↔'; position: absolute; top: 50%; left: 50%; translate: -50% -50%; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--bone); color: var(--graphite); font: 700 22px/1 Barlow, sans-serif; }
+/* The whole picture is the handle. Up and down, the finger still scrolls the page. */
+.compare input { position: absolute; z-index: 3; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+.compare:has(input:focus-visible) { outline: 3px solid var(--amber); outline-offset: 3px; }
+
+#gallery-large { box-sizing: border-box; width: min(100vw - 24px, (100dvh - 150px) * 16 / 9); max-width: none; max-height: none; padding: 0; border: 0; background: none; color: var(--bone); }
+#gallery-large::backdrop { background: rgb(14 17 20 / 0.94); }
+#gallery-large h2 { margin: 0 0 10px; font: 700 30px/1.1 var(--display); }
+#gallery-large .close { min-height: 48px; margin-top: 10px; padding: 0 22px; border: 0; background: var(--amber); color: var(--graphite); font: 600 17px Barlow, sans-serif; cursor: pointer; }
+#gallery-large .close:focus-visible { outline: 2px solid var(--bone); outline-offset: 2px; }
