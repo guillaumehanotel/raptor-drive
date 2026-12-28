@@ -112,7 +112,7 @@ const act = async (label, { hold = 0, limit = 4000 } = {}) => {
   need(await until((n) => n.act.includes(label), limit), `pas de touche « ${label} » : « ${(await read()).act} »`);
   if (hold) { await set({ KeyE: true }); await wait(hold); await set({ KeyE: false }); } else await tap('KeyE');
 };
-const door = async (state) => { await tap('KeyX', 90); need(await until((n) => (n.state === 'driving') === (state === 'driving') && (state === 'driving' || n.state === 'walking'), 6000), state === 'driving' ? 'il ne remonte pas' : 'il ne descend pas'); };
+const door = async (state) => { if (state === 'out') await halt(); await tap('KeyX', 90); need(await until((n) => (n.state === 'driving') === (state === 'driving') && (state === 'driving' || n.state === 'walking'), 6000), state === 'driving' ? 'il ne remonte pas' : 'il ne descend pas'); };
 /** To the door of the truck, from anywhere around, and in. */
 const aboard = async () => {
   const n = await read(), [tx, , tz] = n.truck, c = Math.cos(n.turn), k = Math.sin(n.turn), own = [(n.x - tx) * c - (n.z - tz) * k, (n.x - tx) * k + (n.z - tz) * c], side = own[0] < 0 ? -1 : 1, out = (u, v) => [tx + u * c + v * k, tz - u * k + v * c];
@@ -173,15 +173,19 @@ const PARTS = [
     // The cable of the truck, to the tank in the pipe.
     const goalX = -34;
     if (Math.hypot(n.x - at(-24, 27)[0], n.z - at(-24, 27)[1]) > 12) await follow(await route(['grande-route'], at(goalX, 27)), { end: 10, most: 16 });
-    await drive(at(-32, 19), { most: 6 }); await halt(); await door('out'); await picture('11-tank');
+    // Past it, then its nose to the tank: the cable pulls straight.
+    await drive(at(-47, 23), { most: 8, near: 4 }); await drive(at(-31, 13.5), { most: 5, near: 2.2, limit: 25000 }); await halt(); await door('out'); await picture('11-tank');
     n = await read(); const nose = (m) => [n.truck[0] + Math.sin(n.turn) * m, n.truck[2] + Math.cos(n.turn) * m];
     await walk(nose(3.4), { near: 0.8 }); await act('Prendre le câble');
     n = await read(); { const [hx, , hz] = n.hitch, d = Math.hypot(n.x - hx, n.z - hz); await walk([hx + ((n.x - hx) / d) * 1.2, hz + ((n.z - hz) / d) * 1.2], { near: 0.6 }); }
     await act('citerne'); await wait(400); await picture('12-hooked'); await aboard();
-    await set({ KeyE: true }); const freed = await until((s) => s.work.tank, 25000); await picture('13-pulled'); await set({ KeyE: false }); need(freed, 'la citerne ne vient pas');
+    await set({ KeyE: true }); let freed = await until((s) => s.work.tank, 9000);
+    // It holds: the truck helps the drum, as anybody would try.
+    for (const key of ['KeyS', 'KeyW', 'KeyS']) if (!freed) { await set({ [key]: true }); freed = await until((s) => s.work.tank, 2500); await set({ [key]: false }); }
+    if (freed) console.log('         la citerne est dégagée'); await picture('13-pulled'); await free(); need(freed, 'la citerne ne vient pas');
     await door('out');
     // Three roots, held.
-    await walk(at(-17, 11), { near: 0.8, limit: 20000 }); for (let k = 0; k < 3; k++) { await act('Arracher la racine', { hold: 1150 }); await wait(150); }
+    n = await read(); await walk([n.truck[0] + Math.sin(n.turn) * 4 - Math.cos(n.turn) * 1.6, n.truck[2] + Math.cos(n.turn) * 4 + Math.sin(n.turn) * 1.6], { near: 0.9 }); await walk(at(-27.5, 4), { near: 1.2, limit: 20000 }); await walk(at(-21, 3.6), { near: 0.8 }); await walk(at(-18.4, 6.4), { near: 0.6 }); for (let k = 0; k < 3; k++) { await act('Arracher la racine', { hold: 1150 }); await wait(150); }
     need((await read()).work.roots === 0, 'il reste des racines'); await picture('14-roots');
   } },
   { name: 'water', step: 'relay', async run() {

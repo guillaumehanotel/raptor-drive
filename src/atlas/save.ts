@@ -12,7 +12,7 @@
 export const VERSION = 2;
 const KEY = 'jpl-save', SPARE = 'jpl-save-before', LATE = 400; // ms
 /** What other modules still keep apart: it travels with the exported text, so that one text is the whole game. */
-export const NEIGHBOURS = ['jpl-canton', 'jpl-canton-relay', 'jpl-pilot', 'jpl-pilot-relay', 'jpl-relay', 'jpl-garage', 'jpl-tools'] as const;
+export const NEIGHBOURS = ['jpl-canton', 'jpl-canton-relay', 'jpl-heard', 'jpl-relay', 'jpl-garage', 'jpl-tools'] as const;
 
 /** Never goes back: a place that was restored is also accomplished, explored and discovered. */
 export const STAGES = ['unknown', 'seen', 'found', 'explored', 'done', 'restored'] as const;

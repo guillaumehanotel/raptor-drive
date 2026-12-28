@@ -11,7 +11,7 @@ import type { Actions } from './actions';
 
 /**
  * What the workshops of the Adventure mode share. A thing written against `Arena` (a tool of Pete, a place, an activity)
- * runs in every lab, whose `Stage` is one, and in the real game, wrapped by src/pilot.
+ * runs in every lab, whose `Stage` is one, and in the real game, wrapped by whoever calls it.
  * Metres, seconds, y up. A heading is `Math.atan2(x, z)`: 0 looks along +z, as the vehicles do.
  */
 export interface Arena {

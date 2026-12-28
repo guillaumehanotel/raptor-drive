@@ -1,5 +1,7 @@
 # Lot L : le garage de Pete
 
+> **Remplacé en V17** par le garage de `src/home/` (fiche : `docs/aventure/v17/`). Ce bâtiment n’est plus dans le jeu ; de `src/garage/` il ne reste que `underLamps`.
+
 Adresse : `labs.html?garage-lab`. Le bâtiment est un portrait de Pete : sombrero en tôle, deux hublots mi-clos, moustache au-dessus de la porte, et la porte est son poncho.
 
 ## Fait

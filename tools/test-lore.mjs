@@ -103,7 +103,7 @@ try {
     const given = new Set(['achille', 'armand', 'basile', 'blanche', 'potiron', 'magpie', 'noon', 'parasol']), initials = new Map();
     for (const { who, place } of WORDS) if (place === 'clock-street' && !given.has(who) && !/^(Le|La|Un-|Maître|Mons|Made)/.test(PEOPLE[who].name)) { const letter = PEOPLE[who].name[0].normalize('NFD')[0]; assert.ok((initials.get(letter) ?? who) === who, `${who} and ${initials.get(letter)}`); initials.set(letter, who); }
     // Whoever asks for a moment gets it.
-    for (const file of ['src/pilot/story.ts', 'src/relay/index.ts']) for (const [, cue] of readFileSync(file, 'utf8').matchAll(/\.tell\('(\w+)'\)/g)) assert.ok(['phone', 'three-drops'].some((place) => onCue(place, cue, { hour: 12 })), `${file} asks for ${cue}`);
+    for (const file of ['src/stories/first/story.ts', 'src/relay/index.ts']) for (const [, cue] of readFileSync(file, 'utf8').matchAll(/\.(?:tell|cue)\('(\w+)'/g)) assert.ok(['phone', 'three-drops'].some((place) => onCue(place, cue, { hour: 12 })), `${file} asks for ${cue}`);
     // An envelope is found, and somebody answers it.
     for (const { id, hint } of WORDS.filter(({ who }) => who === 'letter')) assert.ok(hint, id);
     assert.equal(WORDS.filter(({ cue }) => cue === 'gives-letter').length + 1, WORDS.filter(({ who }) => who === 'letter').length, 'a letter without an answer (Dédé answers by telephone)');

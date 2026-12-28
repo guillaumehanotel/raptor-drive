@@ -1,7 +1,7 @@
 import { speak, type Word } from './types';
 
 const on = 'three-drops' as const, phone = 'phone' as const;
-/** P1, the first delivery. The cues are asked for by src/pilot/story.ts and src/relay/index.ts; `moment` says what the player must be looking at. */
+/** P1, the first delivery. The cues are asked for by src/stories/first/story.ts and src/relay/index.ts; `moment` says what the player must be looking at. */
 export const FIRST_DELIVERY: readonly Word[] = [
   ...speak(phone, 'dede', {
     garage_call: { cue: 'garage_call', once: true, moment: 'Pete décroche', say: 'Allô, c’est Dédé. J’appelle pour rien. Enfin si, cette fois j’ai un truc.' },

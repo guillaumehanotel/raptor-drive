@@ -10,7 +10,7 @@ import type { Home } from '../../home/home';
 import type { Action } from '../../labs/actions';
 import type { Part } from '../../labs/contract';
 import type { Stage } from '../../labs/stage';
-import { onCue, type Memory, type Place } from '../../lore';
+import { onCue, type Memory, type PersonId, type Place } from '../../lore';
 import type { Ensemble } from '../../quarter/ensemble';
 import type { Relay } from '../../relay';
 import { isMapKey } from '../../world-map';
@@ -35,6 +35,8 @@ const BED = new THREE.Vector3(0, 1.02, -1.55), ROWS = [-0.3, 0, 0.3];
 /** What Pete holds, from the middle of his hands. */
 const LOW = 0.15;
 const UP = new THREE.Vector3(0, 1, 0);
+/** Who rings or speaks once the bread is delivered: the slip of client number one first. s at the wheel. */
+const CALLERS: readonly (readonly [Place, PersonId])[] = [['phone', 'mireille'], ['radio', 'vera'], ['phone', 'dede']], FIRST_CALL = 20, BETWEEN = 75;
 
 type Batch = 'none' | 'sill' | 'arms' | 'truck';
 interface Start { step: Step; mode: 'walk' | 'drive'; x: number; z: number; heading: number; hour: number }
@@ -368,6 +370,14 @@ export class First implements Part {
     for (const { id, at } of JOBS) if (!save.job(id)) { save.discover(at); save.setJob(id, 'offered'); }
     this.unfold = 1.2;
   }
+  /** The telephone and the radio of the truck, one after the other, as long as somebody has something left to say. */
+  private calls(dt: number): void {
+    if (this.stage.hero.out || this.talking || this.unfold > 0 || this.next === Infinity || (this.next -= dt) > 0) return;
+    const now = { hour: this.stage.daylight.hour, done: deeds() };
+    this.next = CALLERS.some(() => { const [place, who] = CALLERS[this.turn++ % CALLERS.length]; return this.memory.speak(place, who, now); }) ? BETWEEN : Infinity;
+  }
+  private next = FIRST_CALL;
+  private turn = 0;
   /** s before the map opens, once nobody speaks. */
   private unfold = -1;
 
@@ -404,6 +414,7 @@ export class First implements Part {
     else if (step === 'road') this.road(dt);
     else if (step === 'relay') this.court(dt);
     else if (step === 'after') { if (!hero.out && this.batch === 'truck') { this.cue('dede_after', 'phone', true); this.cue('dede_next', 'phone', true); this.enter('round'); } else this.goals(); }
+    else if (step === 'free') this.calls(dt);
     else if (step === 'round') { if (!this.giving) this.round(); if (this.owed && !this.talking && this.fromGarage > 60 && !hero.out) this.finish(); }
     this.gaze.update(dt);
     this.jar.update(dt, this.where);

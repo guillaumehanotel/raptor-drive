@@ -167,7 +167,7 @@ export class Relay implements Part {
 
   private actions(): void {
     const { arena, spots } = this, { actions, sound, spray } = arena;
-    actions.add({ at: spots.pump, reach: 2.6, label: 'Arracher la racine', hold: 0.9, ready: () => this.work.roots > 0, run: () => {
+    actions.add({ at: spots.pump, reach: 3.5, label: 'Arracher la racine', hold: 0.9, ready: () => this.work.roots > 0, run: () => {
       this.work.roots--;
       sound.play('cloth', spots.pump, 0.8, 25, 0.6);
       sound.play('thud', spots.pump, 0.7, 25, 0.8);

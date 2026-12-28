@@ -83,7 +83,8 @@ if (!base) {
 const frame = async ({ camera, pete, vehicle, along, step, inside, hour }) => {
   const { stage, way } = window.__lab, { orbit, scene, fog, ground } = stage, settle = (ms) => new Promise((next) => setTimeout(next, ms));
   // A share of the road of the first delivery, from the garage to the relay.
-  if (along !== undefined) { const k = Math.round(along * (way.road.length - 2)), [x, z] = way.road[k], [a, b] = way.road[k + 1], h = Math.atan2(a - x, b - z); vehicle = [x - 2.4 * Math.cos(h), z + 2.4 * Math.sin(h), h]; }
+  if (along !== undefined && !way) { const { x, z, heading } = window.__lab.land.roads.line('grande-route').beside(4420 + along * 5860, 2.4); vehicle = [x, z, heading]; } // since V17, a road of the canton
+  else if (along !== undefined) { const k = Math.round(along * (way.road.length - 2)), [x, z] = way.road[k], [a, b] = way.road[k + 1], h = Math.atan2(a - x, b - z); vehicle = [x - 2.4 * Math.cos(h), z + 2.4 * Math.sin(h), h]; }
   if (vehicle) { stage.setMode('drive'); stage.place(...vehicle); stage.follow.recenter(); }
   if (pete) { const [x, z, heading, y] = pete; stage.setMode('walk'); stage.putPete(x, z, heading, y); stage.hero.recenter(); }
   // From where the view of the lab puts him: a street that has moved since then is still seen from the same step.

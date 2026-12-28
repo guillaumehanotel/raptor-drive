@@ -1,6 +1,6 @@
 /** How each lab of labs.html opens: nothing of a lab is fetched before it is chosen. Their names are in `list.ts`. */
 export const LOADS: Record<string, () => Promise<{ open(): Promise<void> | void }>> = {
-  'first-delivery': () => import('./pilot'),
+  'first-delivery': () => import('./canton'),
   'restoration-lab': () => import('./restoration'),
   'city-lab': () => import('./city'),
   'architecture-lab': () => import('./architecture'),
