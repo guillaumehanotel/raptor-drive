@@ -33,35 +33,47 @@ export function perron(b: Builder, w: number, count: number, look: Look, { rise 
 
 const FLUFF: Look = { color: DOWN, kind: 'cloth', wear: -0.1, ghost: true, bevel: 0, front: true };
 const star = (b: Builder, r: number, points: number, depth = 0.014): void => b.slab(Array.from({ length: points * 2 }, (_, k) => { const a = (k / points) * Math.PI, q = k % 2 ? r * 0.5 : r; return [Math.cos(a) * q, Math.sin(a) * q] as P2; }), depth, FLUFF);
-/** A dandelion clock on its stalk, light enough for a whole field of them. `bare`: 0 full, 1 nothing but its heart. */
+/** A dandelion clock on its stalk, bent by the wind: a small dark heart, two score spokes, a flat star at the end of each. `bare`: below 0 a bud still shut, 0 full, 0.5 half blown on the side of the wind, 1 nothing but its heart. */
 export function puff(b: Builder, h: number, r: number, bare = 0, lean: P2 = [0, 0], dry = false): void {
-  b.tube([[0, 0, 0], [lean[0] * 0.3, h * 0.55, lean[1] * 0.3], [lean[0], h, lean[1]]], (t) => 0.03 - 0.011 * t, 5, { color: dry ? 0xa58a56 : 0x93a45c, kind: 'plain', ghost: true });
-  const kind = bare > 0.8 ? 2 : bare > 0.2 ? 1 : 0;
-  b.at([lean[0], h + r * 0.1, lean[1]], 0, () => b.stamp(`puff ${kind}`, (s) => {
-    s.lathe([[0, -0.17], [0.15, -0.09], [0.15, 0.06], [0, 0.17]], 7, { color: 0xa98a55, kind: 'plain', ghost: true });
-    if (kind === 2) return;
-    if (!kind) s.lathe(Array.from({ length: 7 }, (_, k) => [Math.sin((k / 6) * Math.PI) * 0.78, -Math.cos((k / 6) * Math.PI) * 0.78] as P2), 9, { color: 0xeadcbc, kind: 'cloth', ghost: true });
-    for (let k = 0, n = s.far ? 8 : 13; k < n; k++) {
-      const y = 1 - (2 * (k + 0.5)) / n, a = k * 2.399, f = Math.sqrt(1 - y * y), u: P3 = [Math.sin(a) * f, y, Math.cos(a) * f];
-      if (kind && u[0] * 0.8 + u[1] * 0.4 > 0.05) continue;
-      if (kind) s.tube([[0, 0, 0], [u[0] * 0.84, u[1] * 0.84, u[2] * 0.84]], 0.014, 3, { color: 0xd9cba4, kind: 'straw', ghost: true, fine: true }, false);
-      s.at([u[0] * 0.84, u[1] * 0.84, u[2] * 0.84], a, () => star(s, 0.52, 5), -Math.asin(y), k);
+  b.tube(curve([[0, 0, 0], [lean[0] * 0.25, h * 0.55, lean[1] * 0.25], [lean[0], h, lean[1]]], 6), (t) => 0.026 - 0.011 * t, 5, { color: dry ? 0xa58a56 : 0x93a45c, kind: 'plain', ghost: true });
+  const kind = bare < 0 ? 3 : bare > 0.8 ? 2 : bare > 0.2 ? 1 : 0, tilt = Math.atan2(Math.abs(lean[0]) * 1.6, h);
+  b.at([lean[0], h, lean[1]], lean[0] < 0 ? Math.PI : 0, () => b.stamp(`puff ${kind}`, (s) => {
+    if (kind === 3) {
+      s.lathe([[0.1, -0.06], [0.24, 0.12], [0.25, 0.4], [0.16, 0.66], [0, 0.72]], 9, { color: 0x7f9148, kind: 'plain', ghost: true });
+      for (let q = 0; q < 8; q++) s.blade([Math.sin(q * 0.785) * 0.16, 0.05, Math.cos(q * 0.785) * 0.16], q * 0.785, q % 2 ? 1.5 : -0.2, q % 2 ? 0.72 : 0.42, 0.2, q % 2 ? -0.2 : 1.3, 0x5f7a38, 0x93a45c, 2);
+      for (let q = 0; q < 7; q++) s.blade([0, 0.55, 0], q * 0.9, 1.25, 0.42, 0.12, 0.3, 0xe6d6ae, 0xfff6e0, 1);
+      return;
     }
-  }), 0, 0, r);
+    s.lathe([[0, -0.14], [0.11, -0.09], [0.135, 0.01], [0.08, 0.11], [0, 0.13]], 8, { color: 0x6b4a2c, kind: 'plain', ghost: true });
+    for (let q = 0; q < 6; q++) s.blade([0, -0.09, 0], q * 1.047, -0.5, 0.3, 0.09, 0.6, 0x6f8440, 0x93a45c, 1);
+    for (let k = 0, n = s.far ? 20 : 44; k < n; k++) {
+      const y = 1 - (1.86 * (k + 0.5)) / n, a = k * 2.39996, f = Math.sqrt(1 - y * y), u: P3 = [Math.sin(a) * f, y, Math.cos(a) * f], out = s.between(0.86, 1);
+      if (kind === 2 ? k % 13 !== 5 : kind === 1 && u[0] * 0.9 - u[1] * 0.25 < -0.05) continue;
+      s.blade([u[0] * 0.1, u[1] * 0.1, u[2] * 0.1], a, Math.asin(y), out - 0.1, s.far ? 0.05 : 0.026, 0, 0xcdb88a, 0xf6ead0, 1);
+      // Its star, flat to the sphere: three rays.
+      s.at([u[0] * out, u[1] * out, u[2] * out], a, () => { for (let q = 0; q < 3; q++) s.blade([0, 0, 0], (q / 3) * TAU + k, 0.3, 0.25, s.far ? 0.16 : 0.12, 0, 0xfff3d8, 0xfffaf0, 1); }, Math.PI / 2 - Math.asin(y));
+    }
+  }), 0, -tilt, r);
 }
 /** A wall of pigeonholes, its foot at y = 0, its back at z = 0: a box for each door of the town. */
-export function pigeonholes(b: Builder, w: number, h: number, full = 0.8, cell = 0.36): void {
+export function pigeonholes(b: Builder, w: number, h: number, full = 0.8, cell = 0.36, { gone = 0, held = 0 }: { gone?: number; held?: number } = {}): void {
   const cols = Math.max(2, Math.round(w / cell)), rows = Math.max(2, Math.round(h / (cell * 0.94))), cw = w / cols, ch = h / rows, wood: Look = { color: 0x8a5a34, kind: 'wood', wear: 0.05, bevel: 0, ghost: true, front: true }, plate = (x: number, y: number, pw: number, ph: number, d: number, look: Look) => b.at([x, y, 0.03], 0, () => b.slab(rectangle(pw, ph), d, look));
   plate(0, h / 2, w, h, 0.01, { ...wood, color: 0x4a2c1a });
   for (let k = 0; k <= cols; k++) plate(k * cw - w / 2, h / 2, 0.03, h, 0.28, wood);
   for (let k = 0; k <= rows; k++) plate(0, k * ch, w + 0.03, 0.032, 0.29, wood);
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
     const x = (i + 0.5) * cw - w / 2, y = j * ch + 0.02, kind = b.random();
-    if (b.random() > full) continue;
+    if (b.random() > full || (i + 0.5) / cols + 0.12 * Math.sin(j * 2.3) < gone) continue;
     if (kind < 0.3) b.at([x, y, 0.17], b.between(-0.2, 0.2), () => b.box(cw * 0.7, ch * b.between(0.4, 0.75), 0.24, { color: b.pick([0xc69558, 0xb07f48, 0x9c6a42]), kind: 'plain', bevel: 0, ghost: true }));
     else if (kind < 0.6) for (let n = 0, m = 3 + Math.floor(b.random() * 3); n < m; n++) b.at([x - cw * 0.32 + n * 0.05, y, 0.18], 0, () => b.box(0.02, ch * b.between(0.55, 0.8), 0.24, { color: b.pick([PAPER, 0xdcc08c, 0xe8b9a0, 0xc9d2c4]), kind: 'cloth', bevel: 0, ghost: true }), 0, b.between(-0.2, 0.04));
     else for (let n = 0, m = 1 + Math.floor(b.random() * 3); n < m; n++) b.at([x, y + n * 0.075, 0.18], b.between(-0.1, 0.1), () => { b.box(cw * 0.74, 0.068, 0.24, { color: n % 2 ? 0xe2cd9e : PAPER, kind: 'cloth', bevel: 0, ghost: true }); b.box(0.03, 0.071, 0.245, { color: HUE.red, kind: 'cloth', bevel: 0, ghost: true, fine: true }); });
   }
+  // Held: the sap has found the joints, and runs from hole to hole.
+  if (held > 0.02) for (let n = 0, m = 2 + Math.round(held * 5); n < m; n++) b.apart(() => {
+    let i = Math.floor(b.random() * cols), j = rows; const line: P3[] = [[i * cw - w / 2, h, 0.33]];
+    while (j > 0 && line.length < 9) { if (b.random() < 0.6) j--; else i = Math.max(0, Math.min(cols, i + (b.random() < 0.5 ? 1 : -1))); line.push([i * cw - w / 2, j * ch, 0.33]); }
+    b.tube(line, (t) => 0.026 * (1.1 - t) + 0.006 * Math.sin(t * 40), 5, { color: 0xd873e6, kind: 'lamp', glow: 0.6, ghost: true }); const end = line[line.length - 1]; b.at(end, 0, () => b.lathe([[0, -0.12], [0.03, -0.09], [0.022, -0.03], [0, 0.03]], 7, { color: 0xd873e6, kind: 'lamp', glow: 0.6, ghost: true }));
+  });
 }
 /** An iron box on the wall, its back at z = 0, its brass mouth polished by one size of hands. */
 export function letterBox(b: Builder, w: number, paint: Look, over = 0): void {
