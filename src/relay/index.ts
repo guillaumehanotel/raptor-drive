@@ -111,7 +111,7 @@ export class Relay implements Part {
     this.memory = options.memory ?? new Memory(new Teller(this.talk), 'jpl-heard');
     this.objective = options.objective ?? new Objective(arena);
     const spot = (p: readonly number[], y = 0) => world(site, p, y);
-    this.spots = { pump: spot([PLACE.pump[0], PLACE.pump[1] + 1.1], 0.9), valve: spot(PLACE.valve, ROOF + 1), crates: spot(PLACE.crates, 0.7), break: spot(PLACE.break, 0.5), sill: this.bakery(-0.9, 0.55, 0.6), hook: spot([PLACE.hook[0], PLACE.hook[1] + 0.25], ROOF + 1.22), tank: spot(PLACE.fallen, 1), spring: spot(CANAL[0], -0.3) };
+    this.spots = { pump: spot([PLACE.pump[0], PLACE.pump[1] + 1.1], 0.9), valve: spot(PLACE.valve, ROOF + 1), crates: spot(PLACE.crates, 0.7), break: spot(PLACE.break, 0.5), sill: this.bakery(-0.9, 0.55, 0.6), hook: spot([PLACE.hook[0], PLACE.hook[1] + 0.25], ROOF + 1.57), tank: spot(PLACE.fallen, 1), spring: spot(CANAL[0], -0.3) };
     mood.uniforms.uSpring.value.set(this.spots.spring.x, this.spots.spring.z, 55);
 
     this.village = new Village(mood, arena.world, site, (x, z) => arena.terrain.height(x, z), options.lane);

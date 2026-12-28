@@ -127,8 +127,8 @@ const smooth = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u 
 /** The hook over the edge of the roof, where a grapple holds. */
 export function hook(b: Builder): void {
   b.at([PLACE.hook[0], ROOF, PLACE.hook[1]], 0, () => {
-    b.tube(bent([[0.3, 0, -1], [0.3, 1.4, -0.9], [0, 1.42, 0.3]], 0.35), 0.06, 9, iron(0x7c4a34, 0.4)); b.tube([[0.3, 0.1, -0.2], [0.26, 1.35, -0.62]], 0.035, 7, iron(0x7c4a34, 0.4));
-    b.at([0, 1.22, 0.25], 0, () => b.clay(torus(0.2, 0.045).at(0, 0, 0, 0, Math.PI / 2), { color: 0xd9a441, kind: 'metal', wear: 0.2, ghost: true }, { cell: 0.03 }));
+    b.tube(bent([[0.3, 0, -1], [0.3, 1.75, -0.9], [0, 1.77, 0.3]], 0.35), 0.06, 9, iron(0x7c4a34, 0.4)); b.tube([[0.3, 0.1, -0.2], [0.26, 1.7, -0.62]], 0.035, 7, iron(0x7c4a34, 0.4));
+    b.at([0, 1.57, 0.25], 0, () => b.clay(torus(0.2, 0.045).at(0, 0, 0, 0, Math.PI / 2), { color: 0xd9a441, kind: 'metal', wear: 0.2, ghost: true }, { cell: 0.03 }));
   });
 }
 /** The pump of the relay, under a leaf of its own; the gauge that has said zero for eleven years. */
