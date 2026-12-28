@@ -6,6 +6,7 @@ interface Order { id: number; design: Design; far: boolean; done(one: Forged): v
 
 /** Sculpts several buildings at once, each on a thread of its own, and keeps the last ones: going back to one costs nothing. */
 export class Forge {
+  private readonly all: Worker[] = [];
   private readonly idle: Worker[] = [];
   private readonly queue: Order[] = [];
   private readonly busy = new Map<Worker, Order>();
@@ -14,9 +15,10 @@ export class Forge {
   constructor(count = Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 4) - 2)), private readonly most = 24) {
     for (let k = 0; k < count; k++) {
       const worker = new Worker(new URL('./sculpt.worker.ts', import.meta.url), { type: 'module' });
-      worker.onmessage = ({ data }: MessageEvent<Forged & { error?: string }>) => { const order = this.busy.get(worker); this.free(worker); if (data.error) order?.fail(new Error(data.error)); else order?.done(data); };
+      // It waits for its simplifier before it listens, and what is sent meanwhile is lost: it says when.
+      worker.onmessage = ({ data }: MessageEvent<'ready' | (Forged & { error?: string })>) => { if (data === 'ready') { this.free(worker); return; } const order = this.busy.get(worker); this.free(worker); if (data.error) order?.fail(new Error(data.error)); else order?.done(data); };
       worker.onerror = (e) => { const order = this.busy.get(worker); this.free(worker); order?.fail(new Error(e.message)); };
-      this.idle.push(worker);
+      this.all.push(worker);
     }
   }
   private free(worker: Worker): void { this.busy.delete(worker); this.idle.push(worker); this.go(); }
@@ -34,5 +36,5 @@ export class Forge {
   }
   /** What nobody waits for any more is not begun. */
   forget(): void { for (const order of this.queue.splice(0)) { order.fail(new Error('abandonné')); } }
-  dispose(): void { this.forget(); for (const worker of [...this.idle, ...this.busy.keys()]) worker.terminate(); }
+  dispose(): void { this.forget(); for (const worker of this.all) worker.terminate(); }
 }

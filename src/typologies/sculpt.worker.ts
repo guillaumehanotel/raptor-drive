@@ -9,3 +9,4 @@ self.onmessage = ({ data: { id, design, far } }: MessageEvent<{ id: number; desi
     post({ id, built, ms: performance.now() - start }, owned as ArrayBuffer[]);
   } catch (error) { post({ id, error: String((error as Error).stack ?? error) }); }
 };
+(self as unknown as Worker).postMessage('ready');
