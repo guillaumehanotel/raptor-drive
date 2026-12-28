@@ -5,8 +5,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import { createServer } from 'vite';
 
-/** `error`: m, how far a face may move: under a pixel from where the real town takes over. */
-const TOWNS = { corolle: { error: 1.4 }, balcons: { error: 1.2 }, 'port-a-sec': { error: 0.8 }, garage: { error: 0.22 } };
+/** `error`: m, how far a face may move: under a pixel from where the real town takes over. `paint`: m that a change of colour from black to white is worth, for a place of painted planks. */
+const TOWNS = { corolle: { error: 1.4 }, balcons: { error: 1.2 }, 'port-a-sec': { error: 0.5, paint: 0.5 }, garage: { error: 0.22 } };
 const KEYS = [['position', 3], ['normal', 3], ['tint', 4], ['traits', 4], ['cavity', 1]], OUT = 'public/models/canton';
 
 /** In the page: every solid of the town in its lightest model, and where each copy stands. */
@@ -38,7 +38,7 @@ export default async ({ open, page }) => {
   const server = await createServer({ logLevel: 'error', configFile: false, cacheDir: `/tmp/raptor-skylines-${process.pid}`, server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom' });
   const { pack } = await server.ssrLoadModule('/src/architecture/clay/pack.ts');
   await mkdir(OUT, { recursive: true });
-  for (const [id, { error }] of Object.entries(TOWNS)) {
+  for (const [id, { error, paint = 0 }] of Object.entries(TOWNS)) {
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(id)) continue;
     await open('canton-lab&bare&mode=orbit', 300);
     const list = await page.evaluate(gather, id), to = { position: [], normal: [], tint: [], traits: [], cavity: [], index: [], marks: [0], root: [] };
@@ -46,7 +46,8 @@ export default async ({ open, page }) => {
     for (const raw of list) {
       const one = Object.fromEntries(Object.entries(TYPE).map(([key, Type]) => [key, read(raw[key], Type)])), scale = Math.hypot(raw.at[0][0], raw.at[0][1], raw.at[0][2]);
       // Points that are at the same spot are one: pieces that only touch hold together.
-      const [index] = MeshoptSimplifier.simplify(one.index, one.position, 3, 0, (raw.many ? error : error * 0.4) / scale, ['Prune', 'Permissive', 'ErrorAbsolute']);
+      const most = (raw.many ? error : error * 0.4) / scale, how = ['Prune', 'Permissive', 'ErrorAbsolute'], tints = one.position.length / 3;
+      const [index] = paint ? MeshoptSimplifier.simplifyWithAttributes(one.index, one.position, 3, Float32Array.from({ length: tints * 3 }, (_, k) => one.tint[Math.floor(k / 3) * 4 + (k % 3)] / 255), 3, [paint, paint, paint], null, 0, most, how) : MeshoptSimplifier.simplify(one.index, one.position, 3, 0, most, how);
       const lit = [];
       for (let k = 0; k < one.index.length; k += 3) { const v = one.index[k]; if (one.traits[v * 4 + 1] > 12 && [3, 6].includes(Math.round((one.traits[v * 4] / 255) * 16))) lit.push(v, one.index[k + 1], one.index[k + 2]); }
       const faces = lit.length / 3 <= 24 ? [...index, ...lit] : [...index], names = new Map();

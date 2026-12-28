@@ -70,7 +70,7 @@ function tar({ light }: Atlas): THREE.MeshLambertMaterial {
         return second - first;
       }
       ${shader.fragmentShader}`.replace('#include <color_fragment>', `
-      float away = length(vViewPosition), s = vLane.x, off = vLane.y, kind = floor(vLane.z + 0.5), gone = kind < 0.5 ? vLane.z / 0.45 : 0.0, halfWide = vLane.w, side = abs(off);
+      float away = length(vViewPosition), s = vLane.x, off = vLane.y, kind = floor(vLane.z + 0.5), gone = (vLane.z - kind) / 0.45, halfWide = vLane.w, side = abs(off);
       vec4 relief = reliefAt(vAt.xz);
       lit = vCloud * mix(1.0, sunlit(4.0 + 16.0 * relief.xy), smoothstep(30.0, 90.0, away) * 0.92 + 0.08);
       float broad = cNoise(vAt.xz * 0.021), middle = cNoise(vAt.xz * 0.17), small = cNoise(vAt.xz * 1.3), pixel = fwidth(off), close = 1.0 - smoothstep(25.0, 110.0, away);
