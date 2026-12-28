@@ -60,7 +60,12 @@ const walk = async (x, z, { near = 0.6, limit = 9000, run = false, stop = () => 
 };
 const around = (a, r) => [Math.sin(a) * r, Math.cos(a) * r];
 const drive = async (x, z, { near = 3, limit = 16000, most = 9 } = {}) => {
-  const done = await until((n) => Math.hypot(x - n.x, z - n.z) < near, limit, async (n) => { const a = wrap(Math.atan2(x - n.x, z - n.z) - n.heading); await set({ KeyA: a > 0.05, KeyD: a < -0.05, KeyW: n.speed < most * (Math.abs(a) > 0.6 ? 0.45 : 1), Space: Math.abs(a) > 1.1 && n.speed > 3.5 }); }); // too fast beside a point, one goes round it for ever
+  let still = Date.now();
+  const done = await until((n) => Math.hypot(x - n.x, z - n.z) < near, limit, async (n) => {
+    const a = wrap(Math.atan2(x - n.x, z - n.z) - n.heading);
+    if (n.speed > 0.6) still = Date.now(); else if (Date.now() - still > 1500) { await set({ KeyW: false, Space: false, KeyA: a < 0, KeyD: a > 0, KeyS: true }); await wait(1300); await set({ KeyS: false }); still = Date.now(); return; } // against a post: backwards, wheels the other way
+    await set({ KeyA: a > 0.05, KeyD: a < -0.05, KeyW: n.speed < most * (Math.abs(a) > 0.6 ? 0.45 : 1), Space: Math.abs(a) > 1.1 && n.speed > 3.5 }); // too fast beside a point, one goes round it for ever
+  });
   await set({ KeyW: false, KeyA: false, KeyD: false, Space: false });
   return need(done, `le camion n’arrive pas en ${x}, ${z}`);
 };
@@ -129,6 +134,11 @@ let STEPS = [
     need(await until((n) => n.soup.out === 'counter', 12000), 'pas de soupe'); await walk(-0.9, 0.2, { near: 0.9 }); await walk(-1.1, -1.1, { near: 0.4 }); await picture('counter'); await act('Prendre la soupe');
     const { at: [x, , z] } = (await read()).guests[0]; await walk(x, z, { near: 1.5 }); await act('Servir'); need(await until((n) => n.done, 1000), 'la réouverture n’est pas comptée'); await wait(900); await picture('served');
   } },
+  { name: 'evening', at: { put: [0.5, 5, 0], memory: { ...DONE.light, served: 1 }, jobs: ['roots-bistro'], hour: 19.4 }, async run() { // the second one comes on foot, the same evening
+    await aim([2, 1.4, 40], 1500); need(await until((n) => n.guests[7].mode === 'walking' || n.guests[7].mode === 'there', 25000), 'Un-Doigt ne vient pas'); await until((n) => n.guests[7].at[2] < 17, 16000); await picture('evening-1'); need(await until((n) => n.guests[7].mode === 'there', 40000), 'Un-Doigt ne s’assoit pas');
+    for (let k = 0; k < 2 && !(await read()).guests[7].fed; k++) { need(await until((n) => n.soup.out === 'counter', 14000), 'pas de soupe'); await walk(-0.9, 1.2, { near: 0.9 }); await walk(-1.1, -1.0, { near: 0.5 }); await act('Prendre la soupe'); await picture(`evening-soup-${k}`); const { at: [x, , z] } = (await read()).guests.find(({ mode, fed }) => mode === 'there' && !fed); await walk(x, z, { near: 1.5 }); await act('Servir'); await wait(1400); await picture(`evening-served-${k}`); }
+    need((await read()).guests[7].fed, 'Un-Doigt n’a pas sa soupe');
+  } },
   { name: 'listen', at: { put: [0.5, 8, 0], memory: DONE.light, jobs: ['roots-bistro'], hour: 20 }, async run() {
     await wait(4500);
     const { chairs } = await read(), empty = chairs.find(({ place, by }) => place >= 0 && !by), [x, z] = PLACES[empty.place]; await walk(x, z, { near: 1 }); await act('S’asseoir'); need(await until((n) => n.seated, 900), 'il ne s’assoit pas');
@@ -170,6 +180,12 @@ const CLUMSY = [
     await walk(1.95, -0.7, { near: 0.7 }); await act('Allumer'); await wait(3600); await picture('barred-lit'); await walk(-0.2, 9.4, { near: 0.9 }); await walk(-1.5, 27, { near: 1, run: true, limit: 14000 }); await until((n) => n.guests[0].mode === 'walking', 30000, async () => { await aim([3, 1.6, 44], 200); }); await picture('barred-ring'); await aim([3, 1.6, 40], 1500); let least = 99, sunk = 99;
     const there = await until((n) => n.guests[0].mode === 'there', 60000, async (n) => { const { mode, at: [x, y, z] } = n.guests[0]; if (mode === 'walking') { least = Math.min(least, Math.hypot(x - n.truck[0], z - n.truck[2])); if (z < 9) sunk = Math.min(sunk, y); if (!n.shot) await picture(`barred-${Math.round(z / 6)}`); } });
     need(there, 'le Cousin n’arrive pas'); console.log('nearest to the truck', least.toFixed(2), 'lowest on the terrace', sunk.toFixed(2)); need(least > 1.5, 'il traverse le camion'); need(sunk > 0.05, 'il marche dans les dalles');
+  } },
+  { name: 'leave', at: { put: [-7.8, 7.5, 3], drive: [-6, 24, 0.2], memory: DONE.water }, async run() { // a chair in his arms, the pot half way up: he drives off, far, then comes back
+    await walk(-8.2, 6.4, { near: 0.7 }); await act('Hisser la marmite'); await set({ KeyE: true }); await until((n) => n.pot > 0.5, 9000); await set({ KeyE: false }); await wait(600);
+    const [x, , z] = (await read()).chairs[0].at; await walk(x, z, { near: 0.9 }); await act('Prendre la chaise'); await walk(-7, 15, { near: 1.2, limit: 14000 }); await aboard(); await wait(300); let n = await read(); console.log('chair left', JSON.stringify(n.chairs[0]), 'pot', n.pot.toFixed(2));
+    await drive(0, 62, { near: 5, most: 14 }); await drive(2, 84, { near: 5, most: 10 }); await drive(150, 98, { near: 14, limit: 30000, most: 22 }).catch(() => {}); await drive(225, 100, { near: 20, limit: 20000, most: 25 }).catch(() => {}); n = await read(); console.log('gone to', n.x?.toFixed(0), n.z?.toFixed(0), n.goal);
+    await page.evaluate(() => __lab.toPlace('bistrot')); await wait(2500); n = await read(); console.log('back', n.goal, 'pot', n.pot.toFixed(2), JSON.stringify(n.chairs[0])); need(n.chairs.every(({ at: [cx, , cz] }) => Math.hypot(cx, cz) < 60), 'une chaise est perdue');
   } },
   { name: 'crowd', at: { put: [1, 14.5, Math.PI], memory: { ...DONE.light, chairs: [2, 5, 3, 0, 7, 8], served: 3, visits: 1 }, jobs: ['roots-bistro', 'upside-down-mill', 'last-train', 'dam-root', 'first-delivery'], hour: 10.2 }, async run() { // they come one after the other, before his eyes
     await page.evaluate(() => { __lab.stage.daylight.hour = 17.6; }); await wait(300); const seen = new Set();

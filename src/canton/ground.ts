@@ -5,7 +5,7 @@ import { pure } from '../biome-map';
 import { CLOUDS, CLOUD_SHADE_GLSL } from '../clouds';
 import { dimSun, SUN_HOUR, SUNLIT_GLSL } from '../ground';
 import { LabGround, type Land } from '../labs/ground';
-import { linkSky } from '../sky';
+import { linkSky, SKY } from '../sky';
 import type { Surface } from '../terrain';
 import { CONTACT, CONTACT_GLSL } from './contact';
 import type { Crew } from './crew';
@@ -197,7 +197,7 @@ function landMaterial({ slope, light }: Atlas): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial();
   material.onBeforeCompile = (shader) => {
     linkSky(shader);
-    Object.assign(shader.uniforms, CLOUDS, { uSunHour: SUN_HOUR, uRelief: { value: light }, uSlope: { value: slope }, uTone: SKINS.uTone, uForm: SKINS.uForm }, GORGE_AIR, TOWN_NIGHT, CONTACT);
+    Object.assign(shader.uniforms, CLOUDS, { uSunHour: SUN_HOUR, uRelief: { value: light }, uSlope: { value: slope }, uTone: SKINS.uTone, uForm: SKINS.uForm, uMoonlit: SKY.uNight }, GORGE_AIR, TOWN_NIGHT, CONTACT);
     shader.vertexShader = `attribute vec4 loose, stone;\nvarying vec4 vLoose, vStone;\nvarying vec3 vAt, vUp;\nvarying float vCloud;\n${CLOUD_SHADE_GLSL}\n${shader.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
       vLoose = vec4(loose.rgb * loose.rgb, loose.a);
       vStone = vec4(stone.rgb * stone.rgb, stone.a);
@@ -206,7 +206,7 @@ function landMaterial({ slope, light }: Atlas): THREE.MeshLambertMaterial {
       vCloud = cloudShade(vAt.xz);`);
     shader.fragmentShader = dimSun(`varying vec4 vLoose, vStone;\nvarying vec3 vAt, vUp;\nvarying float vCloud;
       uniform sampler2D uSlope;
-      uniform float uAirBase, uAirShare;
+      uniform float uAirBase, uAirShare, uMoonlit;
       uniform vec3 uAir, uAirHigh, uAirSun, uSunWay, uTownFill, uTown, uEcho, uFill;
       uniform highp sampler2DArray uTone, uForm;
       float lit;
@@ -283,6 +283,7 @@ function landMaterial({ slope, light }: Atlas): THREE.MeshLambertMaterial {
       color *= mix(vec3(0.5, 0.53, 0.62), vec3(1.0), smoothstep(0.25, 0.95, relief.z));
       if (away < 40.0) color *= contactAt(vAt);
       diffuseColor.rgb = color;
+      lean *= 1.0 - 0.68 * uMoonlit; // a low moon turns every ripple and pebble into a hard spot of light
       vec3 leaning = normalize(up - lean + up * dot(up, lean));`).replace('#include <normal_fragment_maps>', `
       normal = normalize((viewMatrix * vec4(leaning, 0.0)).xyz);`).replace('#include <lights_fragment_end>', `${TOWN_NIGHT_GLSL}
       reflectedLight.indirectDiffuse += diffuseColor.rgb * (uEcho * 0.72 + uFill * 0.6) * smoothstep(0.92, 0.55, up.y) * (1.0 - smoothstep(380.0, 560.0, distance(vAt.xz, uTown.xy)));`).replace('#include <opaque_fragment>', AIR_GLSL), 'lit');
