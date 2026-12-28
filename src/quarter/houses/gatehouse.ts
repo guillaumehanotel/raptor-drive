@@ -23,7 +23,7 @@ const CHILD: P2[] = [[-0.06, 0], [0.06, 0], [0.15, 0.16], [0.11, 0.34], [0.05, 0
  */
 export const house: House = {
   name: 'Loge de l’arche', w: 9, deep: 5,
-  draw(b) { stones(b); lodge(b); watch(b); barrier(b); shadows(b); water(b); ground(b); },
+  draw(b) { stones(b); arrival(b); lodge(b); watch(b); barrier(b); shadows(b); water(b); ground(b); },
   folk: [{ who: 'garlic', at: [-0.74, 0.02, 0.52], face: -0.8, act: 'water', holds: 'watering' }],
 };
 
@@ -33,6 +33,8 @@ function stones(b: Builder): void {
   // The pier: great rough stones, its left side cut straight for the arch.
   wall.face([0, 0, 0], 0, 9, (y) => [-4.5, pier(y)], { unit: [0.36, 0.34], deep: 0.62, lean: 0.012, skip: free });
   wall.face([-1.35, 0, 0], Math.PI / 2, 9, () => [0.25, 3.2], { unit: [0.42, 0.42], deep: 0.6, from: 3.0, lean: 0.055, out: 0.05 });
+  // What one sees first, on the way in.
+  wall.face([-4.5, 0, 0], -Math.PI / 2, 9, () => [-4.35, -0.3], { unit: [0.52, 0.44], deep: 0.6, out: 0.08 });
   // Where it steps back, a row of stones that hold nothing any more.
   for (const [x, w] of [[-4.1, 0.5], [-3.2, 0.42], [-2.42, 0.56]]) wall.add(w, 0.42, 0.8, [x, 5.62, 0.12], 0, { round: 0.1 });
   for (const [x, w] of [[-3.95, 1.05], [-2.98, 0.84], [-2.2, 0.66]]) wall.add(w, 0.26, 0.62, [x, 6.04, 0.12], b.between(-0.03, 0.03), { round: 0.08 });
@@ -44,12 +46,30 @@ function stones(b: Builder): void {
   for (const z of [-0.55, -1.75]) { wall.add(0.75, 0.34, 0.34, [-1.32, 4.02, z], 0, { round: 0.08 }); wall.add(0.5, 0.3, 0.3, [-1.42, 3.72, z], 0, { round: 0.08 }); }
   const cave = box(2.35, 2.42, 2.9, 0.5).at(0.5, 0.02, -2.15);
   wall.draw(
-    [box(3.05, 6.2, 4.3, 0.05).at(-2.98, -0.5, -2.3), box(2.72, 9.0, 4.2, 0.05).at(-3.14, -0.5, -2.3), box(5.8, 3.4, 4.2, 0.05).at(1.35, -0.5, -2.3)],
+    [box(2.91, 6.2, 4.3, 0.05).at(-2.91, -0.5, -2.3), box(2.58, 9.0, 4.2, 0.05).at(-3.07, -0.5, -2.3), box(5.8, 3.4, 4.2, 0.05).at(1.35, -0.5, -2.3)],
     [prism(niche, -0.85, 1.5, 0, 0.12, -0.3).at(-2.95, 0.1, 0), prism(door, -1.2, 1.5, 0, 0.1, -0.3).at(DOOR, 0.02, 0), cave, prism(round(0.27), -5, 0).at(0.1, 1.62, -3)],
-    { zones: [{ in: fuse(0, cave.grow(0.03), prism(niche, -0.9, -0.3).at(-2.95, 0.1, 0).grow(0.02)), look: (_, y) => (y < 0.09 ? { color: 0x8c6243, kind: 'stone', wear: 0.2 } : y < 0.8 ? { color: 0x8a4d36, kind: 'plaster', wear: 0.3 } : { color: 0xb98d62, kind: 'plaster', wear: 0.35 }) }] },
+    { cell: 0.088, error: 0.0105, zones: [{ in: fuse(0, cave.grow(0.03), prism(niche, -0.9, -0.3).at(-2.95, 0.1, 0).grow(0.02)), look: (_, y) => (y < 0.09 ? { color: 0x8c6243, kind: 'stone', wear: 0.2 } : y < 0.8 ? { color: 0x8a4d36, kind: 'plaster', wear: 0.3 } : { color: 0xb98d62, kind: 'plaster', wear: 0.35 }) }] },
   );
   b.at([DOOR, 0, 0.06], 0, () => voussoirs(b, 1.75, 1.32, { tall: 0.36, deep: 0.42, out: 0.07, count: 9, look: { color: 0xdcb078, kind: 'stone' }, key: { color: 0xb9603f, kind: 'terracotta' }, jambs: 0 }));
   b.at([-2.95, 0.1, 0.02], 0, () => voussoirs(b, 0.98, 1.53, { tall: 0.24, deep: 0.3, out: 0.06, count: 7, look: { color: 0xc99a62, kind: 'stone' } }));
+}
+
+/** The bench of those who wait for the gate. Somebody left a suitcase; what was packed in it has come up. */
+function arrival(b: Builder): void {
+  b.at([-4.62, 0, -1.85], -Math.PI / 2, () => {
+    for (const [x, w] of [[-0.62, 0.34], [0.66, 0.38]]) b.at([x, -0.08, 0.2], 0, () => stone(b, w, 0.42, 0.34, { ...GOLD, color: 0xb98d62 }));
+    b.at([0, 0.33, 0.2], 0, () => stone(b, 1.85, 0.14, 0.46, { ...GOLD, color: 0xd0ab7c }, { round: 0.05 }));
+    b.at([0.3, 0.47, 0.18], 0.12, () => {
+      const hide: Look = { color: 0x8a4a34, kind: 'plain', wear: 0.35, bevel: 0.03, soft: true };
+      b.box(0.68, 0.24, 0.3, hide); b.at([0, 0.24, -0.15], 0, () => b.at([0, 0.1, 0.02], 0, () => b.box(0.68, 0.1, 0.3, hide), -0.42));
+      for (const x of [-0.2, 0.2]) b.at([x, 0, 0], 0, () => b.box(0.05, 0.248, 0.318, { color: 0x5a3322, kind: 'plain', bevel: 0.01, ghost: true }));
+      b.tube(curve([[-0.09, 0.15, 0.155], [-0.08, 0.1, 0.2], [0.08, 0.1, 0.2], [0.09, 0.15, 0.155]], 10), 0.014, 6, { color: 0x5a3322, kind: 'plain', ghost: true });
+      foliage(b, [{ at: [-0.12, 0.46, 0.08], r: 0.22 }, { at: [0.14, 0.62, 0.06], r: 0.27 }, { at: [0.3, 0.3, 0.14], r: 0.13 }], { leaf: 0.13, thick: 1.3, flower: 0.3, tints: [0xf0b45a, 0xf7e0a0] });
+    });
+    b.at([-0.55, 0.47, 0.18], 0, () => cup(b, 0.05));
+    b.at([-1.05, 2.55, 0.05], 0, () => { b.tube(curve([[0, 0, 0], [0, 0.14, 0.2], [0, 0.06, 0.42]], 8), 0.02, 6, { color: HUE.iron, kind: 'metal', ghost: true }); b.at([0, 0.05, 0.4], 0, () => lantern(b, 0.1, 1, 1, 7)); });
+  });
+  climber(b, [[-4.7, 0, -3.6], [-4.72, 1.5, -3.4], [-4.7, 3.0, -3.7], [-4.7, 4.6, -3.2], [-4.7, 6.2, -3.5]], { r: 0.34, hang: 0.5, flower: 0.2 });
 }
 
 function lodge(b: Builder): void {
