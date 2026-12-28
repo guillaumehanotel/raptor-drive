@@ -2,6 +2,18 @@
 
 Lu par le jeu (`src/changelog.ts`) : le premier numéro est celui affiché sur l’accueil. Une ligne par nouveauté visible en jouant, écrite pour un joueur.
 
+## 18 — 2026-12-28
+
+- Mode Aventure, dans Paramètres → Laboratoires : le premier canton, un désert de douze kilomètres d’un seul tenant, à parcourir à pied ou au volant
+- La Corolle, Les Balcons et Port-à-Sec entièrement reconstruits, avec leurs rues, leurs boutiques et leurs habitants
+- La première livraison se joue dans le canton, du téléphone de Pete à la tournée du pain
+- Cinq histoires à trouver en route : le moulin à l’envers, le dernier train de midi, la poste engloutie, le barrage qui avait soif, le bistrot des Racines
+- Le garage de Pete et Les Trois-Gouttes refaits, qui changent à mesure qu’on les remet en état
+- Un vieux camion pour Pete, avec un tableau de bord qui marche vu du siège, l’atlas à déplier avec M, un mode photo avec P dans les laboratoires
+- Six véhicules d’habitants garés dans le canton, dont un autocar en cosse de pois qui roule sur la Grande Route
+- Studio d’architecture : dix-huit sortes de bâtiments à comparer
+- Galerie des mêmes vues en version 16 et 17, à côté des illustrations
+
 ## 17 — 2026-12-28
 
 - Paramètres → Laboratoires : les douze pages d’essai en images, à ouvrir d’un geste (mode Aventure, créatures, audio, ciel et lumière)
