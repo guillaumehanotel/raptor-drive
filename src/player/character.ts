@@ -15,6 +15,7 @@ export const SEEN = 0x00010003;
 const { EXCLUDE_SENSORS } = RAPIER.QueryFilterFlags;
 const REACH = 1.6; // m under the feet where the ground is looked for
 const SAFE_EVERY = 0.4; // s
+const GRIP = 5; // m/s², of what carries him, before his feet slide
 const TRAPPED = 1.2; // s inside something before he is taken elsewhere
 const UPRIGHT = { x: 0, y: 0, z: 0, w: 1 };
 const DOWN = { x: 0, y: -1, z: 0 };
@@ -66,6 +67,7 @@ export class Character {
   private readonly meets = (other: RAPIER.Collider) => other !== this.ignored;
   private safeIn = 0;
   private trapped = 0;
+  private carrier: RAPIER.RigidBody | null = null; // what carried him at the last step
   private under: RAPIER.Collider | null = null; // the closest thing below, touched or not
   private leapt = 0; // s left without looking for the ground, after a jump
 
@@ -169,7 +171,7 @@ export class Character {
     this.probe(wasGrounded ? 0.6 : REACH);
     if (wasGrounded && sticky && this.leapt <= 0 && !this.grounded) this.settle();
     this.floor();
-    this.hold(wasGrounded);
+    this.hold(wasGrounded, dt);
     this.body.setNextKinematicTranslation(at);
     this.remember(dt);
   }
@@ -232,8 +234,9 @@ export class Character {
   }
 
   /** What moves under the feet takes him along, and leaves him its speed when he goes. */
-  private hold(before: boolean): void {
-    const { carry, velocity, support, at } = this, body = this.grounded ? support?.parent() : null;
+  private hold(before: boolean, dt: number): void {
+    const { carry, velocity, support, at } = this, body = (this.grounded ? support?.parent() : null) ?? null, same = before && !!body && body === this.carrier;
+    this.carrier = body;
     const [x, y, z] = [carry.x, carry.y, carry.z];
     this.spin = 0;
     if (body && !body.isFixed()) {
@@ -242,6 +245,8 @@ export class Character {
       if (carry.lengthSq() < 0.0036) carry.set(0, 0, 0); // a crate that settles
       else this.spin = w.y;
     } else carry.set(0, 0, 0);
+    // What turns or starts gently keeps his feet where they are: a swing that goes round does not slip from under him.
+    if (same && Math.hypot(x - carry.x, z - carry.z) < GRIP * dt) return;
     // His own speed is counted from what carries him.
     velocity.x += x - carry.x;
     velocity.z += z - carry.z;

@@ -110,3 +110,11 @@ export function stump(b: Builder): void { root(b, [[-0.6, 0.1, 0], [-0.1, 0.22, 
 
 /** The water in the trough, in the runnel, and what falls from the pipe. */
 export function stream(b: Builder): void { b.at([0, 0, 0], 0, () => cascade(b, 0.95, 0.13)); }
+/** m, of the flour that falls from the sleeve to the mouth of the sack. */
+export const DROP = 5.1;
+/** Flour: a soft column, and threads that wind about it. Turned about their axis, they come down. */
+export function pour(b: Builder): void {
+  const cord = (r: number, thick: number, turns: number, k: number, from: number, to: number, color: number) => b.tube(Array.from({ length: 34 }, (_, n) => { const t = from + ((to - from) * n) / 33, w = k * 2.399 + turns * t, own = r * (0.7 + 0.9 * t * t) * (1 + 0.1 * Math.sin(t * 19 + k)); return [Math.sin(w) * own, -DROP * t, Math.cos(w) * own] as P3; }), (t) => thick * (0.45 + 0.55 * Math.sin(Math.PI * Math.min(1, 0.12 + t))) * (1 + 0.6 * t), 6, { color, kind: 'plain', wear: -0.3, ghost: true }, false);
+  cord(0.018, 0.075, 9, 0, 0, 1, 0xf2e8d0); cord(0.03, 0.06, 11, 1, 0, 1, 0xfaf4e6); cord(0.035, 0.05, 8, 2, 0, 1, 0xeadfc4);
+  for (let k = 0; k < 16; k++) { const from = b.between(0, 0.5); cord(b.between(0.09, 0.17), b.between(0.007, 0.018), b.between(5, 9), k, from, Math.min(1, from + b.between(0.3, 0.7)), k % 2 ? 0xfffaf0 : 0xf2e8d0); }
+}

@@ -11,7 +11,7 @@ import { Tale } from '../tale';
 import { Piece, Tendril } from './pieces';
 import { AXLE, BOARD, CELLAR, CLOTH, KNOTS, LEVER, LOWER, RAMP, SACK, SAILS, SHAFT, SKYLIGHT, STONES, TIP, TROUGH, UPPER, VALVE, VAT, WHEEL, around, inner, lean, outer, vault } from './plan';
 
-const TAU = Math.PI * 2, UP = new THREE.Vector3(0, 1, 0), AHEAD = new THREE.Vector3(0, 0, 1), STILL = new THREE.Vector3();
+const TAU = Math.PI * 2, UP = new THREE.Vector3(0, 1, 0), AHEAD = new THREE.Vector3(0, 0, 1);
 const PULL = { least: 4200, crack: 0.75 }; // N on the root for it to suffer, s of it for each knot
 const EARTH = new THREE.Color(0xc99a63), BARK = new THREE.Color(0x8a5a44), FLOUR = new THREE.Color(0xf6efdf), WATER = new THREE.Color(0xbfe3e6);
 
@@ -21,7 +21,7 @@ class Mill extends Tale {
   private root!: { upper: Tendril; lower: Tendril; body: RAPIER.RigidBody | null; knots: { spot: THREE.Object3D; mark: Mark; at: THREE.Vector3; whole: boolean }[]; tip: Hitch };
   private rotor!: { piece: Piece; body: RAPIER.RigidBody; angle: number; before: number; speed: number; jolt: number };
   private boards: { group: THREE.Object3D; body: RAPIER.RigidBody; plank: RAPIER.Collider; ring: Target; at: THREE.Vector3; before: THREE.Vector3 }[] = [];
-  private works!: { shaft: Piece; brake: Piece; tap: Piece; level: Piece; sack: Piece; stream: Piece; stump: Piece };
+  private works!: { shaft: Piece; brake: Piece; tap: Piece; level: Piece; sack: Piece; stream: Piece; stump: Piece; pour: Piece };
   private wet!: Part; private flour!: Part;
   private stump: { body: RAPIER.RigidBody; hitch: Hitch } | null = null;
   private strain = 0; private groan = 0; private hurt = 0; // s of pull on this knot, s before the next groan, how much it shivers
@@ -43,7 +43,7 @@ class Mill extends Tale {
   private async build(): Promise<void> {
     const { kit, site, frame, group, stage } = this, foot = this.spot(0, 0, 0), yaw = site.heading;
     this.mood.set({ uGrow: this.water ? 1 : 0.16, uLife: this.water ? 1 : 0.35, uMoss: this.water ? 0.4 : 0.04, uSandy: this.water ? 0.28 : 0.55, uGrime: 0.35 });
-    this.green = this.water ? 1 : 0; this.full = this.water ? 1 : 0; this.open = this.water ? 1 : 0; this.lever = this.loose ? 1 : 0;
+    this.green = this.water ? 1 : 0; this.full = this.done ? 1 : this.water ? 0.3 : 0; this.open = this.water ? 1 : 0; this.lever = this.loose ? 1 : 0;
     frame.position.copy(foot); frame.rotation.y = yaw; group.add(frame); frame.updateMatrixWorld(true);
     for (const name of ['tower', 'gallery', 'attic', 'stones', 'cellar', 'root', 'yard']) { await this.part(`stories.mill.${name}`, foot, yaw); await kit.frame(); }
     await this.part('stories.mill.sand', foot, yaw, { sharp: false }); await kit.frame();
@@ -80,8 +80,9 @@ class Mill extends Tale {
       this.keep(() => this.hands.belt.forget(ring));
       this.boards.push({ group: own, body: plate, plank, ring, at: this.pin(k), before: this.pin(k) });
     }
-    this.works = { shaft: await load('shaft'), brake: await load('brake'), tap: await load('tap'), level: await load('level'), sack: await load('sack'), stream: await load('stream'), stump: await load('stump') };
-    const { shaft, brake, tap, level, sack, stream, stump } = this.works;
+    this.works = { shaft: await load('shaft'), brake: await load('brake'), tap: await load('tap'), level: await load('level'), sack: await load('sack'), stream: await load('stream'), stump: await load('stump'), pour: await load('pour') };
+    const { shaft, brake, tap, level, sack, stream, stump, pour } = this.works;
+    pour.group.position.set(SACK[0], STONES - 0.85, SACK[2]); pour.group.visible = false;
     shaft.group.position.set(SHAFT.x, AXLE + 0.35, SHAFT.z);
     brake.group.position.set(LEVER[0], LEVER[1] + 0.82, LEVER[2]);
     tap.group.position.set(...VALVE);
@@ -138,7 +139,7 @@ class Mill extends Tale {
   private populate(): void {
     const [bx, , bz] = [2.55, 0, 1.55], door = around(SKYLIGHT.a - 0.62, 9.3, 0);
     this.outdoors = this.person('philibert', { at: [door[0], door[2]], face: 0.9, act: 'tell', hours: [7, 20], present: () => !this.water && this.day });
-    this.person('philibert', { at: [SACK[0] - 0.35, SACK[2] + 1.4, vault(1.9)], face: 2.9, act: 'hark', hours: [7, 20], present: () => this.water && this.day });
+    this.miller = this.person('philibert', { at: [-3.05, 0.55, vault(3.1)], face: 1.9, act: 'hark', hours: [7, 20], present: () => this.water && this.day });
     this.person('philibert', { at: [bx, bz, vault(3) + 0.28], face: 1.0 + Math.PI, act: 'sleep', hours: [20, 7], present: () => !this.day });
     this.lap.push(...this.outdoors.life.stops);
     if (!this.done) {
@@ -146,13 +147,18 @@ class Mill extends Tale {
       this.mind('plan', { at: this.spot(...around(1.12, outer(2) + 0.8, 2)), within: 6, cone: 0.3 });
       if (!this.free) { this.mind('root', { at: this.spot(-1.9, 12.1, 6.9), within: 34, cone: 0.24, time: 0.7 }); this.mind('jam', { at: this.spot(0, AXLE, 2.8), within: 9, cone: 0.4 }, () => { this.inside = true; }); this.mind('tail', { at: this.root.tip.at, within: 11, cone: 0.35 }, () => { this.inside = true; }); }
       if (!this.water) this.mind('tank', { at: this.spot(VAT.x, CELLAR + 1.2, VAT.z), within: 6.5 });
-      this.mind('ride', { at: () => this.nearest(), within: 15, cone: 0.4, time: 0.3 }, () => { if (this.rotor.speed > 0.1) this.cue('ride'); else this.later = true; });
-      this.mind('flour', { at: this.spot(SACK[0], vault(1.8) + 0.7, SACK[2]), within: 7, cone: 0.5, time: 0.25 }, () => { this.seen = true; });
+      if (!this.water) this.mind('ride', { at: () => this.nearest(), within: 15, cone: 0.4, time: 0.3 }, () => { if (this.water) return; if (this.rotor.speed > 0.1) this.cue('ride'); else this.later = true; });
+      this.lookOut();
     }
   }
-  private later = false; private seen = false;
+  /** Is he in the attic? A look goes through walls. */
+  private get below(): boolean { const { stage: { focus }, site: { at } } = this, high = focus.y - at.y; return high < STONES && Math.hypot(focus.x - at.x, focus.z - at.z) < inner(1.5); }
+  private lookOut(): void { this.mind('flour', { at: this.spot(SACK[0], vault(1.8) + 1.4, SACK[2]), within: 7.5, cone: 0.5, time: 0.4 }, () => { if (this.below && this.water && this.turning) this.seen = true; else this.lookOut(); }); }
+  private later = false; private seen = false; private miller!: Person; private glad = 0;
 
   // ---- What happens
+  /** Dust, flour, drops. src/spray.ts shows the light ones less: given back here, so that `opacity` is what one sees. */
+  private puff(at: THREE.Vector3, velocity: THREE.Vector3, color: THREE.Color, size: number, life: number, grow: number, opacity: number, weight: number): void { this.stage.spray.puff(at, velocity, color, size, life, grow, opacity / Math.max(0.1, weight), weight); }
   /** Where the pin of a board is, in the world. */
   private pin(k: number, angle = this.rotor.angle): THREE.Vector3 { const a = angle + (k / 4) * TAU; return this.spot(Math.cos(a) * SAILS.r, AXLE + Math.sin(a) * SAILS.r, SAILS.boards); }
   /** m over the yard, of that pin. */
@@ -173,19 +179,19 @@ class Mill extends Tale {
   }
   /** A knot goes. With the last one, the whole root. */
   private crack(k: number, towed = false): void {
-    const { stage: { sound, spray, hero }, root: { knots } } = this, one = knots[k];
+    const { stage: { sound, hero }, root: { knots } } = this, one = knots[k];
     if (!one.whole) return;
     one.whole = one.spot.visible = false;
     this.hurt = 1;
     this.kit.memory.set('knots', knots.reduce((sum, { whole }, n) => sum + (whole ? 0 : 1 << n), 0));
     sound.play('crack', one.at, 0.7, 34, 0.85 + 0.12 * k); sound.play('thud', one.at, 0.4, 30, 0.7);
-    for (let n = 0; n < 16; n++) spray.puff(one.at, this.spare.set(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5).multiplyScalar(5), BARK, 0.07 + 0.08 * Math.random(), 0.9, 0.6, 0.9, 1);
+    for (let n = 0; n < 16; n++) this.puff(one.at, this.spare.set(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5).multiplyScalar(5), BARK, 0.07 + 0.08 * Math.random(), 0.9, 0.6, 0.9, 1);
     this.rotor.jolt = 1;
     if (one.at.distanceTo(hero.position) < 8) hero.jolt = Math.max(hero.jolt, 0.3);
     if (knots.every(({ whole }) => !whole)) this.unroot(towed);
   }
   private unroot(towed: boolean): void {
-    const { kit, root, hands: { winch }, stage: { world, sound, spray, hero } } = this;
+    const { kit, root, hands: { winch }, stage: { world, sound, hero } } = this;
     const drum = [...winch.ties].find(({ a, b }) => (a.hitch === root.tip || b.hitch === root.tip) && a.hitch?.drum)?.a.hitch ?? null;
     kit.memory.set('root', true);
     winch.unhitch(root.tip);
@@ -200,7 +206,7 @@ class Mill extends Tale {
       body.setLinvel(this.spare.copy(drum.at).sub(root.tip.at).normalize().multiplyScalar(5).setY(1.5), true);
       this.keep(() => { winch.unhitch(hitch); world.removeRigidBody(body); });
     }
-    for (let n = 0; n < 26; n++) spray.puff(this.spot(-5.6, 3.2 + Math.random(), -1.1 + Math.random()), this.spare.set(Math.random() - 0.5, Math.random() * 0.5, Math.random() - 0.5).multiplyScalar(4), EARTH, 0.3, 1.8, 2.2, 0.5, 0.25);
+    for (let n = 0; n < 26; n++) this.puff(this.spot(-5.6, 3.2 + Math.random(), -1.1 + Math.random()), this.spare.set(Math.random() - 0.5, Math.random() * 0.5, Math.random() - 0.5).multiplyScalar(4), EARTH, 0.3, 1.8, 2.2, 0.5, 0.25);
     hero.jolt = Math.max(hero.jolt, 0.35);
     this.leaving = true;
     this.cue('axle');
@@ -217,10 +223,10 @@ class Mill extends Tale {
   }
   /** They come out of the sand. */
   private begin(): void {
-    const { stage: { sound, spray } } = this;
+    const { stage: { sound } } = this;
     this.running = 1e-3;
     sound.play('rumble', this.spot(0, 0, SAILS.z), 0.9, 60, 0.7); sound.play('wind', this.spot(0, AXLE, SAILS.z), 0.5, 50, 1);
-    for (const x of [-5.5, -2, 2, 5.5]) for (let n = 0; n < 8; n++) spray.puff(this.spot(x + Math.random(), 0.3, SAILS.z), this.spare.set(Math.random() - 0.3, 0.6 + Math.random(), Math.random() - 0.5).multiplyScalar(3), EARTH, 0.5, 2.2, 2.4, 0.55, 0.35);
+    for (const x of [-5.5, -2, 2, 5.5]) for (let n = 0; n < 8; n++) this.puff(this.spot(x + Math.random(), 0.3, SAILS.z), this.spare.set(Math.random() - 0.3, 0.6 + Math.random(), Math.random() - 0.5).multiplyScalar(3), EARTH, 0.5, 2.2, 2.4, 0.55, 0.35);
     this.cue('turns');
     // Round the mill, the wrong way.
     const { stops } = this.outdoors.life, start = Math.atan2(around(SKYLIGHT.a - 0.62, 9.3, 0)[0], around(SKYLIGHT.a - 0.62, 9.3, 0)[2]);
@@ -237,6 +243,17 @@ class Mill extends Tale {
     kit.memory.set('water', true);
     sound.play('water', this.spot(...VALVE), 0.8, 30, 0.8); sound.play('latch', this.spot(...VALVE), 0.5, 20, 0.7);
     this.wet.group.visible = true;
+  }
+
+  /** The first sack is full: it goes over, and the room turns white. */
+  private celebrate(): void {
+    const { stage: { sound, hero } } = this, at = this.spot(SACK[0], vault(1.8) + 1, SACK[2]);
+    this.flour.group.visible = true;
+    this.glad = 14;
+    this.cue('flour');
+    sound.play('thud', at, 0.5, 20, 0.7); sound.play('sand', at, 0.6, 20, 1.2); sound.play('latch', at, 0.4, 20, 1.4);
+    hero.jolt = Math.max(hero.jolt, 0.2);
+    for (let n = 0; n < 46; n++) { const a = Math.random() * TAU, out = 1.2 + 2.6 * Math.random(); this.puff(at, this.spare.set(Math.sin(a) * out, 0.6 + 2.2 * Math.random(), Math.cos(a) * out), FLOUR, 0.3, 2.4, 3, 0.42, 0.25); }
   }
 
   // ---- Each step
@@ -272,13 +289,13 @@ class Mill extends Tale {
   }
   /** A sail comes back into the sand: it is heard, and thrown. */
   private plough(): void {
-    const { stage: { sound, spray, focus } } = this, at = this.spot(-6.3, 0.2, SAILS.z);
+    const { stage: { sound, focus } } = this, at = this.spot(-6.3, 0.2, SAILS.z);
     if (at.distanceTo(focus) > 90) return;
     sound.play('sand', at, 0.5, 26, 0.8); sound.play('creak', this.spot(0, AXLE, SAILS.z - 2), 0.3, 26, 0.7);
-    for (let n = 0; n < 14; n++) spray.puff(this.spot(-6.3 + Math.random() * 1.6, 0.25, SAILS.z + Math.random() - 0.5), this.spare.set(Math.random() - 0.5, 0.5 + Math.random(), Math.random() - 0.5).multiplyScalar(2.6), EARTH, 0.35, 1.6, 2.2, 0.5, 0.5);
+    for (let n = 0; n < 14; n++) this.puff(this.spot(-6.3 + Math.random() * 1.6, 0.25, SAILS.z + Math.random() - 0.5), this.spare.set(Math.random() - 0.5, 0.5 + Math.random(), Math.random() - 0.5).multiplyScalar(2.6), EARTH, 0.35, 1.6, 2.2, 0.5, 0.5);
   }
   /** Parked in the furrow: a sail asks it to leave, politely, on the side of the road. */
-  private shove({ vehicle: { chassis }, sound, spray }: Kit['stage']): void {
+  private shove({ vehicle: { chassis }, sound }: Kit['stage']): void {
     if (this.shoved > 0 || !chassis.isEnabled()) return;
     const t = chassis.translation(), { at, heading } = this.site, dx = t.x - at.x, dz = t.z - at.z, s = Math.sin(heading), c = Math.cos(heading), x = dx * c - dz * s, z = dx * s + dz * c;
     if (Math.abs(z - SAILS.z) > 2.6 || Math.abs(x) > SAILS.long + 1 || t.y - at.y > 3.5) return;
@@ -289,14 +306,14 @@ class Mill extends Tale {
       const m = chassis.mass(), way = z < SAILS.z - 1.2 ? 0.4 : 1;
       chassis.applyImpulse({ x: m * (s * 3.1 * way + c * 0.7), y: m * 1.5, z: m * (c * 3.1 * way - s * 0.7) }, true);
       sound.play('thud', t, 0.8, 40, 0.7); sound.play('horn', t, 0.5, 40, 1.1); sound.play('creak', t, 0.6, 30, 0.8);
-      for (let n = 0; n < 12; n++) spray.puff(this.spare.set(t.x, t.y - 0.5, t.z).clone(), new THREE.Vector3(Math.random() - 0.5, Math.random(), Math.random() - 0.5).multiplyScalar(3), EARTH, 0.4, 1.5, 2, 0.5, 0.4);
+      for (let n = 0; n < 12; n++) this.puff(this.spare.set(t.x, t.y - 0.5, t.z).clone(), new THREE.Vector3(Math.random() - 0.5, Math.random(), Math.random() - 0.5).multiplyScalar(3), EARTH, 0.4, 1.5, 2, 0.5, 0.4);
       return;
     }
   }
 
   // ---- Each image
   private draw(dt: number, alpha: number): void {
-    const { rotor, boards, works, root, stage: { camera, sound, spray }, spare } = this, angle = rotor.before + (rotor.angle - rotor.before) * alpha;
+    const { rotor, boards, works, root, stage: { camera, sound }, spare } = this, angle = rotor.before + (rotor.angle - rotor.before) * alpha;
     if (!this.group.visible) return;
     rotor.piece.group.rotation.z = angle;
     rotor.piece.look(spare.copy(this.spot(0, 6, SAILS.z)).distanceTo(camera.position) - 6);
@@ -305,25 +322,35 @@ class Mill extends Tale {
     this.lever += ((this.loose ? 1 : 0) - this.lever) * Math.min(1, dt * 5);
     works.brake.group.rotation.x = 0.55 - 1.15 * this.lever;
     works.tap.group.rotation.z = -this.open * 9;
-    if (this.leaving) { root.lower.gone = Math.min(1, root.lower.gone + dt / 1.5); root.upper.gone = Math.min(1, root.upper.gone + dt / 2.4); if (root.upper.gone >= 1) this.leaving = false; }
+    if (this.leaving) { for (const [one, slow] of [[root.lower, 0.55], [root.upper, 0.45]] as const) one.gone = Math.min(1, one.gone + dt * slow * (0.25 + 1.5 * one.gone)); /* it holds, then it goes */ if (root.upper.gone >= 1) this.leaving = false; }
     if (!this.free || this.leaving) { const shiver = 0.035 * this.hurt; root.lower.draw(shiver, this.clock); root.upper.draw(shiver, this.clock); }
     if (this.stump) { const t = this.stump.body.translation(), q = this.stump.body.rotation(); works.stump.group.position.copy(this.frame.worldToLocal(spare.copy(t as THREE.Vector3))); works.stump.group.quaternion.setFromAxisAngle(UP, -this.site.heading).multiply(this.spun.set(q.x, q.y, q.z, q.w)); }
     // Water, then flour, then what grows.
-    if (this.water) { this.green = Math.min(1, this.green + dt / 9); if (this.turning) this.full = Math.min(1, this.full + dt / 7); }
+    if (this.water) { this.green = Math.min(1, this.green + dt / 9); if (this.turning && (this.full < 0.3 || this.seen || this.done)) this.full = Math.min(1, this.full + dt / 5.5); } // the end of it is kept for whoever comes to see
     const { green, full } = this, wet = this.open > 0.1;
     works.level.group.position.y = CELLAR + 1.72 - 0.85 * green;
     works.stream.group.visible = wet;
+    const falls = this.water && this.turning, mouth = vault(1.8) + 0.32 + 0.62 * full;
+    works.pour.group.visible = falls;
+    if (falls) {
+      works.pour.group.rotation.y = -this.clock * 11; // wound the way it turns, it comes down
+      works.pour.group.scale.y = (works.pour.group.position.y - mouth) / 5.1;
+      // It smokes where it lands, and over the hole it comes from.
+      if (spare.copy(this.spot(SACK[0], 2, SACK[2])).distanceTo(camera.position) < 16) {
+        if (Math.random() < dt * (full < 1 ? 22 : 9)) { const a = Math.random() * TAU; this.puff(this.spot(SACK[0] + 0.2 * Math.sin(a), mouth + 0.05, SACK[2] + 0.2 * Math.cos(a)), spare.set(0.5 * Math.sin(a), 0.35 + 0.3 * Math.random(), 0.5 * Math.cos(a)), FLOUR, 0.22, 1.5, 2.6, 0.34, 0.12); }
+        sound.loop('mill flour', 'sand', this.spot(SACK[0], mouth, SACK[2]), 0.22, 8, 1.5);
+      }
+    }
     works.sack.group.scale.set(0.72 + 0.28 * full, 0.22 + 0.78 * full, 0.72 + 0.28 * full);
     this.mood.set({ uGrow: 0.16 + 0.84 * green, uLife: 0.35 + 0.65 * green, uMoss: 0.04 + 0.36 * green, uSandy: 0.55 - 0.27 * green });
     const { speed } = rotor, share = speed / SAILS.speed;
     if (share > 0.05) {
       sound.loop('mill sails', 'sail', this.spot(0, AXLE, SAILS.z), 0.32 * share, 26, 0.55 + 0.2 * share);
       sound.loop('mill stones', 'rumble', this.spot(0, STONES + 1, 0.7), 0.3 * share, 9, 1.3);
-      if (Math.random() < dt * 9) { const x = -5.8 + Math.random() * 11.6; spray.puff(this.spot(x, 0.25, SAILS.z + 0.6 * (Math.random() - 0.5)), spare.set(0.8 * Math.cos(this.site.heading), 0.9, -0.8 * Math.sin(this.site.heading)), EARTH, 0.35, 1.5, 2.2, 0.4 * share, 0.5); }
+      if (Math.random() < dt * 9) { const x = -5.8 + Math.random() * 11.6; this.puff(this.spot(x, 0.25, SAILS.z + 0.6 * (Math.random() - 0.5)), spare.set(0.8 * Math.cos(this.site.heading), 0.9, -0.8 * Math.sin(this.site.heading)), EARTH, 0.35, 1.5, 2.2, 0.4 * share, 0.5); }
     }
     if (wet) sound.loop('mill water', 'water', this.spot(...TROUGH), 0.4, 13, 1.1);
-    if (this.water && full < 1 && this.turning && Math.random() < dt * 14) spray.puff(this.spot(SACK[0] + 0.1 * (Math.random() - 0.5), 1.7 + 0.2 * Math.random(), SACK[2]), spare.set(0.2 * (Math.random() - 0.5), -0.4, 0.2 * (Math.random() - 0.5)), FLOUR, 0.16, 1.3, 2.4, 0.5, 0.15);
-    if (this.open > 0.05 && this.open < 1 && Math.random() < dt * 16) spray.puff(this.spot(VALVE[0], VALVE[1] - 0.5, VALVE[2]), spare.set(Math.random() - 0.5, 0.8, Math.random() - 0.5), WATER, 0.06, 0.6, 1.4, 0.7, 1);
+    if (this.open > 0.05 && this.open < 1 && Math.random() < dt * 16) this.puff(this.spot(VALVE[0], VALVE[1] - 0.5, VALVE[2]), spare.set(Math.random() - 0.5, 0.8, Math.random() - 0.5), WATER, 0.06, 0.6, 1.4, 0.7, 1);
   }
 
   override update(dt: number): void {
@@ -335,8 +362,10 @@ class Mill extends Tale {
     const { stage: { focus, mode, hero }, site } = this, away = Math.hypot(focus.x - site.at.x, focus.z - site.at.z), high = focus.y - site.at.y;
     if ((this.laps -= dt) <= 0 && this.outdoors.life.stops.length > 1) { const [home] = this.lap; this.outdoors.life.stops.fill(home); }
     if (mode !== 'orbit' && away < 27 && hero.out) { if (!this.kit.memory.get('met', false)) { this.kit.memory.set('met', true); this.take(); this.cue('arrive'); } }
-    if (this.later && this.rotor.speed > 0.1) { this.later = false; this.mind('ride', { at: () => this.nearest(), within: 15, cone: 0.4, time: 0.3 }); }
-    if (this.seen && this.full >= 1 && !this.done) { this.finish(); this.flour.group.visible = true; this.cue('flour'); this.stage.sound.play('latch', this.spot(...SACK), 0.4, 20, 1.4); }
+    if (this.later && !this.water && this.rotor.speed > 0.1) { this.later = false; this.mind('ride', { at: () => this.nearest(), within: 15, cone: 0.4, time: 0.3 }); }
+    if (this.seen && this.full >= 1 && !this.done) { this.finish(); this.celebrate(); }
+    this.glad -= dt;
+    if (this.water && this.turning && (!this.done || this.glad > 0)) this.miller.suddenly('cheer', 0.5);
     this.guide(away, high);
   }
   /** What is to be done, and where. */
