@@ -4,7 +4,7 @@ import type { Packed } from '../architecture/clay/pack';
 import { Model } from '../architecture/model';
 
 /** m up to which each of the three models is drawn; the shadows only reach the first two. */
-const REACH = [34, 125, Infinity] as const, SHADED = 75;
+const REACH = [22, 110, Infinity] as const, SHADED = 60;
 interface Kind { places: Float32Array; middle: THREE.Vector3; radius: number; levels: THREE.InstancedMesh[][] }
 const frustum = new THREE.Frustum(), view = new THREE.Matrix4(), ball = new THREE.Sphere();
 
