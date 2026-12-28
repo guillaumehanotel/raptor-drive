@@ -48,6 +48,8 @@ export interface Guard {
   busy: boolean;
   /** 0..1: arms around a crate, or flat against one. */
   carry?: number;
+  /** 0..1: what he carries is small, his hands meet around it. Forgotten once his arms are empty. */
+  small?: number;
   push?: number;
   /** 0..1: no water left. At 1 he lies folded on the ground. */
   wilt?: number;
@@ -427,8 +429,9 @@ export class Animator {
 
   private burden(p: Pose): void {
     const { carry = 0, push = 0 } = this.guard, k = Math.max(carry, push);
-    if (k < 0.01) return;
-    for (const right of [true, false]) arm(p, right, k, push > carry ? -1.3 : -0.8, push > carry ? -0.3 : 0.02, push > carry ? 0.3 : 0.55, 0.05);
+    if (k < 0.01) { this.guard.small = 0; return; }
+    if (this.guard.small && push <= carry) for (const right of [true, false]) arm(p, right, k, -0.8, -0.2, 0.4, -1.2);
+    else for (const right of [true, false]) arm(p, right, k, push > carry ? -1.3 : -0.8, push > carry ? -0.3 : 0.02, push > carry ? 0.3 : 0.55, 0.05);
     p[SX] += 0.3 * push - 0.1 * carry; p[CX] += 0.12 * push; p[NX] -= 0.25 * push;
   }
 

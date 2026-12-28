@@ -37,7 +37,7 @@ const YARD = 46, COURT = 78;
 /** The crate of bread in the bed of the pickup, and the loaves in it: in the frame of its body. */
 const BED = new THREE.Vector3(0, 1.02, -1.55), ROWS = [-0.3, 0, 0.3];
 /** What Pete holds, from the middle of his hands. */
-const LOW = 0.15;
+const LOW = 0.26;
 const UP = new THREE.Vector3(0, 1, 0);
 /** Who rings or speaks once the bread is delivered: the slip of client number one first. s at the wheel. */
 const CALLERS: readonly (readonly [Place, PersonId])[] = [['phone', 'mireille'], ['radio', 'vera'], ['phone', 'dede']], FIRST_CALL = 20, BETWEEN = 75;
@@ -487,7 +487,7 @@ export class First implements Part {
     held.group.visible = this.loaf && shown;
     if (this.loaf) {
       const { giving, curtain, receiver } = this;
-      this.arms(held.group, LOW);
+      this.arms(held.group, LOW, true);
       if (giving) {
         giving.left -= dt;
         const k = Math.min(1, (1.5 - giving.left) / 0.5);
@@ -501,9 +501,9 @@ export class First implements Part {
     else { bell.group.position.copy(this.hook); bell.group.rotation.copy(this.things.booth.group.rotation); }
   }
   private sillTurn = 0;
-  private arms(object: THREE.Object3D, low: number): void {
+  private arms(object: THREE.Object3D, low: number, small = false): void {
     const { hero } = this.stage, { hand_L: a, hand_R: b } = hero.figure.bones;
-    hero.animator.guard.carry = 1;
+    hero.animator.guard.carry = 1; hero.animator.guard.small = small ? 1 : 0;
     a.getWorldPosition(this.spare); b.getWorldPosition(this.other);
     object.position.copy(this.spare).add(this.other).multiplyScalar(0.5).y -= low;
     object.rotation.set(0, hero.heading, 0);

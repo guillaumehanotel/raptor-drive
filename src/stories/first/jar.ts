@@ -65,9 +65,9 @@ export class Jar {
     } else {
       if (pot.parent !== scene) scene.add(pot);
       const { hand_L: left, hand_R: right } = hero.figure.bones;
-      hero.animator.guard.carry = 1;
+      hero.animator.guard.carry = hero.animator.guard.small = 1;
       left.getWorldPosition(this.mid); right.getWorldPosition(this.hand); this.mid.add(this.hand).multiplyScalar(0.5);
-      pot.position.copy(this.mid).setY(this.mid.y - 0.13);
+      pot.position.copy(this.mid).setY(this.mid.y - 0.22);
       pot.rotation.set(0, hero.heading, 0);
     }
     // He breathes; he boils; the lid does what it can.

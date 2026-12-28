@@ -128,7 +128,9 @@ const aboard = async () => {
   const n = await read(), [tx, , tz] = n.truck, c = Math.cos(n.turn), k = Math.sin(n.turn), own = [(n.x - tx) * c - (n.z - tz) * k, (n.x - tx) * k + (n.z - tz) * c], side = own[0] < 0 ? -1 : 1, out = (u, v) => [tx + u * c + v * k, tz - u * k + v * c];
   if (Math.abs(own[0]) < 1.6 && Math.abs(own[1]) > 1.8) await walk(out(2.3 * side, 2.4 * Math.sign(own[1])), { near: 0.8 });
   await walk(out(1.75 * side, 0.2), { near: 0.6, run: Math.hypot(...own) > 14, limit: 25000, stop: (s) => Math.hypot(s.x - tx, s.z - tz) < 1.9 });
-  await door('driving');
+  // Too far, or a bank between him and the door: a step closer, or the other side.
+  for (const u of [1.2, -1.75]) { await tap('KeyX', 90); if (await until((s) => s.state !== 'walking', 1500)) break; await walk(out(u * side, 0.2), { near: 0.5, limit: 3500 }).catch(() => {}); }
+  if ((await read()).state === 'walking') await door('driving'); else need(await until((s) => s.state === 'driving', 12000), 'il ne remonte pas');
 };
 /** Out of the truck and round its nose, on the side where he is going. */
 const alight = async () => { let n = await read(); if (n.state === 'driving') await door('out'); n = await read(); await walk([n.truck[0] + Math.sin(n.turn) * 4.2 - Math.cos(n.turn) * 1.2, n.truck[2] + Math.cos(n.turn) * 4.2 + Math.sin(n.turn) * 1.2], { near: 1 }); };
