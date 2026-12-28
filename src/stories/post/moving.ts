@@ -92,7 +92,7 @@ export function sprout(b: Builder): void {
 }
 /** What the sand hid, all round the house, once there is air again: only seen after. */
 export function garden(b: Builder): void {
-  for (const [x, z, s] of [[-3.6, 8.2, 1], [-1.6, 8.9, 0.7], [2.2, 8.5, 1.1], [4.6, 7.9, 0.8], [6.4, 8.8, 0.9], [-5.6, 9.2, 0.9], [8.6, 4.4, 1], [8.7, 1.2, 0.8]] as const) b.at([x, dune(x, z) - 0.03, z], x * 3, () => { for (let k = 0; k < 4; k++) tuft(b, [Math.sin(k * 2.4) * 0.3 * s * Math.sqrt(k), 0, Math.cos(k * 2.4) * 0.3 * s * Math.sqrt(k)], 0.55 * s, k % 2 ? 0x8aa656 : 0x9fb45e, 0.35); });
+  for (const [x, z, s] of [[-3.6, 8.2, 1], [-1.6, 8.9, 0.7], [2.2, 8.5, 1.1], [4.6, 7.9, 0.8], [6.4, 8.8, 0.9], [-5.6, 9.2, 0.9], [8.6, 4.4, 1], [8.7, 1.2, 0.8]] as const) b.at([x, dune(x, z) - 0.03, z], x * 3, () => { for (let k = 0; k < 4; k++) tuft(b, [Math.sin(k * 2.4) * 0.3 * s * Math.sqrt(k), 0, Math.cos(k * 2.4) * 0.3 * s * Math.sqrt(k)], 0.55 * s, k % 2 ? 0x8aa656 : 0x9fb45e, [0xe8577f, 0xf2c14e, 0xf6ead0, 0xe07a3a][k]); });
   for (const [x, z, s] of [[3.4, 9.4, 0.55], [-2.7, 9.6, 0.5], [9.3, 3.0, 0.6]] as const) b.at([x, dune(x, z) - 0.05, z], z, () => agave(b, [0, 0, 0], s));
 }
 /** One of those that fly, and a capsule. */
