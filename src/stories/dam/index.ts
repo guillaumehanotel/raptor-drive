@@ -120,7 +120,11 @@ class Dam extends Tale {
     for (const one of [this.tugs.arm, this.tugs.tap]) if (one) { this.ring(one); this.hands.winch.hitch(one.hitch); this.keep(() => this.hands.winch.unhitch(one.hitch)); }
     if (!this.is('crest')) this.solid.arm = this.fixed(...this.arm.solids((t) => 0.95 - 0.6 * t));
     if (!this.is('fist')) this.solid.fist = this.fixed(...this.fist.solids((t) => 0.3 - 0.12 * t));
-    this.solid.tap = this.fixed(...this.tap.solids((t) => 2.1 - 1.75 * t ** 0.8, this.is('freed') ? 0.42 : 1));
+    this.solid.tap = this.fixed(...this.tap.solids((t) => 2.1 - 1.75 * t ** 0.8, this.is('freed') ? 0.42 : 1));    // The piece of root that wears the ring does not hide it from the lasso.
+    for (const [one, solid] of [[this.tugs.arm, this.solid.arm], [this.tugs.tap, this.solid.tap]] as const) if (one && solid) {
+      let near = Infinity;
+      for (let i = 0; i < solid.numColliders(); i++) { const piece = solid.collider(i), far = this.spare.copy(piece.translation() as THREE.Vector3).distanceTo(one.hitch.at); if (far < near) [near, one.hitch.collider] = [far, piece]; }
+    }
   }
   private ring({ root, hitch, collar }: Tug): void { const p = root.at(root.grip, this.spare); collar.position.copy(p); collar.quaternion.setFromUnitVectors(this.other.set(1, 0, 0), root.way(root.grip)); const own = root.line[Math.round(root.grip * (root.line.length - 1))]; this.frame.out(own.x + root.push.x, own.y + root.push.y + 0.4, own.z + root.push.z, hitch.at); } // without its shiver: a cable is stiff
 
