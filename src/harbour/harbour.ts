@@ -180,8 +180,9 @@ export class Harbour extends Ensemble {
   private passers(): void {
     const at = (s: number, off: number): [number, number, number] => { const [x, z] = WAY.beside(s, off); return [x, z, roadLevel(s)]; }, zero = WAY.locate(-0.5, -6, 9)!.s;
     const go = (who: Who, stops: [s: number, off: number, act?: Act, time?: number, holds?: Thing][], pace = 0.8, size = 1, hours?: [number, number]) => this.folk.push(this.crowd.add({ who, pace, size, hours, stops: stops.map(([s, off, act, time, holds]) => ({ at: at(zero + s, off), face: WAY.heading(zero + s) + (off > 0 ? -1 : 1) * 1.2, act, time, holds })) }));
-    go('tomato', [[-1, 1.7, 'carry', 0, 'crate'], [24, 1.2, 'carry', 0, 'crate'], [52, 1.4, 'carry', 0, 'crate'], [56, -1.2, 'talk', 10], [30, -1.4], [4, 1.8, 'stand', 6]]);
-    go('leek', [[20, 0.4, 'carry', 0, 'parcel'], [2, 0.8, 'wave', 5, 'parcel'], [-14, 1, 'carry', 0, 'parcel'], [18, 0.2]], 0.95);
+    // (The crates of the first seller and those who talk before them take the left of the street, from -1 to 4 m: whoever passes there keeps to the right.)
+    go('tomato', [[7, -1.2, 'carry', 0, 'crate'], [24, 1.2, 'carry', 0, 'crate'], [52, 1.4, 'carry', 0, 'crate'], [56, -1.2, 'talk', 10], [30, -1.4], [8, -1.8, 'stand', 6]]);
+    go('leek', [[20, 0.4, 'carry', 0, 'parcel'], [5, -1.7, 'wave', 5, 'parcel'], [-14, -1.7, 'carry', 0, 'parcel'], [5, -2.1], [18, 0.2]], 0.95);
     go('carrot', [[44, -1.6, 'watch', 14], [52, -1.4], [38, -1.8, 'watch', 10]], 0.6); go('potato', [[60, 1.4, 'talk', 16], [48, 1.2], [36, 1.3, 'stand', 6]], 0.7);
     const hold = CARGO.keel + GATE.floor;
     const inside = (who: Who, sx: number, sz: number, act: Act, face: number, holds?: Thing) => { const [px, pz] = aboard(sx, sz); this.folk.push(this.crowd.add({ who, stops: [{ at: [px, pz, hold], face: CARGO.yaw + face, act, holds }] })); };
