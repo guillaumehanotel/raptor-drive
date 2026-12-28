@@ -20,6 +20,7 @@ export async function threeDrops({ stage, canton, mason, gear, memory, frame }: 
     site: { at, heading }, walls, ...gear, belt: own, key: 'jpl-canton-relay',
     refresh: (x, z, radius) => { const relay = made; if (!relay) return; land.sand = relay.sand; crew.tell({ kind: 'sand', sand: relay.sand }); ground.refresh(x, z, radius); },
     onChange: (state) => memory.set('state', state),
+    lane: (x) => { const sin = Math.sin(heading), cos = Math.cos(heading); let z = 25; for (let k = 0; k < 3; k++) { const road = land.roads.nearest(at.x + x * cos + z * sin, at.z - x * sin + z * cos), dx = road.x - at.x, dz = road.z - at.z; z = dx * sin + dz * cos; } return z; },
   });
   if (relay.sand !== land.sand) { land.sand = relay.sand; crew.tell({ kind: 'sand', sand: relay.sand }); ground.refresh(land.court.at.x, land.court.at.z, 64); }
   await relay.bake();
