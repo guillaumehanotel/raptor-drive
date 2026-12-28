@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { hull, skin } from './clay/mesher';
-import type { Shape } from './clay/sdf';
+import type { Built, Drawn } from './clay/pack';
+import type { Bounds, Shape } from './clay/sdf';
 
 /** What a surface is made of: the shader (material.ts) wears each one in its own way. */
 export const KIND = { plaster: 0, metal: 1, wood: 2, glass: 3, stone: 4, cloth: 5, lamp: 6, plain: 7, water: 8, brick: 9, paving: 10, copper: 11, terracotta: 12, rock: 13, sand: 14, straw: 15 } as const;
@@ -40,6 +41,8 @@ export interface Clay {
   among?: Shape;
   /** Nothing is drawn under this height. */
   floor?: number;
+  /** Only this box is drawn, open where the shape leaves it. */
+  within?: Bounds;
   /** m, how rough the shape that stops people is. */
   bump?: number;
 }
@@ -133,10 +136,10 @@ export class Builder {
   }
 
   /** A shape modelled as clay (clay/sdf.ts): soft where it says so, thick everywhere, with few triangles. */
-  clay(shape: Shape, look: Look | Tone, { cell = 0.08, error, care = 1, zones = [], among, floor, bump = 0.06 }: Clay = {}): void {
+  clay(shape: Shape, look: Look | Tone, { cell = 0.08, error, care = 1, zones = [], among, floor, within, bump = 0.06 }: Clay = {}): void {
     const plain = typeof look === 'function' ? null : look;
     if (plain && this.far && plain.fine) return;
-    const { far, solid: to } = this, [body] = skin(shape, far ? { cell: cell * 2.2, error: 0.035, care: care * 0.5, zones: zones.map((zone) => zone.in), among, floor } : { cell, error, care, zones: zones.map((zone) => zone.in), among, floor });
+    const { far, solid: to } = this, [body] = skin(shape, far ? { cell: cell * 2.2, error: 0.035, care: care * 0.5, zones: zones.map((zone) => zone.in), among, floor, within } : { cell, error, care, zones: zones.map((zone) => zone.in), among, floor, within });
     const { position: p, normal: n, index } = body, first = to.count, ghost = plain?.ghost;
     if (!index.length) return;
     to.marks.push(to.index.length);
@@ -152,6 +155,39 @@ export class Builder {
     for (let k = 0; k < rough.position.length; k += 3) { point.set(rough.position[k], rough.position[k + 1], rough.position[k + 2]).applyMatrix4(this.matrix); this.hull.position.push(point.x, point.y, point.z); }
     for (const k of rough.index) this.hull.index.push(base + k);
   }
+
+  /** What another builder drew, or what came out of a file, set in the current frame. */
+  paste(built: Built): void {
+    const { matrix, turn } = this;
+    const add = (to: Channel, from: Drawn) => {
+      const first = to.count, start = to.index.length, light = from.tint instanceof Uint8Array ? 1 / 255 : 1;
+      for (let k = 0; k < from.count; k++) {
+        point.set(from.position[k * 3], from.position[k * 3 + 1], from.position[k * 3 + 2]).applyMatrix4(matrix);
+        way.set(from.normal[k * 3], from.normal[k * 3 + 1], from.normal[k * 3 + 2]).applyMatrix3(turn).normalize();
+        to.position.push(point.x, point.y, point.z);
+        to.normal.push(way.x, way.y, way.z);
+        for (let c = 0; c < 4; c++) { to.tint.push(from.tint[k * 4 + c] * light); to.traits.push(from.traits[k * 4 + c] * light); }
+        to.cavity.push(from.cavity[k] * light);
+        if (from.root.length) { point.set(from.root[k * 4], from.root[k * 4 + 1], from.root[k * 4 + 2]).applyMatrix4(matrix); to.root.push(point.x, point.y, point.z, from.root[k * 4 + 3]); }
+      }
+      for (let k = 0; k < from.index.length; k++) to.index.push(first + from.index[k]);
+      for (let k = 0; k < from.marks.length; k++) to.marks.push(start + from.marks[k]);
+    };
+    add(this.solid, built.solid);
+    add(this.plants, built.plants);
+    const { position, index } = built.hull, first = this.hull.position.length / 3;
+    for (let k = 0; k < position.length; k += 3) { point.set(position[k], position[k + 1], position[k + 2]).applyMatrix4(matrix); this.hull.position.push(point.x, point.y, point.z); }
+    for (let k = 0; k < index.length; k++) this.hull.index.push(first + index[k]);
+    for (const { at, reach, level } of built.lamps) this.lamps.push({ at: at.clone().applyMatrix4(matrix), reach, level });
+  }
+  /** Drawn once under this name, then copied: for what a street repeats. Its own dice, so that it is the same everywhere: name three or four of them. */
+  stamp(name: string, draw: (b: Builder) => void): void {
+    const key = `${name}|${this.far ? 1 : 0}|${this.wear}`;
+    let one = this.stamps.get(key);
+    if (!one) { one = new Builder(this.far, this.wear); let seed = 7; for (const c of name) seed = (Math.imul(seed, 31) + c.charCodeAt(0)) | 0; draw(one.reseed(seed)); this.stamps.set(key, one); }
+    this.paste(one);
+  }
+  private readonly stamps = new Map<string, Builder>();
 
   /** A plate cut out of the xy plane, with holes, `depth` thick toward +z. Every edge is softened. */
   slab(outline: P2[], depth: number, look: Look, holes: P2[][] = []): void {
@@ -380,7 +416,7 @@ export class Builder {
       const half = k === parts ? 0.001 : (width / 2) * shape(t), nx = -Math.sin(pitch), ny = Math.cos(pitch), fold = half * 0.35, look: Look = { color: tone.copy(a).lerp(b, t).getHex(), kind: 'plain' };
       for (const s of [-1, 0, 1]) {
         const px = from[0] + sin * x + cos * s * half, pz = from[2] + cos * x - sin * s * half;
-        this.vertex(to, px + sin * nx * fold * Math.abs(s), from[1] + y + ny * fold * Math.abs(s), pz + cos * nx * fold * Math.abs(s), sin * nx - cos * s * 0.35, ny, cos * nx + sin * s * 0.35, look, 0, s ? 1 : 0.8);
+        this.vertex(to, px + sin * nx * fold * Math.abs(s), from[1] + y + ny * fold * Math.abs(s), pz + cos * nx * fold * Math.abs(s), sin * nx - cos * s * 0.35, ny, cos * nx + sin * s * 0.35, look, Math.abs(s), s ? 1 : 0.8);
         to.root.push(root.x, root.y, root.z, t * t * length * 0.12);
       }
       if (k) { const n = first + k * 3; this.quad(to, n - 3, n, n + 1, n - 2); this.quad(to, n - 2, n + 1, n + 2, n - 1); }

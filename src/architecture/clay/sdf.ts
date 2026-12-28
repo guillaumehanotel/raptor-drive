@@ -60,6 +60,17 @@ export function noise(x: number, y: number, z: number): number {
   return e + (o + (t - o) * v - e) * w;
 }
 
+const DRIFT = new Float64Array(3);
+/** Three of them at once, for the price of one and a half. */
+function noise3(x: number, y: number, z: number): void {
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), a = x - i, b = y - j, c = z - k, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), w = c * c * (3 - 2 * c);
+  for (let n = 0; n < 3; n++) {
+    const o = n * 11, x0 = (i + o) & 31, x1 = (i + o + 1) & 31, y0 = ((j + o) & 31) << 5, y1 = ((j + o + 1) & 31) << 5, z0 = (k & 31) << 10, z1 = ((k + 1) & 31) << 10, l = LATTICE;
+    const p = l[x0 + y0 + z0], q = l[x0 + y1 + z0], r = l[x0 + y0 + z1], s = l[x0 + y1 + z1], m = p + (l[x1 + y0 + z0] - p) * u, g = q + (l[x1 + y1 + z0] - q) * u, h = r + (l[x1 + y0 + z1] - r) * u, t = s + (l[x1 + y1 + z1] - s) * u, e = m + (g - m) * v;
+    DRIFT[n] = e + (h + (t - h) * v - e) * w;
+  }
+}
+
 // --- Flat outlines ------------------------------------------------------------------------------------------------
 
 /** An outline in a plane, by its distance too. */
@@ -352,8 +363,9 @@ class Wobbled extends Shape {
     this.steep = s.steep * (1 + Math.min(0.6, (amount / size) * 2));
   }
   d(x: number, y: number, z: number): number {
-    const { f, o, amount } = this, u = x * f, v = y * f, w = z * f;
-    return this.s.d(x + amount * noise(u + o, v, w + 3.1), y + amount * noise(u + 11.7, v + o, w), z + amount * noise(u, v + 17.3, w + o));
+    const { f, o, amount } = this;
+    noise3(x * f + o, y * f + o * 0.7, z * f - o);
+    return this.s.d(x + amount * DRIFT[0], y + amount * DRIFT[1], z + amount * DRIFT[2]);
   }
   focus(x: number, y: number, z: number, r: number): Shape { return new Wobbled(this.s.focus(x, y, z, r + this.amount * 1.8), this.amount, this.size, this.seed); }
 }

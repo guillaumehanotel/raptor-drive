@@ -27,7 +27,7 @@ function chiselled(b: Builder, [x0, y0, z0, x1, y1, z1]: Shape['bounds'], bites:
     const out = ball ? Math.hypot(...u.map((v, i) => v * h[i])) : u.reduce((sum, v, i) => sum + Math.abs(v) * h[i], 0), at = u.reduce((sum, v, i) => sum + v * c[i], 0);
     planes.push([u[0], u[1], u[2], at + out - deep * b.between(0.35, 1.1) - (ball ? 0 : (out - Math.max(...u.map((v, i) => Math.abs(v) * h[i]))) * 0.12)]);
   }
-  return facets(planes, everywhere, 0.012);
+  return facets(planes, everywhere);
 }
 export interface Rough { /** m, how round its edges are. */ round?: number; /** How many corners are gone. */ bites?: number; /** m, how much of each. */ deep?: number; cell?: number; uneven?: number }
 /** Any block, worn: its edges round, some corners gone, its faces not quite flat. */
@@ -182,7 +182,7 @@ export function adobeShape(plan: Adobe, seed = 1): { shape: Shape; scars: Shape 
   return { shape, scars: bare, tools: tools.length ? fuse(0, ...tools) : null, trims: trims.length ? fuse(0, ...trims) : null };
 }
 export function adobe(b: Builder, plan: Adobe): void {
-  const seed = seedOf(b), { shape, scars, tools, trims } = adobeShape(plan, seed), { look, foot, reveal, trim, bare = { color: P.brick, kind: 'brick' }, cell = 0.075 } = plan, zones: Clay['zones'] = [];
+  const seed = seedOf(b), { shape, scars, tools, trims } = adobeShape(plan, seed), { look, foot, reveal, trim, bare = { color: P.brick, kind: 'brick' }, cell = 0.08 } = plan, zones: Clay['zones'] = [];
   if (reveal && tools) zones.push({ in: tools.grow(0.012), look: reveal });
   if (trims && trim) zones.push({ in: trims.grow(0.012), look: trim });
   if (scars) zones.push({ in: scars, look: bare });
@@ -195,7 +195,7 @@ export function wall(b: Builder, w: number, h: number, thick: number, look: Look
 }
 /** Swells down to its foot, its back at z = 0: what holds a wall that leans. */
 export function buttress(w: number, h: number, deep: number): Shape {
-  return meet(0.12, prism(outline([[-0.6, -0.6], [deep * 1.12, -0.6], [deep, 0], [deep * 0.66, h * 0.36], [deep * 0.42, h * 0.72], [deep * 0.16, h], [-0.6, h]]), -w * 0.75, w * 0.75, 0.06).at(0, 0, 0, -Math.PI / 2), box(w, h * 2.2, deep * 4, 0.1).taper(0.1).at(0, -0.6, 0));
+  return meet(0.12, prism(outline([[-0.6, -0.6], [deep * 1.12, -0.6], [deep, 0], [deep * 0.6, h * 0.24], [deep * 0.4, h * 0.55], [deep * 0.22, h * 0.86], [deep * 0.02, h], [-0.6, h]]), -w * 0.75, w * 0.75, 0.06).at(0, 0, 0, -Math.PI / 2), box(w, h * 2.2, deep * 4, 0.1).taper(0.1).at(0, -0.6, 0));
 }
 /** A beam that comes out of the wall, along +z from z = 0, about the origin. */
 export function viga(b: Builder, out = 0.42, r = 0.085, look: Look = { color: 0x5b3a26, kind: 'wood' }): void {
@@ -218,14 +218,11 @@ export function fanOf(w: number, h: number): Flat {
 }
 /** A plate pierced with fans or with leaves, in a wall: about 2.2 m x 1.5 m each. Stands on y = 0, front at z = 0. */
 export function claustra(w: number, h: number, thick = 0.2): { plate: Shape; holes: Flat } {
-  const r = Math.min(w / 2, h * 0.98), holes: Flat[] = [], foot = h * 0.07, leafAt = (a: number, from: number, to: number, wide: number) => { for (const s of a ? [-1, 1] : [1]) { const u = Math.sin(a) * s, v = Math.cos(a); holes.push(drop([u * from * r, foot + v * from * r], wide * r * 0.14, [u * to * r, foot + v * to * r], wide * r * 0.5)); } };
-  leafAt(0, 0.24, 0.72, 0.23); leafAt(0.42, 0.27, 0.74, 0.23); leafAt(0.83, 0.3, 0.8, 0.23); leafAt(1.2, 0.34, 0.86, 0.19); leafAt(1.5, 0.4, 0.8, 0.11);
-  // Between the leaves and the frame, drops that fall outward.
-  for (const s of [-1, 1]) {
-    const x = w / 2, y = h;
-    holes.push(drop([s * (x - 0.09 * r), y - 0.32 * r], 0.022 * r, [s * (x - 0.16 * r), y - 0.14 * r], 0.075 * r));
-    if (w > h * 1.5) { holes.push(drop([s * (x - 0.05 * r), y * 0.42], 0.02 * r, [s * (x - 0.1 * r), y * 0.6], 0.06 * r)); holes.push(drop([s * (x - 0.36 * r), y - 0.17 * r], 0.02 * r, [s * (x - 0.36 * r), y - 0.09 * r], 0.045 * r)); }
-  }
+  const r = Math.min(w / 2, h) * 0.98, foot = h * 0.05, holes: Flat[] = [], limit = (u: number, v: number) => Math.min((w / 2 - 0.05) / Math.max(1e-3, Math.abs(u)), (h - 0.05 - foot) / Math.max(1e-3, v));
+  // A drop along a ray, its round end outside, `wide` across there. It never leaves the plate.
+  const ray = (a: number, from: number, to: number, wide: number) => { for (const s of a ? [-1, 1] : [1]) { const u = Math.sin(a) * s, v = Math.cos(a), k = wide * r * 0.5, far = Math.min(to * r, limit(u, v)) - k; if (far > from * r + k * 0.5) holes.push(drop([u * from * r, foot + v * from * r], k * 0.22, [u * far, foot + v * far], k)); } };
+  ray(0, 0.2, 0.72, 0.17); ray(0.36, 0.24, 0.74, 0.18); ray(0.74, 0.28, 0.8, 0.19); ray(1.12, 0.3, 0.86, 0.19); ray(1.43, 0.34, 0.9, 0.14);
+  for (const [a, from, wide] of [[0.19, 0.76, 0.13], [0.56, 0.8, 0.15], [0.94, 0.9, 0.18], [1.29, 0.95, 0.15]] as const) ray(a, from, 2, wide);
   const inside = rect(w - 0.06, h - 0.06, 0, h / 2, 0.12), all = both(...holes), flat: Flat = { box: all.box, d: (x, y) => Math.max(all.d(x, y), inside.d(x, y)) };
   return { plate: carve(0.016, prism(rect(w + 0.24, h + 0.24, 0, h / 2, 0.05), -thick, 0, 0.02), prism(flat, -thick - 0.1, 0.1, 0, 0.16, -thick * 0.5)), holes: flat };
 }
@@ -333,8 +330,8 @@ const soft = (points: P2[]): P2[] => new THREE.SplineCurve(points.map(([x, y]) =
 
 /** A basin with its rim of stones, a cup on a baluster. Returns the heights of its two waters. */
 export function fountain(b: Builder, r = 1.5, look: Look = STONE, paint: Look = { color: P.brick, kind: 'terracotta' }): { low: number; high: number } {
-  const seed = seedOf(b), wallOf = lathe(both(rect(0.24, 0.62, r - 0.12, 0.29, 0.05), rect(0.42, 0.16, r - 0.12, 0.08, 0.05))), count = Math.max(10, Math.round((r * 6.28) / 0.55)), ring = new Path(Array.from({ length: 97 }, (_, k) => { const a = (k / 96) * Math.PI * 2; return [Math.cos(a) * (r - 0.12), 0, Math.sin(a) * (r - 0.12)] as P3; }));
-  b.clay(fuse(0.03, wallOf, cylinder(r - 0.1, 0.12)).wobble(0.012, 0.9, seed).uneven(0.006, 0.3, seed, 2), look, { cell: 0.055, error: 0.005, care: CARE, among: ground(), floor: -0.02, zones: [{ in: rule((x, y, z) => Math.max(y - 0.165, r + 0.035 - Math.hypot(x, z) - 0.02 * noise(x * 4, y * 4, z * 4)), everywhere, 1.2), look: paint }] });
+  const seed = seedOf(b), wallOf = lathe(both(rect(0.24, 0.62, r - 0.12, 0.29, 0.05), rect(0.36, 0.42, r - 0.12, 0.01, 0.035))), count = Math.max(10, Math.round((r * 6.28) / 0.55)), ring = new Path(Array.from({ length: 97 }, (_, k) => { const a = (k / 96) * Math.PI * 2; return [Math.cos(a) * (r - 0.12), 0, Math.sin(a) * (r - 0.12)] as P3; }));
+  b.clay(fuse(0.03, wallOf, cylinder(r - 0.1, 0.12)).wobble(0.012, 0.9, seed).uneven(0.006, 0.3, seed, 2), look, { cell: 0.055, error: 0.005, care: CARE, among: ground(), floor: -0.02, zones: [{ in: rule((x, y, z) => Math.max(y - 0.24, r + 0.025 - Math.hypot(x, z) - 0.02 * noise(x * 4, y * 4, z * 4)), everywhere, 1.2), look: paint }] });
   for (let k = 0; k < count; k++) b.clay(worn(b, box(ring.long / count - 0.012, 0.13, 0.4, 0.045).at((k + 0.5) * (ring.long / count), 0.58, 0), { bites: 4, deep: 0.035 }).bend(ring), { ...look, color: tinted(b, look.color) }, { cell: 0.045, error: 0.005, care: CARE, bump: 0.05 });
   const foot = lathe(outline([[-0.1, 0], ...soft([[r * 0.23, 0], [r * 0.25, 0.14], [r * 0.23, 0.29], [r * 0.15, 0.4], [r * 0.095, 0.66], [r * 0.14, 0.92], [r * 0.095, 1.06], [r * 0.14, 1.16]]), [-0.1, 1.16]])), cup = lathe(outline([[-0.1, 1.12], ...soft([[r * 0.14, 1.12], [r * 0.34, 1.2], [r * 0.47, 1.32], [r * 0.52, 1.45], [r * 0.49, 1.5], [r * 0.44, 1.47], [r * 0.36, 1.36], [r * 0.2, 1.29]]), [-0.1, 1.28]]));
   b.clay(fuse(0.035, foot, cup, ellipsoid(r * 0.09, 0.2, r * 0.09).at(0, 1.5, 0)).grow(0.012).uneven(0.006, 0.25, seed + 1), look, { cell: 0.035, error: 0.004, bump: 0.06 });
@@ -385,7 +382,7 @@ export function strata(beds: number[], tints: number[], look: Look = { color: 0,
 const RED = [0xbd7354, 0xca8562, 0xb06650, 0xd29a78, 0xc07a5e];
 export function cliff(b: Builder, w: number, h: number, options: Parameters<typeof cliffShape>[3] & { tints?: number[]; cell?: number } = {}): void {
   const { shape, beds } = cliffShape(b, w, h, options);
-  b.clay(shape, strata(beds, options.tints ?? RED), { cell: options.cell ?? Math.min(0.2, 0.09 + h * 0.006), error: 0.014, among: ground(), floor: -0.2, bump: 0.15 });
+  b.clay(shape, strata(beds, options.tints ?? RED), { cell: options.cell ?? Math.min(0.24, 0.1 + h * 0.007), error: 0.02, care: 0.6, among: ground(), floor: -0.2, bump: 0.15, within: [-LARGE * 4, -1, -(options.deep ?? 3) * 0.8, LARGE * 4, LARGE * 4, LARGE] });
 }
 /** One large rock, its foot in the ground: flat facets, soft ridges. */
 export function boulder(b: Builder, r = 1, look: Look = { color: 0xb8674a, kind: 'rock' }): void {

@@ -1,5 +1,5 @@
-import { archway, buttress, boulder, bridge, chimney, claustra, cliff, coping, flags, flue, fountain, kerb, oven, piercedWall, plinth, rect, round, rubble, stairs, STONE, tinted, vigas, voussoirs, wall, adobe } from '../../architecture/clay/masonry';
-import { cylinder, fuse, Path } from '../../architecture/clay/sdf';
+import { archway, buttress, boulder, bridge, chimney, cliff, coping, flags, flue, fountain, kerb, oven, piercedWall, plinth, rect, round, rubble, stairs, STONE, vigas, voussoirs, wall, adobe } from '../../architecture/clay/masonry';
+import { Path } from '../../architecture/clay/sdf';
 import { Mood } from '../../architecture/material';
 import { arch, Builder, type Look, type P3 } from '../../architecture/mesh';
 import { Model } from '../../architecture/model';
@@ -31,7 +31,7 @@ function house(b: Builder): void {
   });
   b.at([-2.1, 0, 0], 0, () => voussoirs(b, 2.7, 1.55, { tall: 0.36, deep: 0.34, out: 0.07, key: { color: P.red, kind: 'terracotta' } }));
   b.at([1.6, 0.02, -0.5], 0, () => b.slab(arch(1.2, 2.3), 0.08, { color: P.turquoise, kind: 'wood', bevel: 0.02, soft: true }));
-  for (const [x, y] of [[-3, 3.9], [-0.4, 3.9]]) { b.at([x, y, -0.34], 0, () => parts.glazing(b, [[-0.5, 0], [0.5, 0], [0.5, 1.22], [-0.5, 1.22]], { bars: [2, 2], lit: 0 })); b.at([x, y - 0.14, 0], 0, () => plinthSill(b)); }
+  for (const [x, y] of [[-3, 3.9], [-0.4, 3.9]]) { b.at([x, y, -0.28], 0, () => parts.glazing(b, [[-0.5, 0], [0.5, 0], [0.5, 1.22], [-0.5, 1.22]], { bars: [2, 2], lit: 0 })); b.at([x, y - 0.14, 0], 0, () => plinthSill(b)); }
   b.at([0, 5.15, 0], 0, () => vigas(b, 8.6, 9));
   b.at([-2.6, 6.2, -4], 0, () => chimney(b, 1.6, 0.85));
   b.at([2.2, 6.1, -4.4], 0, () => flue(b));
@@ -39,26 +39,30 @@ function house(b: Builder): void {
 }
 function plinthSill(b: Builder): void { b.at([0, 0, 0.06], 0, () => coping(b, 1.35, 0.34, 0.14, STONE, 1.35)); }
 
-/** Everything in one small place: the bridge first, the house to its left, the rock behind. */
+/** Everything in one small place, as the picture of the bakery is made: one comes over the bridge, the house on the left, the rock behind. */
 function scene(b: Builder): void {
-  b.at([-7.5, 0, -7], 0.5, () => house(b));
-  b.at([0, 0, 5.4], -0.12, () => bridge(b, 8.5, 2.6, { turn: 0.5, rise: 0.55 }));
-  b.at([6.5, 0, -8], -0.5, () => piercedWall(b, 5.4, 2.9, 0.42, CREAM, { w: 2.7, h: 1.7, y: 0.75 }, { foot: { h: 0.5, look: RED, out: 0.03 }, reveal: RED }));
-  b.at([6.5, 2.86, -8], -0.5, () => b.at([0, 0, -0.21], 0, () => coping(b, 5.5, 0.56)));
-  b.at([12.4, 0, -5.4], -0.9, () => { stairs(b, 11, 1.5, { wall: -1, foot: { h: 0.4, look: RED } }); });
-  b.at([3.2, 0, -3.6], 0, () => fountain(b));
-  b.at([1, 0, -26], 0, () => cliff(b, 46, 15, { lean: (t, x) => 1.6 * Math.sin(x * 0.21) + 2.2 * Math.max(0, t - 0.55) }));
-  b.at([0, 0.045, -2.2], 0, () => flags(b, 17, 11, { inside: (x, z) => Math.hypot(x / 8.4, z / 5.4) < 1 }));
-  kerb(b, new Path(Array.from({ length: 30 }, (_, k) => { const a = -0.2 + (k / 29) * 3.5; return [Math.cos(a) * 8.75, 0, -2.2 + Math.sin(a) * 5.75] as P3; })));
-  for (const [x, z, r] of [[-11.5, 3.6, 0.8], [10.5, 2.5, 1.1], [11.9, 3.4, 0.6], [-13, -1, 1.3]]) b.at([x, 0, z], b.random() * 6, () => boulder(b, r));
-  b.at([9.6, 0, 3.6], 0, () => rubble(b, 1.2, 12, 0.28));
-  b.at([-10.4, 0, 3], 0, () => rubble(b, 1.5, 12, 0.25));
+  b.at([-6.6, 0, -4.2], 0.62, () => house(b));
+  b.at([0.2, 0, 6.2], Math.PI / 2 + 0.1, () => bridge(b, 8, 2.7, { turn: -0.35, rise: 0.5 }));
+  b.at([7.2, 0, -7.6], -0.5, () => { pierced(b); });
+  b.at([11.2, 0, -3.4], -1.15, () => stairs(b, 11, 1.5, { wall: 2, foot: { h: 0.4, look: RED } }));
+  b.at([3.4, 0, -6.4], 0, () => fountain(b));
+  b.at([1, 0, -28], 0, () => cliff(b, 60, 16, { lean: (t, x) => 2.4 * Math.sin(x * 0.17) + 2.4 * Math.max(0, t - 0.55) }));
+  b.at([1.4, 0.045, -4.6], 0, () => flags(b, 19, 14, { inside: (x, z) => Math.hypot(x / 9.4, z / 6.8) < 1 && z < 6.6 }));
+  kerb(b, new Path(Array.from({ length: 40 }, (_, k) => { const a = 0.32 - (k / 39) * 3.4; return [1.4 + Math.cos(a) * 9.7, 0, -4.6 + Math.sin(a) * 7.1] as P3; })));
+  for (const [x, z, r] of [[-11.5, 3.6, 0.8], [7.5, 5.5, 1], [8.9, 6.4, 0.55], [-9, 6, 1.2], [5.2, 8.2, 0.7]]) b.at([x, 0, z], b.random() * 6, () => boulder(b, r));
+  b.at([6.2, 0, 6.6], 0, () => rubble(b, 1.6, 14, 0.26));
+  b.at([-5.4, 0, 5], 0, () => rubble(b, 1.6, 14, 0.24));
+}
+function pierced(b: Builder): void {
+  piercedWall(b, 5.4, 2.9, 0.42, CREAM, { w: 2.7, h: 1.7, y: 0.75 }, { foot: { h: 0.5, look: RED, out: 0.03 }, reveal: RED });
+  b.at([0, 2.86, -0.21], 0, () => coping(b, 5.5, 0.56));
 }
 const PIECES: Record<string, { name: string; draw(b: Builder): void; eye: P3; to: P3 }> = {
-  scene: { name: 'Une place', draw: scene, eye: [1.4, 1.75, 11.2], to: [-1.6, 1.75, -4] },
-  house: { name: 'Maison d’adobe', draw: house, eye: [6.2, 1.8, 11.5], to: [0.2, 2.9, -1] },
+  scene: { name: 'Une place', draw: scene, eye: [0.9, 2.05, 9.6], to: [-1.1, 1.75, -4] },
+  house: { name: 'Maison d’adobe', draw: house, eye: [4.6, 1.75, 8.2], to: [0.1, 2.7, -1] },
+  near: { name: 'De près', draw: house, eye: [0.9, 1.75, 4.2], to: [-1.6, 1.9, -0.5] },
   bridge: { name: 'Pont', draw: (b) => bridge(b, 8.5, 2.6, { turn: 0.5, rise: 0.55 }), eye: [5.6, 1.9, 5.2], to: [-0.4, 0.5, 0.2] },
-  claustra: { name: 'Claustra', draw: (b) => { piercedWall(b, 5.4, 2.9, 0.42, CREAM, { w: 2.7, h: 1.7, y: 0.75 }, { foot: { h: 0.5, look: RED, out: 0.03 }, reveal: RED }); b.at([0, 2.86, -0.21], 0, () => coping(b, 5.5, 0.56)); }, eye: [1.9, 1.7, 5], to: [0, 1.5, 0] },
+  claustra: { name: 'Claustra', draw: pierced, eye: [1.9, 1.7, 5], to: [0, 1.5, 0] },
   stairs: { name: 'Escalier', draw: (b) => stairs(b, 11, 1.6, { wall: 1, foot: { h: 0.4, look: RED } }), eye: [4.6, 1.8, 4.2], to: [0.2, 1.1, -1.6] },
   fountain: { name: 'Fontaine', draw: (b) => void fountain(b), eye: [2.4, 1.8, 3.2], to: [0, 0.75, 0] },
   arch: { name: 'Mur et arc', draw: (b) => { wall(b, 6, 3.8, 0.6, CREAM, [{ flat: archway(2.4, 2.8), frame: [0, 0] }], { foot: { h: 0.6, look: RED, out: 0.03 } }); voussoirs(b, 2.4, 1.6, { deep: 0.62, jambs: 1.6, key: { color: P.red, kind: 'terracotta' } }); b.at([4.2, 0, 0], 0, () => { plinth(b, 2, 0.7); b.clay(buttress(0.8, 3, 0.8).at(0, 0, 0), CREAM); }); }, eye: [4, 1.75, 6.4], to: [1.2, 1.7, 0] },
@@ -66,7 +70,7 @@ const PIECES: Record<string, { name: string; draw(b: Builder): void; eye: P3; to
 };
 
 export async function open(): Promise<void> {
-  const mode = asked('mode', 'orbit') as Mode, stage = await Stage.open({ land: { height: () => 0, surface: () => ({ gravel: 0.4, heat: 0.4 }), biome: 5, sight: 700 }, hour: askedNumber('hour', 15.75), start: { x: 0, z: 9, heading: Math.PI }, mode, shade: 42 });
+  const mode = asked('mode', 'orbit') as Mode, stage = await Stage.open({ land: { height: () => 0, surface: () => ({ gravel: 0.4, heat: 0.4 }), biome: 5, sight: 700 }, hour: askedNumber('hour', 15.75), start: { x: 14, z: 14, heading: Math.PI }, mode, shade: 42 });
   stage.vehicle.body.visible = mode === 'drive';
   const mood = new Mood().set({ uGrime: askedNumber('wear', 0.25), uSandy: askedNumber('sand', 0.15) });
   shadeGround(stage.ground, mood);
@@ -95,8 +99,7 @@ export async function open(): Promise<void> {
   hourSlide(panel, stage, askedNumber('hour', 15.75));
   const facts = panel.facts();
   await build();
-  if (mode === 'orbit') frame();
+  if (mode === 'orbit') frame(); else if (mode === 'walk') stage.putPete(0.5, 7.4, Math.PI, 0.6);
   Object.assign(window, { __lab: { stage, facts, model: () => model, PIECES, frame, show: async (next: string) => { id = next; await build(); frame(); } } });
   stage.run();
 }
-void fuse; void cylinder; void claustra; void tinted;

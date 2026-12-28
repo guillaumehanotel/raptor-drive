@@ -1,5 +1,5 @@
 import { MeshoptSimplifier, type SimplifierFlags } from 'meshoptimizer/simplifier';
-import type { Shape } from './sdf';
+import type { Bounds, Shape } from './sdf';
 
 /** Whoever draws clay may do it at once: the simplifier is there when this module is. */
 await MeshoptSimplifier.ready;
@@ -34,6 +34,8 @@ export interface Cast {
   coarser?: number[];
   /** Nothing is kept under this height: the bottom of what stands on the ground. */
   floor?: number;
+  /** Only this box is looked at, and the surface is open where it leaves it: the back of a cliff costs nothing. */
+  within?: Bounds;
   /** What happened, for the tests. */
   told?: { cells: number; dense: number; felt: number; ms: Record<string, number> };
 }
@@ -55,8 +57,8 @@ const VALUES = new Float32Array(S * S * S), HALVES = new Float64Array(8);
 interface Dense { position: Float32Array; normal: Float32Array; cavity: Float32Array; edge: Float32Array; index: Uint32Array }
 
 /** Every cube the surface goes through gives one point, put back on it; four cubes around an edge that it crosses give two triangles. */
-function dense(shape: Shape, cell: number, among: Shape | undefined, told?: Cast['told']): Dense {
-  const [x0, y0, z0, x1, y1, z1] = shape.bounds, ox = x0 - cell * 1.37, oy = y0 - cell * 1.41, oz = z0 - cell * 1.33, side = N * cell;
+function dense(shape: Shape, cell: number, among: Shape | undefined, [x0, y0, z0, x1, y1, z1]: Bounds, told?: Cast['told']): Dense {
+  const ox = x0 - cell * 1.37, oy = y0 - cell * 1.41, oz = z0 - cell * 1.33, side = N * cell;
   const nx = Math.ceil((x1 + cell - ox) / side), ny = Math.ceil((y1 + cell - oy) / side), nz = Math.ceil((z1 + cell - oz) / side);
   const slot = new Int32Array(nx * ny * nz).fill(-1), names: Int32Array[] = [], crossings = new Ints();
   const position = new Floats(), normal = new Floats(), light = new Floats(), eps = cell * 0.32;
@@ -236,8 +238,9 @@ function pack(from: Dense, zone: Uint8Array | null, index: Uint32Array): Skin {
 }
 
 /** The surface of a shape, light: many points where it turns, few where it is flat. The first model, then the `coarser` ones. */
-export function skin(shape: Shape, { cell = 0.07, error = cell * 0.09, care = 1, most = Infinity, zones = [], among, coarser = [], floor, told }: Cast = {}): Skin[] {
-  const start = performance.now(), whole = dense(shape, cell, among, told), felt = performance.now();
+export function skin(shape: Shape, { cell = 0.07, error = cell * 0.09, care = 1, most = Infinity, zones = [], among, coarser = [], floor, within, told }: Cast = {}): Skin[] {
+  const b = shape.bounds, w = within ?? b, box: Bounds = [Math.max(b[0], w[0]), Math.max(b[1], w[1], floor === undefined ? -Infinity : floor - cell * 2), Math.max(b[2], w[2]), Math.min(b[3], w[3]), Math.min(b[4], w[4]), Math.min(b[5], w[5])];
+  const start = performance.now(), whole = dense(shape, cell, among, box, told), felt = performance.now();
   if (floor !== undefined) { const { index, position } = whole; let n = 0; for (let k = 0; k < index.length; k += 3) if (Math.max(position[index[k] * 3 + 1], position[index[k + 1] * 3 + 1], position[index[k + 2] * 3 + 1]) > floor) { index[n++] = index[k]; index[n++] = index[k + 1]; index[n++] = index[k + 2]; } whole.index = index.slice(0, n); }
   if (!whole.index.length) return [pack(whole, null, whole.index)];
   const { from, zone } = zones.length ? part(whole, zones) : { from: whole, zone: null }, parted = performance.now();
