@@ -12,9 +12,10 @@ import { paced } from '../architecture/pace';
 import { Model } from '../architecture/model';
 import { BLOCKS, GROVES, PLANT } from './blocks';
 import { RING, SPRAYS, THREADS } from './collector';
+import { crops, crowded, type Plot } from './crops';
 import { Ensemble, fetchAll, fetchModel } from './ensemble';
 import { HOUSES } from './houses';
-import { approach, APPROACHES, CANAL, COURT, field, FIELDS, floorLevel, HOLDS, lane, LANES, SEATS, SHARP, streetLevel, townLand, WAY } from './plan';
+import { approach, APPROACHES, CANAL, COURT, field, FIELDS, floorLevel, HILL, HOLDS, lane, LANES, SEATS, SHARP, streetLevel, tall, townLand, WAY } from './plan';
 import { layFloor } from './sculptor';
 import { halos } from './halos';
 import { shafts } from './shafts';
@@ -135,7 +136,7 @@ export class Quarter extends Ensemble {
 
     // The daily rounds.
     go('tomato.5', [[43, 2.9, 'talk', 9, 'crate'], [58, 2.5, 'carry', 0, 'crate'], [84, 2.4, 'carry', 0, 'crate'], [99, 3.0, 'talk', 12], [70, -2.3], [50, -2.4]]);
-    go('carrot.0', [[56, 3.2, 'stand', 6, 'letters'], [41, 2.4, 'carry', 0, 'letters'], [24, 2.4, 'wave', 4], [12, 2.6, 'talk', 8], [33, -2.3], [52, -2.2]], 1.25, { hours: [6.8, 20] });
+    go('carrot.0', [[52.4, 3.7, 'stand', 6, 'letters'], [41, 2.4, 'carry', 0, 'letters'], [32, -1.9], [24, -2, 'wave', 4], [12, -1.7, 'talk', 8], [33, -2.3], [47, -2.3]], 1.25, { hours: [6.8, 20] });
     go('garlic.1', [[52, -2.3, 'stand', 3, 'basket'], [30, -2.2], [6, -2.2, 'talk', 9], [24, 2.6], [44, 2.5]], 0.8, { hours: [6, 21] });
     go('onion.2', [[105, 2.7, 'talk', 14, 'cane'], [116, -2.2, 'watch', 8], [96, -2.4]], 0.5, { bow: 0.24, hours: [6.5, 21.8] });
     go('leek.2', [[94.6, -2.4, 'sweep', 24, 'broom'], [92.4, -2.3, 'sweep', 20, 'broom']], 0.5, { hours: [5.5, 11.5] });
@@ -200,9 +201,10 @@ export class Quarter extends Ensemble {
     this.group.add(this.breath);
   }
   private async ring(to: THREE.Group): Promise<void> {
-    const [bay, gate] = await Promise.all([fetchAll('collector.bay'), fetchModel('collector.gate')]), start = WAY.at(0), zero = Math.atan2(start.x, start.z), places: THREE.Matrix4[] = [], up = streetLevel(0) - 0.1;
+    const [bay, gate] = await Promise.all([Promise.all(['collector.bay', 'collector.bay.far'].map(fetchModel)), fetchModel('collector.gate')]), start = WAY.at(0), zero = Math.atan2(start.x, start.z), places: THREE.Matrix4[] = [], up = streetLevel(0) - 0.1;
     for (let k = 1; k < RING.bays; k++) { const a = zero + (k / RING.bays) * Math.PI * 2; places.push(new THREE.Matrix4().makeRotationY(a).setPosition(Math.sin(a) * RING.r, up, Math.cos(a) * RING.r)); }
-    this.throng.add(bay, places);
+    // The same stones to the skyline: the lightest model would be a wall without any, beside others that have theirs.
+    this.throng.add([bay[0], bay[1], bay[1]], places);
     const own = new Model(gate, this.mood, this.materials);
     own.group.position.set(Math.sin(zero) * (RING.r + 3), up, Math.cos(zero) * (RING.r + 3)); own.group.rotation.y = zero;
     to.add(own.group);
@@ -275,7 +277,7 @@ export class Quarter extends Ensemble {
       const between = Math.floor((r * TAU) / 17);
       for (let n = 0; n < between; n++) { const a = ((n + dice.random()) / between) * TAU, far = r + (r < edges[k] + 9 ? 6 : -5), x = Math.sin(a) * far, z = Math.cos(a) * far; if (!near(x, z, OWN) && clear(x, z, 0.5)) plant(some(), x, z, dice.between(0.65, 0.95)); }
     }
-    for (const r of HOLDS) { const count = Math.round((r * TAU) / 12); for (let n = 0; n < count; n++) { const a = (n / count) * TAU, x = Math.sin(a) * r, z = Math.cos(a) * r; if (!near(x, z, 42) && clear(x, z, -2)) walls.push(new THREE.Matrix4().makeRotationY(a).setPosition(Math.sin(a) * (r + 1.6), townLand(Math.sin(a) * (r - 3), Math.cos(a) * (r - 3)) + 0.1, Math.cos(a) * (r + 1.6))); } }
+    for (const r of HOLDS) { const count = Math.round((r * TAU) / 12); for (let n = 0; n < count; n++) { const a = (n / count) * TAU, x = Math.sin(a) * r, z = Math.cos(a) * r; if (!near(x, z, 42) && clear(x, z, -2)) walls.push(new THREE.Matrix4().makeRotationY(a).scale(new THREE.Vector3(1, tall(x, z) / HILL.low, 1)).setPosition(Math.sin(a) * (r + 1.6), townLand(Math.sin(a) * (r - 3), Math.cos(a) * (r - 3)) + 0.1, Math.cos(a) * (r + 1.6))); } }
     // The plain: a suburb along the road of the north, hamlets along the lanes of the water, and nothing between them.
     const way = (line: readonly (readonly [number, number])[]) => (s: number, off: number): [x: number, z: number, yaw: number] => {
       let k = 1, left = s;
@@ -295,14 +297,20 @@ export class Quarter extends Ensemble {
     };
     rows(way(APPROACHES.north.slice(4).reverse()), 34, 262, [23, 39, 55], (s, row) => 0.95 - 0.0016 * s - 0.12 * row);
     rows(way(APPROACHES.round), 62, 268, [22, 38], (s, row) => 0.82 - 0.0014 * s - 0.2 * row);
+    const plots: Plot[] = [];
     for (const [n, { line, hamlets, canal }] of LANES.entries()) {
       const at = way(line);
       for (const [from, to] of hamlets) {
         rows(at, from, to, [13, 29], (s, row) => (row ? 0.62 : 0.92) - 0.25 * Math.abs((2 * (s - from)) / (to - from) - 1), 16);
-        // Vines and orchards are planted; the other fields are only seen in the colour of the ground.
-        for (const side of [1, -1]) for (let i = 0; i < 2; i++) for (let j = Math.floor((from - 26) / FIELDS.long); j * FIELDS.long < to + 26; j++) {
+        // Vines and orchards are planted; the other fields are furrows.
+        for (const side of [1, -1]) for (let i = 0; i < 3; i++) for (let j = Math.floor((from - 26) / FIELDS.long); j * FIELDS.long < to + 26; j++) {
           const s = (j + 0.5) * FIELDS.long, off = side * (FIELDS.from + (i + 0.5) * FIELDS.wide), plot = s > from - 26 && s < to + 26 ? field({ lane: LANES[n], s, off }) : null, [x0, z0, yaw] = at(s, off);
           if (!plot || Math.hypot(x0, z0) < 286 || approach(x0, z0) < 36) continue;
+          // Where the lane bends, two of them would lie one over the other: the second is not ploughed.
+          const own: Plot = { at, s, off, kind: plot.kind };
+          if (crowded(own, plots)) continue;
+          plots.push(own);
+          if (i > 1) continue;
           if (plot.kind === 1) for (const u of [-6.2, 6.2]) for (const v of [-10.6, 0, 10.6]) { const [x, z] = at(s + v, off + u); set(greens[PLANT.rows], x, townLand(x, z) - 0.05, z, yaw + Math.PI / 2, 1.3); }
           else if (plot.kind === 4 && i === 0) for (const u of [-9, -3, 3, 9]) for (const v of [-11, -3.7, 3.7, 11]) { const [x, z] = at(s + v + dice.between(-0.4, 0.4), off + u); plant(PLANT.orange, x, z, dice.between(0.85, 1.05)); }
         }
@@ -317,8 +325,9 @@ export class Quarter extends Ensemble {
       const kind = some();
       for (let j = 0; j < 3; j++) plant(kind, x + dice.between(4, 9) * (j === 1 ? -1 : 1), z + dice.between(3, 8) * (j === 2 ? -1 : 1), dice.between(0.8, 1.3));
     }
-    // The canals, one drawing: the water, and a kerb on each side. They pass under the roads.
+    // The canals and the fields, one drawing: the water, and a kerb on each side. They pass under the roads.
     const water = new Builder(true).reseed(3);
+    water.paste(crops(plots));
     for (const { line, canal } of LANES) {
       const at = way(line), n = Math.ceil((canal - 16) / 7), level = (v: number) => { const [x, z] = at(16 + (canal - 16) * v, 7); return townLand(x, z) + (approach(x, z) < 9 ? -0.7 : 0.1); };
       const strip = (off: number, wide: number, up: number, look: Look) => water.sheet((u, v) => { const [x, z] = at(16 + (canal - 16) * v, off + (0.5 - u) * wide); return [x, level(v) + up * (1 - (2 * u - 1) ** 2) , z]; }, up ? 2 : 1, n, 0.02, look);

@@ -54,7 +54,18 @@ export const dome = (r: number): number => 13 * (1 - smoothstep(30, 760, r));
 const climb = (s: number): number => 7.5 * smoothstep(-10, 215, s);
 export const streetLevel = (s: number): number => { const { x, z } = WAY.at(s); return dome(Math.hypot(x, z)) + climb(Math.max(0, s)); };
 /** The hill inside the ring, in broad terraces: the street is dug in it. */
-const hill = (r: number): number => { const t = 1 - smoothstep(66, 236, r), k = t * 4, step = Math.floor(k) + smoothstep(0.47, 0.53, k - Math.floor(k)); return 16 * lerp(t, step / 4, 0.82); };
+const hill = (r: number, tall: number = HILL.low): number => { const t = 1 - smoothstep(66, 236, r), k = t * 4, step = Math.floor(k) + smoothstep(0.47, 0.53, k - Math.floor(k)); return tall * lerp(t, step / 4, 0.82); };
+/** m: how tall it is along the street and about the tower, and how much taller on its flanks, where its roofs have to show over the ring for whoever comes by the road. */
+export const HILL = { low: 16, more: 19 } as const;
+const AXIS: readonly (readonly [x: number, z: number])[] = [[-4, -250], [17, -205], [28, -156], [23, -107], [8, -59], [0, 0]];
+/** m of the hill there. */
+export function tall(x: number, z: number): number {
+  const r = Math.hypot(x, z);
+  if (r < 68 || r > 236) return HILL.low;
+  let away = Infinity;
+  for (let k = 1; k < AXIS.length; k++) { const [ax, az] = AXIS[k - 1], dx = AXIS[k][0] - ax, dz = AXIS[k][1] - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); away = Math.min(away, Math.hypot(x - ax - t * dx, z - az - t * dz)); }
+  return HILL.low + HILL.more * smoothstep(48, 100, away) * smoothstep(68, 98, r);
+}
 /** m from the tower: where one terrace of the hill gives way to the next, held by a wall. */
 export const HOLDS: readonly number[] = [0.125, 0.375, 0.625, 0.875].map((t) => { let r = 66; while (1 - smoothstep(66, 236, r) > t) r += 0.25; return r; });
 
@@ -111,7 +122,7 @@ function held(s: number, off: number): { deep: number; top: number } {
 export function townLand(x: number, z: number): number {
   const r = Math.hypot(x, z), base = dome(r);
   if (r > TOWN) return base;
-  const free = base + hill(r), near = z < -26 && Math.abs(x) < 90 ? along(x, z, 60) : null;
+  const free = base + hill(r, tall(x, z)), near = z < -26 && Math.abs(x) < 90 ? along(x, z, 60) : null;
   if (!near) return free;
   const { s, off } = near, level = streetLevel(s), square = s > SQUARE.s0 - 6 && s < SQUARE.s1 + 6 && off < 0, side = Math.abs(off), late = smoothstep(CLIMB.s0 - 1, CLIMB.s0 + 3, s);
   let y = lerp(level, free, smoothstep(square ? 40 : 19, square ? 58 : 44, side)), under = 1 - smoothstep(square ? 28 : 11.5, square ? 31 : 13.5, side);
@@ -177,8 +188,8 @@ export function field(at: { lane: Lane; s: number; off: number }): { kind: numbe
   if (roll > 12 - i * 2) return null;
   return { kind: roll % 5, edge: Math.min(u, wide - u, v, long - v), row: at.off };
 }
-/** Linear: green corn, vines, stubble, ploughed earth, clover. */
-const CROPS = [[0.13, 0.22, 0.04], [0.2, 0.24, 0.055], [0.62, 0.4, 0.13], [0.3, 0.145, 0.075], [0.09, 0.17, 0.045]] as const;
+/** Green corn, vines, stubble, ploughed earth, clover: one furrow, then the next. */
+export const CROPS = [[0x7d9a3f, 0x5f7f2f], [0xa88a50, 0x93753f], [0xdcb765, 0xc79c4b], [0x9a6242, 0x7f4c34], [0x5f8a3c, 0x54793a]] as const;
 /** What the water does to the earth: gardens on the hill; out in the plain, the dust of the hamlets, their fields and the green line of their canals. Linear colour, then its share. */
 function tilled(x: number, z: number): [r: number, g: number, b: number, share: number] | null {
   const r = Math.hypot(x, z);
@@ -196,11 +207,8 @@ function tilled(x: number, z: number): [r: number, g: number, b: number, share: 
     const side = Math.abs(at.off), wander = 2.2 * fine;
     if (side < 3.2 + wander * 0.4) return [0.52, 0.33, 0.19, 0.85];
     const plot = field(at);
-    if (plot) {
-      if (plot.edge < 1.3) return [0.44, 0.29, 0.16, 0.7];
-      const [a, b, c] = CROPS[plot.kind], row = 1 + 0.2 * Math.sin(plot.row * 2.1) + 0.25 * fine;
-      return [a * row, b * row, c * row, 0.92];
-    }
+    // (What grows there has edges finer than this ground can draw: `crops` in quarter.ts.)
+    if (plot) return [0.46 + 0.05 * fine, 0.3 + 0.03 * fine, 0.165, 0.75];
     const wet = at.s < at.lane.canal ? 1 - smoothstep(5, 13, Math.abs(at.off - 7) + 5 * fine) : 0;
     if (wet > 0.05) return [0.15 + 0.05 * fine, 0.2, 0.05, 0.85 * wet];
     if (side < 38 && at.lane.hamlets.some(([a, c]) => at.s > a - 8 && at.s < c + 8)) return [0.5 + 0.06 * fine, 0.32 + 0.04 * fine, 0.18, 0.7 * (1 - smoothstep(26, 38, side + wander * 2))];

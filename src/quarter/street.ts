@@ -174,12 +174,10 @@ export function streetFloor(): THREE.BufferGeometry {
   strip(CANAL.far, CANAL.near, 6, (s) => !open(s) || s > END + 26 || s < -1);
   strip(-14, CANAL.far, 14, (s, off) => { if (beyond(s, off)) return false; const r = SEATS.get('repose')!; return s < r.s0 || s > r.s1; });
   strip(-SQUARE.deep - 5, -14, 24, (s) => s > SQUARE.s0 - 1.2 && s < SQUARE.s1 + 1.2);
-  // The way in: finer, for its ruts and the edge of its sand.
-  const track: number[] = [], gate: number[] = [];
-  for (let s = TRACK.from; s < TRACK.sand; s += 0.6) track.push(s);
+  // The way in: finer, for its ruts and the edge of its sand. Before that, tar (threshold.ts).
+  const gate: number[] = [];
   for (let s = TRACK.sand; s < 0.5; s += 0.35) gate.push(s);
-  track.push(TRACK.sand); gate.push(0.5);
-  strip(-2.4, 3, 36, () => true, track); strip(-TRACK.wide - 0.8, -2.4, 4, () => true, track); strip(3, TRACK.wide + 0.8, 3, () => true, track);
+  gate.push(0.5);
   strip(-2.4, 3, 36, () => true, gate); strip(3, 14, 22, () => true, gate); strip(CANAL.near, -2.4, 3, () => true, gate); strip(CANAL.far, CANAL.near, 7, (s) => s < -1, gate); strip(-14, CANAL.far, 14, () => true, gate);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));

@@ -1,8 +1,9 @@
 import { archway, box, capsule, carve, cylinder, fuse, lathe, outline, prism, type Shape } from '../architecture/clay/sdf';
 import { coping } from '../architecture/clay/masonry';
-import { curve, type Builder, type Look, type P2, type P3 } from '../architecture/mesh';
+import { curve, rectangle, type Builder, type Look, type P2, type P3 } from '../architecture/mesh';
 import { banner, climber, foliage, HUE, main } from './fittings';
 import { COURT } from './plan';
+import { quads, type Quad } from './quads';
 import { veil } from './ramparts';
 
 const TAU = Math.PI * 2, IVORY: Look = { color: 0xefdfc0, kind: 'stone', wear: 0.02 }, BRONZE: Look = { color: 0x9a6b40, kind: 'copper', wear: 0.1 };
@@ -14,6 +15,8 @@ interface Cup { x: number; y: number; z: number; r: number; yaw: number; lean: n
 export const CUPS: readonly Cup[] = [
   { x: 0, y: FOOT + TALL * 0.83, z: 0, r: 30, yaw: 0, lean: 0 },
   ...[[3.62, 49, 0.69, 27], [2.42, 52, 0.73, 29], [1.3, 49, 0.4, 25], [-0.15, 45, 0.71, 23], [-1.42, 50, 0.47, 25]].map(([a, out, up, r]) => ({ x: Math.sin(a) * out, y: FOOT + TALL * up, z: Math.cos(a) * out, r, yaw: a, lean: 0.13 })),
+  // A young one, low: whoever stands at the foot of the climb sees it whole, over the domes.
+  { x: Math.sin(-1) * 44, y: FOOT + TALL * 0.14, z: Math.cos(-1) * 44, r: 15.5, yaw: -1, lean: 0.13 },
 ];
 /** From stem to rim: a flower that opens, then lies almost flat. */
 const side = (r: number): P2[] => [[r * 0.07, -r * 0.02], [r * 0.13, r * 0.045], [r * 0.27, r * 0.115], [r * 0.5, r * 0.19], [r * 0.75, r * 0.26], [r, r * 0.36]];
@@ -22,8 +25,8 @@ const side = (r: number): P2[] => [[r * 0.07, -r * 0.02], [r * 0.13, r * 0.045],
 export function trunk(b: Builder): void {
   const parts: Shape[] = [lathe(outline([[-1, FOOT - 2], [15, FOOT - 2], [12.4, FOOT + 1.5], [9, FOOT + 9], [7, FOOT + 20], [6, FOOT + 36], [5, FOOT + 52], [3.4, FOOT + 66], [2.4, FOOT + TALL * 0.835], [-1, FOOT + TALL * 0.835]]))];
   for (const { x, y, z, r } of CUPS.slice(1)) {
-    const out = Math.hypot(x, z), sx = x / out, sz = z / out, at = (d: number, h: number): P3 => [sx * d, h, sz * d], fork = Math.min(FOOT + 33, y - 23), line = curve([at(16.5, FOOT - 2), at(11, FOOT + 5), at(7.4, Math.min(FOOT + 19, fork - 7)), at(6.6, fork), at(11.5, y - 17), at(out * 0.58, y - 6.5), at(out * 0.9, y - 1.6), at(out, y + r * 0.02)], 22);
-    for (let k = 0; k + 1 < line.length; k++) { const w = (t: number) => (t < 0.2 ? 3.3 - 2 * t : 2.9 - 1.3 * (t - 0.2) / 0.8); parts.push(capsule(line[k], line[k + 1], w(k / 22), w((k + 1) / 22))); }
+    const out = Math.hypot(x, z), sx = x / out, sz = z / out, at = (d: number, h: number): P3 => [sx * d, h, sz * d], fork = Math.min(FOOT + 33, y - 23), line = y < FOOT + 20 ? curve([at(5, FOOT + 1), at(10, FOOT + 3.4), at(17, y - 7.6), at(out * 0.6, y - 5), at(out * 0.88, y - 1.8), at(out, y + r * 0.02)], 22) : curve([at(16.5, FOOT - 2), at(11, FOOT + 5), at(7.4, Math.min(FOOT + 19, fork - 7)), at(6.6, fork), at(11.5, y - 17), at(out * 0.58, y - 6.5), at(out * 0.9, y - 1.6), at(out, y + r * 0.02)], 22);
+    for (let k = 0; k + 1 < line.length; k++) { const w = (t: number) => (t < 0.2 ? 3.3 - 2 * t : 2.9 - 1.3 * (t - 0.2) / 0.8) * (r < 20 ? 0.68 : 1); parts.push(capsule(line[k], line[k + 1], w(k / 22), w((k + 1) / 22))); }
   }
   // The roots cross the last terrace and close on its edge, all but where the water passes.
   for (const [k, out] of [32.6, 25, 33, 27.5, 32.4, 24, 33.2, 28, 32.6, 26, 32.8].entries()) {
@@ -125,8 +128,9 @@ function basin(b: Builder, r: number, h: number): void {
 export const RING = { r: 250, bays: 56, h: 17.5 } as const;
 export function bay(b: Builder): void {
   const w = (TAU * RING.r) / RING.bays, { h } = RING, mouth = archway(w * 0.72, h * 0.74);
-  // Laid stone by stone, stained where the channel leaks; a red foot, and the wedges of the arch.
-  b.clay(carve(0.3, fuse(0.2, box(w + 0.4, h + 4, 5.4, 0.2).at(0, -4, 0), ...[-1, 1].map((s) => box(4.2, h + 5, 7, 0.4).at((s * w) / 2, -4, 0))), prism(mouth, -8, 8), box(w * 0.72, 6, 16, 0).at(0, -5, 0)).wobble(0.12, 5, 2).uneven(0.06, 1.4, 4, 2), { color: 0xd8b27c, kind: 'paving', wear: 0.1 }, { cell: 0.45, error: 0.04, zones: [{ in: box(w * 2, 7.2, 20).at(0, -4, 0).uneven(0.35, 1.6, 5, 2), look: { color: HUE.foot, kind: 'plaster', wear: 0.2 } }, { in: box(w * 2, 6, 20).at(0, h - 1.7, 0).uneven(1.1, 3.1, 7, 2), look: { color: 0xb08a63, kind: 'paving', wear: 0.2 } }] });
+  // Great stones, the same from one pier to the next: what one sees between them is the mortar. A red foot, and the wedges of the arch.
+  b.clay(carve(0.2, fuse(0.1, box(w + 0.4, h + 4, 5.4, 0.15).at(0, -4, 0), ...[-1, 1].map((s) => box(4.2, h + 5, 7, 0.25).at((s * w) / 2, -4, 0))), prism(mouth, -8, 8), box(w * 0.72, 6, 16, 0).at(0, -5, 0)).uneven(0.03, 1.4, 4, 2), { color: 0xb08d5f, kind: 'stone', wear: 0.1 }, { cell: 0.45, error: 0.04, zones: [{ in: box(w * 2, 7.2, 20).at(0, -4, 0), look: { color: 0x9c4f38, kind: 'stone', wear: 0.2 } }] });
+  stones(b, w);
   const R = (w * 0.72) / 2, spring = h * 0.74 - R, wedges = b.far ? 13 : 19;
   for (const s of [-1, 1]) for (let k = 0; k < wedges; k++) { const a = ((k + 0.5) / wedges) * Math.PI, key = k === (wedges - 1) / 2; b.at([-Math.cos(a) * R, spring + Math.sin(a) * (R - 0.12), s * 2.72], 0, () => b.box(((R + 0.4) * Math.PI) / wedges - 0.12, key ? 1.75 : 1.3 + 0.12 * (k % 2), 0.5, { color: key ? HUE.foot : k % 2 ? 0xecd0a0 : 0xdfbd88, kind: 'stone', wear: 0.15, bevel: b.far ? 0 : 0.07 }), 0, Math.PI / 2 - a); }
   for (const s of [-1, 1]) b.at([0, h - 0.1, s * 2.7], 0, () => { b.box(w + 0.1, 0.5, 0.9, { color: 0xf0dcb4, kind: 'stone', wear: 0.15 }); b.at([0, 0.5, 0], 0, () => b.box(w + 0.1, 0.7, 0.5, { color: 0xe3c391 })); });
@@ -134,6 +138,28 @@ export function bay(b: Builder): void {
   b.at([0, h + 1.5, 2.6], 0, () => b.tube([[-w / 2, 0, 0], [w / 2, 0, 0]], 0.55, 10, { color: HUE.water, kind: 'metal', wear: 0.2 }));
   for (const x of [-w / 2 + 0.4, -w / 6, w / 6]) b.at([x, h + 1.5, 2.6], 0, () => b.tube([[-0.2, 0, 0], [0.2, 0, 0]], 0.78, 10, { color: 0x274a88, kind: 'metal', wear: 0.3 }));
 }
+/** The faces of a bay, stone by stone: a drawing on the wall is lost at sixty metres, a stone is not. From afar only their faces are left. */
+function stones(b: Builder, w: number): void {
+  const { h } = RING, tall = 1.24, foot = 3.2, R = w * 0.36, spring = h * 0.74 - R, pier = w / 2 - 2.1, rows = Math.floor((h + 0.9 + 0.1) / tall), dice = (k: number, row: number) => { const v = Math.sin(k * 12.9898 + row * 78.233) * 43758.5453; return v - Math.floor(v); };
+  const faces: Quad[] = [], lay = (x0: number, x1: number, row: number, z: number, side: number, k: number) => {
+    const y = row * tall - 0.52, own = dice(k, row);
+    // (The last course is under the channel: what leaks has browned it.)
+    if (x1 - x0 < 0.3) return;
+    const red = y + tall / 2 < foot, color = tint(red ? 0xb45f43 : row >= rows - 1 ? 0xc79f6c : 0xdcb985, own);
+    if (b.far) { const u = side * (x0 + 0.05), v = side * (x1 - 0.05), low = y + 0.05, high = y + tall - 0.05, out = side * (z + 0.1); faces.push({ at: [[u, low, out], [v, low, out], [v, high, out], [u, high, out]], way: [0, 0, side], color, kind: 'stone' }); return; }
+    b.at([side * (x0 + x1) / 2, y + tall / 2, side * z], side > 0 ? 0 : Math.PI, () => b.slab(rectangle(x1 - x0 - 0.09, tall - 0.09), 0.1, { color, kind: 'stone', wear: 0.12, bevel: 0.05, front: true, ghost: true }));
+  };
+  for (const side of [-1, 1]) for (let row = 0; row < rows; row++) {
+    // The piers: two halves and one whole in turn. The bay beside draws the other half, of the same colour.
+    for (const s of [-1, 1]) { const cut = row % 2 ? 1.25 : 0, put = (from: number, to: number, k: number) => (s > 0 ? lay(w / 2 - to, w / 2 - from, row, 3.46, side, k) : lay(-w / 2 + from, -w / 2 + to, row, 3.46, side, k)); if (cut) put(-0.045, cut, 60); put(cut, 2.1, 61); }
+    // Between them, cut along the wedges.
+    const low = Math.max(0, row * tall - 0.4 - spring), out = R + 1.42, open = low < out ? Math.sqrt(out * out - low * low) : 0, shift = row % 2 ? 1.05 : 0;
+    for (let k = 0, x = -pier - shift; x < pier; k++) { const long = 1.75 + 0.7 * dice(k, row + 40), x0 = Math.max(-pier, x), x1 = Math.min(pier, x + long); x += long; if (x0 < -open) lay(x0, Math.min(x1, -open), row, 2.66, side, k); if (x1 > open) lay(Math.max(x0, open), x1, row, 2.66, side, k + (x0 < -open ? 30 : 0)); }
+  }
+  if (faces.length) b.paste(quads(faces));
+}
+/** A little lighter or darker, a little warmer or greyer: `t` 0..1. */
+function tint(hex: number, t: number): number { const k = 0.84 + 0.26 * t, warm = ((t * 7) % 1) * 0.07 - 0.035, c = (v: number, by: number) => Math.min(255, Math.round(v * (k + by))); return (c(hex >> 16, warm) << 16) | (c((hex >> 8) & 255, 0) << 8) | c(hex & 255, -warm); }
 /** The bay the street goes through: its flags, its lamps, its flowers. */
 export function gate(b: Builder): void {
   bay(b);

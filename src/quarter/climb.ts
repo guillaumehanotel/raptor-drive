@@ -1,7 +1,7 @@
 import { box, archway, carve, Path, rect } from '../architecture/clay/sdf';
 import { stairs, STONE, tinted } from '../architecture/clay/masonry';
-import type { Builder, Look, P3 } from '../architecture/mesh';
-import { banner, basket, crate, flange, foliage, HUE, lantern, main, pot, sack, sail, shelf, timber } from './fittings';
+import { rectangle, type Builder, type Look, type P3 } from '../architecture/mesh';
+import { awning, banner, basket, crate, door, flange, foliage, HUE, lantern, main, pot, sack, sail, sash, shelf, shutters, sill, timber } from './fittings';
 import * as THREE from 'three';
 import { forecourt } from './forecourt';
 import { rope, table } from './parts-a';
@@ -32,12 +32,45 @@ export function climb(b: Builder): void {
   den(b); wayside(b); garlands(b);
   forecourt(b);
 }
+type Put = (x: number, y: number, z: number, draw: () => void) => void;
+/** The two walls whoever comes up the street has in front of him: somebody lives in them. */
+const CORNERS: Record<string, { holes: Opening[]; fill: (put: Put, b: Builder) => void }> = {
+  // The hatch where the lemons of the next garden are sold, pressed.
+  '1:1': {
+    holes: [{ x: 3.75, y: 0.92, flat: archway(2.0, 1.36, 0, 0, 0.5), deep: 0.72 }],
+    fill: (put, b) => {
+      put(3.75, 0.92, -0.7, () => { b.slab(rectangle(2.1, 1.4, 0, 0, 0.7), 0.02, { color: 0x8a5a40, wear: 0.2, bevel: 0, front: true, ghost: true }); });
+      for (const [y, tones] of [[0.42, [0xe8b62f, 0xf0c94a, 0xd98324]], [0.84, [0x3b4a9a, HUE.ivory, 0x5fa893]]] as const) put(3.75, 0.92 + y, -0.66, () => { shelf(b, 1.8, 0.28); for (let k = 0; k < 6; k++) b.at([-0.72 + k * 0.29, 0.03, 0.15], 0, () => jar(b, 0.085, b.between(0.2, 0.27), tones[k % 3])); });
+      // The counter, a board a hand out of the wall.
+      put(3.75, 0.92, 0, () => { b.at([0, -0.06, 0.02], 0, () => b.box(2.3, 0.09, 0.66, { color: HUE.wood, kind: 'wood', wear: 0.3, soft: true, bevel: 0.025 })); b.at([-0.62, 0.03, 0.06], 0.1, () => crate(b, 0.5, 0.4, 0.16, () => pile(b, 0.4, 0.3, 0.06, [0xe8b62f, 0xf0c94a, 0xdca62a], 0.1))); b.at([0.2, 0.03, 0.08], 0, () => jar(b, 0.13, 0.34, 0x5fa893)); for (const x of [0.52, 0.68, 0.84]) b.at([x, 0.03, 0.14], 0, () => b.lathe([[0.03, 0], [0.045, 0.1], [0.038, 0.1], [0, 0.02]], 10, { color: 0xf3e2b0, kind: 'terracotta', ghost: true })); });
+      put(3.75, 2.36, 0.02, () => awning(b, 2.5, { out: 0.95, drop: 0.36, a: 0xe0a53a, hem: 0.22 }));
+      put(2.55, 2.1, -0.35, () => lantern(b, 0.12, 0.8, 1, 5));
+      put(2.35, 0, 0.42, () => pot(b, 0.26, 0.42, HUE.water, 'flower'));
+      put(5.0, 2.75, 0.1, () => tress(b, [[0, 0.3, -0.2], [0.05, -0.3, 0.1], [-0.05, -1.2, 0.12], [0.1, -1.9, 0.12]]));
+      put(1.9, 2.75, 0.1, () => tress(b, [[0.2, 0.3, -0.2], [0, -0.3, 0.1], [0.1, -1.0, 0.12], [-0.1, -1.6, 0.12]]));
+    },
+  },
+  // Who looks after the basins: his door, his window, and the vine that has its own idea of where to go.
+  '-1:1': {
+    holes: [{ x: 0.95, y: 0.02, flat: archway(0.98, 2.05), deep: 0.42 }, { x: 2.35, y: 1.3, flat: rect(0.7, 1.0, 0, 0.5, 0.06), deep: 0.36 }],
+    fill: (put, b) => {
+      put(0.95, 0.02, -0.4, () => door(b, 0.96, 2.03, 0x2f6f7f, { pane: true }));
+      put(0.95, 0, 0.32, () => b.box(1.3, 0.14, 0.5, { ...STONE, soft: true, bevel: 0.04 }));
+      put(0.95, 2.32, 0.02, () => awning(b, 1.4, { out: 0.7, drop: 0.3, hem: 0.18, arms: 2 }));
+      put(2.35, 1.3, -0.34, () => sash(b, 0.7, 1.0, { bars: [2, 3], lit: 0.8 }));
+      put(2.35, 1.28, 0, () => { sill(b, 0.76, 0.46); shutters(b, 0.74, 1.02, 0x3f8f83, [0.12, 0.25]); for (const x of [-0.2, 0.18]) b.at([x, 0, 0.12], 0, () => pot(b, 0.09, 0.15, HUE.tile, 'flower')); });
+      put(2.9, 3.55, 0.1, () => tress(b, [[0.1, 0.3, -0.2], [0, -0.3, 0.1], [0.15, -1.3, 0.12], [0, -2.2, 0.12]]));
+      put(0.1, 3.55, 0.1, () => tress(b, [[0, 0.3, -0.2], [0.1, -0.3, 0.1], [0, -0.9, 0.12], [0.1, -1.5, 0.12]]));
+      put(2.3, 0, 0.4, () => jar(b, 0.24, 0.6, 0x3b4a9a));
+    },
+  },
+};
 function walls(b: Builder): void {
   const niche = (s: number, y: number, w: number, h: number): [number, Omit<Opening, 'x'>] => [s, { y, flat: archway(w, h), deep: 0.5 }];
   // What is cut in each: never a row of the same.
   const cuts: Record<string, [number, Omit<Opening, 'x'>][]> = {
     '1:0': [niche(127.6, 1.0, 1.0, 1.35)], '1:2': [[(CUT.s0 + CUT.s1) / 2, { y: 0, flat: rect(CUT.s1 - CUT.s0 - 0.1, 9, 0, 4.4) }]], '1:4': [niche(161.4, 0.75, 1.5, 1.9), niche(165.6, 1.5, 0.75, 0.95)],
-    '-1:0': [niche(129, 0.85, 0.9, 1.1)], '-1:1': [[136.6, { y: 0.02, flat: archway(2.5, 2.65) }]], '-1:2': [niche(147.6, 1.0, 0.62, 0.8), niche(148.8, 1.3, 0.62, 0.8), niche(150, 1.05, 0.62, 0.8)],
+    '-1:0': [niche(129, 0.85, 0.9, 1.1)], '-1:1': [[136.6, { y: 0.02, flat: archway(2.5, 2.65) }], [141.1, { y: 1.45, flat: rect(0.86, 1.0, 0, 0.5, 0.06), deep: 0.36 }]], '-1:2': [niche(147.6, 1.0, 0.62, 0.8), niche(148.8, 1.3, 0.62, 0.8), niche(150, 1.05, 0.62, 0.8)],
   };
   for (const side of [1, -1]) {
     const list = side > 0 ? BANKS.left : BANKS.right;
@@ -48,7 +81,10 @@ function walls(b: Builder): void {
       // Where the next one stands back, or comes forward, a wall turns the corner.
       const next = list[k + 1] ?? { off: COURT.off, h: COURT.low.y - streetLevel(bank.s1), s0: bank.s1 }, deep = next.off > bank.off, [near, far] = deep ? [bank, next] : [next, bank], s = bank.s1, high = near.h;
       const a = side * near.off, c = side * (far.off + 0.6), line = deep === side > 0 ? across(s, c, a, streetLevel(s)) : across(s, a, c, streetLevel(s));
-      rampart(b, line, high + 0.02, { look: { ...PALE, color: TINT[(deep ? k + (side > 0 ? 0 : 3) : k + 1 + (side > 0 ? 0 : 3)) % 5] }, seed: k + 31, foot: 0.42 });
+      // (Those where somebody lives look down the street.)
+      const own = CORNERS[`${side}:${k}`], way = own ? (side > 0 ? across(s - 0.95, c, a, streetLevel(s)) : across(s - 0.95, a, c, streetLevel(s))) : line;
+      rampart(b, way, high + 0.02, { look: { ...PALE, color: TINT[(deep ? k + (side > 0 ? 0 : 3) : k + 1 + (side > 0 ? 0 : 3)) % 5] }, seed: k + 31, foot: 0.42, holes: own?.holes, scars: own ? 0 : undefined });
+      own?.fill((x, y, z, draw) => onWall(b, way, x, y, z, draw), b);
     });
     // The first one starts at the last house.
     const first = list[0], from = side * first.off, to = side * (first.off + 4);
@@ -90,7 +126,7 @@ function lemons(b: Builder): void {
   for (const [s, off] of [[134.2, 8.1], [139.3, 8.1]]) at(s, off, () => timber(b, [0, 0, 0], [0, 1.15, 0], 0.07));
   for (let k = 0; k < 15; k++) { const u = b.between(0.25, 0.75), v = b.between(0.25, 0.75); b.at(up(134.2 + 5.1 * u, 8.1 + 2.9 * v, 1.03 + 0.35 * v - 0.3 * 16 * u * (1 - u) * v * (1 - v)), b.random() * 6, () => b.lathe([[0, 0], [0.055, 0.03], [0.062, 0.07], [0.04, 0.115], [0, 0.135]], 8, { color: tinted(b, 0xe8b62f, 0.08), kind: 'plain', ghost: true })); }
   for (const [s, off, t] of [[132.9, 8.0, 0.3], [140.9, 8.1, -0.2]]) at(s, off, () => crate(b, 0.62, 0.44, 0.3, () => pile(b, 0.5, 0.34, 0.066, [0xe8b62f, 0xdca62a, 0xf0c94a], 0.1)), t);
-  at(140.6, 9.6, () => { table(b, 0.8, 0.6); b.at([0, 0.68, 0], 0, () => pot(b, 0.1, 0.16, HUE.water, 'flower')); b.at([0, 0, -0.75], 0, () => stool(b)); b.at([0.1, 0, 0.75], 0, () => stool(b)); });
+  at(138.2, 11.0, () => { table(b, 0.8, 0.6); b.at([0, 0.68, 0], 0, () => pot(b, 0.1, 0.16, HUE.water, 'flower')); b.at([0, 0, -0.75], 0, () => stool(b)); b.at([0.1, 0, 0.75], 0, () => stool(b)); });
   at(133.9, 10.9, () => { for (const x of [-0.21, 0.21]) timber(b, [x, 0, 0], [x * 0.85, 2.3, -0.75], 0.06); for (let k = 0; k < 7; k++) b.tube([[-0.2, 0.28 + k * 0.29, -0.09 - k * 0.094], [0.2, 0.28 + k * 0.29, -0.09 - k * 0.094]], 0.02, 6, { color: HUE.wood, kind: 'wood', ghost: true }); }, -Math.PI / 2);
 }
 /** The second: beans on their stakes, in earth held at the height of the hand, and the one who talks to them. */
@@ -115,6 +151,7 @@ function rest(b: Builder): void {
   on(b, 139.4, CANAL.axis, () => { for (let k = 0; k < 5; k++) b.at([0, 0.1, (k - 2) * 0.31], 0, () => timber(b, [-2.05, 0, 0], [2.05, 0, 0], 0.28, 0.11, { color: 0x8b6a4a, kind: 'wood', wear: 0.3 })); for (const z of [-0.85, 0.85]) timber(b, [-2.0, -0.05, z], [2.0, -0.05, z], 0.13, 0.17, { color: HUE.dark, kind: 'wood', ghost: true }); });
   const { path, at } = bankOf(-1, BANKS.right[1]), face = (s: number, y: number, z: number, draw: () => void) => onWall(b, path, at(s), y, z, draw);
   face(140.6, 0, 0.12, () => { bench(b, 4.2, 0.46, 0.5); b.at([0, 0, 0.42], 0, () => footBath(b, 4.0, 0.72, 0.28)); });
+  face(141.1, 1.45, -0.34, () => sash(b, 0.86, 1.0, { bars: [2, 3], lit: 0.8 })); face(141.1, 1.43, 0, () => { sill(b, 0.92, 0.46); shutters(b, 0.9, 1.02, 0x3f8f83, [0.1, 0.2]); });
   face(143.6, 1.75, 0, () => { main(b, [[0.5, 0.9, 0.16], [0.5, 0, 0.16], [1.35, 0, 0.16], [1.35, 0, 0.85], [1.35, -0.9, 0.85]], 0.1, { every: 4 }); flange(b, [0.5, 0.85, 0.16], new THREE.Vector3(0, 1, 0), 0.1, { color: HUE.water, kind: 'metal', wear: 0.3 }); b.at([1.35, -0.9, 0.85], 0, () => veil(b, 0.16, 0.6, 0.02)); });
   sail(b, [up(135, -12.3, 3.3), up(143.6, -12.3, 3.5), up(142.9, -8.2, 2.5), up(136.2, -7.7, 2.65)], HUE.red, 0.7);
   for (const [s, off, y] of [[142.9, -8.2, 2.6], [136.2, -7.7, 2.75]]) on(b, s, off, () => timber(b, [0, 0, 0], [0.04, y, 0], 0.12));

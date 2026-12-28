@@ -5,6 +5,7 @@ import { agave, tuft, tyre } from '../architecture/parts';
 import { fbm, smoothstep } from '../noise';
 import { HUE, jug, main, valve } from './fittings';
 import { APPROACHES, dome, floorLevel, WAY } from './plan';
+import { quads, type Quad } from './quads';
 
 /** THE WAY IN: the track that turns into a street under the ring, what lies beside it, and the country one sees through the arch. */
 
@@ -12,8 +13,8 @@ const at = (s: number, off: number, up = 0): P3 => { const [x, z] = WAY.beside(s
 /** Draws in the frame of the street: x to its left, z along it. */
 const on = (b: Builder, s: number, off: number, draw: () => void, turn = 0, up = 0) => b.at(at(s, off, up), WAY.heading(s) + turn, draw);
 
-/** m: how far before the first stone the track is drawn, and how far the sand of the gate goes on each side. */
-export const TRACK = { from: -66, wide: 3.4, sand: -24 } as const;
+/** m: how far before the first stone the way in is drawn with the street, `wide` between its shoulders, and where the sand of the gate opens on both sides. */
+export const TRACK = { wide: 3.4, sand: -24 } as const;
 /** 0..1, where the wheels pass, at that distance from the axis: two ruts 1.5 m apart that wander a little. */
 export const rut = (s: number, off: number): number => 1 - smoothstep(0.12, 0.3, Math.abs(Math.abs(off - 0.35 - 0.3 * Math.sin(s * 0.11) - 0.05 * Math.sin(s * 0.7)) - 0.76));
 /** m over the paving, before the gate and under it: ruts, their shoulders, drifts against the piers; the track sinks into the land at its edges, never along a line. */
@@ -41,8 +42,30 @@ function pear(b: Builder, tall: number): void {
     if (b.random() < 0.5) for (let k = 0; k < 3; k++) { const a = b.between(-0.9, 0.9); b.bud([Math.sin(a) * r * 0.74, r * 0.92 + Math.cos(a) * r * 0.98, 0], r * 0.13, r * 0.3, k % 2 ? 0xc22f62 : 0xe0862f); }
   }, 0, -lean);
 }
+/** m from the first stone: the road of the canton (src/canton/plan.ts) goes under the sand between 96 and 62; this one takes over, up to the slabs. */
+const TAR = { from: -108, to: -11.5, half: 4.95 } as const;
+const SAND = 0xd9a56c;
+const blend = (a: number, c: number, t: number): number => [16, 8, 0].reduce((sum, at) => sum | (Math.round(((a >> at) & 255) + (((c >> at) & 255) - ((a >> at) & 255)) * t) << at), 0);
+/** Grey with sun, mended in places, two yellow lines in the middle, one white at each edge; the last metres go under the sand column by column. */
+function tar(b: Builder): void {
+  const list: Quad[] = [], edges = [-TAR.half, -4.85, -4.69, -3.6, -2.45, -1.3, -0.25, -0.1, 0.1, 0.25, 1.3, 2.45, 3.6, 4.69, 4.85, TAR.half], step = 1.6, count = Math.ceil((TAR.to + 4 - TAR.from) / step);
+  const spot = (s: number, off: number): P3 => at(s, off, (s > -30 ? 0.135 : 0.1) - 0.035 * (off / TAR.half) ** 2);
+  for (let k = 0; k + 1 < edges.length; k++) {
+    const u0 = edges[k], u1 = edges[k + 1], mid = (u0 + u1) / 2, wide = Math.abs(u1 - u0), yellow = Math.abs(Math.abs(mid) - 0.175) < 0.02, white = Math.abs(Math.abs(mid) - 4.77) < 0.02, stop = TAR.to + 3.4 * fbm(mid * 0.55, 4, 2, 12) - 0.25 * Math.max(0, Math.abs(mid) - 2.5) ** 2;
+    for (let r = 0; r < count; r++) {
+      const s0 = TAR.from + r * step, s1 = Math.min(stop, s0 + step), m = (s0 + s1) / 2;
+      if (s1 - s0 < 0.05) break;
+      const mended = ((Math.floor((m + 200) / 11.2) * 7 + (mid > 0 ? 3 : 0)) % 5) === 0 && wide > 0.3, worn = fbm(m * 0.31, mid * 0.2, 2, 3);
+      const base = blend(0x6d625c, 0x82766e, 0.5 + 0.9 * fbm(m * 0.07, mid * 0.1, 2, 6)), color = yellow && worn > -0.22 ? 0xe2a63c : white && worn > -0.16 ? 0xdccfb6 : mended ? 0x524b4a : base;
+      const under = Math.max(smoothstep(stop - 7, stop, m) * 0.9, smoothstep(0.12, 0.42, fbm(m * 0.09, mid * 0.22, 2, 41)) * 0.45 * smoothstep(1.6, 4.6, Math.abs(mid)));
+      list.push({ at: [spot(s0, u1), spot(s0, u0), spot(s1, u0), spot(s1, u1)], way: [0, 1, 0], color: blend(color, SAND, under), kind: 'sand', wear: 0.1 });
+    }
+  }
+  b.paste(quads(list));
+}
 /** Slabs that went their own way before the paving starts; what one passes on the left; the water of the plain that comes in on the right. */
 export function threshold(b: Builder): void {
+  tar(b);
   for (let k = 0; k < 52; k++) {
     const s = -14.5 + 15 * Math.sqrt(b.random()), off = b.between(-7.6, 7.4), size = b.between(0.45, 0.95);
     if (rut(s, off) > 0.05 || rut(s, off + size * 0.4) > 0.05 || rut(s, off - size * 0.4) > 0.05) continue;
@@ -57,8 +80,8 @@ export function threshold(b: Builder): void {
       b.at(at(t, o, bed(t, o) + r * 0.15), b.random() * 6, () => b.stamp(`gravel ${Math.floor(b.random() * 6)} ${r > 0.05}`, (one) => { const big = r > 0.05 ? 0.06 : 0.03; one.clay(ellipsoid(big * 1.25, big * 0.72, big).uneven(big * 0.18, big * 1.4, one.random() * 9), { color: tinted(one, one.pick([0xb8674a, 0xa9805c, 0x8f6d58]), 0.14), kind: 'rock', wear: 0.2, ghost: true }, { cell: big * 0.7, error: 0.012 }); }));
     }
   }
-  // Dry grass keeps the middle of the track, between the two wheels.
-  for (let k = 0; k < 26; k++) { const s = -40 + 37 * b.random(), o = 0.35 + 0.3 * Math.sin(s * 0.11) + b.between(-0.35, 0.35); tuft(b, at(s, o, bed(s, o)), b.between(0.13, 0.24), b.pick([0xb59a52, 0xa8a05a, 0xc2a868])); }
+  // Dry grass where the tar has gone, between the two wheels.
+  for (let k = 0; k < 9; k++) { const s = -11 + 8 * b.random(), o = 0.35 + 0.3 * Math.sin(s * 0.11) + b.between(-0.35, 0.35); tuft(b, at(s, o, bed(s, o)), b.between(0.13, 0.24), b.pick([0xb59a52, 0xa8a05a, 0xc2a868])); }
   // Left: red boulders the frost brought down, a prickly pear, a tyre the sand has half taken.
   const rocks: [s: number, off: number, r: number, up: number][] = [[-10.2, 5.2, 1.25, 0], [-11.9, 4.5, 0.62, 0], [-8.7, 4.7, 0.5, 0], [-9.2, 6.9, 0.9, 0.05], [-13.2, 5.9, 0.45, 0], [-7.7, 5.9, 0.3, 0], [-12.6, 3.7, 0.24, 0], [-20.5, 5.4, 0.8, 0], [-21.6, 4.6, 0.4, 0], [-34, -5.6, 0.7, 0], [-33, -4.9, 0.34, 0], [-44, 5.2, 0.9, 0], [-45.2, 4.4, 0.36, 0], [-57, 5.6, 0.7, 0]];
   for (const [s, off, r, up] of rocks) b.at(at(s, off, up - r * 0.12), b.random() * 6, () => boulder(b, r, RED));
@@ -94,6 +117,12 @@ function board(b: Builder): void {
     flat(Array.from({ length: 18 }, (_, k): P2 => { const a = (k / 18) * Math.PI * 2; return [x + Math.cos(a) * r, y + 0.1 + Math.sin(a) * r * 0.26]; }), teal, 0.13);
   }
 }
+/** Where the road that goes round the ring leaves the great one: its tar crosses the shoulder, and widens. x east, z south. */
+function apron(b: Builder): void {
+  const list: Quad[] = [], n = 7, line = (t: number, side: number): P3 => { const x = -47.4 + 9.5 * t, z = -353.4 + 0.6 * t + side * (4.1 + 4.4 * (1 - t) ** 2.4); return [x, dome(Math.hypot(x, z)) + 0.12, z]; };
+  for (let k = 0; k < n; k++) list.push({ at: [line(k / n, 1), line((k + 1) / n, 1), line((k + 1) / n, -1), line(k / n, -1)], way: [0, 1, 0], color: k % 3 ? 0x776c65 : 0x716660, kind: 'sand', wear: 0.1 });
+  b.paste(quads(list));
+}
 /** What lies beside the road once the first houses are in sight, and the last metres of the great main: in the frame of the town, by m from the gate. */
 export function roadside(b: Builder): void {
   const way = along([...APPROACHES.north].reverse(), 250, 640, 0), from: number[] = [0];
@@ -111,6 +140,7 @@ export function roadside(b: Builder): void {
     b.at([1.84, 1.5, 0.4], Math.PI / 2, () => valve(b, 0.42, 0.24));
   });
   lay(236, -13.5, () => board(b), 0.42, -0.1);
+  apron(b);
   // Red rock that comes out of the sand, with what grows in its shade.
   for (const [d, right, r] of [[262, -14.6, 3.1], [258, -18.4, 4.2], [265.5, -11.2, 1.5], [267, -13.4, 0.8], [256.5, -12.6, 1.7], [266, -19, 1.9], [263.6, -9.4, 0.6], [214, -10.2, 1.2], [211, -12.2, 0.7], [178, -10.4, 1.6], [174, -12.8, 0.9], [122, -11, 1.1], [256, 17.5, 1.6], [252, 19.6, 0.9], [222, 17, 1.2], [190, 17.6, 0.8], [88, -12, 1]] as const) lay(d, right, () => boulder(b, r, RED), b.random() * 6, -r * 0.2);
   for (const [d, right, tall] of [[266.4, -15.6, 2.9], [260, -10.4, 2.1], [249, -11.4, 1.6], [209, -9.8, 1.7], [176, -9.4, 2], [251, 17, 1.9], [187, 16.6, 1.6]] as const) lay(d, right, () => pear(b, tall), b.random() * 6);
