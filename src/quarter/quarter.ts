@@ -7,11 +7,11 @@ import { floorMaterial } from '../architecture/ground';
 import { SKY } from '../sky';
 import { FAR_LIGHT } from '../skyline';
 import type { Mood } from '../architecture/material';
-import { Builder } from '../architecture/mesh';
+import { Builder, type P3 } from '../architecture/mesh';
 import { paced } from '../architecture/pace';
 import { Model } from '../architecture/model';
 import { BLOCKS, GROVES, PLANT } from './blocks';
-import { RING, THREADS } from './collector';
+import { RING, SPRAYS, THREADS } from './collector';
 import { Ensemble, fetchAll, fetchModel } from './ensemble';
 import { HOUSES } from './houses';
 import { approach, COURT, floorLevel, HOLDS, SEATS, SHARP, streetLevel, townLand, WAY } from './plan';
@@ -165,7 +165,9 @@ export class Quarter extends Ensemble {
     const group = new THREE.Group();
     group.position.y = foot;
     for (const model of await Promise.all(['collector.trunk', 'collector.cups', 'collector.terraces.far'].map(fetchModel))) { const one = new Model(model, this.mood, this.materials); one.group.traverse((mesh) => { mesh.castShadow = false; }); group.add(one.group); }
-    group.add(threads(this.mood, THREADS));
+    // The mist of the nearer falls with theirs: those of the forecourt, then those of the races over each terrace.
+    const { yaw } = COURT, race = ([[8.6, 32.9], [5.9, 43.3], [0.4, 55.4]] as const).map(([y, z]) => ({ at: [Math.sin(yaw) * z, y, Math.cos(yaw) * z] as P3, wide: 1.7, tall: 2.6 }));
+    group.add(threads(this.mood, THREADS, [...SPRAYS.map(({ at: [x, y, z], ...one }) => ({ ...one, at: [x, y - foot, z] as P3 })), ...race]));
     to.add(group);
   }
   private async ring(to: THREE.Group): Promise<void> {

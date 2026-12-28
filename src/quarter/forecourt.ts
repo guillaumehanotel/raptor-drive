@@ -1,13 +1,13 @@
-import { carve, cylinder, lathe, outline, Path, rule, type Flat, type Shape } from '../architecture/clay/sdf';
+import { box, carve, cylinder, lathe, outline, Path, rule, type Flat, type Shape } from '../architecture/clay/sdf';
 import { archway, ground, rect, round, tinted } from '../architecture/clay/masonry';
 import type { Builder, Look, P2, P3 } from '../architecture/mesh';
-import { awning, banner, basket, crate, flange, HUE, lantern, main, pot, sack, sail, shelf, timber } from './fittings';
+import { awning, banner, basket, crate, flange, foliage, HUE, lantern, main, pot, sack, sail, shelf, timber } from './fittings';
 import * as THREE from 'three';
 import { archStones, child, footBath } from './parts-C';
 import { bench } from './parts-b';
 import { pile, stool, trestle } from './parts-e';
 import { COURT, streetLevel, WAY } from './plan';
-import { beside, citrus, COPE, flight, jar, mass, onWall, PALE, rail, rampart, room, tress, veil, type Opening } from './ramparts';
+import { beside, citrus, COPE, flight, foam, jar, mass, onWall, PALE, rail, rampart, room, tress, veil, type Opening } from './ramparts';
 
 const { yaw: YAW, low: LOW, high: HIGH, off: SIDE } = COURT, EVEN = 20.04;
 /** m along the street: where the last wall of the climb turns away. */
@@ -21,11 +21,13 @@ const around = (b: Builder, r: number, u: number, y: number, draw: () => void, t
 const arch = (w: number, h: number): Flat => archway(w, h);
 
 /** A bowl turned from one stone, on its foot, its rim painted with the petals of the town. Its water at `h` - 0.16. */
-export function bowl(b: Builder, r: number, h: number, foot: P2[], deep = 0.5, scale: P3 = [1, 1, 1], cell = 0.09): void {
+export function bowl(b: Builder, r: number, h: number, foot: P2[], deep = 0.5, scale: P3 = [1, 1, 1], cell = 0.09, wet: readonly number[] = []): void {
   b.at([0, 0, 0], 0, () => {
     const body = lathe(outline([[-0.1, foot[0][1]], ...foot, [r * 0.93, h - deep], [r, h - deep * 0.45], [r + 0.03, h - 0.1], [r - 0.02, h], [r - 0.22, h], [r - 0.32, h - 0.1], [r - 0.42, h - deep * 0.7], [-0.1, h - deep * 0.75]])), petals = Math.round(r * 9);
     const band: Shape = rule((x, y, z) => { const top = h - 0.1 - deep * 0.62 * (1 - Math.abs(Math.sin(Math.atan2(x, z) * petals * 0.5)) ** 0.7); return Math.max(top - y, y - h + 0.1, r * 0.8 - Math.hypot(x, z)) * 0.6; }, [-r * 1.1, h - deep * 1.2, -r * 1.1, r * 1.1, h, r * 1.1], 1.8);
-    b.clay(body.wobble(0.025, 1.3, 2).uneven(0.01, 0.35, 3, 2), STONE, { cell, error: cell * 0.16, zones: [{ in: band, look: { color: HUE.foot, kind: 'terracotta', wear: 0.1 } }, { in: cylinder(r, 0.34).at(0, foot[0][1] - 0.05, 0), look: { color: HUE.foot, wear: 0.15 } }] });
+    b.clay(body.wobble(0.025, 1.3, 2).uneven(0.01, 0.35, 3, 2), STONE, { cell, error: cell * 0.16, zones: [{ in: band, look: { color: HUE.foot, kind: 'terracotta', wear: 0.1 } }, { in: cylinder(r, 0.34).at(0, foot[0][1] - 0.05, 0), look: { color: HUE.foot, wear: 0.15 } },
+      // Where the water runs down the stone it is dark, and green beside.
+      ...wet.flatMap((wide, k) => [{ in: box(wide, 9, r * 1.4).at(0, h - 9.4, r * 0.7).uneven(0.22, 0.5, k, 2), look: { color: 0x74603f, kind: 'stone', wear: -0.1 } as Look }, { in: box(wide * 1.5, 9, r * 1.4).at(0, h - 9.6, r * 0.7).uneven(0.35, 0.6, k + 3, 2), look: { color: 0x7f8447, kind: 'stone', wear: 0.1 } as Look }])] });
     b.at([0, h - 0.16, 0], 0, () => b.lathe([[r - 0.3, 0], [0, 0.01]], 26, { color: 0x3fb8bd, kind: 'water', ghost: true }));
   }, 0, 0, scale);
 }
@@ -50,11 +52,15 @@ export function forecourt(b: Builder): void {
 /** From the cups of the tower to the canal: a bowl over a bowl over a pool, each on its own foot. */
 function falls(b: Builder): void {
   const cut = (y: number): P2[] => [[1.15, y], [1.2, y + 0.3], [0.85, y + 0.55], [0.72, y + 1.6]];
-  b.at([0, 0, 61.2], 0, () => bowl(b, 2.35, 30.05, [...cut(24.05), [0.7, 26.6], [0.85, 27.7], [1.35, 28.6], [1.95, 29.3]], 0.62));
-  b.at([0, 0, 65.35], 0, () => bowl(b, 3.05, 25.15, [[1.9, 19.9], [2.0, 20.5], [1.5, 20.9], [1.25, 21.9], [1.35, 22.9], [1.85, 23.7], [2.5, 24.3]], 0.66, [1, 1, 0.72]));
+  b.at([0, 0, 61.2], 0, () => bowl(b, 2.35, 30.05, [...cut(24.05), [0.7, 26.6], [0.85, 27.7], [1.35, 28.6], [1.95, 29.3]], 0.62, undefined, undefined, [1.5]));
+  b.at([0, 0, 65.35], 0, () => bowl(b, 3.05, 25.15, [[1.9, 19.9], [2.0, 20.5], [1.5, 20.9], [1.25, 21.9], [1.35, 22.9], [1.85, 23.7], [2.5, 24.3]], 0.66, [1, 1, 0.72], undefined, [2.6]));
   b.at([0, 29.92, 63.42], 0, () => veil(b, 1.7, 4.95, 0.62));
   b.at([0, 25.02, 67.42], 0, () => veil(b, 2.9, 4.24, 0.75));
   for (const s of [-1, 1]) b.at([s * 2.5, 25.02, 66.62], s * 0.85, () => veil(b, 0.55, 4.2, 0.4));
+  // White where they strike, moss where it is always wet.
+  b.at([0, 24.99, 64.1], 0, () => foam(b, 2.8, 1.5)); b.at([0, 20.78, 68.35], 0, () => foam(b, 4.6, 2.7));
+  for (const s of [-1, 1]) b.at([s * 2.85, 20.78, 67.0], 0, () => foam(b, 1.5, 1.1));
+  for (const [x, y, z, n] of [[-1.7, 24.9, 67.35, 5], [1.75, 24.85, 67.3, 6], [-1.15, 29.75, 63.3, 4], [1.1, 29.75, 63.35, 4], [-3.3, 20.9, 67.9, 6], [3.35, 20.9, 68.2, 5], [2.9, 20.9, 72.1, 4]] as const) foliage(b, Array.from({ length: n }, (_, k) => ({ at: [x + 0.17 * (k - n / 2) * Math.sign(-x * z), y - 0.05 - 0.1 * (k % 3), z + 0.04 * Math.sin(k * 5)] as P3, r: b.between(0.1, 0.19) })), { leaf: 0.09, thick: 0.9, low: 0x4c6b2c, high: 0x86a046, flower: 0 });
   // The pool: a thick rim one sits on.
   const r = 3.85, wall = lathe(outline([[r - 0.62, 19], [r + 0.02, 19], [r + 0.02, 20.38], [r + 0.13, 20.5], [r + 0.13, 20.78], [r + 0.04, 20.9], [r - 0.5, 20.9], [r - 0.6, 20.78], [r - 0.62, 20.4]]));
   b.at([0, 0, 69.6], 0, () => {

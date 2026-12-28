@@ -95,6 +95,11 @@ export function veil(b: Builder, wide: number, drop: number, out = 0.5): void {
   // Where it lands, it boils.
   b.at([0, -drop, out], 0, () => { for (let k = 0; k < Math.max(4, wide * 5); k++) { const s = b.between(0.08, 0.2) * (0.8 + drop * 0.06); b.at([b.between(-0.54, 0.54) * wide, 0, b.between(-0.2, 0.32)], 0, () => b.lathe([[s * 1.3, -0.02], [s, s * 0.28], [0, s * 0.42]], 7, { ...look, color: 0xff0000 })); } });
 }
+/** The white ring a fall leaves on the water it strikes, at the height of that water. */
+export function foam(b: Builder, wide: number, deep: number): void {
+  const n = 22;
+  b.sheet((u, v) => { const a = u * Math.PI * 2, k = 0.12 + 0.88 * v, r = 1 + 0.12 * Math.sin(a * 3 + 1) + 0.08 * Math.sin(a * 7); return [Math.cos(a) * wide * 0.5 * k * r, 0.02 + 0.035 * Math.sin(v * Math.PI), -Math.sin(a) * deep * 0.5 * k * r]; }, n, 4, 0.01, { color: 0x808080, kind: 'water', wear: 1, ghost: true }, undefined, (_, v) => (Math.round(255 * (1 - 0.45 * v)) << 16) | (Math.round(255 * Math.max(0, v * 1.5 - 0.5)) << 8));
+}
 /** A small tree with a round crown and fruit in it. */
 export function citrus(b: Builder, h = 2.1, r = 0.75, fruit = 0xe8b62f): void {
   const bark: Look = { color: 0x7a5a40, kind: 'wood', wear: 0.2 }, lumps: { at: P3; r: number }[] = [{ at: [0, h + r * 0.3, 0], r: r * 0.6 }];
