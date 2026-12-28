@@ -1,13 +1,13 @@
 import { tinted } from '../../architecture/clay/masonry';
 import { archway, box, cylinder, outline, prism, rect, type Shape } from '../../architecture/clay/sdf';
 import { curve, type Builder, type Look, type P2, type P3 } from '../../architecture/mesh';
-import { awning, HUE, lantern, pot, valve } from '../../quarter/fittings';
+import { awning, HUE, lantern, pot } from '../../quarter/fittings';
 import { roofing } from '../../quarter/parts-b';
-import { boots, drift } from '../../quarter/parts-d';
+import { drift } from '../../quarter/parts-d';
 import { parasol, rug } from '../../quarter/parts-e';
 import { bleached, type Own, type Typology } from '../design';
 import { vine } from '../front';
-import { bar, block, cabin, clipped, ladder, pipe, reach, sheeting, Shell, slabs, stalk, stubs, vat } from '../shell';
+import { bar, block, boots, cabin, clipped, ladder, pipe, reach, sheeting, Shell, slabs, stalk, stubs, valve, vat } from '../shell';
 
 const TAU = Math.PI * 2, ZINC: Look = { color: 0xa9b0ac, kind: 'metal', wear: 0.15 }, WATER: Look = { color: 0x5fb3b0, kind: 'water', ghost: true };
 /** The waters of four rocks: what one orders here. */

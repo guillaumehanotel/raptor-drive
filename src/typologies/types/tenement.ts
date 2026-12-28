@@ -1,14 +1,14 @@
 import { tinted } from '../../architecture/clay/masonry';
 import { archway, box, cylinder, ellipsoid, fuse, outline, prism, rect, type Shape } from '../../architecture/clay/sdf';
 import type { Builder, Look, P2, P3 } from '../../architecture/mesh';
-import { awning, basket, crate, foliage, HUE, jug, lantern, pot, roundLoaf, towel, valve } from '../../quarter/fittings';
-import { balcony, handcart, hung, rope, shirt, sock, sunflower, trickle } from '../../quarter/parts-C';
-import { boots, drift } from '../../quarter/parts-d';
-import { cushion, roofing } from '../../quarter/parts-b';
+import { awning, basket, boards, crate, foliage, HUE, jug, lantern, pot, roundLoaf, towel } from '../../quarter/fittings';
+import { balcony, handcart, hung, rope, shirt, sock } from '../../quarter/parts-C';
+import { drift } from '../../quarter/parts-d';
+import { roofing } from '../../quarter/parts-b';
 import { earthBed, parasol, planks, railing, rug, stool } from '../../quarter/parts-e';
 import { bleached, type Own, type Typology } from '../design';
 import { vine } from '../front';
-import { bar, block, boiler, cabin, dish, flight, ladder, pipe, reach, sheeting, Shell, slabs, stalk, stubs, vat } from '../shell';
+import { bar, block, boiler, boots, cabin, dish, fall, flight, helia, ladder, lipOf, pipe, reach, sheeting, Shell, slabs, stalk, stubs, valve, vat } from '../shell';
 
 const GROUND = 2.55, STOREY = 2.3;
 const level = (k: number): number => (k ? GROUND + (k - 1) * STOREY : 0);
@@ -16,17 +16,26 @@ const level = (k: number): number => (k ? GROUND + (k - 1) * STOREY : 0);
 const PAINTS = [0x8a5344, 0xe4bd70, 0x94a87c, 0x86a2ae, 0xd98a66, 0xe9d9b0];
 const coatOf = (own: Own, k: number): Look => { const color = PAINTS[(k * (own.design.seed % 2 ? 5 : 1) + Math.floor(own.design.seed / 3)) % 6]; return { color: own.alive ? color : bleached(color, 0.45), wear: own.wall.wear }; };
 
-/** From the roof to the jar of the street: one leaf of copper to a landing, each pours into the next. */
-function leaves(b: Builder, own: Own, x: number, z: number, heights: readonly number[], way: number): void {
-  const iron: Look = { color: HUE.iron, kind: 'metal', wear: 0.2 }, top = heights[heights.length - 1], copper = own.alive ? 0x5fa893 : 0x8c8a72;
-  b.tube([[x, 0.2, z], [x + 0.03, top * 0.5, z], [x - 0.02, top, z]], (t) => 0.06 - 0.02 * t, 9, { color: HUE.oxide, kind: 'copper', wear: 0.1 });
-  b.tube([[x + 0.12, 0.9, z + 0.02], [x + 0.14, top * 0.6, z + 0.02], [x + 0.09, top - 0.3, z]], 0.042, 9, { color: HUE.water, kind: 'metal', wear: 0.2 });
-  for (let y = 1.6; y < top - 0.5; y += 1.7) b.at([x + 0.05, y, z], 0, () => b.box(0.32, 0.06, 0.1, { color: HUE.oxide, kind: 'copper', ghost: true, bevel: 0.01 }));
-  heights.forEach((y, k) => b.at([x, y, z], way * (k % 2 ? 0.12 : -0.16), () => {
-    const r = [1.15, 0.8, 0.95, 0.85, 0.95][heights.length - 1 - k] ?? 0.8;
-    b.tube([[0, -0.4, 0], [0, -0.14, 0.05], [0, -0.05, r * 0.3]], 0.05, 7, iron);
-    b.at([0, 0, r * 0.3], 0, () => { dish(b, r, { color: copper, tilt: 0.62, cup: 0.34 }); if (own.alive && k) trickle(b, [0, -r * 0.42, r * 1.02], y - heights[k - 1] - r * 0.42 - 0.1, 0.014); });
-  }));
+/** A leaf that has lost its water has lost its green: what is left is brown. */
+const copperOf = (own: Own): { color?: number; under?: number } => (own.alive ? {} : { color: 0x7d7a62, under: 0x5f5648 });
+/** Where the pots of a roof look, all of them: at the sun of the hour when the street comes home. */
+const SUNWARD = -0.55;
+/**
+ * On one mast, a leaf of copper to a landing. The highest pours from its lip into the bowl of the next, which has gone out to meet
+ * it; from the hub of each a pipe takes what it has caught down to the boiler, behind the leaves.
+ */
+function leaves(b: Builder, own: Own, x: number, z: number, heights: readonly number[], way: number, foot: number): void {
+  const top = heights.length - 1, high = heights[top], copper: Look = { color: HUE.oxide, kind: 'copper', wear: 0.1 }, iron: Look = { color: HUE.iron, kind: 'metal', wear: 0.2 }, main: P3 = [x + 0.11, 0, z + 0.05];
+  b.tube([[x, 0.2, z], [x + 0.03, high * 0.5, z], [x - 0.02, high - 0.1, z]], (t) => 0.06 - 0.02 * t, 9, copper);
+  for (let y = 1.9; y < high - 0.5; y += 1.5) b.at([x + 0.05, y, z + 0.02], 0, () => b.box(0.3, 0.06, 0.16, { color: HUE.oxide, kind: 'copper', ghost: true, bevel: 0.01 }));
+  heights.forEach((y, k) => {
+    const last = k === top, r = last ? 0.82 : 0.98 - 0.1 * (top - 1 - k), arm = last ? 0.16 : 0.92, yaw = way * (last ? -0.1 : -0.1 + 0.5 * (top - 1 - k)), cup = 0.3, tilt = last ? 0.5 : 0.3, hub: P3 = [x + Math.sin(yaw) * arm, y, z + Math.cos(yaw) * arm];
+    // An arm from the mast, a brace under it: the leaf stands on something.
+    b.tube([[x, y - 0.42, z], [x + Math.sin(yaw) * arm * 0.5, y - 0.3, z + Math.cos(yaw) * arm * 0.5], [hub[0], y - 0.06, hub[2]]], 0.042, 7, iron); if (!last) b.tube([[x, y - 0.95, z], [x + Math.sin(yaw) * arm * 0.55, y - 0.32, z + Math.cos(yaw) * arm * 0.55]], 0.026, 6, iron);
+    b.at(hub, yaw, () => dish(b, r, { cup, tilt, flaw: last ? 'none' : k % 2 ? 'torn' : 'patched', ...copperOf(own) }));
+    if (!last || !top) { const s = Math.sin(yaw), c = Math.cos(yaw), q = arm - 0.02; pipe(b, [[x + s * q, y - 0.1, z + c * q], [x + s * q, y - 0.34, z + c * q], [main[0], y - 0.85, main[2]], [main[0], foot, main[2]]], 0.045); b.at([x + s * q, y - 0.17, z + c * q], 0, () => b.lathe([[0.05, -0.1], [0.12, 0.06], [0.13, 0.1], [0.1, 0.1]], 10, copper)); }
+    if (last && top && own.alive) { const [, ly, lz] = lipOf(r, cup, tilt), reachOut = arm + lz, below = heights[k - 1]; fall(b, [x + Math.sin(yaw) * reachOut, y + ly, z + Math.cos(yaw) * reachOut], [x + Math.sin(yaw) * (reachOut + 0.1), below - 0.02 - 0.3 * (reachOut + 0.1 - 0.92), z + Math.cos(yaw) * (reachOut + 0.1)], 0.017); }
+  });
 }
 /** A row of small doors for the letters: each family its paint, and the height it can reach. */
 function boxes(b: Builder, own: Own, count: number): void {
@@ -84,7 +93,7 @@ function giant(b: Builder, own: Own): void {
   // Behind: the yard door, a small window for each.
   shell.door({ at: [middle(0) - t * 0.8, 0.02, back], yaw: Math.PI, w: 0.8, h: 1.8, top: 'lintel', color: 0x7a5a3a });
   for (let k = 0; k < n; k++) shell.window({ at: [middle(n - 1) + t * (k % 2 ? 0.7 : -0.5), level(k) + 1.15, back], yaw: Math.PI, w: 0.5, h: 0.62, top: k % 2 ? 'arch' : 'lintel', pot: 0.6 });
-  shell.raise(bodies, { more, cut, chips: 2 + Math.round(own.design.wear * 4) });
+  shell.raise(bodies, { more, cut, hand: 0.03, chips: 1 + Math.round(own.design.wear * 4) });
 
   // --- Steps, landing: tiles over the clay, hollowed where one walks.
   for (let k = 0; k < count; k++) b.at([x0 + t * (k + 0.5) * go, GROUND - (k + 1) * rise - 0.05, -0.62], 0, () => block(b, go + 0.05, 0.08, 0.76, { color: own.dress.foot, kind: 'terracotta', wear: 0.1 }));
@@ -130,13 +139,14 @@ function giant(b: Builder, own: Own): void {
   }
   // --- The highest: whoever turns with the sun.
   const top = level(n) - 0.34, zt = fronts[n - 1];
-  for (let k = 0; k < 5; k++) b.apart(() => { const x = left(n - 1) + t * (0.5 + k * ((widths[n - 1] - 1.0) / 4)), z = zt - 0.62 - 0.5 * ((k * 2) % 3) * 0.6, r = b.between(0.2, 0.27); b.at([x, top, z], 0, () => { pot(b, r, r * 1.35, k % 2 ? 0x9c5a3a : HUE.tile, 'none'); b.at([0, r * 1.15, 0], 0, () => { if (!own.alive) stalk(b, b.between(0.9, 1.6), 0.25, 0.16); else if (k < own.some(5, 2)) sunflower(b, [1.75, 2.35, 1.5, 2.1, 1.25][k], [0.36, 0.42, 0.3, 0.4, 0.28][k], b.between(-0.6, -0.1), 0.14); }); }); });
+  for (let k = 0; k < 4; k++) b.apart(() => { const x = left(n - 1) + t * (0.55 + [0, 0.36, 0.74, 1][k] * (widths[n - 1] - 1.15)), z = zt - 0.62 - [0, 0.45, 0.1, 0.5][k], r = [0.27, 0.32, 0.24, 0.2][k]; b.at([x, top, z], 0, () => { pot(b, r, r * 1.35, k % 2 ? 0x9c5a3a : HUE.tile, 'none'); b.at([0, r * 1.15, 0], 0, () => { if (!own.alive) stalk(b, b.between(0.9, 1.6), 0.25, 0.16); else if (k < own.some(4, 2)) helia(b, [1.55, 2.3, 1.75, 1.05][k], [0.42, 0.5, 0.4, 0.3][k], { yaw: SUNWARD + b.between(-0.2, 0.2), up: [0.35, 0.62, 0, 0.75][k], lean: b.between(0.1, 0.24), past: k === 2 }); }); }); });
   // An arm over the void, a basket: what goes up is bread, what comes down is news.
   own.extra(b, 0.4, () => { const x = left(n - 1) + t * (widths[n - 1] - 0.25), y = level(n) + 0.55, low = level(1) + 0.42; bar(b, [x, y - 0.95, zt - 0.3], [x, y + 0.02, zt - 0.28], 0.1, 0.1, own.wood); bar(b, [x, y, zt - 0.6], [x + t * 0.05, y + 0.1, fronts[1] + 0.6], 0.1, 0.12, own.wood); if (own.alive) { rope(b, [x + t * 0.04, y + 0.03, fronts[1] + 0.5], [x + t * 0.04, low + 0.45, fronts[1] + 0.5], 0, 0.012); b.at([x + t * 0.04, low, fronts[1] + 0.5], 0.4, () => { basket(b, 0.2, 0.2, () => b.at([0, 0.02, 0], 0.4, () => roundLoaf(b))); for (const s of [-1, 1]) rope(b, [s * 0.19, 0.2, 0], [0, 0.46, 0], 0, 0.009); }); } });
   // --- Water.
   const mast = xv - t * 0.4;
   b.at([mast, 0, -0.55], 0, () => { b.at([0, 0, 0], 0, () => block(b, 0.86, 0.22, 0.86, { color: HUE.pale, kind: 'stone' })); b.at([0, 0.22, 0], 0, () => boiler(b, 0.36, 1.05, own.alive ? 0x5fa893 : 0x8c8a72)); });
-  leaves(b, own, mast, -0.55, Array.from({ length: n - 1 }, (_, k) => level(k + 1) + (k === n - 2 ? 3.1 : 1.25)), t);
+
+  leaves(b, own, mast, -0.55, Array.from({ length: n - 1 }, (_, k) => level(k + 1) + (k === n - 2 ? 2.95 : 1.4)), t, 1.42);
   own.lived(b, () => own.extra(b, 0.1, () => { b.at([edge(0) - t * 0.45, 0, -0.42], 0, () => vat(b, 0.38, 0.86)); b.at([edge(0) - t * 1.1, 0, 0.05], 0.3, () => crate(b, 0.5, 0.4, 0.3, () => foliage(b, [{ at: [0, 0.06, 0], r: 0.19 }], { low: 0x8a6a2e, high: 0xc98a3a, leaf: 0.11, thick: 1.6 }))); }), () => b.at([edge(0) - t * 0.9, 0, -0.45], 0, () => drift(b, 2.0, 0.5, 0.9)));
   vine(b, own, [[edge(0) + t * 0.04, 0, fronts[0] + 0.12], [edge(0), 1.2, fronts[0] + 0.14], [edge(0) - t * 0.1, 2.3, fronts[0] + 0.12], [edge(0) - t * 0.5, 2.95, fronts[0] + 0.05], [edge(0) - t * 1.3, 3.0, fronts[0] + 0.05]], 0.4, 0.45);
 }
@@ -201,14 +211,13 @@ function facing(b: Builder, own: Own): void {
     // On the roof of who lives by day, a shade; on the other's, nothing moves.
     own.extra(b, 0.35, () => b.at([x2 + t * rw * 0.2, bridge, -4.0], 0.4, () => parasol(b, 0.95, own.dress.cloth[0], own.dress.cloth[1], 2.9)));
     own.extra(b, 0.25, () => { for (const [x, z, r, plant] of [[0.32, -0.75, 0.2, 'agave'], [0.36, -1.3, 0.15, 'flower']] as const) b.at([x2 + t * rw * x, bridge - 0.02, z], 0, () => pot(b, r, r * 1.5, tinted(b, HUE.tile, 0.1), plant)); });
-    own.extra(b, 0.5, () => { const y = level(1) + 0.78; bar(b, [x1 - t * 0.72 - 0.0, y - 0.18, z1 + 0.05], [x1 - t * 0.72, y - 0.1, z1 + 0.55], 0.05, 0.05, own.wood); b.at([x1 - t * 0.72, y - 0.12, z1 + 0.42], 0, () => cushion(b, 0.5, 0.34, 0.1, own.dress.cloth[0])); });
   }, () => { b.at([mid, 0, -0.9], 0, () => drift(b, 1.7, 0.4, 1.1)); b.at([x1 + t * 0.4, 0, z1], 0, () => drift(b, 2.0, 0.32, 0.7)); });
   // Who sleeps has put a quilt to air, and pigeon-holes near the top for the noise of others.
   own.lived(b, () => own.extra(b, 0.4, () => b.at([x1 - t * (lw > 3.1 ? 0.72 : 0), level(n - 1) + 0.8, z1 + 0.13], 0, () => rug(b, 0.62, 0.95, [own.dress.cloth[0], HUE.ivory, 0x5f7fa0, HUE.ivory], HUE.chevron, { folds: 0.03 }))));
   // --- Water: a leaf on the highest, its pipe, the trough both drink from.
   const px = x1 - t * (lw / 2 - 0.35), foot = z1 + 0.18;
-  b.at([px, y1 - 0.35, -0.95], 0, () => { b.tube([[0, 0, 0], [0.02, 0.8, 0], [0, 1.45, 0.05]], 0.055, 8, { color: HUE.oxide, kind: 'copper' }); b.at([0, 1.5, 0.12], 0, () => dish(b, 1.05, { color: own.alive ? 0x5fa893 : 0x8c8a72, tilt: 0.5 })); });
-  pipe(b, [[px, y1 + 0.75, -0.88], [px, y1 + 0.25, -0.4], [px, y1 - 0.2, foot], [px + t * 0.02, 1.0, foot], [px + t * 0.02, 0.62, foot + 0.12]], 0.06);
+  b.at([px, y1 - 0.35, -0.95], 0, () => { b.tube([[0, 0, 0], [0.02, 0.8, 0], [0, 1.45, 0.05]], 0.055, 8, { color: HUE.oxide, kind: 'copper' }); b.at([0, 1.5, 0.12], t * -0.5, () => dish(b, 0.95, { tilt: 0.42, flaw: 'torn', ...copperOf(own) })); b.at([0, 1.38, 0.1], 0, () => b.lathe([[0.06, -0.12], [0.12, 0.04], [0.13, 0.08], [0.1, 0.08]], 10, { color: HUE.oxide, kind: 'copper' })); });
+  pipe(b, [[px + t * 0.02, y1 + 0.95, -0.84], [px, y1 + 0.55, -0.72], [px, y1 + 0.2, -0.35], [px, y1 - 0.2, foot], [px + t * 0.02, 1.0, foot], [px + t * 0.02, 0.62, foot + 0.12]], 0.06);
   b.at([px + t * 0.02, 1.25, foot + 0.05], 0, () => valve(b, 0.15, 0.1, 5));
   b.at([px + t * 0.12, 0, foot + 0.35], 0, () => { b.lathe([[0.02, 0.03], [0.24, 0.03], [0.3, 0.38], [0.33, 0.4], [0.33, 0.45], [0.28, 0.45], [0.26, 0.38], [0, 0.38]], 18, { color: 0x8a5a3a, kind: 'wood', wear: 0.2 }); if (own.alive) b.at([0, 0.385, 0], 0, () => b.lathe([[0.265, 0], [0, 0.004]], 14, { color: 0x4f9fa0, kind: 'water' })); });
   b.at([x2, bridge - 0.3, z2], 0, () => stubs(b, rw * 0.8, 3, 0.34));
@@ -237,16 +246,30 @@ function trunk(b: Builder, own: Own): void {
       more.push(ellipsoid(wide * 0.42, 0.36, d * 0.4).at(x, y + 0.1, z - d / 2), box(wide * 0.9, 0.24, 0.3, 0.1).at(x, y + 1.86, z - 0.2));
       shell.coat(box(wide + 0.3, 2.9, d + 0.6, 0.3).at(x + side * 0.22, y - 0.6, z - d / 2 + 0.1).uneven(0.08, 0.4, seed + i), coat);
       shell.window({ at: [win, y + 0.78, z], w: 0.82, h: 0.9, top: 'arch', leaves: true, open: i % 4 === 0 ? 0xefe2c2 : undefined, box: 0.25, stones: true, color: i ? HUE.wood : own.dress.door });
+      shell.window({ at: [x, y + 0.95, z - d], yaw: Math.PI, w: 0.5, h: 0.66, top: 'arch', pot: 0.4 });
       if (wide > 2.3) shell.window({ at: [x - side * wide * 0.28, y + 1.1, z], w: 0.4, top: 'round', frame: true });
     } else if (kind === 'brick') {
       bodies.push({ w: wide, h: 1.96, d, at: [x, y, z - d / 2] as P3, round: 0.12, batter: 0 });
       more.push(box(wide + 0.12, 0.2, d + 0.12, 0.05).at(x, y - 0.12, z - d / 2));
+      // A third of it has kept its plaster.
+      shell.coat(reach(x - side * wide * 0.26, y + 0.35, z, wide * 0.36, 0.62, seed + 21, 1.0), coat).coat(reach(x + side * wide * 0.5, y + 0.3, z - 1.5, 0.7, 0.85, seed + 22, 1.4), coat);
       shell.coat(box(wide + 0.4, 2.5, d + 0.4, 0.02).at(x + side * 0.15, y - 0.4, z - d / 2), { color: own.alive ? 0xb4663f : 0xa88a70, kind: 'brick', wear: 0.1 });
       shell.window({ at: [win - side * 0.1, y + 0.7, z], w: 0.74, h: 1.0, top: 'lintel', leaves: true, pot: 0.2, color: 0x5d7f5c });
+      shell.window({ at: [x, y + 0.9, z - d], yaw: Math.PI, w: 0.6, h: 0.7, color: 0x5d7f5c, pot: 0.4 });
     }
-    const beam = (zz: number) => { b.tube([[cx + side * (R - 0.4), y - 0.1, zz], [cx + side * (long - 0.05), y - 0.12, zz], [cx + side * (long + 0.12), y - 0.1, zz]], 0.105, 9, { color: tinted(b, HUE.dark, 0.12), kind: 'wood', wear: 0.2 }); if (i < 2 || order[i - 2].kind === 'none') bar(b, [cx + side * (R - 0.14), y - 1.45 - 0.2 * (i % 2), zz], [cx + side * (R + wide * 0.62), y - 0.16, zz], 0.15, 0.16, own.wood); };
+    const beam = (zz: number) => { b.tube([[cx + side * (R - 0.4), y - 0.13, zz], [cx + side * (long - 0.05), y - 0.16, zz], [cx + side * (long + b.between(0.24, 0.42)), y - 0.13, zz]], 0.125, 9, { color: tinted(b, HUE.dark, 0.12), kind: 'wood', wear: 0.2 }); if (i < 2 || order[i - 2].kind === 'none') bar(b, [cx + side * (R - 0.14), y - 1.45 - 0.2 * (i % 2), zz], [cx + side * (R + wide * 0.62), y - 0.16, zz], 0.17, 0.18, own.wood); else for (const q of [0.12, 0.8]) bar(b, [cx + side * (R + wide * q), y - 0.62, zz - 0.1], [cx + side * (R + wide * q), y - 0.18, zz], 0.15, 0.15, own.wood); };
     shell.then(() => {
-      beam(z - 0.25); if (kind !== 'clay') beam(z - 2.35);
+      beam(z - 0.25); beam(z - 2.35);
+      // The joists come out under the front: one sees what one stands on.
+      b.at([x, y - 0.03, z], 0, () => stubs(b, wide * 0.86, Math.max(3, Math.round(wide / 0.62)), 0.32, 0.075));
+      if (kind === 'brick') b.at([x, y, z], 0, () => {
+        // Bricks between timbers, under a coping of stones that has followed them down.
+        const oak: Look = { color: own.alive ? 0x6a4630 : HUE.grey, kind: 'wood', wear: 0.2 }, hw = wide / 2, gap = win - side * 0.1 - x;
+        for (const s of [-1, 1]) { bar(b, [s * (hw - 0.06), -0.04, 0.03], [s * (hw - 0.05), 1.98, 0.02], 0.17, 0.12, oak); bar(b, [s * (hw + 0.0), 0.0, -2.8], [s * (hw + 0.01), 1.98, -2.8], 0.12, 0.17, oak); bar(b, [s * (hw + 0.02), 0.95, -0.06], [s * (hw + 0.02), 0.97, -2.8], 0.1, 0.13, oak); }
+        bar(b, [-hw - 0.05, 1.9, 0.03], [hw + 0.05, 1.86, 0.03], 0.13, 0.17, oak); bar(b, [-hw, 0.03, 0.04], [hw, 0.0, 0.04], 0.13, 0.17, oak); bar(b, [gap - side * 0.52, 0.03, 0.02], [gap - side * 0.52, 1.9, 0.02], 0.13, 0.11, oak);
+        bar(b, [-side * (hw - 0.12), 0.1, 0.015], [gap - side * 0.58, 1.84, 0.015], 0.13, 0.1, oak);
+        for (const [zz, turn, l] of [[0, 0, wide + 0.2], [-1.42, Math.PI / 2, 2.9]] as const) for (const s of turn ? [-1, 1] : [0]) b.at([s * hw, 1.95, zz], turn, () => { for (let q = 0, c = Math.round(l / 0.5); q < c; q++) b.at([((q + 0.5) / c - 0.5) * l, -0.045 * Math.sin(((q + 0.5) / c) * Math.PI), 0], 0, () => block(b, l / c - 0.02, 0.11, 0.34, { color: own.dress.foot, kind: 'terracotta', wear: 0.1 }, 0.02)); });
+      });
       if (kind === 'wood' || kind === 'tin') b.at([x, y, z], 0, () => {
         const colors = kind === 'tin' ? [0x8f9a94, 0xa39a92, 0xa5503f] : own.alive ? [0x9a6b43, 0xb98a58, own.dress.door, 0x8b5c39, 0xd9c49a] : [HUE.grey, 0x9b8a72, 0x8b7a62];
         cabin(b, own, { w: wide, h: 2.0, d: 2.7, colors: own.alive ? colors : colors.map((c) => bleached(c, 0.4)), window: { x: side * 0.2, y: 0.74, w: 0.95, h: 0.8, open: i % 3 === 1 ? 0xe0a85a : undefined, shut: i % 3 === 0 } });
@@ -258,33 +281,37 @@ function trunk(b: Builder, own: Own): void {
         // The socket: a floor, four posts, a rope to say that it is kept.
         b.at([0, 0.0, -1.3], 0, () => planks(b, wide - 0.1, 2.5, HUE.wood, 0.21, 0.05));
         for (const s of [-1, 1]) bar(b, [s * (wide / 2 - 0.1), 0, -0.1], [s * (wide / 2 - 0.1) + 0.02, s === side ? 1.0 : 2.0, -0.1], 0.1, 0.1, own.wood);
-        rope(b, [-(wide / 2 - 0.1), side < 0 ? 0.92 : 0.98, -0.1], [wide / 2 - 0.1, side > 0 ? 0.92 : 0.98, -0.1], 0.16, 0.02);
-        own.lived(b, () => { b.at([0, 0.66, -0.06], 0, () => towel(b, 0.3, 0.3, own.dress.cloth[0], HUE.ivory)); own.extra(b, 0.4, () => b.at([-side * wide * 0.2, 0.05, -0.9], 0, () => pot(b, 0.2, 0.3, HUE.tile, 'agave'))); own.extra(b, 0.55, () => b.at([side * wide * 0.2, 0.05, -1.0], 0.3, () => stool(b, 0.4, 0.17))); }, () => b.at([0, 0.02, -0.8], 0, () => drift(b, wide * 0.7, 0.14, 0.9)));
+        hung(b, [-(wide / 2 - 0.1), 0.95, -0.1], [wide / 2 - 0.1, 0.95, -0.1], 0.13, own.alive ? [[0.5 + side * 0.12, () => towel(b, 0.42, 0.42, own.dress.cloth[0], HUE.ivory)]] : []);
+        own.lived(b, () => { own.extra(b, 0.4, () => b.at([-side * wide * 0.2, 0.05, -0.9], 0, () => pot(b, 0.2, 0.3, HUE.tile, 'agave'))); own.extra(b, 0.55, () => b.at([side * wide * 0.2, 0.05, -1.0], 0.3, () => stool(b, 0.4, 0.17))); }, () => b.at([0, 0.02, -0.8], 0, () => drift(b, wide * 0.7, 0.14, 0.9)));
       });
       // A tap of the trunk to each: one key.
       if (kind !== 'none') { const vx = cx + side * 0.62, vz = cz + Math.sqrt(R * R - 0.62 * 0.62) + 0.09; b.tube([[vx, y - 0.5, vz], [vx + side * 0.25, y - 0.5, vz], [cx + side * (R + 0.15), y - 0.42, z - 0.3], [cx + side * (R + 0.3), y - 0.05, z - 0.3]], 0.042, 8, { color: HUE.water, kind: 'metal', wear: 0.2 }); b.at([vx, y - 0.5, vz], 0, () => valve(b, 0.13, 0.1, 5)); }
     });
-    // Its door gives on the ladder.
-    const door = cx + side * 0.02; 
   }
   // The rising main on the trunk, the ladder beside it, small lights of the trunk itself.
   shell.door({ at: [cx + t * 0.35, 0.02, -0.7], w: 0.92, h: 1.92, stones: true });
   shell.window({ at: [cx - t * 1.05, 1.1, -0.7], w: 0.5, h: 0.62, top: 'arch', leaves: true, pot: 0.3 });
+  for (let k = 2; k <= n; k++) shell.window({ at: [cx + 0.2 * (k % 2 ? 1 : -1), level(k) + 0.9, cz - R], yaw: Math.PI, w: 0.4, h: 0.56, top: 'arch', sill: false });
   for (let k = 2; k < n; k++) shell.window({ at: [cx, level(k) + 1.15, face], w: 0.4, h: 0.6, top: 'arch', sill: false });
   shell.window({ at: [cx, level(n) + 0.55, face], w: 0.7, h: 0.8, top: 'arch', open: own.dress.cloth[0] });
-  shell.hole({ flat: rect(1.1, 0.7, 0, 0.35, 0.1), at: [cx - t * 0.9, 0, -4.3], deep: 0.2 });
-  shell.raise(bodies, { more: [...more, box(w - 0.1, 1.5, 0.34, 0.14).at(0, -0.1, -4.35)] });
+  // The yard of all of them: closed by a wall that has been climbed too often, and a gate where the carts come in.
+  const yard = -1.85, gate = cx + t * 2.95, end = (s: number) => cx + s * (span(s) - 0.04), wallAt = (x0: number, x1: number, z0: number, z1: number, h: number) => box(Math.max(0.32, Math.abs(x1 - x0)), h + 0.3, Math.max(0.32, Math.abs(z1 - z0)), 0.13).at((x0 + x1) / 2, -0.3, (z0 + z1) / 2);
+  const fence = [wallAt(end(-1), end(1), -4.6, -4.6, 1.55), wallAt(end(-t), end(-t), yard, -4.6, 1.5), wallAt(end(t), end(t), yard, -4.6, 1.5), wallAt(end(-t), cx - t * 1.6, yard, yard, 1.35), wallAt(end(t), gate + t * 0.56, yard, yard, 1.45), wallAt(gate - t * 0.56, cx + t * 1.4, yard, yard, 1.5), box(0.46, 2.1, 0.46, 0.12).at(gate + t * 0.62, -0.3, yard), box(0.46, 2.1, 0.46, 0.12).at(gate - t * 0.62, -0.3, yard)];
+  shell.raise(bodies, { hand: 0.034, chips: 1 + Math.round(own.design.wear * 4), more: [...more, ...fence], cut: [ellipsoid(0.75, 0.24, 0.6).at((end(-t) + cx - t * 1.6) / 2, 1.42, yard), ellipsoid(0.6, 0.3, 0.9).at(end(t), 1.45, -3.3)] });
+  for (const s of [-1, 1]) b.at([gate + s * 0.62, 1.78, yard], 0, () => block(b, 0.56, 0.1, 0.56, { color: HUE.pale, kind: 'stone', wear: 0.1 }, 0.02));
+  b.at([gate - t * 0.4, 0.06, yard + 0.12], -t * (own.alive ? 0.5 : 1.0), () => b.at([t * 0.4, 0, 0], 0, () => boards(b, 0.8, 1.3, { color: own.dress.door, kind: 'wood', wear: 0.35 }, { bars: true, thick: 0.04 })));
+  bar(b, [gate - t * 0.42, 0.05, yard + 0.1], [gate - t * 0.42, 1.5, yard + 0.1], 0.07, 0.07, own.wood);
   for (let k = 1; k < n; k++) { const x = cx + (k % 2 ? 0.42 : -0.42) * t; ladder(b, [x, k === 1 ? 2.5 : level(k) + 0.0, face + (k === 1 ? 0.45 : 0.42)], [x, level(k + 1) + 0.3, face + 0.12], { past: 0.3, w: 0.4 }); }
   for (let k = 2; k <= n; k++) b.at([cx, level(k) + 0.02, face + 0.18], 0, () => { planks(b, 1.7, 0.62, own.dress.wood, 0.2, 0.05); for (const s of [-1, 1]) bar(b, [s * 0.7, -0.5, -0.3], [s * 0.7, -0.06, 0.24], 0.08, 0.08, own.wood); });
   // The crown: a leaf of copper as wide as the trunk is, and what grows round it.
-  b.at([cx, top - 0.05, cz], 0, () => { b.tube([[0, -0.2, 0], [0.04, 0.7, 0], [0, 2.05, 0.05]], 0.1, 9, { color: HUE.oxide, kind: 'copper' }); b.at([0, 2.12, 0.25], t * 0.35, () => dish(b, 1.65, { color: own.alive ? 0x5fa893 : 0x8c8a72, tilt: 0.42, ribs: 11 })); });
-  for (let k = 0; k < own.some(5, 2); k++) b.apart(() => { const a = [-0.9, 0.7, 0.1, -0.35, 1.2][k], r = 0.85; b.at([cx + Math.sin(a) * r, top + 0.12, cz + Math.cos(a) * r], 0, () => { pot(b, 0.17, 0.24, HUE.tile, 'none'); b.at([0, 0.2, 0], 0, () => (own.alive ? sunflower(b, [1.1, 0.85, 0.6, 1.3, 0.7][k], 0.25, -0.3, 0.16) : stalk(b, 0.7, 0.25, 0.1))); }); });
+  b.at([cx, top - 0.05, cz], 0, () => { b.tube([[0, -0.2, 0], [0.04, 0.7, 0], [0, 2.05, 0.05]], 0.1, 9, { color: HUE.oxide, kind: 'copper' }); b.at([0, 2.12, 0.25], t * 0.35, () => dish(b, 1.5, { tilt: 0.34, lobes: 7, flaw: 'patched', ...copperOf(own) })); });
+  for (let k = 0; k < own.some(3, 2); k++) b.apart(() => { const a = [-0.95, 0.75, 0.0][k], r = 0.85; b.at([cx + Math.sin(a) * r, top + 0.12, cz + Math.cos(a) * r], 0, () => { pot(b, 0.17, 0.24, HUE.tile, 'none'); b.at([0, 0.2, 0], 0, () => (own.alive ? helia(b, [1.15, 0.95, 0.6][k], [0.34, 0.36, 0.26][k], { yaw: SUNWARD + b.between(-0.2, 0.2), up: [0.4, 0, 0.7][k], lean: 0.2, past: k === 1 }) : stalk(b, 0.7, 0.25, 0.1))); }); });
   // --- On the ground: the one who has just come.
   own.lived(b, () => own.extra(b, 0.3, () => b.at([cx + t * (w * 0.33), 0, 0.15], -t * 0.5, () => handcart(b, () => { b.at([0, 0.02, 0], 0, () => pot(b, 0.24, 0.32, HUE.tile, 'agave')); b.at([-0.3, 0.02, 0.05], 0.2, () => crate(b, 0.36, 0.3, 0.3)); for (let k = 0; k < 3; k++) bar(b, [0.24 + 0.05 * k, 0.1, -0.5], [0.3 + 0.05 * k, 0.5, 0.75], 0.03, 0.18, { color: tinted(b, 0x5f7fa0, 0.1), kind: 'wood', wear: 0.3 }); }), 0, 0, 1.25)), () => b.at([cx, 0, -0.55], 0, () => drift(b, 3.4, 0.5, 1.1)));
-  own.lived(b, () => { b.at([cx - t * (w * 0.32), 0, -1.6], 0, () => vat(b, 0.42, 0.95)); own.extra(b, 0.2, () => { b.at([cx - t * (w * 0.3) + 0.75, 0, -1.3], 0, () => pot(b, 0.24, 0.36, HUE.tile, 'agave')); b.at([cx - t * (w * 0.3), 0, -0.55], 0.4, () => stool(b, 0.4, 0.18)); }); });
+  own.lived(b, () => { b.at([cx - t * (w * 0.32), 0, -1.2], 0, () => vat(b, 0.42, 0.95)); own.extra(b, 0.2, () => { b.at([cx - t * (w * 0.3) + 0.75, 0, -1.25], 0, () => pot(b, 0.24, 0.36, HUE.tile, 'agave')); b.at([cx - t * (w * 0.3), 0, -0.55], 0.4, () => stool(b, 0.4, 0.18)); }); });
   b.at([cx + t * 0.98, 2.2, -0.68], 0, () => { bar(b, [0, 0, -0.1], [0, 0.04, 0.34], 0.06, 0.07, own.wood); b.at([0, 0, 0.28], 0, () => lantern(b, 0.08, 0.8, own.alive ? 1 : 0, 6)); });
   // The washing goes from one bud to the other, under the empty one.
-  own.lived(b, () => own.extra(b, 0.45, () => { const s = t, y = level(1) - 0.35, x0 = cx + s * (R + 0.75), xe = cx + s * (span(t) - 0.2); hung(b, [x0, y, -0.9], [xe, y - 0.05, -0.9], 0.12, [[0.3, () => shirt(b, 0.34, own.dress.cloth[0], HUE.linen)], [0.62, () => sock(b, 0.3, HUE.chevron, own.dress.door)], [0.76, () => sock(b, 0.3, HUE.chevron, own.dress.door)]]); }));
+  own.lived(b, () => own.extra(b, 0.45, () => { const s = t, y = level(1) - 0.02, x0 = cx + s * (R + 1.25), xe = cx + s * (span(t) - 0.08); bar(b, [xe, y + 0.2, -0.62], [xe, y - 0.22, -0.5], 0.05, 0.05, own.wood); bar(b, [x0, y + 0.2, -0.62], [x0, y - 0.22, -0.5], 0.05, 0.05, own.wood); hung(b, [x0, y - 0.2, -0.5], [xe, y - 0.2, -0.5], 0.08, [[0.3, () => shirt(b, 0.34, own.dress.cloth[0], HUE.linen)], [0.62, () => sock(b, 0.3, HUE.chevron, own.dress.door)], [0.76, () => sock(b, 0.3, HUE.chevron, own.dress.door)]]); }));
 }
 /** Boards cut by the same hand on different days. */
 function slats(b: Builder, long: number, h: number, color: number): void {
