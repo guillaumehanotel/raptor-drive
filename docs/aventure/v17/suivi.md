@@ -21,15 +21,33 @@ Chantier ouvert le 28/12/2026 à 10 h 14, sur la branche `v17-premier-canton` (d
 
 ## Lots
 
-| Lot | État |
-|---|---|
-| A Bible artistique | en cours |
-| B Architecture | en cours |
-| G Lumière | en cours |
-| H, I Canton | en cours |
-| J, K À pied, santé, combat | en cours |
-| C, D, E, F, L à S | à venir |
+État au 28/12, 14 h.
+
+| Lot | État | Où |
+|---|---|---|
+| A Bible artistique | livrée | `bible.md` |
+| B Architecture | noyau sculpté, matières, vingt maisons de la rue : implémentés, regardés | `src/architecture/clay`, `src/quarter/houses` |
+| D Studio d’architecture | implémenté, fonctions essayées une à une ; maison populaire faite, dix-sept typologies en cours | `labs.html?architecture-lab` |
+| E La Corolle | rue de l’Horloge parcourue ; première critique indépendante 6 à 6,5/10, deuxième passe en cours | `labs.html?quarter-lab` |
+| F Les Balcons | construits, critique en cours | `labs.html?cliff-lab` |
+| F Port-à-Sec | construit, critique 6,2/10, corrections en cours | `labs.html?harbour-lab` |
+| G Lumière | nuit, crépuscule, lampes et lune reprises | `src/daylight.ts`, `src/look.ts` |
+| H, I Canton | terrain, routes et lieux implémentés ; pose des villes en cours | `labs.html?canton-lab` |
+| J, K À pied, santé, combat | implémentés, parcours d’essai en cours | `src/adventure`, `src/player` |
+| L Réhabilitation | socle en place ; Les Trois-Gouttes en cours de resculpture | `src/relay` |
+| M Habitants | foule instanciée, scènes de groupe | `src/folk/crowd.ts` |
+| N Garage de Pete | trois états, critique 6,8/10, corrections en cours | `labs.html?garage-lab` |
+| O Camion | nouveau camion intégré aux laboratoires ; son et mode Libre à vérifier | `public/models/oldtimer.glb` |
+| P1 Première livraison | reprise en cours dans le canton | `src/stories`, `src/relay` |
+| P2 à P4 Moulin, train, poste | en cours | `src/stories` |
+| P5, P6 Barrage, bistrot | à construire | – |
+| Q Histoire | livrée | `histoire.md`, `dialogues.md` |
+| R Atlas, sauvegarde | implémentés, corrections à venir | `src/atlas` |
+| S Mode photo, galerie | livrés ; série V17 à prendre à la fin | `labs.html?gallery-lab` |
 
 ## Journal
 
 - 28/12, 10 h 14 : état des lieux, captures de la V16 conservées pour l’avant/après.
+- 11 h 55 : rue de l’Horloge assemblée, première critique indépendante.
+- 12 h 42 à 13 h 50 : travail interrompu (limite d’utilisation), rien de perdu.
+- 14 h : modèles reconstruits, les six lieux s’ouvrent à 164 images par seconde sur la tour, ateliers relancés.
