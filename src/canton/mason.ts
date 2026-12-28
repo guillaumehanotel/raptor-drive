@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import type { Built } from '../architecture/clay/pack';
-import type { State } from '../cities/city';
-import type { Cast, MasonAnswer, MasonOrder, Shade, TownPiece } from './mason.worker';
+import type { Cast, MasonAnswer, MasonOrder } from './mason.worker';
 import type { Poses } from './places';
 
 /** The thread that draws the places. Apart from those of the land: a house takes a second, the road cannot wait. It leaves when it has nothing to do. */
@@ -43,11 +42,6 @@ export class Mason {
       if ('walls' in answer) { const { lamps } = answer.walls; for (const one of lamps) one.at = new THREE.Vector3(one.at.x, one.at.y, one.at.z); done(answer.walls); }
       return true;
     }));
-  }
-  /** A town comes piece by piece. */
-  town(seed: number, state: State, piece: (one: TownPiece) => void): Promise<Shade> {
-    let shade: Shade;
-    return new Promise((done) => this.ask({ kind: 'town', key: this.next++, seed, state }, (answer) => { if ('piece' in answer) piece(answer.piece); else if ('shade' in answer) shade = answer.shade; else if ('done' in answer) { done(shade); return true; } return false; }));
   }
   get busy(): boolean { return this.wait.size > 0; }
   dispose(): void { clearTimeout(this.rest); this.worker?.terminate(); }

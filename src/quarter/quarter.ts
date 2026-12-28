@@ -6,12 +6,13 @@ import type { Thing, Who } from '../folk/species';
 import { floorMaterial } from '../architecture/ground';
 import type { Mood } from '../architecture/material';
 import { Builder } from '../architecture/mesh';
+import { paced } from '../architecture/pace';
 import { Model } from '../architecture/model';
 import { BLOCKS, GROVES, PLANT } from './blocks';
 import { RING, THREADS } from './collector';
 import { Ensemble, fetchAll, fetchModel } from './ensemble';
 import { HOUSES } from './houses';
-import { COURT, floorLevel, HOLDS, SEATS, SHARP, streetLevel, townLand, WAY } from './plan';
+import { approach, COURT, floorLevel, HOLDS, SEATS, SHARP, streetLevel, townLand, WAY } from './plan';
 import { canalBed, STREET, streetFloor, streetWater } from './street';
 import { threads } from './threads';
 
@@ -19,15 +20,15 @@ import { threads } from './threads';
 export class Quarter extends Ensemble {
   static async open(mood: Mood, world: RAPIER.World): Promise<Quarter> {
     const self = new Quarter(mood, world, townLand), town = new THREE.Group();
-    const floor = new THREE.Mesh(streetFloor(), floorMaterial(mood, { paving: 'flags' }));
+    const floor = new THREE.Mesh(await paced(streetFloor), floorMaterial(mood, { paving: 'flags' }));
     floor.receiveShadow = true;
     self.group.add(floor, town);
     const { attributes, index } = floor.geometry;
-    self.stop(RAPIER.ColliderDesc.trimesh(Float32Array.from(attributes.position.array), Uint32Array.from(index!.array), RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(0.9));
-    const bed = canalBed();
+    await self.pave(attributes.position.array, index!.array);
+    const bed = await paced(canalBed);
     self.stop(RAPIER.ColliderDesc.trimesh(bed.position, bed.index).setFriction(0.9));
     const water = new Builder(false, 0);
-    streetWater(water);
+    await paced(() => streetWater(water));
     self.group.add(new Model(water, mood, self.materials).group);
 
     const away = Object.keys(STREET), ids = Object.keys(HOUSES).filter((id) => SEATS.has(id));
@@ -177,7 +178,9 @@ export class Quarter extends Ensemble {
   private async hill(): Promise<void> {
     const [models, groves, hold] = await Promise.all([Promise.all(BLOCKS.map((_, k) => fetchAll(`blocks.${k}`))), Promise.all(GROVES.map((_, k) => fetchAll(`groves.${k}`))), fetchAll('collector.hold')]);
     const houses: THREE.Matrix4[][] = BLOCKS.map(() => []), greens: THREE.Matrix4[][] = GROVES.map(() => []), walls: THREE.Matrix4[] = [], dice = new Builder(true).reseed(41), up = new THREE.Vector3(0, 1, 0), TAU = Math.PI * 2;
-    const taken: [x: number, z: number, wide: number][] = [], clear = (x: number, z: number, wide: number) => taken.every(([a, c, w]) => Math.hypot(a - x, c - z) > w + wide);
+    const TILE = 16, taken = new Map<number, [x: number, z: number, wide: number][]>(), tile = (x: number, z: number) => Math.floor(x / TILE) * 4096 + Math.floor(z / TILE);
+    /** (By squares: there are a thousand houses, and somebody may be driving. A house and its room are less than a square.) */
+    const clear = (x: number, z: number, wide: number) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const [a, c, w] of taken.get(tile(x + i * TILE, z + j * TILE)) ?? []) if (Math.hypot(a - x, c - z) <= w + wide) return false; return true; };
     /** m from the axis within which the street and its rows decide. */
     const OWN = 62, near = (x: number, z: number, reach: number) => (Math.abs(x) > 130 || z > -10 ? null : WAY.locate(x, z, reach));
     const set = (list: THREE.Matrix4[], x: number, y: number, z: number, yaw: number, size: number, tall = 1) => list.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(up, yaw), new THREE.Vector3(size, size * tall, size)));
@@ -188,7 +191,8 @@ export class Quarter extends Ensemble {
       let high = -1e3;
       for (const [u, v] of [[-5, 1], [5, 1], [-5, -8], [5, -8], [0, -4]]) high = Math.max(high, townLand(x + (u * Math.cos(yaw) + v * Math.sin(yaw)) * size, z + (v * Math.cos(yaw) - u * Math.sin(yaw)) * size));
       set(houses[kind], x, high + lift, z, yaw, size, dice.between(0.96, 1.08));
-      taken.push([x - Math.sin(yaw) * 4 * size, z - Math.cos(yaw) * 4 * size, 6 * size]);
+      const hx = x - Math.sin(yaw) * 4 * size, hz = z - Math.cos(yaw) * 4 * size, near = taken.get(tile(hx, hz));
+      if (near) near.push([hx, hz, 6 * size]); else taken.set(tile(hx, hz), [[hx, hz, 6 * size]]);
     };
     // Never twice the same one side by side.
     let bag: number[] = [];
@@ -240,6 +244,7 @@ export class Quarter extends Ensemble {
       const count = Math.floor((r * TAU) / (17 + (r - 280) * 0.06));
       for (let n = 0; n < count; n++) {
         const a = ((n + dice.between(-0.35, 0.35)) / count) * TAU, roll = dice.random(), far = r + dice.between(-10, 10), x = Math.sin(a) * far, z = Math.cos(a) * far;
+        if (approach(x, z) < 24) continue;
         if (roll < 0.36) build(next(), x, z, a + dice.between(-0.8, 0.8), dice.between(0.8, 1), 0.15);
         else if (roll < 0.46) plant(PLANT.rows, x, z, dice.between(1, 1.6));
         else if (roll < 0.95) plant(some(), x, z, dice.between(0.95, 1.4));

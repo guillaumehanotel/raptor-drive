@@ -1,6 +1,7 @@
 import { fbm, lerp, perlin, random, smoothstep } from '../noise';
+import { gorge as gorgeLand } from './estates';
 import { sunDirection } from '../sun';
-import { BASIN, CANYON, CANYON_WALL, DUNES, GRID, type Mesa, HIGH, LAKES, LOW, MESAS, type P2, PLACES, RIVER, STEPS } from './plan';
+import { BASIN, CANYON, CANYON_WALL, DUNES, GORGE, GRID, type Mesa, HIGH, LAKES, LOW, MESAS, type P2, PLACES, RIVER, STEPS } from './plan';
 
 /** Carves the land of the canton from its plan. Only read by tools/build-canton.mjs: the game reads what comes out of it. */
 
@@ -125,6 +126,8 @@ export function carve(relief: (x: number, z: number) => number, say: (line: stri
   const basin = new Slow((x, z) => melt(BASIN, x, z)), high = new Slow((x, z) => melt(HIGH, x, z)), low = new Slow((x, z) => melt(LOW, x, z));
   const lines = STEPS.map((step) => { const line = bend(step.points.map((p, k) => [...p, k]), 40); return { ...step, gap: new Slow((x, z) => nearest(line, x, z)[0] * (step.above === 'right' ? 1 : -1)), k: new Slow((x, z) => { const [, at] = nearest(line, x, z), i = Math.floor(at); return lerp(line[i][2], line[Math.min(line.length - 1, i + 1)][2], at - i); }) }; });
   const gorge = bend(CANYON, 30), dug = { gap: new Slow((x, z) => Math.abs(nearest(gorge, x, z)[0])), k: new Slow((x, z) => nearest(gorge, x, z)[1]) };
+  // The land of a town that is cut in the relief, and the smooth ground around another: see estates.ts.
+  const cut = PLACES.find(({ id }) => id === 'balcons')!, shore = PLACES.find(({ id }) => id === 'port-a-sec')!, side = bend(GORGE, 30);
   const stream = bend(RIVER.points, 30), bed = { gap: new Slow((x, z) => Math.abs(nearest(stream, x, z)[0])), k: new Slow((x, z) => nearest(stream, x, z)[1]) };
   say('grandes lignes');
   const [crest, steps] = lines;
@@ -160,6 +163,15 @@ export function carve(relief: (x: number, z: number) => number, say: (line: stri
       const H = CANYON_WALL, up = d < 0 ? 0 : d < 44 ? H * 0.3 * (d / 44) ** 1.4 : d < 54 ? H * (0.3 + 0.032 * (d - 44)) : d < 74 ? H * (0.62 + 0.0015 * (d - 54)) : d < 86 ? H * (0.65 + 0.034 * (d - 74)) : H * (1.058 + 0.02 * (d - 86)), own = floor + up + (d < 0 ? 0.8 * fbm(x / 50, z / 50, 2, 91) : 0);
       if (own < y) { y = own; rock = d > 20 ? 1 : 0.3; }
     }
+    // The gorge: that of the town as it is, then its own way down to the canyon.
+    const cx = x - cut.x, cz = z - cut.z, near = Math.hypot(cx, cz);
+    if (near < 620) { const share = smoothstep(cx < 0 ? 560 : 470, 372, near); y = lerp(y, cut.y! + gorgeLand(cx, cz), share); rock = Math.max(rock * (1 - share), share); quiet = Math.max(quiet, share); }
+    if (cx > 280 && cx < 1240 && Math.abs(cz + 180) < 420) {
+      const [gap, at] = nearest(side, x, z), d = Math.abs(gap) + (12 * spur + 14 * bay - 5 * rib) * smoothstep(300, 420, cx) - along(side.map((p) => p[3]), at), own = along(side.map((p) => p[2]), at) + (d < 0 ? 0 : d < 16 ? 0.5 * d : d < 26 ? 8 + 4.6 * (d - 16) : d < 36 ? 54 + 0.2 * (d - 26) : d < 48 ? 56 + 5 * (d - 36) : 116 + 2 * (d - 48));
+      if (own < y) { y = own; rock = d > 6 ? 1 : 0.3; }
+    }
+    const beach = smoothstep(430, 330, Math.hypot(x - shore.x, z - shore.z));
+    if (beach > 0) { y = lerp(y, shore.y!, beach); quiet = Math.max(quiet, beach); }
     const kb = bed.k.at(x, z), wide = along(stream.map((p) => p[2]), kb), gap = bed.gap.at(x, z) + 10 * spur;
     if (gap < wide + 40) y -= RIVER.deep * smoothstep(wide + 26, wide - 6, gap) * (1 - c.t) * (1 - quiet);
     if (town < 1540) y = lerp(y, 13 * (1 - smoothstep(30, 760, town)), smoothstep(1500, 1230, town));

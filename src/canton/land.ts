@@ -1,4 +1,5 @@
 import { fbm, lerp, perlin, smoothstep } from '../noise';
+import { estateAt, lay, stain } from './estates';
 import { GRID, PLACES, REGIONS, SOILS, type Soil } from './plan';
 import { RADIUS as COURT, shape, type Site as Court } from '../relay/site';
 import { RoadMap, type RoadLine } from './roads';
@@ -68,7 +69,7 @@ export class CantonLand {
   bare(x: number, z: number, step = 2): number {
     let h = this.relief(x, z);
     if (step <= 8) {
-      const steep = this.steep(x, z), town = x * x + z * z < 1250 * 1250 ? 0 : 1;
+      const steep = this.steep(x, z), town = x * x + z * z < 1000 * 1000 ? 0 : 1;
       if (steep > 0.55) {
         // Beds of stone: walls go up by steps, never the same height twice.
         const rock = smoothstep(0.55, 1.3, steep), bed = 6.2 + 1.6 * perlin(x / 210, z / 210, 7), at = h / bed + 0.7 * perlin(x / 64, z / 64, 8), t = at - Math.floor(at);
@@ -81,6 +82,8 @@ export class CantonLand {
   /** Height of the ground, roads cut. `step`: m between two points of who asks. */
   height(x: number, z: number, step = 2): number {
     let h = this.bare(x, z, step);
+    const estate = estateAt(x, z, 'gone');
+    if (estate) return estate.over ? lay(estate, x, z, this.roads.carve(h, x, z, step)) : this.roads.carve(lay(estate, x, z, h), x, z, step);
     const { at } = this.court, near = (x - at.x) ** 2 + (z - at.z) ** 2 < COURT * COURT;
     if (near && step <= 8) { h = shape(this.court, x, z, h, this.sand); return Math.hypot(x - at.x, z - at.z) < 24 ? h : this.roads.carve(h, x, z, step); }
     return this.roads.carve(h, x, z, step);
@@ -130,6 +133,8 @@ export class CantonLand {
       for (let k = 0; k < s.length; k++) { if (s[k] < 0.004) continue; const t = TONES[LIST[k]]; loose += s[k] * lerp(lerp(t.sand[c], t.pale[c], pale), t.stones[c], stones); hard += s[k] * lerp(t.shade[c], t.rock[c], 0.25 + 0.9 * bed); }
       out[at + c] = lerp(lerp(loose, SALT[c], white), hard, rock);
     }
+    const estate = estateAt(x, z, 'tinted');
+    if (estate) stain(estate, x, z, out, at, rock);
   }
 }
 

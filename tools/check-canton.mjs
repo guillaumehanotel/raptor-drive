@@ -33,24 +33,34 @@ async function picture(page, name) {
 async function drive(page, name, { from, to }) {
   await page.evaluate(async ({ from, to, cruise, pull }) => {
     const { stage, canton, land } = window.__lab, road = land.roads.line('grande-route'), way = [];
-    if (from === 'garage') { const own = land.roads.line('chemin-du-garage'); for (let s = own.long - 8; s > 9; s -= 4) way.push(own.at(s)); let best = Infinity; for (let s = 0; s < road.long; s += 4) { const p = road.at(s), d = Math.hypot(p.x - own.x[0], p.z - own.z[0]); if (d < best) { best = d; from = s + 12; } } }
+    if (from === 'garage') {
+      // The way past his door is a loop: the end that is the farther along the main road.
+      const own = land.roads.line('chemin-du-garage'), at = stage.vehicle.body.position, join = (s) => { const q = own.at(s); let best = Infinity, n = 0; for (let k = 0; k < road.long; k += 4) { const p = road.at(k), d = Math.hypot(p.x - q.x, p.z - q.z); if (d < best) { best = d; n = k; } } return n; };
+      let here = 0, best = Infinity;
+      for (let s = 0; s < own.long; s += 2) { const p = own.at(s), d = Math.hypot(p.x - at.x, p.z - at.z); if (d < best) { best = d; here = s; } }
+      const on = join(own.long) > join(0), end = on ? own.long : 0;
+      for (let s = here + (on ? 8 : -8); on ? s < end - 9 : s > 9; s += on ? 4 : -4) way.push(own.at(s));
+      from = join(end) + 12;
+    }
     for (let s = from; s < Math.min(to, road.long); s += 4) way.push({ ...road.at(s), s });
-    if (to > road.long) for (let z = -1112; z < -300; z += 4) way.push({ x: 0, z, s: road.long + z + 1120 });
+    const gate = way.length;
+    // Down the street of the Clock, as far as the foot of its stairs.
+    if (to > road.long) for (let s = 0; s < 116; s += 4) way.push({ ...window.__lab.street.at(s), s: road.long + s });
     // (On the right-hand side, like everybody.)
-    const line = way.map((p, k) => { const a = way[Math.max(0, k - 1)], b = way[Math.min(way.length - 1, k + 1)], long = Math.hypot(b.x - a.x, b.z - a.z) || 1; return { x: p.x - ((b.z - a.z) / long) * 2, z: p.z + ((b.x - a.x) / long) * 2, s: p.s }; });
-    const log = window.log = { k: 0, line, run: 0, last: performance.now(), longest: 0, at: null, over33: 0, over50: 0, frames: 0, shown: 0, triangles: 0, calls: 0, falls: 0, wide: 0, still: 0, top: 0, list: [], js: 0, on: true, stops: [], v: 0, want: 0, turn: 0 };
+    const line = way.map((p, k) => { const a = way[Math.max(0, k - 1)], b = way[Math.min(way.length - 1, k + 1)], long = Math.hypot(b.x - a.x, b.z - a.z) || 1; const side = k < gate - 6 ? 2 : 0; return { x: p.x - ((b.z - a.z) / long) * side, z: p.z + ((b.x - a.x) / long) * side, s: p.s }; });
+    const log = window.log = { k: 0, line, run: 0, last: performance.now(), longest: 0, at: null, over25: 0, over33: 0, over50: 0, frames: 0, shown: 0, triangles: 0, calls: 0, falls: 0, wide: 0, still: 0, top: 0, list: [], js: 0, on: true, stops: [], v: 0, want: 0, turn: 0 };
     let was = null, down = false;
     const watch = (now) => {
       if (!log.on) return;
       requestAnimationFrame(watch);
       const gone = now - log.last, { position: p } = stage.vehicle.body, info = stage.renderer.info.render;
       log.last = now; log.frames++; log.shown++; log.js = Math.max(log.js, stage.pace.ms);
-      if (log.frames > 5) { if (gone > log.longest) { log.longest = gone; log.at = [Math.round(p.x), Math.round(p.z)]; } if (gone > 33.4) { log.over33++; log.list.push([Math.round(gone), Math.round(p.x), Math.round(p.z)]); } if (gone > 50) log.over50++; }
+      if (log.frames > 5) { if (gone > log.longest) { log.longest = gone; log.at = [Math.round(p.x), Math.round(p.z)]; } if (gone > 25) log.over25++; if (gone > 33.4) { log.over33++; log.list.push([Math.round(gone), Math.round(p.x), Math.round(p.z)]); } if (gone > 50) log.over50++; }
       log.triangles = Math.max(log.triangles, info.triangles); log.calls = Math.max(log.calls, info.calls);
       if (was) log.run += Math.hypot(p.x - was.x, p.z - was.z);
       was = { x: p.x, z: p.z };
       // Under the road it should be on, or under the land.
-      const on = land.roads.nearest(p.x, p.z), under = on && Math.hypot(on.x - p.x, on.z - p.z) < 5 && Math.hypot(p.x, p.z) > 1130 ? p.y < on.y - 2.5 : p.y < land.height(p.x, p.z) - 2.5;
+      const on = land.roads.nearest(p.x, p.z), under = on && Math.hypot(on.x - p.x, on.z - p.z) < 5 && Math.hypot(p.x, p.z) > 262 ? p.y < on.y - 2.5 : p.y < land.height(p.x, p.z) - 2.5;
       if (under && !down) log.falls++;
       down = under;
       if (!wheel(now)) log.on = false;
@@ -66,7 +76,7 @@ async function drive(page, name, { from, to }) {
       // The slowest bend within reach of the brakes.
       let speed = cruise;
       for (let k = log.k; k < Math.min(line.length - 9, log.k + 45); k += 2) { const a = line[k], b = line[k + 4], c = line[k + 8], bend = Math.abs(Math.atan2(Math.sin(Math.atan2(c.x - b.x, c.z - b.z) - Math.atan2(b.x - a.x, b.z - a.z)), Math.cos(Math.atan2(c.x - b.x, c.z - b.z) - Math.atan2(b.x - a.x, b.z - a.z)))) / 16; speed = Math.min(speed, Math.sqrt(pull / Math.max(1e-4, bend) + 2 * 5 * (k - log.k) * 4)); }
-      if (Math.hypot(p.x, p.z) < 1160) speed = Math.min(speed, 16);
+      { const r = Math.hypot(p.x, p.z); if (r < 262) speed = Math.min(speed, 6); else if (r < 420) speed = Math.min(speed, 14); }
       if (log.k > 20) log.wide = Math.max(log.wide, best);
       log.top = Math.max(log.top, v); log.v = v; log.want = speed; log.turn = turn;
       const over = log.k >= line.length - 3 || log.stops.length > 6;
@@ -96,7 +106,7 @@ async function drive(page, name, { from, to }) {
   }
   const log = await page.evaluate(() => { const { list, line, on, ...log } = window.log; window.log.on = false; void line; void on; return { ...log, list: list.sort((a, b) => b[0] - a[0]).slice(0, 8), ground: window.__lab.canton.ground.slowest, lost: [...window.__lab.canton.sites.list].map(({ id }) => id).length }; }), time = (Date.now() - start) / 1000;
   console.log(`${name} : ${(log.run / 1000).toFixed(2)} km en ${Math.floor(time / 60)} min ${Math.round(time % 60)} s, ${((log.run / time) * 3.6).toFixed(0)} km/h de moyenne, ${(log.top * 3.6).toFixed(0)} au plus`);
-  console.log(`        ${log.shown} images, ${(log.shown / time).toFixed(0)} par seconde ; la plus longue ${log.longest.toFixed(0)} ms en ${log.at} ; ${log.over33} au-delà de 33 ms, ${log.over50} au-delà de 50 ms`);
+  console.log(`        ${log.shown} images, ${(log.shown / time).toFixed(0)} par seconde ; la plus longue ${log.longest.toFixed(0)} ms en ${log.at} ; ${log.over25} au-delà de 25 ms, ${log.over33} au-delà de 33 ms, ${log.over50} au-delà de 50 ms`);
   if (log.list.length) console.log(`        les pires (ms, x, z) : ${log.list.map((one) => one.join(' ')).join(' | ')}`);
   if (process.env.TALK) for (const one of log.why.sort((a, b) => b[0] - a[0]).slice(0, 14)) console.log('        ', one.join('  '));
   console.log(`        JS ${log.js.toFixed(1)} ms au plus en moyenne glissante ; pose d’un carreau de sol ${log.ground.toFixed(1)} ms au plus ; ${(log.triangles / 1e6).toFixed(2)} M triangles et ${log.calls} dessins au plus, ombres comprises`);

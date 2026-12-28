@@ -4,11 +4,15 @@ import { Talk } from '../../adventure/talk';
 import { Canton, CantonGround, openCountry } from '../../canton';
 import { LOOKOUTS, PLACES } from '../../canton/plan';
 import { Memory } from '../../canton/sites';
+import { pace } from '../../architecture/pace';
+import { WAY } from '../../quarter/plan';
 import * as THREE from 'three';
 import { modeButtons, hourSlide } from '../common';
 import { Stage, type Mode } from '../stage';
 import { Panel } from '../ui';
 
+/** Before the towns, on the road, looking at the way in: x, z, heading. */
+const GATES: Record<string, [number, number, number]> = { corolle: [-37, -330, 0.38], balcons: [2170, -3963, -Math.PI / 2], 'port-a-sec': [5393.6, -2070, Math.PI] };
 const query = new URLSearchParams(location.search);
 export async function open(): Promise<void> {
   const country = await openCountry(), { land, crew, sheets } = country, home = PLACES.find(({ id }) => id === 'garage')!;
@@ -37,8 +41,9 @@ export async function open(): Promise<void> {
     busy = false;
   };
   const toPlace = (id: string) => {
-    const place = PLACES.find((one) => one.id === id)!, road = land.roads.nearest(place.x, place.z, place.id === 'corolle' ? 1320 : 0);
+    const place = PLACES.find((one) => one.id === id)!, road = land.roads.nearest(place.x, place.z), gate = GATES[id];
     if (id === 'garage') return go(start.x, start.z, home.heading);
+    if (gate) return go(...gate);
     return go(road.x, road.z, Math.atan2(place.x - road.x, place.z - road.z), road.y);
   };
   const toView = (id: string) => { const view = LOOKOUTS.find((one) => one.id === id)!, seen = PLACES.find((p) => p.id === view.sees[0]), road = land.roads.nearest(view.x, view.z), y = Math.hypot(road.x - view.x, road.z - view.z) < 9 ? road.y : undefined; return go(view.x, view.z, seen ? Math.atan2(seen.x - view.x, seen.z - view.z) : 0, y); };
@@ -51,7 +56,7 @@ export async function open(): Promise<void> {
   for (const { id, name } of LOOKOUTS) panel.button(name, () => void toView(id));
   panel.group('Partie');
   panel.button('Oublier ce qui a été réparé', () => { Memory.forget(); localStorage.removeItem('jpl-canton-relay'); location.reload(); });
-  Object.assign(window as object, { __lab: { stage, canton, land, PLACES, LOOKOUTS, go, toPlace, toView } });
+  Object.assign(window as object, { __lab: { stage, canton, land, PLACES, LOOKOUTS, street: WAY, pace, go, toPlace, toView } });
   await canton.settle();
   stage.run();
 }

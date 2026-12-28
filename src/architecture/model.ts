@@ -24,7 +24,8 @@ export class Model {
       leaves.castShadow = leaves.receiveShadow = true;
       this.group.add(leaves);
     }
-    this.hull = { position: Float32Array.from(builder.hull.position), index: Uint32Array.from(builder.hull.index) };
+    const { position, index } = builder.hull;
+    this.hull = position instanceof Float32Array && index instanceof Uint32Array ? { position, index } : { position: Float32Array.from(position), index: Uint32Array.from(index) };
   }
 
   /** The light under its roofs. `ground`: height of the land, in the frame of the model. */

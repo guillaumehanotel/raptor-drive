@@ -7,6 +7,8 @@ import type { Renewal } from '../labs/contract';
 import type { Stage } from '../labs/stage';
 import type { Canton } from './index';
 import { Prefab } from './cast';
+import { ESTATES } from './estates';
+import { Skyline } from './skyline';
 import type { Mason } from './mason';
 import { OUTSKIRTS, PLACES } from './plan';
 import type { Poses } from './places';
@@ -44,6 +46,8 @@ export interface Site {
   /** Names of DRAWINGS (places/index.ts): the light model of `silhouette`, then all of `body`, which is solid. */
   silhouette?: string;
   body?: string;
+  /** A file of public/models/canton, in place of `silhouette`: a finished town seen from afar. */
+  skyline?: string;
   /** m from its edge: where `body` replaces the silhouette, where `load` is called. It leaves a third further. */
   reach: { body: number; near: number; /** Where what was loaded is shown at last, when it needs a head start. */ show?: number };
   /** What only exists when one is close: people, doors, works, a whole town. It takes the place of `body`, or adds to it with `beside`. */
@@ -63,12 +67,14 @@ export class Memory {
   static forget(): void { Memory.all = {}; try { localStorage.removeItem(Memory.KEY); } catch { /* same */ } }
 }
 
-type Own = Pick<Site, 'silhouette' | 'body' | 'load' | 'beside'> & { reach?: Partial<Site['reach']>; poses?: (canton: Canton) => Poses };
+type Own = Pick<Site, 'silhouette' | 'body' | 'skyline' | 'load' | 'beside'> & { reach?: Partial<Site['reach']>; poses?: (canton: Canton) => Poses };
 /** What each place of plan.ts is made of. A new place: a line there, a line here. */
 const OWN: Record<string, Own> = {
-  garage: { silhouette: 'garage', reach: { near: 230 }, load: (kit) => import('./homes').then(({ home }) => home(kit)) },
+  garage: { skyline: 'garage', reach: { near: 330, show: 170 }, load: (kit) => import('./towns').then(({ garage }) => garage(kit)) },
   'trois-gouttes': { silhouette: 'relay', reach: { near: 420 }, load: (kit) => import('./homes').then(({ threeDrops }) => threeDrops(kit)) },
-  corolle: { silhouette: 'town', reach: { near: 2400, show: 700 }, load: ({ stage, mason, frame }) => import('./town').then(({ Town }) => Town.raise(stage, mason, frame)) },
+  corolle: { skyline: 'corolle', reach: { near: 1300, show: 600 }, load: (kit) => import('./towns').then(({ corolle }) => corolle(kit)) },
+  balcons: { skyline: 'balcons', reach: { near: 1000, show: 260 }, load: (kit) => import('./towns').then(({ balcons }) => balcons(kit)) },
+  'port-a-sec': { skyline: 'port-a-sec', reach: { near: 1000, show: 300 }, load: (kit) => import('./towns').then(({ port }) => port(kit)) },
   'arrose-toi': { silhouette: 'village', body: 'village', reach: { body: 420 } },
   'pneu-creve': { silhouette: 'flat-tyre', body: 'flat-tyre' },
   'ombre-payante': { silhouette: 'shade', body: 'shade' },
@@ -83,7 +89,7 @@ function alongRail({ country: { land } }: Canton): Poses {
   return Array.from({ length: TRAIN.cars }, (_, k) => { const p = rail.at(s0 - (k - TRAIN.cars / 2) * TRAIN.long); return [p.x - place.x, p.y, p.z - place.z, p.heading]; });
 }
 
-interface Standing { site: Site; far: Prefab | null; body: Prefab | null; near: Near | null; coming: Set<'far' | 'body' | 'near'>; gap: number; /** It could not be built: its light model stays. */ lost?: true }
+interface Standing { site: Site; far: Prefab | Skyline | null; body: Prefab | null; near: Near | null; coming: Set<'far' | 'body' | 'near'>; gap: number; /** It could not be built: its light model stays. */ lost?: true; /** Nor could that one. */ blank?: true }
 
 /** All the places at once: decides from the distance which form of each is drawn, and has it made in time. */
 export class Sites {
@@ -107,8 +113,8 @@ export class Sites {
     this.list = [...faubourg, ...PLACES.flatMap((plan) => {
       const story = STORIES[plan.id], drawn = OWN[plan.id], own: Own | undefined = story ? { ...drawn, load: story.load, beside: story.beside, reach: { ...drawn?.reach, ...story.reach } } : drawn;
       if (!own) return [];
-      const flat = plan.id === 'train', { x, z, radius, heading, id, name } = plan;
-      return [{ id, name, radius, at: new THREE.Vector3(x, id === 'corolle' || flat ? 0 : id === 'trois-gouttes' ? land.court.at.y : land.height(x, z), z), heading: id === 'corolle' || flat ? 0 : heading, silhouette: own.silhouette, body: own.body, load: own.load, beside: own.beside, poses: own.poses?.(canton), reach: { body: own.reach?.body ?? 260, near: own.reach?.near ?? 200, show: own.reach?.show } }];
+      const flat = plan.id === 'train', estate = ESTATES.find((one) => one.id === plan.id), { x, z, radius, heading, id, name } = plan;
+      return [{ id, name, radius, at: new THREE.Vector3(x, estate ? estate.y : flat ? 0 : id === 'trois-gouttes' ? land.court.at.y : land.height(x, z), z), heading: flat || plan.kind === 'town' ? 0 : heading, silhouette: own.silhouette, skyline: own.skyline, body: own.body, load: own.load, beside: own.beside, poses: own.poses?.(canton), reach: { body: own.reach?.body ?? 260, near: own.reach?.near ?? 200, show: own.reach?.show } }];
     })];
     for (const site of this.list) this.standing.set(site.id, { site, far: null, body: null, near: null, coming: new Set(), gap: Infinity });
     this.group.name = 'sites';
@@ -132,7 +138,7 @@ export class Sites {
     for (const one of this.standing.values()) {
       const { site, coming } = one, { reach } = site, seen = Math.hypot(eye.x - site.at.x, eye.z - site.at.z) - site.radius, gap = one.gap = Math.min(seen, Math.hypot(focus.x - site.at.x, focus.z - site.at.z) - site.radius);
       const wanted = (what: 'body' | 'near', there: boolean) => gap < reach[what] * (there ? 1.35 : 1);
-      if (site.silhouette && !one.far && !coming.has('far')) this.make(one, 'far', site.silhouette, true);
+      if (site.skyline) { if (!one.far && !one.blank && !coming.has('far')) void this.raise(one, site.skyline); } else if (site.silhouette && !one.far && !coming.has('far')) this.make(one, 'far', site.silhouette, true);
       if (site.body) {
         if (gap < Sites.AHEAD && one.far) void this.mason.draw(site.body, false, site.poses);
         if (wanted('body', !!one.body) && !(one.near && !site.beside && gap < (reach.show ?? Infinity))) { if (!one.body && !coming.has('body')) this.make(one, 'body', site.body, false); } else if (one.body) { one.body.dispose(); one.body = null; }
@@ -162,6 +168,11 @@ export class Sites {
       one[form] = prefab;
     });
   }
+  private async raise(one: Standing, name: string): Promise<void> {
+    const { site, coming } = one;
+    coming.add('far');
+    try { const far = await Skyline.fetch(name, this.paints.wall, site.at, site.heading); this.group.add(far.group); one.far = far; } catch (error) { one.blank = true; console.warn(String(error)); } finally { coming.delete('far'); }
+  }
   private async load(one: Standing): Promise<void> {
     const { site, coming } = one;
     coming.add('near');
@@ -179,7 +190,7 @@ export class Sites {
     this.update(0);
     let whole = !this.loading;
     for (const { site, far, body, near, coming, gap, lost } of this.standing.values()) {
-      if (coming.size || (site.silhouette && !far) || (site.body && gap < site.reach.body && !body) || (site.load && gap < site.reach.near && !near && !lost)) whole = false;
+      if (coming.size || (site.silhouette && !site.skyline && !far) || (site.body && gap < site.reach.body && !body) || (site.load && gap < site.reach.near && !near && !lost)) whole = false;
       body?.touch(this.canton.stage.focus, true);
       near?.settle?.();
     }

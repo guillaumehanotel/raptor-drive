@@ -42,7 +42,7 @@ export class Line {
 
 const SQUARE = 64, REACH = 72; // m
 /** Banks: m down, or up, for each metre away from the road. */
-const FILL = 0.5, CUT = 1.35;
+const FILL = 0.5, CUT = 1.35, SHEER = 3.4;
 const RANK: Record<RoadKind, number> = { rail: 0, track: 1, road: 2, main: 3 };
 
 /** All the roads of the canton, and what they do to the ground. No three.js here: the threads that build the ground read it too. */
@@ -87,7 +87,7 @@ export class RoadMap {
       if (span === 1) continue;
       if (span === 2) { if (step <= 4 && gap < road.half + 1.5) h = Math.min(h, y); continue; }
       const flat = road.half + (road.rank > 1 ? 2.6 : 1) + (step > 2 ? step * 0.75 : 0), out = Math.max(0, gap - flat), round = out * out / (out + 5); // the edge of a bank is worn
-      const least = y - 0.03 - FILL * round, most = y - 0.03 + CUT * round;
+      const least = y - 0.03 - (road.plan.sheer ? SHEER : FILL) * round, most = y - 0.03 + CUT * round;
       h = h < least ? least : h > most ? most : h;
     }
     for (const r of RAMPS) {

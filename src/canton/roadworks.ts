@@ -24,6 +24,8 @@ export function buildRoads(height: (x: number, z: number) => number): RoadLine[]
     };
     on(plan.from, 0); on(plan.to, line.length - 1);
     for (const [x, z, y] of level) held.set(Math.round(Math.abs(nearest(line, x, z)[1])), y);
+    // Along a void the ground says nothing: between two heights that are given, a straight slope.
+    if (plan.sheer) { const given = level.map(([x, z]) => Math.round(Math.abs(nearest(line, x, z)[1]))).sort((a, b) => a - b); for (let n = 1; n < given.length; n++) for (let k = given[n - 1] + 1; k < given[n]; k++) held.set(k, held.get(given[n - 1])! + ((held.get(given[n])! - held.get(given[n - 1])!) * (k - given[n - 1])) / (given[n] - given[n - 1])); }
     const marks = spans.map(({ from, to }) => [Math.round(nearest(line, from[0], from[1])[1]), Math.round(nearest(line, to[0], to[1])[1])].sort((a, b) => a - b) as [number, number]), inSpan = (k: number) => marks.some(([a, b]) => k > a - 3 && k < b + 3);
     // The ground along it, seen from a little higher; then the profile that follows it without breaking the back of a truck.
     const bare = line.map(([x, z], k) => { const a = line[Math.max(0, k - 1)], b = line[Math.min(line.length - 1, k + 1)], long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / long, nz = (b[0] - a[0]) / long; return (2 * height(x, z) + height(x + nx * 7, z + nz * 7) + height(x - nx * 7, z - nz * 7)) / 4; });

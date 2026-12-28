@@ -1,6 +1,7 @@
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import * as THREE from 'three';
 import type { Lamp } from '../mesh';
+import type { Tile } from '../tiles';
 
 /** Whoever unpacks may do it at once. */
 await MeshoptDecoder.ready;
@@ -10,10 +11,12 @@ export interface Drawn {
   position: ArrayLike<number>; normal: ArrayLike<number>; tint: ArrayLike<number>; traits: ArrayLike<number>; cavity: ArrayLike<number>;
   index: ArrayLike<number>; marks: ArrayLike<number>; root: ArrayLike<number>;
   readonly count: number;
+  /** Already as the card wants it: made in a thread (src/quarter/sculptor.ts). */
+  made?: { arrays: Record<string, { list: Float32Array | Int8Array | Uint8Array; size: number; whole: boolean }>; index: Uint16Array | Uint32Array; sphere: [number, number, number, number] };
 }
 /** All that a `Model` needs of a `Builder`. */
 export interface Built { solid: Drawn; plants: Drawn; hull: { position: ArrayLike<number>; index: ArrayLike<number> }; lamps: Lamp[] }
-export interface Packed extends Built { solid: Packs; plants: Packs; hull: { position: Float32Array; index: Uint32Array } }
+export interface Packed extends Built { solid: Packs; plants: Packs; hull: { position: Float32Array; index: Uint32Array }; /** The hull in squares, for who builds while somebody drives. */ tiles?: Tile[] }
 export interface Packs extends Drawn { position: Float32Array; normal: Int8Array; tint: Uint8Array; traits: Uint8Array; cavity: Uint8Array; index: Uint32Array; marks: Uint32Array; root: Float32Array }
 
 const MAGIC = 0x4a50434c, VERSION = 1; // « JPCL »

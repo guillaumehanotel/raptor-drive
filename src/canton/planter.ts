@@ -1,6 +1,6 @@
 import { fbm, perlin, random, smoothstep } from '../noise';
 import type { CantonLand } from './land';
-import { FURNITURE, PLACES, SIGNS, WRECKS } from './plan';
+import { FURNITURE, OUTSKIRTS, PLACES, SIGNS, WRECKS } from './plan';
 import type { Line } from './roads';
 
 /** Everything that stands in the canton by the thousand. Its shapes are in `models.ts`. */
@@ -35,7 +35,8 @@ export class Planter {
   /** m of free ground between a thing and the closest road. */
   private free(x: number, z: number): number { let gap = 70; for (const o of this.land.roads.around(x, z)) gap = Math.min(gap, o.gap - o.road.half); return gap; }
   private taken(x: number, z: number, margin: number): boolean {
-    for (const p of PLACES) { const reach = (p.id === 'corolle' ? 1290 : p.flat ?? (p.id === 'trois-gouttes' ? 58 : 0)) + margin; if ((p.x - x) ** 2 + (p.z - z) ** 2 < reach * reach) return true; }
+    for (const p of PLACES) { const reach = (p.kind === 'town' ? p.radius + 12 : p.flat ?? (p.id === 'trois-gouttes' ? 58 : 0)) + margin; if ((p.x - x) ** 2 + (p.z - z) ** 2 < reach * reach) return true; }
+    if (x * x + z * z < 1500 * 1500) for (const lot of OUTSKIRTS) if ((lot.x - x) ** 2 + (lot.z - z) ** 2 < (20 + margin) ** 2) return true;
     return false;
   }
 

@@ -1,5 +1,6 @@
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 import * as THREE from 'three';
+import { paced } from '../architecture/pace';
 import { MOONLIT, VOLUME_GLSL, type Mood } from '../architecture/material';
 import { CLOUDS, CLOUD_SHADE_GLSL } from '../clouds';
 import { dimSun } from '../ground';
@@ -281,11 +282,17 @@ const CASTS = 3, SHADED = 80;
 interface Drawing { mesh: THREE.Mesh<THREE.InstancedBufferGeometry>; slots: THREE.InstancedBufferAttribute }
 await MeshoptSimplifier.ready;
 const cast = function (this: THREE.Mesh) { this.geometry.drawRange.count = Infinity; }, hide = function (this: THREE.Mesh) { this.geometry.drawRange.count = 0; };
-/** The same shape on the same points, with the triangles that count. */
-function plainer(from: THREE.InstancedBufferGeometry, error: number): THREE.InstancedBufferGeometry {
-  const g = new THREE.InstancedBufferGeometry(), points = from.attributes.position.array as Float32Array, [index] = MeshoptSimplifier.simplify(Uint32Array.from(from.index!.array), points, 3, 0, error, ['ErrorAbsolute', 'Permissive', 'Prune']);
-  for (const [name, attribute] of Object.entries(from.attributes)) g.setAttribute(name, attribute);
-  return g.setIndex(new THREE.BufferAttribute(Uint16Array.from(index), 1));
+/** Of a shape: its points, and the triangles that count at each distance. Worked out once, whatever the number of crowds. */
+const cuts = new Map<Shape, { from: THREE.InstancedBufferGeometry; lists: Uint16Array<ArrayBuffer>[] }>();
+/** One step of that work, a few ms; true when nothing is left. A hat or a basket is little: the first two are the same. */
+function carve(key: Shape): boolean {
+  const one = cuts.get(key);
+  if (!one) { if (!shapes.has(key)) sculpt(key); else cuts.set(key, { from: sculpt(key).geometry(), lists: [] }); return false; }
+  const { from, lists } = one, body = key in SPECIES, errors = [body ? 0 : 0.002, ...(body ? WORN : SMALL)], error = errors[lists.length];
+  if (error === undefined) return true;
+  const full = from.index!.array;
+  lists.push(Uint16Array.from(error ? MeshoptSimplifier.simplify(Uint32Array.from(full), from.attributes.position.array as Float32Array, 3, 0, error, ['ErrorAbsolute', 'Permissive', 'Prune'])[0] : full));
+  return lists.length === errors.length;
 }
 
 /** All the people of a place: one drawing for each kind, whatever their number. */
@@ -312,12 +319,21 @@ export class Crowd {
   add(life: Life): Person { if (this.people.length >= ROOM) throw new Error('Too many people'); const person = new Person(life, this.people.length); dyes(person.cast, this.data, (person.slot * WIDE + BONES * 3) * 4); person.at.y = life.after?.at.y ?? life.stops[0].at[2] ?? this.height(person.at.x, person.at.z, 1e4); this.people.push(person); return person; }
   remove(person: Person): void { person.out = false; }
 
+  /** Everybody's shape before they are seen, a little per image: for a place that is reached without a loading screen. */
+  async prepare(): Promise<void> {
+    const wanted = new Set<Shape>();
+    for (const { cast: { kind, costume }, holds, life: { stops } } of this.people) for (const one of [kind, holds, costume.hat, costume.pack, ...stops.map(({ holds: thing }) => thing)]) if (one) wanted.add(one);
+    for (const key of wanted) { while (!(await paced(() => carve(key)))); await paced(() => this.drawings(key)); }
+  }
   private drawings(key: Shape): Drawing[] {
     let entry = this.meshes.get(key);
     if (!entry) {
-      const whole = sculpt(key).geometry(), body = key in SPECIES;
-      // A hat or a basket is little: the first two are the same.
-      entry = [body ? whole : plainer(whole, 0.002), ...(body ? WORN : SMALL).map((error) => plainer(whole, error))].map((geometry, level) => {
+      while (!carve(key));
+      const { from, lists } = cuts.get(key)!, points = Object.entries(from.attributes).map(([name, a]) => [name, new THREE.BufferAttribute(a.array, a.itemSize, a.normalized)] as const);
+      entry = lists.map((list, level) => {
+        const geometry = new THREE.InstancedBufferGeometry();
+        for (const [name, attribute] of points) geometry.setAttribute(name, attribute);
+        geometry.setIndex(new THREE.BufferAttribute(list, 1));
         const slots = new THREE.InstancedBufferAttribute(new Float32Array(ROOM), 1).setUsage(THREE.DynamicDrawUsage), mesh = new THREE.Mesh(geometry, this.material);
         geometry.setAttribute('person', slots);
         mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = level === CASTS;

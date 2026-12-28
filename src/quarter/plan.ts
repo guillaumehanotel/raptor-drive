@@ -127,6 +127,20 @@ export function townLand(x: number, z: number): number {
 
 /** m from the tower within which the land is this one, and no other. */
 export const TOWN = 262;
+/** The roads of the country that come to the gate, kept free of houses and trees: x, z. North: down to the gate. Round: from there around the ring, and away to the south. */
+export const APPROACHES: { north: readonly (readonly [number, number])[]; round: readonly (readonly [number, number])[] } = {
+  north: [[-30, -1290], [20, -1150], [18, -980], [-30, -800], [-68, -620], [-66, -460], [-37, -330], [-6.7, -255.4]],
+  round: [[-46, -356], [50, -345], [180, -292], [290, -185], [336, -20], [306, 150], [205, 280], [85, 352], [12, 450], [-10, 700], [0, 1000]],
+};
+/** m from the middle of the closest of them, no more than `most`. */
+export function approach(x: number, z: number, most = 60): number {
+  let best = most;
+  for (const list of [APPROACHES.north, APPROACHES.round]) for (let k = 1; k < list.length; k++) {
+    const [ax, az] = list[k - 1], dx = list[k][0] - ax, dz = list[k][1] - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    best = Math.min(best, Math.hypot(x - ax - t * dx, z - az - t * dz));
+  }
+  return best;
+}
 /** What the water does to the earth: gardens on the hill, fields around the ring, thinner and thinner. Linear colour, then its share. */
 export function soil(x: number, z: number): [r: number, g: number, b: number, share: number] | null {
   const r = Math.hypot(x, z);

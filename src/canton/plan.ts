@@ -5,6 +5,8 @@
  * Metres. x to the east, z to the south, (0, 0) at the foot of the collector of La Corolle, y = 0 at its feet: the frame
  * of src/cities/corolla.ts. A heading is `Math.atan2(x, z)`: 0 looks south.
  */
+import { APPROACHES } from '../quarter/plan';
+
 export type P2 = readonly [x: number, z: number];
 
 /** Where La Corolle stands on the finite map (public/realms/carrefour.json): the two frames only differ by this. */
@@ -27,6 +29,8 @@ export const BASIN: readonly Height[] = [
 /** The high ground, between the crest and the steps. */
 export const HIGH: readonly Height[] = [
   [900, -2700, 172, 500], [1400, -2640, 164, 420], [1700, -3200, 118], [200, -2700, 118, 420], [2600, -2200, 82, 700], [3300, -1700, 78], [1900, -900, 88], [2100, 300, 66], [2600, 900, 42], [3400, -3200, 94], [2900, -5200, 98], [3700, -6400, 104], [1300, -4100, 78, 700], [400, -3600, 70], [-500, -2900, 74],
+  // The plateau Les Balcons is cut in.
+  [1750, -3900, 114, 520],
   [-1700, -4300, 52, 900], [-1700, -3100, 58], [-3600, -4300, 66], [-3300, -2600, 78], [-4900, -5000, 88], [-4800, -2600, 104], [200, -5600, 92], [1500, -6600, 122], [-2200, -6700, 104], [-4600, -7200, 126], [3000, -8300, 132], [0, -8600, 150], [-6000, -9000, 150],
 ];
 /** The plains of the east: the garage on its bench, the salt, the relay, the dunes. */
@@ -58,6 +62,9 @@ export const CANYON_WALL = 78;
 /** The dry river that came out of it. x, z, m of half width. It runs at the level of what is around, `deep` m lower. */
 export const RIVER = { deep: 4.6, points: [[3330, -40, 60], [3750, 420, 34], [4350, 640, 30], [4900, 560, 26], [5450, 500, 26], [6050, 760, 32], [6800, 880, 40], [7600, 1250, 50], [9600, 1500, 60]] as const };
 
+/** The gorge of Les Balcons, from the edge of the town to the canyon: same columns. In the town itself the land is that of src/cliff/plan.ts. */
+export const GORGE: readonly (readonly [x: number, z: number, y: number, half: number])[] = [[2060, -4012, 14.5, 26], [2230, -4030, 14.5, 30], [2430, -4085, 14.6, 34], [2640, -4120, 14.8, 40], [2890, -4150, 15, 40]];
+
 /** Ground dead flat under an old lake. `turn`: of its long axis, from the south to the east. */
 export interface Lake { id: string; name: string; x: number; z: number; long: number; wide: number; turn: number; y: number }
 export const LAKES: readonly Lake[] = [
@@ -84,7 +91,7 @@ export const MESAS: readonly Mesa[] = [
   { id: 'soeur-1', x: 7060, z: -1870, r: 46, h: 118, talus: 3.2, cut: 0.2 },
   { id: 'soeur-2', x: 7185, z: -1790, r: 38, h: 96, talus: 3.2, cut: 0.2 },
   { id: 'soeur-3', x: 7160, z: -1950, r: 30, h: 72, talus: 3.4, cut: 0.2 },
-  { id: 'ile', x: 5530, z: -2020, r: 60, h: 27, long: 1.8, turn: 1.1, talus: 0.8 },
+  { id: 'ile', x: 5520, z: -1600, r: 60, h: 27, long: 1.8, turn: 1.1, talus: 0.8 },
   // Around the relay.
   { id: 'veilleur', x: 4330, z: -1230, r: 105, h: 142, long: 1.3, turn: 2.2, talus: 1.5 },
   { id: 'gardien', x: 6560, z: -80, r: 210, h: 190, long: 1.4, turn: 0.8, tiers: 2, talus: 1.2, cut: 0.4 },
@@ -164,6 +171,8 @@ export interface RoadPlan {
   /** Begins or ends on another one, whose height it takes there. */
   from?: string;
   to?: string;
+  /** Along a void: held by a wall, no bank of rubble under it. */
+  sheer?: boolean;
 }
 export const ROADS: readonly RoadPlan[] = [
   {
@@ -171,9 +180,9 @@ export const ROADS: readonly RoadPlan[] = [
     id: 'grande-route', name: 'La Grande Route', kind: 'main',
     points: [
       [6900, -9700], [6750, -8600], [6350, -7500], [6060, -6500], [5760, -5700], [5560, -5050], [5400, -4500], [5330, -3950], [5480, -3350], [5760, -2700], [6010, -2000], [6090, -1350], [5930, -760], [5560, -360], [5000, -190], [4450, -300], [4020, -700], [3700, -1230], [3400, -1700], [3050, -2060], [2760, -2230], [2380, -2390], [2020, -2580], [1650, -2690], [1300, -2590], [1010, -2370],
-      [760, -2170], [545, -2075], [440, -1930], [395, -1800], [220, -1705], [-60, -1675], [-300, -1590], [-320, -1470], [-150, -1385], [-12, -1290], [0, -1120],
+      [760, -2170], [545, -2075], [440, -1930], [395, -1800], [220, -1705], [-60, -1675], [-300, -1590], [-320, -1470], [-150, -1385], ...APPROACHES.north,
     ],
-    level: [[5760, -5700, 65], [6010, -2000, 12.4], [5000, -190, 25], [3050, -2060, 84], [2760, -2230, 85.5], [2380, -2390, 91], [1650, -2690, 140], [1300, -2590, 156], [1010, -2370, 149.5], [-12, -1290, 2.2], [0, -1120, 0.2]],
+    level: [[5760, -5700, 65], [6010, -2000, 12.4], [5000, -190, 25], [3050, -2060, 84], [2760, -2230, 85.5], [2380, -2390, 91], [1650, -2690, 140], [1300, -2590, 156], [1010, -2370, 149.5], [-30, -1290, 2.2], [20, -1150, 0.2], [-6.7, -255.4, 10.03]],
     spans: [
       { kind: 'arch', id: 'pont-des-midis', name: 'Le pont des Midis', from: [2925, -2142], to: [2590, -2303] },
       { kind: 'tunnel', id: 'tunnel-de-la-crete', name: 'Le tunnel de la Crête', from: [1150, -2487], to: [1004, -2366] },
@@ -186,7 +195,12 @@ export const ROADS: readonly RoadPlan[] = [
     spans: [{ kind: 'dam', id: 'barrage', name: 'Le barrage qui avait soif', from: [3010, -5265], to: [2590, -5215] }],
   },
   { id: 'route-blanche', name: 'La route Blanche', kind: 'road', from: 'route-du-barrage', points: [[-60, -3250], [-500, -3200], [-1100, -3180], [-1800, -3290], [-2500, -3560], [-3100, -3980], [-3629, -4300], [-4200, -4550], [-4900, -5000], [-6800, -5900]] },
-  { id: 'route-de-poste-9', name: 'La route de Poste 9', kind: 'road', points: [[0, 1120], [0, 1290], [60, 1700], [250, 2200], [420, 2800], [330, 3500], [60, 4100], [-5, 4500], [100, 6400]], level: [[0, 1120, 0.2], [0, 1290, 1.5]] },
+  { id: 'route-de-poste-9', name: 'La route de Poste 9', kind: 'road', from: 'grande-route', points: [...APPROACHES.round, [0, 1290], [60, 1700], [250, 2200], [420, 2800], [330, 3500], [60, 4100], [-5, 4500], [100, 6400]], level: [[0, 1290, 1.5]] },
+  // Between two needles, then along the edge of the gorge: the void is only seen at the last bend.
+  { id: 'route-des-balcons', name: 'La route des Balcons', kind: 'road', from: 'grande-route', points: [[2020, -2580], [1890, -2740], [1790, -2960], [1765, -3200], [1810, -3420], [1890, -3590], [2010, -3700], [2150, -3745], [2260, -3805], [2288, -3885], [2235, -3946], [2160, -3964], [2080, -3964]], level: [[2080, -3964, 113.95], [2120, -3964, 113.95], [2160, -3964, 114], [2235, -3946, 114.3]], sheer: true },
+  { id: 'route-du-couchant', name: 'La route du Couchant', kind: 'road', to: 'route-du-barrage', points: [[1420, -3842], [1385, -3828], [1335, -3796], [1255, -3735], [1160, -3684], [1030, -3655], [880, -3685], [720, -3775], [560, -3857]], level: [[1420, -3842, 113.95], [1385, -3828, 113.95], [1335, -3796, 113.95]], sheer: true },
+  { id: 'route-du-port', name: 'La route du Port', kind: 'road', from: 'grande-route', points: [[6066, -1700], [5880, -1772], [5640, -1838], [5470, -1908], [5404, -2000], [5387, -2062], [5393.6, -2122]], level: [[5393.6, -2122, 12.2], [5404, -2000, 12.3]] },
+  { id: 'chemin-des-barques', name: 'Le chemin des Barques', kind: 'track', from: 'route-du-port', to: 'raccourci-du-sel', points: [[5470, -1908], [5300, -1880], [5100, -1915], [4930, -1890], [4800, -1900]] },
   {
     id: 'piste-des-postiers', name: 'La piste des Postiers', kind: 'track', from: 'grande-route', to: 'route-de-poste-9',
     points: [[5190, -230], [5230, 60], [5240, 300], [5250, 560], [5480, 900], [5900, 1180], [6180, 1520], [6000, 1950], [5500, 2150], [4900, 2080], [4300, 2000], [3760, 1960], [3250, 1720], [2800, 1420], [2320, 1160], [1830, 900], [1560, 520], [1420, 60], [1400, 420], [1330, 900], [1000, 1350], [500, 1500], [40, 1560]],
@@ -202,7 +216,8 @@ export const ROADS: readonly RoadPlan[] = [
   { id: 'saut-de-la-crete', name: 'Le saut de la Crête', kind: 'track', from: 'grande-route', to: 'chemin-de-ronde', points: [[1650, -2690], [1760, -2380], [1980, -2000], [2130, -1500], [2150, -1050], [2130, -640], [1985, -432], [1740, -405], [1560, -420], [1385, -400]] },
   { id: 'chemin-du-moulin', name: 'Le chemin du Moulin', kind: 'track', from: 'piste-des-postiers', to: 'fond-du-canyon', points: [[3760, 1960], [3700, 1500], [3900, 1000], [3800, 440]] },
   { id: 'raccourci-du-sel', name: 'Le raccourci du Sel', kind: 'track', from: 'route-du-barrage', to: 'grande-route', points: [[4600, -5020], [4560, -4500], [4620, -3900], [4560, -3300], [4640, -2600], [4800, -1900], [4950, -1300], [5250, -700], [5560, -360]] },
-  { id: 'chemin-du-garage', name: 'Chez Pete', kind: 'track', from: 'grande-route', points: [[5662, -5380], [5700, -5405], [5760, -5420], [5815, -5428]] },
+  // It passes before the door, as the yard wants it (src/home/plan.ts, ROAD).
+  { id: 'chemin-du-garage', name: 'Chez Pete', kind: 'track', from: 'grande-route', to: 'grande-route', points: [[5752, -5675], [5782, -5590], [5808, -5519], [5813.7, -5479.1], [5820.7, -5429.6], [5827.6, -5380.1], [5822, -5325], [5765, -5255], [5690, -5225], [5608, -5190]], level: [[5813.7, -5479.1, 66], [5820.7, -5429.6, 66], [5827.6, -5380.1, 66]] },
   { id: 'voie-du-midi', name: 'La voie du Midi', kind: 'rail', points: [[2840, -5120], [2690, -4680], [2860, -4140], [2628, -3600], [2532, -3050], [2752, -2560], [2726, -2150], [2528, -1600], [2668, -1060], [2950, -600], [3290, -90], [3700, 380], [4300, 560], [4900, 470], [5500, 410], [6100, 660], [6900, 800], [7700, 1180], [9300, 1420]] },
 ];
 
@@ -222,9 +237,11 @@ export type PlaceKind = 'home' | 'relay' | 'town' | 'village' | 'works' | 'story
 /** `flat`: m around which the ground is levelled, at `y` if it is given. */
 export interface PlacePlan { id: string; name: string; kind: PlaceKind; x: number; z: number; heading: number; radius: number; flat?: number; y?: number; about: string }
 export const PLACES: readonly PlacePlan[] = [
-  { id: 'garage', name: 'Le garage de Pete', kind: 'home', x: 5838, z: -5432, heading: deg(-82), radius: 60, flat: 34, about: 'Sur sa banquette, au pied de la Dent : de la porte on voit les Marches et, derrière, le haut du collecteur.' },
+  { id: 'garage', name: 'Le garage de Pete', kind: 'home', x: 5838, z: -5432, heading: deg(-82), radius: 60, flat: 52, y: 66, about: 'Sur sa banquette, au pied de la Dent : de la porte on voit les Marches, et la plaine jusqu’au sel.' },
   { id: 'trois-gouttes', name: 'Les Trois-Gouttes', kind: 'relay', x: 4992, z: -217, heading: deg(8), radius: 64, about: 'Le premier relais à sec, au débouché du Miroir.' },
-  { id: 'corolle', name: 'La Corolle', kind: 'town', x: 0, z: 0, heading: Math.PI, radius: 1210, about: 'La capitale, au fond de sa cuvette, cachée de tout l’est par la Crête.' },
+  { id: 'corolle', name: 'La Corolle', kind: 'town', x: 0, z: 0, heading: Math.PI, radius: 900, y: 0, about: 'La capitale, au fond de sa cuvette, cachée de tout l’est par la Crête.' },
+  { id: 'balcons', name: 'Les Balcons', kind: 'town', x: 1750, z: -3900, heading: Math.PI / 2, radius: 330, y: 76, about: 'Une gorge du plateau, ses maisons pendues aux deux parois et la route entre elles.' },
+  { id: 'port-a-sec', name: 'Port-à-Sec', kind: 'town', x: 5400, z: -2250, heading: 0, radius: 250, y: 12, about: 'Sur la rive ouest du Miroir : un cargo sur ses bers, un marché sous sa coque.' },
   { id: 'arrose-toi', name: 'Arrose-Toi', kind: 'village', x: 960, z: -4190, heading: deg(20), radius: 110, flat: 80, about: 'Le deuxième village, sur la rive de ce qui fut le Lac Blanc.' },
   { id: 'pneu-creve', name: 'Pneu-Crevé', kind: 'relay', x: 5290, z: -4120, heading: deg(100), radius: 45, flat: 34, about: 'Le premier arrêt en descendant du garage, au carrefour du barrage.' },
   { id: 'ombre-payante', name: 'L’Ombre Payante', kind: 'relay', x: -3600, z: -4350, heading: deg(-25), radius: 45, flat: 34, about: 'À l’ouest du Lac Blanc, contre son rocher.' },
@@ -238,12 +255,14 @@ export const PLACES: readonly PlacePlan[] = [
 /** Where one stops to look. `sees`: what must show from there, checked by the tool. */
 export interface Lookout { id: string; name: string; x: number; z: number; sees: string[] }
 export const LOOKOUTS: readonly Lookout[] = [
-  { id: 'seuil', name: 'Le seuil du garage', x: 5790, z: -5450, sees: ['corolle', 'pneu-creve'] },
+  { id: 'seuil', name: 'Le seuil du garage', x: 5790, z: -5450, sees: ['proue', 'pneu-creve'] },
   { id: 'miroir', name: 'La rive du Miroir', x: 5420, z: -3420, sees: ['soeur-1', 'enclume'] },
-  { id: 'relais', name: 'Le parking du relais', x: 5030, z: -180, sees: ['corolle', 'veilleur'] },
+  { id: 'relais', name: 'Le parking du relais', x: 5030, z: -180, sees: ['veilleur', 'gardien'] },
   { id: 'pont', name: 'Le milieu du pont', x: 2760, z: -2230, sees: ['train', 'enseigne'] },
   { id: 'balcon', name: 'Le balcon de la Crête', x: 960, z: -2330, sees: ['corolle', 'table-ouest'] },
   { id: 'barrage', name: 'La crête du barrage', x: 2800, z: -5240, sees: ['chapeau', 'gradins'] },
+  { id: 'gorge', name: 'Le bord de la gorge', x: 2284, z: -3900, sees: ['balcons'] },
+  { id: 'greve', name: 'La grève de Port-à-Sec', x: 5760, z: -1804, sees: ['port-a-sec', 'soeur-1'] },
   { id: 'col', name: 'Le col du Saut', x: 1965, z: -432, sees: ['corolle', 'table-ouest'] },
 ];
 
@@ -274,7 +293,7 @@ export const FURNITURE: readonly Furniture[] = [
   { kind: 'pipe', road: 'grande-route', from: [5400, -3620], to: [5900, -640], side: 1, off: 15, keep: 0.94 },
   // (Over the bridge it hangs on the parapet.)
   { kind: 'pipe', road: 'grande-route', from: [4600, -240], to: [1420, -2640], side: 1, off: 14, keep: 0.95 },
-  { kind: 'pipe', road: 'grande-route', from: [880, -2262], to: [-330, -1500], side: 1, off: 11.5 },
+  { kind: 'pipe', road: 'grande-route', from: [880, -2262], to: [-50, -390], side: 1, off: 11.5 },
   { kind: 'pipe', road: 'route-du-barrage', from: [2480, -5180], to: [1300, -4260], side: -1, off: 12 },
   { kind: 'pipe', road: 'route-du-barrage', from: [600, -3900], to: [-70, -2750], side: -1, off: 12 },
   { kind: 'poles', road: 'grande-route', from: [6750, -8600], to: [5560, -5050], side: 1, off: 17 },
@@ -307,6 +326,10 @@ export const SIGNS: readonly Sign[] = [
   { road: 'grande-route', at: [4350, -370], side: 1, style: 'way', lines: ['Pont des Midis  3', 'La Corolle  7'] },
   { road: 'grande-route', at: [3560, -1450], side: -1, style: 'bill', off: 18, lines: ['GARDEZ L’EAU', 'Elle vous garde'] },
   { road: 'grande-route', at: [3010, -2085], side: 1, style: 'name', lines: ['Pont des Midis', 'Hauteur : beaucoup'] },
+  { road: 'grande-route', at: [2110, -2530], side: 1, style: 'way', lines: ['Les Balcons  2', 'La Corolle  5'] },
+  { road: 'route-des-balcons', at: [2160, -3964], side: 1, style: 'name', lines: ['Les Balcons', 'Attention à la marche'] },
+  { road: 'grande-route', at: [5990, -2060], side: 1, style: 'way', lines: ['Port-à-Sec  1', 'Marée : aucune'] },
+  { road: 'route-du-port', at: [5470, -1908], side: 1, style: 'name', lines: ['Port-à-Sec'] },
   { road: 'grande-route', at: [1700, -2690], side: 1, style: 'way', lines: ['Tunnel de la Crête', 'Allumez vos feux'] },
   { road: 'grande-route', at: [-200, -1640], side: 1, style: 'name', lines: ['La Corolle', '312 âmes, 1 arbre'] },
   { road: 'route-du-barrage', at: [3300, -5300], side: 1, style: 'name', lines: ['Le barrage', 'Vide, attention'] },

@@ -4,6 +4,7 @@ import { dimSun } from '../ground';
 import { linkSky } from '../sky';
 import { BREEZE } from '../wind';
 import { type Lamp } from './mesh';
+import { rows } from './pace';
 import { SKINS, SKIN_GLSL, loadSkins, skinSide } from './skins';
 import type { VolumeOrder } from './volume';
 
@@ -42,8 +43,8 @@ export class Mood {
     const cell = Math.max(wanted, Math.cbrt(((max[0] - min[0]) * (max[1] - min[1]) * (max[2] - min[2])) / 7e6), Math.max(max[0] - min[0], max[2] - min[2]) / 500);
     const size = min.map((low, c) => Math.max(4, Math.ceil((max[c] - low) / cell))) as [number, number, number], [nx, ny, nz] = size;
     let land: Float32Array | null = null;
-    if (ground) { land = new Float32Array(nx * nz); for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) land[k * nx + i] = ground(min[0] + (i + 0.5) * cell, min[2] + (k + 0.5) * cell); }
-    const order: VolumeOrder = { min: min as [number, number, number], size, cell, position: Float32Array.from(position), index: Uint32Array.from(index), ground: land, lamps: Float32Array.from(lamps.flatMap(({ at, reach, level }) => [at.x, at.y, at.z, reach, level])) };
+    if (ground) { const own = land = new Float32Array(nx * nz); await rows(nz, (k) => { for (let i = 0; i < nx; i++) own[k * nx + i] = ground(min[0] + (i + 0.5) * cell, min[2] + (k + 0.5) * cell); }); }
+    const order: VolumeOrder = { min: min as [number, number, number], size, cell, position: new Float32Array(position), index: new Uint32Array(index), ground: land, lamps: Float32Array.from(lamps.flatMap(({ at, reach, level }) => [at.x, at.y, at.z, reach, level])) };
     const worker = new Worker(new URL('./volume.worker.ts', import.meta.url), { type: 'module' });
     const data = await new Promise<Uint8Array>((done, fail) => { worker.onmessage = (e) => done(e.data); worker.onerror = (e) => fail(new Error(e.message)); worker.postMessage(order, [order.position.buffer, order.index.buffer, order.lamps.buffer, ...(land ? [land.buffer] : [])]); }).finally(() => worker.terminate());
     await loadSkins(); // whoever waits for the light also waits for the paint

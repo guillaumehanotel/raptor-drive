@@ -1,20 +1,9 @@
 import * as THREE from 'three';
 import type { Belt } from '../adventure/tools';
-import { buildGarage } from '../garage';
-import { loadRealm } from '../realm';
 import { Relay } from '../relay';
 import type { Action } from '../labs/actions';
 import type { Stage } from '../labs/stage';
 import type { Kit, Near } from './sites';
-
-/** The garage of Pete: its door, its lift, its map. */
-export async function home({ stage, site, canton, frame }: Kit): Promise<Near> {
-  await frame();
-  const garage = buildGarage(stage, { at: site.at, heading: site.heading, realm: loadRealm().catch(() => null), open: true, ground: (x, z) => canton.country.land.height(x, z) });
-  // (Its light takes some seconds to be worked out, in a thread: it comes over the walls once it is there.)
-  void garage.ready;
-  return { dispose: () => garage.dispose() };
-}
 
 /** Les Trois-Gouttes: dry until somebody brings its water back. Its work is kept, and the sand goes down on the land too. */
 export async function threeDrops({ stage, canton, mason, gear, memory, frame }: Kit): Promise<Near> {

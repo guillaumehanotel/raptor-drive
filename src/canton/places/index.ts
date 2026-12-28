@@ -4,7 +4,6 @@ import * as relay from '../../relay/draw';
 import { noonTrain, sunkenPost, upsideDownMill, waterYourself } from './stories';
 import { outskirts } from './outskirts';
 import { flatTyre, rootsBistro, shadeForSale } from './stops';
-import { townFar } from './town-far';
 
 /** What a place needs to know of the land to be drawn. */
 export type Poses = readonly number[][];
@@ -15,7 +14,6 @@ export type Poses = readonly number[][];
 export const DRAWINGS: Record<string, (b: Builder, poses: Poses) => void> = {
   garage: (b) => garage.building(b),
   relay: (b) => relay.bones(b),
-  town: (b) => townFar(b),
   'flat-tyre': (b) => flatTyre(b),
   shade: (b) => shadeForSale(b),
   bistro: (b) => rootsBistro(b),

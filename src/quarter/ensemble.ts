@@ -1,11 +1,14 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
-import { unpack, type Packed } from '../architecture/clay/pack';
+import type { Packed } from '../architecture/clay/pack';
 import { plantMaterial, wallMaterial, type Mood } from '../architecture/material';
 import type { Lamp } from '../architecture/mesh';
 import { Model } from '../architecture/model';
+import { paced } from '../architecture/pace';
+import { solidify, tiles } from '../architecture/tiles';
 import { Crowd, type Person } from '../folk/crowd';
 import type { Dweller } from './house';
+import { sculpt } from './sculptor';
 import { Throng } from './throng';
 
 const HOME = `${import.meta.env.BASE_URL}models/quarter/`;
@@ -14,7 +17,7 @@ const NEAR = 20, LEAVE = 24, FETCH = 60;
 /** m: what is longer than this sharpens by lengths, not as a whole. */
 const CELL = 14;
 /** A model sculpted beforehand, by the name of its file. */
-export const fetchModel = async (name: string): Promise<Packed> => { const answer = await fetch(`${HOME}${name}.bin`); if (!answer.ok) throw new Error(`Modèle absent : ${name}`); return unpack(new Uint8Array(await answer.arrayBuffer())); };
+export const fetchModel = (name: string): Promise<Packed> => sculpt(`${HOME}${name}.bin`);
 
 /** The three of them: close, away, on the skyline. */
 export const fetchAll = (name: string) => Promise.all(['', '.far', '.low'].map((away) => fetchModel(name + away)));
@@ -61,10 +64,16 @@ export class Ensemble {
   protected readonly parts: Part[] = [];
   private gone = false;
   private readonly still: RAPIER.Collider[] = [];
-  private readonly baked: { position: number[]; index: number[]; lamps: Lamp[] } = { position: [], index: [], lamps: [] };
+  /** What holds the solids of the parts, and of the floors. */
+  private readonly bodies: RAPIER.RigidBody[] = [];
+  private readonly baked: { list: { position: ArrayLike<number>; index: ArrayLike<number>; at: THREE.Matrix4 }[]; lamps: Lamp[] } = { list: [], lamps: [] };
 
-  /** `level`: where one stands, for the people. */
-  constructor(readonly mood: Mood, readonly world: RAPIER.World, level: (x: number, z: number, y: number) => number) {
+  /** The eye in the frame of the town, when that one is set down somewhere else than at the origin of the world. */
+  private readonly inner = new THREE.PerspectiveCamera();
+  /** `level`: where one stands, for the people. `origin`: where the zero of the town is in the world; it is never turned. */
+  constructor(readonly mood: Mood, readonly world: RAPIER.World, level: (x: number, z: number, y: number) => number, readonly origin = new THREE.Vector3()) {
+    this.group.position.copy(origin);
+    this.group.updateMatrixWorld(true);
     this.materials = { wall: wallMaterial(mood), plant: plantMaterial(mood) };
     this.throng = new Throng(mood, this.materials);
     this.crowd = new Crowd(mood, level);
@@ -72,24 +81,36 @@ export class Ensemble {
   }
 
   /** A solid that belongs to no part: a floor, a bed of water. */
-  stop(shape: RAPIER.ColliderDesc): void { this.still.push(this.world.createCollider(shape)); }
+  stop(shape: RAPIER.ColliderDesc): void { const { x, y, z } = shape.translation, { origin } = this; this.still.push(this.world.createCollider(shape.setTranslation(x + origin.x, y + origin.y, z + origin.z))); }
+
+  /** A floor, square by square: for one of thousands of faces. In the frame of the town. */
+  async pave(position: ArrayLike<number>, index: ArrayLike<number>): Promise<void> { const all = await paced(() => tiles(position, index)); await solidify(this.world, this.stand(this.origin), all, () => this.gone); }
+  private stand({ x, y, z }: THREE.Vector3, turn = new THREE.Quaternion()): RAPIER.RigidBody { const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, y, z).setRotation(turn)); this.bodies.push(body); return body; }
+
+  /** The camera as the town sees it: what `crowd.update` wants. The same one when the town is at the origin. */
+  eye(camera: THREE.Camera): THREE.Camera {
+    const { inner, origin } = this;
+    if (!origin.lengthSq()) return camera;
+    inner.position.copy(camera.position).sub(origin); inner.quaternion.copy(camera.quaternion);
+    inner.projectionMatrix.copy(camera.projectionMatrix); inner.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+    inner.matrixWorldInverse.makeTranslation(origin).premultiply(camera.matrixWorldInverse); inner.matrixWorld.copy(inner.matrixWorldInverse).invert();
+    return inner;
+  }
 
   /** Sets a part down. `sharp`: whether `<name>.bin` is fetched for whoever comes close, over `<name>.far.bin`; else only `<name>.bin` is. `reach`: m, half its size, 0 to measure it. */
   async part(name: string, at: THREE.Vector3, yaw = 0, { sharp = true, reach = 0, solid = true, lit = true }: { sharp?: boolean; reach?: number; /** Stops people and wheels. */ solid?: boolean; /** Counts in the light under the roofs. */ lit?: boolean } = {}): Promise<Part> {
-    const file = sharp ? `${name}.far` : name, packed = await fetchModel(file), far = new Model(packed, this.mood, this.materials), group = far.group;
+    const file = sharp ? `${name}.far` : name, packed = await fetchModel(file), far = await paced(() => new Model(packed, this.mood, this.materials)), group = far.group;
     group.position.copy(at); group.rotation.y = yaw;
     this.group.add(group);
-    if (solid) far.solidify(this.world);
     group.updateMatrixWorld(true);
+    if (solid && packed.tiles?.length && !this.gone) await solidify(this.world, this.stand(group.getWorldPosition(new THREE.Vector3()), group.getWorldQuaternion(new THREE.Quaternion())), packed.tiles, () => this.gone);
     // What the light is worked out from.
     if (lit) {
-    const first = this.baked.position.length / 3, p = packed.solid.position, v = new THREE.Vector3();
-    for (let k = 0; k < p.length; k += 3) { v.set(p[k], p[k + 1], p[k + 2]).applyMatrix4(group.matrixWorld); this.baked.position.push(v.x, v.y, v.z); }
-    for (const k of packed.solid.index) this.baked.index.push(first + k);
+    this.baked.list.push({ position: packed.solid.position, index: packed.solid.index, at: group.matrixWorld.clone() });
     for (const { at: spot, reach: r, level } of packed.lamps) this.baked.lamps.push({ at: spot.clone().applyMatrix4(group.matrixWorld), reach: r, level });
     }
-    const sphere = (group.children[0] as THREE.Mesh).geometry.boundingSphere!, part: Part = { name, group, middle: reach ? at.clone() : sphere.center.clone().applyMatrix4(group.matrixWorld), reach: reach || sphere.radius, far, sharp, asked: !sharp, done: !sharp, slices: new Map() };
-    this.slice(part, far, 'far');
+    const sphere = (group.children[0] as THREE.Mesh).geometry.boundingSphere!, part: Part = { name, group, middle: reach ? at.clone().add(this.origin) : sphere.center.clone().applyMatrix4(group.matrixWorld), reach: reach || sphere.radius, far, sharp, asked: !sharp, done: !sharp, slices: new Map() };
+    await paced(() => this.slice(part, far, 'far'));
     this.parts.push(part);
     return part;
   }
@@ -101,15 +122,21 @@ export class Ensemble {
   }
   /** The light under the arches. Once, before the first image. `ground`: the floor, where the sky starts. */
   async bake(ground: (x: number, z: number) => number, cell = 0.32): Promise<void> {
-    const { position, index, lamps } = this.baked;
-    await this.mood.bake(position, index, lamps, ground, cell);
-    this.baked.position = []; this.baked.index = []; this.baked.lamps = [];
+    const { baked: { list, lamps }, origin } = this, position = new Float32Array(list.reduce((sum, one) => sum + one.position.length, 0)), index = new Uint32Array(list.reduce((sum, one) => sum + one.index.length, 0));
+    let points = 0, faces = 0;
+    for (const { position: p, index: own, at: { elements: m } } of list) await paced(() => {
+      const first = points / 3;
+      for (let k = 0; k < p.length; k += 3) { const x = p[k], y = p[k + 1], z = p[k + 2]; position[points++] = m[0] * x + m[4] * y + m[8] * z + m[12]; position[points++] = m[1] * x + m[5] * y + m[9] * z + m[13]; position[points++] = m[2] * x + m[6] * y + m[10] * z + m[14]; }
+      for (let k = 0; k < own.length; k++) index[faces++] = first + own[k];
+    });
+    await this.mood.bake(position, index, lamps, (x, z) => ground(x - origin.x, z - origin.z) + origin.y, cell);
+    this.baked.list = []; this.baked.lamps = [];
   }
 
   /** Once per image: who is close is drawn with everything. */
   watch(camera: THREE.Camera): void {
     const eye = camera.position;
-    this.throng.update(camera);
+    this.throng.update(this.eye(camera));
     for (const part of this.parts) {
       if (!part.sharp) continue;
       if (!part.asked && part.middle.distanceTo(eye) - part.reach < FETCH) { part.asked = true; void this.sharpen(part); }
@@ -143,7 +170,7 @@ export class Ensemble {
   private async sharpen(part: Part): Promise<void> {
     const packed = await fetchModel(part.name);
     if (this.gone) return;
-    this.slice(part, new Model(packed, this.mood, this.materials), 'near');
+    await paced(() => { if (!this.gone) this.slice(part, new Model(packed, this.mood, this.materials), 'near'); });
     part.done = true;
   }
   /** Of what is drawn now, before what the eye does not see is left out. */
@@ -153,6 +180,7 @@ export class Ensemble {
     this.gone = true;
     for (const { far } of this.parts) far.dispose(this.world);
     for (const one of this.still.splice(0)) this.world.removeCollider(one, false);
+    for (const one of this.bodies.splice(0)) this.world.removeRigidBody(one);
     this.parts.length = 0;
     this.group.removeFromParent();
     this.group.traverse((o) => { if (!(o instanceof THREE.Mesh)) return; o.geometry.dispose(); if (o instanceof THREE.InstancedMesh) o.dispose(); for (const one of Array.isArray(o.material) ? o.material : [o.material]) one.dispose(); });

@@ -5,7 +5,7 @@ import { Model } from '../architecture/model';
 
 /** m up to which each of the three models is drawn, the second less far for what is small; the shadows only reach the first two. */
 const REACH = [20, 72] as const, SMALL = 5, SOON = 52, SHADED = 60;
-interface Kind { places: Float32Array; middle: THREE.Vector3; radius: number; levels: THREE.InstancedMesh[][] }
+interface Kind { places: Float32Array; middle: THREE.Vector3; radius: number; /** What stops people, of one of them. */ hull: Packed['hull']; levels: THREE.InstancedMesh[][] }
 const frustum = new THREE.Frustum(), view = new THREE.Matrix4(), ball = new THREE.Sphere();
 
 /** What a town has by the hundred: only what is before the eye is drawn, each copy with the model its distance asks for. */
@@ -33,8 +33,11 @@ export class Throng {
       this.group.add(some);
       return some;
     }));
-    this.kinds.push({ places: list, middle: sphere.center, radius: sphere.radius * 1.15, levels });
+    this.kinds.push({ places: list, middle: sphere.center, radius: sphere.radius * 1.15, hull: models[0].hull, levels });
   }
+
+  /** For what makes them solid around whoever goes by: bumps.ts. */
+  get solids(): readonly Pick<Kind, 'places' | 'radius' | 'hull'>[] { return this.kinds; }
 
   /** Once per image; does nothing while the eye rests. */
   update(camera: THREE.Camera): void {
