@@ -11,6 +11,7 @@ const base = args.find((a) => a.startsWith('http')) ?? `http://127.0.0.1:${PORT}
 if (shots) mkdirSync(shots, { recursive: true });
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), browser = await launchOnCard(), page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage(), errors = [], start = Date.now();
 await page.addInitScript(() => { window.WebSocket = class { addEventListener() {} send() {} close() {} }; });
+await page.addInitScript((late) => { let last = 0; window.__played = 0; const tick = (t) => { window.__played += Math.min(late, t - last); last = t; requestAnimationFrame(tick); }; requestAnimationFrame(tick); }, 100);
 page.on('pageerror', (e) => errors.push(e.stack.split('\n').slice(0, 4).join(' | ')));
 class Fail extends Error {}
 const need = (now, what) => { if (!now) throw new Fail(what); return now; }, wait = (ms) => page.waitForTimeout(ms);
@@ -19,13 +20,14 @@ const need = (now, what) => { if (!now) throw new Fail(what); return now; }, wai
 const SEEN = () => {
   const { stage, stage: { hero, vehicle }, canton } = window.__lab, own = ({ x, y, z }) => [x, y, z], [x, y, z] = own(hero.driving ? vehicle.chassis.translation() : hero.character.at), v = hero.driving ? vehicle.chassis.linvel() : hero.character.velocity, box = document.getElementById('lab-action');
   const { spot, rail, ...seen } = canton.sites.near('train')?.seen ?? { absent: true }, look = stage.camera.getWorldDirection(stage.camera.position.clone());
-  return { ...seen, run: seen.gone, drive: seen.speed, x, y, z, vy: v.y, speed: Math.hypot(v.x, v.z), state: hero.state, grounded: hero.character.grounded, carried: hero.character.carry.length() > 0.1, yaw: hero.camera.yaw, camera: own(stage.camera.position), pitch: Math.asin(look.y), heading: vehicle.drawnHeading, truck: own(vehicle.chassis.translation()),
+  return { ...seen, played: window.__played ?? 0, run: seen.gone, drive: seen.speed, x, y, z, vy: v.y, speed: Math.hypot(v.x, v.z), state: hero.state, grounded: hero.character.grounded, carried: hero.character.carry.length() > 0.1, yaw: hero.camera.yaw, camera: own(stage.camera.position), pitch: Math.asin(look.y), heading: vehicle.drawnHeading, truck: own(vehicle.chassis.translation()),
     goal: document.getElementById('goal').textContent, act: box.hidden ? '' : box.textContent.trim(), said: document.getElementById('talk')?.textContent ?? '' };
 };
 /** A place along the rail, `off` m to its right, the side of the cliff; a place in a car. */
 const R = (s, off) => page.evaluate(([s, off]) => __lab.canton.sites.near('train').seen.rail(s, off), [s, off]), C = (...p) => page.evaluate((p) => __lab.canton.sites.near('train').seen.spot(...p), p);
 const read = () => page.evaluate(SEEN);
-const until = async (what, limit, each) => { const end = Date.now() + limit; for (;;) { const now = await read(); if (what(now)) return now; if (Date.now() > end) return null; if (each) await each(now); await wait(30); } };
+// Limits count the time of the game, not of the clock: a machine with much to do draws few images, and the game waits for it.
+const until = async (what, limit, each) => { let first = null; const end = Date.now() + limit * 6; for (;;) { const now = await read(); first ??= now.played; if (what(now)) return now; if (now.played - first > limit || Date.now() > end) return null; if (each) await each(now); await wait(30); } };
 const picture = async (name) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png` }); };
 
 // ---- Hands
@@ -83,7 +85,10 @@ const cabin = async () => {
   }
   await door('driving').catch(async () => { console.log('  la portière ne s’est pas ouverte du premier coup', JSON.stringify(await page.evaluate(() => document.body.className))); await door('driving'); });
 };
-const bumper = async (label) => { const { truck: [x, , z], heading: h } = await read(); await walk(x + 3.3 * Math.sin(h) + 0.8 * Math.cos(h), z + 3.3 * Math.cos(h) - 0.8 * Math.sin(h), { near: 0.8, stop: (n) => /Prendre le câble|Enrouler/.test(n.act) }); if (label) { await act(label); if (!await until((n) => n.tied.some(([held]) => held === 'hand'), 1500)) { console.log('  câble pas en main : deuxième essai'); await act(label); need(await until((n) => n.tied.some(([held]) => held === 'hand'), 1500), 'le câble ne vient pas en main'); } } };
+const bumper = async (label) => { const { truck: [x, , z], heading: h } = await read(); const stop = (n) => /Prendre le câble|Enrouler/.test(n.act), to = (ahead, side, set) => walk(x + ahead * Math.sin(h) + side * Math.cos(h), z + ahead * Math.cos(h) - side * Math.sin(h), { near: 0.8, stop, hop: true, ...set });
+  // By one flank of the truck or the other when a rock he has pulled there stands before it.
+  for (const [ahead, side] of [[3.3, 0.8], [2.2, 1.9], [2.2, -1.9]]) { if (await to(ahead, side, { limit: 7000 }).then(async () => stop(await read()), () => false)) break; await to(1, side < 0 ? -4.5 : 4.5, { near: 1.2, limit: 4000 }).catch(() => {}); }
+  need(stop(await read()), 'le treuil du camion est hors de portée'); if (label) { await act(label); if (!await until((n) => n.tied.some(([held]) => held === 'hand'), 1500)) { console.log('  câble pas en main : deuxième essai'); await act(label); need(await until((n) => n.tied.some(([held]) => held === 'hand'), 1500), 'le câble ne vient pas en main'); } } };
 const HEADING = 0.52, MEM = { met: true }, CLEAR = { ...MEM, clear: true, fallen: [[2683, 13.8, -2726, 0, 0, 0, 1], [2690, 13.8, -2722, 0, 0, 0, 1], [2688, 13.8, -2728, 0, 0, 0, 1], [2686, 13.5, -2718, 0, 0, 0, 1]] };
 const STEPS = [
   { name: 'rocks', at: { drive: [2590, -30, [2552, -9]] }, async run() {
@@ -157,7 +162,7 @@ const STEPS = [
     need(await until((n) => n.steam, 12000), 'la chaudière ne chauffe pas'); await wait(400); await picture('steam');
   } },
   { name: 'depart', at: { car: [1, 0, 0, 2.8], memory: { ...CLEAR, upright: true, moulds: true, arm: true, steam: true } }, async run() {
-    await inCar(1, 0, 4.2); await inCar(1, 0, 5.6, { near: 0.5 }); await inCar(0, 0, -4.4, { near: 0.5 }); await inCar(0, -0.4, -3.5, { near: 0.4 });
+    const low = (await C(1, 0, 2.2, 0))[1]; await inCar(1, 0, 4.2, { stop: (n) => n.y < low }); await inCar(1, 0, 5.6, { near: 0.5 }); await inCar(0, 0, -4.4, { near: 0.5 }); await inCar(0, -0.4, -3.5, { near: 0.4 });
     await picture('cab'); await act('Tirer le sifflet');
     need(await until((n) => n.phase === 'run' && n.drive > 1.5, 8000), 'il ne part pas'); await wait(200); await picture('leaves');
     need(await until((n) => n.run > 60 && n.carried, 20000), 'Pete n’est pas emmené'); await picture('aboard');

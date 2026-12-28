@@ -162,7 +162,7 @@ export class Character {
       controller.setNormalNudgeFactor(1e-4);
     }
     // A hair closer than the skin to the flank of a plank, it meets that plank twenty times over and gives nothing back, even to go away from it or along it.
-    if (wasGrounded && this.leapt <= 0 && Math.hypot(want.x, want.z) > 0.3 * dt && Math.hypot(moved.x, moved.z) < 0.1 * Math.hypot(want.x, want.z) && this.leaves()) moved.copy(this.goal).sub(this.middle);
+    if (wasGrounded && this.leapt <= 0 && Math.hypot(want.x, want.z) > 0.3 * dt && Math.hypot(moved.x, moved.z) < 0.1 * Math.hypot(want.x, want.z) && (this.leaves() || this.mounts())) moved.copy(this.goal).sub(this.middle);
     at.add(moved);
     real.copy(moved).divideScalar(dt).sub(carry);
 
@@ -205,6 +205,22 @@ export class Character {
       const { shape } = other, t = other.translation(), r = other.rotation(), then = whole.contactShape(goal, UPRIGHT, shape, t, r, 0.1);
       if (then && then.distance < 1.5 * SKIN && then.distance < (whole.contactShape(middle, UPRIGHT, shape, t, r, 0.2)?.distance ?? 0.2) - 1e-4) return false;
     }
+    return !this.world.intersectionWithShape(goal, UPRIGHT, this.whole, EXCLUDE_SENSORS, SEEN, this.collider, this.body, this.meets);
+  }
+
+  /** `goal`, from `middle`: up the edge of a low step he leans on, on something that could move, where Rapier meets that edge twenty times over too (tools/check-riser.mjs). True if there is room. */
+  private mounts(): boolean {
+    const { controller, middle, goal, at, want } = this;
+    let rise = 0;
+    for (let i = Math.min(8, controller.numComputedCollisions()) - 1; i >= 0; i--) {
+      const { x, y, z } = controller.computedCollision(i)!.normal1;
+      if (y < 0.62) return false;
+      rise = Math.max(rise, -(want.x * x + want.z * z) / y);
+    }
+    if (rise <= 0 || rise > GROUND.step) return false;
+    middle.set(at.x, at.y + HALF, at.z);
+    goal.copy(middle);
+    goal.x += want.x; goal.y += rise + 0.002; goal.z += want.z;
     return !this.world.intersectionWithShape(goal, UPRIGHT, this.whole, EXCLUDE_SENSORS, SEEN, this.collider, this.body, this.meets);
   }
 

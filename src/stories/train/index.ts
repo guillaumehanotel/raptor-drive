@@ -383,16 +383,18 @@ class LastTrain extends Tale {
     }
     this.cross();
   }
-  /** From one platform to the next, car five leaning: the openings of their rails do not face each other, he is brought before the one he goes to. */
+  /** Before a door, or the opening from one platform to the next (car five leaning, the two do not face each other): he is brought to the middle of the one he goes to, not held by its post. */
   private cross(): void {
     const { hero } = this.stage, { at } = hero.character, sin = Math.sin(hero.walk.heading), cos = Math.cos(hero.walk.heading);
     let closest = 1.1, x = 0, one: Car | null = null;
     for (const car of this.cars) {
       if (car.k < 2) continue;
-      const p = car.local(this.sight.set(at.x, at.y + 0.6, at.z), this.other), end = Math.sign(p.z), gap = CAR.end - 0.06 - Math.abs(p.z), ahead = end * (sin * Math.sin(car.yaw) + cos * Math.cos(car.yaw));
+      const p = car.local(this.sight.set(at.x, at.y + 0.6, at.z), this.other), end = Math.sign(p.z), ahead = end * (sin * Math.sin(car.yaw) + cos * Math.cos(car.yaw));
       if (p.y < 1.2 || p.y > 3 || Math.abs(p.x) > 1 || Math.abs(ahead) < 0.6) continue;
-      const left = gap * Math.sign(ahead); // m to go before the rail, less than none once it is behind him
-      if (left > -0.25 && left < closest) { closest = left; x = p.x; one = car; }
+      for (const plane of [CAR.end - 0.06, CAR.half]) {
+        const left = (plane - Math.abs(p.z)) * Math.sign(ahead); // m to go before it, less than none once it is behind him
+        if (left > -0.25 && left < closest) { closest = left; x = p.x; one = car; }
+      }
     }
     if (!one || Math.abs(x) < 0.14) return;
     const pace = -Math.sign(x) * Math.min(1.6, 5 * Math.abs(x));
