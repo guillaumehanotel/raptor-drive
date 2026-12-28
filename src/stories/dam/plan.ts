@@ -75,7 +75,7 @@ export const RINGS: readonly P3[] = [[11.6, -4.4, 46.4], [11.6, -5, 16.2], [12.4
 export const MOUTHS: readonly P3[] = [[17.2, -46, -30.25], [17.2, -46, -56.75], [17.2, -46, 56.75]];
 export const LAKE_LEVEL = { dry: -56, full: -43 } as const;
 /** Of the river: the lowest ground of the canyon, east of the rail then along it. */
-export const RIVER: readonly [number, number][] = [[23, 0], [34, 6], [52, 24], [78, 40], [108, 62], [140, 82], [176, 92], [214, 100], [252, 112], [292, 128], [330, 150], [372, 167], [402, 178], [428, 190]];
+export const RIVER: readonly [number, number][] = [[23, 0], [34, 6], [52, 24], [78, 40], [108, 62], [140, 82], [176, 92], [214, 100], [252, 112], [292, 128], [330, 150], [374, 163], [405, 170], [431, 182]];
 /** What the low mouths throw finds its own way to it. */
 export const BROOKS: readonly (readonly [number, number])[][] = [[[29, -57], [32, -44], [33, -31], [32, -18], [31, -8], [33, 2]], [[29, 57], [38, 51], [48, 46], [60, 42], [74, 38]]];
 

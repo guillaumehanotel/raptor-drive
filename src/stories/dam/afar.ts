@@ -13,7 +13,7 @@ export const REACH = 14; // m, of what a mouth throws
 /** Water that falls: `line` its middle, `wide` m. How far it is and how near its edge are in its paint (src/architecture/material.ts). */
 export function falling(b: Builder, line: readonly P3[], wide: (t: number) => number, side: P3 = [0, 0, 1]): void {
   const way = curve([...line], 16);
-  b.sheet((u, v) => { const q = v * (way.length - 1), i = Math.min(way.length - 2, q | 0), f = q - i, w = (u - 0.5) * wide(v), belly = 0.16 * wide(v) * Math.cos((u - 0.5) * Math.PI); return [way[i][0] + (way[i + 1][0] - way[i][0]) * f + side[0] * w + side[2] * belly, way[i][1] + (way[i + 1][1] - way[i][1]) * f, way[i][2] + (way[i + 1][2] - way[i][2]) * f + side[2] * w + side[0] * belly]; }, 10, 18, 0.005, FALL, BACK, (u, v) => (Math.round(v * 255) << 16) | (Math.round(Math.abs(u - 0.5) * 2 * 255) << 8));
+  b.sheet((u, v) => { const q = v * (way.length - 1), i = Math.min(way.length - 2, q | 0), f = q - i, w = (u - 0.5) * wide(v), belly = 0.16 * wide(v) * Math.cos((u - 0.5) * Math.PI); return [way[i][0] + (way[i + 1][0] - way[i][0]) * f + side[0] * w + side[2] * belly, way[i][1] + (way[i + 1][1] - way[i][1]) * f, way[i][2] + (way[i + 1][2] - way[i][2]) * f + side[2] * w + side[0] * belly]; }, 10, 18, 0.005, FALL, BACK, (u, v) => (Math.round(v * 255) << 16) | (Math.round(Math.abs(u - 0.5) * 2 * 255) << 8) | Math.round(6 + u * 249));
 }
 
 /** The dam as the whole canton sees it, and its water once it is back: for src/canton/works.ts, from the start. */
@@ -67,8 +67,9 @@ export class Afar {
   /** On the ground of the canyon, always going down. */
   private river(b: Builder): void {
     // It ends in a pond, where the floor of the canyon stops going down.
-    const wide = (k: number) => (k > 128 ? (3.4 + 9.6 * Math.sin((Math.min(1, (k - 128) / 9) * Math.PI) / 2)) * Math.sqrt(Math.max(0.0004, 1 - (Math.max(0, k - 138) / 12) ** 2)) : 3.6 + 1.2 * Math.sin(k * 0.23) + 0.9 * Math.sin(k * 0.61 + 1) + (k < 14 ? 2.4 * (1 - k / 14) : 0));
+    const wide = (k: number) => (k > 132 ? (3.4 + 6.8 * Math.sin((Math.min(1, (k - 132) / 7) * Math.PI) / 2)) * Math.sqrt(Math.max(0.0004, 1 - (Math.max(0, k - 140) / 10) ** 2)) : 3.6 + 1.2 * Math.sin(k * 0.23) + 0.9 * Math.sin(k * 0.61 + 1) + (k < 14 ? 2.4 * (1 - k / 14) : 0));
     const rows = this.bed(RIVER, 150, wide, 0.2);
+    for (const one of rows.slice(131)) one.level = rows[130].level; // the pond is level, and its own banks are its shore
     for (const { x, z, wide: w, level, sx, sz } of rows) this.banks.push({ at: new THREE.Vector3(x, level, z), wide: w, side: new THREE.Vector3(sx, 0, sz) });
     this.lay(b, rows);
   }
@@ -100,6 +101,8 @@ export class Afar {
     const put = (kind: keyof typeof lists, k: number, s: number, off: number, size: number) => {
       const { at, wide, side } = banks[k], x = at.x + side.x * s * (wide + off), z = at.z + side.z * s * (wide + off), y = this.ground(x, z);
       if (Math.hypot(x - 59, z - 9.4) < 6 || Math.hypot(x - 62, z - 3) < 5 || x < 30 || (kind !== 'reeds' && free(x, z))) return;
+      // The train passes there.
+      const p = this.frame.out(x, 0, z); if (this.land.roads.around(p.x, p.z).some(({ gap }) => gap < (kind === 'poplar' ? 6 : 4.5))) return;
       if (y < at.y - 0.5 || y > at.y + 3.5) return;
       lists[kind].push({ at: new THREE.Vector3(x, y - 0.05, z), turn: dice(k * 3 + s) * 6.28, size, from: k / banks.length });
       if (kind === 'poplar') this.trunks.push(new THREE.Vector3(x, y, z));
