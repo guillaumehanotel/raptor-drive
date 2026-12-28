@@ -126,3 +126,50 @@ Je prévoirais une transition progressive sur environ 1,5 à 2,5 km.
 J’aimerais également que les différentes entrées de la ville offrent des expériences distinctes. L’arrivée par les exploitations agricoles serait radicalement différente de celle par les quartiers industriels ou par une route descendant des montagnes.
 
 La Corolle doit donner l’impression d’être une civilisation entière qui a poussé autour d’une source d’eau. C’est cette logique qui lui donnera une identité architecturale, sociale et narrative propre.
+
+## Cinq planches de fabrication
+
+Notes et images générées par IA, 28 décembre 2026. À donner comme références de fabrication, en complément des trois panoramas urbains. Les notes visaient la « V17 » ; ce numéro a été pris le même jour par l’onglet Laboratoires.
+
+### 1. Architecture résidentielle
+
+Huit habitations, de la caravane aménagée à la villa bourgeoise.
+
+![Huit habitations : maison d’adobe, caravane, maison à escalier, maison à serre, maison à terrasses, citerne habitée, maison à toit collecteur, villa à arcades](villes-vegetales/kit-habitations.png)
+
+### 2. Architecture commerciale
+
+Huit établissements aux silhouettes distinctes.
+
+![Huit établissements : boulangerie, poste, atelier, primeur, station-service, hôtel, bains, saloon](villes-vegetales/kit-boutiques.png)
+
+### 3. Kit architectural modulaire
+
+Vingt éléments de façade réutilisables.
+
+![Vingt modules de façade : portes, fenêtres, balcons, escaliers, arcade, angle, auvents et citerne](villes-vegetales/kit-facades.png)
+
+### 4. Mobilier urbain
+
+Équipements hydrauliques, enseignes, mobilier et accessoires.
+
+![Vanne, fontaine, citernes, bancs, lampadaire, enseignes illustrées, pompe, charrette, étal, panneaux et barrière](villes-vegetales/kit-accessoires.png)
+
+### 5. Construction progressive
+
+La boulangerie en cinq étapes. Cette planche est particulièrement importante pour Claude : elle illustre précisément la progression attendue entre un volume géométrique élémentaire et un bâtiment abouti.
+
+![La boulangerie : volume simple, ouvertures, matières, store et eau, puis four allumé et accessoires](villes-vegetales/kit-boulangerie-etapes.png)
+
+### La signature de JPL
+
+Des éléments récurrents donnent une véritable cohérence artistique :
+
+- Le cuivre oxydé turquoise.
+- Les collecteurs en forme de feuilles.
+- Les canalisations bleu cobalt et leurs vannes jaunes.
+- Les soubassements en terre cuite.
+- Les motifs géométriques du poncho de Pete.
+- Les enseignes illustrées sans texte.
+
+Il faudra conserver une certaine liberté dans les proportions et les palettes, pour éviter que toutes les villes ressemblent à La Corolle.
