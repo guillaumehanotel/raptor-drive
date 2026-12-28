@@ -114,7 +114,15 @@ export function layGround(shader: THREE.WebGLProgramParametersWithUniforms, mood
             float cover = smoothstep(rise - 0.06, rise + 0.2, grains * 1.25 - 0.12 + 0.22 * (grit - 0.5));
             Skin dune = skinAt(SAND, vec2(2.6), vec2(0.0));
             ground = mix(ground, uSand * dune.tone.r * 2.0 * (0.9 + 0.2 * broad.g), cover * 0.94);
-            floorLean = mix(floorLean, dune.push * 0.6 * smoothstep(0.35, 0.9, grains), cover);
+            floorLean = mix(floorLean, dune.push * 0.6 * smoothstep(0.35, 0.9, grains), cover);${trodden ? `
+            {
+              // The sand of the gate has been walked in: steps, gravel the wind has bared, two dark furrows with a pale edge.
+              Skin coarse = skinAt(EARTH, vec2(1.15), vec2(0.37));
+              float patchy = texture2D(uNoise, vFloor.zx * 0.11 + 0.6).r, bared = smoothstep(0.44, 0.54, patchy * 0.6 + grit * 0.4), pressed = smoothstep(0.2, 0.6, lay.w), much = cover * smoothstep(0.2, 0.45, grains);
+              ground = mix(ground, ground * mix(1.0, coarse.tone.r * 2.0, 0.7 + 1.5 * bared) * mix(vec3(1.05, 1.01, 0.93), vec3(0.7, 0.54, 0.46), bared), much);
+              ground *= 1.0 - much * (0.46 * pressed - 0.14 * smoothstep(0.04, 0.2, lay.w) * (1.0 - pressed));
+              floorLean += much * (coarse.push * (0.8 + 1.5 * bared) + dune.push * 1.5);
+            }` : ''}
             floorHollow = mix(floorHollow, 1.0, cover);
             floorRough = mix(floorRough, 1.0, cover);
           }

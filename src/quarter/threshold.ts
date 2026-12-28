@@ -43,11 +43,22 @@ function pear(b: Builder, tall: number): void {
 }
 /** Slabs that went their own way before the paving starts; what one passes on the left; the water of the plain that comes in on the right. */
 export function threshold(b: Builder): void {
-  for (let k = 0; k < 34; k++) {
-    const s = -10.5 + 11 * Math.sqrt(b.random()), off = b.between(-7.6, 7.4), size = b.between(0.45, 0.95);
+  for (let k = 0; k < 52; k++) {
+    const s = -14.5 + 15 * Math.sqrt(b.random()), off = b.between(-7.6, 7.4), size = b.between(0.45, 0.95);
     if (rut(s, off) > 0.05 || rut(s, off + size * 0.4) > 0.05 || rut(s, off - size * 0.4) > 0.05) continue;
-    b.at(at(s, off, bed(s, off) - 0.13 + b.between(-0.02, 0.035)), b.random() * 6, () => stone(b, size, 0.2, size * b.between(0.6, 0.9), { ...STONE, color: tinted(b, 0xb98a72, 0.1), wear: 0.3, ghost: true }, { bites: 4, deep: 0.05 }, { error: 0.016 }), b.between(-0.07, 0.07), b.between(-0.07, 0.07));
+    b.at(at(s, off, bed(s, off) - 0.13 + b.between(0.0, 0.06)), b.random() * 6, () => stone(b, size, 0.2, size * b.between(0.6, 0.9), { ...STONE, color: tinted(b, 0xb98a72, 0.1), wear: 0.3, ghost: true }, { bites: 4, deep: 0.05 }, { error: 0.016 }), b.between(-0.07, 0.07), b.between(-0.07, 0.07));
   }
+  // Gravel in handfuls, thicker where the wind bares the ground and at the edge of the ruts, never under the wheels.
+  for (let k = 0; k < 210; k++) {
+    const s = -30 + 30 * b.random() ** 0.8, off = b.between(-1, 1) * (s < TRACK.sand + 9 ? 3.2 : 7.4), many = 2 + Math.floor(b.random() * 6);
+    for (let i = 0; i < many; i++) {
+      const t = s + b.between(-0.5, 0.5), o = off + b.between(-0.5, 0.5), r = 0.02 + 0.06 * b.random() ** 5;
+      if (rut(t, o) > 0.05 || (Math.abs(o - 0.35) < 1.3 && i % 3)) continue;
+      b.at(at(t, o, bed(t, o) + r * 0.15), b.random() * 6, () => b.stamp(`gravel ${Math.floor(b.random() * 6)} ${r > 0.05}`, (one) => { const big = r > 0.05 ? 0.06 : 0.03; one.clay(ellipsoid(big * 1.25, big * 0.72, big).uneven(big * 0.18, big * 1.4, one.random() * 9), { color: tinted(one, one.pick([0xb8674a, 0xa9805c, 0x8f6d58]), 0.14), kind: 'rock', wear: 0.2, ghost: true }, { cell: big * 0.7, error: 0.012 }); }));
+    }
+  }
+  // Dry grass keeps the middle of the track, between the two wheels.
+  for (let k = 0; k < 26; k++) { const s = -40 + 37 * b.random(), o = 0.35 + 0.3 * Math.sin(s * 0.11) + b.between(-0.35, 0.35); tuft(b, at(s, o, bed(s, o)), b.between(0.13, 0.24), b.pick([0xb59a52, 0xa8a05a, 0xc2a868])); }
   // Left: red boulders the frost brought down, a prickly pear, a tyre the sand has half taken.
   const rocks: [s: number, off: number, r: number, up: number][] = [[-10.2, 5.2, 1.25, 0], [-11.9, 4.5, 0.62, 0], [-8.7, 4.7, 0.5, 0], [-9.2, 6.9, 0.9, 0.05], [-13.2, 5.9, 0.45, 0], [-7.7, 5.9, 0.3, 0], [-12.6, 3.7, 0.24, 0], [-20.5, 5.4, 0.8, 0], [-21.6, 4.6, 0.4, 0], [-34, -5.6, 0.7, 0], [-33, -4.9, 0.34, 0], [-44, 5.2, 0.9, 0], [-45.2, 4.4, 0.36, 0], [-57, 5.6, 0.7, 0]];
   for (const [s, off, r, up] of rocks) b.at(at(s, off, up - r * 0.12), b.random() * 6, () => boulder(b, r, RED));
