@@ -60,11 +60,11 @@ function tongue(b: Builder, line: P3[], w: number, heat: number): void {
 /** Logs and embers over the origin, `wide` along x, and three or four tongues that lean together toward the flue; or, when nobody has lit it, ash and one black log. */
 export function hearth(b: Builder, wide: number, tall: number, lit = true): void {
   if (lit) {
-    const lean = (b.random() < 0.5 ? -1 : 1) * 0.16 * wide;
-    // Two behind, wide and red, and two low before them, where it is hottest.
-    for (const [x, h, w, z, heat] of [[-0.05, 0.94, 0.2, -0.16, 0.72], [0.2, 0.64, 0.17, -0.13, 0.62], [-0.24, 0.5, 0.095, -0.03, 0.95], [0.1, 0.4, 0.09, 0.03, 1]]) {
+    const lean = (b.random() < 0.5 ? -1 : 1) * 0.07 * wide;
+    // Three behind, tall and red, and three low before them, where it is hottest.
+    for (const [x, h, w, z, heat] of [[-0.04, 0.96, 0.125, -0.16, 0.62], [0.2, 0.7, 0.1, -0.13, 0.55], [-0.25, 0.6, 0.075, -0.1, 0.6], [0.07, 0.42, 0.06, 0.03, 0.95], [-0.13, 0.32, 0.05, 0.05, 1], [0.32, 0.36, 0.05, -0.02, 0.7]]) {
       const x0 = x * wide, top = tall * h * b.between(0.92, 1.08), q = b.between(-0.04, 0.04), out = Math.sign(x) * 0.05 * wide;
-      tongue(b, [[x0, 0.0, z], [x0 + out * 1.6 + q, top * 0.3, z - 0.02], [x0 * 0.7 + lean * 1.1 - q, top * 0.6, z - 0.05], [x0 * 0.6 + lean * 0.7 + q, top * 0.82, z - 0.08], [x0 * 0.5 + lean * 1.4, top, z - 0.12]], wide * w, heat);
+      tongue(b, [[x0, -0.07, z], [x0 + out * 1.6 + q, top * 0.3, z - 0.02], [x0 * 0.7 + lean * 1.1 - q, top * 0.6, z - 0.05], [x0 * 0.6 + lean * 0.7 + q, top * 0.82, z - 0.08], [x0 * 0.5 + lean * 1.4, top, z - 0.12]], wide * w, heat);
     }
     // What the fire has left between the logs.
     b.at([0, 0.012, 0], 0, () => b.sheet((u, v) => { const a = u * TAU, r = 1 - v; return [Math.cos(a) * r * wide * 0.5, 0.06 * v * (1 + 0.5 * Math.sin(u * 40)), -Math.sin(a) * r * 0.26]; }, 18, 3, 0, { color: 0xffffff, kind: 'lamp', glow: 0.7, ghost: true, front: true }, undefined, (u, v) => (v > 0.6 ? 0xff7a18 : Math.sin(u * 60 + v * 20) > 0 ? 0xd8420c : 0x7a2208)));
