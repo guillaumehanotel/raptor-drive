@@ -273,3 +273,9 @@ export function beam(b: Builder): void {
   for (const q of [-1.9, 0.4, 2.5]) { b.at([q, -y - 0.012, 0], 0, () => b.box(0.14, y * 2 + 0.024, z * 2 + 0.03, metal(0x7a4428, 0.4))); b.at([q, y + 0.01, 0], 0, () => b.lathe([[0.05, 0], [0.05, 0.05], [0, 0.06]], 7, IRON)); }
   b.tube(Array.from({ length: 21 }, (_, n) => { const a = (n / 20) * TAU; return [x - 0.4, Math.cos(a) * 0.29, Math.sin(a) * 0.31] as P3; }), 0.035, 7, metal(HUE.hand, 0.15));
 }
+/** A puff of the kitchen, about 1 m in radius: round heaps, flatter below. */
+export function puff(b: Builder): void {
+  b.reseed(47);
+  const heaps = [ellipsoid(0.72, 0.62, 0.7), ...Array.from({ length: 7 }, (_, k) => { const a = k * 2.4, r = b.between(0.34, 0.52); return ellipsoid(r, r * 0.92, r).at(Math.cos(a) * 0.55, b.between(-0.2, 0.42), Math.sin(a) * 0.55); })], low = new THREE.Color(0xc9b7a2), high = new THREE.Color(0xf6ecda), tone = new THREE.Color();
+  b.clay(fuse(0.1, ...heaps), (_x, y) => ({ color: tone.copy(low).lerp(high, Math.min(1, Math.max(0, y * 0.8 + 0.5))).getHex(), kind: 'plain' }), { cell: 0.11, error: 0.02 });
+}

@@ -12,11 +12,12 @@ import type { Person } from '../../folk/crowd';
 import { fetchModel } from '../../quarter/ensemble';
 import { Tale } from '../tale';
 import { Car, Thing } from './rolling';
-import { CAR, ARM, BAGS, BEAM, CARS, CORD, CRATE, ENGINE, FALL, FILL, HEEL, LEAN, RINGS, ROCKS, RUN, TABLE, TOWER } from './plan';
+import { puffAt, CAR, ARM, BAGS, BEAM, CARS, CORD, CRATE, ENGINE, FALL, FILL, HEEL, LEAN, PLUME, RINGS, ROCKS, RUN, TABLE, TOWER } from './plan';
 
 const UP = new THREE.Vector3(0, 1, 0), EARTH = new THREE.Color(0xc99a63), STEAM = new THREE.Color(0xf4efe6), SOOT = new THREE.Color(0x6a625c), WATER = new THREE.Color(0xbfe3e6);
 type Fallen = [number, number, number, number, number, number, number];
 
+const PUFF = new THREE.Matrix4(), TWIST = new THREE.Quaternion(), BIG = new THREE.Vector3();
 /** The train that stopped for lunch. What is where, and what holds it back: plan.ts. */
 class LastTrain extends Tale {
   private rail!: Line;
@@ -92,6 +93,8 @@ class LastTrain extends Tale {
     const { rail, kit, cars: [engine] } = this, model = async (name: string) => new Model(await fetchModel(`stories.train.${name}`), this.mood, this.materials);
     for (const s of [-1, 1]) { const own = await model('rod'); engine.group.add(own.group); own.group.rotation.y = s > 0 ? 0 : Math.PI; this.rods.push(own.group); }
     if (!kit.memory.get('whistled', false) && !this.left) { this.nest = (await model('nest')).group; engine.group.add(this.nest); this.nest.position.set(0, ENGINE.stack[1] - 0.2, ENGINE.stack[2]); }
+    for (const mesh of (await model('puff')).group.children as THREE.Mesh[]) { const own = new THREE.InstancedMesh(mesh.geometry, mesh.material, PLUME.count); own.frustumCulled = false; own.receiveShadow = true; this.plume.push(own); engine.group.add(own); this.keep(() => own.dispose()); }
+    this.cook();
     const five = this.bags[BAGS.length].thing, open = await model('crate-open');
     this.lids = { shut: [...five.group.children], open: open.group }; five.group.add(open.group); this.lid();
     await kit.frame();
@@ -108,6 +111,17 @@ class LastTrain extends Tale {
         own.customDepthMaterial = mesh.customDepthMaterial; own.castShadow = own.receiveShadow = true; own.computeBoundingSphere();
         this.group.add(own); this.keep(() => own.dispose());
       }
+    }
+  }
+  /** What he cooks is seen from the other end of the canyon. */
+  private readonly plume: THREE.InstancedMesh[] = [];
+  private cook(): void {
+    const { plume, clock } = this, shown = this.phase !== 'run', whole = Math.floor(clock * PLUME.pace), part = clock * PLUME.pace - whole;
+    for (const mesh of plume) {
+      mesh.visible = shown;
+      if (!shown) continue;
+      for (let n = 0; n < PLUME.count; n++) { const [x, y, z, size, turn] = puffAt((n + part) / PLUME.count, n - whole); mesh.setMatrixAt(n, PUFF.compose(this.other.set(x, y, z), TWIST.setFromAxisAngle(UP, turn), BIG.setScalar(size))); }
+      mesh.instanceMatrix.needsUpdate = true;
     }
   }
   private readonly rods: THREE.Object3D[] = []; private nest: THREE.Object3D | null = null; private blown = 0; private lids!: { shut: THREE.Object3D[]; open: THREE.Object3D };
@@ -164,7 +178,7 @@ class LastTrain extends Tale {
     if (this.left) this.stow();
     const { load: { body } } = this.bags[BAGS.length], at = new THREE.Vector3();
     this.crateAt = at; at.copy(body.translation() as THREE.Vector3);
-    this.act({ at, reach: 1.7, weight: 0.4, hold: 0.6, label: 'Ouvrir la caisse', ready: () => !kit.memory.get('moulds', false) && !carry.load && this.phase !== 'run', run: () => this.open() });
+    this.act({ at, reach: 1.7, weight: 0.12, hold: 0.6, label: 'Ouvrir la caisse', ready: () => !kit.memory.get('moulds', false) && !carry.load && this.phase !== 'run', run: () => this.open() });
   }
   private crateAt!: THREE.Vector3;
   /** All of it back where luggage goes, now that the train moves. */
@@ -431,6 +445,7 @@ class LastTrain extends Tale {
   override update(dt: number): void {
     super.update(dt);
     this.clock += dt;
+    this.cook();
     const { uPower, uBounce } = this.mood.uniforms;
     uBounce.value = 1.15; // the red walls send the sun back in by the windows
     if (this.steam) uPower.value = Math.max(uPower.value, 0.5); else uPower.value *= 0.35;

@@ -1,8 +1,9 @@
-import { adobe, vigas } from '../../architecture/clay/masonry';
-import { archway, round } from '../../architecture/clay/sdf';
-import type { Builder, Look, P3 } from '../../architecture/mesh';
+import type { Builder, Look, P2, P3 } from '../../architecture/mesh';
 import * as parts from '../../architecture/parts';
-import { banner, door, HUE, sash, tiles, timber } from './kit';
+import { banner, HUE, timber } from './kit';
+import { PLUME, puffAt } from '../../stories/train/plan';
+import * as POST from '../../stories/post/plan';
+import { write } from '../../relay/letters';
 import { home, IRON, RED, tanks } from './stops';
 
 const WOOD: Look = { color: 0x8a6748, kind: 'wood', wear: 0.25 }, DARK: Look = { color: 0x3c3430, kind: 'metal', wear: 0.35 }, BRASS: Look = { color: 0xc9973f, kind: 'metal', wear: 0.2 };
@@ -23,6 +24,12 @@ function bogie(b: Builder, z: number, r = 0.46): void {
   b.at([0, r, z], 0, () => { b.at([0, -0.05, 0], 0, () => b.box(1.7, 0.3, 2.5, DARK)); for (const dz of [-0.8, 0.8]) for (const s of [-1, 1]) b.at([s * 0.76, 0, dz], 0, () => b.lathe([[0.08, 0.16], [r * 0.8, 0.1], [r * 0.86, 0], [r, 0], [r, -0.12], [r * 0.4, -0.1], [0, -0.1]], 18, IRON), 0, -s * Math.PI / 2); });
 }
 function engine(b: Builder): void {
+  // The smoke of the kitchen: what is seen of it all from the other end of the canyon.
+  b.at([PLUME.from[0], 3.9, PLUME.from[2]], 0, () => b.lathe([[0.09, 0], [0.09, 0.6], [0.19, 0.6], [0, 0.75]], 8, DARK));
+  for (let n = 0; n < PLUME.count; n++) {
+    const [x, y, z, r, turn] = puffAt((n + 0.5) / PLUME.count, n);
+    if (r > 0.1) for (const [dx, dy, dz, own] of [[0, 0, 0, 0.8], [0.5, 0.2, 0.2, 0.6], [-0.4, 0.3, -0.4, 0.62]]) b.at([x + dx * r, y + dy * r, z + dz * r], turn, () => b.lathe([[0, -own * r], [0.7 * own * r, -0.7 * own * r], [own * r, 0], [0.75 * own * r, 0.66 * own * r], [0, own * r]], 8, { color: 0xe9dcc6, kind: 'plain', ghost: true }));
+  }
   b.at([0, 0.9, 0.2], 0, () => b.box(2.3, 0.34, 11.4, RED));
   b.at([0, 2.25, -1.9], 0, () => b.lathe([[0, 0], [1.02, 0], [1.02, 4.9]], 28, { color: 0x2d6276, kind: 'metal', wear: 0.35 }), Math.PI / 2);
   b.at([0, 2.4, 2.95], 0, () => b.lathe([[1.0, 0], [1.07, 0.02], [1.07, 2.6], [0.9, 2.7], [0, 2.75]], 28, DARK), Math.PI / 2);
@@ -60,25 +67,53 @@ function car(b: Builder, k: number): void {
   for (const z of [-half, half]) b.at([0, 1.15, z], 0, () => { for (const x of [-1.1, 1.1]) b.tube([[x, 0, 0], [x, 2.4, 0]], 0.04, 5, IRON); b.tube([[-1.1, 0.95, 0], [1.1, 0.95, 0]], 0.04, 5, BRASS); });
 }
 
-/** La poste engloutie: the sand took the ground floor. The roof, the first windows and the clock are left, all of it leaning. */
+/** La poste engloutie, with the measures of the real one (src/stories/post/plan.ts) brought back from the scale of its place: y 0 is the floor of its hall, the sand comes up to y 7. */
 export function sunkenPost(b: Builder): void {
-  b.at([0, -4.4, 0], 0, () => {
-    adobe(b, {
-      look: { color: 0xead2a4, wear: 0.18 }, reveal: { color: 0xa9764c, wear: 0.2 }, chips: 8, cell: 0.15, soft: 0.09,
-      bodies: [{ w: 17, h: 7.2, d: 10, at: [0, 0, 0], parapet: [0.8, 0.5], worn: 2, batter: 0.2, round: 0.35 }, { w: 5, h: 15, d: 5, at: [5, 0, 1.4], batter: 0.25, round: 0.3, parapet: [0.6, 0.5] }],
-      holes: [...[-6, -3, 0].map((x) => ({ flat: archway(1.4, 2), at: [x, 4.4, 5] as P3, deep: 0.5, frame: [0.16, 0.07] as [number, number] })), { flat: round(1.25, 0, 1.25), at: [5, 11.2, 3.9], deep: 0.35, frame: [0.24, 0.1] }, { flat: archway(1.2, 2), at: [5, 7.6, 3.9], deep: 0.4 }],
-      scars: [{ at: [-7, 5.6, 5], size: 1.7, tall: 0.6 }, { at: [3.6, 9.6, 3.9], size: 1.3, tall: 0.8 }],
+  const arched = (w: number, h: number, y = 0): P2[] => [[-w / 2, y], [w / 2, y], ...Array.from({ length: 9 }, (_, k) => [Math.cos((k / 8) * Math.PI) * (w / 2), y + h - w / 2 + Math.sin((k / 8) * Math.PI) * (w / 2)] as P2)];
+  const yellow: Look = { color: 0xe3ae45, kind: 'plaster', wear: 0.16 }, ivory: Look = { color: 0xf1e0b8, kind: 'plaster', wear: 0.12 }, teal: Look = { color: 0x2f7f78, kind: 'wood', wear: 0.2 }, clay: Look = { color: 0xb4553c, kind: 'terracotta', wear: 0.2 };
+  const { x: wide, z0, z1 } = POST.OUT, { y: ridge, z: mid, slope } = POST.RIDGE, angle = Math.atan(slope), front = z1 + 0.12;
+  b.at([0, 0, 0], 0, () => {
+    const side: P2[] = [[-z1, 3], [-z0, 3], [-z0, POST.roofAt(z0) - 0.2], [-mid, ridge - 0.2], [-z1, POST.roofAt(z1) - 0.2]];
+    b.at([-wide, 0, 0], Math.PI / 2, () => b.slab(side, wide * 2, yellow));
+    for (const s of [-1, 1]) {
+      const long = (s > 0 ? z1 + 0.4 - mid : mid - z0 + 0.1) / Math.cos(angle), rows = b.far ? 5 : 10;
+      b.at([0, ridge, mid], s > 0 ? 0 : Math.PI, () => { for (let k = 0; k < rows; k++) b.at([0, 0.03, ((k + 0.5) / rows) * long], 0, () => b.box(wide * 2 + 0.6, 0.12, long / rows + 0.16, { ...clay, color: [0xb8623c, 0xa8512f, 0xc07048][(k * 2) % 3] }), -0.05); }, angle);
+      b.at([s * (wide + 0.02), 8.05, mid], (s * Math.PI) / 2, () => b.slab(arched(1.1, 1.1, -0.55), 0.05, { color: 0xffd98a, kind: 'glass', glow: 0.3 }));
+    }
+    // The gable, its moulding and the name of the house.
+    const gable: P2[] = [[-3.5, 4], [3.5, 4], [3.5, 8.25], [3.05, 8.5], [2.75, 9.35], [2.1, 9.75], [1.55, 10.55], [0.8, 11.05], [0, 11.2], [-0.8, 11.05], [-1.55, 10.55], [-2.1, 9.75], [-2.75, 9.35], [-3.05, 8.5], [-3.5, 8.25]];
+    b.at([0, 0, front - 1], 0, () => b.slab(gable, 1, yellow));
+    b.tube([...gable.slice(2)].map(([x, y]) => [x * 1.02, y + 0.08, front] as P3), 0.17, 6, ivory);
+    b.at([0, 7.72, front + 0.05], 0, () => { b.slab([[-2.72, 0], [2.72, 0], [2.72, 1.06], [-2.72, 1.06]], 0.12, { color: 0x274f7a, kind: 'metal', wear: 0.25 }); [...'POSTES'].forEach((c, k) => b.at([(k - 2.5) * 0.78, 0.25, 0.125], 0, () => write(b, c, 0.58, 0xf6ead0, 0.17))); });
+    b.at([0, 9.75, front], 0, () => b.lathe([[0.74, 0], [0.7, 0.1], [0, 0.1]], 20, ivory), Math.PI / 2);
+    for (const [x, y, w, h] of [[0, 4.35, 2.5, 2.75], [-4.2, 3.6, 1.5, 3.1], [4.2, 3.6, 1.5, 3.1]]) b.at([x, y, z1 - 0.02], 0, () => { b.slab(arched(w + 0.55, h + 0.28), 0.12, ivory); b.slab(arched(w, h), 0.16, { color: 0xffd98a, kind: 'glass', glow: 0.35 }); });
+    // The lantern on the ridge.
+    const { r, sill, top } = POST.LANTERN;
+    b.at([0, 0, mid + 0.1], Math.PI / 8, () => {
+      b.lathe([[r + 0.16, 8.75], [r + 0.16, sill], [r + 0.3, sill], [r + 0.3, sill + 0.08], [r, sill + 0.08]], 8, ivory);
+      b.lathe([[r, sill], [r, top]], 8, { color: 0xffe3a0, kind: 'glass', glow: 0.35 });
+      for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; b.at([Math.sin(a) * r, sill, Math.cos(a) * r], a, () => b.box(0.2, top - sill, 0.2, teal)); }
+      b.lathe([[r + 0.3, top], [r + 0.3, top + 0.2], [r * 0.97, top + 0.8], [r * 0.62, top + 1.4], [r * 0.2, top + 1.7], [0.16, top + 1.75]], 8, { color: 0x74a99a, kind: 'copper', wear: 0.25 });
+      b.lathe([[0.16, top + 1.7], [0.26, top + 2], [0.08, top + 2.3], [0, top + 2.9]], 8, BRASS);
     });
-    for (const x of [-6, -3, 0]) b.at([x, 4.4, 4.62], 0, () => sash(b, 1.4, 1.7, { lit: 0.25, frame: HUE.slate, bars: [2, 3] }));
-    // The clock has stopped at the hour of the last mail.
-    b.at([5, 12.45, 3.62], 0, () => { b.at([0, 0, 0], 0, () => b.lathe([[1.22, 0], [1.2, 0.06], [0, 0.08]], 32, { color: 0xf2ead9, wear: 0.2 }), Math.PI / 2); for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; b.at([Math.sin(a) * 0.98, Math.cos(a) * 0.98, 0.09], 0, () => b.at([0, 0, 0], 0, () => b.slab([[-0.04, -0.11], [0.04, -0.11], [0.04, 0.11], [-0.04, 0.11]], 0.03, IRON), 0, -a)); } for (const [a, long] of [[2.1, 0.6], [0.5, 0.9]]) b.at([0, 0, 0.12], 0, () => b.slab([[-0.05, -0.12], [0.05, -0.12], [0.03, long], [-0.03, long]], 0.04, DARK), 0, -a); });
-    b.at([5, 15, 1.4], 0, () => { b.lathe([[3.4, 0], [3.3, 0.24], [2, 1.4], [0.5, 2.6], [0.14, 3.6]], 4, { color: HUE.tile, kind: 'terracotta', wear: 0.2 }); b.at([0, 3.5, 0], 0.7, () => { b.tube([[0, 0, 0], [0, 1.4, 0]], 0.05, 5, IRON); b.at([0, 1.2, 0], 0, () => b.slab([[-0.9, -0.3], [0.5, -0.3], [0.9, 0], [0.5, 0.3], [-0.9, 0.3]], 0.06, RED)); }); });
-    b.at([-3, 7, 2.6], 0, () => vigas(b, 10, 9));
-    b.at([-3, 6.6, 5], 0, () => tiles(b, 11, 1.5, 0.6));
-  }, 0.09, 0.11);
-  // Letters that came up with the wind, and the box that still takes them.
-  for (let k = 0; k < 26; k++) b.at([b.between(-13, 10), 0.03 + b.between(0, 0.05), b.between(6, 17)], b.between(0, 6), () => b.box(0.34, 0.02, 0.22, { color: b.pick([0xefe3c6, 0xe8d3ab, 0xdba184]), kind: 'cloth', ghost: true, fine: true }), b.between(-0.2, 0.2), b.between(-0.2, 0.2));
-  b.at([-5.2, 0, 9.6], 0.25, () => { b.box(0.62, 1.25, 0.5, RED, 0.12); b.at([0, 1.25, 0], 0, () => b.lathe([[0.42, 0], [0.36, 0.14], [0, 0.24]], 14, RED)); b.at([0, 0.92, 0.26], 0, () => b.slab([[-0.2, 0], [0.2, 0], [0.2, 0.06], [-0.2, 0.06]], 0.02, DARK)); }, 0, 0.12);
+    // The tower, which gave way on one side: the clock has stopped at the hour of the last mail.
+    const { x, z, w, top: high, dial, r: face, lean } = POST.TOWER, half = w / 2;
+    b.at([x, 6, z], 0, () => {
+      const h = high - 6, d = dial - 6;
+      b.at([0, -2.5, 0], 0, () => b.box(w, h + 2.5, w, yellow));
+      for (const [y, out] of [[d - 1.95, 0.42], [h - 0.42, 0.7]]) b.at([0, y, 0], 0, () => b.box(w + out, 0.38, w + out, ivory));
+      for (let k = 0; k < 4; k++) b.at([0, 0, 0], (k * Math.PI) / 2, () => {
+        b.at([0, 1.6, half], 0, () => b.slab(arched(0.95, 2.1), 0.05, teal));
+        b.at([0, d, half], 0, () => {
+          b.at([0, 0, 0], 0, () => { b.lathe([[face + 0.24, 0], [face + 0.2, 0.18], [face, 0.14]], 24, BRASS); b.lathe([[face, 0.06], [0, 0.08]], 24, { color: 0xf4ead0, wear: 0.15, glow: 0.3 }); }, Math.PI / 2);
+          for (const [long, thick, turn] of [[0.95, 0.1, -(5 / 60) * Math.PI * 2], [0.66, 0.15, -(4.08 / 12) * Math.PI * 2]]) b.at([0, 0, 0.12], 0, () => b.slab([[-thick / 2, -0.15], [thick / 2, -0.15], [thick / 2, long], [-thick / 2, long]], 0.03, DARK), 0, turn);
+          for (let n = 0; n < 12; n++) { const a = (n / 12) * Math.PI * 2; b.at([Math.sin(a) * (face - 0.24), Math.cos(a) * (face - 0.24), 0.09], 0, () => b.slab([[-0.05, -0.14], [0.05, -0.14], [0.05, 0.14], [-0.05, 0.14]], 0.02, DARK), 0, -a); }
+        });
+      });
+      b.at([0, h, 0], Math.PI / 4, () => b.lathe([[(half + 0.75) * 1.414, 0], [(half + 0.7) * 1.414, 0.14], [2.3, 0.75], [1.45, 1.55], [0.7, 2.5], [0.12, 3.5], [0, 3.52]], 4, clay));
+      b.at([0, h + 3.4, 0], 0.5, () => { b.tube([[0, 0, 0], [0, 1.5, 0]], 0.05, 5, IRON); b.at([0, 1.25, 0], 0, () => b.slab([[-0.62, -0.4], [0.62, -0.4], [1.5, 0.35], [0.62, 0.4], [-0.62, 0.4], [-1.5, 0.35]], 0.06, RED)); });
+    }, lean * 0.5, lean);
+  }, 0, 0, 1 / 1.2);
 }
 
 /** Le moulin à l’envers: it stands on its cap. Its door is at the top, its sails comb the sand. */

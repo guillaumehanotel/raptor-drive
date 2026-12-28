@@ -70,3 +70,11 @@ export const RUN = { long: 640, speed: 9, start: 0.55, stop: 0.75 } as const;
 export const PARK = 'gone';
 /** Where the poses of the canton go on after the cars: the tower. */
 export const TOWER_POSE = 7;
+
+/** The smoke of the kitchen, out of the pipe on the roof of the cab: it leans with the wind, and swells, and is gone. Pace in puffs per second. */
+export const PLUME = { count: 30, from: [-0.55, 4.6, -4.6] as P3, high: 74, pace: 0.42 } as const;
+/** At `t` of its way, 0 to 1: x, y, z in the frame of the engine, its size in m, its turn. `k` tells one puff from another. */
+export function puffAt(t: number, k: number): readonly [number, number, number, number, number] {
+  const [x, y, z] = PLUME.from, own = Math.sin(k * 12.9898) * 43758.5453, dice = own - Math.floor(own), wave = Math.sin(t * 7 + 0.6) * 2.6 * t, end = Math.min(1, (1 - t) / 0.22);
+  return [x + wave + (dice - 0.5) * 2.4 * t, y + PLUME.high * t ** 1.35, z - 15 * t * t + Math.cos(t * 5) * 1.4 * t, (0.22 + 4.7 * t ** 0.78) * (0.85 + 0.3 * dice) * end * (2 - end), k * 2.4];
+}
