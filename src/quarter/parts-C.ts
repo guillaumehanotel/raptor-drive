@@ -67,7 +67,7 @@ export function clock(b: Builder, r = 0.3, bare = 0): void {
       const y = 1 - (2 * (k + 0.5)) / count, a = k * 2.399, f = Math.sqrt(1 - y * y), up: P3 = [Math.sin(a) * f, y, Math.cos(a) * f], gone = up[0] * 0.8 + up[1] * 0.35 > 1 - bare * 1.6 && bare > 0;
       if (gone) continue;
       s.tube([[up[0] * 0.12, up[1] * 0.12, up[2] * 0.12], [up[0] * 0.84, up[1] * 0.84, up[2] * 0.84]], 0.012, 3, { color: 0xd9cba4, kind: 'straw', ghost: true, fine: true }, false);
-      s.at([up[0] * 0.86, up[1] * 0.86, up[2] * 0.86], a, () => star(s, s.far ? 0.5 : 0.4, s.far ? 4 : 7, 0.5), -Math.asin(y), k);
+      s.at([up[0] * 0.86, up[1] * 0.86, up[2] * 0.86], a, () => star(s, s.far ? 0.5 : 0.4, s.far ? 4 : 6, 0.5), -Math.asin(y), k);
     }
   }), 0, 0, r);
 }
@@ -203,4 +203,37 @@ export function balcony(b: Builder, w: number, out: number, h: number, fill: (lo
   timber(b, [-w / 2 - 0.06, h, out - 0.03], [w / 2 + 0.06, h + 0.01, out - 0.03], thick, 0.07, look);
   b.at([0, 0, out - 0.05], 0, () => fill(w - 0.1, h - 0.04));
   for (const s of [-1, 1]) { timber(b, [s * (w / 2 - 0.02), h, 0], [s * (w / 2 - 0.02), h, out], 0.07, 0.07, look); b.at([s * (w / 2 - 0.02), 0, out / 2], s * Math.PI / 2, () => fill(out - 0.12, h - 0.04)); }
+}
+
+// --- Children in pots ------------------------------------------------------------------------------------------------
+
+export interface Child { r?: number; skin?: number; leaf?: number; pot?: number | null; mood?: 'awake' | 'asleep' | 'asking'; look?: number; scarf?: number; crown?: 'seed' | 'tomato'; tilt?: number }
+/** Somebody small, still in his earth: a pot, a head, two first leaves. Looks toward +z. */
+export function child(b: Builder, { r = 0.11, skin = 0xd9d59a, leaf = 0x7fa04a, pot: clay = H.tile, mood = 'awake', look = 0, scarf, crown = 'seed', tilt = 0 }: Child = {}): void {
+  const h = clay === null ? 0 : r * 1.55;
+  if (clay !== null) { b.lathe([[r * 0.72, 0], [r * 0.95, h * 0.78], [r * 1.12, h * 0.8], [r * 1.14, h], [r * 0.98, h], [r * 0.92, h * 0.86], [0, h * 0.88]], 12, { color: tinted(b, clay, 0.08), kind: 'terracotta', wear: 0.12, ghost: true }); b.at([0, h * 0.9, 0], 0, () => b.slabRound(r * 0.95, { color: 0x4a2f1e, kind: 'sand', ghost: true, front: true })); }
+  b.at([0, h + r * 0.62, 0], look, () => {
+    const tall = crown === 'tomato' ? 0.86 : 1.06, ring: P2[] = Array.from({ length: 9 }, (_, k) => { const a = (k / 8) * Math.PI; return [Math.max(0, Math.sin(a) * r * (crown === 'seed' ? 1 - 0.12 * Math.cos(a) * -1 : 1)), -Math.cos(a) * r * tall]; });
+    b.lathe(ring, 14, { color: skin, kind: 'plain', ghost: true });
+    for (const s of [-1, 1]) {
+      const x = s * r * 0.36, z = r * 0.89;
+      if (mood === 'asleep') b.tube([-1, -0.5, 0, 0.5, 1].map((t) => [x + t * r * 0.17, r * (0.02 + 0.1 * t * t), z + r * 0.05 * (1 - t * t)] as P3), r * 0.035, 5, { color: INK, kind: 'plain', ghost: true });
+      else { b.at([x, r * 0.08, z], s * 0.35, () => { b.lathe([[0, 0.0], [r * 0.15, 0.0], [r * 0.125, r * 0.06], [0, r * 0.085]], 8, { color: 0x0d0a09, kind: 'glass', ghost: true }); b.at([r * 0.035, r * 0.06, -r * 0.05], 0, () => b.lathe([[r * 0.036, 0], [0, r * 0.02]], 6, { color: 0xffffff, kind: 'plain', ghost: true })); }, Math.PI / 2); }
+      b.at([x + s * r * 0.2, -r * 0.14, r * 0.8], s * 0.6, () => b.lathe([[r * 0.13, 0], [0, r * 0.03]], 8, { color: 0xe79a78, kind: 'plain', ghost: true, fine: true }), Math.PI / 2);
+    }
+    b.tube([-1, -0.4, 0.4, 1].map((t) => [t * r * 0.13, -r * (0.2 - 0.06 * t * t), r * 0.965] as P3), r * 0.028, 4, { color: INK, kind: 'plain', ghost: true });
+    if (scarf !== undefined) { b.at([0, -r * 0.72, 0], 0, () => { b.lathe([[r * 0.7, -r * 0.12], [r * 0.95, 0], [r * 0.82, r * 0.16]], 14, { color: scarf, kind: 'cloth', ghost: true }); }); b.at([r * 0.4, -r * 0.7, r * 0.78], 0.3, () => b.at([0, -r * 0.3, 0], 0, () => b.slab(rectangle(r * 0.34, r * 0.6), 0.012, { color: scarf, kind: 'cloth', ghost: true }))); }
+    b.at([0, r * tall * 0.94, 0], 0, () => {
+      if (crown === 'tomato') { for (let k = 0; k < 5; k++) b.blade([0, 0, 0], k * 1.257 + 0.3, 0.25, r * 0.95, r * 0.4, 0.7, 0x3f6a34, 0x6f9a42, 3); b.tube([[0, 0, 0], [r * 0.06, r * 0.3, 0]], r * 0.07, 5, { color: 0x4f7a38, kind: 'plain', ghost: true }); return; }
+      b.tube([[0, -r * 0.1, 0], [0, r * 0.45, 0]], r * 0.08, 6, { color: leaf, kind: 'plain', ghost: true });
+      for (const s of [-1, 1]) { const up = mood === 'asking' && s > 0 ? 1.25 : mood === 'asleep' ? -0.45 : 0.35; b.at([0, r * 0.42, 0], 0, () => b.at([s * r * 0.06, 0, 0], 0, () => b.slab([[-r * 0.1, 0], [r * 0.1, 0], [r * 0.42, r * 0.6], [r * 0.4, r * 0.98], [r * 0.14, r * 1.22], [0, r * 1.12], [-r * 0.14, r * 1.22], [-r * 0.4, r * 0.98], [-r * 0.42, r * 0.6]], r * 0.09, { color: tinted(b, leaf, 0.08), kind: 'plain', bevel: r * 0.03, ghost: true }), -0.25, -s * (Math.PI / 2 - up))); }
+    });
+  }, 0, tilt);
+}
+/** A hand mark: a palm and five root fingers, in the plane of a pane. */
+export function handMark(b: Builder, r: number, color: number): void {
+  const ring: P2[] = [];
+  for (let k = 0; k < 5; k++) { const a = -1.15 + k * 0.56, long = r * [0.75, 1, 1.1, 1, 0.7][k]; ring.push([Math.sin(a - 0.17) * r * 0.5, Math.cos(a - 0.17) * r * 0.5], [Math.sin(a - 0.09) * long, Math.cos(a - 0.09) * long], [Math.sin(a + 0.09) * long, Math.cos(a + 0.09) * long], [Math.sin(a + 0.17) * r * 0.5, Math.cos(a + 0.17) * r * 0.5]); }
+  ring.push([r * 0.3, -r * 0.4], [-r * 0.3, -r * 0.4]);
+  b.slab(ring.reverse(), 0.004, { color, kind: 'cloth', bevel: 0, wear: 0.3, front: true, ghost: true });
 }

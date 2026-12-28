@@ -77,7 +77,7 @@ function office(b: Builder): void {
 
   // --- The heavy mail: blown from the tower to the street.
   const x = 4.44;
-  main(b, [[-2.4, 4.95, -0.62], [x, 4.72, -0.62], [x, 4.72, 0.28], [x, 1.72, 0.28], [x, 1.22, 0.78]], 0.22, { every: 2.6, color: TUBE });
+  main(b, [[-2.4, 4.95, -0.62], [x, 4.72, -0.62], [x, 4.72, 0.28], [x, 1.72, 0.28], [x, 1.22, 0.78]], 0.22, { every: 4, color: TUBE });
   b.at([x, 1.15, 0.85], 0, () => { b.lathe([[0.22, -0.1], [0.26, 0.02], [0.38, 0.16], [0.4, 0.2], [0.37, 0.2], [0.23, 0.02], [0, -0.05]], 22, BRASS); b.at([0, 0.05, 0.04], 0.4, () => parcel(b, 0.3, 0.2, 0.24), -0.7); }, Math.PI * 0.75);
   // Two forks of wood on the back of the vault.
   for (const [at, y] of [[1.0, 3.98], [3.1, 3.7]] as const) { timber(b, [at, y - 0.1, -0.62], [at, 4.5, -0.62], 0.16, 0.18); for (const s of [-1, 1]) timber(b, [at, 4.4, -0.62], [at, 4.86, -0.62 + s * 0.3], 0.1, 0.12); }
@@ -85,7 +85,7 @@ function office(b: Builder): void {
 
   // --- The water: a leaf on the vault, a pipe in the corner, a basin for the feet of those who wait.
   b.at([-0.75, 4.35, -1.9], 0.35, () => { b.tube([[0, -1.6, 0], [0, 0.05, 0]], 0.1, 12, { color: HUE.water, kind: 'metal', wear: 0.2 }); b.at([0, 0.02, -0.6], 0, () => copperLeaf(b, 1.75, 1.4, 0.14), -0.16); });
-  main(b, [[-1.05, 3.05, -1.7], [-1.42, 3.05, -1.7], [-1.42, 3.05, 0.0], [-1.42, 0.62, 0.0], [-1.42, 0.62, 0.3]], 0.095, { every: 3 });
+  main(b, [[-1.05, 3.05, -1.7], [-1.42, 3.05, -1.7], [-1.42, 3.05, 0.0], [-1.42, 0.62, 0.0], [-1.42, 0.62, 0.3]], 0.095, { every: 6 });
   b.at([-1.42, 1.3, 0.09], 0, () => valve(b, 0.34, 0.3), 0, 0, 0.52);
   trickle(b, [-1.42, 0.55, 0.36], 0.32, 0.03);
   b.at([0.55, 0, 0.08], 0, () => footBath(b, 4.3, 0.56, 0.33));
