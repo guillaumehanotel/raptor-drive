@@ -1,4 +1,4 @@
-import { hear, pick, type Context, type PersonId, type Place, type Teller } from '.';
+import { hear, pick, type Context, type PersonId, type Place, type Teller, type Word } from '.';
 
 /**
  * What was heard in this game, kept in localStorage under `key`, and the way to speak to somebody. One for the whole game:
@@ -18,6 +18,10 @@ export class Memory {
     this.teller.tell(word);
     return true;
   }
+  /** Oldest first, for `onCue`. */
+  get known(): readonly string[] { return this.heard; }
+  /** A word chosen elsewhere is said, and kept. */
+  tell(word: Word, stays = true): void { this.keep(hear(this.heard, word)); this.teller.tell(word, stays); }
   /** A place which begins again from nothing. */
   forget(place: Place): void { this.keep(this.heard.filter((id) => !id.startsWith(`${place}.`))); }
   private keep(heard: string[]): void { this.heard = heard; if (this.key) try { localStorage.setItem(this.key, JSON.stringify(heard)); } catch { /* private browsing */ } }
