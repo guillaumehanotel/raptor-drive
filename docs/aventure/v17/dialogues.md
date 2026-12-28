@@ -200,7 +200,7 @@ Entre parenthèses, ce qui se fait sans un mot. Pete ne répond jamais. « … �
 - Pas là. C’est pris.<br><sub>6 h à 21 h</sub>
 - (*Elle remplit trois tasses. Ils sont deux.*)<br><sub>5 h à 9 h</sub>
 - Il ne dort pas. Il vérifie que ça coule.<br><sub>13 h à 16 h</sub>
-- Firmin cherche sa cliente. Moi, je garde sa place. On s’organise.<br><sub>dès raccordé</sub>
+- Firmin cherche une cliente. Nous, on garde une place. On s’organise.<br><sub>dès raccordé</sub>
 - (*Elle ne dort pas. La troisième tasse est encore pleine.*)<br><sub>21 h à 5 h</sub>
 
 ### Colette

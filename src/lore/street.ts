@@ -158,7 +158,7 @@ export const STREET: readonly Word[] = [
     taken: { hours: [6, 21], say: 'Pas là. C’est pris.' },
     cup: { hours: [5, 9], say: { act: 'serve', note: 'Elle remplit trois tasses. Ils sont deux.' } },
     fool: { hours: [13, 16], say: 'Il ne dort pas. Il vérifie que ça coule.' },
-    hat: { state: 2, say: 'Firmin cherche sa cliente. Moi, je garde sa place. On s’organise.' },
+    hat: { state: 2, say: 'Firmin cherche une cliente. Nous, on garde une place. On s’organise.' },
     night: { hours: [21, 5], say: { act: 'bathe', note: 'Elle ne dort pas. La troisième tasse est encore pleine.' } },
   }),
   ...speak(on, 'colette', {
