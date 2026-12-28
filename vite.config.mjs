@@ -58,6 +58,7 @@ function commit() {
 export default defineConfig(({ command }) => ({
   define: { MODELS: JSON.stringify(models), VERSION: JSON.stringify(command === 'serve' ? 'dev' : commit()) },
   base: './', // GitHub Pages serves the game from a subfolder
+  worker: { format: 'es' }, // they are all module workers, and the one that draws houses waits for its simplifier
   build: { rolldownOptions: { input: ['index.html', 'audio-lab.html', 'creature-lab.html', 'labs.html'] } },
   server: { watch: { ignored: ['**/radio/source/**'] } },
   plugins: [{

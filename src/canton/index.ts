@@ -1,4 +1,5 @@
-import type * as THREE from 'three';
+import * as THREE from 'three';
+import { Mood, plantMaterial, wallMaterial } from '../architecture/material';
 import { loadSkins } from '../architecture/skins';
 import type { Stage } from '../labs/stage';
 import { atlas, CantonGround, type Atlas } from './ground';
@@ -6,6 +7,8 @@ import { Crew } from './crew';
 import { CantonLand, fetchLand } from './land';
 import { Herds } from './herds';
 import { ribbons } from './ribbons';
+import { Mason } from './mason';
+import { Sites, type Gear } from './sites';
 import { Works } from './works';
 
 /** What has to be there before the first image: the land, its threads and its sheets. */
@@ -22,21 +25,32 @@ export class Canton {
   readonly roads: THREE.Group;
   readonly herds: Herds;
   readonly works: Works;
-  constructor(readonly stage: Stage, readonly country: Country) {
+  readonly sites: Sites;
+  /** Dust and lamps of all that people built in the country. The places the player enters have their own. */
+  readonly mood = new Mood().set({ uSandy: 0.35, uGrime: 0.4, uMoss: 0 });
+  constructor(readonly stage: Stage, readonly country: Country, gear: Gear | null = null) {
     this.roads = ribbons(country.land.roads, country.sheets);
     this.herds = new Herds(stage.world, country.crew, country.sheets);
-    this.works = new Works(stage, country.land);
+    const paints = { wall: wallMaterial(this.mood), plant: plantMaterial(this.mood) };
+    this.works = new Works(stage, country.land, this.mood, paints);
+    this.sites = new Sites(this, new Mason(), paints, gear);
     stage.scene.add(this.roads, this.herds.group);
     stage.add(this);
   }
-  update(dt: number): void { this.herds.update(this.stage.camera, this.stage.focus, dt); }
+  update(dt: number): void {
+    const { uClock, uPower } = this.mood.uniforms;
+    uClock.value = (uClock.value + dt) % 3600;
+    uPower.value = 0.12 + this.stage.daylight.night * 0.9;
+    this.herds.update(this.stage.camera, this.stage.focus, dt);
+    this.sites.update(dt);
+  }
   /** All that is around the eye, at once: before the first image, and after a jump. */
   async settle(): Promise<void> {
     const { stage, herds } = this;
-    for (let n = 0; n < 200; n++) {
-      const left = stage.ground.follow(stage.camera.position, 60);
+    for (let n = 0; n < 900; n++) {
+      const left = stage.ground.follow(stage.camera.position, 60), there = this.sites.settle();
       herds.update(stage.camera, stage.focus, 0, true);
-      if (!left && herds.whole && n > 2) break;
+      if (!left && there && herds.whole && n > 2) break;
       await new Promise((next) => setTimeout(next, 30));
     }
     herds.update(stage.camera, stage.focus, 0, true);

@@ -61,6 +61,12 @@ export class RoadMap {
     }
   }
   line(id: string): Line { const one = this.lines.find((l) => l.id === id); if (!one) throw new Error(`No road ${id}`); return one; }
+  /** Where to join the roads from a place, whatever the distance. Not on the rail, nor over a void. `beyond`: m, no closer than that. */
+  nearest(x: number, z: number, beyond = 0): { road: Line; x: number; y: number; z: number; heading: number; s: number } {
+    let best = Infinity, line = this.lines[0], at = 0;
+    for (const road of this.lines) if (road.kind !== 'rail') for (let k = 0; k < road.count; k++) { const gap = Math.hypot(road.x[k] - x, road.z[k] - z); if (gap >= beyond && gap < best && !road.spanAt(k)) { best = gap; line = road; at = road.s[k]; } }
+    return { road: line, s: at, ...line.at(at) };
+  }
   /** Those close to a place, the least important first; each in its closest point. Kept in the same objects: read them at once. */
   private readonly found: OnRoad[] = [];
   around(x: number, z: number): OnRoad[] {

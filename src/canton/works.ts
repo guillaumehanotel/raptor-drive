@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
-import { Mood } from '../architecture/material';
+import type { Mood } from '../architecture/material';
 import { Builder, type Look, type P2, type P3 } from '../architecture/mesh';
 import { Model } from '../architecture/model';
 import { greatRoot } from '../architecture/street';
@@ -14,14 +14,13 @@ const STONE: Look = { color: 0xdcc39c, kind: 'stone', wear: 0.05, bevel: 0.12 },
 /** Bridges, tunnel and dam: what carries the roads where the ground does not. They stand from the start: a road is seen from far. */
 export class Works {
   readonly group = new THREE.Group();
-  private readonly mood = new Mood().set({ uSandy: 0.35, uGrime: 0.4, uMoss: 0, uPower: 1 });
 
-  constructor(private readonly stage: Stage, private readonly land: CantonLand) {
+  constructor(private readonly stage: Stage, private readonly land: CantonLand, mood: Mood, paints: { wall: THREE.Material; plant: THREE.Material }) {
     for (const road of land.roads.lines) for (const [n, [first, last]] of road.spans.entries()) {
       const { kind } = road.plan.spans![n], b = new Builder(), middle = road.at((road.s[first] + road.s[last]) / 2), home: P3 = [middle.x, kind === 'tunnel' ? road.y[first] : middle.y, middle.z];
       b.reseed(n + first);
       b.at([-home[0], -home[1], -home[2]], 0, () => { if (kind === 'arch') this.viaduct(b, road, first, last); else if (kind === 'dam') this.dam(b, road, first, last); else if (kind === 'truss') this.truss(b, road, first, last); else this.tunnel(b, road, first, last); });
-      const model = new Model(b, this.mood);
+      const model = new Model(b, mood, paints);
       model.group.position.set(...home);
       this.group.add(model.group);
       model.solidify(stage.world);

@@ -22,11 +22,11 @@ export const BASIN: readonly Height[] = [
   [0, 0, 0, 900], [0, -1400, 3], [1400, 0, 4], [-1500, 0, 5], [0, 1500, 4], [900, -1500, 10], [-1200, -1500, 8], [1500, 1500, 12], [-1600, 1500, 14], [-3000, 0, 34], [-4500, 500, 62], [0, 3000, 18], [0, 4600, 30], [-3000, 3000, 48], [2600, 3200, 30],
   [-5500, 2500, 85], [-2200, -1300, 22], [3000, 5500, 40],
   // The balcony: a long ramp of rubble under the crest, on which the road comes down with the town at its feet.
-  [940, -2310, 95, 230], [760, -2170, 89, 230], [545, -2075, 80, 230], [440, -1930, 68, 210], [370, -1790, 57, 200], [200, -1705, 45, 200], [-60, -1675, 29, 190], [-290, -1590, 13, 170],
+  [930, -2290, 140, 260], [760, -2150, 122, 260], [560, -2040, 106, 260], [455, -1900, 91, 240], [370, -1750, 77, 220], [200, -1680, 62, 220], [-60, -1655, 41, 210], [-290, -1590, 24, 180],
 ];
 /** The high ground, between the crest and the steps. */
 export const HIGH: readonly Height[] = [
-  [900, -2700, 104], [1700, -3200, 100], [2600, -2200, 82, 700], [3300, -1700, 78], [1900, -900, 88], [2100, 300, 66], [2600, 900, 42], [3400, -3200, 94], [2900, -5200, 98], [3700, -6400, 104], [1300, -4100, 78, 700], [400, -3600, 70], [-500, -2900, 74],
+  [900, -2700, 172, 500], [1400, -2640, 164, 420], [1700, -3200, 118], [200, -2700, 118, 420], [2600, -2200, 82, 700], [3300, -1700, 78], [1900, -900, 88], [2100, 300, 66], [2600, 900, 42], [3400, -3200, 94], [2900, -5200, 98], [3700, -6400, 104], [1300, -4100, 78, 700], [400, -3600, 70], [-500, -2900, 74],
   [-1700, -4300, 52, 900], [-1700, -3100, 58], [-3600, -4300, 66], [-3300, -2600, 78], [-4900, -5000, 88], [-4800, -2600, 104], [200, -5600, 92], [1500, -6600, 122], [-2200, -6700, 104], [-4600, -7200, 126], [3000, -8300, 132], [0, -8600, 150], [-6000, -9000, 150],
 ];
 /** The plains of the east: the garage on its bench, the salt, the relay, the dunes. */
@@ -103,6 +103,11 @@ export const MESAS: readonly Mesa[] = [
   { id: 'orgues', x: -3350, z: -6200, r: 380, h: 180, long: 1.5, turn: 2, tiers: 2 },
   { id: 'ombre', x: -3950, z: -3700, r: 150, h: 110, long: 1.4, turn: 0.6, tiers: 2 },
   // Around the basin: behind the town whichever way one looks at it.
+  { id: 'autel', x: -950, z: 2350, r: 290, h: 205, long: 1.35, turn: 1.2, tiers: 2, talus: 1.1, cut: 0.3 },
+  { id: 'autel-fils', x: -330, z: 2620, r: 80, h: 150, talus: 1.8, cut: 0.35 },
+  { id: 'pupitre', x: 1240, z: 2160, r: 230, h: 165, long: 1.5, turn: 2.1, talus: 1.2, cut: 0.35 },
+  { id: 'sentinelle', x: -2060, z: -420, r: 210, h: 225, long: 1.3, turn: 0.2, tiers: 2, talus: 1.3, cut: 0.3 },
+  { id: 'sentinelle-fille', x: -1900, z: -900, r: 60, h: 130, talus: 2.2, cut: 0.3 },
   { id: 'table-ouest', x: -3050, z: 900, r: 420, h: 250, long: 1.5, turn: 0.2, tiers: 2 },
   { id: 'cheminee-ouest', x: -2360, z: 380, r: 60, h: 120, talus: 2.6 },
   { id: 'table-sud', x: -1300, z: 3300, r: 460, h: 240, long: 1.7, turn: 1.3, tiers: 2 },
@@ -145,7 +150,7 @@ export type RoadKind = (typeof KINDS)[number];
 /** m from the middle to the edge of what one drives on. */
 export const HALF: Record<RoadKind, number> = { main: 5.2, road: 4.2, track: 2.9, rail: 1.7 };
 /** Steepest climb. */
-export const GRADE: Record<RoadKind, number> = { main: 0.072, road: 0.085, track: 0.15, rail: 0.03 };
+export const GRADE: Record<RoadKind, number> = { main: 0.074, road: 0.095, track: 0.15, rail: 0.03 };
 /** Part of a road that does not lie on the ground, between two places close to it: over a void, or under the rock. */
 export interface Span { kind: 'arch' | 'truss' | 'dam' | 'tunnel'; id: string; name: string; from: P2; to: P2 }
 export interface RoadPlan {
@@ -168,7 +173,7 @@ export const ROADS: readonly RoadPlan[] = [
       [6900, -9700], [6750, -8600], [6350, -7500], [6060, -6500], [5760, -5700], [5560, -5050], [5400, -4500], [5330, -3950], [5480, -3350], [5760, -2700], [6010, -2000], [6090, -1350], [5930, -760], [5560, -360], [5000, -190], [4450, -300], [4020, -700], [3700, -1230], [3400, -1700], [3050, -2060], [2760, -2230], [2380, -2390], [2020, -2580], [1650, -2690], [1300, -2590], [1010, -2370],
       [760, -2170], [545, -2075], [440, -1930], [395, -1800], [220, -1705], [-60, -1675], [-300, -1590], [-320, -1470], [-150, -1385], [-12, -1290], [0, -1120],
     ],
-    level: [[5760, -5700, 65], [6010, -2000, 12.4], [5000, -190, 25], [3050, -2060, 84], [2760, -2230, 85.5], [2380, -2390, 87], [1300, -2590, 101], [1010, -2370, 97.5], [545, -2075, 80], [-12, -1290, 2.2], [0, -1120, 0.2]],
+    level: [[5760, -5700, 65], [6010, -2000, 12.4], [5000, -190, 25], [3050, -2060, 84], [2760, -2230, 85.5], [2380, -2390, 91], [1650, -2690, 140], [1300, -2590, 156], [1010, -2370, 149.5], [-12, -1290, 2.2], [0, -1120, 0.2]],
     spans: [
       { kind: 'arch', id: 'pont-des-midis', name: 'Le pont des Midis', from: [2925, -2142], to: [2590, -2303] },
       { kind: 'tunnel', id: 'tunnel-de-la-crete', name: 'Le tunnel de la Crête', from: [1150, -2487], to: [1004, -2366] },
@@ -242,6 +247,24 @@ export const LOOKOUTS: readonly Lookout[] = [
   { id: 'col', name: 'Le col du Saut', x: 1965, z: -432, sees: ['corolle', 'table-ouest'] },
 ];
 
+/**
+ * The faubourg: what lives outside the ring, by the road and where the water still goes. Each is a drawing of
+ * places/outskirts.ts. `turn`: where its front looks, 0 = south.
+ */
+export interface Lot { kind: 'farm' | 'house' | 'crops' | 'glass' | 'tanks' | 'mill' | 'workshop' | 'trees'; x: number; z: number; turn: number }
+export const OUTSKIRTS: readonly Lot[] = [
+  // Both sides of the last bends of the main road, from the first tank to the gate.
+  { kind: 'tanks', x: -96, z: -1748, turn: 0.4 }, { kind: 'workshop', x: -395, z: -1520, turn: 1.45 }, { kind: 'house', x: -372, z: -1452, turn: 1.7 }, { kind: 'workshop', x: -250, z: -1340, turn: 2.5 }, { kind: 'house', x: -190, z: -1322, turn: 2.6 },
+  { kind: 'house', x: -98, z: -1262, turn: 1.9 }, { kind: 'workshop', x: 62, z: -1322, turn: -1.5 }, { kind: 'house', x: 58, z: -1262, turn: -1.6 }, { kind: 'house', x: 66, z: -1210, turn: -1.4 }, { kind: 'house', x: -70, z: -1206, turn: 1.5 }, { kind: 'house', x: 112, z: -1296, turn: -1.2 },
+  { kind: 'mill', x: -345, z: -1330, turn: 0.4 }, { kind: 'mill', x: 160, z: -1250, turn: 0.7 }, { kind: 'trees', x: -150, z: -1290, turn: 0 }, { kind: 'trees', x: 120, z: -1230, turn: 1 }, { kind: 'trees', x: -420, z: -1390, turn: 2 }, { kind: 'trees', x: 190, z: -1330, turn: 2 },
+  // Fields where the leaks of the ring go.
+  { kind: 'crops', x: 330, z: -1235, turn: 0.26 }, { kind: 'crops', x: 480, z: -1190, turn: 0.38 }, { kind: 'glass', x: 420, z: -1290, turn: 0.32 }, { kind: 'farm', x: 560, z: -1255, turn: 0.4 }, { kind: 'trees', x: 380, z: -1330, turn: 0 },
+  { kind: 'crops', x: -520, z: -1190, turn: -0.4 }, { kind: 'crops', x: -660, z: -1120, turn: -0.52 }, { kind: 'glass', x: -610, z: -1240, turn: -0.45 }, { kind: 'farm', x: -760, z: -1160, turn: -0.6 }, { kind: 'mill', x: -480, z: -1270, turn: 0 }, { kind: 'trees', x: -700, z: -1220, turn: 1 },
+  { kind: 'crops', x: 820, z: -1010, turn: 0.68 }, { kind: 'glass', x: 900, z: -1060, turn: 0.7 }, { kind: 'farm', x: 1010, z: -880, turn: 0.86 }, { kind: 'house', x: 1080, z: -800, turn: 0.9 }, { kind: 'trees', x: 960, z: -960, turn: 0 }, { kind: 'mill', x: 1060, z: -940, turn: 0.3 },
+  { kind: 'crops', x: -960, z: -900, turn: -0.8 }, { kind: 'farm', x: -1080, z: -820, turn: -0.9 }, { kind: 'trees', x: -1010, z: -960, turn: 0 }, { kind: 'house', x: -1190, z: -640, turn: -1.1 }, { kind: 'crops', x: -1250, z: -480, turn: -1.2 }, { kind: 'mill', x: -1200, z: -740, turn: 0 },
+  { kind: 'house', x: 1230, z: -560, turn: 1.1 }, { kind: 'crops', x: 1280, z: -380, turn: 1.3 }, { kind: 'trees', x: 1290, z: -480, turn: 0 }, { kind: 'house', x: 1290, z: -220, turn: 1.4 }, { kind: 'tanks', x: 1310, z: 160, turn: 0 }, { kind: 'farm', x: -1320, z: -160, turn: -1.4 }, { kind: 'crops', x: 90, z: 1290, turn: 3.1 }, { kind: 'house', x: -70, z: 1270, turn: 2.2 }, { kind: 'house', x: 70, z: 1350, turn: -2 },
+];
+
 // ---- What people put along the roads. Between two places of a road; `side`: 1 = on the right of who drives from its first point.
 
 export interface Furniture { kind: 'pipe' | 'fence' | 'poles' | 'rail' | 'guard' | 'posts'; road: string; from: P2; to: P2; side: 1 | -1; /** m from the middle. */ off: number; /** Share still standing. */ keep?: number }
@@ -295,6 +318,6 @@ export const WRECKS: readonly Wreck[] = [
   { type: 'trailer', x: 5262, z: -4070, heading: 1.9 }, { type: 'trailer', x: 3960, z: -690, heading: 2.5 }, { type: 'trailer', x: 1010, z: -4130, heading: 0.4 },
   { type: 'tank', x: 5270, z: -4150, heading: 0, size: 1.1 }, { type: 'tank', x: 5284, z: -4164, heading: 1.4, size: 0.9 }, { type: 'tank', x: 1010, z: -4232, heading: 0.2, size: 1.2 }, { type: 'tank', x: -3632, z: -4372, heading: 0.2 }, { type: 'tank', x: 640, z: -2128, heading: 0.5 }, { type: 'tank', x: 622, z: -2121, heading: 2.1, size: 0.8 },
   { type: 'mill', x: 5300, z: -4104, heading: 2 }, { type: 'mill', x: 5490, z: -5010, heading: 1.2 }, { type: 'mill', x: 905, z: -4236, heading: 2.4, size: 1.15 }, { type: 'mill', x: -3580, z: -4318, heading: 0.7 }, { type: 'mill', x: 4180, z: -430, heading: 2.9 }, { type: 'mill', x: -380, z: -1480, heading: 0.3 },
-  { type: 'drum', x: 5296, z: -4142, heading: 0 }, { type: 'drum', x: 5297.2, z: -4142.6, heading: 1 }, { type: 'drum', x: 3035, z: -2052, heading: 0 }, { type: 'drum', x: 948, z: -2318, heading: 2 }, { type: 'drum', x: 5463, z: -4752, heading: 0.5 },
+  { type: 'drum', x: 5296, z: -4142, heading: 0 }, { type: 'drum', x: 5297.2, z: -4142.6, heading: 1 }, { type: 'drum', x: 3035, z: -2052, heading: 0 }, { type: 'drum', x: 940, z: -2327, heading: 2 }, { type: 'drum', x: 5463, z: -4752, heading: 0.5 },
   { type: 'tires', x: 5300, z: -4128, heading: 0 }, { type: 'tires', x: 5303, z: -4126, heading: 1 }, { type: 'tires', x: 5432, z: -4766, heading: 2 }, { type: 'crate', x: 5268, z: -4064, heading: 0.3 }, { type: 'crate', x: 3966, z: -683, heading: 0.6 },
 ];

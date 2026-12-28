@@ -56,7 +56,8 @@ const RIGHT: House[] = [
   { w: 9, on: 'cafe', floors: 2, hue: CHALK, accent: P.red }, { w: 13, on: 'gallery', hue: CREAM, accent: P.red }, { w: 8, on: 'home', floors: 2, hue: CREAM, accent: P.red }, { w: 9, on: 'garage', floors: 2, hue: SAND, accent: P.red }, { w: 13.5, on: 'gallery', hue: CHALK, accent: P.red }, { w: 8, on: 'home', floors: 3, hue: OCHRE, accent: P.blue }, { w: 9, on: 'shop', floors: 3 }, { w: 12, on: 'arcade', floors: 3 },
 ];
 
-export function corolla(seed: number): City {
+/** `tower`: another collector in its place. `alone`: without its road nor its rocks, for a country that has its own. */
+export function corolla(seed: number, { tower = (b: Builder) => greatCorolla(b, 66, 17), alone = false }: { tower?: (b: Builder) => void; alone?: boolean } = {}): City {
   const way = STREET_WAY, dice = new Builder().reseed(seed), covered: [number, number][] = [];
   const street = { from: 12, to: way.length - 6 };
   for (let s = 20; s < way.length - 10; s += dice.between(9.5, 13.5)) covered.push([s, dice.between(2.2, 3.4)]);
@@ -211,7 +212,7 @@ export function corolla(seed: number): City {
     // --- The Margelle: the tower in its basin, the round place
     const heart = new Builder(false, 0.12).reseed(seed + 9), wet = new Builder(false, 0.1);
     out.push({ builder: heart }, { builder: wet, when: 'alive', solid: false });
-    greatCorolla(heart.reseed(4), 66, 17);
+    tower(heart.reseed(4));
     const top = dome(0), rim = dome(20);
     heart.at([0, rim, 0], 0, () => heart.lathe([[21.4, -1], [21.4, 0.55], [21.55, 0.62], [21.55, 0.8], [20.4, 0.8], [20.3, 0.6], [20.3, -0.4], [14, -0.3]], 64, { color: P.stone, kind: 'stone' }));
     wet.at([0, rim + 0.5, 0], 0, () => wet.slabRound(20.4, { color: TOWN.water, kind: 'water', ghost: true, front: true, bevel: 0 }));
@@ -236,6 +237,7 @@ export function corolla(seed: number): City {
     for (const s of [-1, 0.42]) { const a = (s * STEP) / 2 + 0.02; wall.at([Math.sin(a) * (WALL + 34), 0, Math.cos(a) * (WALL + 34)], 0, () => { const b = wall, far = new Builder(true); void far; waterTower(b, 17, 5.4); }); }
     out.push({ builder: wall, turns: all, far: true });
 
+    if (alone) return out;
     // --- The road from the north, and the rocks it comes down from
     const road = new Builder(false, 0.2).reseed(seed + 3), rocks = new Builder(false, 0).reseed(3);
     const high = (x: number, z: number) => { const near = ARRIVAL.locate(x, z, 30); return near ? (z < -1180 ? arrivalLevel(near.s) : 0.1 + dome(Math.hypot(x, z))) : land(x, z); };

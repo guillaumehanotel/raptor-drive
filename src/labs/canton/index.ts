@@ -1,5 +1,10 @@
+import { Belt, Climb, Grapple, Winch } from '../../adventure/tools';
+import { Objective } from '../../adventure/objective';
+import { Talk } from '../../adventure/talk';
 import { Canton, CantonGround, openCountry } from '../../canton';
 import { LOOKOUTS, PLACES } from '../../canton/plan';
+import { Memory } from '../../canton/sites';
+import * as THREE from 'three';
 import { modeButtons, hourSlide } from '../common';
 import { Stage, type Mode } from '../stage';
 import { Panel } from '../ui';
@@ -8,13 +13,47 @@ const query = new URLSearchParams(location.search);
 export async function open(): Promise<void> {
   const country = await openCountry(), { land, crew, sheets } = country, home = PLACES.find(({ id }) => id === 'garage')!;
   const number = (key: string, value: number) => (query.has(key) ? Number(query.get(key)) : value);
-  const start = { x: number('x', home.x - 34), z: number('z', home.z + 16), heading: number('heading', home.heading) }, hour = number('hour', 16.4), mode = (query.get('mode') ?? 'drive') as Mode;
+  // In front of his door, his back to it: the way goes down to the plain.
+  const start = { x: number('x', home.x + Math.sin(home.heading) * 15), z: number('z', home.z + Math.cos(home.heading) * 15), heading: number('heading', home.heading) }, hour = number('hour', 16.4), mode = (query.get('mode') ?? 'drive') as Mode;
   const stage = await Stage.open({ land: { height: (x, z) => land.height(x, z) }, ground: (scene, world) => new CantonGround(scene, world, land, crew, sheets), lens: [0.3, 14000], hour, start, mode });
-  const canton = new Canton(stage, country);
-  const panel = new Panel('Le premier canton');
+  const belt = new Belt(stage), winch = new Winch(belt), { vehicle } = stage, { min, max } = vehicle.extent;
+  new Grapple(belt);
+  new Climb(stage);
+  winch.hitch({ kind: 'loose', at: new THREE.Vector3(), body: vehicle.chassis, local: new THREE.Vector3(0, min.y + 0.62, max.z + 0.02), collider: vehicle.chassis.collider(0), name: 'au pare-chocs', drum: true, shy: true });
+  const canton = new Canton(stage, country, { belt, winch, talk: new Talk(stage), objective: new Objective(stage) });
+
+  const panel = new Panel('Le premier canton'), veil = document.createElement('div');
+  veil.style.cssText = 'position:fixed;inset:0;background:#1c1410;opacity:0;transition:opacity .25s;pointer-events:none;z-index:4';
+  document.body.append(veil);
+  let busy = false;
+  /** To a place by the road that passes there, or on the spot. The picture comes back once all is there. */
+  const go = async (x: number, z: number, heading: number, y?: number) => {
+    if (busy) return;
+    busy = true;
+    veil.style.opacity = '1';
+    await new Promise((next) => setTimeout(next, 260));
+    if (stage.mode === 'orbit') stage.orbit.look(x, z, 90, heading + Math.PI, 0.22, y);
+    else { stage.place(x, z, heading, y); if (stage.mode === 'walk') stage.putPete(x + 2.4 * Math.cos(heading), z - 2.4 * Math.sin(heading), heading, y); }
+    await canton.settle();
+    veil.style.opacity = '0';
+    busy = false;
+  };
+  const toPlace = (id: string) => {
+    const place = PLACES.find((one) => one.id === id)!, road = land.roads.nearest(place.x, place.z, place.id === 'corolle' ? 1320 : 0);
+    if (id === 'garage') return go(start.x, start.z, home.heading);
+    return go(road.x, road.z, Math.atan2(place.x - road.x, place.z - road.z), road.y);
+  };
+  const toView = (id: string) => { const view = LOOKOUTS.find((one) => one.id === id)!, seen = PLACES.find((p) => p.id === view.sees[0]), road = land.roads.nearest(view.x, view.z), y = Math.hypot(road.x - view.x, road.z - view.z) < 9 ? road.y : undefined; return go(view.x, view.z, seen ? Math.atan2(seen.x - view.x, seen.z - view.z) : 0, y); };
+  panel.group('Regarder');
   modeButtons(panel, stage, mode);
   hourSlide(panel, stage, hour);
-  Object.assign(window as object, { __lab: { stage, canton, land, PLACES, LOOKOUTS } });
-  stage.run();
+  panel.group('Aller à');
+  for (const { id, name } of PLACES) panel.button(name, () => void toPlace(id));
+  panel.group('Points de vue');
+  for (const { id, name } of LOOKOUTS) panel.button(name, () => void toView(id));
+  panel.group('Partie');
+  panel.button('Oublier ce qui a été réparé', () => { Memory.forget(); localStorage.removeItem('jpl-canton-relay'); location.reload(); });
+  Object.assign(window as object, { __lab: { stage, canton, land, PLACES, LOOKOUTS, go, toPlace, toView } });
   await canton.settle();
+  stage.run();
 }
