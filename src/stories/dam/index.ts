@@ -96,6 +96,9 @@ class Dam extends Tale {
     const walls = [-1, 1].map((side) => { const rows: P3[][] = []; for (let x = EDGE + 1; x <= SLIDE.to; x += 1.5) { const low: P3 = [x, slide(x) - 0.4, z0 + side * (SLIDE.half - 0.1)], high: P3 = [x, slide(x) + 2.1, z0 + side * (SLIDE.half + 0.25)]; rows.push(side < 0 ? [high, low] : [low, high]); } return strip(rows).setFriction(0.04).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min); });
     for (const [x, half] of [[18, 3], [31.5, 1.6], [46.6, 2.4], [62.5, 2.7], [78.3, 2.4], [96, 7]]) { const top = slide(x + half) - 1.5; walls.push(RAPIER.ColliderDesc.cuboid(half, (top + 70) / 2, SLIDE.half + 0.8).setTranslation(x, (top - 70) / 2, z0)); }
     const { x: [x0, x1], y, z: [a, c] } = ROOM;
+    // From the promenade into the cage without a gap for a boot; there only while the cage is.
+    const sill = (x0: number, y0: number, x1: number, y1: number) => strip([-1.05, 1.05].map((z): P3[] => [[x0, y0, LIFT.z + z], [x1, y1, LIFT.z + z]])), brink = crest(LIFT.z).y + FLOOR, [first] = LIFT.stops;
+    this.sill = this.fixed(sill(EDGE - 0.35, brink + 0.004, first[0] - LIFT.half + 0.03, first[1] + 0.012));
     this.fixed(strip(promenade), strip(run), ...walls, RAPIER.ColliderDesc.cuboid((14.6 - x0) / 2 + 0.2, 0.5, (c - a) / 2 + 0.2).setTranslation((14.6 + x0) / 2, y - 0.5, (a + c) / 2).setFriction(0.9), RAPIER.ColliderDesc.cuboid(1.1, 0.5, 1.4).setTranslation(13.4, y - 0.5, 20.6)); void x1;
   }
 
@@ -131,6 +134,8 @@ class Dam extends Tale {
     this.box = await this.piece('letterbox', TAP.line[11][0], floor + 0.3, TAP.line[11][2], 1.2);
     const rider = await this.piece('cage', 0, 0, 0), at = new THREE.Vector3(...this.rail(0)), body = this.moving(at.x, at.y, at.z), h = LIFT.half;
     for (const [hx, hy, hz, x, y, z] of [[h, 0.14, h, 0, -0.14, 0], [h, 0.5, 0.04, 0, 0.5, h - 0.05], [0.04, 0.5, h, h - 0.05, 0.5, 0], [h, 0.05, h, 0, 2.6, 0]]) world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(1), body);
+    // Shut on its two open sides while it moves: nobody is caught under the edge of a floor.
+    this.doors = ([[0.04, 1.3, h, -h - 0.08, 1.3, 0], [h, 1.3, 0.04, 0, 1.3, -h - 0.08]] as const).map(([hx, hy, hz, x, y, z]) => { const door = world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(0), body); door.setEnabled(false); return door; });
     this.cage = { group: rider, body, at, before: at.clone(), s: 0, to: 0 };
     // The bucket of Léonie: it is hers from the start, he only borrows it.
     const pail = await this.piece('bucket', 0, 0, 0), water = await this.piece('bucket-water', 0, 0, 0, 0, pail), p = this.at(BARREL[0] + 1.5, FLOOR + 0.25, BARREL[2] + 0.5), own = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x, p.y, p.z).setLinearDamping(0.4).setAngularDamping(2));
@@ -184,16 +189,16 @@ class Dam extends Tale {
     this.act({ at: this.at(BARREL[0] + 1.0, FLOOR, BARREL[2]), reach: 2.2, weight: 1.3, hold: 0.7, label: 'Remplir le seau', ready: () => carry.load === this.bucket.load && !this.bucket.full, run: () => { this.bucket.full = true; this.wet.bucket.visible = true; sound.play('water', this.at(...BARREL), 0.7, 20, 1.2); } });
     this.act({ at: this.at(ARM.trough[0], FLOOR, ARM.trough[2]), reach: 2.7, weight: 1.2, hold: 0.8, label: () => (this.carrying ? 'Verser le seau' : 'Verser de son eau'), ready: () => !this.is('watered') && this.is('met') && (carry.load ? this.carrying : health.water > 1), run: () => { this.give(); this.mark('watered'); this.drunk = 0; this.weather(); } });
     // The cage.
-    const cabin = this.act({ at: new THREE.Vector3(), reach: 1.3, weight: 0.3, label: () => (this.cage.to < 2 ? 'Descendre' : 'Remonter'), ready: () => this.rests && this.aboard, run: () => { if (!this.is('crest')) return this.refuse(); this.send(this.cage.to < 2 ? this.cage.to + 1 : 0); } });
-    this.lever = cabin.at;
-    // Half way it goes both ways: the other handle.
-    this.handle = this.act({ at: new THREE.Vector3(), reach: 1.3, weight: 0.3, label: 'Remonter', ready: () => this.rests && this.aboard && this.cage.to === 1, run: () => this.send(0) }).at;
+    // Half way it goes both ways: where his truck waits as soon as he steps in, the other way from the far rail.
+    const far = () => this.cage.to === 1 && this.me.z > LIFT.z + 0.35, says = (to: number) => (to > this.cage.to ? 'Descendre' : 'Remonter'), next = () => (this.cage.to === 1 ? (this.is('valve') && this.frame.in(this.stage.vehicle.chassis.translation(), this.spare).y > -20 ? 0 : 2) : 1 + (this.cage.to ? -1 : 0));
+    this.lever = this.act({ at: new THREE.Vector3(), reach: 2.1, weight: 0.3, label: () => says(next()), ready: () => this.rests && this.aboard && !far(), run: () => { if (!this.is('crest')) return this.refuse(); this.send(next()); } }).at;
+    this.handle = this.act({ at: new THREE.Vector3(), reach: 2.1, weight: 0.3, label: () => says(2 - next()), ready: () => this.rests && this.aboard && far(), run: () => this.send(2 - next()) }).at;
     for (const [n, [x, y]] of LIFT.stops.entries()) this.act({ at: this.at(n ? x + 0.3 : x - 3, y, n === 1 ? LIFT.z - 2.2 : LIFT.z - (n ? 2.6 : 1)), reach: 1.9, label: 'Appeler la nacelle', ready: () => this.is('crest') && this.rests && !this.aboard && this.cage.to !== n, run: () => this.send(n) });
     // The room.
     const tap = new THREE.Vector3(...this.spout), fork = GUTTER.fork;
     this.act({ at: this.at(tap.x + 0.5, ROOM.y, tap.z - 0.2), reach: 1.7, weight: 0.3, label: () => (this.flows ? 'Fermer le robinet' : 'Ouvrir le robinet'), ready: () => !this.is('fist'), run: () => { this.flows = !this.flows; sound.play('latch', this.at(tap.x, tap.y, tap.z), 0.5, 20, 1.2); } });
     this.act({ at: this.at(fork[0] + 0.3, ROOM.y, fork[2]), reach: 1.6, weight: 0.35, label: 'Tourner l’aiguille', ready: () => !this.is('fist'), run: () => { this.aside = 1 - this.aside; sound.play('creak', this.at(fork[0], ROOM.y + 1, fork[2]), 0.6, 20, 1.3); } });
-    this.act({ at: this.at(WHEEL.at[0] + 0.9, ROOM.y, WHEEL.at[2]), reach: 2.0, weight: 0.45, label: 'Tourner la vanne', ready: () => !this.is('valve') && this.poured < 0, run() {}, during: (dt) => {
+    this.act({ at: this.at(WHEEL.at[0] + 0.9, ROOM.y + 0.4, WHEEL.at[2] + 0.3), reach: 2.7, weight: 0.45, label: 'Tourner la vanne', ready: () => !this.is('valve') && this.poured < 0, run() {}, during: (dt) => {
       if (!this.is('fist')) { if (this.fist.shiver <= 0) { sound.play('creak', this.at(...WHEEL.at), 0.7, 24, 0.7); this.stage.hero.jolt = Math.max(this.stage.hero.jolt, 0.2); } this.fist.shiver = 0.05; this.squeeze = 0.5; return; }
       if (!this.open) this.cue('gate');
       this.turning = 0.15; this.open = Math.min(1, this.open + dt / 1.6);
@@ -206,7 +211,7 @@ class Dam extends Tale {
     // It comes when he whistles, by the way it is the only one to like.
     const road: THREE.Vector3[] = [this.at(-1, 0, 10), this.at(-1, 0, 62), this.at(1.5, 0, 76), this.at(7, 0.1, 82.4)];
     for (let x = 12; x < SLIDE.to; x += 9) road.push(this.at(x, slide(x), SLIDE.z));
-    for (const [x, z] of [[118, 80], [122, 58], [104, 36], [84, 20], [72, 11]]) road.push(this.at(x, this.ground(x, z), z));
+    for (const [x, z] of [[118, 80], [122, 58], [104, 36], [86, 27], [68, 27], [50, 29], [33, 34]]) road.push(this.at(x, this.ground(x, z), z));
     let here = true; this.keep(() => { here = false; });
     this.hands.recall.road({ points: road, open: () => here && this.is('crest') });
     void floor;
@@ -220,9 +225,10 @@ class Dam extends Tale {
     sound.play('water', null, 0.8, 24, 1.1);
   }
   private get rests(): boolean { return this.cage.s === this.cage.to; }
-  private get aboard(): boolean { const p = this.me, { at } = this.cage; return Math.abs(p.x - at.x) < 1.05 && Math.abs(p.z - at.z) < 1.05 && Math.abs(p.y - at.y) < 0.9; }
+  private get aboard(): boolean { const p = this.me, { at } = this.cage; return Math.abs(p.x - at.x) < 0.9 && Math.abs(p.z - at.z) < 0.9 && Math.abs(p.y - at.y) < 0.9; }
   private refuse(): void { const { at } = this.cage; this.stage.sound.play('creak', this.at(at.x, at.y + 2, at.z), 0.8, 24, 0.6); this.stage.hero.jolt = 0.3; this.arm.shiver = 0.05; }
   private send(to: number): void { this.cage.to = to; const { at } = this.cage; this.stage.sound.play('latch', this.at(at.x, at.y + 1, at.z), 0.7, 24, 0.8); }
+  private doors: RAPIER.Collider[] = []; private sill!: RAPIER.RigidBody;
   /** Where the cage is, `s` stops from the top. */
   private rail(s: number): P3 { const { stops, z } = LIFT, k = Math.min(stops.length - 2, Math.floor(s)), t = s - k; return [stops[k][0] + (stops[k + 1][0] - stops[k][0]) * t, stops[k][1] + (stops[k + 1][1] - stops[k][1]) * t, z]; }
 
@@ -308,6 +314,9 @@ class Dam extends Tale {
       cage.s = near(cage.s, cage.to, (from * dt) / long);
       if (cage.s === cage.to) { this.pace = 0; sound.play('thud', this.at(cage.at.x, cage.at.y, cage.at.z), 0.5, 24, 1.1); } else sound.loop('dam cage', 'whirr', this.at(cage.at.x, cage.at.y + 2, cage.at.z), 0.35, 26, 0.7);
     }
+    const rides = cage.s !== cage.to, docked = !rides && cage.s === 0;
+    if (this.doors[0].isEnabled() !== rides) for (const door of this.doors) door.setEnabled(rides);
+    if (this.sill.isEnabled() !== docked) this.sill.setEnabled(docked);
     cage.at.set(...this.rail(cage.s)); cage.body.setNextKinematicTranslation(this.frame.out(cage.at.x, cage.at.y, cage.at.z, this.spare));
     // The gate of the spillway falls outward, and is a ramp.
     if (this.is('crest') && this.falls < 1) { const before = this.falls; this.spin += dt * 3.4; this.falls = Math.min(1, this.falls + this.spin * dt); if (before < 1 && this.falls === 1) { sound.play('bang', this.at(EDGE + 1.5, 0, GATE.z), 0.8, 80, 0.6); this.cloud(this.at(EDGE + 1.6, 0.2, GATE.z), 24, 3); } }
@@ -324,7 +333,7 @@ class Dam extends Tale {
   private draw(dt: number, alpha: number): void {
     const { stage: { camera, focus, sound, spray }, wet, arm, tap, fist, cage, bucket } = this;
     this.frame.in(camera.position, this.view); this.frame.in(focus, this.me);
-    cage.group.position.lerpVectors(cage.before, cage.at, alpha); this.frame.out(cage.at.x + 0.9, cage.at.y, cage.at.z + 0.3, this.lever); this.frame.out(cage.at.x - 0.9, cage.at.y, cage.at.z + 0.3, this.handle);
+    cage.group.position.lerpVectors(cage.before, cage.at, alpha); this.frame.out(cage.at.x + 0.9, cage.at.y, cage.at.z + 0.3, this.lever); this.handle.copy(this.lever);
     // The arm drinks, and turns green from its end.
     if (this.drunk >= 0) {
       this.drunk += dt; wet.trough.visible = true; wet.trough.position.y = 0.62 - 0.32 * ease(this.drunk / 2.6);
