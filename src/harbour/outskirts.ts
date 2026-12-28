@@ -55,9 +55,26 @@ export function school(b: Builder): void {
 
 /** Bricks of salt under the line, a pale coat over it: the houses of the bottom were reached by ladder, at the height of the boats. */
 function salted(b: Builder, plan: Parameters<typeof mud>[1]): void { mud(b, { ...plan, foot: { h: TIDE - 0.1, look: { color: H.brick, kind: 'brick', wear: 0.25 } }, tide: TIDE, bare: { color: H.brick, kind: 'brick' }, cell: 0.1 }); }
+/** The back of a house of the bottom, that the road sees first. Frame: the wall at z = 0, out toward +z. Its two windows are holes of `salted`. */
+const REAR = (w: number, d: number, up: number) => [{ flat: rect(0.72, 0.86, 0, 0.43, 0.06), deep: 0.28, flare: 0.3, at: [w * 0.22, up, -d] as P3, yaw: Math.PI }, { flat: rect(0.5, 0.52, 0, 0.26, 0.05), deep: 0.26, flare: 0.3, at: [-w * 0.24, up + 0.5, -d] as P3, yaw: Math.PI }];
+function yard(b: Builder, w: number, d: number, up: number, k: number): void {
+  b.at([0, 0, -d], Math.PI, () => {
+    b.at([-w * 0.22, up, -0.24], 0, () => sash(b, 0.7, 0.84, { lit: 1, frame: 0x7a4c30 })); b.at([-w * 0.22, up, 0.02], 0, () => { shutters(b, 0.72, 0.86, [H.door, 0x8a3a2c, 0x5f7f86][k], [0.15, 0.7]); sill(b, 0.8, 0.34, { color: 0xa8694c, kind: 'terracotta' }); });
+    b.at([w * 0.24, up + 0.5, -0.22], 0, () => sash(b, 0.48, 0.5, { lit: 0.7, frame: 0x7a4c30, bars: [1, 1] }));
+    // A roof of tin on four legs, what is kept dry under it.
+    const x = w * (k === 1 ? -0.12 : 0.14), wide = 2.9, deep = 1.9, high = 2.15;
+    for (const s of [-1, 1]) { balk(b, [x + s * wide * 0.46, 0, deep - 0.1], [x + s * wide * 0.46, high, deep - 0.15], 0.11, 0.11, WOOD); balk(b, [x + s * wide * 0.46, high, deep], [x + s * wide * 0.46, high + 0.5, 0], 0.09, 0.09, WOOD); }
+    b.at([x, high + 0.02, deep + 0.18], 0, () => tin(b, wide + 0.4, deep + 0.35, [H.faded, H.flaked, H.rust, 0x5f7f86], { each: 0.72, wear: 0.45 }), 0.26 - Math.PI / 2);
+    for (let n = 0; n < 5; n++) b.at([x - wide * 0.34 + n * 0.46, 0, 0.75 + 0.35 * (n % 2)], b.random() * 3, () => (n % 3 === 1 ? barrel(b, 0.78, 0.29) : jar(b, b.between(0.5, 0.8), b.pick([H.jar, 0x4668ae, 0xb8744a]))));
+    // Its boat, stood against the wall for good; the wash between it and the roof.
+    b.at([-w * 0.4, 1.62, 0.62], Math.PI / 2 + 0.12, () => boat(b, { long: 3.2, beam: 1.25, deep: 0.55, paint: [0xb5533c, 0x4d7f8a, 0xd0a14a][k], band: 0xe0d6c4, tired: 0.3 }), 0, -1.38);
+    washing(b, [x - wide * 0.46, high + 0.5, deep - 0.1], [-w * 0.5 - 1.6, 2.5, 1.5], [0xe6dccb, 0x7d9db5, 0x8f3026, 0xd9b45e], 0.22); balk(b, [-w * 0.5 - 1.6, 0, 1.5], [-w * 0.5 - 1.6, 2.65, 1.5], 0.11, 0.11, WOOD);
+    drift(b, w + 1.5, 1.7, 0.45, k * 5);
+  });
+}
 export function vases(b: Builder): void {
   // The house of the new door. The old one is still up there, its sill at the height of a deck, its ladder against the wall.
-  salted(b, { bodies: [{ w: 6.4, h: 5.4, d: 5.2, at: [0, 0, -2.6], round: 0.36, batter: 0.24, parapet: [0.45, 0.36], worn: 1 }, { w: 3.2, h: 3.6, d: 3.8, at: [4.4, 0, -3], round: 0.32, batter: 0.2, parapet: [0.3, 0.32] }], holes: [{ flat: archway(0.98, 1.98, 0, 0, 0.32), deep: 0.36, flare: 0.1, frame: [0.14, 0.05], at: [1.3, 0.1, 0] }, { flat: archway(0.86, 1.8, 0, 0, 0.3), deep: 0.34, flare: 0.15, at: [-1.5, 2.45, 0] }, { flat: rect(0.72, 0.85, 0, 0.42, 0.06), deep: 0.28, flare: 0.3, at: [1.4, 3, 0] }, { flat: rect(0.7, 0.8, 0, 0.4, 0.06), deep: 0.28, flare: 0.3, at: [4.5, 1.7, -1.1] }], look: { color: H.lemon, kind: 'plaster', wear: 0.22 }, reveal: { color: 0xd8b088 }, chips: 9, scars: [{ at: [-2.5, 3.7, 0], size: 0.9 }, { at: [2.7, 2.6, 0], size: 0.7 }, { at: [0, 1.3, 0], size: 0.8 }] });
+  salted(b, { bodies: [{ w: 6.4, h: 5.4, d: 5.2, at: [0, 0, -2.6], round: 0.36, batter: 0.24, parapet: [0.45, 0.36], worn: 1 }, { w: 3.2, h: 3.6, d: 3.8, at: [4.4, 0, -3], round: 0.32, batter: 0.2, parapet: [0.3, 0.32] }], holes: [{ flat: archway(0.98, 1.98, 0, 0, 0.32), deep: 0.36, flare: 0.1, frame: [0.14, 0.05], at: [1.3, 0.1, 0] }, { flat: archway(0.86, 1.8, 0, 0, 0.3), deep: 0.34, flare: 0.15, at: [-1.5, 2.45, 0] }, { flat: rect(0.72, 0.85, 0, 0.42, 0.06), deep: 0.28, flare: 0.3, at: [1.4, 3, 0] }, { flat: rect(0.7, 0.8, 0, 0.4, 0.06), deep: 0.28, flare: 0.3, at: [4.5, 1.7, -1.1] }, ...REAR(6.4, 5.2, 2.7)], look: { color: H.lemon, kind: 'plaster', wear: 0.22 }, reveal: { color: 0xd8b088 }, chips: 9, scars: [{ at: [-2.5, 3.7, 0], size: 0.9 }, { at: [2.7, 2.6, 0], size: 0.7 }, { at: [0, 1.3, 0], size: 0.8 }] });
   b.at([1.3, 0.1, -0.32], 0, () => door(b, 0.92, 1.93, H.door, { arch: 0.3, ajar: 0.55, frame: 0xe6dccb })); b.at([1.3, 0, 0.16], 0, () => small(b, box(1.4, 0.1, 0.5, 0.03).uneven(0.01, 0.3, 2), { color: 0xe6dccb, kind: 'stone', wear: 0.05 }, 0.035));
   b.at([-1.5, 2.45, -0.3], 0, () => door(b, 0.8, 1.76, 0x8a3a2c, { arch: 0.28, ajar: 0.06 })); b.at([-1.5, 2.4, 0.3], 0, () => { b.box(1.3, 0.07, 0.66, { ...WOOD, bevel: 0.01 }); for (const s of [-0.55, 0.55]) balk(b, [s, -0.7, -0.3], [s, 0, 0.25], 0.09, 0.09, WOOD); });
   for (const s of [-0.24, 0.24]) balk(b, [-1.5 + s, 0, 1.15], [-1.5 + s, 2.7, 0.62], 0.07, 0.07, WOOD); for (let k = 1; k < 9; k++) b.at([-1.5, k * 0.29, 1.13 - k * 0.057], 0, () => b.box(0.5, 0.035, 0.05, { ...WOOD, ghost: true }));
@@ -70,18 +87,18 @@ export function vases(b: Builder): void {
   b.at([0.2, 0, 0.9], 0, () => { b.box(1.7, 0.07, 0.4, { ...WOOD, bevel: 0.012 }); }); b.at([5.2, 0, 0.1], 0.2, () => barrel(b, 0.8, 0.3)); b.at([4.4, 3.36, -2], 0, () => pot(b, 0.3, 0.45, 0xb8694a, 'agave'));
   washing(b, [3.1, 4.4, 0.3], [6.4, 3.9, -0.6], [0xe6dccb, 0x7d9db5, 0x8f3026], 0.2); balk(b, [6.4, 0, -0.6], [6.4, 4, -0.6], 0.12, 0.12, WOOD);
   main(b, [[-3.6, 0.35, -5.8], [-3.6, 0.35, 0.5], [-3.6, -0.4, 0.5]], 0.18);
-  for (const [x, w, yaw] of [[-1.6, 5, 0], [5, 4, 0.3]]) b.at([x, 0, -5.2], yaw + Math.PI, () => drift(b, w, 1.8, 0.7, x)); b.at([3.4, 0, 0.1], 0.2, () => drift(b, 2, 0.9, 0.3, 7));
+  yard(b, 6.4, 5.2, 2.7, 0); b.at([5, 0, -5.2], 0.3 + Math.PI, () => drift(b, 4, 1.8, 0.7, 5)); b.at([3.4, 0, 0.1], 0.2, () => drift(b, 2, 0.9, 0.3, 7));
 }
 /** Those around it: `k` tells which. A window, a high door, a ladder or a stair, a roof one dries fish of glass on. */
 export function lowHouse(b: Builder, k: number): void {
   const w = [5.4, 4.4, 6.6][k], h = [4.7, 5.6, 4.2][k], d = [4.6, 4.2, 5][k], color = [H.lemon, 0xefe2c8, 0xdcc3b4][k];
-  salted(b, { bodies: [{ w, h, d, at: [0, 0, -d / 2], round: 0.34, batter: 0.22, parapet: [0.4, 0.34], worn: k % 2 }, ...(k === 2 ? [{ w: 3, h: 6.2, d: 3.2, at: [-1.4, 0, -3.1] as P3, round: 0.3, batter: 0.1, parapet: [0.3, 0.3] as [number, number] }] : [])], holes: [{ flat: archway(0.84, 1.8, 0, 0, 0.3), deep: 0.32, flare: 0.15, at: [-w * 0.2, 2.35, 0] }, { flat: rect(0.66, 0.8, 0, 0.4, 0.06), deep: 0.28, flare: 0.3, at: [w * 0.24, 2.7, 0] }, { flat: rect(0.5, 0.5, 0, 0.25, 0.05), deep: 0.26, flare: 0.3, at: [w * 0.2, 1.1, 0] }, { flat: rect(0.66, 0.8, 0, 0.4, 0.06), deep: 0.28, flare: 0.3, at: [w / 2, 2.6, -d * 0.5], yaw: Math.PI / 2 }], look: { color, kind: 'plaster', wear: 0.25 }, chips: 7, scars: [{ at: [w * 0.35, h * 0.75, 0], size: 0.9 }, { at: [-w * 0.4, 2.9, 0], size: 0.6 }] });
+  salted(b, { bodies: [{ w, h, d, at: [0, 0, -d / 2], round: 0.34, batter: 0.22, parapet: [0.4, 0.34], worn: k % 2 }, ...(k === 2 ? [{ w: 3, h: 6.2, d: 3.2, at: [-1.4, 0, -3.1] as P3, round: 0.3, batter: 0.1, parapet: [0.3, 0.3] as [number, number] }] : [])], holes: [{ flat: archway(0.84, 1.8, 0, 0, 0.3), deep: 0.32, flare: 0.15, at: [-w * 0.2, 2.35, 0] }, { flat: rect(0.66, 0.8, 0, 0.4, 0.06), deep: 0.28, flare: 0.3, at: [w * 0.24, 2.7, 0] }, { flat: rect(0.5, 0.5, 0, 0.25, 0.05), deep: 0.26, flare: 0.3, at: [w * 0.2, 1.1, 0] }, { flat: rect(0.66, 0.8, 0, 0.4, 0.06), deep: 0.28, flare: 0.3, at: [w / 2, 2.6, -d * 0.5], yaw: Math.PI / 2 }, ...REAR(w, d, 2.5)], look: { color, kind: 'plaster', wear: 0.25 }, chips: 7, scars: [{ at: [w * 0.35, h * 0.75, 0], size: 0.9 }, { at: [-w * 0.4, 2.9, 0], size: 0.6 }] });
   b.at([-w * 0.2, 2.35, -0.28], 0, () => door(b, 0.78, 1.76, [0x5f7f86, 0x8a3a2c, 0x7a6a3a][k], { arch: 0.28, ajar: 0.1 })); b.at([w * 0.24, 2.7, -0.24], 0, () => sash(b, 0.64, 0.78, { lit: 1, frame: 0x7a4c30 })); b.at([w * 0.2, 1.1, -0.22], 0, () => sash(b, 0.48, 0.48, { lit: 0.8, frame: 0x7a4c30, bars: [1, 1] })); b.at([w / 2 - 0.24, 2.6, -d * 0.5], Math.PI / 2, () => sash(b, 0.64, 0.78, { lit: 0.9, frame: 0x7a4c30 }));
   b.at([-w * 0.2, 2.3, 0.42], 0, () => { b.box(1.5, 0.08, 0.9, { ...WOOD, bevel: 0.012 }); for (const s of [-0.65, 0.65]) balk(b, [s, -2.3, 0.35], [s, 0, 0.35], 0.12, 0.12, WOOD); });
   for (let n = 0; n < 11; n++) b.at([-w * 0.2 + 0.9 + n * 0.24, 2.1 - n * 0.2, 0.42], 0, () => b.box(0.27, 0.05, 0.75, { ...WOOD, color: tinted(b, 0x8a5e3e, 0.12), bevel: 0.008 })); for (const s of [-0.36, 0.36]) balk(b, [-w * 0.2 + 0.7, 2.3, 0.42 + s], [-w * 0.2 + 3.5, 0, 0.42 + s], 0.08, 0.2, WOOD);
   b.at([-w * 0.2 + 0.62, 4.3, 0.02], 0, () => { bar(b, [0, 0.12, -0.1], [0, 0.12, 0.42], 0.05, IRON); b.at([0, 0.1, 0.4], 0, () => shipLamp(b, 1.1, 1, 6)); });
   curtain(b, [-w * 0.45, h + 1.2, -0.4], [w * 0.45, h + 1.1, -0.5], 1.3, { mesh: 0.34 }); for (const x of [-0.45, 0.45]) balk(b, [w * x, h - 0.4, -0.45], [w * x, h + 1.25, -0.45], 0.1, 0.1, WOOD);
-  for (const x of [-w * 0.45, w * 0.42]) b.at([x, 0, 0.6], b.random(), () => (b.random() < 0.5 ? jar(b, 0.6, H.jar) : barrel(b, 0.7, 0.27))); b.at([0, 0, -d - 0.1], Math.PI, () => drift(b, w + 1.5, 2, 0.7, k * 5)); b.at([w / 2, 0, -d / 2], Math.PI / 2, () => drift(b, d, 1.4, 0.4, k * 3));
+  for (const x of [-w * 0.45, w * 0.42]) b.at([x, 0, 0.6], b.random(), () => (b.random() < 0.5 ? jar(b, 0.6, H.jar) : barrel(b, 0.7, 0.27))); yard(b, w, d, 2.5, k); b.at([w / 2, 0, -d / 2], Math.PI / 2, () => drift(b, d, 1.4, 0.4, k * 3));
 }
 
 // --- The boats that stayed ----------------------------------------------------------------------------------------
