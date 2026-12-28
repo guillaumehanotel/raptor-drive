@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { adobeShape, ground, painted, stone, tinted, type Adobe } from '../architecture/clay/masonry';
 import { box, carve, cylinder, ellipsoid, fuse, type Shape } from '../architecture/clay/sdf';
-import { curve, type Builder, type Clay, type Look, type P3, type Tone } from '../architecture/mesh';
+import { curve, type Builder, type Clay, type Look, type P2, type P3, type Tone } from '../architecture/mesh';
 import { HUE, timber } from './fittings';
 
 /** Hardware shared by the depot, the pruning salon, the grocer of earths and the Rest. Each piece in its own frame, y up. */
@@ -150,4 +150,31 @@ export function leafHeap(b: Builder, r = 0.4, h = 0.25, thick = 1, size = 0.13):
   const lie = (a: number, d: number): P3 => { const own = r * d * (1 + 0.1 * Math.sin(a * 3 + phase) + 0.06 * Math.sin(a * 7)); return [Math.sin(a) * own, h * (1 - d ** 2.2) * (1 + 0.12 * Math.sin(a * 2 + phase + d * 4)), Math.cos(a) * own]; };
   b.sheet((u, v) => lie(u * TAU, 1 - v), 16, 5, 0.01, { color: FALLEN.low, kind: 'straw', ghost: true, front: true }, undefined, (u, v) => tone.copy(dark).lerp(light, 0.3 + 0.35 * v + 0.3 * Math.sin(u * 60 + v * 23)).getHex());
   litter(b, Math.round(260 * thick * r * (r + h)) + 14, () => { const a = b.random() * TAU, d = Math.sqrt(b.random()); return { at: lie(a, d * 0.98), turn: a + b.between(-1.4, 1.4), rise: b.between(-0.5, 0.7) - d * 0.4 }; }, size);
+}
+
+// --- Earths -------------------------------------------------------------------------------------------------------
+
+/** Earth poured in a cone, as spices are: grain, small slides, the bite of the scoop. Stands on y = 0. */
+export function earthCone(b: Builder, r: number, h: number, color: number, bite = 0): void {
+  const phase = b.random() * 9, base = new THREE.Color(color), pale = base.clone().lerp(new THREE.Color(0xf0dcb4), 0.28), deep = base.clone().multiplyScalar(0.72), tone = new THREE.Color();
+  b.sheet((u, v) => {
+    const a = u * TAU, d = 1 - v, slide = 0.05 * Math.sin(a * 5 + phase) + 0.03 * Math.sin(a * 8 + phase * 2 - v * 2), dent = bite * Math.exp(-(((Math.sin((a - 0.5) / 2) * 2) / 0.55) ** 2) - ((v - 0.52) / 0.24) ** 2);
+    const own = r * d * (1 + slide * (1 - v)) * (1 - dent * 0.42); return [Math.sin(a) * own, h * (1 - d ** 0.94) * (1 - dent * 0.1) + (v === 0 ? 0 : 0.006 * Math.sin(a * 7 + v * 9)), Math.cos(a) * own];
+  }, r > 0.25 ? 32 : r > 0.15 ? 18 : 12, r > 0.25 ? 10 : h > 0.1 ? 5 : 3, 0.004, { color, kind: 'sand', wear: 0.04 }, undefined, (u, v) => tone.copy(deep).lerp(base, 0.35 + 0.65 * v).lerp(pale, Math.max(0, 0.5 * Math.sin(u * 31 + phase) * Math.sin(v * 9 + u * 12))).getHex());
+  // The coarse grains roll down to the foot.
+  if (!b.far && r > 0.25) for (let k = 0; k < 16; k++) { const a = b.random() * TAU, own = r * b.between(0.92, 1.06), s = r * b.between(0.035, 0.07); b.at([Math.sin(a) * own, s * 0.4, Math.cos(a) * own], a, () => b.lathe([[0, -s], [s, -s * 0.2], [s * 0.7, s * 0.7], [0, s]], 5, { color: tone.copy(base).lerp(pale, b.random()).getHex(), kind: 'sand', ghost: true, fine: true })); }
+}
+/** A length of ground taken out with its layers, kept in a net like a ham. Hangs from y = 0. */
+export function core(b: Builder, layers: readonly number[], long = 0.7, r = 0.085): void {
+  const top = -0.16, profile: P2[] = [[0, top - long], [r * 0.75, top - long + 0.01]];
+  let y = top - long + 0.02; const cuts = layers.map(() => b.between(0.6, 1.4)), whole = cuts.reduce((a, c) => a + c, 0);
+  b.tube([[0, 0, 0], [0.01, top * 0.5, 0], [0, top + 0.02, 0]], 0.009, 5, { color: 0xc9a86a, kind: 'straw', ghost: true });
+  layers.forEach((color, k) => { const h = (cuts[k] / whole) * (long - 0.03), own = r * b.between(0.93, 1.07); b.lathe([[r * 0.9, y - 0.004], [own, y + h * 0.2], [own * 1.01, y + h * 0.75], [r * 0.92, y + h + 0.002]], 14, { color, kind: 'sand', wear: 0.08, ghost: true }); y += h; });
+  b.lathe([[r * 0.9, y - 0.003], [r * 0.6, y + 0.03], [0, y + 0.045]], 12, { color: layers[layers.length - 1], kind: 'sand', ghost: true }); b.lathe(profile, 12, { color: layers[0], kind: 'sand', ghost: true });
+  for (const turn of [1, -1]) for (let k = 0; k < 5; k++) b.tube(Array.from({ length: 10 }, (_, n) => { const t = n / 9, a = (k / 5) * TAU + turn * t * 3.4, own = (r + 0.008) * (t < 0.06 ? 0.5 : 1); return [Math.sin(a) * own, top - long + 0.01 + t * long, Math.cos(a) * own] as P3; }), 0.0055, 3, { color: 0xd9c090, kind: 'straw', ghost: true, fine: true }, false);
+}
+/** The big scoop of the shop, bowl of copper, long handle. Its handle goes up from the origin, its bowl is at the foot. */
+export function ladle(b: Builder, long = 0.7, r = 0.1): void {
+  b.tube([[0, 0, 0], [0.01, long * 0.5, 0], [0, long, 0]], 0.017, 7, { color: 0x8a5a36, kind: 'wood', ghost: true });
+  b.at([0, 0, r * 0.8], 0, () => b.lathe([[0, -r * 0.8], [r * 0.7, -r * 0.55], [r, 0], [r * 0.95, 0.004], [r * 0.62, -r * 0.45], [0, -r * 0.66]], 18, { color: 0xb8693c, kind: 'copper', wear: 0.16 }));
 }
