@@ -57,7 +57,7 @@ function roof(b: Builder): void {
     // The stones of those who have no nails left.
     for (const [t, z] of [[0.45, -0.1], [0.7, -1.7]]) b.at([x + w * t, top - drop * t + 0.1, z], b.random() * 6, () => b.clay(ellipsoid(0.13, 0.09, 0.11).uneven(0.02, 0.1, k + 2), { ...STONE, ghost: true }, { cell: 0.04 }));
     const h = drop - 0.12;
-    for (let n = 0; n < 3; n++) b.at([x - 0.03, GUTTER + 0.1, -0.95 - n * 1.75], -Math.PI / 2, () => { if (k === 0 && n === 1) boards(b, 1.55, h, { color: 0x8d7258, kind: 'wood', wear: 0.35 }, { each: 0.2 }); else sash(b, 1.6, h, { frame: FRAME, lit: 0.62, bars: [3, 3] }); });
+    for (let n = 0; n < 3; n++) b.at([x - 0.03, GUTTER + 0.1, -0.95 - n * 1.75], -Math.PI / 2, () => { if (k === 0 && n === 1) boards(b, 1.55, h, { color: 0x8d7258, kind: 'wood', wear: 0.35 }, { each: 0.2 }); else sash(b, 1.6, h, { frame: FRAME, lit: 1, bars: [3, 3] }); });
     timber(b, [x + 0.05, top + 0.03, 0.42], [x + 0.05, top + 0.03, -5.6], 0.15, 0.17, { ...WOOD, color: 0x6a4a34 });
     // The edge of the slope, and of the glass.
     timber(b, [x - 0.02, top - 0.02, 0.1], [x + w + 0.02, GUTTER + 0.0, 0.1], 0.09, 0.2, { ...WOOD, color: FRAME }); timber(b, [x - 0.0, GUTTER - 0.05, 0.1], [x - 0.0, top + 0.1, 0.1], 0.13, 0.09, { ...WOOD, color: FRAME });
