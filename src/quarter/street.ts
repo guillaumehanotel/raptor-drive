@@ -5,7 +5,7 @@ import { Path } from '../architecture/clay/sdf';
 import { Builder, type P3 } from '../architecture/mesh';
 import type { Lay } from '../architecture/ground';
 import { fbm, smoothstep } from '../noise';
-import { banner, climber, foliage, HUE, lantern, main, pot, timber, valve } from './fittings';
+import { banner, climber, foliage, HUE, sail, lantern, main, pot, timber, valve } from './fittings';
 import { BRANCH, BRIDGE, CANAL, CLIMB, climbWall, COVERED, FALLS, floorLevel, SEATS, SQUARE, streetLevel, WAY, waterLevel } from './plan';
 
 /** From the street to the town. */
@@ -75,6 +75,31 @@ export const STREET: Record<string, (b: Builder) => void> = {
   },
 };
 Object.assign(STREET, {
+  // --- What is stretched and what grows over the street: its shade falls on the paving all day
+  shade(b: Builder) {
+    const up = (s: number, off: number, y: number): P3 => spot(s, off, streetLevel(s) + y), rope = (a: P3, c: P3, sag: number) => Array.from({ length: 17 }, (_, k): P3 => { const t = k / 16; return [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (c[2] - a[2]) * t]; });
+    const hemp = { color: 0x8f7350, kind: 'cloth', ghost: true } as const;
+    // Over the covered passage: three cloths, none of them level, a gap of sky between them.
+    for (const [corners, color, sag] of [
+      [[[10.6, 6.3, 5.3], [14.4, 6.2, 4.7], [14.0, -4.5, 3.9], [10.9, -4.5, 4.4]], HUE.ivory, 0.55], [[[15.3, 6.3, 5.6], [19.3, 6.4, 5.0], [18.6, -4.7, 3.7], [15.7, -4.5, 4.2]], HUE.red, 0.7], [[[20.2, 6.2, 4.8], [23.4, 4.9, 5.7], [24.3, -4.8, 4.1], [20.7, -4.8, 3.7]], 0xd9a24a, 0.5],
+    ] as const) {
+      const four = corners.map(([s, off, y]) => up(s, off, y)) as [P3, P3, P3, P3];
+      sail(b, four, color, sag);
+      for (const [a, c] of [[0, 3], [1, 2]]) b.tube(rope(four[a], four[c], 0.02), 0.022, 5, hemp);
+    }
+    // Strings of petals and lanterns, from house to house.
+    for (const [s, left, high, right, low] of [[42.6, 5.6, 5.2, -8.4, 4.2], [58.4, 4.9, 6.2, -8.6, 3.9], [101.4, 5.6, 5.6, -8.4, 4.8], [114, 6.8, 5.2, -8.2, 5]] as const) {
+      const line = rope(up(s, left, high), up(s + 1.4, right, low), 0.8);
+      b.tube(line, 0.016, 5, hemp);
+      for (let k = 1; k < 16; k++) {
+        const [x, y, z] = line[k];
+        if (k % 5 === 3) { b.at([x, y, z], b.random() * 3, () => lantern(b, 0.12, 0.9, 1, 6)); continue; }
+        const color = [HUE.red, HUE.ivory, 0xd9a24a, HUE.water][k % 4], lean = b.between(-0.25, 0.25);
+        b.at([x, y, z], WAY.heading(s), () => b.sheet((u, v) => { const w = 0.17 * Math.sin(Math.PI * Math.min(1, 0.35 + v * 0.65)) ** 0.7; return [(u - 0.5) * 2 * w, -0.4 * v, lean * v * v * 0.5 + 0.03 * Math.sin(u * 5)]; }, 3, 5, 0.012, { color, kind: 'cloth', ghost: true }));
+      }
+    }
+    for (const [s, off, h, r] of [[56.2, -2.75, 4.7, 1.5], [93, -2.8, 4.9, 1.7], [111.5, -2.7, 4.5, 1.45]]) on(b, s, off, () => plane(b, h, r), b.random() * 6);
+  },
   // --- A house stands flat in a street that climbs: the stone that holds its threshold
   sills(b: Builder) {
     const look = { color: 0xc9a47c, kind: 'stone', wear: 0.2 } as const;
@@ -149,6 +174,18 @@ function elder(b: Builder): void {
   for (let k = 0; k < 9; k++) { const a = (k / 9) * 6.28; b.at([Math.sin(a) * 1.75, 0, Math.cos(a) * 1.75], a, () => { b.box(1.16, 0.09, 0.46, { color: 0x8b5e3a, kind: 'wood', wear: 0.25, loose: 0.02 }, 0.44); b.box(0.12, 0.42, 0.36, { color: HUE.dark, kind: 'wood' }); }); }
   b.at([1.4, 0.54, 1.0], 0, () => b.lathe([[0.04, 0], [0.055, 0.02], [0.06, 0.09], [0.05, 0.09], [0.045, 0.03], [0, 0.025]], 12, { color: HUE.ivory, kind: 'terracotta', fine: true }));
 }
+/** A tree of the street: a high crown one passes under, a ring of stones at its foot, polished by those who sit there. */
+function plane(b: Builder, h: number, r: number): void {
+  const bark = { color: 0x8a6c50, kind: 'wood', wear: 0.25 } as const, clumps: { at: P3; r: number }[] = [];
+  b.tube([[0, -0.3, 0], [0.06, h * 0.3, 0.03], [-0.05, h * 0.62, 0], [0, h * 0.8, 0.04]], (t) => 0.2 - 0.09 * t + 0.012 * Math.sin(t * 31), 12, bark);
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * 6.283 + b.between(-0.3, 0.3), out = r * b.between(0.7, 1.15), top = h + b.between(-0.1, 0.8), end: P3 = [Math.sin(a) * out, top, Math.cos(a) * out];
+    b.tube([[0, h * (0.62 + 0.03 * k), 0], [end[0] * 0.45, h * 0.86, end[2] * 0.45], end], (t) => 0.085 - 0.06 * t, 6, { ...bark, ghost: true });
+    clumps.push({ at: end, r: r * b.between(0.42, 0.6) }, { at: [end[0] * 0.5, top + r * 0.35, end[2] * 0.5], r: r * 0.5 });
+  }
+  foliage(b, clumps, { leaf: 0.2, thick: 0.6 });
+  for (let k = 0; k < 9; k++) { const a = (k / 9) * 6.283; b.at([Math.sin(a) * 0.52, -0.05, Math.cos(a) * 0.52], a, () => stone(b, 0.35, 0.26, 0.2, STONE)); }
+}
 /** A lamp of the street: a stake wound with cloth, on which the old ones lean. */
 function post(b: Builder): void {
   timber(b, [0, 0, 0], [0.03, 3.1, 0], 0.13, 0.13);
@@ -198,7 +235,7 @@ function laid(s: number, off: number): Lay {
   const wall = front < 90 ? 1 - smoothstep(0, 1.1, Math.abs(front)) : 0, garage = smoothstep(9, 10.5, s) * (1 - smoothstep(21, 22.5, s)) * smoothstep(4.4, 5.6, off);
   const damp = Math.max(0, 1 - Math.abs(off - CANAL.near) / 0.9, 1 - Math.abs(off - CANAL.far) / 0.7) * 0.6 * (s > COVERED[1] || s < COVERED[0] ? 1 : 0.2);
   const ruts = 0.35 * Math.max(0, 1 - Math.abs(Math.abs(off + 1) - 0.78) / 0.3);
-  return [1 - garage * 0.95, Math.max(damp, garage * 0.1), 0.1 + 0.55 * wall * smoothstep(-0.15, 0.35, wander) + 0.25 * Math.max(0, wander), ruts * (1 - garage) + garage * 0.4];
+  return [1 - garage * 0.95, Math.max(damp, garage * 0.1), 0.17 + 0.6 * wall * smoothstep(-0.15, 0.35, wander) + 0.45 * Math.max(0, wander), ruts * (1 - garage) + garage * 0.4];
 }
 /** The water of the canal and of its branch, flat between two falls. */
 export function streetWater(b: Builder): void {
