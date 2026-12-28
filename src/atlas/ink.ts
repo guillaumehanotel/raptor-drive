@@ -94,7 +94,7 @@ export function draw(save: Save, sheet: { west: number; south: number }, pose: P
     if (level === 1) { mark(spot.x, spot.z, `<path class="lead" pathLength="1" transform="scale(0.8)" d="${QUESTION}"/>`, `small${news}`); continue; }
     if (spot.kind === 'sight') { const [ax, ay] = spot.aside, w = widthOf(spot.note, { size: 11 }) / 2, side = Math.abs(ay) > 30 ? 0 : 1; mark(spot.x, spot.z, `<g class="aside"><path class="lead" pathLength="1" d="${arrow(side ? ax - Math.sign(ax) * (w + 7) : ax, side ? ay - 4 : ay + (ay > 0 ? -16 : 7), 0, 0, seed)}"/></g>${aside(spot.note, ax, ay, seed)}`, `sight${news}`); continue; }
     const own = spot.kind === 'view' ? VIEW : JUMP, best = save.best(spot.id.replace('jump.', ''));
-    mark(spot.x, spot.z, `<path class="lead" pathLength="1" style="stroke-width:2" d="${own}"/>${level >= 3 || best !== null ? aside(spot.note, spot.aside[0], spot.aside[1] + 6, seed) : ''}`, `small${news}`);
+    mark(spot.x, spot.z, `<path class="lead" pathLength="1" style="stroke-width:2" d="${own}"/>${spot.note && (level >= 3 || best !== null) ? aside(spot.note, spot.aside[0], spot.aside[1] + 6, seed) : ''}`, `small${news}`);
   }
   for (const spot of shown) {
     const level = save.level(spot.id), seed = seedOf(spot.id), news = fresh.has(spot.id) ? 'fresh' : '', [x, z] = spot.desk ?? [spot.x, spot.z];

@@ -48,12 +48,12 @@ const WORDS: Record<string, Words> = {
   barrage: ['marches', 'A tout bu', 'Rend un peu', 'n', [0, 34]],
   bistrot: ['lac-blanc', 'La tache vient de là', undefined, 'w', [0, 32]],
 };
-const VIEWS: Record<string, [RegionId, string]> = { seuil: ['miroir', 'Tous les matins'], miroir: ['miroir', 'Fermer un œil'], relais: ['miroir', 'Jolie panne'], pont: ['marches', 'Ne pas baisser les yeux'], balcon: ['cuvette', 'S’asseoir ici'], barrage: ['marches', 'Rien à droite, rien à gauche'], col: ['cuvette', 'Freins ?'] };
+const VIEWS: Record<string, [RegionId, string]> = { seuil: ['miroir', ''], miroir: ['miroir', 'Fermer un œil'], relais: ['miroir', 'Jolie panne'], pont: ['marches', 'Ne pas baisser les yeux'], balcon: ['cuvette', 'S’asseoir ici'], barrage: ['marches', 'Rien à droite, rien à gauche'], col: ['cuvette', 'Freins ?'] };
 const JUMPS: Record<string, [string, RegionId, string]> = { 'saut-du-gue': ['Le saut du Gué', 'dunes', 'À refaire'], 'saut-de-la-crete': ['Le saut de la Crête', 'cuvette', 'Colis fragile : non'], 'saut-du-sel': ['Le saut du Sel', 'miroir', 'Chapeau perdu'], 'saut-des-dunes': ['Le saut des Dunes', 'dunes', 'Sable partout'] };
 const SIGHTS: readonly Spot[] = [
   { id: 'lake.miroir', name: 'Le Miroir', kind: 'sight', region: 'miroir', x: 5760, z: -2150, note: 'Le bac est à pied', tag: 's', aside: [-6, 54] },
   { id: 'soeurs', name: 'Les Trois Sœurs', kind: 'sight', region: 'miroir', x: 7130, z: -1870, note: 'Ne se parlent plus', tag: 's', aside: [-62, -40] },
-  { id: 'pont-des-midis', name: 'Le pont des Midis', kind: 'sight', region: 'marches', x: 2760, z: -2222, note: 'Haut', tag: 's', aside: [58, 32] },
+  { id: 'pont-des-midis', name: 'Le pont des Midis', kind: 'sight', region: 'marches', x: 2760, z: -2222, note: 'Haut', tag: 's', aside: [-44, 38] },
   { id: 'tunnel-de-la-crete', name: 'Le tunnel de la Crête', kind: 'sight', region: 'cuvette', x: 1080, z: -2430, note: 'Phares !', tag: 's', aside: [48, 34] },
   { id: 'lake.lac-blanc', name: 'Le Lac Blanc', kind: 'sight', region: 'lac-blanc', x: -1800, z: -4350, note: 'Pour le bleu, voir la carte', tag: 's', aside: [10, 62] },
   { id: 'pont-du-gue', name: 'Le pont du Gué', kind: 'sight', region: 'dunes', x: 5254, z: 530, note: 'Tient', tag: 's', aside: [56, 30] },
