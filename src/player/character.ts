@@ -149,6 +149,13 @@ export class Character {
       controller.computeColliderMovement(this.collider, want, EXCLUDE_SENSORS, SEEN, this.meets);
       controller.computedMovement(moved);
     }
+    // Between the edge of a beam and the face of a post, it goes from one to the other until nothing is left: once more, held a little further from both.
+    if (wasGrounded && this.leapt <= 0 && Math.hypot(want.x, want.z) > 0.3 * dt && Math.hypot(moved.x, moved.z) < 0.1 * Math.hypot(want.x, want.z) && this.walled()) {
+      controller.setNormalNudgeFactor(0.01);
+      controller.computeColliderMovement(this.collider, want, EXCLUDE_SENSORS, SEEN, this.meets);
+      controller.computedMovement(moved);
+      controller.setNormalNudgeFactor(1e-4);
+    }
     at.add(moved);
     real.copy(moved).divideScalar(dt).sub(carry);
 
