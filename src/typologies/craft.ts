@@ -66,11 +66,18 @@ export function hearth(b: Builder, wide: number, tall: number, lit = true): void
       const x0 = x * wide, top = tall * h * b.between(0.92, 1.08), q = b.between(-0.04, 0.04), out = Math.sign(x) * 0.05 * wide;
       tongue(b, [[x0, -0.07, z], [x0 + out * 1.6 + q, top * 0.3, z - 0.02], [x0 * 0.7 + lean * 1.1 - q, top * 0.6, z - 0.05], [x0 * 0.6 + lean * 0.7 + q, top * 0.82, z - 0.08], [x0 * 0.5 + lean * 1.4, top, z - 0.12]], wide * w, heat);
     }
-    // What the fire has left between the logs.
-    b.at([0, 0.012, 0], 0, () => b.sheet((u, v) => { const a = u * TAU, r = 1 - v; return [Math.cos(a) * r * wide * 0.5, 0.06 * v * (1 + 0.5 * Math.sin(u * 40)), -Math.sin(a) * r * 0.26]; }, 18, 3, 0, { color: 0xffffff, kind: 'lamp', glow: 0.7, ghost: true, front: true }, undefined, (u, v) => (v > 0.6 ? 0xff7a18 : Math.sin(u * 60 + v * 20) > 0 ? 0xd8420c : 0x7a2208)));
+    // What the fire has left between the logs and all around: one bed of embers, white where it breathes, red at its rim.
+    b.at([0, 0.004, 0.04], 0, () => b.sheet((u, v) => { const a = u * TAU, r = 1 - v; return [Math.cos(a) * r * wide * 0.6, 0.11 * v ** 0.6 * (1 + 0.22 * Math.sin(u * 44) * Math.sin(v * 9 + u * 13)), -Math.sin(a) * r * 0.44]; }, 26, 6, 0, { color: 0xffffff, kind: 'lamp', glow: 0.24, ghost: true, front: true }, undefined, (u, v) => { const spark = Math.sin(u * 61 + v * 7) * Math.sin(v * 23 + u * 19); return v < 0.12 ? 0x7a1c06 : spark > 0.3 ? 0x8a2408 : v > 0.45 ? 0xff8216 : 0xd8480c; }));
   }
   for (const [x, z, a] of (lit ? [[-0.2, 0.1, 0.35], [0.22, 0.12, -0.3], [0.02, 0.16, 0.05]] : [[0.1, 0.05, 0.4]]) as [number, number, number][]) b.at([x * wide, 0.05, z], a, () => b.clay(capsule([-0.27 * wide, 0, 0], [0.27 * wide, 0, 0], 0.055, 0.045).uneven(0.012, 0.08, 3), (px) => ({ color: Math.abs(px) > 0.2 * wide ? 0x6b4a38 : 0x2a1812, kind: 'wood', ghost: true }), { cell: 0.03, error: 0.005 }));
   for (let k = 0; k < 14; k++) b.at([b.between(-0.5, 0.5) * wide, 0.015, b.between(0.02, 0.24)], b.random() * 6, () => b.lathe([[0, 0], [0.035, 0.004], [0.03, 0.03], [0, 0.036]], 6, lit && k % 3 ? { color: 0xe03c08, kind: 'lamp', glow: 0.12, ghost: true } : { color: lit ? 0x3a2018 : 0x8a7a6c, kind: 'rock', ghost: true }), 0, 0, b.between(0.7, 1.4));
+}
+/** The far side of an oven that has its fire: it sends the light back, bright over the embers, dying toward its crown. In the frame of `vault`. */
+export function glowing(b: Builder, rx: number, ry: number, rz: number): void {
+  const low = new THREE.Color(0xff7a16), high = new THREE.Color(0x4a1408), tone = new THREE.Color();
+  // One looks down into it: its floor is seen before its back. Embers all over, hotter toward the logs.
+  for (let n = 0; n < 3; n++) b.sheet((u, v) => { const a = u * TAU, r = 1 - (n + v) / 3; return [Math.cos(a) * r * rx * 0.86, 0.012 + 0.02 * Math.sin(u * 31 + n) * Math.sin(v * 5 + u * 17), -Math.sin(a) * r * rz * 1.02]; }, 22, 2, 0, { color: 0xffffff, kind: 'lamp', glow: [0.19, 0.24, 0.3][n], ghost: true, front: true }, undefined, (u, v) => (Math.sin(u * 53 + n * 2) * Math.sin(v * 9 + u * 29) > 0.2 ? 0xa02a06 : [0xe0480a, 0xf0580c, 0xff7014][n]));
+  for (let n = 0; n < 4; n++) b.sheet((u, v) => { const a = (n + v) * 0.25 * 1.45, turn = (u - 0.5) * 3.1; return [Math.sin(turn) * Math.cos(a) * rx * 0.8, Math.sin(a) * ry * 0.84 - 0.01, -Math.cos(turn) * Math.cos(a) * rz * 0.8]; }, 14, 2, 0, { color: 0xffffff, kind: 'lamp', glow: 0.1 * (1 - n * 0.27), ghost: true, front: true }, undefined, (_, v) => tone.copy(low).lerp(high, Math.min(1, (n + v) / 3.4)).getHex());
 }
 /** Smoke of eleven years over something: from `base` to black, `t` 0..1. */
 /** The inside of an oven, closed whatever has been dug beside it: half an egg of black bricks around the origin, its mouth toward +z, its floor at y = -0.02. */

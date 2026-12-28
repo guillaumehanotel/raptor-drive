@@ -1,11 +1,11 @@
 import { stone, tinted, vigas, voussoirs } from '../../architecture/clay/masonry';
 import { archway, box, carve, cylinder, ellipsoid, fuse, outline, prism, rect, type Flat, type Shape } from '../../architecture/clay/sdf';
 import { curve, type Builder, type Look, type P3 } from '../../architecture/mesh';
-import { awning, boards, crate, HUE, jug, lantern, pot, sack, sheaf, shelf, timber, towel } from '../../quarter/fittings';
+import { awning, boards, crate, HUE, jug, lantern, plaque, pot, sack, sheaf, shelf, timber, towel } from '../../quarter/fittings';
 import { copperLeaf } from '../../quarter/parts-C';
 import { leafHeap, roofing, rope } from '../../quarter/parts-b';
 import { drift } from '../../quarter/parts-d';
-import { aged, creel, fallen, hearth, hoop, IRON, jar, loaf, profile, seedling, sign, smoked, TAU, tileOf, toned, turnedBy, vault, woodpile, pipe } from '../craft';
+import { aged, creel, fallen, glowing, hearth, hoop, IRON, jar, loaf, profile, seedling, sign, smoked, TAU, tileOf, toned, turnedBy, vault, woodpile, pipe } from '../craft';
 import type { Own, Typology } from '../design';
 import { Front, vine } from '../front';
 import { crack } from '../root';
@@ -75,11 +75,11 @@ function kiln(b: Builder, own: Own): void {
     cell: 0.112, more: [cone, ring, box(cw + 0.5, sillY - 0.1, 0.36, 0.09).at(cxx, 0, zf + 0.08)],
     cut: [box(shopW - 1.2, 2.05, 2.5, 0.14).at(sx + s * 0.35, 0.08, zf - 0.55 - 1.25), ellipsoid(R * 0.68, 0.98, R * 0.62).at(cx, my + 0.02, cz + 0.1), cylinder(R * 0.24, 1.6).at(cx, H - 0.9, cz)],
     look: aged(own, [{ x: x1 - s * 0.35, y: h - 0.1, z: zf, wide: 0.4, long: 2 }, { x: sx + s * shopW * 0.4, y: h - 0.1, z: rear, wide: 0.8, long: 2.3 }, { x: sx + s * shopW * 0.02, y: h - 0.3, z: rear, wide: 0.5, long: 1.4 }], (x, y, z, look) => (Math.hypot(x - cx, z - cz) < R + 0.1 && y > H * 0.6 ? { ...look, color: smoked(look.color, ((y - H * 0.6) / (H * 0.4)) * 0.62) } : z < rear + 0.3 && y < 0.5 + 0.2 * Math.sin(x * 7) && Math.abs(x - (sx - s * shopW * 0.18)) < 0.7 ? { ...look, color: 0xe9d9b4 } : look)),
-    reveal: toned((x, y, z) => (inOven(x, y, z) ? { color: smoked(0x9a5a3c, y > 1.7 ? 0.8 : 0.5), kind: 'brick', wear: 0.2 } : y > H - 1.2 ? { color: 0x2c1b15 } : z < zf - 0.5 ? soot(0x8a5a3c, 0.6, 2.4)(x, y) : own.inside)),
+    reveal: toned((x, y, z) => (inOven(x, y, z) ? { color: smoked(0x9a5a3c, y > 1.7 ? 0.8 : 0.5), wear: 0.05 } : y > H - 1.2 ? { color: 0x2c1b15 } : z < zf - 0.5 ? soot(0x8a5a3c, 0.6, 2.4)(x, y) : own.inside)),
   });
   // The mouth, its arch of bricks, its lip worn by the peel; the fire, and what comes out of it.
-  b.at([cx, my, zm - 0.06], 0, () => { voussoirs(b, 1.36, 0.36, { rise: 0.62, tall: 0.24, deep: 0.26, out: 0.1, count: 9, look: { color: 0xa8543a, kind: 'brick', wear: 0.12 } }); b.at([0, -0.13, 0.1], 0, () => stone(b, 1.9, 0.15, 0.52, { color: HUE.pale, kind: 'stone', wear: 0.18 }, { bites: 6 })); });
-  b.at([cx, my + 0.02, cz + 0.1], 0, () => vault(b, R * 0.665, 0.96, R * 0.605)); b.at([cx, my + 0.02, cz + R * 0.42], 0, () => { hearth(b, 1.1, 0.85, own.alive); if (own.alive) b.lamp([0, 0.45, 0.75], 3.4, 2.4); });
+  b.at([cx, my, zm - 0.06], 0, () => { voussoirs(b, 1.36, 0.36, { rise: 0.62, tall: 0.24, deep: 0.26, out: 0.1, count: 9, look: { color: 0xa8543a, kind: 'terracotta', wear: 0.12 } }); b.at([0, -0.13, 0.1], 0, () => stone(b, 1.9, 0.15, 0.52, { color: HUE.pale, kind: 'stone', wear: 0.18 }, { bites: 6 })); });
+  b.at([cx, my + 0.02, cz + 0.1], 0, () => { vault(b, R * 0.665, 0.96, R * 0.605); if (own.alive) glowing(b, R * 0.665, 0.96, R * 0.605); }); b.at([cx, my + 0.02, cz + R * 0.42], 0, () => { hearth(b, 1.1, 0.85, own.alive); if (own.alive) b.lamp([0, 0.45, 0.75], 3.4, 2.4); });
   own.lived(b, () => { for (const [x, z, k] of [[-0.42, 0.12, 1.3], [0.44, 0.16, 1.2]]) b.at([cx + x, my + 0.02, zm + z], x * 9, () => loaf(b), 0, 0, k); b.at([cx, 0.31, zm - 0.34], 0, () => { for (let k = 0; k < 9; k++) b.at([b.between(-0.26, 0.26), 0.01, b.between(-0.1, 0.24)], k, () => b.lathe([[0, 0], [0.04, 0.004], [0.035, 0.035], [0, 0.04]], 6, { color: k % 2 ? 0xe03c08 : 0x4a2c20, kind: k % 2 ? 'lamp' : 'rock', glow: 0.12, ghost: true })); }); }, () => b.at([cx, my + 0.0, zm - 0.1], 0, () => drift(b, 1.2, 0.2, 0.4)));
   b.at([sx - s * shopW * 0.18, 0, rear], Math.PI, () => { b.at([0, 0, 0.3], 0, () => stone(b, 1.25, 0.13, 0.46, { color: HUE.pale, kind: 'stone', wear: 0.15 })); own.lived(b, () => { b.at([0.05, 0.125, 0.3], 0.2, () => b.lathe([[0.4, 0], [0.3, 0.012], [0, 0.016]], 12, { color: 0xf2e6c8, kind: 'sand', ghost: true }), 0, 0, [1.2, 1, 0.5]); own.extra(b, 0.2, () => { b.at([s * 0.95, 0, 0.36], 0, () => sack(b, 0.62)); b.at([s * 1.15, 0, 0.85], 2.2, () => creel(b, 0.24, 0.3)); }); }); });
   // The peel leans where the hand looks for it.
@@ -116,7 +116,9 @@ function kiln(b: Builder, own: Own): void {
   });
   b.at([doorX, 0, zf], 0, () => { b.at([-0.62, 0, 0.3], 0, () => stone(b, 1.24, 0.13, 0.44, { color: HUE.pale, kind: 'stone', wear: 0.15 }, {}, {}));
     own.lived(b, () => own.extra(b, 0.5, () => { b.at([-s * 0.78, 0, 0.32], 0.2, () => sack(b, 0.58)); }), () => b.at([0, 0, 0.1], 0, () => drift(b, 1.7, 0.34, 0.6))); });
-  b.at([doorX - s * 0.0, 2.52, zf + 0.0], 0, () => sign(b, 0.9, 0.82, 0.56, FOOD, LOAF, { lost: !own.alive }));
+  // Over the door, its face to the street: from two irons, so that one reads it from the other side of the square.
+  if (own.alive) b.at([doorX, 2.52, zf + 0.42], 0, () => { for (const q of [-0.42, 0.42]) { b.tube([[q, 0.42, -0.5], [q, 0.44, 0.02]], 0.026, 6, { ...IRON, ghost: true }); b.tube([[q, 0.1, -0.44], [q, 0.42, -0.06]], 0.018, 6, { ...IRON, ghost: true }); b.tube([[q, 0.44, 0], [q, -0.12, 0]], 0.016, 6, { ...IRON, ghost: true }); } b.at([0, 0, 0], Math.PI / 2, () => plaque(b, 1.12, 0.68, FOOD, LOAF)); });
+  else b.at([doorX, 2.52, zf], 0, () => sign(b, 0.9, 0.82, 0.56, FOOD, LOAF, { lost: true }));
   // Over the roof: the leaf, its pipe down to the jar where the dough finds its water.
   const px = x1 + s * 0.02;
   b.at([x1 - s * 0.55, h + 0.1, zf - 0.5], 0, () => { for (const [a, l] of [[-0.75, 1.15], [0.55, 1.35], [1.75, 1.0]]) b.at([0, 0.35, 0], a * s, () => copperLeaf(b, l, l * 0.78, 0.18), -0.62); b.lathe([[0.16, -0.3], [0.12, 0.1], [0.2, 0.36], [0.14, 0.4], [0, 0.36]], 14, { color: HUE.oxide, kind: 'copper', ghost: true }); });
@@ -143,10 +145,10 @@ function loft(b: Builder, own: Own): void {
     cell: 0.102, more: [turnedBy(cone, -0.6, KH, kr).at(kx, 0, kz), box(cw + 0.5, sillY - 0.1, 0.36, 0.09).at(cx, 0, zb + 0.08)],
     cut: [box(L - 1.0, 2.0, 2.4, 0.14).at(lx, 0.08, zb - 0.5 - 1.2), ellipsoid(kr * 0.68, 0.74, kr * 0.62).at(kx, my + 0.02, kz + 0.08), cylinder(kr * 0.22, 1.6).at(kx, KH - 0.9, kz)],
     look: aged(own, [{ x: -s * (w / 2 - 0.9), y: h - 0.1, z: zb - 5, wide: 0.7, long: 2 }, { x: s * w * 0.3, y: h - 0.1, z: zb - 5, wide: 0.9, long: 1.8 }], (x, y, _z, look) => (Math.abs(x - kx) < kr + 0.1 && y > h + 0.5 && (!up || Math.abs(x - lx) > L / 2) ? { ...look, color: smoked(look.color, ((y - h) / (KH - h)) * 0.6) } : look)),
-    reveal: toned((x, y, z) => (Math.abs(x - kx) < 1 && z > kz - 1.2 && y < 2 ? { color: smoked(0x9a5a3c, y > 1.4 ? 0.8 : 0.5), kind: 'brick', wear: 0.2 } : y > KH - 1.2 ? { color: 0x2c1b15 } : z < zb - 0.5 ? soot(0x8a5a3c, 0.6, 2.4)(x, y) : own.inside)),
+    reveal: toned((x, y, z) => (Math.abs(x - kx) < 1 && z > kz - 1.2 && y < 2 ? { color: smoked(0x9a5a3c, y > 1.4 ? 0.8 : 0.5), wear: 0.05 } : y > KH - 1.2 ? { color: 0x2c1b15 } : z < zb - 0.5 ? soot(0x8a5a3c, 0.6, 2.4)(x, y) : own.inside)),
   });
-  b.at([kx, my, zm - 0.05], 0, () => { voussoirs(b, 1.02, 0.26, { rise: 0.5, tall: 0.22, deep: 0.24, out: 0.09, count: 9, look: { color: 0xa8543a, kind: 'brick', wear: 0.12 } }); b.at([0, -0.13, 0.1], 0, () => stone(b, 1.5, 0.14, 0.5, { color: HUE.pale, kind: 'stone', wear: 0.18 })); });
-  b.at([kx, my + 0.02, kz + 0.08], 0, () => vault(b, kr * 0.665, 0.725, kr * 0.605)); b.at([-s * w * 0.14, 0, zb - 5.02], Math.PI, () => woodpile(b, own));
+  b.at([kx, my, zm - 0.05], 0, () => { voussoirs(b, 1.02, 0.26, { rise: 0.5, tall: 0.22, deep: 0.24, out: 0.09, count: 9, look: { color: 0xa8543a, kind: 'terracotta', wear: 0.12 } }); b.at([0, -0.13, 0.1], 0, () => stone(b, 1.5, 0.14, 0.5, { color: HUE.pale, kind: 'stone', wear: 0.18 })); });
+  b.at([kx, my + 0.02, kz + 0.08], 0, () => { vault(b, kr * 0.665, 0.725, kr * 0.605); if (own.alive) glowing(b, kr * 0.665, 0.725, kr * 0.605); }); b.at([-s * w * 0.14, 0, zb - 5.02], Math.PI, () => woodpile(b, own));
   b.at([kx, my + 0.02, kz + kr * 0.4], 0, () => { hearth(b, 0.8, 0.66, own.alive); if (own.alive) b.lamp([0, 0.4, 0.6], 3, 2); });
   own.lived(b, () => { for (const [x, z] of [[-0.45, 0.14], [0.4, 0.17]]) b.at([kx + x, my + 0.01, zm + z], x * 9, () => loaf(b), 0, 0, 1.25); }, () => b.at([kx, my, zm - 0.1], 0, () => drift(b, 0.9, 0.16, 0.34)));
   for (const y of [2.05, KH * 0.62]) b.at([kx, y, kz], 1, () => hoop(b, cone(y) + 0.012, 0.1, { ...IRON, color: 0x5d3c2e, wear: 0.4 }));
@@ -216,12 +218,12 @@ function common(b: Builder, own: Own): void {
     cell: 0.085, more: domes.map((one) => turnedBy(one.neck, -0.6, one.top, one.r).at(one.x, 0, one.z)).concat(box(w - shed - 0.5, 0.42, 1.0, 0.1).at(-s * (shed / 2 + 0.1), 0, 0.05), ...bulges.map((one) => ellipsoid(one.r, one.r * 1.15, 0.62).at(one.x, one.y, back + 0.08))),
     cut: domes.flatMap((one) => [ellipsoid(one.r * 0.7, one.mh * 1.05, one.r * 0.66).at(one.x, one.y + 0.02, one.z + 0.06), cylinder(one.r * 0.17, 0.6).at(one.x, one.top - 0.32, one.z)]),
     look: aged(own, [{ x: -s * w * 0.1, y: h - 0.1, z: back, wide: 0.6, long: 1.8 }, { x: s * w * 0.42, y: h - 0.1, z: back, wide: 0.6, long: 2 }], (px, y, _z, tones) => { let t = 0; for (const one of domes) if (Math.abs(px - one.x) < one.r * 0.6 && y > one.top * 0.62) t = Math.max(t, (y / one.top - 0.62) * 1.8); if (_z < back + 0.3) for (const one of bulges) t = Math.max(t, 0.42 * (1 - Math.hypot(px - one.x, (y - one.y - 0.25) * 0.8) / one.r)); return t > 0 ? { ...tones, color: smoked(tones.color, t) } : tones; }),
-    reveal: toned((px, y, z) => (z > zw - 0.1 && y < 2.2 ? { color: smoked(0x9a5a3c, 0.55), kind: 'brick', wear: 0.2 } : y > 2.4 ? { color: 0x2c1b15 } : own.inside)),
+    reveal: toned((px, y, z) => (z > zw - 0.1 && y < 2.2 ? { color: smoked(0x9a5a3c, 0.55), wear: 0.05 } : y > 2.4 ? { color: 0x2c1b15 } : own.inside)),
   });
   for (const one of bulges) b.at([one.x, one.y, back - 0.42], Math.PI, () => { crack(b, [[one.r * 0.2, one.r * 0.6], [one.r * 0.55, one.r * 1.05], [one.r * 0.5, one.r * 1.6]], 0.024); crack(b, [[-one.r * 0.5, one.r * 0.3], [-one.r * 0.85, one.r * 0.75]], 0.02); });
   own.lived(b, () => own.extra(b, 0.25, () => b.at([bulges[0].x + s * bulges[0].r * 1.5, 0, back - 0.4], 0.2, () => { stone(b, 0.5, 0.42, 0.4, { color: HUE.pale, kind: 'stone', wear: 0.15 }); b.at([0, 0.42, 0], 0.4, () => creel(b, 0.2, 0.16)); })));
   domes.forEach((one, k) => b.apart(() => {
-    if (k < 2) b.at([one.x, one.y + 0.02, one.z + 0.06], 0, () => vault(b, one.r * 0.685, one.mh * 1.03, one.r * 0.645));
+    if (k < 2) b.at([one.x, one.y + 0.02, one.z + 0.06], 0, () => { vault(b, one.r * 0.685, one.mh * 1.03, one.r * 0.645); if (own.alive) glowing(b, one.r * 0.685, one.mh * 1.03, one.r * 0.645); });
     b.at([one.x, one.y, one.z + one.r - 0.06], 0, () => { voussoirs(b, one.mw, one.mh - one.mw * 0.46, { rise: one.mw * 0.46, tall: 0.2, deep: 0.24, out: 0.09, count: 11, look: { color: [0xa8543a, 0xb97a4a, 0xc9a878][k], kind: 'brick', wear: 0.12 } }); b.at([0, -0.12, 0.08], 0, () => stone(b, one.mw + 0.4, 0.13, 0.46, { color: HUE.pale, kind: 'stone', wear: 0.18 })); });
     for (const y of [one.top * 0.5, one.top * 0.78]) b.at([one.x, y, one.z], k, () => hoop(b, one.neck(y) + 0.012, 0.08, { ...IRON, color: 0x5d3c2e, wear: 0.4 }));
     b.at([one.x, one.y + 0.02, one.z + one.r * 0.42], 0, () => {

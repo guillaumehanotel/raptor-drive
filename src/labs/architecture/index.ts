@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { floorGeometry, floorMaterial } from '../../architecture/ground';
 import { Mood } from '../../architecture/material';
+import { butte } from '../../features';
+import { perlin } from '../../noise';
 import { DRESSES, MATTERS, settle, TYPES, type Design, type Matter } from '../../typologies/design';
 import { Forge } from '../../typologies/forge';
 import { hourSlide, liveMood, modeButtons, shadeGround } from '../common';
@@ -24,6 +26,18 @@ const shelf = { read(): Kept[] { try { return (JSON.parse(localStorage.getItem(S
 const same = (a: Design, b: Design): boolean => JSON.stringify(a) === JSON.stringify(b);
 const percent = (v: number): string => `${Math.round(v * 100)} %`;
 
+/** Behind the row, far enough to leave the silhouettes on the sky: hills of red rock. Across the street, behind it, m to the foot, height, seed. */
+const HILLS = [[-150, -205, 78, 38, 3], [40, -330, 120, 46, 12], [190, -190, 70, 30, 27]] as const;
+function hills(x: number, z: number): { rise: number; rock: number } {
+  const u = x * Math.cos(TURN) - z * Math.sin(TURN), v = x * Math.sin(TURN) + z * Math.cos(TURN);
+  if (v < -80) for (const [a, b, wide, high, seed] of HILLS) {
+    const far = Math.hypot(u - a, (v - b) * 1.2); if (far > wide * 1.2) continue;
+    const { rise, rock } = butte(wide * (1 + 0.16 * perlin((u + seed * 40) / 46, v / 46, seed)) + 7 * perlin((u + seed * 13) / 17, v / 17, seed + 1) - far, high, u + seed * 90, v, seed);
+    if (rise > 0) return { rise: rise * high, rock };
+  }
+  return { rise: 0, rock: 0 };
+}
+
 export async function open(): Promise<void> {
   const mode = asked('mode', 'orbit') as Mode, hour = askedNumber('hour', 16), names = Object.keys(TYPES);
   let base = settle({
@@ -32,7 +46,7 @@ export async function open(): Promise<void> {
   });
   let axis = (asked('compare', 'plan') in AXES ? asked('compare', 'plan') : 'plan') as Axis, count = Math.min(5, Math.max(1, askedNumber('count', 3))), joined = asked('joined', '0') === '1', kept = shelf.read();
 
-  const stage = await Stage.open({ land: { height: () => 0, surface: () => ({ gravel: 0.4, heat: 0.4 }), biome: 1, sight: 900 }, hour, start: { x: spot(-5, 9).x, z: spot(-5, 9).z, heading: TURN + Math.PI * 0.72 }, mode, shade: 48 });
+  const stage = await Stage.open({ land: { height: (x, z) => hills(x, z).rise, surface: (x, z) => ({ gravel: 0.4, heat: 0.4, rock: hills(x, z).rock }), tint: (x, z) => { const { rise } = hills(x, z); return rise > 0 ? [0.35, 0.13, 0.065, Math.min(1, rise / 12)] : null; }, biome: 1, sight: 900 }, hour, start: { x: spot(-5, 9).x, z: spot(-5, 9).z, heading: TURN + Math.PI * 0.72 }, mode, shade: 48 });
   const air = new Mood().set({ uGrime: 0.2, uSandy: 0.15, uMoss: 0.2 }), forge = new Forge(), stands: Stand[] = [], smooth = THREE.MathUtils.smoothstep;
   shadeGround(stage.ground, air);
   stage.add(liveMood(stage, air));

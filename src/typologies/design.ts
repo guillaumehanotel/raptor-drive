@@ -59,11 +59,11 @@ export interface Typology {
 
 /** A design ready to be drawn: its paints, its looks, and what depends on who lives there. */
 export class Own {
-  readonly dress: Dress;
+  dress: Dress;
   /** Which of the `plans`. */
   readonly plan: number;
-  readonly wall: Look;
-  readonly foot: Look;
+  wall: Look;
+  foot: Look;
   readonly inside: Look;
   readonly wood: Look;
   constructor(readonly design: Design, plans: number) {
@@ -77,6 +77,8 @@ export class Own {
     this.inside = { color: 0xb98a5c, wear: 0.2 };
     this.wood = { color: dress.wood, kind: 'wood', wear: 0.1 + wear * 0.2 };
   }
+  /** Some of its paints, chosen by its owner. */
+  repaint(over: Partial<Dress>, wall = this.wall.color): void { this.dress = { ...this.dress, ...over }; this.wall = { ...this.wall, color: wall }; this.foot = { ...this.foot, color: this.dress.foot }; }
   get alive(): boolean { return this.design.alive; }
   /** One or the other, each with its own dice: what stands beside does not move when somebody comes home. */
   lived(b: Builder, home: () => void, left: () => void = () => {}): void { b.apart(this.alive ? home : left); }
