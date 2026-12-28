@@ -10,7 +10,7 @@ import { BLOCKS, GROVES } from './blocks';
 import { RING, THREADS } from './collector';
 import { Ensemble, fetchAll, fetchModel } from './ensemble';
 import { HOUSES } from './houses';
-import { CLIMB, floorLevel, HOLDS, SEATS, SQUARE, streetLevel, townLand, WAY } from './plan';
+import { CLIMB, floorLevel, HOLDS, SEATS, SHARP, SQUARE, streetLevel, townLand, WAY } from './plan';
 import { STREET, streetFloor, streetWater } from './street';
 import { threads } from './threads';
 
@@ -36,7 +36,7 @@ export class Quarter extends Ensemble {
     const zero = new THREE.Vector3();
     await Promise.all([
       ...ids.map((id) => seated(id).catch((error) => console.warn(id, error))),
-      ...away.map((id) => self.part(`street.${id}`, zero, 0, { sharp: ['canal', 'bridge', 'things', 'square', 'climb'].includes(id) })),
+      ...away.map((id) => self.part(`street.${id}`, zero, 0, { sharp: SHARP.includes(id) })),
       self.passers(),
       self.monument(town), self.ring(town), self.hill(),
     ]);

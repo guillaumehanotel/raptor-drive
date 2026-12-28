@@ -19,7 +19,9 @@ export const BRIDGE = { s: 29.55, off: 2.35, long: 6.6, wide: 2.0, rise: 0.5 } a
 /** m along the street where the water falls by a step. */
 export const FALLS: readonly number[] = [45, 84, 116, 150];
 /** Past the last house: gardens held by walls on both sides, the water that comes down by steps, and where one turns round. */
-export const CLIMB = { s0: 125, s1: 184, off: 10.2, wall: 3.1, end: 190 } as const;
+export const CLIMB = { s0: 125, s1: 184, left: 6.8, right: 9.3, wall: 3.1, end: 190 } as const;
+/** m from the axis: the wall of the climb on that side. */
+export const climbWall = (off: number) => (off > 0 ? CLIMB.left : CLIMB.right);
 export const SQUARE = { s0: 64.5, s1: 82.5, deep: 27 } as const;
 
 /** A house: its file in houses/, where it starts, how far its front is from the axis; its width is in the file. */
@@ -62,12 +64,14 @@ export function seat({ side, s, off, w, turn = 0 }: Lot): Seat {
 }
 export const SEATS: ReadonlyMap<string, Seat & Lot> = new Map(LOTS.map((lot) => [lot.id, { ...lot, ...seat(lot) }]));
 
-/** The paving: the street, then flat before each house at the height of its threshold. */
+/** The paving: the street, then flat before each house at the height of its threshold, a stone at the edge (`STREET.sills`). */
 export function floorLevel(s: number, off: number): number {
   let y = streetLevel(s);
+  // The square is level, between its two low walls.
+  if (off < -8) y = lerp(y, SEATS.get('baths')!.y - 0.04, smoothstep(8, 13.5, -off) * smoothstep(SQUARE.s0 - 1.5, SQUARE.s0 - 1, s) * (1 - smoothstep(SQUARE.s1 + 1, SQUARE.s1 + 1.5, s)));
   for (const one of SEATS.values()) {
-    if (Math.sign(off) !== one.side || s < one.s0 - 0.8 || s > one.s1 + 0.8) continue;
-    const near = smoothstep(one.off - 1.7, one.off - 0.2, Math.abs(off)) * smoothstep(one.s0 - 0.8, one.s0 + 0.2, s) * (1 - smoothstep(one.s1 - 0.2, one.s1 + 0.8, s));
+    if (one.id === 'baths' || Math.sign(off) !== one.side || s < one.s0 - 0.8 || s > one.s1 + 0.8) continue;
+    const near = smoothstep(one.off - 1.3, one.off - 0.8, Math.abs(off)) * smoothstep(one.s0 - 0.25, one.s0 + 0.25, s) * (1 - smoothstep(one.s1 - 0.25, one.s1 + 0.25, s));
     y = lerp(y, one.y - 0.04, near);
   }
   return y;
@@ -81,8 +85,8 @@ export function townLand(x: number, z: number): number {
   if (!near) return free;
   const { s, off } = near, level = streetLevel(s), square = s > SQUARE.s0 - 6 && s < SQUARE.s1 + 6 && off < 0, side = Math.abs(off), late = smoothstep(CLIMB.s0 - 1, CLIMB.s0 + 3, s) * (1 - smoothstep(CLIMB.s1 - 3, CLIMB.s1 + 1, s));
   // Along the climb the gardens stand on the first wall, the hill behind them.
-  const town = lerp(level, free, smoothstep(square ? 40 : 19, square ? 58 : 44, side)), garden = lerp(level, Math.min(free, level + CLIMB.wall), smoothstep(CLIMB.off + 0.35, CLIMB.off + 1, side)), y = lerp(town, lerp(garden, free, smoothstep(17, 34, side)), late);
-  return y - 2.4 * (1 - smoothstep(square ? 28 : 11.5 - 2.3 * late, square ? 31 : 13.5 - 3.4 * late, side)) * smoothstep(-6, 0, s) * (1 - smoothstep(CLIMB.end - 1, CLIMB.end + 3, s));
+  const town = lerp(level, free, smoothstep(square ? 40 : 19, square ? 58 : 44, side)), garden = lerp(level, Math.min(free, level + CLIMB.wall), smoothstep(climbWall(off) + 0.35, climbWall(off) + 1, side)), y = lerp(town, lerp(garden, free, smoothstep(17, 34, side)), late);
+  return y - 2.4 * (1 - smoothstep(square ? 28 : lerp(11.5, climbWall(off) - 0.9, late), square ? 31 : lerp(13.5, climbWall(off) - 0.1, late), side)) * smoothstep(-6, 0, s) * (1 - smoothstep(CLIMB.end - 1, CLIMB.end + 3, s));
 }
 
 /** What the water does to the earth: gardens on the hill, fields around the ring, thinner and thinner. Linear colour, then its share. */
@@ -97,3 +101,5 @@ export function soil(x: number, z: number): [r: number, g: number, b: number, sh
   if (patch > 0.12 && r > 262) { const row = Math.sin((x * Math.cos(Math.floor(a * 6)) + z * Math.sin(Math.floor(a * 6))) * 1.9); return [0.17 + 0.05 * row, 0.2 + 0.05 * row, 0.05, wet]; }
   return [0.2 + 0.07 * fine, 0.2 + 0.05 * fine, 0.065, wet * grown];
 }
+/** Parts of the street with a light model for whoever is far. */
+export const SHARP = ['canal', 'bridge', 'things', 'square', 'climb', 'sills'];

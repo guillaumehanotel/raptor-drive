@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Mood } from '../../architecture/material';
-import { CLIMB, floorLevel, soil, townLand, WAY } from '../../quarter/plan';
+import { CLIMB, climbWall, floorLevel, soil, townLand, WAY } from '../../quarter/plan';
 import { Quarter } from '../../quarter/quarter';
 import { hourSlide, liveMood, modeButtons, shadeGround } from '../common';
 import { photoMode } from '../photo';
@@ -14,7 +14,7 @@ export async function openStreet(): Promise<void> {
   const mood = new Mood().set({ uGrime: 0.2, uSandy: 0.12, uMoss: 0.3, uGrow: 1, uLife: 1 });
   shadeGround(stage.ground, mood);
   stage.add(liveMood(stage, mood));
-  const paved = (x: number, z: number) => { const near = WAY.locate(x, z, 40); if (!near || near.s < -3 || near.s > CLIMB.end) return undefined; const { s, off } = near; return off > 13 || off < -32 || (s > CLIMB.s0 && s < CLIMB.s1 && Math.abs(off) > CLIMB.off - 0.5) || (off > -6.7 && off < -3.4) ? undefined : floorLevel(s, off); };
+  const paved = (x: number, z: number) => { const near = WAY.locate(x, z, 40); if (!near || near.s < -3 || near.s > CLIMB.end) return undefined; const { s, off } = near; return off > 13 || off < -32 || (s > CLIMB.s0 && s < CLIMB.s1 && Math.abs(off) > climbWall(off) - 0.5) || (off > -6.7 && off < -3.4) ? undefined : floorLevel(s, off); };
   stage.ground.decks.push((x, z, y) => { const level = paved(x, z); return level !== undefined && y > level - 1.2 ? level : undefined; });
   const quarter = await Quarter.open(mood, stage.world);
   stage.scene.add(quarter.group);

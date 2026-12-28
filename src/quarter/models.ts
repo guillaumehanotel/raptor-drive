@@ -1,3 +1,4 @@
+import { SHARP } from './plan';
 import type { Builder } from '../architecture/mesh';
 import { block, BLOCKS, GROVES } from './blocks';
 import { bay, cups, gate, hold, terraces, trunk } from './collector';
@@ -8,8 +9,6 @@ import { STREET } from './street';
 export interface Source { draw: (b: Builder) => void; near?: boolean; far?: boolean; low?: boolean }
 /** Registries of all the towns: a file `models.ts` each, which exports MODELS, its names starting with that of its folder. */
 export const REGISTRIES = import.meta.glob<{ MODELS: Record<string, () => Promise<Source>> }>('../{cliff,harbour}/models.ts');
-/** Parts of the street with a light model for whoever is far. */
-export const SHARP = ['canal', 'bridge', 'things', 'square', 'climb'];
 const now = (one: Source) => () => Promise.resolve(one);
 /** All that is sculpted beforehand (tools/build-quarter.mjs), by the name of its file. Houses in their own frame, the street in that of the town. */
 export const MODELS: Record<string, () => Promise<Source>> = {

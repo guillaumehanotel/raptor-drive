@@ -6,7 +6,7 @@ import { Builder, type P3 } from '../architecture/mesh';
 import type { Lay } from '../architecture/ground';
 import { fbm, smoothstep } from '../noise';
 import { banner, climber, foliage, HUE, lantern, main, pot, timber, valve } from './fittings';
-import { BRANCH, BRIDGE, CANAL, CLIMB, COVERED, FALLS, floorLevel, SEATS, SQUARE, streetLevel, WAY, waterLevel } from './plan';
+import { BRANCH, BRIDGE, CANAL, CLIMB, climbWall, COVERED, FALLS, floorLevel, SEATS, SQUARE, streetLevel, WAY, waterLevel } from './plan';
 
 /** From the street to the town. */
 export const spot = (s: number, off: number, y = floorLevel(s, off)): P3 => { const [x, z] = WAY.beside(s, off); return [x, y, z]; };
@@ -73,15 +73,25 @@ export const STREET: Record<string, (b: Builder) => void> = {
   },
 };
 Object.assign(STREET, {
+  // --- A house stands flat in a street that climbs: the stone that holds its threshold
+  sills(b: Builder) {
+    const look = { color: 0xc9a47c, kind: 'stone', wear: 0.2 } as const;
+    for (const [id, { side, off, s0, s1, y }] of SEATS) {
+      if (['repose', 'cistern-house', 'barber', 'soils', 'baths'].includes(id)) continue;
+      const edge = off - 1.02, flat = () => y - 0.92, deep = id === 'market' ? off + 9 : off + 0.6;
+      if (side > 0 || off > 7.8) kerb(b, run(s0 - 0.1, s1 + 0.1, side * edge, flat), { wide: 0.5, h: 0.94, each: 0.9, look });
+      for (const s of [s0, s1]) if (Math.abs(streetLevel(s) - y) > 0.12) kerb(b, new Path(Array.from({ length: 9 }, (_, k) => { const [x, , z] = spot(s, side * (edge + ((deep - edge) * k) / 8)); return [x, y - 0.92, z] as P3; })), { wide: 0.5, h: 0.94, each: 0.8, look });
+    }
+  },
   // --- The square: its fountain, the elder who took root there, his bench and his cup
   square(b: Builder) {
     const middle = (SQUARE.s0 + SQUARE.s1) / 2;
     on(b, middle + 3.6, -15.5, () => { fountain(b, 2.1); b.lamp([0, 1.6, 0], 5, 0.4); });
     on(b, middle - 4.4, -13.6, () => elder(b), Math.PI / 2 + 0.3);
     for (const s of [SQUARE.s0 - 1.2, SQUARE.s1 + 1.2]) {
-      const line = new Path(Array.from({ length: 25 }, (_, k) => spot(s, -13.8 - k * 0.55, floorLevel(s, -13.8 - k * 0.55)))), long = line.long;
+      const inner = Math.min(SQUARE.s1, Math.max(SQUARE.s0, s)), line = new Path(Array.from({ length: 25 }, (_, k) => spot(s, -13.8 - k * 0.55, floorLevel(inner, -13.8 - k * 0.55)))), long = line.long;
       for (let k = 0; k < Math.round(long / 2.6); k++) b.clay(carve(0.05, box(2.62, 1.7, 0.42, 0.07).at((k + 0.5) * 2.6, -0.4, 0), prism(archway(0.62, 0.72), -1, 1).at((k + 0.5) * 2.6, 0.22, 0)).wobble(0.05, 1.7, k).uneven(0.012, 0.4, k, 2).bend(line), { color: HUE.pale, wear: 0.2 }, { cell: 0.085, error: 0.01, zones: [{ in: box(60, 0.5, 60).at(0, -0.6, 0), look: { color: HUE.foot } }] });
-      kerb(b, new Path(Array.from({ length: 25 }, (_, k) => { const [x, y, z] = spot(s, -13.8 - k * 0.55); return [x, y + 1.24, z] as P3; })), { wide: 0.56, h: 0.13, each: 0.7, look: { color: HUE.foot, kind: 'terracotta', wear: 0.12 } });
+      kerb(b, new Path(Array.from({ length: 25 }, (_, k) => { const off = -13.8 - k * 0.55, [x, y, z] = spot(s, off, floorLevel(inner, off)); return [x, y + 1.24, z] as P3; })), { wide: 0.56, h: 0.13, each: 0.7, look: { color: HUE.foot, kind: 'terracotta', wear: 0.12 } });
       on(b, s, -15, () => foliage(b, [{ at: [0, 1.5, 0], r: 0.5 }, { at: [0.5, 1.4, 0.1], r: 0.4 }, { at: [-0.6, 1.3, 0.1], r: 0.42 }], { flower: 0.5 }));
     }
     for (const [ds, off, r] of [[-7.4, -9.2, 0.34], [-7.9, -9.9, 0.22], [7.6, -10.4, 0.36], [-7.2, -20.4, 0.4], [7.2, -21, 0.32]]) on(b, middle + ds, off, () => pot(b, r, r * 1.7, b.pick([HUE.tile, HUE.water, 0x9c5a3a]), b.pick(['agave', 'flower', 'herb'] as const)), b.random() * 6);
@@ -89,13 +99,13 @@ Object.assign(STREET, {
   },
   // --- The climb: walls with niches, three gardens, and the water that comes down by steps
   climb(b: Builder) {
-    const { s0, s1, off: out, wall: h } = CLIMB, niche = archway(1.5, 1.9);
+    const { s0, s1, wall: h } = CLIMB, niche = archway(1.5, 1.9);
     for (const side of [1, -1]) {
-      const line = run(s0, s1, side * out), count = Math.round(line.long / 5.4), each = line.long / count, bent = side > 0 ? line : line;
+      const out = climbWall(side), line = run(s0, s1, side * out), count = Math.round(line.long / 5.4), each = line.long / count;
       for (let k = 0; k < count; k++) {
         const stair = k === (side > 0 ? 3 : 6);
         const holes: Shape[] = stair ? [box(2.5, h + 1, 3).at((k + 0.5) * each, 0.02, 0)] : [prism(niche, -0.4, 0.4).at((k + 0.5) * each, 0.35, side > 0 ? 0.55 : -0.55, side > 0 ? 0 : Math.PI)];
-        b.clay(carve(0.08, box(each + 0.06, h + 1.3, 1, 0.09).at((k + 0.5) * each, -1, 0), ...holes).wobble(0.07, 2.2, 3).uneven(0.018, 0.5, k, 2).bend(bent), { color: side > 0 ? 0xdcb883 : 0xe3c79a, wear: 0.16 }, { cell: 0.12, error: 0.012, bump: 0.1 });
+        b.clay(carve(0.08, box(each + 0.06, h + 1.3, 1, 0.09).at((k + 0.5) * each, -1, 0), ...holes).wobble(0.07, 2.2, 3).uneven(0.018, 0.5, k, 2).bend(line), { color: side > 0 ? 0xdcb883 : 0xe3c79a, wear: 0.16 }, { cell: 0.12, error: 0.012, bump: 0.1 });
         const at = s0 + ((s1 - s0) * (k + 0.5)) / count, face = side > 0 ? -Math.PI / 2 : Math.PI / 2;
         if (stair) { on(b, at, side * (out - 0.4), () => stairs(b, 17, 2.1, { rise: 0.182, go: 0.31, wall: 2, foot: { h: 0.35, look: { color: HUE.foot } } }), face); continue; }
         on(b, at, side * (out - 0.35), () => {
@@ -104,6 +114,12 @@ Object.assign(STREET, {
           if (k % 3 === 0) climber(b, [[-1.6, h + 0.25, -0.1], [-0.9, h - 0.2, 0.12], [-1.1, 1.7, 0.14]], { flower: 0.6, r: 0.42 });
           if (k % 5 === 2) b.at([2.1, h - 0.1, 0.12], 0, () => banner(b, 0.8, 2.2));
         }, face);
+      }
+      // The gardens lean over the wall, by masses, with bare lengths between them.
+      for (const [from, to] of side > 0 ? [[1, 13], [27, 39], [47, 57]] : [[5, 17], [24, 31], [43, 56]]) {
+        const lumps: { at: P3; r: number }[] = [];
+        for (let s = s0 + from; s < s0 + to; s += 1.15) lumps.push({ at: spot(s, side * (out + b.between(0.1, 1.1)), streetLevel(s) + h + b.between(0.5, 1)), r: b.between(0.55, 0.95) });
+        foliage(b, lumps, { flower: from < 20 ? 0.45 : 0.1, leaf: 0.17 });
       }
       kerb(b, run(s0, s1, side * out, (s) => streetLevel(s) + h + 0.28), { wide: 1.12, h: 0.14, each: 0.86, look: { color: HUE.foot, kind: 'terracotta', wear: 0.14 } });
     }
@@ -116,8 +132,8 @@ Object.assign(STREET, {
         b.sheet((u, v) => [(0.5 - u) * 1.14, 0.38 - 0.42 * Math.max(0, v) ** 1.7, -1.62 - v * 0.42], 5, 6, 0.03, { color: 0xbfe9ea, kind: 'water', ghost: true });
       });
     }
-    for (const [s, off] of [[128, 8.6], [139, -8.8], [157, 8.6], [172, 8.6], [187, -9]]) on(b, s, off, () => post(b), off < 0 ? Math.PI : 0);
-    for (const [s, off, r] of [[131, -8.9, 0.42], [131.9, -9, 0.28], [146.5, 9, 0.44], [163, 9, 0.36], [180, 8.9, 0.46], [186, 8.6, 0.34]]) on(b, s, off, () => pot(b, r, r * 1.6, b.pick([HUE.tile, HUE.water]), b.pick(['agave', 'flower'] as const)), b.random() * 6);
+    for (const [s, off] of [[128, 5.6], [139, -8.2], [157, 5.6], [172, 5.6], [187, -9]]) on(b, s, off, () => post(b), off < 0 ? Math.PI : 0);
+    for (const [s, off, r] of [[131, -8.1, 0.42], [131.9, -8.2, 0.28], [146.5, 5.8, 0.44], [163, 5.8, 0.36], [180, 5.7, 0.46], [186, 6.6, 0.34]]) on(b, s, off, () => pot(b, r, r * 1.6, b.pick([HUE.tile, HUE.water]), b.pick(['agave', 'flower'] as const)), b.random() * 6);
   },
 } satisfies Record<string, (b: Builder) => void>);
 /** An old tree who sat down at the crossroads: a shawl about the trunk, a round bench, a cup within reach. */
@@ -159,11 +175,11 @@ export function streetFloor(): THREE.BufferGeometry {
   };
   const branch = (s: number) => s > BRANCH.s0 && s < BRANCH.s1, open = (s: number) => s < COVERED[0] || s > COVERED[1];
   strip(CANAL.near, 0.2, 7, (s) => !branch(s) || false);
-  const beyond = (s: number, off: number) => s > CLIMB.s0 + 1 && s < CLIMB.s1 - 1 && Math.abs(off) > CLIMB.off;
+  const beyond = (s: number, off: number) => s > CLIMB.s0 + 1 && s < CLIMB.s1 - 1 && Math.abs(off) > climbWall(off);
   strip(0.2, 14, 27, (s, off) => !branch(s) && !beyond(s, off));
   strip(CANAL.far, CANAL.near, 6, (s) => !open(s) || s > END + 26);
   strip(-14, CANAL.far, 14, (s, off) => { if (beyond(s, off)) return false; const r = SEATS.get('repose')!; return s < r.s0 || s > r.s1; });
-  strip(-SQUARE.deep - 5, -14, 24, (s) => s > SQUARE.s0 - 4 && s < SQUARE.s1 + 4);
+  strip(-SQUARE.deep - 5, -14, 24, (s) => s > SQUARE.s0 - 1.2 && s < SQUARE.s1 + 1.2);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
