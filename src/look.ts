@@ -103,7 +103,7 @@ const LEGACY: Look = {
 
 type Change = { [K in keyof Look]?: Look[K] extends unknown[] ? Look[K] : Partial<Look[K]> };
 /** A look made from another: whole tables are replaced, the rest is changed value by value. */
-const derive = (base: Look, change: Change): Look => {
+export const derive = (base: Look, change: Change): Look => {
   const made = JSON.parse(JSON.stringify(base)) as Look;
   for (const key of Object.keys(change) as (keyof Look)[]) {
     const value = change[key];
@@ -193,8 +193,8 @@ const PAINTED: Look = derive(LEGACY, {
 
 /** D: told. The Adventure mode, measured on its illustrations (docs/aventure/v17/mesures-illustrations.md): a shade that is never black nor navy, warmed by the ground on the walls, mauve on the paving; middle tones, few bright colours. */
 const STORY: Look = derive(CONTRAST, {
-  ambient: { tint: [2.1, 1.06, 0.82], day: 1.5, low: 1.7, night: 2.2, ground: 1 },
-  grade: { contrast: 1.12, saturation: 1.04, gain: 1.1, keep: 0.5, shadows: [1.03, 0.985, 1], lights: [1.03, 1, 0.94] },
+  ambient: { tint: [2.1, 1.06, 0.82], day: 1.12, low: 1.5, night: 2.2, ground: 1 },
+  grade: { contrast: 1.16, saturation: 0.98, gain: 0.88, keep: 0.5, shadows: [1.03, 0.985, 1], lights: [1.03, 1, 0.94] },
 });
 
 export const LOOKS: Record<string, Look> = { legacy: LEGACY, solar: SOLAR, contrast: CONTRAST, painted: PAINTED, story: STORY };
