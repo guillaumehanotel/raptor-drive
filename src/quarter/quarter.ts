@@ -1,5 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
+import type { Act } from '../folk/acts';
+import type { Thing, Who } from '../folk/species';
 import { floorMaterial } from '../architecture/ground';
 import type { Mood } from '../architecture/material';
 import { Builder } from '../architecture/mesh';
@@ -8,7 +10,7 @@ import { BLOCKS, GROVES } from './blocks';
 import { RING, THREADS } from './collector';
 import { Ensemble, fetchAll, fetchModel } from './ensemble';
 import { HOUSES } from './houses';
-import { HOLDS, SEATS, SQUARE, streetLevel, townLand, WAY } from './plan';
+import { CLIMB, floorLevel, HOLDS, SEATS, SQUARE, streetLevel, townLand, WAY } from './plan';
 import { STREET, streetFloor, streetWater } from './street';
 import { threads } from './threads';
 
@@ -34,12 +36,28 @@ export class Quarter extends Ensemble {
     const zero = new THREE.Vector3();
     await Promise.all([
       ...ids.map((id) => seated(id).catch((error) => console.warn(id, error))),
-      ...away.map((id) => self.part(`street.${id}`, zero, 0, { sharp: ['canal', 'bridge', 'things'].includes(id) })),
+      ...away.map((id) => self.part(`street.${id}`, zero, 0, { sharp: ['canal', 'bridge', 'things', 'square', 'climb'].includes(id) })),
+      self.passers(),
       self.monument(town), self.ring(town), self.hill(),
     ]);
     return self;
   }
 
+  /** Those who go up and down the street on their business, and stop to talk. */
+  private passers(): void {
+    const at = (s: number, off: number): [number, number, number] => { const [x, z] = WAY.beside(s, off); return [x, z, floorLevel(s, off)]; }, go = (who: Who, stops: [s: number, off: number, act?: Act, time?: number, holds?: Thing][], pace = 0.9, size = 1, hours?: [number, number]) => this.folk.push(this.crowd.add({ who, pace, size, hours, stops: stops.map(([s, off, act, time = 0, holds]) => ({ at: at(s, off), act, time, holds })) }));
+    go('tomato', [[36, 2.9, 'talk', 9, 'parcel'], [58, 1.8, 'carry', 0, 'parcel'], [84, 1.2, 'carry', 0, 'parcel'], [92, -2.6, 'talk', 12], [70, -1.6], [50, -1.4]]);
+    go('carrot', [[56, 3.2, 'stand', 6, 'letters'], [41, 1.2, 'carry', 0, 'letters'], [24, 0.8, 'wave', 4], [12, 1.4, 'talk', 8], [33, -1.8], [52, 0.6]], 1.25);
+    go('onion', [[88, 1.6, 'talk', 14], [104, -1.6, 'watch', 8], [96, 0.4]], 0.6, 1.1);
+    go('potato', [[89, 2.6, 'talk', 20], [76, 2.2, 'stand', 6], [82, 0.8]], 0.7);
+    go('leek', [[62, -1.9, 'sweep', 22, 'broom'], [66, -2.2, 'sweep', 20, 'broom']], 0.5);
+    go('pear', [[108, 1.2, 'carry', 0, 'crate'], [93, -2.4, 'stand', 7], [116, 0.2]], 0.85);
+    go('garlic', [[74, -12.4, 'talk', 25], [70, -10, 'watch', 9]], 0.55, 0.95);
+    go('pumpkin', [[75.2, -11.6, 'talk', 25], [79, -10.4, 'stand', 12]], 0.5, 1.15);
+    go('beet', [[130, 3, 'carry', 0, 'bucket'], [150, -3.6, 'water', 12, 'watering'], [176, 2, 'watch', 10], [140, 4]], 0.8);
+    go('aubergine', [[168, 6.6, 'watch', 30], [158, 6, 'stand', 8]], 0.6);
+    go('mushroom', [[60, 0.6], [100, 0.9, 'wave', 3], [120, 3.2, 'talk', 9], [80, -0.8]], 1);
+  }
   /** The collector, its terraces and its water. */
   private async monument(to: THREE.Group): Promise<void> {
     const foot = townLand(0, 0);
@@ -63,7 +81,7 @@ export class Quarter extends Ensemble {
     const [models, groves, hold] = await Promise.all([Promise.all(BLOCKS.map((_, k) => fetchAll(`blocks.${k}`))), Promise.all(GROVES.map((_, k) => fetchAll(`groves.${k}`))), fetchAll('collector.hold')]);
     const houses: THREE.Matrix4[][] = BLOCKS.map(() => []), greens: THREE.Matrix4[][] = GROVES.map(() => []), walls: THREE.Matrix4[] = [], dice = new Builder(true).reseed(41), up = new THREE.Vector3(0, 1, 0), TAU = Math.PI * 2;
     /** m from the street, or far enough: nothing stands on it, nor in its houses. */
-    const free = (x: number, z: number, wide: number) => { if (Math.abs(x) > 100 || z > -20) return true; const near = WAY.locate(x, z, 70); if (!near) return true; const { s, off } = near, square = s > SQUARE.s0 - 8 && s < SQUARE.s1 + 8 && off < 0; return Math.abs(off) > (square ? 38 : s > 126 ? 6 : 16) + wide; };
+    const free = (x: number, z: number, wide: number) => { if (Math.abs(x) > 100 || z > -20) return true; const near = WAY.locate(x, z, 70); if (!near) return true; const { s, off } = near, square = s > SQUARE.s0 - 8 && s < SQUARE.s1 + 8 && off < 0; return Math.abs(off) > (square ? 38 : s > CLIMB.s0 && s < CLIMB.s1 ? 8.4 : s >= CLIMB.s1 ? 12 : 16) + wide; };
     const put = (list: THREE.Matrix4[], r: number, a: number, turn: number, size: number, wide: number, sink = 0.25) => {
       const x = Math.sin(a) * r, z = Math.cos(a) * r;
       if (!free(x, z, wide)) return;

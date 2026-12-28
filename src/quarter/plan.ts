@@ -18,6 +18,8 @@ export const BRANCH = { s0: 28.75, s1: 30.35, to: 13 } as const;
 export const BRIDGE = { s: 29.55, off: 2.35, long: 6.6, wide: 2.0, rise: 0.5 } as const;
 /** m along the street where the water falls by a step. */
 export const FALLS: readonly number[] = [45, 84, 116, 150];
+/** Past the last house: gardens held by walls on both sides, the water that comes down by steps, and where one turns round. */
+export const CLIMB = { s0: 125, s1: 184, off: 10.2, wall: 3.1, end: 190 } as const;
 export const SQUARE = { s0: 64.5, s1: 82.5, deep: 27 } as const;
 
 /** A house: its file in houses/, where it starts, how far its front is from the axis; its width is in the file. */
@@ -77,8 +79,10 @@ export function townLand(x: number, z: number): number {
   if (r > 262) return base;
   const free = base + hill(r), near = z < -26 && Math.abs(x) < 90 ? WAY.locate(x, z, 60) : null;
   if (!near) return free;
-  const { s, off } = near, level = streetLevel(s), square = s > SQUARE.s0 - 6 && s < SQUARE.s1 + 6 && off < 0, side = Math.abs(off), y = lerp(level, free, smoothstep(square ? 40 : 19, square ? 58 : 44, side));
-  return y - 2.4 * (1 - smoothstep(square ? 28 : 11.5, square ? 31 : 13.5, side)) * smoothstep(-6, 0, s);
+  const { s, off } = near, level = streetLevel(s), square = s > SQUARE.s0 - 6 && s < SQUARE.s1 + 6 && off < 0, side = Math.abs(off), late = smoothstep(CLIMB.s0 - 1, CLIMB.s0 + 3, s) * (1 - smoothstep(CLIMB.s1 - 3, CLIMB.s1 + 1, s));
+  // Along the climb the gardens stand on the first wall, the hill behind them.
+  const town = lerp(level, free, smoothstep(square ? 40 : 19, square ? 58 : 44, side)), garden = lerp(level, Math.min(free, level + CLIMB.wall), smoothstep(CLIMB.off + 0.35, CLIMB.off + 1, side)), y = lerp(town, lerp(garden, free, smoothstep(17, 34, side)), late);
+  return y - 2.4 * (1 - smoothstep(square ? 28 : 11.5 - 2.3 * late, square ? 31 : 13.5 - 3.4 * late, side)) * smoothstep(-6, 0, s) * (1 - smoothstep(CLIMB.end - 1, CLIMB.end + 3, s));
 }
 
 /** What the water does to the earth: gardens on the hill, fields around the ring, thinner and thinner. Linear colour, then its share. */

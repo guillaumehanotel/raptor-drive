@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { bridge, kerb, STONE, stone, stairs } from '../architecture/clay/masonry';
+import { box, archway, carve, prism, type Shape } from '../architecture/clay/sdf';
+import { bridge, fountain, kerb, STONE, stone, stairs } from '../architecture/clay/masonry';
 import { Path } from '../architecture/clay/sdf';
 import { Builder, type P3 } from '../architecture/mesh';
 import type { Lay } from '../architecture/ground';
 import { fbm, smoothstep } from '../noise';
-import { climber, HUE, lantern, main, pot, timber, valve } from './fittings';
-import { BRANCH, BRIDGE, CANAL, COVERED, FALLS, floorLevel, SEATS, SQUARE, streetLevel, WAY, waterLevel } from './plan';
+import { banner, climber, foliage, HUE, lantern, main, pot, timber, valve } from './fittings';
+import { BRANCH, BRIDGE, CANAL, CLIMB, COVERED, FALLS, floorLevel, SEATS, SQUARE, streetLevel, WAY, waterLevel } from './plan';
 
 /** From the street to the town. */
 export const spot = (s: number, off: number, y = floorLevel(s, off)): P3 => { const [x, z] = WAY.beside(s, off); return [x, y, z]; };
@@ -71,6 +72,65 @@ export const STREET: Record<string, (b: Builder) => void> = {
     on(b, 49.2, 13.5, () => climber(b, [[0, 0.2, 0], [0.2, 1.8, 0.1], [0, 3, 0.2]], { flower: 0.6, r: 0.4 }), -Math.PI / 2);
   },
 };
+Object.assign(STREET, {
+  // --- The square: its fountain, the elder who took root there, his bench and his cup
+  square(b: Builder) {
+    const middle = (SQUARE.s0 + SQUARE.s1) / 2;
+    on(b, middle + 3.6, -15.5, () => { fountain(b, 2.1); b.lamp([0, 1.6, 0], 5, 0.4); });
+    on(b, middle - 4.4, -13.6, () => elder(b), Math.PI / 2 + 0.3);
+    for (const s of [SQUARE.s0 - 1.2, SQUARE.s1 + 1.2]) {
+      const line = new Path(Array.from({ length: 25 }, (_, k) => spot(s, -13.8 - k * 0.55, floorLevel(s, -13.8 - k * 0.55)))), long = line.long;
+      for (let k = 0; k < Math.round(long / 2.6); k++) b.clay(carve(0.05, box(2.62, 1.7, 0.42, 0.07).at((k + 0.5) * 2.6, -0.4, 0), prism(archway(0.62, 0.72), -1, 1).at((k + 0.5) * 2.6, 0.22, 0)).wobble(0.05, 1.7, k).uneven(0.012, 0.4, k, 2).bend(line), { color: HUE.pale, wear: 0.2 }, { cell: 0.085, error: 0.01, zones: [{ in: box(60, 0.5, 60).at(0, -0.6, 0), look: { color: HUE.foot } }] });
+      kerb(b, new Path(Array.from({ length: 25 }, (_, k) => { const [x, y, z] = spot(s, -13.8 - k * 0.55); return [x, y + 1.24, z] as P3; })), { wide: 0.56, h: 0.13, each: 0.7, look: { color: HUE.foot, kind: 'terracotta', wear: 0.12 } });
+      on(b, s, -15, () => foliage(b, [{ at: [0, 1.5, 0], r: 0.5 }, { at: [0.5, 1.4, 0.1], r: 0.4 }, { at: [-0.6, 1.3, 0.1], r: 0.42 }], { flower: 0.5 }));
+    }
+    for (const [ds, off, r] of [[-7.4, -9.2, 0.34], [-7.9, -9.9, 0.22], [7.6, -10.4, 0.36], [-7.2, -20.4, 0.4], [7.2, -21, 0.32]]) on(b, middle + ds, off, () => pot(b, r, r * 1.7, b.pick([HUE.tile, HUE.water, 0x9c5a3a]), b.pick(['agave', 'flower', 'herb'] as const)), b.random() * 6);
+    for (const [ds, off] of [[-8.2, -8.4], [8.4, -9]]) on(b, middle + ds, off, () => post(b), Math.PI);
+  },
+  // --- The climb: walls with niches, three gardens, and the water that comes down by steps
+  climb(b: Builder) {
+    const { s0, s1, off: out, wall: h } = CLIMB, niche = archway(1.5, 1.9);
+    for (const side of [1, -1]) {
+      const line = run(s0, s1, side * out), count = Math.round(line.long / 5.4), each = line.long / count, bent = side > 0 ? line : line;
+      for (let k = 0; k < count; k++) {
+        const stair = k === (side > 0 ? 3 : 6);
+        const holes: Shape[] = stair ? [box(2.5, h + 1, 3).at((k + 0.5) * each, 0.02, 0)] : [prism(niche, -0.4, 0.4).at((k + 0.5) * each, 0.35, side > 0 ? 0.55 : -0.55, side > 0 ? 0 : Math.PI)];
+        b.clay(carve(0.08, box(each + 0.06, h + 1.3, 1, 0.09).at((k + 0.5) * each, -1, 0), ...holes).wobble(0.07, 2.2, 3).uneven(0.018, 0.5, k, 2).bend(bent), { color: side > 0 ? 0xdcb883 : 0xe3c79a, wear: 0.16 }, { cell: 0.12, error: 0.012, bump: 0.1 });
+        const at = s0 + ((s1 - s0) * (k + 0.5)) / count, face = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+        if (stair) { on(b, at, side * (out - 0.4), () => stairs(b, 17, 2.1, { rise: 0.182, go: 0.31, wall: 2, foot: { h: 0.35, look: { color: HUE.foot } } }), face); continue; }
+        on(b, at, side * (out - 0.35), () => {
+          if (k % 4 === 1) { b.at([0, 1.15, -0.2], 0, () => lantern(b, 0.1, 1, 1, 6)); }
+          else if (k % 4 === 3) b.at([0, 0.36, -0.1], 0, () => pot(b, 0.36, 0.55, HUE.tile, 'agave'));
+          if (k % 3 === 0) climber(b, [[-1.6, h + 0.25, -0.1], [-0.9, h - 0.2, 0.12], [-1.1, 1.7, 0.14]], { flower: 0.6, r: 0.42 });
+          if (k % 5 === 2) b.at([2.1, h - 0.1, 0.12], 0, () => banner(b, 0.8, 2.2));
+        }, face);
+      }
+      kerb(b, run(s0, s1, side * out, (s) => streetLevel(s) + h + 0.28), { wide: 1.12, h: 0.14, each: 0.86, look: { color: HUE.foot, kind: 'terracotta', wear: 0.14 } });
+    }
+    // Nine basins, one above the other.
+    for (let k = 0; k < 9; k++) {
+      const s = 152 + k * 3.7, y = streetLevel(s) + 0.12 + k * 0.05;
+      b.at(spot(s, -7.4, y), WAY.heading(s), () => {
+        b.clay(carve(0.05, box(2.9, 1.5, 3.72, 0.08).at(0, -1.02, 0), box(2.2, 1, 3.0, 0.12).at(0, 0.16, 0), box(1.2, 0.5, 1.2, 0.1).at(0, 0.3, -1.7)).uneven(0.014, 0.4, k, 2), { ...STONE, color: 0xd9bd90 }, { cell: 0.08, error: 0.008 });
+        b.sheet((u, v) => [(0.5 - u) * 2.24, 0.36, (v - 0.5) * 3.1], 3, 3, 0.02, { color: 0x2f9fa3, kind: 'water', ghost: true });
+        b.sheet((u, v) => [(0.5 - u) * 1.14, 0.38 - 0.42 * Math.max(0, v) ** 1.7, -1.62 - v * 0.42], 5, 6, 0.03, { color: 0xbfe9ea, kind: 'water', ghost: true });
+      });
+    }
+    for (const [s, off] of [[128, 8.6], [139, -8.8], [157, 8.6], [172, 8.6], [187, -9]]) on(b, s, off, () => post(b), off < 0 ? Math.PI : 0);
+    for (const [s, off, r] of [[131, -8.9, 0.42], [131.9, -9, 0.28], [146.5, 9, 0.44], [163, 9, 0.36], [180, 8.9, 0.46], [186, 8.6, 0.34]]) on(b, s, off, () => pot(b, r, r * 1.6, b.pick([HUE.tile, HUE.water]), b.pick(['agave', 'flower'] as const)), b.random() * 6);
+  },
+} satisfies Record<string, (b: Builder) => void>);
+/** An old tree who sat down at the crossroads: a shawl about the trunk, a round bench, a cup within reach. */
+function elder(b: Builder): void {
+  b.tube([[0, -0.3, 0], [0.12, 0.9, 0.05], [-0.1, 2, 0], [0.15, 3.1, 0.1], [0.1, 3.9, 0]], (t) => 0.52 - 0.3 * t + 0.03 * Math.sin(t * 23), 16, { color: 0x6d4c36, kind: 'wood', wear: 0.2 });
+  for (let k = 0; k < 7; k++) { const a = (k / 7) * 6.28 + 0.2, r = 1.15 + 0.35 * (k % 2); b.tube([[Math.sin(a) * 0.35, 0.35, Math.cos(a) * 0.35], [Math.sin(a) * 0.8, 0.06, Math.cos(a) * 0.8], [Math.sin(a + 0.2) * r, -0.1, Math.cos(a + 0.2) * r]], (t) => 0.17 - 0.11 * t, 8, { color: 0x6d4c36, kind: 'wood', ghost: true }); }
+  const crownAt: { at: P3; r: number }[] = [];
+  for (let k = 0; k < 6; k++) { const a = (k / 6) * 6.28 + 0.5, out = 1.5 + 0.7 * (k % 2), up = 4.4 + 0.5 * (k % 3); b.tube([[0.1, 3 + 0.12 * k, 0], [Math.sin(a) * out * 0.5, 3.9, Math.cos(a) * out * 0.5], [Math.sin(a) * out, up, Math.cos(a) * out]], (t) => 0.17 - 0.12 * t, 7, { color: 0x6d4c36, kind: 'wood', ghost: true }); crownAt.push({ at: [Math.sin(a) * out, up + 0.2, Math.cos(a) * out], r: 1.05 }, { at: [Math.sin(a + 0.5) * out * 0.5, up + 0.8, Math.cos(a + 0.5) * out * 0.5], r: 0.95 }); }
+  foliage(b, crownAt, { leaf: 0.24, thick: 0.62 });
+  b.sheet((u, v) => { const a = u * Math.PI * 2, r = 0.56 + 0.05 * Math.sin(a * 9) * v + 0.1 * v; return [0.03 + Math.sin(a) * r, 2.05 - 0.95 * v - 0.12 * Math.sin(a * 2 + 1) * v, Math.cos(a) * r]; }, 40, 8, 0.03, { color: HUE.water, kind: 'cloth' });
+  for (let k = 0; k < 9; k++) { const a = (k / 9) * 6.28; b.at([Math.sin(a) * 1.75, 0, Math.cos(a) * 1.75], a, () => { b.box(1.16, 0.09, 0.46, { color: 0x8b5e3a, kind: 'wood', wear: 0.25, loose: 0.02 }, 0.44); b.box(0.12, 0.42, 0.36, { color: HUE.dark, kind: 'wood' }); }); }
+  b.at([1.4, 0.54, 1.0], 0, () => b.lathe([[0.04, 0], [0.055, 0.02], [0.06, 0.09], [0.05, 0.09], [0.045, 0.03], [0, 0.025]], 12, { color: HUE.ivory, kind: 'terracotta', fine: true }));
+}
 /** A lamp of the street: a stake wound with cloth, on which the old ones lean. */
 function post(b: Builder): void {
   timber(b, [0, 0, 0], [0.03, 3.1, 0], 0.13, 0.13);
@@ -83,7 +143,7 @@ function post(b: Builder): void {
 export function streetFloor(): THREE.BufferGeometry {
   const position: number[] = [], normal: number[] = [], lay: number[] = [], index: number[] = [];
   const lines: number[] = [];
-  for (let s = -4; s < WAY.length - 4; s += 0.5) lines.push(s);
+  for (let s = -4; s < CLIMB.end; s += 0.5) lines.push(s);
   lines.push(BRANCH.s0, BRANCH.s1, SQUARE.s0, SQUARE.s1, COVERED[0], COVERED[1]);
   lines.sort((a, c) => a - c);
   const rows = lines.filter((s, k) => !k || s - lines[k - 1] > 0.02), n = new THREE.Vector3();
@@ -99,9 +159,10 @@ export function streetFloor(): THREE.BufferGeometry {
   };
   const branch = (s: number) => s > BRANCH.s0 && s < BRANCH.s1, open = (s: number) => s < COVERED[0] || s > COVERED[1];
   strip(CANAL.near, 0.2, 7, (s) => !branch(s) || false);
-  strip(0.2, 14, 27, (s) => !branch(s));
-  strip(CANAL.far, CANAL.near, 6, (s) => !open(s));
-  strip(-14, CANAL.far, 14, (s) => { const r = SEATS.get('repose')!; return s < r.s0 || s > r.s1; });
+  const beyond = (s: number, off: number) => s > CLIMB.s0 + 1 && s < CLIMB.s1 - 1 && Math.abs(off) > CLIMB.off;
+  strip(0.2, 14, 27, (s, off) => !branch(s) && !beyond(s, off));
+  strip(CANAL.far, CANAL.near, 6, (s) => !open(s) || s > END + 26);
+  strip(-14, CANAL.far, 14, (s, off) => { if (beyond(s, off)) return false; const r = SEATS.get('repose')!; return s < r.s0 || s > r.s1; });
   strip(-SQUARE.deep - 5, -14, 24, (s) => s > SQUARE.s0 - 4 && s < SQUARE.s1 + 4);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
@@ -116,10 +177,10 @@ function laid(s: number, off: number): Lay {
   const [x, z] = WAY.beside(s, off), wander = fbm(x * 0.12, z * 0.12, 3, 9);
   let front = 99;
   for (const one of SEATS.values()) if (Math.sign(off) === one.side && s > one.s0 - 0.6 && s < one.s1 + 0.6) front = one.off - Math.abs(off);
-  const wall = front < 90 ? 1 - smoothstep(0, 1.1, Math.abs(front)) : 0, garage = smoothstep(9, 10.5, s) * (1 - smoothstep(21, 22.5, s)) * smoothstep(4.4, 5.6, off), late = smoothstep(124, 140, s) * smoothstep(4.5, 6, Math.abs(off));
+  const wall = front < 90 ? 1 - smoothstep(0, 1.1, Math.abs(front)) : 0, garage = smoothstep(9, 10.5, s) * (1 - smoothstep(21, 22.5, s)) * smoothstep(4.4, 5.6, off);
   const damp = Math.max(0, 1 - Math.abs(off - CANAL.near) / 0.9, 1 - Math.abs(off - CANAL.far) / 0.7) * 0.6 * (s > COVERED[1] || s < COVERED[0] ? 1 : 0.2);
   const ruts = 0.35 * Math.max(0, 1 - Math.abs(Math.abs(off + 1) - 0.78) / 0.3);
-  return [1 - Math.max(garage, late) * 0.95, Math.max(damp, garage * 0.1), 0.1 + 0.55 * wall * smoothstep(-0.15, 0.35, wander) + 0.25 * Math.max(0, wander), ruts * (1 - garage) + garage * 0.4];
+  return [1 - garage * 0.95, Math.max(damp, garage * 0.1), 0.1 + 0.55 * wall * smoothstep(-0.15, 0.35, wander) + 0.25 * Math.max(0, wander), ruts * (1 - garage) + garage * 0.4];
 }
 /** The water of the canal and of its branch, flat between two falls. */
 export function streetWater(b: Builder): void {
