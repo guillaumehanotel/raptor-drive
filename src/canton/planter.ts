@@ -47,7 +47,7 @@ export class Planter {
     if (!shades) lists.set('shade', shades = []);
     // (The sixth number is what `Herds` reads as its size.)
     const low = this.land.height(x, z), out = Math.max(0.15, Math.min(1, 1 - (low - y) / (foot[1] * sy)));
-    shades.push(foot[0] * size * out, foot[1] * sy * out, 0, 0, foot[2] * size, Math.max(0.8, size), 0, 0, 0, 0, 0, 0, x, low, z, 1, 1, 1, 1);
+    shades.push(foot[0] * size * out, foot[1] * sy * out, 0, 0, foot[2] * size, Math.max(0.8, size), 0, 0, (this.land.height(x + 0.8, z) - low) / 0.8, (this.land.height(x, z + 0.8) - low) / 0.8, 0, 0, x, low, z, 1, 1, 1, 1);
   }
   /** m of free ground between a thing and the closest road. */
   private free(x: number, z: number): number { let gap = 70; for (const o of this.land.roads.around(x, z)) gap = Math.min(gap, o.gap - o.road.half); return gap; }

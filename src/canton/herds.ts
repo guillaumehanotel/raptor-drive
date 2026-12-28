@@ -254,21 +254,22 @@ function shadeMaterial({ light, slope }: Atlas): THREE.ShaderMaterial {
         float round = instanceMatrix[0].x, high = instanceMatrix[0].y, wide = instanceMatrix[1].x, away = distance(foot, cameraPosition), far = smoothstep(52.0, 68.0, distance(foot.xz, uFocus));
         vec2 at;
         vSpot = position;
-        if (position.z < 0.5) { at = position.xy * round * 1.3; vDark = 0.5; }
+        if (position.z < 0.5) { at = position.xy * round * 1.25; vDark = 0.62 * (1.0 - smoothstep(0.4, 0.8, length(instanceMatrix[2].xy))); }
         else {
           vec4 relief = textureLod(uRelief, (foot.xz - vec2(${origin})) / ${extent}, 0.0);
           at = uCast.xy * position.y * min(70.0, high * uCast.z) + vec2(-uCast.y, uCast.x) * position.x * wide * 1.25;
           vDark = uCast.w * far * cloudShade(foot.xz) * sunlit(4.0 + 16.0 * relief.xy);
         }
         vDark *= 1.0 - smoothstep(290.0, 420.0, away);
-        vec2 lean = 0.5 * (leanAt(foot.xz) + leanAt(foot.xz + at));
+        vec2 lean = instanceMatrix[2].xy;
+        if (position.z > 0.5) lean = 0.5 * (leanAt(foot.xz) + leanAt(foot.xz + at));
         vec4 seen = viewMatrix * vec4(foot.x + at.x, foot.y + dot(lean, at) + 0.04, foot.z + at.y, 1.0);
-        seen.xyz *= 1.0 - (position.z < 0.5 ? 0.012 : 0.05);
+        seen.xyz *= 1.0 - (position.z < 0.5 ? 0.03 : 0.05);
         gl_Position = projectionMatrix * seen;
       }`,
     fragmentShader: `varying vec3 vSpot;\nvarying float vDark;
       void main() {
-        float dark = vDark * (vSpot.z < 0.5 ? pow(max(0.0, 1.0 - length(vSpot.xy)), 1.3) * 1.5 : smoothstep(1.0, 0.55, abs(vSpot.x)) * smoothstep(1.0, 0.8, vSpot.y) * (1.0 - 0.35 * vSpot.y));
+        float dark = vDark * (vSpot.z < 0.5 ? pow(max(0.0, 1.0 - length(vSpot.xy)), 1.5) * 1.6 : smoothstep(1.0, 0.55, abs(vSpot.x)) * smoothstep(1.0, 0.8, vSpot.y) * (1.0 - 0.35 * vSpot.y));
         if (dark < 0.004) discard;
         gl_FragColor = vec4(0.1, 0.045, 0.09, min(0.8, dark));
       }`,
