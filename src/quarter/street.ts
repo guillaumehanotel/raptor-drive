@@ -1,19 +1,21 @@
 import * as THREE from 'three';
-import { box, archway, carve, prism, type Shape } from '../architecture/clay/sdf';
-import { bridge, fountain, kerb, STONE, stone, stairs } from '../architecture/clay/masonry';
+import { bridge, kerb, STONE, stone, stairs } from '../architecture/clay/masonry';
 import { Path } from '../architecture/clay/sdf';
 import { Builder, type P3 } from '../architecture/mesh';
 import type { Lay } from '../architecture/ground';
 import { fbm, smoothstep } from '../noise';
-import { banner, climber, foliage, HUE, sail, lantern, main, pot, timber, valve } from './fittings';
+import { climber, HUE, sail, lantern, main, pot, timber, valve } from './fittings';
 import { BRANCH, BRIDGE, CANAL, CLIMB, climbWall, COVERED, FALLS, floorLevel, SEATS, SQUARE, streetLevel, WAY, waterLevel } from './plan';
+import { climb } from './climb';
+import { post, square } from './square';
+import { plane } from './trees';
 import { wares } from './wares';
 
 /** From the street to the town. */
 export const spot = (s: number, off: number, y = floorLevel(s, off)): P3 => { const [x, z] = WAY.beside(s, off); return [x, y, z]; };
 /** Draws in the frame of the street: x to its left, z along it. */
 export const on = (b: Builder, s: number, off: number, draw: () => void, turn = 0, up = 0): void => b.at(spot(s, off, floorLevel(s, off) + up), WAY.heading(s) + turn, draw);
-const run = (s0: number, s1: number, off: number, y: (s: number) => number = streetLevel): Path => { const n = Math.max(2, Math.ceil((s1 - s0) / 0.5)); return new Path(Array.from({ length: n + 1 }, (_, k) => { const s = s0 + ((s1 - s0) * k) / n; return spot(s, off, y(s)); })); };
+export const run = (s0: number, s1: number, off: number, y: (s: number) => number = streetLevel): Path => { const n = Math.max(2, Math.ceil((s1 - s0) / 0.5)); return new Path(Array.from({ length: n + 1 }, (_, k) => { const s = s0 + ((s1 - s0) * k) / n; return spot(s, off, y(s)); })); };
 const END = 122;
 
 /** Everything of the street that is not a house, in a few parts that are drawn apart. */
@@ -113,90 +115,8 @@ Object.assign(STREET, {
       for (const s of [s0, s1]) if (Math.abs(streetLevel(s) - y) > 0.12) kerb(b, new Path(Array.from({ length: 9 }, (_, k) => { const [x, , z] = spot(s, side * (edge + ((deep - edge) * k) / 8)); return [x, y - 0.92, z] as P3; })), { wide: 0.5, h: 0.94, each: 0.8, look });
     }
   },
-  // --- The square: its fountain, the elder who took root there, his bench and his cup
-  square(b: Builder) {
-    const middle = (SQUARE.s0 + SQUARE.s1) / 2;
-    on(b, middle + 3.6, -15.5, () => { fountain(b, 2.1); b.lamp([0, 1.6, 0], 5, 0.4); });
-    on(b, middle - 4.4, -13.6, () => elder(b), Math.PI / 2 + 0.3);
-    for (const s of [SQUARE.s0 - 1.2, SQUARE.s1 + 1.2]) {
-      const inner = Math.min(SQUARE.s1, Math.max(SQUARE.s0, s)), line = new Path(Array.from({ length: 25 }, (_, k) => spot(s, -13.8 - k * 0.55, floorLevel(inner, -13.8 - k * 0.55)))), long = line.long;
-      for (let k = 0; k < Math.round(long / 2.6); k++) b.clay(carve(0.05, box(2.62, 1.7, 0.42, 0.07).at((k + 0.5) * 2.6, -0.4, 0), prism(archway(0.62, 0.72), -1, 1).at((k + 0.5) * 2.6, 0.22, 0)).wobble(0.05, 1.7, k).uneven(0.012, 0.4, k, 2).bend(line), { color: HUE.pale, wear: 0.2 }, { cell: 0.085, error: 0.01, zones: [{ in: box(60, 0.5, 60).at(0, -0.6, 0), look: { color: HUE.foot } }] });
-      kerb(b, new Path(Array.from({ length: 25 }, (_, k) => { const off = -13.8 - k * 0.55, [x, y, z] = spot(s, off, floorLevel(inner, off)); return [x, y + 1.24, z] as P3; })), { wide: 0.56, h: 0.13, each: 0.7, look: { color: HUE.foot, kind: 'terracotta', wear: 0.12 } });
-      on(b, s, -15, () => foliage(b, [{ at: [0, 1.5, 0], r: 0.5 }, { at: [0.5, 1.4, 0.1], r: 0.4 }, { at: [-0.6, 1.3, 0.1], r: 0.42 }], { flower: 0.5 }));
-    }
-    for (const [ds, off, r] of [[-7.4, -9.2, 0.34], [-7.9, -9.9, 0.22], [7.6, -10.4, 0.36], [-7.2, -20.4, 0.4], [7.2, -21, 0.32]]) on(b, middle + ds, off, () => pot(b, r, r * 1.7, b.pick([HUE.tile, HUE.water, 0x9c5a3a]), b.pick(['agave', 'flower', 'herb'] as const)), b.random() * 6);
-    for (const [ds, off] of [[-8.2, -8.4], [8.4, -9]]) on(b, middle + ds, off, () => post(b), Math.PI);
-  },
-  // --- The climb: walls with niches, three gardens, and the water that comes down by steps
-  climb(b: Builder) {
-    const { s0, s1, wall: h } = CLIMB, niche = archway(1.5, 1.9);
-    for (const side of [1, -1]) {
-      const out = climbWall(side), line = run(s0, s1, side * out), count = Math.round(line.long / 5.4), each = line.long / count;
-      for (let k = 0; k < count; k++) {
-        const stair = k === (side > 0 ? 3 : 6);
-        const holes: Shape[] = stair ? [box(2.5, h + 1, 3).at((k + 0.5) * each, 0.02, 0)] : [prism(niche, -0.4, 0.4).at((k + 0.5) * each, 0.35, side > 0 ? 0.55 : -0.55, side > 0 ? 0 : Math.PI)];
-        b.clay(carve(0.08, box(each + 0.06, h + 1.3, 1, 0.09).at((k + 0.5) * each, -1, 0), ...holes).wobble(0.07, 2.2, 3).uneven(0.018, 0.5, k, 2).bend(line), { color: side > 0 ? 0xdcb883 : 0xe3c79a, wear: 0.16 }, { cell: 0.12, error: 0.012, bump: 0.1 });
-        const at = s0 + ((s1 - s0) * (k + 0.5)) / count, face = side > 0 ? -Math.PI / 2 : Math.PI / 2;
-        if (stair) { on(b, at, side * (out - 0.4), () => stairs(b, 17, 2.1, { rise: 0.182, go: 0.31, wall: 2, foot: { h: 0.35, look: { color: HUE.foot } } }), face); continue; }
-        on(b, at, side * (out - 0.35), () => {
-          if (k % 4 === 1) { b.at([0, 1.15, -0.2], 0, () => lantern(b, 0.1, 1, 1, 6)); }
-          else if (k % 4 === 3) b.at([0, 0.36, -0.1], 0, () => pot(b, 0.36, 0.55, HUE.tile, 'agave'));
-          if (k % 3 === 0) climber(b, [[-1.6, h + 0.25, -0.1], [-0.9, h - 0.2, 0.12], [-1.1, 1.7, 0.14]], { flower: 0.6, r: 0.42 });
-          if (k % 5 === 2) b.at([2.1, h - 0.1, 0.12], 0, () => banner(b, 0.8, 2.2));
-        }, face);
-      }
-      // The gardens lean over the wall, by masses, with bare lengths between them.
-      for (const [from, to] of side > 0 ? [[1, 13], [27, 39], [47, 57]] : [[5, 17], [24, 31], [43, 56]]) {
-        const lumps: { at: P3; r: number }[] = [];
-        for (let s = s0 + from; s < s0 + to; s += 1.15) lumps.push({ at: spot(s, side * (out + b.between(0.1, 1.1)), streetLevel(s) + h + b.between(0.5, 1)), r: b.between(0.55, 0.95) });
-        foliage(b, lumps, { flower: from < 20 ? 0.45 : 0.1, leaf: 0.17 });
-      }
-      kerb(b, run(s0, s1, side * out, (s) => streetLevel(s) + h + 0.28), { wide: 1.12, h: 0.14, each: 0.86, look: { color: HUE.foot, kind: 'terracotta', wear: 0.14 } });
-    }
-    // Nine basins, one above the other.
-    for (let k = 0; k < 9; k++) {
-      const s = 152 + k * 3.7, y = streetLevel(s) + 0.12 + k * 0.05;
-      b.at(spot(s, -7.4, y), WAY.heading(s), () => {
-        b.clay(carve(0.05, box(2.9, 1.5, 3.72, 0.08).at(0, -1.02, 0), box(2.2, 1, 3.0, 0.12).at(0, 0.16, 0), box(1.2, 0.5, 1.2, 0.1).at(0, 0.3, -1.7)).uneven(0.014, 0.4, k, 2), { ...STONE, color: 0xd9bd90 }, { cell: 0.08, error: 0.008 });
-        b.sheet((u, v) => [(0.5 - u) * 2.24, 0.36, (v - 0.5) * 3.1], 3, 3, 0.02, { color: 0x2f9fa3, kind: 'water', ghost: true });
-        b.sheet((u, v) => [(0.5 - u) * 1.14, 0.38 - 0.42 * Math.max(0, v) ** 1.7, -1.62 - v * 0.42], 5, 6, 0.03, { color: 0xbfe9ea, kind: 'water', ghost: true });
-      });
-    }
-    for (const [s, off] of [[128, 5.6], [139, -8.2], [157, 5.6], [172, 5.6], [187, -9]]) on(b, s, off, () => post(b), off < 0 ? Math.PI : 0);
-    for (const [s, off, r] of [[131, -8.1, 0.42], [131.9, -8.2, 0.28], [146.5, 5.8, 0.44], [163, 5.8, 0.36], [180, 5.7, 0.46], [186, 6.6, 0.34]]) on(b, s, off, () => pot(b, r, r * 1.6, b.pick([HUE.tile, HUE.water]), b.pick(['agave', 'flower'] as const)), b.random() * 6);
-  },
+  square, climb,
 } satisfies Record<string, (b: Builder) => void>);
-/** An old tree who sat down at the crossroads: a shawl about the trunk, a round bench, a cup within reach. */
-function elder(b: Builder): void {
-  b.tube([[0, -0.3, 0], [0.12, 0.9, 0.05], [-0.1, 2, 0], [0.15, 3.1, 0.1], [0.1, 3.9, 0]], (t) => 0.52 - 0.3 * t + 0.03 * Math.sin(t * 23), 16, { color: 0x6d4c36, kind: 'wood', wear: 0.2 });
-  for (let k = 0; k < 7; k++) { const a = (k / 7) * 6.28 + 0.2, r = 1.15 + 0.35 * (k % 2); b.tube([[Math.sin(a) * 0.35, 0.35, Math.cos(a) * 0.35], [Math.sin(a) * 0.8, 0.06, Math.cos(a) * 0.8], [Math.sin(a + 0.2) * r, -0.1, Math.cos(a + 0.2) * r]], (t) => 0.17 - 0.11 * t, 8, { color: 0x6d4c36, kind: 'wood', ghost: true }); }
-  const crownAt: { at: P3; r: number }[] = [];
-  for (let k = 0; k < 6; k++) { const a = (k / 6) * 6.28 + 0.5, out = 1.5 + 0.7 * (k % 2), up = 4.4 + 0.5 * (k % 3); b.tube([[0.1, 3 + 0.12 * k, 0], [Math.sin(a) * out * 0.5, 3.9, Math.cos(a) * out * 0.5], [Math.sin(a) * out, up, Math.cos(a) * out]], (t) => 0.17 - 0.12 * t, 7, { color: 0x6d4c36, kind: 'wood', ghost: true }); crownAt.push({ at: [Math.sin(a) * out, up + 0.2, Math.cos(a) * out], r: 1.05 }, { at: [Math.sin(a + 0.5) * out * 0.5, up + 0.8, Math.cos(a + 0.5) * out * 0.5], r: 0.95 }); }
-  foliage(b, crownAt, { leaf: 0.24, thick: 0.62 });
-  b.sheet((u, v) => { const a = u * Math.PI * 2, r = 0.56 + 0.05 * Math.sin(a * 9) * v + 0.1 * v; return [0.03 + Math.sin(a) * r, 2.05 - 0.95 * v - 0.12 * Math.sin(a * 2 + 1) * v, Math.cos(a) * r]; }, 40, 8, 0.03, { color: HUE.water, kind: 'cloth' });
-  for (let k = 0; k < 9; k++) { const a = (k / 9) * 6.28; b.at([Math.sin(a) * 1.75, 0, Math.cos(a) * 1.75], a, () => { b.box(1.16, 0.09, 0.46, { color: 0x8b5e3a, kind: 'wood', wear: 0.25, loose: 0.02 }, 0.44); b.box(0.12, 0.42, 0.36, { color: HUE.dark, kind: 'wood' }); }); }
-  b.at([1.4, 0.54, 1.0], 0, () => b.lathe([[0.04, 0], [0.055, 0.02], [0.06, 0.09], [0.05, 0.09], [0.045, 0.03], [0, 0.025]], 12, { color: HUE.ivory, kind: 'terracotta', fine: true }));
-}
-/** A tree of the street: a high crown one passes under, a ring of stones at its foot, polished by those who sit there. */
-function plane(b: Builder, h: number, r: number): void {
-  const bark = { color: 0x8a6c50, kind: 'wood', wear: 0.25 } as const, clumps: { at: P3; r: number }[] = [];
-  b.tube([[0, -0.3, 0], [0.06, h * 0.3, 0.03], [-0.05, h * 0.62, 0], [0, h * 0.8, 0.04]], (t) => 0.2 - 0.09 * t + 0.012 * Math.sin(t * 31), 12, bark);
-  for (let k = 0; k < 6; k++) {
-    const a = (k / 6) * 6.283 + b.between(-0.3, 0.3), out = r * b.between(0.7, 1.15), top = h + b.between(-0.1, 0.8), end: P3 = [Math.sin(a) * out, top, Math.cos(a) * out];
-    b.tube([[0, h * (0.62 + 0.03 * k), 0], [end[0] * 0.45, h * 0.86, end[2] * 0.45], end], (t) => 0.085 - 0.06 * t, 6, { ...bark, ghost: true });
-    clumps.push({ at: end, r: r * b.between(0.42, 0.6) }, { at: [end[0] * 0.5, top + r * 0.35, end[2] * 0.5], r: r * 0.5 });
-  }
-  foliage(b, clumps, { leaf: 0.2, thick: 0.6 });
-  for (let k = 0; k < 9; k++) { const a = (k / 9) * 6.283; b.at([Math.sin(a) * 0.52, -0.05, Math.cos(a) * 0.52], a, () => stone(b, 0.35, 0.26, 0.2, STONE)); }
-}
-/** A lamp of the street: a stake wound with cloth, on which the old ones lean. */
-function post(b: Builder): void {
-  timber(b, [0, 0, 0], [0.03, 3.1, 0], 0.13, 0.13);
-  b.tube([[0.005, 0.85, 0], [0.01, 1.35, 0]], (t) => 0.105 + 0.012 * Math.sin(t * 40), 9, { color: HUE.red, kind: 'cloth', wear: 0.2, ghost: true });
-  timber(b, [0, 2.9, 0], [-0.75, 2.98, 0], 0.08, 0.09); timber(b, [0, 2.45, 0], [-0.4, 2.9, 0], 0.05, 0.06);
-  b.at([-0.68, 2.92, 0], 0, () => lantern(b, 0.2, 1.1, 1.1, 8));
-}
-
 /** The paving of the street and of its square, in strips that follow it: positions, light, and what lies on it. */
 export function streetFloor(): THREE.BufferGeometry {
   const position: number[] = [], normal: number[] = [], lay: number[] = [], index: number[] = [];

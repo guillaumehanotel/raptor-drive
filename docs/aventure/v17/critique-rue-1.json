@@ -1,0 +1,363 @@
+{
+ "day": {
+  "marks": [
+   {
+    "topic": "First impression against la-corolle-boulangerie",
+    "mark": 7,
+    "why": "From the footbridge (s 26, off 2) the pieces of the illustration are all there: striped awning, blue pipe, jeep, canal, elders, tower. It is recognisable at once. It falls short because the third plane is missing (mesas, terraces, crowd), the bread window has lost its fire, and at 16 h the canal is nearly black."
+   },
+   {
+    "topic": "First impression against la-corolle-arrivee",
+    "mark": 4,
+    "why": "At the gate the lower half of the frame is empty olive ground cut by a ruler-straight colour seam. From 700 m out, the city is toy houses sprinkled on a flat orange plain, with no mesa, road, pipeline or gardens leading in."
+   },
+   {
+    "topic": "Composition",
+    "mark": 6,
+    "why": "s 26 to 64 is well built: left wall high, right side low, tower to the right of the axis. It fails at both ends (s -20 to 0 and s 122 to 185), and a canal tree stands in front of the tower trunk from about s 92 to 105."
+   },
+   {
+    "topic": "Light and shade",
+    "mark": 6,
+    "why": "16 h has warm walls and readable cast shadows. At 12.5 h the paving is flat and pale. At 8 h and 16 h the garage interior and the canal fall to near black, without the warm bounce the illustration keeps in its shade."
+   },
+   {
+    "topic": "Colour",
+    "mark": 7,
+    "why": "The ochre, brick, cobalt and copper family is right and close to the kit. The weak points are one mauve-pink paving hue over the whole street, an olive ground at the gate that belongs to no illustration, and background houses in a single salmon."
+   },
+   {
+    "topic": "Ground",
+    "mark": 5,
+    "why": "Slab shape and sand joints are good at Pete's feet, but the same slab, size and tint runs from s 0 to 185. My stats.mjs readings of relief in the lower third are 10 to 22, against 30 in the illustration and 25 required by the bible."
+   },
+   {
+    "topic": "Density of life",
+    "mark": 5,
+    "why": "Residents have charm but stand one by one, mostly along the kerbs. I count about five to eight in a frame at s 30 to 100 and none from s 122 to 185. The illustration shows about twenty, in groups, with a market crowd closing the perspective."
+   },
+   {
+    "topic": "Houses that look lived in",
+    "mark": 7,
+    "why": "The hotel, the house of pots, the Compagnie, the garage and the buvette each tell a story with real objects. The backs and flanks seen from the street (hotel, dépôt, buvette) and every second-row house are blank boxes."
+   },
+   {
+    "topic": "Scale",
+    "mark": 7,
+    "why": "Doors, counters and storeys suit Pete. The tower dominates properly. Its waterfalls are hair-thin threads, which makes it read as a small model hung on strings."
+   },
+   {
+    "topic": "Silhouettes",
+    "mark": 7,
+    "why": "Post tower, thatched silo, copper leaf and the Compagnie dish can be named against the sky. Round trees and cypresses are faceted lumps, and the Montée has no silhouette at all."
+   },
+   {
+    "topic": "Distance",
+    "mark": 4,
+    "why": "Behind the first row there are evenly spaced pink cubes on bare slopes, with the same contrast as the foreground. No haze layers separate the planes."
+   },
+   {
+    "topic": "Sky and horizon",
+    "mark": 4,
+    "why": "The blue is right, but the clouds are flat, stretched, blurred patches. The horizon is a level line at every point of the walk, where the three illustrations always close it with pink mesas."
+   }
+  ],
+  "defects": [
+   {
+    "rank": 1,
+    "where": "Foot of the great tower, s 150 to 185, seen from the axis all the way from s 120",
+    "what": "The street climbs 185 m to a dead end. The paving stops on bare earth in front of a blank buttressed retaining wall. Above it a stone disc about ten metres wide hangs in the air with nothing under it and a flat pale slab stuck on top. Two blue pipes end in open mouths above nothing. The arches of the ring are filled in with plain plaster. This is the destination of the whole walk and it looks unfinished.",
+    "reference": "In la-corolle-boulangerie the tower stands on stacked terraces: a ramp with a balustrade, open arcades with people in shadow, a basin that rests on masonry and pours a broad sheet of water into the next one, tents and banners at the foot.",
+    "remedy": "Bring the street to an arrival: a double flight of stone steps, 6 to 8 m wide, curving up both sides of a central water stair. Rest the disc on a thick stone pedestal or corbels and make it overflow in a sheet 3 m wide into a pool at street level, which feeds the canal. End both blue pipes with a flange inside that basin. Open at least five arches to 2 m of dark brown depth, with a lamp, a stall or a figure in each. Add two red chevron banners and a flared root base where the trunk meets the terrace.",
+    "capture": "bench-results/street-crit-det16/tower.png; bench-results/street-crit-last16/foot.png; bench-results/crit-day-12a/12.5-6.png"
+   },
+   {
+    "rank": 2,
+    "where": "Whole horizon: from s -10, s 62 and s 100 looking up the street, from s 100 and s 175 looking back, and from 700 m outside the town",
+    "what": "There is no landscape behind the city. The sky falls to a level line. Through the gate arch one sees a strip of flat field and three ball trees. The street could be on a table top, and the tower has nothing to measure itself against.",
+    "reference": "All three La Corolle scenes close the horizon with red-pink mesas at two or three distances, paler and more violet with depth, breaking the skyline to the left and right of the tower.",
+    "remedy": "Add a ring of mesas in two layers, at about 1.5 and 3 km. Flat tops, vertical upper cliffs, talus skirts, 4 to 8 degrees high seen from the street. Colour them dusty rose near #c98a78 and mauve-pink near #c9a3ac, with almost no internal shadow. Place the highest mass to the left of the tower as seen from s 30, a low notch behind the trunk, and one strong butte framed in the gate arch for the walk back.",
+    "capture": "bench-results/street-crit-seat16/mid.png; bench-results/street-crit-seat16/backA.png; bench-results/crit-day-16b/16-5.png; bench-results/street-crit-det16/arrive.png"
+   },
+   {
+    "rank": 3,
+    "where": "La Montée, s 122 to 185, both sides",
+    "what": "For more than 60 m the player walks between two continuous plaster walls of equal height, with the same red coping, the same blind niches at a regular step, the same banner, the same lamp post and the same agave pot. No door, no resident, no opening. It is a corridor, and it follows directly on the richest part of the street.",
+    "reference": "The approach to the tower in la-corolle-boulangerie is the busiest part of the picture: stepped terraces, stairs, sail cloths, arcades and stalls at several heights. The bible (section 13) asks here for retaining walls, water stairs and three gardens.",
+    "remedy": "Break each wall into three lengths at different heights (1.2, 2.4 and 3.5 m), set back by 1 to 3 m. Between them open the three gardens: one with a pergola and lemon trees, one with bean rows and a gardener, one with a public foot basin and a bench. Cut one side stair with worn steps through the left wall around s 140. Remove half the niches and fill the others with a jar, a votive lamp or a sleeping cat-sized seedling. Put at least six residents here, two of them sitting on the low wall.",
+    "capture": "bench-results/street-crit-seat16/backA.png; bench-results/crit-day-16b/16-0.png; bench-results/crit-day-16b/16-1.png"
+   },
+   {
+    "rank": 4,
+    "where": "The gate, s -22 to 0, full width",
+    "what": "The first picture of the city is half filled by bare olive-khaki gravel, cut at about s -8 by a perfectly straight colour seam from one edge of the frame to the other, where pink sand begins. The road does not exist: nothing leads from the desert into the street. The gate itself is good, and its ground cancels it.",
+    "reference": "In la-corolle-arrivee a cracked road with a painted line, sand drifts, a blue pipeline and tufts all converge on the city. In la-corolle-faubourg two wheel ruts lead the eye under the arch, between boulders and grasses.",
+    "remedy": "Remove the seam: mix the two grounds over 6 to 8 m with a noisy, tongue-shaped edge, and turn the olive to the warm sand of the reference (around #cf9a66). Draw twin ruts 1.5 m apart that enter the arch, with scattered slabs coming loose between s -12 and 0. Lay a blue main pipe on concrete blocks along one side, a sand drift 40 cm high against each pier, and one dark foreground mass (boulders, prickly pear, tyre) at the lower left within 4 m of the camera.",
+    "capture": "bench-results/street-crit-seat16/gate.png; bench-results/street-crit-det16/line.png; bench-results/crit-day-12a/12.5-0.png"
+   },
+   {
+    "rank": 5,
+    "where": "Canal, off -3.4 to -6.7, s 26 to 115, worst at 16 h",
+    "what": "The water lies far below the kerb. At foot height it vanishes behind the edge and leaves a dark trench, for example at s 66 to 80 in front of the square and on most of the walk back. At 16 h its shaded part goes navy to near black with a hard edge against bright turquoise. At 12.5 h it is an even opaque cyan with white scribbles. The line that should carry the whole street is a black strip or a flat ribbon.",
+    "reference": "In la-corolle-boulangerie the water stands about one hand below the coping, clear turquoise in light and teal in shade, with the bed visible, caustic lines and warm reflections of the steps. It is the brightest cool shape in the picture.",
+    "remedy": "Raise the surface to 15 to 20 cm below the kerb on each level. In shadow, never go below a mid teal (about #1f7f86) and keep some sky reflection. Show pale stone and turquoise tiles through the first 40 cm of depth, darken only toward the far wall, and add a thin light line where water meets stone. Reduce the white pattern to broad soft caustics about 40 cm across, visible in sun only.",
+    "capture": "bench-results/street-crit-seat16/mid.png; bench-results/crit-day-12a/12.5-4.png; bench-results/street-crit-last16/canal.png; bench-results/street-crit-last16/flank.png"
+   },
+   {
+    "rank": 6,
+    "where": "Second row and town beyond, visible at s 60 to 120 on both sides, and at s -10 to 10 on the right",
+    "what": "Behind the detailed fronts stand simplified salmon cubes with brown arch-shaped dents, repeated brick chips and green lumps for trees, spaced apart on bare slopes. They keep the contrast and saturation of the foreground, so the eye goes straight to the poorest models. The gap between s 85 and 100 on the left opens onto an empty field.",
+    "reference": "la-corolle-faubourg and la-corolle-arrivee stack the houses tightly up the hill: overlapping roofs, tile edges, arcades, bougainvillea masses, cypresses rising between them, each plane paler than the one before.",
+    "remedy": "Close the gaps: pack the second row so that roofs overlap and no bare slope shows between two houses from the axis. Vary four wall colours (cream, olive, apricot, dusty rose), with tile roofs on one house in three and real dark openings with shutters. Fade each plane by about 15 percent toward a warm pink haze from 60 m onward. Add terrace walls, laundry lines and fuchsia masses on the slopes facing the square.",
+    "capture": "bench-results/crit-day-16a/16-4.png; bench-results/crit-day-16a/16-5.png; bench-results/street-crit-seat16/square.png"
+   },
+   {
+    "rank": 7,
+    "where": "Bakery window, s 33 to 38, off 5 to 7",
+    "what": "This is the subject of the reference image, and it has no fire. The oven mouth is a pale cream patch with a few yellow blades, behind and hidden by the baker. The room is one even orange-tan. From the bridge the window reads as a beige hole. Two loaves lie on the counter, nobody waits at it, and the baker holds his bread out to no one.",
+    "reference": "The oven in la-corolle-boulangerie is the only luminous orange of the image, inside a dark brown room, beside the red cap of the baker. Big crusty loaves fill the shelf and the bread is being handed to a customer.",
+    "remedy": "Darken the room to brown #4a3024 and put a deep brick oven mouth, 70 cm wide, to one side of the baker with embers and flames #ffb45a, spilling warm light on his cap, the shelf edge and the counter. Stock twelve to fifteen oversized loaves in three shapes. Keep one customer at the counter with a basket and two waiting on the bridge. Make the loaf on the sign larger, in cream relief on dark brown wood.",
+    "capture": "bench-results/street-crit-last16/shop.png; bench-results/street-crit-det16/bakery.png; bench-results/crit-day-12a/12.5-2.png"
+   },
+   {
+    "rank": 8,
+    "where": "Paving, s 0 to 185, off -3 to 5, worst at 12.5 h",
+    "what": "One mauve-pink slab pattern with one size range and one pitted surface covers everything, and it occupies 40 to 50 percent of every view. At 12.5 h it turns into a pale flat jigsaw with drawn yellow joints. Nothing records traffic: no polished centre, no wet edge by the canal, no oil at the garage, no flour or leaves held in a corner.",
+    "reference": "In la-corolle-boulangerie the slabs change from large and worn at the front to small in the distance. Tints move between rose, ochre and grey-violet, edges catch light, and leaf shadow lies across the lower third.",
+    "remedy": "Work at three scales. Large patches of 4 to 8 m shifting from rose to ochre sand. Two paler, smoother wheel tracks along the axis. Local stains by cause: dark damp 50 cm along the canal and under pipes, oil at s 9 to 22, flour at the bakery, sand banked against the left kerb. Mix in slabs of 1.2 m and small cobble repairs, sink one slab in twenty by 2 cm, and give joints depth instead of a light line. Carry leaf shadow from a tree or an awning across the ground every 20 m.",
+    "capture": "bench-results/crit-day-12b/12.5-2.png; bench-results/crit-day-12a/12.5-5.png; bench-results/crit-day-16b/16-1.png"
+   },
+   {
+    "rank": 9,
+    "where": "Whole street, especially s 66 to 100 (square and market) and s 122 to 185",
+    "what": "The population is thin and scattered. In the square (off -5 to -30) I see one pumpkin and one garlic on some 30 m of empty paving around a dry fountain. The market shows more cloth than sellers. Figures stand alone, each facing a different way, so no scene can be read from the car.",
+    "reference": "The illustration groups its figures: baker and customer, two elders with their feet in the water, pairs walking with baskets, then a line of small hatted silhouettes that fills the base of the terraces.",
+    "remedy": "Compose five fixed groups: a queue of three at the bakery (s 35), four on the fountain rim and under the shawl tree (s 74, off -14), a bargaining trio at a stall (s 88, off -8), two carrying a jar over a plank bridge (s 62), and a gardener with children on the Montée (s 145). Add 15 to 20 simple distant walkers with hats and baskets between s 90 and the tower. Fill the fountain or give it a visible reason to be dry (sand, a bird, a bucket queue).",
+    "capture": "bench-results/street-crit-det16/west.png; bench-results/crit-day-12a/12.5-4.png; bench-results/street-crit-seat16/square.png"
+   },
+   {
+    "rank": 10,
+    "where": "Trees: canal kerb at about s 97 and s 112 (off about -3); round trees and cypresses behind both rows, for example at s 165 on the walk back",
+    "what": "The two street trees have a pole trunk, a few straight branches and a flat scatter of large separate leaves, so the sky shows through the crown. The nearer one stands exactly in front of the tower trunk for a walker between s 92 and 105 and cuts the monument in two. The background trees are faceted green boulders with some leaves glued on, close enough on the Montée to be read as rocks.",
+    "reference": "The illustration uses foliage as a dark frame at the top of the image, never in front of the tower. In arrivee and faubourg the poplars, cypresses and vines are dense masses with a lit side, a shaded side and a feathery edge.",
+    "remedy": "Move the s 112 tree to the left kerb or lower it behind the hotel gallery, so the trunk of the tower stays clear from s 80 on. Rebuild the crowns as five to eight overlapping leaf clumps, olive in shade and yellow-green on the sun side, with only small sky holes. Bend the trunk and fork it low. For the background trees, cover the lump with leaf cards along the whole outline and darken the underside. Let one branch hang into the top of the frame near s 26 and s 60.",
+    "capture": "bench-results/street-crit-last16/tree.png; bench-results/crit-day-16a/16-5.png; bench-results/crit-day-16b/16-0.png"
+   },
+   {
+    "rank": 11,
+    "where": "Shade in the garage (s 9 to 22, off 5 to 12) and under the sails, at 8 h and 16 h",
+    "what": "The garage interior sinks to black-brown: the pit, posts, tyres and tool wall merge and only the leek and the truck grille survive. At 8 h it is a black hole on the left of the picture. The lamps have cream panes but light nothing around them.",
+    "reference": "In la-corolle-faubourg the garage is in shade and still fully legible: warm brown wood, one lamp pool on the pumpkin and the wheel, tools clear on their board, light bounced from the sand onto the lower posts.",
+    "remedy": "Raise the interior shade to a warm brown floor (nothing under #3a261c), with an orange bounce from the paving on the first 2 m of posts and beams. Light the hanging lamp over the pit with a pool about 3 m wide. Paint the tool board and back wall two steps lighter than the posts. Let one gap in the roof throw a clear sun patch on the pumpkin's work.",
+    "capture": "bench-results/street-crit-det16/garage.png; bench-results/street-crit-det8/garage.png"
+   },
+   {
+    "rank": 12,
+    "where": "Sky, all hours; water threads falling from the tower's cups, visible from the whole street",
+    "what": "Clouds are thin, smeared white patches with stair-stepped blurred edges, all of one value and with no base. In the same area of the picture the falls from the cups are perfectly straight white hairlines, some of them ending in mid-air above the roofs. They read as strings or a drawing error.",
+    "reference": "Arrivee has large heaped cumulus with cream tops and violet-grey bases sitting low above the mesas. In boulangerie the falls are broken ribbons with drops, wide at the lip and dissolving into mist, landing in visible basins.",
+    "remedy": "Use a few big cumulus groups low on the horizon, left of the tower and behind the gate, with a lit crown, a flat grey-violet base and a crisp upper edge. Leave the upper sky almost clean. Widen the falls to 1 to 1.5 m at the lip, break them into two or three uneven strands with gaps and falling clots, end each in a mist puff over a real basin, and keep four or five instead of a dozen.",
+    "capture": "bench-results/crit-day-16b/16-1.png; bench-results/street-crit-seat16/up.png; bench-results/street-crit-det16/bakery.png"
+   },
+   {
+    "rank": 13,
+    "where": "Flanks seen when walking back: hotel gable (s 112, off -8), dépôt or buvette gables (s 70 to 85, off 6), blank box under the round boulder roof (s 83, off 6)",
+    "what": "The street is dressed for the way up. On the way back the hotel shows a mauve three-step block with one brick chip, and the left row shows bare boxes and an unfilled scaffold of posts. They stand in the light and in the middle of the view.",
+    "reference": "In kit-habitations every house has a composed side: a stair, a pipe with its tank, a small shuttered window, a vine, a red foot. In boulangerie even the plain bakery wall carries beam ends, peeled plaster and the shadow of the sign.",
+    "remedy": "Give each of these gables one strong idea. Hotel: an outside water pipe to a copper tank, two small shuttered windows at different heights, linen on a line. Box at s 83: a lean-to roof with stacked crates, or a faded painted fan. Scaffold at s 72: planks, drying mats and a resident at the top. Add the brick-red foot, a row of beam ends and one large cast shadow, and keep the rest of the wall plain.",
+    "capture": "bench-results/crit-day-16b/16-1.png; bench-results/crit-day-12b/12.5-2.png; bench-results/street-crit-seat16/backB.png; bench-results/street-crit-last16/flank.png"
+   },
+   {
+    "rank": 14,
+    "where": "Sand-filled gutter on the axis, off 0 to 2, s 30 to 115",
+    "what": "The double line of blocks filled with sand runs up the middle of the road and starts and stops with clean square ends, at about s 58, s 70, s 95 and s 115. From the driver's seat it is the strongest line of the image, and it leads nowhere. A pale, regular kerb on a carriageway also looks like something the jeep should not drive over.",
+    "reference": "In la-corolle-boulangerie one line leads the eye, the curved coping of the canal, and it runs unbroken from the front of the picture to the terraces.",
+    "remedy": "Make it one continuous channel that begins at a visible spout at the tower side and ends in a grating at the gate, narrowed to 40 cm and set flush with the slabs. Move it to the left third against the house thresholds. Where it is interrupted, show the cause: slabs laid over it, a sand heap, a plank. Lower its value to that of the paving so that the canal remains the leading line.",
+    "capture": "bench-results/street-crit-last16/tree.png; bench-results/street-crit-seat16/mid.png; bench-results/crit-day-12a/12.5-3.png"
+   }
+  ],
+  "strengths": [
+   "The view from the footbridge at s 26 to 34 is a true translation of la-corolle-boulangerie: high wall and awning on the left, low loggia and canal on the right, tower released above the greenhouse. Protect this frame.",
+   "The Compagnie des eaux (s 83 to 101) is the best facade: pale stone, boarded windows, water clock, dry pipe, sand on the steps. The story reads without words.",
+   "The hotel front (s 100 to 112) with its three doors of three sizes, boots outside, bed on the gallery and hanging cloths looks truly inhabited.",
+   "The tower is a strong landmark: right shape, right copper green, visible and dominant from the gate to the end.",
+   "Material family and palette hold together: thick rounded plaster, brick chips, brown beams, cobalt pipes and copper leaves clearly come from the kit sheets.",
+   "The left-hand skyline from s 30 to 64 (copper leaf, thatched silo, tiled post tower, sunflowers) is varied and can be named in silhouette.",
+   "The sails at s 8 to 25 hide the street and then release it, and at 12.5 h and 16 h they lay good bands of shade on the ground."
+  ],
+  "verdict": "Overall 6 out of 10. The street between s 25 and s 115 is good stylised game art, and at its best point it comes close to the bakery illustration. The picture collapses at both ends and behind the first row of houses: an empty two-colour ground at the gate, a bare corridor on the Montée, a tower foot with a floating basin and pipes to nowhere, and no mesas anywhere on the horizon. Fix those four first, then the black or flat canal and the fireless bakery. More props between s 25 and s 115 would change little. 16 h is the best hour, 8 h is acceptable but too dark in the interiors, and 12.5 h is the weakest because the paving goes flat. Limits of this review: I judged still images only, taken in the street laboratory, so the horizon in the open game may differ. Other work was changing files and committing in this worktree while I took the pictures, so some captures may show slightly different states. In the first shots of some runs whole houses were missing (loge, garage and tank house at 16 h, tank house at 8 h) and appeared in later runs. I left this out of the ranking as probable loading delay, but it should be checked in play. One shot at s 45 put Pete under the paving because he was placed on the parked jeep, and I ignored it."
+ },
+ "close": {
+  "marks": [
+   {
+    "topic": "Materials close up, 16 h",
+    "mark": 7.5,
+    "why": "Trowelled plaster, chipped brick edges, limewash and painted planks hold at 3 m and are close to the kit boards. The canal water, the clay-ball foliage and the crosshatched shadow on trees do not hold."
+   },
+   {
+    "topic": "Craft of the shapes",
+    "mark": 7,
+    "why": "Leaning walls, thick arches, saw-tooth roof and post tower are well drawn. The hotel braces are assembled wrongly in plain sight, two cypresses hang in the air behind the market, and the gatehouse block is close to a raw cube."
+   },
+   {
+    "topic": "Readability of each house",
+    "mark": 7.5,
+    "why": "Post, tavern, workshop, soils grocer and water company name themselves in one second. The garage has only hubcaps, the seamstress has brown scissors on a brown wall, and the barber sign is lost in shade."
+   },
+   {
+    "topic": "People: faces and attitudes",
+    "mark": 5,
+    "why": "The faces are charming when seen from the front. But the baker has no mouth, clothes stop with a square corner on the back, customers turn their backs, and the same few characters repeat along 100 m."
+   },
+   {
+    "topic": "Afternoon light, 16 h",
+    "mark": 7,
+    "why": "The left side is excellent and close to the illustration. The right side from s 9 to 42 sinks into brown-black, with black canal plates across its whole foreground."
+   },
+   {
+    "topic": "Dusk, 18.8 h",
+    "mark": 5.5,
+    "why": "The sky and the lit walls are attractive, but everything not under a lamp is one magenta. Measured on the bakery axis: 46 % reds and pinks against 11 % in the illustration, median chroma 0.101 against 0.070."
+   },
+   {
+    "topic": "Night, 20.5 h",
+    "mark": 4.5,
+    "why": "Good warm and cold idea, and the pot house is lovely. Lantern glass is a flat cream cut-out darker than its own glow, moonlight turns stone into crumpled foil, and the square is 83 % dark."
+   },
+   {
+    "topic": "Morning, 6.2 h",
+    "mark": 7.5,
+    "why": "The best of the three low-light hours: balanced walls, readable shade, blue sky against ochre. It still has lamp pools without a visible source."
+   },
+   {
+    "topic": "Bugs and assembly",
+    "mark": 5.5,
+    "why": "Straight ground seam at the gate, floating cypresses, detached braces, half-printed clothes, shadow crosshatch. Each one is visible from the normal player path or a few steps off it."
+   }
+  ],
+  "defects": [
+   {
+    "rank": 1,
+    "where": "Every lantern and lit window; clearest at the post (s 52 to 58, off 4.7), bakery (s 40, off 4.7), and the workshop gable (s 101, off 5 to 12)",
+    "what": "The lamps do not look like the source of the light. At 20.5 h the glass is a flat cream shape with no flame, no gradient and no halo, and it is no brighter than the wall behind it, so the wall seems to glow by itself. The workshop gable windows are pale pinkish-grey sheets, like paper. The same cream glass is shown at 16 h, when lamps should be off.",
+    "reference": "In la-corolle-boulangerie.png and the kit boards, a lantern has a hot core, amber glass that darkens to the frame, and a small warm spill close to it. The bible (sections 3 and 9) wants #ffb45a for lamps and windows, and lamps off by day.",
+    "remedy": "Give the glass a vertical gradient: near-white yellow core at the lower third, #ffb45a in the middle, #c8702a at the frame. Push the core above the tone-mapped white of the wall at night and add a soft additive halo of about 0.5 m. Reduce the wall wash by about a third and make it fall off from the lamp. Windows: same amber with a darker top, a curtain or a silhouette, and one in four lit. By day, use dull grey-green glass.",
+    "capture": "/home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-night/n-lamp.png ; /home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-h205/g-market.png"
+   },
+   {
+    "rank": 2,
+    "where": "Everything the moon hits at 20.5 h: humpback bridge (s 27 to 33, off 1 to 5), bakery front (s 31 to 40, off 4.7), paving s 10 to 50, arch wall behind the gatehouse",
+    "what": "Moonlight multiplies the relief until surfaces fall apart. The bridge parapet looks like crumpled foil, the bakery plaster like crushed paper, and each paving stone gets a black trench and a white rim. The street is more contrasted at night than at noon, and the foreground competes with the lit bakery.",
+    "reference": "The illustrations keep big calm planes with brush-size variation only. The bible asks for a muted blue night with wall lightness of 0.20 to 0.30, not black and white noise.",
+    "remedy": "At night, scale normal strength to about 35 % for the moon light only, and lift the blue sky fill so a face turned away from the moon keeps lightness 0.18 or more. Lower the moon intensity by about 40 % and tint it #8fa4d8. Fade the paving joints to 50 % depth.",
+    "capture": "/home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-re-n/n-bridge.png ; /home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-night/n-bakery.png"
+   },
+   {
+    "rank": 3,
+    "where": "Bakery counter, s 32 to 36, off 5 to 6",
+    "what": "The scene that must equal the illustration fails at its centre. The baker has no mouth, and his raised brows make him look worried. The loaf is brown on a brown-red counter and disappears. The oven mouth is a flat cream half-disc with one tiny yellow cone, half hidden by the right pier, so there is no fire in the picture. The back of the room is one orange-brown.",
+    "reference": "In la-corolle-boulangerie.png a broad open smile, a big golden loaf held out over the sill, and an orange fire framed by dark brick directly behind the baker. The eye goes fire, face, bread.",
+    "remedy": "Add the open smile with a red tongue and lower the brows. Hold the loaf out past the sill, 30 % larger, #e0a04a with pale slashes. Move the oven about 0.8 m toward the baker so its whole mouth shows left of him. Fill it with a dark brown vault, three layered flames from #ffd36a to #e2571e, and embers. Darken the back wall to #4a3024 so the mushroom and the bread cut out against it.",
+    "capture": "/home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-re/baker-face.png ; /home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-detail/baker.png"
+   },
+   {
+    "rank": 4,
+    "where": "Whole street at 18.8 h, worst on the paving s -14 to 60 and on the arch wall",
+    "what": "One magenta filter covers everything the lamps do not reach. Paving, plaster, tower trunk and distant houses all become the same pink-violet, so the building colours are lost and the ground is the most saturated area. There are no cast shadows and no direction left from the sun that has just set.",
+    "reference": "The bible gives rose shadow on the ground, dark red on walls, with an orange to pale pink horizon. Local colours still have to separate, as ochre, cream and terracotta do in the illustrations.",
+    "remedy": "Cut the ambient magenta to about 40 % of its saturation: ground fill near #8d7486, sky fill near #9aa0cf. Keep one weak orange key from the west grazing roof edges, cornices and the tower. Aim for median chroma near 0.07 and at most 20 % reds and pinks on the bakery view.",
+    "capture": "/home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-h188/c-bakery.png ; /home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-h188/a-gate.png"
+   },
+   {
+    "rank": 5,
+    "where": "All inhabitants; tavern bar (s 73 to 76, off 7), gatehouse (s 3, off 4), hotel desk (s 109, off -8), market (s 90 to 97, off -8)",
+    "what": "Seen from behind, the clothes are a printed patch: the garlic and the potato on the stools wear a rectangle that stops with a sharp square corner in the middle of bare skin, with torn triangles at the edge. Many figures also stand with their back to the street. The cast repeats: the straw-hat tomato appears at the seamstress, the barber, the Four Floors, the pot house (twice) and the market, and the cactus child in striped shorts appears at least five times.",
+    "reference": "The illustrations give each person one full garment with a hem and thickness (apron, poncho, waistcoat), a gesture, and a face or strong profile toward us. No two are alike.",
+    "remedy": "Close the garment all around the body with a 2 cm hem, straps crossing the back and a visible knot. Turn the bar customers 40 to 60 degrees so a profile and a raised glass show. Limit one costume to one visible place: change hat, garment colour, height by 15 % and body lean for each repeat, and swap two tomatoes for species not yet used in the street.",
+    "capture": "/home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-detail/tavbar.png ; /home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-close-r/market.png"
+   },
+   {
+    "rank": 6,
+    "where": "Right side at 16 h, s 9 to 42, off -3.4 to -9: barber, soils grocer, Le Repos, and the covered canal",
+    "what": "The shaded fronts fall to brown-black. The canal covers are flat black rectangles, evenly spaced, that read as holes or missing textures and fill the lower third of the view. Wall bases, jars, wheelbarrow and stools sink into them. The barber's scissors sign cannot be read.",
+    "reference": "In la-corolle-boulangerie.png the shaded right side stays legible: violet-grey stone, warm bounce under the arch, lit faces on the steps.",
+    "remedy": "Repaint the covers as worn corrugated sheet, #a9a29b with #a5503f rust, 8 cm waves, uneven widths and angles, two of them bent or replaced by planks. Add an orange ground bounce to walls facing away from the sun so shade keeps lightness of 0.35 or more at eye level. Open one gap in the canvas roof so a patch of sun lands on the barber's window and sign.",
+    "capture": "/home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-close-r/barber.png ; /home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-detail/plates.png"
+   },
+   {
+    "rank": 7,
+    "where": "Hotel galleries, s 104 to 115, off -7.7, all levels",
+    "what": "The carpentry is assembled wrongly. The curved braces are mirrored, so the vertical end floats beside the post and the other end points at nothing. Posts stop short of the beam they should carry. The result is a row of black antlers across the front, seen at every hour. The front is also brown on brown, with no banner or shutter colour strong enough to lift it.",
+    "reference": "The hotel in kit-boutiques.png has thick braces that leave the post and land under the beam, three stacked galleries, a red pediment with a bed, green doors and one red banner in the middle.",
+    "remedy": "Mirror each brace: foot let into the post 45 cm below the beam, head let into the beam 45 cm away, 12 cm thick. Raise the posts into the beam. Add the curved red pediment with the cream bed at the top, turn the hanging sign to face people arriving from the gate, and paint the wall behind the galleries one step lighter.",
+    "capture": "/home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-detail/hotelarms.png ; /home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-re/hotel-rail.png"
+   },
+   {
+    "rank": 8,
+    "where": "Canal, s 0 to 60 and s 88 to 125, off -3.4 to -6.7",
+    "what": "The water surface is covered with thin closed outlines, like height lines on a map, plus brown speckles that read as an oil film. In shade it goes to navy-black with electric blue scribbles. At night it glows green under the lamps. It never reads as clear, shallow, moving water.",
+    "reference": "In la-corolle-boulangerie.png the water is transparent turquoise: the stone bed shows near the edge, wide soft light bands run along the flow, and there is a pale line where it touches the stone.",
+    "remedy": "Replace the outlines with 3 to 4 wide soft ripples of 15 to 40 cm, stretched along the current, only two tones apart. Show the bed for the first 60 cm from each bank, and add a broken pale foam line at the stone and at each fall. Use #3fb8bd in sun and #2c7f8a in shade, never navy. Remove the brown speckle.",
+    "capture": "/home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-detail/water.png ; /home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-re/canal-mouth.png"
+   },
+   {
+    "rank": 9,
+    "where": "Le Repos, the two elders on the steps, s 33 to 34, off -7",
+    "what": "The founding idea of the city, feet in the water, does not happen. The roots are a few white dashes that do not join the body, are cut by the next stone, and end about half a metre before the canal. Both elders have the same upright pose, face straight ahead and sit in full shade at 16 h. Behind them the long loggia is mostly bare wall.",
+    "reference": "In la-corolle-boulangerie.png they lean toward each other, one raises a hand, both have trousers and long pale roots that spread on the wet step and dip into the water.",
+    "remedy": "Seat them on the last step, 20 cm above the water. Model two legs ending in 5 thick tapered roots each, #ecd9ae, with 10 cm under water and a ripple ring around them. Tilt them 10 degrees toward each other, raise the onion's hand, and let the beet look at him. Break the roof shade or add a bounce so their faces are the lightest spot of that side.",
+    "capture": "/home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-detail/elders.png ; /home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-close-r/repose.png"
+   },
+   {
+    "rank": 10,
+    "where": "Square at 20.5 h, s 66 to 82, off 2 to -25",
+    "what": "A black hole in the middle of the street: 83 % of the picture is below lightness 0.35. The only light is the bath house, 25 m away. The dry fountain, the old tree and its bench, and anyone walking there are unlit shapes. The blue shawl on the trunk is the brightest object, which is absurd.",
+    "reference": "The bible asks for 3 m pools of light at dusk, with lit paving about three times brighter than the paving away from them. The illustrated squares always have a lit centre and a warm edge.",
+    "remedy": "Hang three lanterns in the old tree at 2.2 m, light the fountain bowl from its rim, and add one post at the canal crossing (s 72, off -8). Overlap the pools so a warm path leads from the bridge to the bath. Tone the shawl down to a faded #56697f.",
+    "capture": "/home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-night/n-square.png ; /home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-h205/f-square.png"
+   },
+   {
+    "rank": 11,
+    "where": "Trees and houses behind the street; square edge (s 58 to 66, off -26), market backdrop (s 95 to 100, off -15 to -25), wall facing the cistern house (s 0, off -12)",
+    "what": "Two faults on the same objects. A fine crosshatch of false shadow, like woven cloth, covers trees and walls that turn away from the sun. The trees themselves are smooth clay lumps on a stick, with a few loose leaves stuck on, next to street trees that have real leaves.",
+    "reference": "The illustrations use tall poplars and dark cypress with clustered leaf masses and a broken outline, even far away.",
+    "remedy": "Raise the shadow bias along the surface normal for these objects, or stop them receiving their own shadow beyond 20 m. Rebuild the crowns as 5 to 7 overlapping leaf clumps with a ragged edge, lighter and yellower on top, olive below. For the nearest ten trees, reuse the leaf cards of the street trees.",
+    "capture": "/home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-re/square-tree.png ; /home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-pete16/16-9.png"
+   },
+   {
+    "rank": 12,
+    "where": "Behind the market, about s 97 to 100, off -17 to -20",
+    "what": "Two large cypresses hang in the air. Their pointed undersides stop above the ground, in front of the red wall base, with no trunk, exactly between the canvases where the eye goes.",
+    "reference": "In every illustration plants grow out of soil, a pot or a wall foot. The bible forbids anything that floats.",
+    "remedy": "Lower them until the crown starts 30 cm above ground, add a short trunk of 25 cm and a mound of earth with dry grass, and place each tree from the terrain height at its own position. Check the rest of that grove the same way.",
+    "capture": "/home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-re/far-houses.png ; /home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-close-r/market.png"
+   },
+   {
+    "rank": 13,
+    "where": "Threshold of the gate, about s -9, across the full width",
+    "what": "The first step into the city crosses a ruler-straight line where olive-brown desert ground meets pink ground, with a jump in colour and in brightness. It is visible at 6.2, 16 and 18.8 h and looks like two maps badly joined.",
+    "reference": "la-corolle-faubourg.png shows the change of ground as ruts, stones and grass that interlock over several metres. The arrival road ends in blown sand.",
+    "remedy": "Blend the two grounds over 4 to 6 m with a noise edge, and match hue first (#cf9a66 toward #b98a78). Lay two wheel ruts through it, and scatter lone paving slabs, pebbles and three grass tufts across the join.",
+    "capture": "/home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-re/gate-line.png ; /home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-h188/a-gate.png"
+   },
+   {
+    "rank": 14,
+    "where": "Gatehouse (s 0 to 9, off 4.2) and garage (s 9 to 22, off 6 to 12)",
+    "what": "The two houses that open the street are the least designed. The gatehouse shows arrivals a blank rectangular block of stone. Its shadow gauge is a cactus with a hard black outline of constant width, like a sticker. The garage interior is so dark at 16 h that the truck and tool wall vanish, and nothing on the front says garage except a few hubcaps. The mechanic is hidden behind his tyre.",
+    "reference": "The garage in kit-boutiques.png has a crossed-wrench sign in the gable, a yellow hoist in the opening and three light windows at the back. la-corolle-faubourg.png lights the workshop with a hanging lamp and shows the pumpkin's face while he works.",
+    "remedy": "Gatehouse: break the block with an arched niche, a stepped top and a bench recess facing the road, and redraw the cactus as layered worn stencil shadows, without outline. Garage: hang a 0.9 m crossed-wrench board on the gable, switch on the two green lamps to make a warm pool on the truck, open two back windows to daylight, and turn Potiron three-quarters toward the street.",
+    "capture": "/home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-close-l/gatehouse.png ; /home/guillaumehanotel/Workspaces/raptor-drive-v17/bench-results/ad-close-l/garage.png"
+   }
+  ],
+  "strengths": [
+   "Four Floors (s 63 to 70, off 4.3), the strongest house: each family's paint stops where its arm stops, mushrooms live at cellar level, the leek is on the balcony and sunflowers on the roof. The story reads without a word.",
+   "Post office (s 53 to 63, off 4.7), second: tower, curved gable, red tube, letter boxes climbing at six heights and an overwhelmed postman with his hands on his head. It is the closest to the density and humour of the illustration.",
+   "Marthe's workshop (s 101 to 110, off 5.2), third: saw-tooth outline, taps lined up on the beam, tool shadows on the door, old people being fitted with supports. The trade is clear at 50 m and rewarding at 3 m.",
+   "The pot house (s 57 to 64, off -7.9) comes just behind, and gives the best night picture of the street with its sleeping children in the niches.",
+   "Plaster, brick edges, limewash patches and worn paint hold at 3 m on the sunlit side at 16 h. Signs are pictures, bold and without text, as on the tavern and the post.",
+   "The water clock of the old Company (s 92, off 9) is a real monument, with a clear centre and a visible cause: the wrench stuck in it.",
+   "At 6.2 h the balance between cool sky, ochre walls and warm lamps is right, and the great tower closes the bakery view very well."
+  ],
+  "verdict": "Overall 6.5 out of 10. In the afternoon, on the sunlit side, the street reaches 8 and several houses could sit near the kit boards. Night at 4.5 and the people at 5 pull it down. Weakest three: the hotel (braces put on backwards, brown on brown), the gatehouse (blank block and sticker cactus at the very entrance), Le Repos (dark, long bare front, elders whose roots never reach the water). Strongest three: the Four Floors, the post office, Marthe's workshop. Fix first the lamps and the moonlight, because they spoil every house at once, then the baker's face, bread and fire, because that is the scene everyone will compare. I looked at all twenty houses at 16 h, and at eight street views at each of 6.2, 18.8 and 20.5 h. Other people were editing this worktree while I worked: I retook the views that came out half loaded and based no defect on them, but models may have changed since. The s and off values for distant objects, such as the cypresses, are estimated from the pictures."
+ }
+}
