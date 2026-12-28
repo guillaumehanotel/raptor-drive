@@ -2,7 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import { awning } from '../../adventure/world/awning';
 import type { Mark, Target } from '../../adventure/tools/belt';
-import type { Hitch } from '../../adventure/tools/winch';
+import type { Hitch, Tie } from '../../adventure/tools/winch';
 import type { Kit, Near } from '../../canton/sites';
 import type { Person } from '../../folk/crowd';
 import type { Arena, Part as Living } from '../../labs/contract';
@@ -12,7 +12,7 @@ import { Piece, Tendril } from './pieces';
 import { AXLE, BOARD, CELLAR, CLOTH, KNOTS, LEVER, LOWER, RAMP, SACK, SAILS, SHAFT, SKYLIGHT, STONES, TIP, TROUGH, UPPER, VALVE, VAT, WHEEL, around, inner, lean, outer, vault } from './plan';
 
 const TAU = Math.PI * 2, UP = new THREE.Vector3(0, 1, 0), AHEAD = new THREE.Vector3(0, 0, 1);
-const PULL = { least: 4200, crack: 0.75 }; // N on the root for it to suffer, s of it for each knot
+const PULL = { least: 4200, crack: 1 }; // N on the root for it to suffer, s of it for each knot
 const EARTH = new THREE.Color(0xc99a63), BARK = new THREE.Color(0x8a5a44), FLOUR = new THREE.Color(0xf6efdf), WATER = new THREE.Color(0xbfe3e6);
 
 /** The mill Philibert built with the plan upside down. What is where: plan.ts. */
@@ -381,7 +381,9 @@ class Mill extends Tale {
     if (this.done || away > 95 || !this.kit.memory.get('met', false)) { if (this.told) { objective.set(''); this.told = ''; } return; }
     const within = away < inner(Math.max(0, high)) + 0.4, set = (text: string, at: THREE.Vector3 | null) => { this.told = text; objective.set(text, at); };
     if (!this.free) {
-      if (this.tried && !within && !this.roped) return set('Tirer plus fort', this.hook());
+      const cable = this.cable;
+      if (cable && !within) return set('Dégager l’axe', cable.b.hitch === root.tip ? this.hook() : root.tip.at);
+      if (this.tried && !within) return set('Tirer plus fort', this.hook());
       if (!this.inside) return set('Faire tourner le moulin', within ? null : this.goals.entry);
       return set('Dégager l’axe', within ? root.knots.find(({ whole }) => whole)?.at ?? null : root.tip.at);
     }
@@ -390,9 +392,9 @@ class Mill extends Tale {
     set('Voir la farine', this.goals.sack);
   }
   /** A cable of the truck is out, in his hand or on the root. */
-  private get roped(): boolean { for (const { a } of this.hands.winch.ties) if (a.hitch?.drum) return true; return false; }
-  private readonly behind = new THREE.Vector3();
-  private hook(): THREE.Vector3 { const { vehicle: { chassis } } = this.stage, { x, y, z } = chassis.translation(); return this.behind.set(x, y + 0.9, z); }
+  private get cable(): Tie | null { for (const tie of this.hands.winch.ties) if (tie.a.hitch?.drum) return tie; return null; }
+  private readonly bumper = new THREE.Vector3();
+  private hook(): THREE.Vector3 { const { vehicle: { chassis, drawnHeading: a } } = this.stage, { x, y, z } = chassis.translation(); return this.bumper.set(x + 2.3 * Math.sin(a), y + 0.7, z + 2.3 * Math.cos(a)); }
   private readonly goals = { entry: this.spot(...around(SKYLIGHT.a, outer(2), 1.9)), brake: this.spot(LEVER[0], STONES + 1.6, LEVER[2]), door: this.spot(lean(CELLAR), CELLAR + 1.2, 6.2), valve: this.spot(...VALVE), sack: this.spot(SACK[0], 1.7, SACK[2]) };
 
   override get triangles(): number { let sum = super.triangles; if (this.works) for (const one of [this.rotor.piece, ...Object.values(this.works) as Piece[]]) sum += one.triangles; return sum + 4 * 408; }
