@@ -7,6 +7,7 @@ import { fbm, smoothstep } from '../noise';
 import { climber, HUE, sail, lantern, main, pot, timber, valve } from './fittings';
 import { BRANCH, BRIDGE, CANAL, CLIMB, climbWall, COVERED, FALLS, floorLevel, SEATS, SQUARE, streetLevel, WAY, waterLevel } from './plan';
 import { climb } from './climb';
+import { foam } from './ramparts';
 import { post, square } from './square';
 import { bed, rut, threshold, TRACK } from './threshold';
 import { plane } from './trees';
@@ -31,6 +32,9 @@ export const STREET: Record<string, (b: Builder) => void> = {
         for (const [a, c] of parts) {
           kerb(b, run(a, c, off + (off === CANAL.near ? 0.12 : -0.12), (s) => streetLevel(s) + 0.0), { wide: 0.42, h: 0.13, each: 0.78 });
           const side = off === CANAL.near ? -1 : 1;
+          // As high as the water has ever been, the stone is dark, and green on its edge.
+          const stops = [a, ...FALLS.filter((f) => f > a && f < c), c];
+          for (let k = 0; k + 1 < stops.length; k++) { const n = Math.max(2, Math.round((stops[k + 1] - stops[k]) / 0.4)); b.sheet((u, v) => { const s = Math.min(stops[k + 1] - 0.02, stops[k] + 0.02 + (stops[k + 1] - stops[k] - 0.04) * (side < 0 ? v : 1 - v)); return spot(s, off + side * (0.135 + 0.02 * u + 0.012 * Math.sin(s * 5)), waterLevel(s) - 0.05 + u * (0.17 + 0.05 * Math.sin(s * 2.3) + 0.035 * Math.sin(s * 7.1 + off))); }, 2, n, 0.02, { color: 0x5c5538, kind: 'stone', wear: 0.1, ghost: true }, undefined, (u, v) => (u > 0.9 ? 0x6d7a3a : (Math.round(v * n) % 5 ? 0x59523a : 0x646b3a))); }
           for (let s = a; s < c - 0.2; s += 0.84) for (let row = 0; row < 2; row++) { const at = Math.min(c - 0.42, s + 0.42 + (row % 2) * 0.3), y = streetLevel(at) - 0.42 - row * 0.44; b.at(spot(at, off + side * -0.06, y), WAY.heading(at) + Math.PI / 2, () => b.stamp(`canal stone ${Math.floor(b.random() * 5)}`, (one) => stone(one, 0.82, 0.42, 0.34, { ...STONE, color: 0xb99a72, wear: 0.2 }, { bites: 1, deep: 0.05, cell: 0.13 }, { error: 0.016 }))); }
         }
       }
@@ -38,7 +42,13 @@ export const STREET: Record<string, (b: Builder) => void> = {
     for (const s of FALLS) if (s < END + 20) {
       const y = waterLevel(s + 0.5), low = waterLevel(s - 0.5);
       for (let k = 0; k < 4; k++) b.at(spot(s, CANAL.near - 0.42 - k * 0.83, y - 0.2), WAY.heading(s), () => stone(b, 0.8, 0.34, 0.6, { ...STONE, color: 0xc7a677, wear: 0.15 }, { round: 0.09, bites: 5 }));
-      b.sheet((u, v) => { const off = CANAL.near - 0.12 - u * (CANAL.near - CANAL.far - 0.24), t = v * 1.2, p = spot(s - 0.3 - 0.36 * Math.sqrt(Math.max(0, t)) + 0.03 * Math.sin(u * 40), off, 0); return [p[0], y + 0.02 - (y - low + 0.05) * Math.min(1, t) ** 1.8, p[2]]; }, 18, 7, 0.03, { color: 0xbfe9ea, kind: 'water', ghost: true });
+      b.sheet((u, v) => { const off = CANAL.near - 0.12 - u * (CANAL.near - CANAL.far - 0.24), t = v * 1.2, p = spot(s - 0.3 - 0.36 * Math.sqrt(Math.max(0, t)) + 0.03 * Math.sin(u * 40), off, 0); return [p[0], y + 0.02 - (y - low + 0.05) * Math.min(1, t) ** 1.8, p[2]]; }, 18, 7, 0.03, { color: 0x808080, kind: 'water', wear: 1, ghost: true }, undefined, (u, v) => (Math.round(255 * v) << 16) | (Math.round(200 * Math.abs(2 * u - 1) ** 3) << 8));
+      b.at(spot(s - 0.95, CANAL.axis, low + 0.004), WAY.heading(s), () => foam(b, 3.0, 1.3));
+    }
+    // What the wind has taken from the terraces stops against the lip of each fall, or turns in a corner.
+    for (const s of [...FALLS.filter((f) => f < END + 20).map((f) => f + 0.35), 47.4, 61.3, 80.4, 99.1, 110.5, 140.6]) for (let k = 0, off = b.pick([CANAL.near - 0.45, CANAL.far + 0.6]); k < 15; k++) {
+      const at = s + b.between(0, 0.9) ** 2, flower = b.random() < 0.6, size = flower ? 0.045 : 0.07;
+      b.at(spot(at, off + b.between(-0.3, 0.3) * (k % 4 ? 1 : 4), waterLevel(at) + 0.012), b.random() * 6, () => b.sheet((u, v) => [(u - 0.5) * size * 2 * Math.sin(Math.PI * (0.15 + 0.7 * v)), 0.012 * (2 * u - 1) ** 2, (0.5 - v) * size * 2.4], 2, 3, 0.004, { color: flower ? b.pick([0xc93a78, 0xe06a9a, 0xb52e63]) : b.pick([0xb8872c, 0x8f9a3a, 0xa85a2a]), kind: 'plain', ghost: true }));
     }
   },
   // --- The branch and its bridge, before the bakery
