@@ -50,7 +50,7 @@ export function yard(b: Builder): void {
   b.at([around(SKYLIGHT.a - 0.3, 6.7, 0)[0], 0, around(SKYLIGHT.a - 0.3, 6.7, 0)[2]], 0, () => { timber(b, [0, 0, 0], [0, 2.7, 0], 0.13, 0.13); timber(b, [0, 2.6, 0], [0.55, 2.65, 0], 0.1, 0.1); b.at([0.48, 2.55, 0], 0, () => lantern(b, 0.18, 1.2, 1, 7)); });
   // A bench on its back, or so he was told; an old stone, a wheel; the pots of the walk, their plants underneath.
   b.at([-4.2, 0, 13.2], 0.35, () => b.at([0, 0.46, 0], 0, () => bench(b, 1.7), Math.PI));
-  b.at([8.9, 0, 6.0], -0.5, () => b.at([0, 0.72, 0], 0, () => b.lathe([[0.16, -0.14], [0.8, -0.14], [0.84, -0.1], [0.84, 0.1], [0.8, 0.14], [0.16, 0.14], [0.16, -0.14]], 30, { color: 0xcdbb98, kind: 'stone', wear: 0.15 }), 1.25));
+  b.at([8.2, 0, 12.6], 0.7, () => b.at([0, 0.72, 0], 0, () => b.lathe([[0.16, -0.14], [0.8, -0.14], [0.84, -0.1], [0.84, 0.1], [0.8, 0.14], [0.16, 0.14], [0.16, -0.14]], 30, { color: 0xcdbb98, kind: 'stone', wear: 0.15 }), 1.25));
   for (const [x, z] of [[2.6, 14.6], [-1.2, 15.4]]) b.at([x, 0, z], b.random() * 6, () => { b.lathe([[0.06, 0], [0.06, 0.62]], 8, { color: 0x6b432b, kind: 'wood' }); b.at([0, 0.6, 0], 0, () => upside(b, 0.42, () => pot(b, 0.24, 0.4, HUE.tile, 'none'))); });
   // The trough of the donkey he sent back, and the pipe that has promised it water for eleven years.
   b.at(TROUGH, Math.PI / 2, () => {

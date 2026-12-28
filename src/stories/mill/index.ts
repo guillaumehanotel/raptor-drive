@@ -72,7 +72,7 @@ class Mill extends Tale {
     solid(RAPIER.ColliderDesc.cylinder(5, 0.31).setTranslation(0, 0, 3.6).setRotation(new THREE.Quaternion().setFromUnitVectors(UP, AHEAD)));
     const board = await load('board');
     for (let k = 0; k < 4; k++) {
-      const own = k ? board.twin() : board.group, plate = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()), plank = solid(RAPIER.ColliderDesc.cuboid(BOARD.w / 2, 0.06, BOARD.d / 2).setTranslation(0, -SAILS.hang - 0.06, 0), plate);
+      const own = k ? board.twin() : board.group, plate = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()), plank = solid(RAPIER.ColliderDesc.roundCuboid(BOARD.w / 2 - 0.03, 0.03, BOARD.d / 2 - 0.03, 0.03).setTranslation(0, -SAILS.hang - 0.06, 0), plate);
       if (k) frame.add(own);
       this.keep(() => world.removeRigidBody(plate));
       const ring: Target = this.hands.belt.aim({ kind: 'anchor', at: new THREE.Vector3(), reach: 17, body: undefined, perch: new THREE.Vector3(), collider: plank, ready: () => this.rotor.speed > 0.1 && this.height(k) > 2.4 && this.height(k) < 9.5 });
@@ -351,7 +351,11 @@ class Mill extends Tale {
   private readonly goals = { entry: this.spot(...around(SKYLIGHT.a, outer(2), 1.9)), brake: this.spot(LEVER[0], STONES + 1.6, LEVER[2]), door: this.spot(lean(CELLAR), CELLAR + 1.2, 6.2), valve: this.spot(...VALVE), sack: this.spot(SACK[0], 1.7, SACK[2]) };
 
   override get triangles(): number { let sum = super.triangles; if (this.works) for (const one of [this.rotor.piece, ...Object.values(this.works) as Piece[]]) sum += one.triangles; return sum + 4 * 408; }
-  override near(): Near { const near = super.near(), own = this; return { ...near, get triangles() { return own.triangles; } }; }
+  /** `seen`: what a player sees of it, for tools/play/mill.mjs, which only reads. */
+  override near(): Near & { seen: object } {
+    const near = super.near(), own = this;
+    return { ...near, get triangles() { return own.triangles; }, get seen() { return { speed: own.rotor.speed, boards: own.boards.map((_, k) => { const a = own.rotor.angle + (k / 4) * TAU; return [Math.cos(a) * SAILS.r, AXLE + Math.sin(a) * SAILS.r - SAILS.hang, SAILS.boards]; }), knots: own.root.knots.map(({ whole }) => whole), root: own.root.lower.gone, sack: own.full, water: own.open, done: own.done }; } };
+  }
   override dispose(): void { if (this.told) this.objective.set(''); if (this.rotor) this.kit.memory.set('angle', this.rotor.angle % TAU); super.dispose(); }
 }
 
