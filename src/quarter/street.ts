@@ -254,3 +254,23 @@ export function streetWater(b: Builder): void {
   }
   b.sheet((u, v) => spot(BRANCH.s0 + (BRANCH.s1 - BRANCH.s0) * v, CANAL.near + (BRANCH.to - CANAL.near) * u, waterLevel(BRANCH.s0) - 0.01), 10, 2, 0.02, look);
 }
+
+/** What stops the feet in the canal and its branch: a bed, ankle-deep, and two banks one climbs by jumping. Never seen. */
+export function canalBed(): { position: Float32Array; index: Uint32Array } {
+  const position: number[] = [], index: number[] = [], repose = SEATS.get('repose')!;
+  const trough = (rows: { near: P3; far: P3; bed: number }[]) => {
+    const first = position.length / 3;
+    for (const { near, far, bed } of rows) position.push(near[0], near[1] + 0.02, near[2], near[0], bed, near[2], far[0], bed, far[2], far[0], far[1] + 0.02, far[2]);
+    for (let r = 0; r + 1 < rows.length; r++) for (let k = 0; k < 3; k++) { const p = first + r * 4 + k; index.push(p, p + 1, p + 4, p + 1, p + 5, p + 4); }
+    // Closed at its two ends.
+    for (const e of [first, first + (rows.length - 1) * 4]) index.push(e, e + 1, e + 2, e, e + 2, e + 3);
+  };
+  for (const [s0, s1] of [[-1, COVERED[0]], [COVERED[1], END + 26]]) {
+    const stops = new Set<number>([s0, s1]);
+    for (let s = Math.ceil(s0); s < s1; s++) stops.add(s);
+    for (const f of FALLS) if (f > s0 && f < s1) { stops.add(f - 0.05); stops.add(f + 0.01); }
+    trough([...stops].sort((a, c) => a - c).map((s) => ({ near: spot(s, CANAL.near - 0.05), far: spot(s, s > repose.s0 && s < repose.s1 ? CANAL.far - 1.6 : CANAL.far + 0.05), bed: waterLevel(s) - 0.2 })));
+  }
+  trough(Array.from({ length: 14 }, (_, k) => { const off = CANAL.near + 0.1 + ((BRANCH.to - CANAL.near - 0.1) * k) / 13; return { near: spot(BRANCH.s0, off), far: spot(BRANCH.s1, off), bed: waterLevel(BRANCH.s0) - 0.2 }; }));
+  return { position: Float32Array.from(position), index: Uint32Array.from(index) };
+}

@@ -11,7 +11,7 @@ import { RING, THREADS } from './collector';
 import { Ensemble, fetchAll, fetchModel } from './ensemble';
 import { HOUSES } from './houses';
 import { CLIMB, floorLevel, HOLDS, SEATS, SHARP, SQUARE, streetLevel, townLand, WAY } from './plan';
-import { STREET, streetFloor, streetWater } from './street';
+import { canalBed, STREET, streetFloor, streetWater } from './street';
 import { threads } from './threads';
 
 /** The street of the Clock, with what one sees from it: the collector, the ring, the hill and the plain. */
@@ -23,6 +23,8 @@ export class Quarter extends Ensemble {
     self.group.add(floor, town);
     const { attributes, index } = floor.geometry;
     world.createCollider(RAPIER.ColliderDesc.trimesh(Float32Array.from(attributes.position.array), Uint32Array.from(index!.array), RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(0.9));
+    const bed = canalBed();
+    world.createCollider(RAPIER.ColliderDesc.trimesh(bed.position, bed.index).setFriction(0.9));
     const water = new Builder(false, 0);
     streetWater(water);
     self.group.add(new Model(water, mood, self.materials).group);
