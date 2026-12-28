@@ -5,16 +5,15 @@ import type { Built } from '../architecture/clay/pack';
 import { Talk } from '../adventure/talk';
 import type { Belt, Hitch, Winch } from '../adventure/tools';
 import { Mood, plantMaterial, wallMaterial } from '../architecture/material';
-import { Builder } from '../architecture/mesh';
-import { Model } from '../architecture/model';
-import { rotor } from '../architecture/parts';
+import type { Person } from '../folk/crowd';
 import type { Arena, Part, Renewal } from '../labs/contract';
 import { Memory, onCue, Teller, type PersonId } from '../lore';
 import { smoothstep } from '../noise';
-import * as draw from './draw';
 import { Folk, type Materials } from './folk';
 import { CANAL, DEEP, PLACE, RADIUS, ROOF, world, type Site } from './site';
+import { Village } from './village';
 import { Stream } from './water';
+import { NOTICE } from './yard';
 
 export { moss, paving, RADIUS, shape, type Site } from './site';
 
@@ -35,7 +34,7 @@ export interface RelayOptions {
   /** The starter is in the vehicle from the beginning. */
   jar?: boolean;
   onChange?(state: Renewal): void;
-  /** Its walls, already drawn by another thread at the same place: a fifth of a second. */
+  /** No longer of use: its walls are sculpted beforehand (src/relay/models.ts). */
   walls?: Built;
 }
 /** What has been done. All of it in any order. */
@@ -55,10 +54,12 @@ const KEPT = new Set(['water_wait', 'water_hint', 'water_back', 'baker_wakes', '
 const DELIVERED: ReadonlySet<string> = new Set(['first-delivery']);
 /** s without water before Dédé remembers something. */
 const PATIENCE = 30;
-const SAND = new THREE.Color(0xc99a63);
+const SAND = new THREE.Color(0xc99a63), SMOKE = new THREE.Color(0.85, 0.82, 0.78);
 
-/** A model that comes and goes, around its own foot. */
-interface Piece { model: Model; at: THREE.Vector3; show: number; wanted: number; wait: number; solid: boolean; hard: boolean }
+/** Something Pete talks about once the player has really looked at it. `far`: m; `on`: what looks at it is worth a word now. */
+interface Sight { cue: string; at: THREE.Vector3; far: number; on: () => boolean; seen: number }
+/** Rad round the middle of the picture, and s: a look, not a glance. */
+const CONE = Math.cos(0.36), LOOK = 0.55;
 
 /** Les Trois-Gouttes: dry, made safe, connected, alive. Its work is kept, its look follows. */
 export class Relay implements Part {
@@ -73,23 +74,20 @@ export class Relay implements Part {
   power = 0;
   private drawnSand = 1;
   private readonly materials: Materials;
-  private readonly bones: Model;
-  private readonly pieces = new Map<string, Piece>();
-  private readonly gifts: Piece[] = [];
+  /** Everything sculpted, and those who live there. */
+  readonly village: Village;
+  private readonly sights: Sight[] = [];
   private readonly stream: Stream;
   private readonly tank: RAPIER.RigidBody;
-  private readonly tankModel: Model;
   private readonly tankHitch: Hitch;
-  private readonly wheel: Model;
-  private readonly jarModel: Model;
-  private readonly rotor: THREE.Group;
-  private readonly folk: Record<'baker' | 'mender' | 'bucket' | 'keeper', Folk>;
+  /** Rad, of the wheel on the roof. */
+  private turned = 0;
+  private readonly bucket: Folk;
   private readonly spots: Record<'pump' | 'valve' | 'crates' | 'break' | 'sill' | 'hook' | 'tank' | 'spring', THREE.Vector3>;
   private readonly said = new Set<string>();
   readonly memory: Memory;
   private readonly spare = new THREE.Vector3();
   private flood = -1; // s since everything is connected
-  private walkTo: { who: Folk; to: THREE.Vector3; then?: () => void } | null = null;
   private smoke = 0;
   private leads = true;
   readonly center: THREE.Vector3;
@@ -110,38 +108,10 @@ export class Relay implements Part {
     this.spots = { pump: spot([PLACE.pump[0], PLACE.pump[1] + 1.1], 0.9), valve: spot(PLACE.valve, ROOF + 1), crates: spot(PLACE.crates, 0.7), break: spot(PLACE.break, 0.5), sill: this.bakery(-0.9, 0.55, 0.6), hook: spot([PLACE.hook[0], PLACE.hook[1] + 0.25], ROOF + 1.22), tank: spot(PLACE.fallen, 1), spring: spot(CANAL[0], -0.3) };
     mood.uniforms.uSpring.value.set(this.spots.pump.x, this.spots.pump.z, 70);
 
-    const whole = new Builder(false, 0.1);
-    if (!options.walls) whole.at([at.x, at.y, at.z], heading, () => draw.bones(whole));
-    this.bones = new Model(options.walls ?? whole, mood, this.materials);
-    arena.scene.add(this.bones.group);
-    this.bones.solidify(arena.world);
-
-    const add = (name: string, p: readonly number[], y: number, turn: number, paint: (b: Builder) => void, solid = false) => { this.pieces.set(name, this.piece(p, y, turn, paint, solid)); };
-    add('great roots', [0, 0], 0, 0, draw.greatRoots, true);
-    add('burst', PLACE.break, 0, 0, draw.burst);
-    add('ruins', [0, 0], 0, 0, draw.ruins);
-    for (const left of [1, 2, 3]) add(`roots ${left}`, PLACE.pump, 0, 0, (b) => draw.pumpRoots(b, left));
-    add('coupling', PLACE.break, 0.42, 0, draw.coupling);
-    add('spare', PLACE.crates, 0.95, 0.5, (b) => b.at([0, 0, 0], 0, () => draw.coupling(b), 0, 0, 0.55));
-    add('torn', PLACE.bakery, 0, -0.14, (b) => draw.bakeryAwning(b, true));
-    add('awning', PLACE.bakery, 0, -0.14, (b) => draw.bakeryAwning(b, false));
-    add('crates', PLACE.crates, 0, 0.4, (b) => { b.box(1.1, 0.7, 0.9, { color: 0x94623a, kind: 'wood' }); b.at([1.1, 0, 0.3], 0.3, () => b.box(0.8, 0.8, 0.8, { color: 0x7a5233, kind: 'wood' })); b.at([-0.9, 0, 0.5], -0.2, () => b.box(0.7, 0.5, 0.7, { color: 0x7a5233, kind: 'wood' })); }, true);
-    draw.GIFTS.forEach((gift, k) => this.gifts.push({ ...this.piece([gift.at[0], gift.at[2]], gift.at[1], gift.turn ?? 0, gift.draw, !!gift.solid), wait: 0.6 + k * 0.55 }));
-
-    const small = (paint: (b: Builder) => void) => { const b = new Builder(false, 0.1); paint(b); const model = new Model(b, mood, this.materials); arena.scene.add(model.group); return model; };
-    this.wheel = small(draw.valveWheel);
-    this.wheel.group.position.copy(this.spots.valve);
-    this.jarModel = small(draw.jar);
-    this.jarModel.group.position.copy(this.bakery(-0.9, 0.12, 0.62));
-    this.rotor = new THREE.Group();
-    const blades = small((b) => rotor(b, 2.1, 10));
-    this.rotor.add(blades.group);
-    this.rotor.position.copy(spot([3 + 0.25 * Math.sin(0.2), -33 + 0.3], 9));
-    this.rotor.rotation.y = heading + 0.2;
-    arena.scene.add(this.rotor);
+    this.village = new Village(mood, arena.world, site, (x, z) => arena.terrain.height(x, z));
+    arena.scene.add(this.village.group);
 
     // The fallen tank: heavy, and it slides more than it rolls.
-    this.tankModel = small(draw.fallenTank);
     const start = this.spots.tank, turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), heading + Math.PI + 0.75), saved = this.work.tankAt;
     this.tank = arena.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(start.x, start.y + 0.25, start.z).setRotation(turn).setLinearDamping(0.5).setAngularDamping(3.5));
     if (saved) this.setTank(saved);
@@ -153,35 +123,35 @@ export class Relay implements Part {
     this.stream = new Stream(CANAL.map(([x, z], k) => { const p = spot([x, z], -DEEP + 0.02 - 0.0015 * k); return [p.x, p.y, p.z]; }), 1.2, 0.62, mood);
     arena.scene.add(this.stream.mesh);
 
-    this.folk = { baker: new Folk('mushroom', mood, this.materials, 1.5), mender: new Folk('leek', mood, this.materials, 1.95), bucket: new Folk('bucket', mood, this.materials, 1.75), keeper: new Folk('onion', mood, this.materials, 1.3) };
-    for (const one of Object.values(this.folk)) arena.scene.add(one.group);
+    this.jarAt.copy(this.bakery(-0.9, 0.24, 1.1));
+    this.bucket = new Folk('bucket', mood, this.materials, 1.5);
+    arena.scene.add(this.bucket.group);
+    const { spots } = this, dry = () => !this.work.water, look = (cue: string, at: THREE.Vector3, far: number, on = dry) => { this.sights.push({ cue, at, far, on, seen: 0 }); };
+    look('tank_found', spot([PLACE.fallen[0], PLACE.fallen[1]], 0.9), 17, () => dry() && !this.work.tank);
+    look('roots_seen', spots.pump, 8, () => dry() && this.work.roots > 0 && this.work.tank);
+    look('valve_seen', spots.hook, 20, () => dry() && !this.work.valve && this.work.tank && !this.work.roots);
+    look('part_missing', spots.break, 6.5, () => dry() && this.work.part === 0 && this.work.tank);
+    look('relay_baker', this.bakery(-0.8, -0.4, 1.4), 7.5);
+    look('relay_bucket', this.bucket.group.position, 10, () => dry() && arena.hero.out);
+    look('relay_notice', spot(NOTICE.at, 1.5), 6);
+    look('gilbert_form', spots.break, 9, () => this.state === 3 && this.work.part === 2 && this.flood < 0);
     this.actions();
     this.settle();
     arena.add(this);
   }
 
-  /** The light under the roofs, on another thread. */
-  bake(): Promise<void> {
-    const { builder } = this.bones, at = this.options.site.at;
-    // Only what is near: the volume stays fine.
-    const lamps = [...builder.lamps, ...this.gifts.flatMap(({ model }) => model.builder.lamps.map((one) => ({ ...one, at: one.at.clone().add(model.group.position) })))];
-    return this.mood.bake(builder.solid.position, builder.solid.index, lamps, () => at.y, 0.34);
+  /** Fetches the place, then works out the light under its roofs, on another thread. */
+  async bake(): Promise<void> {
+    await this.village.load();
+    if (!this.village.loaded) return;
+    this.dress(true);
+    await this.village.light();
   }
 
   /** A point of the bakery, from its front. */
   private bakery(x: number, z: number, y = 0): THREE.Vector3 {
     const a = -0.14, [bx, bz] = PLACE.bakery;
     return world(this.options.site, [bx + x * Math.cos(a) + z * Math.sin(a), bz - x * Math.sin(a) + z * Math.cos(a)], y);
-  }
-
-  private piece(p: readonly number[], y: number, turn: number, paint: (b: Builder) => void, solid: boolean): Piece {
-    const { site } = this.options, b = new Builder(false, 0.05), at = world(site, p, y);
-    b.at([0, 0, 0], site.heading + turn, () => paint(b));
-    const model = new Model(b, this.mood, this.materials);
-    model.group.position.copy(at);
-    model.group.visible = false;
-    this.arena.scene.add(model.group);
-    return { model, at, show: 0, wanted: 0, wait: 0, solid, hard: false };
   }
 
   private actions(): void {
@@ -198,8 +168,8 @@ export class Relay implements Part {
     actions.add({ at: spots.crates, reach: 2.4, label: 'Prendre le raccord', ready: () => this.work.part === 0, run: () => { this.work.part = 1; sound.play('latch', spots.crates, 0.6, 20, 1.2); this.tell('part_found'); this.changed(); } });
     actions.add({ at: spots.break, reach: 2.4, label: 'Poser le raccord', hold: 1.1, ready: () => this.work.part === 1, run: () => { this.work.part = 2; sound.play('latch', spots.break, 0.9, 25, 0.75); sound.play('thud', spots.break, 0.5, 25, 1.3); this.changed(); } });
     actions.add({ at: spots.sill, reach: 2.5, label: 'Poser le bocal', ready: () => this.work.jar === 1, run: () => { this.work.jar = 2; sound.play('latch', spots.sill, 0.4, 20, 1.5); if (this.work.water) this.tell('baker_starter'); this.changed(); } });
-    this.chat('fernand', this.folk.baker, 'Parler à Fernand', 2);
-    this.chat('josette', this.folk.mender, 'Parler à Josette', 3, world(this.options.site, [-5.6, -3.4], 0.4)); // she is on her ladder
+    this.chat('fernand', 'baker', 'Parler à Fernand', 2, this.bakery(-0.8, 0.5, 1));
+    this.chat('josette', 'mender', 'Parler à Josette', 3, world(this.options.site, [-5.6, 0.1], 0.6)); // she is on her ladder
     if (this.options.jar !== false) actions.add({ at: arena.vehicle.body.position, reach: 3.4, weight: -0.5, label: 'Prendre le bocal de levain', ready: () => this.work.jar === 0, run: () => { this.work.jar = 1; this.changed(); } });
   }
 
@@ -211,12 +181,17 @@ export class Relay implements Part {
     if (word) this.memory.teller.tell(word, KEPT.has(cue));
   }
   /** Those who are awake answer when one speaks to them; when all was said, a wave. */
-  private chat(who: PersonId, folk: Folk, label: string, from: Renewal, at = folk.group.position): void {
+  private chat(who: PersonId, name: 'baker' | 'mender' | 'keeper', label: string, from: Renewal, at: THREE.Vector3): void {
+    const there = (): Person | undefined => this.village.people[name]?.find((one) => one.life.present?.() !== false);
     this.arena.actions.add({
-      at, reach: 2.3, weight: -0.4, label, ready: () => this.state >= from && folk.group.visible && !folk.asleep && !this.walkTo && !this.memory.teller.busy,
-      run: () => { if (!this.memory.speak('three-drops', who, { hour: this.arena.daylight.hour, state: this.state, done: this.state === 3 ? DELIVERED : undefined })) folk.wave(); },
+      at, reach: 2.6, weight: -0.4, label, ready: () => this.state >= from && !!there() && there()!.act !== 'sleep' && !this.memory.teller.busy,
+      run: () => { if (!this.memory.speak('three-drops', who, { hour: this.arena.daylight.hour, state: this.state, done: this.state === 3 ? DELIVERED : undefined })) this.wave(there()!); },
     });
   }
+  /** When all was said, a wave. */
+  private wave(one: Person): void { const before = one.act; one.act = 'wave'; this.waved = { one, before, left: 2.2 }; }
+  private readonly jarAt = new THREE.Vector3();
+  private waved: { one: Person; before: Person['act']; left: number } | null = null;
 
   // --- What is kept ----------------------------------------------------------------------------------------------
 
@@ -238,7 +213,7 @@ export class Relay implements Part {
 
   private enter(state: Renewal): void {
     this.state = state;
-    if (state === 3) { this.evening = true; this.tell('mender_awning'); this.tell('radio_news'); this.tell('baker_batch'); this.gifts.forEach((gift, k) => { gift.wait = 0.8 + k * 0.6; }); }
+    if (state === 3) { this.evening = true; this.tell('mender_awning'); this.tell('radio_news'); this.tell('baker_batch'); void this.village.light(); }
     this.dress();
     this.options.onChange?.(state);
   }
@@ -278,49 +253,26 @@ export class Relay implements Part {
     this.state = this.reached();
     this.flood = -1;
     this.evening = false;
-    this.walkTo = null;
     this.stream.front.value = this.work.water ? this.stream.long + 60 : -1;
-    this.dress();
+    this.dress(true);
     const look = LOOKS[this.state];
     this.sand = look.sand;
     this.power = look.power;
     this.mood.set({ uGrime: look.uGrime, uSandy: look.uSandy, uGrow: look.uGrow, uLife: look.uLife });
-    for (const one of [...this.pieces.values(), ...this.gifts]) { one.show = one.wanted; one.wait = 0; this.pose(one); }
-    this.wheel.group.rotation.y = this.work.valve ? 5 : 0;
+    this.turned = this.work.valve ? 5 : 0;
     this.seat();
     this.drift(true);
     this.guide();
+    if (this.village.loaded) void this.village.light();
   }
 
-  /** The people where they belong. */
-  private seat(): void {
-    const { baker, mender, bucket, keeper } = this.folk, { site } = this.options, alive = this.state === 3, h = site.heading;
-    baker.asleep = !this.work.water;
-    if (alive) baker.put(this.bakery(-0.2, 2.4), h - 0.3); else baker.put(this.bakery(0.3, -2.55, 0.05), h - 0.14);
-    baker.reach = alive ? 0.85 : 0.75;
-    mender.put(world(site, [-5.6, -4.05], 2.1), h + Math.PI + 0.4);
-    mender.reach = 1.35; mender.busy = 0.5;
-    keeper.put(world(site, [2.3, -6.4]), h + 0.15);
-    bucket.reach = 0.25;
-    bucket.group.visible = !this.work.water;
-    mender.group.visible = keeper.group.visible = alive;
-    bucket.put(world(site, [-0.6, 7.2]), h);
-  }
+  /** The one with the bucket starts again from the tap. */
+  private seat(): void { const { bucket } = this, { site } = this.options; bucket.reach = 0.25; bucket.group.visible = !this.work.water; bucket.group.scale.setScalar(1.5); bucket.put(world(site, [-0.6, 7.2]), site.heading); }
 
-  /** Which pieces are there. */
-  private dress(): void {
-    const { work, state, pieces } = this, alive = state === 3, set = (name: string, on: boolean) => { pieces.get(name)!.wanted = on ? 1 : 0; };
-    set('great roots', true);
-    set('burst', work.part < 2);
-    set('coupling', work.part === 2);
-    set('spare', work.part === 0);
-    set('crates', true);
-    set('ruins', state < 2);
-    set('torn', !alive);
-    set('awning', alive);
-    for (const left of [1, 2, 3]) set(`roots ${left}`, work.roots === left);
-    for (const gift of this.gifts) gift.wanted = alive ? 1 : 0;
-    this.jarModel.group.visible = work.jar === 2;
+  /** Which parts are there. */
+  private dress(now = false): void {
+    const { work, state } = this;
+    this.village.dress({ state, roots: work.roots, part: work.part, jar: work.jar === 2, front: this.stream.front.value }, now);
     // Free of the inlet, it is let go: the cable goes back on its drum.
     if (this.work.tank === this.tied) { this.tied = !this.work.tank; if (this.tied) this.options.winch.hitch(this.tankHitch); else this.options.winch.unhitch(this.tankHitch); }
   }
@@ -371,7 +323,7 @@ export class Relay implements Part {
   }
 
   update(dt: number): void {
-    const { arena, work, spots, mood, stream, folk, options: { site } } = this, { focus, sound, spray } = arena, away = Math.hypot(focus.x - site.at.x, focus.z - site.at.z);
+    const { arena, work, spots, mood, stream, village, options: { site } } = this, { focus, sound, spray } = arena, away = Math.hypot(focus.x - site.at.x, focus.z - site.at.z);
     const look = LOOKS[this.state], ease = (value: number, to: number, time: number) => value + THREE.MathUtils.clamp(to - value, -dt / time, dt / time), u = mood.uniforms;
     u.uClock.value = (u.uClock.value + dt) % 3600;
     u.uGrime.value = ease(u.uGrime.value, look.uGrime, 14);
@@ -386,14 +338,10 @@ export class Relay implements Part {
       const { daylight } = arena, left = 19.35 - daylight.hour;
       if (left > 0 && daylight.hour > 6) daylight.hour += Math.min(left, dt * 0.16); else this.evening = false;
     }
-    for (const one of this.pieces.values()) this.grow(one, dt);
-    for (const one of this.gifts) this.grow(one, dt);
 
     const t = this.tank.translation(), r = this.tank.rotation();
-    this.tankModel.group.position.set(t.x, t.y, t.z);
-    this.tankModel.group.quaternion.set(r.x, r.y, r.z, r.w);
-    if (this.turning > 0) { this.turning = Math.max(0, this.turning - dt * 0.7); this.wheel.group.rotation.y = 5 * smoothstep(1, 0, this.turning); }
-    this.rotor.rotation.z += dt * (0.25 + 1.6 * this.power);
+    if (this.turning > 0) { this.turning = Math.max(0, this.turning - dt * 0.7); this.turned = 5 * smoothstep(1, 0, this.turning); }
+    this.village.move({ tank: { at: t, turn: r }, wheel: { at: spots.valve, turn: this.turned }, jar: work.jar === 2 ? this.jarAt : null });
 
     // The water: three hiccups of mud, a silence, then the thread.
     if (this.flood >= 0) {
@@ -409,24 +357,34 @@ export class Relay implements Part {
     if (stream.front.value >= 0 && stream.front.value < stream.long + 60) {
       const before = stream.front.value, now = stream.front.value = before + dt * FLOW * (before > stream.long ? 4 : 1), passed = (m: number) => before < m && now >= m;
       if (passed(9)) this.changed();
-      if (passed(24)) { folk.baker.asleep = false; this.tell('baker_wakes'); this.tell('baker_date'); }
+      if (passed(24)) { this.tell('baker_wakes'); this.tell('baker_date'); }
       if (passed(stream.long * 0.5) && work.jar === 2) this.changed();
     }
     stream.update(dt);
     if (stream.mesh.visible) sound.loop('relay water', 'water', this.closest(focus), 0.32, 9);
 
     this.live(dt);
+    village.front(stream.front.value);
+    village.live(dt, { sand: this.drawnSand, power: Math.min(1, 0.2 + arena.daylight.night * 0.95) });
+    if (away < 170) { village.watch(arena.camera); village.crowd.update(dt, arena.camera, arena.daylight.hour, this.passer()); }
     if (!this.options.memory) this.memory.teller.update(dt);
     if (away < RADIUS + 20 && !this.near) { this.near = true; if (!work.water) this.tell('relay_arrival'); }
-    if (this.near && !work.water) {
-      if (!work.tank && focus.distanceTo(spots.tank) < 13) this.tell('tank_found');
-      if (work.roots && work.tank && focus.distanceTo(spots.pump) < 5) this.tell('roots_seen');
-      if (!work.valve && work.tank && !work.roots && focus.distanceTo(spots.hook) < 16) this.tell('valve_seen');
-      if (work.part === 0 && focus.distanceTo(spots.break) < 4 && work.valve) this.tell('part_missing');
-      if (focus.distanceTo(spots.sill) < 5) this.tell('relay_baker');
-      if (focus.distanceTo(folk.bucket.group.position) < 7 && arena.hero.out) this.tell('relay_bucket');
+    if (this.near && !this.memory.teller.busy) this.stare(dt);
+  }
+
+  private readonly who = { at: new THREE.Vector3(), velocity: new THREE.Vector3(), driving: false };
+  private passer(): { at: THREE.Vector3; velocity: THREE.Vector3; driving: boolean } { const { who, arena: { focus, hero, vehicle } } = this, v = vehicle.chassis.linvel(); who.at.copy(focus); who.driving = !hero.out; who.velocity.set(who.driving ? v.x : 0, 0, who.driving ? v.z : 0); return who; }
+  /** Pete says what he thinks of a thing when the player has stopped his eyes on it. */
+  private stare(dt: number): void {
+    const { arena: { camera, focus } } = this, ahead = camera.getWorldDirection(this.found2);
+    for (const one of this.sights) {
+      if (this.said.has(one.cue) || !one.on() || focus.distanceTo(one.at) > one.far) { one.seen = 0; continue; }
+      const way = this.spare.subVectors(one.at, camera.position);
+      one.seen = way.normalize().dot(ahead) > CONE ? one.seen + dt : 0;
+      if (one.seen > LOOK) { this.tell(one.cue); return; }
     }
   }
+  private readonly found2 = new THREE.Vector3();
 
   /** Pete stands at the bottom of the canal, on his own feet. */
   private wading(): boolean {
@@ -445,7 +403,7 @@ export class Relay implements Part {
   private readonly probe = new THREE.Vector3();
 
   private live(dt: number): void {
-    const { folk: { baker, bucket, mender, keeper }, options: { site }, arena } = this, alive = this.state === 3;
+    const { bucket, options: { site }, arena } = this;
     if (bucket.group.visible) {
       // To the tap, to the dead tree, and back, for eleven years.
       const clock = this.mood.uniforms.uClock.value, lap = (clock * 0.045) % 1, there = lap < 0.5 ? smoothstep(0.06, 0.46, lap) : 1 - smoothstep(0.56, 0.96, lap);
@@ -455,23 +413,16 @@ export class Relay implements Part {
       const heading = site.heading + (lap < 0.5 ? Math.PI - 0.4 : -0.4), turned = Math.atan2(Math.sin(heading - bucket.group.rotation.y), Math.cos(heading - bucket.group.rotation.y));
       bucket.group.position.copy(this.probe);
       bucket.group.rotation.y += turned * Math.min(1, dt * 3);
-      if (this.work.water && this.stream.front.value > 16) { bucket.group.scale.multiplyScalar(Math.exp(-dt * 1.4)); if (bucket.group.scale.x < 0.12) bucket.group.visible = false; }
+      if (this.work.water && this.stream.front.value > 16) { bucket.group.scale.multiplyScalar(Math.exp(-dt * 1.4)); if (bucket.group.scale.x < 0.18) bucket.group.visible = false; }
     }
-    if (alive && !mender.group.visible) {
-      mender.group.visible = keeper.group.visible = true;
-      baker.put(this.bakery(3.1, 0.7), site.heading - 0.3);
-      this.walkTo = { who: baker, to: this.bakery(-0.2, 2.4) };
-    }
-    if (this.walkTo) {
-      const { who, to } = this.walkTo, gap = this.probe.subVectors(to, who.group.position), far = gap.length();
-      if (far < 0.08) { this.walkTo = null; who.group.rotation.y = site.heading - 0.3; } else { who.group.position.addScaledVector(gap, Math.min(1, (0.9 * dt) / far)); who.group.rotation.y = Math.atan2(gap.x, gap.z); }
-    }
-    for (const one of Object.values(this.folk)) if (one.group.visible) one.update(dt);
-    if (alive && (this.smoke -= dt) < 0) { // the oven draws
+    if (bucket.group.visible) bucket.update(dt);
+    if (this.waved && (this.waved.left -= dt) < 0) { this.waved.one.act = this.waved.before; this.waved = null; }
+    if (this.state === 3 && (this.smoke -= dt) < 0) { // the oven draws
       this.smoke = 0.35;
-      this.arena.spray.puff(this.bakery(-1.6, -4, 4.9), new THREE.Vector3(0.35, 1.1, 0.1), new THREE.Color(0.85, 0.82, 0.78), 0.35, 4.5, 1.6, 0.3, -0.05);
+      arena.spray.puff(this.bakery(-2.3, -4.2, 5.9), this.up.set(0.35, 1.1, 0.1), SMOKE, 0.35, 4.5, 1.6, 0.3, -0.05);
     }
   }
+  private readonly up = new THREE.Vector3();
 
   private drift(now = false): void {
     if (!now && Math.abs(this.drawnSand - this.sand) < STEP && !(this.sand === LOOKS[this.state].sand && this.drawnSand !== this.sand)) return;
@@ -479,35 +430,12 @@ export class Relay implements Part {
     this.options.refresh(this.options.site.at.x, this.options.site.at.z, RADIUS * 0.72);
   }
 
-  private grow(one: Piece, dt: number): void {
-    if (one.show === one.wanted) return;
-    if (one.wanted && one.wait > 0) { one.wait -= dt; return; }
-    if (one.show === 0 && one.wanted) {
-      const { spray, sound } = this.arena;
-      sound.play('thud', one.at, 0.35, 25, 1.1 + Math.random() * 0.4);
-      for (let k = 0; k < 5; k++) { const a = k * 1.26; spray.puff(this.spare.copy(one.at).setY(one.at.y + 0.2), new THREE.Vector3(Math.sin(a) * 1.6, 0.7, Math.cos(a) * 1.6), SAND, 0.4, 0.9, 1.4, 0.35, 0.3); }
-    }
-    one.show = THREE.MathUtils.clamp(one.show + (one.wanted ? dt : -dt) / 0.55, 0, 1);
-    this.pose(one);
-  }
-  private pose(one: Piece): void {
-    const { group } = one.model, t = one.show, bounce = t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.cos(t * 9) * Math.exp(-t * 4.6);
-    group.visible = t > 0;
-    if (t > 0) group.scale.setScalar(Math.max(0.01, bounce));
-    if (!one.solid) return;
-    if (t === 1 && !one.hard) { one.model.solidify(this.arena.world); one.hard = true; } else if (t === 0 && one.hard) { one.model.soften(this.arena.world); one.hard = false; }
-  }
-
   dispose(): void {
     const { world: physics } = this.arena;
-    this.bones.dispose(physics);
-    for (const one of [...this.pieces.values(), ...this.gifts]) one.model.dispose(physics);
-    for (const one of Object.values(this.folk)) one.dispose();
-    for (const one of [this.wheel, this.jarModel, this.tankModel]) one.dispose();
+    this.bucket.dispose();
     this.options.winch.unhitch(this.tankHitch);
     physics.removeRigidBody(this.tank);
     this.stream.dispose();
-    this.rotor.removeFromParent();
-    this.mood.dispose();
+    this.village.dispose(); // and its mood
   }
 }

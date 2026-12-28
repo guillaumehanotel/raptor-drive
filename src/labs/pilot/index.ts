@@ -11,7 +11,7 @@ import { read, STEPS, Story, type Step } from '../../pilot/story';
 import { drive, layOut, onRoad, yard } from '../../pilot/way';
 import { createRealm, defaultConfig, loadRealm, type Realm } from '../../realm';
 import { moss, paving, RADIUS, Relay, shape } from '../../relay';
-import { skyline } from '../../relay/draw';
+import { corolle, glow } from '../../relay/horizon';
 import { shadeGround } from '../common';
 import { Stage } from '../stage';
 import { Panel, asked } from '../ui';
@@ -72,12 +72,11 @@ export async function open(): Promise<void> {
   const paved = (x: number, z: number) => [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].some(([a, b]) => { const { asphalt = 0, dirt = 0 } = land.surface!(x + a, z + b); return asphalt > 0.05 || dirt > 0.2; });
   new Roadside(stage, way, height, (x, z) => paved(x, z) || near(x, z, RADIUS) || Math.hypot(x - way.garage.at.x, z - way.garage.at.z) < 34 || drive(way, x, z) > 0);
 
-  // The capital, smaller and closer than it is: nobody goes there today.
-  const far = new Builder(true, 0.1), cx = site.at.x + 1500 * Math.sin(way.city), cz = site.at.z + 1500 * Math.cos(way.city);
-  far.at([cx, height(cx, cz) - 6, cz], way.city + Math.PI, () => skyline(far));
-  const town = new Model(far, new Mood().set({ uGrime: 0.2, uSandy: 0.2 }));
-  town.group.children.forEach((one) => { one.castShadow = false; });
-  stage.scene.add(town.group);
+  // The capital, at the size it has from there: nobody goes there today.
+  const cx = site.at.x + 1500 * Math.sin(way.city), cz = site.at.z + 1500 * Math.cos(way.city), town = await corolle(new THREE.Vector3(cx, 0, cz), site.at, 1500);
+  town.position.y = height(cx, cz) - 4;
+  stage.scene.add(town);
+  stage.add({ update() { glow(town, stage.daylight.night); } });
   await Promise.all([relay.bake(), garage.ready]);
 
   const story = new Story(stage, way, garage, relay, objective), panel = new Panel('La première livraison'), wanted = asked('step', '') as Step;

@@ -39,6 +39,10 @@ const DRIFTS = [
   [-3.2, 4.6, 3.4, 2.2, 1.0, 0.3], [3.4, 3.8, 3, 1.9, 0.85, -0.2], [-10.5, -4.6, 4.2, 1.8, 1.05, 0.1], [-16.5, -4, 3, 2.6, 1.3, 0.8], [15.4, -2.4, 3.2, 2.6, 1.55, 0.7], [23.6, -2.6, 3.6, 1.7, 0.8, -0.2],
   [27, -5, 3.4, 4.6, 1.9, 0.2], [0.5, -6, 5, 3, 0.9, 0.5], [-28, -6.5, 4.4, 2.4, 1.2, 0.1], [-2, -19, 5, 3, 1.3, -0.3], [20, 5, 4.6, 2.4, 0.7, 0.2], [-24, 12, 5, 2, 0.5, 0.4], [6, 13, 6, 1.8, 0.55, -0.1],
 ];
+/** The relief of the place itself, whatever the wind does: x, z, width, depth, height, turn. It closes the view behind the roofs. */
+const HILLS = [
+  [38, -20, 15, 20, 3.4, 0.2], [-42, -22, 15, 18, 3.0, -0.3], [4, -47, 30, 11, 4.6, 0.1], [-22, -36, 14, 9, 2.4, 0.25], [27, -9, 7, 6.5, 1.5, -0.2], [44, 6, 13, 10, 1.5, 0.3], [-46, 4, 12, 9, 1.1, -0.2],
+];
 const HOME = 4.6; // m kept clear of the canal by the relief around
 
 /** Height of the land once the relay stands on it. `base`: what was there, in the world; `sand`: 1 = eleven years without a broom. */
@@ -51,6 +55,10 @@ export function shape(site: Site, x: number, z: number, base: number, sand: numb
   if (sand > 0) for (const [dx, dz, w, d, h, turn] of DRIFTS) {
     const a = u - dx, b = v - dz, p = (a * Math.cos(turn) + b * Math.sin(turn)) / w, q = (b * Math.cos(turn) - a * Math.sin(turn)) / d, r = p * p + q * q;
     if (r < 1) y += h * sand * (1 - r) ** 2 * (1 + 0.25 * p);
+  }
+  for (const [dx, dz, w, d, h, turn] of HILLS) {
+    const a = u - dx, b = v - dz, p = (a * Math.cos(turn) + b * Math.sin(turn)) / w, q = (b * Math.cos(turn) - a * Math.sin(turn)) / d, r = p * p + q * q;
+    if (r < 1) y += h * (1 - r) ** 2 * (1 + 0.2 * Math.sin(p * 4 + q * 3));
   }
   if (gap < HOME) y *= smoothstep(1.7, HOME, gap);
   if (gap < 1.62) y = -(DEEP + 0.35) + sand * (0.75 + 0.3 * Math.sin(u * 0.7 + v * 0.9)) * (1 - 0.35 * (gap / 1.62) ** 2);

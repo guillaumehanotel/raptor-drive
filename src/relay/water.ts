@@ -45,11 +45,11 @@ export class Stream {
           if (behind < 0.0) discard;
           float fresh = exp(-behind * 0.5);
           vec2 q = vec2(vRun.x * 0.9 - uClock * 1.5, vRun.y * 3.2);
-          float ripple = soft(q) - soft(q * 1.7 + 9.0), streak = soft(vec2(vRun.x * 0.45 - uClock * 1.1, vRun.y * 7.0));
+          float ripple = 0.6 * (soft(q * 1.6) - soft(q * 2.9 + 9.0)) + 0.4 * (soft(q * 4.3 + 3.0) - 0.5), streak = soft(vec2(vRun.x * 0.45 - uClock * 1.1, vRun.y * 7.0));
           float bank = smoothstep(0.72, 1.0, abs(vRun.y) + 0.14 * ripple);
-          diffuseColor.rgb = mix(vec3(0.018, 0.13, 0.15), vec3(0.07, 0.34, 0.33), 0.35 + 0.65 * streak);
+          diffuseColor.rgb = mix(vec3(0.012, 0.085, 0.09), vec3(0.045, 0.25, 0.235), 0.3 + 0.5 * streak + 0.35 * bank);
           diffuseColor.rgb = mix(diffuseColor.rgb, uSand * 0.6, fresh * 0.75); // the first water is mud
-          float foam = max(smoothstep(0.62, 0.8, streak) * 0.35, max(bank * 0.75 * smoothstep(0.35, 0.6, soft(vec2(vRun.x * 3.0 - uClock * 1.2, vRun.y * 2.0))), smoothstep(0.5, 0.95, fresh + 0.3 * ripple)));
+          float foam = max(smoothstep(0.74, 0.9, streak) * 0.16, max(bank * 0.75 * smoothstep(0.35, 0.6, soft(vec2(vRun.x * 3.0 - uClock * 1.2, vRun.y * 2.0))), smoothstep(0.5, 0.95, fresh + 0.3 * ripple)));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.92, 0.88), foam);
           diffuseColor.a = mix(0.86, 1.0, foam);
           vec3 facing = normalize(vec3(ripple * 0.5, 1.0, (streak - 0.5) * 0.4));

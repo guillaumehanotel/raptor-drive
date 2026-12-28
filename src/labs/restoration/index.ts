@@ -1,11 +1,8 @@
 import * as THREE from 'three';
 import { Belt, Climb, Grapple, Winch } from '../../adventure/tools';
-import { Mood } from '../../architecture/material';
-import { Builder } from '../../architecture/mesh';
-import { Model } from '../../architecture/model';
 import { underLamps } from '../../garage';
 import { moss, paving, Relay, shape, type Site } from '../../relay';
-import { skyline } from '../../relay/draw';
+import { corolle, glow } from '../../relay/horizon';
 import { world } from '../../relay/site';
 import { hourSlide, modeButtons, shadeGround } from '../common';
 import type { Renewal } from '../contract';
@@ -30,6 +27,16 @@ export async function open(): Promise<void> {
     },
     hour: askedNumber('hour', 16.4), start: { x: start.x, z: start.z, heading: site.heading + Math.PI / 2 + 0.2 }, mode: mode === 'orbit' ? 'drive' : mode, shade: 48,
   });
+  // A camera that stands still, for the pictures and the comparison. Before the relay: what is far from it is not drawn with everything.
+  let still: readonly number[] | null = null;
+  const eye = new THREE.Vector3(), aim = new THREE.Vector3();
+  stage.add({ update() {
+    if (!still || stage.mode !== 'orbit') return;
+    const [a, b, c, d, e, f] = still;
+    stage.camera.position.copy(world(site, [a, c], b, eye));
+    stage.camera.lookAt(world(site, [d, f], e, aim));
+    stage.camera.updateMatrixWorld();
+  } });
   const belt = new Belt(stage), winch = new Winch(belt), { vehicle } = stage, { min, max } = vehicle.extent;
   new Grapple(belt);
   new Climb(stage);
@@ -43,27 +50,17 @@ export async function open(): Promise<void> {
   await relay.bake();
 
   // The town behind, too far to go there.
-  const far = new Builder(true, 0.1), city = world(site, [40, -760], -12);
-  far.at([city.x, city.y, city.z], site.heading, () => skyline(far));
-  const town = new Model(far, new Mood().set({ uGrime: 0.2, uSandy: 0.2 }));
-  town.group.children.forEach((one) => { one.castShadow = false; });
-  stage.scene.add(town.group);
+  const town = await corolle(world(site, [40, -760]), site.at);
+  town.position.y = -6;
+  stage.scene.add(town);
+  stage.add({ update() { glow(town, stage.daylight.night); } });
 
-  // A camera that stands still, for the pictures and the comparison.
-  let still: View | null = null;
-  const eye = new THREE.Vector3(), aim = new THREE.Vector3();
-  stage.add({ update() {
-    if (!still || stage.mode !== 'orbit') return;
-    const [a, b, c, d, e, f] = VIEWS[still];
-    stage.camera.position.copy(world(site, [a, c], b, eye));
-    stage.camera.lookAt(world(site, [d, f], e, aim));
-  } });
-  const look = (view: View | null) => { still = view; keep('view', view); if (view) stage.setMode('orbit'); };
-  stage.renderer.domElement.addEventListener('pointerdown', () => { if (still && stage.mode === 'orbit') { const [, , , d, e, f] = VIEWS[still], at = world(site, [d, f], e, aim); stage.orbit.look(at.x, at.z, 26, site.heading, 0.12); look(null); } });
+  const look = (view: View | null, own: readonly number[] | null = null) => { still = view ? VIEWS[view] : own; keep('view', view); if (still) stage.setMode('orbit'); };
+  stage.renderer.domElement.addEventListener('pointerdown', () => { if (still && stage.mode === 'orbit') { const [, , , d, e, f] = still, at = world(site, [d, f], e, aim); stage.orbit.look(at.x, at.z, 26, site.heading, 0.12); look(null); } });
 
   panel.group('Le chantier');
   states = panel.choice({ key: 'state', label: 'État', value: asked('state', String(relay.state)), options: STATES, change: (state) => { relay!.jump(Number(state) as Renewal); } });
-  panel.button('Avant / après', () => { void compare(stage, relay!, () => look(still ?? 'picture')); });
+  panel.button('Avant / après', () => { void compare(stage, relay!, () => { if (!still) look('picture'); }); });
   panel.button('Tout recommencer', () => { relay!.reset(); states!.set('0'); stage.place(start.x, start.z, site.heading + Math.PI / 2 + 0.2); stage.setMode('drive'); look(null); modes.set('drive'); });
   panel.group('Vue');
   const modes = modeButtons(panel, stage, mode);
