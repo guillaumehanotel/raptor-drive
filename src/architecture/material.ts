@@ -135,7 +135,7 @@ export function link(shader: THREE.WebGLProgramParametersWithUniforms, mood: Moo
  */
 const DRAWN = `const vec4 DRAWN[16] = vec4[16](
     vec4(PLASTER, 2.5, 2.5, 0.5), vec4(METAL, 1.1, 1.1, 0.4), vec4(WOOD, 0.62, 1.7, 0.8), vec4(METAL, 2.0, 2.0, 0.12), vec4(STONE, 1.5, 1.5, 0.75), vec4(CLOTH, 0.42, 0.42, 0.6), vec4(PLASTER, 1.0, 1.0, 0.0), vec4(PLASTER, 0.9, 0.9, 0.35),
-    vec4(METAL, 2.0, 2.0, 0.0), vec4(BRICK, 1.42, 1.36, 1.0), vec4(FLAGS, 4.2, 4.2, 1.0), vec4(METAL, 1.3, 1.3, 0.5), vec4(PLASTER, 1.6, 1.6, 0.4), vec4(ROCK, 5.0, 5.0, 1.15), vec4(SAND, 3.0, 3.0, 0.8), vec4(WOOD, 0.2, 0.7, 1.0));`;
+    vec4(METAL, 2.0, 2.0, 0.0), vec4(BRICK, 1.42, 1.36, 1.0), vec4(FLAGS, 3.4, 3.4, 1.0), vec4(METAL, 1.3, 1.3, 0.5), vec4(PLASTER, 1.6, 1.6, 0.4), vec4(ROCK, 5.0, 5.0, 1.15), vec4(SAND, 3.0, 3.0, 0.8), vec4(WOOD, 0.2, 0.7, 1.0));`;
 
 /** Walls, metal, wood, glass, cloth: one material, so that a street is one drawing. */
 export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
@@ -190,6 +190,11 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
         if (kind == 8) { // water
           float wave = texture2D(uNoise, vPlace.xz * 0.23 + vec2(uClock * 0.05, uClock * 0.021)).g - texture2D(uNoise, vPlace.xz * 0.31 - vec2(uClock * 0.034, 0.0)).g;
           facing = normalize(facing + vec3(wave, 0.0, wave * 0.7) * 0.55);
+          // The sun draws a net on the bottom, tight and bright; the deep stays dark between.
+          vec2 swim = vPlace.xz + vec2(wave) * 0.35;
+          float net = 1.0 - abs(texture2D(uNoise, swim * 0.16 + uClock * 0.013, 2.5).r - texture2D(uNoise, swim.yx * 0.19 - uClock * 0.011, 2.5).g) * 8.0;
+          net = max(0.0, net) * (1.0 - smoothstep(25.0, 70.0, away));
+          paint = paint * (0.62 + 0.5 * broad.g) + (paint * 1.6 + vec3(0.05, 0.16, 0.14)) * net * net * net * 0.75;
           rough = 0.05;
         } else if (kind != 6) {
           vec4 how = DRAWN[kind];
@@ -300,7 +305,7 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
             through = 0.55;
           } else if (kind == 9 || kind == 10) { // courses of brick; flagstones
             float body = kind == 9 ? smoothstep(0.25, 0.6, skin.tone.a) : smoothstep(0.05, 0.22, skin.tone.a), own = kind == 9 ? 0.5 : skin.tone.a;
-            vec3 stoneTone = paint * mix(1.0, value, kind == 9 ? 1.0 : 1.15) * mix(vec3(0.9, 0.98, 1.13), vec3(1.1, 0.99, 0.84), clamp(0.5 + warm * 1.35 + (broad.r - 0.5) * 0.6, 0.0, 1.0)) * (0.86 + 0.28 * broad.g);
+            vec3 stoneTone = paint * mix(1.0, value, kind == 9 ? 1.0 : 1.3) * mix(vec3(0.9, 0.98, 1.13), vec3(1.1, 0.99, 0.84), clamp(0.5 + warm * 1.35 + (broad.r - 0.5) * 0.6, 0.0, 1.0)) * (0.86 + 0.28 * broad.g);
             stoneTone = mix(stoneTone, stoneTone * 1.28 + vec3(0.035, 0.026, 0.016), clamp(worn * 1.1, 0.0, 1.0));
             // What fills the joints: sand of the street, and a little green where there is water.
             float filled = smoothstep(0.62, 0.38, broad.r * 0.6 + coat.tone.a * 0.4) * (0.12 + 0.88 * uSandy);

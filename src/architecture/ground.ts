@@ -22,7 +22,7 @@ export interface Paving {
  * The floor of a street or of a yard for a material of three.js, lit by its own lights. `lay`: GLSL of a vec4 as `Lay`;
  * `steep`: GLSL of a float, share of bare rock; `own`: the ground keeps the colour it had as that of its earth.
  */
-export function layGround(shader: THREE.WebGLProgramParametersWithUniforms, mood: Mood, { lay, steep = '0.0', own = true, paving = 'flags', size = 4.2, stone = 0xa67d6c, earth = 0xb98a62, turn = 0 }: Paving & { lay: string; steep?: string; own?: boolean }): void {
+export function layGround(shader: THREE.WebGLProgramParametersWithUniforms, mood: Mood, { lay, steep = '0.0', own = true, paving = 'flags', size = 3.4, stone = 0xa67d6c, earth = 0xb98a62, turn = 0 }: Paving & { lay: string; steep?: string; own?: boolean }): void {
   void loadSkins();
   const { uSand, uMoss, uLife, uSandy } = mood.uniforms;
   Object.assign(shader.uniforms, SKINS, { uNoise: { value: noiseMap() }, uSand, uMoss, uLife, uSandy, uPavingTint: { value: new THREE.Color(stone) }, uEarthTint: { value: new THREE.Color(earth) }, uRows: { value: new THREE.Vector2(Math.cos(turn), Math.sin(turn)) } });
@@ -126,7 +126,7 @@ export function floorMaterial(mood: Mood, options: Paving & { coloured?: boolean
     layGround(shader, mood, { ...options, lay: 'vLay', own: !!options.coloured });
     receiveVolume(shader, mood);
   };
-  const { paving = 'flags', size = 4.2, coloured = false } = options;
+  const { paving = 'flags', size = 3.4, coloured = false } = options;
   material.customProgramCacheKey = () => `jpl-floor-${paving}-${size}-${coloured}`;
   return material;
 }
