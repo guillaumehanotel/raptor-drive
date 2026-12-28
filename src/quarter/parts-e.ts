@@ -42,10 +42,10 @@ export function footprint(b: Builder, color: number = 0x6d4c42): void {
   for (const a of [-0.75, -0.36, 0, 0.36, 0.75]) b.at([0, 0, 0], a, () => b.at([0, 0, 0], 0, () => b.slab([[-0.013, -0.03], [0.013, -0.03], [0.017, 0.07], [0, 0.125 - Math.abs(a) * 0.03], [-0.017, 0.07]].map(([x, y]) => [x, -y] as P2), 0.003, { color, kind: 'plain', bevel: 0, front: true, ghost: true, fine: true }), -Math.PI / 2));
 }
 /** A great leaf of beaten copper from the origin along +z: ribs, a rolled edge, rust along the middle. */
-export function copperLeaf(b: Builder, long: number, wide: number, { lift = 0.3, droop = 0.5, cup = 0.16, color = H.copper as number }: { lift?: number; droop?: number; cup?: number; color?: number } = {}): void {
+export function copperLeaf(b: Builder, long: number, wide: number, { lift = 0.3, droop = 0.5, cup = 0.16, color = H.copper as number, under = H.oxide as number }: { lift?: number; droop?: number; cup?: number; color?: number; under?: number } = {}): void {
   const half = (v: number) => wide * 0.5 * Math.sin(Math.PI * Math.min(1, 0.12 + 0.88 * v) ** 0.85) ** 0.75 + 0.02, line = (v: number): P2 => [v * long, lift * Math.sin(v * 2.2) * long - droop * v * v * long * 0.8];
   const at = (u: number, v: number, off = 0): P3 => { const s = u * 2 - 1, [z, y] = line(v), w = half(v); return [-s * w, y + cup * s * s * w * 2 + 0.012 * Math.cos(s * 14) + off, z]; };
-  b.sheet((u, v) => at(u, v), 12, 10, 0.02, { color: tinted(b, color, 0.06), kind: 'copper', wear: 0.25, ghost: true }, { color: H.oxide, kind: 'copper' });
+  b.sheet((u, v) => at(u, v), 12, 10, 0.02, { color: tinted(b, color, 0.06), kind: 'copper', wear: 0.25, ghost: true }, { color: under, kind: 'copper' });
   b.tube(Array.from({ length: 11 }, (_, k) => at(0.5, k / 10, 0.01)), (t) => 0.05 * (1 - 0.7 * t), 6, { color: H.oxide, kind: 'copper', ghost: true });
 }
 
@@ -200,5 +200,34 @@ export function scales(b: Builder, w = 0.55, lean = 0.14): void {
   b.tube([[0, 0, 0], [0, -0.14, 0]], 0.012, 5, brass);
   b.at([0, -0.16, 0], 0, () => { b.tube([[-w / 2, 0, 0], [0, 0.02, 0], [w / 2, 0, 0]], 0.014, 6, brass); }, 0, lean);
   for (const s of [-1, 1]) { const x = (s * w * Math.cos(lean)) / 2, y = -0.16 + (s * w * Math.sin(lean)) / 2; b.at([x, y, 0], 0, () => { for (let k = 0; k < 3; k++) { const a = (k / 3) * TAU; b.tube([[0, 0, 0], [Math.sin(a) * 0.12, -0.32, Math.cos(a) * 0.12]], 0.005, 4, brass); } b.at([0, -0.36, 0], 0, () => b.lathe([[0.02, 0], [0.09, 0.01], [0.135, 0.045], [0.12, 0.045], [0, 0.02]], 14, brass)); }); }
+}
+// --- Where one sleeps ---------------------------------------------------------------------------------------------
+
+/** A woven bell let down over a sleeper to make the night, a hole on top for the leaves. Its rim at y = 0. */
+export function cloche(b: Builder, r = 0.42, h = 0.95, color = 0xb98548): void {
+  const line = (t: number): number => r * (1 - 0.12 * t) * Math.sqrt(Math.max(0, 1 - (t * 0.93) ** 3.2)) + 0.03, rows = b.far ? 5 : 12;
+  b.lathe(Array.from({ length: 9 }, (_, k) => [line(k / 8) - 0.012, (k / 8) * h] as P2), 16, { color: mixed(color, 0x4a2c18, 0.55), kind: 'straw', ghost: true });
+  b.lathe(Array.from({ length: 9 }, (_, k) => [line(1 - k / 8) - 0.02, (1 - k / 8) * h] as P2), 12, { color: 0x4a2c18, kind: 'straw', ghost: true });
+  for (let k = 0; k < rows; k++) { const t = k / (rows - 1); b.tube(Array.from({ length: 17 }, (_, n) => { const a = (n / 16) * TAU, own = line(t) + 0.007 * Math.sin(n * Math.PI + k * Math.PI); return [Math.sin(a) * own, t * h, Math.cos(a) * own] as P3; }), k ? (h / rows) * 0.5 : 0.032, 4, { color: tinted(b, k % 5 === 2 ? 0x9a5a34 : color, 0.1), kind: 'straw', ghost: true }, false); }
+  for (const s of [-1, 1]) b.tube([[s * line(0.94), h * 0.94, 0], [s * 0.05, h + 0.2, 0], [0, h + 0.26, 0]], 0.012, 5, { color: 0xb08a58, kind: 'straw', ghost: true });
+}
+/** A bed: a tub of boards full of earth, a head board. Its foot toward +z. `quilt`: how it is made, null when it is open. */
+export function earthBed(b: Builder, w: number, long: number, h: number, quilt: readonly number[] | null, head = 0.5): void {
+  const wood = 0x8c5a38;
+  for (const s of [-1, 1]) { for (const y of [0.08, 0.5]) { b.at([s * w / 2 - 0.02, y * h, 0], Math.PI / 2, () => b.slab([[-long / 2, 0], [long / 2, 0], [long / 2, h * 0.4], [-long / 2, h * 0.4]], 0.04, { color: tinted(b, wood, 0.1), kind: 'wood', wear: 0.15, bevel: 0.01 })); b.at([0, y * h, s * long / 2 - 0.02], 0, () => b.slab([[-w / 2, 0], [w / 2, 0], [w / 2, h * 0.4], [-w / 2, h * 0.4]], 0.04, { color: tinted(b, wood, 0.1), kind: 'wood', wear: 0.15, bevel: 0.01 })); } }
+  for (const x of [-1, 1]) for (const z of [-1, 1]) { b.at([x * w / 2, 0, z * long / 2], 0, () => b.lathe([[0.03, 0], [0.045, 0.03], [0.04, h * 0.9], [0.05, h * 0.96], [0.045, h + (z < 0 ? head : 0.1)], [0.055, h + (z < 0 ? head : 0.1) + 0.05], [0, h + (z < 0 ? head : 0.1) + 0.1]], 9, { color: tinted(b, 0x7a4c2e, 0.08), kind: 'wood', wear: 0.1, ghost: true })); }
+  b.at([0, h * 0.95, -long / 2 - 0.02], 0, () => b.slab([[-w / 2, 0], [w / 2, 0], [w / 2, head * 0.7], [w * 0.25, head * 0.95], [0, head * 1.08], [-w * 0.25, head * 0.95], [-w / 2, head * 0.7]], 0.045, { color: tinted(b, wood), kind: 'wood', wear: 0.12, bevel: 0.015, soft: true, ghost: true }));
+  b.clay(box(w - 0.06, h * 0.8, long - 0.06, 0.03).at(0, h * 0.1, 0).uneven(0.03, 0.16, Math.floor(b.random() * 99), 2), { color: 0x5b3a28, kind: 'sand', ghost: true }, { cell: 0.07, error: 0.008, care: 0.4, floor: h * 0.4 });
+  if (!quilt) return;
+  // Tucked in on three sides, folded down before the pillow.
+  const rows = quilt.length, z0 = -long * 0.2, over = 0.09, at = (u: number, v: number): P3 => { const s = (u - 0.5) * 2, side = Math.max(0, Math.abs(s) - 0.8) / 0.2, z = z0 + (long / 2 + 0.05 - z0) * Math.min(1, v / 0.84), end = Math.max(0, (v - 0.84) / 0.16); return [Math.sign(s) * Math.min(1, Math.abs(s) / 0.8) * (w / 2 + 0.035 + 0.012 * side), h + over * (1 - 0.8 * Math.min(1, Math.abs(s) / 0.8) ** 4) * (1 - end) - Math.max(side, end) * h * 0.52 + 0.012 * Math.sin(z * 26) * (1 - side), z + 0.015 * end]; };
+  for (let k = 0; k < rows; k++) b.sheet((u, v) => at(u, 1 - (k + 1 - v) / rows > 1 ? 1 : (rows - 1 - k + (1 - v)) / rows), 14, 3, 0.03, { color: tinted(b, quilt[k], 0.05), kind: 'cloth', ghost: true });
+  b.at([0, h + 0.07, -long / 2 + long * 0.16], 0, () => b.clay(carve(0.05, ellipsoid(w * 0.4, 0.09, long * 0.13), ellipsoid(w * 0.16, 0.06, long * 0.09).at(0, 0.1, 0)), { color: 0xf1e8d6, kind: 'cloth', ghost: true }, { cell: 0.04, error: 0.006, care: 0.4 }));
+}
+/** From x = 0 to `w`: a rail worn by the hands, balusters that have been replaced one by one. Its feet at y = 0. */
+export function railing(b: Builder, w: number, h = 0.72, color: number = H.wood, each = 0.2, gone = 0.05): void {
+  timber(b, [0, h, 0], [w, h + b.between(-0.02, 0.02), 0], 0.075, 0.06, { color, kind: 'wood', wear: 0.12, ghost: true }); timber(b, [0, 0.1, 0], [w, 0.1, 0], 0.05, 0.055, { color, kind: 'wood', wear: 0.12, ghost: true });
+  for (let k = 1, n = Math.round(w / each); k < n; k++) { if (b.random() < gone) continue; const x = (k / n) * w; b.at([x, 0.1, 0], b.random() * 6, () => b.lathe([[0.02, 0], [0.022, 0.08], [0.032, h * 0.3], [0.02, h * 0.5], [0.026, h * 0.72], [0.018, h - 0.12]], 7, { color: tinted(b, color, 0.14), kind: 'wood', wear: 0.15, ghost: true }), 0, b.between(-0.03, 0.03)); }
+  b.at([w / 2, h / 2, 0], 0, () => b.stopPlate(w, h));
 }
 export { boards, curve, timber, IRON, WOOD };
