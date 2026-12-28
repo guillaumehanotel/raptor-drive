@@ -29,7 +29,7 @@ export const PIECES: Record<PieceId, { put: string; take: string; on: Pose | nul
   tyres: { put: 'Monter les pneus à sable', take: 'Remettre les pneus de route', on: null, rest: [[3.05, F, -7.75], 0], stand: [2.5, F, -7.4] },
 };
 export const CHARMS: Record<CharmId, { name: string; at: P3 }> = {
-  lantern: { name: 'la petite lanterne', at: [2.05, F + 1.62, -T - 0.1] }, sock: { name: 'la chaussette porte-bonheur', at: [2.37, F + 1.62, -T - 0.1] }, cactus: { name: 'le cactus tricoté', at: [2.69, F + 1.62, -T - 0.1] },
+  lantern: { name: 'la petite lanterne', at: [1.87, F + 1.62, -T - 0.1] }, sock: { name: 'la chaussette porte-bonheur', at: [2.17, F + 1.62, -T - 0.1] }, cactus: { name: 'le cactus tricoté', at: [2.47, F + 1.62, -T - 0.1] },
 };
 /** Where a charm hangs in the cab. */
 export const MIRROR: P3 = [0, 1.87, 0.27];
@@ -44,7 +44,7 @@ export function stores(b: Builder): void {
   });
   // The test of each colour on the wall over the pots.
   Object.values(PAINTS).forEach(({ color, at: [x] }, k) => b.at([x, F + 1.12, -T - 0.005], Math.PI, () => b.slab([[-0.12, -0.08 - 0.02 * (k % 2)], [0.09, -0.1], [0.13, 0.03], [0.1, 0.13], [-0.09, 0.11], [-0.13, 0.02]], 0.006, { ...paint(color, 0), bevel: 0.002 })));
-  b.at([2.37, F + 1.68, -T], Math.PI, () => { b.slab(rectangle(1.05, 0.12, 0.02), 0.03, wood(0x8a5a3c)); for (const { at: [x] } of Object.values(CHARMS)) b.tube([[2.37 - x, 0, 0.03], [2.37 - x, 0.02, 0.12]], 0.012, 6, metal(HUE.brass)); });
+  b.at([2.17, F + 1.68, -T], Math.PI, () => { b.slab(rectangle(1.05, 0.12, 0.02), 0.03, wood(0x8a5a3c)); for (const { at: [x] } of Object.values(CHARMS)) b.tube([[2.17 - x, 0, 0.03], [2.17 - x, 0.02, 0.12]], 0.012, 6, metal(HUE.brass)); });
   // Two ropes from the tie hold the side boards out of the way.
   for (const x of [-2.95, -1.75]) rope(b, [x, 3.7, -4.9], [x, 3.3, -4.9], 0, 0.014);
   for (const x of [-2.95, -1.75]) for (const z of [-5.35, -4.25]) rope(b, [x, 3.3, -4.9], [x, 2.74, z], 0, 0.012);
@@ -104,7 +104,7 @@ export const DRAWN: Record<string, (b: Builder) => void> = {
     const wheel = (y: number, r: number, z = 0.37) => b.at([0, y, z], 0, () => b.lathe([[r * 0.3, 0], [r, 0], [r, 0.012], [r * 0.86, 0.022], [r, 0.032], [r, 0.044], [r * 0.45, 0.044], [r * 0.35, 0.07], [0, 0.07]], 20, steel), Math.PI / 2); wheel(-0.8, 0.105); wheel(-0.55, 0.07);
     const belt: P3[] = []; for (let k = 0; k <= 10; k++) { const a = -Math.PI / 2 + 0.14 + (k / 10) * (Math.PI + 0.28); belt.push([-Math.sin(a) * 0.1, -0.8 - Math.cos(a) * 0.1, 0.392]); } for (let k = 0; k <= 8; k++) { const a = Math.PI / 2 + 0.14 + (k / 8) * (Math.PI - 0.28); belt.push([-Math.sin(a) * 0.066, -0.55 - Math.cos(a) * 0.066, 0.392]); } belt.push(belt[0]); b.tube(belt, 0.013, 6, metal(0x2f2825, 0), false);
     for (let k = 0; k < 4; k++) b.at([0, -0.55, 0.45], 0, () => b.at([0, 0.03, 0], 0.5, () => b.slab([[-0.02, 0], [0.02, 0], [0.055, 0.17], [-0.045, 0.18]], 0.006, { ...metal(0xd9a441, 0.05), bevel: 0.002 })), 0, (k / 4) * TAU + 0.4);
-    b.at([0, -0.77, -0.44], 0, () => { b.lathe([[0.06, 0.0], [0.185, 0], [0.185, 0.045], [0.06, 0.05], [0, 0.06]], 28, steel); for (let k = 0; k < 28; k++) { const a = (k / 28) * TAU; b.at([Math.sin(a) * 0.19, 0.012, Math.cos(a) * 0.19], a, () => b.box(0.018, 0.022, 0.016, { ...dark, bevel: 0, fine: true })); } }, Math.PI / 2);
+    b.at([0, -0.77, -0.44], 0, () => { b.lathe([[0.06, 0.0], [0.185, 0], [0.185, 0.045], [0.06, 0.05], [0, 0.06]], 28, steel); for (let k = 0; k < 28; k++) { const a = (k / 28) * TAU; b.at([Math.sin(a) * 0.19, 0.012, Math.cos(a) * 0.19], a, () => b.box(0.018, 0.022, 0.016, { ...steel, bevel: 0, fine: true })); } }, Math.PI / 2);
     for (const z of [-0.24, 0.24]) { b.tube(Array.from({ length: 9 }, (_, k) => [0, -0.27 + Math.cos((k / 8) * TAU) * 0.032, z + Math.sin((k / 8) * TAU) * 0.032] as P3), 0.01, 6, steel, false); chain(b, [0, 0.12, 0], [0, -0.24, z], 0.035); }
   },
   tyres(b) {

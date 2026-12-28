@@ -119,13 +119,13 @@ export class Rig {
       }
     });
   }
-  /** One verb per thing, where the thing is. `say`: a line at the foot of the screen, if there is one. */
+  /** One verb per thing, where the thing is: of two that are side by side, the one he looks at. `say`: a line at the foot of the screen, if there is one. */
   actions(add: (action: Action) => unknown, say: (line: string) => void = () => {}): void {
     const place = (x: number, y: number, z: number) => this.home.out(x, y, z), near = () => this.near;
     const far = 'Le camion est trop loin.', bed = () => `${this.capacity} colis`;
-    for (const id of Object.keys(PAINTS) as PaintId[]) { const { name, at: [x, , z] } = PAINTS[id]; add({ at: place(x, 0.06, z - 0.42), reach: 0.6, weight: 0, hold: 0.7, label: () => `Repeindre ${name}`, ready: () => this.outfit.paint !== id, run: () => { if (!near()) return say(far); this.paint(id); } }); }
-    for (const id of Object.keys(PIECES) as PieceId[]) { const { put, take, stand } = PIECES[id]; add({ at: place(...stand), reach: id === 'engine' || id === 'boards' ? 1.3 : 0.85, hold: 0.5, label: () => (this.has(id) ? take : put), run: () => { if (!near()) return say(far); this.toggle(id); if (id === 'boards' || id === 'rack') say(bed()); } }); }
-    for (const id of Object.keys(CHARMS) as CharmId[]) { const { name, at: [x, , z] } = CHARMS[id]; add({ at: place(x, 0.06, z - 0.5), reach: 0.6, label: () => (this.outfit.charm === id ? `Décrocher ${name}` : `Accrocher ${name}`), run: () => { if (!near()) return say(far); this.charm(id); } }); }
+    for (const id of Object.keys(PAINTS) as PaintId[]) { const { name, at: [x, , z] } = PAINTS[id]; add({ at: place(x, 0.06, z), reach: 1.05, hold: 0.7, label: () => `Repeindre ${name}`, ready: () => this.outfit.paint !== id, run: () => { if (!near()) return say(far); this.paint(id); } }); }
+    for (const id of Object.keys(PIECES) as PieceId[]) { const { put, take, rest: [[x, , z]] } = PIECES[id]; add({ at: place(x, 0.06, z), reach: id === 'engine' || id === 'boards' ? 1.5 : 1.25, hold: 0.5, label: () => (this.has(id) ? take : put), run: () => { if (!near()) return say(far); this.toggle(id); if (id === 'boards' || id === 'rack') say(bed()); } }); }
+    for (const id of Object.keys(CHARMS) as CharmId[]) { const { name, at: [x, , z] } = CHARMS[id]; add({ at: place(x, 0.06, z), reach: 1.1, label: () => (this.outfit.charm === id ? `Décrocher ${name}` : `Accrocher ${name}`), run: () => { if (!near()) return say(far); this.charm(id); } }); }
   }
   /** Is the truck in the yard? */
   get near(): boolean { return this.vehicle.body.position.distanceTo(this.home.at) < 22; }

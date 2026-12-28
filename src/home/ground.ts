@@ -5,7 +5,7 @@ import { lerp, TAU } from '../quarter/parts-a';
 import { homeLand } from './plan';
 
 /** What lies on the land round the house, always from the height of the land under it: nothing floats, nothing is cut. */
-export const EARTH = 0xc99b76, RED_ROCK = 0xbd6f49;
+export const EARTH = 0xcc9969, RED_ROCK = 0xbd6f49;
 const sand = (color = EARTH): Look => ({ color, kind: 'sand', wear: 0, ghost: true });
 /** The lowest land under a round foot. */
 export function lowest(x: number, z: number, r: number): number { let low = homeLand(x, z); for (let k = 0; k < 12; k++) for (const q of [0.55, 1]) low = Math.min(low, homeLand(x + Math.sin((k / 12) * TAU) * r * q, z + Math.cos((k / 12) * TAU) * r * q)); return low; }

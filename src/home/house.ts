@@ -44,7 +44,7 @@ export function walls(b: Builder): void {
     { in: tools!.grow(0.01), look: { color: 0xc98f63, wear: 0.12 } }, { in: tears, look: { color: 0xb8855a, wear: 0.2 } }, { in: band, look: { color: TONE.red, wear: 0.2 } }, { in: painted(0.26, 7), look: { color: 0xc89c6c, wear: 0.3 } },
   ] });
   // The floor: flagstones, darker where oil has run, paler where nobody walks, and the two ways of the wheels.
-  b.clay(box(W - T + 0.1, 0.7, D - T + 0.1, 0.06).at(0, F - 0.72, -D / 2), { color: 0x9a7c5b, kind: 'sand', wear: 0 }, { cell: 0.2, error: 0.01, floor: -0.5 });
+  b.clay(box(W - T + 0.1, 0.7, D - T + 0.1, 0.06).at(0, F - 0.71, -D / 2), { color: 0x9a7c5b, kind: 'sand', wear: 0 }, { cell: 0.2, error: 0.01, floor: -0.5 });
   const fw = W - T + 0.1, base = new THREE.Color(0xbfa27a), pale = new THREE.Color(0xd3b98f), oil = new THREE.Color(0x4a3a2e), tone = new THREE.Color();
   const flag = (x: number, z: number): number => {
     const n = fbm(x * 0.7, z * 0.7, 3, 41), edge = Math.min(fw / 2 - Math.abs(x), -z, z + D), wheel = Math.exp(-(((Math.abs(x - 0.15) - 0.78) / 0.24) ** 2)) * smoothstep(-6.6, -5.2, z), wob = 0.28 * fbm(x * 2.2, z * 2.2, 2, 11);
@@ -52,6 +52,9 @@ export function walls(b: Builder): void {
     tone.copy(base).lerp(pale, 0.7 * smoothstep(0.75, 0.1, edge)).multiplyScalar((1 + 0.22 * n) * (1 - 0.2 * wheel)); return tone.lerp(oil, dark).getHex();
   };
   b.sheet((u, v) => { const x = (0.5 - u) * fw, z = lerp(-D + T / 2, 0, v); return [x, F + 0.012 * fbm(x * 0.8, z * 0.8, 2, 4), z]; }, 60, 72, 0.01, { color: 0xbfa27a, kind: 'paving', wear: 0.1, ghost: true }, undefined, (u, v) => flag((0.5 - u) * fw, lerp(-D + T / 2, 0, v)));
+  // Never seen: a core in the foot of the walls, without which the sun draws a bright thread along the floor (the shadows are cut from the back of what casts them).
+  const core = (x0: number, x1: number, z0: number, z1: number) => b.at([(x0 + x1) / 2, -0.1, (z0 + z1) / 2], 0, () => b.box(Math.abs(x1 - x0), 0.75, Math.abs(z1 - z0), { color: TONE.room, kind: 'plain', bevel: 0, ghost: true })), wx = side - T + 0.08, wz = D - T + 0.08;
+  core(-side + 0.12, side - 0.12, -wz, -wz - 0.2); core(wx, wx + 0.2, -wz, ARCH.z - ARCH.w / 2 - 0.12); core(wx, wx + 0.2, ARCH.z + ARCH.w / 2 + 0.12, -0.3); core(-wx, -wx - 0.2, -wz, CARAVAN.z0 + 0.25); core(-wx, -wx - 0.2, CARAVAN.z1 - 0.25, -0.3); for (const s of [-1, 1]) core(s * (DOOR.w / 2 + 0.2), s * (side - 0.2), -T + 0.08, -0.14);
   // The sill of the door: a sleeper of the old line, hollowed by the wheels.
   timber(b, [-DOOR.w / 2 - 0.1, 0.0, 0.06], [DOOR.w / 2 + 0.1, 0.0, 0.1], 0.34, 0.16, { color: 0x6b4a34, kind: 'wood', wear: 0.35 });
   b.at([side - 0.3, PANE.side.y, PANE.side.z], Math.PI / 2, () => { sash(b, PANE.side.w, PANE.side.h, { bars: [3, 2], lit: 0.7, frame: TONE.sage }); b.at([0, -0.02, 0.32], 0, () => sill(b, PANE.side.w, 0.34)); });
@@ -162,7 +165,14 @@ function frame(b: Builder): void {
   }
   // On the walls, a plate of beams all round: no daylight between them and the hat.
   const px = W / 2 - T + 0.06, pz0 = -0.36, pz1 = -D + 0.36, ring: P2[] = [[-px, pz0], [0, pz0], [px, pz0], [px, pz0 - 3], [px, pz1 + 3], [px, pz1], [0, pz1], [-px, pz1], [-px, pz1 + 3], [-px, pz0 - 3], [-px, pz0]];
-  for (let k = 0; k + 1 < ring.length; k++) { const [a, c] = [ring[k], ring[k + 1]]; for (let n = 0; n < 2; n++) { const p = [lerp(a[0], c[0], n / 2), lerp(a[1], c[1], n / 2)], q = [lerp(a[0], c[0], (n + 1) / 2), lerp(a[1], c[1], (n + 1) / 2)]; timber(b, [p[0], hatOver(p[0], p[1]) - 0.15, p[1]], [q[0], hatOver(q[0], q[1]) - 0.15, q[1]], 0.2, 0.22, BEAM); } }
+  for (let k = 0; k + 1 < ring.length; k++) { const [a, c] = [ring[k], ring[k + 1]]; for (let n = 0; n < 2; n++) { const p = [lerp(a[0], c[0], n / 2), lerp(a[1], c[1], n / 2)], q = [lerp(a[0], c[0], (n + 1) / 2), lerp(a[1], c[1], (n + 1) / 2)]; timber(b, [p[0], hatOver(p[0], p[1]) - 0.29, p[1]], [q[0], hatOver(q[0], q[1]) - 0.29, q[1]], 0.2, 0.22, BEAM); } }
+  // Between the lime and the straw, clay pushed in by hand all the way round.
+  const hx = W / 2 - T * 0.62, hz = D / 2 - T * 0.62, r = 0.5, way = (t: number): P2 => {
+    const straight = [2 * (hz - r), 2 * (hx - r), 2 * (hz - r), 2 * (hx - r)], arc = (r * Math.PI) / 2, all = straight.reduce((sum, one) => sum + one + arc, 0); let q = t * all;
+    for (let k = 0; k < 4; k++) { const [nx, nz] = [[1, 0], [0, -1], [-1, 0], [0, 1]][k], [dx, dz] = [[0, -1], [-1, 0], [0, 1], [1, 0]][k], half = straight[k] / 2; if (q <= straight[k]) return [nx * hx + dx * (q - half), nz * hz + dz * (q - half) - D / 2]; q -= straight[k]; if (q <= arc) { const a = q / r; return [nx * (hx - r) + dx * half + (nx * Math.cos(a) + dx * Math.sin(a)) * r, nz * (hz - r) + dz * half + (nz * Math.cos(a) + dz * Math.sin(a)) * r - D / 2]; } q -= arc; }
+    return [hx, hz - r - D / 2];
+  };
+  b.sheet((u, v) => { const [x, z] = way(Math.min(0.9999, Math.max(0, u))), y = hatOver(x, z); return [x, lerp(y - 0.34, y + 0.03, v), z]; }, 150, 1, T * 0.42, { color: TONE.room, kind: 'plain', wear: 0, ghost: true });
   // The ties; the front one carries the rail of the hoist.
   for (const z of [-2.75, -6.6]) { const y = 3.72; log(b, [-W / 2 + 0.3, y, z], [W / 2 - 0.3, y + 0.05, z], 0.13, 0.12, BEAM); for (const s of [-1, 1]) { const top = hatOver(s * 1.5, z) - 0.24; log(b, [s * 1.5, y, z], [s * 1.35, top, z], 0.08, 0.075, BEAM); log(b, [s * (W / 2 - 0.4), y - 0.9, z], [s * (W / 2 - 1.25), y - 0.06, z], 0.075, 0.07, BEAM); } }
 }
