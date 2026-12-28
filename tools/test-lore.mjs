@@ -69,6 +69,12 @@ try {
     assert.deepEqual(long, [], 'lines over 90 signs');
     for (const who of Object.keys(PEOPLE)) assert.ok(WORDS.some((word) => word.who === who), `${who} has nothing to say`);
 
+    // Those who already sit somewhere in the towns are of the right kind.
+    for (const [who, { kind, seat }] of Object.entries(PEOPLE)) if (seat) {
+      const [file, list] = seat[0].split('.'), module = await server.ssrLoadModule(list ? `/src/${file}.ts` : `/src/quarter/houses/${file}.ts`), there = (list ? module[list] : module.house.folk)?.[seat[1]];
+      assert.equal(there?.who, kind, `${who} is not in ${seat.join(' ')}`);
+    }
+
     // --- When it is said: nobody is left without anything at any hour, nobody speaks asleep
     const gaps = new Set(), dreams = new Set(), every = new Set(Object.keys(DEEDS));
     for (const place of PLACES) for (const who of new Set(WORDS.filter((word) => word.place === place && !word.cue).map((word) => word.who))) {

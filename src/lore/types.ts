@@ -61,7 +61,7 @@ export interface Person {
   kind: Who | null;
   /** French, for the documents: who it is. */
   role: string;
-  /** Where the game already seats them: the part of the town, and their rank in its `folk`. */
+  /** Where the game already seats them: a house of src/quarter/houses (its `folk`), or a file and its list (`harbour/folk.WINCH_FOLK`), and their rank in it. */
   seat?: readonly [part: string, rank: number];
   /** Comes when the place has reached this state. */
   since?: Renewal;
