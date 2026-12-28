@@ -10,10 +10,11 @@ export const SHIP = new Hull(CARGO.form);
 const { long: LONG } = CARGO.form, DECK = CARGO.form.depth;
 const STEEL: Look = { color: H.rust, kind: 'metal', wear: 0.3 }, WHITE: Look = { color: H.white, kind: 'metal', wear: 0.16 };
 /** Wine under the water line that was, verdigris over it, then the ink of the last coat, toward the stern. */
+const LINE = (x: number) => 0.665 + 0.12 * smooth(46, 6, x);
 const coat = (u: number, x: number): number => {
   // One long line, worn by the water; over it the green goes to ink along thirty metres, by streaks.
-  const low = 0.665 + 0.12 * smooth(46, 6, x), aft = smooth(30, 64, x + 7 * noise(x * 0.11, u * 26, 4)), worn = 0.012 * noise(x * 0.7, 2, 1) + 0.006 * noise(x * 2.3, 3, 1), sun = smooth(0.9, 1, u) * 0.3;
-  const under = mixed(mixed(0x742527, 0x4e1c20, smooth(0.42, 0, u) * 0.8), 0x8a4038, 0.35 * Math.max(0, noise(x * 0.12, u * 9, 7))), over = mixed(mixed(0x5f9488, 0x36435f, aft), 0xb9c4b4, sun + 0.2 * Math.max(0, noise(x * 0.17, u * 14, 9)));
+  const low = LINE(x), aft = smooth(30, 64, x + 7 * noise(x * 0.11, u * 26, 4)), worn = 0.012 * noise(x * 0.7, 2, 1) + 0.006 * noise(x * 2.3, 3, 1), sun = smooth(0.9, 1, u) * 0.3;
+  const under = mixed(mixed(0x7c2226, 0x561b20, smooth(0.42, 0, u) * 0.7), 0x8f3f30, 0.45 * Math.max(0, noise(x * 0.12, u * 9, 7))), over = mixed(mixed(0x5f9488, 0x36435f, aft), 0xb9c4b4, sun + 0.2 * Math.max(0, noise(x * 0.17, u * 14, 9)));
   return mixed(under, over, smooth(low - 0.004, low + 0.006, u + worn));
 };
 const weeps: Weep[] = [
@@ -29,7 +30,7 @@ for (const [k, [x, y]] of PORTS.entries()) weeps.push({ x: x + 0.12 * Math.sin(k
 
 /** A third of the skin, and what is bolted on it. */
 function skin(b: Builder, a: number, c: number): void {
-  plate(b, SHIP, { strakes: b.far ? 15 : 19, each: 6.4, paint: coat, weeps, span: [a, c], wear: 0.02, lap: 0.075, tide: 1.1, patches: MENDED, gaps: [{ side: 1, x0: GATE.x - GATE.wide / 2, x1: GATE.x + GATE.wide / 2, y0: GATE.low, y1: GATE.high }], rivets: { from: 8, to: 52, under: 0.72 }, fine: b.far ? 0.8 : 1.1 });
+  plate(b, SHIP, { strakes: b.far ? 15 : 19, each: 6.4, paint: coat, weeps, span: [a, c], wear: 0.02, lap: 0.075, cut: LINE, tide: 1.1, patches: MENDED, gaps: [{ side: 1, x0: GATE.x - GATE.wide / 2, x1: GATE.x + GATE.wide / 2, y0: GATE.low, y1: GATE.high }], rivets: { from: 8, to: 52, under: 0.72 }, fine: b.far ? 0.8 : 1.1 });
   const [g0] = SHIP.find(GATE.x - GATE.wide / 2 - 1, 5), [g1] = SHIP.find(GATE.x + GATE.wide / 2 + 1, 5), [, v0] = SHIP.find(GATE.x, 0.4), [, v1] = SHIP.find(GATE.x, GATE.high + 0.4);
   liner(b, SHIP, a, c, { color: 0x3a201c, kind: 'metal' }, (t, u, side) => side > 0 && t > g0 - 0.01 && t < g1 + 0.01 && u > v0 - 0.04 && u < v1 + 0.04);
   // The fender that ran along it, and the bulwark over the deck.

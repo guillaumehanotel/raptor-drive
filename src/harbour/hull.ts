@@ -104,13 +104,15 @@ export interface Plating {
   /** Long strakes like those of a yard: the foot of each comes out over the one below, m; one paint from end to end, worked out at each point. */
   lap?: number;
   /** Plates of another colour, where a repair was made: m from the stem, m from the keel. */
+  /** Where two paints meet, share of the girth, m from the stem: drawn closer there. */
+  cut?: (x: number) => number;
   patches?: readonly (readonly [x: number, y: number, color: number])[];
   /** Only this length of the ship, shares of it. */
   span?: [number, number];
 }
 const RUST = [0.2, 0.075, 0.035];
 /** Plates over the lines, the strakes in and out by turns, joints never in line. */
-export function plate(b: Builder, hull: Hull, { strakes, each, paint, weeps = [], gaps = [], gone, rivets, wear = 0.18, inside = 0x4a2a24, sides = [1, -1], fine = 1, thick = 0.035, tide, span = [-1, 2], lap = 0, patches = [] }: Plating): void {
+export function plate(b: Builder, hull: Hull, { strakes, each, paint, weeps = [], gaps = [], gone, rivets, wear = 0.18, inside = 0x4a2a24, sides = [1, -1], fine = 1, thick = 0.035, tide, span = [-1, 2], lap = 0, patches = [], cut }: Plating): void {
   const { long } = hull.form, count = Math.max(2, Math.round(long / each)), hue = (c: number) => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255];
   for (const side of sides) for (let row = 0; row < strakes; row++) {
     const u0 = row / strakes, u1 = (row + 1) / strakes, shift = [0, 0.5, 0.25, 0.72][row % 4];
@@ -135,7 +137,7 @@ export function plate(b: Builder, hull: Hull, { strakes, each, paint, weeps = []
       for (const [p, q, r, s] of parts) {
         if (q - p < 0.002 || s - r < 0.004) continue;
         const middle = hull.at((p + q) / 2, (r + s) / 2), x0 = hull.at(p, r)[0], x1 = hull.at(q, r)[0], y0 = hull.at(p, r)[1], y1 = hull.at(p, s)[1], wet = weeps.some((w) => w.x + w.wide > x0 && w.x - w.wide < x1 && w.y > y0 && w.y - w.long < y1);
-        const ends = Math.min(p, 1 - q) < 0.16, turn = r < 0.55 && s > 0.25, nu = Math.max(1, Math.round((wet ? 11 : ends ? 5 : 2) * fine)), nv = Math.max(1, Math.round((wet ? 4 : turn ? 3 : 2) * fine));
+        const ends = Math.min(p, 1 - q) < 0.16, turn = r < 0.55 && s > 0.25, nu = Math.max(1, Math.round((wet ? 11 : ends ? 5 : 2) * fine)), nv = Math.max(1, Math.round((lap && cut !== undefined && Math.min(cut(x0), cut(x1)) < s && Math.max(cut(x0), cut(x1)) > r ? 9 : wet ? 4 : turn ? 3 : 2) * fine));
         const patch = patches.find(([x, y]) => x > Math.min(x0, x1) && x < Math.max(x0, x1) && y > y0 && y < y1), base = hue(patch ? patch[2] : mended ? [0x9a4a34, 0x6b4a3a, 0x8d5a46][Math.floor(b.random() * 3)] : paint((r + s) / 2, middle[0])), out = lap ? 0.012 + (patch ? 0.05 : 0) : (row % 2 ? 0.032 : 0) + 0.012, g = -0.012 / each;
         const place = (t: number, u: number): P3 => { const x = t * long, dent = 0.045 * noise(x * 0.33, u * 9, side * 3 + 7) + 0.02 * noise(x * 1.1, u * 24, side + 1) + bow * 0.02; return hull.at(t, u, side, out + dent * (lap ? 0.6 : 1) + lap * clamp((s - u) / (s - r)) ** 1.5); };
         const colour = (fu: number, fv: number): number => {
@@ -149,11 +151,19 @@ export function plate(b: Builder, hull: Hull, { strakes, each, paint, weeps = []
         };
         const look: Look = { color: ((Math.round(base[0] * 235) << 16) | (Math.round(base[1] * 235) << 8) | Math.round(base[2] * 235)), kind: 'metal', wear: own, ghost: false };
         b.sheet((fu, fv) => place(p + g + (q - p - 2 * g) * (side > 0 ? fu : 1 - fu), r + (s - r) * fv), nu, nv, thick, look, { ...look, color: inside }, colour);
+        // Where two plates meet, a line of shade: the strakes are read from the other end of the quay.
+        if (lap && side > 0) {
+          const dark = mixDark(base, 0.36), seam: Look = { color: dark, kind: 'metal', wear: 0.1, ghost: true }, high = 0.04 / Math.max(0.5, Math.hypot(hull.at(p, s)[1] - hull.at(p, r)[1], hull.at(p, s)[2] - hull.at(p, r)[2])), up = (t: number, u: number, o: number) => { const q = place(t, u), n = hull.way(t, u); return [q[0] + n[0] * o, q[1] + n[1] * o, q[2] + n[2] * o * side] as P3; };
+          const tint = (fu: number) => { const t = p + (q - p) * fu, [x] = hull.at(t, s); return mixDark(hue(paint(s - 0.004, x)), 0.5); };
+          if (s < 0.995) b.sheet((fu, fv) => up(p + (q - p) * fu, s - (s - r) * high * (1.6 - 1.6 * fv), 0.012), Math.max(2, Math.round(nu / 2)), 1, 0.004, seam, undefined, (fu) => tint(fu));
+          if (p > 0.004) b.sheet((fu, fv) => up(p + (0.03 / long) * (fu - 0.5), r + (s - r) * fv, 0.013), 1, 2, 0.004, seam, undefined, (_fu, fv) => mixDark(hue(paint(r + (s - r) * fv, hull.at(p, s)[0])), 0.62));
+        }
         if (rivets && side > 0 && !b.far && middle[0] > rivets.from && middle[0] < rivets.to && s < rivets.under) { studs(b, hull, p, q, r + (s - r) * 0.09, out + lap * 0.85, lap ? hue(paint(r, middle[0])) : base, tone, lap ? 0.052 : 0.042); }
       }
     }
   }
 }
+const mixDark = (c: number[], k: number): number => (Math.round(clamp(c[0] * k + 0.01) * 255) << 16) | (Math.round(clamp(c[1] * k + 0.004) * 255) << 8) | Math.round(clamp(c[2] * k + 0.006) * 255);
 /** A skin of nothing much just inside the plates: no light comes through the joints. `skip`: where it is open, in shares of the ship. */
 export function liner(b: Builder, hull: Hull, a: number, c: number, look: Look, skip?: (t: number, u: number, side: number) => boolean): void {
   const n = Math.max(2, Math.round((c - a) * 44)), m = 12;

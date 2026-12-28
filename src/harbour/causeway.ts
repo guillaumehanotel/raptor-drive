@@ -62,32 +62,41 @@ function outline(part: 0 | 1): { x: number; z: number; top: number; nx: number; 
   // The way out turns slowly where the road meets the head.
   return raw.map((p, k) => { let nx = 0, nz = 0; for (let d = -14; d <= 14; d++) { const o = raw[Math.max(0, Math.min(raw.length - 1, k + d))]; nx += o.nx; nz += o.nz; } const l = Math.hypot(nx, nz) || 1; return { ...p, nx: nx / l, nz: nz / l }; }).reverse();
 }
-/** Heights of its beds, m over the bed of the sea, and the red of each. */
-const STRATA = [-1, 0.75, 1.55, 2.7, 3.35, 4.5, 5.25, 6.4, 7.2, 8.35, 9.1, 10.4, 11.2, 13], REDS = [0x7c4133, 0x8a4a3a, 0x9c5b47, 0x7a3d31, 0x8f4e3c, 0xa8705c, 0x82443a, 0x8a4a3a, 0x9c5b47, 0x74392e, 0x8f4e3c, 0xa2654f, 0x8a4a3a];
-/** The old bank, in one piece: beds that stick out as the sea has left them, gullies the rain has cut, a crust of salt on its lip that has run down. */
+/** Its hard beds, m over the bed of the sea: thin, they stick out and carry salt; between them the soft red earth has gone back. */
+const HARD: readonly [low: number, high: number][] = [[1.5, 2.15], [4.3, 5.1], [7.6, 8.6]];
+const REDS = [0x8a4434, 0xa25a43, 0x7d3a2f, 0xb06a4e, 0x8f4a3a, 0x9c5540, 0x82403a];
+/** The old bank, in one piece, as the sea and the rain have cut it: spurs and gullies from top to foot, hard beds broken in slabs, a thick crust of salt on its lip that has run down. */
 export function bank(b: Builder, part: 0 | 1): void {
   const line = outline(part), way = [0]; for (let k = 1; k < line.length; k++) way.push(way[k - 1] + Math.hypot(line[k].x - line[k - 1].x, line[k].z - line[k - 1].z));
   const long = way[way.length - 1], seed = part * 40 + 3;
   const point = (m: number) => { let lo = 0, hi = line.length - 1; while (hi - lo > 1) { const k = (lo + hi) >> 1; if (way[k] <= m) lo = k; else hi = k; } const f = (m - way[lo]) / (way[hi] - way[lo] || 1), p = line[lo], q = line[hi], mix = (a: number, c: number) => a + (c - a) * f; return { x: mix(p.x, q.x), z: mix(p.z, q.z), top: mix(p.top, q.top), nx: mix(p.nx, q.nx), nz: mix(p.nz, q.nz) }; };
-  // Gullies: where, how wide, how deep.
-  const cuts: [number, number, number][] = []; for (let m = b.between(0.6, 2); m < long; m += b.between(1.9, 4.6)) cuts.push([m, b.between(0.2, 0.5), b.between(0.35, 1.1)]);
-  const gully = (m: number, y: number) => { let deep = 0; for (const [at, wide, d] of cuts) { const off = (m - at - 0.35 * noise(y * 0.5, at, 3)) / wide; if (Math.abs(off) < 3) deep = Math.max(deep, d * Math.exp(-off * off)); } return deep; };
-  // Rows: two at each lip, more between. Blocks: each bed has come apart where it liked.
-  const rows: { y: number; bed: number; at: number }[] = [], du = 0.21, dice = (i: number, k: number) => { const v = Math.sin(i * 127.1 + k * 311.7 + seed) * 43758.5453; return v - Math.floor(v); };
-  for (let k = STRATA.length - 2; k >= 0; k--) { const low = STRATA[k], high = STRATA[k + 1], n = Math.max(2, Math.round((high - low) / 0.27)); for (let i = 0; i <= n; i++) rows.push({ y: high - 0.012 + (low + 0.012 - high + 0.012) * (i / n), bed: k, at: i / n }); }
-  const blocks = STRATA.map((_, k) => { const list: number[] = []; for (let i = 0, n = 0; i < long / du + 4; n++) { const wide = 4 + Math.floor(dice(n, k) * 9), out = (dice(n, k + 50) - 0.5) * (k % 2 ? 0.46 : 0.24) - (dice(n, k + 90) > 0.86 ? 0.35 : 0); for (let q = 0; q < wide; q++, i++) list.push(q === 0 ? out - 0.14 : out + 0.05 * Math.sin((q / wide) * Math.PI)); } return list; });
-  const columns = Math.round(long / du);
+  // Gullies: where, half their width, how deep. Sharp at the bottom, they open toward the foot.
+  const cuts: [number, number, number][] = []; for (let m = b.between(0.6, 2); m < long; m += b.between(1.5, 4.4)) cuts.push([m, b.between(0.45, 1.15), b.between(0.4, 1.35)]);
+  const gully = (m: number, y: number, h: number) => { let deep = 0; for (const [at, wide, d] of cuts) { const off = Math.abs(m - at - 0.5 * noise(y * 0.35, at, 3)) / (wide * (0.75 + 0.6 * (1 - Math.min(1, y / Math.max(1, h))))); if (off < 1) deep = Math.max(deep, d * (1 - off) ** 1.35); } return deep; };
+  const dice = (i: number, k: number) => { const v = Math.sin(i * 127.1 + k * 311.7 + seed) * 43758.5453; return v - Math.floor(v); };
+  // Slabs of each hard bed: their length, how far each still sticks out; one in five has fallen.
+  const slabs = HARD.map((_, k) => { const list: [end: number, out: number, tilt: number][] = []; for (let m = 0, n = 0; m < long + 3; n++) { m += 0.7 + 4.2 * dice(n, k) ** 2; list.push([m, dice(n, k + 30) < 0.25 ? -0.1 : 0.1 + 0.6 * dice(n, k + 60), (dice(n, k + 90) - 0.5) * 0.16]); } return list; });
+  /** 0..1: a bed thins out and comes back further on. */
+  const there = (k: number, m: number) => smooth(-0.22, 0.2, noise(m * 0.11, k * 5.3, seed + 4));
+  const slab = (k: number, m: number) => { const list = slabs[k]; let i = 0; while (i < list.length - 1 && list[i][0] < m) i++; const start = i ? list[i - 1][0] : 0, near = Math.min(m - start, list[i][0] - m); return { out: list[i][1] * (near < 0.11 ? 0.2 : 1) * there(k, m), tilt: list[i][2] * (m - start) }; };
+  // Rows: at each edge of a hard bed, and between them every 28 cm.
+  const rows: { y: number; bed: number; at: number }[] = []; let high = 13;
+  for (let k = HARD.length - 1; k >= -1; k--) { const top = k < 0 ? -1.4 : HARD[k][1], n = Math.max(2, Math.round((high - top) / 0.28)); for (let i = 0; i < n; i++) rows.push({ y: high - ((high - top) * i) / n - (i ? 0 : 0.01), bed: -1, at: i / n }); if (k < 0) break; rows.push({ y: top + 0.02, bed: -1, at: 1 }, { y: top, bed: k, at: 0 }, { y: HARD[k][0], bed: k, at: 1 }); high = HARD[k][0] - 0.02; }
+  const du = 0.2, columns = Math.round(long / du);
   relief(b, columns, rows.length + 1, (i, j) => {
-    const m = (i / columns) * long, p = point(m), top = p.top - 0.06, foot = Math.min(bedLevel(p.x + p.nx * 3.2, p.z + p.nz * 3.2), p.top - 0.3) - 0.35, h = top - foot, thin = Math.min(1, h / 2.4), row = rows[Math.max(0, j - 2)], lift = 0.24 * noise(m * 0.13, 2, seed) + 0.07 * noise(m * 0.6, 5, seed);
+    const m = (i / columns) * long, p = point(m), top = p.top - 0.06, foot = Math.min(bedLevel(p.x + p.nx * 3.6, p.z + p.nz * 3.6), p.top - 0.3) - 0.35, h = top - foot, thin = Math.min(1, h / 2.4), row = rows[Math.max(0, j - 2)], lift = 1.1 * noise(m * 0.055, 2, seed) + 0.16 * noise(m * 0.4, 5, seed);
     if (j < 1) return { p: [p.x - p.nx * 0.6, top + 0.02, p.z - p.nz * 0.6], color: 0xe9e2de };
-    const y = Math.max(foot, Math.min(top, row.y + lift)), down = top - y, { bed } = row, cut = gully(m, y) * Math.min(1, down / 1.1);
-    let step = 0; for (let k = bed + 1; k < STRATA.length - 1; k++) if (STRATA[k] + lift < top) step += (k % 2 ? 0.3 : 0.13) * Math.max(0.05, 1 + 1.7 * noise(m * 0.17, k * 1.7, seed));
-    const fine = noise(m * 1.9, y * 2.3, seed), round = -0.07 * (Math.max(0, 1 - row.at * 5) + Math.max(0, row.at * 5 - 4)), talus = 1.4 * smooth(foot + Math.min(1.6, h * 0.35), foot, y) * (0.7 + 0.6 * noise(m * 0.4, 9, seed)), lip = 0.14 * Math.exp(-(((down - 0.12) / 0.2) ** 2));
-    const out = lip + thin * (0.1 * down + step + (bed % 2 ? 0.06 : -0.14) * Math.max(0, 1 + 1.8 * noise(m * 0.21, bed * 2.3, seed + 5)) + (blocks[bed][i] ?? 0) * Math.min(1, down / 0.5) + round - cut + talus) + 0.05 * fine + 0.035 * noise(m * 4.3, y * 4.7, seed);
-    const drip = 0.75 + 0.3 * noise(m * 0.9, 1, seed) + 1.5 * Math.max(0, noise(m * 2.7, 4, seed)) ** 1.5 + 0.35 * cut, crust = smooth(drip + 0.1, drip - 0.12, down), ledge = row.at < 0.01 && down > 0.3 ? 0.95 : row.at < 0.3 ? 0.5 + 0.5 * fine : 0, low = smooth(foot + 1.2 + 0.5 * fine, foot + 0.4, y);
-    let c = mixed(REDS[bed % REDS.length], 0x5e2f28, Math.min(0.6, cut * 0.75)); c = mixed(c, fine > 0 ? 0xa8705c : 0x6d382d, Math.abs(fine) * 0.4);
-    return { p: [p.x + p.nx * out, y, p.z + p.nz * out], color: mixed(c, 0xe9e2de, Math.max(0.06, Math.min(0.96, Math.max(crust * 0.95, ledge, low * 0.92)))), open: Math.max(0.35, 1 - 0.55 * Math.min(1, cut) - (row.at > 0.8 && !(bed % 2) ? 0.3 : 0) - ((blocks[bed][i] ?? 0) < -0.2 ? 0.25 : 0)) };
-  });
+    const own = row.bed >= 0 ? slab(row.bed, m) : null, y = Math.max(foot, Math.min(top, row.y + lift + (own?.tilt ?? 0))), down = top - y, cut = gully(m, y - foot, h) * Math.min(1, down / 0.9);
+    // Each bed that is still there has kept what is under it further out.
+    let step = 0, over = 9; for (let k = 0; k < HARD.length; k++) { const edge = HARD[k][1] + lift; if (edge < top - 0.5 && edge > y + 0.02) { const is = there(k, m); step += (0.4 + 0.8 * Math.max(-0.3, noise(m * 0.17, k * 1.7, seed))) * is; if (is > 0.3) over = Math.min(over, HARD[k][0] + lift - y); } }
+    const fine = noise(m * 1.9, y * 2.3, seed), spur = 0.55 * noise(m * 0.23, 4 + y * 0.05, seed) * Math.min(1, down / 1.4), under = -0.34 * smooth(1.3, 0, over) * (over < 9 ? 1 : 0), talus = 1.9 * smooth(foot + Math.min(2.1, h * 0.4), foot, y) ** 1.4 * (0.6 + 0.7 * noise(m * 0.33, 9, seed)), lip = 0.2 * Math.exp(-(((down - 0.22) / 0.3) ** 2)) * (0.6 + 0.8 * noise(m * 0.8, 6, seed));
+    const flutes = 0.07 * Math.abs(noise(m * 2.6, y * 0.35, seed + 2)) * (row.bed < 0 ? 1 : 0.2), out = lip + thin * (0.17 * down + step + spur + under + (own ? own.out * Math.min(1, down / 0.8) : 0) - cut * (own ? 0.72 : 1) + talus - flutes) + 0.05 * fine + 0.03 * noise(m * 4.3, y * 4.7, seed);
+    // Salt: a crust as thick as an arm on the lip, that has run down the gullies; on what sticks out; blown against the foot.
+    const drip = 0.95 + 0.55 * noise(m * 0.7, 1, seed) + 1.6 * Math.max(0, noise(m * 2.1, 4, seed)) ** 1.4 + 0.9 * cut, crust = smooth(drip + 0.14, drip - 0.1, down), shelf = own ? row.bed : row.at === 1 ? HARD.findIndex(([, edge]) => Math.abs(edge + 0.02 - row.y) < 0.03) : -1, ledge = shelf >= 0 && row.at !== (own ? 1 : 9) && down > 0.4 ? 0.95 * there(shelf, m) : 0, low = smooth(foot + 1.1 + 0.6 * fine + 0.5 * noise(m * 0.5, 3, seed), foot + 0.35, y);
+    const bandAt = y * 1.35 + 0.35 * noise(m * 0.2, y * 0.4, seed) + 40, band = Math.floor(bandAt), blend = smooth(0.72, 1, bandAt - band);
+    let c = own ? mixed(0xa86a50, 0x8a4c3c, dice(Math.floor(m), row.bed)) : mixed(REDS[band % REDS.length], REDS[(band + 1) % REDS.length], blend); c = mixed(c, 0x5e2a24, Math.min(0.55, cut * 0.5)); c = mixed(c, fine > 0 ? 0xb87a5e : 0x6a3328, Math.abs(fine) * 0.38); c = mixed(c, 0xd9c3b8, 0.35 * smooth(0.25, 0.6, noise(m * 1.1, y * 0.18, seed + 7)));
+    return { p: [p.x + p.nx * out, y, p.z + p.nz * out], color: mixed(c, 0xefe8e2, Math.max(0.04, Math.min(0.97, Math.max(crust * 0.97, ledge, low * 0.94)))), open: Math.max(0.3, 1 - 0.5 * Math.min(1, cut) - (over < 0.55 && row.bed < 0 ? 0.38 * (1 - over / 0.55) : 0) - (own && row.at > 0.5 ? 0.2 : 0)) };
+  }, { crease: 0.86 });
   // What has fallen: blocks of the hard beds, a few great ones, many small, most of them under a gully.
   for (const [m, , deep] of cuts) for (let k = 0, n = 1 + Math.floor(deep * 3); k < n; k++) {
     const p = point(Math.max(0, Math.min(long, m + b.between(-1, 1)))), h = p.top - bedLevel(p.x + p.nx * 4, p.z + p.nz * 4); if (h < 1.6) { b.random(); continue; }

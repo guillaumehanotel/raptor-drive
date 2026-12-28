@@ -98,10 +98,11 @@ export class Harbour extends Ensemble {
   private readonly sown: [Packed, readonly THREE.Matrix4[]][] = [];
   private readonly flames: Flame[] = [];
   private glints: Glints | null = null;
-  static async open(mood: Mood, world: RAPIER.World): Promise<Harbour> {
+  /** `origin`: where its zero stands in the world. */
+  static async open(mood: Mood, world: RAPIER.World, origin?: THREE.Vector3): Promise<Harbour> {
     // Here what the wind brings is salt.
     mood.uniforms.uSand.value.set(0xece4d2);
-    const self = new Harbour(mood, world, (x, z, y) => { const floor = floorAt(x, z); return floor !== undefined && y > floor - 1.5 ? floor : bedLevel(x, z); });
+    const self = new Harbour(mood, world, (x, z, y) => { const floor = floorAt(x, z); return floor !== undefined && y > floor - 1.5 ? floor : bedLevel(x, z); }, origin);
     tame(self.materials.wall, 'wall'); tame(self.materials.plant, 'plant');
     const stones = pavingMaterial(mood), salt = saltMaterial(mood);
     for (const [geometry, material, solid] of [[roadFloor(), stones, true], [terrace(), stones, true], [saltFloor(), salt, true], [ruts(), salt, false]] as const) {
@@ -145,7 +146,7 @@ export class Harbour extends Ensemble {
   private barrier({ hull }: Packed, places: readonly THREE.Matrix4[]): void {
     if (!hull.index.length) return;
     const at = new THREE.Vector3(), turn = new THREE.Quaternion(), size = new THREE.Vector3();
-    for (const place of places) { place.decompose(at, turn, size); this.world.createCollider(RAPIER.ColliderDesc.trimesh(hull.position.map((v) => v * size.x), Uint32Array.from(hull.index)).setTranslation(at.x, at.y, at.z).setRotation(turn)); }
+    for (const place of places) { place.decompose(at, turn, size); this.stop(RAPIER.ColliderDesc.trimesh(hull.position.map((v) => v * size.x), Uint32Array.from(hull.index)).setTranslation(at.x, at.y, at.z).setRotation(turn)); }
   }
   /** The face of the quay toward the sea, by lengths. */
   private async walls(): Promise<void> {
@@ -195,12 +196,13 @@ export class Harbour extends Ensemble {
   /** Before the first image. */
   async light(): Promise<void> {
     this.group.updateMatrixWorld(true);
-    const seen = new Set<ArrayLike<number>>();
-    for (const { group } of this.parts) for (const mesh of group.children as THREE.Mesh[]) flames(mesh.geometry, mesh.matrixWorld, this.flames, seen);
+    // The flames in the frame of the town: their halos are of its group.
+    const seen = new Set<ArrayLike<number>>(), back = this.group.matrixWorld.clone().invert(), { origin } = this;
+    for (const { group } of this.parts) for (const mesh of group.children as THREE.Mesh[]) flames(mesh.geometry, new THREE.Matrix4().multiplyMatrices(back, mesh.matrixWorld), this.flames, seen);
     for (const [{ solid }, places] of this.sown) for (const place of places) flames(solid, place, this.flames);
     const stem = new THREE.Vector3(CARGO.x, CARGO.keel, CARGO.z).applyMatrix4(this.group.matrixWorld), way = new THREE.Vector3(Math.cos(CARGO.yaw), 0, -Math.sin(CARGO.yaw)).transformDirection(this.group.matrixWorld);
     berth(stem.x, stem.y, stem.z, Math.atan2(-way.z, way.x));
-    this.sown.length = 0; this.group.add(halos(this.flames, this.mood)); this.glints = new Glints(this.flames);
+    this.sown.length = 0; this.group.add(halos(this.flames, this.mood)); this.glints = new Glints(this.flames.map((one) => ({ ...one, x: one.x + origin.x, y: one.y + origin.y, z: one.z + origin.z })));
     await this.bake((x, z) => floorAt(x, z) ?? bedLevel(x, z), 0.4);
   }
 }
