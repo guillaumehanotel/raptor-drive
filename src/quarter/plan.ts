@@ -115,8 +115,8 @@ export function townLand(x: number, z: number): number {
   let y = lerp(level, free, smoothstep(square ? 40 : 19, square ? 58 : 44, side)), under = 1 - smoothstep(square ? 28 : 11.5, square ? 31 : 13.5, side);
   if (late > 0) {
     // Along the climb the gardens stand on the first wall, the hill behind them.
-    const { deep, top } = held(s, off), garden = lerp(lerp(level, Math.min(free, top), smoothstep(0.35, 1, deep)), free, smoothstep(17, 34, side));
-    y = lerp(y, garden, late); under = lerp(under, 1 - smoothstep(-0.9, -0.1, deep), late);
+    const { deep, top } = held(s, off), garden = lerp(lerp(level, Math.min(free, top), smoothstep(0.9, 1.9, deep)), free, smoothstep(17, 34, side));
+    y = lerp(y, garden, late); under = lerp(under, 1 - smoothstep(-0.2, 0.7, deep), late);
   }
   y -= 2.4 * under * smoothstep(-7.5, -5, s) * (1 - smoothstep(CLIMB.end - 1, CLIMB.end + 3, s));
   // The earth behind the arcades of the forecourt, a terrace higher each time.

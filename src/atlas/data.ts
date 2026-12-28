@@ -1,5 +1,5 @@
-import { LOOKOUTS, PLACES, RAMPS } from '../canton/plan';
-import type { Sign } from './save';
+import { LOOKOUTS, PLACES, RAMPS, ROADS } from '../canton/plan';
+import type { Save, Sign } from './save';
 
 /**
  * What the atlas knows of the first canton: where, under which name, and what Pete writes about it. Places come from
@@ -39,7 +39,7 @@ const WORDS: Record<string, Words> = {
   garage: ['miroir', 'Chez moi', undefined, 'n', [0, 32]],
   'pneu-creve': ['miroir', 'Encore un', 'Rustiné', 'w', [0, 32]],
   'trois-gouttes': ['miroir', 'Zéro goutte', 'Trois. J’ai compté', 's', [0, -34]],
-  corolle: ['cuvette', 'Prendre du pain', undefined, 'w', [-18, 34], [-1900, 60]],
+  corolle: ['cuvette', 'Prendre du pain', undefined, 'e', [0, 32], [2010, -330]],
   'arrose-toi': ['lac-blanc', 'Avec quoi ?', 'Avec ça', 'n', [0, 32]],
   'ombre-payante': ['lac-blanc', 'Trop cher', 'Toujours trop cher', 's', [0, -34]],
   train: ['marches', 'En retard', 'Onze ans de retard', 'e', [0, 32]],
@@ -72,14 +72,24 @@ export const spotOf = (id: string | null): Spot | undefined => SPOTS.find((one) 
 export interface Job { id: string; name: string; at: string; side?: boolean }
 export const JOBS: Job[] = [
   { id: 'first-delivery', name: 'La première livraison', at: 'trois-gouttes' },
-  { id: 'flat-tyre', name: 'Un pneu pour Pneu-Crevé', at: 'pneu-creve' },
+  { id: 'upside-down-mill', name: 'Faire tourner le moulin', at: 'moulin' },
   { id: 'last-train', name: 'Le train de midi', at: 'train' },
+  { id: 'sunken-post', name: 'La levée du lundi', at: 'poste-engloutie' },
   { id: 'dam-root', name: 'Une racine au barrage', at: 'barrage' },
-  { id: 'sunken-post', name: 'La levée du lundi', at: 'poste-engloutie', side: true },
+  { id: 'roots-bistro', name: 'La table de Zélie', at: 'bistrot' },
+  { id: 'flat-tyre', name: 'Un pneu pour Pneu-Crevé', at: 'pneu-creve', side: true },
   { id: 'salt-line', name: 'Le Miroir d’un trait', at: 'lake.miroir', side: true },
-  { id: 'mill-round', name: 'Le tour du moulin', at: 'moulin', side: true },
+  { id: 'dune-round', name: 'Le tour des Dunes', at: 'moulin', side: true },
 ];
 export const addJobs = (jobs: readonly Job[]): void => { for (const job of jobs) { const at = JOBS.findIndex(({ id }) => id === job.id); if (at < 0) JOBS.push(job); else JOBS[at] = job; } };
+
+/** Somebody spoke of a place: it is seen from afar on the map, and the sheet opens as far as it. Nothing for what is already known. */
+export function hearOf(save: Save, id: string): void {
+  const spot = spotOf(id), track = spot ? null : TRACK_ENDS.get(id);
+  if (spot) { const { west, south } = foldOf(spot.x, spot.z); save.unfold(SHEET.id, west, south); save.spot(id); } else if (track) { const { west, south } = foldOf(track[0], track[1]); save.unfold(SHEET.id, west, south); save.spot(id); }
+}
+/** Where a track leaves the road: all that is known of it when somebody only spoke of it. */
+const TRACK_ENDS = new Map(ROADS.filter(({ kind }) => kind === 'track').map(({ id, points }) => [id, points[0]]));
 
 /** What is picked up along the way. `save.collect(kind, id)`. */
 export interface Collection { kind: string; name: string; items: readonly (readonly [id: string, name: string])[] }

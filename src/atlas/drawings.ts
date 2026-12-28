@@ -85,10 +85,10 @@ const scribble = (path: string, seed: number): string => `${sketch(path, seed, 1
 export const QUESTION = sketch('M-6 -7C-6 -13 -3 -16 1 -16C5 -16 8 -13 8 -9C8 -3 1 -3 1 4M1 9L1.500 10', 5, 0.35, true);
 /** Twice around the place, not very round. */
 export const CIRCLE = sketch('M2 -15C-10 -17 -18 -8 -16 2C-14 13 -4 17 5 14C15 11 18 2 14 -7C11 -14 3 -17 -5 -14C-13 -11 -17 -2 -14 6', 9, 0.4);
-export const RING = sketch('M4 -27C-16 -31 -31 -14 -28 4C-25 22 -6 30 10 25C27 19 32 2 24 -13C17 -26 2 -31 -12 -24C-25 -17 -30 0 -22 14', 3, 0.7);
+export const RING = sketch('M4 -28C-16 -32 -32 -15 -29 4C-26 23 -6 31 11 26C28 20 33 2 25 -14C17 -28 0 -32 -14 -25C-28 -17 -32 2 -24 15C-16 28 6 32 18 21C30 10 30 -8 20 -18C14 -24 6 -26 -2 -25', 3, 0.6);
 export const VIEW = sketch('M-9 3C-6 -7 6 -7 9 3M0 -9L0 -14M-8 -6L-12 -10M8 -6L12 -10M-13 3L13 3', 4, 0.3);
 export const JUMP = sketch('M-15 8L-5 8L2 1L2 8L15 8M-8 -5L-5 -9L1 -10L3 -7L8 -8L9 -4ZM-5 -4C-7 -4 -7 0 -5 0C-3 0 -3 -4 -5 -4ZM6 -5C4 -5 4 -1 6 -1C8 -1 8 -5 6 -5Z', 6, 0.3);
-export const JOB = 'M-10 -7L10 -7L10 7L-10 7ZM-10 -7L0 2L10 -7';
+export const POST = { letter: 'M-11 -7.500L11 -7.500L11 7.500L-11 7.500ZM-11 -7.500L0 2L11 -7.500', card: 'M-11 -7.500L11 -7.500L11 7.500L-11 7.500ZM1 -5L1 5', lines: 'M-8 -2L-2 -2M-8 2L-3 2M4 3L8 3', stamp: 'M4.500 -5L8.500 -5L8.500 -.500L4.500 -.500Z' };
 export const SIGNS: Record<Sign, string> = {
   cross: sketch('M-9 -9L9 9M9 -9L-9 9', 2, 0.8, true), drop: sketch('M0 -13C6 -4 9 0 8 5C7 12 -7 12 -8 5C-9 0 -5 -5 0 -13Z', 3, 0.5, true),
   star: sketch('M0 -12L3 -3L12 -3L5 2L8 11L0 5L-8 11L-5 2L-12 -3L-3 -3Z', 4, 0.5), skull: sketch('M0 -11L11 9L-11 9ZM0 -4L0 3M0 6L.500 6.500', 5, 0.5, true),

@@ -2,8 +2,8 @@ import { flange, main } from '../quarter/fittings';
 import type { Builder, Look, P2, P3 } from '../architecture/mesh';
 import * as THREE from 'three';
 import { deck, gunwale, Hull, liner, onHull, plate, smooth, type Weep } from './hull';
-import { balk, bar, barrel, box, bulbs, chain, cone, curtain, drift, ellipsoid, fence, fuse, gusset, H, jar, lerp, mixed, noise, outline, porthole, rope, shipLamp, small, TAU, tin, tinted, lathe, washing, coil } from './kit';
-import { aboard, CARGO, GATE, harbourLand } from './plan';
+import { balk, bar, barrel, box, bulbs, carve, chain, cone, curtain, drift, ellipsoid, fence, fuse, gusset, H, jar, lerp, mixed, noise, outline, porthole, rope, shipLamp, small, TAU, tin, tinted, lathe, washing, coil } from './kit';
+import { aboard, bedLevel, CARGO, GATE } from './plan';
 
 /** The great cargo. Frame: x from the stem, y from the keel, +z the side that the sun of the evening sees. */
 export const SHIP = new Hull(CARGO.form);
@@ -11,9 +11,10 @@ const { long: LONG } = CARGO.form, DECK = CARGO.form.depth;
 const STEEL: Look = { color: H.rust, kind: 'metal', wear: 0.3 }, WHITE: Look = { color: H.white, kind: 'metal', wear: 0.16 };
 /** Wine under the water line that was, verdigris over it, then the ink of the last coat, toward the stern. */
 const coat = (u: number, x: number): number => {
-  const low = 0.665 + 0.12 * smooth(46, 6, x), aft = smooth(34, 58, x);
-  if (u < low) return mixed(0xa8362f, 0x7a2a2a, smooth(0.35, 0, u) * 0.8);
-  return mixed(0x7fb0a2, 0x44547a, aft * smooth(low, low + 0.09, u + aft * 0.05));
+  // One long line, worn by the water; over it the green goes to ink along thirty metres, by streaks.
+  const low = 0.665 + 0.12 * smooth(46, 6, x), aft = smooth(30, 64, x + 7 * noise(x * 0.11, u * 26, 4)), worn = 0.012 * noise(x * 0.7, 2, 1) + 0.006 * noise(x * 2.3, 3, 1), sun = smooth(0.9, 1, u) * 0.3;
+  const under = mixed(mixed(0x742527, 0x4e1c20, smooth(0.42, 0, u) * 0.8), 0x8a4038, 0.35 * Math.max(0, noise(x * 0.12, u * 9, 7))), over = mixed(mixed(0x5f9488, 0x36435f, aft), 0xb9c4b4, sun + 0.2 * Math.max(0, noise(x * 0.17, u * 14, 9)));
+  return mixed(under, over, smooth(low - 0.004, low + 0.006, u + worn));
 };
 const weeps: Weep[] = [
   { x: 15.8, y: 11.6, wide: 1.1, long: 9, much: 1 }, { x: 13.4, y: 9, wide: 0.5, long: 8 }, { x: 17, y: 11, wide: 0.3, long: 6 },
@@ -22,9 +23,13 @@ const weeps: Weep[] = [
 ];
 export const PORTS: [x: number, y: number][] = [[24.5, 13.4], [27, 13.35], [31, 13.3], [33.6, 13.25], [36.2, 13.2], [40.6, 13.1], [43.2, 13.1], [48, 13], [53, 13], [56, 13], [71, 13], [74, 13], [79, 13], [82, 13], [85, 13], [90, 13], [95, 13.1], [98, 13.2], [103, 13.4]];
 
+/** Repairs, each with the paint there was that day. */
+const MENDED = [[19.5, 5.2, 0x8f4a36], [33, 8.4, 0x6b4a3a], [44.5, 3.6, 0x9a5a40], [30, 14.2, 0x8fae9a], [51, 11.8, 0x7a4436], [82, 7, 0x8f4a36], [95, 12.6, 0x5f7f86]] as const;
+for (const [k, [x, y]] of PORTS.entries()) weeps.push({ x: x + 0.12 * Math.sin(k * 3), y: y - 0.42, wide: 0.2 + 0.1 * Math.abs(Math.sin(k * 2.1)), long: 1.6 + 2.6 * Math.abs(Math.sin(k * 1.7)), much: 0.85 });
+
 /** A third of the skin, and what is bolted on it. */
 function skin(b: Builder, a: number, c: number): void {
-  plate(b, SHIP, { strakes: 15, each: 5.6, paint: coat, weeps, span: [a, c], wear: 0.2, gaps: [{ side: 1, x0: GATE.x - GATE.wide / 2, x1: GATE.x + GATE.wide / 2, y0: GATE.low, y1: GATE.high }], rivets: { from: 8, to: 52, under: 0.72 }, fine: b.far ? 0.8 : 1.1 });
+  plate(b, SHIP, { strakes: b.far ? 15 : 19, each: 6.4, paint: coat, weeps, span: [a, c], wear: 0.02, lap: 0.075, tide: 1.1, patches: MENDED, gaps: [{ side: 1, x0: GATE.x - GATE.wide / 2, x1: GATE.x + GATE.wide / 2, y0: GATE.low, y1: GATE.high }], rivets: { from: 8, to: 52, under: 0.72 }, fine: b.far ? 0.8 : 1.1 });
   const [g0] = SHIP.find(GATE.x - GATE.wide / 2 - 1, 5), [g1] = SHIP.find(GATE.x + GATE.wide / 2 + 1, 5), [, v0] = SHIP.find(GATE.x, 0.4), [, v1] = SHIP.find(GATE.x, GATE.high + 0.4);
   liner(b, SHIP, a, c, { color: 0x3a201c, kind: 'metal' }, (t, u, side) => side > 0 && t > g0 - 0.01 && t < g1 + 0.01 && u > v0 - 0.04 && u < v1 + 0.04);
   // The fender that ran along it, and the bulwark over the deck.
@@ -105,8 +110,8 @@ function gate(b: Builder): void {
   // The piece of hull that was there, hung as a porch.
   b.sheet((u, v) => [x - w - 0.7 + u * (wide + 1.4), high + 1.75 - v * 0.75, z - 0.1 + v * 3], 12, 3, 0.05, { ...STEEL, color: 0x7c2b2c, wear: 0.4 }, { ...STEEL, color: H.rust });
   for (const s of [-1, 1]) { balk(b, [x + s * (w + 0.4), high - 0.9, z + 0.2], [x + s * (w + 0.4), high + 0.95, z + 2.8], 0.22, 0.22, wood); }
-  bulbs(b, [x - w, high + 0.75, z + 2.7], [x + w, high + 0.75, z + 2.7], { sag: 0.5, each: 0.9, level: 0.8, reach: 8, size: 1.6 });
-  for (const s of [-1, 1]) b.at([x + s * (w + 0.35), high - 1.2, z + 0.75], 0, () => shipLamp(b, 1.8, 1.3, 11));
+  bulbs(b, [x - w, high + 0.75, z + 2.7], [x + w, high + 0.75, z + 2.7], { sag: 0.5, each: 0.9, level: 0.45, reach: 7, size: 1.2 });
+  for (const s of [-1, 1]) b.at([x + s * (w + 0.35), high - 1.2, z + 0.75], 0, () => shipLamp(b, 1.7, 0.8, 9));
   // Chevron of the harbour, on a cloth as tall as a house.
   onHull(b, SHIP, 52.4, 14.2, 1, () => { const wide = 2.5, tall = 6.4; b.at([0, 0.2, 0.35], 0, () => { b.tube([[-wide * 0.62, 0, 0], [wide * 0.62, 0, 0]], 0.07, 6, { color: H.wood, kind: 'wood', ghost: true });
     b.sheet((u, v) => { const x = (0.5 - u) * wide, y = -v * tall * (1 - 0.13 * (1 - Math.abs(u * 2 - 1))) ; return [x, y, 0.1 + 0.14 * Math.sin(v * 5 + u * 3) * v]; }, 14, 40, 0.02, { color: 0xa03028, kind: 'cloth', wear: 0.15, ghost: true }, undefined, (u, v) => { const y = v * tall - Math.abs(u - 0.5) * -1.5, c = 0xa03028; for (const at of [2.1, 3.5]) if (Math.abs(y - at - 0.75 + 1.5 * Math.abs(u - 0.5) * 2 * 0.5) < 0.34) return 0xe3a93c; return Math.abs(u - 0.5) > 0.455 ? 0xd9a441 : c; }); }); }, true);
@@ -115,8 +120,8 @@ function gate(b: Builder): void {
 function pipes(b: Builder): void {
   const y0 = GATE.low, z = 12.1;
   // To the right of the door: out of the hull, down to the landing, away under it.
-  main(b, [[69.5, 7.4, 10.4], [69.5, 7.4, 12.6], [69.5, 0.6, 12.6], [69.5, -3, 12.8]], 0.56, { every: 2.6 });
-  main(b, [[72.4, 5.6, 10.4], [72.4, 5.6, 12.2], [72.4, -6, 12.2]], 0.38, { every: 2.4 });
+  main(b, [[69.5, 7.4, 10.4], [69.5, 7.4, 12.6], [69.5, 1.6, 12.6], [69.5, 1.6, 15], [69.5, 0.2, 15]], 0.56, { every: 2.6 });
+  main(b, [[72.4, 5.6, 10.4], [72.4, 5.6, 12.2], [72.4, 2.7, 12.2], [70, 2.7, 12.4]], 0.38, { every: 2.4 });
   // To the left, toward the water house.
   main(b, [[55.2, 5.2, 10.4], [55.2, 5.2, 12.4], [55.2, y0 + 0.3, 12.4], [50.2, -1.2, 12.9], [47.4, -1.2, 13.2]], 0.5, { every: 2.4 });
   for (const [x, y] of [[69.5, 7.4], [72.4, 5.6], [55.2, 5.2]] as P2[]) flange(b, [x, y, 11.05], new THREE.Vector3(0, 0, 1), 0.5, { color: H.brass, kind: 'metal', wear: 0.3 });
@@ -132,31 +137,55 @@ function hold(b: Builder): void {
   wall([x - w, z1 - 0.8], [x - w, z0]); wall([x - w, z0], [x + w, z0]); wall([x + w, z0], [x + w, z1 - 0.8]);
   for (let k = 0; k < 5; k++) balk(b, [x - w, floor + 8.6, z1 - 2 - k * 3.4], [x + w, floor + 8.6, z1 - 2 - k * 3.4], 0.34, 0.5, wood);
   b.sheet((u, v) => [x - w + u * w * 2, floor + 9, z0 + (1 - v) * deep], 4, 4, 0.08, { ...STEEL, color: 0x5d3a30 }, { ...STEEL, color: 0x7a4c3c });
-  // A gantry, its hook, the engine it holds: it will be a mill.
-  for (const s of [-1, 1]) balk(b, [x + s * (w - 0.5), floor + 6.4, z1 - 1], [x + s * (w - 0.5), floor + 6.4, z0 + 0.6], 0.3, 0.42, { color: H.crane, kind: 'metal', wear: 0.3 });
-  balk(b, [x - w + 0.5, floor + 6.8, 2], [x + w - 0.5, floor + 6.8, 2], 0.4, 0.5, { color: H.crane, kind: 'metal', wear: 0.3 });
-  chain(b, [x + 0.6, floor + 6.4, 2], [x + 0.6, floor + 3.6, 2], 0.16);
-  b.at([x + 0.6, floor + 1.4, 2], 0.3, () => engine(b));
-  // Benches, shelves of jars, wheels of rope, propeller blades against the wall.
-  for (const [px, pz, yaw] of [[x - w + 1.2, 5.4, Math.PI / 2], [x + w - 1.2, 6, -Math.PI / 2], [x + w - 1.2, 1, -Math.PI / 2]] as const) b.at([px, floor, pz], yaw, () => bench(b));
-  for (const [px, pz] of [[x - 2.6, z0 + 0.7], [x + 2.4, z0 + 0.7]] as P2[]) b.at([px, floor, pz], 0, () => rack(b, 3.6, 3.4));
-  for (let k = 0; k < 5; k++) b.at([x - 1.6 + k * 1.5, floor + 5.2 - 0.3 * (k % 2), z1 - 2.2 - (k % 3) * 3.2], 0, () => shipLamp(b, 1.9, 1.5, 11));
-  for (const [dx, dz] of [[-3, 8], [3, 8], [0, 3], [0, -2]]) b.lamp([x + dx, floor + 4.6, dz], 12, 1.5);
-  for (const [px, pz] of [[x - 3.4, 8.6], [x - 2.7, 8.2], [x + 3.6, 8.8]] as P2[]) b.at([px, floor, pz], b.random(), () => barrel(b, 0.9, 0.34));
+  // Ribs of the ship, left as arches.
+  for (let k = 0; k < 4; k++) { const z = z1 - 2.6 - k * 4, n = 14; for (const s of [-1, 1]) b.tube(Array.from({ length: n + 1 }, (_, i): P3 => { const v = i / n; return [x + s * (w - 0.35 - (w * 0.75) * Math.max(0, (v - 0.45) / 0.55) ** 2.2), floor + 8.7 * Math.sin((Math.min(1, v * 1.06) * Math.PI) / 2), z]; }), 0.2, 7, { ...STEEL, color: 0x6f3f30 }); }
+  // A travelling beam, its hoist, the engine it has lifted an inch off its blocks: it will be a mill.
+  const crane: Look = { color: H.crane, kind: 'metal', wear: 0.15 };
+  for (const s of [-1, 1]) balk(b, [x + s * (w - 0.6), floor + 6.4, z1 - 1], [x + s * (w - 0.6), floor + 6.4, z0 + 0.6], 0.3, 0.42, crane);
+  balk(b, [x - w + 0.5, floor + 6.8, 4.6], [x + w - 0.5, floor + 6.8, 4.6], 0.4, 0.6, crane);
+  b.at([x + 0.6, floor + 6.2, 4.6], 0, () => { b.box(1, 0.55, 0.7, { ...STEEL, color: 0x3f5560, bevel: 0.04 }); for (const s of [-1, 1]) b.at([s * 0.3, 0.62, -0.4], 0, () => b.lathe([[0, 0], [0.17, 0], [0.17, 0.8], [0, 0.8]], 12, { ...STEEL, color: 0x3f5560, ghost: true }), Math.PI / 2); });
+  for (const s of [-1, 1]) chain(b, [x + 0.6 + s * 0.1, floor + 6.2, 4.6], [x + 0.6 + s * 1.15, floor + 2.95, 4.6], 0.12);
+  b.at([x + 0.6, floor + 0.62, 4.6], 0.22, () => engine(b));
+  for (const dx of [-0.9, 1.9]) b.at([x + dx, floor, 4.6], 0.22, () => b.box(0.4, 0.55, 1.5, { ...wood, bevel: 0.03 }));
+  // The long bench by the door, its tools on the wall, each in the outline of itself.
+  b.at([x - w + 0.75, floor, 7.4], Math.PI / 2, () => { bench(b, 4.8); b.at([0, 1.35, -0.42], 0, () => tools(b)); });
+  b.at([x + w - 0.8, floor, 7.6], -Math.PI / 2, () => bench(b, 3)); b.at([x + w - 1.2, floor, 0.4], -Math.PI / 2, () => bench(b, 2.8));
+  // Blades of propellers in a heap: they become signs, doors, shields against the sun.
+  for (let k = 0; k < 6; k++) b.at([x + w - 1.5 - 0.17 * k, floor + 0.1, 4.0 - 0.32 * k], -0.9 + 0.12 * k, () => b.sheet((u, v) => { const s = (v - 0.5) * 1.15 * Math.sin(Math.min(1, u * 0.95 + 0.1) * 2.75); return [s, u * 2.3, 0.35 * (v - 0.5) * (1 - u) + 0.1 * Math.sin(u * 3)]; }, 9, 6, 0.045, { color: tinted(b, [0xb08a4a, 0x8a6a3a, 0x7fa08a][k % 3], 0.1), kind: 'copper', wear: 0.3, ghost: k > 0 }), -0.34);
+  // Half a floor at the back: somebody sleeps over the engines.
+  b.at([x, floor + 3.7, z0 + 1.7], 0, () => { b.box(w * 2 - 0.4, 0.14, 3.2, { ...wood, bevel: 0.02 }); fence(b, Array.from({ length: 7 }, (_, k): P3 => [-w + 0.4 + (k * (w * 2 - 0.8)) / 6, 0.14, 1.5]), 0.85, wood); b.at([2.8, 0.14, -0.7], 0, () => { b.box(2.1, 0.45, 0.95, { ...wood, bevel: 0.03 }); b.at([0, 0.45, 0], 0, () => small(b, box(2, 0.2, 0.9, 0.08).uneven(0.03, 0.4, 3), { color: 0x8f3026, kind: 'cloth', wear: 0.1 }, 0.06)); }); b.at([2.6, 1.2, -1.5], 0, () => { b.box(1.2, 0.9, 0.08, { color: 0x7a4c30, kind: 'wood', bevel: 0.02 }); b.at([0, 0.12, 0.05], 0, () => b.box(1, 0.66, 0.05, { color: 0xff8a30, kind: 'lamp', glow: 0.48, bevel: 0.01 })); b.lamp([0, 0.4, 0.9], 5, 0.7); }); });
+  for (const px of [x - 4.4, x + 4.4]) balk(b, [px, floor, z0 + 3.1], [px, floor + 3.7, z0 + 3.1], 0.26, 0.26, wood);
+  b.at([x - 1.4, floor, z0 + 3.4], 0, () => { for (const s of [-0.3, 0.3]) balk(b, [s, 0, 0.9], [s, 4.4, 0], 0.08, 0.1, wood); for (let k = 1; k < 13; k++) b.at([0, k * 0.3, 0.9 - k * 0.0615], 0, () => b.box(0.6, 0.05, 0.07, { ...wood, ghost: true })); });
+  for (const px of [x - 4, x + 1.8]) b.at([px, floor, z0 + 0.7], 0, () => rack(b, 3.6, 2.4));
+  // Each lamp from its beam. Where feet and oil have passed, the floor is black.
+  for (let k = 0; k < 5; k++) { const px = x - 3.4 + k * 1.7, z = z1 - 2 - [0, 1, 0, 1, 2][k] * 3.4, y = floor + 4.5 - 0.35 * (k % 2); b.tube([[px, y, z], [px, floor + 8.1, z]], 0.02, 4, { color: 0x2c2320, kind: 'plain', ghost: true }, false); b.at([px, y, z], 0, () => shipLamp(b, 1.5, 0.75, 8)); }
+  for (const [dx, dz, r] of [[0, 8.6, 1.5], [0.3, 6.6, 1.2], [0.8, 4.2, 1.9], [-2.5, 7.6, 1]]) b.at([x + dx, floor + 0.008, dz], dx, () => b.sheet((u, v) => { const a = v * TAU, q = u * r * (0.8 + 0.25 * noise(Math.cos(a) * 1.5, Math.sin(a) * 1.5, r)); return [Math.sin(a) * q, 0, Math.cos(a) * q * 0.7]; }, 3, 20, 0.002, { color: 0x3d2a20, kind: 'wood', wear: 0, ghost: true }));
+  for (const [dx, dz] of [[-3, 8], [3, 8], [0, 2]]) b.lamp([x + dx, floor + 4, dz], 10, 0.75);
+  for (const [px, pz] of [[x + 3.4, 9.4], [x + 4.0, 8.9]] as P2[]) b.at([px, floor, pz], b.random(), () => barrel(b, 0.9, 0.34));
   b.at([x + 2.9, floor, 8.2], 0, () => coil(b, 0.5, 6, 0.045));
 }
-/** An old engine of three cylinders, open. */
-function engine(b: Builder): void {
-  const cast: Look = { color: 0x4f6b62, kind: 'metal', wear: 0.3 };
-  small(b, fuse(0.1, box(3.4, 0.8, 1.3, 0.15), box(3, 0.7, 0.9, 0.1).at(0, 0.7, 0)).uneven(0.02, 0.9, 2), cast, 0.09);
-  for (const x of [-1, 0, 1]) b.at([x, 1.35, 0], 0, () => b.lathe([[0.42, 0], [0.42, 0.7], [0.5, 0.74], [0.5, 0.84], [0.2, 0.92], [0, 0.94]], 14, { ...cast, color: x ? 0x5d7a6e : H.brass }));
-  b.at([1.95, 0.75, 0], Math.PI / 2, () => b.at([0, 0, -0.1], 0, () => b.lathe([[0.2, 0], [0.95, 0], [1, 0.05], [1, 0.2], [0.95, 0.25], [0.2, 0.25]], 22, { color: H.wine, kind: 'metal', wear: 0.35 }), Math.PI / 2));
+/** What hangs over the bench, and the paint around each: one sees at once what has been borrowed. */
+function tools(b: Builder): void {
+  b.at([0, 0.62, 0], 0, () => b.box(4.4, 1.35, 0.05, { color: 0xc9b08a, kind: 'wood', wear: 0.2, bevel: 0.01 }));
+  const iron: Look = { color: 0x4a4648, kind: 'metal', wear: 0.2, ghost: true }, haft: Look = { color: 0x9a6a40, kind: 'wood', wear: 0.2, ghost: true };
+  for (let k = 0; k < 9; k++) b.at([-1.9 + k * 0.47, 1.85, 0.06], 0, () => { const gone = k === 3 || k === 7, l = 0.55 + 0.3 * ((k * 5) % 3) / 2, turn = k % 2;
+    b.at([0, -l / 2 - 0.02, 0], 0, () => b.box(turn ? 0.36 : 0.2, l + 0.1, 0.006, { color: 0x8a3a2c, kind: 'plain', ghost: true, bevel: 0 })); if (gone) return;
+    b.tube([[0, 0.02, 0.03], [0, -l * 0.72, 0.03]], 0.022, 6, haft); if (turn) b.at([0, -l * 0.8, 0.03], 0, () => b.box(0.28, 0.12, 0.08, { ...iron, bevel: 0.015 })); else { b.tube([[0, -l * 0.7, 0.03], [0, -l, 0.03]], 0.028, 6, iron); b.tube(Array.from({ length: 8 }, (_, i): P3 => { const a = (i / 7) * 4.6 - 0.75; return [Math.cos(a) * 0.075, -l - 0.05 + Math.sin(a) * -0.075, 0.03]; }), 0.024, 5, iron); } });
 }
-function bench(b: Builder): void {
-  const wood: Look = { color: 0x8a6040, kind: 'wood', wear: 0.4 };
-  b.at([0, 0.72, 0], 0, () => b.box(2.8, 0.09, 0.85, { ...wood, bevel: 0.02 })); for (const x of [-1.25, 1.25]) for (const z of [-0.33, 0.33]) b.at([x, 0, z], 0, () => b.box(0.12, 0.72, 0.12, { ...wood, bevel: 0.015 }));
-  b.at([-0.9, 0.81, 0], 0, () => jar(b, 0.42, 0xb8744a, 'none')); b.at([0.3, 0.81, 0.1], 0.4, () => small(b, fuse(0.03, box(0.5, 0.1, 0.18, 0.03), box(0.16, 0.26, 0.2, 0.03)), { color: 0x4f6b62, kind: 'metal' }, 0.035)); b.at([0.95, 0.81, 0], 0, () => cone(b, 0.2, 0.16, 0x9a6a4a));
-  b.at([0.2, 2.05, 0], 0, () => shipLamp(b, 1.1, 1, 5));
+/** An old engine of three cylinders, one side open: rods, a crank, a flywheel with its spokes. */
+function engine(b: Builder): void {
+  const cast: Look = { color: 0x4f6b62, kind: 'metal', wear: 0.12 }, bright: Look = { color: 0xb9ada0, kind: 'metal', wear: 0.08, ghost: true };
+  small(b, carve(0.05, fuse(0.08, box(3.4, 0.5, 1.4, 0.12), box(3.1, 1.5, 1, 0.12)), box(2.7, 0.86, 1.2, 0.1).at(0, 0.42, 0.7)).uneven(0.015, 0.9, 2), cast, 0.08);
+  b.tube([[-1.75, 0.8, 0.1], [2.1, 0.8, 0.1]], 0.085, 8, bright);
+  for (const [x, a] of [[-0.95, 0.3], [0, 2.4], [0.95, 4.5]]) { const y = 0.8 + 0.24 * Math.cos(a), z = 0.1 + 0.24 * Math.sin(a); b.at([x, (0.8 + y) / 2 - 0.2, (0.1 + z) / 2], 0, () => b.box(0.14, 0.44, 0.3, { ...bright, color: 0x8a7a6c, bevel: 0.03 })); b.tube([[x, y, z], [x, 1.62, 0.1]], 0.055, 7, bright); b.at([x, 1.48, 0], 0, () => { b.lathe([[0.4, 0], [0.4, 0.72], [0.48, 0.76], [0.48, 0.88], [0.2, 0.96], [0, 0.98]], 16, { ...cast, color: x ? 0x5d7a6e : H.brass }); for (let k = 0; k < 6; k++) { const q = (k / 6) * TAU; b.at([Math.cos(q) * 0.42, 0.88, Math.sin(q) * 0.42], 0, () => b.lathe([[0.04, 0], [0.04, 0.05], [0, 0.06]], 6, { ...bright, fine: true })); } b.tube([[0, 0.7, -0.42], [0, 0.7, -0.62], [0, -0.1, -0.7]], 0.07, 7, { color: H.brass, kind: 'copper', ghost: true }); }); }
+  b.tube([[-1.3, 1.38, -0.7], [1.3, 1.38, -0.7], [1.75, 1.38, -0.7], [1.75, 2.1, -0.7]], 0.1, 8, { color: H.brass, kind: 'copper', ghost: true });
+  b.at([2.1, 0.8, 0.1], Math.PI / 2, () => { b.tube(Array.from({ length: 29 }, (_, k): P3 => [Math.cos((k / 28) * TAU) * 0.95, Math.sin((k / 28) * TAU) * 0.95, 0]), 0.1, 7, { color: H.wine, kind: 'metal', wear: 0.12 }, false); for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU; b.tube([[0, 0, 0], [Math.cos(a) * 0.9, Math.sin(a) * 0.9, 0]], 0.05, 6, { color: H.wine, kind: 'metal', wear: 0.12, ghost: true }, false); } b.at([0, 0, -0.14], 0, () => b.lathe([[0.18, 0], [0.18, 0.28], [0, 0.3]], 12, bright), Math.PI / 2); });
+}
+function bench(b: Builder, w = 2.8): void {
+  const wood: Look = { color: 0x8a6040, kind: 'wood', wear: 0.2 }, h = w / 2 - 0.15;
+  b.at([0, 0.72, 0], 0, () => b.box(w, 0.1, 0.85, { ...wood, bevel: 0.02 })); for (const x of w > 3.5 ? [-h, 0, h] : [-h, h]) for (const z of [-0.33, 0.33]) b.at([x, 0, z], 0, () => b.box(0.12, 0.72, 0.12, { ...wood, bevel: 0.015 })); b.at([0, 0.2, 0], 0, () => b.box(w - 0.2, 0.05, 0.7, { ...wood, bevel: 0.01 }));
+  for (let x = -h + 0.3, k = 0; x < h; x += b.between(0.55, 0.95), k++) { b.at([x, 0.82, b.between(-0.12, 0.15)], b.random(), () => { const what = (k * 7 + Math.round(w)) % 5; if (what === 0) jar(b, 0.4, 0xb8744a, 'none'); else if (what === 1) small(b, fuse(0.03, box(0.5, 0.1, 0.18, 0.03), box(0.16, 0.26, 0.2, 0.03)), { color: 0x4f6b62, kind: 'metal' }, 0.035); else if (what === 2) cone(b, 0.2, 0.14, 0x9a6a4a); else if (what === 3) b.lathe([[0.1, 0], [0.22, 0], [0.22, 0.09], [0.1, 0.09]], 14, { color: H.brass, kind: 'copper', ghost: true }); else b.box(0.4, 0.22, 0.28, { ...wood, color: 0x8f3026, bevel: 0.02, ghost: true }); }); if (k % 2) b.at([x, 0.25, 0], k, () => b.box(0.45, 0.32, 0.36, { ...wood, color: tinted(b, 0xa5733f, 0.1), bevel: 0.015, ghost: true })); }
+  b.at([w * 0.2, 2.0, 0.1], 0, () => { b.tube([[0, 0, 0], [0, 0.8, 0], [0, 1.1, -0.3]], 0.02, 4, { color: 0x2c2320, kind: 'plain', ghost: true }, false); shipLamp(b, 1, 0.6, 4.5); });
 }
 /** Shelves and what waits on them. */
 export function rack(b: Builder, w = 3, h = 2.4): void {
@@ -257,7 +286,7 @@ export function decks(b: Builder): void {
 // --- What it stands on ------------------------------------------------------------------------------------------
 
 /** m, under the keel: the ground there. */
-const foot = (x: number, z: number) => harbourLand(...aboard(x, z)) - CARGO.keel;
+const foot = (x: number, z: number) => bedLevel(...aboard(x, z)) - CARGO.keel;
 const PROP: Look = { color: 0x9a5a34, kind: 'wood', wear: 0.24 };
 /** Four posts that lean toward one another, crossed on their four sides: what holds a ship when the sea stops doing it. */
 function tower(b: Builder, x: number, z: number, side: number): void {

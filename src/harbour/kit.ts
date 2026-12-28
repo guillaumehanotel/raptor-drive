@@ -220,3 +220,21 @@ export { box, capsule, carve, curve, ellipsoid, fuse, lathe, noise, outline, rec
 export type { P2, P3 };
 /** Rock: larger cells, no care for small light. */
 export const smoothClay = (b: Builder, shape: Shape, tone: Tone, cell: number) => b.clay(shape, tone, { cell, error: cell * 0.09, floor: -0.3, care: 0.5, bump: 0.2 });
+
+const KINDS = ['plaster', 'metal', 'wood', 'glass', 'stone', 'cloth', 'lamp', 'plain', 'water', 'brick', 'paving', 'copper', 'terracotta', 'rock', 'sand', 'straw'];
+/** A surface worked out point by point, seen from one side only (where du × dv points): sharp wherever it bends by more than `crease` (cosine). `null`: no surface there. */
+export function relief(b: Builder, nu: number, nv: number, at: (i: number, j: number) => { p: P3; color: number; open?: number }, { kind = 'rock' as NonNullable<Look['kind']>, crease = 0.8, wear = 0, solid = true } = {}): void {
+  const step = b.far ? 2 : 1, us = Array.from({ length: Math.ceil(nu / step) + 1 }, (_, k) => Math.min(nu, k * step)), vs = Array.from({ length: Math.ceil(nv / step) + 1 }, (_, k) => Math.min(nv, k * step)), w = us.length, pts = vs.flatMap((j) => us.map((i) => at(i, j)));
+  const flat: number[][] = [], soft = pts.map(() => [0, 0, 0]), quads: number[][] = [], tone = new THREE.Color();
+  for (let j = 0; j + 1 < vs.length; j++) for (let i = 0; i + 1 < w; i++) {
+    const q = [j * w + i, j * w + i + 1, (j + 1) * w + i + 1, (j + 1) * w + i], [a, c, d, e] = q.map((k) => pts[k].p), x1 = d[0] - a[0], y1 = d[1] - a[1], z1 = d[2] - a[2], x2 = e[0] - c[0], y2 = e[1] - c[1], z2 = e[2] - c[2], n = [y1 * z2 - z1 * y2, z1 * x2 - x1 * z2, x1 * y2 - y1 * x2], l = Math.hypot(...n);
+    if (l < 1e-5) continue;
+    quads.push(q); flat.push(n.map((v) => v / l)); for (const k of q) for (let c0 = 0; c0 < 3; c0++) soft[k][c0] += n[c0];
+  }
+  for (const n of soft) { const l = Math.hypot(...n) || 1; for (let c = 0; c < 3; c++) n[c] /= l; }
+  const out = { position: [] as number[], normal: [] as number[], tint: [] as number[], traits: [] as number[], cavity: [] as number[], index: [] as number[], marks: [0], root: [] as number[], count: 0 }, shared = new Map<number, number>(), piece = b.random();
+  const put = (k: number, n: number[]) => { const { p, color, open = 1 } = pts[k]; tone.setHex(color).convertLinearToSRGB(); out.position.push(...p); out.normal.push(...n); out.tint.push(tone.r, tone.g, tone.b, wear); out.traits.push(KINDS.indexOf(kind) / 16, 0, 0, piece); out.cavity.push(open); return out.count++; };
+  quads.forEach((q, f) => { const n = flat[f], id = q.map((k) => { const s = soft[k]; if (s[0] * n[0] + s[1] * n[1] + s[2] * n[2] < crease) return put(k, n); let one = shared.get(k); if (one === undefined) shared.set(k, one = put(k, s)); return one; }); out.index.push(id[0], id[1], id[2], id[0], id[2], id[3]); });
+  const none = { position: [], normal: [], tint: [], traits: [], cavity: [], index: [], marks: [], root: [], count: 0 };
+  b.paste({ solid: out, plants: none, hull: solid ? { position: pts.flatMap(({ p }) => p), index: quads.flatMap(([a, c, d, e]) => [a, c, d, a, d, e]) } : { position: [], index: [] }, lamps: [] });
+}

@@ -1,5 +1,5 @@
 // Prints the old road map of the first canton from its real land (src/atlas/workshop.ts): node tools/build-atlas.mjs
-// Half a minute; writes public/atlas/canton.webp and cover.webp. To run again after tools/build-canton.mjs.
+// Half a minute; writes public/atlas/canton.webp, cover.webp and table.webp (`table` or `cover` after the name: only that one). To run again after tools/build-canton.mjs.
 import { mkdir, mkdtemp, readFile, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,11 +11,12 @@ import { build } from 'vite';
 const start = performance.now(), say = (line) => console.log(`${((performance.now() - start) / 1000).toFixed(1).padStart(6)} s  ${line}`);
 const outDir = await mkdtemp(join(tmpdir(), 'raptor-atlas-'));
 await build({ configFile: false, logLevel: 'error', publicDir: false, ssr: { noExternal: true }, build: { ssr: 'src/atlas/workshop.ts', outDir, minify: false, rollupOptions: { output: { entryFileNames: 'workshop.mjs' } } } });
-const { CantonLand, open, print, cover, W, H } = await import(pathToFileURL(join(outDir, 'workshop.mjs')).href);
+const { CantonLand, open, print, cover, bonnet, TABLE, W, H } = await import(pathToFileURL(join(outDir, 'workshop.mjs')).href);
 await mkdir('public/atlas', { recursive: true });
 await mkdir('bench-results/atlas', { recursive: true });
 const raw = { width: W, height: H, channels: 4 };
-if (process.argv[2] !== 'cover') {
+const only = process.argv[2];
+if (!only) {
   const land = new CantonLand(open(new Uint8Array(gunzipSync(await readFile('public/canton/land.bin'))), JSON.parse(await readFile('public/canton/roads.json', 'utf8'))));
   say('relief lu');
   const { base, svg, wear } = print(land);
@@ -30,7 +31,11 @@ if (process.argv[2] !== 'cover') {
   await sharp(Buffer.from(out), { raw }).webp({ quality: Number(process.env.Q ?? 74), alphaQuality: 60, effort: 6 }).toFile('public/atlas/canton.webp');
   say(`public/atlas/canton.webp, ${W} × ${H}, ${((await stat('public/atlas/canton.webp')).size / 1e3).toFixed(0)} ko`);
 }
-if (cover) {
+if (!only || only === 'table') {
+  await sharp(Buffer.from(bonnet()), { raw: { width: TABLE.w, height: TABLE.h, channels: 3 } }).blur(1.6).webp({ quality: 62, effort: 6 }).toFile('public/atlas/table.webp');
+  say(`public/atlas/table.webp, ${((await stat('public/atlas/table.webp')).size / 1e3).toFixed(0)} ko`);
+}
+if (!only || only === 'cover') {
   await sharp(Buffer.from(cover())).webp({ quality: 80, effort: 6 }).toFile('public/atlas/cover.webp');
   say(`public/atlas/cover.webp, ${((await stat('public/atlas/cover.webp')).size / 1e3).toFixed(0)} ko`);
 }

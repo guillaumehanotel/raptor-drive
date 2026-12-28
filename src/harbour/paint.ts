@@ -1,0 +1,194 @@
+import * as THREE from 'three';
+import { link, receiveVolume, type Mood } from '../architecture/material';
+import { CLOUD_SHADE_GLSL } from '../clouds';
+import { dimSun } from '../ground';
+import type { Packs } from '../architecture/clay/pack';
+import { smoothstep } from '../noise';
+
+/** What the lamps of the harbour throw on a surface: amber, never orange. The town's own floors, the shine of its stones, the halo of its lamps. */
+const AMBER = 'vec3(1.0, 0.55, 0.235)';
+/** Shared by every material of the harbour: what the salt sends back under the hulls at nightfall. */
+const BOUNCE = 'vec3(0.225, 0.175, 0.33)';
+export const GLINTS = 8;
+/** The nearest lamps: where, and how strong. */
+export const shine = { uGlints: { value: Array.from({ length: GLINTS }, () => new THREE.Vector4()) } };
+
+/** The paint of the towns, with the light of this one: softer lamps, a violet shade that is never black, a finer weave. */
+export function tame(material: THREE.Material, name: string): void {
+  const before = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replaceAll('vec3(1.0, 0.44, 0.12)', AMBER)
+      .replace('vec4(CLOTH, 0.42, 0.42, 0.6)', 'vec4(CLOTH, 0.15, 0.15, 0.3)')
+      .replace('#include <opaque_fragment>', `outgoingLight += diffuseColor.rgb * ${BOUNCE} * max(0.0, uPower - 0.22) * (1.0 - around.z) * (1.0 - 0.6 * min(1.0, around.w * around.w * 2.0));\n#include <opaque_fragment>`);
+  };
+  material.customProgramCacheKey = () => `jpl-${name}-harbour`;
+}
+
+const pictures = new Map<string, THREE.Texture>();
+/** One of the pictures of tools/art/harbour-grounds.mjs. It says nothing until it is there. */
+function picture(name: string): THREE.IUniform<THREE.Texture> {
+  let one = pictures.get(name);
+  if (!one) {
+    one = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}textures/harbour/${name}.webp`);
+    one.wrapS = one.wrapT = THREE.RepeatWrapping; one.anisotropy = 8; one.colorSpace = THREE.NoColorSpace;
+    pictures.set(name, one);
+  }
+  return { value: one };
+}
+
+/** A floor whose colour, normal and shine are worked out in `paint` (GLSL: sets `paint`, `lean`, `rough`, `shut`, `gloss`). */
+function floor(mood: Mood, name: string, pictured: string, head: string, paint: string): THREE.MeshStandardMaterial {
+  const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
+  material.defines!.LAMPLIT = 1;
+  material.onBeforeCompile = (shader) => {
+    link(shader, mood);
+    Object.assign(shader.uniforms, shine, { uForm: picture(`${pictured}.form`), uTone: picture(`${pictured}.tone`) });
+    shader.vertexShader = `attribute vec4 lay;\nattribute vec4 set;\nvarying vec4 vLay;\nvarying vec4 vSet;\nvarying vec3 vFloor;\nvarying float vCloud;\n${CLOUD_SHADE_GLSL}\n${shader.vertexShader}`
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vLay = lay; vSet = set;\n vFloor = (modelMatrix * vec4(position, 1.0)).xyz;\n vCloud = cloudShade(vFloor.xz);');
+    shader.fragmentShader = dimSun(`varying vec4 vLay;\nvarying vec4 vSet;\nvarying vec3 vFloor;\nvarying float vCloud;\nuniform sampler2D uNoise, uForm, uTone;\nuniform vec4 uGlints[${GLINTS}];\nuniform vec3 uSand;\n${head}\n${shader.fragmentShader}`
+      .replace('#include <alphatest_fragment>', `
+        vec3 paint = vec3(0.5), lean = vec3(0.0); float rough = 0.95, shut = 1.0, gloss = 0.0;
+        vec4 broad = texture2D(uNoise, vFloor.xz * 0.027), fine = texture2D(uNoise, vFloor.xz * 0.21), wide = texture2D(uNoise, vFloor.zx * 0.0071 + 0.3);
+        float floorAway = length(vViewPosition);
+        ${paint}
+        diffuseColor.rgb = paint;
+        #include <alphatest_fragment>`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(rough, 0.12, 1.0);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n vec3 floorUp = inverseTransformDirection(normal, viewMatrix);\n floorUp = normalize(floorUp + lean * (1.0 - 0.45 * MOONISH));\n normal = normalize((viewMatrix * vec4(floorUp, 0.0)).xyz);')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        reflectedLight.indirectDiffuse *= mix(vec3(0.5, 0.42, 0.42), vec3(1.0), shut);
+        reflectedLight.directDiffuse *= mix(0.6, 1.0, shut);`), 'vCloud');
+    receiveVolume(shader, mood);
+    shader.fragmentShader = shader.fragmentShader.replaceAll('vec3(1.0, 0.44, 0.12)', AMBER).replace('#include <opaque_fragment>', `
+      outgoingLight += diffuseColor.rgb * ${BOUNCE} * max(0.0, uPower - 0.22) * (1.0 - around.z) * 0.8;
+      if (gloss > 0.01) {
+        vec3 seen = normalize(cameraPosition - vFloor); float glance = pow(1.0 - clamp(dot(seen, floorUp), 0.0, 1.0), 5.0);
+        // The sky lies on what is polished, and each lamp leaves a long streak there.
+        outgoingLight += irradiance * RECIPROCAL_PI * around.z * gloss * (0.05 + 0.5 * glance) * (1.0 - rough);
+        float a2 = rough * rough * rough * rough; vec3 streak = vec3(0.0);
+        for (int k = 0; k < ${GLINTS}; k++) {
+          vec3 to = uGlints[k].xyz - vFloor; float d2 = dot(to, to); to *= inversesqrt(d2);
+          vec3 between = normalize(to + seen); float nh = clamp(dot(floorUp, between), 0.0, 1.0), q = nh * nh * (a2 - 1.0) + 1.0;
+          streak += vec3(1.0, 0.5, 0.17) * uGlints[k].w * a2 / (q * q) * (0.04 + 0.96 * pow(1.0 - clamp(dot(seen, between), 0.0, 1.0), 5.0)) * max(0.0, dot(floorUp, to)) / (1.0 + 0.045 * d2);
+        }
+        outgoingLight += min(streak * gloss * max(0.0, uPower - 0.22), vec3(1.4, 0.8, 0.34));
+      }
+      #include <opaque_fragment>`);
+  };
+  material.customProgramCacheKey = () => `jpl-harbour-${name}`;
+  return material;
+}
+
+/**
+ * The road: thin flat stones, polished where one walks. `set`: place along and across the road in tiles of 8 m, then the way of the road (x, z).
+ * `lay`: salt that laps over them, polish, damp, wheels.
+ */
+export const pavingMaterial = (mood: Mood) => floor(mood, 'paving', 'flags', '', `
+  vec2 dx = dFdx(vSet.xy), dy = dFdy(vSet.xy), at = vSet.xy;
+  vec3 form = textureGrad(uForm, at, dx, dy).rgb, tone = textureGrad(uTone, at, dx, dy).rgb;
+  vec2 slope = form.xy * 2.0 - 1.004; float body = 1.0 - tone.b;
+  vec3 along = vec3(vSet.z, 0.0, vSet.w), across = vec3(vSet.w, 0.0, -vSet.z);
+  lean = (along * slope.x + across * slope.y) * 0.5;
+  // Three quarries: mauve, brown, grey.
+  vec3 stones = tone.g < 0.42 ? vec3(0.27, 0.196, 0.178) : tone.g < 0.78 ? vec3(0.325, 0.23, 0.178) : vec3(0.235, 0.198, 0.205);
+  stones *= mix(1.0, tone.r * 2.0, 1.5) * (0.82 + 0.36 * broad.g) * mix(vec3(0.95, 0.98, 1.06), vec3(1.07, 1.0, 0.92), wide.g);
+  float polish = clamp(vLay.y + 0.3 * (broad.r - 0.5), 0.0, 1.0);
+  stones = mix(stones, stones * 1.14 + 0.012, polish * 0.6);
+  float filled = smoothstep(0.34, 0.6, 0.5 * broad.r + 0.3 * fine.g + 0.32 * vLay.x + 0.16);
+  vec3 joint = mix(vec3(0.075, 0.05, 0.047), uSand * vec3(0.5, 0.45, 0.46), filled);
+  paint = mix(joint, stones, body);
+  shut = mix(mix(0.35, 0.8, filled), 1.0, body);
+  gloss = body * (0.35 + 0.9 * polish);
+  rough = mix(0.95, mix(0.56, 0.3, polish) + 0.16 * (fine.g - 0.5) + 0.12 * (tone.g - 0.5), body);
+  // Salt comes over the edges and settles in what is low.
+  float cover = smoothstep(form.z - 0.1, form.z + 0.16, vLay.x * 1.5 - 0.28 + 0.4 * (fine.g - 0.5) + 0.25 * (broad.r - 0.5));
+  paint = mix(paint, uSand * (0.86 + 0.24 * fine.g) * mix(vec3(1.0, 0.94, 0.93), vec3(1.0), broad.g), cover);
+  lean *= 1.0 - 0.75 * cover; gloss *= 1.0 - cover; rough = mix(rough, 1.0, cover); shut = mix(shut, 1.0, cover);
+  paint *= 1.0 - 0.35 * vLay.w * (1.0 - cover);
+`);
+
+/** The bed of the sea. `lay`: plates of dry salt, damp, trodden earth, ruts of wheels. `set`: x how much it is there at all, y fresh salt blown in, z and w the way of the ruts. */
+export const saltMaterial = (mood: Mood) => floor(mood, 'salt', 'salt', '', `
+  if (vSet.x < 0.5 + 0.5 * (fine.g - 0.5)) discard;
+  // Two lots of plates, larger and smaller, that meet along a line.
+  float lot = texture2D(uNoise, vFloor.xz * 0.011 + 0.45).r - 0.5; bool small = lot > 0.0;
+  mat2 turn = small ? mat2(0.86, 0.5, -0.5, 0.86) : mat2(1.0, 0.0, 0.0, 1.0);
+  float size = small ? 0.152 : 0.083;
+  vec2 dx = dFdx(vFloor.xz), dy = dFdy(vFloor.xz), at = turn * vFloor.xz * size;
+  vec3 form = textureGrad(uForm, at, turn * dx * size, turn * dy * size).rgb, tone = textureGrad(uTone, at, turn * dx * size, turn * dy * size).rgb;
+  vec2 slope = (form.xy * 2.0 - 1.004) * turn;
+  float plates = clamp(vLay.x, 0.0, 1.0), damp = smoothstep(0.35, 0.65, vLay.y + 0.35 * (broad.r - 0.5) + 0.2 * (fine.g - 0.5)), trod = smoothstep(0.25, 0.7, vLay.z + 0.3 * (fine.g - 0.5) + 0.25 * (broad.g - 0.5)), rut = vLay.w, blown = smoothstep(0.35, 0.7, vSet.y + 0.3 * (fine.g - 0.5));
+  plates *= (1.0 - 0.85 * trod) * (1.0 - 0.9 * blown) * (1.0 - rut);
+  float open = tone.b * smoothstep(0.12, 0.5, plates), curl = max(0.0, form.z - 0.56) * 2.4 * plates;
+  vec3 dry = mix(vec3(0.74, 0.655, 0.6), vec3(0.86, 0.8, 0.75), tone.g) * (0.72 + 0.56 * tone.r) * (0.86 + 0.28 * broad.g);
+  vec3 wet = vec3(0.36, 0.28, 0.285) * (0.66 + 0.7 * tone.r) * (0.85 + 0.3 * broad.g), earth = mix(vec3(0.5, 0.33, 0.21), vec3(0.62, 0.45, 0.32), fine.g) * (0.8 + 0.4 * broad.r);
+  paint = mix(dry, wet, damp * 0.88);
+  // The rims have dried first: white, over damp or dry.
+  paint = mix(paint, vec3(0.9, 0.85, 0.81), clamp(curl * 1.5, 0.0, 0.8));
+  paint = mix(paint, earth, trod * 0.78);
+  paint = mix(paint, mix(vec3(0.2, 0.13, 0.115), vec3(0.33, 0.24, 0.23), broad.r), open * (0.85 - 0.45 * blown));
+  paint = mix(paint, uSand * (0.88 + 0.22 * fine.g), blown);
+  paint *= 1.0 - 0.34 * smoothstep(0.3, 0.8, rut) + 0.12 * smoothstep(0.05, 0.25, rut) * (1.0 - smoothstep(0.25, 0.5, rut));
+  float ripple = sin(dot(vFloor.xz, vec2(4.1, 7.3)) + 5.0 * broad.r + 2.0 * fine.r), tread = sin(dot(vFloor.xz, vSet.zw) * 34.0) * smoothstep(0.45, 0.8, rut);
+  lean = vec3(slope.x, 0.0, slope.y) * (1.25 * max(plates, 0.12)) + vec3(0.49, 0.0, 0.87) * ripple * 0.1 * blown * (1.0 - smoothstep(14.0, 30.0, floorAway)) + vec3(vSet.z, 0.0, vSet.w) * tread * 0.22 * (1.0 - smoothstep(9.0, 20.0, floorAway));
+  lean += vec3(broad.g - 0.5, 0.0, texture2D(uNoise, vFloor.zx * 0.19 + 0.2).g - 0.5) * 0.24;
+  shut = 1.0 - 0.6 * open; gloss = damp * 0.75 * (1.0 - trod) * (1.0 - blown) * (1.0 - open) * (1.0 - clamp(curl, 0.0, 1.0));
+  rough = mix(0.96, 0.4 + 0.2 * fine.g, gloss);
+`);
+
+/** The heart of each lamp of a part: what is painted as a flame, wherever it hangs. */
+export interface Flame { x: number; y: number; z: number; r: number }
+/** Adds to `to` the lamps drawn in a mesh. `seen`: pieces of one model share their points. */
+export function flames(from: THREE.BufferGeometry | Packs, place: THREE.Matrix4, to: Flame[], seen?: Set<ArrayLike<number>>): void {
+  const [raw, at] = 'attributes' in from ? [from.attributes.traits?.array as ArrayLike<number> | undefined, from.attributes.position.array] : [from.traits, from.position];
+  if (!raw || seen?.has(at)) return;
+  seen?.add(at);
+  const v = new THREE.Vector3(), found = new Map<number, Flame & { n: number; low: number; high: number }>();
+  for (let k = 0; k < raw.length / 4; k++) {
+    if (raw[k * 4] < 92 || raw[k * 4] > 100 || raw[k * 4 + 1] < 128) continue; // KIND.lamp
+    v.set(at[k * 3], at[k * 3 + 1], at[k * 3 + 2]).applyMatrix4(place);
+    const i = Math.round(v.x / 0.5), j = Math.round(v.y / 0.7), l = Math.round(v.z / 0.5); let one;
+    for (let q = 0; q < 27 && !one; q++) { const near = found.get(key(i + (q % 3) - 1, j + (Math.floor(q / 3) % 3) - 1, l + Math.floor(q / 9) - 1)); if (near && Math.hypot(near.x / near.n - v.x, near.y / near.n - v.y, near.z / near.n - v.z) < 0.42) one = near; }
+    if (!one) found.set(key(i, j, l), one = { x: 0, y: 0, z: 0, r: 0, n: 0, low: Infinity, high: -Infinity });
+    one.x += v.x; one.y += v.y; one.z += v.z; one.n++; one.low = Math.min(one.low, v.y); one.high = Math.max(one.high, v.y);
+  }
+  for (const { x, y, z, n, low, high } of found.values()) to.push({ x: x / n, y: y / n, z: z / n, r: Math.min(0.4, (high - low) / 2) });
+}
+const key = (i: number, j: number, l: number) => ((i + 1024) * 2048 + j + 1024) * 2048 + l + 1024;
+
+/** A soft glow around each lamp: one drawing for all of them. */
+export function halos(list: readonly Flame[], mood: Mood): THREE.Points {
+  const g = new THREE.BufferGeometry(), at = new Float32Array(list.length * 3), size = new Float32Array(list.length);
+  list.forEach(({ x, y, z, r }, k) => { at.set([x, y, z], k * 3); size[k] = 0.55 + r * 7.5; });
+  g.setAttribute('position', new THREE.BufferAttribute(at, 3)); g.setAttribute('size', new THREE.BufferAttribute(size, 1));
+  const material = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uPower: mood.uniforms.uPower, uTall: { value: 900 } },
+    vertexShader: `attribute float size; uniform float uPower, uTall; varying float vFade;
+      void main() { vec4 eye = modelViewMatrix * vec4(position, 1.0); float away = -eye.z; eye.xyz *= 1.0 - min(0.5, 0.35 / max(away, 0.1)); gl_Position = projectionMatrix * eye;
+        gl_PointSize = min(420.0, size * uTall * projectionMatrix[1][1] * 0.5 / max(0.1, away)); vFade = max(0.0, uPower - 0.3) * smoothstep(0.6, 2.5, away) * smoothstep(230.0, 25.0, away); if (vFade <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
+    fragmentShader: `varying float vFade; void main() { float d = length(gl_PointCoord - 0.5) * 2.0, v = max(0.0, 1.0 - d); gl_FragColor = vec4(vec3(1.0, 0.52, 0.18) * (v * v * v * 0.3 + pow(v, 9.0) * 0.4) * vFade, 1.0);\n#include <colorspace_fragment>\n }` });
+  const points = new THREE.Points(g, material); points.frustumCulled = false; points.renderOrder = 6;
+  points.onBeforeRender = (renderer) => { material.uniforms.uTall.value = renderer.domElement.height; };
+  return points;
+}
+/** The lamps that shine on the stones: those nearest to the eye. Looks again only when it has moved. */
+export class Glints {
+  private readonly from = new THREE.Vector3(1e9, 0, 0);
+  private readonly far = new Float32Array(GLINTS + 1);
+  private readonly best = new Int32Array(GLINTS + 1);
+  constructor(private readonly list: readonly Flame[]) {}
+  update({ x, y, z }: THREE.Vector3): void {
+    const { from, far, best, list } = this;
+    if ((x - from.x) ** 2 + (y - from.y) ** 2 + (z - from.z) ** 2 < 0.09) return;
+    from.set(x, y, z); far.fill(1e9); best.fill(-1);
+    for (let k = 0; k < list.length; k++) {
+      const one = list[k]; if (one.r < 0.09) continue;
+      let d = Math.hypot(one.x - x, one.z - z), n = GLINTS; if (d >= far[n]) continue;
+      while (n > 0 && far[n - 1] > d) { far[n] = far[n - 1]; best[n] = best[n - 1]; n--; }
+      far[n] = d; best[n] = k;
+    }
+    // The ninth sets where the light of the eighth has died: none of them pops.
+    const last = Math.min(70, far[GLINTS]);
+    for (let k = 0; k < GLINTS; k++) { const one = best[k] < 0 ? null : list[best[k]], to = shine.uGlints.value[k]; if (one) to.set(one.x, one.y, one.z, 3.2 * Math.min(1.6, one.r / 0.14) * smoothstep(last, last * 0.6, far[k])); else to.set(0, -100, 0, 0); }
+  }
+}

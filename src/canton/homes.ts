@@ -17,9 +17,10 @@ export async function home({ stage, site, canton, frame }: Kit): Promise<Near> {
 }
 
 /** Les Trois-Gouttes: dry until somebody brings its water back. Its work is kept, and the sand goes down on the land too. */
-export async function threeDrops({ stage, canton, gear, memory, frame }: Kit): Promise<Near> {
+export async function threeDrops({ stage, canton, mason, gear, memory, frame }: Kit): Promise<Near> {
   const { country: { land, crew }, ground } = canton;
   if (!gear) throw new Error('Les Trois-Gouttes ne se bâtissent pas sans les outils de Pete');
+  const at = new THREE.Vector3(land.court.at.x, land.court.at.y, land.court.at.z), { heading } = land.court, walls = await mason.walls('relay', at, heading, 0.1);
   await frame();
   // It was written for a story it never leaves: what it hangs on the hands and on the belt of Pete is noted, to be taken back.
   const actions: Action[] = [], aims: Parameters<Belt['aim']>[0][] = [], { belt } = gear;
@@ -27,11 +28,11 @@ export async function threeDrops({ stage, canton, gear, memory, frame }: Kit): P
   const own: Belt = Object.create(belt, { aim: { value: (one: Parameters<Belt['aim']>[0]) => { aims.push(one); return belt.aim(one); } } });
   let made: Relay | null = null;
   const relay = made = new Relay(arena, {
-    site: { at: new THREE.Vector3(land.court.at.x, land.court.at.y, land.court.at.z), heading: land.court.heading }, ...gear, belt: own, key: 'jpl-canton-relay',
+    site: { at, heading }, walls, ...gear, belt: own, key: 'jpl-canton-relay',
     refresh: (x, z, radius) => { const relay = made; if (!relay) return; land.sand = relay.sand; crew.tell({ kind: 'sand', sand: relay.sand }); ground.refresh(x, z, radius); },
     onChange: (state) => memory.set('state', state),
   });
   if (relay.sand !== land.sand) { land.sand = relay.sand; crew.tell({ kind: 'sand', sand: relay.sand }); ground.refresh(land.court.at.x, land.court.at.z, 64); }
   await relay.bake();
-  return { dispose: () => { for (const one of actions) stage.actions.remove(one); for (const one of aims) belt.forget(one); stage.remove(relay); } };
+  return { dispose: () => { gear.objective?.set(''); for (const one of actions) stage.actions.remove(one); for (const one of aims) belt.forget(one); stage.remove(relay); } };
 }

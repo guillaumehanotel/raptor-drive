@@ -101,19 +101,23 @@ export interface Plating {
   thick?: number;
   /** 0..1, the old line of the sea, m from the keel: salt on it. */
   tide?: number;
+  /** Long strakes like those of a yard: the foot of each comes out over the one below, m; one paint from end to end, worked out at each point. */
+  lap?: number;
+  /** Plates of another colour, where a repair was made: m from the stem, m from the keel. */
+  patches?: readonly (readonly [x: number, y: number, color: number])[];
   /** Only this length of the ship, shares of it. */
   span?: [number, number];
 }
 const RUST = [0.2, 0.075, 0.035];
 /** Plates over the lines, the strakes in and out by turns, joints never in line. */
-export function plate(b: Builder, hull: Hull, { strakes, each, paint, weeps = [], gaps = [], gone, rivets, wear = 0.18, inside = 0x4a2a24, sides = [1, -1], fine = 1, thick = 0.035, tide, span = [-1, 2] }: Plating): void {
+export function plate(b: Builder, hull: Hull, { strakes, each, paint, weeps = [], gaps = [], gone, rivets, wear = 0.18, inside = 0x4a2a24, sides = [1, -1], fine = 1, thick = 0.035, tide, span = [-1, 2], lap = 0, patches = [] }: Plating): void {
   const { long } = hull.form, count = Math.max(2, Math.round(long / each)), hue = (c: number) => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255];
   for (const side of sides) for (let row = 0; row < strakes; row++) {
     const u0 = row / strakes, u1 = (row + 1) / strakes, shift = [0, 0.5, 0.25, 0.72][row % 4];
     for (let k = -1; k < count; k++) {
       const a = clamp((k + shift) / count), c = clamp((k + 1 + shift) / count);
       if (c - a < 0.004) continue;
-      const tone = 1 + b.between(-0.13, 0.13), warm = b.between(-0.05, 0.05), mended = b.random() < 0.035, own = wear + b.between(-0.08, 0.14) + (mended ? -0.1 : 0), lost = b.random(), bow = b.between(-0.5, 0.5);
+      const tone = 1 + b.between(-0.13, 0.13) * (lap ? 0.22 : 1), warm = b.between(-0.05, 0.05) * (lap ? 0.4 : 1), mended = b.random() < 0.035 && !lap, own = lap ? wear : wear + b.between(-0.08, 0.14) + (mended ? -0.1 : 0), lost = b.random(), bow = b.between(-0.5, 0.5);
       if ((a + c) / 2 < span[0] || (a + c) / 2 >= span[1]) continue;
       if (gone && lost < gone((a + c) / 2, (u0 + u1) / 2, side)) continue;
       // What is left of the plate around an opening.
@@ -132,20 +136,20 @@ export function plate(b: Builder, hull: Hull, { strakes, each, paint, weeps = []
         if (q - p < 0.002 || s - r < 0.004) continue;
         const middle = hull.at((p + q) / 2, (r + s) / 2), x0 = hull.at(p, r)[0], x1 = hull.at(q, r)[0], y0 = hull.at(p, r)[1], y1 = hull.at(p, s)[1], wet = weeps.some((w) => w.x + w.wide > x0 && w.x - w.wide < x1 && w.y > y0 && w.y - w.long < y1);
         const ends = Math.min(p, 1 - q) < 0.16, turn = r < 0.55 && s > 0.25, nu = Math.max(1, Math.round((wet ? 11 : ends ? 5 : 2) * fine)), nv = Math.max(1, Math.round((wet ? 4 : turn ? 3 : 2) * fine));
-        const base = hue(mended ? [0x9a4a34, 0x6b4a3a, 0x8d5a46][Math.floor(b.random() * 3)] : paint((r + s) / 2, middle[0])), out = (row % 2 ? 0.032 : 0) + 0.012, g = -0.012 / each;
-        const place = (t: number, u: number): P3 => { const x = t * long, dent = 0.045 * noise(x * 0.33, u * 9, side * 3 + 7) + 0.02 * noise(x * 1.1, u * 24, side + 1) + bow * 0.02; return hull.at(t, u, side, out + dent); };
+        const patch = patches.find(([x, y]) => x > Math.min(x0, x1) && x < Math.max(x0, x1) && y > y0 && y < y1), base = hue(patch ? patch[2] : mended ? [0x9a4a34, 0x6b4a3a, 0x8d5a46][Math.floor(b.random() * 3)] : paint((r + s) / 2, middle[0])), out = lap ? 0.012 + (patch ? 0.05 : 0) : (row % 2 ? 0.032 : 0) + 0.012, g = -0.012 / each;
+        const place = (t: number, u: number): P3 => { const x = t * long, dent = 0.045 * noise(x * 0.33, u * 9, side * 3 + 7) + 0.02 * noise(x * 1.1, u * 24, side + 1) + bow * 0.02; return hull.at(t, u, side, out + dent * (lap ? 0.6 : 1) + lap * clamp((s - u) / (s - r)) ** 1.5); };
         const colour = (fu: number, fv: number): number => {
-          const t = p + (q - p) * (side > 0 ? fu : 1 - fu), u = r + (s - r) * fv, [x, y] = hull.at(t, u);
+          const t = p + (q - p) * (side > 0 ? fu : 1 - fu), u = r + (s - r) * fv, [x, y] = hull.at(t, u), own = lap && !patch ? hue(paint(u, x)) : base;
           let rust = 0, salt = 0;
           for (const w of weeps) { const down = (w.y - y) / w.long; if (down < -0.03 || down > 1) continue; const wide = w.wide * (0.45 + 0.75 * down), off = Math.abs(x - w.x + 0.12 * noise(y * 0.9, w.x, 1)) / wide; if (off < 1) rust = Math.max(rust, (1 - off * off) * (1 - down) ** 0.7 * (w.much ?? 0.8)); }
           if (tide !== undefined) salt = 0.55 * Math.exp(-(((y - tide - 0.12 * noise(x * 0.8, 3, 1)) / 0.22) ** 2)) + 0.12 * smooth(tide, tide - 2, y);
-          const stain = Math.max(0, noise(x * 0.16, y * 0.34, side * 9) - 0.12) * 0.9 * Math.min(1, 0.45 + 0.6 * smooth(0.9, 0.2, u)); rust = Math.max(rust, stain * 0.62);
-          const l = tone * (0.96 + 0.2 * noise(x * 0.21, y * 0.5, side * 5)), pick = (c: number) => { let v = base[c] * l * (1 + (c === 0 ? warm : c === 2 ? -warm : 0)); v += (RUST[c] * 1.9 - v) * rust * 0.85; v += ([0.86, 0.8, 0.79][c] - v) * salt; return Math.round(clamp(v) * 255); };
+          const stain = Math.max(0, noise(x * 0.16, y * 0.34, side * 9) - 0.12) * 0.9 * Math.min(1, 0.45 + 0.6 * smooth(0.9, 0.2, u)); rust = Math.max(rust, stain * (lap ? 0.4 : 0.62));
+          const l = tone * (0.96 + 0.2 * noise(x * 0.21, y * 0.5, side * 5)), pick = (c: number) => { let v = own[c] * l * (1 + (c === 0 ? warm : c === 2 ? -warm : 0)); v += (RUST[c] * 1.9 - v) * rust * 0.85; v += ([0.86, 0.8, 0.79][c] - v) * salt; return Math.round(clamp(v) * 255); };
           return (pick(0) << 16) | (pick(1) << 8) | pick(2);
         };
         const look: Look = { color: ((Math.round(base[0] * 235) << 16) | (Math.round(base[1] * 235) << 8) | Math.round(base[2] * 235)), kind: 'metal', wear: own, ghost: false };
         b.sheet((fu, fv) => place(p + g + (q - p - 2 * g) * (side > 0 ? fu : 1 - fu), r + (s - r) * fv), nu, nv, thick, look, { ...look, color: inside }, colour);
-        if (rivets && side > 0 && !b.far && middle[0] > rivets.from && middle[0] < rivets.to && s < rivets.under) studs(b, hull, p, q, r + (s - r) * 0.045, out, base, tone);
+        if (rivets && side > 0 && !b.far && middle[0] > rivets.from && middle[0] < rivets.to && s < rivets.under) { studs(b, hull, p, q, r + (s - r) * 0.09, out + lap * 0.85, lap ? hue(paint(r, middle[0])) : base, tone, lap ? 0.052 : 0.042); }
       }
     }
   }
@@ -160,11 +164,11 @@ export function liner(b: Builder, hull: Hull, a: number, c: number, look: Look, 
   }
 }
 /** A line of rivets along a lap: four faces each. */
-function studs(b: Builder, hull: Hull, a: number, c: number, u: number, out: number, base: number[], tone: number): void {
-  const { long } = hull.form, count = Math.floor(((c - a) * long) / 0.42), color = (Math.round(clamp(base[0] * tone * 0.86) * 255) << 16) | (Math.round(clamp(base[1] * tone * 0.8) * 255) << 8) | Math.round(clamp(base[2] * tone * 0.8) * 255);
+function studs(b: Builder, hull: Hull, a: number, c: number, u: number, out: number, base: number[], tone: number, size = 0.042): void {
+  const { long } = hull.form, count = Math.floor(((c - a) * long) / 0.42), color = (Math.round(clamp(base[0] * tone * 0.7) * 255) << 16) | (Math.round(clamp(base[1] * tone * 0.66) * 255) << 8) | Math.round(clamp(base[2] * tone * 0.66) * 255);
   for (let k = 0; k < count; k++) {
     const t = a + ((k + 0.5) / count) * (c - a), p = hull.at(t, u, 1, out + 0.03), n = hull.way(t, u);
-    b.at(p, Math.atan2(n[0], n[2]), () => b.lathe([[0.042, 0], [0.026, 0.02], [0, 0.026]], 4, { color, kind: 'metal', wear: 0.35, ghost: true, fine: true }), Math.PI / 2 - Math.asin(clamp(n[1], -1, 1)));
+    b.at(p, Math.atan2(n[0], n[2]), () => b.lathe([[size, 0], [size * 0.62, size * 0.5], [0, size * 0.62]], 4, { color, kind: 'metal', wear: 0.35, ghost: true, fine: true }), Math.PI / 2 - Math.asin(clamp(n[1], -1, 1)));
   }
 }
 /** Draws on the skin: x along the ship toward the stern on the side z > 0, y up along the plates, z outward. */

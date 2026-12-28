@@ -1,5 +1,5 @@
 import { Atlas, Guide, JOBS, Save, Scout, SHEET, SPOTS, spotOf, type GuideKind } from '../../atlas/index';
-import { REGIONS, COLLECTIONS, RECORDS } from '../../atlas/data';
+import { REGIONS, COLLECTIONS, hearOf, RECORDS } from '../../atlas/data';
 import { isMapKey } from '../../world-map';
 import { Panel } from '../ui';
 
@@ -19,13 +19,13 @@ const MOMENTS: Record<string, [name: string, play: (save: Save) => void]> = {
   half: ['À mi-chemin', (save) => {
     MOMENTS.day[1](save); save.unfold(SHEET.id, 2, 4);
     for (const id of ['corolle', 'barrage', 'pont-des-midis', 'tunnel-de-la-crete', 'view.pont', 'view.balcon', 'arrose-toi', 'moulin', 'pont-du-gue', 'soeurs']) save.discover(id);
-    save.accomplish('pneu-creve'); save.explore('corolle'); save.accomplish('barrage'); save.explore('moulin'); save.spot('train'); save.spot('bistrot'); save.setJob('flat-tyre', 'done'); save.setJob('last-train', 'taken'); save.setJob('mill-round', 'offered');
+    save.accomplish('pneu-creve'); save.explore('corolle'); save.accomplish('barrage'); save.explore('moulin'); save.spot('train'); save.spot('bistrot'); save.setJob('flat-tyre', 'done'); save.setJob('last-train', 'taken'); hearOf(save, 'raccourci-du-sel'); hearOf(save, 'fond-du-canyon'); save.setJob('upside-down-mill', 'offered'); save.setJob('dune-round', 'offered');
     save.tread('piste-des-postiers', 0); save.tread('piste-des-postiers', 0.62); save.tread('chemin-du-moulin', 0.1); save.tread('chemin-du-moulin', 0.7); save.collect('songs', 'route'); save.collect('songs', 'midi'); save.collect('plates', 'garage'); save.record('garage-corolle', 604, true); save.record('salt-speed', 187); save.follow('train'); save.mark(3900, 1200, 'skull'); save.mark(1500, -5000, 'star');
   }],
   late: ['Presque tout', (save) => {
     MOMENTS.half[1](save); save.unfold(SHEET.id, 3, 4);
     for (const { id, kind } of SPOTS) if (!['jump.saut-de-la-crete', 'soeurs', 'poste-engloutie', 'lake.lac-blanc'].includes(id)) save[kind === 'place' ? 'explore' : 'discover'](id);
-    for (const id of ['pneu-creve', 'trois-gouttes', 'arrose-toi', 'corolle', 'barrage']) save.restore(id); save.accomplish('train'); save.accomplish('ombre-payante'); save.setJob('last-train', 'done'); save.setJob('dam-root', 'done');
+    for (const id of ['pneu-creve', 'trois-gouttes', 'arrose-toi', 'corolle', 'barrage']) save.restore(id); save.accomplish('train'); save.accomplish('ombre-payante'); for (const id of ['last-train', 'dam-root', 'upside-down-mill', 'roots-bistro']) save.setJob(id, 'done');
     for (const id of ['piste-des-postiers', 'chemin-de-ronde', 'fond-du-canyon', 'chemin-du-moulin', 'raccourci-du-sel']) { save.tread(id, 0); save.tread(id, 1); }
     for (const [id] of COLLECTIONS[0].items) save.collect('postcards', id); save.collect('menus', 'pneu-creve'); save.collect('menus', 'bistrot'); save.record('saut-du-gue', 41.5); save.record('saut-des-dunes', 38); save.follow(null);
   }],

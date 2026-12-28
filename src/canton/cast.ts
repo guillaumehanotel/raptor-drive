@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
+import { wallShadow } from '../architecture/material';
 import type { Sheet, Cast } from './mason.worker';
 
 /** Sent by the thread as it is, for the card. */
@@ -48,6 +49,7 @@ export class Prefab {
       if (!sheet) continue;
       const mesh = new THREE.Mesh(unfold(sheet), material);
       mesh.castShadow = shadows;
+      if (material === paints.wall) mesh.customDepthMaterial = wallShadow();
       mesh.receiveShadow = true;
       this.group.add(mesh);
     }

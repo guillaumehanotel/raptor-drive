@@ -12,7 +12,7 @@ const pier = (y: number): number => -1.35 - 0.055 * y - (y > 5.9 ? 0.34 : 0);
 
 /** The shadows of those who came: who they were, by their outline on the lime. From their feet up, x about 0. */
 const LEEK: P2[] = [[-0.12, 0], [0.12, 0], [0.11, 0.62], [0.17, 0.98], [0.34, 1.42], [0.3, 1.5], [0.13, 1.18], [0.09, 1.6], [0.02, 1.62], [0, 1.2], [-0.14, 1.55], [-0.2, 1.52], [-0.12, 1.1], [-0.34, 1.24], [-0.36, 1.16], [-0.14, 0.86], [-0.11, 0.6]];
-const HATTED: P2[] = [[-0.16, 0], [-0.05, 0], [-0.045, 0.12], [0.045, 0.12], [0.05, 0], [0.16, 0], [0.17, 0.4], [0.3, 0.4], [0.35, 0.47], [0.36, 0.74], [0.31, 0.8], [0.27, 0.74], [0.265, 0.55], [0.17, 0.54], [0.17, 0.93], [0.36, 0.95], [0.5, 1.03], [0.47, 1.06], [0.2, 1.05], [0.16, 1.27], [0.07, 1.3], [0, 1.26], [-0.08, 1.31], [-0.17, 1.27], [-0.2, 1.05], [-0.48, 1.07], [-0.5, 1.03], [-0.36, 0.95], [-0.17, 0.93], [-0.17, 0.72], [-0.28, 0.72], [-0.29, 0.9], [-0.34, 0.95], [-0.38, 0.89], [-0.38, 0.65], [-0.32, 0.58], [-0.17, 0.57]];
+const HATTED: P2[] = (() => { const half: P2[] = [[0.05, 0.1], [0.05, 0], [0.19, 0], [0.18, 0.12], [0.33, 0.24], [0.41, 0.46], [0.36, 0.7], [0.23, 0.85], [0.6, 0.86], [0.62, 0.91], [0.27, 0.99], [0.22, 1.2], [0.1, 1.25]]; return [...half, ...half.map(([x, y]): P2 => [-x, y]).reverse()]; })();
 const CAPPED: P2[] = [[-0.12, 0], [0.12, 0], [0.14, 0.42], [0.11, 0.72], [0.4, 0.74], [0.38, 0.92], [0.24, 1.08], [0, 1.15], [-0.24, 1.08], [-0.38, 0.92], [-0.4, 0.74], [-0.11, 0.72], [-0.14, 0.42]];
 const CHILD: P2[] = [[-0.06, 0], [0.06, 0], [0.15, 0.16], [0.11, 0.34], [0.05, 0.46], [0.06, 0.56], [0, 0.57], [-0.05, 0.45], [-0.11, 0.34], [-0.15, 0.16]];
 
@@ -34,7 +34,9 @@ function stones(b: Builder): void {
   wall.face([0, 0, 0], 0, 9, (y) => [-4.5, pier(y)], { unit: [0.36, 0.34], deep: 0.62, lean: 0.012, skip: free });
   wall.face([-1.35, 0, 0], Math.PI / 2, 9, () => [0.25, 3.2], { unit: [0.42, 0.42], deep: 0.6, from: 3.0, lean: 0.055, out: 0.05 });
   // What one sees first, on the way in.
-  wall.face([-4.5, 0, 0], -Math.PI / 2, 9, () => [-4.35, -0.3], { unit: [0.52, 0.44], deep: 0.6, out: 0.08 });
+  wall.face([-4.5, 0, 0], -Math.PI / 2, 9, () => [-4.35, -0.3], { unit: [0.52, 0.44], deep: 0.6, out: 0.08, skip: (z, y) => Math.abs(z - PORCH[2]) < 1.12 && Math.hypot(z - PORCH[2], Math.max(0, y - 1.3)) < 1.2 });
+  // The top goes up by steps, as the houses of the town do.
+  ([[4.4, 0.3, 9.0, 3.5], [2.9, 0.5, 9.3, 3.2], [2.7, 0.2, 9.8, 3.4], [1.2, 0.5, 10.0, 3.0], [1.1, 0.2, 10.5, 3.2]] as const).forEach(([long, h, y, w]) => { const n = Math.max(2, Math.round(long / 0.8)); for (let k = 0; k < n; k++) wall.add(w, h, long / n - 0.02, [-3.05, y - 0.5, -2.32 + ((k + 0.5) / n - 0.5) * long], b.between(-0.01, 0.01), { round: 0.06 }); });
   // Where it steps back, a row of stones that hold nothing any more.
   for (const [x, w] of [[-4.1, 0.5], [-3.2, 0.42], [-2.42, 0.56]]) wall.add(w, 0.42, 0.8, [x, 5.62, 0.12], 0, { round: 0.1 });
   for (const [x, w] of [[-3.95, 1.05], [-2.98, 0.84], [-2.2, 0.66]]) wall.add(w, 0.26, 0.62, [x, 6.04, 0.12], b.between(-0.03, 0.03), { round: 0.08 });
@@ -44,19 +46,23 @@ function stones(b: Builder): void {
   wall.face([4.3, 0, 0], Math.PI / 2, 2.62, () => [0.3, 4.2], { unit: [0.38, 0.36], out: 0.1 });
   // Corbels under the watch house.
   for (const z of [-0.55, -1.75]) { wall.add(0.75, 0.34, 0.34, [-1.32, 4.02, z], 0, { round: 0.08 }); wall.add(0.5, 0.3, 0.3, [-1.42, 3.72, z], 0, { round: 0.08 }); }
+  const porch = prism(archway(2.2, 2.4), -0.66, 1).at(PORCH[0], 0.02, PORCH[2], -Math.PI / 2);
   const cave = box(2.35, 2.42, 2.9, 0.5).at(0.5, 0.02, -2.15);
   wall.draw(
     [box(2.91, 6.2, 4.3, 0.05).at(-2.91, -0.5, -2.3), box(2.58, 9.0, 4.2, 0.05).at(-3.07, -0.5, -2.3), box(5.8, 3.4, 4.2, 0.05).at(1.35, -0.5, -2.3)],
-    [prism(niche, -0.85, 1.5, 0, 0.12, -0.3).at(-2.95, 0.1, 0), prism(door, -1.2, 1.5, 0, 0.1, -0.3).at(DOOR, 0.02, 0), cave, prism(round(0.27), -5, 0).at(0.1, 1.62, -3)],
-    { cell: 0.088, error: 0.0105, zones: [{ in: fuse(0, cave.grow(0.03), prism(niche, -0.9, -0.3).at(-2.95, 0.1, 0).grow(0.02)), look: (_, y) => (y < 0.09 ? { color: 0x8c6243, kind: 'stone', wear: 0.2 } : y < 0.8 ? { color: 0x8a4d36, kind: 'plaster', wear: 0.3 } : { color: 0xb98d62, kind: 'plaster', wear: 0.35 }) }] },
+    [prism(niche, -0.85, 1.5, 0, 0.12, -0.3).at(-2.95, 0.1, 0), prism(door, -1.2, 1.5, 0, 0.1, -0.3).at(DOOR, 0.02, 0), cave, porch, prism(round(0.27), -5, 0).at(0.1, 1.62, -3)],
+    { cell: 0.088, error: 0.0105, zones: [{ in: porch.grow(0.03), look: (_, y) => ({ color: y < 0.62 ? 0xa84a36 : 0xe9cfa0, kind: 'plaster', wear: y < 0.62 ? 0.2 : 0.14 }) }, { in: fuse(0, cave.grow(0.03), prism(niche, -0.9, -0.3).at(-2.95, 0.1, 0).grow(0.02)), look: (_, y) => (y < 0.09 ? { color: 0x8c6243, kind: 'stone', wear: 0.2 } : y < 0.8 ? { color: 0x8a4d36, kind: 'plaster', wear: 0.3 } : { color: 0xb98d62, kind: 'plaster', wear: 0.35 }) }] },
   );
   b.at([DOOR, 0, 0.06], 0, () => voussoirs(b, 1.75, 1.32, { tall: 0.36, deep: 0.42, out: 0.07, count: 9, look: { color: 0xdcb078, kind: 'stone' }, key: { color: 0xb9603f, kind: 'terracotta' }, jambs: 0 }));
   b.at([-2.95, 0.1, 0.02], 0, () => voussoirs(b, 0.98, 1.53, { tall: 0.24, deep: 0.3, out: 0.06, count: 7, look: { color: 0xc99a62, kind: 'stone' } }));
 }
 
+/** The hollow of the pier, open on the road. */
+const PORCH: P3 = [-4.5, 0, -1.85];
 /** The bench of those who wait for the gate. Somebody left a suitcase; what was packed in it has come up. */
 function arrival(b: Builder): void {
-  b.at([-4.62, 0, -1.85], -Math.PI / 2, () => {
+  b.at([PORCH[0] - 0.06, 0.02, PORCH[2]], -Math.PI / 2, () => voussoirs(b, 2.2, 1.3, { tall: 0.34, deep: 0.34, out: 0.08, count: 11, look: { color: 0xd8b07a, kind: 'stone' }, key: { color: 0xb9503a, kind: 'terracotta' } }));
+  b.at([-4.28, 0, PORCH[2]], -Math.PI / 2, () => {
     for (const [x, w] of [[-0.62, 0.34], [0.66, 0.38]]) b.at([x, -0.08, 0.2], 0, () => stone(b, w, 0.42, 0.34, { ...GOLD, color: 0xb98d62 }));
     b.at([0, 0.33, 0.2], 0, () => stone(b, 1.85, 0.14, 0.46, { ...GOLD, color: 0xd0ab7c }, { round: 0.05 }));
     b.at([0.3, 0.47, 0.18], 0.12, () => {
@@ -67,7 +73,7 @@ function arrival(b: Builder): void {
       foliage(b, [{ at: [-0.12, 0.46, 0.08], r: 0.22 }, { at: [0.14, 0.62, 0.06], r: 0.27 }, { at: [0.3, 0.3, 0.14], r: 0.13 }], { leaf: 0.13, thick: 1.3, flower: 0.3, tints: [0xf0b45a, 0xf7e0a0] });
     });
     b.at([-0.55, 0.47, 0.18], 0, () => cup(b, 0.05));
-    b.at([-1.05, 2.55, 0.05], 0, () => { b.tube(curve([[0, 0, 0], [0, 0.14, 0.2], [0, 0.06, 0.42]], 8), 0.02, 6, { color: HUE.iron, kind: 'metal', ghost: true }); b.at([0, 0.05, 0.4], 0, () => lantern(b, 0.1, 1, 1, 7)); });
+    b.at([-0.45, 2.16, 0.12], 0, () => lantern(b, 0.2, 1.05, 1.2, 6));
   });
   climber(b, [[-4.7, 0, -3.6], [-4.72, 1.5, -3.4], [-4.7, 3.0, -3.7], [-4.7, 4.6, -3.2], [-4.7, 6.2, -3.5]], { r: 0.34, hang: 0.5, flower: 0.2 });
 }
@@ -186,13 +192,12 @@ function shadows(b: Builder): void {
   const X = 2.95, Z = -0.12, W = 2.0, H = 2.05;
   b.at([X, 0.3, Z], 0, () => {
     b.clay(box(W + 0.12, H + 0.1, 0.5, 0.05).at(0, 0, -0.17).uneven(0.012, 0.5, 4, 2), (x, y) => ({ ...LIME, color: y < 0.16 ? 0xd2bd98 : Math.abs(x) < W / 2 ? LIME.color : 0xd8c6a4 }), { cell: 0.07, error: 0.005, care: 0.6 });
-    const trace = (ring: P2[], x: number, size: number, tone: number, z: number, line?: number) => b.at([x, 0.03, z], 0, () => {
+    const trace = (ring: P2[], x: number, size: number, tone: number, z: number) => b.at([x, 0.03, z], 0, () => {
       const own = curve([...ring, ring[0]].map(([u, v]) => [u * size, v * size * 1.12, 0] as P3), ring.length * 3).slice(0, -1).map(([u, v]) => [u, v] as P2);
-      b.slab(own, 0.004, { color: tone, kind: 'plain', wear: -0.05, bevel: 0, front: true, ghost: true });
-      if (line !== undefined) b.tube([...own, own[0]].map(([u, v]) => [u, v, 0.006] as P3), 0.009, 4, { color: line, kind: 'plain', ghost: true, fine: true }, false);
+      b.slab(own, 0.004, { color: tone, kind: 'plain', wear: 0.3, bevel: 0, front: true, ghost: true });
     });
     // The oldest have almost gone. The last one has a hat.
-    trace(LEEK, -0.62, 1.12, 0xc9b592, 0.084); trace(CHILD, 0.78, 1.15, 0xc2ad89, 0.084); trace(CAPPED, 0.42, 1.12, 0xb59d7b, 0.088); trace(HATTED, -0.14, 1.12, 0x927a62, 0.093, 0x4a382d);
+    trace(LEEK, -0.66, 1.08, 0xcdb58d, 0.084); trace(CAPPED, 0.48, 1.18, 0xbf9f76, 0.088); trace(CHILD, 0.72, 1.3, 0xb08d66, 0.092); trace(HATTED, -0.2, 1.06, 0x9c7654, 0.096);
     // The rule: brass nails every hand, and the pointer of the day.
     b.at([W / 2 - 0.02, 0.02, 0.09], 0, () => { b.slab(rectangle(0.1, 1.94, 0.01, 0, 0.97), 0.025, { color: 0x6b4229, kind: 'wood', bevel: 0.008, ghost: true, front: true }); for (let k = 1; k < 19; k++) b.at([k % 5 ? 0.02 : 0, k * 0.1, 0.027], 0, () => b.slab(rectangle(k % 5 ? 0.04 : 0.085, 0.014), 0.008, { color: HUE.brass, kind: 'metal', ghost: true, front: true, fine: true, bevel: 0 })); b.at([0, 1.42, 0.03], 0, () => { b.slab([[-0.2, 0], [-0.04, -0.05], [0.07, -0.05], [0.07, 0.05], [-0.04, 0.05]], 0.025, { color: HUE.hand, kind: 'metal', bevel: 0.006, ghost: true, front: true }); }); });
   });

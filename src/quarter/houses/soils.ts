@@ -6,7 +6,7 @@ import { bowl, core, earthCone, hat, ladle, pegs, rootSock, tallies, walls } fro
 import type { House } from '../house';
 import * as THREE from 'three';
 
-const WALL: Look = { color: 0xb5794c, wear: 0.14 }, FOOT: Look = { color: 0x7d4a34, wear: 0.16 }, IN: Look = { color: 0xd2a878, wear: 0.14 }, HIGH: Look = { color: 0xcf9a68, wear: 0.14 };
+const WALL: Look = { color: 0xe2a565, wear: 0.14 }, FOOT: Look = { color: 0xa04c34, wear: 0.16 }, IN: Look = { color: 0xf0d2a0, wear: 0.14 }, HIGH: Look = { color: 0xeabf8a, wear: 0.14 };
 const WOOD: Look = { color: HUE.wood, kind: 'wood', wear: 0.14, ghost: true }, GREEN = 0x4f6b3a, BRASS: Look = { color: HUE.brass, kind: 'metal', wear: 0.12, ghost: true };
 /** The eight earths of the town, from the richest to the poorest; the order never changes. */
 const EARTHS = [0x3d2c27, 0x6d4630, 0x9c4a30, 0xc4703a, 0xd29b45, 0x8d8a63, 0x8a6470, 0xe0cba4];
@@ -58,7 +58,7 @@ function stall(b: Builder): void {
     for (let k = 0; k < 3; k++) b.at([-1.22 + b.between(-0.03, 0.03), y - 0.05, z + (k - 1) * (d / 3)], b.between(-0.006, 0.006), () => b.box(4.15 + b.between(-0.1, 0.08), 0.055, d / 3 - 0.012, { ...WOOD, color: tinted(b, 0x94653e, 0.12), bevel: 0.012 }));
   }
   // Cloth on the front, faded by hands.
-  b.sheet((u, v) => [-3.24 + u * 4.05, 0.43 - 0.36 * (1 - v) + (v < 0.1 ? 0.02 * Math.sin(u * 60) : 0), 0.8 + 0.028 * Math.sin(u * 46) * (1.2 - v)], 44, 5, 0.012, { color: 0x5f7046, kind: 'cloth', wear: 0.1, ghost: true }, undefined, (_, v) => (v < 0.2 ? 0xd9c48f : 0x5f7046));
+  b.sheet((u, v) => [-3.24 + u * 4.05, 0.43 - 0.36 * (1 - v) + (v < 0.1 ? 0.02 * Math.sin(u * 60) : 0), 0.8 + 0.028 * Math.sin(u * 46) * (1.2 - v)], 44, 5, 0.012, { color: 0x7f9a55, kind: 'cloth', wear: 0.1, ghost: true }, undefined, (_, v) => (v < 0.2 ? 0xd9c48f : 0x7f9a55));
   const wide: [x: number, step: number, r: number, h: number, earth: number][] = [[-2.72, 0, 0.36, 0.5, 2], [-1.82, 0, 0.33, 0.42, 4], [-0.98, 0, 0.36, 0.52, 0], [-0.12, 0, 0.32, 0.4, 5], [-2.3, 1, 0.31, 0.5, 7], [-1.35, 1, 0.29, 0.44, 3], [-0.42, 1, 0.31, 0.52, 6], [0.42, 1, 0.27, 0.38, 1]];
   for (const [x, step, r, h, earth] of wide) b.at([x, steps[step][0], steps[step][1] + 0.02], b.between(0, 0.8), () => {
     if (earth % 3 === 0) b.lathe([[r + 0.02, 0], [r + 0.07, 0.02], [r + 0.09, 0.1], [r + 0.07, 0.115], [r + 0.04, 0.06], [0, 0.05]], 26, { color: 0x9a6a3e, kind: 'wood', wear: 0.16 });
@@ -144,7 +144,7 @@ function above(b: Builder): void {
   sail(b, [[-0.72, 4.05, -1.75], [3.32, 3.92, -1.15], [3.42, 4.06, -3.6], [-0.72, 4.2, -4.3]], 0xd8c08c, 0.5);
   climber(b, [[-3.9, 0.1, 0.12], [-3.75, 1.2, 0.18], [-3.55, 2.2, 0.16], [-3.3, 2.85, 0.02], [-2.75, 3.0, -0.12]], { r: 0.24, hang: 0.5, flower: 0.0, thick: 0.9 });
   for (const z of [0.12, 0.62]) b.tube([[2.35, 2.42, z], [2.35, 2.24, z]], 0.012, 5, { color: HUE.iron, kind: 'metal', ghost: true });
-  b.tube([[2.35, 2.43, -0.1], [2.35, 2.42, 0.78]], 0.05, 8, WOOD); b.at([2.35, 2.26, 0.37], 0, () => plaque(b, 0.72, 0.56, GREEN, SIGN));
+  b.tube([[2.35, 2.43, -0.1], [2.35, 2.42, 0.78]], 0.05, 8, WOOD); b.at([2.35, 2.26, 0.37], 0, () => plaque(b, 0.92, 0.74, 0x4a2c1c, SIGN, 0xf0b95c));
   b.at([-3.3, 0, 0.95], 0.4, () => basket(b, 0.2, 0.2, () => earthCone(b, 0.17, 0.12, EARTHS[2]))); b.at([1.2, 0, 0.62], 0, () => pot(b, 0.17, 0.3, 0xb5694a, 'agave'));
 }
 /** A cone with its layers. */

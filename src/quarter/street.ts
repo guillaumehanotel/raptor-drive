@@ -52,11 +52,19 @@ export const STREET: Record<string, (b: Builder) => void> = {
   },
   // --- Plates over the canal: they go « toc-toc » under the wheels
   plates(b) {
-    for (let s = COVERED[0]; s < COVERED[1] - 0.3; s += 1.02) b.at(spot(s + 0.5, CANAL.near + 0.75, streetLevel(s + 0.5) + 0.012), WAY.heading(s), () => {
-      b.box(1.7, 0.035, 0.98, { color: 0x6d5a50, kind: 'metal', wear: b.between(0.2, 0.6), bevel: 0.01 });
-      for (const x of [-0.7, 0.7]) for (const z of [-0.36, 0.36]) b.at([x, 0.018, z], 0, () => b.lathe([[0.035, 0], [0.028, 0.014], [0, 0.018]], 7, { color: HUE.iron, kind: 'metal', ghost: true, fine: true }));
-      for (let k = 0; k < 5; k++) b.at([-0.5 + k * 0.25, 0.02, 0], 0, () => b.box(0.05, 0.012, 0.6, { color: 0x7d685a, kind: 'metal', ghost: true, fine: true }));
-    }, b.between(-0.006, 0.006), b.between(-0.012, 0.012));
+    let s = COVERED[0];
+    for (let k = 0; s < COVERED[1] - 0.35; k++) {
+      const long = Math.min(b.between(0.74, 1.24), COVERED[1] - s), mid = s + long / 2, wide = 1.7 + b.between(-0.08, 0.1);
+      b.at(spot(mid, CANAL.near + 0.75 + b.between(-0.04, 0.04), streetLevel(mid) + 0.012), WAY.heading(mid) + b.between(-0.035, 0.035), () => {
+        // Two of them went to make a roof. Planks do.
+        if (k === 4 || k === 11) { const n = Math.round(long / 0.24); for (let i = 0; i < n; i++) b.at([b.between(-0.05, 0.05), 0.02, ((i + 0.5) / n - 0.5) * long], b.between(-0.02, 0.02), () => b.box(wide + b.between(-0.1, 0.12), 0.05, long / n - 0.016, { color: b.pick([0xb08a5e, 0x9c7650, 0xbf9a6c]), kind: 'wood', wear: 0.25, bevel: 0.012, soft: true })); return; }
+        const waves = Math.round(long / 0.1), red = k % 5 === 2, lift = k % 6 === 3 ? 0.07 : 0, base = new THREE.Color(red ? 0xa8573f : b.pick([0xb3aca3, 0xa8a49b, 0xbdb3a2])), rust = new THREE.Color(red ? 0x86402e : 0xa8603f), seed = b.random() * 40;
+        b.sheet((u, v) => [(0.5 - u) * wide, 0.014 + 0.014 * Math.cos(v * waves * Math.PI * 2) + lift * Math.max(0, u - 0.7) ** 2 * 11 * (1 - v), (v - 0.5) * (long + 0.05)], 8, waves * 6, 0.008, { color: 0xffffff, kind: 'metal', wear: 0.12 }, undefined,
+          (u, v) => { const edge = Math.min(u, 1 - u) * 5, spots = fbm(u * 5 + seed, v * 3 + seed, 3, 71) * 0.9 + 0.35; return base.clone().lerp(rust, smoothstep(0.35, 0.8, spots + 0.45 * Math.max(0, 1 - edge))).getHex(); });
+        for (const x of [-wide / 2 + 0.1, wide / 2 - 0.1]) for (const z of [-long / 2 + 0.1, long / 2 - 0.1]) b.at([x, 0.026, z], 0, () => b.lathe([[0.034, 0], [0.026, 0.014], [0, 0.018]], 7, { color: HUE.iron, kind: 'metal', ghost: true, fine: true }));
+      }, b.between(-0.006, 0.006), b.between(-0.012, 0.012));
+      s += long;
+    }
   },
   // --- What the feet and the wheels meet
   things(b) {

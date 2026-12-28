@@ -1,4 +1,5 @@
 import type { BufferGeometry } from 'three';
+import type { Built, Drawn } from '../architecture/clay/pack';
 import { geometry } from '../architecture/geometry';
 import { Builder } from '../architecture/mesh';
 import { corolla } from '../cities/corolla';
@@ -15,8 +16,8 @@ export interface Cast { walls: Sheet; plants: Sheet | null; blocks: { position: 
 export interface TownPiece extends Cast { k: number; orders: Trim[]; when?: State; turns: number[]; far: boolean; above: number; hidden: 0 | 1 | 2 }
 /** What the light under the roofs is worked out from. */
 export interface Shade { position: Float32Array; index: Uint32Array; lamps: number[] }
-export type MasonOrder = { kind: 'draw'; key: number; name: string; far: boolean; poses: Poses } | { kind: 'town'; key: number; seed: number; state: State };
-export type MasonAnswer = { key: number; cast: Cast } | { key: number; piece: TownPiece } | { key: number; shade: Shade } | { key: number; done: true };
+export type MasonOrder = { kind: 'draw'; key: number; name: string; far: boolean; poses: Poses } | { kind: 'town'; key: number; seed: number; state: State } | { kind: 'walls'; key: number; name: string; at: [number, number, number]; heading: number; near: number };
+export type MasonAnswer = { key: number; cast: Cast } | { key: number; piece: TownPiece } | { key: number; shade: Shade } | { key: number; done: true } | { key: number; walls: Built };
 
 const BLOCK = 44; // m
 function blocks({ position, index }: { position: ArrayLike<number>; index: ArrayLike<number> }): Cast['blocks'] {
@@ -53,6 +54,12 @@ const answer = (message: MasonAnswer) => (self as unknown as Worker).postMessage
 self.onmessage = ({ data }: MessageEvent<MasonOrder>) => {
   const { key } = data;
   if (data.kind === 'draw') { const b = new Builder(data.far, 0.12); DRAWINGS[data.name](b.reseed(3), data.poses); answer({ key, cast: cast(b) }); return; }
+  if (data.kind === 'walls') {
+    const b = new Builder(false, data.near), whole = ({ position, normal, tint, traits, cavity, index, marks, root, count }: Drawn): Drawn => ({ position: Float32Array.from(position), normal: Float32Array.from(normal), tint: Float32Array.from(tint), traits: Float32Array.from(traits), cavity: Float32Array.from(cavity), index: Uint32Array.from(index), marks: Uint32Array.from(marks), root: Float32Array.from(root), count });
+    b.at(data.at, data.heading, () => DRAWINGS[data.name](b, []));
+    answer({ key, walls: { solid: whole(b.solid), plants: whole(b.plants), hull: { position: Float32Array.from(b.hull.position), index: Uint32Array.from(b.hull.index) }, lamps: b.lamps } });
+    return;
+  }
   const city = corolla(data.seed, { tower: greatCollector, alone: true }), pieces = city.pieces();
   let around = 0;
   pieces.forEach(({ builder, when, solid = true, turns = [0], far = false, above = -Infinity }, k) => {

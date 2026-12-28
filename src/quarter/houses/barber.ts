@@ -6,7 +6,7 @@ import { bench, bowl, cushion, cuttings, hat, shears, topiary, walls } from '../
 import type { House } from '../house';
 import * as THREE from 'three';
 
-const WALL: Look = { color: 0xd08c7c, wear: 0.13 }, FOOT: Look = { color: 0x8f4438, wear: 0.16 }, SIDE: Look = { color: 0xe2b79a, wear: 0.14 }, IN: Look = { color: 0xf2e3c0, wear: 0.08 }, LOW: Look = { color: 0x8fb8a6, wear: 0.16 };
+const WALL: Look = { color: 0xf0c2ac, wear: 0.13 }, FOOT: Look = { color: 0xa84a38, wear: 0.16 }, SIDE: Look = { color: 0xf4dcb8, wear: 0.14 }, IN: Look = { color: 0xf2e3c0, wear: 0.08 }, LOW: Look = { color: 0x8fb8a6, wear: 0.16 };
 const WOOD: Look = { color: HUE.wood, kind: 'wood', wear: 0.14, ghost: true }, TEAL = 0x3f8f83, TIMBER: Look = { color: TEAL, kind: 'wood', wear: 0.2, ghost: true }, IRON: Look = { color: 0x3a3634, kind: 'metal', wear: 0.14, ghost: true }, BRASS: Look = { color: HUE.brass, kind: 'metal', wear: 0.12, ghost: true };
 /** The front wall, the bay in plan, its sill and its head; the chair under the glass. */
 const FRONT = -0.45, SILL = 0.62, HEAD = 2.24, FLOOR = 0.36;
@@ -177,11 +177,11 @@ function street(b: Builder): void {
   });
   main(b, [[-4.05, 3.28, FRONT - 0.7], [-4.05, 3.28, 0.02], [-4.05, -0.3, 0.02]], 0.15, { every: 1.7 });
   b.at([-3.95, 0, 0.5], 0.2, () => pot(b, 0.2, 0.34, 0x9a5a3a, 'herb'));
-  b.at([1.74, 2.02, FRONT], 0, () => bracket(b, 1.0, () => plaque(b, 0.8, 0.6, 0x4f6b3a, SIGN)));
+  b.at([1.74, 2.02, FRONT], 0, () => bracket(b, 1.0, () => plaque(b, 0.98, 0.92, 0x1f5a55, SIGN, 0xf6e7c2)));
   b.at([1.22, -0.06, FRONT + 0.24], 0, () => stone(b, 1.15, 0.12, 0.5, { color: 0xc4a47a, kind: 'stone', wear: 0.14 }, { bites: 5, deep: 0.05 }));
   // The largest customer lives on the roof; nobody has dared.
   b.at([1.15, 2.98, -1.15], 0, () => { b.lathe([[0.3, 0], [0.33, 0.02], [0.42, 0.42], [0.45, 0.43], [0.45, 0.5], [0.4, 0.5], [0.38, 0.45], [0, 0.44]], 22, { color: 0x3f6f9a, kind: 'terracotta', wear: 0.16 }); b.tube(curve([[0, 0.4, 0], [0.05, 0.6, 0], [0, 0.8, 0]], 5), 0.05, 7, { color: 0x7a5a3c, kind: 'wood', ghost: true }); foliage(b, [{ at: [0, 0.95, 0], r: 0.42 }, { at: [0.36, 0.8, 0.1], r: 0.3 }, { at: [-0.38, 0.86, 0.05], r: 0.32 }, { at: [0.05, 1.2, 0], r: 0.28 }, { at: [0.4, 0.45, 0.2], r: 0.18 }], { leaf: 0.15, thick: 1.6 }); });
   b.at([1.22, 2.5, FRONT], 0, () => sill(b, 0.55, 0.3, FOOT));
 }
 /** Open shears. */
-const SIGN: Flat[] = [{ box: [-0.3, -0.42, 0.3, 0.42], d: (x, y) => { let e = 9; for (const s of [-1, 1]) { const c = Math.cos(0.3 * s), n = Math.sin(0.3 * s), u = x * c - y * n, v = x * n + y * c; e = Math.min(e, Math.max(Math.abs(u) - 0.045 * Math.min(1, (0.4 - v) * 4), v - 0.4, 0.02 - v), Math.abs(Math.hypot(u * 1.2, v + 0.2) - 0.095) - 0.028, Math.max(Math.abs(u) - 0.03, Math.abs(v + 0.03) - 0.09)); } return e; } }];
+const SIGN: Flat[] = [{ box: [-0.4, -0.46, 0.4, 0.46], d: (x, y) => { let e = Math.hypot(x, y) - 0.05; for (const s of [-1, 1]) { const c = Math.cos(0.42 * s), n = Math.sin(0.42 * s), u = x * c - y * n, v = x * n + y * c; e = Math.min(e, Math.max(Math.abs(u) - 0.062 * Math.min(1, (0.43 - v) * 3.4), v - 0.43, 0.0 - v), Math.abs(Math.hypot((u - 0.03 * s) * 1.12, v + 0.27) - 0.115) - 0.036, Math.max(Math.abs(u) - 0.038, Math.abs(v + 0.08) - 0.1)); } return e; } }];

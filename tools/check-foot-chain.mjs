@@ -98,7 +98,7 @@ const steer = async (n, x, z) => { const a = wrap(Math.atan2(x - n.x, z - n.z) -
 
 /** The button of the panel: told, not clicked, because the browser keeps the cursor for the view. */
 async function again() {
-  await page.getByRole('button', { name: 'Recommencer' }).dispatchEvent('click');
+  await page.locator('#panel button', { hasText: 'Recommencer' }).dispatchEvent('click');
   px = 640; if (hands === 'keys') await page.mouse.move(px, 360);
 }
 
@@ -248,7 +248,7 @@ async function footbridge(index) {
   if (!now) { await hold('KeyS', true); now = await until((n) => n.cord, 2500); await hold('KeyS', false); }
   need(now, 'le lasso ne retourne pas le disque'); mark('disque tiré');
   await wait(2700); await picture(`${index}-bridge`);
-  await walk(ax - 4.6, az - 9.9, { near: 0.5, run: false });
+  await walk(ax - 4.6, az - 10.2, { near: 0.5, run: false }); await walk(ax - 1, az - 8, { near: 0.5, run: false }); await walk(ax + 2, az - 5.7, { near: 0.5, run: false }); await walk(ax + 4.4, az - 3.9, { near: 0.5, run: false });
   now = need(await walk(ax + 5.4, az - 3, { near: 0.8, limit: 7000 }), 'ne monte pas la passerelle');
   if (now.y < 7) throw new Fail(`tombé de la passerelle ${there(now)}`);
   mark('toit haut');
@@ -299,6 +299,8 @@ try {
   await wait(4000); // vite may load the page again once it has found all its modules
   await page.waitForFunction(() => window.__lab, null, { timeout: 120000 });
   await wait(1500);
+  if (hands === 'touch') { await finger(3, [590, 300]); await wait(80); await finger(3, null); await wait(400); } // the buttons come with the first finger
+  if (hands === 'pad') { await hold('Space', true); await wait(80); await hold('Space', false); await wait(300); }
   const times = [];
   for (let i = 1; i <= tries; i++) {
     seed = 100 + i * 37;

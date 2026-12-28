@@ -1,18 +1,20 @@
+import * as THREE from 'three';
 import { boulder, rect } from '../architecture/clay/masonry';
 import { box, carve, cylinder, ellipsoid, fuse, prism } from '../architecture/clay/sdf';
-import { curve, rectangle, type Builder, type P3 } from '../architecture/mesh';
+import { curve, rectangle, type Builder, type P2, type P3 } from '../architecture/mesh';
 import { awning, basket, climber, crate, foliage, HUE, jug, lantern, parcel, pot, roundLoaf, shelf, timber } from '../quarter/fittings';
 import { blossom, chain, chair, chevrons, cup, drum, lerp, log, rope, slack, stool, table, TAU, throwOver, tyre, washingLine } from '../quarter/parts-a';
 import { cushion, hat as felt } from '../quarter/parts-b';
 import { bundle, envelope, handcart, hung, sunflower } from '../quarter/parts-C';
-import { demijohn, drift, pottedCactus, suitcase } from '../quarter/parts-d';
+import { collar, demijohn, pottedCactus, suitcase } from '../quarter/parts-d';
 import { jar, parasol, rug } from '../quarter/parts-e';
+import { bank, EARTH } from './ground';
 import { on, photo } from './inside';
 import { cloth, metal, paint, plate, TONE, wood } from './iron';
-import { brim, CARAVAN, DOOR, HALL } from './plan';
-import { face, leaf, limb, LIMBS, LINE, PUMP, SIGN, TANK } from './yard';
+import { brim, CARAVAN, DOOR, HALL, homeLand } from './plan';
+import { face, leaf, limb, LIMBS, LINE, PUMP, SIGN, TANK, TRENCH } from './yard';
 
-const F = HALL.floor, W = HALL.w, SAND = TONE.sand;
+const F = HALL.floor, W = HALL.w;
 /** A bulb on its wire, at y = 0. */
 const bulb = (b: Builder, lit = true): void => { b.lathe([[0.022, -0.05], [0.026, -0.02], [0.02, 0], [0, 0.005]], 8, metal(TONE.iron)); b.lathe([[0, -0.145], [0.036, -0.12], [0.044, -0.09], [0.024, -0.05]], 9, { color: lit ? 0xffc873 : 0x8a7f6c, kind: lit ? 'lamp' : 'glass', glow: lit ? 1 : 0, ghost: true }); };
 /** A string of them. */
@@ -32,10 +34,29 @@ const web = (b: Builder, k: number): void => { const dry = 0xa88a56; b.at([0, 0.
 
 // --- 0. Nobody has come for a long time ---------------------------------------------------------------------------------
 
+/** Where the water of the pump was lost: two torn ends, the ground that has forgotten it. */
+function torn(b: Builder): void {
+  const [p, q, yaw] = trench();
+  for (const [at, s] of [[p, 1], [q, -1]] as const) b.at([at[0], 0.0, at[1]], yaw + (s < 0 ? Math.PI : 0), () => { b.tube([[0, -0.02, -0.12], [0, 0, 0.16]], 0.085, 14, metal(HUE.water, 0.2)); for (let k = 0; k < 7; k++) { const a = (k / 7) * TAU; b.blade([Math.sin(a) * 0.075, Math.cos(a) * 0.075, 0.14], Math.sin(a) * 1.1, Math.cos(a) * 0.9, b.between(0.07, 0.15), 0.07, 0.3, 0x2f4f84, 0xa3623c, 2); } }, s * 0.06);
+  b.sheet((u, v) => { const a = (1 - u) * TAU, r = v * (0.75 + 0.16 * Math.sin(a * 3) + 0.08 * Math.sin(a * 7)), x = lerp(p[0], q[0], 0.5) + Math.sin(a) * r * 1.2, z = lerp(p[1], q[1], 0.5) + Math.cos(a) * r; return [x, homeLand(x, z) + 0.018 - 0.03 * v ** 4, z]; }, 26, 3, 0.02, { color: 0x9c7455, kind: 'sand', ghost: true });
+}
+/** Mended by Pete: a new length of pipe between two red collars, a little water always beside. */
+function mended(b: Builder): void {
+  const [p, q, yaw] = trench(), long = Math.hypot(q[0] - p[0], q[1] - p[1]);
+  b.at([p[0], 0.0, p[1]], yaw, () => { b.tube([[0, -0.02, -0.14], [0, 0.0, long + 0.14]], 0.085, 14, metal(HUE.water, 0.05)); for (const z of [0.06, long - 0.06]) collar(b, [0, 0, z], [0, 0, 1], 0.088, { color: 0xc2352a, kind: 'metal', wear: 0 }); });
+  b.sheet((u, v) => { const a = (1 - u) * TAU, r = v * (0.62 + 0.14 * Math.sin(a * 3) + 0.08 * Math.sin(a * 7)), x = lerp(p[0], q[0], 0.5) + 0.12 + Math.sin(a) * r * 1.2, z = lerp(p[1], q[1], 0.5) + Math.cos(a) * r; return [x, homeLand(x, z) + 0.018 - 0.03 * v ** 4, z]; }, 26, 3, 0.02, { color: 0x7d5238, kind: 'sand', ghost: true });
+}
+/** Both ends of the hole in the row of flat stones, and its way. */
+function trench(): [P2, P2, number] { const [a, c] = TRENCH, at = (t: number): P2 => [lerp(a[0], c[0], t), lerp(a[1], c[1], t)]; return [at(0.37), at(0.63), Math.atan2(c[0] - a[0], c[1] - a[1])]; }
+
 export function outSleep(b: Builder): void {
   // The wind has brought the desert to the door; only one way in is swept.
-  b.at([-3.0, 0, 0.55], 0, () => drift(b, 2.8, 0.75, 1.1, SAND)); b.at([3.15, 0, 0.5], 0.15, () => drift(b, 2.6, 0.55, 1.0, SAND)); b.at([-5.05, 0, -2.4], 0, () => drift(b, 3.2, 0.85, 1.3, SAND)); b.at([6.4, 0, -1.9], 0.1, () => drift(b, 4.4, 0.6, 1.5, SAND)); b.at([-7.15, 0, -5.6], -Math.PI / 2, () => drift(b, 5, 0.85, 0.85, SAND)); b.at([PUMP.x + 0.2, 0, PUMP.z + 0.35], 0.3, () => drift(b, 2.6, 0.42, 1.0, SAND)); b.at([-4.9, 0, 1.5], 0.2, () => drift(b, 2.2, 0.3, 0.7, SAND)); b.at([5.2, 0, 2.6], 0.6, () => drift(b, 2.4, 0.4, 1.1, SAND));
-  for (const [turn, out, r] of [[0.35, 0.86, 0.9], [5.5, 0.87, 1.1], [1.9, 0.87, 1.2], [3.7, 0.86, 1.2]] as const) { const p = brim(turn, out); b.at([p[0], p[1] - 0.06, p[2]], turn, () => b.clay(ellipsoid(r * 1.25, 0.16, r * 0.5).uneven(0.04, 0.4, 3, 2), { color: SAND, kind: 'sand', ghost: true }, { cell: 0.08, error: 0.01 })); }
+  // Against the walls, over the feet of the sofa, the tyres and the leaf of the door; free dunes in the yard, their backs sharp.
+  for (const [x, z, yaw, w, d, h] of [[-3.1, 0.02, 0, 3.4, 1.7, 0.85], [3.2, 0.0, 0.05, 3.2, 1.6, 0.6], [-5.3, -2.95, 0, 3.0, 1.9, 0.8], [6.2, -1.6, 0.1, 4.6, 2.0, 0.4], [-6.42, -5.4, -Math.PI / 2, 5.2, 1.5, 0.85], [-5.0, 0.85, 0.22, 2.5, 1.5, 0.42], [3.95, -4.2, Math.PI / 2, 3.4, 1.3, 0.55], [2.4, 0.9, -0.42, 2.0, 1.2, 0.45]] as const) bank(b, x, z, yaw, w, d, h);
+  for (const [x, z, yaw, w, d, h] of [[PUMP.x + 0.2, PUMP.z - 0.9, 0.3, 4.2, 2.9, 0.62], [8.0, 1.1, 0.5, 3.8, 2.4, 0.42], [-8.8, 5.6, 0.7, 5.0, 2.9, 0.5], [3.6, 9.6, -0.35, 4.6, 2.6, 0.36], [-4.6, 8.8, 0.45, 4.2, 2.4, 0.34], [11.5, 7.0, 0.5, 5.4, 3.0, 0.55]] as const) bank(b, x, z, yaw, w, d, h, { crest: 0.34 });
+  // What the storms have left on the hat.
+  for (const [turn, half, q0, q1, h] of [[0.25, 0.3, 0.52, 0.93, 0.17], [5.4, 0.34, 0.5, 0.94, 0.2], [1.95, 0.4, 0.5, 0.95, 0.22], [3.7, 0.4, 0.5, 0.94, 0.22]] as const) b.sheet((u, v) => { const p = 1 - u * 2, own = brim(turn + p * half * (0.75 + 0.25 * Math.sin(v * 3)), lerp(q0, q1, v)); return [own[0], own[1] + 0.02 + h * Math.max(0, 1 - Math.abs(p) ** 2.2) * Math.sin(Math.PI * v) ** 0.8 - 0.06 * Math.max(Math.abs(p) ** 6, (v * 2 - 1) ** 6), own[2]]; }, 16, 9, 0.02, { color: EARTH, kind: 'sand', ghost: true });
+  torn(b);
   // The sign holds by one chain. Its bulbs have gone; the wires are there.
   sign(b, true);
   pompoms(b, 7, false);
@@ -51,10 +72,14 @@ export function outSleep(b: Builder): void {
 export function inSleep(b: Builder): void {
   const sheet = 0xe9dcc0;
   // White cloths on what nobody asks for any more.
-  on(b, 'right', -2.55, () => b.sheet((u, v) => { const x = lerp(-1.72, 0.5, u), t = v * 1.9, over = 0.86, y = t < over ? 0.92 + 0.12 * Math.exp(-(((x + 1.1) / 0.22) ** 2)) + 0.05 * Math.sin(x * 6) : 0.92 - (t - over) * 0.75; return [x, y, t < over ? 0.05 + t : 0.92 + 0.045 * Math.sin(x * 13) * (t - over) * 1.4]; }, 44, 16, 0.014, cloth(sheet, 0.25), cloth(0xb7a582)));
-  b.at([-2.35, F, -7.35], 0.3, () => b.sheet((u, v) => { const a = u * TAU, r = 0.1 + 0.5 * v ** 0.6 + 0.04 * Math.sin(a * 6) * v; return [Math.sin(a) * r, 1.12 - 1.08 * v ** 1.4, Math.cos(a) * r]; }, 36, 9, 0.014, cloth(sheet, 0.25), cloth(0xb7a582)));
+  on(b, 'right', -2.55, () => b.sheet((u, v) => { const x = lerp(-1.72, 0.5, u), t = v * 1.9, over = 0.86, y = t < over ? 0.92 + 0.12 * Math.exp(-(((x + 1.1) / 0.22) ** 2)) + 0.05 * Math.sin(x * 6) : 0.92 - (t - over) * 0.75; return [x, y, t < over ? 0.05 + t : 0.92 + 0.045 * Math.sin(x * 13) * (t - over) * 1.4]; }, 44, 16, 0.014, cloth(sheet, 0), cloth(0xb7a582, 0)));
+  // Over a chair: one sees its back, its seat, its four feet.
+  b.at([-2.25, F, -7.1], 0.5, () => {
+    chair(b, 0x8a6a48);
+    b.sheet((q, v) => { const a = (1 - q) * TAU, s = Math.sin(a), c = Math.cos(a), rim = 0.235 / Math.max(Math.abs(s), Math.abs(c), 0.78), in1 = Math.min(1, v / 0.42), x = s * rim * in1, z = c * rim * in1 - 0.01, back = THREE.MathUtils.smoothstep(-z, 0.09, 0.19) * (1 - 0.25 * Math.max(0, Math.abs(x) - 0.17) * 8), top = 0.45 + 0.43 * back + 0.012 * Math.sin(x * 22 + z * 9), t = Math.max(0, v - 0.42) / 0.58; return [x + s * (0.13 * t + 0.045 * t * Math.sin(a * 9)), lerp(top, 0.13 + 0.05 * Math.sin(a * 3 + 1), t ** 0.9), z + c * (0.13 * t + 0.045 * t * Math.sin(a * 9))]; }, 72, 16, 0.012, cloth(sheet, 0), cloth(0xb7a582, 0));
+  });
   // Sand has come in and has been swept in a heap; the broom waits for the rest.
-  b.at([0.6, F, -0.45], 0, () => drift(b, 2.6, 0.13, 0.8, SAND)); b.at([2.75, F, -8.1], 0.6, () => b.clay(ellipsoid(0.7, 0.42, 0.6).uneven(0.05, 0.3, 3, 2), { color: SAND, kind: 'sand' }, { cell: 0.07, error: 0.008, floor: 0 }));
+  bank(b, 0.2, -0.05, Math.PI, 3.2, 2.2, 0.15, { land: () => F }); bank(b, 3.45, -7.9, -Math.PI / 2, 2.2, 1.2, 0.5, { land: () => F }); bank(b, -3.4, -1.6, Math.PI / 2, 1.8, 0.8, 0.2, { land: () => F });
   b.at([2.5, F, -7.55], 0.8, () => { b.tube([[0, 0.24, 0], [0.12, 1.5, -0.1]], 0.02, 7, wood(0xa9744a)); for (let k = 0; k < 14; k++) b.tube([[0, 0.28, 0], [b.between(-0.17, 0.17), 0.0, b.between(-0.05, 0.07)]], 0.009, 4, { color: 0xc9a35e, kind: 'straw', ghost: true }); });
   // An empty rack, an empty shelf. One parcel whose addressee has left.
   parcels(b, 0); on(b, 'back', 2.2, () => b.at([-0.45, 0.5, 0.2], 0.2, () => parcel(b, 0.3, 0.2, 0.26)));
@@ -66,17 +91,18 @@ export function inSleep(b: Builder): void {
 export function outWake(b: Builder): void {
   sign(b, false, () => { for (let k = 0; k < 18; k++) { const a = (k / 18) * TAU; b.at([Math.cos(a) * 1.13, Math.sin(a) * 1.13, 0], 0, () => b.lathe([[0, -0.045], [0.034, -0.03], [0.042, 0], [0.03, 0.03], [0, 0.045]], 8, { color: 0xffc873, kind: 'lamp', glow: 1, ghost: true })); } b.lamp([0, -1.3, 0.8], 7, 1); });
   pompoms(b, 2);
-  const nose = brim(0, 0.8); lamp(b, [0, nose[1] - 0.12, 0.72], 0.3, 1.15, 1.1, 8.5); lamp(b, [-5.05, 2.95, -1.9], 0.25, 0.8, 0.8, 5.5); lamp(b, [6.0, 2.75, -2.1], 0.2, 0.8, 0.8, 5.5); b.at([PUMP.x, 0, PUMP.z], 0, () => b.lamp([0, 2.1, 0.5], 5, 0.8));
+  // An earring: it lights whoever comes, and leaves his nose alone.
+  const ear = brim(0.6, 0.97); lamp(b, [ear[0], ear[1] - 0.1, ear[2]], 0.42, 1.25, 1.1, 8.5); b.lamp([0, 2.5, 1.6], 6.5, 0.7); lamp(b, [-5.05, 2.95, -1.9], 0.25, 0.8, 0.8, 5.5); lamp(b, [6.0, 2.75, -2.1], 0.2, 0.8, 0.8, 5.5); b.at([PUMP.x, 0, PUMP.z], 0, () => b.lamp([0, 2.1, 0.5], 5, 0.8));
   leaf(b, true);
   // The line is full again.
   washingLine(b, [LINE.x - 0.05, 2.2, LINE.z - 0.1], [-6.0, 2.42, -2.9], 0.28, [['sock', 0xe6d2ab, TONE.red], ['sock', 0x7fa39a, 0xe6d2ab], ['shirt', 0xc9743f], ['towel', 0xefe3c6, TONE.red], ['sock', TONE.chevron, TONE.red], ['pants', 0x5f7f8a]]);
   // Tyres have become gardens, tins too.
-  for (const [x, z, k] of [[-3.05, 1.55, 0], [3.1, 2.55, 1], [7.55, 4.1, 2]] as const) b.at([x, 0, z], k, () => { tyre(b, 0.4, 0.26); b.at([0, 0.2, 0], 0, () => b.lathe([[0.26, 0], [0.1, 0.05], [0, 0.06]], 12, { color: 0x5f4030, kind: 'sand', ghost: true })); if (k === 1) b.at([0, 0.12, 0], 0, () => pottedCactus(b, 0.75, 0.13)); else foliage(b, [{ at: [0, 0.45, 0], r: 0.3 }, { at: [0.2, 0.36, 0.1], r: 0.2 }], { leaf: 0.13, thick: 1.4, flower: 0.4, tints: k ? [0xf0a03a, 0xf7cf6a, 0xe6733a] : [0xe0558c, 0xf6a4c0, 0xc22f92] }); });
+  for (const [x, z, k] of [[-3.05, 1.55, 0], [3.1, 2.55, 1], [8.5, 5.0, 2]] as const) b.at([x, 0, z], k, () => { tyre(b, 0.4, 0.26); b.at([0, 0.2, 0], 0, () => b.lathe([[0.26, 0], [0.1, 0.05], [0, 0.06]], 12, { color: 0x5f4030, kind: 'sand', ghost: true })); if (k === 1) b.at([0, 0.12, 0], 0, () => pottedCactus(b, 0.75, 0.13)); else foliage(b, [{ at: [0, 0.45, 0], r: 0.3 }, { at: [0.2, 0.36, 0.1], r: 0.2 }], { leaf: 0.13, thick: 1.4, flower: 0.4, tints: k ? [0xf0a03a, 0xf7cf6a, 0xe6733a] : [0xe0558c, 0xf6a4c0, 0xc22f92] }); });
   b.at([-6.05, 0, 0.55], 0, () => pot(b, 0.26, 0.42, 0x3f6f7c, 'agave')); b.at([4.55, 0, 0.55], 0, () => pot(b, 0.2, 0.34, 0xb5623f, 'flower'));
   // A tray of parcels at the door, a cart that brought them.
   b.at([-2.45, 0, 2.4], -0.5, () => handcart(b, () => { b.at([0, 0, -0.2], 0.1, () => parcel(b, 0.46, 0.3, 0.36)); b.at([0.05, 0, 0.24], -0.2, () => parcel(b, 0.4, 0.24, 0.3)); b.at([-0.02, 0.3, -0.18], 0.4, () => parcel(b, 0.3, 0.2, 0.26)); }));
   b.at([3.0, 0, 0.78], 0.1, () => { table(b, 0.9, 0.5, 0.6, 0x7fa39a); b.at([-0.2, 0.61, 0], 0, () => jug(b, 0.28, 0xd8cba8)); for (const x of [0.08, 0.24]) b.at([x, 0.61, 0.08], 0, () => cup(b, 0.045, x > 0.1 ? TONE.red : 0xefe3c6)); });
-  crown(b, 1); leaves(b);
+  mended(b); crown(b, 1); leaves(b);
 }
 /** A round lamp of enamel, hung. */
 function lamp(b: Builder, [x, y, z]: P3, drop: number, size: number, level: number, reach: number): void { b.at([x, y, z], 0, () => lantern(b, drop, size, level, reach)); }

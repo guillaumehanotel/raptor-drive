@@ -20,8 +20,10 @@ const [gx, gz] = aboard(GATE.x, 11), nx = Math.sin(CARGO.yaw), nz = Math.cos(CAR
 export const LANDING = { x: gx + nx * 7, z: gz + nz * 7, y: CARGO.keel + GATE.floor, half: 7.4 } as const;
 
 /** The road: along the quay from the south, then up around the market to the door of the ship. */
-export const WAY = new Way([[7, 128], [6, 96], [5, 66], [3.4, 40], [1.6, 20], [0.3, 6], [-0.5, -6], [-0.6, -17], [1.2, -27.5], [5.8, -36.5], [12.4, -44], [18.6, -50.2], [LANDING.x + 0.4, LANDING.z + 1.5]]);
+export const WAY = new Way([[-6.4, 128], [-0.6, 98], [4.6, 68], [4, 42], [1.6, 20], [0.3, 6], [-0.5, -6], [-0.6, -17], [1.2, -27.5], [5.8, -36.5], [12.4, -44], [18.6, -50.2], [LANDING.x + 0.4, LANDING.z + 1.5]]);
 export const ROAD = { half: 2.9, start: WAY.locate(-0.5, -12, 9)!.s, end: WAY.length } as const;
+/** m along the road: where it leaves the quay. */
+export const BEND = WAY.locate(-0.5, -14, 9)!.s;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** m: the height of the road, `s` along it. */
 export function roadLevel(s: number): number {
@@ -37,7 +39,7 @@ export function paved(s: number): [left: number, right: number] {
 /** Distance to a rounded box, negative inside. */
 const block = (x: number, z: number, x0: number, z0: number, x1: number, z1: number, r: number) => { const a = Math.abs(x - (x0 + x1) / 2) - (x1 - x0) / 2 + r, b = Math.abs(z - (z0 + z1) / 2) - (z1 - z0) / 2 + r; return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - r; };
 /** m from the edge of the quay, negative on it. */
-export const quayEdge = (x: number, z: number): number => Math.min(block(x, z, -24, -41, 1.5, 70, 5), block(x, z, -14, -6, 8.6, 16, 3), block(x, z, 0, 60, 14, 96, 4));
+export const quayEdge = (x: number, z: number): number => Math.min(block(x, z, -24, -41, 1.5, 70, 5), block(x, z, -14, -6, 8.6, 16, 3), block(x, z, -12, 60, 9.6, 104, 4));
 /** The second ship, on its shelf of salt: its stem, the way it goes from there, its keel. */
 export const LIGHT = { x: 97, z: -86, yaw: Math.PI - 0.42, y: QUAY + 6.2, form: { long: 66, beam: 14, depth: 11.5, rake: 7, counter: 5, sheer: [3.6, 1.2], bow: [0.36, 0.24], run: [0.34, 0.18], bilge: 2, flare: 0.28 } satisfies Form } as const;
 /** The crane one lives in, and where its jib goes. */
@@ -50,39 +52,63 @@ export const SCHOOL = { x: 24, z: 30, yaw: -0.35 } as const;
 
 /** The house of the new door, and those of the bottom: x, z, yaw. */
 export const VASES = { x: 23, z: 62, yaw: 0.35 } as const;
-export const LOW_HOUSES: readonly [x: number, z: number, yaw: number][] = [[36, 57, 0.1], [34, 75, 2.7], [21, 80, 2.9], [47, 66, -0.5], [49, 82, 3.4], [61, 58, 0.2], [17, 97, 2.6], [36, 95, 0.4], [62, 76, 2.9]];
+export const LOW_HOUSES: readonly [x: number, z: number, yaw: number][] = [[64, 60, -0.4], [58, 104, 2.7], [29, 100, 2.4]];
+/** The two rows of the lane, the lane between them going south-east: where their middle is, which way they look. */
+export const LANE = { a: { x: 36.2, z: 75.85, yaw: 0.6435 + Math.PI / 2 }, b: { x: 34.8, z: 68.15, yaw: 0.6435 - Math.PI / 2 }, x: 34, z: 70 } as const;
 /** The boats of the graveyard that have a place of their own: model, x, z, yaw, size. */
 export const WRECKS: readonly [model: 0 | 1 | 2 | 3, x: number, z: number, yaw: number, size: number][] = [[0, 15, -10, 2.5, 1], [1, 25, -20, 2.75, 1], [2, 38, -13, 2.2, 1], [0, 22, -5, 0.4, 0.9], [0, 31, -31, 2.9, 1.1], [3, 66, -24, 2.9, 1], [1, 52, 8, 2.4, 1.15], [2, 70, 26, 2.8, 0.95], [3, 112, 34, 2.3, 1.2], [3, 150, -30, 0.5, 1.1], [0, 44, 0, 2.7, 1]];
 
-/** The land under the town, a pure function: 0 at RADIUS and beyond, but for the breath of the salt. */
-export function harbourLand(x: number, z: number): number {
+/** m from the origin: up to there the floor is the one of the town, drawn over the land. */
+export const FLOOR = 150;
+/** Where wheels and feet have gone, year after year: what is left of the crust is ochre. `wheels`: two ruts. */
+export interface Track { points: [x: number, z: number][]; wide: number; wheels?: boolean }
+export const TRACKS: readonly Track[] = [
+  { points: [[3, 5], [9, 3.4], [16, 4.5], [24, 8], [33, 9], [43, 3], [54, -14], [60, -34], [62, -58], [72, -76]], wide: 3.4, wheels: true },
+  { points: [[19, 5.2], [16.5, 14], [13.4, 24], [13.6, 36], [16.5, 47], [22, 54], [34, 70], [43, 82], [58, 92], [84, 96]], wide: 3.2, wheels: true },
+  { points: [[24, 7.6], [30, -2], [31, -14], [27, -26], [29, -38], [34, -47]], wide: 1.5 },
+  { points: [[13.6, 34], [16, 36], [19, 38.4]], wide: 1.6 }, { points: [[31, 38], [30, 47], [26, 58]], wide: 1.4 },
+  { points: [[9.4, 66], [15, 66.4], [21, 64], [30, 60], [38, 62]], wide: 1.8 }, { points: [[27, 62], [23, 72], [15, 82], [8, 86]], wide: 1.5 },
+];
+const WAYS = TRACKS.map(({ points, wide }) => ({ way: new Way(points), wide }));
+/** 0..1: how much the ground has been walked and driven on there. */
+export function trodden(x: number, z: number): number {
+  let most = 0;
+  for (const { way, wide } of WAYS) { const near = way.locate(x, z, wide * 1.6); if (near) most = Math.max(most, 1 - smoothstep(wide * 0.42, wide * 1.25, Math.abs(near.off))); }
+  return most;
+}
+/** m: the bed, the quays, the shelf, where one stands on them. The road up to the ship and its terrace are over it. */
+export function bedLevel(x: number, z: number): number {
   const far = Math.hypot(x, z), rim = 1 - smoothstep(RADIUS * 0.72, RADIUS, far);
   if (rim <= 0) return 0;
   let y = 0.3 * fbm(x * 0.014, z * 0.014, 2, 21) + 0.03 * fbm(x * 0.13, z * 0.13, 2, 4);
   // The bed goes down gently from the quay to the open sea.
   const quay = quayEdge(x, z);
-  if (quay < 26) y = lerp(QUAY - 0.12, y, quay < 0 ? 0 : z > -30 && x > 0 ? smoothstep(-0.8, lerp(22, 1.6, smoothstep(15, 23, z)), quay) : smoothstep(-0.6, 1.4, quay));
+  if (quay < 26) y = lerp(QUAY - 0.12, y, quay < 0 ? 0 : z > -7 && x > 0 ? smoothstep(-0.8, lerp(22, 1.6, Math.max(smoothstep(15, 23, z), smoothstep(-1, -7, z))), quay) : smoothstep(-0.6, 1.4, quay));
   const shelf = shelfEdge(x, z);
   if (shelf < 3) y = lerp(SHELF + 0.5 * fbm(x * 0.05, z * 0.05, 2, 7), y, smoothstep(-2.6, 0.6, shelf));
   const near = WAY.locate(x, z, 16);
-  if (near) {
+  if (near && near.s < BEND + 4) {
     const { s, off } = near, level = roadLevel(s) - 0.2, side = Math.abs(off) - (off > 0 ? paved(s)[0] : paved(s)[1]);
-    if (level > QUAY + 0.2) y = lerp(level, y, smoothstep(-0.3, 1.6, side)); else if (side < 9) y = lerp(Math.min(level, y + 9), y, smoothstep(0.2, 8, side) * (s > 34 ? 0 : 1) + (s > 34 ? smoothstep(0, 0.6, side) : 0));
+    if (side < 9) y = lerp(Math.min(level, y + 9), y, s > 34 ? smoothstep(0, 0.6, side) : smoothstep(0.2, 8, side));
   }
-  const landing = Math.hypot(x - LANDING.x, z - LANDING.z) - LANDING.half;
-  if (landing < 2) y = Math.max(y, lerp(LANDING.y - 0.4, y, smoothstep(-0.6, 1.5, landing)));
+  // Beside the stones of the quay, salt in heaps: swept there, trodden, frozen again.
+  if (quay < 0.5 && (!near || near.s > 34)) { const side = near ? Math.abs(near.off) - (near.off > 0 ? paved(near.s)[0] : paved(near.s)[1]) : 9; if (side > -0.4) y += (0.13 + 0.16 * Math.max(-0.4, fbm(x * 0.55, z * 0.55, 2, 63)) + 0.05 * fbm(x * 1.7, z * 1.7, 2, 64)) * smoothstep(-0.35, 0.3, side) * smoothstep(0.5, -0.6, quay); }
+  const lane = Math.hypot(x - LANE.x, z - LANE.z);
+  if (lane < 30) y = lerp(0.12 + 0.02 * fbm(x * 0.4, z * 0.4, 2, 8), y, smoothstep(19, 30, lane));
   const pool = Math.hypot(x - SCHOOL.x, z - SCHOOL.z);
   if (pool < 20) y = lerp(0.85, y, smoothstep(12.5, 19, pool));
   return y * rim;
 }
-/** Where one stands: the road, the landing and the door before the land. */
+/** The land to put under the town, a pure function: 0 at RADIUS and beyond, but for the breath of the salt. Lower than the floor of the town wherever that one is. */
+export const harbourLand = (x: number, z: number): number => bedLevel(x, z) - 0.45 * (1 - smoothstep(FLOOR - 14, FLOOR - 3, Math.hypot(x, z)));
+/** Where one stands: the road, the landing and the door before the bed. */
 export function floorAt(x: number, z: number): number | undefined {
   const cx = (x - CARGO.x) * Math.cos(CARGO.yaw) - (z - CARGO.z) * Math.sin(CARGO.yaw), cz = (x - CARGO.x) * Math.sin(CARGO.yaw) + (z - CARGO.z) * Math.cos(CARGO.yaw);
   if (Math.abs(cx - GATE.x) < GATE.wide / 2 + 2 && cz > 11 - GATE.deep && cz < 12) return LANDING.y;
   if (Math.hypot(x - LANDING.x, z - LANDING.z) < LANDING.half - 0.3) return LANDING.y;
   const near = WAY.locate(x, z, 9);
   if (near && near.s > 2) { const [left, right] = paved(near.s); if (near.off < left && near.off > -right) return roadLevel(near.s); }
-  return quayEdge(x, z) < -0.8 ? QUAY : undefined;
+  return Math.hypot(x, z) < FLOOR ? bedLevel(x, z) + 0.01 : undefined;
 }
 /** The salt of the bed: white, rose where it is thin, red where the wind has bared the rock. Linear colour, then its share. */
 export function harbourSoil(x: number, z: number): [r: number, g: number, b: number, share: number] | null {
@@ -92,8 +118,6 @@ export function harbourSoil(x: number, z: number): [r: number, g: number, b: num
   const pan = 0.86 + 0.16 * fbm(x * 0.07, z * 0.07, 3, 21) + 0.14 * fine; // damp hollows, dry backs
   return [(0.86 - 0.14 * thin) * pan, (0.86 - 0.36 * thin) * pan, (0.7 - 0.32 * thin) * pan, share];
 }
-/** m along the road: where it leaves the quay. Then the lengths of rock it climbs on, on each side. */
-export const BEND = WAY.locate(-0.5, -14, 9)!.s;
-export const BANKS: [from: number, to: number, side: 1 | -1][] = [];
-for (let s = BEND + 9; s < WAY.length - 9; s += 6) BANKS.push([s, Math.min(WAY.length - 8, s + 6), -1]);
-for (let s = BEND + 22; s < WAY.length - 12; s += 6) BANKS.push([s, Math.min(WAY.length - 9, s + 6), 1]);
+/** Along the quay toward the south: what, how far along the road, how far to its left, which way. */
+const quayAt = (z: number) => WAY.locate(WAY.at(0).x + ((128 - z) / 128) * 6, z, 14)!.s;
+export const SOUTH: readonly [name: 'tug' | 'bridge' | 'nets' | 'ribs', s: number, off: number, turn: number][] = [['tug', quayAt(27), 7.6, -Math.PI / 2 - 0.12], ['bridge', quayAt(58), 0, 0], ['nets', quayAt(84), -6.4, Math.PI / 2 + 0.1], ['ribs', quayAt(110), 0, 0]];

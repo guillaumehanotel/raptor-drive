@@ -4,7 +4,7 @@ export default async ({ open, shot, page }) => {
   await open(`harbour-lab&mode=walk&hour=${process.env.HOUR ?? 19.15}`, 900);
   await page.addStyleTag({ content: '#lab-panel,.lab-panel,aside{display:none!important}' });
   const views = asked.trim().startsWith('{') ? JSON.parse(asked) : Object.fromEntries(asked.split(',').map((id) => [id, id]));
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(+(process.env.SETTLE ?? 2500));
   await page.evaluate(() => { __lab.stage.setMode('orbit'); __lab.harbour.aim(1.15); });
   for (const [name, one] of Object.entries(views)) {
     await page.evaluate(([one, pete]) => { if (typeof one === 'string') { const { at, to } = __lab.views[one]; __lab.look(at, to); } else if (one.far) __lab.far(...one.far); else __lab.look(...one); __lab.harbour.aim(1.15); void pete; }, [one, pete]);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Mood, plantMaterial, wallMaterial } from '../architecture/material';
+import { Mood, plantMaterial, wallMaterial, wallShadow } from '../architecture/material';
 import type { State } from '../cities/city';
 import { Trimmed } from '../cities/trim';
 import type { Stage } from '../labs/stage';
@@ -49,6 +49,7 @@ export class Town implements Near {
         const mesh = new THREE.Mesh(own, material);
         mesh.castShadow = !far;
         mesh.receiveShadow = true;
+        if (material === paints.wall) mesh.customDepthMaterial = wallShadow();
         group.add(mesh);
         return new Trimmed(mesh, orders[n], turn, far);
       });

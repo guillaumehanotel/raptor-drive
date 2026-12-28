@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import { Objective } from '../adventure/objective';
+import type { Built } from '../architecture/clay/pack';
 import { Talk } from '../adventure/talk';
 import type { Belt, Hitch, Winch } from '../adventure/tools';
 import { Mood, plantMaterial, wallMaterial } from '../architecture/material';
@@ -34,6 +35,8 @@ export interface RelayOptions {
   /** The starter is in the vehicle from the beginning. */
   jar?: boolean;
   onChange?(state: Renewal): void;
+  /** Its walls, already drawn by another thread at the same place: a fifth of a second. */
+  walls?: Built;
 }
 /** What has been done. All of it in any order. */
 interface Work { tank: boolean; tankAt: number[] | null; roots: number; valve: boolean; part: 0 | 1 | 2; water: boolean; jar: 0 | 1 | 2 }
@@ -108,8 +111,8 @@ export class Relay implements Part {
     mood.uniforms.uSpring.value.set(this.spots.pump.x, this.spots.pump.z, 70);
 
     const whole = new Builder(false, 0.1);
-    whole.at([at.x, at.y, at.z], heading, () => draw.bones(whole));
-    this.bones = new Model(whole, mood, this.materials);
+    if (!options.walls) whole.at([at.x, at.y, at.z], heading, () => draw.bones(whole));
+    this.bones = new Model(options.walls ?? whole, mood, this.materials);
     arena.scene.add(this.bones.group);
     this.bones.solidify(arena.world);
 

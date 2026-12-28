@@ -111,7 +111,7 @@ export class Alley {
     awning(stage, { at: local(face - 1.2, 2.75, 7.1), w: 2.4, d: 2.3, heading: -Math.PI / 2, tilt: 0.28, colors: ['#2f7f83', '#f3e6c8'] });
     cloth.onBounce = () => { this.way ??= 'cloth'; };
     // From the low roof of the shed up to the high one, once its cord is pulled.
-    this.bridge = new FoldingBridge(stage, { from: local(SHED.x + SHED.w / 2 - 0.6, SHED.h, SHED.z - 0.4), to: local(EAST.x - 1.4, EAST.h + 0.02, EAST.z - EAST.d / 2 + 0.7), wide: 1.7, time: 2.6 });
+    this.bridge = new FoldingBridge(stage, { from: local(SHED.x + SHED.w / 2 - 0.6, SHED.h, SHED.z - 0.4), to: local(EAST.x - 1.4, EAST.h + 0.02, EAST.z - EAST.d / 2 + 0.7), wide: 2.2, time: 2.6 });
     this.cord = switchAt(kit, { at: local(-9.55, 3.4, -2.4), heading: Math.PI + 0.35, high: 1.6, radius: 0.5, bare: true, by: 'pull', onSwitch: () => { this.way ??= 'bridge'; this.bridge.unfold(); } });
     this.tap = switchAt(kit, { at: local(BENCH.x, EAST.h, BENCH.z), heading: -Math.PI / 2, high: 1.15, radius: 0.5, by: 'pull', label: 'Ouvrir la citerne', onSwitch: () => this.open() });
     this.water = new THREE.Mesh(new THREE.CircleGeometry(1.03, 28).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ name: 'Bassin', color: '#2f8fa0', roughness: 0.05 }));

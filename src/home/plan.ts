@@ -12,7 +12,7 @@ export const RADIUS = 46;
 export const HALL = { w: 7.9, d: 9.4, wall: 0.44, floor: 0.06 } as const;
 export const DOOR = { w: 3.3, h: 2.65, rise: 0.5 } as const;
 /** The two round windows. */
-export const EYES = { x: 1.22, y: 3.7, r: 0.42 } as const;
+export const EYES = { x: 1.22, y: 3.72, r: 0.4 } as const;
 /** The hat: its middle, half its brim along x and z. It leans a little, as he wears his. */
 const HAT = { z: -4.7, a: 5.75, b: 6.85 } as const;
 /** The room he sleeps in: a caravan whose side has been cut open and set against the wall. */
@@ -68,10 +68,21 @@ export function ruts(x: number, z: number): number {
   if (z > -0.6 && z < ROAD.z) for (const s of [-1, 1]) { const t = Math.max(0, z - 4) / (ROAD.z - 4), at = BAY.x + s * 11.5 * t ** 2.1, slope = (s * 11.5 * 2.1 * t ** 1.1) / (ROAD.z - 4); yard = Math.max(yard, twin((x - at) / Math.hypot(1, slope)) * (0.95 - 0.2 * t)); }
   return Math.max(road, yard);
 }
+/** Oil and water on the ground of the yard: x, z, radius, how dark. */
+const STAINS = [[0.5, 2.3, 0.75, 0.5], [-0.8, 4.4, 0.45, 0.42], [1.6, 5.9, 0.4, 0.4], [5.3, 6.5, 0.6, 0.45], [6.9, 4.4, 0.55, 0.3], [4.9, 1.0, 0.8, 0.36], [3.1, 8.2, 0.3, 0.35], [-2.9, 6.4, 0.42, 0.38]] as const;
+/** The yard, beaten by feet and wheels: 0..1. */
+export const beaten = (x: number, z: number): number => { const u = (x - 0.6) / 7.4, v = (z - 4.6) / 6.6, n = 0.32 * fbm(x * 0.33 + 3, z * 0.33, 3, 17); return z < -0.5 ? 0 : 1 - smoothstep(0.55, 1.1, Math.hypot(u, v) + n); };
 /** Colour of the earth and how much of it, for a ground that asks. */
 export function homeSoil(x: number, z: number): [number, number, number, number] {
-  const n = fbm(x * 0.05, z * 0.05, 3, 31), road = Math.exp(-(((z - ROAD.z) / (ROAD.half + 0.8)) ** 4)), rock = smoothstep(2.4, 6.5, homeLand(x, z)) * smoothstep(-10, -18, z), worn = Math.abs(z) < 40 && Math.abs(x) < 120 ? ruts(x, z) : 0, k = (1 + 0.16 * n) * (1 - 0.34 * worn);
-  return [(0.6 + 0.06 * road - 0.2 * rock) * k, (0.36 + 0.05 * road - 0.18 * rock) * k, (0.2 + 0.045 * road - 0.1 * rock) * k, 1];
+  const n = fbm(x * 0.05, z * 0.05, 3, 31), road = Math.exp(-(((z - ROAD.z) / (ROAD.half + 0.8)) ** 4)), rock = smoothstep(2.4, 6.5, homeLand(x, z)) * smoothstep(-10, -18, z), near = Math.abs(z) < 40 && Math.abs(x) < 120, worn = near ? ruts(x, z) : 0;
+  let k = (1 + 0.16 * n) * (1 - 0.34 * worn), red = 1, blue = 1;
+  if (Math.abs(x) < 16 && z > -14 && z < 16) {
+    // Packed, darker and redder than what the wind brings; wheels have turned on it from the door to the pump.
+    const packed = beaten(x, z), arc = x < 4.8 && z > 2 ? Math.exp(-(((Math.abs(Math.hypot(x - 4.65, z - 2) - 4.4) - 0.72) / 0.2) ** 2)) : 0, back = x > -4.8 && x < 0.4 && z > 2 ? Math.exp(-(((Math.abs(Math.hypot(x + 4.6, z - 2.4) - 4.6) - 0.72) / 0.2) ** 2)) : 0;
+    k *= 1 - 0.27 * packed - 0.2 * Math.max(arc, back) * packed; blue = 1 - 0.1 * packed;
+    for (const [sx, sz, r, dark] of STAINS) { const d = Math.hypot(x - sx, z - sz) / r + 0.25 * fbm(x * 1.7, z * 1.7, 2, 9); if (d < 1.5) { const s = 1 - smoothstep(0.35, 1.25, d); k *= 1 - dark * s; red -= 0.06 * s; } }
+  }
+  return [(0.6 + 0.06 * road - 0.2 * rock) * k * red, (0.36 + 0.05 * road - 0.18 * rock) * k, (0.2 + 0.045 * road - 0.1 * rock) * k * blue, 1];
 }
 /** Is one under its roofs, or on its floor? */
 export const within = (x: number, z: number): boolean => (Math.abs(x) < HALL.w / 2 - 0.1 && z < 0.12 && z > -HALL.d + 0.1) || (x > CARAVAN.x0 + 0.1 && x < -HALL.w / 2 + 0.2 && z > CARAVAN.z0 + 0.1 && z < CARAVAN.z1 - 0.1);

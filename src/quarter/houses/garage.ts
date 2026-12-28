@@ -1,16 +1,18 @@
 import { adobe, rubble, stone, vigas } from '../../architecture/clay/masonry';
-import { archway, box, carve, cylinder, ellipsoid, fuse, prism, rect, type Shape } from '../../architecture/clay/sdf';
+import { archway, box, carve, cylinder, ellipsoid, fuse, prism, rect, round, type Shape } from '../../architecture/clay/sdf';
 import { bent, curve, rectangle, type Builder, type Look, type P3 } from '../../architecture/mesh';
 import { boards, climber, crate, foliage, HUE, lantern, main, pot, sack, sash, shelf, shutters, sill, timber, valve, door } from '../fittings';
 import type { House } from '../house';
 import { blossom, boots, bucket, chain, chair, chevrons, cup, drum, hoist, kettle, lerp, log, rim, rope, shade, stool, table, tin, tool, tyre } from '../parts-a';
 
-const CREAM = 0xe3cfa4, BEAM: Look = { color: 0x5f4030, kind: 'wood', wear: 0.2 }, SOIL = 0x4a2f20, FLOOR = 0.05;
+const YELLOW: Look = { color: 0xf2bb35, kind: 'metal', wear: 0.05 }, CREAM = 0xe3cfa4, BEAM: Look = { color: 0x7d5538, kind: 'wood', wear: 0.2 }, SOIL = 0x4a2f20, FLOOR = 0.05;
 /** The hall: its middle, half its width, its eaves, how high the roof goes over them. */
 const X = -2.05, HALF = 4.25, EAVES = 2.95, RISE = 2.25, BACK = -7.2, PIT: P3 = [-3.85, 0, -1.25];
 /** The curve of the roof, from one eave to the other, `t` in -1..1; it sags toward the back. */
 const vault = (t: number, z: number, up = 0): P3 => { const a = t * 1.5, k = (Math.cos(a) - Math.cos(1.5)) / (1 - Math.cos(1.5)), sag = 0.16 * Math.sin((Math.max(BACK, Math.min(0, z)) / BACK) * Math.PI); return [X + (Math.sin(a) / Math.sin(1.5)) * (HALF + 0.42 + up * 0.6), EAVES - 0.12 + RISE * (k > 0.05 ? k ** 0.82 : k * 1.715) + up - sag, z]; };
 
+/** The windows of the back wall. */
+const DAYS = [-5.2, -3.9, 0.45];
 /** m of the roof over the eaves, at `x` from its middle. */
 const height = (x: number): number => vault(Math.asin((x / (HALF + 0.42)) * Math.sin(1.5)) / 1.5, 0)[1] - EAVES;
 
@@ -23,13 +25,13 @@ export const house: House = {
   name: 'Garage et rempotage', w: 13, deep: 8,
   draw(b) { ground(b); hall(b); roof(b); pit(b); shop(b); truck(b); office(b); yard(b); front(b); },
   folk: [
-    { who: 'pumpkin', at: [-0.62, FLOOR, 0.78], face: -1.05, act: 'wrench', holds: 'wrench' },
+    { who: 'pumpkin', at: [-0.62, FLOOR, 0.78], face: -0.42, act: 'wrench', holds: 'wrench' },
     { who: 'leek', at: [PIT[0], -0.2, PIT[2]], face: 0.35, act: 'talk' },
   ],
 };
 
 function ground(b: Builder): void {
-  b.clay(box(12.7, 0.6, 8.9, 0.05).at(0, FLOOR - 0.6, -3.75).uneven(0.018, 1.3, 4, 2), (x, _, z) => ({ color: Math.hypot(x - 0.6, z + 0.4) < 0.75 + 0.2 * Math.sin(x * 5) || Math.hypot(x + 1.6, z - 0.1) < 0.4 ? 0x5b4a40 : x > 2.3 ? 0xb08a64 : 0xa18a72, kind: 'stone', wear: 0.25 }), { cell: 0.14, error: 0.008, floor: -0.55 });
+  b.clay(box(12.7, 0.6, 8.9, 0.05).at(0, FLOOR - 0.6, -3.75).uneven(0.018, 1.3, 4, 2), (x, _, z) => ({ color: Math.hypot(x - 0.6, z + 0.4) < 0.75 + 0.2 * Math.sin(x * 5) || Math.hypot(x + 1.6, z - 0.1) < 0.4 ? 0x7d6450 : x > 2.3 ? 0xc79c70 : 0xbea283, kind: 'stone', wear: 0.25 }), { cell: 0.14, error: 0.008, floor: -0.55 });
 }
 
 function hall(b: Builder): void {
@@ -53,13 +55,16 @@ function hall(b: Builder): void {
   // Walls of boards behind and on the left; on the side of the yard, half a wall to lean on.
   // Behind, the boards have shrunk: the light of the yard comes in by stripes.
   for (let k = 0, n = 34; k < n; k++) {
-    const x = ((k + 0.5) / n - 0.5) * HALF * 2, wide = (HALF * 2) / n - b.between(0.004, 0.028); if (k === 14 || k === 23 || k === 6) continue;
-    b.at([X + x, -0.1, BACK - 0.05 + b.between(0, 0.02)], 0, () => b.slab(rectangle(wide, height(x) + EAVES - 0.16, 0, 0, (height(x) + EAVES - 0.16) / 2), 0.04, { color: b.pick([0xae8f6c, 0xa28260, 0xbb9d78, 0x967656]), kind: 'wood', wear: 0.3, bevel: 0.008, ghost: k % 4 > 0 }));
+    const x = ((k + 0.5) / n - 0.5) * HALF * 2, wide = (HALF * 2) / n - b.between(0.004, 0.028); if (k === 14 || k === 23) continue;
+    // Three windows without glass: behind, it is day.
+    const open = DAYS.some((d) => Math.abs(x + X - d) < 0.56), top = height(x) + EAVES - 0.16, look: Look = { color: b.pick([0xd9ba8c, 0xcfae80, 0xe3c79c, 0xc7a273]), kind: 'wood', wear: 0.25, bevel: 0.008, ghost: k % 4 > 0 };
+    if (open) { b.at([X + x, -0.1, BACK - 0.05], 0, () => { b.slab(rectangle(wide, 1.45, 0, 0, 0.725), 0.04, look); b.slab(rectangle(wide, top - 2.55, 0, 0, (top + 2.55) / 2), 0.04, look); }); continue; }
+    b.at([X + x, -0.1, BACK - 0.05 + b.between(0, 0.02)], 0, () => b.slab(rectangle(wide, top, 0, 0, top / 2), 0.04, look));
   }
   b.at([X - HALF - 0.12, 0, BACK / 2 - 0.6], Math.PI / 2, () => boards(b, -BACK - 1.2, EAVES, { color: 0x86694f, kind: 'wood', wear: 0.35 }, { bars: false, each: 0.27 }));
-  b.at([X - HALF - 0.06, 0, BACK / 2 - 0.6], -Math.PI / 2, () => boards(b, -BACK - 1.2, EAVES, { color: 0xb59672, kind: 'wood', wear: 0.3 }, { bars: false, each: 0.29 }));
-  b.at([X + HALF, 0, -5.0], Math.PI / 2, () => boards(b, 4.4, 2.1, { color: 0xa88a66, kind: 'wood', wear: 0.35 }, { bars: false, each: 0.25 }));
-  for (const x of [-4.3, 0.2]) b.at([x, 1.55, BACK + 0.02], 0, () => sash(b, 1.15, 0.85, { bars: [3, 2], lit: 0.8, frame: 0x8a6c50 }));
+  b.at([X - HALF - 0.06, 0, BACK / 2 - 0.6], -Math.PI / 2, () => boards(b, -BACK - 1.2, EAVES, { color: 0xd6b88c, kind: 'wood', wear: 0.3 }, { bars: false, each: 0.29 }));
+  b.at([X + HALF, 0, -5.0], Math.PI / 2, () => boards(b, 4.4, 2.1, { color: 0xc9a878, kind: 'wood', wear: 0.35 }, { bars: false, each: 0.25 }));
+  for (const x of DAYS) { for (const s of [-1, 1]) timber(b, [x + s * 0.6, 1.25, BACK], [x + s * 0.6, 2.55, BACK], 0.1, 0.1, BEAM); for (const y of [1.33, 2.46]) timber(b, [x - 0.68, y, BACK], [x + 0.68, y, BACK], 0.1, 0.12, BEAM); timber(b, [x, 1.33, BACK], [x, 2.46, BACK], 0.05, 0.05, BEAM); }
 
   // The gable: cream boards nailed by hand, with the hatch the hoist comes through.
   b.at([X, EAVES + 0.12, 0.2], 0, () => {
@@ -69,8 +74,13 @@ function hall(b: Builder): void {
       if (Math.min(...top) < low + 0.1 || k === 25) continue;
       b.at([x, 0, b.between(0, 0.025)], 0, () => b.slab([[-half, low], [half, low], [half, top[1] + b.between(-0.05, 0.03)], [-half, top[0] + b.between(-0.05, 0.03)]], 0.035, { color: b.pick([CREAM, 0xd8c194, 0xe9d8b0, 0xcdb688]), kind: 'wood', wear: b.between(0.1, 0.42), bevel: 0.01, ghost: true }), 0, b.between(-0.006, 0.006));
     }
+    // The board: what he does for the trucks. Two wrenches, on the cream of an old lid.
+    b.at([0.92, 1.0, 0.1], 0, () => {
+      b.clay(prism(round(0.6), -0.03, 0.05, 0.02).uneven(0.006, 0.3, 5), { color: 0xa8362a, kind: 'metal', wear: 0.2 }, { cell: 0.04, error: 0.004 }); b.clay(prism(round(0.5), 0.02, 0.075, 0.01), { color: 0xf3e3bd, kind: 'metal', wear: 0.16, ghost: true }, { cell: 0.04, error: 0.004 });
+      for (const s of [-1, 1]) b.at([0, 0, 0.09 + s * 0.012], 0, () => b.at([0, -0.02, 0], 0, () => tool(b, 'wrench', 0.86, { color: 0x27506b, kind: 'metal', wear: 0.1 })), 0, s * 0.72);
+    });
     // What fell off on the road, picked up on Sundays. The plate among them is for soup.
-    ([[0.1, 1.28, 0.23, 0x9b938a], [0.62, 0.86, 0.16, 0xb0703c], [0.72, 1.42, 0.17, 0x8d9a94], [1.2, 1.12, 0.21, 0xc9bda2], [1.72, 1.36, 0.15, 0xa5503f], [1.86, 0.86, 0.2, 0x9b938a], [2.36, 1.05, 0.16, 0xe6dcc0], [0.12, 0.62, 0.13, 0x6f8478]] as const).forEach(([x, y, r, c], k) => b.at([x, y, 0.06], 0, () => { b.lathe([[r, 0], [r * 0.98, 0.03], [r * 0.72, 0.035], [r * 0.6, 0.06], [r * 0.3, k % 2 ? 0.08 : 0.05], [r * 0.16, 0.085], [0, 0.09]], 16, { color: c, kind: 'metal', wear: 0.25, ghost: true }); }, Math.PI / 2 + b.between(-0.06, 0.06)));
+    ([[-0.12, 1.45, 0.17, 0x9b938a], [2.02, 0.9, 0.2, 0xb9a88c], [2.46, 1.02, 0.15, 0xa5503f], [2.5, 0.55, 0.17, 0x8d9a94], [2.95, 0.6, 0.13, 0xe6dcc0]] as const).forEach(([x, y, r, c], k) => b.at([x, y, 0.06], 0, () => { b.lathe([[r, 0], [r * 0.98, 0.03], [r * 0.72, 0.035], [r * 0.6, 0.06], [r * 0.3, k % 2 ? 0.08 : 0.05], [r * 0.16, 0.085], [0, 0.09]], 16, { color: c, kind: 'metal', wear: 0.25, ghost: true }); }, Math.PI / 2 + b.between(-0.06, 0.06)));
     for (const s of [-1, 1]) timber(b, [PIT[0] - X + s * 0.55, 0, 0.05], [PIT[0] - X + s * 0.55, 1.06, 0.05], 0.09, 0.08, { ...BEAM, ghost: true });
   });
 }
@@ -99,7 +109,8 @@ function pit(b: Builder): void {
   for (let k = 0; k < 6; k++) b.at([x + b.between(-0.65, 0.65), FLOOR + 0.15, z + b.between(-1.1, 1.1)], k, () => b.blade([0, 0, 0], 0, b.between(0.5, 1.4), 0.12, 0.05, 0.5, HUE.leaf, HUE.young, 2));
   // The beam of the hoist: it comes out over the street, for those who arrive lying in a truck.
   const y = EAVES + 0.92;
-  timber(b, [x, y, -4.9], [x, y - 0.04, 2.35], 0.2, 0.26, BEAM);
+  timber(b, [x, y, -4.9], [x, y - 0.04, 2.35], 0.18, 0.28, YELLOW); for (const s of [-1, 1]) timber(b, [x, y + s * 0.14, -4.9], [x, y + s * 0.14 - 0.04, 2.37], 0.3, 0.05, YELLOW);
+  b.at([x, y - 0.34, z], 0, () => { b.box(0.4, 0.3, 0.52, { ...YELLOW, bevel: 0.05, soft: true }); for (const s of [-1, 1]) b.at([s * 0.2, 0.15, 0], 0, () => b.lathe([[0.13, 0], [0.12, s * 0.04], [0, s * 0.05]], 14, { color: 0xa8432f, kind: 'metal', ghost: true }), 0, -Math.PI / 2); });
   for (const s of [-1, 1]) timber(b, [x + s * 0.12, y - 0.02, 2.1], [x + s * 0.12, y + 0.02, 1.7], 0.03, 0.3, { color: HUE.iron, kind: 'metal' });
   log(b, [x + 0.62, EAVES + 0.1, 0.2], [x + 0.06, y - 0.1, 1.45], 0.06, 0.055, BEAM); log(b, [x - 0.62, EAVES + 0.1, 0.2], [x - 0.06, y - 0.1, 1.45], 0.06, 0.055, BEAM);
   // Slings around the one who is moving house. She keeps her boots on the stool.
@@ -127,8 +138,8 @@ function shop(b: Builder): void {
     for (const x of [-0.7, 0.75]) b.at([x, 0.02, 0], 0, () => crate(b, 0.6, 0.45, 0.32));
   });
   b.at([-2.0, 1.75, BACK + 0.04], 0, () => {
-    b.slab(rectangle(1.75, 1.35, 0.03), 0.03, { color: 0x4d3a2e, kind: 'wood', wear: 0.2, bevel: 0.01, ghost: true, front: true });
-    (['wrench', 'hammer', 'pliers', 'saw', 'shears', 'wrench', 'trowel', 'hammer'] as const).forEach((which, k) => { const x = -0.66 + (k % 4) * 0.44, y = k < 4 ? 0.32 : -0.33, long = [0.5, 0.42, 0.36, 0.5, 0.44, 0.36, 0.42, 0.5][k]; b.at([x, y, 0.034], b.between(-0.05, 0.05), () => { tool(b, which, long * 1.1, { color: 0xcbb187, kind: 'plain', bevel: 0 }); if (k !== 6) b.at([0.01, 0, 0.02], 0, () => tool(b, which, long, { color: k % 3 ? 0x8d8780 : 0xa5603f, kind: 'metal', wear: 0.25 })); }); });
+    b.slab(rectangle(1.75, 1.35, 0.03), 0.03, { color: 0xead9b0, kind: 'wood', wear: 0.15, bevel: 0.01, ghost: true, front: true });
+    (['wrench', 'hammer', 'pliers', 'saw', 'shears', 'wrench', 'trowel', 'hammer'] as const).forEach((which, k) => { const x = -0.66 + (k % 4) * 0.44, y = k < 4 ? 0.32 : -0.33, long = [0.5, 0.42, 0.36, 0.5, 0.44, 0.36, 0.42, 0.5][k]; b.at([x, y, 0.034], b.between(-0.05, 0.05), () => { tool(b, which, long * 1.12, { color: 0xa8432f, kind: 'plain', bevel: 0 }); if (k !== 6) b.at([0.01, 0, 0.02], 0, () => tool(b, which, long, { color: k % 3 ? 0x8d8780 : 0xa5603f, kind: 'metal', wear: 0.25 })); }); });
   });
   // Sizes: tyres on one side, pots on the other. One tries both on.
   b.at([X - HALF + 0.12, 0, -3.3], Math.PI / 2, () => {
@@ -137,7 +148,8 @@ function shop(b: Builder): void {
     b.at([1.5, FLOOR, 0.5], 0, () => { for (let k = 0; k < 3; k++) b.at([b.between(-0.04, 0.04), k * 0.23, 0], k, () => tyre(b, 0.36, 0.24)); });
   });
   for (const [x, y, z, r, d] of [[-5.3, 3.1, -4.9, 0.3, 0], [-5.45, 3.1, -4.78, 0.24, 0]] as const) b.tube(Array.from({ length: 21 }, (_, k) => { const a = (k / 20) * 6.283; return [x + Math.sin(a) * r * 0.55, y - r + Math.cos(a) * r, z + d + 0.03 * Math.sin(a * 2)] as P3; }), 0.028, 6, { color: 0x3b3431, kind: 'plain', ghost: true }, false);
-  b.at([-4.3, EAVES - 0.1, -4.5], 0, () => shade(b, 0.55, 0.27)); b.at([-0.6, EAVES - 0.1, -1.7], 0, () => shade(b, 0.42, 0.27, 0x3f5a50, 1.1)); b.at([-3.0, EAVES - 0.1, -0.5], 0, () => b.lamp([0, -0.5, 0], 5, 0.7));
+  // Three green shades: over the bench, over the truck, over the wheel in hand.
+  b.at([-3.6, EAVES - 0.1, -5.6], 0, () => shade(b, 0.5, 0.36, 0x2f7d60, 1.3)); b.at([0.62, EAVES - 0.1, -0.95], 0, () => shade(b, 0.42, 0.4, 0x2f7d60, 1.7)); b.at([-1.05, EAVES - 0.1, 0.2], 0, () => shade(b, 0.5, 0.36, 0x2f7d60, 1.4)); b.at([-3.0, EAVES - 0.1, -0.5], 0, () => b.lamp([0, -0.5, 0], 6, 1.2));
   // An engine nobody has asked for, in a chain.
   b.at([-1.6, EAVES - 0.1, -4.4], 0.4, () => { chain(b, [0, 0, 0], [0, -1.05, 0], 0.045); b.at([0, -1.62, 0], 0, () => { b.clay(fuse(0.03, box(0.42, 0.36, 0.62, 0.04), box(0.32, 0.16, 0.56, 0.03).at(0, 0.34, 0), cylinder(0.13, 0.12, 0.02).at(0, 0.1, 0.3, 0, Math.PI / 2), ...[-0.2, 0, 0.2].map((z) => cylinder(0.05, 0.16, 0.01).at(0.2, 0.28, z, 0, 0, -1.1))), { color: 0x6f6a62, kind: 'metal', wear: 0.5 }, { cell: 0.035, error: 0.005, care: 0.5 }); }); });
 }

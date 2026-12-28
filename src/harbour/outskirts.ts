@@ -114,23 +114,6 @@ export function wreck(b: Builder, k: number): void {
   b.at([-13, -1.5, 0], 0, () => { plate(b, hull, { strakes: 9, each: 3.6, paint: (u) => (u > 0.72 ? 0x6b8492 : 0x8f4a3a), weeps: [4, 9, 15, 20].map((x) => ({ x, y: 5.6, wide: 0.6, long: 4, much: 0.9 })), gone: (t, u) => (t > 0.52 ? 0.45 + t * 0.55 : u > 0.6 ? 0.12 : 0), wear: 0.55, fine: 0.7 }); for (let i = 1; i < 22; i++) for (const side of [1, -1] as const) { const t = i / 22.5; b.tube(Array.from({ length: 7 }, (_, n) => hull.at(t, (n / 6) * b.between(0.8, 1), side, -0.1)), 0.09, 4, STEEL, false); } }, 0.16, 0.04);
   b.at([0, 0, 3], 0, () => drift(b, 28, 6, 1.4, 31)); b.at([0, 0, -2.6], Math.PI, () => drift(b, 26, 5, 1.3, 32));
 }
-/** The skin of the bed: many-sided plates of salt, their edges pushed up by the ones beside. 12 m across, about the origin. */
-export function crust(b: Builder, seed: number): void {
-  const R = 6, step = 2.05, points: [number, number][] = [];
-  b.reseed(seed * 17 + 3);
-  for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) points.push([(i + (j % 2) * 0.5) * step + b.between(-0.55, 0.55), j * step * 0.88 + b.between(-0.55, 0.55)]);
-  // Edges of the cells: walked along the line at equal distance of two points, where no third is closer.
-  for (let p = 0; p < points.length; p++) for (let q = p + 1; q < points.length; q++) {
-    const [ax, az] = points[p], [bx, bz] = points[q], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz); if (l > step * 2.1) continue;
-    const mx = (ax + bx) / 2, mz = (az + bz) / 2, ux = -dz / l, uz = dx / l; let t0 = -3, t1 = 3;
-    for (let r = 0; r < points.length; r++) if (r !== p && r !== q) { const [cx, cz] = points[r], A = 2 * (ux * (cx - ax) + uz * (cz - az)), B = (cx - mx) ** 2 + (cz - mz) ** 2 - (l / 2) ** 2; if (Math.abs(A) < 1e-6) { if (B < 0) t1 = t0; continue; } const at = B / A; if (A > 0) t1 = Math.min(t1, at); else t0 = Math.max(t0, at); }
-    if (t1 - t0 < 0.12) continue;
-    const x0 = mx + ux * t0, z0 = mz + uz * t0, x1 = mx + ux * t1, z1 = mz + uz * t1, far = Math.hypot((x0 + x1) / 2, (z0 + z1) / 2) / R; if (far > 1) continue;
-    const h = b.between(0.08, 0.17) * (1.1 - far * 0.8), w = b.between(0.08, 0.17), n = b.far ? 2 : 4, off = b.random() * 9;
-    b.sheet((u, v) => { const x = lerp(x0, x1, v), z = lerp(z0, z1, v), wob = 0.05 * noise(v * 4, off, 1), side = (u - 0.5) * 2 * w; return [x + (dx / l) * (side + wob), -0.03 + (h + 0.03) * (1 - Math.abs(u * 2 - 1)) ** 0.8 * (0.75 + 0.35 * noise(v * 5, off, 2)), z + (dz / l) * (side + wob)]; }, 4, n, 0.004, { color: tinted(b, SNOW, 0.04), kind: 'sand', ghost: true });
-  }
-}
-
 // --- Far away ---------------------------------------------------------------------------------------------------
 
 /** One bay of the long pier, 12 m along x, its floor at `h`. */

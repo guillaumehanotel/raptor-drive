@@ -1,15 +1,15 @@
 /** Draws the old road map of the first canton from its real land, for tools/build-atlas.mjs. Nothing of it goes in the game. */
 import type { CantonLand } from '../canton/land';
-import { CANYON, LAKES, MESAS, RIVER, type P2 } from '../canton/plan';
+import { CANYON, LAKES, RIVER, type P2 } from '../canton/plan';
 import type { Line } from '../canton/roads';
 import { fbm, perlin, smoothstep } from '../noise';
 import { FOLD, SHEET, SQUARE } from './data';
-import { dice, line, smooth, write, type Pen } from './letters';
+import { dice, line, smooth, widthOf, write, type Pen } from './letters';
+import { BANNER, FRAME, LARGE } from './print';
 
 export { CantonLand, open } from '../canton/land';
 export const CELL = 5; // m of one point
 export const W = (SHEET.x1 - SHEET.x0) / CELL, H = (SHEET.z1 - SHEET.z0) / CELL;
-const FRAME = { x0: -4700, x1: 7300, z0: -7600, z1: 4400 };
 const px = (x: number) => (x - SHEET.x0) / CELL, pz = (z: number) => (z - SHEET.z0) / CELL;
 const inside = (x: number, z: number) => x > FRAME.x0 && x < FRAME.x1 && z > FRAME.z0 && z < FRAME.z1;
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -147,7 +147,7 @@ export function print(land: CantonLand): Print {
     else { const [p, q] = [way[0], way[way.length - 1]], l = Math.hypot(q[0] - p[0], q[1] - p[1]), nx = (-(q[1] - p[1]) / l) * 7.6, ny = ((q[0] - p[0]) / l) * 7.6, ux = ((q[0] - p[0]) / l) * 4, uy = ((q[1] - p[1]) / l) * 4; for (const s of kind === 'dam' ? [1] : [1, -1]) put(`M${p[0] + nx * s * 1.7 - ux} ${p[1] + ny * s * 1.7 - uy}L${p[0] + nx * s} ${p[1] + ny * s}L${q[0] + nx * s} ${q[1] + ny * s}L${q[0] + nx * s * 1.7 + ux} ${q[1] + ny * s * 1.7 + uy}`, INK.black, kind === 'dam' ? 6.4 : 2.4); }
   }
   svg += '</g>';
-  names(path, lines);
+  names();
   margins();
   return { base, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${svg}</svg>`, wear };
 
@@ -196,56 +196,41 @@ export function print(land: CantonLand): Print {
     svg += `<circle cx="${cx}" cy="${cz}" r="6.5" fill="${INK.red}" stroke="${INK.black}" stroke-width="1.6"/>`;
   }
 
-  function names(path: (one: Line, a?: number, b?: number) => P2[], lines: Map<string, Line>): void {
+  /** The large names only. The small ones are drawn over the picture, at the size of the screen (print.ts). */
+  function names(): void {
     /** With the paper left around, so that it is read over the hachures. */
-    const text = (words: string, pen: Pen, wide: number, ink: string = INK.black, halo = 5, soft = 0.8) => { const d = write(words, pen); if (halo) put(d, '#f1e2bd', wide + halo, `opacity="${soft}"`); put(d, ink, wide); };
-    const spread = (words: string, points: P2[], size: number, wide: number, ink: string, more: Partial<Pen> = {}) => text(words, { size, along: smooth(points.map(([x, z]) => [px(x), pz(z)] as P2), 8), ...more }, wide, ink);
-    // Waters lean.
-    spread('Le Miroir', [[6210, -3420], [6330, -2520], [6210, -1560]], 25, 2.7, '#1f5c86', { slant: 0.24, track: 4 });
-    spread('Le Lac Blanc', [[-2800, -4180], [-1900, -4400], [-900, -4240]], 26, 2.9, '#1f5c86', { slant: 0.24, track: 2.4 });
-    // What stands.
-    spread('Les Marches', [[4330, -3950], [4040, -3150], [4180, -2350], [4290, -1500]], 23, 2.6, '#6a3f2a', { track: 9, slab: 1.2 });
-    spread('La Crête', [[-3900, -1120], [-2700, -1600], [-1500, -1950], [-500, -2130]], 23, 2.6, '#6a3f2a', { track: 17, slab: 1.2 });
-    const small: [string, number, number, Pen['anchor']][] = [['La Dent', 6420, -5530, 'middle'], ['Le Tabouret', 6560, -4430, 'start'], ['Le Moine', 6230, -4090, 'start'], ['La Proue', 3960, -4250, 'middle'], ['Le Donjon', 3560, -2860, 'end'], ['Les Trois Sœurs', 7260, -1560, 'end'], ['L’Île', 5170, -1960, 'end'], ['Le Veilleur', 4330, -980, 'middle'], ['Le Gardien', 6640, 330, 'middle'], ['Le Chapeau', 3240, -4120, 'middle'], ['Les Gradins', 1750, -5240, 'middle'], ['La Cathédrale', 1990, -3340, 'middle'], ['L’Enseigne', 3300, -2300, 'middle'], ['Le Phare', -560, -3780, 'start'], ['Le Grand Nord', -500, -6060, 'middle'], ['Les Orgues', -3350, -5640, 'middle'], ['L’Ombre', -3880, -3380, 'middle'], ['L’Autel', -1290, 2060, 'end'], ['Le Pupitre', 1240, 2540, 'middle'], ['La Sentinelle', -2060, 0, 'middle'], ['La Table', -2560, 1180, 'start'], ['Les Jumeaux', 1400, 3480, 'middle'], ['Le Petit Banc', 4840, -3230, 'middle'], ['Le Comptoir', 5560, 60, 'end']];
-    for (const [words, x, z, anchor] of small) text(words, { size: 11.5, x: px(x), y: pz(z), anchor, slant: 0.14 }, 1.45, INK.black, 4);
-    const far = MESAS.find(({ id }) => id === 'enclume'); if (far) text('L’Enclume', { size: 11.5, x: px(7240), y: pz(-2560), anchor: 'end', slant: 0.14 }, 1.45, INK.black, 4);
-    // Along the roads.
-    const along = (id: string, words: string, s0: number, s1: number, off: number, back = false) => { const one = lines.get(id); if (!one) return; const a = one.at(s0).k, b = one.at(s1).k, way = path(one, a, b); if (back) way.reverse(); const shifted = way.map(([x, y], k): P2 => { const p = way[Math.max(0, k - 3)], q = way[Math.min(way.length - 1, k + 3)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [x + ((q[1] - p[1]) / l) * off, y - ((q[0] - p[0]) / l) * off]; }); text(words, { size: 12.5, along: shifted, track: 1.6 }, 1.7, INK.black, 4); };
-    along('grande-route', 'La Grande Route', 1500, 3900, 8);
-    along('grande-route', 'La Grande Route', 11300, 13200, 8, true);
-    along('route-du-barrage', 'Route du Barrage', 3400, 5000, 8, true);
-    along('route-blanche', 'Route Blanche', 1000, 3200, 8, true);
-    along('route-de-poste-9', 'Poste 9', 1500, 3000, 8);
-    along('voie-du-midi', 'Voie du Midi', 6900, 8900, 9);
-    text('Bac', { size: 11.5, x: px(6010), y: pz(-1700), anchor: 'end', slant: 0.24 }, 1.5, '#1f5c86', 3);
-    // Distances, in red, between two arrows: km.
-    for (const [words, x, z] of [['2', 5640, -3720], ['4', 5560, -180], ['5', 3250, -1650], ['3', 1950, -4700], ['2', -1500, -3080]] as const) text(words, { size: 12, x: px(x), y: pz(z), anchor: 'middle' }, 1.9, INK.red, 4.5);
-    // The town, on its own ground.
-    const name: Pen = { size: 29, x: px(0), y: pz(705), anchor: 'middle', track: 1.4, slab: 1.35 }, y = pz(610), w = 226, d = write('La Corolle', name);
-    fill(`M${px(0) - w} ${y - 26}H${px(0) + w}L${px(0) + w + 22} ${y}L${px(0) + w} ${y + 26}H${px(0) - w}L${px(0) - w - 22} ${y}Z`, '#f5e9cc', `stroke="${INK.black}" stroke-width="2.6"`); put(d, INK.black, 5);
+    const spread = (words: string, points: readonly (readonly [number, number])[], size: number, wide: number, ink: string, more: Partial<Pen>) => { const d = write(words, { size, along: smooth(points.map(([x, z]) => [px(x), pz(z)] as P2), 8), ...more }); put(d, '#f1e2bd', wide + 5, 'opacity="0.8"'); put(d, ink, wide); };
+    // Waters lean; what stands is upright.
+    spread('Le Miroir', LARGE[0], 25, 2.9, '#1f5c86', { slant: 0.24, track: 4 });
+    spread('Le Lac Blanc', LARGE[1], 26, 2.9, '#1f5c86', { slant: 0.24, track: 2.4 });
+    spread('Les Marches', LARGE[2], 23, 2.8, '#6a3f2a', { track: 9, slab: 1.2 });
+    spread('La Crête', LARGE[3], 23, 2.8, '#6a3f2a', { track: 17, slab: 1.2 });
+    const x = px(BANNER.x), y = pz(BANNER.z), tall = BANNER.tall / 2 / CELL, w = BANNER.half / CELL - tall * 0.8, size = tall * 1.12;
+    fill(`M${x - w} ${y - tall}H${x + w}L${x + w + tall * 0.8} ${y}L${x + w} ${y + tall}H${x - w}L${x - w - tall * 0.8} ${y}Z`, '#f5e9cc', `stroke="${INK.black}" stroke-width="2.6"`);
+    put(write('La Corolle', { size, x, y: y + size / 2, anchor: 'middle', track: 1.4, slab: 1.35 }), INK.black, 5);
   }
 
+  /** Composed fold by fold: nothing of the heading crosses one, and each part can be read alone. */
   function margins(): void {
-    const { x0, x1, z0, z1 } = FRAME, a = px(x0), b = px(x1), c = pz(z0), d = pz(z1), box = (g: number) => `M${a - g} ${c - g}H${b + g}V${d + g}H${a - g}Z`;
+    const { x0, x1, z0, z1, band } = FRAME, a = px(x0), b = px(x1), c = pz(z0), d = pz(z1), box = (g: number) => `M${a - g} ${c - g}H${b + g}V${d + g}H${a - g}Z`, wide = band / CELL;
     let grid = ''; for (let k = 1; k < SQUARE.count; k++) { const s = (k * SQUARE.size) / CELL; grid += `M${a + s} ${c}V${d}M${a} ${c + s}H${b}`; }
-    put(grid, INK.blue, 0.9, 'opacity="0.42"');
-    put(box(1), INK.black, 1.6); put(box(23), INK.black, 1.2); put(box(28), INK.black, 4);
+    put(grid, INK.blue, 1.2, 'opacity="0.5"');
+    put(box(1), INK.black, 1.6); put(box(wide), INK.black, 1.4); put(box(wide + 5), INK.black, 4);
     // The scale runs around the frame: 500 m black, 500 m white.
     let ruler = ''; for (let k = 0; k < 24; k += 2) { const s = (k * 500) / CELL, w = 500 / CELL; ruler += `M${a + s} ${c - 3.5}h${w}M${a + s} ${d + 3.5}h${w}M${a - 3.5} ${c + s}v${w}M${b + 3.5} ${c + s}v${w}`; }
     put(ruler, INK.black, 4, 'stroke-linecap="butt"');
-    for (let k = 0; k < SQUARE.count; k++) { const s = ((k + 0.5) * SQUARE.size) / CELL; for (const y of [c - 9.5, d + 20]) put(write('ABCDEF'[k], { size: 10.5, x: a + s, y, anchor: 'middle' }), INK.black, 1.9); for (const x of [a - 14, b + 14]) put(write(String(k + 1), { size: 11, x, y: c + s + 5, anchor: 'middle' }), INK.black, 1.9); }
-    // The band of the old round, and the title at its right: that corner is always open.
-    const top = pz(SHEET.z0) + 20, band = 17; let red = '', gold = '';
-    red = `M${a - 28} ${top}H${b + 28}v${band}H${a - 28}Z`;
-    for (let x = a - 28; x < b + 20; x += 24) gold += `M${x + 2} ${top + band - 2}l10 -${band - 6}l10 ${band - 6}`;
-    fill(red, '#a83a2c'); put(gold, '#e2ae4c', 3.6);
-    const base = pz(z0) - 41;
-    put(write('Premier canton', { size: 37, x: b + 26, y: base, anchor: 'end', slab: 1.4, track: 0.6 }), INK.black, 6.6);
-    put(write('Feuille 42', { size: 15, x: b - 790, y: base - 22, anchor: 'start', track: 1 }), INK.red, 2.5);
-    put(write('Édition du lundi', { size: 10.5, x: b - 790, y: base, anchor: 'start', track: 0.6 }), INK.black, 1.5);
-    put(write('Les tournées, carte routière', { size: 20, x: a - 26, y: base - 4, anchor: 'start', track: 1.4 }), INK.black, 2.8);
+    // The band of the old round.
+    const top = pz(SHEET.z0) + 13, tall = 15; let gold = '';
+    for (let x = a - wide; x < b + wide - 20; x += 24) gold += `M${x + 2} ${top + tall - 2}l10 -${tall - 5}l10 ${tall - 5}`;
+    fill(`M${a - wide - 5} ${top}H${b + wide + 5}v${tall}H${a - wide - 5}Z`, '#a83a2c'); put(gold, '#e2ae4c', 3.4);
+    const base = c - wide - 15, fold = (n: number) => (n * FOLD.w) / CELL, size = 38, title: Pen = { size, slab: 1.4, track: 0.6 }, right = b + 6, left = right - widthOf('Premier canton', title);
+    put(write('Premier canton', { ...title, x: left, y: base }), INK.black, 6.4);
+    // The number of the sheet, on its own small plate.
+    const mid = (fold(2) + left) / 2, plate = 34; fill(`M${mid - plate} ${base - size - 5}h${plate * 2}v${size + 10}h${-plate * 2}Z`, '#a83a2c'); put(write('42', { size: 31, x: mid, y: base - 3.5, anchor: 'middle', slab: 1.4 }), '#f3e6c8', 6);
+    put(write('Édition du lundi', { size: 25, x: fold(1.5), y: base - 6, anchor: 'middle', track: 2 }), INK.black, 3.4);
+    put(write('Carte des tournées', { size: 25, x: (a - wide + fold(1)) / 2, y: base - 6, anchor: 'middle', track: 2 }), INK.black, 3.4);
     // A ruler of 2 km, in the last corner.
-    const y = d - 26, e = b - 34; put(`M${e - 400} ${y - 6}V${y + 3}H${e}V${y - 6}M${e - 200} ${y - 6}V${y + 3}`, INK.black, 2); put(write('0', { size: 11, x: e - 400, y: y - 13, anchor: 'middle' }) + write('1', { size: 11, x: e - 200, y: y - 13, anchor: 'middle' }) + write('2 km', { size: 11, x: e, y: y - 13, anchor: 'end' }), INK.black, 1.6);
+    const y = d - 26, e = b - 34; put(`M${e - 400} ${y - 8}V${y + 4}H${e}V${y - 8}M${e - 200} ${y - 8}V${y + 4}`, INK.black, 2.6);
   }
 
   // ---- Twelve years in a glove box
@@ -261,6 +246,10 @@ export function print(land: CantonLand): Print {
         // Faded by the sun, panel by panel: the outside of the folded map saw more of it.
         const panel = Math.floor(i / (W / SHEET.cols)) + 3 * Math.floor(j / (H / SHEET.rows)), sun = [0.03, 0.05, 0.13, 0.02, 0.09, 0.03, 0.07, 0.03, 0.05, 0.02, 0.06, 0.03][panel] ?? 0;
         r += (238 - r) * sun; g += (222 - g) * sun; b += (186 - b) * sun;
+        // A sheet that was folded never lies quite flat: each panel a little hollow, its own way.
+        const cw = W / SHEET.cols, ch = H / SHEET.rows, c = SHEET.cols - 1 - Math.floor(i / cw), q = Math.floor(j / ch), u = (i % cw) / cw, v = (j % ch) / ch, da = 0.05 + (0.05 * ((c * 5 + q * 3) % 4)) / 3, db = 0.1 + (0.1 * ((c * 3 + q * 5) % 3)) / 2;
+        const deep = 1 - (1 - da * smoothstep(0.16, 0, u)) * (1 - da * smoothstep(0.86, 1, v)), glow = 1 - (1 - db * smoothstep(0.84, 1, u)) * (1 - db * smoothstep(0.13, 0, v));
+        r += (60 - r) * deep; g += (34 - g) * deep; b += (16 - b) * deep; r += (255 - r) * glow; g += (246 - g) * glow; b += (214 - b) * glow;
         // The folds: the ink is gone, the paper is bare, broken where two of them meet.
         const fold = Math.min(col, row), worn = smoothstep(7.5, 0.5, fold + 9 * n) * (0.55 + 0.45 * smoothstep(-0.3, 0.3, noise(i, j, 46, 42)));
         r += (246 - r) * worn * 0.9; g += (236 - g) * worn * 0.9; b += (214 - b) * worn * 0.9;
@@ -300,4 +289,25 @@ export function cover(): string {
   let rub = ''; for (let n = 0; n < 900; n++) { const side = n % 4, t = next(), deep = next() ** 3 * 30, x = side === 0 ? deep : side === 1 ? w - deep : t * w, y = side === 2 ? deep : side === 3 ? h - deep : t * h; rub += `M${f(x)} ${f(y)}l${f(8 * next() - 4)} ${f(8 * next() - 4)}`; }
   put(rub, '#dfa98a', 2.6, 'opacity="0.6"');
   return `${svg}</svg>`;
+}
+
+/** What the map is laid on: the bonnet of the truck, out of focus, in the shade of whoever leans over it. RGB. */
+export const TABLE = { w: 960, h: 600 } as const;
+export function bonnet(): Uint8Array {
+  const { w, h } = TABLE, out = new Uint8Array(w * h * 3);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const x = (i / w) * 2 - 1, y = j / h, wide = 0.94 + 0.16 * y, u = x / wide;
+    // The rib in the middle, the two swells beside it, and the fall towards the wings.
+    const rib = smoothstep(0.052, 0.036, Math.abs(u)), swell = Math.cos(Math.min(1, Math.abs(Math.abs(u) - 0.5) / 0.5) * Math.PI * 0.5) ** 0.8, groove = smoothstep(0.012, 0.002, Math.abs(Math.abs(u) - 0.058)) + smoothstep(0.014, 0.003, Math.abs(Math.abs(u) - 0.985)), wing = smoothstep(0.985, 1.03, Math.abs(u));
+    // The sky, a band of it, bent by the metal.
+    const sky = smoothstep(0.2, 0, Math.abs(y - 0.12 - 0.1 * (1 - swell))) * 0.55 + smoothstep(0.5, 0, y) * 0.22, light = 0.5 + 0.34 * swell + 0.24 * rib - 0.34 * groove - 0.16 * wing;
+    const flake = fbm(i / 105 + 0.37 * j / 105, j / 96, 5, 61), edge = 0.3 * smoothstep(0.7, 1, Math.abs(u)) + 0.16 * smoothstep(0.7, 1, y) - 0.2, rust = smoothstep(0.34, 0.5, flake + edge), bare = smoothstep(0.26, 0.34, flake + edge) * (1 - rust), dust = 0.3 + 0.3 * fbm(i / 120, j / 80, 3, 62), sweep = 0.05 * fbm(i / 150, j / 3.4, 2, 63);
+    let r = 60 * light + 96 * sky, g = 92 * light + 104 * sky, b = 106 * light + 104 * sky;
+    r += (150 * light - r) * bare * 0.6; g += (138 * light - g) * bare * 0.6; b += (118 * light - b) * bare * 0.6;
+    const speck = 1 + 0.5 * fbm(i / 5, j / 5, 2, 64); r += (104 * light * speck - r) * rust; g += (56 * light * speck - g) * rust; b += (34 * light * speck - b) * rust;
+    r += (170 * light - r) * dust * 0.3; g += (128 * light - g) * dust * 0.3; b += (88 * light - b) * dust * 0.3;
+    const dim = (1.12 - 0.5 * Math.hypot(x * 0.8, (y - 0.45) * 1.5)) * (1 + sweep), k = (j * w + i) * 3;
+    out[k] = clamp(r * dim, 0, 255); out[k + 1] = clamp(g * dim, 0, 255); out[k + 2] = clamp(b * dim, 0, 255);
+  }
+  return out;
 }

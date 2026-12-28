@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+import type { Built } from '../architecture/clay/pack';
 import type { State } from '../cities/city';
 import type { Cast, MasonAnswer, MasonOrder, Shade, TownPiece } from './mason.worker';
 import type { Poses } from './places';
@@ -34,6 +36,13 @@ export class Mason {
     let one = this.kept.get(id);
     if (!one) this.kept.set(id, one = new Promise((done) => this.ask({ kind: 'draw', key: this.next++, name, far, poses }, (answer) => { if ('cast' in answer) done(answer.cast); return true; })));
     return one;
+  }
+  /** What a `Model` is made from, for the places that keep their own. `near`: detail of the builder. */
+  walls(name: string, { x, y, z }: THREE.Vector3, heading: number, near: number): Promise<Built> {
+    return new Promise((done) => this.ask({ kind: 'walls', key: this.next++, name, at: [x, y, z], heading, near }, (answer) => {
+      if ('walls' in answer) { const { lamps } = answer.walls; for (const one of lamps) one.at = new THREE.Vector3(one.at.x, one.at.y, one.at.z); done(answer.walls); }
+      return true;
+    }));
   }
   /** A town comes piece by piece. */
   town(seed: number, state: State, piece: (one: TownPiece) => void): Promise<Shade> {

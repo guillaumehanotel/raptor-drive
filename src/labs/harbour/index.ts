@@ -55,7 +55,7 @@ export async function open(): Promise<void> {
   stage.add({ update(dt) {
     if (eye && stage.mode === 'orbit') { stage.camera.position.copy(eye.at); stage.camera.lookAt(eye.to); stage.camera.updateMatrixWorld(); }
     if (beam && stage.mode !== 'drive') beam.intensity = 0; // parked: the evening belongs to the lanterns
-    harbour.watch(stage.camera); harbour.live(dt);
+    harbour.watch(stage.camera); harbour.live(dt, stage.camera.position);
     passer.at.copy(stage.focus); passer.driving = stage.mode === 'drive';
     harbour.crowd.update(dt, stage.camera, stage.daylight.hour, stage.mode === 'orbit' ? null : passer);
   } });

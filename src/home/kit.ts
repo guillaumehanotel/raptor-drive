@@ -69,7 +69,7 @@ export const DRAWN: Record<string, (b: Builder) => void> = {
   /** Slats round the bed: it holds twice as much. */
   boards(b) {
     const w = 0.735, L = 0.78;
-    for (const s of [-1, 1]) { for (const z of [-L + 0.05, -0.1, L - 0.08]) b.at([s * (w + 0.03), -0.1, z], 0, () => b.box(0.05, 0.75, 0.07, wood(0x7a4c2e))); for (let k = 0; k < 3; k++) b.at([s * w, 0.05 + k * 0.205, 0], 0, () => b.box(0.028, 0.165, L * 2, wood([0xc79a62, 0xb0432e, 0xc79a62][k], 0.12))); b.at([s * (w + 0.016), 0.262, -s * L * 0.96], s * Math.PI / 2, () => b.at([0, 0, 0], 0, () => b.slab(zigzag(L * 1.92, 0.14, 9, 0.4), 0.006, { ...paint(TONE.chevron), kind: 'wood' }))); }
+    for (const s of [-1, 1]) { for (const z of [-L + 0.05, -0.1, L - 0.08]) b.at([s * (w + 0.03), -0.1, z], 0, () => b.box(0.05, 0.75, 0.07, wood(0x7a4c2e))); for (let k = 0; k < 3; k++) b.at([s * w, 0.05 + k * 0.205, 0], 0, () => b.box(0.028, 0.165, L * 2, wood([0xc79a62, 0xb0432e, 0xc79a62][k], 0.12))); b.at([s * (w + 0.016), 0.262, s * L * 0.96], s * Math.PI / 2, () => b.at([0, 0, 0], 0, () => b.slab(zigzag(L * 1.92, 0.14, 9, 0.4), 0.006, { ...paint(TONE.chevron), kind: 'wood' }))); }
     for (let k = 0; k < 3; k++) b.at([0, 0.05 + k * 0.205, -L], 0, () => b.box(w * 2, 0.165, 0.028, wood([0xc79a62, 0xb0432e, 0xc79a62][k], 0.12))); for (const x of [-0.45, 0.45]) b.at([x, -0.08, -L - 0.03], 0, () => b.box(0.07, 0.72, 0.045, wood(0x7a4c2e)));
     for (const s of [-1, 1]) chain(b, [s * w, 0.3, -L - 0.03], [s * 0.48, 0.12, -L - 0.05], 0.03);
   },

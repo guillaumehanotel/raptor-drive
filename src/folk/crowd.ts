@@ -41,7 +41,7 @@ const NEAR = 170, CALM = 42, SIGHT = 5.2;
 /** m: how close one stands to talk. */
 const COMPANY = 2.3;
 /** m: from here one sees a person without the last of their folds. Moved surfaces, m: for whoever is that far, then in the shadows. */
-const PLAIN = 13, FAR = 38, WORN = [0.006, 0.026, 0.012] as const, SMALL = [0.005, 0.02, 0.02] as const;
+const PLAIN = 10, FAR = 32, WORN = [0.006, 0.026, 0.012] as const, SMALL = [0.005, 0.02, 0.02] as const;
 const DOWN = new THREE.Vector3(0, -1, 0), AHEAD = new THREE.Vector3(0, 0, 1);
 
 const SKIN_GLSL = `
@@ -71,15 +71,18 @@ function skin(mood: Mood, joints: THREE.IUniform<THREE.DataTexture>): THREE.Mesh
   material.onBeforeCompile = (shader) => {
     linkSky(shader);
     Object.assign(shader.uniforms, CLOUDS, mood.uniforms, { uJoints: joints });
-    shader.vertexShader = `${SKIN_GLSL}\nvarying vec3 vPaint, vPlace, vFacing, vRest;\nvarying float vStuff, vCloud;\n${CLOUD_SHADE_GLSL}\n${shader.vertexShader}`
+    shader.vertexShader = `${SKIN_GLSL}\nvarying vec3 vPaint, vPlace, vFacing, vRest;\nvarying float vStuff, vCloud, vGleam;\n${CLOUD_SHADE_GLSL}\n${shader.vertexShader}`
       .replace('#include <beginnormal_vertex>', `${MOVE_GLSL}\n vec3 objectNormal = normalize(mat3(moved) * normal);`)
       .replace('#include <begin_vertex>', 'vec3 transformed = (moved * vec4(position, 1.0)).xyz;')
       .replace('#include <project_vertex>', `#include <project_vertex>
         vPaint = tint; vStuff = bind.x - dyed * 16.0;
         if (dyed > 0.5) vPaint = min(vec3(1.0), vPaint * texelFetch(uJoints, ivec2(${BONES * 3 - 1} + int(dyed + 0.5), int(person + 0.5)), 0).rgb); vRest = position + vec3(0.0, bind.y > 13.5 && abs(bind.y - 15.5) > 0.9 ? 1.0 : 0.0, 0.0); vFacing = objectNormal;
+        // Whoever carries a lantern is lit by it.
+        vGleam = texelFetch(uJoints, ivec2(${BONES * 3}, int(person + 0.5)), 0).a;
+        if (vGleam > 0.0) { vec3 near = (joint(${BONE.hold}.0) * vec4(0.0, -0.18, 0.06, 1.0)).xyz - transformed; float far = dot(near, near); vGleam *= clamp(0.35 + 0.65 * dot(objectNormal, near / sqrt(far + 1e-4)), 0.0, 1.0) / (1.0 + far * 7.0); }
         vPlace = (modelMatrix * vec4(transformed, 1.0)).xyz;
         vCloud = cloudShade(vPlace.xz);`);
-    shader.fragmentShader = dimSun(`varying vec3 vPaint, vPlace, vFacing, vRest;\nvarying float vStuff, vCloud;\nuniform vec3 uSand;\nuniform float uGrime;\n${MOTTLE_GLSL}\n${VOLUME_GLSL}\n${shader.fragmentShader}`
+    shader.fragmentShader = dimSun(`varying vec3 vPaint, vPlace, vFacing, vRest;\nvarying float vStuff, vCloud, vGleam;\nuniform vec3 uSand;\nuniform float uGrime;\n${MOTTLE_GLSL}\n${VOLUME_GLSL}\n${shader.fragmentShader}`
       .replace('#include <color_fragment>', `
         vec3 facing = normalize(vFacing), seenFrom = normalize(cameraPosition - vPlace);
         float stuff = floor(vStuff + 0.5), rough = 0.62, away = length(vViewPosition), near = 1.0 - smoothstep(2.0, 6.0, away);
@@ -111,8 +114,8 @@ function skin(mood: Mood, joints: THREE.IUniform<THREE.DataTexture>): THREE.Mesh
         // The flesh of a vegetable lets some light through: its edges glow, its shade is never black.
         float flesh = stuff < 0.5 || abs(stuff - 4.0) < 0.5 ? 1.0 : 0.35, rim = pow(1.0 - clamp(dot(seenFrom, facing), 0.0, 1.0), 3.0);
         reflectedLight.indirectDiffuse += diffuseColor.rgb * (0.12 + 0.55 * rim) * flesh * around.z * (1.0 - uPower * 0.8) * (irradiance * RECIPROCAL_PI + vec3(0.25, 0.17, 0.1) * vCloud * (1.0 - uPower));
-        reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.0, 0.44, 0.12) * around.w * 3.4 * uPower;
-        if (stuff > 7.5) reflectedLight.indirectDiffuse += vec3(1.0, 0.62, 0.24) * (0.1 + 3.2 * uPower);
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.0, 0.44, 0.12) * (around.w * 3.4 + vGleam * 9.0) * uPower;
+        if (stuff > 7.5) reflectedLight.indirectDiffuse += vec3(1.0, 0.4, 0.075) * (0.1 + 3.6 * uPower);
         moonlight = 1.0 - smoothstep(0.0, 0.12, around.w * uPower);`), 'vCloud');
   };
   material.customProgramCacheKey = () => 'jpl-folk-2';
@@ -401,6 +404,7 @@ export class Crowd {
     const { slot, now, next, frame, whim, seat, size, build: [girth, height], cast: { kind, costume } } = person, { hip, shoulder, arm, neck, stiff } = frame, act = person.doing, walking = GOING.has(act), tall = size * height;
     pose(next, act, person.time, frame, person.stride, person.pace, whim, person.holds, person.mate ? Math.max(-1, Math.min(1, person.look * 1.4)) : 0);
     next.lean += person.bow; next.nod -= person.bow * 0.6;
+    this.data[(slot * WIDE + BONES * 3) * 4 + 3] = person.holds === 'lantern' ? 1 : 0;
     ease(now, next, Math.min(1, dt * (walking ? 16 : act === 'startle' ? 20 : 10)));
     base.compose(person.at, q.setFromEuler(e.set(0, person.heading, 0)), scale.set(size * girth, tall, size * girth));
     const low = seat ? seat / tall - hip[1] + 0.02 : 0, wide = 1 / Math.sqrt(1 + now.stretch);

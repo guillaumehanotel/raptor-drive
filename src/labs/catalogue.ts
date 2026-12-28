@@ -10,10 +10,11 @@ export const LOADS: Record<string, () => Promise<{ open(): Promise<void> | void 
   'garage-lab': () => import('./garage'),
   'folk-lab': () => import('./folk'),
   'clay-lab': () => import('./clay'),
-  'cliff-lab': () => import('./cliff'),
+  'canton-lab': () => import('./canton'),
   'harbour-lab': () => import('./harbour'),
   'materials-lab': () => import('./materials'),
+  'quarter-lab': () => import('./quarter'),
+  'cliff-lab': () => import('./cliff'),
   'atlas-lab': () => import('./atlas'),
   'gallery-lab': () => import('./gallery'),
-  'canton-lab': () => import('./canton'),
 };
