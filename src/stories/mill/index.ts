@@ -165,11 +165,17 @@ class Mill extends Tale {
   private height(k: number): number { return AXLE + Math.sin(this.rotor.angle + (k / 4) * TAU) * SAILS.r; }
   private nearest(): THREE.Vector3 { const { focus } = this.stage; return this.boards.reduce((best, one) => (one.at.distanceToSquared(focus) < best.distanceToSquared(focus) ? one.at : best), this.boards[0].at); }
 
+  /** s that he has pulled with his own arms; whether that was enough to know. */
+  private weak = 0; private tried = false;
+  /** The root is at the end of his lasso, not of the cable of the truck. */
+  private get tugged(): boolean { const { hands: { winch: { holding } }, root: { tip } } = this; return !!holding && (holding.a.hitch === tip || holding.b.hitch === tip); }
   private pull(force: number): void {
     if (this.free) return;
     const { stage: { sound } } = this, { tip } = this.root;
     this.hurt = Math.max(this.hurt, Math.min(1, force / 9000));
     if (this.groan <= 0) { this.groan = 0.55; sound.play('creak', tip.at, 0.35 + 0.4 * this.hurt, 30, 0.6 + 0.3 * this.hurt); }
+    // By hand: it shivers, the sails with it, and that is all. What is missing is a truck.
+    if (this.tugged) { this.hurt = Math.max(this.hurt, 0.6); this.rotor.jolt = Math.max(this.rotor.jolt, 1.2); if (force > 60 && (this.weak += 1 / 60) > 0.8 && !this.tried) { this.tried = true; for (let n = 0; n < 12; n++) this.puff(this.spot(-5.4 + Math.random(), 3.6, -1.6 + Math.random()), this.spare.set(Math.random() - 0.5, 0.2, Math.random() - 0.5).multiplyScalar(2), EARTH, 0.3, 1.6, 2, 0.5, 0.4); } return; }
     if (force < PULL.least) return;
     this.strain += 1 / 60;
     if (this.strain < PULL.crack) return;
@@ -375,6 +381,7 @@ class Mill extends Tale {
     if (this.done || away > 95 || !this.kit.memory.get('met', false)) { if (this.told) { objective.set(''); this.told = ''; } return; }
     const within = away < inner(Math.max(0, high)) + 0.4, set = (text: string, at: THREE.Vector3 | null) => { this.told = text; objective.set(text, at); };
     if (!this.free) {
+      if (this.tried && !within && !this.roped) return set('Tirer plus fort', this.hook());
       if (!this.inside) return set('Faire tourner le moulin', within ? null : this.goals.entry);
       return set('Dégager l’axe', within ? root.knots.find(({ whole }) => whole)?.at ?? null : root.tip.at);
     }
@@ -382,6 +389,10 @@ class Mill extends Tale {
     if (!this.water) return high > CELLAR - 0.6 && within ? set('Ouvrir l’eau', this.goals.valve) : set('Atteindre la cave', this.goals.door);
     set('Voir la farine', this.goals.sack);
   }
+  /** A cable of the truck is out, in his hand or on the root. */
+  private get roped(): boolean { for (const { a } of this.hands.winch.ties) if (a.hitch?.drum) return true; return false; }
+  private readonly behind = new THREE.Vector3();
+  private hook(): THREE.Vector3 { const { vehicle: { chassis } } = this.stage, { x, y, z } = chassis.translation(); return this.behind.set(x, y + 0.9, z); }
   private readonly goals = { entry: this.spot(...around(SKYLIGHT.a, outer(2), 1.9)), brake: this.spot(LEVER[0], STONES + 1.6, LEVER[2]), door: this.spot(lean(CELLAR), CELLAR + 1.2, 6.2), valve: this.spot(...VALVE), sack: this.spot(SACK[0], 1.7, SACK[2]) };
 
   override get triangles(): number { let sum = super.triangles; if (this.works) for (const one of [this.rotor.piece, ...Object.values(this.works) as Piece[]]) sum += one.triangles; return sum + 4 * 408; }

@@ -15,6 +15,7 @@ const dune = (w: number, h: number, d: number, seed: number): Shape => rule((x, 
 
 /** The ditch the sails have dug, or rather its two banks, the drift against the tower, the way in. */
 export function sand(b: Builder): void {
+  furrows(b);
   const bank = (side: number): Shape => rule((x, y, z) => { const t = x / 8.6, h = 0.62 * Math.sqrt(Math.max(0, 1 - t * t)) * (0.85 + 0.25 * noise(x * 0.9, 4, side * 7)), c = (side > 0 ? SAILS.z + 1.75 : SAILS.boards - 1.35) + 0.12 * noise(x * 0.7, side, 2), w = side > 0 ? 1.3 : 0.75, q = (z - c) / w; return (y - h * Math.exp(-q * q * 1.6) + 0.05) * 0.8; }, [-9, -0.4, side > 0 ? 8.2 : 4.6, 9, 0.9, side > 0 ? 13.2 : 8.4], 1.3);
   // Lower where one steps on a board, or off it.
   const gate = (shape: Shape): Shape => rule((x, y, z) => Math.max(shape.d(x, y, z), y - 0.05 - 0.6 * Math.min(1, Math.max(0, Math.abs(Math.abs(x) - LANDING) - 0.9) / 1.4)), shape.bounds, 1.5);
@@ -34,13 +35,21 @@ const DITCH: P3[] = ([[11.2, 5.4], [10.9, 7.6], [10.1, 10.4], [10.0, 13.2], [9.6
 /** Along a line on the ground: `draw(point, yaw)` every `each` m. */
 const follow = (line: readonly P3[], each: number, draw: (at: P3, yaw: number, k: number) => void): void => { let n = 0; for (let k = 0; k + 1 < line.length; k++) { const [a, c] = [line[k], line[k + 1]], l = Math.hypot(c[0] - a[0], c[2] - a[2]), parts = Math.max(1, Math.round(l / each)); for (let j = 0; j < parts; j++) { const t = (j + 0.5) / parts; draw([a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t, a[2] + (c[2] - a[2]) * t], Math.atan2(c[0] - a[0], c[2] - a[2]), n++); } } };
 
+const ROWS = 8;
+/** One of them: where it is across, half its length. */
+const furrow = (x: number, w: number, d: number, k: number): [number, number] => [x + ((k + 0.5) / ROWS - 0.5) * 2 * w, d - 0.35 * (0.5 + 0.5 * Math.sin(k * 5.3 + x))];
+/** What is sown is in the yard, the earth goes with the sand: the light of the ground, not that of a wall. */
+function furrows(b: Builder): void {
+  for (const [x, z, w, d] of FIELDS) for (let k = 0; k < ROWS; k++) {
+    const [px, long] = furrow(x, w, d, k), seed = k * 3 + Math.round(x);
+    b.clay(rule((u, y, v) => { const t = (v - z) / long, h = 0.21 * Math.sqrt(Math.max(0, 1 - t ** 6)) * (0.8 + 0.3 * noise(u * 1.3, seed, v * 1.1)), q = (u - px - 0.05 * Math.sin(v * 0.9 + seed)) / 0.5; return (y - lay(px, v) - h * (0.5 + 0.5 * Math.cos(Math.PI * Math.min(1, Math.abs(q)))) + 0.05 * Math.max(0, Math.abs(q) - 1)) * 0.6; }, [px - 0.52, -0.25, z - long, px + 0.52, 0.45, z + long], 1.6), { color: [0xf6d29a, 0xeec58a, 0xfad9a6][k % 3], kind: 'sand', wear: 0, ghost: true }, { cell: 0.13, error: 0.016, floor: -0.2, bump: 0.05 });
+  }
+}
 /** Furrows drawn with a line, sown every year by habit; the way in goes between them. */
 function fields(b: Builder): void {
   for (const [x, z, w, d] of FIELDS) {
-    const rows = 8;
-    for (let k = 0; k < rows; k++) {
-      const px = x + ((k + 0.5) / rows - 0.5) * 2 * w, long = d - 0.35 * b.random(), seed = k * 3 + Math.round(x);
-      b.clay(rule((u, y, v) => { const t = (v - z) / long, h = 0.21 * Math.sqrt(Math.max(0, 1 - t ** 6)) * (0.8 + 0.3 * noise(u * 1.3, seed, v * 1.1)), q = (u - px - 0.05 * Math.sin(v * 0.9 + seed)) / 0.3; return (y - lay(px, v) - h * Math.max(0, 1 - q * q) + 0.05 * Math.max(0, Math.abs(q) - 1)) * 0.6; }, [px - 0.42, -0.25, z - long, px + 0.42, 0.45, z + long], 1.6), { color: [0xc2905c, 0xb88452, 0xc99a66][k % 3], kind: 'sand', wear: 0, ghost: true }, { cell: 0.11, error: 0.014, floor: -0.2, among: ground() });
+    for (let k = 0; k < ROWS; k++) {
+      const [px, long] = furrow(x, w, d, k);
       for (let n = 0; n < 30; n++) {
         const v = z + ((n + b.between(0.2, 0.8)) / 30 - 0.5) * 2 * long, u = px + b.between(-0.1, 0.1), y = lay(px, v) + 0.1;
         for (let j = 0; j < 3; j++) b.blade([u, y, v], b.random() * 6.28, b.between(1.2, 1.5), b.between(0.75, 1.15), 0.06, b.between(0.2, 0.6), 0x86a03c, 0xe6bd5a, 3);
@@ -69,7 +78,7 @@ function fields(b: Builder): void {
 export function yard(b: Builder): void {
   fields(b);
   // The sign by the road.
-  b.at([5.2, 0, 14.5], -0.28, () => {
+  b.at([6.7, 0, 14.2], -0.32, () => {
     for (const x of [-1.25, 1.25]) timber(b, [x, 0, 0], [x * 0.98, 3.0, 0], 0.17, 0.17, { color: 0x6b432b, kind: 'wood', wear: 0.3 });
     timber(b, [-1.6, 2.85, 0], [1.6, 2.9, 0], 0.16, 0.18);
     // The board hangs the wrong way up: its mill therefore stands as his does.
