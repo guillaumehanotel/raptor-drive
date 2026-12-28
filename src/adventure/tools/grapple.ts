@@ -170,7 +170,7 @@ export class Grapple implements Tool, Hold {
     }
     this.handAt(hand);
     line.copy(hook).sub(hand);
-    if (target.perch) { this.zip(target.perch, dt); meant.copy(velocity); return; }
+    if (target.perch) { this.zip(target.perch, dt, target.drift); meant.copy(velocity); return; }
 
     const far = line.length();
     if (this.held) this.wanted = Math.max(GRAPPLE.shortest, Math.min(this.wanted, this.length) - GRAPPLE.reel * dt);
@@ -219,7 +219,7 @@ export class Grapple implements Tool, Hold {
   }
 
   /** Straight to the edge, up along it, then onto it. */
-  private zip(perch: THREE.Vector3, dt: number): void {
+  private zip(perch: THREE.Vector3, dt: number, drift?: THREE.Vector3): void {
     const { arena: { hero }, line } = this, { character, walk } = hero, { velocity, at } = character, dx = perch.x - at.x, dz = perch.z - at.z, flat = Math.hypot(dx, dz);
     this.length = line.length();
     this.taut = true;
@@ -230,7 +230,7 @@ export class Grapple implements Tool, Hold {
       else {
         const go = Math.min(6.5, 5 + flat);
         velocity.set((dx / Math.max(0.05, flat)) * go, THREE.MathUtils.clamp(velocity.y - GRAVITY * dt, -4, 2.4), (dz / Math.max(0.05, flat)) * go);
-        if (flat < 0.8 || character.grounded) { this.finish(); hero.land(); return; }
+        if (flat < (drift ? 0.22 : 0.8) || character.grounded) { if (drift) { velocity.x = drift.x; velocity.z = drift.z; } this.finish(); hero.land(); return; }
       }
     } else {
       const speed = Math.min(GRAPPLE.zip, velocity.length() + 60 * dt);

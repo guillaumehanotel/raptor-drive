@@ -76,7 +76,7 @@ class Mill extends Tale {
       const own = k ? board.twin() : board.group, plate = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()), plank = /* round: he stays stuck against a sharp edge */ solid(RAPIER.ColliderDesc.roundCuboid(BOARD.w / 2 - 0.03, 0.03, BOARD.d / 2 - 0.03, 0.03).setTranslation(0, -SAILS.hang - 0.06, 0), plate);
       if (k) frame.add(own);
       this.keep(() => world.removeRigidBody(plate));
-      const ring: Target = this.hands.belt.aim({ kind: 'anchor', at: new THREE.Vector3(), reach: 17, body: undefined, perch: new THREE.Vector3(), collider: plank, ready: () => this.rotor.speed > 0.1 && this.height(k) > 2.4 && this.height(k) < 9.5 });
+      const ring: Target = this.hands.belt.aim({ kind: 'anchor', at: new THREE.Vector3(), reach: 17, body: undefined, perch: new THREE.Vector3(), drift: new THREE.Vector3(), collider: plank, ready: () => this.rotor.speed > 0.1 && this.height(k) > 2.4 && this.height(k) < 9.5 });
       this.keep(() => this.hands.belt.forget(ring));
       this.boards.push({ group: own, body: plate, plank, ring, at: this.pin(k), before: this.pin(k) });
     }
@@ -132,7 +132,7 @@ class Mill extends Tale {
     const cloth = awning(mine as Arena, { at: this.spot(...CLOTH), w: 1.85, d: 1.6, heading: this.site.heading, tilt: 0, bare: true, power: 0.94 });
     cloth.collider.setShape(new RAPIER.RoundCuboid(0.895, 0.01, 0.77, 0.03)); // as the boards: against the sharp edge of a box he stays stuck
     // A ring over the foot of the stairs, for who would rather be pulled.
-    const a = RAMP.from + 0.3, ring = this.hands.belt.aim({ kind: 'anchor', at: this.spot(...around(a, 4.0, 6.3)), reach: 7, perch: this.spot(...around(a + 0.12, 4.05, 3.62)) });
+    const a = RAMP.from + 0.3, ring = this.hands.belt.aim({ kind: 'anchor', at: this.spot(...around(a, 4.0, 6.3)), reach: 9.5, perch: this.spot(...around(a + 0.12, 4.05, 3.62)) });
     this.keep(() => this.hands.belt.forget(ring));
   }
 
@@ -269,6 +269,7 @@ class Mill extends Tale {
       const a = rotor.angle + (k / 4) * TAU, r = SAILS.r, [c, s] = [Math.cos(a), Math.sin(a)];
       one.ring.at.copy(this.spot(c * r - s * 0.2, AXLE + s * r + c * 0.2, SAILS.z - 0.62));
       one.ring.perch!.copy(one.at); one.ring.perch!.y -= SAILS.hang - 0.03;
+      one.ring.drift!.copy(one.at).sub(one.before).multiplyScalar(60);
     }
   }
   private move(dt: number): void {

@@ -38,7 +38,7 @@ const look = async (now, [x, y, z]) => {
   const [cx, cy, cz] = now.camera, dx = x - cx, dz = z - cz, turn = wrap(Math.atan2(dx, dz) - now.yaw), lift = Math.max(-1.1, Math.min(0.7, Math.atan2(y - cy, Math.hypot(dx, dz)))) - now.pitch;
   if (Math.abs(turn) < 0.05 && Math.abs(lift) < 0.07) return true;
   if (!await page.evaluate(() => !!document.pointerLockElement)) { await page.mouse.click(px, py); await wait(120); }
-  if (px < 220 || px > 1060 || py < 160 || py > 560) await page.mouse.move(px = 640, py = 360); // the hand lifted: seen by the game as one stroke, corrected by the next
+  if (px < 160 || px > 1120 || py < 110 || py > 610) { await wait(40); await page.mouse.move(px = px < 160 ? 1180 : px > 1120 ? 100 : px, py = py < 110 ? 650 : py > 610 ? 70 : py); await wait(40); } // the hand lifted: a stroke that long is left out by src/player/pointer.ts, alone in its image
   await page.mouse.move(px += 0.6 * Math.max(-150, Math.min(150, -turn / 0.0026)), py += 0.6 * Math.max(-120, Math.min(120, -lift / 0.0026)), { steps: 2 });
   return false;
 };

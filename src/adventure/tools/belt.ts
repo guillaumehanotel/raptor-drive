@@ -22,6 +22,8 @@ export interface Target {
   ready?(): boolean;
   /** Of an anchor: he is pulled all the way, and put down there. */
   perch?: THREE.Vector3;
+  /** Of a perch that moves, or is narrow: its velocity. He is put down with that one, and nothing of his own to run off it. */
+  drift?: THREE.Vector3;
   /** Of an anchor or a loose thing: what holds gives way over this pull, N. */
   bears?: number;
 }
