@@ -6,6 +6,7 @@ import { Model } from '../../architecture/model';
 import type { Lamp } from '../../architecture/mesh';
 import type { CantonGround } from '../../canton/ground';
 import type { Kit, Near } from '../../canton/sites';
+import { warm } from '../../canton/warm';
 import type { Line } from '../../canton/roads';
 import type { Person } from '../../folk/crowd';
 import { fetchModel } from '../../quarter/ensemble';
@@ -47,6 +48,7 @@ class LastTrain extends Tale {
   // ---- Building
   private async build(): Promise<void> {
     const { kit, stage, group } = this, { land } = kit.canton.country, { at } = this.site;
+    group.visible = false; // until the card holds it all: seven cars given in one image hold it for a tenth of a second
     this.rail = land.roads.line('voie-du-midi');
     this.s0 = [...Array(Math.floor(this.rail.long / 4)).keys()].reduce((best, k) => { const gap = (s: number) => { const p = this.rail.at(s); return Math.hypot(p.x - at.x, p.z - at.z); }; return gap(k * 4) < gap(best) ? k * 4 : best; }, 0);
     if (this.left) { this.run = RUN.long; this.phase = 'parked'; }
@@ -76,6 +78,9 @@ class LastTrain extends Tale {
     await this.dress();
     this.populate();
     await this.light();
+    await this.crowd.prepare();
+    await warm(stage, group, () => kit.frame(), () => false);
+    group.visible = true;
     this.act({ at: this.cordAt, reach: 2.1, weight: 0.5, label: 'Tirer le sifflet', ready: () => this.steam && this.phase !== 'run', run: () => this.whistle() });
     const honk = (event: KeyboardEvent) => { if (event.code === 'KeyG' && !event.repeat) this.loud(); };
     window.addEventListener('keydown', honk); this.keep(() => window.removeEventListener('keydown', honk));
