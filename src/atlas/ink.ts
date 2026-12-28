@@ -42,7 +42,7 @@ function label(name: string, side: Spot['tag'], seed: number, away: number): str
 }
 /** Pencil, over a place where the print was rubbed out a little. */
 function aside(text: string, x: number, y: number, seed: number, { ink = 'lead', struck = false, size = 11 } = {}): string {
-  const rows = wrap(text, 17), turn = f((dice(seed + 5)() - 0.5) * 9), w = Math.max(...rows.map((one) => widthOf(one, { size })));
+  const rows = wrap(text, 15), turn = f((dice(seed + 5)() - 0.5) * 9), w = Math.max(...rows.map((one) => widthOf(one, { size })));
   let out = `<g class="aside" transform="translate(${f(x)} ${f(y < 0 ? y - (rows.length - 1) * 15 : y)}) rotate(${turn})"><rect class="rubbed" x="${f(-w / 2 - 5)}" y="-13.500" width="${f(w + 10)}" height="${rows.length * 15 + 4}" rx="7"/>`;
   for (const [k, one] of rows.entries()) { out += `<path class="lead" pathLength="1" style="stroke:url(#ink-${ink})" d="${write(one, { size, y: k * 15, anchor: 'middle', shake: 1, seed: seed + k })}"/>`; if (struck) out += `<path class="lead" pathLength="1" d="${sketch(`M${f(-w / 2 - 3)} ${f(k * 15 - 4)}L${f(w / 2 + 3)} ${f(k * 15 - 6)}`, seed + k, 0.5, true)}"/>`; }
   return `${out}</g>`;

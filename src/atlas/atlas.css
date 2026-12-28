@@ -88,4 +88,4 @@
 #atlas-guide[hidden] { display: none; }
 #atlas-guide svg { position: absolute; left: -70px; top: -14px; width: 140px; height: 96px; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 @media (prefers-reduced-motion: reduce) { #atlas-ink :is(.fresh .lead, .fresh.main, .fresh .label, .fresh .stamp) { animation: none; } }
-body.reading-map #panel { visibility: hidden; }
+body.reading-map :is(#panel, #atlas-guide) { visibility: hidden; }

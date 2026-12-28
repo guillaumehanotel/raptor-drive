@@ -51,7 +51,7 @@ const WORDS: Record<string, Words> = {
 const VIEWS: Record<string, [RegionId, string]> = { seuil: ['miroir', 'Tous les matins'], miroir: ['miroir', 'Fermer un œil'], relais: ['miroir', 'Jolie panne'], pont: ['marches', 'Ne pas baisser les yeux'], balcon: ['cuvette', 'S’asseoir ici'], barrage: ['marches', 'Rien à droite, rien à gauche'], col: ['cuvette', 'Freins ?'] };
 const JUMPS: Record<string, [string, RegionId, string]> = { 'saut-du-gue': ['Le saut du Gué', 'dunes', 'À refaire'], 'saut-de-la-crete': ['Le saut de la Crête', 'cuvette', 'Colis fragile : non'], 'saut-du-sel': ['Le saut du Sel', 'miroir', 'Chapeau perdu'], 'saut-des-dunes': ['Le saut des Dunes', 'dunes', 'Sable partout'] };
 const SIGHTS: readonly Spot[] = [
-  { id: 'lake.miroir', name: 'Le Miroir', kind: 'sight', region: 'miroir', x: 5760, z: -2150, note: 'Le bac est à pied', tag: 's', aside: [-54, -38] },
+  { id: 'lake.miroir', name: 'Le Miroir', kind: 'sight', region: 'miroir', x: 5760, z: -2150, note: 'Le bac est à pied', tag: 's', aside: [-64, -30] },
   { id: 'soeurs', name: 'Les Trois Sœurs', kind: 'sight', region: 'miroir', x: 7130, z: -1870, note: 'Ne se parlent plus', tag: 's', aside: [-62, -40] },
   { id: 'pont-des-midis', name: 'Le pont des Midis', kind: 'sight', region: 'marches', x: 2760, z: -2222, note: 'Haut', tag: 's', aside: [44, -34] },
   { id: 'tunnel-de-la-crete', name: 'Le tunnel de la Crête', kind: 'sight', region: 'cuvette', x: 1080, z: -2430, note: 'Phares !', tag: 's', aside: [48, 34] },

@@ -7,14 +7,15 @@ import { sketch } from './letters';
 import { save as theirs, type Save } from './save';
 import './atlas.css';
 
-/** `spine`: a needle of cactus in the brim of the hat, or in the front of the roof, which leans to where one goes. `stroke`: a line of chalk on the edge of the picture, only while one looks elsewhere. */
-export type GuideKind = 'spine' | 'stroke' | 'both' | 'none';
+/** `spine`: a needle of cactus in the brim of the hat, or in the front of the roof, which leans to where one goes. `stroke`: a line of chalk on the edge of the picture, only while one looks elsewhere. `auto`: the needle, and the line from inside a vehicle, where no needle shows. */
+export type GuideKind = 'auto' | 'spine' | 'stroke' | 'none';
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const UP = new THREE.Vector3(0, 1, 0), AHEAD = new THREE.Vector3(0, 0, 1);
 
 /** Shows the way to what is followed on the map, as little as possible. One mesh and one element; nothing at all while nothing is followed. */
 export class Guide implements Part {
-  kind: GuideKind = 'both';
+  kind: GuideKind = 'auto';
+  private roof: { of: unknown; y: number } = { of: null, y: 0 };
   private readonly box = document.createElement('div');
   private readonly spine: THREE.Group;
   private aim: { x: number; z: number; reach: number } | null = null;
@@ -55,7 +56,7 @@ export class Guide implements Part {
     const pull = wrap(bearing - this.swing);
     this.speed += (pull * 46 - this.speed * 5.2) * dt;
     this.swing = wrap(this.swing + this.speed * dt);
-    const { hero, vehicle, camera } = arena, spined = this.kind === 'spine' || this.kind === 'both';
+    const { hero, vehicle, camera } = arena, inside = !hero.out && camera.position.distanceToSquared(vehicle.body.position) < 4, spined = !inside && (this.kind === 'spine' || this.kind === 'auto');
     needle.visible = spined;
     if (spined) {
       this.turn.setFromAxisAngle(UP, this.swing);
@@ -70,14 +71,14 @@ export class Guide implements Part {
         needle.quaternion.copy(this.turn);
         needle.scale.setScalar(1);
       } else {
-        const { max } = vehicle.extent;
-        this.at.set(0, max.y + 0.03, ROOF).applyQuaternion(vehicle.body.quaternion);
+        if (this.roof.of !== vehicle) this.climb();
+        this.at.set(0, this.roof.y + 0.03, ROOF).applyQuaternion(vehicle.body.quaternion);
         needle.position.copy(vehicle.body.position).add(this.at);
         needle.quaternion.copy(this.turn);
-        needle.scale.setScalar(3.1);
+        needle.scale.setScalar(2.6);
       }
     }
-    if (this.kind === 'spine' || this.kind === 'none') { if (!box.hidden) box.hidden = true; return; }
+    if (this.kind === 'spine' || this.kind === 'none' || (this.kind === 'auto' && !inside)) { if (!box.hidden) box.hidden = true; return; }
     camera.getWorldDirection(this.look);
     const side = wrap(Math.atan2(this.look.x, this.look.z) - bearing), turned = Math.abs(side);
     // Ahead: it is of no use. It comes back when one drives away from it for a moment.
@@ -93,6 +94,16 @@ export class Guide implements Part {
     if (style !== this.styled) { this.styled = style; box.style.transform = style; }
     box.style.opacity = this.shown.toFixed(2);
   }
+  /** Where the roof is, once for each vehicle: an aerial is not a roof. */
+  private climb(): void {
+    const { arena: { vehicle } } = this, { body, extent } = vehicle;
+    this.look.set(0, extent.max.y + 1, ROOF).applyQuaternion(body.quaternion).add(body.position);
+    this.tip.set(0, -1, 0).applyQuaternion(body.quaternion);
+    const ray = new THREE.Raycaster(this.look, this.tip, 0, 6);
+    ray.camera = this.arena.camera; // its sprites ask for one
+    const [hit] = ray.intersectObject(body, true);
+    this.roof = { of: vehicle, y: hit ? extent.max.y + 1 - hit.distance : extent.max.y };
+  }
   dispose(): void { this.off(); this.box.remove(); this.spine.removeFromParent(); this.spine.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } }); }
 }
 const BRIM = { out: 0.2, up: 0.03 }, ROOF = 0.2; // m
@@ -100,7 +111,7 @@ const BRIM = { out: 0.2, up: 0.03 }, ROOF = 0.2; // m
 /** A long spine of cactus with a scrap of red wool at its foot. */
 function spine(): THREE.Group {
   const group = new THREE.Group(), pale = new THREE.MeshStandardMaterial({ color: 0xf0e2b4, roughness: 0.6 }), wool = new THREE.MeshStandardMaterial({ color: 0xc4392a, roughness: 1 });
-  const thorn = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.3, 7).translate(0, 0.15, 0).rotateX(Math.PI / 2 - 0.16), pale), knot = new THREE.Mesh(new THREE.IcosahedronGeometry(0.03, 1).scale(1, 0.8, 1.2), wool);
+  const thorn = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.34, 7).translate(0, 0.17, 0).rotateX(Math.PI / 2 - 0.16), pale), knot = new THREE.Mesh(new THREE.IcosahedronGeometry(0.036, 1).scale(1, 0.8, 1.2), wool);
   thorn.castShadow = knot.castShadow = true;
   group.add(thorn, knot);
   group.name = 'guide';

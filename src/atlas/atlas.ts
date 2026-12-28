@@ -183,6 +183,7 @@ export class Atlas {
     const before = this.seen ?? this.sheet;
     this.choose(null);
     root.hidden = false;
+    document.body.classList.add('reading-map');
     this.fit();
     this.refresh();
     host.onToggle?.(true);
@@ -218,6 +219,7 @@ export class Atlas {
       this.closing.onfinish = end;
     }
     // The player has his hands back at once.
+    document.body.classList.remove('reading-map');
     this.host.onToggle?.(false);
   }
 

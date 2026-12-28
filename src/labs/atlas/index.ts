@@ -38,7 +38,7 @@ export async function open(): Promise<void> {
   if (query.has('z')) at.z = Number(query.get('z'));
   if (query.has('heading')) at.heading = Number(query.get('heading'));
   const real = table ? null : await country(mine, at).catch((error) => { console.warn('Le canton n’a pas pu s’ouvrir', error); return null; });
-  const atlas = new Atlas({ pose: real ? real.pose : () => at, onToggle: (open) => { if (real) real.stage.paused = open; document.body.classList.toggle('reading-map', open); }, sound: real?.stage.sound }, mine);
+  const atlas = new Atlas({ pose: real ? real.pose : () => at, onToggle: (open) => { if (real) real.stage.paused = open; }, sound: real?.stage.sound }, mine);
   void atlas.prepare();
   // M, or the View button of a gamepad: the game will choose its own.
   addEventListener('keydown', (e) => { if (isMapKey(e) && !e.repeat && !atlas.isOpen && !(e.target instanceof HTMLTextAreaElement)) void atlas.open(); });
@@ -69,9 +69,9 @@ export async function open(): Promise<void> {
   panel.button('Ramasser un objet', () => { const left = COLLECTIONS.flatMap(({ kind, items }) => items.filter(([id]) => !mine.collected(kind).includes(id)).map(([id]) => [kind, id] as const)); if (left.length) mine.collect(...some(left)); });
   panel.button('Battre un record', () => { const { id, unit, low } = some(RECORDS), before = mine.best(id); mine.record(id, before === null ? (unit === 's' ? 700 : unit === 'm' ? 18 : 140) : low ? before * 0.94 : before * 1.07, low); });
   panel.group('Montrer le chemin', false);
-  const kind = (query.get('guide') ?? 'both') as GuideKind;
+  const kind = (query.get('guide') ?? 'auto') as GuideKind;
   if (real) real.guide.kind = kind;
-  panel.choice({ key: 'guide', label: 'Vers la destination', value: kind, options: [['spine', 'Épine'], ['stroke', 'Trait'], ['both', 'Les deux'], ['none', 'Rien']], change: (value) => { if (real) real.guide.kind = value as GuideKind; } });
+  panel.choice({ key: 'guide', label: 'Vers la destination', value: kind, options: [['auto', 'Au choix du jeu'], ['spine', 'Épine'], ['stroke', 'Trait'], ['none', 'Rien']], change: (value) => { if (real) real.guide.kind = value as GuideKind; } });
   panel.group('La sauvegarde', false);
   const text = document.createElement('textarea'), told = panel.facts();
   text.rows = 4;
