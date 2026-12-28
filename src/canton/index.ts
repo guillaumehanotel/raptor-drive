@@ -10,6 +10,7 @@ import { Herds } from './herds';
 import { ribbons } from './ribbons';
 import { Mason } from './mason';
 import { Sites, type Gear } from './sites';
+import { warmPaints } from './warm';
 import { Works } from './works';
 
 /** What has to be there before the first image: the land, its threads and its sheets. */
@@ -29,10 +30,13 @@ export class Canton {
   readonly sites: Sites;
   /** Dust and lamps of all that people built in the country. The places the player enters have their own. */
   readonly mood = new Mood().set({ uSandy: 0.35, uGrime: 0.4, uMoss: 0 });
+  private readonly paints: readonly THREE.Material[];
+  private warmed = false;
   constructor(readonly stage: Stage, readonly country: Country, gear: Gear | null = null) {
     this.roads = ribbons(country.land.roads, country.sheets);
     this.herds = new Herds(stage.world, country.crew, country.sheets);
     const paints = { wall: wallMaterial(this.mood), plant: plantMaterial(this.mood) };
+    this.paints = [paints.wall, paints.plant];
     this.works = new Works(stage, country.land, this.mood, paints);
     this.sites = new Sites(this, new Mason(), paints, gear);
     stage.scene.add(this.roads, this.herds.group);
@@ -52,6 +56,7 @@ export class Canton {
     if (stage.mode !== 'orbit' && camera.position.distanceTo(focus) > 60) { camera.position.copy(focus); camera.position.y += 3; }
     // Behind a dark screen: as fast as it goes. Then, while somebody drives, a little per image.
     pace.budget = Infinity;
+    if (!this.warmed) { this.warmed = true; await warmPaints(stage, this.paints, () => new Promise((next) => setTimeout(next, 8))); }
     for (let n = 0; n < 900; n++) {
       const left = stage.ground.follow(stage.camera.position, 60), there = this.sites.settle();
       herds.update(stage.camera, stage.focus, 0, true);
