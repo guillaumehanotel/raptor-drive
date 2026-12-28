@@ -200,7 +200,8 @@ export class Sites {
     this.update(0);
     let whole = !this.loading;
     for (const { site, far, body, near, coming, gap, lost } of this.standing.values()) {
-      if (coming.size || (site.silhouette && !site.skyline && !far) || (site.body && gap < site.reach.body && !body) || (site.load && gap < site.reach.near && !near && !lost)) whole = false;
+      // Drawn whole, it has no body: `update` takes it away. Waiting for it kept the screen dark until the last turn.
+      if (coming.size || (site.silhouette && !site.skyline && !far) || (site.body && gap < site.reach.body && !body && !(near && !site.beside && gap < (site.reach.show ?? Infinity))) || (site.load && gap < site.reach.near && !near && !lost)) whole = false;
       body?.touch(this.canton.stage.focus, true);
       near?.settle?.();
     }
