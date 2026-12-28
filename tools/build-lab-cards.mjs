@@ -9,6 +9,7 @@ const game = async (page) => { await page.waitForFunction(() => window.__game?.z
 const drive = async (page) => { await page.click('#play'); await page.waitForFunction(() => window.__game.menu.progress >= 1); };
 const lab = async (page) => { await page.waitForFunction(() => window.__lab?.stage && document.getElementById('lab-loading')?.hidden); };
 const PAGES = {
+  'first-delivery': { query: 'labs.html?first-delivery&step=relay&hour=17.4', ready: lab, bare: true, wait: 7000 },
   'canton-lab': { query: 'labs.html?canton-lab&place=corolle&mode=drive&hour=17.4', ready: lab, bare: true },
   'quarter-lab': { query: 'labs.html?quarter-lab&house=street&mode=walk&hour=16', ready: lab, bare: true },
   'cliff-lab': { query: 'labs.html?cliff-lab&mode=orbit&place=arrival', ready: lab, bare: true },
@@ -29,6 +30,7 @@ const PAGES = {
   'environment-lab': { query: '?environment-lab&seed=123&hour=18.6&event=none', ready: game },
 };
 const args = process.argv.slice(2), address = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:5173/', names = args.filter((arg) => PAGES[arg]);
+if (args.some((arg) => !arg.startsWith('http') && !PAGES[arg])) throw new Error('Laboratoire inconnu');
 const browser = await launchOnCard();
 try {
   await Promise.all((names.length ? names : Object.keys(PAGES)).map(async (name) => {

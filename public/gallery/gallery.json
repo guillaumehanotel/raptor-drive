@@ -6,11 +6,17 @@
   "relay": "Le relais",
   "garage": "Le garage de Pete",
   "buildings": "Bâtiments",
-  "road": "La route"
+  "road": "La route",
+  "pause": "Chaque pause",
+  "ordinary": "Pris au hasard de la route"
  },
  "versions": {
   "v16": {
    "commit": "902a7f4",
+   "date": "2026-12-28"
+  },
+  "v17": {
+   "commit": "e61600a",
    "date": "2026-12-28"
   }
  },
@@ -23,7 +29,11 @@
    "eye": "player",
    "art": "la-corolle-boulangerie",
    "in": [
-    "v16"
+    "v16",
+    "v17"
+   ],
+   "moved": [
+    "v17"
    ]
   },
   {
@@ -33,7 +43,11 @@
    "lab": "city-lab&city=corolla&view=street&hour=16.25",
    "eye": "player",
    "in": [
-    "v16"
+    "v16",
+    "v17"
+   ],
+   "moved": [
+    "v17"
    ]
   },
   {
@@ -43,7 +57,11 @@
    "lab": "city-lab&city=corolla&view=street&hour=16.25",
    "eye": "player",
    "in": [
-    "v16"
+    "v16",
+    "v17"
+   ],
+   "moved": [
+    "v17"
    ]
   },
   {
@@ -53,7 +71,11 @@
    "lab": "city-lab&city=corolla&view=street&hour=8",
    "eye": "player",
    "in": [
-    "v16"
+    "v16",
+    "v17"
+   ],
+   "moved": [
+    "v17"
    ]
   },
   {
@@ -63,7 +85,11 @@
    "lab": "city-lab&city=corolla&view=street&hour=21",
    "eye": "player",
    "in": [
-    "v16"
+    "v16",
+    "v17"
+   ],
+   "moved": [
+    "v17"
    ]
   },
   {
@@ -73,7 +99,11 @@
    "lab": "city-lab&city=corolla&view=square&hour=15.5",
    "eye": "player",
    "in": [
-    "v16"
+    "v16",
+    "v17"
+   ],
+   "moved": [
+    "v17"
    ]
   },
   {
@@ -83,7 +113,11 @@
    "lab": "city-lab&city=corolla&view=tower&hour=16",
    "eye": "player",
    "in": [
-    "v16"
+    "v16",
+    "v17"
+   ],
+   "moved": [
+    "v17"
    ]
   },
   {
@@ -94,7 +128,11 @@
    "eye": "player",
    "art": "la-corolle-arrivee",
    "in": [
-    "v16"
+    "v16",
+    "v17"
+   ],
+   "moved": [
+    "v17"
    ]
   },
   {
@@ -105,7 +143,11 @@
    "eye": "lab",
    "art": "la-corolle-vue-aerienne",
    "in": [
-    "v16"
+    "v16",
+    "v17"
+   ],
+   "moved": [
+    "v17"
    ]
   },
   {
@@ -115,7 +157,11 @@
    "lab": "city-lab&city=corolla&view=roofs&hour=18",
    "eye": "lab",
    "in": [
-    "v16"
+    "v16",
+    "v17"
+   ],
+   "moved": [
+    "v17"
    ]
   },
   {
@@ -126,7 +172,11 @@
    "eye": "player",
    "art": "les-balcons-arrivee",
    "in": [
-    "v16"
+    "v16",
+    "v17"
+   ],
+   "moved": [
+    "v17"
    ]
   },
   {
@@ -136,7 +186,11 @@
    "lab": "city-lab&city=balcons&view=street&hour=15.75",
    "eye": "player",
    "in": [
-    "v16"
+    "v16",
+    "v17"
+   ],
+   "moved": [
+    "v17"
    ]
   },
   {
@@ -146,7 +200,11 @@
    "lab": "city-lab&city=balcons&view=above&hour=15.75",
    "eye": "lab",
    "in": [
-    "v16"
+    "v16",
+    "v17"
+   ],
+   "moved": [
+    "v17"
    ]
   },
   {
@@ -157,7 +215,11 @@
    "eye": "player",
    "art": "port-a-sec-soir",
    "in": [
-    "v16"
+    "v16",
+    "v17"
+   ],
+   "moved": [
+    "v17"
    ]
   },
   {
@@ -167,7 +229,11 @@
    "lab": "city-lab&city=port&view=ship&hour=15.5",
    "eye": "player",
    "in": [
-    "v16"
+    "v16",
+    "v17"
+   ],
+   "moved": [
+    "v17"
    ]
   },
   {
@@ -177,7 +243,11 @@
    "lab": "city-lab&city=port&view=under&hour=19",
    "eye": "player",
    "in": [
-    "v16"
+    "v16",
+    "v17"
+   ],
+   "moved": [
+    "v17"
    ]
   },
   {
@@ -188,7 +258,8 @@
    "eye": "lab",
    "art": "relais-top",
    "in": [
-    "v16"
+    "v16",
+    "v17"
    ]
   },
   {
@@ -199,7 +270,8 @@
    "eye": "lab",
    "art": "relais-bottom",
    "in": [
-    "v16"
+    "v16",
+    "v17"
    ]
   },
   {
@@ -209,7 +281,8 @@
    "lab": "restoration-lab&state=3&mode=walk&hour=15",
    "eye": "free",
    "in": [
-    "v16"
+    "v16",
+    "v17"
    ]
   },
   {
@@ -219,7 +292,8 @@
    "lab": "garage-lab&mode=drive&hour=16.75&clock=0",
    "eye": "player",
    "in": [
-    "v16"
+    "v16",
+    "v17"
    ]
   },
   {
@@ -229,7 +303,8 @@
    "lab": "garage-lab&mode=orbit&hour=21.5&clock=0",
    "eye": "lab",
    "in": [
-    "v16"
+    "v16",
+    "v17"
    ]
   },
   {
@@ -240,7 +315,11 @@
    "eye": "lab",
    "art": "kit-boulangerie-etapes",
    "in": [
-    "v16"
+    "v16",
+    "v17"
+   ],
+   "moved": [
+    "v17"
    ]
   },
   {
@@ -251,7 +330,11 @@
    "eye": "lab",
    "art": "kit-habitations",
    "in": [
-    "v16"
+    "v16",
+    "v17"
+   ],
+   "moved": [
+    "v17"
    ]
   },
   {
@@ -261,7 +344,8 @@
    "lab": "first-delivery&step=road",
    "eye": "player",
    "in": [
-    "v16"
+    "v16",
+    "v17"
    ]
   },
   {
@@ -271,7 +355,8 @@
    "lab": "first-delivery&step=road",
    "eye": "player",
    "in": [
-    "v16"
+    "v16",
+    "v17"
    ]
   },
   {
@@ -281,7 +366,198 @@
    "lab": "first-delivery&step=relay",
    "eye": "player",
    "in": [
-    "v16"
+    "v16",
+    "v17"
+   ]
+  },
+  {
+   "id": "p-side-street",
+   "title": "Une petite rue de La Corolle",
+   "place": "pause",
+   "lab": "quarter-lab&house=street&mode=walk&hour=10",
+   "eye": "player",
+   "in": [
+    "v17"
+   ]
+  },
+  {
+   "id": "p-market",
+   "title": "Le marché sous la coque",
+   "place": "pause",
+   "lab": "harbour-lab&mode=walk&view=market&hour=18.6",
+   "eye": "player",
+   "in": [
+    "v17"
+   ]
+  },
+  {
+   "id": "p-canal",
+   "title": "Le long du canal",
+   "place": "pause",
+   "lab": "quarter-lab&house=street&mode=walk&hour=17.5",
+   "eye": "player",
+   "in": [
+    "v17"
+   ]
+  },
+  {
+   "id": "p-dawn",
+   "title": "Lever de soleil sur le désert",
+   "place": "pause",
+   "lab": "canton-lab&free&mode=walk&hour=6.3&place=seuil",
+   "eye": "player",
+   "in": [
+    "v17"
+   ]
+  },
+  {
+   "id": "p-dusk",
+   "title": "Coucher de soleil, sur le balcon de la Crête",
+   "place": "pause",
+   "lab": "canton-lab&free&mode=walk&hour=18.75&place=balcon",
+   "eye": "player",
+   "in": [
+    "v17"
+   ]
+  },
+  {
+   "id": "p-canyon",
+   "title": "La route dans le canyon",
+   "place": "pause",
+   "lab": "canton-lab&free&mode=drive&hour=16.2&place=canyon",
+   "eye": "player",
+   "in": [
+    "v17"
+   ]
+  },
+  {
+   "id": "p-balcons",
+   "title": "L’approche des Balcons",
+   "place": "pause",
+   "lab": "canton-lab&free&mode=drive&hour=16.8&place=balcons",
+   "eye": "player",
+   "in": [
+    "v17"
+   ]
+  },
+  {
+   "id": "p-port",
+   "title": "L’approche de Port-à-Sec",
+   "place": "pause",
+   "lab": "canton-lab&free&mode=drive&hour=18.6&place=port-a-sec",
+   "eye": "player",
+   "in": [
+    "v17"
+   ]
+  },
+  {
+   "id": "p-summit",
+   "title": "Du bord de la gorge",
+   "place": "pause",
+   "lab": "canton-lab&free&mode=walk&hour=17&place=gorge",
+   "eye": "player",
+   "in": [
+    "v17"
+   ]
+  },
+  {
+   "id": "p-garage",
+   "title": "Le garage, un matin",
+   "place": "pause",
+   "lab": "garage-lab&mode=walk&hour=9&state=1",
+   "eye": "player",
+   "in": [
+    "v17"
+   ]
+  },
+  {
+   "id": "p-mill",
+   "title": "Le moulin à l’envers",
+   "place": "pause",
+   "lab": "canton-lab&free&mode=walk&hour=17.6&place=moulin",
+   "eye": "player",
+   "in": [
+    "v17"
+   ]
+  },
+  {
+   "id": "p-bistro",
+   "title": "Le bistrot des Racines, rallumé, le soir",
+   "place": "pause",
+   "lab": "canton-lab&free&mode=walk&hour=21.5&place=bistrot",
+   "eye": "player",
+   "in": [
+    "v17"
+   ]
+  },
+  {
+   "id": "p-dam",
+   "title": "Le barrage",
+   "place": "pause",
+   "lab": "canton-lab&free&mode=drive&hour=15&place=pied-du-barrage",
+   "eye": "player",
+   "in": [
+    "v17"
+   ]
+  },
+  {
+   "id": "o-road-1",
+   "title": "La Grande Route, au kilomètre 5,1",
+   "place": "ordinary",
+   "lab": "canton-lab&free&mode=drive&hour=9",
+   "eye": "player",
+   "in": [
+    "v17"
+   ]
+  },
+  {
+   "id": "o-road-2",
+   "title": "La Grande Route, au kilomètre 6,0",
+   "place": "ordinary",
+   "lab": "canton-lab&free&mode=drive&hour=12",
+   "eye": "player",
+   "in": [
+    "v17"
+   ]
+  },
+  {
+   "id": "o-road-3",
+   "title": "La Grande Route, au kilomètre 6,9",
+   "place": "ordinary",
+   "lab": "canton-lab&free&mode=drive&hour=14.5",
+   "eye": "player",
+   "in": [
+    "v17"
+   ]
+  },
+  {
+   "id": "o-road-4",
+   "title": "La Grande Route, au kilomètre 7,8",
+   "place": "ordinary",
+   "lab": "canton-lab&free&mode=drive&hour=16.5",
+   "eye": "player",
+   "in": [
+    "v17"
+   ]
+  },
+  {
+   "id": "o-road-5",
+   "title": "La Grande Route, au kilomètre 8,6",
+   "place": "ordinary",
+   "lab": "canton-lab&free&mode=drive&hour=18.5",
+   "eye": "player",
+   "in": [
+    "v17"
+   ]
+  },
+  {
+   "id": "o-road-6",
+   "title": "La Grande Route, au kilomètre 9,5",
+   "place": "ordinary",
+   "lab": "canton-lab&free&mode=drive&hour=7.5",
+   "eye": "player",
+   "in": [
+    "v17"
    ]
   }
  ]
