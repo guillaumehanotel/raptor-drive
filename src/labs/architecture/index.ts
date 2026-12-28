@@ -202,7 +202,8 @@ export async function open(): Promise<void> {
   const frame = (away = 0) => {
     const long = Math.max(8, stands.reduce((sum, { design: { width } }) => sum + width + (joined ? 0 : 3.2), 0)), high = Math.max(4, ...stands.map(({ size }) => (size.isEmpty() ? 4 : size.max.y))), { camera } = stage, half = Math.tan((camera.fov * Math.PI) / 360);
     const back = away || Math.max((high + 2.5) / 2 / half, long / 2 / (half * camera.aspect) + 2) + 1, at = spot(0, 0);
-    stage.orbit.lift = high * 0.42;
+    // The foot of the walls low in the picture: less paving, more sky for the roofs.
+    stage.orbit.lift = Math.max(high * 0.42, away ? 0 : back * half * 0.5);
     stage.orbit.look(at.x, at.z, back, TURN - (away ? 0 : 0.2), away ? 0.012 : 0.05);
   };
   const from = (away: number) => () => { if (stage.mode !== 'orbit') stage.setMode('orbit'); frame(away); };

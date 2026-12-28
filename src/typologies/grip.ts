@@ -32,15 +32,19 @@ export function grip(b: Builder, level: number, wide: number, high: number): voi
     for (let k = 0; k < count; k++) b.apart(() => {
       const t0 = count > 1 ? k / (count - 1) : 0.5, up = 0.35 + 1.05 * t0, phase = b.random() * 6, thick = b.between(0.1, 0.15) * (0.6 + 0.7 * strength) * (1.15 - 0.35 * Math.abs(t0 - 0.4)), long = (2.2 + (0.5 + 0.55 * strength) * Math.hypot(wide * Math.cos(up), high * Math.sin(up) * 1.15)) * b.between(0.85, 1.1), steps = Math.round(long / 0.16), line: P3[] = [];
       let x = from + way * (k - count / 2) * 0.1, y = -0.3, turn = Math.PI / 2 - 0.12 * b.random(), z = 0.5, over = 0;
-      for (let i = 0; i <= steps; i++) {
-        const t = i / steps, hit = y < 0.05 ? null : facing(b, x, y);
-        if (hit) { over = 0; z += (hit.z + thick * (0.5 - 0.35 * t) - z) * (hit.z > z ? 0.8 : 0.42); } else if (y > 0.4) { over++; z -= 0.1; }
-        if (over > 7) break;
+      for (let i = 0; i <= steps && over < 13; i++) {
+        const t = i / steps, hit = over > 1 || y < 0.05 ? null : facing(b, x, y);
+        if (hit) { over = 0; z += (hit.z + thick * (0.5 - 0.35 * t) - z) * (hit.z > z ? 0.8 : 0.42); } else if (y > 0.4) over++;
         line.push([x, y, z]);
-        // It bends toward its own way, then wanders; past the top it falls back behind.
+        if (over > 1) {
+          // Past the top it folds back like a finger over an edge, and comes down behind.
+          const fold = Math.min(2.3, (over - 1) * 0.3);
+          x += way * Math.cos(turn) * 0.08; y += Math.cos(fold) * 0.13; z -= Math.sin(fold) * 0.15;
+          continue;
+        }
+        // It bends toward its own way, then wanders.
         turn += (up + 0.55 * Math.sin(t * 8 + phase) + 0.2 * Math.sin(t * 19 + phase * 2) - turn) * 0.16;
-        if (over) turn += (0 - turn) * 0.25;
-        x += way * Math.cos(turn) * 0.16; y += Math.sin(turn) * 0.16 * (over ? 0.25 : 1);
+        x += way * Math.cos(turn) * 0.16; y += Math.sin(turn) * 0.16;
       }
       if (line.length < 8) return;
       const points = new THREE.CatmullRomCurve3(line.map((p) => new THREE.Vector3(...p))).getPoints(line.length * 2).map(({ x: px, y: py, z: pz }) => [px, py, pz] as P3);
