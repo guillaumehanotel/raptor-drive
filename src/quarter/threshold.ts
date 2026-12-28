@@ -1,6 +1,6 @@
 import { boulder, STONE, stone, tinted } from '../architecture/clay/masonry';
-import { ellipsoid, noise, rule } from '../architecture/clay/sdf';
-import type { Builder, Look, P3, Tone } from '../architecture/mesh';
+import { archway, box, carve, ellipsoid, noise, prism, rule } from '../architecture/clay/sdf';
+import type { Builder, Look, P2, P3, Tone } from '../architecture/mesh';
 import { agave, tuft, tyre } from '../architecture/parts';
 import { fbm, smoothstep } from '../noise';
 import { HUE, jug, main, valve } from './fittings';
@@ -79,6 +79,52 @@ export function threshold(b: Builder): void {
   on(b, -12.4, -7.3, () => jug(b, 0.4, 0xb8623c), 0, 0.02);
 }
 
+// --- The last metres of the road ----------------------------------------------------------------------------------
+/** The company's board, for whoever comes in: the collector, painted on planks the sun has bleached. */
+function board(b: Builder): void {
+  const teal: Look = { color: 0x1c8a8c, kind: 'wood', wear: 0.45, ghost: true }, trunk: Look = { color: 0xb98d5c, kind: 'wood', wear: 0.4, ghost: true };
+  for (const x of [-3.1, 0, 3.1]) { b.at([x, 0, -0.22], 0, () => b.box(0.24, 5.4, 0.24, { color: HUE.dark, kind: 'wood', wear: 0.3 })); b.tube([[x, 3.2, -0.3], [x, -0.2, -2.1]], 0.09, 6, { color: HUE.dark, kind: 'wood', wear: 0.3 }); }
+  for (let k = 0; k < 6; k++) b.at([b.between(-0.05, 0.05), 1.7 + k * 0.6, 0], 0, () => b.box(7.4, 0.61, 0.1 + 0.02 * (k % 2), { color: tinted(b, 0xe6cf9f, 0.07), kind: 'wood', wear: 0.35, bevel: 0.02 }), 0, b.between(-0.006, 0.006));
+  for (const y of [1.62, 5.28]) b.at([0, y, 0.03], 0, () => b.box(7.7, 0.18, 0.2, { color: HUE.red, kind: 'wood', wear: 0.3 }));
+  for (const x of [-3.8, 3.8]) b.at([x, 1.62, 0.03], 0, () => b.box(0.18, 3.84, 0.2, { color: HUE.red, kind: 'wood', wear: 0.3 }));
+  const flat = (outline: P2[], look: Look, z: number) => b.at([0, 0, z], 0, () => b.slab(outline, 0.03, look));
+  flat([[-0.62, 2.0], [0.62, 2.0], [0.3, 2.5], [0.17, 3.2], [0.12, 4.3], [-0.12, 4.3], [-0.17, 3.2], [-0.3, 2.5]], trunk, 0.09);
+  for (const [x, y, r] of [[0, 4.35, 1.05], [-1.75, 3.75, 0.85], [1.75, 3.85, 0.85], [-1.55, 2.95, 0.66], [1.6, 3.05, 0.68]] as const) {
+    if (x) flat([[Math.sign(x) * 0.1, y - 0.75], [x * 0.7, y - 0.22], [x, y - 0.03], [x, y + 0.09], [x * 0.66, y - 0.06], [Math.sign(x) * 0.1, y - 0.5]].map(([u, v]): P2 => [u, v]).sort(() => 0), trunk, 0.09);
+    flat(Array.from({ length: 18 }, (_, k): P2 => { const a = (k / 18) * Math.PI * 2; return [x + Math.cos(a) * r, y + 0.1 + Math.sin(a) * r * 0.26]; }), teal, 0.13);
+  }
+}
+/** What lies beside the road once the first houses are in sight, and the last metres of the great main: in the frame of the town, by m from the gate. */
+export function roadside(b: Builder): void {
+  const way = along([...APPROACHES.north].reverse(), 250, 640, 0), from: number[] = [0];
+  for (let k = 1; k < way.length; k++) from.push(from[k - 1] + Math.hypot(way[k][0] - way[k - 1][0], way[k][2] - way[k - 1][2]));
+  /** `right` as one drives in; the third is the way back north, rad. */
+  const by = (d: number, right: number): [x: number, z: number, north: number] => { let k = 1; while (k < way.length - 1 && from[k] < d) k++; const [ax, , az] = way[k - 1], [cx, , cz] = way[k], long = from[k] - from[k - 1], t = (d - from[k - 1]) / long, dx = (cx - ax) / long, dz = (cz - az) / long; return [ax + (cx - ax) * t + dz * right, az + (cz - az) * t - dx * right, Math.atan2(dx, dz)]; };
+  const lay = (d: number, right: number, draw: () => void, turn = 0, up = 0) => { const [x, z, north] = by(d, right); b.at([x, dome(Math.hypot(x, z)) + up, z], north + turn, draw); };
+  const wide = (x: number, z: number, up: number): P3 => [x, dome(Math.hypot(x, z)) + up, z], last = at(-66, -13.5, 0.62), spots: [number, number][] = [[-71, -388], [-66, -356], [-57, -326], [last[0], last[2]]];
+  main(b, [...spots.slice(0, 3).map(([x, z]) => wide(x, z, 0.62)), last], 0.27, { every: 5.5 });
+  for (let k = 0; k < 3; k++) for (const t of [0.12, 0.35, 0.58, 0.81]) { const [x, z] = spots[k], [x1, z1] = spots[k + 1]; b.at(wide(x + (x1 - x) * t, z + (z1 - z) * t, -0.22), Math.atan2(x1 - x, z1 - z), () => stone(b, 0.95, 0.62, 0.62, { ...STONE, color: tinted(b, 0xc9a273, 0.08) }, { bites: 4 })); }
+  // Where the great main of the road goes under ground, the company has a house of stone for its valves.
+  b.at(wide(-71, -389.5, -0.3), 0.15, () => {
+    b.clay(carve(0.05, box(3.6, 3, 3.4, 0.16).uneven(0.04, 0.9, 3, 2), prism(archway(1.1, 1.9), -0.4, 2).at(0, 0.3, 1.7)), { color: 0xdcb583, kind: 'paving', wear: 0.2 }, { cell: 0.2, error: 0.02, zones: [{ in: box(9, 1, 9), look: { color: HUE.foot, kind: 'plaster' } }] });
+    b.at([0, 3, 0], 0, () => b.lathe([[2.5, -0.06], [2.5, 0.12], [2.1, 0.42], [1.2, 0.86], [0.3, 1.06], [0, 1.1]], 20, { color: 0x4f9f8c, kind: 'copper', wear: 0.25 }));
+    b.at([1.84, 1.5, 0.4], Math.PI / 2, () => valve(b, 0.42, 0.24));
+  });
+  lay(236, -13.5, () => board(b), 0.42, -0.1);
+  // Red rock that comes out of the sand, with what grows in its shade.
+  for (const [d, right, r] of [[262, -14.6, 3.1], [258, -18.4, 4.2], [265.5, -11.2, 1.5], [267, -13.4, 0.8], [256.5, -12.6, 1.7], [266, -19, 1.9], [263.6, -9.4, 0.6], [214, -10.2, 1.2], [211, -12.2, 0.7], [178, -10.4, 1.6], [174, -12.8, 0.9], [122, -11, 1.1], [256, 17.5, 1.6], [252, 19.6, 0.9], [222, 17, 1.2], [190, 17.6, 0.8], [88, -12, 1]] as const) lay(d, right, () => boulder(b, r, RED), b.random() * 6, -r * 0.2);
+  for (const [d, right, tall] of [[266.4, -15.6, 2.9], [260, -10.4, 2.1], [249, -11.4, 1.6], [209, -9.8, 1.7], [176, -9.4, 2], [251, 17, 1.9], [187, 16.6, 1.6]] as const) lay(d, right, () => pear(b, tall), b.random() * 6);
+  for (const [d, right, size] of [[268.6, -10.6, 1.5], [261, -8.8, 1.3], [246, -9.4, 1], [217, -9.2, 1.2], [172, -9, 1.1], [150, -10, 1], [259, 15.8, 1.3], [226, 15.8, 1.1], [205, 16.4, 1]] as const) { const [x, z] = by(d, right); agave(b, wide(x, z, -0.05), size); }
+  for (let k = 0; k < 46; k++) { const d = b.between(60, 285), left = b.random() < 0.62, [x, z] = by(d, left ? -b.between(6.4, 17) : b.between(7, 9.5)); tuft(b, wide(x, z, -0.03), b.between(0.3, 0.55), b.pick([0xb59a52, 0xa8a05a, 0xc2a868])); }
+  // A fence whose rails nobody mends.
+  const wood: Look = { color: 0x8a6243, kind: 'wood', wear: 0.35 };
+  for (let k = 0; k < 24; k++) lay(204 - k * 3.4, -17.5, () => {
+    b.at([0, -0.3, 0], b.between(-0.1, 0.1), () => b.box(0.17, 1.55 + b.between(-0.1, 0.12), 0.17, wood), b.between(-0.05, 0.05));
+    if (k % 7 === 5) return;
+    for (const y of [0.45, 0.92]) if (b.random() < 0.92) b.tube([[0.1, y + b.between(-0.05, 0.05), 0.2], [0.1, y + b.between(-0.05, 0.05), -3.5]], 0.055, 6, wood);
+  });
+}
+
 // --- What stands on the horizon -----------------------------------------------------------------------------------
 type Table = readonly [x: number, z: number, long: number, deep: number, high: number, turn: number];
 /** Near: the butte the gate frames, the two masses each side of the tower, and the rest of the round. */
@@ -93,11 +139,13 @@ function table(b: Builder, [x, z, a, c, h, turn]: Table, far: boolean, seed: num
   const small = Math.min(a, c), skirt = 0.4 * h;
   const tone: Tone = (px, y, pz) => { const lay = (y + 5 * noise(px * 0.012 + seed, 2, pz * 0.012)) / (h * 0.085); return y < skirt * 0.86 ? dust : looks[((Math.floor(lay) * 7 + seed) % looks.length + looks.length) % looks.length]; };
   // Long columns down the cliffs, a ledge where a hard bed sticks out, rubble at the foot.
-  const flutes = (px: number, y: number, pz: number) => small * (0.24 * noise(px * 1.3 / small + seed, y * 0.0012, pz * 1.3 / small) + 0.15 * noise(px * 3.4 / small, y * 0.002 + seed, pz * 3.4 / small) + 0.05 * noise(px * 8 / small, y * 0.004, pz * 8 / small + seed));
+  const flutes = (px: number, y: number, pz: number) => small * (0.24 * noise(px * 1.3 / small + seed, y * 0.0012, pz * 1.3 / small) + 0.26 * (0.42 - Math.abs(noise(px * 3.1 / small, y * 0.002 + seed, pz * 3.1 / small))) + 0.13 * (0.4 - Math.abs(noise(px * 8.5 / small, y * 0.003, pz * 8.5 / small + seed))));
+  /** Hard beds stick out, soft ones are eaten: flat faces, and an edge between them. */
+  const ledge = (px: number, y: number, pz: number) => { const t = (y + 3 * noise(px * 0.02, seed, pz * 0.02)) / (h * 0.105), k = Math.floor(t), own = (n: number) => ((Math.sin(n * 12.9898 + seed * 7.1) * 43758.5453) % 1 + 1) % 1, f = smoothstep(0.82, 1, t - k); return small * 0.12 * (own(k) + (own(k + 1) - own(k)) * f - 0.5); };
   b.at([x, dome(Math.hypot(x, z)) - 4, z], turn, () => b.clay(rule((px, y, pz) => {
-    const t = y / h, fall = y < skirt ? 1.05 * (skirt - y) * (1 + 0.25 * noise(px * 0.02, 1, pz * 0.02)) : 0, step = t > 0.72 ? small * 0.07 : 0, bed = 0.018 * h * Math.sin(y * 0.16 + seed) * (y > skirt ? 1 : 0);
+    const t = y / h, fall = y < skirt ? 1.05 * (skirt - y) * (1 + 0.25 * noise(px * 0.02, 1, pz * 0.02)) : 0, step = t > 0.72 ? small * 0.07 : 0, bed = y > skirt ? ledge(px, y, pz) : 0;
     return Math.max((Math.hypot(px / a, pz / c) - 1) * small * 0.92 - fall - flutes(px, y, pz) + step - bed, y - h - 0.05 * h * noise(px * 0.011, seed, pz * 0.011), -3 - y);
-  }, [-a * 1.45 - skirt, -6, -c * 1.45 - skirt, a * 1.45 + skirt, h * 1.1, c * 1.45 + skirt], 2.6), tone, { cell: Math.max(5, small / (far ? 13 : 19)), error: far ? 2.6 : 1.3, care: 0.25, bump: 0 }));
+  }, [-a * 1.45 - skirt, -6, -c * 1.45 - skirt, a * 1.45 + skirt, h * 1.1, c * 1.45 + skirt], 2.6), tone, { cell: Math.max(5, small / (far ? 13 : 20)), error: far ? 4.2 : 2.3, care: 0.25, bump: 0 }));
 }
 const along = (list: readonly (readonly [number, number])[], from: number, to: number, beside: number): P3[] => {
   const line: P3[] = [];

@@ -148,6 +148,7 @@ export class Stage implements Arena {
       world, terrain, camera, canvas, controls, follow, props: nothing, tracks: { stamp() {} } as unknown as Tracks, spray, sound, drivetrain: ears.drivetrain, weather, tint: daylight.tint, daylight,
       zombies: options.foes ?? nobody, gilbert: { struck: () => 0 } as unknown as Gilbert, weapon, onEscape() {},
     }, vehicle, figure);
+    hero.camera.nimble = true; // the labs of the adventure only: their streets have walls
     if (hero.combat) scene.add(...hero.combat.samples);
 
     self = new Stage(scene, fog, camera, world, weather, renderer, ground, daylight, controls, spray, sound, audio, ears, follow, vehicle, hero, flames);

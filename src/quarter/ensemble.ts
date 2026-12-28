@@ -124,6 +124,8 @@ export class Ensemble {
     for (const { at: [px, py, pz], face = 0, who, act, holds, size, hours } of folk) this.folk.push(this.crowd.add({ who, size, hours, stops: [{ at: [x + px * cos + pz * sin, z - px * sin + pz * cos, y + py], face: yaw + face, act, holds }] }));
     return this.folk.slice(first);
   }
+  /** Its flames, in its own frame, once the light is worked out. */
+  protected lanterns: Lamp[] = [];
   /** The light under the arches. Once, before the first image. `ground`: the floor, where the sky starts. */
   async bake(ground: (x: number, z: number) => number, cell = 0.32): Promise<void> {
     const { baked: { list, lamps }, origin } = this, position = new Float32Array(list.reduce((sum, one) => sum + one.position.length, 0)), index = new Uint32Array(list.reduce((sum, one) => sum + one.index.length, 0));
@@ -134,6 +136,7 @@ export class Ensemble {
       for (let k = 0; k < own.length; k++) index[faces++] = first + own[k];
     });
     await this.mood.bake(position, index, lamps, (x, z) => ground(x - origin.x, z - origin.z) + origin.y, cell);
+    this.lanterns = lamps.map((one) => ({ ...one, at: one.at.clone().sub(origin) }));
     this.baked.list = []; this.baked.lamps = [];
   }
 

@@ -16,6 +16,7 @@ export const VIEW = {
   kick: { spring: 420, damping: 30, most: 0.02 }, // 1/s², 1/s, rad: a shot shakes the picture, and it comes back where it was
 };
 const NEAR = 0.15, FEELER = 0.2, FLOOR = 0.28; // m
+const ROOM = 1.7; // m: closer than that, he hides everything
 const HEAVY = 400; // kg: under that, a thing does not push the camera
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -85,6 +86,7 @@ export class WalkCamera {
   private readonly look = new THREE.Vector3();
   private height = 0;
   private readonly arm = new THREE.Vector3();
+  private readonly probe = new THREE.Vector3();
   private readonly feeler = new RAPIER.Ball(FEELER);
   private own: RAPIER.Collider | null = null;
   private readonly stops = (other: RAPIER.Collider) => {
@@ -125,6 +127,9 @@ export class WalkCamera {
     this.wanted = THREE.MathUtils.clamp(this.wanted * factor, VIEW.nearest, VIEW.farthest);
   }
 
+  /** In a town, his back against a wall, the picture would be all wall: it goes round him to where there is room. */
+  nimble = false;
+
   recenter(): void { this.centering = 0.6; }
 
   /** How far the picture is from him: too close, he hides everything. */
@@ -154,6 +159,7 @@ export class WalkCamera {
     this.own = who.own;
     const hit = this.world.castShape(look, NO_TURN, arm, this.feeler, 0.02, length, false, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, SEEN, undefined, undefined, this.stops);
     const free = hit ? Math.max(0.35, hit.time_of_impact) : length;
+    if (this.nimble && free < ROOM && this.quiet > 0.35 && who.aimed === null) this.evade(free, wanted, dt);
     this.distance = Math.min(length, this.distance);
     this.distance += (free - this.distance) * ease(free < this.distance ? VIEW.closer : VIEW.back);
     // Eased, it could still be behind the wall.
@@ -172,6 +178,19 @@ export class WalkCamera {
     camera.near = NEAR;
     camera.fov = this.lens;
     camera.updateProjectionMatrix();
+  }
+
+  /** Turns towards the closest side with room behind him. The player's own hand always wins. */
+  private evade(free: number, wanted: number, dt: number): void {
+    const { look, probe } = this, cos = Math.cos(this.pitch), rise = -Math.sin(this.pitch);
+    let best = free + 0.4, turn = 0;
+    for (const by of [0.5, -0.5, 1, -1, 1.6, -1.6]) {
+      probe.set(-Math.sin(this.yaw + by) * cos, rise, -Math.cos(this.yaw + by) * cos);
+      const hit = this.world.castShape(look, NO_TURN, probe, this.feeler, 0.02, wanted, false, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, SEEN, undefined, undefined, this.stops), room = hit ? hit.time_of_impact : wanted;
+      if (room > best) { best = room; turn = by; }
+      if (best > ROOM) break;
+    }
+    if (turn) this.yaw = wrap(this.yaw + THREE.MathUtils.clamp(turn, -2.2 * dt, 2.2 * dt));
   }
 
   /** Slowly behind him when nobody looks elsewhere; at once when asked. */

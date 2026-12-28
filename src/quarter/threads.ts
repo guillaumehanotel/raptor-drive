@@ -19,9 +19,9 @@ export function threads(mood: Mood, list: readonly { from: P3; to: number; wide:
     const out = Math.atan2(x, z), tall = y - to;
     for (const [n, [place, share, end]] of ([[-0.3, 0.42, 1], [0.14, 0.62, 1], [0.42, 0.26, 0.74]] as const).entries()) for (const turn of [0, Math.PI / 2]) {
       const seed = (x * 0.37 + z * 0.73 + n * 2.3) % 7, a = out + turn, c = Math.cos(a), s = -Math.sin(a), lip = place * wide, lx = Math.cos(out) * lip, lz = -Math.sin(out) * lip;
-      ribbon(ROWS, seed, (t, side) => { const near = 1 + 0.35 * t, sway = 0.5 * t * Math.sin(t * 5 + seed * 3), w = wide * share * (0.75 + 0.75 * t) * 0.5 * side * (turn ? 0.6 : 1); return [x + lx * near + c * w + sway, y - tall * end * t, z + lz * near + s * w + sway * 0.6]; }, (t) => [tall * end * t, t * (end < 1 ? 1.25 : 1)]);
+      ribbon(ROWS, seed, (t, side) => { const near = 1 + 0.35 * t, sway = 0.5 * t * Math.sin(t * 5 + seed * 3), w = wide * share * (0.7 + 1.9 * t ** 1.4) * 0.5 * side * (turn ? 0.6 : 1); return [x + lx * near + c * w + sway, y - tall * end * t, z + lz * near + s * w + sway * 0.6]; }, (t) => [tall * end * t, t * (end < 1 ? 1.25 : 1)]);
     }
-    mist([x, to - 0.2, z], wide * 1.5, 7.5, out);
+    mist([x, to - 0.2, z], wide * 2.1, 11, out);
   }
   for (const { at, wide, tall, smoke } of sprays) {
     if (!smoke) { mist(at, wide, tall, Math.atan2(at[0], at[2])); continue; }
@@ -48,12 +48,12 @@ export function threads(mood: Mood, list: readonly { from: P3; to: number; wide:
         float up = 3.0 - t, puff = texture2D(uNoise, vec2(vAlong.x * 0.12 + vAlong.z, up * 0.16 - uClock * 0.05)).r;
         diffuseColor.a = uLife * 0.5 * smoothstep(1.0, 0.1, length(vec2(vAlong.x, up * 1.05)) + (puff - 0.5) * 0.8);
       } else {
-        float drop = vAlong.y * 0.03 - uClock * 0.42 * (1.0 + 0.2 * t);
+        float drop = vAlong.y * 0.03 - uClock * 0.42; // (the clock is never multiplied by a place)
         float fine = texture2D(uNoise, vec2(vAlong.x * 0.07 + vAlong.z, drop)).g, broad = texture2D(uNoise, vec2(vAlong.x * 0.025 + vAlong.z * 1.7, drop * 0.5)).r;
-        float body = 1.0 - smoothstep(0.45, 1.0, abs(vAlong.x) + (fine - 0.5) * 0.8);
+        float body = 1.0 - smoothstep(mix(0.45, 0.1, min(t, 1.0)), 1.0, abs(vAlong.x) + (fine - 0.5) * mix(0.8, 1.7, min(t, 1.0)));
         // Whole at the lip, then holes, then nothing but clots.
-        float whole = smoothstep(mix(-0.1, 0.45, sqrt(min(t, 1.0))), mix(0.2, 0.68, min(t, 1.0)), fine * 0.35 + broad * 0.4 + 0.36 * texture2D(uNoise, vec2(vAlong.z * 0.31, vAlong.y * 0.011 - uClock * 0.17)).r);
-        diffuseColor.a = uLife * body * whole * (0.92 - 0.5 * t) * (1.0 - smoothstep(0.94, 1.22, t));
+        float whole = smoothstep(mix(-0.1, 0.5, sqrt(min(t, 1.0))), mix(0.2, 0.74, min(t, 1.0)), fine * 0.35 + broad * 0.4 + 0.36 * texture2D(uNoise, vec2(vAlong.z * 0.31, vAlong.y * 0.011 - uClock * 0.17)).r);
+        diffuseColor.a = uLife * body * whole * (0.86 - 0.5 * t) * (1.0 - smoothstep(0.94, 1.22, t));
         diffuseColor.rgb = mix(vec3(0.55, 0.83, 0.86), diffuseColor.rgb, smoothstep(0.3, 0.6, fine) * 0.7 + 0.3);
       }
       if (diffuseColor.a < 0.01) discard;`);

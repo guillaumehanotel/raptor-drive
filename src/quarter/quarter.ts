@@ -7,15 +7,17 @@ import { floorMaterial } from '../architecture/ground';
 import { SKY } from '../sky';
 import { FAR_LIGHT } from '../skyline';
 import type { Mood } from '../architecture/material';
-import { Builder, type P3 } from '../architecture/mesh';
+import { Builder, type Look, type P3 } from '../architecture/mesh';
 import { paced } from '../architecture/pace';
 import { Model } from '../architecture/model';
 import { BLOCKS, GROVES, PLANT } from './blocks';
 import { RING, SPRAYS, THREADS } from './collector';
 import { Ensemble, fetchAll, fetchModel } from './ensemble';
 import { HOUSES } from './houses';
-import { approach, CANAL, COURT, floorLevel, HOLDS, SEATS, SHARP, streetLevel, townLand, WAY } from './plan';
+import { approach, APPROACHES, CANAL, COURT, field, FIELDS, floorLevel, HOLDS, lane, LANES, SEATS, SHARP, streetLevel, townLand, WAY } from './plan';
 import { layFloor } from './sculptor';
+import { halos } from './halos';
+import { shafts } from './shafts';
 import { canalBed, STREET, streetWater } from './street';
 import { threads } from './threads';
 
@@ -47,7 +49,7 @@ export class Quarter extends Ensemble {
     const zero = new THREE.Vector3();
     await Promise.all([
       ...ids.map((id) => seated(id).catch((error) => console.warn(id, error))),
-      ...away.map((id) => self.part(`street.${id}`, zero, 0, { sharp: SHARP.includes(id) })),
+      ...away.map((id) => self.part(`street.${id}`, zero, 0, { sharp: SHARP.includes(id), ...(id === 'roadside' && { lit: false, cell: 130 }) }).catch((error) => console.warn(id, error))),
       self.passers(), self.wake(),
       self.monument(town), self.ring(town), self.hill(),
     ]);
@@ -76,6 +78,8 @@ export class Quarter extends Ensemble {
     let first: Stop[] = [];
     const be = (who: Who, place: Place, act: Act, toward: Place, { holds, up = 0, seat, ...more }: Partial<Life> & { holds?: Thing; up?: number; seat?: number } = {}): Person => live({ who, level: true, stops: [{ at: at(place, up), face: point(toward), act, holds, seat }], ...more });
     const DAY: [number, number] = [7, 19.6], EARLY: [number, number] = [5.6, 12.9], LATE: [number, number] = [10.5, 23.4], NIGHT: [number, number] = [19.3, 6.6];
+    // At the top of the twenty-two steps, she sweeps the landing down on whoever comes up.
+    be('onion.3', [51.4, 15.2], 'sweep', [50.4, 9], { holds: 'broom', up: 3.74, hours: DAY });
 
     // The bread: one is served, one counts, a little one has already smelt it.
     be('aubergine.1', [33.55, 3.85], 'take', [34.4, 5], { hours: [5.6, 19.4] });
@@ -191,6 +195,8 @@ export class Quarter extends Ensemble {
       if (seat) list.push({ at: [seat.x + Math.cos(seat.yaw) * x + Math.sin(seat.yaw) * z, seat.y + y, seat.z - Math.sin(seat.yaw) * x + Math.cos(seat.yaw) * z], wide: 1.1, tall: 7, smoke: true });
     }
     this.breath = threads(this.mood, [], list, this.dawn);
+    // The sun comes in over the bakery and between the roofs of its side.
+    this.breath.add(shafts(this.mood, [[31, 1.5, 2.2], [37, -2.5, 1.6], [44, 0.5, 2.6], [52, -1, 1.8], [59, 1, 2.4], [69, -2, 2.8], [80, 0, 2.2], [93, -1, 3], [108, 0, 2.6], [124, 1, 3]].map(([s, off, wide]) => { const [x, z] = WAY.beside(s, off), { dx, dz } = WAY.at(s); return { at: [x, streetLevel(s) - 0.2, z] as const, street: [dx, 0, dz] as const, wide }; }), this.dawn));
     this.group.add(this.breath);
   }
   private async ring(to: THREE.Group): Promise<void> {
@@ -203,7 +209,7 @@ export class Quarter extends Ensemble {
     own.solidify(this.world);
     this.others.push(own);
   }
-  /** The houses one never goes into, on both sides of the street first, one row over the other, then all over the hill, then scattered in the plain. */
+  /** The houses one never goes into, on both sides of the street first, one row over the other, then all over the hill, then in the hamlets of the plain. */
   private async hill(): Promise<void> {
     const [models, groves, hold] = await Promise.all([Promise.all(BLOCKS.map((_, k) => fetchAll(`blocks.${k}`))), Promise.all(GROVES.map((_, k) => fetchAll(`groves.${k}`))), fetchAll('collector.hold')]);
     const houses: THREE.Matrix4[][] = BLOCKS.map(() => []), greens: THREE.Matrix4[][] = GROVES.map(() => []), walls: THREE.Matrix4[] = [], dice = new Builder(true).reseed(41), up = new THREE.Vector3(0, 1, 0), TAU = Math.PI * 2;
@@ -232,6 +238,8 @@ export class Quarter extends Ensemble {
       const [x, z] = WAY.beside(s, off), [x1, z1] = WAY.beside(s, off - Math.sign(off)), yaw = Math.atan2(x1 - x, z1 - z) + turn;
       build(kind, x + Math.sin(yaw) * 4 * size, z + Math.cos(yaw) * 4 * size, yaw, size, lift);
     };
+    // The houses at the top of the twenty-two steps are of the street.
+    { const [x, z] = WAY.beside(50.6, 14.5); taken.set(tile(x, z), [[x, z, 3]]); }
     // The square is closed on both sides, and from behind.
     for (const [kind, s, off, lift, turn] of [[0, 55.6, -21, 1.4, -1.5], [9, 92.4, -23.5, 1.2, 1.5]] as const) beside(kind, s, off, lift, turn);
     // Row after row, each one looks over the roofs of the one before.
@@ -268,17 +276,56 @@ export class Quarter extends Ensemble {
       for (let n = 0; n < between; n++) { const a = ((n + dice.random()) / between) * TAU, far = r + (r < edges[k] + 9 ? 6 : -5), x = Math.sin(a) * far, z = Math.cos(a) * far; if (!near(x, z, OWN) && clear(x, z, 0.5)) plant(some(), x, z, dice.between(0.65, 0.95)); }
     }
     for (const r of HOLDS) { const count = Math.round((r * TAU) / 12); for (let n = 0; n < count; n++) { const a = (n / count) * TAU, x = Math.sin(a) * r, z = Math.cos(a) * r; if (!near(x, z, 42) && clear(x, z, -2)) walls.push(new THREE.Matrix4().makeRotationY(a).setPosition(Math.sin(a) * (r + 1.6), townLand(Math.sin(a) * (r - 3), Math.cos(a) * (r - 3)) + 0.1, Math.cos(a) * (r + 1.6))); } }
-    // The plain.
-    for (let r = 284; r < 900; r += 24 + (r - 284) * 0.05) {
-      const count = Math.floor((r * TAU) / (17 + (r - 280) * 0.06));
-      for (let n = 0; n < count; n++) {
-        const a = ((n + dice.between(-0.35, 0.35)) / count) * TAU, roll = dice.random(), far = r + dice.between(-10, 10), x = Math.sin(a) * far, z = Math.cos(a) * far;
-        if (approach(x, z) < 24) continue;
-        if (roll < 0.36) build(next(), x, z, a + dice.between(-0.8, 0.8), dice.between(0.8, 1), 0.15);
-        else if (roll < 0.46) plant(PLANT.rows, x, z, dice.between(1, 1.6));
-        else if (roll < 0.95) plant(some(), x, z, dice.between(0.95, 1.4));
+    // The plain: a suburb along the road of the north, hamlets along the lanes of the water, and nothing between them.
+    const way = (line: readonly (readonly [number, number])[]) => (s: number, off: number): [x: number, z: number, yaw: number] => {
+      let k = 1, left = s;
+      for (; k < line.length - 1; k++) { const long = Math.hypot(line[k][0] - line[k - 1][0], line[k][1] - line[k - 1][1]); if (left < long) break; left -= long; }
+      const [ax, az] = line[k - 1], long = Math.hypot(line[k][0] - ax, line[k][1] - az), dx = (line[k][0] - ax) / long, dz = (line[k][1] - az) / long;
+      return [ax + dx * left + dz * off, az + dz * left - dx * off, Math.atan2(-dz * Math.sign(off), dx * Math.sign(off))];
+    };
+    /** Houses that look at a road, row behind row, with what grows in their yards. */
+    const rows = (at: ReturnType<typeof way>, from: number, to: number, fronts: readonly number[], share: (s: number, row: number) => number, off = 20) => {
+      for (const [row, front] of fronts.entries()) for (const side of [1, -1]) for (let s = from + (row % 2) * 6; s < to; s += 13.4) {
+        const [x, z, yaw] = at(s + dice.between(-1.4, 1.4), side * (front + dice.between(0, 3.5))), r = Math.hypot(x, z), hx = x - Math.sin(yaw) * 5, hz = z - Math.cos(yaw) * 5;
+        if (r < 272 || approach(x, z) < off || !clear(hx, hz, 5)) continue;
+        if (dice.random() < share(s, row)) build(next(), x, z, yaw + dice.between(-0.16, 0.16), dice.between(0.78, 0.96), -0.3);
+        else if (dice.random() < 0.6) for (let j = 0; j < 2; j++) plant(some(), hx + dice.between(-5, 5), hz + dice.between(-5, 5), dice.between(0.8, 1.15));
+        if (dice.random() < 0.55) { const [gx, gz] = at(s + 6.7, side * (front - 1.5)); if (clear(gx, gz, -0.6) && approach(gx, gz) > off - 3) plant(dice.random() < 0.4 ? PLANT.hedge : some(), gx, gz, dice.between(0.65, 0.95)); }
       }
+    };
+    rows(way(APPROACHES.north.slice(4).reverse()), 34, 262, [23, 39, 55], (s, row) => 0.95 - 0.0016 * s - 0.12 * row);
+    rows(way(APPROACHES.round), 62, 268, [22, 38], (s, row) => 0.82 - 0.0014 * s - 0.2 * row);
+    for (const [n, { line, hamlets, canal }] of LANES.entries()) {
+      const at = way(line);
+      for (const [from, to] of hamlets) {
+        rows(at, from, to, [13, 29], (s, row) => (row ? 0.62 : 0.92) - 0.25 * Math.abs((2 * (s - from)) / (to - from) - 1), 16);
+        // Vines and orchards are planted; the other fields are only seen in the colour of the ground.
+        for (const side of [1, -1]) for (let i = 0; i < 2; i++) for (let j = Math.floor((from - 26) / FIELDS.long); j * FIELDS.long < to + 26; j++) {
+          const s = (j + 0.5) * FIELDS.long, off = side * (FIELDS.from + (i + 0.5) * FIELDS.wide), plot = s > from - 26 && s < to + 26 ? field({ lane: LANES[n], s, off }) : null, [x0, z0, yaw] = at(s, off);
+          if (!plot || Math.hypot(x0, z0) < 286 || approach(x0, z0) < 36) continue;
+          if (plot.kind === 1) for (const u of [-6.2, 6.2]) for (const v of [-10.6, 0, 10.6]) { const [x, z] = at(s + v, off + u); set(greens[PLANT.rows], x, townLand(x, z) - 0.05, z, yaw + Math.PI / 2, 1.3); }
+          else if (plot.kind === 4 && i === 0) for (const u of [-9, -3, 3, 9]) for (const v of [-11, -3.7, 3.7, 11]) { const [x, z] = at(s + v + dice.between(-0.4, 0.4), off + u); plant(PLANT.orange, x, z, dice.between(0.85, 1.05)); }
+        }
+      }
+      for (let s = 34; s < canal; s += 10.5) { const [x, z] = at(s + dice.between(-1, 1), 10.2); if (approach(x, z) > 13 && clear(x, z, -1)) plant(n % 2 ? PLANT.small : PLANT.poplar, x, z, dice.between(0.8, 1.1)); }
     }
+    // Those who wanted no neighbours, and trees that found water by themselves.
+    for (let n = 0, tries = 0; n < 62 && tries < 900; tries++) {
+      const a = dice.random() * TAU, r = 300 + 480 * dice.random(), x = Math.sin(a) * r, z = Math.cos(a) * r;
+      if (approach(x, z) < 34 || lane(x, z, 126) || !clear(x, z, 12)) continue;
+      if (n++ % 5 === 0) build(next(), x, z, dice.random() * TAU, dice.between(0.8, 0.95), -0.3);
+      const kind = some();
+      for (let j = 0; j < 3; j++) plant(kind, x + dice.between(4, 9) * (j === 1 ? -1 : 1), z + dice.between(3, 8) * (j === 2 ? -1 : 1), dice.between(0.8, 1.3));
+    }
+    // The canals, one drawing: the water, and a kerb on each side. They pass under the roads.
+    const water = new Builder(true).reseed(3);
+    for (const { line, canal } of LANES) {
+      const at = way(line), n = Math.ceil((canal - 16) / 7), level = (v: number) => { const [x, z] = at(16 + (canal - 16) * v, 7); return townLand(x, z) + (approach(x, z) < 9 ? -0.7 : 0.1); };
+      const strip = (off: number, wide: number, up: number, look: Look) => water.sheet((u, v) => { const [x, z] = at(16 + (canal - 16) * v, off + (0.5 - u) * wide); return [x, level(v) + up * (1 - (2 * u - 1) ** 2) , z]; }, up ? 2 : 1, n, 0.02, look);
+      strip(7, 2.6, 0, { color: 0x3fb8bd, kind: 'water', ghost: true });
+      for (const side of [-1, 1]) strip(7 + side * 1.6, 0.9, 0.34, { color: 0xd8b98c, kind: 'stone', wear: 0.2, ghost: true });
+    }
+    this.group.add(new Model(water, this.mood, this.materials).group);
     // Who is down in the town sees the plain through the gate, and its first houses through the arches: the ring hides the rest.
     const gate = WAY.at(0), top = streetLevel(0) + RING.h - 2;
     this.throng.hidden = (eye, x, z) => { if (eye.y > top || x * x + z * z < 330 * 330 || eye.x * eye.x + eye.z * eye.z > 236 * 236) return false; const gx = gate.x - eye.x, gz = gate.z - eye.z, dx = x - eye.x, dz = z - eye.z; return gx * dx + gz * dz < 0.93 * Math.sqrt((gx * gx + gz * gz) * (dx * dx + dz * dz)); };
@@ -293,11 +340,12 @@ export class Quarter extends Ensemble {
     const { x, z } = camera.position, away = Math.hypot(x - this.origin.x, z - this.origin.z), here = 1 - THREE.MathUtils.smoothstep(away, 330, 420);
     if (!here && !this.lit) return;
     this.lit = here > 0;
-    const { uNightFill, uBounce, uAiry } = this.mood.uniforms, night = SKY.uNight.value * here, { x: east, y: high } = SKY.uSun.value;
+    const { uNightFill, uBounce, uAiry, uGold, uDusk } = this.mood.uniforms, night = SKY.uNight.value * here, { x: east, y: high } = SKY.uSun.value;
     // The first hours: cool shade, a peach horizon, mist on the canal and smoke over the roofs. At noon the sky pales.
     const morning = here * THREE.MathUtils.smoothstep(east, 0.02, 0.3) * THREE.MathUtils.smoothstep(high, -0.06, 0.1) * (1 - THREE.MathUtils.smoothstep(high, 0.52, 0.86)), noon = here * THREE.MathUtils.smoothstep(high, 0.93, 0.985);
-    uNightFill.value.set(0.062, 0.068, 0.165).multiplyScalar(night);
-    uNightFill.value.x += 0.055 * morning; uNightFill.value.y += 0.06 * morning; uNightFill.value.z += 0.17 * morning;
+    uNightFill.value.set(0.046, 0.074, 0.215).multiplyScalar(night);
+    uNightFill.value.x += 0.06 * morning; uNightFill.value.y += 0.055 * morning; uNightFill.value.z += 0.11 * morning;
+    if (this.glow) this.glow.visible = this.mood.uniforms.uPower.value > 0.3;
     this.dawn.value = morning; if (this.breath) this.breath.visible = morning > 0.01;
     // The daylight writes these when the hour moves: what is still ours is left alone.
     if (!SKY.uMiddle.value.equals(this.tinted)) {
@@ -306,7 +354,7 @@ export class Quarter extends Ensemble {
       this.tinted.copy(SKY.uMiddle.value);
     }
     FAR_LIGHT.uTownNight.value.setRGB(0.21, 0.19, 0.29).multiplyScalar(night);
-    uBounce.value = (0.72 - 0.4 * morning) * here; uAiry.value = here * (1 + 1.6 * morning);
+    uBounce.value = (0.72 - 0.15 * morning) * here; uAiry.value = here * (1 + 1.6 * morning); uGold.value = morning; uDusk.value = here;
   }
   private lit = false;
   private readonly dawn = { value: 0 };
@@ -314,5 +362,9 @@ export class Quarter extends Ensemble {
   private breath: THREE.Mesh | null = null;
 
   /** Before the first image. */
-  light(): Promise<void> { return this.bake((x, z) => { const near = WAY.locate(x, z, 40); return near ? streetLevel(near.s) : townLand(x, z); }); }
+  async light(): Promise<void> {
+    await this.bake((x, z) => { const near = WAY.locate(x, z, 40); return near ? streetLevel(near.s) : townLand(x, z); });
+    this.group.add(this.glow = halos(this.mood, this.lanterns));
+  }
+  private glow: THREE.Points | null = null;
 }

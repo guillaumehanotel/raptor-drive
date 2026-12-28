@@ -35,6 +35,9 @@ export class Mood {
     uNightFill: { value: new THREE.Vector3() },
     uBounce: { value: 0 },
     uAiry: { value: 0 },
+    /** How far its lamps leave the walls between them in the dark, 0..1; how golden its low sun is, 0..1. */
+    uDusk: { value: 0 },
+    uGold: { value: 0 },
   };
   set(values: Partial<Record<'uGrime' | 'uSandy' | 'uPower' | 'uGrow' | 'uLife' | 'uMoss', number>>): this { for (const [key, value] of Object.entries(values)) (this.uniforms as unknown as Record<string, { value: number }>)[key].value = value!; return this; }
 
@@ -80,7 +83,7 @@ export const VOLUME_GLSL = `
   ${MOONISH}
   uniform highp sampler3D uVolume;
   uniform vec3 uBoxMin, uBoxSize;
-  uniform float uBaked, uPower, uBounce, uAiry;
+  uniform float uBaked, uPower, uBounce, uAiry, uDusk, uGold;
   uniform vec3 uNightFill;
   vec4 volumeAt(vec3 at, vec3 facing) {
     if (uBaked <= 0.0) return vec4(0.0, 0.0, 1.0, 0.0);
@@ -92,11 +95,13 @@ export const VOLUME_GLSL = `
     return mix(vec4(0.0, 0.0, 1.0, 0.0), v, inside);
   }`;
 const LAMP = 'vec3(1.0, 0.44, 0.12)';
+/** Bright by the lamp, then quickly nothing: a wall is never brighter than what lights it. */
+const FALL = 'mix(1.0, 0.1 + 0.52 * around.w, uDusk)';
 /** The moon draws the relief of stones as a sharp black and white print: it is made softer than the sun, and blue. */
 export const MOONLIT = `
         #if NUM_DIR_LIGHTS > 0
         if (uBounce > 0.0) reflectedLight.indirectDiffuse += diffuseColor.rgb * uBounce * vec3(0.32, 0.185, 0.095) * (1.0 - around.z) * (1.0 - MOONISH) * min(1.0, directionalLights[0].color.r * 0.4);
-        { float moon = MOONISH; vec3 soft = mix(vec3(1.0), vec3(0.2, 0.28, 0.54), moon); reflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(1.05, 1.2, 1.5), moon); reflectedLight.directDiffuse *= soft; reflectedLight.directSpecular *= mix(vec3(1.0), soft * 0.25, moon); }
+        { float moon = MOONISH; vec3 soft = mix(vec3(1.0), vec3(0.2, 0.28, 0.54), moon); reflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(1.05, 1.2, 1.5), moon); reflectedLight.directDiffuse *= soft * mix(vec3(1.0), vec3(1.34, 1.04, 0.62), uGold); reflectedLight.directSpecular *= mix(vec3(1.0), soft * 0.25, moon); }
         #endif
         reflectedLight.indirectDiffuse += diffuseColor.rgb * uNightFill * (0.4 + 0.6 * around.z);`;
 /** The air of a street: from 45 m on, what one sees is paler, warmer and less coloured. Before the haze. */
@@ -123,7 +128,7 @@ export function receiveVolume(shader: THREE.WebGLProgramParametersWithUniforms, 
   shader.fragmentShader = `varying vec3 vStreet;\n${VOLUME_GLSL}\n${shader.fragmentShader}`.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
     vec4 around = volumeAt(vStreet, vec3(0.0, 1.0, 0.0));
     reflectedLight.indirectDiffuse *= mix(0.22, 1.0, around.z) * (1.0 - 0.5 * smoothstep(0.3, 0.75, around.y));
-    reflectedLight.indirectDiffuse += diffuseColor.rgb * ${LAMP} * around.w * 3.4 * uPower;
+    reflectedLight.indirectDiffuse += diffuseColor.rgb * ${LAMP} * around.w * 3.4 * uPower * ${FALL};
         ${MOONLIT}
         ${LIT}`).replace('#include <opaque_fragment>', AIRY);
 }
@@ -286,15 +291,18 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
           vec4 other = texture2D(uNoise, (abs(facing.y) > 0.6 ? vOwn.xz : vec2(vOwn.x + vOwn.z, vOwn.y)) * 0.079 + piece * 5.0);
           float field = clamp(coat.tone.b * 0.5 + smoothstep(0.24, 0.72, other.r) * 0.62 - 0.06, 0.0, 1.0);
           float value = skin.tone.r * 2.0, warm = skin.tone.g - 0.5, rise = skin.tone.b, crack = 1.0 - coat.tone.g, ridge = max(0.0, skin.curve - 0.5) * 2.0;
-          hollow = mix(0.45, 1.0, smoothstep(0.1, 0.5, skin.curve));
+          // Broad strokes, not pits, on lime and on dressed stone: the shade makes stains of them.
+          hollow = mix(kind == 0 ? 0.74 : kind == 4 ? 0.62 : 0.45, 1.0, smoothstep(0.1, 0.5, skin.curve));
           float worn = clamp(edge * 1.1 + ridge * 0.5 - 0.1, 0.0, 1.0), deep = 1.0 - vCavity;
           vec3 drift = mix(vec3(0.95, 1.01, 1.1), vec3(1.05, 0.99, 0.88), clamp(0.5 + warm * 1.5 + (broad.r - 0.5) * 0.8, 0.0, 1.0));
           // Lime and earth are never as bright as a pot of paint.
           if (kind != 1 && kind != 5 && kind != 7) paint = mix(vec3(lum), paint, 0.92);
 
           if (kind == 0) { // lime on adobe
-            value = mix(value, 1.0, 0.4 * uBounce * (1.0 - around.z));
-            paint *= mix(1.0, value, 1.05) * drift * (0.84 + 0.34 * broad.g) * mix(0.88, 1.1, smoothstep(0.3, 0.68, other.g));
+            // In the shade nothing but its own marks shows on a wall: dark ones would read as mould. There they are pale, and warm.
+            float shaded = 1.0 - around.z;
+            value = value < 1.0 ? mix(1.0, value, mix(0.45, 0.3, shaded)) : mix(1.0, value, 0.85);
+            paint *= value * mix(drift, vec3(1.02, 1.0, 0.95), 0.45) * (0.9 + 0.2 * broad.g) * mix(0.94, 1.06, smoothstep(0.3, 0.68, other.g));
             // Bleached where the sky sees it, a repair here and there of a slightly other mix.
             paint = mix(paint, mix(vec3(dot(paint, vec3(0.33))), vec3(1.0, 0.93, 0.8), 0.35) * 1.12, 0.16 * around.z * smoothstep(0.35, 0.75, broad.r));
             float mend = smoothstep(0.62, 0.64, broad.b * 0.5 + 0.35 * coat.tone.r) * step(0.35, wear);
@@ -382,16 +390,26 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
             paint *= 1.0 - 0.35 * crack * wear;
             if (kind == 10) { rough = 0.82 - 0.14 * ridge; lean *= mix(1.0, 0.6, filled * (1.0 - body)); }
           } else if (kind == 13) { // cliffs
+            // Farther than the drawing goes, the same one at the size of a cliff: only a town that asks for its own air has such a horizon.
+            float horizon = step(0.001, uAiry) * smoothstep(48.0, 90.0, away);
+            if (horizon > 0.0) {
+              if (close <= 0.0) spread(vOwn, flatWay, vec3(0.0, 1.0, 0.0));
+              Skin wall = skinAt(ROCK, vec2(120.0, 62.0), vec2(0.13, 0.41));
+              value = mix(value, 1.0 + (wall.tone.r * 2.0 - 1.0) * 1.9, horizon); warm = mix(warm, (wall.tone.g - 0.5) * 1.2, horizon);
+              hollow = mix(hollow, mix(0.45, 1.0, smoothstep(0.12, 0.5, wall.curve)), horizon);
+              lean += wall.push * 1.4 * horizon;
+            }
             paint *= mix(1.0, value, 1.05) * mix(vec3(0.88, 0.94, 1.1), vec3(1.1, 1.0, 0.86), clamp(0.5 + warm * 1.8 + (broad.r - 0.5) * 0.8, 0.0, 1.0));
             float bed = texture2D(uNoise, vec2(0.37, vOwn.y * 0.021 + broad.r * 0.03)).r;
             paint *= mix(vec3(0.8, 0.72, 0.7), vec3(1.16, 1.12, 1.05), smoothstep(0.35, 0.65, bed));
             paint = mix(paint, paint * 1.3 + 0.03, worn * 0.7);
           } else { // stone, terracotta, sand, and all that is small and smooth
             float much = kind == 7 ? 0.5 : kind == 14 ? 0.8 : 1.0;
-            paint *= mix(1.0, value, much) * mix(vec3(1.0), drift, much) * mix(1.0, 0.86 + 0.28 * broad.g, much);
+            if (kind == 4 && value < 1.0) value = mix(1.0, value, 0.6);
+            paint *= mix(1.0, value, much) * mix(vec3(1.0), drift, kind == 4 ? 0.6 : much) * mix(1.0, 0.86 + 0.28 * broad.g, much);
             if (kind == 4 || kind == 12) {
               paint *= 0.88 + 0.24 * fract(piece * 7.0);
-              paint = mix(paint, paint * vec3(0.7, 0.6, 0.56), smoothstep(0.55, 0.85, coat.tone.r) * (0.12 + 0.35 * wear));
+              paint = mix(paint, paint * vec3(0.7, 0.6, 0.56), smoothstep(0.55, 0.85, coat.tone.r) * (0.06 + 0.3 * wear) * mix(0.4, 1.0, around.z));
               float share = (0.05 + 0.6 * wear) * edge * edge, left = coat.tone.a - share + 0.05 * (1.0 - edge), over = smoothstep(0.0, 0.03, left);
               paint = mix(mix(paint * 1.35, kind == 4 ? vec3(0.8, 0.62, 0.42) : vec3(0.62, 0.3, 0.17), 0.45) * value, paint, over);
               lean += coat.push * 0.35 * over * (1.0 - smoothstep(0.0, 0.08, left)) * close;
@@ -476,7 +494,7 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
         #endif
         // What the sunlit street sends back: under the arches, and on the foot of the walls.
         reflectedLight.indirectDiffuse += diffuseColor.rgb * uSand * 0.16 * (1.0 - around.z) * smoothstep(0.4, -0.8, facing.y) * vCloud * (1.0 - uPower);
-        reflectedLight.indirectDiffuse += diffuseColor.rgb * ${LAMP} * around.w * 3.4 * uPower * mix(0.5, 1.0, small);
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * ${LAMP} * around.w * 3.4 * uPower * ${FALL} * mix(0.5, 1.0, small);
         ${MOONLIT}
         ${LIT}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -487,13 +505,13 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
         else if (diffuseColor.g < diffuseColor.r * 0.3) totalEmissiveRadiance += (${LAMP} * 1.1 + diffuseColor.rgb * 0.6) * vTraits.y * smoothstep(0.0, 0.2, uPower);
         else {
           float heart = smoothstep(0.45, 1.0, abs(dot(normalize(cameraPosition - vPlace), facing)));
-          totalEmissiveRadiance += mix(vec3(0.6, 0.17, 0.03), vec3(1.7, 1.12, 0.5), heart) * vTraits.y * smoothstep(0.24, 0.6, uPower);
+          totalEmissiveRadiance += mix(vec3(0.6, 0.17, 0.03), mix(vec3(1.7, 1.12, 0.5), vec3(2.6, 1.08, 0.22), uDusk), heart) * (1.0 + 0.3 * uDusk) * vTraits.y * smoothstep(0.24, 0.6, uPower);
         }
         if (lampGlow > 0.05) moonlight = 0.0;`)
       .replace('#include <opaque_fragment>', AIRY), 'vCloud');
   };
   material.alphaToCoverage = true; // clear panes, without sorting anything
-  material.customProgramCacheKey = () => 'jpl-wall-2';
+  material.customProgramCacheKey = () => 'jpl-wall-3';
   return material;
 }
 
@@ -560,7 +578,7 @@ export function plantMaterial(mood: Mood): THREE.MeshLambertMaterial {
           reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.05, 1.0, 0.4) * directionalLights[0].color * RECIPROCAL_PI * behind * (span > 0.0 ? 0.75 : 0.12) * smoothstep(0.35, 0.95, around.z) * vCloud * uLife;
         }
         #endif
-        reflectedLight.indirectDiffuse += diffuseColor.rgb * ${LAMP} * around.w * 3.0 * uPower;
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * ${LAMP} * around.w * 3.0 * uPower * ${FALL};
         ${MOONLIT}
         ${LIT}`).replace('#include <opaque_fragment>', AIRY), 'vCloud');
   };

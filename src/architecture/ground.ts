@@ -83,10 +83,7 @@ export function layGround(shader: THREE.WebGLProgramParametersWithUniforms, mood
               float walked = smoothstep(0.12, 0.42, lay.w), hue = fract(one * 7.31);
               // In the middle, ochre worn by the feet; at the edges, terracotta and grey violet.
               slab = mix(slab * mix(vec3(1.04, 0.86, 0.77), vec3(0.86, 0.85, 0.92), smoothstep(0.35, 0.65, hue)), mix(slab, vec3(0.45, 0.285, 0.155) * mix(1.0, tone.r * 2.0, 1.0) * mix(0.78, 1.2, one), 0.62), walked);
-              if (one > 0.94) { // mended with what there was
-                vec4 mend = textureGrad(uTone, vec3(at * ${(size / 1.42).toFixed(2)}, BRICK), dx * ${(size / 1.42).toFixed(2)}, dy * ${(size / 1.42).toFixed(2)});
-                slab = mix(vec3(0.36, 0.25, 0.17), vec3(0.47, 0.17, 0.09), smoothstep(0.25, 0.6, mend.a)) * mend.r * 2.0;
-              } else if (one < 0.07) { slab *= 0.62; grains = max(grains, 0.42); } // sunk: the sand stays in it
+              if (one < 0.07) { slab *= 0.62; grains = max(grains, 0.42); } // sunk: the sand stays in it
               // Pits only where nobody walks; broad hollows under the feet.
               way *= mix(mix(0.85, 0.65, walked), 1.5, smoothstep(0.35, 0.1, tone.a));
               vec2 dip = texture2D(uNoise, vFloor.xz * 0.045 + 0.02).rg - texture2D(uNoise, vFloor.xz * 0.045).rg;

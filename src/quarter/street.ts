@@ -1,15 +1,16 @@
 import * as THREE from 'three';
-import { bridge, kerb, STONE, stone, stairs } from '../architecture/clay/masonry';
+import { bridge, course, kerb, STONE, stone, stairs } from '../architecture/clay/masonry';
 import { Path } from '../architecture/clay/sdf';
 import { Builder, type P3 } from '../architecture/mesh';
 import type { Lay } from '../architecture/ground';
 import { fbm, smoothstep } from '../noise';
-import { climber, HUE, sail, lantern, main, pot, timber, valve } from './fittings';
+import { climber, foliage, HUE, sail, lantern, main, pot, timber, valve } from './fittings';
 import { BRANCH, BRIDGE, CANAL, CLIMB, climbWall, COVERED, FALLS, floorLevel, SEATS, SQUARE, streetLevel, WAY, waterLevel } from './plan';
+import { deadEnd } from './blocks';
 import { climb } from './climb';
-import { foam } from './ramparts';
+import { foam, veil } from './ramparts';
 import { post, square } from './square';
-import { bed, rut, threshold, TRACK } from './threshold';
+import { bed, roadside, rut, threshold, TRACK } from './threshold';
 import { plane } from './trees';
 import { wares } from './wares';
 
@@ -58,6 +59,15 @@ export const STREET: Record<string, (b: Builder) => void> = {
       if (from < to) { const n = 12, line = Array.from({ length: n + 1 }, (_, k) => spot(s + (s === BRANCH.s0 ? -0.1 : 0.1), from + ((to - from) * k) / n, streetLevel(s))); kerb(b, new Path(line), { wide: 0.36, h: 0.12 }); }
       for (let off = 0.2; off < BRANCH.to; off += 0.84) for (let row = 0; row < 2; row++) b.at(spot(s, off + 0.4 + (row % 2) * 0.3, streetLevel(s) - 0.44 - row * 0.44), WAY.heading(s), () => b.stamp(`canal stone ${Math.floor(b.random() * 5)}`, (one) => stone(one, 0.82, 0.42, 0.34, { ...STONE, color: 0xb99a72, wear: 0.2 }, { bites: 1, deep: 0.05, cell: 0.13 }, { error: 0.016 })));
     }
+    // Where its water comes from: a head of stone, the main of the ring that runs into it, the wheel that shuts it.
+    b.at(spot((BRANCH.s0 + BRANCH.s1) / 2, BRANCH.to - 0.15, streetLevel(BRANCH.s0)), WAY.heading(BRANCH.s0) - Math.PI / 2, () => {
+      for (const [y, long, deep] of [[-1.3, 2.4, 0.62], [-0.86, 2.4, 0.6], [-0.42, 2.5, 0.6], [0.02, 2.7, 0.62], [0.46, 2.3, 0.56]] as const) b.at([-long / 2, y, -0.2], 0, () => course(b, long, 0.43, deep, { ...STONE, color: 0xcdaa78, wear: 0.15 }, { each: 0.78 }));
+      b.at([-1.25, 0.9, -0.2], 0, () => course(b, 2.5, 0.2, 0.74, { ...STONE, color: 0xb9654a, kind: 'terracotta' }, { each: 0.6 }));
+      main(b, [[0, 0.12, 0.42], [0, 0.12, -1.5], [0, 1.6, -1.5], [0, 1.6, -4.2], [0, -0.7, -4.2]], 0.27, { every: 3 });
+      b.at([0, 0.12, 0.44], 0, () => veil(b, 0.46, streetLevel(BRANCH.s0) + 0.12 - waterLevel(BRANCH.s0), 0.42));
+      b.at([0, 1.6, -2.6], 0, () => b.at([0, 0.26, 0], 0, () => valve(b, 0.3, 0.3), -Math.PI / 2));
+      foliage(b, [{ at: [-1.15, 1.1, -0.2], r: 0.34 }, { at: [-0.85, 1.05, -0.3], r: 0.26 }], { flower: 0.4, leaf: 0.16 });
+    });
     // The road goes over it on four long slabs.
     for (let k = 0; k < 6; k++) b.at(spot((BRANCH.s0 + BRANCH.s1) / 2, 0.55 - k * 0.8, streetLevel(BRIDGE.s) - 0.24), WAY.heading(BRIDGE.s), () => stone(b, 0.78, 0.26, 2.5, { color: 0xb58e78, kind: 'stone', wear: 0.12 }, { round: 0.04, bites: 5, deep: 0.05 }));
   },
@@ -95,7 +105,7 @@ export const STREET: Record<string, (b: Builder) => void> = {
   // --- The alley of twenty-two steps between the depot and the post
   alley(b) {
     on(b, 50.6, 6.4, () => stairs(b, 22, 2.6, { rise: 0.17, go: 0.34, wall: 2, foot: { h: 0.35, look: { color: HUE.foot } }, look: { color: HUE.cream } }), -Math.PI / 2);
-    on(b, 49.2, 13.5, () => climber(b, [[0, 0.2, 0], [0.2, 1.8, 0.1], [0, 3, 0.2]], { flower: 0.6, r: 0.4 }), -Math.PI / 2);
+    on(b, 50.6, 6.4, () => deadEnd(b), -Math.PI / 2);
   },
 };
 Object.assign(STREET, {
@@ -136,7 +146,7 @@ Object.assign(STREET, {
       for (const s of [s0, s1]) if (Math.abs(streetLevel(s) - y) > 0.12) kerb(b, new Path(Array.from({ length: 9 }, (_, k) => { const [x, , z] = spot(s, side * (edge + ((deep - edge) * k) / 8)); return [x, y - 0.92, z] as P3; })), { wide: 0.5, h: 0.94, each: 0.8, look });
     }
   },
-  square, climb, threshold,
+  square, climb, threshold, roadside,
 } satisfies Record<string, (b: Builder) => void>);
 /** The paving of the street and of its square, in strips that follow it: positions, light, and what lies on it. */
 export function streetFloor(): THREE.BufferGeometry {

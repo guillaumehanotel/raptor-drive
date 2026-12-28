@@ -10,10 +10,10 @@ const TAU = Math.PI * 2, IVORY: Look = { color: 0xefdfc0, kind: 'stone', wear: 0
 export const TERRACES = [{ r: 54, y: 0, h: 5.2 }, { r: 42, y: 5.2, h: 4.4 }, { r: 31.5, y: 9.6, h: 3.4 }] as const;
 const FOOT = 13, TALL = 96;
 interface Cup { x: number; y: number; z: number; r: number; yaw: number; lean: number }
-/** The highest in the middle, five about it at three heights: never two alike. */
+/** The highest in the middle, five about it at four heights: never two alike. The two at its sides are low: whoever walks up the street has a whole one before him. */
 export const CUPS: readonly Cup[] = [
   { x: 0, y: FOOT + TALL * 0.83, z: 0, r: 30, yaw: 0, lean: 0 },
-  ...[[3.62, 49, 0.69, 27], [2.42, 52, 0.73, 29], [1.12, 47, 0.58, 24], [-0.15, 45, 0.71, 23], [-1.42, 50, 0.56, 25]].map(([a, out, up, r]) => ({ x: Math.sin(a) * out, y: FOOT + TALL * up, z: Math.cos(a) * out, r, yaw: a, lean: 0.13 })),
+  ...[[3.62, 49, 0.69, 27], [2.42, 52, 0.73, 29], [1.3, 49, 0.4, 25], [-0.15, 45, 0.71, 23], [-1.42, 50, 0.47, 25]].map(([a, out, up, r]) => ({ x: Math.sin(a) * out, y: FOOT + TALL * up, z: Math.cos(a) * out, r, yaw: a, lean: 0.13 })),
 ];
 /** From stem to rim: a flower that opens, then lies almost flat. */
 const side = (r: number): P2[] => [[r * 0.07, -r * 0.02], [r * 0.13, r * 0.045], [r * 0.27, r * 0.115], [r * 0.5, r * 0.19], [r * 0.75, r * 0.26], [r, r * 0.36]];
@@ -22,7 +22,7 @@ const side = (r: number): P2[] => [[r * 0.07, -r * 0.02], [r * 0.13, r * 0.045],
 export function trunk(b: Builder): void {
   const parts: Shape[] = [lathe(outline([[-1, FOOT - 2], [15, FOOT - 2], [12.4, FOOT + 1.5], [9, FOOT + 9], [7, FOOT + 20], [6, FOOT + 36], [5, FOOT + 52], [3.4, FOOT + 66], [2.4, FOOT + TALL * 0.835], [-1, FOOT + TALL * 0.835]]))];
   for (const { x, y, z, r } of CUPS.slice(1)) {
-    const out = Math.hypot(x, z), sx = x / out, sz = z / out, at = (d: number, h: number): P3 => [sx * d, h, sz * d], line = curve([at(16.5, FOOT - 2), at(11, FOOT + 5), at(7.4, FOOT + 19), at(6.6, FOOT + 33), at(11.5, y - 17), at(out * 0.58, y - 6.5), at(out * 0.9, y - 1.6), at(out, y + r * 0.02)], 22);
+    const out = Math.hypot(x, z), sx = x / out, sz = z / out, at = (d: number, h: number): P3 => [sx * d, h, sz * d], fork = Math.min(FOOT + 33, y - 23), line = curve([at(16.5, FOOT - 2), at(11, FOOT + 5), at(7.4, Math.min(FOOT + 19, fork - 7)), at(6.6, fork), at(11.5, y - 17), at(out * 0.58, y - 6.5), at(out * 0.9, y - 1.6), at(out, y + r * 0.02)], 22);
     for (let k = 0; k + 1 < line.length; k++) { const w = (t: number) => (t < 0.2 ? 3.3 - 2 * t : 2.9 - 1.3 * (t - 0.2) / 0.8); parts.push(capsule(line[k], line[k + 1], w(k / 22), w((k + 1) / 22))); }
   }
   // The roots cross the last terrace and close on its edge, all but where the water passes.
@@ -125,7 +125,10 @@ function basin(b: Builder, r: number, h: number): void {
 export const RING = { r: 250, bays: 56, h: 17.5 } as const;
 export function bay(b: Builder): void {
   const w = (TAU * RING.r) / RING.bays, { h } = RING, mouth = archway(w * 0.72, h * 0.74);
-  b.clay(carve(0.3, fuse(0.2, box(w + 0.4, h + 4, 5.4, 0.2).at(0, -4, 0), ...[-1, 1].map((s) => box(4.2, h + 5, 7, 0.4).at((s * w) / 2, -4, 0))), prism(mouth, -8, 8), box(w * 0.72, 6, 16, 0).at(0, -5, 0)).wobble(0.12, 5, 2).uneven(0.06, 1.4, 4, 2), { color: 0xe3c391, wear: 0.15 }, { cell: 0.45, error: 0.04, zones: [{ in: box(w * 2, 7.2, 20).at(0, -4, 0).uneven(0.35, 1.6, 5, 2), look: { color: HUE.foot, wear: 0.2 } }] });
+  // Laid stone by stone, stained where the channel leaks; a red foot, and the wedges of the arch.
+  b.clay(carve(0.3, fuse(0.2, box(w + 0.4, h + 4, 5.4, 0.2).at(0, -4, 0), ...[-1, 1].map((s) => box(4.2, h + 5, 7, 0.4).at((s * w) / 2, -4, 0))), prism(mouth, -8, 8), box(w * 0.72, 6, 16, 0).at(0, -5, 0)).wobble(0.12, 5, 2).uneven(0.06, 1.4, 4, 2), { color: 0xd8b27c, kind: 'paving', wear: 0.1 }, { cell: 0.45, error: 0.04, zones: [{ in: box(w * 2, 7.2, 20).at(0, -4, 0).uneven(0.35, 1.6, 5, 2), look: { color: HUE.foot, kind: 'plaster', wear: 0.2 } }, { in: box(w * 2, 6, 20).at(0, h - 1.7, 0).uneven(1.1, 3.1, 7, 2), look: { color: 0xb08a63, kind: 'paving', wear: 0.2 } }] });
+  const R = (w * 0.72) / 2, spring = h * 0.74 - R, wedges = b.far ? 13 : 19;
+  for (const s of [-1, 1]) for (let k = 0; k < wedges; k++) { const a = ((k + 0.5) / wedges) * Math.PI, key = k === (wedges - 1) / 2; b.at([-Math.cos(a) * R, spring + Math.sin(a) * (R - 0.12), s * 2.72], 0, () => b.box(((R + 0.4) * Math.PI) / wedges - 0.12, key ? 1.75 : 1.3 + 0.12 * (k % 2), 0.5, { color: key ? HUE.foot : k % 2 ? 0xecd0a0 : 0xdfbd88, kind: 'stone', wear: 0.15, bevel: b.far ? 0 : 0.07 }), 0, Math.PI / 2 - a); }
   for (const s of [-1, 1]) b.at([0, h - 0.1, s * 2.7], 0, () => { b.box(w + 0.1, 0.5, 0.9, { color: 0xf0dcb4, kind: 'stone', wear: 0.15 }); b.at([0, 0.5, 0], 0, () => b.box(w + 0.1, 0.7, 0.5, { color: 0xe3c391 })); });
   b.at([0, h + 0.35, 0], 0, () => b.box(w + 0.1, 0.1, 4.6, { color: 0x2f7fc0, kind: 'water', ghost: true }));
   b.at([0, h + 1.5, 2.6], 0, () => b.tube([[-w / 2, 0, 0], [w / 2, 0, 0]], 0.55, 10, { color: HUE.water, kind: 'metal', wear: 0.2 }));

@@ -143,17 +143,71 @@ export function approach(x: number, z: number, most = 60): number {
   }
   return best;
 }
-/** What the water does to the earth: gardens on the hill, fields around the ring, thinner and thinner. Linear colour, then its share. */
+/**
+ * THE PLAIN. Water leaves the ring by a few arches only: each of its lanes has its canal, its poplars and, here and there, a hamlet.
+ * Between them, nothing: x, z of the lane, then from and to, m along it, for each place where people live.
+ */
+export interface Lane { line: readonly (readonly [number, number])[]; hamlets: readonly (readonly [from: number, to: number])[]; /** m of canal beside it, from its start. */ canal: number }
+export const LANES: readonly Lane[] = [
+  { line: [[-152, -214], [-205, -300], [-236, -398], [-214, -520], [-262, -640], [-330, -780]], hamlets: [[88, 236], [392, 500]], canal: 330 },
+  { line: [[122, -234], [168, -330], [232, -424], [214, -560], [292, -700], [300, -820]], hamlets: [[150, 262], [420, 520]], canal: 300 },
+  { line: [[-262, -20], [-372, -58], [-468, -30], [-590, -110], [-760, -120]], hamlets: [[110, 226], [380, 460]], canal: 260 },
+  { line: [[258, 40], [372, 66], [470, 30], [610, 84], [770, 60]], hamlets: [[126, 240], [390, 470]], canal: 270 },
+  { line: [[-108, 242], [-176, 350], [-170, 470], [-280, 600], [-300, 780]], hamlets: [[130, 250], [400, 490]], canal: 270 },
+  { line: [[168, 200], [262, 330], [350, 420], [360, 560], [470, 700]], hamlets: [[160, 290], [440, 530]], canal: 300 },
+];
+/** Where a point is beside the closest lane, `most` m at the farthest: how far along it, how far from it (left more than 0). */
+export function lane(x: number, z: number, most: number): { lane: Lane; s: number; off: number } | null {
+  let best = most, found: { lane: Lane; s: number; off: number } | null = null;
+  for (const one of LANES) for (let k = 1, from = 0; k < one.line.length; k++) {
+    const [ax, az] = one.line[k - 1], dx = one.line[k][0] - ax, dz = one.line[k][1] - az, long = Math.hypot(dx, dz), t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (long * long))), ox = x - ax - t * dx, oz = z - az - t * dz, away = Math.hypot(ox, oz);
+    if (away < best) { best = away; found = { lane: one, s: from + t * long, off: away * Math.sign(ox * dz - oz * dx) }; }
+    from += long;
+  }
+  return found;
+}
+/** m from the lane: gardens and yards up to the first, fields up to the second. */
+export const FIELDS = { from: 38, to: 118, wide: 26, long: 33 } as const;
+/** Which field a point is in, and how far from its edge, m; null where nobody ploughs. */
+export function field(at: { lane: Lane; s: number; off: number }): { kind: number; edge: number; row: number } | null {
+  const side = Math.abs(at.off), { from, to, wide, long } = FIELDS, home = at.lane.hamlets.findIndex(([a, c]) => at.s > a - 26 && at.s < c + 26);
+  if (side < from || side > to || home < 0) return null;
+  const i = Math.floor((side - from) / wide), j = Math.floor(at.s / long), u = side - from - i * wide, v = at.s - j * long, seed = Math.imul(i + 3 + (at.off > 0 ? 40 : 0), 7349) ^ Math.imul(j + 11, 9151) ^ Math.imul(home + 1 + LANES.indexOf(at.lane) * 5, 3571), roll = ((seed ^ (seed >>> 5)) >>> 0) % 13;
+  // The farthest are the first to be given up.
+  if (roll > 12 - i * 2) return null;
+  return { kind: roll % 5, edge: Math.min(u, wide - u, v, long - v), row: at.off };
+}
+/** Linear: green corn, vines, stubble, ploughed earth, clover. */
+const CROPS = [[0.13, 0.22, 0.04], [0.2, 0.24, 0.055], [0.62, 0.4, 0.13], [0.3, 0.145, 0.075], [0.09, 0.17, 0.045]] as const;
+/** What the water does to the earth: gardens on the hill; out in the plain, the dust of the hamlets, their fields and the green line of their canals. Linear colour, then its share. */
 function tilled(x: number, z: number): [r: number, g: number, b: number, share: number] | null {
   const r = Math.hypot(x, z);
   if (r > 1000 || r < 30) return null;
   const near = z < -26 && Math.abs(x) < 60 ? WAY.locate(x, z, 40) : null;
   if (near && Math.abs(near.off) < 15) return [0.4, 0.26, 0.16, 0.5];
-  const a = Math.atan2(x, z), wet = r < 262 ? 0.75 : 0.72 * (1 - smoothstep(300, 960, r)), patch = fbm(x * 0.021, z * 0.021, 3, 5), fine = fbm(x * 0.16, z * 0.16, 2, 8), lane = Math.abs(Math.sin(a * 11)) < 0.06 || Math.abs(((r + 8) % 44) - 22) < 1.7;
-  if (lane && r < 520) return [0.47, 0.31, 0.19, 0.75];
-  const grown = smoothstep(-0.28, 0.12, patch + fine * 0.35);
-  if (patch > 0.12 && r > 262) { const row = Math.sin((x * Math.cos(Math.floor(a * 6)) + z * Math.sin(Math.floor(a * 6))) * 1.9); return [0.17 + 0.05 * row, 0.2 + 0.05 * row, 0.05, wet]; }
-  return [0.2 + 0.07 * fine, 0.2 + 0.05 * fine, 0.065, wet * grown];
+  const patch = fbm(x * 0.021, z * 0.021, 3, 5), fine = fbm(x * 0.16, z * 0.16, 2, 8);
+  if (r < 262) {
+    const a = Math.atan2(x, z);
+    if (Math.abs(Math.sin(a * 11)) < 0.06 || Math.abs(((r + 8) % 44) - 22) < 1.7) return [0.47, 0.31, 0.19, 0.75];
+    return [0.2 + 0.07 * fine, 0.2 + 0.05 * fine, 0.065, 0.75 * smoothstep(-0.28, 0.12, patch + fine * 0.35)];
+  }
+  const at = lane(x, z, 124);
+  if (at) {
+    const side = Math.abs(at.off), wander = 2.2 * fine;
+    if (side < 3.2 + wander * 0.4) return [0.52, 0.33, 0.19, 0.85];
+    const plot = field(at);
+    if (plot) {
+      if (plot.edge < 1.3) return [0.44, 0.29, 0.16, 0.7];
+      const [a, b, c] = CROPS[plot.kind], row = 1 + 0.2 * Math.sin(plot.row * 2.1) + 0.25 * fine;
+      return [a * row, b * row, c * row, 0.92];
+    }
+    const wet = at.s < at.lane.canal ? 1 - smoothstep(5, 13, Math.abs(at.off - 7) + 5 * fine) : 0;
+    if (wet > 0.05) return [0.15 + 0.05 * fine, 0.2, 0.05, 0.85 * wet];
+    if (side < 38 && at.lane.hamlets.some(([a, c]) => at.s > a - 8 && at.s < c + 8)) return [0.5 + 0.06 * fine, 0.32 + 0.04 * fine, 0.18, 0.7 * (1 - smoothstep(26, 38, side + wander * 2))];
+  }
+  // The desert again, a little paler, a little greener where the ring leaks.
+  const leak = (1 - smoothstep(264, 300 + 26 * patch, r)) * smoothstep(-0.2, 0.3, patch + fine * 0.4);
+  return leak > 0.02 ? [0.24, 0.22, 0.075, 0.65 * leak] : [0.62, 0.36, 0.17, 0.22 * smoothstep(0.0, 0.4, patch)];
 }
 /** The same, and the sand at the gate and along the road that comes to it: it blows further here than there. */
 export function soil(x: number, z: number): [r: number, g: number, b: number, share: number] | null {
@@ -165,7 +219,7 @@ export function soil(x: number, z: number): [r: number, g: number, b: number, sh
   return [(0.56 * tone * sand + a * left) / share, (0.3 * tone * sand + b * left) / share, (0.128 * sand + c * left) / share, share];
 }
 /** Parts of the street with a light model for whoever is far. */
-export const SHARP = ['canal', 'bridge', 'things', 'square', 'climb', 'sills', 'shade', 'wares', 'threshold'];
+export const SHARP = ['canal', 'bridge', 'things', 'square', 'climb', 'sills', 'shade', 'wares', 'threshold', 'roadside'];
 /** The first terrace over the forecourt, for whoever is up there. */
 function terrace(x: number, z: number, y: number): number | undefined { const r = Math.hypot(x, z), { low, high, yaw } = COURT, { half } = low; return y > low.y - 1.2 && r < low.r - 0.3 && r > high.r && Math.abs(Math.atan2(Math.sin(Math.atan2(x, z) - yaw), Math.cos(Math.atan2(x, z) - yaw))) < half ? low.y : undefined; }
 /** What one stands on in the street: the paving, the bed of the canal; nothing where the ground of the town is bare. */
