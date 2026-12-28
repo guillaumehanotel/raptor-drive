@@ -59,6 +59,8 @@ export class Ensemble {
   readonly throng: Throng;
   readonly materials: { wall: THREE.Material; plant: THREE.Material };
   protected readonly parts: Part[] = [];
+  private gone = false;
+  private readonly still: RAPIER.Collider[] = [];
   private readonly baked: { position: number[]; index: number[]; lamps: Lamp[] } = { position: [], index: [], lamps: [] };
 
   /** `level`: where one stands, for the people. */
@@ -68,6 +70,9 @@ export class Ensemble {
     this.crowd = new Crowd(mood, level);
     this.group.add(this.crowd.group, this.throng.group);
   }
+
+  /** A solid that belongs to no part: a floor, a bed of water. */
+  stop(shape: RAPIER.ColliderDesc): void { this.still.push(this.world.createCollider(shape)); }
 
   /** Sets a part down. `sharp`: whether `<name>.bin` is fetched for whoever comes close, over `<name>.far.bin`; else only `<name>.bin` is. `reach`: m, half its size, 0 to measure it. */
   async part(name: string, at: THREE.Vector3, yaw = 0, { sharp = true, reach = 0, solid = true, lit = true }: { sharp?: boolean; reach?: number; /** Stops people and wheels. */ solid?: boolean; /** Counts in the light under the roofs. */ lit?: boolean } = {}): Promise<Part> {
@@ -136,11 +141,23 @@ export class Ensemble {
     }
   }
   private async sharpen(part: Part): Promise<void> {
-    this.slice(part, new Model(await fetchModel(part.name), this.mood, this.materials), 'near');
+    const packed = await fetchModel(part.name);
+    if (this.gone) return;
+    this.slice(part, new Model(packed, this.mood, this.materials), 'near');
     part.done = true;
   }
   /** Of what is drawn now, before what the eye does not see is left out. */
   get triangles(): number { let sum = 0; for (const { slices } of this.parts) for (const { far, near, close } of slices.values()) for (const mesh of close ? near : far) sum += mesh.geometry.index!.count / 3; return sum; }
+  /** Everything back: the memory of the card, the solids. Nothing of it can be used after. */
+  dispose(): void {
+    this.gone = true;
+    for (const { far } of this.parts) far.dispose(this.world);
+    for (const one of this.still.splice(0)) this.world.removeCollider(one, false);
+    this.parts.length = 0;
+    this.group.removeFromParent();
+    this.group.traverse((o) => { if (!(o instanceof THREE.Mesh)) return; o.geometry.dispose(); if (o instanceof THREE.InstancedMesh) o.dispose(); for (const one of Array.isArray(o.material) ? o.material : [o.material]) one.dispose(); });
+    this.mood.dispose();
+  }
   /** What is still on its way for whoever stands there. */
   get waiting(): boolean { return this.parts.some(({ asked, done }) => asked && !done); }
 }

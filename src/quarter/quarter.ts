@@ -22,9 +22,9 @@ export class Quarter extends Ensemble {
     floor.receiveShadow = true;
     self.group.add(floor, town);
     const { attributes, index } = floor.geometry;
-    world.createCollider(RAPIER.ColliderDesc.trimesh(Float32Array.from(attributes.position.array), Uint32Array.from(index!.array), RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(0.9));
+    self.stop(RAPIER.ColliderDesc.trimesh(Float32Array.from(attributes.position.array), Uint32Array.from(index!.array), RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(0.9));
     const bed = canalBed();
-    world.createCollider(RAPIER.ColliderDesc.trimesh(bed.position, bed.index).setFriction(0.9));
+    self.stop(RAPIER.ColliderDesc.trimesh(bed.position, bed.index).setFriction(0.9));
     const water = new Builder(false, 0);
     streetWater(water);
     self.group.add(new Model(water, mood, self.materials).group);
