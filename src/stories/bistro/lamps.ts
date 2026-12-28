@@ -9,10 +9,10 @@ const HALO_VERTEX = `
   #include <logdepthbuf_pars_vertex>
   void main() {
     vec4 mvPosition = viewMatrix * vec4(aSpot.xyz, 1.0);
-    float far = length(mvPosition.xyz), wide = max(aSpot.w, far * 0.0045) ;
+    float far = length(mvPosition.xyz), wide = max(aSpot.w, far * 0.0045 * max(1.0, aSpot.w * 0.9));
     mvPosition.xyz += normalize(-mvPosition.xyz) * min(0.5, far * 0.2);
     mvPosition.xy += position.xy * wide;
-    vAt = position.xy; vHue = vec4(aHue.rgb, aHue.a * mix(1.0, 0.55, smoothstep(60.0, 600.0, far)));
+    vAt = position.xy; vHue = vec4(aHue.rgb, aHue.a * mix(1.0, 0.8, smoothstep(60.0, 600.0, far)));
     gl_Position = projectionMatrix * mvPosition;
     #include <logdepthbuf_vertex>
   }`;
@@ -24,7 +24,7 @@ const HALO_FRAGMENT = `
     #include <logdepthbuf_fragment>
     float r = length(vAt);
     if (r > 1.0 || vHue.a < 0.003) discard;
-    float soft = 1.0 - r; soft = soft * soft * (0.55 + 0.45 * soft) + 0.5 * smoothstep(0.16, 0.0, r);
+    float soft = 1.0 - r; soft = soft * soft * soft * 0.8 + 0.6 * smoothstep(0.2, 0.0, r);
     gl_FragColor = vec4(vHue.rgb * soft * vHue.a, 1.0);
     #include <colorspace_fragment>
   }`;

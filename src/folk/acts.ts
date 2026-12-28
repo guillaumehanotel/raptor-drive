@@ -18,7 +18,7 @@ export const GOING: ReadonlySet<Act> = new Set<Act>(['walk', 'carry', 'run', 'ho
 /** Those who look at whoever is with them. */
 export const SOCIAL: ReadonlySet<Act> = new Set<Act>(['stand', 'talk', 'haggle', 'scoff', 'laugh', 'offer', 'take', 'chat', 'tell', 'hark', 'sit', 'bathe', 'counter', 'sip', 'serve']);
 /** Held by one hand, the right. */
-export const ONE_HAND: ReadonlySet<Thing> = new Set<Thing>(['basket', 'bucket', 'lantern', 'cane', 'parasol', 'cup']);
+export const ONE_HAND: ReadonlySet<Thing> = new Set<Thing>(['basket', 'bucket', 'lantern', 'cane', 'parasol', 'cup', 'stamp']);
 export interface Pose {
   /** Belly: height change, leans forward and to the side, twist, stretch. */
   up: number; lean: number; tilt: number; twist: number; stretch: number;
@@ -117,6 +117,8 @@ export function pose(to: Pose, act: Act, t: number, { hip, shoulder: [sx, sy, sz
     default: { const k = sin(t * 0.37 + whim * 20); to.turn = 0.28 * k ** 3; to.twist = 0.05 * k; if (whim > 0.6) { set(to.left, 0.09, hip[1] + 0.2, belly + 0.045); set(to.right, -0.09, hip[1] + 0.2, belly + 0.045); to.elbows = 0.8; } }
   }
   if (!holds) return;
+  // Raised over the letter it never came down on.
+  if (holds === 'stamp') { set(to.right, -sx * 0.9, sy + long * 0.5 + 0.006 * breath, sz + long * 0.66); to.elbows = 0.8; return; }
   if (!ONE_HAND.has(holds)) { if (!OWN_HANDS.has(act)) both(hold, front, 0.17); return; }
   if (act === 'sip' || act === 'counter' || act === 'serve') return;
   if (holds === 'cup') set(to.right, -sx * 0.7, hold + 0.02, front + 0.02);

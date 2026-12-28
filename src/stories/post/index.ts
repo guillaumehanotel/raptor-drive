@@ -67,7 +67,7 @@ class Post extends Tale {
     inside.add(this.hall.mesh, this.sorting.mesh, this.cellar.mesh);
     await this.mount(); await kit.frame();
     this.furnish();
-    this.person('leonie', { at: [LEONIE[0], LEONIE[2], 0.42], act: 'sleep', present: () => this.clear }, false);
+    this.person('leonie', { at: [LEONIE[0], LEONIE[2], 0.62], act: 'sleep', holds: 'stamp', present: () => this.clear }, false);
     if (!this.done) this.mind('roof', { at: this.spot(0, LANTERN.sill, LANTERN.z), within: 16, cone: 0.7, time: 0.6 }, () => { if (!this.is('trap')) this.say('post', 'phone'); });
     const own: Living = { step: (dt) => this.move(dt), update: (dt) => this.draw(dt) };
     stage.add(own); this.keep(() => stage.remove(own)); this.keep(() => air.dispose());

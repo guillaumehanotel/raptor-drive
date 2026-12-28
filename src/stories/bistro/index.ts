@@ -24,6 +24,8 @@ const UP = new THREE.Vector3(0, 1, 0), FLOOR = 0.14; // m, the flags of the terr
 const EARTH = new THREE.Color(0xc99a63), BARK = new THREE.Color(0x8a5a44), DROP = new THREE.Color(0xbfe3e6), SOUP = new THREE.Color(0xd98a34), STEAM = new THREE.Color(0xf3ead8);
 const EACH = 11, HOIST = 7.5, PULL = 1500; // bulbs on a string, s of the windlass, N on its rope for the pot to follow
 const BOWL: P3 = [HATCH.x + 0.55, COUNTER.y + 0.07, COUNTER.z + 0.1], DUSK = 19.3;
+/** « Le Cousin » in the middle of a sentence. */
+const named = (who: PersonId): string => PEOPLE[who].name.replace(/^Le /, 'le ');
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 
 /** The bistro of the crossroads: three things to put right, a light, then whoever passes. What is where: plan.ts. */
@@ -90,6 +92,8 @@ class Bistro extends Tale {
     const body = (desc: RAPIER.RigidBodyDesc): RAPIER.RigidBody => { const one = world.createRigidBody(desc); this.keep(() => world.removeRigidBody(one)); return one; };
     const pot = this.pot = { bit: await load('pot'), body: body(RAPIER.RigidBodyDesc.kinematicPositionBased()), lift: this.hung ? 1 : 0, swing: 0, before: 0 };
     world.createCollider(RAPIER.ColliderDesc.cylinder(POT.tall / 2 - 0.08, POT.r * 0.86).setTranslation(0, -POT.tall / 2, 0), pot.body);
+    // By night the copper is warm with what burns inside.
+    this.warm = new THREE.Mesh(pot.bit.skin.geometry, new THREE.MeshBasicMaterial({ name: 'Marmite chaude', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); pot.bit.group.add(this.warm);
     this.poise(true);
     const coil = new Coil(await load('coil'), COIL); coil.gone = this.free ? 1 : 0; coil.draw(0, 0);
     const holds = this.free ? null : world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(...this.spot(...GRIP).toArray()).setRotation(this.turned.setFromAxisAngle(UP, this.site.heading)));
@@ -131,32 +135,33 @@ class Bistro extends Tale {
     this.keep(() => { carry.remove(load); world.removeRigidBody(body); });
     for (let k = 0; k < PLACES.length; k++) { const one = bit.group.clone(); one.visible = false; frame.add(one); this.bowls.push(one); }
     // The lamps. The strings first: their places follow the pot.
-    const glows: Glow[] = STRINGS.flatMap((_, n) => Array.from({ length: EACH }, (_, k): Glow => ({ at: new THREE.Vector3(), turn: 0.35 + k * 0.13 + n * 0.05, size: 0.055, halo: 0.5, level: 0.62, color: (k + n) % 5 === 0 ? 0xff7a3a : 0xffb050 })));
+    const glows: Glow[] = STRINGS.flatMap((_, n) => Array.from({ length: EACH }, (_, k): Glow => ({ at: new THREE.Vector3(), turn: 0.35 + k * 0.13 + n * 0.05, size: 0.055, halo: 0.34, level: 0.42, color: (k + n) % 5 === 0 ? 0xff7a3a : 0xffb050 })));
     this.strings = new Strings(STRINGS.map(([x, y, z]) => this.spot(x, y, z)), EACH, glows, this.site.at.y + LIFT);
     this.group.add(this.strings.mesh);
-    const more = (x: number, y: number, z: number, turn: number, rest: Partial<Glow> = {}): void => { glows.push({ at: this.spot(x, y, z), turn, size: 0.05, halo: 1.5, ...rest }); };
-    more(...POT.up, 0, { halo: 6.5, size: 0.1, pool: 9.5, level: 0.8, color: 0xff9030 }); this.core = glows.length - 1;
+    const more = (x: number, y: number, z: number, turn: number, rest: Partial<Glow> = {}): void => { glows.push({ at: this.spot(x, y, z), turn, size: 0.05, halo: 0.9, level: 0.6, ...rest }); };
+    more(...POT.up, 0, { halo: 3.6, size: 0.1, pool: 9.5, level: 0.7, color: 0xff9030 }); this.core = glows.length - 1;
     more(4.46, 2.62, HOUSE.front + 0.36, 1.9, { pool: 2.4 }); more(-4.9, 3.04, HOUSE.front + 0.42, 1.7, { pool: 2.6 });
-    more(HATCH.x, 1.9, HOUSE.front - 1.2, 1.5, { halo: 3.4, pool: 3.6, level: 0.6 });
-    POSTS.forEach(([z, side], k) => { const x = lane(z) + side * 3.7, at = this.spot(x - side * 0.72, 0, z); at.y = kit.canton.country.land.height(at.x, at.z) + 2.7; glows.push({ at, turn: 2.6 + k * 0.6, size: 0.06, halo: 2.4, pool: 4.2 }); });
-    for (const s of [-1.55, 1.55]) { const at = this.spot(SIGN[0] + s, 0, SIGN[2]); at.y = kit.canton.country.land.height(at.x, at.z) + 3.3; glows.push({ at, turn: 7.2, size: 0.06, halo: 2.4, pool: 4 }); }
+    more(HATCH.x, 1.9, HOUSE.front - 1.2, 1.5, { halo: 1.6, pool: 3.6, level: 0.3 });
+    POSTS.forEach(([z, side], k) => { const x = lane(z) + side * 3.7, at = this.spot(x - side * 0.72, 0, z); at.y = kit.canton.country.land.height(at.x, at.z) + 2.7; glows.push({ at, turn: 2.6 + k * 0.6, size: 0.06, halo: 1.15, pool: 4.6, level: 0.75 }); });
+    for (const s of [-1.55, 1.55]) { const at = this.spot(SIGN[0] + s, 0, SIGN[2]); at.y = kit.canton.country.land.height(at.x, at.z) + 3.3; glows.push({ at, turn: 7.2, size: 0.06, halo: 1.15, pool: 4.4, level: 0.75 }); }
     this.lamps = new Lamps(glows, (x, z) => Math.max(kit.canton.country.land.height(x, z), this.within(x, z) ? this.site.at.y + LIFT + FLOOR : -1e3));
     this.stage.scene.add(this.lamps.group);
     this.keep(() => { this.lamps.group.removeFromParent(); this.lamps.group.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } }); });
     this.string();
     this.tune = new Tune(sound); this.keep(() => this.tune.dispose());
   }
-  private core = 0;
+  private core = 0; private warm!: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private within(x: number, z: number): boolean { const { at, heading } = this.site, dx = x - at.x, dz = z - at.z, s = Math.sin(heading), c = Math.cos(heading), u = dx * c - dz * s, v = dx * s + dz * c; return ((u - 0.2) / 9.7) ** 2 + ((v - 1.6) / 8.6) ** 4 < 1 && v > HOUSE.front; }
 
   private async populate(level: (x: number, z: number) => number): Promise<void> {
     const day = (): boolean => this.lit < 0;
     this.person('zelie', { at: [0.55, HOUSE.front + 1.05, FLOOR], face: 0.25, act: 'sweep', holds: 'broom', present: day });
-    this.cook = this.person('zelie', { at: [HATCH.x + 0.1, HOUSE.front - 0.75, 0.5], face: 0, act: 'serve', present: () => !day() });
+    this.cook = this.person('zelie', { at: [HATCH.x + 0.1, HOUSE.front - 0.62, 0.78], face: 0, act: 'serve', present: () => !day() });
     const carts = {} as Record<CartId, THREE.Object3D>;
     for (const id of Object.keys(PARK) as CartId[]) { const cart = new THREE.Group(); this.group.add(cart); carts[id] = cart; const bit = await Bit.load(this, `cart-${id}`); cart.add(bit.group); this.carts.push(bit); await this.kit.frame(); }
     this.guests = new Guests(this, carts, this.chairs, FLOOR, level);
-    for (const guest of this.guests.list) this.act({ at: guest.person.at, reach: 2.3, weight: 1.2, label: `Servir ${PEOPLE[guest.plan.who].name}`, ready: () => this.hands.carry.load === this.soup.load && guest.mode === 'there' && !guest.fed, run: () => this.serve(guest) });
+    for (const guest of this.guests.list) this.act({ at: guest.person.at, reach: 2.3, weight: 1.2, label: `Servir ${named(guest.plan.who)}`, ready: () => this.hands.carry.load === this.soup.load && guest.mode === 'there' && !guest.fed, run: () => this.serve(guest) });
+    for (const { person, plan: { who } } of this.guests.list) this.act({ at: person.at, reach: 2.4, weight: -0.4, label: `Parler ${`à ${named(who)}`.replace('à le ', 'au ')}`, ready: () => !this.memory.teller.busy && !this.seat && this.guests.list.some((one) => one.person === person && one.mode === 'there'), run: () => { const word = pick('bistro', who, { ...this.moment, heard: this.memory.known }); if (word) this.say(word); else person.suddenly('laugh', 1.2); } });
     if (this.on) this.guests.place(this.circle);
     if (!this.done) this.mind('zelie', { at: this.spot(0.55, 0.9, HOUSE.front + 1.05), within: 13, cone: 0.45 }, () => { if (this.lit < 0) this.memory.speak('bistro', 'zelie', this.moment); });
   }
@@ -381,6 +386,7 @@ class Bistro extends Tale {
     if (this.water) { const to = this.shared ? 1 : 0.6; if (this.green < to) this.green = Math.min(to, this.green + dt / 8); }
     this.dress();
     this.lamps.update(this.lit, Math.min(1, Math.max(daylight.night * 1.05, daylight.hour > 18 || daylight.hour < 6.3 ? 0.5 : 0)));
+    const heat = this.lit < 0 ? 0 : Math.min(1, this.lit) * daylight.night; this.warm.visible = heat > 0.02; this.warm.material.color.setRGB(0.42 * heat, 0.135 * heat, 0.022 * heat);
     const seated = this.seat ? 1 : 0; this.sat += (seated - this.sat) * Math.min(1, dt * 9); if (this.sat > 0.002 || seated) hero.animator.guard.sit = this.sat; else if (hero.animator.guard.sit) hero.animator.guard.sit = 0;
     const away = camera.position.distanceTo(spare.copy(this.site.at));
     if (away < 70) {
@@ -419,7 +425,7 @@ class Bistro extends Tale {
       if (this.lit < 8) return set('', null);
       const { soup } = this, who = this.guests.there.find(({ fed }) => !fed);
       if (soup.out === 'none' || !who) return set('Attendre le premier client', null);
-      return this.hands.carry.load === soup.load ? set(`Servir ${PEOPLE[who.plan.who].name}`, who.person.at) : set('Prendre la soupe au comptoir', this.goals.bowl);
+      return this.hands.carry.load === soup.load ? set(`Servir ${named(who.plan.who)}`, who.person.at) : set('Prendre la soupe au comptoir', this.goals.bowl);
     }
     if (this.ready) return set('Allumer', goals.light);
     const left: { name: string; at: THREE.Vector3 }[] = [], { focus } = this.stage, lack = CHAIR.wanted - chairs.set;

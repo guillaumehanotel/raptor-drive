@@ -12,9 +12,10 @@ import type { Action } from '../labs/actions';
 import type { Part } from '../labs/contract';
 import type { Stage } from '../labs/stage';
 import { Ensemble } from '../quarter/ensemble';
+import { letters } from './letters';
 
 /** All that was done, under the names of src/lore/types.ts. */
-export const deeds = (): Set<string> => new Set(JOBS.filter(({ id }) => save.job(id) === 'done').map(({ id }) => id));
+export const deeds = (): Set<string> => { const done = new Set(JOBS.filter(({ id }) => save.job(id) === 'done').map(({ id }) => id)); if (letters.given('letter-dede')) done.add('letter-to-dede'); return done; };
 
 let words: { talk: Talk; memory: Memory } | null = null;
 /** One memory of what was said for the whole game, whatever the place, and one voice: it speaks by itself, whoever asked for it first. */
@@ -75,6 +76,8 @@ export class Tale extends Ensemble {
     const { at: [x, z, y = 0], face = 0, act, holds, ...rest } = life, p = this.spot(x, y, z), one = this.crowd.add({ who: kind, ...rest, stops: [{ at: [p.x, p.z, p.y], face: this.turn(face), act, holds }] });
     this.people.set(who, one); this.folk.push(one);
     if (speaks) this.act({ at: one.at, reach: 2.4, weight: -0.4, label: `Parler à ${name}`, ready: () => !this.memory.teller.busy && (!life.present || life.present()), run: () => { this.memory.speak(this.place, who, this.now); } });
+    // Whoever is waiting for one of the letters of the sunken post office. The dam hands its own over itself.
+    if (this.place !== 'dam') this.act({ at: one.at, reach: 2.4, weight: 0.5, hold: 0.4, label: 'Donner la lettre', ready: () => !!letters.for(who) && act !== 'sleep' && !this.memory.teller.busy && (!life.present || life.present()), run: () => { const id = letters.for(who); if (id) { this.cue('gives-letter'); letters.give(id); } } });
     return one;
   }
   somebody(who: PersonId): Person | undefined { return this.people.get(who); }

@@ -164,7 +164,7 @@ async function open(step) {
     const there = await page.goto(base + query).then(() => page.waitForFunction(() => window.__lab?.canton, null, { timeout: 45000 })).then(() => true, () => false);
     if (there) {
       await page.evaluate(() => __lab.toPlace('moulin'));
-      if (await page.waitForFunction(() => __lab.canton.sites.near('moulin')?.seen, null, { timeout: 15000 }).then(() => true, () => false)) break;
+      if (await page.waitForFunction(() => !!__lab.canton.sites.near('moulin')?.seen, null, { timeout: 15000, polling: 200 }).then(() => true, () => false)) break;
     }
     if (k === 6) throw new Error('Le laboratoire n’a pas démarré');
     await wait(1500);

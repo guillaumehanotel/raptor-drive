@@ -144,9 +144,9 @@ export function wet(b: Builder): void {
 }
 /** Sacks that leave: what a mill that turns has at its door. */
 export function flour(b: Builder): void {
-  for (const [x, z, n, y] of [[8.2, 1.9, 0, 0], [8.95, 2.2, 1, 0], [8.6, 2.75, 2, 0], [9.5, 2.75, 0, 0], [8.75, 2.35, 1, 0.68]] as const) b.at([x, y, z], n * 1.7 + x, () => b.stamp(`mill flour ${n}`, (s) => sack(s, 0.82 - n * 0.05, 0xe2d2ae, 0xfaf4e6)));
+  for (const [x, z, n, y] of [[7.3, 4.1, 0, 0], [8.05, 4.4, 1, 0], [7.7, 4.95, 2, 0], [8.6, 4.95, 0, 0], [7.85, 4.55, 1, 0.68]] as const) b.at([x, y, z], n * 1.7 + x, () => b.stamp(`mill flour ${n}`, (s) => sack(s, 0.82 - n * 0.05, 0xe2d2ae, 0xfaf4e6)));
   // In the attic: it goes on without waiting for anybody.
   for (const [x, z, n, h] of [[-2.75, -1.75, 0, 0.9], [-3.3, -1.0, 1, 0.78]] as const) b.at([x, vault(Math.hypot(x, z)) - 0.02, z], n * 2, () => b.stamp(`mill flour in ${n}`, (s) => sack(s, h, 0xe2d2ae, 0xfaf4e6)));
   b.at([SACK[0], 0, SACK[2]], 0, () => b.sheet((u, v) => { const a = u * Math.PI * 2, r = v * (1.05 + 0.14 * Math.sin(a * 3 + 1) + 0.08 * Math.sin(a * 7)), x = Math.sin(a) * r, z = Math.cos(a) * r; return [x, vault(Math.hypot(SACK[0] + x, SACK[2] + z)) + 0.05 * (1 - v) + 0.012 - 0.03 * v * v, z]; }, 30, 5, 0.01, { color: 0xf6efdf, kind: 'sand', wear: -0.1, ghost: true }));
-  b.at([8.7, 0.02, 2.3], 0, () => b.lathe([[1.5, 0], [0.9, 0.02], [0, 0.03]], 18, { color: 0xf0e4cc, kind: 'sand', ghost: true }));
+  b.at([7.8, 0.02, 4.5], 0, () => b.lathe([[1.5, 0], [0.9, 0.02], [0, 0.03]], 18, { color: 0xf0e4cc, kind: 'sand', ghost: true }));
 }

@@ -46,8 +46,8 @@ function front(b: Builder): void {
   b.at([DOOR.x, 0.12, F - 0.46], 0, () => door(b, DOOR.w - 0.08, DOOR.h - 0.05, HUE.door, { arch: 0.45, pane: true }));
   for (const [y, z, wide] of [[0.0, F + 0.32, 2.2], [0.1, F + 0.08, 1.7]] as const) b.at([DOOR.x, y, z], 0, () => stone(b, wide, 0.14, 0.55, { color: 0xc99672, kind: 'stone' }, { bites: 7 }));
   b.at([DOOR.x - 1.15, 3.25, F - 0.06], 0, () => bracket(b, 1.1, () => b.at([0, 0, 0], 0, () => plaque(b, 0.95, 0.95, 0x2f3d63, BOWL, 0xf1dcae))));
-  b.at([DOOR.x + 1.06, 2.75, F - 0.06], 0, () => { b.tube(curve([[0, -0.2, 0], [0, 0.05, 0.22], [0, 0.02, 0.45]], 8), 0.025, 6, { ...WOOD, color: 0x4a3530, kind: 'metal', ghost: true }); b.at([0, 0.02, 0.45], 0, () => lantern(b, 0.12, 1.25, 1.1, 6)); });
-  b.at([-4.9, 3.15, F], 0, () => { b.tube(curve([[0, -0.2, 0], [0, 0.05, 0.22], [0, 0.02, 0.45]], 8), 0.025, 6, { ...WOOD, color: 0x4a3530, kind: 'metal', ghost: true }); b.at([0, 0.02, 0.45], 0, () => lantern(b, 0.12, 1.25, 1.1, 6)); });
+  b.at([DOOR.x + 1.06, 2.75, F - 0.06], 0, () => { b.tube(curve([[0, -0.2, 0], [0, 0.05, 0.22], [0, 0.02, 0.45]], 8), 0.025, 6, { ...WOOD, color: 0x4a3530, kind: 'metal', ghost: true }); b.at([0, 0.02, 0.45], 0, () => lantern(b, 0.12, 1.25, 0.5, 4.5)); });
+  b.at([-4.9, 3.15, F], 0, () => { b.tube(curve([[0, -0.2, 0], [0, 0.05, 0.22], [0, 0.02, 0.45]], 8), 0.025, 6, { ...WOOD, color: 0x4a3530, kind: 'metal', ghost: true }); b.at([0, 0.02, 0.45], 0, () => lantern(b, 0.12, 1.25, 0.5, 4.5)); });
   // The switch: a plate of porcelain, the wires go up to the roots.
   b.at([SWITCH[0], SWITCH[1], F], 0, () => { b.slab([[-0.2, -0.28], [0.2, -0.28], [0.2, 0.28], [-0.2, 0.28]], 0.06, { color: 0xefe2c6, kind: 'plain', wear: 0.2, bevel: 0.02, ghost: true }); for (const y of [-0.16, 0.16]) b.box(0.06, 0.02, 0.02, { color: HUE.brass, kind: 'metal', ghost: true }); b.tube(curve([[0, 0.28, 0.03], [0.05, 1.1, 0.04], [-0.1, 2.0, 0.05], [0.1, 2.6, 0.1]], 12), 0.022, 5, { color: 0x3d2f2b, kind: 'metal', ghost: true }); });
   // Windows upstairs, her washing, the balcony that is only a sill.
@@ -66,7 +66,7 @@ function kitchen(b: Builder): void {
   // The stove under its hood, the fire that shows, the pot of yesterday.
   b.at([x - 1.5, 0.2, back + 0.55], 0, () => {
     b.clay(carve(0.03, fuse(0.07, box(1.7, 0.95, 1.0, 0.1).at(0, 0.47, 0), prism(outline([[-0.95, 1.65], [0.95, 1.65], [0.4, 2.6], [-0.4, 2.6]]), -0.5, 0.45, 0.06)), prism(archway(0.62, 0.52, 0, 0.14, 0.3), 0, 1)).uneven(0.02, 0.3, 6), { color: 0xc27a52, wear: 0.2 }, { cell: 0.07, error: 0.007 });
-    b.at([0, 0.16, 0.3], 0, () => { for (let k = 0; k < 7; k++) { const h = [0.2, 0.34, 0.26, 0.4, 0.3, 0.36, 0.2][k], px = (k - 3) * 0.075; b.tube([[px, 0, 0], [px + 0.02, h * 0.5, 0.02], [px - 0.01, h, 0]], (t) => 0.045 * (1 - t) + 0.004, 6, { color: k % 2 ? 0xff7a18 : 0xffb030, kind: 'lamp', glow: 0.9, ghost: true }); } b.lamp([0, 0.4, 0.4], 5, 0.8); });
+    b.at([0, 0.16, 0.3], 0, () => { for (let k = 0; k < 7; k++) { const h = [0.2, 0.34, 0.26, 0.4, 0.3, 0.36, 0.2][k], px = (k - 3) * 0.075; b.tube([[px, 0, 0], [px + 0.02, h * 0.5, 0.02], [px - 0.01, h, 0]], (t) => 0.045 * (1 - t) + 0.004, 6, { color: k % 2 ? 0xff7a18 : 0xffb030, kind: 'lamp', glow: 0.9, ghost: true }); } b.lamp([0, 0.4, 0.4], 3.2, 0.4); });
     b.at([-0.3, 0.95, 0.05], 0, () => { b.lathe([[0.2, 0], [0.34, 0.06], [0.38, 0.22], [0.33, 0.4], [0.35, 0.44], [0.31, 0.44], [0.3, 0.36], [0, 0.35]], 20, { color: 0x3f3a3a, kind: 'metal', wear: 0.25, ghost: true }); b.at([0, 0.36, 0], 0, () => pool(b, 0, 0.29, 0, Math.PI * 2, { color: 0xd98a34, kind: 'plain', ghost: true })); b.at([0.1, 0.3, 0], 0.4, () => ladle(b, 0.6, 0.08), 0.4); b.at([0, 0.4, 0], 0, () => steam(b, 1.0, 0.2)); });
     b.at([0.48, 0.95, 0.1], 0.5, () => kettle(b, 0.17));
   });
@@ -75,7 +75,7 @@ function kitchen(b: Builder): void {
   b.at([x + 1.1, 0.2, back + 0.45], 0, () => { b.at([0, 0, 0], 0, () => b.box(2.8, 0.82, 0.62, { color: 0x9a6240, kind: 'wood', wear: 0.2, bevel: 0.02, soft: true })); b.at([-0.8, 0.82, 0], 0.2, () => crate(b, 0.6, 0.4, 0.2, () => heap(b, 0.52, 0.34, 0.06, [0x8f9a3e, 0xc98a32, 0xb8542e]))); b.at([0.1, 0.82, 0.05], 0, () => basket(b, 0.2, 0.18, () => { for (let k = 0; k < 4; k++) b.at([b.between(-0.1, 0.1), 0.02, b.between(-0.1, 0.1)], k, () => roundLoaf(b, 0.1)); })); b.at([0.9, 0.82, 0], 0, () => bucket(b, 0.14, 0.24)); });
   // What hangs from the ceiling: ladles, garlic, a lamp for her hands.
   for (const [px, k] of [[-0.2, 0], [0.15, 1], [0.5, 2]] as const) b.at([x + px, 2.72, back + 1.4], 0, () => { b.tube([[0, 0.1, 0], [0, -0.05, 0]], 0.012, 5, { color: 0x4a3530, kind: 'metal', ghost: true }); b.at([0, -0.1 - 0.4, 0], k, () => ladle(b, 0.42, 0.07), 0.1); });
-  for (const px of [-1.4, 1.5]) b.at([x + px, 2.86, F - 1.25], 0, () => lantern(b, 0.18, 1.1, 1.2, 6));
+  for (const px of [-1.4, 1.5]) b.at([x + px, 2.86, F - 1.25], 0, () => lantern(b, 0.18, 1.1, 0.42, 4.5));
   // On the counter: the bowls that wait, the bread.
   for (const [px, k] of [[-2.1, 5], [-1.85, 3]] as const) b.at([x + px, COUNTER.y + 0.005, F + 0.1], k, () => { for (let j = 0; j < k; j++) b.at([0, j * 0.045, 0], 0, () => bowl(b, 0.12, [HUE.ivory, HUE.water, HUE.red][(j + k) % 3])); });
   b.at([x + 1.9, COUNTER.y, F + 0.08], 0.3, () => basket(b, 0.2, 0.16, () => { for (let k = 0; k < 3; k++) b.at([b.between(-0.07, 0.07), 0.02, b.between(-0.07, 0.07)], k, () => roundLoaf(b, 0.1)); }));

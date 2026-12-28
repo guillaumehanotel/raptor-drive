@@ -71,7 +71,7 @@ export class Air {
     this.put(this.fall[0], 0.85 * this.falling, 2); this.put(this.fall[1], 0.95 * this.falling, 2);
     this.put(this.blow[0], 0.42 * this.blowing, this.reach); this.put(this.blow[1], 0.4 * this.blowing, this.reach);
     this.put(this.pour, 0.9 * this.pouring, 2);
-    this.put(this.light, 0.3 * day);
+    this.put(this.light, 0.22 * day);
     const shade = 0.16 + 0.84 * day;
     if (Math.abs(shade - this.shade) > 0.004) { this.shade = shade; for (const [k, m] of this.made.entries()) if (m.blending === THREE.NormalBlending) (m.uniforms.uColor.value as THREE.Color).copy(this.base[k]).multiplyScalar(shade); }
   }

@@ -5,7 +5,7 @@ export interface Frame { hip: [x: number, y: number]; shoulder: V3; arm: [upper:
 export type Kind = 'mushroom' | 'onion' | 'beet' | 'pumpkin' | 'leek' | 'tomato' | 'garlic' | 'carrot' | 'aubergine' | 'potato' | 'pear';
 /** A kind alone, or one of its costumes (cast.ts): 'tomato.3'. */
 export type Who = Kind | `${Kind}.${number}`;
-export type Thing = 'parcel' | 'loaf' | 'crate' | 'wrench' | 'broom' | 'bucket' | 'cup' | 'letters' | 'watering' | 'basket' | 'cane' | 'hoe' | 'lantern' | 'parasol' | 'yoke';
+export type Thing = 'parcel' | 'loaf' | 'crate' | 'wrench' | 'broom' | 'bucket' | 'cup' | 'letters' | 'watering' | 'basket' | 'cane' | 'hoe' | 'lantern' | 'parasol' | 'yoke' | 'stamp';
 export type Hat = 'straw' | 'felt' | 'cone' | 'flat' | 'post' | 'kerchief';
 export type Pack = 'hod' | 'roll';
 
@@ -245,6 +245,8 @@ export const THINGS: Record<Thing, (s: Sculpt) => void> = {
   broom(s) { s.tube([[0, 0.42, -0.06], [0, -0.45, 0.24]], 0.012, { paint: 0x9a6c3f, stuff: 'wood', bone: BONE.hold }, 6, 3); s.sheet((u, v) => { const t = u * Math.PI * 2, r = 0.02 + 0.06 * v ** 0.7; return [Math.sin(t) * r * 1.6, -0.42 - 0.19 * v, 0.23 + 0.065 * v + Math.cos(t) * r * 0.6]; }, 16, 5, { paint: (u, v) => (v < 0.22 ? RED : mix(0xd9b25a, 0xa67c33, 0.5 + 0.5 * Math.sin(u * 60))), stuff: 'straw', bone: BONE.hold, double: true }); },
   bucket(s) { s.turn(profile([[0.075, -0.36], [0.115, -0.16]]), 16, 2, { paint: (_u, v) => (v > 0.4 && v < 0.75 ? 0x2f6fb5 : 0xdfe6e4), stuff: 'metal', bone: BONE.hold, double: true }); s.turn(profile([[0, -0.2], [0.105, -0.2]]), 14, 1, { paint: 0x3fb6bd, stuff: 'gloss', bone: BONE.hold, double: true }); s.tube([[-0.112, -0.17, 0], [0, -0.01, 0], [0.112, -0.17, 0]], 0.006, { paint: 0x6f6a62, stuff: 'metal', bone: BONE.hold }, 5, 10); },
   cup(s) { s.turn(profile([[0, -0.02], [0.03, -0.02], [0.04, 0.05]]), 12, 4, { paint: 0xdfe6e4, stuff: 'gloss', bone: BONE.hold, double: true }, { at: [0, 0, 0.02] }); },
+  // The stamp of the Posts: a turned handle, a ring of brass, its rubber under it.
+  stamp(s) { s.turn(profile([[0, 0.075], [0.026, 0.066], [0.034, 0.045], [0.022, 0.02], [0.014, -0.01], [0.018, -0.045], [0.052, -0.06], [0.056, -0.075]]), 14, 10, { paint: 0x8a3b26, stuff: 'wood', bone: BONE.hold }, { at: [0, 0, 0.02] }); s.turn(profile([[0.056, -0.07], [0.062, -0.078], [0.062, -0.1], [0.05, -0.108], [0, -0.108]]), 14, 5, { paint: (_u, v) => (v < 0.6 ? 0xc9973f : 0x2a3a5a), stuff: 'metal', bone: BONE.hold, double: true }, { at: [0, 0, 0.02] }); },
   letters(s) { for (let k = 0; k < 5; k++) box(s, [0.004 * (k % 3), -0.02 + k * 0.013, 0.05 + 0.006 * (k % 2)], [0.085, 0.005, 0.055], k % 2 ? 0xf3e9d2 : 0xe4cfa2, 'cloth'); box(s, [0, 0.043, 0.05], [0.014, 0.005, 0.014], RED, 'gloss'); },
   watering(s) { s.turn(profile([[0.09, -0.27], [0.1, -0.1]]), 16, 2, { paint: 0x3f9a90, stuff: 'metal', bone: BONE.hold, double: true }); s.tube([[0, -0.24, 0.08], [0, -0.14, 0.24], [0, -0.06, 0.31]], (t) => 0.016 + 0.018 * smooth(0.85, 1, t), { paint: 0x3f9a90, stuff: 'metal', bone: BONE.hold }, 7, 8); s.tube([[0, -0.11, -0.09], [0, -0.01, -0.02], [0, -0.1, 0.085]], 0.011, { paint: 0x2f7a72, stuff: 'metal', bone: BONE.hold }, 6, 8); },
   // Hung from one hand: its rim is a hand below.

@@ -73,7 +73,16 @@ const door = async (state) => { await wait(250); await tap('KeyX', 90); need(awa
 // ---- The steps. `at`: where --from sets him down, with what was done.
 const onRail = async (s, off, set = {}) => { const [x, , z] = await R(s, off); return walk(x, z, { what: `aller en s ${s}, ${off}`, ...set }); }, driveRail = async (s, off, set) => { const [x, , z] = await R(s, off); return drive(x, z, set); };
 const inCar = async (k, x, z, set = {}) => { const [px, , pz] = await C(k, x, 1.2, z); return walk(px, pz, { near: 0.55, limit: 12000, what: `aller dans la voiture ${k}, ${x}, ${z}`, ...set }); };
-const cabin = async () => { const { truck: [x, , z], heading: h } = await read(); await walk(x + 2 * Math.cos(h), z - 2 * Math.sin(h), { near: 0.9 }).catch(() => {}); await door('driving'); };
+const cabin = async () => {
+  // By the other side when a rock he has pulled there stands before the door.
+  const { truck: [x, , z], heading: h } = await read(), beside = (n, side) => Math.hypot(n.x - x - 2 * side * Math.cos(h), n.z - z + 2 * side * Math.sin(h)) < 0.9;
+  for (const side of [1, -1, 1]) {
+    await walk(x + 2 * side * Math.cos(h), z - 2 * side * Math.sin(h), { near: 0.9, limit: 6000, hop: true }).catch(() => {});
+    if (beside(await read(), side)) break;
+    await walk(x + 5 * Math.sin(h), z + 5 * Math.cos(h), { near: 1.5, limit: 5000, hop: true }).catch(() => {});
+  }
+  await door('driving');
+};
 const bumper = async (label) => { const { truck: [x, , z], heading: h } = await read(); await walk(x + 3.3 * Math.sin(h) + 0.8 * Math.cos(h), z + 3.3 * Math.cos(h) - 0.8 * Math.sin(h), { near: 0.8, stop: (n) => /Prendre le câble|Enrouler/.test(n.act) }); if (label) await act(label); };
 const HEADING = 0.52, MEM = { met: true }, CLEAR = { ...MEM, clear: true, fallen: [[2683, 13.8, -2726, 0, 0, 0, 1], [2690, 13.8, -2722, 0, 0, 0, 1], [2688, 13.8, -2728, 0, 0, 0, 1], [2686, 13.5, -2718, 0, 0, 0, 1]] };
 const STEPS = [
@@ -86,6 +95,8 @@ const STEPS = [
       const left = [3, 0, 1, 2].filter((k) => now.bars[k]).map((k) => [k === 3 ? 0 : Math.hypot(now.rocks[k][0] - now.truck[0], now.rocks[k][2] - now.truck[2]), k]);
       if (!left.length) break;
       const k = left.sort((a, b) => a[0] - b[0])[0][1];
+      // The big ones drag the truck as much as it drags them: closer again, for the cable to reach.
+      if (Math.hypot(now.rocks[k][0] - now.truck[0], now.rocks[k][2] - now.truck[2]) > 17) { await cabin(); await driveRail(2552, -13, { near: 2.5, most: 4 }); await halt(); await door('out'); }
       await bumper('Prendre le câble');
       const [x, , z] = (await read()).rocks[k], label = k === 3 ? 'Attacher à la poutre' : 'Attacher au rocher';
       await walk(x, z, { near: 1.2, stop: (n) => n.act.includes(label) && Math.hypot(x - n.x, z - n.z) < (k === 3 ? 2.2 : 2.6), limit: 9000, hop: true });

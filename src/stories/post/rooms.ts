@@ -34,7 +34,7 @@ export function hall(b: Builder): void {
   b.at([0, LOFT - thick, (HALL.z0 + gz) / 2], 0, () => b.box(12, thick, gz - HALL.z0, { ...DARK, bevel: 0.03 }));
   for (let k = 0; k < 30; k++) b.at([-6 + (k + 0.5) * 0.4, LOFT - 0.005, (HALL.z0 + gz) / 2], 0, () => b.box(0.385, 0.03, gz - HALL.z0 - 0.02, { color: tinted(b, 0x9a6a40, 0.1), kind: 'wood', bevel: 0.006, ghost: true, front: true }));
   b.at([0, LOFT - 0.34, gz + 0.02], 0, () => b.box(12, 0.38, 0.09, { color: TEAL, kind: 'wood', wear: 0.2, bevel: 0.02 }));
-  for (const x of [-4.55, -1.6, 1.6, 4.7]) b.at([x, 0, gz + 0.02], 0, () => { b.lathe([[0.2, 0], [0.2, 0.14], [0.12, 0.2], [0.085, 0.5], [0.075, 3.1], [0.12, 3.3], [0.2, 3.52], [0.2, 3.64]], 14, { color: 0x2f6f68, kind: 'metal', wear: 0.2 }); for (const s of [-1, 1]) b.tube(Array.from({ length: 9 }, (_, k) => { const a = (k / 8) * Math.PI * 0.5; return [s * (0.08 + 0.62 * (1 - Math.cos(a))), 3.0 + 0.62 * Math.sin(a), 0] as P3; }), 0.03, 6, { color: 0x2f6f68, kind: 'metal', ghost: true }); });
+  for (const x of [-4.55, -1.6, 2.6, 4.8]) b.at([x, 0, gz + 0.02], 0, () => { b.lathe([[0.2, 0], [0.2, 0.14], [0.12, 0.2], [0.085, 0.5], [0.075, 3.1], [0.12, 3.3], [0.2, 3.52], [0.2, 3.64]], 14, { color: 0x2f6f68, kind: 'metal', wear: 0.2 }); for (const s of [-1, 1]) b.tube(Array.from({ length: 9 }, (_, k) => { const a = (k / 8) * Math.PI * 0.5; return [s * (0.08 + 0.62 * (1 - Math.cos(a))), 3.0 + 0.62 * Math.sin(a), 0] as P3; }), 0.03, 6, { color: 0x2f6f68, kind: 'metal', ghost: true }); });
   const rail = (x0: number, x1: number) => { const n = Math.round((x1 - x0) / 0.16); for (let k = 0; k <= n; k++) b.at([x0 + (k / n) * (x1 - x0), LOFT, gz], 0, () => b.tube([[0, 0, 0], [0, 0.9, 0]], 0.013, 5, { color: 0x2f6f68, kind: 'metal', ghost: true }, false)); b.at([(x0 + x1) / 2, LOFT + 0.45, gz], 0, () => b.stopPlate(x1 - x0, 0.9)); b.tube([[x0, LOFT + 0.93, gz], [x1, LOFT + 0.93, gz]], 0.045, 8, { ...OAK, ghost: true }); };
   rail(-4.8, -0.75); rail(0.75, 5.95);
   stairs(b);
@@ -46,7 +46,7 @@ export function hall(b: Builder): void {
   // Beams over the void, the tubes that ran along them, two lamps.
   for (const x of [-4.4, -2.35, 2.35, 4.4]) { timber(b, [x, 7.55, HALL.z0 - 0.1], [x, 7.55, HALL.z1 + 0.1], 0.24, 0.3, DARK); for (const s of [-1, 1]) timber(b, [x, 7.6, RIDGE.z + s * 0.2], [x, roofAt(RIDGE.z + s * 2.6) - 0.35, RIDGE.z + s * 2.6], 0.14, 0.18, DARK); timber(b, [x, 7.6, RIDGE.z], [x, RIDGE.y - 0.35, RIDGE.z], 0.18, 0.18, DARK); }
   for (const s of [-1, 1]) timber(b, [-6, roofAt(RIDGE.z + s * 2.8) - 0.34, RIDGE.z + s * 2.8], [6, roofAt(RIDGE.z + s * 2.8) - 0.34, RIDGE.z + s * 2.8], 0.18, 0.2, DARK);
-  for (const [k, x] of [-0.7, 1.5, 3.7].entries()) { tubeway(b, [[x + 0.5, 1.5, -2.35], [x + 0.5, 3.35, -2.35], [x + 0.5, 3.35, -3.6 + k * 0.03], [x + 0.5, 3.45, -3.8], [-2.75 + k * 0.24, 3.45, -3.8], [-2.75 + k * 0.24, 6.9, -3.8], [-2.75 + k * 0.24, 6.9, 2 + k * 0.4]]); mouth(b, [x + 0.5, 1.5, -2.35]); }
+  for (const [k, x] of [-0.7, 1.9, 3.7].entries()) { tubeway(b, [[x + 0.5, 1.5, -2.35], [x + 0.5, 3.35, -2.35], [x + 0.5, 3.35, -3.6 + k * 0.03], [x + 0.5, 3.45, -3.8], [-2.75 + k * 0.24, 3.45, -3.8], [-2.75 + k * 0.24, 6.9, -3.8], [-2.75 + k * 0.24, 6.9, 2 + k * 0.4]]); mouth(b, [x + 0.5, 1.5, -2.35]); }
   tubeway(b, [[-2.75, 6.9, 2], [-2.75, 6.9, 4.7], [-5.8, 6.9, 4.7], [-5.8, 1.6, 4.7]]); tubeway(b, [[-2.27, 6.9, 2.8], [5.75, 6.9, 2.8], [5.75, 5.4, 2.8], [5.75, 5.4, -3.7]]);
   for (const [x, z, y] of [[-3.3, 1.2, 7.4], [3.4, 1.2, 7.4]] as const) b.at([x, y, z], 0, () => { shade(b, 2.0, 0.34, 0x2f6f68, 0.95); b.lamp([0, -2.3, 0], 9, 1.15); });
   b.lamp([1.4, 3.0, -3.1], 5, 0.8);
@@ -99,7 +99,7 @@ function counter(b: Builder): void {
   b.at([3.4, h, z - 0.32], 0, () => { b.lathe([[0.14, 0], [0.12, 0.03], [0.03, 0.05], [0.03, 0.3], [0, 0.32]], 12, { ...BRASS, ghost: true }); b.tube([[-0.24, 0.26, 0], [0.24, 0.31, 0]], 0.012, 6, { ...BRASS, ghost: true }); for (const s of [-1, 1]) b.at([s * 0.24, 0.16 + s * 0.025, 0], 0, () => b.lathe([[0.02, 0], [0.12, 0.03], [0.12, 0.04], [0, 0.02]], 14, { ...BRASS, ghost: true })); });
   // Behind: pigeonholes under the gallery, full.
   pigeonholes(b, [2.7, 0, HALL.z0 + 0.02], 0, 3.2, 3.1, 9, 8, 3);
-  b.at([1.5, 0, -2.72], 0, () => stool(b, 0.42, 0.2, 0xa83a2c));
+  b.at([1.5, 0, -2.5], 0, () => { stool(b, 0.62, 0.21, 0xa83a2c); });
 }
 /** A wall of boxes with what waits in them. Its back against the wall. */
 export function pigeonholes(b: Builder, at: P3, yaw: number, w: number, h: number, cols: number, rows: number, seed: number): void {
@@ -225,6 +225,6 @@ export function cellar(b: Builder): void {
   pipe(b, [[-5.8, y + 2.7, -9.2], [-5.8, y + 2.7, 4.7], [-1.5, y + 2.7, 4.7]], 0.1, 0x2f55a4);
   tubeway(b, [[bx - 0.4, y + 3.0, bz], [bx - 0.4, y + 3.9, bz], [bx - 0.4, y + 3.9, -9.2], [1.0, y + 3.9, -9.2], [1.0, CEIL, -9.2]]); tubeway(b, [[bx + 0.1, y + 3.0, bz], [bx + 0.1, y + 3.7, bz], [bx + 0.1, y + 3.7, -4.4], [-5.6, y + 3.7, -4.4], [-5.6, y + 3.7, 4.6]]);
   for (const [px, pz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) b.at([LIFT.x + px * 0.98, y, LIFT.z + pz * 0.98], 0, () => b.box(0.11, 4.4, 0.11, { ...IRON, bevel: 0.015 }));
-  for (const [x, z, k] of [[-1.6, 0.5, 0], [3.9, -0.4, 1], [-0.4, -7.6, 2], [4.3, -4.7, 1]] as const) b.at([x, CEIL, z], 0, () => { shade(b, 0.9, 0.28, [0xa8392c, 0x2f6f68, 0xa8392c][k], 0.95); b.lamp([0, -1.15, 0], 8, 1.25); });
+  for (const [x, z, k] of [[-1.6, 0.5, 0], [3.9, -0.4, 1], [-0.4, -7.6, 2], [4.3, -4.7, 1], [-4.6, -4.9, 0]] as const) b.at([x, CEIL, z], 0, () => { shade(b, 0.9, 0.28, [0xa8392c, 0x2f6f68, 0xa8392c][k], 0.95); b.lamp([0, -1.15, 0], 8, 1.25); });
 }
 export { flags, rubble, sack, tuft, LANTERN, SLUICE, CRANK, type P2 };

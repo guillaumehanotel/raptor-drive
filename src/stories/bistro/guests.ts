@@ -36,7 +36,7 @@ export class Guests {
       for (const p of points) p.y = level(p.x, p.z);
       this.paths.set(id, new THREE.CatmullRomCurve3(points, false, 'centripetal'));
     }
-    this.list = PLANS.map((plan) => { const guest = { plan, mode: 'away', chair: null, spare: -1, fed: false, ride: 0, route: [], stuck: 0 } as unknown as Guest; guest.person = tale.person(plan.who, { at: [lane(60), 60], act: 'sit', present: () => guest.mode !== 'away' }); return guest; });
+    this.list = PLANS.map((plan) => { const guest = { plan, mode: 'away', chair: null, spare: -1, fed: false, ride: 0, route: [], stuck: 0 } as unknown as Guest; guest.person = tale.person(plan.who, { at: [lane(60), 60], act: 'sit', present: () => guest.mode !== 'away' }, false); return guest; });
     for (const id of Object.keys(PARK) as CartId[]) carts[id].visible = false;
   }
   private wanted({ plan: { deed, visits = 0, hours: [from, to] } }: Guest, open: { deeds: ReadonlySet<string>; visits: number; first: boolean }): boolean {

@@ -23,6 +23,8 @@ function foot(b: Builder, [x, , z]: P3, r: number, seed: number): void {
 }
 /** What broke the crossroads, eleven years ago, and holds the lamps now. */
 export function roots(b: Builder): void {
+  // The light of the pot once it hangs, and of the strings: it climbs along the bark.
+  b.lamp([POT.up[0], POT.up[1] - 1.9, POT.up[2]], 15, 1.1); b.lamp([-8.4, 5.6, 3.4], 9, 0.7); b.lamp([9.4, 5.9, 2.4], 9, 0.7); b.lamp([0.2, 10.4, 1.6], 8, 0.7);
   const strands = b.far ? 3 : 6;
   greatRoot(b, TALL, 1.75, 0.82, strands); greatRoot(b, LOW, 1.2, 0.62, strands - 1); greatRoot(b, ARM, 0.95, 0.4, strands - 2); greatRoot(b, BACK, 0.8, 0.6, strands - 2);
   for (const [at, r, seed] of [[TALL[0], 1.5, 0.3], [TALL[TALL.length - 1], 1.35, 1.2], [LOW[0], 1.0, 2], [LOW[LOW.length - 1], 0.9, 0.8], [BACK[BACK.length - 1], 0.7, 2.6]] as const) foot(b, at as P3, r, seed);
@@ -39,8 +41,8 @@ export function roots(b: Builder): void {
 /** What grows on them once there is water again: it greens over the house like a hat. */
 export function crown(b: Builder): void {
   const clumps: { at: P3; r: number }[] = [], hang = (line: P3[], from: number, to: number, count: number, r: number): void => { const path = curve(line, 80); for (let k = 0; k < count; k++) { const t = from + ((to - from) * (k + 0.5)) / count, [x, y, z] = path[Math.min(path.length - 1, Math.round(t * (path.length - 1)))], own = r * b.between(0.65, 1.2); clumps.push({ at: [x + b.between(-0.6, 0.6), y + own * 0.75 + 0.5, z + b.between(-0.9, 0.9)], r: own }); } };
-  hang(TALL, 0.2, 0.84, b.far ? 26 : 30, 1.25); hang(LOW, 0.2, 0.8, 16, 1.0); hang(ARM, 0.05, 0.5, 6, 0.7);
-  foliage(b, clumps, { leaf: 0.36, thick: b.far ? 0.5 : 0.34, flower: 0.2 });
+  hang(TALL, 0.17, 0.86, 34, 1.35); hang(LOW, 0.2, 0.8, 17, 1.05); hang(ARM, 0.05, 0.6, 8, 0.75); hang(BACK, 0.05, 0.6, 6, 0.8);
+  foliage(b, clumps, { leaf: b.far ? 0.52 : 0.36, thick: b.far ? 0.7 : 0.5, flower: 0.22 });
   // Tresses, longer at the sides, never before the pot.
   const line = curve(TALL, 70);
   for (let k = 12; k < 58; k += 1) {
