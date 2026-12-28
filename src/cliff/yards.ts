@@ -51,7 +51,7 @@ function game(b: Builder): void { b.at([0, 0, 0], 0, () => { b.lathe([[0.34, 0],
 function cellar(b: Builder): void { for (const [x, z, r] of [[-1.2, 0, 0.4], [-0.35, -0.1, 0.42], [-0.8, 0.75, 0.36], [0.6, 0.1, 0.36]]) b.at([x, 0, z], x, () => barrel(b, r, r * 2.4)); b.at([1.6, 0, 0.1], 0.2, () => { crate(b, 0.8, 0.6, 0.45); b.at([0, 0.45, 0], 0.3, () => crate(b, 0.62, 0.46, 0.3, () => heap(b, 0.44, 0.32, 0.075, [0xe58a2e]))); }); b.at([1.5, 0, 1.1], 0, () => sheaf(b, 12, 0.7, 0.3)); b.at([0.6, 0.86, 0.1], 0, () => jug(b, 0.26)); }
 
 const YARDS: readonly Yard[] = [
-  { k: 0, u: 0.35, v: 0.52, yaw: 0.35, draw: linen, folk: [{ who: 'pear', at: [0.6, 0, 1.25], face: 2.6, act: 'tend' }] },
+  { k: 0, u: -0.08, v: 0.6, yaw: 0.1, draw: linen, folk: [{ who: 'pear', at: [0.6, 0, 1.25], face: 2.6, act: 'tend' }] },
   { k: 1, u: 0.02, v: 0.62, yaw: 0.5, draw: peppers, folk: [{ who: 'tomato', at: [0.2, 0, 1.1], face: Math.PI, act: 'tend', size: 0.95 }] },
   { k: 2, u: 0.5, v: 0.12, yaw: 0.5, draw: meal, folk: [{ who: 'potato', at: [-0.7, 0, 1.0], face: Math.PI, act: 'chat' }, { who: 'onion', at: [0.6, 0, -1.0], face: 0, act: 'laugh' }, { who: 'pumpkin', at: [0.6, 0, 1.0], face: Math.PI, act: 'sip' }] },
   { k: 3, u: -0.5, v: 0.38, yaw: 0.2, draw: beds, folk: [{ who: 'leek', at: [0.6, 0, 0.78], face: Math.PI, act: 'till', holds: 'hoe' }] },

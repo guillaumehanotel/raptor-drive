@@ -60,7 +60,7 @@ export function tavern(b: Builder): void {
       scars: [{ at: [-4.6, 1.2, 0], size: 0.9, tall: 0.8 }, { at: [1.6, 5.4, -0.2], size: 0.8, tall: 0.5 }, { at: [4.5, 3.0, 0], size: 0.8, tall: 0.5 }],
     });
     b.at([0, 3.7, -0.36], 0, () => sash(b, 1.7, 1.85, { lit: 0.85, bars: [4, 3] }));
-    for (const x of [-3.4, 3.4]) b.at([x, 0, -d + 0.4], Math.PI, () => leafDoor(b, 1.1, 2.2, x < 0 ? TONE.pale : TONE.indigo, 1.15));
+    for (const x of [-3.4, 3.4]) b.at([x, 0, -d - 0.03], Math.PI, () => leafDoor(b, 1.1, 2.2, x < 0 ? TONE.pale : TONE.indigo, 2.95));
     for (const s of [-1, 1]) {
       b.at([(s * w) / 2, 0, -3.75], (s * Math.PI) / 2, () => {
         b.at([0, 1.05, -0.26], 0, () => { sash(b, 1.1, 1.15, { lit: 0.9, bars: [3, 2] }); b.at([0, 0, 0.26], 0, () => shutters(b, 1.1, 1.12, s < 0 ? TONE.green : TONE.indigo, [0.15, 0.35])); });
@@ -109,8 +109,9 @@ export function deckNorth(b: Builder): void {
   });
   b.at([75.3, 0, 4.6], 0, () => home(b, { w: 3, h: 2.6, d: 2.2, color: 0xefdcae, eyes: [{ x: 0, y: 0.9, kind: 'shut', color: TONE.green }, { x: 0, y: 0, kind: 'door', back: true, color: 0x9a5a34 }, { x: 0, y: 1, kind: 'shut', side: -1, color: TONE.green }, { x: 0, y: 1, kind: 'slit', side: true }], top: 'lean' }));
   // The breach: where the parapet gave way, the channel has gone over ever since.
-  b.at([84, 0.03, 0.3], 0, () => { b.sheet((u, v) => [(0.5 - u) * (3 + 0.5 * Math.sin(v * 9)), 0.02 * Math.sin(v * 7), (v - 0.5) * 10.6], 4, 14, 0.03, { color: 0x6fb8bc, kind: 'water', ghost: true }); }); for (const x of [81.9, 86.2]) for (let k = 0; k < 4; k++) b.at([x + b.between(-0.3, 0.3), 0, -2.6 + k * 2.3], k, () => stone(b, 0.9, 0.5, 0.6, { color: tinted(b, 0xc88a44, 0.08), kind: 'stone', wear: 0.2 }));
-  for (const z of [-0.8, 0.2]) timber(b, [80.9, 0.62, z], [87.1, 0.62, z + 0.1], 0.5, 0.12, { ...WOOD, color: 0x7d5233 });
+  b.at([84, 0.03, 0.3], 0, () => { b.sheet((u, v) => [(0.5 - u) * (3 + 0.5 * Math.sin(v * 9)), 0.02 * Math.sin(v * 7), (v - 0.5) * 10.6], 4, 14, 0.03, { color: 0x6fb8bc, kind: 'water', ghost: true }); }); for (const x of [81.9, 86.2]) for (let k = 0; k < 3; k++) b.at([x + b.between(-0.3, 0.3), 0, 1.9 + k * 1.2], k, () => stone(b, 0.9, 0.5, 0.6, { color: tinted(b, 0xc88a44, 0.08), kind: 'stone', wear: 0.2 }));
+  // Planks to cross with dry feet: a truck too.
+  for (let k = 0; k < 7; k++) timber(b, [81 + b.between(-0.15, 0.1), 0.12, -2.55 + k * 0.52], [87 + b.between(-0.1, 0.2), 0.12, -2.55 + k * 0.52 + b.between(-0.04, 0.04)], 0.48, 0.1, { ...WOOD, color: tinted(b, 0x7d5233, 0.12) });
   b.at([95.2, 0, 4.9], 0, () => home(b, { w: 5.4, h: 4.9, d: 4, color: 0xcf9246, eyes: [{ x: -1.4, y: 1, kind: 'shut', color: TONE.pale }, { x: -1.4, y: 3, kind: 'shut', color: TONE.pale }, { x: 1.3, y: 3, kind: 'shut', color: TONE.pale }, { x: 1.2, y: 1, kind: 'slit' }, { x: -0.8, y: 0, kind: 'door', back: true, color: TONE.green }, { x: 1.2, y: 1, kind: 'shut', back: true, color: TONE.green }, { x: -0.8, y: 3, kind: 'shut', back: true, color: TONE.green }, { x: 0, y: 3, kind: 'slit', side: true }, { x: 0.3, y: 0, kind: 'door', side: true, color: 0x9a5a34 }, { x: -0.6, y: 0.95, kind: 'hatch', side: -1 }, { x: 0.6, y: 3, kind: 'shut', side: -1, color: TONE.pale }], top: 'gable', balcony: [1.3, 2.75, 1.9] }));
   b.at([101, 0, 4.7], 0, () => home(b, { w: 3.6, h: 3, d: 3.4, color: TONE.hut, eyes: [{ x: 0, y: 1, kind: 'big' }, { x: 0, y: 0, kind: 'door', back: true, color: TONE.indigo }, { x: 0, y: 1, kind: 'shut', side: true }, { x: 0, y: 1, kind: 'shut', side: -1 }], top: 'garden', shade: [0, 1.7, 2.6] }));
   for (const [x, z] of [[69, 3.9], [90, 3.6], [106.6, 3.4]]) b.at([x, 0, z], x, () => { sack(b, 0.6); b.at([0.7, 0, 0.2], 0, () => basket(b, 0.34, 0.4)); });
@@ -124,4 +125,4 @@ export function laundry(b: Builder): void {
   }
   b.at([39.2, -9, 4.9], 0, () => gibbet(b, 2.4, { chain: 1, r: 0.45, tall: 1.6 }));
 }
-export const DECKERS: Dweller[] = [{ who: 'potato', at: [51.9, 0, 6.5], face: 0.5, act: 'talk' }, { who: 'pear', at: [53.6, 0, 6.5], face: -0.5, act: 'laugh' }, { who: 'pumpkin', at: [51, 0.02, 1.8], face: 0, act: 'serve' }, { who: 'leek', at: [84, 0.7, -0.3], face: 0.2, act: 'watch' }, ...STREET];
+export const DECKERS: Dweller[] = [{ who: 'potato', at: [51.9, 0, 6.5], face: 0.5, act: 'talk' }, { who: 'pear', at: [53.6, 0, 6.5], face: -0.5, act: 'laugh' }, { who: 'pumpkin', at: [51, 0.02, 1.8], face: 0, act: 'serve' }, { who: 'leek', at: [84, 0.18, 0.1], face: 0.2, act: 'watch' }, ...STREET];

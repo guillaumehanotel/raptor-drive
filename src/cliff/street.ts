@@ -63,7 +63,7 @@ function passage(b: Builder): void {
   b.at([0, 0, 5 - d / 2], 0, () => {
     const arch = middle - (5 - d / 2);
     adobe(b, {
-      look, bare: { color: 0xb8793c, kind: 'stone', wear: 0.2 }, reveal: { color: 0xa8744c, wear: 0.2 }, soft: 0.1, chips: 7, cell: 0.1, bodies: [{ w, h, d, at: [0, 0, 0], round: 0.28, batter: 0.14 }],
+      look, bare: { color: 0xb8793c, kind: 'stone', wear: 0.2 }, reveal: { color: 0xdcbd84, wear: 0.22 }, soft: 0.1, chips: 7, cell: 0.1, bodies: [{ w, h, d, at: [0, 0, 0], round: 0.28, batter: 0.14 }],
       holes: [
         ...[-1, 1].map((s) => ({ flat: archway(wide, tall, 0, 0, 1.25), at: [(s * w) / 2, 0, arch] as P3, yaw: (s * Math.PI) / 2, deep: w * 0.55, flare: 0.02, frame: [0.3, 0.05] as [number, number] })),
         ...[-1, 1].flatMap((s) => [{ flat: archway(0.85, 1.15, 0, 0, 0.2), at: [(s * w) / 2, 4.15, arch + s * 0.6] as P3, yaw: (s * Math.PI) / 2, deep: 0.32, frame: [0.1, 0.04] as [number, number] }, { flat: archway(0.42, 0.7), at: [(s * w) / 2, 4.3, arch - s * 1.35] as P3, yaw: (s * Math.PI) / 2, deep: 0.3 }, { flat: archway(0.9, 1.95), at: [(s * w) / 2, 0, arch + 3.2] as P3, yaw: (s * Math.PI) / 2, deep: 0.4, frame: [0.1, 0.04] as [number, number] }]),
@@ -100,9 +100,9 @@ export function streetSouth(b: Builder): void {
   for (const x of [4.6, 19.2, 33.2]) crossing(b, x, b.between(1.4, 1.8));
   // The first corner: a cloth over the door, who sells there.
   b.at([12.7, 0, 1.0], Math.PI, () => { b.at([0.9, 2.5, 0], 0, () => shade(b, 2.2, { out: 1.25, a: 0xb8553a })); b.at([1.0, 0, 0.75], 0, () => { b.box(1.7, 0.08, 0.7, WOOD); }); });
-  b.at([11.8, 0, 0.2], 0, () => { for (const x of [-0.75, 0.75]) for (const z of [-0.25, 0.25]) timber(b, [x, 0, z], [x, 0.78, z], 0.08, 0.08, DARK); b.at([0, 0.78, 0], 0, () => { b.box(1.8, 0.07, 0.72, WOOD); b.at([-0.5, 0.07, 0], 0, () => heap(b, 0.55, 0.5, 0.085, [0xd8432b, 0xe58a2e])); b.at([0.15, 0.07, 0.02], 0, () => heap(b, 0.5, 0.5, 0.08, [0x6a3a86, 0x8a4a96])); b.at([0.65, 0.07, 0], 0, () => jug(b, 0.3)); }); });
+  b.at([11.8, 0, 0.42], 0, () => { for (const x of [-0.75, 0.75]) for (const z of [-0.25, 0.25]) timber(b, [x, 0, z], [x, 0.78, z], 0.08, 0.08, DARK); b.at([0, 0.78, 0], 0, () => { b.box(1.8, 0.07, 0.72, WOOD); b.at([-0.5, 0.07, 0], 0, () => heap(b, 0.55, 0.5, 0.085, [0xd8432b, 0xe58a2e])); b.at([0.15, 0.07, 0.02], 0, () => heap(b, 0.5, 0.5, 0.08, [0x6a3a86, 0x8a4a96])); b.at([0.65, 0.07, 0], 0, () => jug(b, 0.3)); }); });
   b.at([6.0, 0, 1.55], 0.1, () => { sack(b, 0.6); b.at([0.1, 0, -0.55], 1, () => sack(b, 0.5)); }); planted(b, 13.4, 1.7, 0.36, 'agave');
-  b.at([15.5, 0, -1.3], 0.35, () => cart(b, 0xe58a2e));
+  b.at([15.3, 0, 1.2], 1.5, () => cart(b, 0xe58a2e));
   lines(b, 21.6, 1.7, 3.7, 6);
   b.at([27.2, 0, BANK - 0.24], 0, () => washing(b)); timber(b, [24.6, 0, -2.4], [24.6, 1.9, -2.4], 0.11, 0.11, DARK); timber(b, [30.6, 0, -2.6], [30.6, 1.9, -2.6], 0.11, 0.11, DARK);
   rope(b, [24.6, 1.8, -2.4], [30.6, 1.8, -2.6], 0.12, 0.014); for (let k = 0; k < 4; k++) b.at([25.6 + k * 1.3, 1.62 + 0.04 * Math.abs(k - 1.5), -2.44 - 0.03 * k], 0.03, () => towel(b, 0.8, b.between(0.7, 1.05), b.pick([TONE.linen, 0xdfe3e6, 0xe7c9b4]), b.pick([TONE.indigo, TONE.pale])));
@@ -125,7 +125,7 @@ export function streetNorth(b: Builder): void {
   b.at([64.6, 0, 1.0], Math.PI, () => b.at([0, 2.45, 0], 0, () => shade(b, 2, { out: 1.1, a: TONE.indigo, c: 0xe9d5a8 })));
   b.at([62.6, 0, 0.6], 0.1, () => { sack(b, 0.6); b.at([0.6, 0, 0.2], 0, () => basket(b, 0.32, 0.36, () => heap(b, 0.4, 0.4, 0.09, [0xe58a2e, 0xd8432b]))); });
   lines(b, 69.4, 1.2, 3.5, 6);
-  b.at([74.4, 0, -1.5], -0.3, () => cart(b, 0x6a3a86));
+  b.at([74.4, 0, 1.35], 1.62, () => cart(b, 0x6a3a86));
   b.at([78.6, 0, 1.6], Math.PI, () => { bench(b, 2); b.at([-1.4, 0, 0], 0, () => jug(b, 0.4)); }); planted(b, 80, 1.9, 0.36, 'agave');
   // What the water carries off is caught by a grid before the breach: baskets, a rake.
   for (let k = 0; k < 6; k++) timber(b, [81.3, 0.1, CHANNEL.z - 0.5 + k * 0.2], [81.55, 0.75, CHANNEL.z - 0.5 + k * 0.2], 0.035, 0.05, IRON);
@@ -137,11 +137,11 @@ export function streetNorth(b: Builder): void {
 }
 /** Who lives in the street: groups around something to do, on the way from one end to the other. */
 export const STREET: Dweller[] = [
-  { who: 'tomato', at: [11.7, 0, 0.85], face: Math.PI, act: 'serve' }, { who: 'leek', at: [11.2, 0, -0.75], face: 0.2, act: 'haggle' }, { who: 'garlic', at: [12.6, 0, -0.7], face: -0.5, act: 'scoff', size: 0.9 },
+  { who: 'tomato', at: [11.7, 0, 0.98], face: Math.PI, act: 'serve' }, { who: 'leek', at: [11.2, 0, -0.75], face: 0.2, act: 'haggle' }, { who: 'garlic', at: [12.6, 0, -0.7], face: -0.5, act: 'scoff', size: 0.9 },
   { who: 'onion', at: [26.3, 0, -1.55], face: Math.PI, act: 'knead' }, { who: 'potato', at: [28.4, 0, -1.55], face: Math.PI + 0.2, act: 'knead' }, { who: 'beet', at: [29.9, 0, -1.6], face: -1.9, act: 'laugh' },
   { who: 'pear', at: [33.5, 0, 0.5], face: Math.PI + 0.3, act: 'chat' }, { who: 'aubergine', at: [34.5, 0, 0.5], face: Math.PI - 0.3, act: 'hark' }, { who: 'mushroom', at: [33.2, 0.6, -4.35], face: Math.PI, act: 'watch' },
   { who: 'pumpkin', at: [48.2, 0, -1.2], face: 1.2, act: 'tell' }, { who: 'carrot', at: [49.6, 0, -1.4], face: -1.3, act: 'laugh' },
-  { who: 'onion', at: [78.2, 0, 1.4], face: Math.PI, act: 'sip' }, { who: 'leek', at: [80.6, 0, -1.7], face: Math.PI + 0.6, act: 'fret' }, { who: 'garlic', at: [92, 0, -1], face: 0.5, act: 'sweep', holds: 'broom' },
+  { who: 'onion', at: [78.2, 0, 1.4], face: Math.PI, act: 'sip' }, { who: 'leek', at: [80.4, 0, -2.0], face: Math.PI + 0.6, act: 'fret' }, { who: 'garlic', at: [92, 0, -1], face: 0.5, act: 'sweep', holds: 'broom' },
 ];
 /** Those who cross it: x along the bridge, z across. */
 export const WALKERS: readonly { who: Who; pace: number; size: number; stops: readonly [x: number, z: number, act?: Act, time?: number, holds?: Thing][] }[] = [

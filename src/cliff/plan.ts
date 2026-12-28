@@ -99,15 +99,22 @@ export const HAMLET = 8;
 
 /** A place of a terrace, by its two axes from −1 to 1. */
 export const onTerrace = (k: number, u: number, v: number, up = 0): P3 => { const { x, z, a, b, y, turn = 0 } = TERRACES[k], c = Math.cos(turn), s = Math.sin(turn); return [x + u * a * c + v * b * s, y + up, z - u * a * s + v * b * c]; };
-/** The stairs of the Rive du Matin, from the lowest ledge to the street of the bridge: foot, head, width, side of its wall, m of wall under its foot. */
-export const CLIMBS: readonly [P3, P3, number, -1 | 0 | 1, number?][] = [
-  [[-37, -24.2, -11], [-43, -18.4, -12], 1.5, 1], [[-49, -18.4, -10.9], [-43.4, -13.6, -14.5], 1.5, -1], [[-40.4, -13.6, -15.8], [-46.4, -7.4, -16.6], 1.5, 1], [[-52.4, -7.4, -14.1], [-43.2, 1.6, -18.7], 1.6, -1, 6.4],
+/** The stairs of the Rive du Matin, from the lowest ledge to the street of the bridge: foot, head, width, side of its wall, m of wall under its foot, m under its foot where its arches start. */
+export const CLIMBS: readonly [P3, P3, number, -1 | 0 | 1, number?, number?][] = [
+  [[-37, -24.2, -11], [-43, -18.4, -12], 1.5, 1], [[-49, -18.4, -10.9], [-43.4, -13.6, -14.5], 1.5, -1], [[-40.6, -13.6, -17.3], [-46.9, -7.4, -15], 1.5, 1], [[-52.4, -7.4, -14.1], [-43.2, 1.6, -18.7], 1.6, -1, 6.4, 0],
   [[-42.7, 1.6, -24.2], [-42.1, 4, -28.3], 1.3, 0], [[-41.4, 1.6, -20.3], [-49.4, 10.5, -23.8], 1.6, 1], [[-52.4, 10.5, -23.4], [-57.8, 16.5, -28.4], 1.5, -1],
   // The last two go up to the street of the bridge.
   [[-62.5, 16.5, -37], [-54.6, 24.8, -39.4], 1.5, -1], [[-54, 24.8, -40.6], [-66.6, 33, -41.8], 1.5, 1, 8.8],
 ];
+/** Where a flight leaves a ledge or comes to one: the rock goes as far as its first and its last step. Middle, half width. */
+export const LANDINGS: readonly [P3, number][] = [...([[[-41.1, -13.6, -15.7], 1.3], [[-46.4, -18.4, -10.8], 1.5], [[-44.8, -18.4, -11.5], 1.4]] as [P3, number][]), ...CLIMBS.flatMap(([a, c, wide]) => { const dx = c[0] - a[0], dz = c[2] - a[2], go = 0.95 / Math.hypot(dx, dz); return [[[a[0] - dx * go, a[1], a[2] - dz * go], wide / 2 + 0.75], [[c[0] + dx * go, c[1], c[2] + dz * go], wide / 2 + 0.75]] as [P3, number][]; }).filter(([[, y]]) => TERRACES.some((t) => Math.abs(t.y - y) < 0.1))];
+/** Height of a flight of stairs over a place, or null: `more` m wider on each side. */
+export function flightAt(x: number, z: number, more = 0): { y: number; head: number } | null {
+  for (const [[ax, ay, az], [cx, cy, cz], wide] of CLIMBS) { const dx = cx - ax, dz = cz - az, long = Math.hypot(dx, dz), t = ((x - ax) * dx + (z - az) * dz) / (long * long); if (t > 0 && t < 1 && Math.abs((x - ax) * dz - (z - az) * dx) / long < wide / 2 + more) return { y: ay + (cy - ay) * t, head: cy }; }
+  return null;
+}
 /** Whether a place is left free, for whoever goes up or down: ends of the stairs and of the footbridge. */
-export const onWay = ([x, y, z]: P3, r = 1.35): boolean => [...CLIMBS.flatMap(([a, c]) => [a, c]), CATWALK_2[1]].some(([a, h, c]) => Math.abs(h - y) < 1.6 && Math.hypot(a - x, c - z) < r);
+export const onWay = ([x, y, z]: P3, r = 1.35): boolean => [...CLIMBS.flatMap(([a, c]) => [a, c]), CATWALK_2[1], ...LANDINGS.map(([at]) => at)].some(([a, h, c]) => Math.abs(h - y) < 1.6 && Math.hypot(a - x, c - z) < r);
 /** The wheel of buckets: its axle. The cabin of the post: the middle of its front, and its rope. */
 export const WHEEL = { at: [-26.2, -11.4, -18.6] as P3, yaw: 1.45 }, /** The houses that hang, up the river. */
   HANG = { at: [15, 1.5, -47.6] as P3, yaw: 0.34 }, GLASS = { at: [-49, 24.95, -40.2] as P3, yaw: 0.45 }, SPOUT: P3 = [-24.75, -6.1, -19.6], POST = { at: [-77, 16.5, -30.4] as P3, yaw: -0.75, rope: 40 };
@@ -119,7 +126,7 @@ export const WHEEL = { at: [-26.2, -11.4, -18.6] as P3, yaw: 1.45 }, /** The hou
 export interface Nook { x: number; y: number; w: number; h: number; kind: 'vault' | 'front'; z?: number; yaw?: number }
 export const NOOKS: readonly Nook[] = [
   { x: -54, y: 2.6, w: 4.2, h: 4.8, kind: 'vault' }, { x: -49.8, y: 6.4, w: 3.2, h: 2.7, kind: 'front' }, { x: -49.1, y: 5.6, z: -29.3, yaw: 1.3, w: 3.4, h: 2.9, kind: 'front' }, { x: -53.6, y: 11, z: -35.9, yaw: 1.13, w: 3.4, h: 4.2, kind: 'vault' },
-  { x: -43.6, y: -6.2, w: 4.8, h: 5.4, kind: 'vault', yaw: 0.7 }, { x: -38.4, y: -4.6, w: 3.6, h: 4.4, kind: 'front', yaw: 0.8 }, { x: -36.4, y: -13.6, z: -25, yaw: 1.2, w: 4.2, h: 4.6, kind: 'vault' }, { x: -46.8, y: -13.2, w: 3.4, h: 2.8, kind: 'front', yaw: 0.6 },
+  { x: -43.6, y: -6.2, w: 4.8, h: 5.4, kind: 'vault', yaw: 0.7 }, { x: -38.4, y: -4.6, w: 3.6, h: 4.4, kind: 'front', yaw: 0.8 }, { x: -36.4, y: -13.6, z: -25, yaw: 1.2, w: 4.2, h: 4.6, kind: 'vault' }, { x: -30.6, y: -9.6, w: 3.4, h: 2.8, kind: 'front', yaw: 0.6 },
   { x: -31.2, y: -20.4, w: 4.2, h: 4.8, kind: 'vault', yaw: 0.5 }, { x: -66, y: 8.8, w: 4, h: 4.4, kind: 'vault' },
   { x: -21, y: 8, w: 4.4, h: 5, kind: 'vault' }, { x: -13.5, y: 13.5, w: 3.6, h: 2.9, kind: 'front' }, { x: -15, y: -4, w: 3.8, h: 4.4, kind: 'front' }, { x: -4, y: 5, w: 5, h: 5.6, kind: 'vault' }, { x: 3, y: 15.5, w: 3.4, h: 2.8, kind: 'front' },
   { x: 2, y: -8, w: 4.2, h: 4.6, kind: 'vault' }, { x: 31, y: 1, w: 4.6, h: 5.2, kind: 'vault' }, { x: 37, y: 7.5, w: 3.6, h: 4.5, kind: 'front' }, { x: 24, y: 13, w: 3.8, h: 4.4, kind: 'vault' }, { x: 24.5, y: -9, w: 3.6, h: 2.8, kind: 'front' },

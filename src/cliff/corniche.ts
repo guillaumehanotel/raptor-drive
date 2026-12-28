@@ -87,7 +87,7 @@ function terrace(b: Builder): void {
   b.at([1.9, 0, -1.9], 0, () => { timber(b, [-1.4, 0.95, 0.6], [1.1, 0.95, 0.6], 0.4, 0.1, WOOD); for (const x of [-1.2, 0.9]) timber(b, [x, 0, 0.6], [x, 0.9, 0.6], 0.2, 0.2, DARK); });
   for (const [x, y] of [[-1.6, 2.35], [1.6, 2.7]]) b.at([x, y, 1.0], 0, () => lantern(b, 0.25, 0.95, 1.3, 8));
   b.lamp([0, 2, -1.2], 7, 1.6);
-  for (const [x, z, r] of [[-2.7, 0.5, 0.2], [2.75, 0.7, 0.24]]) b.at([x, 0, z], 0, () => pot(b, r, r * 1.6, 0x9a6a48, 'herb'));
+  for (const [x, z, r] of [[-2.75, 2.25, 0.2], [2.75, 2.2, 0.24]]) b.at([x, 0, z], 0, () => pot(b, r, r * 1.6, 0x9a6a48, 'herb'));
   b.at([-2.6, 0, -1.6], 0, () => sack(b, 0.55)); b.at([-1.9, 0, -2.1], 0.2, () => barrel(b, 0.36, 0.85));
   // Its hoist: the ring that swings over the void.
   b.at([2.6, 6.6, -2.6], 0.05, () => gibbet(b, 5.4, { chain: 0.85, r: 0.42, tall: 2.5 }));

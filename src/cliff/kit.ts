@@ -111,12 +111,12 @@ export function stack(b: Builder, h = 1.1, w = 0.5): void { chimney(b, h, w, { c
  * Steps that go up toward −z from the origin, on a wall of stacked stones that goes down to the ground: `down` m under their
  * foot. High enough, the wall is open: an arch, somebody's store. On the side `side`, a low wall follows them.
  */
-export function flight(b: Builder, rise: number, go: number, wide = 1.5, { look = { color: 0xe0bb95, kind: 'stone', wear: 0.12 } as Look, side = 0, down = 1.2 }: { look?: Look; side?: -1 | 0 | 1; down?: number } = {}): void {
+export function flight(b: Builder, rise: number, go: number, wide = 1.5, { look = { color: 0xe0bb95, kind: 'stone', wear: 0.12 } as Look, side = 0, down = 1.2, under = down }: { look?: Look; side?: -1 | 0 | 1; down?: number; /** m under the first step, where the arches start: a ledge one walks through. */ under?: number } = {}): void {
   const n = Math.max(2, Math.round(rise / 0.3)), up = rise / n, long = go / n, tilt = rise / go;
   for (let k = 0; k < n; k++) b.at([b.between(-0.03, 0.03), k * up, -(k + 0.5) * long], b.between(-0.02, 0.02), () => b.clay(worn(b, box(wide * b.between(0.98, 1.05), up + 0.35, long + 0.12, 0.05).at(0, -0.35, 0), { bites: 4, deep: 0.06, uneven: 0.014, nicks: 1 }), { ...look, color: tinted(b, look.color, 0.07) }, { cell: 0.085, error: 0.012, care: 0.4, bump: 0.05 }));
   // Rows of rough stones: each row a little out, joints that do not follow each other.
   const half = wide / 2 - 0.02, foot = -down, mass = outline([[0.04, foot - 0.4], [go, foot - 0.4], [go, rise - 0.1], [0.04, -0.1]]), holes: Shape[] = [];
-  for (let s = go - 0.55; s > 1.2;) { const w = Math.min(2.6, 1.3 + 0.16 * (s * tilt + down)), h = Math.min((s - w) * tilt + down - 0.75, w * 2.1); if (h < 1.5 || s - w < 0.6) break; holes.push(prism(archway(w, h, s - w / 2, foot), -9, 9).at(0, 0, 0, Math.PI / 2)); s -= w + 0.75; }
+  for (let s = go - 0.55; s > 1.2;) { const w = Math.min(2.6, 1.3 + 0.16 * (s * tilt + down)), h = Math.min((s - w) * tilt + under - 0.75, w * 2.1); if (h < 1.5 || s - w < 0.6) break; holes.push(prism(archway(w, h, s - w / 2, -under), -9, 9).at(0, 0, 0, Math.PI / 2)); s -= w + 0.75; }
   const wall = rule((x, y, z) => {
     const row = Math.floor(y / 0.34 + 0.3 * noise(x * 0.3, 4, z * 0.4)), v = y / 0.34 + 0.3 * noise(x * 0.3, 4, z * 0.4) - row, u = (z + row * 0.37) / (0.62 + 0.1 * Math.sin(row * 2.4)), i = Math.floor(u), own = noise(i * 3.7 + 0.5, row * 2.3 + 0.5, x > 0 ? 1.5 : 8.5), joint = Math.min(v, 1 - v, (u - i) * 1.6, (1 - u + i) * 1.6);
     return Math.max(mass.d(-z, y), Math.abs(x) - half - 0.05 * own + 0.06 * Math.max(0, 1 - joint / 0.16) - 0.05 * Math.min(6, Math.max(0, -z * tilt - y)) * 0.5);

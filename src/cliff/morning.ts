@@ -9,17 +9,17 @@ import { barrel, copper, DARK, decking, flight, gibbet, IRON, railing, rope, STR
 import { CATWALK_2, CLIMBS, onTerrace, onWay, POST, SPOUT, TERRACES, WHEEL } from './plan';
 
 /** Stairs from a place to a higher one, in the frame of the town. */
-const climb = (b: Builder, [ax, ay, az]: P3, [cx, cy, cz]: P3, wide = 1.4, side: -1 | 0 | 1 = 0, down = 1.2): void => b.at([ax, ay, az], Math.atan2(-(cx - ax), -(cz - az)), () => flight(b, cy - ay, Math.hypot(cx - ax, cz - az), wide, { side, down }));
+const climb = (b: Builder, [ax, ay, az]: P3, [cx, cy, cz]: P3, wide = 1.4, side: -1 | 0 | 1 = 0, down = 1.2, under = down): void => b.at([ax, ay, az], Math.atan2(-(cx - ax), -(cz - az)), () => flight(b, cy - ay, Math.hypot(cx - ax, cz - az), wide, { side, down, under }));
 /** A place of a terrace: along its two axes, −1 to 1, and which way it looks. */
 const at = (b: Builder, k: number, u: number, v: number, yaw: number, draw: () => void): void => b.at(onTerrace(k, u, v), yaw, draw);
 /** The wall along the edge of a terrace, from an angle to another (0: +x, π/2: toward the void). */
 const edge = (b: Builder, k: number, from: number, to: number, gaps = 0.12): void => {
   let run: P3[] = [];
   const close = (): void => { if (run.length > 1) lowWall(b, run, { gaps, deep: 0.95 }); run = []; };
-  for (let i = 0; i <= 24; i++) { const a = from + ((to - from) * i) / 24, c = Math.cos(a), s = Math.sin(a), r = 0.94 / (Math.abs(c) ** 3.4 + Math.abs(s) ** 3.4) ** (1 / 3.4), at = onTerrace(k, c * r, s * r); if (onWay(at)) close(); else run.push(at); }
+  for (let i = 0; i <= 24; i++) { const a = from + ((to - from) * i) / 24, c = Math.cos(a), s = Math.sin(a), r = 0.94 / (Math.abs(c) ** 3.4 + Math.abs(s) ** 3.4) ** (1 / 3.4), at = onTerrace(k, c * r, s * r); if (onWay(at, 2)) close(); else run.push(at); }
   close();
   // The ends of the beams that hold the edge.
-  for (let a = from + 0.1; a < to; a += 0.24) { const c = Math.cos(a), s = Math.sin(a), r = 0.94 / (Math.abs(c) ** 3.4 + Math.abs(s) ** 3.4) ** (1 / 3.4), p = onTerrace(k, c * r * 0.93, s * r * 0.93, -0.42), q = onTerrace(k, c * r * 1.05, s * r * 1.05, -0.45); if (!onWay([p[0], p[1] + 0.42, p[2]])) timber(b, p, q, 0.17, 0.19, { ...DARK, ghost: true }); }
+  for (let a = from + 0.1; a < to; a += 0.24) { const c = Math.cos(a), s = Math.sin(a), r = 0.94 / (Math.abs(c) ** 3.4 + Math.abs(s) ** 3.4) ** (1 / 3.4), p = onTerrace(k, c * r * 0.93, s * r * 0.93, -0.42), q = onTerrace(k, c * r * 1.05, s * r * 1.05, -0.45); if (!onWay([p[0], p[1] + 0.42, p[2]], 2.4)) timber(b, p, q, 0.17, 0.19, { ...DARK, ghost: true }); }
 };
 /** Green that falls over the edge of a terrace. */
 const spill = (b: Builder, k: number, a: number, w: number, long: number): void => { const c = Math.cos(a), s = Math.sin(a), r = 0.99 / (Math.abs(c) ** 3.4 + Math.abs(s) ** 3.4) ** (1 / 3.4), p = onTerrace(k, c * r, s * r); b.at([p[0], p[1] + 0.12, p[2]], Math.PI / 2 - a + (TERRACES[k].turn ?? 0), () => tresses(b, w, long, { thick: 0.8 })); };
@@ -113,12 +113,12 @@ export function wheelhouse(b: Builder): void {
     b.at([0, -0.14, long / 2 - 0.2], Math.PI / 2, () => b.box(long + 0.8, 0.05, 1.14, { color: 0x8fd0d4, kind: 'water', ghost: true }));
     for (const s of [1.2, 4.2, 7.2]) { timber(b, [-1.5, -0.46, s], [0.95, -0.46, s], 0.18, 0.2, DARK); timber(b, [-2.2, -2.6, s], [0.6, -0.55, s], 0.18, 0.2, DARK); for (const e of [-0.78, 0.78]) timber(b, [e, -0.55, s], [e, 0.42, s], 0.12, 0.14, { ...DARK, ghost: true }); }
   }, tilt);
-  const pool = onTerrace(5, -0.4, 0.8);
+  const pool = onTerrace(5, -0.62, 0.48);
   b.at(pool, 0.4, () => { adobe(b, { look: { color: 0xe0b392, wear: 0.2 }, cell: 0.1, bodies: [{ w: 3.4, h: 0.85, d: 2.6, at: [0, 0, 0], round: 0.3, parapet: [0.6, 0.3] }] }); b.at([0, 0.6, 0], 0, () => b.box(2.9, 0.04, 2.1, { color: 0x6fb8bc, kind: 'water', ghost: true })); });
   at(b, 5, 0.6, 0.1, 0.45, () => home(b, { w: 4, h: 3, d: 3.4, color: 0xe6b496, eyes: [{ x: -0.9, y: 0, kind: 'door' }, { x: 0.9, y: 1, kind: 'shut', color: TONE.green }, { x: 0, y: 1.1, kind: 'slit', side: true }], top: 'lean', scars: 2 }));
   at(b, 5, 0.0, 0.5, 0.25, () => home(b, { w: 3.2, h: 4.2, d: 3, color: 0xefd0ae, eyes: [{ x: 0.5, y: 0, kind: 'door', color: TONE.indigo }, { x: -0.6, y: 2.7, kind: 'shut' }, { x: 0, y: 2.8, kind: 'slit', side: true }], top: 'garden', beams: 4 }));
   edge(b, 5, 0.9, 2.6); edge(b, 5, -0.6, 0.1); spill(b, 5, 1.9, 1.6, 2.2);
-  for (const [u, v] of [[-0.1, 0.85], [-0.62, 0.72]]) at(b, 5, u, v, u, () => stone(b, 0.6, 0.4, 0.5, wet));
+  for (const [u, v] of [[-0.42, 0.42], [-0.62, 0.3]]) at(b, 5, u, v, u, () => stone(b, 0.6, 0.4, 0.5, wet));
 }
 /** The round terrace and its parasol tree; the ledge over it. */
 export function round(b: Builder): void {
@@ -137,7 +137,7 @@ export function round(b: Builder): void {
 }
 /** The stairs of the Rive du Matin, from the lowest ledge to the highest; the pipe that climbs with them. */
 export function stairways(b: Builder): void {
-  for (const [from, to, wide, side, down] of CLIMBS) climb(b, from, to, wide, side, down);
+  for (const [from, to, wide, side, down, under] of CLIMBS) climb(b, from, to, wide, side, down, under);
   // Between them a landing, and the door of the glasshouse.
   b.at([-52.9, 24.86, -38.3], 0.2, () => { decking(b, 3.9, 4.8, { joists: 3 }); railing(b, [[-1.8, 0, 0.6], [-1.8, 0, 2.3], [-0.9, 0, 2.3]], 0.9, 0.34, { solid: true }); for (const x of [-1.5, 0.2, 1.6]) b.at([0, -0.2, -2.4], 0, () => strut(b, x, 3.2, 4.4, 0.24)); timber(b, [1.75, 0, 0.2], [1.75, 2.4, 0.2], 0.13, 0.13, DARK); b.at([1.75, 2.3, 0.45], 0, () => lantern(b, 0.2, 1.1, 1.6, 9)); });
   catwalk(b, CATWALK_2[0], CATWALK_2[1], 1.2, 1.1);

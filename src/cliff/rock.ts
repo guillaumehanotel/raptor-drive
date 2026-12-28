@@ -1,6 +1,6 @@
 import { noise, rule, type Bounds, type Shape } from '../architecture/clay/sdf';
 import type { Builder, Look, P3, Tone } from '../architecture/mesh';
-import { BED, BRIDGE, cutting, EDGE, FOOT, LEAN, NEEDLE, NOOKS, northZ, placeOf, PLACES, plateau, RIM, roadY, roadZ, slope, TERRACES, type Nook } from './plan';
+import { BED, BRIDGE, CLIMBS, cutting, EDGE, FOOT, LANDINGS, LEAN, NEEDLE, NOOKS, northZ, placeOf, PLACES, plateau, RIM, roadY, roadZ, slope, TERRACES, type Nook } from './plan';
 
 /**
  * The rock of the gorge, one shape from one end to the other: every piece of it is cut in the same block, so that a joint
@@ -81,6 +81,13 @@ function dug(x: number, y: number, z: number): number {
     const c = Math.cos(yaw), s = Math.sin(yaw), one = Math.max(Math.abs(dx * c - dz * s) - w / 2, Math.abs(dx * s + dz * c) - d / 2, cy - y, y - cy - h);
     if (one < e) e = one;
   }
+  // Over the steps nothing is left standing: a flight goes into the ledge it climbs to.
+  if (x > -70 && x < -34 && z > -46 && z < -8) for (const [[ax, ay, az], [cx, cy, cz], wide] of CLIMBS) {
+    if (y < ay - 3 || y > cy + 6) continue;
+    const dx = cx - ax, dz = cz - az, long = Math.hypot(dx, dz), t = ((x - ax) * dx + (z - az) * dz) / long, floor = ay + ((cy - ay) * Math.min(long, Math.max(0, t))) / long;
+    const one = Math.max(Math.abs((x - ax) * dz - (z - az) * dx) / long - wide / 2 - 0.22, floor - 0.45 * step(0, 0.8, t) - y, y - floor - 2.7, -t - 0.2, t - long);
+    if (one < e) e = one;
+  }
   return e;
 }
 
@@ -111,6 +118,10 @@ function whole(x: number, y: number, z: number, side: Side): number {
   if (morning && x > -125 && x < -12 && z > -75 && z < 0) for (const { x: tx, z: tz, a, b, y: top, turn = 0 } of TERRACES) {
     const c = Math.cos(turn), s = Math.sin(turn), dx = x - tx, dz = z - tz, u = (dx * c - dz * s) / a, v = (dx * s + dz * c) / b, p = u * u, q = v * v, far = Math.pow(Math.pow(p, 1.7) + Math.pow(q, 1.7), 1 / 3.4), under = top - y;
     e = Math.min(e, smax((far - 1) * Math.min(a, b) - 1.1 * step(1, 26, under) - 2.6 * step(24, 62, under) - (out * 1.15 - 0.5) * step(0, 1.4, under), y - top, 0.22));
+  }
+  if (morning && x > -70 && x < -32 && z > -44 && z < -6) for (const [[lx, ly, lz], r] of LANDINGS) {
+    const under = ly - y; if (under > 9 || under < -1) continue;
+    e = smin(e, smax(Math.hypot(x - lx, z - lz) - r - out * 0.3 * step(0, 1, under) + 0.55 * Math.max(0, under - 0.8), y - ly, 0.12), 0.25 * step(0, 0.6, under) + 0.01);
   }
   // The needle: narrow at its waist, heavy at its head, a floor cut in its side.
   if (all || side === 'needle') {
