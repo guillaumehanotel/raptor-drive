@@ -37,6 +37,7 @@ export class Flames {
       : car === 'gti' ? [new THREE.Vector3(0.475, 0.25, -1.8)]
       : car === 'nissan' ? [new THREE.Vector3(0.535, 0.315, -2.15), new THREE.Vector3(0.463, 0.315, -2.15)]
       : car === 'landcruiser' ? [new THREE.Vector3(-0.52, 0.455, -2.85)]
+      : car === 'oldtimer' ? [new THREE.Vector3(-0.5, 0.42, -2.15)]
       : car === 'forklift' ? [new THREE.Vector3(0, 0.6, -1.2)]
       : car === 'boomlift' ? [new THREE.Vector3(0.45, 1.15, -1.3)]
       : car === 'sv650' ? [new THREE.Vector3(-0.22, 0.59, -0.83)]

@@ -44,6 +44,7 @@ const SEATS = {
   gti: { offset: point(0.351, -0.015, 0.19), scale: 0.8, wheel: point(0.351, 0.873, 0.398), knee: point(0.15, 0.86, 0.12), foot: point(0.13, 0.5, 0.42) },
   nissan: { offset: point(0.357, -0.15, 0.02), scale: 0.78, wheel: point(0.357, 0.733, 0.235), knee: point(0.15, 0.86, 0.12), foot: point(0.13, 0.54, 0.42) },
   landcruiser: { offset: point(0.41, 0.36, 0.05), scale: 0.92, wheel: point(0.41, 1.361, 0.329), knee: point(0.16, 0.86, 0.12), foot: point(0.15, 0.42, 0.33) },
+  oldtimer: { offset: point(0.37, 0.27, 0.02), scale: 0.95, wheel: point(0.37, 1.29, 0.34), knee: point(0.16, 0.86, 0.12), foot: point(0.15, 0.42, 0.33) },
   forklift: { offset: point(0.09, 0.45, 0.02), scale: 0.78, wheel: point(0.09, 1.335, 0.302), grip: { radius: 0.14, angle: 1.2 }, knee: point(0.16, 0.86, 0.12), foot: point(0.15, 0.42, 0.3) },
   // Standing in the basket, hands on the front rail.
   boomlift: { offset: point(-0.27, 2.2, 3.35), hand: point(0.24, 3.12, 3.68), knee: point(0.115, 0.45, -0.24), foot: point(0.125, 0.08, -0.24) },

@@ -347,7 +347,7 @@ async function main(): Promise<void> {
     else if (car === 'sv650') follow.eye.set(0, 1.5, -0.2);
     else if (peugeot) follow.eye.set(0.36, 1.17, 0.06);
     else follow.eye.copy(fordEye);
-    const authors = { landcruiser: '', peugeot: 'sohyalebret', tuktuk: 'iraida', verona: 'oksana_grym', vw: 'jesseroberts', teemto: 'Rafael Fernández Calvo', multipla: 'Betier Models', barbie: '', impala: 'Negrin', sandshark: 'Little Pancake', hopper: 'joshuawatt811', citroen: 'MaximePages', sv650: 'johnnokomis', gti: 'Little Pancake', nissan: 'LOWpolyMartin', forklift: 'Little Pancake', boomlift: 'Little Pancake' };
+    const authors = { oldtimer: '', landcruiser: '', peugeot: 'sohyalebret', tuktuk: 'iraida', verona: 'oksana_grym', vw: 'jesseroberts', teemto: 'Rafael Fernández Calvo', multipla: 'Betier Models', barbie: '', impala: 'Negrin', sandshark: 'Little Pancake', hopper: 'joshuawatt811', citroen: 'MaximePages', sv650: 'johnnokomis', gti: 'Little Pancake', nissan: 'LOWpolyMartin', forklift: 'Little Pancake', boomlift: 'Little Pancake' };
     credit.textContent = car === 'ranger' ? fordCredit : car === 'delorean' ? 'DeLorean · auteur du modèle inconnu' : car === 'landcruiser' ? 'Toyota Land Cruiser Troop Carrier · modèle maison' : car === 'barbie' ? NAMES[car].full + ' · modèle maison' : NAMES[car].full + ' · modèle adapté de ' + authors[car] + (authors[car] === 'Little Pancake' ? ' (CC0)' : car === 'hopper' || car === 'nissan' ? ' (Sketchfab)' : ' (Sketchfab), CC BY 4.0');
   }
   showCar();

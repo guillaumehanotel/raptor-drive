@@ -129,6 +129,13 @@ export const PROFILES: Partial<Record<Car, Partial<Tuning>>> = {
     suspensionStiffness: 20, suspensionTravel: 0.5, leanRoll: 1.35, leanPitch: 1.3, leanFrequency: 1.15,
     driftAngle: 22 * DEG, driftAngleIn: 40 * DEG, boostPush: 13, boostKick: 6, boostSpeed: 80,
   },
+  // Pete's: a heavy front, a light tail that comes round gladly, springs of another age.
+  oldtimer: {
+    mass: 1900, power: 0.86, launch: 0.4, topSpeed: 50, brakeForce: 100, cornering: 13.5, cornerAssist: 7.5, steerInRate: 4,
+    sandDrag: 0.5, sandDragSpeed: 0.015, mudDrag: 0.55, mudGrip: 0.06, climbSlope: 0.58, wallSlope: 0.46,
+    suspensionStiffness: 19, suspensionTravel: 0.48, leanRoll: 1.5, leanPitch: 1.5, leanBounce: 1.3, leanFrequency: 1.3, leanDamping: 0.3,
+    driftAngle: 26 * DEG, driftAngleIn: 46 * DEG, boostPush: 13, boostKick: 7, boostSpeed: 82,
+  },
   // A wasp: darts, wobbles, slides for nothing.
   tuktuk: {
     mass: 450, power: 0.62, topSpeed: 32, brakeForce: 100, maxSteer: 0.75, cornering: 15, steerInRate: 9, steerOutRate: 14,

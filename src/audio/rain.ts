@@ -16,6 +16,7 @@ const USUAL: Cabin = { closed: 0.82, roof: 0.85, glass: 0.65, tone: 3000, pitch:
 const OPEN: Cabin = { closed: 0, roof: 0, glass: 0, tone: 3000, pitch: 1 };
 const CABINS: Partial<Record<Car, Cabin>> = {
   ranger: { closed: 0.92, roof: 0.6, glass: 0.6, tone: 1900, pitch: 0.92 },
+  oldtimer: { closed: 0.7, roof: 1, glass: 0.6, tone: 3600, pitch: 1.05 },
   landcruiser: { closed: 0.78, roof: 1, glass: 0.65, tone: 3800, pitch: 1 },
   peugeot: { closed: 0.9, roof: 0.6, glass: 0.7, tone: 2200, pitch: 1 },
   citroen: { closed: 0.55, roof: 1.15, glass: 0.7, tone: 5400, pitch: 1.18 },

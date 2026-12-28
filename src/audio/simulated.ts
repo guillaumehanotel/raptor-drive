@@ -33,6 +33,7 @@ const LEVELS: Partial<Record<Motor, readonly [number, number]>> = {
   sandshark: [0.32, 0.21],
   hopper: [0.72, 0.12],
   sv650: [0.44, 0.31],
+  oldtimer: [0.45, 0.2],
   forklift: [0.26, 0.59],
   boomlift: [0.055, 0.45],
 };
@@ -71,6 +72,7 @@ export class Simulated implements Maker {
       if (core.idle(i) !== idle || core.redline(i) !== redline) throw new Error(`engine.wasm: ${name} has changed, run tools/build-engine.mjs`);
       this.places[name as Motor] = i;
     }
+    this.places.oldtimer ??= this.places.impala; // an old V8, turning slower
   }
 
   knows(motor: Motor): boolean { return this.places[motor] !== undefined; }

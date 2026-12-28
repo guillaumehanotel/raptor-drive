@@ -151,7 +151,7 @@ const SITE_DIESEL = {
 type Voice = Record<string, number | string | boolean>;
 /** The bicycle has no engine, and the podracer has its turbines. */
 const VOICES: Partial<Record<Motor, Voice>> = {
-  ranger: V6, peugeot: TRIPLE, landcruiser: STRAIGHT_SIX, tuktuk: SINGLE, vw: BOXER, sandshark: FOUR, hopper: RACING_V6, multipla: DIESEL, barbie: SMALL_V8,
+  ranger: V6, peugeot: TRIPLE, landcruiser: STRAIGHT_SIX, oldtimer: V8, tuktuk: SINGLE, vw: BOXER, sandshark: FOUR, hopper: RACING_V6, multipla: DIESEL, barbie: SMALL_V8,
   impala: V8, delorean: PRV, citroen: FLAT_TWIN, sv650: SPORT_TWIN, gti: XU9, nissan: TURBO_FOUR, forklift: GAS_FOUR, boomlift: SITE_DIESEL,
 };
 

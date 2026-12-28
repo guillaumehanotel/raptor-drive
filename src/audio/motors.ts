@@ -31,6 +31,7 @@ export interface MotorSpec {
 const TABLE = {
   ranger: { idle: 680, redline: 6000, gearbox: 'automatic', ratios: [4.696, 2.985, 2.146, 1.769, 1.52, 1.275, 1, 0.854, 0.689, 0.636], reverse: 4.866, radius: 0.4675 },
   peugeot: { idle: 825, redline: 6000, gearbox: 'automatic', ratios: [4.1, 2.37, 1.56, 1.16, 0.86, 0.67], reverse: 3.7, radius: 0.326 },
+  oldtimer: { idle: 620, redline: 4300, gearbox: 'manual', swap: 0.4, spirit: 0.8, ratios: [3.9, 2.2, 1.45, 1.05, 0.86], reverse: 4, radius: 0.475 },
   landcruiser: { idle: 700, redline: 4200, gearbox: 'manual', swap: 0.42, diesel: true, spirit: 0.6, ratios: [4.1, 2.35, 1.52, 1.12, 0.88], reverse: 4, radius: 0.4 },
   multipla: { idle: 850, redline: 4500, gearbox: 'manual', swap: 0.3, diesel: true, spirit: 0.75, ratios: [3.9, 2.24, 1.44, 1.03, 0.77], reverse: 3.9, radius: 0.31 },
   impala: { idle: 640, redline: 5500, gearbox: 'slushbox', spirit: 0.85, ratios: [2.48, 1.48, 1], reverse: 2.08, radius: 0.338 },
