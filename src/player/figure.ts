@@ -75,8 +75,8 @@ export class Figure {
     return material;
   }
   private readonly prepare = (material: THREE.Material): void => {
-    material.defines = { ...material.defines, ROOMLIT: 1 }; // see src/grade.ts: his colours hold by lamplight
     material.onBeforeCompile = (shader) => {
+      shader.defines = { ...shader.defines, ROOMLIT: 1 }; // see src/grade.ts: his colours hold by lamplight. Here, not on the material: a copy of it (weapon-model.ts) keeps this function only
       shader.uniforms.uFlash = this.flash; shader.uniforms.uLamps = this.lamps;
       shader.fragmentShader = `uniform vec4 uFlash; uniform vec3 uLamps;\n${shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         reflectedLight.indirectDiffuse += diffuseColor.rgb * uLamps * (0.62 + 0.38 * dot(normal, viewMatrix[1].xyz));
