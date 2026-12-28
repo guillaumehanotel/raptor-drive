@@ -1,0 +1,70 @@
+import type { Person } from './types';
+
+const people = <T extends Record<string, Person>>(all: T): Readonly<Record<keyof T, Person>> => all;
+
+/** Everybody who has something to say, or a way of saying nothing. Names not given by the bible are proposals. */
+export const PEOPLE = people({
+  // The street of the Clock, from the gate to the tower.
+  achille: { name: 'Achille', kind: 'garlic', role: 'gardien de l’arche', seat: ['gatehouse', 0] },
+  potiron: { name: 'Potiron', kind: 'pumpkin', role: 'garagiste, moteurs et rempotage', seat: ['garage', 0] },
+  anatole: { name: 'Anatole', kind: 'leek', role: 'client dans la fosse', seat: ['garage', 1] },
+  ninon: { name: 'Ninon', kind: 'tomato', role: 'couturière de stores', seat: ['seamstress', 0] },
+  armand: { name: 'Armand', kind: 'mushroom', role: 'boulanger', seat: ['bakery', 0] },
+  blanche: { name: 'Blanche', kind: 'pear', role: 'peseuse au dépôt de tombée', seat: ['weighhouse', 0] },
+  come: { name: 'Côme', kind: 'garlic', role: 'balayeur du dépôt, ne parle pas', seat: ['weighhouse', 1] },
+  seraphin: { name: 'Séraphin', kind: 'carrot', role: 'postier', seat: ['post', 0] },
+  simone: { name: 'Simone', kind: 'tomato', role: 'la fenêtre du premier, au Quatre-Étages', seat: ['four-floors', 2] },
+  raoul: { name: 'Raoul', kind: 'leek', role: 'le balcon du deuxième, au Quatre-Étages', seat: ['four-floors', 3] },
+  rosa: { name: 'Rosa', kind: 'beet', role: 'patronne de la buvette', seat: ['tavern', 0] },
+  lucien: { name: 'Lucien', kind: 'potato', role: 'habitué de la buvette', seat: ['tavern', 1] },
+  marthe: { name: 'Marthe', kind: 'aubergine', role: 'fontainière', seat: ['workshop', 1] },
+  hilaire: { name: 'Maître Hilaire', kind: 'potato', role: 'notaire', seat: ['notary', 0] },
+  eugenie: { name: 'Eugénie', kind: 'carrot', role: 'peint l’eau du notaire', seat: ['notary', 1] },
+  odette: { name: 'Odette', kind: 'onion', role: 'ancienne jaugeuse, maison-citerne', seat: ['cistern-house', 0] },
+  firmin: { name: 'Firmin', kind: 'leek', role: 'coiffeur, endormi les ciseaux ouverts', seat: ['barber', 0] },
+  germaine: { name: 'Germaine', kind: 'beet', role: 'attend son tour chez le coiffeur', seat: ['barber', 1] },
+  basile: { name: 'Basile', kind: 'potato', role: 'épicier de terres', seat: ['soils', 0] },
+  felicien: { name: 'Félicien', kind: 'onion', role: 'un ancien du Repos', seat: ['repose', 0] },
+  georgette: { name: 'Georgette', kind: 'beet', role: 'une ancienne du Repos', seat: ['repose', 1] },
+  colette: { name: 'Colette', kind: 'pear', role: 'maîtresse de la serre-école', seat: ['nursery', 0] },
+  pablo: { name: 'Pablo', kind: 'potato', role: 'élève', seat: ['nursery', 2] },
+  lison: { name: 'Lison', kind: 'tomato', role: 'mère de six, maison aux pots', seat: ['pot-house', 1] },
+  auguste: { name: 'Auguste', kind: 'leek', role: 'maître de bain', seat: ['baths', 3] },
+  honorine: { name: 'Honorine', kind: 'pumpkin', role: 'marchande de tombée', seat: ['market', 0] },
+  barnabe: { name: 'Barnabé', kind: 'leek', role: 'loue l’ombre au marché', seat: ['market', 3] },
+  anselme: { name: 'Anselme', kind: 'garlic', role: 'hôtelier des Trois Tailles', seat: ['hotel', 0] },
+  // Les Balcons.
+  clarisse: { name: 'Clarisse', kind: 'carrot', role: 'annonce les camions au cornet', seat: ['cliff.porch', 0] },
+  nestor: { name: 'Nestor', kind: 'garlic', role: 'son mari, note les chocs', seat: ['cliff.porch', 1] },
+  paulette: { name: 'Paulette', kind: 'tomato', role: 'primeur de la corniche', seat: ['cliff.grocer', 0] },
+  gustave: { name: 'Gustave', kind: 'pumpkin', role: 'son associé, ne parle pas', seat: ['cliff.grocer', 1] },
+  ulysse: { name: 'Ulysse', kind: 'aubergine', role: 'passeur de la nacelle', seat: ['cliff.nacelle', 0] },
+  blandine: { name: 'Blandine', kind: 'pear', role: 'de la rive du Soir', seat: ['cliff.cafe', 0] },
+  edmond: { name: 'Edmond', kind: 'potato', role: 'de la rive du Matin', seat: ['cliff.cafe', 1] },
+  octave: { name: 'Octave', kind: null, role: 'postier à palan, a pris racine dans sa cabine' },
+  // Port-à-Sec.
+  ferdinand: { name: 'Ferdinand', kind: 'pumpkin', role: 'peseur au treuil', seat: ['harbour.winch', 0] },
+  prosper: { name: 'Prosper', kind: 'garlic', role: 'marchand de sel', seat: ['harbour.winch', 1] },
+  hortense: { name: 'Hortense', kind: 'leek', role: 'répare les filets, une Quai', seat: ['harbour.flank', 1] },
+  marin: { name: 'Marin', kind: 'aubergine', role: 'son mari, regarde l’ouest', seat: ['harbour.flank', 0] },
+  apolline: { name: 'Apolline', kind: 'onion', role: 'horlogère des marées', seat: ['harbour.flank', 2] },
+  justin: { name: 'Justin', kind: 'pear', role: 'porteur, un Vase', seat: ['harbour.flank', 3] },
+  estelle: { name: 'Estelle', kind: null, role: 'gardienne du phare, tournesol' },
+  sylvain: { name: 'Sylvain', kind: null, role: 'maître nageur' },
+  // Les Trois-Gouttes.
+  fernand: { name: 'Fernand', kind: 'mushroom', role: 'boulanger du relais, endormi jusqu’à l’eau', since: 2 },
+  josette: { name: 'Josette', kind: 'leek', role: 'répare les stores', since: 3 },
+  gilbert: { name: 'Gilbert', kind: 'potato', role: 'services techniques municipaux', since: 3 },
+  // The missions, then the bistro where they all end up.
+  philibert: { name: 'Philibert', kind: 'carrot', role: 'meunier du moulin à l’envers' },
+  hector: { name: 'Hector', kind: 'garlic', role: 'contrôleur du train de midi' },
+  celestin: { name: 'Célestin', kind: 'beet', role: 'mécanicien du train, endormi pendant sa pause' },
+  leonie: { name: 'Léonie', kind: 'onion', role: 'receveuse de la poste engloutie, endormie jusqu’au partage' },
+  ambroise: { name: 'Ambroise', kind: 'aubergine', role: 'gardien du barrage, Égaré' },
+  zelie: { name: 'Zélie', kind: 'pear', role: 'patronne du bistrot des Racines' },
+  gaspard: { name: 'Le Cousin', kind: 'aubergine', role: 'Gaspard, vend des bidons' },
+  letter: { name: 'Lettre', kind: null, role: 'ce qu’on lit sur une enveloppe ouverte par le vent' },
+  dede: { name: 'Dédé', kind: 'leek', role: 'garagiste, au téléphone' },
+  vera: { name: 'Véra', kind: null, role: 'Radio Désert, tournesol' },
+});
+export type PersonId = keyof typeof PEOPLE;
