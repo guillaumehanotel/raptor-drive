@@ -180,17 +180,19 @@ export class WalkCamera {
     camera.updateProjectionMatrix();
   }
 
-  /** Turns towards the closest side with room behind him. The player's own hand always wins. */
+  /** Turns towards the closest side with room behind him, or rises between two walls. The player's own hand always wins. */
   private evade(free: number, wanted: number, dt: number): void {
-    const { look, probe } = this, cos = Math.cos(this.pitch), rise = -Math.sin(this.pitch);
-    let best = free + 0.4, turn = 0;
-    for (const by of [0.5, -0.5, 1, -1, 1.6, -1.6]) {
-      probe.set(-Math.sin(this.yaw + by) * cos, rise, -Math.cos(this.yaw + by) * cos);
+    const { look, probe } = this, step = 2.2 * dt;
+    let best = free + 0.4, turn = 0, tilt = 0;
+    for (const [by, down] of ASIDE) {
+      const pitch = Math.max(VIEW.lowest, this.pitch - down), cos = Math.cos(pitch), yaw = this.yaw + by;
+      probe.set(-Math.sin(yaw) * cos, -Math.sin(pitch), -Math.cos(yaw) * cos);
       const hit = this.world.castShape(look, NO_TURN, probe, this.feeler, 0.02, wanted, false, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, SEEN, undefined, undefined, this.stops), room = hit ? hit.time_of_impact : wanted;
-      if (room > best) { best = room; turn = by; }
+      if (room > best) { best = room; turn = by; tilt = this.pitch - pitch; }
       if (best > ROOM) break;
     }
-    if (turn) this.yaw = wrap(this.yaw + THREE.MathUtils.clamp(turn, -2.2 * dt, 2.2 * dt));
+    this.yaw = wrap(this.yaw + THREE.MathUtils.clamp(turn, -step, step));
+    this.pitch -= Math.min(tilt, step);
   }
 
   /** Slowly behind him when nobody looks elsewhere; at once when asked. */
@@ -211,4 +213,6 @@ export class WalkCamera {
     }
   }
 }
+/** rad, to the side and up: what is tried, the smallest change first. */
+const ASIDE = [[0.5, 0], [-0.5, 0], [1, 0], [-1, 0], [0, 0.6], [1.6, 0], [-1.6, 0], [0.8, 0.8], [-0.8, 0.8], [2.3, 0.3], [-2.3, 0.3], [Math.PI, 0]] as const;
 const NO_TURN = { x: 0, y: 0, z: 0, w: 1 };
