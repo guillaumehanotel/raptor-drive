@@ -8,7 +8,7 @@ Quatorze kilomètres de Grande Route, du garage de Pete à La Corolle. Quatre li
 
 | Lieu | Où (x, z) | On y entre par |
 |---|---|---|
-| Garage de Pete | (5 760, −5 430) | le chemin du garage |
+| Garage de Pete | (5 838, −5 432), à 66 m d’altitude, face à l’ouest | le chemin du garage |
 | La Corolle | (0, 0) ; porte en (−4, −250) | la Grande Route, dont le goudron meurt dans le sable à 60 m de la porte |
 | Les Balcons | (1 750, −3 900) | la route des Balcons à l’est (8,4 %), la route du Couchant à l’ouest (16,6 %) |
 | Port-à-Sec | (5 400, −2 250) | la route du Port, sur le sel |
@@ -46,3 +46,9 @@ Règles tirées des mesures :
 - Un corps solide se crée par `stop`, `pave` ou `part` de `Ensemble`, jamais par `world.createCollider` : c’est ce qui permet de le rendre.
 - Une foule prête mais pas encore animée ne se dessine pas ; la compter dans `renderer.info` avant de publier.
 
+## Ce qui reste faible
+
+- Les Balcons ne se voient d’aucun point du plateau : la ville est au fond de sa gorge, on la découvre sur la corniche. Le garage, une maison seule, ne se distingue pas non plus à 500 m : c’est sa table rocheuse qui le signale.
+- La silhouette de Port-à-Sec garde des traînées dans ses bordés, visibles à la longue-vue jusqu’à 550 m de la coque.
+- De nuit, le sol de sel du port reste plus bleu que celui du Miroir ; la limite se voit à la chaussée.
+- Un programme de matière propre à un lieu ou à une histoire, ajouté sans `warm()`, retient encore l’image plus d’une seconde à sa première apparition.
