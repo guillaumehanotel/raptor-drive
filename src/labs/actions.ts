@@ -23,6 +23,7 @@ export interface Action {
 }
 
 const KEY = 'KeyE', BUTTON = 2; // X on a gamepad
+const RUN = { stick: 0.3, tap: 0.25 }; // X also runs: pressed with the stick pushed, only a short press acts (s)
 
 /** The contextual key: E, X on a gamepad (on foot), or the button that appears on a touch screen. */
 export class Actions {
@@ -35,6 +36,8 @@ export class Actions {
   private finger = false;
   private held = 0;
   private served = false;
+  private runs = false;
+  private padFor = 0; // s the button of the gamepad has been down
   current: Action | null = null;
 
   constructor(private readonly controls: Controls) {
@@ -73,7 +76,11 @@ export class Actions {
       if (value < score) [best, score] = [one, value];
     }
     const pressed = navigator.getGamepads?.().some((pad) => pad?.buttons[BUTTON]?.pressed) && this.controls.device === 'pad' && afoot;
-    const now = this.down || this.finger || !!pressed;
+    const { x, y } = this.controls.pad.stick, pushed = Math.hypot(x, y) > RUN.stick;
+    if (pressed) { if (!this.padFor) this.runs = pushed; this.padFor += dt; }
+    else { if (this.runs && this.padFor > 0 && this.padFor < RUN.tap) this.tapped = true; this.padFor = 0; this.runs = false; }
+    // Running up to a valve, then standing there: it turns.
+    const now = this.down || this.finger || (!!pressed && (!this.runs || (!pushed && !!(best?.hold || best?.during))));
     if (!now && !this.tapped) { this.served = false; this.held = 0; }
     if (best !== this.current) { this.current = best; this.held = 0; if (now) this.served = true; }
     this.box.hidden = !best;
