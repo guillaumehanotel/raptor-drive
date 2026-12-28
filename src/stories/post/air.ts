@@ -13,7 +13,7 @@ const VERTEX = `
     #include <logdepthbuf_vertex>
   }`;
 const FRAGMENT = `
-  uniform float uTime, uSpeed, uForce, uGrain, uTop, uSoft; uniform vec2 uScale; uniform vec3 uColor;
+  uniform float uTime, uSpeed, uForce, uGrain, uTop, uSoft, uEdge; uniform vec2 uScale; uniform vec3 uColor;
   varying vec2 vAt; varying vec3 vAcross, vEye;
   #include <common>
   #include <logdepthbuf_pars_fragment>
@@ -24,21 +24,18 @@ const FRAGMENT = `
     float rim = abs(dot(normalize(vAcross), normalize(vEye)));
     vec2 p = vec2(vAt.x * uScale.x + vAt.y * uGrain * 2.0, vAt.y * uScale.y - uTime * uSpeed);
     float n = 0.62 * grain(p) + 0.38 * grain(vec2(p.x, p.y * 2.7 + 7.0));
-    float strength = uForce * mix(smoothstep(0.05, 0.75, rim), rim * rim * rim, uSoft) * smoothstep(0.0, 1.0 + 2.0 * uSoft, vEye.z - 0.3) * mix(1.0, 0.12 + 2.6 * n * n, uGrain) * smoothstep(0.0, mix(0.05, 0.45, uSoft), vAt.y) * (1.0 - smoothstep(uTop * 0.72, uTop, vAt.y));
+    float strength = uForce * mix(smoothstep(0.05, 0.75, rim), rim * rim * rim, uSoft) * mix(1.0, smoothstep(0.0, 0.4, vAt.x) * smoothstep(0.0, 0.4, 1.0 - vAt.x), uEdge) * smoothstep(0.0, 1.0 + 2.0 * uSoft, vEye.z - 0.3) * mix(1.0, 0.12 + 2.6 * n * n, uGrain) * smoothstep(0.0, mix(0.05, 0.45, max(uSoft, uEdge)), vAt.y) * (1.0 - smoothstep(uTop * 0.72, uTop, vAt.y));
     if (strength < 0.004) discard;
     gl_FragColor = vec4(uColor * mix(1.0, 0.62 + 0.7 * n, uGrain), min(1.0, strength));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
 
-interface Breath { speed: number; grain: number; scale: [number, number]; color: number; light?: boolean }
-const breath = (time: { value: number }, { speed, grain, scale, color, light = false }: Breath) => new THREE.ShaderMaterial({ name: 'Air de la poste', vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: light ? THREE.AdditiveBlending : THREE.NormalBlending, uniforms: { uTime: time, uSpeed: { value: speed }, uForce: { value: 0 }, uGrain: { value: grain }, uTop: { value: 1 }, uSoft: { value: Number(light) }, uScale: { value: new THREE.Vector2(...scale) }, uColor: { value: new THREE.Color(color) } } });
+interface Breath { speed: number; grain: number; scale: [number, number]; color: number; light?: boolean; /** Open sheet: its sides fade. */ sheet?: boolean }
+const breath = (time: { value: number }, { speed, grain, scale, color, light = false, sheet = false }: Breath) => new THREE.ShaderMaterial({ name: 'Air de la poste', vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: light ? THREE.AdditiveBlending : THREE.NormalBlending, uniforms: { uTime: time, uSpeed: { value: speed }, uForce: { value: 0 }, uGrain: { value: grain }, uTop: { value: 1 }, uSoft: { value: Number(light) }, uEdge: { value: Number(sheet) }, uScale: { value: new THREE.Vector2(...scale) }, uColor: { value: new THREE.Color(color) } } });
 
 /** A tube by its radii: [r, y] from the foot up. */
 const tube = (profile: readonly (readonly [number, number])[], sides = 28): THREE.BufferGeometry => new THREE.LatheGeometry(new THREE.SplineCurve(profile.map(([r, y]) => new THREE.Vector2(r, y))).getSpacedPoints(26), sides);
-
-/** A sheet that runs, rounded across: its sides turn away from the eye, and fade there. */
-const tongue = (w: number, h: number): THREE.BufferGeometry => { const g = new THREE.PlaneGeometry(w, h, 14, 6), p = g.attributes.position; for (let k = 0; k < p.count; k++) p.setZ(k, 0.42 * Math.sqrt(Math.max(0, 1 - (2 * p.getX(k) / w) ** 2))); g.computeVertexNormals(); return g; };
 
 /** What passes through the air of the house, in the frame of the site: the sand that falls, the sand that is blown back, the light that comes in. One program for all. */
 export class Air {
@@ -60,7 +57,7 @@ export class Air {
     this.fall = [own(tube(flow), { speed: -5, grain: 1, scale: [14, 5], color: 0xc08a52 }, this.indoors, 3), own(tube(flow.map(([r, y]) => [r * 0.6, y] as const)), { speed: -6.4, grain: 1, scale: [9, 4], color: 0xd6a468 }, this.indoors, 2)];
     const up = [[0.86, CELLAR + 0.45], [0.8, -2.5], [0.88, 0], [0.98, 5], [1.2, 10], [1.3, 13], [1.6, 16.5], [2.5, 20], [4.4, 23]] as const;
     this.blow = [own(tube(up, 36), { speed: 9, grain: 1, scale: [22, 9], color: 0xcf9d62 }, this.group, 5), own(tube(up.map(([r, y]) => [r * 0.55, y] as const)), { speed: 12, grain: 1, scale: [13, 7], color: 0xe6bf86 }, this.group, 4)];
-    this.pour = own(tongue(1.7, 1.6).rotateX(-0.75).translate(-3.4, 0.62, -3.4), { speed: -2.4, grain: 1, scale: [9, 3], color: 0xc08a52 }, this.indoors, 3);
+    this.pour = own(new THREE.PlaneGeometry(2.1, 1.9, 1, 6).rotateX(-1.2).translate(-3.4, 0.4, -3.3), { speed: -2.4, grain: 1, scale: [9, 3], color: 0xc08a52, sheet: true }, this.indoors, 3);
     // What runs down the sides of the hole, on the sand itself.
     this.slide = own(funnel(), { speed: -1.1, grain: 1, scale: [52, 6], color: 0xb8854c }, this.indoors, 1);
     // Shafts of light, one drawing: from the lantern, the skylight, the well and the three windows.
@@ -82,7 +79,7 @@ export class Air {
     this.put(this.fall[0], 0.85 * this.falling, 2); this.put(this.fall[1], 0.95 * this.falling, 2);
     this.put(this.blow[0], 0.42 * this.blowing, this.reach); this.put(this.blow[1], 0.4 * this.blowing, this.reach);
     this.put(this.slide, 0.62 * this.falling * Math.min(1, this.wide * 6), Math.max(0.02, this.wide));
-    this.put(this.pour, 0.9 * this.pouring, 2);
+    this.put(this.pour, 0.8 * this.pouring, 1.05);
     this.put(this.light, 0.22 * day);
     const shade = 0.16 + 0.84 * day;
     if (Math.abs(shade - this.shade) > 0.004) { this.shade = shade; for (const [k, m] of this.made.entries()) if (m.blending === THREE.NormalBlending) (m.uniforms.uColor.value as THREE.Color).copy(this.base[k]).multiplyScalar(shade); }
