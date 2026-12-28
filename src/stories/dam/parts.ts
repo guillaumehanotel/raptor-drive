@@ -33,10 +33,10 @@ function root(b: Builder, line: readonly P3[], [from, to]: readonly [number, num
 }
 /** What it became on the side of the lake, where it had the place: gourds as large as houses, and nothing left to drink. */
 export function gourds(b: Builder): void {
-  root(b, [[4, -22.4, 0], [-5, -22.6, 0], [-11, -21, 3], [-17, -28, 8], [-23, -41, 15], [-32, -50, 24], [-46, -53.5, 33]], [2.7, 0.7], { seed: 41, strands: 10, hairs: 0.4, gourds: [[0.36, 0.075, 3.4], [0.6, 0.06, 2.6], [0.78, 0.04, 1.2]] });
-  root(b, [[-6, -23, -1], [-12, -19, -9], [-17, -27, -20], [-24, -41, -32], [-34, -51, -42], [-50, -52, -50]], [1.9, 0.5], { seed: 42, strands: 9, hairs: 0.4, gourds: [[0.34, 0.07, 2.9], [0.6, 0.05, 1.8]] });
-  root(b, [[-6, -22.5, 3], [-11, -14, 13], [-10.5, -12.5, 30], [-11.4, -16.5, 45], [-10.4, -13, 55], [-9.5, -8.6, 57.2]], [1.4, 1.15], { seed: 43, strands: 8, hairs: 0.5, gourds: [[0.33, 0.06, 1.6], [0.72, 0.06, 1.8]] });
-  root(b, [[-14, -26, 5], [-22, -33, -3], [-31, -45, -8], [-46, -52, -6], [-64, -53, 2]], [1.5, 0.4], { seed: 44, strands: 7, hairs: 0.4, gourds: [[0.42, 0.06, 1.9]] });
+  root(b, [[4, -22.4, 0], [-5, -22.6, 0], [-11, -21, 3], [-17, -28, 8], [-23, -41, 15], [-32, -50, 24], [-46, -53.5, 33]], [2.7, 0.7], { seed: 41, strands: 7, hairs: 0.08, gourds: [[0.36, 0.075, 3.4], [0.6, 0.06, 2.6], [0.78, 0.04, 1.2]] });
+  root(b, [[-6, -23, -1], [-12, -19, -9], [-17, -27, -20], [-24, -41, -32], [-34, -51, -42], [-50, -52, -50]], [1.9, 0.5], { seed: 42, strands: 7, hairs: 0.08, gourds: [[0.34, 0.07, 2.9], [0.6, 0.05, 1.8]] });
+  root(b, [[-6, -22.5, 3], [-11, -14, 13], [-10.5, -12.5, 30], [-11.4, -16.5, 45], [-10.4, -13, 55], [-9.5, -8.6, 57.2]], [1.4, 1.15], { seed: 43, strands: 7, hairs: 0.2, gourds: [[0.33, 0.06, 1.6], [0.72, 0.06, 1.8]] });
+  root(b, [[-14, -26, 5], [-22, -33, -3], [-31, -45, -8], [-46, -52, -6], [-64, -53, 2]], [1.5, 0.4], { seed: 44, strands: 6, hairs: 0.08, gourds: [[0.42, 0.06, 1.9]] });
   for (let n = 0; n < 16; n++) { const a = b.between(-1.2, 1.2), x = -36 - b.random() * 10, z = b.between(-44, 30); b.tube(curve([[x, -50, z], [x - 4, -52.4, z + 4 * a], [x - 9 - 3 * b.random(), -53, z + 9 * a], [x - 15, -54, z + 12 * a + b.between(-3, 3)]], 9), (t) => 0.42 * (1 - t) + 0.06, 7, { color: tinted(b, 0xa5623a), kind: 'wood', wear: 0.1, ghost: true }); }
 }
 export const arm = (b: Builder): void => root(b, ARM.line, ARM.thick, { seed: 5, strands: 8 });
@@ -190,8 +190,8 @@ export function cage(b: Builder): void {
   const h = LIFT.half, tall = 2.55;
   b.at([0, -0.1, 0], 0, () => planks(b, h * 2, h * 2, HUE.wood, 0.22, 0.09));
   for (const x of [-1, 1]) for (const z of [-1, 1]) b.at([x * (h - 0.06), -0.05, z * (h - 0.06)], 0, () => b.box(0.1, tall, 0.1, { ...IRON, color: 0x3f8f83, bevel: 0.02, ghost: true }));
-  for (const z of [-1, 1]) for (const y of [0.5, 0.98]) b.at([0, y, z * (h - 0.06)], 0, () => b.box(h * 2, 0.07, 0.06, { ...YELLOW, bevel: 0.015, ghost: true }));
-  b.at([-h + 0.06, 0.5, 0], 0, () => b.box(0.06, 0.07, h * 2, { ...YELLOW, ghost: true })); b.at([-h + 0.06, 0.98, 0], 0, () => b.box(0.06, 0.07, h * 2, { ...YELLOW, ghost: true }));
+  for (const y of [0.5, 0.98]) b.at([0, y, h - 0.06], 0, () => b.box(h * 2, 0.07, 0.06, { ...YELLOW, bevel: 0.015, ghost: true }));
+  b.at([h - 0.06, 0.5, 0], 0, () => b.box(0.06, 0.07, h * 2, { ...YELLOW, ghost: true })); b.at([h - 0.06, 0.98, 0], 0, () => b.box(0.06, 0.07, h * 2, { ...YELLOW, ghost: true }));
   b.at([0, tall, 0], 0, () => { b.lathe([[1.62, -0.12], [1.6, 0], [0.9, 0.42], [0.2, 0.68], [0.16, 0.86], [0.03, 1.0]], 12, { color: HUE.red, kind: 'metal', wear: 0.25, ghost: true }); b.lathe([[1.63, -0.2], [1.66, -0.2], [1.66, -0.06], [1.63, -0.06]], 12, { ...YELLOW, ghost: true }); b.tube([[0, 0.9, 0], [0, 1.4, 0]], 0.05, 6, { ...IRON, ghost: true }); });
   b.at([0.7, tall - 0.12, 0.7], 0, () => lantern(b, 0.2, 0.8, 1, 4));
 }

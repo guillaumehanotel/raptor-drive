@@ -36,7 +36,7 @@ export const niche = (y: number): number => 3.6 - 0.27 * y;
 export const LAKE = -5.8, DEEP = -66, FLOOR = 0.14, EDGE = 10.25; // m: the face of the dry side, the foot, the promenade over the road, its parapet
 
 /** The arm of the root over the road, its fist on the gate. */
-export const ARM = { line: [[-9.5, -9, 57], [-9, -2, 59.5], [-7.4, 4.2, 63], [-3, 7.6, 67.5], [2, 8, 71.5], [6, 6.6, 75], [8.6, 4.0, 78.2], [9.2, 2.1, 81], [9.3, 1.5, 84], [9.1, 1.0, 87.6]] as P3[], thick: [1.15, 0.42], grip: 0.66, reach: 3.4, trough: [7.2, FLOOR, 76.2] as P3 } as const;
+export const ARM = { line: [[-9.5, -9, 57], [-9, -2, 59.5], [-7.4, 4.2, 63], [-3, 7.6, 67.5], [2, 8, 71.5], [6, 6.6, 75], [8.6, 4.0, 78.2], [9.2, 2.1, 81], [9.3, 1.5, 84], [9.1, 1.0, 87.6]] as P3[], thick: [1.15, 0.42], grip: 0.83, reach: 3.4, trough: [7.2, FLOOR, 76.2] as P3 } as const;
 export const GATE = { z: 83.25, wide: 9.4, tall: 2.5 } as const;
 export const SLIDE = { z: 83.25, half: 4.7, from: EDGE + 0.2, to: 112, wall: 1.5 } as const;
 const PROFILE: number[] = [];

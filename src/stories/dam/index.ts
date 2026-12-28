@@ -17,7 +17,7 @@ const DUST = new THREE.Color(0xd9b98a), FOAM = new THREE.Color(0xe4f5f2), EARTH 
 const ease = (t: number): number => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }, near = (v: number, to: number, by: number): number => (v < to ? Math.min(to, v + by) : Math.max(to, v - by));
 
 /** One end of a root somebody pulls: what it gives, what it takes back. */
-interface Tug { root: Root; hitch: Hitch; collar: THREE.Object3D; /** N and where to, during the last step. */ force: number; way: THREE.Vector3; /** m it came. */ out: number; /** s it has been strained. */ strained: number; phase: 'calm' | 'swell' | 'yank' | 'tired'; left: number; heave: number; /** m. */ goals: readonly number[]; /** N under which nothing moves. */ hold: number; wet: () => boolean }
+interface Tug { root: Root; hitch: Hitch; collar: THREE.Object3D; /** N and where to, during the last step. */ force: number; way: THREE.Vector3; dir: THREE.Vector3; /** m/s. */ speed: number; /** s it holds its breath. */ breath: number; /** m it came. */ out: number; /** N, without the jolts. */ felt: number; /** s it has been strained. */ strained: number; phase: 'calm' | 'swell' | 'yank' | 'tired'; left: number; heave: number; /** m. */ goals: readonly number[]; /** N under which nothing moves. */ hold: number; wet: () => boolean }
 
 /** The dam that was thirsty. What is where, and the three times it is asked to let go: plan.ts. */
 class Dam extends Tale {
@@ -109,17 +109,17 @@ class Dam extends Tale {
     for (const root of [this.arm, this.tap, this.fist]) root.draw(0, this.view);
     // The rings the cable takes.
     const tug = (root: Root, collar: THREE.Object3D, goals: readonly number[], hold: number, grasp: number, wet: () => boolean): Tug => {
-      const one = {} as Tug, hitch: Hitch = { kind: 'loose', at: new THREE.Vector3(), name: 'à la racine', grasp, pulled: (force, way) => { if (force <= one.force) return; one.force = force; const { s, c } = { s: Math.sin(this.frame.heading), c: Math.cos(this.frame.heading) }; one.way.set(way.x * c - way.z * s, way.y, way.x * s + way.z * c); } };
-      return Object.assign(one, { root, hitch, collar, force: 0, way: new THREE.Vector3(), out: 0, strained: 0, phase: 'calm' as const, left: 0, heave: 0, goals, hold, wet });
+      const one = {} as Tug, hitch: Hitch = { kind: 'loose', at: new THREE.Vector3(), name: 'à la racine', grasp, supple: true, pulled: (force, way) => { if (force <= one.force) return; one.force = force; const { s, c } = { s: Math.sin(this.frame.heading), c: Math.cos(this.frame.heading) }; one.way.set(way.x * c - way.z * s, way.y, way.x * s + way.z * c); } };
+      return Object.assign(one, { root, hitch, collar, force: 0, way: new THREE.Vector3(), dir: new THREE.Vector3(goals.length > 1 ? 1 : 0, 0, goals.length > 1 ? -0.4 : -1).normalize(), speed: 0, breath: 1, out: 0, felt: 0, strained: 0, phase: 'calm' as const, left: 0, heave: 0, goals, hold, wet });
     };
-    if (!this.is('crest')) this.tugs.arm = tug(this.arm, await this.piece('collar-arm', 0, 0, 0), [ARM.reach], 700, 3.6, () => this.is('watered') && this.drunk < 0);
-    if (!this.is('freed')) this.tugs.tap = tug(this.tap, await this.piece('collar-tap', 0, 0, 0), TAP.heaves, 2600, 3.2, () => this.is('valve') && this.rush < 0);
+    if (!this.is('crest')) this.tugs.arm = tug(this.arm, await this.piece('collar-arm', 0, 0, 0), [ARM.reach], 700, 4.8, () => this.is('watered') && this.drunk < 0);
+    if (!this.is('freed')) this.tugs.tap = tug(this.tap, await this.piece('collar-tap', 0, 0, 0), TAP.heaves, 2600, 3.8, () => this.is('valve') && this.rush < 0);
     for (const one of [this.tugs.arm, this.tugs.tap]) if (one) { this.ring(one); this.hands.winch.hitch(one.hitch); this.keep(() => this.hands.winch.unhitch(one.hitch)); }
-    if (!this.is('crest')) this.solid.arm = this.fixed(...this.arm.solids((t) => 0.95 - 0.55 * t));
+    if (!this.is('crest')) this.solid.arm = this.fixed(...this.arm.solids((t) => 0.95 - 0.6 * t));
     if (!this.is('fist')) this.solid.fist = this.fixed(...this.fist.solids((t) => 0.3 - 0.12 * t));
     this.solid.tap = this.fixed(...this.tap.solids((t) => 2.1 - 1.75 * t ** 0.8, this.is('freed') ? 0.42 : 1));
   }
-  private ring({ root, hitch, collar }: Tug): void { const p = root.at(root.grip, this.spare); collar.position.copy(p); collar.quaternion.setFromUnitVectors(this.other.set(1, 0, 0), root.way(root.grip)); this.frame.out(p.x, p.y + 0.4, p.z, hitch.at); }
+  private ring({ root, hitch, collar }: Tug): void { const p = root.at(root.grip, this.spare); collar.position.copy(p); collar.quaternion.setFromUnitVectors(this.other.set(1, 0, 0), root.way(root.grip)); const own = root.line[Math.round(root.grip * (root.line.length - 1))]; this.frame.out(own.x + root.push.x, own.y + root.push.y + 0.4, own.z + root.push.z, hitch.at); } // without its shiver: a cable is stiff
 
   private async things(): Promise<void> {
     const { stage: { world }, hands: { carry, belt } } = this, floor = this.ground(BASIN.at[0], BASIN.at[2]) - 0.1;
@@ -130,7 +130,7 @@ class Dam extends Tale {
     const spout = this.spout; this.tapWheel = await this.piece('tap-wheel', spout[0], spout[1] + 0.24, spout[2], 2.4);
     this.box = await this.piece('letterbox', TAP.line[11][0], floor + 0.3, TAP.line[11][2], 1.2);
     const rider = await this.piece('cage', 0, 0, 0), at = new THREE.Vector3(...this.rail(0)), body = this.moving(at.x, at.y, at.z), h = LIFT.half;
-    for (const [hx, hy, hz, x, y, z] of [[h, 0.14, h, 0, -0.14, 0], [h, 0.5, 0.04, 0, 0.5, -h + 0.05], [h, 0.5, 0.04, 0, 0.5, h - 0.05], [0.04, 0.5, h, -h + 0.05, 0.5, 0], [h, 0.05, h, 0, 2.6, 0]]) world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(1), body);
+    for (const [hx, hy, hz, x, y, z] of [[h, 0.14, h, 0, -0.14, 0], [h, 0.5, 0.04, 0, 0.5, h - 0.05], [0.04, 0.5, h, h - 0.05, 0.5, 0], [h, 0.05, h, 0, 2.6, 0]]) world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(1), body);
     this.cage = { group: rider, body, at, before: at.clone(), s: 0, to: 0 };
     // The bucket of Léonie: it is hers from the start, he only borrows it.
     const pail = await this.piece('bucket', 0, 0, 0), water = await this.piece('bucket-water', 0, 0, 0, 0, pail), p = this.at(BARREL[0] + 1.5, FLOOR + 0.25, BARREL[2] + 0.5), own = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x, p.y, p.z).setLinearDamping(0.4).setAngularDamping(2));
@@ -186,7 +186,8 @@ class Dam extends Tale {
     // The cage.
     const cabin = this.act({ at: new THREE.Vector3(), reach: 1.3, weight: 0.3, label: () => (this.cage.to < 2 ? 'Descendre' : 'Remonter'), ready: () => this.rests && this.aboard, run: () => { if (!this.is('crest')) return this.refuse(); this.send(this.cage.to < 2 ? this.cage.to + 1 : 0); } });
     this.lever = cabin.at;
-    const up = this.act({ at: new THREE.Vector3(), reach: 1.3, weight: 0.25, label: 'Remonter', ready: () => false, run() {} }); void up;
+    // Half way it goes both ways: the other handle.
+    this.handle = this.act({ at: new THREE.Vector3(), reach: 1.3, weight: 0.3, label: 'Remonter', ready: () => this.rests && this.aboard && this.cage.to === 1, run: () => this.send(0) }).at;
     for (const [n, [x, y]] of LIFT.stops.entries()) this.act({ at: this.at(n ? x + 0.3 : x - 3, y, n === 1 ? LIFT.z - 2.2 : LIFT.z - (n ? 2.6 : 1)), reach: 1.9, label: 'Appeler la nacelle', ready: () => this.is('crest') && this.rests && !this.aboard && this.cage.to !== n, run: () => this.send(n) });
     // The room.
     const tap = new THREE.Vector3(...this.spout), fork = GUTTER.fork;
@@ -210,7 +211,7 @@ class Dam extends Tale {
     this.hands.recall.road({ points: road, open: () => here && this.is('crest') });
     void floor;
   }
-  private readonly post = new THREE.Vector3(); private lever = new THREE.Vector3(); private squeeze = 0;
+  private readonly post = new THREE.Vector3(); private lever = new THREE.Vector3(); private handle = new THREE.Vector3(); private squeeze = 0;
   private get carrying(): boolean { return this.hands.carry.load === this.bucket.load && this.bucket.full; }
   /** What he pours: the bucket, or his own water. */
   private give(): void {
@@ -241,34 +242,37 @@ class Dam extends Tale {
   // ---- What happens
   /** Something pulls a root, or nothing does. */
   private haul(one: Tug, dt: number, tap: boolean): void {
-    const { root, way, goals } = one, { sound, hero } = this.stage, f = one.force, wet = one.wet(), at = one.hitch.at;
+    const { root, way, goals, dir } = one, { sound, hero } = this.stage, f = (one.felt += (one.force - one.felt) * Math.min(1, dt * 14)), wet = one.wet(), at = one.hitch.at;
+    const goal = goals[Math.min(one.heave, goals.length - 1)], back = one.heave ? goals[one.heave - 1] : 0, floor = Math.max(-1.2, back - 1.5 - 0.7 * one.heave - (wet ? 0 : 1.2));
     one.force = 0;
-    if (f > 600 && one.phase === 'calm') { root.push.multiplyScalar(0.9).addScaledVector(this.spare.copy(way).multiplyScalar(one.out), 0.1); if (!tap && !this.kit.memory.get('hooked', false) && f > 900) { this.kit.memory.set('hooked', true); this.cue('root'); } }
-    const goal = goals[Math.min(one.heave, goals.length - 1)], back = one.heave ? goals[one.heave - 1] : 0;
+    if (f > 500) { dir.lerp(way, Math.min(1, dt * 4)); dir.y = Math.max(-0.05, dir.y); dir.normalize(); }
+    if (!tap && f > 900 && !this.kit.memory.get('hooked', false)) { this.kit.memory.set('hooked', true); this.cue('root'); }
+    let aim = 0, soon = 6; // m/s it wants to go, and how fast it gets there
     if (one.phase === 'swell') { // it holds its breath: one sees it come
-      root.drink = 1 - Math.max(0, one.left) / 0.85 * 0.6 - 0.4 + 0.4 * (1 - one.left / 0.85); root.gulp = 0.55; root.shiver = 0.04;
-      if ((one.left -= dt) <= 0) { one.phase = 'yank'; one.left = 0.42; root.drink = -1; root.shiver = 0; sound.play('rumble', at, 1, 90, 1.1); sound.play('crack', at, 0.8, 70, 0.6); hero.jolt = Math.max(hero.jolt, 0.55); this.cloud(at, 26, 2.2); }
+      root.drink = 0.2 + 0.8 * (1 - one.left / one.breath); root.gulp = 0.55; root.shiver = 0.04;
+      if ((one.left -= dt) <= 0) { one.phase = 'yank'; one.left = 0.6; root.drink = -1; root.shiver = 0; sound.play('rumble', at, 1, 90, 1.1); sound.play('crack', at, 0.8, 70, 0.6); hero.jolt = Math.max(hero.jolt, 0.55); this.cloud(at, 26, 2.2); }
     } else if (one.phase === 'yank') {
-      one.out = near(one.out, Math.max(-1.2, back - 1.5 - 0.7 * one.heave - (wet ? 0 : 1.2)), dt * (wet ? 9 + 2 * one.heave : 8));
+      aim = one.out > floor ? -(wet ? 7 + 2 * one.heave : 6.5) : 0; soon = 12;
       if ((one.left -= dt) <= 0) { one.phase = 'tired'; one.left = wet ? 3.2 : 0.8; }
     } else {
       if (one.phase === 'tired' && (one.left -= dt) <= 0) one.phase = 'calm';
       if (!wet) {
-        one.out = near(one.out, f > 500 ? Math.min(0.55, f / 12000) : 0, dt * 1.6);
+        aim = ((f > 500 ? Math.min(0.55, f / 12000) : 0) - one.out) * 3;
         one.strained = f > 900 ? one.strained + dt : Math.max(0, one.strained - dt);
-        if (one.strained > 1.15) { one.strained = 0; one.phase = 'swell'; one.left = 0.5; sound.play('creak', at, 1, 60, 0.55); }
+        if (one.strained > 1.15) { one.strained = 0; one.phase = 'swell'; one.left = one.breath = 0.5; sound.play('creak', at, 1, 60, 0.55); }
       } else if (f > one.hold) {
-        one.out += dt * THREE.MathUtils.clamp((f - one.hold) / 6500, 0.22, 1) * (one.phase === 'tired' ? 2.1 : 1.35);
+        aim = THREE.MathUtils.clamp((f - one.hold) / (tap ? 6500 : 2600), 0.25, 1) * (one.phase === 'tired' ? 2.1 : 1.35);
         root.shiver = 0.012; sound.loop('root strains', 'creak', at, 0.5, 60, 0.5 + 0.12 * (one.out / goal));
         if (one.out >= goal) {
           one.heave++;
           if (one.heave >= goals.length) return tap ? this.free() : this.yield();
-          one.phase = 'swell'; one.left = 0.85; sound.play('crack', at, 1, 80, 0.8); this.cloud(at, 18, 1.6);
+          one.phase = 'swell'; one.left = one.breath = 0.85; sound.play('crack', at, 1, 80, 0.8); this.cloud(at, 18, 1.6);
         }
-      } else { root.shiver = 0; one.out = near(one.out, Math.max(0, back - 0.8), dt * 0.35); }
+      } else { root.shiver = 0; aim = one.out > Math.max(0, back - 0.8) ? -0.35 : 0; }
     }
-    if (root.push.lengthSq() < 1e-4) root.push.copy(way).multiplyScalar(1e-2);
-    root.push.normalize(); root.push.y = Math.max(-0.05, root.push.y); root.push.normalize().multiplyScalar(one.out);
+    one.speed += (aim - one.speed) * Math.min(1, dt * soon);
+    one.out = THREE.MathUtils.clamp(one.out + one.speed * dt, -1.4, goal + 0.3);
+    root.push.copy(dir).multiplyScalar(one.out);
   }
   private cloud(at: THREE.Vector3, count: number, wide: number): void { const { spray } = this.stage; for (let n = 0; n < count; n++) spray.puff(this.spare.set(at.x + (Math.random() - 0.5) * wide * 2, at.y + (Math.random() - 0.5) * wide, at.z + (Math.random() - 0.5) * wide * 2), this.other.set((Math.random() - 0.5) * 3, Math.random() * 2.4, (Math.random() - 0.5) * 3), n % 3 ? DUST : EARTH, 0.5, 2.2, 3.2, 0.5, 0.25); }
   private drop(what: 'arm' | 'tap' | 'fist'): void { const body = this.solid[what]; if (body) this.stage.world.removeRigidBody(body); this.solid[what] = undefined; }
@@ -320,7 +324,7 @@ class Dam extends Tale {
   private draw(dt: number, alpha: number): void {
     const { stage: { camera, focus, sound, spray }, wet, arm, tap, fist, cage, bucket } = this;
     this.frame.in(camera.position, this.view); this.frame.in(focus, this.me);
-    cage.group.position.lerpVectors(cage.before, cage.at, alpha); this.lever.copy(this.frame.out(cage.at.x, cage.at.y, cage.at.z, this.spare));
+    cage.group.position.lerpVectors(cage.before, cage.at, alpha); this.frame.out(cage.at.x + 0.9, cage.at.y, cage.at.z + 0.3, this.lever); this.frame.out(cage.at.x - 0.9, cage.at.y, cage.at.z + 0.3, this.handle);
     // The arm drinks, and turns green from its end.
     if (this.drunk >= 0) {
       this.drunk += dt; wet.trough.visible = true; wet.trough.position.y = 0.62 - 0.32 * ease(this.drunk / 2.6);

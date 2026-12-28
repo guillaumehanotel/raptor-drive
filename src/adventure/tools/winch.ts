@@ -28,6 +28,8 @@ export interface Hitch extends Target {
   grasp?: number;
   /** A drum of cable with a motor. */
   drum?: boolean;
+  /** Something alive: it gives before the rope breaks. */
+  supple?: boolean;
   /** N, at each step where something pulls it. */
   pulled?(force: number, way: THREE.Vector3): void;
 }
@@ -268,7 +270,7 @@ export class Winch implements Tool {
     }
     const bears = tie.bears * this.strength, load = own ? tie.tension / WINCH.arm * 0.6 : tie.tension / bears;
     tie.strain += (Math.min(1, load) - tie.strain) * 0.25;
-    tie.over = !own && load > 1 ? tie.over + dt : 0;
+    tie.over = !own && load > 1 && !a.hitch?.supple && !b.hitch?.supple ? tie.over + dt : 0;
     if (tie.over > WINCH.snap) this.snap(tie);
   }
 
