@@ -82,14 +82,14 @@ function floor(mood: Mood, name: string, pictured: string, head: string, paint: 
       if (gloss > 0.01) {
         vec3 seen = normalize(cameraPosition - vFloor); float glance = pow(1.0 - clamp(dot(seen, floorUp), 0.0, 1.0), 5.0);
         // The sky lies on what is polished, and each lamp leaves a long streak there.
-        outgoingLight += irradiance * RECIPROCAL_PI * around.z * gloss * (0.05 + 0.5 * glance) * (1.0 - rough);
+        outgoingLight += irradiance * RECIPROCAL_PI * around.z * gloss * (0.04 + 0.36 * glance) * (1.0 - rough);
         float a2 = rough * rough * rough * rough; vec3 streak = vec3(0.0);
         for (int k = 0; k < ${GLINTS}; k++) {
           vec3 to = uGlints[k].xyz - vFloor; float d2 = dot(to, to); to *= inversesqrt(d2);
           vec3 between = normalize(to + seen); float nh = clamp(dot(floorUp, between), 0.0, 1.0), q = nh * nh * (a2 - 1.0) + 1.0;
-          streak += vec3(1.0, 0.5, 0.17) * uGlints[k].w * a2 / (q * q) * (0.04 + 0.96 * pow(1.0 - clamp(dot(seen, between), 0.0, 1.0), 5.0)) * max(0.0, dot(floorUp, to)) / (1.0 + 0.045 * d2);
+          streak += vec3(1.0, 0.42, 0.1) * uGlints[k].w * a2 / (q * q) * (0.04 + 0.96 * pow(1.0 - clamp(dot(seen, between), 0.0, 1.0), 5.0)) * max(0.0, dot(floorUp, to)) / (1.0 + 0.045 * d2);
         }
-        outgoingLight += 1.25 * streak * gloss * max(0.0, uPower - 0.22) / (1.0 + 1.35 * streak.r * gloss);
+        outgoingLight += 1.7 * streak * gloss * max(0.0, uPower - 0.22) / (1.0 + 1.35 * streak.r * gloss);
       }
       #include <opaque_fragment>`);
   };
@@ -108,7 +108,7 @@ export const pavingMaterial = (mood: Mood) => floor(mood, 'paving', 'flags', '',
   vec3 along = vec3(vSet.z, 0.0, vSet.w), across = vec3(vSet.w, 0.0, -vSet.z);
   lean = (along * slope.x + across * slope.y) * 0.32;
   // Three quarries: mauve, brown, grey.
-  vec3 stones = tone.g < 0.42 ? vec3(0.27, 0.196, 0.178) : tone.g < 0.78 ? vec3(0.325, 0.23, 0.178) : vec3(0.235, 0.198, 0.205);
+  vec3 stones = tone.g < 0.42 ? vec3(0.285, 0.203, 0.16) : tone.g < 0.78 ? vec3(0.335, 0.237, 0.165) : vec3(0.25, 0.202, 0.182);
   stones *= mix(1.0, tone.r * 2.0, 1.5) * (0.82 + 0.36 * broad.g) * mix(vec3(0.95, 0.98, 1.06), vec3(1.07, 1.0, 0.92), wide.g);
   float polish = clamp(vLay.y + 0.3 * (broad.r - 0.5), 0.0, 1.0);
   stones = mix(stones, stones * 1.14 + 0.012, polish * 0.6);

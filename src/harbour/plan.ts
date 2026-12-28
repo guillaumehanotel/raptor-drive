@@ -44,6 +44,8 @@ export const quayEdge = (x: number, z: number): number => Math.min(block(x, z, -
 export const LIGHT = { x: 97, z: -86, yaw: Math.PI - 0.42, y: QUAY + 6.2, form: { long: 66, beam: 14, depth: 11.5, rake: 7, counter: 5, sheer: [3.6, 1.2], bow: [0.36, 0.24], run: [0.34, 0.18], bilge: 2, flare: 0.28 } satisfies Form } as const;
 /** The crane one lives in, and where its jib goes. */
 export const CRANE = { x: 31.5, z: -55, yaw: -0.35 } as const;
+/** Where the ruts of the second ship go up its shelf: a bank of trodden salt, for a loaded truck. */
+const RISE = new Way([[59.6, -50], [62, -58], [66.4, -67], [72, -77], [77, -80.5]]);
 /** m from the edge of the shelf, negative on it: an old bank that the sea has cut. */
 export function shelfEdge(x: number, z: number): number { return Math.min(Math.hypot((x - 92) * 0.72, z + 112) - 44 + 5 * Math.sin(x * 0.09) + 3 * Math.sin(z * 0.17 + 1), Math.hypot((x - 150) * 0.6, z + 60) - 42 + 4 * Math.sin(z * 0.11)); }
 export const SHELF = QUAY + 2.6;
@@ -56,18 +58,19 @@ export const LOW_HOUSES: readonly [x: number, z: number, yaw: number][] = [[64, 
 /** The two rows of the lane, the lane between them going south-east: where their middle is, which way they look. */
 export const LANE = { a: { x: 36.2, z: 75.85, yaw: 0.6435 + Math.PI / 2 }, b: { x: 34.8, z: 68.15, yaw: 0.6435 - Math.PI / 2 }, x: 34, z: 70 } as const;
 /** The boats of the graveyard that have a place of their own: model, x, z, yaw, size. */
-export const WRECKS: readonly [model: 0 | 1 | 2 | 3, x: number, z: number, yaw: number, size: number][] = [[0, 15, -10, 2.5, 1], [1, 25, -20, 2.75, 1], [2, 38, -13, 2.2, 1], [0, 22, -5, 0.4, 0.9], [0, 31, -31, 2.9, 1.1], [3, 66, -24, 2.9, 1], [1, 52, 8, 2.4, 1.15], [2, 70, 26, 2.8, 0.95], [3, 112, 34, 2.3, 1.2], [3, 150, -30, 0.5, 1.1], [0, 44, 0, 2.7, 1]];
+export const WRECKS: readonly [model: 0 | 1 | 2 | 3, x: number, z: number, yaw: number, size: number][] = [[0, 15, -10, 2.5, 1], [1, 25, -20, 2.75, 1], [2, 38, -13, 2.2, 1], [0, 22, -5, 0.4, 0.9], [0, 31, -31, 2.9, 1.1], [3, 72, -26, 2.9, 1], [1, 52, 8, 2.4, 1.15], [2, 70, 26, 2.8, 0.95], [3, 112, 34, 2.3, 1.2], [3, 150, -30, 0.5, 1.1], [0, 37.5, -1.5, 2.7, 1]];
 
 /** m from the origin: up to there the floor is the one of the town, drawn over the land. */
 export const FLOOR = 150;
 /** Where wheels and feet have gone, year after year: what is left of the crust is ochre. `wheels`: two ruts. */
 export interface Track { points: [x: number, z: number][]; wide: number; wheels?: boolean }
 export const TRACKS: readonly Track[] = [
-  { points: [[3, 5], [9, 3.4], [16, 4.5], [24, 8], [33, 9], [43, 3], [54, -14], [60, -34], [62, -58], [72, -76]], wide: 3.4, wheels: true },
-  { points: [[19, 5.2], [16.5, 14], [13.4, 24], [13.6, 36], [16.5, 47], [22, 54], [34, 70], [43, 82], [58, 92], [84, 96]], wide: 3.2, wheels: true },
+  { points: [[3, 5], [9, 3.4], [16, 4.5], [24, 8], [33, 9], [43, 3], [54, -14], [59, -34], [59.6, -50], [62, -58], [66.4, -67], [72, -77], [77, -80.5]], wide: 3.4, wheels: true },
+  { points: [[19, 5.2], [16.4, 14], [12.7, 23], [12.2, 31], [13.2, 37.5], [17, 44], [25, 47.4], [35, 49.4], [42.6, 57.5], [46, 68], [47.4, 78], [52, 86.5], [61, 92], [84, 96]], wide: 3.2, wheels: true },
+  { points: [[31, 66.2], [34, 69.6], [37.6, 74.6], [41.4, 80.6], [46, 87.5], [53, 92]], wide: 2.6, wheels: true },
   { points: [[24, 7.6], [30, -2], [31, -14], [27, -26], [29, -38], [34, -47]], wide: 1.5 },
-  { points: [[13.6, 34], [16, 36], [19, 38.4]], wide: 1.6 }, { points: [[31, 38], [30, 47], [26, 58]], wide: 1.4 },
-  { points: [[9.4, 66], [15, 66.4], [21, 64], [30, 60], [38, 62]], wide: 1.8 }, { points: [[27, 62], [23, 72], [15, 82], [8, 86]], wide: 1.5 },
+  { points: [[13.6, 34], [16, 36], [19, 38.4]], wide: 1.6 }, { points: [[31, 38], [30, 47], [26, 53]], wide: 1.4 },
+  { points: [[9.4, 66], [15, 67.2], [24, 67.6], [32, 66.8]], wide: 1.8 }, { points: [[24, 67.6], [20.5, 73], [15, 82], [8, 86]], wide: 1.5 },
 ];
 const WAYS = TRACKS.map(({ points, wide }) => ({ way: new Way(points), wide }));
 /** 0..1: how much the ground has been walked and driven on there. */
@@ -88,6 +91,8 @@ export function bedLevel(x: number, z: number): number {
   if (quay < 26) y = lerp(QUAY - 0.12, y, quay < 0 ? 0 : z > -7 && x > 0 ? smoothstep(-0.8, lerp(22, 1.6, Math.max(smoothstep(15, 23, z), smoothstep(-1, -7, z))), quay) : smoothstep(-0.6, 1.4, quay));
   const shelf = shelfEdge(x, z);
   if (shelf < 3) y = lerp(SHELF + 0.5 * fbm(x * 0.05, z * 0.05, 2, 7), y, smoothstep(-2.6, 0.6, shelf));
+  const rise = RISE.locate(x, z, 8);
+  if (rise) y = lerp(lerp(0.05, SHELF, smoothstep(1, RISE.length - 7, rise.s)), y, smoothstep(2.2, 6.5, Math.abs(rise.off)));
   const near = WAY.locate(x, z, 16);
   if (near && near.s < BEND + 4) {
     const { s, off } = near, level = roadLevel(s) - 0.2, side = Math.abs(off) - (off > 0 ? paved(s)[0] : paved(s)[1]);

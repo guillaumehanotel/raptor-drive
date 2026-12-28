@@ -6,6 +6,7 @@ import type { Mood } from '../architecture/material';
 import { fbm, smoothstep } from '../noise';
 import type { Act } from '../folk/acts';
 import type { Thing, Who } from '../folk/species';
+import { paced, rows } from '../architecture/pace';
 import { Model } from '../architecture/model';
 import { Ensemble, fetchAll, fetchModel } from '../quarter/ensemble';
 import type { Dweller } from '../quarter/house';
@@ -47,16 +48,16 @@ function terrace(): THREE.BufferGeometry {
   return own.geometry();
 }
 /** The bed of the sea and what lies on the quays beside the stones: close cells where one walks, wide ones far away. */
-function saltFloor(): THREE.BufferGeometry {
+async function saltFloor(): Promise<THREE.BufferGeometry> {
   const own = new Floor(), n = 176, mx = 24, mz = 22, spread = (k: number) => { const t = (k / n) * 2 - 1; return Math.sign(t) * (Math.abs(t) * 58 + Math.abs(t) ** 3 * 116); };
-  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
+  await rows(n + 1, (j) => { for (let i = 0; i <= n; i++) {
     const x = mx + spread(i), z = mz + spread(j), far = Math.hypot(x, z), e = 0.4, y = bedLevel(x, z), nx = (bedLevel(x - e, z) - bedLevel(x + e, z)) / (2 * e), nz = (bedLevel(x, z - e) - bedLevel(x, z + e)) / (2 * e), l = Math.hypot(nx, 1, nz), quay = quayEdge(x, z), low = fbm(x * 0.045, z * 0.045, 3, 17), wind = fbm(x * 0.09 + z * 0.05, z * 0.03, 2, 29);
     let foot = 0; for (const [, wx, wz, , size] of WRECKS) foot = Math.max(foot, 1 - smoothstep(2.4 * size, 5.5 * size, Math.hypot(x - wx, z - wz)));
     const trod = Math.max(trodden(x, z), quay < 0 ? 0.62 * smoothstep(0.35, -0.1, fbm(x * 0.16, z * 0.16, 2, 41)) * (z < 6 ? 1 : 0.6) : 0), steep = 1 - smoothstep(0.86, 0.97, 1 / l);
     const plates = (quay < 1.5 ? 0.16 : 1) * (1 - 0.7 * foot) * (1 - steep) * (1 - 0.8 * smoothstep(2, 0, shelfEdge(x, z)) * 0.4), damp = quay < 3 ? 0 : smoothstep(-0.02, 0.3, low) * (1 - foot), blown = Math.max(quay < 0 ? 0.55 : 0, 0.75 * foot, smoothstep(0.12, 0.4, wind) * 0.9, quay < 4 ? 0.8 * smoothstep(4, 0.5, quay) : 0, steep);
     own.point([x, y, z], [nx / l, 1 / l, nz / l], [plates, damp, trod, 0], [1 - smoothstep(FLOOR - 9, FLOOR - 1, far), blown * (1 - 0.75 * trod), 1, 0]);
     if (i && j && far < FLOOR + 3) { const p = j * (n + 1) + i, q = p - n - 1; own.index.push(q - 1, p - 1, q, q, p - 1, p); }
-  }
+  } });
   return own.geometry();
 }
 /** The ruts of wheels over it: strips whose edges are lost in the salt. */
@@ -106,9 +107,9 @@ export class Harbour extends Ensemble {
     const self = new Harbour(mood, world, (x, z, y) => { const floor = floorAt(x, z); return floor !== undefined && y > floor - 1.5 ? floor : bedLevel(x, z); }, origin);
     tame(self.materials.wall, 'wall'); tame(self.materials.plant, 'plant');
     const stones = pavingMaterial(mood), salt = saltMaterial(mood);
-    for (const [geometry, material, solid] of [[roadFloor(), stones, true], [terrace(), stones, true], [saltFloor(), salt, true], [ruts(), salt, false]] as const) {
+    for (const [geometry, material, solid] of [[await paced(roadFloor), stones, true], [await paced(terrace), stones, true], [await saltFloor(), salt, true], [await paced(ruts), salt, false]] as const) {
       const floor = new THREE.Mesh(geometry, material); floor.receiveShadow = true; self.group.add(floor);
-      if (solid) self.stop(RAPIER.ColliderDesc.trimesh(Float32Array.from(geometry.attributes.position.array), Uint32Array.from(geometry.index!.array), RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(0.9));
+      if (solid) await self.pave(geometry.attributes.position.array, geometry.index!.array);
     }
     const ship = new THREE.Vector3(CARGO.x, CARGO.keel, CARGO.z), zero = new THREE.Vector3(), set = (name: string, at: THREE.Vector3, yaw: number, options = {}) => self.part(`harbour.${name}`, at, yaw, options).catch((error) => console.warn(name, error));
     const { office, winch, planted, front, back } = SPOTS, on = ({ x, z }: { x: number; z: number }, y = QUAY) => new THREE.Vector3(x, y, z);
@@ -131,7 +132,7 @@ export class Harbour extends Ensemble {
   private async bed(): Promise<void> {
     let seed = 9; const dice = () => (seed = (seed * 16807) % 2147483647) / 2147483647, between = (a: number, b: number) => a + (b - a) * dice();
     const place = (x: number, z: number, yaw: number, size = 1, y = bedLevel(x, z)) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, yaw), new THREE.Vector3(size, size, size));
-    const free = (x: number, z: number, wide: number) => quayEdge(x, z) > wide && shelfEdge(x, z) > wide && !WAY.locate(x, z, 5 + wide) && Math.hypot(x - SCHOOL.x, z - SCHOOL.z) > 13 + wide && Math.hypot(x - LANDING.x, z - LANDING.z) > 12 + wide && Math.hypot(x - VASES.x, z - VASES.z) > 9 + wide && Math.hypot(x - LANE.x, z - LANE.z) > 19 + wide && !LOW_HOUSES.some(([hx, hz]) => Math.hypot(x - hx, z - hz) < 6 + wide);
+    const free = (x: number, z: number, wide: number) => quayEdge(x, z) > wide && shelfEdge(x, z) > wide && ![0, 1, 2, 3, 4].some((k) => trodden(x + 2.4 * Math.sin(k * 1.57) * +(k > 0), z + 2.4 * Math.cos(k * 1.57) * +(k > 0)) > 0) && !WAY.locate(x, z, 5 + wide) && Math.hypot(x - SCHOOL.x, z - SCHOOL.z) > 13 + wide && Math.hypot(x - LANDING.x, z - LANDING.z) > 12 + wide && Math.hypot(x - VASES.x, z - VASES.z) > 9 + wide && Math.hypot(x - LANE.x, z - LANE.z) > 19 + wide && !LOW_HOUSES.some(([hx, hz]) => Math.hypot(x - hx, z - hz) < 6 + wide);
     const boats: THREE.Matrix4[][] = [[], [], [], []];
     // Sheltered from the west by the quay, they lie as the last tide left them: all toward the sea.
     for (const [k, x, z, yaw, size] of WRECKS) boats[k].push(place(x, z, yaw, size));

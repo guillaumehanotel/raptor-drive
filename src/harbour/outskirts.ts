@@ -133,17 +133,27 @@ export function hut(b: Builder, k: number): void {
 
 // --- The root -----------------------------------------------------------------------------------------------------
 
-/** A root of the first garden, that came back looking for the sea and went through the ship. Frame of the cargo. Somebody nailed steps on it. */
-export function root(b: Builder, ground: number): void {
+/** A root of the first garden, that came back looking for the sea and went through the ship. Frame of the cargo. Somebody built a deck beside it. */
+export function root(b: Builder, ground: number, bank: number): void {
   const line: P3[] = [[96, ground - 1.2, 31], [94, ground + 0.6, 26.5], [91.5, ground + 3.4, 21.5], [89, ground + 7.6, 16.8], [87, ground + 12, 13.6], [85.4, ground + 14.8, 10.4], [84.4, ground + 16.2, 7]], bark: Look = { color: 0xa8784e, kind: 'wood', wear: 0.3 };
   const along = (t: number): P3 => { const k = Math.min(line.length - 1.001, t * (line.length - 1)), i = Math.floor(k), f = k - i, g = f * f * (3 - 2 * f) * 0.3 + f * 0.7; return [0, 1, 2].map((c) => lerp(line[i][c], line[i + 1][c], g)) as P3; };
   const n = 26, points = Array.from({ length: n + 1 }, (_, k) => along(k / n));
   for (let s = 0; s < 5; s++) { const turn = (s / 5) * TAU; b.tube(points.map(([x, y, z], k): P3 => { const a = turn + k * 0.16, r = lerp(1.1, 0.55, k / n); return [x + Math.cos(a) * r, y + Math.sin(a) * r * 0.8, z + Math.sin(a) * r * 0.4]; }), (t) => lerp(0.85, 0.45, t) * (1 + 0.1 * Math.sin(t * 40 + s)), 10, { ...bark, color: tinted(b, bark.color, 0.1) }); }
-  for (const [k, dx, dy, dz] of [[3, 5, 1, 5], [5, -5.5, -1.5, 5], [9, 5, 4.6, 3.4], [16, -3.4, 3, 4.6]]) { const [x, y, z] = points[k]; b.tube([[x, y, z], [x + dx * 0.4, y + dy * 0.7, z + dz * 0.45], [x + dx * 0.8, y + dy * 0.8, z + dz * 0.8], [x + dx, y + dy - 0.5, z + dz]], (t) => 0.5 * (1 - t) + 0.05, 8, bark); }
+  for (const [k, dx, dy, dz] of [[3, 5, -0.5, 5], [5, -5.5, -1.5, 5], [9, 5, 4.6, 3.4], [16, -3.4, 3, 4.6]]) { const [x, y, z] = points[k]; b.tube([[x, y, z], [x + dx * 0.4, y + dy * 0.7, z + dz * 0.45], [x + dx * 0.8, y + dy * 0.8, z + dz * 0.8], [x + dx, y + dy - 0.5, z + dz]], (t) => 0.5 * (1 - t) + 0.05, 8, bark); }
   // The torn lips of the hull, and the ramp.
   b.at([85.8, ground + 14.4, 11.2], 0, () => { for (let k = 0; k < 9; k++) { const a = (k / 9) * TAU; b.sheet((u, v) => { const r = 1.5 + u * 1.1, t = a + (v - 0.5) * 0.62 * (1 - u * 0.7); return [Math.cos(t) * r, Math.sin(t) * r, 0.1 + (1 - u) * (0.9 + 0.3 * Math.sin(k * 5))]; }, 3, 3, 0.05, { color: tinted(b, 0x8a3a2c, 0.1), kind: 'metal', wear: 0.6 }); } });
-  for (let k = 3; k < 21; k++) { const [x, y, z] = points[k], [px, , pz] = points[k + 1]; b.at([x, y + lerp(1.75, 0.95, k / n), z], Math.atan2(px - x, pz - z), () => b.box(1.7, 0.08, 0.62, { ...WOOD, color: tinted(b, 0x9a6a44, 0.12), bevel: 0.012 }), 0.0); }
-  fence(b, [3, 6, 9, 12, 15, 18, 20].map((k): P3 => { const [x, y, z] = points[k]; return [x + 0.95, y + lerp(1.75, 0.95, k / n), z + 0.2]; }), 0.9, WOOD);
-  for (const k of [6, 13]) { const [x, y, z] = points[k]; b.at([x + 1, y + lerp(1.75, 0.95, k / n) + 1.4, z + 0.2], 0, () => shipLamp(b, 1.2, 1.1, 7)); }
-  b.at([95, ground, 28], 0, () => drift(b, 9, 5, 0.9, 8));
+  // Too steep to be walked on: a gangway of boards goes up beside it, to a deck from which one sees the whole bed of the sea.
+  const HIGH = bank + 2.7 - ground, from: P3 = [97.6, bank - 0.06, 34.8], to: P3 = [93.5, ground + HIGH, 19.6], long = Math.hypot(to[0] - from[0], to[2] - from[2]), out: P3 = [-(to[2] - from[2]) / long, 0, (to[0] - from[0]) / long], ramp = (t: number, off = 0, up = 0): P3 => [lerp(from[0], to[0], t) + out[0] * off, lerp(from[1], to[1], t) + up, lerp(from[2], to[2], t) + out[2] * off], plank: Look = { color: 0x9a6a44, kind: 'wood', wear: 0.3 };
+  b.sheet((u, v) => ramp(v, (0.5 - u) * 1.7, -0.02), 1, 10, 0.07, { ...plank, color: 0x74492e });
+  for (let k = 0; k < 46; k++) { const t = (k + 0.5) / 46, half = 0.86 + b.between(-0.05, 0.08); b.tube([ramp(t, -half, 0.0), ramp(t, half, 0.0)], 0.035, 4, { ...plank, color: tinted(b, plank.color, 0.14), ghost: true }); }
+  for (const s of [-0.78, 0.78]) { balk(b, ramp(0, s, -0.16), ramp(1, s, -0.16), 0.14, 0.2, { ...plank, color: 0x6b4630, ghost: true }); for (const t of [0.3, 0.55, 0.8]) { const [x, y, z] = ramp(t, s, -0.2); balk(b, [x + s * 0.3, ground - 0.4, z], [x, y, z], 0.16, 0.16, { ...plank, color: 0x6b4630 }); } fence(b, [0.16, 0.3, 0.44, 0.58, 0.72, 0.86, 0.99].map((t) => ramp(t, s * 1.06)), 0.9, WOOD); }
+  b.at([to[0] + 0.3, ground + HIGH, to[2] - 1.75], 0, () => {
+    b.at([0, -0.09, 0], 0, () => b.box(4.2, 0.1, 3.7, { ...plank, color: 0x74492e }));
+    for (let k = 0; k < 15; k++) b.at([-1.96 + k * 0.28, 0.0, 0], b.between(-0.01, 0.01), () => b.box(0.25, 0.035, 3.7 + b.between(-0.08, 0.16), { ...plank, color: tinted(b, plank.color, 0.14), bevel: 0.008, ghost: true }));
+    for (const x of [-1.9, 1.9]) for (const z of [-1.65, 1.65]) balk(b, [x * 1.12, -HIGH - 0.4, z * 1.12], [x, -0.05, z], 0.2, 0.2, { ...plank, color: 0x6b4630 });
+    for (const s of [-1, 1]) balk(b, [s * 1.95, -HIGH + 0.5, 1.72 * s], [-s * 1.95, -0.3, 1.72 * s], 0.1, 0.14, { ...plank, color: 0x6b4630, ghost: true });
+    fence(b, [[1.4, 0.02, 1.78], [2.02, 0.02, 1.78], [2.02, 0.02, 0.6], [2.02, 0.02, -0.6], [2.02, 0.02, -1.78], [0.7, 0.02, -1.78], [-0.7, 0.02, -1.78], [-2.02, 0.02, -1.78], [-2.02, 0.02, -0.6], [-2.02, 0.02, 0.6], [-2.02, 0.02, 1.78], [-1.3, 0.02, 1.78]], 0.95, WOOD);
+    b.at([1.4, 0.02, -1.2], 0, () => { b.at([0, 0.38, 0], 0, () => b.box(0.9, 0.07, 0.4, { ...WOOD, bevel: 0.015 })); for (const s of [-0.35, 0.35]) b.at([s, 0, 0], 0, () => b.box(0.09, 0.38, 0.32, { ...WOOD, bevel: 0.012 })); });
+    balk(b, [2.02, 0, 1.78], [2.02, 2.5, 1.78], 0.13, 0.13, WOOD); b.at([2.02, 2.35, 1.6], 0, () => shipLamp(b, 1.2, 1.1, 7)); balk(b, [-2.02, 0, -1.78], [-2.02, 2.5, -1.78], 0.13, 0.13, WOOD); b.at([-2.02, 2.35, -1.6], 0, () => shipLamp(b, 1.2, 1.1, 7));
+  });
 }

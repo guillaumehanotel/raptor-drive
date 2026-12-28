@@ -6,6 +6,8 @@ export const ROOMS = { a: [29.4, 5.0], b: [33.8, 2.3], c: [38.2, 5.3], d: [42.6,
 export const FLANK_FOLK: Dweller[] = [
   { who: 'aubergine', at: [ROOMS.a[0] + 0.3, ROOMS.a[1], 14.1], act: 'watch', face: 0.3 }, { who: 'leek', at: [ROOMS.a[0] - 1.2, ROOMS.a[1], 13.9], act: 'knead', face: 0.8 },
   { who: 'onion', at: [ROOMS.c[0] + 0.9, ROOMS.c[1], 13.9], act: 'water', holds: 'watering', face: 0.7 }, { who: 'pear', at: [ROOMS.d[0] + 1.2, ROOMS.d[1], 14.2], act: 'carry', holds: 'crate', face: -0.5 },
+  // On the deck beside the root: she comes to see whether the sea is back.
+  { who: 'beet', at: [92.9, -2.24, 18.6], act: 'watch', face: 0.5, size: 1.05 },
 ];
 
 /** Frame of the winch: at the crank, in profile, both hands on it. */

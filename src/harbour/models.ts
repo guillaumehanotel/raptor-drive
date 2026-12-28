@@ -23,7 +23,7 @@ export const MODELS: Record<string, () => Promise<Source>> = {
   'harbour.bank-0': both((b) => bank(b, 0)), 'harbour.bank-1': both((b) => bank(b, 1)),
   'harbour.crane': both((b) => crane(b)), 'harbour.light-ship': both(lightShip), 'harbour.lighthouse': both(lighthouse),
   'harbour.school': both(school), 'harbour.vases': both(vases), 'harbour.lane-a': both(rowA), 'harbour.lane-b': both(rowB),
-  'harbour.tug': both(tug), 'harbour.bridge': both(bridge), 'harbour.nets': both(nets), 'harbour.ribs': both(ribs), 'harbour.posts': both(posts), 'harbour.root': both((b) => root(b, bedLevel(...aboard(93, 26)) - CARGO.keel)),
+  'harbour.tug': both(tug), 'harbour.bridge': both(bridge), 'harbour.nets': both(nets), 'harbour.ribs': both(ribs), 'harbour.posts': both(posts), 'harbour.root': both((b) => root(b, bedLevel(...aboard(93, 26)) - CARGO.keel, bedLevel(...aboard(97.6, 35)) - CARGO.keel)),
   ...Object.fromEntries([0, 1, 2, 3].map((k) => [`harbour.wreck-${k}`, crowd((b) => wreck(b, k))])), ...Object.fromEntries([0, 1, 2].map((k) => [`harbour.low-${k}`, crowd((b) => lowHouse(b, k))])),
   'harbour.pier': crowd((b) => pier(b)), 'harbour.hut-0': crowd((b) => hut(b, 0)), 'harbour.hut-1': crowd((b) => hut(b, 1)),
 };
