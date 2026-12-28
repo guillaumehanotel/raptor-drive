@@ -49,6 +49,7 @@ const WALK_KEYS = {
   fire: ['KeyJ'], // and the mouse, which belongs to Pete
 };
 const DOOR_KEY = 'KeyX';
+const WAYS = new Set([...DRIVE_KEYS.throttle, ...DRIVE_KEYS.reverse, ...DRIVE_KEYS.left, ...DRIVE_KEYS.right]);
 const held = new Set([...Object.values(DRIVE_KEYS).flat(), ...Object.values(WALK_KEYS).flat(), RADIO_KEY, DOOR_KEY]);
 export const DOOR_HOLD = 0.35; // s the button of the gamepad is held to open the door: a short press puts the vehicle back
 
@@ -72,6 +73,8 @@ export class Controls {
   private doorServed = false;
   /** On a QWERTY keyboard, Ctrl and the key that walks forward close the tab. The first press of that key tells. */
   ctrlSafe = true;
+  /** Adventure: getting out, the directions held go on counting. */
+  fluid = false;
   /** The menu is open: it has the keys and the buttons. */
   enabled = false;
   /** The large map, the help, the pause or the photo mode is open: same thing, for a moment. */
@@ -127,9 +130,12 @@ export class Controls {
 
   /** Pete gets in or out: what is held was meant for the other one, and waits to be let go. */
   hush(): void {
-    this.release([...this.down, ...this.stale]);
-    this.pad.hush();
-    this.touch.release();
+    // Thrown out at full speed, the thumb stays on the stick: it moves him at once.
+    const on = this.fluid && this.afoot, kept = on ? [...this.down].filter((code) => WAYS.has(code)) : [];
+    this.release([...this.down, ...this.stale].filter((code) => !kept.includes(code)));
+    for (const code of kept) this.down.add(code);
+    this.pad.hush(on);
+    this.touch.release(on);
     this.doorServed = true;
   }
 

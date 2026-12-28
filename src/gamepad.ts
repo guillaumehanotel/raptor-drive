@@ -62,11 +62,12 @@ export class XboxPad {
   private stickMuted = false;
   private doorSince = 0;
 
-  hush(): void {
+  /** `stick`: it goes on counting. */
+  hush(stick = false): void {
     for (const button of this.before) this.muted.add(button);
     if (this.throttle) this.muted.add(BUTTON.RT);
     if (this.brake) this.muted.add(BUTTON.LT);
-    this.stickMuted = Math.hypot(this.stick.x, this.stick.y) > 0.05;
+    this.stickMuted = !stick && Math.hypot(this.stick.x, this.stick.y) > 0.05;
     this.doorSince = 0;
   }
 

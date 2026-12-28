@@ -6,6 +6,8 @@ export interface Road {
   points: THREE.Vector3[];
   /** False: a bridge is still folded, nothing can come by there. */
   open?(): boolean;
+  /** Where it does not stop, for him who waits on the bank: a bridge. */
+  through?(x: number, z: number): boolean;
   /** Where it is put back, out of sight, if it lies at the bottom of something. */
   garage?: { at: THREE.Vector3; heading: number };
 }
@@ -18,6 +20,7 @@ export class Recall {
   onArrive: () => void = () => {};
   private readonly roads: Road[] = [];
   private way: THREE.Vector3[] = [];
+  private through: Road['through'];
   private leg = 0;
   private still = 0;
   private readonly spare = new THREE.Vector3();
@@ -40,7 +43,7 @@ export class Recall {
     const { hero, vehicle } = this.arena, at = hero.position, body = this.spare.copy(vehicle.chassis.translation() as THREE.Vector3);
     if (body.distanceTo(at) < 9) return false;
     let shut = false;
-    for (const { points, open, garage } of this.roads) {
+    for (const { points, open, garage, through } of this.roads) {
       const to = this.closest(points, at);
       if (to.far > 26) continue;
       if (open && !open()) { shut = true; continue; }
@@ -55,6 +58,7 @@ export class Recall {
       }
       const forth = to.index > from.index || (to.index === from.index && points[to.index].distanceTo(to.at) > points[to.index].distanceTo(from.at));
       this.way = [from.at, ...(forth ? points.slice(from.index + 1, to.index + 1) : points.slice(to.index + 1, from.index + 1).reverse()), to.at];
+      this.through = through;
       this.leg = 0;
       this.still = 0;
       this.coming = true;
@@ -72,7 +76,7 @@ export class Recall {
 
   private drive(input: { throttle: number; reverse: number; steer: number; handbrake: boolean; boost: boolean }, dt: number): boolean {
     const { arena: { vehicle, hero }, way, spare } = this, at = vehicle.chassis.translation(), v = vehicle.chassis.linvel(), speed = Math.hypot(v.x, v.z), end = way[way.length - 1];
-    const left = Math.hypot(end.x - at.x, end.z - at.z), him = Math.hypot(hero.position.x - at.x, hero.position.z - at.z);
+    const left = Math.hypot(end.x - at.x, end.z - at.z), him = this.through?.(at.x, at.z) ? 99 : Math.hypot(hero.position.x - at.x, hero.position.z - at.z);
     this.still = speed < 0.6 ? this.still + dt : 0;
     Object.assign(input, { throttle: 0, reverse: 0, steer: 0, handbrake: false, boost: false });
     if (left < 3 || him < DRIVE.stop || this.still > DRIVE.stuck) {

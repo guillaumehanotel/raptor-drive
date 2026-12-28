@@ -33,6 +33,7 @@ export interface Kit {
 /** Everything Pete can do on foot, in an arena: one call for a town, a lab or the game. */
 export async function outfit(arena: Arena, { quarry = null, damp, foes: kinds = [] }: KitOptions = {}): Promise<Kit> {
   const belt = new Belt(arena, quarry), grapple = new Grapple(belt), winch = new Winch(belt), carry = new Carry(belt), climb = new Climb(arena), quills = new Quills(belt);
+  arena.controls.fluid = true;
   const health = new Health(arena, { damp }), agility = new Agility(arena), recall = new Recall(arena), things = new Things(arena, { belt, carry, winch, health });
   const foes = quarry && kinds.length ? await Foes.load(arena, quarry, health, kinds) : null;
   if (foes) {

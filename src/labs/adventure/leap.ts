@@ -111,7 +111,7 @@ export class Leap {
     ];
     for (const one of this.bridges) stage.ground.decks.push(one.deck);
     this.disc = switchAt(kit, { at: at(DISC.x, DISC.z), heading: Math.atan2(TOWER.x - DISC.x, TOWER.z - DISC.z), high: DISC.high, radius: 0.85, onSwitch: () => { for (const one of this.bridges) one.unfold(); this.go('whistle'); } });
-    kit.recall.road({ points: [at(0, -150), at(0, -10), at(0, CANYON.near + 0.5), at(0, CANYON.isle), at(0, 60), at(0, CANYON.back), at(0, CANYON.far), at(0, 180)], open: () => this.bridges[0].across, garage: { at: at(0, -52), heading: 0 } });
+    kit.recall.road({ points: [at(0, -150), at(0, -10), at(0, CANYON.near + 0.5), at(0, CANYON.isle), at(0, 60), at(0, CANYON.back), at(0, CANYON.far), at(0, 180)], open: () => this.bridges[0].across, through: (_, z) => (z > CANYON.near - 6 && z < CANYON.isle + 7) || (z > CANYON.back - 3 && z < CANYON.far + 6), garage: { at: at(0, -52), heading: 0 } });
     this.clock = new Clock('jpl-tools.leap');
     this.goal = new Objective(stage);
     stage.add({ after: (dt) => this.after(dt), update: () => this.clock.draw(this.on && this.step !== 'ride') });

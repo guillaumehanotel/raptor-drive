@@ -108,16 +108,16 @@ export class TouchControls {
     window.addEventListener('blur', () => this.release());
   }
 
-  /** Lifts every finger: they have to be put down again to count. */
-  release(): void {
+  /** Lifts every finger: they have to be put down again to count. `keep`: but the one on the stick. */
+  release(keep = false): void {
     if (!this.stick && !this.feet.size && !this.eyes.size && !this.fingers.size) return;
-    this.stick = null;
+    if (!keep) this.stick = null;
     this.fingers.clear();
     this.holdMoves();
     this.feet.clear();
     this.eyes.clear();
     this.look.x = this.look.y = 0;
-    this.drawStick(0, 0);
+    if (!keep) this.drawStick(0, 0);
     this.press();
   }
 
