@@ -3,7 +3,7 @@ import { SKINS } from '../architecture/skins';
 import { CLOUDS, CLOUD_SHADE_GLSL } from '../clouds';
 import { dimSun, SUN_HOUR } from '../ground';
 import { linkSky } from '../sky';
-import { RELIEF_GLSL, STRATA_GLSL, type Atlas } from './ground';
+import { RELIEF_GLSL, STRATA_GLSL, TOWN_NIGHT, TOWN_NIGHT_GLSL, type Atlas } from './ground';
 import { KINDS } from './plan';
 import type { Line, RoadMap } from './roads';
 
@@ -26,11 +26,13 @@ function strip(road: Line, first: number, last: number): THREE.BufferGeometry {
   const rows = last - first + 1, position = new Float32Array(rows * 6), normal = new Float32Array(rows * 6), lane = new Float32Array(rows * 8), index: number[] = [], wide = road.half + SKIRT, kind = KINDS.indexOf(road.kind);
   for (let r = 0; r < rows; r++) {
     const k = first + r, a = Math.max(0, k - 1), b = Math.min(road.count - 1, k + 1), dx = road.x[b] - road.x[a], dz = road.z[b] - road.z[a], long = Math.hypot(dx, dz) || 1, sx = -dz / long, sz = dx / long, rise = (road.y[b] - road.y[a]) / long, up = 1 / Math.hypot(1, rise);
+    // (The share of its tar that is gone travels with the kind.)
+    const lost = road.plan.sand === undefined ? 0 : Math.min(1, Math.max(0, 1 - (road.s[road.count - 1] - road.s[k] - road.plan.sand) / 34));
     for (const side of [0, 1]) {
       const off = side ? wide : -wide, v = r * 2 + side;
       position.set([road.x[k] + sx * off, road.y[k], road.z[k] + sz * off], v * 3);
       normal.set([(-dx / long) * rise * up, up, (-dz / long) * rise * up], v * 3);
-      lane.set([road.s[k], off, kind, road.half], v * 4);
+      lane.set([road.s[k], off, kind + 0.45 * lost, road.half], v * 4);
     }
     if (r) { const v = r * 2; index.push(v - 2, v - 1, v, v, v - 1, v + 1); }
   }
@@ -47,7 +49,7 @@ function tar({ light }: Atlas): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   material.onBeforeCompile = (shader) => {
     linkSky(shader);
-    Object.assign(shader.uniforms, CLOUDS, { uSunHour: SUN_HOUR, uRelief: { value: light }, uTone: SKINS.uTone, uForm: SKINS.uForm });
+    Object.assign(shader.uniforms, CLOUDS, { uSunHour: SUN_HOUR, uRelief: { value: light }, uTone: SKINS.uTone, uForm: SKINS.uForm }, TOWN_NIGHT);
     shader.vertexShader = `attribute vec4 lane;\nvarying vec4 vLane;\nvarying vec3 vAt;\nvarying float vCloud;\n${CLOUD_SHADE_GLSL}\n${shader.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
       vLane = lane;
       vAt = position;
@@ -57,6 +59,7 @@ function tar({ light }: Atlas): THREE.MeshLambertMaterial {
       gl_Position = projectionMatrix * mvPosition;`);
     shader.fragmentShader = dimSun(`varying vec4 vLane;\nvarying vec3 vAt;\nvarying float vCloud;
       uniform highp sampler2DArray uTone, uForm;
+      uniform vec3 uTownFill, uTown;
       float lit;
       ${STRATA_GLSL}\n${RELIEF_GLSL}
       // Distance to the closest seam between plates, 0 on it.
@@ -67,7 +70,7 @@ function tar({ light }: Atlas): THREE.MeshLambertMaterial {
         return second - first;
       }
       ${shader.fragmentShader}`.replace('#include <color_fragment>', `
-      float away = length(vViewPosition), s = vLane.x, off = vLane.y, kind = vLane.z, halfWide = vLane.w, side = abs(off);
+      float away = length(vViewPosition), s = vLane.x, off = vLane.y, kind = floor(vLane.z + 0.5), gone = kind < 0.5 ? vLane.z / 0.45 : 0.0, halfWide = vLane.w, side = abs(off);
       vec4 relief = reliefAt(vAt.xz);
       lit = vCloud * mix(1.0, sunlit(4.0 + 16.0 * relief.xy), smoothstep(30.0, 90.0, away) * 0.92 + 0.08);
       float broad = cNoise(vAt.xz * 0.021), middle = cNoise(vAt.xz * 0.17), small = cNoise(vAt.xz * 1.3), pixel = fwidth(off), close = 1.0 - smoothstep(25.0, 110.0, away);
@@ -102,8 +105,11 @@ function tar({ light }: Atlas): THREE.MeshLambertMaterial {
         alpha = smoothstep(edge + 0.1 + pixel, edge - 0.1 - pixel, side);
         float sand = smoothstep(edge - 0.5 - drift, edge + 0.1, side + 0.5 * (small - 0.5)) * 0.85 + 0.32 * smoothstep(0.6, 0.85, broad) * smoothstep(0.35, 0.7, middle);
         alpha *= 1.0 - 0.8 * clamp(sand, 0.0, 1.0) * (0.75 + 0.5 * (earth.b - 0.5));
+        // Where it ends: first in patches, then nothing.
+        alpha *= smoothstep(gone - 0.12, gone + 0.12, 0.12 + 0.76 * (0.55 * middle + 0.3 * small + 0.3 * smoothstep(halfWide, 0.0, side)));
+        if (gone > 0.0) alpha *= smoothstep(1.0, 0.85, gone);
         // Loose stones and packed earth of the shoulder.
-        float shoulder = smoothstep(halfWide + 1.9, halfWide + 0.2, side + 1.1 * (middle - 0.5)) * 0.62;
+        float shoulder = smoothstep(halfWide + 1.9, halfWide + 0.2, side + 1.1 * (middle - 0.5)) * 0.62 * smoothstep(1.0, 0.6, gone);
         color = mix(vec3(0.42, 0.235, 0.14) * (0.8 + 0.8 * (earth.r - 0.5) * close + 0.2 * middle), color, alpha / max(0.001, alpha + (1.0 - alpha) * shoulder));
         lean.xz = mix(way * 0.9 * close, lean.xz, alpha);
         alpha = alpha + (1.0 - alpha) * shoulder;
@@ -123,7 +129,7 @@ function tar({ light }: Atlas): THREE.MeshLambertMaterial {
       color *= mix(vec3(0.5, 0.53, 0.62), vec3(1.0), smoothstep(0.25, 0.95, relief.z));
       diffuseColor = vec4(color, alpha);
       vec3 leaning = normalize(vec3(0.0, 1.0, 0.0) - lean);`).replace('#include <normal_fragment_maps>', `
-      normal = normalize(normal * faceDirection + (viewMatrix * vec4(leaning - vec3(0.0, 1.0, 0.0), 0.0)).xyz);`), 'lit');
+      normal = normalize(normal * faceDirection + (viewMatrix * vec4(leaning - vec3(0.0, 1.0, 0.0), 0.0)).xyz);`).replace('#include <lights_fragment_end>', TOWN_NIGHT_GLSL), 'lit');
   };
   return material;
 }

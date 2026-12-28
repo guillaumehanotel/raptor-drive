@@ -5,7 +5,7 @@ import type { Stage } from '../labs/stage';
 import { ThrongBumps } from '../quarter/bumps';
 import type { Ensemble } from '../quarter/ensemble';
 import { ESTATES } from './estates';
-import { GORGE_AIR } from './ground';
+import { GORGE_AIR, TOWN_NIGHT } from './ground';
 import type { Kit, Near } from './sites';
 
 /** Bytes given to the card in one image: more, and that image waits. */
@@ -93,7 +93,8 @@ class Settled implements Near {
     if (!this.wanted) return;
     town.watch(camera);
     own.live?.(dt, camera.position);
-    const { origin } = town;
+    const { origin } = town, reach = Math.hypot(camera.position.x - origin.x, camera.position.z - origin.z);
+    if (reach < 700 && town.mood.uniforms.uNightFill) { TOWN_NIGHT.uTownFill.value.copy(town.mood.uniforms.uNightFill.value); TOWN_NIGHT.uTown.value.set(origin.x, origin.z, 262); }
     passer.velocity.copy(focus).sub(origin).sub(passer.at).divideScalar(Math.max(dt, 1e-3));
     passer.at.copy(focus).sub(origin);
     passer.driving = stage.mode === 'drive';

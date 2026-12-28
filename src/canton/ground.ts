@@ -179,6 +179,10 @@ export const RELIEF_GLSL = `
 
 /** The air of the gorge, over the ground one sees from inside it: the uniforms of Echo (src/cliff/echo.ts), filled in by the town while one is there. */
 export const GORGE_AIR = { uAirBase: { value: 0 }, uAirShare: { value: 0 }, uAir: { value: new THREE.Color() }, uAirHigh: { value: new THREE.Color() }, uAirSun: { value: new THREE.Color() }, uSunWay: { value: new THREE.Vector3(0, 1, 0) } };
+/** What the sky of a town adds to the night, over the land around it: the same as on its own floors, or their edge is seen. `uTown`: x, z, m to its last house. */
+export const TOWN_NIGHT = { uTownFill: { value: new THREE.Vector3() }, uTown: { value: new THREE.Vector3(0, 0, 1) } };
+export const TOWN_NIGHT_GLSL = `#include <lights_fragment_end>
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * uTownFill * (1.0 - smoothstep(uTown.z, uTown.z + 330.0, distance(vAt.xz, uTown.xy)));`;
 const AIR_GLSL = `
   if (uAirShare > 0.0) {
     vec3 airWay = vAt - cameraPosition;
@@ -192,7 +196,7 @@ function landMaterial({ slope, light }: Atlas): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial();
   material.onBeforeCompile = (shader) => {
     linkSky(shader);
-    Object.assign(shader.uniforms, CLOUDS, { uSunHour: SUN_HOUR, uRelief: { value: light }, uSlope: { value: slope }, uTone: SKINS.uTone, uForm: SKINS.uForm }, GORGE_AIR);
+    Object.assign(shader.uniforms, CLOUDS, { uSunHour: SUN_HOUR, uRelief: { value: light }, uSlope: { value: slope }, uTone: SKINS.uTone, uForm: SKINS.uForm }, GORGE_AIR, TOWN_NIGHT);
     shader.vertexShader = `attribute vec4 loose, stone;\nvarying vec4 vLoose, vStone;\nvarying vec3 vAt, vUp;\nvarying float vCloud;\n${CLOUD_SHADE_GLSL}\n${shader.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
       vLoose = vec4(loose.rgb * loose.rgb, loose.a);
       vStone = vec4(stone.rgb * stone.rgb, stone.a);
@@ -202,7 +206,7 @@ function landMaterial({ slope, light }: Atlas): THREE.MeshLambertMaterial {
     shader.fragmentShader = dimSun(`varying vec4 vLoose, vStone;\nvarying vec3 vAt, vUp;\nvarying float vCloud;
       uniform sampler2D uSlope;
       uniform float uAirBase, uAirShare;
-      uniform vec3 uAir, uAirHigh, uAirSun, uSunWay;
+      uniform vec3 uAir, uAirHigh, uAirSun, uSunWay, uTownFill, uTown;
       uniform highp sampler2DArray uTone, uForm;
       float lit;
       ${STRATA_GLSL}\n${RELIEF_GLSL}\n${shader.fragmentShader}`.replace('#include <color_fragment>', `
@@ -261,7 +265,7 @@ function landMaterial({ slope, light }: Atlas): THREE.MeshLambertMaterial {
       color *= mix(vec3(0.5, 0.53, 0.62), vec3(1.0), smoothstep(0.25, 0.95, relief.z));
       diffuseColor.rgb = color;
       vec3 leaning = normalize(up - lean + up * dot(up, lean));`).replace('#include <normal_fragment_maps>', `
-      normal = normalize((viewMatrix * vec4(leaning, 0.0)).xyz);`).replace('#include <opaque_fragment>', AIR_GLSL), 'lit');
+      normal = normalize((viewMatrix * vec4(leaning, 0.0)).xyz);`).replace('#include <lights_fragment_end>', TOWN_NIGHT_GLSL).replace('#include <opaque_fragment>', AIR_GLSL), 'lit');
   };
   return material;
 }
