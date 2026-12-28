@@ -151,7 +151,8 @@ export class Person {
   readonly cast: ReturnType<typeof castOf>;
   /** Width and height of theirs, for the usual ones. */
   readonly build: readonly [wide: number, tall: number];
-  readonly bow: number;
+  /** Rad. Whoever wakes up straightens it. */
+  bow: number;
   /** Who they are with, if anybody: looked for now and then. */
   mate: Person | null = null;
   /** Drawn at the last image; seconds lived since then. */

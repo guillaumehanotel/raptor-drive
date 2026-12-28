@@ -7,8 +7,8 @@ import type { Prop, Props } from './set';
 const SEAT = new THREE.Vector3(-0.4, 1.12, -0.12), WINDOW = new THREE.Vector3(-0.86, 1.36, -0.02);
 /** Rad: on the seat, his face to whoever drives. */
 const TURNED = 0.95;
-/** m/s² that wake him: a bend taken fast, a hole, a wall. What he keeps of it, and how fast he forgets, 1/s. */
-const QUIET = 7, STIR = 0.0028, CALM = 0.011;
+/** m/s² that wake him: a bend taken fast, a hole, a wall. What he keeps of it, and how fast he forgets, 1/s. The trembling of a road is nothing to him: only what lasts, SOFT in 1/s, moves him. */
+const QUIET = 8, STIR = 0.0034, CALM = 0.017, SOFT = 9;
 /** From which he makes bubbles, then comes out of his jar, then of the window. */
 export const BUBBLES = 0.22, OVERFLOW = 0.62, WINDOWED = 1.25, MOST = 1.8;
 const SAYS: readonly string[] = ['Blup.', 'Blup ?', '… Blup.', 'Blup, blup.'];
@@ -19,6 +19,7 @@ export class Jar {
   unrest = 0;
   /** Of the dough that is out: it does not go back in. */
   risen = 0;
+  /** The speed as he feels it, a little late. */
   private readonly before = new THREE.Vector3();
   private readonly after3 = new THREE.Vector3();
   private readonly mid = new THREE.Vector3();
@@ -42,8 +43,8 @@ export class Jar {
   /** At each step of the physics, on the seat only. */
   shake(dt: number): void {
     const { chassis } = this.stage.vehicle, v = chassis.linvel(), now = this.after3.set(v.x, v.y, v.z);
-    if (this.known) { const force = now.distanceTo(this.before) / dt; if (force > QUIET) this.unrest = Math.min(MOST, this.unrest + Math.min(force - QUIET, 60) * STIR * dt * 10); }
-    this.before.copy(now);
+    if (this.known) { const force = now.distanceTo(this.before) * SOFT; if (force > QUIET) this.unrest = Math.min(MOST, this.unrest + Math.min(force - QUIET, 60) * STIR * dt * 10); }
+    if (this.known) this.before.lerp(now, 1 - Math.exp(-SOFT * dt)); else this.before.copy(now);
     this.known = true;
   }
   /** After it was moved at once: that is no bend. */

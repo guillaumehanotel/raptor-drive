@@ -10,7 +10,7 @@ import type { Home } from '../../home/home';
 import type { Action } from '../../labs/actions';
 import type { Part } from '../../labs/contract';
 import type { Stage } from '../../labs/stage';
-import { onCue, type Memory, type PersonId, type Place } from '../../lore';
+import { onCue, WORDS, type Memory, type PersonId, type Place } from '../../lore';
 import type { Ensemble } from '../../quarter/ensemble';
 import type { Relay } from '../../relay';
 import { smoothstep } from '../../noise';
@@ -24,14 +24,19 @@ import { Phone } from './phone';
 import { FLOWER, ROAD, SIGHTS, STARTS, STEPS, STOPS, type Step, type Stop } from './plan';
 import { Scope } from './scope';
 import { type Prop, Props } from './set';
+import { Staging } from './staging';
 
 const RELAY = 'jpl-canton-relay';
 /** s without anything done at the relay before somebody says what is left to do. */
 const LOST = 50;
+/** s of ringing before the telephone is shown. */
+const DEAF = 16;
 /** s it takes the relay to come alive around him, and the first bread to be out. */
 const WAKES = 11;
 /** Rate of the hour: he leaves in the middle of the afternoon, and the water comes back with the evening. */
 const PACE = 0.4;
+/** The bread is brought round at nightfall, by lit windows, and not in the dark: the hour waits there for the last loaf. */
+const DUSK = 19.3;
 /** m: the yard of the garage is behind; the relay is all around. */
 const YARD = 46, COURT = 78;
 /** The crate of bread in the bed of the pickup, and the loaves in it: in the frame of its body. */
@@ -41,6 +46,9 @@ const LOW = 0.26;
 const UP = new THREE.Vector3(0, 1, 0);
 /** Who rings or speaks once the bread is delivered: the slip of client number one first. s at the wheel. */
 const CALLERS: readonly (readonly [Place, PersonId])[] = [['phone', 'mireille'], ['radio', 'vera'], ['phone', 'dede']], FIRST_CALL = 20, BETWEEN = 75;
+
+/** Long straight lines: a voice now and then, on the way there, and each one only once. m along the road, from the booth. */
+const ALONG: readonly (readonly [from: number, to: number, id: string])[] = [[-2300, -1500, 'radio.vera.gerard'], [-1050, -350, 'radio.vera.salt'], [1300, 2050, 'phone.dede.where']];
 
 type Batch = 'none' | 'sill' | 'arms' | 'truck';
 interface Start { step: Step; mode: 'walk' | 'drive'; x: number; z: number; heading: number; hour: number }
@@ -55,6 +63,7 @@ export class First implements Part {
   scope!: Scope;
   curtain: Curtain | null = null;
   readonly atlas: Atlas;
+  readonly staging: Staging;
   batch: Batch = 'none';
   /** The bread in his arms. */
   loaf = false;
@@ -111,6 +120,7 @@ export class First implements Part {
     this.memory = memoryOf(talk, stage);
     this.jar = jar;
     this.gaze = new Gaze(stage, () => !this.memory.teller.busy);
+    this.staging = new Staging(stage, canton.sites.get('trois-gouttes')!);
     this.atlas = new Atlas({ pose: () => ({ x: stage.focus.x, z: stage.focus.z, heading: stage.hero.out ? stage.hero.heading : stage.vehicle.drawnHeading }), onToggle: (open) => { stage.paused = open; }, sound: stage.sound }, save);
   }
 
@@ -222,7 +232,7 @@ export class First implements Part {
       void Phone.load(stage, props, garage.home, () => !this.talking).then((phone) => { this.phone = phone; phone.onAnswer = () => this.answer(); if (this.phase === 'call' || this.owed) phone.ring(true); });
       void props.load('socks').then((socks) => { garage.home.lay(socks.group, [0, 0, 0]); socks.group.visible = STEPS.indexOf(this.phase) < STEPS.indexOf('after'); this.socks = socks; });
     }
-    if (relay !== this.relay) { this.relay = relay; if (relay && this.phase === 'relay') this.guide(false); }
+    if (relay !== this.relay) { this.relay = relay; if (relay) relay.onMoment = (what) => this.staging.play(what); if (relay && this.phase === 'relay') this.guide(false); }
   }
   private socks: Prop | null = null;
   /** All the bread has gone; somebody has still to hear of it. */
@@ -236,9 +246,10 @@ export class First implements Part {
     this.cue('garage_parcel', 'phone', true);
     this.objective.set('Prendre le volant', this.stage.vehicle.body.position);
   }
-  private garage(): void {
+  private garage(dt: number): void {
     const { stage: { hero, vehicle }, phone, fromGarage } = this;
-    if (hero.out) return;
+    // The sound is enough, unless there is none: then it is shown.
+    if (hero.out) { if (phone?.ringing && (this.idle += dt) > DEAF) this.objective.set('Décrocher', phone.at); return; }
     // Nobody lifted it: it rings where he is.
     if (phone?.ringing && fromGarage > 24) { phone.ring(false); this.cue('garage_call', 'phone', true); this.cue('garage_parcel', 'phone', true); }
     if (!phone?.ringing) this.cue('garage_care', 'phone', true);
@@ -283,6 +294,9 @@ export class First implements Part {
     // Nothing to see, nothing said for a while, a straight line: he calls for batteries.
     const past = near.road === land.roads.line(ROAD) && near.s > this.boothAt + 420;
     if (!hero.out && past && this.quiet > 9 && Math.abs(vehicle.speed) > 12 && Math.abs(vehicle.chassis.angvel().y) < 0.12) this.cue('road_batteries');
+    if (hero.out || near.road !== land.roads.line(ROAD) || this.quiet < 9 || Math.abs(vehicle.speed) < 12) return;
+    const along = near.s - this.boothAt, next = ALONG.find(([from, to, id]) => along > from && along < to && !this.memory.known.includes(id)), word = next && WORDS.find(({ id }) => id === next[2]);
+    if (word) { this.memory.tell(word, false); this.quiet = 0; }
   }
   private readonly mark = new THREE.Vector3();
 
@@ -432,6 +446,7 @@ export class First implements Part {
     const { stage, props, phase: step } = this, { hero, vehicle } = stage;
     if ((this.slow -= dt) < 0) { this.slow = 0.5; this.find(); this.keep(); }
     this.quiet = this.talking ? 0 : this.quiet + dt;
+    { const { hour } = stage.daylight, late = step === 'after' || step === 'round'; stage.clock = late && hour >= DUSK && hour < DUSK + 1 ? 0 : PACE; }
     // He takes the wheel, he leaves it.
     if (hero.out !== this.wasOut) {
       this.wasOut = hero.out;
@@ -445,7 +460,7 @@ export class First implements Part {
     this.cough(dt);
     this.notice(dt);
     if (this.seated && (hero.out || this.fromGarage > 11)) { this.seated = false; stage.follow.inside = localStorage.getItem('raptor-drive:inside') === '1'; if (!hero.out) stage.follow.recenter(); }
-    if (step === 'call') this.garage();
+    if (step === 'call') this.garage(dt);
     else if (step === 'road') this.road(dt);
     else if (step === 'relay') this.court(dt);
     else if (step === 'after') { if (!hero.out && this.batch === 'truck') { this.cue('dede_after', 'phone', true); this.cue('dede_next', 'phone', true); this.enter('round'); } else this.goals(); }
@@ -458,6 +473,7 @@ export class First implements Part {
     this.scope.update(dt);
     this.look();
     this.carry(dt);
+    this.staging.shot.update(dt);
     props.update(dt);
     if (this.home) { const { home } = this, wanted = new Kept('garage').get<0 | 1 | 2>('state', 1); if (home.state !== wanted && this.fromGarage > 700) home.state = wanted; if (this.socks) this.socks.group.visible = home.state === 0; }
     if (this.unfold > 0 && !this.talking && (this.unfold -= dt) <= 0) void this.atlas.open();

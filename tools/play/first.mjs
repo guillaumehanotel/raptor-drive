@@ -1,5 +1,6 @@
 // « La première livraison » played from the telephone to the last loaf, with the keys and the mouse and nothing else: no teleport on the way, no forced state.
-//   node tools/play/first.mjs [http://address/] [part…] [--shots=dir] [--saves=dir] [--fresh]
+//   node tools/play/first.mjs [http://address/] [part…] [--shots=dir] [--saves=dir] [--fresh] [--film=s]
+// --film: with --shots, a picture every so many seconds besides the named ones, to look at what lies between two steps.
 // Parts, each under four minutes: garage road rise relay roof water jar bread town curtain home; then, only when named or with --all, what a clumsy player does: order stray hands. Each one leaves its save where the next one finds it (the page is loaded again in between, so what is kept is checked by the way);
 // a part whose save is missing, or --fresh, begins at the closest step the laboratory knows (?step=).
 // The page is only read: where he is, what is aimed, what he is asked, what is said.
@@ -29,8 +30,9 @@ const SEEN = () => {
 };
 const heard = [];
 const read = async () => { const now = await page.evaluate(SEEN); if (now.said && now.said !== heard.at(-1)) { heard.push(now.said); console.log(`         « ${now.said} »`); } return now; };
-const until = async (what, limit, each) => { const end = Date.now() + limit; for (;;) { const now = await read(); if (what(now)) return now; if (Date.now() > end) return null; if (each) await each(now); await wait(30); } };
 const picture = async (name) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png` }); };
+const film = +option('film', 0) * 1000; let last = 0;
+const until = async (what, limit, each) => { const end = Date.now() + limit; for (;;) { const now = await read(); if (what(now)) return now; if (Date.now() > end) return null; if (each) await each(now); if (film && Date.now() - last > film) { last = Date.now(); await page.screenshot({ path: `${shots}/film-${((last - start) / 1000).toFixed(0).padStart(4, '0')}.jpg`, quality: 80 }).catch(() => {}); } await wait(30); } };
 /** From the frame of a place to the world. */
 const frame = async (id) => { const { at, heading } = await page.evaluate((id) => { const s = __lab.canton.sites.get(id); return { at: s.at.toArray(), heading: s.heading }; }, id), s = Math.sin(heading), c = Math.cos(heading); return (x, z) => [at[0] + x * c + z * s, at[2] - x * s + z * c]; };
 

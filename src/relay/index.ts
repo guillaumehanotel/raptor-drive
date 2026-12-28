@@ -11,7 +11,7 @@ import { Memory, onCue, Teller, type PersonId } from '../lore';
 import { smoothstep } from '../noise';
 import { Wilted } from './wilted';
 import { CANAL, DEEP, PLACE, RADIUS, ROOF, world, type Site } from './site';
-import { Village } from './village';
+import { Village, WAKING } from './village';
 import { Stream } from './water';
 import { NOTICE } from './yard';
 import { letters } from '../stories/letters';
@@ -79,6 +79,8 @@ export class Relay implements Part {
   sand = 1;
   readonly talk: Talk;
   readonly objective: Objective;
+  /** Told when something happens here that is worth being looked at: the water at the mouth of the pipe, Fernand who opens his eyes, his jar under his hand, the whole place alive. */
+  onMoment: ((what: 'water' | 'baker' | 'starter' | 'alive') => void) | null = null;
   /** Lamps, 0..1. */
   power = 0;
   private drawnSand = 1;
@@ -103,6 +105,8 @@ export class Relay implements Part {
   private tied = true;
   private turning = 0;
   private evening = false;
+  /** s before the evening comes: Fernand first has a look at his jar. */
+  private pause = 0;
 
   constructor(private readonly arena: Arena, private readonly options: RelayOptions) {
     const { site, winch, belt } = options, { mood } = this, { at, heading } = site;
@@ -179,7 +183,7 @@ export class Relay implements Part {
     actions.add({ at: spots.valve, reach: 1.9, label: 'Tourner la vanne', hold: 1.6, ready: () => !this.work.valve, run: () => { this.work.valve = true; this.turning = 1; sound.play('latch', spots.valve, 0.8, 25, 0.6); this.changed(); } });
     actions.add({ at: spots.crates, reach: 2.4, label: 'Prendre le raccord', ready: () => this.work.part === 0, run: () => { this.work.part = 1; sound.play('latch', spots.crates, 0.6, 20, 1.2); this.tell('part_found'); this.changed(); } });
     actions.add({ at: spots.break, reach: 2.4, label: 'Poser le raccord', hold: 1.1, ready: () => this.work.part === 1, run: () => { this.work.part = 2; sound.play('latch', spots.break, 0.9, 25, 0.75); sound.play('thud', spots.break, 0.5, 25, 1.3); this.changed(); } });
-    actions.add({ at: spots.sill, reach: 2.5, label: 'Poser le bocal', ready: () => this.work.jar === 1, run: () => { this.work.jar = 2; sound.play('latch', spots.sill, 0.4, 20, 1.5); if (this.work.water) this.tell('baker_starter'); this.changed(); } });
+    actions.add({ at: spots.sill, reach: 2.5, label: 'Poser le bocal', ready: () => this.work.jar === 1, run: () => { this.work.jar = 2; sound.play('latch', spots.sill, 0.4, 20, 1.5); if (this.work.water) { this.greet(); } this.changed(); } });
     this.chat('fernand', 'baker', 'Parler à Fernand', 2, this.bakery(-0.8, 0.5, 1));
     this.chat('josette', 'mender', 'Parler à Josette', 3, world(this.options.site, [-5.6, 0.1], 0.6)); // she is on her ladder
     // Asked for, it goes before the cable of the bumper.
@@ -195,6 +199,7 @@ export class Relay implements Part {
     if (!word) return;
     if (this.options.memory) this.memory.tell(word, KEPT.has(cue)); else this.memory.teller.tell(word, KEPT.has(cue));
   }
+  private greet(): void { this.tell('baker_starter'); this.village.people.baker?.[0]?.suddenly('cheer', 1.9); this.onMoment?.('starter'); }
   /** Those who are awake answer when one speaks to them; when all was said, a wave. */
   private chat(who: PersonId, name: 'baker' | 'mender' | 'keeper', label: string, from: Renewal, at: THREE.Vector3): void {
     const there = (): Person | undefined => this.village.people[name]?.find((one) => one.life.present?.() !== false);
@@ -232,7 +237,7 @@ export class Relay implements Part {
 
   private enter(state: Renewal): void {
     this.state = state;
-    if (state === 3) { this.evening = true; this.tell('mender_awning'); this.tell('radio_news'); this.tell('baker_batch'); void this.village.light(); }
+    if (state === 3) { this.evening = true; this.pause = 4.6; this.tell('mender_awning'); this.tell('radio_news'); this.tell('baker_batch'); void this.village.light(); this.onMoment?.('alive'); }
     this.dress();
     this.options.onChange?.(state);
   }
@@ -357,7 +362,7 @@ export class Relay implements Part {
     u.uPower.value = Math.min(1, 0.22 + arena.daylight.night * 0.95) * this.power;
     this.sand = ease(this.sand, look.sand, 14);
     this.drift();
-    if (this.evening) { // the picture is finished at dusk
+    if (this.evening && (this.pause -= dt) < 0) { // the picture is finished at dusk
       const { daylight } = arena, left = 19.35 - daylight.hour;
       if (left > 0 && daylight.hour > 6) daylight.hour += Math.min(left, dt * 0.16); else this.evening = false;
     }
@@ -383,12 +388,12 @@ export class Relay implements Part {
       }
       if (this.options.foot && now(PATIENCE)) { this.tell('water_hint'); this.guide(); }
       this.stood = !this.options.foot || this.wading() ? this.stood + dt : 0;
-      if (this.flood > 5.6 && this.stood > 1.1) { this.flood = -1; this.stood = 0; work.water = true; stream.front.value = 0; this.memory.teller.hush(); this.tell('water_back'); this.keep(); this.guide(); sound.play('puddle-2', spots.spring, 1, 40, 0.8); }
+      if (this.flood > 5.6 && this.stood > 1.1) { this.flood = -1; this.stood = 0; work.water = true; stream.front.value = 0; this.memory.teller.hush(); this.tell('water_back'); this.keep(); this.guide(); this.onMoment?.('water'); sound.play('puddle-2', spots.spring, 1, 40, 0.8); }
     }
     if (stream.front.value >= 0 && stream.front.value < stream.long + 60) {
       const before = stream.front.value, now = stream.front.value = before + dt * FLOW * (before > stream.long ? 4 : 1), passed = (m: number) => before < m && now >= m;
       if (passed(9)) this.changed();
-      if (passed(24)) { this.tell('baker_wakes'); this.tell('baker_date'); }
+      if (passed(WAKING)) { this.tell('baker_wakes'); this.tell('baker_date'); if (work.jar === 2) this.tell('baker_starter'); this.onMoment?.('baker'); }
       if (passed(stream.long * 0.5) && work.jar === 2) this.changed();
     }
     stream.update(dt);
@@ -396,7 +401,7 @@ export class Relay implements Part {
 
     this.live(dt);
     village.front(stream.front.value);
-    village.live(dt, { sand: this.drawnSand, power: Math.min(1, 0.2 + arena.daylight.night * 0.95) });
+    village.live(dt, { sand: this.drawnSand, power: Math.min(1, 0.5 + arena.daylight.night * 0.65) });
     if (away < 170) { village.watch(arena.camera); village.crowd.update(dt, arena.camera, arena.daylight.hour, this.passer()); }
     if (!this.options.memory) this.memory.teller.update(dt);
     if (away < VIEW && !this.memory.teller.busy) this.stare(dt);

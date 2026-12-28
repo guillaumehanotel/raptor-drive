@@ -52,6 +52,8 @@ body.touch #touch-actions { right: var(--margin); }
 #lab-speed { position: fixed; right: 28px; bottom: 24px; font: 700 44px/1 var(--display); font-variant-numeric: tabular-nums; text-shadow: var(--shadow); }
 .touch #lab-speed { right: 50%; translate: 50%; bottom: 14px; font-size: 32px; }
 body.orbiting :is(#touch, #lab-speed, #prompt, #lab-action, #cylinder, #mark) { display: none; }
+/* A picture held for the player: only what is said stays (src/stories/post/shot.ts). */
+body.watching :is(#goal, #goal-mark, #water, #lab-speed, #prompt, #lab-action, #cylinder, #mark) { visibility: hidden; }
 
 /* The portal */
 #lab-page { position: fixed; inset: 0; overflow-y: auto; padding: clamp(20px, 4vw, 56px); background: var(--graphite); touch-action: pan-y; }

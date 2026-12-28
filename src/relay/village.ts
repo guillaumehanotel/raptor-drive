@@ -11,6 +11,7 @@ import { paced } from '../architecture/pace';
 import { Ensemble, fetchModel, type Part } from '../quarter/ensemble';
 import { reveal, start, unveil, type Reveal } from './reveal';
 import { along, CANAL, CANAL_LONG, lane, local, PLACE, RADIUS, shape, world, type Site } from './site';
+import { smoothstep } from '../noise';
 import { STAGES } from './life';
 import { RISE, STEPS, run } from './works';
 
@@ -23,12 +24,17 @@ const FIXED: readonly (readonly [name: string, corner: number, more?: { lit?: bo
   ['josette', 4], ['tall', 4], ['stairs', 5], ['low', 5], ['depot', 5], ['green', 5, { lit: false, solid: false }],
 ];
 type Stops = [x: number, z: number, y: number | null, face: number, act?: Act, time?: number, holds?: Thing][];
+/** Rad, how far Fernand has slumped over his counter; m along the canal, where the water wakes him. */
+const BOWED = 0.42;
+/** s after the place has come alive: he stays by his jar for a while, then goes back to his dough. */
+const SETTLED = 8;
+export const WAKING = 22;
 interface Dweller { who: Who; when: (s: Shown) => boolean; stops: Stops; size?: number; pace?: number; hours?: [number, number]; bow?: number; shut?: boolean; name?: 'baker' | 'mender' | 'keeper' }
 const bakery = (x: number, z: number): [number, number] => { const a = -0.14, [bx, bz] = PLACE.bakery; return [bx + x * Math.cos(a) + z * Math.sin(a), bz - x * Math.sin(a) + z * Math.cos(a)]; };
 const seat = run(STEPS[0][0] + 3.4), alive = (s: Shown) => s.state === 3, wet = (s: Shown) => s.state === 2 && s.front > 20, PI = Math.PI;
 const PEOPLE: readonly Dweller[] = [
-  { who: 'mushroom', name: 'baker', size: 1.12, when: (s) => s.state < 3 && s.front < 24, stops: [[...bakery(-0.72, -0.62), 0.6, -0.14, 'offer', 0]], bow: 0.42, shut: true },
-  { who: 'mushroom', name: 'baker', size: 1.12, when: (s) => s.state < 3 && s.front >= 24, stops: [[...bakery(-0.75, -0.72), 0.6, -0.14, 'offer', 0]] },
+  // Asleep on his sentence until the water is there: `rouse` lifts his head.
+  { who: 'mushroom', name: 'baker', size: 1.12, when: () => true, stops: [[...bakery(-0.72, -0.62), 0.6, -0.14, 'offer', 0]], bow: BOWED, shut: true },
   { who: 'mushroom', name: 'baker', size: 1.12, when: alive, pace: 0.55, stops: [[...bakery(-0.75, -0.72), 0.6, -0.14, 'serve', 16], [...bakery(0.3, -3.9), 0.04, PI - 0.14, 'knead', 7], [...bakery(-1.9, -0.72), 0.6, -0.1, 'talk', 9]] },
   { who: 'leek', name: 'mender', when: alive, stops: [[-5.7, -0.72, 1.42, PI, 'wrench', 0]] },
   // Gilbert counts, reads the notice again, and puts his feet in the water when it is warm.
@@ -179,7 +185,7 @@ export class Village extends Ensemble {
   /** `power`: that of the lamps at this hour, once they have all they need. */
   live(dt: number, { sand, power }: { sand: number; power: number }): void {
     if (!this.loaded) return;
-    const { shown, corners } = this; this.age += dt; this.wet.uFront.value = shown.front;
+    const { shown, corners } = this; this.age += dt; this.wet.uFront.value = shown.front; this.rouse(dt);
     corners.forEach((one, k) => { const ready = shown.front > CORNERS[k], full = shown.state === 3 && this.age > 0.6 + k * 1.5; one.power += THREE.MathUtils.clamp((ready ? (full ? 1 : 0.55) : 0) - one.power, -dt, dt * 1.6); one.mood.uniforms.uPower.value = one.power * power; });
     const sands = this.named.get('sands'); if (sands) sands.group.scale.y = Math.max(0.001, sand);
     STAGES.forEach((_, k) => {
@@ -195,6 +201,13 @@ export class Village extends Ensemble {
       own.painted = count; const { wall, plant } = corners[own.corner];
       for (const mesh of part.group.children as THREE.Mesh[]) if (!(own.tool && mesh.material === own.tool.wall)) mesh.material = (mesh.material as THREE.MeshStandardMaterial).isMeshStandardMaterial ? own.tool && !mesh.geometry.attributes.grain ? mesh.material : wall : plant;
     }
+  }
+  /** 0 asleep, 1 awake: the head first, then the eyes. */
+  private roused = 0;
+  private rouse(dt: number): void {
+    const baker = this.people.baker?.[0]; if (!baker) return;
+    this.roused = this.shown.front < WAKING ? 0 : Math.min(1, this.age > 900 && this.shown.front > CANAL_LONG ? 1 : this.roused + dt / 3.4);
+    baker.bow = BOWED * (1 - smoothstep(0.34, 0.8, this.roused)); baker.life.shut = this.roused < 0.52;
   }
   /** What nobody sees is not fetched. */
   watch(camera: THREE.Camera): void {
@@ -224,7 +237,7 @@ export class Village extends Ensemble {
 
   private populate(): void {
     for (const { who, when, stops, name, ...life } of PEOPLE) {
-      const person = this.crowd.add({ who, ...life, present: () => when(this.shown) && (this.shown.state < 3 || this.age > 6), stops: stops.map(([x, z, y, face, act, time, holds]) => { const at = world(this.site, [x, z], y ?? 0, this.place); return { at: (y === null ? [at.x, at.z] : [at.x, at.z, at.y]) as [number, number, number], face: this.site.heading + face, act, time, holds }; }) });
+      const person = this.crowd.add({ who, ...life, present: () => when(this.shown) && (name !== 'baker' ? this.shown.state < 3 || this.age > 6 : life.bow ? this.shown.state < 3 || this.age <= SETTLED : this.age > SETTLED), stops: stops.map(([x, z, y, face, act, time, holds]) => { const at = world(this.site, [x, z], y ?? 0, this.place); return { at: (y === null ? [at.x, at.z] : [at.x, at.z, at.y]) as [number, number, number], face: this.site.heading + face, act, time, holds }; }) });
       this.folk.push(person); if (name) (this.people[name] ??= []).push(person);
     }
   }
