@@ -1,0 +1,503 @@
+{
+ "date": "2026-12-28",
+ "images": {
+  "before": "bench-results/v17all/",
+  "after": "bench-results/v17again/"
+ },
+ "summary": {
+  "views": 45,
+  "mean_before": 6.02,
+  "mean_after": 6.83,
+  "up": 31,
+  "same": 14,
+  "down": 0
+ },
+ "regressions": [
+  {
+   "image": "corolla-street-back",
+   "severity": "moyen",
+   "what": "L'aqueduc montre deux matières sans transition : crépi lisse à gauche et au centre, appareil en écailles de poisson à droite du second pilier, avec un pilier à la texture étirée. L'ancien mur était pauvre mais homogène. La pierre annoncée ne couvre pas tout l'ouvrage.",
+   "fix": "Même appareil de grosses pierres sur les travées vues depuis la rue, à l'échelle du pilier de la porte."
+  },
+  {
+   "image": "corolla-roofs",
+   "severity": "moyen",
+   "what": "Les cyprès qui cadraient le premier plan gauche ont laissé la place à un grand cube orange presque aveugle.",
+   "fix": "Remettre un cyprès ou une treille devant ce cube, ou lui donner une terrasse habitée."
+  },
+  {
+   "image": "p-market",
+   "severity": "mineur",
+   "what": "Les bocaux blancs et bleu à facettes, auparavant cachés par la cliente ail, sont maintenant au tout premier plan.",
+   "fix": "Arrondir ces bocaux dans le modèle proche."
+  },
+  {
+   "image": "corolla-street-back",
+   "severity": "mineur",
+   "what": "Selon l'instant, le facteur-carotte passe contre la caméra et remplit le coin bas droit de sa casquette ; à la prise suivante il a disparu. La galerie dépend du hasard.",
+   "fix": "Figer les passants pour la prise, ou écarter leur trajet de la caméra."
+  },
+  {
+   "image": "o-road-2, o-road-6",
+   "severity": "mineur",
+   "what": "Semis déplacé : le bas-côté droit d'o-road-2 et le talus gauche d'o-road-6 sont plus nus qu'avant.",
+   "fix": "Un bosquet ou un objet à moins de 15 m du bord droit."
+  }
+ ],
+ "scores": [
+  {
+   "place": "corolla-street",
+   "before": 7,
+   "after": 7.5,
+   "change": 0.5,
+   "progress": "Une coupelle entière est enfin visible depuis la rue, falaise à vraies strates, crépi plus propre.",
+   "remaining": "Tronc toujours coupé en haut, bec de roche au sommet de la falaise, boulangerie de profil, pelotes de laine à facettes au premier plan."
+  },
+  {
+   "place": "corolla-street-back",
+   "before": 7,
+   "after": 7,
+   "change": 0,
+   "progress": "Rectangles de brique disparus, arcs en pierre appareillée.",
+   "remaining": "L'aqueduc change de matière au milieu (lisse à gauche, écailles à droite), la camionnette reste derrière la tête de Pete, un passant peut boucher le coin droit au ras de la caméra."
+  },
+  {
+   "place": "corolla-shop",
+   "before": 7.5,
+   "after": 7.5,
+   "change": 0,
+   "progress": "Sol débarrassé des éclats de brique, vergers derrière le pont.",
+   "remaining": "Flammes toujours découpées comme un autocollant, raccord net entre les dalles du pont et le pavé, moitié basse vide."
+  },
+  {
+   "place": "corolla-morning",
+   "before": 5.5,
+   "after": 7,
+   "change": 1.5,
+   "progress": "Vraie lumière de matin : foyer doré au bout de la rue, vapeur sur le canal, murs qui ne moisissent plus.",
+   "remaining": "Grand mur de gauche et pont encore tachetés, lumière concentrée en un seul point."
+  },
+  {
+   "place": "corolla-night",
+   "before": 6,
+   "after": 7,
+   "change": 1,
+   "progress": "Les boutiques ont un dégradé, les lanternes sont la source, les ombres sont bleues.",
+   "remaining": "Les lanternes du fond restent des boules blanches dans une seconde prise faite après le commit 543f587 ; peu de fenêtres allumées ; l'eau est grise et rayée."
+  },
+  {
+   "place": "corolla-square",
+   "before": 7,
+   "after": 7,
+   "change": 0,
+   "progress": "Rectangles de brique retirés.",
+   "remaining": "Toujours une façade vue de face et non une placette, 40 % de dalles vides en bas."
+  },
+  {
+   "place": "corolla-tower",
+   "before": 6.5,
+   "after": 6.5,
+   "change": 0,
+   "progress": "Sol propre, rien d'autre de visible.",
+   "remaining": "Monument sans aucune coupelle, arcade bouchée par un aplat brun, bords d'ouvertures comme brûlés, murs bas aveugles des deux côtés."
+  },
+  {
+   "place": "corolla-arrival",
+   "before": 5.5,
+   "after": 6.5,
+   "change": 1,
+   "progress": "Le collecteur entier, la route, la conduite et le panneau : on comprend enfin où on arrive.",
+   "remaining": "La ville est cachée par un anneau plat et uniforme, sans colline ni toits au-dessus ; quart bas gauche en sable nu ; aucun relief au loin. Loin de la planche."
+  },
+  {
+   "place": "corolla-above",
+   "before": 5,
+   "after": 6,
+   "change": 1,
+   "progress": "Vrais hameaux le long de l'eau, champs, route et conduite prolongées jusqu'au cadre, socles moins visibles.",
+   "remaining": "L'asphalte s'arrête avant la porte, la route de gauche ne rejoint pas la principale, champs flous aux bords en escalier, canal en segments droits, plaine nue autour ; pas de premier plan."
+  },
+  {
+   "place": "corolla-roofs",
+   "before": 7.5,
+   "after": 7.5,
+   "change": 0,
+   "progress": "Falaises à vraies cassures, lampes allumées, quartier plus dense.",
+   "remaining": "À gauche, les cyprès qui cadraient sont remplacés par un cube orange aveugle ; feuillages en gros triangles ; coupelles coupées en haut."
+  },
+  {
+   "place": "balcons-arrival",
+   "before": 7.5,
+   "after": 8,
+   "change": 0.5,
+   "progress": "Ombre rectiligne disparue, brume violette qui sépare les plans, fruits ronds : très proche de la planche.",
+   "remaining": "Bastion et terrasse de droite ternes, roche du premier plan droit étirée, façades plus délavées que l'illustration."
+  },
+  {
+   "place": "balcons-street",
+   "before": 5.5,
+   "after": 7,
+   "change": 1.5,
+   "progress": "La boutique est éclairée et lisible, conduite raccordée, bannière dessinée, porte à la place du trou noir.",
+   "remaining": "Lanterne éteinte alors que l'alcôve luit, personnages alignés sans action, bas des murs jaunes aplati par la lumière."
+  },
+  {
+   "place": "balcons-above",
+   "before": 7,
+   "after": 7,
+   "change": 0,
+   "progress": "Bande olive disparue, fond perdu dans la brume.",
+   "remaining": "Toujours une route dans un canyon plus qu'une ville ; nappe violette à bandes plates en haut ; pierre blanche isolée au bord de la route."
+  },
+  {
+   "place": "port-evening",
+   "before": 8,
+   "after": 8,
+   "change": 0,
+   "progress": "Falaise en bancs, navire du fond et phare dégagés, sel plus fin.",
+   "remaining": "Pete absent, tiers droit bas en dalles vides, camionnette coupée et lisse."
+  },
+  {
+   "place": "port-ship",
+   "before": 6,
+   "after": 6.5,
+   "change": 0.5,
+   "progress": "Les boudins sont devenus de la roche, deux habitants donnent l'échelle, le sel craquelé va jusqu'au bord.",
+   "remaining": "Bancs trop réguliers, on lit un empilement de parpaings ; cabane en camouflage ; premier plan vide."
+  },
+  {
+   "place": "port-under",
+   "before": 7,
+   "after": 7.5,
+   "change": 0.5,
+   "progress": "Sel avec grain et chaleur des ampoules, passants visibles de face, moins de vide à droite.",
+   "remaining": "Pichet et pots à facettes au premier plan, rampe encore large."
+  },
+  {
+   "place": "relay-dry",
+   "before": 7,
+   "after": 7.5,
+   "change": 0.5,
+   "progress": "Buttes stratifiées à la place de la pâte à modeler, enduit plus propre.",
+   "remaining": "Dessus turquoise de l'auvent invisible, pas de ville au loin, petite pointe rouge parasite derrière la tour."
+  },
+  {
+   "place": "relay-alive",
+   "before": 6.5,
+   "after": 7.5,
+   "change": 1,
+   "progress": "L'atelier est éclairé, fenêtres dorées, Josette sur son escabeau, camionnette vitrée : la fête se lit.",
+   "remaining": "Habitants du premier plan encore dans l'ombre, sol sombre et vide en bas, ville absente."
+  },
+  {
+   "place": "relay-ground",
+   "before": 6.5,
+   "after": 7,
+   "change": 0.5,
+   "progress": "Balai tenu, fleurs avec tiges, ombre orpheline disparue, enduit apaisé.",
+   "remaining": "Butte de gauche en bandes lisses, sol verdâtre plat, textes toujours en toutes lettres."
+  },
+  {
+   "place": "garage-day",
+   "before": 6,
+   "after": 7.5,
+   "change": 1.5,
+   "progress": "Enseigne entière et lisse, façade et chapeau lisibles, premier plan de rochers : vraie image d'arrivée.",
+   "remaining": "Camionnette encore devant la porte, plaine vide autour."
+  },
+  {
+   "place": "garage-night",
+   "before": 7,
+   "after": 7,
+   "change": 0,
+   "progress": "Enseigne plus fine, planches enfoncées, sol un peu plus lisible.",
+   "remaining": "Épave noire et brillante, grand sol vide au centre."
+  },
+  {
+   "place": "bakery",
+   "before": 6.5,
+   "after": 6.5,
+   "change": 0,
+   "progress": "Enseigne face à la rue, arc de briques propre, buttes au fond.",
+   "remaining": "Le four contient des éclats bruns et beiges qui ne disent pas « feu » ; une barre de bois traverse l'auvent ; personne ; trois buttes jumelles au fond."
+  },
+  {
+   "place": "house",
+   "before": 6,
+   "after": 6.5,
+   "change": 0.5,
+   "progress": "Couleur, porte, pied et fleurs propres à chaque maison, linge plié, cadre resserré.",
+   "remaining": "Un tiers bas en pavé vide, trois objets en rang sur un présentoir, aucun habitant."
+  },
+  {
+   "place": "road",
+   "before": 5,
+   "after": 6.5,
+   "change": 1.5,
+   "progress": "Conduite déchirée très réussie, polygones de sel, squelette de bateau, fils aux poteaux.",
+   "remaining": "Sel encore pâle à midi, moitié gauche vide."
+  },
+  {
+   "place": "road-wheel",
+   "before": 2.5,
+   "after": 5,
+   "change": 2.5,
+   "progress": "Cadrans nets avec aiguilles, figurine et carte postale : l'intérieur a une âme.",
+   "remaining": "Le montant gauche occupe un quart de la largeur, texture baveuse ; tableau de bord en dégradé beige sans matière ; volant noir plat dont la branche cache le compteur."
+  },
+  {
+   "place": "road-relay",
+   "before": 6,
+   "after": 6,
+   "change": 0,
+   "progress": "Fils aux poteaux, un peu moins de buissons.",
+   "remaining": "Le relais est toujours un tas brun derrière les troncs ; auvent turquoise absent."
+  },
+  {
+   "place": "p-side-street",
+   "before": 3,
+   "after": 7,
+   "change": 4,
+   "progress": "Refaite : escalier, linge, façades, habitante, on a envie de monter.",
+   "remaining": "Tiers bas en pavé et sable vides, une pierre brune collée en haut du mur de droite, contremarches très régulières."
+  },
+  {
+   "place": "p-market",
+   "before": 7,
+   "after": 7,
+   "change": 0,
+   "progress": "Pete dégagé, sol avec grain et traces, lampes sur la rampe.",
+   "remaining": "Les bocaux à facettes sont maintenant l'objet le plus proche de l'œil ; les étals n'ont personne au premier rang."
+  },
+  {
+   "place": "p-canal",
+   "before": 6.5,
+   "after": 7,
+   "change": 0.5,
+   "progress": "Pete n'a plus de tronc sur la tête, une coupelle visible, mur de droite un peu allégé.",
+   "remaining": "Le tronc coupe toujours l'image en deux et cache le collecteur ; mur de droite encore chargé."
+  },
+  {
+   "place": "p-dawn",
+   "before": 5,
+   "after": 6,
+   "change": 1,
+   "progress": "Mesas éclairées, camion entier, ombres longues, Pete regarde le paysage.",
+   "remaining": "Le buisson à côté de Pete flotte au-dessus du sable, pierre orange sans ombre ; on lit autant un soir qu'un matin."
+  },
+  {
+   "place": "p-dusk",
+   "before": 5.5,
+   "after": 6.5,
+   "change": 1,
+   "progress": "La Corolle a ses lueurs, plus d'asphalte, ciel superbe.",
+   "remaining": "Ville toujours minuscule et posée au ras du chapeau de Pete ; Pete au-dessus de son ombre ; moitié basse en terre nue, pierres orange qui ignorent le soir."
+  },
+  {
+   "place": "p-canyon",
+   "before": 5,
+   "after": 7,
+   "change": 2,
+   "progress": "Deux parois, grand pont, piste dans l'axe : c'est un canyon.",
+   "remaining": "Couture droite visible dans le sol sous le camion, pont trop propre, rouge très saturé."
+  },
+  {
+   "place": "p-balcons",
+   "before": 7,
+   "after": 7.5,
+   "change": 0.5,
+   "progress": "Bloc rouge parti, haubans scellés, maisons reliées par des escaliers.",
+   "remaining": "Paroi de gauche étirée et floue sur un quart de l'image, maisons isolées à droite."
+  },
+  {
+   "place": "p-port",
+   "before": 6.5,
+   "after": 7,
+   "change": 0.5,
+   "progress": "Polygones de sel à la place du drap, fenêtres et cabanes au pied des navires.",
+   "remaining": "Phares toujours éteints, bitume noir au bord dentelé, cubes roses nus à droite."
+  },
+  {
+   "place": "p-summit",
+   "before": 4,
+   "after": 6,
+   "change": 2,
+   "progress": "On voit enfin Les Balcons, l'aqueduc et le vide.",
+   "remaining": "Tout le premier plan est une roche étirée sans détail, Pete longe le vide au lieu de le regarder, plateau brun qui se termine en ligne dure."
+  },
+  {
+   "place": "p-garage",
+   "before": 7,
+   "after": 7.5,
+   "change": 0.5,
+   "progress": "Camionnette posée sur ses roues, planches enfoncées.",
+   "remaining": "Ombre du passant décalée, sol vide en bas."
+  },
+  {
+   "place": "p-mill",
+   "before": 6.5,
+   "after": 6.5,
+   "change": 0,
+   "progress": "Ombres courtes sous Pete et le cactus, enduit un peu plus calme.",
+   "remaining": "Camionnette toujours envahissante et coupée, taches uniformes sur le moulin, aucune vie."
+  },
+  {
+   "place": "p-bistro",
+   "before": 3.5,
+   "after": 7,
+   "change": 3.5,
+   "progress": "Transformation complète : lanterne géante, guirlandes, auvent et fenêtres allumés.",
+   "remaining": "Sol noir et blanc très bruité, pas japonais dont seule la tranche est éclairée et qui semblent flotter, un seul client."
+  },
+  {
+   "place": "p-dam",
+   "before": 5,
+   "after": 6.5,
+   "change": 1.5,
+   "progress": "On comprend un barrage : mur, arches, racine, glissière.",
+   "remaining": "Le mur reste petit et loin, la moitié basse est du sable uniforme, le camion est au centre de rien."
+  },
+  {
+   "place": "o-road-1",
+   "before": 6.5,
+   "after": 7,
+   "change": 0.5,
+   "progress": "Cassure de conduite crédible, fils, roches mieux étagées.",
+   "remaining": "Buissons encore réguliers à droite."
+  },
+  {
+   "place": "o-road-2",
+   "before": 6,
+   "after": 6,
+   "change": 0,
+   "progress": "Fils aux poteaux.",
+   "remaining": "Moitié droite plus vide qu'avant (les buissons sont partis derrière le rocher), lumière de midi plate."
+  },
+  {
+   "place": "o-road-3",
+   "before": 5,
+   "after": 6,
+   "change": 1,
+   "progress": "Conduite rompue, chaise de surveillant, polygones.",
+   "remaining": "Objets du lac trop petits et trop loin, sel surexposé."
+  },
+  {
+   "place": "o-road-4",
+   "before": 5,
+   "after": 6.5,
+   "change": 1.5,
+   "progress": "Le relief du sel se lit très bien l'après-midi, congères au pied des socles.",
+   "remaining": "Même composition que road et o-road-3."
+  },
+  {
+   "place": "o-road-5",
+   "before": 6.5,
+   "after": 7,
+   "change": 0.5,
+   "progress": "Sel en grandes plaques sous le ciel rose, ombres plus justes.",
+   "remaining": "Butte et rochers d'un rouge qui ignore le soir, phares et feux sans effet."
+  },
+  {
+   "place": "o-road-6",
+   "before": 6,
+   "after": 6,
+   "change": 0,
+   "progress": "Ombre du camion mieux posée, fils.",
+   "remaining": "Talus toujours en dégradé étiré, sans strates ni éboulis ; un peu plus nu qu'avant."
+  }
+ ],
+ "worst_remaining": [
+  {
+   "image": "road-wheel",
+   "severity": "grave",
+   "what": "Vue permanente pour qui conduit de l'intérieur, et la plus faible de la série : montant gauche sur un quart de la largeur à la texture baveuse, planche de bord en dégradé nu, volant noir dont la branche cache le chiffre central du compteur.",
+   "fix": "Avancer l'œil d'environ 15 cm ou amincir le montant, donner une tôle peinte usée à la planche, passer à un volant à deux branches horizontales."
+  },
+  {
+   "image": "corolla-above, corolla-arrival",
+   "severity": "grave",
+   "what": "La capitale vue de l'extérieur n'a pas la force de sa planche : anneau plat qui cache la ville à l'arrivée, aucune colline, plaine nue ; vue d'en haut, l'asphalte s'arrête avant la porte, la route de gauche ne touche pas la principale, champs flous en escalier.",
+   "fix": "Monter les terrasses centrales pour que toits et cyprès dépassent de l'anneau, raccorder les deux routes à la porte, border les champs de murets ou de haies, un relief et un premier plan de roche."
+  },
+  {
+   "image": "corolla-tower",
+   "severity": "grave",
+   "what": "Aucun progrès : le grand collecteur est un pied blanc sans coupelle au point où l'on vient le voir ; arcade bouchée par un aplat brun, ouvertures aux bords brûlés, murs bas aveugles des deux côtés.",
+   "fix": "Relever la caméra ou reculer l'arrivée pour montrer une coupelle ; refaire les quatre bâtiments les plus proches au niveau de la rue."
+  },
+  {
+   "image": "road-relay",
+   "severity": "grave",
+   "what": "Le relais, premier but du joueur, reste un amas brun illisible derrière les troncs morts, moins visible que le cactus. Signalé la première fois, non traité par les ateliers.",
+   "fix": "Dessus de l'auvent en cuivre clair, deux ou trois arbres en moins, épi et enseigne contre le ciel."
+  },
+  {
+   "image": "p-summit, p-balcons, o-road-6",
+   "severity": "grave",
+   "what": "Roches et talus proches de la caméra étirés et flous, sans strates ni cassures : la moitié de p-summit, un quart de p-balcons, les deux talus d'o-road-6. L'écart avec les façades est le plus visible du jeu.",
+   "fix": "Projection de la texture par la face, détail serré sous 20 m, dalles cassées et éboulis au bord."
+  }
+ ],
+ "other_defects": [
+  {
+   "image": "p-dawn, p-dusk, p-bistro",
+   "severity": "moyen",
+   "what": "Contacts au sol encore faux par endroits : buisson suspendu à côté de Pete, Pete au-dessus de sa tache d'ombre sur la pente, dalles du bistrot éclairées sur la tranche seulement.",
+   "fix": "Enterrer le pied des buissons selon la pente, poser la tache à la hauteur du sol sous les bottes, baisser la lueur au ras du sol."
+  },
+  {
+   "image": "bakery, corolla-shop",
+   "severity": "moyen",
+   "what": "Le feu n'est toujours pas un feu : éclats bruns et beiges dans l'atelier, flammes découpées dans la rue. Une barre de bois traverse l'auvent de l'atelier.",
+   "fix": "Une seule matière de feu pour les deux fours, traverse descendue de 4 cm."
+  },
+  {
+   "image": "corolla-night",
+   "severity": "moyen",
+   "what": "Les lanternes lointaines saturent en blanc au lieu d'ambre, même dans la prise refaite après le commit 543f587.",
+   "fix": "Plafonner leur intensité avant le halo et teinter le halo lui-même."
+  },
+  {
+   "image": "p-port, o-road-5, p-dusk",
+   "severity": "moyen",
+   "what": "Au crépuscule, phares et feux n'éclairent rien, le bitume est une masse noire et les roches gardent leur orange de midi.",
+   "fix": "Allumer les phares dès 18 h 30 et baisser la saturation des roches avec le soleil."
+  },
+  {
+   "image": "p-dusk, p-dam",
+   "severity": "moyen",
+   "what": "Sujet encore trop petit : ville au ras du chapeau de Pete, mur du barrage sur un sixième de la hauteur.",
+   "fix": "Rapprocher les points de vue ou resserrer la focale."
+  },
+  {
+   "image": "p-canyon",
+   "severity": "mineur",
+   "what": "Couture verticale droite dans le sol, au centre bas.",
+   "fix": "Fondre la limite entre les deux teintes de terrain."
+  },
+  {
+   "image": "port-ship",
+   "severity": "mineur",
+   "what": "Bancs de falaise réguliers comme des parpaings.",
+   "fix": "Varier hauteurs et retraits, un pan effondré."
+  },
+  {
+   "image": "p-canal",
+   "severity": "mineur",
+   "what": "Le tronc coupe toujours l'image et cache le collecteur.",
+   "fix": "Avancer la prise au-delà de l'arbre."
+  },
+  {
+   "image": "port-under, p-market, corolla-street",
+   "severity": "mineur",
+   "what": "Pichets, bocaux et pelotes de laine à facettes visibles.",
+   "fix": "Doubler les segments de ces quelques objets proches."
+  }
+ ],
+ "limits": [
+  "Images fixes : ni animation, ni fluidité, ni apparition des objets jugées.",
+  "corolla-arrival, corolla-above, p-side-street, p-canal, garage-day, p-bistro, p-dusk, p-canyon, p-summit et p-dam ont changé de cadre ou de mise en scène : la hausse vient en partie du cadrage.",
+  "Le code a reçu quatre commits (véhicules des habitants, halos de nuit, journal, train) pendant les prises ; corolla-night a été refaite ensuite.",
+  "Les images dépendent de modèles présents sur le disque mais non committés dans public/models/quarter au moment des prises."
+ ]
+}

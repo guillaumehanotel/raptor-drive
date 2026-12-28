@@ -29,6 +29,7 @@ import type { Zombies } from '../zombies';
 import { Actions } from './actions';
 import type { Arena, Part } from './contract';
 import { LabGround, type Land } from './ground';
+import { SUN } from '../sun';
 import { Dashboard, EYE } from './dashboard';
 import { Orbit } from './orbit';
 
@@ -286,7 +287,7 @@ export class Stage implements Arena {
     sound.end();
     const eye = above ? orbit.target : focus;
     daylight.update(dt * (this.clock || 1e-6), eye);
-    vehicle.lights.night = this.beams ?? daylight.night;
+    vehicle.lights.night = this.beams ?? Math.max(daylight.night, THREE.MathUtils.smoothstep(-SUN.y, -0.14, -0.03)); // on as the sun gets low, before it is dark
     this.flames?.update(vehicle.boostLevel, daylight.night, dt);
     ground.follow(camera.position, above ? 8 : 2);
     daylight.place(ground.surface(camera.position.x, camera.position.z).biomes as ArrayLike<number>);
