@@ -6,11 +6,10 @@ import { basket, crate, foliage, HUE, jug, lantern, pot, sash, towel, valve } fr
 import { chair, drum, shade as lampshade, tool, tyre } from '../../quarter/parts-a';
 import { cushion } from '../../quarter/parts-b';
 import { archStones, footBath } from '../../quarter/parts-C';
-import { boots } from '../../quarter/parts-d';
 import { washing } from '../../quarter/parts-e';
 import { pipe } from '../civic';
 import type { Own, Typology } from '../design';
-import { apron, banked, BRASS, dune, pad, bulbs, ease, IRON, lerp, mix, pump, shade, stains, TAU, yard, type Shade } from '../land';
+import { apron, banked, BRASS, dune, pad, bulbs, ease, IRON, lerp, mix, pump, shade, stains, TAU, wellies, yard, type Shade } from '../land';
 import { bar, Shell, stubs } from '../shell';
 
 /** Pumps have always been repainted with what was left of the cloth dyer's red. */
@@ -26,7 +25,7 @@ function footStop(b: Builder, own: Own, long = 1.5): void {
     own.extra(b, 0.35, () => b.at([long * 0.36, 0.47, -0.2], 0.1, () => towel(b, 0.3, 0.42, HUE.linen, own.dress.cloth[0])));
   });
   // Somebody has gone home with bare roots.
-  b.at([long * 0.62, 0.01, 0.42], -0.5, () => boots(b, 0x6a4128, 0.95));
+  b.at([long * 0.62, 0.01, 0.42], -0.5, () => wellies(b, 0x6a4128, 0.95));
 }
 /** Everything one is sold without leaving the seat, in a room two metres deep. `w` and `h` of its opening, its back at -deep. */
 function shop(b: Builder, own: Own, w: number, h: number, deep: number): void {

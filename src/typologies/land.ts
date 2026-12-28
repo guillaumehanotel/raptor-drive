@@ -177,8 +177,16 @@ export function tree(b: Builder, h: number, spread: number, { leaves = 1, thick 
   for (let k = 0; k < boughs; k++) {
     const a = way + 0.4 + (k / boughs) * TAU + b.between(-0.25, 0.25), out = spread * b.between(0.72, 1.05), up = lerp(h * 0.98, h * 0.7, (k % 3) / 2) - 0.1 * h * b.random(), tip: P3 = [head[0] + Math.sin(a) * out, up, head[2] + Math.cos(a) * out], mid: P3 = [head[0] + Math.sin(a + 0.35) * out * 0.42, lerp(top, up, 0.36), head[2] + Math.cos(a + 0.35) * out * 0.42], line = curve([head, mid, [lerp(mid[0], tip[0], 0.6), lerp(mid[1], tip[1], 0.75), lerp(mid[2], tip[2], 0.6)], tip], 10);
     b.tube(line, (t) => thick * (0.62 - 0.5 * t), 7, look); tips.push(tip);
-    for (const [i, turn] of [[4, 0.9], [6, -0.8]] as const) { const p = line[i], c = a + turn, l = spread * b.between(0.3, 0.45), q: P3 = [p[0] + Math.sin(c) * l, p[1] + l * b.between(0.4, 0.9), p[2] + Math.cos(c) * l]; b.tube(curve([p, [lerp(p[0], q[0], 0.5), lerp(p[1], q[1], 0.35), lerp(p[2], q[2], 0.5)], q], 6), (t) => thick * (0.26 - 0.2 * t), 5, look); if (leaves <= 0) b.tube([q, [q[0] + Math.sin(c + 0.8) * l * 0.4, q[1] + l * 0.2, q[2] + Math.cos(c + 0.8) * l * 0.4]], (t) => thick * 0.06 * (1.2 - t), 4, look); else tips.push(q); }
+    for (const [i, turn] of [[4, 0.9], [6, -0.8]] as const) { const p = line[i], c = a + turn, l = spread * b.between(0.3, 0.45), q: P3 = [p[0] + Math.sin(c) * l, p[1] + l * b.between(0.4, 0.9), p[2] + Math.cos(c) * l]; b.tube(curve([p, [lerp(p[0], q[0], 0.5), lerp(p[1], q[1], 0.35), lerp(p[2], q[2], 0.5)], q], 6), (t) => thick * (0.26 - 0.2 * t), 5, look); if (leaves <= 0) b.tube([q, [q[0] + Math.sin(c + 0.8) * l * 0.4, q[1] + l * 0.2, q[2] + Math.cos(c + 0.8) * l * 0.4]], (t) => thick * 0.06 * (1.2 - t), 4, look); else if (i === 4) tips.push(q); }
   }
-  if (leaves > 0) foliage(b, [...tips.map((p) => ({ at: [p[0], p[1], p[2]] as P3, r: spread * b.between(0.26, 0.4) * (0.6 + 0.4 * leaves) })), { at: [head[0], h * 0.86, head[2]] as P3, r: spread * 0.45 }], { low, high, leaf, thick: 0.6 * leaves, flower });
+  if (leaves > 0) foliage(b, [...tips.map((p) => ({ at: [p[0], p[1], p[2]] as P3, r: spread * b.between(0.26, 0.4) * (0.6 + 0.4 * leaves) })), { at: [head[0], h * 0.86, head[2]] as P3, r: spread * 0.45 }], { low, high, leaf, thick: 0.5 * leaves, flower });
   return tips;
+}
+/** A pair of boots for a tenth of what those of the shoemaker cost: a leg, a foot, a sole. Look at +z. */
+export function wellies(b: Builder, color: number, size = 1, apart = 0.1): void {
+  for (const s of [-1, 1]) b.at([s * apart * size, 0, b.between(-0.03, 0.03)], s * 0.14 + b.between(-0.15, 0.15), () => {
+    const own: Look = { color: tinted(b, color, 0.05), kind: 'plain', wear: 0.35, ghost: true };
+    b.lathe([[0.085, 0.05], [0.082, 0.2], [0.1, 0.4], [0.112, 0.42], [0.1, 0.43], [0.09, 0.36], [0, 0.34]], 8, own);
+    b.at([0, 0.02, 0.05], 0, () => b.lathe([[0.1, 0], [0.105, 0.05], [0.085, 0.11], [0.04, 0.145], [0, 0.15]], 9, own), 0, 0, [0.86, 1, 1.5]); b.at([0, 0, 0.05], 0, () => b.lathe([[0.105, 0], [0.112, 0.012], [0.105, 0.03]], 9, { ...own, color: 0x3a2c28 }), 0, 0, [0.88, 1, 1.52]);
+  }, 0, 0, size);
 }

@@ -3,11 +3,11 @@ import { archway, box, carve, cylinder, ellipsoid, fuse, outline, prism, rect } 
 import { curve, rectangle, type Builder, type Look, type P2, type P3 } from '../../architecture/mesh';
 import { foliage, HUE, lantern, pot, tiles } from '../../quarter/fittings';
 import { child, handMark, sock, tileCap } from '../../quarter/parts-C';
-import { boots, stool, suitcase, wateringCan } from '../../quarter/parts-d';
+import { stool, suitcase, wateringCan } from '../../quarter/parts-d';
 import { planks } from '../../quarter/parts-e';
 import { seedling } from '../craft';
 import type { Own, Typology } from '../design';
-import { bulbs, cuts, dune, glaze, IRON, lerp, mix, TAU, tree, yard, type Skin } from '../land';
+import { bulbs, cuts, dune, glaze, IRON, lerp, mix, TAU, tree, wellies, yard, type Skin } from '../land';
 import { bar, helia, Shell } from '../shell';
 
 const HANDS = [0xc4623c, 0xd9a03c, 0x4f8f83, 0x7d8a45, 0x56697f], CLAY = [0xb5603a, 0xa8543a, 0xc27a4e, 0x8f6a52];
@@ -31,7 +31,7 @@ function board(b: Builder, own: Own, w: number, h: number): void {
 const potting = (own: Own): Look => ({ color: own.alive ? 0x9a6a4c : 0xb29068, kind: 'terracotta', wear: 0.3, ghost: true });
 /** The pupils' boots by the door: from the smallest to the one that has two left. */
 function cloakroom(b: Builder, own: Own, many = 5): void {
-  for (let k = 0; k < many; k++) if (own.alive || k === 1 || k === 4) b.at([(k - many / 2 + 0.5) * 0.3, 0, b.between(-0.02, 0.05)], b.between(-0.2, 0.2), () => boots(b, [0x8a4a34, 0x5f7a6a, 0x9a7a3c, 0x6a4128, 0x4f6070][k % 5], 0.42 + 0.1 * k, 0.1));
+  for (let k = 0; k < many; k++) if (own.alive || k === 1 || k === 4) b.at([(k - many / 2 + 0.5) * 0.3, 0, b.between(-0.02, 0.05)], b.between(-0.2, 0.2), () => wellies(b, [0x8a4a34, 0x5f7a6a, 0x9a7a3c, 0x6a4128, 0x4f6070][k % 5], 0.45 + 0.11 * k));
 }
 
 /** Rings of glass of all heights, like something that was crawling toward the road when it was told to stop. */
@@ -96,8 +96,8 @@ function lanternHouse(b: Builder, own: Own): void {
   b.at([cx, 2.52, cz + R + 0.1], 0, () => tileCap(b, 1.9, 0.95, own.dress.roof));
   b.at([cx - 0.44, 0.03, cz + R + 0.1], own.alive ? 1.9 : 0.35, () => b.at([0.44, 0, 0], 0, () => { b.slab([[-0.43, 0], [0.43, 0], [0.43, 1.52], [0.25, 1.82], [0, 1.93], [-0.25, 1.82], [-0.43, 1.52]], 0.055, { color: own.dress.door, kind: 'wood', wear: 0.25, bevel: 0.01 }, [rectangle(0.5, 0.5, 0.03, 0, 1.25), rectangle(0.5, 0.4, 0.03, 0, 0.55)]); }));
   // --- The pupil. When he came through the roof, they changed the roof.
-  b.at([cx, 0.03, cz], 0, () => { b.lathe([[0, 0], [R - 0.24, 0], [R - 0.24, 0.03], [0, 0.03]], 30, potting(own)); b.lathe([[1.0, 0], [1.05, 0.34], [0.86, 0.4], [0.82, 0.3], [0, 0.34]], 22, own.wall); b.apart(() => tree(b, cy + 1.7, R * 0.95, { leaves: own.alive ? 1 : 0, thick: 0.24, from: 0.6, lean: 0.02, boughs: 5, flower: 0.08, leaf: 0.36 })); });
-  if (own.alive) foliage(b, [{ at: [cx - 0.5, cy + 0.7, cz + 0.6], r: 1.0 }, { at: [cx + 0.7, cy + 0.9, cz - 0.1], r: 0.95 }, { at: [cx, cy + 1.6, cz], r: 0.85 }], { low: 0x3f6a3c, high: 0x86a348, leaf: 0.34, thick: 0.8, flower: 0.06 });
+  b.at([cx, 0.03, cz], 0, () => { b.lathe([[0, 0], [R - 0.24, 0], [R - 0.24, 0.03], [0, 0.03]], 30, potting(own)); b.lathe([[1.0, 0], [1.05, 0.34], [0.86, 0.4], [0.82, 0.3], [0, 0.34]], 22, own.wall); b.apart(() => tree(b, cy + 1.7, R * 0.95, { leaves: own.alive ? 1 : 0, thick: 0.24, from: 0.6, lean: 0.02, boughs: 5, flower: 0.08, leaf: 0.4 })); });
+  if (own.alive) foliage(b, [{ at: [cx - 0.5, cy + 0.7, cz + 0.6], r: 1.0 }, { at: [cx + 0.7, cy + 0.9, cz - 0.1], r: 0.95 }, { at: [cx, cy + 1.6, cz], r: 0.85 }], { low: 0x3f6a3c, high: 0x86a348, leaf: 0.38, thick: 0.6, flower: 0.06 });
   // Around him the others, who still have a pot, on steps that turn with the wall.
   for (let k = 0; k < 13; k++) { const a = 0.75 + (k / 12) * (TAU - 1.5), r = R - 0.62; b.at([cx + Math.sin(a) * r, 0.05, cz + Math.cos(a) * r], a, () => { const h = 0.32 + 0.09 * k; for (const s of [-1, 1]) bar(b, [s * 0.32, 0, 0], [s * 0.32, h, 0], 0.07, 0.3, { ...own.wood, ghost: true }); b.at([0, h, 0], 0, () => b.box(0.86, 0.05, 0.42, { ...own.wood, ghost: true })); for (const s of [-0.24, 0.2]) b.at([s, h + 0.05, 0.02], Math.PI, () => (own.alive && (k + (s > 0 ? 1 : 0)) % 3 === 0 ? child(b, { r: 0.12, pot: b.pick(CLAY), mood: b.pick(['awake', 'asking'] as const) }) : seedling(b, 0.13, 0.1 + k * 0.06, b.pick(CLAY), own.alive))); }); }
   // A ladder that turns with the glass, for the panes one washes on Mondays.
