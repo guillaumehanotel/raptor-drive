@@ -27,7 +27,7 @@ function strip(road: Line, first: number, last: number): THREE.BufferGeometry {
   for (let r = 0; r < rows; r++) {
     const k = first + r, a = Math.max(0, k - 1), b = Math.min(road.count - 1, k + 1), dx = road.x[b] - road.x[a], dz = road.z[b] - road.z[a], long = Math.hypot(dx, dz) || 1, sx = -dz / long, sz = dx / long, rise = (road.y[b] - road.y[a]) / long, up = 1 / Math.hypot(1, rise);
     // (The share of its tar that is gone travels with the kind.)
-    const lost = road.plan.sand === undefined ? 0 : Math.min(1, Math.max(0, 1 - (road.s[road.count - 1] - road.s[k] - road.plan.sand) / 34));
+    const { sand = -Infinity, sandFirst = -Infinity } = road.plan, lost = Math.min(1, Math.max(0, 1 - (road.s[road.count - 1] - road.s[k] - sand) / 34, 1 - (road.s[k] - sandFirst) / 34));
     for (const side of [0, 1]) {
       const off = side ? wide : -wide, v = r * 2 + side;
       position.set([road.x[k] + sx * off, road.y[k], road.z[k] + sz * off], v * 3);

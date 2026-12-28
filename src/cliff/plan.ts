@@ -1,5 +1,6 @@
 import { Way } from '../architecture/street';
 import type { P3 } from '../architecture/mesh';
+import { fbm } from '../noise';
 
 /**
  * Les Balcons, in its own frame: x to the east, z to the south, y = 0 on the corniche in front of the Porch.
@@ -186,7 +187,11 @@ function slab(x: number, z: number): number {
 }
 /** What it is made of: linear colour and how much of it covers the desert. */
 export function cliffSoil(x: number, z: number): [number, number, number, number] | null {
-  const y = cliffLand(x, z), wet = 1 - ease(3, 9, Math.abs(z - riverZ(x)));
-  if (y < BED + 6) return wet > 0 ? [0.16, 0.13, 0.08, 0.9] : [0.3, 0.17, 0.09, 0.85];
-  return y > RIM - 8 ? [0.55, 0.25, 0.14, 0.75] : [0.42, 0.15, 0.085, 0.95];
+  // Outside, the pale earth of the road goes on for a while, wider and wider, then it is the plateau.
+  const far = Math.abs(x), n = far > 262 ? fbm(x * 0.09, z * 0.13, 2, 3) : 0, side = Math.abs(z - roadZ(x)) + 5 * n;
+  const pale = ease(268, 300, far) * ease(405, 335, far + 30 * n) * ease(9 + 0.1 * Math.max(0, far - 300), 4.4, side);
+  const y = cliffLand(x, z), wet = 1 - ease(3, 9, Math.abs(z - riverZ(x))), own: [number, number, number, number] = y < BED + 6 ? (wet > 0 ? [0.16, 0.13, 0.08, 0.9] : [0.3, 0.17, 0.09, 0.85]) : y > RIM - 8 ? [0.55, 0.25, 0.14, 0.75] : [0.42, 0.15, 0.085, 0.95];
+  // (Within 258 m of the town a colour counts whole, then less and less: it is given back here.)
+  if (pale > 0) { const give = pale * 1.75; own.forEach((v, c) => { own[c] = v + ([0.92, 0.5, 0.26, 1.75][c] - v) * (c === 3 ? pale : Math.min(1, give)); }); }
+  return own;
 }

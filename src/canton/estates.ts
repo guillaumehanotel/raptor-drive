@@ -40,7 +40,7 @@ export function gorge(x: number, z: number): number {
   if (off < -14 || off > 12) for (const [dx, dz] of BEHIND) own = Math.min(own, cliffLand(x + dx, z + dz));
   if (end <= 0) return own;
   // Its floor of beaten earth is not cut at its end: the land comes over it, along no line.
-  const over = 0.36 * smoothstep(303, 319, Math.abs(x) + 9 * fbm(x * 0.12, z * 0.3, 2, 57));
+  const over = 0.41 * smoothstep(300, 317, Math.abs(x) + 9 * fbm(x * 0.12, z * 0.3, 2, 57));
   return Math.max(own, roadY(x) - 0.3 + over - 3.4 * Math.max(0, -EDGE - 1 - off) - 70 * (1 - end));
 }
 export const ESTATES: readonly Estate[] = [
@@ -70,6 +70,6 @@ export function petrify(x: number, z: number, target: number[]): void {
 export function stain(one: Estate, x: number, z: number, out: Float32Array, at: number, rock: number): void {
   const dx = x - one.x, dz = z - one.z, own = one.soil(dx * one.cos - dz * one.sin, dx * one.sin + dz * one.cos);
   if (!own) return;
-  const share = own[3] * smoothstep(one.tinted, one.tinted * 0.6, Math.hypot(dx, dz)) * (1 - rock);
+  const share = Math.min(1, own[3] * smoothstep(one.tinted, one.tinted * 0.6, Math.hypot(dx, dz))) * (1 - rock);
   for (let c = 0; c < 3; c++) out[at + c] += (own[c] - out[at + c]) * share;
 }

@@ -5,7 +5,7 @@ import { Canton, CantonGround, openCountry } from '../../canton';
 import { LOOKOUTS, PLACES } from '../../canton/plan';
 import { Memory } from '../../canton/sites';
 import { pace } from '../../architecture/pace';
-import { WAY as cliffWay } from '../../cliff/plan';
+import { roadY, roadZ, WAY as cliffWay } from '../../cliff/plan';
 import { WAY as harbourWay } from '../../harbour/plan';
 import { WAY } from '../../quarter/plan';
 import * as THREE from 'three';
@@ -13,8 +13,8 @@ import { modeButtons, hourSlide } from '../common';
 import { Stage, type Mode } from '../stage';
 import { Panel } from '../ui';
 
-/** Before the towns, on the road, looking at the way in: x, z, heading. */
-const GATES: Record<string, [number, number, number]> = { corolle: [-44.4, -330.4, 0.46], balcons: [2170, -3963, -Math.PI / 2], 'port-a-sec': [5393.6, -2070, Math.PI] };
+/** Before the towns, on the road, looking at the way in: x, z, heading. In the gorge, where the town is seen at last, on the corniche: with its height. */
+const GATES: Record<string, [x: number, z: number, heading: number, y?: number]> = { corolle: [-44.4, -330.4, 0.46], balcons: [1750 + 62, -3900 + roadZ(62), -Math.PI / 2, 76.05 + roadY(62)], 'port-a-sec': [5394.7, -2027, -2.9] };
 const query = new URLSearchParams(location.search);
 /** The first delivery goes on wherever it was left, unless the address asks for a point of the country. */
 const told = ['first-delivery', 'step'].some((key) => query.has(key)) || !['place', 'x', 'z', 'heading', 'mode', 'hour', 'shots', 'bare', 'free'].some((key) => query.has(key));
@@ -47,16 +47,17 @@ export async function open(): Promise<void> {
       else { stage.place(x, z, heading, y); if (stage.mode === 'walk') stage.putPete(x + 2.4 * Math.cos(heading), z - 2.4 * Math.sin(heading), heading, y); }
     };
     set();
+    // What is to hold it is not there yet, and the truck stays where nothing holds it: the country comes first.
+    if (built) stage.focus.set(x, y!, z);
     await canton.settle();
-    // What was to hold it was not there yet.
-    if (built) set();
+    if (built) { set(); await canton.settle(); }
     veil.style.opacity = '0';
     busy = false;
   };
   const toPlace = (id: string) => {
     const place = PLACES.find((one) => one.id === id)!, road = land.roads.nearest(place.x, place.z), gate = GATES[id];
     if (id === 'garage') return go(start.x, start.z, home.heading);
-    if (gate) return go(...gate);
+    if (gate) return go(gate[0], gate[1], gate[2], gate[3], gate[3] !== undefined);
     return go(road.x, road.z, Math.atan2(place.x - road.x, place.z - road.z), road.y);
   };
   const toView = (id: string) => {

@@ -173,6 +173,8 @@ export interface RoadPlan {
   to?: string;
   /** m before its end: where the last of its tar goes under the sand. */
   sand?: number;
+  /** m after its beginning: where the first of it comes out of the sand. */
+  sandFirst?: number;
   /** Along a void: held by a wall, no bank of rubble under it. */
   sheer?: boolean;
 }
@@ -202,8 +204,8 @@ export const ROADS: readonly RoadPlan[] = [
   { id: 'route-blanche', name: 'La route Blanche', kind: 'road', from: 'route-du-barrage', points: [[-60, -3250], [-500, -3200], [-1100, -3180], [-1800, -3290], [-2500, -3560], [-3100, -3980], [-3629, -4300], [-4200, -4550], [-4900, -5000], [-6800, -5900]] },
   { id: 'route-de-poste-9', name: 'La route de Poste 9', kind: 'road', from: 'grande-route', points: [...APPROACHES.round, [0, 1290], [60, 1700], [250, 2200], [420, 2800], [330, 3500], [60, 4100], [-5, 4500], [100, 6400]], level: [[0, 1290, 1.5]] },
   // Between two needles, then along the edge of the gorge: the void is only seen at the last bend.
-  { id: 'route-des-balcons', name: 'La route des Balcons', kind: 'road', from: 'grande-route', points: [[2020, -2580], [1890, -2740], [1790, -2960], [1765, -3200], [1810, -3420], [1890, -3590], [2010, -3700], [2150, -3745], [2260, -3805], [2288, -3885], [2235, -3946], [2160, -3964], [2080, -3964]], level: [[2080, -3964, 113.95], [2120, -3964, 113.95], [2160, -3964, 114], [2235, -3946, 114.3]], sheer: true },
-  { id: 'route-du-couchant', name: 'La route du Couchant', kind: 'road', to: 'route-du-barrage', points: [[1420, -3842], [1385, -3828], [1335, -3796], [1255, -3735], [1160, -3684], [1030, -3655], [880, -3685], [720, -3775], [560, -3857]], level: [[1420, -3842, 113.95], [1385, -3828, 113.95], [1335, -3796, 113.95]], sheer: true },
+  { id: 'route-des-balcons', name: 'La route des Balcons', kind: 'road', from: 'grande-route', points: [[2020, -2580], [1890, -2740], [1790, -2960], [1765, -3200], [1810, -3420], [1890, -3590], [2010, -3700], [2150, -3745], [2260, -3805], [2288, -3885], [2235, -3946], [2160, -3964], [2080, -3964]], level: [[2080, -3964, 113.95], [2120, -3964, 113.95], [2160, -3964, 114], [2235, -3946, 114.3]], sheer: true, sand: 14 },
+  { id: 'route-du-couchant', name: 'La route du Couchant', kind: 'road', to: 'route-du-barrage', points: [[1420, -3842], [1385, -3828], [1335, -3796], [1255, -3735], [1160, -3684], [1030, -3655], [880, -3685], [720, -3775], [560, -3857]], level: [[1420, -3842, 113.95], [1385, -3828, 113.95], [1335, -3796, 113.95]], sheer: true, sandFirst: 14 },
   { id: 'route-du-port', name: 'La route du Port', kind: 'road', from: 'grande-route', points: [[6066, -1700], [5880, -1772], [5640, -1838], [5470, -1908], [5404, -2000], [5387, -2062], [5393.6, -2122]], level: [[5393.6, -2122, 12.2], [5404, -2000, 12.3]], sand: 14 },
   { id: 'chemin-des-barques', name: 'Le chemin des Barques', kind: 'track', from: 'route-du-port', to: 'raccourci-du-sel', points: [[5470, -1908], [5300, -1880], [5100, -1915], [4930, -1890], [4800, -1900]] },
   {
