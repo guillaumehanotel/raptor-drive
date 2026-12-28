@@ -4,7 +4,7 @@ import { Round } from '../adventure/rounds/round';
 import type { Garage } from '../garage';
 import type { Part } from '../labs/contract';
 import type { Stage } from '../labs/stage';
-import { onCue } from '../lore';
+import { onCue, type PersonId, type Place } from '../lore';
 import type { Relay } from '../relay';
 import type { Way } from './way';
 
@@ -14,11 +14,18 @@ export type Step = (typeof STEPS)[number];
 const KEY = 'jpl-pilot';
 export const read = (): Step => { const kept = localStorage.getItem(KEY) as Step; return STEPS.includes(kept) ? kept : 'call'; };
 
+const DELIVERED: ReadonlySet<string> = new Set(['first-delivery']);
+/** Who rings or speaks once the bread is delivered: the slip of client number one first. */
+const CALLERS: readonly (readonly [Place, PersonId])[] = [['phone', 'mireille'], ['radio', 'vera'], ['phone', 'dede']];
+const FIRST_CALL = 20, BETWEEN = 75; // s at the wheel
+
 /** The first delivery, from the telephone to the bread. */
 export class Story implements Part {
   at: Step = 'call';
   round: Round | null = null;
   private readonly said = new Set<string>();
+  private next = 0; // s before the next call, 0 = none
+  private turn = 0;
   private clock = 0;
   private ring = 0;
   private wait = 0;
@@ -38,7 +45,9 @@ export class Story implements Part {
     this.at = step;
     this.said.clear();
     this.relay.memory.teller.hush();
+    this.next = this.turn = 0;
     this.clock = 0;
+    if (step === 'call') { this.relay.memory.forget('phone'); this.relay.memory.forget('radio'); }
     if (step === 'call' || step === 'road') {
       stage.daylight.hour = 15.6;
       garage.park();
@@ -91,7 +100,19 @@ export class Story implements Part {
       this.tell('dede_after'); this.tell('dede_next');
       this.go('round');
       this.open();
+      return;
     }
+    if (step === 'round' && this.next > 0 && !hero.out && !relay.memory.teller.busy && (this.next -= dt) <= 0) this.call();
+  }
+
+  /** The telephone and the radio of the truck, one after the other, as long as somebody has something left to say. */
+  private call(): void {
+    const { memory } = this.relay, now = { hour: this.stage.daylight.hour, done: DELIVERED };
+    for (let k = 0; k < CALLERS.length; k++) {
+      const [place, who] = CALLERS[this.turn++ % CALLERS.length];
+      if (memory.speak(place, who, now)) { this.next = BETWEEN; return; }
+    }
+    this.next = 0;
   }
 
   /** Fernand's bread to deliver, against the clock. */
@@ -103,6 +124,6 @@ export class Story implements Part {
       stops: [{ ...at(Math.round(last * 0.62)), name: 'Les poteaux' }, { ...at(Math.round(last * 0.3)), name: 'Le virage' }, { ...at(1), name: 'Le garage' }],
     }, 'pilot');
     stage.add(this.round);
-    this.round.onDone = () => { this.tell('dede_bread'); };
+    this.round.onDone = () => { this.tell('dede_bread'); this.next = FIRST_CALL; };
   }
 }
