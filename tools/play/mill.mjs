@@ -1,6 +1,6 @@
 // « Le moulin à l’envers » played from the wheel to the first sack, with the keys and the mouse and nothing else: no teleport on the way, no forced state.
 //   node tools/play/mill.mjs [http://address/] [--way=truck|spines] [--shots=dir] [--reload]
-// The page is only read: where he is, what is aimed, what he is asked, what turns. --reload: the page is loaded again at each step, and must come back right.
+// The page is only read: where he is, what is aimed, what he is asked, what turns. --reload: the page is loaded again at each step (and he is set down where the step begins), what was done must come back.
 // While working on it: --from=<step> begins there, --to=<step> ends there.
 import { mkdirSync } from 'node:fs';
 import { launchOnCard } from '../gpu.mjs';
@@ -69,6 +69,8 @@ const act = async (label, { hold = 0, limit = 3000 } = {}) => { need(await until
 const door = async (state) => { await tap('KeyX', 90); need(await until((n) => (n.state === 'driving') === (state === 'driving') && (state === 'driving' || n.state === 'walking'), 5000), state === 'driving' ? 'il ne remonte pas' : 'il ne descend pas'); await wait(400); };
 
 // ---- The steps. `at`: where --from sets him down, with what was done.
+/** --brake-first: the brake was let go before the root (with --from=root --to=root). */
+const early = args.includes('--brake-first');
 const DONE = { root: { met: true, knots: 7, root: true }, brake: { met: true, knots: 7, root: true, brake: true }, water: { met: true, knots: 7, root: true, brake: true, water: true } };
 const intoAttic = async () => { await walk(10.5, 4.5, { near: 1.2 }); await walk(8.2, -0.3, { near: 0.7 }); await walk(3.4, -0.1, { near: 0.6 }); };
 const upStairs = async () => {
@@ -92,7 +94,7 @@ const STEPS = [
     await drive(-14, 22); await drive(-20, 8, { most: 6 }); await drive(-15, -1.5, { near: 2, most: 4 }); await halt();
     await door('out');
   } },
-  { name: 'root', at: { put: way === 'truck' ? [-11, 4, -2.2] : [10, 8, 3], drive: [-15, -1.4, Math.PI / 2] }, async run() {
+  { name: 'root', at: { put: way === 'truck' ? [-11, 4, -2.2] : [10, 8, 3], drive: [-15, -1.4, Math.PI / 2], memory: early ? { met: true, brake: true } : undefined }, async run() {
     if (way === 'truck') {
       const { truck: [tx, , tz], heading } = await read();
       await walk(tx + 3.4 * Math.sin(heading), tz + 3.4 * Math.cos(heading) + 0.2, { near: 1.1 });
@@ -112,6 +114,7 @@ const STEPS = [
       await upStairs(); await walk(-2.2, 2.6); await shoot([-1.12, 8.75, 0.72], 2);
     }
     need(await until((n) => n.root >= 1, 4000), 'la racine ne part pas');
+    if (early) need(await until((n) => n.rotor > 0.2, 7000), 'frein déjà lâché, les ailes ne partent pas');
   } },
   { name: 'brake', at: { put: [-9.6, 8, 2.6], memory: DONE.root }, async run() {
     if ((await read()).y < 6) { const n = await read(); if (n.x < 4) { await walk(-10, 6, { near: 1.5, run: true }); await walk(-6, 13, { near: 1.5, run: true }); await walk(6, 13, { near: 1.5, run: true }); } await intoAttic(); await picture('attic'); await upStairs(); }

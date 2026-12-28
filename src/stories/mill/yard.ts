@@ -9,7 +9,7 @@ import { pool, tool, washing, WATER } from '../../quarter/parts-e';
 import { around, CELLAR, HATCH, inner, LANDING, outer, SAILS, SKYLIGHT, TROUGH } from './plan';
 import { onWall, upside } from './tower';
 
-const SAND = 0xf2cd94;
+const SAND = 0xe9bf80;
 /** Blown sand: no edge, it dies out in the ground. */
 const dune = (w: number, h: number, d: number, seed: number): Shape => rule((x, y, z) => { const q = (x / w) ** 2 + (z / d) ** 2 * (1 + 0.5 * Math.sin(x * 1.1 + seed)); return (y + 0.05 - h * Math.exp(-2.6 * q) * (1 + 0.16 * noise(x * 0.9, seed, z * 0.9))) * 0.75; }, [-w * 1.45, -0.4, -d * 1.45, w * 1.45, h * 1.25, d * 1.45], 1.3);
 
