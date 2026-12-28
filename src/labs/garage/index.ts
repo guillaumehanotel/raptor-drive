@@ -51,9 +51,11 @@ export async function open(): Promise<void> {
 
   const panel = new Panel('Le garage de Pete');
   const level = (x: number, z: number) => home.deck(x, z, 1) ?? height(x, z);
+  /** It is delivered from a metre up: on its wheels at once, or a picture taken early shows it in the air. */
+  const rest = (vehicle: Stage['vehicle']) => { const t = vehicle.chassis.translation(); vehicle.chassis.setTranslation({ x: t.x, y: height(t.x, t.z) + 0.03, z: t.z }, true); vehicle.capture(); vehicle.capture(); vehicle.sync(1); };
   const park = ([x, y, z]: Spot) => {
     const { vehicle } = stage, yaw = y > 0 ? Math.PI : x < 0 ? Math.PI - 0.55 : Math.PI + 0.75;
-    if (y > 0) home.park(vehicle); else if (!vehicle.deliver(x, z, yaw, height(x, z))) console.warn('Pas la place pour le camion', x, z);
+    if (y > 0) home.park(vehicle); else if (!vehicle.deliver(x, z, yaw, height(x, z))) console.warn('Pas la place pour le camion', x, z); else rest(vehicle);
   };
   let eye: { at: THREE.Vector3; to: THREE.Vector3 } | null = null;
   const look = (at: Spot, to: Spot, truck?: Spot) => { if (truck) park(truck); eye = { at: new THREE.Vector3(at[0], level(at[0], at[2]) + at[1], at[2]), to: new THREE.Vector3(...to) }; };
@@ -66,7 +68,8 @@ export async function open(): Promise<void> {
   rig.onChange = tell; tell();
   panel.button('Remettre le camion comme avant', () => rig.strip());
 
-  park(first.truck ?? [4.7, 0, 7.4]);
+  // At the wheel, one comes in from the road: the whole sign on the left, the face of the house over the bonnet.
+  if (mode === 'drive' && first === VIEWS.road) { stage.place(-3.2, 11.5, Math.PI - 0.12); rest(stage.vehicle); stage.follow.recenter(); } else park(first.truck ?? [4.7, 0, 7.4]);
   if (mode === 'walk') { const { at, heading } = first === VIEWS.road ? { at: new THREE.Vector3(1.6, 0, 9.8), heading: Math.PI + 0.12 } : { at: new THREE.Vector3(first.at[0], level(first.at[0], first.at[2]), first.at[2]), heading: Math.atan2(first.to[0] - first.at[0], first.to[2] - first.at[2]) }; stage.putPete(at.x, at.z, heading, at.y + 0.02); }
   if (mode === 'orbit') look(first.at, first.to);
   const passer = { at: new THREE.Vector3(), velocity: new THREE.Vector3(), driving: false }, beam = stage.vehicle.body.getObjectByProperty('isSpotLight', true) as THREE.SpotLight | undefined;

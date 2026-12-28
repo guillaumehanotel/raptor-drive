@@ -74,7 +74,7 @@ function seat(b: Builder): void {
 /** The truck before this one. A plant drives it now. */
 function wreck(b: Builder): void {
   b.at([-12.2, -0.42, 4.6], 0.95, () => b.at([0, 0, 0], 0, () => {
-    const rust = (x: number, y: number, z: number): Look => { const n = Math.sin(x * 5 + z * 3) + Math.sin(y * 7 - z * 4.3) + Math.sin(x * 11 + y * 9); return { color: n > 0.9 ? 0x7fa39a : n > 0.2 ? 0xa3623c : n > -0.9 ? 0x8a4c30 : 0x6e3b28, kind: 'metal', wear: 0.5 }; };
+    const rust = (x: number, y: number, z: number): Look => { const n = Math.sin(x * 5 + z * 3) + Math.sin(y * 7 - z * 4.3) + Math.sin(x * 11 + y * 9); return { color: n > 0.9 ? 0x7fa39a : n > 0.2 ? 0xb06d44 : n > -0.9 ? 0x985638 : 0x7d4530, kind: 'stone', wear: 0.3 }; };
     const cab = fuse(0.07, box(1.55, 0.72, 1.25, 0.14).at(0, 0.5, -0.35), box(1.4, 0.74, 1.05, 0.2).at(0, 1.1, -0.42), ellipsoid(0.52, 0.42, 0.85).at(0, 0.86, 0.8), ...[-1, 1].map((s) => ellipsoid(0.3, 0.36, 0.62).at(s * 0.68, 0.62, 0.95)));
     b.clay(carve(0.025, cab, box(1.24, 1.1, 0.95, 0.1).at(0, 0.62, -0.38), box(2.2, 0.42, 0.62, 0.09).at(0, 1.22, -0.42), prism(rect(1.1, 0.42, 0, 1.43, 0.1), -0.4, 1.4), prism(rect(0.95, 0.34, 0, 1.45, 0.08), -1.4, -0.4), prism(rect(0.5, 0.3, 0, 0.86, 0.12), 1.35, 2), ...[-1, 1].map((s) => cylinder(0.36, 0.8).at(s * 0.95 - 0.4, 0.42, 0.98, 0, 0, -Math.PI / 2))).uneven(0.016, 0.35, 9, 2), rust, { cell: 0.05, error: 0.006, bump: 0.12 });
     b.at([0, 0.52, -1.85], 0, () => { for (const s of [-1, 1]) { b.at([s * 0.74, 0.0, 0], 0, () => b.slab([[-0.02, 0], [0.02, 0], [0.02, 0.5], [-0.02, 0.5]], 1.7, metal(0x8a4c30, 0.5)), 0, s * -0.05); } b.at([0, 0.02, 0.85], 0, () => b.box(1.45, 0.05, 1.7, wood(0x8a6545, 0.4))); });
@@ -91,12 +91,20 @@ function post(b: Builder): void {
 export function face(b: Builder): void {
   const R = 1.05;
   for (const turn of [0, Math.PI]) b.at([0, 0, 0], turn, () => {
-    b.slab(disc(R, 0, 0, 40), 0.035, { ...metal(0xb0432e, 0.22), bevel: 0.012 });
-    b.at([0, 0, 0.035], 0, () => b.slab(disc(R - 0.08, 0, 0, 40), 0.008, { ...metal(0xe9d6ab, 0.2), bevel: 0.003 }));
+    b.slab(disc(R, 0, 0, 56), 0.035, { ...metal(0xb0432e, 0.22), bevel: 0.012 });
+    b.at([0, 0, 0.035], 0, () => b.slab(disc(R - 0.08, 0, 0, 56), 0.008, { ...metal(0xe9d6ab, 0.2), bevel: 0.003 }));
     b.at([0, 0, 0.043], 0, () => {
-      const hat: P2[] = [[-0.82, 0.2], [-0.74, 0.32], [-0.34, 0.24], [-0.26, 0.66], [-0.1, 0.74], [0, 0.69], [0.1, 0.74], [0.26, 0.66], [0.34, 0.24], [0.74, 0.32], [0.82, 0.2], [0.5, 0.1], [0, 0.07], [-0.5, 0.1]];
-      b.slab(hat, 0.03, { ...metal(0xc79c5b, 0.15), bevel: 0.01 }); b.at([0, 0, 0.03], 0, () => b.slab([[-0.33, 0.25], [0.33, 0.25], [0.3, 0.37], [-0.3, 0.37]], 0.012, metal(TONE.red)));
-      for (const s of [-1, 1]) { b.slab([[s * 0.0, -0.2], [s * 0.2, -0.12], [s * 0.45, -0.24], [s * 0.62, -0.42], [s * 0.74, -0.3], [s * 0.66, -0.52], [s * 0.42, -0.52], [s * 0.15, -0.38], [0, -0.33]], 0.035, { ...metal(TONE.hair, 0.1), bevel: 0.01 }); b.at([s * 0.24, 0.0, 0], 0, () => b.slab([[-0.085, 0.01], [0.085, 0.01], [0.06, -0.055], [0, -0.085], [-0.06, -0.055]], 0.02, metal(0x2f1d14))); }
+      // Cut with a jigsaw, not with shears: long curves, a point only where a tip is wanted.
+      const cut = (line: P2[], parts: number): P2[] => curve(line.map(([x, y]): P3 => [x, y, 0]), parts).map(([x, y]): P2 => [x, y]), mirror = (line: P2[]): P2[] => line.map(([x, y]): P2 => [-x, y]).reverse();
+      const brim: P2[] = cut([[-0.84, 0.31], [-0.72, 0.29], [-0.52, 0.24], [-0.34, 0.24]], 9), crown: P2[] = cut([[-0.33, 0.27], [-0.3, 0.48], [-0.25, 0.66], [-0.13, 0.75], [0, 0.69]], 14), under: P2[] = cut([[0, 0.06], [-0.3, 0.075], [-0.55, 0.12], [-0.76, 0.2], [-0.84, 0.31]], 14).slice(0, -1);
+      b.slab([...brim, ...crown, ...mirror(crown).slice(1), ...mirror(brim), ...mirror(under).slice(0, -1), ...under], 0.03, { ...metal(0xc79c5b, 0.15), bevel: 0.01 });
+      const band = cut([[-0.335, 0.26], [0, 0.235], [0.335, 0.26]], 10); b.at([0, 0, 0.03], 0, () => b.slab([...band, ...cut([[0.312, 0.39], [0, 0.365], [-0.312, 0.39]], 10)], 0.012, metal(TONE.red)));
+      for (const s of [-1, 1]) {
+        const half = [...cut([[0, -0.2], [0.09, -0.135], [0.22, -0.12], [0.38, -0.19], [0.52, -0.34], [0.64, -0.4], [0.73, -0.36], [0.76, -0.25]], 22), ...cut([[0.765, -0.25], [0.79, -0.4], [0.72, -0.51], [0.58, -0.55], [0.4, -0.52], [0.2, -0.42], [0.08, -0.35], [0, -0.33]], 22)];
+        b.slab(s > 0 ? half : mirror(half), 0.035, { ...metal(TONE.hair, 0.1), bevel: 0.01 });
+        // Half closed, as he looks at the sun.
+        b.at([s * 0.24, 0.0, 0], 0, () => b.slab(Array.from({ length: 15 }, (_, k): P2 => { const a = Math.PI * (1 + k / 14); return [Math.cos(a) * 0.085, 0.01 + Math.sin(a) * 0.09]; }), 0.02, metal(0x2f1d14)));
+      }
     });
   });
 }
@@ -134,7 +142,7 @@ function things(b: Builder): void {
   // Grass that lives on nothing.
   for (const [x, z] of [[-4.3, 0.35], [4.55, 0.15], [-6.6, -2.7], [7.4, 5.9], [-5.9, 11.9], [-6.9, 12.7], [4.4, 13.3], [-11, 3.0], [-13, 6.0], [8.6, -1.5], [8.4, -8.8], [-9.0, 9.0], [10.6, 8.0], [-2.4, 14.6], [13, 6], [-10.8, -3], [8.4, 13.4], [-9.5, -9.5], [2.2, 14.9], [-10.2, 11.7], [11.2, 11.6], [-13.8, 10.6], [14.2, 7.6]] as const) grass(b, x, z, b.far ? 8 : 20);
   // From the road to the door, sleepers of the line that never came; they have sunk, not all as much.
-  for (let k = 0; k < 9; k++) { if (k === 5) continue; const z = 3.9 + k * 1.22, x = 0.1 + 0.18 * Math.sin(k * 1.7); b.at([x, homeLand(x, z) - 0.075 + b.between(-0.035, 0.03), z], b.between(-0.09, 0.09), () => b.box(b.between(1.7, 2.2), 0.13, 0.27, { color: b.pick([0x8a6245, 0x7d5a42, 0x97704f]), kind: 'wood', wear: 0.35, bevel: 0.025, soft: true, ghost: true }), b.between(-0.03, 0.03), b.between(-0.04, 0.04)); }
+  for (let k = 0; k < 9; k++) { if (k === 5) continue; const z = 3.9 + k * 1.22, x = 0.1 + 0.18 * Math.sin(k * 1.7); b.at([x, homeLand(x, z) - 0.115 + b.between(-0.03, 0.015), z], b.between(-0.09, 0.09), () => b.box(b.between(1.7, 2.2), 0.13, 0.27, { color: b.pick([0x8a6245, 0x7d5a42, 0x97704f]), kind: 'wood', wear: 0.35, bevel: 0.025, soft: true, ghost: true }), b.between(-0.03, 0.03), b.between(-0.04, 0.04)); }
   // Brush: grey balls of twigs that take the light, and rocks in families.
   for (const [x, z, r] of [[-5.5, 10.9, 0.34], [-1.9, 11.3, 0.24], [3.0, 12.2, 0.3], [5.4, 11.4, 0.36], [-8.2, 12.3, 0.4], [7.0, 12.9, 0.3], [-12.4, 8.0, 0.42], [11.8, 4.4, 0.36], [-10.6, 14.2, 0.36], [2.5, 7.6, 0.2]] as const) { const y = homeLand(x, z); for (let k = 0; k < 34; k++) { const a = b.random() * TAU, up = b.between(0.25, 1.35), long = r * b.between(0.8, 1.7); b.tube([[x, y - 0.02, z], [x + Math.cos(a) * Math.cos(up) * long * 0.5, y + Math.sin(up) * long * 0.62, z + Math.sin(a) * Math.cos(up) * long * 0.5], [x + Math.cos(a) * Math.cos(up) * long, y + Math.sin(up) * long * 0.95, z + Math.sin(a) * Math.cos(up) * long]], (t) => 0.011 * (1 - 0.6 * t), 3, { color: b.pick([0xc9b27a, 0xa89a62, 0xdcc48a, 0x8f8a5a]), kind: 'straw', ghost: true }); } }
   // Stones the road has thrown on each side; in the yard, what the wheels have pushed out of their way.
