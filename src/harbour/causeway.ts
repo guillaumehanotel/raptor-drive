@@ -64,7 +64,7 @@ function outline(part: 0 | 1): { x: number; z: number; top: number; nx: number; 
 }
 /** Its hard beds, m over the bed of the sea: thin, they stick out and carry salt; between them the soft red earth has gone back. */
 const HARD: readonly [low: number, high: number][] = [[1.5, 2.15], [4.3, 5.1], [7.6, 8.6]];
-const REDS = [0x8a4434, 0xa25a43, 0x7d3a2f, 0xb06a4e, 0x8f4a3a, 0x9c5540, 0x82403a];
+const REDS = [0x9c4634, 0xb45f44, 0x8c3e30, 0xc0704e, 0xa04c39, 0xae5a40, 0x944438];
 /** The old bank, in one piece, as the sea and the rain have cut it: spurs and gullies from top to foot, hard beds broken in slabs, a thick crust of salt on its lip that has run down. */
 export function bank(b: Builder, part: 0 | 1): void {
   const line = outline(part), way = [0]; for (let k = 1; k < line.length; k++) way.push(way[k - 1] + Math.hypot(line[k].x - line[k - 1].x, line[k].z - line[k - 1].z));
@@ -94,7 +94,7 @@ export function bank(b: Builder, part: 0 | 1): void {
     // Salt: a crust as thick as an arm on the lip, that has run down the gullies; on what sticks out; blown against the foot.
     const drip = 0.95 + 0.55 * noise(m * 0.7, 1, seed) + 1.6 * Math.max(0, noise(m * 2.1, 4, seed)) ** 1.4 + 0.9 * cut, crust = smooth(drip + 0.14, drip - 0.1, down), shelf = own ? row.bed : row.at === 1 ? HARD.findIndex(([, edge]) => Math.abs(edge + 0.02 - row.y) < 0.03) : -1, ledge = shelf >= 0 && row.at !== (own ? 1 : 9) && down > 0.4 ? 0.95 * there(shelf, m) : 0, low = smooth(foot + 1.1 + 0.6 * fine + 0.5 * noise(m * 0.5, 3, seed), foot + 0.35, y);
     const bandAt = y * 1.35 + 0.35 * noise(m * 0.2, y * 0.4, seed) + 40, band = Math.floor(bandAt), blend = smooth(0.72, 1, bandAt - band);
-    let c = own ? mixed(0xa86a50, 0x8a4c3c, dice(Math.floor(m), row.bed)) : mixed(REDS[band % REDS.length], REDS[(band + 1) % REDS.length], blend); c = mixed(c, 0x5e2a24, Math.min(0.55, cut * 0.5)); c = mixed(c, fine > 0 ? 0xb87a5e : 0x6a3328, Math.abs(fine) * 0.38); c = mixed(c, 0xd9c3b8, 0.35 * smooth(0.25, 0.6, noise(m * 1.1, y * 0.18, seed + 7)));
+    let c = own ? mixed(0xa86a50, 0x8a4c3c, dice(Math.floor(m), row.bed)) : mixed(REDS[band % REDS.length], REDS[(band + 1) % REDS.length], blend); c = mixed(c, 0x5e2a24, Math.min(0.55, cut * 0.5)); c = mixed(c, fine > 0 ? 0xb87a5e : 0x6a3328, Math.abs(fine) * 0.38); c = mixed(c, 0xd9c3b8, 0.14 * smooth(0.25, 0.6, noise(m * 1.1, y * 0.18, seed + 7)));
     return { p: [p.x + p.nx * out, y, p.z + p.nz * out], color: mixed(c, 0xefe8e2, Math.max(0.04, Math.min(0.97, Math.max(crust * 0.97, ledge, low * 0.94)))), open: Math.max(0.3, 1 - 0.5 * Math.min(1, cut) - (over < 0.55 && row.bed < 0 ? 0.38 * (1 - over / 0.55) : 0) - (own && row.at > 0.5 ? 0.2 : 0)) };
   }, { crease: 0.86 });
   // What has fallen: blocks of the hard beds, a few great ones, many small, most of them under a gully.

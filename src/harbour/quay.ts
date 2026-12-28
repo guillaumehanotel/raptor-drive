@@ -27,9 +27,21 @@ export function winch(b: Builder): void {
     const parts = [lathe(rect(0.13, 0.15, 0.7, 0, 0.03)), lathe(rect(0.34, 0.24, 0, 0, 0.03))]; for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU; parts.push(capsule([0, 0, 0], [Math.cos(a) * 0.7, 0, Math.sin(a) * 0.7], 0.055)); }
     b.at([0, 0, 0], 0, () => { small(b, fuse(0.03, ...parts), { color: H.hand, kind: 'metal', wear: 0.18 }, 0.032); if (!b.far) for (let k = 0; k < 34; k++) { const a = (k / 34) * TAU; b.at([Math.cos(a) * 0.79, -0.05, Math.sin(a) * 0.79], -a, () => b.box(0.07, 0.1, 0.07, { color: 0xcf9a1e, kind: 'metal', wear: 0.3, ghost: true, bevel: 0.01, fine: true })); } }, Math.PI / 2);
   });
-  b.at([-1.38, Y, 0], 0, () => { small(b, fuse(0.03, capsule([0, 0, 0], [0, -0.3, -0.56], 0.05), box(0.12, 0.2, 0.2, 0.03).at(0, -0.1, 0)), { color: H.hand, kind: 'metal', wear: 0.12 }, 0.03); b.at([-0.36, -0.3, -0.56], Math.PI / 2, () => b.at([0, 0, 0], 0, () => b.lathe([[0, 0], [0.05, 0.01], [0.058, 0.16], [0.045, 0.34], [0, 0.36]], 10, { color: 0x8a5a38, kind: 'wood', wear: 0.3 }), Math.PI / 2)); });
+  b.at([-1.38, Y, 0], 0, () => { small(b, fuse(0.03, capsule([0, 0, 0], [0, -0.72, -0.16], 0.055), box(0.12, 0.2, 0.2, 0.03).at(0, -0.1, 0)), { color: H.hand, kind: 'metal', wear: 0.12 }, 0.03); b.at([-0.36, -0.72, -0.16], Math.PI / 2, () => b.at([0, 0, 0], 0, () => b.lathe([[0, 0], [0.05, 0.01], [0.058, 0.16], [0.045, 0.34], [0, 0.36]], 10, { color: 0x8a5a38, kind: 'wood', wear: 0.3 }), Math.PI / 2)); });
   // The pawl, a lamp for the weigher, the jar where he stands with one foot in the water.
   small(b, fuse(0.03, capsule([1.42, 0.9, 0.3], [1.42, 1.9, 0.5], 0.05), capsule([1.42, 1.9, 0.5], [1.42, 2.05, 0.52], 0.07)), { color: H.hand, kind: 'metal', wear: 0.1 }, 0.035);
+}
+/** What Pete has come for, on the bed of his truck. Frame of the truck: x to its left, z toward its nose, y from the ground. */
+export function freight(b: Builder): void {
+  const f = 0.83, wood = 0x9a6a3c;
+  for (const [x, z, w, d, h] of [[-0.42, -1.76, 0.8, 0.92, 0.6], [0.42, -1.72, 0.76, 0.98, 0.62]]) b.at([x, f, z], b.between(-0.02, 0.02), () => { crate(b, w, d, h, () => b.at([0, h * 0.5, 0], 0, () => b.box(w - 0.06, h * 0.42, d - 0.06, { color: 0x6d4a2c, kind: 'wood', bevel: 0.01 })), wood); b.at([0, h, 0], 0, () => b.box(w + 0.03, 0.035, d + 0.03, { color: tinted(b, 0x8a5e38, 0.08), kind: 'wood', wear: 0.3, bevel: 0.01 })); });
+  b.at([-0.2, f + 0.65, -1.62], 0.04, () => { crate(b, 1.12, 0.86, 0.36, () => {}, 0xa87542); b.at([0, 0.36, 0], 0, () => b.box(1.15, 0.03, 0.9, { color: 0x94683e, kind: 'wood', wear: 0.3, bevel: 0.01 })); });
+  b.at([0.62, f + 0.66, -1.86], -0.1, () => small(b, box(0.44, 0.34, 0.6, 0.1).at(0, 0.17, 0).uneven(0.02, 0.3, 4), { color: 0xb98a58, kind: 'cloth', wear: 0.1 }, 0.045));
+  // Canvas of the harbour, rolled; sacks of salt by the cab.
+  b.at([-0.2, f + 1.16, -1.62], 0.03, () => b.at([0, 0, 0], 0, () => { small(b, fuse(0.05, capsule([-0.42, 0.02, 0.17], [0.44, 0.02, 0.15], 0.17), capsule([-0.4, 0, -0.18], [0.42, 0.01, -0.17], 0.16)).uneven(0.018, 0.25, 7), { color: 0x7f8a62, kind: 'cloth', wear: 0.15 }, 0.045); }));
+  for (const [x, z] of [[-0.45, -0.84], [0.5, -0.86]]) b.at([x, f + (x > 0 ? 0.72 : 0.42), z], x, () => small(b, ellipsoid(0.34, 0.2, 0.26).at(0, 0.12, 0).uneven(0.03, 0.2, 3), { color: 0xc9b48e, kind: 'cloth', wear: 0.1 }, 0.045));
+  // Two ropes over all of it, hitched to the rail.
+  for (const z of [-1.36, -1.92]) { const over: P3[] = [[-0.98, 1.3, z], [-0.86, 1.44, z], [-0.76, 1.85, z], [-0.62, 2.12, z], [-0.2, 2.2, z], [0.24, 2.12, z], [0.4, 1.88, z], [0.84, 1.8, z], [0.9, 1.46, z], [0.98, 1.3, z]]; b.tube(over, 0.02, 6, { color: 0xc9a56c, kind: 'straw', ghost: true }); for (const s of [-1, 1]) b.tube([[s * 0.99, 1.32, z], [s * 1.03, 1.12, z + 0.03], [s * 1.0, 0.98, z]], 0.017, 5, { color: 0xc9a56c, kind: 'straw', ghost: true }); }
 }
 export const HOIST: P3 = [2.45, 3.9, 0.35];
 /** Where the rope comes onto the drum, in the frame of the office. */
@@ -63,7 +75,7 @@ export function office(b: Builder): void {
     bar(b, [0, 0, -0.2], [0, 0, 1.5], 0.09, IRON); b.tube([[0, -0.7, 0], [0, -0.3, 0.55], [0, -0.05, 1]], 0.04, 6, { ...IRON, ghost: true }); small(b, box(0.14, 1.05, 0.07, 0.03).at(0, -0.72, 0.02), IRON, 0.035);
     const drops = fuse(0, dropShape(0.3, 0.62).at(0, 0.06, 0)), arches = arcs(1, 0.4);
     for (const z of [0.32, 1.18]) chain(b, [0, 0, z], [0, -0.26, z], 0.045);
-    b.at([0, -0.98, 0.75], Math.PI / 2, () => { small(b, box(1.24, 1.42, 0.06, 0.03).at(0, -0.71, 0), (x, y) => ({ color: mixed(y < -0.42 + 0.03 * noise(x * 5, 0, 1) ? 0x7a4436 : 0x37475f, 0x9a5a3a, Math.max(0, noise(x * 3, y * 3, 4)) * 0.6), kind: 'metal', wear: 0.35 }), 0.035); for (const s of [1, -1]) b.at([0, 0, 0], s > 0 ? 0 : Math.PI, () => { small(b, drops.at(0, 0, 0.03), { color: 0xeabf6a, kind: 'metal', wear: 0.1, ghost: true }, 0.014); small(b, arches.at(0, -0.42, 0.03), { color: 0xeabf6a, kind: 'metal', wear: 0.1, ghost: true }, 0.014); }); });
+    b.at([0, -0.98, 0.75], Math.PI / 2, () => { small(b, box(1.24, 1.42, 0.06, 0.03).at(0, -0.71, 0), (x, y) => ({ color: mixed(y < -0.42 + 0.03 * noise(x * 5, 0, 1) ? 0x7a4436 : 0x3d5478, 0x9a5a3a, Math.max(0, noise(x * 3, y * 3, 4)) * 0.4), kind: 'metal', wear: 0.02 }), 0.035); for (const s of [1, -1]) b.at([0, 0, 0], s > 0 ? 0 : Math.PI, () => { small(b, drops.at(0, 0, 0.03), { color: 0xf0c468, kind: 'plain', wear: 0, ghost: true }, 0.014); small(b, arches.at(0, -0.42, 0.03), { color: 0xf0c468, kind: 'plain', wear: 0, ghost: true }, 0.014); }); });
   });
   main(b, [[-8.6, -0.6, -1.75], [-8.6, 3.15, -1.75], [-1.05, 3.15, -1.75], [-1.05, 0.2, -1.75], [-1.05, -0.6, -1.75]], 0.42, { every: 2.4 });
   for (const x of [-6.4, -3.7]) b.at([x, 0, -1.75], 0, () => { small(b, box(0.5, 2.72, 0.6, 0.08).uneven(0.02, 0.5, 3), { color: H.stone, kind: 'stone', wear: 0.2 }, 0.08); });

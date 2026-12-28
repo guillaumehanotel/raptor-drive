@@ -8,7 +8,7 @@ import { lighthouse, lightShip } from './lightship';
 import { aboard, bedLevel, CARGO } from './plan';
 import { hut, lowHouse, pier, root, school, vases, wreck } from './outskirts';
 import { bridge, nets, posts, ribs, tug } from './south';
-import { market, office, planted, winch } from './quay';
+import { freight, market, office, planted, winch } from './quay';
 
 /** What tools/build-quarter.mjs sculpts for Port-à-Sec: `node tools/build-quarter.mjs 'harbour.*'`. */
 const now = (one: Source) => () => Promise.resolve(one);
@@ -17,7 +17,7 @@ const both = (draw: Source['draw']) => now({ draw, near: true, far: true });
 export const MODELS: Record<string, () => Promise<Source>> = {
   'harbour.bow': both(bow), 'harbour.waist': both(waist), 'harbour.stern': both(stern), 'harbour.decks': both(decks),
   'harbour.cradle-0': both((b) => cradle(b, 0, 2)), 'harbour.cradle-1': both((b) => cradle(b, 2, 4)), 'harbour.cradle-2': both((b) => cradle(b, 4, 8)),
-  'harbour.flank': both(flank), 'harbour.water': both(waterHouse), 'harbour.winch': both(winch), 'harbour.office': both(office), 'harbour.planted': both(planted),
+  'harbour.flank': both(flank), 'harbour.water': both(waterHouse), 'harbour.winch': both(winch), 'harbour.freight': now({ draw: freight, near: true }), 'harbour.office': both(office), 'harbour.planted': both(planted),
   'harbour.market-front': both((b) => market(b, ['jars', 'roots', 'salt', 'bread', 'lamps', 'rope'], false)), 'harbour.market-back': both((b) => market(b, ['rope', 'salt', 'jars', 'roots'], true)),
   'harbour.edges-0': both((b) => edges(b, 0)), 'harbour.edges-1': both((b) => edges(b, 1)), 'harbour.quay': now({ draw: (b) => quayWall(b, 12), near: true, far: true, low: true }),
   'harbour.bank-0': both((b) => bank(b, 0)), 'harbour.bank-1': both((b) => bank(b, 1)),

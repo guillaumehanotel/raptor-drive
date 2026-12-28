@@ -6,7 +6,8 @@ import type { Mood } from '../architecture/material';
 import { fbm, smoothstep } from '../noise';
 import type { Act } from '../folk/acts';
 import type { Thing, Who } from '../folk/species';
-import { Ensemble, fetchAll } from '../quarter/ensemble';
+import { Model } from '../architecture/model';
+import { Ensemble, fetchAll, fetchModel } from '../quarter/ensemble';
 import type { Dweller } from '../quarter/house';
 import { BACK_FOLK, CORNER_FOLK, FLANK_FOLK, CRANE_FOLK, FRONT_FOLK, LANE_A_FOLK, LANE_B_FOLK, SCHOOL_FOLK, VASES_FOLK, WINCH_FOLK } from './folk';
 import { LOW_HOUSES, quayEdge, shelfEdge, WRECKS, aboard, bedLevel, CARGO, CRANE, FLOOR, floorAt, LANE, SOUTH, LANDING, LIGHT, paved, QUAY, ROAD, roadLevel, TRACKS, trodden, WAY, GATE, SCHOOL, VASES } from './plan';
@@ -193,6 +194,8 @@ export class Harbour extends Ensemble {
   }
   /** For who takes a picture: where the lamp looks. */
   aim(turn: number): void { if (this.beam) this.beam.rotation.y = this.turn = turn; }
+  /** What Pete has come for: to be hung on the body of his truck, x to its left, z toward its nose, y from the ground. */
+  async freight(): Promise<THREE.Group> { const { group } = new Model(await fetchModel('harbour.freight'), this.mood, this.materials); group.scale.set(0.84, 0.97, 0.92); return group; }
   /** Before the first image. */
   async light(): Promise<void> {
     this.group.updateMatrixWorld(true);

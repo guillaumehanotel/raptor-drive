@@ -40,6 +40,7 @@ export async function open(): Promise<void> {
   const harbour = await Harbour.open(mood, stage.world);
   stage.scene.add(harbour.group);
   await harbour.light();
+  stage.vehicle.body.add(await harbour.freight());
   const level = (x: number, z: number) => floorAt(x, z) ?? height(x, z), panel = new Panel('Port-à-Sec');
   modeButtons(panel, stage, mode);
   hourSlide(panel, stage, hour);

@@ -9,8 +9,10 @@ import { harbourLand, LIGHT } from './plan';
 export const OTHER = new Hull(LIGHT.form);
 const { long: LONG, depth: DECK } = LIGHT.form, STEEL: Look = { color: H.rust, kind: 'metal', wear: 0.3 }, WHITE: Look = { color: H.white, kind: 'metal', wear: 0.2 };
 const WEEPS: Weep[] = [5, 9, 17, 24, 30, 38, 46, 55, 60].map((x, k) => ({ x, y: 11 + (x < 10 ? 2 : 0), wide: 0.4 + 0.2 * (k % 3), long: 4 + (k * 2.3) % 5, much: 0.8 }));
+/** Where the white of its bulwark starts, share of the girth. */
+const BAND = (x: number) => 0.855 - 0.03 * smooth(16, 0, x);
 export function lightShip(b: Builder): void {
-  plate(b, OTHER, { strakes: 11, each: 5.2, paint: (u, x) => (u > 0.86 - 0.02 * Math.sin(x) ? 0xe0d3c2 : mixed(0x8a4a58, 0x98383a, smooth(0.7, 0.2, u))), weeps: WEEPS, wear: 0.26, fine: 0.8, gone: (t, u, side) => (t > 0.62 && u > 0.45 && side > 0 ? 0.35 : 0) });
+  plate(b, OTHER, { strakes: 11, each: 5.2, paint: (u, x) => mixed(mixed(mixed(0x84343f, 0x7c2a2c, smooth(0.7, 0.2, u)), 0x96504a, 0.5 * Math.max(0, noise(x * 0.14, u * 8, 3))), 0xe6dacb, smooth(-0.012, 0.012, u - BAND(x) + 0.012 * noise(x * 0.8, 1, 5))), weeps: WEEPS, wear: 0.06, lap: 0.09, seen: -1, cut: BAND, fine: 0.8, gone: (t, u, side) => (t > 0.62 && u > 0.45 && side > 0 ? 0.35 : 0) });
   for (const side of [1, -1] as const) { b.tube(gunwale(OTHER, 0, 1, side, 0.02, 0.04, 30), 0.13, 6, { ...STEEL, color: 0x5a3a34, ghost: true }); const posts = gunwale(OTHER, 0.01, 0.99, side, 0, -0.1, 34); posts.forEach((p, k) => { b.tube([p, [p[0], p[1] + 1, p[2]]], 0.035, 4, { ...WHITE, ghost: true }, false); if (k) for (const y of [0.5, 1]) b.tube([[posts[k - 1][0], posts[k - 1][1] + y, posts[k - 1][2]], [p[0], p[1] + y, p[2]]], 0.025, 4, { ...WHITE, ghost: true }, false); }); }
   deck(b, OTHER, 0.02, 0.98, 0.06, { color: 0x8a7462, kind: 'wood', wear: 0.4 }, 14);
   b.tube([...Array.from({ length: 9 }, (_, k): P3 => { const p = OTHER.at(0, 1 - k / 8); return [p[0] - 0.05, p[1], 0]; }), [LONG * 0.5, -0.1, 0], [LONG - 6, -0.1, 0]], 0.18, 6, { ...STEEL, color: 0x54302b });

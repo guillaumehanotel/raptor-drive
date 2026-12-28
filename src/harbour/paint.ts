@@ -18,10 +18,14 @@ export function berth(x: number, y: number, z: number, yaw: number): void { keel
 
 /** The whole market shines up on the belly of the ship, and the salt sends the evening back to it: it is never a black hole over the town. */
 const WASH = `{ vec2 off = vPlace.xz - uShip.xy; float along = off.x * uShip.z - off.y * uShip.w, beside = off.x * uShip.w + off.y * uShip.z, up = vPlace.y - uKeel;
-        float skin = smoothstep(-1.5, 0.0, up) * (1.0 - smoothstep(11.3, 12.6, abs(beside))) * smoothstep(-4.0, 0.0, along) * (1.0 - smoothstep(122.0, 126.0, along)) * smoothstep(0.02, 0.3, dot(facing.xz, uShip.wz) * sign(beside) - facing.y * 0.6) * max(0.0, uPower - 0.22);
+        float skin = smoothstep(-1.5, 0.0, up) * (1.0 - smoothstep(11.3, 12.6, abs(beside))) * smoothstep(-4.0, 0.0, along) * (1.0 - smoothstep(122.0, 126.0, along)) * smoothstep(0.02, 0.3, dot(facing.xz, uShip.wz) * sign(beside) - facing.y * 0.6), lamps = max(0.0, uPower - 0.22);
         float market = exp(-pow((along - 17.0) / 19.0, 2.0)) + 0.8 * exp(-pow((along - 60.0) / 15.0, 2.0)) + 0.35;
         float low = 1.0 - smoothstep(1.0, 17.0, up), pool = 0.82 + 0.5 * (broad.g - 0.5);
-        outgoingLight += diffuseColor.rgb * skin * (vec3(1.0, 0.6, 0.34) * market * pool * (0.22 + 0.62 * low) * step(0.0, beside) + vec3(0.3, 0.24, 0.42) * (0.4 + 0.4 * low)); }`;
+        outgoingLight += diffuseColor.rgb * skin * (lamps * (vec3(1.0, 0.6, 0.34) * market * pool * (0.22 + 0.62 * low) * step(0.0, beside) + vec3(0.3, 0.24, 0.42) * (0.4 + 0.4 * low))
+#if NUM_DIR_LIGHTS > 0
+ + directionalLights[0].color * vec3(1.0, 0.88, 0.78) * (1.0 - MOONISH) * max(0.0, inverseTransformDirection(directionalLights[0].direction, viewMatrix).y) * (0.05 + 0.08 * low)
+#endif
+); }`;
 
 /** The paint of the towns, with the light of this one: softer lamps, a violet shade that is never black, a finer weave. */
 export function tame(material: THREE.Material, name: string): void {
@@ -85,7 +89,7 @@ function floor(mood: Mood, name: string, pictured: string, head: string, paint: 
           vec3 between = normalize(to + seen); float nh = clamp(dot(floorUp, between), 0.0, 1.0), q = nh * nh * (a2 - 1.0) + 1.0;
           streak += vec3(1.0, 0.5, 0.17) * uGlints[k].w * a2 / (q * q) * (0.04 + 0.96 * pow(1.0 - clamp(dot(seen, between), 0.0, 1.0), 5.0)) * max(0.0, dot(floorUp, to)) / (1.0 + 0.045 * d2);
         }
-        outgoingLight += min(streak * gloss * max(0.0, uPower - 0.22), vec3(1.4, 0.8, 0.34));
+        outgoingLight += 1.25 * streak * gloss * max(0.0, uPower - 0.22) / (1.0 + 1.35 * streak.r * gloss);
       }
       #include <opaque_fragment>`);
   };
@@ -102,7 +106,7 @@ export const pavingMaterial = (mood: Mood) => floor(mood, 'paving', 'flags', '',
   vec3 form = textureGrad(uForm, at, dx, dy).rgb, tone = textureGrad(uTone, at, dx, dy).rgb;
   vec2 slope = form.xy * 2.0 - 1.004; float body = 1.0 - tone.b;
   vec3 along = vec3(vSet.z, 0.0, vSet.w), across = vec3(vSet.w, 0.0, -vSet.z);
-  lean = (along * slope.x + across * slope.y) * 0.5;
+  lean = (along * slope.x + across * slope.y) * 0.32;
   // Three quarries: mauve, brown, grey.
   vec3 stones = tone.g < 0.42 ? vec3(0.27, 0.196, 0.178) : tone.g < 0.78 ? vec3(0.325, 0.23, 0.178) : vec3(0.235, 0.198, 0.205);
   stones *= mix(1.0, tone.r * 2.0, 1.5) * (0.82 + 0.36 * broad.g) * mix(vec3(0.95, 0.98, 1.06), vec3(1.07, 1.0, 0.92), wide.g);

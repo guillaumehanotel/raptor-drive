@@ -103,6 +103,8 @@ export interface Plating {
   tide?: number;
   /** Long strakes like those of a yard: the foot of each comes out over the one below, m; one paint from end to end, worked out at each point. */
   lap?: number;
+  /** The side from which its seams are seen. */
+  seen?: 1 | -1;
   /** Plates of another colour, where a repair was made: m from the stem, m from the keel. */
   /** Where two paints meet, share of the girth, m from the stem: drawn closer there. */
   cut?: (x: number) => number;
@@ -112,7 +114,7 @@ export interface Plating {
 }
 const RUST = [0.2, 0.075, 0.035];
 /** Plates over the lines, the strakes in and out by turns, joints never in line. */
-export function plate(b: Builder, hull: Hull, { strakes, each, paint, weeps = [], gaps = [], gone, rivets, wear = 0.18, inside = 0x4a2a24, sides = [1, -1], fine = 1, thick = 0.035, tide, span = [-1, 2], lap = 0, patches = [], cut }: Plating): void {
+export function plate(b: Builder, hull: Hull, { strakes, each, paint, weeps = [], gaps = [], gone, rivets, wear = 0.18, inside = 0x4a2a24, sides = [1, -1], fine = 1, thick = 0.035, tide, span = [-1, 2], lap = 0, patches = [], cut, seen = 1 }: Plating): void {
   const { long } = hull.form, count = Math.max(2, Math.round(long / each)), hue = (c: number) => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255];
   for (const side of sides) for (let row = 0; row < strakes; row++) {
     const u0 = row / strakes, u1 = (row + 1) / strakes, shift = [0, 0.5, 0.25, 0.72][row % 4];
@@ -152,11 +154,11 @@ export function plate(b: Builder, hull: Hull, { strakes, each, paint, weeps = []
         const look: Look = { color: ((Math.round(base[0] * 235) << 16) | (Math.round(base[1] * 235) << 8) | Math.round(base[2] * 235)), kind: 'metal', wear: own, ghost: false };
         b.sheet((fu, fv) => place(p + g + (q - p - 2 * g) * (side > 0 ? fu : 1 - fu), r + (s - r) * fv), nu, nv, thick, look, { ...look, color: inside }, colour);
         // Where two plates meet, a line of shade: the strakes are read from the other end of the quay.
-        if (lap && side > 0) {
+        if (lap && side === seen) {
           const dark = mixDark(base, 0.36), seam: Look = { color: dark, kind: 'metal', wear: 0.1, ghost: true }, high = 0.04 / Math.max(0.5, Math.hypot(hull.at(p, s)[1] - hull.at(p, r)[1], hull.at(p, s)[2] - hull.at(p, r)[2])), up = (t: number, u: number, o: number) => { const q = place(t, u), n = hull.way(t, u); return [q[0] + n[0] * o, q[1] + n[1] * o, q[2] + n[2] * o * side] as P3; };
-          const tint = (fu: number) => { const t = p + (q - p) * fu, [x] = hull.at(t, s); return mixDark(hue(paint(s - 0.004, x)), 0.5); };
-          if (s < 0.995) b.sheet((fu, fv) => up(p + (q - p) * fu, s - (s - r) * high * (1.6 - 1.6 * fv), 0.012), Math.max(2, Math.round(nu / 2)), 1, 0.004, seam, undefined, (fu) => tint(fu));
-          if (p > 0.004) b.sheet((fu, fv) => up(p + (0.03 / long) * (fu - 0.5), r + (s - r) * fv, 0.013), 1, 2, 0.004, seam, undefined, (_fu, fv) => mixDark(hue(paint(r + (s - r) * fv, hull.at(p, s)[0])), 0.62));
+          const tint = (fu: number) => { const t = p + (q - p) * (side > 0 ? fu : 1 - fu), [x] = hull.at(t, s); return mixDark(hue(paint(s - 0.004, x)), 0.5); };
+          if (s < 0.995) b.sheet((fu, fv) => up(p + (q - p) * (side > 0 ? fu : 1 - fu), s - (s - r) * high * (1.6 - 1.6 * fv), 0.012), Math.max(2, Math.round(nu / 2)), 1, 0.004, seam, undefined, (fu) => tint(fu));
+          if (p > 0.004) b.sheet((fu, fv) => up(p + (0.03 / long) * (side > 0 ? fu - 0.5 : 0.5 - fu), r + (s - r) * fv, 0.013), 1, 2, 0.004, seam, undefined, (_fu, fv) => mixDark(hue(paint(r + (s - r) * fv, hull.at(p, s)[0])), 0.62));
         }
         if (rivets && side > 0 && !b.far && middle[0] > rivets.from && middle[0] < rivets.to && s < rivets.under) { studs(b, hull, p, q, r + (s - r) * 0.09, out + lap * 0.85, lap ? hue(paint(r, middle[0])) : base, tone, lap ? 0.052 : 0.042); }
       }

@@ -9,9 +9,9 @@ export const FLANK_FOLK: Dweller[] = [
 ];
 
 /** Frame of the winch: at the crank, in profile, both hands on it. */
-export const WINCH_FOLK: Dweller[] = [{ who: 'pumpkin', at: [-1.72, 0.26, -1.12], act: 'knead', face: 0.05, size: 1.4 }];
+export const WINCH_FOLK: Dweller[] = [{ who: 'pumpkin', at: [-1.58, 0.26, -1.12], act: 'knead', face: 0.04, size: 1.75 }];
 /** Frame of the office, before the first stall: garlic sells, the mushroom has not finished telling the tomato. */
-export const CORNER_FOLK: Dweller[] = [{ who: 'garlic', at: [3.4, 0, -2.75], act: 'wave', face: 0.25, size: 1.25 }, { who: 'mushroom', at: [5.55, 0, -2.1], act: 'talk', face: 1.15, size: 1.3 }, { who: 'tomato', at: [6.55, 0, -1.65], act: 'carry', holds: 'crate', face: -1.95, size: 1.15 }];
+export const CORNER_FOLK: Dweller[] = [{ who: 'garlic', at: [3.4, 0, -2.85], act: 'wave', face: 0.25, size: 1.7 }, { who: 'mushroom', at: [5.3, 0, -2.3], act: 'talk', face: 0.9, size: 1.45 }, { who: 'tomato', at: [6.5, 0, -1.25], act: 'carry', holds: 'crate', face: -1.0, size: 1.65 }];
 /** Behind the stalls, then before them. Frame of each row of the market: x along it, the street toward +z. */
 export const FRONT_FOLK: Dweller[] = [
   { who: 'garlic', at: [6.8, 0, -1.6], act: 'serve', size: 1.15 }, { who: 'mushroom', at: [3.4, 0, -1.65], act: 'wave', size: 1.1 }, { who: 'onion', at: [0.2, 0, -1.6], act: 'serve' }, { who: 'aubergine', at: [-3.5, 0, -1.6], act: 'stand', size: 1.1 }, { who: 'pear', at: [-7.1, 0, -1.7], act: 'knead' },
