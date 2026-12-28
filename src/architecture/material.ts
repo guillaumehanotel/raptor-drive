@@ -91,7 +91,8 @@ export const MOONLIT = `
         #if NUM_DIR_LIGHTS > 0
         { float moon = MOONISH; vec3 soft = mix(vec3(1.0), vec3(0.2, 0.28, 0.54), moon); reflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(1.05, 1.2, 1.5), moon); reflectedLight.directDiffuse *= soft; reflectedLight.directSpecular *= mix(vec3(1.0), soft * 0.25, moon); }
         #endif`;
-const LIT = 'moonlight = 1.0 - smoothstep(0.0, 0.12, around.w * uPower);';
+// The lower of the two: a pane that glows has already said that its colour holds, far from any lamp.
+const LIT = 'moonlight = min(moonlight, 1.0 - smoothstep(0.0, 0.12, around.w * uPower));';
 
 /** For a ground under buildings: contact with the walls, shade of the roofs, pools of lamplight. Call after its own changes. */
 /** How much the lamps give: one kept on by day in the shops, all of them from the end of the afternoon. */
@@ -229,6 +230,17 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
           paint = mix(deepest, paint * vec3(1.2, 0.6, 0.58), 0.35 * swell + 0.4 * shallow) + vec3(0.02, 0.018, 0.012) * shallow;
           paint += (paint * 1.1 + vec3(0.03, 0.09, 0.085)) * net * still * (0.35 + 0.9 * swell);
           rough = 0.05;
+          // Worn out: water that falls. Threads that slide down, whole at the lip, white and torn below. In its paint: red, the share fallen; green, how near its edge.
+          if (vTint.a > 0.95) {
+            float beside = dot(vPlace.xz, vec2(0.83, 0.71)), fallen = vTint.r, run = vPlace.y * 0.05 + uClock * (0.34 + 0.1 * fallen);
+            float fine = texture2D(uNoise, vec2(beside * 1.5, run)).g, wide = texture2D(uNoise, vec2(beside * 0.42 + 0.4, run * 0.6)).r, strand = texture2D(uNoise, vec2(beside * 0.7 + 0.13, run * 0.22)).g;
+            float white = smoothstep(0.56 - 0.12 * fallen, 0.8 - 0.12 * fallen, fine * 0.6 + wide * 0.4 + 0.12 * (strand - 0.5));
+            paint = mix(mix(vec3(0.05, 0.3, 0.36), vec3(0.16, 0.5, 0.55), fallen), vec3(0.8, 0.93, 0.93), white);
+            float whole = strand * 0.75 + fine * 0.35 - 0.3 * fallen - 0.5 * smoothstep(0.55, 1.0, vTint.g) * (0.35 + fallen);
+            diffuseColor.a = smoothstep(0.02, 0.2, whole);
+            facing = normalize(turned * flatWay + vec3(0.0, 0.25, 0.0)); rough = 0.4;
+            if (diffuseColor.a < 0.02) discard;
+          }
         } else if (kind != 6) {
           vec4 how = DRAWN[kind];
           bool together = kind == 9 || kind == 10 || kind == 13 || kind == 14; // one drawing goes on from a piece to the next

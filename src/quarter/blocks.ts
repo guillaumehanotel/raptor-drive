@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { adobe, type Body, type Hole } from '../architecture/clay/masonry';
 import { archway, box, carve, cylinder, fuse, lathe, outline, prism, rect, round, type Shape } from '../architecture/clay/sdf';
 import { rectangle, type Builder, type Look, type P2, type P3 } from '../architecture/mesh';
-import { awning, HUE } from './fittings';
+import { awning as cloth, HUE } from './fittings';
 import { broadTree, bush, cypressTree, GREENS, mound, palmTree, poplarTree, pour, rows } from './trees';
 
 /**
@@ -28,7 +28,7 @@ function terrace(b: Builder, w: number, d: number, front: number, color: number,
   for (let k = 0; k < arches; k++) cuts.push(niche(step * 0.68).at((k + 0.5) * step - open / 2, 0, front));
   for (const s of [-1, 1]) for (let k = 0; k < side; k++) cuts.push(niche((deep / side) * 0.68).at((s * w) / 2, 0, back + 1.2 + ((k + 0.5) * deep) / side, s * EAST));
   const inside = fuse(0, ...cuts), shade = new THREE.Color();
-  b.clay(carve(0.07, box(w, FOOT, d, 0.18).at(0, -FOOT, back + d / 2), ...cuts).uneven(0.05, 0.9, 6, 2), { color, wear: 0.22 }, { cell: b.far ? 0.26 : 0.2, error: 0.03, care: 0.5, bump: 1, zones: [{ in: inside.grow(0.1), look: (x, _, z) => ({ color: shade.setHex(0x9a6a48).lerp(new THREE.Color(0x3a241b), Math.min(1, Math.max(0, Math.min(front - z, w / 2 - Math.abs(x)) * 1.1))).getHex(), kind: 'plain' }) }] });
+  b.clay(carve(0.07, box(w, FOOT, d, 0.18).at(0, -FOOT, back + d / 2), ...cuts).uneven(0.05, 0.9, 6, 2), { color, wear: 0.22 }, { cell: b.far ? 0.26 : 0.2, error: b.far ? 0.05 : 0.03, care: b.far ? 0.35 : 0.5, bump: 1, zones: [{ in: inside.grow(0.1), look: (x, _, z) => ({ color: shade.setHex(0x9a6a48).lerp(new THREE.Color(0x3a241b), Math.min(1, Math.max(0, Math.min(front - z, w / 2 - Math.abs(x)) * 1.1))).getHex(), kind: 'plain' }) }] });
   for (const [x, z, long, yaw] of [[0, front - 0.16, w + 0.2, 0], [w / 2 - 0.16, back + d / 2, d, EAST], [-w / 2 + 0.16, back + d / 2, d, EAST]] as const) b.at([x, -0.02, z], yaw, () => b.box(long, 0.26, 0.5, { ...BRICK, soft: true, bevel: 0.05 }));
 }
 /** A shutter folded back on the wall: boards from close by, a plain leaf from afar. */
@@ -37,6 +37,12 @@ function leaves(b: Builder, w: number, h: number, color: number): void {
     b.slab(rectangle(w * 0.5, h, 0, 0, h / 2), 0.06, { color, kind: 'wood', wear: 0.2, bevel: 0.015, ghost: true });
     for (const y of [0.2, 0.5, 0.8]) b.at([0, h * y, 0.05], 0, () => b.slab(rectangle(w * 0.46, h * 0.07), 0.03, { color: new THREE.Color(color).multiplyScalar(0.6).getHex(), kind: 'wood', bevel: 0.01, ghost: true, fine: true, front: true }));
   });
+}
+/** The striped cloth over a door. From afar its stripes and its slope are enough. */
+function awning(b: Builder, w: number, how: Parameters<typeof cloth>[2] & object): void {
+  if (!b.far) { cloth(b, w, how); return; }
+  const { out = 1.1, drop = 0.45, a = HUE.red } = how, n = Math.max(2, Math.round(w / 0.55)), tone = [a, HUE.ivory];
+  for (let k = 0; k < n; k++) b.sheet((u, v) => [((k + 1 - u) / n - 0.5) * w, v < 1 ? -drop * v * 1.25 : -drop - 0.2, out * Math.min(1, v * 1.25)], 2, 4, 0.04, { color: tone[k % 2], kind: 'cloth', wear: 0.1, ghost: true });
 }
 /** The walls and what fills their holes. */
 function walls(b: Builder, color: number, bodies: Body[], gaps: Gap[], shutter: number = SHUT[0], more: Shape[] = [], cut: Shape[] = []): void {
@@ -47,7 +53,8 @@ function walls(b: Builder, color: number, bodies: Body[], gaps: Gap[], shutter: 
     // Nobody is seen in there, but somebody lights the lamp.
     b.at([0, 0, -deep], 0, () => {
       if (kind === 'door') { b.slab(rectangle(w * 1.05, h, 0, 0, h / 2), 0.03, { color: shutter, kind: 'wood', wear: 0.2, bevel: 0, ghost: true, front: true }); return; }
-      b.slab(rectangle(w * 1.08, h * 1.02, 0, 0, h / 2), 0.02, kind === 'arch' ? DARK : { color: 0x2a2422, kind: 'glass', glow: b.random() < 0.55 ? 0.5 : 0, bevel: 0, ghost: true, front: true });
+      const lit = b.random() < (kind === 'arch' ? 0.45 : kind === 'slit' ? 0 : 0.6);
+      b.slab(rectangle(w * 1.08, h * 1.02, 0, 0, h / 2), 0.02, kind === 'arch' ? (lit ? { ...DARK, color: 0x5a1c08, kind: 'lamp', glow: 0.22, bevel: 0, front: true } : DARK) : { color: 0x2a2422, kind: 'glass', glow: lit ? 0.9 : 0, bevel: 0, ghost: true, front: true });
       if (kind === 'arch') b.at([b.between(-0.15, 0.15) * w, 0, 0.02], 0, () => b.slab(rectangle(w * 0.42, h * 0.62, 0, 0, h * 0.31), 0.04, { color: shutter, kind: 'wood', wear: 0.2, bevel: 0, ghost: true, front: true }));
       else if (kind !== 'slit') for (const flat of [rectangle(0.07, h, 0, 0, h / 2), rectangle(w, 0.07, 0, 0, h * 0.55)]) b.slab(flat, 0.07, { color: HUE.wood, kind: 'wood', bevel: 0, ghost: true, front: true, fine: true });
     });
@@ -161,7 +168,7 @@ export const BLOCKS: readonly ((b: Builder) => void)[] = [
     for (const [y, r] of [[4.35, 2.2], [8.1, 0.92]]) b.at([-3.4, y, -3.2], 0, () => b.lathe([[r, 0], [r + 0.12, 0.05], [r + 0.12, 0.3], [r - 0.1, 0.36]], 18, { ...BRICK, ghost: true }));
     b.at([-3.4, 9.5, -3.2], 0, () => { for (let k = 0; k < 4; k++) { const a = k * 1.571 + 0.8; beam(b, [Math.sin(a) * 0.7, -0.2, Math.cos(a) * 0.7], [Math.sin(a) * 0.7, 0.4, Math.cos(a) * 0.7], 0.06); } b.lathe([[1.1, 0.38], [0.7, 0.62], [0, 0.9]], 12, { color: HUE.copper, kind: 'copper', ghost: true }); });
     b.at([2, 4.2, -3.8], 0, () => gable(b, 7.4, 7.6, 1.6, WALL.rose));
-    b.at([-3.4, 1.4, -0.95], 0, () => { b.slab(rectangle(0.9, 0.5), 0.02, { color: HUE.fire, kind: 'lamp', glow: 0.9, bevel: 0, ghost: true, front: true }); });
+    b.at([-3.4, 1.4, -0.95], 0, () => { b.slab(rectangle(0.9, 0.5), 0.02, { color: 0xd8441a, kind: 'lamp', glow: 0.3, bevel: 0, ghost: true, front: true }); });
     b.at([3.7, 3.2, 0.1], 0, () => awning(b, 2.8, { out: 1.2, arms: 2 }));
   },
   // The glass vault over a long arcade: what the town eats in winter.

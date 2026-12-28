@@ -19,9 +19,16 @@ function spare({ solid, hull, lamps }) {
     if (name === undefined) { names.set(v, (name = names.size)); for (const [key, n] of [['position', 3], ['normal', 3], ['tint', 4], ['traits', 4], ['cavity', 1]]) for (let c = 0; c < n; c++) to[key].push(solid[key][v * n + c]); }
     to.index.push(name);
   }
-  spared = index.length / 3;
+  // What is lit in the evening is the last thing one sees of a house: its panes stay, brought to the face of the wall (lamp: the back of an arch, glass: a window).
+  for (let k = 0; k < from.length; k += 3) {
+    if (!(solid.traits[from[k] * 4 + 1] > 0.05)) continue;
+    const kind = Math.round(solid.traits[from[k] * 4] * 16), out = kind === 6 ? 1.5 : 0.36;
+    if (kind !== 6 && kind !== 3) continue;
+    for (let j = 0; j < 3; j++) { const v = from[k + j]; to.index.push(to.position.length / 3); for (const [key, n] of [['position', 3], ['normal', 3], ['tint', 4], ['traits', 4], ['cavity', 1]]) for (let c = 0; c < n; c++) to[key].push(solid[key][v * n + c] + (key === 'position' ? solid.normal[v * 3 + c] * out : 0)); }
+  }
+  spared = to.index.length / 3;
   const none = { position: [], normal: [], tint: [], traits: [], cavity: [], index: [], marks: [], root: [], count: 0 };
-  return { solid: { ...to, count: names.size }, plants: none, hull: { position: [], index: [] }, lamps: [] };
+  return { solid: { ...to, count: to.position.length / 3 }, plants: none, hull: { position: [], index: [] }, lamps: [] };
 }
 if (process.send) {
   await MeshoptSimplifier.ready;

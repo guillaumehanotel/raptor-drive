@@ -104,9 +104,9 @@ export function terraces(b: Builder): void {
       for (const s of [-1, 1]) b.at([s * 1.62, y, middle], 0, () => { b.box(0.5, tall + 0.16, long, { ...IVORY, bevel: 0.08 }); b.at([0, tall + 0.1, 0], 0, () => b.box(0.62, 0.16, long + 0.1, { color: HUE.foot, kind: 'terracotta', bevel: 0.05 })); });
       b.at([0, y - 0.1, middle], 0, () => b.box(3.2, tall - 0.12, long + 0.3, { ...IVORY, bevel: 0.06 }));
       b.at([0, y + tall, middle + 0.1], 0, () => b.box(2.74, 0.02, long, { color: 0x3fb8bd, kind: 'water', ghost: true, bevel: 0 }));
-      if (drop) b.at([0, y + tall + 0.02, z1 + 0.2], 0, () => veil(b, 2.5, drop, 0.75, 6));
+      if (drop) b.at([0, y + tall + 0.02, z1 + 0.2], 0, () => veil(b, 2.5, drop, 0.75));
     }
-    b.at([0, FOOT + 0.88, 31.95], 0, () => veil(b, 2, 3.6, 0.85, 5));
+    b.at([0, FOOT + 0.88, 31.95], 0, () => veil(b, 2, 3.6, 0.85));
   });
   // The mains of the company: from its cisterns down each ring to the bowl of the street.
   b.at([0, 0, 0], turn, () => { for (const s of [-1, 1]) { main(b, [[s * 14.4, 6.1, 45.8], [s * 9, 6.1, 46.5], [s * 7.2, 6.1, 53.2], [s * 7.2, 6.1, 54.9], [s * 7.2, 0.75, 54.9], [s * 7.2, 0.75, 56.4], [s * 3.35, 0.75, 57.4], [s * 3.35, 0.65, 59.4]], 0.3, { every: 5 }); climber(b, [[s * 9.6, 5.9, 54.2], [s * 10.3, 4, 54.4], [s * 10, 2, 54.4]], { flower: 0.6, r: 0.8 }); } });

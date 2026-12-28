@@ -73,7 +73,7 @@ export function crown(b: Builder, lumps: readonly Lump[], { under, body, sun, le
       const t = light(x, y, z, 1.15 * (y - own.at[1]) / (own.r * (own.tall ?? 1)), b.far ? -0.05 : -0.12), petal = bloom > 0 && t > 0.3 && noise(x * 2.3 + seed, y * 2.3, z * 2.3) > 0.55 - bloom;
       return { color: (petal ? tone.copy(flowers[0]).multiplyScalar(0.62 + 0.4 * t) : paint(t)).getHex(), kind: 'plain', wear: -0.3 };
     };
-    b.clay(fuse(least * 0.06, ...lumps.map(({ at: [x, y, z], r, tall = 1 }) => ellipsoid(r * core, r * core * tall, r * core).at(x, y, z))).uneven(least * (b.far ? 0.24 : 0.13), least * (b.far ? 0.5 : 0.42), Math.floor(b.random() * 90), 2), under, { cell: b.far ? Math.max(0.085, least * 0.12) : Math.max(0.06, least * 0.16), error: Math.max(0.03, big * 0.03), care: b.far ? 1 : 0.4, bump: 1 });
+    b.clay(fuse(least * 0.06, ...lumps.map(({ at: [x, y, z], r, tall = 1 }) => ellipsoid(r * core, r * core * tall, r * core).at(x, y, z))).uneven(least * (b.far ? 0.24 : 0.13), least * (b.far ? 0.5 : 0.42), Math.floor(b.random() * 90), 2), under, { cell: b.far ? Math.max(0.085, least * 0.12) : Math.max(0.06, least * 0.16), error: Math.max(b.far ? 0.045 : 0.03, big * (b.far ? 0.045 : 0.03)), care: b.far ? 0.6 : 0.4, bump: 1 });
   }
   const size = leaf * (b.far ? 2.1 : 1), full = cover * (b.far ? 0.72 : 1.15);
   lumps.forEach(({ at, r, tall = 1 }, own) => {

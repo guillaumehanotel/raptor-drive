@@ -1,13 +1,13 @@
 import { carve, cylinder, lathe, outline, Path, rule, type Flat, type Shape } from '../architecture/clay/sdf';
 import { archway, ground, rect, round, tinted } from '../architecture/clay/masonry';
 import type { Builder, Look, P2, P3 } from '../architecture/mesh';
-import { awning, banner, basket, climber, crate, flange, HUE, lantern, main, pot, sack, sail, shelf, timber } from './fittings';
+import { awning, banner, basket, crate, flange, HUE, lantern, main, pot, sack, sail, shelf, timber } from './fittings';
 import * as THREE from 'three';
 import { archStones, child, footBath } from './parts-C';
 import { bench } from './parts-b';
 import { pile, stool, trestle } from './parts-e';
 import { COURT, streetLevel, WAY } from './plan';
-import { beside, citrus, COPE, flight, jar, mass, onWall, PALE, rail, rampart, room, veil, type Opening } from './ramparts';
+import { beside, citrus, COPE, flight, jar, mass, onWall, PALE, rail, rampart, room, tress, veil, type Opening } from './ramparts';
 
 const { yaw: YAW, low: LOW, high: HIGH, off: SIDE } = COURT, EVEN = 20.04;
 /** m along the street: where the last wall of the climb turns away. */
@@ -25,7 +25,7 @@ export function bowl(b: Builder, r: number, h: number, foot: P2[], deep = 0.5, s
   b.at([0, 0, 0], 0, () => {
     const body = lathe(outline([[-0.1, foot[0][1]], ...foot, [r * 0.93, h - deep], [r, h - deep * 0.45], [r + 0.03, h - 0.1], [r - 0.02, h], [r - 0.22, h], [r - 0.32, h - 0.1], [r - 0.42, h - deep * 0.7], [-0.1, h - deep * 0.75]])), petals = Math.round(r * 9);
     const band: Shape = rule((x, y, z) => { const top = h - 0.1 - deep * 0.62 * (1 - Math.abs(Math.sin(Math.atan2(x, z) * petals * 0.5)) ** 0.7); return Math.max(top - y, y - h + 0.1, r * 0.8 - Math.hypot(x, z)) * 0.6; }, [-r * 1.1, h - deep * 1.2, -r * 1.1, r * 1.1, h, r * 1.1], 1.8);
-    b.clay(body.wobble(0.025, 1.3, 2).uneven(0.01, 0.35, 3, 2), STONE, { cell, error: cell * 0.1, zones: [{ in: band, look: { color: HUE.foot, kind: 'terracotta', wear: 0.1 } }, { in: cylinder(r, 0.34).at(0, foot[0][1] - 0.05, 0), look: { color: HUE.foot, wear: 0.15 } }] });
+    b.clay(body.wobble(0.025, 1.3, 2).uneven(0.01, 0.35, 3, 2), STONE, { cell, error: cell * 0.16, zones: [{ in: band, look: { color: HUE.foot, kind: 'terracotta', wear: 0.1 } }, { in: cylinder(r, 0.34).at(0, foot[0][1] - 0.05, 0), look: { color: HUE.foot, wear: 0.15 } }] });
     b.at([0, h - 0.16, 0], 0, () => b.lathe([[r - 0.3, 0], [0, 0.01]], 26, { color: 0x3fb8bd, kind: 'water', ghost: true }));
   }, 0, 0, scale);
 }
@@ -54,20 +54,20 @@ function falls(b: Builder): void {
   b.at([0, 0, 65.35], 0, () => bowl(b, 3.05, 25.15, [[1.9, 19.9], [2.0, 20.5], [1.5, 20.9], [1.25, 21.9], [1.35, 22.9], [1.85, 23.7], [2.5, 24.3]], 0.66, [1, 1, 0.72]));
   b.at([0, 29.92, 63.42], 0, () => veil(b, 1.7, 4.95, 0.62));
   b.at([0, 25.02, 67.42], 0, () => veil(b, 2.9, 4.24, 0.75));
-  for (const s of [-1, 1]) b.at([s * 2.5, 25.02, 66.62], s * 0.85, () => veil(b, 0.55, 4.2, 0.4, 2));
+  for (const s of [-1, 1]) b.at([s * 2.5, 25.02, 66.62], s * 0.85, () => veil(b, 0.55, 4.2, 0.4));
   // The pool: a thick rim one sits on.
   const r = 3.85, wall = lathe(outline([[r - 0.62, 19], [r + 0.02, 19], [r + 0.02, 20.38], [r + 0.13, 20.5], [r + 0.13, 20.78], [r + 0.04, 20.9], [r - 0.5, 20.9], [r - 0.6, 20.78], [r - 0.62, 20.4]]));
   b.at([0, 0, 69.6], 0, () => {
-    b.clay(carve(0.05, wall, cylinder(0.5, 1, 0.1).at(0.9, 20.8, r - 0.2)).wobble(0.03, 1.2, 5).uneven(0.012, 0.35, 6, 2), STONE, { cell: 0.09, error: 0.009, among: ground(EVEN), zones: [{ in: cylinder(r + 0.5, 1.36).at(0, 19, 0), look: { color: HUE.foot, wear: 0.2 } }] });
+    b.clay(carve(0.05, wall, cylinder(0.5, 1, 0.1).at(0.9, 20.8, r - 0.2)).wobble(0.03, 1.2, 5).uneven(0.012, 0.35, 6, 2), STONE, { cell: 0.09, error: 0.014, among: ground(EVEN), zones: [{ in: cylinder(r + 0.5, 1.36).at(0, 19, 0), look: { color: HUE.foot, wear: 0.2 } }] });
     b.at([0, 20.77, 0], 0, () => b.lathe([[r - 0.5, 0], [0, 0.01]], 34, { color: 0x3fb8bd, kind: 'water', ghost: true }));
-    b.at([0.9, 20.76, r - 0.05], 0.1, () => veil(b, 0.8, 0.62, 0.3, 3));
+    b.at([0.9, 20.76, r - 0.05], 0.1, () => veil(b, 0.8, 0.62, 0.3));
   });
   // The two mains of the company come down from the tower and end in the bowl.
   for (const s of [-1, 1]) {
-    main(b, [[s * 3.35, 29.6, 59.2], [s * 3.35, 29.6, 60.75], [s * 3.35, 25.75, 60.75], [s * 3.35, 25.75, 63.6], [s * 2.5, 25.75, 64.7]] as P3[], 0.3, { every: 1.9 });
+    main(b, [[s * 3.35, 29.6, 59.2], [s * 3.35, 29.6, 60.75], [s * 3.35, 25.75, 60.75], [s * 3.35, 25.75, 63.6], [s * 2.5, 25.75, 64.7]] as P3[], 0.3, { every: 5 });
     b.at([s * 3.35, 24.15, 62.2], 0, () => { b.box(0.42, 1.36, 0.5, { ...STONE, bevel: 0.05 }); });
     flange(b, [s * 2.55, 25.75, 64.64], new THREE.Vector3(-s * 0.75, 0, 0.66).normalize(), 0.3, { color: HUE.water, kind: 'metal', wear: 0.3 });
-    b.at([s * 2.42, 25.62, 64.76], -s * 0.85, () => veil(b, 0.24, 0.58, 0.16, 2));
+    b.at([s * 2.42, 25.62, 64.76], -s * 0.85, () => veil(b, 0.24, 0.58, 0.16));
   }
 }
 /** Under the first terrace: open rooms, each somebody's. */
@@ -76,14 +76,14 @@ function arcades(b: Builder): void {
   const doors: [u: number, w: number, tall: number][] = [[-12.4, 2.7, 2.9], [-8.9, 2.3, 2.65], [-1.75, 1.7, 2.5], [1.75, 1.7, 2.5], [8.7, 3.0, 3.05], [12.7, 1.9, 2.5]];
   const holes: Opening[] = doors.map(([u, w, tall]) => ({ x: x(u), y: 0.05, flat: arch(w, tall) }));
   rampart(b, line, h, { thick: 1, holes, foot: 0.55, sink: 0.8, each: 4.3, cope: false, scars: 0.2 });
-  for (const [u, w, tall] of doors) onWall(b, line, x(u), 0.05, 0.02, () => { if (Math.abs(u) > 5) archStones(b, w, tall, w / 2, { tall: 0.3, deep: 0.3, out: 0.05 }); b.at([0, 0, 0], 0, () => room(b, w + 0.7, h - 0.45, -0.95, 2.7, Math.abs(u) < 5 ? 0x6f5a4a : 0x9a6644)); });
+  for (const [u, w, tall] of doors) onWall(b, line, x(u), 0.05, 0.02, () => { if (Math.abs(u) > 5) archStones(b, w, tall, w / 2, { tall: 0.3, deep: 0.3, out: 0.05, each: 0.44 }); b.at([0, 0, 0], 0, () => room(b, w + 0.7, h - 0.45, -0.95, 2.7, Math.abs(u) < 5 ? 0x6f5a4a : 0x9a6644)); });
   const inside = (u: number, z: number, draw: () => void, turn = 0) => onWall(b, line, x(u), 0.1, z, draw, turn);
   // Jars that wait for their owners.
   inside(-12.4, -2.6, () => { for (const [dx, dz, r, j, c] of [[-0.95, 0, 0.42, 1.0, 0x3b4a9a], [0.05, -0.25, 0.46, 1.15, 0xa9553b], [0.98, 0.1, 0.38, 0.86, 0x3b4a9a], [-0.35, 0.75, 0.27, 0.6, 0xc08a52]] as const) b.at([dx, 0, dz], b.random() * 6, () => jar(b, r, j, c)); b.at([0, 2.35, 1.1], 0, () => lantern(b, 0.2, 1.1, 1.1, 6)); b.at([0, 1.72, -0.55], 0, () => shelf(b, 2.3, 0.34)); for (let k = 0; k < 5; k++) b.at([-0.9 + k * 0.45, 1.72, -0.36], 0, () => pot(b, b.between(0.1, 0.15), b.between(0.2, 0.3), b.pick([HUE.tile, HUE.water, 0xc9a36a]), 'none')); });
   // A counter: what has fallen this morning.
   inside(-8.9, -0.55, () => { trestle(b, 1.9, 0.62, 0.8, 0x8a5a38); for (const [k, colors] of [[-0.6, [0xe39a2e, 0xd98324]], [0, [0xb23a26, 0xc9482c]], [0.6, [0x7f9a48, 0x98a850]]] as const) b.at([k, 0.82, 0], 0, () => crate(b, 0.54, 0.46, 0.2, () => pile(b, 0.46, 0.38, 0.075, colors, 0.09))); b.at([0, 2.15, -0.7], 0, () => lantern(b, 0.15, 1, 1.1, 6)); b.at([0.2, 0, -1.5], 0, () => sack(b, 0.6)); });
   // The bath of those who have walked a long way.
-  inside(8.7, -1.5, () => { b.at([0, 0, -1.2], 0, () => footBath(b, 2.7, 0.62, 0.34)); b.at([0, 0, -1.55], 0, () => bench(b, 2.6, 0.44, 0.36)); b.at([1.1, 1.2, -1.9], 0, () => main(b, [[0, 0, 0], [0, 0, 0.62], [0, -0.42, 0.62]], 0.07, { every: 2 })); b.at([-0.2, 2.45, 0.1], 0, () => lantern(b, 0.2, 1.1, 1.1, 6)); b.at([-1.15, 0, 0.35], 0, () => stool(b)); });
+  inside(8.7, -1.5, () => { b.at([0, 0, -1.2], 0, () => footBath(b, 2.7, 0.62, 0.34)); b.at([0, 0, -1.55], 0, () => bench(b, 2.6, 0.44, 0.36)); b.at([1.1, 1.2, -1.9], 0, () => main(b, [[0, 0, 0], [0, 0, 0.62], [0, -0.42, 0.62]], 0.07, { every: 4 })); b.at([-0.2, 2.45, 0.1], 0, () => lantern(b, 0.2, 1.1, 1.1, 6)); b.at([-1.15, 0, 0.35], 0, () => stool(b)); });
   inside(12.7, -1.4, () => { for (const [dx, dz, y] of [[-0.5, 0, 0], [0.32, -0.2, 0], [-0.1, -0.1, 0.42]]) b.at([dx, y, dz], b.random() * 0.4, () => basket(b, 0.3, 0.34, () => pile(b, 0.4, 0.4, 0.07, [0xcaa14a, 0xb9803a, 0x9aa04a], 0.06))); b.at([0, 2.0, 0.2], 0, () => lantern(b, 0.12, 1, 1, 5)); });
   for (const u of [-10.65, 10.75, -14.4]) onWall(b, line, x(u), 2.7, 0, () => sconce(b));
   // Red and cream over two of them.
@@ -118,7 +118,7 @@ function upper(b: Builder): void {
   const arches: [u: number, w: number, tall: number][] = [[-30, 2.6, 3.2], [-25, 2.2, 3], [-19.5, 2.9, 3.3], [-11, 3.1, 3.35], [-6.2, 2.1, 2.9], [6.2, 2.1, 2.9], [14.2, 2.9, 3.3], [21, 2.6, 3.1], [27, 2.4, 3.2]];
   const holes: Opening[] = [...arches.map(([u, w, tall]) => ({ x: x(u), y: 0.04, flat: arch(w, tall), deep: 1.75 })), { x: x(-14.9), y: 2.1, flat: round(0.62), deep: 0.6 }, { x: x(9.2), y: 1.0, flat: arch(0.7, 1.05), deep: 0.45 }, { x: x(10.5), y: 1.0, flat: arch(0.7, 1.05), deep: 0.45 }, { x: x(11.8), y: 1.3, flat: arch(0.7, 1.05), deep: 0.45 }, { x: x(0), y: 0.04, flat: rect(3.2, 0.1, 0, 0.05), deep: 0.1 }];
   rampart(b, line, h, { thick: 2, holes, foot: 0.5, sink: 0.7, cell: 0.22, each: 4.8, look: { ...PALE, color: 0xead2a4 }, seed: 11, scars: 0.3 });
-  for (const [u, w, tall] of arches) if (Math.abs(u) < 20) onWall(b, line, x(u), 0.04, 0.02, () => { archStones(b, w, tall, w / 2, { tall: 0.28, deep: 0.3, out: 0.05 }); b.at([0, tall * 0.84, -0.9], 0, () => lantern(b, 0.1, 1.1, 1.1, 7)); b.at([0, 0, -1.72], 0, () => b.box(w + 0.1, tall, 0.06, { color: 0x7a4f38, wear: 0.3, ghost: true })); });
+  for (const [u, w, tall] of arches) if (Math.abs(u) < 20) onWall(b, line, x(u), 0.04, 0.02, () => { archStones(b, w, tall, w / 2, { tall: 0.3, deep: 0.3, out: 0.05, each: 0.62 }); b.at([0, tall * 0.84, -0.9], 0, () => lantern(b, 0.1, 1.1, 1.1, 7)); b.at([0, 0, -1.72], 0, () => b.box(w + 0.1, tall, 0.06, { color: 0x7a4f38, wear: 0.3, ghost: true })); });
   const inside = (u: number, z: number, draw: () => void) => onWall(b, line, x(u), 0.05, z, draw);
   inside(-11, -0.85, () => { trestle(b, 2.2, 0.6, 0.78); for (const dx of [-0.7, 0, 0.7]) b.at([dx, 0.8, 0], 0, () => pot(b, 0.17, 0.28, b.pick([HUE.water, HUE.tile]), 'herb')); });
   inside(6.2, -1.1, () => { for (const dx of [-0.5, 0.45]) b.at([dx, 0, 0], 0, () => jar(b, 0.4, 0.95, dx > 0 ? 0x3b4a9a : 0xb8623c)); });
@@ -132,7 +132,7 @@ function upper(b: Builder): void {
   for (const [from, to] of [[middle - 18.5, middle - 2.6], [middle + 2.6, middle + 18.5]]) rail(b, beside(edge, 0, 0, from, to), { h: 0.82, bay: 1.2 });
   const lumps = (from: number, to: number, flower: number) => { const list: { at: P3; r: number }[] = []; for (let u = from; u < to; u += 1.0) { const a = u / 60, r = 60 + b.between(-0.7, 0.25); list.push({ at: [Math.sin(a) * r, HIGH.y + b.between(0.35, 0.95), Math.cos(a) * r], r: b.between(0.5, 0.85) }); } mass(b, list, flower); };
   lumps(-29, -20, 0.5); lumps(-9.6, -7, 0.55); lumps(12.4, 16.5, 0.12); lumps(20, 31, 0.5);
-  for (const [u, down] of [[-8.6, 2.4], [15.9, 3.0]]) onWall(b, line, x(u), h, 0.1, () => climber(b, [[0, 0.5, -0.2], [0.35, -0.3, 0.12], [0.1, -down * 0.5, 0.12], [0.3, -down, 0.12]], { flower: 0.6, r: 0.5, thick: 0.6 }));
+  for (const [u, down] of [[-8.6, 2.4], [15.9, 3.0]]) onWall(b, line, x(u), h, 0.1, () => tress(b, [[0, 0.5, -0.2], [0.35, -0.3, 0.12], [0.1, -down * 0.5, 0.12], [0.3, -down, 0.12]], { r: 0.5 }));
 }
 /** The two sides of the forecourt: stalls on the left, on the right a long shade and those who wait their turn. */
 function sides(b: Builder): void {
@@ -155,7 +155,7 @@ function sides(b: Builder): void {
     b.lathe([[1.14, 0.36], [0, 0.42]], 16, { color: 0x6b4630, kind: 'sand', ghost: true });
     const bark: Look = { color: 0x8a6a4c, kind: 'wood', wear: 0.25 }, crown: { at: P3; r: number }[] = [{ at: [0.1, 4.9, 0], r: 1.2 }];
     b.tube([[0.1, 0.1, 0], [0.02, 0.5, 0], [-0.12, 1.4, 0.06], [0.1, 2.3, 0], [0.05, 3.0, 0]], (t) => 0.42 - 0.2 * t ** 0.6, 12, bark);
-    for (let k = 0; k < 6; k++) { const a = k * 1.047 + b.between(-0.2, 0.2), out = b.between(1.5, 2), y = b.between(3.9, 4.6); b.tube([[0.08, 2.2 + 0.12 * k, 0], [Math.sin(a) * out * 0.45, 3.1 + 0.1 * k, Math.cos(a) * out * 0.45], [Math.sin(a) * out, y, Math.cos(a) * out]], (t) => 0.17 - 0.12 * t, 7, bark); crown.push({ at: [Math.sin(a) * out, y + 0.15, Math.cos(a) * out], r: b.between(0.85, 1.1) }); }
+    for (let k = 0; k < 6; k++) { const a = k * 1.047 + b.between(-0.2, 0.2), out = b.between(1.5, 2), y = b.between(3.9, 4.6); b.tube([[0.08, 2.2 + 0.12 * k, 0], [Math.sin(a) * out * 0.45, 3.1 + 0.1 * k, Math.cos(a) * out * 0.45], [Math.sin(a) * out, y, Math.cos(a) * out]], (t) => 0.17 - 0.12 * t, 6, bark); crown.push({ at: [Math.sin(a) * out, y + 0.15, Math.cos(a) * out], r: b.between(0.85, 1.1) }); }
     for (let k = 0; k < 5; k++) b.tube([[Math.sin(k * 1.3) * 0.2, 0.7, Math.cos(k * 1.3) * 0.2], [Math.sin(k * 1.3) * 0.5, 0.42, Math.cos(k * 1.3) * 0.5], [Math.sin(k * 1.3 + 0.2) * 0.95, 0.32, Math.cos(k * 1.3 + 0.2) * 0.95]], (t) => 0.15 - 0.1 * t, 6, bark);
     mass(b, crown, 0.04);
     b.at([0.95, 2.35, 0.5], 0, () => { b.tube([[-0.45, 0.95, -0.2], [0, 0.32, 0]], 0.012, 4, { color: 0xb08a58, kind: 'straw', ghost: true }); lantern(b, 0.05, 1.1, 1, 7); });
