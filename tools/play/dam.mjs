@@ -109,6 +109,7 @@ const STEPS = [
     need(await until((n) => has(n, 'crest'), 14000), 'le bras ne lâche pas'); await page.mouse.up({ button: 'left' }); await set({ KeyE: false, KeyS: false }); await wait(900); await picture('gate-falls');
   } },
   { name: 'cage', at: { walk: [7, 0.2, 44, 0], drive: [0.5, 57, 0], memory: CREST }, async run() {
+    if ((await read()).me[2] > 47) { await by(3.4, 54, { near: 1 }); await by(3.4, 41, { near: 1 }); } // round the stall of Ambroise
     await by(8.6, 39, { near: 0.7 }); await by(12, 39, { near: 0.5 }); await act('Descendre');
     need(await until((n) => n.cage.s === 1, 12000), 'la nacelle ne descend pas'); need(await until((n) => Math.abs(n.me[1] + 22) < 0.8, 1500), 'Pete n’est pas descendu avec elle'); await picture('balcony');
   } },
@@ -135,10 +136,14 @@ const STEPS = [
       const low = need(await until((n) => n.me[0] > 60, 12000, (n) => steer(n, 9)), 'il ne descend pas le déversoir'); await picture('slide'); need(low.me[1] < -25, 'il n’est pas dans la glissière');
       need(await until((n) => n.me[0] > 116, 14000, (n) => steer(n, 8)), 'il s’arrête en route');
       await set({ KeyA: false, KeyD: false }); await halt(); need((await read()).me[1] < -55, 'il n’est pas au fond');
-    } else { await tap('KeyG', 90); need(await until((n) => { const [x, , z] = n.truck; return Math.hypot(x - n.x, z - n.z) < 16; }, 60000), 'il ne vient pas quand on le siffle'); await cabin(); }
+    } else { await tap('KeyG', 90); need(await until((n) => { const [x, , z] = n.truck; return Math.hypot(x - n.x, z - n.z) < 16; }, 60000), 'il ne vient pas quand on le siffle');
+      let last = null, since = Date.now(); await until((n) => { const t = n.truck; if (!last || Math.hypot(t[0] - last[0], t[2] - last[2]) > 0.05) { last = t; since = Date.now(); } return Date.now() - since > 900; }, 9000);
+      await picture('whistled'); const { truck: [x, , z] } = await read(); await walk(x, z, { near: 2.6 }).catch(() => {}); await door('driving');
+    }
   } },
   { name: 'tap', at: { drive: [116, 70, -2.2], memory: VALVE }, async run() {
     if ((await read()).me[0] > 80) { await driveBy(100, 40, { most: 9, near: 5 }); await driveBy(84, 10, { most: 7, near: 4 }); }
+    else if ((await read()).me[2] > 20) { await driveBy(70, 30, { most: 7, near: 5 }); await driveBy(86, 14, { most: 6, near: 5 }); await driveBy(80, -2, { most: 5, near: 4 }); } // round the basin
     await driveBy(70, -5, { most: 5 }); await driveBy(64, -5.5, { most: 3, near: 2.2 }); await halt(); await picture('tap');
     await door('out'); await hook('tap'); await cabin(); const seen = [];
     for (let turn = 0; turn < 4 && !has(await read(), 'freed'); turn++) {
