@@ -8,6 +8,7 @@ import { climber, HUE, sail, lantern, main, pot, timber, valve } from './fitting
 import { BRANCH, BRIDGE, CANAL, CLIMB, climbWall, COVERED, FALLS, floorLevel, SEATS, SQUARE, streetLevel, WAY, waterLevel } from './plan';
 import { climb } from './climb';
 import { post, square } from './square';
+import { bed, rut, threshold, TRACK } from './threshold';
 import { plane } from './trees';
 import { wares } from './wares';
 
@@ -123,20 +124,21 @@ Object.assign(STREET, {
       for (const s of [s0, s1]) if (Math.abs(streetLevel(s) - y) > 0.12) kerb(b, new Path(Array.from({ length: 9 }, (_, k) => { const [x, , z] = spot(s, side * (edge + ((deep - edge) * k) / 8)); return [x, y - 0.92, z] as P3; })), { wide: 0.5, h: 0.94, each: 0.8, look });
     }
   },
-  square, climb,
+  square, climb, threshold,
 } satisfies Record<string, (b: Builder) => void>);
 /** The paving of the street and of its square, in strips that follow it: positions, light, and what lies on it. */
 export function streetFloor(): THREE.BufferGeometry {
   const position: number[] = [], normal: number[] = [], lay: number[] = [], index: number[] = [];
   const lines: number[] = [];
-  for (let s = -8.5; s < CLIMB.end; s += 0.5) lines.push(s);
+  for (let s = 0.5; s < CLIMB.end; s += 0.5) lines.push(s);
   lines.push(BRANCH.s0, BRANCH.s1, SQUARE.s0, SQUARE.s1, COVERED[0], COVERED[1]);
   lines.sort((a, c) => a - c);
-  const rows = lines.filter((s, k) => !k || s - lines[k - 1] > 0.02), n = new THREE.Vector3();
-  const strip = (from: number, to: number, cells: number, inside: (s: number, off: number) => boolean) => {
+  const town = lines.filter((s, k) => !k || s - lines[k - 1] > 0.02), n = new THREE.Vector3();
+  const level = (s: number, off: number) => floorLevel(s, off) + bed(s, off);
+  const strip = (from: number, to: number, cells: number, inside: (s: number, off: number) => boolean, rows = town) => {
     const first = position.length / 3, wide = cells + 1;
     for (const s of rows) for (let k = 0; k <= cells; k++) {
-      const off = from + ((to - from) * k) / cells, [x, y, z] = spot(s, off), e = 0.3, a = (floorLevel(s, off - e) - floorLevel(s, off + e)) / (2 * e), c = (floorLevel(s - e, off) - floorLevel(s + e, off)) / (2 * e), { dx, dz } = WAY.at(s);
+      const off = from + ((to - from) * k) / cells, [x, y, z] = spot(s, off, level(s, off)), e = s < 0.6 ? 0.1 : 0.3, a = (level(s, off - e) - level(s, off + e)) / (2 * e), c = (level(s - e, off) - level(s + e, off)) / (2 * e), { dx, dz } = WAY.at(s);
       n.set(dz * a + dx * c, 1, -dx * a + dz * c).normalize();
       position.push(x, y, z); normal.push(n.x, n.y, n.z);
       lay.push(...laid(s, off).map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255)));
@@ -150,6 +152,13 @@ export function streetFloor(): THREE.BufferGeometry {
   strip(CANAL.far, CANAL.near, 6, (s) => !open(s) || s > END + 26 || s < -1);
   strip(-14, CANAL.far, 14, (s, off) => { if (beyond(s, off)) return false; const r = SEATS.get('repose')!; return s < r.s0 || s > r.s1; });
   strip(-SQUARE.deep - 5, -14, 24, (s) => s > SQUARE.s0 - 1.2 && s < SQUARE.s1 + 1.2);
+  // The way in: finer, for its ruts and the edge of its sand.
+  const track: number[] = [], gate: number[] = [];
+  for (let s = TRACK.from; s < TRACK.sand; s += 0.6) track.push(s);
+  for (let s = TRACK.sand; s < 0.5; s += 0.35) gate.push(s);
+  track.push(TRACK.sand); gate.push(0.5);
+  strip(-2.4, 3, 36, () => true, track); strip(-TRACK.wide - 0.8, -2.4, 4, () => true, track); strip(3, TRACK.wide + 0.8, 3, () => true, track);
+  strip(-2.4, 3, 36, () => true, gate); strip(3, 14, 22, () => true, gate); strip(CANAL.near, -2.4, 3, () => true, gate); strip(CANAL.far, CANAL.near, 7, (s) => s < -1, gate); strip(-14, CANAL.far, 14, () => true, gate);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
@@ -166,11 +175,12 @@ function laid(s: number, off: number): Lay {
   const wall = front < 90 ? 1 - smoothstep(0, 1.1, Math.abs(front)) : 0, garage = smoothstep(9, 10.5, s) * (1 - smoothstep(21, 22.5, s)) * smoothstep(4.4, 5.6, off);
   const oil = garage * smoothstep(0.5, 0.62, fbm(x * 0.6 + 9, z * 0.6, 2, 5));
   const damp = (s < -1 ? 0 : 1) * Math.max(0, 1 - Math.abs(off - CANAL.near) / 0.9, 1 - Math.abs(off - CANAL.far) / 0.7) * 0.6 * (s > COVERED[1] || s < COVERED[0] ? 1 : 0.2);
-  const ruts = 0.75 * Math.max(0, 1 - Math.abs(Math.abs(off + 0.4) - 0.82) / 0.36);
+  const ruts = s < 0.6 ? 0.85 * rut(s, off) : 0.75 * Math.max(0, 1 - Math.abs(Math.abs(off + 0.4) - 0.82) / 0.36);
   // Here and there the stones have gone, and nobody put them back.
   const dry = s > 1.5 && s < 121.6 ? 1 - smoothstep(0.1, 0.2, Math.abs(off - 1.55 - 0.18 * Math.sin(s * 0.17))) : 0;
-  const gone = Math.max(dry, 1 - smoothstep(-6.5, -0.5, s + 2.5 * wander), smoothstep(0.42, 0.62, fbm(x * 0.33 + 40, z * 0.33, 2, 21)) * smoothstep(2.4, 3.2, Math.abs(off)));
-  return [1 - Math.max(garage * 0.95, gone * 0.9), Math.max(damp, garage * 0.1, oil * 0.5, dry * 0.3), 0.13 + 0.45 * dry + 0.6 * wall * smoothstep(-0.15, 0.35, wander) + 0.45 * Math.max(0, wander), ruts * (1 - garage) + garage * 0.4];
+  const gone = Math.max(dry, 1 - smoothstep(-10.5, -2.5, s + 6 * fbm(off * 0.24 + 3, s * 0.07, 2, 14)), smoothstep(0.42, 0.62, fbm(x * 0.33 + 40, z * 0.33, 2, 21)) * smoothstep(2.4, 3.2, Math.abs(off)));
+  const blown = s < 6 ? smoothstep(-26, -12, s) * (0.3 * (1 - smoothstep(-8, 1, s + 4 * wander)) + smoothstep(0.1, 0.32, bed(s, off))) : 0, loose = s < 0 ? 1 - 0.9 * (1 - smoothstep(-26, -8, s)) : 1;
+  return [1 - Math.max(garage * 0.95, gone * 0.9), Math.max(damp, garage * 0.1, oil * 0.5, dry * 0.3), blown + loose * (0.13 + 0.45 * dry + 0.6 * wall * smoothstep(-0.15, 0.35, wander) + 0.45 * Math.max(0, wander)), ruts * (1 - garage) + garage * 0.4];
 }
 /** The water of the canal and of its branch, flat between two falls. */
 export function streetWater(b: Builder): void {

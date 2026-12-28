@@ -18,6 +18,8 @@ export async function openStreet(): Promise<void> {
   const quarter = await Quarter.open(mood, stage.world);
   stage.scene.add(quarter.group);
   await quarter.light();
+  // No canton around the lab: it has its own horizon.
+  await quarter.part('country.land', new THREE.Vector3(), 0, { sharp: false, solid: false, lit: false });
   const panel = new Panel('La rue de l’Horloge'), level = (x: number, z: number) => deck(x, z, 1e3) ?? townLand(x, z);
   modeButtons(panel, stage, mode);
   hourSlide(panel, stage, hour);

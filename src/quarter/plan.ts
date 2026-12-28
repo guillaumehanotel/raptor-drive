@@ -142,7 +142,7 @@ export function approach(x: number, z: number, most = 60): number {
   return best;
 }
 /** What the water does to the earth: gardens on the hill, fields around the ring, thinner and thinner. Linear colour, then its share. */
-export function soil(x: number, z: number): [r: number, g: number, b: number, share: number] | null {
+function tilled(x: number, z: number): [r: number, g: number, b: number, share: number] | null {
   const r = Math.hypot(x, z);
   if (r > 1000 || r < 30) return null;
   const near = z < -26 && Math.abs(x) < 60 ? WAY.locate(x, z, 40) : null;
@@ -153,8 +153,17 @@ export function soil(x: number, z: number): [r: number, g: number, b: number, sh
   if (patch > 0.12 && r > 262) { const row = Math.sin((x * Math.cos(Math.floor(a * 6)) + z * Math.sin(Math.floor(a * 6))) * 1.9); return [0.17 + 0.05 * row, 0.2 + 0.05 * row, 0.05, wet]; }
   return [0.2 + 0.07 * fine, 0.2 + 0.05 * fine, 0.065, wet * grown];
 }
+/** The same, and the sand at the gate and along the road that comes to it: it blows further here than there. */
+export function soil(x: number, z: number): [r: number, g: number, b: number, share: number] | null {
+  const own = tilled(x, z), r = Math.hypot(x, z);
+  if (z > -225 || r > 760) return own;
+  const n = fbm(x * 0.045, z * 0.045, 3, 17), road = 1 - smoothstep(7 + 6 * n, 21 + 12 * n, approach(x, z, 40)), gate = 1 - smoothstep(20, 58, Math.hypot(x + 9, z + 262) + 26 * n), sand = 0.94 * Math.max(road * (1 - smoothstep(420, 760, r)), gate);
+  if (sand < 0.02) return own;
+  const [a, b, c, d] = own ?? [0, 0, 0, 0], left = d * (1 - sand), share = sand + left, tone = 0.95 + 0.12 * n;
+  return [(0.56 * tone * sand + a * left) / share, (0.3 * tone * sand + b * left) / share, (0.128 * sand + c * left) / share, share];
+}
 /** Parts of the street with a light model for whoever is far. */
-export const SHARP = ['canal', 'bridge', 'things', 'square', 'climb', 'sills', 'shade', 'wares'];
+export const SHARP = ['canal', 'bridge', 'things', 'square', 'climb', 'sills', 'shade', 'wares', 'threshold'];
 /** The first terrace over the forecourt, for whoever is up there. */
 function terrace(x: number, z: number, y: number): number | undefined { const r = Math.hypot(x, z), { low, high, yaw } = COURT, { half } = low; return y > low.y - 1.2 && r < low.r - 0.3 && r > high.r && Math.abs(Math.atan2(Math.sin(Math.atan2(x, z) - yaw), Math.cos(Math.atan2(x, z) - yaw))) < half ? low.y : undefined; }
 /** What one stands on in the street: the paving, the bed of the canal; nothing where the ground of the town is bare. */
