@@ -28,19 +28,20 @@ export function perch(b: Builder): void {
 export function glasshouse(b: Builder): void {
   const w = 9.6, d = 4.2, h = 2.6, rib: Look = { color: TONE.copper, kind: 'copper', wear: 0.12, ghost: true }, glass: Look = { color: 0xbfe0d8, kind: 'glass', glow: 0.22, ghost: true };
   b.at([0, 0, d / 2 - 0.4], 0, () => decking(b, w + 0.6, d + 1.4, { each: 0.32, joists: 4 }));
-  railing(b, [[-w / 2 - 0.2, 0, 0.4], [-w / 2 - 0.2, 0, d + 0.2], [w / 2 + 0.2, 0, d + 0.2], [w / 2 + 0.2, 0, 0.4]], 0.6, 0.4, { solid: false });
+  railing(b, [[-w / 2 - 0.2, 0, d + 0.2], [w / 2 + 0.2, 0, d + 0.2], [w / 2 + 0.2, 0, 0.4]], 0.6, 0.4, { solid: false });
   // Its section: a wall of glass, then half a vault that comes back to the rock.
   const section = (t: number): [number, number] => (t < 0.42 ? [d - 0.35, 0.1 + (h - 0.1) * (t / 0.42)] : [Math.cos(((t - 0.42) / 0.58) * Math.PI * 0.5) * (d - 0.35), h + Math.sin(((t - 0.42) / 0.58) * Math.PI * 0.5) * 1.9]);
   const bays = 8, rows = 7;
   for (let k = 0; k <= bays; k++) b.tube(Array.from({ length: 15 }, (_, i) => { const [z, y] = section(i / 14); return [(-0.5 + k / bays) * w, y, z] as P3; }), k % 4 ? 0.055 : 0.09, 6, rib);
   for (let r = 0; r <= rows; r++) { const [z, y] = section(r / rows); b.tube([[-w / 2, y, z], [w / 2, y, z]], r % 3 ? 0.035 : 0.07, 5, rib); }
-  for (let k = 0; k < bays; k++) for (let r = 0; r < rows; r++) { if (b.random() < 0.06) continue; const [z0, y0] = section((r + 0.04) / rows), [z1, y1] = section((r + 0.96) / rows), x0 = (-0.5 + k / bays) * w + 0.05, x1 = (-0.5 + (k + 1) / bays) * w - 0.05; b.sheet((u, v): P3 => [x0 + (x1 - x0) * u, y0 + (y1 - y0) * (1 - v), z0 + (z1 - z0) * (1 - v)], 1, 1, 0.012, { ...glass, color: tinted(b, 0xbfe0d8, 0.08) }); }
-  for (const s of [-1, 1]) { const x = (s * w) / 2; b.at([x, 0, 0], (s * Math.PI) / 2, () => { for (let k = 1; k < 5; k++) { const z = (k / 5) * (d - 0.35), top = h + 1.9 * Math.sqrt(1 - (z / (d - 0.35)) ** 2); b.tube([[-s * z, 0, 0], [-s * z, top, 0]], 0.04, 5, rib); } b.tube([[0, h, 0], [-s * (d - 0.35), h, 0]], 0.06, 5, rib); }); }
+  for (let k = 0; k < bays; k++) for (let r = 0; r < rows; r++) { // Low, most of the panes are open or gone: one sees what grows. The roof keeps nearly all of its own.
+      if (b.random() < [0.8, 0.9, 0.62, 0.5, 0.3, 0.2, 0.1][r]) continue; const [z0, y0] = section((r + 0.04) / rows), [z1, y1] = section((r + 0.96) / rows), x0 = (-0.5 + k / bays) * w + 0.05, x1 = (-0.5 + (k + 1) / bays) * w - 0.05; b.sheet((u, v): P3 => [x0 + (x1 - x0) * u, y0 + (y1 - y0) * (1 - v), z0 + (z1 - z0) * (1 - v)], 1, 1, 0.012, { ...glass, color: tinted(b, 0xbfe0d8, 0.08) }); }
+  for (const s of [-1, 1]) { const x = (s * w) / 2; b.at([x, 0, 0], (s * Math.PI) / 2, () => { for (let k = 1; k < 5; k++) { if (s < 0 && (k === 2 || k === 3)) continue; const z = (k / 5) * (d - 0.35), top = h + 1.9 * Math.sqrt(1 - (z / (d - 0.35)) ** 2); b.tube([[-s * z, 0, 0], [-s * z, top, 0]], 0.04, 5, rib); } b.tube([[0, h, 0], [-s * (d - 0.35), h, 0]], 0.06, 5, rib); }); }
   // Beams out of the rim, chains, struts under it.
   for (const x of [-3.6, 0, 3.6]) { timber(b, [x, h + 3.6, -2.4], [x, h + 3.7, d + 0.6], 0.32, 0.36, DARK); rope(b, [x, h + 3.5, d + 0.2], [x, 0, d + 0.2], 0, 0.04, IRON); b.at([0, -0.25, -0.6], 0, () => strut(b, x, 3.2, d + 0.2, 0.26)); }
   b.at([3.6, h + 3.45, d + 0.5], 0, () => ring(b, 0.6, 0.42));
   // What grows in it: everything that has paid.
-  for (let k = 0; k < 9; k++) { const x = (-0.44 + (0.88 * k) / 8) * w, z = b.between(0.8, 3); b.at([x, 0.05, z], k, () => pot(b, 0.26, 0.4, [0x9a6a48, 0x5f7f8a, 0xc98a4a][k % 3], 'none')); foliage(b, Array.from({ length: 3 }, (_, i) => ({ at: [x + b.between(-0.2, 0.2), 0.75 + i * 0.5, z + b.between(-0.2, 0.2)] as P3, r: b.between(0.35, 0.55) })), { low: 0x5f8a2e, high: 0xb4cf4a, leaf: 0.24, thick: 0.8, flower: 0.3, tints: [0xd8379a, 0xf0cf5a, 0xe58a2e, 0xf4e4d0] }); }
+  for (let k = 0; k < 9; k++) { const x = (-0.44 + (0.88 * k) / 8) * w, z = b.between(0.8, 3); b.at([x, 0.05, z], k, () => pot(b, 0.26, 0.4, [0x9a6a48, 0x5f7f8a, 0xc98a4a][k % 3], 'none')); foliage(b, Array.from({ length: 3 }, (_, i) => ({ at: [x + b.between(-0.2, 0.2), 0.75 + i * 0.5, z + b.between(-0.2, 0.2)] as P3, r: b.between(0.35, 0.55) })), { low: 0x5f8a2e, high: 0xb4cf4a, leaf: 0.17, thick: 0.9, flower: 0.26, tints: [0xd8379a, 0xf0cf5a, 0xe58a2e, 0xf4e4d0] }); }
   for (const x of [-3, 0.4, 3.4]) b.at([x, h + 1.1, 1.4], 0, () => lantern(b, 0.3, 1.2, 1.6, 8));
   b.at([-2, 0.05, d + 0.2], 0, () => tresses(b, 2.4, 2.4, { flower: 0.4 })); b.at([2.4, 0.05, d + 0.2], 0, () => tresses(b, 1.8, 1.7, { flower: 0.4 }));
 }

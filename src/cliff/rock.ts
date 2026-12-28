@@ -172,3 +172,10 @@ export function piece(b: Builder, name: string): void {
   const zs = list.map(side === 'south' ? roadZ : northZ), low = Math.min(...zs), high = Math.max(...zs), terraced = side === 'north' && x1 > -90 && x0 < -12;
   rock(b, side, side === 'south' ? [x0 - lap, BED - 1, low - 19, x1 + lap, RIM + 7, high + 21] : [x0 - lap, BED - 1, low - 18, x1 + lap, RIM + 9, terraced ? -5 : name === 'n5' ? -34 : high + 26], { cell, error });
 }
+/** The far ends of the gorge are drawn in one go each: light pieces, seen together. */
+export const ENDS: Record<string, string[]> = { 'end-east': ['n3', 'n4', 's7', 's8'], 'end-west': ['n6', 'n7', 's6', 's9', 's10'] };
+/** What is a file of its own: the pieces that are in no end, then the two ends. Whether it has a fine model. */
+export const ROCKS: Record<string, { sharp: boolean; draw: (b: Builder) => void }> = {
+  ...Object.fromEntries(Object.entries(PIECES).filter(([name]) => !Object.values(ENDS).some((list) => list.includes(name))).map(([name, { sharp }]) => [name, { sharp, draw: (b: Builder) => piece(b, name) }])),
+  ...Object.fromEntries(Object.entries(ENDS).map(([name, list]) => [name, { sharp: false, draw: (b: Builder) => { for (const own of list) piece(b, own); } }])),
+};

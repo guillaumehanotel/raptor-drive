@@ -11,11 +11,22 @@ type Spot = [x: number, y: number, z: number];
 /** Places to look from, in the frame of the town: the eye, then what it looks at. */
 const PLACES: Record<string, { label: string; at: Spot; to: Spot }> = {
   arrival: { label: 'L’arrivée', at: [3, 3.3, -2.5], to: [-40, 2, -4.9] },
+  east: { label: 'La route de l’est', at: [42, 4.6, -14], to: [28, 2, -5] },
+  grocer: { label: 'Le primeur', at: [-9, 1.7, -0.6], to: [-11, 2.6, 6] },
+  porch: { label: 'Le Porche, côté couchant', at: [-31, 1.6, 10.4], to: [-8, 2.6, 0] },
+  cafe: { label: 'Le café de l’aiguille', at: [-3.5, 2.4, -6.5], to: [-6.5, 2.2, -14] },
+  morning: { label: 'La Rive du Matin', at: [-34, 3, 8], to: [-46, 0, -30] },
+  cellar: { label: 'La cave aux deux adresses', at: [-34.6, -22, -8.6], to: [-40, -22, -18] },
+  hanging: { label: 'Les maisons pendues', at: [2, 2, -2.6], to: [14, 1, -46] },
+  glasshouse: { label: 'La serre du plateau', at: [-55.5, 27, -34.6], to: [-49, 26, -39] },
+  bridge: { label: 'Le vide, du pont', at: [-94.1, 35, -9], to: [-30, -8, -6] },
+  street: { label: 'La rue du pont', at: [-101, 34.8, -12], to: [-88, 35.4, -32] },
+  quay: { label: 'Le quai du Fond', at: [-97, -56, -34], to: [-84, -57, -26] },
 };
 
 /** Les Balcons, whole. */
 export async function open(): Promise<void> {
-  const hour = askedNumber('hour', 17.6), mode = asked('mode', 'walk') as Mode, place = PLACES[asked('place', 'arrival')] ?? PLACES.arrival, s = along(-3), heading = WAY.heading(s), [px, pz] = WAY.beside(s, -1.4), [cx, cz] = WAY.beside(along(-4.4), 0.7);
+  const hour = askedNumber('hour', 17.6), mode = asked('mode', 'walk') as Mode, place = PLACES[asked('place', 'arrival')] ?? PLACES.arrival, s = along(1.6), heading = WAY.heading(s), [px, pz] = WAY.beside(s, -0.9), [cx, cz] = WAY.beside(along(-4.4), 0.7);
   const stage = await Stage.open({ land: { height: cliffLand, tint: cliffSoil, surface: () => ({ gravel: 0.6, heat: 0.2 }), biome: 5, sight: 2400, haze: 150, levels: 5, fine: 1.2 }, hour, start: { x: cx, z: cz, heading }, mode, shade: 62 });
   const mood = new Mood().set({ uGrime: 0.22, uSandy: 0.2, uMoss: 0.2, uGrow: 1, uLife: 1 });
   shadeGround(stage.ground, mood);
@@ -30,8 +41,8 @@ export async function open(): Promise<void> {
   hourSlide(panel, stage, hour);
   const facts = panel.facts(), passer = { at: new THREE.Vector3(), velocity: new THREE.Vector3(), driving: false };
   stage.vehicle.deliver(cx, cz, heading, roadLevel(cx, 0.7));
-  if (mode === 'walk') stage.putPete(px, pz, heading, roadLevel(px, -1.4));
-  stage.focus.set(px, roadLevel(px, -1.4), pz);
+  if (mode === 'walk') stage.putPete(px, pz, heading, roadLevel(px, -0.9));
+  stage.focus.set(px, roadLevel(px, -0.9), pz);
   let eye: { at: THREE.Vector3; to: THREE.Vector3 } | null = null;
   const far = (at: Spot, to: Spot) => { eye = { at: new THREE.Vector3(...at), to: new THREE.Vector3(...to) }; };
   /** `at` and `to`: m along the road, m to its left, m above it. */

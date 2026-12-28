@@ -4,7 +4,7 @@ import type { Builder, Look, P3, Tone } from '../architecture/mesh';
 import { BED, cliffLand, ease, EDGE, northZ, QUAY, riverZ, roadZ } from './plan';
 import { strataAt } from './rock';
 
-const WATER: Look = { color: 0x9cc0cc, kind: 'water', ghost: true };
+const WATER: Look = { color: 0x9fd0d6, kind: 'water', glow: 0.16, ghost: true };
 /** Half the width of the river. */
 export const riverHalf = (x: number): number => 3.1 + 0.8 * Math.sin(x * 0.05) + 5 * ease(60, 260, Math.abs(x + 40));
 /** The bottom of the gorge: gravel, its bars, the river that shines between them. */

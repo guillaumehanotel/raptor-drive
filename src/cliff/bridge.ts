@@ -3,7 +3,8 @@ import type { Builder, Look, Tone } from '../architecture/mesh';
 import { BED, BRIDGE } from './plan';
 
 const step = (a: number, b: number, v: number): number => { const s = (v - a) / (b - a), t = s < 0 ? 0 : s > 1 ? 1 : s; return t * t * (3 - 2 * t); };
-const GOLD: Look = { color: 0xd99a48, wear: 0.16 }, PALE: Look = { color: 0xe3b066, kind: 'stone', wear: 0.12 }, DARK: Look = { color: 0xc4813a, kind: 'stone', wear: 0.14 }, MID: Look = { color: 0xd49a50, kind: 'stone', wear: 0.12 }, COURSE: Look = { color: 0xdcae6c, kind: 'stone', wear: 0.1 }, BARE: Look = { color: 0xb8793c, kind: 'stone', wear: 0.3 };
+// One matter for all of it: the card slides from one kind to the next across a triangle, through all those between.
+const GOLD: Look = { color: 0xd99a48, kind: 'stone', wear: 0.16 }, PALE: Look = { color: 0xe3b066, kind: 'stone', wear: 0.12 }, DARK: Look = { color: 0xc4813a, kind: 'stone', wear: 0.14 }, MID: Look = { color: 0xd49a50, kind: 'stone', wear: 0.12 }, COURSE: Look = { color: 0xdcae6c, kind: 'stone', wear: 0.1 }, BARE: Look = { color: 0xb8793c, kind: 'stone', wear: 0.3 };
 export const DECK = { crown: -2.5, spring: -9.9, mouth: 14.6, half: BRIDGE.wide / 2 };
 
 /** m from its axis to the face of a pier, along the bridge and across it: thin at the waist, as if it stood on tiptoe. */

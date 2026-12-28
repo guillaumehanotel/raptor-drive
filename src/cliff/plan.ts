@@ -96,9 +96,18 @@ export const HAMLET = 8;
 
 /** A place of a terrace, by its two axes from −1 to 1. */
 export const onTerrace = (k: number, u: number, v: number, up = 0): P3 => { const { x, z, a, b, y, turn = 0 } = TERRACES[k], c = Math.cos(turn), s = Math.sin(turn); return [x + u * a * c + v * b * s, y + up, z - u * a * s + v * b * c]; };
+/** The stairs of the Rive du Matin, from the lowest ledge to the street of the bridge: foot, head, width, side of its wall. */
+export const CLIMBS: readonly [P3, P3, number, -1 | 0 | 1][] = [
+  [[-37, -24.2, -11], [-43, -18.4, -12], 1.5, 1], [[-49, -18.4, -10.9], [-43.4, -13.6, -14.5], 1.5, -1], [[-40.4, -13.6, -15.8], [-46.4, -7.4, -16.6], 1.5, 1], [[-52.4, -7.4, -14.1], [-43.2, 1.6, -18.7], 1.6, -1],
+  [[-42.7, 1.6, -24.2], [-42.1, 4, -28.3], 1.3, 0], [[-41.4, 1.6, -20.3], [-49.4, 10.5, -23.8], 1.6, 1], [[-52.4, 10.5, -23.4], [-57.8, 16.5, -28.4], 1.5, -1],
+  // The last two hang from nothing: they go up to the street of the bridge.
+  [[-62.5, 16.5, -37], [-54.6, 24.8, -39.4], 1.5, -1], [[-54, 24.8, -40.6], [-66.6, 33, -41.8], 1.5, 1],
+];
+/** Whether a place is left free, for whoever goes up or down: ends of the stairs and of the footbridge. */
+export const onWay = ([x, y, z]: P3, r = 1.35): boolean => [...CLIMBS.flatMap(([a, c]) => [a, c]), CATWALK_2[1]].some(([a, h, c]) => Math.abs(h - y) < 1.6 && Math.hypot(a - x, c - z) < r);
 /** The wheel of buckets: its axle. The cabin of the post: the middle of its front, and its rope. */
 export const WHEEL = { at: [-32.4, -10.6, -12.2] as P3, yaw: 0.5 }, /** The houses that hang, up the river. */
-  HANG = { at: [15, 1.5, -47.6] as P3, yaw: 0.34 }, GLASS = { at: [-49, 25.5, -40.2] as P3, yaw: 0.45 }, SPOUT: P3 = [-31, -5.6, -13], POST = { at: [-77, 16.5, -30.4] as P3, yaw: -0.75, rope: 40 };
+  HANG = { at: [15, 1.5, -47.6] as P3, yaw: 0.34 }, GLASS = { at: [-49, 24.95, -40.2] as P3, yaw: 0.45 }, SPOUT: P3 = [-31, -5.6, -13], POST = { at: [-77, 16.5, -30.4] as P3, yaw: -0.75, rope: 40 };
 
 /**
  * Homes in the wall itself, sill and size. Without `z` they are set on the first rock met coming from the south; `yaw`

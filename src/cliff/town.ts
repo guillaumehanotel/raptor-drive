@@ -1,4 +1,4 @@
-import type RAPIER from '@dimforge/rapier3d-compat';
+import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import type { Mood } from '../architecture/material';
 import type { P3 } from '../architecture/mesh';
@@ -14,14 +14,14 @@ import { DECKERS } from './deck';
 import { HANGERS, KEEPERS, ROADMEN } from './east';
 import { GROCERS } from './grocer';
 import { NEIGHBOURS } from './morning';
-import { along, BRIDGE, CAFE, cliffLand, EDGE, GLASS, HANG, LIFT, onBridge, onTerrace, placeOf, PLACES, POST, QUAY, roadLevel, roadZ, SPOUT, WAY, WHEEL } from './plan';
+import { along, BRIDGE, CAFE, CATWALK, CATWALK_2, CLIMBS, cliffLand, EDGE, GLASS, HANG, LIFT, onBridge, onTerrace, placeOf, PLACES, POST, QUAY, roadLevel, roadZ, SPOUT, WAY, WHEEL } from './plan';
 import { FERRY, MENDERS, TICKETS } from './places';
 import { PORTERS } from './porch';
 import { road } from './road';
-import { PIECES } from './rock';
+import { ROCKS } from './rock';
 
 const ACROSS_GORGE = new Set(['dens-west', 'dens-east', 'gardens', 'heights', 'middle', 'two-doors', 'glasshouse', 'hanging', 'bottom', 'wheelhouse', 'round', 'stairways', 'post', 'wheel', 'deck-south', 'deck-north', 'tavern', 'laundry']);
-const AFAR = { at: new THREE.Vector3(-352, 0, -52), yaw: 1.45 }, ZERO = new THREE.Vector3(), TINT = new THREE.Color();
+const ZERO = new THREE.Vector3(), TINT = new THREE.Color();
 /**
  * Light that goes from one wall of the gorge to the other: the red rock in the sun lights the shade across. Two uniforms
  * for the whole town, no light of the scene.
@@ -97,17 +97,24 @@ export class Balconies extends Ensemble {
     self.air = new Air(mood, CHIMNEYS, FLOCKS);
     self.group.add(way, threads(mood, FALLS), self.glow, self.air.group);
     await Promise.all([
-      ...Object.entries(PIECES).map(([name, { sharp }]) => self.whole(`cliff.rock-${name}`, ZERO, 0, { sharp, lit: sharp })),
+      ...Object.entries(ROCKS).map(([name, { sharp }]) => self.whole(`cliff.rock-${name}`, ZERO, 0, { sharp, lit: sharp })),
       self.whole('cliff.floor', ZERO, 0, { sharp: false, lit: false, solid: false }), self.whole('cliff.horizon', ZERO, 0, { sharp: false, lit: false, solid: false }),
       self.whole('cliff.bridge', new THREE.Vector3(BRIDGE.x, BRIDGE.y, BRIDGE.z), BRIDGE.yaw, { lit: false, sharp: false }),
       ...['deck-south', 'deck-north', 'laundry'].map((name) => self.whole(`cliff.${name}`, new THREE.Vector3(...onBridge(0, 0, 0)), BRIDGE.yaw)), self.whole('cliff.tavern', new THREE.Vector3(...onBridge(52.9, 0, 0)), BRIDGE.yaw),
-      ...['rim-0', 'rim-1', 'rim-2', 'rim-3', 'rim-4', 'lift', 'heights', 'middle', 'two-doors', 'wheelhouse', 'round', 'stairways', 'bottom', 'dens-west', 'dens-east', 'gardens'].map((name) => self.whole(`cliff.${name}`, ZERO, 0)),
-      ...['hamlet', 'viaduct'].map((name) => self.whole(`cliff.${name}`, name === 'viaduct' ? AFAR.at : ZERO, name === 'viaduct' ? AFAR.yaw : 0, { sharp: false, lit: false, solid: false })),
+      ...['rim-0', 'rim-1', 'rim-2', 'rim-3', 'rim-4', 'rim-5', 'rim-6', 'lift', 'heights', 'middle', 'two-doors', 'wheelhouse', 'round', 'stairways', 'bottom', 'dens-west', 'dens-east', 'gardens'].map((name) => self.whole(`cliff.${name}`, ZERO, 0)),
       self.seat('landing', placeOf(PLACES.landing), MENDERS), self.seat('hanging', HANG, HANGERS), self.seat('mender', placeOf(PLACES.mender), ROADMEN), self.seat('keeper', placeOf(PLACES.keeper), KEEPERS), self.seat('glasshouse', GLASS, TICKETS), self.seat('wheel', WHEEL), self.seat('post', POST),
       self.seat('grocer', placeOf(PLACES.grocer), GROCERS, 6), self.seat('porch', placeOf(PLACES.porch), PORTERS), self.seat('cafe', { at: [CAFE.x, CAFE.y, CAFE.z], yaw: CAFE.yaw }, DRINKERS),
     ].map((one) => one.catch((error) => console.warn(String(error)))));
+    // The steps are high and worn, the planks have gaps: a slope along them, which nobody sees, lets one run on it.
+    for (const [[ax, ay, az], [cx, cy, cz], wide] of CLIMBS) { const back = 1 / Math.max(2, Math.round((cy - ay) / 0.3)), at = (t: number): P3 => [ax + (cx - ax) * t, ay + (cy - ay) * (t + back) + 0.02, az + (cz - az) * t]; self.slope(at(-back), at(1 - back), wide); }
+    for (const [[a, c], sag] of [[CATWALK, 0.55], [CATWALK_2, 1.1]] as const) for (let k = 0; k < 10; k++) { const at = (t: number): P3 => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t - sag * 4 * t * (1 - t) + 0.05, a[2] + (c[2] - a[2]) * t]; self.slope(at(k / 10), at((k + 1) / 10), 1.1, 0.06); }
     self.passers();
     return self;
+  }
+  /** A plank nobody sees, its top from a point to another. */
+  private slope(a: P3, c: P3, wide: number, thick = 0.2): void {
+    const go = Math.hypot(c[0] - a[0], c[2] - a[2]), rise = c[1] - a[1], turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.atan2(rise, go), Math.atan2(c[0] - a[0], c[2] - a[2]), 0, 'YXZ')), at = new THREE.Vector3(0, -thick, 0).applyQuaternion(turn);
+    this.stop(RAPIER.ColliderDesc.cuboid(wide / 2, thick, Math.hypot(go, rise) / 2 + 0.03).setTranslation(at.x + (a[0] + c[0]) / 2, at.y + (a[1] + c[1]) / 2, at.z + (a[2] + c[2]) / 2).setRotation(turn).setFriction(0.9));
   }
   /** A part that is never cut in lengths: a gorge is many parts already, each one drawing. */
   private async whole(name: string, at: THREE.Vector3, yaw: number, how: { sharp?: boolean; lit?: boolean; solid?: boolean; /** m toward +x, for what must be fine when seen from the arrival. */ lean?: number } = {}): Promise<void> {
@@ -144,7 +151,7 @@ export class Balconies extends Ensemble {
   light(): Promise<void> { return this.bake((x, z) => floorAt(x, z), 0.45); }
 }
 /** Water that falls: the breach of the bridge, the spout beside the wheel, the pool of the ledge. */
-const FALLS = [...[82.9, 83.5, 84.1, 84.7, 85.2].map((x, k) => ({ from: onBridge(x, 0.12, 5.75 + 0.16 * (k % 3)), to: -60.5, wide: 3.4 })), { from: SPOUT, to: -24, wide: 1.5 }, { from: SPOUT, to: -24, wide: 1 }, { from: onTerrace(5, -0.46, 1.03, 0.3), to: -60, wide: 1.3 }];
+const FALLS = [...[82.9, 83.5, 84.1, 84.7, 85.2].map((x, k) => ({ from: onBridge(x, 0.12, 5.75 + 0.16 * (k % 3)), to: -60.5, wide: 1.7 })), { from: SPOUT, to: -24, wide: 1.5 }, { from: SPOUT, to: -24, wide: 1 }, { from: onTerrace(5, -0.46, 1.03, 0.3), to: -60, wide: 1.3 }];
 const { at: PORCH, yaw: ACROSS } = placeOf(PLACES.porch), overPorch = (x: number, y: number, z: number): P3 => [PORCH[0] + x * Math.cos(ACROSS) + z * Math.sin(ACROSS), PORCH[1] + y, PORCH[2] - x * Math.sin(ACROSS) + z * Math.cos(ACROSS)];
 const CHIMNEYS: { at: P3; size: number }[] = [{ at: onBridge(28.4, 4.9, 3.6), size: 1.5 }, { at: onBridge(51.5, 8.6, -3.3), size: 1.7 }, { at: onBridge(64.4, 5.4, 3.4), size: 1.6 }, { at: overPorch(1.55, 10.5, -1.3), size: 0.8 }];
 const FLOCKS: { at: P3; r: number; n: number }[] = [{ at: [-74, 11, -22], r: 15, n: 5 }, { at: [-190, 6, -30], r: 30, n: 6 }, { at: [30, 24, -30], r: 16, n: 4 }];

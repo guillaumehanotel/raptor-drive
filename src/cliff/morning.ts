@@ -6,14 +6,19 @@ import type { Dweller } from '../quarter/house';
 import { catwalk } from './corniche';
 import { home, lowWall } from './homes';
 import { barrel, copper, DARK, decking, flight, gibbet, IRON, railing, rope, strut, timber, TONE, tresses, WOOD } from './kit';
-import { CATWALK_2, onTerrace, POST, TERRACES, WHEEL } from './plan';
+import { CATWALK_2, CLIMBS, onTerrace, onWay, POST, TERRACES, WHEEL } from './plan';
 
 /** Stairs from a place to a higher one, in the frame of the town. */
 const climb = (b: Builder, [ax, ay, az]: P3, [cx, cy, cz]: P3, wide = 1.4, side: -1 | 0 | 1 = 0): void => b.at([ax, ay, az], Math.atan2(-(cx - ax), -(cz - az)), () => flight(b, cy - ay, Math.hypot(cx - ax, cz - az), wide, { side }));
 /** A place of a terrace: along its two axes, −1 to 1, and which way it looks. */
 const at = (b: Builder, k: number, u: number, v: number, yaw: number, draw: () => void): void => b.at(onTerrace(k, u, v), yaw, draw);
 /** The wall along the edge of a terrace, from an angle to another (0: +x, π/2: toward the void). */
-const edge = (b: Builder, k: number, from: number, to: number, gaps = 0.12): void => lowWall(b, Array.from({ length: 9 }, (_, i) => { const a = from + ((to - from) * i) / 8, c = Math.cos(a), s = Math.sin(a), r = 0.94 / (Math.abs(c) ** 3.4 + Math.abs(s) ** 3.4) ** (1 / 3.4); return onTerrace(k, c * r, s * r); }), { gaps });
+const edge = (b: Builder, k: number, from: number, to: number, gaps = 0.12): void => {
+  let run: P3[] = [];
+  const close = (): void => { if (run.length > 1) lowWall(b, run, { gaps }); run = []; };
+  for (let i = 0; i <= 24; i++) { const a = from + ((to - from) * i) / 24, c = Math.cos(a), s = Math.sin(a), r = 0.94 / (Math.abs(c) ** 3.4 + Math.abs(s) ** 3.4) ** (1 / 3.4), at = onTerrace(k, c * r, s * r); if (onWay(at)) close(); else run.push(at); }
+  close();
+};
 /** Green that falls over the edge of a terrace. */
 const spill = (b: Builder, k: number, a: number, w: number, long: number): void => { const c = Math.cos(a), s = Math.sin(a), r = 0.99 / (Math.abs(c) ** 3.4 + Math.abs(s) ** 3.4) ** (1 / 3.4), p = onTerrace(k, c * r, s * r); b.at([p[0], p[1] + 0.12, p[2]], Math.PI / 2 - a + (TERRACES[k].turn ?? 0), () => tresses(b, w, long, { thick: 0.8 })); };
 const bush = (b: Builder, [x, y, z]: P3, r: number, n = 4, flower = 0.1): void => foliage(b, Array.from({ length: n }, () => ({ at: [x + b.between(-1, 1) * r, y + b.between(0.2, 0.8) * r, z + b.between(-1, 1) * r] as P3, r: r * b.between(0.5, 0.8) })), { low: 0x55782c, high: 0x98b43e, leaf: 0.24, thick: 0.7, flower, tints: [0xd8379a, 0xe58a2e, 0xf0cf5a] });
@@ -33,7 +38,7 @@ export function middle(b: Builder): void {
   edge(b, 1, -0.2, 2.2); spill(b, 1, 0.8, 1.8, 2.8);
   at(b, 1, 0.75, 0.35, 0.3, () => { pot(b, 0.3, 0.5, 0x9a6a48, 'agave'); }); bush(b, onTerrace(1, 0.1, 0.72), 0.6, 4, 0.2);
   // On the right the ledge at y = 1.6.
-  at(b, 3, 0.62, 0.36, 0.4, () => home(b, { w: 4.2, h: 3.4, d: 3.4, color: 0xe9bfa2, eyes: [{ x: 1.0, y: 0, kind: 'door' }, { x: -0.8, y: 1.0, kind: 'shut' }, { x: 0.1, y: 1.2, kind: 'slit', side: true }], top: 'pergola', beams: 5 }));
+  at(b, 3, 0.74, 0.36, 0.35, () => home(b, { w: 4.2, h: 3.4, d: 3.4, color: 0xe9bfa2, eyes: [{ x: 1.0, y: 0, kind: 'door' }, { x: -0.8, y: 1.0, kind: 'shut' }, { x: 0.1, y: 1.2, kind: 'slit', side: true }], top: 'pergola', beams: 5 }));
   at(b, 3, 0.02, 0.5, 0.25, () => home(b, { w: 3, h: 2.4, d: 2.6, color: 0xf2dcbc, eyes: [{ x: 0, y: 0, kind: 'door', color: TONE.green }, { x: 0, y: 1, kind: 'slit', side: true }], top: 'garden' }));
   edge(b, 3, -0.3, 1.9); spill(b, 3, 0.5, 2.2, 3.4); spill(b, 3, 1.3, 1.4, 2.2);
 }
@@ -113,7 +118,7 @@ export function round(b: Builder): void {
   at(b, 4, 0.5, 0.5, 0.4, () => home(b, { w: 4.6, h: 2.9, d: 3.4, color: 0xf0d2ae, eyes: [{ x: -1.2, y: 0, kind: 'door', color: TONE.green }, { x: 0.9, y: 1.0, kind: 'shut' }, { x: 0.2, y: 1.1, kind: 'slit', side: true }], top: 'line', shade: [-1.2, 1.5, 2.55] }));
   at(b, 4, -0.02, 0.58, 0.2, () => home(b, { w: 3, h: 3.6, d: 3, color: TONE.lime, eyes: [{ x: 0.4, y: 0, kind: 'door' }, { x: -0.5, y: 2.2, kind: 'shut' }, { x: 0, y: 2.2, kind: 'slit', side: true }], top: 'garden', beams: 3 }));
   edge(b, 4, -0.2, 2.3); spill(b, 4, 0.9, 2.2, 3); bush(b, onTerrace(4, 0.62, 0.35), 0.7, 4, 0.2);
-  const [tx, ty, tz] = onTerrace(6, 0.5, 0.5);
+  const [tx, ty, tz] = onTerrace(6, -0.15, 0.5);
   b.tube([[tx - 0.3, ty - 0.2, tz], [tx - 0.15, ty + 1.3, tz + 0.1], [tx + 0.3, ty + 2.5, tz], [tx + 0.2, ty + 3.6, tz]], (t) => 0.24 * (1 - 0.55 * t), 9, { color: 0x7a5238, kind: 'wood', wear: 0.2 });
   for (let k = 0; k < 6; k++) { const a = k * 1.05; b.tube([[tx + 0.2, ty + 3.2, tz], [tx + 0.2 + Math.cos(a) * 1.1, ty + 3.9, tz + Math.sin(a) * 1.1], [tx + 0.2 + Math.cos(a) * 1.9, ty + 4.2, tz + Math.sin(a) * 1.9]], (t) => 0.09 * (1 - 0.6 * t), 6, { color: 0x7a5238, kind: 'wood', ghost: true }); }
   foliage(b, Array.from({ length: 17 }, (_, k) => { const a = k * 2.4, r = 2.5 * Math.sqrt((k + 0.5) / 17); return { at: [tx + 0.2 + Math.cos(a) * r, ty + 4.45 - 0.09 * r * r + b.between(-0.1, 0.1), tz + Math.sin(a) * r] as P3, r: b.between(0.6, 0.8) }; }), { low: 0x55782c, high: 0xa3bf45, leaf: 0.26, thick: 0.75 });
@@ -125,11 +130,9 @@ export function round(b: Builder): void {
 }
 /** The stairs of the Rive du Matin, from the lowest ledge to the highest; the pipe that climbs with them. */
 export function stairways(b: Builder): void {
-  climb(b, [-37, -24.2, -11], [-43, -18.4, -12], 1.5, 1); climb(b, [-49.5, -18.4, -12.4], [-45.2, -13.6, -15.8], 1.5, -1);
-  climb(b, [-40.4, -13.6, -15.8], [-46.4, -7.4, -16.6], 1.5, 1); climb(b, [-53, -7.4, -14.6], [-44.4, 1.6, -19.6], 1.6, -1);
-  climb(b, [-38.6, 1.6, -24.4], [-38.2, 4, -27.8], 1.5); climb(b, [-41.4, 1.6, -20.3], [-49.4, 10.5, -23.8], 1.6, 1); climb(b, [-52.4, 10.5, -23.4], [-57.8, 16.5, -28.4], 1.5, -1);
-  // The last two hang from nothing: they go up to the street of the bridge.
-  climb(b, [-62.5, 16.5, -37], [-54.6, 24.8, -39.4], 1.5, -1); climb(b, [-54, 24.8, -40.6], [-66.6, 33, -41.8], 1.5, 1);
+  for (const [from, to, wide, side] of CLIMBS) climb(b, from, to, wide, side);
+  // Between them a landing, and the door of the glasshouse.
+  b.at([-52.9, 24.86, -38.3], 0.2, () => { decking(b, 3.9, 4.8, { joists: 3 }); railing(b, [[-1.8, 0, 0.6], [-1.8, 0, 2.3], [-0.9, 0, 2.3]], 0.9, 0.34, { solid: true }); for (const x of [-1.5, 0.2, 1.6]) b.at([0, -0.2, -2.4], 0, () => strut(b, x, 3.2, 4.4, 0.24)); timber(b, [1.75, 0, 0.2], [1.75, 2.4, 0.2], 0.13, 0.13, DARK); b.at([1.75, 2.3, 0.45], 0, () => lantern(b, 0.2, 1.1, 1.6, 9)); });
   catwalk(b, CATWALK_2[0], CATWALK_2[1], 1.2, 1.1);
   // Water that comes from the bridge: along the wall, over the houses, down to the spout.
   main(b, [[-30, 13, -46], [-30, 8.4, -42.4], [-29.4, 8.4, -40], [-28.4, 4.8, -39.4], [-28.4, 4.7, -31], [-25.2, 4.6, -30.4], [-25.2, -4.2, -29.4], [-26.4, -4.7, -15.6]], 0.36, { every: 2.4 }); b.at([-25.2, 0.4, -29.1], 0.4, () => valve(b, 0.6, 0.35));
@@ -137,5 +140,5 @@ export function stairways(b: Builder): void {
 }
 export const NEIGHBOURS: { at: P3; yaw: number; folk: Dweller }[] = [
   [2, 0.05, 0.35, 0.6, { who: 'leek', act: 'watch', size: 1.05 }], [1, 0.1, 0.65, 0.8, { who: 'beet', act: 'carry', holds: 'loaf' }], [3, 0.35, 0.65, 0.4, { who: 'pumpkin', act: 'wave', size: 0.95 }], [5, 0.4, 0.45, 0.6, { who: 'mushroom', act: 'water', holds: 'watering' }],
-  [6, 0.66, 0.4, 0.8, { who: 'garlic', act: 'sit' }], [6, 0.3, 0.72, 0.5, { who: 'onion', act: 'talk' }], [7, 0.1, 0.6, 0.5, { who: 'beet', act: 'stand' }], [4, 0.25, 0.78, 0.7, { who: 'leek', act: 'sweep', holds: 'broom', size: 0.95 }], [0, 0.4, 0.3, 0.5, { who: 'tomato', act: 'watch', size: 0.95 }],
+  [6, -0.01, 0.5, 0.8, { who: 'garlic', act: 'sit' }], [6, 0.55, 0.55, 0.5, { who: 'onion', act: 'talk' }], [7, 0.1, 0.6, 0.5, { who: 'beet', act: 'stand' }], [4, 0.25, 0.78, 0.7, { who: 'leek', act: 'sweep', holds: 'broom', size: 0.95 }], [0, 0.4, 0.3, 0.5, { who: 'tomato', act: 'watch', size: 0.95 }],
 ].map(([k, u, v, yaw, folk]) => ({ at: onTerrace(k as number, u as number, v as number), yaw: yaw as number, folk: { ...(folk as Dweller), at: [0, 0, 0] as P3 } }));
