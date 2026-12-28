@@ -52,7 +52,8 @@ class Dam extends Tale {
     this.weather();
     const { frame: { at, heading, quaternion } } = this, holder = this.holder;
     holder.position.copy(at); holder.quaternion.copy(quaternion); group.add(holder); group.visible = false;
-    for (const name of [...BAYS.filter((k) => k !== 0 && k !== 1 && k !== 3).map((k) => `bay${k}`), 'breach', 'lodge', 'weir', 'gourds', 'gallery', 'rails', 'mouths']) { await this.part(`stories.dam.${name}`, at, heading, { lit: name !== 'gourds' }); await kit.frame(); }
+    // A bay sharpens as a whole: cut by lengths, a close one beside a coarse one leaves the sky between the two.
+    for (const name of [...BAYS.filter((k) => k !== 0 && k !== 1 && k !== 3).map((k) => `bay${k}`), 'breach', 'lodge', 'weir', 'gourds', 'gallery', 'rails', 'mouths']) { await this.part(`stories.dam.${name}`, at, heading, { lit: name !== 'gourds', cell: /^bay|breach|lodge/.test(name) ? Infinity : undefined }); await kit.frame(); }
     await this.part('stories.dam.flume', at, heading, { solid: false }); await this.part('stories.dam.brim', at, heading, { sharp: false }); await this.part('stories.dam.pipe', at, heading); await this.part('stories.dam.barrel', at, heading, { sharp: false });
     await kit.frame();
     for (const z of TOWERS) { const c = crest(z); await this.part('stories.dam.tower', this.at(c.x - 9, c.y, z), heading + c.yaw); }
