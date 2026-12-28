@@ -153,7 +153,8 @@ const STEPS = [
     const inside = await page.evaluate(() => { const s = __lab.canton.sites.near('train').seen, p = __lab.stage.hero.character.at; return p.y > s.spot(4, 0, 1, 0)[1]; });
     if (!inside) { await inCar(4, -3.4, -5.65, { near: 0.25, limit: 15000 }); await inCar(4, 0, -5.65, { near: 0.4 }); await inCar(4, 0, -4.2); }
     await picture('inside');
-    const [x, , z] = (await read()).bags[5]; await inCar(4, -0.1, -2); await walk(x, z, { near: 0.9, stop: (n) => n.act.includes('Ouvrir la caisse'), limit: 5000 }); await act('Ouvrir la caisse', { hold: 900 });
+    const [x, , z] = (await read()).bags[5]; await inCar(4, -0.1, -2); for (let n = 0; n < 4; n++) { await walk(x, z, { near: 1.05, limit: 1500 }).catch(() => {}); await wait(300); if ((await read()).act.includes('Ouvrir la caisse')) break; await inCar(4, -0.2, [-2.2, -0.2][n % 2], { near: 0.4 }); }
+    await act('Ouvrir la caisse', { hold: 1100 });
     need(await until((n) => n.moulds, 1500), 'la caisse reste fermée'); await wait(300); await picture('moulds');
   } },
   { name: 'water', at: { car: [4, 0, 1], memory: { ...CLEAR, upright: true, moulds: true } }, async run() {

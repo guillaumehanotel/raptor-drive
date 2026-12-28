@@ -29,3 +29,35 @@ Les trois premières se font dans l’ordre que l’on veut.
 
 Le train roule 640 m le long de la voie. On reste à bord ou on roule à côté ; il s’arrête devant un camion ou devant Pete. Il se gare sous le viaduc, allumé, et la voie est libre. Le toit de la serre refleurit dès que l’eau coule.
 
+## Vérifié en jouant
+
+Touches et souris réelles, sur la tour, à 16 h.
+
+- Chemin du treuil, de la route au train garé puis après rechargement de la page, d’une traite : 238 s pour le script, qui connaît la route.
+- Chemin des valises, à partir de la voiture cinq : 168 s. L’inclinaison baisse à chaque valise.
+- Page rechargée avant chaque étape, à partir de la voiture cinq : l’avancement revient à chaque fois, 171 s. Le script repose alors Pete au début de l’étape.
+- Trajet entier à bord : Pete reste dans la cabine jusqu’à l’arrêt.
+
+Vérifié en plaçant directement Pete ou le camion :
+
+- Camion posé en travers des rails : le train freine, s’arrête devant, repart quand la voie est libre.
+- Route à côté du train, au volant : un camion trop près se fait pousser, on se dégage et on rattrape le train.
+- Images par seconde, sur la tour seulement, en 1920 × 1080 : médiane de 6,1 ms par image, 12,3 ms au pire sur place, une pointe de 67 ms pendant le chargement du train. Le train compte 264 000 triangles au plus près.
+- Captures regardées à 7 h, midi, 16 h et la nuit. La fumée se voit à 500 m des deux côtés du canyon.
+
+Deux défauts trouvés en jouant et corrigés dans le code commun : Pete butait une fois sur deux sur une marche de quelques centimètres quand elle appartient à un objet mobile (`src/player/character.ts`, contrôle `tools/check-riser.mjs`), et une pression très courte sur E se perdait au treuil quand l’image était lente (`src/labs/actions.ts`).
+
+## À juger par un humain
+
+- La durée : l’objectif est de 6 à 12 minutes, aucun joueur ne l’a mesurée.
+- Comprend-on seul que la voiture cinq penche à cause des valises, et que l’anneau du toit se tire depuis la falaise ?
+- Oublier de décrocher un rocher : il suit le camion jusqu’au train. Drôle ou pénible ?
+- La caméra dans les voitures : posée entre deux plates-formes, elle regarde parfois à travers un montant.
+- Les sons, qui n’ont pas été écoutés.
+
+## Manque
+
+- La caisse des moules n’est demandée par aucun objectif : on peut faire partir le train sans l’ouvrir.
+- Manette et écran tactile : pas essayés, les actions passent par les commandes communes.
+- Portable et téléphone : pas mesurés.
+- Remise d’une lettre à Célestin : codée dans le socle commun, pas jouée ici.
