@@ -18,6 +18,8 @@ import { Guests, type CartId, type Guest } from './guests';
 import { Lamps, Strings, type Glow } from './lamps';
 import { BASIN, CHAIR, CHAIRS, COUNTER, GRIP, HANGS, HATCH, HOUSE, LIFT, PARK, PLACES, POSTS, POT, RING, SIGN, SPOUT, STRINGS, SWITCH, TAIL, UNDER, VALVES, WINDLASS, lane } from './plan';
 import { COIL } from './roots';
+import { FIND_IDS, type FindId } from './secrets';
+import { found, keep } from './secrets/secret';
 import { Tune } from './tune';
 
 const UP = new THREE.Vector3(0, 1, 0), FLOOR = 0.14; // m, the flags of the terrace over the foot
@@ -26,6 +28,8 @@ const EACH = 11, HOIST = 7.5, PULL = 1500; // bulbs on a string, s of the windla
 const BOWL: P3 = [HATCH.x + 0.55, COUNTER.y + 0.07, COUNTER.z + 0.1], DUSK = 19.3;
 /** « Le Cousin » in the middle of a sentence. */
 const named = (who: PersonId): string => PEOPLE[who].name.replace(/^Le /, 'le ');
+/** What was brought back from the places one hears of, under the lintel of the kitchen: [x, y, size], and its name with its article. */
+const HOOKS: Record<FindId, readonly [x: number, y: number, size: number, name: string]> = { ladle: [-3.55, 1.7, 1.15, 'la louche'], valve: [-2.85, 1.85, 1.1, 'la valve'], fish: [0.2, 2.0, 1.35, 'le poisson'] };
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 
 /** The bistro of the crossroads: three things to put right, a light, then whoever passes. What is where: plan.ts. */
@@ -139,7 +143,7 @@ class Bistro extends Tale {
     this.strings = new Strings(STRINGS.map(([x, y, z]) => this.spot(x, y, z)), EACH, glows, this.site.at.y + LIFT);
     this.group.add(this.strings.mesh);
     const more = (x: number, y: number, z: number, turn: number, rest: Partial<Glow> = {}): void => { glows.push({ at: this.spot(x, y, z), turn, size: 0.05, halo: 0.9, level: 0.6, ...rest }); };
-    more(...POT.up, 0, { halo: 3.6, size: 0.1, pool: 9.5, level: 0.7, color: 0xff9030 }); this.core = glows.length - 1;
+    more(...POT.up, 0, { halo: 2.9, size: 0.09, pool: 9.5, level: 0.5, color: 0xff9030 }); this.core = glows.length - 1;
     more(4.46, 2.62, HOUSE.front + 0.36, 1.9, { pool: 2.4 }); more(-4.9, 3.04, HOUSE.front + 0.42, 1.7, { pool: 2.6 });
     more(HATCH.x, 1.9, HOUSE.front - 1.2, 1.5, { halo: 1.6, pool: 3.6, level: 0.3 });
     POSTS.forEach(([z, side], k) => { const x = lane(z) + side * 3.7, at = this.spot(x - side * 0.72, 0, z); at.y = kit.canton.country.land.height(at.x, at.z) + 2.7; glows.push({ at, turn: 2.6 + k * 0.6, size: 0.06, halo: 1.15, pool: 4.6, level: 0.75 }); });
@@ -147,8 +151,18 @@ class Bistro extends Tale {
     this.lamps = new Lamps(glows, (x, z) => Math.max(kit.canton.country.land.height(x, z), this.within(x, z) ? this.site.at.y + LIFT + FLOOR : -1e3));
     this.stage.scene.add(this.lamps.group);
     this.keep(() => { this.lamps.group.removeFromParent(); this.lamps.group.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } }); });
+    for (const id of FIND_IDS) { const one = await Bit.load(this, `find-${id}`), [x, y, size] = HOOKS[id]; one.group.position.set(x, y, HOUSE.front + 0.2); one.group.scale.setScalar(size); one.group.visible = found()[id] === 2; frame.add(one.group); this.trophies[id] = one; await kit.frame(); }
     this.string();
     this.tune = new Tune(sound); this.keep(() => this.tune.dispose());
+  }
+  private readonly trophies = {} as Record<FindId, Bit>; private shown: { id: FindId; from: THREE.Vector3; time: number } | null = null;
+  private get carried(): FindId | undefined { const have = found(); return FIND_IDS.find((id) => have[id] === 1); }
+  /** Over the counter it goes, up to its hook. With the third, the whole evening is lit again. */
+  private show(id: FindId): void {
+    const { stage: { focus, sound } } = this;
+    keep(id, 2); this.shown = { id, from: this.frame.worldToLocal(focus.clone().setY(focus.y + 1.7)), time: 0 };
+    sound.play('cloth', focus, 0.6, 12, 1.2); this.cue(`show-${id}`); this.cook.suddenly('cheer', 2.4);
+    if (Object.values(found()).filter((how) => how === 2).length === FIND_IDS.length) { this.lit = 0.5; sound.play('hum', this.spot(...POT.up), 0.5, 26, 1); for (const { person } of this.guests.there) person.suddenly('cheer', 3); }
   }
   private core = 0; private warm!: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private within(x: number, z: number): boolean { const { at, heading } = this.site, dx = x - at.x, dz = z - at.z, s = Math.sin(heading), c = Math.cos(heading), u = dx * c - dz * s, v = dx * s + dz * c; return ((u - 0.2) / 9.7) ** 2 + ((v - 1.6) / 8.6) ** 4 < 1 && v > HOUSE.front; }
@@ -156,7 +170,7 @@ class Bistro extends Tale {
   private async populate(level: (x: number, z: number) => number): Promise<void> {
     const day = (): boolean => this.lit < 0;
     this.person('zelie', { at: [0.55, HOUSE.front + 1.05, FLOOR], face: 0.25, act: 'sweep', holds: 'broom', present: day });
-    this.cook = this.person('zelie', { at: [HATCH.x + 0.1, HOUSE.front - 0.62, 0.78], face: 0, act: 'serve', present: () => !day() });
+    this.cook = this.person('zelie', { at: [HATCH.x + 0.1, HOUSE.front - 0.62, 1.02], face: 0, act: 'serve', present: () => !day() });
     const carts = {} as Record<CartId, THREE.Object3D>;
     for (const id of Object.keys(PARK) as CartId[]) { const cart = new THREE.Group(); this.group.add(cart); carts[id] = cart; const bit = await Bit.load(this, `cart-${id}`); cart.add(bit.group); this.carts.push(bit); await this.kit.frame(); }
     this.guests = new Guests(this, carts, this.chairs, FLOOR, level);
@@ -177,6 +191,7 @@ class Bistro extends Tale {
     this.act({ at: this.spot(VALVES.house[0], 0.4, VALVES.house[2]), reach: 2.3, label: 'Ouvrir l’eau du bistrot', ready: () => !this.water && this.house < 1, run() {}, during: (dt) => { this.house = Math.min(1, this.house + dt / 1.8); if (this.house >= 1) this.tap(); } });
     this.act({ at: this.spot(SWITCH[0], 0.6, SWITCH[2] + 0.4), reach: 1.9, weight: 0.8, label: 'Allumer', ready: () => this.lit < 0 && this.ready, run: () => this.light() });
     this.act({ at: this.spot(HATCH.x - 1.3, 0.6, COUNTER.z + 0.5), reach: 1.5, label: 'Boire un verre d’eau', ready: () => this.lit > 3 && !carry.load && health.water < 6, run: () => { health.drink(3); stage.sound.play('water', this.spot(HATCH.x - 1.3, 1, COUNTER.z), 0.4, 14, 1.5); this.cook.suddenly('offer', 1.4); } });
+    this.act({ at: this.spot(HATCH.x, 0.6, COUNTER.z + 0.5), reach: 2.3, weight: 1.4, label: () => `Montrer ${HOOKS[this.carried ?? 'ladle'][3]} à Zélie`, ready: () => this.lit > 3 && !carry.load && !this.seat && !this.memory.teller.busy && !!this.carried, run: () => { const id = this.carried; if (id) this.show(id); } });
     health.well({ at: this.spot(...SPOUT.at), radius: 1.35, rate: 0.8, ready: () => this.water && !this.closed });
     this.chairs.seats.forEach((at, place) => this.act({
       at, reach: 1.25, weight: 0.1, label: () => (this.lit < 0 ? 'Prendre la chaise' : 'S’asseoir (tenir : prendre la chaise)'),
@@ -381,12 +396,19 @@ class Bistro extends Tale {
     this.ropes[0]?.from.copy(this.ear(1.7));
     for (const { line, from, to } of this.ropes) line.draw(from, to, from.distanceTo(to) * 1.001, this.haul > 0 ? 0.25 : 0.05, dt);
     chairs.update(dt);
+    for (const id of FIND_IDS) {
+      const { group } = this.trophies[id], [x, y] = HOOKS[id], { shown } = this;
+      group.rotation.set(0.05 * Math.sin(this.clock * 1.1 + x), 0.35 * Math.sin(this.clock * 0.37 + x * 3), 0.05 * Math.sin(this.clock * 0.9 + x * 2));
+      if (shown?.id !== id) continue;
+      group.visible = true; shown.time += dt; const t = smooth(Math.min(1, shown.time / 1.1)); group.position.lerpVectors(shown.from, spare.set(x, y, HOUSE.front + 0.2), t); group.position.y += 0.7 * Math.sin(t * Math.PI); group.rotation.y += (1 - t) * 9;
+      if (shown.time >= 1.1) { this.shown = null; sound.play('latch', this.spot(x, y, HOUSE.front), 0.5, 16, 1.6); }
+    }
     if (soup.bit.group.visible) { const t = soup.body.translation(), q = soup.body.rotation(); soup.bit.group.position.copy(this.frame.worldToLocal(spare.set(t.x, t.y, t.z))); soup.bit.group.quaternion.setFromAxisAngle(UP, -this.site.heading).multiply(this.turned.set(q.x, q.y, q.z, q.w)); }
     for (const [k, bowl] of this.bowls.entries()) if (bowl.visible && !this.guests.list.some(({ chair, fed }) => fed && chair?.place === k)) bowl.visible = false;
     if (this.water) { const to = this.shared ? 1 : 0.6; if (this.green < to) this.green = Math.min(to, this.green + dt / 8); }
     this.dress();
     this.lamps.update(this.lit, Math.min(1, Math.max(daylight.night * 1.05, daylight.hour > 18 || daylight.hour < 6.3 ? 0.5 : 0)));
-    const heat = this.lit < 0 ? 0 : Math.min(1, this.lit) * daylight.night; this.warm.visible = heat > 0.02; this.warm.material.color.setRGB(0.42 * heat, 0.135 * heat, 0.022 * heat);
+    const heat = this.lit < 0 ? 0 : Math.min(1, this.lit) * daylight.night; this.warm.visible = heat > 0.02; this.warm.material.color.setRGB(0.24 * heat, 0.07 * heat, 0.012 * heat);
     const seated = this.seat ? 1 : 0; this.sat += (seated - this.sat) * Math.min(1, dt * 9); if (this.sat > 0.002 || seated) hero.animator.guard.sit = this.sat; else if (hero.animator.guard.sit) hero.animator.guard.sit = 0;
     const away = camera.position.distanceTo(spare.copy(this.site.at));
     if (away < 70) {
@@ -420,6 +442,7 @@ class Bistro extends Tale {
   /** What is to be done, and where: the nearest of what is left. */
   private guide(away: number): void {
     const { objective, chairs, goals } = this, set = (text: string, at: THREE.Vector3 | null): void => { this.told = text; objective.set(text, at); };
+    if (this.done && away < 95 && this.carried && this.lit > 3) return set(`Montrer ${HOOKS[this.carried][3]} à Zélie`, this.goals.bowl);
     if (this.done || away > 95 || !this.met) { if (this.told) { objective.set(''); this.told = ''; } return; }
     if (this.lit >= 0) {
       if (this.lit < 8) return set('', null);

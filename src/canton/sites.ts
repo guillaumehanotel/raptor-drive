@@ -14,6 +14,7 @@ import { OUTSKIRTS, PLACES } from './plan';
 import type { Poses } from './places';
 import { TRAIN } from './places/stories';
 import { STORIES } from '../stories';
+import { SECRETS } from '../stories/bistro/secrets';
 import { RUN, TOWER } from '../stories/train/plan';
 
 /** What the player carries, for the places that need it. */
@@ -117,7 +118,7 @@ export class Sites {
       if (!own) return [];
       const flat = plan.id === 'train', estate = ESTATES.find((one) => one.id === plan.id), { x, z, radius, heading, id, name } = plan;
       return [{ id, name, radius, at: new THREE.Vector3(x, estate ? estate.y : flat ? 0 : id === 'trois-gouttes' ? land.court.at.y : land.height(x, z), z), heading: flat || plan.kind === 'town' ? 0 : heading, silhouette: own.silhouette, skyline: own.skyline, body: own.body, load: own.load, beside: own.beside, poses: own.poses?.(canton), reach: { body: own.reach?.body ?? 260, near: own.reach?.near ?? 200, show: own.reach?.show } }];
-    })];
+    }), ...SECRETS.map(({ id, name, road, s, radius, near, load }): Site => { const { x, y, z, heading } = land.roads.line(road).at(s); return { id, name, radius, at: new THREE.Vector3(x, y, z), heading, load, reach: { body: 0, near } }; })];
     for (const site of this.list) this.standing.set(site.id, { site, far: null, body: null, near: null, coming: new Set(), gap: Infinity });
     this.group.name = 'sites';
     canton.stage.scene.add(this.group);

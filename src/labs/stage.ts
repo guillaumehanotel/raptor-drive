@@ -65,6 +65,8 @@ export class Stage implements Arena {
   mode: Mode = 'walk';
   /** Rate of the hour: 0 = stopped. */
   clock = 0;
+  /** 0..1: the headlights, whatever the hour, for whoever is under a rock. Null: as the day wants. */
+  beams: number | null = null;
   /** Of whoever looks from the driver's seat: still, here. */
   private readonly head = new Head();
   /** Images per second and time spent in them, for who measures. */
@@ -279,7 +281,7 @@ export class Stage implements Arena {
     sound.end();
     const eye = above ? orbit.target : focus;
     daylight.update(dt * (this.clock || 1e-6), eye);
-    vehicle.lights.night = daylight.night;
+    vehicle.lights.night = this.beams ?? daylight.night;
     this.flames?.update(vehicle.boostLevel, daylight.night, dt);
     ground.follow(camera.position, above ? 8 : 2);
     daylight.place(ground.surface(camera.position.x, camera.position.z).biomes as ArrayLike<number>);

@@ -12,6 +12,9 @@ export const BISTRO: readonly Word[] = [
     thermos: { state: 3, say: 'Il y a un thermos pour vous. Elle a dit : pour l’autre.' },
     canyon: { state: 2, hint: 'fond-du-canyon', say: 'On passe sous le pont, par l’ancienne rivière. N’y allez pas. C’est très joli.' },
     soup: { state: 3, hours: [10, 24], say: 'Vingt-deux soupes ! J’ai remis de l’eau dedans ! De l’eau ! Dans la soupe !' },
+    ladle: { cue: 'show-ladle', once: true, moment: 'Pete pose sur le comptoir la louche bleue du ponton', say: ['Ma louche.', '… Je l’avais lancée à un poisson.'] },
+    valve: { cue: 'show-valve', once: true, moment: 'Pete montre la valve de la caisse du Cousin', say: 'Une valve. … Il vend l’air, maintenant ?' },
+    fish: { cue: 'show-fish', once: true, moment: 'Pete montre le poisson qui brille du tunnel', say: 'Il brille ! … Je ne le mettrai pas dans la soupe.' },
     wipe: { state: 2, hours: [0, 10], say: { act: 'sweep', note: 'Elle retourne les chaises sur les tables.' } },
   }),
   ...speak(on, 'gaspard', {
