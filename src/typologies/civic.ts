@@ -276,3 +276,28 @@ export function spill(b: Builder, wide: number, drop: number, out = 0.16): void 
   b.sheet(skin(0, 1), Math.max(5, Math.round(wide / 0.14)), Math.max(5, Math.round(drop * 6)), 0.014, FALLING, undefined, (u, w) => (Math.round(255 * Math.min(0.3, (1 - w) * (0.1 + drop * 0.25))) << 16) | (Math.round(255 * Math.abs(2 * u - 1) ** 2) << 8));
   b.at([0, -drop, out * 0.8], 0, () => foam(b, Math.max(4, Math.round(wide * 8)), wide * 0.95, 0.2, 0.1));
 }
+/** The hour is a level: a tube of glass from the origin up, `tall` long, twelve rings, a red float. Its open half looks toward +z. */
+export function gauge(b: Builder, r: number, tall: number, level: number, alive: boolean, arm: number, reach = 99): void {
+  const top = (alive ? level : 0) * tall, each = tall / 12, tube: Look = { color: 0xd3ebe0, kind: 'glass', wear: -0.2, ghost: true };
+  b.at([0, top, 0], Math.PI / 2, () => b.lathe([[r, tall - top], [r, 0]], 24, tube, Math.PI)); for (const e of [-1, 1]) b.tube([[e * r, top, 0.01], [e * r, tall, 0.01]], 0.014, 6, { ...tube, color: 0xe9f7f0 });
+  if (alive) {
+    b.lathe([[r, 0], [r, top]], 24, { color: 0x3fb8bd, kind: 'plain', wear: -0.4, ghost: true }); b.at([0, top, 0], 0, () => { b.lathe([[r + 0.004, -0.045], [r + 0.012, -0.01], [r - 0.02, 0.012], [0, 0.006]], 22, { color: 0xc4f7ee, kind: 'plain', wear: -0.4, ghost: true }); });
+    // The light in it, and the air that rises.
+    for (const [a, q, long] of [[-0.55, 0.03, 0.94], [-0.38, 0.012, 0.8], [0.9, 0.016, 0.6]] as const) b.at([Math.sin(a) * r, top * (0.97 - long), Math.cos(a) * r], a, () => b.box(q * 2, top * long, 0.012, { color: 0x9fe6e2, kind: 'plain', bevel: 0, ghost: true }));
+    for (let k = 0; k < 9; k++) { const a = b.between(-0.9, 0.9); b.at([Math.sin(a) * r, top * b.between(0.08, 0.95), Math.cos(a) * r], a, () => b.lathe([[0, -0.02], [0.02, 0], [0, 0.02]], 7, { color: 0xd8fbf6, kind: 'plain', ghost: true })); }
+  } else b.at([0, 0.02, 0], Math.PI / 2, () => b.lathe([[r - 0.006, tall * 0.3], [r - 0.006, 0]], 20, { color: 0xb89c6a, kind: 'glass', wear: 0.4, ghost: true }, Math.PI));
+  for (let k = 1; k <= 12; k++) { const y = k * each, great = k % 3 === 0, own = great ? 0.055 : 0.024; if (k === 12) continue; b.at([0, y, 0], 0, () => {
+    b.lathe([[r + 0.004, -own], [r + own * 0.9, -own * 0.5], [r + own * 0.9, own * 0.5], [r + 0.004, own]], 20, { ...BRASS, ghost: true });
+    if (great) b.at([0, 0, r + own * 0.9], 0, () => { b.box(0.17, 0.15, 0.03, { ...BRASS, bevel: 0.01 }); for (let j = 0; j < k / 3; j++) b.at([(j - (k / 3 - 1) / 2) * 0.05, 0.04, 0.018], 0, () => b.box(0.022, 0.07, 0.012, { color: 0x3a2a1c, kind: 'plain', bevel: 0, ghost: true })); });
+    if (great && arm && y < reach) for (const e of [-1, 1]) b.tube([[e * (r + 0.02), 0, -0.03], [e * arm, 0, -0.28]], 0.026, 6, { ...BRASS, ghost: true }); }); }
+  b.at([0, tall, 0], 0, () => b.lathe([[r - 0.04, 0], [r + 0.08, 0.02], [r + 0.08, 0.1], [r - 0.06, 0.17], [r * 0.4, 0.27], [r * 0.36, 0.4], [0, 0.4]], 20, BRASS));
+  b.at([0, alive ? top + r * 0.42 : r * 0.7, 0], 0, () => { b.lathe([[0, -r * 0.65], [r * 0.5, -r * 0.55], [r * 0.9, -r * 0.16], [r * 0.96, r * 0.08], [r * 0.85, r * 0.32], [r * 0.45, r * 0.62], [0.03, r * 0.74], [0.02, r * 1.05], [0, r * 1.06]], 20, { color: 0xd23a28, kind: 'plain', wear: -0.2, ghost: true }); b.lathe([[r * 0.965, -r * 0.05], [r * 0.99, r * 0.06], [r * 0.94, r * 0.16]], 18, { color: HUE.ivory, kind: 'plain', ghost: true }); }, 0, alive ? 0.05 : 0.2);
+}
+/** A great leaf of beaten copper, from the origin along +z: brown where the rain leaves it, a rib and its veins riveted under it. */
+export function copperBlade(b: Builder, long: number, wide: number, { lift = 0.3, droop = 0.2, cup = 0.25, alive = true }: { lift?: number; droop?: number; cup?: number; alive?: boolean } = {}): void {
+  const hue = alive ? 0x78d4b4 : 0xb0b498, brown = 0x8a6444, half = (v: number) => (wide / 2) * Math.sin(Math.PI * Math.min(1, 0.2 + 0.8 * v ** 0.9)) ** 0.75 * (v > 0.98 ? 0.4 : 1), at = (u: number, v: number, off = 0): P3 => { const x = (u - 0.5) * 2, h = half(v); return [x * h, long * (lift * Math.sin(v * 1.9) - droop * v ** 2.4) + cup * Math.abs(x) ** 1.8 * h * (1 - 0.5 * v) + off + 0.018 * Math.sin(u * 19 + v * 7), v * long * (1 - 0.04 * Math.abs(x))]; };
+  const paint = (u: number, v: number): number => { const e = Math.max(Math.abs(u - 0.5) * 2, v > 0.9 ? v : 0, v < 0.08 ? 0.95 : 0); return e > 0.82 ? brown : tinted(b, Math.sin(u * 13 + v * 5) > 0.75 ? toward(hue, brown, 0.45) : hue, 0.06); }, look: Look = { color: hue, kind: 'copper', wear: 0.15, ghost: true };
+  b.sheet((u, v) => at(1 - u, 1 - v), 8, 10, 0.012, look, look, (u, v) => paint(1 - u, 1 - v)); b.sheet((u, v) => at(u, 1 - v, -0.02), 8, 10, 0.004, look, look, (u, v) => paint(u, 1 - v));
+  const rib: Look = { color: brown, kind: 'copper', wear: 0.1, ghost: true }; b.tube(Array.from({ length: 9 }, (_, k) => at(0.5, 0.01 + k * 0.119, -0.045)), (t) => 0.05 - 0.032 * t, 7, rib); b.tube(Array.from({ length: 9 }, (_, k) => at(0.5, 0.01 + k * 0.119, 0.012)), 0.018, 5, rib);
+  for (let k = 0; k < 5; k++) for (const e of [-1, 1]) { const v = 0.12 + k * 0.16, line = [0, 0.45, 0.9].map((q) => at(0.5 + e * q * 0.5, Math.min(0.97, v + q * 0.14), -0.035)); b.tube(line, 0.016, 5, rib); b.at(at(0.5 + e * 0.05, v, 0.012), 0, () => b.lathe([[0.022, 0], [0.012, 0.014], [0, 0.016]], 6, { ...rib, fine: true })); }
+}

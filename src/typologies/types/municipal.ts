@@ -6,7 +6,7 @@ import { archStones, envelope, rope, trickle } from '../../quarter/parts-C';
 import { cushion, hat } from '../../quarter/parts-b';
 import { chair, drift, suitcase } from '../../quarter/parts-d';
 import { boots, copperLeaf, patched, stool } from '../../quarter/parts-e';
-import { bag, beam, BRASS, coats, counter, floorboards, guard, hip, IRON, ladder, leak, lerp, mast, painted, perron, pigeonholes, pipe, side, toward, trough, urn, WET } from '../civic';
+import { bag, beam, BRASS, coats, counter, floorboards, gauge, guard, hip, IRON, ladder, leak, lerp, mast, painted, perron, pigeonholes, pipe, side, toward, trough, urn, WET } from '../civic';
 import type { Own, Typology } from '../design';
 import { Front, vine } from '../front';
 
@@ -30,23 +30,6 @@ function bell(b: Builder, r: number, cord = 0): void {
   if (cord) b.tube([[0.01, -r * 2.05, 0], [0.03, -r * 2 - cord * 0.5, 0.02], [0, -r * 2 - cord, 0.04]], 0.013, 5, STRAW);
 }
 
-/** The hour is a level: a tube of glass from the origin up, `tall` long, twelve rings, a red float. Its open half looks toward +z. */
-function gauge(b: Builder, r: number, tall: number, level: number, alive: boolean, arm: number, reach = 99): void {
-  const top = (alive ? level : 0) * tall, each = tall / 12, tube: Look = { color: 0xd3ebe0, kind: 'glass', wear: -0.2, ghost: true };
-  b.at([0, top, 0], Math.PI / 2, () => b.lathe([[r, tall - top], [r, 0]], 24, tube, Math.PI)); for (const e of [-1, 1]) b.tube([[e * r, top, 0.01], [e * r, tall, 0.01]], 0.014, 6, { ...tube, color: 0xe9f7f0 });
-  if (alive) {
-    b.lathe([[r, 0], [r, top]], 24, { color: 0x3fb8bd, kind: 'plain', wear: -0.4, ghost: true }); b.at([0, top, 0], 0, () => { b.lathe([[r + 0.004, -0.045], [r + 0.012, -0.01], [r - 0.02, 0.012], [0, 0.006]], 22, { color: 0xc4f7ee, kind: 'plain', wear: -0.4, ghost: true }); });
-    // The light in it, and the air that rises.
-    for (const [a, q, long] of [[-0.55, 0.03, 0.94], [-0.38, 0.012, 0.8], [0.9, 0.016, 0.6]] as const) b.at([Math.sin(a) * r, top * (0.97 - long), Math.cos(a) * r], a, () => b.box(q * 2, top * long, 0.012, { color: 0x9fe6e2, kind: 'plain', bevel: 0, ghost: true }));
-    for (let k = 0; k < 9; k++) { const a = b.between(-0.9, 0.9); b.at([Math.sin(a) * r, top * b.between(0.08, 0.95), Math.cos(a) * r], a, () => b.lathe([[0, -0.02], [0.02, 0], [0, 0.02]], 7, { color: 0xd8fbf6, kind: 'plain', ghost: true })); }
-  } else b.at([0, 0.02, 0], Math.PI / 2, () => b.lathe([[r - 0.006, tall * 0.3], [r - 0.006, 0]], 20, { color: 0xb89c6a, kind: 'glass', wear: 0.4, ghost: true }, Math.PI));
-  for (let k = 1; k <= 12; k++) { const y = k * each, great = k % 3 === 0, own = great ? 0.055 : 0.024; if (k === 12) continue; b.at([0, y, 0], 0, () => {
-    b.lathe([[r + 0.004, -own], [r + own * 0.9, -own * 0.5], [r + own * 0.9, own * 0.5], [r + 0.004, own]], 20, { ...BRASS, ghost: true });
-    if (great) b.at([0, 0, r + own * 0.9], 0, () => { b.box(0.17, 0.15, 0.03, { ...BRASS, bevel: 0.01 }); for (let j = 0; j < k / 3; j++) b.at([(j - (k / 3 - 1) / 2) * 0.05, 0.04, 0.018], 0, () => b.box(0.022, 0.07, 0.012, { color: 0x3a2a1c, kind: 'plain', bevel: 0, ghost: true })); });
-    if (great && arm && y < reach) for (const e of [-1, 1]) b.tube([[e * (r + 0.02), 0, -0.03], [e * arm, 0, -0.28]], 0.026, 6, { ...BRASS, ghost: true }); }); }
-  b.at([0, tall, 0], 0, () => b.lathe([[r - 0.04, 0], [r + 0.08, 0.02], [r + 0.08, 0.1], [r - 0.06, 0.17], [r * 0.4, 0.27], [r * 0.36, 0.4], [0, 0.4]], 20, BRASS));
-  b.at([0, alive ? top + r * 0.42 : r * 0.7, 0], 0, () => { b.lathe([[0, -r * 0.65], [r * 0.5, -r * 0.55], [r * 0.9, -r * 0.16], [r * 0.96, r * 0.08], [r * 0.85, r * 0.32], [r * 0.45, r * 0.62], [0.03, r * 0.74], [0.02, r * 1.05], [0, r * 1.06]], 20, { color: 0xd23a28, kind: 'plain', wear: -0.2, ghost: true }); b.lathe([[r * 0.965, -r * 0.05], [r * 0.99, r * 0.06], [r * 0.94, r * 0.16]], 18, { color: HUE.ivory, kind: 'plain', ghost: true }); }, 0, alive ? 0.05 : 0.2);
-}
 /** The same, standing on its foot of brass. */
 function waterClock(b: Builder, r: number, tall: number, level: number, alive: boolean, arm: number, reach: number): void {
   b.lathe([[r + 0.24, 0], [r + 0.26, 0.1], [r + 0.12, 0.2], [r + 0.04, 0.32], [r + 0.08, 0.44], [r + 0.02, 0.5], [0, 0.5]], 22, BRASS); b.at([0, 0.5, 0], 0, () => gauge(b, r, tall, level, alive, arm, reach));
@@ -126,11 +109,11 @@ function arcade(b: Builder, own: Own): void {
   if (w > 9.5) front.window({ at: [xg, H1 + 0.95, z0], w: 0.6, top: 'round', deep: 0.28, frame: true });
   const inner = z0 - 2.45; const dw = Math.min(1.25, arches[1][1] - 0.2); front.door({ at: [arches[1][0], 0.2, inner], w: dw, h: 2.18, deep: 0.3, color: alive ? SLATE : 0x7a828a, ajar: 0 });
   front.door({ at: [e0 + s * U * 0.62, 0.02, z0 - d], yaw: Math.PI, w: 0.86, h: 1.92, deep: 0.3 }); for (const [q, y, ww] of [[0.2, 1.1, 0.8], [0.35, H1 + 0.7, 0.7], [0.72, H1 + 0.7, 0.7]] as const) front.window({ at: [e0 + s * U * q, y, z0 - d], yaw: Math.PI, w: ww, h: 0.95, deep: 0.28, pot: 2 });
-  // On the blind side, what is left of the sign of a dancing hall, and what the spout has drawn beside it.
-  const old = toward(dress.walls[0], alive ? 0x2f55a4 : 0x8a7a66, 0.62), ghost = (u: number, y: number): number | null => { const v = y - H1 - 0.55, q = Math.hypot(u, v), a = Math.atan2(v, u) / Math.PI; if (Math.abs(u + 1.55) < 0.1 + 0.05 * Math.sin(y * 5) && y < H - 0.25) return toward(dress.walls[0], 0x4a3a2c, 0.5); if (a < 0.02 || a > 0.98 || q > 1.5 || q < 0.3 || Math.sin(u * 2.1 + y * 1.3) > 0.93) return null; return (a * 5) % 1 < 0.7 ? (Math.abs(q - 1.05) < 0.11 ? toward(dress.walls[0], HUE.ivory, 0.6) : old) : null; };
+  // On the blind side, what is left of the sign of a dancing hall: a fan in relief, half of its blades gone.
+  b.at([s * (W / 2 - 0.03), H1 + 0.35, z0 - 2.15], s * Math.PI / 2, () => { const faded = toward(own.wall.color, alive ? 0x2f55a4 : 0x8a7a66, 0.4); for (let k = 0; k < 7; k++) { if (k === 2 || k === 5) continue; const a0 = (k / 7) * Math.PI + 0.04, a1 = ((k + 1) / 7) * Math.PI - 0.04, r1 = k === 4 ? 0.85 : 1.35, am = (a0 + a1) / 2, on = (a: number, q: number): [number, number] => [Math.cos(a) * q, Math.sin(a) * q]; b.at([0, 0, 0], 0, () => b.slab([on(a0, 0.34), on(a0, r1 - 0.06), on(am, r1 + 0.05), on(a1, r1 - 0.06), on(a1, 0.34)], 0.075, { color: tinted(b, k % 2 ? toward(own.wall.color, HUE.ivory, 0.45) : faded, 0.06), kind: 'plaster', wear: 0.45, bevel: 0.02, soft: true, ghost: true })); } });
   front.raise([{ w: W, h: H1 + 0.5, d, at: [0, 0, z0 - d / 2], round: 0.26, batter: 0.1, parapet: [0.4, 0.32], worn: 0.6 }, { w: U, h: H + 0.36, d: d - 0.02, at: [s * (W / 2 - U / 2), 0, z0 - d / 2], round: 0.26, batter: 0.1, parapet: [0.36, 0.34], worn: 0.5 }], {
     cut: [box(W - 0.9, 2.49, 1.83, 0.12).at(0, 0.12, z0 - 1.54)], cell: 0.113, chips: 7, foot: { h: 0.42, look: own.foot, out: 0.07 },
-    look: coats(own, (x, y, z) => { if (s * x > W / 2 - 0.16 && y > 0.5) return ghost(z - z0 + 2.15, y); return z < z0 - 0.45 && z > inner - 0.3 && y < 2.7 ? toward(dress.foot, HUE.ivory, 0.25) : y > H1 - 0.1 ? null : y > 0.44 ? toward(dress.walls[0], HUE.ivory, 0.4) : null; }) });
+    look: coats(own, (_x, y, z) => { return z < z0 - 0.45 && z > inner - 0.3 && y < 2.7 ? toward(dress.foot, HUE.ivory, 0.25) : y > H1 - 0.1 ? null : y > 0.44 ? toward(dress.walls[0], HUE.ivory, 0.4) : null; }) });
   arches.forEach(([ax, aw], k) => b.at([ax, 0.16, z0], 0, () => archStones(b, aw, 2.35, Math.min(aw / 2, 0.8), { tall: 0.24, deep: 0.2, out: 0.07, each: 0.36, look: k === 1 ? { ...STONEWORK, color: own.foot.color } : STONEWORK })));
   b.at([0, 0.0, z0 - 0.9], 0, () => b.box(W - 0.7, 0.2, 2.75, { ...STONEWORK, bevel: 0.04, soft: true })); b.at([0, 0, z0 + 0.38], 0, () => perron(b, W * 0.94, 1, STONEWORK, { rise: 0.16 }));
   // --- The long balcony, on beams that go through the wall.
