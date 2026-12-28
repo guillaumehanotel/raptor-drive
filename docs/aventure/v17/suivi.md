@@ -63,12 +63,15 @@ Les meilleures : le soir à Port-à-Sec et l’arrivée aux Balcons, 8. Les moin
 | Train | 6 | 7,5 |
 | Poste | 6 | 7,5 |
 | Bistrot | 6 | 7,5 |
+| Barrage | 6 | 7,5 |
 
 ## Contrôles
 
 - Trente contrôles sans navigateur passent, `npx tsc --noEmit` ne signale rien.
 - Mode Libre : départ, conduite, changement de véhicule, montée et descente vérifiés sur le jeu construit ; aucun fichier du mode Aventure n’est demandé.
 - Échecs communs à la V17 et à la version en ligne, donc antérieurs : `check-versions`, `check-touch`, `check-garage`, et les parties `walls` et `camera` de `check-foot` (le test ne sait pas lire un jeu construit). `check-travel` échoue des deux côtés quand la machine est chargée.
+- Trente et une pages ouvertes sur le jeu construit (tous les laboratoires, dix lieux du canton de jour et de nuit) : aucune erreur dans la console.
+- `check-online` échoue aussi sur la version en ligne d’avant : le script lit un champ que les Flétris n’ont pas.
 - Jamais fait ici : écouter le son, jouer sur une vraie tablette, mesurer sur un PC ordinaire.
 
 ## Journal
@@ -83,3 +86,5 @@ Les meilleures : le soir à Port-à-Sec et l’arrivée aux Balcons, 8. Les moin
 - 21 h à 22 h 15 : critique des 45 vues, nouvelle passe, deuxième critique ; six véhicules d’habitants ; habitacle du camion refait.
 - 22 h 30 : galerie de 45 vues V17 face à 26 vues V16, vignettes des laboratoires reprises.
 - 22 h 40 : les contrôles du jeu construit trouvent une vraie panne, venue de la poste : Pete ne se dessinait plus dans une image intermédiaire, **mode Libre compris**. Corrigée, avec les trois autres matières qui avaient la même faiblesse. La chaussée devant La Corolle avait pris la matière du sable : corrigée aussi.
+- 22 h 50 : le studio d’architecture restait bloqué au chargement une fois le jeu construit ; corrigé. Barrage relu, trois impasses supprimées.
+- 22 h 55 : fluidité mesurée au calme sur la tour, en 1920 × 1080, en marchant ou en roulant dans six lieux : 6,1 ms par image en médiane (164 par seconde), 12 ms au pire centième, une pointe isolée de 42 à 49 ms par lieu. Jusqu’à 4 millions de triangles à La Corolle : un PC ordinaire ne suivra pas forcément, et il n’a pas été mesuré.
