@@ -51,6 +51,8 @@ export interface Guard {
   push?: number;
   /** 0..1: no water left. At 1 he lies folded on the ground. */
   wilt?: number;
+  /** 0..1: seated on a chair, his feet off the ground. */
+  sit?: number;
 }
 
 /** Everything that gives him his way of moving. */
@@ -225,6 +227,7 @@ export class Animator {
     }
     this.land(pose, motion);
     this.burden(pose);
+    this.settle(pose);
     this.droop(pose);
     this.look(pose, motion);
     this.write(pose, motion, dt);
@@ -427,6 +430,15 @@ export class Animator {
     if (k < 0.01) return;
     for (const right of [true, false]) arm(p, right, k, push > carry ? -1.3 : -0.8, push > carry ? -0.3 : 0.02, push > carry ? 0.3 : 0.55, 0.05);
     p[SX] += 0.3 * push - 0.1 * carry; p[CX] += 0.12 * push; p[NX] -= 0.25 * push;
+  }
+
+  private settle(p: Pose): void {
+    const { sit: k = 0 } = this.guard;
+    if (k < 0.01) return;
+    const swing = Math.sin(this.clock * 1.7) * 0.03;
+    p[HY] += 0.015 * k; p[SX] -= 0.1 * k; p[CX] += 0.06 * k; p[NX] += 0.04 * k;
+    for (const [y, z, side] of [[FLY, FLZ, 1], [FRY, FRZ, -1]] as const) { p[y] += (0.21 + 0.5 * Math.abs(swing)) * k; p[z] += (0.235 + side * swing) * k; }
+    arm(p, true, k, -0.62, 0.12, 0.5, 0.05); arm(p, false, k, -0.62, 0.12, 0.5, 0.05);
   }
 
   private droop(p: Pose): void {
