@@ -2,6 +2,7 @@ import { strata, tinted, worn } from '../../architecture/clay/masonry';
 import { box, capsule, cylinder, ellipsoid, fuse } from '../../architecture/clay/sdf';
 import { curve, type Builder, type Look, type P2, type P3 } from '../../architecture/mesh';
 import { flange, foliage, HUE, jug, timber, valve } from '../../quarter/fittings';
+import { tuft } from '../../architecture/parts';
 import { chain, cup, deck, kettle, log, stool, washingLine } from '../../quarter/parts-a';
 import { footprint, pottedCactus } from '../../quarter/parts-d';
 import { BRASS, cloth, DUST, IRON, metal, TAU, wood } from './cars';
@@ -22,6 +23,11 @@ for (const [w, l, z] of [[0.13, 0.56, 0.03], [0.09, 0.8, 0.045]]) b.at([0, -0.12
 }
 /** Checked cloth: two tones in squares. */
 const check = (n: number, m: number, a = 0xb9402f, c = 0xf3e8d0) => (u: number, v: number) => ((Math.floor(u * n) + Math.floor(v * m)) % 2 ? a : c);
+/** Gingham, woven square by square: colours set on the points of one sheet would run into each other. The same on both faces. */
+function gingham(b: Builder, form: (u: number, v: number) => P3, n: number, m: number): void {
+  if (b.far) { b.sheet(form, n, m, 0.014, cloth(0xe2ab98)); return; }
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) b.sheet((u, v) => form((i + u) / n, (j + v) / m), 2, 2, 0.012, cloth([0xf3e8d0, 0xdf9683, 0xb9402f][(i % 2) + (j % 2)], 0.03));
+}
 
 /** The engine: a boiler one would like to pat, and a kitchen behind it. */
 export function engine(b: Builder): void {
@@ -95,8 +101,8 @@ export function engine(b: Builder): void {
     for (const [y1, t] of [[0.02, 0.1], [0.84, 0.05]]) b.at([at, y1, 0.09], 0, () => plate(b, quad(-w / 2 - 0.3, 0, w / 2 + 0.3, t), 0.03, metal(0xe0a83e, 0.25)));
     b.at([at, 0.46, 0.09], 0, () => noon(b, 0.19));
     // Curtains, tied back for lunch, and their valance.
-    for (const q of [-1, 1]) b.sheet((u, v) => { const tie = 1 - 0.62 * Math.sin(Math.min(1, v * 1.25) * Math.PI * 0.5) * (v < 0.8 ? 1 : 1 - (v - 0.8) * 1.6); return [at + q * (w / 2 - 0.02 - u * 0.5 * tie), 1.98 - v * 0.92, -0.05 + 0.025 * Math.sin(u * 17)]; }, 10, 9, 0.014, cloth(0xf3e8d0), cloth(0xe5d5b5), check(6, 10));
-    b.sheet((u, v) => [at + (0.5 - u) * w, 1.99 - v * (0.16 + 0.05 * Math.abs(Math.sin(u * 12))), -0.02 + 0.02 * Math.sin(u * 30)], 18, 3, 0.014, cloth(0xf3e8d0), cloth(0xe5d5b5), check(12, 2));
+    for (const q of [-1, 1]) gingham(b, (u, v) => { const tie = 1 - 0.62 * Math.sin(Math.min(1, v * 1.25) * Math.PI * 0.5) * (v < 0.8 ? 1 : 1 - (v - 0.8) * 1.6); return [at + q * (w / 2 - 0.02 - u * 0.5 * tie), 1.98 - v * 0.92, -0.05 + 0.025 * Math.sin(u * 17)]; }, 7, 13);
+    gingham(b, (u, v) => [at + (0.5 - u) * w, 1.99 - v * (0.16 + 0.05 * Math.abs(Math.sin(u * 12))), -0.02 + 0.02 * Math.sin(u * 30)], 16, 3);
     // The steps and what he pulls himself up by.
     b.at([-f * -(half - 0.6), 0, 0], 0, () => { for (const [y2, z2] of [[-0.35, 0.18], [-0.85, 0.24]]) b.at([0, y2, z2], 0, () => b.box(0.8, 0.06, 0.34, wood(0x9a6b42, 0.35))); for (const q of [-0.38, 0.38]) b.tube([[q, -0.1, 0.06], [q, -0.85, 0.3]], 0.026, 5, IRON); });
     for (const q of [half - 0.02, half - 1.2]) b.tube(curve([[f * q, 0.35, 0.1], [f * q, 0.42, 0.17], [f * q, 1.45, 0.17], [f * q, 1.52, 0.1]], 8), 0.024, 6, BRASS);
@@ -125,7 +131,7 @@ export function engine(b: Builder): void {
   // The table, laid every day at noon.
   b.at([TABLE[0] + 0.28, floor, TABLE[2] + 0.62], 0, () => {
     for (const x of [-0.3, 0.3]) for (const z of [-0.22, 0.22]) timber(b, [x, 0, z], [x * 0.95, 0.52, z * 0.95], 0.05, 0.05, wood(0x7a4c2e));
-    b.sheet((u, v) => { const x = (0.5 - u) * 2, q = (v - 0.5) * 2, over2 = Math.max(0, Math.max(Math.abs(x) - 0.72, Math.abs(q) - 0.72)) / 0.28; return [Math.sign(x) * Math.min(1, Math.abs(x) / 0.72) * 0.4, 0.56 - over2 * 0.17, Math.sign(q) * Math.min(1, Math.abs(q) / 0.72) * 0.3]; }, 16, 12, 0.012, cloth(0xf3e8d0, 0.04), cloth(0xe5d5b5), check(10, 8));
+    gingham(b, (u, v) => { const x = (0.5 - u) * 2, q = (v - 0.5) * 2, over2 = Math.max(0, Math.max(Math.abs(x) - 0.72, Math.abs(q) - 0.72)) / 0.28; return [Math.sign(x) * Math.min(1, Math.abs(x) / 0.72) * 0.4, 0.56 - over2 * 0.17, Math.sign(q) * Math.min(1, Math.abs(q) / 0.72) * 0.3]; }, 13, 11);
     b.at([-0.08, 0.57, 0.02], 0, () => { b.lathe([[0, 0], [0.1, 0], [0.15, 0.02], [0.1, 0.014], [0, 0.012]], 16, { color: 0xf1ead9, kind: 'metal', ghost: true }); b.clay(capsule([-0.08, 0.04, 0], [0.08, 0.05, 0.02], 0.045), { color: HUE.bread, kind: 'straw', ghost: true }, { cell: 0.03, error: 0.004 }); });
     b.at([0.24, 0.57, -0.1], 0, () => jug(b, 0.24, 0x2d6276)); b.at([0.2, 0.57, 0.14], 0, () => cup(b));
     b.at([-0.28, 0.57, -0.16], 0.4, () => kettle(b, 0.1, RED));
@@ -167,9 +173,10 @@ export function tender(b: Builder): void {
   });
   for (const s of [-1, 1]) b.at([s * 1.35, 1.92, 0.35], (s * Math.PI) / 2, () => noon(b, 0.5));
   b.at([0, top - 0.02, 0.35], 0, () => deck(b, 2.6, half * 2 - 0.76, metal(0x74655a, 0.4), { each: 1.2, thick: 0.05 }));
-  // The way up, behind: a chest, its lid worn by shoes.
-  b.at([0, 1.15, -half], 0, () => { b.box(1.6, step - 1.15 - 0.08, 0.86, wood(BLUE, 0.4), 0.03); b.at([0, step - 1.15 - 0.09, 0], 0, () => b.box(1.7, 0.09, 0.96, { ...wood(0xa9743f, 0.35), bevel: 0.02 })); for (const x of [-0.5, 0.5]) b.at([x, 0.42, -0.45], 0, () => b.box(0.12, 0.2, 0.04, BRASS)); });
+  // The way up, from both ends: a chest, its lid worn by shoes.
+  for (const [z, turn] of [[-half, 0], [half + 0.47, Math.PI]] as const) b.at([0, 1.15, z], turn, () => { b.box(1.6, step - 1.15 - 0.08, 0.86, wood(BLUE, 0.4), 0.03); b.at([0, step - 1.15 - 0.09, 0], 0, () => b.box(1.7, 0.09, 0.96, { ...wood(0xa9743f, 0.35), bevel: 0.02 })); for (const x of [-0.5, 0.5]) b.at([x, 0.42, -0.45], 0, () => b.box(0.12, 0.2, 0.04, BRASS)); });
   for (const s of [-1, 1]) b.tube(curve([[s * 1.1, 1.2, -half + 0.3], [s * 1.1, 2.6, -half + 0.32], [s * 1.1, 3.35, -half + 0.5], [s * 1.1, 3.45, -half + 1.1], [s * 1.1, top, -half + 1.4]], 14), 0.028, 6, BRASS);
+  for (const s of [-1, 1]) b.tube(curve([[s * 0.72, 2.0, half + 0.1], [s * 0.72, 3.3, half + 0.06], [s * 0.72, 3.42, half - 0.12], [s * 0.72, 3.3, half - 0.3], [s * 0.72, top, half - 0.34]], 14), 0.028, 6, BRASS);
   // The mouth: a ring, a lid open since it was last thirsty.
   b.at([...hatch] as P3, 0, () => {
     b.lathe([[0.52, 0], [0.54, 0.05], [0.47, 0.07], [0.46, 0.17], [0.52, 0.19], [0.52, 0.24], [0.42, 0.24], [0.41, 0.04], [0, 0.02]], 24, metal(0x74bfa8, 0.3)); b.at([0, 0.05, 0], 0, () => b.slabRound(0.4, { color: 0x1d2a2c, kind: 'plain', ghost: true, front: true }));
@@ -233,6 +240,28 @@ export function arm(b: Builder): void {
   // Where the lasso takes it.
   b.tube(Array.from({ length: 17 }, (_, n) => { const a = (n / 16) * TAU; return [-long - 0.16, -0.12 + Math.cos(a) * 0.15, Math.sin(a) * 0.15] as P3; }), 0.032, 8, metal(HUE.hand, 0.15));
 }
+/** The water of the tower, 1 m of it: one thick rope, wound, whiter where it is thin. It is stretched to where it lands. */
+export function fall(b: Builder): void {
+  b.reseed(61);
+  const cord = (r: number, thick: number, turn: number, k: number, color: number) => b.tube(Array.from({ length: 13 }, (_, n) => { const t = n / 12, a = k * 2.399 + turn * t, own = r * (1 - 0.25 * t) * (1 + 0.14 * Math.sin(t * 9 + k)); return [Math.sin(a) * own, -t, Math.cos(a) * own] as P3; }), (t) => thick * (1 + 0.2 * Math.sin(t * 11 + k)), 7, { color, kind: 'plain', wear: -0.3, ghost: true }, false);
+  cord(0.02, 0.15, 2, 0, 0x8fd0d6);
+  for (let k = 0; k < 9; k++) cord(0.13, b.between(0.028, 0.055), b.between(2.2, 3.4), k, k % 3 === 0 ? 0xf6fffd : k % 3 === 1 ? 0xc9eff0 : 0x6fbfc9);
+}
+/** Where it strikes: a crown of drops, foam round it. */
+export function splash(b: Builder): void {
+  b.reseed(62);
+  for (let k = 0; k < 22; k++) { const a = k * 2.399, out = b.between(0.2, 0.5), high = b.between(0.08, 0.3), r = b.between(0.01, 0.024); b.tube([[Math.sin(a) * 0.12, 0, Math.cos(a) * 0.12], [Math.sin(a) * out * 0.7, high * 0.85, Math.cos(a) * out * 0.7], [Math.sin(a) * out, high, Math.cos(a) * out]], (t) => r * (0.5 + 0.7 * t), 6, { color: k % 3 ? 0xe9fbfa : 0xa9dfe3, kind: 'plain', wear: -0.3, ghost: true }); }
+  for (let k = 0; k < 14; k++) { const a = k * 2.399, d = 0.34 * Math.sqrt((k + 0.5) / 14), s = b.between(0.04, 0.08); b.at([Math.sin(a) * d, 0, Math.cos(a) * d], 0, () => b.lathe([[s, 0], [s * 0.8, s * 0.4], [0, s * 0.6]], 8, { color: 0xf2fffb, kind: 'plain', wear: -0.3, ghost: true })); }
+}
+/** What the mouth of the tender holds. */
+export function pool(b: Builder): void { b.at([0, 0, 0], 0, () => b.lathe([[0.415, -0.02], [0.41, 0], [0, 0]], 24, { color: 0x3fb8bd, kind: 'water', ghost: true })); }
+/** One of the moulds of the Company: a foot, its toes toward +z. */
+export function mould(b: Builder): void { b.at([0, 0, 0], Math.PI, () => footprint(b, 1, 0.4), -Math.PI / 2); }
+/** What eleven years of shade let grow between two sleepers. */
+export function shade(b: Builder): void {
+  b.reseed(63);
+  for (let k = 0; k < 15; k++) tuft(b, [b.between(-0.55, 0.55), 0, b.between(-0.95, 0.95)], b.between(0.28, 0.54), b.pick([0x7d9a3a, 0x5d7f5c, 0xa8b04a]), k % 3 === 2 ? 0 : b.pick([0xe8553d, 0xf0b81e, 0xf6ead0, 0xc22f92]));
+}
 export function cord(b: Builder): void {
   b.tube([[0, 0.75, 0], [0.004, 0.35, 0.004], [0, 0, 0]], 0.014, 6, { color: 0xb23a34, kind: 'straw', ghost: true });
   b.clay(fuse(0.02, ellipsoid(0.045, 0.075, 0.045).at(0, -0.06, 0), ellipsoid(0.026, 0.026, 0.026).at(0, 0.03, 0)), wood(0xd9a441, 0.1), { cell: 0.025, error: 0.003 });
@@ -276,6 +305,6 @@ export function beam(b: Builder): void {
 /** A puff of the kitchen, about 1 m in radius: round heaps, flatter below. */
 export function puff(b: Builder): void {
   b.reseed(47);
-  const heaps = [ellipsoid(0.72, 0.62, 0.7), ...Array.from({ length: 7 }, (_, k) => { const a = k * 2.4, r = b.between(0.34, 0.52); return ellipsoid(r, r * 0.92, r).at(Math.cos(a) * 0.55, b.between(-0.2, 0.42), Math.sin(a) * 0.55); })], low = new THREE.Color(0xc9b7a2), high = new THREE.Color(0xf6ecda), tone = new THREE.Color();
-  b.clay(fuse(0.1, ...heaps), (_x, y) => ({ color: tone.copy(low).lerp(high, Math.min(1, Math.max(0, y * 0.8 + 0.5))).getHex(), kind: 'plain' }), { cell: 0.11, error: 0.02 });
+  const heaps = [ellipsoid(0.72, 0.62, 0.7), ...Array.from({ length: 7 }, (_, k) => { const a = k * 2.4, r = b.between(0.34, 0.52); return ellipsoid(r, r * 0.92, r).at(Math.cos(a) * 0.55, b.between(-0.2, 0.42), Math.sin(a) * 0.55); })], low = new THREE.Color(0xe6d8c6), high = new THREE.Color(0xfffaf0), tone = new THREE.Color();
+  b.clay(fuse(0.1, ...heaps), (_x, y) => ({ color: tone.copy(low).lerp(high, Math.min(1, Math.max(0, y * 0.8 + 0.5))).getHex(), kind: 'plain' }), { cell: 0.13, error: 0.03 });
 }

@@ -26,9 +26,9 @@ function bogie(b: Builder, z: number, r = 0.46): void {
 function engine(b: Builder): void {
   // The smoke of the kitchen: what is seen of it all from the other end of the canyon.
   b.at([PLUME.from[0], 3.9, PLUME.from[2]], 0, () => b.lathe([[0.09, 0], [0.09, 0.6], [0.19, 0.6], [0, 0.75]], 8, DARK));
-  for (let n = 0; n < PLUME.count; n++) {
+  for (let n = 0; n < PLUME.count; n += 2) {
     const [x, y, z, r, turn] = puffAt((n + 0.5) / PLUME.count, n);
-    if (r > 0.1) for (const [dx, dy, dz, own] of [[0, 0, 0, 0.8], [0.5, 0.2, 0.2, 0.6], [-0.4, 0.3, -0.4, 0.62]]) b.at([x + dx * r, y + dy * r, z + dz * r], turn, () => b.lathe([[0, -own * r], [0.7 * own * r, -0.7 * own * r], [own * r, 0], [0.75 * own * r, 0.66 * own * r], [0, own * r]], 8, { color: 0xe9dcc6, kind: 'plain', ghost: true }));
+    if (r > 0.1) for (const [dx, dy, dz, own] of [[0, 0, 0, 0.8], [0.5, 0.2, 0.2, 0.6], [-0.4, 0.3, -0.4, 0.62]]) b.at([x + dx * r, y + dy * r, z + dz * r], turn, () => b.lathe([[0, -own * r], [0.7 * own * r, -0.7 * own * r], [own * r, 0], [0.75 * own * r, 0.66 * own * r], [0, own * r]], 8, { color: 0xf4eadb, kind: 'plain', ghost: true }));
   }
   b.at([0, 0.9, 0.2], 0, () => b.box(2.3, 0.34, 11.4, RED));
   b.at([0, 2.25, -1.9], 0, () => b.lathe([[0, 0], [1.02, 0], [1.02, 4.9]], 28, { color: 0x2d6276, kind: 'metal', wear: 0.35 }), Math.PI / 2);

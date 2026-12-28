@@ -29,6 +29,8 @@ function* solids(k: number): Generator<Block> {
     const { half, top, step } = TENDER;
     yield [0, top / 2 + 0.3, 0.35, 1.35, top / 2 - 0.3, half - 0.35];
     yield [0, step / 2 + 0.3, -half + 0.0, 0.8, step / 2 - 0.3, 0.45];
+    yield [0, step / 2 + 0.3, half + 0.47, 0.8, step / 2 - 0.3, 0.45]; // from the kitchen, the same
+    yield [0, top + 0.12, TENDER.hatch[2], 0.42, 0.12, 0.42];
     for (const s of sides) yield [s * 1.02, top + 0.28, 2.4, 0.32, 0.28, 1.85]; // the wood
     for (const s of sides) for (const e of sides) yield [s * 1.3, 1.6, e * (half + 1), 0.05, 0.5, 0.95]; // nobody falls off
     yield [0, 1.05, -half - 1, 1.35, 0.1, 1.05]; yield [0, 1.05, half + 1, 1.35, 0.1, 1.05];

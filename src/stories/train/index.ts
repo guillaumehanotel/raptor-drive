@@ -9,12 +9,17 @@ import type { Kit, Near } from '../../canton/sites';
 import { warm } from '../../canton/warm';
 import type { Line } from '../../canton/roads';
 import type { Person } from '../../folk/crowd';
+import { WORDS } from '../../lore';
+import { HEALTH } from '../../adventure/health';
 import { fetchModel } from '../../quarter/ensemble';
+import { Shot } from '../post/shot';
 import { Tale } from '../tale';
 import { Car, Thing } from './rolling';
-import { puffAt, CAR, ARM, BAGS, BEAM, CARS, CORD, CRATE, ENGINE, FALL, FILL, HEEL, LEAN, PLUME, RINGS, ROCKS, RUN, TABLE, TOWER } from './plan';
+import { puffAt, CAR, ARM, BAGS, BEAM, CARS, CORD, CRATE, ENGINE, FALL, FILL, HEEL, LEAN, PLUME, RINGS, ROCKS, RUN, TABLE, TENDER, TOWER } from './plan';
 
-const UP = new THREE.Vector3(0, 1, 0), EARTH = new THREE.Color(0xc99a63), STEAM = new THREE.Color(0xf4efe6), SOOT = new THREE.Color(0x6a625c), WATER = new THREE.Color(0xbfe3e6);
+/** How many moulds walk out of the crate. */
+const MOULDS = 8;
+const SIDE = new THREE.Vector3(1, 0, 0), UP = new THREE.Vector3(0, 1, 0), EARTH = new THREE.Color(0xc99a63), STEAM = new THREE.Color(0xf4efe6), SOOT = new THREE.Color(0x6a625c), WATER = new THREE.Color(0xbfe3e6);
 type Fallen = [number, number, number, number, number, number, number];
 
 const PUFF = new THREE.Matrix4(), TWIST = new THREE.Quaternion(), BIG = new THREE.Vector3();
@@ -34,6 +39,7 @@ class LastTrain extends Tale {
   private swing = 0; private turning = 0; private twist = 0;
   private run = 0; private speed = 0; private jerk = 0; private phase: 'still' | 'run' | 'parked' = 'still';
   private pour = 0; private spill = 0; private full = 0; private groan = 0; private clock = 0; private wait = 0; private puffed = 0; private beat = 0; private tugged = 0;
+  private readonly shot = new Shot(this.stage);
   private barred = true; private told = ''; private aim = '';
   private readonly spare = new THREE.Vector3(); private readonly other = new THREE.Vector3(); private readonly spun = new THREE.Quaternion();
 
@@ -85,6 +91,7 @@ class LastTrain extends Tale {
     this.act({ at: this.cordAt, reach: 2.1, weight: 0.5, label: 'Tirer le sifflet', ready: () => this.steam && this.tugged <= 0, run: () => this.whistle() });
     const honk = (event: KeyboardEvent) => { if (event.code === 'KeyG' && !event.repeat) this.loud(); };
     window.addEventListener('keydown', honk); this.keep(() => window.removeEventListener('keydown', honk));
+    this.keep(() => this.shot.dispose());
     this.keep(() => { if (this.stage.hero.tug === this.guided) this.stage.hero.tug = null; });
     this.live({ step: (dt) => this.move(dt), update: (dt, alpha) => this.draw(dt, alpha) });
   }
@@ -97,6 +104,18 @@ class LastTrain extends Tale {
     this.cook();
     const five = this.bags[BAGS.length].thing, open = await model('crate-open');
     this.lids = { shut: [...five.group.children], open: open.group }; five.group.add(open.group); this.lid();
+    await kit.frame();
+    for (const mesh of (await model('mould')).group.children as THREE.Mesh[]) { const own = new THREE.InstancedMesh(mesh.geometry, mesh.material, MOULDS); own.customDepthMaterial = mesh.customDepthMaterial; own.frustumCulled = false; own.castShadow = own.receiveShadow = true; own.visible = false; this.moulds.push(own); this.cars[CARS.five].group.add(own); this.keep(() => own.dispose()); }
+    if (kit.memory.get('moulds', false)) this.strewn = 99;
+    this.strew();
+    // In the shade of a train that did not move, things grew.
+    const turf = new THREE.Matrix4(), lie = new THREE.Quaternion(), full = new THREE.Vector3();
+    for (const mesh of (await model('shade')).group.children as THREE.Mesh[]) {
+      const own = new THREE.InstancedMesh(mesh.geometry, mesh.material, 42);
+      for (let n = 0; n < own.count; n++) { const w = Math.sin(n * 91.7) * 43758.5453, die = w - Math.floor(w), p = rail.beside(this.s0 - 43 + (n + die * 0.6) * 2.15, (die - 0.5) * 0.3); own.setMatrixAt(n, turf.compose(new THREE.Vector3(p.x, p.y + 0.02, p.z), lie.setFromAxisAngle(UP, p.heading + (n % 2) * Math.PI), full.setScalar(0.7 + 0.5 * die))); }
+      own.customDepthMaterial = mesh.customDepthMaterial; own.receiveShadow = true; own.computeBoundingSphere();
+      this.group.add(own); this.keep(() => own.dispose());
+    }
     await kit.frame();
     // The way they came down: what broke off on the slope, smaller and smaller.
     const land = kit.canton.country.land, dice = (n: number) => { const v = Math.sin(n * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); }, at = new THREE.Matrix4(), turn = new THREE.Quaternion(), size = new THREE.Vector3();
@@ -125,6 +144,22 @@ class LastTrain extends Tale {
     }
   }
   private readonly rods: THREE.Object3D[] = []; private nest: THREE.Object3D | null = null; private blown = 0; private lids!: { shut: THREE.Object3D[]; open: THREE.Object3D };
+  /** They come out of the crate one after the other, left, right, left, and stop in line toward the engine. */
+  private readonly moulds: THREE.InstancedMesh[] = []; private strewn = 0; private landed = 0;
+  private strew(): void {
+    const [mesh] = this.moulds, five = this.cars[CARS.five];
+    if (!mesh || (mesh.visible && this.landed >= MOULDS)) return;
+    const from = five.local(this.crateAt, this.other), inside = Math.abs(from.x) < 1.6 && Math.abs(from.z) < 5, [fx, fz] = [from.x, from.z];
+    for (const own of this.moulds) own.visible = this.strewn > 0 && inside;
+    if (!mesh.visible) return;
+    for (let n = 0; n < MOULDS; n++) {
+      const t = THREE.MathUtils.clamp((this.strewn - 0.15 - n * 0.24) / 0.5, 0, 1), side = n % 2 ? -1 : 1;
+      if (t === 1 && n >= this.landed) { this.landed = n + 1; if (this.strewn < 90) this.stage.sound.play('thud', this.crateAt, 0.22, 16, 1.9 + 0.15 * side); }
+      PUFF.compose(this.spare.set(fx + (side * 0.2 - fx) * t, CAR.floor + 0.45 * (1 - t) + 2.6 * t * (1 - t) + 0.005, fz + (-0.3 + n * 0.5 - fz) * t), TWIST.setFromAxisAngle(SIDE, (1 - t) * 6.28).multiply(this.spun.setFromAxisAngle(UP, side * 0.16)), BIG.setScalar(t > 0 ? 1 : 0.001));
+      for (const own of this.moulds) own.setMatrixAt(n, PUFF);
+    }
+    for (const own of this.moulds) own.instanceMatrix.needsUpdate = true;
+  }
   private lid(): void { const open = this.kit.memory.get('moulds', false); this.lids.open.visible = open; for (const one of this.lids.shut) one.visible = !open; }
   /** How the place feels: it was thirsty, it is not any more. */
   private weather(): void { const wet = this.full / FILL; this.mood.set({ uGrow: 0.25 + 0.75 * wet, uLife: 0.3 + 0.7 * wet, uMoss: 0.05 + 0.3 * wet, uSandy: 0.5 - 0.25 * wet, uGrime: 0.4 - 0.12 * wet }); }
@@ -204,8 +239,10 @@ class LastTrain extends Tale {
     this.tower = { arm, hitch, chain: new THREE.Vector3(), pivot, yaw: p.heading };
     this.point();
     if (!this.turned && !this.left) { this.hands.winch.hitch(hitch); this.keep(() => this.hands.winch.unhitch(hitch)); }
-    this.act({ at: this.tower.chain, reach: 2.6, label: 'Tirer la chaîne', ready: () => !this.left && !this.steam && this.pour <= 0 && this.spill <= 0, run: () => { this.stage.sound.play('latch', this.tower.chain, 0.6, 24, 0.7); if (this.turned) this.pour = 0.01; else this.spill = 3.5; } });
+    for (const name of ['fall', 'splash', 'pool'] as const) { const own = new Model(await fetchModel(`stories.train.${name}`), this.mood, this.materials).group; this.flow[name] = own; own.visible = false; if (name === 'pool') { this.cars[1].group.add(own); own.position.set(...TENDER.hatch as unknown as [number, number, number]); } else this.group.add(own); }
+    this.act({ at: this.tower.chain, reach: 2.6, label: 'Tirer la chaîne', ready: () => !this.left && !this.steam && this.pour <= 0 && this.spill <= 0, run: () => { this.stage.sound.play('latch', this.tower.chain, 0.6, 24, 0.7); if (this.turned) { this.pour = 0.01; this.shower(); } else this.spill = 3.5; } });
   }
+  private readonly flow: Record<string, THREE.Object3D> = {};
   private point(): void {
     const { arm, hitch, chain, pivot, yaw } = this.tower;
     arm.group.rotation.y = yaw + this.swing;
@@ -312,7 +349,9 @@ class LastTrain extends Tale {
     if (this.bags.length && !this.left) memory.set('bags', this.bags.map(({ thing }) => of(thing)));
   }
   private open(): void {
-    this.kit.memory.set('moulds', true); this.lid();
+    this.kit.memory.set('moulds', true); this.lid(); this.strewn = 0.001;
+    const five = this.cars[CARS.five], from = five.local(this.crateAt, this.other), eye = (x: number, y: number, z: number) => five.spot(x, y, z, new THREE.Vector3());
+    if (Math.abs(from.x) < 1.6 && Math.abs(from.z) < 5 && this.stage.mode === 'walk') this.shot.play({ from: eye(-0.45, CAR.floor + 1.75, 4.6), to: eye(-0.25, CAR.floor + 1.5, 4.0), at: eye(0.05, CAR.floor + 0.05, 1.3), long: 4.4, fov: 58 });
     this.stage.sound.play('crack', this.crateAt, 0.5, 24, 1.2); this.stage.sound.play('latch', this.crateAt, 0.4, 20, 0.8);
     this.cue('moulds');
   }
@@ -323,7 +362,15 @@ class LastTrain extends Tale {
   /** The cord. It leaves if nothing holds it, or it tries. */
   private whistle(): void {
     const { stage: { sound, hero } } = this, at = this.cars[0].spot(0, 4.4, 0.6, new THREE.Vector3());
-    this.tugged = 1; this.kit.memory.set('whistled', true);
+    this.tugged = 1;
+    if (this.phase === 'still' && this.clear && this.upright && !this.shy) {
+      // The first time, one dares not.
+      this.shy = true; this.jolt = 0.5; this.coax = 0.7; this.memory.teller.hush();
+      sound.play('train-horn', at, 0.35, 60, 1.7);
+      for (let n = 0; n < 3; n++) this.stage.spray.puff(at, this.other.set(0, 2, 0), STEAM, 0.2, 1, 2, 0.5, 0);
+      return;
+    }
+    this.kit.memory.set('whistled', true);
     if (this.nest && !this.blown) this.blown = 0.001;
     sound.play('train-horn', at, 1, 160, 1.25);
     for (let n = 0; n < 16; n++) this.stage.spray.puff(at, this.other.set(Math.random() - 0.5, 4 + 3 * Math.random(), Math.random() - 0.5), STEAM, 0.35, 1.6, 3.2, 0.6, 0);
@@ -333,7 +380,23 @@ class LastTrain extends Tale {
     sound.play('creak', this.cars[CARS.five].spot(0, 1, 0, new THREE.Vector3()), 0.8, 60, 0.6);
     this.aim = this.upright ? 'rocks' : 'five';
   }
-  private jolt = 0;
+  private jolt = 0; private shy = false; private coax = 0; private proud = 0; private heed = 0;
+  /** A word of the place told in its pauses: before the cord is pulled, then after. */
+  private portion(id: string, part: number): void { const word = WORDS.find((one) => one.id === id), [say] = word?.say ?? []; if (word && typeof say === 'string') { const text = say.split(' … ')[part]; if (text) this.memory.tell({ ...word, say: [text] }); } }
+  /** What is said without being asked. */
+  private chat(dt: number): void {
+    const { phase, memory: { teller }, stage: { hero, mode } } = this, here = mode === 'walk' && hero.out;
+    if (this.coax > 0 && (this.coax -= dt) <= 0 && phase === 'still') this.portion('train.celestin.pull', 1);
+    if (this.proud > 0 && (this.proud -= dt) <= 0) { const word = WORDS.find(({ id }) => id === 'train.hector.proud'); if (word) this.memory.tell(word); }
+    if (phase !== 'still' || !here || teller.busy) return;
+    if (this.steam && !this.asked && this.clear && this.upright && this.cars[0].spot(0, 1.4, -4, this.other).distanceTo(hero.position) < 2.6) { this.asked = true; this.portion('train.celestin.pull', 0); }
+    // Inside the car that leans, Hector says why, before anybody touches anything.
+    if (this.upright || this.kit.memory.get('hooked', false)) return;
+    const p = this.cars[CARS.five].local(hero.position, this.other);
+    if (Math.abs(p.x) > 1.5 || Math.abs(p.z) > 4.8 || p.y < 0.9 || p.y > 3.6) { this.heed = 0; return; }
+    if ((this.heed += dt) > 1.2) { this.kit.memory.set('hooked', true); this.cue('car-five'); }
+  }
+  private asked = false;
   private leave(): void {
     const { kit } = this;
     this.hands.carry.release(false);
@@ -345,6 +408,10 @@ class LastTrain extends Tale {
     kit.canton.sites.repose('train');
     this.finish();
     this.stage.sound.play('rumble', this.cars[0].spot(0, 1, 0, this.other), 0.8, 90, 0.7);
+    this.memory.teller.hush(); this.proud = 5;
+    // Seen from the ground, it is a train that leaves.
+    const s = this.s0 + (CARS.count / 2) * CARS.pitch, eye = (along: number, off: number, up: number) => { const p = this.rail.beside(s + along, off); return new THREE.Vector3(p.x, this.kit.canton.country.land.height(p.x, p.z) + up, p.z); };
+    this.shot.play({ from: eye(17, -6.5, 1.5), to: eye(20, -7.5, 2.4), at: eye(3, 0.5, 4.2), long: 6, fov: 52 });
   }
   /** Something on the rail before the engine: m from its nose. */
   private ahead(): number {
@@ -440,11 +507,33 @@ class LastTrain extends Tale {
     const tip = this.tower.hitch.at;
     if (this.pour > 0 || this.spill > 0) {
       sound.loop('train water', 'water', tip, 0.8, 26, 0.9);
-      for (let n = 0; n < 3; n++) spray.puff(spare.set(tip.x + (Math.random() - 0.5) * 0.25, tip.y - 1.4, tip.z + (Math.random() - 0.5) * 0.25), this.other.set((Math.random() - 0.5) * 0.5, -3.5, (Math.random() - 0.5) * 0.5), WATER, 0.16, 0.5, 1.6, 0.75, 1);
-    }
+      this.gush(dt, tip);
+    } else if (this.flow.fall.visible) { this.flow.fall.visible = this.flow.splash.visible = false; this.fallen = 0; }
+    const { pool } = this.flow; pool.visible = this.full > 0.4; pool.position.y = TENDER.hatch[1] + 0.03 + 0.2 * (this.full / FILL);
+    if (this.strewn && this.strewn < 90) { this.strewn += dt; this.strew(); }
     if (this.spill > 0) this.spill -= dt;
     if (this.pour > 0) { this.pour += dt; this.full = Math.min(FILL, this.full + dt); this.weather(); if (this.full >= FILL) { this.pour = 0; this.kit.memory.set('steam', true); this.wake(); } }
     if (this.steam) this.breathe(dt);
+  }
+  private fallen = 0;
+  /** What he pulls falls behind him, or on him: seen from the side of the cliff. */
+  private shower(): void {
+    const eye = (z: number, up: number, off: number) => this.cars[1].spot(off, up, z, new THREE.Vector3());
+    this.shot.play({ from: eye(0.9, 4.3, -4.6), to: eye(0.1, 3.9, -3.9), at: eye(TENDER.hatch[2], 3.7, 0), long: 4.6, fov: 50 });
+  }
+  /** From the sleeve down to the mouth of the tender, to the ground, or to the hat of whoever stands under it, who drinks. */
+  private gush(dt: number, tip: THREE.Vector3): void {
+    const { flow: { fall, splash }, stage: { hero, spray, mode, ground }, hands: { health }, spare, other } = this, { at } = hero.character, top = tip.y - 1.42;
+    const under = mode === 'walk' && hero.out && Math.hypot(at.x - tip.x, at.z - tip.z) < 0.62 && at.y < top;
+    const low = under ? Math.min(top - 0.1, at.y + 2.05) : this.pour > 0 ? this.cars[1].spot(0, TENDER.hatch[1] + 0.06 + 0.2 * (this.full / FILL), TENDER.hatch[2], other).y : ground.height(tip.x, tip.z);
+    this.fallen = Math.min(top - low, this.fallen + 9 * dt);
+    fall.visible = true; fall.position.set(tip.x, top, tip.z); fall.rotation.y = -this.clock * 9; fall.scale.set(1, Math.max(0.05, this.fallen), 1);
+    splash.visible = this.fallen >= top - low - 0.01; splash.position.set(tip.x, low, tip.z); splash.rotation.y = this.clock * 5; splash.scale.set(1, 0.8 + 0.35 * Math.sin(this.clock * 31), 1).multiplyScalar(under ? 1.35 : 1);
+    if (!splash.visible) return;
+    if (under) health.water = Math.max(health.water, Math.min(HEALTH.chambers, health.water + 1.6 * dt));
+    // Full, it runs over.
+    const over = this.pour > 0 && this.full > FILL * 0.72;
+    for (let n = 0; n < (over ? 5 : 2); n++) { const a = Math.random() * 6.28, r = over ? 0.45 : 0.15; spray.puff(spare.set(tip.x + Math.sin(a) * r, low + (over && !under ? 0.02 : 0.12), tip.z + Math.cos(a) * r), other.set(Math.sin(a) * 1.7, over ? 0.9 : 1.5, Math.cos(a) * 1.7), WATER, 0.11, 0.6, 1.9, 0.7, 1); }
   }
   private wake(): void { const { sound } = this.stage, at = this.cars[0].spot(0, 3, 2, this.spare); sound.play('rumble', at, 0.6, 50, 1.2); sound.play('latch', at, 0.5, 40, 0.6); this.cue('wakes'); }
   /** Smoke by beats, faster as it goes. */
@@ -473,7 +562,9 @@ class LastTrain extends Tale {
     if ((this.kept -= dt) <= 0) { this.kept = 6; if (this.phase === 'still' && this.clock > 3) this.save(); }
     const { stage: { focus, mode, hero } } = this, { memory } = this.kit;
     if (!memory.get('greeted', false) && !this.left && mode === 'walk' && hero.out && this.beside(focus) < 7) { memory.set('greeted', true); memory.set('met', true); this.take(); this.cue('arrive'); }
+    this.chat(dt);
     this.guide(focus);
+    this.shot.update(dt);
   }
   /** Which of them still lie on the rail. */
   private bars: boolean[] = [];
@@ -489,14 +580,15 @@ class LastTrain extends Tale {
     if (!this.turned) goals.water.at.copy(this.tower.hitch.at); else { goals.water.at.copy(this.tower.chain); goals.water.text = 'Remplir la chaudière'; }
     const rock = this.rocks[Math.max(0, this.bars.lastIndexOf(true))];
     goals.rocks.at.copy(rock.thing.group.position).y += 1.4;
-    const left = [...(this.clear ? [] : ['rocks']), ...(this.upright ? [] : ['five']), ...(this.steam ? [] : ['water'])] as (keyof typeof goals)[];
+    goals.crate.at.copy(this.crateAt).y += 0.9;
+    const left = [...(this.upright && !this.kit.memory.get('moulds', false) && this.crateAt.distanceTo(focus) < 19 ? ['crate'] : []), ...(this.clear ? [] : ['rocks']), ...(this.upright ? [] : ['five']), ...(this.steam ? [] : ['water'])] as (keyof typeof goals)[];
     let next: keyof typeof goals = 'cord';
     if (left.length) { const gap = (name: keyof typeof goals) => goals[name].at.distanceTo(focus) - (name === this.aim ? 25 : 0); next = left.reduce((best, one) => (gap(one) < gap(best) ? one : best)); }
     this.aim = next;
     this.told = goals[next].text;
     objective.set(goals[next].text, goals[next].at);
   }
-  private readonly goals = { rocks: { text: 'Dégager la voie', at: new THREE.Vector3() }, five: { text: 'Redresser la voiture cinq', at: new THREE.Vector3() }, water: { text: 'Donner à boire à la chaudière', at: new THREE.Vector3() }, cord: { text: 'Tirer le sifflet', at: new THREE.Vector3() } };
+  private readonly goals = { rocks: { text: 'Dégager la voie', at: new THREE.Vector3() }, five: { text: 'Redresser la voiture cinq', at: new THREE.Vector3() }, water: { text: 'Donner à boire à la chaudière', at: new THREE.Vector3() }, crate: { text: 'Ouvrir la caisse', at: new THREE.Vector3() }, cord: { text: 'Tirer le sifflet', at: new THREE.Vector3() } };
 
   override get triangles(): number { let sum = super.triangles; for (const car of this.cars) sum += car.triangles; for (const { thing } of [...this.rocks, ...this.bags]) sum += thing.triangles; return sum; }
   /** `seen`: what a player sees of it, for tools/play/train.mjs, which only reads. */
@@ -504,7 +596,7 @@ class LastTrain extends Tale {
     const near = super.near(), own = this;
     return { ...near, get triangles() { return own.triangles; }, get seen() {
       const at = (v: THREE.Vector3) => [v.x, v.y, v.z];
-      return { tied: [...own.hands.winch.ties].map((tie) => [tie.held ? 'hand' : 'both', own.rocks.findIndex(({ hitch }) => hitch === tie.b.hitch), Math.round(tie.tension), +tie.strain.toFixed(2)]), lean: own.lean, swing: own.swing, full: own.full, gone: own.run, speed: own.speed, phase: own.phase, clear: own.clear, upright: own.upright, steam: own.steam, arm: own.turned, moulds: own.kit.memory.get('moulds', false), done: own.done, weight: own.bags.length ? own.weight : 0, barred: own.barred, bars: own.bars, goal: own.told,
+      return { tied: [...own.hands.winch.ties].map((tie) => [tie.held ? 'hand' : 'both', own.rocks.findIndex(({ hitch }) => hitch === tie.b.hitch), Math.round(tie.tension), +tie.strain.toFixed(2)]), lean: own.lean, swing: own.swing, full: own.full, gone: own.run, speed: own.speed, phase: own.phase, clear: own.clear, upright: own.upright, steam: own.steam, arm: own.turned, moulds: own.kit.memory.get('moulds', false), shot: own.shot.on, shy: own.shy, done: own.done, weight: own.bags.length ? own.weight : 0, barred: own.barred, bars: own.bars, goal: own.told,
         rocks: own.rocks.map(({ hitch }) => at(hitch.at)), bags: own.bags.map(({ thing }) => at(thing.group.getWorldPosition(new THREE.Vector3()))), rings: RINGS.map(({ at: p }) => at(own.cars[CARS.five].spot(...p, new THREE.Vector3()))), tip: at(own.tower.hitch.at), chain: at(own.tower.chain), cord: at(own.cordAt),
         /** A place of a car, in the world. */ spot: (car: number, x: number, y: number, z: number) => at(own.cars[car].spot(x, y, z, new THREE.Vector3())), rail: (s: number, off: number) => { const p = own.rail.beside(s, off); return [p.x, p.y, p.z, p.heading]; } };
     } };

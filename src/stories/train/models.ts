@@ -1,5 +1,5 @@
 import type { Source } from '../../quarter/models';
-import { arm, beam, boulder, cord, crate, engine, nest, puff, rod, tender, tower } from './engine';
+import { arm, beam, boulder, cord, crate, engine, fall, mould, nest, pool, puff, rod, shade, splash, tender, tower } from './engine';
 import { bag, carriage, wheels } from './cars';
 import { BAGS, ROCKS } from './plan';
 
@@ -12,4 +12,5 @@ export const MODELS: Record<string, () => Promise<Source>> = {
   ...Object.fromEntries(BAGS.map((_, k) => [`stories.train.bag${k}`, one((b) => bag(b, k))])), 'stories.train.crate': one((b) => crate(b)), 'stories.train.crate-open': one((b) => crate(b, true)), 'stories.train.rod': one(rod), 'stories.train.nest': one(nest),
   ...Object.fromEntries(ROCKS.map((_, k) => [`stories.train.rock${k}`, one((b) => boulder(b, k))])), 'stories.train.beam': one(beam),
   'stories.train.tower': both(tower), 'stories.train.arm': one(arm), 'stories.train.cord': one(cord), 'stories.train.puff': one(puff),
+  'stories.train.fall': one(fall), 'stories.train.splash': one(splash), 'stories.train.pool': one(pool), 'stories.train.mould': one(mould), 'stories.train.shade': one(shade),
 };

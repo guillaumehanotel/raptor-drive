@@ -155,7 +155,7 @@ const STEPS = [
     await picture('inside');
     const [x, , z] = (await read()).bags[5]; await inCar(4, -0.1, -2); for (let n = 0; n < 4; n++) { await walk(x, z, { near: 1.05, limit: 1500 }).catch(() => {}); await wait(300); if ((await read()).act.includes('Ouvrir la caisse')) break; await inCar(4, -0.2, [-2.2, -0.2][n % 2], { near: 0.4 }); }
     await act('Ouvrir la caisse', { hold: 1100 });
-    need(await until((n) => n.moulds, 1500), 'la caisse reste fermée'); await wait(300); await picture('moulds');
+    need(await until((n) => n.moulds, 1500), 'la caisse reste fermée'); await wait(2400); await picture('moulds');
   } },
   { name: 'water', at: { car: [4, 0, 1], memory: { ...CLEAR, upright: true, moulds: true } }, async run() {
     await inCar(4, 0, 4.2); await inCar(4, 0, 6.2); await inCar(3, 0, -4.4); await picture('lunch'); await inCar(3, 0, 6.2); await inCar(2, 0, -4.4); await picture('garden'); await inCar(2, 0, 6.2);
@@ -166,13 +166,15 @@ const STEPS = [
       if ((await read()).arm) break;
       need(n < 4, `le bras ne vient pas : ${(await read()).swing}`);
     }
-    await picture('arm'); await inCar(1, 0, -2.4, { near: 0.6 }); await act('Tirer la chaîne'); await wait(1500); await picture('water');
+    await picture('arm'); await inCar(1, 0, -2.4, { near: 0.6 }); await act('Tirer la chaîne'); await wait(1500); await picture('water'); await wait(2400); await picture('over');
     need(await until((n) => n.steam, 12000), 'la chaudière ne chauffe pas'); await wait(400); await picture('steam');
   } },
   { name: 'depart', at: { car: [1, 0, 0, 2.8], memory: { ...CLEAR, upright: true, moulds: true, arm: true, steam: true } }, async run() {
     const low = (await C(1, 0, 2.2, 0))[1]; await inCar(1, 0, 4.2, { stop: (n) => n.y < low }); await inCar(1, 0, 5.6, { near: 0.5 }); await inCar(0, 0, -4.4, { near: 0.5 }); await inCar(0, -0.4, -3.5, { near: 0.4 });
-    await picture('cab'); await act('Tirer le sifflet');
-    need(await until((n) => n.phase === 'run' && n.drive > 1.5, 8000), 'il ne part pas'); await wait(200); await picture('leaves');
+    await picture('cab'); await act('Tirer le sifflet'); need(await until((n) => n.shy, 2000), 'le cordon ne répond pas'); await wait(1300); await picture('shy');
+    need((await read()).phase === 'still', 'il part au premier petit coup'); await act('Tirer le sifflet'); // louder, as he says
+    await wait(1700); await picture('shot');
+    need(await until((n) => n.phase === 'run' && n.drive > 1.5 && !n.shot, 9000), 'il ne part pas'); await wait(200); await picture('leaves');
     need(await until((n) => n.run > 60 && n.carried, 20000), 'Pete n’est pas emmené'); await picture('aboard');
     await act('Tirer le sifflet'); // for the pleasure of it, on the way
     need((await read()).done, 'l’histoire n’est pas finie');

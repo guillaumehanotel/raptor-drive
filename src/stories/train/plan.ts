@@ -74,7 +74,7 @@ export const PARK = 'gone';
 export const TOWER_POSE = 7;
 
 /** The smoke of the kitchen, out of the pipe on the roof of the cab: it leans with the wind, and swells, and is gone. Pace in puffs per second. */
-export const PLUME = { count: 30, from: [-0.55, 4.6, -4.6] as P3, high: 74, pace: 0.42 } as const;
+export const PLUME = { count: 60, from: [-0.55, 4.6, -4.6] as P3, high: 74, pace: 0.84 } as const;
 /** At `t` of its way, 0 to 1: x, y, z in the frame of the engine, its size in m, its turn. `k` tells one puff from another. */
 export function puffAt(t: number, k: number): readonly [number, number, number, number, number] {
   const [x, y, z] = PLUME.from, own = Math.sin(k * 12.9898) * 43758.5453, dice = own - Math.floor(own), wave = Math.sin(t * 7 + 0.6) * 2.6 * t, end = Math.min(1, (1 - t) / 0.22);
