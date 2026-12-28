@@ -24,33 +24,45 @@ Lieu `moulin` du canton, code `src/stories/mill/`, script `tools/play/mill.mjs`.
 
 Ensuite, l’eau court dans la cour, le potager et la grimpante poussent, l’arbre du sommet reverdit, les sacs s’alignent dehors et les ailes tournent pour de bon.
 
+Tirer la racine à la main ne suffit pas : les ailes tremblent, puis l’objectif devient « Tirer plus fort » et montre le treuil du camion. Une fois le câble pris, il montre la racine, puis de nouveau le camion.
+
 ## Vérifié en jouant
 
-Touches et souris réelles, sur la tour, à 16 h.
+Touches et souris réelles, sur la tour, à 16 h, avec le code final sauf mention contraire.
 
-- Chemin des épines et chemin du camion, du volant au sac puis retour après rechargement, d’une traite : 152 s et 158 s pour le script, qui connaît la route.
-- Chemin du camion avec rechargement avant les étapes : l’avancement revient à chaque fois. Le script repose alors Pete au début de l’étape. Joué avant les derniers réglages (sacs plus réguliers, ailes arrêtées plus haut).
+- Du volant au sac puis retour après rechargement : camion, 158 s d’une traite ; épines, 230 s avec un rechargement avant les étapes. C’est un script qui connaît la route, pas une durée de joueur.
+- Camion rangé au pire endroit, dans le sillon, le nez contre le moulin : on prend le câble, on contourne, on attache, on enroule, la racine cède. Une aile arrêtée bouche une portière, on remonte par l’autre côté.
+- Le même camion laissé là, frein lâché : les ailes le poussent hors du chemin en une minute environ, sans se bloquer.
 - Frein lâché avant la racine : les ailes partent dès que la racine cède.
+- Toile du grenier : saut maintenu, arrivée sur l’escalier.
+- Saut de la planche à mi-hauteur : Pete se relève en bas et remonte. Galerie manquée : la planche le repose de l’autre côté.
+- Grappin sur l’anneau d’une planche qui tourne : Pete y est posé et y reste. Joué depuis un endroit ; depuis un autre, aucune planche n’était visée.
+- Anneau de l’escalier du grenier : visé depuis quatre endroits sur quatre, contre un avant.
+- Traversée du fossé au pas, à quatre endroits du passage.
 
-Vérifié en plaçant directement Pete ou le camion :
+Vérifié en déplaçant Pete ou le camion directement :
 
-- Camion posé dans le sillon, trois endroits : une aile le repousse, le moulin ralentit puis repart.
-- Traversée du sillon, ailes à l’arrêt : 31 passages, aucun arrêt.
-- Rebond sur la toile, saut maintenu : 5,7 m, le pied de l’escalier est à 3,2 m. L’arrivée sur l’escalier par ce chemin n’a pas été jouée.
-- Images par seconde, sur la tour seulement : médiane de 6 ms par image, pointes isolées de 21 à 83 ms (la plus forte au grenier, juste après un déplacement forcé). Le moulin compte 116 000 triangles vu de la route et 374 000 au plus près.
-- Captures regardées à 7 h, midi, 16 h, 18 h 30 et 22 h 30. Silhouette lisible à 300 et 500 m ; depuis le sud-est, une dune la cache.
+- Départ à 900 m puis retour sans recharger : l’avancement et les ailes sont conservés.
+- Traversée du sillon, ailes à l’arrêt : 31 passages, aucun arrêt (avant les derniers réglages).
+- Images par seconde, sur la tour seulement, avant les derniers réglages : médiane de 6 ms par image, pointes isolées de 21 à 83 ms.
+- Captures regardées à 7 h, midi, 16 h, 18 h 30 et 22 h 30. Depuis le sud-est, une dune cache la silhouette.
+
+## Corrigé à la relecture du 28 décembre
+
+- Le camion s’arrêtait net devant le fossé en roulant lentement, près de l’enseigne : elle est maintenant hors du passage.
+- Le grappin jetait Pete derrière la planche qu’il venait d’attraper (`belt.ts`, `grapple.ts`).
+- Pete restait figé contre le flanc d’une planche immobile (`src/player/character.ts`) : 0 cas sur 1 500 tirages, contre 11 (`node --experimental-transform-types tools/check-flank.mjs`).
+- Les sillons du champ ressemblaient à des planches sombres.
 
 ## À juger par un humain
 
 - La durée : l’objectif est de 6 à 12 minutes, aucun joueur ne l’a mesurée.
 - Comprend-on seul qu’il faut monter sur une planche ?
-- Les sauts des sacs à l’escalier : les marches ont été rendues plus régulières, à confirmer à la main.
-- La caméra dans le grenier et la cave, où un montant passe par moments devant Pete.
+- Les sauts des sacs à l’escalier.
+- La caméra dans le grenier et la cave, où un montant passe par moments devant Pete, et sur la galerie, où elle est très près de lui.
 - Les sons, qui n’ont pas été écoutés.
 
 ## Manque
 
-- Montée au grappin sur l’anneau d’une planche : codée, pas jouée.
 - Manette et écran tactile : pas essayés, les actions passent par les commandes communes.
 - Portable et téléphone : pas mesurés.
-- Défaut du personnage commun (`src/player/character.ts`) : au contact du flanc d’une planche immobile, Pete peut rester figé, même en marchant. Au moulin, les ailes à l’arrêt ne laissent plus de planche à sa hauteur ; la cause reste à corriger, elle peut se montrer ailleurs.
