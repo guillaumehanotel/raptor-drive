@@ -154,7 +154,7 @@ function pediment(b: Builder): void {
   const shape = outline(curveOf([[-1.75, -0.95], [-1.75, 0.42], [-1.32, 0.46], [-1.16, 0.62], [-1.0, 1.0], [-0.55, 1.36], [0, 1.47], [0.55, 1.36], [1.0, 1.0], [1.16, 0.62], [1.32, 0.46], [1.75, 0.42], [1.75, -0.95]])), field = wider(shape, -0.17);
   b.at([-2.4, 7.14, -1.98], 0, () => {
     b.clay(carve(0.02, prism(shape, -0.24, 0.14, 0.05), prism({ box: field.box, d: (x, y) => Math.max(field.d(x, y), 0.08 - y) }, 0.05, 0.5)).uneven(0.012, 0.4, 7, 2), (x, y, z) => (z > 0.02 && field.d(x, y) < 0.012 && y > 0.07 ? { color: 0x9c3527, kind: 'plaster', wear: 0.16 } : { color: CREAM, kind: 'plaster', wear: 0.14 }), { cell: 0.05, error: 0.005 });
-    b.at([0, 0.62, 0.02], 0, () => { for (const one of BED) b.clay(prism(one, 0, 0.09, 0.025), { color: 0xf3e4c0, kind: 'plaster', wear: 0.08, ghost: true }, { cell: 0.03, error: 0.004 }); });
+    b.at([0, 0.6, 0.02], 0, () => { for (const one of BED) b.clay(prism(one, 0, 0.09, 0.025), { color: 0xf3e4c0, kind: 'plaster', wear: 0.08, ghost: true }, { cell: 0.03, error: 0.004 }); }, 0, 0, 1.24);
     for (const s of [-1, 1]) b.at([s * 1.55, 0.42, -0.05], 0, () => b.clay(ellipsoid(0.17, 0.17, 0.17).at(0, 0.17, 0), { color: HUE.foot, kind: 'terracotta', wear: 0.12, ghost: true }, { cell: 0.04 }));
     // Two props behind it: the wind comes down the street.
     for (const s of [-1, 1]) timber(b, [s * 1.1, 0.55, -0.2], [s * 1.1, -0.2, -1.1], 0.1, 0.1, { color: BEAM, kind: 'wood', ghost: true });

@@ -25,7 +25,7 @@ export const house: House = {
   name: 'Garage et rempotage', w: 13, deep: 8,
   draw(b) { ground(b); hall(b); roof(b); pit(b); shop(b); truck(b); office(b); yard(b); front(b); },
   folk: [
-    { who: 'pumpkin', at: [-0.62, FLOOR, 0.78], face: -0.42, act: 'wrench', holds: 'wrench' },
+    { who: 'pumpkin.0', at: [-0.62, FLOOR, 0.78], face: -0.42, act: 'wrench', holds: 'wrench' },
     { who: 'leek', at: [PIT[0], -0.2, PIT[2]], face: 0.35, act: 'talk' },
   ],
 };

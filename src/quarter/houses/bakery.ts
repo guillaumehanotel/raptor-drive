@@ -57,7 +57,8 @@ function blaze(b: Builder, wide: number, tall: number): void {
   const row = (list: readonly number[], z: number, span: number, w: number, color: number, glow: number) => list.forEach((h, k) => tongue(b, ((k + 0.5) / list.length - 0.5) * wide * span + b.between(-0.03, 0.03), z + b.between(-0.03, 0.03), tall * h, wide * w, color, glow));
   row([0.42, 0.78, 0.6, 1, 0.66, 0.86, 0.38], -0.2, 1, 0.13, 0xb81e00, 0.17);
   row([0.36, 0.62, 0.8, 0.5, 0.66, 0.3], -0.06, 0.86, 0.1, 0xff4a08, 0.33);
-  row([0.26, 0.5, 0.34, 0.44], 0.06, 0.6, 0.085, 0xff7a18, 0.8);
+  row([0.26, 0.5, 0.34, 0.44], 0.06, 0.6, 0.08, 0xff7a18, 0.6);
+  row([0.2, 0.34, 0.24], 0.13, 0.42, 0.055, 0xffc02a, 1);
   for (const [x, z, a] of [[-0.2, 0.12, 0.35], [0.22, 0.14, -0.3], [0.02, 0.2, 0.05]] as const) b.at([x * wide, 0.05, z], a, () => b.clay(capsule([-0.27 * wide, 0, 0], [0.27 * wide, 0, 0], 0.055, 0.045).uneven(0.012, 0.08, 3), (px) => ({ color: Math.abs(px) > 0.2 * wide ? 0x6b4a38 : 0x2a1812, kind: 'wood', ghost: true }), { cell: 0.03, error: 0.005 }));
   for (let k = 0; k < 16; k++) b.at([b.between(-0.5, 0.5) * wide, 0.015, b.between(0.05, 0.3)], b.random() * 6, () => b.lathe([[0, 0], [0.035, 0.004], [0.03, 0.03], [0, 0.036]], 6, k % 3 ? { color: 0xff5010, kind: 'lamp', glow: 0.35, ghost: true } : { color: 0x3a2018, kind: 'rock', ghost: true }), 0, 0, b.between(0.7, 1.4));
 }

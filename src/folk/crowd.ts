@@ -26,6 +26,8 @@ export interface Life {
   after?: Person; behind?: number;
   /** Rad: bent, on top of their costume. */
   bow?: number;
+  /** Eyes closed, whatever they do. */
+  shut?: boolean;
   size?: number;
   /** Hours between which they are out. */
   hours?: [from: number, to: number];
@@ -235,7 +237,7 @@ export class Person {
     this.lag += ((this.heading - this.before) / Math.max(dt, 1e-3) * 0.09 - this.lag) * Math.min(1, dt * 7);
     this.before = this.heading;
     const wink = (this.time * (0.27 + 0.1 * this.whim)) % 1;
-    this.blink = this.doing === 'sleep' ? 0.1 : wink < 0.035 ? 0.12 : 1;
+    this.blink = this.doing === 'sleep' || this.life.shut ? 0.1 : wink < 0.035 ? 0.12 : 1;
   }
   /** Behind somebody, as a trailer: where they turned, one turns too. */
   private trail({ at: to, pace, life }: Person, gap: number, dt: number): number {
@@ -466,4 +468,4 @@ export class Crowd {
 
   dispose(): void { this.group.removeFromParent(); for (const all of this.meshes.values()) for (const { mesh } of all) mesh.geometry.dispose(); this.material.dispose(); this.depth.dispose(); this.joints.value.dispose(); }
 }
-const EYES: Record<Kind, number> = { mushroom: 0.76, onion: 0.55, beet: 0.54, pumpkin: 0.6, leek: 0.87, tomato: 0.47, garlic: 0.51, carrot: 0.88, aubergine: 0.82, potato: 0.68, pear: 0.43 };
+const EYES: Record<Kind, number> = { mushroom: 0.76, onion: 0.55, beet: 0.54, pumpkin: 0.64, leek: 0.87, tomato: 0.47, garlic: 0.51, carrot: 0.88, aubergine: 0.82, potato: 0.68, pear: 0.43 };

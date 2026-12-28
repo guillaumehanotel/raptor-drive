@@ -152,13 +152,13 @@ export function bracket(b: Builder, out: number, hang: () => void): void {
   b.at([0, 0.2, out * 0.65], 0, hang);
 }
 /** A plate of carved wood, its top at y = 0, read from both ends of the street. `drawing`: what is raised on it, in a square of 1. */
-export function plaque(b: Builder, w: number, h: number, color: number, drawing: Flat[], paint: number = H.ivory, contour: 'arch' | 'plain' = 'arch'): void {
+export function plaque(b: Builder, w: number, h: number, color: number, drawing: Flat[], paint: number = H.ivory, contour: 'arch' | 'plain' = 'arch', /** The panel painted flat inside its frame, for a sign in the shade. */ field?: number): void {
   b.at([0, -h / 2, 0], Math.PI / 2 + b.between(-0.02, 0.02), () => {
     const top = (x: number) => (contour === 'arch' ? h * 0.5 - 0.12 * h * Math.min(1, Math.max(0, Math.abs(x) / (w / 2) - 0.45) * 5) : h * 0.5), ring: P2[] = [[-w / 2, -h / 2 + 0.05], [-w / 2 + 0.05, -h / 2], [w / 2 - 0.05, -h / 2], [w / 2, -h / 2 + 0.05]];
     for (let k = 0; k <= 16; k++) { const x = w / 2 - (k / 16) * w; ring.push([x, top(x) - (k === 0 || k === 16 ? 0.05 : 0)]); }
     const plate = outline(ring), inner: Flat = { box: plate.box, d: (x, y) => plate.d(x, y) + 0.055 };
     const slab = carve(0.01, prism(plate, -0.045, 0.045, 0.018), prism(inner, 0.028, 0.2), prism(inner, -0.2, -0.028)).uneven(0.004, 0.2, 3);
-    b.clay(slab, { color, kind: 'wood', wear: 0.03, ghost: true }, { cell: 0.026, error: 0.003, care: 0.4 });
+    b.clay(slab, field === undefined ? { color, kind: 'wood', wear: 0.03, ghost: true } : (x, y, z) => (inner.d(x, y) < 0.004 && Math.abs(z) < 0.034 ? { color: field, kind: 'plain', wear: 0.05, ghost: true } : { color, kind: 'wood', wear: 0.03, ghost: true }), { cell: 0.026, error: 0.003, care: 0.4 });
     const size = Math.min(w * 0.74, h * 1.2);
     for (const s of [0, 1]) b.at([0, 0, 0], s * Math.PI, () => { for (const one of drawing) { const own: Flat = { box: one.box.map((v) => v * size) as Flat['box'], d: (x, y) => one.d(x / size, y / size) * size }; b.clay(prism(own, 0.02, 0.055, 0.014), { color: paint, kind: 'plain', wear: 0.1, ghost: true }, { cell: 0.02, error: 0.003, care: 0.3 }); } });
   }, 0, b.between(-0.02, 0.02));

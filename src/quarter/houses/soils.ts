@@ -144,8 +144,8 @@ function above(b: Builder): void {
   sail(b, [[-0.72, 4.05, -1.75], [3.32, 3.92, -1.15], [3.42, 4.06, -3.6], [-0.72, 4.2, -4.3]], 0xd8c08c, 0.5);
   climber(b, [[-3.9, 0.1, 0.12], [-3.75, 1.2, 0.18], [-3.55, 2.2, 0.16], [-3.3, 2.85, 0.02], [-2.75, 3.0, -0.12]], { r: 0.24, hang: 0.5, flower: 0.0, thick: 0.9 });
   for (const z of [0.12, 0.62]) b.tube([[2.35, 2.42, z], [2.35, 2.24, z]], 0.012, 5, { color: HUE.iron, kind: 'metal', ghost: true });
-  b.tube([[2.35, 2.43, -0.1], [2.35, 2.42, 0.78]], 0.05, 8, WOOD); b.at([2.35, 2.26, 0.37], 0, () => plaque(b, 0.92, 0.74, 0x4a2c1c, SIGN, 0xf0b95c));
+  b.tube([[2.35, 2.43, -0.1], [2.35, 2.42, 0.78]], 0.05, 8, WOOD); b.at([2.35, 2.26, 0.37], 0, () => plaque(b, 0.98, 0.86, 0x6b4229, SIGN, 0xf2c46a, 'arch', 0x4f2a1c));
   b.at([-3.3, 0, 0.95], 0.4, () => basket(b, 0.2, 0.2, () => earthCone(b, 0.17, 0.12, EARTHS[2]))); b.at([1.2, 0, 0.62], 0, () => pot(b, 0.17, 0.3, 0xb5694a, 'agave'));
 }
 /** A cone with its layers. */
-const SIGN: Flat[] = [{ box: [-0.24, -0.2, 0.24, 0.2], d: (x, y) => { const side = Math.max(Math.abs(x) * 0.8 + (y - 0.2) * 0.62, -0.18 - y); return Math.max(side, 0.014 - Math.abs(y + 0.07), 0.014 - Math.abs(y - 0.035)); } }];
+const SIGN: Flat[] = [{ box: [-0.46, -0.36, 0.46, 0.36], d: (x, y) => { const side = Math.max(Math.abs(x) * 0.8 + (y - 0.34) * 0.62, -0.3 - y); return Math.max(side, 0.022 - Math.abs(y + 0.1), 0.022 - Math.abs(y - 0.07)); } }];

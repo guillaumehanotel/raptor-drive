@@ -55,6 +55,7 @@ export function pose(to: Pose, act: Act, t: number, { hip, shoulder: [sx, sy, sz
     const swing = swings * long * pace * cos(stride);
     to.left[2] -= swing; to.right[2] += swing; to.left[1] += abs(swing) * 0.32; to.right[1] += abs(swing) * 0.32;
   };
+  const reach = (hand: V3, from: number): void => { const x = hand[0] - from, y = hand[1] - sy, z = hand[2] - sz, k = (long * 0.97) / Math.hypot(x, y, z); if (k < 1) set(hand, from + x * k, sy + y * k, sz + z * k); };
   const both = (y: number, z: number, wide: number): void => { set(to.left, wide, y, z); set(to.right, -wide, y, z); to.elbows = 0.55; };
   switch (act) {
     case 'walk': step(); break;
@@ -89,7 +90,8 @@ export function pose(to: Pose, act: Act, t: number, { hip, shoulder: [sx, sy, sz
     case 'wave': { set(to.right, -sx - 0.16 - 0.08 * sin(t * 9), sy + long * 0.86, sz + 0.06); to.roll = -0.1; to.stretch += 0.035; to.up += 0.012 * abs(sin(t * 4.5)); to.tilt = 0.08; to.elbows = 0.9; break; }
     case 'knead': { const k = sin(t * 5.2); set(to.left, 0.1, hold - 0.05 - 0.045 * k, front + 0.09 + 0.05 * k); set(to.right, -0.1, hold - 0.05 + 0.045 * k, front + 0.09 - 0.05 * k); to.lean = 0.13 + 0.03 * sin(t * 10.4); to.nod = 0.16; to.twist = 0.07 * k; to.elbows = 0.7; break; }
     case 'serve': { const k = 0.5 + 0.5 * sin(t * 0.9 + whim * 4); both(hold + 0.03 * k, front + 0.07 + 0.09 * k, 0.15); to.lean = 0.05 + 0.08 * k; to.nod = -0.05; to.roll = 0.08 * sin(t * 1.3); break; }
-    case 'wrench': { const k = beat(t * 1.15); set(to.right, -0.1 - 0.05 * k, hold - 0.14 - 0.13 * k, front + 0.1); set(to.left, 0.19, hold - 0.1, front + 0.05); to.lean = 0.24 + 0.04 * k; to.up = -0.03 - 0.012 * k; to.twist = 0.16 * k; to.nod = 0.12; to.hold = 0.9 * k - 0.3; to.elbows = 0.8; break; }
+    // Round a wide belly the hands work on its sides, and never further than the arms.
+    case 'wrench': { const k = beat(t * 1.15), wide = max(0.1, belly * 0.72); set(to.right, -wide - 0.05 * k, hold - 0.14 - 0.13 * k, front + 0.1); set(to.left, max(0.19, wide), hold - 0.1, front + 0.05); reach(to.right, -sx); reach(to.left, sx); to.lean = (belly > 0.3 ? 0.14 : 0.24) + 0.04 * k; to.up = -0.03 - 0.012 * k; to.twist = 0.16 * k; to.nod = 0.12; to.hold = 0.9 * k - 0.3; to.elbows = 0.8; break; }
     case 'sweep': { const k = sin(t * 2.4); set(to.right, -0.05 + 0.1 * k, hold + 0.12, front - 0.02); set(to.left, 0.07 + 0.17 * k, hold - 0.12, front + 0.05); to.twist = 0.24 * k; to.lean = 0.12; to.tilt = 0.05 * k; to.nod = 0.13; to.hold = 0.1; to.elbows = 0.7; break; }
     case 'water': { set(to.right, -0.08, hold - 0.02, front + 0.07); set(to.left, 0.06, hold + 0.05, front + 0.02); to.hold = 0.42 + 0.06 * sin(t * 1.4); to.lean = 0.15; to.nod = 0.15; to.roll = 0.09 * sin(t * 0.6); to.elbows = 0.6; break; }
     case 'sit': case 'bathe': case 'chat': case 'tell': case 'hark': case 'sip': {

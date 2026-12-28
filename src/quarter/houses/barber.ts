@@ -177,7 +177,7 @@ function street(b: Builder): void {
   });
   main(b, [[-4.05, 3.28, FRONT - 0.7], [-4.05, 3.28, 0.02], [-4.05, -0.3, 0.02]], 0.15, { every: 1.7 });
   b.at([-3.95, 0, 0.5], 0.2, () => pot(b, 0.2, 0.34, 0x9a5a3a, 'herb'));
-  b.at([1.74, 2.02, FRONT], 0, () => bracket(b, 1.0, () => plaque(b, 0.98, 0.92, 0x1f5a55, SIGN, 0xf6e7c2)));
+  b.at([1.74, 2.02, FRONT], 0, () => bracket(b, 1.0, () => plaque(b, 0.98, 0.92, 0x7a4a2c, SIGN, 0xf6e7c2, 'arch', 0x1f6a60)));
   b.at([1.22, -0.06, FRONT + 0.24], 0, () => stone(b, 1.15, 0.12, 0.5, { color: 0xc4a47a, kind: 'stone', wear: 0.14 }, { bites: 5, deep: 0.05 }));
   // The largest customer lives on the roof; nobody has dared.
   b.at([1.15, 2.98, -1.15], 0, () => { b.lathe([[0.3, 0], [0.33, 0.02], [0.42, 0.42], [0.45, 0.43], [0.45, 0.5], [0.4, 0.5], [0.38, 0.45], [0, 0.44]], 22, { color: 0x3f6f9a, kind: 'terracotta', wear: 0.16 }); b.tube(curve([[0, 0.4, 0], [0.05, 0.6, 0], [0, 0.8, 0]], 5), 0.05, 7, { color: 0x7a5a3c, kind: 'wood', ghost: true }); foliage(b, [{ at: [0, 0.95, 0], r: 0.42 }, { at: [0.36, 0.8, 0.1], r: 0.3 }, { at: [-0.38, 0.86, 0.05], r: 0.32 }, { at: [0.05, 1.2, 0], r: 0.28 }, { at: [0.4, 0.45, 0.2], r: 0.18 }], { leaf: 0.15, thick: 1.6 }); });

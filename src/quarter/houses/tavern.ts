@@ -23,7 +23,7 @@ const FLOOR = 0.32, BACK = -1.75, TOP = 1.16;
  */
 export const house: House = {
   name: 'La buvette', w: 12, deep: 6.4,
-  draw(b) { walls(b); falseFront(b); gallery(b); bar(b); door(b); tower(b); left(b); },
+  draw(b) { walls(b); falseFront(b); gallery(b); bar(b); door(b); tower(b); flank(b); left(b); },
   folk: [
     { who: 'beet', at: [-2.35, 0.8, -2.42], face: 0.1, act: 'serve', holds: 'cup' },
     { who: 'potato', at: [-3.05, 0.76, -1.0], face: Math.PI + 0.95, act: 'sip', holds: 'cup' },
@@ -180,6 +180,25 @@ function tower(b: Builder): void {
 }
 
 /** What the customers have put down. */
+/** The side one walks back to: what the rock sweats at noon comes down in three long chutes, and mint grows at each turn. */
+function flank(b: Builder): void {
+  const green: Look = { color: 0x5f9a84, kind: 'copper', wear: 0.2 }, runs: [number, number, number, number][] = [[-4.45, 3.62, -1.15, 3.2], [-0.95, 2.72, -4.1, 2.3], [-4.3, 1.84, -1.55, 1.46]], x = 6.12;
+  b.tube([[5.35, 4.42, -4.2], [5.8, 4.36, -4.2], [6.08, 4.18, -4.2]], 0.075, 10, green);
+  runs.forEach(([z0, y0, z1, y1], k) => {
+    const at = (u: number, v: number): P3 => { const a = Math.PI * v; return [x + Math.cos(a) * 0.17, y0 + (y1 - y0) * u - Math.sin(a) * 0.15, z0 + (z1 - z0) * u]; };
+    b.sheet(k === 1 ? at : (u, v) => at(u, 1 - v), 10, 10, 0.016, { color: 0x7fb8a2, kind: 'copper', wear: 0.1 }, green);
+    for (const v of [0, 1]) b.tube([at(0, v), at(0.5, v), at(1, v)], 0.02, 7, { ...green, ghost: true });
+    for (const u of [0.12, 0.5, 0.88]) b.tube(Array.from({ length: 9 }, (_, j) => { const p = at(u, j / 8); return [x + (p[0] - x) * 1.07, p[1] - 0.012, p[2]] as P3; }), 0.018, 6, { color: 0x9a6a48, kind: 'copper', ghost: true });
+    // Two arms let into the wall carry each of them.
+    for (const u of [0.2, 0.8]) { const [, y, z] = at(u, 0.5); timber(b, [5.4, y - 0.09, z], [6.36, y - 0.09, z], 0.12, 0.13, { color: 0x6a4229, kind: 'wood' }); timber(b, [5.62, y - 0.62, z], [6.12, y - 0.14, z], 0.09, 0.09, { color: 0x6a4229, kind: 'wood', ghost: true }); }
+    const down = runs[k + 1]?.[1] ?? 0.72, way = Math.sign(z1 - z0);
+    b.tube([[x, y1 - 0.08, z1 - way * 0.02], [x, y1 - 0.12, z1 + way * 0.07], [x, (y1 + down) / 2 - 0.05, z1 + way * 0.11], [x, down - 0.1, z1 + way * 0.12]], (t) => 0.035 - 0.014 * t, 8, { color: 0x9fdcd6, kind: 'glass', ghost: true }, false);
+    foliage(b, [{ at: [x, y0 + 0.06, z0 + way * 0.3], r: 0.24 }, { at: [x + 0.06, y0 - 0.02, z0 + way * 0.62], r: 0.16 }], { leaf: 0.12, thick: 1.5 });
+    climber(b, [[x + 0.12, y0 + 0.02, z0 + way * 0.25], [x + 0.2, y0 - 0.12, z0 + way * 0.7]], { r: 0.13, hang: 0.42, flower: 0, stem: false });
+  });
+  // The jar where it ends; it is never full, and never empty.
+  b.at([6.14, 0, -1.42], 0.4, () => { b.lathe([[0, 0], [0.24, 0], [0.4, 0.3], [0.42, 0.52], [0.3, 0.74], [0.27, 0.8], [0.34, 0.86], [0.31, 0.87], [0.23, 0.78], [0, 0.76]], 24, { color: 0x2f5f9a, kind: 'terracotta', wear: 0.18 }); b.at([0, 0.79, 0], 0, () => b.lathe([[0, 0.004], [0.245, 0]], 20, { color: 0x3f9a9c, kind: 'water', ghost: true })); });
+}
 function left(b: Builder): void {
   // Socks with five toes, washed on the house.
   const from: P3 = [-0.3, 5.36, BACK + 0.3], to: P3 = [3.0, 4.62, -1.0], on = (t: number): P3 => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t - 0.42 * 4 * t * (1 - t), from[2] + (to[2] - from[2]) * t];
