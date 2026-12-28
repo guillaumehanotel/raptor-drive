@@ -1,13 +1,13 @@
-import { course, painted, stone, tinted } from '../../architecture/clay/masonry';
+import { course, stone, tinted } from '../../architecture/clay/masonry';
 import { box, carve, cylinder, ellipsoid, fuse, rule, type Shape } from '../../architecture/clay/sdf';
-import { bent, disc, type Builder, type Look, type P3 } from '../../architecture/mesh';
+import { bent, type Builder, type Look, type P3 } from '../../architecture/mesh';
 import { pipe } from '../../architecture/parts';
 import { crate, HUE, jug, sack, sheaf, shelf, timber } from '../../quarter/fittings';
 import { chain, chair, cup, table } from '../../quarter/parts-a';
 import { rope } from '../../quarter/parts-b';
 import { demijohn } from '../../quarter/parts-d';
 import { earthBed, jar, pool, rug, stool } from '../../quarter/parts-e';
-import { around, AXLE, CEILING, CELLAR, CLOTH, HOLE, inner, lean, LEVER, outer, RAMP, rampAt, SACK, SHAFT, STONES, VALVE, VAT, vault, WELL } from './plan';
+import { around, CEILING, CELLAR, CLOTH, HOLE, inner, lean, LEVER, RAMP, rampAt, SACK, SHAFT, STONES, VALVE, VAT, vault, WELL } from './plan';
 import { TAU, upside } from './tower';
 
 const WOOD: Look = { color: 0x7a4c2e, kind: 'wood', wear: 0.2 }, PALE: Look = { color: 0xeadcbd, kind: 'plain', wear: 0 };
@@ -27,7 +27,7 @@ function underside(b: Builder, y: number, skip: (x: number, z: number) => boolea
 /** A storey: lime above, which was a ceiling, its beams across the way. */
 function storey(b: Builder, y: number, thick: number, holes: Shape[], beams: (x: number, z: number) => boolean): void {
   const R = inner(y) + 0.12, x0 = lean(y);
-  b.clay(carve(0.03, cylinder(R, thick, 0.02).at(x0, y - thick, 0), ...holes).uneven(0.012, 0.9, 3), PALE, { cell: 0.11, error: 0.01, bump: 0.03, zones: [{ in: rule((x, _, z) => (Math.hypot(x - x0, z) < R - 0.35 ? 1 : -1) * 0.2 + 0.1 * Math.sin(x * 3 + z * 2), [-7, y - 1, -7, 7, y + 1, 7], 4), look: { color: 0xd6c39c, kind: 'plain', wear: 0 } }] });
+  b.clay(carve(0.03, cylinder(R, thick, 0.02).at(x0, y - thick, 0), ...holes).uneven(0.012, 0.9, 3), PALE, { cell: 0.11, error: 0.01, bump: 0.03, zones: [{ in: rule((x, _, z) => (Math.hypot(x - x0, z) < R - 0.35 ? 1 : -1) * 0.2 + 0.1 * Math.sin(x * 3 + z * 2), [-7, y - 1, -7, 7, y + 1, 7], 4), look: { color: 0xe6d6b0, kind: 'plain', wear: 0 } }] });
   for (let row = -3; row <= 3; row++) {
     const x = row * 1.42, half = Math.sqrt(R * R - x * x) - 0.05, step = 0.5;
     let from: number | null = null;
@@ -51,7 +51,7 @@ export function attic(b: Builder): void {
       b.lathe([[0.03, 0], [0.09, 0.05], [0.05, 0.12], [0.12, 0.2], [0.04, 0.3]], 14, { color: HUE.brass, kind: 'metal', wear: 0.15, ghost: true });
       for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU, x = Math.sin(a), z = Math.cos(a); b.tube(bent([[0, 0.12, 0], [x * 0.3, 0.02, z * 0.3], [x * 0.46, 0.16, z * 0.46]], 0.1), 0.016, 6, { color: HUE.brass, kind: 'metal', ghost: true }); b.at([x * 0.46, 0.16, z * 0.46], 0, () => { b.lathe([[0.05, 0], [0.06, 0.02], [0, 0.02]], 10, { color: HUE.brass, kind: 'metal', ghost: true }); b.lathe([[0.022, 0.02], [0.022, 0.13], [0, 0.13]], 8, { color: 0xf2ead9, kind: 'plain', ghost: true }); b.at([0, 0.14, 0], 0, () => b.lathe([[0, 0], [0.022, 0.03], [0, 0.09]], 7, { color: HUE.light, kind: 'lamp', glow: 1, ghost: true })); }); }
     });
-    b.lamp([0, 1.35, 0], 7.5, 1.15);
+    b.lamp([0, 1.35, 0], 9.5, 2.2);
   });
   stairs(b);
   // What was fallen of the stairs, and the sacks he climbs on: one, two, and the slope.
@@ -67,7 +67,7 @@ export function attic(b: Builder): void {
   underside(b, y - 0.04, (x, z) => inWell(x, z, STONES, 0.15) || Math.hypot(x - SHAFT.x, z - SHAFT.z) < 0.55 || Math.hypot(x + 0.75, z - 1.35) < 0.5 || Math.hypot(x - SACK[0], z - SACK[2]) < 0.4);
   nailed(b, [2.35, y - 0.05, -1.7], 0.5, () => { b.at([0, 0, 0], 0, () => earthBed(b, 1.05, 1.95, 0.5, [0xa83a2c, 0xefd9ae, 0x3f7f78, 0xd9a441])); });
   nailed(b, [3.35, y - 0.05, 0.2], 1.4, () => { crate(b, 0.5, 0.4, 0.5); b.at([0, 0.5, 0], 0, () => { b.lathe([[0.07, 0], [0.09, 0.02], [0.02, 0.05], [0.02, 0.22]], 10, { color: HUE.brass, kind: 'metal', ghost: true }); b.at([0, 0.2, 0], 0, () => b.lathe([[0.13, 0], [0.07, 0.15]], 12, { color: HUE.light, kind: 'lamp', glow: 0.8, ghost: true })); }); });
-  b.lamp([3.0, y - 0.8, 0.1], 4, 0.6);
+  b.lamp([3.0, y - 0.8, 0.1], 5.5, 1.3);
   nailed(b, [1.0, y - 0.05, -3.4], 0.2, () => { chair(b, 0x3f7f78); });
   nailed(b, [2.2, y - 0.045, -2.95], 0.5, () => b.at([0, 0, 0], 0, () => b.at([0, 0.02, 0], 0, () => rug(b, 1.4, 0.95, [0xa83a2c, 0xd9a441, 0x3f7f78, 0xa83a2c]), -Math.PI / 2)));
   // Under it, where he really sleeps.
@@ -118,7 +118,7 @@ export function stones(b: Builder): void {
   });
   nailed(b, [2.7, top - 0.05, -2.5], -0.7, () => { b.box(0.9, 0.75, 0.55, { color: 0x3f7f78, kind: 'wood', wear: 0.3, bevel: 0.03 }); b.at([0, 0.75, 0], 0, () => { b.lathe([[0.18, 0], [0.24, 0.12], [0.2, 0.2], [0, 0.2]], 16, { color: 0x4f5a5f, kind: 'metal', ghost: true }); }); });
   // A lamp here as well, standing.
-  b.at([2.9, y, -0.7], 0, () => { chain(b, [0, 0, 0], [0.02, 0.85, 0], 0.045); b.at([0.02, 0.85, 0], 0, () => { b.lathe([[0.05, 0], [0.24, 0.16], [0.25, 0.19], [0.04, 0.05]], 18, { color: 0x3f7f78, kind: 'metal', wear: 0.2, ghost: true }); b.at([0, 0.05, 0], 0, () => b.lathe([[0, 0], [0.07, 0.06], [0.05, 0.14], [0, 0.17]], 10, { color: HUE.light, kind: 'lamp', glow: 1, ghost: true })); }); b.lamp([0, 1.35, 0], 6.5, 1.1); });
+  b.at([2.9, y, -0.7], 0, () => { chain(b, [0, 0, 0], [0.02, 0.85, 0], 0.045); b.at([0.02, 0.85, 0], 0, () => { b.lathe([[0.05, 0], [0.24, 0.16], [0.25, 0.19], [0.04, 0.05]], 18, { color: 0x3f7f78, kind: 'metal', wear: 0.2, ghost: true }); b.at([0, 0.05, 0], 0, () => b.lathe([[0, 0], [0.07, 0.06], [0.05, 0.14], [0, 0.17]], 10, { color: HUE.light, kind: 'lamp', glow: 1, ghost: true })); }); b.lamp([0, 1.35, 0], 9, 2.1); b.lamp([-5.2, 1.7, 1.2], 7, 1.2); });
   for (const [a, r, h, n] of [[2.3, 4.2, 0.8, 0], [2.6, 4.25, 0.7, 1], [1.9, 4.35, 0.75, 2]] as const) { const [x, , z] = around(a, r, y); b.at([x, y, z], a, () => b.stamp(`mill sack ${n}`, (s) => sack(s, h, [0xcbb187, 0xb99a6c, 0xd8c49b][n]))); }
   { const [x, , z] = around(1.35, 4.5, y); b.at([x, y, z], 1.35 + Math.PI, () => { b.at([0, 0, 0], 0, () => { for (const [k, long] of [1.35, 1.2, 1.45].entries()) b.at([-0.2 + k * 0.2, 0, 0.05], 0, () => { b.tube([[0, 0, 0.18], [0.02, long, -0.12]], 0.022, 6, { color: 0x9a7048, kind: 'wood', ghost: true }); if (k === 1) b.at([0.02, long, -0.12], 0, () => b.slab([[-0.14, 0], [0.14, 0], [0.12, 0.34], [-0.12, 0.34]], 0.02, { color: 0x8d7f72, kind: 'metal', ghost: true })); }); }); }); }
 }
@@ -147,7 +147,6 @@ export function cellar(b: Builder): void {
   // Bottles laid by with care, corks down; those of the ceiling have held.
   for (const a of [2.0, 2.45, -2.3]) { const [x, , z] = around(a, inner(y + 1) - 0.18, y); b.at([x, y, z], a + Math.PI, () => { for (const h of [0.55, 1.25]) { b.at([0, h, 0], 0, () => b.box(1.25, 0.05, 0.36, { ...WOOD, bevel: 0.012 })); for (let k = 0; k < 4; k++) if (b.random() < 0.8) b.at([-0.45 + k * 0.3, h + 0.02, 0], b.random() * 3, () => upside(b, 0.36, () => b.stamp(`mill bottle ${k % 3}`, (s) => s.lathe([[0.055, 0], [0.065, 0.02], [0.065, 0.2], [0.025, 0.27], [0.025, 0.35], [0.03, 0.36], [0, 0.36]], 10, { color: [0x4f7a5a, 0x7a5a2e, 0x3f6f7c][k % 3], kind: 'glass', glow: 0.15, ghost: true })))); } for (const s of [-1, 1]) b.at([s * 0.6, 0, 0], 0, () => b.box(0.06, 1.7, 0.34, { ...WOOD, bevel: 0.012 })); }); }
   b.at([-3.1, y, -1.9], 0.8, () => { b.stamp('mill jar big', (s) => jar(s, 0.95, 0x3b4a9a)); b.at([0.8, 0, 0.35], 0, () => demijohn(b, 0.5, 0.2, 0x5fa9a4)); });
-  b.at([2.35, y, 2.35], 0, () => { chain(b, [0, 0, 0], [0.02, 0.7, 0], 0.045); b.at([0.02, 0.7, 0], 0, () => { b.lathe([[0.1, 0], [0.12, 0.02], [0.12, 0.26], [0.02, 0.33]], 6, { color: HUE.iron, kind: 'metal', ghost: true }); b.at([0, 0.05, 0], 0, () => b.lathe([[0.095, 0], [0.095, 0.18], [0, 0.2]], 6, { color: HUE.light, kind: 'lamp', glow: 1, ghost: true })); }); b.lamp([0, 1.15, 0], 6.5, 1.1); });
+  b.at([2.35, y, 2.35], 0, () => { chain(b, [0, 0, 0], [0.02, 0.7, 0], 0.045); b.at([0.02, 0.7, 0], 0, () => { b.lathe([[0.1, 0], [0.12, 0.02], [0.12, 0.26], [0.02, 0.33]], 6, { color: HUE.iron, kind: 'metal', ghost: true }); b.at([0, 0.05, 0], 0, () => b.lathe([[0.095, 0], [0.095, 0.18], [0, 0.2]], 6, { color: HUE.light, kind: 'lamp', glow: 1, ghost: true })); }); b.lamp([0, 1.15, 0], 9, 2.1); b.lamp([-4.6, 1.6, -2.6], 7, 1.2); });
   rope(b, [-3.3, y + 2.4, 2.3], [-0.6, y + 2.5, 3.9], 0.25);
-  void disc; void painted; void AXLE; void outer;
 }

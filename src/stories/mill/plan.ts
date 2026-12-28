@@ -44,7 +44,7 @@ export const LEVER: P3 = [2.15, STONES, 2.75];
 export const VAT = { x: 0.4, z: -2.75, r: 1.6, h: 1.9 } as const;
 export const VALVE: P3 = [0.4, CELLAR + 0.95, -0.72];
 export const SACK: P3 = [-1.55, 0, -1.0];
-export const HOLE = { x: -1.35, z: 1.95, r: 0.72 } as const;
+export const HOLE = { x: -1.35, z: 1.95, r: 0.95 } as const;
 export const TROUGH: P3 = [9.4, 0, -0.6];
 /** Where the root hangs out of the window, and which way it is pulled. */
 export const TIP: P3 = [-6.7, 1.7, -1.35];

@@ -36,6 +36,7 @@ class Mill extends Tale {
   private get free(): boolean { return this.kit.memory.get('root', false); }
   private get loose(): boolean { return this.kit.memory.get('brake', false); }
   private get water(): boolean { return this.kit.memory.get('water', false); }
+  private get day(): boolean { const { hour } = this.stage.daylight; return hour >= 7 && hour < 20; }
   private get turning(): boolean { return this.free && this.loose; }
 
   // ---- Building
@@ -72,7 +73,7 @@ class Mill extends Tale {
     solid(RAPIER.ColliderDesc.cylinder(5, 0.31).setTranslation(0, 0, 3.6).setRotation(new THREE.Quaternion().setFromUnitVectors(UP, AHEAD)));
     const board = await load('board');
     for (let k = 0; k < 4; k++) {
-      const own = k ? board.twin() : board.group, plate = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()), plank = solid(RAPIER.ColliderDesc.roundCuboid(BOARD.w / 2 - 0.03, 0.03, BOARD.d / 2 - 0.03, 0.03).setTranslation(0, -SAILS.hang - 0.06, 0), plate);
+      const own = k ? board.twin() : board.group, plate = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()), plank = /* round: he stays stuck against a sharp edge */ solid(RAPIER.ColliderDesc.roundCuboid(BOARD.w / 2 - 0.03, 0.03, BOARD.d / 2 - 0.03, 0.03).setTranslation(0, -SAILS.hang - 0.06, 0), plate);
       if (k) frame.add(own);
       this.keep(() => world.removeRigidBody(plate));
       const ring: Target = this.hands.belt.aim({ kind: 'anchor', at: new THREE.Vector3(), reach: 17, body: undefined, perch: new THREE.Vector3(), collider: plank, ready: () => this.rotor.speed > 0.1 && this.height(k) > 2.4 && this.height(k) < 9.5 });
@@ -127,7 +128,8 @@ class Mill extends Tale {
     this.act({ at: this.spot(LEVER[0], STONES, LEVER[2]), reach: 2, hold: 0.7, label: 'Relâcher le frein', ready: () => !this.loose, run: () => this.release() });
     this.act({ at: this.spot(VALVE[0], CELLAR, VALVE[2] + 0.5), reach: 1.9, label: 'Ouvrir l’eau', ready: () => !this.water && this.open < 1, run() {}, during: (dt) => { this.open = Math.min(1, this.open + dt / 2.2); if (this.open >= 1) this.pour(); } });
     const mine: Pick<Arena, 'scene' | 'world' | 'hero' | 'sound' | 'add'> = { scene: stage.scene, world: stage.world, hero: stage.hero, sound: stage.sound, add: (part) => { stage.add(part); this.keep(() => stage.remove(part)); } };
-    awning(mine as Arena, { at: this.spot(...CLOTH), w: 1.85, d: 1.6, heading: this.site.heading, tilt: 0, bare: true, power: 0.94 });
+    const cloth = awning(mine as Arena, { at: this.spot(...CLOTH), w: 1.85, d: 1.6, heading: this.site.heading, tilt: 0, bare: true, power: 0.94 });
+    cloth.collider.setShape(new RAPIER.RoundCuboid(0.895, 0.01, 0.77, 0.03)); // as the boards: against the sharp edge of a box he stays stuck
     // A ring over the foot of the stairs, for who would rather be pulled.
     const a = RAMP.from + 0.3, ring = this.hands.belt.aim({ kind: 'anchor', at: this.spot(...around(a, 4.0, 6.3)), reach: 7, perch: this.spot(...around(a + 0.12, 4.05, 3.62)) });
     this.keep(() => this.hands.belt.forget(ring));
@@ -135,9 +137,9 @@ class Mill extends Tale {
 
   private populate(): void {
     const [bx, , bz] = [2.55, 0, 1.55], door = around(SKYLIGHT.a - 0.62, 9.3, 0);
-    this.outdoors = this.person('philibert', { at: [door[0], door[2]], face: 0.9, act: 'tell', hours: [7, 20], present: () => !this.water });
-    this.person('philibert', { at: [SACK[0] + 1.25, SACK[2] + 0.35, vault(1)], face: -1.9, act: 'hark', hours: [7, 20], present: () => this.water });
-    this.person('philibert', { at: [bx, bz, vault(3) + 0.28], face: 1.0 + Math.PI, act: 'sleep', hours: [20, 7] });
+    this.outdoors = this.person('philibert', { at: [door[0], door[2]], face: 0.9, act: 'tell', hours: [7, 20], present: () => !this.water && this.day });
+    this.person('philibert', { at: [SACK[0] + 1.25, SACK[2] + 0.35, vault(1)], face: -1.9, act: 'hark', hours: [7, 20], present: () => this.water && this.day });
+    this.person('philibert', { at: [bx, bz, vault(3) + 0.28], face: 1.0 + Math.PI, act: 'sleep', hours: [20, 7], present: () => !this.day });
     this.lap.push(...this.outdoors.life.stops);
     if (!this.done) {
       this.mind('phone', { at: this.spot(0, 8, 0), within: 260, cone: 0.3, time: 0.8 }, () => { this.cue('mill', 'phone'); });
@@ -327,6 +329,8 @@ class Mill extends Tale {
   override update(dt: number): void {
     super.update(dt);
     this.clock += dt;
+    // No window to speak of: his lamps burn by day too, and better once the wheel turns.
+    const { uPower } = this.mood.uniforms; uPower.value = Math.max(uPower.value, 0.6 + 0.4 * this.rotor.speed / SAILS.speed);
     if (!this.group.visible) return;
     const { stage: { focus, mode, hero }, site } = this, away = Math.hypot(focus.x - site.at.x, focus.z - site.at.z), high = focus.y - site.at.y;
     if ((this.laps -= dt) <= 0 && this.outdoors.life.stops.length > 1) { const [home] = this.lap; this.outdoors.life.stops.fill(home); }
