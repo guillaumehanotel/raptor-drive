@@ -40,8 +40,9 @@ async function serveRadio(req, res, next) {
 
 // The loading bar follows the bytes received: the server may compress files, and then no longer gives their size.
 // The fingerprint tells whether the copy kept by the browser is still the right one.
-const MODELS = new URL('./public/models/', import.meta.url).pathname;
-const models = Object.fromEntries(readdirSync(MODELS, { recursive: true }).filter((file) => /\.(glb|bin)$/.test(file))
+// Those of the towns are not in the list: only the labs read them, by their own way (`src/quarter/ensemble.ts`), and the game would carry their 700 names.
+const MODELS = new URL('./public/models/', import.meta.url).pathname, LISTED = /^(?!quarter\/|canton\/).*\.(glb|bin)$/;
+const models = Object.fromEntries(readdirSync(MODELS, { recursive: true }).filter((file) => LISTED.test(file.replaceAll('\\', '/')))
   .map((file) => {
     const bytes = readFileSync(join(MODELS, file));
     return [file.replaceAll('\\', '/'), { bytes: bytes.length, hash: createHash('sha256').update(bytes).digest('hex').slice(0, 12) }];
@@ -64,7 +65,7 @@ export default defineConfig(({ command }) => ({
   plugins: [{
     name: 'models', // MODELS is read once: a file added, rebuilt or removed needs a new list
     configureServer(server) {
-      const refresh = (file) => { if (file.startsWith(MODELS) && /\.(glb|bin)$/.test(file)) void server.restart(); };
+      const refresh = (file) => { if (file.startsWith(MODELS) && LISTED.test(file.slice(MODELS.length))) void server.restart(); };
       for (const event of ['add', 'change', 'unlink']) server.watcher.on(event, refresh);
     },
   }, {
