@@ -1,0 +1,24 @@
+/* The tank of the story mode, over the speed: --left is its share, --cells its seconds. */
+#boost-gauge { --cells: 6; --left: 100%; --w: 210px; position: fixed; right: 28px; bottom: 80px; display: grid; grid-template-columns: 26px var(--w); align-items: center; gap: 8px; color: var(--amber); filter: drop-shadow(0 1px 4px rgb(0 0 0 / 0.55)); pointer-events: none; }
+#boost-gauge[hidden], .orbiting #boost-gauge, .bare #boost-gauge { display: none; }
+#boost-gauge svg { display: block; width: 26px; height: 26px; }
+#boost-gauge i { height: 20px; background: linear-gradient(90deg, currentColor var(--left), rgb(24 28 32 / 0.72) 0);
+  mask: repeating-linear-gradient(105deg, #000 0 calc(var(--w) / var(--cells) - 4px), transparent calc(var(--w) / var(--cells) - 4px) calc(var(--w) / var(--cells))); }
+#boost-gauge.burning { color: #ffd68a; }
+#boost-gauge.dry { color: var(--red); }
+#boost-gauge.dry i { background: linear-gradient(90deg, currentColor var(--left), rgb(74 22 16 / 0.8) 0); }
+#boost-gauge p { position: absolute; right: 0; bottom: 100%; margin: 0 0 4px; color: var(--bone); font: 700 24px/1.1 var(--display); white-space: nowrap; }
+#touch-boost.dry { color: var(--red); }
+#touch-boost.dry::before { background: conic-gradient(var(--red) var(--left, 0%), transparent 0); }
+.touch #boost-gauge { --w: 170px; right: 50%; translate: 50%; bottom: 54px; }
+.touch #boost-gauge i { height: 16px; }
+.touch #boost-gauge p { right: 0; left: 0; text-align: center; font-size: 21px; }
+@media (prefers-reduced-motion: no-preference) {
+  #boost-gauge.cut { animation: boost-cut 0.45s; }
+  #boost-gauge.fed p { animation: boost-fed 0.25s ease-out; }
+  #boost-gauge.refused svg { animation: boost-refused 0.5s steps(2) infinite; }
+}
+@keyframes boost-cut { 20% { transform: translateX(-9px); } 45% { transform: translateX(7px); } 70% { transform: translateX(-4px); } }
+@keyframes boost-fed { from { transform: translateY(10px); opacity: 0; } }
+@keyframes boost-refused { 50% { opacity: 0.2; } }
+#touch #touch-boost.dry.lit { background: var(--red); color: var(--bone); }

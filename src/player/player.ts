@@ -48,6 +48,20 @@ const UP = new THREE.Vector3(0, 1, 0), WHOLE = new THREE.Quaternion();
 const BRAKE: DriveInput = { throttle: 0, reverse: 0, steer: 0, handbrake: true, boost: false };
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
+/** A tool that has him: it gives him his velocity, and he still meets the walls. */
+export interface Hold {
+  pose: 'hang' | 'climb';
+  /** From his hands to what he hangs from, m. */
+  readonly line: THREE.Vector3;
+  /** 0..1, over a ledge. */
+  readonly progress?: number;
+  step(intent: Intent, yaw: number, dt: number): void;
+  /** Something else happened to him: a ball, a shock, the wheel. */
+  dropped(): void;
+}
+/** What the trigger does when it is not that of the gun. */
+export interface Hand { control(active: boolean, held: boolean, tapped: boolean): void }
+
 export interface Setting {
   world: RAPIER.World;
   terrain: Terrain;
@@ -104,7 +118,7 @@ export class Hero {
   private readonly pointer: Pointer;
   private readonly handover = new Handover();
   private readonly prompt: Prompt;
-  private readonly intent: Intent = { x: 0, y: 0, sprint: false, slow: false, jump: false, held: false };
+  readonly intent: Intent = { x: 0, y: 0, sprint: false, slow: false, jump: false, held: false };
   private ability = false;
   private touched = false; // the line on the screen
   private invited: Invitation | null = null;
@@ -133,6 +147,13 @@ export class Hero {
   private turnFrom = 0;
   private turnTo = 0;
 
+  // The tools of the Adventure mode. Nothing of it moves without them.
+  hold: Hold | null = null;
+  /** Bends the velocity of his legs, before he moves: a rope that pulls, a crate in his arms. */
+  tug: ((velocity: THREE.Vector3, dt: number) => void) | null = null;
+  private trigger: Hand | null = null;
+  private nimble = false; // in the air because he wanted it
+
   private readonly wind = new THREE.Vector2();
   private readonly drawn = new THREE.Vector3();
   private readonly slope = new THREE.Vector3(0, 1, 0);
@@ -142,7 +163,7 @@ export class Hero {
   private readonly turn = new THREE.Quaternion();
   private readonly spare = new THREE.Vector3();
   private readonly other = new THREE.Vector3();
-  private readonly motion: Motion = { state: 'driving', speed: 0, up: 0, grounded: true, turning: 0, ahead: 0, left: 0, slope: 0, bank: 0, sprinting: false, sliding: false, about: false, air: 0, impact: 0, sinceLanding: 9, path: 0, roll: 0, crossing: 0, lookSide: 0, lookUp: 0, vehicle: null, wind: 0, drift: 0 };
+  private readonly motion: Motion = { state: 'driving', speed: 0, up: 0, grounded: true, turning: 0, ahead: 0, left: 0, slope: 0, bank: 0, sprinting: false, sliding: false, about: false, air: 0, impact: 0, sinceLanding: 9, path: 0, roll: 0, crossing: 0, climbing: false, lookSide: 0, lookUp: 0, vehicle: null, wind: 0, drift: 0 };
   private readonly followed: Followed;
   private readonly stance = { at: new THREE.Vector3(), heading: 0, speed: 0 };
 
@@ -191,7 +212,7 @@ export class Hero {
     if (!active) {
       Object.assign(intent, { x: 0, y: 0, sprint: false, slow: false, jump: false, held: false });
       this.ability = false;
-      this.combat?.control(false, false, false);
+      this.squeeze(false, false, false);
       this.tapped = false;
       return;
     }
@@ -204,11 +225,22 @@ export class Hero {
       if (touched === 'glide') intent.jump = true;
       else if (touched === 'bounce') this.ability = true;
       else if (touched === 'whistle') this.whistle();
-      this.combat?.control(true, walk.fire || mouse.fire, walk.fireTap || mouse.fireTap, this.state === 'walking' || (this.state === 'ball' && this.auto));
+      this.squeeze(true, walk.fire || mouse.fire, walk.fireTap || mouse.fireTap);
       this.camera.turn(mouse.x + drag.x + look.x * STICK_TURN * dt, mouse.y + drag.y + 0.75 * look.y * STICK_TURN * dt);
       this.camera.zoom(mouse.zoom * touch.takePinch() * Math.exp(-1.2 * controls.pad.zoom * dt));
     } else this.set.controls.touch.takeDrag();
     this.openDoor(controls.door.tap || touched === 'enter' || touched === 'exit', dt);
+  }
+
+  private squeeze(active: boolean, held: boolean, tapped: boolean): void {
+    if (this.trigger) this.trigger.control(active, held, tapped);
+    else this.combat?.control(active, held, tapped, this.state === 'walking' || (this.state === 'ball' && this.auto));
+  }
+
+  /** Puts something else than the gun behind the trigger, or gives it back. */
+  equip(hand: Hand | null): void {
+    this.trigger = hand;
+    document.getElementById('touch-fire')!.hidden = !hand && !this.combat;
   }
 
   /** What the door button does here. */
@@ -326,6 +358,7 @@ export class Hero {
   /** Before each one, the vehicle included. `input`: what the driver asks. */
   step(input: DriveInput, dt: number): void {
     const { vehicle, intent, walk, set: { weather } } = this;
+    this.checkHold();
     if (this.state === 'driving') {
       vehicle.driven = true;
       vehicle.update(this.leaving > 0 ? BRAKE : input, dt);
@@ -343,11 +376,13 @@ export class Hero {
     else if (this.state === 'thrown') this.stepThrown(dt);
     else if (this.state === 'gliding') this.stepGlide(dt);
     else if (this.state === 'rooted') this.stepRooted(dt);
+    else if (this.state === 'held') this.stepHeld(dt);
     else if (this.state === 'ball') {
       if (intent.jump || this.ability) this.unroll(intent.jump);
       else this.ball.step(intent, this.camera.yaw, dt);
     }
     if (this.character.struck && this.character.enabled) this.hit(this.character.struck);
+    this.checkHold();
     this.forget();
   }
 
@@ -387,6 +422,7 @@ export class Hero {
       walk.aimed = combat.facing;
     }
     walk.before(intent, this.camera.yaw, dt);
+    this.tug?.(character.velocity, dt);
     character.step(dt);
     this.goRound();
     walk.after(dt);
@@ -448,7 +484,26 @@ export class Hero {
     character.velocity.set(0, -2, 0);
     character.step(dt);
     walk.turning = 0;
-    if (!character.grounded) this.pullUp();
+    if (!character.grounded && character.clearance > 0.25) this.pullUp(); // in a hollow, one step without contact is no fall
+  }
+
+  private stepHeld(dt: number): void {
+    const { character, intent, walk } = this;
+    this.aloft += dt;
+    if (this.ability) { this.curl(false); return; }
+    walk.turning = 0;
+    this.hold!.step(intent, this.camera.yaw, dt);
+    if (this.state !== 'held') return; // it let him go
+    character.step(dt, false);
+    this.goRound();
+  }
+
+  /** Whatever took him elsewhere, the tool is told once. */
+  private checkHold(): void {
+    if (!this.hold || this.state === 'held') return;
+    const { hold } = this;
+    this.hold = null;
+    hold.dropped();
   }
 
   /** The trunks have no body in the physics. */
@@ -646,7 +701,7 @@ export class Hero {
   }
 
   /** The cursor is needed elsewhere: the map, the help. */
-  rest(): void { this.pointer.want(false, false); this.combat?.control(false, false, false); }
+  rest(): void { this.pointer.want(false, false); this.squeeze(false, false, false); }
 
   private takeRoot(): void {
     this.combat?.drop();
@@ -763,6 +818,35 @@ export class Hero {
     this.rooted = this.aloft = 0;
   }
 
+  /** Into the hands of a tool. False when he cannot: at the wheel, or curled up where he has no room to stand. */
+  seize(hold: Hold): boolean {
+    if (this.state === 'ball') this.unroll(false);
+    if (!this.afoot || this.ball.enabled) return false;
+    const before = this.hold;
+    this.hold = hold;
+    if (before !== hold) before?.dropped();
+    if (this.state === 'gliding') this.effects.say('cloth', null, 0.25);
+    this.state = 'held';
+    this.rooted = this.aloft = 0;
+    return true;
+  }
+
+  /** Out of its hands, in the air with the speed he has: the poncho opens at once if he asks. */
+  fly(): void {
+    if (this.state !== 'held') return;
+    this.state = 'thrown';
+    this.nimble = true;
+    this.aloft = OPENING.after;
+    this.pause = 0;
+  }
+
+  /** Out of its hands, on his feet. */
+  land(): void {
+    if (this.state !== 'held') return;
+    this.state = 'walking';
+    this.walk.begin(this.walk.heading);
+  }
+
   /** Pushed, m/s: a gust, a blast, a zombie. Roots hold against all but the strongest. */
   shove(x: number, y: number, z: number): void {
     const force = Math.hypot(x, y, z);
@@ -787,6 +871,26 @@ export class Hero {
     this.walk.begin(this.heading);
     this.state = 'walking';
     this.rooted = 0;
+  }
+
+  /** On his feet at a place at once, wherever he was: for the labs and the activities, never through a door. */
+  stand(at: THREE.Vector3, heading: number): void {
+    if (this.state === 'driving') this.leaveSeat(true);
+    this.ball.disable();
+    this.combat?.reset();
+    this.figure.sail.open = 0;
+    this.handover.stop();
+    this.set.follow.enabled = false;
+    this.character.ignored = null;
+    this.character.enable(at, undefined, true);
+    this.state = 'walking';
+    this.rooted = this.crossing = this.aloft = this.pause = 0;
+    this.heading = heading;
+    this.walk.begin(heading);
+    this.animator.begin();
+    this.velocity.set(0, 0, 0);
+    this.position.copy(at);
+    this.camera.begin(this.position, heading, true);
   }
 
   /** Whistles: too far to be seen, or out of sight, the vehicle is brought back behind him. */
@@ -854,7 +958,17 @@ export class Hero {
       felt.z += ((velocity.z - was.z) / dt - felt.z) * ease;
       was.copy(velocity);
     }
-    m.state = state;
+    if (state !== 'thrown') this.nimble = false;
+    m.state = state === 'thrown' && this.nimble ? 'walking' : state;
+    m.climbing = this.hold?.pose === 'climb';
+    if (this.hold) { // the angles of the rope, ahead and to his left
+      const { x, y, z } = this.hold.line, up = Math.max(0.2, y);
+      m.path = Math.atan2(x * sin + z * cos, up);
+      m.roll = Math.atan2(x * cos - z * sin, up);
+    } else {
+      m.path = this.flight.slope;
+      m.roll = this.flight.roll;
+    }
     m.speed = state === 'ball' ? Math.hypot(velocity.x, velocity.z) : Math.hypot(character.real.x, character.real.z);
     if (isCrossing(state)) m.speed = 0;
     m.up = grounded ? 0 : velocity.y;
@@ -872,9 +986,7 @@ export class Hero {
     m.air = this.aloft;
     m.impact = walk.impact;
     m.sinceLanding = walk.sinceLanding;
-    m.path = this.flight.slope;
-    m.roll = this.flight.roll;
-    m.crossing = this.crossing;
+    m.crossing = this.hold?.progress ?? this.crossing;
     // He may go one way and face another. Below a slow step it means nothing.
     const flat = Math.hypot(velocity.x, velocity.z), drift = state === 'walking' && !walk.sliding && flat > 0.5 ? wrap(Math.atan2(velocity.x, velocity.z) - heading) : 0;
     m.drift = wrap(m.drift + wrap(drift - m.drift) * (1 - Math.exp(-(walk.aimed === null ? 9 : 14) * dt)));
@@ -919,7 +1031,7 @@ export class Hero {
   shoot(dt: number): void {
     const { camera, terrain } = this.set, { followed } = this;
     if (this.out) {
-      followed.state = this.state;
+      followed.state = this.hold?.pose === 'climb' ? 'walking' : this.state;
       followed.heading = this.heading;
       followed.speed = Math.hypot(this.velocity.x, this.velocity.z);
       followed.sprinting = this.walk.sprinting && this.motion.speed > 5;

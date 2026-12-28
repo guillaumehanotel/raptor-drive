@@ -124,8 +124,9 @@ export class World {
   private readonly biomes: BiomeMap;
   private readonly geography: Geography;
 
-  constructor(readonly seed: number, readonly gen: Generation = LATEST) {
-    this.biomes = biomeMapOf(seed, gen);
+  /** `biomes`: a map of the deserts of its own, for a world with borders (src/realm). */
+  constructor(readonly seed: number, readonly gen: Generation = LATEST, biomes: BiomeMap = biomeMapOf(seed, gen)) {
+    this.biomes = biomes;
     this.geography = new Geography(seed * 1000 + 400, this.biomes);
     this.findStart();
     this.seeking = false;
@@ -150,6 +151,9 @@ export class World {
     const arch = this.opening?.arch;
     if (arch) this.arch = { ...arch, y: this.place(arch.x, arch.z).height };
   }
+
+  /** Where (0, 0) stands in the geography. */
+  get origin(): { x: number; z: number } { return { x: this.offsetX, z: this.offsetZ }; }
 
   /** Same place, same world: the seed is not enough since the generator has versions. */
   is(seed: number, gen: Generation): boolean { return this.seed === seed && this.gen === gen; }

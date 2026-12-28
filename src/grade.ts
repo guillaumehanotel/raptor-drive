@@ -32,6 +32,11 @@ export function installGrade(renderer: THREE.WebGLRenderer): void {
   const tint = (i: number) => `vec3(${read(i)}, ${read(i + 1)}, ${read(i + 2)})`;
   const moon = LAB || baked[11] < 0.999;
   const film = `
+    #ifdef LAMPLIT // a material that knows its lamps says where their colours hold: 0 = by lamplight
+    float moonlight = 1.0;
+    #else
+    const float moonlight = 1.0;
+    #endif
     vec3 gradeCurve(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
     vec3 gradeFilm(vec3 color) {
       const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
@@ -45,7 +50,7 @@ export function installGrade(renderer: THREE.WebGLRenderer): void {
       // to a cold grey, the rock and the cactus alike. The blue of the sky stays, and so does whatever a lamp lights.
       float warmest = max(c.r, c.g);
       float moonlit = clamp((toneMappingExposure - ${read(12)}) / max(${read(13)} - ${read(12)}, 0.001), 0.0, 1.0)
-        * (1.0 - smoothstep(0.12, 0.9, l)) * clamp(2.5 * (warmest - c.b) / max(warmest + c.b, 0.0001), 0.0, 1.0);
+        * (1.0 - smoothstep(0.12, 0.9, l)) * clamp(2.5 * (warmest - c.b) / max(warmest + c.b, 0.0001), 0.0, 1.0) * moonlight;
       c = max(mix(vec3(dot(c, luma)) * mix(vec3(1.0), vec3(0.9, 0.98, 1.14), moonlit), c, mix(${read(3)}, ${read(11)}, moonlit)), 0.0);`
       : `c = max(mix(vec3(dot(c, luma)), c, ${read(3)}), 0.0);`}
       // Channel by channel, bright colours wash out to white; scaled as a whole, they keep their hue.

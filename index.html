@@ -2,7 +2,7 @@
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
-    <script>if (new URLSearchParams(location.search).has('audio-lab')) location.replace('audio-lab.html'); else if (new URLSearchParams(location.search).has('creature-lab')) location.replace('creature-lab.html' + location.search);</script>
+    <script>{ const asked = new URLSearchParams(location.search); if (asked.has('audio-lab')) location.replace('audio-lab.html'); else if (asked.has('creature-lab')) location.replace('creature-lab.html' + location.search); else if (['labs', 'first-delivery', 'world-lab', 'architecture-lab', 'city-lab', 'restoration-lab', 'adventure-lab', 'driving-lab', 'garage-lab'].some((lab) => asked.has(lab))) location.replace('labs.html' + location.search); }</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>JPL · Jantes, poussière &amp; liberté</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />

@@ -141,6 +141,12 @@ export class Character {
     else controller.disableSnapToGround();
     controller.computeColliderMovement(this.collider, want, EXCLUDE_SENSORS, SEEN, this.meets);
     controller.computedMovement(moved);
+    // On a flat plank Rapier sometimes stumbles over the floor itself and gives nothing back: once more, a hair higher.
+    if (wasGrounded && Math.hypot(moved.x, moved.z) < 0.2 * Math.hypot(want.x, want.z) && !this.walled()) {
+      want.y += 0.004;
+      controller.computeColliderMovement(this.collider, want, EXCLUDE_SENSORS, SEEN, this.meets);
+      controller.computedMovement(moved);
+    }
     at.add(moved);
     real.copy(moved).divideScalar(dt).sub(carry);
 
@@ -157,6 +163,13 @@ export class Character {
     this.hold(wasGrounded);
     this.body.setNextKinematicTranslation(at);
     this.remember(dt);
+  }
+
+  /** Something upright was met during the last computed move. */
+  private walled(): boolean {
+    const { controller } = this;
+    for (let i = controller.numComputedCollisions() - 1; i >= 0; i--) if (Math.abs(controller.computedCollision(i)!.normal1.y) < 0.7) return true;
+    return false;
   }
 
   /** `at` was moved by hand after a step: round a trunk. */
