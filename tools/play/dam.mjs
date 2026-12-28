@@ -73,7 +73,7 @@ const door = async (state) => { const there = (n) => (n.state === 'driving') ===
 
 // ---- The steps. `at`: where --from sets him down, with what was done.
 const by = async (x, z, set = {}) => { const [px, , pz] = await D(x, 0, z); return walk(px, pz, { what: `aller en ${x}, ${z}`, ...set }); }, driveBy = async (x, z, set) => { const [px, , pz] = await D(x, 0, z); return drive(px, pz, set); };
-const cabin = async () => { const { truck: [x, , z], heading: h } = await read(); await walk(x + 1.75 * Math.cos(h), z - 1.75 * Math.sin(h), { near: 0.5, limit: 5000 }).catch(() => {}); await door('driving'); };
+const cabin = async () => { const { truck: [x, , z], heading: h } = await read(); await walk(x + 1.75 * Math.cos(h), z - 1.75 * Math.sin(h), { near: 0.5, limit: 14000 }).catch(() => {}); await door('driving'); };
 const bumper = async (label) => { const { truck: [x, , z], heading: h } = await read(); await walk(x + 3.3 * Math.sin(h) + 0.8 * Math.cos(h), z + 3.3 * Math.cos(h) - 0.8 * Math.sin(h), { near: 0.8, stop: (n) => /Prendre le câble|Enrouler/.test(n.act) }); if (label) await act(label); };
 const has = (n, step) => n.step?.includes(step);
 /** The cable from the bumper to a root. */

@@ -346,8 +346,7 @@ class Dam extends Tale {
     // The cage.
     cage.before.copy(cage.at);
     if (cage.s !== cage.to) {
-      // Over 3 m/s, what comes from below knocks him off his feet (`Character.separate`), the floor he rides on too. Empty, it does not keep him waiting.
-      const top = !this.aboard ? LIFT.speed * 1.7 : cage.to < cage.s ? 2.8 : LIFT.speed;
+      const top = this.aboard ? LIFT.speed : LIFT.speed * 1.7; // empty, it does not keep him waiting
       const k = Math.min(1, Math.floor(Math.min(cage.s, cage.to) + (cage.s > cage.to ? 1e-6 : 0))), leg = LIFT.stops, long = Math.hypot(leg[k + 1][0] - leg[k][0], leg[k + 1][1] - leg[k][1]), left = Math.abs(cage.to - cage.s) * long, from = this.pace = near(this.pace, Math.min(top, 0.5 + left * 1.1), dt * 3);
       cage.s = near(cage.s, cage.to, (from * dt) / long);
       if (cage.s === cage.to) { this.pace = 0; sound.play('thud', this.at(cage.at.x, cage.at.y, cage.at.z), 0.5, 24, 1.1); } else sound.loop('dam cage', 'whirr', this.at(cage.at.x, cage.at.y + 2, cage.at.z), 0.35, 26, 0.7);
@@ -356,6 +355,9 @@ class Dam extends Tale {
     if (this.doors[0].isEnabled() !== rides) for (const door of this.doors) door.setEnabled(rides);
     if (this.sill.isEnabled() !== docked) this.sill.setEnabled(docked);
     cage.at.set(...this.rail(cage.s)); cage.body.setNextKinematicTranslation(this.frame.out(cage.at.x, cage.at.y, cage.at.z, this.spare));
+    // Going up, he sinks into the floor by as much as it gains on him: it would strike him from below, and its edge hold him when he walks out.
+    const { hero } = this.stage;
+    if (hero.state === 'walking' && this.aboard && hero.character.grounded) { const low = this.spare.y + 0.012 - hero.character.at.y; if (low > 0.012 && low < 0.4) { hero.character.at.y += low; hero.character.nudge(); } }
     // The gate of the spillway falls outward, and is a ramp.
     if (this.is('crest') && this.falls < 1) { const before = this.falls; this.spin += dt * 3.4; this.falls = Math.min(1, this.falls + this.spin * dt); if (before < 1 && this.falls === 1) { sound.play('bang', this.at(EDGE + 1.5, 0, GATE.z), 0.8, 80, 0.6); this.cloud(this.at(EDGE + 1.6, 0.2, GATE.z), 24, 3); } }
     this.turned.setFromAxisAngle(this.other.set(0, 0, 1), -this.lies * this.falls); gateBody.setNextKinematicRotation(this.spun.copy(this.frame.quaternion).multiply(this.turned));
