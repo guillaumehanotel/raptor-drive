@@ -20,7 +20,7 @@ export function threads(mood: Mood, list: readonly { from: P3; to: number; wide:
       const seed = (x * 0.37 + z * 0.73 + n * 2.3) % 7, a = out + turn, c = Math.cos(a), s = -Math.sin(a), lip = place * wide, lx = Math.cos(out) * lip, lz = -Math.sin(out) * lip;
       ribbon(ROWS, seed, (t, side) => { const near = 1 - 0.55 * t, w = wide * share * (0.95 - 0.3 * t) * 0.5 * side * (turn ? 0.55 : 1); return [x + lx * near + c * w, y - tall * end * t, z + lz * near + s * w]; }, (t) => [tall * end * t, t * (end < 1 ? 1.25 : 1)]);
     }
-    for (const turn of [0, 1.05, 2.1]) { const c = Math.cos(out + turn), s = -Math.sin(out + turn), w = wide * 1.7; ribbon(3, turn, (t, side) => [x + c * w * side, to + 4.4 - 4.6 * t, z + s * w * side], (t) => [t, 2 + t]); }
+    for (const turn of [0, 1.05, 2.1]) { const c = Math.cos(out + turn), s = -Math.sin(out + turn), w = wide * 1.3; ribbon(3, turn, (t, side) => [x + c * w * side, to + 4.4 - 4.6 * t, z + s * w * side], (t) => [t, 2 + t]); }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));

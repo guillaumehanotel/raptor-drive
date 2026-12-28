@@ -52,7 +52,7 @@ export function cups(b: Builder): void {
 /** Water that falls from the rims, one from each cup, into a basin of the first ring; that of the highest feeds the falls of the forecourt. In the frame of the collector. */
 export const THREADS: readonly { from: P3; to: number; wide: number }[] = CUPS.map(({ x, y, z, r, yaw, lean }, k) => {
   const rim = r * 0.985, out = Math.hypot(x, z), land = 48.4, turn = k ? Math.acos((land * land - out * out - rim * rim) / (2 * out * rim)) * (k % 2 ? 1 : -1) : 0, a = k ? yaw + turn : COURT.yaw, up = r * 0.36 - Math.sin(lean) * r * Math.cos(turn);
-  return { from: [x + Math.sin(a) * rim, y + up - 0.5, z + Math.cos(a) * rim] as P3, to: k ? TERRACES[1].y + 0.95 : FOOT + 0.9, wide: k ? 1.9 : 2.3 };
+  return { from: [x + Math.sin(a) * rim, y + up - 0.5, z + Math.cos(a) * rim] as P3, to: k ? TERRACES[1].y + 0.95 : FOOT + 0.9, wide: k ? 2.8 : 3 };
 });
 
 /** Three rings of arcades, each on the shoulders of the other, with their balustrades, their basins and their cisterns. */

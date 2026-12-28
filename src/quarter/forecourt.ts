@@ -76,7 +76,7 @@ function arcades(b: Builder): void {
   const doors: [u: number, w: number, tall: number][] = [[-12.4, 2.7, 2.9], [-8.9, 2.3, 2.65], [-1.75, 1.7, 2.5], [1.75, 1.7, 2.5], [8.7, 3.0, 3.05], [12.7, 1.9, 2.5]];
   const holes: Opening[] = doors.map(([u, w, tall]) => ({ x: x(u), y: 0.05, flat: arch(w, tall) }));
   rampart(b, line, h, { thick: 1, holes, foot: 0.55, sink: 0.8, each: 4.3, cope: false, scars: 0.2 });
-  for (const [u, w, tall] of doors) onWall(b, line, x(u), 0.05, 0.02, () => { if (Math.abs(u) > 5) archStones(b, w, tall, w / 2, { tall: 0.3, deep: 0.3, out: 0.05, each: 0.44 }); b.at([0, 0, 0], 0, () => room(b, w + 0.7, h - 0.45, -0.95, 2.7, Math.abs(u) < 5 ? 0x6f5a4a : 0x9a6644)); });
+  for (const [u, w, tall] of doors) onWall(b, line, x(u), 0.05, 0.02, () => { if (Math.abs(u) > 5) archStones(b, w, tall, w / 2, { tall: 0.3, deep: 0.3, out: 0.05, each: 0.6 }); b.at([0, 0, 0], 0, () => room(b, w + 0.7, h - 0.45, -0.95, 2.7, Math.abs(u) < 5 ? 0x6f5a4a : 0x9a6644)); });
   const inside = (u: number, z: number, draw: () => void, turn = 0) => onWall(b, line, x(u), 0.1, z, draw, turn);
   // Jars that wait for their owners.
   inside(-12.4, -2.6, () => { for (const [dx, dz, r, j, c] of [[-0.95, 0, 0.42, 1.0, 0x3b4a9a], [0.05, -0.25, 0.46, 1.15, 0xa9553b], [0.98, 0.1, 0.38, 0.86, 0x3b4a9a], [-0.35, 0.75, 0.27, 0.6, 0xc08a52]] as const) b.at([dx, 0, dz], b.random() * 6, () => jar(b, r, j, c)); b.at([0, 2.35, 1.1], 0, () => lantern(b, 0.2, 1.1, 1.1, 6)); b.at([0, 1.72, -0.55], 0, () => shelf(b, 2.3, 0.34)); for (let k = 0; k < 5; k++) b.at([-0.9 + k * 0.45, 1.72, -0.36], 0, () => pot(b, b.between(0.1, 0.15), b.between(0.2, 0.3), b.pick([HUE.tile, HUE.water, 0xc9a36a]), 'none')); });
@@ -93,7 +93,7 @@ function arcades(b: Builder): void {
 /** The first terrace: its floor, its balustrade, shade and benches for whoever looks back at the street. */
 function terrace(b: Builder): void {
   const { half } = LOW, end = half * LOW.r + 0.4;
-  b.sheet((u, v) => { const a = -half - 0.012 + (half + 0.012) * 2 * u, r = HIGH.r - 0.3 + (LOW.r + 0.1 - HIGH.r + 0.3) * v; return [Math.sin(a) * r, LOW.y, Math.cos(a) * r]; }, 40, 8, 0.36, { color: 0xb98a72, kind: 'paving', wear: 0.05 });
+  b.sheet((u, v) => { const a = half + 0.012 - (half + 0.012) * 2 * u, r = HIGH.r - 0.3 + (LOW.r + 0.1 - HIGH.r + 0.3) * v; return [Math.sin(a) * r, LOW.y, Math.cos(a) * r]; }, 40, 8, 0.36, { color: 0xb98a72, kind: 'paving', wear: 0.05 });
   // A string of brick under the balustrade.
   const band = ring(LOW.r, -end, end, LOW.y - 0.3), long = band.long;
   for (const [from, to] of [[0, long / 2 - 6.75], [long / 2 - 3.85, long / 2 - 2.9], [long / 2 + 2.9, long / 2 + 3.85], [long / 2 + 6.75, long]]) {
@@ -118,7 +118,7 @@ function upper(b: Builder): void {
   const arches: [u: number, w: number, tall: number][] = [[-30, 2.6, 3.2], [-25, 2.2, 3], [-19.5, 2.9, 3.3], [-11, 3.1, 3.35], [-6.2, 2.1, 2.9], [6.2, 2.1, 2.9], [14.2, 2.9, 3.3], [21, 2.6, 3.1], [27, 2.4, 3.2]];
   const holes: Opening[] = [...arches.map(([u, w, tall]) => ({ x: x(u), y: 0.04, flat: arch(w, tall), deep: 1.75 })), { x: x(-14.9), y: 2.1, flat: round(0.62), deep: 0.6 }, { x: x(9.2), y: 1.0, flat: arch(0.7, 1.05), deep: 0.45 }, { x: x(10.5), y: 1.0, flat: arch(0.7, 1.05), deep: 0.45 }, { x: x(11.8), y: 1.3, flat: arch(0.7, 1.05), deep: 0.45 }, { x: x(0), y: 0.04, flat: rect(3.2, 0.1, 0, 0.05), deep: 0.1 }];
   rampart(b, line, h, { thick: 2, holes, foot: 0.5, sink: 0.7, cell: 0.22, each: 4.8, look: { ...PALE, color: 0xead2a4 }, seed: 11, scars: 0.3 });
-  for (const [u, w, tall] of arches) if (Math.abs(u) < 20) onWall(b, line, x(u), 0.04, 0.02, () => { archStones(b, w, tall, w / 2, { tall: 0.3, deep: 0.3, out: 0.05, each: 0.62 }); b.at([0, tall * 0.84, -0.9], 0, () => lantern(b, 0.1, 1.1, 1.1, 7)); b.at([0, 0, -1.72], 0, () => b.box(w + 0.1, tall, 0.06, { color: 0x7a4f38, wear: 0.3, ghost: true })); });
+  for (const [u, w, tall] of arches) if (Math.abs(u) < 20) onWall(b, line, x(u), 0.04, 0.02, () => { archStones(b, w, tall, w / 2, { tall: 0.3, deep: 0.3, out: 0.05, each: 0.7 }); b.at([0, tall * 0.84, -0.9], 0, () => lantern(b, 0.1, 1.1, 1.1, 7)); b.at([0, 0, -1.72], 0, () => b.box(w + 0.1, tall, 0.06, { color: 0x7a4f38, wear: 0.3, ghost: true })); });
   const inside = (u: number, z: number, draw: () => void) => onWall(b, line, x(u), 0.05, z, draw);
   inside(-11, -0.85, () => { trestle(b, 2.2, 0.6, 0.78); for (const dx of [-0.7, 0, 0.7]) b.at([dx, 0.8, 0], 0, () => pot(b, 0.17, 0.28, b.pick([HUE.water, HUE.tile]), 'herb')); });
   inside(6.2, -1.1, () => { for (const dx of [-0.5, 0.45]) b.at([dx, 0, 0], 0, () => jar(b, 0.4, 0.95, dx > 0 ? 0x3b4a9a : 0xb8623c)); });
@@ -127,9 +127,9 @@ function upper(b: Builder): void {
   for (const [u, w, long] of [[-4.55, 1.05, 2.5], [4.55, 1.05, 2.5], [-16.9, 1.2, 2.9], [17.2, 1.2, 2.9]]) onWall(b, line, x(u), h - 0.35, 0, () => flag(b, w, long));
   for (const u of [-8.6, 8.0]) onWall(b, line, x(u), 2.8, 0, () => sconce(b));
   // The second terrace and its balustrade, open where the bowl stands.
-  b.sheet((u, v) => { const a = -HIGH.half + HIGH.half * 2 * u, r = 53.6 + (HIGH.r - 0.1 - 53.6) * v; return [Math.sin(a) * r, HIGH.y + 0.05, Math.cos(a) * r]; }, 30, 1, 0.3, { color: 0xc09078, kind: 'paving' });
+  b.sheet((u, v) => { const a = HIGH.half - HIGH.half * 2 * u, r = 53.6 + (HIGH.r - 0.1 - 53.6) * v; return [Math.sin(a) * r, HIGH.y + 0.05, Math.cos(a) * r]; }, 30, 1, 0.3, { color: 0xc09078, kind: 'paving' });
   const edge = ring(HIGH.r - 0.5, -far, far, HIGH.y + 0.1), middle = edge.long / 2;
-  for (const [from, to] of [[middle - 18.5, middle - 2.6], [middle + 2.6, middle + 18.5]]) rail(b, beside(edge, 0, 0, from, to), { h: 0.82, bay: 1.2 });
+  for (const [from, to] of [[middle - 18.5, middle - 2.6], [middle + 2.6, middle + 18.5]]) rail(b, beside(edge, 0, 0, from, to), { h: 0.82, bay: 1.36 });
   const lumps = (from: number, to: number, flower: number) => { const list: { at: P3; r: number }[] = []; for (let u = from; u < to; u += 1.0) { const a = u / 60, r = 60 + b.between(-0.7, 0.25); list.push({ at: [Math.sin(a) * r, HIGH.y + b.between(0.35, 0.95), Math.cos(a) * r], r: b.between(0.5, 0.85) }); } mass(b, list, flower); };
   lumps(-29, -20, 0.5); lumps(-9.6, -7, 0.55); lumps(12.4, 16.5, 0.12); lumps(20, 31, 0.5);
   for (const [u, down] of [[-8.6, 2.4], [15.9, 3.0]]) onWall(b, line, x(u), h, 0.1, () => tress(b, [[0, 0.5, -0.2], [0.35, -0.3, 0.12], [0.1, -down * 0.5, 0.12], [0.3, -down, 0.12]], { r: 0.5 }));

@@ -29,11 +29,11 @@ export function coping(b: Builder, path: Path, { wide = 0.4, h = 0.16, each = 1.
   }
 }
 /** A balustrade of clay, pierced, under a round coping, a pier at each end. Seen from the street, not from the table beside it. */
-export function rail(b: Builder, path: Path, { h = 0.86, thick = 0.34, bay = 1.08, look = PALE, cap = COPE, ends = true }: { h?: number; thick?: number; bay?: number; look?: Look; cap?: Look; ends?: boolean } = {}): void {
+export function rail(b: Builder, path: Path, { h = 0.86, thick = 0.34, bay = 1.26, look = PALE, cap = COPE, ends = true }: { h?: number; thick?: number; bay?: number; look?: Look; cap?: Look; ends?: boolean } = {}): void {
   const count = Math.max(1, Math.round(path.long / bay)), step = path.long / count, under = h - 0.2, hole = prism(archway(step * 0.54, under * 0.74, 0, 0.12), -2, 2);
   for (let k = 0; k < count; k += 3) {
     const n = Math.min(3, count - k), holes = Array.from({ length: n }, (_, i) => hole.at((i + 0.5 - n / 2) * step, 0, 0));
-    b.clay(carve(0.05, box(n * step - 0.01, under + 0.3, thick, 0.03), ...holes.map((one) => one.at(0, 0.3, 0))).at((k + n / 2) * step, -0.3, 0).wobble(0.02, 0.9, k).bend(path), { ...look, color: tinted(b, look.color, 0.04) }, { cell: 0.12, error: 0.04, care: 0.4, bump: 0.12, floor: -0.25 });
+    b.clay(carve(0.05, box(n * step - 0.01, under + 0.3, thick, 0.03), ...holes.map((one) => one.at(0, 0.3, 0))).at((k + n / 2) * step, -0.3, 0).wobble(0.02, 0.9, k).bend(path), { ...look, color: tinted(b, look.color, 0.04) }, { cell: 0.12, error: 0.046, care: 0.4, bump: 0.12, floor: -0.25 });
   }
   const stones = Math.max(1, Math.round(path.long / 1.35)), run = path.long / stones, half = thick / 2 + 0.07;
   for (let k = 0; k < stones; k++) {
@@ -52,7 +52,7 @@ export function rampart(b: Builder, path: Path, h: number, { thick = 0.95, look 
     body = body.wobble(0.06, 2.3, seed + k).uneven(0.018, 0.5, seed + k, 2);
     const zones = [{ in: base as Shape, look: { color: HUE.foot, wear: 0.2 } as Look }];
     if (b.random() < scars && !near.length) { const gone = patch([mid + b.between(-1, 1), h * b.between(0.3, 0.8), 0], b.between(0.5, 1), 0.8, seed + k); body = peel(body, gone, 0.045); zones.unshift({ in: gone.bend(path), look: { color: HUE.foot, kind: 'brick', wear: 0.1 } }); }
-    b.clay(body.bend(path), look, { cell, error: 0.045, care: 0.5, bump: 0.12, zones });
+    b.clay(body.bend(path), look, { cell, error: 0.05, care: 0.5, bump: 0.12, zones });
   }
   if (cope) coping(b, beside(path, -thick / 2, h - 0.04), { wide: thick + 0.2, h: 0.17 });
 }
@@ -67,16 +67,22 @@ export function room(b: Builder, w: number, h: number, z: number, deep: number, 
 export function flight(b: Builder, path: Path, count: number, wide: number, rise: number, look: Look = PALE): void {
   const go = path.long / count, top = count * rise, half = wide / 2 + 0.36;
   const side = prism(outline([[0.05, -0.6], [path.long, -0.6], [path.long, top - 0.1], [go * 0.8, -0.02], [0.05, -0.05]]), -half, half, 0.05), nook = [half - 0.55, -half - 1].map((z) => prism({ box: [path.long * 0.72, -0.05, path.long * 0.72 + 1.1, 1.7], d: (x, y) => { const u = Math.abs(x - path.long * 0.72 - 0.55); return Math.max(y > 1.15 ? Math.hypot(u, y - 1.15) - 0.55 : u - 0.55, -0.05 - y); } }, z, z + 1.55));
-  b.clay(carve(0.06, side, ...nook).wobble(0.03, 1.8, 4).uneven(0.012, 0.5, 4, 2).bend(path), look, { cell: 0.14, error: 0.03, care: 0.6, zones: [{ in: box(path.long + 4, 3.4, 9).at(path.long / 2, -3, 0).uneven(0.08, 0.7, 7, 2).bend(path), look: { color: HUE.foot, wear: 0.2 } }] });
+  b.clay(carve(0.06, side, ...nook).wobble(0.03, 1.8, 4).uneven(0.012, 0.5, 4, 2).bend(path), look, { cell: 0.14, error: 0.034, care: 0.6, zones: [{ in: box(path.long + 4, 3.4, 9).at(path.long / 2, -3, 0).uneven(0.08, 0.7, 7, 2).bend(path), look: { color: HUE.foot, wear: 0.2 } }] });
+  const cuts = Array.from({ length: count }, () => wide * b.between(-0.14, 0.14));
   for (let k = 0; k < count; k++) for (const s of [-1, 1]) {
-    const cut = wide * b.between(-0.14, 0.14), long = wide / 2 - s * cut;
-    const { at, yaw } = path.spot((k + 0.5) * go);
+    // Two stones a step, and one joint between them.
+    const long = wide / 2 - s * cuts[k], { at, yaw } = path.spot((k + 0.5) * go);
     b.at([at[0], at[1] + k * rise, at[2]], yaw, () => b.at([-0.02, -0.1, (s * wide) / 2 - (s * long) / 2], 0, () => b.box(go + 0.08, rise + 0.1, long - 0.014, { ...COPE, color: tinted(b, 0xbd6a4d, 0.07), ghost: true, soft: true, bevel: 0.035 })));
   }
   // The feet meet a slope, not twenty edges.
   for (let k = 0; k < count; k++) { const { at, yaw } = path.spot((k + 0.5) * go); b.at([at[0], at[1] + (k + 1.1) * rise, at[2]], yaw - Math.PI / 2, () => b.stopPlate(wide + 0.1, Math.hypot(go, rise) * 1.03), -Math.PI / 2 + Math.atan2(rise, go)); }
+  // And the slope starts from under the paving: the street is not level across the foot of a flight.
+  {
+    const { at, yaw } = path.spot(0), from = [-0.7, -0.24], to = [go / 2, 1.1 * rise], x = (from[0] + to[0]) / 2, tilt = Math.atan2(to[1] - from[1], to[0] - from[0]);
+    b.at([at[0] + Math.cos(yaw) * x, at[1] + (from[1] + to[1]) / 2, at[2] - Math.sin(yaw) * x], yaw - Math.PI / 2, () => b.stopPlate(wide + 0.1, Math.hypot(to[0] - from[0], to[1] - from[1]) * 1.03), -Math.PI / 2 + tilt);
+  }
   const slope = (x: number) => Math.min(top, Math.max(0, x / go) * rise) + 0.04;
-  for (const s of [-1, 1]) rail(b, beside(path, s * (wide / 2 + 0.18), slope, 0.1, path.long), { h: 0.84, thick: 0.32, bay: 0.98, look });
+  for (const s of [-1, 1]) rail(b, beside(path, s * (wide / 2 + 0.18), slope, 0.1, path.long), { h: 0.84, thick: 0.32, bay: 1.06, look });
 }
 /** Water over a lip, from the origin toward +z: one skin with folds that open as they fall, foam below. What tears it in strands and slides down them is in the wall material: water with `wear` 1. */
 export function veil(b: Builder, wide: number, drop: number, out = 0.5): void {

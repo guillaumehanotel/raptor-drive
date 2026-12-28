@@ -4,7 +4,7 @@ import type { Packed } from '../architecture/clay/pack';
 import { Model } from '../architecture/model';
 
 /** m up to which each of the three models is drawn, the second less far for what is small; the shadows only reach the first two. */
-const REACH = [20, 76] as const, SMALL = 5, SOON = 58, SHADED = 60;
+const REACH = [20, 72] as const, SMALL = 5, SOON = 52, SHADED = 60;
 interface Kind { places: Float32Array; middle: THREE.Vector3; radius: number; levels: THREE.InstancedMesh[][] }
 const frustum = new THREE.Frustum(), view = new THREE.Matrix4(), ball = new THREE.Sphere();
 
@@ -50,8 +50,10 @@ export class Throng {
       for (let k = 0; k < places.length; k += 16) {
         const x = places[k + 12], y = places[k + 13] + middle.y, z = places[k + 14], away = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
         ball.center.set(x, y, z); ball.radius = radius;
-        if (away > SHADED && (!frustum.intersectsSphere(ball) || this.hidden?.(eye, x, z))) continue;
-        const near = away - radius * 0.6, level = near < REACH[0] ? 0 : near < last ? 1 : 2;
+        const unseen = !frustum.intersectsSphere(ball) || !!this.hidden?.(eye, x, z);
+        if (away > SHADED && unseen) continue;
+        // Out of sight, only its shadow may show: the second model casts the same one.
+        const near = away - radius * 0.6, level = near < REACH[0] && !unseen ? 0 : near < last ? 1 : 2;
         for (const mesh of levels[level]) { const to = mesh.instanceMatrix.array, at = mesh.count++ * 16; for (let c = 0; c < 16; c++) to[at + c] = places[k + c]; }
       }
       for (const parts of levels) for (const mesh of parts) {
