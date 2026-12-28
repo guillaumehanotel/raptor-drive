@@ -37,7 +37,7 @@ export async function open(): Promise<void> {
   standing.show(state);
   stage.world.step();
   // From far away the depth has not enough steps for what lies flat.
-  stage.add({ update() { standing.watch(stage.camera.position, stage.camera.position.y - city.land.height(stage.camera.position.x, stage.camera.position.z)); const near = stage.mode === 'orbit' ? Math.max(0.2, stage.orbit.distance * 0.02) : 0.2; if (Math.abs(near - stage.camera.near) > 0.05 * near) { stage.camera.near = near; stage.camera.far = stage.mode === 'orbit' ? 9000 : 4500; stage.camera.updateProjectionMatrix(); } } });
+  stage.add({ update() { standing.watch(stage.camera.position, stage.camera.position.y - city.land.height(stage.camera.position.x, stage.camera.position.z), stage.mode === 'orbit' ? stage.orbit.target : stage.focus); stage.vehicle.body.visible = stage.mode !== 'orbit' || stage.orbit.distance < 260; const near = stage.mode === 'orbit' ? Math.max(0.2, stage.orbit.distance * 0.02) : 0.2; if (Math.abs(near - stage.camera.near) > 0.05 * near) { stage.camera.near = near; stage.camera.far = stage.mode === 'orbit' ? 9000 : 4500; stage.camera.updateProjectionMatrix(); } } });
   const level = (x: number, z: number) => city.deck?.(x, z, 1e4) ?? city.land.height(x, z);
   // A road over the void: the vehicle goes on the road, not on what is under it.
   const settle = ([x, z, heading]: readonly [number, number, number, ...unknown[]]) => { const { vehicle } = stage; vehicle.deliver(x, z, heading, level(x, z)); vehicle.capture(); vehicle.capture(); vehicle.sync(1); };

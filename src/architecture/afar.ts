@@ -94,12 +94,15 @@ export function mesa(b: Builder, r: number, h: number, look: { sides?: number; r
   const { sides = 48, rows = 9, talus = 0.3 } = look, p = b.between(0, 9), q = b.between(0, 9), form = beds(b, rows, talus), tints = Array.from({ length: rows }, () => b.pick(SANDSTONE));
   tints.push(tints[rows - 1]);
   const wave = (a: number, up: number) => 1 + 0.17 * Math.sin(a * 2 + p) + 0.1 * Math.sin(a * 5 + q) + 0.05 * Math.sin(a * 11 + p * 2) + (0.045 - 0.02 * up) * Math.abs(Math.sin(a * 13 + q + up)) + 0.03 * Math.sin(a * 23 + p + up * 2);
+  const first = b.solid.index.length, faces = sides * rows * 4 * 6;
   b.sheet((u, v) => {
     const a = -u * Math.PI * 2;
     if (v > 0.985) return [0, h * 1.01, 0];
     const [up, back, bed] = form(v / 0.97), own = r * wave(a, up) * (1.62 - 0.72 * back + 0.02 * Math.sin(a * 7 + bed * 2.1));
     return [Math.sin(a) * own, up * h, Math.cos(a) * own];
   }, sides, rows * 4, 0.5, { color: SANDSTONE[0], kind: 'stone', wear: -0.1 }, undefined, (_, v) => tints[Math.min(rows, Math.floor((v / 0.97) * rows))]);
+  // Nobody goes inside.
+  if (!b.far) b.solid.index.splice(first, faces);
 }
 /** The leaves of an agave from before, as tall as a house. */
 export function giantAgave(b: Builder, size: number): void {
