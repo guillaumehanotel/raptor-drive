@@ -66,7 +66,7 @@ export const STREET: Record<string, (b: Builder) => void> = {
     // Foot bridges to the doors of the right side: two planks, or one stone.
     for (const [s, wide] of [[46.6, 1.1], [54, 1.0], [60.6, 0.9], [68, 2.2], [79, 2.2], [88, 1.6], [98, 1.6], [109.6, 1.2]]) on(b, s, CANAL.axis, () => { for (let k = 0; k < Math.round(wide / 0.3); k++) b.at([0, 0.09, (k + 0.5) * 0.3 - wide / 2], 0, () => timber(b, [-1.95, 0, 0], [1.95, 0, 0], 0.27, 0.1, { color: 0x8b6a4a, kind: 'wood', wear: 0.3 })); for (const z of [-wide / 2 - 0.05, wide / 2 + 0.05]) timber(b, [-1.9, -0.06, z], [1.9, -0.06, z], 0.12, 0.16, { color: HUE.dark, kind: 'wood', ghost: true }); });
     // From the square up to the market.
-    on(b, 82.05, -10.4, () => stairs(b, 4, 2.6, { rise: 0.2, go: 0.34, wall: 0 }), Math.PI);
+    on(b, 82.05, -10.4, () => stairs(b, 4, 2.6, { rise: 0.24, go: 0.34, wall: 0 }), Math.PI);
     for (const [s, off, r] of [[41.2, 4.9, 0.3], [41.9, 5.3, 0.2], [62.6, 4.3, 0.26], [100.9, 5.6, 0.3], [43.2, -3.0, 0.24], [64.2, -3.0, 0.28], [64.9, -3.05, 0.2], [82.6, -3.0, 0.3], [122.4, 6.6, 0.34]]) on(b, s, off, () => pot(b, r, r * 1.75, b.pick([HUE.tile, 0x9c5a3a, HUE.water]), b.pick(['agave', 'herb', 'flower'] as const)), b.random() * 6);
   },
   // --- The alley of twenty-two steps between the depot and the post
