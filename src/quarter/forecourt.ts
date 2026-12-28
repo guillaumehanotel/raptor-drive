@@ -1,7 +1,7 @@
 import { box, carve, cylinder, lathe, outline, Path, rule, type Flat, type Shape } from '../architecture/clay/sdf';
 import { archway, ground, rect, round, tinted } from '../architecture/clay/masonry';
 import type { Builder, Look, P2, P3 } from '../architecture/mesh';
-import { awning, banner, basket, crate, flange, foliage, HUE, lantern, main, pot, sack, sail, shelf, timber } from './fittings';
+import { awning, banner, basket, crate, flange, foliage, HUE, lantern, main, pot, sack, sail, shelf, timber, towel } from './fittings';
 import * as THREE from 'three';
 import { archStones, child, footBath } from './parts-C';
 import { bench } from './parts-b';
@@ -170,8 +170,18 @@ function sides(b: Builder): void {
   const [r0, r1] = [right.long - 13.5, right.long - 3], up = (x: number, z: number, y: number): P3 => { const { at: [u, , r], yaw } = right.spot(x); return [u + Math.sin(yaw) * z, 19.4 + level(right, x) + y, r + Math.cos(yaw) * z]; };
   sail(b, [up(r0, 0.1, 3.75), up(r1, 0.1, 4.05), up(r1 - 0.4, 4.1, 2.7), up(r0 + 0.7, 4.3, 3.0)], 0xe9c98a, 0.75);
   for (const [x, z, y] of [[r1 - 0.4, 4.1, 2.8], [r0 + 0.7, 4.3, 3.1]]) onWall(b, right, x, level(right, x), z, () => timber(b, [0, 0, 0], [0.05, y, 0], 0.13));
-  onWall(b, right, (r0 + r1) / 2 + 1.4, level(right, (r0 + r1) / 2) + 0.03, 0.42, () => { bench(b, 3.4, 0.46, 0.46); });
-  onWall(b, right, (r0 + r1) / 2 - 2.6, level(right, (r0 + r1) / 2 - 2.6) + 0.03, 1.2, () => { trestle(b, 1.5, 0.8, 0.66); for (const s of [-1, 1]) b.at([s * 1.0, 0, 0.1], 0, () => stool(b)); });
+  // The bath of the road, the one that is free: a bench of tiles, a long trough, towels, jars of clean water, a lamp for the late ones.
+  const bath = (r0 + r1) / 2 + 1.4, wash = (dx: number, z: number, draw: () => void, y = 0, turn = 0) => onWall(b, right, bath + dx, level(right, bath) + 0.03 + y, z, draw, turn);
+  wash(0, 0.4, () => {
+    b.box(5.2, 0.44, 0.62, { color: 0xe6cf9f, wear: 0.15, bevel: 0.05 }); b.at([0, 0.44, 0.02], 0, () => b.box(5.3, 0.06, 0.7, { color: HUE.foot, kind: 'terracotta', wear: 0.15, bevel: 0.03 }));
+    for (let k = 0; k < 17; k++) for (const y of [0.07, 0.25]) b.at([-2.4 + k * 0.3, y, 0.32], 0, () => b.box(0.17, 0.16, 0.02, { color: (k + (y > 0.1 ? 1 : 0)) % 2 ? 0x3f8f9a : HUE.ivory, kind: 'terracotta', bevel: 0.01, ghost: true, fine: true }), 0, 0);
+  });
+  wash(0, 0.86, () => footBath(b, 5, 0.8, 0.34));
+  wash(-2.1, 0.12, () => { main(b, [[0, 1.6, -0.1], [0, 1.6, 0.16], [0, 1.15, 0.16], [0, 1.15, 1.05], [0, 0.95, 1.05]], 0.075, { every: 4 }); b.at([0, 0.93, 1.05], 0, () => veil(b, 0.16, 0.66, 0.02)); });
+  for (const [dx, c, d] of [[-0.8, HUE.linen, HUE.red], [-0.3, 0xd9a24a, HUE.ivory], [1.5, HUE.linen, 0x3f8f9a], [2.0, HUE.red, HUE.ivory]] as const) wash(dx, 0.1, () => { b.lathe([[0.03, -0.02], [0.03, 0.05], [0, 0.06]], 6, { color: HUE.wood, kind: 'wood', ghost: true }); b.at([0, 0, 0.03], 0, () => towel(b, 0.42, 0.72, c, d)); }, 1.75);
+  for (const [dx, z, r, j, c] of [[3.1, 0.5, 0.36, 0.86, 0x3b4a9a], [3.75, 0.75, 0.29, 0.62, 0xb8623c], [-3.1, 0.55, 0.33, 0.78, 0xa9553b]] as const) wash(dx, z, () => jar(b, r, j, c), 0, b.random() * 6);
+  wash(-2.95, 1.5, () => { stool(b); b.at([0, 0.42, 0], 0, () => basket(b, 0.17, 0.16)); });
+  wash(0.7, 2.2, () => lantern(b, 0.55, 1.25, 1.25, 8), 2.95); wash(0.7, 0.3, () => timber(b, [0, 0, -0.3], [0, 0.1, 2.05], 0.07), 2.95);
   onWall(b, right, 6.2, 1.72, -0.28, () => { b.at([0, 0, 0], 0, () => pot(b, 0.3, 0.6, HUE.water, 'none')); b.at([0.36, 0, 0.12], 0, () => b.lathe([[0.05, 0], [0.05, 0.1], [0.015, 0.12], [0, 0.15]], 8, { color: HUE.light, kind: 'lamp', glow: 0.7, ghost: true })); });
   onWall(b, right, 8.4, 1.92, -0.25, () => child(b, { mood: 'asleep', r: 0.16, scarf: HUE.red }));
   for (const x of [3.3, right.long - 2]) onWall(b, right, x, h - 0.3, 0, () => flag(b, 1.05, 2.4));

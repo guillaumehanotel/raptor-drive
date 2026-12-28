@@ -8,7 +8,7 @@ import { crown, GREENS } from './trees';
 export const PALE: Look = { color: 0xe8d3ab, wear: 0.12 }, COPE: Look = { color: HUE.foot, kind: 'terracotta', wear: 0.14 };
 /** m along the wall, m over its foot. Without `deep` it goes through. */
 export interface Opening { x: number; y?: number; flat: Flat; deep?: number }
-interface Wall { thick?: number; look?: Look; /** m, its painted foot. */ foot?: number; holes?: readonly Opening[]; cope?: boolean; /** m, how far down it goes. */ sink?: number; cell?: number; each?: number; seed?: number; scars?: number }
+interface Wall { thick?: number; look?: Look; /** m, its painted foot. */ foot?: number; holes?: readonly Opening[]; cope?: boolean; /** m, how far down it goes. */ sink?: number; cell?: number; each?: number; seed?: number; scars?: number; /** What lies on it. */ top?: Look }
 
 /** In the frame of a wall that follows a path: x along it, y over it, z out of its face. */
 export function onWall(b: Builder, path: Path, x: number, y: number, z: number, draw: () => void, turn = 0): void {
@@ -43,7 +43,7 @@ export function rail(b: Builder, path: Path, { h = 0.86, thick = 0.34, bay = 1.2
   if (ends) for (const s of [0, path.long]) { const { at, yaw } = path.spot(s); b.at([at[0], at[1] - 0.3, at[2]], yaw, () => { b.clay(box(0.56, h + 0.32, thick + 0.2, 0.07).uneven(0.012, 0.3, 5, 2), look, { cell: 0.1, error: 0.012 }); b.at([0, h + 0.3, 0], 0, () => b.clay(box(0.7, 0.17, thick + 0.32, 0.06).uneven(0.012, 0.3, 8, 2), cap, { cell: 0.09, error: 0.011 })); }); }
 }
 /** A thick wall along a path, its face on the left of it at z = 0, `h` m over it. */
-export function rampart(b: Builder, path: Path, h: number, { thick = 0.95, look = PALE, foot = 0.42, holes = [], cope = true, sink = 1, cell = 0.2, each = 4.6, seed = 3, scars = 0.35 }: Wall = {}): void {
+export function rampart(b: Builder, path: Path, h: number, { thick = 0.95, look = PALE, foot = 0.42, holes = [], cope = true, sink = 1, cell = 0.2, each = 4.6, seed = 3, scars = 0.35, top = COPE }: Wall = {}): void {
   const count = Math.max(1, Math.round(path.long / each)), step = path.long / count, base = box(path.long + 3, foot + 3, thick * 2 + 4).at(path.long / 2, -3, 0).uneven(0.1, 0.8, seed, 2).bend(path);
   for (let k = 0; k < count; k++) {
     const mid = (k + 0.5) * step, near = holes.filter(({ x, flat }) => x + flat.box[2] > mid - step / 2 - 0.4 && x + flat.box[0] < mid + step / 2 + 0.4);
@@ -54,7 +54,7 @@ export function rampart(b: Builder, path: Path, h: number, { thick = 0.95, look 
     if (b.random() < scars && !near.length) { const gone = patch([mid + b.between(-1, 1), h * b.between(0.3, 0.8), 0], b.between(0.5, 1), 0.8, seed + k); body = peel(body, gone, 0.045); zones.unshift({ in: gone.bend(path), look: { color: HUE.foot, kind: 'brick', wear: 0.1 } }); }
     b.clay(body.bend(path), look, { cell, error: 0.05, care: 0.5, bump: 0.12, zones });
   }
-  if (cope) coping(b, beside(path, -thick / 2, h - 0.04), { wide: thick + 0.2, h: 0.17 });
+  if (cope) coping(b, beside(path, -thick / 2, h - 0.04), { wide: thick + 0.2, h: 0.17, look: top });
 }
 /** The room behind an opening: a floor of nothing, three walls, a ceiling. `z`: where it starts, behind the wall. */
 export function room(b: Builder, w: number, h: number, z: number, deep: number, color = 0x9a6644): void {

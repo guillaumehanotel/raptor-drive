@@ -59,13 +59,15 @@ export const STREET: Record<string, (b: Builder) => void> = {
       b.at(spot(mid, CANAL.near + 0.75 + b.between(-0.04, 0.04), streetLevel(mid) + 0.012), WAY.heading(mid) + b.between(-0.035, 0.035), () => {
         // Two of them went to make a roof. Planks do.
         if (k === 4 || k === 11) { const n = Math.round(long / 0.24); for (let i = 0; i < n; i++) b.at([b.between(-0.05, 0.05), 0.02, ((i + 0.5) / n - 0.5) * long], b.between(-0.02, 0.02), () => b.box(wide + b.between(-0.1, 0.12), 0.05, long / n - 0.016, { color: b.pick([0xb08a5e, 0x9c7650, 0xbf9a6c]), kind: 'wood', wear: 0.25, bevel: 0.012, soft: true })); return; }
-        const waves = Math.round(long / 0.1), red = k % 5 === 2, lift = k % 6 === 3 ? 0.07 : 0, base = new THREE.Color(red ? 0xa8573f : b.pick([0xb3aca3, 0xa8a49b, 0xbdb3a2])), rust = new THREE.Color(red ? 0x86402e : 0xa8603f), seed = b.random() * 40;
+        const waves = Math.round(long / 0.1), red = k % 5 === 2, lift = k % 6 === 3 ? 0.07 : 0, base = new THREE.Color(red ? 0xa8573f : b.pick([0x8f7a6c, 0x9a8474, 0x86725f])), rust = new THREE.Color(red ? 0x86402e : 0xa8603f), seed = b.random() * 40;
         b.sheet((u, v) => [(0.5 - u) * wide, 0.014 + 0.014 * Math.cos(v * waves * Math.PI * 2) + lift * Math.max(0, u - 0.7) ** 2 * 11 * (1 - v), (v - 0.5) * (long + 0.05)], 8, waves * 6, 0.008, { color: 0xffffff, kind: 'metal', wear: 0.12 }, undefined,
           (u, v) => { const edge = Math.min(u, 1 - u) * 5, spots = fbm(u * 5 + seed, v * 3 + seed, 3, 71) * 0.9 + 0.35; return base.clone().lerp(rust, smoothstep(0.35, 0.8, spots + 0.45 * Math.max(0, 1 - edge))).getHex(); });
         for (const x of [-wide / 2 + 0.1, wide / 2 - 0.1]) for (const z of [-long / 2 + 0.1, long / 2 - 0.1]) b.at([x, 0.026, z], 0, () => b.lathe([[0.034, 0], [0.026, 0.014], [0, 0.018]], 7, { color: HUE.iron, kind: 'metal', ghost: true, fine: true }));
       }, b.between(-0.006, 0.006), b.between(-0.012, 0.012));
       s += long;
     }
+    // A timber on each side holds them down and hides their teeth.
+    for (const off of [CANAL.near - 0.16, CANAL.near + 1.66]) for (let from = COVERED[0]; from < COVERED[1] - 0.2;) { const length = Math.min(b.between(1.5, 2.3), COVERED[1] - from), mid = from + length / 2; b.at(spot(mid, off + b.between(-0.015, 0.015), streetLevel(mid) - 0.03), WAY.heading(mid), () => b.box(0.2, 0.1, length - 0.02, { color: b.pick([0x8b6a4a, 0x7a5a40, 0x9c7650]), kind: 'wood', wear: 0.3, bevel: 0.02, ghost: true })); from += length; }
   },
   // --- What the feet and the wheels meet
   things(b) {
@@ -73,12 +75,12 @@ export const STREET: Record<string, (b: Builder) => void> = {
     const line = (s: number, off: number, y: number): P3 => spot(s, off, streetLevel(s) + y);
     main(b, [line(22.8, 5.1, 3.7), line(29.6, 4.75, 3.7), line(29.6, 4.75, 2.9), line(31.4, 4.6, 2.9)], 0.17, { every: 3 });
     b.at(line(27.4, 4.9, 3.7), WAY.heading(27.4) - Math.PI / 2, () => valve(b, 0.3, 0.3));
-    for (const [s, off] of [[45.6, 3.9], [57, 3.5], [86.5, 6.6], [106, 3.8], [120.5, 5.2]]) on(b, s, off, () => post(b));
+    for (const [s, off] of [[45.6, 3.9], [57, 3.5], [86.5, 6.6], [106, 3.8], [120.5, 5.2], [51.5, -2.95], [63.3, -2.95], [76.6, -2.95], [94, -2.95], [113, -2.95]]) on(b, s, off, () => post(b), off < 0 ? Math.PI : 0);
     // Foot bridges to the doors of the right side: two planks, or one stone.
     for (const [s, wide] of [[46.6, 1.1], [54, 1.0], [60.6, 0.9], [68, 2.2], [79, 2.2], [88, 1.6], [98, 1.6], [109.6, 1.2]]) on(b, s, CANAL.axis, () => { for (let k = 0; k < Math.round(wide / 0.3); k++) b.at([0, 0.09, (k + 0.5) * 0.3 - wide / 2], 0, () => timber(b, [-1.95, 0, 0], [1.95, 0, 0], 0.27, 0.1, { color: 0x8b6a4a, kind: 'wood', wear: 0.3 })); for (const z of [-wide / 2 - 0.05, wide / 2 + 0.05]) timber(b, [-1.9, -0.06, z], [1.9, -0.06, z], 0.12, 0.16, { color: HUE.dark, kind: 'wood', ghost: true }); });
     // From the square up to the market.
     on(b, 81.7, -10.4, () => stairs(b, 5, 2.6, { rise: 0.2, go: 0.34, wall: 0 }), Math.PI);
-    for (const [s, off, r] of [[41.2, 4.9, 0.3], [41.9, 5.3, 0.2], [62.6, 4.3, 0.26], [100.9, 5.6, 0.3], [43.2, -3.0, 0.24], [64.2, -3.0, 0.28], [64.9, -3.05, 0.2], [82.6, -3.0, 0.3], [122.4, 6.6, 0.34]]) on(b, s, off, () => pot(b, r, r * 1.75, b.pick([HUE.tile, 0x9c5a3a, HUE.water]), b.pick(['agave', 'herb', 'flower'] as const)), b.random() * 6);
+    for (const [s, off, r] of [[41.2, 4.9, 0.3], [62.6, 4.3, 0.26], [100.9, 5.6, 0.3], [43.2, -3.0, 0.24], [64.2, -3.0, 0.28], [82.6, -3.0, 0.3], [122.4, 6.6, 0.34]]) on(b, s, off, () => pot(b, r, r * 1.75, b.pick([HUE.tile, 0x9c5a3a, HUE.water]), b.pick(['agave', 'herb', 'flower'] as const)), b.random() * 6);
   },
   // --- The alley of twenty-two steps between the depot and the post
   alley(b) {
@@ -102,7 +104,7 @@ Object.assign(STREET, {
       for (const [a, c] of [[0, 3], [1, 2]]) b.tube(rope(four[a], four[c], 0.02), 0.022, 5, hemp);
     }
     // Strings of petals and lanterns, from house to house.
-    for (const [s, left, high, right, low] of [[42.6, 5.6, 5.2, -8.4, 4.2], [58.4, 4.9, 6.2, -8.6, 3.9], [101.4, 5.6, 5.6, -8.4, 4.8], [114, 6.8, 5.2, -8.2, 5]] as const) {
+    for (const [s, left, high, right, low] of [[42.6, 5.6, 5.2, -8.4, 4.2], [114, 6.8, 5.2, -8.2, 5]] as const) {
       const line = rope(up(s, left, high), up(s + 1.4, right, low), 0.8);
       b.tube(line, 0.016, 5, hemp);
       for (let k = 1; k < 16; k++) {
@@ -112,7 +114,7 @@ Object.assign(STREET, {
         b.at([x, y, z], WAY.heading(s), () => b.sheet((u, v) => { const w = 0.17 * Math.sin(Math.PI * Math.min(1, 0.35 + v * 0.65)) ** 0.7; return [(u - 0.5) * 2 * w, -0.4 * v, lean * v * v * 0.5 + 0.03 * Math.sin(u * 5)]; }, 3, 5, 0.012, { color, kind: 'cloth', ghost: true }));
       }
     }
-    for (const [s, off, h, r] of [[56.2, -2.75, 4.7, 1.5], [98.4, 5.3, 4.9, 1.6], [122.9, 5.5, 4.4, 1.4]]) on(b, s, off, () => plane(b, h, r), b.random() * 6);
+    for (const [s, off, h, r] of [[56.2, -2.85, 5.3, 1.15], [98.4, 5.3, 4.9, 1.6], [122.9, 5.5, 4.4, 1.4]]) on(b, s, off, () => plane(b, h, r), b.random() * 6);
   },
   // --- A house stands flat in a street that climbs: the stone that holds its threshold
   sills(b: Builder) {

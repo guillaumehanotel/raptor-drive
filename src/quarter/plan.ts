@@ -30,6 +30,8 @@ export const BANKS: { left: readonly Bank[]; right: readonly Bank[] } = {
 };
 /** Steps cut in the first high wall, up to the lane of the gardens: from where to where, how deep. */
 export const CUT = { s0: 143.6, s1: 146.4, off: 12.2, h: 2.7 } as const;
+/** The room of the cobbler, dug under the garden on the other side: from where to where, how deep. */
+export const DEN = { s0: 134.8, s1: 138.4, off: 15.9 } as const;
 /** The forecourt and the terraces over it, about the foot of the tower. `yaw`: the way they look. `low`, `high`: the front of each, m from the tower, and its floor. `half`: rad, how far they go on each side. */
 export const COURT = { yaw: Math.PI - 0.149, off: 13.3, low: { r: 66, back: 62.2, y: 24.18, half: 0.225 }, high: { r: 60, y: 29.05, half: 0.6 } } as const;
 export const SQUARE = { s0: 64.5, s1: 82.5, deep: 27 } as const;
@@ -97,7 +99,7 @@ function held(s: number, off: number): { deep: number; top: number } {
   const side = Math.abs(off), level = streetLevel(s);
   let deep = Infinity, near = Infinity, top = COURT.low.y - 0.12;
   const room = (a: number, c: number, out: number) => { const u = Math.max(a - s, s - c), v = side - out; return u > 0 && v > 0 ? Math.hypot(u, v) : Math.max(u, v); };
-  deep = Math.min(room(-1e3, CLIMB.s0, off > 0 ? 6.8 : 9.3), room(CLIMB.s1 - 0.4, 1e3, COURT.off), off > 0 ? room(CUT.s0, CUT.s1, CUT.off) : Infinity);
+  deep = Math.min(room(-1e3, CLIMB.s0, off > 0 ? 6.8 : 9.3), room(CLIMB.s1 - 0.4, 1e3, COURT.off), off > 0 ? room(CUT.s0, CUT.s1, CUT.off) : room(DEN.s0, DEN.s1, DEN.off));
   for (const { s0, s1, off: out, h } of off > 0 ? BANKS.left : BANKS.right) {
     deep = Math.min(deep, room(s0, s1, out));
     const gap = Math.max(s0 - s, s - s1);

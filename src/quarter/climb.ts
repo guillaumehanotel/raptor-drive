@@ -1,16 +1,15 @@
 import { box, archway, carve, Path, rect } from '../architecture/clay/sdf';
 import { stairs, STONE, tinted } from '../architecture/clay/masonry';
-import type { Builder, P3 } from '../architecture/mesh';
-import { banner, basket, crate, flange, foliage, HUE, lantern, main, pot, sail, timber } from './fittings';
+import type { Builder, Look, P3 } from '../architecture/mesh';
+import { banner, basket, crate, flange, foliage, HUE, lantern, main, pot, sack, sail, shelf, timber } from './fittings';
 import * as THREE from 'three';
 import { forecourt } from './forecourt';
 import { rope, table } from './parts-a';
 import { bench } from './parts-b';
-import { child, footBath } from './parts-C';
-import { tap } from './parts-d';
-import { pile, stool, tool, watering } from './parts-e';
+import { archStones, child, footBath, handcart } from './parts-C';
+import { boot, boots, pile, stool, tool, trestle, watering } from './parts-e';
 import { BANKS, CANAL, COURT, CUT, streetLevel, waterLevel, type Bank } from './plan';
-import { beside, citrus, coping, COPE, jar, mass, onWall, PALE, rampart, tress, veil, type Opening } from './ramparts';
+import { beside, citrus, coping, COPE, flight, jar, mass, onWall, PALE, rampart, room, tress, veil, type Opening } from './ramparts';
 import { post } from './square';
 import { on, spot } from './street';
 
@@ -20,6 +19,8 @@ function bankOf(side: number, { s0, s1, off }: Bank): { path: Path; at: (s: numb
   const n = Math.ceil((s1 - s0) / 0.5), list = Array.from({ length: n + 1 }, (_, k) => { const s = s0 + ((s1 - s0) * k) / n; return spot(s, side * off, streetLevel(s)); }), path = new Path(side > 0 ? list : list.reverse());
   return { path, at: (s) => (path.long * (side > 0 ? s - s0 : s1 - s)) / (s1 - s0) };
 }
+/** The back of a wall nobody has tiled. */
+const BARE: Look = { color: 0xd3bc92, kind: 'stone', wear: 0.25 };
 const TINT = [0xe2b77f, 0xe8d3ab, 0xdcae74, 0xe6cf9f, 0xe4bf8c] as const;
 
 /** The climb: walls of every height, what is kept in their hollows, and the water that comes down to the canal. */
@@ -27,7 +28,8 @@ export function climb(b: Builder): void {
   walls(b);
   lemons(b); beans(b); rest(b);
   stream(b);
-  for (const [s, off] of [[127.4, 5.9], [142.6, 6.2], [160.4, 6.6], [135.2, -7.4], [166, -8.9]]) on(b, s, off, () => post(b), off < 0 ? Math.PI : 0);
+  for (const [s, off] of [[127.4, 5.9], [142.6, 6.2], [160.4, 6.6], [135.2, -7.4], [166, -8.9], [147.2, -2.95], [174.6, 4.6]]) on(b, s, off, () => post(b), off < 0 ? Math.PI : 0);
+  den(b); wayside(b); garlands(b);
   forecourt(b);
 }
 function walls(b: Builder): void {
@@ -35,13 +37,13 @@ function walls(b: Builder): void {
   // What is cut in each: never a row of the same.
   const cuts: Record<string, [number, Omit<Opening, 'x'>][]> = {
     '1:0': [niche(127.6, 1.0, 1.0, 1.35)], '1:2': [[(CUT.s0 + CUT.s1) / 2, { y: 0, flat: rect(CUT.s1 - CUT.s0 - 0.1, 9, 0, 4.4) }]], '1:4': [niche(161.4, 0.75, 1.5, 1.9), niche(165.6, 1.5, 0.75, 0.95)],
-    '-1:0': [niche(129, 0.85, 0.9, 1.1)], '-1:1': [], '-1:2': [niche(147.6, 1.0, 0.62, 0.8), niche(148.8, 1.3, 0.62, 0.8), niche(150, 1.05, 0.62, 0.8), niche(154.4, 0.7, 1.4, 1.8)],
+    '-1:0': [niche(129, 0.85, 0.9, 1.1)], '-1:1': [[136.6, { y: 0.02, flat: archway(2.5, 2.65) }]], '-1:2': [niche(147.6, 1.0, 0.62, 0.8), niche(148.8, 1.3, 0.62, 0.8), niche(150, 1.05, 0.62, 0.8)],
   };
   for (const side of [1, -1]) {
     const list = side > 0 ? BANKS.left : BANKS.right;
     list.forEach((bank, k) => {
       const { path, at } = bankOf(side, bank), look = { ...PALE, color: TINT[(k + (side > 0 ? 0 : 3)) % 5] };
-      rampart(b, path, bank.h, { look, seed: k * 7 + side, holes: (cuts[`${side}:${k}`] ?? []).map(([s, hole]) => ({ x: at(s), ...hole })), cope: !(side > 0 && k === 2), foot: 0.38 + 0.1 * (k % 2) });
+      rampart(b, path, bank.h, { look, seed: k * 7 + side, holes: (cuts[`${side}:${k}`] ?? []).map(([s, hole]) => ({ x: at(s), ...hole })), cope: !(side > 0 && k === 2), top: (k + (side > 0 ? 1 : 0)) % 2 ? undefined : BARE, foot: 0.38 + 0.1 * (k % 2) });
       if (side > 0 && k === 2) for (const [from, to] of [[bank.s0, CUT.s0 - 0.1], [CUT.s1 + 0.1, bank.s1]]) coping(b, beside(path, -0.48, bank.h - 0.04, at(from), at(to)), { wide: 1.15, h: 0.17, each: 0.8, look: COPE });
       // Where the next one stands back, or comes forward, a wall turns the corner.
       const next = list[k + 1] ?? { off: COURT.off, h: COURT.low.y - streetLevel(bank.s1), s0: bank.s1 }, deep = next.off > bank.off, [near, far] = deep ? [bank, next] : [next, bank], s = bank.s1, high = near.h;
@@ -62,8 +64,7 @@ function walls(b: Builder): void {
   wall(1, 4, 167.5, 3.3, 0, () => banner(b, 1.05, 2.7));
   wall(-1, 0, 129, 0.87, -0.24, () => jar(b, 0.27, 0.62, 0x3b4a9a));
   for (const [s, y, mood, scarf] of [[147.6, 1.02, 'asleep', HUE.red], [148.8, 1.32, 'awake', HUE.chevron], [150, 1.07, 'asking', HUE.water]] as const) wall(-1, 2, s, y, -0.2, () => child(b, { mood, r: 0.13, scarf, crown: s === 150 ? 'tomato' : 'seed', skin: s === 150 ? 0xc9482c : 0xd9d59a }));
-  wall(-1, 2, 154.4, 0.72, -0.22, () => { pot(b, 0.4, 0.7, HUE.tile, 'agave'); });
-  wall(-1, 2, 152.3, 3.2, 0, () => banner(b, 0.95, 2.6));
+  wall(-1, 2, 146.2, 3.3, 0, () => banner(b, 0.95, 2.6));
   // The lane goes up through the wall, by steps worn in the middle.
   on(b, (CUT.s0 + CUT.s1) / 2, 6.9, () => stairs(b, 15, 2.05, { rise: 0.182, go: 0.33, wall: 2, foot: { h: 0.35, look: { color: HUE.foot } } }), -Math.PI / 2);
   // What leans over the walls: masses, and bare lengths between them.
@@ -117,10 +118,71 @@ function rest(b: Builder): void {
   face(143.6, 1.75, 0, () => { main(b, [[0.5, 0.9, 0.16], [0.5, 0, 0.16], [1.35, 0, 0.16], [1.35, 0, 0.85], [1.35, -0.9, 0.85]], 0.1, { every: 4 }); flange(b, [0.5, 0.85, 0.16], new THREE.Vector3(0, 1, 0), 0.1, { color: HUE.water, kind: 'metal', wear: 0.3 }); b.at([1.35, -0.9, 0.85], 0, () => veil(b, 0.16, 0.6, 0.02)); });
   sail(b, [up(135, -12.3, 3.3), up(143.6, -12.3, 3.5), up(142.9, -8.2, 2.5), up(136.2, -7.7, 2.65)], HUE.red, 0.7);
   for (const [s, off, y] of [[142.9, -8.2, 2.6], [136.2, -7.7, 2.75]]) on(b, s, off, () => timber(b, [0, 0, 0], [0.04, y, 0], 0.12));
-  on(b, 134.8, -10.9, () => { b.at([0, 0, 0], 0, () => pot(b, 0.55, 0.72, HUE.tile, 'none')); b.at([0, 0.55, 0], 0, () => citrus(b, 1.7, 0.8, 0xd98324)); });
-  on(b, 137.2, -11.7, () => jar(b, 0.44, 1.05, 0xb8623c)); on(b, 137.9, -11.5, () => tap(b, [0, 0.5, 0], 0.01));
+  on(b, 134.2, -10.6, () => { b.at([0, 0, 0], 0, () => pot(b, 0.55, 0.72, HUE.tile, 'none')); b.at([0, 0.55, 0], 0, () => citrus(b, 1.7, 0.8, 0xd98324)); });
+  on(b, 138.35, -11.85, () => jar(b, 0.38, 0.95, 0xb8623c));
   on(b, 137.0, -9.3, () => { table(b, 0.8, 0.6, 0.62); b.at([0.8, 0, 0], 0, () => stool(b)); b.at([-0.75, 0, 0.1], 0, () => stool(b)); });
   rope(b, up(136.2, -7.7, 2.6), up(135.2, -7.4, 0.1), 0);
+}
+/** Under the garden, the one who mends boots: whoever has climbed this far needs him. The boot over his arch is bigger than he is. */
+function den(b: Builder): void {
+  const { path, at } = bankOf(-1, BANKS.right[1]), face = (s: number, y: number, z: number, draw: () => void, turn = 0) => onWall(b, path, at(s), y, z, draw, turn), HIDE = [0x6a4128, 0x9c5a30, 0x3f5f6a, 0x7c3324, 0xb98247] as const;
+  face(136.6, 0.02, 0.02, () => archStones(b, 2.5, 2.65, 1.25, { tall: 0.3, deep: 0.3, out: 0.05, each: 0.5 }));
+  face(136.6, 0.02, 0, () => {
+    room(b, 3.1, 2.75, -0.9, 2.3, 0x9a6644);
+    b.at([0, 0, -2], 0, () => b.box(3.2, 0.05, 2.6, { color: 0x9c7a58, kind: 'wood', wear: 0.3 }));
+    // Earth over the ceiling, for whoever looks from the hill.
+    b.at([0, 2.95, -2.1], 0, () => b.box(5.6, 0.3, 5, { color: 0x7a5a38, kind: 'sand', ghost: true, bevel: 0.1 }));
+    b.at([0.35, 0.05, -1.75], 0, () => { trestle(b, 1.7, 0.62, 0.74, 0x8a5a38); b.at([-0.5, 0.77, 0.05], 0.4, () => boots(b, 1, HIDE[1])); b.at([0.2, 0.77, 0.1], -0.7, () => boot(b, 0, HIDE[2])); b.at([0.6, 0.77, -0.05], 0, () => pot(b, 0.09, 0.15, HUE.water, 'none')); });
+    b.at([-0.5, 0.05, -2.5], 0, () => stool(b));
+    for (const y of [1.25, 1.75, 2.2]) b.at([0, y, -3.0], 0, () => { shelf(b, 2.7, 0.32); for (let k = 0; k < 7; k++) if (b.random() < 0.85) b.at([-1.15 + k * 0.38, 0.03, 0.17], b.between(-0.3, 0.3), () => boots(b, k % 2, HIDE[(k * 3 + Math.round(y * 4)) % 5])); });
+    b.at([0.3, 2.5, -1.5], 0, () => lantern(b, 0.35, 1.2, 1.25, 7));
+    for (const [x, k] of [[-1.05, 0], [-0.75, 3]] as const) b.at([x, 1.95, -0.98], 0, () => { b.tube([[0, 0.55, 0], [0, 0.3, 0]], 0.01, 4, { color: 0x8a6a42, kind: 'cloth', ghost: true }); boots(b, 0, HIDE[k]); });
+    // What is ready stands on the step, and the leather waits in rolls.
+    for (const [x, k] of [[1.6, 4], [1.95, 1], [2.3, 0]] as const) b.at([x, 0, 0.35], 0.2, () => boots(b, k % 2, HIDE[k]));
+    for (const [x, k] of [[-1.62, 1], [-1.8, 4], [-1.55, 0]] as const) b.at([x, 0, 0.3 + 0.1 * k], 0, () => b.tube([[0, 0, 0], [0.04, 1.05 + 0.1 * k, -0.18]], 0.085, 9, { color: HIDE[k], kind: 'cloth', wear: 0.2 }));
+  });
+  face(136.6, 3.0, 0.55, () => { b.tube([[0, 0.3, -0.6], [0, 0.42, 0.1]], 0.03, 6, { color: HUE.iron, kind: 'metal', ghost: true }); b.at([0, -0.35, 0], Math.PI / 2, () => boot(b, 0, HUE.red), 0, 0, 3.4); });
+  // Beside, a flight against the wall: up to the gardens. The little ones look at who goes by.
+  const line = new Path(Array.from({ length: 12 }, (_, k) => { const s = 150.7 + (5.1 * k) / 11; return spot(s, -8.3, streetLevel(s)); }));
+  flight(b, line, 20, 1.35, BANKS.right[2].h / 20);
+}
+/** What people put out along the climb, where the canal turns into basins: the street is a street here too. */
+function wayside(b: Builder): void {
+  for (const [s, off, r, kind] of [[126.6, -2.95, 0.3, 'flower'], [131.8, -2.98, 0.34, 'agave'], [142.4, -2.98, 0.3, 'herb'], [132.6, -3.0, 0.2, 'flower'], [149.2, 6.4, 0.3, 'flower'], [160.6, 5.2, 0.26, 'herb']] as const) on(b, s, off, () => pot(b, r, r * 1.7, b.pick([HUE.tile, HUE.water]), kind), b.random() * 6);
+  // Three long beds between the road and the basins.
+  for (const [s, off, tree] of [[154, -3.75, 1], [161.8, -4.1, 0], [169.6, -3.95, 2]] as const) on(b, s, off, () => {
+    b.clay(carve(0.05, box(0.95, 0.95, 2.9, 0.12).at(0, -0.4, 0), box(0.6, 0.6, 2.5, 0.1).at(0, 0.3, 0)).wobble(0.03, 1.2, s).uneven(0.012, 0.35, 4, 2), { ...STONE, color: 0xdcc394 }, { cell: 0.12, error: 0.018, zones: [{ in: box(3, 0.6, 5).at(0, -0.4, 0).uneven(0.05, 0.6, 3, 2), look: { color: HUE.foot, wear: 0.2 } }] });
+    b.at([0, 0.38, 0], 0, () => b.box(0.62, 0.06, 2.5, { color: 0x6b4630, kind: 'sand', ghost: true, bevel: 0 }));
+    if (tree) b.at([0, 0.35, 0.3], 0, () => citrus(b, 2.0 + 0.15 * tree, 0.85, tree > 1 ? 0xe8b62f : 0xd98324));
+    mass(b, [[-0.95, 0.3], [0.95, 0.34], ...(tree ? [] : [[-0.3, 0.36], [0.35, 0.3]])].map(([z, r]) => ({ at: [0, 0.5, z] as P3, r })), tree ? 0.1 : 0.5);
+  });
+  // Who sells seeds: a cloth on four stakes, bins, scales.
+  on(b, 130.2, 5.55, () => {
+    b.at([0, 0, 0], 0, () => trestle(b, 2.4, 0.72, 0.74, 0x8a5a38));
+    [[0x6d4c2a, 0x86602f], [0xe8b62f, 0xd99a3c], [0x7f9a48, 0x98a850], [0xb23a26, 0xc9482c]].forEach((colors, k) => b.at([-0.87 + k * 0.58, 0.76, 0.02], 0, () => crate(b, 0.5, 0.52, 0.17, () => pile(b, 0.4, 0.42, 0.045, colors, 0.1))));
+    for (const x of [-1.3, 1.3]) for (const z of [-0.6, 0.7]) timber(b, [x, 0, z], [x, z > 0 ? 2.15 : 2.65, z], 0.07);
+    sail(b, [[-1.45, 2.65, -0.7], [1.45, 2.65, -0.7], [1.45, 2.1, 0.95], [-1.45, 2.1, 0.95]], 0xd9a24a, 0.22);
+    b.at([1.75, 0, 0.1], 0.3, () => sack(b, 0.6)); b.at([1.8, 0, -0.45], 1, () => sack(b, 0.5)); b.at([-1.7, 0, 0.2], 0, () => basket(b, 0.26, 0.3, () => pile(b, 0.36, 0.36, 0.06, [0xcaa14a, 0x9aa04a], 0.08)));
+    b.at([0, 2.35, 0], 0, () => lantern(b, 0.3, 1, 1.1, 7));
+  }, -Math.PI / 2);
+  // A cart left in the slope, a stone under its wheel.
+  on(b, 148.0, 5.7, () => { b.at([0, 0, 0], 0, () => handcart(b, () => { for (const [x, z, c] of [[-0.15, -0.25, 0x3b4a9a], [0.14, 0.02, 0xa9553b], [-0.12, 0.28, 0x3b4a9a]]) b.at([x, 0, z], 0, () => jar(b, 0.17, 0.42, c)); }), 0, 0, 1.45); b.at([0.55, 0, 0.42], 0.4, () => b.box(0.22, 0.15, 0.2, { ...STONE, bevel: 0.05 })); }, 0.5);
+}
+/** Three strings of lamps from a wall to the other. */
+function garlands(b: Builder): void {
+  const hemp: Look = { color: 0x8f7350, kind: 'cloth', ghost: true };
+  for (const [s, left, high, right, low] of [[131.2, 7.3, 5.3, -9.8, 4.6], [148.8, 7.7, 5.0, -9.8, 5.3], [163.6, 8.1, 5.6, -10.7, 4.5]] as const) {
+    const from = spot(s, left, streetLevel(s) + high), to = spot(s + 1.6, right, streetLevel(s + 1.6) + low), n = 20;
+    for (const [at, up] of [[from, high], [to, low]] as const) timber(b, [at[0], at[1] - up + 1, at[2]], [at[0], at[1] + 0.12, at[2]], 0.1);
+    const line = Array.from({ length: n + 1 }, (_, k): P3 => { const t = k / n; return [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t - 3.4 * t * (1 - t), from[2] + (to[2] - from[2]) * t]; });
+    b.tube(line, 0.016, 5, hemp);
+    for (let k = 1; k < n; k++) {
+      if (k % 4 === 2) { b.at(line[k], b.random() * 3, () => lantern(b, 0.12, 1, 1.15, 8)); continue; }
+      if (k % 2) continue;
+      const lean = b.between(-0.2, 0.2), color = [HUE.red, HUE.ivory, 0xd9a24a][k % 3];
+      b.at(line[k], Math.atan2(from[2] - to[2], to[0] - from[0]), () => b.sheet((u, v) => { const w = 0.17 * Math.sin(Math.PI * Math.min(1, 0.35 + v * 0.65)) ** 0.7; return [(u - 0.5) * 2 * w, -0.4 * v, lean * v * v * 0.5 + 0.03 * Math.sin(u * 5)]; }, 3, 5, 0.012, { color, kind: 'cloth', ghost: true }));
+    }
+  }
 }
 /** From the pool of the falls down to the canal: basins on their own walls, each pouring into the next. */
 function stream(b: Builder): void {

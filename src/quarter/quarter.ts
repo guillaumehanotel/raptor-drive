@@ -136,7 +136,7 @@ export class Quarter extends Ensemble {
     // Toward the tower: hats, baskets and shades, that make the end of the street go on.
     const walk = (who: Who, from: number, to: number, off: number, holds?: Thing, pace = 0.75, back = off, hours: [number, number] = [6.2, 20.6]) => go(who, [[from, off, undefined, 0, holds], [to, off], [to + Math.sign(to - from), (off + back) / 2, 'stand', 3], [to, back], [from, back]], pace, { hours });
     walk('aubergine.5', 101, 124, 0.9, 'basket', 0.7, -1.6); walk('garlic.2', 101.4, 124.4, 1.7, undefined, 0.7, -0.9); walk('potato.0', 118, 96, -1.9, 'crate', 0.8, 2.7);
-    walk('tomato.2', 126, 166, 2.2, 'basket', 0.8, 0.8); walk('onion.1', 126.6, 166.6, 3.0, undefined, 0.8, 1.6); walk('beet.0', 160, 128, -0.8, 'parasol', 0.6, -2.4, [9, 19]); walk('carrot.4', 146, 112, 0.4, undefined, 0.75, -1.7);
+    walk('tomato.2', 126, 166, 2.2, 'basket', 0.8, 0.8); walk('onion.1', 126.6, 166.6, 3.0, undefined, 0.8, 1.6); walk('beet.0', 160, 128, -0.8, 'parasol', 0.6, -1.9, [9, 19]); walk('carrot.4', 146, 112, 0.4, undefined, 0.75, -1.7);
     walk('pumpkin.1', 138, 176, 1.2, undefined, 0.7, 4.2); walk('leek.5', 172, 134, 3.6, 'watering', 0.75, -1.2); walk('garlic.0', 178, 140, -0.4, 'basket', 0.8, 2.4); walk('mushroom.2', 181, 150, 2.6, undefined, 0.7, 5.0);
     walk('potato.3', 134, 114, 1.6, 'cane', 0.5, -0.4); walk('tomato.1', 182, 156, 4.2, 'basket', 0.8, 0.2); walk('aubergine.2', 152, 184, 0.2, 'parasol', 0.65, -2.6, [9, 19]);
     be('pumpkin.0', [171.2, 1.8], 'talk', [172.4, 1.4]); be('beet.5', [172.4, 1.3], 'laugh', [171.2, 1.8]); be('onion.0', [171.9, 0.4], 'stand', [171.8, 1.6], { holds: 'cane', hours: [6.4, 20.8] });
@@ -153,6 +153,12 @@ export class Quarter extends Ensemble {
     there('beet.4', -8.9, 64.5, FLOOR, 'offer', court(-8.6, 70), { size: 1.35, hours: DAY }); there('leek.0', -8.5, 67.3, FLOOR, 'take', court(-8.9, 64), { hours: DAY });
     // Two stalls of the forecourt, and who has been feeling the same melon for a while.
     be('carrot.3', [172.1, 12.75], 'offer', [172.3, 9], { size: 1.3, hours: DAY }); be('potato.1', [172.7, 10.2], 'haggle', [172.2, 12.8], { hours: DAY }); be('mushroom.0', [181.9, 12.6], 'stand', [181.5, 9], { size: 1.35, hours: DAY }); be('pear.2', [181.3, 10.3], 'watch', [182, 12.6], { size: 0.9, hours: DAY });
+    // The bath of the road: two talk of the way, one has nothing left to say.
+    be('pumpkin.2', [174.2, -12.8], 'sit', [174.4, -6], { seat: 0.5, hours: [6, 22.5] }); be('garlic.0', [175.5, -12.8], 'chat', [174.6, -6], { seat: 0.5, hours: [6.6, 22.5] }); be('mushroom.2', [177.1, -12.8], 'doze', [177, -6], { seat: 0.5, hours: [8, 22] });
+    // Under the garden, the cobbler; before his arch, one foot bare.
+    be('potato.3', [136.9, -14.9], 'stand', [136.6, -10], { hours: [6, 21.5] }); be('carrot.4', [137.4, -11.2], 'talk', [136.8, -14], { hours: DAY });
+    // Who sells seeds, and who counts them.
+    be('leek.3', [130.3, 6.25], 'offer', [130.2, 4], { size: 1.1, hours: DAY }); be('tomato.4', [130.6, 4.45], 'take', [130.3, 6], { hours: DAY });
     // The bench over the water, in the shade of the red cloth.
     be('aubergine.0', [139.7, -11.85], 'chat', [139.7, -6], { seat: 0.46, hours: DAY }); be('onion.3', [141.0, -11.85], 'laugh', [140.6, -6], { seat: 0.46, hours: DAY });
 
