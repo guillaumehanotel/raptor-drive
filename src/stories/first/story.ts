@@ -19,7 +19,7 @@ import { Curtain } from './dede';
 import { Gaze } from './gaze';
 import { Jar } from './jar';
 import { Phone } from './phone';
-import { FLOWER, ROAD, SIGHTS, STEPS, STOPS, type Step, type Stop } from './plan';
+import { FLOWER, ROAD, SIGHTS, STARTS, STEPS, STOPS, type Step, type Stop } from './plan';
 import { Scope } from './scope';
 import { type Prop, Props } from './set';
 
@@ -64,12 +64,14 @@ export class First implements Part {
   private coughs = -1;
   private wasOut = true;
   private giving: { stop: Stop; left: number } | null = null;
+  /** m along the road. */
+  private boothAt = 0;
   private boothRings = 0;
   private boothWait = 0;
   private viewed = false;
 
   /** Which step one is at, and where that puts him. Read before the canton is opened. */
-  static begin(asked: string | null, canton: { at(id: string): { x: number; z: number; heading: number }; road(s: number, off?: number): { x: number; z: number; heading: number } }): Start {
+  static begin(asked: string | null, canton: { at(id: string): { x: number; z: number; heading: number }; road(near: { x: number; z: number }): { x: number; z: number; heading: number } }): Start {
     const { kept } = First, wanted = STEPS.find((one) => one === asked), step = wanted ?? kept.get<Step>('step', 'call'), garage = canton.at('garage');
     if (wanted) First.prepare(wanted);
     const front = { x: garage.x + Math.sin(garage.heading) * 15, z: garage.z + Math.cos(garage.heading) * 15, heading: garage.heading };
@@ -78,7 +80,7 @@ export class First implements Part {
     const was = wanted ? null : kept.get<[number, number, number] | null>('truck', null);
     if (was) return { step, mode: 'drive', x: was[0], z: was[1], heading: was[2], hour };
     if (step === 'road') return { step, mode: 'drive', ...front, hour };
-    return { step, mode: 'drive', ...canton.road(step === 'relay' ? 10310 : 10440), hour };
+    return { step, mode: 'drive', ...canton.road(step === 'relay' ? STARTS.relay : STARTS.after), hour };
   }
   /** As if all that comes before `step` had been done, and nothing after. */
   private static prepare(step: Step): void {
@@ -107,12 +109,13 @@ export class First implements Part {
     ]);
     const own = new First(stage, canton, objective, talk, props, jar, { crate, loaves, held, booth, bell });
     // What stands beside the road, on the ground as it is there.
-    const { land } = canton.country, set = (prop: Prop, s: number, off: number, turn: number, sink = 0) => { const p = road.beside(s, off); prop.put(p.x, land.height(p.x, p.z) - sink, p.z, turn); return p; };
-    const b = SIGHTS.booth, beside = road.beside(b.s, b.off), way = road.at(b.s);
-    set(booth, b.s, b.off, Math.atan2(way.x - beside.x, way.z - beside.z), 0.02);
-    const v = road.beside(rise.s, rise.off);
-    view.put(v.x, land.height(v.x, v.z) - 0.02, v.z, Math.atan2(FLOWER.x - v.x, FLOWER.z - v.z) + Math.PI);
+    const { land } = canton.country, set = (prop: Prop, { x, z }: { x: number; z: number }, turn: number) => prop.put(x, land.height(x, z) - 0.02, z, turn);
+    const b = SIGHTS.booth, bs = land.roads.nearest(b.x, b.z).s, beside = road.beside(bs, b.off), way = road.at(bs);
+    set(booth, beside, Math.atan2(way.x - beside.x, way.z - beside.z));
+    const v = road.beside(land.roads.nearest(rise.x, rise.z).s, rise.off);
+    set(view, v, Math.atan2(FLOWER.x - v.x, FLOWER.z - v.z) + Math.PI);
     props.solidify(booth, view);
+    own.boothAt = bs;
     own.scope = new Scope(stage, view, (x, z) => land.height(x, z));
     const site = canton.sites.get('pneu-creve');
     if (site) own.curtain = await Curtain.load(stage, props, site);
@@ -251,7 +254,7 @@ export class First implements Part {
     if (hero.out && beside < 32 && this.boothRings === 0 && !this.memory.known.includes('phone.dede.road_batteries')) this.boothRings = 1;
     if (this.boothRings === 1) { if (beside > 90) this.boothRings = 0; else if ((this.boothWait -= dt) < 0) { this.boothWait = 3.4; sound.play('phoneBell', bell.group.position, 1, 24, 0.86); } }
     // Nothing to see, nothing said for a while, a straight line: he calls for batteries.
-    const past = near.road === land.roads.line(ROAD) && near.s > SIGHTS.booth.s + 420;
+    const past = near.road === land.roads.line(ROAD) && near.s > this.boothAt + 420;
     if (!hero.out && past && this.quiet > 9 && Math.abs(vehicle.speed) > 12 && Math.abs(vehicle.chassis.angvel().y) < 0.12) this.cue('road_batteries');
   }
   private readonly mark = new THREE.Vector3();

@@ -2,15 +2,16 @@
 export const STEPS = ['call', 'road', 'relay', 'after', 'round', 'free'] as const;
 export type Step = (typeof STEPS)[number];
 
-/** m along the main road, from the north. */
 export const ROAD = 'grande-route';
-/** What stands beside it, for whoever stops. `s`: along the road; `off`: m to the right of who comes from the garage. */
+/** What stands beside it, for whoever stops: a point of the road, and `off`, m to the right of who comes from the garage. */
 export const SIGHTS = {
   /** The booth from which somebody used to call for nothing, on the salt of Le Miroir. */
-  booth: { s: 7486, off: -9.5, turn: Math.PI / 2 },
+  booth: { x: 5823, z: -2542, off: -9.5 },
   /** The only rise from which the collector of La Corolle passes over the Crest. */
-  view: { s: 9945, off: -36 },
+  view: { x: 5506, z: -329, off: -36 },
 } as const;
+/** Points of the road where one wakes up: in sight of the relay, then in front of it. */
+export const STARTS = { relay: { x: 5163, z: -210 }, after: { x: 5034, z: -193 } } as const;
 /** The great flower as seen from the east: the middle of its corolla, m, and half its height over the horizon there. */
 export const FLOWER = { x: 0, y: 118, z: 0, half: 15 } as const;
 

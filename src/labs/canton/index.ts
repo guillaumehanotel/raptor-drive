@@ -24,7 +24,7 @@ export async function open(): Promise<void> {
   // In front of his door, his back to it: the way goes down to the plain.
   const start = { x: number('x', home.x + Math.sin(home.heading) * 15), z: number('z', home.z + Math.cos(home.heading) * 15), heading: number('heading', home.heading) }, hour = number('hour', 16.4), mode = (query.get('mode') ?? 'drive') as Mode;
   const { First } = told ? await import('../../stories/first/story') : { First: null }, step = query.get('step');
-  const begun = First?.begin(step, { at: (id) => PLACES.find((one) => one.id === id)!, road: (s, off = 0) => land.roads.line('grande-route').beside(s, off) }) ?? null;
+  const begun = First?.begin(step, { at: (id) => PLACES.find((one) => one.id === id)!, road: ({ x, z }) => land.roads.nearest(x, z) }) ?? null;
   // Asked for once: a page read again goes on from there.
   if (begun && step) { query.delete('step'); history.replaceState(null, '', `?${query}`.replace(/=(?=&|$)/g, '')); }
   const stage = await Stage.open({ land: { height: (x, z) => land.height(x, z) }, ground: (scene, world) => new CantonGround(scene, world, land, crew, sheets), lens: [0.3, 14000], ...(begun ? { hour: begun.hour, start: begun, mode: begun.mode } : { hour, start, mode }) });
