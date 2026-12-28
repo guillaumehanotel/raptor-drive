@@ -68,7 +68,7 @@ export function lids(b: Builder, state: number): void {
   const shut = [2.12, 1.36, 0.92][state], R = EYES.r + 0.13;
   for (const s of [-1, 1]) b.at([s * EYES.x, EYES.y, 0.03], 0, () => {
     const end = shut + (s > 0 ? 0.12 : -0.05), at = (u: number, v: number, off = 0): P3 => { const a = (u - 0.5) * Math.PI * 0.98, q = v * end; return [(R + off) * Math.sin(a), (R + off) * Math.cos(a) * Math.cos(q), (R * 0.62 + off) * Math.cos(a) * Math.sin(q)]; };
-    b.sheet((u, v) => at(u, v), 22, 12, 0.03, { color: TONE.skin, kind: 'metal', wear: 0.3 }, metal(0x3f5232), (u, v) => (v > 0.9 ? TONE.deep : Math.abs(((u * 7) % 1) - 0.5) < 0.09 ? 0x87a366 : TONE.skin));
+    b.sheet((u, v) => at(1 - u, v), 22, 12, 0.03, { color: 0x8db064, kind: 'metal', wear: 0.12 }, metal(0x3f5232), (u, v) => (v > 0.9 ? 0x5f7f48 : Math.abs(((u * 7) % 1) - 0.5) < 0.09 ? 0xb3cf86 : 0x8db064));
     b.tube(Array.from({ length: 17 }, (_, k) => at(k / 16, 1, 0.01)), 0.026, 7, metal(TONE.deep));
   });
 }
@@ -76,12 +76,12 @@ export function lids(b: Builder, state: number): void {
 /** Five strands a side, cut in the trunk of the last tree of the road. It holds the lintel, or the other way round. */
 function moustache(b: Builder): void {
   const list: Shape[] = [];
-  for (const s of [-1, 1]) for (let k = 0; k < 6; k++) {
-    const t = k / 5, high = 3.24 - 0.44 * t, z = 0.24 + 0.2 * Math.sin((t + 0.12) * Math.PI), tip = 1 - 0.1 * t - (k === 5 ? 0.12 : 0), sag = 0.1 * (s > 0 ? 0.25 : 0);
-    list.push(strand([[s * 0.03, high - 0.05 + 0.02 * k, z], [s * 0.55, high + 0.06, z + 0.13], [s * 1.25, high - 0.06 - 0.03 * k - sag, z + 0.12], [s * 1.95 * tip, 2.78 - 0.13 * t - sag, z], [s * 2.6 * tip, 2.6 + 0.02 * k - sag, 0.2 + 0.08 * t], [s * (3.02 - 0.24 * t), 2.86 - 0.1 * t - sag, 0.24], [s * (2.98 - 0.22 * t), 3.14 - 0.14 * t - sag, 0.24], [s * (2.78 - 0.18 * t), 3.14 - 0.12 * t - sag, 0.24]], (q) => 0.125 * Math.min(1, 0.55 + q * 2) * (1 - 0.86 * Math.max(0, q - 0.3) / 0.7), 32));
+  for (const s of [-1, 1]) for (let k = 0; k < 7; k++) {
+    const t = k / 6, high = 3.26 - 0.5 * t, z = 0.24 + 0.22 * Math.sin((t + 0.12) * Math.PI), tip = 1 - 0.1 * t - (k === 6 ? 0.12 : 0), sag = 0.1 * (s > 0 ? 0.25 : 0);
+    list.push(strand([[s * 0.03, high - 0.05 + 0.02 * k, z], [s * 0.55, high + 0.06, z + 0.13], [s * 1.25, high - 0.06 - 0.03 * k - sag, z + 0.12], [s * 1.95 * tip, 2.78 - 0.13 * t - sag, z], [s * 2.62 * tip, 2.58 + 0.02 * k - sag, 0.2 + 0.07 * t], [s * (3.1 - 0.06 * t), 2.72 - 0.05 * t - sag, 0.25], [s * (3.36 - 0.05 * t), 3.02 - 0.02 * t - sag, 0.26], [s * (3.24 - 0.04 * t), 3.36 - 0.05 * t - sag, 0.26], [s * (2.95 - 0.02 * t), 3.34 - 0.04 * t - sag, 0.26]], (q) => 0.092 * Math.min(1, 0.7 + q * 2) * (1 - 0.5 * Math.max(0, q - 0.4) / 0.6), 84));
   }
-  const all = fuse(0.012, ...list, ellipsoid(0.16, 0.13, 0.14).at(0, 3.06, 0.42));
-  b.clay(all.uneven(0.012, 0.09, 5, 2), { color: 0x5f3a26, kind: 'wood', wear: 0.06, ghost: true }, { cell: 0.036, error: 0.005, care: 0.7 });
+  const all = fuse(0.006, ...list, ellipsoid(0.16, 0.13, 0.14).at(0, 3.06, 0.42));
+  b.clay(all.uneven(0.012, 0.09, 5, 2), { color: 0x5f3a26, kind: 'wood', wear: 0.06, ghost: true }, { cell: 0.03, error: 0.004, care: 0.7 });
 }
 
 /** The two halves of the poncho, one wide open, the other as the wind left it. */
@@ -110,7 +110,7 @@ export function hat(b: Builder): void {
   for (let k = 0; k < col; k++) if (k % 3 !== 2) b.tube(Array.from({ length: 5 }, (_, n) => crown(((k + n / 4) / col) * TAU, 0.41, 0.0)), 0.018, 5, metal(TONE.iron));
   // At night the whole crown is a lantern: it is what one sees first from the road.
   for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU + 0.4; b.at([Math.sin(a) * 0.85, 6.0 + 0.14 * (k % 2), -4.65 + Math.cos(a) * 0.95], 0, () => { b.tube([[0, 0.05, 0], [0, 1.2, 0]], 0.008, 4, metal(0x3a2a24)); b.lathe([[0, -0.13], [0.06, -0.1], [0.075, -0.04], [0.04, 0.03], [0.03, 0.07], [0, 0.07]], 10, { color: HUE.light, kind: 'lamp', glow: 1, ghost: true }); }); }
-  b.lamp([0, 5.9, -4.6], 6.5, 1.1);
+  b.lamp([0, 5.9, -4.6], 6, 0.8);
   // The band, and its zigzag.
   b.sheet((u, v) => crown((1 - u) * TAU, lerp(-0.035, 0.155, v), 0.06), 60, 3, 0.03, { color: TONE.red, kind: 'metal', wear: 0.2 });
   const teeth = 26;
@@ -140,15 +140,16 @@ function frame(b: Builder): void {
 export function caravan(b: Builder): void {
   const { x0, x1, z0, z1, h } = CARAVAN, long = z1 - z0, zm = (z0 + z1) / 2, wide = x1 - x0, body: Look = { color: 0xeadcbc, kind: 'metal', wear: 0.18 };
   const side = (grow: number, base = 0.05) => { const r = 0.62 - grow; return rule((_, y, z) => { const p = Math.abs(z - zm) - (long / 2 - grow - r), q = y - (h - grow - r), u = Math.max(0, p), v = Math.max(0, y - (h - grow - r)); return Math.max(Math.hypot(u, v) - r, p - r, q - r, base - y); }, [x0 - 1, Math.min(0, base), z0 - 0.2, x1 + 1, h + 0.2, z1 + 0.2], 1.2); };
-  const out = meet(0.16, side(0), box(wide, 4, long + 1, 0.05).at((x0 + x1) / 2, -0.5, zm)), into = meet(0.12, side(0.07, -0.4), box(wide, 4, long + 1).at((x0 + x1) / 2 + 0.1, -0.5, zm));
+  const out = meet(0.16, side(0), box(wide, 4, long + 1, 0.05).at((x0 + x1) / 2, -0.5, zm)), into = meet(0.12, side(0.11, -0.4), box(wide, 4, long + 1).at((x0 + x1) / 2 + 0.1, -0.5, zm));
   const windows = [prism(rect(1.35, 0.66, 0, 0, 0.14), -0.5, 0.5).at(x0, 1.52, -5.5, -Math.PI / 2), prism(rect(1.3, 0.62, 0, 0, 0.2), -0.5, 0.5).at((x0 + x1) / 2 - 0.05, 1.55, z1)];
   const shell = carve(0.02, out, into, ...windows), low = rule((_, y) => y - 1.06, [-9, -1, -12, 9, 1.1, 2], 1), stripe = rule((_, y, z) => Math.abs(y - 1.1 - 0.04 * Math.sin(z * 2)) - 0.05, [-9, 0.9, -12, 9, 1.3, 2], 1.1);
-  const lining = meet(0, box(wide + 1, 5, long + 1).at((x0 + x1) / 2 + 0.55, -0.5, zm), side(0.045, -0.4));
+  const lining = meet(0, box(wide + 1, 5, long + 1).at((x0 + x1) / 2 + 0.55, -0.5, zm), side(0.08, -0.4));
   b.clay(shell.uneven(0.012, 0.5, 6, 2), body, { cell: 0.05, error: 0.005, care: 0.7, bump: 0.1, zones: [{ in: lining, look: { color: 0xf3e6c6, kind: 'plain', wear: 0 } }, { in: stripe, look: { color: TONE.red, kind: 'metal', wear: 0.2 } }, { in: low, look: { color: 0x7fa39a, kind: 'metal', wear: 0.25 } }] });
   // Its floor, its skirt of boards, its wheels gone into the sand.
-  b.at([(x0 + x1) / 2 + 0.15, F + 0.02, zm], 0, () => deck(b, wide + 0.1, long - 0.2, { color: 0x9a6640, kind: 'wood', wear: 0.05 }, { each: 0.17 }));
-  b.at([(x0 + x1) / 2, -0.3, zm], 0, () => b.box(wide - 0.1, 0.42, long - 0.3, { color: 0x4d3a30, kind: 'wood', wear: 0.3 }));
-  for (const z of [-5.0, -6.2]) b.at([x0 + 0.16, 0.2, z], 0, () => { b.at([-0.16, 0, 0], 0, () => { tyre(b, 0.36, 0.22); rim(b, 0.2, 0.22, 0xeadcbc); }, 0, Math.PI / 2); });
+  b.at([(x0 + x1) / 2 + 0.15, F + 0.02, zm], 0, () => deck(b, wide + 0.1, long - 0.2, { color: 0xd9b586, kind: 'wood', wear: 0 }, { each: 0.17 }));
+  b.at([(x0 + x1) / 2, -0.44, zm], 0, () => b.box(wide - 0.1, 0.42, long - 0.3, { color: 0x4d3a30, kind: 'wood', wear: 0.3 }));
+  b.at([x1 + 0.12, F - 0.02, zm], 0, () => b.box(0.78, 0.055, long - 0.72, { color: 0x8a5a3c, kind: 'wood', wear: 0.2, bevel: 0.015 }));
+  for (const z of [-5.0, -6.2]) b.at([x0 + 0.1, 0.2, z], 0, () => { b.at([-0.16, 0, 0], 0, () => { tyre(b, 0.36, 0.16); rim(b, 0.2, 0.16, 0xeadcbc); }, 0, Math.PI / 2); });
   b.at([x0 - 0.02, 0, -5.6], -Math.PI / 2, () => b.sheet((u, v) => { const a = u * Math.PI, r = 0.5 + 0.05 * v; return [Math.cos(a) * r * 1.9, 0.28 + Math.sin(a) * r * 0.62, 0.02 + v * 0.17]; }, 18, 2, 0.03, metal(0x7fa39a)));
   // Panes, frames, and the cloth he holds out with two poles.
   const frameOf = (w: number, tall: number) => { b.slab(rectangle(w + 0.12, tall + 0.12, 0.18), 0.05, { color: TONE.steel, kind: 'metal', wear: 0.2, bevel: 0.015, soft: true, ghost: true }, [rectangle(w - 0.04, tall - 0.04, 0.12)]); b.at([0, 0, -0.02], 0, () => b.slab(rectangle(w, tall, 0.12), 0.01, { color: 0xdfe8dc, kind: 'glass', glow: 0, bevel: 0 })); b.at([0.05, 0, 0.0], 0, () => b.slab(rectangle(0.03, tall), 0.03, metal(TONE.steel))); };
@@ -160,7 +161,7 @@ export function caravan(b: Builder): void {
   b.at([(x0 + x1) / 2, 0, z1 + 0.85], 0, () => { b.lathe([[0.12, 0], [0.12, 0.02], [0.03, 0.03], [0.03, 0.4], [0.07, 0.42], [0.05, 0.5], [0, 0.52]], 12, metal(TONE.iron, 0.4)); });
   b.at([(x0 + x1) / 2 - 0.06, 0.37, z1 + 0.42], 0, () => pot(b, 0.17, 0.27, 0xb5623f, 'agave'));
   // Its hatch and its chimney.
-  b.at([-5.5, h - 0.03, -6.6], 0, () => { b.box(0.62, 0.05, 0.62, metal(TONE.steel)); b.at([0, 0.06, -0.28], 0, () => b.box(0.66, 0.03, 0.66, metal(0xd8cba8)), -0.4); });
+  b.at([-5.5, h + 0.01, -6.6], 0, () => { b.box(0.62, 0.05, 0.62, metal(TONE.steel)); b.at([0, 0.06, -0.28], 0, () => b.box(0.66, 0.03, 0.66, metal(0xd8cba8)), -0.4); });
   b.tube([[-5.75, h - 0.15, -3.75], [-5.75, h + 0.75, -3.75], [-5.72, h + 1.02, -3.75]], 0.085, 10, metal(0x5a4f48, 0.4)); b.at([-5.71, h + 1.08, -3.75], 0, () => b.lathe([[0.21, 0], [0.2, 0.02], [0.04, 0.14], [0, 0.15]], 12, metal(0x8a5a44, 0.4)), 0, 0.12);
   // The cut, dressed with wood; two curtains.
   const cut = x1 + 0.03, half = (z1 - z0 - 0.75) / 2 + 0.03;
@@ -190,8 +191,8 @@ function boat(b: Builder): void {
     b.tube(Array.from({ length: 16 }, (_, n) => { const t = lerp(-1, 1.04, n / 15); return [0, keel(Math.min(1, t)) - 0.05, t * L] as P3; }), 0.06, 7, { ...wood(0x8a5a3c), ghost: false });
     for (const s of [-1, 1]) b.tube(Array.from({ length: 16 }, (_, n) => at(lerp(-1, 1, n / 15), s, 0.01)), 0.04, 6, wood(0xa9744a));
     // Planked on one side to the rail, on the other he has stopped at the third.
-    for (const [s, rows] of [[1, 3], [-1, 6]] as const) for (let r = 0; r < rows; r++) { const from = b.between(-1, -0.97), to = r === rows - 1 && s > 0 ? 0.2 : 0.985; b.sheet((u, v) => { const a = (0.1 + (r + v * 0.97) * 0.15) * s; return at(lerp(from, to, u), a, 0.028); }, 16, 1, 0.022, wood(tinted(b, r === 4 ? 0x7fa39a : 0xcfa36a, 0.12), 0.12)); }
-    b.at([0, 0, -L * 0.99], 0, () => b.slab([[-0.78, 1.5], [-0.6, 0.95], [0, 0.62], [0.6, 0.95], [0.78, 1.5]], 0.05, wood(0xb98450)));
+    for (const [s, rows] of [[1, 3], [-1, 6]] as const) for (let r = 0; r < rows; r++) { const from = b.between(-1, -0.97), to = r === rows - 1 && s > 0 ? 0.2 : 0.985; b.sheet((u, v) => { const a = (0.1 + (r + v * 0.97) * 0.15) * s; return at(lerp(from, to, u), a, 0.028); }, 16, 1, 0.022, { ...wood(tinted(b, r === 4 ? 0x7fa39a : 0xcfa36a, 0.12), 0.12), ghost: false }); }
+    b.at([0, 0, -L * 0.99], 0, () => b.slab([[-0.78, 1.5], [-0.6, 0.95], [0, 0.62], [0.6, 0.95], [0.78, 1.5]], 0.05, { ...wood(0xb98450), ghost: false }));
     for (const z of [-1.35, 1.1]) { timber(b, [-0.85, 0.42, z], [0.85, 0.42, z], 0.09, 0.1, { ...wood(0x6b4a34), ghost: false }); for (const s of [-1, 1]) if (!(s > 0 && z > 0)) b.at([s * 0.86, 0.34, z], 0, () => b.at([-0.1, 0, 0], 0, () => { tyre(b, 0.33, 0.2); rim(b, 0.19, 0.2, 0xcf9a4a); }, 0, -Math.PI / 2)); else for (let k = 0; k < 4; k++) b.at([0.72, k * 0.1, z], k * 0.4, () => b.box(0.3, 0.095, 0.2, { color: 0xa8573a, kind: 'terracotta', bevel: 0.012, soft: true })); }
     // Its mast lies across, its sail is a poncho nobody claimed.
     log(b, [-0.9, 1.62, -1.9], [0.75, 1.98, 2.5], 0.05, 0.035, wood(0xb98450));

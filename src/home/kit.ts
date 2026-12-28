@@ -21,10 +21,10 @@ export const PAINTS: Record<PaintId, { name: string; color: number; at: P3 }> = 
 };
 /** `on`: on the truck, in its frame (its nose along +z, its left at +x). `rest`: in the house. `stand`: where Pete stands to take it. */
 export const PIECES: Record<PieceId, { put: string; take: string; on: Pose | null; rest: Pose; stand: P3; idle?: string }> = {
-  rack: { put: 'Monter la galerie', take: 'Démonter la galerie', on: [[0, 2.04, -0.42]], rest: [[LEFT + 0.08, F + 1.72, -1.42], 0, 0, -Math.PI / 2], stand: [LEFT + 0.95, F, -1.3] },
-  lamps: { put: 'Monter la rampe de phares', take: 'Démonter la rampe de phares', on: [[0, 2.05, 0.2]], rest: [[LEFT + 0.2, F + 1.36, -2.62], Math.PI / 2], stand: [LEFT + 0.95, F, -2.75] },
+  rack: { put: 'Monter la galerie', take: 'Démonter la galerie', on: [[0, 2.04, -0.42]], rest: [[LEFT + 0.08, F + 1.72, -1.42], 0, 0, -Math.PI / 2], stand: [LEFT + 0.75, F, -1.62] },
+  lamps: { put: 'Monter la rampe de phares', take: 'Démonter la rampe de phares', on: [[0, 2.05, 0.2]], rest: [[LEFT + 0.2, F + 1.36, -2.62], Math.PI / 2], stand: [LEFT + 0.75, F, -2.7] },
   boards: { put: 'Poser les ridelles', take: 'Retirer les ridelles', on: [[0, 1.33, -1.38]], rest: [[-2.35, 2.72, -4.75], 0.05], stand: [-2.35, F, -4.2] },
-  winch: { put: 'Monter le treuil', take: 'Démonter le treuil', on: [[0, 0.62, 2.3]], rest: [[LEFT + 0.26, F + 0.52, -2.1], Math.PI / 2], stand: [LEFT + 0.95, F, -2.02] },
+  winch: { put: 'Monter le treuil', take: 'Démonter le treuil', on: [[0, 0.62, 2.3]], rest: [[LEFT + 0.26, F + 0.52, -2.1], Math.PI / 2], stand: [LEFT + 0.75, F, -2.14] },
   engine: { put: 'Poser le moteur révisé', take: 'Remettre l’ancien moteur', on: [[0, 0, 0]], rest: [[2.65, 2.32, -6.25], 0.3], stand: [2.0, F, -5.7], idle: 'engine-rest' },
   tyres: { put: 'Monter les pneus à sable', take: 'Remettre les pneus de route', on: null, rest: [[3.05, F, -7.75], 0], stand: [2.5, F, -7.4] },
 };

@@ -6,7 +6,8 @@ import type { Act } from '../folk/acts';
 import type { Person } from '../folk/crowd';
 import type { Thing, Who } from '../folk/species';
 import { Ensemble, fetchModel, type Part } from '../quarter/ensemble';
-import { floorAt, HALL, homeLand, type State } from './plan';
+import type { Vehicle } from '../vehicle';
+import { BAY, floorAt, HALL, homeLand, type State } from './plan';
 
 export { floorAt, homeLand, homeSoil, RADIUS, ruts, type State } from './plan';
 export interface HomeOptions {
@@ -24,7 +25,7 @@ export interface Place { at: THREE.Vector3; heading: number }
 
 /** What the walls and the air are like, per state: dust, sand, how much grows, how much moves, strength of the lamps. */
 const AIR: Record<State, { uGrime: number; uSandy: number; uGrow: number; uLife: number; power: number; day: number }> = {
-  0: { uGrime: 0.62, uSandy: 0.7, uGrow: 0.3, uLife: 0.3, power: 0.62, day: 0.22 }, 1: { uGrime: 0.32, uSandy: 0.3, uGrow: 0.85, uLife: 0.8, power: 0.95, day: 0.5 }, 2: { uGrime: 0.16, uSandy: 0.16, uGrow: 1, uLife: 1, power: 1.12, day: 0.6 },
+  0: { uGrime: 0.62, uSandy: 0.7, uGrow: 0.3, uLife: 0.3, power: 0.62, day: 0.22 }, 1: { uGrime: 0.32, uSandy: 0.3, uGrow: 0.85, uLife: 0.8, power: 0.88, day: 0.5 }, 2: { uGrime: 0.16, uSandy: 0.16, uGrow: 1, uLife: 1, power: 1, day: 0.6 },
 };
 const F = HALL.floor;
 /** Where Pete stands for each thing, in the frame of the house, and the way he looks. */
@@ -38,10 +39,10 @@ const PEOPLE: { who: Who; from: State; stops: Stops; size?: number; pace?: numbe
   { who: 'leek', from: 1, stops: [[-1.75, 3.35, 0, 2.3, 'talk', 14], [-3.3, 3.2, 0, -2.6, 'stand', 8, 'parcel']], pace: 0.7, hours: [6.5, 22.5] },
   { who: 'potato', from: 1, stops: [[6.9, 6.7, 0, -2.7, 'stand', 12, 'bucket'], [4.9, 1.9, 0, 2.9, 'water', 8, 'watering']], pace: 0.6, hours: [6, 21.5] },
   { who: 'aubergine', from: 2, stops: [[-10.5, 11.1, 0, 0.55, 'serve', 0]] }, { who: 'tomato', from: 2, stops: [[-9.6, 12.75, 0, 0.55 + Math.PI, 'talk', 0, 'cup']] },
-  { who: 'pumpkin', from: 2, stops: [[7.95, 7.05, 0, 1.0, 'sit', 0, 'cup']] }, { who: 'onion', from: 2, stops: [[9.35, 8.05, 0, -2.0, 'talk', 0]] },
+  { who: 'pumpkin', from: 2, stops: [[8.35, 6.65, 0, 1.0, 'sit', 0, 'cup']] }, { who: 'onion', from: 2, stops: [[9.85, 7.75, 0, -2.0, 'talk', 0]] },
   { who: 'carrot', from: 2, stops: [[2.4, 5.4, 0, -2.6, 'carry', 0, 'crate'], [2.0, 1.4, 0, Math.PI, 'stand', 4, 'crate'], [3.4, 9.4, 0, 0.6, 'wave', 6]], pace: 0.8, hours: [7, 20.5] },
   { who: 'pear', from: 2, stops: [[-4.85, 1.35, 0.1, 0.22, 'sit', 0]], hours: [15, 23] }, { who: 'mushroom', from: 2, stops: [[-1.15, -7.35, F, -2.85, 'watch', 16], [0.9, -7.5, F, 2.6, 'stand', 7, 'letters']], pace: 0.5 },
-  { who: 'garlic', from: 2, stops: [[8.3, -1.0, 0, 0.9, 'wrench', 0, 'wrench']] },
+  { who: 'garlic', from: 2, stops: [[11.3, -3.4, 0, 2.4, 'wrench', 0, 'wrench']] },
 ];
 
 /** Pete's garage, which is also his home. `open`, add `group` to the scene, `light()`, then `watch(camera)`, `live(dt)` and `crowd.update` at each image. `state` can be set at any time. */
@@ -128,6 +129,12 @@ export class Home extends Ensemble {
       const person: Person = this.crowd.add({ who, size, pace, hours, present: () => this.current >= from, stops: stops.map(([x, z, y, face, act, time, holds]) => { this.out(x, y, z, p); return { at: [p.x, p.z, p.y] as [number, number, number], face: this.heading + face, act, time, holds }; }) });
       this.folk.push(person);
     }
+  }
+  /** The truck in its place for the night, its nose to the map. */
+  park(vehicle: Vehicle): void {
+    const { chassis } = vehicle, still = { x: 0, y: 0, z: 0 }, turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.heading + Math.PI);
+    chassis.setTranslation(this.out(BAY.x, F + 0.12, BAY.z), true); chassis.setRotation(turn, true); chassis.setLinvel(still, true); chassis.setAngvel(still, true);
+    vehicle.capture(); vehicle.capture(); vehicle.sync(1);
   }
   /** Something of the garage on its own: what is set on the truck. */
   async piece(name: string): Promise<THREE.Group> { const { Model } = await import('../architecture/model'); return new Model(await fetchModel(`home.kit-${name}`), this.mood, this.materials).group; }

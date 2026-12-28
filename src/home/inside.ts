@@ -20,7 +20,7 @@ export const RACK = { z: -1.95 } as const;
 /** Bench, tools, map, telephone: what serves every day. */
 export function shop(b: Builder): void {
   bench1(b); board(b); map(b); desk(b); rack(b); engine(b); stores(b);
-  for (const [x, z, drop] of [[-1.5, -2.75, 0.62], [1.5, -6.6, 0.62]] as const) b.at([x, 3.62, z], 0, () => shade(b, drop, 0.27, 0x3f6f66, 1.1));
+  for (const [x, z, drop] of [[-1.5, -2.75, 0.62], [1.5, -6.6, 0.62], [2.6, -2.75, 0.8]] as const) b.at([x, 3.62, z], 0, () => shade(b, drop, 0.27, 0x3f6f66, 0.75));
   // What rolls, drags, waits against the walls.
   b.at([3.1, F, -5.35], 0.4, () => drum(b, 0x7fa39a, { r: 0.25, h: 0.74 })); b.at([3.1, F + 0.74, -5.35], 0, () => { b.at([0.05, 0, 0.03], 0.3, () => bucket(b, 0.13, 0.22, 0xa9a196)); });
   b.at([2.1, F, -0.95], -0.5, () => jack(b));

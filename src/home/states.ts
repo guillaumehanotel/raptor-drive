@@ -1,8 +1,8 @@
-import { boulder } from '../architecture/clay/masonry';
-import { box, ellipsoid, fuse } from '../architecture/clay/sdf';
+import { boulder, rect } from '../architecture/clay/masonry';
+import { box, carve, cylinder, ellipsoid, fuse, prism } from '../architecture/clay/sdf';
 import { curve, rectangle, type Builder, type P3 } from '../architecture/mesh';
 import { awning, basket, climber, crate, foliage, HUE, jug, lantern, parcel, pot, roundLoaf, shelf, timber } from '../quarter/fittings';
-import { blossom, chair, chevrons, cup, drum, lerp, log, rope, slack, stool, table, TAU, throwOver, tyre, washingLine } from '../quarter/parts-a';
+import { blossom, chain, chair, chevrons, cup, drum, lerp, log, rope, slack, stool, table, TAU, throwOver, tyre, washingLine } from '../quarter/parts-a';
 import { cushion, hat as felt } from '../quarter/parts-b';
 import { bundle, envelope, handcart, hung, sunflower } from '../quarter/parts-C';
 import { demijohn, drift, pottedCactus, suitcase } from '../quarter/parts-d';
@@ -23,17 +23,21 @@ function string(b: Builder, from: P3, to: P3, sag: number, each = 0.62, lit = tr
 }
 /** Pompoms of light round the hat: `share` of them. */
 function pompoms(b: Builder, every: number, lit = true): void { for (let k = 0; k < 40; k++) { if (k % every) continue; const p = brim((k / 40) * TAU, 1.0); b.at([p[0], p[1] - 0.1, p[2]], 0, () => bulb(b, lit)); } }
-const sign = (b: Builder, tilt: number, drop: number): void => b.at([SIGN.x + 0.17, SIGN.y - drop, SIGN.z - 0.04], 0.42, () => { b.at([0, 0, 0], 0, () => face(b), 0, tilt); });
+/** Hangs from the arm of the post by two chains, or by the one that is left. */
+const sign = (b: Builder, loose: boolean, more: () => void = () => {}): void => b.at([SIGN.x, 0, SIGN.z], SIGN.yaw, () => b.at([SIGN.out, SIGN.y, 0], 0, () => {
+  if (loose) { chain(b, [0.62, 0.86, 0], [0.55, 0.42, 0], 0.045); chain(b, [-0.62, 0.86, 0], [-0.62, 0.4, 0.02], 0.045); b.at([0.42, -0.6, 0], 0, () => face(b), 0, 0.72); }
+  else { for (const s of [-1, 1]) chain(b, [s * 0.62, 0.86, 0], [s * 0.62, 0.55, 0], 0.045); b.at([0, -0.3, 0], 0, () => { face(b); more(); }, 0, 0.03); }
+}));
 const web = (b: Builder, k: number): void => { const dry = 0xa88a56; b.at([0, 0.3, 0], k, () => { for (let n = 0; n < 26; n++) { const a = n * 2.4, y = 1 - (2 * (n + 0.5)) / 26, f = Math.sqrt(1 - y * y), r = 0.33, p: P3 = [Math.sin(a) * f * r, y * r * 0.85, Math.cos(a) * f * r], q: P3 = [Math.sin(a + 1.5) * f * r * 0.9, y * r * 0.5 + 0.1, Math.cos(a + 1.5) * f * r * 0.9]; b.tube(curve([p, [(p[0] + q[0]) * 0.62, (p[1] + q[1]) * 0.62, (p[2] + q[2]) * 0.62], q], 6), 0.0075, 3, { color: n % 3 ? dry : 0x8a6d42, kind: 'straw', ghost: true }); } }); };
 
 // --- 0. Nobody has come for a long time ---------------------------------------------------------------------------------
 
 export function outSleep(b: Builder): void {
   // The wind has brought the desert to the door; only one way in is swept.
-  b.at([-3.0, 0, 0.55], 0, () => drift(b, 2.8, 0.75, 1.1, SAND)); b.at([3.15, 0, 0.5], 0.15, () => drift(b, 2.6, 0.55, 1.0, SAND)); b.at([-5.05, 0, -2.4], 0, () => drift(b, 3.2, 0.85, 1.3, SAND)); b.at([6.4, 0, -1.9], 0.1, () => drift(b, 4.4, 0.6, 1.5, SAND)); b.at([-6.9, 0, -5.6], Math.PI / 2, () => drift(b, 5, 0.95, 1.1, SAND)); b.at([PUMP.x + 0.2, 0, PUMP.z + 0.35], 0.3, () => drift(b, 2.6, 0.42, 1.0, SAND)); b.at([-4.9, 0, 1.5], 0.2, () => drift(b, 2.2, 0.3, 0.7, SAND)); b.at([5.2, 0, 2.6], 0.6, () => drift(b, 2.4, 0.4, 1.1, SAND));
+  b.at([-3.0, 0, 0.55], 0, () => drift(b, 2.8, 0.75, 1.1, SAND)); b.at([3.15, 0, 0.5], 0.15, () => drift(b, 2.6, 0.55, 1.0, SAND)); b.at([-5.05, 0, -2.4], 0, () => drift(b, 3.2, 0.85, 1.3, SAND)); b.at([6.4, 0, -1.9], 0.1, () => drift(b, 4.4, 0.6, 1.5, SAND)); b.at([-7.15, 0, -5.6], -Math.PI / 2, () => drift(b, 5, 0.85, 0.85, SAND)); b.at([PUMP.x + 0.2, 0, PUMP.z + 0.35], 0.3, () => drift(b, 2.6, 0.42, 1.0, SAND)); b.at([-4.9, 0, 1.5], 0.2, () => drift(b, 2.2, 0.3, 0.7, SAND)); b.at([5.2, 0, 2.6], 0.6, () => drift(b, 2.4, 0.4, 1.1, SAND));
   for (const [turn, out, r] of [[0.35, 0.86, 0.9], [5.5, 0.87, 1.1], [1.9, 0.87, 1.2], [3.7, 0.86, 1.2]] as const) { const p = brim(turn, out); b.at([p[0], p[1] - 0.06, p[2]], turn, () => b.clay(ellipsoid(r * 1.25, 0.16, r * 0.5).uneven(0.04, 0.4, 3, 2), { color: SAND, kind: 'sand', ghost: true }, { cell: 0.08, error: 0.01 })); }
   // The sign holds by one chain. Its bulbs have gone; the wires are there.
-  sign(b, 0.52, 0.42); b.tube(curve([[SIGN.x + 0.9, 5.1, SIGN.z], [SIGN.x + 1.1, 4.4, SIGN.z + 0.05], [SIGN.x + 1.0, 3.5, SIGN.z]], 9), 0.01, 4, { color: 0x3a2a24, kind: 'plain', ghost: true });
+  sign(b, true);
   pompoms(b, 7, false);
   for (const [x, z, s] of [[-1.9, 4.6, 1], [3.7, 1.7, 1.25], [8.5, 4.4, 0.8], [-7.2, 3.4, 1.1], [2.2, 11.6, 0.9]] as const) b.at([x, 0, z], x, () => web(b, z), 0, 0, s);
   // Boards over the window of the caravan, a cloth over the pump.
@@ -60,10 +64,9 @@ export function inSleep(b: Builder): void {
 // --- 1. Somebody has stopped, then somebody else --------------------------------------------------------------------------
 
 export function outWake(b: Builder): void {
-  sign(b, 0.03, 0); for (let k = 0; k < 18; k++) { const a = (k / 18) * TAU; b.at([SIGN.x + 0.17 + Math.cos(a) * 1.13 * Math.cos(0.42), SIGN.y + Math.sin(a) * 1.13, SIGN.z - 0.04 - Math.cos(a) * 1.13 * Math.sin(0.42)], 0, () => b.lathe([[0, -0.045], [0.034, -0.03], [0.042, 0], [0.03, 0.03], [0, 0.045]], 8, { color: 0xffc873, kind: 'lamp', glow: 1, ghost: true })); }
-  b.at([SIGN.x, SIGN.y, SIGN.z], 0, () => b.lamp([0.4, -0.9, 0.9], 6.5, 0.9));
+  sign(b, false, () => { for (let k = 0; k < 18; k++) { const a = (k / 18) * TAU; b.at([Math.cos(a) * 1.13, Math.sin(a) * 1.13, 0], 0, () => b.lathe([[0, -0.045], [0.034, -0.03], [0.042, 0], [0.03, 0.03], [0, 0.045]], 8, { color: 0xffc873, kind: 'lamp', glow: 1, ghost: true })); } b.lamp([0, -1.3, 0.8], 7, 1); });
   pompoms(b, 2);
-  const nose = brim(0, 0.8); lamp(b, [0, nose[1] - 0.12, 0.72], 0.3, 1.15, 1.1, 8.5); lamp(b, [-5.05, 2.95, -1.9], 0.25, 0.8, 0.8, 5.5); b.at([PUMP.x, 0, PUMP.z], 0, () => b.lamp([0, 2.1, 0.5], 5, 0.8));
+  const nose = brim(0, 0.8); lamp(b, [0, nose[1] - 0.12, 0.72], 0.3, 1.15, 1.1, 8.5); lamp(b, [-5.05, 2.95, -1.9], 0.25, 0.8, 0.8, 5.5); lamp(b, [6.0, 2.75, -2.1], 0.2, 0.8, 0.8, 5.5); b.at([PUMP.x, 0, PUMP.z], 0, () => b.lamp([0, 2.1, 0.5], 5, 0.8));
   leaf(b, true);
   // The line is full again.
   washingLine(b, [LINE.x - 0.05, 2.2, LINE.z - 0.1], [-6.0, 2.42, -2.9], 0.28, [['sock', 0xe6d2ab, TONE.red], ['sock', 0x7fa39a, 0xe6d2ab], ['shirt', 0xc9743f], ['towel', 0xefe3c6, TONE.red], ['sock', TONE.chevron, TONE.red], ['pants', 0x5f7f8a]]);
@@ -112,7 +115,7 @@ function gifts(b: Builder): void {
 
 export function outKnown(b: Builder): void {
   pompoms(b, 1);
-  const post: P3 = [SIGN.x + 0.95, 5.2, SIGN.z], front = brim(0.32, 1), left = brim(5.72, 1), pole: P3 = [9.0, 4.3, 11.2], pump: P3 = [PUMP.x, 2.35, PUMP.z];
+  const post: P3 = [SIGN.x + 0.15, 5.5, SIGN.z], front = brim(0.32, 1), left = brim(5.72, 1), pole: P3 = [10.4, 4.3, 10.4], pump: P3 = [PUMP.x, 2.35, PUMP.z];
   // Between the hat, the sign and a new pole, evenings are lit.
   b.at([pole[0], 0, pole[2]], 0, () => { log(b, [0, -0.4, 0], [-0.05, 4.4, 0], 0.09, 0.07, { ...wood(0x8a5f3f), ghost: false }); b.at([-0.02, 1.6, 0.09], 0, () => { chevrons(b, 0.5, 1.0, { teeth: 2 }); }); });
   string(b, [left[0], left[1], left[2]], post, 1.05, 0.6, true, true); string(b, [front[0], front[1], front[2]], pole, 1.0, 0.6, true, true); string(b, post, pole, 1.35, 0.75, true, true); void pump;
@@ -124,12 +127,12 @@ export function outKnown(b: Builder): void {
   cafe(b); stall(b); visitor(b);
   b.at([-1.98, 0, 1.75], 0.3, () => { b.at([0, 0, 0], 0, () => parcel(b, 0.55, 0.4, 0.45)); b.at([0.1, 0.4, 0], 0.4, () => parcel(b, 0.42, 0.28, 0.34)); b.at([-0.5, 0, 0.25], 1.1, () => parcel(b, 0.38, 0.3, 0.34)); }); b.at([-3.4, 0, 2.7], 0.2, () => suitcase(b, 0.6, 0.42, 0.2, 0x3f6f7c));
   // Flowers around the pump and along the wheels.
-  for (const [x, z, r] of [[4.9, 5.9, 0.3], [6.9, 6.1, 0.34], [4.2, 9.9, 0.26], [-5.6, 9.7, 0.3], [-7.0, 11.7, 0.36], [7.9, 11.6, 0.3], [-8.9, 7.2, 0.35], [9.7, 3.2, 0.36]] as const) foliage(b, [{ at: [x, r * 0.7, z], r }, { at: [x + r, r * 0.45, z + 0.12], r: r * 0.7 }], { leaf: 0.14, thick: 1.2, flower: 0.45, tints: x < 0 ? [0xe0558c, 0xf6a4c0, 0xc22f92] : [0xf0a03a, 0xf7cf6a, 0xef7f3a] });
+  for (const [x, z, r] of [[4.9, 5.9, 0.3], [6.9, 6.1, 0.34], [4.2, 9.9, 0.26], [-5.6, 9.7, 0.3], [-7.0, 11.7, 0.36], [7.9, 11.6, 0.3], [-8.9, 7.2, 0.35], [9.7, 3.2, 0.36]] as const) foliage(b, [{ at: [x, r * 0.7, z], r }, { at: [x + r, r * 0.45, z + 0.12], r: r * 0.7 }], { leaf: 0.13, thick: 2.6, flower: 0.4, tints: x < 0 ? [0xe0558c, 0xf6a4c0, 0xc22f92] : [0xf0a03a, 0xf7cf6a, 0xef7f3a] });
   crown(b, 2); for (const x of [-6.3, -4.1]) b.at([x, 0, -2.55], x, () => sunflower(b, 1.7, 0.24, 0.3));
 }
 function cafe(b: Builder): void {
-  b.at([8.6, 0, 7.6], -0.5, () => {
-    parasol(b, 1.25, TONE.red, 0xefe3c6, 2.1); b.at([0, 0, 0], 0, () => { b.lathe([[0.2, 0], [0.18, 0.04], [0.04, 0.06], [0.035, 0.6]], 14, { ...metal(TONE.iron), ghost: false }); b.at([0, 0.6, 0], 0, () => b.lathe([[0, 0], [0.46, 0], [0.47, 0.02], [0.45, 0.04], [0, 0.04]], 22, { color: 0xefe3c6, kind: 'wood', wear: 0.15 })); });
+  b.at([9.0, 0, 7.2], -0.5, () => {
+    b.at([0.12, 2.05, 0], 0, () => parasol(b, 1.35, TONE.red, 0xefe3c6, 1.5), 0, 0.09); b.at([0, 0, 0], 0, () => { b.lathe([[0.2, 0], [0.18, 0.04], [0.04, 0.06], [0.035, 0.6]], 14, { ...metal(TONE.iron), ghost: false }); b.at([0, 0.6, 0], 0, () => b.lathe([[0, 0], [0.46, 0], [0.47, 0.02], [0.45, 0.04], [0, 0.04]], 22, { color: 0xefe3c6, kind: 'wood', wear: 0.15 })); });
     for (const [a, c] of [[0.6, 0x7fa39a], [2.7, 0xb0432e], [4.6, 0xd9a441]] as const) b.at([Math.sin(a) * 0.85, 0, Math.cos(a) * 0.85], a + Math.PI, () => chair(b, c)); b.at([0.1, 0.64, 0.06], 0, () => jug(b, 0.26, 0x7fa39a)); for (const a of [0.5, 2.5, 4.4]) b.at([Math.sin(a) * 0.3, 0.64, Math.cos(a) * 0.3], 0, () => cup(b, 0.045, 0xefe3c6));
   });
 }
@@ -146,10 +149,11 @@ function stall(b: Builder): void {
 }
 /** Somebody has come from far: a small three-wheeler, its cases on the roof. */
 function visitor(b: Builder): void {
-  b.at([9.6, 0, -1.9], -0.85, () => {
-    const skin = { color: 0xd98a4a, kind: 'metal', wear: 0.15 } as const;
-    b.clay(fuse(0.09, box(1.25, 0.7, 2.1, 0.22).at(0, 0.32, -0.15), box(1.12, 0.85, 1.35, 0.26).at(0, 0.85, -0.3), ellipsoid(0.42, 0.34, 0.62).at(0, 0.6, 0.95)), (_, y, z) => (y > 1.02 && y < 1.44 && z < 0.4 ? { color: 0x3a4a4c, kind: 'glass', glow: 0.25 } : y > 1.44 ? { ...skin, color: 0xefe3c6 } : y < 0.45 ? { ...skin, color: 0xa9603a } : skin), { cell: 0.05, error: 0.006, care: 0.7, bump: 0.12 });
-    for (const s of [-1, 1]) for (const z of [0.3, -0.35, -0.95]) b.at([s * 0.555, 1.22, z], 0, () => b.box(0.05, 0.42, 0.07, metal(0xefe3c6)));
+  b.at([12.4, 0, -4.4], 0.5, () => {
+    const skin = { color: 0xd98a3a, kind: 'metal', wear: 0.08 } as const, cream = { color: 0xefe3c6, kind: 'metal', wear: 0.06 } as const;
+    b.clay(carve(0.02, fuse(0.09, box(1.25, 0.62, 2.1, 0.2).at(0, 0.36, -0.15), box(1.14, 0.95, 1.3, 0.24).at(0, 0.82, -0.32), ellipsoid(0.42, 0.34, 0.66).at(0, 0.62, 0.95)), box(0.98, 0.75, 1.14, 0.12).at(0, 0.86, -0.32), box(1.5, 0.36, 0.5, 0.08).at(0, 1.12, -0.02), box(1.5, 0.36, 0.42, 0.08).at(0, 1.12, -0.62), prism(rect(0.86, 0.36, 0, 1.3, 0.08), 0, 0.8), prism(rect(0.8, 0.32, 0, 1.3, 0.08), -1.4, -0.6), ...[-1, 1].map((s) => cylinder(0.36, 0.3).at(s * 0.72 - 0.15, 0.3, -0.85, 0, 0, -Math.PI / 2))), (_, y) => (y > 1.02 ? cream : y < 0.46 ? { ...skin, color: 0xa9603a } : skin), { cell: 0.04, error: 0.005, care: 0.7, bump: 0.1 });
+    b.at([0, 1.08, 0.42], 0, () => { b.slab(rectangle(0.9, 0.4, 0.08, 0, 0.21), 0.01, { color: 0xdfe8dc, kind: 'glass', glow: 0, bevel: 0 }); }, -0.12); b.tube([[0, 0.98, 0.3], [0, 1.12, 0.12]], 0.015, 6, metal(TONE.iron)); b.at([0, 1.12, 0.12], 0, () => b.tube(Array.from({ length: 17 }, (_, k) => [Math.cos((k / 16) * TAU) * 0.15, 0, Math.sin((k / 16) * TAU) * 0.15] as P3), 0.016, 6, metal(0x3a2a24), false), 1.1);
+    b.at([0, 0.62, -0.5], 0, () => cushion(b, 0.95, 0.5, 0.16, TONE.red, TONE.red));
     for (const s of [-1, 1]) { b.at([s * 0.62, 0.3, -0.85], 0, () => b.at([-0.09, 0, 0], 0, () => tyre(b, 0.3, 0.18), 0, -Math.PI / 2)); b.at([s * 0.27, 0.72, 1.38], 0, () => { b.lathe([[0.09, -0.05], [0.1, 0.03], [0.08, 0.04]], 14, metal(0xc9bda2)); b.lathe([[0.08, 0.03], [0, 0.06]], 12, { color: 0xffe2a8, kind: 'glass', glow: 0.6, ghost: true }); }, Math.PI / 2); } b.at([-0.09, 0.28, 1.15], 0, () => tyre(b, 0.28, 0.18), 0, -Math.PI / 2);
     b.at([-0.2, 1.74, -0.3], 0.1, () => b.at([0, 0, 0], 0, () => suitcase(b, 0.7, 0.5, 0.2, 0x8b5a3a), -Math.PI / 2)); b.at([0.3, 1.74, -0.4], 1.4, () => b.at([0, 0, 0], 0, () => suitcase(b, 0.5, 0.36, 0.18, 0x3f6f7c), -Math.PI / 2)); b.at([0.05, 1.94, -0.35], 0.3, () => basket(b, 0.2, 0.2)); rope(b, [-0.58, 1.6, -0.3], [0.58, 1.6, -0.3], -0.42, 0.012);
   });
@@ -165,7 +169,7 @@ export function inKnown(b: Builder): void {
   }));
   // Letters from everywhere, on strings across the hall; a garland from the crown.
   for (const [z, sag] of [[-2.7, 0.35], [-6.55, 0.3]] as const) hung(b, [-3.3, 3.55, z], [3.3, 3.6, z], sag, Array.from({ length: 13 }, (_, k) => [(k + 1) / 14, () => b.at([0, -0.09, 0], b.between(-0.15, 0.15), () => (k % 3 === 1 ? photo(b, 0.2, 0.15, k) : envelope(b, 0.21, [HUE.red, 0x3f8f83, HUE.chevron][k % 3], [0xf3e6c8, 0xe9c98a, 0xd6e0cc][k % 3])))] as [number, () => void]));
-  string(b, [-3.2, 3.75, -8.6], [0.2, 4.6, -4.6], 0.3, 0.42); string(b, [3.2, 3.75, -0.8], [0.2, 4.6, -4.6], 0.3, 0.42); string(b, [3.2, 3.75, -8.6], [0.2, 4.6, -4.6], 0.3, 0.42); string(b, [-3.2, 3.75, -0.8], [0.2, 4.6, -4.6], 0.3, 0.42); b.lamp([0, 3.4, -4.6], 7, 0.8);
+  string(b, [-3.2, 3.75, -8.6], [0.2, 4.6, -4.6], 0.3, 0.42); string(b, [3.2, 3.75, -0.8], [0.2, 4.6, -4.6], 0.3, 0.42); string(b, [3.2, 3.75, -8.6], [0.2, 4.6, -4.6], 0.3, 0.42); string(b, [-3.2, 3.75, -0.8], [0.2, 4.6, -4.6], 0.3, 0.42); b.lamp([0, 3.4, -4.6], 6, 0.5);
   parcels(b, 2);
   on(b, 'left', -8.15, () => { for (const [x, up, k] of [[-0.42, 1.8, 0], [0.02, 1.86, 4], [0.45, 1.8, 3], [-0.2, 2.25, 2], [0.26, 2.27, 1]] as const) b.at([x, up, 0], 0, () => photo(b, 0.34, 0.27, k), 0, b.between(-0.05, 0.05)); });
   on(b, 'right', -4.05, () => { for (let k = 0; k < 6; k++) b.at([-0.42 + (k % 2) * 0.55, 2.42 + Math.floor(k / 2) * 0.26, 0.01], 0, () => plate(b, k * 5 + 2), 0, b.between(-0.05, 0.05)); });
