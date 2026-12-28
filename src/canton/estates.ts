@@ -3,6 +3,7 @@ import { harbourLand, harbourSoil } from '../harbour/plan';
 import { homeLand, homeSoil } from '../home/plan';
 import { smoothstep } from '../noise';
 import { soil, TOWN, townLand } from '../quarter/plan';
+import { postLand } from '../stories/post/plan';
 import { PLACES } from './plan';
 
 /**
@@ -19,13 +20,15 @@ export interface Estate {
   tinted: number;
   /** The roads are cut before it, and stop at its edge: it has its own. */
   over?: boolean;
-  land(x: number, z: number): number;
+  /** `filled`: for who draws it by coarse squares, without the holes that only its rooms need. */
+  land(x: number, z: number, filled?: boolean): number;
   soil(x: number, z: number): [r: number, g: number, b: number, share: number] | null;
 }
 const place = (id: string) => { const one = PLACES.find((p) => p.id === id)!; return { id, x: one.x, y: one.y!, z: one.z, heading: one.heading }; };
 /** Set down without being turned. */
 const still = (id: string) => ({ ...place(id), cos: 1, sin: 0 });
-const pete = place('garage');
+const pete = place('garage'), /** Its hall stands a little over the plain: a dune was blown up around it. */
+  post = { ...place('poste-engloutie'), y: 24.6 };
 const BEHIND = [[3, 0], [-3, 0], [0, 3], [0, -3]] as const;
 /** Where the corniche leaves the town nothing is sculpted under it any more: the rock comes up to its edge by itself. */
 export function gorge(x: number, z: number): number {
@@ -41,6 +44,7 @@ export const ESTATES: readonly Estate[] = [
   { ...still('balcons'), whole: 345, gone: 380, tinted: 430, land: gorge, soil: cliffSoil },
   { ...still('port-a-sec'), whole: 250, gone: 300, tinted: 400, land: harbourLand, soil: harbourSoil },
   { ...pete, cos: Math.cos(pete.heading), sin: Math.sin(pete.heading), whole: 38, gone: 62, tinted: 78, land: homeLand, soil: homeSoil },
+  { ...post, cos: Math.cos(post.heading), sin: Math.sin(post.heading), whole: 21, gone: 66, tinted: 0, land: postLand, soil: () => null },
 ];
 /** The one a place belongs to, or is close to. */
 export function estateAt(x: number, z: number, most: 'gone' | 'tinted'): Estate | null {
@@ -48,9 +52,9 @@ export function estateAt(x: number, z: number, most: 'gone' | 'tinted'): Estate 
   return null;
 }
 /** The height it gives there, melted into `h`. */
-export function lay(one: Estate, x: number, z: number, h: number): number {
+export function lay(one: Estate, x: number, z: number, h: number, filled = false): number {
   const dx = x - one.x, dz = z - one.z, share = smoothstep(one.gone, one.whole, Math.hypot(dx, dz));
-  return share <= 0 ? h : h + (one.y + one.land(dx * one.cos - dz * one.sin, dx * one.sin + dz * one.cos) - h) * share;
+  return share <= 0 ? h : h + (one.y + one.land(dx * one.cos - dz * one.sin, dx * one.sin + dz * one.cos, filled) - h) * share;
 }
 /** The rock of the gorge is that of its houses, linear. */
 const GORGE_ROCK = [0.5, 0.215, 0.145];

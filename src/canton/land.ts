@@ -79,11 +79,11 @@ export class CantonLand {
     }
     return h;
   }
-  /** Height of the ground, roads cut. `step`: m between two points of who asks. */
-  height(x: number, z: number, step = 2): number {
+  /** Height of the ground, roads cut. `step`: m between two points of who asks. `filled`: see `Estate.land`. */
+  height(x: number, z: number, step = 2, filled = false): number {
     let h = this.bare(x, z, step);
     const estate = estateAt(x, z, 'gone');
-    if (estate) return estate.over ? lay(estate, x, z, this.roads.carve(h, x, z, step)) : this.roads.carve(lay(estate, x, z, h), x, z, step);
+    if (estate) return estate.over ? lay(estate, x, z, this.roads.carve(h, x, z, step)) : this.roads.carve(lay(estate, x, z, h, filled), x, z, step);
     const { at } = this.court, near = (x - at.x) ** 2 + (z - at.z) ** 2 < COURT * COURT;
     if (near && step <= 8) { h = shape(this.court, x, z, h, this.sand); return Math.hypot(x - at.x, z - at.z) < 24 ? h : this.roads.carve(h, x, z, step); }
     return this.roads.carve(h, x, z, step);

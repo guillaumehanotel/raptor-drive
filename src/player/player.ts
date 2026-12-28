@@ -55,6 +55,8 @@ export interface Hold {
   readonly line: THREE.Vector3;
   /** 0..1, over a ledge. */
   readonly progress?: number;
+  /** Carried by the air, his poncho open. */
+  readonly sails?: boolean;
   step(intent: Intent, yaw: number, dt: number): void;
   /** Something else happened to him: a ball, a shock, the wheel. */
   dropped(): void;
@@ -965,7 +967,7 @@ export class Hero {
       was.copy(velocity);
     }
     if (state !== 'thrown') this.nimble = false;
-    m.state = state === 'thrown' && this.nimble ? 'walking' : state;
+    m.state = state === 'thrown' && this.nimble ? 'walking' : state === 'held' && this.hold?.sails ? 'gliding' : state;
     m.climbing = this.hold?.pose === 'climb';
     if (this.hold) { // the angles of the rope, ahead and to his left
       const { x, y, z } = this.hold.line, up = Math.max(0.2, y);
@@ -1021,7 +1023,7 @@ export class Hero {
       this.jolt = Math.max(this.jolt, this.combat.jolt);
       this.combat.jolt = 0;
     }
-    sail.update(state === 'gliding', state === 'gliding' ? Math.min(1, 0.15 + this.flight.speed / 26 + (this.flight.stalled ? 0.4 : 0)) : 0.2, dt);
+    sail.update(state === 'gliding' || (state === 'held' && !!this.hold?.sails), state === 'gliding' ? Math.min(1, 0.15 + this.flight.speed / 26 + (this.flight.stalled ? 0.4 : 0)) : 0.2, dt);
     sail.mesh.rotation.set(-0.8 * this.flight.slope - 0.12, 0, -this.flight.roll);
     figure.wear();
     // The ground right under him; on a roof or a bridge, what he stands on.

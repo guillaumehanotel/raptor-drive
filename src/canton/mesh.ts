@@ -24,7 +24,7 @@ const heights = new Float64Array(WIDE * WIDE), rgb = new Float32Array(3), stone 
 const byte = (v: number) => Math.round(255 * Math.sqrt(v < 0 ? 0 : v > 1 ? 1 : v)); // the root of a colour: the dark ones keep their steps
 export function buildSquare(land: CantonLand, level: number, i: number, j: number, solid: boolean): SquareMesh {
   const step = stepOf(level), side = step * CELLS, x0 = i * side, z0 = j * side;
-  for (let b = 0; b < WIDE; b++) for (let a = 0; a < WIDE; a++) heights[b * WIDE + a] = land.height(x0 + (a - 1) * step, z0 + (b - 1) * step, step);
+  for (let b = 0; b < WIDE; b++) for (let a = 0; a < WIDE; a++) heights[b * WIDE + a] = land.height(x0 + (a - 1) * step, z0 + (b - 1) * step, step, step > FINEST);
   const position = new Float32Array(COUNT * 3), normal = new Int8Array(COUNT * 4), loose = new Uint8Array(COUNT * 4), hard = new Uint8Array(COUNT * 4), matrix = solid ? new Float32Array(SIDE * SIDE) : null;
   let low = Infinity, high = -Infinity;
   for (let b = 0; b < SIDE; b++) for (let a = 0; a < SIDE; a++) {

@@ -16,7 +16,7 @@ export const SIGHT = 9500; // m, of the ground drawn
 const AIR = 13000; // m, where the haze would hide everything
 /** Sizes of squares. The first is only for the places; the third and those below bear the wheels. */
 const LEVELS = 8, SOLID = 2, SPLIT = 1.02;
-const FINE = [...PLACES.filter(({ id }) => id === 'trois-gouttes' || id === 'garage').map(({ x, z, radius }) => ({ x, z, radius: radius + 6 })), { x: 0, z: 0, radius: 268 }, { x: 5400, z: -2250, radius: 60 }];
+const FINE = [...PLACES.filter(({ id }) => id === 'trois-gouttes' || id === 'garage').map(({ x, z, radius }) => ({ x, z, radius: radius + 6 })), { x: 0, z: 0, radius: 268 }, { x: 5400, z: -2250, radius: 60 }, { x: 6260, z: 1590, radius: 16 }];
 
 interface Square { mesh: THREE.Mesh; collider: RAPIER.Collider | null }
 interface Wanted { key: string; level: number; i: number; j: number; gap: number }
