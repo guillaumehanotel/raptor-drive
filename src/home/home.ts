@@ -130,9 +130,9 @@ export class Home extends Ensemble {
       this.folk.push(person);
     }
   }
-  /** The truck in its place for the night, its nose to the map. */
-  park(vehicle: Vehicle): void {
-    const { chassis } = vehicle, still = { x: 0, y: 0, z: 0 }, turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.heading + Math.PI);
+  /** The truck in its place for the night, its nose to the map. `ready`: the bonnet to the road. */
+  park(vehicle: Vehicle, ready = false): void {
+    const { chassis } = vehicle, still = { x: 0, y: 0, z: 0 }, turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.heading + (ready ? 0 : Math.PI));
     chassis.setTranslation(this.out(BAY.x, F + 0.12, BAY.z), true); chassis.setRotation(turn, true); chassis.setLinvel(still, true); chassis.setAngvel(still, true);
     vehicle.capture(); vehicle.capture(); vehicle.sync(1);
   }

@@ -87,8 +87,8 @@ function booth(b: Builder): void {
     for (const s of [-1, 1]) b.tube([[0.17, 0.05 * s + 0.0, 0.04], [0.21, 0.05 * s, 0.09], [0.21, 0.05 * s + 0.03, 0.13]], 0.01, 6, metal(HUE.copper));
   });
   // Where he used to sit, the feet in it. It has held no water for eleven years; the ring of salt is still at its height.
-  b.at([0.08, 0.16, 1.5], 0.3, () => { tyre(b, 0.52, 0.34); b.at([0, 0.2, 0], 0, () => b.lathe([[0.33, 0], [0.33, 0.012], [0, 0.02]], 22, { color: 0xeadfcd, kind: 'plain', wear: 0.1, ghost: true })); });
-  b.at([-0.85, 0.0, 1.55], 0.5, () => stool(b, 0.44, 0.19, 0xb5452e));
+  b.at([-1.25, 0.16, 1.5], 0.3, () => { tyre(b, 0.52, 0.34); b.at([0, 0.2, 0], 0, () => b.lathe([[0.33, 0], [0.33, 0.012], [0, 0.02]], 22, { color: 0xeadfcd, kind: 'plain', wear: 0.1, ghost: true })); });
+  b.at([-2.15, 0.0, 1.6], 0.5, () => stool(b, 0.44, 0.19, 0xb5452e));
   b.at([-1.02, 0.44, 1.58], 0.2, () => { b.lathe([[0.03, 0], [0.034, 0.02], [0.036, 0.09], [0.03, 0.09], [0.028, 0.02], [0, 0.015]], 12, { color: CREAM, kind: 'terracotta', ghost: true, fine: true }); });
   // The wire goes to the nearest pole by itself.
   b.tube([[-0.55, 2.45, -0.55], [-0.75, 3.0, -0.7], [-0.72, 3.5, -0.72]], 0.02, 6, metal(0x6e4430));

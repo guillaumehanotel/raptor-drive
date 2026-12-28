@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
+import { Head } from '../head';
 import { GameAudio } from '../audio';
 import { Ears } from '../audio/ears';
 import { WorldAudio } from '../audio/world';
@@ -64,6 +65,8 @@ export class Stage implements Arena {
   mode: Mode = 'walk';
   /** Rate of the hour: 0 = stopped. */
   clock = 0;
+  /** Of whoever looks from the driver's seat: still, here. */
+  private readonly head = new Head();
   /** Images per second and time spent in them, for who measures. */
   readonly pace = { ms: 0, fps: 60 };
   private readonly parts = new Set<Part>();
@@ -263,6 +266,7 @@ export class Stage implements Arena {
     else {
       follow.steer(hero.out ? { x: 0, y: 0 } : controls.look, controls.pad.zoom, dt);
       if (!hero.out && !inside) follow.update(vehicle.body, vehicle.viewHeading, vehicle.speed, vehicle.boostLevel, dt);
+      if (!hero.out && inside) follow.ride(vehicle.pod?.seat ?? vehicle.shell, this.head, vehicle.viewHeading - vehicle.drawnHeading, vehicle.speed, vehicle.boostLevel, dt);
       hero.shoot(dt);
     }
     hero.invite(null, dt);

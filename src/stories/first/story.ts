@@ -26,6 +26,8 @@ import { type Prop, Props } from './set';
 const RELAY = 'jpl-canton-relay';
 /** s without anything done at the relay before somebody says what is left to do. */
 const LOST = 50;
+/** Rate of the hour: he leaves in the middle of the afternoon, and the water comes back with the evening. */
+const PACE = 0.4;
 /** m: the yard of the garage is behind; the relay is all around. */
 const YARD = 46, COURT = 78;
 /** The crate of bread in the bed of the pickup, and the loaves in it: in the frame of its body. */
@@ -62,6 +64,8 @@ export class First implements Part {
   private idle = 0;
   private work = '';
   private coughs = -1;
+  /** Seen from the seat until he is out of the workshop. */
+  private seated = false;
   private wasOut = true;
   private giving: { stop: Stop; left: number } | null = null;
   /** m along the road. */
@@ -125,7 +129,7 @@ export class First implements Part {
     own.plan();
     own.phase = step;
     stage.add(own);
-    stage.clock = 1;
+    stage.clock = PACE;
     new Guide(stage, save);
     new Scout(stage, (x, z) => land.relief(x, z), save, PLACES);
     void own.atlas.prepare();
@@ -139,7 +143,7 @@ export class First implements Part {
     this.find();
     if (step === 'call' && this.home) {
       const { at, heading } = this.home.spots.seat;
-      this.home.park(stage.vehicle);
+      this.home.park(stage.vehicle, true); // he went to bed with the door open and the bonnet to the road
       stage.putPete(at.x, at.z, heading, at.y);
     }
     this.jar.hush();
@@ -381,19 +385,21 @@ export class First implements Part {
   private get where(): 0 | 1 | 2 { if (this.relay) this.jarWas = this.relay.jar; else if (this.jarWas === 1) this.jarWas = 0; return STEPS.indexOf(this.phase) >= STEPS.indexOf('after') ? 2 : this.jarWas; }
 
   update(dt: number): void {
-    const { stage, props, phase: step } = this, { hero } = stage;
+    const { stage, props, phase: step } = this, { hero, vehicle } = stage;
     if ((this.slow -= dt) < 0) { this.slow = 0.5; this.find(); this.keep(); }
     this.quiet = this.talking ? 0 : this.quiet + dt;
     // He takes the wheel, he leaves it.
     if (hero.out !== this.wasOut) {
       this.wasOut = hero.out;
       if (!hero.out) {
-        if (step === 'call') this.coughs = 0;
+        // From his seat as long as there is a wall behind him: the jar beside him, the desert in the door.
+        if (step === 'call') { this.coughs = 0; if (this.home?.under(vehicle.body.position)) { stage.follow.inside = true; this.seated = true; } }
         if (this.relay?.jar === 1) this.relay.jar = 0;
         if (this.batch === 'arms') this.load();
       }
     }
     this.cough(dt);
+    if (this.seated && (hero.out || this.fromGarage > 11)) { this.seated = false; stage.follow.inside = localStorage.getItem('raptor-drive:inside') === '1'; if (!hero.out) stage.follow.recenter(); }
     if (step === 'call') this.garage();
     else if (step === 'road') this.road(dt);
     else if (step === 'relay') this.court(dt);

@@ -34,8 +34,8 @@ export class Scope {
     this.eye.set(0.35, 1.36, -0.45).applyMatrix4(prop.group.matrixWorld);
     const stand = new THREE.Vector3(0.35, 0, 0.75).applyMatrix4(prop.group.matrixWorld);
     stage.actions.add({ at: stand, reach: 1.7, label: 'Regarder', ready: () => !this.open && this.k === 0, run: () => this.enter() });
-    this.ring.style.cssText = 'position:fixed;inset:0;pointer-events:none;opacity:0;z-index:0;background:radial-gradient(circle at 50% 50%,transparent 0 min(38vw,43vh),#120c08 min(39vw,44.5vh))';
-    document.body.append(this.ring);
+    this.ring.style.cssText = 'position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 50%,transparent 0 min(38vw,43vh),#120c08 min(39vw,44.5vh))';
+    stage.renderer.domElement.after(this.ring); // under all that is written
     const on = <K extends keyof WindowEventMap>(name: K, run: (e: WindowEventMap[K]) => void) => { addEventListener(name, run, true); this.undo.push(() => removeEventListener(name, run, true)); };
     on('keydown', (e) => { if (!this.open) return; if (e.code === 'KeyE' || e.code === 'Escape' || e.code === 'KeyX' || e.code === 'Space') { if (!e.repeat) this.leave(); e.stopPropagation(); } else this.keys.add(e.code); });
     on('keyup', (e) => { this.keys.delete(e.code); });
