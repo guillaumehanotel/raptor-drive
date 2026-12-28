@@ -166,6 +166,11 @@ export class Afar {
       }
     } catch (error) { console.warn(String(error)); }
     this.grown = -1; this.grow(1); for (const { mesh } of this.green) { mesh.computeBoundingSphere(); mesh.computeBoundingBox(); }
+    if (this.risen > 0) { this.grow(this.risen); return; }
+    // Drawn twice while they are as small as dust: their shaders are ready before the wave, not in the middle of it.
+    this.grow(1e-6); for (const { mesh } of this.green) mesh.frustumCulled = false;
+    for (let n = 0; n < 2; n++) await new Promise((done) => requestAnimationFrame(done));
+    for (const { mesh } of this.green) { mesh.frustumCulled = true; mesh.visible = this.risen > 0; }
     this.grow(this.risen);
   }
   private grow(t: number): void {

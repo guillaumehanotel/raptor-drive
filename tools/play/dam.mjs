@@ -60,8 +60,12 @@ const walk = async (x, z, { near = 0.6, limit = 9000, run = false, stop = () => 
   if (!done) { const n = await read(); throw new Fail(`${what} : resté en ${n.x.toFixed(1)}, ${n.y.toFixed(1)}, ${n.z.toFixed(1)} (${n.state}) ${trail.slice(0, 3)} … ${trail.slice(-9)}`); }
   return done;
 };
-const drive = async (x, z, { near = 3, limit = 16000, most = 9 } = {}) => {
-  const done = await until((n) => Math.hypot(x - n.x, z - n.z) < near, limit, async (n) => { const a = wrap(Math.atan2(x - n.x, z - n.z) - n.heading); await set({ KeyA: a > 0.05, KeyD: a < -0.05, KeyW: n.speed < most * (Math.abs(a) > 0.6 ? 0.55 : 1), Space: false }); });
+const drive = async (x, z, { near = 3, limit = 20000, most = 9 } = {}) => {
+  let moved = Date.now();
+  const done = await until((n) => Math.hypot(x - n.x, z - n.z) < near, limit, async (n) => { const a = wrap(Math.atan2(x - n.x, z - n.z) - n.heading);
+    // Its nose against something: he backs away, the wheel the other way, and goes again.
+    if (n.speed > 0.5) moved = Date.now(); else if (Date.now() - moved > 1600) { await set({ KeyW: false, KeyS: true, KeyA: a < 0, KeyD: a > 0 }); await wait(1500); await set({ KeyS: false, KeyA: false, KeyD: false }); moved = Date.now(); return; }
+    await set({ KeyA: a > 0.05, KeyD: a < -0.05, KeyW: n.speed < most * (Math.abs(a) > 0.6 ? 0.55 : 1), Space: false }); });
   await set({ KeyW: false, KeyA: false, KeyD: false });
   return need(done, `le camion n’arrive pas en ${x}, ${z}`);
 };
@@ -130,7 +134,8 @@ const STEPS = [
   } },
   { name: 'slide', at: { walk: [6, 0.2, 50, 0], drive: [0.5, 57, 0], memory: VALVE }, async run() {
     if (down === 'drive') {
-      await cabin(); await driveBy(0.8, 70, { most: 6 }); await driveBy(4.5, 79.5, { most: 5, near: 2.4 }); await driveBy(12, 83.25, { most: 6, near: 2 });
+      await by(1.6, 49, { near: 1.2, hop: true }); await cabin(); // by the road, round the desk and its pebbles
+      await driveBy(0.8, 70, { most: 6 }); await driveBy(4.5, 79.5, { most: 5, near: 2.4 }); await driveBy(12, 83.25, { most: 6, near: 2 });
       // Down the middle, as one drives: by where the nose points, not by the side one is on.
       const steer = (n, most) => { const a = wrap(Math.PI / 2 + Math.max(-0.4, Math.min(0.4, 0.09 * (n.me[2] - 83.25))) - (n.heading + 1.41515)); return set({ KeyA: a > 0.05, KeyD: a < -0.05, KeyW: n.speed < most }); };
       const low = need(await until((n) => n.me[0] > 60, 12000, (n) => steer(n, 9)), 'il ne descend pas le déversoir'); await picture('slide'); need(low.me[1] < -25, 'il n’est pas dans la glissière');

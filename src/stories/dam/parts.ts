@@ -4,7 +4,7 @@ import { curve, type Builder, type Look, type P3 } from '../../architecture/mesh
 import { bush, GREENS, poplarTree } from '../../quarter/trees';
 import { banner, boards, crate, HUE, lantern, main, pot, sack, shelf, timber, valve } from '../../quarter/fittings';
 import { boots, jar, planks, railing, stool, WATER } from '../../quarter/parts-e';
-import { ARM, BALCONY, BARREL, BASIN, FIST, FLOOR, GATE, GUTTER, LIFT, PIPE, PORTAL, ROOM, TANK, TAP } from './plan';
+import { ARM, BALCONY, BARREL, BASIN, FIST, FLOOR, GATE, GUTTER, LIFT, pave, PIPE, PORTAL, ROOM, TANK, TAP } from './plan';
 import { BRICK, CUT, LIME, TAU, tuft } from './wall';
 
 const PIPED: Look = { color: HUE.water, kind: 'metal', wear: 0.2 }, IRON: Look = { color: HUE.iron, kind: 'metal', wear: 0.3 }, YELLOW: Look = { color: HUE.hand, kind: 'metal', wear: 0.1 }, OAK: Look = { color: 0x8a5a36, kind: 'wood', wear: 0.2 };
@@ -82,7 +82,7 @@ export function desk(b: Builder): void {
   // The stamp, its pad, and the pebbles: sorted by size, then by who they are for.
   b.at([0.25, 0.8, 0.1], 0.3, () => b.lathe([[0.1, 0], [0.11, 0.05], [0.05, 0.1], [0.035, 0.2], [0.07, 0.26], [0.02, 0.32]], 14, { color: 0xa83a2c, kind: 'wood', wear: 0.1 }));
   b.at([0.62, 0.8, 0.12], 0.2, () => b.box(0.3, 0.05, 0.22, { color: 0x2f3f66, kind: 'cloth', bevel: 0.02 }));
-  const heap = (x: number, z: number, count: number, r: number, y: number) => { for (let k = 0; k < count; k++) b.at([x + b.between(-0.02, 0.02), y + k * r * 0.95, z + b.between(-0.02, 0.02)], b.random() * 6, () => pebble(b, r * (1 - k * 0.07), k)); };
+  const heap = (x: number, z: number, count: number, r: number, y: number) => { for (let k = 0, up = 0; k < count; k++) { const size = r * (1 - k * 0.07); b.at([x + b.between(-0.02, 0.02), y + up, z + b.between(-0.02, 0.02)], b.random() * 6, () => pebble(b, size, k)); up += size * 0.78; /* each lies on the one below */ } };
   heap(-0.95, 0.05, 4, 0.13, 0.86); heap(-0.6, 0.15, 5, 0.1, 0.84); heap(-0.3, -0.05, 3, 0.12, 0.85); heap(1.0, -0.02, 3, 0.11, 0.85);
   for (let row = 0; row < 3; row++) for (let k = 0; k < 9 - row * 2; k++) heap(-2.6 + k * 0.42 + row * 0.2, 1.3 + row * 0.5 + 0.1 * Math.sin(k * 3), 2 + ((k + row) % 4), 0.17 - row * 0.02, 0.1);
   b.at([-2.15, 0, -0.1], 0.4, () => shelf(b, 0.1)); b.at([2.2, 0, 0.2], -0.5, () => sack(b, 0.7)); b.at([2.5, 0, 0.75], 0.6, () => sack(b, 0.55, 0xb98a5a)); b.at([0.1, 0, -0.95], 0, () => stool(b, 0.46, 0.2)); b.at([-2.3, 0, -0.5], 0, () => pot(b, 0.24, 0.4, 0x3b5f9a, 'agave'));
@@ -105,8 +105,8 @@ export function barrel(b: Builder): void {
 }
 export function trough(b: Builder): void {
   b.reseed(5);
-  const outer = box(1.5, 0.75, 2.5, 0.16).at(0, 0.37, 0).uneven(0.03, 0.5, 2);
-  b.clay(carve(0.05, outer, box(1.02, 0.7, 2.0, 0.14).at(0, 0.62, 0)), CUT, { cell: 0.08, error: 0.012, zones: [{ in: box(2, 0.2, 3).at(0, 0.72, 0), look: BRICK }] });
+  const outer = box(1.5, 0.78, 2.5, 0.16).at(0, -0.03, 0).uneven(0.03, 0.5, 2);
+  b.clay(carve(0.05, outer, box(1.02, 0.7, 2.0, 0.14).at(0, 0.22, 0)), CUT, { cell: 0.08, error: 0.012, zones: [{ in: box(2, 0.2, 3).at(0, 0.36, 0), look: BRICK }] });
 }
 /** What he carries water in; its handle stands. About its foot. */
 export function bucket(b: Builder): void {
@@ -122,8 +122,8 @@ export function gallery(b: Builder): void {
   b.reseed(14);
   const { x: [x0, x1], y, z: [z0, z1], door } = ROOM, [g0, g1] = BALCONY.z, mid = (g0 + g1) / 2;
   // The slab, on brackets of stone.
-  b.clay(box(BALCONY.x - 8.2, 0.5, g1 - g0, 0.08).at((BALCONY.x + 8.2) / 2, y - 0.25, mid).uneven(0.03, 0.9, 2), CUT, { cell: 0.2, error: 0.02, zones: [{ in: box(20, 0.2, 40).at(8, y - 0.48, mid), look: BRICK }] });
-  for (let k = 0; k < 5; k++) b.at([10.4, y - 0.5, g0 + 1.4 + k * ((g1 - g0 - 2.8) / 4)], 0, () => b.clay(fuse(0.1, box(4.6, 0.5, 0.7, 0.1).at(1.2, -0.25, 0), box(3.0, 0.55, 0.7, 0.1).at(0.4, -0.75, 0), box(1.8, 0.6, 0.7, 0.1).at(-0.2, -1.3, 0)), LIME, { cell: 0.14, error: 0.02 }));
+  b.clay(box(BALCONY.x - 8.2, 0.5, g1 - g0, 0.08).at((BALCONY.x + 8.2) / 2, y - 0.5, mid).uneven(0.03, 0.9, 2), CUT, { cell: 0.2, error: 0.02, zones: [{ in: box(20, 0.2, 40).at(8, y - 0.55, mid), look: BRICK }] });
+  for (let k = 0; k < 5; k++) b.at([10.4, y - 0.5, g0 + 1.4 + k * ((g1 - g0 - 2.8) / 4)], 0, () => b.clay(fuse(0.1, box(4.6, 0.55, 0.7, 0.1).at(1.2, -0.5, 0), box(3.0, 0.6, 0.7, 0.1).at(0.4, -1.02, 0), box(1.8, 0.65, 0.7, 0.1).at(-0.2, -1.6, 0)), LIME, { cell: 0.14, error: 0.02 }));
   b.at([BALCONY.x - 0.12, y, mid - 0.1], Math.PI / 2, () => railing(b, g1 - g0 - 0.4, 0.95, 0x3f8f83, 0.34, 0));
   b.at([(BALCONY.x + 9.9) / 2, y, g0 + 0.12], 0, () => railing(b, BALCONY.x - 10, 0.95, 0x3f8f83, 0.34, 0));
   // Floor of the room: tiles, two colours, some gone.
@@ -133,10 +133,10 @@ export function gallery(b: Builder): void {
   // Frame of the wide door, on the balcony.
   b.at([9.15, y, door], Math.PI / 2, () => b.clay(carve(0.03, prism(archway(4.3, 4.3), -0.45, 0.5, 0.06), prism(archway(3.4, 3.75), -2, 2)).uneven(0.02, 0.6, 3), { ...BRICK, color: 0xb8623c }, { cell: 0.12, error: 0.015, floor: 0.01 }));
   // His bed: a mailbag for a blanket, boots with nobody in them, a lamp.
-  b.at([5.4, y, 23.0], 0, () => { b.clay(box(2.3, 0.34, 1.15, 0.05).at(0, 0.2, 0), OAK, { cell: 0.08, error: 0.012 }); b.clay(box(2.2, 0.26, 1.06, 0.12).at(0, 0.47, 0).uneven(0.03, 0.3, 4), { color: HUE.linen, kind: 'cloth', wear: 0.1 }, { cell: 0.06, error: 0.01, zones: [{ in: box(1.45, 1, 3).at(0.4, 0.5, 0), look: { color: 0x9a6f43, kind: 'cloth', wear: 0.2 } }, { in: box(0.1, 1, 3).at(-0.4, 0.5, 0), look: { color: HUE.red, kind: 'cloth' } }] }); b.at([-0.85, 0.62, 0], 0.1, () => b.clay(box(0.5, 0.2, 0.8, 0.1).uneven(0.02, 0.2, 3), { color: HUE.chalk, kind: 'cloth' }, { cell: 0.05, error: 0.01 })); b.at([1.6, 0, 0.6], -0.5, () => boots(b, 0)); });
+  b.at([5.4, y, 23.0], 0, () => { b.clay(box(2.3, 0.36, 1.15, 0.05), OAK, { cell: 0.08, error: 0.012 }); b.clay(box(2.2, 0.26, 1.06, 0.12).at(0, 0.34, 0).uneven(0.03, 0.3, 4), { color: HUE.linen, kind: 'cloth', wear: 0.1 }, { cell: 0.06, error: 0.01, zones: [{ in: box(1.45, 1, 3).at(0.4, 0, 0), look: { color: 0x9a6f43, kind: 'cloth', wear: 0.2 } }, { in: box(0.1, 1, 3).at(-0.4, 0, 0), look: { color: HUE.red, kind: 'cloth' } }] }); b.at([-0.85, 0.56, 0], 0.1, () => b.clay(box(0.5, 0.2, 0.8, 0.1).uneven(0.02, 0.2, 3), { color: HUE.chalk, kind: 'cloth' }, { cell: 0.05, error: 0.01 })); b.at([1.6, 0, 0.6], -0.5, () => boots(b, 0)); });
   b.at([3.4, y + 2.9, 22.4], 0, () => lantern(b, 0.35, 1.2));
   // Pigeonholes up to the vault, a pebble in each: the post of three years.
-  b.at([1.6, y, z0 + 0.32], 0, () => { b.clay(carve(0.02, box(3.6, 2.7, 0.5, 0.03).at(0, 1.4, 0), ...Array.from({ length: 24 }, (_, n) => box(0.5, 0.52, 0.8, 0.02).at(-1.47 + (n % 6) * 0.588, 0.5 + Math.floor(n / 6) * 0.63, 0.3))), OAK, { cell: 0.07, error: 0.01 }); for (let n = 0; n < 24; n++) if (b.random() < 0.85) b.at([-1.47 + (n % 6) * 0.588, 0.32 + Math.floor(n / 6) * 0.63, 0.1], b.random() * 6, () => pebble(b, 0.17, n)); });
+  b.at([1.6, y, z0 + 0.32], 0, () => { b.clay(carve(0.02, box(3.6, 2.7, 0.5, 0.03).at(0, 0.05, 0), ...Array.from({ length: 24 }, (_, n) => box(0.5, 0.52, 0.8, 0.02).at(-1.47 + (n % 6) * 0.588, 0.24 + Math.floor(n / 6) * 0.63, 0.3))), OAK, { cell: 0.07, error: 0.01 }); for (let n = 0; n < 24; n++) if (b.random() < 0.85) b.at([-1.47 + (n % 6) * 0.588, 0.32 + Math.floor(n / 6) * 0.63, 0.1], b.random() * 6, () => pebble(b, 0.17, n)); });
   // The tank of somebody else: a name on it, a glass that tells what is left.
   b.at([TANK.at[0], y, TANK.at[2]], 0, () => {
     const { r, h } = TANK;
@@ -179,11 +179,11 @@ export function rails(b: Builder): void {
   const way = curve(stops.map(([x, y]) => [x - back, y, z] as P3), 26);
   for (let k = 1; k < way.length; k++) { const [x, y] = way[k]; timber(b, [x, y, z - 1.15], [x, y, z + 1.15], 0.16, 0.16, IRON); if (k % 2) for (const s of [-1, 1]) timber(b, [x, y, z + s * 1.0], [x - 2.6, y - 0.5, z + s * 1.0], 0.13, 0.13, IRON); }
   // The head: a gallows, a drum, a bell.
-  for (const s of [-1.35, 1.35]) { timber(b, [9.3, FLOOR, z + s], [9.3, 4.3, z + s], 0.24); timber(b, [9.3, 4.2, z + s], [12.9, 4.2, z + s], 0.22); timber(b, [9.3, 2.3, z + s], [11.3, 4.1, z + s], 0.16); }
+  for (const s of [-1.35, 1.35]) { timber(b, [9.3, FLOOR - 0.4, z + s], [9.3, 4.3, z + s], 0.24); timber(b, [9.3, 4.2, z + s], [12.9, 4.2, z + s], 0.22); timber(b, [9.3, 2.3, z + s], [11.3, 4.1, z + s], 0.16); }
   timber(b, [12.6, 4.3, z - 1.7], [12.6, 4.3, z + 1.7], 0.24); timber(b, [9.3, 4.35, z - 1.7], [9.3, 4.35, z + 1.7], 0.24);
   b.at([11.95, 4.25, z - 0.5], 0, () => b.clay(carve(0.02, cylinder(0.44, 1.0, 0.04).at(0, 0, 0, 0, Math.PI / 2), torus(0.5, 0.12).at(0, 0, 0.5, 0, Math.PI / 2)), { ...YELLOW }, { cell: 0.06, error: 0.01 }));
   b.at([9.3, 4.6, z], 0, () => b.lathe([[0.9, 0], [0.86, 0.12], [0.4, 0.55], [0.08, 0.8], [0.06, 1.1], [0.14, 1.2], [0.02, 1.4]], 14, { color: 0x5aa892, kind: 'copper', wear: 0.3 }));
-  b.at([9.0, FLOOR, z - 1.0], 0, () => { b.box(0.5, 1.0, 0.5, { ...IRON, color: 0x3f8f83 }); b.at([0.05, 1.0, 0], Math.PI / 2, () => b.at([0, 0.1, 0.0], 0, () => valve(b, 0.24, 0.12, 4))); });
+  b.at([9.0, pave(z - 1), z - 1.0], 0, () => { b.box(0.5, 1.0, 0.5, { ...IRON, color: 0x3f8f83 }); b.at([0.05, 1.0, 0], Math.PI / 2, () => b.at([0, 0.1, 0.0], 0, () => valve(b, 0.24, 0.12, 4))); });
   // The landing.
   const [x, y] = stops[2];
   b.clay(box(8.6, 2.4, 6.6, 0.14).at(x + 0.9, y - 2.5, z).uneven(0.05, 1.1, 3), CUT, { cell: 0.24, error: 0.03, zones: [{ in: box(30, 0.24, 30).at(x, y - 0.4, z), look: BRICK }] });

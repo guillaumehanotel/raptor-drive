@@ -38,7 +38,7 @@ function dress(b: Builder, k: number, { edge = true } = {}): void {
   for (const y of [-21.4, -41.6]) for (const s of [-1, 1]) b.at([face(y) - 1.35, y, s * (h - FIN.half / 2)], 0, () => b.clay(box(3.3, 0.62, FIN.half + 0.5, 0.12).uneven(0.03, 0.6, k), { ...CUT, color: tinted(b, 0xd2a873) }, { cell: 0.2, error: 0.02 }));
   // Seen on one side only, so that two bays do not draw it twice.
   b.at([0, 0, h], 0, () => {
-    const shape = fuse(0.1, cylinder(2.35, 1.5, 0.06).at(EDGE - 0.1, -1.2, 0), rule((x, y, z) => (Math.hypot(x - EDGE + 0.1, z) - 2.35 * Math.min(1, Math.max(0.02, (y + 5.4) / 4.2)) ** 0.7) * 0.75, [EDGE - 3, -5.4, -2.7, EDGE + 2.7, -1.1, 2.7], 1.6));
+    const shape = fuse(0.1, cylinder(2.35, 1.5, 0.06).at(EDGE - 0.1, FLOOR - 1.5, 0), rule((x, y, z) => Math.max((Math.hypot(x - EDGE + 0.1, z) - 2.35 * Math.min(1, Math.max(0.02, (y + 5.4) / 4.2)) ** 0.7) * 0.75, y + 1.1) /* shut at the top: else it goes up for ever, and the belvedere has no floor */, [EDGE - 3, -5.4, -2.7, EDGE + 2.7, -1.1, 2.7], 1.6));
     b.clay(carve(0, shape, box(8, 12, 8).at(EDGE - 4.8 - 0.1, -8, 0)).uneven(0.03, 0.8, k), LIME, { cell: 0.2, error: 0.025, zones: [{ in: box(9, 0.34, 9).at(EDGE, -1.35, 0), look: BRICK }] });
     // Its parapet goes round.
     const parts = 11;
@@ -98,7 +98,7 @@ export function weir(b: Builder): void {
     dress(b, 3, { edge: false });
     for (const s of [-1, 1]) {
       // Pillars of the gate, capped with copper, and what is left of the edge.
-      b.at([EDGE, FLOOR - 0.2, s * (GATE.wide / 2 + 0.75)], 0, () => { b.clay(fuse(0.05, box(1.5, 3.7, 1.4, 0.12).at(0, 1.85, 0), box(1.8, 0.5, 1.7, 0.1).at(0, 0.25, 0)).uneven(0.03, 0.6, s + 3), LIME, { cell: 0.14, error: 0.02, zones: [{ in: box(3, 0.4, 3).at(0, 2.9, 0), look: { color: HUE.red, kind: 'plaster', wear: 0.3 } }] }); b.at([0, 3.7, 0], 0, () => b.lathe([[1.12, 0], [1.1, 0.14], [0.8, 0.5], [0.5, 1.0], [0.14, 1.5], [0.1, 1.9], [0.22, 2.05], [0.02, 2.3]], 14, { color: 0x5aa892, kind: 'copper', wear: 0.35 })); });
+      b.at([EDGE, FLOOR - 0.2, s * (GATE.wide / 2 + 0.75)], 0, () => { b.clay(fuse(0.05, box(1.5, 3.7, 1.4, 0.12), box(1.8, 0.7, 1.7, 0.1)).uneven(0.03, 0.6, s + 3), LIME, { cell: 0.14, error: 0.02, zones: [{ in: box(3, 0.4, 3).at(0, 2.7, 0), look: { color: HUE.red, kind: 'plaster', wear: 0.3 } }] }); b.at([0, 3.62, 0], 0, () => b.lathe([[0.3, 0], [1.12, 0], [1.1, 0.14], [0.8, 0.5], [0.5, 1.0], [0.14, 1.5], [0.1, 1.9], [0.22, 2.05], [0.02, 2.3]], 14, { color: 0x5aa892, kind: 'copper', wear: 0.35 })); });
       for (let z = GATE.wide / 2 + 1.6; z < h - 2.2; z += 1.2) b.at([EDGE, FLOOR - 0.1, s * z], 0, () => { b.box(0.46, 0.98, 1.2, { ...LIME, color: tinted(b, 0xe3c798, 0.04), bevel: 0.05, ghost: true }); b.at([0, 0.98, 0], 0, () => b.box(0.74, 0.2, 1.17, { ...BRICK, color: tinted(b, 0xb4603c), bevel: 0.05, ghost: true })); });
     }
   });
@@ -134,4 +134,4 @@ export function tower(b: Builder): void {
 /** What the canton sees of it from anywhere: ./afar.ts. */
 export function whole(b: Builder): void { for (const k of [-7, -6, -5, -4, -3, -2, -1, 2, 4]) plain(k)(b); breach(b); lodge(b); weir(b); flume(b); for (const z of TOWERS) { const c = crest(z); b.at([c.x - 9, c.y, z], c.yaw, () => tower(b)); } b.at([PORTAL.x, PORTAL.y, 0], 0, () => portal(b)); }
 /** Three mouths of stone low in the wall, dry for three years. */
-export function mouths(b: Builder): void { b.reseed(2); for (const [x, y, z] of MOUTHS) b.at([x, y, z], Math.PI / 2, () => { b.clay(carve(0.05, fuse(0.1, box(3.4, 2.9, 2.6, 0.2), box(2.6, 0.7, 4.4, 0.2).at(0, -1.0, 0.9)), prism(archway(2.0, 1.9, 0, -0.75), -3, 9), box(1.9, 0.5, 6, 0.1).at(0, -0.55, 1)).uneven(0.05, 0.8, z), CUT, { cell: 0.16, error: 0.025, zones: [{ in: box(9, 0.4, 9).at(0, 1.35, 0), look: BRICK }] }); }); }
+export function mouths(b: Builder): void { b.reseed(2); for (const [x, y, z] of MOUTHS) b.at([x, y, z], Math.PI / 2, () => { b.clay(carve(0.05, fuse(0.1, box(3.4, 2.9, 2.6, 0.2).at(0, -1.45, 0), box(2.6, 0.7, 4.4, 0.2).at(0, -1.35, 0.9)), prism(archway(2.0, 1.9, 0, -0.75), -3, 9), box(1.9, 0.5, 6, 0.1).at(0, -0.8, 1)).uneven(0.05, 0.8, z), CUT, { cell: 0.16, error: 0.025, zones: [{ in: box(9, 0.4, 9).at(0, 1.1, 0), look: BRICK }] }); }); }

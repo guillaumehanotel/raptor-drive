@@ -10,7 +10,7 @@ import { pool } from '../../quarter/parts-e';
 import { letters } from '../letters';
 import { Tale } from '../tale';
 import { type Afar, falling, running } from './afar';
-import { ARM, BARREL, BASIN, BAYS, BOAT, crest, DESK, EDGE, FIST, FLOOR, type Frame, GATE, GUTTER, LIFT, PIPE, PORTAL, RINGS, ROOM, SEAT, SLIDE, slide, TANK, TAP, TOWERS, WHEEL } from './plan';
+import { ARM, BARREL, BASIN, BAYS, BOAT, crest, DESK, EDGE, FIST, FLOOR, type Frame, GATE, GUTTER, LIFT, pave, PIPE, PORTAL, RINGS, ROOM, SEAT, SLIDE, slide, TANK, TAP, TOWERS, WHEEL } from './plan';
 import { Root } from './root';
 import { Surge } from './surge';
 
@@ -60,7 +60,7 @@ class Dam extends Tale {
     for (const z of TOWERS) { const c = crest(z); await this.part('stories.dam.tower', this.at(c.x - 9, c.y, z), heading + c.yaw); }
     await this.part('stories.dam.portal', this.at(PORTAL.x, PORTAL.y, 0), heading); await this.part('stories.dam.trough', this.at(...ARM.trough), heading, { sharp: false });
     await this.part('stories.dam.basin', this.at(BASIN.at[0], this.ground(BASIN.at[0], BASIN.at[2]) - 0.1, BASIN.at[2]), heading);
-    await this.part('stories.dam.desk', this.at(DESK.at[0], FLOOR, DESK.at[1]), heading + DESK.face);
+    await this.part('stories.dam.desk', this.at(DESK.at[0], pave(DESK.at[1]), DESK.at[1]), heading + DESK.face);
     await kit.frame();
     this.floors();
     await this.roots(); await kit.frame();
@@ -132,8 +132,8 @@ class Dam extends Tale {
 
   private async things(): Promise<void> {
     const { stage: { world }, hands: { carry, belt } } = this, floor = this.ground(BASIN.at[0], BASIN.at[2]) - 0.1;
-    this.gate = await this.piece('gate', EDGE + 0.1, FLOOR - 0.05, GATE.z);
-    this.gateBody = this.moving(EDGE + 0.1, FLOOR - 0.05, GATE.z); world.createCollider(RAPIER.ColliderDesc.cuboid(0.12, GATE.tall / 2, GATE.wide / 2 - 0.1).setTranslation(0, GATE.tall / 2, 0), this.gateBody);
+    this.gate = await this.piece('gate', EDGE + 0.1, slide(SLIDE.from) - 0.03, GATE.z);
+    this.gateBody = this.moving(EDGE + 0.1, slide(SLIDE.from) - 0.03, GATE.z); world.createCollider(RAPIER.ColliderDesc.cuboid(0.12, GATE.tall / 2, GATE.wide / 2 - 0.1).setTranslation(0, GATE.tall / 2, 0), this.gateBody);
     this.leaf = await this.piece('leaf', PORTAL.x + 0.2, PORTAL.y, 0);
     this.wheel = await this.piece('wheel', WHEEL.at[0] - 0.3, WHEEL.at[1], WHEEL.at[2], Math.PI / 2); this.vane = await this.piece('vane', GUTTER.fork[0], GUTTER.y + 0.02, GUTTER.fork[2]);
     const spout = this.spout; this.tapWheel = await this.piece('tap-wheel', spout[0], spout[1] + 0.24, spout[2], 2.4);
@@ -190,7 +190,7 @@ class Dam extends Tale {
 
   // ---- Who is there
   private folks(): void {
-    const { kit } = this, seated = (p: P3): [number, number, number] => { const q = this.at(...p), { at } = this.site; return [q.x - at.x, q.z - at.z, q.y - at.y]; }, face = (yaw: number) => this.frame.heading + yaw - this.site.heading, own = (x: number, z: number): P3 => { const { at, face: a } = { at: DESK.at, face: DESK.face }; return [at[0] + x * Math.cos(a) + z * Math.sin(a), FLOOR, at[1] - x * Math.sin(a) + z * Math.cos(a)]; };
+    const { kit } = this, seated = (p: P3): [number, number, number] => { const q = this.at(...p), { at } = this.site; return [q.x - at.x, q.z - at.z, q.y - at.y]; }, face = (yaw: number) => this.frame.heading + yaw - this.site.heading, own = (x: number, z: number): P3 => { const { at, face: a } = { at: DESK.at, face: DESK.face }; return [at[0] + x * Math.cos(a) + z * Math.sin(a), pave(at[1]), at[1] - x * Math.sin(a) + z * Math.cos(a)]; };
     this.person('ambroise', { at: seated(own(0.1, -1.0)), face: face(DESK.face), act: 'serve', present: () => (!this.is('crest') || this.done) && !this.lingers });
     this.person('ambroise', { at: seated([5.2, ROOM.y, 25.4]), face: face(-1.9), act: 'watch', holds: 'lantern', present: () => this.is('crest') && !this.is('freed') });
     const end = this.ground(SEAT.end[0], SEAT.end[2]);
@@ -226,7 +226,7 @@ class Dam extends Tale {
     // The end: his bucket, hers, half and half.
     const spot = this.at(SEAT.bucket[0], this.ground(SEAT.bucket[0], SEAT.bucket[2]), SEAT.bucket[2]);
     this.act({ at: spot, reach: 2.6, weight: 0.6, hold: 0.8, label: 'Partager le seau', ready: () => this.is('freed') && !this.done && this.freed < 0 && this.shared < 0 && !this.memory.teller.busy, run: () => { this.shared = 0; this.regard(); this.cue('share'); sound.play('water', spot, 0.7, 24, 1.2); } });
-    for (const place of [() => this.is('crest') ? this.somebody('ambroise')!.at : this.at(DESK.at[0], FLOOR, DESK.at[1])]) this.act({ at: this.post, reach: 3, weight: 0.8, hold: 0.4, label: 'Donner la lettre', ready: () => { this.post.copy(place()); return letters.for('ambroise') === 'letter-dam' && !this.memory.teller.busy; }, run: () => { if (this.cue('gives-letter')) letters.give('letter-dam'); } });
+    for (const place of [() => this.is('crest') ? this.somebody('ambroise')!.at : this.at(DESK.at[0], pave(DESK.at[1]), DESK.at[1])]) this.act({ at: this.post, reach: 3, weight: 0.8, hold: 0.4, label: 'Donner la lettre', ready: () => { this.post.copy(place()); return letters.for('ambroise') === 'letter-dam' && !this.memory.teller.busy; }, run: () => { if (this.cue('gives-letter')) letters.give('letter-dam'); } });
     // It comes when he whistles, by the way it is the only one to like.
     const road: THREE.Vector3[] = [this.at(-1, 0, 10), this.at(-1, 0, 62), this.at(1.5, 0, 76), this.at(7, 0.1, 82.4)];
     for (let x = 12; x < SLIDE.to; x += 9) road.push(this.at(x, slide(x), SLIDE.z));
@@ -270,7 +270,7 @@ class Dam extends Tale {
   /** As it was left. */
   private resume(): void {
     const { arm, tap, fist } = this;
-    if (this.is('watered')) { arm.fresh = 1; arm.plump = 0.12; this.wet.trough.visible = true; }
+    if (this.is('watered')) { arm.fresh = 1; arm.plump = 0.12; this.wet.trough.visible = true; this.wet.trough.position.y = 0.3; }
     if (this.is('crest')) { this.falls = 1; arm.gone = 0.45; }
     if (this.is('fist')) { fist.fresh = 1; fist.gone = 0.72; this.wet.cup.visible = true; this.aside = this.vaneAt = 1; }
     if (this.is('valve')) { this.open = 1; this.filled = 1; tap.fresh = 0.55; tap.plump = 0.08; }
@@ -279,7 +279,7 @@ class Dam extends Tale {
     if (this.is('freed')) this.settleBucket();
     this.lingers = this.is('freed') && !this.done;
   }
-  private settleBucket(): void { const { load, group } = this.bucket; this.hands.carry.remove(load); load.body.setEnabled(false); this.bucket.full = true; this.wet.bucket.visible = true; const [x, , z] = this.done && !this.lingers ? [DESK.at[0] - 1.2, 0, DESK.at[1] + 2.3] : SEAT.bucket; group.position.set(x, this.done && !this.lingers ? FLOOR : this.ground(x, z), z); group.rotation.set(0, 0.4, 0); group.visible = true; this.bucket.fallen = -1; }
+  private settleBucket(): void { const { load, group } = this.bucket; this.hands.carry.remove(load); load.body.setEnabled(false); this.bucket.full = true; this.wet.bucket.visible = true; const [x, , z] = this.done && !this.lingers ? [DESK.at[0] - 1.2, 0, DESK.at[1] + 2.3] : SEAT.bucket; group.position.set(x, this.done && !this.lingers ? pave(z) : this.ground(x, z), z); group.rotation.set(0, 0.4, 0); group.visible = true; this.bucket.fallen = -1; }
 
   // ---- What happens
   /** Something pulls a root, or nothing does. */
