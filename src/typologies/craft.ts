@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { stone, tinted } from '../architecture/clay/masonry';
-import { box, capsule, carve, cylinder, ellipsoid, fuse, lathe, outline, prism, rect, type Flat, type Shape } from '../architecture/clay/sdf';
+import { box, capsule, carve, cylinder, ellipsoid, fuse, lathe, noise, outline, prism, rect, type Flat, type Shape } from '../architecture/clay/sdf';
 import { curve, rectangle, type Builder, type Look, type P3, type Tone } from '../architecture/mesh';
 import { bracket, foliage, HUE, plaque, timber } from '../quarter/fittings';
 import { rim, tool, tyre } from '../quarter/parts-a';
@@ -33,20 +33,57 @@ export function hoop(b: Builder, r: number, h = 0.1, look: Look = IRON): void { 
 
 // --- Fire ---------------------------------------------------------------------------------------------------------
 
-/** Logs, embers, three depths of flame over the origin, `wide` along x; or, when nobody has lit it, ash and one black log. */
+/**
+ * One tongue of fire along `line`, `w` thick at its root: yellow there, red higher, and at its tip the colour of the smoke,
+ * where it goes out. In bands, for a light changes from piece to piece only. (The wall shader puts out by day any lamp
+ * whose green is over a third of its red: the yellow comes from the glow.)
+ */
+function tongue(b: Builder, line: P3[], w: number, heat: number): void {
+  const path = curve(line, 17), tone = new THREE.Color(), next = new THREE.Color(), bands = 8;
+  const at = (v: number): P3 => { const q = Math.min(0.9999, v) * (path.length - 1), k = Math.floor(q), f = q - k; return [0, 1, 2].map((i) => path[k][i] + (path[k + 1][i] - path[k][i]) * f) as P3; };
+  const steps: [number, number][] = [[0, 0xff8c1c], [0.3, 0xff7814], [0.55, 0xe2480a], [0.8, 0x8c2208], [1.01, 0x35100a]];
+  const hue = (v: number): number => { const q = Math.min(1, v / heat); let k = 0; while (k < 3 && q > steps[k + 1][0]) k++; return tone.setHex(steps[k][1]).lerp(next.setHex(steps[k + 1][1]), (q - steps[k][0]) / (steps[k + 1][0] - steps[k][0])).getHex(); };
+  const from = b.random() * 6;
+  for (let n = 0; n < bands; n++) {
+    const v0 = n / bands, v1 = (n + 1) / bands, middle = Math.min(1, (v0 + v1) / 2 / heat);
+    // Flat like a leaf that turns on itself, never round like a drop.
+    b.sheet((u, q) => { const v = v0 + (v1 - v0) * q, p = at(v), a = -u * TAU, r = w * (1 + 0.3 * Math.sin(Math.min(1, v * 2.4) * Math.PI)) * (1 - v) ** 1.15 * (1 + 0.14 * Math.sin(v * 17 + from)) + 0.001, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.5, twist = 0.6 * Math.sin(v * 5 + from); return [p[0] + x * Math.cos(twist) - z * Math.sin(twist), p[1], p[2] + x * Math.sin(twist) + z * Math.cos(twist)]; }, 7, 2, 0, { color: 0xffffff, kind: 'lamp', glow: 0.5 * (1 - middle) ** 1.5, ghost: true }, undefined, (_, q) => hue(v0 + (v1 - v0) * q));
+  }
+}
+/** Logs and embers over the origin, `wide` along x, and three or four tongues that lean together toward the flue; or, when nobody has lit it, ash and one black log. */
 export function hearth(b: Builder, wide: number, tall: number, lit = true): void {
   if (lit) {
-    const tongue = (x: number, z: number, h: number, w: number, color: number, glow: number) => { const lean = b.between(-0.1, 0.1), turn = b.random() * 6; b.tube(Array.from({ length: 9 }, (_, k) => { const t = k / 8; return [x + lean * t + 0.09 * h * Math.sin(t * 5 + turn) * (0.2 + t), h * t, z + 0.03 * Math.sin(t * 4 + turn)] as P3; }), (t) => w * Math.sin(Math.PI * Math.min(1, 0.24 + 0.76 * t)) ** 0.85 + 0.001, 7, { color, kind: 'lamp', glow, ghost: true }, false); };
-    const row = (list: readonly number[], z: number, span: number, w: number, color: number, glow: number) => list.forEach((h, k) => tongue(((k + 0.5) / list.length - 0.5) * wide * span + b.between(-0.03, 0.03), z + b.between(-0.03, 0.03), tall * h, wide * w, color, glow));
-    row([0.42, 0.78, 0.6, 1, 0.66, 0.86, 0.38], -0.16, 1, 0.13, 0xb81e00, 0.17);
-    row([0.36, 0.62, 0.8, 0.5, 0.66, 0.3], -0.04, 0.86, 0.1, 0xff4a08, 0.33);
-    row([0.26, 0.5, 0.34, 0.44], 0.06, 0.6, 0.085, 0xff7a18, 0.8);
+    const lean = (b.random() < 0.5 ? -1 : 1) * 0.16 * wide;
+    // Two behind, wide and red, and two low before them, where it is hottest.
+    for (const [x, h, w, z, heat] of [[-0.05, 0.94, 0.2, -0.16, 0.72], [0.2, 0.64, 0.17, -0.13, 0.62], [-0.24, 0.5, 0.095, -0.03, 0.95], [0.1, 0.4, 0.09, 0.03, 1]]) {
+      const x0 = x * wide, top = tall * h * b.between(0.92, 1.08), q = b.between(-0.04, 0.04), out = Math.sign(x) * 0.05 * wide;
+      tongue(b, [[x0, 0.0, z], [x0 + out * 1.6 + q, top * 0.3, z - 0.02], [x0 * 0.7 + lean * 1.1 - q, top * 0.6, z - 0.05], [x0 * 0.6 + lean * 0.7 + q, top * 0.82, z - 0.08], [x0 * 0.5 + lean * 1.4, top, z - 0.12]], wide * w, heat);
+    }
+    // What the fire has left between the logs.
+    b.at([0, 0.012, 0], 0, () => b.sheet((u, v) => { const a = u * TAU, r = 1 - v; return [Math.cos(a) * r * wide * 0.5, 0.06 * v * (1 + 0.5 * Math.sin(u * 40)), -Math.sin(a) * r * 0.26]; }, 18, 3, 0, { color: 0xffffff, kind: 'lamp', glow: 0.7, ghost: true, front: true }, undefined, (u, v) => (v > 0.6 ? 0xff7a18 : Math.sin(u * 60 + v * 20) > 0 ? 0xd8420c : 0x7a2208)));
   }
   for (const [x, z, a] of (lit ? [[-0.2, 0.1, 0.35], [0.22, 0.12, -0.3], [0.02, 0.16, 0.05]] : [[0.1, 0.05, 0.4]]) as [number, number, number][]) b.at([x * wide, 0.05, z], a, () => b.clay(capsule([-0.27 * wide, 0, 0], [0.27 * wide, 0, 0], 0.055, 0.045).uneven(0.012, 0.08, 3), (px) => ({ color: Math.abs(px) > 0.2 * wide ? 0x6b4a38 : 0x2a1812, kind: 'wood', ghost: true }), { cell: 0.03, error: 0.005 }));
-  for (let k = 0; k < 14; k++) b.at([b.between(-0.5, 0.5) * wide, 0.015, b.between(0.02, 0.24)], b.random() * 6, () => b.lathe([[0, 0], [0.035, 0.004], [0.03, 0.03], [0, 0.036]], 6, lit && k % 3 ? { color: 0xff5010, kind: 'lamp', glow: 0.35, ghost: true } : { color: lit ? 0x3a2018 : 0x8a7a6c, kind: 'rock', ghost: true }), 0, 0, b.between(0.7, 1.4));
+  for (let k = 0; k < 14; k++) b.at([b.between(-0.5, 0.5) * wide, 0.015, b.between(0.02, 0.24)], b.random() * 6, () => b.lathe([[0, 0], [0.035, 0.004], [0.03, 0.03], [0, 0.036]], 6, lit && k % 3 ? { color: 0xe03c08, kind: 'lamp', glow: 0.12, ghost: true } : { color: lit ? 0x3a2018 : 0x8a7a6c, kind: 'rock', ghost: true }), 0, 0, b.between(0.7, 1.4));
 }
 /** Smoke of eleven years over something: from `base` to black, `t` 0..1. */
 export function smoked(base: number, t: number): number { return new THREE.Color(base).lerp(new THREE.Color(0x3a241b), Math.min(0.86, Math.max(0, t))).getHex(); }
+
+// --- What time does to a wall -------------------------------------------------------------------------------------
+
+/** Water that has run for years: where it leaves, how wide it is, how far down it goes. `green`: it still does. */
+export interface Stain { x: number; y: number; z?: number; wide?: number; long?: number; hue?: number }
+/** Three scales on one coat: the first metre redder, for the street splashes it; a long stain under each cause; and the strokes of the hand, which the paint already has. */
+export function aged(own: Own, stains: readonly Stain[] = [], among: (x: number, y: number, z: number, look: Look) => Look = (_x, _y, _z, look) => look): Look {
+  const base = new THREE.Color(own.wall.color), low = new THREE.Color(own.dress.foot), tone = new THREE.Color(), run = new THREE.Color(), strength = 0.55 + own.design.wear * 0.6, strong = own.wall.kind === 'plaster' || !own.wall.kind ? 1 : 0.5;
+  return toned((x, y, z) => {
+    const n = noise(x * 0.9 + 3, 1.7, z * 0.9), rise = 0.85 + 0.55 * n; tone.copy(base).lerp(low, 0.34 * strength * strong * Math.min(1, Math.max(0, 1.25 - y / rise)));
+    for (const { x: sx, y: sy, z: sz, wide = 0.45, long = 1.6, hue = 0x6d6248 } of stains) {
+      if (y > sy + 0.05 || (sz !== undefined && Math.abs(z - sz) > 0.7)) continue;
+      const down = (sy - y) / long, off = Math.abs(x - sx + 0.12 * noise(x * 2, y * 1.3, z)) / (wide * (0.5 + 0.4 * Math.min(1, down * 2))); if (down < 1.15 && off < 1) tone.lerp(run.setHex(hue), 0.62 * strength * strong * (1 - off * off) * Math.min(1, 1.2 - down));
+    }
+    return among(x, y, z, { ...own.wall, color: tone.getHex() });
+  });
+}
 
 // --- What says the trade ------------------------------------------------------------------------------------------
 
@@ -137,6 +174,37 @@ export function chassis(b: Builder, alive: boolean, flower: number, light: numbe
   if (alive) foliage(b, [{ at: [-0.75, 0.85, 0], r: 0.55 }, { at: [-0.35, 1.3, 0.1], r: 0.38 }, { at: [-1.0, 1.2, -0.1], r: 0.32 }, { at: [-0.2, 0.62, 0.42], r: 0.3 }, { at: [-1.2, 0.55, 0.45], r: 0.24 }, { at: [0.35, 0.72, -0.1], r: 0.24 }], { leaf: 0.18, thick: 1, flower: 0.36, tints: [flower, light, flower], low: 0x6d8a38, high: 0xa3b048 });
   else for (let k = 0; k < 7; k++) { const a = k * 0.9, l = b.between(0.6, 1.1); b.tube(curve([[-0.75, 0.45, 0], [-0.75 + 0.2 * Math.cos(a), 0.45 + l * 0.7, 0.2 * Math.sin(a)], [-0.75 + 0.62 * l * Math.cos(a), 0.45 + l * 0.75, 0.6 * l * Math.sin(a)]], 7), (t) => 0.022 - 0.016 * t, 5, { color: 0x8a7048, kind: 'wood', ghost: true }); }
 }
+/** m between two teeth, for every wheel that has to meet another. */
+const TOOTH = 0.25;
+export const cogRadius = (n: number): number => (n * TOOTH) / TAU;
+/** Where a tooth of the second wheel must be for the first one to pass: `way` from the first to the second, both in the xy plane. */
+export const meshed = (n: number, turn: number, next: number, way: number): number => way + Math.PI - ((turn - way) * cogRadius(n) + TOOTH / 2) / cogRadius(next);
+/** A toothed wheel in the xy plane, its axle along z. Of wood, its teeth are pegs: one can be changed, and one always has been. */
+export function cog(b: Builder, n: number, turn: number, thick: number, look: Look, { spokes = 6, gone = -1, fresh = -1 }: { spokes?: number; gone?: number; fresh?: number } = {}): void {
+  const r = cogRadius(n), rim = r - 0.075, wide = Math.min(0.22, r * 0.3), wooden = look.kind === 'wood', ring = (q: number, m: number): [number, number][] => Array.from({ length: m }, (_, k) => [Math.cos((k / m) * TAU) * q, Math.sin((k / m) * TAU) * q]);
+  b.at([0, 0, -thick / 2], 0, () => b.slab(ring(rim, Math.max(20, n)), thick, { ...look, bevel: 0.015, ghost: true }, [ring(rim - wide, Math.max(14, Math.round(n * 0.7)))]));
+  for (let k = 0; k < n; k++) { if (k === gone) continue; const a = turn + (k / n) * TAU; b.at([Math.cos(a) * (r - 0.02), Math.sin(a) * (r - 0.02), -thick * 0.42], 0, () => b.slab([[-0.09, -0.062], [0.05, -0.056], [0.095, -0.036], [0.095, 0.036], [0.05, 0.056], [-0.09, 0.062]], thick * 0.84, { ...look, color: k === fresh ? 0xe0b878 : tinted(b, look.color, wooden ? 0.13 : 0.03), bevel: 0.012, ghost: true }), 0, a); }
+  for (let k = 0; k < spokes; k++) { const a = turn * 0.5 + (k / spokes) * TAU; timber(b, [0, 0, 0], [Math.cos(a) * (rim - wide * 0.5), Math.sin(a) * (rim - wide * 0.5), 0], Math.max(0.05, r * 0.1), thick * 0.6, { ...look, color: tinted(b, look.color, 0.08), ghost: true }); }
+  b.at([0, 0, 0], 0, () => b.lathe([[0, -thick * 0.8], [r * 0.15 + 0.02, -thick * 0.8], [r * 0.17 + 0.03, 0], [r * 0.15 + 0.02, thick * 0.8], [r * 0.08, thick * 0.95], [0, thick * 0.95]], 14, { ...IRON, ghost: true }), Math.PI / 2);
+}
+/** A belt around two pulleys whose axles are along z. */
+export function belt(b: Builder, [x0, y0]: readonly [number, number], r0: number, [x1, y1]: readonly [number, number], r1: number, z: number, wide = 0.1): void {
+  const long = Math.hypot(x1 - x0, y1 - y0), way = Math.atan2(y1 - y0, x1 - x0), open = Math.acos((r0 - r1) / long), points: [number, number][] = [];
+  for (let k = 0; k <= 8; k++) { const a = way + open + ((TAU - 2 * open) * k) / 8; points.push([x0 + Math.cos(a) * r0, y0 + Math.sin(a) * r0]); }
+  for (let k = 0; k <= 8; k++) { const a = way - open + (2 * open * k) / 8; points.push([x1 + Math.cos(a) * r1, y1 + Math.sin(a) * r1]); }
+  points.push(points[0]);
+  const m = points.length - 1;
+  b.sheet((u, v) => { const q = u * m, k = Math.min(m - 1, Math.floor(q)), f = q - k; return [points[k][0] + (points[k + 1][0] - points[k][0]) * f, points[k][1] + (points[k + 1][1] - points[k][1]) * f, z + (0.5 - v) * wide]; }, m, 1, 0.014, { color: 0x6a4030, kind: 'cloth', wear: 0.3, ghost: true });
+}
+export function pulley(b: Builder, r: number, wide = 0.14, color = 0x8a5a36): void { b.at([0, 0, 0], 0, () => b.lathe([[0, -wide / 2 - 0.02], [r * 0.3, -wide / 2 - 0.02], [r * 0.34, -wide / 2], [r + 0.02, -wide / 2], [r, -wide * 0.3], [r, wide * 0.3], [r + 0.02, wide / 2], [r * 0.34, wide / 2], [r * 0.3, wide / 2 + 0.02], [0, wide / 2 + 0.02]], 18, { color, kind: 'wood', wear: 0.2, ghost: true }), Math.PI / 2); }
+/** What a flat roof carries: eight lengths of pipe along x on two bearers, no two alike, one new; roped, for they have already rolled once. */
+export function load(b: Builder, long: number, many: number, fresh: number, wood: Look): void {
+  const place: [number, number, number][] = [[-0.36, 0, 0.1], [-0.13, 0, 0.115], [0.12, 0, 0.12], [0.36, 0, 0.1], [-0.25, 1, 0.085], [0.0, 1, 0.1], [0.24, 1, 0.075], [0.06, 2, 0.065]];
+  for (const s of [-1, 1]) { timber(b, [s * long * 0.27, 0.07, -0.62], [s * long * 0.27, 0.07, 0.62], 0.13, 0.14, wood); for (const z of [-0.54, 0.54]) timber(b, [s * long * 0.27, 0.1, z], [s * long * 0.27 + 0.02, 0.5, z * 1.04], 0.09, 0.09, wood); }
+  place.slice(0, many).forEach(([z, row, r], k) => { const l = long * b.between(0.78, 1.08), x = b.between(-0.1, 0.1) * long, y = 0.14 + r + row * 0.185, look: Look = { color: k === 5 ? fresh : b.pick([0x7d6a58, HUE.oxide, 0x9a8f84, 0xa5674c]), kind: 'metal', wear: k === 5 ? 0.02 : 0.35, ghost: true }; b.tube([[x - l / 2, y, z], [x, y - 0.02, z + b.between(-0.02, 0.02)], [x + l / 2, y, z]], r, 10, look, false); for (const s of [-1, 1]) b.at([x + (s * l) / 2, y, z], 0, () => { b.lathe([[r, 0], [r + 0.02, 0.0], [r + 0.02, 0.05], [r, 0.05]], 10, look); b.lathe([[0, -0.06], [r * 0.95, -0.06]].reverse() as [number, number][], 10, { color: 0x2c1f1a, kind: 'metal', ghost: true }); }, 0, (-s * Math.PI) / 2); });
+  for (const s of [-1, 1]) for (const e of [0, 0.045]) b.tube(curve([[s * long * 0.2 + e, 0.12, -0.52], [s * long * 0.2 + e, 0.38, -0.44], [s * long * 0.2 + e, 0.38 + 0.19 * Math.min(1, many / 7), 0], [s * long * 0.2 + e, 0.36, 0.44], [s * long * 0.2 + e, 0.12, 0.52]], 12), 0.014, 5, { color: 0xc9a35e, kind: 'straw', ghost: true }, false);
+}
+
 /** The board of the tools: every one has its drawing, one drawing has no tool; when they left they took all but one. */
 export function toolBoard(b: Builder, w: number, alive: boolean, shadow: number): void {
   const n = Math.max(3, Math.round(w / 0.44)), h = 1.3, list = ['wrench', 'hammer', 'pliers', 'saw', 'shears', 'trowel'] as const, lost = n + 1;
