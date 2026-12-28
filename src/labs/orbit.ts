@@ -8,6 +8,8 @@ export class Orbit {
   distance = 90;
   yaw = 0.6;
   pitch = 0.62;
+  /** m over the ground, the point one turns around. */
+  lift = 1.5;
   private readonly fingers = new Map<number, { x: number; y: number }>();
   private readonly keys = new Set<string>();
   private readonly goal = new THREE.Vector3();
@@ -51,7 +53,7 @@ export class Orbit {
     this.pitch = pitch;
   }
 
-  private zoom(factor: number): void { this.wantedDistance = THREE.MathUtils.clamp(this.wantedDistance * factor, 3, 30000); }
+  private zoom(factor: number): void { this.wantedDistance = THREE.MathUtils.clamp(this.wantedDistance * factor, 1.5, 30000); }
 
   private push(dx: number, dy: number): void {
     const scale = this.distance * 0.0016, sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
@@ -70,8 +72,8 @@ export class Orbit {
     this.goal.y = this.height(this.goal.x, this.goal.z);
     this.target.lerp(this.goal, ease);
     const { camera, target, distance, yaw, pitch } = this, flat = Math.cos(pitch) * distance;
-    camera.position.set(target.x + Math.sin(yaw) * flat, target.y + 1.5 + Math.sin(pitch) * distance, target.z + Math.cos(yaw) * flat);
+    camera.position.set(target.x + Math.sin(yaw) * flat, target.y + this.lift + Math.sin(pitch) * distance, target.z + Math.cos(yaw) * flat);
     camera.position.y = Math.max(camera.position.y, this.height(camera.position.x, camera.position.z) + 0.6);
-    camera.lookAt(target.x, target.y + 1.5, target.z);
+    camera.lookAt(target.x, target.y + this.lift, target.z);
   }
 }
