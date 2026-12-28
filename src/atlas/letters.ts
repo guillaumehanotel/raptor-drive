@@ -26,20 +26,20 @@ const BONES: Record<string, [width: number, path: string]> = {
 const ACCENTS: Record<string, string> = { '\u0301': 'M-.9 -1.4L1 -3.2', '\u0300': 'M.9 -1.4L-1 -3.2', '\u0302': 'M-1.7 -1.4L0 -3.1L1.7 -1.4', '\u0308': 'M-1.5 -2.2L-1.3 -2M1.3 -2.2L1.5 -2', '\u0327': 'M.2 10L-.2 11.2C1.6 11.2 1.4 13 -.8 12.7' };
 const SPACE = 4.6, GAP = 2.7;
 
-type Stroke = { points: number[]; open: boolean };
+export type Stroke = { points: number[]; open: boolean };
 const parsed = new Map<string, Stroke[]>();
 /** The curves as short straight pieces. */
-function strokes(path: string): Stroke[] {
+export function strokes(path: string): Stroke[] {
   const known = parsed.get(path);
   if (known) return known;
   const out: Stroke[] = [];
   let now: Stroke | null = null;
   for (const [, letter, rest] of path.matchAll(/([MLCZ])([^MLCZ]*)/g)) {
-    const n = rest.trim() ? rest.trim().split(/[\s,]+/).map(Number) : [];
+    const n = (rest.match(/-?(?:\d+\.?\d*|\.\d+)/g) ?? []).map(Number);
     if (letter === 'M') out.push(now = { points: n, open: true });
     else if (letter === 'L') now!.points.push(...n);
     else if (letter === 'Z') now!.open = false;
-    else { const p = now!.points, x = p[p.length - 2], y = p[p.length - 1]; for (let k = 1; k <= 7; k++) { const t = k / 7, u = 1 - t; p.push(u * u * u * x + 3 * u * u * t * n[0] + 3 * u * t * t * n[2] + t * t * t * n[4], u * u * u * y + 3 * u * u * t * n[1] + 3 * u * t * t * n[3] + t * t * t * n[5]); } }
+    else for (let q = 0; q < n.length; q += 6) { const p = now!.points, x = p[p.length - 2], y = p[p.length - 1]; for (let k = 1; k <= 7; k++) { const t = k / 7, u = 1 - t; p.push(u * u * u * x + 3 * u * u * t * n[q] + 3 * u * t * t * n[q + 2] + t * t * t * n[q + 4], u * u * u * y + 3 * u * u * t * n[q + 1] + 3 * u * t * t * n[q + 3] + t * t * t * n[q + 5]); } }
   }
   parsed.set(path, out);
   return out;
@@ -137,3 +137,20 @@ export function smooth(points: readonly (readonly [number, number])[], per = 6):
   return out;
 }
 export const line = (points: readonly (readonly [number, number])[]): string => points.map(([x, y], k) => `${k ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('');
+/** A drawing (M, L, C, Z only) gone over by hand. `loose`: units each point strays; `twice`: a second, looser line over the first. */
+export function sketch(path: string, seed: number, loose = 0.5, twice = false): string {
+  const next = dice(seed), wobble = () => (next() - 0.5) * 2;
+  let d = '';
+  for (let pass = 0; pass < (twice ? 2 : 1); pass++) for (const { points, open } of strokes(path)) {
+    const p = open ? points : [...points, points[0], points[1]], n = p.length / 2, far = loose * (1 + pass);
+    let first = true;
+    const put = (x: number, y: number) => { d += `${first ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`; first = false; };
+    for (let k = 0; k < n; k++) {
+      const x = p[k * 2], y = p[k * 2 + 1];
+      put(x + far * wobble(), y + far * wobble());
+      // A long line is never straight.
+      if (k < n - 1) { const dx = p[k * 2 + 2] - x, dy = p[k * 2 + 3] - y, l = Math.hypot(dx, dy); if (l > 9) { const bow = Math.min(1.1, l * 0.035) * wobble() * (loose ? 1 : 0); put(x + dx * 0.5 - (dy / l) * bow, y + dy * 0.5 + (dx / l) * bow); } }
+    }
+  }
+  return d;
+}

@@ -1,0 +1,85 @@
+/* The road map of Pete, laid over the game. Nothing of it is laid out nor painted while it is closed. */
+#atlas { position: fixed; inset: 0; z-index: 8; overflow: hidden; background: radial-gradient(120% 90% at 50% 42%, rgb(46 30 20 / 0.72), rgb(20 13 9 / 0.93)); color: #2f2a2b; user-select: none; -webkit-user-select: none; touch-action: none; font: 600 16px/1.2 Barlow, sans-serif; --lead: #48434a; }
+#atlas[hidden] { display: none; }
+#atlas .field { position: absolute; inset: 0; perspective: 2200px; cursor: grab; touch-action: none; }
+#atlas .field.held { cursor: grabbing; }
+#atlas .field.over { cursor: pointer; }
+#atlas .view { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; transform-style: preserve-3d; will-change: transform; }
+#atlas .turn { position: absolute; transform-style: preserve-3d; transform-origin: 50% 50%; }
+#atlas .shadow { position: absolute; right: 0; top: 0; box-shadow: 0 0 2px rgb(0 0 0 / 0.5), 0 14px 44px 6px rgb(0 0 0 / 0.55); }
+/* What is still folded, under the edge. */
+#atlas .wad { position: absolute; background: repeating-linear-gradient(var(--way), #d9c69a 0 2px, #7d6443 2px 3px); box-shadow: 0 6px 18px rgb(0 0 0 / 0.5); }
+#atlas .strip, #atlas .panel { position: absolute; transform-style: preserve-3d; }
+#atlas .strip > .strip { right: 100%; top: 0; transform-origin: 100% 0; }
+#atlas .panel { left: 0; top: 0; }
+#atlas .panel > .panel { top: 100%; transform-origin: 0 0; }
+#atlas .recto, #atlas .verso { position: absolute; inset: 0; backface-visibility: hidden; overflow: hidden; }
+#atlas .recto { background-repeat: no-repeat; }
+/* A sheet that was folded never lies quite flat. */
+#atlas .recto::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgb(60 34 16 / var(--a)), transparent 14%, transparent 84%, rgb(255 246 214 / var(--b))), linear-gradient(180deg, rgb(255 246 214 / var(--b)), transparent 12%, transparent 86%, rgb(60 34 16 / var(--a))); }
+#atlas .recto > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+#atlas .verso { transform: rotateY(180deg); background: linear-gradient(115deg, #e6d6ac, #dcc897 60%, #d3bd8a); }
+#atlas .verso.cover { background-size: 100% 100%; }
+#atlas-inks { position: absolute; width: 0; height: 0; }
+
+/* The marks keep about the same size whatever the zoom: --p for the drawings, --l what a label adds to it. */
+#atlas .mark { transform: scale(var(--p)); }
+#atlas .mark .word { transform: scale(var(--l)); }
+#atlas .lead { fill: none; stroke: url(#ink-lead); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#atlas .lead.word, #atlas .word .lead { stroke-width: 1.5; }
+#atlas .rubbed { fill: #f3e6c6; opacity: 0.62; }
+#atlas .trail { fill: none; stroke: url(#ink-lead); stroke-linecap: round; stroke-linejoin: round; stroke-width: calc(2.1px * var(--p)); stroke-dasharray: calc(7px * var(--p)) calc(4.4px * var(--p)); }
+#atlas .main { fill: none; stroke: url(#ink-blue); stroke-linecap: round; stroke-linejoin: round; stroke-width: calc(4.6px * var(--p)); }
+#atlas .far .small, #atlas .tiny .aside { display: none; }
+#atlas .fresh path { stroke-dasharray: 1; animation: atlas-draw 0.75s 0.42s ease-in-out both; }
+#atlas .fresh .label, #atlas .fresh .stamp { animation: atlas-stick 0.18s 0.42s ease-out both; }
+@keyframes atlas-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes atlas-stick { from { opacity: 0; } to { opacity: 1; } }
+
+#atlas .tip { position: absolute; left: 0; top: 0; width: 46px; height: 46px; pointer-events: none; will-change: transform; filter: drop-shadow(3px 5px 3px rgb(0 0 0 / 0.4)); }
+#atlas .tip[hidden] { display: none; }
+
+/* The notebook, at the right of the map */
+#atlas .book { position: absolute; right: max(18px, env(safe-area-inset-right)); top: 50%; translate: 0 -50%; box-sizing: border-box; width: 336px; max-height: calc(100% - 48px); padding: 26px 18px 20px 44px; overflow-y: auto; scrollbar-width: none; touch-action: pan-y; rotate: 0.7deg; color: var(--lead);
+  background: radial-gradient(circle at 17px 14px, rgb(28 18 12) 0 5px, transparent 5.6px) 0 0 / 100% 28px, linear-gradient(90deg, transparent 33px, rgb(194 63 42 / 0.5) 33px 34.5px, transparent 34.5px), repeating-linear-gradient(180deg, transparent 0 27px, rgb(66 118 150 / 0.28) 27px 28px), linear-gradient(160deg, #f6ecd2, #eadcb6);
+  box-shadow: 0 12px 34px rgb(0 0 0 / 0.5); }
+#atlas .book section { margin: 0 0 14px; }
+#atlas .book section:last-child { margin: 0; }
+#atlas .book :is(h2, p) { margin: 0; font-size: 0; line-height: 0; }
+#atlas .book h2 { height: 28px; }
+#atlas .book .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; box-sizing: border-box; width: 100%; min-height: 28px; padding: 0; border: 0; background: none; color: inherit; text-align: left; font: inherit; }
+#atlas .book button.row { cursor: pointer; }
+#atlas .book button.row:is(:hover, :focus-visible) { background: rgb(238 191 87 / 0.42); }
+#atlas svg.hand { display: block; flex: none; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; }
+#atlas svg.hand.red { stroke: #b83a27; } #atlas svg.hand.blue { stroke: #2f55a4; }
+#atlas .book h2 svg.hand { stroke-width: 2.3; }
+#atlas .done { opacity: 0.55; }
+
+/* What the pencil points at */
+#atlas .slip { position: absolute; left: var(--middle, 50%); bottom: max(18px, env(safe-area-inset-bottom)); translate: -50% 0; display: flex; align-items: center; gap: 6px 18px; flex-wrap: wrap; justify-content: center; box-sizing: border-box; max-width: min(92vw, 720px); padding: 10px 12px 10px 20px; background: #f7eed7; box-shadow: 0 8px 26px rgb(0 0 0 / 0.5), inset 0 0 0 3px #f7eed7, inset 0 0 0 4.5px #a83a2c; rotate: -0.5deg; }
+#atlas .slip[hidden] { display: none; }
+#atlas .slip svg.hand { stroke: #33261f; }
+#atlas .slip .facts { display: flex; gap: 14px; font: 700 19px/1 var(--display); font-variant-numeric: tabular-nums; }
+#atlas .slip .acts { display: flex; gap: 6px; }
+#atlas .slip button, #atlas > button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; min-height: 44px; box-sizing: border-box; padding: 0 14px; border: 0; background: #a83a2c; color: #f7eed7; font: 700 19px/1 var(--display); cursor: pointer; }
+#atlas .slip button.quiet { background: #e4d3a6; color: #33261f; padding: 0 9px; }
+#atlas .slip button.quiet[aria-pressed='true'] { background: #eebf57; }
+#atlas .slip button.quiet svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+#atlas kbd { min-width: 20px; height: 22px; padding: 0 5px; background: rgb(0 0 0 / 0.28); color: inherit; font: 700 15px/22px var(--display); text-align: center; }
+#atlas :is(.keys, .buttons) { display: none; }
+#atlas.by-keys .keys, #atlas.by-pad .buttons { display: inline-block; }
+#atlas > button { position: absolute; top: max(14px, env(safe-area-inset-top)); padding: 0; width: 48px; height: 48px; background: #f7eed7; color: #33261f; box-shadow: 0 6px 18px rgb(0 0 0 / 0.45); }
+#atlas > button svg { width: 26px; height: 26px; }
+#atlas .shut { left: max(14px, env(safe-area-inset-left)); }
+#atlas .leaf { right: max(14px, env(safe-area-inset-right)); }
+#atlas:not(.narrow) .leaf { display: none; }
+#atlas.narrow .book { display: none; max-width: calc(100vw - 32px); top: 76px; translate: none; max-height: calc(100% - 96px); }
+#atlas.narrow.reading .book { display: block; }
+#atlas :is(button, .row):focus-visible { outline: 3px solid #eebf57; outline-offset: 2px; }
+@media (max-height: 480px) { #atlas .slip { padding: 5px 6px 5px 14px; bottom: 8px; } #atlas.narrow .book { top: 8px; max-height: calc(100% - 16px); right: 74px; } }
+
+/* The guide: a stroke of pencil on the edge of the picture, on the side to turn to. */
+#atlas-guide { position: fixed; z-index: 2; left: 0; top: 0; width: 0; height: 0; pointer-events: none; will-change: transform, opacity; }
+#atlas-guide[hidden] { display: none; }
+#atlas-guide svg { position: absolute; left: -70px; top: -14px; width: 140px; height: 96px; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+@media (prefers-reduced-motion: reduce) { #atlas .fresh :is(path, .label, .stamp) { animation: none; } }
