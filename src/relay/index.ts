@@ -218,9 +218,11 @@ export class Relay implements Part {
   /** 0 to 3, from the work done. */
   private reached(): Renewal { const { tank, roots, water, jar } = this.work; return water ? (jar === 2 ? 3 : 2) : tank && !roots ? 1 : 0; }
 
+  /** Everything is joined again; the water has still to come. */
+  private get mended(): boolean { const { tank, roots, valve, part, water } = this.work; return tank && !roots && valve && part === 2 && !water; }
   private changed(): void {
     const { work } = this;
-    if (work.tank && !work.roots && work.valve && work.part === 2 && !work.water && this.flood < 0) { this.flood = 0; this.tell('water_wait'); }
+    if (this.mended && this.flood < 0) { this.flood = 0; this.tell('water_wait'); }
     this.keep();
     this.dress();
     const next = this.reached();
@@ -272,7 +274,7 @@ export class Relay implements Part {
   /** Everything where the work says it is, without waiting. */
   private settle(): void {
     this.state = this.reached();
-    this.flood = -1;
+    this.flood = this.mended ? 0 : -1; // left while it was coming: it comes again
     this.evening = false;
     this.stream.front.value = this.work.water ? this.stream.long + 60 : -1;
     this.dress(true);

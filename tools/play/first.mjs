@@ -295,7 +295,8 @@ const PARTS = [
     await bringJar(); need((await read()).work.jar === 2, 'le bocal n’est pas posé'); await mend(); await openValve();
     await wait(900); await open(this, true); let n = await read(); need(n.work.jar === 2 && n.work.part === 2 && n.work.valve && !n.work.tank && n.work.roots === 3, 'le travail fait n’a pas été gardé');
     if (n.state === 'driving') await alight(); await pullRoots(); for (const p of [[-21, 3.6], [-27.5, 4], [-33, 13]]) await walk(at(...p), { near: 1.2, limit: 15000 }); await pullTank(); n = await read(); need(!n.work.water, 'l’eau est venue sans personne'); await picture('30-order');
-    await alight(); await stand(); n = need(await until((s) => s.phase === 'after', 60000), 'le relais ne reprend pas vie'); need(n.batch === 'sill', 'pas de fournée');
+    // Left just before the water: it still comes.
+    await wait(900); await open(this, true); await alight(); await stand(); n = need(await until((s) => s.phase === 'after', 60000), 'le relais ne reprend pas vie'); need(n.batch === 'sill', 'pas de fournée');
   } },
   { name: 'stray', step: 'relay', extra: true, async run() {
     // Away from the relay in the middle of the work: the way back is shown. Then on its roof: it comes back on its wheels, and Jean-Pierre too.
