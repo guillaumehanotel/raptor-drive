@@ -525,15 +525,17 @@ class LastTrain extends Tale {
   private gush(dt: number, tip: THREE.Vector3): void {
     const { flow: { fall, splash }, stage: { hero, spray, mode, ground }, hands: { health }, spare, other } = this, { at } = hero.character, top = tip.y - 1.42;
     const under = mode === 'walk' && hero.out && Math.hypot(at.x - tip.x, at.z - tip.z) < 0.62 && at.y < top;
-    const low = under ? Math.min(top - 0.1, at.y + 2.05) : this.pour > 0 ? this.cars[1].spot(0, TENDER.hatch[1] + 0.06 + 0.2 * (this.full / FILL), TENDER.hatch[2], other).y : ground.height(tip.x, tip.z);
+    // Over him if he is there, and down all the same: the hatch, or the ground.
+    const low = this.pour > 0 ? this.cars[1].spot(0, TENDER.hatch[1] + 0.06 + 0.2 * (this.full / FILL), TENDER.hatch[2], other).y : ground.height(tip.x, tip.z);
     this.fallen = Math.min(top - low, this.fallen + 9 * dt);
-    fall.visible = true; fall.position.set(tip.x, top, tip.z); fall.rotation.y = -this.clock * 9; fall.scale.set(1, Math.max(0.05, this.fallen), 1);
+    fall.visible = true; fall.position.set(tip.x, top, tip.z); fall.rotation.y = -this.clock * 9; fall.scale.set(under ? 1.7 : 1, Math.max(0.05, this.fallen), under ? 1.7 : 1);
     splash.visible = this.fallen >= top - low - 0.01; splash.position.set(tip.x, low, tip.z); splash.rotation.y = this.clock * 5; splash.scale.set(1, 0.8 + 0.35 * Math.sin(this.clock * 31), 1).multiplyScalar(under ? 1.35 : 1);
     if (!splash.visible) return;
+    if (under) for (let n = 0; n < 3; n++) { const a = Math.random() * 6.28; spray.puff(spare.set(at.x + Math.sin(a) * 0.35, Math.min(top, at.y + 1.75), at.z + Math.cos(a) * 0.35), other.set(Math.sin(a) * 1.5, 0.8, Math.cos(a) * 1.5), WATER, 0.09, 0.5, 1.9, 0.7, 1); }
     if (under) health.water = Math.max(health.water, Math.min(HEALTH.chambers, health.water + 1.6 * dt));
     // Full, it runs over.
     const over = this.pour > 0 && this.full > FILL * 0.72;
-    for (let n = 0; n < (over ? 5 : 2); n++) { const a = Math.random() * 6.28, r = over ? 0.45 : 0.15; spray.puff(spare.set(tip.x + Math.sin(a) * r, low + (over && !under ? 0.02 : 0.12), tip.z + Math.cos(a) * r), other.set(Math.sin(a) * 1.7, over ? 0.9 : 1.5, Math.cos(a) * 1.7), WATER, 0.11, 0.6, 1.9, 0.7, 1); }
+    for (let n = 0; n < (over ? 5 : 2); n++) { const a = Math.random() * 6.28, r = over ? 0.45 : 0.15; spray.puff(spare.set(tip.x + Math.sin(a) * r, low + (over ? 0.02 : 0.12), tip.z + Math.cos(a) * r), other.set(Math.sin(a) * 1.7, over ? 0.9 : 1.5, Math.cos(a) * 1.7), WATER, 0.11, 0.6, 1.9, 0.7, 1); }
   }
   private wake(): void { const { sound } = this.stage, at = this.cars[0].spot(0, 3, 2, this.spare); sound.play('rumble', at, 0.6, 50, 1.2); sound.play('latch', at, 0.5, 40, 0.6); this.cue('wakes'); }
   /** Smoke by beats, faster as it goes. */
