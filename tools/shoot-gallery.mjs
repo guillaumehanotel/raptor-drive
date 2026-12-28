@@ -5,7 +5,7 @@
 //   BASE=http://127.0.0.1:5173/ node tools/shoot-gallery.mjs v17 [ids…]      a server already running
 //   --draft=<folder>  large PNG there, nothing written in public/     --list  only rewrites public/gallery/gallery.json
 //   --art             the copies of the illustrations of docs/villes-vegetales/
-// W, H: size of the window (1600 × 900). KB: most a picture may weigh (105).
+// W, H: size of the window (1600 × 900). KB: most a picture may weigh (210).
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, stat, symlink, writeFile } from 'node:fs/promises';
@@ -13,7 +13,7 @@ import { resolve } from 'node:path';
 import sharp from 'sharp';
 import { launchOnCard } from './gpu.mjs';
 
-const OUT = 'public/gallery', WIDTH = 1440, MOST = Number(process.env.KB ?? 105) * 1024;
+const OUT = 'public/gallery', WIDTH = 1440, MOST = Number(process.env.KB ?? 210) * 1024;
 const args = process.argv.slice(2), option = (name) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3), has = (name) => args.includes(`--${name}`);
 const [version, ...wanted] = args.filter((a) => !a.startsWith('--')), draft = option('draft'), { places, shots } = JSON.parse(await readFile('tools/gallery-shots.json', 'utf8'));
 for (const { id, place } of shots) if (!places[place]) throw new Error(`${id} : lieu inconnu, ${place}`);
@@ -115,6 +115,7 @@ const frame = async ({ camera, pete, vehicle, along, step, inside, hour }) => {
   for (let k = 0; k < 400 && ground.follow(stage.camera.position, 60) > 0; k++) await settle(0);
 };
 
+const empty = async (picture) => (await sharp(picture).stats()).channels.every(({ stdev }) => stdev < 3);
 const taken = [], browser = await launchOnCard();
 let failed = 0;
 try {
@@ -129,7 +130,10 @@ try {
       if (await page.evaluate(() => document.getElementById('lab-loading').classList.contains('failed'))) throw new Error('le laboratoire n’a pas démarré');
       await page.evaluate(frame, rest);
       await page.waitForTimeout(wait);
-      const picture = await page.screenshot({ style: 'body > :not(#scene) { visibility: hidden !important }' }), folder = draft ?? `${OUT}/${version}`;
+      const shoot = () => page.screenshot({ style: 'body > :not(#scene) { visibility: hidden !important }' }), folder = draft ?? `${OUT}/${version}`;
+      let picture = await shoot();
+      // A canvas not drawn yet comes out black: once more, then it is a failure.
+      if (await empty(picture)) { await page.waitForTimeout(3000); picture = await shoot(); if (await empty(picture)) throw new Error('image vide'); }
       await mkdir(folder, { recursive: true });
       if (draft) { await writeFile(`${folder}/${id}.png`, picture); console.log(`${folder}/${id}.png`, `${Date.now() - start} ms`); } else console.log(await write(picture, `${folder}/${id}.webp`), `${Date.now() - start} ms`);
       taken.push(id);

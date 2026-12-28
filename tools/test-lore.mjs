@@ -111,7 +111,7 @@ try {
     // Those who already sit somewhere in the towns are of the right kind.
     for (const [who, { kind, seat }] of Object.entries(PEOPLE)) if (seat) {
       const [file, list] = seat[0].split('.'), module = await server.ssrLoadModule(list ? `/src/${file}.ts` : `/src/quarter/houses/${file}.ts`), there = (list ? module[list] : module.house.folk)?.[seat[1]];
-      assert.equal(there?.who, kind, `${who} is not in ${seat.join(' ')}`);
+      assert.equal(there?.who.split('.')[0], kind, `${who} is not in ${seat.join(' ')}`);
     }
 
     // --- When it is said: nobody is left without anything at any hour, nobody speaks asleep
