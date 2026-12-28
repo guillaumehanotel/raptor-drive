@@ -15,7 +15,7 @@ export const CANAL = { near: -3.4, far: -6.7, half: 1.65, axis: -5.05, deep: 1.3
 export const COVERED: readonly [number, number] = [9.2, 25.4];
 /** The branch that goes to the yard of the nets, under the hump bridge and beside the bakery. */
 export const BRANCH = { s0: 28.75, s1: 30.35, to: 13 } as const;
-export const BRIDGE = { s: 29.55, off: 2.35, long: 6.6, wide: 2.0, rise: 0.5 } as const;
+export const BRIDGE = { s: 29.55, off: 2.85, long: 5.5, wide: 2.0, rise: 0.5 } as const;
 /** m along the street where the water falls by a step. */
 export const FALLS: readonly number[] = [45, 84, 116, 150];
 /** Past the last house: gardens held by walls on both sides, the water that comes down by steps, and where one turns round. */
@@ -103,3 +103,14 @@ export function soil(x: number, z: number): [r: number, g: number, b: number, sh
 }
 /** Parts of the street with a light model for whoever is far. */
 export const SHARP = ['canal', 'bridge', 'things', 'square', 'climb', 'sills'];
+/** What one stands on in the street: the paving, the bed of the canal; nothing where the ground of the town is bare. */
+export function deck(x: number, z: number, y: number): number | undefined {
+  const near = WAY.locate(x, z, 40);
+  if (!near || near.s < -3 || near.s > CLIMB.end) return undefined;
+  const { s, off } = near, climb = s > CLIMB.s0 && s < CLIMB.s1, square = s > SQUARE.s0 - 1.2 && s < SQUARE.s1 + 1.2;
+  if (off > 13 || off < (square ? -32 : -13.5) || (climb && Math.abs(off) > climbWall(off) - 0.5)) return undefined;
+  const inside = off > CANAL.far + 0.15 && off < CANAL.near - 0.15 && (s < COVERED[0] || s > COVERED[1]) && s < 148, level = floorLevel(s, off);
+  // Ankle-deep: one jumps out of it. A foot bridge is a solid, above.
+  if (inside && y < level + 0.25) return waterLevel(s) - 0.2;
+  return inside || y < level - 2.2 ? undefined : level;
+}

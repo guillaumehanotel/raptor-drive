@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Mood } from '../../architecture/material';
-import { CLIMB, climbWall, floorLevel, soil, townLand, WAY } from '../../quarter/plan';
+import { deck, floorLevel, soil, townLand, WAY } from '../../quarter/plan';
 import { Quarter } from '../../quarter/quarter';
 import { hourSlide, liveMood, modeButtons, shadeGround } from '../common';
 import { photoMode } from '../photo';
@@ -14,12 +14,11 @@ export async function openStreet(): Promise<void> {
   const mood = new Mood().set({ uGrime: 0.2, uSandy: 0.12, uMoss: 0.3, uGrow: 1, uLife: 1 });
   shadeGround(stage.ground, mood);
   stage.add(liveMood(stage, mood));
-  const paved = (x: number, z: number) => { const near = WAY.locate(x, z, 40); if (!near || near.s < -3 || near.s > CLIMB.end) return undefined; const { s, off } = near; return off > 13 || off < -32 || (s > CLIMB.s0 && s < CLIMB.s1 && Math.abs(off) > climbWall(off) - 0.5) || (off > -6.7 && off < -3.4) ? undefined : floorLevel(s, off); };
-  stage.ground.decks.push((x, z, y) => { const level = paved(x, z); return level !== undefined && y > level - 1.2 ? level : undefined; });
+  stage.ground.decks.push(deck);
   const quarter = await Quarter.open(mood, stage.world);
   stage.scene.add(quarter.group);
   await quarter.light();
-  const panel = new Panel('La rue de l’Horloge'), level = (x: number, z: number) => paved(x, z) ?? townLand(x, z);
+  const panel = new Panel('La rue de l’Horloge'), level = (x: number, z: number) => deck(x, z, 1e3) ?? townLand(x, z);
   modeButtons(panel, stage, mode);
   hourSlide(panel, stage, hour);
   const facts = panel.facts(), passer = { at: new THREE.Vector3(), velocity: new THREE.Vector3(), driving: false };
