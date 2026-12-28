@@ -93,6 +93,8 @@ export class Builder {
     return ((this.seed ^ (this.seed >>> 13)) >>> 0) / 4294967296;
   }
   reseed(seed: number): this { this.seed = Math.imul(seed + 1, 0x5bd1e995) | 0; return this; }
+  /** Drawn with dice of its own, whatever its far model leaves out: what comes after keeps its shape at any distance. */
+  apart(draw: () => void): void { const own = (this.random() * 4294967296) | 0, after = this.seed; this.seed = own; draw(); this.seed = after; }
   between(a: number, b: number): number { return a + (b - a) * this.random(); }
   pick<T>(list: readonly T[]): T { return list[Math.floor(this.random() * list.length)]; }
 
@@ -138,12 +140,12 @@ export class Builder {
   /** A shape modelled as clay (clay/sdf.ts): soft where it says so, thick everywhere, with few triangles. */
   clay(shape: Shape, look: Look | Tone, { cell = 0.08, error, care = 1, zones = [], among, floor, within, bump = 0.06 }: Clay = {}): void {
     const plain = typeof look === 'function' ? null : look;
+    this.piece = this.random();
     if (plain && this.far && plain.fine) return;
     const { far, solid: to } = this, [body] = skin(shape, far ? { cell: cell * 2.2, error: 0.035, care: care * 0.5, zones: zones.map((zone) => zone.in), among, floor, within } : { cell, error, care, zones: zones.map((zone) => zone.in), among, floor, within });
     const { position: p, normal: n, index } = body, first = to.count, ghost = plain?.ghost;
     if (!index.length) return;
     to.marks.push(to.index.length);
-    this.piece = this.random();
     const paints = [look, ...zones.map((zone) => zone.look)];
     for (let k = 0; k < body.cavity.length; k++) {
       const x = p[k * 3], y = p[k * 3 + 1], z = p[k * 3 + 2], own = paints[body.zone[k]];

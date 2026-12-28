@@ -79,7 +79,7 @@ export function voussoirs(b: Builder, w: number, spring: number, { rise = w / 2,
     const ring: P2[] = [at(a0 + gap, near), at((a0 + a1) / 2, near), at(a1 - gap, near), at(a1 - gap, far), at((a0 + a1) / 2, far), at(a0 + gap, far)], own = middle && key ? key : look, front = out + (middle && key ? 0.05 : b.between(-0.012, 0.016));
     b.clay(worn(b, prism(outline(ring.reverse()), -deep, front, 0.03), { bites: 4, deep: 0.035 }), { ...own, color: tinted(b, own.color) }, { cell: 0.045, error: 0.005, care: CARE, bump: 0.05 });
   }
-  if (jambs) for (const s of [-1, 1]) for (let y = spring; y > spring - jambs + 0.05;) { const h = Math.min(b.between(0.28, 0.42), y - (spring - jambs)), wide = tall * b.between(0.92, 1.12); y -= h; b.at([s * (w / 2 + wide / 2 - 0.03), y, (out - deep) / 2], b.between(-0.01, 0.01), () => stone(b, wide, h - 0.01, out + deep + b.between(0, 0.02), { ...look, color: tinted(b, look.color) }, { bites: 4 })); }
+  if (jambs) for (const s of [-1, 1]) for (let y = spring; y > spring - jambs + 0.05;) { const left = y - (spring - jambs), each = b.between(0.28, 0.42), h = left < each + 0.2 ? left : each, wide = tall * b.between(0.92, 1.12); y -= h; b.at([s * (w / 2 + wide / 2 - 0.03), y, (out - deep) / 2], b.between(-0.01, 0.01), () => stone(b, wide, h - 0.01, out + deep + b.between(0, 0.02), { ...look, color: tinted(b, look.color) }, { bites: 4 })); }
 }
 /** Loose stones about the origin, half in the ground. */
 export function rubble(b: Builder, r = 1, count = 9, size = 0.3, look: Look = { color: 0xc48a63, kind: 'rock' }): void {
@@ -386,6 +386,8 @@ export function cliffShape(b: Builder, w: number, h: number, { deep = 3, bed = 3
     }
     x += wide;
   }
+  // Behind the joints, more rock: one never sees through.
+  blocks.push(box(w * 0.97, h * 0.8 + 0.8, deep * 2, 0.3).at(0, -0.8, back - 0.6 - deep));
   const seed = seedOf(b);
   return { shape: fuse(0.12, ...blocks).wobble(0.2, 3.1, seed).uneven(0.09, 1.7, seed + 2, 3, 3.2), beds, back };
 }
@@ -397,7 +399,9 @@ export function strata(beds: number[], tints: number[], look: Look = { color: 0,
 const RED = [0xbd7354, 0xca8562, 0xb06650, 0xd29a78, 0xc07a5e];
 export function cliff(b: Builder, w: number, h: number, options: Parameters<typeof cliffShape>[3] & { tints?: number[]; cell?: number } = {}): void {
   const { shape, beds, back } = cliffShape(b, w, h, options);
-  b.clay(shape, strata(beds, options.tints ?? RED), { cell: options.cell ?? Math.min(0.24, 0.1 + h * 0.007), error: 0.02, care: 0.6, among: ground(), floor: -0.2, bump: 0.15, within: [-LARGE * 4, -1, back - 1.6, LARGE * 4, LARGE * 4, LARGE] });
+  // Closed behind too, by a flat cut: the sun would come through.
+  const shut = back - 1.6, own = meet(0, shape, box(LARGE * 8, LARGE * 8, LARGE).at(0, -LARGE * 4, shut + LARGE / 2));
+  b.clay(own, strata(beds, options.tints ?? RED), { cell: options.cell ?? Math.min(0.24, 0.1 + h * 0.007), error: 0.02, care: 0.6, among: ground(), floor: -0.2, bump: 0.15, within: [-LARGE * 4, -1, shut - 0.5, LARGE * 4, LARGE * 4, LARGE] });
 }
 /** One large rock, its foot in the ground: flat facets, soft ridges. */
 export function boulder(b: Builder, r = 1, look: Look = { color: 0xb8674a, kind: 'rock' }): void {

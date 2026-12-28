@@ -22,8 +22,8 @@ function house(b: Builder): void {
     ],
     holes: [
       { flat: archway(2.7, 2.9), at: [-2.1, 0, 0], deep: 1.6, flare: 0.1 },
-      { flat: door, at: [1.6, 0.02, 0], deep: 0.55, frame: [0.2, 0.06] },
-      { flat: window, at: [-3, 3.9, 0], deep: 0.36, frame: [0.13, 0.05] }, { flat: window, at: [-0.4, 3.9, 0], deep: 0.36, frame: [0.13, 0.05] }, { flat: round(0.5, 0, 0.6), at: [2.4, 3.85, 0], deep: 0.36, frame: [0.16, 0.06] },
+      { flat: door, at: [1.6, 0.02, 0], deep: 0.55, frame: [0.26, 0.1] },
+      { flat: window, at: [-3, 3.9, 0], deep: 0.36, frame: [0.17, 0.08] }, { flat: window, at: [-0.4, 3.9, 0], deep: 0.36, frame: [0.17, 0.08] }, { flat: round(0.5, 0, 0.6), at: [2.4, 3.85, 0], deep: 0.36, frame: [0.2, 0.09] },
       { flat: rect(0.8, 1, 0, 0.5, 0.06), at: [5.5, 1.35, -1.1], deep: 0.34, flare: 0.35 },
     ],
     more: [buttress(0.8, 3.1, 0.75).at(3.55, 0, -0.1)],
@@ -32,7 +32,9 @@ function house(b: Builder): void {
   b.at([-2.1, 0, 0], 0, () => voussoirs(b, 2.7, 1.55, { tall: 0.36, deep: 0.34, out: 0.07, key: { color: P.red, kind: 'terracotta' } }));
   b.at([1.6, 0.02, -0.5], 0, () => b.slab(arch(1.2, 2.3), 0.08, { color: P.turquoise, kind: 'wood', bevel: 0.02, soft: true }));
   for (const [x, y] of [[-3, 3.9], [-0.4, 3.9]]) { b.at([x, y, -0.28], 0, () => parts.glazing(b, [[-0.5, 0], [0.5, 0], [0.5, 1.22], [-0.5, 1.22]], { bars: [2, 2], lit: 0 })); b.at([x, y - 0.14, 0], 0, () => plinthSill(b)); }
-  b.at([0, 5.15, 0], 0, () => vigas(b, 8.6, 9));
+  b.at([2.4, 4.45, -0.28], 0, () => parts.glazing(b, Array.from({ length: 20 }, (_, k) => [Math.cos((k / 10) * Math.PI) * 0.53, Math.sin((k / 10) * Math.PI) * 0.53] as [number, number]), { bars: [2, 2], lit: 1 }));
+  b.at([5.5, 1.35, -1.36], 0, () => parts.glazing(b, [[-0.42, 0], [0.42, 0], [0.42, 1.02], [-0.42, 1.02]], { bars: [2, 2], lit: 0 }));
+  b.at([0, 5.35, 0], 0, () => vigas(b, 8.6, 9));
   b.at([-2.6, 6.2, -4], 0, () => chimney(b, 1.6, 0.85));
   b.at([2.2, 6.1, -4.4], 0, () => flue(b));
   b.at([-2.1, 0, -1.3], 0, () => { b.clay(oven(0.95), { color: 0xb98a63 }, { cell: 0.06, floor: 0 }); b.lamp([0, 0.6, 0.3], 4, 1.2); });
@@ -41,7 +43,7 @@ function plinthSill(b: Builder): void { b.at([0, 0, 0.06], 0, () => coping(b, 1.
 
 /** Everything in one small place, as the picture of the bakery is made: one comes over the bridge, the house on the left, the rock behind. */
 function scene(b: Builder): void {
-  b.at([-6.6, 0, -4.2], 0.62, () => house(b));
+  b.at([-6.6, 0, -4.2], 0.62, () => b.apart(() => house(b)));
   b.at([0.2, 0, 6.2], Math.PI / 2 + 0.1, () => bridge(b, 8, 2.7, { turn: -0.35, rise: 0.5 }));
   b.at([7.2, 0, -7.6], -0.5, () => { pierced(b); });
   b.at([11.2, 0, -3.4], -1.15, () => stairs(b, 11, 1.5, { wall: 2, foot: { h: 0.4, look: RED } }));

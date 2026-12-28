@@ -66,6 +66,7 @@ try {
     draw(b.reseed(1));
     const spent = performance.now() - start;
     draw(far.reseed(1));
+    assert.equal(b.random(), far.random(), `${name}: near and far throw the same dice, or what comes next changes shape with distance`);
     const { solid } = b, n = solid.index.length / 3;
     assert.ok(n > 40 && solid.position.every(Number.isFinite) && solid.normal.every(Number.isFinite), `${name}: drawn`);
     assert.ok(far.solid.index.length < solid.index.length * 0.6, `${name}: far is lighter`);
@@ -77,6 +78,15 @@ try {
     assert.ok(wrong <= n * 0.004, `${name}: ${wrong} faces inside out of ${n}`);
     console.log(`${name.padEnd(10)} ${String(n).padStart(6)} triangles, ${String(far.solid.index.length / 3).padStart(5)} de loin, ${String(solid.marks.length).padStart(3)} pièces, ${Math.round(spent)} ms`);
   }
+
+  // What a far model leaves out does not move what follows.
+  const after = [false, true].map((far) => { const b = new Builder(far).reseed(4); b.apart(() => { if (!far) b.random(); b.random(); }); return b.random(); });
+  assert.equal(after[0], after[1]);
+
+  // Drawn once, copied twice.
+  const street = new Builder(); let drawn = 0;
+  for (const x of [0, 4]) street.at([x, 0, 0], 0, () => street.stamp('bouteille', (b) => { drawn++; masonry.stone(b, 0.5, 0.5, 0.5); }));
+  assert.equal(drawn, 1); assert.equal(street.solid.marks.length, 2); assert.ok(Math.abs(street.solid.position[(street.solid.count / 2) * 3] - street.solid.position[0] - 4) < 1e-6);
 
   // There and back.
   const b = new Builder(false, 0.1);
