@@ -92,7 +92,7 @@ export function terraces(b: Builder): void {
 export const RING = { r: 250, bays: 56, h: 17.5 } as const;
 export function bay(b: Builder): void {
   const w = (TAU * RING.r) / RING.bays, { h } = RING, mouth = archway(w * 0.72, h * 0.74);
-  b.clay(carve(0.3, fuse(0.2, box(w + 0.4, h + 4, 5.4, 0.2).at(0, -4, 0), ...[-1, 1].map((s) => box(4.2, h + 5, 7, 0.4).at((s * w) / 2, -4, 0))), prism(mouth, -8, 8)).wobble(0.12, 5, 2).uneven(0.06, 1.4, 4, 2), { color: 0xe3c391, wear: 0.15 }, { cell: 0.45, error: 0.04, zones: [{ in: box(w * 2, 7.2, 20).at(0, -4, 0).uneven(0.35, 1.6, 5, 2), look: { color: HUE.foot, wear: 0.2 } }] });
+  b.clay(carve(0.3, fuse(0.2, box(w + 0.4, h + 4, 5.4, 0.2).at(0, -4, 0), ...[-1, 1].map((s) => box(4.2, h + 5, 7, 0.4).at((s * w) / 2, -4, 0))), prism(mouth, -8, 8), box(w * 0.72, 6, 16, 0).at(0, -5, 0)).wobble(0.12, 5, 2).uneven(0.06, 1.4, 4, 2), { color: 0xe3c391, wear: 0.15 }, { cell: 0.45, error: 0.04, zones: [{ in: box(w * 2, 7.2, 20).at(0, -4, 0).uneven(0.35, 1.6, 5, 2), look: { color: HUE.foot, wear: 0.2 } }] });
   for (const s of [-1, 1]) b.at([0, h - 0.1, s * 2.7], 0, () => { b.box(w + 0.1, 0.5, 0.9, { color: 0xf0dcb4, kind: 'stone', wear: 0.15 }); b.at([0, 0.5, 0], 0, () => b.box(w + 0.1, 0.7, 0.5, { color: 0xe3c391 })); });
   b.at([0, h + 0.35, 0], 0, () => b.box(w + 0.1, 0.1, 4.6, { color: 0x2f7fc0, kind: 'water', ghost: true }));
   b.at([0, h + 1.5, 2.6], 0, () => b.tube([[-w / 2, 0, 0], [w / 2, 0, 0]], 0.55, 10, { color: HUE.water, kind: 'metal', wear: 0.2 }));

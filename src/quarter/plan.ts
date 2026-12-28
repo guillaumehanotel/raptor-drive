@@ -78,15 +78,20 @@ export function floorLevel(s: number, off: number): number {
 }
 
 /** The land under the town, within the ring road. The paving and the houses cover the trench of the street. */
+/** Where a point is along the street, a little before its first stone too: the threshold of the town is dug and paved as the rest. */
+function along(x: number, z: number, reach: number): { s: number; off: number } | null {
+  const [x0, z0] = WAY.beside(0, 0), [x1, z1] = WAY.beside(0, 1), lx = x1 - x0, lz = z1 - z0, off = (x - x0) * lx + (z - z0) * lz, dx = lz, dz = -lx, way = WAY.at(0), s = ((x - x0) * dx + (z - z0) * dz) * Math.sign(dx * way.dx + dz * way.dz);
+  return s < 0 ? (s > -40 && Math.abs(off) < reach ? { s, off } : null) : WAY.locate(x, z, reach);
+}
 export function townLand(x: number, z: number): number {
   const r = Math.hypot(x, z), base = dome(r);
   if (r > 262) return base;
-  const free = base + hill(r), near = z < -26 && Math.abs(x) < 90 ? WAY.locate(x, z, 60) : null;
+  const free = base + hill(r), near = z < -26 && Math.abs(x) < 90 ? along(x, z, 60) : null;
   if (!near) return free;
   const { s, off } = near, level = streetLevel(s), square = s > SQUARE.s0 - 6 && s < SQUARE.s1 + 6 && off < 0, side = Math.abs(off), late = smoothstep(CLIMB.s0 - 1, CLIMB.s0 + 3, s) * (1 - smoothstep(CLIMB.s1 - 3, CLIMB.s1 + 1, s));
   // Along the climb the gardens stand on the first wall, the hill behind them.
   const town = lerp(level, free, smoothstep(square ? 40 : 19, square ? 58 : 44, side)), garden = lerp(level, Math.min(free, level + CLIMB.wall), smoothstep(climbWall(off) + 0.35, climbWall(off) + 1, side)), y = lerp(town, lerp(garden, free, smoothstep(17, 34, side)), late);
-  return y - 2.4 * (1 - smoothstep(square ? 28 : lerp(11.5, climbWall(off) - 0.9, late), square ? 31 : lerp(13.5, climbWall(off) - 0.1, late), side)) * smoothstep(-6, 0, s) * (1 - smoothstep(CLIMB.end - 1, CLIMB.end + 3, s));
+  return y - 2.4 * (1 - smoothstep(square ? 28 : lerp(11.5, climbWall(off) - 0.9, late), square ? 31 : lerp(13.5, climbWall(off) - 0.1, late), side)) * smoothstep(-7.5, -5, s) * (1 - smoothstep(CLIMB.end - 1, CLIMB.end + 3, s));
 }
 
 /** What the water does to the earth: gardens on the hill, fields around the ring, thinner and thinner. Linear colour, then its share. */

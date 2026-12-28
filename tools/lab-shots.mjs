@@ -31,8 +31,8 @@ try {
     for (let k = 0; ; k++) {
       const there = await page.goto(`${base}labs.html?${query}${query.includes('shots') ? '' : '&shots'}`).then(() => page.waitForFunction(() => document.getElementById('lab-loading')?.hidden || document.getElementById('lab-loading')?.classList.contains('failed'), null, { timeout: 60000 })).then(() => page.evaluate(() => !document.getElementById('lab-loading').classList.contains('failed')), () => false);
       if (there) break;
-      if (k === 2) throw new Error(`Le laboratoire n’a pas démarré : ${query}`);
-      await page.waitForTimeout(1500);
+      if (k === 5) throw new Error(`Le laboratoire n’a pas démarré : ${query}`);
+      await page.waitForTimeout(2500 * (k + 1));
     }
     await page.waitForTimeout(wait);
   };

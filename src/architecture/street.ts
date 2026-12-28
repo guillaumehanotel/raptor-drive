@@ -25,7 +25,8 @@ export class Way {
   at(s: number): { x: number; z: number; dx: number; dz: number } {
     const { spots, gap } = this, k = Math.max(0, Math.min(spots.length - 2, Math.floor(s / gap))), a = spots[k], b = spots[k + 1], before = spots[Math.max(0, k - 1)], after = spots[Math.min(spots.length - 1, k + 2)], t = s / gap - k;
     // The turn is spread along the piece: no angle between two pieces.
-    const dx = (b.x - before.x) * (1 - t) + (after.x - a.x) * t, dz = (b.z - before.z) * (1 - t) + (after.z - a.z) * t, long = Math.hypot(dx, dz);
+    // Past its ends the way goes on, straight.
+    const turn = Math.min(1, Math.max(0, t)), dx = (b.x - before.x) * (1 - turn) + (after.x - a.x) * turn, dz = (b.z - before.z) * (1 - turn) + (after.z - a.z) * turn, long = Math.hypot(dx, dz);
     return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, dx: dx / long, dz: dz / long };
   }
   beside(s: number, off: number): XZ { const { x, z, dx, dz } = this.at(s); return [x + dz * off, z - dx * off]; }

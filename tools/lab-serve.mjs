@@ -15,5 +15,7 @@ export const include = ['three', '@dimforge/rapier3d-compat', 'meshoptimizer/sim
 if (process.argv[1]?.endsWith('lab-serve.mjs')) {
   const server = await createServer({ logLevel: 'error', plugins: [models], cacheDir: '/tmp/raptor-lab-vite-shared', optimizeDeps: { include }, server: { host: '127.0.0.1', port: PORT, strictPort: true, hmr: false, ws: false } });
   await server.listen();
+  // Closed after five idle seconds by default, while the browser still means to use them: that was the empty answers.
+  Object.assign(server.httpServer, { keepAliveTimeout: 600000, headersTimeout: 610000, requestTimeout: 0 });
   console.log(`http://127.0.0.1:${PORT}/`);
 }

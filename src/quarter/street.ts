@@ -201,7 +201,7 @@ function post(b: Builder): void {
 export function streetFloor(): THREE.BufferGeometry {
   const position: number[] = [], normal: number[] = [], lay: number[] = [], index: number[] = [];
   const lines: number[] = [];
-  for (let s = -0.5; s < CLIMB.end; s += 0.5) lines.push(s);
+  for (let s = -8.5; s < CLIMB.end; s += 0.5) lines.push(s);
   lines.push(BRANCH.s0, BRANCH.s1, SQUARE.s0, SQUARE.s1, COVERED[0], COVERED[1]);
   lines.sort((a, c) => a - c);
   const rows = lines.filter((s, k) => !k || s - lines[k - 1] > 0.02), n = new THREE.Vector3();
@@ -219,7 +219,7 @@ export function streetFloor(): THREE.BufferGeometry {
   strip(CANAL.near, 0.2, 7, (s) => !branch(s) || false);
   const beyond = (s: number, off: number) => s > CLIMB.s0 + 1 && s < CLIMB.s1 - 1 && Math.abs(off) > climbWall(off);
   strip(0.2, 14, 27, (s, off) => !branch(s) && !beyond(s, off));
-  strip(CANAL.far, CANAL.near, 6, (s) => !open(s) || s > END + 26);
+  strip(CANAL.far, CANAL.near, 6, (s) => !open(s) || s > END + 26 || s < -1);
   strip(-14, CANAL.far, 14, (s, off) => { if (beyond(s, off)) return false; const r = SEATS.get('repose')!; return s < r.s0 || s > r.s1; });
   strip(-SQUARE.deep - 5, -14, 24, (s) => s > SQUARE.s0 - 1.2 && s < SQUARE.s1 + 1.2);
   const g = new THREE.BufferGeometry();
@@ -236,11 +236,12 @@ function laid(s: number, off: number): Lay {
   let front = 99;
   for (const one of SEATS.values()) if (Math.sign(off) === one.side && s > one.s0 - 0.6 && s < one.s1 + 0.6) front = one.off - Math.abs(off);
   const wall = front < 90 ? 1 - smoothstep(0, 1.1, Math.abs(front)) : 0, garage = smoothstep(9, 10.5, s) * (1 - smoothstep(21, 22.5, s)) * smoothstep(4.4, 5.6, off);
-  const damp = Math.max(0, 1 - Math.abs(off - CANAL.near) / 0.9, 1 - Math.abs(off - CANAL.far) / 0.7) * 0.6 * (s > COVERED[1] || s < COVERED[0] ? 1 : 0.2);
+  const damp = (s < -1 ? 0 : 1) * Math.max(0, 1 - Math.abs(off - CANAL.near) / 0.9, 1 - Math.abs(off - CANAL.far) / 0.7) * 0.6 * (s > COVERED[1] || s < COVERED[0] ? 1 : 0.2);
   const ruts = 0.75 * Math.max(0, 1 - Math.abs(Math.abs(off + 0.4) - 0.82) / 0.36);
   // Here and there the stones have gone, and nobody put them back.
-  const gone = smoothstep(0.42, 0.62, fbm(x * 0.33 + 40, z * 0.33, 2, 21)) * smoothstep(2.4, 3.2, Math.abs(off));
-  return [1 - Math.max(garage * 0.95, gone * 0.9), Math.max(damp, garage * 0.1), 0.17 + 0.6 * wall * smoothstep(-0.15, 0.35, wander) + 0.45 * Math.max(0, wander), ruts * (1 - garage) + garage * 0.4];
+  const dry = s > 32 && s < 122 ? 1 - smoothstep(0.1, 0.2, Math.abs(off - 1.55 - 0.18 * Math.sin(s * 0.17))) : 0;
+  const gone = Math.max(dry, 1 - smoothstep(-6.5, -0.5, s + 2.5 * wander), smoothstep(0.42, 0.62, fbm(x * 0.33 + 40, z * 0.33, 2, 21)) * smoothstep(2.4, 3.2, Math.abs(off)));
+  return [1 - Math.max(garage * 0.95, gone * 0.9), Math.max(damp, garage * 0.1), 0.17 + 0.6 * dry + 0.6 * wall * smoothstep(-0.15, 0.35, wander) + 0.45 * Math.max(0, wander), ruts * (1 - garage) + garage * 0.4];
 }
 /** The water of the canal and of its branch, flat between two falls. */
 export function streetWater(b: Builder): void {
