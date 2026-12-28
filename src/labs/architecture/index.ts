@@ -102,13 +102,23 @@ export async function open(): Promise<void> {
   };
   const name = (one: Stand) => { const [title, star] = one.tag.children as unknown as HTMLButtonElement[]; title.textContent = one.label; star.ariaPressed = String(kept.some(({ design }) => same(design, one.design))); };
   const take = (design: Design) => { base = { ...design }; axis = 'plan'; axes.set('plan'); note(); knobs(); soon(0); };
-  const over = new THREE.Vector3();
+  const over = new THREE.Vector3(), middle = spot(0, 0);
+  let was: Mode | null = null;
   stage.add({ update(dt) {
+    // From so far away the names would hide what they name.
+    const afar = stage.camera.position.distanceTo(middle) > 42;
+    if (was !== stage.mode) {
+      // Whoever gets down, or takes the wheel, has the row in front of them.
+      const long = stands.reduce((sum, { design: { width } }) => sum + width + 3.2, 0), park = stage.mode === 'drive' ? spot(-long / 2 - 9, 6.5) : spot(long / 2 + 5, 5), walk = spot(0, 9);
+      if (was && stage.mode !== 'orbit') stage.place(park.x, park.z, stage.mode === 'drive' ? TURN + Math.PI / 2 : TURN + 1.2);
+      if (stage.mode === 'walk') stage.putPete(walk.x, walk.z, TURN + Math.PI);
+      was = stage.mode;
+    }
     for (const one of stands) {
       one.update(dt);
       if (!one.model) continue;
       over.copy(spot(one.x, 0.6, one.size.max.y + 0.7)).project(stage.camera);
-      const seen = over.z < 1 && Math.abs(over.x) < 1.1 && Math.abs(over.y) < 1.1 && stage.mode === 'orbit';
+      const seen = over.z < 1 && Math.abs(over.x) < 1.1 && Math.abs(over.y) < 1.1 && stage.mode === 'orbit' && !afar;
       one.tag.hidden = !seen;
       if (seen) one.tag.style.transform = `translate(-50%, -50%) translate(${((over.x + 1) / 2) * innerWidth}px, ${Math.max(28, ((1 - over.y) / 2) * innerHeight)}px)`;
     }
@@ -165,7 +175,7 @@ export async function open(): Promise<void> {
   board.id = 'studio-shapes';
   board.hidden = !shapes;
   document.body.append(board);
-  const drawShapes = () => board.replaceChildren(...stands.map((one) => { const own = document.createElement('figure'), scale = Math.min(26, (innerWidth * 0.8) / stands.reduce((sum, s) => sum + s.size.max.x - s.size.min.x + 6, 0)); for (const s of [scale, scale / 3.2, scale / 8]) own.append(silhouette(stage.renderer, one, s * devicePixelRatio)); for (const c of own.children as unknown as HTMLCanvasElement[]) c.style.width = `${c.width / devicePixelRatio}px`; return own; }));
+  const drawShapes = () => { board.style.paddingLeft = innerWidth > 700 ? `${panel.root.getBoundingClientRect().right + 8}px` : ''; board.replaceChildren(...stands.map((one) => { const own = document.createElement('figure'), scale = Math.min(26, (innerWidth * 0.66) / stands.reduce((sum, s) => sum + s.size.max.x - s.size.min.x + 6, 0)); for (const s of [scale, scale / 3.2, scale / 8]) own.append(silhouette(stage.renderer, one, s * devicePixelRatio)); for (const c of own.children as unknown as HTMLCanvasElement[]) c.style.width = `${c.width / devicePixelRatio}px`; return own; })); };
 
   // --- The panel ------------------------------------------------------------------------------------------------------
   const panel = new Panel('Studio d’architecture');
@@ -201,7 +211,9 @@ export async function open(): Promise<void> {
   /** `away`: m from the fronts, at the height of whoever stands there. */
   const frame = (away = 0) => {
     const long = Math.max(8, stands.reduce((sum, { design: { width } }) => sum + width + (joined ? 0 : 3.2), 0)), high = Math.max(4, ...stands.map(({ size }) => (size.isEmpty() ? 4 : size.max.y))), { camera } = stage, half = Math.tan((camera.fov * Math.PI) / 360);
-    const back = away || Math.max((high + 2.5) / 2 / half, long / 2 / (half * camera.aspect) + 2) + 1, at = spot(0, 0);
+    // What the open panel covers is not a place to show anything: the row stands in the middle of the rest.
+    const cover = panel.root.offsetWidth && !document.documentElement.classList.contains('bare') && innerWidth > 700 ? panel.root.getBoundingClientRect().right / innerWidth : 0, clear = 1 - cover;
+    const back = away || Math.max((high + 2.5) / 2 / half, long / 2 / (half * camera.aspect * clear) + 2) + 1, at = spot(-back * half * camera.aspect * cover, 0);
     // The foot of the walls low in the picture: less paving, more sky for the roofs.
     stage.orbit.lift = Math.max(high * 0.42, away ? 0 : back * half * 0.5);
     stage.orbit.look(at.x, at.z, back, TURN - (away ? 0 : 0.2), away ? 0.012 : 0.05);
@@ -223,8 +235,12 @@ export async function open(): Promise<void> {
     const { designs } = JSON.parse(text) as { designs?: Design[] };
     if (!Array.isArray(designs) || !designs.length) throw new Error('vide');
     kept = [...designs.filter((one) => one && one.type in TYPES).map((one) => ({ design: settle(one), picture: '' })), ...kept].slice(0, MOST);
-    shelf.write(kept); showKept(); axis = 'kept'; axes.set('kept'); soon(0);
+    axis = 'kept'; axes.set('kept'); soon(0);
+    // Their pictures are taken as they stand up.
+    return ready.then(async () => { for (const one of stands) { const own = kept.find(({ design }) => same(design, one.design)); if (own && !own.picture) own.picture = (await snap(one, 232, 174)).toDataURL('image/jpeg', 0.75); } shelf.write(kept); showKept(); frame(); });
   }).catch(() => stage.say('Ce fichier n’est pas une composition du studio')).finally(() => { file.value = ''; }));
+  file.hidden = true;
+  panel.put(file);
   panel.button('Importer une composition', () => file.click());
   const facts = panel.facts();
   photoMode(panel, stage);
