@@ -182,11 +182,12 @@ function tower(b: Builder): void {
 /** What the customers have put down. */
 /** The side one walks back to: what the rock sweats at noon comes down in three long chutes, and mint grows at each turn. */
 function flank(b: Builder): void {
-  const green: Look = { color: 0x5f9a84, kind: 'copper', wear: 0.2 }, runs: [number, number, number, number][] = [[-4.45, 3.62, -1.15, 3.2], [-0.95, 2.72, -4.1, 2.3], [-4.3, 1.84, -1.55, 1.46]], x = 6.12;
-  b.tube([[5.35, 4.42, -4.2], [5.8, 4.36, -4.2], [6.08, 4.18, -4.2]], 0.075, 10, green);
+  const green: Look = { color: 0x86c2aa, kind: 'copper', wear: 0.06 }, runs: [number, number, number, number][] = [[-4.45, 3.62, -1.15, 3.2], [-0.95, 2.72, -4.1, 2.3], [-4.3, 1.84, -1.55, 1.46]], x = 6.12;
+  b.tube(curve([[4.55, 4.5, -3.35], [5.3, 4.4, -3.8], [5.95, 4.28, -4.12], [6.12, 4.05, -4.2], [6.12, 3.82, -4.2]], 16), 0.075, 10, green);
+  timber(b, [5.62, 3.3, -4.04], [5.72, 4.27, -4.0], 0.09, 0.09, { color: 0x6a4229, kind: 'wood', ghost: true });
   runs.forEach(([z0, y0, z1, y1], k) => {
     const at = (u: number, v: number): P3 => { const a = Math.PI * v; return [x + Math.cos(a) * 0.17, y0 + (y1 - y0) * u - Math.sin(a) * 0.15, z0 + (z1 - z0) * u]; };
-    b.sheet(k === 1 ? at : (u, v) => at(u, 1 - v), 10, 10, 0.016, { color: 0x7fb8a2, kind: 'copper', wear: 0.1 }, green);
+    b.sheet(k === 1 ? at : (u, v) => at(u, 1 - v), 10, 10, 0.016, { color: 0xa9d8c2, kind: 'copper', wear: 0.04 }, green);
     for (const v of [0, 1]) b.tube([at(0, v), at(0.5, v), at(1, v)], 0.02, 7, { ...green, ghost: true });
     for (const u of [0.12, 0.5, 0.88]) b.tube(Array.from({ length: 9 }, (_, j) => { const p = at(u, j / 8); return [x + (p[0] - x) * 1.07, p[1] - 0.012, p[2]] as P3; }), 0.018, 6, { color: 0x9a6a48, kind: 'copper', ghost: true });
     // Two arms let into the wall carry each of them.
