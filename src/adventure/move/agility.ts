@@ -7,6 +7,9 @@ export const AGILITY = {
   push: 7.5, // m/s he has at least in it
   up: 0.3, // s on the ground before he gets up from a landing that rolled him over
   rest: 0.18, // s between two dodges
+  wind: 30, brake: 1.6, // m/s, 1/s: thrown out faster than that, the air brings him back to it
+  drop: 3.4, // 1/s: the poncho closed above a place, stick released, he comes down there and not ten metres farther
+  run: 7.4, // m/s at which he touches down after that
 };
 const KEYS = ['ControlLeft', 'KeyQ'];
 /** Takes him for one step: he leaves it on his feet. */
@@ -24,6 +27,7 @@ export class Agility {
   private down = 0;
   private rest = 0;
   private before = '';
+  private folded = false;
   private way = 0;
   private speed = 0;
   private readonly offs: (() => void)[] = [];
@@ -39,6 +43,16 @@ export class Agility {
   private step(dt: number): void {
     const { arena: { hero } } = this, { character, walk, intent, state } = hero;
     if (!this.on) return;
+    if (state === 'thrown') {
+      const { velocity: v } = character, flat = Math.hypot(v.x, v.z);
+      if (flat > AGILITY.wind) { const k = (AGILITY.wind + (flat - AGILITY.wind) * Math.exp(-AGILITY.brake * dt)) / flat; v.x *= k; v.z *= k; }
+    }
+    if (this.before === 'gliding' && state === 'walking') this.folded = true;
+    else if (state !== 'walking' || (character.grounded && this.folded)) {
+      if (this.folded && state === 'walking') { const { velocity: v } = character, flat = Math.hypot(v.x, v.z); if (flat > AGILITY.run) { v.x *= AGILITY.run / flat; v.z *= AGILITY.run / flat; } }
+      this.folded = false;
+    }
+    if (this.folded && intent.y < 0.3) { const { velocity: v } = character, k = Math.exp(-AGILITY.drop * dt); v.x *= k; v.z *= k; }
     this.rest -= dt;
     // Pushed one way at the very moment he rolls: he goes that way, at once.
     if (hero['ability'] && state === 'walking' && character.grounded && Math.hypot(intent.x, intent.y) > 0.4) {

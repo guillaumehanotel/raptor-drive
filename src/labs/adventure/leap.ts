@@ -8,9 +8,9 @@ import { CANYON } from './canyon-land';
 import { Clock } from './clock';
 
 const P = parts.PAINT;
-export const TOWER = { x: -9, z: 69, top: 7.6, half: 4.3 };
+export const TOWER = { x: -9, z: 69, top: 7.6, half: 5.1 };
 export const RING = { x: -3, y: 13, z: 24 };
-const DISC = { x: 5.5, z: 81.5, high: 3.6 }, START = { z: -128 }, FINISH = 170;
+const DISC = { x: 5.5, z: 81.5, high: 5.6 }, START = { z: -128 }, FINISH = 170;
 
 /** What holds the ring: a lattice crane on the island, its jib over the void, a load on its tail. */
 export function drawLeap(b: Builder): void {
@@ -106,7 +106,7 @@ export class Leap {
     ];
     for (const one of this.bridges) stage.ground.decks.push(one.deck);
     this.disc = switchAt(kit, { at: at(DISC.x, DISC.z), heading: Math.atan2(TOWER.x - DISC.x, TOWER.z - DISC.z), high: DISC.high, radius: 0.85, onSwitch: () => { for (const one of this.bridges) one.unfold(); this.go('whistle'); } });
-    kit.recall.road({ points: [at(0, -150), at(0, -10), at(0, CANYON.near + 0.5), at(0, CANYON.isle), at(0, 60), at(0, CANYON.back), at(0, CANYON.far), at(0, 180)], open: () => this.bridges[0].across, garage: { at: at(0, -86), heading: 0 } });
+    kit.recall.road({ points: [at(0, -150), at(0, -10), at(0, CANYON.near + 0.5), at(0, CANYON.isle), at(0, 60), at(0, CANYON.back), at(0, CANYON.far), at(0, 180)], open: () => this.bridges[0].across, garage: { at: at(0, -52), heading: 0 } });
     this.clock = new Clock('jpl-tools.leap');
     this.goal = new Objective(stage);
     stage.add({ after: (dt) => this.after(dt), update: () => this.clock.draw(this.on && this.step !== 'ride') });

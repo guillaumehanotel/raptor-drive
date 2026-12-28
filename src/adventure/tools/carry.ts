@@ -7,7 +7,7 @@ import type { Belt } from './belt';
 
 export const CARRY = {
   most: 40, // kg he lifts
-  push: 1700, shove: 1.25, // N against what is too heavy, m/s at most
+  push: 2600, shove: 2.2, // N against what is too heavy, m/s at most
   slow: 0.72, // of his speed, the arms full
   throw: 9.5, lift: 3.2, // m/s, and m/s upwards
   high: 0.44, // m from his feet to the bottom of what he holds
@@ -100,10 +100,14 @@ export class Carry {
     const body = !load && this.enabled && hero.state === 'walking' && character.grounded && walk.wanted > 1 ? this.before() : null;
     if (!body || body.mass() <= CARRY.most) return;
     this.pushing = 0.2;
-    const v = body.linvel(), sin = Math.sin(walk.heading), cos = Math.cos(walk.heading), short = CARRY.shove - v.x * sin - v.z * cos;
+    // Along the side of it he leans on: a chest goes straight, even pushed by a corner.
+    const r = body.rotation(), yaw = Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.x * r.x)), quarter = Math.PI / 2, side = yaw + Math.round((walk.heading - yaw) / quarter) * quarter, way = Math.abs(walk.heading - side) < 0.6 ? side : walk.heading;
+    const v = body.linvel(), sin = Math.sin(way), cos = Math.cos(way), short = CARRY.shove - v.x * sin - v.z * cos;
     if (short <= 0) return;
     const push = Math.min(CARRY.push * world.timestep, short * body.mass() + 8 * body.mass() * world.timestep), t = body.translation();
     body.applyImpulseAtPoint({ x: sin * push, y: 0, z: cos * push }, { x: t.x, y: t.y - 0.15, z: t.z }, true);
+    const spin = body.angvel();
+    body.setAngvel({ x: spin.x, y: spin.y * 0.8, z: spin.z }, true);
   }
 
   private follow(): void {

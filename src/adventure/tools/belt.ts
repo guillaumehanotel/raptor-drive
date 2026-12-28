@@ -53,6 +53,7 @@ const LOOK = {
   every: 0.05, aside: 0.55, up: 0.9, near: 0.014, keep: 0.09, tries: 4, // s, rad, rad, rad per m, rad in favour of the one shown, rays per look
   air: { aside: 0.85, up: 1.15, from: 7 }, // rad, rad, m/s: thrown over a canyon he takes what he can, on his way as well as in the middle of the picture
   threat: 0.3, // rad in favour of a creature about to strike
+  fight: 0.45, // rad against ropes while one of them is awake: the trigger belongs to the gun
   eager: 0.3, // s: a press just before a ring comes within reach is not lost
 };
 const SECOND = 'KeyK', TRIGGER = 0.35; // the other trigger of a gamepad
@@ -221,11 +222,12 @@ export class Belt implements Part {
     const { velocity } = hero.character, fast = !hero.character.grounded && hero.state !== 'walking' && Math.hypot(velocity.x, velocity.z) > LOOK.air.from, { aside: wide, up: high } = fast ? LOOK.air : LOOK;
     if (fast) heading.copy(velocity);
     // What the gun would rather have.
-    let foe = Infinity;
+    let foe = Infinity, fight = 0;
     if (this.quarry && hero.combat && !this.busy) this.quarry.each((game) => {
       if (game.menace <= 0) return;
       way.copy(game.at).sub(hero.position);
       const away = way.length(), aside = Math.abs(turnBetween(way, view));
+      if (away < 16 && game.menace > 0.3) fight = LOOK.fight;
       if (away < 26 && (aside < 0.8 || away < 5)) foe = Math.min(foe, (away < 5 ? 0.3 : 1) * aside + LOOK.near * away - LOOK.threat * game.menace);
     });
     for (let i = 0; i < LOOK.tries; i++) {
@@ -244,7 +246,7 @@ export class Belt implements Part {
         const up = Math.abs(Math.asin(way.y / way.length()) - Math.asin(view.y));
         if (fast) aside = Math.min(aside, Math.abs(turnBetween(way.copy(one.at).sub(hero.position), heading)) + 0.08);
         if (aside > wide || up > high) continue;
-        const value = Math.hypot(aside, 0.45 * up) + LOOK.near * away - (one === before ? LOOK.keep : 0);
+        const value = Math.hypot(aside, 0.45 * up) + LOOK.near * away - (one === before ? LOOK.keep : 0) + (one.kind === 'loose' ? fight : 0);
         if (value < score) [best, score] = [one, value];
       }
       if (!best) return;

@@ -6,13 +6,13 @@ import type { Intent } from '../../player/locomotion';
 import type { Hold } from '../../player/player';
 
 export const CLIMB = {
-  least: 0.07, stride: 1.25, high: 1.6, // m over his feet: the lip of a wall that holds him back, a ledge he climbs from the ground, one he catches in the air
+  least: 0.07, stride: 1.25, high: 1.7, // m over his feet: the lip of a wall that holds him back, a ledge he climbs from the ground, one he catches in the air
   reach: 0.3, deep: 0.34, // m before him, m of flat ground needed
   push: 0.09, chest: 0.16, // s against the wall before he climbs, and over 0.85 m
   time: 0.17, slower: 0.17, // s, s per m
   keep: 0.75, // of the speed he came with
 };
-const HEAVY = 200; // kg: he does not climb on what would roll away
+const HEAVY = 120; // kg: he does not climb on what would roll away, and what he can push he pushes: a jump tells that he wants to be on it
 const FEELERS = [0.05, 0.3, 0.75, 1.15, 1.5]; // m over his feet
 const { EXCLUDE_SENSORS } = RAPIER.QueryFilterFlags;
 const ease = (t: number) => { t = THREE.MathUtils.clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -26,10 +26,11 @@ export class Climb implements Hold {
   private time = 1;
   private pushing = 0;
   private speed = 0;
+  private back = 0; // m he leans away from the wall, to pass a cornice
   private readonly from = new THREE.Vector3();
   private readonly to = new THREE.Vector3();
   private readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
-  private readonly firm = (other: RAPIER.Collider) => { const body = other.parent(); return !body?.isDynamic() || body.mass() > HEAVY; };
+  private readonly firm = (other: RAPIER.Collider) => { const body = other.parent(); return !body?.isDynamic() || (body.mass() > HEAVY && !this.arena.hero.character.grounded); };
 
   constructor(private readonly arena: Arena) { arena.add({ step: (dt) => this.watch(dt) }); }
 
@@ -69,6 +70,14 @@ export class Climb implements Hold {
     const ground = world.castRayAndGetNormal(ray, most, true, EXCLUDE_SENSORS, SEEN, collider, undefined, this.firm);
     if (!ground || ground.timeOfImpact < 0.01 || ground.normal.y < 0.75) return null;
     to.y = ray.origin.y - ground.timeOfImpact + 0.03;
+    // What sticks out under the edge: he goes round it.
+    this.back = 0;
+    ray.dir.x = sin; ray.dir.y = 0; ray.dir.z = cos; ray.origin.x = at.x - 0.5 * sin; ray.origin.z = at.z - 0.5 * cos;
+    for (const under of [0.1, 0.25, 0.4]) {
+      if ((ray.origin.y = to.y - under) < at.y + 0.3) break;
+      const lip = world.castRay(ray, 0.5 + BODY.radius + CLIMB.reach, true, EXCLUDE_SENSORS, SEEN, collider, undefined, this.firm);
+      if (lip) this.back = Math.max(this.back, Math.min(0.45, BODY.radius + 0.05 - (lip.timeOfImpact - 0.5)));
+    }
     if (to.y - at.y < CLIMB.least || !hero.character.fits(to)) return null;
     return to.y;
   }
@@ -76,14 +85,14 @@ export class Climb implements Hold {
   step(_intent: Intent, _yaw: number, dt: number): void {
     const { from, to, arena: { hero } } = this, { at, velocity } = hero.character;
     this.progress += dt / this.time;
-    const t = this.progress, up = ease(t / 0.62), on = ease((t - 0.4) / 0.6);
+    const t = this.progress, up = ease(t / 0.62), on = ease((t - 0.4) / 0.6), away = this.back * Math.min(1, t / 0.12) * (1 - on), sin = Math.sin(hero.walk.heading), cos = Math.cos(hero.walk.heading);
     if (t >= 1) {
       hero.land();
       velocity.set(Math.sin(hero.walk.heading), 0, Math.cos(hero.walk.heading)).multiplyScalar(this.speed * CLIMB.keep);
       hero.effects.land(at, 3);
       return;
     }
-    velocity.set(from.x + (to.x - from.x) * on - at.x, from.y + (to.y - from.y) * up + 0.04 - at.y, from.z + (to.z - from.z) * on - at.z).divideScalar(dt).clampLength(0, 12);
+    velocity.set(from.x + (to.x - from.x) * on - away * sin - at.x, from.y + (to.y - from.y) * up + 0.04 - at.y, from.z + (to.z - from.z) * on - away * cos - at.z).divideScalar(dt).clampLength(0, 12);
   }
   dropped(): void {}
 }

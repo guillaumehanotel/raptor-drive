@@ -20,6 +20,7 @@ export const FOES = {
   reach: 1.25, lunge: 5.2, // m beyond its own length, m/s at the blow
   spines: 1.7, bullet: 0.32, pinned: 1.4, // s: hurt by rolling into him, by a bullet, by a spine
   together: 1, // how many strike at the same time
+  hop: { up: 6.4, over: 1.35 }, // m/s, m
   gone: 7, // s a body stays
 };
 const KINDS = new Map(CHARACTERS.map((one) => [one.id, one]));
@@ -29,6 +30,8 @@ type Mood = 'idle' | 'wander' | 'notice' | 'chase' | 'windup' | 'recover' | 'sta
 export class Creature implements Game {
   mood: Mood = 'idle';
   hits: number;
+  /** Bullets it takes when it is fresh. */
+  stands: number;
   readonly at: THREE.Vector3;
   heading: number;
   tall: number;
@@ -43,6 +46,7 @@ export class Creature implements Game {
   struckHim = false;
   falls = 0; // m/s
   still = 0; // s before a wall, or a drop
+  aside = 0; // 1, -1: the way it goes round
   readonly before = new THREE.Vector3();
   readonly goal = new THREE.Vector3();
   carcass: Carcass | null = null;
@@ -50,7 +54,7 @@ export class Creature implements Game {
     this.at = home.clone();
     this.before.copy(home);
     this.heading = turned;
-    this.hits = plan.hits;
+    this.hits = this.stands = plan.hits;
     this.tall = blueprint.design.tall * size;
     this.wide = Math.max(blueprint.design.wide, 0.7 * blueprint.design.long) * size;
     this.body = new Body(blueprint);
@@ -92,8 +96,9 @@ export class Foes {
     arena.add({ step: (dt) => this.step(dt), after: (dt) => this.after(dt), update: (dt) => this.update(dt), dispose: () => this.dispose() });
   }
 
-  add(kind: string, at: THREE.Vector3, { heading = 0, size = 1 }: { heading?: number; size?: number } = {}): Creature {
+  add(kind: string, at: THREE.Vector3, { heading = 0, size = 1, hits }: { heading?: number; size?: number; hits?: number } = {}): Creature {
     const one = new Creature(KINDS.get(kind)!, this.blueprints.get(kind)!, at.clone(), size, heading, this);
+    if (hits) one.hits = one.stands = hits;
     this.all.push(this.quarry.add(one));
     this.arena.scene.add(one.body.root);
     one.body.pose({ mode: 'idle', phase: one.phase, pace: 0, drift: 0 });
@@ -109,7 +114,7 @@ export class Foes {
   private raise(one: Creature): void {
     one.carcass?.dispose();
     one.carcass = null;
-    one.at.copy(one.home); one.before.copy(one.home); one.heading = one.turned; one.hits = one.plan.hits; one.pinned = one.falls = 0;
+    one.at.copy(one.home); one.before.copy(one.home); one.heading = one.turned; one.hits = one.stands; one.pinned = one.falls = 0;
     one.body.root.visible = true;
     one.body.root.position.copy(one.at);
     this.turnTo(one, 'idle');
@@ -191,9 +196,9 @@ export class Foes {
     const hit = world.castRay(ray, 3, true, EXCLUDE_SENSORS | EXCLUDE_DYNAMIC, SEEN);
     return Math.max(hit ? y + 1 - hit.timeOfImpact : -Infinity, terrain.height(x, z));
   }
-  private wallAt(one: Creature, x: number, z: number): boolean {
+  private wallAt(one: Creature, x: number, z: number, high = 0.55): boolean {
     const { ray, arena: { world } } = this;
-    ray.origin.x = one.at.x; ray.origin.y = one.at.y + 0.55; ray.origin.z = one.at.z;
+    ray.origin.x = one.at.x; ray.origin.y = one.at.y + high; ray.origin.z = one.at.z;
     ray.dir.x = x; ray.dir.y = 0; ray.dir.z = z;
     return !!world.castRay(ray, one.wide + 0.35, true, EXCLUDE_SENSORS, SEEN);
   }
@@ -271,7 +276,14 @@ export class Foes {
       const nx = velocity.x / speed, nz = velocity.z / speed, probe = 0.35 + one.wide;
       const drop = at.y - this.groundAt(at.x + nx * probe, at.y, at.z + nz * probe);
       // It looks where it walks; thrown, it falls where it is thrown.
-      if (this.wallAt(one, nx, nz) || (!thrown && drop > 1.3)) { velocity.multiplyScalar(0.2); one.still += dt; } else { x += velocity.x * dt; z += velocity.z * dt; one.still = 0; }
+      const wall = this.wallAt(one, nx, nz), after = one.mood === 'chase' || one.mood === 'home';
+      if (wall && after && one.falls === 0 && !this.wallAt(one, nx, nz, FOES.hop.over)) { one.falls = -FOES.hop.up; at.y += 0.12; } // over a low wall
+      if (wall && after && one.falls === 0) { // around a high one, on the side it was already going
+        one.aside ||= Math.random() < 0.5 ? 1 : -1;
+        const x1 = nz * one.aside, z1 = -nx * one.aside;
+        if (this.wallAt(one, x1, z1)) one.aside *= -1; else { x += x1 * go * 0.8 * dt; z += z1 * go * 0.8 * dt; }
+      }
+      if (wall || (!thrown && one.falls === 0 && drop > 1.3)) { velocity.multiplyScalar(0.2); one.still += dt; } else { if (one.falls === 0) one.aside = 0; x += velocity.x * dt; z += velocity.z * dt; one.still = 0; }
     }
     const floor = this.groundAt(x, at.y, z);
     if (floor > at.y - 0.02 || (at.y - floor < 0.45 && one.falls === 0)) { at.y += (floor - at.y) * (1 - Math.exp(-22 * dt)); if (one.falls > 13) { one.falls = 0; at.set(x, floor, z); this.hurt(one, 9, UP, 1, 'thing'); return; } one.falls = 0; } else { one.falls += 14 * dt; at.y = Math.max(floor, at.y - one.falls * dt); }
@@ -280,7 +292,7 @@ export class Foes {
 
   private lie(one: Creature): void {
     if (!one.carcass) return;
-    one.carcass.before(this.arena.vehicle.chassis.translation() as THREE.Vector3);
+    one.carcass.before(this.way.copy(this.arena.vehicle.chassis.translation() as THREE.Vector3));
     if (one.time > FOES.gone + 0.6) { const at = this.spare.copy(one.carcass.position()); one.carcass.dispose(); one.carcass = null; one.body.root.visible = false; for (let i = 0; i < 5; i++) this.arena.spray.emit(at, DROP.set((Math.random() - 0.5) * 2, 0.8, (Math.random() - 0.5) * 2), 1, 0.6, DUST.clone().multiply(this.arena.daylight.tint)); }
   }
 

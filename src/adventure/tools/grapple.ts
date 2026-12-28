@@ -199,7 +199,7 @@ export class Grapple implements Tool, Hold {
       if (share < 1) { const out = -(velocity.x * px + velocity.y * py + velocity.z * pz) / d; if (out > 0) { const calm = (0.06 * out) / d; velocity.x += px * calm; velocity.y += py * calm; velocity.z += pz * calm; } }
     }
     // The first pull of the rope turns a fall, or a car at full speed, into a swing.
-    if (over > 0 && !this.caught) { this.caught = true; const goes = velocity.length(), wanted = Math.min(GRAPPLE.keep * came, GRAPPLE.most); if (goes > 2 && goes < wanted) velocity.multiplyScalar(wanted / goes); }
+    if (over > 0 && !this.caught) { this.caught = true; const goes = velocity.length(), wanted = Math.min(GRAPPLE.keep * came, GRAPPLE.most); if (goes > 2 && (goes < wanted || goes > GRAPPLE.most)) velocity.multiplyScalar(wanted / goes); }
     meant.copy(velocity);
     // He faces the way he swings, and keeps facing it on the way back.
     const flat = Math.hypot(velocity.x, velocity.z);

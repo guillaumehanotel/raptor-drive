@@ -26,7 +26,7 @@ export function drawPump(b: Builder): void {
       b.box(1.2, 0.9, 1.2, { color: P.stone, kind: 'stone', bevel: 0.12, loose: 0.04 });
     });
     // A low wall to climb over, in a crescent, and rocks.
-    for (let k = 0; k < 6; k++) { const a = 2.5 + k * 0.27; b.at([Math.sin(a) * 9.5, -0.3, Math.cos(a) * 9.5], a, () => b.box(2.45, 1.25 - 0.12 * (k % 2), 0.55, { color: k % 2 ? P.adobe : P.rose, kind: 'plaster', bevel: 0.09, wear: 0.3 })); }
+    for (const k of [0, 1, 4, 5]) { const a = 2.5 + k * 0.27; b.at([Math.sin(a) * 9.5, -0.3, Math.cos(a) * 9.5], a, () => b.box(2.45, 0.95 - 0.1 * (k % 2), 0.55, { color: k % 2 ? P.adobe : P.rose, kind: 'plaster', bevel: 0.09, wear: 0.3 })); }
     b.at([-9.6, 0, -2], 0.4, () => rock.stack(b, 2.4, 3.6));
     b.at([10.8, 0, 6.6], 1.2, () => rock.stack(b, 2, 2.6));
     parts.cactus(b, [-7.4, 0, 6.8], 2.4); parts.agave(b, [6.8, 0, 6.4], 1.2); parts.agave(b, [-6.6, 0, -6.2], 0.9);
@@ -51,17 +51,17 @@ export class Ambush {
     things.add('crate', local(-4, 0.02, -8.4), 0.4); things.add('jar', local(1.8, 0.02, -9.2)); things.add('jar', local(-5.6, 0.02, -8)); things.add('barrel', local(6.8, 0.02, -6.4)); things.add('tyre', local(-1, 0.02, -9.6));
     this.load = hungLoad(kit, { from: local(HOIST.x - 0.7, HOIST.top - 0.15, HOIST.z), long: 1.9, half: 0.85 });
     awning(stage, { at: local(-6.6, 2.45, 2.8), w: 3.2, d: 3, heading: 0, tilt: 0.24, colors: ['#e0a03a', '#a63c29'] });
-    foes!.add('leek', local(1.9, 0, 2.7), { heading: Math.PI });
-    foes!.add('pepper', local(-2.7, 0, 1.6), { heading: 2.4 });
+    foes!.add('leek', local(1.9, 0, 2.7), { heading: Math.PI, hits: 2 });
+    foes!.add('pepper', local(-2.7, 0, 1.6), { heading: 2.4, hits: 2 });
     foes!.add('pumpkin', local(4.6, 0, -1.4), { heading: -2.6 });
-    this.tap = switchAt(kit, { at: local(-2.5, 0.12, 2.5), heading: Math.PI + 0.8, high: 1.2, radius: 0.45, by: 'pull', label: 'Rouvrir la pompe', onSwitch: () => { this.flows = 0.001; this.water.visible = true; stage.sound.play('puddle-1', this.water.position, 0.8, 40, 0.7); this.goal.set(''); } });
+    this.tap = switchAt(kit, { at: local(-2.9, 0.12, 0.4), heading: Math.PI + 0.5, high: 1.2, radius: 0.45, by: 'pull', label: 'Rouvrir la pompe', onSwitch: () => { this.flows = 0.001; this.water.visible = true; stage.sound.play('puddle-1', this.water.position, 0.8, 40, 0.7); this.goal.set(''); } });
     this.water = new THREE.Mesh(new THREE.CircleGeometry(1.5, 30).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ name: 'Auge', color: '#2f8fa0', roughness: 0.05 }));
     this.water.position.copy(local(0, 0.3, 0));
     this.water.visible = false;
     stage.scene.add(this.water);
     kit.health.well({ at: this.water.position, radius: 2.7, rate: 0.9, ready: () => this.flows >= 1 });
     this.goal = new Objective(stage);
-    foes!.onClear = () => { if (this.on) { this.goal.set('Rouvrir la pompe', local(-2.5, 1.9, 2.5)); stage.sound.play('latch', null, 0.6, 20, 1.3); } };
+    foes!.onClear = () => { if (this.on) { this.goal.set('Rouvrir la pompe', local(-2.9, 1.9, 0.4)); stage.sound.play('latch', null, 0.6, 20, 1.3); } };
     stage.add({ update: (dt) => { if (this.flows) { this.flows = Math.min(1, this.flows + dt / 3); this.water.position.y = 0.3 + 0.4 * this.flows; if (this.flows < 1) stage.sound.loop('trough', 'water', this.water.position, 0.5, 26, 1); } } });
   }
   start(): void {

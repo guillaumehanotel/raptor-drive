@@ -9,7 +9,7 @@ import { Clock } from './clock';
 
 const P = parts.PAINT;
 /** In the frame of the alley: x across, z along. The west house is at −x, the tall one, with the cistern on its roof, at +x. */
-const WEST = { x: -5.6, w: 5.2, h: 3.55, z: 2, d: 10 }, EAST = { x: 7.2, w: 7.6, h: 7.4, z: 3, d: 13 }, SHED = { x: -5.4, z: -9.5, w: 5, h: 1.45, d: 5 };
+const WEST = { x: -5.6, w: 5.2, h: 3.45, z: 2, d: 10 }, EAST = { x: 7.2, w: 7.6, h: 7.4, z: 3, d: 13 }, SHED = { x: -5.4, z: -9.5, w: 5, h: 1.45, d: 5 };
 const local = (x: number, y: number, z: number) => new THREE.Vector3(ALLEY.x + x, y, ALLEY.z + z);
 const BENCH = { x: EAST.x - 1, z: EAST.z + 1.5 };
 
@@ -79,7 +79,7 @@ export class Alley {
   private flows = 0;
 
   constructor(private readonly stage: Stage, private readonly kit: Kit) {
-    this.chest = kit.things.add('chest', local(-1.2, 0.02, -8.2), 0.3);
+    this.chest = kit.things.add('chest', local(-2.25, 0.02, -5.6));
     kit.things.add('crate', local(1.4, 0.02, -9.8), 0.7); kit.things.add('jar', local(2.6, 0.02, -8.6)); kit.things.add('tyre', local(-2.2, 0.02, 9));
     const face = EAST.x - EAST.w / 2, cloth = awning(stage, { at: local(face - 1.45, 2.55, 0.6), w: 4.4, d: 2.9, heading: -Math.PI / 2, tilt: 0.24 });
     awning(stage, { at: local(face - 1.2, 2.75, 7.1), w: 2.4, d: 2.3, heading: -Math.PI / 2, tilt: 0.28, colors: ['#2f7f83', '#f3e6c8'] });

@@ -9,7 +9,7 @@ export interface Road {
   /** Where it is put back, out of sight, if it lies at the bottom of something. */
   garage?: { at: THREE.Vector3; heading: number };
 }
-const DRIVE = { most: 17, ahead: 9, stop: 6.5, stuck: 2.5 }; // m/s, m looked ahead, m from him, s
+const DRIVE = { most: 20, ahead: 9, stop: 6.5, stuck: 2.5 }; // m/s, m looked ahead, m from him, s
 
 /** Whistled for, the vehicle comes by itself along a road, under his eyes. Without a road to him, the usual recall answers. */
 export class Recall {
@@ -39,9 +39,11 @@ export class Recall {
   call(): boolean {
     const { hero, vehicle } = this.arena, at = hero.position, body = this.spare.copy(vehicle.chassis.translation() as THREE.Vector3);
     if (body.distanceTo(at) < 9) return false;
+    let shut = false;
     for (const { points, open, garage } of this.roads) {
       const to = this.closest(points, at);
-      if (to.far > 26 || (open && !open())) continue;
+      if (to.far > 26) continue;
+      if (open && !open()) { shut = true; continue; }
       let from = this.closest(points, body);
       const tipped = new THREE.Vector3(0, 1, 0).applyQuaternion(vehicle.chassis.rotation() as THREE.Quaternion).y < 0.5;
       if (from.far > 40 || body.y < from.at.y - 3 || tipped) {
@@ -61,7 +63,9 @@ export class Recall {
       this.arena.sound.play('horn', body, 0.5, 90, 1);
       return true;
     }
-    return false;
+    // Heard, but the bridge is still folded: it answers, and waits.
+    if (shut) this.arena.sound.play('horn', body, 0.35, 90, 0.8);
+    return shut;
   }
 
   private stop(): void { this.coming = false; this.arena.hero.parked.comes = null; }

@@ -30,7 +30,7 @@ function dress(b: Builder): void {
 
 export async function openCanyon(): Promise<void> {
   const hour = askedNumber('hour', 17.4), at = asked('at', 'saut'), quarry = new Quarry(), start = at === 'auvents' ? ALLEY : at === 'pompe' ? PUMP : { x: 0, z: -110 };
-  const stage = await Stage.open({ land: CANYON_LAND, hour, start: { x: start.x + (at === 'saut' ? 0 : 6), z: at === 'saut' ? -110 : start.z - 26, heading: 0 }, car: 'landcruiser', armed: true, foes: quarry.zombies, shade: 60 });
+  const stage = await Stage.open({ land: CANYON_LAND, hour, start: { x: start.x + (at === 'saut' ? 0 : 6), z: at === 'saut' ? -110 : start.z - 26, heading: 0 }, armed: true, foes: quarry.zombies, shade: 60 });
   const mood = new Mood().set({ uGrime: 0.35, uSandy: 0.3 }), models: Model[] = [];
   for (const [draw, x, z] of [[drawLeap, 0, 60], [drawAlley, ALLEY.x, ALLEY.z], [drawPump, PUMP.x, PUMP.z], [dress, 0, 0]] as const) {
     const own = draw === dress ? mood : new Mood().set({ uGrime: 0.35, uSandy: 0.3 }), b = new Builder().reseed(x + z);
