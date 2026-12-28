@@ -1,0 +1,63 @@
+{
+  "la-corolle-boulangerie": {
+    "enduit olive": {"light": [245, 72, 45, 18], "shadow": [165, 60, 35, 20]},
+    "brique sous l'enduit": {"light": [262, 715, 45, 22], "shadow": [88, 72, 28, 22]},
+    "pavés, milieu": {"light": [905, 612, 60, 10], "shadow": [960, 672, 40, 8]},
+    "pavés, devant": {"light": [985, 832, 45, 10], "shadow": [1010, 868, 70, 18]},
+    "pierre du muret": {"light": [762, 722, 28, 16], "shadow": [786, 860, 24, 34]},
+    "bois du store": {"light": [40, 296, 50, 8], "shadow": [372, 390, 8, 40]},
+    "eau": {"light": [1262, 768, 26, 12], "shadow": [1450, 868, 40, 14]},
+    "mesa lointaine": {"light": [895, 236, 16, 10], "shadow": [830, 268, 30, 6]},
+    "ciel": {"haut": [860, 14, 80, 16], "milieu": [860, 160, 40, 16], "horizon": [1330, 236, 20, 8]},
+    "toile rouge": {"split": [100, 170, 45, 50]},
+    "toile crème": {"split": [152, 170, 28, 60]},
+    "poncho": {"split": [420, 590, 150, 110]},
+    "pétale de cuivre": {"split": [1200, 85, 60, 40]},
+    "corolle blanche": {"split": [1090, 170, 100, 80]},
+    "feuillage": {"split": [1590, 385, 60, 70]},
+    "voûte": {"light": [660, 325, 20, 14], "shadow": [1580, 215, 20, 14]}
+  },
+  "les-balcons-arrivee": {
+    "enduit crème": {"light": [604, 160, 30, 16], "shadow": [668, 395, 18, 24]},
+    "roche": {"split": [1560, 640, 100, 240]},
+    "piste": {"light": [640, 545, 40, 10], "shadow": [600, 800, 50, 16]},
+    "canyon": {"proche": [1240, 380, 30, 20], "milieu": [1120, 480, 20, 20], "lointain": [1000, 520, 14, 14], "fond": [1030, 330, 30, 8]},
+    "ciel": {"haut": [780, 20, 30, 10], "milieu": [800, 70, 14, 10], "sous le soleil": [990, 290, 30, 8], "horizon à droite": [1330, 125, 20, 8]},
+    "enduit anis": {"split": [985, 860, 180, 60]}
+  },
+  "port-a-sec-soir": {
+    "enduit": {"près des lampes": [262, 424, 14, 10], "loin": [868, 384, 40, 14]},
+    "dalles": {"près des lampes": [632, 742, 36, 10], "loin": [760, 870, 70, 18]},
+    "sel": {"près des lampes": [330, 700, 40, 8], "loin": [440, 905, 24, 8]},
+    "charpente": {"light": [640, 440, 14, 30], "shadow": [410, 380, 12, 20]},
+    "ciel": {"haut": [1060, 14, 60, 14], "milieu": [1160, 150, 14, 14], "horizon": [1300, 372, 12, 8], "bord droit": [1630, 340, 30, 12]},
+    "coque rouge": {"split": [330, 110, 100, 120]},
+    "lampes": {"ampoule": [340, 440, 5, 5], "hublot": [757, 120, 6, 10]}
+  },
+  "la-corolle-faubourg": {
+    "enduit ocre": {"light": [370, 372, 16, 20], "shadow": [446, 346, 10, 5]},
+    "pierre de l'aqueduc": {"light": [325, 500, 24, 24], "shadow": [790, 300, 24, 24], "voûte": [600, 40, 40, 8]},
+    "terre": {"light": [640, 800, 40, 14], "shadow": [560, 612, 30, 10]},
+    "toile rouge": {"split": [90, 195, 150, 80]},
+    "ciel": {"haut": [1300, 10, 50, 10], "milieu": [440, 120, 30, 12], "horizon": [700, 190, 14, 6]},
+    "poncho": {"split": [255, 712, 90, 60]},
+    "bois brut": {"split": [1128, 250, 10, 200]}
+  },
+  "la-corolle-arrivee": {
+    "roche": {"split": [205, 420, 190, 110]},
+    "sable": {"split": [1120, 640, 300, 80]},
+    "goudron": {"split": [720, 740, 200, 120]},
+    "ciel": {"haut": [650, 14, 80, 14], "milieu": [650, 110, 60, 14], "horizon": [1200, 196, 50, 8]}
+  },
+  "kit-boulangerie-etapes": {
+    "enduit ocre": {"light": [1270, 590, 12, 10], "shadow": [1500, 620, 16, 20]},
+    "couronnement": {"light": [1150, 516, 60, 10], "shadow": [1510, 520, 24, 8]},
+    "soubassement rouge": {"light": [1290, 850, 20, 8], "shadow": [1500, 822, 20, 8]},
+    "bois peint vert": {"light": [1352, 740, 10, 30], "shadow": [1352, 690, 10, 4]},
+    "bois brun": {"light": [1000, 787, 60, 4], "shadow": [1000, 803, 60, 4]},
+    "cuivre oxydé": {"light": [1480, 440, 26, 10], "shadow": [1500, 470, 12, 8]},
+    "terre cuite": {"light": [985, 450, 20, 30], "shadow": [1040, 450, 10, 30]},
+    "tuyau bleu": {"light": [1462, 630, 6, 40], "shadow": [1478, 630, 5, 40]},
+    "toile rouge": {"split": [935, 575, 280, 45]}
+  }
+}

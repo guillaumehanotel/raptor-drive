@@ -1,0 +1,30 @@
+{
+  "la-corolle-boulangerie": {
+    "horizon": 523, "foot": 849, "pete": 444,
+    "items": {
+      "comptoir, hauteur": [756, 185], "comptoir, épaisseur de la tablette": [756, 28],
+      "dessous du store au-dessus du sol": [790, 528], "rayure du store, largeur vue de biais": [785, 48], "lambrequin du store, hauteur": [785, 88],
+      "enseigne, largeur": [765, 180], "enseigne, hauteur": [765, 122], "potence de l'enseigne, montant": [765, 180],
+      "muret, hauteur": [840, 150], "muret, épaisseur": [800, 90], "muret, arrondi de l'arête": [800, 23], "muret, couronnement": [840, 45], "muret, largeur d'un jour": [810, 45],
+      "dalle du pont, longueur": [882, 150], "dalle du quai, longueur": [905, 197], "joint": [900, 5],
+      "conduite au mur, diamètre": [700, 62], "conduite du bassin, diamètre": [690, 45], "volant de la vanne": [690, 48],
+      "arcade de gauche, hauteur": [620, 315], "rue, de façade à arcade": [600, 730], "façade de la rue, hauteur": [600, 360]
+    }
+  },
+  "port-a-sec-soir": {
+    "horizon": 524, "foot": 806, "pete": 230,
+    "items": {
+      "dalle, longueur": [880, 135], "joint": [880, 7], "poteau du marché, côté": [668, 22], "poteau du marché, hauteur": [668, 272], "store tendu, bord bas": [668, 170],
+      "ampoules, écart": [650, 28], "ampoule, diamètre": [650, 12], "borne lumineuse, hauteur": [655, 150], "conduite principale, diamètre": [680, 56],
+      "camion, hauteur": [815, 335], "route, largeur": [620, 330]
+    }
+  },
+  "la-corolle-faubourg": {
+    "horizon": 540, "foot": 905, "pete": 341,
+    "items": {
+      "arche de l'aqueduc, hauteur": [645, 540], "arche de l'aqueduc, anneau": [645, 58], "pile de l'aqueduc, largeur": [655, 107],
+      "étage bas, hauteur": [750, 293], "étage haut, hauteur": [750, 242], "garde-corps": [750, 75], "poteau rond": [750, 17], "jarre, diamètre": [745, 145],
+      "conduite de descente": [655, 22], "ornière, largeur": [800, 40]
+    }
+  }
+}
