@@ -70,7 +70,7 @@
 #atlas .slip { position: absolute; left: var(--middle, 50%); bottom: max(18px, env(safe-area-inset-bottom)); translate: -50% 0; display: flex; align-items: center; gap: 6px 18px; flex-wrap: wrap; justify-content: center; box-sizing: border-box; max-width: min(92vw, 720px); padding: 10px 12px 10px 20px; background: #f7eed7; box-shadow: 0 8px 26px rgb(0 0 0 / 0.5), inset 0 0 0 3px #f7eed7, inset 0 0 0 4.5px #a83a2c; rotate: -0.5deg; }
 #atlas .slip[hidden] { display: none; }
 #atlas .slip svg.hand { stroke: #33261f; }
-#atlas .slip .facts { display: flex; gap: 14px; font: 700 19px/1 var(--display); font-variant-numeric: tabular-nums; }
+#atlas .slip .facts { display: flex; gap: 14px; white-space: nowrap; font: 700 19px/1 var(--display); font-variant-numeric: tabular-nums; }
 #atlas .slip .acts { display: flex; gap: 6px; }
 #atlas .slip button, #atlas > button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; min-height: 44px; box-sizing: border-box; padding: 0 14px; border: 0; background: #a83a2c; color: #f7eed7; font: 700 19px/1 var(--display); cursor: pointer; }
 #atlas .slip button.quiet { background: #e4d3a6; color: #33261f; padding: 0 9px; }

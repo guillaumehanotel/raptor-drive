@@ -1,6 +1,6 @@
 import type { Arena, Part } from '../labs/contract';
 import { LOOKOUTS, RAMPS } from '../canton/plan';
-import { COLLECTIONS, foldOf, measure, RECORDS, SHEET, SPOTS, spotOf } from './data';
+import { COLLECTIONS, foldOf, RECORDS, SHEET, SPOTS, spotOf } from './data';
 import { shareAt, TRACKS } from './ink';
 import { save as theirs, type Save } from './save';
 
@@ -33,6 +33,7 @@ export class Scout implements Part {
   private readonly radius = new Map<string, number>();
   constructor(private readonly arena: Arena, private readonly height: ((x: number, z: number) => number) | null = null, private readonly save: Save = theirs, radii: readonly { id: string; radius: number }[] = []) {
     for (const { id, radius } of radii) this.radius.set(id, radius);
+    save.explore('garage'); // he lives there
     arena.add(this);
   }
   update(dt: number): void {
@@ -69,8 +70,7 @@ export class Scout implements Part {
     if (air) { const back = Math.abs(vehicle.speed) * vehicle.tuning.airDelay; this.offX = focus.x - Math.sin(vehicle.drawnHeading) * back; this.offZ = focus.z - Math.cos(vehicle.drawnHeading) * back; return; }
     const ramp = RAMPS.find((one) => Math.hypot(one.x - this.offX, one.z - this.offZ) < one.run + 14), long = Math.hypot(focus.x - this.offX, focus.z - this.offZ), info = ramp && RECORDS.find(({ id }) => id === ramp.id);
     if (!info || arena.hero.out || long < 6 || long > 300) return;
-    const value = Math.round(long * 10) / 10;
-    if (save.record(info.id, value)) arena.say(`${info.name} : ${measure(value, 'm')}`, 3);
+    save.record(info.id, Math.round(long * 10) / 10); // nothing on the screen: the notebook has it
   }
   private race(x: number, z: number, step: number, driving: boolean): void {
     const { save, start, town, salt } = this;
