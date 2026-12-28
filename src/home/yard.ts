@@ -1,0 +1,139 @@
+import { boulder, stone } from '../architecture/clay/masonry';
+import { box, carve, cylinder, ellipsoid, fuse, prism, rect } from '../architecture/clay/sdf';
+import { bent, curve, disc, rectangle, type Builder, type Look, type P2, type P3 } from '../architecture/mesh';
+import { crate, HUE, main, timber, valve } from '../quarter/fittings';
+import { cup, drum, lerp, log, rim, TAU, tyre } from '../quarter/parts-a';
+import { cushion } from '../quarter/parts-b';
+import { envelope } from '../quarter/parts-C';
+import { copperLeaf } from '../quarter/parts-e';
+import { cloth, metal, paint, TONE, wood } from './iron';
+import { brim, HALL, homeLand } from './plan';
+
+/** The sign: no word, his face. A disc of iron on the post of a line which goes nowhere now. */
+export const SIGN = { x: -7.6, z: 8.8, y: 4.35 } as const;
+export const PUMP = { x: 6.1, z: 5.2 } as const;
+export const TANK = { x: 6.6, z: -11.2 } as const;
+/** Foot of the pole of the washing line, and of the tree. */
+export const LINE = { x: -10.4, z: 0.6 } as const, TREE = { x: 10.6, z: 2.0 } as const;
+
+export function yard(b: Builder): void { pump(b); tank(b); seat(b); wreck(b); post(b); border(b); line(b); things(b); }
+
+/** A pump of the old kind: its glass top is a bud, its handle is worn to the metal. */
+function pump(b: Builder): void {
+  b.at([PUMP.x, 0, PUMP.z], -0.35, () => {
+    b.clay(fuse(0.03, box(1.7, 0.4, 1.15, 0.14).at(0, -0.22, 0), box(1.1, 0.12, 0.7, 0.05).at(0, 0.16, 0)).uneven(0.012, 0.4, 3, 2), { color: 0xd8bf95, kind: 'stone', wear: 0.2 }, { cell: 0.07, error: 0.006, floor: -0.2 });
+    b.at([0, 0.27, 0], 0, () => {
+      b.clay(carve(0.015, fuse(0.03, box(0.62, 1.35, 0.44, 0.12), box(0.68, 0.14, 0.5, 0.05), box(0.68, 0.1, 0.5, 0.04).at(0, 1.0, 0)), prism(rect(0.4, 0.3, 0, 1.2, 0.06), 0.16, 0.5)).uneven(0.007, 0.3, 7), (_, y) => ({ color: y > 1.0 ? 0xe9d9b5 : y < 0.14 ? 0x7a4a34 : 0xb0432e, kind: 'metal', wear: 0.22 }), { cell: 0.04, error: 0.004 });
+      // The dial counts litres with a needle.
+      b.at([0, 1.2, 0.165], 0, () => { b.slab(rectangle(0.38, 0.28, 0.05), 0.01, { color: 0xf0e0bb, kind: 'glass', glow: 0.4, bevel: 0 }); for (let k = 0; k < 7; k++) { const a = lerp(-1.1, 1.1, k / 6); b.at([Math.sin(a) * 0.12, Math.cos(a) * 0.12 - 0.07, 0.01], 0, () => b.slab(rectangle(0.012, 0.035), 0.003, paint(0x4b2d1f)), 0, -a); } b.at([0, -0.07, 0.014], 0, () => b.slab(rectangle(0.012, 0.13, 0, 0, 0.055), 0.004, paint(0xc2452e)), 0, 0.5); });
+      b.at([0, 1.35, 0], 0, () => { b.lathe([[0.2, 0], [0.22, 0.03], [0.1, 0.07], [0.1, 0.12]], 16, metal(0x7a4a34)); b.lathe([[0.1, 0.1], [0.22, 0.2], [0.265, 0.34], [0.22, 0.5], [0.1, 0.62], [0, 0.7]], 18, { color: 0xf3d9a0, kind: 'glass', glow: 0.75, ghost: true }); for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU; b.tube(Array.from({ length: 8 }, (_, n) => { const t = n / 7, r = 0.1 + 0.175 * Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.86); return [Math.sin(a) * r, 0.1 + t * 0.56, Math.cos(a) * r] as P3; }), (t) => 0.028 * (1 - 0.7 * t), 6, metal(0x5fa893)); } });
+      b.tube(bent([[0.33, 1.0, 0.05], [0.52, 1.0, 0.1], [0.62, 0.35, 0.2], [0.5, 0.12, 0.3], [0.42, 0.55, 0.12], [0.36, 0.72, 0.08]], 0.12), 0.03, 8, { color: 0x2f2a28, kind: 'plain', wear: 0.2, ghost: true });
+      b.at([0.36, 0.74, 0.08], 0.3, () => { b.tube([[0, 0, 0], [0, 0.12, 0.02], [0, 0.18, 0.12]], (t) => 0.036 - 0.018 * t, 8, metal(HUE.brass)); b.tube([[0, 0.02, 0.05], [0, 0.1, 0.09]], 0.012, 5, metal(HUE.hand)); });
+      b.at([-0.32, 0.8, 0], 0, () => { b.lathe([[0.05, 0], [0.05, 0.04], [0, 0.045]], 10, metal(TONE.iron)); }, 0, Math.PI / 2); b.tube([[-0.37, 0.8, 0], [-0.4, 0.5, 0.18]], 0.022, 7, metal(HUE.hand, 0.2)); b.tube([[-0.4, 0.5, 0.18], [-0.52, 0.49, 0.18]], 0.026, 7, wood(0x8a5a3c));
+    });
+    for (const s of [-1, 1]) b.at([s * 0.98, 0, 0.35], 0, () => b.lathe([[0.1, -0.2], [0.1, 0.62], [0.08, 0.7], [0, 0.72]], 12, { color: s > 0 ? 0xe9d9b5 : 0xb0432e, kind: 'metal', wear: 0.3 }));
+    b.at([-0.62, 0.17, 0.3], 0.4, () => { b.lathe([[0.1, 0], [0.13, 0.02], [0.12, 0.2], [0.05, 0.25], [0.05, 0.28], [0, 0.28]], 14, metal(0x5fa893, 0.3)); b.tube(curve([[0.1, 0.18, 0], [0.22, 0.24, 0], [0.24, 0.3, 0]], 7), 0.02, 6, metal(0x5fa893)); });
+  });
+}
+/** What falls on the hat comes here; what the leaf drinks at dawn too. The pipe goes to the wall, to the trough and nowhere else. */
+function tank(b: Builder): void {
+  const { x, z } = TANK;
+  b.at([x, 0, z], 0.3, () => {
+    for (let k = 0; k < 4; k++) { const a = (k / 4) * TAU + 0.785, s = Math.sin(a), c = Math.cos(a); log(b, [s * 1.25, -0.3, c * 1.25], [s * 0.88, 2.2, c * 0.88], 0.1, 0.085, { ...wood(0x7a5238), ghost: false }); log(b, [s * 1.14, 0.45, c * 1.14], [Math.sin(a + TAU / 4) * 0.95, 1.7, Math.cos(a + TAU / 4) * 0.95], 0.045, 0.04, wood(0x7a5238)); }
+    b.at([0, 2.2, 0], 0, () => { b.box(2.1, 0.12, 2.1, wood(0x8a5f3f)); for (let k = 0; k < 22; k++) { const a = (k / 22) * TAU; b.at([Math.sin(a) * 0.98, 0.12, Math.cos(a) * 0.98], a, () => b.slab(rectangle(0.285, 1.5, 0.01, 0, 0.75), 0.05, { ...wood(k % 7 === 3 ? 0x8fa39a : b.pick([0xb98a5c, 0xa9784c, 0xc49a6a])), wear: 0.3, bevel: 0.012 }), -0.02); } for (const y of [0.35, 0.85, 1.35]) b.tube(Array.from({ length: 33 }, (_, k) => [Math.sin((k / 32) * TAU) * (1.045 - (y - 0.12) * 0.02), y, Math.cos((k / 32) * TAU) * (1.045 - (y - 0.12) * 0.02)] as P3), 0.022, 5, metal(TONE.iron), false); b.at([0, 1.55, 0], 0, () => b.lathe([[1.1, 0], [1.08, 0.05], [0.12, 0.42], [0, 0.44]], 22, metal(0xb98a5e, 0.35))); });
+    b.tube([[0, 4.1, 0], [0, 4.75, 0]], 0.07, 9, metal(0x5fa893));
+  });
+  const c = HUE.water, wall = HALL.w / 2 + 0.16;
+  // From the rim of the hat, then down to the tap by the door of the lean-to and to the pump.
+  const rimAt = brim(2.32, 1);
+  b.tube(bent([[rimAt[0], rimAt[1] - 0.02, rimAt[2]], [rimAt[0] + 0.1, 3.95, rimAt[2] - 0.35], [x - 0.5, 3.95, z + 0.4]], 0.2), 0.055, 9, metal(0x5fa893));
+  main(b, [[x - 0.3, 2.2, z + 0.7], [x - 0.3, 0.3, z + 0.7], [x - 0.3, 0.3, -9.75], [wall + 0.14, 0.3, -9.75], [wall + 0.14, 0.3, -9.0]], 0.09, { every: 2, color: c });
+  main(b, [[wall + 0.12, 0.3, -1.5], [wall + 0.12, 1.02, -1.5], [wall + 0.12, 1.02, 0.95], [wall + 0.12, 0.16, 0.95], [PUMP.x - 0.4, 0.16, 0.95], [PUMP.x - 0.4, 0.16, PUMP.z - 0.8]], 0.085, { every: 2.1, mended: 2, color: c });
+  b.at([wall + 0.2, 1.02, -0.6], Math.PI / 2, () => valve(b, 0.17, 0.16));
+  // The trough under the tap, hollowed in one block.
+  b.at([wall + 0.62, 0, 0.35], 0.06, () => { b.clay(carve(0.03, box(0.75, 0.55, 1.35, 0.09).at(0, -0.08, 0), box(0.53, 0.6, 1.1, 0.07).at(0, 0.13, 0)).uneven(0.012, 0.35, 5, 2), { color: 0xcfae80, kind: 'stone', wear: 0.2 }, { cell: 0.055, error: 0.006 }); b.at([0, 0.37, 0], 0, () => b.box(0.55, 0.012, 1.12, { color: 0x4a9a9c, kind: 'water', bevel: 0, ghost: true })); });
+}
+/** The back seat of a car which had no more use for it. The best place to see the road, and who does not come. */
+function seat(b: Builder): void {
+  b.at([-5.0, 0, 1.15], 0.22, () => {
+    const hide: Look = { color: 0xa2573a, kind: 'plain', wear: 0.3 };
+    for (const s of [-1, 1]) { timber(b, [s * 0.6, 0.08, -0.35], [s * 0.6, 0.08, 0.35], 0.16, 0.16, { ...wood(0x6b4a34), ghost: false }); }
+    b.clay(fuse(0.03, ...[-0.48, 0, 0.48].map((x) => box(0.5, 0.26, 0.62, 0.1).at(x, 0.15, 0.03)), box(1.5, 0.12, 0.6, 0.04).at(0, 0.13, 0.03)).uneven(0.012, 0.25, 2, 2), hide, { cell: 0.045, error: 0.005 });
+    b.clay(fuse(0.03, ...[-0.48, 0, 0.48].map((x) => box(0.5, 0.66, 0.22, 0.09).at(x, 0, 0))).uneven(0.012, 0.25, 6, 2).at(0, 0.32, -0.3, 0, -0.2), hide, { cell: 0.045, error: 0.005 });
+    b.at([0.42, 0.62, -0.18], 0.2, () => b.slab([[-0.09, -0.02], [0.08, 0.0], [0.1, 0.07], [-0.06, 0.09]], 0.012, cloth(0xe6cf9a)), -0.25);
+    b.at([-0.42, 0.42, 0.02], 0.3, () => cushion(b, 0.42, 0.38, 0.11, 0x7fa39a, 0xe6d2ab));
+  });
+  b.at([-3.95, 0, 1.75], 0.3, () => { drum(b, 0x8fa58d, { r: 0.24, h: 0.46, wear: 0.4 }); b.at([0.06, 0.46, 0.02], 0, () => cup(b, 0.045, TONE.red)); b.at([-0.08, 0.46, -0.03], 0.4, () => { b.box(0.24, 0.15, 0.1, { ...metal(0xd9b878, 0.2), bevel: 0.02, soft: true }); b.at([-0.05, 0.075, 0.05], 0, () => b.lathe([[0.045, 0], [0.04, 0.008], [0, 0.01]], 12, metal(0x5a3826)), Math.PI / 2); b.tube([[0.1, 0.14, 0], [0.2, 0.42, -0.05]], 0.005, 4, metal(TONE.steel)); }); });
+}
+/** The truck before this one. A plant drives it now. */
+function wreck(b: Builder): void {
+  b.at([-12.2, -0.42, 4.6], 0.95, () => b.at([0, 0, 0], 0, () => {
+    const rust = (x: number, y: number, z: number): Look => { const n = Math.sin(x * 5 + z * 3) + Math.sin(y * 7 - z * 4.3) + Math.sin(x * 11 + y * 9); return { color: n > 0.9 ? 0x7fa39a : n > 0.2 ? 0xa3623c : n > -0.9 ? 0x8a4c30 : 0x6e3b28, kind: 'metal', wear: 0.5 }; };
+    const cab = fuse(0.07, box(1.55, 0.72, 1.25, 0.14).at(0, 0.5, -0.35), box(1.4, 0.74, 1.05, 0.2).at(0, 1.1, -0.42), ellipsoid(0.52, 0.42, 0.85).at(0, 0.86, 0.8), ...[-1, 1].map((s) => ellipsoid(0.3, 0.36, 0.62).at(s * 0.68, 0.62, 0.95)));
+    b.clay(carve(0.025, cab, box(1.24, 1.1, 0.95, 0.1).at(0, 0.62, -0.38), box(2.2, 0.42, 0.62, 0.09).at(0, 1.22, -0.42), prism(rect(1.1, 0.42, 0, 1.43, 0.1), -0.4, 1.4), prism(rect(0.95, 0.34, 0, 1.45, 0.08), -1.4, -0.4), prism(rect(0.5, 0.3, 0, 0.86, 0.12), 1.35, 2), ...[-1, 1].map((s) => cylinder(0.36, 0.8).at(s * 0.95 - 0.4, 0.42, 0.98, 0, 0, -Math.PI / 2))).uneven(0.016, 0.35, 9, 2), rust, { cell: 0.05, error: 0.006, bump: 0.12 });
+    b.at([0, 0.52, -1.85], 0, () => { for (const s of [-1, 1]) { b.at([s * 0.74, 0.0, 0], 0, () => b.slab([[-0.02, 0], [0.02, 0], [0.02, 0.5], [-0.02, 0.5]], 1.7, metal(0x8a4c30, 0.5)), 0, s * -0.05); } b.at([0, 0.02, 0.85], 0, () => b.box(1.45, 0.05, 1.7, wood(0x8a6545, 0.4))); });
+    for (const s of [-1, 1]) b.at([s * 0.5, 0.95, 1.52], 0, () => { b.lathe([[0.14, -0.08], [0.15, 0.03], [0.12, 0.05], [0.11, 0.0], [0, -0.03]], 16, metal(s > 0 ? 0xc9bda2 : 0x6e3b28, 0.4)); }, Math.PI / 2);
+    for (const s of [-1, 1]) if (s > 0) b.at([0.7, 0.4, 0.98], 0, () => tyre(b, 0.36, 0.22), 0, -Math.PI / 2);
+  }), 0.05, 0.13);
+}
+/** The post by the road, seen from far, his hat and his moustache cut in iron. */
+function post(b: Builder): void {
+  const { x, z } = SIGN;
+  b.at([x, 0, z], 0, () => { log(b, [0, -0.5, 0], [0.18, 5.6, -0.05], 0.15, 0.1, { ...wood(0x7a5a42, 0.35), ghost: false }); log(b, [-0.75, 5.1, -0.04], [1.1, 5.18, -0.04], 0.06, 0.055, wood(0x7a5a42)); for (const s of [-0.65, 0.95]) b.at([s, 5.2, -0.04], 0, () => b.lathe([[0.03, 0], [0.055, 0.03], [0.035, 0.07], [0.055, 0.1], [0, 0.13]], 9, { color: 0x7fb0a0, kind: 'glass', ghost: true })); b.at([0, 0, 0], 0, () => stone(b, 0.5, 0.3, 0.45, { color: 0xc69a68, kind: 'stone' })); b.at([0.42, 0, 0.2], 0.4, () => stone(b, 0.34, 0.22, 0.3, { color: 0xb98a5c, kind: 'stone' })); });
+}
+/** The disc itself, about its middle: it hangs straight or does not (states.ts). */
+export function face(b: Builder): void {
+  const R = 1.05;
+  for (const turn of [0, Math.PI]) b.at([0, 0, 0], turn, () => {
+    b.slab(disc(R, 0, 0, 40), 0.035, { ...metal(0xb0432e, 0.22), bevel: 0.012 });
+    b.at([0, 0, 0.035], 0, () => b.slab(disc(R - 0.08, 0, 0, 40), 0.008, { ...metal(0xe9d6ab, 0.2), bevel: 0.003 }));
+    b.at([0, 0, 0.043], 0, () => {
+      const hat: P2[] = [[-0.82, 0.2], [-0.74, 0.32], [-0.34, 0.24], [-0.26, 0.66], [-0.1, 0.74], [0, 0.69], [0.1, 0.74], [0.26, 0.66], [0.34, 0.24], [0.74, 0.32], [0.82, 0.2], [0.5, 0.1], [0, 0.07], [-0.5, 0.1]];
+      b.slab(hat, 0.03, { ...metal(0xc79c5b, 0.15), bevel: 0.01 }); b.at([0, 0, 0.03], 0, () => b.slab([[-0.33, 0.25], [0.33, 0.25], [0.3, 0.37], [-0.3, 0.37]], 0.012, metal(TONE.red)));
+      for (const s of [-1, 1]) { b.slab([[s * 0.0, -0.2], [s * 0.2, -0.12], [s * 0.45, -0.24], [s * 0.62, -0.42], [s * 0.74, -0.3], [s * 0.66, -0.52], [s * 0.42, -0.52], [s * 0.15, -0.38], [0, -0.33]], 0.035, { ...metal(TONE.hair, 0.1), bevel: 0.01 }); b.at([s * 0.24, 0.0, 0], 0, () => b.slab([[-0.085, 0.01], [0.085, 0.01], [0.06, -0.055], [0, -0.085], [-0.06, -0.055]], 0.02, metal(0x2f1d14))); }
+    });
+  });
+}
+/** Old tyres set in the sand on each side of the way in, white by the hand of somebody who drives at night. */
+function border(b: Builder): void {
+  for (const s of [-1, 1]) for (let k = 0; k < 5; k++) {
+    const t = k / 4, x = s * (4.1 + 5.6 * t ** 1.6), z = 7.2 + 6.4 * t; if ((s < 0 && k === 2) || (s > 0 && k === 0)) continue;
+    b.at([x, 0.02 + b.between(-0.05, 0.04), z], s * (0.35 + t * 0.7) + b.between(-0.15, 0.15), () => b.at([0, 0, -0.1], 0, () => { b.lathe([[0.2, 0.06], [0.22, 0.02], [0.3, 0], [0.37, 0.02], [0.39, 0.07], [0.39, 0.15], [0.37, 0.2], [0.3, 0.22], [0.22, 0.2], [0.2, 0.16]], 22, { color: tinted(k), kind: 'plain', wear: 0.35 }); }, Math.PI / 2 + b.between(-0.12, 0.12)));
+  }
+  // The letter box: a bread tin on a spade.
+  b.at([4.6, 0, 13.7], -0.3, () => { log(b, [0, -0.3, 0], [0.04, 1.05, 0], 0.045, 0.04, { ...wood(0x8a5f3f), ghost: false }); b.at([0.04, 1.05, 0], 0, () => { b.sheet((u, v) => { const a = lerp(-0.1, Math.PI + 0.1, u); return [Math.cos(a) * 0.15, 0.13 + Math.sin(a) * 0.15, (v - 0.5) * 0.46]; }, 14, 2, 0.012, metal(0x3f6f7c, 0.25)); b.box(0.3, 0.13, 0.45, metal(0x3f6f7c, 0.25)); b.tube([[0.16, 0.14, 0.1], [0.16, 0.36, 0.1]], 0.01, 5, metal(TONE.red)); b.at([0.166, 0.33, 0.06], -Math.PI / 2, () => b.slab(rectangle(0.13, 0.08), 0.01, metal(TONE.red))); }); });
+}
+const tinted = (k: number) => [0xe6d9bd, 0xd8c9a8, 0x8a7d70, 0xe2d2b0, 0xcdbd9c][k];
+/** The pole of the line. What dries on it depends on the days. */
+function line(b: Builder): void { b.at([LINE.x, 0, LINE.z], 0, () => { log(b, [0, -0.4, 0], [-0.08, 2.35, 0], 0.075, 0.06, { ...wood(0x7a5a42, 0.3), ghost: false }); log(b, [-0.08, 2.2, -0.45], [-0.08, 2.22, 0.45], 0.035, 0.03, wood(0x7a5a42)); }); }
+/** Around: what was going to be useful. */
+function things(b: Builder): void {
+  b.at([5.0, 0, 2.6], 0, () => { for (let k = 0; k < 4; k++) b.at([b.between(-0.05, 0.05), k * 0.24, b.between(-0.05, 0.05)], k, () => tyre(b, 0.38, 0.24)); });
+  b.at([5.75, 0, 2.95], 0.4, () => b.at([0, 0.35, 0], 0, () => { tyre(b, 0.36, 0.23); rim(b, 0.2, 0.23, 0xd9b878); }, 1.2));
+  b.at([-7.3, 0, -1.2], 0.6, () => { drum(b, 0xb0432e, { h: 0.8, wear: 0.45 }); }); b.at([-7.85, 0.26, -0.85], 0.2, () => b.at([0, 0, 0], 0, () => drum(b, 0x7fa39a, { h: 0.78, wear: 0.5 }), Math.PI / 2));
+  b.at([-8.0, 0, -4.2], 1.2, () => crate(b, 0.7, 0.5, 0.36)); b.at([-7.9, 0.36, -4.2], 1.35, () => crate(b, 0.6, 0.44, 0.3));
+  // A door without a house, a bonnet, wheels: leaned against the caravan.
+  b.at([-6.62, 0, -4.55], -Math.PI / 2, () => { b.at([0.2, 0, 0], 0, () => b.slab([[-0.45, 0], [0.45, 0], [0.45, 0.62], [0.36, 1.1], [-0.2, 1.1], [-0.45, 0.62]], 0.05, { ...metal(0x7d9aa0, 0.35), bevel: 0.015, soft: true }, [[[-0.3, 0.64], [0.33, 0.64], [0.28, 1.0], [-0.14, 1.0]]]), -0.2); });
+  for (const [x, z, r] of [[7.6, 7.2, 0.28], [8.1, 6.8, 0.18], [-3.6, 9.2, 0.2], [2.9, 14.4, 0.24], [-8.8, 14.6, 0.34], [9.3, 13.9, 0.4]] as const) b.at([x, 0, z], x, () => boulder(b, r, { color: 0xbe8054, kind: 'rock' }));
+  // Grass that lives on nothing.
+  const spots: P2[] = [[-4.3, 0.35], [4.55, 0.15], [-6.6, -2.7], [5.2, 4.4], [7.2, 5.6], [-5.9, 12.0], [-6.9, 12.7], [4.2, 13.5], [-11, 3.0], [-13, 6.0], [8.6, -1.5], [8.4, -8.8], [-8.6, 9.0], [9.6, 8.4], [-3.1, 14.4], [12, 6], [-10.8, -3], [6.6, 14.2], [-9.5, -9.5], [1.9, 9.6]];
+  for (const [x, z] of spots) { const y = homeLand(x, z); for (let k = 0; k < 16; k++) b.blade([x + b.between(-0.2, 0.2), y - 0.02, z + b.between(-0.16, 0.16)], b.random() * 6.3, b.between(0.75, 1.4), b.between(0.2, 0.5), 0.035, 0.6, 0x8f8440, 0xd2b765, 3); }
+  // Stones the road has thrown on each side, the wind has sorted the rest.
+  for (let k = 0; k < 150; k++) {
+    const side = k % 3, x = side < 2 ? b.between(-24, 24) : b.between(-13, 13), z = side === 0 ? 14.1 + b.between(-0.7, 0.8) : side === 1 ? 21 + b.between(-0.8, 0.8) : b.between(2.5, 13); if (side === 2 && (Math.abs(x) < 4.5 || b.random() < 0.55)) continue;
+    const r = 0.035 + 0.13 * b.random() ** 3; b.at([x, homeLand(x, z) - r * 0.2, z], x * 5, () => b.clay(ellipsoid(r * b.between(0.9, 1.5), r * 0.75, r).uneven(r * 0.18, r * 1.4, k), { color: b.pick([0xb87a50, 0xc08a5e, 0x9d6446, 0xcaa078]), kind: 'rock', ghost: true }, { cell: r * 0.55, error: r * 0.08 }));
+  }
+  const { x, z } = TREE;
+  // One tree. It leans away from the wind, toward the pump.
+  const bark: Look = { color: 0x8a684c, kind: 'wood', wear: 0.25 };
+  b.tube(curve([[x, -0.4, z], [x - 0.15, 0.8, z], [x - 0.6, 1.9, z - 0.1], [x - 0.9, 2.9, z - 0.15]], 14), (t) => 0.27 * (1 - 0.45 * t), 10, bark);
+  for (const [a, up, out] of LIMBS) b.tube(limb(a, up, out), (t) => 0.13 * (1 - 0.75 * t), 7, { ...bark, ghost: true });
+  for (let k = 0; k < 5; k++) { const a = k * 1.25; b.tube(curve([[x, 0.35, z], [x + Math.sin(a) * 0.4, 0.05, z + Math.cos(a) * 0.4], [x + Math.sin(a) * 0.95, -0.12, z + Math.cos(a) * 0.95]], 7), (t) => 0.12 * (1 - 0.6 * t), 7, { ...bark, ghost: true }); }
+}
+export const LIMBS: [turn: number, up: number, out: number][] = [[4.4, 1.5, 1.7], [5.6, 1.9, 1.2], [0.7, 1.5, 1.3], [2.3, 1.7, 1.2], [3.4, 1.1, 1.9]];
+export const limb = (a: number, up: number, out: number): P3[] => { const { x, z } = TREE, from: P3 = [x - 0.88, 2.8, z - 0.15]; return curve([from, [from[0] + Math.sin(a) * out * 0.5, from[1] + up * 0.6, from[2] + Math.cos(a) * out * 0.5], [from[0] + Math.sin(a) * out, from[1] + up, from[2] + Math.cos(a) * out]], 9); };
+/** The great leaf over the tank: it opens when the water has come back. */
+export function leaf(b: Builder, open: boolean): void {
+  b.at([TANK.x, 4.7, TANK.z], 0.3, () => { const n = open ? 5 : 2; for (let k = 0; k < n; k++) b.at([0, 0, 0], open ? (k / n) * TAU : 0.4 + k * 2.6, () => copperLeaf(b, open ? 1.95 : 1.3, open ? 1.25 : 0.6, { lift: open ? 0.55 : -0.3, droop: open ? 0.34 : 0.75, color: open ? 0x5fa893 : 0x8a7a5a })); });
+}
+export { envelope };

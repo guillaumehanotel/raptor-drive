@@ -1,62 +1,79 @@
 import * as THREE from 'three';
 import { Mood } from '../../architecture/material';
-import { buildGarage, underLamps } from '../../garage';
-import { createRealm, defaultConfig, loadRealm, type Realm } from '../../realm';
-import { hourSlide, modeButtons, shadeGround } from '../common';
+import { Home, homeLand, homeSoil, ruts, type State } from '../../home/home';
+import { Rig, underLamps, type CharmId, type PaintId, type PieceId } from '../../home/rig';
+import { fbm, smoothstep } from '../../noise';
+import { hourSlide, liveMood, modeButtons, shadeGround } from '../common';
 import { photoMode } from '../photo';
 import { Stage, type Mode } from '../stage';
 import { asked, askedNumber, Panel } from '../ui';
 
-const COATS: Record<string, number> = { red: 0xb5402c, turquoise: 0x49a696, gold: 0xe0a03a, sage: 0x93a873 };
-const HEADING = Math.PI + 0.35; // its face to the afternoon sun
-/** The recommended realm if it is there. Otherwise the fallback, unless the address asks for one made here (`realm=7`). */
-async function findRealm(): Promise<Realm | null> {
-  const seed = askedNumber('realm', 0);
-  if (seed) return createRealm(defaultConfig(seed));
-  return loadRealm().catch(() => null);
+type Spot = [x: number, y: number, z: number];
+/** Places to look from: the eye, over the ground there, and the point it looks at. `truck`: where it stands in that picture. */
+export const VIEWS: Record<string, { name: string; at: Spot; to: Spot; truck?: Spot }> = {
+  road: { name: 'Depuis la route', at: [-4.2, 1.35, 15.0], to: [0.7, 3.3, -2], truck: [4.7, 0, 7.4] },
+  face: { name: 'De face', at: [1.4, 1.75, 14.2], to: [0.1, 3.3, 0], truck: [-7.6, 0, 7.6] },
+  dusk: { name: 'La cour', at: [8.6, 1.35, 13.6], to: [-1.4, 2.9, -1.5], truck: [-5.2, 0, 8.4] },
+  far: { name: 'De loin', at: [-34, 3.2, 27], to: [0, 4.4, -4], truck: [5.0, 0, 9.4] },
+  side: { name: 'La caravane', at: [-13.4, 1.6, 0.2], to: [-3.6, 2.0, -5], truck: [5.0, 0, 9.4] },
+  shed: { name: 'L’appentis', at: [13, 1.6, 1.6], to: [4.6, 1.6, -5.4], truck: [-3, 0, 9] },
+  hall: { name: 'L’atelier', at: [-1.6, 1.62, -0.95], to: [1.4, 1.55, -8.4], truck: [5.0, 0, 9.4] },
+  bench: { name: 'L’établi', at: [-0.9, 1.6, -5.2], to: [3.4, 1.4, -1.9], truck: [5.0, 0, 9.4] },
+  map: { name: 'La carte', at: [0.7, 1.55, -4.9], to: [-0.9, 1.5, -9], truck: [5.0, 0, 9.4] },
+  room: { name: 'La caravane, dedans', at: [-2.5, 1.55, -4.3], to: [-5.5, 1.0, -6.9], truck: [5.0, 0, 9.4] },
+  rack: { name: 'Les préparations', at: [0.9, 1.6, -3.4], to: [-3.3, 1.2, -1.3], truck: [5.0, 0, 9.4] },
+  out: { name: 'Depuis le fond', at: [0.5, 1.6, -8.2], to: [-0.1, 1.7, 2], truck: [2.6, 0, 9.4] },
+  bay: { name: 'Camion rentré', at: [-2.3, 1.7, 5.2], to: [0.4, 1.6, -3], truck: [0.15, 0.06, -3.5] },
+};
+/** Beyond the yard, only here: long dunes, then the mesas of the Confins. */
+function height(x: number, z: number): number {
+  const far = Math.hypot(x, z), mesa = smoothstep(0.18, 0.27, fbm(x * 0.0022 + 5, z * 0.0022 + 1, 4, 41)) * smoothstep(300, 560, far);
+  return homeLand(x, z) + mesa * (52 + 40 * fbm(x * 0.005, z * 0.005, 3, 5));
 }
-
 export async function open(): Promise<void> {
-  const mode = asked('mode', 'drive') as Mode, hour = askedNumber('hour', 16.75);
-  const rise = (x: number, z: number) => { const away = Math.max(0, Math.hypot(x, z) - 45); return Math.min(1, away / 90) ** 2 * (3 + 4 * Math.sin(x * 0.019 + 1) + 3.5 * Math.sin(z * 0.023)); };
-  const road = (x: number, z: number) => { const lane = -x * Math.sin(HEADING) - z * Math.cos(HEADING), side = x * Math.cos(HEADING) - z * Math.sin(HEADING); return lane < 0.4 ? Math.abs(side + 1.2 * Math.sin(lane * 0.045)) : Infinity; };
+  const hour = askedNumber('hour', 17), mode = asked('mode', 'walk') as Mode, first = VIEWS[asked('view', 'road')] ?? VIEWS.road, state = Math.min(2, Math.max(0, Math.round(askedNumber('state', 1)))) as State;
+  const tint = (x: number, z: number): [number, number, number, number] => { const [r, g, b, a] = homeSoil(x, z), red = Math.hypot(x, z) > 280 ? smoothstep(6, 22, height(x, z)) : 0; return [r + (0.4 - r) * red, g + (0.15 - g) * red, b + (0.08 - b) * red, a]; };
   const stage = await Stage.open({
-    land: { height: rise, surface: (x, z) => { const track = Math.max(0, 1 - Math.max(0, road(x, z) - 2) / 1.4); return { gravel: 0.35 + 0.3 * track, heat: 0.4, dirt: track * 0.9 }; }, biome: 1, sight: 1100, cell: 1 },
-    hour, start: { x: Math.sin(HEADING) * 19, z: Math.cos(HEADING) * 19, heading: HEADING + Math.PI }, mode, shade: 40, clock: asked('clock', '1') === '1', car: asked('car', 'landcruiser') as 'landcruiser',
+    land: { height, tint, surface: (x, z) => { const worn = Math.abs(z) < 40 ? ruts(x, z) : 0; return { heat: 0.2, dirt: worn * 0.95, gravel: 0.12 + 0.3 * worn }; }, biome: 1, sight: 2200, haze: 420, cell: 0.25, levels: 7 },
+    hour, start: { x: 5, z: 9.4, heading: Math.PI + 0.7 }, mode, shade: 46,
   });
-  const mood = new Mood().set({ uGrime: askedNumber('wear', 0.3), uSandy: 0.25 });
+  const mood = new Mood();
   shadeGround(stage.ground, mood);
+  const home = await Home.open(mood, stage.world, { state }), rig = await Rig.open(home, stage.vehicle);
   underLamps(mood, stage.vehicle.body, stage.hero.figure.root);
-  const realm = findRealm();
-  const garage = buildGarage(stage, { at: { x: 0, z: 0 }, heading: HEADING, ground: rise, mood, realm, open: asked('gate', '0') === '1' });
-  if (asked('at', '') || asked('lift', '')) garage.park();
-  const spot = garage.spots[asked('at', '') as keyof typeof garage.spots];
-  if (spot && mode === 'walk') stage.putPete(spot.at.x + (asked('at', '') === 'bay' ? 2 : 0), spot.at.z, spot.heading, spot.at.y + 0.02);
-  if (asked('lift', '')) { stage.setMode('walk'); if (mode === 'orbit') stage.setMode('orbit'); stage.advance(1); garage.raise(); stage.advance(7); }
-  if (mode === 'orbit') { const inside = !!asked('lift', ''), p = garage.frame.out(inside ? 0 : -1.8, 0, inside ? -7 : -4); stage.orbit.look(p.x, p.z, inside ? 5.4 : 22, HEADING + (inside ? 0.75 : 0.24), inside ? 0.05 : 0.1); }
+  stage.scene.add(home.group);
+  stage.ground.decks.push(home.deck);
+  stage.add(liveMood(stage, mood)); stage.add({ update() { const { uPower } = mood.uniforms; uPower.value = home.lamps(uPower.value); } });
+  await home.light();
+  rig.actions((one) => stage.actions.add(one), (line) => stage.say(line));
 
   const panel = new Panel('Le garage de Pete');
-  panel.group('Vue');
+  const level = (x: number, z: number) => home.deck(x, z, 1) ?? height(x, z), park = ([x, y, z]: Spot) => stage.vehicle.deliver(x, z, x > 0 && x < 1 ? Math.PI : x < 0 ? Math.PI - 0.55 : Math.PI + 0.75, y || height(x, z));
+  let eye: { at: THREE.Vector3; to: THREE.Vector3 } | null = null;
+  const look = (at: Spot, to: Spot, truck?: Spot) => { if (truck) park(truck); eye = { at: new THREE.Vector3(at[0], level(at[0], at[2]) + at[1], at[2]), to: new THREE.Vector3(...to) }; };
+  const visit = (id: string) => { const { at, to, truck } = VIEWS[id]; if (stage.mode === 'orbit') look(at, to, truck); else { if (stage.mode === 'drive') stage.setMode('walk'); stage.putPete(at[0], at[2], Math.atan2(to[0] - at[0], to[2] - at[2]), level(at[0], at[2]) + 0.02); } };
+  panel.choice({ key: 'state', label: 'Le garage', value: String(state), options: [['0', 'Oublié'], ['1', 'Les clients reviennent'], ['2', 'Connu de toute la région']], change: (value) => { home.state = Number(value) as State; } });
   modeButtons(panel, stage, mode);
   hourSlide(panel, stage, hour);
-  panel.group('Aller à');
-  const go = (label: string, spot: keyof typeof garage.spots) => panel.button(label, () => { const { at, heading } = garage.spots[spot]; stage.setMode('walk'); stage.putPete(at.x, at.z, heading, at.y + 0.02); });
-  go('L’atelier', 'bench'); go('La carte', 'map'); go('Le bureau', 'desk'); go('Le hamac', 'bed'); go('Les souvenirs', 'souvenirs');
-  panel.button('Le véhicule dans le garage', () => garage.park());
-  // A reversible try, for docs/aventure/personnalisation.md: one named material, one colour. Nothing is kept.
-  const coat: THREE.MeshStandardMaterial[] = [];
-  stage.vehicle.body.traverse((o) => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) if (m.name === 'Carrosserie_blanche' && !coat.includes(m)) coat.push(m); });
-  if (coat.length) {
-    const plain = coat[0].color.clone(), paint = (name: string) => { for (const m of coat) if (name in COATS) m.color.set(COATS[name]); else m.color.copy(plain); };
-    panel.group('Essais sur le véhicule');
-    panel.choice({ key: 'coat', label: 'Peinture', value: asked('coat', 'plain'), options: [['plain', 'D’origine'], ['red', 'Rouge'], ['turquoise', 'Turquoise'], ['gold', 'Ocre jaune'], ['sage', 'Sauge']], change: paint });
-    paint(asked('coat', 'plain'));
-    panel.button('Écouter les échappements', () => { location.href = 'audio-lab.html'; });
-  }
-  panel.group('Matières');
-  panel.slide({ key: 'wear', label: 'Usure', min: 0, max: 1, step: 0.05, value: askedNumber('wear', 0.3), change: (v) => mood.set({ uGrime: v }) });
-  photoMode(panel, stage);
-  await garage.ready;
-  Object.assign(window, { __lab: { stage, garage, realm } });
+  panel.choice({ key: 'view', label: 'Aller voir', value: asked('view', 'road'), options: Object.entries(VIEWS).map(([id, { name }]) => [id, name]), change: visit });
+  const facts = panel.facts(), tell = () => { facts.textContent = `Le camion porte ${rig.capacity} colis${rig.winch ? ', treuil monté' : ''}`; };
+  rig.onChange = tell; tell();
+  panel.button('Remettre le camion comme avant', () => rig.strip());
+
+  park(first.truck ?? [5, 0, 9.4]);
+  if (mode === 'walk') { const { at, heading } = first === VIEWS.road ? { at: new THREE.Vector3(1.6, 0, 9.8), heading: Math.PI + 0.12 } : { at: new THREE.Vector3(first.at[0], level(first.at[0], first.at[2]), first.at[2]), heading: Math.atan2(first.to[0] - first.at[0], first.to[2] - first.at[2]) }; stage.putPete(at.x, at.z, heading, at.y + 0.02); }
+  if (mode === 'orbit') look(first.at, first.to);
+  const passer = { at: new THREE.Vector3(), velocity: new THREE.Vector3(), driving: false }, beam = stage.vehicle.body.getObjectByProperty('isSpotLight', true) as THREE.SpotLight | undefined;
+  stage.add({ update(dt) {
+    if (eye && stage.mode === 'orbit') { stage.camera.position.copy(eye.at); stage.camera.lookAt(eye.to); stage.camera.updateMatrixWorld(); }
+    if (beam && stage.mode !== 'drive') beam.intensity = 0; // parked: the evening belongs to the lamps
+    home.watch(stage.camera); home.live(dt); rig.live(dt);
+    passer.at.copy(stage.focus); passer.driving = stage.mode === 'drive';
+    home.crowd.update(dt, stage.camera, stage.daylight.hour, stage.mode === 'orbit' ? null : passer);
+  } });
+  for (const event of ['pointerdown', 'wheel', 'keydown']) addEventListener(event, () => { eye = null; }, { passive: true });
+  photoMode(panel, stage, 'garage');
+  const wear = ({ paint, pieces, charm }: { paint?: PaintId; pieces?: PieceId[]; charm?: CharmId | null }) => { rig.strip(); if (paint) rig.paint(paint); for (const id of pieces ?? []) rig.toggle(id); if (charm) rig.charm(charm); };
+  Object.assign(window, { __lab: { stage, mood, home, rig, look, visit, park, wear, views: VIEWS, ready: () => !home.waiting } });
   stage.run();
 }
