@@ -54,7 +54,7 @@ Un relecteur qui n’a rien construit compare les captures aux illustrations.
 | Route, relais, garage | 4,1 en V16 | 5,9 |
 | Les mêmes 45 vues, après une nouvelle passe (`critique-finale-2.json`) | 6,0 | 6,8 : 31 en hausse, 14 stables, aucune en baisse |
 
-Les meilleures : le soir à Port-à-Sec et l’arrivée aux Balcons, 8. Les moins bonnes, à 6 ou moins : La Corolle vue de haut, l’aube, le relais vu de la route, trois vues de route. La troisième passe (arrivée de La Corolle, relais vu de loin, rochers de près, lanternes ambre, habitacle) est venue après : elle a été regardée, **pas renotée**.
+Les meilleures : le soir à Port-à-Sec et l’arrivée aux Balcons, 8. Les moins bonnes, à 6 ou moins : La Corolle vue de haut, l’aube, le relais vu de la route, trois vues de route. La troisième passe a été notée par un autre relecteur, plus sévère et qui n’avait pas lu les notes d’avant : **6,5 de moyenne** (`critique-finale-3.json`). Son verdict : un beau jeu dans les rues, à l’arrivée aux Balcons et au port le soir ; un prototype propre dès qu’on sort des villes, avec de grands sols vides et des compositions qui se répètent.
 
 | Situation | Avant | Après |
 |---|---|---|
