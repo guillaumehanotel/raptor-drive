@@ -384,8 +384,9 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
         ${LIT}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float lampGlow = vTraits.y * (kind == 3 ? max(0.0, uPower - 0.22) * 1.28 : uPower);
-        if (kind == 3) totalEmissiveRadiance += ${LAMP} * lampGlow * (0.55 + 0.5 * broad.r) * 1.1;
-        else totalEmissiveRadiance += (${LAMP} * 1.5 + diffuseColor.rgb * 0.25) * lampGlow;
+        // Behind a pane by night: never so bright that the amber goes white. A flame is seen by day too.
+        if (kind == 3) totalEmissiveRadiance += vec3(1.0, 0.33, 0.05) * lampGlow * (0.55 + 0.5 * broad.r) * 0.3;
+        else totalEmissiveRadiance += (${LAMP} * 1.5 + diffuseColor.rgb * 0.25) * vTraits.y * mix(1.1, 0.5, smoothstep(0.22, 0.9, uPower)) * smoothstep(0.0, 0.2, uPower);
         if (lampGlow > 0.05) moonlight = 0.0;`), 'vCloud');
   };
   material.customProgramCacheKey = () => 'jpl-wall';

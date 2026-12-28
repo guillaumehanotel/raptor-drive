@@ -33,7 +33,7 @@ export function cups(b: Builder): void {
     const line = side(r), n = r > 26 ? 24 : 20, up = (u: number): P2 => { const t = u * (line.length - 1), i = Math.min(line.length - 2, Math.floor(t)), f = t - i; return [line[i][0] + (line[i + 1][0] - line[i][0]) * f, line[i][1] + (line[i + 1][1] - line[i][1]) * f]; };
     for (let k = 0; k < n; k++) for (let q = 1; q < line.length - 1; q++) {
       const tone = b.random(), color = tone < 0.1 ? 0x54aebb : tone < 0.5 ? 0x0f82a0 : tone < 0.85 ? 0x1890aa : 0x0c6f90;
-      b.sheet((u, v) => { const a = ((k + v) / n) * TAU, [p, h] = up((q + u) / (line.length - 1)); return [Math.sin(a) * p, h - 0.35 * Math.sin(v * Math.PI) * (p / r), Math.cos(a) * p]; }, 2, 3, 0.14, { color, kind: 'cloth', glow: 0.16, wear: -0.25 }, );
+      b.sheet((u, v) => { const a = ((k + v) / n) * TAU, [p, h] = up((q + u) / (line.length - 1)); return [Math.sin(a) * p, h - 0.35 * Math.sin(v * Math.PI) * (p / r), Math.cos(a) * p]; }, 2, 3, 0.14, { color, kind: 'cloth', wear: -0.25 });
     }
     for (let k = 0; k < n; k++) { const a = (k / n) * TAU, big = k % 2 === 0; b.tube(line.map(([p, h]) => [Math.sin(a) * p, h - 0.12, Math.cos(a) * p] as P3), big ? 0.3 : 0.17, 5, BRONZE, false); }
     for (const q of [2, 3, 4, 5]) { const [p, h] = line[q]; b.tube(Array.from({ length: n * 2 + 1 }, (_, k) => [Math.sin((k / n / 2) * TAU) * p, h - 0.05, Math.cos((k / n / 2) * TAU) * p] as P3), q === 5 ? 0.42 : 0.16, 6, q === 5 ? { ...BRONZE, color: 0xb98a55 } : BRONZE, false); }
