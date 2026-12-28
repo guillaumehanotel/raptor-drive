@@ -131,7 +131,7 @@ function rounds(b: Builder, own: Own): void {
   b.at([gate - 0.42, 0.12, za + 0.1], own.alive ? 1.15 : 0.12, () => { for (const y of [0, 0.42, 0.85]) bar(b, [0, y, 0], [0.9, y + 0.02, 0], 0.05, 0.07, { ...own.wood, color: own.dress.door }); for (const x of [0.04, 0.46, 0.88]) bar(b, [x, -0.05, 0.03], [x, 1.02, 0.03], 0.06, 0.05, { ...own.wood, color: own.dress.door }); bar(b, [0.04, 0.05, 0.05], [0.88, 0.85, 0.05], 0.05, 0.05, own.wood); });
   // --- In the arms of the wall: the net of the dead tree is tied to the tower, that of the living one to the roof where all of it dries.
   const nx = c3[0] - R3 - 1.55; b.at([gate + 2.15, 0, -3.7], Math.PI + 0.12, () => shadoof(b, own, 5.9, 1.75));
-  orchard(b, own, [nx - 1.5, 0, -2.75], [nx, 1.35, -1.75], { gives: false, h: 4.8, spread: 1.8, hooks: [[c3[0] - R3 + 0.02, 3.2, c3[1] + 0.35]], poles: [[nx + 0.55, 2.35, -0.2], [nx - 1.35, 2.2, -0.4]], hangs: 2 }); seat(b, own, [nx - 0.45, 0, za + 1.0], Math.PI + 0.2);
+  orchard(b, own, [Math.max(nx - 1.5, gate + 3.55), 0, -2.75], [nx, 1.35, -1.75], { gives: false, h: 4.8, spread: 1.8, hooks: [[c3[0] - R3 + 0.02, 3.2, c3[1] + 0.35]], poles: [[nx + 0.55, 2.35, -0.2], [nx - 1.35, 2.2, -0.4]], hangs: 2 }); seat(b, own, [nx - 0.45, 0, za + 1.0], Math.PI + 0.2);
   orchard(b, own, [c3[0] - 0.5, 0, -7.2], [c3[0] - 2.1, 1.95, -5.7], { gives: true, h: 6.6, spread: 2.2, poles: [[c3[0] - 1.1, 2.9, -4.2], [c3[0] - 3.6, 2.9, -4.6], [c3[0] - 3.7, 3.0, -6.8]] });
   // --- Before it.
   own.extra(b, 0.4, () => b.at([gate - 1.5, 0, za + 0.75], 0.7, () => handcart(b, () => b.at([0, 0.05, 0], 0, () => leaves(b, 0.55, 0.85, 0.25, 24))))); b.at([gate + 1.2, 0, za + 0.75], 0, () => harvest(b, own, own.some(1, 2)));
