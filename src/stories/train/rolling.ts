@@ -1,23 +1,26 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import type { Model } from '../../architecture/model';
-import { CAR, CARS, ENGINE, LEAN, PANES, pane, RAIL_TOP, TENDER } from './plan';
+import { CAR, CARS, ENGINE, LEAN, PANES, pane, RAIL_TOP, STEP, TENDER } from './plan';
 
 const NEAR = 24, LEAVE = 29; // m, as in src/quarter/ensemble.ts, for things that never stay where they are
 const UP = new THREE.Vector3(0, 1, 0), SIDE = new THREE.Vector3(1, 0, 0), AHEAD = new THREE.Vector3(0, 0, 1), V = new THREE.Vector3(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), M = new THREE.Matrix4();
 
+type Block = [x: number, y: number, z: number, hx: number, hy: number, hz: number];
+/** One wide step half way up: he climbs both by himself (src/adventure/tools/climb.ts); treads for feet would be too narrow for his body. */
+const step = (side: number, x: number, z: number, half: number): Block => [side * (x + 0.38), STEP - 0.08, z, 0.38, 0.08, half];
 /** What stops people in a car, wheels against it, ropes over it: boxes, middle then half sizes. */
-function* solids(k: number): Generator<[x: number, y: number, z: number, hx: number, hy: number, hz: number]> {
+function* solids(k: number): Generator<Block> {
   const sides = [-1, 1];
   if (k === 0) {
     const { cab: [z0, z1], floor, wide, roof, nose, boiler } = ENGINE, mid = (z0 + z1) / 2, half = (z1 - z0) / 2;
-    yield [0, floor - 0.2, (z0 + nose) / 2 - 0.35, 1.25, 0.2, (nose - z0) / 2 + 0.35];
+    yield [0, floor - 0.32, (z0 + nose) / 2 - 0.35, 1.25, 0.32, (nose - z0) / 2 + 0.35];
     yield [0, boiler.y, (z1 + nose) / 2, boiler.r * 0.86, boiler.r * 0.86, (nose - z1) / 2]; // the boiler
     yield [0, 0.7, 1, 1.0, 0.5, 5];
     yield [0, 4.2, 4.35, 0.4, 0.9, 0.4];
     for (const s of sides) { yield [s * wide, floor + 0.5, mid + 0.55, 0.07, 0.5, half - 0.55]; yield [s * wide, roof - 0.2, mid, 0.07, 0.15, half]; }
     yield [0, roof + 0.2, mid, 1.55, 0.12, half + 0.35];
-    for (const s of sides) for (const [n, y] of [0.45, 0.78, 1.1].entries()) yield [s * (1.75 - n * 0.16), y - 0.06, z0 + 0.42, 0.2, 0.06, 0.36];
+    for (const s of sides) yield step(s, 1.25, z0 + 0.5, 0.48);
     return;
   }
   if (k === 1) {
@@ -28,11 +31,11 @@ function* solids(k: number): Generator<[x: number, y: number, z: number, hx: num
     return;
   }
   const { half, end, floor, high, wide, wall, door, doorHigh, stairs: [s0, s1] } = CAR, w = wide + wall, { sill, h } = PANES;
-  yield [0, floor - 0.1, 0, w, 0.1, s0];
+  yield [0, floor - 0.22, 0, w, 0.22, s0];
   yield [0, 0.7, 0, 0.7, 0.35, 5];
   for (const s of sides) {
-    yield [0, floor - 0.1, s * (s0 + s1) / 2, 1.05, 0.1, (s1 - s0) / 2 + 0.01];
-    yield [0, floor - 0.1, s * (s1 + end) / 2, w, 0.1, (end - s1) / 2];
+    yield [0, floor - 0.32, s * (s0 + s1) / 2, 0.98, 0.32, (s1 - s0) / 2 + 0.01];
+    yield [0, floor - 0.22, s * (s1 + end) / 2, w, 0.22, (end - s1) / 2];
     yield [s * (wide + wall / 2), floor + sill / 2, 0, wall / 2, sill / 2, half];
     yield [s * (wide + wall / 2), floor + sill + h + (high - sill - h) / 2, 0, wall / 2, (high - sill - h) / 2, half];
 for (let n = 0; n <= PANES.count; n++) { const from = n ? pane(n - 1) + PANES.w / 2 : -half, to = n < PANES.count ? pane(n) - PANES.w / 2 : half; yield [s * (wide + wall / 2), floor + sill + h / 2, (from + to) / 2, wall / 2, h / 2, (to - from) / 2]; }
@@ -43,7 +46,7 @@ for (let n = 0; n <= PANES.count; n++) { const from = n ? pane(n - 1) + PANES.w 
     for (const x of sides) {
       yield [x * w, floor + 0.5, s * ((s1 + end) / 2), 0.04, 0.5, (end - s1) / 2 - 0.02];
       yield [x * (0.5 + (w - 0.5) / 2), floor + 0.5, s * (end - 0.06), (w - 0.5) / 2, 0.5, 0.04];
-      for (const [n, y] of [0.02, 0.32, 0.6, 0.88].entries()) yield [x * (1.88 - n * 0.23), y - 0.05, s * (s0 + s1) / 2, 0.15, 0.05, (s1 - s0) / 2 - 0.02];
+      yield step(x, 0.98, s * (s0 + s1) / 2, (s1 - s0) / 2 - 0.02);
     }
   }
   yield [0, floor + high + 0.22, 0, w + 0.05, 0.08, end - 0.1];

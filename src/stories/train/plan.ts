@@ -23,6 +23,8 @@ export const PANES = { count: 5, each: 1.84, w: 1.32, sill: 0.86, h: 1.12 } as c
 export const pane = (k: number): number => (k - (PANES.count - 1) / 2) * PANES.each;
 /** Rad it leans, and where it turns: on the rail of the cliff side. */
 export const LEAN = { most: 0.19, pivot: -0.76, over: 0.25 } as const;
+/** The wide step by which one goes up. */
+export const STEP = 0.42;
 export const RAIL_TOP = 0.34;
 export const GAUGE = 0.72;
 
