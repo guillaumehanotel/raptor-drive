@@ -29,7 +29,7 @@ export class FoldingBridge {
   private readonly slope: number;
   private collider: RAPIER.Collider | null = null;
   private readonly rails: RAPIER.Collider[] = [];
-  /** m: over a canyon the edge holds the wheels. A footbridge only has a border. */
+  /** m: over a canyon the edge holds the wheels; that of a footbridge holds the feet, but at both ends, where one may come from the side. */
   private readonly rail: number;
   private locked = 0;
   private readonly wide: number;
@@ -37,7 +37,7 @@ export class FoldingBridge {
   constructor(private readonly arena: Arena, readonly plan: BridgePlan) {
     const { from, to, wide = 6, time = 3.4 } = plan, whole = from.distanceTo(to);
     this.wide = wide;
-    this.rail = wide > 4 ? 0.5 : 0.2;
+    this.rail = wide > 4 ? 0.5 : 0.32;
     this.time = time;
     this.count = 2 * Math.max(2, Math.round(whole / 6.4));
     this.long = whole / this.count;
@@ -104,9 +104,10 @@ export class FoldingBridge {
     if (!yes) return;
     const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(-this.slope, this.heading, 0, 'YXZ')), middle = new THREE.Vector3().lerpVectors(from, to, 0.5).add(new THREE.Vector3(0, -0.2, 0).applyQuaternion(turn));
     this.collider = world.createCollider(RAPIER.ColliderDesc.cuboid(this.wide / 2, 0.2, from.distanceTo(to) / 2 + 0.6).setTranslation(middle.x, middle.y, middle.z).setRotation(turn).setFriction(0.95));
-    if (this.rail > 0.3) for (const s of [-1, 1]) {
-      const { x, y, z } = AT.set(s * (this.wide / 2 - 0.09), 0.2 + this.rail / 2, 0).applyQuaternion(turn).add(middle);
-      this.rails.push(world.createCollider(RAPIER.ColliderDesc.cuboid(0.09, this.rail / 2, from.distanceTo(to) / 2).setTranslation(x, y, z).setRotation(turn).setFriction(0.1)));
+    const foot = this.wide <= 4, high = foot ? 0.55 : this.rail, half = from.distanceTo(to) / 2 - (foot ? 1.1 : 0);
+    for (const s of [-1, 1]) {
+      const { x, y, z } = AT.set(s * (this.wide / 2 - 0.09), 0.2 + high / 2, 0).applyQuaternion(turn).add(middle);
+      this.rails.push(world.createCollider(RAPIER.ColliderDesc.cuboid(0.09, high / 2, half).setTranslation(x, y, z).setRotation(turn).setFriction(0.1)));
     }
   }
 

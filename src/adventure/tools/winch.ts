@@ -195,6 +195,7 @@ export class Winch implements Tool {
   squeeze(held: boolean, tapped: boolean): void {
     if (!this.inHand) return;
     if (tapped) this.pressed = 0;
+    else if (held && this.pressed < 0) this.pressed = WINCH.tap; // pressed since the loop was in the air: he pulls as soon as it holds, and letting go is no tap
     if (!held && this.pressed >= 0) {
       const short = this.pressed < WINCH.tap;
       this.pressed = -1;

@@ -3,13 +3,15 @@
 // The page is only read: what a player sees on the screen (where he is, what is aimed, what he is asked). The keys are pressed by a rough hand:
 // it looks every 50 ms, and is a little late, a little early, a little beside, differently at each try.
 import { mkdirSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { createServer } from 'vite';
 import { launchOnCard } from './gpu.mjs';
+import { include } from './lab-serve.mjs';
 
 const args = process.argv.slice(2), given = args.find((a) => a.startsWith('http')), option = (name, usual) => args.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? usual;
 const tries = Number(option('tries', 6)), way = option('way', 'leap'), hands = option('hands', 'keys'), shots = option('shots', '');
 if (shots) mkdirSync(shots, { recursive: true });
-const server = given ? null : await createServer({ logLevel: 'error', cacheDir: `/tmp/raptor-foot-vite-${process.pid}`, server: { host: '127.0.0.1', port: 0, hmr: false, watch: null } });
+const cacheDir = `/tmp/raptor-foot-vite-${process.pid}`, server = given ? null : await createServer({ logLevel: 'error', cacheDir, optimizeDeps: { include }, server: { host: '127.0.0.1', port: 0, hmr: false, watch: null } });
 await server?.listen();
 const base = given ?? `http://127.0.0.1:${server.httpServer.address().port}/`, browser = await launchOnCard();
 let seed = 1;
@@ -18,12 +20,14 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 const context = await browser.newContext(hands === 'touch' ? { viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } }), page = await context.newPage(), errors = [];
 // The development server loads the page again when its thread to it is cut, in the middle of a try: no thread.
-await page.addInitScript(() => { window.WebSocket = class { addEventListener() {} send() {} close() {} }; });
+await page.addInitScript(() => { window.__drawn = 0; const count = () => { window.__drawn++; requestAnimationFrame(count); }; count(); window.WebSocket = class { addEventListener() {} send() {} close() {} }; });
 page.on('pageerror', (e) => errors.push(e.stack.split('\n').slice(0, 5).join(' | ')));
 if (args.includes('--log')) { page.on('console', (m) => console.log('>', m.text().slice(0, 200))); page.on('framenavigated', () => console.log('> navigated', Date.now() % 1e6)); page.on('request', (r) => { if (r.isNavigationRequest()) console.log('> asks', r.url()); }); }
 const wait = (ms) => page.waitForTimeout(ms), held = new Set();
 let driving = true;
 const hold = async (code, on) => { if (on === held.has(code)) return; held[on ? 'add' : 'delete'](code); if (hands === 'keys') await page.keyboard[on ? 'down' : 'up'](code); else await emit(); };
+/** Several at once: a thumb goes from one side to the other in one move. */
+const set = async (keys) => { let moved = false; for (const [code, on] of Object.entries(keys)) { if (on === held.has(code)) continue; moved = true; held[on ? 'add' : 'delete'](code); if (hands === 'keys') await page.keyboard[on ? 'down' : 'up'](code); } if (moved && hands !== 'keys') await emit(); };
 const tap = async (code, ms = 70) => { if (hands === 'keys') return page.keyboard.press(code, { delay: ms }); await hold(code, true); await wait(ms + 20); await hold(code, false); };
 
 // The same hands on a gamepad or on the glass: what each key means there, from docs/aventure/v17/a-pied.md.
@@ -36,11 +40,19 @@ if (hands === 'pad') await page.addInitScript(() => {
 const PAD = { foot: { Space: 0, KeyQ: 1, ShiftLeft: 2, KeyE: 2, KeyX: 3, KeyK: 6, KeyJ: 7, KeyG: 15 }, wheel: { Space: 0, ShiftLeft: 2, KeyX: 3, KeyS: 6, KeyW: 7, KeyG: 15 } };
 const cdp = hands === 'touch' ? await context.newCDPSession(page) : null, fingers = new Map();
 const TOUCH = { foot: { Space: 'touch-jump', KeyQ: 'touch-ability', KeyX: 'touch-door', KeyJ: 'touch-fire', KeyE: 'lab-action', KeyG: 'touch-horn' }, wheel: { Space: 'touch-handbrake', KeyX: 'touch-door', KeyS: 'touch-reverse', KeyG: 'touch-horn' } };
-const middle = async (id) => { const b = await page.locator(`#${id}`).boundingBox(); if (!b) throw new Fail(`le bouton ${id} n’est pas à l’écran`); return [b.x + b.width / 2, b.y + b.height / 2, b.width]; };
+const known = new Map(); // where the buttons were seen, for a second: the thumb knows its way
+const middle = async (id) => {
+  const seen = known.get(id);
+  if (seen && Date.now() - seen.when < 1000) return seen.at;
+  const b = await page.evaluate((id) => { const one = document.getElementById(id), { left, top, width, height } = one.getBoundingClientRect(); return one.checkVisibility() && width ? [left + width / 2, top + height / 2, width] : null; }, id);
+  if (!b) throw new Fail(`le bouton ${id} n’est pas à l’écran`);
+  known.set(id, { at: b, when: Date.now() });
+  return b;
+};
 const send = (type, only) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: only ?? [...fingers].map(([id, [x, y]]) => ({ id, x, y })) });
 const finger = async (id, at) => {
   if (at) { const known = fingers.has(id), old = fingers.get(id); if (known && Math.hypot(old[0] - at[0], old[1] - at[1]) < 1) return; fingers.set(id, at); await send(known ? 'touchMove' : 'touchStart'); }
-  else if (fingers.has(id)) { fingers.delete(id); await send(fingers.size ? 'touchMove' : 'touchEnd'); if (fingers.size) await send('touchEnd', [...fingers].map(([key, [x, y]]) => ({ id: key, x, y }))); }
+  else if (fingers.has(id)) { const [x, y] = fingers.get(id); fingers.delete(id); await send('touchEnd', [{ id, x, y }]); } // the points of an end are those that leave the glass
 };
 let busy = Promise.resolve();
 const emit = () => (busy = busy.then(emitNow));
@@ -52,12 +64,13 @@ async function emitNow() {
     return;
   }
   // The left thumb on the stick, out of the circle to run; the right one on the pedals, slid from the throttle to the boost.
-  if (x || (!driving && y)) { const [cx, cy, wide] = await middle('touch-stick'), far = wide * 0.38 * (driving ? 0.7 : held.has('ShiftLeft') ? 1.5 : 1); await finger(1, [cx + x * far, cy - (driving ? 0 : y * far)]); } else await finger(1, null);
+  if (x || (!driving && y)) { const [cx, cy, wide] = await middle('touch-stick'), far = wide * 0.38 * (driving ? 0.7 : held.has('ShiftLeft') ? 1.5 : 1); if (!fingers.has(1)) await finger(1, [cx + x * wide * 0.2, cy - (driving ? 0 : y * wide * 0.2)]); await finger(1, [cx + x * far, cy - (driving ? 0 : y * far)]); } // it lands on the stick, then slides else await finger(1, null);
   if (driving && held.has('KeyW')) { if (!fingers.has(2)) await finger(2, (await middle('touch-throttle')).slice(0, 2)); await finger(2, (await middle(held.has('ShiftLeft') ? 'touch-boost' : 'touch-throttle')).slice(0, 2)); } else await finger(2, null);
   let id = 3;
   for (const code of ['Space', 'KeyQ', 'KeyX', 'KeyJ', 'KeyE', 'KeyG', 'KeyS']) { id++; if (held.has(code) && map[code]) { if (!fingers.has(id)) await finger(id, (await middle(map[code])).slice(0, 2)); } else await finger(id, null); }
 }
-const free = async () => { for (const code of [...held]) await hold(code, false); };
+const free = () => set(Object.fromEntries([...held].map((code) => [code, false])));
+const towards = (a) => ({ KeyW: Math.cos(a) > 0.38, KeyS: Math.cos(a) < -0.38, KeyA: Math.sin(a) > 0.38, KeyD: Math.sin(a) < -0.38 }); // a > 0: on the left
 /** Reads, never writes. */
 const read = async () => { const n = await page.evaluate(SEEN); n.chest = [n.chest.x, n.chest.y, n.chest.z]; const at = n.state === 'driving'; if (at !== driving) { driving = at; if (hands !== 'keys') await emit(); } path.push(n); if (path.length > 900) path.shift(); return n; }, path = [];
 const SEEN = () => {
@@ -88,13 +101,13 @@ const need = (now, what) => { if (!now) throw new Fail(what); return now; };
 const walk = async (x, z, { near = 0.8, limit = 9000, run = true, stop = () => false } = {}) => {
   const done = await until((n) => Math.hypot(x - n.x, z - n.z) < near || stop(n), limit, async (n) => {
     const a = wrap(Math.atan2(x - n.x, z - n.z) - n.yaw); // positive: on the left
-    await hold('KeyW', Math.cos(a) > 0.38); await hold('KeyS', Math.cos(a) < -0.38); await hold('KeyA', Math.sin(a) > 0.38); await hold('KeyD', Math.sin(a) < -0.38); await hold('ShiftLeft', run);
+    await set({ ...towards(a), ShiftLeft: run });
   });
-  for (const code of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft']) await hold(code, false);
+  await set({ KeyW: false, KeyA: false, KeyS: false, KeyD: false, ShiftLeft: false });
   return done;
 };
 /** At the wheel towards a point of the road. */
-const steer = async (n, x, z) => { const a = wrap(Math.atan2(x - n.x, z - n.z) - n.heading); await hold('KeyA', a > 0.035); await hold('KeyD', a < -0.035); };
+const steer = async (n, x, z) => { const a = wrap(Math.atan2(x - n.x, z - n.z) - n.heading); await set({ KeyA: a > 0.035, KeyD: a < -0.035 }); };
 
 /** The button of the panel: told, not clicked, because the browser keeps the cursor for the view. */
 async function again() {
@@ -125,7 +138,7 @@ async function leap(index) {
   await picture(`${index}-swing`);
   // Released on the rise, more or less on time.
   const rise = between(1.5, 4.5);
-  now = need(await until((n) => n.vz > 4 && n.vy > rise && n.z > 24 && Math.hypot(n.vx, n.vy, n.vz) > 13, 14000, async (n) => { await hold('KeyW', n.vz > 0.6); await hold('KeyS', n.vz < -0.6); }), 'jamais assez haut'); // his legs, with the swing
+  now = need(await until((n) => n.vz > 4 && n.vy > rise && n.z > 24 && Math.hypot(n.vx, n.vy, n.vz) > 13, 14000, async (n) => { await set({ KeyW: n.vz > 0.6, KeyS: n.vz < -0.6 }); }), 'jamais assez haut'); // his legs, with the swing
   await hold('KeyW', false); await hold('KeyS', false);
   await tap('Space');
   mark(`lâché à ${Math.hypot(now.vx, now.vy, now.vz).toFixed(0)} m/s`);
@@ -137,7 +150,7 @@ async function leap(index) {
   // Under the poncho: the side with A and D, the slope with W and S.
   now = need(await until((n) => n.state === 'walking' || n.y < -3, 12000, async (n) => {
     const dx = -9 - n.x, dz = 69 - n.z, far = Math.hypot(dx, dz), way = Math.hypot(n.vx, n.vz) > 2 ? Math.atan2(n.vx, n.vz) : n.heading, a = wrap(Math.atan2(dx, dz) - way), slope = (7.7 - n.y) / Math.max(1, far);
-    await hold('KeyA', a > 0.08); await hold('KeyD', a < -0.08); await hold('KeyW', slope < -0.3); await hold('KeyS', slope > -0.12);
+    await set({ KeyA: a > 0.08, KeyD: a < -0.08, KeyW: slope < -0.3, KeyS: slope > -0.12 });
     if (far < 2 && n.y > 8) await hold('Space', true); else if (held.has('Space')) await hold('Space', false);
   }), 'ne se pose jamais');
   await free();
@@ -222,7 +235,7 @@ async function cloth(index) {
   mark('toit haut'); await picture(`${index}-top`);
   return openTap(marks, mark);
 }
-const push = async (n, x, z, run) => { const a = wrap(Math.atan2(x - n.x, z - n.z) - n.yaw); await hold('KeyW', Math.cos(a) > 0.38); await hold('KeyS', Math.cos(a) < -0.38); await hold('KeyA', Math.sin(a) > 0.38); await hold('KeyD', Math.sin(a) < -0.38); await hold('ShiftLeft', !!run); };
+const push = async (n, x, z, run) => { const a = wrap(Math.atan2(x - n.x, z - n.z) - n.yaw); await set({ ...towards(a), ShiftLeft: !!run }); };
 async function hop(x, z, done, wrong, run = 220) { // null: the chest, wherever it went
   const go = (n) => push(n, x ?? n.chest[0], z ?? n.chest[2]);
   for (let i = 0; i < 3; i++) {
@@ -246,8 +259,9 @@ async function footbridge(index) {
   await tap('KeyJ'); await wait(500); await hold('KeyJ', true);
   now = await until((n) => n.cord, 3500); await hold('KeyJ', false);
   if (!now) { await hold('KeyS', true); now = await until((n) => n.cord, 2500); await hold('KeyS', false); }
-  need(now, 'le lasso ne retourne pas le disque'); mark('disque tiré');
+  need(now, 'le lasso ne retourne pas le disque'); mark(now.y < 1 ? 'disque tiré en tombant' : 'disque tiré');
   await wait(2700); await picture(`${index}-bridge`);
+  if ((await read()).y < 1) { await walk(ax - 1.4, az - 9.6, { near: 0.8 }); await hop(ax - 5, az - 9.2, (n) => n.y > 1.3 && n.grounded, 'ne remonte pas sur l’appentis'); }
   await walk(ax - 4.6, az - 10.2, { near: 0.5, run: false }); await walk(ax - 1, az - 8, { near: 0.5, run: false }); await walk(ax + 2, az - 5.7, { near: 0.5, run: false }); await walk(ax + 4.4, az - 3.9, { near: 0.5, run: false });
   now = need(await walk(ax + 5.4, az - 3, { near: 0.8, limit: 7000 }), 'ne monte pas la passerelle');
   if (now.y < 7) throw new Fail(`tombé de la passerelle ${there(now)}`);
@@ -294,10 +308,12 @@ const courses = { leap: ['saut', leap], cloth: ['auvents', cloth], bridge: ['auv
 let failed = 0;
 try {
   const [at, play] = courses[way];
-  await page.goto(`${base}labs.html?adventure-lab&at=${at}`);
-  await page.waitForFunction(() => window.__lab, null, { timeout: 90000 }).catch(() => { throw new Error(`le laboratoire ne s’ouvre pas : ${errors[0] ?? 'aucune erreur'}`); });
-  await wait(4000); // vite may load the page again once it has found all its modules
-  await page.waitForFunction(() => window.__lab, null, { timeout: 120000 });
+  // A server that has much to do drops an answer now and then: the page is asked for again.
+  for (let k = 0; ; k++) {
+    if (await page.goto(`${base}labs.html?adventure-lab&at=${at}`).then(() => page.waitForFunction(() => window.__lab, null, { timeout: 40000 })).then(() => true, () => false)) break;
+    if (k === 3) throw new Error(`le laboratoire ne s’ouvre pas : ${errors[0] ?? 'aucune erreur'}`);
+    errors.length = 0;
+  }
   await wait(1500);
   if (hands === 'touch') { await finger(3, [590, 300]); await wait(80); await finger(3, null); await wait(400); } // the buttons come with the first finger
   if (hands === 'pad') { await hold('Space', true); await wait(80); await hold('Space', false); await wait(300); }
@@ -305,16 +321,17 @@ try {
   for (let i = 1; i <= tries; i++) {
     seed = 100 + i * 37;
     trace = [];
-    try { const { marks, time } = await play(i); times.push(time); console.log(`essai ${i} : réussi, ${time.toFixed(1)} s   ${marks.join(' · ')}`); } catch (error) {
+    const from = Date.now(), drawn = await page.evaluate(() => window.__drawn), rate = async () => `${Math.round((await page.evaluate(() => window.__drawn) - drawn) / ((Date.now() - from) / 1000))} images/s`; // a slow picture is a slow hand: to read with the result
+    try { const { marks, time } = await play(i); times.push(time); console.log(`essai ${i} : réussi, ${time.toFixed(1)} s, ${await rate()}   ${marks.join(' · ')}`); } catch (error) {
       if (!(error instanceof Fail)) throw error;
       failed++; const now = await read(); await picture(`${i}-failed`);
       if (args.includes('--path')) for (const n of path) console.log('  ', n.state, n.grounded ? 'sol' : 'air', [n.x, n.y, n.z, n.yaw, n.vx, n.vz].map((v) => v.toFixed(2)).join(' '), 'coffre', n.chest.map((v) => v.toFixed(2)).join(' '), n.gun ? 'arme' : '', n.aimed ?? '', 'eau', n.water.toFixed(1), n.down > 0 ? 'à sec' : '', n.free ? '' : 'commandes coupées', n.near ? n.near.map((v) => v.toFixed(1)).join(',') : '');
-      console.log(`essai ${i} : RATÉ, ${error.message}   ${now.state} (${now.x.toFixed(1)}, ${now.y.toFixed(1)}, ${now.z.toFixed(1)}) étape ${now.step}, visé ${now.aimed}, véhicule (${now.car.map((n) => n.toFixed(0)).join(', ')}), pont ${now.across}   ${trace.join(' · ')}`);
+      console.log(`essai ${i} : RATÉ, ${error.message}   ${await rate()}   ${now.state} (${now.x.toFixed(1)}, ${now.y.toFixed(1)}, ${now.z.toFixed(1)}) étape ${now.step}, visé ${now.aimed}, véhicule (${now.car.map((n) => n.toFixed(0)).join(', ')}), pont ${now.across}   ${trace.join(' · ')}`);
     }
     await free();
   }
   times.sort((a, b) => a - b);
   console.log(`${times.length} réussis sur ${tries}` + (times.length ? `, de ${times[0].toFixed(1)} à ${times[times.length - 1].toFixed(1)} s` : ''));
   if (errors.length) { failed++; console.log('erreurs de la page :', errors.length, errors[0]); }
-} finally { await browser.close(); await server?.close(); }
+} finally { await browser.close(); await server?.close(); if (server) await rm(cacheDir, { recursive: true, force: true }).catch(() => {}); }
 process.exit(failed ? 1 : 0);

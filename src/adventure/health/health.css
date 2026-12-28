@@ -9,5 +9,6 @@
 #water.low .skin { fill: #a08a3c; stroke: #a08a3c; }
 #water.hit { animation: water-hit 0.3s linear; }
 @keyframes water-hit { 25% { translate: -7px 0; } 50% { translate: 6px 0; } 75% { translate: -3px 0; } }
-.touch #water { top: 14px; right: 50%; translate: 50% 0; scale: 0.72; transform-origin: top; }
+.touch #water { top: calc(var(--top) + 48px); right: calc(var(--margin) - 4px); scale: 0.72; transform-origin: top right; } /* under the small buttons */
+@media (max-height: 500px) { .touch #water { top: var(--top); right: calc(var(--margin) + 118px); scale: 0.56; } } /* beside the pedals of a telephone */
 @media (prefers-reduced-motion: reduce) { #water.hit { animation: none; } }

@@ -19,6 +19,7 @@ export const GRAPPLE = {
   hop: 3.4, // m/s up when he lets go
   fling: 3.2, // m/s more along his way, let go on the rise: the whole reason to wait for it
   keep: 0.92, // of the speed he came with, turned along the swing when the rope goes taut
+  straighten: 1.2, // 1/s: what goes round the ring dies out
   zip: 14, // m/s, all the way to a perch
 };
 const GRIP = 1.28; // m from his feet to his hands
@@ -186,6 +187,13 @@ export class Grapple implements Tool, Hold {
     const along = wx * nx + wz * nz, wy = -ny * along;
     wx -= nx * along; wz -= nz * along;
     if (velocity.length() < GRAPPLE.most || velocity.x * wx + velocity.z * wz < 0) { velocity.x += wx * GRAPPLE.pump * dt; velocity.y += wy * GRAPPLE.pump * dt; velocity.z += wz * GRAPPLE.pump * dt; }
+
+    // Taken a little from the side, a swing turns into a merry-go-round he cannot leave the right way: what goes round the ring dies out, unless he asks for it.
+    const flatLine = Math.hypot(line.x, line.z);
+    if (flatLine > 0.8) {
+      const tx = line.z / flatLine, tz = -line.x / flatLine, round = velocity.x * tx + velocity.z * tz;
+      if ((wx * tx + wz * tz) * round <= 0.35 * Math.abs(round)) { const less = round * (1 - Math.exp(-GRAPPLE.straighten * dt)); velocity.x -= tx * less; velocity.z -= tz * less; }
+    }
 
     // Where he would be, from where the ring will be: what exceeds the rope is taken back.
     const px = hook.x - hand.x - velocity.x * dt, py = hook.y - hand.y - velocity.y * dt, pz = hook.z - hand.z - velocity.z * dt, d = Math.hypot(px, py, pz), over = d - this.length;
