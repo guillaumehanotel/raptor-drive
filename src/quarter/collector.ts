@@ -2,10 +2,12 @@ import { archway, box, capsule, carve, cylinder, fuse, lathe, outline, prism, ty
 import { coping } from '../architecture/clay/masonry';
 import { curve, type Builder, type Look, type P2, type P3 } from '../architecture/mesh';
 import { banner, climber, foliage, HUE, main } from './fittings';
+import { COURT } from './plan';
+import { veil } from './ramparts';
 
 const TAU = Math.PI * 2, IVORY: Look = { color: 0xefdfc0, kind: 'stone', wear: 0.02 }, BRONZE: Look = { color: 0x9a6b40, kind: 'copper', wear: 0.1 };
-/** m above the foot of the town's hill, where the trunk stands: the two terraces under it. */
-export const TERRACES = [{ r: 54, y: 0, h: 7 }, { r: 36, y: 7, h: 6 }] as const;
+/** m above the foot of the town's hill, where the trunk stands: the three rings under it, each a little lower and closer than the one before. */
+export const TERRACES = [{ r: 54, y: 0, h: 5.2 }, { r: 42, y: 5.2, h: 4.4 }, { r: 31.5, y: 9.6, h: 3.4 }] as const;
 const FOOT = 13, TALL = 96;
 interface Cup { x: number; y: number; z: number; r: number; yaw: number; lean: number }
 /** The highest in the middle, five about it at three heights: never two alike. */
@@ -23,8 +25,13 @@ export function trunk(b: Builder): void {
     const out = Math.hypot(x, z), sx = x / out, sz = z / out, at = (d: number, h: number): P3 => [sx * d, h, sz * d], line = curve([at(16.5, FOOT - 2), at(11, FOOT + 5), at(7.4, FOOT + 19), at(6.6, FOOT + 33), at(11.5, y - 17), at(out * 0.58, y - 6.5), at(out * 0.9, y - 1.6), at(out, y + r * 0.02)], 22);
     for (let k = 0; k + 1 < line.length; k++) { const w = (t: number) => (t < 0.2 ? 3.3 - 2 * t : 2.9 - 1.3 * (t - 0.2) / 0.8); parts.push(capsule(line[k], line[k + 1], w(k / 22), w((k + 1) / 22))); }
   }
-  for (let k = 0; k < 9; k++) { const a = (k / 9) * TAU + 0.3; parts.push(capsule([Math.sin(a) * 18.5, FOOT - 1.4, Math.cos(a) * 18.5], [Math.sin(a) * 10, FOOT + 6.5, Math.cos(a) * 10], 1.5, 2)); }
-  b.clay(fuse(3.4, ...parts).uneven(0.12, 7, 3), (_, y) => ({ ...IVORY, color: y < FOOT + 4 ? 0xe2c9a0 : 0xefdfc0 }), { cell: 1, error: 0.05, bump: 1 });
+  // The roots cross the last terrace and close on its edge, all but where the water passes.
+  for (const [k, out] of [32.6, 25, 33, 27.5, 32.4, 24, 33.2, 28, 32.6, 26, 32.8].entries()) {
+    const a = COURT.yaw + 0.42 + (k / 10) * (TAU - 0.84), turn = 0.16 * Math.sin(k * 2.3), at = (d: number, h: number, by = 0): P3 => [Math.sin(a + by) * d, FOOT + h, Math.cos(a + by) * d], over = out > 31;
+    const line = curve([at(7.5, 13), at(10.5, 6), at(15.5, 1.9, turn * 0.3), at(out * 0.72, 0.75, turn), at(out - (over ? 1.6 : 0), over ? 0.75 : 0.1, turn * 1.2), ...(over ? [at(out - 0.1, -0.9, turn * 1.2), at(out + 0.05, -3.4, turn * 1.3)] : [])], 16);
+    for (let i = 0; i + 1 < line.length; i++) { const w = (t: number) => 2.1 * (1 - t) ** 1.3 + 0.42 + 0.35 * (1 - t); parts.push(capsule(line[i], line[i + 1], w(i / 16), w((i + 1) / 16))); }
+  }
+  b.clay(fuse(2.2, ...parts).uneven(0.12, 7, 3), (_, y) => ({ ...IVORY, color: y < FOOT + 4 ? 0xe2c9a0 : 0xefdfc0 }), { cell: 1, error: 0.05, bump: 1 });
 }
 
 /** Plates of glass and old copper between ribs of bronze. */
@@ -42,50 +49,73 @@ export function cups(b: Builder): void {
   }, lean);
 }
 
-/** Water that falls from the rims, thin, down to the terraces. In the frame of the collector. */
-export const THREADS: readonly { from: P3; to: number; wide: number }[] = CUPS.flatMap(({ x, y, z, r, yaw, lean }, k) => (k ? [-0.75, 0.85] : [0.5, 2.6, 4.4]).map((turn, n) => {
-  const a = yaw + (k ? turn : turn), rim = r * 0.99, up = r * 0.36 - (k ? Math.sin(lean) * r * Math.cos(turn) : 0), px = x + Math.sin(a) * rim, pz = z + Math.cos(a) * rim, far = Math.hypot(px, pz);
-  return { from: [px, y + up - 0.4, pz] as P3, to: far < TERRACES[1].r ? FOOT + 0.3 : far < TERRACES[0].r ? 7.3 : -2, wide: n ? 0.9 : 1.3 };
-}));
+/** Water that falls from the rims, one from each cup, into a basin of the first ring; that of the highest feeds the falls of the forecourt. In the frame of the collector. */
+export const THREADS: readonly { from: P3; to: number; wide: number }[] = CUPS.map(({ x, y, z, r, yaw, lean }, k) => {
+  const rim = r * 0.985, out = Math.hypot(x, z), land = 48.4, turn = k ? Math.acos((land * land - out * out - rim * rim) / (2 * out * rim)) * (k % 2 ? 1 : -1) : 0, a = k ? yaw + turn : COURT.yaw, up = r * 0.36 - Math.sin(lean) * r * Math.cos(turn);
+  return { from: [x + Math.sin(a) * rim, y + up - 0.5, z + Math.cos(a) * rim] as P3, to: k ? TERRACES[1].y + 0.95 : FOOT + 0.9, wide: k ? 1.9 : 2.3 };
+});
 
-/** Arcades one above the other, with their balconies, their basins and their cisterns. */
+/** Three rings of arcades, each on the shoulders of the other, with their balustrades, their basins and their cisterns. */
 export function terraces(b: Builder): void {
+  const STONE: Look = { color: 0xe6cb98, wear: 0.12 }, DARK: Look = { color: 0x5f4030, wear: 0.3, bevel: 0 }, turn = COURT.yaw;
   TERRACES.forEach(({ r, y, h }, level) => {
-    const n = level ? 26 : 38, w = (TAU * r) / n, back = r - 4.6;
-    b.lathe([[back, y - 3], [back, y + h]], 48, { color: 0xb98d64, kind: 'plaster', wear: 0.25 });
+    const n = [48, 38, 28][level], w = (TAU * r) / n, tint = [0xe3c08a, 0xe9cf9f, 0xefdab2][level], inner = TERRACES[level + 1]?.r ?? 12;
+    // Behind the arches, the dark.
+    b.lathe([[r - 2.6, y - 0.4], [r - 2.6, y + h]], 48, DARK);
     for (let k = 0; k < n; k++) {
-      const a = (k / n) * TAU;
+      // One bay in four or so is not an arch: a pair of small ones, a wall with a round window, a wall and its banner.
+      const a = turn + (k / n) * TAU, roll = (k * 7 + level * 3) % 11, kind = k === 0 ? 'arch' : roll === 3 || roll === 8 ? 'pair' : roll === 5 ? 'round' : roll === 10 ? 'blind' : 'arch';
       b.at([Math.sin(a) * r, y, Math.cos(a) * r], a, () => {
-        b.stamp(`arcade ${level} ${k % 3}`, (s) => {
-          const mouth = archway(w * 0.66, h * 0.72);
-          s.clay(carve(0.12, box(w + 0.5, h + 3, 1.5, 0.12).at(0, -3, -0.75), prism(mouth, -4, 2)).wobble(0.05, 2.5, k).uneven(0.03, 0.9, k, 2), { color: level ? 0xe9cf9f : 0xe0be88 }, { cell: 0.3, error: 0.02, zones: [{ in: box(w * 2, 1.1, 8).at(0, -0.25, 0), look: { color: HUE.foot } }] });
-          s.at([0, h - 0.05, 0.1], 0, () => { s.box(w + 0.1, 0.36, 2, { color: 0xf0dcb4, kind: 'stone', wear: 0.1 }); s.at([0, 0.9, 0.62], 0, () => s.box(w + 0.1, 0.2, 0.46, { color: HUE.foot, kind: 'terracotta' })); s.at([0, 0.36, 0.62], 0, () => s.box(w + 0.1, 0.56, 0.28, { color: 0xe9cf9f })); });
+        b.stamp(`ring ${level} ${kind}`, (s) => {
+          const mouths = kind === 'arch' ? [prism(archway(w * 0.64, h * 0.72), -4, 2)] : kind === 'pair' ? [-1, 1].map((d) => prism(archway(w * 0.27, h * 0.56, d * w * 0.2), -4, 2)) : kind === 'round' ? [cylinder(h * 0.17, 5).at(0, h * 0.56, 2.5, 0, -Math.PI / 2)] : [prism(archway(w * 0.4, h * 0.5), -0.35, 2)];
+          s.clay(carve(0.1, box(w + 0.4, h + (level ? 0.4 : 3), 1.3, 0.1).at(0, level ? -0.4 : -3, -0.65), ...mouths).wobble(0.05, 2.5, k).uneven(0.03, 0.9, k, 2), { ...STONE, color: tint }, { cell: 0.24, error: 0.018, zones: [{ in: box(w * 2, 0.95, 8).at(0, -0.25, 0), look: { color: HUE.foot } }] });
+          if (kind === 'arch') for (const d of [-1, 1]) s.at([d * w * 0.4, h * 0.36, 0.02], 0, () => s.box(w * 0.18, 0.18, 0.3, { color: HUE.foot, kind: 'terracotta', bevel: 0.04 }));
+          // Its string of brick, the balustrade over it.
+          s.at([0, h - 0.28, 0.02], 0, () => s.box(w + 0.1, 0.26, 0.42, { color: HUE.foot, kind: 'terracotta', bevel: 0.05 }));
+          s.clay(carve(0.05, box(w + 0.1, 1.05, 0.42, 0.04).at(0, h - 0.05, -0.12), ...[-1.5, -0.5, 0.5, 1.5].map((d) => prism(archway(w * 0.13, 0.56), -2, 2).at((d * w) / 4, h + 0.18, 0))), { ...STONE, color: 0xf0dcb4 }, { cell: 0.14, error: 0.014 });
+          s.at([0, h + 0.96, -0.12], 0, () => s.box(w + 0.1, 0.17, 0.62, { color: HUE.foot, kind: 'terracotta', bevel: 0.05 }));
         });
-        if (k % 5 === 2) b.at([w * 0.5, h * 0.93, 0.12], 0, () => banner(b, 1.4, 4, HUE.red));
-        if (k % 3 === 1) b.at([0, h + 1.2, 0.5], 0, () => foliage(b, [{ at: [0, 0, 0], r: 0.9 }, { at: [w * 0.3, -0.4, 0.3], r: 0.7 }], { flower: k % 2 ? 0.5 : 0.1, leaf: 0.4, thick: 0.5 }));
-        if (k % 4 === 0) b.lamp([0, h * 0.5, -1.8], 8, 1);
+        if (kind === 'blind') b.at([-0.75, h * 0.96, 0.32], Math.PI / 2, () => banner(b, 1.4, h * 0.72, HUE.red));
+        if (k && (k * 5 + level) % 13 < 3) b.at([0, h + 0.9, -0.2], 0, () => foliage(b, [-0.5, -0.17, 0.17, 0.5].map((d) => ({ at: [d * w, b.between(0, 0.4), b.between(-0.2, 0.3)] as P3, r: b.between(0.6, 0.95) })), { flower: k % 3 ? 0.5 : 0.08, leaf: 0.4, thick: 0.75 }));
+        if (kind === 'arch' && k % 2 === 0) b.lamp([0, h * 0.5, -1.6], 7, 1);
       });
     }
-    // The floor of the terrace.
-    b.lathe([[r + 0.2, y + h], [TERRACES[level + 1] ? TERRACES[level + 1].r - 6 : 2, y + h + 0.02]], 64, { color: 0xc79a78, kind: 'paving' });
+    b.lathe([[r - 0.1, y + h + 0.03], [inner - 1, y + h + 0.05]], 64, { color: 0xc79a78, kind: 'paving' });
   });
-  // Cisterns with their domes of copper, in twos and threes.
-  for (const [a, r, size] of [[2.72, 45, 5.2], [2.42, 45.5, 3.8], [3.5, 45, 5.6], [3.86, 45.5, 3.6], [4.6, 45, 5], [1.5, 45, 5.4], [0.4, 45, 4.6], [5.6, 45, 5]]) b.at([Math.sin(a) * r, TERRACES[1].y, Math.cos(a) * r], a, () => {
-    b.lathe([[size, 0], [size, size * 0.62], [size * 1.06, size * 0.64], [size * 1.06, size * 0.74], [size * 0.96, size * 0.8], [size * 0.86, size * 1.05], [size * 0.62, size * 1.3], [size * 0.28, size * 1.44], [size * 0.16, size * 1.46], [size * 0.16, size * 1.62], [0, size * 1.7]], 28, { color: 0x4f9f8c, kind: 'copper', wear: 0.2 });
-    for (let k = 0; k < 14; k++) { const t = (k / 14) * TAU; b.tube([[0.96, 0.8], [0.86, 1.06], [0.62, 1.31], [0.28, 1.45]].map(([p, h]) => [Math.sin(t) * p * size, h * size, Math.cos(t) * p * size] as P3), 0.09, 4, BRONZE, false); }
-    b.lathe([[size * 1.02, size * 0.2], [size * 1.02, size * 0.3]], 28, BRONZE);
-  });
-  // The petals of brick at the foot of the trunk.
-  for (let k = 0; k < 18; k++) { const a = (k / 18) * TAU; b.at([Math.sin(a) * 21, FOOT, Math.cos(a) * 21], a, () => b.slab(Array.from({ length: 13 }, (_, i) => { const t = (i / 12) * Math.PI; return [Math.cos(t) * 3.5, Math.sin(t) * 3.4] as P2; }), 0.8, { color: k % 2 ? 0xefdfc0 : 0xb4553c, kind: 'terracotta', bevel: 0.12 }), -0.5); }
-  b.lathe([[22.5, FOOT - 0.2], [22.5, FOOT + 1.2], [21.6, FOOT + 1.3], [21.4, FOOT + 0.5]], 48, { color: 0xe9cf9f, kind: 'stone' });
-  // Toward the street: the water comes down by three basins.
-  b.at([0, 0, 0], Math.PI, () => {
-    for (const [z, y, w] of [[31, FOOT, 9], [44, 7, 13], [60, -0.6, 17]] as const) {
-      b.at([0, y, z], 0, () => { b.clay(carve(0.15, cylinder(w / 2, 1.5, 0.2), cylinder(w / 2 - 0.7, 2).at(0, 0.6, 0)), IVORY, { cell: 0.3, error: 0.03 }); b.at([0, 1.15, 0], 0, () => b.lathe([[w / 2 - 0.65, 0], [0, 0.02]], 24, { color: 0x2f9fa3, kind: 'water', ghost: true })); });
-      b.sheet((u, v) => [(u - 0.5) * w * 0.36, y + 1.3 - (y - (y > 10 ? 7 : -0.6)) * Math.max(0, v) ** 1.6 * (y > 0 ? 1 : 0.1), z + w * 0.5 + v * 1.6], 6, 8, 0.1, { color: 0xbfe9ea, kind: 'water', ghost: true });
+  // The cisterns of the company on the first ring, in twos and threes, never where a fall comes down.
+  const lands = THREADS.slice(1).map(({ from: [x, , z] }) => Math.atan2(x, z)), apart = (a: number, c: number) => Math.abs(Math.atan2(Math.sin(a - c), Math.cos(a - c)));
+  for (const [da, size] of [[0.33, 4.4], [0.56, 3.4], [-0.36, 4.2], [-0.62, 3.6], [1.25, 4.3], [1.5, 3.4], [-1.35, 4.2], [2.2, 4.4], [-2.1, 3.6], [-2.35, 4.4], [2.9, 4]]) {
+    let a = turn + da;
+    for (const land of lands) if (apart(a, land) < 0.17) a += (apart(a + 0.05, land) > apart(a, land) ? 1 : -1) * (0.18 - apart(a, land));
+    b.at([Math.sin(a) * 48, TERRACES[1].y, Math.cos(a) * 48], a, () => {
+      b.lathe([[size * 1.08, 0], [size * 1.08, 0.6], [size, 0.62]], 28, { color: HUE.foot, kind: 'terracotta' });
+      b.lathe([[size, 0.5], [size, size * 0.62], [size * 1.06, size * 0.64], [size * 1.06, size * 0.74], [size * 0.96, size * 0.8], [size * 0.86, size * 1.05], [size * 0.62, size * 1.3], [size * 0.28, size * 1.44], [size * 0.16, size * 1.46], [size * 0.16, size * 1.62], [0, size * 1.7]], 28, { color: 0x4f9f8c, kind: 'copper', wear: 0.2 });
+      for (let k = 0; k < 14; k++) { const t = (k / 14) * TAU; b.tube([[0.96, 0.8], [0.86, 1.06], [0.62, 1.31], [0.28, 1.45]].map(([p, h]) => [Math.sin(t) * p * size, h * size, Math.cos(t) * p * size] as P3), 0.09, 4, BRONZE, false); }
+      b.lathe([[size * 1.02, size * 0.3], [size * 1.02, size * 0.4]], 28, BRONZE);
+    });
+  }
+  // A basin of stone under each fall.
+  for (const { from: [x, , z] } of THREADS.slice(1)) b.at([x, TERRACES[1].y, z], 0, () => basin(b, 3.1, 1.15));
+  // The highest feeds the falls of the street: a basin, then a race across each terrace and over its edge.
+  b.at([0, 0, 0], turn, () => {
+    b.at([0, FOOT, CUPS[0].r * 0.985], 0, () => basin(b, 2.45, 1.1));
+    for (const [z0, z1, y, tall, drop] of [[32.7, 42.35, 9.6, 0.8, 4.5], [43.2, 54.4, 5.2, 0.85, 4.75], [55, 59.2, 0.05, 1.14, 0]] as const) {
+      const long = z1 - z0, middle = (z0 + z1) / 2;
+      for (const s of [-1, 1]) b.at([s * 1.62, y, middle], 0, () => { b.box(0.5, tall + 0.16, long, { ...IVORY, bevel: 0.08 }); b.at([0, tall + 0.1, 0], 0, () => b.box(0.62, 0.16, long + 0.1, { color: HUE.foot, kind: 'terracotta', bevel: 0.05 })); });
+      b.at([0, y - 0.1, middle], 0, () => b.box(3.2, tall - 0.12, long + 0.3, { ...IVORY, bevel: 0.06 }));
+      b.at([0, y + tall, middle + 0.1], 0, () => b.box(2.74, 0.02, long, { color: 0x3fb8bd, kind: 'water', ghost: true, bevel: 0 }));
+      if (drop) b.at([0, y + tall + 0.02, z1 + 0.2], 0, () => veil(b, 2.5, drop, 0.75, 6));
     }
-    for (const s of [-1, 1]) { main(b, [[s * 14, 1.2, 58], [s * 14, 8.6, 58], [s * 14, 8.6, 47], [s * 17, 14.4, 38], [s * 17, 14.4, 24]], 0.8, { every: 6 }); climber(b, [[s * 9, 6.5, 55], [s * 10, 4, 55], [s * 10, 2, 55.2]], { flower: 0.6, r: 1.1 }); }
+    b.at([0, FOOT + 0.88, 31.95], 0, () => veil(b, 2, 3.6, 0.85, 5));
   });
+  // The mains of the company: from its cisterns down each ring to the bowl of the street.
+  b.at([0, 0, 0], turn, () => { for (const s of [-1, 1]) { main(b, [[s * 14.4, 6.1, 45.8], [s * 9, 6.1, 46.5], [s * 7.2, 6.1, 53.2], [s * 7.2, 6.1, 54.9], [s * 7.2, 0.75, 54.9], [s * 7.2, 0.75, 56.4], [s * 3.35, 0.75, 57.4], [s * 3.35, 0.65, 59.4]], 0.3, { every: 5 }); climber(b, [[s * 9.6, 5.9, 54.2], [s * 10.3, 4, 54.4], [s * 10, 2, 54.4]], { flower: 0.6, r: 0.8 }); } });
+}
+/** A round basin of thick stone, a red foot, its water. */
+function basin(b: Builder, r: number, h: number): void {
+  b.lathe([[r - 0.1, -0.2], [r, 0], [r, h * 0.36]], 30, { color: HUE.foot, kind: 'stone', wear: 0.15 });
+  b.lathe([[r, h * 0.36], [r, h * 0.7], [r + 0.16, h * 0.8], [r + 0.16, h * 0.96], [r + 0.06, h], [r - 0.42, h], [r - 0.5, h * 0.9], [r - 0.5, h * 0.4]], 30, IVORY);
+  b.at([0, h * 0.8, 0], 0, () => b.lathe([[r - 0.45, 0], [0, 0.01]], 26, { color: 0x3fb8bd, kind: 'water', ghost: true }));
 }
 
 /** One bay of the aqueduct that rings the old town, along x. The town lives under it. */
