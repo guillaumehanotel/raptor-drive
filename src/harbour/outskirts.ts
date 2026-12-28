@@ -72,6 +72,18 @@ function yard(b: Builder, w: number, d: number, up: number, k: number): void {
     drift(b, w + 1.5, 1.7, 0.45, k * 5);
   });
 }
+/** What each has put up on its flat roof, all of it off a boat: a cabin of tin that leans one way, its stovepipe, a mast. From afar it is what tells a house from a block. `x`, `z`: the middle of the cabin. */
+function crown(b: Builder, x: number, z: number, h: number, k: number): void {
+  const w = [3.1, 2.5, 2.5][k], d = [2.5, 2.3, 2.2][k], low = 1.25, high = 2.05, hues = [[0x7d9db5, 0x8fb0c0, 0x7b4a2e], [0xa8432f, 0x94583a, 0xc9a884], [0x5f7f86, 0x7b4a2e, 0x7d9db5]][k];
+  b.at([x, h - 0.25, z], k === 1 ? Math.PI : 0, () => {
+    for (const [yaw, long, off] of [[0, w, d / 2], [Math.PI, w, d / 2], [Math.PI / 2, d, w / 2], [-Math.PI / 2, d, w / 2]]) b.at([Math.sin(yaw) * off, 0, Math.cos(yaw) * off], yaw, () => { tin(b, long, yaw === Math.PI ? high : low + 0.25, hues, { wear: 0.4 }); if (yaw === 0 || yaw === Math.PI) b.at([long * 0.12, 0.62, 0.05], 0, () => sash(b, 0.62, 0.56, { lit: 1, frame: 0x6b4128 })); });
+    b.sheet((u, v) => [(u - 0.5) * (w + 0.7), high + 0.14 - (high - low) * v * 1.12 + 0.02 * Math.sin(u * 40), -d / 2 - 0.3 + v * (d + 0.75)], b.far ? 6 : 34, 3, 0.05, { color: [0x8a4a34, 0x6f8f9a, 0x9a5a3c][k], kind: 'metal', wear: 0.45 });
+    b.tube([[w * 0.3, high - 0.6, -d * 0.2], [w * 0.3, high + 1.0, -d * 0.2], [w * 0.36, high + 1.35, -d * 0.2]], 0.1, 8, IRON); b.at([w * 0.38, high + 1.4, -d * 0.2], 0, () => b.lathe([[0.2, 0], [0.03, 0.2], [0, 0.2]], 9, IRON));
+    // The mast it came with, its yard, a rag of flag for the wind.
+    const mx = -w * 0.5 - 0.35, top = [4.6, 5.4, 4][k]; balk(b, [mx, 0, 0.2], [mx + 0.12, top, 0.2], 0.13, 0.13, WOOD); balk(b, [mx - 0.8, top - 1.1, 0.2], [mx + 1.2, top - 0.95, 0.2], 0.08, 0.08, WOOD); rope(b, [mx + 0.12, top - 0.1, 0.2], [w * 0.55, high, 0.4], 0.12, 0.016);
+    b.sheet((u, v) => [mx + 0.14 + u * 1.25, top - 0.12 - v * 0.55 * (1 - 0.55 * u) - 0.16 * u, 0.2 + 0.1 * Math.sin(u * 5)], 6, 3, 0.012, { color: [0xa83a2c, 0xd9a441, 0xe6dccb][k], kind: 'cloth', wear: 0.35, ghost: true }, { color: [0x8f3026, 0xb98a36, 0xc9bfae][k], kind: 'cloth', wear: 0.35, ghost: true });
+  });
+}
 export function vases(b: Builder): void {
   // The house of the new door. The old one is still up there, its sill at the height of a deck, its ladder against the wall.
   salted(b, { bodies: [{ w: 6.4, h: 5.4, d: 5.2, at: [0, 0, -2.6], round: 0.36, batter: 0.24, parapet: [0.45, 0.36], worn: 1 }, { w: 3.2, h: 3.6, d: 3.8, at: [4.4, 0, -3], round: 0.32, batter: 0.2, parapet: [0.3, 0.32] }], holes: [{ flat: archway(0.98, 1.98, 0, 0, 0.32), deep: 0.36, flare: 0.1, frame: [0.14, 0.05], at: [1.3, 0.1, 0] }, { flat: archway(0.86, 1.8, 0, 0, 0.3), deep: 0.34, flare: 0.15, at: [-1.5, 2.45, 0] }, { flat: rect(0.72, 0.85, 0, 0.42, 0.06), deep: 0.28, flare: 0.3, at: [1.4, 3, 0] }, { flat: rect(0.7, 0.8, 0, 0.4, 0.06), deep: 0.28, flare: 0.3, at: [4.5, 1.7, -1.1] }, ...REAR(6.4, 5.2, 2.7)], look: { color: H.lemon, kind: 'plaster', wear: 0.22 }, reveal: { color: 0xd8b088 }, chips: 9, scars: [{ at: [-2.5, 3.7, 0], size: 0.9 }, { at: [2.7, 2.6, 0], size: 0.7 }, { at: [0, 1.3, 0], size: 0.8 }] });
@@ -87,7 +99,7 @@ export function vases(b: Builder): void {
   b.at([0.2, 0, 0.9], 0, () => { b.box(1.7, 0.07, 0.4, { ...WOOD, bevel: 0.012 }); }); b.at([5.2, 0, 0.1], 0.2, () => barrel(b, 0.8, 0.3)); b.at([4.4, 3.36, -2], 0, () => pot(b, 0.3, 0.45, 0xb8694a, 'agave'));
   washing(b, [3.1, 4.4, 0.3], [6.4, 3.9, -0.6], [0xe6dccb, 0x7d9db5, 0x8f3026], 0.2); balk(b, [6.4, 0, -0.6], [6.4, 4, -0.6], 0.12, 0.12, WOOD);
   main(b, [[-3.6, 0.35, -5.8], [-3.6, 0.35, 0.5], [-3.6, -0.4, 0.5]], 0.18);
-  yard(b, 6.4, 5.2, 2.7, 0); b.at([5, 0, -5.2], 0.3 + Math.PI, () => drift(b, 4, 1.8, 0.7, 5)); b.at([3.4, 0, 0.1], 0.2, () => drift(b, 2, 0.9, 0.3, 7));
+  yard(b, 6.4, 5.2, 2.7, 0); crown(b, 0.9, -3.3, 5.4, 0); b.at([5, 0, -5.2], 0.3 + Math.PI, () => drift(b, 4, 1.8, 0.7, 5)); b.at([3.4, 0, 0.1], 0.2, () => drift(b, 2, 0.9, 0.3, 7));
 }
 /** Those around it: `k` tells which. A window, a high door, a ladder or a stair, a roof one dries fish of glass on. */
 export function lowHouse(b: Builder, k: number): void {
@@ -98,7 +110,7 @@ export function lowHouse(b: Builder, k: number): void {
   for (let n = 0; n < 11; n++) b.at([-w * 0.2 + 0.9 + n * 0.24, 2.1 - n * 0.2, 0.42], 0, () => b.box(0.27, 0.05, 0.75, { ...WOOD, color: tinted(b, 0x8a5e3e, 0.12), bevel: 0.008 })); for (const s of [-0.36, 0.36]) balk(b, [-w * 0.2 + 0.7, 2.3, 0.42 + s], [-w * 0.2 + 3.5, 0, 0.42 + s], 0.08, 0.2, WOOD);
   b.at([-w * 0.2 + 0.62, 4.3, 0.02], 0, () => { bar(b, [0, 0.12, -0.1], [0, 0.12, 0.42], 0.05, IRON); b.at([0, 0.1, 0.4], 0, () => shipLamp(b, 1.1, 1, 6)); });
   curtain(b, [-w * 0.45, h + 1.2, -0.4], [w * 0.45, h + 1.1, -0.5], 1.3, { mesh: 0.34 }); for (const x of [-0.45, 0.45]) balk(b, [w * x, h - 0.4, -0.45], [w * x, h + 1.25, -0.45], 0.1, 0.1, WOOD);
-  for (const x of [-w * 0.45, w * 0.42]) b.at([x, 0, 0.6], b.random(), () => (b.random() < 0.5 ? jar(b, 0.6, H.jar) : barrel(b, 0.7, 0.27))); yard(b, w, d, 2.5, k); b.at([w / 2, 0, -d / 2], Math.PI / 2, () => drift(b, d, 1.4, 0.4, k * 3));
+  for (const x of [-w * 0.45, w * 0.42]) b.at([x, 0, 0.6], b.random(), () => (b.random() < 0.5 ? jar(b, 0.6, H.jar) : barrel(b, 0.7, 0.27))); yard(b, w, d, 2.5, k); crown(b, k === 2 ? -1.4 : 0.35, k === 2 ? -3.1 : -d * 0.6, k === 2 ? 6.2 : h, k); b.at([w / 2, 0, -d / 2], Math.PI / 2, () => drift(b, d, 1.4, 0.4, k * 3));
 }
 
 // --- The boats that stayed ----------------------------------------------------------------------------------------
@@ -120,7 +132,7 @@ export function wreck(b: Builder, k: number): void {
       plate(b, hull, { strakes: 10, each: 2.6, paint: (u) => (u > 0.84 ? 0xe0d6c4 : u > 0.5 ? 0x5d86a0 : 0xa84a34), weeps: [3, 6, 10].map((x) => ({ x, y: 2.9, wide: 0.3, long: 2, much: 0.8 })), wear: 0.4, fine: 0.8 }); liner(b, hull, 0, 1, { color: 0x3a2a22, kind: 'wood' });
       for (const side of [1, -1] as const) b.tube(gunwale(hull, 0, 1, side, 0.05, 0, 24), 0.09, 6, { ...WOOD, ghost: true });
       b.sheet((u, v) => { const p = hull.at(0.04 + 0.92 * v, 1); return [p[0], p[1] - 0.35, (u * 2 - 1) * (p[2] - 0.05)]; }, 3, 12, 0.06, { color: 0x9a7a5c, kind: 'wood', wear: 0.45 });
-      b.at([8.6, 3, 0], 0, () => { b.box(3, 2.2, 2.5, { color: 0xe6dccb, kind: 'wood', wear: 0.35, bevel: 0.04 }, 0.25); b.at([0, 2.2, 0], 0, () => b.box(3.5, 0.14, 3, { color: 0xb5533c, kind: 'metal', wear: 0.4, bevel: 0.03 }, 0.25)); for (const [x, z, yaw] of [[0, 1.27, 0], [-1.52, 0, -Math.PI / 2], [0, -1.27, Math.PI]]) b.at([x, 1.05, z], yaw, () => { sash(b, 0.8, 0.75, { lit: 1, frame: 0x6b4128 }); b.lamp([0, 0.4, 0.8], 4.5, 0.7); }); b.tube([[0.9, 2.3, 0.5], [0.9, 3.4, 0.5]], 0.09, 7, IRON); });
+      b.at([8.6, 3, 0], 0, () => { b.box(3, 2.2, 2.5, { color: 0xe6dccb, kind: 'wood', wear: 0.04, bevel: 0.04 }, 0.25); b.at([0, 2.2, 0], 0, () => b.box(3.5, 0.14, 3, { color: 0xb5533c, kind: 'metal', wear: 0.4, bevel: 0.03 }, 0.25)); for (const [x, z, yaw] of [[0, 1.27, 0], [-1.52, 0, -Math.PI / 2], [0, -1.27, Math.PI]]) b.at([x, 1.05, z], yaw, () => { sash(b, 0.8, 0.75, { lit: 1, frame: 0x6b4128 }); b.lamp([0, 0.4, 0.8], 4.5, 0.7); }); b.tube([[0.9, 2.3, 0.5], [0.9, 3.4, 0.5]], 0.09, 7, IRON); });
       balk(b, [4.6, 2.6, 0], [4.7, 8.4, 0], 0.2, 0.2, WOOD); balk(b, [4.7, 4, 0], [7.6, 6.6, 0], 0.12, 0.12, WOOD); rope(b, [4.7, 8.2, 0], [0.3, 4.3, 0], 0.2, 0.02); rope(b, [4.7, 8.2, 0], [11.8, 3.6, 0], 0.4, 0.02); washing(b, [4.7, 5.4, 0.1], [8, 5.4, 0.1], [0xe6dccb, 0x8f3026, 0x7d9db5], 0.25); b.at([2.2, 3.5, 0.3], 0, () => agave(b, 0.5));
     }, 0.1);
     for (const [x, s] of [[-2.6, 1], [1.8, 1], [-1.6, -1], [2.4, -1]]) balk(b, [x + 0.3, -0.2, s * 3.6], [x, 2.1, s * 2.05], 0.18, 0.18, WOOD);

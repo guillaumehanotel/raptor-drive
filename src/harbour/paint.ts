@@ -42,6 +42,38 @@ export function tame(material: THREE.Material, name: string): void {
   material.customProgramCacheKey = () => `jpl-${name}-harbour`;
 }
 
+/** What stands on the floor and what hangs over it, drawn once from above: red, the shade at the foot of things; green, the pools of light under the lamps. `uTouchAt`: its corner in the world, its sizes. */
+const underfoot = { uTouch: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) as THREE.Texture }, uTouchAt: { value: new THREE.Vector4(0, 0, 1, 1) } };
+underfoot.uTouch.value.needsUpdate = true;
+const TOUCH = 0.09;
+/** `x`, `z`, `wide`, `long`: the square, in the frame of the town. `level`: its floor. */
+export function touchdown({ x, z, wide, long }: { x: number; z: number; wide: number; long: number }, meshes: readonly THREE.Mesh[], frame: THREE.Matrix4, lamps: readonly Flame[], level: (x: number, z: number) => number, origin: THREE.Vector3): void {
+  const w = Math.round(wide / TOUCH), h = Math.round(long / TOUCH), hard = new Float32Array(w * h), pools = new Float32Array(w * h), floors = new Map<number, number>(), v = new THREE.Vector3(), to = new THREE.Matrix4();
+  const floor = (px: number, pz: number): number => { const i = Math.round(px / 0.4), j = Math.round(pz / 0.4), name = i * 4096 + j; let y = floors.get(name); if (y === undefined) floors.set(name, y = level(i * 0.4, j * 0.4)); return y; };
+  for (const mesh of meshes) {
+    const { attributes: { position, traits }, index } = mesh.geometry, low = new Uint8Array(position.count), at = new Float32Array(position.count * 2); to.multiplyMatrices(frame, mesh.matrixWorld);
+    // Sand lies on the floor, it does not stand on it.
+    for (let k = 0; k < position.count; k++) { v.fromBufferAttribute(position, k).applyMatrix4(to); at[k * 2] = (v.x - x) / TOUCH; at[k * 2 + 1] = (v.z - z) / TOUCH; const up = v.y - floor(v.x, v.z); low[k] = +(up > -0.25 && up < 0.24 && !(traits && Math.round(traits.getX(k) * 16) === 14)); }
+    if (index) for (let k = 0; k < index.count; k++) {
+      const a = index.getX(k), c = index.getX(k % 3 === 2 ? k - 2 : k + 1); if (!low[a] || !low[c]) continue;
+      const dx = at[c * 2] - at[a * 2], dz = at[c * 2 + 1] - at[a * 2 + 1], n = Math.min(60, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)))) + 1;
+      for (let q = 0; q <= n; q++) { const i = Math.floor(at[a * 2] + (dx * q) / n), j = Math.floor(at[a * 2 + 1] + (dz * q) / n); if (i > 1 && j > 1 && i < w - 2 && j < h - 2) hard[j * w + i] = 1; }
+    }
+  }
+  const soft = (from: Float32Array, r: number): Float32Array => { let one = from; for (const [step, count, line, lines] of [[1, w, w, h], [w, h, 1, w], [1, w, w, h], [w, h, 1, w]]) { const next = new Float32Array(one.length); for (let l = 0; l < lines; l++) { let sum = 0; const own = l * line; for (let k = -r; k < count; k++) { if (k + r < count) sum += one[own + (k + r) * step]; if (k - r - 1 >= 0) sum -= one[own + (k - r - 1) * step]; if (k >= 0) next[own + k * step] = sum / (2 * r + 1); } } one = next; } return one; };
+  const near = soft(hard, 1), wideShade = soft(hard, 7);
+  for (const { x: lx, y, z: lz } of lamps) {
+    const up = y - floor(lx, lz); if (up < 0.4 || up > 5.5) continue;
+    const r = 0.4 + 0.3 * up, power = 1 / (1 + 0.2 * up * up), ci = (lx - x) / TOUCH, cj = (lz - z) / TOUCH, reach = (2.2 * r) / TOUCH;
+    for (let j = Math.max(1, Math.floor(cj - reach)); j < Math.min(h - 1, cj + reach); j++) for (let i = Math.max(1, Math.floor(ci - reach)); i < Math.min(w - 1, ci + reach); i++) pools[j * w + i] += power * Math.exp(-(((i - ci) ** 2 + (j - cj) ** 2) * TOUCH * TOUCH) / (r * r));
+  }
+  const data = new Uint8Array(w * h * 2); for (let k = 0; k < w * h; k++) { data[k * 2] = 255 * Math.min(1, 0.5 * near[k] + 3.6 * wideShade[k]); data[k * 2 + 1] = 255 * (1 - Math.exp(-0.7 * pools[k])); }
+  // Nothing is said beyond its edges.
+  for (let i = 0; i < w; i++) for (const j of [0, h - 1]) data.fill(0, (j * w + i) * 2, (j * w + i) * 2 + 2); for (let j = 0; j < h; j++) for (const i of [0, w - 1]) data.fill(0, (j * w + i) * 2, (j * w + i) * 2 + 2);
+  const map = new THREE.DataTexture(data, w, h, THREE.RGFormat); map.minFilter = map.magFilter = THREE.LinearFilter; map.unpackAlignment = 1; map.needsUpdate = true;
+  underfoot.uTouch.value.dispose(); underfoot.uTouch.value = map; underfoot.uTouchAt.value.set(x + origin.x, z + origin.z, wide, long);
+}
+
 const pictures = new Map<string, THREE.Texture>();
 /** One of the pictures of tools/art/harbour-grounds.mjs. It says nothing until it is there. */
 function picture(name: string): THREE.IUniform<THREE.Texture> {
@@ -60,15 +92,17 @@ function floor(mood: Mood, name: string, pictured: string, head: string, paint: 
   material.defines!.LAMPLIT = 1;
   material.onBeforeCompile = (shader) => {
     link(shader, mood);
-    Object.assign(shader.uniforms, shine, { uForm: picture(`${pictured}.form`), uTone: picture(`${pictured}.tone`) });
+    Object.assign(shader.uniforms, shine, underfoot, { uForm: picture(`${pictured}.form`), uTone: picture(`${pictured}.tone`) });
     shader.vertexShader = `attribute vec4 lay;\nattribute vec4 set;\nvarying vec4 vLay;\nvarying vec4 vSet;\nvarying vec3 vFloor;\nvarying float vCloud;\n${CLOUD_SHADE_GLSL}\n${shader.vertexShader}`
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vLay = lay; vSet = set;\n vFloor = (modelMatrix * vec4(position, 1.0)).xyz;\n vCloud = cloudShade(vFloor.xz);');
-    shader.fragmentShader = dimSun(`varying vec4 vLay;\nvarying vec4 vSet;\nvarying vec3 vFloor;\nvarying float vCloud;\nuniform sampler2D uNoise, uForm, uTone;\nuniform vec4 uGlints[${GLINTS}];\nuniform vec3 uSand;\n${head}\n${shader.fragmentShader}`
+    shader.fragmentShader = dimSun(`varying vec4 vLay;\nvarying vec4 vSet;\nvarying vec3 vFloor;\nvarying float vCloud;\nuniform sampler2D uNoise, uForm, uTone;\nuniform vec4 uGlints[${GLINTS}];\nuniform vec3 uSand;\nuniform sampler2D uTouch;\nuniform vec4 uTouchAt;\n${head}\n${shader.fragmentShader}`
       .replace('#include <alphatest_fragment>', `
         vec3 paint = vec3(0.5), lean = vec3(0.0); float rough = 0.95, shut = 1.0, gloss = 0.0;
         vec4 broad = texture2D(uNoise, vFloor.xz * 0.027), fine = texture2D(uNoise, vFloor.xz * 0.21), wide = texture2D(uNoise, vFloor.zx * 0.0071 + 0.3);
         float floorAway = length(vViewPosition);
+        vec2 touch = texture2D(uTouch, clamp((vFloor.xz - uTouchAt.xy) / uTouchAt.zw, 0.0, 1.0)).rg;
         ${paint}
+        paint *= mix(vec3(1.0), vec3(0.24, 0.17, 0.2), touch.r);
         diffuseColor.rgb = paint;
         #include <alphatest_fragment>`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(rough, 0.12, 1.0);')
@@ -79,6 +113,7 @@ function floor(mood: Mood, name: string, pictured: string, head: string, paint: 
     receiveVolume(shader, mood);
     shader.fragmentShader = shader.fragmentShader.replaceAll('vec3(1.0, 0.44, 0.12)', AMBER).replace('#include <opaque_fragment>', `
       outgoingLight += diffuseColor.rgb * ${BOUNCE} * max(0.0, uPower - 0.22) * (1.0 - around.z) * 0.8;
+      outgoingLight += diffuseColor.rgb * ${AMBER} * touch.g * 0.95 * max(0.0, uPower - 0.22);
       if (gloss > 0.01) {
         vec3 seen = normalize(cameraPosition - vFloor); float glance = pow(1.0 - clamp(dot(seen, floorUp), 0.0, 1.0), 5.0);
         // The sky lies on what is polished, and each lamp leaves a long streak there.
@@ -120,13 +155,26 @@ export const pavingMaterial = (mood: Mood) => floor(mood, 'paving', 'flags', '',
   rough = mix(0.95, mix(0.56, 0.3, polish) + 0.16 * (fine.g - 0.5) + 0.12 * (tone.g - 0.5), body);
   // Salt comes over the edges and settles in what is low.
   float cover = smoothstep(form.z - 0.1, form.z + 0.16, vLay.x * 1.5 - 0.28 + 0.4 * (fine.g - 0.5) + 0.25 * (broad.r - 0.5));
-  paint = mix(paint, uSand * (0.86 + 0.24 * fine.g) * mix(vec3(1.0, 0.94, 0.93), vec3(1.0), broad.g), cover);
+  paint = mix(paint, uSand * (0.78 + 0.32 * fine.g) * (1.0 + 0.5 * (texture2D(uNoise, vFloor.xz * 0.83).g - 0.5) * (1.0 - smoothstep(16.0, 34.0, floorAway))) * mix(vec3(0.97, 0.92, 0.91), vec3(1.0), broad.g), cover);
   lean *= 1.0 - 0.75 * cover; gloss *= 1.0 - cover; rough = mix(rough, 1.0, cover); shut = mix(shut, 1.0, cover);
   paint *= 1.0 - 0.35 * vLay.w * (1.0 - cover);
 `);
 
+/** Soles in the salt, in pairs, mostly along the street: how deep, 0 to 1. `much`: how many have gone by. */
+const SOLES = `float soles(vec2 at, float much) {
+  float deep = 0.0;
+  for (int lot = 0; lot < 2; lot++) {
+    vec2 q = at * 1.45 + float(lot) * vec2(17.3, 9.1), id = floor(q), dice = fract(sin(vec2(dot(id, vec2(127.1, 311.7)), dot(id, vec2(269.5, 183.3)))) * 43758.5453);
+    if (dice.x > much) continue;
+    float turn = (dice.y - 0.5) * 2.4 + float(lot) * 3.0, c = cos(turn), s = sin(turn);
+    vec2 p = ((fract(q) - 0.5 - 0.3 * (dice - 0.5)) / 1.45) * mat2(c, -s, s, c); p.y -= 0.13 * sign(p.x); p.x = abs(p.x) - 0.08;
+    float sole = length(vec2(p.x / 0.05, (p.y - 0.025) / 0.075)), heel = length(vec2(p.x / 0.04, (p.y + 0.085) / 0.04));
+    deep = max(deep, smoothstep(1.15, 0.7, min(sole, heel)));
+  }
+  return deep;
+}`;
 /** The bed of the sea. `lay`: plates of dry salt, damp, trodden earth, ruts of wheels. `set`: x how much it is there at all, y fresh salt blown in, z and w the way of the ruts. */
-export const saltMaterial = (mood: Mood) => floor(mood, 'salt', 'salt', '', `
+export const saltMaterial = (mood: Mood) => floor(mood, 'salt', 'salt', SOLES, `
   if (vSet.x < 0.5 + 0.5 * (fine.g - 0.5)) discard;
   // Two lots of plates, larger and smaller, that meet along a line.
   float lot = texture2D(uNoise, vFloor.xz * 0.011 + 0.45).r - 0.5; bool small = lot > 0.0;
@@ -136,7 +184,8 @@ export const saltMaterial = (mood: Mood) => floor(mood, 'salt', 'salt', '', `
   vec3 form = textureGrad(uForm, at, turn * dx * size, turn * dy * size).rgb, tone = textureGrad(uTone, at, turn * dx * size, turn * dy * size).rgb;
   vec2 slope = (form.xy * 2.0 - 1.004) * turn;
   float plates = clamp(vLay.x, 0.0, 1.0), damp = smoothstep(0.35, 0.65, vLay.y + 0.35 * (broad.r - 0.5) + 0.2 * (fine.g - 0.5)), trod = smoothstep(0.25, 0.7, vLay.z + 0.3 * (fine.g - 0.5) + 0.25 * (broad.g - 0.5)), rut = vLay.w, blown = smoothstep(0.35, 0.7, vSet.y + 0.3 * (fine.g - 0.5));
-  plates *= (1.0 - 0.85 * trod) * (1.0 - 0.9 * blown) * (1.0 - rut);
+  plates *= (1.0 - 0.7 * trod) * (1.0 - 0.52 * blown) * (1.0 - rut);
+  float grain = texture2D(uNoise, vFloor.xz * 0.83).g, crumb = texture2D(uNoise, vFloor.zx * 0.47 + 0.13).g, seen = 1.0 - smoothstep(16.0, 34.0, floorAway);
   float open = tone.b * smoothstep(0.12, 0.5, plates), curl = max(0.0, form.z - 0.56) * 2.4 * plates;
   vec3 dry = mix(vec3(0.74, 0.655, 0.6), vec3(0.86, 0.8, 0.75), tone.g) * (0.72 + 0.56 * tone.r) * (0.86 + 0.28 * broad.g);
   vec3 wet = vec3(0.36, 0.28, 0.285) * (0.66 + 0.7 * tone.r) * (0.85 + 0.3 * broad.g), earth = mix(vec3(0.5, 0.33, 0.21), vec3(0.62, 0.45, 0.32), fine.g) * (0.8 + 0.4 * broad.r);
@@ -145,11 +194,15 @@ export const saltMaterial = (mood: Mood) => floor(mood, 'salt', 'salt', '', `
   paint = mix(paint, vec3(0.9, 0.85, 0.81), clamp(curl * 1.5, 0.0, 0.8));
   paint = mix(paint, earth, trod * 0.78);
   paint = mix(paint, mix(vec3(0.2, 0.13, 0.115), vec3(0.33, 0.24, 0.23), broad.r), open * (0.85 - 0.45 * blown));
-  paint = mix(paint, uSand * (0.88 + 0.22 * fine.g), blown);
+  paint = mix(paint, uSand * (0.78 + 0.32 * fine.g) * mix(vec3(0.95, 0.9, 0.9), vec3(1.03, 1.01, 0.99), broad.g), blown * (1.0 - 0.55 * open));
+  // It is never a sheet: coarse grains, crumbs of crust, what soles have packed.
+  float rubble = smoothstep(0.6, 0.72, crumb) * seen, step1 = soles(vFloor.xz, vSet.y > 0.15 ? 0.75 * smoothstep(0.08, 0.4, vLay.z) : 0.0) * (1.0 - smoothstep(9.0, 18.0, floorAway));
+  paint *= 1.0 + 0.55 * (grain - 0.5) * seen; paint = mix(paint, paint * 1.12 + 0.02, rubble); paint *= 1.0 - 0.27 * step1;
   paint *= 1.0 - 0.34 * smoothstep(0.3, 0.8, rut) + 0.12 * smoothstep(0.05, 0.25, rut) * (1.0 - smoothstep(0.25, 0.5, rut));
   float ripple = sin(dot(vFloor.xz, vec2(4.1, 7.3)) + 5.0 * broad.r + 2.0 * fine.r), tread = sin(dot(vFloor.xz, vSet.zw) * 34.0) * smoothstep(0.45, 0.8, rut);
   lean = vec3(slope.x, 0.0, slope.y) * (1.25 * max(plates, 0.12)) + vec3(0.49, 0.0, 0.87) * ripple * 0.1 * blown * (1.0 - smoothstep(14.0, 30.0, floorAway)) + vec3(vSet.z, 0.0, vSet.w) * tread * 0.22 * (1.0 - smoothstep(9.0, 20.0, floorAway));
   lean += vec3(broad.g - 0.5, 0.0, texture2D(uNoise, vFloor.zx * 0.19 + 0.2).g - 0.5) * 0.24;
+  lean += vec3(grain - 0.5, 0.0, texture2D(uNoise, vFloor.zx * 0.83 + 0.4).g - 0.5) * 0.55 * seen;
   shut = 1.0 - 0.6 * open; gloss = damp * 0.75 * (1.0 - trod) * (1.0 - blown) * (1.0 - open) * (1.0 - clamp(curl, 0.0, 1.0));
   rough = mix(0.96, 0.4 + 0.2 * fine.g, gloss);
 `);

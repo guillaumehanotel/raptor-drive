@@ -223,8 +223,8 @@ export const smoothClay = (b: Builder, shape: Shape, tone: Tone, cell: number) =
 
 const KINDS = ['plaster', 'metal', 'wood', 'glass', 'stone', 'cloth', 'lamp', 'plain', 'water', 'brick', 'paving', 'copper', 'terracotta', 'rock', 'sand', 'straw'];
 /** A surface worked out point by point, seen from one side only (where du × dv points): sharp wherever it bends by more than `crease` (cosine). `null`: no surface there. */
-export function relief(b: Builder, nu: number, nv: number, at: (i: number, j: number) => { p: P3; color: number; open?: number }, { kind = 'rock' as NonNullable<Look['kind']>, crease = 0.8, wear = 0, solid = true } = {}): void {
-  const step = b.far ? 2 : 1, us = Array.from({ length: Math.ceil(nu / step) + 1 }, (_, k) => Math.min(nu, k * step)), vs = Array.from({ length: Math.ceil(nv / step) + 1 }, (_, k) => Math.min(nv, k * step)), w = us.length, pts = vs.flatMap((j) => us.map((i) => at(i, j)));
+export function relief(b: Builder, nu: number, nv: number, at: (i: number, j: number) => { p: P3; color: number; open?: number }, { kind = 'rock' as NonNullable<Look['kind']>, crease = 0.8, wear = 0, solid = true, /** Rows and columns taken: one in two in the far model, unless `at` already thins them out itself. */ step = b.far ? 2 : 1 } = {}): void {
+  const us = Array.from({ length: Math.ceil(nu / step) + 1 }, (_, k) => Math.min(nu, k * step)), vs = Array.from({ length: Math.ceil(nv / step) + 1 }, (_, k) => Math.min(nv, k * step)), w = us.length, pts = vs.flatMap((j) => us.map((i) => at(i, j)));
   const flat: number[][] = [], soft = pts.map(() => [0, 0, 0]), quads: number[][] = [], tone = new THREE.Color();
   for (let j = 0; j + 1 < vs.length; j++) for (let i = 0; i + 1 < w; i++) {
     const q = [j * w + i, j * w + i + 1, (j + 1) * w + i + 1, (j + 1) * w + i], [a, c, d, e] = q.map((k) => pts[k].p), x1 = d[0] - a[0], y1 = d[1] - a[1], z1 = d[2] - a[2], x2 = e[0] - c[0], y2 = e[1] - c[1], z2 = e[2] - c[2], n = [y1 * z2 - z1 * y2, z1 * x2 - x1 * z2, x1 * y2 - y1 * x2], l = Math.hypot(...n);

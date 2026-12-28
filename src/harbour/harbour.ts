@@ -10,9 +10,9 @@ import { paced, rows } from '../architecture/pace';
 import { Model } from '../architecture/model';
 import { Ensemble, fetchAll, fetchModel } from '../quarter/ensemble';
 import type { Dweller } from '../quarter/house';
-import { BACK_FOLK, CORNER_FOLK, FLANK_FOLK, CRANE_FOLK, FRONT_FOLK, LANE_A_FOLK, LANE_B_FOLK, SCHOOL_FOLK, VASES_FOLK, WINCH_FOLK } from './folk';
+import { BACK_FOLK, BOAT_FOLK, CORNER_FOLK, FLANK_FOLK, CRANE_FOLK, FRONT_FOLK, LANE_A_FOLK, LANE_B_FOLK, SCHOOL_FOLK, VASES_FOLK, WINCH_FOLK } from './folk';
 import { LOW_HOUSES, quayEdge, shelfEdge, WRECKS, aboard, bedLevel, CARGO, CRANE, FLOOR, floorAt, LANE, SOUTH, LANDING, LIGHT, paved, QUAY, ROAD, roadLevel, TRACKS, trodden, WAY, GATE, SCHOOL, VASES } from './plan';
-import { berth, flames, Glints, halos, pavingMaterial, saltMaterial, tame, type Flame } from './paint';
+import { berth, flames, Glints, halos, pavingMaterial, saltMaterial, tame, touchdown, type Flame } from './paint';
 
 /** A part drawn in one piece, from one file. */
 const AWAY = { sharp: false, reach: 14 }, WHOLE = { reach: 14 }, UP = new THREE.Vector3(0, 1, 0);
@@ -20,6 +20,9 @@ const AWAY = { sharp: false, reach: 14 }, WHOLE = { reach: 14 }, UP = new THREE.
 export const SPOTS = {
   office: { x: -6.9, z: -5.2, yaw: 0 }, winch: { x: -6.5, z: -4.5, yaw: 0.95 }, planted: { x: -5.3, z: 2.5, yaw: -0.16 }, front: { x: -5.1, z: -18.6, yaw: Math.PI / 2 - 0.07 }, back: { x: -12.6, z: -22.4, yaw: Math.PI / 2 - 0.18 },
 } as const;
+
+/** The square of the winch and of the market, m. */
+const MARKET = { x: -20, z: -34, wide: 25, long: 42 };
 
 /** The road: stones to the edges, salt that laps over them, a band polished by feet in the middle. Its skirt goes under the ground on both sides. */
 function roadFloor(): THREE.BufferGeometry {
@@ -53,8 +56,8 @@ async function saltFloor(): Promise<THREE.BufferGeometry> {
   await rows(n + 1, (j) => { for (let i = 0; i <= n; i++) {
     const x = mx + spread(i), z = mz + spread(j), far = Math.hypot(x, z), e = 0.4, y = bedLevel(x, z), nx = (bedLevel(x - e, z) - bedLevel(x + e, z)) / (2 * e), nz = (bedLevel(x, z - e) - bedLevel(x, z + e)) / (2 * e), l = Math.hypot(nx, 1, nz), quay = quayEdge(x, z), low = fbm(x * 0.045, z * 0.045, 3, 17), wind = fbm(x * 0.09 + z * 0.05, z * 0.03, 2, 29);
     let foot = 0; for (const [, wx, wz, , size] of WRECKS) foot = Math.max(foot, 1 - smoothstep(2.4 * size, 5.5 * size, Math.hypot(x - wx, z - wz)));
-    const trod = Math.max(trodden(x, z), quay < 0 ? 0.62 * smoothstep(0.35, -0.1, fbm(x * 0.16, z * 0.16, 2, 41)) * (z < 6 ? 1 : 0.6) : 0), steep = 1 - smoothstep(0.86, 0.97, 1 / l);
-    const plates = (quay < 1.5 ? 0.16 : 1) * (1 - 0.7 * foot) * (1 - steep) * (1 - 0.8 * smoothstep(2, 0, shelfEdge(x, z)) * 0.4), damp = quay < 3 ? 0 : smoothstep(-0.02, 0.3, low) * (1 - foot), blown = Math.max(quay < 0 ? 0.55 : 0, 0.75 * foot, smoothstep(0.12, 0.4, wind) * 0.9, quay < 4 ? 0.8 * smoothstep(4, 0.5, quay) : 0, steep);
+    const trod = Math.max(trodden(x, z), quay < 0 ? 0.62 * smoothstep(3, 5.5, Math.hypot(x - SPOTS.planted.x, z - SPOTS.planted.z)) * smoothstep(0.35, -0.1, fbm(x * 0.16, z * 0.16, 2, 41)) * (z < 6 ? 1 : 0.6) : 0), steep = 1 - smoothstep(0.86, 0.97, 1 / l);
+    const plates = (quay < 1.5 ? 0.6 : 1) * (1 - 0.7 * foot) * (1 - steep) * (1 - 0.8 * smoothstep(2, 0, shelfEdge(x, z)) * 0.4), damp = quay < 3 ? 0 : smoothstep(-0.02, 0.3, low) * (1 - foot), blown = Math.max(quay < 0 ? 0.42 : 0, 0.75 * foot, smoothstep(0.12, 0.4, wind) * 0.9, quay < 4 ? 0.8 * smoothstep(4, 0.5, quay) : 0, steep);
     own.point([x, y, z], [nx / l, 1 / l, nz / l], [plates, damp, trod, 0], [1 - smoothstep(FLOOR - 9, FLOOR - 1, far), blown * (1 - 0.75 * trod), 1, 0]);
     if (i && j && far < FLOOR + 3) { const p = j * (n + 1) + i, q = p - n - 1; own.index.push(q - 1, p - 1, q, q, p - 1, p); }
   } });
@@ -125,6 +128,7 @@ export class Harbour extends Ensemble {
     ]);
     self.settle(FLANK_FOLK, { x: ship.x, y: ship.y, z: ship.z }, CARGO.yaw); self.settle(WINCH_FOLK, { x: winch.x, y: QUAY, z: winch.z }, winch.yaw); self.settle(CORNER_FOLK, { x: office.x, y: QUAY, z: office.z }, office.yaw);
     self.people(CRANE_FOLK, CRANE.x, CRANE.z, CRANE.yaw, bedLevel(CRANE.x, CRANE.z)); self.people(SCHOOL_FOLK, SCHOOL.x, SCHOOL.z, SCHOOL.yaw, 0.85); self.people(VASES_FOLK, VASES.x, VASES.z, VASES.yaw, bedLevel(VASES.x, VASES.z)); self.people(LANE_A_FOLK, LANE.a.x, LANE.a.z, LANE.a.yaw, 0.12); self.people(LANE_B_FOLK, LANE.b.x, LANE.b.z, LANE.b.yaw, 0.12); self.people(FRONT_FOLK, front.x, front.z, front.yaw); self.people(BACK_FOLK, back.x, back.z, back.yaw);
+    for (const one of BOAT_FOLK) self.people([{ ...one, at: [0, 0, 0] }], one.at[0], one.at[2], 0, bedLevel(one.at[0], one.at[2]));
     self.passers();
     return self;
   }
@@ -206,6 +210,9 @@ export class Harbour extends Ensemble {
     for (const [{ solid }, places] of this.sown) for (const place of places) flames(solid, place, this.flames);
     const stem = new THREE.Vector3(CARGO.x, CARGO.keel, CARGO.z).applyMatrix4(this.group.matrixWorld), way = new THREE.Vector3(Math.cos(CARGO.yaw), 0, -Math.sin(CARGO.yaw)).transformDirection(this.group.matrixWorld);
     berth(stem.x, stem.y, stem.z, Math.atan2(-way.z, way.x));
+    // At the foot of all that stands in the market, and under its lamps.
+    const stalls = this.parts.filter(({ name }) => /market|winch|office/.test(name)).flatMap(({ group }) => group.children as THREE.Mesh[]).filter(({ geometry }) => geometry.index);
+    touchdown(MARKET, stalls, back, this.flames, (x, z) => floorAt(x, z) ?? bedLevel(x, z), origin);
     this.sown.length = 0; this.group.add(halos(this.flames, this.mood)); this.glints = new Glints(this.flames.map((one) => ({ ...one, x: one.x + origin.x, y: one.y + origin.y, z: one.z + origin.z })));
     await this.bake((x, z) => floorAt(x, z) ?? bedLevel(x, z), 0.4);
   }
