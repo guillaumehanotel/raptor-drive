@@ -175,6 +175,8 @@ async function open(step) {
     await wait(1500);
   }
   await page.addStyleTag({ content: '#panel, #lab-panel, aside { visibility: hidden }' });
+  // The mouse is taken before he is set down: this click fires too, and there are rings to catch down there.
+  await page.mouse.click(px = 640, py = 360); await wait(700);
   await page.evaluate((at) => {
     if (!at) return;
     const { stage, canton } = __lab, { spot } = canton.sites.near('barrage').seen, turn = -1.41515;
@@ -182,7 +184,6 @@ async function open(step) {
     if (at.walk) { const [x, y, z, h] = at.walk, p = spot(x, y, z); stage.putPete(p[0], p[2], turn + h, p[1]); }
   }, step?.at);
   await wait(1800);
-  await page.mouse.click(px = 640, py = 360); await wait(300);
 }
 
 let failed = '';
