@@ -43,7 +43,14 @@ const dough = (k: number) => (b: Builder): void => {
   const look: Look = { color: 0xf1e2bd, kind: 'plain', wear: 0.02, ghost: true };
   if (k === 0) b.clay(fuse(0.06, ellipsoid(0.17, 0.1, 0.17).at(0, 0.03, 0), ellipsoid(0.1, 0.09, 0.1).at(0.07, 0.09, 0.03), ellipsoid(0.08, 0.07, 0.08).at(-0.08, 0.08, 0.05), ellipsoid(0.05, 0.16, 0.045).at(0.15, -0.1, 0.05), ellipsoid(0.045, 0.12, 0.05).at(-0.06, -0.09, 0.16)), look, { cell: 0.03, bump: 0 });
   // It comes over the sill in lobes, and hangs outside.
-  else b.clay(fuse(0.05, ellipsoid(0.2, 0.12, 0.23), ellipsoid(0.13, 0.12, 0.12).at(-0.13, 0.05, 0.12), ellipsoid(0.12, 0.13, 0.12).at(-0.12, 0.03, -0.13), ellipsoid(0.1, 0.1, 0.1).at(-0.05, 0.12, 0.0), ellipsoid(0.075, 0.17, 0.07).at(-0.2, -0.13, 0.09), ellipsoid(0.06, 0.12, 0.065).at(-0.2, -0.08, -0.1), ellipsoid(0.05, 0.07, 0.05).at(-0.21, -0.29, 0.1)), look, { cell: 0.028, bump: 0 });
+  else {
+    b.clay(fuse(0.05, ellipsoid(0.2, 0.12, 0.23), ellipsoid(0.13, 0.12, 0.12).at(-0.13, 0.05, 0.12), ellipsoid(0.12, 0.13, 0.12).at(-0.12, 0.03, -0.13), ellipsoid(0.1, 0.1, 0.1).at(-0.05, 0.12, 0.0), ellipsoid(0.075, 0.17, 0.07).at(-0.2, -0.13, 0.09), ellipsoid(0.06, 0.12, 0.065).at(-0.2, -0.08, -0.1), ellipsoid(0.05, 0.07, 0.05).at(-0.21, -0.29, 0.1)), look, { cell: 0.028, bump: 0 });
+    // His face, for whoever drives behind: the same as on his label.
+    b.at([-0.12, 0.06, -0.235], Math.PI, () => {
+      for (const x of [-0.052, 0.052]) b.at([x, 0.028, 0], 0, () => b.lathe([[0.03, 0], [0.024, 0.014], [0, 0.021]], 12, { ...paint(INK), ghost: true }), Math.PI / 2);
+      b.at([0, -0.03, 0.02], 0, () => b.slab(stroke([[-0.05, 0.012], [0, -0.016], [0.05, 0.012]], () => 0.011), 0.012, { ...paint(INK), ghost: true }));
+    });
+  }
 };
 
 // --- The batch -----------------------------------------------------------------------------------------------------

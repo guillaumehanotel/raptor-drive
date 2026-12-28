@@ -37,6 +37,10 @@ const WAKES = 11;
 const PACE = 0.4;
 /** The bread is brought round at nightfall, by lit windows, and not in the dark: the hour waits there for the last loaf. */
 const DUSK = 19.3;
+/** Left before the evening had come: it catches up. */
+const HURRY = 14;
+/** s of wheels that turn for nothing before somebody helps. */
+const MIRED = 3;
 /** m: the yard of the garage is behind; the relay is all around. */
 const YARD = 46, COURT = 78;
 /** The crate of bread in the bed of the pickup, and the loaves in it: in the frame of its body. */
@@ -355,10 +359,20 @@ export class First implements Part {
       if (this.boothRings === 1) { this.boothRings = 2; this.lifted = 6; this.cue('road_batteries', 'phone', true); } else { stage.sound.play('sand', hook, 0.5, 9, 1.4); for (let k = 0; k < 8; k++) stage.spray.puff(hook, this.other.set(0.1 * (k % 3), -0.4, 0.1), DUST, 0.05, 0.9, 0.3, 0.8, 5); }
     } });
     this.hook.copy(hook);
+    // A wheel in the canal, the belly on a low wall: back on the closest road.
+    add({ at: stage.vehicle.body.position, reach: 6, who: 'vehicle', weight: -0.3, label: 'Dégager le camion', ready: () => this.mired > MIRED, run: () => this.free() });
     add({ at: this.sill, reach: 2.6, weight: 0.3, label: 'Prendre la fournée', ready: () => this.batch === 'sill' && this.phase === 'after' && !!this.relay, run: () => { this.bake('arms'); stage.sound.play('thud', this.sill, 0.3, 14, 1.3); this.goals(); } });
     add({ at: this.tail, reach: 2.5, weight: 0.6, label: 'Charger la fournée', ready: () => this.batch === 'arms', run: () => this.load() });
     add({ at: this.tail, reach: 2.5, weight: 0.3, label: 'Prendre un pain', ready: () => this.phase === 'round' && this.batch === 'truck' && !this.loaf && !!this.stop, run: () => { this.loaf = true; stage.sound.play('cloth', this.tail, 0.4, 12, 1); } });
     add({ at: this.here, reach: 3, weight: 0.6, label: 'Donner le pain', ready: () => this.loaf && !this.giving && !!this.stop, run: () => this.give(this.stop!) });
+  }
+  private mired = 0;
+  private free(): void {
+    const { stage: { vehicle, focus, sound }, canton: { country: { land } } } = this, near = land.roads.nearest(focus.x, focus.z);
+    this.mired = 0;
+    this.jar.hush();
+    if (Math.hypot(near.x - focus.x, near.z - focus.z) > 150 || !vehicle.deliver(near.x, near.z, near.heading, land.height(near.x, near.z))) vehicle.reset();
+    sound.play('thud', vehicle.body.position, 0.6, 20, 0.8);
   }
   private lifted = 0;
   private readonly hook = new THREE.Vector3();
@@ -446,7 +460,8 @@ export class First implements Part {
     const { stage, props, phase: step } = this, { hero, vehicle } = stage;
     if ((this.slow -= dt) < 0) { this.slow = 0.5; this.find(); this.keep(); }
     this.quiet = this.talking ? 0 : this.quiet + dt;
-    { const { hour } = stage.daylight, late = step === 'after' || step === 'round'; stage.clock = late && hour >= DUSK && hour < DUSK + 1 ? 0 : PACE; }
+    { const { hour } = stage.daylight, late = step === 'after' || step === 'round'; stage.clock = !late || hour >= DUSK + 1 || hour < 6 ? PACE : hour < DUSK ? HURRY : 0; }
+    { const { drive } = stage.controls, speed = Math.abs(vehicle.speed); this.mired = hero.out || speed > 3 ? 0 : (drive.throttle || drive.reverse) && speed < 0.7 ? this.mired + dt : Math.max(0, this.mired - 0.2 * dt); }
     // He takes the wheel, he leaves it.
     if (hero.out !== this.wasOut) {
       this.wasOut = hero.out;
