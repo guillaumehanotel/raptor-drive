@@ -231,6 +231,7 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
             // Worn out: water that falls. Three to five strands, whole and white at the lip, torn on the way down, white again where they strike; turquoise only where they are
             // thick, and the wet stone between them. In its paint: red, the share fallen; green, how near its edge.
             float fallen = vTint.r, run = vPlace.y * 0.05 - 0.1 * fallen * abs(facing.y) + uClock * 0.34; // what varies along it never multiplies the clock nor a place: both are large, and strands turn into stripes
+            if (vTint.b > 0.002) across = vTint.b * 4.0; // blue, when given: from one side to the other. Water thrown far forward would lean its strands otherwise
             float strand = texture2D(uNoise, vec2(across * 0.19 + 0.13, run * 0.1)).r, thread = texture2D(uNoise, vec2(across * 0.4, run * 0.8)).g, clot = texture2D(uNoise, vec2(across * 0.23 + 0.4, run * 0.55)).r;
             float strike = smoothstep(0.62, 1.0, fallen), lip = smoothstep(0.16, 0.0, fallen), thick = smoothstep(0.46, 0.62, strand) * (1.0 - strike) * (1.0 - lip);
             float white = clamp(0.3 + 0.75 * smoothstep(0.42, 0.62, thread) + 0.4 * strike + 0.3 * lip, 0.0, 1.0);
