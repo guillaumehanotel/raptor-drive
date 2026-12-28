@@ -92,7 +92,7 @@ export function receiveVolume(shader: THREE.WebGLProgramParametersWithUniforms, 
 
 let noise: THREE.DataTexture | null = null;
 /** Four soft noises which repeat, 256 cells a side: far cheaper than working them out at every point. */
-function noiseMap(): THREE.DataTexture {
+export function noiseMap(): THREE.DataTexture {
   if (noise) return noise;
   const side = 256, data = new Uint8Array(side * side * 4), hash = (x: number, y: number, s: number) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 2147483647); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const value = (x: number, y: number, cells: number, s: number) => {
@@ -134,8 +134,8 @@ export function link(shader: THREE.WebGLProgramParametersWithUniforms, mood: Moo
  * In the order of KIND (mesh.ts): plaster, metal, wood, glass, stone, cloth, lamp, plain, water, brick, paving, copper, terracotta, rock, sand, straw.
  */
 const DRAWN = `const vec4 DRAWN[16] = vec4[16](
-    vec4(PLASTER, 1.7, 1.7, 0.95), vec4(METAL, 1.1, 1.1, 0.55), vec4(WOOD, 0.62, 1.5, 0.95), vec4(METAL, 2.0, 2.0, 0.12), vec4(STONE, 1.5, 1.5, 0.95), vec4(CLOTH, 0.42, 0.42, 0.6), vec4(PLASTER, 1.0, 1.0, 0.0), vec4(PLASTER, 0.9, 0.9, 0.35),
-    vec4(METAL, 2.0, 2.0, 0.0), vec4(BRICK, 1.42, 1.36, 1.0), vec4(FLAGS, 4.2, 4.2, 1.0), vec4(METAL, 1.3, 1.3, 0.5), vec4(PLASTER, 1.1, 1.1, 0.7), vec4(ROCK, 5.0, 5.0, 1.15), vec4(SAND, 3.0, 3.0, 0.8), vec4(WOOD, 0.2, 0.7, 1.0));`;
+    vec4(PLASTER, 1.7, 1.7, 0.62), vec4(METAL, 1.1, 1.1, 0.4), vec4(WOOD, 0.62, 1.7, 0.8), vec4(METAL, 2.0, 2.0, 0.12), vec4(STONE, 1.5, 1.5, 0.75), vec4(CLOTH, 0.42, 0.42, 0.6), vec4(PLASTER, 1.0, 1.0, 0.0), vec4(PLASTER, 0.9, 0.9, 0.35),
+    vec4(METAL, 2.0, 2.0, 0.0), vec4(BRICK, 1.42, 1.36, 1.0), vec4(FLAGS, 4.2, 4.2, 1.0), vec4(METAL, 1.3, 1.3, 0.5), vec4(PLASTER, 1.1, 1.1, 0.5), vec4(ROCK, 5.0, 5.0, 1.15), vec4(SAND, 3.0, 3.0, 0.8), vec4(WOOD, 0.2, 0.7, 1.0));`;
 
 /** Walls, metal, wood, glass, cloth: one material, so that a street is one drawing. */
 export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
@@ -213,10 +213,15 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
             skin.curve = mix(0.5, skin.curve, close);
             lean = skin.push * how.w * close;
           }
+          // Two drawings of different lengths: a patch never comes back at the same place.
+          vec4 other = texture2D(uNoise, (abs(facing.y) > 0.6 ? vOwn.xz : vec2(vOwn.x + vOwn.z, vOwn.y)) * 0.079 + piece * 5.0);
+          float field = clamp(coat.tone.b * 0.5 + smoothstep(0.24, 0.72, other.r) * 0.62 - 0.06, 0.0, 1.0);
           float value = skin.tone.r * 2.0, warm = skin.tone.g - 0.5, rise = skin.tone.b, crack = 1.0 - coat.tone.g, ridge = max(0.0, skin.curve - 0.5) * 2.0;
           hollow = mix(0.45, 1.0, smoothstep(0.1, 0.5, skin.curve));
           float worn = clamp(edge * 1.1 + ridge * 0.5 - 0.1, 0.0, 1.0), deep = 1.0 - vCavity;
-          vec3 drift = mix(vec3(0.95, 1.01, 1.1), vec3(1.05, 0.99, 0.88), clamp(0.5 + warm * 1.7 + (broad.r - 0.5) * 0.9, 0.0, 1.0));
+          vec3 drift = mix(vec3(0.95, 1.01, 1.1), vec3(1.05, 0.99, 0.88), clamp(0.5 + warm * 1.5 + (broad.r - 0.5) * 0.8, 0.0, 1.0));
+          // Lime and earth are never as bright as a pot of paint.
+          if (kind != 1 && kind != 5 && kind != 7) paint = mix(vec3(lum), paint, 0.86);
 
           if (kind == 0) { // lime on adobe
             paint *= mix(1.0, value, 0.85) * drift * (0.86 + 0.28 * broad.g);
@@ -225,11 +230,11 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
             float mend = smoothstep(0.62, 0.64, broad.b * 0.5 + 0.35 * coat.tone.r) * step(0.35, wear);
             paint *= mix(vec3(1.0), vec3(1.07, 1.03, 0.94), mend);
             // It holds least at the foot, on the corners and under the coping.
-            float share = wear * (0.02 + 0.2 * foot * foot + 0.3 * edge * edge + 0.1 * eaves + 0.12 * wear * wear) * smoothstep(0.3, 0.62, broad.g + 0.25 * foot) * 1.7;
-            float left = coat.tone.b + (rise - 0.5) * 0.05 - share, over = smoothstep(0.0, 0.007, left);
+            float share = wear * (0.05 + 0.26 * foot * foot + 0.2 * edge * edge + 0.12 * eaves + 0.16 * wear * wear) * smoothstep(0.25, 0.6, broad.g + 0.25 * foot) * 1.7;
+            float left = field + (rise - 0.5) * 0.06 - share, over = smoothstep(0.0, 0.007, left);
             float accent = 1.0 - smoothstep(0.16, 0.27, lum);
             // An older coat, of the colour somebody liked before.
-            float older = (1.0 - smoothstep(0.0, 0.008, left - 0.05 * wear - 0.05 * coat.tone.r * wear)) * step(0.4, coat.tone.r) * step(0.2, wear) * over;
+            float older = (1.0 - smoothstep(0.0, 0.008, left - 0.05 * wear - 0.05 * coat.tone.r * wear)) * step(0.45, coat.tone.r) * step(0.2, wear) * over;
             vec3 before = piece < 0.35 ? vec3(0.32, 0.47, 0.4) : piece < 0.7 ? vec3(0.76, 0.42, 0.24) : vec3(0.72, 0.56, 0.36);
             paint = mix(paint, mix(before, tone0, 0.35) * value, older * 0.75);
             lean += coat.push * (0.5 * (1.0 - smoothstep(0.0, 0.03, left)) * over + 0.25 * older * (1.0 - smoothstep(0.0, 0.03, left - 0.08 * wear))) * close;
@@ -237,7 +242,7 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
             paint = mix(paint, mix(tone0, vec3(0.86, 0.74, 0.55), 0.6) * 1.06, over * (1.0 - smoothstep(0.004, 0.016, left)) * step(0.001, share) * 0.8);
             if (over < 1.0) {
               Skin brick = skinAt(BRICK, vec2(1.42, 1.36), vec2(0.0));
-              float smear = smoothstep(0.35, 0.6, coat.tone.a + 0.2 * (brick.tone.b - 0.5));
+              float smear = max(accent * 0.75, smoothstep(0.35, 0.6, coat.tone.a + 0.2 * (brick.tone.b - 0.5)));
               vec3 under = mix(mix(vec3(0.55, 0.34, 0.2), vec3(0.47, 0.155, 0.075), smoothstep(0.3, 0.6, brick.tone.a)), vec3(0.5, 0.2, 0.105), smear * 0.65) * brick.tone.r * 2.0 * mix(vec3(0.96, 0.98, 1.05), vec3(1.06, 0.98, 0.86), brick.tone.g);
               under = mix(under, vec3(0.74, 0.57, 0.38) * value, accent);
               float shade = smoothstep(-0.035, 0.0, left) * 0.55;
@@ -251,10 +256,10 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
             bool copper = kind == 11;
             paint *= mix(1.0, value, 0.9) * mix(vec3(1.0), drift, 0.7) * (0.88 + 0.24 * broad.g);
             if (copper) paint = mix(paint, mix(paint * vec3(0.55, 0.62, 0.6), paint * vec3(1.25, 1.18, 1.12) + 0.02, smoothstep(0.15, 0.85, coat.tone.r)), 0.8);
-            float field = mix(coat.tone.a, coat.tone.b, 0.45) + (rise - 0.5) * 0.1;
+            field = mix(coat.tone.a, field, 0.45) + (rise - 0.5) * 0.1;
             float share = wear * (0.13 + 0.25 * wear) + (0.12 + 0.55 * wear) * worn * worn + deep * (0.1 + 0.25 * wear) + 0.1 * eaves * wear;
             float left = field - share, over = smoothstep(0.0, 0.012, left);
-            vec3 rust = copper ? mix(vec3(0.09, 0.035, 0.018), vec3(0.34, 0.14, 0.05), coat.tone.r) : mix(vec3(0.075, 0.03, 0.02), mix(vec3(0.36, 0.115, 0.035), vec3(0.2, 0.07, 0.035), coat.tone.r), smoothstep(0.1, 0.7, rise));
+            vec3 rust = copper ? mix(vec3(0.09, 0.035, 0.018), vec3(0.34, 0.14, 0.05), coat.tone.r) : mix(vec3(0.075, 0.03, 0.02), mix(vec3(0.27, 0.09, 0.035), vec3(0.15, 0.055, 0.032), coat.tone.r), smoothstep(0.1, 0.7, rise));
             rust *= value;
             // It bleeds down from every chip.
             float bleed = smoothstep(0.5, 0.78, runs) * upright * (0.15 + wear) * (1.0 - smoothstep(0.0, 0.35, left));
@@ -300,7 +305,7 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
             // What fills the joints: sand of the street, and a little green where there is water.
             float filled = smoothstep(0.62, 0.38, broad.r * 0.6 + coat.tone.a * 0.4) * (0.35 + 0.65 * uSandy);
             vec3 joint = kind == 9 ? mix(vec3(0.5, 0.33, 0.21), paint, 0.2) * value : mix(paint * vec3(0.2, 0.17, 0.17), uSand * 0.62, filled);
-            joint = mix(joint, vec3(0.13, 0.17, 0.04) * (0.6 + coat.tone.a), smoothstep(0.55, 0.75, coat.tone.a * 0.6 + broad.b * 0.4) * clamp(uMoss * 2.2, 0.0, 1.0) * uLife);
+            joint = mix(joint, vec3(0.13, 0.17, 0.04) * (0.6 + coat.tone.a), smoothstep(0.55, 0.75, coat.tone.a * 0.6 + broad.b * 0.4) * clamp(uMoss * (kind == 9 ? 0.8 : 2.0), 0.0, 1.0) * uLife);
             paint = mix(joint, stoneTone, body);
             hollow = mix(hollow, 1.0, 0.25);
             paint *= 1.0 - 0.35 * crack * wear;

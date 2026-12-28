@@ -173,10 +173,10 @@ const LAYERS = {
   },
   /** Lime laid by hand: crusts and strokes of the trowel. */
   async plaster() {
-    const { height, light, warm } = await scan('sandstone_cracks', 60), [h, v, w] = brush([height, light, warm], 7), lumps = noise(9, 9, 3, 5), rise = join(h, lumps, (a, b) => a * 0.6 + b * 0.5), value = about(v, 0.07), hue = about(w, 0.09);
-    dabs(rise, value, hue, { count: 520, long: 150, wide: 58, turn: (r) => -0.5 + (r() - 0.5) * 2.2, tone: 0.1, tint: 0.16, lift: 0.16, cover: 0.62, seed: 3 });
-    const soft = brush([rise, value, hue], 4);
-    return skin({ value: about(soft[1], 0.075), hue: about(soft[2], 0.13), height: range(soft[0]), deep: 34, around: 9, mask: level(v) });
+    const { height, light, warm } = await scan('sandstone_cracks', 60), [h, v, w] = brush([height, light, warm], 7), lumps = noise(9, 9, 3, 5), rise = join(blur(h, 3), lumps, (a, b) => a * 0.3 + b * 0.7), value = about(v, 0.07), hue = about(w, 0.09);
+    dabs(rise, value, hue, { count: 520, long: 150, wide: 58, turn: (r) => -0.5 + (r() - 0.5) * 2.2, tone: 0.1, tint: 0.16, lift: 0.13, cover: 0.72, seed: 3 });
+    const soft = brush([rise, value, hue], 5);
+    return skin({ value: about(soft[1], 0.075), hue: about(soft[2], 0.11), height: range(soft[0]), deep: 40, around: 9, mask: level(v) });
   },
   /** Flat bricks of adobe, laid by hand. Eight courses. */
   brick() {
@@ -198,10 +198,10 @@ const LAYERS = {
   },
   /** The side of a cut block, or a worn curb. */
   async stone() {
-    const { height, light, warm } = await scan('rock_face_03', 50), pits = noise(40, 40, 3, 15), [h, v, w] = brush([height, light, warm], 6), lumps = noise(7, 7, 4, 17), rise = join(join(h, lumps, (a, b) => a * 0.45 + b * 0.5), pits, (a, b) => a - 0.32 * smooth(0.62, 0.74, b)), value = about(v, 0.09), hue = about(w, 0.12);
-    dabs(rise, value, hue, { count: 620, long: 96, wide: 40, turn: (r) => 0.4 + (r() - 0.5) * 2.4, tone: 0.12, tint: 0.2, lift: 0.13, cover: 0.5, seed: 13 });
-    const soft = brush([rise, value, hue], 3), spots = level(pits);
-    return skin({ value: join(about(soft[1], 0.085), spots, (a, b) => a - 0.1 * smooth(0.9, 0.98, b)), hue: about(soft[2], 0.14), height: range(soft[0]), deep: 32, around: 8, mask: spots });
+    const { height, light, warm } = await scan('rock_face_03', 50), pits = noise(40, 40, 3, 15), [h, v, w] = brush([height, light, warm], 6), lumps = noise(7, 7, 4, 17), rise = join(join(blur(h, 2), lumps, (a, b) => a * 0.4 + b * 0.6), pits, (a, b) => a - 0.22 * smooth(0.68, 0.76, b)), value = about(v, 0.08), hue = about(w, 0.11);
+    dabs(rise, value, hue, { count: 420, long: 150, wide: 66, turn: (r) => 0.4 + (r() - 0.5) * 2.4, tone: 0.12, tint: 0.18, lift: 0.12, cover: 0.62, seed: 13 });
+    const soft = brush([rise, value, hue], 5), spots = level(pits);
+    return skin({ value: join(about(soft[1], 0.085), spots, (a, b) => a - 0.08 * smooth(0.94, 0.985, b)), hue: about(soft[2], 0.11), height: range(soft[0]), deep: 32, around: 8, mask: spots });
   },
   /** Flagstones of every shape, set by eye. */
   async flags() { return floor(cells(44, 1, 5, 1.5, 4), 21); },
@@ -225,11 +225,11 @@ const LAYERS = {
       const k = y * N + x;
       let u = x + (bend[k] - 0.5) * 130, knot = 0, ring = 0;
       for (const [kx, ky, size] of knots) { const dx = wrap(x - kx), dy = wrap(y - ky) * 0.42, d = Math.hypot(dx, dy) / size; if (d > 9) continue; u += dx * -2.4 * Math.exp(-d * 0.62) * (1 - Math.exp(-d * d)); const k0 = Math.exp(-((d * 0.85) ** 4)); if (k0 > knot) { knot = k0; ring = d; } }
-      const wave = u * (18 / N) * 2 * Math.PI, year = 0.5 + 0.5 * Math.sin(wave + 3 * (slow[k] - 0.5) * 6), late = year ** 2.2, line = mix(late, 0.5 + 0.5 * Math.sin(ring * 9), knot);
+      const wave = u * (12 / N) * 2 * Math.PI + 1.5 * Math.sin((u * 5 * 2 * Math.PI) / N + 1) + 0.9 * Math.sin((u * 7 * 2 * Math.PI) / N), year = 0.5 + 0.5 * Math.sin(wave + 3 * (slow[k] - 0.5) * 6), late = year ** 2.2, line = mix(late, 0.5 + 0.5 * Math.sin(ring * 9), knot);
       let split = 0;
       for (const [sx, sy, long, wide] of splits) { const t = wrap(y - sy) / long; if (Math.abs(t) < 1) split = Math.max(split, smooth(wide * (1 - t * t), 0, Math.abs(wrap(u - sx - 6 * Math.sin(y * 0.02 + sx))))); }
-      height[k] = 0.62 - 0.3 * line + 0.42 * (fibre[k] - 0.5) + 0.2 * (thin[k] - 0.5) - 0.55 * split - 0.12 * knot;
-      value[k] = 0.58 - 0.17 * line + 0.3 * (fibre[k] - 0.5) + 0.12 * (thin[k] - 0.5) - 0.3 * split - 0.16 * knot;
+      height[k] = 0.62 - 0.26 * line + 0.42 * (fibre[k] - 0.5) + 0.2 * (thin[k] - 0.5) - 0.55 * split - 0.12 * knot;
+      value[k] = 0.58 - 0.17 * line + 0.3 * (fibre[k] - 0.5) + 0.12 * (thin[k] - 0.5) - 0.3 * split - 0.16 * knot + 0.3 * (slow[k] - 0.5);
       hue[k] = 0.46 + 0.16 * line + 0.3 * (slow[k] - 0.5) + 0.12 * knot;
       mask[k] = split;
     }
@@ -238,9 +238,9 @@ const LAYERS = {
   },
   /** Thick paint on cast iron. */
   metal() {
-    const height = join(noise(14, 14, 3, 51), noise(60, 60, 2, 52), (a, b) => 0.5 + (a - 0.5) * 0.7 + (b - 0.5) * 0.22), value = noise(5, 5, 3, 53).map((v) => 0.5 + (v - 0.5) * 0.35), hue = noise(4, 4, 3, 54), r = random(55);
+    const height = join(noise(14, 14, 3, 51), noise(60, 60, 2, 52), (a, b) => 0.5 + (a - 0.5) * 0.7 + (b - 0.5) * 0.08), value = noise(5, 5, 3, 53).map((v) => 0.5 + (v - 0.5) * 0.35), hue = noise(4, 4, 3, 54), r = random(55);
     dabs(height, value, hue, { count: 420, long: 190, wide: 44, turn: (q) => Math.PI / 2 + (q() - 0.5) * 0.7, tone: 0.09, tint: 0.16, lift: 0.07, cover: 0.42, seed: 56 });
-    for (let n = 0; n < 46; n++) { const cx = r() * N, cy = r() * N, size = 10 + r() * 34, deep = 0.1 + 0.2 * r(); for (let j = -60; j <= 60; j++) for (let i = -60; i <= 60; i++) { const d = Math.hypot(i, j * 0.8) / size; if (d < 1.2) height[((Math.round(cy) + j) & M) * N + ((Math.round(cx) + i) & M)] -= deep * (1 - smooth(0.2, 1.2, d)); } }
+    for (let n = 0; n < 16; n++) { const cx = r() * N, cy = r() * N, size = 16 + r() * 34, deep = 0.06 + 0.12 * r(); for (let j = -60; j <= 60; j++) for (let i = -60; i <= 60; i++) { const d = Math.hypot(i, j * 0.8) / size; if (d < 1.2) height[((Math.round(cy) + j) & M) * N + ((Math.round(cx) + i) & M)] -= deep * (1 - smooth(0.2, 1.2, d)); } }
     const soft = brush([height, value, hue], 4);
     return skin({ value: about(soft[1], 0.06), hue: about(soft[2], 0.12), height: range(soft[0]), deep: 16, around: 10, mask: level(noise(30, 30, 4, 57)) });
   },
@@ -286,14 +286,14 @@ const LAYERS = {
 
 /** Stones side by side: worn round at their edges, each with its tone and its slope, sand in the joints. */
 async function floor(stones, seed) {
-  const { height: scanned, light, warm } = await scan('sandstone_cracks', 45), [s, v, w] = brush([scanned, light, warm], 5), wx = noise(16, 16, 3, seed), wy = noise(16, 16, 3, seed + 1), dents = noise(18, 18, 4, seed + 2), broad = noise(5, 5, 3, seed + 3), sand = noise(70, 70, 2, seed + 4);
+  const { height: scanned, light, warm } = await scan('sandstone_cracks', 45), [s, v, w] = brush([scanned, light, warm], 5), wx = noise(16, 16, 3, seed), wy = noise(16, 16, 3, seed + 1), dents = noise(18, 18, 4, seed + 2), broad = noise(5, 5, 3, seed + 3), sand = noise(70, 70, 2, seed + 4), chips = noise(34, 34, 3, seed + 6);
   const height = field(), value = field(), hue = field(), mask = field(), face = field(0.5), tone = field(0.5), tint = field(0.5), of = (own, n) => hash(own, n, seed);
-  dabs(face, tone, tint, { count: 640, long: 92, wide: 42, turn: (r) => 0.3 + (r() - 0.5) * 2, tone: 0.1, tint: 0.24, lift: 0.14, cover: 0.62, seed: seed + 5 });
+  dabs(face, tone, tint, { count: 900, long: 88, wide: 34, turn: (r) => 0.2 + (r() - 0.5) * 1.6, tone: 0.15, tint: 0.26, lift: 0.2, cover: 0.7, seed: seed + 5 });
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const k = y * N + x, [own, side] = stones.at(x + (wx[k] - 0.5) * 34, y + (wy[k] - 0.5) * 34), d = side - 2 - 2.5 * of(own, 1) - 16 * Math.max(0, dents[k] - 0.56), body = smooth(-1, 3.5, d), worn = smooth(0, 17, d);
-    const lean = ((of(own, 2) - 0.5) * Math.sin(x * 0.0123 + own) + (of(own, 3) - 0.5) * Math.sin(y * 0.0123 + own)) * 0.16;
-    height[k] = mix(0.16 + 0.12 * sand[k], 0.5 + 0.22 * Math.sqrt(worn) + 0.14 * of(own, 4) + lean + 0.17 * (face[k] - 0.5) * 2 + 0.12 * (s[k] - 0.5) + 0.12 * (dents[k] - 0.5), body);
-    value[k] = mix(0.33 + 0.12 * sand[k], 0.5 + 0.27 * (of(own, 5) - 0.5) + 0.62 * (tone[k] - 0.5) + 0.09 * (v[k] - 0.5) + 0.1 * (broad[k] - 0.5), body);
+    const lean = ((of(own, 2) - 0.5) * Math.sin((x * 4 * Math.PI) / N + own) + (of(own, 3) - 0.5) * Math.sin((y * 4 * Math.PI) / N + own)) * 0.16;
+    height[k] = mix(0.16 + 0.12 * sand[k], 0.5 + 0.22 * Math.sqrt(worn) + 0.14 * of(own, 4) + lean + 0.5 * (face[k] - 0.5) + 0.1 * (s[k] - 0.5) + 0.2 * (dents[k] - 0.5) - 0.16 * smooth(0.63, 0.7, chips[k]), body);
+    value[k] = mix(0.33 + 0.12 * sand[k], 0.5 + 0.27 * (of(own, 5) - 0.5) + 0.75 * (tone[k] - 0.5) + 0.14 * (v[k] - 0.5) + 0.16 * (broad[k] - 0.5) - 0.07 * smooth(0.62, 0.7, chips[k]), body);
     hue[k] = mix(0.6, 0.5 + 0.5 * (of(own, 6) - 0.5) + 0.8 * (tint[k] - 0.5) + 0.1 * (w[k] - 0.5), body);
     mask[k] = body * (0.25 + 0.75 * of(own, 7));
   }
