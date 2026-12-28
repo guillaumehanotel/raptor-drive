@@ -40,6 +40,8 @@ const WORDS: Record<string, Words> = {
   'pneu-creve': ['miroir', 'Encore un', 'Rustiné', 'w', [0, 32]],
   'trois-gouttes': ['miroir', 'Zéro goutte', 'Trois. J’ai compté', 's', [0, -34]],
   corolle: ['cuvette', 'Prendre du pain', undefined, 'e', [0, 32], [2010, -330]],
+  balcons: ['marches', 'Sans ballon', undefined, 'n', [0, 32]],
+  'port-a-sec': ['miroir', 'Marée : non', 'Marée : un peu', 'w', [0, 32]],
   'arrose-toi': ['lac-blanc', 'Avec quoi ?', 'Avec ça', 'n', [0, 32]],
   'ombre-payante': ['lac-blanc', 'Trop cher', 'Toujours trop cher', 's', [0, -34]],
   train: ['marches', 'En retard', 'Onze ans de retard', 'e', [0, 32]],
@@ -48,7 +50,7 @@ const WORDS: Record<string, Words> = {
   barrage: ['marches', 'A tout bu', 'Rend un peu', 'n', [0, 34]],
   bistrot: ['lac-blanc', 'La tache vient de là', undefined, 'w', [0, 32]],
 };
-const VIEWS: Record<string, [RegionId, string]> = { seuil: ['miroir', ''], miroir: ['miroir', 'Fermer un œil'], relais: ['miroir', 'Jolie panne'], pont: ['marches', 'Ne pas baisser les yeux'], balcon: ['cuvette', 'S’asseoir ici'], barrage: ['marches', 'Rien à droite, rien à gauche'], col: ['cuvette', 'Freins ?'] };
+const VIEWS: Record<string, [RegionId, string]> = { seuil: ['miroir', ''], miroir: ['miroir', 'Fermer un œil'], relais: ['miroir', 'Jolie panne'], pont: ['marches', 'Ne pas baisser les yeux'], balcon: ['cuvette', 'S’asseoir ici'], barrage: ['marches', 'Rien à droite, rien à gauche'], gorge: ['marches', 'Ils étendent leur linge'], greve: ['miroir', 'Plage, sans la mer'], col: ['cuvette', 'Freins ?'] };
 const JUMPS: Record<string, [string, RegionId, string]> = { 'saut-du-gue': ['Le saut du Gué', 'dunes', 'À refaire'], 'saut-de-la-crete': ['Le saut de la Crête', 'cuvette', 'Colis fragile : non'], 'saut-du-sel': ['Le saut du Sel', 'miroir', 'Chapeau perdu'], 'saut-des-dunes': ['Le saut des Dunes', 'dunes', 'Sable partout'] };
 const SIGHTS: readonly Spot[] = [
   { id: 'lake.miroir', name: 'Le Miroir', kind: 'sight', region: 'miroir', x: 5760, z: -2150, note: 'Le bac est à pied', tag: 's', aside: [-6, 54] },

@@ -95,14 +95,13 @@ export function draw(save: Save, sheet: Open, pose: Pose | null, fresh: Readonly
 
   // ---- Under everything: the water that was brought back, in blue crayon along the road, and the tracks, which were never printed.
   for (const [id, pieces] of PIPES) if (save.level(id) >= 5) for (const [road, from, to] of pieces) under += `<path class="main${fresh.has(id) ? ' fresh" pathLength="1' : ''}" d="${stretch(WAYS.get(road)!.points, Math.min(from, to), Math.max(from, to), 5.4 / Math.min(1, zoom))}"/>`;
+  const heard: string[] = [];
   for (const id of TRACKS) {
     const own = save.trail(id), way = WAYS.get(id)!.points;
     if (own) under += `<path class="trail" d="${stretch(way, own[0], own[1])}"/>`;
     // Only heard of: where it leaves the road, and no further.
     else if (save.level(id) && opened(sheet, SHEET.x0 + way[0][0] * UNIT, SHEET.z0 + way[0][1] * UNIT)) {
-      const long = along(way, way.length - 1), share = Math.min(0.5, 62 / zoom / long), end = way[Math.max(1, way.findIndex((_, k) => along(way, k) >= share * long))];
-      under += `<path class="trail heard${fresh.has(id) ? ' fresh' : ''}" d="${stretch(way, 0, share)}"/>`;
-      at.set(id, end); desk.put(end[0] * zoom, end[1] * zoom, 22 * p, 30 * p, id); body += group(end[0], end[1], 'mark', ASKING, fresh.has(id));
+      heard.push(id);
     }
   }
   // The help: where to look, not what for.
@@ -151,6 +150,14 @@ export function draw(save: Save, sheet: Open, pose: Pose | null, fresh: Readonly
     body += group(x, y, 'mark', inner, news);
     desk.put(x * zoom, y * zoom, half.w * 2, half.h * 2, spot.id);
     at.set(spot.id, [x, y]); laid.push({ spot, level, x, y, half, news });
+  }
+  // A track somebody spoke of: a question a little further than the drawing it leaves from.
+  for (const id of heard) {
+    const way = WAYS.get(id)!.points, long = along(way, way.length - 1);
+    let share = 0, end = way[1];
+    for (const far of [56, 76, 96, 120]) { share = Math.min(0.6, far / zoom / long); end = way[Math.max(1, way.findIndex((_, k) => along(way, k) >= share * long))]; if (desk.taken(end[0] * zoom, end[1] * zoom, 24 * p, 32 * p) < 0.02) break; }
+    under += `<path class="trail heard${fresh.has(id) ? ' fresh' : ''}" d="${stretch(way, 0, share)}"/>`;
+    at.set(id, end); desk.put(end[0] * zoom, end[1] * zoom, 22 * p, 30 * p, id); body += group(end[0], end[1], 'mark', ASKING, fresh.has(id));
   }
   laid.sort((a, b) => Number(b.spot.id === aim?.id) - Number(a.spot.id === aim?.id) || b.level - a.level || a.y - b.y);
 
@@ -205,7 +212,7 @@ export function draw(save: Save, sheet: Open, pose: Pose | null, fresh: Readonly
       continue;
     }
     let done: string | null = null;
-    for (const most of [15, 26]) { if (done) break; const paper = aside(said, seed, 11, most); done = set(paper, x, y, around(a, b, (paper.w * l) / 2, (paper.h * l) / 2, spot.aside[1] > 0 ? 's' : 'n', 1), 0.015, spot.id, 1.4); }
+    for (const most of [15, 26]) { if (done) break; const paper = aside(said, seed, 11, most); done = set(paper, x, y, around(a, b, (paper.w * l) / 2, (paper.h * l) / 2, spot.aside[1] > 0 ? 's' : 'n', 5), 0.015, spot.id, 1.4); }
     if (done) words += group(x, y, 'word', done, news);
   }
 

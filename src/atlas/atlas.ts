@@ -275,12 +275,12 @@ export class Atlas {
   private rest(): void { for (const one of this.root.getAnimations({ subtree: true })) one.cancel(); }
   private extent(): Open { const { start } = SHEET, own = this.save.sheet(SHEET.id); return { west: clamp(Math.max(start.west, own.west), 1, SHEET.cols), south: clamp(Math.max(start.south, own.south), 1, SHEET.rows) }; }
 
-  /** The gesture: it turns over, falls open downwards, then to the west. What was never open comes last, slower. `alone`: only that. */
+  /** The gesture: it turns over, falls open downwards, then to the west. What was never open comes last, slower, and from under the rest: folded over it, its bare back would hide the map. `alone`: only that. */
   private unfold(before: Open, alone = false, heard = true): void {
     if (still.matches) return;
     const ease = 'cubic-bezier(0.2, 0.7, 0.25, 1)', { sheet } = this, wait = alone ? 60 : OPEN + 60;
-    for (const list of this.panels) for (let r = 1; r < sheet.south; r++) { const late = r >= before.south; if (late || !alone) list[r].animate([{ transform: `rotateX(${r % 2 ? 178 : -178}deg)` }, { transform: 'none' }], { duration: late ? 420 : OPEN * 0.38, delay: late ? wait : OPEN * 0.2, easing: ease, fill: 'backwards' }); }
-    for (let c = 1; c < sheet.west; c++) { const late = c >= before.west; if (late || !alone) this.strips[c].animate([{ transform: `rotateY(${c % 2 ? 178 : -178}deg)` }, { transform: 'none' }], { duration: late ? 460 : OPEN * 0.5, delay: late ? wait : OPEN * 0.5, easing: ease, fill: 'backwards' }); }
+    for (const list of this.panels) for (let r = 1; r < sheet.south; r++) { const late = r >= before.south; if (late || !alone) list[r].animate([{ transform: `rotateX(${(late ? r - before.south : r) % 2 ? 178 : -178}deg)` }, { transform: 'none' }], { duration: late ? 420 : OPEN * 0.38, delay: late ? wait : OPEN * 0.2, easing: ease, fill: 'backwards' }); }
+    for (let c = 1; c < sheet.west; c++) { const late = c >= before.west; if (late || !alone) this.strips[c].animate([{ transform: `rotateY(${(late ? c - before.west : c) % 2 ? 178 : -178}deg)` }, { transform: 'none' }], { duration: late ? 460 : OPEN * 0.5, delay: late ? wait : OPEN * 0.5, easing: ease, fill: 'backwards' }); }
     const more = before.west < sheet.west || before.south < sheet.south;
     if (more && heard && this.host.sound) rustle(this.host.sound, 'more', wait / 1000);
     for (const one of Array.from(this.root.querySelectorAll<HTMLElement>('.shadow, .wad'))) one.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, delay: more ? wait + 380 : OPEN - 90, fill: 'backwards' });

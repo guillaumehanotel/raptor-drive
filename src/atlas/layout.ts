@@ -36,7 +36,8 @@ export class Desk {
   private readonly folds: { x: number[]; y: number[] } = { x: [], y: [] };
   constructor(readonly view: View, sheet: Open) {
     const { zoom } = view, w = PANEL.w * zoom, h = PANEL.h * zoom;
-    this.edge = [(SHEET.cols - sheet.west) * w + 5, 7, SHEET.cols * w - 7, sheet.south * h - 5];
+    // Inside the frame: the band around it is for the squares.
+    this.edge = [Math.max((SHEET.cols - sheet.west) * w + 5, ux(FRAME.x0) * zoom + 2), uy(FRAME.z0) * zoom, ux(FRAME.x1) * zoom - 2, Math.min(sheet.south * h - 5, uy(FRAME.z1) * zoom - 2)];
     for (let c = SHEET.cols - sheet.west + 1; c < SHEET.cols; c++) this.folds.x.push(c * w);
     for (let r = 1; r < sheet.south; r++) this.folds.y.push(r * h);
     // The heading, the town and its name.
@@ -66,7 +67,7 @@ export class Desk {
   /** The best of some places, the first ones preferred. Null when all are taken by more than `most`. */
   find(x: number, y: number, w: number, h: number, tries: readonly Try[], most: number, who: string, folds = 1): Try | null {
     let best: Try | null = null, least = Infinity, taken = 0;
-    for (const [k, one] of tries.entries()) { const hard = this.taken(x + one.x, y + one.y, w, h, who), cost = hard * 60 + this.pity(x + one.x, y + one.y, w, h) * folds + k * 0.45; if (cost < least) [best, least, taken] = [one, cost, hard]; }
+    for (const [k, one] of tries.entries()) { const hard = this.taken(x + one.x, y + one.y, w, h, who), cost = hard * 140 + this.pity(x + one.x, y + one.y, w, h) * folds + k * 0.45; if (cost < least) [best, least, taken] = [one, cost, hard]; }
     if (!best || taken > most) return null;
     this.put(x + best.x, y + best.y, w, h, who);
     return best;

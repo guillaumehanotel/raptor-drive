@@ -124,6 +124,7 @@ export function print(land: CantonLand): Print {
 
   // ---- The town: streets left white in blocks of brick
   town();
+  hamlets();
   // ---- The rail, then the roads: the least first
   const lines = new Map(land.roads.lines.map((one) => [one.id, one]));
   const path = (one: Line, a = 0, b = one.count - 1): P2[] => { const out: P2[] = []; for (let k = a; k <= b; k += 2) out.push([px(one.x[k]), pz(one.z[k])]); out.push([px(one.x[b]), pz(one.z[b])]); return out; };
@@ -194,6 +195,20 @@ export function print(land: CantonLand): Print {
     svg += `<circle cx="${cx}" cy="${cz}" r="${f(rings[2])}" fill="none" stroke="${INK.blue}" stroke-width="3"/><circle cx="${cx}" cy="${cz}" r="${f(rings[1] + 8)}" fill="#f3e6c8"/>`;
     for (let k = 0; k < 6; k++) { const t = (k * 60 * Math.PI) / 180 - Math.PI / 2, x = cx + 17 * Math.cos(t), y = cz + 17 * Math.sin(t); svg += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="13.5" ry="9.6" transform="rotate(${k * 60 - 90} ${f(x)} ${f(y)})" fill="#7fb7a2" stroke="${INK.black}" stroke-width="1.6"/>`; }
     svg += `<circle cx="${cx}" cy="${cz}" r="6.5" fill="${INK.red}" stroke="${INK.black}" stroke-width="1.6"/>`;
+  }
+
+  /** The two other towns, as blocks of brick: along both edges of the gorge, and on the quay of the lake as it was, with its jetty. */
+  function hamlets(): void {
+    const f = (v: number) => v.toFixed(1);
+    let bricks = '';
+    const block = (x: number, y: number, w: number, h: number, turn: number) => { const c = Math.cos(turn), q = Math.sin(turn); bricks += [[-w, -h], [w, -h], [w, h], [-w, h]].map(([a, b], k) => `${k ? 'L' : 'M'}${f(x + (a * c - b * q) / 2)} ${f(y + (a * q + b * c) / 2)}`).join('') + 'Z'; };
+    const [ax, ay, bx, by] = [px(1470), pz(-3862), px(2130), pz(-4004)], along = Math.atan2(by - ay, bx - ax), long = Math.hypot(bx - ax, by - ay), nx = -Math.sin(along), ny = Math.cos(along);
+    for (const side of [-1, 1]) for (let s = 6; s < long - 4;) { const w = 8 + next() * 7, away = side * (15 + next() * 2.5); block(ax + Math.cos(along) * (s + w / 2) + nx * away, ay + Math.sin(along) * (s + w / 2) + ny * away, w, 8 + next() * 2.5, along); s += w + 2.4; }
+    let shore = Math.round(px(5400)); const mid = Math.round(pz(-2250));
+    while (shore > 0 && lake[mid * W + shore]) shore--;
+    for (let n = -4; n <= 4; n++) { const y = mid + n * 11; let x = shore + 40; while (lake[y * W + x]) x--; for (const row of n % 3 ? [0, 1] : [0]) block(x - 9 - row * 12.5, y, 9 + next() * 1.6, 7.4 + next() * 1.6, 0); }
+    put(`M${shore - 3} ${mid}H${shore + 26}M${shore + 26} ${mid - 8}V${mid + 8}`, INK.black, 5); put(`M${shore - 3} ${mid}H${shore + 26}M${shore + 26} ${mid - 8}V${mid + 8}`, '#f3e6c8', 2.6);
+    fill(bricks, '#d58a66', `stroke="${INK.black}" stroke-width="1" stroke-linejoin="round"`);
   }
 
   /** The large names only. The small ones are drawn over the picture, at the size of the screen (print.ts). */
