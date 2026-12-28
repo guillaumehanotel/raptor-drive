@@ -360,7 +360,7 @@ export class First implements Part {
     } });
     this.hook.copy(hook);
     // A wheel in the canal, the belly on a low wall: back on the closest road.
-    add({ at: stage.vehicle.body.position, reach: 6, who: 'vehicle', weight: -0.3, label: 'Dégager le camion', ready: () => this.mired > MIRED, run: () => this.free() });
+    add({ at: stage.vehicle.body.position, reach: 6, who: 'vehicle', weight: -0.3, label: 'Dégager le camion', ready: () => this.mired > MIRED && !this.relay?.roped, run: () => this.free() });
     add({ at: this.sill, reach: 2.6, weight: 0.3, label: 'Prendre la fournée', ready: () => this.batch === 'sill' && this.phase === 'after' && !!this.relay, run: () => { this.bake('arms'); stage.sound.play('thud', this.sill, 0.3, 14, 1.3); this.goals(); } });
     add({ at: this.tail, reach: 2.5, weight: 0.6, label: 'Charger la fournée', ready: () => this.batch === 'arms', run: () => this.load() });
     add({ at: this.tail, reach: 2.5, weight: 0.3, label: 'Prendre un pain', ready: () => this.phase === 'round' && this.batch === 'truck' && !this.loaf && !!this.stop, run: () => { this.loaf = true; stage.sound.play('cloth', this.tail, 0.4, 12, 1); } });

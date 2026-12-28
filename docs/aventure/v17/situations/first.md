@@ -18,10 +18,10 @@ Départ : `labs.html?canton-lab&first-delivery`, code `src/stories/first/`, scri
 
 1. **Décrocher.** On peut marcher et partir pendant que Dédé parle. Qui part sans décrocher est appelé dans le camion.
 2. **Suivre les poteaux.** Secoué, Jean-Pierre fait des bulles, déborde, puis sort par la fenêtre. On ne perd jamais rien.
-3. **Rendre leur eau aux Trois-Gouttes**, dans n’importe quel ordre : citerne au treuil, trois racines, vanne au grappin, raccord des caisses. L’eau vient quand quelqu’un se tient dans le canal. Le jeu ne dit quoi faire qu’après 50 secondes sans progrès.
-4. **Poser le bocal devant Fernand.** Il finit sa phrase d’il y a onze ans, le relais reprend vie.
+3. **Rendre leur eau aux Trois-Gouttes**, dans n’importe quel ordre : citerne au treuil, trois racines, vanne au grappin, raccord des caisses. L’eau vient quand quelqu’un se tient dans le canal, et l’image la suit jusqu’à la fenêtre de Fernand, qui se réveille. Le jeu ne dit quoi faire qu’après 50 secondes sans progrès.
+4. **Poser le bocal devant Fernand.** Il finit sa phrase d’il y a onze ans, puis tout le relais s’allume au crépuscule, vu de loin. Les plans se passent d’une touche.
 5. **Prendre la fournée**, la charger, repartir.
-6. **Trois pains**, dans l’ordre qu’on veut : le Peseur, la main derrière le rideau de Pneu-Crevé, le poireau du garage.
+6. **Trois pains**, dans l’ordre qu’on veut, sous un crépuscule qui attend la fin de la tournée : le Peseur, la main derrière le rideau de Pneu-Crevé, le poireau du garage.
 7. **Le téléphone resonne**, l’atlas s’ouvre et les autres adresses sont proposées.
 
 ## Vérifié en jouant
@@ -46,17 +46,37 @@ Mesuré sur la tour, relais réveillé : 7 ms par image en médiane, 19 au pire 
 - Un cactus cachait la grande fleur dans la longue-vue.
 - Pete tourne la tête vers le bocal en s’asseyant, et tient le bocal et le pain entre ses mains.
 
+## Relecture du 28 décembre, tard le soir
+
+Jouée par quelqu’un qui n’avait pas écrit la situation. Du plus gênant au moins gênant :
+
+- Les grands moments arrivaient hors de l’image : l’eau, le réveil de Fernand (dans le dos du joueur) et le relais qui s’allume. Ils sont montrés, commandes et compteurs cachés (`staging.ts`).
+- Fernand disparaissait sous son comptoir au moment où son bocal arrivait. Il lève la tête, ouvre les yeux et reste.
+- Un camion coincé dans le canal y restait. Après trois secondes de roues qui tournent pour rien, « Dégager le camion » le remet sur la route.
+- Jean-Pierre débordait en permanence sur une route lisse. Il reste calme sur le goudron et sort par la fenêtre hors-piste, avec un visage qu’on voit de derrière.
+- La tournée se faisait en pleine nuit : l’heure s’arrête à 19 h 18, et rattrape son retard si on est parti trop vite.
+- La route était muette pendant quatre minutes : Véra puis Dédé y parlent.
+- La longue-vue ne répondait que d’un côté.
+- Le téléphone ne se trouvait qu’à l’oreille : un repère apparaît après 16 secondes.
+- Le Peseur recevait son pain sans un mot : il le pèse.
+
+Rejoué après ces corrections, page rechargée entre les parties : `garage relay bread town curtain home order stray hands`. En plus, avec les mêmes touches : raccord, eau et bocal d’une traite ; slalom hors-piste à pleine vitesse ; camion jeté dans le canal puis dégagé ; plan de l’eau passé d’une touche ; page rechargée pendant la fête. « Dégager le camion » n’est pas proposé quand une corde est attachée : lu dans le code, pas joué.
+
+Note : 5,5 avant, 7 après. Ce qui manque pour 8 : de quoi regarder sur la longue route, et des gestes plus variés que « livrer un pain » dans la tournée.
+
 ## À juger par un humain
 
 - La durée réelle, prévue entre 10 et 15 minutes : la route fait à elle seule plus de cinq minutes.
 - Comprend-on le treuil et le grappin sans aide ? Les 50 secondes avant le premier conseil sont-elles trop longues ?
-- Le réveil de Fernand est-il touchant ? Jean-Pierre est-il drôle, ou déborde-t-il trop facilement ?
-- La tournée du pain se fait de nuit : assez lisible ?
+- Le réveil de Fernand est-il touchant ? Ses plans sont-ils trop longs (13 secondes, puis 17) ?
+- Jean-Pierre est-il drôle ? Après un passage secoué, il met longtemps à rentrer.
 - Les sons, qui n’ont pas été écoutés.
 
 ## Manque
 
-- La partie entière n’a pas été jouée à la manette ni au doigt.
+- L’arrivée aux Trois-Gouttes reste discrète : le panneau aux trois gouttes se voit à partir de 200 mètres environ, le relais lui-même seulement vers 120.
+- Le câble du treuil fait un coude visible (`src/adventure/tools`).
+- La partie entière n’a pas été jouée à la manette ni au doigt, plans et « Dégager le camion » compris.
 - Portable et téléphone : pas mesurés.
 - Les cadrans du tableau de bord sont flous vus du siège.
 - Le relais réveillé affiche 2,5 millions de triangles, au-dessus de l’objectif de 1,5 million.

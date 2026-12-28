@@ -242,6 +242,8 @@ export class Relay implements Part {
     this.options.onChange?.(state);
   }
 
+  /** A rope is tied to something. */
+  get roped(): boolean { return this.options.winch.ties.size > 0; }
   /** Where the starter is: 0 in the vehicle, 1 in the arms of Pete, 2 under the hand of Fernand. */
   get jar(): 0 | 1 | 2 { return this.work.jar; }
   set jar(where: 0 | 1 | 2) { if (this.work.jar === where) return; this.work.jar = where; this.changed(); }
