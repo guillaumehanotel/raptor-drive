@@ -52,9 +52,9 @@ export class Ambush {
     things.add('crate', local(-4, 0.02, -8.4), 0.4); things.add('jar', local(1.8, 0.02, -9.2)); things.add('jar', local(-5.6, 0.02, -8)); things.add('barrel', local(6.8, 0.02, -6.4)); things.add('tyre', local(-1, 0.02, -9.6));
     this.load = hungLoad(kit, { from: local(HOIST.x - 0.7, HOIST.top - 0.15, HOIST.z), long: 1.9, half: 0.85 });
     awning(stage, { at: local(-6.6, 2.45, 2.8), w: 3.2, d: 3, heading: 0, tilt: 0.24, colors: ['#e0a03a', '#a63c29'] });
-    foes!.add('leek', local(1.9, 0, 2.7), { heading: Math.PI, hits: 2 });
-    foes!.add('pepper', local(-2.7, 0, 1.6), { heading: 2.4, hits: 2 });
-    foes!.add('pumpkin', local(4.6, 0, -1.4), { heading: -2.6 });
+    foes!.add('leek', local(1.9, 0, 2.7), { heading: Math.PI, hits: 4 });
+    foes!.add('pepper', local(-2.7, 0, 1.6), { heading: 2.4, hits: 3 });
+    foes!.add('pumpkin', local(4.6, 0, -1.4), { heading: -2.6, hits: 5 });
     this.tap = switchAt(kit, { at: local(-2.9, 0.12, 0.4), heading: Math.PI + 0.5, high: 1.2, radius: 0.45, by: 'pull', label: 'Rouvrir la pompe', onSwitch: () => { this.flows = 0.001; this.water.visible = true; stage.sound.play('puddle-1', this.water.position, 0.8, 40, 0.7); this.goal.set(''); } });
     this.water = new THREE.Mesh(new THREE.CircleGeometry(1.5, 30).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ name: 'Auge', color: '#2f8fa0', roughness: 0.05 }));
     this.water.position.copy(local(0, 0.3, 0));

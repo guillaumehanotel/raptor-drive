@@ -20,7 +20,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 const context = await browser.newContext(hands === 'touch' ? { viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } }), page = await context.newPage(), errors = [];
 // The development server loads the page again when its thread to it is cut, in the middle of a try: no thread.
-await page.addInitScript(() => { window.__drawn = 0; window.__gaps = []; let last = performance.now(); const count = () => { const now = performance.now(); if (now - last > 120) window.__gaps.push(`${Math.round(now - last)} ms ${window.__lab?.stage.hero.state ?? ''} ${window.__lab?.leap.step ?? ''}`); last = now; window.__drawn++; requestAnimationFrame(count); }; count(); window.WebSocket = class { addEventListener() {} send() {} close() {} }; });
+await page.addInitScript(() => { window.__drawn = 0; window.__gaps = []; let last = performance.now(); const count = () => { const now = performance.now(); if (now - last > 250) window.__frozeAt = Date.now(); if (now - last > 120) window.__gaps.push(`${Math.round(now - last)} ms ${window.__lab?.stage.hero.state ?? ''} ${window.__lab?.leap.step ?? ''}`); last = now; window.__drawn++; requestAnimationFrame(count); }; count(); window.WebSocket = class { addEventListener() {} send() {} close() {} }; });
 page.on('pageerror', (e) => errors.push(e.stack.split('\n').slice(0, 5).join(' | ')));
 if (args.includes('--log')) { page.on('console', (m) => console.log('>', m.text().slice(0, 200))); page.on('framenavigated', () => console.log('> navigated', Date.now() % 1e6)); page.on('request', (r) => { if (r.isNavigationRequest()) console.log('> asks', r.url()); }); }
 const wait = (ms) => page.waitForTimeout(ms), held = new Set();
@@ -80,8 +80,9 @@ const SEEN = () => {
   const { stage, stage: { hero, vehicle }, belt, grapple, leap, alley, ambush, health, recall, foes } = window.__lab, p = hero.position, v = hero.driving ? vehicle.chassis.linvel() : hero.character.velocity, c = vehicle.chassis.translation();
   return { x: p.x, y: p.y, z: p.z, vx: v.x, vy: v.y, vz: v.z, state: hero.state, yaw: hero.camera.yaw, heading: hero.driving ? vehicle.heading : hero.walk.heading, grounded: hero.character.grounded, hung: grapple.phase, aimed: belt.aimed?.kind ?? null, step: leap.step, falls: leap.falls, time: leap.clock.time, best: leap.clock.best, car: [c.x, c.y, c.z], coming: recall.coming, across: leap.bridges[0].across, water: health.water, down: health.down, gun: (hero.combat?.targeting.foe.id ?? 0) > 0, left: foes?.left ?? 0, free: stage.controls.enabled, walk: [stage.controls.walk.x, stage.controls.walk.y], prompt: stage.actions.current?.label ?? null, tap: alley.tap.on, cord: alley.cord.on, by: alley.way, pump: ambush.tap.on, alley: alley.clock.time, chest: alley.chest.body.translation(), bounced: alley.way === 'cloth', ...prey() };
 };
-let late = 0; // ms, the longest this hand was blind
-const until = async (what, limit, each) => { const end = Date.now() + limit; let seen = Date.now(); for (;;) { const now = await read(); late = Math.max(late, Date.now() - seen); seen = Date.now(); if (what(now) || Date.now() > end) { if (eye[0]) { eye[0] = 0; await emit(); } return what(now) ? now : null; } if (each) await each(now); await wait(35); } };
+const BLIND = 450, RECENT = 4000; // ms
+let late = 0, blindAt = 0; // the longest this hand was blind, and the last time
+const until = async (what, limit, each) => { const end = Date.now() + limit; let seen = Date.now(); for (;;) { const now = await read(); { const blind = Date.now() - seen; late = Math.max(late, blind); if (blind > BLIND) blindAt = Date.now(); seen = Date.now(); } if (what(now) || Date.now() > end) { if (eye[0]) { eye[0] = 0; await emit(); } return what(now) ? now : null; } if (each) await each(now); await wait(35); } };
 const picture = async (name) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png` }); };
 /** The mouse of who has taken the cursor: turns the view towards a point, by strokes. */
 let px = 640;
@@ -288,16 +289,17 @@ async function fight(index) {
     const near = n.near;
     if (near && n.windup && random() < 0.6) { dodged++; await push(n, n.x + (n.z - near[1]), n.z - (n.x - near[0]), true); await tap('KeyQ'); await wait(350); await free(); continue; }
     if (near) await look(n, near[0], near[1]);
-    const far = near ? Math.hypot(near[0] - n.x, near[1] - n.z) : 99, clear = near && far < 17 && Math.abs(wrap(Math.atan2(near[0] - n.x, near[1] - n.z) - n.yaw)) < 0.45;
+    const far = near ? Math.hypot(near[0] - n.x, near[1] - n.z) : 99, clear = near && far < 13 && Math.abs(wrap(Math.atan2(near[0] - n.x, near[1] - n.z) - n.yaw)) < 0.45;
     if (clear) await tap('KeyJ'); if (near && far > 11) await push(n, ...near);
     if (far < 4.5) await push(n, 2 * n.x - near[0], 2 * n.z - near[1], true); else if (far < 11) await free();
-    await wait(between(90, 200)); turn++;
+    await wait(between(160, 380)); turn++; // nobody shoots four times a second for long
   }
   await free();
   if (left) throw new Fail(`il reste ${left} créature(s) après 60 s, ${lost.toFixed(0)} compartiments perdus`);
   marks.push(`${dodged} esquives, ${lost.toFixed(1)} compartiments perdus`);
   const n = await read(), side = n.x < ax ? -1 : 1;
-  if (n.z < az - 3) await walk(ax + side * 4.6, az - 1, { near: 1.2 });
+  // Around the trough, by the side he came from.
+  if (side > 0) { await walk(ax + 3.6, az - 4.6, { near: 1.2, limit: 5000 }); await walk(ax - 2.4, az - 4.8, { near: 1.2, limit: 5000 }); } else if (n.z < az - 3) await walk(ax - 4.6, az - 1, { near: 1.2 });
   await walk(ax - 3.6, az - 0.4, { near: 0.8, limit: 6000 });
   need(await until((one) => one.prompt === 'Rouvrir la pompe', 2500), 'la pompe n’est pas proposée'); await tap('KeyE');
   need(await until((one) => one.pump, 1500), 'la pompe ne s’ouvre pas'); mark('pompe rouverte'); await wait(3600);
@@ -320,8 +322,8 @@ try {
   await wait(1500);
   if (hands === 'touch') { await finger(3, [590, 300]); await wait(80); await finger(3, null); await wait(400); } // the buttons come with the first finger
   if (hands === 'pad') { await hold('Space', true); await wait(80); await hold('Space', false); await wait(300); }
-  // The machine is shared: a try missed while the picture froze or this hand was blind says nothing of the game. It is told, and played again.
-  const times = [], FROZEN = 250, BLIND = 450;
+  // The machine is shared: a try missed just after the picture froze or this hand was blind says nothing of the game. It is told, and played again.
+  const times = [];
   let aside = 0;
   for (let i = 1; i <= tries; i++) {
     seed = 100 + i * 37;
@@ -331,8 +333,8 @@ try {
     late = 0;
     try { const { marks, time } = await play(i); times.push(time); console.log(`essai ${i} : réussi, ${time.toFixed(1)} s, ${await rate()}   ${marks.join(' · ')}`); } catch (error) {
       if (!(error instanceof Fail)) throw error;
-      const now = await read(), speed = await rate(), frozen = gaps.some((gap) => parseInt(gap) > FROZEN) || late > BLIND;
-      if (frozen && aside < 2 * tries) { aside++; console.log(`essai ${i} : écarté, ${error.message}   ${speed}`); await free().catch(() => {}); i--; continue; }
+      const now = await read(), speed = await rate(), frozen = Date.now() - Math.max(blindAt, await page.evaluate(() => window.__frozeAt ?? 0)) < RECENT;
+      if (frozen && aside < 2 * tries) { await picture(`${i}-aside`); if (args.includes('--path')) console.log('  ', [now.x, now.y, now.z].map((v) => v.toFixed(2)).join(' '), 'proposé', now.prompt, 'visé', now.aimed, 'reste', now.left); aside++; console.log(`essai ${i} : écarté, ${error.message}   ${speed}`); await free().catch(() => {}); i--; continue; }
       failed++; await picture(`${i}-failed`);
       if (args.includes('--path')) for (const n of path) console.log('  ', n.state, n.grounded ? 'sol' : 'air', [n.x, n.y, n.z, n.yaw, n.vx, n.vz].map((v) => v.toFixed(2)).join(' '), 'coffre', n.chest.map((v) => v.toFixed(2)).join(' '), n.gun ? 'arme' : '', n.aimed ?? '', 'eau', n.water.toFixed(1), n.down > 0 ? 'à sec' : '', n.free ? '' : 'commandes coupées', 'mains', n.hands, 'reçu', n.walk.map((v) => v.toFixed(1)).join(','), n.near ? n.near.map((v) => v.toFixed(1)).join(',') : '');
       console.log(`essai ${i} : RATÉ, ${error.message}   ${speed}   ${now.state} (${now.x.toFixed(1)}, ${now.y.toFixed(1)}, ${now.z.toFixed(1)}) étape ${now.step}, visé ${now.aimed}, véhicule (${now.car.map((n) => n.toFixed(0)).join(', ')}), pont ${now.across}   ${trace.join(' · ')}`);

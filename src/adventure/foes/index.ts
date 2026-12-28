@@ -16,9 +16,12 @@ import type { Game, Quarry } from './quarry';
 export const FOES = {
   sight: 15, behind: 5, leash: 26, // m: seen ahead, felt behind, followed from home
   windup: { common: 0.75, nervous: 0.55, heavy: 0.95 }, // s between the sign and the blow: the time to roll
+  charge: { from: 6.5, least: 4.6, more: 1.5 }, // m, m/s, times its own speed: it crosses the open ground at a run, then comes on as it is
   recover: 0.9, // s open after a blow, twice that when he missed
   reach: 1.25, lunge: 5.2, // m beyond its own length, m/s at the blow
   spines: 1.7, bullet: 0.32, pinned: 1.4, // s: hurt by rolling into him, by a bullet, by a spine
+  steady: 1.5, // s after a bullet stopped it, during which another one no longer does: six rounds do not hold three of them
+  alarm: 18, // m: those who come when one of them is hurt
   together: 1, // how many strike at the same time
   hop: { up: 6.4, over: 1.35 }, // m/s, m
   gone: 7, // s a body stays
@@ -41,6 +44,7 @@ export class Creature implements Game {
   time = 0; // s in this mood
   wait = 1 + 2 * Math.random();
   pinned = 0;
+  steady = 0; // s
   phase = Math.random();
   mode: Mode = 'idle';
   struckHim = false;
@@ -114,7 +118,7 @@ export class Foes {
   private raise(one: Creature): void {
     one.carcass?.dispose();
     one.carcass = null;
-    one.at.copy(one.home); one.before.copy(one.home); one.heading = one.turned; one.hits = one.stands; one.pinned = one.falls = 0;
+    one.at.copy(one.home); one.before.copy(one.home); one.heading = one.turned; one.hits = one.stands; one.pinned = one.steady = one.falls = 0;
     one.body.root.visible = true;
     one.body.root.position.copy(one.at);
     this.turnTo(one, 'idle');
@@ -133,14 +137,17 @@ export class Foes {
     if (one.mood === 'down') return null;
     const { sound, spray, daylight } = this.arena, middle = this.spare.copy(one.at).setY(one.at.y + 0.6 * one.tall);
     one.hits -= hits;
+    for (const other of this.all) if (other !== one && (other.mood === 'idle' || other.mood === 'wander') && other.at.distanceTo(one.at) < FOES.alarm) this.turnTo(other, 'notice');
     for (let i = 0; i < 5; i++) spray.emit(point ?? middle, DROP.set(way.x * 3 + (Math.random() - 0.5) * 4, 1.5 + 2 * Math.random(), way.z * 3 + (Math.random() - 0.5) * 4), 1, 0.4, SAP.clone().multiply(daylight.tint));
     sound.play(by === 'bullet' || by === 'spine' ? 'gun-wood' : 'thud', one.at, 0.5, 30, 0.8 + 0.3 * Math.random());
     if (one.hits > 0) {
       const flat = Math.hypot(way.x, way.z) || 1, heavy = one.plan.band === 'heavy' ? 0.45 : 1, push = (by === 'bullet' ? 2.2 : by === 'spine' ? 1.2 : 0.7 * power) * heavy;
-      one.velocity.set((way.x / flat) * push, 0, (way.z / flat) * push);
+      if (by !== 'bullet' || one.steady <= 0) one.velocity.set((way.x / flat) * push, 0, (way.z / flat) * push);
       if (by === 'spine') one.pinned = FOES.pinned;
       // A heavy one finishes what it began, unless something heavier than a bullet stops it.
-      if (!(one.mood === 'windup' && one.plan.band === 'heavy' && (by === 'bullet' || by === 'spine'))) this.turnTo(one, by === 'roll' || by === 'thing' ? 'stunned' : 'stagger');
+      const light = by === 'bullet' || by === 'spine', goesOn = by === 'bullet' && one.steady > 0 && one.mood !== 'idle' && one.mood !== 'wander' && one.mood !== 'home';
+      if (light) one.steady = Math.max(one.steady, goesOn ? 0 : FOES.steady);
+      if (!goesOn && !(one.mood === 'windup' && one.plan.band === 'heavy' && light)) this.turnTo(one, by === 'roll' || by === 'thing' ? 'stunned' : 'stagger');
       return 'hurt';
     }
     this.fell(one, way, power, middle);
@@ -213,6 +220,7 @@ export class Foes {
       one.time += dt;
       if (one.mood === 'down') { this.lie(one); continue; }
       one.pinned -= dt;
+      one.steady -= dt;
       const dx = him.x - one.at.x, dz = him.z - one.at.z, away = Math.hypot(dx, dz), high = him.y - one.at.y, { design, pace } = one.blueprint, reach = design.long * one.size + FOES.reach;
       if (rolls > 3.5 && this.bounds.containsPoint(this.spare.copy(one.at).setY(one.at.y + 0.5))) { this.hurt(one, 9, way.set(v.x, 0, v.z).normalize(), 5 + 0.7 * rolls, 'vehicle'); continue; }
       const facing = Math.abs(turnOf(Math.atan2(dx, dz) - one.heading)), sees = prey && Math.abs(high) < 5 && (away < FOES.behind || (away < FOES.sight && facing < 1.4)), far = Math.hypot(him.x - one.home.x, him.z - one.home.z) > FOES.leash;
@@ -235,7 +243,7 @@ export class Foes {
           toward = Math.atan2(dx, dz); turning = 7;
           if (away < reach + 0.5 && Math.abs(high) < 1.5 && striking < FOES.together) { this.turnTo(one, 'windup'); striking++; sound.play('rattle', one.at, 0.5, 26, 1.25); break; }
           // The others wait their turn, a little further.
-          go = away < reach + (striking ? 2 : 0.3) ? 0 : one.plan.rush;
+          go = away < reach + (striking ? 2 : 0.3) ? 0 : away > FOES.charge.from ? Math.max(FOES.charge.least, FOES.charge.more * one.plan.rush) : one.plan.rush;
           break;
         case 'windup': {
           const ready = FOES.windup[one.plan.band];
