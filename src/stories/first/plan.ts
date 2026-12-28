@@ -25,9 +25,9 @@ const EYE = { x: 5524.8, z: -299.1, away: Math.hypot(5524.8, 299.1) };
 /** Who waits for bread. `x`, `z`: where the loaf is given, in the frame of the place; `reach`: m, how close the truck must be for a loaf to be in his arms when he steps out. */
 export interface Stop { id: 'port-a-sec' | 'pneu-creve' | 'garage'; goal: string; reach: number }
 export const STOPS: readonly Stop[] = [
-  { id: 'port-a-sec', goal: 'Du pain pour Port-à-Sec', reach: 60 },
-  { id: 'pneu-creve', goal: 'Du pain pour Pneu-Crevé', reach: 60 },
-  { id: 'garage', goal: 'Le dernier pain, au garage', reach: 45 },
+  { id: 'port-a-sec', goal: 'Du pain pour Port-à-Sec', reach: 240 },
+  { id: 'pneu-creve', goal: 'Du pain pour Pneu-Crevé', reach: 90 },
+  { id: 'garage', goal: 'Le dernier pain, au garage', reach: 70 },
 ];
 /** At the workshop of Pneu-Crevé, in its frame: the curtain across the bay, and whoever is behind. */
 export const CURTAIN = { x: -5.35, z: -2.62, w: 2.8, h: 3.15 } as const;

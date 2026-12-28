@@ -113,8 +113,9 @@ function pipe(b: Builder, points: P3[], r: number, color = COPPER, each = 2.6): 
 export function pipes(b: Builder): void {
   const top = ROOF + 0.64, [vx, vz] = PLACE.valve;
   pipe(b, [[-19.5, 2.75, 0], [-19.5, 1.1, 0], [-18.1, 1.1, 0], [-18.1, 1.1, -7.6], [-18.1, top, -7.6], [-9, top, vz], [-9, ROOF - 0.2, vz]], 0.14);
-  pipe(b, [[-18.1, 1.1, -0.6], [-17.7, 1.1, 3], [-17.7, 1.1, 6.6], [-17.3, 0.9, 6.9]], 0.14);
-  for (const [x, z] of [[-18.1, -2.6], [-18.1, -5.4], [-17.8, 2.2], [-17.7, 5.2]] as const) b.at([x, swept(x, z), z], 0, () => { b.box(0.34, 0.95, 0.4, { color: 0xc9ad80, kind: 'stone', wear: 0.2, bevel: 0.03 }); });
+  // It climbs over whoever comes from the road to the station.
+  pipe(b, [[-18.1, 1.1, -0.6], [-17.9, 1.1, 0.7], [-17.85, 2.55, 0.8], [-17.7, 2.55, 5], [-17.7, 1.1, 5.1], [-17.7, 1.1, 6.6], [-17.3, 0.9, 6.9]], 0.14);
+  for (const [x, z] of [[-18.1, -2.6], [-18.1, -5.4], [-17.95, 0.35], [-17.7, 5.5]] as const) b.at([x, swept(x, z), z], 0, () => { b.box(0.34, 0.95, 0.4, { color: 0xc9ad80, kind: 'stone', wear: 0.2, bevel: 0.03 }); });
   for (const x of [-15.2, -11.2]) b.at([x, ROOF, lerp(-7.6, vz, (x + 18.1) / 9.1)], 0, () => { for (const s of [-1, 1]) timber(b, [0, 0, s * 0.32], [0, 0.55, s * 0.1], 0.08, 0.08, oak()); });
   // The valve of the roof: its body on the pipe, the stem on which the wheel turns.
   b.at([vx, top, vz], 0, () => { b.clay(fuse(0.05, ellipsoid(0.3, 0.27, 0.27), cylinder(0.13, 0.42).at(0, 0, 0), cylinder(0.24, 0.07).at(0, 0.24, 0)), { color: 0x7c4a34, kind: 'metal', wear: 0.35 }, { cell: 0.045 }); for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU; b.at([Math.sin(a) * 0.19, 0.31, Math.cos(a) * 0.19], 0, () => b.lathe([[0.028, 0], [0.028, 0.03], [0, 0.04]], 6, iron(HUE.brass, 0.2))); } });

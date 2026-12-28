@@ -1,6 +1,6 @@
 // « La première livraison » played from the telephone to the last loaf, with the keys and the mouse and nothing else: no teleport on the way, no forced state.
 //   node tools/play/first.mjs [http://address/] [part…] [--shots=dir] [--saves=dir] [--fresh]
-// Parts, each under four minutes: garage road rise relay roof water jar bread town curtain home. Each one leaves its save where the next one finds it (the page is loaded again in between, so what is kept is checked by the way);
+// Parts, each under four minutes: garage road rise relay roof water jar bread town curtain home; then, only when named or with --all, what a clumsy player does: order stray hands. Each one leaves its save where the next one finds it (the page is loaded again in between, so what is kept is checked by the way);
 // a part whose save is missing, or --fresh, begins at the closest step the laboratory knows (?step=).
 // The page is only read: where he is, what is aimed, what he is asked, what is said.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -25,7 +25,7 @@ const SEEN = () => {
   const voice = document.getElementById('lab-say'), said = voice.hidden ? '' : voice.textContent, h = relay?.tankHitch.at;
   return { x: at.x, y: at.y, z: at.z, speed: Math.hypot(v.x, v.z), state: hero.state, yaw: hero.camera.yaw, camera: stage.camera.position.toArray(), pitch: Math.asin(look.y), heading: driving ? vehicle.drawnHeading : hero.heading, truck: [t.x, t.y, t.z], turn: vehicle.drawnHeading,
     goal: document.getElementById('goal').textContent, act: box.hidden ? '' : box.textContent.trim(), said, phase: story?.phase, ringing: story?.phone?.ringing ?? false, batch: story?.batch, loaf: story?.loaf, given: story?.given, unrest: story?.jar.unrest, map: story?.atlas.isOpen, lens: story?.scope.open,
-    off: (() => { const n = land.roads.nearest(at.x, at.z); return Math.hypot(n.x - at.x, n.z - at.z); })(), work: relay ? { ...relay.work, state: relay.state } : null, hitch: h ? [h.x, h.y, h.z] : null, known: story?.memory.known.length };
+    off: (() => { const n = land.roads.nearest(at.x, at.z); return Math.hypot(n.x - at.x, n.z - at.z); })(), work: relay ? { ...relay.work, state: relay.state } : null, hitch: h ? [h.x, h.y, h.z] : null, known: story?.memory.known.length, mark: getComputedStyle(document.getElementById('goal-mark')).display !== 'none' && !document.getElementById('goal-mark').hidden, up: (() => { const q = vehicle.chassis.rotation(); return 1 - 2 * (q.x * q.x + q.z * q.z); })() };
 };
 const heard = [];
 const read = async () => { const now = await page.evaluate(SEEN); if (now.said && now.said !== heard.at(-1)) { heard.push(now.said); console.log(`         « ${now.said} »`); } return now; };
@@ -118,9 +118,9 @@ const follow = async (points, { most = 31, limit = 200000, stop = () => false, e
 };
 const halt = async () => { await set({ Space: true }); need(await until((n) => n.speed < 0.4, 7000), 'le camion ne s’arrête pas'); await set({ Space: false }); };
 /** The key of the place, once it says what is expected. */
-const act = async (label, { hold = 0, limit = 4000 } = {}) => {
+const act = async (label, { hold = 0, done = null, limit = 4000 } = {}) => {
   need(await until((n) => n.act.includes(label), limit), `pas de touche « ${label} » : « ${(await read()).act} »`);
-  if (hold) { await set({ KeyE: true }); await wait(hold); await set({ KeyE: false }); } else await tap('KeyE');
+  if (hold) { await set({ KeyE: true }); if (done) await until(done, hold * 4); else await wait(hold); await set({ KeyE: false }); } else await tap('KeyE');
 };
 const door = async (state) => { if (state === 'out') await halt(); await tap('KeyX', 90); need(await until((n) => (n.state === 'driving') === (state === 'driving') && (state === 'driving' || n.state === 'walking'), 12000), state === 'driving' ? 'il ne remonte pas' : 'il ne descend pas'); };
 /** To the door of the truck, from anywhere around, and in. */
@@ -133,6 +133,62 @@ const aboard = async () => {
 /** Out of the truck and round its nose, on the side where he is going. */
 const alight = async () => { let n = await read(); if (n.state === 'driving') await door('out'); n = await read(); await walk([n.truck[0] + Math.sin(n.turn) * 4.2 - Math.cos(n.turn) * 1.2, n.truck[2] + Math.cos(n.turn) * 4.2 + Math.sin(n.turn) * 1.2], { near: 1 }); };
 const said = (part, what) => need(heard.some((line) => line.includes(part)), what ?? `jamais entendu : « ${part} »`);
+
+// ---- What the relay asks, in any order
+/** The cable of the truck, to the tank in the pipe. */
+const pullTank = async () => {
+  const at = await frame('trois-gouttes');
+  let n = await read(); if (n.state !== 'driving') { await aboard(); n = await read(); }
+  const goalX = -34;
+  if (Math.hypot(n.x - at(-24, 27)[0], n.z - at(-24, 27)[1]) > 12) await follow(await route(['grande-route'], at(goalX, 27)), { end: 10, most: 16 });
+  // Past it, then its nose to the tank: the cable pulls straight.
+  await drive(at(-47, 23), { most: 8, near: 4 }); await drive(at(-31, 13.5), { most: 5, near: 2.2, limit: 25000 }); await halt(); await door('out'); await picture('11-tank');
+  n = await read(); const nose = (m) => [n.truck[0] + Math.sin(n.turn) * m, n.truck[2] + Math.cos(n.turn) * m];
+  await walk(nose(3.4), { near: 0.8 }); await act('Prendre le câble');
+  n = await read(); { const [hx, , hz] = n.hitch, d = Math.hypot(n.x - hx, n.z - hz); await walk([hx + ((n.x - hx) / d) * 1.2, hz + ((n.z - hz) / d) * 1.2], { near: 0.6 }); }
+  await act('citerne'); await wait(400); await picture('12-hooked'); await aboard();
+  await set({ KeyE: true }); let freed = await until((s) => s.work.tank, 9000);
+  // It holds: the truck helps the drum, as anybody would try.
+  for (const key of ['KeyS', 'KeyW', 'KeyS']) if (!freed) { await set({ [key]: true }); freed = await until((s) => s.work.tank, 2500); await set({ [key]: false }); }
+  if (freed) console.log('         la citerne est dégagée'); await picture('13-pulled'); await free(); need(freed, 'la citerne ne vient pas');
+};
+/** Three roots, held. */
+const pullRoots = async () => {
+  const at = await frame('trois-gouttes');
+  await alight();
+  await walk(at(-27.5, 4), { near: 1.2, limit: 20000 }); await walk(at(-21, 3.6), { near: 0.8 }); await walk(at(-18.4, 6.4), { near: 0.6 }); for (let k = (await read()).work.roots; k > 0; k--) { await act('Arracher la racine', { hold: 1150, done: (s) => s.work.roots < k }); await wait(150); }
+  need((await read()).work.roots === 0, 'il reste des racines'); await picture('14-roots');
+};
+/** On the roof by the grapple, and the valve. */
+const openValve = async () => {
+  const at = await frame('trois-gouttes');
+  await alight(); await walk(at(-27.5, 4), { near: 1.2, limit: 20000 }); await walk(at(-21, 3.6), { near: 0.8 }); await walk(at(-15.5, 3.4), { near: 1.2, limit: 20000 }); const hook = await page.evaluate(() => { const h = __lab.canton.sites.near('trois-gouttes').relay.spots.hook; return [h.x, h.y, h.z]; });
+  // Aimed from where the hook is seen; if a leaf is in the way, a step aside.
+  let up = null;
+  for (const [x, z] of [[-15.5, 3.4], [-13.4, 4.6], [-12, 3], [-16.5, 2.6]]) { await walk(at(x, z), { near: 0.6 }); await aim(hook); await wait(300); await tap('KeyJ'); up = await until((s) => s.y > hook[1] - 2.4 && s.state === 'walking', 4500); if (up) break; }
+  need(up, 'le grappin ne le monte pas'); await picture('15-roof');
+  await walk(at(-13.4, -7.2), { near: 0.8 }); await act('Tourner la vanne', { hold: 1900, done: (s) => s.work.valve }); need(await until((s) => s.work.valve, 1500), 'la vanne résiste');
+  await walk(at(-8, -1), { near: 1.4, limit: 9000, stop: (s) => s.y < hook[1] - 4.5 });
+};
+/** To the crates, and back with the coupling. */
+const mend = async () => {
+  const at = await frame('trois-gouttes');
+  if ((await read()).state === 'driving') { await alight(); await walk(at(-27.5, 4), { near: 1.2, limit: 20000 }); await walk(at(-21, 3.6), { near: 0.8 }); } await walk(at(2, 5), { near: 1.6, run: true }); await walk(at(25, 5), { near: 1.2, run: true, limit: 25000 }); await walk(at(26.8, 4.6), { near: 0.7 }); await act('Prendre le raccord'); await picture('16-coupling');
+  await walk(at(2, 5), { near: 1.6, run: true, limit: 25000 }); await walk(at(-6.6, 7.8), { near: 0.9 }); await act('Poser le raccord', { hold: 1400, done: (s) => s.work.part === 2 }); need(await until((s) => s.work.part === 2, 1500), 'le raccord n’est pas posé');
+  await wait(500);
+};
+/** In the dry canal, until it is no longer dry. */
+const stand = async () => {
+  const at = await frame('trois-gouttes');
+  await walk(at(1.5, 9.4), { near: 0.7 }); need(await until((s) => s.work.water, 20000), 'l’eau ne vient pas'); await wait(1500); await picture('17-water');
+};
+/** Jean-Pierre, from the seat to the counter. */
+const bringJar = async () => {
+  const at = await frame('trois-gouttes');
+  let n = await read(); if (n.state === 'driving') { await door('out'); n = await read(); }
+  { const [tx, , tz] = n.truck, d = Math.hypot(n.x - tx, n.z - tz); await walk([tx + ((n.x - tx) / d) * 2.4, tz + ((n.z - tz) / d) * 2.4], { near: 0.9, run: true, limit: 30000 }); }
+  await act('Prendre le bocal'); await wait(500); await picture('18-jar'); await walk(at(4, 14), { near: 1.6, run: true, limit: 30000 }); await walk(at(18, 4), { near: 1.4, run: true, limit: 25000 }); await walk(at(20, -2.4), { near: 0.6 }); await act('Poser le bocal');
+};
 
 // ---- The parts
 const PARTS = [
@@ -179,53 +235,12 @@ const PARTS = [
     const relay = await frame('trois-gouttes'); n = await follow(await route(['grande-route'], relay(-24, 27)), { end: 8, most: 22 }); await halt();
     need(n.phase === 'relay', `arrivé, mais toujours à l’étape ${n.phase}`); said('klaxonnais trois fois'); await picture('10-relay');
   } },
-  { name: 'relay', step: 'relay', async run() {
-    const at = await frame('trois-gouttes');
-    let n = await read();
-    // The cable of the truck, to the tank in the pipe.
-    const goalX = -34;
-    if (Math.hypot(n.x - at(-24, 27)[0], n.z - at(-24, 27)[1]) > 12) await follow(await route(['grande-route'], at(goalX, 27)), { end: 10, most: 16 });
-    // Past it, then its nose to the tank: the cable pulls straight.
-    await drive(at(-47, 23), { most: 8, near: 4 }); await drive(at(-31, 13.5), { most: 5, near: 2.2, limit: 25000 }); await halt(); await door('out'); await picture('11-tank');
-    n = await read(); const nose = (m) => [n.truck[0] + Math.sin(n.turn) * m, n.truck[2] + Math.cos(n.turn) * m];
-    await walk(nose(3.4), { near: 0.8 }); await act('Prendre le câble');
-    n = await read(); { const [hx, , hz] = n.hitch, d = Math.hypot(n.x - hx, n.z - hz); await walk([hx + ((n.x - hx) / d) * 1.2, hz + ((n.z - hz) / d) * 1.2], { near: 0.6 }); }
-    await act('citerne'); await wait(400); await picture('12-hooked'); await aboard();
-    await set({ KeyE: true }); let freed = await until((s) => s.work.tank, 9000);
-    // It holds: the truck helps the drum, as anybody would try.
-    for (const key of ['KeyS', 'KeyW', 'KeyS']) if (!freed) { await set({ [key]: true }); freed = await until((s) => s.work.tank, 2500); await set({ [key]: false }); }
-    if (freed) console.log('         la citerne est dégagée'); await picture('13-pulled'); await free(); need(freed, 'la citerne ne vient pas');
-    await alight();
-    // Three roots, held.
-    await walk(at(-27.5, 4), { near: 1.2, limit: 20000 }); await walk(at(-21, 3.6), { near: 0.8 }); await walk(at(-18.4, 6.4), { near: 0.6 }); for (let k = 0; k < 3; k++) { await act('Arracher la racine', { hold: 1150 }); await wait(150); }
-    need((await read()).work.roots === 0, 'il reste des racines'); await picture('14-roots');
-  } },
-  { name: 'roof', step: 'relay', async run() {
-    const at = await frame('trois-gouttes');
-    // On the roof by the grapple.
-    await alight(); await walk(at(-27.5, 4), { near: 1.2, limit: 20000 }); await walk(at(-21, 3.6), { near: 0.8 }); await walk(at(-15.5, 3.4), { near: 1.2, limit: 20000 }); const hook = await page.evaluate(() => { const h = __lab.canton.sites.near('trois-gouttes').relay.spots.hook; return [h.x, h.y, h.z]; });
-    // Aimed from where the hook is seen; if a leaf is in the way, a step aside.
-    let up = null;
-    for (const [x, z] of [[-15.5, 3.4], [-13.4, 4.6], [-12, 3], [-16.5, 2.6]]) { await walk(at(x, z), { near: 0.6 }); await aim(hook); await wait(300); await tap('KeyJ'); up = await until((s) => s.y > hook[1] - 2.4 && s.state === 'walking', 4500); if (up) break; }
-    need(up, 'le grappin ne le monte pas'); await picture('15-roof');
-    await walk(at(-13.4, -7.2), { near: 0.8 }); await act('Tourner la vanne', { hold: 1900 }); need(await until((s) => s.work.valve, 1500), 'la vanne résiste');
-    await walk(at(-8, -1), { near: 1.4, limit: 9000, stop: (s) => s.y < hook[1] - 4.5 });
-  } },
-  { name: 'water', step: 'relay', async run() {
-    const at = await frame('trois-gouttes');
-    // To the crates, and back with the coupling.
-    if ((await read()).state === 'driving') { await alight(); await walk(at(-27.5, 4), { near: 1.2, limit: 20000 }); await walk(at(-21, 3.6), { near: 0.8 }); } await walk(at(2, 5), { near: 1.6, run: true }); await walk(at(25, 5), { near: 1.2, run: true, limit: 25000 }); await walk(at(26.8, 4.6), { near: 0.7 }); await act('Prendre le raccord'); await picture('16-coupling');
-    await walk(at(2, 5), { near: 1.6, run: true, limit: 25000 }); await walk(at(-6.6, 7.8), { near: 0.9 }); await act('Poser le raccord', { hold: 1400 }); need(await until((s) => s.work.part === 2, 1500), 'le raccord n’est pas posé');
-    await wait(500); need(!(await read()).work.water, 'l’eau est venue sans personne');
-    // Somebody stands in the canal, and it comes.
-    await walk(at(1.5, 9.4), { near: 0.7 }); need(await until((s) => s.work.water, 20000), 'l’eau ne vient pas'); await wait(1500); await picture('17-water');
-  } },
+  { name: 'relay', step: 'relay', async run() { await pullTank(); await pullRoots(); } },
+  { name: 'roof', step: 'relay', run: openValve },
+  { name: 'water', step: 'relay', async run() { await mend(); await wait(500); need(!(await read()).work.water, 'l’eau est venue sans personne'); await stand(); } },
   { name: 'jar', step: 'relay', async run() {
-    const at = await frame('trois-gouttes');
-    let n = await read(); if (n.state === 'driving') { await door('out'); n = await read(); }
-    { const [tx, , tz] = n.truck, d = Math.hypot(n.x - tx, n.z - tz); await walk([tx + ((n.x - tx) / d) * 2.4, tz + ((n.z - tz) / d) * 2.4], { near: 0.9, run: true, limit: 30000 }); }
-    await act('Prendre le bocal'); await wait(500); await picture('18-jar'); await walk(at(4, 14), { near: 1.6, run: true, limit: 30000 }); await walk(at(18, 4), { near: 1.4, run: true, limit: 25000 }); await walk(at(20, -2.4), { near: 0.6 }); await act('Poser le bocal');
-    n = need(await until((s) => s.phase === 'after', 60000), 'le relais ne reprend pas vie'); need(n.work.state === 3, `relais à l’état ${n.work.state}`); await wait(2500); await picture('19-alive');
+    await bringJar();
+    const n = need(await until((s) => s.phase === 'after', 60000), 'le relais ne reprend pas vie'); need(n.work.state === 3, `relais à l’état ${n.work.state}`); await wait(2500); await picture('19-alive');
   } },
   { name: 'bread', step: 'after', async run() {
     const at = await frame('trois-gouttes');
@@ -273,16 +288,44 @@ const PARTS = [
     await tap('KeyM'); need(await until((s) => !s.map, 3000), 'l’atlas ne se referme pas');
     const jobs = await page.evaluate(() => JSON.parse(localStorage.getItem('jpl-save') ?? '{}').jobs); console.log('         adresses proposées :', JSON.stringify(jobs)); need(Object.values(jobs ?? {}).filter((one) => one === 'offered').length >= 3, 'aucune autre adresse');
   } },
+  // Not on the way: what a clumsy player does. Only when asked for, or with --all.
+  { name: 'order', step: 'relay', extra: true, async run() {
+    // Everything the wrong way round, and the page loaded again in the middle.
+    const at = await frame('trois-gouttes'); await follow(await route(['grande-route'], at(-24, 27)), { end: 8, most: 20 }); await halt();
+    await bringJar(); need((await read()).work.jar === 2, 'le bocal n’est pas posé'); await mend(); await openValve();
+    await wait(900); await open(this, true); let n = await read(); need(n.work.jar === 2 && n.work.part === 2 && n.work.valve && !n.work.tank && n.work.roots === 3, 'le travail fait n’a pas été gardé');
+    if (n.state === 'driving') await alight(); await pullRoots(); for (const p of [[-21, 3.6], [-27.5, 4], [-33, 13]]) await walk(at(...p), { near: 1.2, limit: 15000 }); await pullTank(); n = await read(); need(!n.work.water, 'l’eau est venue sans personne'); await picture('30-order');
+    await alight(); await stand(); n = need(await until((s) => s.phase === 'after', 60000), 'le relais ne reprend pas vie'); need(n.batch === 'sill', 'pas de fournée');
+  } },
+  { name: 'stray', step: 'relay', extra: true, async run() {
+    // Away from the relay in the middle of the work: the way back is shown. Then on its roof: it comes back on its wheels, and Jean-Pierre too.
+    const at = await frame('trois-gouttes'); await follow(await route(['grande-route'], at(-24, 27)), { end: 10, most: 20 }); need((await read()).phase === 'relay', 'pas arrivé');
+    await follow(await route(['grande-route'], [5506, -329]), { most: 26, stop: (s) => Math.hypot(s.x - at(0, 0)[0], s.z - at(0, 0)[1]) > 260 }); await halt();
+    need(await until((s) => s.goal.startsWith('Rendre leur eau') && s.mark, 2000), 'plus rien ne dit où revenir'); await picture('31-strayed');
+    await page.evaluate(() => { const { chassis } = __lab.stage.vehicle, p = chassis.translation(), h = __lab.stage.vehicle.drawnHeading; chassis.setTranslation({ x: p.x, y: p.y + 2.5, z: p.z }, true); chassis.setRotation({ x: Math.sin(h / 2), y: 0, z: Math.cos(h / 2), w: 0 }, true); }); // an accident: the only thing forced here
+    await wait(1200); await picture('32-over'); need(await until((s) => s.up > 0.8, 15000), 'le camion reste sur le toit');
+    let n = await read(); console.log(`         Jean-Pierre à ${n.unrest.toFixed(2)}`); await picture('33-upright');
+    await follow(await route(['grande-route'], at(-24, 27)), { end: 10, most: 20 }); await halt(); need((await read()).work.jar === 0, 'le bocal est perdu');
+  } },
+  { name: 'hands', step: 'round', extra: true, async run() {
+    // Down from the truck where nobody waits; a loaf from the crate all the same; back at the wheel, it is back in the crate.
+    await halt(); await door('out'); let n = await read(); need(!n.loaf, 'un pain dans les bras au milieu de rien');
+    const back = (m, side = 0) => [n.truck[0] - Math.sin(n.turn) * m + Math.cos(n.turn) * side, n.truck[2] - Math.cos(n.turn) * m - Math.sin(n.turn) * side];
+    n = await read(); const side = Math.sign((n.x - n.truck[0]) * Math.cos(n.turn) - (n.z - n.truck[2]) * Math.sin(n.turn)) || 1;
+    await walk(back(1.5, 2.4 * side), { near: 0.8 }); await walk(back(3.4, 1.2 * side), { near: 0.7 }); await act('Prendre un pain'); need(await until((s) => s.loaf, 1500), 'pas de pain'); await wait(500); await picture('34-by-hand');
+    await aboard(); need(await until((s) => !s.loaf && s.goal.includes('pain'), 2000), 'le pain reste dans ses bras');
+  } },
 ];
 
 /** The game as the previous part left it, or a new one at the step where this one begins. */
-async function open({ name, step }) {
+async function open({ name, step }, again = false) {
   await free();
-  const kept = `${saves}/${name}.json`, save = !fresh && name !== 'garage' && existsSync(kept) ? readFileSync(kept, 'utf8') : null;
+  const now = again ? await page.evaluate(() => JSON.stringify({ ...localStorage })) : null;
+  const kept = `${saves}/${name}.json`, save = now ?? (!fresh && name !== 'garage' && existsSync(kept) ? readFileSync(kept, 'utf8') : null);
   for (let k = 0; ; k++) {
     // A page of the same origin that runs nothing, to lay the save down before the game reads it.
     const there = await page.goto(`${base}robots.txt`).then(() => page.evaluate((save) => { localStorage.clear(); if (save) for (const [key, value] of Object.entries(JSON.parse(save))) localStorage.setItem(key, value); }, save))
-      .then(() => page.goto(`${base}labs.html?canton-lab${save ? '' : `&step=${step}`}`)).then(() => page.waitForFunction(() => window.__lab?.story && window.__lab.stage.hero, null, { timeout: 60000 })).then(() => true, () => false);
+      .then(() => page.goto(`${base}labs.html?canton-lab${save ? '' : `&step=${step}`}`)).then(() => page.waitForFunction(() => window.__lab?.story && window.__lab.stage.hero && (!document.getElementById('lab-loading') || document.getElementById('lab-loading').hidden || document.getElementById('lab-loading').className), null, { timeout: 60000 })).then(() => true, () => false);
     if (there) break;
     if (k === 5) throw new Error('Le laboratoire n’a pas démarré');
     await wait(1500);
@@ -290,17 +333,17 @@ async function open({ name, step }) {
   await page.addStyleTag({ content: '#panel, #lab-panel, aside { visibility: hidden }' });
   await page.waitForFunction(() => document.getElementById('goal')?.textContent, null, { timeout: 60000 }); await wait(1500);
   await page.mouse.click(px = 640, py = 360); await wait(300);
-  console.log(`${name} : ${save ? 'reprise là où la partie précédente s’est arrêtée' : `départ à l’étape « ${step} »`}`);
+  console.log(`${name} : ${again ? 'page rechargée' : save ? 'reprise là où la partie précédente s’est arrêtée' : `départ à l’étape « ${step} »`}`);
 }
 
 let failed = '';
 try {
-  const asked = PARTS.filter(({ name }) => args.includes(name)), list = asked.length ? asked : PARTS;
+  const asked = PARTS.filter(({ name }) => args.includes(name)), list = asked.length ? asked : PARTS.filter(({ extra }) => !extra || args.includes('--all'));
   for (const part of list) {
     const t = Date.now();
     await open(part); await part.run(); await free(); await wait(700);
     const n = await read(), next = PARTS[PARTS.indexOf(part) + 1];
-    if (next) writeFileSync(`${saves}/${next.name}.json`, await page.evaluate(() => JSON.stringify({ ...localStorage })));
+    if (next && !next.extra) writeFileSync(`${saves}/${next.name}.json`, await page.evaluate(() => JSON.stringify({ ...localStorage })));
     console.log(`${part.name.padEnd(7)} ${((Date.now() - t) / 1000).toFixed(0).padStart(3)} s   étape « ${n.phase} », ${n.goal || 'rien à faire'}`);
   }
 } catch (error) { failed = error instanceof Fail ? error.message : error.stack; await picture('failed').catch(() => {}); const n = await read().catch(() => null); console.log('ÉCHEC', failed, JSON.stringify(n, (_, v) => (typeof v === 'number' ? +v.toFixed(2) : v))); }

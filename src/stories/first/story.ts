@@ -301,9 +301,13 @@ export class First implements Part {
     if (relay) relay.guided = told;
     if (!told) this.objective.set('Rendre leur eau aux Trois-Gouttes');
   }
+  private strayed = false;
   private court(dt: number): void {
-    const { relay, objective } = this;
+    const { relay, objective, stage: { focus } } = this, { at } = this.canton.sites.get('trois-gouttes')!;
+    // Gone for a ride: the way back stays on the screen.
+    if (Math.hypot(focus.x - at.x, focus.z - at.z) > COURT * 1.7) { this.strayed = true; objective.set('Rendre leur eau aux Trois-Gouttes', this.mark.copy(at).setY(at.y + 5)); return; }
     if (!relay) return;
+    if (this.strayed) { this.strayed = false; this.guide(false); }
     const { work } = relay, now = `${work.tank}${work.roots}${work.valve}${work.part}${work.water}${work.jar}`;
     if (now !== this.work) { const first = this.work === ''; this.work = now; if (!first) { this.idle = 0; if (relay.guided && !work.water) this.guide(false); } }
     this.idle += dt;
@@ -339,6 +343,7 @@ export class First implements Part {
     this.hook.copy(hook);
     add({ at: this.sill, reach: 2.6, weight: 0.3, label: 'Prendre la fournée', ready: () => this.batch === 'sill' && this.phase === 'after' && !!this.relay, run: () => { this.bake('arms'); stage.sound.play('thud', this.sill, 0.3, 14, 1.3); this.goals(); } });
     add({ at: this.tail, reach: 2.5, weight: 0.6, label: 'Charger la fournée', ready: () => this.batch === 'arms', run: () => this.load() });
+    add({ at: this.tail, reach: 2.5, weight: 0.3, label: 'Prendre un pain', ready: () => this.phase === 'round' && this.batch === 'truck' && !this.loaf && !!this.stop, run: () => { this.loaf = true; stage.sound.play('cloth', this.tail, 0.4, 12, 1); } });
     add({ at: this.here, reach: 3, weight: 0.6, label: 'Donner le pain', ready: () => this.loaf && !this.giving && !!this.stop, run: () => this.give(this.stop!) });
   }
   private lifted = 0;
@@ -355,8 +360,10 @@ export class First implements Part {
     if (one && town) to.copy(one.at).add(town.origin); else to.copy(sites.get(stop.id)!.at);
     return one;
   }
+  /** He was out at the last image. */
+  private wasRound = false;
   private round(): void {
-    const { stage: { focus, hero, vehicle }, curtain } = this;
+    const { stage: { focus, hero }, curtain } = this;
     let best = Infinity;
     this.stop = null; this.receiver = null;
     for (const stop of this.pending) { const one = this.who(stop, this.spare), away = this.spare.distanceTo(focus); if (away < best) { best = away; this.stop = stop; this.receiver = one; this.here.copy(this.spare); } }
@@ -364,8 +371,11 @@ export class First implements Part {
     if (curtain) curtain.waits = !!stop && stop.id === 'pneu-creve' && best < 40;
     if (!stop) return;
     // One loaf comes down with him, where somebody expects it; it goes back in the crate with him.
-    if (hero.out && best < stop.reach && !this.loaf && focus.distanceTo(vehicle.body.position) < 6) this.loaf = true;
+    if (hero.out && !this.wasRound && best < stop.reach) this.loaf = true;
+    this.wasRound = hero.out;
     if (!hero.out) this.loaf = false;
+    // Before somebody with empty hands: the bread is where it was left.
+    if (hero.out && !this.loaf && best < 14) { this.objective.set('Prendre un pain dans la benne', this.tail); return; }
     this.mark.copy(this.here).y += 1.9;
     this.objective.set(stop.goal, this.mark);
   }
@@ -459,7 +469,7 @@ export class First implements Part {
   /** The bread, wherever it is. */
   private carry(dt: number): void {
     const { stage: { hero, vehicle, sound }, things: { crate, loaves, held, bell }, batch, relay, phase: step } = this, { group } = crate;
-    if (relay) { const { at, heading } = this.canton.sites.get('trois-gouttes')!, s = Math.sin(heading), c = Math.cos(heading), [x, y, z] = SILL; this.sill.set(at.x + x * c + z * s, at.y + y, at.z - x * s + z * c); this.sillTurn = heading - 0.14; }
+    { const { at, heading } = this.canton.sites.get('trois-gouttes')!, s = Math.sin(heading), c = Math.cos(heading), [x, y, z] = SILL; this.sill.set(at.x + x * c + z * s, at.y + y, at.z - x * s + z * c); this.sillTurn = heading - 0.14; }
     this.tail.set(0, 0.4, vehicle.extent.min.z - 0.5).applyQuaternion(vehicle.body.quaternion).add(vehicle.body.position);
     group.visible = batch === 'truck' || batch === 'arms' || (batch === 'sill' && !!relay && step === 'after');
     if (group.visible) {
