@@ -46,7 +46,7 @@ for (let n = 0; n <= PANES.count; n++) { const from = n ? pane(n - 1) + PANES.w 
     // The rails of the platform, and its steps on both sides.
     for (const x of sides) {
       yield [x * w, floor + 0.5, s * ((s1 + end) / 2), 0.04, 0.5, (end - s1) / 2 - 0.02];
-      yield [x * (0.5 + (w - 0.5) / 2), floor + 0.5, s * (end - 0.06), (w - 0.5) / 2, 0.5, 0.04];
+      yield [x * (0.68 + (w - 0.68) / 2), floor + 0.5, s * (end - 0.06), (w - 0.68) / 2, 0.5, 0.04];
       yield step(x, 0.98, s * (s0 + s1) / 2, (s1 - s0) / 2 - 0.02);
     }
   }

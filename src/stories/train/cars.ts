@@ -80,10 +80,10 @@ function shell(b: Builder, k: number, { hue, trim, inside, dado, blind, roof = '
     const post = [x * 1.5, end - 0.1] as const, rail = floor + 0.98;
     b.at([post[0], floor, s * post[1]], 0, () => b.lathe([[0.055, 0], [0.06, 0.08], [0.035, 0.14], [0.035, 1.0], [0.06, 1.05], [0.035, 1.1], [0.03, high]], 9, IRON));
     b.at([x * 1.5, floor, s * (S1 + 0.02)], 0, () => b.lathe([[0.04, 0], [0.03, 0.06], [0.03, 0.94], [0.055, 1.0], [0, 1.06]], 9, IRON));
-    b.at([x * 0.56, floor, s * post[1]], 0, () => b.lathe([[0.04, 0], [0.03, 0.06], [0.03, 0.94], [0.055, 1.0], [0, 1.06]], 9, IRON));
-    b.tube([[x * 0.56, rail, s * post[1]], [x * 1.5, rail, s * post[1]], [x * 1.5, rail, s * (S1 + 0.02)]], 0.032, 7, BRASS);
-    b.tube([[x * 0.56, floor + 0.16, s * post[1]], [x * 1.5, floor + 0.16, s * post[1]], [x * 1.5, floor + 0.16, s * (S1 + 0.02)]], 0.02, 5, IRON);
-    if (!b.far) for (let n = 1; n < 6; n++) b.tube([[x * (0.56 + n * 0.157), floor + 0.16, s * post[1]], [x * (0.56 + n * 0.157), rail, s * post[1]]], 0.012, 5, IRON);
+    b.at([x * 0.7, floor, s * post[1]], 0, () => b.lathe([[0.04, 0], [0.03, 0.06], [0.03, 0.94], [0.055, 1.0], [0, 1.06]], 9, IRON));
+    b.tube([[x * 0.7, rail, s * post[1]], [x * 1.5, rail, s * post[1]], [x * 1.5, rail, s * (S1 + 0.02)]], 0.032, 7, BRASS);
+    b.tube([[x * 0.7, floor + 0.16, s * post[1]], [x * 1.5, floor + 0.16, s * post[1]], [x * 1.5, floor + 0.16, s * (S1 + 0.02)]], 0.02, 5, IRON);
+    if (!b.far) for (let n = 1; n < 6; n++) b.tube([[x * (0.7 + n * 0.133), floor + 0.16, s * post[1]], [x * (0.7 + n * 0.133), rail, s * post[1]]], 0.012, 5, IRON);
     b.tube(curve([[x * 1.5, floor + high - 0.75, s * post[1]], [x * 1.42, floor + high - 0.3, s * post[1]], [x * 1.05, floor + high - 0.08, s * post[1]]], 8), 0.024, 5, IRON);
     // To pull oneself up by.
     b.tube([[x * (wide + 0.1), floor + 0.5, s * (half + 0.09)], [x * (wide + 0.02), floor + 0.55, s * (half + 0.2)], [x * (wide + 0.02), floor + 1.55, s * (half + 0.2)], [x * (wide + 0.1), floor + 1.6, s * (half + 0.09)]], 0.024, 6, BRASS);
@@ -184,7 +184,7 @@ function knitted(b: Builder): void {
   if (!b.far) for (const s of [-1, 1]) for (let n = 0; n < 24; n++) { const z = -4.8 + n * 0.4, low = y - drop(z, s) + 0.02; b.tube([[s * (over + 0.05), low, z], [s * (over + 0.05), low - 0.16, z + 0.02]], 0.016, 4, { color: WOOL[n % 7], kind: 'straw', ghost: true, fine: true }); }
   for (const s of [-1, 1]) for (const e of [-1, 1]) { wool(b, [s * (over + 0.02), y - 0.05, e * 4.85], 0.17, WOOL[(s + e + 2) % 5]); /* sleeves for the posts and the rails */ b.at([s * 1.5, floor, e * (end - 0.1)], 0, () => { for (let n = 0; n < (b.far ? 4 : 12); n++) { const high0 = b.far ? 0.6 : 0.2; b.at([0, 0.02 + n * high0, 0], 0, () => b.lathe([[0.045, 0], [0.066, 0.02], [0.066, high0 - 0.02], [0.045, high0]], 9, cloth(WOOL[(n + (s > 0 ? 2 : 0)) % 7]))); } }); }
   // It goes on behind, over the rail, down to the track: nobody told her to stop.
-  b.sheet((u, v) => { const t = v * 7.2, z = -end - 0.02 - Math.max(0, t - 1.05), down = t < 1.05 ? floor + 1.02 - t * 0.98 : Math.max(-0.12, floor + 0.0 - (t - 1.05) * 0.75) + 0.03 * Math.sin(t * 5); return [(u - 0.5) * (0.92 + 0.05 * Math.sin(t * 2.4)) + 0.22 * Math.sin(t * 0.8) * Math.min(1, t / 3), t < 0.14 ? floor + 1.02 - t * 0.6 : down, z]; }, b.far ? 3 : 14, b.far ? 14 : 64, 0.03, cloth(WOOL[2]), cloth(0x26585f), (u, v) => stitch(Math.floor(v * 64), Math.floor(u * 14)));
+  b.sheet((u, v) => { const t = v * 7.2, z = -end - 0.02 - Math.max(0, t - 1.05), down = t < 1.05 ? floor + 1.02 - t * 0.98 : Math.max(-0.12, floor + 0.0 - (t - 1.05) * 0.75) + 0.03 * Math.sin(t * 5); return [(u - 0.5) * (1.16 + 0.05 * Math.sin(t * 2.4)) + 0.22 * Math.sin(t * 0.8) * Math.min(1, t / 3), t < 0.14 ? floor + 1.02 - t * 0.6 : down, z]; }, b.far ? 3 : 14, b.far ? 14 : 64, 0.03, cloth(WOOL[2]), cloth(0x26585f), (u, v) => stitch(Math.floor(v * 64), Math.floor(u * 14)));
   if (b.far) return;
   // Inside: her bench, her wool, the walls which are getting warm.
   b.at([0, floor + 0.005, 0], 0, () => b.sheet((u, v) => [(u - 0.5) * 1.5, 0.012 + 0.008 * Math.sin(v * 60), (0.5 - v) * 9.4], 18, 70, 0.02, cloth(WOOL[3]), cloth(WOOL[3]), (u, v) => stitch(Math.floor(v * 70), Math.floor(u * 18))));
@@ -244,7 +244,7 @@ function luggage(b: Builder): void {
   // She has begun with this one.
   b.sheet((u, v) => [(u - 0.5) * 1.1, 0.02 + 0.01 * Math.sin(v * 30), -4.75 + v * 1.1 * (0.86 + 0.14 * Math.sin(u * 22))], 16, 12, 0.02, cloth(WOOL[4]), cloth(WOOL[4]), (u, v) => stitch(Math.floor(v * 12) + 10, Math.floor(u * 16)));
   b.at([0, floor, 0], 0, () => b.sheet((u, v) => [(0.5 - u) * 1.1, 0.02 + 0.01 * Math.sin(v * 30), -4.75 + v * 1.1 * (0.86 + 0.14 * Math.sin(u * 22))], 16, 12, 0.02, cloth(WOOL[4]), cloth(WOOL[4]), (u, v) => stitch(Math.floor(v * 12) + 10, Math.floor(u * 16))));
-  for (const x of [-0.56, 0.56]) b.at([x, floor, -end + 0.1], 0, () => { for (let n = 0; n < 5; n++) b.at([0, 0.02 + n * 0.19, 0], 0, () => b.lathe([[0.04, 0], [0.062, 0.02], [0.062, 0.17], [0.04, 0.19]], 9, cloth(WOOL[n]))); });
+  for (const x of [-0.7, 0.7]) b.at([x, floor, -end + 0.1], 0, () => { for (let n = 0; n < 5; n++) b.at([0, 0.02 + n * 0.19, 0], 0, () => b.lathe([[0.04, 0], [0.062, 0.02], [0.062, 0.17], [0.04, 0.19]], 9, cloth(WOOL[n]))); });
 }
 
 /** Four: laid for lunch, eleven years ago. */

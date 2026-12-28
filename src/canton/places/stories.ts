@@ -24,9 +24,10 @@ function bogie(b: Builder, z: number, r = 0.46): void {
 }
 function engine(b: Builder): void {
   b.at([0, 0.9, 0.2], 0, () => b.box(2.3, 0.34, 11.4, RED));
-  b.at([0, 2.25, -1.9], 0, () => b.lathe([[0, 0], [0.98, 0], [1.06, 0.12], [1.06, 5.4], [1.12, 5.44], [1.12, 5.6], [0.98, 5.7], [0.9, 6.1], [0.2, 6.25], [0, 6.25]], 28, { color: 0x3f5f6b, kind: 'metal', wear: 0.4 }), Math.PI / 2);
+  b.at([0, 2.25, -1.9], 0, () => b.lathe([[0, 0], [1.02, 0], [1.02, 4.9]], 28, { color: 0x2d6276, kind: 'metal', wear: 0.35 }), Math.PI / 2);
+  b.at([0, 2.4, 2.95], 0, () => b.lathe([[1.0, 0], [1.07, 0.02], [1.07, 2.6], [0.9, 2.7], [0, 2.75]], 28, DARK), Math.PI / 2);
   for (const z of [-0.6, 1.2, 3]) b.at([0, 2.25, z], 0, () => b.lathe([[1.06, 0], [1.1, 0], [1.1, 0.1], [1.06, 0.1]], 28, { ...BRASS, ghost: true }), Math.PI / 2);
-  b.at([0, 3.2, 2.9], 0, () => b.lathe([[0.3, 0], [0.28, 0.7], [0.62, 1.5], [0.7, 1.62], [0.52, 1.66]], 18, DARK));
+  b.at([0, 3.38, 4.35], 0, () => b.lathe([[0.42, 0], [0.28, 0.2], [0.28, 0.66], [0.7, 1.24], [0.7, 1.34], [0.46, 1.74], [0, 1.74]], 18, DARK));
   b.at([0, 3.2, 0.9], 0, () => b.lathe([[0.46, 0], [0.46, 0.4], [0.3, 0.72], [0, 0.82]], 18, BRASS));
   b.at([0, 3.25, -0.5], 0, () => b.lathe([[0.2, 0], [0.12, 0.3], [0.26, 0.42], [0.3, 0.74], [0, 0.8]], 14, BRASS));
   // The cab, its curtains drawn.
@@ -34,21 +35,28 @@ function engine(b: Builder): void {
   for (const s of [-1, 1]) { for (const z of [-2.4, -0.8, 0.8]) b.at([s * 1.02, 0.78, z], 0, () => { b.lathe([[0.1, 0.12], [0.62, 0.1], [0.66, 0.16], [0.78, 0.16], [0.78, 0], [0.1, 0]], 24, RED); }, 0, -s * Math.PI / 2); timber(b, [s * 1.26, 0.72, -2.5], [s * 1.26, 0.72, 2.8], 0.1, 0.18, IRON); }
   bogie(b, 3.7, 0.42);
   b.at([0, 0.75, 6], 0, () => { for (let k = -4; k <= 4; k++) b.tube([[k * 0.1, 0.3, 0], [k * 0.27, -0.55, 0.85]], 0.06, 5, RED); });
-  b.at([0, 2.9, 4.4], 0, () => { b.box(0.5, 0.6, 0.4, DARK); b.at([0, 0.3, 0.2], 0, () => b.lathe([[0.24, 0], [0.26, 0.1], [0, 0.12]], 14, { color: 0xffe2a8, kind: 'lamp', glow: 1 }), Math.PI / 2); });
+  b.at([0, 3.5, 5.15], 0, () => { b.box(0.5, 0.6, 0.4, RED); b.at([0, 0.3, 0.2], 0, () => b.lathe([[0.24, 0], [0.26, 0.1], [0, 0.12]], 14, { color: 0xffe2a8, kind: 'lamp', glow: 1 }), Math.PI / 2); });
 }
 function tender(b: Builder): void { b.at([0, 0.9, 0], 0, () => { b.box(2.4, 0.3, 10, DARK); b.at([0, 0.3, 0], 0, () => b.box(2.3, 1.7, 9.6, RED)); for (let k = 0; k < 24; k++) b.at([b.between(-0.8, 0.8), 1.85 + b.between(0, 0.3), b.between(-4, 4)], b.between(0, 6), () => b.box(0.5, 0.42, 0.5, WOOD)); }); bogie(b, -3.2); bogie(b, 3.2); }
 function car(b: Builder, k: number): void {
-  const hue = [0xc98a4a, 0x4f8c80, 0xc98a4a, 0x8f4a38, 0x4f8c80, 0xc98a4a][k % 6], half = 5.9;
+  const hue = [0, 0, 0xc98a45, 0x3f8279, 0xa2412f, 0x57734a, 0xd19c3c][k] ?? 0xc98a45, half = 5.9; // as in src/stories/train/cars.ts
   b.at([0, 0.9, 0], 0, () => b.box(2.4, 0.28, half * 2, DARK));
   bogie(b, -3.9); bogie(b, 3.9);
   for (const s of [-1, 1]) b.at([s * 1.22, 1.15, 0], (s * Math.PI) / 2, () => {
     const holes = Array.from({ length: 6 }, (_, i) => { const x = (i - 2.5) * 1.72; return [[x - 0.5, 1.1], [x + 0.5, 1.1], [x + 0.5, 1.95], [x - 0.5, 1.95]] as [number, number][]; });
     b.at([0, 0, -0.1], 0, () => b.slab([[-half + 0.8, 0], [half - 0.8, 0], [half - 0.8, 2.5], [-half + 0.8, 2.5]], 0.12, { color: hue, kind: 'wood', wear: 0.35 }, holes));
     b.at([0, 0.84, 0.03], 0, () => b.at([0, 0, 0], 0, () => b.box((half - 0.8) * 2, 0.1, 0.06, BRASS)));
-    for (const [i, h] of holes.entries()) { b.at([0, 0, -0.09], 0, () => b.slab(h, 0.02, { color: 0x274047, kind: 'glass', glow: i % 3 ? 0.35 : 0, front: true, bevel: 0, ghost: true })); if ((i + k) % 3 === 0) b.at([h[0][0] + 0.5, 1.98, 0.02], 0, () => b.sheet((u, v) => [(0.5 - u) * 1.05, -v * 0.55, 0.06 + 0.5 * v], 3, 2, 0.02, { color: 0xefd9ae, kind: 'cloth', wear: 0.3, ghost: true })); }
+    for (const [i, h] of holes.entries()) { b.at([0, 0, -0.09], 0, () => b.slab(h, 0.02, { color: 0x274047, kind: 'glass', glow: i % 3 ? 0.35 : 0, front: true, bevel: 0, ghost: true })); if (k === 3) b.at([h[0][0] + 0.5, 1.98, 0.02], 0, () => b.sheet((u, v) => [(0.5 - u) * 1.05, -v * 0.55, 0.06 + 0.5 * v], 3, 2, 0.02, { color: i % 2 ? 0xefd9ae : 0xb9402f, kind: 'cloth', wear: 0.3, ghost: true })); }
   });
   for (const z of [-half + 0.8, half - 0.8]) b.at([0, 1.15, z], 0, () => b.box(2.3, 2.5, 0.12, { color: hue, kind: 'wood', wear: 0.35 }));
-  b.at([0, 3.62, 0], 0, () => b.sheet((u, v) => [(0.5 - u) * 3, 0.5 * Math.sin(u * Math.PI), (v - 0.5) * half * 2.06], 12, 1, 0.1, { color: 0x6b5a4c, kind: 'metal', wear: 0.4 }));
+  b.at([0, 3.62, 0], 0, () => {
+    const tones = [0xb23a34, 0xe0a63a, 0x2f6f78, 0xefe0c0, 0xd9774a, 0x7a3f62, 0x8aa05a];
+    if (k === 6) for (let n = 0; n < 12; n++) b.sheet((u, v) => [(0.5 - u) * 3.3, 0.55 * Math.sin(u * Math.PI) - (u % 1 ? 0 : 0.5), (n - 6 + v) * half * 0.166], 12, 1, 0.1, { color: tones[n % 7], kind: 'cloth', wear: 0.2 });
+    else b.sheet((u, v) => [(0.5 - u) * 3, (k === 2 ? 1.0 : 0.5) * Math.sin(u * Math.PI), (v - 0.5) * half * 2.06], 12, 1, 0.1, k === 2 ? { color: 0x74a49a, kind: 'metal', wear: 0.2 } : { color: 0x7f7667, kind: 'metal', wear: 0.4 });
+    if (k !== 2 && k !== 6) b.at([0, 0.4, 0], 0, () => b.box(1.5, 0.35, half * 1.6, { color: 0x6b5a4c, kind: 'metal', wear: 0.4 }));
+    if (k === 2) { b.tube([[-0.7, -2, 1.35], [-0.7, 2.6, 1.35]], 0.28, 9, { color: 0x6f8d52, kind: 'plain' }); b.tube([[-0.7, 1.1, 1.35], [-0.05, 1.3, 1.35], [-0.05, 2.2, 1.35]], 0.17, 7, { color: 0x7b9a5a, kind: 'plain' }); }
+    if (k === 4) for (const [z, color] of [[-3.1, 0x8b5a3a], [-2.1, 0x3f6f74], [1.9, 0x7a4f6a], [2.85, 0x9c4a38]]) b.at([0.7, 0.7, z], 0, () => b.box(0.6, 0.4, 0.85, { color, kind: 'cloth', wear: 0.3 }));
+  });
   for (const z of [-half, half]) b.at([0, 1.15, z], 0, () => { for (const x of [-1.1, 1.1]) b.tube([[x, 0, 0], [x, 2.4, 0]], 0.04, 5, IRON); b.tube([[-1.1, 0.95, 0], [1.1, 0.95, 0]], 0.04, 5, BRASS); });
 }
 

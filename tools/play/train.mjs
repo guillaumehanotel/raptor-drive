@@ -115,7 +115,7 @@ const STEPS = [
     } else {
       if ((await read()).state !== 'driving') await cabin();
       await driveRail(2520, -38, { most: 13, near: 6 }); await driveRail(2440, -40, { most: 13, near: 6 }); await driveRail(2399, -20, { most: 8, near: 4 }); await halt(); await door('out');
-      await onRail(2394, -6, { limit: 20000, near: 1.4 }); await inCar(4, 2.4, -5.65, { near: 0.5 }); await inCar(4, 0, -5.65, { near: 0.4 }); await inCar(4, 0, -4.2);
+      await onRail(2394, -6, { limit: 20000, near: 1.4 }); await inCar(4, 3, -5.65, { near: 0.25 }); await inCar(4, 0, -5.65, { near: 0.4 }); await inCar(4, 0, -4.2);
       for (const k of [0, 1, 5, 2, 3, 4]) {
         if ((await read()).upright) break;
         const [x, , z] = (await read()).bags[k]; await walk(x, z, { near: 0.8, stop: (n) => n.act.includes('Prendre'), limit: 5000 }); await act('Prendre');
@@ -127,7 +127,7 @@ const STEPS = [
   } },
   { name: 'moulds', at: { rail: [2394, 8, Math.PI], memory: { ...CLEAR, upright: true } }, async run() {
     const inside = await page.evaluate(() => { const s = __lab.canton.sites.near('train').seen, p = __lab.stage.hero.character.at; return p.y > s.spot(4, 0, 1, 0)[1]; });
-    if (!inside) { await inCar(4, -3.2, -5.65, { near: 0.4, limit: 15000 }); await inCar(4, 0, -5.65, { near: 0.4 }); await inCar(4, 0, -4.2); }
+    if (!inside) { await inCar(4, -3.4, -5.65, { near: 0.25, limit: 15000 }); await inCar(4, 0, -5.65, { near: 0.4 }); await inCar(4, 0, -4.2); }
     await picture('inside');
     const [x, , z] = (await read()).bags[5]; await inCar(4, -0.1, -2); await walk(x, z, { near: 0.9, stop: (n) => n.act.includes('Ouvrir la caisse'), limit: 5000 }); await act('Ouvrir la caisse', { hold: 900 });
     need(await until((n) => n.moulds, 1500), 'la caisse reste fermée'); await wait(300); await picture('moulds');
