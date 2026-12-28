@@ -46,6 +46,9 @@ export const BOOTH = { x: 5.25, z: 2.3, half: 0.62, h: 2.45 } as const;
 /** On her high stool: her face is in the arch of the window. */
 export const LEONIE: P3 = [1.5, 0.98, -2.45];
 
+/** On the counter, before her window. */
+export const BELL: P3 = [1.94, COUNTER.h, COUNTER.z - 0.02];
+
 export const WHEEL: P3 = [5.0, LOFT + 1.05, -3.86];
 export const CRANK: P3 = [-2.15, 1.15, -3.9];
 export const BLOWER: P3 = [-3.1, CELLAR, -6.6];

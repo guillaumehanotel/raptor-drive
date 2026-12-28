@@ -835,9 +835,10 @@ export class Hero {
     return true;
   }
 
-  /** Out of its hands, in the air with the speed he has: the poncho opens at once if he asks. */
-  fly(): void {
+  /** Out of its hands, in the air with the speed he has: the poncho opens at once if he asks. `sails`: it was open already, and stays so. */
+  fly(sails = false): void {
     if (this.state !== 'held') return;
+    if (sails) { this.unfold(); return; }
     this.state = 'thrown';
     this.nimble = true;
     this.aloft = OPENING.after;

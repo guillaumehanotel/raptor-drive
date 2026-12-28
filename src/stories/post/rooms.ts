@@ -8,7 +8,7 @@ import { rope } from '../../quarter/parts-b';
 import { bundle, envelope } from '../../quarter/parts-C';
 import { stool } from '../../quarter/parts-e';
 import { write } from '../../relay/letters';
-import { BACK, BLOWER, BOOTH, CEIL, CELLAR, COUNTER, GALLERY, HALL, LANDING, LANTERN, LEONIE, LEVER, LIFT, LOFT, RIDGE, roofAt, SKYLIGHT, SLUICE, SORTING, STAIRS, stairAt, TRAP, WELL, WHEEL, CRANK } from './plan';
+import { BACK, BELL, BLOWER, BOOTH, CEIL, CELLAR, COUNTER, GALLERY, HALL, LANDING, LANTERN, LEONIE, LEVER, LIFT, LOFT, RIDGE, roofAt, SKYLIGHT, SLUICE, SORTING, STAIRS, stairAt, TRAP, WELL, WHEEL, CRANK } from './plan';
 import { BRASS, cube, ENAMEL, IRON, IVORY, TAU, TEAL, WOOD } from './shell';
 
 const OAK: Look = { color: 0x8a5a34, kind: 'wood', wear: 0.15 }, DARK: Look = { color: 0x5f3f2a, kind: 'wood', wear: 0.2 }, PAPER = 0xf0e3c4;
@@ -26,7 +26,7 @@ export function capsule(b: Builder): void { b.lathe([[0, -0.15], [0.06, -0.15], 
 export function hall(b: Builder): void {
   const { z: gz, thick } = GALLERY;
   // Floor: big tiles of two colours, worn on the way from the door to the counter.
-  const each = 0.75; b.stamp('post tile a', (s) => s.box(each - 0.012, 0.03, each - 0.012, { color: 0xe2d3ae, kind: 'paving', bevel: 0.008, ghost: true, front: true }));
+  const each = 0.75;
   for (let i = 0; i < 16; i++) for (let j = 0; j < 12; j++) { const x = -6 + (i + 0.5) * each, z = -4 + (j + 0.5) * each; if (Math.abs(x - TRAP.x) < TRAP.half + 0.3 && Math.abs(z - TRAP.z) < TRAP.half + 0.3) continue; if ((i + j) % 2) b.at([x, 0, z], 0, () => b.box(each - 0.014, 0.026, each - 0.014, { color: tinted(b, 0xa8553c, 0.08), kind: 'terracotta', bevel: 0.006, ghost: true, front: true })); else b.at([x, 0, z], 0, () => b.box(each - 0.014, 0.026, each - 0.014, { color: tinted(b, 0xe0d0aa, 0.06), kind: 'stone', bevel: 0.006, ghost: true, front: true })); }
   // The iron round the trap.
   for (const s of [-1, 1]) { b.at([TRAP.x + s * (TRAP.half + 0.09), 0, TRAP.z], 0, () => b.box(0.18, 0.05, TRAP.half * 2 + 0.36, IRON)); b.at([TRAP.x, 0, TRAP.z + s * (TRAP.half + 0.09)], 0, () => b.box(TRAP.half * 2, 0.05, 0.18, IRON)); }
@@ -96,6 +96,8 @@ function counter(b: Builder): void {
   // The first window has a nosegay, dry for ever; the second a pad and its stamps; the third the scales.
   b.at([-1.45, h, z - 0.35], 0, () => { jug(b, 0.24, 0x3f5f8a); for (let k = 0; k < 13; k++) { const a = k * 2.4, r = 0.05 + (k % 4) * 0.045, y = 0.4 + (k % 3) * 0.07; b.tube([[0, 0.2, 0], [Math.sin(a) * r, y, Math.cos(a) * r]], 0.006, 4, { color: 0x8a7a48, kind: 'straw', ghost: true, fine: true }, false); b.at([Math.sin(a) * r, y, Math.cos(a) * r], a, () => b.clay(ellipsoid(0.038, 0.034, 0.038), { color: [0xc77a8a, 0xb0607a, 0xd9a08a][k % 3], kind: 'cloth', ghost: true }, { cell: 0.02, bump: 0 })); } });
   b.at([1.05, h, z - 0.3], 0, () => { b.box(0.24, 0.05, 0.17, { color: 0x3a2f4a, kind: 'cloth', ghost: true }); b.at([0.95, 0, 0.02], 0.2, () => bundle(b, 0.24, 6)); });
+  // Her bell, on the side of whoever waits.
+  b.at(BELL, 0, () => { b.lathe([[0.13, 0], [0.13, 0.025], [0.1, 0.035], [0, 0.035]], 18, { color: 0x3a2418, kind: 'wood', ghost: true }); b.lathe([[0.112, 0.045], [0.115, 0.06], [0.1, 0.105], [0.06, 0.14], [0.018, 0.15], [0.018, 0.175], [0.03, 0.18], [0.028, 0.195], [0, 0.2]], 20, { color: 0xe3ae45, kind: 'metal', wear: 0.04, ghost: true }); });
   b.at([3.4, h, z - 0.32], 0, () => { b.lathe([[0.14, 0], [0.12, 0.03], [0.03, 0.05], [0.03, 0.3], [0, 0.32]], 12, { ...BRASS, ghost: true }); b.tube([[-0.24, 0.26, 0], [0.24, 0.31, 0]], 0.012, 6, { ...BRASS, ghost: true }); for (const s of [-1, 1]) b.at([s * 0.24, 0.16 + s * 0.025, 0], 0, () => b.lathe([[0.02, 0], [0.12, 0.03], [0.12, 0.04], [0, 0.02]], 14, { ...BRASS, ghost: true })); });
   // Behind: pigeonholes under the gallery, full.
   pigeonholes(b, [2.7, 0, HALL.z0 + 0.02], 0, 3.2, 3.1, 9, 8, 3);

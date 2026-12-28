@@ -139,7 +139,7 @@ const STEPS = [
   }, async fly() {
     await act('Ouvrir le poncho'); need(await until((n) => n.flying, 1500), 'il ne monte pas');
     await until((n) => n.y > 3, 4000); if (way !== 'hasty') await picture('rise'); /* a picture can take as long as the flight */ need(await until((n) => n.y > 16, 5000), 'pas sorti par la lanterne'); await picture('out');
-    need(await until((n) => !n.flying && n.state !== 'held', 3000), 'la colonne le garde'); await tap('Space', 500); await until((n) => n.state === 'gliding', 1200); await picture('glide');
+    need(await until((n) => n.state === 'gliding', 3000), 'le poncho ne reste pas ouvert'); await wait(1900); await picture('glide'); await wait(2400); await picture('house'); await wait(2200);
   } },
   { name: 'back', async run() { need((await read()).goal === '', 'un objectif reste à l’écran'); await aim([-3, 12, 2], 6000); await wait(1500); await picture('after'); const before = (await read()).letters; await open(); const n = await read(); need(n.done && n.letters === before && n.clear, 'la poste a oublié'); } },
 ];
