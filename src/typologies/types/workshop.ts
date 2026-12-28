@@ -2,10 +2,10 @@ import { archway, box, carve, cylinder, ellipsoid, fuse, outline, prism, rect, t
 import { stone, tinted, voussoirs } from '../../architecture/clay/masonry';
 import { curve, type Builder, type Look, type P3 } from '../../architecture/mesh';
 import { foliage, HUE, lantern, main, timber } from '../../quarter/fittings';
-import { chain, drum, lerp, log, shade, table, tin } from '../../quarter/parts-a';
+import { drum, lerp, log, shade, table, tin } from '../../quarter/parts-a';
 import { drift } from '../../quarter/parts-d';
 import { fall } from '../../quarter/parts-e';
-import { aged, belt, cog, cogRadius, hearth, hoop, IRON, jar, load, meshed, pulley, sign, smoked, TAU, toolBoard, toned, turnedBy } from '../craft';
+import { aged, belt, cog, cogRadius, hearth, hoop, IRON, jar, jib, load, meshed, pulley, sign, smoked, TAU, toolBoard, toned, turnedBy } from '../craft';
 import type { Own, Typology } from '../design';
 import { Front, vine } from '../front';
 
@@ -55,20 +55,6 @@ function straightener(b: Builder, own: Own): void {
 function pipes(b: Builder, own: Own, long: number, rows = 3): void {
   for (const s of [-0.36, 0.36]) { timber(b, [s * long, 0, 0.06], [s * long, 0.35 + rows * 0.42, 0.06], 0.1, 0.1, own.wood); for (let k = 0; k < rows; k++) b.tube([[s * long, 0.32 + k * 0.42, 0.06], [s * long, 0.32 + k * 0.42, 0.46], [s * long, 0.4 + k * 0.42, 0.5]], 0.025, 5, IRON); }
   for (let k = 0; k < rows; k++) for (let n = 0; n < 3; n++) { if (b.random() > (own.alive ? 0.5 + own.design.rich * 0.45 : 0.45)) continue; const r = [0.085, 0.07, 0.055][k % 3], l = long * b.between(0.8, 1.06), x = b.between(-0.05, 0.05) * long, y = 0.35 + k * 0.42 + r, z = 0.14 + n * 0.135, color = b.pick([0x7d6a58, HUE.oxide, 0x9a8f84, 0xa5674c]); b.tube([[x - l / 2, y, z], [x + l / 2, y, z]], r, 9, { color, kind: 'metal', wear: 0.3, ghost: true }); for (const s of [-1, 1]) b.at([x + (s * l) / 2, y, z], 0, () => { b.lathe([[0, 0.004], [r * 0.78, 0.004]].reverse() as [number, number][], 9, { color: 0x2c1f1a, kind: 'metal', ghost: true }); }, 0, -s * Math.PI / 2); }
-}
-/** The arm that turns, and what it holds: the body of a great valve that waits for its wheel. `reach` along +x from the post. */
-function jib(b: Builder, own: Own, h: number, reach: number, load: () => void = () => greatValve(b, own)): void {
-  const top = (x: number): number => h - 0.42 + (0.22 * (x + 0.55)) / (reach + 0.55), hx = reach - 0.2, hy = top(hx), knee = reach * 0.66;
-  b.at([0, 0, 0], 0, () => stone(b, 0.62, 0.3, 0.62, { color: HUE.pale, kind: 'stone', wear: 0.15 }));
-  log(b, [0, 0.22, 0], [0.03, h, 0], 0.15, 0.12, own.wood); timber(b, [-0.55, h - 0.42, 0], [reach, h - 0.2, 0], 0.16, 0.2, own.wood);
-  // The brace goes into the post and into the arm; an iron strap holds each end.
-  timber(b, [0.0, h - 1.5, 0], [knee, top(knee) - 0.03, 0], 0.12, 0.13, own.wood);
-  b.at([knee - 0.06, top(knee) - 0.05, 0], 0, () => b.box(0.1, 0.17, 0.2, { ...IRON, bevel: 0.012, ghost: true }), 0, 0.12); b.at([knee - 0.06, top(knee) + 0.1, 0], 0, () => b.box(0.1, 0.02, 0.2, { ...IRON, bevel: 0.006, ghost: true }), 0, 0.12);
-  for (const y of [h - 1.42, h - 0.42]) b.at([0.02, y, 0], 0, () => hoop(b, 0.135, 0.09)); b.tube([[-0.5, h - 0.32, 0], [0.03, h - 0.02, 0], [reach * 0.93, h - 0.13, 0]], 0.016, 5, IRON, false);
-  // A stirrup around the arm, its wheel under it, and only then the chain.
-  b.at([hx, hy, 0], 0, () => { for (const x of [-0.035, 0.035]) b.tube([[x, 0.12, 0.1], [x, 0.12, -0.1], [x, -0.2, -0.1], [x, -0.3, -0.03], [x, -0.3, 0.03], [x, -0.2, 0.1], [x, 0.12, 0.1]], 0.016, 5, IRON, false); b.at([0, -0.23, 0], 0, () => b.lathe([[0, -0.05], [0.12, -0.05], [0.09, 0], [0.12, 0.05], [0, 0.05]], 14, { color: 0x5f4a3e, kind: 'metal', wear: 0.3, ghost: true }), 0, Math.PI / 2); });
-  const low = own.alive ? 1.45 : 0.95; chain(b, [hx, hy - 0.28, 0], [hx, low + 0.4, 0], 0.045, HUE.iron);
-  b.at([hx, low, 0], 0.5, load);
 }
 function greatValve(b: Builder, own: Own): void {
   const body: Look = { color: HUE.oxide, kind: 'metal', wear: 0.35, ghost: true };
@@ -160,7 +146,7 @@ function teeth(b: Builder, own: Own): void {
   const yx = s * (w / 2 - yard / 2);
   b.at([yx, 0, -3.6], 0, () => { const l = yard - 0.3; for (let k = 0; k < 9; k++) b.at([((k + 0.5) / 9 - 0.5) * (l + 0.3), 0, -0.06], 0, () => b.box((l + 0.3) / 9 - 0.02, b.between(1.85, 2.05), 0.05, { color: tinted(b, 0x9a7452, 0.14), kind: 'wood', wear: 0.35, bevel: 0 })); pipes(b, own, l, 4); });
   b.at([at(0.06), 0, -1.7], (s * Math.PI) / 2, () => stakes(b, own, 1.7, 2.05));
-  b.at([yx + s * yard * 0.3, 0, -0.75], s > 0 ? Math.PI : 0, () => jib(b, own, 3.9, yard * 0.62));
+  b.at([yx + s * yard * 0.3, 0, -0.75], s > 0 ? Math.PI : 0, () => jib(b, own, 3.9, yard * 0.62, own.alive ? 1.85 : 1.35, () => b.at([0, -0.4, 0], 0.5, () => greatValve(b, own))));
   own.extra(b, 0.4, () => b.at([yx + s * yard * 0.28, 0, 0.3], 0, () => drum(b, REPAIR, { r: 0.25, h: 0.74 })));
   own.lived(b, () => {}, () => { b.at([bx, 0, 0.1], 0, () => drift(b, bay, 0.4, 0.9)); b.at([yx, 0, -1.6], 0, () => drift(b, yard * 0.8, 0.45, 1)); });
   vine(b, own, [[at(L + 0.05), 0, 0.1], [at(L - 0.1), 1.4, 0.24], [at(L - 0.12), 2.6 + up, 0.2], [at(L - 0.4), 3.6 + up, 0.2]], 0.45, 0.35);
@@ -203,7 +189,7 @@ function rotunda(b: Builder, own: Own): void {
   b.at([doorX, 0, za], 0, () => { b.at([0, 0, 0.3], 0, () => stone(b, 1.2, 0.13, 0.44, { color: HUE.pale, kind: 'stone', wear: 0.15 })); b.at([-s * 0.6, 2.05, 0.05], 0, () => lantern(b, 0.1, 0.8, own.alive ? 1 : 0, 5)); });
   b.at([x1 - s * 3.75 * fit, 0, za + 0.04], 0, () => stakes(b, own, 1.35, 1.38));
   own.extra(b, 0.1, () => b.at([x1 - s * 2.4 * fit, 0, za + 0.75], s * -0.1, () => straightener(b, own)));
-  b.at([x1 - s * 5.35 * fit, 0, za + 1.05], s > 0 ? -0.35 : Math.PI + 0.35, () => jib(b, own, 3.55, 1.3));
+  b.at([x1 - s * 5.35 * fit, 0, za + 1.05], s > 0 ? -0.35 : Math.PI + 0.35, () => jib(b, own, 3.55, 1.3, own.alive ? 1.85 : 1.35, () => b.at([0, -0.4, 0], 0.5, () => greatValve(b, own))));
   // What is too big for the door waits on the roof: it has become the sign.
   b.at([x1 - s * 1.15, ah - 0.34, za - 1.5], 0, () => { for (const e of [-1, 1]) timber(b, [e * 0.42, 0.1, -0.35], [e * 0.42, 0.1, 0.35], 0.16, 0.18, own.wood); for (const e of [-1, 1]) timber(b, [e * 0.62, 0.04, 0], [e * 0.3, 0.34, 0], 0.13, 0.12, own.wood); b.at([0, 1.12, 0], 0.12, () => crank(b, 0.9, MINIUM, 0.2, 6), -0.06, 0.2); });
   own.extra(b, 0.15, () => b.at([x1 - s * 2.75, ah - 0.36, za - 1.7], 0, () => upright(b, own, 1.2, 2.9, own.some(6, 3))));
