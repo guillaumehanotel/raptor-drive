@@ -7,7 +7,8 @@ import { LOADS } from './catalogue';
 import { LABS } from './list';
 
 const query = new URLSearchParams(location.search), loading = document.getElementById('lab-loading')!;
-const lab = LABS.find(({ id }) => LOADS[id] && query.has(id));
+// One that is not listed yet opens all the same: it is being built.
+const own = Object.keys(LOADS).find((id) => query.has(id)), lab = own ? LABS.find(({ id }) => id === own) ?? { id: own, name: own } : null;
 try {
   if (lab) {
     document.title = `${lab.name} · JPL`;
