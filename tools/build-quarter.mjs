@@ -1,6 +1,7 @@
-// Sculpts the houses, the street and the monuments of La Corolle once and for all: public/models/quarter/<name>.bin and <name>.far.bin
+// Sculpts the houses, the streets and the monuments of the towns once and for all: public/models/quarter/<name>.bin and <name>.far.bin
 //   node tools/build-quarter.mjs            what has changed since the last time
 //   node tools/build-quarter.mjs bakery     these ones
+//   node tools/build-quarter.mjs cliff.*    those of one town
 //   node tools/build-quarter.mjs --all
 import { fork } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -25,7 +26,8 @@ function spare({ solid, hull, lamps }) {
 if (process.send) {
   await MeshoptSimplifier.ready;
   const server = await createServer({ logLevel: 'error', configFile: false, cacheDir: `/tmp/raptor-quarter-${process.pid}`, server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom' });
-  const [{ MODELS }, { Builder }, { pack }] = await Promise.all(['/src/quarter/models.ts', '/src/architecture/mesh.ts', '/src/architecture/clay/pack.ts'].map((one) => server.ssrLoadModule(one)));
+  const [{ MODELS, REGISTRIES }, { Builder }, { pack }] = await Promise.all(['/src/quarter/models.ts', '/src/architecture/mesh.ts', '/src/architecture/clay/pack.ts'].map((one) => server.ssrLoadModule(one)));
+  for (const load of Object.values(REGISTRIES)) Object.assign(MODELS, (await load().catch((error) => { console.error(String(error)); return {}; })).MODELS);
   process.on('message', async (name) => {
     if (!name) { await server.close(); process.exit(0); }
     try {
@@ -48,13 +50,15 @@ if (process.send) {
   const shared = createHash('sha1');
   for (const file of [...await list('src/architecture/clay'), 'src/architecture/mesh.ts', 'src/quarter/fittings.ts', 'src/quarter/models.ts']) shared.update(await text(file));
   const base = shared.digest('hex'), old = JSON.parse((await text(STAMPS)) || '{}'), next = { ...old };
-  const key = async (name) => createHash('sha1').update(base).update(await text(`src/quarter/houses/${name}.ts`)).update(name.includes('-of-') || name.startsWith('street') ? (await text('src/quarter/street.ts')) + (await text('src/quarter/plan.ts')) : '').update(await text(`src/quarter/${name.split('.')[0]}.ts`)).digest('hex');
-  let queue = null, failed = 0;
+  // A town of its own is one workshop: all its files count together.
+  const town = async (name) => { const dir = `src/${name.split('.')[0]}`, h = createHash('sha1').update(base); for (const file of await list(dir)) h.update(await text(file)); return h.digest('hex'); };
+  const key = async (name) => /^(cliff|harbour)\./.test(name) ? town(name) : createHash('sha1').update(base).update(await text(`src/quarter/houses/${name}.ts`)).update(name.includes('-of-') || name.startsWith('street') ? (await text('src/quarter/street.ts')) + (await text('src/quarter/plan.ts')) : '').update(await text(`src/quarter/${name.split('.')[0]}.ts`)).digest('hex');
+  let queue = null, sorted = null, failed = 0;
   const wanted = args.filter((one) => !one.startsWith('--')), give = (child) => { const name = queue.shift(); child.send(name ?? null); };
   await Promise.all(Array.from({ length: Math.min(5, wanted.length || 5) }, () => new Promise((done) => {
     const child = fork(process.argv[1], [], { stdio: ['ignore', 'inherit', 'ignore', 'ipc'] });
     child.on('message', async (m) => {
-      if (m.ready) { queue ??= (await Promise.all(m.names.map(async (name) => ((wanted.length ? wanted.includes(name) : args.includes('--all') || old[name] !== await key(name)) ? name : null)))).filter(Boolean); }
+      if (m.ready) { sorted ??= (async () => (await Promise.all(m.names.map(async (name) => ((wanted.length ? wanted.some((one) => one === name || (one.endsWith('*') && name.startsWith(one.slice(0, -1)))) : args.includes('--all') || old[name] !== await key(name)) ? name : null)))).filter(Boolean))(); queue = await sorted; }
       else if (m.error) { failed++; console.error(`${m.name}: ${m.error}`); }
       else { next[m.name] = await key(m.name); console.log(`${m.name}: ${m.told} ; ${m.ms} ms`); }
       give(child);

@@ -18,7 +18,7 @@ export async function openStreet(): Promise<void> {
   stage.ground.decks.push((x, z, y) => { const level = paved(x, z); return level !== undefined && y > level - 1.2 ? level : undefined; });
   const quarter = await Quarter.open(mood, stage.world);
   stage.scene.add(quarter.group);
-  await quarter.bake();
+  await quarter.light();
   const panel = new Panel('La rue de l’Horloge'), level = (x: number, z: number) => paved(x, z) ?? townLand(x, z);
   modeButtons(panel, stage, mode);
   hourSlide(panel, stage, hour);

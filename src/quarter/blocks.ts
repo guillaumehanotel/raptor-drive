@@ -11,8 +11,8 @@ const green = (low: number, high: number, from: number, to: number): Tone => { c
 /** A crown as a mass, as one paints it; from close by, leaves stand out of it. */
 function crown(b: Builder, lumps: { at: P3; r: number; tall?: number }[], leaf: number, low = 0x35522a, high = 0x7f9c3c, flower = 0): void {
   const big = Math.max(...lumps.map(({ r }) => r)), from = Math.min(...lumps.map(({ at, r }) => at[1] - r)), to = Math.max(...lumps.map(({ at, r, tall = 1 }) => at[1] + r * tall));
-  b.clay(fuse(big * 0.12, ...lumps.map(({ at: [x, y, z], r, tall = 1 }) => ellipsoid(r, r * tall, r).at(x, y, z))).uneven(big * 0.15, big * 0.5, Math.floor(b.random() * 90), 2), green(low, high, from, to), { cell: big * 0.13, error: big * 0.02, care: 0.5, bump: 1 });
-  if (!b.far) foliage(b, lumps.map(({ at, r }) => ({ at, r: r * 0.99 })), { leaf: leaf * 0.7, thick: 0.62 * (0.16 / leaf) ** 1.4, flower, low, high });
+  b.clay(fuse(big * 0.12, ...lumps.map(({ at: [x, y, z], r, tall = 1 }) => ellipsoid(r, r * tall, r).at(x, y, z))).uneven(big * 0.17, big * 0.3, Math.floor(b.random() * 90), 2), green(low, high, from, to), { cell: big * 0.13, error: big * 0.02, care: 0.5, bump: 1 });
+  if (!b.far) foliage(b, lumps.map(({ at, r }) => ({ at, r: r * 1.12 })), { leaf: leaf * 0.85, thick: 0.95 * (0.16 / leaf) ** 1.4, flower, low, high });
   else if (flower) foliage(b, lumps.map(({ at, r }) => ({ at, r: r * 1.02 })), { leaf: leaf * 1.3, thick: 0.22, flower: 1, low, high });
 }
 const tree = (b: Builder, [x, y, z]: P3, r: number, tall = r * 1.5, flower = 0): void => { b.tube([[x, y - 0.4, z], [x + 0.25, y + tall * 0.5, z], [x, y + tall, z]], (t) => 0.32 * (r / 3) * (1.4 - t * 0.7), 6, { color: HUE.dark, kind: 'wood' }); crown(b, [{ at: [x, y + tall + r * 0.25, z], r: r * 0.8 }, { at: [x + r * 0.6, y + tall, z + r * 0.2], r: r * 0.55 }, { at: [x - r * 0.6, y + tall + r * 0.05, z - r * 0.3], r: r * 0.58 }, { at: [x + r * 0.05, y + tall - r * 0.05, z + r * 0.62], r: r * 0.5 }, { at: [x - r * 0.1, y + tall + r * 0.7, z - r * 0.15], r: r * 0.5 }], 0.3, 0x35522a, 0x86a040, flower); };

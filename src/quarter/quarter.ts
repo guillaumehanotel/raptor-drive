@@ -1,50 +1,21 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
-import { unpack, type Packed } from '../architecture/clay/pack';
 import { floorMaterial } from '../architecture/ground';
-import { plantMaterial, wallMaterial, type Mood } from '../architecture/material';
-import { Builder, type Lamp } from '../architecture/mesh';
+import type { Mood } from '../architecture/material';
+import { Builder } from '../architecture/mesh';
 import { Model } from '../architecture/model';
-import { Crowd, type Person } from '../folk/crowd';
 import { BLOCKS, GROVES } from './blocks';
 import { RING, THREADS } from './collector';
+import { Ensemble, fetchAll, fetchModel } from './ensemble';
 import { HOUSES } from './houses';
-import { HOLDS, LOTS, SEATS, SQUARE, streetLevel, townLand, WAY } from './plan';
+import { HOLDS, SEATS, SQUARE, streetLevel, townLand, WAY } from './plan';
 import { STREET, streetFloor, streetWater } from './street';
-import { Throng } from './throng';
 import { threads } from './threads';
 
-const HOME = `${import.meta.env.BASE_URL}models/quarter/`;
-/** m: a house is drawn with everything from here, and gives it up a little farther. */
-const NEAR = 34, LEAVE = 40, FETCH = 70;
-const fetchModel = async (name: string): Promise<Packed> => { const answer = await fetch(`${HOME}${name}.bin`); if (!answer.ok) throw new Error(`Modèle absent : ${name}`); return unpack(new Uint8Array(await answer.arrayBuffer())); };
-
-const fetchAll = (name: string) => Promise.all(['', '.far', '.low'].map((away) => fetchModel(name + away)));
-
-/** Something that has two models: one for whoever is at its foot. */
-interface Part { name: string; group: THREE.Group; middle: THREE.Vector3; reach: number; far: Model | null; near: Model | null; asked: boolean; close: boolean }
-
 /** The street of the Clock, with what one sees from it: the collector, the ring, the hill and the plain. */
-export class Quarter {
-  readonly group = new THREE.Group();
-  readonly crowd: Crowd;
-  readonly folk: Person[] = [];
-  readonly throng: Throng;
-  private readonly parts: Part[] = [];
-  private readonly materials: { wall: THREE.Material; plant: THREE.Material };
-  private readonly baked: { position: number[]; index: number[]; lamps: Lamp[] } = { position: [], index: [], lamps: [] };
-
-  private constructor(private readonly mood: Mood, private readonly world: RAPIER.World) {
-    this.materials = { wall: wallMaterial(mood), plant: plantMaterial(mood) };
-    this.throng = new Throng(mood, this.materials);
-    this.crowd = new Crowd(mood, (x, z) => this.level(x, z));
-    this.group.add(this.crowd.group, this.throng.group);
-  }
-  /** Where one stands: the paving, or the land. */
-  level(x: number, z: number): number { return townLand(x, z); }
-
+export class Quarter extends Ensemble {
   static async open(mood: Mood, world: RAPIER.World): Promise<Quarter> {
-    const self = new Quarter(mood, world), town = new THREE.Group();
+    const self = new Quarter(mood, world, townLand), town = new THREE.Group();
     const floor = new THREE.Mesh(streetFloor(), floorMaterial(mood, { paving: 'flags' }));
     floor.receiveShadow = true;
     self.group.add(floor, town);
@@ -56,34 +27,17 @@ export class Quarter {
 
     const away = Object.keys(STREET), ids = Object.keys(HOUSES).filter((id) => SEATS.has(id));
     const seated = async (id: string) => {
-      const seat = SEATS.get(id)!, house = await HOUSES[id](), part = await self.part(id, `${id}.far`, new THREE.Vector3(seat.x, seat.y, seat.z), seat.yaw, seat.w * 0.5);
-      if (!part) return;
-      const sin = Math.sin(seat.yaw), cos = Math.cos(seat.yaw);
-      for (const { at: [x, y, z], face = 0, who, act, holds, size, hours } of house.folk ?? []) self.folk.push(self.crowd.add({ who, size, hours, stops: [{ at: [seat.x + x * cos + z * sin, seat.z - x * sin + z * cos, seat.y + y], face: seat.yaw + face, act, holds }] }));
+      const seat = SEATS.get(id)!, house = await HOUSES[id]();
+      await self.part(id, new THREE.Vector3(seat.x, seat.y, seat.z), seat.yaw, { reach: seat.w * 0.5 });
+      self.settle(house.folk ?? [], seat, seat.yaw);
     };
     const zero = new THREE.Vector3();
     await Promise.all([
       ...ids.map((id) => seated(id).catch((error) => console.warn(id, error))),
-      ...away.map((id) => self.part(`street.${id}`, ['canal', 'bridge', 'things'].includes(id) ? `street.${id}.far` : `street.${id}`, zero, 0, 0)),
+      ...away.map((id) => self.part(`street.${id}`, zero, 0, { sharp: ['canal', 'bridge', 'things'].includes(id) })),
       self.monument(town), self.ring(town), self.hill(),
     ]);
     return self;
-  }
-
-  private async part(name: string, file: string, at: THREE.Vector3, yaw: number, reach: number): Promise<Part | null> {
-    const packed = await fetchModel(file), far = new Model(packed, this.mood, this.materials), group = far.group;
-    group.position.copy(at); group.rotation.y = yaw;
-    this.group.add(group);
-    far.solidify(this.world);
-    group.updateMatrixWorld(true);
-    // What the light is worked out from.
-    const first = this.baked.position.length / 3, p = packed.solid.position, v = new THREE.Vector3();
-    for (let k = 0; k < p.length; k += 3) { v.set(p[k], p[k + 1], p[k + 2]).applyMatrix4(group.matrixWorld); this.baked.position.push(v.x, v.y, v.z); }
-    for (const k of packed.solid.index) this.baked.index.push(first + k);
-    for (const { at: spot, reach: r, level } of packed.lamps) this.baked.lamps.push({ at: spot.clone().applyMatrix4(group.matrixWorld), reach: r, level });
-    const sphere = (group.children[0] as THREE.Mesh).geometry.boundingSphere!, part: Part = { name, group, middle: reach ? at.clone() : sphere.center.clone(), reach: reach || sphere.radius, far, near: null, asked: !file.endsWith('.far'), close: false };
-    this.parts.push(part);
-    return part;
   }
 
   /** The collector, its terraces and its water. */
@@ -135,36 +89,6 @@ export class Quarter {
     this.throng.add(hold, walls);
   }
 
-  /** The light under the arches. Once, before the first image. */
-  async bake(): Promise<void> {
-    const { position, index, lamps } = this.baked;
-    await this.mood.bake(position, index, lamps, (x, z) => { const near = WAY.locate(x, z, 40); return near ? streetLevel(near.s) : townLand(x, z); }, 0.32);
-    this.baked.position = []; this.baked.index = [];
-  }
-
-  /** Once per image: who is close is drawn with everything. */
-  watch(camera: THREE.Camera): void {
-    const eye = camera.position;
-    this.throng.update(camera);
-    for (const part of this.parts) {
-      const { middle, reach, near, far, close } = part, away = Math.hypot(middle.x - eye.x, middle.y - eye.y, middle.z - eye.z) - reach;
-      if (!part.asked && away < FETCH) { part.asked = true; void this.sharpen(part); }
-      if (!near || !far) continue;
-      const next = away < (close ? LEAVE : NEAR);
-      if (next === close) continue;
-      part.close = next;
-      for (const mesh of far.group.children) if (mesh !== near.group) mesh.visible = !next;
-      near.group.visible = next;
-    }
-  }
-  private async sharpen(part: Part): Promise<void> {
-    const near = new Model(await fetchModel(part.name), this.mood, this.materials);
-    near.group.visible = false;
-    part.far!.group.add(near.group);
-    near.group.updateMatrixWorld(true);
-    part.near = near;
-  }
-  get triangles(): number { return this.parts.reduce((sum, { far, near, close }) => sum + ((close ? near : far)?.triangles ?? 0), 0); }
-  /** What is still on its way for whoever stands there. */
-  get waiting(): boolean { return this.parts.some(({ asked, near, far, name }) => asked && !near && !!far && (LOTS.some((lot) => lot.id === name) || /canal|bridge|things/.test(name))); }
+  /** Before the first image. */
+  light(): Promise<void> { return this.bake((x, z) => { const near = WAY.locate(x, z, 40); return near ? streetLevel(near.s) : townLand(x, z); }); }
 }
