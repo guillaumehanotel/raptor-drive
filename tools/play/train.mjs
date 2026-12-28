@@ -20,7 +20,7 @@ const need = (now, what) => { if (!now) throw new Fail(what); return now; }, wai
 const SEEN = () => {
   const { stage, stage: { hero, vehicle }, canton } = window.__lab, own = ({ x, y, z }) => [x, y, z], [x, y, z] = own(hero.driving ? vehicle.chassis.translation() : hero.character.at), v = hero.driving ? vehicle.chassis.linvel() : hero.character.velocity, box = document.getElementById('lab-action');
   const { spot, rail, ...seen } = canton.sites.near('train')?.seen ?? { absent: true }, look = stage.camera.getWorldDirection(stage.camera.position.clone());
-  return { ...seen, played: window.__played ?? 0, run: seen.gone, drive: seen.speed, x, y, z, vy: v.y, speed: Math.hypot(v.x, v.z), state: hero.state, grounded: hero.character.grounded, carried: hero.character.carry.length() > 0.1, yaw: hero.camera.yaw, camera: own(stage.camera.position), pitch: Math.asin(look.y), heading: vehicle.drawnHeading, truck: own(vehicle.chassis.translation()),
+  return { ...seen, door: document.body.classList.contains('near-vehicle'), played: window.__played ?? 0, run: seen.gone, drive: seen.speed, x, y, z, vy: v.y, speed: Math.hypot(v.x, v.z), state: hero.state, grounded: hero.character.grounded, carried: hero.character.carry.length() > 0.1, yaw: hero.camera.yaw, camera: own(stage.camera.position), pitch: Math.asin(look.y), heading: vehicle.drawnHeading, truck: own(vehicle.chassis.translation()),
     goal: document.getElementById('goal').textContent, act: box.hidden ? '' : box.textContent.trim(), said: document.getElementById('talk')?.textContent ?? '' };
 };
 /** A place along the rail, `off` m to its right, the side of the cliff; a place in a car. */
@@ -63,8 +63,13 @@ const walk = async (x, z, { near = 0.6, limit = 9000, run = false, stop = () => 
 };
 const around = (a, r) => [Math.sin(a) * r, Math.cos(a) * r];
 const drive = async (x, z, { near = 3, limit = 16000, most = 9 } = {}) => {
-  const done = await until((n) => Math.hypot(x - n.x, z - n.z) < near, limit, async (n) => { const a = wrap(Math.atan2(x - n.x, z - n.z) - n.heading); await set({ KeyA: a > 0.05, KeyD: a < -0.05, KeyW: n.speed < most * (Math.abs(a) > 0.6 ? 0.55 : 1), Space: false }); });
-  await set({ KeyW: false, KeyA: false, KeyD: false });
+  let back = false; // too close beside him to be reached by turning: back a little, the wheels the other way
+  const done = await until((n) => Math.hypot(x - n.x, z - n.z) < near, limit, async (n) => {
+    const a = wrap(Math.atan2(x - n.x, z - n.z) - n.heading), gap = Math.hypot(x - n.x, z - n.z);
+    back = back ? Math.abs(a) > 0.35 && gap < 16 : Math.abs(a) > 1.1 && gap < 9;
+    await set(back ? { KeyS: n.speed < 4, KeyW: false, KeyA: a < -0.05, KeyD: a > 0.05, Space: false } : { KeyS: false, KeyA: a > 0.05, KeyD: a < -0.05, KeyW: n.speed < most * (Math.abs(a) > 0.6 ? 0.55 : 1), Space: false });
+  });
+  await set({ KeyW: false, KeyS: false, KeyA: false, KeyD: false });
   return need(done, `le camion n’arrive pas en ${x}, ${z}`);
 };
 const halt = async () => { await set({ Space: true }); need(await until((n) => n.speed < 0.4, 6000), 'le camion ne s’arrête pas'); await set({ Space: false }); };
@@ -76,14 +81,14 @@ const door = async (state) => { await wait(250); await tap('KeyX', 90); need(awa
 const onRail = async (s, off, set = {}) => { const [x, , z] = await R(s, off); return walk(x, z, { what: `aller en s ${s}, ${off}`, ...set }); }, driveRail = async (s, off, set) => { const [x, , z] = await R(s, off); return drive(x, z, set); };
 const inCar = async (k, x, z, set = {}) => { const [px, , pz] = await C(k, x, 1.2, z); return walk(px, pz, { near: 0.55, limit: 12000, what: `aller dans la voiture ${k}, ${x}, ${z}`, ...set }); };
 const cabin = async () => {
-  // By the other side when a rock he has pulled there stands before the door.
-  const { truck: [x, , z], heading: h } = await read(), beside = (n, side) => Math.hypot(n.x - x - 2 * side * Math.cos(h), n.z - z + 2 * side * Math.sin(h)) < 0.9;
-  for (const side of [1, -1, 1]) {
-    await walk(x + 2 * side * Math.cos(h), z - 2 * side * Math.sin(h), { near: 0.9, limit: 6000, hop: true }).catch(() => {});
-    if (beside(await read(), side)) break;
-    await walk(x + 5 * Math.sin(h), z + 5 * Math.cos(h), { near: 1.5, limit: 5000, hop: true }).catch(() => {});
+  // Any side of the truck will do, as for a player: another one when a rock he has pulled there stands in the way.
+  const { truck: [x, , z], heading: h } = await read(), to = (ahead, side, set) => walk(x + ahead * Math.sin(h) + side * Math.cos(h), z + ahead * Math.cos(h) - side * Math.sin(h), { hop: true, limit: 6000, ...set }).catch(() => {});
+  for (const [ahead, side] of [[0, 1.8], [0, -1.8], [-3.2, 0], [0, 1.8]]) {
+    await to(ahead, side, { near: 0.5, stop: (n) => n.door }); await wait(200);
+    if ((await read()).door) break;
+    await to(4.6, side || 3, { near: 1.2, limit: 4000 });
   }
-  await door('driving').catch(async () => { console.log('  la portière ne s’est pas ouverte du premier coup', JSON.stringify(await page.evaluate(() => document.body.className))); await door('driving'); });
+  await door('driving');
 };
 const bumper = async (label) => { const { truck: [x, , z], heading: h } = await read(); const stop = (n) => /Prendre le câble|Enrouler/.test(n.act), to = (ahead, side, set) => walk(x + ahead * Math.sin(h) + side * Math.cos(h), z + ahead * Math.cos(h) - side * Math.sin(h), { near: 0.8, stop, hop: true, ...set });
   // By one flank of the truck or the other when a rock he has pulled there stands before it.
@@ -117,7 +122,9 @@ const STEPS = [
       const [ax, , az] = (await read()).rocks[held]; await walk(ax, az, { near: 1, hop: true, stop: (n) => n.act.includes('Décrocher') }); if ((await read()).tied.length) await act('Décrocher');
     }
     need(await until((n) => n.clear, 4000), 'la voie reste barrée');
-    const tied = (await read()).act; if (tied.includes('Décrocher')) await act('Décrocher');
+// The last one is let go too, or it follows the truck to the train.
+    const { tied: [last], rocks } = await read();
+    if (last) { const [ax, , az] = rocks[last[1]]; await walk(ax, az, { near: 1, hop: true, stop: (n) => n.act.includes('Décrocher') }); await act('Décrocher'); }
   } },
   { name: 'five', at: { drive: [2560, -24, [2520, -38]], memory: CLEAR }, async run() {
     if (way === 'winch') {
