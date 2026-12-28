@@ -1,6 +1,6 @@
 # Les Balcons
 
-Laboratoire : `?lab=cliff-lab` (l’heure et le mode se règlent dans le panneau, « Voir depuis » donne douze points de vue).
+Laboratoire : `labs.html?cliff-lab` (l’heure et le mode se règlent dans le panneau, « Voir depuis » donne douze points de vue).
 Planches : `tools/art/cliff.sh <nom> [heure] '["arrival","morning"]'` → `bench-results/cliff-<nom>/sheet.png`.
 
 ## Plan
@@ -56,7 +56,7 @@ Cadence sur la tour : 95 à 127 images par seconde selon le trajet.
 
 ## Pour les capacités de Pete
 
-`src/cliff/moves.ts` : `HOOKS` (huit anneaux), `UPDRAFTS` (quatre colonnes d’air) et `LEDGES` (treize replats). Contrôlés le 28/12/2026 : chaque anneau est dessiné là où il est dit, Pete tient debout sur chaque replat. Ce sont des données : rien ne les utilise encore.
+`src/cliff/moves.ts` : `HOOKS` (huit anneaux), `UPDRAFTS` (quatre colonnes d’air) et `LEDGES` (treize replats). Contrôlés le 28/12/2026 : chaque anneau est dessiné là où il est dit, le milieu de chaque replat est libre (du mobilier en occupe parfois le bord). Ce sont des données : rien ne les utilise encore.
 
 ## Ce qui est faible
 
