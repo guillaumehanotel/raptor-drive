@@ -22,7 +22,8 @@ export class Echo {
       const swap = (from: string, to: string) => { shader.fragmentShader = shader.fragmentShader.split(from).join(to); };
       shader.fragmentShader = `uniform float uAirBase, uAirShare, uDay;\nuniform vec3 uEcho, uEchoWay, uFill, uAir, uAirHigh, uAirSun, uSunWay;\n${shader.fragmentShader}`;
       // Lamps: a pool of honey, not a furnace.
-      swap('around.w * 3.4 * uPower', 'around.w * 1.9 * uPower'); swap('vec3(1.0, 0.44, 0.12)', 'vec3(1.0, 0.5, 0.2)');
+      swap('around.w * 3.4 * uPower', 'around.w * 1.9 * max(uPower, 0.62 * uDay * smoothstep(0.75, 0.3, around.z))');
+      // (By day too under the roofs, where no sky comes in: what the ground of the road sends into a shop.) swap('vec3(1.0, 0.44, 0.12)', 'vec3(1.0, 0.5, 0.2)');
       // The rock of the gorge is drawn larger than that of the hills. Farther than that drawing goes, the same one takes over at the size of a wall: the beds are seen from the other bank.
       swap('vec4(ROCK, 5.0, 5.0, 1.15)', 'vec4(ROCK, 9.5, 7.0, 0.7)');
       swap('paint *= mix(1.0, value, 1.05) *', `
@@ -49,7 +50,9 @@ export class Echo {
         // The air of the gorge: violet at the bottom, rose above, gold toward the sun. It thickens with the distance and the depth.
         vec3 airWay = (vec4(-vViewPosition, 0.0) * viewMatrix).xyz;
         float airFar = length(airWay), airDepth = clamp(-(cameraPosition.y - uAirBase + 0.5 * airWay.y) / 60.0, -0.8, 1.0);
-        float air = 1.0 - exp(-max(0.0, airFar - 34.0) * (0.0031 + 0.0026 * airDepth));
+        float air = 1.0 - exp(-max(0.0, airFar - 24.0) * (0.0046 + 0.0026 * airDepth));
+        // What lies at the very bottom lies under a sheet of it, from wherever one looks.
+        air = max(air, 0.62 * smoothstep(26.0, 60.0, uAirBase - cameraPosition.y - airWay.y) * smoothstep(20.0, 75.0, airFar));
         float airSun = pow(max(0.0, dot(airWay / airFar, uSunWay)), 5.0);
         vec3 airTone = mix(mix(uAirHigh, uAir, clamp(0.5 + 0.8 * airDepth, 0.0, 1.0)), uAirSun, airSun * 0.8);
         outgoingLight = mix(outgoingLight, airTone, uAirShare * min(0.9, air * (1.0 + 0.25 * airSun)));
@@ -58,7 +61,7 @@ export class Echo {
         vec3 echoSide = inverseTransformDirection(normal, viewMatrix);
         reflectedLight.indirectDiffuse += diffuseColor.rgb * (uEcho * (0.45 + 0.55 * clamp(0.5 + 0.5 * dot(echoSide, uEchoWay), 0.0, 1.0)) * (1.0 - 0.35 * max(0.0, echoSide.y)) + uFill * (0.6 + 0.4 * echoSide.y));`);
     };
-    material.customProgramCacheKey = () => `${key}-echo2`;
+    material.customProgramCacheKey = () => `${key}-echo5`;
   }
   /** Once per image, no more than a comparison when nothing has moved. */
   turn(): boolean {
@@ -69,8 +72,8 @@ export class Echo {
     uEcho.value.setRGB(1.06, 0.76, 0.56).multiplyScalar(day * (0.3 + 0.62 * low));
     uFill.value.setRGB(0.3, 0.33, 0.52).multiplyScalar(day * (0.2 + 0.1 * low));
     const lit = day, dark = 1 - day;
-    uAir.value.setHex(0x3f3072).lerp(TINT.setHex(0xa98a9c), 1 - low).multiplyScalar(lit).add(TINT.setHex(0x1a2250).multiplyScalar(dark * 0.6));
-    uAirHigh.value.setHex(0x8a5f8e).lerp(TINT.setHex(0xd8c6c4), 1 - low).multiplyScalar(lit).add(TINT.setHex(0x2a2f68).multiplyScalar(dark * 0.6));
+    uAir.value.setHex(0x46408a).lerp(TINT.setHex(0x6a5c92), 1 - low).multiplyScalar(lit).add(TINT.setHex(0x1a2250).multiplyScalar(dark * 0.6));
+    uAirHigh.value.setHex(0x8f78ae).lerp(TINT.setHex(0xd8c6c4), 1 - low).multiplyScalar(lit).add(TINT.setHex(0x2a2f68).multiplyScalar(dark * 0.6));
     uAirSun.value.setHex(0xe89f68).multiplyScalar(lit * (0.45 + 0.4 * low));
     uSunWay.value.set(SUN.x, SUN.y, SUN.z);
     // It comes from the side away from the sun, where the lit wall is.

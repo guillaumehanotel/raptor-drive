@@ -26,7 +26,7 @@ const PLACES: Record<string, { label: string; at: Spot; to: Spot }> = {
 
 /** Les Balcons, whole. */
 export async function open(): Promise<void> {
-  const hour = askedNumber('hour', 17.6), mode = asked('mode', 'walk') as Mode, place = PLACES[asked('place', 'arrival')] ?? PLACES.arrival, s = along(1.6), heading = WAY.heading(s), [px, pz] = WAY.beside(s, -0.9), [cx, cz] = WAY.beside(along(-3.7), 0.75);
+  const hour = askedNumber('hour', 17.6), mode = asked('mode', 'walk') as Mode, place = PLACES[asked('place', 'arrival')] ?? PLACES.arrival, s = along(1.6), heading = WAY.heading(s), [px, pz] = WAY.beside(s, -0.9), [cx, cz] = WAY.beside(along(-4.6), 0.2);
   const stage = await Stage.open({ land: { height: cliffLand, tint: cliffSoil, surface: () => ({ gravel: 0.6, heat: 0.2 }), biome: 5, sight: 2400, haze: 150, levels: 5, fine: 1.2 }, hour, start: { x: cx, z: cz, heading }, mode, shade: 62 });
   const mood = new Mood().set({ uGrime: 0.22, uSandy: 0.2, uMoss: 0.2, uGrow: 1, uLife: 1 });
   shadeGround(stage.ground, mood);
@@ -40,11 +40,14 @@ export async function open(): Promise<void> {
   modeButtons(panel, stage, mode);
   hourSlide(panel, stage, hour);
   const facts = panel.facts(), passer = { at: new THREE.Vector3(), velocity: new THREE.Vector3(), driving: false };
-  stage.vehicle.deliver(cx, cz, heading, roadLevel(cx, 0.75));
+  stage.vehicle.deliver(cx, cz, heading, roadLevel(cx, 0.2));
   if (mode === 'walk') stage.putPete(px, pz, heading, roadLevel(px, -0.9));
   stage.focus.set(px, roadLevel(px, -0.9), pz);
   let eye: { at: THREE.Vector3; to: THREE.Vector3 } | null = null;
   const far = (at: Spot, to: Spot) => { eye = { at: new THREE.Vector3(...at), to: new THREE.Vector3(...to) }; };
+  // The free eye turns around the lowest ground, sixty metres under the town: what casts a shadow is gathered around what is looked at instead. Else the shade ends on the houses, at a line.
+  const { daylight } = stage, pass = daylight.update.bind(daylight), middle = new THREE.Vector3();
+  daylight.update = (dt, around) => pass(dt, stage.mode !== 'orbit' ? around : eye ? middle.subVectors(eye.to, eye.at).clampLength(0, 34).add(eye.at) : middle.copy(around).setY(Math.max(around.y, 0)));
   /** `at` and `to`: m along the road, m to its left, m above it. */
   const spot = ([at, off, up]: Spot) => { const [x, z] = WAY.beside(at, off); return new THREE.Vector3(x, roadLevel(x, off) + up, z); }, look = (at: Spot, to: Spot) => { eye = { at: spot(at), to: spot(to) }; };
   stage.add({ update() { if (eye) { stage.camera.position.copy(eye.at); stage.camera.lookAt(eye.to); stage.camera.updateMatrixWorld(); } } });
@@ -56,4 +59,7 @@ export async function open(): Promise<void> {
   facts.textContent = `${town.triangles.toLocaleString('fr-FR')} triangles`;
   Object.assign(window, { __lab: { stage, mood, town, look, far, spot, places: PLACES, ready: () => !town.waiting } });
   stage.run();
+  // The first look is at what is really there: the screen of the start stays until whatever is close has all it has, and the truck stands on its wheels.
+  let lived = 0; stage.add({ update(dt) { lived += dt; } });
+  for (let k = 0; k < 240 && (lived < 1.8 || town.waiting); k++) await new Promise((next) => setTimeout(next, 50));
 }

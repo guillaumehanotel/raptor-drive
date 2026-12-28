@@ -87,10 +87,10 @@ export function runs(mood: Mood): THREE.Mesh {
     shader.fragmentShader = `varying vec4 vRun;\nuniform sampler2D uNoise;\nuniform float uClock, uLife;\n${shader.fragmentShader}`.replace('#include <color_fragment>', `
       float flow = vRun.y - uClock * vRun.z, small = min(1.0, vRun.w * 0.4);
       vec4 slow = texture2D(uNoise, vec2(vRun.x * 0.05, flow * 0.017)), quick = texture2D(uNoise, vec2(vRun.x * 0.21 + slow.r * 0.12, flow * 0.05));
-      float shore = vRun.w - abs(vRun.x) + (texture2D(uNoise, vec2(vRun.y * 0.031, vRun.x > 0.0 ? 0.2 : 0.7)).g - 0.5) * 1.9 * small, deep = smoothstep(0.0, 1.8 * small + 0.12, shore);
+      float shore = vRun.w - abs(vRun.x) + (texture2D(uNoise, vec2(vRun.y * 0.009, vRun.x > 0.0 ? 0.2 : 0.7)).r - 0.5) * 2.6 * small, deep = smoothstep(0.0, 2.6 * small + 0.12, shore);
       // Beyond the water, a wet fringe.
       float fringe = 0.62 * smoothstep(-1.5, -0.15, shore) * step(shore, 0.0);
-      diffuseColor.rgb = mix(mix(vec3(0.03, 0.12, 0.13), vec3(0.17, 0.34, 0.31), small), mix(vec3(0.06, 0.27, 0.3), vec3(0.028, 0.15, 0.18), small), deep);
+      diffuseColor.rgb = mix(mix(vec3(0.03, 0.12, 0.13), vec3(0.09, 0.19, 0.19), small), mix(vec3(0.06, 0.27, 0.3), vec3(0.028, 0.15, 0.18), small), deep);
       float foam = smoothstep(0.6, 0.76, quick.g * 0.7 + slow.b * 0.42) * smoothstep(0.8, 0.0, deep) * smoothstep(0.3, 1.0, small) + 0.3 * smoothstep(0.7, 0.82, quick.g * 0.65 + slow.g * 0.4);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.9, 0.9), foam);
       diffuseColor.a = mix(fringe, mix(0.8, 0.97, deep), step(0.0, shore)) * uLife;
@@ -99,7 +99,7 @@ export function runs(mood: Mood): THREE.Mesh {
       // The sky in it, in long slow patches.
       vec3 toEye = normalize((vec4(vViewPosition, 0.0) * viewMatrix).xyz);
       float lean = pow(1.0 - clamp(toEye.y, 0.0, 1.0), 3.0), patchy = smoothstep(0.36, 0.66, slow.r * 0.55 + quick.r * 0.45);
-      outgoingLight += step(0.0, shore) * mix(vec3(0.02, 0.03, 0.07), vec3(0.52, 0.6, 0.7), uDay) * (0.12 + 0.62 * lean) * (0.2 + 0.8 * patchy);
+      outgoingLight += step(0.0, shore) * mix(vec3(0.02, 0.03, 0.07), vec3(0.42, 0.46, 0.62), uDay) * (mix(0.12, 0.05, small) + 0.62 * lean) * (0.2 + 0.8 * patchy);
       #include <opaque_fragment>`);
   };
   const mesh = new THREE.Mesh(g, material);

@@ -79,12 +79,20 @@ export function lemonWall(b: Builder, s0: number, s1: number, spot: (s: number) 
 }
 /** Round fruit: tomatoes on a vine, oranges in a crate. */
 export function fruit(b: Builder, at: P3, r: number, color: number): void {
-  b.at(at, b.random() * 6, () => { b.lathe([[0, -r * 0.82], [r * 0.6, -r * 0.7], [r, -r * 0.1], [r * 0.86, r * 0.5], [r * 0.4, r * 0.78], [0, r * 0.66]], 11, { color: tinted(b, color, 0.12), kind: 'plain', wear: -0.08, ghost: true }); for (let k = 0; k < 4; k++) b.blade([0, r * 0.68, 0], k * 1.57, 0.2, r * 0.75, r * 0.34, 0.5, 0x4d7a33, 0x7ba047, 2); });
+  b.at(at, b.random() * 6, () => { b.lathe([[0, -r * 0.84], [r * 0.42, -r * 0.78], [r * 0.76, -r * 0.54], [r * 0.97, -r * 0.16], [r * 0.98, r * 0.2], [r * 0.8, r * 0.55], [r * 0.46, r * 0.76], [0, r * 0.68]], r > 0.12 ? 18 : 12, { color: tinted(b, color, 0.12), kind: 'plain', wear: -0.08, ghost: true }); for (let k = 0; k < 4; k++) b.blade([0, r * 0.68, 0], k * 1.57, 0.2, r * 0.75, r * 0.34, 0.5, 0x4d7a33, 0x7ba047, 2); });
+}
+/** The colours of the company, hung from a bar that comes out along +z: two great chevrons on each side, a fringe. `w` wide, `long` m down. */
+export function standard(b: Builder, w = 0.9, long = 1.6): void {
+  b.tube([[0, 0.02, -0.06], [0, 0.02, w + 0.2]], 0.028, 6, { ...IRON, ghost: true }); b.at([0, 0.02, w + 0.22], 0, () => b.lathe([[0, -0.05], [0.05, 0], [0, 0.05]], 8, { color: TONE.chevron, kind: 'metal', ghost: true }));
+  const phase = b.random() * 9, at = (u: number, v: number, off = 0): P3 => [0.05 * Math.sin(v * 4 + phase) * v + 0.02 * Math.sin(u * 8 + phase) * (0.3 + v) + off, -v * long, 0.08 + u * w];
+  b.sheet((u, v) => at(u, v), b.far ? 3 : 8, b.far ? 5 : 14, 0.014, { color: TONE.red, kind: 'cloth', wear: 0.12, ghost: true });
+  for (const s of [1, -1]) for (const top of [0.16, 0.46]) for (const half of [0, 1]) b.sheet((u, v) => { const x = half ? 0.5 + u * 0.44 : 0.06 + u * 0.44; return at(x, top + 0.27 * (1 - Math.abs(x * 2 - 1)) + v * 0.13, s > 0 ? 0.01 : -0.024); }, b.far ? 1 : 5, 2, 0.002, { color: TONE.chevron, kind: 'cloth', wear: 0.1, ghost: true });
+  for (let k = 0, n = b.far ? 5 : 17; k < n; k++) { const [x, y, z] = at((k + 0.5) / n, 1), drop = 0.13 * b.between(0.8, 1.15), half = (w / n) * 0.4; b.sheet((u, v) => [x + 0.004, y - v * drop, z + (u - 0.5) * 2 * half * (1 - 0.3 * v)], 1, 1, 0.012, { color: tinted(b, TONE.chevron, 0.08), kind: 'cloth', ghost: true }); }
 }
 /** A vine with its tomatoes, that comes down a wall whose face is at z = 0. `line`: where it goes. */
 export function tomatoes(b: Builder, line: P3[], { r = 0.42, leaf = 0.2, fruits = 9, size = 0.13 }: { r?: number; leaf?: number; fruits?: number; size?: number } = {}): void {
   const clumps = line.map((p) => ({ at: [p[0] + b.between(-0.12, 0.12), p[1], p[2] + r * 0.35] as P3, r: r * b.between(0.7, 1.15) }));
-  foliage(b, clumps, { low: 0x4d7a2c, high: 0x8fb43a, leaf, thick: 1.1 });
+  foliage(b, clumps, { low: 0x4d7a2c, high: 0x8fb43a, leaf, thick: Math.min(2.2, 1.1 * (0.22 / leaf) ** 2) });
   b.tube(line, (t) => 0.05 * (1 - 0.6 * t), 6, { color: 0x6d5138, kind: 'wood', ghost: true });
   for (let k = 0; k < fruits; k++) { const p = clumps[Math.floor(b.random() * clumps.length)], a = b.between(-1.2, 1.2); fruit(b, [p.at[0] + Math.sin(a) * p.r * 0.95, p.at[1] - b.between(0, 0.8) * p.r, p.at[2] + Math.cos(a) * p.r * 0.85], size * b.between(0.7, 1.15), b.random() < 0.3 ? 0xe58a2e : TONE.tomato); }
 }

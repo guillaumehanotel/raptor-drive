@@ -55,6 +55,9 @@ timber(b, [-3.9, 4.95, 0.16], [-1.25, 4.95, 0.16], 0.24, 0.3, DARK); timber(b, [
     b.at([-1.6, 10.35, -2.35], Math.PI, () => copper(b, 13.2, 3.4, 2.15, { rafters: 9, corbels: false }));
     for (const x of [-8.4, 4.6]) b.at([x, 8.3, back + 0.05], Math.PI / 2, () => b.slab([[-2.3, 0], [2.3, 0], [0, 1.75]], 0.4, { ...PLASTER, kind: 'plaster' }));
     b.at([1.55, 9.2, -1.3], 0.05, () => stack(b, 1.15, 0.72)); b.at([3.55, 9.5, -1.9], -0.04, () => stack(b, 1.2, 0.55));
+    // What was sown on the ridge by the wind: from the cliff to the chimneys a hedge, never the same height twice.
+    foliage(b, Array.from({ length: 15 }, (_, k) => { const x = -8.2 + k * 0.62 + b.between(-0.15, 0.15), tall = 0.26 + 0.5 * Math.abs(Math.sin(k * 1.27 + 0.5)) * (1 - k / 22); return { at: [x, 10.36 + tall * 0.45, -2.4 + b.between(-0.12, 0.3)] as P3, r: tall }; }), { low: 0x55802e, high: 0x9cba42, leaf: 0.17, thick: 1.5, flower: 0.08, tints: [0xe9b23a, 0xe865b0] });
+    for (const [x, z] of [[-6.6, -1.7], [-4.1, -1.9], [-1.7, -2.0]]) b.at([x, 10.0, z], 0, () => tresses(b, 1.0, 0.5, { flower: 0.1 }));
     // The windsock tells the ferryman when to stay on his quay.
     b.tube([[2.55, 9.2, -1.2], [2.55, 13, -1.2]], 0.055, 8, { ...DARK, ghost: true }); timber(b, [2.4, 12.85, -1.2], [3.5, 13.05, -1.2], 0.09, 0.1, { ...DARK, ghost: true });
     for (let k = 0; k < 6; k++) { const at = (t: number, a: number): P3 => { const u = k + t, r = 0.4 - 0.05 * u; return [3.35 + 0.02 + u * 0.55, 12.92 - 0.02 * u * u + Math.sin(a) * r - 0.05 * u, -1.2 + Math.cos(a) * r + 0.08 * Math.sin(u)]; }; b.sheet((u, v) => at(v, -u * Math.PI * 2), 12, 2, 0.012, { color: k % 2 ? TONE.cream : 0xc8402e, kind: 'cloth', wear: 0.05, ghost: true }); }

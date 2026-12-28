@@ -95,7 +95,7 @@ export function east(b: Builder): void {
   wall(b, 14.6, 4.4, () => tarpaulin(b, 2.1, 1.2, 1.3)); wall(b, 17.2, 4.6, () => { barrel(b); b.at([0.7, 0, -0.1], 0, () => sack(b, 0.62)); });
   wall(b, 21.5, 4.9, () => shrine(b)); on(b, 42.5, -EDGE + 0.2, () => lookout(b, 2.8), 0.04);
   wall(b, 47.5, 4.75, () => store(b, 0xe6b98e, TONE.green, TONE.indigo, [0x6a3a86, 0xe58a2e]), 0, 0.02);
-  for (const [x, off] of [[53.2, 4.5], [53.9, 4.8], [54.4, 4.4], [55, 4.8]]) on(b, x, off, () => agave(b, 0, 0, 0.6)); wall(b, 59.5, 4.5, () => woodpile(b)); on(b, 66, 3.9, () => fallen(b), 0, 1);
+  for (const [x, off] of [[53.2, 4.5], [53.9, 4.8], [54.4, 4.4], [55, 4.8]]) on(b, x, off, () => agave(b, 0, 0, 0.6)); wall(b, 59.5, 4.5, () => woodpile(b)); on(b, 79, 4.9, () => fallen(b), 0, 1);
   wall(b, 25.6, 4.5, () => tomatoes(b, [[0, 0.3, 0], [0.2, 1.2, -0.1], [-0.1, 2.1, -0.2], [0.3, 2.8, -0.3]], { r: 0.42, fruits: 8 }));
 }
 /** In the frame of a place of the road, against the cliff or over the void. */

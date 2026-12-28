@@ -65,4 +65,7 @@ export async function open(): Promise<void> {
   facts.textContent = `${harbour.triangles.toLocaleString('fr-FR')} triangles`;
   Object.assign(window, { __lab: { stage, mood, harbour, look, far, visit, views: VIEWS, spot: point, ready: () => !harbour.waiting } });
   stage.run();
+  // The first look is at what is really there: the screen of the start stays until whatever is close has all it has, and the truck stands on its wheels.
+  let lived = 0; stage.add({ update(dt) { lived += dt; } });
+  for (let k = 0; k < 240 && (lived < 1.8 || harbour.waiting); k++) await new Promise((next) => setTimeout(next, 50));
 }

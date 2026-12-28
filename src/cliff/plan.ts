@@ -105,6 +105,8 @@ export const HOUSES: readonly (readonly [k: number, u: number, v: number, yaw: n
   [0, 0.15, -0.35, 0.5, 4.6, 3.2, 3.6], [0, -0.55, -0.1, 0.75, 3.6, 4.6, 3.4], [0, 0.7, -0.45, 0.35, 3, 2.5, 3], [1, 0.4, 0.22, 0.5, 5, 3, 3.8], [1, -0.4, 0.3, 0.3, 3.4, 2.6, 3], [2, -0.1, -0.2, 0.42, 5.4, 4.9, 4.4],
   [3, 0.74, 0.36, 0.35, 4.2, 3.4, 3.4], [3, 0.02, 0.5, 0.25, 3, 2.4, 2.6], [4, 0.5, 0.5, 0.4, 4.6, 2.9, 3.4], [4, -0.02, 0.58, 0.2, 3, 3.6, 3], [5, 0.6, 0.1, 0.45, 4, 3, 3.4], [5, 0, 0.5, 0.25, 3.2, 4.2, 3], [6, -0.5, 0.42, 0.25, 3, 2.6, 2.6], [7, -0.1, 0.2, 0.3, 4.4, 2.7, 3.4],
 ];
+/** The homes of the wall that share a flight of planks: from one ledge to the other. */
+export const SHARED: readonly [number, number][] = [[10, 11], [13, 14], [16, 17]];
 /** The stairs of the Rive du Matin, from the lowest ledge to the street of the bridge: foot, head, width, side of its wall, m of wall under its foot, m under its foot where its arches start. */
 export const CLIMBS: readonly [P3, P3, number, -1 | 0 | 1, number?, number?][] = [
   [[-37, -24.2, -11], [-43, -18.4, -12], 1.5, 1], [[-49, -18.4, -10.9], [-43.4, -13.6, -14.5], 1.5, -1], [[-40.6, -13.6, -17.3], [-46.9, -7.4, -15], 1.5, 1], [[-52.4, -7.4, -14.1], [-43.2, 1.6, -18.7], 1.6, -1, 6.4, 0],
@@ -134,8 +136,8 @@ export const NOOKS: readonly Nook[] = [
   { x: -54, y: 2.6, w: 4.2, h: 4.8, kind: 'vault' }, { x: -49.8, y: 6.4, w: 3.2, h: 2.7, kind: 'front' }, { x: -49.1, y: 5.6, z: -29.3, yaw: 1.3, w: 3.4, h: 2.9, kind: 'front' }, { x: -53.6, y: 11, z: -35.9, yaw: 1.13, w: 3.4, h: 4.2, kind: 'vault' },
   { x: -43.6, y: -6.2, w: 4.8, h: 5.4, kind: 'vault', yaw: 0.7 }, { x: -38.4, y: -4.6, w: 3.6, h: 4.4, kind: 'front', yaw: 0.8 }, { x: -36.4, y: -13.6, z: -25, yaw: 1.2, w: 4.2, h: 4.6, kind: 'vault' }, { x: -30.6, y: -9.6, w: 3.4, h: 2.8, kind: 'front', yaw: 0.6 },
   { x: -31.2, y: -20.4, w: 4.2, h: 4.8, kind: 'vault', yaw: 0.5 }, { x: -66, y: 8.8, w: 4, h: 4.4, kind: 'vault' },
-  { x: -21, y: 8, w: 4.4, h: 5, kind: 'vault' }, { x: -13.5, y: 13.5, w: 3.6, h: 2.9, kind: 'front' }, { x: -15, y: -4, w: 3.8, h: 4.4, kind: 'front' }, { x: -4, y: 5, w: 5, h: 5.6, kind: 'vault' }, { x: 3, y: 15.5, w: 3.4, h: 2.8, kind: 'front' },
-  { x: 2, y: -8, w: 4.2, h: 4.6, kind: 'vault' }, { x: 31, y: 1, w: 4.6, h: 5.2, kind: 'vault' }, { x: 37, y: 7.5, w: 3.6, h: 4.5, kind: 'front' }, { x: 24, y: 13, w: 3.8, h: 4.4, kind: 'vault' }, { x: 24.5, y: -9, w: 3.6, h: 2.8, kind: 'front' },
+  { x: -21, y: 8, w: 4.4, h: 5, kind: 'vault' }, { x: -15.6, y: 10.6, w: 3.6, h: 2.9, kind: 'front' }, { x: -15, y: -4, w: 3.8, h: 4.4, kind: 'front' }, { x: -4, y: 5, w: 5, h: 5.6, kind: 'vault' }, { x: 1.9, y: 8.4, w: 3.4, h: 2.8, kind: 'front' },
+  { x: 2, y: -8, w: 4.2, h: 4.6, kind: 'vault' }, { x: 31, y: 1, w: 4.6, h: 5.2, kind: 'vault' }, { x: 36.9, y: 3.7, w: 3.6, h: 4.5, kind: 'front' }, { x: 24, y: 13, w: 3.8, h: 4.4, kind: 'vault' }, { x: 24.5, y: -9, w: 3.6, h: 2.8, kind: 'front' },
 ];
 
 // ---- The bridge --------------------------------------------------------------------------------------------------
@@ -190,7 +192,7 @@ export function cliffSoil(x: number, z: number): [number, number, number, number
   // Outside, the pale earth of the road goes on for a while, wider and wider, then it is the plateau.
   const far = Math.abs(x), n = far > 262 ? fbm(x * 0.09, z * 0.13, 2, 3) : 0, side = Math.abs(z - roadZ(x)) + 5 * n;
   const pale = ease(268, 300, far) * ease(405, 335, far + 30 * n) * ease(9 + 0.1 * Math.max(0, far - 300), 4.4, side);
-  const y = cliffLand(x, z), wet = 1 - ease(3, 9, Math.abs(z - riverZ(x))), own: [number, number, number, number] = y < BED + 6 ? (wet > 0 ? [0.16, 0.13, 0.08, 0.9] : [0.3, 0.17, 0.09, 0.85]) : y > RIM - 8 ? [0.55, 0.25, 0.14, 0.75] : [0.42, 0.15, 0.085, 0.95];
+  const y = cliffLand(x, z), wet = 1 - ease(3, 9, Math.abs(z - riverZ(x))), tuft = y < BED + 6 ? ease(0.02, 0.34, fbm(x * 0.17, z * 0.17, 2, 9)) * ease(1, 4.5, Math.abs(z - riverZ(x)) - riverHalf(x)) : 0, own: [number, number, number, number] = y < BED + 6 ? [0.13 - 0.05 * wet - 0.07 * tuft, 0.06 - 0.02 * wet + 0.045 * tuft, 0.046 - 0.012 * wet - 0.018 * tuft, 0.94] : y > RIM - 8 ? [0.55, 0.25, 0.14, 0.75] : [0.42, 0.15, 0.085, 0.95];
   // (Within 258 m of the town a colour counts whole, then less and less: it is given back here.)
   if (pale > 0) { const give = pale * 1.75; own.forEach((v, c) => { own[c] = v + ([0.92, 0.5, 0.26, 1.75][c] - v) * (c === 3 ? pale : Math.min(1, give)); }); }
   return own;

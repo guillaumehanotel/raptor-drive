@@ -1,9 +1,12 @@
 import { boulder, stone, tinted } from '../architecture/clay/masonry';
-import type { Builder, P3 } from '../architecture/mesh';
+import { ellipsoid } from '../architecture/clay/sdf';
+import type { Builder, Look, P3 } from '../architecture/mesh';
 import { crate, foliage, heap, lantern, main, pot, sack, towel, valve } from '../quarter/fittings';
 import type { Dweller } from '../quarter/house';
 import { home } from './homes';
 import { barrel, DARK, decking, gibbet, IRON, railing, rope, strut, timber, TONE, tomatoes, tresses, WOOD } from './kit';
+import { HANG } from './plan';
+import { gorge } from './rock';
 
 /** Les maisons pendues: three houses that never had any ground, held to the wall of the morning by what was left of the crane of the bridge. x along the wall, the void along +z. */
 export function hanging(b: Builder): void {
@@ -20,9 +23,20 @@ export function hanging(b: Builder): void {
   for (const [x, y] of [[-7, 2.4], [2, -1.3], [9, 4.3]]) b.at([x, y, 5.7], 0, () => tresses(b, 1.8, 2.6, { flower: 0.35 }));
   for (const [x, y, z] of [[-6.2, 5.0, 5.4], [-3.0, 1.4, 5.8], [7.6, 7, 5]] as P3[]) b.at([x, y - 2.5, z], 0, () => { timber(b, [0, 0, 0], [0, 2.6, 0], 0.12, 0.12, DARK); b.at([0, 2.5, 0.2], 0, () => lantern(b, 0.2, 1.1, 1.5, 9)); timber(b, [0, 2.52, -0.05], [0, 2.52, 0.25], 0.07, 0.07, IRON); });
   b.at([-13.2, 6.6, 0.5], 0, () => gibbet(b, 5.4, { chain: 0.9, r: 0.42, tall: 2.2 }));
-  // Old cables that still hold everything, up to the rim.
-  for (const [x, y, z] of [[-12.2, 2.6, 5.5], [-5.8, 2.6, 5.5], [-3.2, -1, 5.9], [4.2, -1, 5.9], [7.5, 4.5, 5.1], [13.5, 4.5, 5.1]]) rope(b, [x, y, z], [x * 1.05, 19, -1.5], 0, 0.05, IRON);
+  // Old cables that still hold everything: one for each house, from a shoe on its floor to a ring sealed in the rock.
+  for (const [x, y, z, up] of [[-12.2, 2.5, 5.4, 11.4], [4.2, -1.2, 5.8, 10.6], [13.4, 4.4, 5.0, 13.2]]) moored(b, [x, y, z], x + (x > 9 ? 2.4 : 0.4), up);
   b.tube([[-5.8, 6.6, 5.2], [0, 6.1, 5.3], [7.4, 7.6, 5]], 0.02, 4, { color: 0x9a7448, kind: 'straw', ghost: true }); for (let k = 0; k < 8; k++) { const t = (k + 0.6) / 8.6, x = -5.8 + 13.2 * t; b.at([x, 6.55 + t * 1.0 - 1.3 * t * (1 - t) * 2 + 0.05, 5.24], 0, () => towel(b, 0.8, b.between(0.9, 1.4), b.pick([TONE.linen, TONE.linen, 0xdfe3e6, 0xe7c9b4]), b.pick([TONE.indigo, TONE.pale]))); }
+}
+/** A cable from a floor to the wall over it, `up` m high in the frame of the hanging houses: its ring is where the rock really is. */
+function moored(b: Builder, foot: P3, x: number, up: number): void {
+  const { at: [ox, oy, oz], yaw } = HANG, c = Math.cos(yaw), s = Math.sin(yaw), inside = (z: number) => gorge(ox + x * c + z * s, oy + up, oz - x * s + z * c, 'north') < 0;
+  let z = 5; while (z > -9 && !inside(z)) z -= 0.05;
+  const own: Look = { color: 0x3a3230, kind: 'metal', wear: 0.2 }, ring: P3 = [x, up, z + 0.32], way = Math.atan2(foot[2] - ring[2], foot[1] - ring[1]);
+  // A block of lime around the pin, a plate, the ring.
+  b.at([x, up, z], 0, () => { b.clay(ellipsoid(0.62, 0.62, 0.26).uneven(0.06, 0.4, 5, 2), { color: 0xe3cdb0, kind: 'plaster', wear: 0.2 }, { cell: 0.09, error: 0.012 }); b.at([0, 0, 0.22], 0, () => b.box(0.4, 0.4, 0.08, own)); });
+  const loop = (at: P3, r: number) => b.tube(Array.from({ length: 13 }, (_, k): P3 => { const a = (k / 12) * Math.PI * 2; return [at[0], at[1] + Math.cos(a) * r, at[2] + Math.sin(a) * r]; }), 0.05, 6, own, false);
+  loop(ring, 0.2); rope(b, [x, ring[1] + 0.2 * Math.cos(way), ring[2] + 0.2 * Math.sin(way)], [foot[0], foot[1] + 0.22, foot[2]], 0.06, 0.045, own);
+  b.at(foot, 0, () => b.box(0.3, 0.34, 0.3, own)); loop([foot[0], foot[1] + 0.22, foot[2]], 0.13);
 }
 /** The road mender, on the way in: half in the rock; whatever falls on the road is sorted at the door, by size. It looks at the road. */
 export function mender(b: Builder): void {
