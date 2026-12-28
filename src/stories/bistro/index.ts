@@ -16,7 +16,7 @@ import { Bit, Coil } from './bits';
 import { Chairs, type Chair } from './chairs';
 import { Guests, type CartId, type Guest } from './guests';
 import { Lamps, Strings, type Glow } from './lamps';
-import { BASIN, CHAIR, CHAIRS, COUNTER, GRIP, HANGS, HATCH, HOUSE, LIFT, PARK, PLACES, POSTS, POT, RING, SIGN, SPOUT, STRINGS, SWITCH, TAIL, UNDER, VALVES, WINDLASS, lane } from './plan';
+import { BASIN, CHAIR, CHAIRS, COUNTER, GRIP, HANGS, HATCH, HOUSE, LIFT, PARK, PLACES, POSTS, POT, RING, SIGN, SPOUT, STRINGS, SWITCH, TABLES, TAIL, UNDER, VALVES, WINDLASS, lane } from './plan';
 import { COIL } from './roots';
 import { FIND_IDS, type FindId } from './secrets';
 import { found, keep } from './secrets/secret';
@@ -31,6 +31,14 @@ const named = (who: PersonId): string => PEOPLE[who].name.replace(/^Le /, 'le ')
 /** What was brought back from the places one hears of, under the lintel of the kitchen: [x, y, size], and its name with its article. */
 const HOOKS: Record<FindId, readonly [x: number, y: number, size: number, name: string]> = { ladle: [-3.55, 1.7, 1.15, 'la louche'], valve: [-2.85, 1.85, 1.1, 'la valve'], fish: [0.2, 2.0, 1.35, 'le poisson'] };
 const smooth = (t: number): number => t * t * (3 - 2 * t);
+
+/** How far inside the terrace: 1 on it, 0 a stride away from its edge. */
+function inside({ site: { at, heading } }: Kit, x: number, z: number): number {
+  const dx = x - at.x, dz = z - at.z, s = Math.sin(heading), c = Math.cos(heading), u = dx * c - dz * s, v = dx * s + dz * c;
+  return v < HOUSE.front ? 0 : THREE.MathUtils.smoothstep(-(((u - 0.2) / 9.7) ** 2 + ((v - 1.6) / 8.6) ** 4), -1.32, -1);
+}
+/** What the guests walk on: the ground, then up onto the flags. */
+function stands(kit: Kit, x: number, z: number): number { const earth = kit.canton.country.land.height(x, z), on = inside(kit, x, z); return on ? THREE.MathUtils.lerp(earth, Math.max(earth, kit.site.at.y + LIFT + FLOOR), on) : earth; }
 
 /** The bistro of the crossroads: three things to put right, a light, then whoever passes. What is where: plan.ts. */
 class Bistro extends Tale {
@@ -52,7 +60,7 @@ class Bistro extends Tale {
   private goal: THREE.Vector3 | null = null; private dusk = 0; private far = true;
   private readonly spare = new THREE.Vector3(); private readonly turned = new THREE.Quaternion();
 
-  static async raise(kit: Kit): Promise<Bistro> { const one = new Bistro(kit, 'bistro', 'roots-bistro'); try { await one.build(); } catch (error) { one.dispose(); throw error; } return one; }
+  static async raise(kit: Kit): Promise<Bistro> { const one = new Bistro(kit, 'bistro', 'roots-bistro', (x, z) => stands(kit, x, z)); try { await one.build(); } catch (error) { one.dispose(); throw error; } return one; }
   /** Everything here stands `LIFT` over the foot. */
   override spot(x: number, y: number, z: number): THREE.Vector3 { return super.spot(x, y + LIFT, z); }
 
@@ -70,6 +78,7 @@ class Bistro extends Tale {
   // ---- Building
   private async build(): Promise<void> {
     const { kit, site, frame, group, stage } = this, foot = this.spot(0, 0, 0), yaw = site.heading, level = (x: number, z: number): number => kit.canton.country.land.height(x, z);
+    if (this.shared && !this.free) kit.memory.set('free', true); // left while the root was drinking
     this.house = this.water ? 1 : 0; this.share = this.shared ? 1 : 0; this.lit = this.on ? 99 : -1; this.open = this.on ? 1 : 0;
     this.green = this.water ? (this.shared ? 1 : 0.6) : 0; this.met = kit.memory.get('met', false);
     this.dress();
@@ -130,7 +139,7 @@ class Bistro extends Tale {
     const up = this.spot(CHAIRS[HANGS][0], CHAIRS[HANGS][1], CHAIRS[HANGS][2]), still = (): boolean => !kit.memory.get('dropped', false), mark = quills.mark({ at: up, radius: 0.5, reach: 16, ready: still, struck: () => this.drop() }), catchIt: Hitch = { kind: 'loose', at: up, name: 'à la chaise', ready: still, pulled: () => this.drop() };
     this.keep(() => belt.forget(mark));
     if (still()) { winch.hitch(catchIt); this.keep(() => winch.unhitch(catchIt)); }
-    const bit = await Bit.load(this, 'soup'), body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setAngularDamping(3)), load: Load = { body, half: new THREE.Vector3(0.17, 0.07, 0.17), name: 'la soupe', onTake: () => { this.soup.out = 'loose'; this.soup.idle = 0; } };
+    const bit = await Bit.load(this, 'soup'), body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setAngularDamping(3)), load: Load = { body, half: new THREE.Vector3(0.17, 0.07, 0.17), name: 'la soupe', onTake: () => { body.setBodyType(RAPIER.RigidBodyType.Dynamic, true); this.soup.out = 'loose'; this.soup.idle = 0; } };
     world.createCollider(RAPIER.ColliderDesc.cylinder(0.06, 0.15).setMass(1.2).setFriction(1), body); body.setEnabled(false);
     frame.add(bit.group); bit.group.visible = false;
     this.soup = { bit, body, load, out: 'none', idle: 0 }; carry.add(load);
@@ -233,9 +242,10 @@ class Bistro extends Tale {
   private tap(): void {
     const { sound } = this.stage, at = this.spot(...VALVES.house);
     sound.play('latch', at, 0.5, 18, 0.7);
-    if (this.free) this.flow(0.3); else { this.hurt = 1; this.knock = 1.4; sound.play('rumble', this.spot(...GRIP), 0.6, 24, 1.5); }
+    if (this.free) this.flow(0.3); else { this.hurt = 1; this.knock = 1.4; this.stuck = 14; sound.play('rumble', this.spot(...GRIP), 0.6, 24, 1.5); }
   }
-  private knock = 0; private coming = 0;
+  private knock = 0; private coming = 0; private stuck = 0;
+  private get pinched(): boolean { return !this.water && !this.free && this.house >= 1; }
   private flow(after: number): void { this.coming = after; }
   private pour(): void {
     const { kit, stage: { sound } } = this, at = this.spot(SPOUT.at[0], 1.4, SPOUT.at[2]);
@@ -281,6 +291,7 @@ class Bistro extends Tale {
     kit.memory.set('lit', true); this.lit = 0; this.click = 1;
     sound.play('latch', this.spot(...SWITCH), 0.9, 20, 1.1); sound.play('hum', this.spot(...POT.up), 0.5, 26, 1);
     if (daylight.hour > 6 && daylight.hour < DUSK) this.dusk = 9;
+    this.look(this.spot(lane(40), 0, 40), 0.1, 3.4);
     for (let k = 0; k < 3; k++) this.cook.suddenly('cheer', 3);
   }
   private serve(guest: Guest): void {
@@ -300,8 +311,21 @@ class Bistro extends Tale {
     this.memory.tell(word);
     if (word.hint) hearOf(save, word.hint);
     for (const { person, plan: { who } } of this.guests.there) person.suddenly(who === word.who ? 'tell' : 'hark', 3.4);
+    const mouth = this.seat && (word.who === 'zelie' ? this.cook : this.somebody(word.who));
+    if (mouth && this.seat) { this.look(mouth.at, -0.12, 2.6); const face = this.turn(PLACES[this.seat.place][2]), { gaze } = this; if (gaze) gaze.yaw = face + THREE.MathUtils.clamp(Math.atan2(Math.sin(gaze.yaw - face), Math.cos(gaze.yaw - face)), -1.05, 1.05); } // from further round, whoever sits across would be in front of the lens
     const beat = word.say.find((one) => typeof one === 'object' && 'act' in one);
     if (beat && typeof beat === 'object' && 'act' in beat && beat.act === 'cheer') this.somebody(word.who)?.suddenly('cheer', 2.5);
+  }
+
+  // ---- The view, turned for him: never against his hand
+  private gaze: { yaw: number; pitch: number; left: number; last: number } | null = null;
+  private look(at: THREE.Vector3, pitch: number, time = 1.8): void { const { stage: { hero, focus } } = this; if (hero.state === 'walking') this.gaze = { yaw: Math.atan2(at.x - focus.x, at.z - focus.z), pitch, left: time, last: hero.camera.yaw }; }
+  private turnView(dt: number): void {
+    const { gaze, stage: { hero } } = this, { camera } = hero;
+    if (!gaze) return;
+    if ((gaze.left -= dt) <= 0 || hero.state !== 'walking' || Math.abs(camera.yaw - gaze.last) > 1e-3) { this.gaze = null; return; } // he looks by himself: it is his
+    const ease = 1 - Math.exp(-3.4 * dt), off = Math.atan2(Math.sin(gaze.yaw - camera.yaw), Math.cos(gaze.yaw - camera.yaw));
+    const most = 2.6 * dt; camera.yaw += THREE.MathUtils.clamp(off * ease, -most, most); camera.pitch += (gaze.pitch - camera.pitch) * ease; gaze.last = camera.yaw;
   }
 
   // ---- Seated
@@ -312,6 +336,7 @@ class Bistro extends Tale {
     chair.by = 'pete'; chair.body.setEnabled(false);
     hero.stand(this.spot(x - Math.sin(face) * 0.02, FLOOR + 0.02, z - Math.cos(face) * 0.02), this.turn(face));
     hero.tug = this.hold; this.seat = { place, for: 0, moved: 0 }; this.quiet = 1.8;
+    this.look(this.spot(TABLES[PLACES[place][3]][0] * 0.6, 0, TABLES[PLACES[place][3]][1] * 0.6), -0.12, 2.6);
   }
   private readonly hold = (velocity: THREE.Vector3): void => { if (this.seat) this.seat.moved = this.stage.hero.walk.wanted; velocity.x = velocity.z = 0; };
   private rise(): void {
@@ -339,7 +364,7 @@ class Bistro extends Tale {
   // ---- Each step
   private move(dt: number): void {
     const { pot, root, soup, stage: { sound, focus, hero } } = this;
-    this.haul -= dt; this.hurt *= Math.exp(-2.6 * dt); this.knock -= dt;
+    this.haul -= dt; this.hurt *= Math.exp(-2.6 * dt); this.knock -= dt; this.stuck -= dt;
     if (!this.hung) {
       const before = pot.lift;
       if (this.haul > 0) { pot.lift = Math.min(1, pot.lift + dt / HOIST); const beat = Math.floor(pot.lift * 34); if (beat !== Math.floor(before * 34)) { sound.play('latch', this.spot(...WINDLASS), 0.32, 18, 1.5); if (beat % 5 === 0) sound.play('creak', this.spot(...POT.pulley), 0.4, 30, 0.8 + 0.3 * pot.lift); } }
@@ -370,10 +395,9 @@ class Bistro extends Tale {
       else if (soup.idle > 0.9 || t.y < this.site.at.y - 2) { this.burst(this.spare.set(t.x, t.y, t.z).clone(), 12, 2.4, SOUP, 0.07, 0.9); sound.play('water', t, 0.4, 14, 1.4); this.hands.carry.remove(soup.load); this.hands.carry.add(soup.load); soup.body.setEnabled(false); soup.bit.group.visible = false; soup.out = 'none'; this.cooking = 2.4; this.cook.suddenly('fret', 1.5); }
     }
     if (soup.out === 'none' && this.lit > 4 && focus.distanceTo(this.site.at) < 90 && this.guests.there.some(({ fed }) => !fed) && (this.cooking -= dt) <= 0) {
-      soup.out = 'counter'; soup.bit.group.visible = true; soup.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true); soup.body.setTranslation(this.spot(BOWL[0], BOWL[1], BOWL[2]), true); soup.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true); soup.body.setLinvel({ x: 0, y: 0, z: 0 }, true); soup.body.setAngvel({ x: 0, y: 0, z: 0 }, true); soup.body.setEnabled(true);
+      soup.out = 'counter'; soup.bit.group.visible = true; soup.body.setBodyType(RAPIER.RigidBodyType.Fixed, true); soup.body.setTranslation(this.spot(BOWL[0], BOWL[1], BOWL[2]), true); soup.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true); soup.body.setEnabled(true); // the counter is sculpted, not solid: the bowl stands by itself until it is taken
       sound.play('thud', soup.body.translation(), 0.35, 16, 1.8); this.cook.suddenly('offer', 1.6);
     }
-    if (soup.out === 'counter' && soup.body.translation().y < this.site.at.y + 0.6) { soup.out = 'loose'; soup.idle = 0.5; }
   }
   private taken = false; private lag = 0; private closed = false;
 
@@ -416,11 +440,16 @@ class Bistro extends Tale {
     }
     if (this.share > 0.05 && this.share < 1 && Math.random() < dt * 14) this.puff(this.spot(VALVES.root[0], 0.7, VALVES.root[2]), spare.set(Math.random() - 0.5, 0.8, Math.random() - 0.5), DROP, 0.05, 0.5, 1.4, 0.7, 1);
     if (this.knock > 0) this.hurt = Math.max(this.hurt, 0.7);
+    // Open, and nothing comes: it spurts out between the fingers of the root.
+    if (this.pinched && away < 70) {
+      this.hurt = Math.max(this.hurt, 0.16 + 0.1 * Math.sin(this.clock * 2.3)); sound.loop('bistro leak', 'water', this.spot(...GRIP), 0.4, 11, 1.7);
+      if (Math.random() < dt * 60) { const a = Math.random() * 6.283, z = GRIP[2] + 0.55 + Math.random() * 0.12, { heading } = this.site, out = 1 + Math.random() * 1.3; this.puff(this.spot(GRIP[0] + 0.2 * Math.cos(a), GRIP[1] + 0.2 * Math.abs(Math.sin(a)), z), spare.set(Math.cos(a) * out * Math.cos(heading) + 1.2 * Math.sin(heading), 1.6 + Math.random() * 1.6, -Math.cos(a) * out * Math.sin(heading) + 1.2 * Math.cos(heading)), DROP, 0.11, 0.9, 1.6, 0.9, 1); }
+    }
   }
 
   override update(dt: number): void {
     super.update(dt);
-    this.clock += dt;
+    this.clock += dt; this.turnView(dt);
     if (this.lit >= 0) this.lit += dt;
     const { stage: { focus, mode, hero, daylight }, site, mood: { uniforms: { uPower } } } = this, away = Math.hypot(focus.x - site.at.x, focus.z - site.at.z);
     // Nothing burns before the switch.
@@ -448,6 +477,7 @@ class Bistro extends Tale {
       return this.hands.carry.load === soup.load ? set(`Servir ${named(who.plan.who)}`, who.person.at) : set('Prendre la soupe au comptoir', this.goals.bowl);
     }
     if (this.ready) return set('Allumer', goals.light);
+    if (this.pinched && this.stuck > 0) return set('La racine serre le tuyau', goals.root);
     const left: { name: string; at: THREE.Vector3 }[] = [], { focus } = this.stage, lack = CHAIR.wanted - chairs.set;
     if (!this.water) left.push({ name: 'l’eau', at: !this.free && this.house >= 1 ? goals.root : !this.free ? goals.root : goals.house });
     if (!this.hung) left.push({ name: 'la marmite', at: goals.pot });
