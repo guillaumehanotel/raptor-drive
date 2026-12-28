@@ -67,6 +67,9 @@ function drum(b: Builder, own: Own): void {
       const yf = yb + tb * level; b.tube([[0.1, yb + tb + 0.06, 0.1], [0.1, yf + 0.2, 0.1]].map(([x, y, z]) => [x * 0, y, z + 0.02] as P3), 0.012, 5, { color: 0xd8c294, kind: 'straw', ghost: true });
       b.at([0, yf, 0.15], 0, () => { b.lathe([[0, -0.12], [0.15, -0.1], [0.19, 0], [0.15, 0.1], [0, 0.12]], 16, { color: HUE.red, kind: 'metal', wear: 0.05 }); b.lathe([[0.19, -0.03], [0.196, 0], [0.19, 0.03]], 16, { color: HUE.ivory, kind: 'metal' }); });
     });
+    // One reads it at night too: a lantern on an arm at its top, another under the floor for whoever fills a jar.
+    b.at([Math.sin(ag - s * 0.3) * R * 1.02, y0 + H * 0.93, Math.cos(ag - s * 0.3) * R * 1.02], ag - s * 0.3, () => lampOn(b, own, [0, 0, 0], 0.62)); if (alive) b.lamp([Math.sin(ag) * R * 1.75, y0 + H * 0.55, Math.cos(ag) * R * 1.75], 4.5, 0.9);
+    b.at([-s * 0.35, foot - 0.04, R * 0.55], 0, () => lantern(b, 0.5, 0.95, alive ? 1 : 0, 6));
     marks(b, R * 1.035, (t) => lerp(y0 + H * 0.88, y0 + H * 0.12, t ** 0.8), 10, ag + s * 0.26, s * 0.075, alive ? 0x3a2c26 : 0x6f5f50);
     // --- The way up, along a leg.
     const al = -s * 0.62; ladder(b, [Math.sin(al) * R * 1.6, 0, Math.cos(al) * R * 1.6], [Math.sin(al) * R * 1.12, y0 + H * 0.98, Math.cos(al) * R * 1.12], 0.46, wood);

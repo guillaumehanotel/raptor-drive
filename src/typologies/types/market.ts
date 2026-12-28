@@ -101,12 +101,12 @@ function hall(b: Builder, own: Own): void {
     for (const z of [-1, 1]) beam(b, [-w / 2 + 0.1, H + 0.08, z * (d / 2 - 0.15)], [w / 2 - 0.1, H + 0.1, z * (d / 2 - 0.15)], 0.2, 0.22, wood);
     for (let k = 0; k <= bays; k++) { const x = X(k / bays - 0.5); beam(b, [x, H + 0.26, -d / 2 - 0.15], [x, H + 0.26, d / 2 + 0.2], 0.17, 0.2, wood); }
     const rh = 1.75, uw = w * 0.4, ud = 1.75, uy = H + 0.22 + rh * 0.62;
-    b.at([0, H + 0.24, 0], 0, () => hip(b, w + 0.55, d + 0.95, rh, tile(own), { tile: 0.42, step: 0.64, hollow: 0.3, moss: alive ? 0.14 : 0.04 }));
+    b.at([0, H + 0.24, 0], 0, () => hip(b, w + 0.55, d + 0.95, rh, tile(own), { tile: 0.44, step: 0.7, hollow: 0.3, moss: alive ? 0.14 : 0.04 }));
     // The lantern: louvres on its sides, the heat leaves by there.
     b.at([0, uy, 0], 0, () => { for (const x of [-1, 0, 1]) for (const z of [-1, 1]) beam(b, [x * (uw / 2 - 0.1), -0.25, z * (ud / 2 - 0.08)], [x * (uw / 2 - 0.1), 0.98, z * (ud / 2 - 0.08)], 0.13, 0.13, wood);
       for (const z of [0, Math.PI]) b.at([0, 0, 0], z, () => { for (const q of [-1, 1]) b.at([q * uw * 0.245, 0.94, ud / 2 - 0.02], 0, () => slats(b, uw * 0.44, 0.72, { color: dress.door, kind: 'wood', wear: 0.2 }), alive ? -0.5 : q > 0 ? -0.08 : 0, !alive && q > 0 ? 0.16 : 0); });
       for (const x of [-1, 1]) b.at([x * (uw / 2 - 0.06), 0.94, 0], x * Math.PI / 2, () => slats(b, ud - 0.25, 0.72, { color: dress.door, kind: 'wood', wear: 0.2 }), alive ? -0.4 : 0);
-      b.at([0, 0.97, 0], 0, () => hip(b, uw + 0.7, ud + 0.7, 0.8, tile(own), { tile: 0.34, step: 0.46, moss: 0.1 })); b.at([s * uw * 0.32, 1.7, 0], 0, () => { mast(b, 1.0, 0.045, wood); b.at([0.02, 0.86, 0], s * 0.5, () => copperLeaf(b, 0.8, 0.4, { lift: 0.1, droop: 0.15 }), 0, 0.1); }); });
+      b.at([0, 0.97, 0], 0, () => hip(b, uw + 0.7, ud + 0.7, 0.8, tile(own), { tile: 0.42, step: 0.56, moss: 0.1 })); b.at([s * uw * 0.32, 1.7, 0], 0, () => { mast(b, 1.0, 0.045, wood); b.at([0.02, 0.86, 0], s * 0.5, () => copperLeaf(b, 0.8, 0.4, { lift: 0.1, droop: 0.15 }), 0, 0.1); }); });
     // --- Up in the beams: the store. Each rope has its cleat, each basket its owner.
     for (let k = 0, n = own.some(5, 2); k < n; k++) b.apart(() => { const x = X((k + 0.5) / n - 0.5) + b.between(-0.2, 0.2), z = b.between(-1.2, 1.5), y = alive ? H - b.between(0.5, 1.05) : k === 1 ? 0.03 : H - 0.8; b.at([x, y, z], b.random() * 3, () => { basket(b, 0.25, 0.26, () => own.lived(b, () => foliage(b, [{ at: [0, 0.06, 0], r: 0.21 }], { leaf: 0.13 }))); if (y > 0.1) for (const a of [0, 2.1, 4.2]) b.tube([[Math.sin(a) * 0.25, 0.27, Math.cos(a) * 0.25], [0, 0.55, 0]], 0.009, 4, { color: 0xc7ad7d, kind: 'straw', ghost: true }); }); if (y > 0.1) b.tube([[x, y + 0.54, z], [x, H + 0.2, z]], 0.012, 4, { color: 0xc7ad7d, kind: 'straw', ghost: true }); });
     // --- The scales of everybody, over a round stone: the only thing here that is never moved.

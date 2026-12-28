@@ -33,9 +33,9 @@ function tower(b: Builder, own: Own): void {
   const deskW = Math.min(3.1, hw * 0.46), deskX = xh - s * hw * 0.12, doorX = xh + s * (hw / 2 - 0.95);
   front.hole({ flat: rect(deskW, 1.45, 0, 0.72, 0.14), at: [deskX, 0.92, hf], deep: 0.7, flare: 0.05 }).door({ at: [doorX, 0, hf], frame: true, w: 0.9, ajar: own.alive ? 0.35 : 0.1 });
   front.window({ at: [xt + s * 0.2, th - 1.5, 0], w: 0.62, h: 0.86, top: 'arch', leaves: true, pot: 0.2 });
-  front.window({ at: [xh, 1.1, hf - dh], yaw: Math.PI, w: 0.7, h: 0.8, pot: 1 }).window({ at: [xt, 1.6, -3.1], yaw: Math.PI, w: 0.4, h: 0.6, top: 'arch' });
+  front.window({ at: [xh, 1.1, hf - dh], yaw: Math.PI, w: 0.7, h: 0.8, pot: 1 }).window({ at: [xt, 1.6, -3.1], yaw: Math.PI, w: 0.4, h: 0.6, top: 'arch', pot: 2 });
   if (floors > 2) front.window({ at: [xt - s * 0.6, th - 3.4, 0], w: 0.34, h: 0.56, top: 'arch', sill: false });
-  front.window({ at: [xt - s * tw / 2, th - 2.6, -1.5], yaw: -s * Math.PI / 2, w: 0.5, h: 0.7 }).window({ at: [xh + s * hw / 2, 1.1, hf - 2.6], yaw: s * Math.PI / 2, w: 0.6, h: 0.8 });
+  front.window({ at: [xt - s * tw / 2, th - 2.6, -1.5], yaw: -s * Math.PI / 2, w: 0.5, h: 0.7, pot: 2 }).window({ at: [xh + s * hw / 2, 1.1, hf - 2.6], yaw: s * Math.PI / 2, w: 0.6, h: 0.8, pot: 2 });
   front.raise([
     { w: tw, h: th, d: 3.1, at: [xt, 0, -1.55], round: 0.3, batter: 0.26 },
     { w: hw, h: hh + 0.35, d: dh, at: [xh, 0, hf - dh / 2], round: 0.4, batter: 0.2, parapet: [0.42, 0.36], worn: 0 },
@@ -58,7 +58,7 @@ function tower(b: Builder, own: Own): void {
   const fx = xh + s * 0.05, fw = hw - 0.95, fd = 2.4;
   b.at([fx, hh, hf - 0.45 - fd / 2], 0, () => {
     b.box(fw, 0.1, fd, { color: own.alive ? 0x6b4430 : 0xa98258, kind: 'sand', ghost: true });
-    const n = own.some(9, 4);
+    const n = own.some(8, 4);
     for (let k = 0; k < n; k++) b.apart(() => {
       const x = ((k + 0.5) / n - 0.5) * (fw - 0.2), z = fd / 2 - 0.2 - ((k * 0.618) % 1) * 1.2, tall = b.between(0.55, 1.15), r = b.between(0.2, 0.33);
       b.at([x, 0.08, z], 0, () => { if (own.alive) { puff(b, tall, r, k % 5 === 2 ? 0.5 : 0, [b.between(-0.05, 0.16), b.between(-0.05, 0.1)]); for (let q = 0; q < 6; q++) b.blade([0, 0, 0], q * 1.05 + k, 0.75, 0.36, 0.11, 1.1, 0x4f7038, 0x8aa045, 3); } else puff(b, tall * 0.8, r, k % 4 === 1 ? 0.5 : 1, [b.between(0.05, 0.3), 0.05], true); });
@@ -114,7 +114,7 @@ function loft(b: Builder, own: Own, size: number, s: number): void {
     b.at([0, 0.1, half + 0.27], 0, () => { trough(b, half * 1.8, 0.3, 0.24, wood); for (let k = 0, n = turn % 2 ? own.some(3, 1) : own.some(4, 2); k < n; k++) b.at([((k + 0.5) / n - 0.5) * half * 1.55, 0.14, 0], 0, () => puff(b, b.between(0.42, 0.72), b.between(0.27, 0.36), alive ? (k === 2 ? 0.5 : 0) : 1, [b.between(-0.06, 0.12), 0.1], !alive)); });
   }));
   if (alive) b.lamp([0, 0.9, 0], 5, 1.1);
-  b.at([0, high + 0.12, 0], 0, () => hip(b, size + 0.65, size + 0.65, size * 0.46, own.dress.roof === HUE.copper ? HUE.tile : own.dress.roof));
+  b.at([0, high + 0.12, 0], 0, () => hip(b, size + 0.65, size + 0.65, size * 0.46, own.dress.roof === HUE.copper ? HUE.tile : own.dress.roof, { tile: 0.4, step: 0.52 }));
   b.at([0, high + size * 0.42, 0], 0, () => { mast(b, 2.2, 0.055, wood); b.at([0.05, 1.86, 0], s > 0 ? 0.1 : Math.PI - 0.1, () => windsock(b, 1.5, 0.27, own.dress.cloth, alive ? 1 : 0.05)); });
   // The boom of departures: they pull on their threads.
   own.lived(b, () => own.extra(b, 0.25, () => {
