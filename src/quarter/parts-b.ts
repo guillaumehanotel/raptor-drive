@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { adobeShape, ground, painted, stone, tinted, type Adobe } from '../architecture/clay/masonry';
 import { box, carve, cylinder, ellipsoid, fuse, type Shape } from '../architecture/clay/sdf';
 import { curve, type Builder, type Clay, type Look, type P2, type P3, type Tone } from '../architecture/mesh';
-import { HUE, timber } from './fittings';
+import { foliage, HUE, timber } from './fittings';
 
 /** Hardware shared by the depot, the pruning salon, the grocer of earths and the Rest. Each piece in its own frame, y up. */
 const WOOD: Look = { color: HUE.wood, kind: 'wood', wear: 0.12, ghost: true }, IRON: Look = { color: HUE.iron, kind: 'metal', wear: 0.18, ghost: true }, TAU = Math.PI * 2;
@@ -177,4 +177,31 @@ export function core(b: Builder, layers: readonly number[], long = 0.7, r = 0.08
 export function ladle(b: Builder, long = 0.7, r = 0.1): void {
   b.tube([[0, 0, 0], [0.01, long * 0.5, 0], [0, long, 0]], 0.017, 7, { color: 0x8a5a36, kind: 'wood', ghost: true });
   b.at([0, 0, r * 0.8], 0, () => b.lathe([[0, -r * 0.8], [r * 0.7, -r * 0.55], [r, 0], [r * 0.95, 0.004], [r * 0.62, -r * 0.45], [0, -r * 0.66]], 18, { color: 0xb8693c, kind: 'copper', wear: 0.16 }));
+}
+
+// --- Pruning ------------------------------------------------------------------------------------------------------
+
+const CLIPPED = { low: 0x4d6b34, high: 0x86a648 };
+/** A small tree cut to a pattern, in its pot: 0 ball, 1 pear with a turn, 2 three balls, 3 flat brush, 4 crest, 5 never cut. About 0.55 m. */
+export function topiary(b: Builder, kind: number, clay = 0xb5694a, size = 1): void {
+  b.at([0, 0, 0], 0, () => {
+    b.lathe([[0.075, 0], [0.085, 0.01], [0.105, 0.13], [0.115, 0.135], [0.115, 0.16], [0.1, 0.16], [0.09, 0.14], [0, 0.14]], 16, { color: clay, kind: 'terracotta', wear: 0.14, ghost: true });
+    b.tube([[0, 0.13, 0], [0.008, 0.22, 0], [0, 0.4, 0]], 0.013, 6, { color: 0x7a5a3c, kind: 'wood', ghost: true });
+    if (kind === 5) { foliage(b, [{ at: [0, 0.4, 0], r: 0.15 }, { at: [0.11, 0.33, 0.04], r: 0.1 }, { at: [-0.12, 0.36, 0], r: 0.11 }, { at: [0.02, 0.54, 0], r: 0.1 }], { leaf: 0.075, thick: 1.8, low: CLIPPED.low, high: CLIPPED.high }); return; }
+    const shapes: Shape[] = kind === 0 ? [ellipsoid(0.135, 0.13, 0.135).at(0, 0.38, 0)] : kind === 1 ? Array.from({ length: 15 }, (_, k) => { const t = k / 14, a = t * 13, own = 0.075 * (1 - t); return ellipsoid(0.075 - 0.045 * t, 0.045, 0.075 - 0.045 * t).at(Math.sin(a) * own, 0.25 + t * 0.36, Math.cos(a) * own); }) : kind === 2 ? [ellipsoid(0.115, 0.095, 0.115).at(0, 0.29, 0), ellipsoid(0.085, 0.07, 0.085).at(0, 0.45, 0), ellipsoid(0.055, 0.05, 0.055).at(0, 0.565, 0)] : kind === 3 ? [box(0.25, 0.2, 0.2, 0.05).at(0, 0.27, 0), box(0.22, 0.05, 0.18, 0.015).at(0, 0.46, 0)] : [ellipsoid(0.1, 0.1, 0.1).at(0, 0.33, 0), cylinder(0.16, 0.05, 0.02).at(0, 0.4, -0.025, 0, Math.PI / 2)];
+    b.clay(fuse(0.012, ...shapes).uneven(0.012, 0.035, kind + 3, 2), (x, y, z) => ({ color: new THREE.Color(CLIPPED.low).lerp(new THREE.Color(CLIPPED.high), Math.min(1, Math.max(0, 0.5 + 0.5 * Math.sin(x * 70 + y * 40) * Math.sin(z * 65 - y * 50) + (y - 0.4) * 1.2))).getHex(), kind: 'straw', ghost: true }), { cell: 0.026, error: 0.005, care: 0.4 });
+  }, 0, 0, size);
+}
+/** Shears as long as an arm, open. Their pivot at the origin, points up. */
+export function shears(b: Builder, long = 0.62, open = 0.42, color: number = 0xaab0ae): void {
+  for (const s of [-1, 1]) b.at([0, 0, s * 0.008], 0, () => {
+    const w = long * 0.09;
+    b.slab([[-w * 0.5, -w * 0.6], [w * 0.5, -w * 0.6], [w * 0.62, w], [w * 0.5, long * 0.4], [0, long * 0.62], [-w * 0.3, long * 0.4], [-w * 0.5, w]], 0.012, { color, kind: 'metal', wear: 0.12, bevel: 0.003, ghost: true });
+    b.tube(curve([[0, -w * 0.4, 0], [s * w * 0.8, -long * 0.18, 0], [s * w * 0.4, -long * 0.42, 0]], 7), (t) => 0.014 + 0.007 * t, 7, (s > 0 ? { color: HUE.red, kind: 'wood', ghost: true } : { color: HUE.red, kind: 'wood', ghost: true }));
+  }, 0, (s * open) / 2);
+  b.at([0, 0, 0.012], 0, () => b.lathe([[0.02, 0], [0.016, 0.012], [0, 0.015]], 8, { color: HUE.brass, kind: 'metal', ghost: true }), Math.PI / 2);
+}
+/** Green cuttings carried by a stream, on a channel along z from `z0` to `z1`, `w` wide. */
+export function cuttings(b: Builder, count: number, at: () => P3, size = 0.11): void {
+  for (let k = 0; k < (b.far ? count / 4 : count); k++) { const own = size * b.between(0.6, 1.4) * (b.far ? 1.8 : 1); b.blade(at(), b.random() * TAU, b.between(-0.15, 0.55), own, own * b.between(0.3, 0.6), b.between(-0.5, 0.7), b.pick([0x55753a, 0x6f8f3e, 0x48683a]), b.pick([0x9cb84a, 0xb9c45c, 0x7fa04a]), 2); }
 }
