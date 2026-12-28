@@ -1,7 +1,7 @@
 import { fbm, lerp, perlin, smoothstep } from '../noise';
 import { estateAt, lay, petrify, stain } from './estates';
 import { GRID, PLACES, REGIONS, SOILS, type Soil } from './plan';
-import { moss, RADIUS as COURT, shape, type Site as Court } from '../relay/site';
+import { brink, local, moss, RADIUS as COURT, shape, type Site as Court } from '../relay/site';
 import { RoadMap, type RoadLine } from './roads';
 
 /**
@@ -85,7 +85,12 @@ export class CantonLand {
     const estate = estateAt(x, z, 'gone');
     if (estate) return estate.over ? lay(estate, x, z, this.roads.carve(h, x, z, step)) : this.roads.carve(lay(estate, x, z, h, filled), x, z, step);
     const { at } = this.court, near = (x - at.x) ** 2 + (z - at.z) ** 2 < COURT * COURT;
-    if (near && step <= 8) { h = shape(this.court, x, z, h, this.sand); return Math.hypot(x - at.x, z - at.z) < 24 ? h : this.roads.carve(h, x, z, step); }
+    if (near && step <= 8) {
+      h = shape(this.court, x, z, h, this.sand);
+      // The shoulder of the road melts into the court; only the canal is left alone.
+      const far = Math.hypot(x - at.x, z - at.z), share = smoothstep(8, 15, far) * (far < COURT ? smoothstep(1.7, 3.4, brink(...local(this.court, x, z))) : 1);
+      return share ? h + (this.roads.carve(h, x, z, step) - h) * share : h;
+    }
     return this.roads.carve(h, x, z, step);
   }
 
