@@ -14,6 +14,7 @@ import { OUTSKIRTS, PLACES } from './plan';
 import type { Poses } from './places';
 import { TRAIN } from './places/stories';
 import { STORIES } from '../stories';
+import { RUN, TOWER } from '../stories/train/plan';
 
 /** What the player carries, for the places that need it. */
 export interface Gear { belt: Belt; winch: Winch; talk?: Talk; objective?: Objective; /** All that Pete can do on foot. */ hands?: Hands }
@@ -83,10 +84,11 @@ const OWN: Record<string, Own> = {
   'poste-engloutie': { silhouette: 'post', body: 'post' },
   train: { silhouette: 'train', body: 'train', poses: (canton) => alongRail(canton) },
 };
-/** The cars follow the rail: x and z in the frame of the site, whose heading the sites below do not turn. */
+/** The cars follow the rail: x and z in the frame of the site, whose heading the sites below do not turn. Once it has left (src/stories/train), they are `RUN.long` further on; the last pose is the one of the water tower, which stays. */
 function alongRail({ country: { land } }: Canton): Poses {
   const place = PLACES.find(({ id }) => id === 'train')!, rail = land.roads.line('voie-du-midi'), all = Array.from({ length: Math.floor(rail.long / 4) }, (_, k) => k * 4), s0 = all.reduce((best, s) => { const gap = (k: number) => { const p = rail.at(k); return Math.hypot(p.x - place.x, p.z - place.z); }; return gap(s) < gap(best) ? s : best; }, 0);
-  return Array.from({ length: TRAIN.cars }, (_, k) => { const p = rail.at(s0 - (k - TRAIN.cars / 2) * TRAIN.long); return [p.x - place.x, p.y, p.z - place.z, p.heading]; });
+  const gone = new Memory('train').get('gone', false) ? RUN.long : 0, tower = rail.beside(TOWER.s, TOWER.off);
+  return [...Array.from({ length: TRAIN.cars }, (_, k) => { const p = rail.at(s0 + gone - (k - TRAIN.cars / 2) * TRAIN.long); return [p.x - place.x, p.y, p.z - place.z, p.heading]; }), [tower.x - place.x, tower.y, tower.z - place.z, tower.heading]];
 }
 
 interface Standing { site: Site; far: Prefab | Skyline | null; body: Prefab | null; near: Near | null; coming: Set<'far' | 'body' | 'near'>; gap: number; /** It could not be built: its light model stays. */ lost?: true; /** Nor could that one. */ blank?: true }
@@ -122,6 +124,14 @@ export class Sites {
   }
 
   get(id: string): Site | undefined { return this.standing.get(id)?.site; }
+  /** What it is made of from afar has gone elsewhere: drawn again there when it is next needed. */
+  repose(id: string): void {
+    const one = this.standing.get(id), poses = OWN[id]?.poses?.(this.canton);
+    if (!one || !poses) return;
+    one.site.poses = poses;
+    one.far?.dispose(); one.body?.dispose();
+    one.far = one.body = null;
+  }
   /** What is built of a place now, if one is close enough. */
   near(id: string): Near | null { return this.standing.get(id)?.near ?? null; }
   get triangles(): number { let sum = 0; for (const { far, body } of this.standing.values()) for (const one of [far, body]) if (one?.group.visible) sum += one.triangles; return sum; }

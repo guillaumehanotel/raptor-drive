@@ -59,6 +59,13 @@ export class Carry {
     }));
     return load;
   }
+  /** Before its body is taken out of the world. */
+  remove(load: Load): void {
+    if (this.load === load) this.release(false);
+    const action = this.actions.get(load);
+    if (action) this.arena.actions.remove(action);
+    this.actions.delete(load); this.spots.delete(load);
+  }
 
   take(load: Load): void {
     const { hero, sound } = this.arena;

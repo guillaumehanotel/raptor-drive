@@ -11,7 +11,13 @@ const WOOD: Look = { color: 0x8a6748, kind: 'wood', wear: 0.25 }, DARK: Look = {
 export const TRAIN = { cars: 7, long: 13.4 } as const;
 /** The last noon train. It stopped for lunch. */
 export function noonTrain(b: Builder, poses: readonly number[][]): void {
-  poses.forEach(([x, y, z, heading], k) => b.at([x, y + 0.42, z], heading, () => { if (!k) engine(b); else if (k === 1) tender(b); else car(b, k); }, 0, k === 5 ? 0.09 : 0));
+  // The fifth leans toward the road until somebody pulls it up: then it has left, and so have the others.
+  const still = poses.length > TRAIN.cars && Math.hypot(poses[3][0] - poses[TRAIN.cars][0], poses[3][2] - poses[TRAIN.cars][2]) < 60;
+  poses.forEach(([x, y, z, heading], k) => b.at([x, y + (k < TRAIN.cars ? 0.34 : 0), z], heading, () => { if (!k) engine(b); else if (k === 1) tender(b); else if (k < TRAIN.cars) car(b, k); else tower(b); }, 0, k === 4 && still ? -0.19 : 0));
+}
+function tower(b: Builder): void {
+  for (const x of [-1.5, 1.5]) for (const z of [-1.5, 1.5]) timber(b, [x, -1.5, z], [x * 0.85, 5.9, z * 0.85], 0.28, 0.28, WOOD);
+  b.at([0, 5.9, 0], 0, () => { b.lathe([[0, 0], [1.95, 0], [1.84, 2.7], [0, 2.7]], 20, WOOD); b.at([0, 2.65, 0], 0, () => b.lathe([[2.25, 0], [1.3, 0.9], [0.2, 1.75], [0, 1.8]], 20, RED)); });
 }
 function bogie(b: Builder, z: number, r = 0.46): void {
   b.at([0, r, z], 0, () => { b.at([0, -0.05, 0], 0, () => b.box(1.7, 0.3, 2.5, DARK)); for (const dz of [-0.8, 0.8]) for (const s of [-1, 1]) b.at([s * 0.76, 0, dz], 0, () => b.lathe([[0.08, 0.16], [r * 0.8, 0.1], [r * 0.86, 0], [r, 0], [r, -0.12], [r * 0.4, -0.1], [0, -0.1]], 18, IRON), 0, -s * Math.PI / 2); });
