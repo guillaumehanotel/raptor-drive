@@ -31,8 +31,8 @@ function tub(b: Builder): void {
   b.clay(ellipsoid(WIDE * 0.95, 0.24, LONG * 0.95).at(0, EDGE - 0.06, MID).uneven(0.035, 0.3, 6, 2), { color: 0x7a5238, kind: 'sand', wear: 0.2, ghost: true }, { cell: 0.09, error: 0.012 });
   // White linen all around, pinned up by hand, with the fan the family has always had.
   const folds = 13;
-  b.sheet((u, v) => { const a = -u * TAU, p = ring(a, 0.94), drop = 0.1 + 0.2 * Math.abs(Math.sin(u * folds * Math.PI)) ** 0.8, out = 1.055 + 0.02 * Math.sin(u * folds * 4 * Math.PI) * v; return [p[0] * out, p[1] - v * drop, MID + (p[2] - MID) * (1 + (out - 1) * 0.5)]; }, b.far ? 39 : 91, b.far ? 1 : 2, 0.012, cloth(LINEN, 0.08));
-  for (let k = 0; k < folds; k += 2) { const p = ring(-(k / folds) * TAU, 0.93); b.at([p[0] * 1.07, p[1], MID + (p[2] - MID) * 1.035], -(k / folds) * TAU, () => { for (let n = 0; n < 5; n++) { const q = (n / 5) * TAU; b.at([Math.cos(q) * 0.034, Math.sin(q) * 0.034, 0.012], 0, () => b.lathe([[0.03, 0], [0.024, 0.014], [0, 0.018]], 6, { color: k % 3 ? 0xd9a441 : 0xb5603f, kind: 'plain', ghost: true, fine: true }), Math.PI / 2); } b.at([0, 0, 0.018], 0, () => b.lathe([[0.022, 0], [0, 0.02]], 6, { color: 0x7a4c2e, kind: 'plain', ghost: true, fine: true }), Math.PI / 2); }); }
+  b.sheet((u, v) => { const a = -u * TAU, p = ring(a, 0.94), drop = 0.1 + 0.2 * Math.abs(Math.sin(u * folds * Math.PI)) ** 0.8, out = 1.07 + 0.02 * Math.sin(u * folds * 4 * Math.PI) * v; return [p[0] * out, p[1] - v * drop, MID + (p[2] - MID) * (1 + (out - 1) * 0.5)]; }, b.far ? 39 : 91, b.far ? 1 : 2, 0.012, cloth(LINEN, 0.08));
+  for (let k = 0; k < folds; k += 2) { const p = ring(-(k / folds) * TAU, 0.93); b.at([p[0] * 1.095, p[1], MID + (p[2] - MID) * 1.055], -(k / folds) * TAU, () => { for (let n = 0; n < 5; n++) { const q = (n / 5) * TAU; b.at([Math.cos(q) * 0.034, Math.sin(q) * 0.034, 0.012], 0, () => b.lathe([[0.03, 0], [0.024, 0.014], [0, 0.018]], 6, { color: k % 3 ? 0xd9a441 : 0xb5603f, kind: 'plain', ghost: true, fine: true }), Math.PI / 2); } b.at([0, 0, 0.018], 0, () => b.lathe([[0.022, 0], [0, 0.02]], 6, { color: 0x7a4c2e, kind: 'plain', ghost: true, fine: true }), Math.PI / 2); }); }
   for (const s of [-1, 1]) fan(b, 0.27, HUE.chevron, (x, y) => { const a = s * Math.PI / 2 - s * (x / 1.4) * (s > 0 ? 1 : 1), p = ring(a, Math.min(1, Math.max(0, 0.02 + y / 0.62))); return [p[0] + s * 0.055, p[1], p[2]]; });
   // Neighbours leave a flower as it goes by.
   for (let k = 0; k < (b.far ? 0 : 20); k++) { const a = k * 2.4, d = 0.55 + 0.35 * b.random(), x = Math.sin(a) * WIDE * d, z = MID + Math.cos(a) * LONG * d; for (let n = 0; n < 3; n++) b.blade([x, EDGE + 0.1, z], a + n * 2.1, 0.8, b.between(0.12, 0.24), 0.05, 0.6, HUE.leaf, HUE.young, 2); if (k % 2) b.at([x, EDGE + b.between(0.22, 0.32), z], a, () => b.lathe([[0.01, -0.03], [0.05, 0.01], [0.03, 0.035], [0, 0.03]], 6, { color: [0xf2ead9, 0xd9a441, 0xcc7a5c][k % 3], kind: 'plain', ghost: true })); }
@@ -56,7 +56,7 @@ function elder(b: Builder): void {
   b.at([0.86, 2.88, z + 0.3], 0, () => hat(b, 0.17, 0x7a5a40, 0xb5603f), 0.2, -0.3);
   crown(b, [{ at: [-0.6, 4.06, z - 0.24], r: 0.62 }, { at: [0.54, 4.16, z - 0.34], r: 0.6 }, { at: [0.1, 4.1, z + 0.56], r: 0.5 }, { at: [-0.02, 4.6, z - 0.16], r: 0.62 }], GREENS.broad);
   // Straps: one for each child.
-  for (const [s, dz] of [[-1, 0.75], [1, 0.75], [-1, -0.8], [1, -0.8]] as const) rope(b, [s * 0.16, 2.9, z], [s * WIDE * 0.96, EDGE + 0.04, MID + dz], 0.03, 0.016);
+  for (const [s, dz] of [[-1, 0.42], [1, 0.42], [-1, -0.9], [1, -0.9]] as const) rope(b, [s * 0.2, 3.02, z - 0.04], [s * WIDE * 0.96, EDGE + 0.04, MID + dz], 0.03, 0.016);
 }
 
 function frame(b: Builder): void {

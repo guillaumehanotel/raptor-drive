@@ -1,7 +1,7 @@
 import { archway, box, capsule, carve, ellipsoid, fuse, prism, type Shape } from '../architecture/clay/sdf';
 import { curve, type Builder, type P3 } from '../architecture/mesh';
 import { railing, rope } from '../quarter/parts-a';
-import { axles, bar, beam, BRASS, chassis, dented, fan, fender, headlamp, hit, IRON, lerp, metal, petal, TAU, wood } from './parts';
+import { axles, bar, beam, BRASS, chassis, dented, enamel, fan, fender, headlamp, hit, IRON, lerp, metal, petal, TAU, wood } from './parts';
 import { wagon } from './plan';
 
 const { axles: AXLES } = wagon('pod');
@@ -29,20 +29,23 @@ let SKIN: Shape | undefined;
 const outer = () => (SKIN ??= dented(skin(), 0.016, 0.9, 4));
 
 /** Glass laid on the skin: a disc or a rounded window, `on` giving the place of each point of it. A ring of brass around. */
-function pane(b: Builder, on: (x: number, y: number) => P3, w: number, h: number, round = 1, sides = 16): void {
-  const n = b.far ? sides / 2 : sides, edge = (a: number): [number, number] => { const c = Math.cos(a), s = Math.sin(a), q = round; return [Math.sign(c) * Math.abs(c) ** q * w, Math.sign(s) * Math.abs(s) ** q * h]; };
-  b.sheet((u, v) => { const [x, y] = edge(u * TAU); const q = 0.04 + 0.96 * v; return on(x * q, y * q); }, n, b.far ? 1 : 2, 0.006, { color: 0x4f7f7c, kind: 'glass', glow: 0.1, ghost: true, front: true });
+function pane(b: Builder, on: (x: number, y: number) => P3, w: number, h: number, round = 1, sides = 14, drawn = false): void {
+  const n = sides, edge = (a: number): [number, number] => { const c = Math.cos(a), s = Math.sin(a), q = round; return [Math.sign(c) * Math.abs(c) ** q * w, Math.sign(s) * Math.abs(s) ** q * h]; };
+  b.sheet((u, v) => { const [x, y] = edge(u * TAU); const q = 0.04 + 0.96 * v; return on(x * q, y * q); }, b.far ? n * 2 : n, b.far ? 1 : 2, 0.006, { color: 0x4f7f7c, kind: 'glass', glow: 0.1, ghost: true, front: true });
   b.tube(Array.from({ length: n + 1 }, (_, k) => on(...edge((k / n) * TAU))), 0.032, b.far ? 4 : 6, BRASS, false);
+  // Somebody has drawn a curtain: they sleep, or do not want to be seen.
+  if (drawn) for (const s of [-1, 1]) b.sheet((u, v) => { const y = lerp(0.86, -0.72, v), open = Math.sqrt(Math.max(0, 1 - y * y)) * 0.93, x = s * lerp(open, lerp(0.02, 0.8, v ** 1.6) * open, s > 0 ? 1 - u : u); const p = on(x * w, y * h); return [p[0] + Math.sign(p[0]) * 0.022, p[1], p[2]]; }, b.far ? 3 : 4, 4, 0.012, { color: 0xb5493a, kind: 'cloth', wear: 0.1, ghost: true });
 }
 
 function shell(b: Builder): void {
   const body = outer(), door = prism(archway(0.76, 1.68, 0, 0, 0.36), -2.4, -0.62, 0.04).at(0, 0.86, 1.36, Math.PI / 2);
   // Closed, but for its door: what the sheets do not hide, the glass keeps.
-  b.clay(carve(0.02, body, door), metal(GREEN, -0.08), { cell: 0.1, error: 0.012, care: 0.5, zones: [{ in: prism(archway(0.78, 1.7, 0, 0, 0.36), -0.98, 0, 0.04).at(0, 0.85, 1.36, Math.PI / 2), look: wood(0x7a4530, 0.05) }, { in: box(4, 0.82, 9).at(0, 0.55, 0), look: metal(PALE, 0.0) }] });
+  b.clay(carve(0.02, body, door), enamel(GREEN), { cell: 0.1, error: 0.012, care: 0.5, zones: [{ in: prism(archway(0.78, 1.7, 0, 0, 0.36), -0.98, 0, 0.04).at(0, 0.85, 1.36, Math.PI / 2), look: wood(0x7a4530, 0.05) }, { in: box(4, 0.82, 9).at(0, 0.55, 0), look: enamel(PALE) }] });
   // One porthole for each pea.
-  for (const [k, [z, r, up]] of PEAS.entries()) for (const s of [-1, 1]) if (k !== 3 || s > 0) pane(b, (x, y) => { const [px, py, pz] = hit(body, [s * 2.2, MID + up + 0.16 + y, z - s * x], [-s, 0, 0]); return [px + s * 0.012, py, pz]; }, r * 0.37, r * 0.37);
+  for (const [k, [z, r, up]] of PEAS.entries()) for (const s of [-1, 1]) if (k !== 3 || s > 0) pane(b, (x, y) => { const [px, py, pz] = hit(body, [s * 2.2, MID + up + 0.16 + y, z - s * x], [-s, 0, 0]); return [px + s * 0.012, py, pz]; }, r * 0.37, r * 0.37, 1, 14, s > 0 ? k === 1 || k === 4 : k === 0 || k === 2);
   // Its eyes, joined: the driver sees the road, and the road sees somebody.
   pane(b, (x, y) => { const p = hit(body, [x, MID + 0.2 + y, 5], [0, 0, -1]); return [p[0], p[1] + 0.004, p[2] + 0.012]; }, 0.56, 0.33, 0.55, 20);
+  b.tube(Array.from({ length: 5 }, (_, k) => { const p = hit(body, [0, MID - 0.13 + k * 0.165, 5], [0, 0, -1]); return [0, p[1], p[2] + 0.014] as P3; }), 0.024, 5, BRASS);
   // Along its back the pod is open a little, and glazed: they need the sun as much as the road.
   const edge = (t: number, s: number): P3 => { const z = lerp(-2.1, 2.1, t), half = 0.27 * Math.sqrt(Math.max(0.03, 1 - (z / 2.12) ** 2)); return hit(body, [s * half, MID + 2, z], [0, -1, 0]); }, n = b.far ? 8 : 16;
   for (const s of [-1, 1]) b.tube(Array.from({ length: n + 1 }, (_, k) => edge(k / n, s)), 0.03, b.far ? 4 : 6, BRASS);
@@ -50,7 +53,7 @@ function shell(b: Builder): void {
   b.sheet((u, v) => { const l = edge(v, -1), r = edge(v, 1), q = u * 2 - 1; return [lerp(l[0], r[0], 1 - u) * -1, lerp(l[1], r[1], u) + 0.05 * (1 - q * q) + 0.004, l[2]]; }, b.far ? 2 : 4, n, 0.006, { color: 0x9fc4a4, kind: 'glass', glow: 0.16, ghost: true, front: true });
   // Hoops where the sheets overlap, and their rivets.
   for (const z of [-2.1, -0.76, 0.66, 1.96]) for (const s of [-1, 1]) {
-    const steps = b.far ? 6 : 12, own = Array.from({ length: steps + 1 }, (_, k) => { const a = s * lerp(0.3, 2.5, k / steps); return { at: hit(body, [Math.sin(a) * 2, MID + Math.cos(a) * 2, z], [-Math.sin(a), -Math.cos(a), 0]), a }; }).filter(({ at }) => !(s < 0 && z === 1.96 && at[1] < 0.9));
+    const steps = b.far ? 6 : 10, own = Array.from({ length: steps + 1 }, (_, k) => { const a = s * lerp(0.3, 2.5, k / steps); return { at: hit(body, [Math.sin(a) * 2, MID + Math.cos(a) * 2, z], [-Math.sin(a), -Math.cos(a), 0]), a }; }).filter(({ at }) => !(s < 0 && z === 1.96 && at[1] < 0.9));
     b.tube(own.map((one) => one.at), 0.02, b.far ? 3 : 5, metal(DEEP, 0.05));
     if (!b.far) for (const { at, a } of own) b.at([at[0] + Math.sin(a) * 0.002, at[1] + Math.cos(a) * 0.002, z + 0.065], 0, () => b.lathe([[0.016, 0], [0.012, 0.01], [0, 0.013]], 5, { ...BRASS, fine: true }), 0, -a);
   }
@@ -66,7 +69,7 @@ function cabin(b: Builder): void {
   for (const d of [-0.26, 0.26]) b.tube([[-0.72, 0.8, 1.36 + d], [-1.12, 0.44, 1.36 + d]], 0.018, 5, IRON);
   b.tube([[-0.99, 1.2, 0.93], [-1.07, 1.26, 0.92], [-1.07, 1.72, 0.92], [-1.0, 1.8, 0.93]], 0.017, 6, BRASS);
   // The leaf of the door folds back outside: it does not close any more.
-  b.at([-1.02, 0.92, 1.78], -Math.PI / 2 - 0.12, () => { b.slab([[0, 0], [0.34, 0], [0.34, 1.3], [0.28, 1.5], [0.16, 1.6], [0, 1.62]], 0.03, { ...metal(0xa5503f, 0), bevel: 0.01, soft: true }); b.at([0.05, 0.8, 0.032], 0, () => b.slab([[0, 0], [0.24, 0], [0.23, 0.48], [0.12, 0.64], [0, 0.66]], 0.006, { color: 0x4f7f7c, kind: 'glass', glow: 0.1, ghost: true })); });
+  b.at([-1.02, 0.92, 1.78], -Math.PI / 2 - 0.12, () => { b.slab([[0, 0], [0.34, 0], [0.34, 1.3], [0.28, 1.5], [0.16, 1.6], [0, 1.62]], 0.03, { ...enamel(0xa83a2c), bevel: 0.01, soft: true }); b.at([0.05, 0.8, 0.032], 0, () => b.slab([[0, 0], [0.24, 0], [0.23, 0.48], [0.12, 0.64], [0, 0.66]], 0.006, { color: 0x4f7f7c, kind: 'glass', glow: 0.1, ghost: true })); });
 }
 
 function face(b: Builder): void {
@@ -74,19 +77,22 @@ function face(b: Builder): void {
   // What is left of the flower makes its peak; the stalk comes back over it and holds the lamp.
   for (const [k, a] of [-1.0, -0.5, 0, 0.5, 1.0].entries()) { const p = hit(body, [Math.sin(a) * 1.3, MID + 0.46 + 0.42 * Math.cos(a * 1.1), 4.6], [-Math.sin(a) * 0.16, 0, -1]); b.at([p[0], p[1], p[2] - 0.12], a * 0.8, () => petal(b, 0.66 + (k % 2) * 0.1, 0.44, 0.16, 0.2, DEEP, 0x9fb26a)); }
   const root = hit(body, [0, 5, 2.72], [0, -1, 0]);
-  b.tube(curve([[0, root[1] - 0.05, 2.62], [0, root[1] + 0.24, 2.96], [0, root[1] + 0.3, 3.5], [0, root[1] - 0.02, 3.98], [0, root[1] - 0.36, 3.94], [0, root[1] - 0.38, 3.76]], 18), (t) => 0.105 - 0.055 * t, 9, metal(DEEP, 0.2));
+  b.tube(curve([[0, root[1] - 0.05, 2.62], [0, root[1] + 0.24, 2.96], [0, root[1] + 0.3, 3.5], [0, root[1] - 0.02, 3.98], [0, root[1] - 0.36, 3.94], [0, root[1] - 0.38, 3.76]], 18), (t) => 0.105 - 0.055 * t, 9, enamel(DEEP));
   b.at([0, root[1] - 0.4, 3.86], 0, () => headlamp(b, 0.17));
   for (const s of [-1, 1]) {
     const p = hit(body, [s * 0.52, 1.24, 5], [0, 0, -1]);
     b.at([p[0], p[1], p[2] + 0.06], s * 0.2, () => headlamp(b, 0.1));
-    for (const a of AXLES) b.at([s * a.x, a.r, a.z], 0, () => fender(b, 0.64, 0.42, metal(DEEP, 0.3), 0.04, 0.96));
-    b.at([s * 0.6, 1.2, -3.02], 0, () => { b.at([0, 0, -0.06], Math.PI, () => headlamp(b, 0.06, 0xd8452e)); });
+    for (const a of AXLES) b.at([s * a.x, a.r, a.z], 0, () => fender(b, 0.64, 0.42, enamel(DEEP, 0.1), 0.04, 0.96));
+    const q = hit(body, [s * 0.5, 1.24, -6], [0, 0, 1]);
+    b.at([q[0], q[1], q[2] - 0.03], Math.PI, () => headlamp(b, 0.06, 0xd8452e));
     b.tube(curve([[s * 1.0, 0.62, 1.52], [s * 1.05, 0.56, 0.6], [s * 1.05, 0.56, -0.6], [s * 1.0, 0.62, -1.36]], 8), 0.03, 7, metal(DEEP, 0.3));
   }
-  b.tube(curve([[-0.98, 0.64, 2.86], [-0.7, 0.58, 3.42], [0, 0.55, 3.62], [0.7, 0.58, 3.42], [0.98, 0.64, 2.86]], 14), 0.055, 8, metal(0x8a6a52, 0.4));
-  b.tube(curve([[-0.86, 0.68, -2.9], [-0.5, 0.6, -3.35], [0.5, 0.6, -3.35], [0.86, 0.68, -2.9]], 12), 0.05, 8, metal(0x8a6a52, 0.4));
+  b.tube(curve([[-1.02, 0.7, 2.96], [-0.74, 0.68, 3.3], [0, 0.67, 3.44], [0.74, 0.68, 3.3], [1.02, 0.7, 2.96]], 10), 0.05, 6, IRON);
+  for (const s of [-1, 1]) b.tube([[s * 0.46, 0.7, 2.5], [s * 0.46, 0.68, 3.38]], 0.04, 6, IRON);
+  b.tube(curve([[-0.86, 0.68, -2.9], [-0.5, 0.6, -3.35], [0.5, 0.6, -3.35], [0.86, 0.68, -2.9]], 10), 0.045, 6, IRON);
+  for (const s of [-1, 1]) b.tube([[s * 0.46, 0.7, -2.6], [s * 0.46, 0.61, -3.34]], 0.036, 6, IRON);
   // A breath for the engine, five petals of it.
-  for (let k = 0; k < 5; k++) { const a = (k - 2) * 0.5, x = Math.sin(a) * 0.24, y = 0.86 + Math.cos(a) * 0.24, p = hit(body, [x, y, 5], [0, 0, -1]), q = hit(body, [Math.sin(a) * 0.06, 0.86 + Math.cos(a) * 0.06, 5], [0, 0, -1]); b.tube([[q[0], q[1], q[2] + 0.01], [p[0], p[1], p[2] + 0.02]], (t) => 0.02 + 0.03 * Math.sin((0.25 + t * 0.6) * Math.PI), 6, BRASS); }
+  for (let k = 0; k < 5; k++) { const a = (k - 2) * 0.5, x = Math.sin(a) * 0.24, y = 0.86 + Math.cos(a) * 0.24, p = hit(body, [x, y, 5], [0, 0, -1]), q = hit(body, [Math.sin(a) * 0.06, 0.86 + Math.cos(a) * 0.06, 5], [0, 0, -1]); b.tube([[q[0], q[1], q[2] + 0.03], [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2 + 0.05], [p[0], p[1], p[2] + 0.03]], (t) => 0.02 + 0.03 * Math.sin((0.25 + t * 0.6) * Math.PI), 6, BRASS); }
 }
 
 function roof(b: Builder): void {

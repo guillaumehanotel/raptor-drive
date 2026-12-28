@@ -6,6 +6,7 @@ import type { Line } from '../canton/roads';
 import type { Arena, Part } from '../labs/contract';
 import { fetchModel } from '../quarter/ensemble';
 import { wagon } from './plan';
+import { shade } from './shade';
 
 /** m along the main road: from past Pneu-Crevé to before Les Trois-Gouttes, all in the open; it is first met half way, coming. */
 const FROM = 6250, TO = 10150, START = 7700;
@@ -14,7 +15,7 @@ const PACE = 7.5, BRAKE = 2.6, PULL = 0.7;
 /** m: half its length and width; from the middle of the road, its lane, and where it moves over for whoever comes fast. */
 const LONG = 4, WIDE = 1.05, LANE = 3.2, ASIDE = 5.6, REST = 2.4;
 /** m: seen, drawn with everything, solid. It only turns round where nobody can see it. */
-const SEEN = 420, NEAR = 24, SOLID = 70, ALONE = 520;
+const SEEN = 420, NEAR = 32, SOLID = 70, ALONE = 520;
 /** m: half of the truck of Pete. */
 const TRUCK = { long: 2.5, wide: 1.05 };
 const wheelbase = wagon('pod').axles, [fore, hind] = wheelbase;
@@ -43,6 +44,7 @@ export class Coach implements Part {
   constructor(private readonly arena: Arena, private readonly line: Line, private readonly mood: Mood, private readonly paints: { wall: THREE.Material; plant: THREE.Material }) {
     this.group.name = 'coach';
     this.group.visible = false;
+    this.group.add(shade('pod'));
     arena.scene.add(this.group);
     this.place();
   }

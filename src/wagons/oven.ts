@@ -1,14 +1,19 @@
 import { voussoirs } from '../architecture/clay/masonry';
-import { archway, box, capsule, carve, ellipsoid, fuse, meet, prism } from '../architecture/clay/sdf';
-import { curve, type Builder, type P3 } from '../architecture/mesh';
-import { HUE, roundLoaf, timber } from '../quarter/fittings';
+import { archway, box, capsule, carve, ellipsoid, fuse, meet, outline, prism, type Flat } from '../architecture/clay/sdf';
+import * as THREE from 'three';
+import { curve, type Builder, type P3, type Tone } from '../architecture/mesh';
+import { HUE, plaque, roundLoaf, timber } from '../quarter/fittings';
 import { log, rope } from '../quarter/parts-a';
-import { axles, bar, BRASS, cloth, dented, headlamp, IRON, metal, TAU, wood } from './parts';
+import { axles, bar, BRASS, cloth, dented, headlamp, hit, IRON, lerp, metal, TAU, wood } from './parts';
 import { wagon } from './plan';
 
 const { axles: AXLES } = wagon('oven');
 /** m: the hearth, and the middle of the vault over it. */
 const HEARTH = 0.84, MID = 0.5;
+
+/** The loaf of the sign of the bakery, in a square of 1. */
+const CRUST = outline(curve([[-0.56, -0.15, 0], [-0.6, -0.03, 0], [-0.5, 0.13, 0], [-0.25, 0.25, 0], [0.05, 0.28, 0], [0.32, 0.23, 0], [0.54, 0.09, 0], [0.6, -0.05, 0], [0.53, -0.16, 0], [0, -0.2, 0], [-0.56, -0.15, 0]], 26).slice(0, -1).map(([x, y]) => [x, y]));
+const LOAF: Flat[] = [{ box: CRUST.box, d: (x, y) => { let cut = 1; for (const c of [-0.26, 0.0, 0.26]) cut = Math.min(cut, Math.max(Math.abs(x - c - (y - 0.04) * 0.6) - 0.035, Math.abs(y - 0.04) - 0.1)); return Math.max(CRUST.d(x, y), -cut); } }];
 
 /** An oven that goes to those who cannot come to it. It has no lamp: at five in the morning, its mouth lights the road. */
 export function oven(b: Builder, rolling = false): void {
@@ -34,15 +39,24 @@ function hearth(b: Builder): void {
 function vault(b: Builder): void {
   const front = 0.72, dome = meet(0.02, fuse(0.12, ellipsoid(0.7, 0.68, 0.68).at(0, HEARTH + 0.02, MID), capsule([0, HEARTH + 0.36, MID - 0.2], [0, HEARTH + 1.0, MID - 0.42], 0.27, 0.17), prism(archway(0.76, 0.55, 0, HEARTH - 0.02, 0.3), 0.3, front + MID, 0.05)), box(4, 4, 4).at(0, HEARTH, 0));
   const inside = fuse(0.05, prism(archway(0.46, 0.37, 0, HEARTH + 0.02, 0.2), 0, 3), ellipsoid(0.52, 0.42, 0.5).at(0, HEARTH + 0.03, MID));
-  b.clay(carve(0.015, dented(dome, 0.016, 0.34, 5), inside), { color: 0xe0a663, wear: 0.16, ghost: true }, {
-    cell: 0.05, error: 0.007, care: 0.7,
-    // Soot over its mouth, red clay where hands have mended it, and brick inside.
-    zones: [{ in: inside.grow(0.02), look: { color: 0x8a4a30, kind: 'brick', wear: 0.2 } }, { in: ellipsoid(0.24, 0.17, 0.2).at(0.03, HEARTH + 0.62, MID + front - 0.05).uneven(0.05, 0.1, 4, 2), look: { color: 0x5e4236, wear: 0.1 } }, { in: ellipsoid(0.24, 0.14, 0.3).at(0.62, HEARTH + 0.26, MID - 0.2).uneven(0.05, 0.12, 9, 2), look: { color: 0xb5603f, wear: 0.05 } }],
+  // Smoked above its mouth, warmed to brown at its foot, mended with red clay where hands lean: no line between them.
+  const lime = new THREE.Color(0xe6b478), soot = new THREE.Color(0x4a3630), foot = new THREE.Color(0xb9764a), mend = new THREE.Color(0xc27248), own = new THREE.Color();
+  const near = (x: number, y: number, z: number, at: P3, r: number) => Math.max(0, 1 - Math.hypot(x - at[0], (y - at[1]) * 0.8, z - at[2]) / r);
+  const paint: Tone = (x, y, z) => ({ color: own.copy(lime).lerp(foot, 0.5 * Math.max(0, 1 - (y - HEARTH) / 0.35)).lerp(mend, 0.75 * Math.min(1, 2 * near(x, y, z, [0.62, HEARTH + 0.34, MID - 0.2], 0.4))).lerp(soot, 0.9 * Math.min(1, 1.5 * near(x, y, z, [0.04, HEARTH + 0.55, MID + front], 0.42))).getHex(), wear: 0.1 });
+  b.clay(carve(0.015, dented(dome, 0.016, 0.34, 5), inside), { color: 0xe6b478, wear: 0.1, ghost: true }, {
+    cell: 0.05, error: 0.006, care: 0.7,
+    // The bricks of the back are red with heat: that is what lights its mouth, more than the flames.
+    zones: [{ in: meet(0, inside.grow(0.02), box(4, 4, 1.1).at(0, 0, MID - 0.25)), look: { color: 0x7a1c08, kind: 'lamp', glow: 0.13 } }, { in: inside.grow(0.02), look: { color: 0x8a4a30, kind: 'brick', wear: 0.2 } }, { in: box(9, 9, 9).at(0, -4, 0), look: paint }],
   });
-  b.at([0, HEARTH + 0.02, MID + front], 0, () => voussoirs(b, 0.47, 0.17, { rise: 0.2, tall: 0.11, deep: 0.08, out: 0.03, count: 9, look: { color: HUE.foot, kind: 'terracotta', ghost: true }, jambs: 0.15 }));
+  // The belt of the old round, chevrons on red: one knows from the end of the street whose oven it is.
+  const belt = (v: number, u: number, out: number): P3 => { const a = lerp(0.19, 1.81, u) * Math.PI, y = HEARTH + 0.1 + v * 0.17, p = hit(dome, [Math.sin(a) * 2, y, MID + Math.cos(a) * 2], [-Math.sin(a), 0, -Math.cos(a)]); return [p[0] + Math.sin(a) * out, y, p[2] + Math.cos(a) * out]; }, waves = 13;
+  b.sheet((u, v) => belt(v, u, 0.02), b.far ? 32 : 40, 1, 0.012, { color: HUE.red, kind: 'plain', wear: 0.2, ghost: true });
+  b.sheet((u, v) => belt(0.2 + 0.32 * (1 - Math.abs(((u * waves) % 1) * 2 - 1)) + 0.26 * v, 0.012 + 0.976 * u, 0.034), waves * (b.far ? 4 : 2), 1, 0.004, { color: HUE.chevron, kind: 'plain', wear: 0.2, ghost: true, front: true });
+  b.at([0, HEARTH + 0.02, MID + front], 0, () => voussoirs(b, 0.5, 0.17, { rise: 0.21, tall: 0.12, deep: 0.1, out: 0.05, count: 9, look: { color: 0xa65a3a, kind: 'terracotta', ghost: true }, jambs: 0.15 }));
   // The fire: it always burns.
-  b.at([0, HEARTH + 0.03, MID - 0.06], 0, () => { b.clay(ellipsoid(0.36, 0.1, 0.3).uneven(0.035, 0.1, 2, 2), { color: 0xff8a2c, kind: 'lamp', glow: 1, ghost: true }, { cell: 0.05, error: 0.012 }); for (const s of [-1, 1]) log(b, [s * 0.24, 0.1, 0.1], [-s * 0.1, 0.13, -0.18], 0.045, 0.04, wood(0x3a2a24, 0.3)); });
-  b.at([0, HEARTH + 0.24, MID - 0.44], 0, () => b.slab([[-0.38, -0.22], [0.38, -0.22], [0.3, 0.12], [0, 0.2], [-0.3, 0.12]], 0.01, { color: 0xff9c40, kind: 'lamp', glow: 0.8, front: true, ghost: true }));
+  b.at([0, HEARTH + 0.03, MID - 0.06], 0, () => { b.clay(ellipsoid(0.36, 0.1, 0.3).uneven(0.035, 0.1, 2, 2), { color: 0xd8380c, kind: 'lamp', glow: 0.27, ghost: true }, { cell: 0.05, error: 0.012 }); for (const s of [-1, 1]) log(b, [s * 0.24, 0.1, 0.1], [-s * 0.1, 0.13, -0.18], 0.045, 0.04, wood(0x3a2a24, 0.3)); });
+  b.at([0, HEARTH + 0.24, MID - 0.44], 0, () => b.slab([[-0.38, -0.22], [0.38, -0.22], [0.3, 0.12], [0, 0.2], [-0.3, 0.12]], 0.01, { color: 0xc83208, kind: 'lamp', glow: 0.22, front: true, ghost: true }));
+  for (const [x, z, h] of [[-0.2, -0.1, 0.24], [0.0, 0.0, 0.36], [0.19, -0.12, 0.2], [0.1, 0.1, 0.15], [-0.11, 0.1, 0.18]]) b.at([x, HEARTH + 0.09, MID + z], 0, () => b.lathe([[0, 0], [0.06, 0.03], [0.05, h * 0.45], [0.018, h * 0.8], [0, h]], 7, { color: 0xff7a1c, kind: 'lamp', glow: 0.85, ghost: true }), 0.12);
   // The flue leans back, as smoke does when one rides; its hat came from another roof.
   const top: P3 = [0, HEARTH + 1.02, MID - 0.43], lean = -0.33;
   b.at(top, 0, () => {
@@ -50,10 +64,12 @@ function vault(b: Builder): void {
     for (let k = 0; k < 4; k++) { const a = (k / 4) * TAU + 0.4; b.tube([[Math.sin(a) * 0.17, 0.56, Math.cos(a) * 0.17], [Math.sin(a) * 0.17, 0.76, Math.cos(a) * 0.17]], 0.013, 5, IRON); }
     b.at([0.012, 0.74, 0], 0, () => b.lathe([[0.31, -0.02], [0.32, 0], [0.17, 0.09], [0.06, 0.18], [0.05, 0.24], [0, 0.26]], 16, { color: 0x74bfa8, kind: 'copper', wear: 0.35, ghost: true }), 0.06, 0.07);
   }, lean);
+  // Its sign rides behind the flue, over the head of the baker.
+  b.at([0, 2.42, -0.08], Math.PI, () => { b.tube([[0, -0.1, -0.03], [0, 0, 0.12], [0, 0.02, 0.92]], 0.02, 6, IRON); b.tube([[0, -0.34, 0.02], [0, 0.0, 0.42]], 0.013, 5, IRON); for (const z of [0.42, 0.78]) b.tube([[0, 0.02, z], [0, -0.12, z]], 0.01, 5, { ...IRON, fine: true }); b.at([0, -0.07, 0.6], 0, () => plaque(b, 0.56, 0.36, HUE.red, LOAF, HUE.ivory)); });
   // Its tongue: the board where the loaf waits for its owner.
   b.at([0, HEARTH + 0.01, MID + front + 0.22], 0, () => {
     b.box(0.92, 0.05, 0.42, { ...wood(0xa5733f, 0.3), bevel: 0.015, soft: true });
-    for (const [x, z, y] of [[-0.24, 0.02, 0.05], [0.2, 0.0, 0.05]] as const) b.at([x, y, z], b.random() * 6, () => roundLoaf(b), 0, 0, 0.92);
+    for (const [x, z, size] of [[-0.31, 0.02, 0.78], [0.31, -0.03, 0.88]] as const) b.at([x, 0.05, z], b.random() * 6, () => roundLoaf(b), 0, 0, size);
   });
   for (const s of [-1, 1]) b.tube([[s * 0.36, HEARTH, MID + front + 0.36], [s * 0.42, HEARTH - 0.24, MID + front + 0.05]], 0.018, 5, IRON);
 }

@@ -8,6 +8,8 @@ import type { Axle } from './plan';
 export const TAU = Math.PI * 2;
 export const wood = (color: number = HUE.wood, wear = 0.18): Look => ({ color, kind: 'wood', wear, ghost: true }), metal = (color: number, wear = 0.25): Look => ({ color, kind: 'metal', wear, ghost: true }), cloth = (color: number, wear = 0.12): Look => ({ color, kind: 'cloth', wear, ghost: true });
 export const IRON = metal(0x43352f, 0.25), BRASS = metal(HUE.brass, 0.12), DARK = wood(0x5a3826, 0.25), RUBBER: Look = { color: 0x3b3431, kind: 'plain', wear: 0.2, ghost: true };
+/** Enamel on sheet iron, dull with sun and dust. (The paint of `metal` chips down to black: on something this small, it looks like holes.) */
+export const enamel = (color: number, wear = 0): Look => ({ color, kind: 'plain', wear, ghost: true });
 export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 /** Stops people and wheels, and shows nothing: a box standing on `at`. All that a wagon has in their way is made of a few of them. */
@@ -30,12 +32,13 @@ export function hit(shape: Shape, from: P3, way: P3, most = 6): P3 {
 // --- Wheels -------------------------------------------------------------------------------------------------------
 
 /** A wheel at the origin, its axle along x, its face toward +x. */
-export function wheel(b: Builder, { kind, r, w }: Pick<Axle, 'kind' | 'r' | 'w'>): void {
-  b.at([0, 0, 0], 0, () => (kind === 'spoke' ? spoked(b, r, w) : tyred(b, r, w)), 0, -Math.PI / 2);
+export function wheel(b: Builder, { kind, r, w, rim }: Pick<Axle, 'kind' | 'r' | 'w' | 'rim'>): void {
+  b.at([0, 0, 0], 0, () => (kind === 'spoke' ? spoked(b, r, w) : tyred(b, r, w, rim)), 0, -Math.PI / 2);
 }
 /** Wood, held by a hot band of iron: a village smith makes one in a day. */
 function spoked(b: Builder, r: number, w: number): void {
-  const h = w / 2, sides = b.far ? 16 : 26, felloe = wood(0xb07a3e, 0.22), n = r > 0.55 ? 12 : 9;
+  // (A lathe halves its sides by itself in the far model.)
+  const h = w / 2, sides = 28, felloe = wood(0xb07a3e, 0.22), n = r > 0.55 ? 12 : 9;
   b.lathe([[r * 0.8, -h * 0.8], [r * 0.94, -h * 0.8], [r * 0.94, h * 0.8], [r * 0.8, h * 0.8], [r * 0.79, 0], [r * 0.8, -h * 0.8]], sides, felloe);
   b.lathe([[r * 0.93, -h], [r, -h * 0.9], [r, h * 0.9], [r * 0.93, h]], sides, metal(0x5b4a42, 0.2));
   b.lathe([[0, -h * 1.7], [r * 0.12, -h * 1.7], [r * 0.18, -h * 0.9], [r * 0.2, 0], [r * 0.18, h * 0.9], [r * 0.13, h * 2], [r * 0.1, h * 2.2], [0, h * 2.2]], b.far ? 6 : 10, wood(0x7a4c2e, 0.1));
@@ -43,17 +46,17 @@ function spoked(b: Builder, r: number, w: number): void {
   for (let k = 0; k < n; k++) { const a = ((k + 0.5) / n) * TAU; b.tube([[Math.sin(a) * r * 0.14, h * 0.25, Math.cos(a) * r * 0.14], [Math.sin(a) * r * 0.5, h * 0.1, Math.cos(a) * r * 0.5], [Math.sin(a) * r * 0.82, 0, Math.cos(a) * r * 0.82]], (t) => r * (0.052 - 0.018 * Math.sin(t * Math.PI)), b.far ? 4 : 6, { ...felloe, color: tinted(b, 0xb07a3e, 0.08) }, false); }
 }
 /** Fat rubber on a pressed rim: they came from something heavier. */
-function tyred(b: Builder, r: number, w: number): void {
+function tyred(b: Builder, r: number, w: number, paint = 0xc27a3a): void {
   const h = w / 2, rim = r * 0.6, blocks = Math.round(r * 26);
-  b.lathe([[rim, -h * 0.72], [r * 0.7, -h * 0.98], [r * 0.86, -h], [r * 0.955, -h * 0.72], [r * 0.965, 0], [r * 0.955, h * 0.72], [r * 0.86, h], [r * 0.7, h * 0.98], [rim, h * 0.72]], b.far ? 14 : 22, RUBBER);
+  b.lathe([[rim, -h * 0.72], [r * 0.7, -h * 0.98], [r * 0.86, -h], [r * 0.955, -h * 0.72], [r * 0.965, 0], [r * 0.955, h * 0.72], [r * 0.86, h], [r * 0.7, h * 0.98], [rim, h * 0.72]], b.far ? 28 : 22, RUBBER);
   if (!b.far) for (let k = 0; k < blocks; k++) for (const s of [-1, 1]) { const a = ((k + (s > 0 ? 0.5 : 0)) / blocks) * TAU; b.at([Math.sin(a) * r * 0.93, s * h * 0.46, Math.cos(a) * r * 0.93], a, () => b.slab(rectangle((TAU * r * 0.62) / blocks, h * 0.86), r * 0.045, { ...RUBBER, color: 0x494039, bevel: 0 }), 0, s * 0.16); }
-  b.lathe([[0, h * 0.12], [r * 0.17, h * 0.12], [r * 0.3, h * 0.42], [r * 0.45, h * 0.3], [r * 0.52, h * 0.44], [rim * 0.97, h * 0.86], [rim * 1.05, h * 0.84], [rim * 1.03, h * 0.72]].reverse() as P2[], b.far ? 10 : 16, metal(0xc27a3a, 0.1));
+  b.lathe([[0, h * 0.12], [r * 0.17, h * 0.12], [r * 0.3, h * 0.42], [r * 0.45, h * 0.3], [r * 0.52, h * 0.44], [rim * 0.97, h * 0.86], [rim * 1.05, h * 0.84], [rim * 1.03, h * 0.72]].reverse() as P2[], b.far ? 24 : 16, enamel(paint, 0.1));
   b.lathe([[rim, -h * 0.7], [0, -h * 0.5]].reverse() as P2[], 10, IRON);
   b.lathe([[r * 0.2, h * 0.1], [r * 0.19, h * 0.66], [r * 0.12, h * 0.86], [0, h * 0.9]], b.far ? 6 : 10, BRASS);
   for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU; b.at([Math.sin(a) * r * 0.375, h * 0.34, Math.cos(a) * r * 0.375], 0, () => b.lathe([[r * 0.036, 0], [r * 0.032, h * 0.14], [0, h * 0.17]], 6, { ...IRON, fine: true })); }
 }
 export function axles(b: Builder, list: readonly Axle[]): void {
-  for (const one of list) for (const s of one.x ? [-1, 1] : [1]) b.at([s * one.x, one.r, one.z], s < 0 ? Math.PI : 0, () => b.stamp(`wheel ${one.kind} ${one.r} ${one.w}`, (own) => wheel(own, one)));
+  for (const one of list) for (const s of one.x ? [-1, 1] : [1]) b.at([s * one.x, one.r, one.z], s < 0 ? Math.PI : 0, () => b.stamp(`wheel ${one.kind} ${one.r} ${one.w} ${one.rim}`, (own) => wheel(own, one)));
 }
 /** The beam between two wheels, on two packs of blades. */
 export function beam(b: Builder, { x, r, z }: Axle, top: number, long = 0.9, apart = x - 0.3): void {
@@ -66,11 +69,15 @@ export function beam(b: Builder, { x, r, z }: Axle, top: number, long = 0.9, apa
 
 // --- Small things -------------------------------------------------------------------------------------------------
 
-/** A lamp of brass that looks along +z, on nothing yet. */
+/** A lamp of brass that looks along +z, on nothing yet. A pale lens behind a guard: a bare dark disc would be an eye, and a dead one. */
 export function headlamp(b: Builder, r = 0.13, glass = 0xffe3b0): void {
   b.at([0, 0, 0], 0, () => {
     b.lathe([[0, -r * 1.15], [r * 0.45, -r * 1.05], [r * 0.85, -r * 0.55], [r, 0], [r * 1.12, r * 0.03], [r * 1.12, r * 0.2], [r * 0.95, r * 0.22]], b.far ? 9 : 14, BRASS);
-    b.lathe([[r * 0.96, r * 0.12], [r * 0.6, r * 0.27], [0, r * 0.34]], b.far ? 9 : 14, { color: glass, kind: 'lamp', glow: 0.7, ghost: true });
+    const flame: Look = { color: glass, kind: 'lamp', glow: 0.9, ghost: true };
+    if (r < 0.08) { b.lathe([[r * 0.96, r * 0.12], [r * 0.6, r * 0.27], [0, r * 0.34]], b.far ? 9 : 14, flame); return; }
+    b.lathe([[r * 0.96, r * 0.12], [r * 0.74, r * 0.22], [r * 0.6, r * 0.27]], b.far ? 9 : 14, { color: 0xf3e4c4, kind: 'plain', ghost: true });
+    b.lathe([[r * 0.6, r * 0.27], [r * 0.3, r * 0.35], [0, r * 0.38]], b.far ? 9 : 12, flame);
+    for (const turn of [0, 1, 2]) { const a = (turn / 3) * Math.PI + 0.52, x = Math.cos(a) * r, z = Math.sin(a) * r; b.tube([[-x, r * 0.2, -z], [-x * 0.4, r * 0.46, -z * 0.4], [x * 0.4, r * 0.46, z * 0.4], [x, r * 0.2, z]], r * 0.055, b.far ? 3 : 5, BRASS, false); }
   }, Math.PI / 2);
 }
 /** Rivets along a line, their heads along `way` turned by `yaw`. */
@@ -103,8 +110,8 @@ export function fender(b: Builder, r: number, w: number, look: Look, from = 0.12
 /** The five petals the old round painted on what was its own, laid on a surface: `on` puts a point of the drawing there. Its foot at the origin. */
 export function fan(b: Builder, size: number, color: number, on: (x: number, y: number) => P3, petals = 5): void {
   for (let k = 0; k < petals; k++) {
-    const a = (k - (petals - 1) / 2) * (petals > 5 ? 0.42 : 0.52), long = size * (1 - 0.1 * Math.abs(k - (petals - 1) / 2)), wide = size * 0.15;
-    b.sheet((u, v) => { const t = 0.2 + v * 0.8, half = wide * Math.sin(Math.min(1, v * 1.02) * Math.PI) ** 0.8, x = (u * 2 - 1) * half, y = t * long; return on(x * Math.cos(a) + y * Math.sin(a), y * Math.cos(a) - x * Math.sin(a)); }, 2, b.far ? 3 : 6, 0.003, { color, kind: 'plain', wear: 0.25, ghost: true, front: true });
+    const a = (k - (petals - 1) / 2) * (petals > 5 ? 0.42 : 0.52), long = size * (1 - 0.1 * Math.abs(k - (petals - 1) / 2)), wide = size * (petals > 5 ? 0.15 : 0.115);
+    b.sheet((u, v) => { const t = 0.26 + v * 0.74, half = wide * Math.sin(Math.min(1, v * 1.02) * Math.PI) ** 0.8, x = (u * 2 - 1) * half, y = t * long; return on(x * Math.cos(a) + y * Math.sin(a), y * Math.cos(a) - x * Math.sin(a)); }, 2, b.far ? 3 : 6, 0.003, { color, kind: 'plain', wear: 0.25, ghost: true, front: true });
   }
 }
 export const lump = (w: number, h: number, d: number, seed = 1): Shape => ellipsoid(w / 2, h / 2, d / 2).uneven(Math.min(w, h, d) * 0.06, Math.max(w, d) * 0.4, seed, 2);
@@ -122,6 +129,7 @@ export function canopy(b: Builder, w: number, out: number, drop: number, a: numb
 /** A leaf of beaten copper, its foot at the origin, `long` toward +z, rising and then falling. `inside`: what looks at the sky. */
 export function petal(b: Builder, long: number, wide: number, rise: number, fall: number, inside: number, outside: number): void {
   const at = (u: number, v: number): P3 => { const s = u * 2 - 1, half = wide * 0.5 * Math.sin(Math.PI * Math.min(1, 0.14 + 0.86 * v) ** 0.85) ** 0.75 + 0.015; return [s * half, long * (rise * Math.sin(v * 2.2) - fall * v * v) + 0.32 * s * s * half + 0.012 * Math.cos(s * 9), v * long * (1 - 0.12 * v)]; };
-  b.sheet(at, b.far ? 4 : 6, b.far ? 4 : 8, 0.022, { color: tinted(b, inside, 0.06), kind: 'copper', wear: 0.15, ghost: true }, { color: outside, kind: 'copper', ghost: true });
+  const fine = long > 0.8;
+  b.sheet(at, b.far ? 4 : fine ? 8 : 5, b.far ? 6 : fine ? 12 : 7, 0.022, { color: tinted(b, inside, 0.06), kind: 'copper', ghost: true }, { color: outside, kind: 'copper', ghost: true });
   b.tube(Array.from({ length: b.far ? 4 : 8 }, (_, k, all = b.far ? 3 : 7) => { const [x, y, z] = at(0.5, k / all); return [x, y - 0.02, z] as P3; }), (t) => long * 0.045 * (1 - 0.7 * t), 5, { color: outside, kind: 'copper', ghost: true });
 }

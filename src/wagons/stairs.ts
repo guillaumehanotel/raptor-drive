@@ -3,7 +3,7 @@ import { type Builder, type P2, type P3 } from '../architecture/mesh';
 import { lantern, timber } from '../quarter/fittings';
 import { railing, rope } from '../quarter/parts-a';
 import { rug } from '../quarter/parts-e';
-import { axles, bar, beam, BRASS, canopy, chassis, cloth, dented, fender, headlamp, helm, IRON, lerp, metal, seat, wood } from './parts';
+import { axles, bar, beam, BRASS, canopy, chassis, cloth, dented, enamel, fender, headlamp, helm, IRON, lerp, metal, seat, wood } from './parts';
 import { wagon } from './plan';
 
 const { axles: AXLES } = wagon('stairs');
@@ -62,15 +62,15 @@ function under(b: Builder): void {
       const h = tall(z - w / 2) - 0.94;
       b.at([s * 0.655, 0.91, z], s * Math.PI / 2, () => { b.slab([[-w / 2 + 0.01, 0], [w / 2 - 0.01, 0], [w / 2 - 0.01, h], [-w / 2 + 0.01, h]], 0.012, metal(0x3b2f2a, 0.2)); b.at([-w / 2 + 0.02, 0.01, 0.014], open ? -open : 0, () => { b.slab([[0, 0], [w - 0.04, 0], [w - 0.04, h - 0.02], [0, h - 0.02]], 0.03, { ...wood(color, 0.05), bevel: 0.01, soft: true }); b.at([w - 0.1, h * 0.5, 0.032], 0, () => b.lathe([[0.02, 0], [0.024, 0.012], [0, 0.02]], 8, BRASS), Math.PI / 2); }); });
     }
-    b.at([s * AXLES[1].x, AXLES[1].r, AXLES[1].z], 0, () => fender(b, 0.45, 0.3, metal(CITRON, 0.0), 0.08, 0.92));
+    b.at([s * AXLES[1].x, AXLES[1].r, AXLES[1].z], 0, () => fender(b, 0.45, 0.3, enamel(CITRON, 0.05), 0.08, 0.92));
   }
 }
 
 function cab(b: Builder): void {
-  const paint = metal(ROSE, -0.12), blue = metal(INDIGO, -0.05);
+  const paint = enamel(0xbb6748), blue = enamel(INDIGO);
   const doors = prism(archway(0.68, 1.42, 0, 0, 0.22), -2, 2, 0.05).at(0, 0.8, 1.0, Math.PI / 2);
-  const shell = carve(0.025, fuse(0.09, box(1.42, 1.52, 1.24, 0.16).at(0, 0.82, 1.02), box(1.22, 0.62, 1.0, 0.24).at(0, 0.74, 1.66)), box(1.28, 1.34, 1.08, 0.1).at(0, 0.92, 1.0), doors, prism(rect(1.1, 0.56, 0, 0, 0.1), 0, 1).at(0, 1.86, 1.2));
-  b.clay(dented(shell, 0.012, 0.45, 11), paint, { cell: 0.06, error: 0.009, care: 0.6, zones: [{ in: box(3, 0.4, 3).at(0, 0.7, 1.2), look: blue }, { in: box(1.31, 1.38, 1.12, 0.1).at(0, 0.9, 1.0), look: metal(0xb98f6e, -0.15) }] });
+  const shell = carve(0.025, fuse(0.09, box(1.42, 1.52, 1.24, 0.1).at(0, 0.82, 1.02), box(1.22, 0.62, 1.0, 0.24).at(0, 0.74, 1.66)), box(1.28, 1.34, 1.08, 0.1).at(0, 0.92, 1.0), doors, prism(rect(1.1, 0.56, 0, 0, 0.1), 0, 1).at(0, 1.86, 1.2));
+  b.clay(dented(shell, 0.007, 0.6, 11), paint, { cell: 0.06, error: 0.009, care: 0.6, zones: [{ in: box(3, 0.4, 3).at(0, 0.7, 1.2), look: blue }, { in: box(3, 0.45, 3).at(0, 0.7, 1.2), look: enamel(0xe7cfa0) }, { in: box(1.31, 1.38, 1.12, 0.1).at(0, 0.9, 1.0), look: enamel(ROSE) }] });
   b.at([0, 2.3, 1.68], 0, () => canopy(b, 1.4, 0.44, 0.17, 0x6f9b63, 0xf0dcbc));
   b.at([0, 1.36, 0.72], 0, () => seat(b, 1.1, 0x6f7f4a, 0.55));
   helm(b, [0.3, 1.66, 1.2], 0.19, 0.5);
@@ -78,7 +78,7 @@ function cab(b: Builder): void {
   b.at([0, 0.86, 2.15], 0, () => { b.slab([[-0.3, 0], [0.3, 0], [0.3, 0.44], [-0.3, 0.44]], 0.02, { color: 0x3b2f2a, kind: 'metal', ghost: true }); for (let k = 0; k < 5; k++) b.at([0, 0.045 + k * 0.088, 0.02], 0, () => b.box(0.58, 0.05, 0.035, { ...blue, bevel: 0.01, soft: true }), -0.4); });
   for (const s of [-1, 1]) {
     b.at([s * 0.47, 1.12, 2.12], s * 0.04, () => headlamp(b, s > 0 ? 0.15 : 0.115));
-    b.at([s * AXLES[0].x, AXLES[0].r, AXLES[0].z], 0, () => fender(b, 0.7, 0.4, metal(CITRON, 0.0), 0.08, 0.95));
+    b.at([s * AXLES[0].x, AXLES[0].r, AXLES[0].z], 0, () => fender(b, 0.7, 0.4, enamel(CITRON, 0.05), 0.08, 0.95));
     b.at([s * 0.86, 0.42, 0.42], 0, () => { b.box(0.3, 0.05, 0.46, wood(0x9a6a40, 0.35)); b.tube([[0, 0.03, 0], [-s * 0.4, 0.32, 0]], 0.022, 5, IRON); });
   }
   timber(b, [-0.84, 0.62, 2.26], [0.84, 0.62, 2.26], 0.13, 0.22, wood(0x9a6a40, 0.4));

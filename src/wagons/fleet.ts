@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import type { Mood } from '../architecture/material';
 import { Model } from '../architecture/model';
 import { fetchModel } from '../quarter/ensemble';
-import type { WagonId } from './plan';
+import { wagon, type WagonId } from './plan';
+import { shade } from './shade';
 
 /** One of them, at rest. `yaw`: where it looks, 0 = +z. `floor`: what it stands on, the land by default. */
 export interface Spot { id: WagonId; x: number; z: number; yaw: number; floor?: (x: number, z: number) => number }
 
 /** m: drawn with everything from here, given up a little farther. Asked for from `ASK`, solid from `HARD`, nothing at all past `GONE`. */
-const NEAR = 22, LEAVE = 27, ASK = 60, HARD = 70, SOFT = 95, GONE = 420, BACK = 460;
+const NEAR = 30, LEAVE = 36, ASK = 60, HARD = 70, SOFT = 95, GONE = 420, BACK = 460;
 interface Parked { spot: Spot; group: THREE.Group; far: THREE.Group | null; near: THREE.Group | null; body: RAPIER.RigidBody | null; at: THREE.Vector3; close: boolean }
 
 /** The wagons left here and there: two meshes each, whose shapes and paints are shared by all those of a kind. */
@@ -25,11 +26,14 @@ export class Fleet {
     this.group.name = 'wagons';
     this.parked = spots.map((spot) => {
       const group = new THREE.Group(), { x, z, yaw } = spot, sin = Math.sin(yaw), cos = Math.cos(yaw), height = spot.floor ?? land;
-      // Four wheels feel the slope: along it, and across.
-      const pitch = Math.atan2(height(x + sin * 1.6, z + cos * 1.6) - height(x - sin * 1.6, z - cos * 1.6), 3.2), roll = Math.atan2(height(x + cos * 0.9, z - sin * 0.9) - height(x - cos * 0.9, z + sin * 0.9), 1.8);
-      group.position.set(x, Math.max(height(x, z), (height(x + sin * 1.6, z + cos * 1.6) + height(x - sin * 1.6, z - cos * 1.6)) / 2), z);
+      // Its wheels feel the slope, each where it stands: along it, and across.
+      const under = (side: number, ahead: number) => height(x + sin * ahead + cos * side, z + cos * ahead - sin * side), feet = wagon(spot.id).axles.map((axle) => ({ ...axle, left: under(axle.x, axle.z), right: under(-axle.x, axle.z) }));
+      const [front, hind] = feet[0].z > feet[1].z ? feet : [feet[1], feet[0]], rise = (foot: typeof front) => (foot.left + foot.right) / 2, wide = feet.filter((foot) => foot.x > 0);
+      const slope = (rise(front) - rise(hind)) / (front.z - hind.z), pitch = Math.atan(slope), roll = Math.atan(wide.reduce((sum, foot) => sum + (foot.left - foot.right) / (2 * foot.x), 0) / wide.length);
+      group.position.set(x, rise(hind) - hind.z * slope, z);
       group.rotation.set(-pitch, yaw, roll, 'YXZ');
       group.visible = false;
+      group.add(shade(spot.id));
       group.updateMatrixWorld(true);
       group.matrixAutoUpdate = false;
       this.group.add(group);

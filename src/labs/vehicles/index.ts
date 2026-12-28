@@ -32,12 +32,12 @@ export async function open(): Promise<void> {
   // In outline: whoever is only a shape against the sky must still be somebody.
   const black = new THREE.MeshBasicMaterial({ color: 0x0b0908, fog: false }), painted = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
   let outline = false;
-  const blacken = (root: THREE.Object3D) => root.traverse((o) => { if (o instanceof THREE.Mesh && o.material !== black) { painted.set(o, o.material); o.material = black; } });
+  const blacken = (root: THREE.Object3D) => root.traverse((o) => { if (o.name === 'shade') o.visible = !outline; else if (o instanceof THREE.Mesh && o.material !== black) { painted.set(o, o.material); o.material = black; } });
   const outlined = (on: boolean): void => {
     outline = on;
     // From the ground, or half of them would stand against the sand.
     if (on && stage.mode === 'orbit') { stage.orbit.pitch = 0.001; stage.orbit.lift = 0.75; }
-    if (on) { blacken(fleet.group); blacken(stage.vehicle.body); blacken(stage.hero.figure.root); } else { for (const [mesh, paint] of painted) mesh.material = paint; painted.clear(); }
+    if (on) { blacken(fleet.group); blacken(stage.vehicle.body); blacken(stage.hero.figure.root); } else { for (const [mesh, paint] of painted) mesh.material = paint; painted.clear(); fleet.group.traverse((o) => { if (o.name === 'shade') o.visible = true; }); }
   };
   stage.add({ update() { fleet.update(stage.camera.position, stage.focus); if (outline && !fleet.sharp) blacken(fleet.group); } });
 

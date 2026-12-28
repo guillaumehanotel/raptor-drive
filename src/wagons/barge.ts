@@ -3,7 +3,7 @@ import { tinted } from '../architecture/clay/masonry';
 import { curve, type Builder, type P3 } from '../architecture/mesh';
 import { HUE, sack, timber } from '../quarter/fittings';
 import { chain, rope, slack } from '../quarter/parts-a';
-import { axles, bar, BRASS, cloth, dented, IRON, lerp, metal, wood } from './parts';
+import { axles, bar, BRASS, cloth, dented, fan, IRON, lerp, metal, wood } from './parts';
 import { wagon } from './plan';
 
 const { axles: AXLES } = wagon('barge');
@@ -32,6 +32,12 @@ function hull(b: Builder): void {
   }
   // The stern is a board one can write on: it had a name, the salt took it.
   b.at([0, 0, LONG[0] + 0.01], Math.PI, () => b.slab([...Array.from({ length: 9 }, (_, k) => { const [x, y] = plank(0, k / 8); return [x + 0.02, y] as [number, number]; }), ...Array.from({ length: 9 }, (_, k) => { const [x, y] = plank(0, 1 - k / 8); return [-x - 0.02, y] as [number, number]; })], 0.05, wood(WHITE, 0.1)));
+  // What it had for a name: a red foot, a blue band, and the old drawing over them. Then a rudder that has nothing left to push, turned up on its hinge.
+  const across = (y: number) => { for (let k = 40; k >= 0; k--) { const [x, own] = plank(0, k / 40); if (own <= y) return x; } return 0; }, low = keel(0), high = edge(0);
+  const bandOf = (y0: number, y1: number, color: number) => b.at([0, 0, LONG[0] - 0.045], Math.PI, () => b.sheet((u, v) => { const y = lerp(y0, y1, v); return [(u - 0.5) * 2 * across(y), y, 0.004]; }, 6, 4, 0.014, wood(color, 0.12)));
+  bandOf(low + 0.02, lerp(low, high, 0.3), LEAD); bandOf(lerp(low, high, 0.3), lerp(low, high, 0.52), BLUE);
+  b.at([0, 0, LONG[0] - 0.07], Math.PI, () => fan(b, 0.3, 0xb5533c, (x, y) => [x, lerp(low, high, 0.52) + 0.0 + y, 0]));
+  b.at([0, high - 0.02, LONG[0] - 0.12], 0, () => { b.slab([[-0.06, 0.02], [-0.16, -0.5], [-0.13, -0.62], [0.05, -0.62], [0.06, 0.02]].map(([z, y]) => [z, y] as [number, number]), 0.045, { ...wood(0x8a5a38, 0.3), soft: true }); b.tube([[0, 0.02, 0.0], [0, 0.12, 0.02], [0, 0.16, 0.5]], 0.026, 6, wood(0x7a4c2e, 0.2)); }, 0.75);
   // Stem, keel, gunwales, ribs.
   const stem = curve([[0, keel(0) - 0.02, LONG[0]], [0, keel(0.4) - 0.04, lerp(...LONG, 0.4)], [0, keel(0.75) - 0.02, lerp(...LONG, 0.75)], [0, keel(0.95), lerp(...LONG, 0.95) + 0.04], [0, edge(1) - 0.2, LONG[1] + 0.05], [0, edge(1) + 0.22, LONG[1] + 0.1]], 22);
   b.tube(stem, 0.055, 7, wood(0x6b4630, 0.3));
@@ -92,7 +98,7 @@ function cargo(b: Builder, rolling: boolean): void {
   // Floats of glass in their nets, as if there were still something to hold up.
   for (const [x, y, z, r, tint] of [[-0.62, 1.38, -1.62, 0.17, 0x4f8f86], [-0.76, 1.18, -1.3, 0.13, 0x8fae7a]] as const) { b.at([x - 0.2, y, z], 0, () => { b.lathe([[0, -r], [r * 0.7, -r * 0.7], [r, 0], [r * 0.7, r * 0.7], [0, r]], 14, { color: tint, kind: 'glass', glow: 0.12, ghost: true }); for (let k = 0; k < 4; k++) b.tube(Array.from({ length: 13 }, (_, n) => { const a = (n / 12) * Math.PI * 2, q = (k / 4) * Math.PI; return [Math.sin(a) * Math.cos(q) * r * 1.03, Math.cos(a) * r * 1.03, Math.sin(a) * Math.sin(q) * r * 1.03] as P3; }), 0.007, 4, { color: 0xc09c64, kind: 'straw', fine: true, ghost: true }, false); }); rope(b, [x - 0.2, y + r, z], [x - 0.02, 1.66, z + 0.05], 0.02, 0.01); }
   // A lamp at the stern, green on one side: rules are rules.
-  b.tube([[0, 1.75, -2.12], [0, 2.3, -2.2]], 0.016, 6, IRON); b.at([0, 2.3, -2.2], 0, () => { b.lathe([[0.06, 0], [0.075, 0.03], [0.075, 0.16], [0.05, 0.2]], 10, { color: 0xffb45a, kind: 'lamp', glow: 0.8, ghost: true }); b.lathe([[0.1, 0.19], [0.1, 0.21], [0.03, 0.27], [0, 0.28]], 10, BRASS); });
+  b.tube([[-0.42, 1.36, -2.08], [-0.42, 1.8, -2.12], [-0.42, 2.3, -2.2]], 0.018, 6, IRON); b.at([-0.42, 2.3, -2.2], 0, () => { b.lathe([[0.06, 0], [0.075, 0.03], [0.075, 0.16], [0.05, 0.2]], 10, { color: 0xffb45a, kind: 'lamp', glow: 0.8, ghost: true }); b.lathe([[0.1, 0.19], [0.1, 0.21], [0.03, 0.27], [0, 0.28]], 10, BRASS); });
   const anchor = () => b.clay(dented(fuse(0.02, capsule([0, 0.02, 0], [0, 0.72, 0], 0.036), capsule([-0.2, 0.62, 0], [0.2, 0.62, 0], 0.026), torus(0.075, 0.02).at(0, 0.8, 0, 0, Math.PI / 2), ...[-1, 1].flatMap((s) => [capsule([0, 0, 0], [s * 0.2, 0.06, 0], 0.036), capsule([s * 0.2, 0.06, 0], [s * 0.31, 0.24, 0], 0.034, 0.02), ellipsoid(0.07, 0.09, 0.02).at(s * 0.29, 0.21, 0, 0, 0, s * 0.5)])), 0.003, 0.1, 2), metal(0x7a4a34, 0.5), { cell: 0.035, error: 0.005 });
   if (rolling) { b.at([0.74, 0.98, 1.0], Math.PI / 2, anchor, 0, 0.25); return; }
   // Its brake.
