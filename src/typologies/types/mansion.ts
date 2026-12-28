@@ -80,7 +80,7 @@ function loggia(b: Builder, own: Own): void {
   b.at([at(1), GROUND - 0.0, zm + 0.02], 0, () => { b.at([0, -0.1, 0.18], 0, () => b.box(1.7, 0.12, 0.62, pale)); for (const s of [-1, 1]) b.at([s * 0.62, -0.42, 0.1], 0, () => b.slab([[-0.09, 0], [0.09, 0], [0.09, 0.32], [-0.09, 0.32]], 0.32, pale)); b.at([-0.78, 0.02, 0.44], 0, () => grille(b, 1.56, 0.82, { each: 0.17, color: 0x4a4038, tip: 0x8a6a3a, wear: 0.25 })); });
   b.at([xw, GROUND + 2.25, zw + 0.02], 0, () => awning(b, 1.5, { out: 0.75, drop: 0.36, a: own.dress.cloth[0], c: own.dress.cloth[1], hem: 0.16, tired: own.alive ? 0 : 1 }));
   // Roof of the wing.
-  const roof = (yaw: number, run: number) => b.at([xw, wh + 0.95, zw - 2.0], yaw, () => roofing(b, ww + 0.5, { run, drop: run * 0.46, sag: 0.05, color: tileOf(own), tile: 0.38, step: 0.52, ridge: !yaw, rafters: 0.7 }));
+  const roof = (yaw: number, run: number) => b.at([xw, wh + 0.95, zw - 2.0], yaw, () => roofing(b, ww + 0.5, { run, drop: run * 0.46, sag: 0.05, color: tileOf(own), tile: 0.43, step: 0.62, ridge: !yaw, rafters: 0.7 }));
   roof(0, 2.3); roof(Math.PI, 2.3); for (const s of [-1, 1]) b.at([xw + s * (ww / 2 - 0.1), wh - 0.1, zw - 2.0], Math.PI / 2, () => b.slab([[-2.0, 0], [2.0, 0], [0, 0.98]], 0.12, own.wall));
   // --- The tank and its crown; its water comes down in the garden first.
   b.at([tx, th, tz], 0, () => { crown(b, R + 0.02, 0.85, copperOf(own)); if (own.alive) b.at([0, 0.2, 0], 0, () => b.lathe([[R, 0], [0, 0.01]], 20, { color: 0x4f9fa0, kind: 'water' })); });
@@ -97,12 +97,12 @@ function loggia(b: Builder, own: Own): void {
   // --- The court: water for nobody, and the only new thing.
   b.at([cx, 0, cz], 0, () => jet(b, basin, pale, own.alive ? 'runs' : 'dry'));
   const x0 = -t * (w / 2 - 0.16), x1 = xi - t * 0.05, long = Math.abs(x1 - x0), gate = 1.15, one = (long - gate) / 2 - 0.43, fresh = { color: own.alive ? 0x26304a : 0x5a4a40, tip: own.alive ? 0xc9973f : 0x8a6a4a, wear: own.alive ? 0 : 0.35 };
-  const part = (a: number, len: number) => { b.at([a + (t * len) / 2, 0, zw - 0.12], 0, () => { slabs(b, len, 0.34, 0.26, pale, 0.7); b.at([-len / 2, 0.34, 0], 0, () => grille(b, len, 1.42, { each: 0.135, ...fresh })); }); };
+  const part = (a: number, len: number) => { b.at([a + (t * len) / 2, 0, zw - 0.12], 0, () => { slabs(b, len, 0.34, 0.26, pale, 0.7); b.at([-len / 2, 0.34, 0], 0, () => grille(b, len, 1.42, { each: 0.155, ...fresh })); }); };
   const first = x0 + t * 0.17; part(first, one); part(x1 - t * one, one);
   // It turns at the corner and goes back to the arcade: what is closed is closed.
-  const side = zw - 0.12 - (zm + 0.1) - 0.3; b.at([x0, 0, zw - 0.29 - side / 2], Math.PI / 2, () => { slabs(b, side, 0.34, 0.26, pale, 0.7); b.at([-side / 2, 0.34, 0], 0, () => grille(b, side, 1.42, { each: 0.135, ...fresh })); });
+  const side = zw - 0.12 - (zm + 0.1) - 0.3; b.at([x0, 0, zw - 0.29 - side / 2], Math.PI / 2, () => { slabs(b, side, 0.34, 0.26, pale, 0.7); b.at([-side / 2, 0.34, 0], 0, () => grille(b, side, 1.42, { each: 0.155, ...fresh })); });
   for (const [k, x] of [x0, first + t * (one + 0.17), x1 - t * (one + 0.17)].entries()) b.at([x, 0, zw - 0.12], 0, () => { b.box(0.34, 1.95, 0.34, { ...pale, bevel: 0.03 }); b.at([0, 1.95, 0], 0, () => { b.box(0.46, 0.1, 0.46, pale); b.at([0, 0.1, 0], 0, () => finial(b, pale, k === 1)); }); });
-  const hinge = first + t * (one + 0.35); b.at([hinge, 0.06, zw - 0.12], t > 0 ? 0 : Math.PI, () => b.at([0, 0, 0], own.alive ? -0.02 : 0.9, () => grille(b, gate - 0.05, 1.72, { each: 0.135, ...fresh })));
+  const hinge = first + t * (one + 0.35); b.at([hinge, 0.06, zw - 0.12], t > 0 ? 0 : Math.PI, () => b.at([0, 0, 0], own.alive ? -0.02 : 0.9, () => grille(b, gate - 0.05, 1.72, { each: 0.155, ...fresh })));
   own.extra(b, 0.12, () => b.at([first + t * (one * 0.35 + 0.1), 0, zw + 0.42], 0, () => (own.alive ? queue(b, own, own.some(5, 1), t) : b.at([0, 0.02, 0], 0, () => jug(b, 0.4, 0x9a8a78)))));
   own.lived(b, () => { for (const s of [-1, 1]) own.extra(b, 0.3, () => b.at([at(1) + s * (each * 0.5 + 0.02), 0.12, zm + 0.46], 0, () => clipped(b, 0.85, 0.24, own.dress.door))); }, () => { b.at([xm, 0, zm + 0.5], 0, () => drift(b, mw * 0.7, 0.42, 1.0)); b.at([xw, 0, zw], 0, () => drift(b, ww * 0.7, 0.3, 0.6)); });
   vine(b, own, [[xi - t * 0.12, 0, zm + 0.9], [xi - t * 0.1, 1.8, zm + 0.8], [xi - t * 0.12, 3.4, zm + 0.5], [xi - t * 0.5, 4.4, zm + 0.1], [xi - t * 1.4, 5.0, zm + 0.08]], 0.3, 0.45);

@@ -93,8 +93,8 @@ export class Shell {
     return this;
   }
   /** A frame that follows the opening, drawn with a string and a steady hand; it has gone where one passes, at the foot. */
-  band([x, y, z]: P3, yaw: number, w: number, h: number, wide: number, arch: boolean, color = this.own.dress.foot): this {
-    const { own } = this, flat = arch ? archway(w + wide * 2, h + wide) : rect(w + wide * 2, h + wide, 0, (h + wide) / 2, 0.03), seed = (own.design.seed * 13 + Math.round((x + y * 3) * 7)) % 97;
+  band([x, y, z]: P3, yaw: number, w: number, h: number, wide: number, arch: boolean, color = this.own.dress.foot, rise = w / 2): this {
+    const { own } = this, flat = arch ? archway(w + wide * 2, h + wide, 0, 0, rise + wide) : rect(w + wide * 2, h + wide, 0, (h + wide) / 2, 0.03), seed = (own.design.seed * 13 + Math.round((x + y * 3) * 7)) % 97;
     this.coats.push({ in: prism(flat, -0.3, 0.3).at(x, y, z, yaw).uneven(0.014, 0.5, seed), look: { color, wear: 0.08 + own.design.wear * 0.22 } }); return this;
   }
   /** Drawn once the wall stands. */
@@ -169,7 +169,7 @@ export function planter(b: Builder, w: number, color: number, flower = 0.35): vo
   b.sheet((u, v) => { const [z, y] = form(v); return [(u - 0.5) * w * (0.94 + 0.06 * (1 + y * 5)), y, z]; }, 2, 5, 0.02, { color, kind: 'terracotta', wear: 0.15, ghost: true });
   for (const s of [-1, 1]) b.at([s * w * 0.48, -0.1, 0], (s * Math.PI) / 2, () => b.slab([[-d, -0.1], [d, -0.1], [d, 0.12], [-d, 0.1]], 0.02, { color, kind: 'terracotta', ghost: true, bevel: 0.006 }));
   const n = Math.max(3, Math.round(w / 0.2));
-  foliage(b, Array.from({ length: n }, (_, k) => ({ at: [((k + 0.5) / n - 0.5) * w * 0.95, 0.04 + b.between(-0.02, 0.05), 0.03] as P3, r: b.between(0.12, 0.17) })), { leaf: 0.095, thick: 1.5, flower });
+  foliage(b, Array.from({ length: n }, (_, k) => ({ at: [((k + 0.5) / n - 0.5) * w * 0.95, 0.04 + b.between(-0.02, 0.05), 0.03] as P3, r: b.between(0.12, 0.17) })), { leaf: 0.105, thick: 1.0, flower });
   for (let k = 0; k < n; k++) { const x = b.between(-0.45, 0.45) * w; for (let j = 0; j < 4; j++) b.blade([x + 0.02 * j, 0.0 - j * 0.08, d + 0.03], b.between(-1, 1), -0.8, 0.1, 0.06, 0.6, HUE.leaf, HUE.young, 2); }
 }
 
@@ -357,7 +357,7 @@ export function clipped(b: Builder, h: number, r: number, box: number, balls = 1
   for (let k = 0; k < balls; k++) {
     const q = r * (1 - 0.28 * k), y = h + k * r * 1.45, burnt = b.random() * TAU, lumps = Array.from({ length: 6 }, (_, i) => ({ a: i * 2.4 + b.between(-0.3, 0.3), e: ((i + 0.5) / 6) * 2 - 1, s: b.between(0.5, 0.66) }));
     b.at([0, y, 0], 0, () => b.lathe(Array.from({ length: 6 }, (_, i): [number, number] => [q * 0.66 * Math.sin((i / 5) * Math.PI), -q * 0.64 * Math.cos((i / 5) * Math.PI)]), 9, { color: 0x55733a, kind: 'plain', ghost: true }));
-    for (const { a, e, s } of lumps) { const flat = Math.sqrt(1 - e * e), dry = Math.cos(a - burnt) > 0.55; foliage(b, [{ at: [Math.sin(a) * flat * q * 0.5, y + e * q * 0.48, Math.cos(a) * flat * q * 0.5], r: q * s }], { leaf: q * 0.55, thick: 1.9, low: dry ? 0x7a6430 : HUE.deep, high: dry ? 0xb0913f : 0x7f9f3e }); }
+    for (const { a, e, s } of lumps) { const flat = Math.sqrt(1 - e * e), dry = Math.cos(a - burnt) > 0.55; foliage(b, [{ at: [Math.sin(a) * flat * q * 0.5, y + e * q * 0.48, Math.cos(a) * flat * q * 0.5], r: q * s }], { leaf: q * 0.6, thick: 1.5, low: dry ? 0x7a6430 : HUE.deep, high: dry ? 0xb0913f : 0x7f9f3e }); }
   }
 }
 /** Four posts or six, beams across, canes; a creeper has taken it. Centred, `w` along x, on y = 0. */
