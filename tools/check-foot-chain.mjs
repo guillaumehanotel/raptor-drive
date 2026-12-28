@@ -301,7 +301,8 @@ async function fight(index) {
   // Around the trough, by the side he came from.
   if (side > 0) { await walk(ax + 3.6, az - 4.6, { near: 1.2, limit: 5000 }); await walk(ax - 2.4, az - 4.8, { near: 1.2, limit: 5000 }); } else await walk(ax - 5, az + (n.z > az ? 1.6 : -1), { near: 1.2, limit: 6000 });
   await walk(ax - 3.6, az - 0.4, { near: 0.8, limit: 6000 });
-  need(await until((one) => one.prompt === 'Rouvrir la pompe', 2500), 'la pompe n’est pas proposée'); await tap('KeyE');
+  // On a gamepad the same button runs: a short burst past the disc may have turned it already.
+  if (!need(await until((one) => one.pump || one.prompt === 'Rouvrir la pompe', 2500), 'la pompe n’est pas proposée').pump) await tap('KeyE');
   need(await until((one) => one.pump, 1500), 'la pompe ne s’ouvre pas'); mark('pompe rouverte'); await wait(3600);
   const before = (await read()).water;
   await walk(ax - 1.2, az + 2.2, { near: 0.6, run: false, limit: 2500 }); await wait(1500);

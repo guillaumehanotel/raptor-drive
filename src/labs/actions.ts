@@ -23,7 +23,7 @@ export interface Action {
 }
 
 const KEY = 'KeyE', BUTTON = 2; // X on a gamepad
-const RUN = { stick: 0.3, tap: 0.25 }; // X also runs: pressed with the stick pushed, only a short press acts (s)
+const RUN = { stick: 0.3, tap: 0.3 }; // X also runs: pressed with the stick pushed, only a short press acts (s)
 
 /** The contextual key: E, X on a gamepad (on foot), or the button that appears on a touch screen. */
 export class Actions {
