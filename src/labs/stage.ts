@@ -30,6 +30,10 @@ import { Orbit } from './orbit';
 
 export interface StageOptions {
   land: Land;
+  /** Another way to draw that land and to stand on it: a whole country does not come in one go. */
+  ground?(scene: THREE.Scene, world: RAPIER.World): LabGround;
+  /** m, what the camera sees, from there to there. */
+  lens?: [near: number, far: number];
   hour?: number;
   car?: Car;
   /** Where Pete, or his vehicle, appears. */
@@ -92,8 +96,8 @@ export class Stage implements Arena {
     const scene = new THREE.Scene(), fog = new THREE.Fog(0, 80, 600), size = options.shade ?? 70;
     scene.fog = fog;
     const daylight = new Daylight(scene, fog, renderer, options.hour ?? 16, { size, distance: size * 2.3 }), world = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 });
-    const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.2, 4000);
-    const ground = new LabGround(scene, world, options.land), terrain = ground as unknown as Terrain, spray = new Spray(scene, fog);
+    const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, ...(options.lens ?? [0.2, 4000]));
+    const ground = options.ground?.(scene, world) ?? new LabGround(scene, world, options.land), terrain = ground as unknown as Terrain, spray = new Spray(scene, fog);
     const start = options.start ?? { x: 0, z: 0 }, eye = { x: start.x, z: start.z };
     while (ground.follow(eye, 200) > 0) await new Promise((next) => setTimeout(next));
 
@@ -183,8 +187,8 @@ export class Stage implements Arena {
   }
 
   /** The vehicle at a place, at rest, Pete at the wheel or not as he is. */
-  place(x: number, z: number, heading = 0): void {
-    this.vehicle.deliver(x, z, heading, this.ground.height(x, z));
+  place(x: number, z: number, heading = 0, y = this.ground.height(x, z)): void {
+    this.vehicle.deliver(x, z, heading, y);
     this.vehicle.capture();
     this.vehicle.capture();
     this.vehicle.sync(1);
@@ -270,7 +274,7 @@ export class Stage implements Arena {
     // From above one looks down at the whole place: the haze starts farther.
     const reach = ground.viewDistance;
     fog.far = above ? reach * 3 : reach;
-    fog.near = above ? reach : Math.min(140, 0.25 * reach);
+    fog.near = above ? reach : ground.haze;
     const pixels = this.renderer.domElement.height;
     this.spray.aim(camera, pixels);
     this.spray.update(dt, camera, pixels, vehicle.body);

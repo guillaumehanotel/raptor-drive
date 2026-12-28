@@ -23,6 +23,8 @@ export interface Land {
   cell?: number;
   /** m, how far it is drawn. */
   sight?: number;
+  /** m, where the haze starts. A quarter of the sight by default, and no more than 140. */
+  haze?: number;
   /** Sizes of squares, each twice the one before: 4 by default. One more with each halving of `cell`. */
   levels?: number;
   /** How far the finest squares go, in times their half side: 1.6 by default. */
@@ -41,6 +43,7 @@ export class LabGround {
   readonly slicks = [];
   readonly loadedDistance: number;
   readonly viewDistance: number;
+  get haze(): number { return this.land.haze ?? Math.min(140, 0.25 * this.viewDistance); }
   readonly material: THREE.MeshLambertMaterial;
   /** Decks over the ground: bridges, floors one drives on. Asked by the wheels, which otherwise take the ground below for theirs. */
   readonly decks: ((x: number, z: number, y: number) => number | undefined)[] = [];
@@ -50,11 +53,11 @@ export class LabGround {
   private readonly biomes: Weights;
   private readonly cell: number;
 
-  constructor(private readonly scene: THREE.Scene, private readonly world: RAPIER.World, public land: Land) {
+  constructor(protected readonly scene: THREE.Scene, protected readonly world: RAPIER.World, public land: Land, material = groundMaterial()) {
     this.cell = land.cell ?? 2;
     this.loadedDistance = this.viewDistance = land.sight ?? 1600;
     this.biomes = pure(land.biome ?? 1);
-    this.material = groundMaterial();
+    this.material = material;
   }
 
   height(x: number, z: number): number { return this.land.height(x, z); }
