@@ -89,10 +89,10 @@ export class Harbour extends Ensemble {
     const row: THREE.Matrix4[] = [], huts: THREE.Matrix4[][] = [[], []], wayX = 0.93, wayZ = -0.37;
     for (let k = 0; k < 9; k++) { const x = 122 + wayX * 12 * k, z = -104 + wayZ * 12 * k; row.push(place(x, z, 0.38, 1, Math.max(0, harbourLand(x, z) - 1))); if (k > 2) huts[k & 1].push(place(x + (k % 3 ? 5.5 : -5.5) * 0.37, z + (k % 3 ? 5.5 : -5.5) * 0.93, 0.38 + between(-0.2, 0.2), between(0.95, 1.2), 0)); }
     const kinds: [string, THREE.Matrix4[]][] = [['crust-0', crusts[0]], ['crust-1', crusts[1]], ...boats.map((list, k): [string, THREE.Matrix4[]] => [`wreck-${k}`, list]), ...[0, 1, 2].map((k): [string, THREE.Matrix4[]] => [`low-${k}`, LOW_HOUSES.filter((_, n) => n % 3 === k).map(([x, z, yaw]) => place(x, z, yaw))]), ['pier', row], ['hut-0', huts[0]], ['hut-1', huts[1]]];
-    await Promise.all(kinds.map(async ([name, places]) => { if (!places.length) return; const models = await fetchAll(`harbour.${name}`); this.throng.add(models, places); if (/crust/.test(name)) this.throng.group.children.slice(-6).forEach((mesh) => { mesh.castShadow = false; }); if (!/crust|pier|hut/.test(name)) this.stop(models[1], places); }));
+    await Promise.all(kinds.map(async ([name, places]) => { if (!places.length) return; const models = await fetchAll(`harbour.${name}`); this.throng.add(models, places); if (/crust/.test(name)) this.throng.group.children.slice(-6).forEach((mesh) => { mesh.castShadow = false; }); if (!/crust|pier|hut/.test(name)) this.barrier(models[1], places); }));
   }
   /** What a throng shows, for who runs into it. */
-  private stop({ hull }: Packed, places: readonly THREE.Matrix4[]): void {
+  private barrier({ hull }: Packed, places: readonly THREE.Matrix4[]): void {
     if (!hull.index.length) return;
     const at = new THREE.Vector3(), turn = new THREE.Quaternion(), size = new THREE.Vector3();
     for (const place of places) { place.decompose(at, turn, size); this.world.createCollider(RAPIER.ColliderDesc.trimesh(hull.position.map((v) => v * size.x), Uint32Array.from(hull.index)).setTranslation(at.x, at.y, at.z).setRotation(turn)); }
@@ -101,7 +101,7 @@ export class Harbour extends Ensemble {
   private async walls(): Promise<void> {
     const places: THREE.Matrix4[] = [], put = (x: number, z: number, yaw: number) => { places.push(new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(UP, yaw), new THREE.Vector3(1, 1, 1))); };
     for (let z = 22; z < 64; z += 11.8) put(9.4 - (z > 40 ? -1.6 : 0), z, Math.PI / 2);
-    const models = await fetchAll('harbour.quay'); this.throng.add(models, places); this.stop(models[1], places);
+    const models = await fetchAll('harbour.quay'); this.throng.add(models, places); this.barrier(models[1], places);
   }
   private async lighthouse(): Promise<void> {
     const cos = Math.cos(LIGHT.yaw), sin = Math.sin(LIGHT.yaw), ax = 6.4, at = new THREE.Vector3(LIGHT.x + ax * cos, LIGHT.y + LIGHT.form.depth + LIGHT.form.sheer[0] * 0.55, LIGHT.z - ax * sin);
