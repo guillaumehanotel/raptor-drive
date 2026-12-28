@@ -1,0 +1,63 @@
+import * as THREE from 'three';
+import type { Mood } from '../architecture/material';
+import type { Packed } from '../architecture/clay/pack';
+import { Model } from '../architecture/model';
+
+/** m up to which each of the three models is drawn; the shadows only reach the first two. */
+const REACH = [34, 125, Infinity] as const, SHADED = 75;
+interface Kind { places: Float32Array; middle: THREE.Vector3; radius: number; levels: THREE.InstancedMesh[][] }
+const frustum = new THREE.Frustum(), view = new THREE.Matrix4(), ball = new THREE.Sphere();
+
+/** What a town has by the hundred: only what is before the eye is drawn, each copy with the model its distance asks for. */
+export class Throng {
+  readonly group = new THREE.Group();
+  private readonly kinds: Kind[] = [];
+  private readonly seen = new THREE.Matrix4();
+  triangles = 0;
+
+  constructor(private readonly mood: Mood, private readonly materials: { wall: THREE.Material; plant: THREE.Material }) {}
+
+  /** `models`: close, away, on the skyline. */
+  add(models: readonly Packed[], places: readonly THREE.Matrix4[]): void {
+    if (!places.length) return;
+    const list = new Float32Array(places.length * 16);
+    places.forEach((at, k) => at.toArray(list, k * 16));
+    let sphere = new THREE.Sphere();
+    const levels = models.map((packed, level) => (new Model(packed, this.mood, this.materials).group.children as THREE.Mesh[]).map((mesh, part) => {
+      if (!level && !part) sphere = mesh.geometry.boundingSphere!.clone();
+      const some = new THREE.InstancedMesh(mesh.geometry, mesh.material, places.length);
+      some.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      some.frustumCulled = false; some.count = 0; some.castShadow = level < 2; some.receiveShadow = true;
+      this.group.add(some);
+      return some;
+    }));
+    this.kinds.push({ places: list, middle: sphere.center, radius: sphere.radius * 1.15, levels });
+  }
+
+  /** Once per image; does nothing while the eye rests. */
+  update(camera: THREE.Camera): void {
+    view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    if (this.seen.equals(view)) return;
+    this.seen.copy(view);
+    frustum.setFromProjectionMatrix(view);
+    const eye = camera.position;
+    this.triangles = 0;
+    for (const { places, middle, radius, levels } of this.kinds) {
+      for (const parts of levels) for (const mesh of parts) mesh.count = 0;
+      for (let k = 0; k < places.length; k += 16) {
+        const x = places[k + 12], y = places[k + 13] + middle.y, z = places[k + 14], away = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
+        ball.center.set(x, y, z); ball.radius = radius;
+        if (away > SHADED && !frustum.intersectsSphere(ball)) continue;
+        const near = away - radius * 0.6, level = near < REACH[0] ? 0 : near < REACH[1] ? 1 : 2;
+        for (const mesh of levels[level]) { const to = mesh.instanceMatrix.array, at = mesh.count++ * 16; for (let c = 0; c < 16; c++) to[at + c] = places[k + c]; }
+      }
+      for (const parts of levels) for (const mesh of parts) {
+        const { instanceMatrix, count } = mesh;
+        mesh.visible = count > 0;
+        if (!count) continue;
+        instanceMatrix.clearUpdateRanges(); instanceMatrix.addUpdateRange(0, count * 16); instanceMatrix.needsUpdate = true;
+        this.triangles += (mesh.geometry.index!.count / 3) * count;
+      }
+    }
+  }
+}

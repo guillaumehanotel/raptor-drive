@@ -1,0 +1,95 @@
+import { Way } from '../architecture/street';
+import { fbm, smoothstep } from '../noise';
+
+/**
+ * THE STREET OF THE CLOCK, AS IT IS DRAWN BY HAND. Metres; x to the east, z to the south, the foot of the collector at
+ * the origin. `s` runs along the street, from the gate of the ring (0, in the north) to the tower; `off` is to its left,
+ * the east. The canal keeps to the right and comes down toward the gate.
+ */
+export const WAY = new Way([[-4, -250], [13, -216], [25, -178], [28, -140], [22, -102], [10, -66], [0, -33]]);
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** m from the axis: the two banks of the water, the road between the houses. */
+export const CANAL = { near: -3.4, far: -6.7, half: 1.65, axis: -5.05, deep: 1.35 } as const;
+/** Covered with iron plates, where the street is too narrow for it. */
+export const COVERED: readonly [number, number] = [9.2, 25.4];
+/** The branch that goes to the yard of the nets, under the hump bridge and beside the bakery. */
+export const BRANCH = { s0: 28.75, s1: 30.35, to: 13 } as const;
+export const BRIDGE = { s: 29.55, off: 2.35, long: 6.6, wide: 2.0, rise: 0.5 } as const;
+/** m along the street where the water falls by a step. */
+export const FALLS: readonly number[] = [45, 84, 116, 150];
+export const SQUARE = { s0: 64.5, s1: 82.5, deep: 27 } as const;
+
+/** A house: its file in houses/, where it starts, how far its front is from the axis; its width is in the file. */
+export interface Lot { id: string; side: 1 | -1; s: number; off: number; w: number; /** rad, turned from the line of the street. */ turn?: number; wear?: number }
+export const LOTS: readonly Lot[] = [
+  { id: 'gatehouse', side: 1, s: 0.4, off: 4.2, w: 9 }, { id: 'garage', side: 1, s: 9.4, off: 6.2, w: 13 }, { id: 'seamstress', side: 1, s: 22.4, off: 4.6, w: 6 },
+  { id: 'bakery', side: 1, s: 31, off: 4.7, w: 9.2 }, { id: 'weighhouse', side: 1, s: 40.6, off: 5.9, w: 8 }, { id: 'post', side: 1, s: 52.8, off: 4.7, w: 10 },
+  { id: 'four-floors', side: 1, s: 63, off: 4.3, w: 7 }, { id: 'tavern', side: 1, s: 70.2, off: 5.4, w: 12 }, { id: 'company', side: 1, s: 82.6, off: 8.6, w: 18 },
+  { id: 'workshop', side: 1, s: 101, off: 5.2, w: 9 }, { id: 'notary', side: 1, s: 110.4, off: 6.4, w: 12 },
+  { id: 'cistern-house', side: -1, s: 0.2, off: 5.6, w: 9 }, { id: 'barber', side: -1, s: 9.4, off: 4.1, w: 9 }, { id: 'soils', side: -1, s: 18.5, off: 4.5, w: 8 },
+  { id: 'repose', side: -1, s: 27, off: 8.6, w: 16 }, { id: 'nursery', side: -1, s: 43.4, off: 7.6, w: 14 }, { id: 'pot-house', side: -1, s: 57, off: 7.9, w: 7.4 },
+  { id: 'baths', side: -1, s: 65.6, off: 27, w: 16 }, { id: 'market', side: -1, s: 83.4, off: 8.2, w: 20 }, { id: 'hotel', side: -1, s: 103.8, off: 7.7, w: 12 },
+];
+
+/** The dome the whole town is built on: water has to flow outwards. The rest of the canton knows it too. */
+export const dome = (r: number): number => 13 * (1 - smoothstep(30, 760, r));
+/** m the street climbs between the gate and the steps of the tower. */
+const climb = (s: number): number => 7.5 * smoothstep(-10, 215, s);
+export const streetLevel = (s: number): number => { const { x, z } = WAY.at(s); return dome(Math.hypot(x, z)) + climb(Math.max(0, s)); };
+/** The hill inside the ring, in broad terraces: the street is dug in it. */
+const hill = (r: number): number => { const t = 1 - smoothstep(66, 236, r), k = t * 4, step = Math.floor(k) + smoothstep(0.47, 0.53, k - Math.floor(k)); return 16 * lerp(t, step / 4, 0.82); };
+/** m from the tower: where one terrace of the hill gives way to the next, held by a wall. */
+export const HOLDS: readonly number[] = [0.125, 0.375, 0.625, 0.875].map((t) => { let r = 66; while (1 - smoothstep(66, 236, r) > t) r += 0.25; return r; });
+
+/** Water of the canal at `s`: it runs with the street, a little less steep, and catches up at each fall. */
+export function waterLevel(s: number): number {
+  let from = -30, to: number = FALLS[0];
+  for (let k = 0; k < FALLS.length; k++) if (s >= FALLS[k]) { from = FALLS[k]; to = FALLS[k + 1] ?? FALLS[k] + 40; }
+  return streetLevel(s) - 0.3 - 0.55 * Math.min(1, Math.max(0, (s - from) / (to - from)));
+}
+
+/** Where the front of a house is, in the frame of the town. */
+export interface Seat { x: number; y: number; z: number; yaw: number; s0: number; s1: number }
+export function seat({ side, s, off, w, turn = 0 }: Lot): Seat {
+  const [x0, z0] = WAY.beside(s, side * off);
+  let to = s + w * 0.6;
+  while (to < WAY.length && Math.hypot(WAY.beside(to, side * off)[0] - x0, WAY.beside(to, side * off)[1] - z0) < w) to += 0.05;
+  const [x1, z1] = WAY.beside(to, side * off), long = Math.hypot(x1 - x0, z1 - z0) || 1, fx = (x1 - x0) / long, fz = (z1 - z0) / long;
+  return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, y: streetLevel((s + to) / 2) + 0.04, yaw: (side > 0 ? Math.atan2(-fz, fx) : Math.atan2(fz, -fx)) + turn, s0: s, s1: to };
+}
+export const SEATS: ReadonlyMap<string, Seat & Lot> = new Map(LOTS.map((lot) => [lot.id, { ...lot, ...seat(lot) }]));
+
+/** The paving: the street, then flat before each house at the height of its threshold. */
+export function floorLevel(s: number, off: number): number {
+  let y = streetLevel(s);
+  for (const one of SEATS.values()) {
+    if (Math.sign(off) !== one.side || s < one.s0 - 0.8 || s > one.s1 + 0.8) continue;
+    const near = smoothstep(one.off - 1.7, one.off - 0.2, Math.abs(off)) * smoothstep(one.s0 - 0.8, one.s0 + 0.2, s) * (1 - smoothstep(one.s1 - 0.2, one.s1 + 0.8, s));
+    y = lerp(y, one.y - 0.04, near);
+  }
+  return y;
+}
+
+/** The land under the town, within the ring road. The paving and the houses cover the trench of the street. */
+export function townLand(x: number, z: number): number {
+  const r = Math.hypot(x, z), base = dome(r);
+  if (r > 262) return base;
+  const free = base + hill(r), near = z < -26 && Math.abs(x) < 90 ? WAY.locate(x, z, 60) : null;
+  if (!near) return free;
+  const { s, off } = near, level = streetLevel(s), square = s > SQUARE.s0 - 6 && s < SQUARE.s1 + 6 && off < 0, side = Math.abs(off), y = lerp(level, free, smoothstep(square ? 40 : 19, square ? 58 : 44, side));
+  return y - 2.4 * (1 - smoothstep(square ? 28 : 11.5, square ? 31 : 13.5, side)) * smoothstep(-6, 0, s);
+}
+
+/** What the water does to the earth: gardens on the hill, fields around the ring, thinner and thinner. Linear colour, then its share. */
+export function soil(x: number, z: number): [r: number, g: number, b: number, share: number] | null {
+  const r = Math.hypot(x, z);
+  if (r > 1000 || r < 30) return null;
+  const near = z < -26 && Math.abs(x) < 60 ? WAY.locate(x, z, 40) : null;
+  if (near && Math.abs(near.off) < 15) return [0.4, 0.26, 0.16, 0.5];
+  const a = Math.atan2(x, z), wet = r < 262 ? 0.75 : 0.72 * (1 - smoothstep(300, 960, r)), patch = fbm(x * 0.021, z * 0.021, 3, 5), fine = fbm(x * 0.16, z * 0.16, 2, 8), lane = Math.abs(Math.sin(a * 11)) < 0.06 || Math.abs(((r + 8) % 44) - 22) < 1.7;
+  if (lane && r < 520) return [0.47, 0.31, 0.19, 0.75];
+  const grown = smoothstep(-0.28, 0.12, patch + fine * 0.35);
+  if (patch > 0.12 && r > 262) { const row = Math.sin((x * Math.cos(Math.floor(a * 6)) + z * Math.sin(Math.floor(a * 6))) * 1.9); return [0.17 + 0.05 * row, 0.2 + 0.05 * row, 0.05, wet]; }
+  return [0.2 + 0.07 * fine, 0.2 + 0.05 * fine, 0.065, wet * grown];
+}

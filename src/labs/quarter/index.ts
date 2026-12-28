@@ -12,6 +12,7 @@ import { Panel, asked, askedNumber } from '../ui';
 
 /** One house alone on its piece of street: to be worked on, and looked at from where a player stands. */
 export async function open(): Promise<void> {
+  if (asked('house', 'street') === 'street') return (await import('./street')).openStreet();
   const mode = asked('mode', 'orbit') as Mode, hour = askedNumber('hour', 15.75), names = Object.keys(HOUSES), wanted = asked('house', 'bakery');
   let id = names.includes(wanted) ? wanted : names[0];
   // The front looks to the west-south-west: in the sun all afternoon, as the left side of the street of the Clock.
