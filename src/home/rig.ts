@@ -47,6 +47,7 @@ export class Rig {
   private readonly plain: { power: number; topSpeed: number; sandDrag: number; mudDrag: number; mudGrip: number; climbSlope: number };
   private readonly wheels: THREE.Object3D[] = [];
   private readonly bare: THREE.Vector3[] = [];
+  private readonly beams: { light: THREE.SpotLight; reach: number; angle: number; decay: number }[] = [];
   private readonly hung = new THREE.Group();
   private sway = 0;
   private swing = 0;
@@ -62,6 +63,7 @@ export class Rig {
     const self = new Rig(home, vehicle, store);
     self.paintable();
     for (const name of ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR']) { const wheel = vehicle.body.getObjectByName(name); if (wheel) { self.wheels.push(wheel); self.bare.push(wheel.scale.clone()); } }
+    vehicle.body.traverse((o) => { if (o instanceof THREE.SpotLight) self.beams.push({ light: o, reach: o.distance, angle: o.angle, decay: o.decay }); });
     const load = async (name: string) => { const group = await home.piece(name); group.traverse((o) => { o.castShadow = !/charm/.test(name); }); self.models.set(name, group); };
     await Promise.all([...Object.values(PIECES).flatMap(({ idle }, k) => [Object.keys(PIECES)[k], ...(idle ? [idle] : [])]), ...Object.keys(CHARMS).map((id) => `charm-${id}`)].map(load));
     self.hung.position.set(...MIRROR); vehicle.shell.add(self.hung);
@@ -89,6 +91,8 @@ export class Rig {
       if (!worn || !on) { const [at, yaw, pitch, roll] = rest; this.home.group.add(waits); this.home.lay(waits, at, yaw, pitch, roll); waits.visible = !worn; }
     }
     for (const id of Object.keys(CHARMS) as CharmId[]) { const model = this.models.get(`charm-${id}`)!; if (this.outfit.charm === id) { this.hung.add(model); model.position.set(0, 0, 0); model.rotation.set(0, 0, 0); } else { this.home.group.add(model); this.home.lay(model, CHARMS[id].at, Math.PI); } }
+    // Four more headlights: the same beam, wider and farther, not one light more to draw.
+    const bright = this.has('lamps'); for (const { light, reach, angle, decay } of this.beams) { light.distance = reach * (bright ? 1.55 : 1); light.angle = Math.min(1.2, angle * (bright ? 1.3 : 1)); light.decay = decay * (bright ? 0.88 : 1); }
     // Broad tyres float on sand and mud and cost speed on a road; the engine gives it back.
     const broad = this.has('tyres'), strong = this.has('engine');
     this.wheels.forEach((wheel, k) => wheel.scale.copy(this.bare[k]).multiply(broad ? BROAD : ONE));

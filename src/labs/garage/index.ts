@@ -11,7 +11,9 @@ import { asked, askedNumber, Panel } from '../ui';
 type Spot = [x: number, y: number, z: number];
 /** Places to look from: the eye, over the ground there, and the point it looks at. `truck`: where it stands in that picture. */
 export const VIEWS: Record<string, { name: string; at: Spot; to: Spot; truck?: Spot }> = {
-  road: { name: 'Depuis la route', at: [1.6, 1.4, 20.2], to: [-0.4, 3.0, -1], truck: [-2.7, 0, 6.6] },
+  road: { name: 'Depuis la route', at: [2.9, 1.15, 17.0], to: [-0.95, 2.65, -1], truck: [-4.4, 0, 6.8] },
+  post: { name: 'La boîte aux lettres', at: [-7.3, 1.3, 15.4], to: [1.3, 2.5, -1], truck: [3.4, 0, 8.2] },
+  back: { name: 'Derrière', at: [-6.2, 1.6, -17.5], to: [0.9, 2.2, -9], truck: [4.7, 0, 7.4] },
   face: { name: 'De face', at: [0.9, 1.25, 12.4], to: [0.1, 3.45, 0], truck: [-5.6, 0, 6.2] },
   dusk: { name: 'La cour', at: [6.2, 1.2, 13.6], to: [-0.7, 3.2, -1.5], truck: [-4.6, 0, 6.6] },
   far: { name: 'De loin', at: [-20, 2.6, 25], to: [0, 4.0, -3], truck: [4.7, 0, 7.4] },

@@ -1,9 +1,9 @@
 import { stone } from '../architecture/clay/masonry';
 import { box, carve, cylinder, ellipsoid, fuse, prism, rect } from '../architecture/clay/sdf';
 import { bent, curve, disc, rectangle, type Builder, type Look, type P2, type P3 } from '../architecture/mesh';
-import { crate, HUE, main, timber, valve } from '../quarter/fittings';
+import { crate, foliage, HUE, main, timber, valve } from '../quarter/fittings';
 import { cup, drum, lerp, log, rim, TAU, tyre } from '../quarter/parts-a';
-import { cushion } from '../quarter/parts-b';
+import { bench, cushion } from '../quarter/parts-b';
 import { envelope } from '../quarter/parts-C';
 import { cloth, metal, paint, TONE, wood } from './iron';
 import { agave, bank, garden, grass, lowWall, pebble, seated, skirt } from './ground';
@@ -18,7 +18,7 @@ export const TRENCH: [P2, P2] = [[4.42, 1.42], [5.72, 4.3]];
 /** Foot of the pole of the washing line, and of the tree. */
 export const LINE = { x: -10.4, z: 0.6 } as const, TREE = { x: 11.0, z: 0.4 } as const;
 
-export function yard(b: Builder): void { pump(b); tank(b); seat(b); wreck(b); post(b); border(b); line(b); edges(b); things(b); }
+export function yard(b: Builder): void { pump(b); tank(b); seat(b); wreck(b); post(b); border(b); line(b); edges(b); things(b); behind(b); }
 
 /** A pump of the old kind: its glass top is a bud, its handle is worn to the metal. */
 function pump(b: Builder): void {
@@ -108,7 +108,7 @@ function edges(b: Builder): void {
   for (const [x, z, s] of [[-3.9, 14.6, 1.0], [-5.95, 15.1, 0.7], [4.65, 14.35, 0.85], [6.15, 14.95, 0.6], [-14.1, 8.1, 1.0], [14.5, 3.3, 1.0], [-8.4, 11.6, 0.7], [9.1, 11.6, 0.75]] as const) agave(b, x, z, s);
   for (const [x, z] of [[-4.3, 15.9], [-5.7, 15.6], [-3.1, 15.0], [5.9, 15.4], [4.0, 14.7], [-15, 5.9], [14.4, 1.4], [15.9, 5.6]] as const) grass(b, x, z, b.far ? 12 : 34, 0.3, 0.62);
   // What the wind has pushed against them.
-  bank(b, -11, 12.75, 0.06, 5.5, 1.7, 0.3, { crest: 0.12 }); bank(b, 11.4, 12.2, -0.1, 5.0, 1.8, 0.3, { crest: 0.12 }); bank(b, 11.2, -7.2, 0.9, 5.2, 2.6, 0.42, { crest: 0.32 }); bank(b, -11.6, -6.0, 1.2, 5.6, 2.8, 0.45, { crest: 0.3 });
+  bank(b, -11, 12.75, 0.06, 5.5, 1.7, 0.3, { crest: 0.12 }); bank(b, 11.4, 12.2, -0.1, 5.0, 1.8, 0.3, { crest: 0.12 }); bank(b, -11.6, -6.0, 1.2, 5.6, 2.8, 0.45, { crest: 0.3 });
   garden(b);
 }
 /** Old tyres set in the sand on each side of the way in, white by the hand of somebody who drives at night. */
@@ -149,6 +149,28 @@ function things(b: Builder): void {
   for (const [a, up, out] of LIMBS) b.tube(limb(a, up, out), (t) => 0.13 * (1 - 0.75 * t), 7, { ...bark, ghost: true });
   for (let k = 0; k < 5; k++) { const a = k * 1.25; b.tube(curve([[x, 0.6, z], [x + Math.sin(a) * 0.38, 0.17, z + Math.cos(a) * 0.38], [x + Math.sin(a) * 1.05, -0.05, z + Math.cos(a) * 1.05]], 8), (t) => 0.17 * (1 - 0.55 * t), 8, { ...bark, ghost: true }); }
   skirt(b, x, z, 0.3, 0.17, 1.0);
+}
+/** Behind, where only he goes: iron sorted by length, a bench which looks at the end of the day, what the tank spills. */
+function behind(b: Builder): void {
+  const back = -HALL.d, ground = (x: number, z: number) => homeLand(x, z);
+  b.at([-3.0, ground(-3.0, back - 0.95), back - 0.95], Math.PI - 0.12, () => { bench(b, 1.7, 0.42, 0.42); b.at([0.35, 0.43, 0], 0.2, () => cushion(b, 0.42, 0.36, 0.08, 0xd9a441, 0xd9a441)); b.at([-0.45, 0.42, 0.02], 0, () => cup(b, 0.045, TONE.red)); });
+  b.at([0.55, 0, back - 0.55], Math.PI, () => {
+    for (const x of [-1.25, 1.25]) { log(b, [x, -0.3, 0.05], [x, 1.75, 0.02], 0.06, 0.05, { ...wood(0x7a5a42, 0.3), ghost: false }); log(b, [x, 0.42, 0.02], [x, 0.36, 0.62], 0.045, 0.04, wood(0x7a5a42)); }
+    for (const y of [0.5, 1.55]) log(b, [-1.4, y, 0.06], [1.4, y + 0.03, 0.06], 0.045, 0.045, wood(0x8a6545));
+    // Pipes and rails, from the shortest; a gap where one has served.
+    for (let k = 0; k < 15; k++) { if (k === 9) continue; const x = -1.12 + k * 0.105, tall = 1.15 + k * 0.075 + b.between(-0.05, 0.05); b.tube([[x, 0.0, 0.42 + b.between(-0.05, 0.05)], [x + b.between(-0.03, 0.03), tall, 0.13]], b.between(0.022, 0.042), 8, metal(b.pick([0x8f8a80, 0xa3623c, 0x7fa39a, 0x574a42, 0xb0703c]), 0.35)); }
+    for (const [x, y, r, c] of [[0.78, 1.12, 0.21, 0xd9b878], [1.12, 0.78, 0.2, 0xb0432e]] as const) b.at([x, y, 0.13], 0, () => rim(b, r, 0.1, c), Math.PI / 2);
+    b.at([0.85, 0.0, 0.52], 0.1, () => b.slab([[-0.5, 0], [0.42, 0], [0.46, 0.5], [0.2, 0.66], [-0.36, 0.62], [-0.52, 0.4]], 0.02, { ...metal(0x7fa39a, 0.4), bevel: 0.006, soft: true }), -0.24);
+    b.at([0.5, 0.0, 0.68], -0.05, () => b.slab([[-0.3, 0], [0.34, 0], [0.3, 0.44], [-0.27, 0.48]], 0.016, { ...metal(0xb0432e, 0.45), bevel: 0.006 }), -0.3);
+  });
+  b.at([-1.75, ground(-1.75, back - 1.0), back - 1.0], 0.3, () => crate(b, 0.6, 0.45, 0.32, () => { for (let k = 0; k < 6; k++) b.at([b.between(-0.18, 0.18), 0.03 * k, b.between(-0.1, 0.1)], k, () => b.lathe([[0.07, 0], [0.07, 0.03], [0.04, 0.03], [0.04, 0]], 9, metal(b.pick([0x8f8a80, 0xa3623c, HUE.brass])))); }));
+  // The tank is never quite tight. He has put stones round what comes out of it.
+  b.tube(bent([[5.75, 2.35, -11.7], [5.55, 1.5, -12.0], [4.7, 0.95, -12.15], [4.35, 0.55, -12.15]], 0.12), 0.035, 7, metal(0x5fa893));
+  const plot = { x: 3.4, z: -12.2, a: 1.45, c: 0.8 };
+  b.sheet((u, v) => { const a = (1 - u) * TAU, r = v, x = plot.x + Math.sin(a) * r * plot.a, z = plot.z + Math.cos(a) * r * plot.c; return [x, ground(x, z) + 0.07 * (1 - r ** 4) + 0.012, z]; }, 28, 5, 0.03, { color: 0x6a4430, kind: 'sand', wear: 0, ghost: true });
+  for (let k = 0; k < 20; k++) { const a = (k / 20) * TAU, x = plot.x + Math.sin(a) * (plot.a + 0.08), z = plot.z + Math.cos(a) * (plot.c + 0.08); b.at([x, ground(x, z) - 0.07, z], a + b.between(-0.2, 0.2), () => stone(b, b.between(0.32, 0.44), b.between(0.2, 0.28), 0.2, { color: b.pick([0xd3b083, 0xc79c6c, 0xb5764f]), kind: 'stone', wear: 0 }, {}, { cell: 0.075, error: 0.012 })); }
+  for (const [x, z, k] of [[2.4, -12.25, 0.62], [3.05, -11.95, 0.8], [3.7, -12.4, 0.7], [4.35, -12.05, 0.55]] as const) agave(b, x, z, k, 0x4f7a4a, 0x9cc47a);
+  foliage(b, [{ at: [2.75, 0.24, -12.55], r: 0.3 }, { at: [3.4, 0.24, -11.75], r: 0.3 }, { at: [4.0, 0.22, -12.6], r: 0.3 }], { leaf: 0.13, low: 0x3f6a35, high: 0x86a94c, flower: 0.12, tints: [0xe0a040, 0xd8587e, 0xf0d9a0] });
 }
 export const LIMBS: [turn: number, up: number, out: number][] = [[4.4, 1.3, 1.9], [5.6, 1.8, 1.2], [0.7, 1.4, 1.5], [2.3, 1.6, 1.4], [3.4, 1.0, 1.9], [1.5, 0.9, 1.9]];
 export const limb = (a: number, up: number, out: number): P3[] => { const { x, z } = TREE, from: P3 = [x - 0.88, 2.8, z - 0.15]; return curve([from, [from[0] + Math.sin(a) * out * 0.5, from[1] + up * 0.6, from[2] + Math.cos(a) * out * 0.5], [from[0] + Math.sin(a) * out, from[1] + up, from[2] + Math.cos(a) * out]], 9); };

@@ -107,7 +107,9 @@ export function outWake(b: Builder): void {
 /** A round lamp of enamel, hung. */
 function lamp(b: Builder, [x, y, z]: P3, drop: number, size: number, level: number, reach: number): void { b.at([x, y, z], 0, () => lantern(b, drop, size, level, reach)); }
 /** The tree has leaves; behind the caravan, a bush. */
-function leaves(b: Builder): void { for (const line of LIMBS.map((one) => limb(...one))) { const end = line[line.length - 1], mid = line[Math.floor(line.length * 0.6)]; foliage(b, [{ at: end, r: 0.75 }, { at: [end[0] + 0.35, end[1] - 0.2, end[2] - 0.3], r: 0.5 }, { at: [mid[0], mid[1] + 0.25, mid[2]], r: 0.5 }], { leaf: 0.21, thick: 0.75, low: 0x6f8a3a, high: 0xb0b352 }); } }
+function leaves(b: Builder): void { for (const line of LIMBS.map((one) => limb(...one))) { const end = line[line.length - 1], mid = line[Math.floor(line.length * 0.6)]; const top = [{ at: end, r: 0.78 }, { at: [end[0] + 0.4, end[1] - 0.16, end[2] - 0.32] as P3, r: 0.56 }, { at: [end[0] - 0.36, end[1] - 0.06, end[2] + 0.34] as P3, r: 0.52 }, { at: [mid[0], mid[1] + 0.3, mid[2]] as P3, r: 0.52 }];
+  // Small leaves, in number; the heart of each mass is dark.
+  foliage(b, top.map(({ at, r }) => ({ at: [at[0], at[1] - 0.1, at[2]] as P3, r: r * 0.62 })), { leaf: 0.17, thick: 1.0, low: 0x33491f, high: 0x55702c }); foliage(b, top, { leaf: 0.125, thick: 1.5, low: 0x64853a, high: 0xb7b95a }); } }
 /** Flowers at the foot of the wall, in number. */
 function crown(b: Builder, k: number): void { for (const [x, z] of [[-3.5, 0.62], [-3.75, 0.4], [3.75, 0.5]] as const) b.at([x, 0, z], x, () => sunflower(b, 1.1 + 0.25 * k, 0.2, -x * 0.1)); }
 

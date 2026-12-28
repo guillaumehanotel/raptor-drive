@@ -1,7 +1,8 @@
+import * as THREE from 'three';
 import { adobeShape, archway, buttress, ground, painted, rect, round, tinted } from '../architecture/clay/masonry';
 import { box, capsule, carve, cylinder, ellipsoid, fuse, meet, prism, rule, type Shape } from '../architecture/clay/sdf';
 import { bent, curve, rectangle, type Builder, type Look, type P2, type P3 } from '../architecture/mesh';
-import { fbm } from '../noise';
+import { fbm, smoothstep } from '../noise';
 import { awning, HUE, lantern, pot, sash, shelf, sill, timber } from '../quarter/fittings';
 import { chain, cup, deck, kettle, lerp, log, rim, TAU, throwOver, tyre } from '../quarter/parts-a';
 import { cushion } from '../quarter/parts-b';
@@ -42,9 +43,15 @@ export function walls(b: Builder): void {
     { in: carve(0, scars!, room), look: { color: 0xb77a50, kind: 'brick' } }, { in: room, look: plain(TONE.room) }, { in: halves, look: plain(0xeadbb9) }, { in: grease(0.16), look: plain(0xe0cba2) }, { in: grease(0), look: plain(0xcfb489) }, { in: hung, look: plain(0xfaf0d8) }, { in: low, look: plain(TONE.dado) },
     { in: tools!.grow(0.01), look: { color: 0xc98f63, wear: 0.12 } }, { in: tears, look: { color: 0xb8855a, wear: 0.2 } }, { in: band, look: { color: TONE.red, wear: 0.2 } }, { in: painted(0.26, 7), look: { color: 0xc89c6c, wear: 0.3 } },
   ] });
-  // The floor: earth beaten with oil, and what every truck has left on it.
-  const oil = (grow: number): Shape => rule((x, _, z) => (Math.min(Math.hypot((x - 0.3) * 1.2, z + 4.4) - 0.55 - 0.18 * Math.sin(x * 5 + z), Math.hypot(x + 0.6, z + 2.6) - 0.26, Math.hypot(x - 0.75, z + 2.2) - 0.16, Math.hypot(x - 2.7, (z + 4.9) * 0.8) - 0.36) - grow + 0.05 * Math.sin(x * 9 + z * 4)) * 0.6, [-4, -1, -10, 4, 1, 0], 1.5), tracks = (wide: number): Shape => rule((x, _, z) => Math.abs(Math.abs(x - 0.15) - 0.78) - wide + 0.05 * Math.sin(z * 3), [-4, -1, -10, 4, 1, 0], 1.2);
-  b.clay(box(W - T + 0.1, 0.7, D - T + 0.1, 0.06).at(0, F - 0.7, -D / 2).uneven(0.014, 1.1, 4, 2), { color: 0xc9ab80, kind: 'sand', wear: 0 }, { cell: 0.1, error: 0.006, floor: -0.5, zones: [{ in: tracks(0.2), look: { color: 0xbe9f75, kind: 'sand', wear: 0 } }, { in: tracks(0.1), look: { color: 0xb3946b, kind: 'sand', wear: 0 } }, ...([[0.2, 0xb4966e], [0.1, 0x9a7c5b], [0, 0x7d6249], [-0.12, 0x5f4937]] as const).map(([grow, color]) => ({ in: oil(grow), look: { color, kind: 'sand' as const, wear: 0 } }))] });
+  // The floor: flagstones, darker where oil has run, paler where nobody walks, and the two ways of the wheels.
+  b.clay(box(W - T + 0.1, 0.7, D - T + 0.1, 0.06).at(0, F - 0.72, -D / 2), { color: 0x9a7c5b, kind: 'sand', wear: 0 }, { cell: 0.2, error: 0.01, floor: -0.5 });
+  const fw = W - T + 0.1, base = new THREE.Color(0xbfa27a), pale = new THREE.Color(0xd3b98f), oil = new THREE.Color(0x4a3a2e), tone = new THREE.Color();
+  const flag = (x: number, z: number): number => {
+    const n = fbm(x * 0.7, z * 0.7, 3, 41), edge = Math.min(fw / 2 - Math.abs(x), -z, z + D), wheel = Math.exp(-(((Math.abs(x - 0.15) - 0.78) / 0.24) ** 2)) * smoothstep(-6.6, -5.2, z), wob = 0.28 * fbm(x * 2.2, z * 2.2, 2, 11);
+    let dark = 0; for (const [sx, sz, r, k] of [[0.3, -4.4, 0.72, 0.9], [-0.6, -2.6, 0.3, 0.75], [0.75, -2.2, 0.2, 0.7], [2.7, -4.9, 0.42, 0.7], [2.35, -2.6, 0.6, 0.4], [0.1, -3.4, 1.5, 0.22]] as const) dark = Math.max(dark, k * (1 - smoothstep(0.3, 1.2, Math.hypot(x - sx, z - sz) / r + wob)));
+    tone.copy(base).lerp(pale, 0.7 * smoothstep(0.75, 0.1, edge)).multiplyScalar((1 + 0.22 * n) * (1 - 0.2 * wheel)); return tone.lerp(oil, dark).getHex();
+  };
+  b.sheet((u, v) => { const x = (0.5 - u) * fw, z = lerp(-D + T / 2, 0, v); return [x, F + 0.012 * fbm(x * 0.8, z * 0.8, 2, 4), z]; }, 60, 72, 0.01, { color: 0xbfa27a, kind: 'paving', wear: 0.1, ghost: true }, undefined, (u, v) => flag((0.5 - u) * fw, lerp(-D + T / 2, 0, v)));
   // The sill of the door: a sleeper of the old line, hollowed by the wheels.
   timber(b, [-DOOR.w / 2 - 0.1, 0.0, 0.06], [DOOR.w / 2 + 0.1, 0.0, 0.1], 0.34, 0.16, { color: 0x6b4a34, kind: 'wood', wear: 0.35 });
   b.at([side - 0.3, PANE.side.y, PANE.side.z], Math.PI / 2, () => { sash(b, PANE.side.w, PANE.side.h, { bars: [3, 2], lit: 0.7, frame: TONE.sage }); b.at([0, -0.02, 0.32], 0, () => sill(b, PANE.side.w, 0.34)); });
@@ -102,9 +109,9 @@ export function gate(b: Builder): void {
 /** Three straws of the same field: the hat is sewn from one plait, wound from the crown to the rim. */
 const STRAW = [0xe2bf7c, 0xd6ae66, 0xcaa056] as const;
 /** One turn of the plait between two circles of `on`. */
-function plait(b: Builder, on: (turn: number, v: number, lift: number) => P3, count: number, ring: number, puff: number): void {
+function plait(b: Builder, on: (turn: number, v: number, lift: number) => P3, count: number, ring: number, puff: number, turned = false): void {
   const tone = tinted(b, STRAW[(ring * 2) % 3], 0.05), deep = tinted(b, [0xb88c49, 0xc0954f, 0xa97f40][ring % 3], 0.05), n = b.far ? Math.round(count / 3) : count, seam = b.random();
-  b.sheet((u, v) => on((u + seam) * TAU, v, puff * Math.sin(Math.PI * Math.min(1, v * 1.08)) ** 0.7 + (b.far ? 0 : 0.012 * Math.cos((u * count + v * 0.5) * TAU))), n * 2, 2, 0.02, { color: tone, kind: 'straw', wear: 0 }, { color: 0xa67a40, kind: 'straw', wear: 0 }, (u, v) => (Math.round(u * n * 2 + (v > 0.4 && v < 0.6 ? 1 : 0)) % 2 ? tone : deep));
+  b.sheet((u, v) => on(((turned ? 1 - u : u) + seam) * TAU, v, puff * Math.sin(Math.PI * Math.min(1, v * 1.08)) ** 0.7 + (b.far ? 0 : 0.012 * Math.cos((u * count + v * 0.5) * TAU))), n * 2, 2, 0.02, { color: tone, kind: 'straw', wear: 0 }, { color: turned ? 0xb98c4c : 0xddb870, kind: 'straw', wear: 0 }, (u, v) => (Math.round(u * n * 2 + (v > 0.4 && v < 0.6 ? 1 : 0)) % 2 ? tone : deep));
 }
 /** The great hat: brim, band, crown. What rains on it is not lost. */
 export function hat(b: Builder): void {
@@ -112,7 +119,7 @@ export function hat(b: Builder): void {
   for (let k = 0; k < rings; k++) { const q0 = lerp(0.4, 0.985, k / rings), q1 = lerp(0.4, 0.985, (k + 1.12) / rings); plait(b, (turn, v, lift) => at(turn, lerp(q0, q1, v), lift + 0.012 * (rings - k) * 0.1), Math.round(26 + 42 * q0), k, 0.045); }
   // Its rim, bound round a pipe: it drinks the dew and gives it to the tank.
   b.tube(Array.from({ length: 73 }, (_, k) => at((k / 72) * TAU, 1, 0.02)), 0.1, 9, { color: 0xc4984f, kind: 'straw', wear: 0 }, false);
-  for (let k = 0; k < 72; k++) { const a = (k / 72) * TAU; b.tube(Array.from({ length: 7 }, (_, n) => { const q = (n / 6) * TAU, p = at(a + 0.012 * Math.sin(q), 1 + 0.0185 * Math.cos(q), 0.02 + 0.112 * Math.sin(q)); return p; }), 0.016, 4, { color: k % 2 ? 0x9c7436 : TONE.red, kind: 'straw', ghost: true, fine: true }, false); }
+  for (let k = 0; k < 72; k++) { const a = (k / 72) * TAU; b.tube(Array.from({ length: 9 }, (_, n) => { const q = (n / 8) * TAU, p = at(a + 0.012 * Math.sin(q), 1, 0.02 + 0.103 * Math.sin(q)), out = 0.103 * Math.cos(q); return [p[0] + Math.sin(a) * out, p[1], p[2] + Math.cos(a) * out] as P3; }), 0.017, 4, { color: k % 2 ? 0x9c7436 : TONE.red, kind: 'straw', ghost: true, fine: true }, false); }
   // One red thread holds the whole; it stops where he has mended.
   b.tube(Array.from({ length: 97 }, (_, k) => at(0.86 + (k / 96) * (TAU - 0.5), 0.9 + 0.012 * (k % 2), 0.06 + 0.012 * (k % 2))), 0.026, 5, cloth(TONE.red, 0));
   // What the wind has torn: sheets of iron, from trucks, nailed over.
@@ -124,8 +131,8 @@ export function hat(b: Builder): void {
   for (let k = 0; k < 46; k++) { const a = b.random() * TAU, p = at(a, 1.012, b.between(-0.06, 0.06)), long = b.between(0.1, 0.3); b.tube([p, [p[0] + Math.sin(a + b.between(-0.7, 0.7)) * long, p[1] + b.between(-0.14, 0.06), p[2] + Math.cos(a + b.between(-0.7, 0.7)) * long]], 0.008, 3, { color: 0xd9b26a, kind: 'straw', ghost: true, fine: true }); }
   // The crown: the same plait below and above; between, panes of old trucks behind its ribs.
   const col = 12;
-  for (let k = 0; k < 3; k++) plait(b, (turn, v, lift) => crown(turn, lerp(0.21, -0.02, (k + v * 1.1) / 3), lift), 26, k, 0.03);
-  for (let k = 0; k < 7; k++) { const u0 = lerp(0.995, 0.585, k / 7), u1 = lerp(0.995, 0.585, Math.min(1, (k + 1.1) / 7)); plait(b, (turn, v, lift) => crown(turn, lerp(u0, u1, v), lift), Math.round(10 + 15 * Math.sqrt((k + 1) / 7)), k + 1, 0.034); }
+  for (let k = 0; k < 3; k++) plait(b, (turn, v, lift) => crown(turn, lerp(0.21, -0.02, (k + v * 1.1) / 3), lift), 26, k, 0.03, true);
+  for (let k = 0; k < 7; k++) { const u0 = lerp(0.995, 0.585, k / 7), u1 = lerp(0.995, 0.585, Math.min(1, (k + 1.1) / 7)); plait(b, (turn, v, lift) => crown(turn, lerp(u0, u1, v), lift), Math.round(10 + 15 * Math.sqrt((k + 1) / 7)), k + 1, 0.034, true); }
   for (let i = 2; i < col; i += 3) b.sheet((u, v) => crown(((i + 1 - u) / col) * TAU, lerp(0.2, 0.6, v)), 4, 4, 0.02, { color: STRAW[1], kind: 'straw', wear: 0 }, { color: 0xa67a40, kind: 'straw' });
   for (let k = 0; k < col; k++) b.tube(Array.from({ length: 6 }, (_, n) => crown((k / col) * TAU, lerp(0.12, 0.66, n / 5), 0.02)), 0.05, 7, { color: 0x8a5d3c, kind: 'wood', wear: 0.2 });
   for (const up of [0.2, 0.6]) b.tube(Array.from({ length: 49 }, (_, k) => crown((k / 48) * TAU, up, 0.02)), 0.045, 7, { color: 0x8a5d3c, kind: 'wood', wear: 0.2 }, false);
