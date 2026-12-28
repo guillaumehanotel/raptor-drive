@@ -186,7 +186,7 @@ export function rails(b: Builder): void {
   b.at([9.0, FLOOR, z - 1.0], 0, () => { b.box(0.5, 1.0, 0.5, { ...IRON, color: 0x3f8f83 }); b.at([0.05, 1.0, 0], Math.PI / 2, () => b.at([0, 0.1, 0.0], 0, () => valve(b, 0.24, 0.12, 4))); });
   // The landing.
   const [x, y] = stops[2];
-  b.clay(box(8.6, 2.4, 6.6, 0.14).at(x + 0.9, y - 1.3, z).uneven(0.05, 1.1, 3), CUT, { cell: 0.24, error: 0.03, zones: [{ in: box(30, 0.24, 30).at(x, y - 0.28, z), look: BRICK }] });
+  b.clay(box(8.6, 2.4, 6.6, 0.14).at(x + 0.9, y - 2.5, z).uneven(0.05, 1.1, 3), CUT, { cell: 0.24, error: 0.03, zones: [{ in: box(30, 0.24, 30).at(x, y - 0.4, z), look: BRICK }] });
   for (let k = 0; k < 4; k++) b.at([x + 5.45 + k * 0.6, y - 0.6 - k * 0.34, z], 0, () => stone(b, 0.75, 0.5, 4.2, CUT, { bites: 5 }));
   b.at([x + 3.6, y - 0.1, z - 2.7], 0, () => { timber(b, [0, 0, 0], [0, 3.1, 0], 0.16); b.at([0.1, 2.95, 0], 0, () => lantern(b, 0.25, 1.2)); });
   tuftsAt(b, [[x - 2.6, y, z - 2.6], [x + 4, y, z + 2.7]]);

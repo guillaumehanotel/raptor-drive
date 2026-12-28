@@ -208,7 +208,7 @@ class Dam extends Tale {
     this.act({ at: this.at(ARM.trough[0], FLOOR, ARM.trough[2]), reach: 2.7, weight: 1.2, hold: 0.8, label: () => (this.carrying ? 'Verser le seau' : 'Verser de son eau'), ready: () => !this.is('watered') && this.is('met') && (carry.load ? this.carrying : health.water > 1), run: () => { this.give(); this.mark('watered'); this.drunk = 0; this.weather(); } });
     // The cage.
     // Half way it goes both ways: where his truck waits as soon as he steps in, the other way from the far rail.
-    const far = () => this.cage.to === 1 && this.me.z > LIFT.z + 0.35, says = (to: number) => (to > this.cage.to ? 'Descendre' : 'Remonter'), next = () => (this.cage.to === 1 ? (!this.is('crest') || (this.is('valve') && this.frame.in(this.stage.vehicle.chassis.translation(), this.spare).y > -20) ? 0 : 2) : 1 + (this.cage.to ? -1 : 0));
+    const far = () => this.cage.to === 1 && this.me.z > LIFT.z + 0.35, says = (to: number) => (to > this.cage.to ? 'Descendre' : 'Remonter'), next = () => (this.cage.to === 1 ? (!this.is('crest') || (this.is('valve') && this.frame.in(this.stage.vehicle.chassis.translation(), this.spare).y > -20) ? 0 : 2) : this.cage.to && !(this.is('crest') && !this.is('valve')) ? 0 : 1);
     this.lever = this.act({ at: new THREE.Vector3(), reach: 2.1, weight: 0.3, label: () => says(next()), ready: () => this.rests && this.aboard && !far(), run: () => { if (!this.is('crest') && !this.cage.to) return this.refuse(); this.send(next()); } }).at;
     this.handle = this.act({ at: new THREE.Vector3(), reach: 2.1, weight: 0.3, label: () => says(2 - next()), ready: () => this.rests && this.aboard && far(), run: () => this.send(2 - next()) }).at;
     // Whoever fell off the wall goes back up by it, whatever was done above.
@@ -240,8 +240,8 @@ class Dam extends Tale {
   private regard(): void {
     const { hero, focus } = this.stage; if (hero.state !== 'walking') return;
     const him = this.at(SEAT.end[0], 0, SEAT.end[2]), a = Math.atan2(him.x - focus.x, him.z - focus.z), wall = Math.atan2(this.at(0, 0, 0).x - him.x, this.at(0, 0, 0).z - him.z);
-    // From the side, and of the two sides the one that has the wall and its water behind.
-    const [yaw] = [a + 1.0, a - 1.0].sort((m, n) => Math.cos(n - wall) - Math.cos(m - wall));
+    // The wall and its water behind them, neither hiding the other: never from over the basin.
+    const [yaw] = [wall - 0.55, wall, wall + 0.55].sort((m, n) => Math.abs(Math.sin(n - a)) - Math.abs(Math.sin(m - a)));
     this.gaze = { yaw, last: hero.camera.yaw, left: 3 };
   }
   private follow(dt: number): void {
@@ -249,7 +249,7 @@ class Dam extends Tale {
     if (!gaze) return;
     if ((gaze.left -= dt) <= 0 || hero.state !== 'walking' || Math.abs(camera.yaw - gaze.last) > 1e-3) { this.gaze = null; return; }
     const ease = 1 - Math.exp(-2.6 * dt), off = Math.atan2(Math.sin(gaze.yaw - camera.yaw), Math.cos(gaze.yaw - camera.yaw)), most = 1.8 * dt;
-    camera.yaw += THREE.MathUtils.clamp(off * ease, -most, most); camera.pitch += (-0.1 - camera.pitch) * ease; gaze.last = camera.yaw;
+    camera.yaw += THREE.MathUtils.clamp(off * ease, -most, most); camera.pitch += (-0.2 - camera.pitch) * ease; gaze.last = camera.yaw;
   }
   private gaze: { yaw: number; last: number; left: number } | null = null;
   private get carrying(): boolean { return this.hands.carry.load === this.bucket.load && this.bucket.full; }
@@ -346,7 +346,9 @@ class Dam extends Tale {
     // The cage.
     cage.before.copy(cage.at);
     if (cage.s !== cage.to) {
-      const k = Math.min(1, Math.floor(Math.min(cage.s, cage.to) + (cage.s > cage.to ? 1e-6 : 0))), leg = LIFT.stops, long = Math.hypot(leg[k + 1][0] - leg[k][0], leg[k + 1][1] - leg[k][1]), left = Math.abs(cage.to - cage.s) * long, from = this.pace = near(this.pace, Math.min(LIFT.speed, 0.5 + left * 1.1), dt * 3);
+      // Over 3 m/s, what comes from below knocks him off his feet (`Character.separate`), the floor he rides on too. Empty, it does not keep him waiting.
+      const top = !this.aboard ? LIFT.speed * 1.7 : cage.to < cage.s ? 2.8 : LIFT.speed;
+      const k = Math.min(1, Math.floor(Math.min(cage.s, cage.to) + (cage.s > cage.to ? 1e-6 : 0))), leg = LIFT.stops, long = Math.hypot(leg[k + 1][0] - leg[k][0], leg[k + 1][1] - leg[k][1]), left = Math.abs(cage.to - cage.s) * long, from = this.pace = near(this.pace, Math.min(top, 0.5 + left * 1.1), dt * 3);
       cage.s = near(cage.s, cage.to, (from * dt) / long);
       if (cage.s === cage.to) { this.pace = 0; sound.play('thud', this.at(cage.at.x, cage.at.y, cage.at.z), 0.5, 24, 1.1); } else sound.loop('dam cage', 'whirr', this.at(cage.at.x, cage.at.y + 2, cage.at.z), 0.35, 26, 0.7);
     }
@@ -409,7 +411,7 @@ class Dam extends Tale {
     // He stays by the water with his bucket as long as somebody is there to stay with; then he goes back up to his post.
     if (this.lingers && this.done && this.me.distanceTo(this.spare.set(SEAT.end[0], PORTAL.y, SEAT.end[2])) > 55) { this.lingers = false; this.settleBucket(); }
     // Half and half.
-    if (this.shared > 0.6 || (this.done && this.bucket.fallen < 0)) { const { bucket: own } = wet; own.position.y = near(own.position.y, -0.1, dt * 0.1); own.scale.x = own.scale.z = 1 + own.position.y * 0.5; }
+    if (this.shared > 0.6 || (this.done && this.bucket.fallen < 0)) { const { bucket: own } = wet; own.position.y = near(own.position.y, -0.05, dt * 0.05); own.scale.x = own.scale.z = 1 + own.position.y * 0.5; }
     for (const root of [arm, tap, fist]) root.draw(dt, this.view);
     for (const one of [this.tugs.arm, this.tugs.tap]) if (one) this.ring(one);
     // What opens on them.
