@@ -255,7 +255,7 @@ class LastTrain extends Tale {
     const life = { at: [0, 0, 0] as [number, number, number] };
     seat(this.person('hector', { ...life, act: 'watch', holds: 'lantern' }), 5, -0.95, 1.15, 5.65, 1.2);
     seat(this.person('celestin', { ...life, act: 'sleep', present: () => !this.steam }, false), 0, TABLE[0], TABLE[1], TABLE[2], Math.PI);
-    seat(this.person('celestin', { ...life, act: 'wrench', present: () => this.steam }), 0, 0.72, ENGINE.floor, -3.6, 0);
+    seat(this.person('celestin', { ...life, act: 'wrench', present: () => this.steam }), 0, 1.02, ENGINE.floor, -3.3, 0.5);
     seat(this.somebodyNew('pear', 'sit'), 6, 0.95, 1.6, 1.0, -Math.PI / 2);
     this.board();
     if (this.left) return;
