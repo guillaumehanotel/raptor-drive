@@ -1,5 +1,6 @@
 import { smoothstep } from '../noise';
 import type { CantonLand } from './land';
+import { PLACES } from './plan';
 
 /** Cells along a side of a square. */
 export const CELLS = 48;
@@ -20,6 +21,8 @@ export function squareIndex(): Uint16Array {
 }
 const RIMS: ((n: number) => number)[] = [(n) => n, (n) => CELLS * SIDE + CELLS - n, (n) => (CELLS - n) * SIDE, (n) => n * SIDE + CELLS];
 
+/** Where so many came to eat that no gravel is left on top: smooth sand, m from the middle. Lamps at the height of a man made every pebble of it a glare. */
+const YARD = { at: PLACES.find(({ id }) => id === 'bistrot')!, whole: 32, gone: 56 };
 const heights = new Float64Array(WIDE * WIDE), rgb = new Float32Array(3), stone = [0, 0, 0];
 const byte = (v: number) => Math.round(255 * Math.sqrt(v < 0 ? 0 : v > 1 ? 1 : v)); // the root of a colour: the dark ones keep their steps
 export function buildSquare(land: CantonLand, level: number, i: number, j: number, solid: boolean): SquareMesh {
@@ -39,6 +42,8 @@ export function buildSquare(land: CantonLand, level: number, i: number, j: numbe
     const wash = land.wash(x, z), salt = land.salt(x, z);
     loose[k * 4] = byte(rgb[0]); loose[k * 4 + 1] = byte(rgb[1]); loose[k * 4 + 2] = byte(rgb[2]); loose[k * 4 + 3] = 255 * smoothstep(0.25, 0.75, salt);
     hard[k * 4] = byte(stone[0]); hard[k * 4 + 1] = byte(stone[1]); hard[k * 4 + 2] = byte(stone[2]); hard[k * 4 + 3] = 255 * Math.min(1, Math.max(0, 0.5 + 0.5 * wash - 0.5 * land.dune(x, z)));
+    const out = Math.hypot(x - YARD.at.x, z - YARD.at.z);
+    if (out < YARD.gone) hard[k * 4 + 3] *= smoothstep(YARD.whole, YARD.gone, out);
     if (matrix) matrix[a * SIDE + b] = y;
   }
   const drop = 0.4 + step * 1.3;

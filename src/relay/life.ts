@@ -24,10 +24,13 @@ export function bulbs(b: Builder, from: P3, to: P3, sag: number, each = 0.8, rea
 }
 const potted = (b: Builder, list: readonly (readonly [x: number, z: number, r: number, kind: 'agave' | 'herb' | 'flower'])[]) => list.forEach(([x, z, r, kind], k) => on(b, x, z, k * 1.7, () => pot(b, r, r * 1.6, [0xb0603c, 0x3f7276, 0xc98a4c, 0x8a4a62][k % 4], kind)));
 
+/** A cord hung from the leaf: an iron eye under its skin, at (`u`, `s`), and the point where the cord starts. */
+function eyelet(b: Builder, u: number, s: number, drop = 0.24): P3 { const [x, y, z] = skinAt(u, s), at: P3 = [x, y - drop, z]; b.tube([[x, y + 0.02, z], at], 0.022, 6, iron(0x3a2c26)); b.at(at, 0, () => b.lathe([[0, -0.05], [0.045, -0.02], [0.045, 0.02], [0, 0.05]], 8, iron(0x7c4a34))); return at; }
 /** Under the leaf: light first, then a coffee, then somebody to drink it. */
 export function station(b: Builder): void {
-  bulbs(b, [skinAt(0.12, 0.8)[0], 5.0, skinAt(0.12, 0.8)[2]], [skinAt(0.55, 0.9)[0], 5.7, skinAt(0.55, 0.9)[2]], 0.7); bulbs(b, [skinAt(0.55, 0.9)[0], 5.7, skinAt(0.55, 0.9)[2]], [skinAt(0.97, 0)[0], 7.6, skinAt(0.97, 0)[2]], 0.8);
-  bulbs(b, [-11.4, 3.55, -2.0], [skinAt(0.6, -0.8)[0], 5.7, skinAt(0.6, -0.8)[2]], 0.75); for (const u of [0.32, 0.62]) { const [x, y, z] = skinAt(u, 0); b.at([x, y - 0.35, z], 0, () => { shade(b, 1.9, 0.42, 0x3f7276, 1.25); b.lamp([0, -2.6, 0], 7.5, 1.5); }); }
+  const front = eyelet(b, 0.55, 0.9);
+  bulbs(b, eyelet(b, 0.12, 0.8), front, 0.95); bulbs(b, front, eyelet(b, 0.95, 0.1), 1.0);
+  bulbs(b, [-11.4, 3.55, -2.0], eyelet(b, 0.6, -0.8), 1.1); for (const u of [0.32, 0.62]) { const [x, y, z] = skinAt(u, 0); b.at([x, y - 0.35, z], 0, () => { shade(b, 1.9, 0.42, 0x3f7276, 1.25); b.lamp([0, -2.6, 0], 7.5, 1.5); }); }
   // The steps Josette mends the awning from: two rails, a stay behind, four treads.
   b.at([-5.7, 0, -0.62], Math.PI, () => {
     for (const s of [-1, 1]) { timber(b, [s * 0.34, 0, -0.42], [s * 0.25, 1.4, 0.0], 0.055, 0.09, oak(0xa8744a)); timber(b, [s * 0.3, 0, 0.5], [s * 0.22, 1.36, 0.14], 0.045, 0.06, oak(0x8a5f3f)); }
@@ -47,7 +50,8 @@ export function court(b: Builder): void {
     for (const x of [-0.85, 0.85]) b.at([x, 0, 0], 0, () => { table(b, 1.68, 0.85, 0.74, 0x9a6a42); }); b.at([0, 0.745, 0], 0, () => { cloth(b, 1.1, 0.86, 0xf0e4c8, 0xd24a35); b.at([0.95, 0.02, 0], 0.3, () => roundLoaf(b, 0.2)); b.at([-0.95, 0, 0.1], 0, () => basket(b, 0.2, 0.12, () => heap(b, 0.24, 0.24, 0.06, [0xe0782f, 0xd9a441]))); for (const [x, z] of [[-0.3, 0.22], [0.25, -0.24], [0.6, 0.25], [-1.3, -0.2], [1.35, 0.2]] as const) b.at([x, 0.03, z], x, () => cup(b, 0.045, x > 0 ? 0x5f9a94 : 0xefe0c0)); });
     for (const [x, z, a, c] of [[-1.2, 0.85, 3.1, 0xd9a441], [-0.2, 0.9, 3.2, 0x3f7276], [0.95, 0.88, 2.9, 0xa8452f], [-0.8, -0.9, 0.1, 0x8a5f3f], [0.45, -0.92, -0.1, 0xd9a441]] as const) b.at([x, 0, z], a, () => chair(b, c)); b.at([2.2, 0, 0.2], 0.3, () => stool(b, 0.44, 0.18, 0xa8452f));
   });
-  bulbs(b, [skinAt(0.9, -0.5)[0], 6.6, skinAt(0.9, -0.5)[2]], [PLACE.tree[0] - 1.1, 4.4, PLACE.tree[1] + 1.6], 1.3); bulbs(b, [PLACE.tree[0] - 1.1, 4.4, PLACE.tree[1] + 1.6], [1.4, 4.9, -11.6], 0.9);
+  const [lx, ly, lz] = LIMBS[1][2], knot: P3 = [PLACE.tree[0] + lx, swept(...PLACE.tree) + ly - 0.08, PLACE.tree[1] + lz];
+  bulbs(b, eyelet(b, 0.9, -0.5), knot, 1.4); bulbs(b, knot, [1.4, 4.9, -11.6], 0.9);
   on(b, 6.0, -3.4, 2.3, () => { b.at([-0.45, 0.45, 0], 0.1, () => cushion(b, 0.46, 0.4, 0.1, 0xd9a441)); b.at([0.4, 0.45, 0], -0.1, () => cushion(b, 0.46, 0.4, 0.1, 0x3f7276)); });
   on(b, 2.6, -4.2, 0.6, () => { b.at([0, 0, 0], 0, () => bucket(b, 0.16, 0.28, 0x8f9a94, 0x3fb8bd)); b.at([0.42, 0, 0.1], 0, () => watering(b, 1, 0xd9a441)); }); potted(b, [[8.0, -9.4, 0.28, 'flower'], [5.0, -7.8, 0.24, 'herb'], [0.2, -5.4, 0.24, 'flower'], [0.3, -4.0, 0.2, 'herb']]);
   // The stall of who has a garden again; its parasol is patched.

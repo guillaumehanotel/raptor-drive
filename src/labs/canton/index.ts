@@ -36,6 +36,18 @@ export async function open(): Promise<void> {
   veil.style.cssText = 'position:fixed;inset:0;background:#1c1410;opacity:0;transition:opacity .25s;pointer-events:none;z-index:4';
   document.body.append(veil);
   let busy = false;
+  /** He is put down a metre above the ground: brought to it at once, or the first image shows a truck in the air. */
+  const touchDown = () => {
+    const at = new THREE.Vector3(), wheels = ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'].map((name) => vehicle.body.getObjectByName(name)).filter((one) => !!one), t = vehicle.chassis.translation();
+    if (!wheels.length) return;
+    const size = new THREE.Box3().setFromObject(wheels[0]), radius = (size.max.y - size.min.y) / 2;
+    let gap = Infinity;
+    for (const wheel of wheels) { wheel.getWorldPosition(at); gap = Math.min(gap, at.y - radius - (stage.ground.deck(at.x, at.z, at.y) ?? stage.ground.height(at.x, at.z))); }
+    if (gap < 0.05 || gap > 2) return;
+    vehicle.chassis.setTranslation({ x: t.x, y: t.y - gap + 0.02, z: t.z }, true);
+    vehicle.capture(); vehicle.capture(); vehicle.sync(1);
+    if (!stage.hero.out) stage.focus.copy(vehicle.body.position);
+  };
   /** To a place by the road that passes there, or on the spot. The picture comes back once all is there. */
   const go = async (x: number, z: number, heading: number, y?: number, built = false, truck?: Lookout['truck']) => {
     if (busy) return;
@@ -45,7 +57,7 @@ export async function open(): Promise<void> {
     const set = () => {
       if (stage.mode === 'orbit') stage.orbit.look(x, z, 90, heading + Math.PI, 0.22, y);
       else if (truck && stage.mode === 'walk') { stage.place(...truck); stage.putPete(x, z, heading, y); }
-      else { stage.place(x, z, heading, y); if (stage.mode === 'walk') stage.putPete(x + 2.4 * Math.cos(heading), z - 2.4 * Math.sin(heading), heading, y); }
+      else { stage.place(x, z, heading, y); touchDown(); if (stage.mode === 'walk') stage.putPete(x + 2.4 * Math.cos(heading), z - 2.4 * Math.sin(heading), heading, y); }
     };
     set();
     // What is to hold it is not there yet, and the truck stays where nothing holds it: the country comes first.
@@ -93,5 +105,6 @@ export async function open(): Promise<void> {
   else if (!story && LOOKOUTS.some(({ id }) => id === wanted)) await toView(wanted!);
   await canton.settle();
   story?.wake();
+  touchDown();
   stage.run();
 }

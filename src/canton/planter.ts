@@ -19,6 +19,17 @@ const FEET: Record<string, readonly [round: number, high: number, wide: number]>
   tower: [1.35, 1.9, 0.75], ledge: [1.5, 1.0, 1.0], block: [1.15, 0.7, 0.8], slab: [1.2, 0.42, 0.9], round: [1.15, 0.62, 0.85],
   pole: [0.5, 8.6, 0.13], post: [0.2, 1, 0.08], support: [0, 0.5, 0.9], fence: [0.2, 1, 0.07], boat: [1.8, 1.1, 1.5], ribs: [2.6, 2.4, 2.4], buoy: [1.5, 3.3, 0.8], chair: [1.1, 3.2, 0.6], anchor: [1.2, 1.8, 0.4], wreck: [1.7, 1.4, 1.2], trailer: [2, 2.5, 1.6], tank: [3.4, 5.2, 2.6], mill: [1.8, 10, 0.7],
 };
+/**
+ * On the salt of the main road nothing grows: by what one passes there instead, close to the wheels, in clumps with nothing between them.
+ * Metres from the start of the road; the side is the sign of `off`, metres from its middle.
+ */
+const CLUMPS: readonly (readonly [kind: 'rocks' | 'fence' | 'dump', s: number, off: number])[] = [
+  ['fence', 6655, 8.6], ['rocks', 6712, -10], ['fence', 6893, -8.6], ['rocks', 6897, 9.2], ['rocks', 7010, 9.8], ['rocks', 7071, -10.4], ['fence', 7168, -8.8], ['dump', 7232, 9.2], ['rocks', 7352, -10.4],
+  ['rocks', 7534, 9.4], ['fence', 7688, 8.4], ['dump', 7774, -8.8], ['rocks', 7777, 9.2], ['rocks', 7896, -9.8], ['fence', 7962, 8.6], ['rocks', 8072, 9.8], ['dump', 8126, -9.4], ['rocks', 8262, -10.2], ['fence', 8335, 8.6], ['rocks', 8415, 9.6],
+];
+/** Around Les Trois-Gouttes: how far along the road its dead trees and its silhouette have the sky to themselves, and how far on each side of it, m. */
+const RELAY = PLACES.find(({ id }) => id === 'trois-gouttes')!, AVENUE = { x: RELAY.x, z: RELAY.z, long: 230, wide: 55 } as const;
+const bare = (x: number, z: number): boolean => (x - AVENUE.x) ** 2 + (z - AVENUE.z) ** 2 < AVENUE.long ** 2;
 type Rgb = readonly [number, number, number];
 const WHITE: Rgb = [1, 1, 1];
 
@@ -77,7 +88,8 @@ export class Planter {
       if (roll > 0.955 - 0.1 * rocky && roll < 0.965) { const r = 0.7 + 2.6 * size ** 3; if (free > r + 1) lay(pick < 0.45 ? 'block' : pick < 0.7 ? 'slab' : 'round', r, 0.32); continue; }
       const wet = 1 + 1.1 * wash;
       if (roll < 0.1 * plants * grove && free > 5) {
-        if (hides(x, z)) continue;
+        // Nothing tall and green along the avenue of the relay: behind a dead tree, a saguaro seemed to have climbed it.
+        if (hides(x, z) || (free < AVENUE.wide && bare(x, z))) continue;
         const kind = random(i, j, 7), high = y > 60 ? 0.35 : 0.72;
         if (kind < high) this.put(pick < 0.4 ? 'saguaro_a' : pick < 0.75 ? 'saguaro_c' : 'saguaro_d', x, y - 0.1, z, 1.7 + 3.3 * size ** 1.7, yaw);
         else if (kind < high + 0.2) this.put('joshua_b', x, y - 0.1, z, 2.2 + 1.5 * size, yaw);
@@ -95,7 +107,7 @@ export class Planter {
     const count = 4 + Math.floor(luck(5) * 4);
     for (let k = 0; k < count; k++) { const a = luck(10 + k) * 6.28, far = r * (1.1 + 0.9 * luck(20 + k)), size = r * (0.12 + 0.3 * luck(30 + k) ** 2); drop(k % 3 ? 'block' : 'slab', x + Math.sin(a) * far, z + Math.cos(a) * far, size, size * 0.3, a * 3, stone, size, 0.3 * (luck(40 + k) - 0.5)); }
     for (let k = 0; k < 5; k++) { const a = luck(50 + k) * 6.28, far = r * (1.15 + 0.7 * luck(60 + k)) + 0.6, size = 0.8 + 0.7 * luck(70 + k); drop(k === 3 ? 'agave' : k === 4 ? 'prickly' : 'sage', x + Math.sin(a) * far, z + Math.cos(a) * far, size, 0.05, a, k < 3 ? this.leaf(luck(80 + k), 0.4) : WHITE); }
-    if (luck(6) < 0.6) { const a = luck(7) * 6.28, far = r * 1.35 + 1.5; drop(luck(8) < 0.5 ? 'saguaro_a' : 'saguaro_c', x + Math.sin(a) * far, z + Math.cos(a) * far, 2.8 + 1.8 * luck(9), 0.1, a); }
+    if (luck(6) < 0.6 && !bare(x, z)) { const a = luck(7) * 6.28, far = r * 1.35 + 1.5; drop(luck(8) < 0.5 ? 'saguaro_a' : 'saguaro_c', x + Math.sin(a) * far, z + Math.cos(a) * far, 2.8 + 1.8 * luck(9), 0.1, a); }
   }
   private readonly pipes: { x: number; z: number }[] = [];
   private piped(x: number, z: number, reach: number): boolean { return this.pipes.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < reach * reach); }
@@ -161,6 +173,24 @@ export class Planter {
     for (const { type, x, z, heading, size = 1, sink = 0 } of WRECKS) put(type, x, land.height(x, z) - sink, z, heading, 0, 1, WHITE, size);
     const main = land.roads.line('grande-route');
     for (const { type, s, off, turn, size = 1 } of RELICS) { const p = main.beside(s, off); put(type, p.x, land.height(p.x, p.z), p.z, p.heading + turn, 0, 1, WHITE, size); }
+    CLUMPS.forEach(([kind, s, off], n) => {
+      const luck = (k: number) => random(n, k, 63), out = Math.sign(off), stone = land.stone(main.beside(s, off).x, main.beside(s, off).z, [0, 0, 0], 0.2);
+      // `along`, `away`: m from the middle of the clump, with the road and away from it.
+      const drop = (type: string, along: number, away: number, size: number, sink: number, yaw: number, lean = 0, tint: Rgb = WHITE) => { const p = main.beside(s + along, off + out * away); put(type, p.x, land.height(p.x, p.z) - sink * size, p.z, p.heading + yaw, lean, 1, tint, size); };
+      const dry = (along: number, away: number, size: number, k: number) => drop('sage', along, away, size, 0.18, luck(k) * 6, 0, [1.35, 1.12, 0.8]);
+      if (kind === 'rocks') {
+        const r = (off < 0 ? 1.9 : 1.25) + 0.6 * luck(1), tint: Rgb = [stone[0], stone[1], stone[2]];
+        drop(luck(2) < 0.5 ? 'block' : 'round', 0, 0.6, r, 0.3, luck(3) * 6, 0.15, tint); drop('slab', -r * 1.15, 0.2, r * 0.62, 0.25, luck(4) * 6, 0.25, tint); drop('block', r * 1.2, 1.1, r * 0.4, 0.3, luck(5) * 6, -0.2, tint); drop('round', -r * 0.5, -0.9, r * 0.24, 0.3, luck(6) * 6, 0, tint);
+        dry(-r * 0.75, 1.5, 1.05, 7); dry(r * 0.75, -0.5, 0.8, 8); dry(-r * 1.8, 0.5, 0.65, 9); dry(-r * 1.5, -0.4, 0.45, 10);
+      } else if (kind === 'fence') {
+        // What stands of a fence along the salt: three lengths, each tired in its own way, one on the ground.
+        drop('fence', -6.6, 0, 1.5, 0, 0.1, 0.08 + 0.1 * luck(1)); drop('fence', -1.4, -0.3, 1.5, 0.1, -0.12, -0.12); drop('fence', 4.4, 0.5, 1.5, 0.5, 0.5, 0.1);
+        dry(-6.8, 0.4, 0.8, 2); dry(-1.7, 0.2, 1.0, 3); dry(-0.6, 0.8, 0.65, 4); dry(4.6, 0.9, 0.7, 5);
+      } else {
+        drop('drum', -0.9, 0.2, 1.3, 0.12, 0, 0.12); drop('drum', 0.2, 1.0, 1.3, 0.3, 1, -0.3); drop('tires', 1.9, 0.1, 1.4, 0.06, 2); drop('crate', -3.0, 1.2, 1.15, 0.12, 0.6, 0.1);
+        dry(-1.9, 0.5, 0.8, 6); dry(1.0, 1.5, 1.0, 7);
+      }
+    });
     SIGNS.forEach(({ road: id, at: [x, z], side, back, off }, n) => { const road = land.roads.line(id), p = road.beside(near(road, [x, z]), (off ?? road.half + 2.6) * side), turn = p.heading + (back ? 0 : Math.PI) + (back ? 0.12 : -0.12) * side; put(`sign_${n}`, p.x, land.height(p.x, p.z) - 0.1, p.z, turn); });
   }
 

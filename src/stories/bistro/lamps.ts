@@ -32,7 +32,9 @@ const POOL_VERTEX = `
   attribute vec4 aHue; varying vec2 vAt; varying vec4 vHue;
   #include <common>
   #include <logdepthbuf_pars_vertex>
-  void main() { vAt = uv; vHue = aHue; vec4 mvPosition = viewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;
+  void main() { vAt = uv; vHue = aHue; vec4 mvPosition = viewMatrix * vec4(position, 1.0);
+    mvPosition.xyz *= 0.91; // nearer the eye, at the same place of the image: a flag or a stone takes the light instead of cutting it
+    gl_Position = projectionMatrix * mvPosition;
     #include <logdepthbuf_vertex>
   }`;
 const POOL_FRAGMENT = `

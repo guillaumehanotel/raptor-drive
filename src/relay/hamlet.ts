@@ -6,8 +6,8 @@ import { bolt, chair, drum, stool, table, TAU, tin, tool, tyre } from '../quarte
 import { bench, walls } from '../quarter/parts-b';
 import { swept } from './earth';
 import { PLACE } from './site';
-import { iron, LIME, oak, paint, panes } from './station';
-import { coupling } from './works';
+import { BAND, iron, LIME, oak, paint, panes } from './station';
+import { coupling, drop } from './works';
 
 /** Those who live round the station: a mender, a man who counts, three houses. Each front at z = 0 of its own frame. */
 export const HOMES = {
@@ -55,7 +55,9 @@ export function cloth(b: Builder, w: number, d: number, color: number, band: num
 /** Gilbert's stock: a roof of tin, and under it eleven years of things counted every evening. */
 export function depot(b: Builder): void {
   into(b, 'depot', () => {
-    walls(b, { look: OCHRE, foot: foot(0x8c5a3c), soft: 0.06, chips: 6, cell: 0.09, bodies: [{ w: 8.2, h: 3.0, d: 0.5, at: [0, 0, -4.6], batter: 0, round: 0.12, worn: 0.12 }, { w: 0.5, h: 2.9, d: 4.6, at: [3.85, 0, -2.5], batter: 0, round: 0.12, worn: 0.14 }, { w: 2.5, h: 2.6, d: 2.4, at: [-3.0, 0, -3.5], batter: 0.05, round: 0.25 }], holes: [{ flat: rect(0.85, 1.95, 0, 0.98, 0.04), at: [-3.0, 0.02, -2.3], deep: 0.25 }, { flat: rect(0.7, 0.7, 0, 0.35, 0.04), at: [-1.75, 1.2, -3.4], yaw: Math.PI / 2, deep: 0.22 }], scars: [{ at: [1.5, 1.2, -4.35], size: 1, tall: 0.8 }] });
+    walls(b, { look: { color: 0xf0e4cc, wear: 0.2 }, foot: { h: 0.9, look: { color: BAND, wear: 0.3 }, out: 0.05 }, soft: 0.06, chips: 6, cell: 0.09, bodies: [{ w: 8.2, h: 3.0, d: 0.5, at: [0, 0, -4.6], batter: 0, round: 0.12, worn: 0.12 }, { w: 0.5, h: 2.9, d: 4.6, at: [3.85, 0, -2.5], batter: 0, round: 0.12, worn: 0.14 }, { w: 2.5, h: 2.6, d: 2.4, at: [-3.0, 0, -3.5], batter: 0.05, round: 0.25 }], holes: [{ flat: rect(0.85, 1.95, 0, 0.98, 0.04), at: [-3.0, 0.02, -2.3], deep: 0.25 }, { flat: rect(0.7, 0.7, 0, 0.35, 0.04), at: [-1.75, 1.2, -3.4], yaw: Math.PI / 2, deep: 0.22 }], scars: [{ at: [1.5, 1.2, -4.35], size: 1, tall: 0.8 }] });
+    // The mark of the relay on its outer wall: the first one that whoever comes across the salt can read.
+    for (const [x, y, r] of [[-0.95, 1.5, 0.3], [0, 1.72, 0.4], [0.95, 1.5, 0.3]] as const) b.at([4.11, y, -2.5 - x], Math.PI / 2, () => b.slab(drop(r), 0.015, { color: 0x1f8794, kind: 'plain', wear: 0.25, ghost: true, front: true, bevel: 0.004 }));
     b.at([-3.0, 0.02, -2.5], 0, () => door(b, 0.82, 1.92, 0x6f8a58, { arch: 0 }));
     for (const x of [-3.7, 0, 3.7]) { timber(b, [x, 0, 0], [x, 2.75, 0], 0.17, 0.17, { ...oak(0x7a5238), ghost: false }); b.at([x, 0, 0], 0, () => b.box(0.42, 0.3, 0.42, { color: 0xc9ad80, kind: 'stone', bevel: 0.04 })); timber(b, [x, 2.1, 0], [x + (x > 0 ? -0.7 : 0.7), 2.75, 0], 0.09, 0.09, oak()); }
     timber(b, [-4.1, 2.82, 0], [4.1, 2.82, 0], 0.17, 0.2, oak(0x7a5238)); for (const x of [-3.7, -1.85, 0, 1.85, 3.7]) timber(b, [x, 2.95, 0.5], [x, 3.12, -4.8], 0.1, 0.14, oak());

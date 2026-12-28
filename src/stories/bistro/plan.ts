@@ -73,10 +73,10 @@ export const PARK = { gaspard: [-12.6, 18.5, 0.5], philibert: [12.4, 19, -0.7], 
 
 /** m: the whole place stands that much over the foot of its site, whose ground is never flat. */
 export const LIFT = 0.12;
-/** The ground along the lane over the foot of the site, as measured in the lab: at x −6 0 6 14, every 5 m from z = 16. */
-const MEASURED = [[0, -0.02, 0.02, 0.13], [0.09, 0.15, 0.17, 0.22], [0.24, 0.24, 0.22, 0.26], [0.24, 0.23, 0.15, 0.13], [0.18, 0.14, 0.05, 0.04], [0, 0.04, 0.07, 0.12], [0.03, 0.04, 0.22, 0.26], [0.03, 0.03, 0.32, 0.32], [0.13, 0.06, 0.25, 0.39], [0.14, 0.13, 0.31, 0.38], [0.12, 0.11, 0.27, 0.51], [0.25, 0.22, 0.35, 0.57], [0.29, 0.43, 0.55, 0.68], [0.56, 0.56, 0.66, 0.81], [0.71, 0.72, 0.73, 0.75]], XS = [-6, 0, 6, 14];
+/** The ground along the lane over the foot of the site, as measured in the lab: at x −6 0 6 14, every 5 m from z = 11. */
+const MEASURED = [[0, -0.08, -0.07, 0.05], [0, -0.02, 0.02, 0.13], [0.09, 0.15, 0.17, 0.22], [0.24, 0.24, 0.22, 0.26], [0.24, 0.23, 0.15, 0.13], [0.18, 0.14, 0.05, 0.04], [0, 0.04, 0.07, 0.12], [0.03, 0.04, 0.22, 0.26], [0.03, 0.03, 0.32, 0.32], [0.13, 0.06, 0.25, 0.39], [0.14, 0.13, 0.31, 0.38], [0.12, 0.11, 0.27, 0.51], [0.25, 0.22, 0.35, 0.57], [0.29, 0.43, 0.55, 0.68], [0.56, 0.56, 0.66, 0.81], [0.71, 0.72, 0.73, 0.75]], XS = [-6, 0, 6, 14];
 export function ground(x: number, z: number): number {
-  const row = Math.min(MEASURED.length - 1.001, Math.max(0, (z - 16) / 5)), j = Math.floor(row), v = row - j, i = x < 0 ? 0 : x < 6 ? 1 : 2, u = Math.min(1, Math.max(0, (x - XS[i]) / (XS[i + 1] - XS[i])));
+  const row = Math.min(MEASURED.length - 1.001, Math.max(0, (z - 11) / 5)), j = Math.floor(row), v = row - j, i = x < 0 ? 0 : x < 6 ? 1 : 2, u = Math.min(1, Math.max(0, (x - XS[i]) / (XS[i + 1] - XS[i])));
   const on = (k: number): number => MEASURED[k][i] * (1 - u) + MEASURED[k][i + 1] * u;
   return on(j) * (1 - v) + on(j + 1) * v - LIFT;
 }

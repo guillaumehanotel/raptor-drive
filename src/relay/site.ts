@@ -11,7 +11,7 @@ export const RADIUS = 64; // m, where the land is its own again
 
 export const PLACE = {
   canopy: [-5, 1], garage: [-9.5, -6], bakery: [20.8, -4.5], pump: [-17, 7.4], break: [-7.2, 9.3], tower: [-19.5, 0], fallen: [-20.4, 7.2],
-  valve: [-13.4, -8.2], hook: [-14.6, -3.4], crates: [27.5, 3.2], counter: [18.4, -3.6], tree: [6.5, -9.5], park: [-31, 15], bridge: [11.9, 0.6],
+  valve: [-13.4, -8.2], hook: [-14.6, -3.4], crates: [27.5, 3.2], counter: [18.4, -3.6], tree: [6.5, -9.5], park: [-31, 15], bridge: [11.9, 0.6], beacon: [40.5, 0.5],
 } satisfies Record<string, P2>;
 export const ROOF = 3.86;
 

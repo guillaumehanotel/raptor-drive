@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CLOUD_SHADE_GLSL } from '../clouds';
+import { CONTACT, CONTACT_GLSL } from '../canton/contact';
 import { dimSun } from '../ground';
 import { link, noiseMap, receiveVolume, type Mood } from './material';
 import { SKINS, SKIN_GLSL, loadSkins, skinSide } from './skins';
@@ -166,6 +167,9 @@ export function floorMaterial(mood: Mood, options: Paving & { coloured?: boolean
     shader.vertexShader = `attribute vec4 lay;\nvarying vec4 vLay;\nvarying float vCloud;\n${CLOUD_SHADE_GLSL}\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLay = lay;\n vCloud = cloudShade((modelMatrix * vec4(position, 1.0)).xz);');
     shader.fragmentShader = dimSun(`varying vec4 vLay;\nvarying float vCloud;\n${shader.fragmentShader}`.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = floorRough;'), 'vCloud');
     layGround(shader, mood, { ...options, lay: 'vLay', own: !!options.coloured });
+    // The tyres and the boots darken it as they do the land and the tar: nothing, where no canton follows them.
+    Object.assign(shader.uniforms, CONTACT);
+    shader.fragmentShader = `${CONTACT_GLSL}\n${shader.fragmentShader}`.replace('#include <alphatest_fragment>', 'if (floorAway < 40.0) diffuseColor.rgb *= contactAt(vFloor);\n      #include <alphatest_fragment>');
     receiveVolume(shader, mood);
   };
   const { paving = 'flags', size = 3.4, coloured = false, trodden = false } = options;

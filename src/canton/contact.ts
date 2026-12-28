@@ -25,8 +25,8 @@ export const CONTACT_GLSL = `
       vec2 q = abs(vec2(d.x * uBody.w - d.y * uBody.z, d.x * uBody.z + d.y * uBody.w)) - uBelly.xy;
       light *= 1.0 - 0.62 * uBelly.z * smoothstep(0.3, -0.5, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0));
       for (int k = 0; k < 4; k++) {
-        vec2 w = at.xz - uTyres[k].xy, r = vec2(w.x * uBody.w - w.y * uBody.z, w.x * uBody.z + w.y * uBody.w) / vec2(0.24, 0.42);
-        light *= 1.0 - 0.78 * uTyres[k].w * exp(-dot(r, r)) * smoothstep(0.6, 0.2, abs(at.y - uTyres[k].z));
+        vec2 w = at.xz - uTyres[k].xy, r = vec2(w.x * uBody.w - w.y * uBody.z, w.x * uBody.z + w.y * uBody.w) / vec2(0.3, 0.55);
+        light *= 1.0 - 0.85 * uTyres[k].w * exp(-dot(r, r)) * smoothstep(0.6, 0.2, abs(at.y - uTyres[k].z));
       }
     }
     // Tight under each sole, and a breath of shade between them: one wide spot looked like a man in the air.

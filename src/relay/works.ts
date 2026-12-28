@@ -98,6 +98,38 @@ export function towers(b: Builder): void {
   b.at([-24.6, 0, 0.6], -0.3, () => trestle(b, 2.5, true));
   for (const [x, z] of [[-24.6, 2.8], [-23.2, 2.2], [-22.6, 4.4]] as const) pebble(b, x, z, 0.17);
 }
+/** The great tank of enamel by the road, on its four legs: with the sign, what tells the relay from the desert at three hundred metres. Empty for eleven years. */
+export function beacon(b: Builder): void {
+  const [x, z] = PLACE.beacon, base = 9.0, tall = 4.0, r = 2.35, red = 0xb23a2b, cream = 0xf4e8cf, rust = iron(0x6b4334, 0.45), legs = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const;
+  const leg = (k: number, t: number): P3 => [legs[k][0] * lerp(2.45, 1.5, t), lerp(-0.3, base, t), legs[k][1] * lerp(2.45, 1.5, t)];
+  b.at([x, swept(x, z), z], 0.35, () => {
+    for (let k = 0; k < 4; k++) {
+      b.tube([leg(k, 0), leg(k, 0.5), leg(k, 1)], 0.15, 8, { color: 0x6b4334, kind: 'metal', wear: 0.4 });
+      b.at([legs[k][0] * 2.45, -0.3, legs[k][1] * 2.45], 0, () => b.lathe([[0.62, 0], [0.6, 0.5], [0.42, 0.62], [0, 0.64]], 10, { color: 0xcdb48d, kind: 'stone', wear: 0.25 }));
+      const n = (k + 1) % 4;
+      for (const [low, high] of [[0.06, 0.5], [0.52, 0.96]] as const) { b.tube([leg(k, low), leg(n, high)], 0.045, 5, rust); b.tube([leg(n, low), leg(k, high)], 0.045, 5, rust); }
+      b.tube([leg(k, 0.51), leg(n, 0.51)], 0.075, 6, rust);
+    }
+    // The pipe down its middle; the floor round the tank, its rail.
+    b.tube([[0, -0.2, 0], [0, base, 0]], 0.2, 10, { color: LEAD, kind: 'metal', wear: 0.35 });
+    b.at([0, base - 0.12, 0], 0, () => b.lathe([[0, 0], [2.95, 0], [2.95, 0.14], [0, 0.14]], 28, oak(0x7a5238, 0.4)));
+    const hoop = (h: number, far: number, thick: number, look: Look) => b.tube(Array.from({ length: 33 }, (_, k) => [Math.sin((k / 32) * TAU) * far, h, Math.cos((k / 32) * TAU) * far] as P3), thick, 6, look, false);
+    hoop(base + 0.85, 2.88, 0.035, rust); for (let k = 0; k < 14; k++) { const a = (k / 14) * TAU; b.tube([[Math.sin(a) * 2.88, base, Math.cos(a) * 2.88], [Math.sin(a) * 2.88, base + 0.85, Math.cos(a) * 2.88]], 0.028, 5, rust); }
+    // Enamel, in three coats: a red foot, the white, a red collar under the hat.
+    const coat = (from: number, to: number, color: number, out = 0) => b.at([0, base, 0], 0, () => b.lathe([[r + out - 0.03, from], [r + out, from + 0.03], [r + out, to - 0.03], [r + out - 0.03, to]], 36, { color, kind: 'plain', wear: 0.22 }));
+    coat(0, 0.62, red); coat(0.62, tall - 0.42, cream); coat(tall - 0.42, tall, red);
+    for (const h of [0.62, tall - 0.42]) hoop(base + h, r + 0.02, 0.05, iron(0x8a5a3c, 0.4));
+    b.at([0, base + tall, 0], 0, () => { b.lathe([[r + 0.42, -0.1], [r + 0.42, 0], [1.2, 1.12], [0.28, 1.72], [0.22, 1.95], [0, 2.0]], 24, { color: 0x4f9a8b, kind: 'copper', wear: 0.3 }); b.tube([[0, 1.9, 0], [0, 3.0, 0]], 0.04, 5, rust); });
+    // One great drop on each of its sides, bent as the iron is.
+    const shape = drop(0.98), tail = Math.max(...shape.map(([, y]) => y));
+    for (let side = 0; side < 4; side++) b.sheet((u, v) => {
+      const y = -0.98 + v * (tail + 0.98), round = y < 0 ? Math.sqrt(Math.max(0, 1 - (y / 0.98) ** 2)) : Math.max(0, 1 - y / tail) ** 0.8, a = side * Math.PI / 2 + ((0.5 - u) * -2 * 0.98 * round) / r, far = r + 0.035;
+      return [Math.sin(a) * far, base + 1.72 + y, Math.cos(a) * far];
+    }, 8, 12, 0.02, { color: 0x1f8794, kind: 'plain', wear: 0.12, ghost: true });
+    // Its ladder, on the side of the court.
+    for (const s of [-0.24, 0.24]) b.tube([[-2.95, 0, s], [-2.95, base + 0.9, s]], 0.035, 5, rust); for (let k = 0; k < 24; k++) b.tube([[-2.95, 0.4 + k * 0.38, -0.24], [-2.95, 0.4 + k * 0.38, 0.24]], 0.022, 4, rust);
+  });
+}
 /** The one that fell, along x, around its middle. */
 export function fallen(b: Builder): void {
   b.at([0, 0, 0], 0, () => b.at([0, -1.25, 0], 0.4, () => vessel(b, true, true)), 0, -Math.PI / 2);
