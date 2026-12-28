@@ -75,31 +75,44 @@ export function sunkenPost(b: Builder): void {
 
 /** Le moulin à l’envers: it stands on its cap. Its door is at the top, its sails comb the sand. */
 export function upsideDownMill(b: Builder): void {
-  const tall = 15.5, wide = (y: number) => 3.1 + (y / tall) * 1.7, clay: Look = { color: 0xead2a4, kind: 'plaster', wear: 0.2 };
+  // The measures of the real one (src/stories/mill/plan.ts), brought back from the scale of its place.
+  const tall = 15.7, axle = 5.4, out = (y: number) => 4.86 + 0.082 * y, mid = (y: number) => 0.035 * (y - axle), clay: Look = { color: 0xf0dbb0, kind: 'plaster', wear: 0.15 }, bark: Look = { color: 0xa06a50, kind: 'wood', wear: 0.05 };
+  const at = (a: number, r: number, y: number): P3 => [mid(y) + Math.sin(a) * r, y, Math.cos(a) * r];
   b.at([0, 0, 0], 0, () => {
-    // The cap, crushed in the ground, then the tower which widens toward what was its foot.
-    b.lathe([[1.2, -1.4], [2.8, -0.5], [3.7, 0.7], [3.8, 1.5]], 24, { color: HUE.tile, kind: 'terracotta', wear: 0.25 });
-    b.lathe([[3.8, 1.5], [3.5, 1.7], [3.15, 1.9], ...Array.from({ length: 9 }, (_, k) => { const y = 2.4 + (k / 8) * (tall - 2.4); return [wide(y), y] as [number, number]; })], 30, clay);
-    b.lathe([[wide(tall) + 0.02, tall - 2.2], [wide(tall) + 0.28, tall - 2.1], [wide(tall) + 0.34, tall], [wide(tall) - 0.6, tall + 0.05], [0, tall + 0.05]], 30, { color: HUE.foot, kind: 'stone', wear: 0.2 });
-    b.at([0, tall, wide(tall) + 0.1], 0, () => { b.at([0, 0.02, 0.05], 0, () => door(b, 1.3, 2.4, HUE.door), 0, Math.PI); });
-    // The steps still go up to the door, that is to say down.
-    for (let k = 0; k < 4; k++) b.at([0, tall - 0.5 + k * 0.24, wide(tall) + 0.9 + (3 - k) * 0.34], 0, () => b.box(1.9, 0.26, 0.4, { color: 0xc7ab84, kind: 'stone' }));
-    for (const [a, y] of [[0.7, 11], [-0.8, 7], [2.4, 9.4], [0.1, 5.2]]) b.at([Math.sin(a) * (wide(y) - 0.12), y, Math.cos(a) * (wide(y) - 0.12)], a, () => sash(b, 0.95, 1.15, { lit: 0.6 }), 0.1);
-    b.at([Math.sin(-0.35) * 5, tall - 3.4, Math.cos(-0.35) * 5], -0.35, () => { b.tube([[0, 0, -1], [0, 0, 0.6]], 0.05, 5, IRON); b.sheet((u, v) => [(0.5 - u) * 1.3, v * 1.9, 0.5 + 0.2 * v], 4, 6, 0.02, { color: 0xa83a2c, kind: 'cloth', wear: 0.3 }); });
-  }, 0.03, -0.055);
-  // The four sails, low: two of them furrow the ground.
-  b.at([0.2, 3.3, 4.6], 0, () => {
-    b.at([0, 0, -2.4], 0, () => b.lathe([[0.32, 0], [0.32, 2.3], [0.55, 2.4], [0.5, 2.9], [0, 3]], 12, WOOD), Math.PI / 2);
-    for (let k = 0; k < 4; k++) b.at([0, 0, 0.3], 0, () => {
-      const long = k === 2 ? 4.4 : 9.6;
-      timber(b, [0, 0, 0], [0, long, 0], 0.26, 0.26);
-      const bars = Math.floor((long - 1.6) / 0.75);
-      for (let i = 0; i <= bars; i++) b.at([0.72, 1.6 + i * 0.75, 0.05], 0, () => b.box(1.7, 0.07, 0.08, { ...WOOD, ghost: true }));
-      timber(b, [1.55, 1.5, 0.05], [1.55, 1.6 + bars * 0.75, 0.05], 0.08, 0.08);
-      b.sheet((u, v) => [0.12 + u * 1.42, 1.6 + v * bars * 0.75 * (k === 3 ? 0.55 : 0.94), 0.12 + 0.14 * Math.sin(v * 7 + k) * u], 5, 14, 0.02, { color: k % 2 ? 0xa83a2c : 0xefd9ae, kind: 'cloth', wear: 0.35, ghost: true });
-    }, 0, 0.5 + (k * Math.PI) / 2);
-  }, -0.12);
-  for (let k = 0; k < 9; k++) b.at([b.between(-8, 8), 0, b.between(-6, -3)], b.between(0, 6), () => { b.lathe([[0.34, 0], [0.44, 0.35], [0.36, 0.72], [0.14, 0.84], [0.17, 0.95]], 10, { color: b.pick([0xcbb187, 0xb99a6c]), kind: 'cloth', wear: 0.3 }); });
+    b.at([-0.19, 0, 0], 0, () => {
+      // The cap, crushed in the ground, then the tower which widens toward what was its foot; the stones of the foot, and the garden still on them.
+      b.lathe([[3.9, -0.8], [4.9, 0.2], [5.6, 1.4], [5.95, 2.3], [5.5, 2.42], [out(2.5), 2.5]], 26, { color: 0xb8623c, kind: 'terracotta', wear: 0.25 });
+      b.lathe([[out(2.4), 2.4], [out(5), 5], [out(8), 8], [out(10.9), 10.9], [out(12.9), 12.9]], 30, clay);
+      b.lathe([[out(12.9) + 0.03, 12.9], [out(13.8) + 0.04, 13.8]], 30, { color: HUE.red, kind: 'plaster', wear: 0.3 });
+      b.lathe([[out(13.8), 13.8], [out(14) + 0.34, 13.9], [out(15) + 0.5, 15], [out(tall) + 0.42, tall], [out(tall) - 0.7, tall + 0.1], [2, tall + 0.35], [0, tall + 0.4]], 30, { color: 0xc98a5c, kind: 'stone', wear: 0.2 });
+    }, 0, -0.035);
+    // Its door and the lamp behind, the gallery, a window over the sails.
+    b.at(at(0, out(11.2) - 0.04, 11.2), 0, () => b.box(1.8, 2.7, 0.14, { color: 0x6a3a1e, kind: 'wood' }));
+    b.at(at(0.62, out(8.4) - 0.04, 7.75), 0.62, () => b.box(1.35, 1.8, 0.14, { color: 0x6a3a1e, kind: 'wood' }));
+    for (let k = 0; k < 7; k++) { const a = -0.72 + ((k + 0.5) / 7) * 1.97; b.at(at(a, out(11) + 0.62, 11), a, () => { b.box(1.95, 0.16, 1.3, WOOD); b.at([0, -0.95, 0.6], 0, () => b.box(1.95, 0.08, 0.08, { color: 0x3f7f78, kind: 'wood' })); }); }
+    // The root which went in by the door.
+    const line: P3[] = [[-3.6, -0.6, -8.6], [-3.4, 0.55, -7.4]];
+    for (let k = 0; k <= 9; k++) { const t = k / 9, y = 1.2 + t * 10.4; line.push(at(-2.75 + t * 1.95, out(y) + 0.4, y + 0.35 * Math.sin(t * 9))); }
+    line.push([-2.6, 12.3, 6.7], [-1.2, 12.1, 6.2]);
+    b.tube(line, (t) => 0.86 - 0.36 * t, 8, bark);
+    // The pipe, down to the trough.
+    b.tube([[6.1, 12.6, 0], [6.4, 12.2, 0], [6.2, 1.9, 0], [6.5, 1.5, -0.1], [9.3, 1.45, -0.5]], 0.2, 7, { color: 0x3a6fa5, kind: 'metal', wear: 0.3 });
+    b.at([9.4, 0, -0.6], 0, () => b.box(1.5, 0.7, 3.4, { color: 0xb09a7c, kind: 'stone', wear: 0.2 }));
+    // The tree that stayed on top.
+    b.tube([[-1.3, tall, -1.1], [-1.4, tall + 1.8, -1.1], [-1, tall + 3, -1]], (t) => 0.32 - 0.16 * t, 7, bark);
+    b.tube([[-1.4, tall + 1.6, -1.1], [-2.3, tall + 2.6, -1], [-2.7, tall + 3.8, -1.1]], (t) => 0.18 - 0.1 * t, 6, bark);
+    // The four sails, low: they furrow the ground.
+    b.at([0, axle, 0], 0, () => {
+      b.at([0, 0, 4.6], 0, () => b.lathe([[0.36, 0], [0.36, 3.7], [0.6, 3.75], [0.55, 4.3], [0, 4.4]], 10, WOOD), Math.PI / 2);
+      for (let k = 0; k < 4; k++) b.at([0, 0, 8.5], 0, () => {
+        timber(b, [0, 0, 0], [0, 8.1, 0], 0.24, 0.24);
+        if (k === 2) { for (let i = 0; i < 8; i++) b.at([0, 1.4 + i * 0.75, 0], 0, () => b.box(2, 0.09, 0.09, { color: 0x3f7f78, kind: 'wood' })); b.at([0, 1.5, 0.08], 0, () => b.box(1.5, 5.3, 0.05, { color: 0xd98a6a, kind: 'cloth' })); }
+        else for (let i = 0; i < 9; i++) for (const s of [-1, 1]) b.at([s * 0.55, 1.5 + i * 0.7, 0], 0, () => b.slab([[-0.52, -0.12], [0, -0.26], [0.52, 0.1], [0.05, 0.26]].map(([x, y]) => [x * s, y] as [number, number]), 0.05, { color: 0xb28a56, kind: 'wood', wear: 0.3 }));
+      }, 0, 0.42 + (k * Math.PI) / 2);
+    });
+    // The furrow, the sign, what is planted along the way.
+    for (const z of [7.3, 9.8]) b.at([0, 0, z], 0, () => b.lathe([[1, -0.1], [0.6, 0.3], [0, 0.42]], 9, { color: 0xe3bb80, kind: 'sand' }), 0, 0, 1.6);
+  }, 0, 0, 1 / 1.55);
 }
 
 /** Arrose-Toi, on the shore of a lake that left: houses around a watering can as large as a church, which waters nothing. */

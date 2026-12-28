@@ -72,10 +72,16 @@ const door = async (state) => { await tap('KeyX', 90); need(await until((n) => (
 const DONE = { root: { met: true, knots: 7, root: true }, brake: { met: true, knots: 7, root: true, brake: true }, water: { met: true, knots: 7, root: true, brake: true, water: true } };
 const intoAttic = async () => { await walk(10.5, 4.5, { near: 1.2 }); await walk(8.2, -0.3, { near: 0.7 }); await walk(3.4, -0.1, { near: 0.6 }); };
 const upStairs = async () => {
-  await walk(...around(2.05, 3.0), { near: 0.5 });
-  await walk(...around(2.42, 3.6), { near: 0.45, hop: true }); need(await until((n) => n.y > 1.1 && n.grounded, 1500), 'pas sur le premier sac');
-  await walk(...around(2.85, 3.78), { near: 0.45, hop: true }); need(await until((n) => n.y > 1.9 && n.grounded, 1500), 'pas sur le second sac');
-  await walk(...around(3.36, 4.0), { near: 0.5, hop: true }); need(await until((n) => n.y > 3 && n.grounded, 1500), 'pas sur l’escalier');
+  if ((await read()).x < 1) await walk(1.4, 0.4, { near: 0.6 }); // round the cloth, not over it
+  // Three leaps; missed, one starts again from the ground.
+  for (let n = 0; ; n++) {
+    await walk(...around(2.05, 3.0), { near: 0.5 });
+    let up = 1;
+    for (const [a, r, y] of [[2.42, 3.6, 1.1], [2.85, 3.78, 1.9], [3.36, 4.0, 3]]) if (up) { const t = await until((s) => Math.hypot(...around(a, r).map((v, k) => v - (k ? s.z : s.x))) < 0.5 && s.y > y - 0.2, 3500, async (s) => { const [x, z] = around(a, r), w = wrap(Math.atan2(x - s.x, z - s.z) - s.yaw); if (Math.abs(w) > 0.5) await look(s, [s.x + 9 * Math.sin(w + s.yaw), s.y + 0.2, s.z + 9 * Math.cos(w + s.yaw)]); await set(towards(w)); if (s.grounded) await tap('Space', 160); }); await set({ KeyW: false, KeyA: false, KeyS: false, KeyD: false }); up = t && await until((s) => s.y > y && s.grounded, 1500); }
+    if (up) break;
+    if (n === 4) throw new Fail('il ne grimpe pas sur les sacs');
+    await walk(1.6, 0.4, { near: 0.7 });
+  }
   for (const a of [3.8, 4.25, 4.7, 5.1]) await walk(...around(a, 4.05), { near: 0.6 });
   await walk(...around(5.55, 3.7), { near: 0.5 });
   need(await until((n) => n.y > 7.1, 1500), 'pas à l’étage des meules');
@@ -86,7 +92,7 @@ const STEPS = [
     await drive(-14, 22); await drive(-20, 8, { most: 6 }); await drive(-15, -1.5, { near: 2, most: 4 }); await halt();
     await door('out');
   } },
-  { name: 'root', at: { put: [10, 8, 3], drive: [-15, -1.4, Math.PI / 2] }, async run() {
+  { name: 'root', at: { put: way === 'truck' ? [-11, 4, -2.2] : [10, 8, 3], drive: [-15, -1.4, Math.PI / 2] }, async run() {
     if (way === 'truck') {
       const { truck: [tx, , tz], heading } = await read();
       await walk(tx + 3.4 * Math.sin(heading), tz + 3.4 * Math.cos(heading) + 0.2, { near: 1.1 });
@@ -107,12 +113,12 @@ const STEPS = [
     }
     need(await until((n) => n.root >= 1, 4000), 'la racine ne part pas');
   } },
-  { name: 'brake', at: { put: [-8, 8, 2.6], memory: DONE.root }, async run() {
+  { name: 'brake', at: { put: [-9.6, 8, 2.6], memory: DONE.root }, async run() {
     if ((await read()).y < 6) { const n = await read(); if (n.x < 4) { await walk(-10, 6, { near: 1.5, run: true }); await walk(-6, 13, { near: 1.5, run: true }); await walk(6, 13, { near: 1.5, run: true }); } await intoAttic(); await picture('attic'); await upStairs(); }
     await picture('stones');
     await walk(-1.4, 3.3, { near: 0.6 }); await walk(1.7, 2.9, { near: 0.7 });
     await act('Relâcher le frein', { hold: 1100 });
-    need(await until((n) => n.speed > 0.2, 7000), 'les ailes ne partent pas');
+    need(await until((n) => n.rotor > 0.2, 7000), 'les ailes ne partent pas');
   } },
   { name: 'ride', at: { put: [9, 9, 3], memory: DONE.brake }, async run() {
     if ((await read()).y > 6) { await walk(2.4, 3.3, { near: 0.35, limit: 4000 }); await picture('window'); await walk(5.2, 7.0, { near: 1.2, hop: true, stop: (n) => n.y < 1.5, limit: 6000 }); need(await until((n) => n.y < 1.5 && n.grounded, 5000), 'pas redescendu'); }
@@ -139,12 +145,12 @@ const STEPS = [
     await walk(-1.35, 1.95, { near: 0.25, stop: (n) => n.y < 10 }); need(await until((n) => n.y < 7.6 && n.grounded, 4000), 'pas descendu par le trou');
     await walk(-3.0, 2.9, { near: 0.5 });
     for (const a of [5.1, 4.6, 4.1, 3.6]) await walk(...around(a, 4.05), { near: 0.6 });
-    await walk(-0.2, -2.6, { near: 0.8, stop: (n) => n.y < 1.2 }); need(await until((n) => n.y < 1.3 && n.grounded, 3000), 'pas revenu sur la voûte');
-    await walk(0.6, 0.9, { near: 0.6 });
+    await walk(-0.75, -2.3, { near: 0.5, stop: (n) => n.y < 1.2 }); need(await until((n) => n.y < 1.3 && n.grounded, 3000), 'pas revenu sur la voûte');
+    await walk(0.3, 0.6, { near: 0.6 });
     await aim([-1.55, 1.2, -1.0]);
     need(await until((n) => n.done, 12000), 'le sac n’est pas compté'); await wait(500); await picture('flour');
   } },
-  { name: 'back', async run() { need((await read()).goal === '', 'un objectif reste à l’écran'); await walk(3.6, -0.1); await walk(9, 0.4, { near: 0.8 }); await aim([9.4, 0.8, -0.6]); await picture('garden'); await open(); const n = await read(); need(n.done && n.speed > 0.2 && n.sack === 1, 'le moulin a oublié'); } },
+  { name: 'back', async run() { need((await read()).goal === '', 'un objectif reste à l’écran'); await walk(3.6, -0.1); await walk(9, 0.4, { near: 0.8 }); await aim([9.4, 0.8, -0.6]); await picture('garden'); await open(); const n = await read(); need(n.done && n.rotor > 0.2 && n.sack === 1, 'le moulin a oublié'); } },
 ];
 
 async function open(step) {

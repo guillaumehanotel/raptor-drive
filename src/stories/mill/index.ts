@@ -92,7 +92,7 @@ class Mill extends Tale {
     const shaftBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(...this.spot(SHAFT.x, 0, SHAFT.z).toArray()));
     world.createCollider(RAPIER.ColliderDesc.cylinder(1.5, 0.17).setTranslation(0, AXLE + 1.8, 0), shaftBody);
     world.createCollider(RAPIER.ColliderDesc.cylinder(0.22, 1.1).setTranslation(0, STONES + 0.68, 0), shaftBody);
-    world.createCollider(RAPIER.ColliderDesc.cylinder(0.35, 0.36).setTranslation(SACK[0] - SHAFT.x, 0.4, 0), shaftBody);
+    world.createCollider(RAPIER.ColliderDesc.cylinder(0.35, 0.36).setTranslation(...this.spot(SACK[0], 0.8, SACK[2]).sub(this.spot(SHAFT.x, 0, SHAFT.z)).toArray()), shaftBody);
     this.keep(() => world.removeRigidBody(shaftBody));
     this.settleBodies();
   }
@@ -138,7 +138,7 @@ class Mill extends Tale {
   private populate(): void {
     const [bx, , bz] = [2.55, 0, 1.55], door = around(SKYLIGHT.a - 0.62, 9.3, 0);
     this.outdoors = this.person('philibert', { at: [door[0], door[2]], face: 0.9, act: 'tell', hours: [7, 20], present: () => !this.water && this.day });
-    this.person('philibert', { at: [SACK[0] + 1.25, SACK[2] + 0.35, vault(1)], face: -1.9, act: 'hark', hours: [7, 20], present: () => this.water && this.day });
+    this.person('philibert', { at: [SACK[0] - 0.35, SACK[2] + 1.4, vault(1.9)], face: 2.9, act: 'hark', hours: [7, 20], present: () => this.water && this.day });
     this.person('philibert', { at: [bx, bz, vault(3) + 0.28], face: 1.0 + Math.PI, act: 'sleep', hours: [20, 7], present: () => !this.day });
     this.lap.push(...this.outdoors.life.stops);
     if (!this.done) {
@@ -329,8 +329,8 @@ class Mill extends Tale {
   override update(dt: number): void {
     super.update(dt);
     this.clock += dt;
-    // No window to speak of: his lamps burn by day too, and better once the wheel turns.
-    const { uPower } = this.mood.uniforms; uPower.value = Math.max(uPower.value, 0.6 + 0.4 * this.rotor.speed / SAILS.speed);
+    // No window to speak of: his lamps burn by day too, better once the wheel turns, and never so much that the lime burns out.
+    const { uPower } = this.mood.uniforms; uPower.value = Math.min(0.72, Math.max(uPower.value, 0.5 + 0.22 * this.rotor.speed / SAILS.speed));
     if (!this.group.visible) return;
     const { stage: { focus, mode, hero }, site } = this, away = Math.hypot(focus.x - site.at.x, focus.z - site.at.z), high = focus.y - site.at.y;
     if ((this.laps -= dt) <= 0 && this.outdoors.life.stops.length > 1) { const [home] = this.lap; this.outdoors.life.stops.fill(home); }
@@ -358,7 +358,7 @@ class Mill extends Tale {
   /** `seen`: what a player sees of it, for tools/play/mill.mjs, which only reads. */
   override near(): Near & { seen: object } {
     const near = super.near(), own = this;
-    return { ...near, get triangles() { return own.triangles; }, get seen() { return { speed: own.rotor.speed, boards: own.boards.map((_, k) => { const a = own.rotor.angle + (k / 4) * TAU; return [Math.cos(a) * SAILS.r, AXLE + Math.sin(a) * SAILS.r - SAILS.hang, SAILS.boards]; }), knots: own.root.knots.map(({ whole }) => whole), root: own.root.lower.gone, sack: own.full, water: own.open, done: own.done }; } };
+    return { ...near, get triangles() { return own.triangles; }, get seen() { return { rotor: own.rotor.speed, boards: own.boards.map((_, k) => { const a = own.rotor.angle + (k / 4) * TAU; return [Math.cos(a) * SAILS.r, AXLE + Math.sin(a) * SAILS.r - SAILS.hang, SAILS.boards]; }), knots: own.root.knots.map(({ whole }) => whole), root: own.root.lower.gone, sack: own.full, water: own.open, done: own.done }; } };
   }
   override dispose(): void { if (this.told) this.objective.set(''); if (this.rotor) this.kit.memory.set('angle', this.rotor.angle % TAU); super.dispose(); }
 }
