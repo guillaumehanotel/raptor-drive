@@ -14,6 +14,7 @@ import { onCue, type Memory, type PersonId, type Place } from '../../lore';
 import type { Ensemble } from '../../quarter/ensemble';
 import type { Relay } from '../../relay';
 import { isMapKey } from '../../world-map';
+import { letters } from '../letters';
 import { deeds, memoryOf } from '../tale';
 import { Curtain } from './dede';
 import { Gaze } from './gaze';
@@ -26,6 +27,8 @@ import { type Prop, Props } from './set';
 const RELAY = 'jpl-canton-relay';
 /** s without anything done at the relay before somebody says what is left to do. */
 const LOST = 50;
+/** s it takes the relay to come alive around him, and the first bread to be out. */
+const WAKES = 11;
 /** Rate of the hour: he leaves in the middle of the afternoon, and the water comes back with the evening. */
 const PACE = 0.4;
 /** m: the yard of the garage is behind; the relay is all around. */
@@ -65,6 +68,8 @@ export class First implements Part {
   private quiet = 0;
   private idle = 0;
   private work = '';
+  /** s since the relay lives again. */
+  private woken = 0;
   private coughs = -1;
   /** Seen from the seat until he is out of the workshop. */
   private seated = false;
@@ -125,6 +130,9 @@ export class First implements Part {
     own.scope = new Scope(stage, view, (x, z) => land.height(x, z));
     const site = canton.sites.get('pneu-creve');
     if (site) own.curtain = await Curtain.load(stage, props, site);
+    // The letter the sunken post office kept for him: laid before the curtain, a hand comes for it.
+    const { curtain } = own;
+    if (curtain) stage.actions.add({ at: curtain.at, reach: 1.7, weight: 0.6, hold: 0.4, label: 'Poser la lettre', ready: () => !curtain.busy && !curtain.waits && letters.taken('letter-dede') && !letters.given('letter-dede'), run: () => { letters.give('letter-dede'); curtain.take(() => {}); } });
     if (fresh) for (const place of ['phone', 'three-drops', 'radio'] as Place[]) memory.forget(place);
     own.batch = First.kept.get<Batch>('batch', 'none');
     if (own.batch === 'arms') own.batch = 'truck';
@@ -281,7 +289,7 @@ export class First implements Part {
     if (!told) this.objective.set('Rendre leur eau aux Trois-Gouttes');
   }
   private court(dt: number): void {
-    const { relay } = this;
+    const { relay, objective } = this;
     if (!relay) return;
     const { work } = relay, now = `${work.tank}${work.roots}${work.valve}${work.part}${work.water}${work.jar}`;
     if (now !== this.work) { const first = this.work === ''; this.work = now; if (!first) { this.idle = 0; if (relay.guided && !work.water) this.guide(false); } }
@@ -289,7 +297,10 @@ export class First implements Part {
     // Once all is mended, or the water is there, there is one thing left: it is said at once.
     const last = work.water || (work.tank && !work.roots && work.valve && work.part === 2);
     if (!relay.guided && (last || this.idle > LOST)) this.guide(true);
-    if (relay.state === 3 && work.jar === 2) this.enter('after');
+    // The place wakes up around him first; nobody asks him anything meanwhile.
+    if (relay.state !== 3 || work.jar !== 2) return;
+    objective.set('');
+    if ((this.woken += dt) > WAKES) this.enter('after');
   }
 
   // --- The bread ---------------------------------------------------------------------------------------------------
@@ -446,7 +457,10 @@ export class First implements Part {
     }
     const left = group.visible ? STOPS.length - this.given.length - (this.loaf ? 1 : 0) : 0;
     loaves.forEach((one, k) => { one.group.visible = k < left; if (one.group.parent !== group) group.add(one.group); one.group.position.set(ROWS[k], 0.17, 0); one.group.rotation.set(0, Math.PI / 2, 0); });
-    held.group.visible = this.loaf;
+    // Too close to him, the picture leaves him out: what he holds goes with him.
+    const shown = hero.figure.root.visible;
+    if (batch === 'arms') group.visible = shown;
+    held.group.visible = this.loaf && shown;
     if (this.loaf) {
       const { giving, curtain, receiver } = this;
       this.arms(held.group, LOW);

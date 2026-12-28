@@ -14,6 +14,7 @@ import { CANAL, DEEP, PLACE, RADIUS, ROOF, world, type Site } from './site';
 import { Village } from './village';
 import { Stream } from './water';
 import { NOTICE } from './yard';
+import { letters } from '../stories/letters';
 
 export { moss, paving, RADIUS, shape, type Site } from './site';
 
@@ -181,7 +182,9 @@ export class Relay implements Part {
     actions.add({ at: spots.sill, reach: 2.5, label: 'Poser le bocal', ready: () => this.work.jar === 1, run: () => { this.work.jar = 2; sound.play('latch', spots.sill, 0.4, 20, 1.5); if (this.work.water) this.tell('baker_starter'); this.changed(); } });
     this.chat('fernand', 'baker', 'Parler à Fernand', 2, this.bakery(-0.8, 0.5, 1));
     this.chat('josette', 'mender', 'Parler à Josette', 3, world(this.options.site, [-5.6, 0.1], 0.6)); // she is on her ladder
-    if (this.options.jar !== false) actions.add({ at: arena.vehicle.body.position, reach: 3.4, weight: -0.5, label: 'Prendre le bocal de levain', ready: () => this.work.jar === 0, run: () => { this.work.jar = 1; this.changed(); } });
+    // Asked for, it goes before the cable of the bumper.
+    const asked = () => this.work.water;
+    if (this.options.jar !== false) actions.add({ at: arena.vehicle.body.position, reach: 3.4, get weight() { return asked() ? 0.8 : -0.5; }, label: 'Prendre le bocal de levain', ready: () => this.work.jar === 0, run: () => { this.work.jar = 1; this.changed(); } });
   }
 
   /** A moment of the first delivery, once: src/lore/relay.ts. */
@@ -199,6 +202,8 @@ export class Relay implements Part {
       at, reach: 2.6, weight: -0.4, label, ready: () => this.state >= from && !!there() && there()!.act !== 'sleep' && !this.memory.teller.busy,
       run: () => { if (!this.memory.speak('three-drops', who, { hour: this.arena.daylight.hour, state: this.state, done: this.state === 3 ? DELIVERED : undefined })) this.wave(there()!); },
     });
+    // The letter that the sunken post office kept for him.
+    this.arena.actions.add({ at, reach: 2.6, weight: 0.5, hold: 0.4, label: 'Donner la lettre', ready: () => this.state >= from && !!letters.for(who) && !!there() && there()!.act !== 'sleep' && !this.memory.teller.busy, run: () => { const id = letters.for(who); if (id) { this.tell('gives-letter'); letters.give(id); } } });
   }
   /** When all was said, a wave. */
   private wave(one: Person): void { const before = one.act; one.act = 'wave'; this.waved = { one, before, left: 2.2 }; }

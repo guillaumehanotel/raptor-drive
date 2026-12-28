@@ -53,7 +53,7 @@ export class Jar {
     this.clock += dt;
     this.unrest = Math.max(0, this.unrest - CALM * dt);
     this.risen = Math.max(this.risen, Math.min(1, (this.unrest - OVERFLOW) / (WINDOWED - OVERFLOW)));
-    pot.visible = where !== 2;
+    pot.visible = where === 0 || (where === 1 && hero.figure.root.visible);
     dough.group.visible = where === 0 && this.unrest > WINDOWED;
     if (where === 2) return;
     if (where === 0) {
@@ -79,7 +79,7 @@ export class Jar {
     if (dough.group.visible) {
       const big = smoothstep(WINDOWED, MOST, this.unrest), breath = 1 + 0.06 * Math.sin(this.clock * 4.2), wind = Math.min(1, Math.abs(vehicle.speed) / 30);
       dough.group.position.copy(WINDOW).x -= 0.1 + 0.22 * big;
-      dough.group.scale.set((0.5 + 1.1 * big) * breath, (0.5 + 0.8 * big) / breath, (0.5 + 0.9 * big) * (1 + 0.5 * wind));
+      dough.group.scale.set((0.5 + 0.75 * big) * breath, (0.5 + 0.6 * big) / breath, (0.5 + 0.6 * big) * (1 + 0.5 * wind));
       dough.group.position.z = WINDOW.z - 0.25 * wind * big;
     }
     if (this.unrest < BUBBLES || (this.next -= dt) > 0) return;
