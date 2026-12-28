@@ -24,7 +24,7 @@ export const fetchAll = (name: string) => Promise.all(['', '.far', '.low'].map((
 
 /** One length of a part: what is drawn of it from afar, and from its foot. The first also casts the shadow of both. */
 interface Slice { middle: THREE.Vector3; radius: number; far: THREE.Mesh[]; near: THREE.Mesh[]; close: boolean }
-export interface Part { name: string; group: THREE.Group; middle: THREE.Vector3; reach: number; far: Model; sharp: boolean; asked: boolean; done: boolean; slices: Map<number, Slice> }
+export interface Part { name: string; group: THREE.Group; middle: THREE.Vector3; reach: number; far: Model; sharp: boolean; asked: boolean; done: boolean; /** m, the lengths it is cut by. */ cell: number; slices: Map<number, Slice> }
 
 const whole = function (this: THREE.Mesh) { this.geometry.drawRange.count = Infinity; }, none = function (this: THREE.Mesh) { this.geometry.drawRange.count = 0; };
 /** The mesh again, by lengths of `cell` m: they share its points. */
@@ -100,7 +100,7 @@ export class Ensemble {
   }
 
   /** Sets a part down. `sharp`: whether `<name>.bin` is fetched for whoever comes close, over `<name>.far.bin`; else only `<name>.bin` is. `reach`: m, half its size, 0 to measure it. */
-  async part(name: string, at: THREE.Vector3, yaw = 0, { sharp = true, reach = 0, solid = true, lit = true }: { sharp?: boolean; reach?: number; /** Stops people and wheels. */ solid?: boolean; /** Counts in the light under the roofs. */ lit?: boolean } = {}): Promise<Part> {
+  async part(name: string, at: THREE.Vector3, yaw = 0, { sharp = true, reach = 0, solid = true, lit = true, cell = CELL }: { /** m, the lengths it is cut by: a country of 3 km cut by those of a street is 25 000 meshes. */ cell?: number; sharp?: boolean; reach?: number; /** Stops people and wheels. */ solid?: boolean; /** Counts in the light under the roofs. */ lit?: boolean } = {}): Promise<Part> {
     const file = sharp ? `${name}.far` : name, packed = await fetchModel(file), far = await paced(() => new Model(packed, this.mood, this.materials)), group = far.group;
     group.position.copy(at); group.rotation.y = yaw;
     this.group.add(group);
@@ -111,7 +111,7 @@ export class Ensemble {
     this.baked.list.push({ position: packed.solid.position, index: packed.solid.index, at: group.matrixWorld.clone() });
     for (const { at: spot, reach: r, level } of packed.lamps) this.baked.lamps.push({ at: spot.clone().applyMatrix4(group.matrixWorld), reach: r, level });
     }
-    const sphere = (group.children[0] as THREE.Mesh).geometry.boundingSphere!, part: Part = { name, group, middle: reach ? at.clone().add(this.origin) : sphere.center.clone().applyMatrix4(group.matrixWorld), reach: reach || sphere.radius, far, sharp, asked: !sharp, done: !sharp, slices: new Map() };
+    const sphere = (group.children[0] as THREE.Mesh).geometry.boundingSphere!, part: Part = { name, group, middle: reach ? at.clone().add(this.origin) : sphere.center.clone().applyMatrix4(group.matrixWorld), reach: reach || sphere.radius, far, sharp, asked: !sharp, done: !sharp, cell, slices: new Map() };
     await paced(() => this.slice(part, far, 'far'));
     this.parts.push(part);
     return part;
@@ -154,7 +154,7 @@ export class Ensemble {
     }
   }
   private slice(part: Part, model: Model, side: 'far' | 'near'): void {
-    const long = part.reach > CELL ? CELL : Infinity;
+    const long = part.reach > part.cell ? part.cell : Infinity;
     for (const mesh of [...model.group.children] as THREE.Mesh[]) {
       const pieces = cut(mesh, long);
       if (Number.isFinite(long)) mesh.removeFromParent();
