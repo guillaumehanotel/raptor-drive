@@ -69,7 +69,7 @@ export function layGround(shader: THREE.WebGLProgramParametersWithUniforms, mood
             slab = mix(slab, slab * 1.22 + vec3(0.035, 0.026, 0.017), clamp(ridge * 0.9, 0.0, 1.0));
             slab *= 1.0 - 0.14 * lay.w * grit;
             // Joints: dark, then filled with the sand of the street, green near the water.
-            float gap = paved * (1.0 - body);
+            float gap = smoothstep(0.35, 0.75, paved) * (1.0 - body);
             vec3 joint = mix(stones * vec3(0.17, 0.14, 0.14), ground * 0.62, smoothstep(0.35, 0.65, broad.r * 0.5 + grit * 0.3 + grains * 0.6));
             float green = clamp((uMoss * 1.6 + damp * 0.9) * uLife, 0.0, 1.0) * smoothstep(0.45, 0.62, broad.b * 0.4 + grit * 0.6);
             joint = mix(joint, vec3(0.12, 0.17, 0.035) * (0.5 + grit), green);

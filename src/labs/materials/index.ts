@@ -54,6 +54,9 @@ export async function open(): Promise<void> {
     for (let k = 0; k < 7; k++) b.at([-9 + k * 2.2, 3.72, 0.3], 0, () => b.box(0.22, 0.22, 0.6, { color: PAINT.plank, kind: 'wood', wear: 0.35, bevel: 0.03 }));
     b.at([-9.4, 0, 1.2], 0, () => { for (let k = 0; k < 6; k++) b.at([k * 0.62, 0, 0], b.between(-0.05, 0.05), () => b.box(0.6, 0.55, 0.42, { color: PAINT.stone, kind: 'stone', wear: 0.35, bevel: 0.06 }, 0.05)); });
   });
+  // Leaves and round plants, against the light and with it.
+  for (let k = 0; k < 7; k++) { const x = 11.6 + k * 1.3; for (let n = 0; n < 11; n++) b.blade([x, 0, wallAt - 1.6], n * 2.399, b.between(0.5, 1.4), b.between(0.5, 1.1), 0.09 + 0.03 * k, b.between(0.2, 1), PAINT.green, PAINT.lime, 6); }
+  for (const x of [12.2, 14.9, 17.6]) { b.bud([x, 0, wallAt - 0.4], 0.24, 1.5, PAINT.green); b.bud([x + 0.35, 0.55, wallAt - 0.4], 0.13, 0.6, PAINT.green, [x, 0, wallAt - 0.4]); }
   const model = new Model(b, mood);
   stage.scene.add(model.group);
   model.solidify(stage.world);

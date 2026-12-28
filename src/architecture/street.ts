@@ -3,7 +3,7 @@ import { arch, bent, curve, disc, rectangle, type Builder, type Look, type P2, t
 import * as parts from './parts';
 
 const P = parts.PAINT;
-export const TOWN = { road: 0x8a7f76, seam: 0x4a423d, curb: 0xc2ae90, walk: 0xcdb994, bed: 0x8d7a62, water: 0x2f7f86 } as const;
+export const TOWN = { road: 0x9d7d70, seam: 0x4a423d, curb: 0xc2ae90, walk: 0xc6a78f, bed: 0x8d7a62, water: 0x2f7f86 } as const;
 type XZ = [x: number, z: number];
 
 /** The middle line of a street. `s`: m along it. `off`: m to its left, which is +x when it runs along +z. */
@@ -60,18 +60,15 @@ export const STREET = { gutter: 0.66, rim: 0.98, road: 6.1, curb: 6.36, front: 9
 export function carriageway(b: Builder, way: Way, level: Level, span: [number, number], covered: [number, number][]): void {
   const { gutter, rim, road, curb, front, deep, walk } = STREET, stone: Look = { color: TOWN.curb, kind: 'stone', wear: 0.05 };
   for (const side of [-1, 1]) {
-    band(b, way, level, span, [side * rim, 0.0], [side * (road + 0.02), -0.05], { color: TOWN.road, kind: 'stone', wear: 0.1 });
+    band(b, way, level, span, [side * rim, 0.0], [side * (road + 0.02), -0.05], { color: TOWN.road, kind: 'paving', wear: 0.1 });
     band(b, way, level, span, [side * gutter, 0.035], [side * (rim + 0.01), 0.035], stone);
     wallBand(b, way, level, span, side * gutter, -deep, 0.035, -side, { color: TOWN.bed, kind: 'stone', wear: 0.35 });
     wallBand(b, way, level, span, side * (rim + 0.01), -0.05, 0.035, side, { ...stone, ghost: true });
     band(b, way, level, span, [side * road, walk], [side * curb, walk], stone);
     wallBand(b, way, level, span, side * road, -0.12, walk, -side, stone);
-    band(b, way, level, span, [side * curb, walk - 0.004], [side * (front + 0.7), walk + 0.03], { color: TOWN.walk, kind: 'stone', wear: 0 });
-    // Joints: of the pavement, of the slabs of the road.
-    if (!b.far) for (let s = span[0] + 1; s < span[1]; s += 1.9) joint(b, way, level, s, side * curb, side * (front - 0.05), walk + 0.004, walk + 0.034);
-    if (!b.far) for (let s = span[0] + 3; s < span[1]; s += 6.3) joint(b, way, level, s, side * rim, side * road, -0.004, -0.047);
+    band(b, way, level, span, [side * curb, walk - 0.004], [side * (front + 0.7), walk + 0.03], { color: TOWN.walk, kind: 'paving', wear: 0 });
+    // The slabs of the road and of the pavement are in the material; these are the joints of the curb of the channel.
     if (!b.far) for (let s = span[0] + 0.5; s < span[1]; s += 1.25) joint(b, way, level, s, side * (gutter + 0.02), side * rim, 0.041);
-    for (const [k, off] of [2.75, 4.5].entries()) if (!b.far) for (let s = span[0]; s < span[1] - 6; s += 6.3) if (b.random() < (k ? 0.3 : 0.5)) crackLine(b, way, level, s, side * off, b.between(3, 9));
   }
   band(b, way, level, span, [-gutter, -deep + 0.06], [gutter, -deep + 0.06], { color: TOWN.bed, kind: 'stone', wear: 0.5, ghost: true });
   // A wheel or a foot goes down by a step, not into a trap: this floor is not drawn.
@@ -85,12 +82,6 @@ export function carriageway(b: Builder, way: Way, level: Level, span: [number, n
 function joint(b: Builder, way: Way, level: Level, s: number, from: number, to: number, y0: number, y1 = y0): void {
   const { x, z } = way.at(s), a = way.beside(s, from), c = way.beside(s, to), y = level(x, z);
   b.tube([[a[0], y + y0 - 0.012, a[1]], [c[0], y + y1 - 0.012, c[1]]], 0.015, 4, { color: TOWN.seam, kind: 'plain', ghost: true, fine: true }, false);
-}
-function crackLine(b: Builder, way: Way, level: Level, s: number, off: number, long: number): void {
-  const line: P3[] = [];
-  let o = off;
-  for (let t = 0; t <= long; t += 0.55) { const [x, z] = way.beside(s + t, o), [mx, mz] = way.beside(s + t, 0), side = Math.abs(o), y = -0.05 * (side - STREET.rim) / (STREET.road - STREET.rim); line.push([x, level(mx, mz) + y - 0.012, z]); o += b.between(-0.22, 0.22); }
-  b.tube(line, (t) => 0.026 * Math.sin(Math.PI * (0.1 + 0.8 * t)), 4, { color: TOWN.seam, kind: 'plain', ghost: true, fine: true }, false);
 }
 /** Riveted sheet over the channel: toc-toc under the wheels. */
 export function plate(b: Builder, way: Way, level: Level, s: number, long = 2.6): void {

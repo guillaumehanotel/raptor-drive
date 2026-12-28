@@ -134,8 +134,8 @@ export function link(shader: THREE.WebGLProgramParametersWithUniforms, mood: Moo
  * In the order of KIND (mesh.ts): plaster, metal, wood, glass, stone, cloth, lamp, plain, water, brick, paving, copper, terracotta, rock, sand, straw.
  */
 const DRAWN = `const vec4 DRAWN[16] = vec4[16](
-    vec4(PLASTER, 1.7, 1.7, 0.62), vec4(METAL, 1.1, 1.1, 0.4), vec4(WOOD, 0.62, 1.7, 0.8), vec4(METAL, 2.0, 2.0, 0.12), vec4(STONE, 1.5, 1.5, 0.75), vec4(CLOTH, 0.42, 0.42, 0.6), vec4(PLASTER, 1.0, 1.0, 0.0), vec4(PLASTER, 0.9, 0.9, 0.35),
-    vec4(METAL, 2.0, 2.0, 0.0), vec4(BRICK, 1.42, 1.36, 1.0), vec4(FLAGS, 4.2, 4.2, 1.0), vec4(METAL, 1.3, 1.3, 0.5), vec4(PLASTER, 1.1, 1.1, 0.5), vec4(ROCK, 5.0, 5.0, 1.15), vec4(SAND, 3.0, 3.0, 0.8), vec4(WOOD, 0.2, 0.7, 1.0));`;
+    vec4(PLASTER, 2.5, 2.5, 0.5), vec4(METAL, 1.1, 1.1, 0.4), vec4(WOOD, 0.62, 1.7, 0.8), vec4(METAL, 2.0, 2.0, 0.12), vec4(STONE, 1.5, 1.5, 0.75), vec4(CLOTH, 0.42, 0.42, 0.6), vec4(PLASTER, 1.0, 1.0, 0.0), vec4(PLASTER, 0.9, 0.9, 0.35),
+    vec4(METAL, 2.0, 2.0, 0.0), vec4(BRICK, 1.42, 1.36, 1.0), vec4(FLAGS, 4.2, 4.2, 1.0), vec4(METAL, 1.3, 1.3, 0.5), vec4(PLASTER, 1.6, 1.6, 0.4), vec4(ROCK, 5.0, 5.0, 1.15), vec4(SAND, 3.0, 3.0, 0.8), vec4(WOOD, 0.2, 0.7, 1.0));`;
 
 /** Walls, metal, wood, glass, cloth: one material, so that a street is one drawing. */
 export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
@@ -221,10 +221,10 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
           float worn = clamp(edge * 1.1 + ridge * 0.5 - 0.1, 0.0, 1.0), deep = 1.0 - vCavity;
           vec3 drift = mix(vec3(0.95, 1.01, 1.1), vec3(1.05, 0.99, 0.88), clamp(0.5 + warm * 1.5 + (broad.r - 0.5) * 0.8, 0.0, 1.0));
           // Lime and earth are never as bright as a pot of paint.
-          if (kind != 1 && kind != 5 && kind != 7) paint = mix(vec3(lum), paint, 0.86);
+          if (kind != 1 && kind != 5 && kind != 7) paint = mix(vec3(lum), paint, 0.92);
 
           if (kind == 0) { // lime on adobe
-            paint *= mix(1.0, value, 0.85) * drift * (0.86 + 0.28 * broad.g);
+            paint *= mix(1.0, value, 0.62) * drift * (0.9 + 0.24 * broad.g);
             // Bleached where the sky sees it, a repair here and there of a slightly other mix.
             paint = mix(paint, mix(vec3(dot(paint, vec3(0.33))), vec3(1.0, 0.93, 0.8), 0.35) * 1.12, 0.16 * around.z * smoothstep(0.35, 0.75, broad.r));
             float mend = smoothstep(0.62, 0.64, broad.b * 0.5 + 0.35 * coat.tone.r) * step(0.35, wear);
@@ -303,7 +303,7 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
             vec3 stoneTone = paint * mix(1.0, value, kind == 9 ? 1.0 : 1.15) * mix(vec3(0.9, 0.98, 1.13), vec3(1.1, 0.99, 0.84), clamp(0.5 + warm * 1.35 + (broad.r - 0.5) * 0.6, 0.0, 1.0)) * (0.86 + 0.28 * broad.g);
             stoneTone = mix(stoneTone, stoneTone * 1.28 + vec3(0.035, 0.026, 0.016), clamp(worn * 1.1, 0.0, 1.0));
             // What fills the joints: sand of the street, and a little green where there is water.
-            float filled = smoothstep(0.62, 0.38, broad.r * 0.6 + coat.tone.a * 0.4) * (0.35 + 0.65 * uSandy);
+            float filled = smoothstep(0.62, 0.38, broad.r * 0.6 + coat.tone.a * 0.4) * (0.12 + 0.88 * uSandy);
             vec3 joint = kind == 9 ? mix(vec3(0.5, 0.33, 0.21), paint, 0.2) * value : mix(paint * vec3(0.2, 0.17, 0.17), uSand * 0.62, filled);
             joint = mix(joint, vec3(0.13, 0.17, 0.04) * (0.6 + coat.tone.a), smoothstep(0.55, 0.75, coat.tone.a * 0.6 + broad.b * 0.4) * clamp(uMoss * (kind == 9 ? 0.8 : 2.0), 0.0, 1.0) * uLife);
             paint = mix(joint, stoneTone, body);
@@ -401,23 +401,45 @@ export function plantMaterial(mood: Mood): THREE.MeshLambertMaterial {
   material.onBeforeCompile = (shader) => {
     link(shader, mood);
     shader.uniforms.uFlow = BREEZE.uFlow;
-    shader.vertexShader = move(`attribute vec4 tint;\nattribute vec4 traits;\nattribute vec4 root;\nuniform float uGrow, uClock;\nuniform vec3 uSpring;\nuniform vec4 uFlow;\n${VARYINGS}\n${CLOUD_SHADE_GLSL}\n${shader.vertexShader}`).replace('#include <project_vertex>', `#include <project_vertex>
+    shader.vertexShader = move(`attribute vec4 tint;\nattribute vec4 traits;\nattribute vec4 root;\nuniform float uGrow, uClock;\nuniform vec3 uSpring;\nuniform vec4 uFlow;\n${VARYINGS}\nvarying float vAlong;\nvarying vec3 vStem;\n${CLOUD_SHADE_GLSL}\n${shader.vertexShader}`).replace('#include <project_vertex>', `#include <project_vertex>
       vTint = tint;
       vTraits = traits;
+      vStem = position - root.xyz;
+      vAlong = length(vStem);
       vPlace = (modelMatrix * vec4(transformed, 1.0)).xyz;
       vFacing = normalize(mat3(modelMatrix) * objectNormal);
       vCloud = cloudShade(vPlace.xz);`);
-    shader.fragmentShader = dimSun(`${VARYINGS}\nuniform float uLife;\n${VOLUME_GLSL}\n${shader.fragmentShader}`
+    shader.fragmentShader = dimSun(`${VARYINGS}\nvarying float vAlong;\nvarying vec3 vStem;\nuniform float uLife;\n${VOLUME_GLSL}\n${shader.fragmentShader}`
       .replace('#include <color_fragment>', `
-        vec3 leaf = pow(vTint.rgb, vec3(2.2)) * (0.8 + 0.4 * vTraits.w);
+        vec3 leaf = pow(vTint.rgb, vec3(2.2)) * (0.78 + 0.44 * vTraits.w);
+        float own = fract(vTraits.w * 7.0), across = vTraits.z, span = fwidth(across), detail = 1.0 - smoothstep(18.0, 34.0, length(vViewPosition));
+        // Some green goes to yellow, some to blue; what is red or pink keeps its colour.
+        float isGreen = smoothstep(0.0, 0.06, leaf.g - max(leaf.r * 0.8, leaf.b));
+        leaf *= mix(vec3(1.0), mix(vec3(0.6, 0.84, 1.05), vec3(1.0, 0.92, 0.72), own), isGreen);
+        if (span > 0.0) { // a leaf: \`across\` is 0 on its middle, 1 on its margins
+          float rib = 1.0 - smoothstep(0.04, 0.1 + span, across), slant = vAlong * 46.0 - across * 2.6, vein = smoothstep(0.75, 1.0, sin(slant * 3.0)) * smoothstep(1.0, 0.7, across);
+          leaf *= mix(0.72, 1.12, smoothstep(0.0, 0.35, vAlong)) * (1.0 + 0.2 * smoothstep(0.6, 1.0, across));
+          leaf = mix(leaf, leaf * 1.3 + vec3(0.025, 0.03, 0.006), max(rib * 0.8, vein * 0.4) * detail);
+          leaf *= 1.0 - 0.12 * detail * smoothstep(0.2, 0.9, sin(slant * 3.0 + 1.3)) ;
+          // An old leaf dries by its margin.
+          leaf = mix(leaf, vec3(0.42, 0.25, 0.08), step(0.82, own) * smoothstep(0.72, 1.0, across) * 0.7 * isGreen);
+        } else { // a cactus has ribs; a fruit is too small to show them
+          leaf *= mix(0.72, 1.14, smoothstep(-0.7, 0.8, vFacing.y));
+          float ribs = cos(atan(vStem.x, vStem.z) * 9.0);
+          leaf *= mix(1.0, 0.86 + 0.3 * smoothstep(-0.9, 0.6, ribs), isGreen * detail);
+        }
         float grey = dot(leaf, vec3(0.35, 0.5, 0.15));
         leaf = mix(vec3(0.5, 0.34, 0.17) * (0.35 + 1.6 * grey), leaf, clamp(uLife * 1.5 - vTraits.w * 0.5, 0.0, 1.0));
         diffuseColor.rgb = leaf;
         vec4 around = volumeAt(vPlace, vec3(0.0, 0.3, 0.0));`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        reflectedLight.indirectDiffuse *= mix(0.25, 1.0, around.z);
-        // The sun goes through a leaf.
-        reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.5, 0.55, 0.12) * 0.35 * around.z * vCloud * (1.0 - uPower) * uLife;
+        reflectedLight.indirectDiffuse *= mix(0.22, 1.0, around.z) * mix(0.75, 1.1, clamp(vFacing.y * 0.5 + 0.5, 0.0, 1.0));
+        #if NUM_DIR_LIGHTS > 0
+        { // The sun goes through a leaf, and comes out yellow.
+          float behind = max(0.0, 0.15 - dot(normal, directionalLights[0].direction));
+          reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.05, 1.0, 0.4) * directionalLights[0].color * RECIPROCAL_PI * behind * (span > 0.0 ? 0.75 : 0.12) * smoothstep(0.35, 0.95, around.z) * vCloud * uLife;
+        }
+        #endif
         reflectedLight.indirectDiffuse += diffuseColor.rgb * ${LAMP} * around.w * 3.0 * uPower;
         ${LIT}`), 'vCloud');
   };

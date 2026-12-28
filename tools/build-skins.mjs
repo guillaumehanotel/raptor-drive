@@ -286,14 +286,14 @@ const LAYERS = {
 
 /** Stones side by side: worn round at their edges, each with its tone and its slope, sand in the joints. */
 async function floor(stones, seed) {
-  const { height: scanned, light, warm } = await scan('sandstone_cracks', 45), [s, v, w] = brush([scanned, light, warm], 5), wx = noise(16, 16, 3, seed), wy = noise(16, 16, 3, seed + 1), dents = noise(18, 18, 4, seed + 2), broad = noise(5, 5, 3, seed + 3), sand = noise(70, 70, 2, seed + 4), chips = noise(34, 34, 3, seed + 6);
+  const { height: scanned, light, warm } = await scan('sandstone_cracks', 45), [s, v, w] = brush([scanned, light, warm], 5), wx = noise(16, 16, 3, seed), wy = noise(16, 16, 3, seed + 1), dents = noise(18, 18, 4, seed + 2), broad = noise(5, 5, 3, seed + 3), sand = noise(70, 70, 2, seed + 4), chips = noise(72, 72, 2, seed + 6);
   const height = field(), value = field(), hue = field(), mask = field(), face = field(0.5), tone = field(0.5), tint = field(0.5), of = (own, n) => hash(own, n, seed);
   dabs(face, tone, tint, { count: 900, long: 88, wide: 34, turn: (r) => 0.2 + (r() - 0.5) * 1.6, tone: 0.15, tint: 0.26, lift: 0.2, cover: 0.7, seed: seed + 5 });
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const k = y * N + x, [own, side] = stones.at(x + (wx[k] - 0.5) * 34, y + (wy[k] - 0.5) * 34), d = side - 2 - 2.5 * of(own, 1) - 16 * Math.max(0, dents[k] - 0.56), body = smooth(-1, 3.5, d), worn = smooth(0, 17, d);
     const lean = ((of(own, 2) - 0.5) * Math.sin((x * 4 * Math.PI) / N + own) + (of(own, 3) - 0.5) * Math.sin((y * 4 * Math.PI) / N + own)) * 0.16;
-    height[k] = mix(0.16 + 0.12 * sand[k], 0.5 + 0.22 * Math.sqrt(worn) + 0.14 * of(own, 4) + lean + 0.5 * (face[k] - 0.5) + 0.1 * (s[k] - 0.5) + 0.2 * (dents[k] - 0.5) - 0.16 * smooth(0.63, 0.7, chips[k]), body);
-    value[k] = mix(0.33 + 0.12 * sand[k], 0.5 + 0.27 * (of(own, 5) - 0.5) + 0.75 * (tone[k] - 0.5) + 0.14 * (v[k] - 0.5) + 0.16 * (broad[k] - 0.5) - 0.07 * smooth(0.62, 0.7, chips[k]), body);
+    height[k] = mix(0.16 + 0.12 * sand[k], 0.5 + 0.22 * Math.sqrt(worn) + 0.14 * of(own, 4) + lean + 0.5 * (face[k] - 0.5) + 0.1 * (s[k] - 0.5) + 0.2 * (dents[k] - 0.5) - 0.045 * smooth(0.6, 0.72, chips[k]), body);
+    value[k] = mix(0.33 + 0.12 * sand[k], 0.5 + 0.34 * (of(own, 5) - 0.5) + 0.75 * (tone[k] - 0.5) + 0.14 * (v[k] - 0.5) + 0.16 * (broad[k] - 0.5) - 0.06 * smooth(0.58, 0.72, chips[k]), body);
     hue[k] = mix(0.6, 0.5 + 0.5 * (of(own, 6) - 0.5) + 0.8 * (tint[k] - 0.5) + 0.1 * (w[k] - 0.5), body);
     mask[k] = body * (0.25 + 0.75 * of(own, 7));
   }
