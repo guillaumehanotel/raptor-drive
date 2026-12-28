@@ -5,7 +5,7 @@ import { foliage, HUE, lantern, main, timber } from '../../quarter/fittings';
 import { drum, lerp, log, shade, tin } from '../../quarter/parts-a';
 import { drift } from '../../quarter/parts-d';
 import { fall } from '../../quarter/parts-e';
-import { aged, belt, cog, cogRadius, hearth, hoop, IRON, jar, jib, load, meshed, pulley, sign, smoked, TAU, toolBoard, toned, turnedBy, woodpile } from '../craft';
+import { aged, belt, blaze, cog, cogRadius, hearth, hoop, IRON, jar, jib, load, meshed, pulley, sign, smoked, TAU, toolBoard, toned, turnedBy, woodpile } from '../craft';
 import type { Own, Typology } from '../design';
 import { Front, vine } from '../front';
 
@@ -178,7 +178,7 @@ function rotunda(b: Builder, own: Own): void {
   b.at([cx, top - 0.1, cz], 0, () => { b.lathe([[0.5, -0.1], [0.46, 0.05], [0.34, 0.14], [0.3, 0.8], [0.38, 0.84], [0.38, 0.92], [0.27, 1.0], [0.25, 1.55], [0.34, 1.6], [0.34, 1.7], [0.22, 1.7], [0.2, 1.3]], 16, { color: own.dress.foot, kind: 'terracotta', wear: 0.2 }, TAU, (_, v) => 1 - 0.55 * v); b.at([0.02, 1.95, 0], 0, () => b.lathe([[0.42, 0], [0.4, 0.05], [0.2, 0.18], [0, 0.22]], 14, { ...IRON, ghost: true }), 0, own.alive ? 0.1 : 0.3); for (const a of [0, 2.1, 4.2]) b.tube([[Math.sin(a) * 0.3, 1.65, Math.cos(a) * 0.3], [Math.sin(a) * 0.32, 1.98, Math.cos(a) * 0.32]], 0.016, 4, IRON, false); });
   // The hearth in the middle, where everybody can walk around it.
   b.at([cx, 0, zm - 0.04], 0, () => voussoirs(b, mw, 1.4, { rise: 0.75, tall: 0.24, deep: 0.26, out: 0.08, count: 15, look: { color: 0xa8543a, kind: 'brick', wear: 0.14 } }));
-  b.at([cx - s * 0.1, 0, cz - 0.35], 0, () => { b.clay(carve(0.03, cylinder(0.72, 0.8, 0.08), cylinder(0.5, 0.5, 0.05).at(0, 0.62, 0)), { color: 0x9a5a3c, kind: 'brick', wear: 0.2 }, { cell: 0.08, error: 0.008 }); b.at([0, 0.63, 0.05], 0, () => { hearth(b, 0.85, 0.75, own.alive); if (own.alive) b.lamp([0, 0.45, 0.9], 5, 2.4); }); b.lathe([[0.75, 2.0], [0.72, 2.05], [0.3, 2.5], [0.24, 2.62]], 14, { ...IRON, color: 0x5a463c, ghost: true }); });
+  b.at([cx - s * 0.1, 0, cz - 0.35], 0, () => { b.clay(carve(0.03, cylinder(0.72, 0.8, 0.08), cylinder(0.5, 0.5, 0.05).at(0, 0.62, 0)), { color: 0x9a5a3c, kind: 'brick', wear: 0.2 }, { cell: 0.08, error: 0.008 }); b.at([0, 0.63, 0.05], 0, () => { hearth(b, 0.85, 0.75, own.alive); if (own.alive) { b.at([0, 0, 0], Math.PI, () => blaze(b, 0.85, 0.75)); b.lamp([0, 0.45, 0.9], 5, 2.4); } }); b.lathe([[0.75, 2.0], [0.72, 2.05], [0.3, 2.5], [0.24, 2.62]], 14, { ...IRON, color: 0x5a463c, ghost: true }); });
   // Behind, against the warm wall: the wood of the winter, under a sheet that has served before.
   b.at([cx, 0, cz - R - 0.12], Math.PI, () => woodpile(b, own));
   // The anvil on its stump, in the light of the door; what lies on it is a leaf.

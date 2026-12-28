@@ -174,7 +174,7 @@ export function link(shader: THREE.WebGLProgramParametersWithUniforms, mood: Moo
 
 /**
  * What each kind is drawn with: layer, m covered by the drawing across and along, depth of its relief.
- * In the order of KIND (mesh.ts): plaster, metal, wood, glass, stone, cloth, lamp, plain, water, brick, paving, copper, terracotta, rock, sand, straw.
+ * In the order of KIND (mesh.ts): plaster, metal, wood, glass, stone, cloth, lamp, plain, water, brick, paving, copper, terracotta, rock, sand, straw. (Fire has no drawing.)
  */
 const DRAWN = `const vec4 DRAWN[16] = vec4[16](
     vec4(PLASTER, 2.5, 2.5, 0.5), vec4(METAL, 1.1, 1.1, 0.4), vec4(WOOD, 0.62, 1.7, 0.8), vec4(METAL, 2.0, 2.0, 0.12), vec4(STONE, 1.5, 1.5, 0.75), vec4(CLOTH, 0.42, 0.42, 0.6), vec4(PLASTER, 1.0, 1.0, 0.0), vec4(PLASTER, 0.9, 0.9, 0.35),
@@ -229,8 +229,35 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
         vec4 broad = texture2D(uNoise, broadAt.xy * 0.034);
         vec3 lean = vec3(0.0);
         float hollow = 1.0; // light left by the small shapes of the drawing
+        vec3 flare = vec3(0.0);
 
-        if (kind == 8) { // water
+        if (kind == 16) { // fire. In its paint: red, across; green, up; blue, its own dice. (The clock is never multiplied by a place.)
+          vec2 at = vec2(vTint.r * 2.0 - 1.0, vTint.g);
+          float own = vTint.b * 5.0, breath = 0.72 + 0.56 * texture2D(uNoise, vec2(uClock * 0.045, own)).g;
+          if (edge < 0.25) { // tongues that rise, lean and part: nearly white where they are thick, red where they end
+            float sway = (texture2D(uNoise, vec2(own + 0.3, at.y * 0.05 - uClock * 0.07)).r - 0.5) * at.y, x = at.x + sway * 1.3;
+            float lick = texture2D(uNoise, vec2(x * 0.16 + own, at.y * 0.09 - uClock * 0.15)).r, fine = texture2D(uNoise, vec2(x * 0.3 + own, at.y * 0.15 - uClock * 0.24)).g;
+            // How high the fire is there: nothing at both ends, so that it never shows the edge of its sheet.
+            float rim = at.x * at.x, thick = (1.0 - rim * rim) * (0.24 + 0.74 * smoothstep(0.3, 0.7, 0.72 * lick + 0.28 * fine)) - at.y;
+            diffuseColor.a = smoothstep(0.0, 0.12, thick);
+            flare = mix(vec3(0.8, 0.07, 0.008), vec3(1.5, 0.33, 0.025), smoothstep(0.02, 0.26, thick));
+            flare = mix(flare, vec3(1.9, 1.15, 0.32), smoothstep(0.28, 0.72, thick) * vTraits.y);
+          } else if (edge < 0.75) { // the bricks behind, red with heat
+            float haze = texture2D(uNoise, vec2(at.x * 0.09 + own, at.y * 0.07 - uClock * 0.05)).r - 0.5;
+            flare = mix(vec3(0.85, 0.15, 0.02), vec3(0.16, 0.022, 0.006), smoothstep(0.05, 1.05, length(vec2(at.x, at.y * 1.1 - 0.15)) + haze * 0.8));
+          } else { // embers: each cools and wakes in its turn
+            vec2 bed = vec2(at.x, at.y * 2.0 - 1.0);
+            float coal = texture2D(uNoise, bed * 0.17 + own).g, turn = texture2D(uNoise, vec2(bed.x * 0.1 + own, bed.y * 0.1 + uClock * 0.02)).r, hot = smoothstep(0.3, 0.66, coal + 0.8 * (turn - 0.5)) * smoothstep(1.05, 0.5, length(bed));
+            flare = mix(mix(vec3(0.5, 0.06, 0.01), vec3(1.4, 0.26, 0.02), hot), vec3(2.2, 1.1, 0.26), smoothstep(0.65, 1.0, hot));
+            diffuseColor.a = smoothstep(1.0, 0.86, length(bed));
+          }
+          if (diffuseColor.a < 0.02) discard;
+          flare *= breath * vTraits.y * smoothstep(0.0, 0.1, uPower);
+          #ifdef TONE_MAPPING
+          flare /= toneMappingExposure; // the same by day and by night
+          #endif
+          paint = vec3(0.0); rough = 1.0;
+        } else if (kind == 8) { // water
           float across = dot(vPlace.xz, vec2(0.83, 0.71));
           if (vTint.a > 0.95) {
             // Worn out: water that falls. Three to five strands, whole and white at the lip, torn on the way down, white again where they strike; turquoise only where they are
@@ -261,7 +288,7 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
             vec3 bed = vec3(0.4, 0.29, 0.16) * cobble.r * 2.0 * mix(0.55, 1.15, cobble.a) * mix(vec3(0.75, 0.95, 0.6), vec3(1.0), smoothstep(0.35, 0.6, broad.r));
             // A little light gathered by the ripples dances on it.
             bed *= 1.0 + 1.1 * smoothstep(0.035, 0.0, abs(level - 0.5)) * around.z * calm;
-            vec3 left = exp(-way * vec3(2.3, 0.85, 0.8)) * calm;
+            vec3 left = exp(-way * vec3(2.3, 0.85, 0.8)) * calm * (1.0 - 0.85 * smoothstep(0.24, 0.6, uPower)); // by night it has no bottom
             paint = mix(paint * vec3(0.42, 0.53, 0.52) * (0.88 + 0.4 * smoothstep(0.38, 0.62, level)), bed, left);
             rough = 0.05;
           }
@@ -272,6 +299,7 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
           // A stain, a drip: what the water does under a sill, what the street throws at the foot of a wall.
           float eaves = 0.0, foot = 0.0, runs = 0.0;
           if (close > 0.0) {
+            if (kind == 12) layWide = 0.5; // a jar has no sides
             spread(vOwn, flatWay, vGrain.w > 0.5 ? normalize(vGrain.xyz) : vec3(0.0, 1.0, 0.0));
             if (uBaked > 0.0 && upright > 0.0) {
               eaves = smoothstep(0.05, 0.3, volumeAt(vPlace + vec3(0.0, 0.75, 0.0), facing).x - around.x) * upright;
@@ -480,8 +508,12 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
           #if defined(USE_ENVMAP) && defined(STANDARD)
           // Seen from low down it is a mirror: of the houses over it, then of the sky. By night their windows run down in it.
           if (kind == 8 && vTint.a <= 0.95) {
-            float house = smoothstep(0.62, 0.3, mirrored.y) * 0.72, streak = smoothstep(0.5, 0.68, texture2D(uNoise, vec2(dot(vPlace.xz, vec2(0.12, 0.09)), 0.3)).r);
-            vec3 wall = uSand * vec3(0.85, 0.62, 0.5) * dot(radiance, vec3(0.3, 0.5, 0.2)) + ${LAMP} * (0.25 + 1.6 * streak) * max(0.0, uPower - 0.22) * uBaked; // a river far from any house has no window to show
+            float house = smoothstep(0.62, 0.3, mirrored.y) * 0.72, lit = 0.0, dark = smoothstep(0.24, 0.6, uPower) * uBaked;
+            // The lamps themselves, met along the mirrored ray, broken by the ripples.
+            if (dark > 0.0) for (float far = 1.5; far < 14.0; far *= 2.1) lit = max(lit, volumeAt(vPlace + mirrored * far, vec3(0.0)).w);
+            lit = smoothstep(0.16, 0.8, lit); moonlight *= 1.0 - lit; // gold on blue would be sand: it takes its place
+            diffuseColor.rgb *= 1.0 - 0.85 * lit; reflectedLight.indirectDiffuse *= 1.0 - 0.85 * lit; reflectedLight.directDiffuse *= 1.0 - 0.85 * lit;
+            vec3 wall = uSand * vec3(0.85, 0.62, 0.5) * dot(radiance, vec3(0.3, 0.5, 0.2)) * (1.0 - 0.8 * dark) + ${LAMP} * 2.2 * lit * dark; // a river far from any house has no window to show
             reflectedLight.indirectSpecular += mix(radiance * vec3(0.45, 0.72, 0.85) * mix(1.0, 0.22, MOONISH), wall, house) * (0.03 + 0.55 * glancing) * (0.35 + 0.65 * around.z) * mix(0.45, 1.0, uBaked);
           }
           #endif
@@ -494,34 +526,44 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
         #endif
         // What the sunlit street sends back: under the arches, and on the foot of the walls.
         reflectedLight.indirectDiffuse += diffuseColor.rgb * uSand * 0.16 * (1.0 - around.z) * smoothstep(0.4, -0.8, facing.y) * vCloud * (1.0 - uPower);
-        reflectedLight.indirectDiffuse += diffuseColor.rgb * ${LAMP} * around.w * 3.4 * uPower * ${FALL} * mix(0.5, 1.0, small);
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * ${LAMP} * around.w * 3.4 * uPower * ${FALL} * mix(0.5, 1.0, small) * (kind == 8 ? 0.3 : 1.0);
         ${MOONLIT}
         ${LIT}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float lampGlow = vTraits.y * (kind == 3 ? max(0.0, uPower - 0.22) * 1.28 : uPower);
+        if (kind == 16) totalEmissiveRadiance += flare;
         // Behind a pane by night: never so bright that the amber goes white. A flame is seen by day too.
-        if (kind == 3) totalEmissiveRadiance += vec3(1.0, 0.36, 0.07) * lampGlow * (0.3 + 1.1 * broad.g * broad.g) * 0.75;
+        else if (kind == 3) totalEmissiveRadiance += vec3(1.0, 0.36, 0.07) * lampGlow * (0.3 + 1.1 * broad.g * broad.g) * 0.75;
         // A fire burns at any hour; the glass of a lamp only wakes with the evening: nearly white at heart, orange towards its frame.
         else if (diffuseColor.g < diffuseColor.r * 0.3) totalEmissiveRadiance += (${LAMP} * 1.1 + diffuseColor.rgb * 0.6) * vTraits.y * smoothstep(0.0, 0.2, uPower);
         else {
           float heart = smoothstep(0.45, 1.0, abs(dot(normalize(cameraPosition - vPlace), facing)));
-          totalEmissiveRadiance += mix(vec3(0.6, 0.17, 0.03), mix(vec3(1.7, 1.12, 0.5), vec3(2.6, 1.08, 0.22), uDusk), heart) * (1.0 + 0.3 * uDusk) * vTraits.y * smoothstep(0.24, 0.6, uPower);
+          vec3 glass = mix(vec3(0.6, 0.17, 0.03), vec3(1.7, 1.12, 0.5), heart);
+          if (uDusk > 0.0) { // a town of oil lamps: amber, and more so from afar, where a whole lamp is three pixels
+            vec3 amber = mix(vec3(0.95, 0.24, 0.02), mix(vec3(1.35, 0.6, 0.1), vec3(1.0, 0.34, 0.035), smoothstep(8.0, 45.0, away)), heart);
+            #ifdef TONE_MAPPING
+            amber /= max(1.0, toneMappingExposure);
+            #endif
+            glass = mix(glass, amber, uDusk);
+            diffuseColor.rgb *= 1.0 - 0.9 * uDusk * smoothstep(0.24, 0.6, uPower) * step(0.05, vTraits.y); // its own light would whiten it
+          }
+          totalEmissiveRadiance += glass * vTraits.y * smoothstep(0.24, 0.6, uPower);
         }
         if (lampGlow > 0.05) moonlight = 0.0;`)
       .replace('#include <opaque_fragment>', AIRY), 'vCloud');
   };
   material.alphaToCoverage = true; // clear panes, without sorting anything
-  material.customProgramCacheKey = () => 'jpl-wall-3';
+  material.customProgramCacheKey = () => 'jpl-wall-4';
   return material;
 }
 
 let shadowOfWalls: THREE.MeshDepthMaterial | null = null;
-/** The shadow of what `wallMaterial` paints: the sun goes through clear glass. */
+/** The shadow of what `wallMaterial` paints: the sun goes through clear glass, and through fire. */
 export function wallShadow(): THREE.MeshDepthMaterial {
   if (shadowOfWalls) return shadowOfWalls;
   const material = shadowOfWalls = new THREE.MeshDepthMaterial();
-  material.onBeforeCompile = (shader) => { shader.vertexShader = `attribute vec4 traits;\n${shader.vertexShader}`.replace('#include <project_vertex>', '#include <project_vertex>\n if (int(traits.x * 16.0 + 0.5) == 3 && traits.y < 0.04) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);'); };
-  material.customProgramCacheKey = () => 'jpl-wall-shadow';
+  material.onBeforeCompile = (shader) => { shader.vertexShader = `attribute vec4 traits;\n${shader.vertexShader}`.replace('#include <project_vertex>', '#include <project_vertex>\n int kind = int(traits.x * 16.0 + 0.5);\n if (kind == 16 || (kind == 3 && traits.y < 0.04)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);'); };
+  material.customProgramCacheKey = () => 'jpl-wall-shadow-2';
   return material;
 }
 

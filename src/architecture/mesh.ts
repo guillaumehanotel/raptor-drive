@@ -4,7 +4,7 @@ import type { Built, Drawn } from './clay/pack';
 import type { Bounds, Shape } from './clay/sdf';
 
 /** What a surface is made of: the shader (material.ts) wears each one in its own way. */
-export const KIND = { plaster: 0, metal: 1, wood: 2, glass: 3, stone: 4, cloth: 5, lamp: 6, plain: 7, water: 8, brick: 9, paving: 10, copper: 11, terracotta: 12, rock: 13, sand: 14, straw: 15 } as const;
+export const KIND = { plaster: 0, metal: 1, wood: 2, glass: 3, stone: 4, cloth: 5, lamp: 6, plain: 7, water: 8, brick: 9, paving: 10, copper: 11, terracotta: 12, rock: 13, sand: 14, straw: 15, fire: 16 } as const;
 export type Kind = keyof typeof KIND;
 
 export interface Look {
@@ -404,6 +404,18 @@ export class Builder {
     this.stop(solid, faces);
   }
 
+  /**
+   * A sheet of fire, which the shader sets moving: `flame` cuts its own tongues, `glow` is the masonry red with heat behind them, `embers` the bed under them.
+   * `form`: as for `sheet`, u across and v up; seen from du × dv only. It burns at any hour, as long as the place has any light at all.
+   */
+  fire(part: 'flame' | 'glow' | 'embers', form: (u: number, v: number) => P3, nu = 4, nv = 2, heat = 1): void {
+    const look: Look = { color: 0, kind: 'fire', glow: heat, ghost: true };
+    if (!this.begin(look)) return;
+    const to = this.solid, first = to.count, own = Math.floor(this.piece * 255), edge = { flame: 0, glow: 0.5, embers: 1 }[part];
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) this.vertex(to, ...form(i / nu, j / nv), 0, 0, 1, { ...look, color: (Math.round((i / nu) * 255) << 16) | (Math.round((j / nv) * 255) << 8) | own }, edge, 1, 0);
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const k = first + j * (nu + 1) + i; this.quad(to, k, k + 1, k + nu + 2, k + nu + 1); }
+  }
+
   /** One leaf: folded along its middle, bent by its own weight. `flop`: 0 = straight. */
   blade(from: P3, yaw: number, rise: number, length: number, width: number, flop: number, low: number, high: number, parts = 4): void {
     if (this.far) parts = 2;
@@ -437,6 +449,16 @@ export class Builder {
       if (i && j) { const k = first + j * (sides + 1) + i; this.quad(to, k - sides - 2, k - sides - 1, k, k - 1); }
     }
   }
+}
+
+/** The profile of something thrown on a wheel: one curve through all its points, `parts` pieces between two of them. */
+export function thrown(points: P2[], parts = 3): P2[] {
+  const at = (k: number) => points[Math.min(points.length - 1, Math.max(0, k))], out: P2[] = [];
+  for (let k = 0; k + 1 < points.length; k++) for (let j = 0; j < parts; j++) {
+    const t = j / parts, [a, b, c, d] = [at(k - 1), at(k), at(k + 1), at(k + 2)];
+    out.push([0, 1].map((n) => 0.5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t ** 3)) as P2);
+  }
+  return [...out, points[points.length - 1]];
 }
 
 /** An outline whose corners are round, with the way out at each point: one curve where it turns a little, a round where it turns more. */

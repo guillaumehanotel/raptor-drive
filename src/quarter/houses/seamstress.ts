@@ -26,6 +26,13 @@ export const house: House = {
   ],
 };
 
+/** A ball of wool, resting on y = 0, with the last turns of its thread. */
+function ball(b: Builder, r: number, color: number): void {
+  b.at([0, r, 0], 0, () => {
+    b.lathe(Array.from({ length: 11 }, (_, k) => [Math.sin((k / 10) * Math.PI) * r, -Math.cos((k / 10) * Math.PI) * r] as P2), 18, { color, kind: 'cloth', ghost: true });
+    for (let k = 0; k < 5; k++) { const lean = k * 1.3, turn = k * 2.1; b.tube(Array.from({ length: 17 }, (_, n) => { const a = (n / 16) * Math.PI * 2, x = Math.cos(a), y = Math.sin(a) * Math.sin(lean), z = Math.sin(a) * Math.cos(lean); return [(x * Math.cos(turn) + z * Math.sin(turn)) * r, y * r, (z * Math.cos(turn) - x * Math.sin(turn)) * r] as P3; }), r * 0.05, 4, { color, kind: 'cloth', ghost: true, fine: true }, false); }
+  });
+}
 function walls(b: Builder): void {
   adobe(b, {
     look: { color: OCHRE, wear: 0.17 }, foot: { h: 0.5, look: { color: 0x8f4a38, wear: 0.24 }, out: 0.04 }, reveal: { color: CREAM, wear: 0.15 }, trim: { color: CREAM, wear: 0.15 }, soft: 0.05, chips: 4, cell: 0.082,
@@ -185,7 +192,7 @@ function foot(b: Builder): void {
   b.at([0.42, 2.0, 0.06], 0, () => { b.tube(curve([[0, 0.28, 0], [0.02, 0.36, 0.3], [0, 0.28, 0.62]], 8), 0.02, 6, { color: HUE.iron, kind: 'metal', ghost: true }); chain(b, [0, 0.29, 0.56], [0, 0.13, 0.56], 0.03); b.at([0, -0.28, 0.56], 0.55, () => b.at([0, 0, 0], 0, () => tool(b, 'shears', 0.82, { color: 0xb98a4a, kind: 'metal', wear: 0.2 }), 0, Math.PI)); });
   // Under the stair, awnings waiting for their beans, rolled, each with its label.
   b.at([1.05, 0, -0.62], 0, () => { for (const [x, z, h, r, c, d] of [[0, -0.1, 1.25, 0.11, RED, CREAM], [0.22, 0.05, 1.0, 0.09, 0x3f7f78, CREAM], [0.02, 0.18, 0.86, 0.1, 0xd9a441, RED], [0.42, -0.12, 0.72, 0.1, 0x5d7f5c, CREAM]] as const) b.at([x, 0.01, z], x * 5, () => { for (let k = 0; k < 6; k++) b.at([0, (k * h) / 6, 0], 0, () => b.lathe([[r, 0], [r * 1.02, h / 12], [r, h / 6], [k === 5 ? 0 : r, h / 6]], 13, cloth(k % 2 ? d : c))); b.at([0, h * 0.55, 0], 0, () => b.lathe([[r * 1.04, 0], [r * 1.1, 0.012], [r * 1.04, 0.024]], 13, { color: 0xb99a66, kind: 'straw', ghost: true })); }, 0.07, -0.06 + x * 0.1); });
-  b.at([0.78, 0, 0.42], 0, () => { basket(b, 0.25, 0.26); for (let k = 0; k < 5; k++) b.at([Math.sin(k * 2.4) * 0.11, 0.24 + 0.03 * (k % 2), Math.cos(k * 2.4) * 0.11], k, () => b.bud([0, 0, 0], 0.085, 0.13, [RED, 0xd9a441, CREAM, 0x3f7f78, 0x5d7f5c][k])); });
+  b.at([0.78, 0, 0.42], 0, () => { basket(b, 0.25, 0.26); for (let k = 0; k < 5; k++) b.at([Math.sin(k * 2.4) * 0.11, 0.24 + 0.03 * (k % 2), Math.cos(k * 2.4) * 0.11], k, () => ball(b, 0.08, [RED, 0xd9a441, CREAM, 0x3f7f78, 0x5d7f5c][k])); });
   b.at([1.72, 0, 0.28], -0.4, () => { b.box(0.62, 0.33, 0.36, { color: 0xa5733f, kind: 'wood', wear: 0.35, bevel: 0.014 }); b.at([0, 0.33, 0], 0, () => b.box(0.5, 0.05, 0.34, { ...cloth(0xc98a45), bevel: 0.02, soft: true })); });
   // Harvest: a sieve of dry beans, and pots of the ones to come.
   b.at([-2.62, 0, 0.42], 0, () => { stool(b, 0.38, 0.17); b.at([0, 0.38, 0], 0, () => { b.lathe([[0.2, 0], [0.24, 0.07], [0.22, 0.07], [0.19, 0.03], [0, 0.03]], 18, { color: 0xb99a66, kind: 'straw', ghost: true }); for (let k = 0; k < 26; k++) { const a = k * 2.4, r = 0.036 * Math.sqrt(k); b.at([Math.sin(a) * r, 0.045, Math.cos(a) * r], a, () => b.box(0.034, 0.02, 0.022, { color: k % 3 ? 0x7a2f3a : 0xe6d3b0, kind: 'plain', bevel: 0.008, soft: true, ghost: true, fine: true })); } }); });

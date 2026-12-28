@@ -40,51 +40,31 @@ export function skin(b: Builder, form: (u: number, v: number) => P3, nu: number,
 
 // --- Fire ---------------------------------------------------------------------------------------------------------
 
-/**
- * One tongue of fire along `line`, `w` thick at its root: yellow there, red higher, and at its tip the colour of the smoke,
- * where it goes out. In bands, for a light changes from piece to piece only. (The wall shader puts out by day any lamp
- * whose green is over a third of its red: the yellow comes from the glow.)
- */
-function tongue(b: Builder, line: P3[], w: number, heat: number): void {
-  const path = curve(line, 17), tone = new THREE.Color(), next = new THREE.Color(), bands = 8;
-  const at = (v: number): P3 => { const q = Math.min(0.9999, v) * (path.length - 1), k = Math.floor(q), f = q - k; return [0, 1, 2].map((i) => path[k][i] + (path[k + 1][i] - path[k][i]) * f) as P3; };
-  const steps: [number, number][] = [[0, 0xff8c1c], [0.3, 0xff7814], [0.55, 0xe2480a], [0.8, 0x8c2208], [1.01, 0x35100a]];
-  const hue = (v: number): number => { const q = Math.min(1, v / heat); let k = 0; while (k < 3 && q > steps[k + 1][0]) k++; return tone.setHex(steps[k][1]).lerp(next.setHex(steps[k + 1][1]), (q - steps[k][0]) / (steps[k + 1][0] - steps[k][0])).getHex(); };
-  const from = b.random() * 6;
-  for (let n = 0; n < bands; n++) {
-    const v0 = n / bands, v1 = (n + 1) / bands, middle = Math.min(1, (v0 + v1) / 2 / heat);
-    // Flat like a leaf that turns on itself, never round like a drop.
-    skin(b, (u, q) => { const v = v0 + (v1 - v0) * q, p = at(v), a = -u * TAU, r = w * (1 + 0.3 * Math.sin(Math.min(1, v * 2.4) * Math.PI)) * (1 - v) ** 1.15 * (1 + 0.14 * Math.sin(v * 17 + from)) + 0.001, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.5, twist = 0.6 * Math.sin(v * 5 + from); return [p[0] + x * Math.cos(twist) - z * Math.sin(twist), p[1], p[2] + x * Math.sin(twist) + z * Math.cos(twist)]; }, 7, 1, { color: 0xffffff, kind: 'lamp', glow: 0.5 * (1 - middle) ** 1.5, ghost: true }, (_, q) => hue(v0 + (v1 - v0) * q));
-  }
-}
-/** Logs and embers over the origin, `wide` along x, and three or four tongues that lean together toward the flue; or, when nobody has lit it, ash and one black log. */
+/** Logs and embers over the origin, `wide` along x, and three depths of flame that lean toward the flue; or, when nobody has lit it, ash and one black log. */
 export function hearth(b: Builder, wide: number, tall: number, lit = true): void {
   if (lit) {
-    const lean = (b.random() < 0.5 ? -1 : 1) * 0.07 * wide;
-    // Three behind, tall and red, and three low before them, where it is hottest.
-    for (const [x, h, w, z, heat] of [[-0.04, 0.96, 0.125, -0.16, 0.62], [0.2, 0.7, 0.1, -0.13, 0.55], [-0.25, 0.6, 0.075, -0.1, 0.6], [0.07, 0.42, 0.06, 0.03, 0.95], [-0.13, 0.32, 0.05, 0.05, 1], [0.32, 0.36, 0.05, -0.02, 0.7]]) {
-      const x0 = x * wide, top = tall * h * b.between(0.92, 1.08), q = b.between(-0.04, 0.04), out = Math.sign(x) * 0.05 * wide;
-      tongue(b, [[x0, -0.07, z], [x0 + out * 1.6 + q, top * 0.3, z - 0.02], [x0 * 0.7 + lean * 1.1 - q, top * 0.6, z - 0.05], [x0 * 0.6 + lean * 0.7 + q, top * 0.82, z - 0.08], [x0 * 0.5 + lean * 1.4, top, z - 0.12]], wide * w, heat);
-    }
-    // What the fire has left between the logs and all around: one bed of embers, white where it breathes, red at its rim.
-    b.at([0, 0.004, 0.04], 0, () => b.sheet((u, v) => { const a = u * TAU, r = 1 - v; return [Math.cos(a) * r * wide * 0.6, 0.11 * v ** 0.6 * (1 + 0.22 * Math.sin(u * 44) * Math.sin(v * 9 + u * 13)), -Math.sin(a) * r * 0.44]; }, 26, 6, 0, { color: 0xffffff, kind: 'lamp', glow: 0.24, ghost: true, front: true }, undefined, (u, v) => { const spark = Math.sin(u * 61 + v * 7) * Math.sin(v * 23 + u * 19); return v < 0.12 ? 0x7a1c06 : spark > 0.3 ? 0x8a2408 : v > 0.45 ? 0xff8216 : 0xd8480c; }));
+    b.fire('embers', (u, v) => [(u - 0.5) * wide * 1.15, 0.02 + 0.07 * Math.sin(v * Math.PI), 0.36 - v * 0.8], 4, 4);
+    blaze(b, wide, tall);
   }
   for (const [x, z, a] of (lit ? [[-0.2, 0.1, 0.35], [0.22, 0.12, -0.3], [0.02, 0.16, 0.05]] : [[0.1, 0.05, 0.4]]) as [number, number, number][]) b.at([x * wide, 0.05, z], a, () => b.clay(capsule([-0.27 * wide, 0, 0], [0.27 * wide, 0, 0], 0.055, 0.045).uneven(0.012, 0.08, 3), (px) => ({ color: Math.abs(px) > 0.2 * wide ? 0x6b4a38 : 0x2a1812, kind: 'wood', ghost: true }), { cell: 0.03, error: 0.005 }));
-  for (let k = 0; k < 14; k++) b.at([b.between(-0.5, 0.5) * wide, 0.015, b.between(0.02, 0.24)], b.random() * 6, () => b.lathe([[0, 0], [0.035, 0.004], [0.03, 0.03], [0, 0.036]], 6, lit && k % 3 ? { color: 0xe03c08, kind: 'lamp', glow: 0.12, ghost: true } : { color: lit ? 0x3a2018 : 0x8a7a6c, kind: 'rock', ghost: true }), 0, 0, b.between(0.7, 1.4));
+  for (let k = 0; k < (lit ? 6 : 14); k++) b.at([b.between(-0.5, 0.5) * wide, 0.015, b.between(0.02, 0.24)], b.random() * 6, () => b.lathe([[0, 0], [0.035, 0.004], [0.03, 0.03], [0, 0.036]], 6, { color: lit ? 0x3a2018 : 0x8a7a6c, kind: 'rock', ghost: true }), 0, 0, b.between(0.7, 1.4));
+}
+/** Three sheets of flame over the origin, the tallest behind: `wide` along x. They lean back, and their sides come toward who looks. */
+export function blaze(b: Builder, wide: number, tall: number): void {
+  for (const [w, h, z, heat] of [[1.02, 1, -0.2, 0.8], [0.8, 0.74, -0.08, 0.95], [0.5, 0.46, 0.03, 1]] as const) b.fire('flame', (u, v) => { const x = (u - 0.5) * 2; return [x * 0.5 * w * wide, v * h * tall - 0.02, z + 0.14 * wide * x * x - 0.12 * v * tall]; }, 4, 2, heat);
 }
 /** The far side of an oven that has its fire: it sends the light back, bright over the embers, dying toward its crown. In the frame of `vault`. */
 export function glowing(b: Builder, rx: number, ry: number, rz: number): void {
-  const low = new THREE.Color(0xff7a16), high = new THREE.Color(0x4a1408), tone = new THREE.Color();
-  // One looks down into it: its floor is seen before its back. Embers all over, hotter toward the logs.
-  for (let n = 0; n < 3; n++) b.sheet((u, v) => { const a = u * TAU, r = 1 - (n + v) / 3; return [Math.cos(a) * r * rx * 0.86, 0.012 + 0.02 * Math.sin(u * 31 + n) * Math.sin(v * 5 + u * 17), -Math.sin(a) * r * rz * 1.02]; }, 22, 2, 0, { color: 0xffffff, kind: 'lamp', glow: [0.2, 0.27, 0.36][n], ghost: true, front: true }, undefined, (u, v) => (Math.sin(u * 53 + n * 2) * Math.sin(v * 9 + u * 29) > 0.2 ? 0xa02a06 : [0xe0480a, 0xf0580c, 0xff7014][n]));
-  for (let n = 0; n < 4; n++) b.sheet((u, v) => { const a = (n + v) * 0.25 * 1.45, turn = (u - 0.5) * 3.1; return [Math.sin(turn) * Math.cos(a) * rx * 0.8, Math.sin(a) * ry * 0.84 - 0.01, -Math.cos(turn) * Math.cos(a) * rz * 0.8]; }, 14, 2, 0, { color: 0xffffff, kind: 'lamp', glow: 0.13 * (1 - n * 0.27), ghost: true, front: true }, undefined, (_, v) => tone.copy(low).lerp(high, Math.min(1, (n + v) / 3.4)).getHex());
+  // One looks down into it: its floor is seen before its back.
+  b.fire('embers', (u, v) => [(u - 0.5) * 2.4 * rx, 0.015, (1.2 - v * 2.4) * rz], 2, 2, 0.7);
+  b.fire('glow', (u, v) => { const a = v * 1.45, turn = (u - 0.5) * 3.1; return [Math.sin(turn) * Math.cos(a) * rx * 0.8, Math.sin(a) * ry * 0.84 - 0.01, -Math.cos(turn) * Math.cos(a) * rz * 0.8]; }, 12, 6);
 }
-/** Smoke of eleven years over something: from `base` to black, `t` 0..1. */
 /** The inside of an oven, closed whatever has been dug beside it: half an egg of black bricks around the origin, its mouth toward +z, its floor at y = -0.02. */
 export function vault(b: Builder, rx: number, ry: number, rz: number): void {
   const tone = (y: number) => smoked(0xa05c3e, 0.35 + (0.5 * Math.max(0, y)) / ry);
   b.sheet((u, v) => { const a = u * TAU, q = 0.82 + v * (Math.PI - 0.82), flat = Math.sin(q); return [Math.cos(a) * flat * rx, Math.max(-0.02, Math.sin(a) * flat * ry), Math.cos(q) * rz]; }, 16, 8, 0, { color: 0x5a3426, kind: 'brick', wear: 0.2, ghost: true }, { color: 0x2a1812, kind: 'plain', ghost: true }, (u, v) => tone(Math.sin(u * TAU) * Math.sin(0.82 + v * 2.32) * ry));
 }
+/** Smoke of eleven years over something: from `base` to black, `t` 0..1. */
 export function smoked(base: number, t: number): number { return new THREE.Color(base).lerp(new THREE.Color(0x3a241b), Math.min(0.86, Math.max(0, t))).getHex(); }
 
 // --- What time does to a wall -------------------------------------------------------------------------------------

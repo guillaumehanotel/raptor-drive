@@ -47,20 +47,13 @@ function long1(b: Builder, scale = 1): void {
 function ring1(b: Builder, scale = 1): void {
   b.at([0, 0, 0], 0, () => b.stamp('bakery ring', (s) => s.clay(fuse(0.03, ...Array.from({ length: 9 }, (_, k) => { const a = (k / 9) * Math.PI * 2; return ellipsoid(0.085, 0.07, 0.072).at(Math.cos(a) * 0.16, 0.065, Math.sin(a) * 0.16, -a); })), (_, y) => ({ color: crust(1.0 - y * 9), kind: 'plain', ghost: true }), { cell: 0.02, error: 0.003, care: 0.4, floor: 0 })), 0, 0, scale);
 }
-/** One tongue of the fire: it swells, turns on itself and ends in a point. */
-function tongue(b: Builder, x: number, z: number, h: number, w: number, color: number, glow = 0.9): void {
-  const lean = b.between(-0.1, 0.1), turn = b.random() * 6;
-  b.tube(Array.from({ length: 11 }, (_, k) => { const t = k / 10; return [x + lean * t + 0.09 * h * Math.sin(t * 5 + turn) * (0.2 + t), h * t, z + 0.03 * Math.sin(t * 4 + turn)] as P3; }), (t) => w * Math.sin(Math.PI * Math.min(1, 0.24 + 0.76 * t)) ** 0.85 + 0.001, 9, { color, kind: 'lamp', glow, ghost: true }, false);
-}
-/** Logs, embers, and three depths of flame: the only orange of the street by day. */
+/** Logs, embers, and three depths of flame before bricks red with heat: the only orange of the street by day. */
 function blaze(b: Builder, wide: number, tall: number): void {
-  const row = (list: readonly number[], z: number, span: number, w: number, color: number, glow: number) => list.forEach((h, k) => tongue(b, ((k + 0.5) / list.length - 0.5) * wide * span + b.between(-0.03, 0.03), z + b.between(-0.03, 0.03), tall * h, wide * w, color, glow));
-  row([0.42, 0.78, 0.6, 1, 0.66, 0.86, 0.38], -0.2, 1, 0.13, 0xb81e00, 0.17);
-  row([0.36, 0.62, 0.8, 0.5, 0.66, 0.3], -0.06, 0.86, 0.1, 0xff4a08, 0.33);
-  row([0.26, 0.5, 0.34, 0.44], 0.06, 0.6, 0.08, 0xff7a18, 0.6);
-  row([0.2, 0.34, 0.24], 0.13, 0.42, 0.055, 0xffc02a, 1);
+  b.fire('glow', (u, v) => { const x = (u - 0.5) * 2; return [x * 0.55 * wide, v * tall * 1.02, -0.6 + 0.3 * x * x]; }, 6, 2);
+  b.fire('embers', (u, v) => [(u - 0.5) * wide * 1.1, 0.02 + 0.06 * Math.sin(v * Math.PI), 0.4 - v * 0.9], 4, 4);
+  for (const [w, h, z, heat] of [[1, 0.98, -0.24, 0.8], [0.8, 0.74, -0.1, 0.95], [0.5, 0.46, 0.05, 1]] as const) b.fire('flame', (u, v) => { const x = (u - 0.5) * 2; return [x * 0.5 * w * wide, v * h * tall - 0.02, z + 0.14 * wide * x * x - 0.1 * v]; }, 4, 2, heat);
   for (const [x, z, a] of [[-0.2, 0.12, 0.35], [0.22, 0.14, -0.3], [0.02, 0.2, 0.05]] as const) b.at([x * wide, 0.05, z], a, () => b.clay(capsule([-0.27 * wide, 0, 0], [0.27 * wide, 0, 0], 0.055, 0.045).uneven(0.012, 0.08, 3), (px) => ({ color: Math.abs(px) > 0.2 * wide ? 0x6b4a38 : 0x2a1812, kind: 'wood', ghost: true }), { cell: 0.03, error: 0.005 }));
-  for (let k = 0; k < 16; k++) b.at([b.between(-0.5, 0.5) * wide, 0.015, b.between(0.05, 0.3)], b.random() * 6, () => b.lathe([[0, 0], [0.035, 0.004], [0.03, 0.03], [0, 0.036]], 6, k % 3 ? { color: 0xff5010, kind: 'lamp', glow: 0.35, ghost: true } : { color: 0x3a2018, kind: 'rock', ghost: true }), 0, 0, b.between(0.7, 1.4));
+  for (let k = 0; k < 6; k++) b.at([b.between(-0.5, 0.5) * wide, 0.015, b.between(0.05, 0.3)], b.random() * 6, () => b.lathe([[0, 0], [0.035, 0.004], [0.03, 0.03], [0, 0.036]], 6, { color: 0x3a2018, kind: 'rock', ghost: true }), 0, 0, b.between(0.7, 1.4));
 }
 function shopAndHome(b: Builder): void {
     const passage = archway(2.3, 2.75);
@@ -98,7 +91,7 @@ function shopAndHome(b: Builder): void {
         b.at([0, 1.22, 0.84], 0, () => voussoirs(b, 1.3, 0.3, { rise: 0.66, tall: 0.22, deep: 0.2, out: 0.03, count: 11, look: { color: 0x9c4a30, kind: 'brick', ghost: true } }));
         b.at([0, 1.2, 0.86], 0, () => b.clay(box(1.7, 0.1, 0.34, 0.03).uneven(0.008, 0.2, 2), { color: 0x8a5a44, kind: 'stone', wear: 0.2, ghost: true }, { cell: 0.05 }));
         b.at([0, 1.23, 0.22], 0, () => blaze(b, 1.2, 0.98));
-        b.at([0, 0.54, 0.1], 0, () => { for (let k = 0; k < 6; k++) tongue(b, (k / 5 - 0.5) * 0.8, -0.25, b.between(0.16, 0.3), 0.09, 0xe84a10, 0.4); for (const x of [-0.3, 0.02, 0.33]) b.at([x, 0, 0.3], 1.4 + x, () => round1(b, 0.72)); });
+        b.at([0, 0.54, 0.1], 0, () => { b.fire('embers', (u, v) => [(u - 0.5) * 1.0, 0.01, 0.2 - v * 0.7], 2, 2); b.fire('flame', (u, v) => [(u - 0.5) * 0.9, v * 0.36 - 0.02, -0.25 - 0.08 * v], 2, 2, 0.8); for (const x of [-0.3, 0.02, 0.33]) b.at([x, 0, 0.3], 1.4 + x, () => round1(b, 0.72)); });
         b.lamp([0, 1.62, 0.75], 3.2, 2.4);
       });
       // Posts and beams against the back, and what the night has baked.

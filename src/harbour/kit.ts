@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { adobeShape, ground, painted, tinted, type Adobe } from '../architecture/clay/masonry';
 import { box, capsule, carve, ellipsoid, fuse, lathe, noise, outline, rect, rule, torus, type Shape } from '../architecture/clay/sdf';
-import { curve, rectangle, type Builder, type Look, type P2, type P3, type Tone } from '../architecture/mesh';
+import { curve, rectangle, thrown, type Builder, type Look, type P2, type P3, type Tone } from '../architecture/mesh';
 import { Hull, smooth } from './hull';
 
 /** What Port-à-Sec is made of: plates, ropes, tarred wood, salt. Nothing here was made for the use it has. */
@@ -168,8 +168,8 @@ export function boat(b: Builder, { long = 4, beam = 1.5, deep = 0.62, paint = H.
 /** A jar of clay with its cloth or its lid, on y = 0. */
 export function jar(b: Builder, h = 0.7, color: number = H.jar, lid: 'cloth' | 'wood' | 'none' = 'cloth'): void {
   const r = h * 0.36;
-  b.lathe([[r * 0.55, 0], [r * 0.62, h * 0.03], [r * 0.95, h * 0.3], [r, h * 0.48], [r * 0.86, h * 0.7], [r * 0.56, h * 0.85], [r * 0.52, h * 0.9], [r * 0.64, h * 0.95], [r * 0.6, h], [r * 0.46, h * 0.97], [0, h * 0.94]], 18, { color: tinted(b, color, 0.1), kind: 'terracotta', wear: 0.12 });
-  if (lid === 'cloth') { b.lathe([[r * 0.72, h * 0.86], [r * 0.7, h * 0.95], [r * 0.6, h * 1.03], [0, h * 1.05]], 12, { color: tinted(b, 0xd8c4a0, 0.1), kind: 'cloth', ghost: true }); b.at([0, h * 0.9, 0], 0, () => b.tube(Array.from({ length: 13 }, (_, k) => [Math.cos((k / 12) * TAU) * r * 0.68, 0, Math.sin((k / 12) * TAU) * r * 0.68] as P3), 0.012, 4, { color: H.rope, kind: 'straw', ghost: true, fine: true }, false)); }
+  b.lathe([[r * 0.55, 0], ...thrown([[r * 0.62, h * 0.03], [r * 0.95, h * 0.3], [r, h * 0.48], [r * 0.86, h * 0.7], [r * 0.56, h * 0.85], [r * 0.52, h * 0.9]], b.far ? 1 : 2), [r * 0.64, h * 0.95], [r * 0.6, h], [r * 0.46, h * 0.97], [0, h * 0.94]], 24, { color: tinted(b, color, 0.1), kind: 'terracotta', wear: 0.12 });
+  if (lid === 'cloth') { b.lathe([[r * 0.72, h * 0.86], [r * 0.7, h * 0.95], [r * 0.6, h * 1.02], [r * 0.4, h * 1.045], [0, h * 1.05]], 20, { color: tinted(b, 0xd8c4a0, 0.1), kind: 'cloth', ghost: true }); b.at([0, h * 0.9, 0], 0, () => b.tube(Array.from({ length: 13 }, (_, k) => [Math.cos((k / 12) * TAU) * r * 0.68, 0, Math.sin((k / 12) * TAU) * r * 0.68] as P3), 0.012, 4, { color: H.rope, kind: 'straw', ghost: true, fine: true }, false)); }
   if (lid === 'wood') b.at([0, h, 0], b.random() * 3, () => b.lathe([[r * 0.66, 0], [r * 0.66, 0.03], [0, 0.03]], 12, { ...WOOD, ghost: true }));
 }
 /** Staves and hoops. */

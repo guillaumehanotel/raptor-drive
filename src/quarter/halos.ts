@@ -29,7 +29,10 @@ const fragment = `
     float r = length(gl_PointCoord - 0.5) * 2.0;
     if (r > 1.0) discard;
     float soft = (1.0 - r) * (1.0 - r), heart = exp(-r * r * 38.0);
-    gl_FragColor = vec4((vec3(1.0, 0.42, 0.1) * soft * 0.34 + vec3(1.0, 0.52, 0.14) * heart * 0.5) * vMuch * smoothstep(0.3, 0.75, uPower), 1.0);
+    gl_FragColor = vec4((vec3(1.0, 0.36, 0.06) * soft * 0.3 + vec3(1.0, 0.44, 0.08) * heart * 0.3) * vMuch * smoothstep(0.3, 0.75, uPower), 1.0);
+    #ifdef TONE_MAPPING
+    moonlight = 0.0; // by lamplight colours hold (grade.ts)
+    #endif
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
@@ -40,7 +43,7 @@ export function halos(mood: Mood, lamps: readonly Lamp[]): THREE.Points {
   g.setAttribute('position', new THREE.Float32BufferAttribute(lamps.flatMap(({ at }) => [at.x, at.y, at.z]), 3));
   g.setAttribute('reach', new THREE.Float32BufferAttribute(lamps.map(({ reach }) => reach), 1));
   g.computeBoundingSphere();
-  const uTall = { value: 900 }, points = new THREE.Points(g, new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, uniforms: { uTall, uPower: mood.uniforms.uPower }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor }));
+  const uTall = { value: 900 }, points = new THREE.Points(g, new THREE.ShaderMaterial({ defines: { LAMPLIT: 1 }, vertexShader: vertex, fragmentShader: fragment, uniforms: { uTall, uPower: mood.uniforms.uPower }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor }));
   const size = new THREE.Vector2();
   points.onBeforeRender = (renderer) => { uTall.value = renderer.getDrawingBufferSize(size).y; };
   points.renderOrder = 4;

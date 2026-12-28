@@ -59,12 +59,13 @@ export const SKIN_GLSL = `
   struct Skin { vec4 tone; float curve; vec3 push; }; // push: how the normal leans, in the frame of the object
   Lay layOne, layTwo;
   float laySeam;
+  float layWide = 0.06; // how much of a side blends into the next: narrow on a wall, half of it on what is round
   Lay layOn(vec3 p, vec3 dx, vec3 dy, vec3 t, vec3 b) { return Lay(vec2(dot(p, t), dot(p, b)), vec2(dot(dx, t), dot(dx, b)), vec2(dot(dy, t), dot(dy, b)), t, b); }
   void spread(vec3 p, vec3 n, vec3 axis) {
     vec3 dx = dFdx(p), dy = dFdy(p), first = abs(axis.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
     vec3 e1 = normalize(first - axis * dot(first, axis)), e2 = cross(axis, e1);
     float lean = abs(dot(n, axis)), turn = atan(dot(n, e2), dot(n, e1)) * 1.2732395, side = floor(turn + 0.5), past = turn - side;
-    float a = side * 0.7853982, c = (side + (past < 0.0 ? -1.0 : 1.0)) * 0.7853982, rim = smoothstep(0.05, 0.0, abs(lean - 0.81)), corner = smoothstep(0.06, 0.0, 0.5 - abs(past));
+    float a = side * 0.7853982, c = (side + (past < 0.0 ? -1.0 : 1.0)) * 0.7853982, rim = smoothstep(0.05, 0.0, abs(lean - 0.81)), corner = smoothstep(layWide, 0.0, 0.5 - abs(past));
     Lay flank = layOn(p, dx, dy, e2 * cos(a) - e1 * sin(a), axis), end = layOn(p, dx, dy, e1, e2);
     bool top = lean > 0.81;
     layOne = flank;

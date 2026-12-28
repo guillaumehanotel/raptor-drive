@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { coping, STONE, tinted } from '../architecture/clay/masonry';
 import { box, capsule, carve, cylinder, ellipsoid, fuse, lathe, outline, peel, prism, rect, torus, type Flat, type Shape } from '../architecture/clay/sdf';
-import { bent, curve, rectangle, type Builder, type Look, type P2, type P3 } from '../architecture/mesh';
+import { bent, curve, rectangle, thrown, type Builder, type Look, type P2, type P3 } from '../architecture/mesh';
 
 /**
  * What hangs, leans and stands on the houses of La Corolle, modelled one by one and set by hand. Every piece stands in its
@@ -257,7 +257,7 @@ export function sheaf(b: Builder, count = 14, tall = 0.62, spread = 0.3): void {
 }
 export function jug(b: Builder, h = 0.34, color = 0x9a9088): void {
   const r = h * 0.36;
-  b.lathe([[r * 0.8, 0], [r * 0.86, 0.015], [r, h * 0.22], [r * 0.9, h * 0.62], [r * 0.72, h * 0.8], [r * 0.86, h], [r * 0.78, h], [r * 0.62, h * 0.8], [0, h * 0.6]], 18, { color, kind: 'metal', wear: 0.12, ghost: true });
+  b.lathe([[r * 0.8, 0], ...thrown([[r * 0.86, 0.015], [r, h * 0.22], [r * 0.9, h * 0.62], [r * 0.72, h * 0.8], [r * 0.86, h]], b.far ? 1 : 3), [r * 0.78, h], [r * 0.62, h * 0.8], [0, h * 0.6]], 24, { color, kind: 'metal', wear: 0.12, ghost: true });
   b.tube(curve([[r * 0.84, h * 0.86, 0], [r * 1.6, h * 0.8, 0], [r * 1.55, h * 0.35, 0], [r * 0.95, h * 0.3, 0]], 10), 0.016, 6, { color, kind: 'metal', ghost: true });
 }
 /** Woven, open: full of `fill`. */

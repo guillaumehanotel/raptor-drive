@@ -126,7 +126,7 @@ function kitchen(b: Builder): void {
   b.at([-3.55, 1.3, -3.28], 0, () => sash(b, 0.6, 0.78, { frame: HUE.slate, lit: 0.6 })); b.at([-3.55, 1.28, -3.0], 0, () => { sill(b, 0.62, 0.36); shutters(b, 0.62, 0.8, HUE.slate, [0.15, 0.5]); b.at([0, 0, 0.12], 0, () => pot(b, 0.11, 0.17, HUE.tile, 'flower')); });
   // The stove, open on the terrace: the kettle has not cooled since.
   b.at([-7.05, 0.72, -2.55], 0, () => {
-    b.at([0, 0.02, -0.28], 0, () => { b.slab([[-0.36, 0], [0.36, 0], [0.3, 0.3], [-0.3, 0.3]], 0.02, { color: HUE.fire, kind: 'lamp', glow: 0.9, front: true, bevel: 0, ghost: true }); for (let k = 0; k < 7; k++) b.blade([b.between(-0.25, 0.25), 0, 0.1], b.random() * 6, 1.4, b.between(0.12, 0.26), 0.08, 0.1, 0xff8a1e, 0xffd45a, 3); });
+    b.at([0, 0.02, -0.28], 0, () => { b.fire('glow', (u, v) => [(u - 0.5) * 0.76, v * 0.42, 0], 4, 2); b.fire('embers', (u, v) => [(u - 0.5) * 0.76, 0.01, 0.3 - v * 0.3], 2, 2); for (const [w, h, z] of [[0.7, 0.4, 0.05], [0.42, 0.24, 0.13]] as const) b.fire('flame', (u, v) => [(u - 0.5) * w, v * h - 0.01, z - 0.06 * v], 2, 2); });
     b.at([0.02, 0.24, 0.02], 0, () => { for (const x of [-0.3, 0.3]) b.tube([[x, -0.24, 0], [x, 0.02, 0]], 0.016, 5, { color: HUE.iron, kind: 'metal', ghost: true }); b.tube([[-0.34, 0.02, 0], [0.34, 0.02, 0]], 0.018, 5, { color: HUE.iron, kind: 'metal', ghost: true }); kettle(b); });
     b.lamp([0, 0.4, 0.5], 4, 1.6);
   });
