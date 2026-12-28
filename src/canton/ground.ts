@@ -270,14 +270,40 @@ function landMaterial({ slope, light }: Atlas): THREE.MeshLambertMaterial {
         vec3 beds = strata(vStone.rgb, vAt);
         float close = 1.0 - smoothstep(150.0, 700.0, away);
         if (close > 0.0) {
-          vec2 side = abs(up.x) > abs(up.z) ? vec2(vAt.z, vAt.y) : vec2(vAt.x, vAt.y), sx = abs(up.x) > abs(up.z) ? dx.zy : dx.xy, sy = abs(up.x) > abs(up.z) ? dy.zy : dy.xy;
+          // Laid flat on the face it covers: one way in eight, upright or leaning, and the noise hides where they meet.
+          float turn = floor(atan(up.z, up.x) / 0.7854 + 0.5 + 0.5 * (middle - 0.5)) * 0.7854;
+          vec3 face = vec3(cos(turn), 0.0, sin(turn)), across = vec3(-face.z, 0.0, face.x), rise = up.y + 0.16 * (patchy - 0.5) > 0.45 ? vec3(-0.707 * face.x, 0.707, -0.707 * face.z) : vec3(0.0, 1.0, 0.0);
+          vec2 side = vec2(dot(vAt, across), dot(vAt, rise)), sx = vec2(dot(dx, across), dot(dx, rise)), sy = vec2(dot(dy, across), dot(dy, rise));
           vec4 tone = textureGrad(uTone, vec3(side / 9.0, 9.0), sx / 9.0, sy / 9.0), wide = textureGrad(uTone, vec3(side / 37.0 + 0.3, 9.0), sx / 37.0, sy / 37.0);
           vec2 way = textureGrad(uForm, vec3(side / 9.0, 9.0), sx / 9.0, sy / 9.0).xy * 2.0 - 1.0;
-          beds *= 1.0 + (1.25 * (tone.r - 0.5) + 1.1 * (wide.r - 0.5)) * close;
-          vec3 along = abs(up.x) > abs(up.z) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
-          lean = mix(lean, (along * way.x + vec3(0.0, way.y, 0.0)) * 0.9 * close, bare);
+          float mark = 1.25 * (tone.r - 0.5) + 1.1 * (wide.r - 0.5), ledge = 0.0, thin = 1.0 - smoothstep(60.0, 150.0, away);
+          if (away < 34.0) {
+            // The grain of the stone itself, under one's nose.
+            float fine = 1.0 - smoothstep(14.0, 34.0, away);
+            mark += 1.15 * fine * (textureGrad(uTone, vec3(side / 2.3 + 0.17, 9.0), sx / 2.3, sy / 2.3).r - 0.5);
+            way += 0.8 * fine * (textureGrad(uForm, vec3(side / 2.3 + 0.17, 9.0), sx / 2.3, sy / 2.3).xy * 2.0 - 1.0);
+          }
+          if (thin > 0.0) {
+            // Hard beds stand out by a hand: a lit edge, and its shade just under.
+            float bed = vAt.y / 0.85 + 1.3 * middle + 2.2 * patchy + 0.5 * (tone.b - 0.5), at = fract(bed), strong = thin * smoothstep(0.12, 0.5, cHash(vec2(floor(bed), 4.0)));
+            ledge = strong * (smoothstep(0.62, 0.8, at) - smoothstep(0.93, 1.0, at));
+            beds *= 1.0 + 0.24 * ledge - 0.42 * strong * smoothstep(0.4, 0.58, at) * smoothstep(0.7, 0.6, at);
+            way.y -= 0.7 * ledge;
+          }
+          beds *= 1.0 + mark * close;
+          lean = mix(lean, (across * way.x + rise * way.y) * 0.9 * close, bare);
         }
         color = mix(color, beds, bare);
+      }
+      // What fell from it, at its foot: broken stone of its colour over the sand.
+      float fallen = away < 60.0 ? smoothstep(0.965, 0.88, up.y) * (1.0 - bare) * (1.0 - salt) * (1.0 - smoothstep(30.0, 60.0, away)) : 0.0;
+      if (fallen > 0.02) {
+        vec2 lie = vAt.xz / 1.9 + 0.12 * middle;
+        vec4 shard = textureGrad(uTone, vec3(lie, 10.0), dx.xz / 1.9, dy.xz / 1.9);
+        vec2 tilt = textureGrad(uForm, vec3(lie, 10.0), dx.xz / 1.9, dy.xz / 1.9).xy * 2.0 - 1.0;
+        float there = fallen * smoothstep(0.4, 0.52, shard.b + 0.3 * (patchy - 0.5));
+        color = mix(color * (1.0 - 0.2 * fallen * smoothstep(0.5, 0.35, shard.b)), vStone.rgb * (1.1 + 1.3 * (shard.r - 0.5)), 0.8 * there);
+        lean.xz = mix(lean.xz, tilt * 1.2, there);
       }
       // What sees little of the sky is darker, and bluer: it has no other light.
       color *= mix(vec3(0.5, 0.53, 0.62), vec3(1.0), smoothstep(0.25, 0.95, relief.z));

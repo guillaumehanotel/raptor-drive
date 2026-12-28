@@ -140,7 +140,7 @@ export class Village extends Ensemble {
       });
     };
     const trees: [number, number, number, number][] = [], sides = [-1, 1] as const;
-    for (const way of sides) for (let k = 0; k < 9; k++) for (const side of sides) { const x = way * (62 + k * 13.5 + (side > 0 ? 4 : 0)), whim = Math.sin(k * 12.9 + way * 4 + side * 7.7); if (whim > 0.86 || (way > 0 && k === 3 && side < 0)) continue; trees.push([x, this.road(x) + side * (8.6 + 0.7 * whim), whim * 0.5, 0.95 + 0.2 * Math.sin(k * 5.3 + side)]); }
+    for (const way of sides) for (let k = 0; k < 9; k++) for (const side of sides) { const x = way * (62 + k * 13.5 + (side > 0 ? 4 : 0)), whim = Math.sin(k * 12.9 + way * 4 + side * 7.7); if (whim > 0.86 || (way > 0 && k > 1 && k < 7 && side < 0)) continue; trees.push([x, this.road(x) + side * (8.6 + 0.7 * whim), whim * 0.5, 0.95 + 0.2 * Math.sin(k * 5.3 + side)]); }
     const [, leaves] = await Promise.all([rows('snag', trees), rows('leafage', trees), ...[1, 2, 3].map((n) => rows(`mile-${n}`, sides.map((way) => { const x = way * (n === 1 ? 52 : n * 62); return [x, this.road(x) - 6.1, way * Math.PI / 2 - way * 0.5, 1.15] as const; })))]);
     this.leaves = leaves;
   }

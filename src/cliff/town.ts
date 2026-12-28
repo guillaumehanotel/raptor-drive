@@ -61,7 +61,7 @@ export class Balconies extends Ensemble {
     self.group.add(way, water, stream, under, self.glow, self.air.group);
     await Promise.all([
       ...Object.entries(ROCKS).map(([name, { sharp }]) => self.whole(`cliff.rock-${name}`, ZERO, 0, { sharp, lit: sharp })),
-      self.whole('cliff.floor', ZERO, 0, { sharp: false, lit: false, solid: false }), self.whole(alone ? 'cliff.horizon' : 'cliff.beyond', ZERO, 0, { sharp: false, lit: false, solid: false }),
+      self.whole('cliff.floor', ZERO, 0, { sharp: false, lit: false, solid: false }), self.whole('cliff.scree', ZERO, 0, { sharp: false, lit: false, solid: false }), self.whole(alone ? 'cliff.horizon' : 'cliff.beyond', ZERO, 0, { sharp: false, lit: false, solid: false }),
       self.whole('cliff.bridge', new THREE.Vector3(BRIDGE.x, BRIDGE.y, BRIDGE.z), BRIDGE.yaw, { lit: false, sharp: false }),
       ...['deck-south', 'deck-north', 'laundry'].map((name) => self.whole(`cliff.${name}`, new THREE.Vector3(...onBridge(0, 0, 0)), BRIDGE.yaw)), self.whole('cliff.tavern', new THREE.Vector3(...onBridge(52.9, 0, 0)), BRIDGE.yaw),
       ...['rim-0', 'rim-1', 'rim-2', 'rim-3', 'rim-4', 'rim-5', 'rim-6', 'lift', 'heights', 'middle', 'two-doors', 'wheelhouse', 'round', 'stairways', 'bottom', 'dens-west', 'dens-east', 'way-west', 'way-east', 'yards'].map((name) => self.whole(`cliff.${name}`, ZERO, 0)),

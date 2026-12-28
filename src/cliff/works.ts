@@ -10,6 +10,7 @@ import { heights, middle, post, round, stairways, twoDoors, wheel, wheelhouse } 
 import { CATWALK, POST, WHEEL } from './plan';
 import { bottom, glasshouse, hamlet, landing, viaduct } from './places';
 import { porch } from './porch';
+import { scree } from './scree';
 import { east, west } from './wayside';
 import { yards } from './yards';
 
@@ -21,6 +22,7 @@ export const WORKS: Record<string, Source> = {
   grocer: { draw: grocer }, porch: { draw: porch }, cafe: { draw: cafe }, lift: { draw: lift },
   'deck-south': { draw: deckSouth }, tavern: { draw: tavern }, 'deck-north': { draw: deckNorth }, laundry: { draw: laundry },
   'dens-west': { draw: dens(0, 10) }, 'dens-east': { draw: dens(10, 20) },
+  scree: { draw: scree, far: false },
   hanging: { draw: hanging }, mender: { draw: mender }, keeper: { draw: keeper },
   landing: { draw: landing }, glasshouse: { draw: glasshouse }, bottom: { draw: bottom },
   heights: { draw: (b) => { heights(b); b.at(POST.at, POST.yaw, () => post(b)); } }, middle: { draw: middle }, 'two-doors': { draw: twoDoors }, wheelhouse: { draw: (b) => { wheelhouse(b); b.at(WHEEL.at, WHEEL.yaw, () => wheel(b)); } }, round: { draw: round }, stairways: { draw: stairways },

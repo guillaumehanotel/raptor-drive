@@ -15,7 +15,7 @@ type Put = (type: string, x: number, y: number, z: number, yaw: number, pitch?: 
 const WIND = 0.35; // rad, where it goes
 /** For a size of 1: m of the dark at its foot, height and half width of what stops the sun. */
 const FEET: Record<string, readonly [round: number, high: number, wide: number]> = {
-  saguaro_a: [0.42, 1.9, 0.3], saguaro_c: [0.42, 1.9, 0.3], saguaro_d: [0.42, 1.9, 0.3], joshua_b: [0.42, 1.6, 0.5], ocotillo: [0.34, 0.95, 0.3], sage: [1.1, 0.8, 0.85], agave: [0.95, 0.7, 0.7], prickly: [0.7, 0.8, 0.5],
+  saguaro_a: [0.42, 1.9, 0.3], saguaro_c: [0.42, 1.9, 0.3], saguaro_d: [0.42, 1.9, 0.3], joshua_b: [0.42, 1.6, 0.5], ocotillo: [0.34, 0.95, 0.3], sage: [1.1, 0.8, 0.85], sprig: [1.5, 0.8, 0.85], agave: [0.95, 0.7, 0.7], prickly: [0.7, 0.8, 0.5],
   tower: [1.35, 1.9, 0.75], ledge: [1.5, 1.0, 1.0], block: [1.15, 0.7, 0.8], slab: [1.2, 0.42, 0.9], round: [1.15, 0.62, 0.85],
   pole: [0.5, 8.6, 0.13], post: [0.2, 1, 0.08], support: [0, 0.5, 0.9], fence: [0.2, 1, 0.07], boat: [1.8, 1.1, 1.5], ribs: [2.6, 2.4, 2.4], buoy: [1.5, 3.3, 0.8], chair: [1.1, 3.2, 0.6], anchor: [1.2, 1.8, 0.4], wreck: [1.7, 1.4, 1.2], trailer: [2, 2.5, 1.6], tank: [3.4, 5.2, 2.6], mill: [1.8, 10, 0.7],
 };
@@ -71,7 +71,7 @@ export class Planter {
       if (steep > 1.05) continue;
       // Rubble at the foot of the walls; blocks that rolled further; then what stands out of the ground, in families.
       if (steep > 0.3) { if (roll < 0.34 * smoothstep(0.25, 0.7, steep)) { const r = 0.8 + 3.4 * size ** 3; if (free > r + 2) lay(pick < 0.4 ? 'block' : pick < 0.75 ? 'slab' : 'round', r, 0.3); continue; } if (steep > 0.62) continue; }
-      if (dune > 0.5) { if (roll < 0.05) this.put('sage', x, y, z, 0.8 + 0.7 * size, yaw, this.leaf(pick, 0.5)); continue; }
+      if (dune > 0.5) { if (roll < 0.05) this.put('sage', x, y - 0.18 - 0.4 * Math.min(0.6, steep), z, 0.8 + 0.7 * size, yaw, this.leaf(pick, 0.5)); continue; }
       const rocky = smoothstep(0.62, 0.95, stones);
       if (roll < 0.014 * rocky + 0.0016) { const r = 3 + 7 * size * size; if (free > r * 1.6 + 4 && land.steep(x + 20, z) < 0.45 && !swept(x, z, 2.4 * r) && !this.piped(x, z, r + 4) && !hides(x, z)) { this.scene(x, z, r, i * 7 + j); continue; } }
       if (roll > 0.955 - 0.1 * rocky && roll < 0.965) { const r = 0.7 + 2.6 * size ** 3; if (free > r + 1) lay(pick < 0.45 ? 'block' : pick < 0.7 ? 'slab' : 'round', r, 0.32); continue; }
@@ -82,7 +82,7 @@ export class Planter {
         if (kind < high) this.put(pick < 0.4 ? 'saguaro_a' : pick < 0.75 ? 'saguaro_c' : 'saguaro_d', x, y - 0.1, z, 1.7 + 3.3 * size ** 1.7, yaw);
         else if (kind < high + 0.2) this.put('joshua_b', x, y - 0.1, z, 2.2 + 1.5 * size, yaw);
         else this.put('ocotillo', x, y - 0.05, z, 2.4 + 1.6 * size, yaw);
-      } else if (roll < 0.74 * plants * grove * wet) this.put('sage', x, y - 0.06, z, 0.5 + 1.15 * size ** 1.4, yaw, this.leaf(pick, wash));
+      } else if (roll < 0.74 * plants * grove * wet) { const r = 0.5 + 1.15 * size ** 1.4; this.put('sage', x, y - r * (0.16 + 0.45 * Math.min(0.6, steep)), z, r, yaw, this.leaf(pick, wash)); }
       else if (roll < 0.8 * plants * grove * wet) this.put('agave', x, y - 0.04, z, 0.7 + 0.8 * size, yaw, [0.9 + 0.2 * pick, 1, 0.95]);
       else if (roll < 0.85 * plants * grove * wet) this.put('prickly', x, y - 0.05, z, 0.8 + 0.7 * size, yaw);
     }
@@ -113,7 +113,7 @@ export class Planter {
       const gravel = 0.05 + 0.16 * edge + 0.14 * wash + 0.2 * smoothstep(0.25, 0.6, steep);
       if (roll < gravel) { land.stone(x, z, stone, 0.3 * pick); const r = 0.09 + 0.34 * size ** 3; this.put('pebble', x, y - 0.25 * r, z, r * (0.9 + 0.5 * pick), yaw, stone, 0, 0, r * 0.8, r); continue; }
       const grow = land.plants(x, z) * (0.08 + 0.42 * smoothstep(0.45, 0.85, patch) + 0.12 * wash);
-      if (roll < gravel + grow) { if (pick < 0.7 || free < 2) this.put('tuft', x, y - 0.03, z, 0.35 + 0.5 * size, yaw, [0.95 + 0.25 * size, 0.95 + 0.1 * pick, 0.72]); else this.put('sprig', x, y - 0.04, z, 0.4 + 0.4 * size, yaw, this.leaf(pick, wash)); }
+      if (roll < gravel + grow) { if (pick < 0.7 || free < 2) this.put('tuft', x, y - 0.03, z, 0.35 + 0.5 * size, yaw, [0.95 + 0.25 * size, 0.95 + 0.1 * pick, 0.72]); else { const r = 0.4 + 0.4 * size; this.put('sprig', x, y - r * (0.2 + 0.4 * steep), z, r, yaw, this.leaf(pick, wash)); } }
     }
   }
 

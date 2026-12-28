@@ -5,7 +5,7 @@ import { depot, josette, lowHouse, spare, stairHouse, tallHouse } from './hamlet
 import { green, STAGES } from './life';
 import { PLACE } from './site';
 import { butte, leafage, mile, snag } from './road';
-import { canopy, garage, pumps, workshop } from './station';
+import { canopy, garage, pumps, sign, workshop } from './station';
 import { body, carrying, leg } from './straw';
 import { burst, canal, coupling, fallen, footbridge, greatRoots, grip, hook, jar, pipes, pump, towers, wheel } from './works';
 import { frozen, lanes, PICKUP, pickup, rocks, sands, square } from './yard';
@@ -16,7 +16,7 @@ const both = (draw: Draw) => () => Promise.resolve<Source>({ draw, near: true, f
 const shop = (draw: Draw): Draw => (b: Builder) => b.at([PLACE.bakery[0], 0, PLACE.bakery[1]], -0.14, () => draw(b));
 const car = (way: keyof typeof PICKUP): Draw => (b) => { const [x, z, yaw] = PICKUP[way]; b.at([x, way === 'buried' ? -0.28 : 0, z], yaw, () => pickup(b, way === 'buried'), 0, way === 'buried' ? 0.07 : 0); };
 export const MODELS: Record<string, () => Promise<Source>> = {
-  'relay.leaf': both(canopy), 'relay.garage': both(garage), 'relay.workshop': both(workshop), 'relay.pumps': both(pumps), 'relay.bakery': both(shop(bakery)), 'relay.bakehouse': both(shop(bakehouse)),
+  'relay.leaf': both((b) => { canopy(b); b.at([45, -0.2, 12.2], 0.12, () => sign(b), 0, 0, 1.4); }), 'relay.garage': both(garage), 'relay.workshop': both(workshop), 'relay.pumps': both(pumps), 'relay.bakery': both(shop(bakery)), 'relay.bakehouse': both(shop(bakehouse)),
   'relay.josette': both(josette), 'relay.depot': both(depot), 'relay.stairs': both(stairHouse), 'relay.tall': both(tallHouse), 'relay.low': both(lowHouse), 'relay.square': both(square), 'relay.lanes': both(lanes), 'relay.rocks': both(rocks),
   'relay.canal': one(canal), 'relay.bridge': both(footbridge), 'relay.towers': both(towers), 'relay.pipes': both((b) => { pipes(b); hook(b); }), 'relay.pump': both(pump), 'relay.roots': both(greatRoots),
   'relay.sands': one(sands), 'relay.frozen': both((b) => { frozen(b); shop((s) => { stale(s); boarded(s); storeAwning(s, true); })(b); }), 'relay.buried': both(car('buried')), 'relay.clean': both(car('clean')), 'relay.green': both(green),

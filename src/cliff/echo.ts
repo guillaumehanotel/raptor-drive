@@ -38,7 +38,25 @@ export class Echo {
             // Thin beds, pale or dark, that go on from one side to the other.
             float level = vPlace.y - uAirBase + 0.035 * vPlace.x + 2.6 * (broad.r - 0.5), sheet = texture2D(uNoise, vec2(level * 0.019, 0.31 + 0.0006 * vPlace.x)).g, line = texture2D(uNoise, vec2(level * 0.043 + 0.37, 0.77 + 0.0009 * vPlace.z)).b;
             paint *= mix(vec3(1.0), mix(vec3(0.76, 0.72, 0.78), vec3(1.24, 1.2, 1.12), smoothstep(0.32, 0.68, sheet)), upright) * (1.0 - 0.3 * upright * (1.0 - smoothstep(0.0, 0.35, line)));
-            paint *= mix(1.0, value, 0.6) *`);
+            // Within reach of the hand the drawing of a cliff is only a blur: the same strokes again, a fifth as large, then the slabs its top has split into.
+            nigh = 1.0 - smoothstep(12.0, 26.0, away);
+            if (nigh > 0.0) {
+              Skin grit = skinAt(ROCK, vec2(2.3, 1.7), vec2(0.57, 0.23));
+              float flank = 1.0 - smoothstep(0.55, 0.8, facing.y);
+              value = mix(value, value * (0.3 + 1.4 * grit.tone.r), nigh);
+              hollow *= mix(1.0, mix(0.6, 1.0, smoothstep(0.15, 0.5, grit.curve)), nigh);
+              lean = mix(lean, lean * 0.6 + grit.push * 0.85, nigh);
+              if (flank < 1.0) {
+                Skin slab = skinAt(FLAGS, vec2(7.3, 6.1), vec2(0.21, 0.64));
+                float split = (1.0 - flank) * nigh * smoothstep(0.3, 0.55, broad.g);
+                value *= mix(1.0, mix(0.45, 0.86 + 0.28 * slab.tone.r, smoothstep(0.05, 0.22, slab.tone.a)), split);
+                lean += slab.push * 0.9 * split;
+              }
+            }
+            paint *= mix(1.0, value, 0.6 + 0.35 * nigh) *`);
+      swap('float hollow = 1.0;', 'float hollow = 1.0, nigh = 0.0;');
+      // Sand lies in what the stone leaves it, not over all of it.
+      swap('float lying = smoothstep(0.55, 0.95, facing.y) *', 'float lying = (1.0 - 0.72 * nigh) * smoothstep(0.55, 0.95, facing.y) *');
       // The light under the roofs is worked out up to a height: above it the sky comes back slowly, not at a line.
       swap('* step(0.0, rim.y);', '* step(0.0, p.y) * smoothstep(0.0, 9.0, (1.0 - p.y) * uBoxSize.y);');
       const lamps = shader.fragmentShader.includes('vec4 around') ? 'around.w * uPower' : '0.0';
@@ -61,7 +79,7 @@ export class Echo {
         vec3 echoSide = inverseTransformDirection(normal, viewMatrix);
         reflectedLight.indirectDiffuse += diffuseColor.rgb * (uEcho * (0.45 + 0.55 * clamp(0.5 + 0.5 * dot(echoSide, uEchoWay), 0.0, 1.0)) * (1.0 - 0.35 * max(0.0, echoSide.y)) + uFill * (0.6 + 0.4 * echoSide.y));`);
     };
-    material.customProgramCacheKey = () => `${key}-echo5`;
+    material.customProgramCacheKey = () => `${key}-echo6`;
   }
   /** Once per image, no more than a comparison when nothing has moved. */
   turn(): boolean {

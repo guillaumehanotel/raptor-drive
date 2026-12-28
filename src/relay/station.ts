@@ -29,7 +29,7 @@ export function canopy(b: Builder): void {
   for (let k = 0; k < veins; k++) for (const s of [-1, 1]) for (const row of [0, 1]) {
     if (k === 6 && s < 0 && row === 1) continue; // gone with the wind of the third year
     const patched = k === 3 && s > 0 && row === 1, u0 = k / veins, u1 = (k + 1) / veins, lift = 0.012 * ((k + row) % 2), tone = b.random();
-    const color = patched ? 0xa39a86 : tone < 0.3 ? 0x5fa08e : tone < 0.65 ? 0x74b3a0 : tone < 0.85 ? 0x8cc0ab : 0x5b8f80;
+    const color = patched ? 0xa39a86 : tone < 0.3 ? 0x7cc0ab : tone < 0.65 ? 0x93d1bb : tone < 0.85 ? 0xaedcc6 : 0x74b09d;
     b.sheet((p, q) => {
       const off = s > 0 ? (row + 1 - q) / 2 : -(row + q) / 2, sweep = 0.05 * Math.abs(off), at = skinAt(Math.min(1, Math.max(0, lerp(u0, u1, p) + sweep * (1 - u0))), off), dent = 0.05 * Math.sin(p * Math.PI) * Math.sin(q * Math.PI);
       return [at[0], at[1] + lift - dent, at[2]];
@@ -39,7 +39,12 @@ export function canopy(b: Builder): void {
   const spine = Array.from({ length: 25 }, (_, k) => { const [x, y, z] = skinAt(k / 24, 0); return [x, y - 0.16 - 0.1 * (1 - k / 24), z] as P3; });
   b.tube(spine, (t) => 0.3 * (1 - t) ** 0.8 + 0.05, 12, { color: 0x7c4227, kind: 'metal', wear: 0.35 });
   for (let k = 1; k < veins; k++) for (const s of [-1, 1]) b.tube(Array.from({ length: 11 }, (_, i) => { const t = i / 10, [x, y, z] = skinAt(Math.min(1, k / veins + 0.05 * t * (1 - k / veins)), t * s * 0.99); return [x, y - 0.1 + 0.05 * t, z] as P3; }), (t) => 0.1 - 0.06 * t, 7, { color: 0x80452a, kind: 'metal', wear: 0.35, ghost: true });
-  for (const s of [-1, 1]) b.tube(Array.from({ length: 41 }, (_, k) => skinAt(k / 40, s)), 0.065, 8, { color: 0x6d8f7c, kind: 'copper', wear: 0.45, ghost: true }, false);
+  for (const s of [-1, 1]) b.tube(Array.from({ length: 41 }, (_, k) => skinAt(k / 40, s)), 0.065, 8, { color: 0x86bfa9, kind: 'copper', wear: 0.35, ghost: true }, false);
+  // The plates come down over the edge, in a lip: from the road, which only sees its belly, the leaf is still green.
+  for (const s of [-1, 1]) for (let k = 0; k < veins; k++) {
+    const color = tinted(b, k % 3 ? 0x93d1bb : 0x7cc0ab, 0.06), gone = s > 0 && k === 4 ? 0.5 : 1;
+    b.sheet((p, q) => { const t = s > 0 ? 1 - p : p, [x, y, z] = skinAt(Math.min(1, lerp(k + 0.012, k + 0.988, t) / veins), s), fall = q * (0.34 + 0.12 * Math.sin(p * Math.PI)) * gone; return [x, y + 0.05 - fall, z + s * (0.07 + 0.1 * Math.sin(q * 1.9))]; }, 6, 3, 0.03, { color, kind: 'copper', wear: 0.3 }, { color: 0x8a5233, kind: 'metal', wear: 0.3 });
+  }
   // The pillar: a trunk that opens in two to hold it, an eye between.
   const post = outline(curve([[-13.35, 0.1, 0], [-13.2, 1.3, 0], [-13.3, 2.4, 0], [-13.85, 3.6, 0], [-14.35, 4.6, 0], [-14.1, 5.25, 0], [-12.9, 5.75, 0], [-10.7, 6.2, 0], [-9.1, 6.35, 0], [-9.3, 6.0, 0], [-10.7, 5.2, 0], [-11.5, 4.1, 0], [-11.9, 2.8, 0], [-11.95, 1.5, 0], [-11.65, 0.1, 0]], 60).map(([x, y]) => [x, y] as P2));
   const eye = outline(Array.from({ length: 26 }, (_, k) => { const a = (k / 26) * TAU; return [-12.95 + Math.cos(a) * 0.52 + Math.sin(a) * 0.12, 4.35 + Math.sin(a) * 0.78] as P2; }));
@@ -51,6 +56,22 @@ export function canopy(b: Builder): void {
   // A slender second foot, as an afterthought of the insurance.
   b.tube(bent([[1.2, 0, -2.2], [1.25, 4.2, -2.1], [0.3, 7.0, -0.6]], 1.2), (t) => 0.15 - 0.05 * t, 10, { color: 0x7c4227, kind: 'metal', wear: 0.4 });
   b.at([1.2, 0, -2.2], 0, () => b.lathe([[0.36, -0.1], [0.34, 0.14], [0.16, 0.24], [0.14, 0.3]], 14, { color: 0xcdb48d, kind: 'stone' }));
+}
+
+/** What one sees of the place from half a kilometre away: three drops of enamel over the road, and its name for whoever comes nearer. Both ways. */
+export function sign(b: Builder): void {
+  const stem: P3[] = [[0, 0, 0], [0.05, 5, 0], [0, 9.2, 0.1], [0, 11.6, 0.9], [0, 12.3, 2.3], [0, 11.75, 3.5]], drop = outline(curve([[0, 1.25, 0], [0.26, 0.62, 0], [0.55, 0, 0], [0.42, -0.5, 0], [0, -0.7, 0], [-0.42, -0.5, 0], [-0.55, 0, 0], [-0.26, 0.62, 0], [0, 1.25, 0]], 30).slice(1).map(([x, y]) => [x, y] as P2));
+  b.tube(bent(stem, 1.4), (t) => 0.24 - 0.15 * t, 10, { color: 0x86bfa9, kind: 'copper', wear: 0.35 });
+  b.lathe([[0.75, -0.3], [0.72, 0.3], [0.4, 0.5], [0.3, 0.75]], 14, { color: 0xcdb48d, kind: 'stone', wear: 0.25 });
+  for (const [y, z, s] of [[10.15, 3.5, 1.15], [9.55, 1.95, 0.95], [8.35, 3.05, 0.8]] as const) {
+    b.at([0, y, z], Math.PI / 2, () => { b.clay(prism(drop, -0.09, 0.09, 0.05), { color: 0xefe3c6, kind: 'plain', wear: 0.2 }, { cell: 0.07, error: 0.006 }); b.clay(prism(drop, -0.13, 0.13, 0.05).at(0, 0, 0), { color: 0x2f9fae, kind: 'plain', wear: 0.12 }, { cell: 0.07, error: 0.006 }); }, 0, 0, s);
+    b.tube([[0, y + 1.2 * s, z], [0, 12.05 - 0.12 * Math.abs(z - 2.3), z]], 0.03, 5, { color: 0x4b3a30, kind: 'metal', ghost: true });
+  }
+  b.at([0, 5.4, 1.95], Math.PI / 2, () => {
+    b.box(4.7, 1.6, 0.1, { color: BAND, kind: 'plain', wear: 0.3, bevel: 0.03 }); b.at([0, 0.1, 0], 0, () => b.box(4.46, 1.4, 0.15, { color: 0xf0e2c2, kind: 'plain', wear: 0.2, bevel: 0.03 }));
+    for (const turn of [0, Math.PI]) b.at([0, 0, 0], turn, () => { b.at([0, 0.52, 0.085], 0, () => write(b, 'TROIS GOUTTES', 0.46, 0x9c2f24, 0.17)); });
+  }, 0, 0.03);
+  for (const y of [5.6, 6.7]) timber(b, [0, y, 0], [0, y + 0.02, 4.1], 0.09, 0.09, { color: 0x7c4227, kind: 'metal', wear: 0.35 });
 }
 
 // --- The house of the station ------------------------------------------------------------------------------------
