@@ -21,7 +21,7 @@ export function characterLight(shader: THREE.WebGLProgramParametersWithUniforms,
   } else shader.uniforms.uFeet = { value: pete.root.position };
   Object.assign(shader.uniforms, {
     uKeyColor: FAR_LIGHT.uFarSun, uKeyDirection: FAR_LIGHT.uFarToward, uWeather: AIR.uAir,
-    ...(pete ? null : { uDuskFill: FAR_LIGHT.uDuskFill }),
+    ...(pete ? { uTownNight: FAR_LIGHT.uTownNight } : { uDuskFill: FAR_LIGHT.uDuskFill }),
   });
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', `#include <common>
@@ -46,7 +46,7 @@ export function characterLight(shader: THREE.WebGLProgramParametersWithUniforms,
     .replace('#include <common>', `#include <common>
       varying vec2 vCharacter;
       uniform vec3 uKeyColor, uKeyDirection;
-      uniform vec4 uWeather;${pete ? '' : '\n      uniform vec3 uDuskFill;'}`)
+      uniform vec4 uWeather;${pete ? '\n      uniform vec3 uTownNight;' : '\n      uniform vec3 uDuskFill;'}`)
     .replace('#include <color_fragment>', `#include <color_fragment>
       #ifdef USE_FOG
         // A hem of local dust, washed away by rain. Keep the dark marks in the painted skin.
@@ -65,7 +65,9 @@ export function characterLight(shader: THREE.WebGLProgramParametersWithUniforms,
         float edge = rim * rim * rim * against * smoothstep(-0.25, 0.35, dot(normal, keyDir));
         reflectedLight.indirectDiffuse += diffuseColor.rgb * uDust * (0.08 + 0.32 * underside) * (0.45 + 0.55 * sunShare);
         reflectedLight.directDiffuse += uKeyColor * (0.17 + 0.28 * diffuseColor.rgb) * edge * sunShare;
-        ${pete ? '' : `// Aubergine and black radish give back next to nothing: from dusk to dawn they were holes in the picture. The sky
+        ${pete ? `// In the streets of a town by night: the light of its walls, and a cool hem on his hat and his shoulders.
+        float upward = 0.5 + 0.5 * dot(normal, viewMatrix[1].xyz);
+        reflectedLight.indirectDiffuse += uTownNight * (diffuseColor.rgb * (0.55 + 0.6 * upward) + (0.1 + 0.5 * diffuseColor.rgb) * rim * rim * smoothstep(0.35, 0.9, upward) * 2.6);` : `// Aubergine and black radish give back next to nothing: from dusk to dawn they were holes in the picture. The sky
         // draws their volume from above and their outline, in their own hue; pale skins hardly change.
         float pale = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
         vec3 hue = diffuseColor.rgb / max(pale, 0.02);

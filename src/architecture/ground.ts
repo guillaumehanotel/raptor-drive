@@ -16,13 +16,15 @@ export interface Paving {
   earth?: number;
   /** rad, the rows of slabs turned about y. */
   turn?: number;
+  /** Three floors in one: large ochre slabs polished where one walks (`ruts`), small rough blocks along the houses and on the squares; here and there one that has sunk, cracked or been replaced by brick. */
+  trodden?: boolean;
 }
 
 /**
  * The floor of a street or of a yard for a material of three.js, lit by its own lights. `lay`: GLSL of a vec4 as `Lay`;
  * `steep`: GLSL of a float, share of bare rock; `own`: the ground keeps the colour it had as that of its earth.
  */
-export function layGround(shader: THREE.WebGLProgramParametersWithUniforms, mood: Mood, { lay, steep = '0.0', own = true, paving = 'flags', size = 3.4, stone = 0xa67d6c, earth = 0xb98a62, turn = 0 }: Paving & { lay: string; steep?: string; own?: boolean }): void {
+export function layGround(shader: THREE.WebGLProgramParametersWithUniforms, mood: Mood, { lay, steep = '0.0', own = true, paving = 'flags', size = 3.4, stone = 0xa67d6c, earth = 0xb98a62, turn = 0, trodden = false }: Paving & { lay: string; steep?: string; own?: boolean }): void {
   void loadSkins();
   const { uSand, uMoss, uLife, uSandy } = mood.uniforms;
   Object.assign(shader.uniforms, SKINS, { uNoise: { value: noiseMap() }, uSand, uMoss, uLife, uSandy, uPavingTint: { value: new THREE.Color(stone) }, uEarthTint: { value: new THREE.Color(earth) }, uRows: { value: new THREE.Vector2(Math.cos(turn), Math.sin(turn)) } });
@@ -59,7 +61,7 @@ export function layGround(shader: THREE.WebGLProgramParametersWithUniforms, mood
             vec2 at = vec2(vFloor.x * uRows.x - vFloor.z * uRows.y, -vFloor.x * uRows.y - vFloor.z * uRows.x) / ${size.toFixed(2)};
             vec2 dx = dFdx(at), dy = dFdy(at);
             // Lots laid in other years, by other hands: smaller stones, turned another way. A dark joint runs where two of them meet.
-            float lot = texture2D(uNoise, vFloor.xz * 0.019 + 0.45).r + 0.05 * (grit - 0.5) - 0.56, seam = ${paving === 'flags' ? '1.0 - smoothstep(0.004, 0.012, abs(lot))' : '0.0'};
+            float lot = texture2D(uNoise, vFloor.xz * 0.019 + 0.45).r + 0.05 * (grit - 0.5) - 0.56${trodden ? ' + 0.36 * smoothstep(0.3, 0.02, lay.w + 0.1 * (grit - 0.5)) - 0.2 * smoothstep(0.1, 0.4, lay.w)' : ''}, seam = ${paving === 'flags' ? '1.0 - smoothstep(0.004, 0.012, abs(lot))' : '0.0'};
             bool small = ${paving === 'flags' ? 'lot > 0.0' : 'false'};
             if (small) { at = vec2(at.x * 0.86 - at.y * 0.5, at.x * 0.5 + at.y * 0.86) * 1.75 + 0.37; dx = vec2(dx.x * 0.86 - dx.y * 0.5, dx.x * 0.5 + dx.y * 0.86) * 1.75; dy = vec2(dy.x * 0.86 - dy.y * 0.5, dy.x * 0.5 + dy.y * 0.86) * 1.75; }
             vec4 tone = textureGrad(uTone, vec3(at, ${paving === 'flags' ? 'FLAGS' : 'SETTS'}), dx, dy);
@@ -77,6 +79,19 @@ export function layGround(shader: THREE.WebGLProgramParametersWithUniforms, mood
             slab *= mix(vec3(0.84, 0.86, 0.94), vec3(1.14, 1.06, 0.92), smoothstep(0.35, 0.65, texture2D(uNoise, vFloor.xz * 0.052 + 0.7).g));
             float vein = texture2D(uNoise, vFloor.zx * 0.021 + 0.13).r; // 4 to 8 m: rose here, ochre there, mauve further
             slab *= mix(mix(vec3(0.94, 0.86, 1.0), vec3(1.06, 0.95, 0.9), smoothstep(0.32, 0.46, vein)), vec3(1.17, 1.04, 0.74), smoothstep(0.5, 0.64, vein));
+            ${trodden ? `{
+              float walked = smoothstep(0.12, 0.42, lay.w), hue = fract(one * 7.31);
+              // In the middle, ochre worn by the feet; at the edges, terracotta and grey violet.
+              slab = mix(slab * mix(vec3(1.04, 0.86, 0.77), vec3(0.86, 0.85, 0.92), smoothstep(0.35, 0.65, hue)), mix(slab, vec3(0.45, 0.285, 0.155) * mix(1.0, tone.r * 2.0, 1.0) * mix(0.78, 1.2, one), 0.62), walked);
+              if (one > 0.94) { // mended with what there was
+                vec4 mend = textureGrad(uTone, vec3(at * ${(size / 1.42).toFixed(2)}, BRICK), dx * ${(size / 1.42).toFixed(2)}, dy * ${(size / 1.42).toFixed(2)});
+                slab = mix(vec3(0.36, 0.25, 0.17), vec3(0.47, 0.17, 0.09), smoothstep(0.25, 0.6, mend.a)) * mend.r * 2.0;
+              } else if (one < 0.07) { slab *= 0.62; grains = max(grains, 0.42); } // sunk: the sand stays in it
+              // Pits only where nobody walks; broad hollows under the feet.
+              way *= mix(mix(0.85, 0.65, walked), 1.5, smoothstep(0.35, 0.1, tone.a));
+              vec2 dip = texture2D(uNoise, vFloor.xz * 0.045 + 0.02).rg - texture2D(uNoise, vFloor.xz * 0.045).rg;
+              way += dip.x * vec2(1.0, 0.7) * 0.9 * walked;
+            }` : ''}
             // Joints: dark, then filled with the sand of the street, green near the water.
             float gap = smoothstep(0.35, 0.75, paved) * (1.0 - body);
             vec3 joint = mix(stones * vec3(0.3, 0.25, 0.25), ground * 0.7, smoothstep(0.35, 0.65, broad.r * 0.5 + grit * 0.3 + grains * 0.6));
@@ -88,7 +103,7 @@ export function layGround(shader: THREE.WebGLProgramParametersWithUniforms, mood
             floorHollow = mix(floorHollow, mix(0.4, 1.0, smoothstep(0.12, 0.5, form.z)), max(there, gap));
             ground = mix(mix(ground, joint, gap), slab, there);
             rise = mix(rise, tone.b, max(there, gap));
-            floorRough = mix(0.95, 0.74 - 0.12 * lay.w, there);
+            floorRough = mix(0.95, 0.74 - ${trodden ? '0.3' : '0.12'} * lay.w, there);
           }
           // Wheels press the earth smooth and dark, and leave it lighter on each side.
           float rut = lay.w * (1.0 - paved);
@@ -121,7 +136,9 @@ export function layGround(shader: THREE.WebGLProgramParametersWithUniforms, mood
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       reflectedLight.indirectDiffuse *= mix(vec3(0.42, 0.33, 0.3), vec3(1.0), floorHollow);
       reflectedLight.directDiffuse *= mix(0.72, 1.0, floorHollow);
-      reflectedLight.directSpecular *= floorHollow;`);
+      reflectedLight.directSpecular *= floorHollow;${trodden ? `
+      // By night the windows shine in the middle of the slabs.
+      reflectedLight.indirectSpecular += vec3(1.0, 0.44, 0.12) * around.w * max(0.0, uPower - 0.22) * smoothstep(0.8, 0.5, floorRough) * floorHollow * (0.1 + 0.9 * pow(1.0 - clamp(dot(normal, geometryViewDir), 0.0, 1.0), 2.0)) * 0.9;` : ''}`);
 }
 
 /** A floor of its own, for a mesh made by `floorGeometry`, or any mesh with an attribute `lay` (vec4) and, if `coloured`, `color`. */
@@ -135,8 +152,8 @@ export function floorMaterial(mood: Mood, options: Paving & { coloured?: boolean
     layGround(shader, mood, { ...options, lay: 'vLay', own: !!options.coloured });
     receiveVolume(shader, mood);
   };
-  const { paving = 'flags', size = 3.4, coloured = false } = options;
-  material.customProgramCacheKey = () => `jpl-floor-${paving}-${size}-${coloured}`;
+  const { paving = 'flags', size = 3.4, coloured = false, trodden = false } = options;
+  material.customProgramCacheKey = () => `jpl-floor-${paving}-${size}-${coloured}${trodden ? '-trodden' : ''}`;
   return material;
 }
 

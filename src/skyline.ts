@@ -27,6 +27,8 @@ export const FAR_LIGHT = {
   uFarToward: { value: new THREE.Vector3(0, 1, 0) },
   /** Light of the sky that dark skins still give back once the sun is low: none by day (character-light.ts). */
   uDuskFill: { value: new THREE.Color(0) },
+  /** What the night of a town gives to Pete, who is lit by none of its lamps: 0 in the desert (src/quarter/quarter.ts). */
+  uTownNight: { value: new THREE.Color(0) },
 };
 
 /**

@@ -4,6 +4,8 @@ import type { Act } from '../folk/acts';
 import type { Gait, Life, Person, Stop } from '../folk/crowd';
 import type { Thing, Who } from '../folk/species';
 import { floorMaterial } from '../architecture/ground';
+import { SKY } from '../sky';
+import { FAR_LIGHT } from '../skyline';
 import type { Mood } from '../architecture/material';
 import { Builder } from '../architecture/mesh';
 import { paced } from '../architecture/pace';
@@ -21,7 +23,7 @@ import { threads } from './threads';
 export class Quarter extends Ensemble {
   static async open(mood: Mood, world: RAPIER.World): Promise<Quarter> {
     const self = new Quarter(mood, world, townLand), town = new THREE.Group();
-    const floor = new THREE.Mesh(await layFloor('street'), floorMaterial(mood, { paving: 'flags' }));
+    const floor = new THREE.Mesh(await layFloor('street'), floorMaterial(mood, { paving: 'flags', stone: 0xb98a72, earth: 0xc99664, trodden: true }));
     floor.receiveShadow = true;
     self.group.add(floor, town);
     const { attributes, index } = floor.geometry;
@@ -259,6 +261,19 @@ export class Quarter extends Ensemble {
     groves.forEach((model, k) => this.throng.add(model, greens[k]));
     this.throng.add(hold, walls);
   }
+
+  /** The light of its own that the street has, for whoever is in it: the sky of the night, what the paving sends back by day, the pale air of the end of the street. */
+  override watch(camera: THREE.Camera): void {
+    super.watch(camera);
+    const { x, z } = camera.position, away = Math.hypot(x - this.origin.x, z - this.origin.z), here = 1 - THREE.MathUtils.smoothstep(away, 330, 420);
+    if (!here && !this.lit) return;
+    this.lit = here > 0;
+    const { uNightFill, uBounce, uAiry } = this.mood.uniforms, night = SKY.uNight.value * here;
+    uNightFill.value.set(0.062, 0.068, 0.165).multiplyScalar(night);
+    FAR_LIGHT.uTownNight.value.setRGB(0.1, 0.105, 0.2).multiplyScalar(night);
+    uBounce.value = 0.72 * here; uAiry.value = here;
+  }
+  private lit = false;
 
   /** Before the first image. */
   light(): Promise<void> { return this.bake((x, z) => { const near = WAY.locate(x, z, 40); return near ? streetLevel(near.s) : townLand(x, z); }); }
