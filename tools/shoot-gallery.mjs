@@ -123,7 +123,8 @@ try {
   await page.addInitScript(() => localStorage.clear()); // a relay already brought back to life would stay so
   page.on('pageerror', (e) => console.log('[exception]', e.message));
   for (const shot of chosen) {
-    const { id, lab, wait = 1800, ...rest } = { ...shot, ...shot.versions?.[version] }, start = Date.now();
+    const { id, lab, wait = 1800, memory, ...rest } = { ...shot, ...shot.versions?.[version] }, start = Date.now();
+    await page.addInitScript((kept) => { localStorage.clear(); for (const [key, value] of Object.entries(kept)) localStorage.setItem(key, JSON.stringify(value)); }, memory ?? {}); // a place as it is once its story has been played
     try {
       await page.goto(`${base}labs.html?${lab}&bare&shots`);
       await page.waitForFunction(() => { const cover = document.getElementById('lab-loading'); return window.__lab?.stage && cover?.hidden || cover?.classList.contains('failed'); }, null, { timeout: 120000 });

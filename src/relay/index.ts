@@ -48,7 +48,7 @@ const LOOKS: Record<Renewal, { sand: number; uGrime: number; uSandy: number; uGr
   0: { sand: 1, uGrime: 0.8, uSandy: 0.5, uGrow: 0, uLife: 0, power: 0 },
   1: { sand: 0.8, uGrime: 0.72, uSandy: 0.45, uGrow: 0, uLife: 0, power: 0 },
   2: { sand: 0.45, uGrime: 0.55, uSandy: 0.35, uGrow: 0.5, uLife: 0.75, power: 0.45 },
-  3: { sand: 0, uGrime: 0.14, uSandy: 0.04, uGrow: 1, uLife: 1, power: 1 },
+  3: { sand: 0, uGrime: 0.05, uSandy: 0.04, uGrow: 1, uLife: 1, power: 1 },
 };
 const FLOW = 2.6, STEP = 1 / 16; // m/s of the first water, and how finely the drifts go down
 /** m from the middle: from there one may recognise it, if one looks. */
