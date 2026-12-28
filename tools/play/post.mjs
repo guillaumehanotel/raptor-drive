@@ -75,6 +75,9 @@ const letter = async (count, label = 'Prendre la lettre') => { await act(label);
 const turn = async (label, ok, what, limit = 5000) => { need(await until((n) => n.act.includes(label), 3000), `pas de touche « ${label} » : « ${(await read()).act} »`); await set({ KeyE: true }); const done = await until(ok, limit); await set({ KeyE: false }); return need(done, what); };
 const mark = async (word) => need((await read()).goal.includes(word), `l’objectif ne dit pas « ${word} » : « ${(await read()).goal} »`);
 const STEPS = [
+  { name: 'road', at: { drive: [58, 56, -2.34] }, async run() {
+    await picture('road'); await drive(34, 33, { near: 5 }); await drive(20, 20, { near: 4, most: 6 }); await halt(); await door('walking'); await picture('parked'); await walk(9, 18, { near: 1.2, run: true });
+  } },
   { name: 'roof', at: { put: [7, 17, Math.PI, 8.5] }, async run() {
     await wait(600); await mark('Trouver une entrée'); await aim([0, 10, 0], 1500); await picture('arrival');
     if (way === 'lantern') {
@@ -171,7 +174,7 @@ try {
   await open(STEPS[first]);
   for (const [k, step] of STEPS.slice(first, last + 1).filter(({ name }) => way !== 'shaft' || !['bag', 'hall', 'tri'].includes(name)).entries()) {
     const t = Date.now();
-    if (k && args.includes('--reload') && step.at?.put) { await open(step); }
+    if (k && args.includes('--reload') && step.at?.put && step.name !== 'roof') { await open(step); }
     await step.run(); await free();
     const n = await read();
     console.log(`${step.name.padEnd(6)} ${((Date.now() - t) / 1000).toFixed(0).padStart(3)} s   ${n.goal || '—'}`);

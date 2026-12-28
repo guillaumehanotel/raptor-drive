@@ -66,7 +66,7 @@ export const LETTERS: Readonly<Record<string, { at: P3; from: P3; reach?: number
 const hump = (x: number, z: number, cx: number, cz: number, wx: number, wz: number): number => Math.exp(-(((x - cx) / wx) ** 2) - ((z - cz) / wz) ** 2);
 /** The sand outside. The wind dug in front of the sign, and leans on the side of the tower. */
 export function dune(x: number, z: number): number {
-  const front = hump(x, z, 0.4, 8.8, 7.2, 3.3), behind = smoothstep(-5, -11, z) * smoothstep(13, 7, Math.abs(x));
+  const front = hump(x, z, 0.4, 8.8, 7.2, z < 8.8 ? 3.3 : 6.4) /* long towards the road: a truck that fell in comes out by itself */, behind = smoothstep(-5, -11, z) * smoothstep(13, 7, Math.abs(x));
   return DUNE - 3.05 * front - 0.95 * behind + 0.75 * hump(x, z, 9.6, 0.5, 3.4, 6) + 0.9 * hump(x, z, -12.6, 2.2, 3, 4.5) - 0.5 * hump(x, z, -8.6, 7.4, 2.6, 2) + 0.5 * hump(x, z, 2, 17, 12, 4)
     + 0.5 * perlin(x / 13 + 3.1, z / 11, 61) + 0.07 * Math.sin(x * 1.15 + z * 2.4 + 2.2 * perlin(x / 5, z / 5, 62));
 }
