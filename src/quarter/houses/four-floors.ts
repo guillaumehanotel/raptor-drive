@@ -18,11 +18,11 @@ export const house: House = {
   name: 'Le Quatre-Étages', w: 7, deep: 6,
   draw(b: Builder): void { street(b); b.at([0, 0, 0], 0, () => stack(b), 0, LEAN); },
   folk: [
-    { who: 'mushroom', at: [-0.86, 0.02, -0.4], face: 0.1, act: 'talk', size: 0.72 },
-    { who: 'mushroom', at: [0.36, -0.06, -0.42], face: -0.35, act: 'stand', size: 0.6 },
+    { who: 'mushroom.1', at: [-0.86, 0.02, -0.4], face: 0.1, act: 'talk', size: 0.72 },
+    { who: 'mushroom.4', at: [0.36, -0.06, -0.42], face: -0.35, act: 'stand', size: 0.6 },
     { who: 'tomato', at: [-0.85, 1.5, -0.42], face: 0.2, act: 'watch', size: 0.95 },
     { who: 'leek', at: [-1.36, 3.44, 0.72], face: -0.35, act: 'water', holds: 'watering', size: 0.9 },
-    { who: 'garlic', at: [-1.42, 5.62, 0.42], face: 0.35, act: 'wave', size: 0.95 },
+    { who: 'garlic.4', at: [-1.42, 5.62, 0.42], face: 0.35, act: 'wave', size: 0.95 },
   ],
 };
 const LEAN = 0.04;

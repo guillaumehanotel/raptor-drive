@@ -30,8 +30,8 @@ export const house: House = {
   folk: [
     { who: 'onion', at: [SEATS[0], SEAT - 0.24, 0.8], face: 0.3, act: 'tell', size: 1.32 },
     { who: 'beet', at: [SEATS[1], SEAT - 0.23, 0.8], face: -0.3, act: 'hark', size: 1.24 },
-    { who: 'aubergine', at: [1.05, 0.45, -1.5], face: -0.25, act: 'sleep' },
-    { who: 'garlic', at: [-5.5, 0.45, -1.5], face: 0.5, act: 'sleep' },
+    { who: 'aubergine.4', at: [1.05, 0.45, -1.5], face: -0.25, act: 'sleep' },
+    { who: 'garlic.2', at: [-5.5, 0.45, -1.5], face: 0.5, act: 'sleep' },
   ],
 };
 

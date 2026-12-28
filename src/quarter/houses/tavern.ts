@@ -26,9 +26,9 @@ export const house: House = {
   draw(b) { walls(b); falseFront(b); gallery(b); bar(b); door(b); tower(b); left(b); },
   folk: [
     { who: 'beet', at: [-2.35, 0.8, -2.42], face: 0.1, act: 'serve', holds: 'cup' },
-    { who: 'potato', at: [-3.05, 0.76, -1.0], face: Math.PI - 0.12, act: 'sit' },
-    { who: 'garlic', at: [-4.05, 0.76, -1.02], face: Math.PI - 0.75, act: 'sit' },
-    { who: 'leek', at: [1.55, FLOOR, -0.6], face: -0.9, act: 'talk' },
+    { who: 'potato', at: [-3.05, 0.76, -1.0], face: Math.PI + 0.95, act: 'sip', holds: 'cup' },
+    { who: 'garlic.1', at: [-4.05, 0.76, -1.02], face: Math.PI - 0.95, act: 'sip', holds: 'cup' },
+    { who: 'leek.2', at: [1.55, FLOOR, -0.6], face: -0.9, act: 'talk' }, { who: 'carrot.4', at: [0.65, FLOOR, -0.4], face: 1.5, act: 'laugh' },
   ],
 };
 

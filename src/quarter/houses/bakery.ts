@@ -18,7 +18,7 @@ const LOAF: Flat[] = [{ box: CROWN.box, d: (x, y) => { let cut = 1; for (const c
 export const house: House = {
   name: 'Boulangerie', w: 9.2, deep: 7,
   draw(b: Builder): void { b.at([0, 0, 0], 0, () => shopAndHome(b), 0, 0, SIZE); },
-  folk: [{ who: 'mushroom', at: [-1.3, 0.53, -0.36], face: -0.4, act: 'serve', holds: 'loaf', size: 1.24 }],
+  folk: [{ who: 'mushroom', at: [-1.3, 0.53, -0.26], face: -0.25, act: 'offer', holds: 'loaf', size: 1.24 }],
 };
 /** Drawn larger than its people: brought down to them. */
 const SIZE = 0.84;

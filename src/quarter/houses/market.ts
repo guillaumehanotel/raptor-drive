@@ -18,11 +18,11 @@ export const house: House = {
   name: 'Marché de la tombée', w: 20, deep: 8,
   draw(b: Builder): void { ground(b); masts(b); sails(b); rail(b); stalls(b); behind(b); },
   folk: [
-    { who: 'pumpkin', at: [-7.9, FLOOR, -2.0], face: 0.1, act: 'serve', holds: 'crate' }, { who: 'mushroom', at: [-6.5, 0.03, 0.55], face: 2.7, act: 'talk' },
-    { who: 'potato', at: [-4.35, FLOOR, -4.5], face: 0.2, act: 'talk' }, { who: 'leek', at: [4.3, FLOOR, -2.1], face: -0.1, act: 'water', holds: 'watering' },
-    { who: 'aubergine', at: [8.4, FLOOR, -1.9], face: -0.2, act: 'wave' }, { who: 'carrot', at: [6.1, FLOOR, -5.0], face: -0.3, act: 'watch' },
-    { who: 'garlic', at: [2.15, FLOOR, -1.75], face: 0.4, act: 'sleep' }, { who: 'pear', at: [-0.9, FLOOR, -0.15], face: 2.7, act: 'watch' },
-    { who: 'onion', at: [6.1, 0.03, 0.75], face: 2.5, act: 'carry', holds: 'crate' }, { who: 'tomato', at: [2.9, 0.03, 0.7], face: 1.1, act: 'talk' },
+    { who: 'pumpkin', at: [-7.9, FLOOR, -2.0], face: 0.1, act: 'serve', holds: 'crate' }, { who: 'mushroom.2', at: [-6.5, 0.03, 0.55], face: -2.6, act: 'talk' },
+    { who: 'potato.3', at: [-4.35, FLOOR, -4.5], face: 0.2, act: 'talk' }, { who: 'leek', at: [4.3, FLOOR, -2.1], face: -0.1, act: 'water', holds: 'watering' },
+    { who: 'aubergine.4', at: [8.4, FLOOR, -1.9], face: -0.2, act: 'wave' }, { who: 'carrot', at: [6.1, FLOOR, -5.0], face: -0.3, act: 'watch' },
+    { who: 'garlic.2', at: [2.15, FLOOR, -1.75], face: 0.4, act: 'sleep' }, { who: 'pear.3', at: [-0.9, FLOOR, -0.15], face: 2.7, act: 'watch' },
+    { who: 'onion.4', at: [4.6, 0.03, 0.85], face: -1.6, act: 'carry', holds: 'crate' }, { who: 'tomato.5', at: [2.9, 0.03, 0.7], face: 1.1, act: 'talk' },
   ],
 };
 

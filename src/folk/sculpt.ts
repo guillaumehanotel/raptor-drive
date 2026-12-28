@@ -2,14 +2,17 @@ import * as THREE from 'three';
 
 export type V3 = [x: number, y: number, z: number];
 /** What the surface is made of: the shader gives each its own light. */
-export const STUFF = { skin: 0, cloth: 1, gloss: 2, leather: 3, leaf: 4, metal: 5, straw: 6, wood: 7 } as const;
+export const STUFF = { skin: 0, cloth: 1, gloss: 2, leather: 3, leaf: 4, metal: 5, straw: 6, wood: 7, glow: 8 } as const;
 export type Stuff = keyof typeof STUFF;
 /** The joints of everybody. `lace`: leaves and hats, which lag behind. `hold`: what the hands carry. */
-export const BONE = { body: 0, head: 1, lace: 2, eyes: 3, armL: 4, foreL: 5, armR: 6, foreR: 7, thighL: 8, shinL: 9, footL: 10, thighR: 11, shinR: 12, footR: 13, hold: 14, rootL: 15, rootR: 16 } as const;
-export const BONES = 17;
+export const BONE = { body: 0, head: 1, lace: 2, eyes: 3, armL: 4, foreL: 5, armR: 6, foreR: 7, thighL: 8, shinL: 9, footL: 10, thighR: 11, shinR: 12, footR: 13, hold: 14, rootL: 15, rootR: 16, hat: 17, pack: 18 } as const;
+export const BONES = 19;
+/** What may have another colour on each of them. A point of the shape says which, the person says the colour. */
+export const DYE = { none: 0, cloth: 1, shirt: 2, trim: 3, skin: 4, hat: 5 } as const;
+export const DYES = 5;
 export type Bind = number | [a: number, b: number, share: number];
 type Paint = number | ((u: number, v: number, p: V3) => number);
-export interface Skin { paint: Paint; stuff?: Stuff; bone?: Bind | ((u: number, v: number, p: V3) => Bind); /** Both sides are seen. */ double?: boolean }
+export interface Skin { paint: Paint; stuff?: Stuff; bone?: Bind | ((u: number, v: number, p: V3) => Bind); /** Both sides are seen. */ double?: boolean; /** One of DYE. */ dye?: number | ((u: number, v: number, p: V3) => number) }
 
 const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), tone = new THREE.Color(), other = new THREE.Color();
 export const mix = (x: number, y: number, t: number): number => tone.setHex(x).lerp(other.setHex(y), Math.max(0, Math.min(1, t))).getHex();
@@ -25,10 +28,10 @@ export class Sculpt {
   readonly position: number[] = [];
   readonly normal: number[] = [];
   readonly color: number[] = [];
-  readonly traits: number[] = []; // stuff, joint a, joint b, share of b
+  readonly traits: number[] = []; // stuff and dye, joint a, joint b, share of b
   readonly index: number[] = [];
 
-  sheet(form: (u: number, v: number) => V3, nu: number, nv: number, { paint, stuff = 'skin', bone = 0, double }: Skin): this {
+  sheet(form: (u: number, v: number) => V3, nu: number, nv: number, { paint, stuff = 'skin', bone = 0, double, dye = 0 }: Skin): this {
     const e = 2e-3, sides = double ? [1, -1] : [1];
     for (const side of sides) {
       const first = this.position.length / 3;
@@ -45,7 +48,7 @@ export class Sculpt {
         this.position.push(p[0] + a.x * (side < 0 ? 0.004 : 0), p[1] + a.y * (side < 0 ? 0.004 : 0), p[2] + a.z * (side < 0 ? 0.004 : 0));
         this.normal.push(a.x, a.y, a.z);
         this.color.push(r, g, blue);
-        this.traits.push(STUFF[stuff], ja, jb, Math.round(share * 255));
+        this.traits.push(STUFF[stuff] + 16 * (typeof dye === 'function' ? dye(u, v, p) : dye), ja, jb, Math.round(share * 255));
         if (i && j) { const k = first + j * (nu + 1) + i, q = [k - nu - 2, k - nu - 1, k, k - 1]; if (side > 0) this.index.push(q[0], q[1], q[2], q[0], q[2], q[3]); else this.index.push(q[0], q[2], q[1], q[0], q[3], q[2]); }
       }
     }

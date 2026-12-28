@@ -29,7 +29,7 @@ export const house: House = {
   draw(b) { quay(b); legs(b); b.at([CX, 0, CZ], 0, () => { tank(b); home(b); cap(b); gallery(b); gauge(b); }, 0, 0.012); swing(b); hut(b); life(b); },
   folk: [
     { who: 'onion', at: SWING, face: 0.35, act: 'bathe' },
-    { who: 'pear', at: [-2.62, 0.14, -0.2], face: 1.25, act: 'watch' },
+    { who: 'pear.4', at: [-2.62, 0.14, -0.2], face: 1.25, act: 'watch' },
   ],
 };
 

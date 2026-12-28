@@ -19,9 +19,9 @@ export const house: House = {
   name: 'L’atelier de la fontainière', w: 9, deep: 6,
   draw(b) { walls(b); roof(b); side(b); shop(b); board(b); spouts(b); straightener(b); stakes(b); yard(b); },
   folk: [
-    { who: 'leek', at: [-0.62, 0.12, 0.72], face: 0.22, act: 'watch', size: 0.98 },
+    { who: 'leek.3', at: [-0.62, 0.12, 0.72], face: 0.22, act: 'watch', size: 0.98 },
     { who: 'aubergine', at: [0.42, 0, 0.86], face: -Math.PI / 2 - 0.1, act: 'wrench', holds: 'wrench' },
-    { who: 'onion', at: [-3.1, 0.3, 0.98], face: 0.55, act: 'sit' },
+    { who: 'onion.4', at: [-3.1, 0.3, 0.98], face: 0.55, act: 'sit' },
   ],
 };
 

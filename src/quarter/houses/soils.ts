@@ -22,8 +22,8 @@ export const house: House = {
   draw(b: Builder): void { shell(b); stall(b); tasting(b); within(b); above(b); },
   folk: [
     { who: 'potato', at: [-1.3, 0.5, -1.3], face: 0.18, act: 'talk', size: 1.12 },
-    { who: 'mushroom', at: [2.02, 0.2, 0.42], face: -0.35, act: 'sleep' },
-    { who: 'carrot', at: [3.35, 0, 0.75], face: -1.2, act: 'stand' },
+    { who: 'mushroom.3', at: [2.02, 0.2, 0.42], face: -0.35, act: 'sleep' },
+    { who: 'carrot.2', at: [3.35, 0, 0.75], face: -1.2, act: 'stand' },
   ],
 };
 

@@ -27,9 +27,9 @@ export const house: House = {
   name: 'Maison aux six pots', w: 8, deep: 5,
   draw(b: Builder): void { body(b); nests(b); wicks(b); roof(b); patio(b); neighbour(b); },
   folk: [
-    { who: 'tomato', at: [1.62, 0.02, 0.95], face: 0.95, act: 'watch' },
+    { who: 'aubergine.2', at: [1.62, 0.02, 0.95], face: 0.95, act: 'watch' },
     { who: 'tomato', at: [-1.5, 2.5, -0.62], face: 0.35, act: 'water', holds: 'watering', size: 0.92 },
-    { who: 'garlic', at: [3.5, 0.72, -0.95], face: -0.5, act: 'watch', size: 1.05 },
+    { who: 'garlic.5', at: [3.5, 0.72, -0.95], face: -0.5, act: 'watch', size: 1.05 },
   ],
 };
 

@@ -4,18 +4,28 @@ import { MOONLIT, VOLUME_GLSL, type Mood } from '../architecture/material';
 import { CLOUDS, CLOUD_SHADE_GLSL } from '../clouds';
 import { dimSun } from '../ground';
 import { linkSky } from '../sky';
-import { blank, ease, pose, type Act, type Pose } from './acts';
-import { BONE, BONES, Sculpt, type V3 } from './sculpt';
-import { SPECIES, THINGS, type Thing, type Who } from './species';
+import { BARE, blank, ease, GOING, ONE_HAND, pose, SOCIAL, type Act, type Pose } from './acts';
+import { castOf, CROWNS, dyes, HAT_UNIT, HATS, PACKS, SNUG } from './cast';
+import { BONE, BONES, DYES, Sculpt, type V3 } from './sculpt';
+import { SPECIES, THINGS, type Hat, type Kind, type Pack, type Thing, type Who } from './species';
 
 /** A place where somebody goes, and what they do there. */
-export interface Stop { at: [x: number, z: number, y?: number]; /** Rad, or a point to look at. Without it: the way they came. */ face?: number | [x: number, z: number]; act?: Act; /** s. 0 = only passes. */ time?: number; holds?: Thing | null; /** m over the ground, when they sit. */ seat?: number }
+export interface Stop { at: [x: number, z: number, y?: number]; /** Rad, or a point to look at. Without it: the way they came. */ face?: number | [x: number, z: number]; act?: Act; /** s. 0 = only passes. */ time?: number; holds?: Thing | null; /** m over the ground, when they sit. */ seat?: number; /** How they come here. */ gait?: Gait }
+export type Gait = 'walk' | 'run' | 'hop' | 'haul';
 export interface Life {
   who: Who;
   /** One stop: stays there. Several: goes round. */
   stops: Stop[];
   /** m/s. */
   pace?: number;
+  /** How they go, when it is not on foot like everybody. */
+  gait?: Gait;
+  /** The height of their stops is the height of their way: nobody asks the ground. */
+  level?: boolean;
+  /** Who they follow, and how far behind, m. Only their first stop counts then. */
+  after?: Person; behind?: number;
+  /** Rad: bent, on top of their costume. */
+  bow?: number;
   size?: number;
   /** Hours between which they are out. */
   hours?: [from: number, to: number];
@@ -25,11 +35,14 @@ export interface Life {
 /** Who walks among them: Pete on his feet, or a vehicle and its speed. */
 export interface Passer { at: THREE.Vector3; velocity: THREE.Vector3; driving: boolean }
 
-const ROOM = 256, WIDE = BONES * 3;
-const NEAR = 95, SIGHT = 5.2; // m
+const ROOM = 256, WIDE = BONES * 3 + DYES;
+/** m: seen at all; whoever is farther than CALM moves one image in three. */
+const NEAR = 170, CALM = 42, SIGHT = 5.2;
+/** m: how close one stands to talk. */
+const COMPANY = 2.3;
 /** m: from here one sees a person without the last of their folds. Moved surfaces, m: for whoever is that far, then in the shadows. */
-const PLAIN = 13, WORN = [0.006, 0.012] as const;
-const DOWN = new THREE.Vector3(0, -1, 0);
+const PLAIN = 13, FAR = 38, WORN = [0.006, 0.026, 0.012] as const, SMALL = [0.005, 0.02, 0.02] as const;
+const DOWN = new THREE.Vector3(0, -1, 0), AHEAD = new THREE.Vector3(0, 0, 1);
 
 const SKIN_GLSL = `
   attribute vec3 tint;
@@ -40,7 +53,7 @@ const SKIN_GLSL = `
     int k = int(n + 0.5) * 3, row = int(person + 0.5);
     return transpose(mat4(texelFetch(uJoints, ivec2(k, row), 0), texelFetch(uJoints, ivec2(k + 1, row), 0), texelFetch(uJoints, ivec2(k + 2, row), 0), vec4(0.0, 0.0, 0.0, 1.0)));
   }`;
-const MOVE_GLSL = 'mat4 moved = joint(bind.y); if (bind.w > 0.0) moved = moved * (1.0 - bind.w / 255.0) + joint(bind.z) * (bind.w / 255.0);';
+const MOVE_GLSL = 'float dyed = floor(bind.x / 16.0); mat4 moved = joint(bind.y); if (bind.w > 0.0) moved = moved * (1.0 - bind.w / 255.0) + joint(bind.z) * (bind.w / 255.0);';
 
 /** Soft spots in the paint of a skin, held by the resting shape. */
 const MOTTLE_GLSL = `
@@ -62,7 +75,8 @@ function skin(mood: Mood, joints: THREE.IUniform<THREE.DataTexture>): THREE.Mesh
       .replace('#include <beginnormal_vertex>', `${MOVE_GLSL}\n vec3 objectNormal = normalize(mat3(moved) * normal);`)
       .replace('#include <begin_vertex>', 'vec3 transformed = (moved * vec4(position, 1.0)).xyz;')
       .replace('#include <project_vertex>', `#include <project_vertex>
-        vPaint = tint; vStuff = bind.x; vRest = position; vFacing = objectNormal;
+        vPaint = tint; vStuff = bind.x - dyed * 16.0;
+        if (dyed > 0.5) vPaint = min(vec3(1.0), vPaint * texelFetch(uJoints, ivec2(${BONES * 3 - 1} + int(dyed + 0.5), int(person + 0.5)), 0).rgb); vRest = position + vec3(0.0, bind.y > 13.5 && abs(bind.y - 15.5) > 0.9 ? 1.0 : 0.0, 0.0); vFacing = objectNormal;
         vPlace = (modelMatrix * vec4(transformed, 1.0)).xyz;
         vCloud = cloudShade(vPlace.xz);`);
     shader.fragmentShader = dimSun(`varying vec3 vPaint, vPlace, vFacing, vRest;\nvarying float vStuff, vCloud;\nuniform vec3 uSand;\nuniform float uGrime;\n${MOTTLE_GLSL}\n${VOLUME_GLSL}\n${shader.fragmentShader}`
@@ -81,6 +95,7 @@ function skin(mood: Mood, joints: THREE.IUniform<THREE.DataTexture>): THREE.Mesh
         else if (abs(stuff - 5.0) < 0.5) rough = 0.35;
         else if (abs(stuff - 6.0) < 0.5) { float turn = length(vRest.xz) * 260.0 + vRest.y * 300.0; paint *= 1.0 + 0.2 * sin(turn) * near; rough = 0.85; }
         else if (abs(stuff - 7.0) < 0.5) { paint *= 0.72 + 0.5 * mottle(vec3(vRest.x * 9.0, vRest.y * 130.0, vRest.z * 60.0)); rough = 0.85; }
+        else if (stuff > 7.5) rough = 0.4;
         float broad = 0.5, fine = 0.5;
         if (away < 26.0) { broad = mottle(vRest * vec3(17.0, 11.0, 17.0)); fine = mottle(vRest * vec3(70.0, 38.0, 70.0)); }
         paint *= mix(vec3(0.86, 0.8, 0.78), vec3(1.1, 1.1, 1.06), broad) * (0.93 + 0.14 * fine);
@@ -97,9 +112,10 @@ function skin(mood: Mood, joints: THREE.IUniform<THREE.DataTexture>): THREE.Mesh
         float flesh = stuff < 0.5 || abs(stuff - 4.0) < 0.5 ? 1.0 : 0.35, rim = pow(1.0 - clamp(dot(seenFrom, facing), 0.0, 1.0), 3.0);
         reflectedLight.indirectDiffuse += diffuseColor.rgb * (0.12 + 0.55 * rim) * flesh * around.z * (1.0 - uPower * 0.8) * (irradiance * RECIPROCAL_PI + vec3(0.25, 0.17, 0.1) * vCloud * (1.0 - uPower));
         reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.0, 0.44, 0.12) * around.w * 3.4 * uPower;
+        if (stuff > 7.5) reflectedLight.indirectDiffuse += vec3(1.0, 0.62, 0.24) * (0.1 + 3.2 * uPower);
         moonlight = 1.0 - smoothstep(0.0, 0.12, around.w * uPower);`), 'vCloud');
   };
-  material.customProgramCacheKey = () => 'jpl-folk';
+  material.customProgramCacheKey = () => 'jpl-folk-2';
   return material;
 }
 function shadow(joints: THREE.IUniform<THREE.DataTexture>): THREE.MeshDepthMaterial {
@@ -112,10 +128,11 @@ function shadow(joints: THREE.IUniform<THREE.DataTexture>): THREE.MeshDepthMater
   return material;
 }
 
-const shapes = new Map<string, Sculpt>();
-function sculpt(key: Who | Thing): Sculpt {
+type Shape = Kind | Thing | Hat | Pack;
+const shapes = new Map<Shape, Sculpt>(), DRAWERS: Record<string, (s: Sculpt) => void> = { ...THINGS, ...HATS, ...PACKS };
+function sculpt(key: Shape): Sculpt {
   let one = shapes.get(key);
-  if (!one) { one = new Sculpt(); if (key in SPECIES) { const { frame, draw } = SPECIES[key as Who]; draw(one, frame); } else THINGS[key as Thing](one); shapes.set(key, one); }
+  if (!one) { one = new Sculpt(); if (key in SPECIES) { const { frame, draw } = SPECIES[key as Kind]; draw(one, frame); } else DRAWERS[key](one); shapes.set(key, one); }
   return one;
 }
 
@@ -131,6 +148,16 @@ export class Person {
   readonly next: Pose = blank();
   readonly whim: number;
   readonly size: number;
+  readonly cast: ReturnType<typeof castOf>;
+  /** Width and height of theirs, for the usual ones. */
+  readonly build: readonly [wide: number, tall: number];
+  readonly bow: number;
+  /** Who they are with, if anybody: looked for now and then. */
+  mate: Person | null = null;
+  /** Drawn at the last image; seconds lived since then. */
+  fresh = false; debt = 0;
+  /** On the way to the next stop. */
+  private going = false;
   time: number;
   stride = 0;
   pace = 0;
@@ -152,14 +179,18 @@ export class Person {
     this.whim = (Math.sin(slot * 12.9898 + life.stops[0].at[0] * 7.1) * 43758.5453) % 1; if (this.whim < 0) this.whim += 1;
     this.time = this.whim * 60;
     this.size = (life.size ?? 1) * (0.94 + 0.12 * this.whim);
-    const [first] = life.stops;
+    const [first] = life.stops, { act } = first;
+    this.cast = castOf(life.who, first.at[0], first.at[1], act === 'serve' || act === 'tell' || act === 'hark' || act === 'offer');
+    const { wide = 1, tall = 1, bow = 0 } = this.cast.costume;
+    this.build = [wide, tall]; this.bow = life.bow ?? bow;
     this.at.set(first.at[0], first.at[2] ?? 0, first.at[1]);
     this.wait = first.time ?? 0;
     this.arrive(first);
     if (life.stops.length > 1) this.wait *= this.whim;
-    this.heading = this.goal(first) ?? 0;
+    this.heading = this.goal(first) ?? (life.stops[1] ? Math.atan2(life.stops[1].at[0] - this.at.x, life.stops[1].at[1] - this.at.z) : 0);
+    if (life.after) { const { at, heading } = life.after, gap = life.behind ?? 1.5; this.at.set(at.x - Math.sin(heading) * gap, at.y, at.z - Math.cos(heading) * gap); this.heading = heading; }
   }
-  get frame() { return SPECIES[this.life.who].frame; }
+  get frame() { return SPECIES[this.cast.kind].frame; }
   private goal({ face }: Stop): number | null { return face === undefined ? null : typeof face === 'number' ? face : Math.atan2(face[0] - this.at.x, face[1] - this.at.z); }
   private arrive({ act = 'stand', holds, seat = 0 }: Stop): void { this.act = act; if (holds !== undefined) this.holds = holds; this.seat = seat; }
   /** Does this at once, for so long. */
@@ -171,7 +202,8 @@ export class Person {
     this.time += dt;
     if (this.sudden && (this.left -= dt) <= 0) this.sudden = null;
     let turnTo = this.goal(stop), speed = 0;
-    if (!this.sudden) {
+    if (life.after) speed = this.trail(life.after, life.behind ?? 1.5, dt);
+    else if (!this.sudden) {
       const dx = stop.at[0] - at.x, dz = stop.at[1] - at.z, far = Math.hypot(dx, dz);
       if (far > 0.12) {
         // Somebody in the way: waits.
@@ -179,28 +211,42 @@ export class Person {
         turnTo = Math.atan2(dx, dz);
         const facing = Math.cos(turnTo - this.heading);
         speed = blocked ? 0 : (life.pace ?? 0.85) * Math.max(0, facing) * Math.min(1, far / 0.35 + 0.3);
-        this.act = this.holds ? 'carry' : 'walk'; this.seat = 0;
+        this.act = stop.gait ?? life.gait ?? (this.holds && !ONE_HAND.has(this.holds) ? 'carry' : 'walk'); this.seat = 0; this.going = true;
         at.x += Math.sin(this.heading) * speed * dt; at.z += Math.cos(this.heading) * speed * dt;
       } else {
-        if (this.act === 'walk' || this.act === 'carry') { this.arrive(stop); this.wait = stop.time ?? 0; }
+        if (this.going) { this.going = false; this.arrive(stop); this.wait = stop.time ?? 0; }
         if (life.stops.length > 1 && (this.wait -= dt) <= 0) this.stop = (this.stop + 1) % life.stops.length;
       }
     }
     this.pace += (Math.min(1, speed / 0.6) - this.pace) * Math.min(1, dt * 9);
-    this.stride = (this.stride + (speed * dt) / (Math.min(0.24, this.frame.hip[1] * 0.75) * this.size * 0.64)) % (Math.PI * 2);
+    if (life.after) turnTo = null;
+    this.stride = (this.stride + (speed * dt) / (Math.min(0.24, this.frame.hip[1] * 0.75) * this.size * 0.64)) % (Math.PI * 4);
     // Pushed aside, or out of the way of a bumper.
     if (push.lengthSq() > 1e-4) { at.x += push.x * dt; at.z += push.y * dt; push.multiplyScalar(Math.exp(-dt * 5)); }
     this.notice(passer);
     if (turnTo !== null) { const off = Math.atan2(Math.sin(turnTo - this.heading), Math.cos(turnTo - this.heading)); this.heading += Math.max(-dt * 4.5, Math.min(dt * 4.5, off * Math.min(1, dt * 8))); }
-    if (stop.at[2] === undefined || speed > 0) at.y = height(at.x, at.z, at.y); else at.y = stop.at[2];
+    if (life.after) at.y += (life.after.at.y - at.y) * Math.min(1, (speed * dt) / (life.behind ?? 1.5));
+    else if (life.level && stop.at[2] !== undefined) { const left = Math.hypot(stop.at[0] - at.x, stop.at[1] - at.z), step = Math.max(0, speed) * dt; at.y += (stop.at[2] - at.y) * (left > 0.13 ? Math.min(1, step / left) : 1); }
+    else if (stop.at[2] === undefined || speed > 0) at.y = height(at.x, at.z, at.y); else at.y = stop.at[2];
     // Leaves and hats follow late.
     this.lag += ((this.heading - this.before) / Math.max(dt, 1e-3) * 0.09 - this.lag) * Math.min(1, dt * 7);
     this.before = this.heading;
     const wink = (this.time * (0.27 + 0.1 * this.whim)) % 1;
     this.blink = this.doing === 'sleep' ? 0.1 : wink < 0.035 ? 0.12 : 1;
   }
+  /** Behind somebody, as a trailer: where they turned, one turns too. */
+  private trail({ at: to, pace, life }: Person, gap: number, dt: number): number {
+    const { at } = this, dx = to.x - at.x, dz = to.z - at.z, far = Math.hypot(dx, dz) || 1, go = far - gap;
+    this.heading += Math.atan2(Math.sin(Math.atan2(dx, dz) - this.heading), Math.cos(Math.atan2(dx, dz) - this.heading)) * Math.min(1, dt * 9);
+    at.x += (dx / far) * go; at.z += (dz / far) * go;
+    this.act = this.life.gait ?? 'walk';
+    return pace * (life.pace ?? 0.85);
+  }
   private notice(passer: Passer | null): void {
     let want = 0;
+    // Whoever talks has eyes for the one they talk to.
+    const { mate } = this;
+    if (mate && SOCIAL.has(this.doing)) want = Math.atan2(mate.at.x - this.at.x, mate.at.z - this.at.z) - this.heading;
     if (passer) {
       const dx = passer.at.x - this.at.x, dz = passer.at.z - this.at.z, far = Math.hypot(dx, dz), speed = Math.hypot(passer.velocity.x, passer.velocity.z);
       if (passer.driving && speed > 4) {
@@ -210,7 +256,7 @@ export class Person {
         else if (far < 14) want = Math.atan2(dx, dz) - this.heading;
       } else if (far < SIGHT) {
         want = Math.atan2(dx, dz) - this.heading;
-        if (!passer.driving && far < 4.4 && this.time - this.greeted > 40 && this.act !== 'sleep' && !this.holds && this.whim > 0.25) { this.greeted = this.time; this.suddenly('wave', 1.7); }
+        if (!passer.driving && far < 4.4 && this.time - this.greeted > 40 && this.act !== 'sleep' && !this.holds && !this.life.after && !this.seat && !SEDENTARY.has(this.act) && this.whim > 0.25) { this.greeted = this.time; this.suddenly('wave', 1.7); }
         if (!passer.driving && far < 0.62 && !this.seat) this.push.set(-dx, -dz).multiplyScalar(2.4 / Math.max(far, 0.05));
       }
     }
@@ -220,9 +266,13 @@ export class Person {
   }
 }
 
+/** Too busy, too well seated or too far away in their sleep to greet anybody. */
+const SEDENTARY: ReadonlySet<Act> = new Set<Act>(['doze', 'tell', 'hark', 'chat', 'sip', 'haul', 'hop', 'run', 'offer', 'take', 'counter', 'haggle', 'scoff', 'bathe', 'sit', 'tend', 'till']);
 const GONE = new THREE.Matrix4().makeScale(0, 0, 0).setPosition(0, -1e3, 0), foothold = new THREE.Vector3();
-const trunk = new THREE.Matrix4(), head = new THREE.Matrix4(), base = new THREE.Matrix4(), hull = new THREE.Matrix4(), local = new THREE.Matrix4(), pivot = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), s0 = new THREE.Vector3(), h0 = new THREE.Vector3(), elbow = new THREE.Vector3(), hint = new THREE.Vector3(), way = new THREE.Vector3(), scale = new THREE.Vector3(), sphere = new THREE.Sphere(new THREE.Vector3(), 1.3), frustum = new THREE.Frustum(), view = new THREE.Matrix4();
+const trunk = new THREE.Matrix4(), head = new THREE.Matrix4(), base = new THREE.Matrix4(), hull = new THREE.Matrix4(), local = new THREE.Matrix4(), pivot = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), s0 = new THREE.Vector3(), h0 = new THREE.Vector3(), elbow = new THREE.Vector3(), hint = new THREE.Vector3(), way = new THREE.Vector3(), scale = new THREE.Vector3(), other = new THREE.Vector3(), sphere = new THREE.Sphere(new THREE.Vector3(), 1.3), frustum = new THREE.Frustum(), view = new THREE.Matrix4();
 
+/** Of the drawings of a shape, the one that casts the shadows; m: beyond, nobody sees them. */
+const CASTS = 3, SHADED = 80;
 interface Drawing { mesh: THREE.Mesh<THREE.InstancedBufferGeometry>; slots: THREE.InstancedBufferAttribute }
 await MeshoptSimplifier.ready;
 const cast = function (this: THREE.Mesh) { this.geometry.drawRange.count = Infinity; }, hide = function (this: THREE.Mesh) { this.geometry.drawRange.count = 0; };
@@ -242,29 +292,31 @@ export class Crowd {
   private readonly material: THREE.MeshStandardMaterial;
   private readonly depth: THREE.MeshDepthMaterial;
   /** For each kind: drawn from close by, from away, and what casts the shadow of all of them. */
-  private readonly meshes = new Map<Who | Thing, Drawing[]>();
+  private readonly meshes = new Map<Shape, Drawing[]>();
+  private image = 0;
   /** Drawn at the last image, and their triangles. */
   readonly stats = { people: 0, triangles: 0 };
 
   constructor(mood: Mood, private readonly height: (x: number, z: number, y: number) => number) {
-    const texture = new THREE.DataTexture(this.data, WIDE, ROOM, THREE.RGBAFormat, THREE.FloatType);
-    this.joints = { value: texture };
+    this.joints = { value: this.table(32) };
     this.material = skin(mood, this.joints);
     this.depth = shadow(this.joints);
   }
 
-  add(life: Life): Person { if (this.people.length >= ROOM) throw new Error('Too many people'); const person = new Person(life, this.people.length); person.at.y = life.stops[0].at[2] ?? this.height(person.at.x, person.at.z, 1e4); this.people.push(person); return person; }
+  private table(rows: number): THREE.DataTexture { return new THREE.DataTexture(this.data.subarray(0, rows * WIDE * 4), WIDE, rows, THREE.RGBAFormat, THREE.FloatType); }
+  add(life: Life): Person { if (this.people.length >= ROOM) throw new Error('Too many people'); const person = new Person(life, this.people.length); dyes(person.cast, this.data, (person.slot * WIDE + BONES * 3) * 4); person.at.y = life.after?.at.y ?? life.stops[0].at[2] ?? this.height(person.at.x, person.at.z, 1e4); this.people.push(person); return person; }
   remove(person: Person): void { person.out = false; }
 
-  private drawings(key: Who | Thing): Drawing[] {
+  private drawings(key: Shape): Drawing[] {
     let entry = this.meshes.get(key);
     if (!entry) {
-      const whole = sculpt(key).geometry();
-      entry = [whole, ...WORN.map((error) => plainer(whole, error))].map((geometry, level) => {
+      const whole = sculpt(key).geometry(), body = key in SPECIES;
+      // A hat or a basket is little: the first two are the same.
+      entry = [body ? whole : plainer(whole, 0.002), ...(body ? WORN : SMALL).map((error) => plainer(whole, error))].map((geometry, level) => {
         const slots = new THREE.InstancedBufferAttribute(new Float32Array(ROOM), 1).setUsage(THREE.DynamicDrawUsage), mesh = new THREE.Mesh(geometry, this.material);
         geometry.setAttribute('person', slots);
-        mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = level === 2;
-        if (level === 2) { mesh.customDepthMaterial = this.depth; mesh.onBeforeShadow = cast; mesh.onBeforeRender = hide; }
+        mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = level === CASTS;
+        if (level === CASTS) { mesh.customDepthMaterial = this.depth; mesh.onBeforeShadow = cast; mesh.onBeforeRender = hide; }
         this.group.add(mesh);
         return { mesh, slots };
       });
@@ -272,9 +324,9 @@ export class Crowd {
     }
     return entry;
   }
-  private show(key: Who | Thing, slot: number, away: number): void {
-    const all = this.drawings(key), seen = away < PLAIN ? 0 : 1;
-    for (const level of [seen, 2]) { const { mesh, slots } = all[level]; slots.setX(mesh.geometry.instanceCount++, slot); if (level < 2) this.stats.triangles += mesh.geometry.index!.count / 3; }
+  private show(key: Shape, slot: number, away: number): void {
+    const all = this.drawings(key), seen = away < PLAIN ? 0 : away < FAR ? 1 : 2;
+    for (let level = seen; level <= CASTS; level += CASTS - seen) { if (level === CASTS && away > SHADED) break; const { mesh, slots } = all[level]; slots.setX(mesh.geometry.instanceCount++, slot); if (level < CASTS) this.stats.triangles += mesh.geometry.index!.count / 3; }
   }
 
   update(dt: number, camera: THREE.Camera, hour: number, passer: Passer | null): void {
@@ -282,21 +334,43 @@ export class Crowd {
     frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const all of this.meshes.values()) for (const { mesh } of all) mesh.geometry.instanceCount = 0;
     stats.people = stats.triangles = 0;
+    this.image++;
     for (const person of people) {
-      const { life: { hours, present, who }, at } = person, away = Math.hypot(at.x - camera.position.x, at.y - camera.position.y, at.z - camera.position.z);
+      const { life: { hours, present }, at, cast: { kind, costume } } = person, away = Math.hypot(at.x - camera.position.x, at.y - camera.position.y, at.z - camera.position.z);
       const awake = person.out && (!present || present()) && (!hours || (hours[0] < hours[1] ? hour >= hours[0] && hour < hours[1] : hour >= hours[0] || hour < hours[1]));
-      if (!awake || away > NEAR * 1.3) continue;
-      person.live(dt, this.height, passer);
+      if (!awake || away > NEAR * 1.2) { person.fresh = false; continue; }
+      const slot = person.slot;
+      if ((this.image + slot * 7) % 45 === 0) this.meet(person);
+      person.debt += dt;
+      // Far away, one image in three is enough; whoever is out of the picture keeps going too.
+      const rests = away > CALM && (this.image + slot) % 3 !== 0, since = person.debt;
+      if (!rests) { person.debt = 0; person.live(Math.min(0.12, since), this.height, passer); }
       sphere.center.set(at.x, at.y + 0.6, at.z);
       // Out of sight but close: the shadow may still be seen.
-      if (away > NEAR || (away > 9 && !frustum.intersectsSphere(sphere))) continue;
-      this.write(person, dt);
-      this.show(who, person.slot, away);
-      if (person.holds) this.show(person.holds, person.slot, away);
+      if (away > NEAR || (away > 9 && !frustum.intersectsSphere(sphere))) { person.fresh = false; continue; }
+      if (!rests || !person.fresh) this.write(person, since);
+      person.fresh = true;
+      this.show(kind, slot, away);
+      if (person.holds) this.show(person.holds, slot, away);
+      if (costume.hat) this.show(costume.hat, slot, away);
+      if (costume.pack) this.show(costume.pack, slot, away);
       stats.people++;
     }
     for (const all of this.meshes.values()) for (const { mesh, slots } of all) { mesh.visible = mesh.geometry.instanceCount > 0; if (!mesh.visible) continue; slots.clearUpdateRanges(); slots.addUpdateRange(0, mesh.geometry.instanceCount); slots.needsUpdate = true; }
+    // Only the rows of those who are there go to the card, by 32.
+    const rows = Math.max(32, Math.ceil(people.length / 32) * 32);
+    if (this.joints.value.image.height < rows) { this.joints.value.dispose(); this.joints.value = this.table(rows); }
     this.joints.value.needsUpdate = true;
+  }
+  /** Who is with somebody: the closest one in front of them, seated beside them, or whose hands they reach for. */
+  private meet(person: Person): void {
+    const { at, heading } = person; let best = COMPANY; person.mate = null;
+    for (const one of this.people) {
+      const dx = one.at.x - at.x, dz = one.at.z - at.z;
+      if (one === person || Math.abs(dx) > COMPANY || Math.abs(dz) > COMPANY || Math.abs(one.at.y - at.y) > 1.2 || !one.out) continue;
+      const far = Math.hypot(dx, dz), front = (dx * Math.sin(heading) + dz * Math.cos(heading)) / (far || 1), score = far * (1.35 - 0.35 * front);
+      if (front > -0.35 && score < best) { best = score; person.mate = one; }
+    }
   }
 
   private put(slot: number, bone: number, m: THREE.Matrix4): void {
@@ -324,20 +398,27 @@ export class Crowd {
   }
 
   private write(person: Person, dt: number): void {
-    const { slot, now, next, frame, whim, seat, size } = person, { hip, shoulder, arm, neck } = frame, act = person.doing, walking = act === 'walk' || act === 'carry';
-    pose(next, act, person.time, frame, person.stride, person.pace, whim, !!person.holds);
+    const { slot, now, next, frame, whim, seat, size, build: [girth, height], cast: { kind, costume } } = person, { hip, shoulder, arm, neck, stiff } = frame, act = person.doing, walking = GOING.has(act), tall = size * height;
+    pose(next, act, person.time, frame, person.stride, person.pace, whim, person.holds, person.mate ? Math.max(-1, Math.min(1, person.look * 1.4)) : 0);
+    next.lean += person.bow; next.nod -= person.bow * 0.6;
     ease(now, next, Math.min(1, dt * (walking ? 16 : act === 'startle' ? 20 : 10)));
-    base.compose(person.at, q.setFromEuler(e.set(0, person.heading, 0)), scale.setScalar(size));
-    const low = seat ? seat / size - hip[1] + 0.02 : 0, wide = 1 / Math.sqrt(1 + now.stretch);
+    base.compose(person.at, q.setFromEuler(e.set(0, person.heading, 0)), scale.set(size * girth, tall, size * girth));
+    const low = seat ? seat / tall - hip[1] + 0.02 : 0, wide = 1 / Math.sqrt(1 + now.stretch);
     // The belly turns about the hips and squeezes.
-    hull.compose(way.set(0, hip[1] + now.up + low, 0), q.setFromEuler(e.set(now.lean, now.twist + person.look * 0.3, now.tilt, 'YXZ')), scale.set(wide, 1 + now.stretch, wide)).multiply(pivot.makeTranslation(0, -hip[1], 0));
+    hull.compose(way.set(0, hip[1] + now.up + low, 0), q.setFromEuler(e.set(now.lean + (stiff ? now.nod * 0.45 : 0), now.twist + person.look * (stiff ? 0.72 : 0.3) + (stiff ? now.turn * 0.6 : 0), now.tilt + (stiff ? now.roll * 0.5 : 0), 'YXZ')), scale.set(wide, 1 + now.stretch, wide)).multiply(pivot.makeTranslation(0, -hip[1], 0));
     trunk.copy(hull).premultiply(base);
     this.put(slot, BONE.body, trunk);
-    this.about(trunk, [0, neck, 0], now.nod, now.turn + person.look * 0.65, now.roll, head);
+    this.about(trunk, [0, neck, 0], now.nod, now.turn + person.look * (stiff ? 0.2 : 0.65), now.roll, head);
     this.put(slot, BONE.head, head);
     const sway = 0.035 * Math.sin(person.time * 1.9 + whim * 9) + (walking ? 0.05 * Math.sin(person.stride * 2) * person.pace : 0);
     this.put(slot, BONE.lace, this.about(head, [0, neck, 0], -now.lean * 0.5 + sway, 0, Math.max(-0.35, Math.min(0.35, person.lag)) - now.tilt * 0.6, local));
-    this.put(slot, BONE.eyes, this.about(head, [0, this.eyes(person.life.who), 0], 0, 0, 0, local, 1, person.blink, 1));
+    if (costume.hat) {
+      const snug = SNUG[costume.hat], [y, r] = CROWNS[kind][snug ? 1 : 0], k = r / HAT_UNIT;
+      // A hat keeps straighter than the head it is on, and slips a little.
+      this.put(slot, BONE.hat, pivot.compose(way.set(0, y, 0), q.setFromEuler(e.set(snug ? 0 : -now.lean * 0.12 + sway * 0.4, snug ? 0 : whim * 3 - 1.5, snug ? 0 : 0.1 * (whim - 0.5) + person.lag * 0.25)), scale.set(k, snug ? k * 0.9 : 0.6 + 0.4 * k, k)).premultiply(head));
+    }
+    if (costume.pack) this.put(slot, BONE.pack, pivot.makeTranslation(0, shoulder[1] - 0.03, -frame.belly).premultiply(trunk));
+    this.put(slot, BONE.eyes, this.about(head, [0, EYES[kind], 0], 0, 0, 0, local, 1, person.blink, 1));
     // Hands and feet have a place; what holds them follows.
     for (const side of [1, -1]) {
       const rest: V3 = [side * shoulder[0], shoulder[1], shoulder[2]], hand = side > 0 ? now.left : now.right;
@@ -354,19 +435,31 @@ export class Crowd {
       this.reach(slot, side > 0 ? [BONE.thighL, BONE.shinL] : [BONE.thighR, BONE.shinR], s0, top, h0, long * 0.52, long * 0.48);
       local.compose(foothold, q.setFromEuler(e.set(toe, side * 0.16, 0, 'YXZ')), one).multiply(pivot.makeTranslation(-side * hip[0], -ankle, 0));
       local.premultiply(base);
-      const bare = act === 'bathe';
+      const bare = BARE.has(act);
       this.put(slot, side > 0 ? BONE.footL : BONE.footR, bare ? GONE : local);
       this.put(slot, side > 0 ? BONE.rootL : BONE.rootR, bare ? local : GONE);
     }
-    if (person.holds) {
-      const across = person.holds === 'broom' ? 0.42 : 0;
-      s0.set((now.left[0] + now.right[0]) / 2, (now.left[1] + now.right[1]) / 2, (now.left[2] + now.right[2]) / 2);
-      if (person.holds === 'wrench' || person.holds === 'cup' || person.holds === 'bucket') s0.set(...now.right);
-      this.put(slot, BONE.hold, local.compose(s0, q.setFromEuler(e.set(now.hold, 0, across)), one).premultiply(trunk));
+    const { holds } = person;
+    if (holds === 'yoke') this.pole(person);
+    else if (holds) {
+      const one = ONE_HAND.has(holds) || holds === 'wrench', across = holds === 'broom' || holds === 'hoe' ? 0.42 : 0;
+      if (one) s0.set(...now.right); else s0.set((now.left[0] + now.right[0]) / 2, (now.left[1] + now.right[1]) / 2, (now.left[2] + now.right[2]) / 2);
+      // What hangs from a hand hangs straight; what is held turns with it.
+      const hangs = ONE_HAND.has(holds) && holds !== 'cup', swing = hangs ? -now.lean * (holds === 'parasol' ? 0.6 : 1) + (holds === 'cane' ? 0 : 0.12 * Math.sin(person.stride) * person.pace) : now.hold;
+      this.put(slot, BONE.hold, local.compose(s0, q.setFromEuler(e.set(swing, 0, hangs ? -now.tilt : across)), scale.set(1, holds === 'cane' ? Math.max(0.3, (s0.y + now.up) / 0.4) : 1, 1)).premultiply(trunk));
     }
   }
-  private eyes(who: Who): number { return EYES[who]; }
+  /** A pole from the shoulder of somebody to the shoulder of who comes behind. */
+  private pole({ slot, at, heading, frame, size, build: [, tall], now }: Person): void {
+    const mate = this.people.find(({ life }) => life.after?.slot === slot);
+    if (!mate) return;
+    const top = (y: number, turn: number, out: number, to: THREE.Vector3, from: THREE.Vector3) => to.set(from.x - Math.cos(turn) * out, from.y + y, from.z + Math.sin(turn) * out);
+    top((frame.shoulder[1] + 0.05 + now.up) * size * tall, heading, frame.shoulder[0] * size * 0.95, s0, at);
+    top((mate.frame.shoulder[1] + 0.05 + mate.now.up) * mate.size * mate.build[1], mate.heading, mate.frame.shoulder[0] * mate.size * 0.95, other, mate.at);
+    const long = way.subVectors(other, s0).length();
+    this.put(slot, BONE.hold, local.compose(s0, q.setFromUnitVectors(AHEAD, way.normalize()), scale.set(1, 1, long / 1.5)));
+  }
 
   dispose(): void { this.group.removeFromParent(); for (const all of this.meshes.values()) for (const { mesh } of all) mesh.geometry.dispose(); this.material.dispose(); this.depth.dispose(); this.joints.value.dispose(); }
 }
-const EYES: Record<Who, number> = { mushroom: 0.76, onion: 0.55, beet: 0.54, pumpkin: 0.6, leek: 0.87, tomato: 0.47, garlic: 0.51, carrot: 0.88, aubergine: 0.82, potato: 0.68, pear: 0.43 };
+const EYES: Record<Kind, number> = { mushroom: 0.76, onion: 0.55, beet: 0.54, pumpkin: 0.6, leek: 0.87, tomato: 0.47, garlic: 0.51, carrot: 0.88, aubergine: 0.82, potato: 0.68, pear: 0.43 };

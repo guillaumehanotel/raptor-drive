@@ -22,7 +22,7 @@ export const house: House = {
   draw(b: Builder): void { walls(b); court(b); front(b); loggia(b); roof(b); tower(b); },
   folk: [
     { who: 'potato', at: [BASIN[0] + 0.62, 0.6, BASIN[2] + 0.98], face: -PI / 2 + 0.55, act: 'sit' }, { who: 'carrot', at: [-5.15, 0.05, -0.95], face: 2.3, act: 'stand', holds: 'bucket' },
-    { who: 'aubergine', at: [-0.35, UP, -1.75], face: -0.5, act: 'watch' }, { who: 'beet', at: [2.0, 0.03, -0.1], face: 3.0, act: 'talk', holds: 'letters' }, { who: 'leek', at: [2.7, 0.25, -1.95], face: -0.2, act: 'serve' },
+    { who: 'aubergine.3', at: [-0.35, UP, -1.75], face: -0.5, act: 'watch' }, { who: 'beet.1', at: [2.0, 0.03, -0.1], face: 2.5, act: 'talk', holds: 'letters' }, { who: 'leek', at: [2.7, 0.25, -1.95], face: -0.2, act: 'serve' },
   ],
 };
 

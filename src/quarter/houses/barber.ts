@@ -24,7 +24,7 @@ export const house: House = {
   folk: [
     { who: 'leek', at: [-1.18, FLOOR, -1.22], face: -0.3, act: 'sleep' },
     { who: 'beet', at: [3.05, 0.02, -1.12], face: -0.1, act: 'sit' },
-    { who: 'tomato', at: [3.85, 0.02, -1.1], face: -0.5, act: 'sit' },
+    { who: 'tomato.4', at: [3.85, 0.02, -1.1], face: -0.7, act: 'sit' },
   ],
 };
 
