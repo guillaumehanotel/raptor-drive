@@ -9,9 +9,10 @@ import { fetchModel } from '../../quarter/ensemble';
 import { pool } from '../../quarter/parts-e';
 import { letters } from '../letters';
 import { Tale } from '../tale';
-import { type Afar, falling } from './afar';
-import { ARM, BARREL, BASIN, BAYS, crest, DESK, EDGE, FIST, FLOOR, type Frame, GATE, GUTTER, LIFT, PIPE, PORTAL, RINGS, ROOM, SEAT, SLIDE, slide, TANK, TAP, TOWERS, WHEEL } from './plan';
+import { type Afar, falling, running } from './afar';
+import { ARM, BARREL, BASIN, BAYS, BOAT, crest, DESK, EDGE, FIST, FLOOR, type Frame, GATE, GUTTER, LIFT, PIPE, PORTAL, RINGS, ROOM, SEAT, SLIDE, slide, TANK, TAP, TOWERS, WHEEL } from './plan';
 import { Root } from './root';
+import { Surge } from './surge';
 
 const DUST = new THREE.Color(0xd9b98a), FOAM = new THREE.Color(0xe4f5f2), EARTH = new THREE.Color(0xb98a5c), UP = new THREE.Vector3(0, 1, 0);
 const ease = (t: number): number => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }, near = (v: number, to: number, by: number): number => (v < to ? Math.min(to, v + by) : Math.max(to, v - by));
@@ -26,7 +27,7 @@ class Dam extends Tale {
   private readonly tugs: { arm?: Tug; tap?: Tug } = {};
   private readonly solid: { arm?: RAPIER.RigidBody; tap?: RAPIER.RigidBody; fist?: RAPIER.RigidBody } = {};
   private readonly blooms: { root: Root; t: number; group: THREE.Object3D; size: number; open: number }[] = [];
-  private gate!: THREE.Object3D; private gateBody!: RAPIER.RigidBody; private leaf!: THREE.Object3D; private wheel!: THREE.Object3D; private vane!: THREE.Object3D; private tapWheel!: THREE.Object3D; private box!: THREE.Object3D;
+  private gate!: THREE.Object3D; private gateBody!: RAPIER.RigidBody; private leaf!: THREE.Object3D; private wheel!: THREE.Object3D; private vane!: THREE.Object3D; private tapWheel!: THREE.Object3D; private box!: THREE.Object3D; private boat!: THREE.Object3D; private surge!: Surge;
   private readonly wet: Record<'trough' | 'start' | 'drain' | 'root' | 'cup' | 'spill' | 'basin' | 'spout' | 'bucket', THREE.Object3D> = {} as never;
   private cage!: { group: THREE.Object3D; body: RAPIER.RigidBody; at: THREE.Vector3; before: THREE.Vector3; s: number; to: number };
   private bucket!: { group: THREE.Object3D; load: Load; full: boolean; fallen: number };
@@ -136,7 +137,8 @@ class Dam extends Tale {
     this.leaf = await this.piece('leaf', PORTAL.x + 0.2, PORTAL.y, 0);
     this.wheel = await this.piece('wheel', WHEEL.at[0] - 0.3, WHEEL.at[1], WHEEL.at[2], Math.PI / 2); this.vane = await this.piece('vane', GUTTER.fork[0], GUTTER.y + 0.02, GUTTER.fork[2]);
     const spout = this.spout; this.tapWheel = await this.piece('tap-wheel', spout[0], spout[1] + 0.24, spout[2], 2.4);
-    this.box = await this.piece('letterbox', TAP.line[11][0], floor + 0.3, TAP.line[11][2], 1.2);
+    this.box = await this.piece('letterbox', TAP.line[11][0], floor + 0.22, TAP.line[11][2], 1.2);
+    this.boat = await this.piece('boat', 0, 0, 0); this.moor(this.is('freed') ? 1 : 0); this.surge = new Surge((x, z) => this.ground(x, z), this.mood, this.materials); this.others.push(this.surge.model); this.holder.add(this.surge.model.group);
     const rider = await this.piece('cage', 0, 0, 0), at = new THREE.Vector3(...this.rail(0)), body = this.moving(at.x, at.y, at.z), h = LIFT.half;
     for (const [hx, hy, hz, x, y, z] of [[h, 0.14, h, 0, -0.14, 0], [h, 0.5, 0.04, 0, 0.5, h - 0.05], [0.04, 0.5, h, h - 0.05, 0.5, 0], [h, 0.05, h, 0, 2.6, 0]]) world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(1), body);
     // Shut on its two open sides while it moves: nobody is caught under the edge of a floor.
@@ -159,12 +161,23 @@ class Dam extends Tale {
     for (const [x, y, z] of RINGS) b.at([x, y, z], 0, () => { b.tube(Array.from({ length: 15 }, (_, k) => { const a = (k / 14) * Math.PI * 2; return [0, Math.sin(a) * 0.26, Math.cos(a) * 0.26] as P3; }), 0.055, 7, { color: 0xf0b81e, kind: 'metal', wear: 0.05, ghost: true }); b.tube([[-1.1, 0.26, 0], [0, 0.26, 0]], 0.07, 6, { color: 0x4a3530, kind: 'metal', wear: 0.2, ghost: true }); });
     const one = new Model(b, this.mood, this.materials); this.others.push(one); this.holder.add(one.group);
   }
+  /** Lying in the sand on its side, or up on the river: `f` of the way. It pulls at its rope and nods. */
+  private moor(f: number): void {
+    const { boat, clock } = this, [x, z] = BOAT.at, dry = this.bedOf ??= this.ground(x, z), wet = this.afar.level(x, z) - 0.24, nod = f * Math.sin(clock * 1.1);
+    boat.position.set(x + 0.12 * nod, dry - 0.3 + (wet - dry + 0.3) * f + 0.035 * f * Math.sin(clock * 1.7), z);
+    boat.rotation.set(0.02 * f * Math.sin(clock * 1.35) - 0.05 * (1 - f), BOAT.yaw + 0.55 * (1 - f) + 0.05 * f * Math.sin(clock * 0.43), 0.42 * (1 - f) + 0.045 * nod, 'YXZ');
+    const on = f > 0 && f < 1 ? -1 : f; // nobody leans on it while it goes up
+    if (on !== this.moored) { this.moored = on; if (this.hull) this.stage.world.removeRigidBody(this.hull); this.hull = undefined; if (on >= 0) { boat.updateMatrix(); this.hull = this.fixed(RAPIER.ColliderDesc.cuboid(0.8, 0.36, 2.2).setTranslation(x, boat.position.y + 0.4, z).setRotation(boat.quaternion)); } }
+  }
+  private bedOf?: number; private moored = -2; private hull?: RAPIER.RigidBody;
   private get spout(): P3 { const [x, , z] = GUTTER.start; return [x - 0.55, ROOM.y + 1.15, z + 0.5]; }
 
   /** Everything wet, dry for now. */
   private water(): void {
     const own = (draw: (b: Builder) => void): THREE.Object3D => { const b = new Builder(); draw(b.reseed(6)); const one = new Model(b, this.mood, this.materials); this.others.push(one); this.holder.add(one.group); for (const mesh of one.group.children) mesh.castShadow = false; one.group.visible = false; return one.group; };
-    const flat: { color: number; kind: 'water'; ghost: true } = { color: 0x3fb8bd, kind: 'water', ghost: true }, trickle = ([x0, , z0]: readonly number[], [x1, , z1]: readonly number[]) => (b: Builder) => { const l = Math.hypot(x1 - x0, z1 - z0); b.at([x0, GUTTER.y + 0.09, z0], Math.atan2(x1 - x0, z1 - z0), () => b.sheet((u, v) => [(0.5 - u) * 0.34, 0.012 * Math.sin(v * 19), v * (l + 0.1)], 3, 12, 0.02, flat)); };
+    const flat: { color: number; kind: 'water'; ghost: true } = { color: 0x3fb8bd, kind: 'water', ghost: true }, trickle = ([x0, , z0]: readonly number[], [x1, , z1]: readonly number[]) => (b: Builder) => { const l = Math.hypot(x1 - x0, z1 - z0); b.at([x0, GUTTER.y + 0.15, z0], Math.atan2(x1 - x0, z1 - z0), () => { b.sheet((u, v) => [(0.5 - u) * 0.4, 0.014 * Math.sin(v * 19), v * (l + 0.12)], 3, 12, 0.02, flat); for (let k = 0; k * 0.9 < l; k++) running(b, (u, v) => [(0.5 - u) * 0.4, 0.02 + 0.05 * Math.sin(v * Math.PI) * Math.sin(u * Math.PI), Math.min(l + 0.12, k * 0.9 + v * 1.05)], 4, 4, 0.2, 0.75);
+      // It leaks at every joint, on both sides: one sees where it goes without looking into it.
+      for (let k = 0; k < 5; k++) for (const side of [-1, 1]) { const at = l * (0.1 + 0.19 * k) + 0.09 * side; falling(b, [[side * 0.27, 0.0, at], [side * 0.31, -0.04, at], [side * 0.33, ROOM.y - GUTTER.y - 0.14, at]], (t) => 0.07 + 0.09 * ((k * 3 + side + 5) % 4) / 3 + 0.05 * t); } }); };
     const [sx, sy, sz] = this.spout, floor = this.ground(BASIN.at[0], BASIN.at[2]) - 0.1, [ex, ey, ez] = PIPE[PIPE.length - 1], { drain, trough, start, fork } = GUTTER;
     this.wet.trough = own((b) => b.at([ARM.trough[0], ARM.trough[1] + 0.02, ARM.trough[2]], 0, () => b.sheet((u, v) => [(0.5 - u) * 1.0, 0, (v - 0.5) * 2.0], 4, 6, 0.02, flat)));
     this.wet.start = own((b) => { trickle(start, fork)(b); falling(b, [[sx + 0.02, sy, sz], [sx + 0.2, sy - 0.06, sz - 0.15], [sx + 0.36, GUTTER.y + 0.08, sz - 0.3]], () => 0.16, [0.7, 0, 0.7]); });
@@ -178,10 +191,10 @@ class Dam extends Tale {
   // ---- Who is there
   private folks(): void {
     const { kit } = this, seated = (p: P3): [number, number, number] => { const q = this.at(...p), { at } = this.site; return [q.x - at.x, q.z - at.z, q.y - at.y]; }, face = (yaw: number) => this.frame.heading + yaw - this.site.heading, own = (x: number, z: number): P3 => { const { at, face: a } = { at: DESK.at, face: DESK.face }; return [at[0] + x * Math.cos(a) + z * Math.sin(a), FLOOR, at[1] - x * Math.sin(a) + z * Math.cos(a)]; };
-    this.person('ambroise', { at: seated(own(0.1, -1.0)), face: face(DESK.face), act: 'serve', present: () => (!this.is('crest') || this.done) && this.shared < 0 });
+    this.person('ambroise', { at: seated(own(0.1, -1.0)), face: face(DESK.face), act: 'serve', present: () => (!this.is('crest') || this.done) && !this.lingers });
     this.person('ambroise', { at: seated([5.2, ROOM.y, 25.4]), face: face(-1.9), act: 'watch', holds: 'lantern', present: () => this.is('crest') && !this.is('freed') });
     const end = this.ground(SEAT.end[0], SEAT.end[2]);
-    this.person('ambroise', { at: seated([SEAT.end[0], end, SEAT.end[2]]), face: face(-0.9), act: 'water', present: () => this.is('freed') && (!this.done || this.shared >= 0) });
+    this.person('ambroise', { at: seated([SEAT.end[0], end, SEAT.end[2]]), face: face(-0.9), act: 'water', present: () => this.is('freed') && this.lingers });
     if (this.done) return;
     this.mind('wall', { at: this.at(12, -18, 0), within: 460, cone: 0.42, time: 0.8 }, () => { if (!this.is('met')) this.cue('dam', 'phone'); });
     void kit;
@@ -195,10 +208,11 @@ class Dam extends Tale {
     this.act({ at: this.at(ARM.trough[0], FLOOR, ARM.trough[2]), reach: 2.7, weight: 1.2, hold: 0.8, label: () => (this.carrying ? 'Verser le seau' : 'Verser de son eau'), ready: () => !this.is('watered') && this.is('met') && (carry.load ? this.carrying : health.water > 1), run: () => { this.give(); this.mark('watered'); this.drunk = 0; this.weather(); } });
     // The cage.
     // Half way it goes both ways: where his truck waits as soon as he steps in, the other way from the far rail.
-    const far = () => this.cage.to === 1 && this.me.z > LIFT.z + 0.35, says = (to: number) => (to > this.cage.to ? 'Descendre' : 'Remonter'), next = () => (this.cage.to === 1 ? (this.is('valve') && this.frame.in(this.stage.vehicle.chassis.translation(), this.spare).y > -20 ? 0 : 2) : 1 + (this.cage.to ? -1 : 0));
-    this.lever = this.act({ at: new THREE.Vector3(), reach: 2.1, weight: 0.3, label: () => says(next()), ready: () => this.rests && this.aboard && !far(), run: () => { if (!this.is('crest')) return this.refuse(); this.send(next()); } }).at;
+    const far = () => this.cage.to === 1 && this.me.z > LIFT.z + 0.35, says = (to: number) => (to > this.cage.to ? 'Descendre' : 'Remonter'), next = () => (this.cage.to === 1 ? (!this.is('crest') || (this.is('valve') && this.frame.in(this.stage.vehicle.chassis.translation(), this.spare).y > -20) ? 0 : 2) : 1 + (this.cage.to ? -1 : 0));
+    this.lever = this.act({ at: new THREE.Vector3(), reach: 2.1, weight: 0.3, label: () => says(next()), ready: () => this.rests && this.aboard && !far(), run: () => { if (!this.is('crest') && !this.cage.to) return this.refuse(); this.send(next()); } }).at;
     this.handle = this.act({ at: new THREE.Vector3(), reach: 2.1, weight: 0.3, label: () => says(2 - next()), ready: () => this.rests && this.aboard && far(), run: () => this.send(2 - next()) }).at;
-    for (const [n, [x, y]] of LIFT.stops.entries()) this.act({ at: this.at(n ? x + 0.3 : x - 3, y, n === 1 ? LIFT.z - 2.2 : LIFT.z - (n ? 2.6 : 1)), reach: 1.9, label: 'Appeler la nacelle', ready: () => this.is('crest') && this.rests && !this.aboard && this.cage.to !== n, run: () => this.send(n) });
+    // Whoever fell off the wall goes back up by it, whatever was done above.
+    for (const [n, [x, y]] of LIFT.stops.entries()) this.act({ at: this.at(n === 2 ? x + 2.6 : n ? x + 0.3 : x - 3, y, n === 1 ? LIFT.z - 2.2 : LIFT.z - (n ? 1.6 : 1)), reach: n === 2 ? 3.6 : 1.9, label: 'Appeler la nacelle', ready: () => (n > 0 || this.is('crest')) && this.rests && !this.aboard && this.cage.to !== n, run: () => this.send(n) });
     // The room.
     const tap = new THREE.Vector3(...this.spout), fork = GUTTER.fork;
     this.act({ at: this.at(tap.x + 0.5, ROOM.y, tap.z - 0.2), reach: 1.7, weight: 0.3, label: () => (this.flows ? 'Fermer le robinet' : 'Ouvrir le robinet'), ready: () => !this.is('fist'), run: () => { this.flows = !this.flows; sound.play('latch', this.at(tap.x, tap.y, tap.z), 0.5, 20, 1.2); } });
@@ -211,17 +225,33 @@ class Dam extends Tale {
     } });
     // The end: his bucket, hers, half and half.
     const spot = this.at(SEAT.bucket[0], this.ground(SEAT.bucket[0], SEAT.bucket[2]), SEAT.bucket[2]);
-    this.act({ at: spot, reach: 2.6, weight: 0.6, hold: 0.8, label: 'Partager le seau', ready: () => this.is('freed') && !this.done && this.freed < 0 && this.shared < 0 && !this.memory.teller.busy, run: () => { this.shared = 0; this.cue('share'); sound.play('water', spot, 0.7, 24, 1.2); } });
+    this.act({ at: spot, reach: 2.6, weight: 0.6, hold: 0.8, label: 'Partager le seau', ready: () => this.is('freed') && !this.done && this.freed < 0 && this.shared < 0 && !this.memory.teller.busy, run: () => { this.shared = 0; this.regard(); this.cue('share'); sound.play('water', spot, 0.7, 24, 1.2); } });
     for (const place of [() => this.is('crest') ? this.somebody('ambroise')!.at : this.at(DESK.at[0], FLOOR, DESK.at[1])]) this.act({ at: this.post, reach: 3, weight: 0.8, hold: 0.4, label: 'Donner la lettre', ready: () => { this.post.copy(place()); return letters.for('ambroise') === 'letter-dam' && !this.memory.teller.busy; }, run: () => { if (this.cue('gives-letter')) letters.give('letter-dam'); } });
     // It comes when he whistles, by the way it is the only one to like.
     const road: THREE.Vector3[] = [this.at(-1, 0, 10), this.at(-1, 0, 62), this.at(1.5, 0, 76), this.at(7, 0.1, 82.4)];
     for (let x = 12; x < SLIDE.to; x += 9) road.push(this.at(x, slide(x), SLIDE.z));
-    for (const [x, z] of [[118, 80], [122, 58], [104, 36], [86, 27], [68, 27], [50, 29], [33, 34]]) road.push(this.at(x, this.ground(x, z), z));
+    for (const [x, z] of [[118, 80], [122, 58], [104, 36], [86, 23], [68, 21], [50, 23], [33, 34]]) road.push(this.at(x, this.ground(x, z), z));
     let here = true; this.keep(() => { here = false; });
     this.hands.recall.road({ points: road, open: () => here && this.is('crest') });
     void floor;
   }
   private readonly post = new THREE.Vector3(); private lever = new THREE.Vector3(); private handle = new THREE.Vector3(); private squeeze = 0;
+  /** The two of them and the bucket in the picture, as long as he does not look elsewhere by himself. */
+  private regard(): void {
+    const { hero, focus } = this.stage; if (hero.state !== 'walking') return;
+    const him = this.at(SEAT.end[0], 0, SEAT.end[2]), a = Math.atan2(him.x - focus.x, him.z - focus.z), wall = Math.atan2(this.at(0, 0, 0).x - him.x, this.at(0, 0, 0).z - him.z);
+    // From the side, and of the two sides the one that has the wall and its water behind.
+    const [yaw] = [a + 1.0, a - 1.0].sort((m, n) => Math.cos(n - wall) - Math.cos(m - wall));
+    this.gaze = { yaw, last: hero.camera.yaw, left: 3 };
+  }
+  private follow(dt: number): void {
+    const { gaze } = this, { hero } = this.stage, { camera } = hero;
+    if (!gaze) return;
+    if ((gaze.left -= dt) <= 0 || hero.state !== 'walking' || Math.abs(camera.yaw - gaze.last) > 1e-3) { this.gaze = null; return; }
+    const ease = 1 - Math.exp(-2.6 * dt), off = Math.atan2(Math.sin(gaze.yaw - camera.yaw), Math.cos(gaze.yaw - camera.yaw)), most = 1.8 * dt;
+    camera.yaw += THREE.MathUtils.clamp(off * ease, -most, most); camera.pitch += (-0.1 - camera.pitch) * ease; gaze.last = camera.yaw;
+  }
+  private gaze: { yaw: number; last: number; left: number } | null = null;
   private get carrying(): boolean { return this.hands.carry.load === this.bucket.load && this.bucket.full; }
   /** What he pours: the bucket, or his own water. */
   private give(): void {
@@ -244,11 +274,12 @@ class Dam extends Tale {
     if (this.is('crest')) { this.falls = 1; arm.gone = 0.45; }
     if (this.is('fist')) { fist.fresh = 1; fist.gone = 0.72; this.wet.cup.visible = true; this.aside = this.vaneAt = 1; }
     if (this.is('valve')) { this.open = 1; this.filled = 1; tap.fresh = 0.55; tap.plump = 0.08; }
-    if (this.is('freed')) { tap.fresh = 1; tap.plump = 0.14; tap.gone = 0.56; this.leaf.rotation.z = -1.5; this.afar.flood(1); void this.afar.sow().then(() => { if (!this.over) this.trunks(); }); this.box.position.set(66, this.ground(66, 15) - 0.1, 15); this.box.rotation.set(0.2, 0.6, 0.12); }
+    if (this.is('freed')) { tap.fresh = 1; tap.plump = 0.14; tap.gone = 0.56; this.leaf.rotation.z = -1.5; this.afar.flood(1); void this.afar.sow().then(() => { if (!this.over) this.trunks(); }); this.box.position.set(66, this.ground(66, 15) - 0.16, 15); this.box.rotation.set(-0.22, 1.7, 0.16); }
     for (const one of this.blooms) one.open = one.root.fresh >= 1 ? 1 : 0;
     if (this.is('freed')) this.settleBucket();
+    this.lingers = this.is('freed') && !this.done;
   }
-  private settleBucket(): void { const { load, group } = this.bucket; this.hands.carry.remove(load); load.body.setEnabled(false); this.bucket.full = true; this.wet.bucket.visible = true; const [x, , z] = this.done ? [DESK.at[0] - 1.2, 0, DESK.at[1] + 2.3] : SEAT.bucket; group.position.set(x, this.done ? FLOOR : this.ground(x, z), z); group.rotation.set(0, 0.4, 0); group.visible = true; this.bucket.fallen = -1; }
+  private settleBucket(): void { const { load, group } = this.bucket; this.hands.carry.remove(load); load.body.setEnabled(false); this.bucket.full = true; this.wet.bucket.visible = true; const [x, , z] = this.done && !this.lingers ? [DESK.at[0] - 1.2, 0, DESK.at[1] + 2.3] : SEAT.bucket; group.position.set(x, this.done && !this.lingers ? FLOOR : this.ground(x, z), z); group.rotation.set(0, 0.4, 0); group.visible = true; this.bucket.fallen = -1; }
 
   // ---- What happens
   /** Something pulls a root, or nothing does. */
@@ -299,7 +330,7 @@ class Dam extends Tale {
     const { hitch, collar } = this.tugs.tap!, { sound, hero } = this.stage;
     this.hands.winch.unhitch(hitch); this.tugs.tap = undefined; collar.visible = false; this.drop('tap');
     this.solid.tap = this.fixed(...this.tap.solids((t) => 2.1 - 1.75 * t ** 0.8, 0.42));
-    this.mark('freed'); this.freed = 0; hero.jolt = 1;
+    this.mark('freed'); this.freed = 0; this.lingers = true; hero.jolt = 1;
     sound.play('crack', this.at(28, -56, 0), 1, 200, 0.5); sound.play('rumble', this.at(28, -56, 0), 1, 260, 0.6); sound.play('bang', this.at(28, -56, 0), 0.6, 160, 0.5);
     this.cloud(this.at(27, -57, 0), 60, 6);
     this.settleBucket();
@@ -371,9 +402,14 @@ class Dam extends Tale {
     wet.spout.visible = wet.basin.visible = this.filled > 0; wet.basin.position.y = this.bowl + 0.2 + 0.72 * this.filled;
     if (this.filled > 0 && this.me.distanceTo(this.spare.set(...BASIN.at)) < 90) sound.loop('dam basin', 'water', this.at(...BASIN.at), 0.5, 40, 1);
     if (this.freed >= 0) this.burst(dt);
+    if (this.me.distanceTo(this.spare.set(BOAT.at[0], PORTAL.y, BOAT.at[1])) < 260) this.moor(this.freed >= 0 ? ease((this.freed - 2.2) / 2.6) : this.is('freed') ? 1 : 0);
     if (this.is('freed')) { sound.loop('dam river', 'water', this.at(PORTAL.x + 6, PORTAL.y, 0), 1, 150, 0.6); if (this.view.y < 30 && this.view.distanceTo(this.spare.set(PORTAL.x + 6, PORTAL.y, 0)) < 130) for (let n = 0; n < 2; n++) spray.puff(this.at(PORTAL.x + 5 + Math.random() * 3, PORTAL.y + 0.4, (Math.random() - 0.5) * 6), this.other.set((Math.random() - 0.3) * 2, 1.6 * Math.random(), (Math.random() - 0.5) * 2), FOAM, 0.9, 1.3, 2.4, 0.4, 0.1); }
     this.wade(dt);
-    if (this.shared >= 0 && (this.shared += dt) > 7 && !this.memory.teller.busy) { this.shared = -1; this.finish(); this.weather(); this.settleBucket(); }
+    if (this.shared >= 0 && (this.shared += dt) > 7 && !this.memory.teller.busy) { this.shared = -1; if (this.tugs.arm) this.yield(); this.finish(); this.weather(); }
+    // He stays by the water with his bucket as long as somebody is there to stay with; then he goes back up to his post.
+    if (this.lingers && this.done && this.me.distanceTo(this.spare.set(SEAT.end[0], PORTAL.y, SEAT.end[2])) > 55) { this.lingers = false; this.settleBucket(); }
+    // Half and half.
+    if (this.shared > 0.6 || (this.done && this.bucket.fallen < 0)) { const { bucket: own } = wet; own.position.y = near(own.position.y, -0.1, dt * 0.1); own.scale.x = own.scale.z = 1 + own.position.y * 0.5; }
     for (const root of [arm, tap, fist]) root.draw(dt, this.view);
     for (const one of [this.tugs.arm, this.tugs.tap]) if (one) this.ring(one);
     // What opens on them.
@@ -388,7 +424,7 @@ class Dam extends Tale {
   }
   /** The trees of the banks stop a truck, once they are there. */
   private trunks(): void { const { trunks } = this.afar; if (trunks.length) this.fixed(...trunks.map(({ x, y, z }) => RAPIER.ColliderDesc.cylinder(2.5, 0.28).setTranslation(x, y + 2, z))); }
-  private over = false;
+  private over = false; private lingers = false;
   /** Wheels and boots in the river. */
   private wade(dt: number): void {
     const { stage: { hero, vehicle, spray, sound } } = this, v = hero.driving ? vehicle.chassis.linvel() : hero.character.velocity, fast = Math.hypot(v.x, v.z);
@@ -407,6 +443,9 @@ class Dam extends Tale {
     tap.push.multiplyScalar(Math.exp(-2.5 * dt)); tap.gone = near(tap.gone, 0.56, dt * (0.05 + 0.5 * Math.min(1, t))); tap.fresh = Math.max(tap.fresh, 0.55 + 0.45 * ease((t - 1.4) / 3)); tap.plump = 0.14; tap.shiver = Math.max(0, 0.05 - t * 0.03);
     this.leaf.rotation.z = -Math.min(1.5, 1.9 * Math.max(0, t - 0.45) ** 2);
     if (t < 3) { const p = this.spare; for (let n = 0; n < 9; n++) { this.frame.out(PORTAL.x + 2 + Math.random() * (4 + t * 26), PORTAL.y + 1 + Math.random() * 4 * Math.exp(-t * 0.6), (Math.random() - 0.5) * (7 + t * 5) + t * 5, p); spray.puff(p, this.other.set((Math.random() - 0.3) * 9, 3 + Math.random() * 6, (Math.random() - 0.5) * 9), n % 4 ? FOAM : EARTH, 0.9, 1.6, 3.4, 0.7, 0.8); } }
+    this.surge.set(t);
+    // Its foam, all along what it takes.
+    const { edge } = this.surge; if (edge.length) for (let n = 0; n < 12; n++) { const [x, y, z] = edge[Math.floor(Math.random() * edge.length)]; spray.puff(this.at(x + (Math.random() - 0.5) * 1.6, y + 0.2 + 0.5 * Math.random(), z + (Math.random() - 0.5) * 1.6), this.other.set((Math.random() - 0.5) * 4, 1.2 + Math.random() * 3.6, (Math.random() - 0.5) * 4), n % 5 ? FOAM : EARTH, 0.28 + 0.3 * Math.random(), 0.6, 2.0, 0.85, 0.9); }
     if (t > 0.6) this.afar.flood(Math.min(1, 0.03 + ((t - 0.6) / 13) ** 1.15));
     // Its front: earth and foam as high as a truck, all the way down.
     const { banks } = this.afar, risen = Math.min(1, 0.03 + (Math.max(0, t - 0.6) / 13) ** 1.15), front = banks[Math.min(banks.length - 1, Math.floor(risen * banks.length))];
@@ -416,9 +455,9 @@ class Dam extends Tale {
       sound.loop('dam wave', 'rumble', this.at(next.x, next.y, next.z), 0.7, 160, 0.9);
     }
     if (t > 0.5 && t - dt <= 0.5) sound.play('rumble', this.at(PORTAL.x, PORTAL.y, 0), 1, 300, 0.5);
-    if (t > 0.9) { this.box.position.lerp(this.spare.set(66, this.ground(66, 15) - 0.1, 15), 1 - Math.exp(-2.4 * dt)); this.box.rotation.set(0.2, 0.6 + 3 * Math.exp(-t), 0.12); }
+    if (t > 0.9) { this.box.position.lerp(this.spare.set(66, this.ground(66, 15) - 0.16, 15), 1 - Math.exp(-2.4 * dt)); this.box.rotation.set(-0.22, 1.7 + 3 * Math.exp(-t), 0.16); }
     this.mood.uniforms.uGrow.value = Math.max(this.mood.uniforms.uGrow.value, 0.4 + 0.6 * ease(t / 9)); this.mood.uniforms.uLife.value = Math.max(this.mood.uniforms.uLife.value, 0.4 + 0.6 * ease(t / 9));
-    if (t > 14) { this.freed = -1; this.afar.flood(1); this.weather(); this.trunks(); }
+    if (t > 14) { this.freed = -1; this.surge.set(-1); this.afar.flood(1); this.weather(); this.trunks(); }
   }
 
   override update(dt: number): void {
@@ -428,14 +467,15 @@ class Dam extends Tale {
     // In the wall his lanterns are lit at any hour.
     const { uPower } = this.mood.uniforms, inside = 1 - THREE.MathUtils.smoothstep(this.view.distanceTo(this.spare.set(3, ROOM.y + 2, 30)), 9, 17);
     uPower.value = Math.max(uPower.value, (this.is('valve') ? 1 : 0.85) * inside);
+    this.follow(dt);
     this.guide();
   }
   private guide(): void {
     const { objective, me } = this;
     let text = '', at: THREE.Vector3 | null = null;
     if (this.is('met') && !this.done && Math.hypot(me.x, me.z) < 260) {
-      if (!this.is('crest')) { const wet = this.is('watered'), felt = this.kit.memory.get('hooked', false); text = wet ? 'Tirer la racine' : felt ? 'Donner à boire à la racine' : 'Dégager le déversoir'; at = this.goal.copy(wet || !felt ? this.tugs.arm!.hitch.at : this.out(ARM.trough, 1)); }
-      else if (!this.is('fist')) { text = 'Descendre dans le mur'; at = this.goal.copy(me.y < -18 && me.y > -26 ? this.out(GUTTER.fork, 0, ROOM.y + 1.2) : this.out([this.cage.at.x, this.cage.at.y, this.cage.at.z], 1.2)); if (me.y < -18 && me.y > -26 && me.x < 9) text = 'Donner sa part à la racine'; }
+      if (!this.is('crest')) { const wet = this.is('watered'), felt = this.kit.memory.get('hooked', false); if (me.y < -18) { text = 'Remonter par la nacelle'; at = this.goal.copy(this.landing()); } else { text = wet ? 'Tirer la racine' : felt ? 'Donner à boire à la racine' : 'Dégager le déversoir'; at = this.goal.copy(wet || !felt ? this.tugs.arm!.hitch.at : this.out(ARM.trough, 1)); } }
+      else if (!this.is('fist')) { text = 'Descendre dans le mur'; at = this.goal.copy(me.y < -18 && me.y > -26 ? this.out(GUTTER.fork, 0, ROOM.y + 1.2) : this.out([this.cage.at.x, this.cage.at.y, this.cage.at.z], 1.2)); if (me.y < -18 && me.y > -26 && me.x < 9) text = 'Donner sa part à la racine'; else if (me.y < -26) { text = 'Remonter dans le mur'; at = this.goal.copy(this.landing()); } }
       else if (!this.is('valve')) { text = 'Ouvrir la vanne'; at = this.goal.copy(this.out(WHEEL.at, 0)); }
       else if (!this.is('freed')) { text = this.rush >= 0 ? '' : 'Arracher la grande racine'; at = text ? this.goal.copy(this.tugs.tap!.hitch.at) : null; }
       else if (this.freed < 0 && this.shared < 0) { text = 'Rejoindre Ambroise'; at = this.goal.copy(this.out(SEAT.bucket, 0, this.ground(SEAT.bucket[0], SEAT.bucket[2]) + 1)); }
@@ -444,6 +484,8 @@ class Dam extends Tale {
     this.told = text;
   }
   private readonly goal = new THREE.Vector3();
+  /** Where the cage is waited for: the gallery or the foot, by where he is. */
+  private landing(): THREE.Vector3 { const n = this.me.y > -26 && this.me.x < 16 ? 1 : 2, [x, y] = LIFT.stops[n], here = this.cage.s === n; return this.frame.out(here ? x : x + (n === 2 ? 2.6 : 0.3), y + 1.2, here ? LIFT.z : LIFT.z - (n === 2 ? 1.6 : 2.2), this.spare); }
   private out([x, y, z]: readonly number[], up: number, level = y): THREE.Vector3 { return this.frame.out(x, level + up, z, this.spare); }
 
   override get triangles(): number { let sum = super.triangles + this.arm.triangles + this.tap.triangles + this.fist.triangles; for (const { group } of this.blooms) if (group.visible) sum += 5172; return sum; }

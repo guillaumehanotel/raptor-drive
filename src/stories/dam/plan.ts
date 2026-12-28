@@ -79,6 +79,9 @@ export const RIVER: readonly [number, number][] = [[23, 0], [34, 6], [52, 24], [
 /** What the low mouths throw finds its own way to it. */
 export const BROOKS: readonly (readonly [number, number])[][] = [[[29, -57], [32, -44], [33, -31], [32, -18], [31, -8], [33, 2]], [[29, 57], [38, 51], [48, 46], [60, 42], [74, 38]]];
 
+/** Somebody's boat, left on the bed three years ago where the river will be. x, z, and how it lies. */
+export const BOAT = { at: [60, 28.9] as [number, number], yaw: Math.atan2(26, 16) } as const;
+
 const WAY: readonly [number, number][] = [[118, 84], [120, 58], [104, 38], [84, 14], [66, -6]];
 
 /** Where nothing of the desert stands: the foot of the wall, the way down, the bed of the river. World m, for src/canton/planter.ts. */

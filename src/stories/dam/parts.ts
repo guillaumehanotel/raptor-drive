@@ -160,7 +160,12 @@ export function gallery(b: Builder): void {
   b.at([-1.5, y + 4.4, 26.9], 0, () => lantern(b, 0.9, 1.3)); b.at([0.3, y + 4.4, 35.2], 0, () => lantern(b, 0.8, 1.3));
 }
 /** The plate that sends the water one way or the other: about its pin. Its length along +z. */
-export function vane(b: Builder): void { b.at([0, 0.1, 0.3], 0, () => b.box(0.06, 0.42, 0.72, { ...IRON, color: 0x8d4b32, bevel: 0.02, ghost: true })); b.at([0, 0.1, 0], 0, () => { b.lathe([[0.05, -0.1], [0.05, 0.75], [0, 0.77]], 9, { ...IRON, ghost: true }); b.at([0, 0.72, 0.16], 0, () => b.box(0.05, 0.05, 0.4, { ...YELLOW, ghost: true })); }); }
+export function vane(b: Builder): void {
+  b.at([0, 0.1, 0.3], 0, () => b.box(0.06, 0.42, 0.72, { ...IRON, color: 0x8d4b32, bevel: 0.02, ghost: true })); b.at([0, 0.1, 0], 0, () => b.lathe([[0.05, -0.1], [0.05, 0.86], [0.09, 0.88], [0.09, 0.98], [0, 1.0]], 9, { ...IRON, ghost: true }));
+  // An arrow as long as an arm, on edge: from the door one reads where the water goes.
+  const gold: Look = { ...YELLOW, wear: 0.04, bevel: 0.015, ghost: true };
+  b.at([0, 1.16, 0], -Math.PI / 2, () => { b.at([0, -0.05, 0], 0, () => b.box(0.9, 0.1, 0.07, gold)); b.slab([[0.36, -0.24], [0.84, 0], [0.36, 0.24]], 0.07, gold); b.slab([[-0.62, -0.17], [-0.36, -0.05], [-0.36, 0.05], [-0.62, 0.17]], 0.07, gold); });
+}
 /** The great wheel, about its axle, which is z. */
 export function wheel(b: Builder): void { b.at([0, 0, 0], 0, () => valve(b, 1.05, 0.3, 6)); }
 export function tapWheel(b: Builder): void { valve(b, 0.24, 0.16, 5); }
@@ -214,8 +219,25 @@ export function basin(b: Builder): void {
 /** The box it had its end in. Red, its door open. About its foot. */
 export function letterbox(b: Builder): void {
   const red: Look = { color: 0xb23a2a, kind: 'metal', wear: 0.25 };
-  b.clay(carve(0.02, fuse(0.02, box(0.8, 1.0, 0.6, 0.06).at(0, 0.5, 0), cylinder(0.4, 0.6, 0.05).at(0, 1.0, -0.3, 0, Math.PI / 2)), box(0.56, 0.5, 0.5, 0.05).at(0, 0.42, 0.2), box(0.5, 0.07, 0.4, 0.02).at(0, 1.02, 0.2)), red, { cell: 0.05, error: 0.008, zones: [{ in: box(1, 0.08, 1).at(0, 0.82, 0), look: { color: HUE.ivory, kind: 'metal', wear: 0.2 } }] });
-  b.at([0.3, 0.16, 0.3], 1.9, () => b.box(0.56, 0.52, 0.035, { ...red, bevel: 0.015, ghost: true }));
+  // `box` and `cylinder` stand on their foot: it lies on the sand, not over it.
+  b.clay(carve(0.02, fuse(0.02, box(0.8, 1.0, 0.6, 0.05), cylinder(0.4, 0.6, 0.05).at(0, 1.0, -0.3, 0, Math.PI / 2)), box(0.54, 0.5, 0.5, 0.04).at(0, 0.16, 0.12), box(0.5, 0.07, 0.4, 0.02).at(0, 1.0, 0.2)), red, { cell: 0.045, error: 0.007, zones: [{ in: box(1, 0.1, 1).at(0, 0.78, 0), look: { color: HUE.ivory, kind: 'metal', wear: 0.2 } }] });
+  b.at([0, 1.1, 0.29], 0, () => b.box(0.62, 0.05, 0.1, { color: HUE.brass, kind: 'metal', wear: 0.1, bevel: 0.01, ghost: true }));
+  b.at([-0.27, 0.16, 0.31], -1.9, () => b.at([0.27, 0, 0], 0, () => b.box(0.54, 0.5, 0.03, { ...red, bevel: 0.012, ghost: true })));
+  for (const x of [-0.12, 0.1]) b.at([x, 0.17, 0.12], x * 4, () => pebble(b, 0.13, x > 0 ? 1 : 2));
+}
+/** A rowing boat with nowhere to row: clinker, two benches, the oars shipped, a crate of stones to deliver. About its keel, its bow toward +z. */
+export function boat(b: Builder): void {
+  b.reseed(31);
+  const L = 2.5, beam = (v: number) => 0.92 * Math.max(0.02, 1 - Math.abs(v) ** (v > 0 ? 2.3 : 4.2)) ** 0.62, rim = (v: number) => 0.74 + 0.3 * Math.max(0, v) ** 2 + 0.1 * v * v, keel = (v: number) => 0.34 * Math.max(0, v) ** 5;
+  const hull = (from: number, to: number, out: number) => (u: number, v: number): P3 => { const t = v * 2 - 1, s = from + (to - from) * u, a = Math.abs(s), k = beam(t) + out; return [Math.sign(s) * k * Math.min(1, a * 1.02) ** 0.62, keel(t) + (rim(t) - keel(t)) * a ** 2.1 - out * 0.4, t * L]; };
+  b.sheet(hull(-1, 1, 0), 18, 26, 0.05, { color: 0xb23a2a, kind: 'wood', wear: 0.3 }, { color: 0x9a6a42, kind: 'wood', wear: 0.25 });
+  for (const s of [-1, 1]) { b.sheet(hull(s * 0.78, s * 1.0, 0.025), 3, 26, 0.03, { color: HUE.ivory, kind: 'wood', wear: 0.3, ghost: true }); b.tube(Array.from({ length: 25 }, (_, n) => hull(s, s, 0.02)(1, n / 24)), 0.05, 7, { color: 0x3f8f83, kind: 'wood', wear: 0.2, ghost: true }); for (const h of [0.45, 0.62]) b.tube(Array.from({ length: 21 }, (_, n) => hull(s * h, s * h, 0.02)(1, 0.05 + 0.9 * n / 20)), 0.018, 5, { color: 0x8a2c20, kind: 'wood', wear: 0.3, ghost: true }); }
+  for (const z of [-1.0, 0.45]) b.at([0, 0.5, z], 0, () => b.box(beam(z / L) * 1.86, 0.06, 0.34, { ...OAK, bevel: 0.02 }));
+  b.at([0, 0.42, -L + 0.12], 0, () => b.box(1.0, 0.72, 0.07, { color: 0x3f8f83, kind: 'wood', wear: 0.3, bevel: 0.02 }));
+  for (const s of [-1, 1]) { b.tube([[s * 0.5, 0.58, -1.7], [s * 0.62, 0.86, 0.6], [s * 0.34, 1.02, 2.05]], 0.035, 7, { ...OAK, ghost: true }); b.at([s * 0.31, 1.04, 2.25], s * -0.14, () => b.box(0.19, 0.035, 0.62, { color: 0xf0b81e, kind: 'wood', wear: 0.2, bevel: 0.015, ghost: true })); }
+  b.at([0.1, 0.18, -0.35], 0.3, () => { crate(b, 0.62, 0.62, 0.4); for (let k = 0; k < 7; k++) b.at([b.between(-0.2, 0.2), 0.42 + 0.04 * k * 0.5, b.between(-0.2, 0.2)], k * 2.1, () => pebble(b, 0.13, k)); });
+  // A lantern on its mast, for the evening.
+  timber(b, [0, 0.4, -1.55], [0, 2.3, -1.6], 0.09); timber(b, [0, 2.24, -1.6], [0, 2.3, -1.1], 0.07); b.at([0, 2.26, -1.12], 0, () => lantern(b, 0.16, 0.95, 1, 4));
 }
 /** Stone round the great gate. x out of the wall. */
 export function portal(b: Builder): void {
