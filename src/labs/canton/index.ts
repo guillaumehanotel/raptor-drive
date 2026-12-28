@@ -17,7 +17,7 @@ import { Panel } from '../ui';
 const GATES: Record<string, [number, number, number]> = { corolle: [-44.4, -330.4, 0.46], balcons: [2170, -3963, -Math.PI / 2], 'port-a-sec': [5393.6, -2070, Math.PI] };
 const query = new URLSearchParams(location.search);
 /** The first delivery goes on wherever it was left, unless the address asks for a point of the country. */
-const told = ['first-delivery', 'step'].some((key) => query.has(key)) || !['x', 'z', 'heading', 'mode', 'hour', 'shots', 'bare', 'free'].some((key) => query.has(key));
+const told = ['first-delivery', 'step'].some((key) => query.has(key)) || !['place', 'x', 'z', 'heading', 'mode', 'hour', 'shots', 'bare', 'free'].some((key) => query.has(key));
 export async function open(): Promise<void> {
   const country = await openCountry(), { land, crew, sheets } = country, home = PLACES.find(({ id }) => id === 'garage')!;
   const number = (key: string, value: number) => (query.has(key) ? Number(query.get(key)) : value);
@@ -59,7 +59,13 @@ export async function open(): Promise<void> {
     if (gate) return go(...gate);
     return go(road.x, road.z, Math.atan2(place.x - road.x, place.z - road.z), road.y);
   };
-  const toView = (id: string) => { const view = LOOKOUTS.find((one) => one.id === id)!, seen = PLACES.find((p) => p.id === view.sees[0]), road = land.roads.nearest(view.x, view.z), y = view.y ?? (Math.hypot(road.x - view.x, road.z - view.z) < 9 ? road.y : undefined); return go(view.x, view.z, seen ? Math.atan2(seen.x - view.x, seen.z - view.z) : 0, y, view.y !== undefined); };
+  const toView = (id: string) => {
+    const view = LOOKOUTS.find((one) => one.id === id)!, seen = PLACES.find((p) => p.id === view.sees[0]);
+    let { y } = view, bridge = false;
+    // The highest road that passes there: on a bridge, not under it.
+    if (y === undefined) for (const near of land.roads.around(view.x, view.z)) if (Math.abs(near.gap) < 9 && near.road.kind !== 'rail' && near.y > (y ?? -Infinity)) { y = near.y; bridge = near.span > 0; }
+    return go(view.x, view.z, seen ? Math.atan2(seen.x - view.x, seen.z - view.z) : 0, y, view.y !== undefined || bridge);
+  };
   panel.group('Regarder');
   modeButtons(panel, stage, begun?.mode ?? mode);
   hourSlide(panel, stage, begun?.hour ?? hour);
@@ -80,6 +86,9 @@ export async function open(): Promise<void> {
     port: () => [...along('route-du-port', 24).slice(0, -1), ...inside('port-a-sec', harbourWay, 176, 6)],
   };
   Object.assign(window as object, { __lab: { story, routes, stage, canton, land, PLACES, LOOKOUTS, street: WAY, pace, go, toPlace, toView } });
+  const wanted = query.get('place');
+  if (!story && PLACES.some(({ id }) => id === wanted)) await toPlace(wanted!);
+  else if (!story && LOOKOUTS.some(({ id }) => id === wanted)) await toView(wanted!);
   await canton.settle();
   story?.wake();
   stage.run();

@@ -219,7 +219,7 @@ const checks = {
     await page.click('#tab-set-labs');
     assert.match(await page.textContent('#settings-note'), /quitte la partie/);
     const links = await page.$$eval('#panel-labs a', (all) => all.map((a) => a.getAttribute('href')));
-    assert.equal(links.length, 12);
+    assert.equal(links.length, 21);
     await page.waitForFunction(() => document.querySelector('#panel-labs img').naturalWidth > 0);
     assert.ok(fetched.length > 0);
     // The arrows go from card to card, and from line to line.
