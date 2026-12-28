@@ -31,6 +31,13 @@ export class Carry {
   private pushing = 0;
   private readonly slow = (velocity: THREE.Vector3) => { velocity.x *= this.pace; velocity.z *= this.pace; };
   private pace = 1;
+  /** Behind what he pushes: he stays there, he does not slip off its corner because his way is a few degrees off. */
+  private readonly behind = new THREE.Vector3(); // the way of the push, and in y how far beside its middle he is
+  private readonly align = (velocity: THREE.Vector3) => {
+    const { x, y, z } = this.behind, along = velocity.x * x + velocity.z * z, aside = THREE.MathUtils.clamp(-3 * y, -1.2, 1.2);
+    velocity.x = along * x + aside * z;
+    velocity.z = along * z - aside * x;
+  };
   /** Told what was thrown. */
   onThrow: (load: Load) => void = () => {};
 
@@ -98,11 +105,17 @@ export class Carry {
     const { load, arena: { hero, world } } = this, { character, walk } = hero;
     if (load && hero.state !== 'walking') this.release(false);
     const body = !load && this.enabled && hero.state === 'walking' && character.grounded && walk.wanted > 1 ? this.before() : null;
+    if (hero.tug === this.align) hero.tug = null;
     if (!body || body.mass() <= CARRY.most) return;
     this.pushing = 0.2;
     // Along the side of it he leans on: a chest goes straight, even pushed by a corner.
-    const r = body.rotation(), yaw = Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.x * r.x)), quarter = Math.PI / 2, side = yaw + Math.round((walk.heading - yaw) / quarter) * quarter, way = Math.abs(walk.heading - side) < 0.6 ? side : walk.heading;
+    const r = body.rotation(), yaw = Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.x * r.x)), quarter = Math.PI / 2, side = yaw + Math.round((walk.heading - yaw) / quarter) * quarter, straight = Math.abs(walk.heading - side) < 0.6, way = straight ? side : walk.heading;
     const v = body.linvel(), sin = Math.sin(way), cos = Math.cos(way), short = CARRY.shove - v.x * sin - v.z * cos;
+    if (straight && !hero.tug) {
+      const { x, z } = body.translation(), dx = character.at.x - x, dz = character.at.z - z;
+      this.behind.set(sin, dx * cos - dz * sin, cos);
+      hero.tug = this.align;
+    }
     if (short <= 0) return;
     const push = Math.min(CARRY.push * world.timestep, short * body.mass() + 8 * body.mass() * world.timestep), t = body.translation();
     body.applyImpulseAtPoint({ x: sin * push, y: 0, z: cos * push }, { x: t.x, y: t.y - 0.15, z: t.z }, true);

@@ -1,5 +1,5 @@
 // « Le saut du convoyeur » played from the wheel to the far gate, with the keys of the keyboard and nothing else: no teleport, no forced state.
-//   node tools/check-foot-chain.mjs [http://address/] [--tries=6] [--way=leap|cloth|bridge|fight] [--shots=dir] [--fps]
+//   node tools/check-foot-chain.mjs [http://address/] [--tries=6] [--way=leap|cloth|bridge|fight] [--hands=keys|pad|touch] [--shots=dir] [--path]
 // The page is only read: what a player sees on the screen (where he is, what is aimed, what he is asked). The keys are pressed by a rough hand:
 // it looks every 50 ms, and is a little late, a little early, a little beside, differently at each try.
 import { mkdirSync } from 'node:fs';
@@ -7,7 +7,7 @@ import { createServer } from 'vite';
 import { launchOnCard } from './gpu.mjs';
 
 const args = process.argv.slice(2), given = args.find((a) => a.startsWith('http')), option = (name, usual) => args.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? usual;
-const tries = Number(option('tries', 6)), way = option('way', 'leap'), shots = option('shots', '');
+const tries = Number(option('tries', 6)), way = option('way', 'leap'), hands = option('hands', 'keys'), shots = option('shots', '');
 if (shots) mkdirSync(shots, { recursive: true });
 const server = given ? null : await createServer({ logLevel: 'error', cacheDir: `/tmp/raptor-foot-vite-${process.pid}`, server: { host: '127.0.0.1', port: 0, hmr: false, watch: null } });
 await server?.listen();
@@ -16,29 +16,64 @@ let seed = 1;
 const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, between = (a, b) => a + (b - a) * random();
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-const context = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await context.newPage(), errors = [];
+const context = await browser.newContext(hands === 'touch' ? { viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } }), page = await context.newPage(), errors = [];
 // The development server loads the page again when its thread to it is cut, in the middle of a try: no thread.
 await page.addInitScript(() => { window.WebSocket = class { addEventListener() {} send() {} close() {} }; });
 page.on('pageerror', (e) => errors.push(e.stack.split('\n').slice(0, 5).join(' | ')));
 if (args.includes('--log')) { page.on('console', (m) => console.log('>', m.text().slice(0, 200))); page.on('framenavigated', () => console.log('> navigated', Date.now() % 1e6)); page.on('request', (r) => { if (r.isNavigationRequest()) console.log('> asks', r.url()); }); }
 const wait = (ms) => page.waitForTimeout(ms), held = new Set();
-const hold = async (code, on) => { if (on === held.has(code)) return; held[on ? 'add' : 'delete'](code); await page.keyboard[on ? 'down' : 'up'](code); };
-const tap = (code, ms = 70) => page.keyboard.press(code, { delay: ms });
+let driving = true;
+const hold = async (code, on) => { if (on === held.has(code)) return; held[on ? 'add' : 'delete'](code); if (hands === 'keys') await page.keyboard[on ? 'down' : 'up'](code); else await emit(); };
+const tap = async (code, ms = 70) => { if (hands === 'keys') return page.keyboard.press(code, { delay: ms }); await hold(code, true); await wait(ms + 20); await hold(code, false); };
+
+// The same hands on a gamepad or on the glass: what each key means there, from docs/aventure/v17/a-pied.md.
+const eye = [0]; // the right stick
+const lean = () => { const on = (code) => Number(held.has(code)), x = on('KeyD') - on('KeyA'), y = on('KeyW') - on('KeyS'), long = Math.hypot(x, y) || 1; return [x / long, y / long]; };
+if (hands === 'pad') await page.addInitScript(() => {
+  window.__pad = { id: 'pad', index: 0, connected: true, mapping: 'standard', timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+  navigator.getGamepads = () => [window.__pad];
+});
+const PAD = { foot: { Space: 0, KeyQ: 1, ShiftLeft: 2, KeyE: 2, KeyX: 3, KeyK: 6, KeyJ: 7, KeyG: 15 }, wheel: { Space: 0, ShiftLeft: 2, KeyX: 3, KeyS: 6, KeyW: 7, KeyG: 15 } };
+const cdp = hands === 'touch' ? await context.newCDPSession(page) : null, fingers = new Map();
+const TOUCH = { foot: { Space: 'touch-jump', KeyQ: 'touch-ability', KeyX: 'touch-door', KeyJ: 'touch-fire', KeyE: 'lab-action', KeyG: 'touch-horn' }, wheel: { Space: 'touch-handbrake', KeyX: 'touch-door', KeyS: 'touch-reverse', KeyG: 'touch-horn' } };
+const middle = async (id) => { const b = await page.locator(`#${id}`).boundingBox(); if (!b) throw new Fail(`le bouton ${id} n’est pas à l’écran`); return [b.x + b.width / 2, b.y + b.height / 2, b.width]; };
+const send = (type, only) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: only ?? [...fingers].map(([id, [x, y]]) => ({ id, x, y })) });
+const finger = async (id, at) => {
+  if (at) { const known = fingers.has(id), old = fingers.get(id); if (known && Math.hypot(old[0] - at[0], old[1] - at[1]) < 1) return; fingers.set(id, at); await send(known ? 'touchMove' : 'touchStart'); }
+  else if (fingers.has(id)) { fingers.delete(id); await send(fingers.size ? 'touchMove' : 'touchEnd'); if (fingers.size) await send('touchEnd', [...fingers].map(([key, [x, y]]) => ({ id: key, x, y }))); }
+};
+let busy = Promise.resolve();
+const emit = () => (busy = busy.then(emitNow));
+async function emitNow() {
+  const [x, y] = lean(), map = (hands === 'pad' ? PAD : TOUCH)[driving ? 'wheel' : 'foot'];
+  if (hands === 'pad') {
+    const down = [...held].map((code) => map[code]).filter((n) => n !== undefined);
+    await page.evaluate(([down, axes]) => { const pad = window.__pad; pad.timestamp++; pad.axes = axes; pad.buttons = pad.buttons.map((_, i) => ({ pressed: down.includes(i), value: down.includes(i) ? 1 : 0 })); }, [down, [driving ? x * 0.75 : x, driving ? 0 : -y, eye[0], 0]]);
+    return;
+  }
+  // The left thumb on the stick, out of the circle to run; the right one on the pedals, slid from the throttle to the boost.
+  if (x || (!driving && y)) { const [cx, cy, wide] = await middle('touch-stick'), far = wide * 0.38 * (driving ? 0.7 : held.has('ShiftLeft') ? 1.5 : 1); await finger(1, [cx + x * far, cy - (driving ? 0 : y * far)]); } else await finger(1, null);
+  if (driving && held.has('KeyW')) { if (!fingers.has(2)) await finger(2, (await middle('touch-throttle')).slice(0, 2)); await finger(2, (await middle(held.has('ShiftLeft') ? 'touch-boost' : 'touch-throttle')).slice(0, 2)); } else await finger(2, null);
+  let id = 3;
+  for (const code of ['Space', 'KeyQ', 'KeyX', 'KeyJ', 'KeyE', 'KeyG', 'KeyS']) { id++; if (held.has(code) && map[code]) { if (!fingers.has(id)) await finger(id, (await middle(map[code])).slice(0, 2)); } else await finger(id, null); }
+}
 const free = async () => { for (const code of [...held]) await hold(code, false); };
 /** Reads, never writes. */
-const read = async () => { const n = await page.evaluate(SEEN); n.chest = [n.chest.x, n.chest.y, n.chest.z]; path.push(n); if (path.length > 900) path.shift(); return n; }, path = [];
+const read = async () => { const n = await page.evaluate(SEEN); n.chest = [n.chest.x, n.chest.y, n.chest.z]; const at = n.state === 'driving'; if (at !== driving) { driving = at; if (hands !== 'keys') await emit(); } path.push(n); if (path.length > 900) path.shift(); return n; }, path = [];
 const SEEN = () => {
   const prey = () => { const { foes, stage: { hero } } = window.__lab; let near = null, best = 1e9, windup = false; for (const one of foes?.all ?? []) { if (one.mood === 'down') continue; const far = Math.hypot(one.at.x - hero.position.x, one.at.z - hero.position.z); if (one.mood === 'windup' && far < 7) windup = true; if (far < best) { best = far; near = [one.at.x, one.at.z]; } } return { near, windup }; };
   const { stage, stage: { hero, vehicle }, belt, grapple, leap, alley, ambush, health, recall, foes } = window.__lab, p = hero.position, v = hero.driving ? vehicle.chassis.linvel() : hero.character.velocity, c = vehicle.chassis.translation();
   return { x: p.x, y: p.y, z: p.z, vx: v.x, vy: v.y, vz: v.z, state: hero.state, yaw: hero.camera.yaw, heading: hero.driving ? vehicle.heading : hero.walk.heading, grounded: hero.character.grounded, hung: grapple.phase, aimed: belt.aimed?.kind ?? null, step: leap.step, falls: leap.falls, time: leap.clock.time, best: leap.clock.best, car: [c.x, c.y, c.z], coming: recall.coming, across: leap.bridges[0].across, water: health.water, down: health.down, gun: (hero.combat?.targeting.foe.id ?? 0) > 0, left: foes?.left ?? 0, free: stage.controls.enabled, prompt: stage.actions.current?.label ?? null, tap: alley.tap.on, cord: alley.cord.on, by: alley.way, pump: ambush.tap.on, alley: alley.clock.time, chest: alley.chest.body.translation(), bounced: alley.way === 'cloth', ...prey() };
 };
-const until = async (what, limit, each) => { const end = Date.now() + limit; for (;;) { const now = await read(); if (what(now)) return now; if (Date.now() > end) return null; if (each) await each(now); await wait(35); } };
+const until = async (what, limit, each) => { const end = Date.now() + limit; for (;;) { const now = await read(); if (what(now) || Date.now() > end) { if (eye[0]) { eye[0] = 0; await emit(); } return what(now) ? now : null; } if (each) await each(now); await wait(35); } };
 const picture = async (name) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png` }); };
 /** The mouse of who has taken the cursor: turns the view towards a point, by strokes. */
 let px = 640;
 const look = async (now, x, z) => {
   const turn = wrap(Math.atan2(x - now.x, z - now.z) - now.yaw), stroke = Math.max(-150, Math.min(150, -turn / 0.0026));
+  if (hands === 'pad') { eye[0] = Math.abs(turn) < 0.04 ? 0 : -Math.sign(turn) * Math.min(1, 0.3 + Math.abs(turn)); return emit(); }
   if (Math.abs(turn) < 0.04) return;
+  if (hands === 'touch') { const reach = Math.max(-150, Math.min(150, -turn / 0.0062)); await finger(3, [590, 300]); for (const share of [0.5, 1]) { await finger(3, [590 + reach * share, 300]); await wait(16); } return finger(3, null); }
   if (!await page.evaluate(() => !!document.pointerLockElement)) { await page.mouse.click(px, 360); await wait(150); }
   // The hand lifted and put back on the other side: the game ignores jumps of more than 400 pixels.
   if (px < 200 || px > 1080) await page.mouse.move(px = px < 200 ? 1000 : 280, 360);
@@ -64,7 +99,7 @@ const steer = async (n, x, z) => { const a = wrap(Math.atan2(x - n.x, z - n.z) -
 /** The button of the panel: told, not clicked, because the browser keeps the cursor for the view. */
 async function again() {
   await page.getByRole('button', { name: 'Recommencer' }).dispatchEvent('click');
-  px = 640; await page.mouse.move(px, 360);
+  px = 640; if (hands === 'keys') await page.mouse.move(px, 360);
 }
 
 async function leap(index) {
@@ -72,9 +107,9 @@ async function leap(index) {
   await again();
   await page.locator('canvas').first().focus().catch(() => {});
   await wait(500);
-  const line = between(-1.2, 1.2), door = between(-7, -1);
+  const line = between(-1.2, 1.2), door = between(-10, 1); // m, where he wants to be out: the door takes 0.4 s to give
   await hold('KeyW', true); await hold('ShiftLeft', true);
-  let now = need(await until((n) => n.z > door - 5, 16000, (n) => steer(n, line, n.z + 22)), 'le bord n’est jamais atteint');
+  let now = need(await until((n) => n.z > door - 0.42 * n.vz, 16000, (n) => steer(n, line, n.z + 22)), 'le bord n’est jamais atteint');
   const speed = Math.hypot(now.vx, now.vz);
   mark(`bord à ${(speed * 3.6).toFixed(0)} km/h`);
   await hold('KeyA', false); await hold('KeyD', false);
@@ -90,7 +125,8 @@ async function leap(index) {
   await picture(`${index}-swing`);
   // Released on the rise, more or less on time.
   const rise = between(1.5, 4.5);
-  now = need(await until((n) => n.vz > 4 && n.vy > rise && n.z > 24, 7000), 'jamais assez haut');
+  now = need(await until((n) => n.vz > 4 && n.vy > rise && n.z > 24 && Math.hypot(n.vx, n.vy, n.vz) > 13, 14000, async (n) => { await hold('KeyW', n.vz > 0.6); await hold('KeyS', n.vz < -0.6); }), 'jamais assez haut'); // his legs, with the swing
+  await hold('KeyW', false); await hold('KeyS', false);
   await tap('Space');
   mark(`lâché à ${Math.hypot(now.vx, now.vy, now.vz).toFixed(0)} m/s`);
   await wait(between(250, 420));
@@ -110,8 +146,8 @@ async function leap(index) {
   mark(onTower ? 'sur la citerne' : now.y < -3 ? 'au fond' : `à côté (${now.x.toFixed(0)}, ${now.y.toFixed(1)}, ${now.z.toFixed(0)})`);
   if (now.y < -3) throw new Fail('tombé dans le canyon après le lâcher');
   if (!onTower) { // by the hoist, as anybody would
-    need(await walk(1, 60, { near: 1.5 }), 'ne revient pas à la citerne');
-    await walk(-3.2, 63.4, { near: 1 }); now = need(await until((n) => n.aimed === 'anchor', 2500), 'le palan n’est pas visé'); await tap('KeyJ');
+    await walk(now.x < -9 ? -17 : 1, 72, { near: 3, limit: 5000 }); need(await walk(-1, 60, { near: 3 }), 'ne revient pas à la citerne');
+    await walk(-2.4, 62.4, { near: 0.9, run: false }); now = need(await until((n) => n.aimed === 'anchor', 3500, (n) => look(n, -4.3, 64.3)), 'le palan n’est pas visé'); await tap('KeyJ');
     now = need(await until((n) => n.state === 'walking' && n.y > 6.5, 6000), 'le palan ne monte pas'); mark('hissé');
   }
   await wait(between(200, 500));
@@ -132,9 +168,8 @@ async function leap(index) {
   mark(`arrivé en (${now.car[0].toFixed(0)}, ${now.car[2].toFixed(0)})`);
   await picture(`${index}-car`);
   if (now.car[2] < 44) throw new Fail('le véhicule s’est arrêté avant l’île');
-  await walk(now.car[0], now.car[2], { near: 2.6, limit: 8000 });
-  await tap('KeyX');
-  now = need(await until((n) => n.state === 'driving', 5000, async () => { await tap('KeyX'); await wait(700); }), 'ne remonte pas à bord');
+  await walk(now.car[0], now.car[2], { near: 4.5, limit: 8000 }); await walk(now.car[0], now.car[2], { near: 2.6, run: false, limit: 3000 });
+  now = need(await until((n) => n.state === 'driving', 6000, async (n) => { if (Math.hypot(n.car[0] - n.x, n.car[2] - n.z) > 3.2 && n.state === 'walking') await walk(n.car[0], n.car[2], { near: 2.8, run: false, limit: 1500 }); await tap('KeyX'); await wait(700); }), 'ne remonte pas à bord');
   mark('à bord');
   await hold('KeyW', true);
   now = need(await until((n) => n.step === 'done', 20000, (n) => steer(n, 0, n.z + 13)), 'pas arrivé de l’autre côté');
@@ -147,7 +182,7 @@ const ALLEY = [-64, -40], PUMP = [58, -46];
 const there = (n) => `(${(n.x - ALLEY[0]).toFixed(1)}, ${n.y.toFixed(1)}, ${(n.z - ALLEY[1]).toFixed(1)})`;
 async function openTap(marks, mark) {
   const [ax, az] = ALLEY;
-  await walk(ax + 5.3, az + 4.5, { near: 0.9 });
+  await walk(ax + 5.3, az + 3, { near: 2.2 }); await walk(ax + 5.3, az + 4.5, { near: 0.9, run: false });
   let now = need(await until((n) => n.prompt === 'Ouvrir la citerne', 2500), 'la vanne n’est pas proposée');
   await tap('KeyE');
   now = need(await until((n) => n.tap, 1500), 'la vanne ne s’ouvre pas');
@@ -159,34 +194,40 @@ async function openTap(marks, mark) {
 async function cloth(index) {
   const marks = trace, t0 = Date.now(), mark = (name) => marks.push(`${name} ${((Date.now() - t0) / 1000).toFixed(1)}`), [ax, az] = ALLEY;
   await again(); await wait(500);
-  await walk(ax - 1.4, az - 9.5, { near: 0.7 }); await walk(ax - 2.25, az - 7.4, { near: 0.35, run: false });
+  await walk(ax - 1.2, az - 10.5, { near: 0.9 }); await walk(ax - 1.85, az - 7, { near: 0.35, run: false });
   const from = (await read()).chest[2];
-  await walk(ax - 2.25, az - 0.6, { near: 0.5, run: false, limit: 7000, stop: (n) => n.chest[2] > az - 1 });
+  // It went askew: he goes back behind it.
+  for (let i = 0; i < 2; i++) {
+    await walk(ax - 1.85, az - 0.6, { near: 0.5, run: false, limit: 5000, stop: (n) => n.chest[2] > az - 1 });
+    const n = await read(); if (n.chest[2] > az - 1.2) break;
+    await walk(ax - 0.2, n.chest[2] - 0.6, { near: 0.5, run: false, limit: 2500 }); await walk(n.chest[0], n.chest[2] - 1.8, { near: 0.35, run: false, limit: 2500 });
+  }
   mark(`coffre poussé de ${((await read()).chest[2] - from).toFixed(1)} m`);
   await picture(`${index}-pushed`);
   let now = await read();
   // On the chest, then on the roof: a jump towards each, the ledge does the rest.
   now = await read();
-  await hop(now.chest[0], now.chest[2], (n) => n.y > 0.8 && n.grounded, 'ne monte pas sur le coffre');
+  await hop(null, null, (n) => n.y > 0.8 && n.grounded, 'ne monte pas sur le coffre');
   mark('sur le coffre');
   now = await read(); await walk(now.chest[0], now.chest[2], { near: 0.3, run: false, limit: 1200 });
-  await hop(ax - 5.4, now.chest[2], (n) => n.y > 3.3 && n.grounded, 'n’attrape pas le toit bas');
+  await hop(ax - 5.4, now.chest[2], (n) => n.y > 3.3 && n.grounded, 'n’attrape pas le toit bas', 110);
   mark('toit bas'); await picture(`${index}-roof`);
   await walk(ax - 5, az + between(0.2, 1.4), { near: 0.6 });
   const target = [ax + 2.1, az + between(0.2, 1.2)];
   await until((n) => n.x > ax - 3.5, 3000, (n) => push(n, ...target, true)); await hold('Space', true); await wait(160); await hold('Space', false);
   now = need(await until((n) => n.bounced || n.y < 1.5, 3500, async (n) => { await push(n, ...target, true); if (n.y < 4 && n.vy < 0) await hold('Space', true); }), 'n’arrive pas à l’auvent');
   if (!now.bounced) throw new Fail(`tombé à côté de l’auvent ${there(now)}`);
-  mark('rebond'); await picture(`${index}-bounce`); await wait(120); await hold('Space', false);
+  mark('rebond'); await hold('Space', false);
   now = need(await until((n) => n.y > 7.1 && n.grounded, 4500, (n) => push(n, ax + 6, target[1], true)), 'n’atteint pas le toit haut'); await free();
   mark('toit haut'); await picture(`${index}-top`);
   return openTap(marks, mark);
 }
 const push = async (n, x, z, run) => { const a = wrap(Math.atan2(x - n.x, z - n.z) - n.yaw); await hold('KeyW', Math.cos(a) > 0.38); await hold('KeyS', Math.cos(a) < -0.38); await hold('KeyA', Math.sin(a) > 0.38); await hold('KeyD', Math.sin(a) < -0.38); await hold('ShiftLeft', !!run); };
-async function hop(x, z, done, wrong) {
+async function hop(x, z, done, wrong, run = 220) { // null: the chest, wherever it went
+  const go = (n) => push(n, x ?? n.chest[0], z ?? n.chest[2]);
   for (let i = 0; i < 3; i++) {
-    await until(() => false, 220, (n) => push(n, x, z)); await hold('Space', true);
-    const now = await until(done, 1900, (n) => push(n, x, z)); await free();
+    await until(() => false, run, go); await hold('Space', true);
+    const now = await until(done, 1900, go); await free();
     if (now) return now;
     await wait(300);
   }
@@ -254,7 +295,7 @@ let failed = 0;
 try {
   const [at, play] = courses[way];
   await page.goto(`${base}labs.html?adventure-lab&at=${at}`);
-  await page.waitForFunction(() => window.__lab, null, { timeout: 120000 });
+  await page.waitForFunction(() => window.__lab, null, { timeout: 90000 }).catch(() => { throw new Error(`le laboratoire ne s’ouvre pas : ${errors[0] ?? 'aucune erreur'}`); });
   await wait(4000); // vite may load the page again once it has found all its modules
   await page.waitForFunction(() => window.__lab, null, { timeout: 120000 });
   await wait(1500);

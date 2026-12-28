@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { awning, FoldingBridge, inspect, switchAt, type Kit, type Switch, type Thing } from '../../adventure';
 import { Objective } from '../../adventure/objective';
-import { arch, disc, type Builder, type P2 } from '../../architecture/mesh';
+import { adobe, archway, boulder, buttress, chimney, coping, round, rubble, STONE } from '../../architecture/clay/masonry';
+import { arch, disc, type Builder, type Look, type P2, type P3 } from '../../architecture/mesh';
 import * as parts from '../../architecture/parts';
 import type { Stage } from '../stage';
 import { ALLEY } from './canyon-land';
@@ -13,53 +14,78 @@ const WEST = { x: -5.6, w: 5.2, h: 3.45, z: 2, d: 10 }, EAST = { x: 7.2, w: 7.6,
 const local = (x: number, y: number, z: number) => new THREE.Vector3(ALLEY.x + x, y, ALLEY.z + z);
 const BENCH = { x: EAST.x - 1, z: EAST.z + 1.5 };
 
-/** Rounded at the corners, plaster over mud, with a cornice and the drip of its gutters. */
-function house(b: Builder, w: number, h: number, d: number, hue: number, trim: number): void {
-  b.box(w, h, d, { color: hue, kind: 'plaster', bevel: 0.09, wear: 0.05 }, 0.5);
-  b.box(w + 0.16, 0.5, d + 0.16, { color: P.adobe, kind: 'stone', bevel: 0.07, wear: 0.2 }, 0.52);
-  b.at([0, h - 0.3, 0], 0, () => b.box(w + 0.3, 0.16, d + 0.3, { color: trim, kind: 'wood', bevel: 0.05 }, 0.58));
-  b.at([0, h - 0.14, 0], 0, () => b.box(w + 0.12, 0.14, d + 0.12, { color: P.chalk, kind: 'plaster', bevel: 0.05 }, 0.52));
-}
-/** A window set in the face of a house, z = 0, looking along +z. */
-function window(b: Builder, outline: P2[], accent: number, shut = 0): void {
-  const grown = outline.map(([x, y]) => [x * 1.16, y * 1.14] as P2);
-  b.slab(grown, 0.1, { color: P.chalk, kind: 'plaster', bevel: 0.035, ghost: true }, [outline]);
-  b.at([0, 0, 0.02], 0, () => parts.glazing(b, outline, { bars: [2, 3], frame: accent, lit: 0.6, depth: 0.05 }));
-  if (shut) for (const s of [-1, 1]) b.at([s * 0.95, 0, 0.06], s * -0.25, () => parts.shutter(b, 0.55, 1.35, accent));
-}
+const CREAM: Look = { color: 0xe6c78f, wear: 0.06 }, ROSE: Look = { color: 0xd18a68, wear: 0.08 }, OCHRE: Look = { color: 0xcf9550, wear: 0.08 }, CHALK: Look = { color: 0xeedbb4, wear: 0.08 }, FOOT: Look = { color: 0xa8543c, wear: 0.14 }, BLUE: Look = { color: 0x3f6f94, wear: 0.16 };
+const PANE = archway(0.95, 1.55), LOW = archway(1.35, 1.6), DOOR = archway(1.25, 2.35), EYE = round(0.52);
+const outlineOf = (w: number, h: number): P2[] => arch(w + 0.1, h + 0.05, 0, 0, (w + 0.1) / 2, 14);
+/** What stands in a hole cut in the clay, z = 0 being the face of the wall. */
+const pane = (b: Builder, w: number, h: number, frame: number, lit = 0.7) => b.at([0, 0, -0.27], 0, () => parts.glazing(b, outlineOf(w, h), { bars: [2, 3], frame, lit, depth: 0.06 }));
+const leaves = (b: Builder, w: number, h: number, tint: number, mark: number) => b.at([0, 0, -0.32], 0, () => { b.slab(outlineOf(w, h), 0.08, { color: tint, kind: 'wood', bevel: 0.02, soft: true }); b.slab([[-0.025, 0], [0.025, 0], [0.025, h - 0.05], [-0.025, h - 0.05]], 0.1, { color: P.wood, kind: 'wood', bevel: 0.005, ghost: true }); b.at([0, h * 0.62, 0.1], 0, () => parts.mark(b, 'fan', 0.36, mark)); });
+const sill = (b: Builder, w: number) => b.at([0, -0.05, 0.06], 0, () => coping(b, w, 0.32, 0.13, STONE, w));
 
 export function drawAlley(b: Builder): void {
+  b.reseed(41);
   b.at([ALLEY.x, 0, ALLEY.z], 0, () => {
-    b.at([WEST.x, -0.4, WEST.z], 0, () => house(b, WEST.w, WEST.h + 0.4, WEST.d, P.rose, P.turquoise));
-    b.at([EAST.x, -0.4, EAST.z], 0, () => house(b, EAST.w, EAST.h + 0.4, EAST.d, P.cream, P.red));
-    b.at([SHED.x, -0.4, SHED.z], 0, () => house(b, SHED.w, SHED.h + 0.4, SHED.d, P.ochre, P.blue));
-    // The face of the west house on the alley: door, round window, and beams that stick out under the roof.
+    // The low one, rose, a turquoise door on the alley, the round eye.
     b.at([WEST.x + WEST.w / 2, 0, WEST.z], Math.PI / 2, () => {
-      b.at([-2.6, 1.45, 0], 0, () => window(b, disc(0.55), P.turquoise));
-      b.at([2.9, 0, 0], 0, () => { b.slab(arch(1.6, 2.6, 0, 0, 0.7, 14), 0.12, { color: P.chalk, kind: 'plaster', bevel: 0.04, ghost: true }); b.at([0, 0, 0.1], 0, () => b.slab(arch(1.2, 2.3, 0, 0, 0.55, 14), 0.09, { color: P.turquoise, kind: 'wood', bevel: 0.025, ghost: true })); b.at([0, 1.7, 0.2], 0, () => parts.mark(b, 'fan', 0.4, P.chalk)); });
-      for (let k = -4; k <= 4; k++) b.at([k * 1.05, WEST.h - 0.62, 0], 0, () => b.tube([[0, 0, -0.1], [0, 0, 0.5]], 0.085, 7, { color: P.wood, kind: 'wood', ghost: true }));
-      parts.vines(b, [-4.4, WEST.h - 0.1, 0.12], 1.5, 1.9);
+      adobe(b, {
+        look: ROSE, foot: { h: 0.62, look: FOOT, out: 0.03 }, reveal: CHALK, trim: CHALK, chips: 5, cell: 0.1,
+        bodies: [{ w: WEST.d, h: WEST.h, d: WEST.w, at: [0, 0, -WEST.w / 2], round: 0.34, batter: 0.12 }],
+        holes: [{ flat: DOOR, at: [2.9, 0.02, 0], deep: 0.42, frame: [0.24, 0.08] }, { flat: EYE, at: [-2.6, 1.75, 0], deep: 0.34, frame: [0.17, 0.08] }, { flat: PANE, at: [4.95, 1.2, -2.6], yaw: Math.PI / 2, deep: 0.34, frame: [0.15, 0.07] }],
+        more: [buttress(0.7, 2.6, 0.55).at(-4.5, 0, -0.1)],
+        scars: [{ at: [1.2, 0.95, 0], size: 0.9, tall: 0.7 }, { at: [-4, 2.4, 0], size: 0.7 }, { at: [5, 2.4, -4], size: 1 }],
+      });
+      b.at([2.9, 0.02, 0], 0, () => leaves(b, 1.25, 2.35, P.turquoise, P.chalk));
+      b.at([-2.6, 1.75, -0.27], 0, () => parts.glazing(b, disc(0.56), { bars: [2, 2], frame: P.turquoise, lit: 1, depth: 0.06 }));
+      b.at([4.95, 1.2, -2.6], Math.PI / 2, () => { pane(b, 0.95, 1.55, P.turquoise); sill(b, 1.4); });
+      for (const x of [-3.9, -2.8, -1.5, -0.4, 0.8, 1.7, 4.2]) b.at([x, WEST.h - 0.5, 0], 0, () => b.tube([[0, 0, -0.1], [0, 0, b.between(0.34, 0.5)]], 0.085, 8, { color: P.wood, kind: 'wood', ghost: true }));
+      parts.vines(b, [-4.3, WEST.h - 0.05, 0.14], 1.7, 2.2); parts.vines(b, [3.9, WEST.h - 0.05, 0.12], 0.8, 0.9);
+      b.at([0.2, 0, 0.42], 0, () => { b.box(1.5, 0.09, 0.42, { color: P.plank, kind: 'wood', bevel: 0.02, ghost: true }); });
     });
-    // The tall one: two storeys, a balcony too high for anybody, the pipe that waits for its water.
+    // The tall one, its two storeys, the lean-to where the chest was kept.
     b.at([EAST.x - EAST.w / 2, 0, EAST.z], -Math.PI / 2, () => {
-      for (const x of [-4.6, -1.6, 4.4]) b.at([x, 4.75, 0], 0, () => window(b, arch(1, 1.6, 0, -0.7, 0.5, 12), P.red, 1));
-      b.at([4.4, 1.35, 0], 0, () => window(b, arch(1.4, 1.7, 0, -0.75, 0.6, 12), P.blue));
-      b.at([-4.6, 0, 0], 0, () => { b.slab(arch(1.7, 2.7, 0, 0, 0.75, 14), 0.12, { color: P.chalk, kind: 'plaster', bevel: 0.04, ghost: true }); b.at([0, 0, 0.1], 0, () => b.slab(arch(1.3, 2.4, 0, 0, 0.6, 14), 0.09, { color: P.red, kind: 'wood', bevel: 0.025, ghost: true })); });
+      const high: [number, number][] = [[-5.1, 4.15], [0.35, 4.15], [4.5, 4.15]]; // none over the awnings: one climbs there;
+      adobe(b, {
+        look: CREAM, foot: { h: 0.8, look: FOOT, out: 0.035 }, reveal: CHALK, trim: CHALK, chips: 8, cell: 0.11,
+        bodies: [{ w: EAST.d, h: EAST.h, d: EAST.w, at: [0, 0, -EAST.w / 2], round: 0.36, batter: 0.16 }, { w: 2.9, h: 3.25, d: 4.6, at: [-7.4, 0, -4.4], round: 0.3, batter: 0.12 }],
+        holes: [
+          ...high.map(([x, y]) => ({ flat: PANE, at: [x, y, 0] as P3, deep: 0.34, frame: [0.17, 0.08] as [number, number] })),
+          { flat: LOW, at: [4.5, 0.85, 0], deep: 0.34, frame: [0.17, 0.08] }, { flat: DOOR, at: [-4.4, 0.02, 0], deep: 0.42, frame: [0.26, 0.09] },
+          { flat: PANE, at: [-6.45, 4.3, -2.2], yaw: -Math.PI / 2, deep: 0.34, frame: [0.17, 0.08] }, { flat: PANE, at: [-6.45, 4.3, -5.2], yaw: -Math.PI / 2, deep: 0.34, frame: [0.17, 0.08] },
+          { flat: DOOR, at: [-8.8, 0.02, -4.4], yaw: -Math.PI / 2, deep: 0.42, frame: [0.22, 0.08] }, { flat: EYE, at: [6.45, 5, -3.8], yaw: Math.PI / 2, deep: 0.34, frame: [0.18, 0.08] },
+        ],
+        more: [buttress(0.85, 3.4, 0.75).at(2.2, 0, -0.1), buttress(0.8, 4, 0.6).at(6.4, 0, -6, Math.PI / 2)],
+        scars: [{ at: [-3, 3.3, 0], size: 1.1, tall: 0.6 }, { at: [2.9, 5.9, 0], size: 1.2, tall: 0.7 }, { at: [-6.5, 6.1, -3.6], size: 1.2 }, { at: [5.9, 2.7, 0], size: 0.8 }],
+      });
+      for (const [x, y] of high) b.at([x, y, 0], 0, () => { pane(b, 0.95, 1.55, P.red); sill(b, 1.4); for (const s of [-1, 1]) b.at([s * 0.98, 0, 0.1], s * -0.3, () => parts.shutter(b, 0.52, 1.5, P.red)); });
+      b.at([4.5, 0.85, 0], 0, () => { pane(b, 1.35, 1.6, P.blue, 1); sill(b, 1.8); });
+      b.at([-4.4, 0.02, 0], 0, () => leaves(b, 1.25, 2.35, P.red, P.gold));
+      for (const z of [-2.2, -5.2]) b.at([-6.45, 4.3, z], -Math.PI / 2, () => { pane(b, 0.95, 1.55, P.turquoise); sill(b, 1.4); });
+      b.at([-8.8, 0.02, -4.4], -Math.PI / 2, () => { leaves(b, 1.25, 2.35, P.blue, P.chalk); b.at([0, 2.7, 0.1], 0, () => parts.pendant(b, [0, 0, 0.4], 0.35, 0.8, 5)); });
+      b.at([6.45, 5, -3.8], Math.PI / 2, () => b.at([0, 0, -0.27], 0, () => parts.glazing(b, disc(0.56), { bars: [2, 2], frame: P.turquoise, lit: 1, depth: 0.06 })));
+      for (let k = -5; k <= 5; k++) b.at([k * 1.12, EAST.h - 0.62, 0], 0, () => b.tube([[0, 0, -0.1], [0, 0, b.between(0.38, 0.56)]], 0.095, 8, { color: P.wood, kind: 'wood', ghost: true }));
       parts.pipe(b, [[6.1, EAST.h + 0.2, 0.25], [6.1, 0.5, 0.25], [6.1, 0.5, 1.4]], 0.13, P.blue);
-      for (let k = -5; k <= 5; k++) b.at([k * 1.1, EAST.h - 0.62, 0], 0, () => b.tube([[0, 0, -0.1], [0, 0, 0.55]], 0.085, 7, { color: P.wood, kind: 'wood', ghost: true }));
-      parts.bed(b, 0.01, 0.01, 0);
+      parts.vines(b, [-6, EAST.h - 0.05, 0.14], 1.1, 2.4);
     });
-    // On the roof: the cistern, its low wall, pots.
+    // The shed, low enough to be climbed, blue at the foot.
+    b.at([SHED.x, 0, SHED.z - SHED.d / 2], Math.PI, () => adobe(b, { look: OCHRE, foot: { h: 0.5, look: BLUE, out: 0.03 }, reveal: CHALK, chips: 4, cell: 0.1, bodies: [{ w: SHED.w, h: SHED.h, d: SHED.d, at: [0, 0, -SHED.d / 2], round: 0.3, batter: 0.1 }], holes: [{ flat: archway(1.3, 0.95), at: [-1.1, 0.02, 0], deep: 1.4 }], scars: [{ at: [1.5, 0.8, 0], size: 0.7 }] }));
+    // On the roof: the cistern, its pipe, pots.
     b.at([EAST.x + 1.6, EAST.h, EAST.z + 3.4], 0, () => parts.tank(b, 1.25, 1.7, 0.7));
     parts.pipe(b, [[EAST.x + 0.4, EAST.h + 0.9, EAST.z + 3.4], [EAST.x - EAST.w / 2 - 0.25, EAST.h + 0.9, EAST.z + 3.4], [EAST.x - EAST.w / 2 - 0.25, EAST.h + 0.2, EAST.z + 6.1]], 0.12, P.blue);
     for (const [x, z, plant] of [[EAST.x + 3, EAST.z - 5.4, 'agave'], [EAST.x - 3, EAST.z - 5.6, 'cactus'], [EAST.x + 3, EAST.z - 1, 'tuft']] as const) parts.pot(b, [x, EAST.h, z], 0.55, plant);
+    b.at([EAST.x + 2.6, EAST.h - 0.1, EAST.z - 3], 0.3, () => chimney(b, 1.5, 0.75));
     // The basin of the alley, dry until the cistern is opened.
     b.at([EAST.x - EAST.w / 2 - 1.5, -0.1, EAST.z + 6.1], 0, () => { b.lathe([[1.05, 0], [1.2, 0.05], [1.22, 0.55], [1.14, 0.62], [1.02, 0.6], [0.98, 0.18], [0, 0.16]], 28, { color: P.stone, kind: 'stone', wear: 0.1 }); });
-    // Life of the alley: bulbs, washing, pots, tyres, a bench.
+    // Life of the alley: bulbs, washing, pots, tyres, stones and weeds at the foot of the walls.
     parts.garland(b, [WEST.x + WEST.w / 2, WEST.h + 0.1, 6.4], [EAST.x - EAST.w / 2, 5.4, 7.6], 0.8);
     parts.garland(b, [WEST.x + WEST.w / 2, WEST.h + 0.1, -2.8], [EAST.x - EAST.w / 2, 5.6, -3], 0.7);
-    for (const [x, z, plant] of [[-2.5, 7.4, 'agave'], [2.9, 9.6, 'cactus'], [-2.4, -6.4, 'tuft'], [3, -4.4, 'agave']] as const) parts.pot(b, [x, 0, z], 0.6, plant);
+    b.tube([[WEST.x + WEST.w / 2, 3.1, 8.6], [0.2, 2.75, 9.2], [EAST.x - EAST.w / 2, 3.3, 9.4]], 0.02, 5, { color: P.iron, kind: 'cloth', ghost: true });
+    for (const [x, w, tint] of [[-1.9, 0.8, P.red], [-0.9, 0.55, P.chalk], [0, 0.9, P.turquoise], [1.2, 0.7, P.chalk], [2.2, 0.75, P.gold]] as const) parts.cloth(b, [[x - w / 2, 2.8, 9.15], [x + w / 2, 2.8, 9.2], [x + w / 2, 1.75, 9.3], [x - w / 2, 1.7, 9.2]], 0.06, tint);
+    for (const [x, z, plant] of [[-2.5, 7.4, 'agave'], [2.7, 9.6, 'cactus'], [-2.4, -6.6, 'tuft'], [2.9, -3.6, 'agave'], [2.6, 5.6, 'agave'], [-8.6, -6.4, 'cactus']] as const) parts.pot(b, [x, 0, z], b.between(0.5, 0.75), plant);
     b.at([-8.8, 0, -4.4], 0, () => parts.tyres(b, 3));
+    b.at([-9.2, 0, -8.6], 0.4, () => parts.barrel(b)); b.at([-9.9, 0, -9.2], 0, () => parts.barrel(b, P.rust));
+    for (const [x, z, r] of [[-10.6, -11.8, 1], [-11.6, -10.2, 0.6], [6.2, -9.4, 0.85], [11.8, -6.2, 1.2], [-9.4, 9.2, 1.1], [3.8, -17.4, 0.75], [5.2, -16.8, 0.45], [-5.4, -18.6, 0.9]]) b.at([x, 0, z], b.between(0, 6), () => boulder(b, r));
+    for (const [x, z] of [[-3.4, -7.6], [3.2, -8.2], [-8.6, 7.8], [10.6, -8.4], [5, -15.2]]) b.at([x, 0, z], 0, () => rubble(b, 0.9, 8, 0.17));
+    for (let k = 0; k < 70; k++) { const x = b.between(-13, 15), z = b.between(-21, 14); if (x > -4 && x < 4.2 && z > -17 && z < 12 && b.random() < 0.85) continue; if ((x > -8.4 && x < -2.8 && z > -3 && z < 7) || (x > 3.4 && x < 11 && z > -6 && z < 9.6) || (x > -8 && x < -2.9 && z > -12 && z < -7)) continue; parts.tuft(b, [x, -0.03, z], b.between(0.22, 0.6), b.pick([P.sage, P.bread, P.lime])); }
     // The post of the cord.
     b.at([-9.6, -0.3, -2.4], 0, () => { b.tube([[0, 0, 0], [0.05, 5.6, 0]], 0.13, 8, { color: P.wood, kind: 'wood', wear: 0.2 }); b.box(0.7, 0.5, 0.7, { color: P.stone, kind: 'stone', bevel: 0.08 }); });
   });
@@ -79,7 +105,7 @@ export class Alley {
   private flows = 0;
 
   constructor(private readonly stage: Stage, private readonly kit: Kit) {
-    this.chest = kit.things.add('chest', local(-2.25, 0.02, -5.6));
+    this.chest = kit.things.add('chest', local(-1.85, 0.02, -4.9));
     kit.things.add('crate', local(1.4, 0.02, -9.8), 0.7); kit.things.add('jar', local(2.6, 0.02, -8.6)); kit.things.add('tyre', local(-2.2, 0.02, 9));
     const face = EAST.x - EAST.w / 2, cloth = awning(stage, { at: local(face - 1.45, 2.55, 0.6), w: 4.4, d: 2.9, heading: -Math.PI / 2, tilt: 0.24 });
     awning(stage, { at: local(face - 1.2, 2.75, 7.1), w: 2.4, d: 2.3, heading: -Math.PI / 2, tilt: 0.28, colors: ['#2f7f83', '#f3e6c8'] });

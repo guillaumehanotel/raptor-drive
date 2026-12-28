@@ -7,7 +7,7 @@ export const AGILITY = {
   push: 7.5, // m/s he has at least in it
   up: 0.3, // s on the ground before he gets up from a landing that rolled him over
   rest: 0.18, // s between two dodges
-  wind: 30, brake: 1.6, // m/s, 1/s: thrown out faster than that, the air brings him back to it
+  wind: 28, brake: 2.4, // m/s, 1/s: thrown out faster than that, the air brings him back to it
   drop: 3.4, // 1/s: the poncho closed above a place, stick released, he comes down there and not ten metres farther
   run: 7.4, // m/s at which he touches down after that
 };

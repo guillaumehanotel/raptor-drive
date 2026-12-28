@@ -73,7 +73,7 @@ export class Range {
     lamp.position.set(x + 0.4, 1.25, z - 0.33);
     stage.scene.add(lamp);
     b.box(PAINT.iron, 0.6, 0.6, 0.12, { x: x + 0.4, y: 0.95, z: z - 0.2, ghost: true }).pole(PAINT.pipe, 0.045, 3.4, { x: x + 0.1, y: 0.35, z: z - 0.24, roll: Math.PI / 2, ghost: true });
-    this.quills.mark({ at: lamp.position, radius: 0.42, ready: () => !this.switched, struck: () => { this.switched = true; stage.sound.play('latch', lamp.position, 0.8, 50, 0.7); } });
+    this.quills.mark({ at: lamp.position, radius: 0.42, by: 'spine', ready: () => !this.switched, struck: () => { this.switched = true; stage.sound.play('latch', lamp.position, 0.8, 50, 0.7); } });
     // The spring under its grille.
     const px = x - 4.6, pz = z + 0.8, spring = new THREE.Vector3(px, LAND.height(px, pz), pz);
     b.pole(PAINT.stone, 0.95, 0.75, { x: px, y: -0.2, z: pz }, 0.95, 20);

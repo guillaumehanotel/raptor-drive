@@ -28,12 +28,16 @@ export class FoldingBridge {
   private readonly time: number;
   private readonly slope: number;
   private collider: RAPIER.Collider | null = null;
+  private readonly rails: RAPIER.Collider[] = [];
+  /** m: over a canyon the edge holds the wheels. A footbridge only has a border. */
+  private readonly rail: number;
   private locked = 0;
   private readonly wide: number;
 
   constructor(private readonly arena: Arena, readonly plan: BridgePlan) {
     const { from, to, wide = 6, time = 3.4 } = plan, whole = from.distanceTo(to);
     this.wide = wide;
+    this.rail = wide > 4 ? 0.5 : 0.2;
     this.time = time;
     this.count = 2 * Math.max(2, Math.round(whole / 6.4));
     this.long = whole / this.count;
@@ -96,9 +100,14 @@ export class FoldingBridge {
   private lock(yes: boolean): void {
     const { world } = this.arena, { from, to } = this.plan;
     if (this.collider) { world.removeCollider(this.collider, true); this.collider = null; }
+    for (const rail of this.rails.splice(0)) world.removeCollider(rail, true);
     if (!yes) return;
     const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(-this.slope, this.heading, 0, 'YXZ')), middle = new THREE.Vector3().lerpVectors(from, to, 0.5).add(new THREE.Vector3(0, -0.2, 0).applyQuaternion(turn));
     this.collider = world.createCollider(RAPIER.ColliderDesc.cuboid(this.wide / 2, 0.2, from.distanceTo(to) / 2 + 0.6).setTranslation(middle.x, middle.y, middle.z).setRotation(turn).setFriction(0.95));
+    if (this.rail > 0.3) for (const s of [-1, 1]) {
+      const { x, y, z } = AT.set(s * (this.wide / 2 - 0.09), 0.2 + this.rail / 2, 0).applyQuaternion(turn).add(middle);
+      this.rails.push(world.createCollider(RAPIER.ColliderDesc.cuboid(0.09, this.rail / 2, from.distanceTo(to) / 2).setTranslation(x, y, z).setRotation(turn).setFriction(0.1)));
+    }
   }
 
   /** One piece, from its hinge along +z: planks on two irons, chevrons on the edge, a low rail. */
@@ -107,9 +116,9 @@ export class FoldingBridge {
     for (let k = 0; k < planks; k++) b.at([b.between(-0.03, 0.03), -0.1, (k + 0.5) * (long / planks)], b.between(-0.008, 0.008), () => b.box(wide * b.between(0.97, 1), 0.1, long / planks - 0.035, { color: b.pick([PAINT.wood, PAINT.plank, 0xa87448]), kind: 'wood', bevel: 0.02, wear: b.between(-0.1, 0.4) }));
     for (const s of [-1, 1]) {
       b.at([s * wide * 0.36, -0.36, long / 2], 0, () => b.box(0.2, 0.26, long * 0.98, { color: PAINT.turquoise, kind: 'metal', bevel: 0.03 }));
-      b.at([s * (wide / 2 - 0.09), 0, long / 2], 0, () => b.box(0.18, 0.2, long * 0.96, { color: PAINT.gold, kind: 'metal', bevel: 0.03 }));
+      b.at([s * (wide / 2 - 0.09), 0, long / 2], 0, () => b.box(0.18, this.rail, long * 0.96, { color: PAINT.gold, kind: 'metal', bevel: 0.03 }));
       const marks = Math.max(2, Math.round(long / 0.8));
-      for (let k = 0; k < marks; k++) b.at([s * (wide / 2 - 0.09), 0.203, (k + 0.5) * (long / marks)], 0, () => b.box(0.19, 0.012, 0.3, { color: PAINT.red, kind: 'plain', bevel: 0, ghost: true }));
+      for (let k = 0; k < marks; k++) b.at([s * (wide / 2 - 0.09), this.rail + 0.003, (k + 0.5) * (long / marks)], 0, () => b.box(0.19, 0.012, 0.3, { color: PAINT.red, kind: 'plain', bevel: 0, ghost: true }));
       b.at([s * wide * 0.36, -0.23, 0], 0, () => b.at([0, 0, 0], 0, () => b.lathe([[0, -0.16], [0.15, -0.16], [0.15, 0.16], [0, 0.16]], 12, { color: PAINT.iron, kind: 'metal' }), 0, Math.PI / 2));
     }
     return moving(b);

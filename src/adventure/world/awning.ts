@@ -5,7 +5,7 @@ import type { Hold } from '../../player/player';
 
 export const AWNING = {
   least: 2, // m/s of a fall under which he only stands on it
-  give: 0.62, base: 5, lowest: 8.5, highest: 15, // of the fall given back, m/s added, m/s at least and at most
+  give: 0.62, base: 5, lowest: 10.2, highest: 15, // of the fall given back, m/s added, m/s at least and at most
   jump: 3, // m/s more, the jump held
   out: 1.6, // m/s towards where it leans
 };

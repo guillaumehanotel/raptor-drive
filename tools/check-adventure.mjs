@@ -12,6 +12,9 @@ let failed = 0;
 
 const start = async (options = {}) => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, ...options }), page = await context.newPage(), errors = [];
+  
+  // The development server loads the page again when its thread to it is cut: no thread.
+  await page.addInitScript(() => { window.WebSocket = class { addEventListener() {} send() {} close() {} }; });
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`${base}labs.html?adventure-lab`);
   await page.waitForFunction(() => window.__lab, null, { timeout: 120000 });
@@ -44,7 +47,7 @@ const parts = {
     const { y, top } = await lab(() => ({ y: __lab.stage.hero.position.y, top: log.top }));
     say(`du sol au toit : pieds à ${near(y)} m, au plus haut ${near(top)} m`);
     assert.ok(y > 5.3 && y < 5.7);
-    await lab(() => { __lab.GRAPPLE.hop = 0; });
+    await lab(() => { __lab.GRAPPLE.hop = __lab.GRAPPLE.fling = 0; });
     await put(0, 37.5, 0, { y: 5.45 }); await page.keyboard.down('KeyW'); await key('KeyJ');
     await until(() => __lab.stage.hero.state === 'held' && __lab.stage.hero.position.z > 50 && __lab.stage.hero.character.velocity.y > 2); await key('Space'); await wait(60);
     const swing = await lab(() => ({ kept: log.kept[0], stretch: log.stretch }));
@@ -53,7 +56,7 @@ const parts = {
     assert.ok(swing.stretch < 0.35);
     await key('Space', 300); await until(() => __lab.stage.hero.state === 'gliding');
     say('le poncho s’ouvre juste après le lâcher');
-    await page.keyboard.up('KeyW'); await lab(() => { __lab.GRAPPLE.hop = 3.4; __lab.grapple.on = false; });
+    await page.keyboard.up('KeyW'); await lab(() => { __lab.GRAPPLE.hop = 3.4; __lab.GRAPPLE.fling = 3.2; __lab.grapple.on = false; });
     await put(0, 22); await wait(300);
     assert.equal(await lab(() => __lab.belt.aimed?.kind === 'anchor'), false, 'off, no ring is shown');
     await lab(() => { __lab.grapple.on = true; });

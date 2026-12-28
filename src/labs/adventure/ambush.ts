@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { awning, hungLoad, switchAt, type HungLoad, type Kit, type Switch } from '../../adventure';
 import { Objective } from '../../adventure/objective';
+import { boulder, rubble } from '../../architecture/clay/masonry';
 import type { Builder } from '../../architecture/mesh';
 import * as parts from '../../architecture/parts';
-import * as rock from '../../architecture/rock';
 import type { Stage } from '../stage';
 import { PUMP } from './canyon-land';
 
@@ -27,8 +27,9 @@ export function drawPump(b: Builder): void {
     });
     // A low wall to climb over, in a crescent, and rocks.
     for (const k of [0, 1, 4, 5]) { const a = 2.5 + k * 0.27; b.at([Math.sin(a) * 9.5, -0.3, Math.cos(a) * 9.5], a, () => b.box(2.45, 0.95 - 0.1 * (k % 2), 0.55, { color: k % 2 ? P.adobe : P.rose, kind: 'plaster', bevel: 0.09, wear: 0.3 })); }
-    b.at([-9.6, 0, -2], 0.4, () => rock.stack(b, 2.4, 3.6));
-    b.at([10.8, 0, 6.6], 1.2, () => rock.stack(b, 2, 2.6));
+    for (const [x, z, r] of [[-10.4, -3, 2.3], [-11.6, 0.2, 1.2], [11, 6.8, 2.1], [12.8, 4.6, 1], [-8.8, -7.4, 0.8]]) b.at([x, -0.2, z], b.between(0, 6), () => boulder(b, r));
+    for (const [x, z] of [[-8, -9.6], [9.4, 4.4], [8.6, -7]]) b.at([x, 0, z], 0, () => rubble(b, 1.2, 9, 0.2));
+    for (let k = 0; k < 46; k++) { const a = b.between(0, 6.28), far = b.between(5.4, 15); parts.tuft(b, [Math.sin(a) * far, -0.03, Math.cos(a) * far], b.between(0.2, 0.6), b.pick([P.sage, P.bread, P.lime])); }
     parts.cactus(b, [-7.4, 0, 6.8], 2.4); parts.agave(b, [6.8, 0, 6.4], 1.2); parts.agave(b, [-6.6, 0, -6.2], 0.9);
     // The poles of the cloth.
     for (const [x, z] of [[-8.1, 1.4], [-5.1, 1.4]]) b.tube([[x, -0.3, z], [x, 2.75, z]], 0.075, 7, { color: P.wood, kind: 'wood' });

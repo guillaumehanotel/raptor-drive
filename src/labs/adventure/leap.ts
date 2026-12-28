@@ -8,6 +8,7 @@ import { CANYON } from './canyon-land';
 import { Clock } from './clock';
 
 const P = parts.PAINT;
+const HOIST = 4.7; // m each way from the middle of the tower: out of its deck, one sees it from the foot
 export const TOWER = { x: -9, z: 69, top: 7.6, half: 5.1 };
 export const RING = { x: -3, y: 13, z: 24 };
 const DISC = { x: 5.5, z: 81.5, high: 5.6 }, START = { z: -128 }, FINISH = 170;
@@ -61,7 +62,11 @@ export function drawLeap(b: Builder): void {
     parts.pipe(b, [[1.2, high - 3.4, 0], [1.2, 0.7, 0], [6.4, 0.7, 0], [6.4, -0.5, 0]], 0.2, P.blue);
   });
   // The hoist one takes when the landing was missed.
-  b.at([x + 2.9, high, z - 2.9], -Math.PI / 4, () => { b.tube([[0, -0.1, 0], [0, 1.2, 0], [0, 1.35, -0.75]], 0.08, 7, { color: P.wood, kind: 'wood' }); b.at([0, 1.05, -0.8], 0, () => b.lathe([[0.16, -0.04], [0.2, 0], [0.16, 0.04], [0.12, 0], [0.16, -0.04]], 18, { color: P.gold, kind: 'metal', ghost: true }), Math.PI / 2); });
+  b.at([x + 2.9, high, z - 2.9], -Math.PI / 4, () => {
+    b.tube([[0, -0.1, 0], [0, 2.95, 0.05]], 0.11, 8, { color: P.wood, kind: 'wood', wear: 0.2 }); b.tube([[0, 2.85, 0.5], [0, 3.05, -2.75]], 0.1, 8, { color: P.wood, kind: 'wood', wear: 0.2 }); b.tube([[0, 1.7, 0.02], [0, 2.95, -1.25]], 0.06, 7, { color: P.plank, kind: 'wood', ghost: true });
+    b.tube([[0, 3, -2.55], [0, 2.52, -2.55]], 0.03, 6, { color: P.iron, kind: 'metal', ghost: true });
+    b.at([0, 2.3, -2.55], 0, () => b.lathe([[0.19, -0.05], [0.24, 0], [0.19, 0.05], [0.14, 0], [0.19, -0.05]], 20, { color: P.gold, kind: 'metal', ghost: true }), Math.PI / 2);
+  });
 
   // Both gates of the road.
   for (const gate of [START.z + 26, FINISH]) b.at([0, 0, gate], 0, () => {
@@ -97,12 +102,12 @@ export class Leap {
     const { terrain } = stage, at = (x: number, z: number) => new THREE.Vector3(x, terrain.height(x, z), z);
     hook(kit.belt, new THREE.Vector3(RING.x, RING.y, RING.z), { reach: 34 });
     // From the ground of the island, for who missed the floor.
-    hook(kit.belt, new THREE.Vector3(TOWER.x + 3.4, TOWER.top + 1, TOWER.z - 3.4), { perch: new THREE.Vector3(TOWER.x + 1.6, TOWER.top + 0.05, TOWER.z - 1.6), reach: 14 });
+    hook(kit.belt, new THREE.Vector3(TOWER.x + HOIST, TOWER.top + 2.3, TOWER.z - HOIST), { perch: new THREE.Vector3(TOWER.x + 1.6, TOWER.top + 0.05, TOWER.z - 1.6), reach: 14 });
     vent(stage, { at: new THREE.Vector3(-4, -CANYON.deep + 1, 37), radius: 9, height: CANYON.deep + 12, lift: 10 });
     vent(stage, { at: new THREE.Vector3(-6, -CANYON.deep + 1, 96), radius: 7, height: CANYON.deep + 9, lift: 9 });
     this.bridges = [
-      new FoldingBridge(stage, { from: at(0, CANYON.isle + 0.4), to: at(0, CANYON.near - 0.6) }),
-      new FoldingBridge(stage, { from: at(0, CANYON.back - 0.4), to: at(0, CANYON.far + 0.8), time: 3.8 }),
+      new FoldingBridge(stage, { from: at(0, CANYON.isle + 0.4), to: at(0, CANYON.near - 0.6), wide: 7.6 }),
+      new FoldingBridge(stage, { from: at(0, CANYON.back - 0.4), to: at(0, CANYON.far + 0.8), wide: 7.6, time: 3.8 }),
     ];
     for (const one of this.bridges) stage.ground.decks.push(one.deck);
     this.disc = switchAt(kit, { at: at(DISC.x, DISC.z), heading: Math.atan2(TOWER.x - DISC.x, TOWER.z - DISC.z), high: DISC.high, radius: 0.85, onSwitch: () => { for (const one of this.bridges) one.unfold(); this.go('whistle'); } });

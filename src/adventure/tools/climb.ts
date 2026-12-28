@@ -32,7 +32,7 @@ export class Climb implements Hold {
   private readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
   private readonly firm = (other: RAPIER.Collider) => { const body = other.parent(); return !body?.isDynamic() || (body.mass() > HEAVY && !this.arena.hero.character.grounded); };
 
-  constructor(private readonly arena: Arena) { arena.add({ step: (dt) => this.watch(dt) }); }
+  constructor(private readonly arena: Arena) { arena.hero.character.steepSlips = true; arena.add({ step: (dt) => this.watch(dt) }); }
 
   private watch(dt: number): void {
     const { hero } = this.arena, { character, walk, intent } = hero;

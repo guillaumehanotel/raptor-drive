@@ -50,8 +50,8 @@ export interface Tool {
 }
 
 const LOOK = {
-  every: 0.05, aside: 0.55, up: 0.9, near: 0.014, keep: 0.09, tries: 4, // s, rad, rad, rad per m, rad in favour of the one shown, rays per look
-  air: { aside: 0.85, up: 1.15, from: 7 }, // rad, rad, m/s: thrown over a canyon he takes what he can, on his way as well as in the middle of the picture
+  every: 0.05, aside: 0.55, up: 0.9, over: 1.4, near: 0.014, keep: 0.09, tries: 4, // s, rad, rad, rad for a ring over his head, rad per m, rad in favour of the one shown, rays per look
+  air: { aside: 0.85, up: 1.15, from: 7, ahead: 0.24 }, // rad, rad, m/s, m of reach more for each m/s: thrown over a canyon he takes what he can, on his way as well as in the middle of the picture
   threat: 0.3, // rad in favour of a creature about to strike
   fight: 0.45, // rad against ropes while one of them is awake: the trigger belongs to the gun
   eager: 0.3, // s: a press just before a ring comes within reach is not lost
@@ -219,7 +219,7 @@ export class Belt implements Part {
     if (!hero.afoot || hero.state === 'rooted') return;
     camera.getWorldDirection(view);
     blind.clear();
-    const { velocity } = hero.character, fast = !hero.character.grounded && hero.state !== 'walking' && Math.hypot(velocity.x, velocity.z) > LOOK.air.from, { aside: wide, up: high } = fast ? LOOK.air : LOOK;
+    const { velocity } = hero.character, speed = Math.hypot(velocity.x, velocity.z), fast = !hero.character.grounded && hero.state !== 'walking' && speed > LOOK.air.from, { aside: wide, up: high } = fast ? LOOK.air : LOOK;
     if (fast) heading.copy(velocity);
     // What the gun would rather have.
     let foe = Infinity, fight = 0;
@@ -237,7 +237,7 @@ export class Belt implements Part {
         const tool = this.toolFor(one.kind);
         if (!tool || (this.busy && this.busy !== tool)) continue;
         const away = way.copy(one.at).sub(hero.position).length();
-        if (away > (one.reach ?? tool.reach) || away < 1.2) continue;
+        if (away > (one.reach ?? tool.reach) + (fast && one.kind === 'anchor' ? LOOK.air.ahead * speed : 0) || away < 1.2) continue;
         // A ring behind him and lower is no help to who falls.
         if (fast && one.kind === 'anchor' && way.y < -2) continue;
         way.copy(one.at).sub(camera.position);
@@ -245,7 +245,9 @@ export class Belt implements Part {
         let aside = Math.abs(turnBetween(way, view));
         const up = Math.abs(Math.asin(way.y / way.length()) - Math.asin(view.y));
         if (fast) aside = Math.min(aside, Math.abs(turnBetween(way.copy(one.at).sub(hero.position), heading)) + 0.08);
-        if (aside > wide || up > high) continue;
+        // Thrown under a ring: he throws his hook at it, even when he has just passed it.
+        if (fast && one.kind === 'anchor' && way.y > 4 && way.x ** 2 + way.z ** 2 < (1.3 * way.y) ** 2) aside = Math.min(aside, 0.5);
+        if (aside > wide || up > (one.kind === 'anchor' ? LOOK.over : high)) continue;
         const value = Math.hypot(aside, 0.45 * up) + LOOK.near * away - (one === before ? LOOK.keep : 0) + (one.kind === 'loose' ? fight : 0);
         if (value < score) [best, score] = [one, value];
       }
@@ -267,7 +269,7 @@ export class Belt implements Part {
     way.divideScalar(far);
     ray.origin.x = x; ray.origin.y = y + 1.25; ray.origin.z = z;
     ray.dir.x = way.x; ray.dir.y = way.y; ray.dir.z = way.z;
-    return !world.castRay(ray, Math.max(0, far - 0.6), true, EXCLUDE_SENSORS, SEEN, target.collider, target.body);
+    return !world.castRay(ray, Math.max(0, far - ((target as Mark).by === 'spine' ? 0.05 : 0.6)), true, EXCLUDE_SENSORS, SEEN, target.collider, target.body);
   }
 
   dispose(): void {

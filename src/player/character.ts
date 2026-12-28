@@ -49,6 +49,8 @@ export class Character {
   /** His own vehicle, just after he jumped out of it. */
   ignored: RAPIER.Collider | null = null;
   enabled = false;
+  /** Adventure: a leaning wall of clay does not carry him. Off in free roaming, which has none. */
+  steepSlips = false;
 
   private readonly body: RAPIER.RigidBody;
   readonly collider: RAPIER.Collider;
@@ -156,7 +158,7 @@ export class Character {
     this.bumped = velocity.y > 1 && moved.y < 0.35 * want.y;
     if (this.bumped) velocity.y = 0;
 
-    this.grounded = controller.computedGrounded() && this.leapt <= 0;
+    this.grounded = controller.computedGrounded() && this.leapt <= 0 && !(this.steepSlips && this.leans());
     this.probe(wasGrounded ? 0.6 : REACH);
     if (wasGrounded && sticky && this.leapt <= 0 && !this.grounded) this.settle();
     this.floor();
@@ -170,6 +172,16 @@ export class Character {
     const { controller } = this;
     for (let i = controller.numComputedCollisions() - 1; i >= 0; i--) if (Math.abs(controller.computedCollision(i)!.normal1.y) < 0.7) return true;
     return false;
+  }
+
+  /** Rapier takes a wall that leans by a few degrees for a ground: he only touches that, and nothing is under his feet. */
+  private leans(): boolean {
+    const { controller, at, down } = this;
+    let steep = this.moved.y > 0.02; // he goes up: a wall he brushes past
+    for (let i = controller.numComputedCollisions() - 1; i >= 0; i--) { const y = controller.computedCollision(i)!.normal1.y; if (y > 0.5) return false; steep ||= y > -0.2; }
+    if (!steep) return false;
+    down.origin.x = at.x; down.origin.y = at.y + 0.5; down.origin.z = at.z;
+    return !this.world.castRay(down, 0.8, true, EXCLUDE_SENSORS, SEEN, this.collider, this.body, this.meets);
   }
 
   /** `at` was moved by hand after a step: round a trunk. */
