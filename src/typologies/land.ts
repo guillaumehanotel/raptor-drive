@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { tinted } from '../architecture/clay/masonry';
-import { box, carve, cylinder, fuse, outline, prism } from '../architecture/clay/sdf';
+import { box, carve, cylinder, ellipsoid, fuse, outline, prism } from '../architecture/clay/sdf';
 import { curve, type Builder, type Look, type P2, type P3 } from '../architecture/mesh';
 import { foliage, HUE } from '../quarter/fittings';
 import { drum, tyre } from '../quarter/parts-a';
@@ -171,8 +171,8 @@ export const cuts = (a: number, z: number, n: number): number[] => Array.from({ 
 // --- Trees --------------------------------------------------------------------------------------------------------
 
 /** A tree that somebody has pruned for fifty years: a knotted foot, boughs that open like a hand. `leaves` 0 to 1. Gives the tips. */
-export function tree(b: Builder, h: number, spread: number, { leaves = 1, thick = h * 0.05, boughs = 5, from = 0.42, lean = 0.1, low = 0x3f6a3c, high = 0x86a348, flower = 0, bark = 0x7a5a44, leaf = Math.max(0.17, spread * 0.12) }: { leaf?: number; leaves?: number; thick?: number; boughs?: number; from?: number; lean?: number; low?: number; high?: number; flower?: number; bark?: number } = {}): P3[] {
-  const look: Look = { color: leaves > 0 ? bark : mix(bark, 0xa8937c, 0.6), kind: 'wood', wear: leaves > 0 ? 0.2 : 0.5, ghost: false }, way = b.random() * TAU, top = h * from, head: P3 = [Math.sin(way) * lean * h, top, Math.cos(way) * lean * h], tips: P3[] = [];
+export function tree(b: Builder, h: number, spread: number, { leaves = 1, thick = h * 0.05, boughs = 5, from = 0.42, lean = 0.1, low = 0x3f6a3c, high = 0x86a348, flower = 0, bark = 0x7a5a44, leaf = Math.max(0.17, spread * 0.12), way = b.random() * TAU }: { /** Where it leans (rad, 0 toward +z). */ way?: number; leaf?: number; leaves?: number; thick?: number; boughs?: number; from?: number; lean?: number; low?: number; high?: number; flower?: number; bark?: number } = {}): P3[] {
+  const look: Look = { color: leaves > 0 ? bark : mix(bark, 0xa8937c, 0.6), kind: 'wood', wear: leaves > 0 ? 0.2 : 0.5, ghost: false }, top = h * from, head: P3 = [Math.sin(way) * lean * h, top, Math.cos(way) * lean * h], tips: P3[] = [];
   b.tube(curve([[0, -0.15, 0], [-head[0] * 0.5, top * 0.35, -head[2] * 0.4], [head[0] * 0.5, top * 0.75, head[2] * 0.6], head], 14), (t) => thick * (1.05 - 0.35 * t + 1.1 * Math.max(0, 0.18 - t) * 5) * (1 + 0.1 * Math.sin(t * 19)), 10, look);
   for (let k = 0; k < 4; k++) { const a = way + k * 1.6; b.tube(curve([[0, 0.3, 0], [Math.sin(a) * thick * 1.8, 0.1, Math.cos(a) * thick * 1.8], [Math.sin(a) * thick * 4, -0.1, Math.cos(a) * thick * 4]], 5), (t) => thick * 0.6 * (1 - 0.8 * t), 6, look); }
   for (let k = 0; k < boughs; k++) {
@@ -201,12 +201,12 @@ export function pantiles(b: Builder, w: number, run: number, drop: number, color
   const board: Look = { color: 0x5f4632, kind: 'wood', wear: 0.2 };
   b.sheet((u, v) => { const x = (u - 0.5) * (w - 0.08), z = (1 - v) * (run - 0.04); return [x, y(x, z) - 0.05, z]; }, Math.max(4, Math.round(w)), 5, 0.06, board);
   // A sheet ends on the back of a tile, never in a gutter: there the light would break along the whole roof.
-  const cuts: number[] = [0]; for (let c = 12.5; c < cols - 2; c += 12) cuts.push(c); cuts.push(cols);
+  const cuts: number[] = [0]; for (let c = 12 + 1 / 3; c < cols - 2; c += 12) cuts.push(c); cuts.push(cols);
   for (let row = 0; row < rows; row++) {
     const hue = Array.from({ length: cols + 1 }, () => tone.setHex(tinted(b, color, 0.16)).lerp(green, b.random() < moss ? b.between(0.15, 0.55) : 0).getHex()), off = Array.from({ length: cols + 1 }, () => (b.random() < gone ? -0.3 : b.between(-0.025, 0.02))), z0 = (row / rows) * run, z1 = ((row + 1) / rows) * run + 0.05, wear = b.between(0.1, 0.2);
     for (let i = 1; i < cuts.length; i++) {
       const from = cuts[i - 1], n = cuts[i] - from, tile = (u: number) => Math.min(cols - 1, Math.floor(from + u * n + 1e-6));
-      skin(b, (u, v) => { const c = from + u * n, k = tile(u), f = c - k, x = (c / cols - 0.5) * w, z = (v < 0.5 ? z1 : lerp(z1, z0, (v - 0.5) * 2)) + (off[k] < -0.1 ? 0 : off[k]) * (v < 0.6 ? 1 : 0); return [x, y(x, Math.min(run + 0.05, z)) + 0.075 * Math.sin(Math.PI * Math.min(1, Math.max(0, f))) ** 0.7 + (v < 0.99 ? 0.05 : 0) - (v < 0.1 ? 0.055 : 0), z]; }, Math.round(n * 4), 2, { color, kind: 'terracotta', wear }, (u) => hue[tile(u)]);
+      skin(b, (u, v) => { const c = from + u * n, k = tile(u), f = c - k, x = (c / cols - 0.5) * w, z = (v < 0.5 ? z1 : lerp(z1, z0, (v - 0.5) * 2)) + (off[k] < -0.1 ? 0 : off[k]) * (v < 0.6 ? 1 : 0); return [x, y(x, Math.min(run + 0.05, z)) + 0.075 * Math.sin(Math.PI * Math.min(1, Math.max(0, f))) ** 0.7 + (v < 0.99 ? 0.05 : 0) - (v < 0.1 ? 0.055 : 0), z]; }, Math.round(n * 3), 2, { color, kind: 'terracotta', wear }, (u) => hue[tile(u)]);
     }
   }
   // Rafters show their noses.
@@ -217,44 +217,108 @@ export function pantiles(b: Builder, w: number, run: number, drop: number, color
 export function ridge(b: Builder, w: number, color: number, y: (x: number) => number): void {
   for (let k = 0, n = Math.round(w / 0.4); k < n; k++) { const x = ((k + 0.5) / n - 0.5) * w; b.at([x, y(x) + 0.03, 0], Math.PI / 2 + b.between(-0.06, 0.06), () => skin(b, (u, v) => { const a = lerp(Math.PI + 0.35, -0.35, u); return [Math.cos(a) * (0.21 + 0.02 * v), Math.sin(a) * 0.17 - 0.03 + 0.02 * v, (0.5 - v) * 0.47]; }, 6, 1, { color: tinted(b, color, 0.14), kind: 'terracotta', wear: 0.15 })); }
 }
-/** A hat of palm on a round wall: stands on y = 0, its eave out of `r`. */
-export function thatch(b: Builder, r: number, h: number, alive: boolean, lean = 0.12): void {
-  const color = alive ? 0xb98f52 : 0xa8946a, prof = (y: number): number => (r - 0.02) * (1 - Math.max(0, y) / h) ** 0.86 + 0.09, shift = (y: number) => lean * (Math.max(0, y) / h) ** 2;
-  b.clay(turnedBy(prof, -0.06, h, r + 0.1, 1.2).uneven(0.05, 0.45, 5, 2), { color, kind: 'straw', wear: 0.25 }, { cell: 0.13, error: 0.016, floor: -0.1, care: 0.5 });
-  const tiers = Math.max(3, Math.round(h / 0.55)); for (let i = 0; i < tiers; i++) { const y = (i / tiers) * h * 0.86, q = prof(y), n = Math.max(9, Math.round(q * 17)); for (let k = 0; k < n; k++) { if (!alive && b.random() < 0.3) continue; const a = (k / n) * TAU + b.between(-0.06, 0.06), c = Math.cos(a), s = Math.sin(a), l = b.between(0.42, 0.62), slope = Math.atan2(h, r * 1.1); b.sheet((u, v) => { const x = (u - 0.5) * 0.36 * (1 - v ** 3), p = q - 0.02 + (l * v - 0.12) * Math.cos(slope) + 0.06, yy = y + 0.14 - (l * v - 0.0) * Math.sin(slope) - (i ? 0 : 0.1 * v * v); return [s * p + c * x, yy, c * p - s * x]; }, 1, 2, 0.01, { color: tinted(b, color, 0.17), kind: 'straw', wear: 0.3, ghost: true }); } }
-  b.at([shift(h) * 0, h * 0.93, 0], 0, () => { b.lathe([[0.2, -0.16], [0.24, -0.06], [0.13, 0.03], [0.15, 0.1], [0.05, 0.3], [0, 0.34]], 9, { color: 0x8a6438, kind: 'straw', wear: 0.2 }); b.lathe([[0.145, 0.0], [0.165, 0.03], [0.145, 0.06]], 9, { color: 0xa83a2c, kind: 'cloth', ghost: true }); });
+/** Straw laid by the armful, coat over coat, never at the same height twice: thick at the eave, tired in the middle. From y = 0 to a tuft at `h`. `mended`: where the straw gave out (rad), a sheet of tin has been slipped under. */
+export function thatch(b: Builder, r: number, h: number, alive: boolean, { lean = 0.12, mended, coats = Math.max(4, Math.round(h / 0.34)) }: { lean?: number; mended?: number; coats?: number } = {}): void {
+  const color = alive ? 0xb58d50 : 0xa4926c, dark = 0x7c5c34, o = b.random() * 9, way = b.random() * TAU, slack = (y: number) => 0.09 * h * Math.sin(Math.PI * Math.min(1, y / h)), prof = (y: number): number => { const t = Math.min(1, Math.max(0, y / h)); return r * (1 - t) ** 0.8 * (1 - 0.1 * Math.sin(Math.PI * t)) + 0.1; };
+  const put = (a: number, q: number, y: number): P3 => { const k = lean * h * (Math.max(0, y) / h) ** 2, uneven = 1 + 0.035 * Math.sin(a * 2 + o) + 0.02 * Math.sin(a * 5 + o * 2); return [Math.sin(a) * q * uneven + Math.sin(way) * k, y - slack(y) * (0.5 + 0.5 * Math.sin(a + way)) * 0.6, Math.cos(a) * q * uneven + Math.cos(way) * k]; };
+  b.sheet((u, v) => put(-u * TAU, prof(0) * (1 - v) + 0.02, 0.02 + 0.3 * v), 20, 1, 0.02, { color: 0x6b4c2e, kind: 'straw', wear: 0.2 });
+  for (let i = 0; i < coats; i++) {
+    const n = Math.max(16, Math.round(prof((i / coats) * h) * 22)), low = (i / coats) ** 0.94 * h * 0.9, up = Math.min(h * 0.99, low + (h / coats) * 1.35), cut = Array.from({ length: n + 1 }, () => b.between(-0.09, 0.07) - (b.random() < 0.12 ? 0.15 : 0)), hue = Array.from({ length: n + 1 }, () => mix(tinted(b, color, 0.13), b.random() < 0.3 ? dark : 0xd8b470, b.random() * 0.45)), fat = i ? 0.15 : 0.2; cut[n] = cut[0]; hue[n] = hue[0];
+    skin(b, (u, v) => { const k = Math.min(n, Math.round(u * n)), a = u * TAU, edge = low + cut[k] + 0.05 * Math.sin(a * 3 + i * 2 + o); if (v < 0.2) return put(a, prof(edge) - 0.02, edge + 0.02); if (v < 0.5) return put(a, prof(edge) + fat, edge - (i ? 0.07 : 0.12)); if (v < 0.8) return put(a, prof(lerp(edge, up, 0.4)) + fat * 0.62, lerp(edge, up, 0.4)); return put(a, prof(up) + 0.02, up); }, n, 3, { color, kind: 'straw', wear: 0.25 }, (u, v) => (v < 0.2 ? dark : v > 0.9 ? mix(dark, color, 0.25) : mix(hue[Math.min(n, Math.round(u * n))], v < 0.5 ? 0xe2c07e : color, v < 0.5 ? 0.3 : 0.2)));
+    // Ends that stick out, here and there.
+    if (!b.far) for (let k = 0; k < n * 0.5; k++) { const a = b.random() * TAU, y = low + b.between(-0.04, 0.05), q = prof(y) + fat * 0.8, w = b.between(0.03, 0.07), l = b.between(0.12, 0.26), p = put(a, q, y + 0.04), e = put(a + b.between(-0.05, 0.05), q + l * 0.55, y - l * 0.75), c = Math.cos(a) * w, d = -Math.sin(a) * w; skin(b, (u, v) => [lerp(p[0], e[0], v) + c * (u - 0.5) * 2 * (1 - v * 0.6), lerp(p[1], e[1], v), lerp(p[2], e[2], v) + d * (u - 0.5) * 2 * (1 - v * 0.6)], 1, 1, { color: mix(color, 0xe6c684, b.random()), kind: 'straw', ghost: true }); }
+  }
+  if (mended !== undefined) b.sheet((u, v) => { const a = mended + (u - 0.5) * 0.95, y = h * (0.13 + 0.36 * v); return put(a, prof(y) + 0.17 + 0.025 * Math.sin(u * 40), y); }, 18, 3, 0.02, { color: 0xa5786a, kind: 'metal', wear: alive ? 0.3 : 0.6 });
+  const [x, y, z] = put(0, 0, h * 0.95); b.at([x, y, z], 0, () => { b.lathe([[0.22, -0.2], [0.25, -0.08], [0.13, 0.03], [0.15, 0.1], [0.05, 0.3], [0, 0.34]], 9, { color: 0x8a6438, kind: 'straw', wear: 0.2 }); b.tube(cuts(0, TAU, 9).map((a): P3 => [Math.sin(a) * 0.145, 0.03, Math.cos(a) * 0.145]), 0.022, 4, { color: 0xa83a2c, kind: 'cloth', ghost: true }, false); });
 }
 
 // --- What a farm has where one does not pick ----------------------------------------------------------------------
 
-/** A net stretched around a trunk, hung on stakes: one waits under it. `fresh`: never used, white as a bandage. `full` 0..1: what it holds. */
-export function net(b: Builder, r: number, h: number, { fresh = false, full = 0.6, torn = false, stakes = 6, squash = 1 }: { fresh?: boolean; full?: number; torn?: boolean; stakes?: number; /** How much shallower than wide. */ squash?: number } = {}): void {
-  const cord: Look = { color: fresh ? 0xf6efdc : 0xa98a5e, kind: 'cloth', wear: fresh ? 0 : 0.35, ghost: true }, o = b.random(), n = stakes * 4, dip = 0.34 + 0.26 * full;
-  const at = (a: number, t: number): P3 => { const c = (a / TAU) * stakes - o, near = Math.abs(c - Math.round(c)) * 2, rim = r * (1 - 0.13 * near * near), q = lerp(0.24, rim, t); return [Math.sin(a) * q, h + 0.12 * (1 - near) * t ** 3 + 0.18 * (1 - t) ** 2 - dip * Math.sin(Math.PI * t ** 0.8) ** 1.2 - 0.1 * near * t, Math.cos(a) * q * squash]; };
-  const start = (o / stakes) * TAU, hole = (k: number) => torn && k % 7 < 2;
-  for (let k = 0; k < n; k++) if (!hole(k)) b.tube(cuts(0, 1, 6).map((t) => at(start + (k / n) * TAU, t)), 0.011, 3, cord);
-  for (const t of [0.0, 0.2, 0.36, 0.52, 0.68, 0.84]) b.tube(cuts(0, 1, n).filter((_, k) => !torn || k < n * 0.8).map((q) => at(start + q * TAU, t)), t ? 0.01 : 0.022, 3, cord);
-  b.tube(cuts(0, 1, n).map((q) => at(start + q * TAU, 1)), fresh ? 0.028 : 0.022, 5, fresh ? { ...cord, color: 0xd8543a } : cord);
-  for (let k = 0; k < stakes; k++) { const a = start + (k / stakes) * TAU, p = at(a, 1), out = 0.34; b.tube([[p[0] + Math.sin(a) * out * 0.2, -0.1, p[2] + Math.cos(a) * out * 0.2], [p[0] + Math.sin(a) * 0.04, p[1] + 0.24, p[2] + Math.cos(a) * 0.04]], 0.042, 6, { color: fresh ? 0xc69a62 : 0x8a6a4a, kind: 'wood', wear: fresh ? 0.05 : 0.35 }); b.tube([p, [p[0] + Math.sin(a) * out * 1.6, 0, p[2] + Math.cos(a) * out * 1.6]], 0.012, 3, cord); if (fresh) b.at([p[0], p[1], p[2]], 0, () => b.lathe([[0, -0.06], [0.06, -0.03], [0.06, 0.03], [0, 0.06]], 8, { color: 0xd8543a, kind: 'plain', ghost: true })); }
-  const tints = [0xc8792e, 0xa85a2c, 0xd9a441, 0x8a5a26, 0xb9683a]; if (!fresh) for (let k = 0; k < Math.round(110 * full * r); k++) { const a = b.random() * TAU, t = 0.2 + 0.55 * (b.random() + b.random()) / 2, [x, y, z] = at(a, t), s = b.between(0.18, 0.32), hue = b.pick(tints); b.blade([x, y + b.between(0.02, 0.12), z], b.random() * 6.3, b.between(-0.1, 0.35), s, s * 0.7, b.between(-0.3, 0.8), hue, mix(hue, 0xe0b050, 0.35), 2); }
+/** A net hung by its corners (`rim`, turning around `low`, the lowest point of its belly), as slack as a hammock. `fresh`: bought this morning, never used. `full` 0..1: what it holds. */
+export function sling(b: Builder, rim: readonly P3[], low: P3, { fresh = false, full = 0.7, torn = false, cell = 0.23 }: { fresh?: boolean; full?: number; torn?: boolean; cell?: number } = {}): void {
+  const cord: Look = { color: fresh ? 0xfffaf0 : 0xa98c60, kind: 'cloth', wear: fresh ? 0 : 0.3, ghost: true }, rope: Look = { color: fresh ? 0xd8b67c : 0x94764c, kind: 'cloth', wear: 0.15, ghost: true }, [lx, ly, lz] = low;
+  const about = ([x, , z]: P3) => Math.atan2(x - lx, z - lz), corners = [...rim].sort((p, q) => about(p) - about(q)), n = corners.length, edge: P3[] = corners.flatMap((p, i) => { const q = corners[(i + 1) % n], long = Math.hypot(q[0] - p[0], q[2] - p[2]); return Array.from({ length: 7 }, (_, j): P3 => { const t = j / 7, s = 4 * t * (1 - t), k = 0.17 * s; return [lerp(lerp(p[0], q[0], t), lx, k), lerp(p[1], q[1], t) - 0.13 * long * s, lerp(lerp(p[2], q[2], t), lz, k)]; }); });
+  const turn = edge.map(about), size = edge.map(([x, , z]) => Math.hypot(x - lx, z - lz)), far = Math.max(...size), near = Math.min(...size);
+  const reach = (a: number): [number, number] => { for (let k = 0; k < edge.length; k++) { const i = (k + 1) % edge.length, da = (turn[i] - turn[k] + TAU * 2) % TAU, d = (a - turn[k] + TAU * 2) % TAU; if (da < Math.PI && d <= da + 1e-9) { const t = d / (da || 1); return [lerp(size[k], size[i], t), lerp(edge[k][1], edge[i][1], t)]; } } return [near, ly + 1]; };
+  const inside = (x: number, z: number): [number, number] => { const [r, y] = reach(Math.atan2(x - lx, z - lz)), t = Math.hypot(x - lx, z - lz) / r; return [t, ly - 0.16 * full + (y - ly + 0.16 * full) * Math.min(1.05, t) ** (1.8 + 0.5 * full)]; };
+  const o = b.random() * 3, hx = lx + near * 0.45 * Math.sin(o * 3), hz = lz + near * 0.4, hole = (x: number, z: number) => torn && Math.hypot(x - hx, (z - hz) * 0.8) < near * 0.48 * (1 + 0.25 * Math.sin(x * 9 + z * 5));
+  for (const way of [o, o + 1.45]) { const c = Math.cos(way), s = Math.sin(way), lines = Math.floor(far / cell); for (let k = -lines; k <= lines; k++) {
+    let run: P3[] = [], last: [number, number] | null = null; const done = () => { if (run.length > 1) b.tube(run, fresh ? 0.017 : 0.014, 3, cord, false); run = []; }, off = (k + 0.3) * cell;
+    for (let q = -far; q <= far + 0.29; q += 0.29) { const x = lx + c * off + s * q, z = lz - s * off + c * q, [t, y] = inside(x, z), ok = t <= 1 && !hole(x, z);
+      const border = (from: [number, number], to: [number, number]): P3 => { let p = from, r = to; for (let i = 0; i < 6; i++) { const m: [number, number] = [(p[0] + r[0]) / 2, (p[1] + r[1]) / 2]; if (inside(...m)[0] <= 1 && !hole(...m)) p = m; else r = m; } return [p[0], inside(...p)[1], p[1]]; };
+      if (ok) { if (!run.length && last) run.push(border([x, z], last)); run.push([x, y, z]); } else { if (run.length && last) run.push(border(last, [x, z])); done(); } last = [x, z]; }
+    done();
+  } }
+  b.tube([...edge, edge[0]], fresh ? 0.026 : 0.024, 5, rope, false);
+  // Rags on the edge, so that nobody drives into it at night.
+  for (let k = 0; k < edge.length; k += 5) if (fresh || k % 2) { const [x, y, z] = edge[k], l = b.between(0.2, 0.36), a = b.random() * 6; b.sheet((u, v) => [x + (u - 0.5) * 0.11 * Math.cos(a) + 0.05 * v * v, y - l * v, z + (u - 0.5) * 0.11 * Math.sin(a) + 0.03 * Math.sin(v * 5)], 1, 3, 0.008, { color: fresh ? 0xb8402e : 0x9a5a4a, kind: 'cloth', wear: 0.15, ghost: true }); }
+  const tints = [0xc8792e, 0xa85a2c, 0xd9a441, 0x8a5a26, 0xb9683a, 0x7a3f2c], drop = (x: number, y: number, z: number, s: number) => { const hue = b.pick(tints); b.blade([x, y, z], b.random() * 6.3, b.between(-0.1, 0.4), s, s * 0.7, b.between(-0.3, 0.8), hue, mix(hue, 0xe0b050, 0.35), 2); };
+  if (fresh) { drop(lx + 0.12, ly + 0.03, lz + 0.1, 0.2); return; }
+  if (full <= 0) return;
+  const heap = near * (0.55 + 0.34 * full), tone = [0xa8642a, 0xc9812e, 0x8a4a24, 0xd9a03c];
+  b.sheet((u, v) => { const a = u * TAU, q = heap * (1 - v) * (1 + 0.1 * Math.sin(a * 3 + o)), x = lx + Math.sin(a) * q, z = lz + Math.cos(a) * q; return [x, inside(x, z)[1] + 0.02 + 0.42 * full * (1 - (1 - v) ** 2), z]; }, 16, 4, 0.01, { color: tone[0], kind: 'straw', ghost: true }, { color: tone[2], kind: 'straw' }, (u, v) => tone[Math.floor((u * 16 * 7 + v * 4 * 3) % 4)]);
+  for (let k = 0; k < Math.round(95 * full); k++) { const a = b.random() * TAU, q = heap * Math.sqrt(b.random()) * 1.12, x = lx + Math.sin(a) * q, z = lz + Math.cos(a) * q; drop(x, inside(x, z)[1] + 0.03 + 0.42 * full * Math.max(0, 1 - (q / heap) ** 2), z, b.between(0.16, 0.3)); }
+}
+/** A stake as it was cut, leaning away from what it holds, and the cord that holds it. */
+export function stake(b: Builder, [x, y, z]: P3, from: P3, fresh: boolean, base = 0): void {
+  const a = Math.atan2(x - from[0], z - from[2]) + b.between(-0.15, 0.15), s = Math.sin(a), c = Math.cos(a), out = 0.1 * y;
+  b.tube([[x - s * out * 0.4, base - 0.1, z - c * out * 0.4], [x - s * out * 0.1 + b.between(-0.03, 0.03), (base + y) * 0.5, z - c * out * 0.1], [x + s * 0.03, y + b.between(0.12, 0.34), z + c * 0.03]], (t) => 0.052 - 0.014 * t, 6, { color: fresh ? 0xc69a62 : 0x84664a, kind: 'wood', wear: fresh ? 0.05 : 0.35 });
+  if (!base) { b.tube([[x, y, z], [x + s * y * 0.42, 0, z + c * y * 0.42]], 0.011, 3, { color: 0xc4a67a, kind: 'cloth', ghost: true }, false); b.tube([[x + s * y * 0.4, 0.16, z + c * y * 0.4], [x + s * y * 0.43, -0.05, z + c * y * 0.43]], 0.022, 5, { color: 0x84664a, kind: 'wood', ghost: true }); }
+}
+/** A tree and the net one has hung in it: to the trunk, to its boughs, then to whatever stands around (`poles`: tops of stakes; `hooks`: a wall that holds it by itself). It gives, or one still hopes. */
+export function orchard(b: Builder, own: Own, at: P3, low: P3, { gives, h, spread, poles = [], hooks = [], hangs = 2, base = 0 }: { gives: boolean; h: number; spread: number; poles?: readonly P3[]; hooks?: readonly P3[]; hangs?: number; /** m, what the stakes stand on. */ base?: number }): void {
+  const way = Math.atan2(low[0] - at[0], low[2] - at[2]), lean = 0.12, from = 0.46, alive = own.alive, rope: Look = { color: 0xb08a5a, kind: 'cloth', ghost: true };
+  let tips: P3[] = []; b.at(at, 0, () => { tips = tree(b, h, spread, { way, lean, from, thick: h * 0.036, boughs: 6, ...(gives ? { leaves: alive ? 1 : 0, low: 0x55702f, high: 0xb79a3e, leaf: 0.24 } : { leaves: 0, bark: 0x8a7464 }) }).map(([x, y, z]) => [x + at[0], y + at[1], z + at[2]]); });
+  const y0 = h * from * 0.78, trunk: P3 = [at[0] + Math.sin(way) * lean * h * 0.55, at[1] + y0, at[2] + Math.cos(way) * lean * h * 0.55], r = h * 0.045;
+  b.tube(cuts(0, TAU, 10).map((a): P3 => [trunk[0] + Math.sin(a) * r, trunk[1] + 0.02 * Math.sin(a * 2), trunk[2] + Math.cos(a) * r]), 0.028, 4, rope, false);
+  const rim: P3[] = [trunk, ...poles, ...hooks], turn = (p: P3) => Math.atan2(p[0] - low[0], p[2] - low[2]), apart = (p: P3) => Math.min(...rim.map((q) => Math.abs(((turn(p) - turn(q) + Math.PI * 3) % TAU) - Math.PI)));
+  for (let k = 0; k < hangs; k++) { const best = tips.filter((p) => p[1] > low[1] + 1.1).sort((p, q) => apart(q) - apart(p))[0]; if (!best || apart(best) < 0.3) break; const p: P3 = [lerp(best[0], low[0], 0.08), Math.min(best[1] - 0.45, low[1] + b.between(1.15, 1.6)), lerp(best[2], low[2], 0.08)]; b.tube([best, [lerp(best[0], p[0], 0.6), lerp(best[1], p[1], 0.5), lerp(best[2], p[2], 0.6)], p], 0.014, 4, rope, false); rim.push(p); }
+  for (const p of poles) stake(b, p, low, !gives && alive, base); for (const [x, y, z] of hooks) b.at([x, y, z], 0, () => b.lathe([[0, -0.05], [0.045, -0.03], [0.045, 0.03], [0, 0.05]], 7, IRON));
+  sling(b, rim, low, gives ? { full: alive ? 0.85 : 0.35, torn: !alive } : { fresh: alive, full: 0, torn: !alive });
+}
+/** The poorest way to have water, and the oldest: a beam as long as a tree, a stone at one end, a pail at the other. The well is at the origin, the post at +x. */
+export function shadoof(b: Builder, own: Own, high = 5.4, away = 2.0): void {
+  wellRing(b, own, 0.6); const py = 2.55, k = (high - py) / away, tail: P3 = [away + 1.15, py - 1.15 * k, 0], bow = 0.14;
+  for (const s of [-1, 1]) b.tube([[away + 0.02, -0.1, s * 0.34], [away - 0.03, 1.3, s * 0.2], [away, py + 0.2, s * 0.17]], 0.075, 7, own.wood); b.tube([[away, py, -0.3], [away, py, 0.3]], 0.045, 6, own.wood);
+  b.tube([tail, [away, py + 0.04, 0], [away * 0.5, lerp(py, high, 0.5) + bow, 0], [0, high, 0]], (t) => 0.095 - 0.06 * t, 8, { color: 0x8f6c48, kind: 'wood', wear: 0.25 });
+  b.at([tail[0], tail[1] - 0.12, 0], 0.4, () => { b.clay(fuse(0.06, ellipsoid(0.36, 0.33, 0.3), ellipsoid(0.24, 0.2, 0.26).at(0.17, 0.12, 0.05)).uneven(0.04, 0.3, 4), { color: 0xb99a78, kind: 'rock', wear: 0.2 }, { cell: 0.1, error: 0.014 }); for (const a of [0, 1.4]) b.tube(cuts(0, TAU, 10).map((t): P3 => [Math.sin(t) * 0.38 * Math.cos(a), Math.cos(t) * 0.35 + 0.02, Math.sin(t) * 0.36 * Math.sin(a) + 0.03]), 0.022, 4, { color: 0x9c7a50, kind: 'cloth', ghost: true }, false); });
+  const down = own.alive ? 1.25 : 2.6; b.tube([[0, high, 0], [0.02, down + 0.35, 0]], 0.014, 4, { color: 0xb08a5a, kind: 'cloth', ghost: true }); b.at([0.02, down, 0], 0.3, () => { b.lathe([[0.11, 0], [0.15, 0.24], [0.16, 0.25], [0.14, 0.25], [0, 0.2]], 10, { color: 0x9b938a, kind: 'metal', wear: 0.3, ghost: true }); b.tube([[-0.14, 0.24, 0], [0, 0.4, 0], [0.14, 0.24, 0]], 0.01, 4, IRON); });
+  b.sheet((u, v) => [0.02 + 0.32 * v, high - 0.02 - (u - 0.5) * 0.16 - 0.1 * v * v, 0.04 * Math.sin(v * 5)], 2, 4, 0.01, { color: own.dress.cloth[0], kind: 'cloth', wear: 0.2, ghost: true });
+}
+/** What has come down since spring, thrown there by the shovel: low, slumped, its edge nowhere, a few still running before the wind. About the origin. */
+export function leaves(b: Builder, w: number, d: number, h: number, many = 40, stray = 0.25): void {
+  const tints = [0x9a5a28, 0xb9742c, 0x7c4326, 0xcf9638, 0x8c3f2c, 0x6b4128, 0xa86a34], o = b.random() * 9, lump = (x: number, z: number) => 0.8 + 0.2 * Math.sin(x * 4.3 + o) * Math.sin(z * 5.1 + o * 2) + 0.12 * Math.sin(x * 9 + z * 7 + o), top = (x: number, z: number): number => { const q = Math.hypot(x / (w / 2), z / (d / 2)); return h * Math.max(0, 1 - q) ** 0.75 * (0.35 + 0.65 * Math.max(0, 1 - q)) * 1.25 * lump(x, z); };
+  const n = Math.max(14, Math.round((w + d) * 4)), rows = 6, hue = Array.from({ length: (n + 1) * (rows + 1) }, () => tinted(b, b.pick(tints), 0.1)); b.sheet((u, v) => { const a = -u * TAU, q = (1 - v) ** 0.9 * (0.9 + 0.12 * Math.sin(a * 3 + o) + 0.07 * Math.sin(a * 7 + o * 3)), x = (Math.sin(a) * q * w) / 2, z = (Math.cos(a) * q * d) / 2; return [x, top(x, z) + (v ? 0.012 : -0.02), z]; }, n, rows, 0, { color: tints[0], kind: 'plain', ghost: true, front: true }, undefined, (u, v) => hue[Math.round(v * rows) * (n + 1) + Math.round(u * n)]);
+  for (let k = 0; k < (b.far ? many * 0.2 : many); k++) { const out = b.random() < stray, a = b.random() * TAU, q = out ? b.between(0.95, 1.45) : Math.sqrt(b.random()), x = (Math.sin(a) * q * w) / 2, z = (Math.cos(a) * q * d) / 2, c = b.pick(tints), l = b.between(0.12, 0.23) * (b.far ? 1.8 : 1); b.blade([x, (out ? 0 : top(x, z)) + 0.015, z], b.random() * 6.3, b.between(-0.05, 0.55), l, l * 0.66, b.between(0.2, 1.3), c, mix(c, 0xe6b45c, b.between(0.1, 0.45)), 2); }
+}
+/** What one carries here, for a fifth of what a woven one costs. */
+export function pannier(b: Builder, r: number, h: number, fill: () => void = () => {}): void {
+  const straw: Look = { color: tinted(b, 0xb98548, 0.12), kind: 'straw', wear: 0.2, ghost: true }; b.lathe([[r * 0.76, 0], [r * 0.95, h * 0.45], [r * 1.04, h], [r * 0.95, h], [0, h * 0.7]], 14, straw);
+  for (const t of [0.12, 0.5, 0.97]) b.tube(cuts(0, TAU, 12).map((a): P3 => [Math.sin(a) * r * (0.79 + 0.28 * t), h * t, Math.cos(a) * r * (0.79 + 0.28 * t)]), 0.017, 4, { ...straw, color: 0xd0a05e }, false); for (const s of [-1, 1]) b.tube([[s * r * 1.02, h * 0.95, -0.07], [s * r * 1.15, h * 1.22, 0], [s * r * 1.02, h * 0.95, 0.07]], 0.014, 4, straw, false);
+  b.at([0, h * 0.72, 0], 0, fill);
 }
 /** Twelve blades on a mast of irons: it asks the ground for water, and gets it one day in two. Stands on y = 0, its wheel looks at `face`. */
-export function windpump(b: Builder, own: Own, h: number, face = 0.3, r = 1.05): void {
+export function windpump(b: Builder, own: Own, h: number, face = 0.3, r = 1.05, { wood = false, vane = own.dress.cloth[0] }: { /** Three trunks and what was left of the boards: two of its blades have flown away. */ wood?: boolean; vane?: number } = {}): void {
+  const lost = (k: number) => (wood ? k === 3 || k === 7 : !own.alive && k % 5 === 2), blades = wood ? 10 : 14, plank: Look = { color: 0x8a6e52, kind: 'wood', wear: 0.3 };
+  if (wood) { const foot = (k: number, t: number): P3 => { const a = 0.5 + (k * TAU) / 3, q = lerp(h * 0.2, 0.09, t); return [Math.sin(a) * q, h * t, Math.cos(a) * q]; }; for (let k = 0; k < 3; k++) { b.tube([foot(k, -0.02), foot(k, 0.5), foot(k, 1.02)], (t) => 0.085 - 0.03 * t, 7, plank); for (const t of [0.2, 0.44, 0.68]) b.tube([foot(k, t), foot(k + 1, t + 0.05)], 0.036, 5, plank); } b.tube([[0, 0.3, 0], [0, h, 0]], 0.02, 5, IRON); }
   const iron: Look = { color: own.alive ? 0x7f8f88 : 0x9a7a62, kind: 'metal', wear: own.alive ? 0.25 : 0.55, ghost: true }, leg = (k: number, t: number): P3 => { const a = 0.785 + k * 1.571, q = lerp(0.95, 0.12, t); return [Math.sin(a) * q, h * t, Math.cos(a) * q]; };
-  for (let k = 0; k < 4; k++) b.tube([leg(k, -0.02), leg(k, 1)], 0.045, 5, iron); const levels = [0.04, 0.26, 0.46, 0.64, 0.8, 0.93]; levels.forEach((t, i) => { for (let k = 0; k < 4; k++) { b.tube([leg(k, t), leg(k + 1, t)], 0.025, 4, iron); if (i + 1 < levels.length) { b.tube([leg(k, t), leg(k + 1, levels[i + 1])], 0.016, 4, iron); b.tube([leg(k + 1, t), leg(k, levels[i + 1])], 0.016, 4, iron); } } });
-  b.at([0, h * 0.8, 0], 0.4, () => b.box(0.95, 0.05, 0.95, { color: 0x8a6a4a, kind: 'wood', wear: 0.3 })); b.tube([[0, 0.3, 0], [0, h, 0]], 0.02, 5, iron);
+  if (!wood) { for (let k = 0; k < 4; k++) b.tube([leg(k, -0.02), leg(k, 1)], 0.045, 5, iron); const levels = [0.04, 0.26, 0.46, 0.64, 0.8, 0.93]; levels.forEach((t, i) => { for (let k = 0; k < 4; k++) { b.tube([leg(k, t), leg(k + 1, t)], 0.025, 4, iron); if (i + 1 < levels.length) { b.tube([leg(k, t), leg(k + 1, levels[i + 1])], 0.016, 4, iron); b.tube([leg(k + 1, t), leg(k, levels[i + 1])], 0.016, 4, iron); } } });
+  b.at([0, h * 0.8, 0], 0.4, () => b.box(0.95, 0.05, 0.95, { color: 0x8a6a4a, kind: 'wood', wear: 0.3 })); b.tube([[0, 0.3, 0], [0, h, 0]], 0.02, 5, iron); }
   b.at([0, h + 0.12, 0], face, () => {
     b.at([0, 0, 0], 0, () => b.lathe([[0, -0.3], [0.13, -0.26], [0.15, 0.2], [0.09, 0.42], [0, 0.44]], 10, { ...iron, color: own.dress.door }), Math.PI / 2);
-    b.at([0, 0, 0.42], 0, () => { for (const q of [0.4, 0.96]) b.tube(cuts(0, TAU, 24).map((a): P3 => [Math.sin(a) * r * q, Math.cos(a) * r * q, 0]), 0.018, 4, iron, false); for (let k = 0; k < 14; k++) { if (!own.alive && k % 5 === 2) continue; b.at([0, 0, 0], 0, () => { b.tube([[0, 0, 0], [0, r * 0.95, 0]], 0.014, 4, iron); b.sheet((u, v) => { const wide = lerp(0.1, 0.36, v) * (r / 1.05), x = (u - 0.5) * wide; return [x, r * (0.32 + 0.72 * v), 0.55 * x + 0.12 * (u - 0.5) ** 2]; }, 3, 2, 0.012, { ...iron, color: k === 5 ? own.dress.cloth[0] : k % 2 ? 0xa9b4aa : 0x93a29a, wear: own.alive ? 0.3 : 0.6 }); }, 0, (k / 14) * TAU + 0.1); } });
-    b.tube([[0, 0, -0.2], [0, 0.03, -r * 1.35]], 0.03, 5, iron); b.at([0, 0, -r * 1.3], 0, () => b.at([0, 0, 0], -Math.PI / 2, () => b.slab([[-0.02, -0.12], [r * 0.55, -0.34], [r * 0.85, -0.3], [r * 0.72, 0], [r * 0.85, 0.3], [r * 0.55, 0.36], [-0.02, 0.12]], 0.02, { color: own.dress.cloth[0], kind: 'metal', wear: own.alive ? 0.25 : 0.6, bevel: 0 })));
+    b.at([0, 0, 0.42], 0, () => { for (const q of [0.4, 0.96]) b.tube(cuts(0, TAU, 24).map((a): P3 => [Math.sin(a) * r * q, Math.cos(a) * r * q, 0]), 0.018, 4, iron, false); for (let k = 0; k < blades; k++) { if (lost(k)) { if (wood) b.tube([[0, 0, 0], [Math.sin((k / blades) * TAU) * r * 0.9, Math.cos((k / blades) * TAU) * r * 0.9, 0]], 0.014, 4, iron); continue; } b.at([0, 0, 0], 0, () => { b.tube([[0, 0, 0], [0, r * 0.95, 0]], 0.014, 4, iron); b.sheet((u, v) => { const wide = lerp(0.1, 0.36, v) * (r / 1.05) * (wood ? 1.25 : 1), x = (u - 0.5) * wide; return [x, r * (0.32 + 0.72 * v), 0.55 * x + 0.12 * (u - 0.5) ** 2]; }, 3, 2, 0.012, { ...iron, ...(wood ? { kind: 'wood' as const } : {}), color: k === 5 ? own.dress.cloth[0] : wood ? tinted(b, 0xb59a78, 0.14) : k % 2 ? 0xa9b4aa : 0x93a29a, wear: own.alive ? 0.3 : 0.6 }); }, 0, (k / blades) * TAU + (wood ? 0 : 0.1)); } });
+    b.tube([[0, 0, -0.2], [0, 0.03, -r * 1.35]], 0.03, 5, iron); b.at([0, 0, -r * 1.3], 0, () => b.at([0, 0, 0], -Math.PI / 2, () => b.slab([[-0.02, -0.12], [r * 0.55, -0.34], [r * 0.85, -0.3], [r * 0.72, 0], [r * 0.85, 0.3], [r * 0.55, 0.36], [-0.02, 0.12]], 0.02, { color: vane, kind: wood ? 'wood' : 'metal', wear: own.alive ? 0.25 : 0.6, bevel: 0 })));
   }, 0.03);
 }
 /** Somebody has dug here for his father, who dug for his: a ring of stones worn by ropes, and over it the wheel. */
 export function well(b: Builder, own: Own, r = 0.62): void {
-  b.clay(carveRing(r), (_, y) => ({ color: y > 0.68 ? 0xd8c4a0 : own.foot.color === 0x6f6058 ? 0xb9a58a : 0xc0a582, kind: 'stone', wear: 0.25 }), { cell: 0.075, error: 0.008, floor: -0.05 });
-  b.at([0, own.alive ? 0.3 : 0.12, 0], 0, () => b.lathe([[r - 0.12, 0], [0, 0.004]], 16, own.alive ? { color: 0x3fb8bd, kind: 'water', ghost: true } : { color: 0xb08a5c, kind: 'sand', ghost: true }));
+  wellRing(b, own, r);
   for (const s of [-1, 1]) b.tube([[s * (r + 0.02), 0, 0], [s * (r - 0.03), 1.0, 0], [s * (r - 0.12), 1.95, 0]], 0.065, 7, own.wood); b.tube([[-r - 0.12, 1.86, 0], [r + 0.12, 1.92, 0]], 0.06, 7, own.wood);
   b.at([0.02, 1.62, 0], 0, () => { b.tube(cuts(0, TAU, 16).map((a): P3 => [0, Math.sin(a) * 0.17, Math.cos(a) * 0.17]), 0.03, 5, IRON, false); b.tube([[0, -0.17, 0], [0, 0.26, 0]], 0.016, 4, IRON); });
   b.tube([[0.02, 1.6, 0.17], [0.03, own.alive ? 1.05 : 0.82, 0.17]], 0.013, 4, { color: 0xb08a5a, kind: 'cloth', ghost: true }); b.at([0.03, own.alive ? 0.74 : 0.8, 0.17], 0.3, () => { b.lathe([[0.1, 0], [0.14, 0.24], [0.15, 0.25], [0.13, 0.25], [0, 0.2]], 10, { color: 0x9b938a, kind: 'metal', wear: 0.3, ghost: true }); b.tube([[-0.13, 0.24, 0], [0, 0.4, 0], [0.13, 0.24, 0]], 0.01, 4, IRON); });
+}
+function wellRing(b: Builder, own: Own, r: number): void {
+  b.clay(carveRing(r), (_, y) => ({ color: y > 0.68 ? 0xd8c4a0 : own.foot.color === 0x6f6058 ? 0xb9a58a : 0xc0a582, kind: 'stone', wear: 0.25 }), { cell: 0.075, error: 0.008, floor: -0.05 });
+  b.at([0, own.alive ? 0.3 : 0.12, 0], 0, () => b.lathe([[r - 0.12, 0], [0, 0.004]], 16, own.alive ? { color: 0x3fb8bd, kind: 'water', ghost: true } : { color: 0xb08a5c, kind: 'sand', ghost: true }));
 }
 const carveRing = (r: number) => carve(0.05, cylinder(r + 0.16, 0.82, 0.08).uneven(0.035, 0.28, 7, 2), cylinder(r - 0.13, 2, 0.03).at(0, 0.05, 0), box(0.13, 0.2, 0.6, 0.05).at(0.06, 0.76, r));
