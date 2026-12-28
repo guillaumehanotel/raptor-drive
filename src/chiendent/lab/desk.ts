@@ -324,7 +324,7 @@ export async function open(bench: Bench): Promise<void> {
     ),
     said,
   );
-  panel.replaceChildren(el('h1', { textContent: 'Labo des créatures' }), creature, el('section', {}, el('h2', { textContent: 'Gènes' }), drawers, row(button('Revenir à la graine', () => put(born(genome.plan, genome.seed))))), animation, display, trials, measures, papers);
+  panel.replaceChildren(el('header', {}, el('h1', { textContent: 'Labo des créatures' }), el('a', { href: './', textContent: 'Retour au jeu' })), creature, el('section', {}, el('h2', { textContent: 'Gènes' }), drawers, row(button('Revenir à la graine', () => put(born(genome.plan, genome.seed))))), animation, display, trials, measures, papers);
 
   /** What can be measured of what is on the bench. */
   function refresh(): void {

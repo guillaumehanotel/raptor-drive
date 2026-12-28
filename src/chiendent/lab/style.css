@@ -5,6 +5,8 @@ html, body { margin: 0; height: 100%; background: #181c20; color: #e8e2d4; overf
 #panel { position: fixed; top: 0; right: 0; bottom: 0; width: 380px; padding: 10px 12px 24px; overflow-y: auto; background: #14171a; border-left: 1px solid #2c3238; }
 body.bare #panel, #panel:empty { display: none; }
 h1 { margin: 0 0 8px; font-size: 16px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; }
+header a { padding: 6px 0; color: #d9a441; }
 h2 { margin: 0 0 6px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #d9a441; }
 section { padding: 10px 0; border-top: 1px solid #2c3238; }
 button, select, input[type='number'], textarea { font: inherit; color: inherit; background: #22272c; border: 1px solid #3a424a; border-radius: 4px; }

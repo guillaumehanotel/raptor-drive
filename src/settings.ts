@@ -1,5 +1,6 @@
 import type { GameAudio } from './audio';
 import type { Handling } from './handling';
+import { addressOf, LABS, pictureOf } from './labs/list';
 import type { RadioPlayer } from './radio/player';
 import type { Resolution, ResolutionChoice } from './resolution';
 import type { Session } from './session';
@@ -62,6 +63,7 @@ export class Settings {
     this.choice('handling', () => handling.value, (value) => handling.set(value as Handling));
     this.choice('view', () => (view.inside ? 'inside' : 'outside'), (value) => { if ((value === 'inside') !== view.inside) view.toggle(); });
     this.profiles();
+    this.labs();
 
     for (const row of all('.choice', this.root)) this.arrows(row);
     for (const tab of this.tabs) tab.addEventListener('click', () => this.open(tab));
@@ -109,7 +111,7 @@ export class Settings {
   /** What the arrows reach in the category shown. */
   private controls(): HTMLElement[] {
     const panel = this.panels.find((one) => !one.hidden)!;
-    return [...all('input', panel).filter((e) => visible(e) && !(isRadio(e) && !e.checked)), $('settings-reset')].filter(visible);
+    return [...all('input, a', panel).filter((e) => visible(e) && !(isRadio(e) && !e.checked)), $('settings-reset')].filter(visible);
   }
 
   /** The categories stand in a column, or in a line on a small screen. */
@@ -120,7 +122,8 @@ export class Settings {
   /** Up and down, from the keyboard or the gamepad. */
   move(step: number): void {
     const now = document.activeElement as HTMLElement, controls = this.controls(), at = controls.indexOf(now), back = this.root.querySelector<HTMLElement>('.back')!;
-    if (at >= 0) this.focus(controls[at + step] ?? (step < 0 ? this.tab : back));
+    if (now.matches('#panel-labs a')) this.focus(this.beside(now, step) ?? (step < 0 ? this.tab : back));
+    else if (at >= 0) this.focus(controls[at + step] ?? (step < 0 ? this.tab : back));
     else if (now === back) this.focus(step < 0 ? this.tab : this.column ? this.tabs[0] : controls[0]);
     else if (this.column) this.turn(step);
     else this.focus(step > 0 ? controls[0] : back);
@@ -135,10 +138,19 @@ export class Settings {
         if (step > 0) now.stepUp(); else now.stepDown(); // += would be rounded back on a coarse step
         now.dispatchEvent(new Event('input', { bubbles: true }));
       }
+    } else if (now instanceof HTMLAnchorElement) {
+      const controls = this.controls(), next = controls[controls.indexOf(now) + step];
+      if (next || step < 0) this.focus(next ?? this.tab);
     } else if (now === this.tab) {
       if (!this.column) this.turn(step);
       else if (step > 0) this.focus(this.controls()[0]);
     }
+  }
+
+  /** The nearest card of the line above or below. */
+  private beside(card: HTMLElement, step: number): HTMLElement | undefined {
+    const from = card.getBoundingClientRect(), far = (e: HTMLElement) => { const box = e.getBoundingClientRect(); return Math.abs(box.top - from.top) * 100 + Math.abs(box.left - from.left); };
+    return this.controls().filter((e) => (e.getBoundingClientRect().top - from.top) * step > 1).sort((a, b) => far(a) - far(b))[0];
   }
 
   /** Another category, from wherever one is. */
@@ -198,6 +210,24 @@ export class Settings {
     values.append(make('next', 'M2 2L8 8L2 14'));
   }
 
+  /** The pages apart from the game: each one opens in its place. */
+  private labs(): void {
+    for (const name of new Set(LABS.map((lab) => lab.group))) {
+      const title = document.createElement('h4'), cards = document.createElement('div');
+      title.textContent = name;
+      cards.className = 'cards';
+      for (const lab of LABS.filter((one) => one.group === name)) {
+        const link = document.createElement('a'), img = document.createElement('img'), text = document.createElement('span');
+        link.href = addressOf(lab);
+        Object.assign(img, { loading: 'lazy', alt: '', width: 960, height: 540, src: pictureOf(lab) }); // `loading` first: nothing is fetched while the category is closed
+        text.textContent = lab.name;
+        link.append(img, text);
+        cards.append(link);
+      }
+      $('panel-labs').append(title, cards);
+    }
+  }
+
   private choice(name: string, read: () => string, write: (value: string) => void): void {
     for (const radio of radiosOf(name)) {
       radio.checked = radio.value === read();
@@ -229,7 +259,7 @@ export class Settings {
 
   /** What the words of a row cannot say. */
   private explain(row: HTMLElement | null): void {
-    setText($('settings-note'), row?.querySelector<HTMLElement>('input:checked')?.dataset.help ?? row?.dataset.help ?? '');
+    setText($('settings-note'), row?.querySelector<HTMLElement>('input:checked')?.dataset.help ?? row?.dataset.help ?? (this.tab.id === 'tab-set-labs' && document.body.classList.contains('paused') ? 'Ouvrir un laboratoire quitte la partie en cours.' : ''));
   }
 
   // --- Graphics --------------------------------------------------------------------------------------------------------------

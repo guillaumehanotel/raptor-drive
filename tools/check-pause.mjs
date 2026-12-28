@@ -208,6 +208,41 @@ const checks = {
     await end();
   },
 
+  /** Every laboratory is one press away: nothing of them is fetched before the category opens, and each address leads somewhere. */
+  async labs() {
+    const { page, images, press, end } = await road();
+    const fetched = [], active = () => page.evaluate(() => document.activeElement.getAttribute('href') || document.activeElement.id);
+    page.on('request', (r) => { if (/\/labs\/.*webp/.test(r.url())) fetched.push(r.url()); });
+    assert.equal(await page.evaluate(() => performance.getEntriesByType('resource').filter((e) => /\/labs\/.*webp/.test(e.name)).length), 0);
+    await page.keyboard.press('Escape');
+    await page.click('#pause-settings');
+    await page.click('#tab-set-labs');
+    assert.match(await page.textContent('#settings-note'), /quitte la partie/);
+    const links = await page.$$eval('#panel-labs a', (all) => all.map((a) => a.getAttribute('href')));
+    assert.equal(links.length, 12);
+    await page.waitForFunction(() => document.querySelector('#panel-labs img').naturalWidth > 0);
+    assert.ok(fetched.length > 0);
+    // The arrows go from card to card, and from line to line.
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await active(), links[0]);
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await active(), links[1]);
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await active(), links[3]);
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowUp');
+    assert.equal(await active(), 'tab-set-labs');
+    for (let i = 0; i < 20 && await active() !== links[8]; i++) await page.keyboard.press(i ? 'ArrowDown' : 'ArrowRight');
+    assert.equal(await active(), links[8], 'the creatures, under the adventure');
+    // With the gamepad: A opens it, and there is a way back.
+    await page.evaluate(() => { window.withPad = true; });
+    await images();
+    await Promise.all([page.waitForURL(/creature-lab\.html/), page.evaluate(() => { window.pad.buttons[0].value = 1; })]);
+    await page.click('text=Retour au jeu');
+    await page.waitForFunction(() => window.__game?.menu.canChoose, null, { timeout: 180000 });
+    await end();
+  },
+
   /** Nothing slides sideways, and the way back never leaves the screen. */
   async sizes() {
     const all = [[1024, 600, true], [1280, 800, true], [1366, 768, false], [844, 390, true], [568, 320, true], [390, 844, true]];
@@ -215,13 +250,13 @@ const checks = {
       const { page, shot, end } = await road({ viewport: { width, height }, hasTouch: touch, isMobile: touch }), name = `${width}x${height}`, go = (selector) => (touch ? page.tap(selector) : page.click(selector));
       await page.evaluate(() => window.__game.menu.hold());
       await go('#pause-settings');
-      for (const tab of ['game', 'creatures', 'graphics', 'audio', 'controls', 'privacy']) {
+      for (const tab of ['game', 'creatures', 'graphics', 'audio', 'controls', 'labs', 'privacy']) {
         await go(`#tab-set-${tab}`);
         const found = await page.evaluate(() => {
           const wrong = [], inside = (e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; };
           const body = document.getElementById('settings-body'), edge = body.getBoundingClientRect().right;
           for (const e of [document.getElementById('settings'), body]) if (e.scrollWidth > e.clientWidth) wrong.push(`${e.id} slides sideways`);
-          for (const e of body.querySelectorAll('.row, .row > *, .cards label')) if (e.offsetParent && e.getBoundingClientRect().right > edge + 1) wrong.push(`${e.className || e.tagName} sticks out`);
+          for (const e of body.querySelectorAll('.row, .row > *, .cards :is(label, a)')) if (e.offsetParent && e.getBoundingClientRect().right > edge + 1) wrong.push(`${e.className || e.tagName} sticks out`);
           if (!inside(document.querySelector('#settings .back'))) wrong.push('no way back');
           if (!inside(document.querySelector('#settings-tabs [aria-selected=true]'))) wrong.push('category out of sight');
           return wrong;

@@ -35,6 +35,7 @@ const LABELS: Record<string, string> = {
 };
 const STYLE = `
 #environment-lab { position: fixed; top: 0; right: 0; bottom: 0; width: 340px; z-index: 50; overflow-y: auto; padding: 10px 12px 40px; background: rgb(18 20 24 / 0.9); color: #e8e2d6; font: 12px/1.35 system-ui, sans-serif; }
+#environment-lab > a { display: inline-block; padding: 6px 0; color: #e0a458; }
 #environment-lab.folded { display: none; }
 #environment-lab h2 { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: #e0a458; }
 #environment-lab label, #environment-lab .row { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
@@ -74,6 +75,7 @@ const hex = (value: number) => '#' + value.toString(16).padStart(6, '0');
 export function open(game: Game): (dt: number) => void {
   document.head.append(el('style', { textContent: STYLE }));
   const panel = el('aside', { id: 'environment-lab' });
+  panel.append(el('a', { href: './', textContent: 'Quitter le laboratoire' }));
   document.body.append(panel);
   const section = (title: string) => { panel.append(el('h2', { textContent: title })); return panel; };
   const row = (...children: (Node | string)[]) => panel.appendChild(el('div', { className: 'row' }, ...children));

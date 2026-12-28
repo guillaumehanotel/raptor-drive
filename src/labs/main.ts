@@ -3,15 +3,16 @@ import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-700.css';
 import '@fontsource/barlow-condensed/latin-600.css';
 import '@fontsource/barlow-condensed/latin-700.css';
-import { LABS } from './catalogue';
+import { LOADS } from './catalogue';
+import { LABS } from './list';
 
 const query = new URLSearchParams(location.search), loading = document.getElementById('lab-loading')!;
-const lab = LABS.find(({ id }) => query.has(id));
+const lab = LABS.find(({ id }) => LOADS[id] && query.has(id));
 try {
   if (lab) {
     document.title = `${lab.name} · JPL`;
     document.body.classList.add(lab.id);
-    await (await lab.load()).open();
+    await (await LOADS[lab.id]()).open();
   } else (await import('./portal')).open();
   loading.hidden = true;
 } catch (error) {

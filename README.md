@@ -529,11 +529,12 @@ tailles d'écran, au volant puis à pied (`OUT=dossier` garde les images, `CARD=
   Raptor garé (angle de départ au hasard), puis « Mode Libre » démarre le moteur et l'emmène sans coupure jusqu'à la vue de
   conduite (par la portière en vue conducteur). Les commandes sont rendues à 2,1 s, la caméra arrive à 3 s.
   Depuis l'accueil, Échap reprend la route.
-- **Paramètres** (`src/settings.ts`, `src/settings.css`) : six catégories, tout est mémorisé. Une ligne (`.row`) est faite de vrais boutons radio
+- **Paramètres** (`src/settings.ts`, `src/settings.css`) : sept catégories, tout est mémorisé. Une ligne (`.row`) est faite de vrais boutons radio
   (`toggle` : interrupteur, `choice` : flèches) ou d'un curseur (`slide`) ; le module qui possède le réglage écoute `input[name=…]`, l'habillage est
   en CSS. `data-help` : l'explication en bas du panneau, `data-default` : ce que remet « Réinitialiser ». Les profils graphiques (`PROFILES`)
   posent résolution, distance, décor et flou ; un autre mélange s'affiche « Personnalisé ». Les images par seconde affichées sont mesurées en
   conduite (`src/session.ts`). Vignettes des créatures : `node tools/build-creature-cards.mjs`.
+  **Laboratoires** : une carte par entrée de `src/labs/list.ts`, la même liste que le portail `?labs` (images dans `public/labs/`, `node tools/build-lab-cards.mjs` pour celles qui ne sont pas dans `labs.html`).
 - **Pause** : Échap (☰ à la manette, bouton Pause au doigt) fige tout sur place. P, R, H, V et B y font ce qui est écrit à côté des lignes.
   Quitter ne demande rien : « Mode Libre » reprend au même endroit. C'est un panneau de plus de `src/menu.ts` : les réglages sont les mêmes et se voient derrière. `settle()` (`src/main.ts`)
   est le seul endroit qui arrête et relance le jeu, que ce soit pour la carte, l'aide, la pause ou la photo. `drawStill()` redessine l'image figée

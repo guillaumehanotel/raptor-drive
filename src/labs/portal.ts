@@ -1,6 +1,4 @@
-import { LABS } from './catalogue';
-
-const PICTURES = import.meta.glob('../../public/labs/*.webp', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
+import { addressOf, LABS, pictureOf } from './list';
 
 export function open(): void {
   const page = document.getElementById('lab-page')!, head = document.createElement('header'), title = document.createElement('h1'), game = document.createElement('a'), list = document.createElement('ul');
@@ -9,16 +7,14 @@ export function open(): void {
   game.textContent = 'Retour au jeu';
   head.append(title, game);
   list.id = 'lab-list';
-  for (const lab of LABS.filter((one) => one.ready)) {
+  for (const lab of LABS) {
     const item = document.createElement('li'), shot = document.createElement('a'), name = document.createElement('h2'), link = document.createElement('a'), about = document.createElement('p'), state = document.createElement('p'), nav = document.createElement('nav');
     shot.className = 'shot';
-    shot.href = link.href = `labs.html?${lab.id}`;
+    shot.href = link.href = addressOf(lab);
     shot.ariaLabel = lab.name;
-    if (Object.keys(PICTURES).some((file) => file.endsWith(`/${lab.id}.webp`))) {
-      const img = document.createElement('img');
-      Object.assign(img, { src: `labs/${lab.id}.webp`, alt: '', loading: 'lazy' });
-      shot.append(img);
-    }
+    const img = document.createElement('img');
+    Object.assign(img, { loading: 'lazy', alt: '', src: pictureOf(lab) });
+    shot.append(img);
     link.textContent = lab.name;
     name.append(link);
     about.textContent = lab.about;

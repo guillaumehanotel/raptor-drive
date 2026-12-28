@@ -89,14 +89,19 @@
 #menu #kept-back { margin-left: 14px; }
 
 .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 3px; }
-.cards label { position: relative; display: block; background: rgb(242 239 230 / 0.1); cursor: pointer; }
+.cards :is(label, a) { position: relative; display: block; background: rgb(242 239 230 / 0.1); cursor: pointer; }
 .cards img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #23282c; opacity: 0.72; transition: opacity 0.15s; }
 .cards span { display: block; padding: 9px 12px; font: 600 22px/1.1 var(--display); }
-.cards label:is(:hover, :has(:checked)) img { opacity: 1; }
+.cards :is(label:is(:hover, :has(:checked)), a:is(:hover, :focus-visible)) img { opacity: 1; }
 .cards label:has(:checked) { outline: 3px solid var(--amber); }
 .cards :checked ~ span { background: var(--amber); color: var(--graphite); }
 .cards :checked ~ span::after { content: ''; float: right; width: 7px; height: 14px; margin-right: 4px; border: solid; border-width: 0 3px 3px 0; rotate: 40deg; }
 .cards label:has(:focus-visible) { outline-color: var(--bone); }
+#menu .cards a { min-height: 0; padding: 0; color: var(--bone); text-decoration: none; }
+#menu .cards a:focus-visible { translate: none; outline: 3px solid var(--amber); }
+#menu .cards a:focus-visible span { background: var(--amber); color: var(--graphite); }
+#panel-labs h4 { margin-left: 3px; }
+#panel-labs h4:first-child { margin-top: 0; }
 
 /* The controls under the thumbs show through while they are being adjusted. */
 body:is(.menu, .paused):has(#panel-controls .touches :focus) #touch { visibility: visible; opacity: 1; }

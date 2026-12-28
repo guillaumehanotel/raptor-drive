@@ -2,6 +2,11 @@
 
 Lu par le jeu (`src/changelog.ts`) : le premier numéro est celui affiché sur l’accueil. Une ligne par nouveauté visible en jouant, écrite pour un joueur.
 
+## 17 — 2026-12-28
+
+- Paramètres → Laboratoires : les douze pages d’essai en images, à ouvrir d’un geste (mode Aventure, créatures, audio, ciel et lumière)
+- Lien pour revenir au jeu dans le labo des créatures et dans celui du ciel
+
 ## 16 — 2026-12-28
 
 - Laboratoires du mode Aventure, à ouvrir en ajoutant ?labs à l’adresse : première livraison jouable, relais à réhabiliter, trois villes, garage de Pete, grappin et treuil, tournées, carte du monde fini

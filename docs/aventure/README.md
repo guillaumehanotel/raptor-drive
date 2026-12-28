@@ -12,11 +12,11 @@ Commencée le 27/12/2026, d’après la consigne de la partie 13 de [`idees-mond
 
 ## Où regarder
 
-Tout s’ouvre depuis le portail : `?labs` à la suite de l’adresse du jeu.
+Tout s’ouvre depuis **Paramètres → Laboratoires**, ou depuis le portail : `?labs` à la suite de l’adresse du jeu.
 
 ## Contrat entre les ateliers
 
-- **Une page** : `labs.html`. Un laboratoire est un dossier de `src/labs/` avec une fonction `open()`, déclaré dans `src/labs/catalogue.ts`. Rien d’un laboratoire n’est chargé avant qu’on le choisisse, et rien par le mode Libre.
+- **Une page** : `labs.html`. Un laboratoire est un dossier de `src/labs/` avec une fonction `open()`, déclaré dans `src/labs/list.ts` (son nom, ses liens) et `src/labs/catalogue.ts` (son chargement). Rien d’un laboratoire n’est chargé avant qu’on le choisisse, et rien par le mode Libre.
 - **Une scène** : `Stage.open({ land, start, mode, hour, car })` (`src/labs/stage.ts`) donne le vrai véhicule, le vrai Pete, la vraie lumière, les commandes clavier, manette et tactiles, sur un terrain décrit par une fonction `height(x, z)`.
 - **Un contrat** : `Arena` et `Part` (`src/labs/contract.ts`). Un outil, un lieu ou une activité écrits contre `Arena` tournent dans tous les laboratoires et dans la tranche jouable.
 - **Une touche d’action** : `arena.actions.add({ at, reach, label, run, hold })`. E au clavier, X à la manette, un bouton qui apparaît au doigt.
