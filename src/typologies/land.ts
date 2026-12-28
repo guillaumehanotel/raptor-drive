@@ -166,26 +166,41 @@ export function yard(b: Builder, own: Own, wide: number, high: number, spout = t
 export type Skin = (s: number, t: number, out?: number) => P3;
 export type Pane = 'full' | 'wash' | 'clean' | 'broken' | 'none';
 const SEA = [0x86b8b0, 0x94c4bb, 0x78aca8, 0xa3cdbf], split = (c: number): [number, number, number] => [c >> 16, (c >> 8) & 255, c & 255];
+/** A pane: its two faces, and no edge, for the irons hold it there. */
+function pane(b: Builder, form: (u: number, v: number) => P3, nu: number, nv: number, thick: number, look: Look, paint?: (u: number, v: number) => number): void {
+  const { index } = b.solid, from = index.length, half = (n: number) => (b.far ? Math.max(2, Math.ceil(n / 2)) : n); b.sheet(form, nu, nv, thick, look, look, paint); index.length = Math.min(index.length, from + half(nu) * half(nv) * 12);
+}
 /** Irons at every cut of `ss` and `ts`, and what is left between them. `heavy`: one iron in how many is a true one. */
-export function glaze(b: Builder, own: Own, at: Skin, ss: readonly number[], ts: readonly number[], { heavy = 3, r = 0.055, iron, how, fine = 2, lit = 0.12 }: { heavy?: number; r?: number; iron?: number; how?: (k: number, j: number) => Pane | undefined; /** How many points of an iron between two cuts. */ fine?: number; /** What part of the panes keeps the light of the evening. */ lit?: number } = {}): void {
+export function glaze(b: Builder, own: Own, at: Skin, ss: readonly number[], ts: readonly number[], { heavy = 3, r = 0.055, iron, how, fine = 2, lit = 0.12, proud = 0 }: { /** How far above the glass its true irons stand, on little feet: what one sees of it against the sky. */ proud?: number; heavy?: number; r?: number; iron?: number; how?: (k: number, j: number) => Pane | undefined; /** How many points of an iron between two cuts. */ fine?: number; /** What part of the panes keeps the light of the evening. */ lit?: number } = {}): void {
   const look: Look = { color: iron ?? own.dress.door, kind: 'metal', wear: own.alive ? 0.22 : 0.45, ghost: true }, S = ss.length - 1, T = ts.length - 1;
   const along = (list: readonly number[], n: number): number[] => list.flatMap((v, k) => (k === list.length - 1 ? [v] : Array.from({ length: n }, (_, i) => lerp(v, list[k + 1], i / n))));
-  ss.forEach((s, k) => b.tube(along(ts, fine).map((t) => at(s, t, k % heavy ? 0 : 0.02)), k % heavy ? r * 0.42 : r, k % heavy ? 4 : 6, look));
-  ts.forEach((t, j) => b.tube(along(ss, fine).map((s) => at(s, t)), j === 0 || j === T ? r * 0.8 : r * 0.45, 4, look));
+  if (proud) ss.forEach((s, k) => { if (k % heavy) return; const line = along(ts, fine + 1).filter((t) => t >= ts[0] + (ts[T] - ts[0]) * 0.04 && t <= ts[T] - (ts[T] - ts[0]) * 0.02); b.tube(line.map((t, i) => at(s, t, proud * Math.min(1, 0.35 + i * 0.35, 0.35 + (line.length - 1 - i) * 0.35))), r * 0.72, 5, look); for (let i = 1; i < line.length - 1; i += 2) b.tube([at(s, line[i], 0), at(s, line[i], proud)], r * 0.36, 3, look, false); });
+  ss.forEach((s, k) => b.tube(along(ts, fine).map((t) => at(s, t, k % heavy || proud ? 0 : 0.02)), k % heavy || proud ? r * 0.42 : r, k % heavy || proud ? 3 : 6, look, false));
+  ts.forEach((t, j) => b.tube(along(ss, fine).map((s) => at(s, t)), j === 0 || j === T ? r * 0.8 : r * 0.45, j === 0 || j === T ? 4 : 3, look, false));
   for (let k = 0; k < S; k++) for (let j = 0; j < T; j++) {
     const roll = b.random(), kind = how?.(k, j) ?? (own.alive ? (roll < 0.24 ? 'full' : roll < 0.34 ? 'wash' : 'clean') : roll < 0.2 ? 'none' : roll < 0.4 ? 'broken' : roll < 0.75 ? 'wash' : 'clean');
     if (kind === 'none') continue;
     const [s0, s1, t0, t1] = [ss[k], ss[k + 1], ts[j], ts[j + 1]], form = (u: number, v: number, out = 0): P3 => at(lerp(s0, s1, u), lerp(t0, t1, v), out), warm = own.alive && b.random() < lit;
     if (kind === 'broken') { const o = b.random() * 9, top = b.random() < 0.4; b.sheet((u, v) => form(u, top ? 1 - (1 - v) * (0.2 + 0.4 * Math.abs(Math.sin(u * 5 + o))) : v * (0.18 + 0.5 * Math.abs(Math.sin(u * 5 + o)))), 6, 1, 0.006, { color: 0xb9cdbb, kind: 'glass', wear: 0.6, ghost: true }); continue; }
+    // Clear glass has the ground at its foot, in the dust, and the sky at its top; a slant of light goes from one to the other.
+    const clear = () => { const a = b.between(0.15, 1.1), wide = b.between(0.08, 0.26), foot = b.between(0.1, 0.3), corner = b.random() < 0.5 ? 0 : 1; pane(b, form, 2, 3, 0.005, { color: 0xbfe0d2, kind: 'glass', wear: own.alive ? 0 : 0.7, ghost: true }, (u, v) => { const shine = Math.max(0, 1 - Math.abs(u * 0.7 + v * 0.8 - a) / wide), dirt = Math.max(0, foot * (1 + Math.abs(u - corner)) - v) * 2.2; return mix(mix(mix(0xa9d2c6, 0xd9eef6, v * 0.65), 0xffffff, shine * 0.75), 0xcdb184, Math.min(0.85, dirt)); }); };
     if (kind === 'clean') {
-      b.sheet(form, 2, 2, 0.005, { color: 0xbfe0d2, kind: 'glass', wear: own.alive ? 0 : 0.7, ghost: true });
-      if (b.random() < 0.6) { const from = b.between(0.1, 0.5), wide = b.between(0.025, 0.06), v0 = b.between(0.12, 0.35), v1 = b.between(0.6, 0.9); b.sheet((u, v) => form(Math.min(0.95, from + wide * u + 0.3 * v), lerp(v0, v1, v), 0.008), 1, 2, 0.002, { color: 0xa9cdc6, kind: 'plain', ghost: true, fine: true }); }
+      clear();
+      if (b.random() < 0.6) { const from = b.between(0.1, 0.5), wide = b.between(0.025, 0.06), v0 = b.between(0.12, 0.35), v1 = b.between(0.6, 0.9); b.sheet((u, v) => form(Math.min(0.95, from + wide * u + 0.3 * v), lerp(v0, v1, v), 0.008), 1, 2, 0.002, { color: 0xd4ebee, kind: 'plain', ghost: true, fine: true }); }
       continue;
     }
-    if (kind === 'wash') { b.sheet(form, 2, 2, 0.01, { color: own.alive ? (roll < 0.29 ? 0xe6ead6 : 0xd3dfc8) : tinted(b, 0xc9b48c, 0.08), kind: 'plain', ghost: true }); continue; }
+    // Lime put on with a brush against the noon: it stops where the arm did, and each stroke has its own thickness.
+    if (kind === 'wash') {
+      const o = b.random() * 9, lime = own.alive ? (roll < 0.29 ? 0xe6ead6 : 0xd3dfc8) : tinted(b, 0xc9b48c, 0.08), up = b.random() < 0.65, edge = (u: number) => b.far ? 0 : 0.11 + 0.07 * Math.sin(u * 5 + o) + 0.035 * Math.sin(u * 13 + o * 3); clear();
+      pane(b, (u, v) => form(0.03 + u * 0.94, up ? lerp(edge(u), 0.98, v) : lerp(0.02, 1 - edge(u), v), 0.012), 8, 1, 0.004, { color: lime, kind: 'plain', ghost: true }, (u, v) => mix(lime, 0xa9c4b4, Math.max(0, 0.32 * Math.sin(u * 31 + o) + 0.22 * Math.sin(u * 13 + v * 2 + o * 2)))); continue;
+    }
     const low = split(SEA[Math.floor(b.random() * 4)]), a = b.between(0.2, 0.9), wide = b.between(0.12, 0.3);
-    b.sheet(form, 2, 3, 0.01, { color: SEA[0], kind: 'glass', wear: 0.04, glow: warm ? 0.5 : 0, ghost: true }, undefined, (u, v) => { const band = Math.max(0, 1 - Math.abs(u * 0.6 + v * 0.7 - a) / wide), dust = Math.max(0, 0.22 - v) * 1.8, to = (c: number, l: number, d: number) => Math.round((c + (l - c) * band * 0.75) * (1 - dust) + d * dust); return (to(low[0], 0xdc, 0xc8) << 16) | (to(low[1], 0xf0, 0xac) << 8) | to(low[2], 0xea, 0x80); });
+    pane(b, form, 2, 3, 0.01, { color: SEA[0], kind: 'glass', wear: 0.04, glow: warm ? 0.5 : 0, ghost: true }, (u, v) => { const band = Math.max(0, 1 - Math.abs(u * 0.6 + v * 0.7 - a) / wide), dust = Math.max(0, 0.22 - v) * 1.8, to = (c: number, l: number, d: number) => Math.round((c + (l - c) * band * 0.75) * (1 - dust) + d * dust); return (to(low[0], 0xdc, 0xc8) << 16) | (to(low[1], 0xf0, 0xac) << 8) | to(low[2], 0xea, 0x80); });
   }
+}
+/** What the leaves of the small ones make behind a pane: one fresh green line, a hand or two high. Along x, at y = 0. */
+export function greens(b: Builder, long: number, h: number, alive: boolean, deep = 0.26): void {
+  if (!alive) return; const many = Math.round(long * (b.far ? 6 : 19)); for (let k = 0; k < many; k++) { const x = ((k + b.random()) / many - 0.5) * long, tall = h * b.between(0.6, 1.15) * (0.8 + 0.25 * Math.sin(x * 3.1)), c = b.pick([0x5f8f3c, 0x7fae45, 0x4c7d3a, 0x9cc254]); b.blade([x, 0, b.between(-0.5, 0.5) * deep], b.random() * TAU, b.between(0.75, 1.35), tall, tall * b.between(0.3, 0.5), b.between(0.4, 1.1), c, mix(c, 0xcfe07a, 0.45), 2); }
 }
 /** `n` equal parts between two values. */
 export const cuts = (a: number, z: number, n: number): number[] => Array.from({ length: n + 1 }, (_, k) => lerp(a, z, k / n));
