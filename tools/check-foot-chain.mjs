@@ -299,7 +299,7 @@ async function fight(index) {
   marks.push(`${dodged} esquives, ${lost.toFixed(1)} compartiments perdus`);
   const n = await read(), side = n.x < ax ? -1 : 1;
   // Around the trough, by the side he came from.
-  if (side > 0) { await walk(ax + 3.6, az - 4.6, { near: 1.2, limit: 5000 }); await walk(ax - 2.4, az - 4.8, { near: 1.2, limit: 5000 }); } else if (n.z < az - 3) await walk(ax - 4.6, az - 1, { near: 1.2 });
+  if (side > 0) { await walk(ax + 3.6, az - 4.6, { near: 1.2, limit: 5000 }); await walk(ax - 2.4, az - 4.8, { near: 1.2, limit: 5000 }); } else await walk(ax - 5, az + (n.z > az ? 1.6 : -1), { near: 1.2, limit: 6000 });
   await walk(ax - 3.6, az - 0.4, { near: 0.8, limit: 6000 });
   need(await until((one) => one.prompt === 'Rouvrir la pompe', 2500), 'la pompe n’est pas proposée'); await tap('KeyE');
   need(await until((one) => one.pump, 1500), 'la pompe ne s’ouvre pas'); mark('pompe rouverte'); await wait(3600);
@@ -342,7 +342,7 @@ try {
     await free().catch(() => {});
   }
   times.sort((a, b) => a - b);
-  console.log(`${times.length} réussis sur ${tries}${aside ? ` (${aside} écartés : machine figée)` : ''}` + (times.length ? `, de ${times[0].toFixed(1)} à ${times[times.length - 1].toFixed(1)} s` : ''));
+  console.log(`${times.length} réussis sur ${tries}${aside ? ` (${aside} autres écartés : ratés dans les 4 s après une image ou une main figée)` : ''}` + (times.length ? `, de ${times[0].toFixed(1)} à ${times[times.length - 1].toFixed(1)} s` : ''));
   if (errors.length) { failed++; console.log('erreurs de la page :', errors.length, errors[0]); }
 } finally { await browser.close(); await server?.close(); if (server) await rm(cacheDir, { recursive: true, force: true }).catch(() => {}); }
 process.exit(failed ? 1 : 0);

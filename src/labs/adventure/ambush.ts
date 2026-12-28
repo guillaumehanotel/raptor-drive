@@ -49,7 +49,7 @@ export class Ambush {
   constructor(private readonly stage: Stage, private readonly kit: Kit) {
     const { things, foes } = kit;
     things.add('powder', local(-2.6, 0.02, -4.2)); things.add('powder', local(3.4, 0.02, 3.6));
-    things.add('crate', local(-4, 0.02, -8.4), 0.4); things.add('jar', local(1.8, 0.02, -9.2)); things.add('jar', local(-5.6, 0.02, -8)); things.add('barrel', local(6.8, 0.02, -6.4)); things.add('tyre', local(-1, 0.02, -9.6));
+    things.add('crate', local(-4, 0.02, -8.4), 0.4); things.add('jar', local(1.8, 0.02, -9.2)); things.add('jar', local(-5.6, 0.02, -8)); things.add('barrel', local(6.8, 0.02, -6.4)); things.add('tyre', local(5.6, 0.02, -8.6));
     this.load = hungLoad(kit, { from: local(HOIST.x - 0.7, HOIST.top - 0.15, HOIST.z), long: 1.9, half: 0.85 });
     awning(stage, { at: local(-6.6, 2.45, 2.8), w: 3.2, d: 3, heading: 0, tilt: 0.24, colors: ['#e0a03a', '#a63c29'] });
     foes!.add('leek', local(1.9, 0, 2.7), { heading: Math.PI, hits: 4 });

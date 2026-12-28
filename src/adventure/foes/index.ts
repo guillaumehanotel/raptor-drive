@@ -64,7 +64,7 @@ export class Creature implements Game {
     this.body = new Body(blueprint);
     this.body.root.scale.setScalar(size);
   }
-  get menace(): number { return this.mood === 'windup' ? 1 : this.mood === 'chase' || this.mood === 'recover' ? 0.5 : this.mood === 'stunned' || this.mood === 'stagger' ? 0.4 : 0.2; }
+  get menace(): number { return this.mood === 'windup' ? 1 : this.mood === 'chase' || this.mood === 'recover' ? 0.5 : this.mood === 'stunned' || this.mood === 'stagger' || this.mood === 'notice' ? 0.4 : 0.2; }
   ready(): boolean { return this.mood !== 'down'; }
   struck(way: THREE.Vector3, point: THREE.Vector3, last: boolean): 'down' | 'hurt' | null { return this.foes.hurt(this, 1, way, last ? 9 : 6, 'bullet', point); }
 }
