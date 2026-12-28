@@ -7,8 +7,9 @@ import type { Person } from '../folk/crowd';
 import type { Thing, Who } from '../folk/species';
 import type { Renewal } from '../labs/contract';
 import { Model } from '../architecture/model';
+import { paced } from '../architecture/pace';
 import { Ensemble, fetchModel, type Part } from '../quarter/ensemble';
-import { reveal, unveil, type Reveal } from './reveal';
+import { reveal, start, unveil, type Reveal } from './reveal';
 import { along, CANAL, CANAL_LONG, lane, local, PLACE, RADIUS, shape, world, type Site } from './site';
 import { STAGES } from './life';
 import { RISE, STEPS, run } from './works';
@@ -92,11 +93,21 @@ export class Village extends Ensemble {
     ]);
     if (this.over) return;
     this.wetten(this.named.get('canal'));
+    for (let k = 0; k < STAGES.length; k++) await paced(() => { const part = this.named.get(`life-${k}`); if (part) this.reveals[k] = reveal(part.far, this.corners[k].mood); });
+    if (this.over) return;
     this.populate();
     this.loaded = true;
     this.dress(this.shown, true);
+    // Those who only come with the water are sculpted now, not in the image where they walk in.
+    await this.crowd.prepare();
   }
   private over = false;
+  private readonly reveals: Reveal[] = [];
+  /** What is drawn for the first time in the middle of the game is made ready before it. */
+  warm(renderer: THREE.WebGLRenderer, camera: THREE.Camera, scene: THREE.Scene): void {
+    const one = this.reveals[0]; renderer.compile(this.group, camera, scene);
+    if (one?.meshes[0]) renderer.compile(new THREE.Mesh(one.meshes[0].geometry, one.wall), camera, scene);
+  }
   /** Rocks were sculpted for a land that goes on level: they go down with the real one. */
   private bed(part: Part | null): void {
     if (!part) return;
@@ -175,7 +186,7 @@ export class Village extends Ensemble {
       const part = this.named.get(`life-${k}`); if (!part || shown.state < 3) return;
       const own = this.dressed.get(part)!, since = this.age - 0.9 - k * 1.5;
       if (since < 0) { part.group.visible = false; return; }
-      if (!part.group.visible) { part.group.visible = true; if (since < 6) own.tool = reveal(part.far, corners[k].mood); }
+      if (!part.group.visible) { part.group.visible = true; if (since < 6) { const ready = this.reveals[k]; if (ready) own.tool = start(ready); } }
       if (own.tool) { unveil(own.tool, since); if (since > 7) { own.tool = null; own.painted = -1; } }
     });
     // Whatever has been drawn since the last time takes the lamps of its corner.
@@ -198,14 +209,14 @@ export class Village extends Ensemble {
   /** The light under the roofs, on another thread. The lamps of all three looks are in it: each corner has its own switch. */
   light(): Promise<void> {
     return this.lit = this.lit.then(async () => {
-      const position: number[] = [], index: number[] = [], lamps: Lamp[] = [], v = new THREE.Vector3(), bright = this.shown.state === 3;
-      for (const [part] of this.dressed) {
-        const life = part.name.includes('life-'); if (!this.lightable(part.name) || (life && !bright)) continue;
-        const { solid, lamps: own } = part.far.builder, first = position.length / 3, p = solid.position; part.group.updateMatrixWorld(true);
-        for (let k = 0; k < p.length; k += 3) { v.set(p[k], p[k + 1], p[k + 2]).applyMatrix4(part.group.matrixWorld); position.push(v.x, v.y, v.z); }
-        for (let k = 0; k < solid.index.length; k++) index.push(first + solid.index[k]);
-        for (const { at, reach, level } of own) lamps.push({ at: at.clone().applyMatrix4(part.group.matrixWorld), reach, level });
-      }
+      const bright = this.shown.state === 3, shown = [...this.dressed.keys()].filter((part) => this.lightable(part.name) && (bright || !part.name.includes('life-'))), sum = (of: (part: Part) => number) => shown.reduce((all, part) => all + of(part), 0);
+      const position = new Float32Array(sum((part) => part.far.builder.solid.position.length)), index = new Uint32Array(sum((part) => part.far.builder.solid.index.length)), lamps: Lamp[] = []; let points = 0, faces = 0;
+      for (const part of shown) await paced(() => {
+        const { solid: { position: p, index: own }, lamps: lit } = part.far.builder, first = points / 3; part.group.updateMatrixWorld(true); const m = part.group.matrixWorld.elements;
+        for (let k = 0; k < p.length; k += 3) { const x = p[k], y = p[k + 1], z = p[k + 2]; position[points++] = m[0] * x + m[4] * y + m[8] * z + m[12]; position[points++] = m[1] * x + m[5] * y + m[9] * z + m[13]; position[points++] = m[2] * x + m[6] * y + m[10] * z + m[14]; }
+        for (let k = 0; k < own.length; k++) index[faces++] = first + own[k];
+        for (const { at, reach, level } of lit) lamps.push({ at: at.clone().applyMatrix4(part.group.matrixWorld), reach, level });
+      });
       if (position.length) await this.mood.bake(position, index, lamps, (x, z) => this.land(x, z), 0.3);
     });
   }

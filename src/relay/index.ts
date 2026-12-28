@@ -150,6 +150,8 @@ export class Relay implements Part {
   async bake(): Promise<void> {
     await Promise.all([this.village.load(), this.bucket.load()]);
     if (!this.village.loaded) return;
+    const { renderer, camera, scene } = this.arena;
+    this.village.warm(renderer, camera, scene); renderer.compile(this.stream.mesh, camera, scene);
     this.dress(true);
     await this.village.light();
   }

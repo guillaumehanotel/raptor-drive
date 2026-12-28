@@ -3,7 +3,7 @@ import { wallMaterial, type Mood } from '../architecture/material';
 import type { Model } from '../architecture/model';
 
 /** Things that arrive one by one: what stands rises from its foot, what hangs comes down from its cord. */
-export interface Reveal { wall: THREE.Material; age: { value: number } }
+export interface Reveal { wall: THREE.Material; age: { value: number }; meshes: THREE.Mesh[] }
 /** s: over which they all come. */
 const SPREAD = 3.6;
 
@@ -22,7 +22,7 @@ function anchors(geometry: THREE.BufferGeometry, index: ArrayLike<number>): void
   for (let k = 0; k < n; k++) { const root = top(find(k)), [x0, y0, z0, x1, y1, z1] = whole.get(root)!, hung = y0 > 0.9; anchor[k * 4] = (x0 + x1) / 2; anchor[k * 4 + 1] = hung ? y1 : y0; anchor[k * 4 + 2] = (z0 + z1) / 2; anchor[k * 4 + 3] = (Math.sin(root * 12.9898) * 43758.5453 % 1 + 1) % 1; }
   geometry.setAttribute('anchor', new THREE.BufferAttribute(anchor, 4));
 }
-/** The walls of a model, held back; `unveil` lets them come. */
+/** Finds the things of a model, under a loading: `start` holds them back, `unveil` lets them come. */
 export function reveal(model: Model, mood: Mood): Reveal {
   const age = { value: 0 }, wall = wallMaterial(mood), before = wall.onBeforeCompile;
   wall.onBeforeCompile = (shader, renderer) => {
@@ -32,14 +32,15 @@ export function reveal(model: Model, mood: Mood): Reveal {
       transformed = anchor.xyz + (transformed - anchor.xyz) * vec3(mix(came, 1.0, 0.25 * step(0.01, came)), came, mix(came, 1.0, 0.25 * step(0.01, came)));`);
   };
   wall.customProgramCacheKey = () => 'relay-reveal';
-  const from = (model.builder as { solid: { index: ArrayLike<number> } }).solid.index, done = new Set<THREE.BufferAttribute | THREE.InterleavedBufferAttribute>();
+  const meshes: THREE.Mesh[] = [], from = (model.builder as { solid: { index: ArrayLike<number> } }).solid.index, done = new Set<THREE.BufferAttribute | THREE.InterleavedBufferAttribute>();
   let anchor: THREE.BufferAttribute | THREE.InterleavedBufferAttribute | null = null;
   model.group.traverse((o) => {
     if (!(o instanceof THREE.Mesh) || !(o.material as THREE.MeshStandardMaterial).isMeshStandardMaterial) return;
     const at = o.geometry.attributes.position; if (at.count * 3 !== (model.builder as { solid: { position: ArrayLike<number> } }).solid.position.length) return; // the sharp one waits for the end
     if (!done.has(at)) { done.add(at); anchors(o.geometry, from); anchor = o.geometry.attributes.anchor; } else o.geometry.setAttribute('anchor', anchor!);
-    o.material = wall;
+    meshes.push(o);
   });
-  return { wall, age };
+  return { wall, age, meshes };
 }
 export const unveil = (one: Reveal, age: number): void => { one.age.value = age; };
+export const start = (one: Reveal): Reveal => { one.age.value = 0; for (const mesh of one.meshes) mesh.material = one.wall; return one; };

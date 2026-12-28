@@ -45,6 +45,17 @@ const DRIFTS = [
   [-3.2, 4.6, 3.4, 2.2, 1.0, 0.3], [3.4, 3.8, 3, 1.9, 0.85, -0.2], [-10.5, -4.6, 4.2, 1.8, 1.05, 0.1], [-16.5, -4, 3, 2.6, 1.3, 0.8], [15.4, -2.4, 3.2, 2.6, 1.55, 0.7], [23.6, -2.6, 3.6, 1.7, 0.8, -0.2],
   [27, -5, 3.4, 4.6, 1.9, 0.2], [0.5, -6, 5, 3, 0.9, 0.5], [-28, -6.5, 4.4, 2.4, 1.2, 0.1], [-2, -19, 5, 3, 1.3, -0.3], [20, 5, 4.6, 2.4, 0.7, 0.2], [-24, 12, 5, 2, 0.5, 0.4], [6, 13, 6, 1.8, 0.55, -0.1],
 ];
+// m from each point of a square of the land to the canal: worked out once, the land asks for it thousands of times each time the sand goes down.
+const FINE = 0.5, WIDE = Math.ceil((RADIUS * 2) / FINE) + 3;
+let gaps: Float32Array | null = null;
+/** m to the middle of the canal: exact where its walls are, smooth further. */
+export function brink(u: number, v: number): number {
+  if (!gaps) { gaps = new Float32Array(WIDE * WIDE); for (let j = 0; j < WIDE; j++) for (let i = 0; i < WIDE; i++) gaps[j * WIDE + i] = along(CANAL, i * FINE - RADIUS, j * FINE - RADIUS)[0]; }
+  const a = Math.min(WIDE - 1.001, Math.max(0, (u + RADIUS) / FINE)), b = Math.min(WIDE - 1.001, Math.max(0, (v + RADIUS) / FINE)), i = Math.floor(a), j = Math.floor(b), p = a - i, q = b - j, k = j * WIDE + i;
+  const gap = (gaps[k] * (1 - p) + gaps[k + 1] * p) * (1 - q) + (gaps[k + WIDE] * (1 - p) + gaps[k + WIDE + 1] * p) * q;
+  return gap < 2.4 ? along(CANAL, u, v)[0] : gap;
+}
+
 type Bank = readonly [x: number, z: number, yaw: number, w: number, d: number, h: number];
 /** Sand against the walls: sculpted by yard.ts, over a land that rises with it, so that nobody wades through. Its back at x, z; `d` m along `yaw`. */
 export const BANKS: readonly Bank[] = [
@@ -78,7 +89,7 @@ export function shape(site: Site, x: number, z: number, base: number, sand: numb
   if (far > RADIUS) return base;
   const flat = 1 - smoothstep(RADIUS * 0.62, RADIUS, far);
   let y = 0.045 * Math.sin(u * 0.4 + v * 0.13) * Math.sin(v * 0.31);
-  const [gap] = along(CANAL, u, v);
+  const gap = brink(u, v);
   if (sand > 0) for (const [dx, dz, w, d, h, turn] of DRIFTS) {
     const a = u - dx, b = v - dz, p = (a * Math.cos(turn) + b * Math.sin(turn)) / w, q = (b * Math.cos(turn) - a * Math.sin(turn)) / d, r = p * p + q * q;
     if (r < 1) y += h * sand * (1 - r) ** 2 * (1 + 0.25 * p);
@@ -112,6 +123,8 @@ export function moss(site: Site, x: number, z: number, sand: number): [number, n
   if (sand > 0.95) return null;
   const [u, v] = local(site, x, z);
   if (Math.hypot(u, v) > RADIUS) return null;
-  const [gap] = along(CANAL, u, v), share = (1 - sand) * smoothstep(7.5, 1.8, gap + 1.2 * Math.sin(u * 0.9) * Math.sin(v * 0.7)) * 0.8;
+  const gap = brink(u, v);
+  if (gap > 9) return null;
+  const share = (1 - sand) * smoothstep(7.5, 1.8, gap + 1.2 * Math.sin(u * 0.9) * Math.sin(v * 0.7)) * 0.8;
   return share < 0.02 ? null : [0.13, 0.15, 0.045, share];
 }
