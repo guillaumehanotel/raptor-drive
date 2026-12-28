@@ -978,6 +978,8 @@ Décors, tous Sketchfab, licence [CC BY 4.0](https://creativecommons.org/license
 
 Arbres, buissons, rochers et objets : [Poly Haven](https://polyhaven.com), licence CC0 (aucun crédit exigé).
 
+Matières des villes du mode Aventure (`public/textures/architecture/`, préparées par `tools/build-skins.mjs`) : dalles, briques, bois, toile, métal, éclats d’enduit et sable sont dessinés par le script ; la croûte de l’enduit, la pierre, la falaise et la terre partent de quatre relevés de [Poly Haven](https://polyhaven.com), licence CC0, dont le grain a été repeint : [Sandstone Cracks](https://polyhaven.com/a/sandstone_cracks) (Rob Tuytel), [Rock Face 03](https://polyhaven.com/a/rock_face_03) (Dario Barresi, Rico Cilliers), [Cliff Side](https://polyhaven.com/a/cliff_side) (James Ray Cock, Jenelle van Heerden, Dario Barresi), [Dry Ground Rocks](https://polyhaven.com/a/dry_ground_rocks) (Rob Tuytel).
+
 Véhicules abandonnés, trains, avions, bâtiments et objets des lieux, tous CC0 : [3DAssets.dev](https://3dassets.dev) (**modèles générés par IA** par ce catalogue), [Grab3D](https://grab3d.com), [3D Valley](https://3dvalley.com) (décors du film « Charge » de Blender Studio) et [Poly Haven](https://polyhaven.com). Liste complète, adresses et modifications : [docs/assets-evenements.md](docs/assets-evenements.md).
 
 Voix de la radio, fabriquées par synthèse avec [Piper](https://github.com/OHF-Voice/piper1-gpl) puis filtrées : bulletins avec la voix « siwis », entraînée sur [The SIWIS French Speech Synthesis Database](https://datashare.is.ed.ac.uk/handle/10283/2353) (Université d'Édimbourg), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), crédit affiché dans le jeu ; appels avec la voix « gilles », CC0.

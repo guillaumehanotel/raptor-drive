@@ -1,8 +1,10 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import { Mood, plantMaterial, wallMaterial } from './material';
-import type { Builder } from './mesh';
+import { KIND, type Builder } from './mesh';
+import { grainOf } from './skins';
 
+const GRAINED = [KIND.wood, KIND.straw];
 const bytes = (list: number[]) => Uint8Array.from(list, (v) => Math.max(0, Math.min(255, Math.round(v * 255))));
 function geometry(channel: Builder['solid']): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
@@ -11,6 +13,7 @@ function geometry(channel: Builder['solid']): THREE.BufferGeometry {
   g.setAttribute('tint', new THREE.BufferAttribute(bytes(channel.tint), 4, true));
   g.setAttribute('traits', new THREE.BufferAttribute(bytes(channel.traits), 4, true));
   g.setAttribute('cavity', new THREE.BufferAttribute(bytes(channel.cavity), 1, true));
+  if (!channel.root.length) g.setAttribute('grain', new THREE.BufferAttribute(grainOf(channel.position, channel.traits, channel.index, channel.marks, GRAINED), 4, true));
   if (channel.root.length) g.setAttribute('root', new THREE.BufferAttribute(Float32Array.from(channel.root), 4));
   g.setIndex(channel.count > 65535 ? new THREE.BufferAttribute(Uint32Array.from(channel.index), 1) : new THREE.BufferAttribute(Uint16Array.from(channel.index), 1));
   g.computeBoundingSphere();

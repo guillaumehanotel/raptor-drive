@@ -4,6 +4,7 @@ import { dimSun } from '../ground';
 import { linkSky } from '../sky';
 import { BREEZE } from '../wind';
 import { type Lamp } from './mesh';
+import { SKINS, SKIN_GLSL, loadSkins } from './skins';
 import type { VolumeOrder } from './volume';
 
 /** What a place is going through: shared by its walls, its plants and its lamps, and changed at any moment for nothing. */
@@ -27,8 +28,10 @@ export class Mood {
     /** Where the water comes from, x and z, and over how many metres the growth is late. */
     uSpring: { value: new THREE.Vector3(0, 0, 1e6) },
     uClock: { value: 0 },
+    /** Green and damp at the foot of the walls and in the joints, 0..1: near the water. */
+    uMoss: { value: 0.15 },
   };
-  set(values: Partial<Record<'uGrime' | 'uSandy' | 'uPower' | 'uGrow' | 'uLife', number>>): this { for (const [key, value] of Object.entries(values)) (this.uniforms as unknown as Record<string, { value: number }>)[key].value = value!; return this; }
+  set(values: Partial<Record<'uGrime' | 'uSandy' | 'uPower' | 'uGrow' | 'uLife' | 'uMoss', number>>): this { for (const [key, value] of Object.entries(values)) (this.uniforms as unknown as Record<string, { value: number }>)[key].value = value!; return this; }
 
   /** Works the volume out on another thread. `ground`: height of the land, whose foot it darkens too. */
   async bake(position: ArrayLike<number>, index: ArrayLike<number>, lamps: Lamp[], ground?: (x: number, z: number) => number, wanted = 0.4): Promise<void> {
@@ -43,6 +46,7 @@ export class Mood {
     const order: VolumeOrder = { min: min as [number, number, number], size, cell, position: Float32Array.from(position), index: Uint32Array.from(index), ground: land, lamps: Float32Array.from(lamps.flatMap(({ at, reach, level }) => [at.x, at.y, at.z, reach, level])) };
     const worker = new Worker(new URL('./volume.worker.ts', import.meta.url), { type: 'module' });
     const data = await new Promise<Uint8Array>((done, fail) => { worker.onmessage = (e) => done(e.data); worker.onerror = (e) => fail(new Error(e.message)); worker.postMessage(order, [order.position.buffer, order.index.buffer, order.lamps.buffer, ...(land ? [land.buffer] : [])]); }).finally(() => worker.terminate());
+    await loadSkins(); // whoever waits for the light also waits for the paint
     // Rows run along x, then z, then y: the depth of the texture is the height.
     const texture = new THREE.Data3DTexture(data, nx, nz, ny);
     texture.format = THREE.RGBAFormat;
@@ -114,11 +118,24 @@ function noiseMap(): THREE.DataTexture {
 }
 
 const VARYINGS = 'varying vec4 vTint;\nvarying vec4 vTraits;\nvarying vec3 vPlace;\nvarying vec3 vFacing;\nvarying float vCloud;';
+const OWN = `varying float vCavity;\nvarying vec3 vOwn;\nvarying vec4 vGrain;
+  #ifdef USE_INSTANCING
+  varying mat3 vTurn;
+  #endif`;
 
-function link(shader: THREE.WebGLProgramParametersWithUniforms, mood: Mood): void {
+export function link(shader: THREE.WebGLProgramParametersWithUniforms, mood: Mood): void {
   linkSky(shader);
-  Object.assign(shader.uniforms, CLOUDS, mood.uniforms, { uNoise: { value: noiseMap() } });
+  void loadSkins();
+  Object.assign(shader.uniforms, CLOUDS, SKINS, mood.uniforms, { uNoise: { value: noiseMap() } });
 }
+
+/**
+ * What each kind is drawn with: layer, m covered by the drawing across and along, depth of its relief.
+ * In the order of KIND (mesh.ts): plaster, metal, wood, glass, stone, cloth, lamp, plain, water, brick, paving, copper, terracotta, rock, sand, straw.
+ */
+const DRAWN = `const vec4 DRAWN[16] = vec4[16](
+    vec4(PLASTER, 1.7, 1.7, 0.95), vec4(METAL, 1.1, 1.1, 0.55), vec4(WOOD, 0.62, 1.5, 0.95), vec4(METAL, 2.0, 2.0, 0.12), vec4(STONE, 1.5, 1.5, 0.95), vec4(CLOTH, 0.42, 0.42, 0.6), vec4(PLASTER, 1.0, 1.0, 0.0), vec4(PLASTER, 0.9, 0.9, 0.35),
+    vec4(METAL, 2.0, 2.0, 0.0), vec4(BRICK, 1.42, 1.36, 1.0), vec4(FLAGS, 4.2, 4.2, 1.0), vec4(METAL, 1.3, 1.3, 0.5), vec4(PLASTER, 1.1, 1.1, 0.7), vec4(ROCK, 5.0, 5.0, 1.15), vec4(SAND, 3.0, 3.0, 0.8), vec4(WOOD, 0.2, 0.7, 1.0));`;
 
 /** Walls, metal, wood, glass, cloth: one material, so that a street is one drawing. */
 export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
@@ -126,102 +143,238 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
   material.defines!.LAMPLIT = 1;
   material.onBeforeCompile = (shader) => {
     link(shader, mood);
-    shader.vertexShader = `attribute vec4 tint;\nattribute vec4 traits;\n${VARYINGS}\n${CLOUD_SHADE_GLSL}\n${shader.vertexShader}`.replace('#include <project_vertex>', `#include <project_vertex>
+    shader.vertexShader = `attribute vec4 tint;\nattribute vec4 traits;\nattribute float cavity;\nattribute vec4 grain;\n${VARYINGS}\n${OWN}\n${CLOUD_SHADE_GLSL}\n${shader.vertexShader}`.replace('#include <project_vertex>', `#include <project_vertex>
       vTint = tint;
       vTraits = traits;
+      vCavity = cavity;
+      vOwn = transformed;
+      vGrain = grain;
       mat4 own = modelMatrix;
       #ifdef USE_INSTANCING
         own = modelMatrix * instanceMatrix;
+        vTurn = mat3(own);
       #endif
       vPlace = (own * vec4(transformed, 1.0)).xyz;
-      vFacing = normalize(mat3(own) * objectNormal);
+      vFacing = objectNormal;
       vCloud = cloudShade(vPlace.xz);`);
-    shader.fragmentShader = dimSun(`${VARYINGS}
+    shader.fragmentShader = dimSun(`${VARYINGS}\n${OWN}
       uniform sampler2D uNoise;
       uniform vec3 uSand;
-      uniform float uGrime, uSandy, uClock;
+      uniform mat4 modelMatrix;
+      uniform float uGrime, uSandy, uClock, uMoss, uLife;
       ${VOLUME_GLSL}
+      ${SKIN_GLSL}
+      ${DRAWN}
       ${shader.fragmentShader}`
       .replace('#include <color_fragment>', `
-        vec3 facing = normalize(vFacing);
-        float kind = floor(vTraits.x * 16.0 + 0.5), away = length(vViewPosition), edge = vTraits.z;
-        vec3 paint = pow(vTint.rgb, vec3(2.2));
+        #ifdef USE_INSTANCING
+          mat3 turned = vTurn;
+        #else
+          mat3 turned = mat3(modelMatrix);
+        #endif
+        int kind = int(vTraits.x * 16.0 + 0.5);
+        vec3 flatWay = normalize(vFacing), facing = normalize(turned * flatWay);
+        float away = length(vViewPosition), edge = vTraits.z, piece = floor(vTraits.w * 255.0 + 0.5) / 255.0;
+        float close = 1.0 - smoothstep(48.0, 62.0, away);
+        vec3 paint = pow(vTint.rgb, vec3(2.2)), tone0 = paint;
         float wear = clamp(vTint.a * 0.75 + uGrime * 0.55, 0.0, 1.0);
-        vec3 seen = abs(facing);
-        vec2 flatAt = seen.y > 0.6 ? vPlace.xz : seen.x > seen.z ? vPlace.zy : vPlace.xy;
-        flatAt += vTraits.w * vec2(31.7, 11.3);
-        vec4 broad = texture2D(uNoise, flatAt * 0.031), close = texture2D(uNoise, flatAt * 0.21);
-        // Water runs down the walls: a noise pulled along y.
-        float runs = texture2D(uNoise, vec2(flatAt.x * 0.16, flatAt.y * 0.013)).g;
+        float upright = 1.0 - smoothstep(0.35, 0.7, abs(facing.y)), lum = dot(paint, vec3(0.25, 0.65, 0.1));
         vec4 around = volumeAt(vPlace, facing);
-        float rough = 0.92, metal = 0.0, upright = 1.0 - smoothstep(0.35, 0.7, seen.y);
-        if (kind < 0.5 || abs(kind - 4.0) < 0.5) { // plaster, stone
-          float patchy = smoothstep(0.42, 0.62, broad.r);
-          paint *= 0.86 + 0.2 * broad.g + 0.12 * close.g;
-          paint = mix(paint, paint * vec3(0.86, 0.72, 0.55), patchy * wear * 0.75);
-          // The coat has fallen here and there, on the stone behind it.
-          float bare = smoothstep(0.71 - 0.13 * wear, 0.735 - 0.13 * wear, broad.r * 0.72 + close.g * 0.3) * step(0.22, wear) * (1.0 - step(3.5, kind)) * upright;
-          paint = mix(paint, vec3(0.32, 0.21, 0.14) * (0.7 + 0.6 * close.r), bare * 0.8);
-          float drip = smoothstep(0.52, 0.78, runs) * upright * wear;
-          paint *= mix(vec3(1.0), vec3(0.62, 0.42, 0.29), drip * 0.65);
-          float crack = (1.0 - smoothstep(0.0, 0.2, texture2D(uNoise, flatAt * 0.085).b)) * smoothstep(0.35, 0.8, wear) * smoothstep(0.42, 0.55, broad.g) * (1.0 - smoothstep(30.0, 70.0, away));
-          paint *= 1.0 - 0.55 * crack;
-          paint = mix(paint, paint * 1.28 + 0.03, edge * (0.25 + 0.5 * close.g) * 0.7);
-        } else if (kind < 1.5) { // painted metal
-          float eaten = smoothstep(0.78 - 0.42 * wear, 0.86 - 0.42 * wear, broad.r * 0.5 + close.g * 0.36 + runs * 0.22 + edge * 0.13);
-          vec3 rust = mix(vec3(0.11, 0.035, 0.014), vec3(0.42, 0.15, 0.045), close.r);
-          paint *= 0.84 + 0.3 * close.r;
-          paint = mix(paint, rust, eaten);
-          paint = mix(paint, rust * 1.5, smoothstep(0.55, 0.8, runs) * upright * wear * 0.45);
-          paint = mix(paint, paint * 1.5 + 0.05, edge * 0.35 * (1.0 - eaten));
-          rough = mix(0.42, 0.95, max(eaten, wear * 0.5));
-          metal = 0.25 * (1.0 - eaten);
-        } else if (kind < 2.5) { // wood
-          float grain = texture2D(uNoise, vec2(flatAt.x * 0.9, flatAt.y * 0.055) + vTraits.w).g;
-          paint *= 0.66 + 0.6 * grain;
-          paint = mix(paint, vec3(0.36, 0.29, 0.21) * (0.6 + 0.7 * grain), smoothstep(0.72 - 0.4 * wear, 0.9 - 0.4 * wear, close.g * 0.6 + broad.r * 0.5) * 0.85);
-          rough = 0.86;
-        } else if (kind < 3.5) { // glass
-          rough = mix(0.09, 0.6, smoothstep(0.35, 0.75, broad.r + 0.3 * wear) * wear);
-          paint = mix(paint, uSand * 0.5, 0.4 * wear * smoothstep(0.4, 0.8, broad.r));
-        } else if (abs(kind - 5.0) < 0.5) { // cloth
-          paint *= 0.82 + 0.3 * close.g;
-          paint = mix(paint, vec3(dot(paint, vec3(0.33))) * vec3(1.25, 1.1, 0.9), wear * 0.38);
-        } else if (abs(kind - 8.0) < 0.5) { // water
+        float rough = 0.92, metal = 0.0, shine = 1.0, through = 0.0;
+        // Large and slow: no wall is one colour. The whole street shares it.
+        vec3 broadAt = abs(facing.y) > 0.6 ? vPlace.xzy : vec3(dot(vPlace.xz, vec2(0.8, 0.6) * sign(facing.x + 0.01) + vec2(0.01)), vPlace.y, 0.0);
+        vec4 broad = texture2D(uNoise, broadAt.xy * 0.034);
+        vec3 lean = vec3(0.0);
+        float hollow = 1.0; // light left by the small shapes of the drawing
+
+        if (kind == 8) { // water
           float wave = texture2D(uNoise, vPlace.xz * 0.23 + vec2(uClock * 0.05, uClock * 0.021)).g - texture2D(uNoise, vPlace.xz * 0.31 - vec2(uClock * 0.034, 0.0)).g;
           facing = normalize(facing + vec3(wave, 0.0, wave * 0.7) * 0.55);
           rough = 0.05;
-        }
-        // Splashed at the foot of the walls, and what the wind leaves on top.
-        if (kind < 6.5 && abs(kind - 3.0) > 0.5) {
-          float lying = smoothstep(0.55, 0.95, facing.y) * smoothstep(0.72 - 0.7 * uSandy, 1.0 - 0.6 * uSandy, broad.r * 0.7 + close.g * 0.3 + 0.35 * around.y);
-          paint = mix(paint, uSand * (0.8 + 0.35 * close.g), lying * 0.92);
-          rough = mix(rough, 1.0, lying);
-          metal *= 1.0 - lying;
+        } else if (kind != 6) {
+          vec4 how = DRAWN[kind];
+          bool together = kind == 9 || kind == 10 || kind == 13 || kind == 14; // one drawing goes on from a piece to the next
+          vec2 shift = together ? vec2(0.0) : fract(piece * vec2(37.0, 91.0) + piece);
+          // A stain, a drip: what the water does under a sill, what the street throws at the foot of a wall.
+          float eaves = 0.0, foot = 0.0, runs = 0.0;
+          if (close > 0.0) {
+            spread(vOwn, flatWay, vGrain.w > 0.5 ? normalize(vGrain.xyz) : vec3(0.0, 1.0, 0.0));
+            if (uBaked > 0.0 && upright > 0.0) {
+              eaves = smoothstep(0.05, 0.3, volumeAt(vPlace + vec3(0.0, 0.75, 0.0), facing).x - around.x) * upright;
+              foot = smoothstep(0.06, 0.5, volumeAt(vPlace - vec3(0.0, 0.5, 0.0), facing).x - around.x) * upright;
+            }
+            runs = texture2D(uNoise, vec2(layOne.at.x * 0.31 + piece, layOne.at.y * 0.024)).g;
+          }
+          Skin skin = Skin(vec4(0.5), 0.5, vec3(0.0)), coat = skin;
+          if (close > 0.0) {
+            skin = skinAt(how.x, how.yz, shift);
+            if (kind != 3 && kind != 5 && kind != 7 && kind != 14 && kind != 15) coat = skinAt(COAT, vec2(kind == 1 || kind == 11 ? 1.6 : 3.4), shift.yx);
+            skin.tone = mix(vec4(0.5), skin.tone, close);
+            skin.curve = mix(0.5, skin.curve, close);
+            lean = skin.push * how.w * close;
+          }
+          float value = skin.tone.r * 2.0, warm = skin.tone.g - 0.5, rise = skin.tone.b, crack = 1.0 - coat.tone.g, ridge = max(0.0, skin.curve - 0.5) * 2.0;
+          hollow = mix(0.45, 1.0, smoothstep(0.1, 0.5, skin.curve));
+          float worn = clamp(edge * 1.1 + ridge * 0.5 - 0.1, 0.0, 1.0), deep = 1.0 - vCavity;
+          vec3 drift = mix(vec3(0.95, 1.01, 1.1), vec3(1.05, 0.99, 0.88), clamp(0.5 + warm * 1.7 + (broad.r - 0.5) * 0.9, 0.0, 1.0));
+
+          if (kind == 0) { // lime on adobe
+            paint *= mix(1.0, value, 0.85) * drift * (0.86 + 0.28 * broad.g);
+            // Bleached where the sky sees it, a repair here and there of a slightly other mix.
+            paint = mix(paint, mix(vec3(dot(paint, vec3(0.33))), vec3(1.0, 0.93, 0.8), 0.35) * 1.12, 0.16 * around.z * smoothstep(0.35, 0.75, broad.r));
+            float mend = smoothstep(0.62, 0.64, broad.b * 0.5 + 0.35 * coat.tone.r) * step(0.35, wear);
+            paint *= mix(vec3(1.0), vec3(1.07, 1.03, 0.94), mend);
+            // It holds least at the foot, on the corners and under the coping.
+            float share = wear * (0.02 + 0.2 * foot * foot + 0.3 * edge * edge + 0.1 * eaves + 0.12 * wear * wear) * smoothstep(0.3, 0.62, broad.g + 0.25 * foot) * 1.7;
+            float left = coat.tone.b + (rise - 0.5) * 0.05 - share, over = smoothstep(0.0, 0.007, left);
+            float accent = 1.0 - smoothstep(0.16, 0.27, lum);
+            // An older coat, of the colour somebody liked before.
+            float older = (1.0 - smoothstep(0.0, 0.008, left - 0.05 * wear - 0.05 * coat.tone.r * wear)) * step(0.4, coat.tone.r) * step(0.2, wear) * over;
+            vec3 before = piece < 0.35 ? vec3(0.32, 0.47, 0.4) : piece < 0.7 ? vec3(0.76, 0.42, 0.24) : vec3(0.72, 0.56, 0.36);
+            paint = mix(paint, mix(before, tone0, 0.35) * value, older * 0.75);
+            lean += coat.push * (0.5 * (1.0 - smoothstep(0.0, 0.03, left)) * over + 0.25 * older * (1.0 - smoothstep(0.0, 0.03, left - 0.08 * wear))) * close;
+            // The broken edge shows how thick it is: a light lip above, a line of shade below.
+            paint = mix(paint, mix(tone0, vec3(0.86, 0.74, 0.55), 0.6) * 1.06, over * (1.0 - smoothstep(0.004, 0.016, left)) * step(0.001, share) * 0.8);
+            if (over < 1.0) {
+              Skin brick = skinAt(BRICK, vec2(1.42, 1.36), vec2(0.0));
+              float smear = smoothstep(0.35, 0.6, coat.tone.a + 0.2 * (brick.tone.b - 0.5));
+              vec3 under = mix(mix(vec3(0.55, 0.34, 0.2), vec3(0.47, 0.155, 0.075), smoothstep(0.3, 0.6, brick.tone.a)), vec3(0.5, 0.2, 0.105), smear * 0.65) * brick.tone.r * 2.0 * mix(vec3(0.96, 0.98, 1.05), vec3(1.06, 0.98, 0.86), brick.tone.g);
+              under = mix(under, vec3(0.74, 0.57, 0.38) * value, accent);
+              float shade = smoothstep(-0.035, 0.0, left) * 0.55;
+              paint = mix(under * (1.0 - shade), paint, over);
+              lean = mix(brick.push * mix(1.0, 0.4, max(smear, accent)), lean, over);
+              hollow = mix(mix(0.5, 1.0, smoothstep(0.1, 0.5, brick.curve)), hollow, over);
+            }
+            paint *= 1.0 - 0.5 * crack * smoothstep(0.2, 0.7, wear) * over;
+            paint = mix(paint, paint * 1.22 + 0.02, worn * 0.4 * over);
+          } else if (kind == 1 || kind == 11) { // paint on cast iron; copper left to the rain
+            bool copper = kind == 11;
+            paint *= mix(1.0, value, 0.9) * mix(vec3(1.0), drift, 0.7) * (0.88 + 0.24 * broad.g);
+            if (copper) paint = mix(paint, mix(paint * vec3(0.55, 0.62, 0.6), paint * vec3(1.25, 1.18, 1.12) + 0.02, smoothstep(0.15, 0.85, coat.tone.r)), 0.8);
+            float field = mix(coat.tone.a, coat.tone.b, 0.45) + (rise - 0.5) * 0.1;
+            float share = wear * (0.13 + 0.25 * wear) + (0.12 + 0.55 * wear) * worn * worn + deep * (0.1 + 0.25 * wear) + 0.1 * eaves * wear;
+            float left = field - share, over = smoothstep(0.0, 0.012, left);
+            vec3 rust = copper ? mix(vec3(0.09, 0.035, 0.018), vec3(0.34, 0.14, 0.05), coat.tone.r) : mix(vec3(0.075, 0.03, 0.02), mix(vec3(0.36, 0.115, 0.035), vec3(0.2, 0.07, 0.035), coat.tone.r), smoothstep(0.1, 0.7, rise));
+            rust *= value;
+            // It bleeds down from every chip.
+            float bleed = smoothstep(0.5, 0.78, runs) * upright * (0.15 + wear) * (1.0 - smoothstep(0.0, 0.35, left));
+            paint = mix(paint, rust * 1.3, bleed * (copper ? 0.75 : 0.5));
+            paint = mix(paint, paint * 1.3 + 0.03, over * (1.0 - smoothstep(0.01, 0.045, left)) * 0.6);
+            paint = mix(paint, paint * 1.35 + 0.03, worn * 0.35 * over);
+            paint = mix(rust * (1.0 - 0.4 * smoothstep(-0.05, 0.0, left)), paint, over);
+            lean += coat.push * 0.3 * over * (1.0 - smoothstep(0.0, 0.05, left)) * close;
+            rough = mix(0.95, copper ? 0.62 : 0.44, over) + 0.15 * wear + 0.12 * (0.5 - rise);
+            metal = (copper ? 0.12 : 0.2) * over;
+          } else if (kind == 2 || kind == 15) { // boards; straw
+            bool board = kind == 2;
+            float sat = 1.0 - min(paint.r, min(paint.g, paint.b)) / max(max(paint.r, paint.g), max(paint.b, 0.01));
+            // Brown is the wood itself; any other colour is a coat on it, which leaves the raised grain first.
+            float coated = board ? 1.0 - smoothstep(0.0, 0.1, paint.r - max(paint.g, paint.b) * 1.35) * smoothstep(0.14, 0.03, abs(paint.g - paint.r * 0.42)) : 0.0;
+            coated = max(coated, board ? smoothstep(0.42, 0.6, paint.r) + smoothstep(0.32, 0.18, paint.g / max(paint.r, 0.01)) : 0.0);
+            coated = clamp(coated, 0.0, 1.0);
+            vec3 bare = vec3(0.3, 0.145, 0.065);
+            float loss = smoothstep(-0.05, 0.1, wear * 0.62 + worn * 0.55 + 0.2 * foot - 0.2 - mix(coat.tone.a, 1.0 - rise, 0.35) * 0.75) * coated;
+            float grain = mix(mix(0.72, 1.32, skin.tone.r) , mix(0.35, 1.75, skin.tone.r), max(1.0 - coated, loss));
+            paint = mix(paint, bare * (0.8 + 0.5 * piece), loss);
+            paint *= grain * (0.84 + 0.32 * fract(piece * 7.0)) * mix(vec3(0.93, 1.0, 1.08), vec3(1.07, 0.99, 0.88), clamp(0.5 + warm * 1.6 + fract(piece * 13.0) - 0.5, 0.0, 1.0));
+            // Years of sun turn it to silver, from the top.
+            float silver = clamp(wear * 0.75 + 0.3 * smoothstep(0.3, 0.9, facing.y), 0.0, 1.0) * around.z * smoothstep(0.25, 0.8, broad.r + 0.3 * rise) * max(1.0 - coated, loss);
+            paint = mix(paint, vec3(0.4, 0.31, 0.22) * grain, silver * 0.6);
+            paint = mix(paint, paint * 1.45 + vec3(0.05, 0.032, 0.016), worn * 0.6 * smoothstep(0.2, 0.7, rise));
+            rough = 0.84;
+          } else if (kind == 3) { // glass
+            float dirt = smoothstep(0.35, 0.75, broad.r * 0.6 + 0.4 * runs + 0.3 * wear) * (0.25 + wear);
+            rough = mix(0.09, 0.6, dirt);
+            paint = mix(paint, uSand * 0.5, 0.5 * dirt);
+          } else if (kind == 5) { // cloth
+            paint *= mix(1.0, value, 0.9) * mix(vec3(1.0), drift, 0.5) * (0.85 + 0.3 * broad.g);
+            float faded = wear * (0.25 + 0.4 * around.z) * (0.5 + broad.r);
+            paint = mix(paint, mix(vec3(dot(paint, vec3(0.33))), paint, 0.55) * vec3(1.22, 1.12, 0.98) + 0.02, faded);
+            paint = mix(paint, paint * vec3(0.55, 0.45, 0.42), smoothstep(0.55, 0.8, runs) * wear * 0.4);
+            hollow = mix(1.0, hollow, 0.6);
+            through = 0.55;
+          } else if (kind == 9 || kind == 10) { // courses of brick; flagstones
+            float body = kind == 9 ? smoothstep(0.25, 0.6, skin.tone.a) : smoothstep(0.05, 0.22, skin.tone.a), own = kind == 9 ? 0.5 : skin.tone.a;
+            vec3 stoneTone = paint * mix(1.0, value, kind == 9 ? 1.0 : 1.15) * mix(vec3(0.9, 0.98, 1.13), vec3(1.1, 0.99, 0.84), clamp(0.5 + warm * 1.35 + (broad.r - 0.5) * 0.6, 0.0, 1.0)) * (0.86 + 0.28 * broad.g);
+            stoneTone = mix(stoneTone, stoneTone * 1.28 + vec3(0.035, 0.026, 0.016), clamp(worn * 1.1, 0.0, 1.0));
+            // What fills the joints: sand of the street, and a little green where there is water.
+            float filled = smoothstep(0.62, 0.38, broad.r * 0.6 + coat.tone.a * 0.4) * (0.35 + 0.65 * uSandy);
+            vec3 joint = kind == 9 ? mix(vec3(0.5, 0.33, 0.21), paint, 0.2) * value : mix(paint * vec3(0.2, 0.17, 0.17), uSand * 0.62, filled);
+            joint = mix(joint, vec3(0.13, 0.17, 0.04) * (0.6 + coat.tone.a), smoothstep(0.55, 0.75, coat.tone.a * 0.6 + broad.b * 0.4) * clamp(uMoss * 2.2, 0.0, 1.0) * uLife);
+            paint = mix(joint, stoneTone, body);
+            hollow = mix(hollow, 1.0, 0.25);
+            paint *= 1.0 - 0.35 * crack * wear;
+            if (kind == 10) { rough = 0.82 - 0.14 * ridge; lean *= mix(1.0, 0.6, filled * (1.0 - body)); }
+          } else if (kind == 13) { // cliffs
+            paint *= mix(1.0, value, 1.05) * mix(vec3(0.88, 0.94, 1.1), vec3(1.1, 1.0, 0.86), clamp(0.5 + warm * 1.8 + (broad.r - 0.5) * 0.8, 0.0, 1.0));
+            float bed = texture2D(uNoise, vec2(0.37, vOwn.y * 0.021 + broad.r * 0.03)).r;
+            paint *= mix(vec3(0.8, 0.72, 0.7), vec3(1.16, 1.12, 1.05), smoothstep(0.35, 0.65, bed));
+            paint = mix(paint, paint * 1.3 + 0.03, worn * 0.7);
+          } else { // stone, terracotta, sand, and all that is small and smooth
+            float much = kind == 7 ? 0.5 : kind == 14 ? 0.8 : 1.0;
+            paint *= mix(1.0, value, much) * mix(vec3(1.0), drift, much) * mix(1.0, 0.86 + 0.28 * broad.g, much);
+            if (kind == 4 || kind == 12) {
+              paint *= 0.88 + 0.24 * fract(piece * 7.0);
+              paint = mix(paint, paint * vec3(0.7, 0.6, 0.56), smoothstep(0.55, 0.85, coat.tone.r) * (0.12 + 0.35 * wear));
+              float share = (0.05 + 0.6 * wear) * edge * edge + wear * 0.05, left = coat.tone.a - share, over = smoothstep(0.0, 0.03, left);
+              paint = mix(mix(paint * 1.35, kind == 4 ? vec3(0.8, 0.62, 0.42) : vec3(0.62, 0.3, 0.17), 0.45) * value, paint, over);
+              lean += coat.push * 0.35 * over * (1.0 - smoothstep(0.0, 0.08, left)) * close;
+              paint = mix(paint, paint * 1.3 + 0.03, worn * 0.5 * over);
+              paint *= 1.0 - 0.4 * crack * wear;
+            }
+          }
+
+          if (kind != 3) {
+            // Tears of rain under a sill and a coping.
+            float drip = smoothstep(0.42, 0.75, runs) * eaves * (0.25 + 0.75 * wear);
+            paint *= mix(vec3(1.0), vec3(0.6, 0.47, 0.38), drip * 0.7);
+            // The street climbs the walls: dust, then moss where it is damp.
+            float splash = foot * smoothstep(0.75, 0.25, broad.g * 0.35 + coat.tone.r * 0.4 + 0.25 * (1.0 - foot));
+            paint = mix(paint, mix(uSand * vec3(0.78, 0.62, 0.5), paint * vec3(0.72, 0.6, 0.52), 0.45), splash * (0.3 + 0.5 * max(wear, uSandy)));
+            float green = uMoss * uLife * (foot * 0.8 + deep * 0.7 + 0.25 * eaves) * smoothstep(0.35, 0.7, coat.tone.a * 0.6 + broad.b * 0.5);
+            if (kind != 1 && kind != 5) paint = mix(paint, vec3(0.16, 0.19, 0.05) * value, clamp(green, 0.0, 0.8));
+            // Dirt stays in the hollows, and the wind leaves its sand on top.
+            paint = mix(paint, paint * vec3(0.55, 0.42, 0.36), deep * (0.35 + 0.35 * wear));
+            float lying = smoothstep(0.55, 0.95, facing.y) * smoothstep(0.78 - 0.7 * uSandy, 1.06 - 0.6 * uSandy, broad.r * 0.55 + (1.0 - rise) * 0.4 + 0.35 * around.y + 0.2 * deep) * (kind == 7 || kind == 5 ? 0.4 : kind == 14 ? 0.0 : 0.92);
+            paint = mix(paint, uSand * (0.8 + 0.3 * value * 0.5), lying);
+            rough = mix(rough, 1.0, lying);
+            metal *= 1.0 - lying;
+            lean *= 1.0 - 0.7 * lying;
+          }
         }
         diffuseColor.rgb = paint;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(rough, 0.04, 1.0);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metal;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        if (abs(kind - 8.0) < 0.5) normal = normalize((viewMatrix * vec4(facing, 0.0)).xyz);`)
+        vec3 bumped = kind == 8 ? facing : normalize(facing + turned * lean);
+        normal = normalize((viewMatrix * vec4(bumped, 0.0)).xyz);`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         float corner = 1.0 - 0.55 * smoothstep(0.34, 0.85, around.x) - 0.5 * smoothstep(0.22, 0.7, around.y);
-        float open = mix(0.16, 1.0, around.z) * max(0.25, corner);
-        reflectedLight.indirectDiffuse *= open;
-        reflectedLight.indirectSpecular *= around.z * around.z;
-        if (metal > 0.0 || abs(kind - 3.0) < 0.5 || abs(kind - 8.0) < 0.5) { // the sky, in what shines
-          vec3 seenFrom = normalize(vPlace - cameraPosition), mirrored = reflect(seenFrom, facing);
-          float glancing = pow(1.0 - clamp(dot(-seenFrom, facing), 0.0, 1.0), 4.0), much = kind < 1.5 ? metal * 0.45 : 0.16 + 0.84 * glancing;
+        float small = vCavity * mix(0.3, 1.0, vCavity) * hollow, open = mix(0.16, 1.0, around.z) * max(0.25, corner);
+        // Deep in a hollow the light has bounced on the wall itself: darker, and warmer.
+        reflectedLight.indirectDiffuse *= open * mix(vec3(0.34, 0.24, 0.19), vec3(1.0), small);
+        reflectedLight.directDiffuse *= mix(0.55, 1.0, smoothstep(0.0, 0.7, vCavity)) * mix(0.7, 1.0, hollow);
+        reflectedLight.directSpecular *= small;
+        reflectedLight.indirectSpecular *= around.z * around.z * small;
+        if (metal > 0.0 || kind == 3 || kind == 8) { // the sky, in what shines
+          vec3 seenFrom = normalize(vPlace - cameraPosition), mirrored = reflect(seenFrom, bumped);
+          float glancing = pow(1.0 - clamp(dot(-seenFrom, bumped), 0.0, 1.0), 4.0), much = metal > 0.0 ? metal * 0.45 : 0.16 + 0.84 * glancing;
           vec3 sky = mix(uSand * 0.55, vec3(0.42, 0.66, 0.9), smoothstep(-0.08, 0.22, mirrored.y + 0.05 * broad.r));
           reflectedLight.indirectSpecular += irradiance * RECIPROCAL_PI * sky * much * (1.0 - 0.7 * rough) * around.z * 1.6;
         }
-        // What the sunlit street sends back under the arches.
+        #if NUM_DIR_LIGHTS > 0
+        if (through > 0.0) { // the sun goes through a cloth
+          float behind = max(0.0, -dot(normal, directionalLights[0].direction));
+          reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * RECIPROCAL_PI * behind * through * around.z * vCloud;
+        }
+        #endif
+        // What the sunlit street sends back: under the arches, and on the foot of the walls.
         reflectedLight.indirectDiffuse += diffuseColor.rgb * uSand * 0.16 * (1.0 - around.z) * smoothstep(0.4, -0.8, facing.y) * vCloud * (1.0 - uPower);
-        reflectedLight.indirectDiffuse += diffuseColor.rgb * ${LAMP} * around.w * 3.4 * uPower;
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * ${LAMP} * around.w * 3.4 * uPower * mix(0.5, 1.0, small);
         ${LIT}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        float lampGlow = vTraits.y * (abs(kind - 3.0) < 0.5 ? max(0.0, uPower - 0.22) * 1.28 : uPower);
-        if (abs(kind - 3.0) < 0.5) totalEmissiveRadiance += ${LAMP} * lampGlow * (0.55 + 0.5 * broad.r) * 1.1;
+        float lampGlow = vTraits.y * (kind == 3 ? max(0.0, uPower - 0.22) * 1.28 : uPower);
+        if (kind == 3) totalEmissiveRadiance += ${LAMP} * lampGlow * (0.55 + 0.5 * broad.r) * 1.1;
         else totalEmissiveRadiance += (${LAMP} * 1.5 + diffuseColor.rgb * 0.25) * lampGlow;
         if (lampGlow > 0.05) moonlight = 0.0;`), 'vCloud');
   };
