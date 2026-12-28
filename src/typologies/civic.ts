@@ -212,3 +212,32 @@ export function beam(b: Builder, from: P3, to: P3, w: number, h: number, look: L
   const long = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
   b.at(from, Math.atan2(to[0] - from[0], to[2] - from[2]), () => b.at([0, -h / 2, long / 2], 0, () => b.box(w, h, long + 0.02, { ...look, color: tinted(b, look.color, 0.08), bevel: Math.min(0.015, w * 0.14), ghost: true })), -Math.asin((to[1] - from[1]) / long));
 }
+
+// --- Water --------------------------------------------------------------------------------------------------------
+
+export const WET: Look = { color: 0x3fb8bd, kind: 'water', ghost: true, front: true };
+export const BLUE: Look = { color: HUE.water, kind: 'metal', wear: 0.2 };
+/** A jar somebody has carried there, two bands painted on its belly. `dry`: nothing in it. */
+export function urn(b: Builder, h: number, color: number, stripe: number, full = true): void {
+  const r = h * 0.38, sides = 14, clay: Look = { color: tinted(b, color, 0.1), kind: 'terracotta', wear: 0.12 }, paint: Look = { ...clay, color: stripe }, line: P2[] = [[r * 0.6, 0], [r * 0.84, h * 0.18], [r, h * 0.42], [r * 1.0, h * 0.5], [r * 0.95, h * 0.6], [r * 0.9, h * 0.66], [r * 0.66, h * 0.84], [r * 0.62, h * 0.9], [r * 0.76, h], [r * 0.66, h], [r * 0.5, h * 0.88]];
+  b.lathe(line.slice(0, 3), sides, clay); b.lathe(line.slice(2, 4), sides, paint); b.lathe(line.slice(3, 5), sides, clay); b.lathe(line.slice(4, 6), sides, paint); b.lathe(line.slice(5), sides, clay);
+  b.at([0, h * 0.88, 0], 0, () => b.lathe([[r * 0.55, 0], [0, 0]], 10, full ? WET : { color: 0x2a1c16, kind: 'plain', ghost: true }));
+  for (const s of [-1, 1]) if (b.random() < 0.8) b.tube(curve([[s * r * 0.92, h * 0.62, 0], [s * r * 1.32, h * 0.76, 0], [s * r * 0.98, h * 0.93, 0], [s * r * 0.68, h * 0.92, 0]], 7), h * 0.032, 5, clay);
+}
+/** A round wall of plates or staves between two heights, each with its own paint, none quite flush. */
+export function hoopwall(b: Builder, count: number, r: (y: number) => number, y0: number, y1: number, paint: (k: number) => Look, { rows = 4, lap = 0.02, thick = 0.03 }: { rows?: number; lap?: number; thick?: number } = {}): void {
+  for (let k = 0; k < count; k++) { const out = b.between(0, lap), a0 = (k / count) * TAU, a1 = ((k + 1.04) / count) * TAU, low = b.between(-0.02, 0.02); b.sheet((u, v) => { const a = lerp(a0, a1, u), y = lerp(y0 + low, y1 + low * 0.5, v), q = r(y) + out + 0.012 * u; return [Math.sin(a) * q, y, Math.cos(a) * q]; }, Math.max(2, Math.round(32 / count)), rows, thick, paint(k)); }
+}
+/** An iron strap about y with the heads of its bolts. */
+export function strap(b: Builder, r: number, h: number, look: Look, bolts = 0): void {
+  b.lathe([[r - 0.05, -h / 2], [r + 0.03, -h / 2], [r + 0.04, 0], [r + 0.03, h / 2], [r - 0.05, h / 2]], 32, { ...look, ghost: true });
+  for (let k = 0; k < bolts; k++) { const a = ((k + 0.5) / bolts) * TAU; b.at([Math.sin(a) * (r + 0.03), 0, Math.cos(a) * (r + 0.03)], a, () => b.lathe([[0.034, 0], [0.028, 0.022], [0, 0.03]], 6, { ...look, ghost: true, fine: true }), Math.PI / 2); }
+}
+/** A trough hewn in one stone, along x, its back at z = 0, somebody's elbow worn in its rim. */
+export function basin(b: Builder, w: number, d: number, h: number, look: Look, full = true): void {
+  const inner = box(w - 0.24, 1, d - 0.22, 0.1).at(0, h * 0.4, d / 2);
+  b.clay(carve(0.04, box(w, h + 0.2, d, 0.09).at(0, -0.2, d / 2), inner, box(0.36, 0.09, 0.4, 0.04).at(w * 0.16, h - 0.035, d)).uneven(0.014, 0.35, Math.floor(b.random() * 99), 2), look, { cell: 0.07, error: 0.009, care: 0.5, floor: -0.1, zones: [{ in: inner.grow(0.012), look: { color: full ? 0x6f9184 : 0xb59a78, kind: 'stone', wear: 0.1 } }] });
+  if (full) b.at([0, h - 0.11, d / 2], 0, () => b.slabFlat(w - 0.2, d - 0.18, WET));
+}
+/** Drops one behind the other: a leak that has been there for years. */
+export function leak(b: Builder, at: P3, fall: number): void { for (let y = 0.05, k = 0; y < fall; k++) { b.at([at[0], at[1] - y, at[2]], 0, () => b.lathe([[0, -0.05], [0.016, -0.015], [0.009, 0.02], [0, 0.05]], 5, { color: 0xbfeeea, kind: 'plain', wear: -0.3, ghost: true, fine: true })); y += 0.16 + 0.07 * k; } }
