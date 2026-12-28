@@ -202,7 +202,7 @@ function laid(s: number, off: number): Lay {
   const dry = s > 1.5 && s < 121.6 ? 1 - smoothstep(0.1, 0.2, Math.abs(off - 1.55 - 0.18 * Math.sin(s * 0.17))) : 0;
   const gone = Math.max(dry, 1 - smoothstep(-10.5, -2.5, s + 6 * fbm(off * 0.24 + 3, s * 0.07, 2, 14)), smoothstep(0.42, 0.62, fbm(x * 0.33 + 40, z * 0.33, 2, 21)) * smoothstep(2.4, 3.2, Math.abs(off)));
   const blown = s < 6 ? smoothstep(-26, -12, s) * (0.3 * (1 - smoothstep(-8, 1, s + 4 * wander)) + smoothstep(0.1, 0.32, bed(s, off))) : 0, loose = s < 0 ? 1 - 0.9 * (1 - smoothstep(-26, -8, s)) : 1;
-  return [1 - Math.max(garage * 0.95, gone * 0.9), Math.max(damp, garage * 0.1, oil * 0.5, dry * 0.3), blown + loose * (0.13 + 0.45 * dry + 0.6 * wall * smoothstep(-0.15, 0.35, wander) + 0.45 * Math.max(0, wander)), ruts * (1 - garage) + garage * 0.4];
+  return [1 - Math.max(garage * 0.95, gone * 0.9), Math.max(damp, garage * 0.1, oil * 0.5), blown + loose * (0.13 + 0.45 * dry + 0.6 * wall * smoothstep(-0.15, 0.35, wander) + 0.45 * Math.max(0, wander)), ruts * (1 - garage) + garage * 0.4];
 }
 /** The water of the canal and of its branch, flat between two falls. */
 export function streetWater(b: Builder): void {

@@ -16,7 +16,9 @@ const vertex = `
     // Broader as it comes down, as light does through a gap between two roofs.
     place.xyz += uSun * beam.y * 17.0 + across * beam.x * beam.z * (1.15 - 0.4 * beam.y);
     vBeam = beam;
-    vNear = smoothstep(5.0, 15.0, distance(place.xyz, cameraPosition)) * (1.0 - smoothstep(90.0, 130.0, distance(place.xyz, cameraPosition)));
+    // Seen from the end of the street they stand one behind the other: each gives less as it goes, or they burn it.
+    float away = distance(place.xyz, cameraPosition);
+    vNear = smoothstep(5.0, 15.0, away) * (1.0 - 0.8 * smoothstep(18.0, 60.0, away)) * (1.0 - smoothstep(70.0, 110.0, away));
     gl_Position = projectionMatrix * viewMatrix * place;
     #include <logdepthbuf_vertex>
   }`;
@@ -31,7 +33,7 @@ const fragment = `
     #include <logdepthbuf_fragment>
     float side = abs(vBeam.x), dust = texture2D(uNoise, vec2(vBeam.x * 0.05 + vBeam.w, vBeam.y * 0.11 + uClock * 0.004)).r, streak = texture2D(uNoise, vec2(vBeam.x * 0.13 + vBeam.w * 3.1, vBeam.w)).g;
     float much = (1.0 - smoothstep(0.1, 1.0, side)) * smoothstep(0.0, 0.12, vBeam.y) * (1.0 - smoothstep(0.55, 1.0, vBeam.y)) * (0.45 + 0.75 * dust) * (0.4 + 1.1 * streak);
-    gl_FragColor = vec4(vec3(1.0, 0.72, 0.36) * much * vNear * uShare * 0.07, 1.0);
+    gl_FragColor = vec4(vec3(1.0, 0.72, 0.36) * much * vNear * uShare * 0.075, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
@@ -51,7 +53,7 @@ export function shafts(mood: Mood, list: readonly { at: readonly [number, number
   g.setIndex(index);
   g.computeBoundingSphere();
   g.boundingSphere!.radius += 20;
-  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, uniforms: { uSun: SKY.uSun, uNoise: { value: noiseMap() }, uClock: mood.uniforms.uClock, uShare: share }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }));
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, uniforms: { uSun: SKY.uSun, uNoise: { value: noiseMap() }, uClock: mood.uniforms.uClock, uShare: share }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor }));
   mesh.renderOrder = 4;
   mesh.name = 'shafts';
   return mesh;

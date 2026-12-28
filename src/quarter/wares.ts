@@ -7,6 +7,7 @@ import { cushion, leafHeap, litter, sieve } from './parts-b';
 import { bigJar, child, handcart } from './parts-C';
 import { pottedCactus, suitcase, wateringCan, WOOD } from './parts-d';
 import { footprint, jar, parasol, pile, rug, stool, tool, trestle } from './parts-e';
+import { fbm } from '../noise';
 import { streetLevel } from './plan';
 import { on, spot } from './street';
 
@@ -22,6 +23,8 @@ function hopscotch(b: Builder): void {
   for (let k = 0; k < 14; k++) { const a = (k / 14) * 6.283, c = ((k + 1) / 14) * 6.283; line([Math.cos(a) * 0.42, 3.0 + Math.sin(a) * 0.42], [Math.cos(c) * 0.42, 3.0 + Math.sin(c) * 0.42]); }
   for (const [x, z] of [[0, 0.02], [0, 0.58], [-0.28, 1.14]]) b.at([x, 0.02, z], b.between(-0.2, 0.2), () => footprint(b, 0xe9dcc2));
 }
+/** From one paint to another, 0..1. */
+const blend = (a: number, c: number, t: number): number => [16, 8, 0].reduce((sum, at) => sum | (Math.round(((a >> at) & 255) + (((c >> at) & 255) - ((a >> at) & 255)) * t) << at), 0);
 const box = (b: Builder, colors: readonly number[], w = 0.62) => crate(b, w, 0.44, 0.28, () => pile(b, w - 0.1, 0.34, 0.075, colors, 0.08));
 
 /** What the street puts out in the morning and takes in at night. The wheels keep the middle: nothing within 2.1 m of it on the left. */
@@ -29,9 +32,11 @@ export function wares(b: Builder): void {
   // The rill in the middle, where the water of the old ones went from door to door. It has been dry since the cut: sand, and what the wind sowed.
   const rill = (from: number, to: number, off: number) => new Path(Array.from({ length: Math.ceil((to - from) * 2) + 1 }, (_, k, all = Math.ceil((to - from) * 2)) => { const s = from + ((to - from) * k) / all; return spot(s, off + 0.18 * Math.sin(s * 0.17), streetLevel(s) - 0.085); }));
   for (const [from, to] of [[2, 28.6], [30.5, 60.4], [61.4, 98.6], [99.8, 121.4]]) {
-    for (const side of [-1, 1]) kerb(b, rill(from, to, 1.55 + side * 0.23), { wide: 0.18, h: 0.112, each: 0.5, look: { ...STONE, color: 0xa3745c, wear: 0.3, ghost: true } });
+    for (const side of [-1, 1]) kerb(b, rill(from, to, 1.55 + side * 0.23), { wide: 0.18, h: 0.112, each: 0.5, look: { ...STONE, color: 0xc79a80, wear: 0.3, ghost: true } });
     const long = Math.ceil((to - from) * 1.6); // its bed: sand that the wind brought
-    b.sheet((u, v) => { const s = from + (to - from) * v; return spot(s, 1.55 + 0.18 * Math.sin(s * 0.17) + (0.5 - u) * 0.36, streetLevel(s) + 0.006 + 0.012 * Math.sin(s * 5.3) + 0.022 * Math.abs(u - 0.5)); }, 3, long, 0.01, { color: 0xa97c55, kind: 'sand', ghost: true });
+    b.sheet((u, v) => { const s = from + (to - from) * v; return spot(s, 1.55 + 0.18 * Math.sin(s * 0.17) + (0.5 - u) * (0.4 + 0.16 * fbm(s * 0.9, u < 0.5 ? 3 : 8, 2, 19)), streetLevel(s) + 0.006 + 0.012 * Math.sin(s * 5.3) + 0.022 * Math.abs(u - 0.5)); }, 4, long * 2, 0.01, { color: 0xc79c72, kind: 'sand', ghost: true }, undefined, (u, v) => { const s = from + (to - from) * v, n = 0.5 + 0.9 * fbm(s * 0.42, u * 1.3 + from, 3, 27); return blend(0xa9805f, 0xdab184, Math.min(1, Math.max(0, n))); });
+    // Gravel in it, more where it is low.
+    if (!b.far) for (let s = from + 0.2; s < to; s += b.between(0.07, 0.3)) { const r = b.between(0.018, 0.045); on(b, s, 1.55 + 0.18 * Math.sin(s * 0.17) + b.between(-0.14, 0.14), () => b.lathe([[r, -0.2 * r], [r * 0.92, 0.35 * r], [r * 0.5, 0.75 * r], [0, 0.85 * r]], 6, { color: b.pick([0xc9a184, 0xb58a72, 0xd8b896, 0xa27a68]), kind: 'stone', ghost: true }), b.random() * 6, 0.004); }
     for (let s = from + 0.6; s < to; s += b.between(0.5, 1.6)) on(b, s, 1.55 + 0.18 * Math.sin(s * 0.17) + b.between(-0.06, 0.06), () => { if (b.random() < 0.3) foliage(b, [{ at: [0, 0.05, 0], r: b.between(0.07, 0.13) }], { leaf: 0.09, flower: 0.25 }); else for (let k = 0; k < 7; k++) b.blade([b.between(-0.05, 0.05), 0, b.between(-0.12, 0.12)], b.random() * 6.28, b.between(0.7, 1.3), b.between(0.09, 0.2), 0.022, 0.6, 0x7c7f3a, 0xb5a653, 2); });
   }
 

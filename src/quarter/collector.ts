@@ -167,7 +167,20 @@ export function gate(b: Builder): void {
   for (const x of [-w / 2 + 0.2, w / 2 - 0.2]) for (const z of [-1, 1]) b.at([x, RING.h - 2.2, z * 3.65], z > 0 ? 0 : Math.PI, () => banner(b, 2.3, 7.5, HUE.red));
   climber(b, [[-6, RING.h - 1.5, 2.9], [-7.4, RING.h - 4, 3.1], [-8, RING.h - 7.5, 3.1]], { flower: 0.6, r: 1 });
   b.at([0, RING.h, 0], 0, () => coping(b, 4, 0.8, 0.3));
+  // It stands 3 m out of the ring: of the two bays beside it, half a pier and its flank are bare from the street.
+  for (const s of [-1, 1]) { const a = (s * TAU) / RING.bays; b.at([Math.sin(a) * RING.r, 0, Math.cos(a) * RING.r - RING.r - 3], a, () => pierEnd(b, (-s * w) / 2, -s)); }
   b.lamp([0, 8, 0], 14, 1.2);
+}
+/** The stones of a pier that no other bay stands against: the half past `x0`, toward `out`, and its flank. Same courses as `stones`. */
+function pierEnd(b: Builder, x0: number, out: number): void {
+  const tall = 1.24, half = 2.1, rows = Math.floor((RING.h + 1) / tall), dice = (k: number, row: number) => { const v = Math.sin(k * 12.9898 + row * 78.233) * 43758.5453; return v - Math.floor(v); };
+  const put = (at: P3, turn: number, long: number, row: number, k: number) => { const y = row * tall - 0.52; b.at([at[0], y + tall / 2, at[2]], turn, () => b.slab(rectangle(long - 0.09, tall - 0.09), 0.1, { color: tint(y + tall / 2 < 3.2 ? 0xb45f43 : row >= rows - 1 ? 0xc79f6c : 0xdcb985, dice(k, row)), kind: 'stone', wear: 0.12, bevel: 0.05, front: true, ghost: true })); };
+  for (let row = 0; row < rows; row++) {
+    const cut = row % 2 ? 1.25 : 0;
+    for (const [from, to, k] of [[-0.045, cut, 60], [cut, half + 0.06, 61]]) if (to - from > 0.3) put([x0 + (out * (from + to)) / 2, 0, -3.46], Math.PI, to - from, row, k);
+    const split = row % 2 ? -2.3 : -1.2;
+    for (const [from, to, k] of [[-3.56, split, 62], [split, 0.4, 63]]) put([x0 + out * (half - 0.04), 0, (from + to) / 2], (out * Math.PI) / 2, to - from, row, k);
+  }
 }
 
 /** A length of the walls that hold the terraces of the hill: 12 m, the earth behind it, its top at y = 0. */

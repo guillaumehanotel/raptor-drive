@@ -89,7 +89,12 @@ export function envelope(b: Builder, w = 0.2, seal: number = H.red, tint: number
 /** One seed under its parachute, `r` wide, a letter tied to it. The parachute is centred on the origin. */
 export function flyer(b: Builder, r = 0.3, letter = 0.24, seal: number = H.red): void {
   b.at([0, 0, 0], 0, () => b.stamp('parachute', (s) => {
-    for (const [rise, q, n, h] of [[0.12, 0.62, s.far ? 5 : 10, 0], [0.5, 0.42, s.far ? 0 : 7, 0.16]]) for (let k = 0; k < n; k++) { const a = (k / n) * TAU + rise; s.at([Math.sin(a) * q, h + 0.1, Math.cos(a) * q], a, () => { star(s, s.far ? 0.62 : 0.4, 7, 0.5, { ...FLUFF, front: false }); }, -Math.PI / 2 + 0.35 + rise * 0.3); s.tube([[0, -0.15, 0], [Math.sin(a) * q, h + 0.1, Math.cos(a) * q]], 0.014, 3, { color: DOWN, kind: 'straw', ghost: true, fine: true }, false); }
+    // Hairs, not a plate: each is a narrow blade that rises from the hub, and the sky shows between them. Full white, they burnt in the sun.
+    for (const [long, lift, n, color] of [[1, 0.36, s.far ? 9 : 15, 0xe9dabb], [0.78, 0.7, s.far ? 0 : 9, 0xd3c096]] as const) for (let k = 0; k < n; k++) {
+      const a = ((k + 0.3 * Math.sin(k * 2.3)) / n) * TAU + lift, own = long * (0.88 + 0.12 * Math.sin(k * 4.1)), wide = s.far ? 0.075 : 0.045;
+      s.at([0, -0.12, 0], a, () => s.at([0, 0, 0], 0, () => s.slab([[-0.012, 0], [0.012, 0], [wide, own * 0.72], [wide * 0.35, own], [-wide * 0.35, own], [-wide, own * 0.72]], 0.01, { ...FLUFF, color, front: false }), Math.PI / 2 - lift));
+    }
+    s.lathe([[0, -0.2], [0.05, -0.16], [0.06, -0.08], [0, -0.04]], 7, { color: 0xa98a55, kind: 'plain', ghost: true });
     s.tube([[0, -0.15, 0], [0, -0.95, 0]], 0.022, 4, { color: 0xb9a067, kind: 'straw', ghost: true });
   }), 0, 0, r);
   if (letter) b.at([0, -0.95 * r - letter * 0.34, 0], 0, () => envelope(b, letter, seal), 0, 0.12);

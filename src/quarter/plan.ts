@@ -186,10 +186,27 @@ export function field(at: { lane: Lane; s: number; off: number }): { kind: numbe
   const i = Math.floor((side - from) / wide), j = Math.floor(at.s / long), u = side - from - i * wide, v = at.s - j * long, seed = Math.imul(i + 3 + (at.off > 0 ? 40 : 0), 7349) ^ Math.imul(j + 11, 9151) ^ Math.imul(home + 1 + LANES.indexOf(at.lane) * 5, 3571), roll = ((seed ^ (seed >>> 5)) >>> 0) % 13;
   // The farthest are the first to be given up.
   if (roll > 12 - i * 2) return null;
-  return { kind: roll % 5, edge: Math.min(u, wide - u, v, long - v), row: at.off };
+  return { kind: SOWN[roll], edge: Math.min(u, wide - u, v, long - v), row: at.off };
 }
-/** Green corn, vines, stubble, ploughed earth, clover: one furrow, then the next. */
-export const CROPS = [[0x7d9a3f, 0x5f7f2f], [0xa88a50, 0x93753f], [0xdcb765, 0xc79c4b], [0x9a6242, 0x7f4c34], [0x5f8a3c, 0x54793a]] as const;
+/** Green corn, vines, wheat, ploughed earth, clover: the paints of a row, in its shade and in the sun. */
+export const CROPS = [[0x4a6a2b, 0x8ba046], [0x7d5a3a, 0x9c7a4c], [0xa07d3c, 0xd6b160], [0x7a4d35, 0x9d6b49], [0x55752f, 0x92a64c]] as const;
+/** What each of thirteen rolls sows: mostly green, a little wheat, one field at rest. */
+const SOWN = [0, 1, 4, 0, 1, 3, 4, 1, 0, 2, 4, 0, 2] as const;
+/** 0..1, how much of the water of the ring a place of the plain still gets: it leaks at the foot of the ring, runs along the canals, is spread around the hamlets. Then the sand. */
+export function watered(x: number, z: number, at = lane(x, z, 175)): number {
+  const r = Math.hypot(x, z);
+  if (r > 1000) return 0;
+  const patch = fbm(x * 0.012, z * 0.012, 3, 61);
+  let much = 1 - smoothstep(272, 392 + 130 * patch, r);
+  if (at) {
+    const { lane: { canal, hamlets }, s, off } = at, side = Math.abs(off) + 55 * patch;
+    much = Math.max(much, (1 - smoothstep(26, 108, side)) * (1 - smoothstep(canal - 40, canal + 70, s + 40 * patch)));
+    for (const [from, to] of hamlets) much = Math.max(much, (1 - smoothstep(88, 158, side)) * smoothstep(from - 75, from - 15, s + 30 * patch) * (1 - smoothstep(to + 15, to + 75, s + 30 * patch)));
+  }
+  // The suburb waters its gardens too.
+  if (z < -240 && x > -260 && x < 150) much = Math.max(much, 0.85 * (1 - smoothstep(60, 150, approach(x, z, 160) + 55 * patch)) * smoothstep(-690, -540, z + 110 * patch));
+  return much;
+}
 /** What the water does to the earth: gardens on the hill; out in the plain, the dust of the hamlets, their fields and the green line of their canals. Linear colour, then its share. */
 function tilled(x: number, z: number): [r: number, g: number, b: number, share: number] | null {
   const r = Math.hypot(x, z);
@@ -202,20 +219,20 @@ function tilled(x: number, z: number): [r: number, g: number, b: number, share: 
     if (Math.abs(Math.sin(a * 11)) < 0.06 || Math.abs(((r + 8) % 44) - 22) < 1.7) return [0.47, 0.31, 0.19, 0.75];
     return [0.2 + 0.07 * fine, 0.2 + 0.05 * fine, 0.065, 0.75 * smoothstep(-0.28, 0.12, patch + fine * 0.35)];
   }
-  const at = lane(x, z, 124);
-  if (at) {
+  const at = lane(x, z, 175);
+  if (at && Math.abs(at.off) < 124) {
     const side = Math.abs(at.off), wander = 2.2 * fine;
     if (side < 3.2 + wander * 0.4) return [0.52, 0.33, 0.19, 0.85];
-    const plot = field(at);
-    // (What grows there has edges finer than this ground can draw: `crops` in quarter.ts.)
-    if (plot) return [0.46 + 0.05 * fine, 0.3 + 0.03 * fine, 0.165, 0.75];
     const wet = at.s < at.lane.canal ? 1 - smoothstep(5, 13, Math.abs(at.off - 7) + 5 * fine) : 0;
-    if (wet > 0.05) return [0.15 + 0.05 * fine, 0.2, 0.05, 0.85 * wet];
-    if (side < 38 && at.lane.hamlets.some(([a, c]) => at.s > a - 8 && at.s < c + 8)) return [0.5 + 0.06 * fine, 0.32 + 0.04 * fine, 0.18, 0.7 * (1 - smoothstep(26, 38, side + wander * 2))];
+    if (wet > 0.05) return [0.12 + 0.05 * fine, 0.17, 0.042, 0.88 * wet];
+    // Trodden earth before the doors, in patches: grass has the rest.
+    if (side < 24 + wander * 3 && fine + patch > 0.04 && at.lane.hamlets.some(([a, c]) => at.s > a - 8 && at.s < c + 8)) return [0.45 + 0.06 * fine, 0.29 + 0.04 * fine, 0.15, 0.7];
   }
-  // The desert again, a little paler, a little greener where the ring leaks.
-  const leak = (1 - smoothstep(264, 300 + 26 * patch, r)) * smoothstep(-0.2, 0.3, patch + fine * 0.4);
-  return leak > 0.02 ? [0.24, 0.22, 0.075, 0.65 * leak] : [0.62, 0.36, 0.17, 0.22 * smoothstep(0.0, 0.4, patch)];
+  // (What is sown has edges finer than this ground can draw: crops.ts.) Grass, thick then yellow, then tufts of it, then the desert again, a little paler.
+  const much = watered(x, z, at), grass = 0.88 * smoothstep(0.1, 0.5, much + 0.5 * patch + 0.3 * fine - 0.08);
+  if (grass < 0.03) return [0.62, 0.36, 0.17, 0.22 * smoothstep(0.0, 0.4, patch)];
+  const lush = smoothstep(0.3, 1, much + 0.55 * fine + 0.75 * fbm(x * 0.045, z * 0.045, 2, 19));
+  return [0.32 - 0.2 * lush + 0.05 * fine, 0.25 - 0.085 * lush + 0.03 * fine, 0.085 - 0.045 * lush, grass];
 }
 /** The same, and the sand at the gate and along the road that comes to it: it blows further here than there. */
 export function soil(x: number, z: number): [r: number, g: number, b: number, share: number] | null {

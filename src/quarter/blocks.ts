@@ -314,7 +314,11 @@ export const GROVES: readonly ((b: Builder) => void)[] = [
   (b) => { b.at([0, -1, -0.2], 0, () => b.box(5.4, 1.9, 0.5, { color: WALL.cream, wear: 0.3, bevel: 0.06, ghost: true })); b.at([0, 0.85, 0], 0, () => pour(b, 5.2, 1.1)); mound(b, 0.9); },
   (b) => rows(b, 8, 5),
   (b) => broadTree(b, 3.4, 4.1),
+  // A hedge between two fields: nobody clips it, and no two of its bushes are of an age.
+  (b) => bush(b, Array.from({ length: 8 }, (_, k) => ({ at: [(k - 3.5) * 1.2 + b.between(-0.2, 0.2), b.between(0.35, 0.7), b.between(-0.25, 0.25)] as P3, r: b.between(0.62, 1.05) }))),
+  // What comes up by itself where the ground is still damp: three or four bushes, one of them dry.
+  (b) => { for (const [x, z, r, dry] of [[0, 0, 1.05, 0], [1.9, 0.8, 0.7, 1], [-1.3, 1.5, 0.62, 0], [0.7, -1.9, 0.5, 1]] as const) bush(b, [{ at: [x, r * 0.45, z], r }, { at: [x + r * 0.6, r * 0.35, z - r * 0.3], r: r * 0.7 }], dry ? { ...GREENS.hedge, under: 0x5d5a30, body: 0x8c8743, sun: 0xbcae62 } : GREENS.hedge); },
 ];
 /** Their names, for whoever plants the hill. */
-export const PLANT = { tree: 0, cypress: 1, small: 2, poplar: 3, palm: 4, orange: 5, hedge: 6, rows: 7, old: 8 } as const;
+export const PLANT = { tree: 0, cypress: 1, small: 2, poplar: 3, palm: 4, orange: 5, hedge: 6, rows: 7, old: 8, hedgerow: 9, scrub: 10 } as const;
 export const block = (plan: (b: Builder) => void, b: Builder): void => plan(b);

@@ -12,8 +12,9 @@ import { createServer } from 'vite';
 const OUT = 'public/models/quarter', STAMPS = 'node_modules/.cache/quarter.json', args = process.argv.slice(2);
 let spared = 0;
 /** The skyline: a sixth of the triangles of the far model, no leaf, no small thing. */
-function spare({ solid, hull, lamps }) {
-  const from = Uint32Array.from(solid.index), [index] = MeshoptSimplifier.simplify(from, Float32Array.from(solid.position), 3, Math.max(300, Math.floor(from.length * 0.16 / 3) * 3), 0.03, ['Prune', 'Permissive']), names = new Map(), to = { position: [], normal: [], tint: [], traits: [], cavity: [], index: [], marks: [0], root: [] };
+/** `plants`: there are thousands of them on the skyline, each a few points high. */
+function spare({ solid, hull, lamps }, plants = false) {
+  const from = Uint32Array.from(solid.index), [index] = MeshoptSimplifier.simplify(from, Float32Array.from(solid.position), 3, Math.max(plants ? 150 : 300, Math.floor(from.length * (plants ? 0.075 : 0.16) / 3) * 3), plants ? 0.08 : 0.03, ['Prune', 'Permissive']), names = new Map(), to = { position: [], normal: [], tint: [], traits: [], cavity: [], index: [], marks: [0], root: [] };
   for (const v of index) {
     let name = names.get(v);
     if (name === undefined) { names.set(v, (name = names.size)); for (const [key, n] of [['position', 3], ['normal', 3], ['tint', 4], ['traits', 4], ['cavity', 1]]) for (let c = 0; c < n; c++) to[key].push(solid[key][v * n + c]); }
@@ -42,7 +43,7 @@ if (process.send) {
       for (const away of [near ? '' : null, far ? '.far' : null, low ? '.low' : null]) if (away !== null) {
         const b = new Builder(!!away, 0.08);
         draw(b.reseed(5));
-        const bytes = await pack(away === '.low' ? spare(b) : b, away ? 0.002 : name.startsWith('collector') ? 0.004 : undefined);
+        const bytes = await pack(away === '.low' ? spare(b, name.startsWith('groves')) : b, away ? 0.002 : name.startsWith('collector') ? 0.004 : undefined);
         await writeFile(`${OUT}/${name}${away}.bin`, bytes);
         told.push(`${away || '.near'} ${Math.round(bytes.length / 1024)} Kio, ${away === '.low' ? spared : (b.solid.index.length + b.plants.index.length) / 3} triangles`);
       }

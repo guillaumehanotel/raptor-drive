@@ -8,14 +8,14 @@ import { SKY } from '../sky';
 import { FAR_LIGHT } from '../skyline';
 import type { Mood } from '../architecture/material';
 import { Builder, type Look, type P3 } from '../architecture/mesh';
-import { paced } from '../architecture/pace';
+import { paced, rows as inTurn } from '../architecture/pace';
 import { Model } from '../architecture/model';
 import { BLOCKS, GROVES, PLANT } from './blocks';
 import { RING, SPRAYS, THREADS } from './collector';
-import { crops, crowded, type Plot } from './crops';
+import { crops, crowded, within, type Plot } from './crops';
 import { Ensemble, fetchAll, fetchModel } from './ensemble';
 import { HOUSES } from './houses';
-import { approach, APPROACHES, CANAL, COURT, field, FIELDS, floorLevel, HILL, HOLDS, lane, LANES, SEATS, SHARP, streetLevel, tall, townLand, WAY } from './plan';
+import { approach, APPROACHES, CANAL, COURT, field, FIELDS, floorLevel, HILL, HOLDS, lane, LANES, SEATS, SHARP, streetLevel, tall, townLand, watered, WAY } from './plan';
 import { layFloor } from './sculptor';
 import { halos } from './halos';
 import { shafts } from './shafts';
@@ -325,9 +325,67 @@ export class Quarter extends Ensemble {
       const kind = some();
       for (let j = 0; j < 3; j++) plant(kind, x + dice.between(4, 9) * (j === 1 ? -1 : 1), z + dice.between(3, 8) * (j === 2 ? -1 : 1), dice.between(0.8, 1.3));
     }
-    // The canals and the fields, one drawing: the water, and a kerb on each side. They pass under the roads.
-    const water = new Builder(true).reseed(3);
-    water.paste(crops(plots));
+    // (Their own dice from here on: what stands above keeps its place.) Gardens of any size between the houses, where there is water left for them.
+    dice.reseed(77);
+    const inPlot = (x: number, z: number, but?: Plot) => plots.some((plot) => { if (plot === but) return false; const { at, s, off, wide = FIELDS.wide, long = FIELDS.long } = plot, [px, pz] = at(s, off), a = x - px, c = z - pz; if (a * a + c * c > 500) return false; const [qx, qz] = at(s + 1, off), dx = qx - px, dz = qz - pz; return Math.abs(a * dx + c * dz) < long / 2 - 1 && Math.abs(a * dz - c * dx) < wide / 2 - 1; });
+    // Farms that came after the suburb, wherever a pipe still leaks.
+    let farms = 0;
+    await inTurn(700, () => {
+      const a = dice.random() * TAU, r = 280 + 300 * dice.random(), x = Math.sin(a) * r, z = Math.cos(a) * r, beside = lane(x, z, 24);
+      if (farms > 52 || watered(x, z) < 0.5 || approach(x, z) < 21 || (beside && Math.abs(beside.off) < 20) || !clear(x, z, 9) || [[0, 0], [8, 0], [-8, 0], [0, 8], [0, -8]].some(([u, v]) => inPlot(x + u, z + v))) return;
+      farms++;
+      const yaw = dice.random() * TAU;
+      build(next(), x, z, yaw, dice.between(0.76, 0.95), -0.3);
+      for (let j = 0; j < 3; j++) { const turn = yaw + dice.between(1, 5.2), far = dice.between(8.5, 12); plant(some(), x - Math.sin(yaw) * 4 + Math.sin(turn) * far, z - Math.cos(yaw) * 4 + Math.cos(turn) * far, dice.between(0.75, 1.1)); }
+    });
+    // The gardens of the hill have grown over their walls.
+    let grown = 0;
+    await inTurn(1500, () => { const a = dice.random() * TAU, r = 72 + 164 * Math.sqrt(dice.random()), x = Math.sin(a) * r, z = Math.cos(a) * r; if (grown < 260 && !near(x, z, OWN) && clear(x, z, -0.7)) { grown++; plant(some(), x, z, dice.between(0.7, 1.1)); } });
+    let gardens = 0;
+    await inTurn(1100, () => {
+      const a = dice.random() * TAU, r = 276 + 330 * dice.random(), x = Math.sin(a) * r, z = Math.cos(a) * r, wide = dice.between(13, 25), long = dice.between(16, 32), yaw = a + dice.between(-0.6, 0.6), roll = dice.random(), kind = roll < 0.34 ? 0 : roll < 0.62 ? 4 : roll < 0.8 ? 1 : roll < 0.92 ? 2 : 3, room = Math.hypot(wide, long) / 2;
+      if (gardens > 60 || watered(x, z) < 0.42 || approach(x, z) < room + 9 || (lane(x, z, 60) && Math.abs(lane(x, z, 60)!.off) < room + 13)) return;
+      const own: Plot = { at: (s, off) => [x + off * Math.cos(yaw) + s * Math.sin(yaw), z - off * Math.sin(yaw) + s * Math.cos(yaw), yaw], s: 0, off: 0, kind, wide, long };
+      for (const u of [-0.8, 0, 0.8]) for (const v of [-0.8, 0, 0.8]) { const [px, pz] = own.at((v * long) / 2, (u * wide) / 2); if (Math.hypot(px, pz) < 272 || !clear(px, pz, 1)) return; }
+      if (!crowded(own, plots)) { plots.push(own); gardens++; }
+    });
+    // Round each field, a hedge with holes in it on two sides or three, a tree where a bird left one.
+    await inTurn(plots.length, (k) => {
+      const plot = plots[k], { at, wide = FIELDS.wide, long = FIELDS.long } = plot, bare = Math.floor(dice.random() * 4), more = dice.random() < 0.8;
+      for (let side = 0; side < 4; side++) {
+        if (side === bare || (more && side === (bare + 2) % 4)) continue;
+        const run = side % 2 ? wide : long, n = Math.round(run / 9.4), s = side < 2 ? 1 : -1;
+        for (let i = 0; i < n; i++) {
+          const t = ((i + 0.5) / n) * 2 - 1, roll = dice.random(), out = dice.between(1.03, 1.1), [x, z, yaw] = at(...(side % 2 ? within(plot, t, s * out) : within(plot, s * out, t)));
+          if (roll < 0.2 || approach(x, z) < 12 || !clear(x, z, -1.5) || inPlot(x, z, plot)) continue;
+          if (roll < 0.36) plant([PLANT.poplar, PLANT.tree, PLANT.small, PLANT.old][Math.floor(dice.random() * 4)], x, z, dice.between(0.6, 0.95));
+          else { const way = side % 2 ? yaw : yaw + Math.PI / 2; set(greens[PLANT.hedgerow], x, townLand(x, z) - 0.05, z, (plot.wide ? way : way + Math.PI / 2) + dice.between(-0.08, 0.08), dice.between(0.85, 1.05), dice.between(0.8, 1.25)); }
+        }
+      }
+    });
+    // What grows by itself: thick near the ring and the canals, then further and further apart.
+    let wild = 0;
+    const shade = () => (dice.random() < 0.45 ? [PLANT.tree, PLANT.old, PLANT.orange][Math.floor(dice.random() * 3)] : some());
+    await inTurn(4200, () => {
+      const a = dice.random() * TAU, r = 262 + 420 * dice.random(), x = Math.sin(a) * r, z = Math.cos(a) * r, much = watered(x, z), roll = dice.random();
+      if (wild > 1000 || dice.random() > much * 0.75 + (r < 560 ? 0.2 : 0.04) || approach(x, z) < 11 || !clear(x, z, -0.8) || inPlot(x, z)) return;
+      const beside = lane(x, z, 14);
+      if (beside && Math.abs(beside.off) < 4.5) return;
+      if (beside && beside.off > 4 && beside.off < 10) return;
+      wild++;
+      if (roll < 0.42 || much < 0.25) plant(PLANT.scrub, x, z, dice.between(0.9, 1.7));
+      else { const kind = shade(); for (let j = 0, n = 1 + Math.floor(dice.random() * 3); j < n; j++) { const px = x + dice.between(-4, 4) * j, pz = z + dice.between(-4, 4) * j; if (approach(px, pz) > 11 && clear(px, pz, -0.8)) plant(kind, px, pz, dice.between(0.7, 1.15)); } }
+    });
+    // The fields in two drawings (one would take too long to put together while somebody drives), the canals in another: the water, and a kerb on each side. They pass under the roads.
+    const water = new Builder(true).reseed(3), fields = new THREE.Group(), half = Math.ceil(plots.length / 2);
+    for (const part of [plots.slice(0, half), plots.slice(half)]) {
+      const sown = new Builder(true).reseed(3);
+      await inTurn(Math.ceil(part.length / 4), (k) => sown.paste(crops(part.slice(k * 4, k * 4 + 4))));
+      fields.add(await paced(() => new Model(sown, this.mood, this.materials).group));
+    }
+    // From kilometres away one sees their colour and not their rows: only tools/build-skylines.mjs asks for this.
+    fields.userData.plain = () => { const flat = new Builder(true).reseed(3); flat.paste(crops(plots, true)); return new Model(flat, this.mood, this.materials).group; };
+    this.group.add(fields);
     for (const { line, canal } of LANES) {
       const at = way(line), n = Math.ceil((canal - 16) / 7), level = (v: number) => { const [x, z] = at(16 + (canal - 16) * v, 7); return townLand(x, z) + (approach(x, z) < 9 ? -0.7 : 0.1); };
       const strip = (off: number, wide: number, up: number, look: Look) => water.sheet((u, v) => { const [x, z] = at(16 + (canal - 16) * v, off + (0.5 - u) * wide); return [x, level(v) + up * (1 - (2 * u - 1) ** 2) , z]; }, up ? 2 : 1, n, 0.02, look);

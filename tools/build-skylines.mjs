@@ -26,8 +26,10 @@ const gather = async (id) => {
   town.group.updateMatrixWorld(true);
   // What is only drawn from close, the people, and what comes by the hundred (below) are left out.
   const skip = new Set([town.crowd.group, town.throng.group, ...town.parts.flatMap(({ slices }) => [...slices.values()].flatMap(({ near }) => near))]);
-  (function walk(o) { if (skip.has(o)) return; if (o.isMesh && !o.isInstancedMesh) put(o.geometry, back.clone().multiply(o.matrixWorld).elements); for (const child of o.children) walk(child); })(town.group);
-  for (const { places, levels } of town.throng.kinds) for (const mesh of levels.at(-1)) for (let k = 0; k < places.length; k += 16) put(mesh.geometry, places.subarray(k, k + 16), true);
+  (function walk(o) { if (skip.has(o)) return; if (o.isMesh && !o.isInstancedMesh) put(o.geometry, back.clone().multiply(o.matrixWorld).elements); if (o.userData.plain) { const flat = o.userData.plain(); o.add(flat); o.updateMatrixWorld(true); walk(flat); return; } for (const child of o.children) walk(child); })(town.group);
+  // (Hedges and bushes are lost at that distance: whatever stands lower than a door is.)
+  const low = ({ geometry }) => { if (!geometry.boundingBox) geometry.computeBoundingBox(); return geometry.boundingBox.max.y < 2.4; };
+  for (const { places, levels } of town.throng.kinds) for (const mesh of levels.at(-1)) if (!low(mesh)) for (let k = 0; k < places.length; k += 16) put(mesh.geometry, places.subarray(k, k + 16), true);
   return list;
 };
 const TYPE = { position: Float32Array, normal: Int8Array, tint: Uint8Array, traits: Uint8Array, cavity: Uint8Array, index: Uint32Array };
