@@ -81,6 +81,28 @@ construction, des sangles après cinq d'affilée, du béton à la 25ᵉ, et à l
 - `node tools/test-gilbert.mjs [nom…]` (après `npm run build`) : règles, puis chaque construction laissée seule et percutée à 100 km/h.
 - `node tools/build-light-props.mjs` : caisse et pneu allégés pour les grosses piles, ajoutés à `public/models/props.glb`.
 
+## Mode Aventure (laboratoires)
+
+Le premier canton se joue à part du mode Libre, depuis **Paramètres → Laboratoires** ou l’adresse [`labs.html`](https://guillaumehanotel.github.io/raptor-drive/labs.html). Le mode Libre n’en charge aucun fichier.
+
+| Adresse | Ce qu’on y trouve |
+|---|---|
+| `labs.html?first-delivery` | la première livraison, du garage de Pete aux Trois-Gouttes, puis La Corolle |
+| `labs.html?canton-lab&free` | le canton entier, sans histoire ; « Aller à » dépose devant chaque lieu |
+| `labs.html?quarter-lab`, `cliff-lab`, `harbour-lab` | la rue de l’Horloge à La Corolle, Les Balcons, Port-à-Sec |
+| `labs.html?garage-lab`, `restoration-lab` | le garage de Pete en trois états, le relais des Trois-Gouttes avant et après |
+| `labs.html?architecture-lab` | les dix-huit types de bâtiments |
+| `labs.html?gallery-lab` | chaque vue en V16, en V17 et sur l’illustration d’origine |
+
+**Rien n’est une boîte.** Murs, rochers et coques sont sculptés par une distance (`src/architecture/clay/`), puis préparés hors ligne : `node tools/build-quarter.mjs [noms|'cliff.*'|--all]` écrit `public/models/quarter/<nom>.bin`, `.far.bin` et parfois `.low.bin` (de près, de loin, de très loin). À relancer après un changement dans `src/quarter`, `src/cliff`, `src/harbour`, `src/home`, `src/relay` ou `src/stories`. Le relief et les routes du canton : `node tools/build-canton.mjs`.
+
+- Direction artistique : [`bible.md`](docs/aventure/v17/bible.md) ; monde et personnages : [`histoire.md`](docs/aventure/v17/histoire.md), [`dialogues.md`](docs/aventure/v17/dialogues.md)
+- Le canton, ses mesures et la façon d’y poser un lieu : [`canton.md`](docs/aventure/v17/canton.md) ; les villes : [`balcons.md`](docs/aventure/v17/balcons.md), [`port.md`](docs/aventure/v17/port.md)
+- À pied, santé et boost : [`a-pied.md`](docs/aventure/v17/a-pied.md) ; atlas et sauvegarde : [`atlas.md`](docs/aventure/v17/atlas.md) ; une fiche par histoire dans [`situations/`](docs/aventure/v17/situations/)
+- État de chaque lot et ce qui reste faible : [`suivi.md`](docs/aventure/v17/suivi.md)
+
+Essais au clavier, du départ à la fin, sans téléportation : `node tools/play/<histoire>.mjs` (`first`, `mill`, `train`, `post`, `dam`, `bistro`) ; la route, au volant : `node tools/check-canton.mjs`. Galerie : `node tools/shoot-gallery.mjs v17` (cadres dans `tools/gallery-shots.json`, images dans `public/gallery/`).
+
 ## Le Chiendent
 
 Les créatures hostiles du désert sont des plantes qui marchent. Aucune n'a de fichier de modèle : le navigateur les fabrique au
