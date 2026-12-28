@@ -27,6 +27,6 @@ Les huit lieux de la bible existent.
 - Le sel reste pauvre en plein jour : il manque de relief près des barques et des Vases (mesuré entre 4 et 9 à 9 h, la bible demande 25).
 - Les pavés ne brillent pas sous les lanternes comme sur l’image de référence.
 - Les neuf maisons du fond sont trois modèles répétés, sans habitants ; de loin leurs fenêtres s’éteignent.
-- On ne monte ni aux cabines, ni sur les ponts, ni dans la grue. La rampe de la racine n’a pas été essayée jusqu’en haut.
+- On ne monte ni aux cabines, ni sur les ponts, ni dans la grue. La rampe de la racine arrête Pete après les premières marches (essayé) : trop raide, et ses marches du haut s’enfoncent dans le bois.
 - La gardienne du phare manque : le peuple n’a pas de tournesol. Le panier de midi du grutier et le salut du peseur ne sont pas animés.
 - La benne du camion est presque vide, elle est chargée sur l’image.
