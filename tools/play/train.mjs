@@ -93,7 +93,7 @@ const STEPS = [
       const held = need(await until((n) => n.tied[0]?.[0] === 'both', 1200), 'le câble n’est pas attaché').tied[0][1];
       if (k === 3) await picture('hooked');
       await bumper();
-      const pulls = []; await set({ KeyE: true }); await until((n) => pulls.push(n.tied[0]?.[2]) && (n.clear || !n.tied.length || !n.bars[held]) || Math.hypot(n.rocks[held][0] - n.truck[0], n.rocks[held][2] - n.truck[2]) < 3.4, 13000); await set({ KeyE: false });
+      const pulls = []; await set({ KeyE: true }); await until((n) => pulls.push(n.tied[0]?.[2]) && (n.clear || !n.tied.length || Math.hypot(n.rocks[held][0] - n.truck[0], n.rocks[held][2] - n.truck[2]) < (held === 3 ? 6 : 5.2)), 13000); await set({ KeyE: false });
       await picture(`rock-${k}`);
       if ((await read()).clear) break;
       console.log(`  charge ${held} : à ${(await off(held)).toFixed(1)} m de l’axe, câble ${JSON.stringify((await read()).tied)}, ${pulls.slice(-12)} N`);
