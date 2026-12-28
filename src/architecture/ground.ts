@@ -137,6 +137,17 @@ export function layGround(shader: THREE.WebGLProgramParametersWithUniforms, mood
       reflectedLight.indirectDiffuse *= mix(vec3(0.42, 0.33, 0.3), vec3(1.0), floorHollow);
       reflectedLight.directDiffuse *= mix(0.72, 1.0, floorHollow);
       reflectedLight.directSpecular *= floorHollow;${trodden ? `
+      // When the sun is high, the great leaves of the terraces lay their shadow on the slabs.
+      float zenith = smoothstep(0.86, 0.95, dot(directionalLights[0].direction, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+      if (zenith > 0.0) {
+        vec2 plot = vFloor.xz / 7.5, cell = floor(plot);
+        vec4 dice = fract(sin(vec4(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)), dot(cell, vec2(41.3, 289.1)), dot(cell, vec2(93.9, 67.3)))) * 4375.85);
+        if (dice.x > 0.38) {
+          vec2 from = (plot - cell - 0.5 - 0.24 * (dice.yz - 0.5)) * 7.5;
+          float round = atan(from.y, from.x) + dice.w * 6.28, tips = pow(abs(cos(round * 3.5)), 0.55), reach = (1.5 + 0.8 * dice.w) * (0.42 + 0.58 * tips) * (0.8 + 0.2 * cos(round));
+          reflectedLight.directDiffuse *= 1.0 - 0.85 * zenith * (1.0 - smoothstep(reach - 0.14, reach + 0.12, length(from)));
+        }
+      }
       // By night the windows shine in the middle of the slabs.
       reflectedLight.indirectSpecular += vec3(1.0, 0.44, 0.12) * around.w * max(0.0, uPower - 0.22) * smoothstep(0.8, 0.5, floorRough) * floorHollow * (0.1 + 0.9 * pow(1.0 - clamp(dot(normal, geometryViewDir), 0.0, 1.0), 2.0)) * 0.9;` : ''}`);
 }

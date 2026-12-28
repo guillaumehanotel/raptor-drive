@@ -186,7 +186,7 @@ function laid(s: number, off: number): Lay {
   for (const one of SEATS.values()) if (Math.sign(off) === one.side && s > one.s0 - 0.6 && s < one.s1 + 0.6) front = one.off - Math.abs(off);
   const wall = front < 90 ? 1 - smoothstep(0, 1.1, Math.abs(front)) : 0, garage = smoothstep(9, 10.5, s) * (1 - smoothstep(21, 22.5, s)) * smoothstep(4.4, 5.6, off);
   const oil = garage * smoothstep(0.5, 0.62, fbm(x * 0.6 + 9, z * 0.6, 2, 5));
-  const damp = (s < -1 ? 0 : 1) * Math.max(0, 1 - Math.abs(off - CANAL.near) / 0.9, 1 - Math.abs(off - CANAL.far) / 0.7) * 0.6 * (s > COVERED[1] || s < COVERED[0] ? 1 : 0.2);
+  const damp = (s < -1 ? 0 : 1) * Math.min(0.56, 0.95 * Math.max(0, 1 - Math.abs(off - CANAL.near) / (1.9 + 1.6 * wander), 1 - Math.abs(off - CANAL.far) / 1.1)) * (s > COVERED[1] || s < COVERED[0] ? 1 : 0.2);
   // Trodden: the middle of the street, a little more where the wheels pass; on the square, the way to the fountain and to the baths.
   const path = Math.max(1 - smoothstep(1.0, 1.75, Math.abs(off - 0.35 + 0.35 * wander)), s > SQUARE.s0 && s < SQUARE.s1 ? smoothstep(-6.8, -7.6, off) * (1 - smoothstep(0.7, 1.5, Math.abs(s - 73.5 + 1.2 * wander))) : 0);
   const ruts = s < 0.6 ? Math.max(0.85 * rut(s, off), 0.5 * path * smoothstep(-6, 0, s)) : 0.52 * path + 0.3 * Math.max(0, 1 - Math.abs(Math.abs(off + 0.4) - 0.82) / 0.36);

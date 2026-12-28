@@ -446,6 +446,11 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
           airy = dot(irradiance + iblIrradiance, vec3(0.3, 0.5, 0.2)) * vec3(0.62, 1.02, 1.1);
           reflectedLight.indirectDiffuse = diffuseColor.rgb * RECIPROCAL_PI * airy * 0.62 * open;
           reflectedLight.indirectSpecular *= 0.3;
+          #if NUM_DIR_LIGHTS > 0
+          // Under a high sun it stays deep: a canal, not a swimming pool.
+          float high = smoothstep(0.6, 0.98, dot(directionalLights[0].direction, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+          reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(0.72, 0.52, 0.58), high); reflectedLight.indirectDiffuse *= 1.0 - 0.3 * high;
+          #endif
         }
         #endif
         if (metal > 0.0 || kind == 3 || kind == 8) { // the sky, in what shines
