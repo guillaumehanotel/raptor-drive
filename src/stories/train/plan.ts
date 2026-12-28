@@ -22,7 +22,8 @@ export const CAR = { half: 4.9, end: 6.7, floor: 1.15, high: 2.6, wide: 1.45, wa
 export const PANES = { count: 5, each: 1.84, w: 1.32, sill: 0.86, h: 1.12 } as const;
 export const pane = (k: number): number => (k - (PANES.count - 1) / 2) * PANES.each;
 /** Rad it leans, and where it turns: on the rail of the cliff side. */
-export const LEAN = { most: 0.19, pivot: -0.76, over: 0.25 } as const;
+/** `light`: the part of it that is left when its load is almost even; `ease`: rad/s, it rises without a leap that would throw it over. */
+export const LEAN = { most: 0.19, light: 0.6, ease: 0.03, pivot: -0.76, over: 0.25 } as const;
 /** The wide step by which one goes up. */
 export const STEP = 0.42;
 export const RAIL_TOP = 0.34;
@@ -40,7 +41,8 @@ export const RINGS: { at: P3; name: string }[] = [
   { at: [-1.6, 0.88, 3.3], name: 'au châssis' }, { at: [1.6, 0.88, 3.3], name: 'au châssis' },
 ];
 /** N·m: what keeps it down. `bag`: for each suitcase, per metre off the middle; the crate counts for two. `turn`: kg·m². */
-export const HEEL = { own: 4400, bag: 3300, turn: 9000, damp: 9000 } as const;
+/** `full`: about what it is with every suitcase on the side of the road. `own` low enough for four suitcases out of five, roughly put down, to be enough. */
+export const HEEL = { own: 1800, bag: 3300, full: 26800, turn: 9000, damp: 9000 } as const;
 /** The suitcases, on the side of the road, in the frame of the car: middle, and half their size. */
 export const BAGS: { at: P3; half: P3; color: number; name: string }[] = [
   { at: [1.12, 0.32, -3.6], half: [0.2, 0.3, 0.42], color: 0x8b4a32, name: 'la valise' },

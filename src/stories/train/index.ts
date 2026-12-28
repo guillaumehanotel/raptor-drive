@@ -30,7 +30,7 @@ class LastTrain extends Tale {
   private tower!: { arm: Thing; hitch: Hitch; chain: THREE.Vector3; pivot: THREE.Vector3; yaw: number };
   private cord!: Model; private readonly cordAt = new THREE.Vector3();
   // What moves by itself: rad and rad/s of car five and of the arm of the tower, m and m/s of the train.
-  private lean = 0; private heave = 0; private pulled = 0; private grip = 0;
+  private lean = 0; private rest = LEAN.most as number; private heave = 0; private pulled = 0; private grip = 0;
   private swing = 0; private turning = 0; private twist = 0;
   private run = 0; private speed = 0; private jerk = 0; private phase: 'still' | 'run' | 'parked' = 'still';
   private pour = 0; private spill = 0; private full = 0; private groan = 0; private clock = 0; private wait = 0; private puffed = 0; private beat = 0; private tugged = 0;
@@ -246,18 +246,18 @@ class LastTrain extends Tale {
   private get weight(): number {
     const five = this.cars[CARS.five];
     let sum = HEEL.own;
-    for (const { thing, box } of this.bags) { const p = five.local(thing.body.translation(), this.other); if (!thing.body.isEnabled() || Math.abs(p.x) > 1.6 || Math.abs(p.z) > 5 || p.y < 0.9 || p.y > 4) continue; sum += HEEL.bag * (box ? 2 : 1) * THREE.MathUtils.clamp(p.x, -1.1, 1.1); }
+    for (const { thing, load, box } of this.bags) { const p = five.local(thing.body.translation(), this.other); if (load.held || Math.abs(p.x) > 1.6 || Math.abs(p.z) > 5 || p.y < 0.9 || p.y > 4) continue; sum += HEEL.bag * (box ? 2 : 1) * THREE.MathUtils.clamp(p.x, -1.1, 1.1); }
     return sum;
   }
   private swayFive(dt: number): void {
     if (this.upright) return;
-    const { stage: { sound, spray, hero } } = this, five = this.cars[CARS.five], before = this.lean, weight = this.weight, down = this.lean > LEAN.most * 0.42 ? weight : -Math.max(9000, 16000 - weight);
+    const { stage: { sound, spray, hero } } = this, five = this.cars[CARS.five], before = this.lean, weight = this.weight, due = LEAN.most * (LEAN.light + (1 - LEAN.light) * THREE.MathUtils.clamp(weight / HEEL.full, 0, 1)), rest = this.rest += THREE.MathUtils.clamp(due - this.rest, -LEAN.ease * dt, LEAN.ease * dt), down = this.lean > LEAN.most * 0.42 ? weight : -Math.max(9000, 16000 - weight);
     let turn = down - this.pulled - HEEL.damp * this.heave;
-    if (this.lean > LEAN.most) turn -= (this.lean - LEAN.most) * 4e5;
+    if (this.lean > rest) turn -= (this.lean - rest) * 4e5; // each suitcase moved is seen: it rises a little
     this.pulled = 0; this.grip -= dt; this.groan -= dt;
     this.heave += (turn / HEEL.turn) * dt;
     this.lean += this.heave * dt;
-    if (this.lean > LEAN.most && this.heave > 0 && this.grip <= 0) { this.lean = LEAN.most; this.heave = 0; }
+    if (this.lean > rest && this.heave > 0 && this.grip <= 0) { this.lean = rest; this.heave = 0; }
     this.lean = Math.min(this.lean, LEAN.over);
     const at = five.spot(0, 1.5, 0, this.spare);
     if (this.groan <= 0 && (Math.abs(this.lean - before) > 0.0004 || this.grip > 0)) { this.groan = 0.5; sound.play('creak', at, 0.6, 36, 0.55 + Math.random() * 0.2); }
@@ -381,6 +381,23 @@ class LastTrain extends Tale {
       hero.tug = this.guided;
       return;
     }
+    this.cross();
+  }
+  /** From one platform to the next, car five leaning: the openings of their rails do not face each other, he is brought before the one he goes to. */
+  private cross(): void {
+    const { hero } = this.stage, { at } = hero.character, sin = Math.sin(hero.walk.heading), cos = Math.cos(hero.walk.heading);
+    let closest = 1.1, x = 0, one: Car | null = null;
+    for (const car of this.cars) {
+      if (car.k < 2) continue;
+      const p = car.local(this.sight.set(at.x, at.y + 0.6, at.z), this.other), end = Math.sign(p.z), gap = CAR.end - 0.06 - Math.abs(p.z), ahead = end * (sin * Math.sin(car.yaw) + cos * Math.cos(car.yaw));
+      if (p.y < 1.2 || p.y > 3 || Math.abs(p.x) > 1 || Math.abs(ahead) < 0.6) continue;
+      const left = gap * Math.sign(ahead); // m to go before the rail, less than none once it is behind him
+      if (left > -0.25 && left < closest) { closest = left; x = p.x; one = car; }
+    }
+    if (!one || Math.abs(x) < 0.14) return;
+    const pace = -Math.sign(x) * Math.min(1.6, 5 * Math.abs(x));
+    this.aside.set(Math.cos(one.yaw) * pace, 0, -Math.sin(one.yaw) * pace);
+    hero.tug = this.guided;
   }
 
   // ---- Each step

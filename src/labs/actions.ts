@@ -88,7 +88,7 @@ export class Actions {
       const label = typeof best.label === 'string' ? best.label : best.label();
       if (this.text.textContent !== label) this.text.textContent = label;
       const wait = best.hold ?? 0;
-      if (best.during) { if (now && !this.served) best.during(dt); }
+      if (best.during) { if ((now || this.tapped) && !this.served) best.during(dt); } // a press shorter than an image counts too
       else if (!this.served && (now || (this.tapped && !wait))) {
         this.held += dt;
         if (this.held >= wait) { this.served = true; this.held = 0; best.run(); }

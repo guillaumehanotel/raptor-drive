@@ -81,9 +81,9 @@ const cabin = async () => {
     if (beside(await read(), side)) break;
     await walk(x + 5 * Math.sin(h), z + 5 * Math.cos(h), { near: 1.5, limit: 5000, hop: true }).catch(() => {});
   }
-  await door('driving');
+  await door('driving').catch(async () => { console.log('  la portière ne s’est pas ouverte du premier coup', JSON.stringify(await page.evaluate(() => document.body.className))); await door('driving'); });
 };
-const bumper = async (label) => { const { truck: [x, , z], heading: h } = await read(); await walk(x + 3.3 * Math.sin(h) + 0.8 * Math.cos(h), z + 3.3 * Math.cos(h) - 0.8 * Math.sin(h), { near: 0.8, stop: (n) => /Prendre le câble|Enrouler/.test(n.act) }); if (label) await act(label); };
+const bumper = async (label) => { const { truck: [x, , z], heading: h } = await read(); await walk(x + 3.3 * Math.sin(h) + 0.8 * Math.cos(h), z + 3.3 * Math.cos(h) - 0.8 * Math.sin(h), { near: 0.8, stop: (n) => /Prendre le câble|Enrouler/.test(n.act) }); if (label) { await act(label); if (!await until((n) => n.tied.some(([held]) => held === 'hand'), 1500)) { console.log('  câble pas en main : deuxième essai'); await act(label); need(await until((n) => n.tied.some(([held]) => held === 'hand'), 1500), 'le câble ne vient pas en main'); } } };
 const HEADING = 0.52, MEM = { met: true }, CLEAR = { ...MEM, clear: true, fallen: [[2683, 13.8, -2726, 0, 0, 0, 1], [2690, 13.8, -2722, 0, 0, 0, 1], [2688, 13.8, -2728, 0, 0, 0, 1], [2686, 13.5, -2718, 0, 0, 0, 1]] };
 const STEPS = [
   { name: 'rocks', at: { drive: [2590, -30, [2552, -9]] }, async run() {
@@ -128,10 +128,11 @@ const STEPS = [
       if ((await read()).state !== 'driving') await cabin();
       await driveRail(2520, -38, { most: 13, near: 6 }); await driveRail(2440, -40, { most: 13, near: 6 }); await driveRail(2399, -20, { most: 8, near: 4 }); await halt(); await door('out');
       await onRail(2392, -6, { limit: 20000, near: 1.4 }); await inCar(5, 3, 5.65, { near: 0.25 }); await picture('carpet'); await inCar(5, 0.2, 5.65, { near: 0.4 }); await inCar(4, 0, -5.65, { near: 0.5 }); await inCar(4, 0, -4.2);
+      need(!(await read()).upright, 'la voiture s’est redressée toute seule');
       for (const [k, z] of [[0, -3.6], [1, -2.5], [2, 0.55], [3, 1.75], [4, 2.9]]) {
         if ((await read()).upright) break;
         await inCar(4, 0.25, z, { near: 0.35 }); await act('Prendre'); await wait(250);
-        await inCar(4, -0.5, z, { near: 0.25 }); await act('Poser'); await wait(250); await picture(`bag-${k}`);
+        await inCar(4, -0.5, z, { near: 0.25 }); await act('Poser'); await wait(500); await picture(`bag-${k}`); { const n = await read(); console.log(`  valise ${k} : penche de ${n.lean.toFixed(3)}, reste ${Math.round(n.weight)} N·m`); }
       }
       need(await until((n) => n.upright, 5000), `la voiture penche encore (${(await read()).weight})`); await picture('upright');
     }
