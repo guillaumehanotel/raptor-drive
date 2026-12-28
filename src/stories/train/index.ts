@@ -109,7 +109,7 @@ class LastTrain extends Tale {
     const { kit, rail, stage: { world }, hands: { winch } } = this, kept = kit.memory.get<Fallen[] | null>('fallen', null);
     for (const [k, one] of [...ROCKS, BEAM].entries()) {
       const rock = 'r' in one, model = new Model(await fetchModel(rock ? `stories.train.rock${k}` : 'stories.train.beam'), this.mood, this.materials), p = rail.beside(one.s, one.off), turn = this.spun.setFromAxisAngle(UP, p.heading + (rock ? 0 : one.turn)), at: Fallen = [p.x, p.y + (rock ? one.r * 0.86 + 0.2 : 0.56), p.z, turn.x, turn.y, turn.z, turn.w];
-      const thing = new Thing(world, model, rock ? null : BEAM.half, one.mass, 0.75);
+      const thing = new Thing(world, model, rock ? null : BEAM.half, one.mass, 0.6);
       this.group.add(thing.group); this.keep(() => thing.dispose());
       thing.put(kept?.[k] ?? at); thing.body.setEnabled(false);
       const hitch: Hitch = { kind: 'loose', at: new THREE.Vector3(), body: thing.body, local: new THREE.Vector3(rock ? 0 : BEAM.half[0] - 0.4, 0.1, 0), collider: thing.collider, name: rock ? 'au rocher' : 'à la poutre', grasp: rock ? one.r + 1.5 : 2.2 };
@@ -175,6 +175,7 @@ class LastTrain extends Tale {
     seat(this.somebodyNew('pear', 'sit'), 6, 0.95, 1.6, 1.0, -Math.PI / 2);
     this.board();
     if (this.left) return;
+    this.mind('rocks', { at: () => this.rocks[0].thing.group.position, within: 34, cone: 0.35, time: 0.6 }, () => { if (this.clear) return; this.kit.memory.set('met', true); this.take(); });
     this.mind('cab', { at: () => this.cars[0].spot(0, 2.6, -4.1, this.sight), within: 24, cone: 0.3, time: 0.6 }, () => { if (!this.steam) this.cue('cab'); });
   }
   private readonly sight = new THREE.Vector3();
@@ -375,7 +376,7 @@ class LastTrain extends Tale {
     if ((this.look3 -= dt) <= 0) { this.look3 = 0.4; if (this.rocks.length) this.look(); }
     if ((this.kept -= dt) <= 0) { this.kept = 6; if (this.phase === 'still' && this.clock > 3) this.save(); }
     const { stage: { focus, mode, hero } } = this, { memory } = this.kit;
-    if (!memory.get('met', false) && mode === 'walk' && hero.out && this.beside(focus) < 7) { memory.set('met', true); this.take(); this.cue('arrive'); }
+    if (!memory.get('greeted', false) && !this.left && mode === 'walk' && hero.out && this.beside(focus) < 7) { memory.set('greeted', true); memory.set('met', true); this.take(); this.cue('arrive'); }
     this.guide(focus);
   }
   private look3 = 0; private kept = 6;

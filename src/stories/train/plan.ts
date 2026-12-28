@@ -55,9 +55,9 @@ export const CRATE = { at: [1.0, 0.36, -1.15] as P3, half: [0.36, 0.34, 0.46] as
 /** The rocks and the beam: along the rail, to its right (the cliff), over the rail, how big, how heavy. */
 export const FALL = { from: 2536, to: 2546, clear: 2.75 } as const;
 export const ROCKS: { s: number; off: number; r: number; mass: number; seed: number }[] = [
-  { s: 2538.2, off: 0.75, r: 1.3, mass: 950, seed: 1 }, { s: 2541.6, off: -1.0, r: 1.0, mass: 620, seed: 2 }, { s: 2541.2, off: 1.5, r: 0.88, mass: 480, seed: 3 },
+  { s: 2538.2, off: 0.75, r: 1.3, mass: 640, seed: 1 }, { s: 2541.6, off: -1.0, r: 1.0, mass: 420, seed: 2 }, { s: 2541.2, off: 1.5, r: 0.88, mass: 330, seed: 3 },
 ];
-export const BEAM = { s: 2543.7, off: 0.2, half: [3.3, 0.2, 0.22] as P3, mass: 300, turn: 0.16 } as const;
+export const BEAM = { s: 2543.7, off: 0.2, half: [3.3, 0.2, 0.22] as P3, mass: 220, turn: 0.16 } as const;
 
 /** The water tower: beside the hatch of the tender, on the side of the road. In its own frame: z along the rail, x toward the rail is -x… the arm turns about `pivot`. */
 export const TOWER = { s: 2408 + 2.5 * CARS.pitch - 2.1, off: -6.2, high: 5.9, r: 1.95, tall: 2.7 } as const;
