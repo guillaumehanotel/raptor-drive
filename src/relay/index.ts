@@ -50,6 +50,8 @@ const LOOKS: Record<Renewal, { sand: number; uGrime: number; uSandy: number; uGr
   3: { sand: 0, uGrime: 0.14, uSandy: 0.04, uGrow: 1, uLife: 1, power: 1 },
 };
 const FLOW = 2.6, STEP = 1 / 16; // m/s of the first water, and how finely the drifts go down
+/** m from the middle: from there one may recognise it, if one looks. */
+const VIEW = 260;
 /** Those are heard even late. */
 const KEPT = new Set(['water_wait', 'water_hint', 'water_back', 'baker_wakes', 'baker_date', 'baker_starter', 'mender_awning', 'radio_news', 'baker_batch']);
 /** What has been done, for those who live here. */
@@ -97,7 +99,6 @@ export class Relay implements Part {
   private smoke = 0;
   private leads = true;
   readonly center: THREE.Vector3;
-  private near = false;
   private tied = true;
   private turning = 0;
   private evening = false;
@@ -132,7 +133,9 @@ export class Relay implements Part {
     this.jarAt.copy(this.bakery(-0.9, 0.24, 1.1));
     this.bucket = new Wilted(mood, this.materials);
     arena.scene.add(this.bucket.group);
+    if (this.work.tank && !saved) this.setTank(this.away());
     const { spots } = this, dry = () => !this.work.water, look = (cue: string, at: THREE.Vector3, far: number, on = dry) => { this.sights.push({ cue, at, far, on, seen: 0 }); };
+    look('relay_arrival', this.center, VIEW);
     look('tank_found', spot([PLACE.fallen[0], PLACE.fallen[1]], 0.9), 17, () => dry() && !this.work.tank);
     look('roots_seen', spots.pump, 8, () => dry() && this.work.roots > 0 && this.work.tank);
     look('valve_seen', spots.hook, 20, () => dry() && !this.work.valve && this.work.tank && !this.work.roots);
@@ -185,8 +188,9 @@ export class Relay implements Part {
   private tell(cue: string): void {
     if (this.said.has(cue)) return;
     this.said.add(cue);
-    const word = onCue('three-drops', cue, { hour: this.arena.daylight.hour, state: this.state });
-    if (word) this.memory.teller.tell(word, KEPT.has(cue));
+    const word = onCue('three-drops', cue, { hour: this.arena.daylight.hour, state: this.state, heard: this.options.memory && this.memory.known });
+    if (!word) return;
+    if (this.options.memory) this.memory.tell(word, KEPT.has(cue)); else this.memory.teller.tell(word, KEPT.has(cue));
   }
   /** Those who are awake answer when one speaks to them; when all was said, a wave. */
   private chat(who: PersonId, name: 'baker' | 'mender' | 'keeper', label: string, from: Renewal, at: THREE.Vector3): void {
@@ -225,6 +229,10 @@ export class Relay implements Part {
     this.dress();
     this.options.onChange?.(state);
   }
+
+  /** Where the starter is: 0 in the vehicle, 1 in the arms of Pete, 2 under the hand of Fernand. */
+  get jar(): 0 | 1 | 2 { return this.work.jar; }
+  set jar(where: 0 | 1 | 2) { if (this.work.jar === where) return; this.work.jar = where; this.changed(); }
 
   /** At once in a state, as if all the work had been done. */
   jump(state: Renewal): void {
@@ -384,8 +392,7 @@ export class Relay implements Part {
     village.live(dt, { sand: this.drawnSand, power: Math.min(1, 0.2 + arena.daylight.night * 0.95) });
     if (away < 170) { village.watch(arena.camera); village.crowd.update(dt, arena.camera, arena.daylight.hour, this.passer()); }
     if (!this.options.memory) this.memory.teller.update(dt);
-    if (away < RADIUS + 20 && !this.near) { this.near = true; if (!work.water) this.tell('relay_arrival'); }
-    if (this.near && !this.memory.teller.busy) this.stare(dt);
+    if (away < VIEW && !this.memory.teller.busy) this.stare(dt);
   }
 
   private readonly who = { at: new THREE.Vector3(), velocity: new THREE.Vector3(), driving: false };

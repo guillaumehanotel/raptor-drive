@@ -81,6 +81,10 @@ export const SYNTH = {
   latch: (rate, roll) => { const l = low(rate, 520); return make(rate, 0.36, (t) => { const n = roll() * 2 - 1, click = Math.exp(-t * 260) + 0.7 * Math.exp(-Math.abs(t - 0.05) * 320); return n * click * 0.7 + (t > 0.05 ? (l(n) * 2.4 + 0.9 * Math.sin(TAU * 92 * t)) * Math.exp(-(t - 0.05) * 24) : 0); }); },
   whistle: (rate, roll) => { let p = 0; const n = band(rate, 2200, 4); return make(rate, 0.85, (t) => { const first = t < 0.24, on = first ? Math.min(1, t * 40) * Math.min(1, (0.24 - t) * 40) : t < 0.31 ? 0 : Math.min(1, (t - 0.31) * 40) * Math.min(1, (0.85 - t) * 9), hz = first ? 1450 + 2300 * t : 1500 + 1150 * Math.sin(Math.min(1, (t - 0.31) / 0.3) * PI2); p += hz / rate; return (Math.sin(TAU * p) + 0.09 * n(roll() * 2 - 1, hz)) * on; }); },
   roots: (rate, roll) => { const l = low(rate, 520), g = band(rate, 380, 5); let e = 0; return make(rate, 0.75, (t) => { if (roll() < 70 / rate) e = roll(); e *= 1 - 240 / rate; const n = roll() * 2 - 1; return (l(n) * 1.2 * Math.exp(-t * 6) + g(n) * e * 2.2) * Math.sin(Math.min(1, t * 1.34) * Math.PI) ** 0.5; }); },
+  // One ring of the telephone in the garage: a clapper between two brass bells that are not quite the same note.
+  phoneBell: (rate) => make(rate, 1.9, (t) => { let s = 0; for (let k = Math.max(0, Math.floor(t * 23) - 7); k <= Math.min(25, Math.floor(t * 23)); k++) { const u = t - k / 23, f = k % 2 ? 1 : 1.19; for (const [hz, v, d] of [[1130, 1, 7], [2710, 0.6, 11], [4480, 0.3, 19]]) s += v * Math.sin(TAU * hz * f * u) * Math.exp(-u * d) * Math.min(1, u * 900); } return s; }),
+  // What a jar full of living dough says.
+  blup: (rate) => { let p = 0; return make(rate, 0.3, (t) => { const s = t / 0.3; p += (150 + 420 * s * s) / rate; return Math.sin(TAU * p) * Math.sin(Math.min(1, s * 1.15) * Math.PI) ** 1.5; }); },
 } satisfies Record<string, Maker>;
 export type SynthSound = keyof typeof SYNTH;
 

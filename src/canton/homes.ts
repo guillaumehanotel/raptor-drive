@@ -3,10 +3,11 @@ import type { Belt } from '../adventure/tools';
 import { Relay } from '../relay';
 import type { Action } from '../labs/actions';
 import type { Stage } from '../labs/stage';
+import { memoryOf } from '../stories/tale';
 import type { Kit, Near } from './sites';
 
 /** Les Trois-Gouttes: dry until somebody brings its water back. Its work is kept, and the sand goes down on the land too. */
-export async function threeDrops({ stage, canton, mason, gear, memory, frame }: Kit): Promise<Near> {
+export async function threeDrops({ stage, canton, mason, gear, memory, frame }: Kit): Promise<Near & { relay: Relay }> {
   const { country: { land, crew }, ground } = canton;
   if (!gear) throw new Error('Les Trois-Gouttes ne se bâtissent pas sans les outils de Pete');
   const at = new THREE.Vector3(land.court.at.x, land.court.at.y, land.court.at.z), { heading } = land.court, walls = await mason.walls('relay', at, heading, 0.1);
@@ -17,12 +18,12 @@ export async function threeDrops({ stage, canton, mason, gear, memory, frame }: 
   const own: Belt = Object.create(belt, { aim: { value: (one: Parameters<Belt['aim']>[0]) => { aims.push(one); return belt.aim(one); } } });
   let made: Relay | null = null;
   const relay = made = new Relay(arena, {
-    site: { at, heading }, walls, ...gear, belt: own, key: 'jpl-canton-relay',
+    site: { at, heading }, walls, ...gear, belt: own, key: 'jpl-canton-relay', foot: true, memory: gear.talk && memoryOf(gear.talk, stage),
     refresh: (x, z, radius) => { const relay = made; if (!relay) return; land.sand = relay.sand; crew.tell({ kind: 'sand', sand: relay.sand }); ground.refresh(x, z, radius); },
     onChange: (state) => memory.set('state', state),
     lane: (x) => { const sin = Math.sin(heading), cos = Math.cos(heading); let z = 25; for (let k = 0; k < 3; k++) { const road = land.roads.nearest(at.x + x * cos + z * sin, at.z - x * sin + z * cos), dx = road.x - at.x, dz = road.z - at.z; z = dx * sin + dz * cos; } return z; },
   });
   if (relay.sand !== land.sand) { land.sand = relay.sand; crew.tell({ kind: 'sand', sand: relay.sand }); ground.refresh(land.court.at.x, land.court.at.z, 64); }
   await relay.bake();
-  return { dispose: () => { gear.objective?.set(''); for (const one of actions) stage.actions.remove(one); for (const one of aims) belt.forget(one); stage.remove(relay); } };
+  return { relay, dispose: () => { gear.objective?.set(''); for (const one of actions) stage.actions.remove(one); for (const one of aims) belt.forget(one); stage.remove(relay); } };
 }

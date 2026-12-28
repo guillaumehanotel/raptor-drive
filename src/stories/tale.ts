@@ -17,8 +17,11 @@ import { Ensemble } from '../quarter/ensemble';
 export const deeds = (): Set<string> => new Set(JOBS.filter(({ id }) => save.job(id) === 'done').map(({ id }) => id));
 
 let words: { talk: Talk; memory: Memory } | null = null;
-/** One memory of what was said for the whole game, whatever the place. */
-function memoryOf(talk: Talk): Memory { if (words?.talk !== talk) words = { talk, memory: new Memory(new Teller(talk), 'jpl-heard') }; return words.memory; }
+/** One memory of what was said for the whole game, whatever the place, and one voice: it speaks by itself, whoever asked for it first. */
+export function memoryOf(talk: Talk, stage: Stage): Memory {
+  if (words?.talk !== talk) { const memory = new Memory(new Teller(talk), 'jpl-heard'); words = { talk, memory }; stage.add({ update: (dt) => memory.teller.update(dt) }); }
+  return words.memory;
+}
 
 /** What the player must be looking at, for a word to be said about it. */
 export interface Sight { at: THREE.Vector3 | (() => THREE.Vector3); /** m. */ within: number; /** Rad on each side of the middle of the picture. */ cone?: number; /** s it must last. */ time?: number }
@@ -45,7 +48,7 @@ export class Tale extends Ensemble {
     const { gear } = kit;
     this.stage = kit.stage; this.site = kit.site;
     if (!gear?.talk || !gear.objective || !gear.hands) throw new Error('Une histoire a besoin de tout ce que Pete porte');
-    this.hands = gear.hands; this.objective = gear.objective; this.memory = memoryOf(gear.talk);
+    this.hands = gear.hands; this.objective = gear.objective; this.memory = memoryOf(gear.talk, kit.stage);
     this.passer = { at: kit.stage.focus.clone(), velocity: new THREE.Vector3(), driving: false };
     kit.stage.scene.add(this.group);
   }
@@ -96,7 +99,6 @@ export class Tale extends Ensemble {
     const { stage, passer, mood: { uniforms: { uClock, uPower } } } = this, { camera, focus, daylight } = stage;
     uClock.value = (uClock.value + dt) % 3600;
     uPower.value = lampPower(daylight.hour, daylight.night);
-    this.memory.teller.update(dt);
     this.watch(camera);
     passer.velocity.copy(focus).sub(passer.at).divideScalar(Math.max(dt, 1e-3));
     passer.at.copy(focus);

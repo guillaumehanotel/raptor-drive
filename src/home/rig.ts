@@ -27,7 +27,7 @@ export function underLamps(mood: Mood, ...roots: THREE.Object3D[]): void {
   for (const root of roots) root.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     for (const material of [o.material].flat() as THREE.Material[]) {
-      if (done.has(material) || !(material instanceof THREE.MeshStandardMaterial || material instanceof THREE.MeshLambertMaterial)) continue;
+      if (done.has(material) || material.defines?.LAMPLIT || !(material instanceof THREE.MeshStandardMaterial || material instanceof THREE.MeshLambertMaterial)) continue;
       done.add(material);
       const before = material.onBeforeCompile, key = material.customProgramCacheKey.call(material);
       material.onBeforeCompile = (shader, renderer) => { before.call(material, shader, renderer); receiveVolume(shader, mood); };
