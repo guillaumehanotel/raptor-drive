@@ -27,6 +27,8 @@ export interface Life {
   after?: Person; behind?: number;
   /** Rad: bent, on top of their costume. */
   bow?: number;
+  /** On a stool, on a step: nobody pushes them aside, not even him. */
+  fixed?: boolean;
   /** Eyes closed, whatever they do. */
   shut?: boolean;
   size?: number;
@@ -255,7 +257,7 @@ export class Person {
       } else if (far < SIGHT) {
         want = Math.atan2(dx, dz) - this.heading;
         if (!passer.driving && far < 4.4 && this.time - this.greeted > 40 && this.act !== 'sleep' && !this.holds && !this.life.after && !this.seat && !SEDENTARY.has(this.act) && this.whim > 0.25) { this.greeted = this.time; this.suddenly('wave', 1.7); }
-        if (!passer.driving && far < 0.62 && !this.seat) this.push.set(-dx, -dz).multiplyScalar(2.4 / Math.max(far, 0.05));
+        if (!passer.driving && far < 0.62 && !this.seat && !this.life.fixed && this.act !== 'sleep') this.push.set(-dx, -dz).multiplyScalar(2.4 / Math.max(far, 0.05));
       }
     }
     want = Math.atan2(Math.sin(want), Math.cos(want));
@@ -456,11 +458,11 @@ export class Crowd {
     const { holds } = person;
     if (holds === 'yoke') this.pole(person);
     else if (holds) {
-      const one = ONE_HAND.has(holds) || holds === 'wrench', across = holds === 'broom' || holds === 'hoe' ? 0.42 : 0;
-      if (one) s0.set(...now.right); else s0.set((now.left[0] + now.right[0]) / 2, (now.left[1] + now.right[1]) / 2, (now.left[2] + now.right[2]) / 2);
+      const one = ONE_HAND.has(holds) || holds === 'wrench', across = holds === 'broom' ? 0.36 + 0.75 * person.frame.belly : holds === 'hoe' ? 0.42 : 0;
+      if (one) s0.set(...now.right); else if (holds === 'broom') s0.set(now.right[0] + 0.14 * Math.sin(across), now.right[1] - 0.14 * Math.cos(across), now.right[2] + 0.04); else s0.set((now.left[0] + now.right[0]) / 2, (now.left[1] + now.right[1]) / 2, (now.left[2] + now.right[2]) / 2);
       // What hangs from a hand hangs straight; what is held turns with it.
       const hangs = ONE_HAND.has(holds) && holds !== 'cup', swing = hangs ? -now.lean * (holds === 'parasol' ? 0.6 : 1) + (holds === 'cane' ? 0 : 0.12 * Math.sin(person.stride) * person.pace) : now.hold;
-      this.put(slot, BONE.hold, local.compose(s0, q.setFromEuler(e.set(swing, 0, hangs ? -now.tilt : across)), scale.set(1, holds === 'cane' ? Math.max(0.3, (s0.y + now.up) / 0.4) : 1, 1)).premultiply(trunk));
+      this.put(slot, BONE.hold, local.compose(s0, q.setFromEuler(e.set(swing, 0, hangs ? -now.tilt : across)), scale.set(1, holds === 'cane' ? Math.max(0.3, (s0.y + now.up) / 0.4) : holds === 'broom' && act === 'sweep' ? Math.max(0.5, Math.min(1.1, (s0.y + now.up) / (0.6 * Math.cos(across)) - 0.17)) : 1, 1)).premultiply(trunk));
     }
   }
   /** A pole from the shoulder of somebody to the shoulder of who comes behind. */

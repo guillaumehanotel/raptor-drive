@@ -3,9 +3,9 @@ import { Belt, Climb, Grapple, Winch } from '../../adventure/tools';
 import { underLamps } from '../../garage';
 import { moss, paving, Relay, shape, type Site } from '../../relay';
 import { corolle, glow } from '../../relay/horizon';
-import { fetchModel } from '../../quarter/ensemble';
-import { Model } from '../../architecture/model';
-import { smoothstep } from '../../noise';
+import { STRATA_GLSL } from '../../canton/ground';
+import { butte } from '../../features';
+import { perlin, smoothstep } from '../../noise';
 import { lane, local, world } from '../../relay/site';
 import { hourSlide, modeButtons, shadeGround } from '../common';
 import type { Renewal } from '../contract';
@@ -21,20 +21,46 @@ const VIEWS = { picture: [3.4, 3.7, 19.4, 3.2, 2.7, -4], bakery: [13.2, 1.9, 7.5
 type View = keyof typeof VIEWS;
 /** The way to La Corolle, local x, z. */
 const CITY = [148, -760] as const;
+/** Hills of red rock, where the canton has its own: the walls, the rubble and the beds of the Grande Route. Local x, z, m from the middle to the foot, height, seed. */
+const BUTTES = [[-152, -236, 84, 52, 11], [178, -222, 88, 66, 4], [330, -84, 84, 60, 23], [-300, -70, 90, 56, 37], [262, 150, 74, 50, 8], [-250, 170, 70, 46, 15]] as const;
+/** m of rock over the land there, and how much of it is bare. */
+function hills(u: number, v: number): { rise: number; rock: number } {
+  for (const [x, z, wide, high, seed] of BUTTES) {
+    const far = Math.hypot(u - x, (v - z) * 1.18); if (far > wide * 1.2) continue;
+    const { rise, rock } = butte(wide * (1 + 0.16 * perlin((u + seed * 40) / 46, v / 46, seed)) + 7 * perlin((u + seed * 13) / 17, v / 17, seed + 1) - far, high, u + seed * 90, v, seed);
+    if (rise <= 0) continue;
+    // Hard beds stand out, soft ones are eaten: as on the walls of the canton (src/canton/land.ts).
+    const y = rise * high, bed = 5.6 + 1.4 * perlin(u / 210, v / 210, 7), at = y / bed + 0.7 * perlin(u / 64, v / 64, 8), t = at - Math.floor(at);
+    return { rise: Math.max(0, y + rock * (bed * 0.5 * (smoothstep(0.12, 0.62, t) - t) + 1.1 * perlin(u / 8, v / 8, 9))), rock };
+  }
+  return { rise: 0, rock: 0 };
+}
+/** The beds of the canton on what is bare rock. */
+function bedded(material: THREE.Material): void {
+  const before = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${STRATA_GLSL}\nvoid main() {`).replace('if (vKind.x > 0.02) {', 'if (vKind.x > 0.02) {\n        diffuseColor.rgb = mix(diffuseColor.rgb, strata(vec3(0.37, 0.115, 0.05), vAt), vKind.x * smoothstep(6.0, 11.0, vAt.y));');
+  };
+  material.customProgramCacheKey = () => 'relay-land';
+}
 
 export async function open(): Promise<void> {
   const site: Site = { at: new THREE.Vector3(0, 0, 0), heading: Math.PI }, base = (x: number, z: number) => {
     // Dunes on both sides of the road, higher as one looks further; a gap in them, through which the city shows.
     const [u, v] = local(site, x, z), gap = Math.abs(u * CITY[1] - v * CITY[0]) / Math.hypot(...CITY), open = v < 0 ? smoothstep(30, 110, gap) : 1;
     const away = smoothstep(16, 90, Math.abs(v - lane(u))) * smoothstep(60, 190, Math.hypot(u, v)) * open, crest = (t: number) => 1 - Math.abs(Math.sin(t)) ** 0.8;
-    return (2.6 * Math.sin(x * 0.011 + 1) * Math.sin(z * 0.013) + 0.7 * Math.sin(x * 0.05) * Math.sin(z * 0.043 + 2)) * (0.3 + 0.7 * open) + away * (15 * crest(x * 0.0095 + 0.5 * Math.sin(z * 0.012) + 0.7) + 6 * crest(x * 0.02 - z * 0.013));
+    return (2.6 * Math.sin(x * 0.011 + 1) * Math.sin(z * 0.013) + 0.7 * Math.sin(x * 0.05) * Math.sin(z * 0.043 + 2)) * (0.3 + 0.7 * open) + away * (15 * crest(x * 0.0095 + 0.5 * Math.sin(z * 0.012) + 0.7) + 6 * crest(x * 0.02 - z * 0.013)) + hills(u, v).rise;
   };
   let relay: Relay | null = null;
   const start = world(site, [-33, 21]), mode = asked('mode', 'drive') as Mode;
   const stage = await Stage.open({
     land: {
       cell: 0.5, levels: 6, fine: 3.6, sight: 1500, biome: 1, height: (x, z) => shape(site, x, z, base(x, z), relay?.sand ?? 1),
-      surface: (x, z) => ({ gravel: 0.3, heat: 0.4, ...paving(site, x, z) }), tint: (x, z) => moss(site, x, z, relay?.sand ?? 1),
+      surface: (x, z) => ({ gravel: 0.3, heat: 0.4, rock: hills(...local(site, x, z)).rock, ...paving(site, x, z) }), tint: (x, z) => {
+        const green = moss(site, x, z, relay?.sand ?? 1); if (green) return green;
+        const [u, v] = local(site, x, z), { rise } = hills(u, v); return rise > 0 ? [0.47, 0.22, 0.11, smoothstep(0, 14, rise)] : null;
+      },
     },
     hour: askedNumber('hour', 16.4), start: { x: start.x, z: start.z, heading: site.heading + Math.PI / 2 + 0.2 }, mode: mode === 'orbit' ? 'drive' : mode, shade: 48,
   });
@@ -56,6 +82,7 @@ export async function open(): Promise<void> {
   if (!['state', 'view'].some((key) => new URLSearchParams(location.search).has(key))) panel.root.classList.add('folded');
   let states: { set(value: string): void } | null = null;
   relay = new Relay(stage, { site, belt, winch, key: 'jpl-relay', refresh: (x, z, r) => stage.ground.refresh(x, z, r), onChange: (state) => states?.set(String(state)) });
+  bedded(stage.ground.material);
   shadeGround(stage.ground, relay.mood);
   underLamps(relay.mood, vehicle.body, stage.hero.figure.root);
   await relay.bake();
@@ -65,14 +92,6 @@ export async function open(): Promise<void> {
   town.position.y = -1;
   stage.scene.add(town);
   stage.add({ update() { glow(town, stage.daylight.night); } });
-
-  // Hills of red rock, where the canton has its own.
-  await fetchModel('relay.butte').then((packed) => {
-    for (const [x, z, size, yaw] of [[-92, -118, 1.5, 0.4], [118, -150, 2.1, 2], [250, -70, 1.8, 4], [-240, -60, 2.0, 1.2], [205, 120, 1.6, 3], [-190, 135, 1.5, 5]] as const) {
-      const hill = new Model(packed, relay!.mood); world(site, [x, z], 0, hill.group.position); hill.group.position.y = base(hill.group.position.x, hill.group.position.z) - 1.2; hill.group.rotation.y = yaw; hill.group.scale.set(size, size * (0.85 + 0.1 * (yaw % 3)), size);
-      stage.scene.add(hill.group);
-    }
-  }, (error: unknown) => { console.warn(String(error)); });
 
   const look = (view: View | null, own: readonly number[] | null = null) => { still = view ? VIEWS[view] : own; keep('view', view); if (still) stage.setMode('orbit'); };
   stage.renderer.domElement.addEventListener('pointerdown', () => { if (still && stage.mode === 'orbit') { const [, , , d, e, f] = still, at = world(site, [d, f], e, aim); stage.orbit.look(at.x, at.z, 26, site.heading, 0.12); look(null); } });

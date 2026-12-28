@@ -65,7 +65,7 @@ export function agave(b: Builder, x: number, z: number, s = 1, low = 0x567c62, h
 /** Green grass, fresh from the water. */
 export function tuft(b: Builder, x: number, z: number, tall = 0.5, { y = swept(x, z), count = 12, flower = 0, low = 0x4f6b32, high = 0xa3b658 }: { y?: number; count?: number; flower?: number; low?: number; high?: number } = {}): void {
   for (let k = 0; k < (b.far ? count >> 1 : count); k++) b.blade([x + b.between(-0.14, 0.14), y - 0.03, z + b.between(-0.14, 0.14)], b.random() * TAU, b.between(0.8, 1.4), tall * b.between(0.5, 1.05), 0.055, 0.7, low, high, 3);
-  if (flower) for (let k = 0; k < 3; k++) { const X = x + b.between(-0.16, 0.16), Z = z + b.between(-0.16, 0.16); b.bud([X, y + tall * b.between(0.55, 0.85), Z], 0.045, 0.06, flower, [X, y, Z]); }
+  if (flower) for (let k = 0; k < 3; k++) { const X = x + b.between(-0.16, 0.16), Z = z + b.between(-0.16, 0.16); const up = tall * b.between(0.55, 0.85); b.blade([X, y - 0.02, Z], b.random() * TAU, 1.5, up + 0.05, 0.022, 0.04, low, high, 2); b.bud([X, y + up, Z], 0.045, 0.06, flower, [X, y, Z]); } // each on its stem
 }
 /** Rushes with their feet in the water. */
 export function reed(b: Builder, x: number, y: number, z: number, tall: number): void { for (let k = 0; k < 7; k++) b.blade([x + b.between(-0.16, 0.16), y, z + b.between(-0.16, 0.16)], b.random() * TAU, b.between(1.22, 1.5), tall * b.between(0.7, 1), 0.06, 0.32, 0x47682f, 0x9db253, 4); if (!b.far) for (const s of [-0.05, 0.08]) b.bud([x + s, y + tall * 0.88, z], 0.03, 0.2, 0x7a4a2a, [x + s, y, z]); }
