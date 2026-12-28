@@ -126,10 +126,11 @@ export class Winch implements Tool {
 
   private handle(hitch: Hitch): void {
     const { inHand } = this, tie = this.at(hitch), motor = !inHand && tie && hitch.drum;
-    if (motor) { tie.reeling = 0.1; return; }
+    // A press that winds is spent: when the load comes free under it, he does not take the cable again without having asked.
+    if (motor) { tie.reeling = 0.1; this.servedAt = performance.now(); this.servedIn = this.images; return; }
     if (hitch.drum) { // one press, not each image
-      const now = performance.now(), fresh = now - this.servedAt > 250;
-      this.servedAt = now;
+      const now = performance.now(), fresh = now - this.servedAt > 250 && this.images - this.servedIn > 2; // the clock alone would take an image that froze for a key let go
+      this.servedAt = now; this.servedIn = this.images;
       if (!fresh) return;
     }
     const { sound, hero } = this.arena;
@@ -140,6 +141,8 @@ export class Winch implements Tool {
     hero.animator.gesture = -1;
   }
   private servedAt = 0;
+  private servedIn = -9;
+  private images = 0;
 
   /** A rope from one thing to another, or to his hand. Also for a place that wants one already tied. */
   tie(from: Hitch, to: Hitch | null, bears: number = WINCH.hemp, slack = 0.15): Tie {
@@ -301,6 +304,7 @@ export class Winch implements Tool {
   }
 
   private draw(dt: number, alpha: number): void {
+    this.images++;
     const { arena: { hero, sound }, hand, way, spare, flying, gauge, bar } = this, { hand_R } = hero.figure.bones;
     if (this.busy) { hand_R.updateWorldMatrix(true, false); hand.setFromMatrixPosition(hand_R.matrixWorld); }
     let strain = 0;
