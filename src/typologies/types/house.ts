@@ -23,7 +23,7 @@ function creeper(b: Builder, own: Own, line: P3[], from = 0.35, flower = 0.4): v
     const path = curve(line, line.length * 5), count = Math.max(2, Math.round(path.length * 0.62)), clumps: { at: P3; r: number }[] = [], many = own.alive ? flower : 0;
     for (const s of [-0.03, 0.04]) b.tube(path.map(([x, y, z], k) => [x + s + 0.03 * Math.sin(k * 0.9 + s * 60), y, z - 0.02] as P3), (t) => 0.034 * (1 - 0.6 * t), 6, { color: 0x6d5138, kind: 'wood', ghost: true });
     for (let k = 0; k <= count; k++) { const [x, y, z] = path[Math.round((k / count) * (path.length - 1))], r = 0.26 * b.between(0.65, 1.2) * (0.6 + 0.5 * (k / count)); clumps.push({ at: [x + b.between(-0.1, 0.1), y + b.between(-0.05, 0.12), z + r * 0.45], r }); if (k > count * 0.4 && b.random() < 0.6) clumps.push({ at: [x + b.between(-0.16, 0.16), y - b.between(0.2, 0.42), z + 0.1], r: r * 0.62 }); }
-    foliage(b, clumps, { flower: many, thick: own.alive ? 1.7 : 0.5, leaf: 0.14, tints: family.bloom });
+    foliage(b, clumps, { flower: many, thick: own.alive ? 1.05 : 0.5, leaf: 0.17, tints: family.bloom });
   });
 }
 const BLANKETS: readonly [number, number][] = [[0x7d8a45, HUE.linen], [0xd9a03c, 0x8a5a3a], [0x56697f, HUE.linen], [0xb8492f, HUE.chevron], [0x3f8f83, 0xe9dcc0]];
@@ -48,7 +48,7 @@ function threeHoles(b: Builder, own: Own, h = 1.25, r = 0.44): void {
 /** Something wide pegged by two corners: it sags between them, and the wind opens its folds toward the bottom. `sleeves`: a shirt, hung by its hem. */
 function wash(b: Builder, w: number, h: number, color: number, band: number, sleeves = false): void {
   const from = b.random() * 6, wide = (v: number): number => (sleeves ? (v < 0.55 ? 0.8 : v < 0.62 ? 0.8 + (v - 0.55) * 8 : 1.36 - (v - 0.62) * 1.1) : 1 - 0.06 * v);
-  b.sheet((u, v) => { const x = (u - 0.5) * w * wide(v), side = Math.abs(u - 0.5) * 2, fold = (0.02 + 0.075 * v) * Math.sin(u * 15 + from + v * 1.6); return [x + 0.03 * v * Math.sin(from + v * 4), -h * v * (sleeves ? 1 + 0.1 * side - (v > 0.8 ? 0.12 * (1 - side) : 0) : 1) - 0.05 * Math.sin(Math.PI * u) * (1 - v), fold + 0.16 * v * v]; }, 22, 14, 0.012, { color, kind: 'cloth', wear: 0.1, ghost: true }, undefined, (_, v) => (band && [0.22, 0.4, 0.58].some((y) => Math.abs(v - y) < 0.045) ? band : color));
+  b.sheet((u, v) => { const x = (u - 0.5) * w * wide(v), side = Math.abs(u - 0.5) * 2, fold = (0.02 + 0.075 * v) * Math.sin(u * 15 + from + v * 1.6); return [x + 0.03 * v * Math.sin(from + v * 4), -h * v * (sleeves ? 1 + 0.1 * side - (v > 0.8 ? 0.12 * (1 - side) : 0) : 1) - 0.05 * Math.sin(Math.PI * u) * (1 - v), fold + 0.16 * v * v]; }, 18, 9, 0.012, { color, kind: 'cloth', wear: 0.1, ghost: true }, undefined, (_, v) => (band && [0.22, 0.4, 0.58].some((y) => Math.abs(v - y) < 0.045) ? band : color));
 }
 /** What the wet cloth of a family says of it. */
 function line(b: Builder, own: Own, from: P3, to: P3): void {
