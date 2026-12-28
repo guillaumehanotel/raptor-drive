@@ -373,6 +373,7 @@ class Bistro extends Tale {
       if (pot.lift >= 1) this.hang();
     } else if (pot.swing > 0.01) { pot.swing *= Math.exp(-0.35 * dt); this.poise(); }
     if (this.thirst > 0 && (this.thirst -= dt) <= 0) this.release();
+    this.shrug(dt);
     if (this.coming > 0 && (this.coming -= dt) <= 0) this.pour();
     if (this.free && root.coil.gone < 1) root.coil.gone = Math.min(1, root.coil.gone + dt * (0.14 + 0.7 * root.coil.gone));
     this.chairs.step(dt);
@@ -399,6 +400,19 @@ class Bistro extends Tale {
       sound.play('thud', soup.body.translation(), 0.35, 16, 1.8); this.cook.suddenly('offer', 1.6);
     }
   }
+  /** A truck that climbed astride a pipe or a kerb has nothing under its wheels: once its driver has insisted, it is thrown off, towards the open yard. */
+  private shrug(dt: number): void {
+    const { stage: { hero, controls: { drive }, vehicle: { chassis }, sound }, site: { at, heading } } = this;
+    if (!hero.driving) { this.astride = 0; return; }
+    const t = chassis.translation(), v = chassis.linvel(), dx = t.x - at.x, dz = t.z - at.z, s = Math.sin(heading), c = Math.cos(heading), x = dx * c - dz * s, z = dx * s + dz * c;
+    this.astride = Math.hypot(x, z - 4) < 22 && t.y - at.y > 0.32 && drive.throttle + drive.reverse > 0.3 && Math.hypot(v.x, v.y, v.z) < 0.6 ? this.astride + dt : 0;
+    if (this.astride < 0.9) return;
+    this.astride = 0;
+    const tx = 3 - x, tz = 19 - z, far = Math.hypot(tx, tz) || 1, u = (tx / far) * 4.6, w = (tz / far) * 4.6;
+    chassis.setLinvel({ x: u * c + w * s, y: 4.6, z: -u * s + w * c }, true);
+    sound.play('rumble', t, 0.6, 24, 1.6); this.burst(this.spot(x, 0.6, z), 26, 5, x > 6 ? DROP : EARTH, 0.12, 0.8); if (x > 6) sound.play('water', t, 0.8, 24, 1.1); hero.jolt = Math.max(hero.jolt, 0.3);
+  }
+  private astride = 0;
   private taken = false; private lag = 0; private closed = false;
 
   // ---- Each image

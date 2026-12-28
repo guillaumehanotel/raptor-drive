@@ -89,8 +89,8 @@ const DONE = { water: { met: true, free: true, shared: true, water: true }, pot:
 DONE.light = { ...DONE.chairs, lit: true, served: 1 };
 let STEPS = [
   { name: 'arrive', at: { drive: [4, 86, Math.PI] }, async run() {
-    await picture('road'); await drive(2.8, 60); await drive(3.2, 46, { near: 2 }); await picture('lane');
-    if (way === 'truck') { await drive(2.6, 35, { near: 2 }); await drive(1.6, 26, { near: 2, most: 7 }); await drive(8, 17, { near: 2, most: 5 }); } else { await drive(2.6, 35, { near: 2 }); await drive(1.6, 26, { near: 2, most: 7 }); await drive(6.5, 18, { near: 2, most: 5 }); }
+    await picture('road'); await drive(2.8, 60); await drive(3.2, 46); await picture('lane');
+    if (way === 'truck') { await drive(2.6, 35); await drive(1.6, 26, { most: 6 }); await drive(8, 17, { near: 2, most: 5 }); } else { await drive(2.6, 35); await drive(1.6, 26, { most: 6 }); await drive(6.5, 18, { near: 2, most: 5 }); }
     await halt(); await door('out'); need((await read()).goal.startsWith('Rouvrir'), 'aucun objectif à l’arrivée');
   } },
   { name: 'water', at: { put: way === 'truck' ? [14, 20, Math.PI] : [8, 17, 2.6], drive: way === 'truck' ? [8, 17, 2.4] : undefined, memory: { met: true } }, async run() {
@@ -142,6 +142,10 @@ const CLUMSY = [
   { name: 'ram', at: { drive: [3, 60, Math.PI] }, async run() { // straight onto the terrace, at speed, then out of the door wherever it stopped
     await set({ KeyW: true }); await until((n) => n.z < 8 || n.speed < 0.5 && n.z < 30, 12000, async (n) => { const a = wrap(Math.atan2(0 - n.x, 2 - n.z) - n.heading); await set({ KeyA: a > 0.05, KeyD: a < -0.05 }); }); await picture('ram-1'); await until((n) => n.speed < 1, 5000); await free(); await halt(); await picture('ram-2'); await door('out'); await wait(600); await picture('ram-3');
     const n = await read(); console.log('truck', n.truck, 'pete', n.x, n.y, n.z, 'chairs', JSON.stringify(n.chairs.map(({ at }) => at)));
+  } },
+  { name: 'pipe', at: { drive: [13.2, 70, Math.PI] }, async run() { // along the blue pipe, then slantwise over it, then onto its end that stands
+    await drive(12.8, 34, { near: 3 }); await picture('pipe-1'); await drive(12.2, 14.5, { near: 1.6, limit: 6000 }).catch(() => {}); await picture('pipe-2'); await set({ KeyW: true }); let worst = 0, still = Date.now(); await until(() => false, 9000, async (n) => { if (n.speed > 0.6) still = Date.now(); worst = Math.max(worst, n.y > 0.32 ? Date.now() - still : 0); }); await free(); await picture('pipe-3'); console.log('astride at most', worst, 'ms', (await read()).truck);
+    await set({ KeyS: true }); need(await until((n) => n.speed > 2, 5000), 'le camion est planté sur le tuyau'); await free();
   } },
   { name: 'valve', at: { put: [9, 9, 2], memory: { met: true } }, async run() { // the tap of the house first: nothing can come
     await walk(10.6, 4.4, { near: 0.7 }); await picture('valve-0'); await act('Ouvrir l’eau du bistrot', { hold: 2200 }); await picture('valve-1'); let n = await read(); need(!n.water, 'l’eau vient alors que la racine serre'); console.log('goal', n.goal, 'said', n.said, 'act', n.act); await wait(1500);

@@ -6,7 +6,7 @@ import { crate, foliage, HUE, lantern, main, pot, timber, towel } from '../../qu
 import { bucket } from '../../quarter/parts-a';
 import { bench, cushion } from '../../quarter/parts-b';
 import { pool, WATER } from '../../quarter/parts-e';
-import { BASIN, BENCH, GRIP, HOUSE, lane, PIPE, SPOUT, TABLE, TABLES, YARD } from './plan';
+import { BASIN, BENCH, GRIP, ground as earth, HOUSE, lane, PIPE, SPOUT, TABLE, TABLES, YARD } from './plan';
 import { BOWL } from './house';
 
 const WOOD: Look = { color: HUE.wood, kind: 'wood', wear: 0.2 }, SAND = 0xc99a63;
@@ -47,10 +47,12 @@ function slate(b: Builder): void {
 /** The great blue pipe that comes from the road, its two taps, the basin of the root. */
 export function water(b: Builder): void {
   const { x, y, r, tee } = PIPE;
-  main(b, [[x + 1.6, y, 79], [x + 0.6, y, 46], [x + 0.2, y, 27], [x + 0.2, -0.5, 27], [x, -0.5, 15], [x, y, 15], [x, y, GRIP[2] - 3.2], [HOUSE.w / 2 - 0.2, y, GRIP[2] - 3.2 - 0.6]], r, { every: 5 });
+  // Along the lane it is half buried, for wheels to roll over: standing, it held a truck astride with nothing under its tyres.
+  const low = [79, 68, 57, 46, 36].map((z): P3 => { const px = x + 0.3 + (z - 27) * 0.025; return [px, earth(px, z) - 0.03, z]; });
+  main(b, [...low, [x + 0.2, earth(x, 27) - 0.12, 27], [x + 0.2, -0.5, 24], [x, -0.5, 15], [x, y, 15], [x, y, GRIP[2] - 3.2], [HOUSE.w / 2 - 0.2, y, GRIP[2] - 3.2 - 0.6]], r, { every: 5 });
   main(b, [[x, y, tee], [BASIN.at[0] - 1.5, y, tee], [BASIN.at[0] - 1.5, 1.05, tee], [BASIN.at[0] - 0.55, 1.05, tee], [BASIN.at[0] - 0.55, 0.86, tee]], 0.13, { every: 2 });
   // Where it is pinched: bent, rubbed bright.
-  for (let z = 78; z > -1; z -= 6.4) { if (z > 13.5 && z < 28.5) continue; const px = z > 46 ? x + 0.6 + ((z - 46) / 33) : z > 22 ? x + ((z - 22) / 24) * 0.6 : x; b.at([px, 0, z], b.random(), () => b.stamp(`bistro cradle ${Math.round(z) % 3}`, (s) => { stone(s, 0.62, y - r + 0.02, 0.42, { color: 0xc99672, kind: 'stone' }, { bites: 7, cell: 0.06 }); })); }
+  for (let z = 78; z > -1; z -= 6.4) { if (z > 13.5) continue; const px = x; b.at([px, 0, z], b.random(), () => b.stamp(`bistro cradle ${Math.round(z) % 3}`, (s) => { stone(s, 0.62, y - r + 0.02, 0.42, { color: 0xc99672, kind: 'stone' }, { bites: 7, cell: 0.06 }); })); }
   b.at(BASIN.at, 0, () => { b.clay(carve(0.05, cylinder(BASIN.r, BASIN.h, 0.14), cylinder(BASIN.r - 0.2, 1, 0.12).at(0, 0.16, 0)).wobble(0.03, 0.9, 4).uneven(0.03, 0.4, 5, 2), { color: 0xc98f63, kind: 'stone', wear: 0.25 }, { cell: 0.07, error: 0.007, floor: 0, among: ground() }); });
 }
 /** What the pour of the house and of the root leave wherever they go: shown once they run. */
