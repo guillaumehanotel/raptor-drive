@@ -159,7 +159,7 @@ class LastTrain extends Tale {
     if (this.left) this.stow();
     const { load: { body } } = this.bags[BAGS.length], at = new THREE.Vector3();
     this.crateAt = at; at.copy(body.translation() as THREE.Vector3);
-    this.act({ at, reach: 1.7, weight: 0.8, hold: 0.6, label: 'Ouvrir la caisse', ready: () => !kit.memory.get('moulds', false) && !carry.load && this.phase !== 'run', run: () => this.open() });
+    this.act({ at, reach: 1.7, weight: 0.4, hold: 0.6, label: 'Ouvrir la caisse', ready: () => !kit.memory.get('moulds', false) && !carry.load && this.phase !== 'run', run: () => this.open() });
   }
   private crateAt!: THREE.Vector3;
   /** All of it back where luggage goes, now that the train moves. */

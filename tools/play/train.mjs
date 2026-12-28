@@ -117,7 +117,7 @@ const STEPS = [
       if ((await read()).state !== 'driving') await cabin();
       await driveRail(2520, -38, { most: 13, near: 6 }); await driveRail(2440, -40, { most: 13, near: 6 }); await driveRail(2399, -20, { most: 8, near: 4 }); await halt(); await door('out');
       await onRail(2392, -6, { limit: 20000, near: 1.4 }); await inCar(5, 3, 5.65, { near: 0.25 }); await picture('carpet'); await inCar(5, 0.2, 5.65, { near: 0.4 }); await inCar(4, 0, -5.65, { near: 0.5 }); await inCar(4, 0, -4.2);
-      for (const [k, z] of [[0, -3.6], [1, -2.5], [5, -1.15], [2, 0.55], [3, 1.75], [4, 2.9]]) {
+      for (const [k, z] of [[0, -3.6], [1, -2.5], [2, 0.55], [3, 1.75], [4, 2.9]]) {
         if ((await read()).upright) break;
         await inCar(4, 0.25, z, { near: 0.35 }); await act('Prendre'); await wait(250);
         await inCar(4, -0.5, z, { near: 0.25 }); await act('Poser'); await wait(250); await picture(`bag-${k}`);
