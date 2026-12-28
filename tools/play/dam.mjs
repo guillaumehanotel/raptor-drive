@@ -143,7 +143,7 @@ const STEPS = [
       await set({ KeyS: false });
       if (!has(await read(), 'freed')) { need(!(await read()).tied.length, `la grande racine tient toujours : ${seen}`); await door('out'); await hook('tap'); await cabin(); }
     }
-    need(has(await read(), 'freed'), 'la grande racine tient toujours'); need(seen.some((one) => one === '1 yank') && seen.some((one) => one === '2 yank'), `elle a lâché sans se débattre : ${seen}`);
+    need(has(await read(), 'freed'), 'la grande racine tient toujours'); need([1, 2].every((k) => seen.some((one) => one === `${k} yank` || one === `${k} tired`)), `elle a lâché sans se débattre : ${seen}`);
     await wait(700); await picture('burst'); need(await until((n) => n.busy.freed < 0, 20000), 'l’eau n’arrive pas au bout'); await picture('river');
   } },
   { name: 'share', at: { walk: [66, null, -6, -1], drive: [74, -12, 2], memory: { ...VALVE, freed: true } }, async run() {

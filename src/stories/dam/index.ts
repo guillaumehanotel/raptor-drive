@@ -394,6 +394,13 @@ class Dam extends Tale {
     this.leaf.rotation.z = -Math.min(1.5, 1.9 * Math.max(0, t - 0.45) ** 2);
     if (t < 3) { const p = this.spare; for (let n = 0; n < 9; n++) { this.frame.out(PORTAL.x + 2 + Math.random() * (4 + t * 26), PORTAL.y + 1 + Math.random() * 4 * Math.exp(-t * 0.6), (Math.random() - 0.5) * (7 + t * 5) + t * 5, p); spray.puff(p, this.other.set((Math.random() - 0.3) * 9, 3 + Math.random() * 6, (Math.random() - 0.5) * 9), n % 4 ? FOAM : EARTH, 0.9, 1.6, 3.4, 0.7, 0.8); } }
     if (t > 0.6) this.afar.flood(Math.min(1, 0.03 + ((t - 0.6) / 13) ** 1.15));
+    // Its front: earth and foam as high as a truck, all the way down.
+    const { banks } = this.afar, risen = Math.min(1, 0.03 + (Math.max(0, t - 0.6) / 13) ** 1.15), front = banks[Math.min(banks.length - 1, Math.floor(risen * banks.length))];
+    if (t > 0.6 && risen < 0.98) {
+      const next = banks[Math.min(banks.length - 1, Math.floor(risen * banks.length) + 2)].at, on = this.view.distanceTo(front.at) < 160 ? 7 : 3;
+      for (let n = 0; n < on; n++) { const s = (Math.random() - 0.5) * 2 * front.wide; this.frame.out(front.at.x + front.side.x * s, front.at.y + 0.3 + Math.random(), front.at.z + front.side.z * s, this.spare); spray.puff(this.spare, this.other.set((Math.random() - 0.5) * 5, 2 + Math.random() * 5, (Math.random() - 0.5) * 5), n % 3 ? FOAM : EARTH, 0.9, 1.1, 2.8, 0.8, 0.7); }
+      sound.loop('dam wave', 'rumble', this.at(next.x, next.y, next.z), 0.7, 160, 0.9);
+    }
     if (t > 0.5 && t - dt <= 0.5) sound.play('rumble', this.at(PORTAL.x, PORTAL.y, 0), 1, 300, 0.5);
     if (t > 0.9) { this.box.position.lerp(this.spare.set(66, this.ground(66, 15) - 0.1, 15), 1 - Math.exp(-2.4 * dt)); this.box.rotation.set(0.2, 0.6 + 3 * Math.exp(-t), 0.12); }
     this.mood.uniforms.uGrow.value = Math.max(this.mood.uniforms.uGrow.value, 0.4 + 0.6 * ease(t / 9)); this.mood.uniforms.uLife.value = Math.max(this.mood.uniforms.uLife.value, 0.4 + 0.6 * ease(t / 9));

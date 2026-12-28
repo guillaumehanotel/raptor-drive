@@ -79,6 +79,8 @@ export const RIVER: readonly [number, number][] = [[23, 0], [34, 6], [52, 24], [
 /** What the low mouths throw finds its own way to it. */
 export const BROOKS: readonly (readonly [number, number])[][] = [[[29, -57], [32, -44], [33, -31], [32, -18], [31, -8], [33, 2]], [[29, 57], [38, 51], [48, 46], [60, 42], [74, 38]]];
 
+const WAY: readonly [number, number][] = [[118, 84], [120, 58], [104, 38], [84, 14], [66, -6]];
+
 /** Where nothing of the desert stands: the foot of the wall, the way down, the bed of the river. World m, for src/canton/planter.ts. */
 export function swept(x: number, z: number, margin: number): boolean {
   const dx = x - 2803.3, dz = z + 5240.5;
@@ -87,10 +89,10 @@ export function swept(x: number, z: number, margin: number): boolean {
   if (u < 0) return false;
   if (u < 86 + margin && v > -44 - margin && v < 34 + margin) return true;
   if (u > 60 && u < 158 + margin && Math.abs(v - 80) < 12 + margin) return true;
-  const reach = 8 + margin;
-  for (let k = 1; k < RIVER.length; k++) {
-    const [ax, az] = RIVER[k - 1], [bx, bz] = RIVER[k], ex = bx - ax, ez = bz - az, t = Math.min(1, Math.max(0, ((u - ax) * ex + (v - az) * ez) / (ex * ex + ez * ez)));
-    if ((u - ax - ex * t) ** 2 + (v - az - ez * t) ** 2 < reach * reach) return true;
+  // The river, then the way from the foot of the spillway to the great root.
+  for (const [line, half] of [[RIVER, 8], [WAY, 9]] as const) for (let k = 1; k < line.length; k++) {
+    const [ax, az] = line[k - 1], [bx, bz] = line[k], ex = bx - ax, ez = bz - az, t = Math.min(1, Math.max(0, ((u - ax) * ex + (v - az) * ez) / (ex * ex + ez * ez)));
+    if ((u - ax - ex * t) ** 2 + (v - az - ez * t) ** 2 < (half + margin) ** 2) return true;
   }
   return false;
 }
