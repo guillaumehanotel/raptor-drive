@@ -1,8 +1,8 @@
 import { archway } from '../architecture/clay/masonry';
 import type { Builder, Look, P3 } from '../architecture/mesh';
 import { gunwale, Hull, liner, plate, smooth } from './hull';
-import { agave, balk, bar, barrel, boat, box, bulbs, chain, coil, curtain, drift, ellipsoid, fence, fuse, H, IRON, jar, lampPost, lerp, mixed, mud, noise, porthole, rect, rock, rope, shipLamp, small, SNOW, TAU, TIDE, tin, tinted, washing, smoothClay } from './kit';
-import { boards, crate, door, main, pot, sash, sill, shutters } from './more';
+import { agave, balk, bar, barrel, boat, box, bulbs, coil, curtain, drift, fence, H, IRON, jar, lampPost, lerp, mixed, mud, noise, rect, rope, shipLamp, small, SNOW, TAU, TIDE, tin, tinted, washing } from './kit';
+import { crate, door, main, pot, sash, sill, shutters } from './more';
 
 const WOOD: Look = { color: 0x7d5334, kind: 'wood', wear: 0.35 }, STEEL: Look = { color: H.rust, kind: 'metal', wear: 0.35 };
 
@@ -15,7 +15,7 @@ export function school(b: Builder): void {
   // Equal steps along the edge: a plank of the corners is as wide as one of the sides.
   const raw = (t: number, out: number): [number, number] => { const a = t * TAU, c = Math.cos(a), s = Math.sin(a), k = 0.36; return [Math.sign(c) * Math.abs(c) ** k * (L + out), Math.sign(s) * Math.abs(s) ** k * (W + out)]; }, STEPS = 720, way = [0];
   for (let i = 1; i <= STEPS; i++) { const p = raw((i - 1) / STEPS, 0), q = raw(i / STEPS, 0); way.push(way[i - 1] + Math.hypot(q[0] - p[0], q[1] - p[1])); }
-  const ring = (t: number, out: number): [number, number] => { const s = (((t % 1) + 1) % 1) * way[STEPS]; let lo = 0, hi = STEPS; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (way[m] <= s) lo = m; else hi = m; } return raw((lo + (s - way[lo]) / (way[hi] - way[lo] || 1)) / STEPS, out); };
+  const ring = (t: number, out: number): [number, number] => { const s = (((t % 1) + 1) % 1) * way[STEPS]; let lo = 0, hi = STEPS; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (way[m] <= s) lo = m; else hi = m; } const f = (s - way[lo]) / (way[hi] - way[lo] || 1), p = raw(lo / STEPS, out), q = raw(hi / STEPS, out); return [lerp(p[0], q[0], f), lerp(p[1], q[1], f)]; };
   // Its sides, plate by plate; three lines where the water stood, each year a little lower.
   const n = b.far ? 20 : 28;
   for (let k = 0; k < n; k++) for (const inner of [true, false]) {
@@ -66,7 +66,7 @@ export function vases(b: Builder): void {
   // The mooring ring beside the old door; the boat still tied to it, on its side, with the hens' water in it.
   b.at([-2.6, 2.3, 0.06], 0, () => b.tube(Array.from({ length: 13 }, (_, k): P3 => [Math.cos((k / 12) * TAU) * 0.13, Math.sin((k / 12) * TAU) * 0.13, 0.04]), 0.025, 6, { ...STEEL, ghost: true }, false)); rope(b, [-2.6, 2.17, 0.1], [-4.3, 0.55, 1.8], 0.5, 0.02);
   b.at([-6.9, -0.05, 2.1], 0.35, () => boat(b, { long: 3.4, beam: 1.4, deep: 0.6, paint: 0xb5533c, band: 0xe0d6c4, tired: 0.15 }), 0.32, 0.02);
-  b.at([-1.5, 0, 2.6], 0, () => {}); for (const [x, z, h] of [[2.6, 0.5, 0.7], [3.1, 0.7, 0.55], [-3.7, 0.2, 0.6]]) b.at([x, 0, z], b.random(), () => jar(b, h, b.pick([H.jar, 0x4668ae, 0xb8744a])));
+  for (const [x, z, h] of [[2.6, 0.5, 0.7], [3.1, 0.7, 0.55], [-3.7, 0.2, 0.6]]) b.at([x, 0, z], b.random(), () => jar(b, h, b.pick([H.jar, 0x4668ae, 0xb8744a])));
   b.at([0.2, 0, 0.9], 0, () => { b.box(1.7, 0.07, 0.4, { ...WOOD, bevel: 0.012 }); }); b.at([5.2, 0, 0.1], 0.2, () => barrel(b, 0.8, 0.3)); b.at([4.4, 3.36, -2], 0, () => pot(b, 0.3, 0.45, 0xb8694a, 'agave'));
   washing(b, [3.1, 4.4, 0.3], [6.4, 3.9, -0.6], [0xe6dccb, 0x7d9db5, 0x8f3026], 0.2); balk(b, [6.4, 0, -0.6], [6.4, 4, -0.6], 0.12, 0.12, WOOD);
   main(b, [[-3.6, 0.35, -5.8], [-3.6, 0.35, 0.5], [-3.6, -0.4, 0.5]], 0.18);
@@ -126,7 +126,7 @@ export function crust(b: Builder, seed: number): void {
     for (let r = 0; r < points.length; r++) if (r !== p && r !== q) { const [cx, cz] = points[r], A = 2 * (ux * (cx - ax) + uz * (cz - az)), B = (cx - mx) ** 2 + (cz - mz) ** 2 - (l / 2) ** 2; if (Math.abs(A) < 1e-6) { if (B < 0) t1 = t0; continue; } const at = B / A; if (A > 0) t1 = Math.min(t1, at); else t0 = Math.max(t0, at); }
     if (t1 - t0 < 0.12) continue;
     const x0 = mx + ux * t0, z0 = mz + uz * t0, x1 = mx + ux * t1, z1 = mz + uz * t1, far = Math.hypot((x0 + x1) / 2, (z0 + z1) / 2) / R; if (far > 1) continue;
-    const h = b.between(0.045, 0.1) * (1.1 - far * 0.8), w = b.between(0.11, 0.2), n = b.far ? 2 : 4, off = b.random() * 9;
+    const h = b.between(0.08, 0.17) * (1.1 - far * 0.8), w = b.between(0.08, 0.17), n = b.far ? 2 : 4, off = b.random() * 9;
     b.sheet((u, v) => { const x = lerp(x0, x1, v), z = lerp(z0, z1, v), wob = 0.05 * noise(v * 4, off, 1), side = (u - 0.5) * 2 * w; return [x + (dx / l) * (side + wob), -0.03 + (h + 0.03) * (1 - Math.abs(u * 2 - 1)) ** 0.8 * (0.75 + 0.35 * noise(v * 5, off, 2)), z + (dz / l) * (side + wob)]; }, 4, n, 0.004, { color: tinted(b, SNOW, 0.04), kind: 'sand', ghost: true });
   }
 }
@@ -145,7 +145,7 @@ export function hut(b: Builder, k: number): void {
   const h = 6.5, w = [6, 4.6][k], d = [5, 4.4][k], tall = [3, 4.6][k];
   for (const x of [-1, 1]) for (const z of [-1, 1]) balk(b, [x * w * 0.48, -0.6, z * d * 0.5], [x * w * 0.4, h, z * d * 0.42], 0.4, 0.4, { ...WOOD, color: 0x6b4630 }, 5.1); balk(b, [-w * 0.45, 1, d * 0.46], [w * 0.42, h - 0.8, d * 0.43], 0.18, 0.24, WOOD); balk(b, [w * 0.45, 1, d * 0.46], [-w * 0.42, h - 0.8, d * 0.43], 0.18, 0.24, WOOD);
   b.at([0, h, 0], 0, () => { b.box(w + 1.4, 0.2, d + 1.4, { ...WOOD, bevel: 0.03 }); for (const [yaw, long, z] of [[0, w, d / 2], [Math.PI, w, d / 2], [Math.PI / 2, d, w / 2], [-Math.PI / 2, d, w / 2]]) b.at([Math.sin(yaw) * z, 0.2, Math.cos(yaw) * z], yaw, () => { tin(b, long, tall, [0xb98a5a, 0x8f5a42, 0x9aa49a, 0xc9a884], { wear: 0.4 }); b.at([long * 0.16, tall * 0.45, 0.06], 0, () => { sash(b, 0.9, 0.9, { lit: 1, frame: 0x6b4128 }); }); }); for (const s of [-1, 1]) b.at([0, tall + 0.85, 0], s > 0 ? 0 : Math.PI, () => b.at([0, 0.1, 0], 0, () => tin(b, w + 1, d * 0.66, [0x7b4a2e, 0x94583a], { wear: 0.5 }), Math.PI / 2 + 0.36)); });
-  if (k) b.at([0, h + tall + 0.8, 0], 0.4, () => { for (const [x, z] of [[-0.8, -0.8], [0.8, -0.8], [0, 0.9]]) bar(b, [x, 0, z], [x * 0.1, 7, z * 0.1], 0.14, IRON); b.at([0, 7.2, 0.35], 0, () => { for (let n = 0; n < 14; n++) { const a = (n / 14) * TAU; b.at([0, 0, 0], 0, () => b.sheet((u, v) => { const r = 0.6 + 1.9 * u, s = (v - 0.5) * (0.24 + 0.5 * u), c = Math.cos(a), q = Math.sin(a); return [c * r - q * s, q * r + c * s, 0.25 * (v - 0.5)]; }, 1, 1, 0.02, { color: tinted(b, 0xb9785a, 0.1), kind: 'metal', wear: 0.4, ghost: true })); } b.at([0, 0, 0], 0, () => b.tube(Array.from({ length: 25 }, (_, n): P3 => [Math.cos((n / 24) * TAU) * 1.9, Math.sin((n / 24) * TAU) * 1.9, 0]), 0.04, 4, IRON, false)); }); b.sheet((u, v) => [-0.6 - u * 0.0 + (v - 0.5) * 0.1, 7.2 + (v - 0.5) * 1.1, -0.6 - u * 1.6], 1, 1, 0.03, { color: H.cloth, kind: 'metal', wear: 0.3, ghost: true }); });
+  if (k) b.at([0, h + tall + 0.8, 0], 0.4, () => { for (const [x, z] of [[-0.8, -0.8], [0.8, -0.8], [0, 0.9]]) bar(b, [x, 0, z], [x * 0.1, 7, z * 0.1], 0.14, IRON); b.at([0, 7.2, 0.35], 0, () => { for (let n = 0; n < 14; n++) { const a = (n / 14) * TAU; b.at([0, 0, 0], 0, () => b.sheet((u, v) => { const r = 0.6 + 1.9 * u, s = (v - 0.5) * (0.24 + 0.5 * u), c = Math.cos(a), q = Math.sin(a); return [c * r - q * s, q * r + c * s, 0.25 * (v - 0.5)]; }, 1, 1, 0.02, { color: tinted(b, 0xb9785a, 0.1), kind: 'metal', wear: 0.4, ghost: true })); } b.at([0, 0, 0], 0, () => b.tube(Array.from({ length: 25 }, (_, n): P3 => [Math.cos((n / 24) * TAU) * 1.9, Math.sin((n / 24) * TAU) * 1.9, 0]), 0.04, 4, IRON, false)); }); b.sheet((u, v) => [-0.6 + (v - 0.5) * 0.1, 7.2 + (v - 0.5) * 1.1, -0.6 - u * 1.6], 1, 1, 0.03, { color: H.cloth, kind: 'metal', wear: 0.3, ghost: true }); });
 }
 
 // --- The root -----------------------------------------------------------------------------------------------------
@@ -162,6 +162,5 @@ export function root(b: Builder, ground: number): void {
   for (let k = 3; k < 21; k++) { const [x, y, z] = points[k], [px, , pz] = points[k + 1]; b.at([x, y + lerp(1.75, 0.95, k / n), z], Math.atan2(px - x, pz - z), () => b.box(1.7, 0.08, 0.62, { ...WOOD, color: tinted(b, 0x9a6a44, 0.12), bevel: 0.012 }), 0.0); }
   fence(b, [3, 6, 9, 12, 15, 18, 20].map((k): P3 => { const [x, y, z] = points[k]; return [x + 0.95, y + lerp(1.75, 0.95, k / n), z + 0.2]; }), 0.9, WOOD);
   for (const k of [6, 13]) { const [x, y, z] = points[k]; b.at([x + 1, y + lerp(1.75, 0.95, k / n) + 1.4, z + 0.2], 0, () => shipLamp(b, 1.2, 1.1, 7)); }
-  b.at([95, ground, 28], 0, () => drift(b, 9, 5, 0.9, 8)); void chain;
+  b.at([95, ground, 28], 0, () => drift(b, 9, 5, 0.9, 8));
 }
-void fuse; void ellipsoid; void smoothClay; void rock; void boards; void porthole;

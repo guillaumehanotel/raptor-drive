@@ -13,7 +13,7 @@ type Spot = [x: number, y: number, z: number];
 export const VIEWS: Record<string, { name: string; at: Spot; to: Spot }> = {
   quay: { name: 'Le quai du treuil', at: [0.1, 1.9, 8], to: [1.3, 2.35, -20] },
   market: { name: 'Le marché sous la coque', at: [-2.4, 1.6, -9], to: [-9, 1.5, -24] },
-  gate: { name: 'La porte du cargo', at: [22.5, 1.7, -53.5], to: [10, 3.6, -70] },
+  gate: { name: 'La porte du cargo', at: [19.5, 1.7, -56.5], to: [9.5, 11, -70] },
   climb: { name: 'La chaussée', at: [5, 1.7, -35], to: [30, 9, -75] },
   under: { name: 'Sous la quille', at: [-9.2, 1.7, -12], to: [-1, 5, -50] },
   back: { name: 'Du pont vers le quai', at: [16.6, 1.8, -53], to: [-3, -4, 6] },
@@ -21,7 +21,7 @@ export const VIEWS: Record<string, { name: string; at: Spot; to: Spot }> = {
   vases: { name: 'La porte des Vases', at: [27, 1.7, 73], to: [21.5, 0.6, 60] },
   boats: { name: 'Le cimetière des barques', at: [13, 1.7, -2], to: [34, 0, -26] },
   root: { name: 'La racine', at: [58, 1.7, -62], to: [34, 7, -88] },
-  flats: { name: 'Depuis le sel', at: [44, 1.8, -8], to: [4, 16, -60] },
+  flats: { name: 'Depuis le sel', at: [27, 1.8, 6], to: [6, 13, -60] },
   far: { name: 'De loin', at: [120, 14, 70], to: [10, 18, -60] },
 };
 /** Beyond the town, only here: the bed of the sea, then the mesas that were its islands. */

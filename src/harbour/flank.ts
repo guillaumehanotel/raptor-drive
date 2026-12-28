@@ -105,4 +105,3 @@ export function waterHouse(b: Builder): void {
     bulbs(b, [-3.6, top + 1.3, 2.5], [3.6, top + 1.3, 2.5], { sag: 0.4, each: 0.9, size: 1.2, level: 0.6 });
   });
 }
-void fuse; void capsule; void boards;

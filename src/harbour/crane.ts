@@ -54,5 +54,4 @@ export function crane(b: Builder, foot = 0): void {
   rope(b, [3.2, y - 0.1, 3], [3.2, y - 7, 3], 0, 0.02);
   b.at([3.2, y - 7.3, 3], 0, () => b.lathe([[0, 0], [0.24, 0], [0.32, 0.34], [0.29, 0.34], [0.2, 0.06], [0, 0.06]], 12, { color: 0xb0884e, kind: 'straw', ghost: true }));
   for (const [x, z] of CORNERS) for (const h of [0.2, 0.4, 0.6]) { const w = lerp(3.6, 1.75, h ** 0.8); if (z > 0) b.at([x * w, lerp(foot + 1, CABIN - 1.6, h), z * w + 0.2], 0, () => gusset(b, 0.7, 0.7, { ...YELLOW, color: 0x9a5f26 })); }
-  void chain; void tin;
 }

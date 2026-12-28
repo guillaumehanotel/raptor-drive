@@ -120,7 +120,6 @@ function pipes(b: Builder): void {
   // To the left, toward the water house.
   main(b, [[55.2, 5.2, 10.4], [55.2, 5.2, 12.4], [55.2, y0 + 0.3, 12.4], [50.2, -1.2, 12.9], [47.4, -1.2, 13.2]], 0.5, { every: 2.4 });
   for (const [x, y] of [[69.5, 7.4], [72.4, 5.6], [55.2, 5.2]] as P2[]) flange(b, [x, y, 11.05], new THREE.Vector3(0, 0, 1), 0.5, { color: H.brass, kind: 'metal', wear: 0.3 });
-  void z;
 }
 
 // --- The hold, where ships' things become houses' things ----------------------------------------------------------
@@ -142,7 +141,7 @@ function hold(b: Builder): void {
   for (const [px, pz, yaw] of [[x - w + 1.2, 5.4, Math.PI / 2], [x + w - 1.2, 6, -Math.PI / 2], [x + w - 1.2, 1, -Math.PI / 2]] as const) b.at([px, floor, pz], yaw, () => bench(b));
   for (const [px, pz] of [[x - 2.6, z0 + 0.7], [x + 2.4, z0 + 0.7]] as P2[]) b.at([px, floor, pz], 0, () => rack(b, 3.6, 3.4));
   for (let k = 0; k < 5; k++) b.at([x - 1.6 + k * 1.5, floor + 5.2 - 0.3 * (k % 2), z1 - 2.2 - (k % 3) * 3.2], 0, () => shipLamp(b, 1.9, 1.5, 11));
-  for (const [dx, dz] of [[-3, 8], [3, 8], [0, 3], [0, -2]]) b.lamp([x + dx, floor + 4.6, dz], 11, 0.9);
+  for (const [dx, dz] of [[-3, 8], [3, 8], [0, 3], [0, -2]]) b.lamp([x + dx, floor + 4.6, dz], 12, 1.5);
   for (const [px, pz] of [[x - 3.4, 8.6], [x - 2.7, 8.2], [x + 3.6, 8.8]] as P2[]) b.at([px, floor, pz], b.random(), () => barrel(b, 0.9, 0.34));
   b.at([x + 2.9, floor, 8.2], 0, () => coil(b, 0.5, 6, 0.045));
 }
@@ -288,4 +287,3 @@ export function cradle(b: Builder, from: number, to: number): void {
   // Blocks under the keel, between the towers.
   for (let k = from; k < to; k++) b.apart(() => { const x = ROWS[k] + 5.6, y0 = foot(x, 0) - 0.2, h = -y0 - 0.2; for (let n = 0, y = y0; y < y0 + h; n++, y += 0.62) balk(b, n % 2 ? [x, y + 0.3, -1.7] : [x - 1.4, y + 0.3, -0.75], n % 2 ? [x, y + 0.3, 1.7] : [x + 1.4, y + 0.3, -0.75], 0.62, 0.62, PROP), n % 2 || balk(b, [x - 1.4, y + 0.3, 0.75], [x + 1.4, y + 0.3, 0.75], 0.62, 0.62, PROP); });
 }
-void bar; void tin; void fence;

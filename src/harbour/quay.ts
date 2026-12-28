@@ -52,20 +52,24 @@ export function load(b: Builder): void { for (const [x, z, h, c] of [[-0.2, 0.12
 
 /** The wall behind the winch, that of the salt office: the sign of the water, the main that comes from the ship. Frame of the winch. */
 export function office(b: Builder): void {
-  mud(b, { bodies: [{ w: 5.2, h: 7.3, d: 5, at: [-4.9, 0, -5.1], round: 0.42, batter: 0.3, parapet: [0.62, 0.42], worn: 1 }], holes: [{ flat: archway(1.1, 2.1, 0, 0, 0.45), deep: 0.4, flare: 0.12, at: [-2.3, 0.02, -5.3], yaw: Math.PI / 2, frame: [0.16, 0.06] }, { flat: rect(0.7, 0.85, 0, 0.42, 0.07), deep: 0.3, flare: 0.3, at: [-2.3, 3.7, -4.6], yaw: Math.PI / 2 }, { flat: rect(0.62, 0.8, 0, 0.4, 0.06), deep: 0.3, flare: 0.3, at: [-5.7, 3.6, -2.6] }], more: [buttress(0.9, 3.6, 1).at(-3.1, 0, -2.6)], look: { color: straw, kind: 'plaster', wear: 0.22 }, foot: { h: 0.75, look: { color: 0xb98a78, kind: 'plaster', wear: 0.3 } }, reveal: { color: 0xd9a668 }, chips: 12, scars: [{ at: [-4, 4.7, -2.6], size: 1.1 }, { at: [-6.3, 1.2, -2.6], size: 1.3 }, { at: [-2.4, 5.6, -3.4], size: 0.9 }], cell: 0.095 });
+  mud(b, { bodies: [{ w: 5.2, h: 7.3, d: 5, at: [-4.9, 0, -5.1], round: 0.42, batter: 0.3, parapet: [0.62, 0.42], worn: 1 }], holes: [{ flat: archway(1.1, 2.1, 0, 0, 0.45), deep: 0.4, flare: 0.12, at: [-2.3, 0.02, -5.3], yaw: Math.PI / 2, frame: [0.16, 0.06] }, { flat: rect(0.7, 0.85, 0, 0.42, 0.07), deep: 0.3, flare: 0.3, at: [-2.3, 3.7, -4.6], yaw: Math.PI / 2 }, { flat: rect(0.62, 0.8, 0, 0.4, 0.06), deep: 0.3, flare: 0.3, at: [-4.9, 3.75, -2.6] }], more: [buttress(0.9, 3.6, 1).at(-3.1, 0, -2.6)], look: { color: straw, kind: 'plaster', wear: 0.22 }, foot: { h: 0.75, look: { color: 0xb98a78, kind: 'plaster', wear: 0.3 } }, reveal: { color: 0xd9a668 }, chips: 12, scars: [{ at: [-4, 4.7, -2.6], size: 1.1 }, { at: [-6.3, 1.2, -2.6], size: 1.3 }, { at: [-2.4, 5.6, -3.4], size: 0.9 }], cell: 0.095 });
   b.at([-2.66, 0.02, -5.3], Math.PI / 2, () => door(b, 1.04, 2.06, 0x5f7f86, { arch: 0.43, ajar: 0.8 })); b.at([-2.56, 3.7, -4.6], Math.PI / 2, () => sash(b, 0.68, 0.83, { lit: 1, frame: 0x7a4c30 })); b.at([-2.28, 3.66, -4.6], Math.PI / 2, () => { sill(b, 0.72, 0.34, { color: 0xa8694c, kind: 'terracotta' }); b.at([0.15, 0.02, 0.02], 0, () => pot(b, 0.13, 0.2, H.jar, 'agave')); });
-  b.at([-5.7, 3.6, -2.86], 0, () => sash(b, 0.6, 0.78, { lit: 0.9, frame: 0x7a4c30 })); b.at([-5.7, 3.6, -2.58], 0, () => shutters(b, 0.6, 0.8, 0x7fa9b5, [0.25, 0.5]));
+  b.at([-4.9, 3.75, -2.86], 0, () => sash(b, 0.6, 0.78, { lit: 0.9, frame: 0x7a4c30 })); b.at([-4.9, 3.75, -2.58], 0, () => shutters(b, 0.6, 0.8, 0x7fa9b5, [0.25, 0.5]));
   // The sign: a drop, and the arches that carry it. Cut from a sheet of hull, its water line still on it.
-  b.at([-3.4, 4.7, -2.55], 0, () => {
+  bar(b, [-7.1, 6.25, -3.1], [-7.1, 6.25, -2.15], 0.09, IRON);
+  b.at([-7.2, 6.25, -2.2], Math.PI / 2, () => {
     bar(b, [0, 0, -0.2], [0, 0, 1.5], 0.09, IRON); b.tube([[0, -0.7, 0], [0, -0.3, 0.55], [0, -0.05, 1]], 0.04, 6, { ...IRON, ghost: true }); small(b, box(0.14, 1.05, 0.07, 0.03).at(0, -0.72, 0.02), IRON, 0.035);
     const drops = fuse(0, dropShape(0.3, 0.62).at(0, 0.06, 0)), arches = arcs(1, 0.4);
     for (const z of [0.32, 1.18]) chain(b, [0, 0, z], [0, -0.26, z], 0.045);
-    b.at([0, -0.98, 0.75], Math.PI / 2, () => { small(b, box(1.24, 1.42, 0.06, 0.03).at(0, -0.71, 0), (x, y) => ({ color: mixed(y < -0.42 + 0.03 * noise(x * 5, 0, 1) ? 0x7a4436 : 0x37475f, 0x9a5a3a, Math.max(0, noise(x * 3, y * 3, 4)) * 0.6), kind: 'metal', wear: 0.35 }), 0.035); for (const s of [1, -1]) b.at([0, 0, 0], s > 0 ? 0 : Math.PI, () => { small(b, drops.at(0, 0, 0.03), { color: 0xeabf6a, kind: 'metal', wear: 0.1, ghost: true }, 0.024); small(b, arches.at(0, -0.42, 0.03), { color: 0xeabf6a, kind: 'metal', wear: 0.1, ghost: true }, 0.024); }); });
+    b.at([0, -0.98, 0.75], Math.PI / 2, () => { small(b, box(1.24, 1.42, 0.06, 0.03).at(0, -0.71, 0), (x, y) => ({ color: mixed(y < -0.42 + 0.03 * noise(x * 5, 0, 1) ? 0x7a4436 : 0x37475f, 0x9a5a3a, Math.max(0, noise(x * 3, y * 3, 4)) * 0.6), kind: 'metal', wear: 0.35 }), 0.035); for (const s of [1, -1]) b.at([0, 0, 0], s > 0 ? 0 : Math.PI, () => { small(b, drops.at(0, 0, 0.03), { color: 0xeabf6a, kind: 'metal', wear: 0.1, ghost: true }, 0.014); small(b, arches.at(0, -0.42, 0.03), { color: 0xeabf6a, kind: 'metal', wear: 0.1, ghost: true }, 0.014); }); });
   });
   main(b, [[-8.4, 3.15, -1.75], [-1.05, 3.15, -1.75], [-1.05, 0.2, -1.75], [-1.05, -0.6, -1.75]], 0.42, { every: 2.4 });
   for (const x of [-6.4, -3.7]) b.at([x, 0, -1.75], 0, () => { small(b, box(0.5, 2.72, 0.6, 0.08).uneven(0.02, 0.5, 3), { color: H.stone, kind: 'stone', wear: 0.2 }, 0.08); });
   b.at([-2.2, 2.7, -3.9], Math.PI / 2, () => { bar(b, [0, 0.12, -0.2], [0, 0.12, 0.4], 0.05, IRON); b.at([0, 0.08, 0.38], 0, () => shipLamp(b, 1.2, 1.2, 7)); });
   b.at([-6.4, 6.72, -4.4], 0.2, () => pot(b, 0.36, 0.55, 0xb8694a, 'agave')); b.at([-4, 6.7, -3.2], 0.2, () => pot(b, 0.28, 0.4, 0x9a5a3a, 'agave'));
+  // The first seller has no stall: two crates, at the corner everybody turns.
+  b.at([3.5, 0, -1.9], -0.12, () => { crate(b, 1.25, 0.75, 0.42); b.at([0, 0.44, 0], 0.05, () => crate(b, 1.15, 0.66, 0.36)); b.at([0, 0.82, 0], 0, () => b.box(1.35, 0.05, 0.8, { color: 0x8a5e3e, kind: 'wood', wear: 0.35, bevel: 0.01 })); for (const [x, z, h, c] of [[-0.45, 0.1, 0.34, 0xe6dccb], [-0.2, -0.12, 0.28, 0x7fa9b5], [0.06, 0.12, 0.36, 0xe6dccb], [0.36, 0, 0.3, H.jar]] as const) b.at([x, 0.87, z], x, () => jar(b, h, c)); });
+  b.at([2.35, 0, -1.7], 0.3, () => barrel(b, 0.95, 0.36)); b.at([4.6, 0, -2.0], 0.5, () => barrel(b, 0.7, 0.28));
   for (const [x, z, h] of [[-0.5, -3.9, 0.8], [0.1, -3.7, 0.62], [-2.9, -1, 0.6]]) b.at([x, 0, z], b.random(), () => jar(b, h, b.pick([H.jar, 0x4668ae])));
 }
 const dropShape = (r: number, h: number) => prismOf(dropFlat([0, -h / 2], r * 0.62, [0, h / 2], 0.02));
@@ -130,4 +134,3 @@ export function planted(b: Builder): void {
   b.at([0.2, 0, -1.8], 0.3, () => rock(b, 0.32)); b.at([0.8, 0, -2.2], 0.9, () => rock(b, 0.18)); b.at([4.6, 0, -0.9], 0.2, () => rock(b, 0.15)); b.at([3.4, 0, 1.4], 0.2, () => rock(b, 0.1));
   rope(b, [0.2, 0.75, 0], [-1.6, 0.04, -1.4], 0.1, 0.022);
 }
-void bollard; void jug; void tin; void outline; void p3; void v3; void plaque;

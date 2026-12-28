@@ -8,7 +8,7 @@ import type { Act } from '../folk/acts';
 import type { Thing, Who } from '../folk/species';
 import { Ensemble, fetchAll } from '../quarter/ensemble';
 import type { Dweller } from '../quarter/house';
-import { BACK_FOLK, FLANK_FOLK, FRONT_FOLK, SCHOOL_FOLK, VASES_FOLK, WINCH_FOLK } from './folk';
+import { BACK_FOLK, FLANK_FOLK, CRANE_FOLK, FRONT_FOLK, SCHOOL_FOLK, VASES_FOLK, WINCH_FOLK } from './folk';
 import { LOW_HOUSES, quayEdge, shelfEdge, WRECKS, aboard, BANKS, CARGO, CRANE, floorAt, harbourLand, LANDING, LIGHT, paved, QUAY, roadLevel, WAY, GATE, SCHOOL, VASES } from './plan';
 
 /** A part drawn in one piece, from one file. */
@@ -71,7 +71,7 @@ export class Harbour extends Ensemble {
       set('crane.far', on(CRANE, harbourLand(CRANE.x, CRANE.z)), CRANE.yaw, AWAY), set('light-ship.far', on(LIGHT, LIGHT.y), LIGHT.yaw, { ...AWAY, lit: false }), self.lighthouse(), self.walls(),
     ]);
     self.settle(FLANK_FOLK, { x: ship.x, y: ship.y, z: ship.z }, CARGO.yaw); self.settle(WINCH_FOLK, { x: winch.x, y: QUAY, z: winch.z }, winch.yaw);
-    self.people(SCHOOL_FOLK, SCHOOL.x, SCHOOL.z, SCHOOL.yaw, 0.85); self.people(VASES_FOLK, VASES.x, VASES.z, VASES.yaw, harbourLand(VASES.x, VASES.z)); self.people(FRONT_FOLK, front.x, front.z, front.yaw); self.people(BACK_FOLK, back.x, back.z, back.yaw);
+    self.people(CRANE_FOLK, CRANE.x, CRANE.z, CRANE.yaw, harbourLand(CRANE.x, CRANE.z)); self.people(SCHOOL_FOLK, SCHOOL.x, SCHOOL.z, SCHOOL.yaw, 0.85); self.people(VASES_FOLK, VASES.x, VASES.z, VASES.yaw, harbourLand(VASES.x, VASES.z)); self.people(FRONT_FOLK, front.x, front.z, front.yaw); self.people(BACK_FOLK, back.x, back.z, back.yaw);
     self.passers();
     return self;
   }
@@ -81,7 +81,7 @@ export class Harbour extends Ensemble {
     const place = (x: number, z: number, yaw: number, size = 1, y = harbourLand(x, z)) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, yaw), new THREE.Vector3(size, size, size));
     const free = (x: number, z: number, wide: number) => quayEdge(x, z) > wide && shelfEdge(x, z) > wide && !WAY.locate(x, z, 5 + wide) && Math.hypot(x - SCHOOL.x, z - SCHOOL.z) > 13 + wide && Math.hypot(x - LANDING.x, z - LANDING.z) > 12 + wide && Math.hypot(x - VASES.x, z - VASES.z) > 9 + wide && !LOW_HOUSES.some(([hx, hz]) => Math.hypot(x - hx, z - hz) < 6 + wide);
     const crusts: THREE.Matrix4[][] = [[], []];
-    for (let i = -8; i <= 13; i++) for (let j = -10; j <= 10; j++) { const x = i * 11 + between(-1, 1), z = j * 10.4 + between(-1, 1); if (free(x, z, 3.5)) crusts[(i + j) & 1].push(place(x, z, Math.floor(dice() * 6) * 1.047, between(0.9, 1.15), harbourLand(x, z) + 0.01)); }
+    for (let i = -8; i <= 13; i++) for (let j = -10; j <= 10; j++) { const x = i * 11 + between(-1, 1), z = j * 10.4 + between(-1, 1); if (quayEdge(x, z) > 1 && shelfEdge(x, z) > 2 && !WAY.locate(x, z, 9) && Math.hypot(x - SCHOOL.x, z - SCHOOL.z) > 13 && Math.hypot(x - LANDING.x, z - LANDING.z) > 13) crusts[(i + j) & 1].push(place(x, z, Math.floor(dice() * 6) * 1.047, between(0.9, 1.15), harbourLand(x, z) + 0.01)); }
     const boats: THREE.Matrix4[][] = [[], [], [], []];
     // Sheltered from the west by the quay, they lie as the last tide left them: all toward the sea.
     for (const [k, x, z, yaw, size] of WRECKS) boats[k].push(place(x, z, yaw, size));
@@ -126,7 +126,7 @@ export class Harbour extends Ensemble {
     go('tomato', [[-1, 1.7, 'carry', 0, 'crate'], [24, 1.2, 'carry', 0, 'crate'], [52, 1.4, 'carry', 0, 'crate'], [56, -1.2, 'talk', 10], [30, -1.4], [4, 1.8, 'stand', 6]]);
     go('leek', [[20, 0.4, 'carry', 0, 'parcel'], [2, 0.8, 'wave', 5, 'parcel'], [-14, 1, 'carry', 0, 'parcel'], [18, 0.2]], 0.95);
     go('carrot', [[44, -1.6, 'watch', 14], [52, -1.4], [38, -1.8, 'watch', 10]], 0.6); go('potato', [[60, 1.4, 'talk', 16], [48, 1.2], [36, 1.3, 'stand', 6]], 0.7);
-    const [x, z] = aboard(GATE.x, 6), hold = CARGO.keel + GATE.floor; void x; void z;
+    const hold = CARGO.keel + GATE.floor;
     const inside = (who: Who, sx: number, sz: number, act: Act, face: number, holds?: Thing) => { const [px, pz] = aboard(sx, sz); this.folk.push(this.crowd.add({ who, stops: [{ at: [px, pz, hold], face: CARGO.yaw + face, act, holds }] })); };
     inside('beet', GATE.x + 2.2, 3.6, 'wrench', -1.2, 'wrench'); inside('mushroom', GATE.x - 3, 6.4, 'knead', -1.6); inside('potato', GATE.x + 3.6, 8.6, 'stand', 0.2); inside('garlic', GATE.x - 0.6, 9.4, 'talk', 0.6);
   }

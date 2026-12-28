@@ -89,7 +89,8 @@ export function harbourSoil(x: number, z: number): [r: number, g: number, b: num
   const far = Math.hypot(x, z);
   if (far > RADIUS * 1.6) return null;
   const share = 1 - smoothstep(RADIUS, RADIUS * 1.6, far), thin = smoothstep(0.05, 0.45, fbm(x * 0.03, z * 0.03, 3, 11)), fine = fbm(x * 0.2, z * 0.2, 2, 3);
-  return [0.86 - 0.18 * thin + 0.05 * fine, 0.94 - 0.4 * thin + 0.05 * fine, 0.72 - 0.32 * thin + 0.05 * fine, share];
+  const pan = 0.86 + 0.16 * fbm(x * 0.07, z * 0.07, 3, 21) + 0.14 * fine; // damp hollows, dry backs
+  return [(0.86 - 0.14 * thin) * pan, (0.86 - 0.36 * thin) * pan, (0.7 - 0.32 * thin) * pan, share];
 }
 /** m along the road: where it leaves the quay. Then the lengths of rock it climbs on, on each side. */
 export const BEND = WAY.locate(-0.5, -14, 9)!.s;
