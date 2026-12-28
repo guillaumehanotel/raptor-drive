@@ -51,7 +51,7 @@ export function dyes({ kind, costume }: { kind: Kind; costume: Costume }, to: Fl
 
 /** Where a hat sits: height and half width, for one with a brim, then for one that takes the shape of the head. */
 export const CROWNS: Record<Kind, [brim: [number, number], cap: [number, number]]> = {
-  mushroom: [[1.16, 0.12], [1.12, 0.2]], onion: [[0.75, 0.13], [0.66, 0.2]], beet: [[0.69, 0.135], [0.62, 0.225]], pumpkin: [[0.785, 0.18], [0.72, 0.3]], leek: [[1.0, 0.14], [0.98, 0.135]], tomato: [[0.67, 0.13], [0.585, 0.262]],
+  mushroom: [[1.16, 0.12], [1.12, 0.2]], onion: [[0.75, 0.13], [0.66, 0.2]], beet: [[0.69, 0.135], [0.62, 0.225]], pumpkin: [[0.8, 0.18], [0.775, 0.245]], leek: [[1.0, 0.14], [0.98, 0.135]], tomato: [[0.67, 0.13], [0.585, 0.262]],
   garlic: [[0.7, 0.135], [0.62, 0.195]], carrot: [[1.05, 0.17], [1.0, 0.208]], aubergine: [[1.03, 0.142], [0.99, 0.142]], potato: [[0.875, 0.175], [0.83, 0.212]], pear: [[0.605, 0.085], [0.54, 0.145]],
 };
 const HAT_TINT: Record<Hat, number> = { straw: 0xdcb562, felt: 0x7a5335, cone: 0xcf9f52, flat: 0x6d8172, post: 0x3a5f95, kerchief: 0xb8402f };
