@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
-import { Mood, plantMaterial, wallMaterial } from './material';
+import { Mood, plantMaterial, wallMaterial, wallShadow } from './material';
 import type { Built } from './clay/pack';
 import { geometry } from './geometry';
 
@@ -16,6 +16,7 @@ export class Model {
     this.materials.push(wall);
     const walls = new THREE.Mesh(geometry(builder.solid), wall);
     walls.castShadow = walls.receiveShadow = true;
+    walls.customDepthMaterial = wallShadow();
     this.group.add(walls);
     if (builder.plants.count) {
       const plant = materials?.plant ?? plantMaterial(mood), leaves = new THREE.Mesh(geometry(builder.plants), plant);

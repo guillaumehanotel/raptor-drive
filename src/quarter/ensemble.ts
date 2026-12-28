@@ -44,6 +44,7 @@ function cut(mesh: THREE.Mesh, cell: number): Map<number, THREE.Mesh> {
     for (const k of list) box.expandByPoint(v.set(at[k * 3], at[k * 3 + 1], at[k * 3 + 2]));
     own.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
     const piece = new THREE.Mesh(own, mesh.material);
+    piece.customDepthMaterial = mesh.customDepthMaterial;
     piece.castShadow = mesh.castShadow; piece.receiveShadow = true;
     pieces.set(key, piece);
   }

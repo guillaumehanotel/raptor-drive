@@ -192,7 +192,7 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
         float wear = clamp(vTint.a * 0.75 + uGrime * 0.55, 0.0, 1.0);
         float upright = 1.0 - smoothstep(0.35, 0.7, abs(facing.y)), lum = dot(paint, vec3(0.25, 0.65, 0.1));
         vec4 around = volumeAt(vPlace, facing);
-        float rough = 0.92, metal = 0.0, shine = 1.0, through = 0.0;
+        float rough = 0.92, metal = 0.0, shine = 1.0, through = 0.0, clear = 0.0;
         // Large and slow: no wall is one colour. The whole street shares it.
         vec3 broadAt = abs(facing.y) > 0.6 ? vPlace.xzy : vec3(dot(vPlace.xz, vec2(0.8, 0.6) * sign(facing.x + 0.01) + vec2(0.01)), vPlace.y, 0.0);
         vec4 broad = texture2D(uNoise, broadAt.xy * 0.034);
@@ -304,10 +304,11 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
             paint = mix(paint, vec3(0.4, 0.31, 0.22) * grain, silver * 0.6);
             paint = mix(paint, paint * 1.45 + vec3(0.05, 0.032, 0.016), worn * 0.6 * smoothstep(0.2, 0.7, rise));
             rough = 0.84;
-          } else if (kind == 3) { // glass
+          } else if (kind == 3) { // glass: a pane without light of its own is clear, and lets one see what is behind
             float dirt = smoothstep(0.35, 0.75, broad.r * 0.6 + 0.4 * runs + 0.3 * wear) * (0.25 + wear);
             rough = mix(0.09, 0.6, dirt);
             paint = mix(paint, uSand * 0.5, 0.5 * dirt);
+            if (vTraits.y < 0.04) clear = 1.0 - 0.75 * dirt;
           } else if (kind == 5) { // cloth
             paint *= mix(1.0, value, 0.9) * mix(vec3(1.0), drift, 0.5) * (0.85 + 0.3 * broad.g);
             float faded = wear * (0.25 + 0.4 * around.z) * (0.5 + broad.r);
@@ -364,7 +365,8 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
             lean *= 1.0 - 0.7 * lying;
           }
         }
-        diffuseColor.rgb = paint;`)
+        diffuseColor.rgb = paint;
+        if (clear > 0.0) diffuseColor.a = 1.0 - clear * (0.8 - 0.7 * pow(1.0 - abs(dot(normalize(cameraPosition - vPlace), facing)), 3.0));`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(rough, 0.04, 1.0);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metal;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -402,7 +404,18 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
         else totalEmissiveRadiance += (${LAMP} * 1.5 + diffuseColor.rgb * 0.25) * vTraits.y * mix(1.1, 0.5, smoothstep(0.22, 0.9, uPower)) * smoothstep(0.0, 0.2, uPower);
         if (lampGlow > 0.05) moonlight = 0.0;`), 'vCloud');
   };
+  material.alphaToCoverage = true; // clear panes, without sorting anything
   material.customProgramCacheKey = () => 'jpl-wall';
+  return material;
+}
+
+let shadowOfWalls: THREE.MeshDepthMaterial | null = null;
+/** The shadow of what `wallMaterial` paints: the sun goes through clear glass. */
+export function wallShadow(): THREE.MeshDepthMaterial {
+  if (shadowOfWalls) return shadowOfWalls;
+  const material = shadowOfWalls = new THREE.MeshDepthMaterial();
+  material.onBeforeCompile = (shader) => { shader.vertexShader = `attribute vec4 traits;\n${shader.vertexShader}`.replace('#include <project_vertex>', '#include <project_vertex>\n if (int(traits.x * 16.0 + 0.5) == 3 && traits.y < 0.04) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);'); };
+  material.customProgramCacheKey = () => 'jpl-wall-shadow';
   return material;
 }
 

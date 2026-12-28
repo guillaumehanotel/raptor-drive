@@ -133,8 +133,8 @@ export function valve(b: Builder, r = 0.34, stem = 0.5, spokes = 5): void {
   const look: Look = { color: H.hand, kind: 'metal', wear: 0.05 };
   small(b, fuse(0.03, cylinder(0.13, 0.16, 0.03).at(0, 0, 0, 0, Math.PI / 2), cylinder(0.05, stem, 0.01).at(0, 0, 0, 0, Math.PI / 2)), { color: H.brass, kind: 'metal', wear: 0.15, ghost: true }, 0.025);
   b.at([0, 0, stem], b.random() * 0.2, () => {
-    const parts: Shape[] = [torus(r, 0.042).at(0, 0, 0, 0, Math.PI / 2), ellipsoid(0.085, 0.085, 0.06)];
-    for (let k = 0; k < spokes; k++) { const a = (k / spokes) * TAU; parts.push(capsule([0, 0, 0], [Math.cos(a) * r, Math.sin(a) * r, 0], 0.026, 0.03)); }
+    const parts: Shape[] = [torus(r, Math.min(0.042, r * 0.13)).at(0, 0, 0, 0, Math.PI / 2), ellipsoid(0.085, 0.085, 0.06)];
+    for (let k = 0; k < spokes; k++) { const a = (k / spokes) * TAU; parts.push(capsule([0, 0, 0], [Math.cos(a) * r, Math.sin(a) * r, 0], Math.min(0.026, r * 0.08), Math.min(0.03, r * 0.09))); }
     small(b, fuse(0.03, ...parts), { ...look, ghost: true }, 0.024);
   });
 }
@@ -142,7 +142,7 @@ const scroll = (from: P3, r: number, turns: number, way = 1): P3[] => Array.from
 /** An iron arm out of the wall, with its scrolls. `hang`: what is under its end, in a frame that looks along the street. */
 export function bracket(b: Builder, out: number, hang: () => void): void {
   const iron: Look = { color: 0x5a3626, kind: 'metal', wear: 0.25, ghost: true };
-  b.at([0, 0.02, 0.03], 0, () => small(b, box(0.17, 1.15, 0.07, 0.03), iron, 0.035));
+  b.at([0, 0.02, 0.03], 0, () => small(b, box(0.17, 1.15, 0.07, 0.03).at(0, -0.6, 0), iron, 0.035));
   timber(b, [0, 0.4, 0], [0, 0.4, out + 0.22], 0.075, 0.085, { ...iron });
   b.tube(curve([[0, -0.4, 0.05], [0, -0.18, 0.4], [0, 0.18, out * 0.42], [0, 0.35, out * 0.66]], 16), 0.03, 7, iron);
   b.tube(scroll([0, 0.42, 0.34], 0.12, 1.25), 0.022, 6, iron);
@@ -158,7 +158,7 @@ export function plaque(b: Builder, w: number, h: number, color: number, drawing:
     for (let k = 0; k <= 16; k++) { const x = w / 2 - (k / 16) * w; ring.push([x, top(x) - (k === 0 || k === 16 ? 0.05 : 0)]); }
     const plate = outline(ring), inner: Flat = { box: plate.box, d: (x, y) => plate.d(x, y) + 0.055 };
     const slab = carve(0.01, prism(plate, -0.045, 0.045, 0.018), prism(inner, 0.028, 0.2), prism(inner, -0.2, -0.028)).uneven(0.004, 0.2, 3);
-    b.clay(slab, { color, kind: 'wood', wear: 0.15, ghost: true }, { cell: 0.026, error: 0.003, care: 0.4 });
+    b.clay(slab, { color, kind: 'wood', wear: 0.03, ghost: true }, { cell: 0.026, error: 0.003, care: 0.4 });
     const size = Math.min(w * 0.74, h * 1.2);
     for (const s of [0, 1]) b.at([0, 0, 0], s * Math.PI, () => { for (const one of drawing) { const own: Flat = { box: one.box.map((v) => v * size) as Flat['box'], d: (x, y) => one.d(x / size, y / size) * size }; b.clay(prism(own, 0.02, 0.055, 0.014), { color: paint, kind: 'plain', wear: 0.1, ghost: true }, { cell: 0.02, error: 0.003, care: 0.3 }); } });
   }, 0, b.between(-0.02, 0.02));
@@ -300,7 +300,7 @@ export function shelf(b: Builder, w: number, deep = 0.3): void {
 /** Parcels tied with string, as Pete carries them. */
 export function parcel(b: Builder, w = 0.42, h = 0.3, d = 0.34): void {
   b.at([0, h / 2, 0], b.between(-0.12, 0.12), () => {
-    b.box(w, h, d, { color: tinted(b, 0xc69558, 0.1), kind: 'plain', wear: 0.1, bevel: 0.018, soft: true });
+    b.at([0, -h / 2, 0], 0, () => b.box(w, h, d, { color: tinted(b, 0xc69558, 0.1), kind: 'plain', wear: 0.1, bevel: 0.018, soft: true }));
     for (const [a, c] of [[w, d], [d, w]] as const) b.at([0, 0, 0], a === w ? 0 : Math.PI / 2, () => b.tube([[-a / 2 - 0.004, -h / 2, 0], [-a / 2 - 0.004, h / 2 + 0.004, 0], [a / 2 + 0.004, h / 2 + 0.004, 0], [a / 2 + 0.004, -h / 2, 0]], 0.009, 4, { color: 0x6b4a2c, kind: 'straw', ghost: true, fine: true }));
     b.tube(curve([[-0.07, h / 2 + 0.02, 0.05], [-0.05, h / 2 + 0.07, 0], [0, h / 2 + 0.01, 0], [0.06, h / 2 + 0.07, 0.01], [0.08, h / 2 + 0.02, -0.05]], 12), 0.008, 4, { color: 0x6b4a2c, kind: 'straw', ghost: true, fine: true });
   });

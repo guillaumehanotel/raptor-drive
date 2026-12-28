@@ -84,7 +84,7 @@ function glasshouse(b: Builder): void {
   for (const z of [z0, z1]) { timber(b, [x0 - 0.1, eave, z], [x1 + 0.1, eave, z], 0.1, 0.09, TIMBER); timber(b, [x0, foot + 0.12, z], [x1, foot + 0.12, z], 0.09, 0.12, TIMBER); }
   for (const x of [x0, x1]) { timber(b, [x, eave, z0], [x, eave, z1], 0.08, 0.09, TIMBER); timber(b, [x, foot + 0.12, z0], [x, foot + 0.12, z1], 0.09, 0.12, TIMBER); }
   timber(b, [x0 - 0.16, ridge, mid], [x1 + 0.16, ridge - 0.02, mid], 0.11, 0.1, TIMBER);
-  const pane = (a: P3, c: P3, d: P3, e: P3, hue: number, glow = 0.5) => b.sheet((u, v) => [0, 1, 2].map((i) => (a[i] * (1 - u) + c[i] * u) * (1 - v) + (e[i] * (1 - u) + d[i] * u) * v) as unknown as P3, 1, 1, 0.012, { color: hue, kind: 'glass', glow, ghost: true });
+  const pane = (a: P3, c: P3, d: P3, e: P3, hue: number, glow = 0) => b.sheet((u, v) => [0, 1, 2].map((i) => (a[i] * (1 - u) + c[i] * u) * (1 - v) + (e[i] * (1 - u) + d[i] * u) * v) as unknown as P3, 1, 1, 0.012, { color: hue, kind: 'glass', glow, ghost: true });
   const count = 5;
   for (let k = 0; k <= count; k++) { const x = x0 + ((x1 - x0) * k) / count; for (const z of [z0 - 0.12, z1 + 0.12]) timber(b, [x, eave - 0.05, z], [x, ridge, mid], 0.055, 0.06, TIMBER); if (k && k < count) timber(b, [x, foot, z1], [x, eave, z1], 0.045, 0.05, TIMBER); }
   for (let k = 0; k < count; k++) {

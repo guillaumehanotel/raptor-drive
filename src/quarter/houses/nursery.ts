@@ -39,6 +39,7 @@ function cell(b: Builder, at: On, s0: number, s1: number, t0: number, t1: number
   if (how === 'none') return;
   const m = 0.025;
   if (how !== 'clean') { b.sheet((u, v) => at(s0 + (s1 - s0) * u, t0 + (t1 - t0) * v), 3, 3, 0.012, how === 'wash' ? { color: b.random() < 0.5 ? WASH : 0xd3dfc8, kind: 'plain', ghost: true } : { color: PANE[0], kind: 'glass', wear: 0.04, ghost: true }, undefined, how === 'full' ? sky(b) : undefined); return; }
+  b.sheet((u, v) => at(s0 + (s1 - s0) * u, t0 + (t1 - t0) * v), 3, 3, 0.006, { color: 0xbfe0d2, kind: 'glass', wear: 0, ghost: true });
   // A slanting shine, the dust of the corners.
   const from = b.between(0.05, 0.4), wide = b.between(0.05, 0.12);
   for (const [f, w] of [[from, wide], [from + wide + 0.07, 0.025]]) b.sheet((u, v) => at(s0 + (s1 - s0) * Math.min(1 - m, f + w * u + 0.32 * v), t0 + (t1 - t0) * (0.06 + 0.88 * v), 0.008), 1, 3, 0.003, SHINE);
