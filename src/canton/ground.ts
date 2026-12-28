@@ -178,7 +178,7 @@ export const RELIEF_GLSL = `
   vec4 reliefAt(vec2 at) { return texture2D(uRelief, (at - vec2(${GRID.x0.toFixed(1)}, ${GRID.z0.toFixed(1)})) / ${(GRID.size * GRID.cell).toFixed(1)}); }`;
 
 /** The air of the gorge, over the ground one sees from inside it: the uniforms of Echo (src/cliff/echo.ts), filled in by the town while one is there. */
-export const GORGE_AIR = { uAirBase: { value: 0 }, uAirShare: { value: 0 }, uAir: { value: new THREE.Color() }, uAirHigh: { value: new THREE.Color() }, uAirSun: { value: new THREE.Color() }, uSunWay: { value: new THREE.Vector3(0, 1, 0) } };
+export const GORGE_AIR = { uAirBase: { value: 0 }, uAirShare: { value: 0 }, uAir: { value: new THREE.Color() }, uAirHigh: { value: new THREE.Color() }, uAirSun: { value: new THREE.Color() }, uSunWay: { value: new THREE.Vector3(0, 1, 0) }, /** What the lit wall and the sky send to its rock, for the steep ground at its ends. */ uEcho: { value: new THREE.Color(0) }, uFill: { value: new THREE.Color(0) } };
 /** What the sky of a town adds to the night, over the land around it: the same as on its own floors, or their edge is seen. `uTown`: x, z, m to its last house. */
 export const TOWN_NIGHT = { uTownFill: { value: new THREE.Vector3() }, uTown: { value: new THREE.Vector3(0, 0, 1) } };
 export const TOWN_NIGHT_GLSL = `#include <lights_fragment_end>
@@ -206,7 +206,7 @@ function landMaterial({ slope, light }: Atlas): THREE.MeshLambertMaterial {
     shader.fragmentShader = dimSun(`varying vec4 vLoose, vStone;\nvarying vec3 vAt, vUp;\nvarying float vCloud;
       uniform sampler2D uSlope;
       uniform float uAirBase, uAirShare;
-      uniform vec3 uAir, uAirHigh, uAirSun, uSunWay, uTownFill, uTown;
+      uniform vec3 uAir, uAirHigh, uAirSun, uSunWay, uTownFill, uTown, uEcho, uFill;
       uniform highp sampler2DArray uTone, uForm;
       float lit;
       ${STRATA_GLSL}\n${RELIEF_GLSL}\n${shader.fragmentShader}`.replace('#include <color_fragment>', `
@@ -265,7 +265,8 @@ function landMaterial({ slope, light }: Atlas): THREE.MeshLambertMaterial {
       color *= mix(vec3(0.5, 0.53, 0.62), vec3(1.0), smoothstep(0.25, 0.95, relief.z));
       diffuseColor.rgb = color;
       vec3 leaning = normalize(up - lean + up * dot(up, lean));`).replace('#include <normal_fragment_maps>', `
-      normal = normalize((viewMatrix * vec4(leaning, 0.0)).xyz);`).replace('#include <lights_fragment_end>', TOWN_NIGHT_GLSL).replace('#include <opaque_fragment>', AIR_GLSL), 'lit');
+      normal = normalize((viewMatrix * vec4(leaning, 0.0)).xyz);`).replace('#include <lights_fragment_end>', `${TOWN_NIGHT_GLSL}
+      reflectedLight.indirectDiffuse += diffuseColor.rgb * (uEcho * 0.72 + uFill * 0.6) * smoothstep(0.92, 0.55, up.y) * (1.0 - smoothstep(380.0, 560.0, distance(vAt.xz, uTown.xy)));`).replace('#include <opaque_fragment>', AIR_GLSL), 'lit');
   };
   return material;
 }

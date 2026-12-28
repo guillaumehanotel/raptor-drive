@@ -53,7 +53,7 @@ export function lay(one: Estate, x: number, z: number, h: number): number {
   return share <= 0 ? h : h + (one.y + one.land(dx * one.cos - dz * one.sin, dx * one.sin + dz * one.cos) - h) * share;
 }
 /** The rock of the gorge is that of its houses, linear. */
-const GORGE_ROCK = [0.47, 0.165, 0.095];
+const GORGE_ROCK = [0.5, 0.215, 0.145];
 export function petrify(x: number, z: number, target: number[]): void {
   const { x: cx, z: cz } = ESTATES[1], share = 0.8 * smoothstep(560, 380, Math.hypot(x - cx, z - cz));
   if (share > 0) for (let c = 0; c < 3; c++) target[c] += (GORGE_ROCK[c] - target[c]) * share;

@@ -258,7 +258,7 @@ export const PLACES: readonly PlacePlan[] = [
 ];
 
 /** Where one stops to look. `sees`: what must show from there, checked by the tool. */
-export interface Lookout { id: string; name: string; x: number; z: number; sees: string[] }
+export interface Lookout { id: string; name: string; x: number; z: number; sees: string[]; /** On something built: its height. */ y?: number }
 export const LOOKOUTS: readonly Lookout[] = [
   { id: 'seuil', name: 'Le seuil du garage', x: 5790, z: -5450, sees: ['proue', 'pneu-creve'] },
   { id: 'miroir', name: 'La rive du Miroir', x: 5420, z: -3420, sees: ['soeur-1', 'enclume'] },
@@ -266,7 +266,7 @@ export const LOOKOUTS: readonly Lookout[] = [
   { id: 'pont', name: 'Le milieu du pont', x: 2760, z: -2230, sees: ['train', 'enseigne'] },
   { id: 'balcon', name: 'Le balcon de la Crête', x: 960, z: -2330, sees: ['corolle', 'table-ouest'] },
   { id: 'barrage', name: 'La crête du barrage', x: 2800, z: -5240, sees: ['chapeau', 'gradins'] },
-  { id: 'gorge', name: 'Le bord de la gorge', x: 2284, z: -3900, sees: ['balcons'] },
+  { id: 'gorge', name: 'Le bord de la gorge', x: 1985, z: -3959.4, y: 112.6, sees: ['balcons'] },
   { id: 'greve', name: 'La grève de Port-à-Sec', x: 5760, z: -1804, sees: ['port-a-sec', 'soeur-1'] },
   { id: 'col', name: 'Le col du Saut', x: 1965, z: -432, sees: ['corolle', 'table-ouest'] },
 ];
