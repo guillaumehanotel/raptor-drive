@@ -1,16 +1,17 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import type { Act } from '../folk/acts';
+import type { Gait, Life, Person, Stop } from '../folk/crowd';
 import type { Thing, Who } from '../folk/species';
 import { floorMaterial } from '../architecture/ground';
 import type { Mood } from '../architecture/material';
 import { Builder } from '../architecture/mesh';
 import { Model } from '../architecture/model';
-import { BLOCKS, GROVES } from './blocks';
+import { BLOCKS, GROVES, PLANT } from './blocks';
 import { RING, THREADS } from './collector';
 import { Ensemble, fetchAll, fetchModel } from './ensemble';
 import { HOUSES } from './houses';
-import { CLIMB, floorLevel, HOLDS, SEATS, SHARP, SQUARE, streetLevel, townLand, WAY } from './plan';
+import { floorLevel, HOLDS, SEATS, SHARP, streetLevel, townLand, WAY } from './plan';
 import { canalBed, STREET, streetFloor, streetWater } from './street';
 import { threads } from './threads';
 
@@ -45,20 +46,100 @@ export class Quarter extends Ensemble {
     return self;
   }
 
-  /** Those who go up and down the street on their business, and stop to talk. */
+  /** Those who go up and down the street on their business, and the scenes one reads from the wheel: each has its small story. */
   private passers(): void {
-    const at = (s: number, off: number): [number, number, number] => { const [x, z] = WAY.beside(s, off); return [x, z, floorLevel(s, off)]; }, go = (who: Who, stops: [s: number, off: number, act?: Act, time?: number, holds?: Thing][], pace = 0.9, size = 1, hours?: [number, number]) => this.folk.push(this.crowd.add({ who, pace, size, hours, stops: stops.map(([s, off, act, time = 0, holds]) => ({ at: at(s, off), act, time, holds })) }));
-    go('tomato', [[36, 2.9, 'talk', 9, 'parcel'], [58, 1.8, 'carry', 0, 'parcel'], [84, 1.2, 'carry', 0, 'parcel'], [92, -2.6, 'talk', 12], [70, -1.6], [50, -1.4]]);
-    go('carrot', [[56, 3.2, 'stand', 6, 'letters'], [41, 1.2, 'carry', 0, 'letters'], [24, 0.8, 'wave', 4], [12, 1.4, 'talk', 8], [33, -1.8], [52, 0.6]], 1.25);
-    go('onion', [[88, 1.6, 'talk', 14], [104, -1.6, 'watch', 8], [96, 0.4]], 0.6, 1.1);
-    go('potato', [[89, 2.6, 'talk', 20], [76, 2.2, 'stand', 6], [82, 0.8]], 0.7);
-    go('leek', [[62, -1.9, 'sweep', 22, 'broom'], [66, -2.2, 'sweep', 20, 'broom']], 0.5);
-    go('pear', [[108, 1.2, 'carry', 0, 'crate'], [93, -2.4, 'stand', 7], [116, 0.2]], 0.85);
-    go('garlic', [[74, -12.4, 'talk', 25], [70, -10, 'watch', 9]], 0.55, 0.95);
-    go('pumpkin', [[75.2, -11.6, 'talk', 25], [79, -10.4, 'stand', 12]], 0.5, 1.15);
-    go('beet', [[130, 3, 'carry', 0, 'bucket'], [150, -3.6, 'water', 12, 'watering'], [176, 2, 'watch', 10], [140, 4]], 0.8);
-    go('aubergine', [[168, 6.6, 'watch', 30], [158, 6, 'stand', 8]], 0.6);
-    go('mushroom', [[60, 0.6], [100, 0.9, 'wave', 3], [120, 3.2, 'talk', 9], [80, -0.8]], 1);
+    type Place = readonly [s: number, off: number];
+    /** m over the floor of the street, then what they do there. */
+    type Halt = [s: number, off: number, act?: Act, time?: number, holds?: Thing, up?: number, gait?: Gait];
+    const at = ([s, off]: Place, up = 0): [number, number, number] => { const [x, z] = WAY.beside(s, off); return [x, z, floorLevel(s, off) + up]; }, point = (to: Place): [number, number] => { const [x, z] = WAY.beside(...to); return [x, z]; };
+    const live = (life: Life): Person => { const one = this.crowd.add(life); this.folk.push(one); return one; };
+    // The street turns and climbs: a halt every 2.5 m on the way, so that they do both.
+    const go = (who: Who, halts: Halt[], pace = 0.85, more: Partial<Life> = {}): Person => {
+      const stops: Stop[] = [];
+      halts.forEach(([s, off, act, time = 0, holds, up = 0, gait], k) => {
+        const [s0, off0, , , , up0 = 0] = halts[(k + halts.length - 1) % halts.length], n = k || halts.length > 2 ? Math.max(1, Math.ceil(Math.hypot(s - s0, off - off0) / 2.5)) : 1, way: Stop[] = [];
+        for (let i = 1; i < n; i++) { const f = i / n; way.push({ at: at([s0 + (s - s0) * f, off0 + (off - off0) * f], up0 + (up - up0) * f), gait }); }
+        // What leads back to the first halt comes last.
+        const here: Stop = { at: at([s, off], up), act, time, holds, gait };
+        if (k) stops.push(...way, here); else { stops.push(here); first = way; }
+      });
+      return live({ who, pace, level: true, stops: [...stops, ...first], ...more });
+    };
+    let first: Stop[] = [];
+    const be = (who: Who, place: Place, act: Act, toward: Place, { holds, up = 0, seat, ...more }: Partial<Life> & { holds?: Thing; up?: number; seat?: number } = {}): Person => live({ who, level: true, stops: [{ at: at(place, up), face: point(toward), act, holds, seat }], ...more });
+    const DAY: [number, number] = [7, 19.6], EARLY: [number, number] = [5.6, 12.9], LATE: [number, number] = [10.5, 23.4], NIGHT: [number, number] = [19.3, 6.6];
+
+    // The bread: one is served, one counts, a little one has already smelt it.
+    be('aubergine.1', [33.55, 3.85], 'take', [34.4, 5], { hours: [5.6, 19.4] });
+    be('potato.1', [32.45, 3.75], 'stand', [33.7, 4.0], { holds: 'basket', hours: [5.8, 19] }); be('pear.3', [31.75, 3.25], 'cheer', [34, 4.4], { hours: [6.6, 18.4] }); be('carrot.5', [31.35, 4.1], 'talk', [32.45, 3.8], { holds: 'cane', bow: 0.2, hours: EARLY });
+
+    // Under the cloths, the game that has lasted eleven years.
+    be('potato.4', [16.2, -2.54], 'chat', [16.2, -4], { seat: 0.43, hours: [6, 22] }); be('garlic.2', [16.2, -4.08], 'sit', [16.2, -3], { seat: 0.43, hours: [6, 22] }); be('onion.4', [17.3, -3.2], 'laugh', [16.2, -3.3], { hours: DAY });
+
+    // Hopscotch: from root to root, and the one who is always next.
+    go('pear.1', [[66.0, -0.7], [69.3, -0.7, 'cheer', 2.2, undefined, 0, 'hop'], [68.8, -1.75], [65.4, -1.6, 'stand', 2.5]], 0.75, { hours: DAY });
+    be('pear.4', [67.5, -2.0], 'laugh', [67.6, -0.7], { hours: DAY }); be('tomato.3', [65.0, 0.25], 'cheer', [67.4, -0.6], { size: 0.72, hours: DAY }); be('beet.4', [69.9, -0.1], 'watch', [67.5, -0.7], { size: 0.7, hours: DAY });
+
+    // The square. The old onion tells the evening of the cut again; two know it by heart, one is hearing it for the first time.
+    // Far from the axis of a street that turns, a metre along it is not a metre.
+    const about = ([s, off]: Place) => { const [x0, z0] = WAY.beside(s - 0.5, off), [x1, z1] = WAY.beside(s + 0.5, off), long = Math.hypot(x1 - x0, z1 - z0); return (a: number, r: number): Place => [s + (r * Math.cos(a)) / long, off + r * Math.sin(a)]; };
+    const tree: Place = [69.1, -13.6], byTree = about(tree), bench = (a: number, r = 1.72): Place => byTree(a, r);
+    be('onion.3', bench(0.95), 'chat', bench(0.95, 4), { seat: 0.49, hours: [6, 21.5] }); be('garlic.4', bench(1.55), 'sit', bench(1.35, 4), { seat: 0.49, hours: [6, 21.5] }); be('leek.3', bench(0.3), 'sit', bench(0.5, 4), { seat: 0.49, hours: DAY });
+    be('pear.2', bench(1.0, 3.05), 'stand', bench(0.95), { hours: DAY }); be('carrot.2', bench(1.42, 3.2), 'watch', bench(1.1), { size: 0.66, hours: DAY });
+    // On the rim of the fountain, gossip with the boots off the ground; one fills his bucket and hears all of it.
+    const basin: Place = [77.1, -15.5], byBasin = about(basin), rim = (a: number, r = 2.02): Place => byBasin(a, r);
+    be('beet.2', rim(1.95), 'chat', rim(1.95, 4), { seat: 0.645, hours: [6.4, 22] }); be('tomato.1', rim(2.5), 'sit', rim(2.35, 4), { seat: 0.645, hours: [6.4, 22] });
+    be('pumpkin.2', rim(0.95, 2.55), 'stand', basin, { holds: 'bucket', hours: DAY }); be('mushroom.1', rim(1.5, 3.4), 'haggle', rim(1.95), { hours: DAY });
+    // Asleep against the low wall, hat on, since noon.
+    be('potato.5', [63.95, -17.4], 'doze', [68, -17], { hours: [9, 19] });
+    // Three run round the tree, and none remembers who started.
+    const round = Array.from({ length: 9 }, (_, k): Halt => { const [s, off] = bench(k * 0.698 + 2.2, 4.3); return [Math.max(65.2, s), off]; }), chased = go('pear.5', round, 1.9, { gait: 'run', hours: DAY });
+    live({ who: 'garlic.5', after: chased, behind: 1.5, gait: 'run', size: 0.66, hours: DAY, stops: [{ at: at(tree) }] });
+
+    // A jar too heavy for one goes from the well of the fountain-maker to the fountain, over the planks.
+    const PLANK = 0.13, load = go('carrot.3', [[90, 2.75, 'haul', 1, 'yoke'], [71, 2.6], [68.1, 0.6], [68, -3.0], [68, -3.7, undefined, 0, undefined, PLANK], [68, -6.6, undefined, 0, undefined, PLANK], [68, -8.2], [73.4, -11.6, 'haul', 9], [78.6, -10.6], [79, -8], [79, -6.6, undefined, 0, undefined, PLANK], [79, -3.7, undefined, 0, undefined, PLANK], [79, -2.6], [82, 2.4], [96, 2.8, 'haul', 6]], 0.62, { gait: 'haul', size: 1.12, hours: [6.3, 20] });
+    live({ who: 'leek.5', after: load, behind: 1.5, gait: 'haul', size: 1.05, hours: [6.3, 20], stops: [{ at: at([92, 2.75]) }] });
+
+    // Two tables before the tavern: water of the red rock, water of the black one.
+    const seatAt = (table: Place, turn: number, a: number): Place => [table[0] + 0.74 * Math.cos(a + turn), table[1] + 0.74 * Math.sin(a + turn)], T1: Place = [70.6, 3.5], T2: Place = [74.4, 3.75];
+    be('aubergine.4', seatAt(T1, 0, 0.4), 'sip', T1, { seat: 0.37, holds: 'cup', hours: LATE }); be('pumpkin.4', seatAt(T1, 0, 2.3), 'chat', T1, { seat: 0.37, hours: LATE });
+    be('garlic.3', seatAt(T2, 1, 0.4), 'chat', T2, { seat: 0.37, hours: LATE }); be('tomato.4', seatAt(T2, 1, 4.4), 'sip', T2, { seat: 0.37, holds: 'cup', hours: LATE });
+
+    // At the plant seller’s, whoever has just grown their first leaf chooses a pot.
+    be('leek.4', [86.2, 4.75], 'offer', [85.4, 2.9], { hours: DAY }); be('mushroom.3', [85.0, 2.75], 'scoff', [86.2, 4.6], { hours: DAY }); be('pear.3', [85.75, 2.6], 'take', [86.2, 4.6], { size: 0.92, hours: DAY });
+
+    // Under the cloths of the market, a third one has been the judge of the same bargain since Monday.
+    be('aubergine.5', [88.2, -7.55], 'haggle', [89.35, -7.5], { hours: DAY }); be('potato.5', [89.4, -7.5], 'scoff', [88.2, -7.55], { hours: DAY }); be('onion.1', [88.8, -8.15], 'laugh', [88.8, -7], { holds: 'cane', size: 0.92, hours: DAY });
+
+    // Before the heat: what fell in the night goes to the market, and whoever sweeps has the street for himself.
+    const DAWN: [number, number] = [4.8, 9.8];
+    go('pumpkin.3', [[61, 2.3, 'carry', 0, 'crate'], [84, 2.4, 'carry', 0, 'crate'], [87.9, -2.4, 'talk', 9], [64, -2.3]], 0.85, { hours: DAWN }); go('potato.5', [[98, 2.6, undefined, 0, 'basket'], [74, 2.4, undefined, 0, 'basket'], [60, 2.6, 'wave', 4], [80, -2.4]], 0.8, { hours: DAWN });
+    go('carrot.5', [[75.5, -2.3, 'sweep', 26, 'broom'], [72.6, -2.2, 'sweep', 22, 'broom']], 0.5, { hours: [4.8, 8.6] });
+
+    // The climb: a gardener in his beans and who asks him for some; two on the low wall under the lemon trees.
+    const SOIL = 0.84;
+    be('leek.1', [153.4, 8.15], 'tend', [153.6, 7], { up: SOIL, hours: [6, 19.8] }); be('onion.5', [153.9, 6.75], 'talk', [153.4, 8], { holds: 'basket', hours: DAY }); be('beet.1', [156.5, 9.05], 'till', [154.5, 9.1], { up: SOIL, holds: 'hoe', hours: DAY });
+    be('mushroom.4', [133.3, 7.1], 'chat', [133.6, 4], { seat: 0.6, hours: DAY }); be('potato.2', [134.2, 7.1], 'sit', [133.9, 4], { seat: 0.6, hours: [6.2, 21] });
+
+    // The daily rounds.
+    go('tomato.5', [[43, 2.9, 'talk', 9, 'crate'], [58, 2.5, 'carry', 0, 'crate'], [84, 2.4, 'carry', 0, 'crate'], [99, 3.0, 'talk', 12], [70, -2.3], [50, -2.4]]);
+    go('carrot.0', [[56, 3.2, 'stand', 6, 'letters'], [41, 2.4, 'carry', 0, 'letters'], [24, 2.4, 'wave', 4], [12, 2.6, 'talk', 8], [33, -2.3], [52, -2.2]], 1.25, { hours: [6.8, 20] });
+    go('garlic.1', [[52, -2.3, 'stand', 3, 'basket'], [30, -2.2], [6, -2.2, 'talk', 9], [24, 2.6], [44, 2.5]], 0.8, { hours: [6, 21] });
+    go('onion.2', [[105, 2.7, 'talk', 14, 'cane'], [116, -2.2, 'watch', 8], [96, -2.4]], 0.5, { bow: 0.24, hours: [6.5, 21.8] });
+    go('leek.2', [[94.6, -2.4, 'sweep', 24, 'broom'], [92.4, -2.3, 'sweep', 20, 'broom']], 0.5, { hours: [5.5, 11.5] });
+    go('aubergine.3', [[20, 2.7, 'stand', 4, 'parasol'], [48, 2.5], [62, -2.4, 'watch', 10], [34, -2.4]], 0.6, { hours: [9.5, 18.6] });
+
+    // Toward the tower: hats, baskets and shades, that make the end of the street go on.
+    const walk = (who: Who, from: number, to: number, off: number, holds?: Thing, pace = 0.75, back = off, hours: [number, number] = [6.2, 20.6]) => go(who, [[from, off, undefined, 0, holds], [to, off], [to + Math.sign(to - from), (off + back) / 2, 'stand', 3], [to, back], [from, back]], pace, { hours });
+    walk('aubergine.5', 101, 124, 0.9, 'basket', 0.7, -1.6); walk('garlic.2', 101.4, 124.4, 1.7, undefined, 0.7, -0.9); walk('potato.0', 118, 96, -1.9, 'crate', 0.8, 2.7);
+    walk('tomato.2', 126, 166, 2.2, 'basket', 0.8, 0.8); walk('onion.1', 126.6, 166.6, 3.0, undefined, 0.8, 1.6); walk('beet.0', 160, 128, -0.8, 'parasol', 0.6, -2.4, [9, 19]); walk('carrot.4', 146, 112, 0.4, undefined, 0.75, -1.7);
+    walk('pumpkin.1', 138, 176, 1.2, undefined, 0.7, 4.2); walk('leek.5', 172, 134, 3.6, 'watering', 0.75, -1.2); walk('garlic.0', 178, 140, -0.4, 'basket', 0.8, 2.4); walk('mushroom.2', 181, 150, 2.6, undefined, 0.7, 5.0);
+    walk('potato.3', 134, 114, 1.6, 'cane', 0.5, -0.4); walk('tomato.1', 187, 156, 4.6, 'basket', 0.8, 0.2); walk('aubergine.2', 152, 184, 0.2, 'parasol', 0.65, -2.6, [9, 19]);
+    be('pumpkin.0', [171.2, 1.8], 'talk', [172.4, 1.4]); be('beet.5', [172.4, 1.3], 'laugh', [171.2, 1.8]); be('onion.0', [171.9, 0.4], 'stand', [171.8, 1.6], { holds: 'cane', hours: [6.4, 20.8] });
+    be('carrot.1', [117.6, 0.6], 'talk', [118.7, 1.0], { hours: DAY }); be('mushroom.5', [118.7, 1.1], 'scoff', [117.6, 0.6], { holds: undefined, hours: DAY });
+
+    // When the lamps are lit, whoever goes out takes theirs.
+    walk('onion.4', 44, 88, 2.6, 'lantern', 0.6, -2.4, NIGHT); walk('beet.3', 104, 60, -2.3, 'lantern', 0.55, 2.5, NIGHT); walk('garlic.4', 14, 50, 2.6, 'lantern', 0.6, -2.3, NIGHT); walk('potato.2', 150, 118, 1.2, 'lantern', 0.6, -1.4, NIGHT); walk('aubergine.0', 128, 170, 2.4, 'lantern', 0.6, 0.6, NIGHT);
   }
   /** The collector, its terraces and its water. */
   private async monument(to: THREE.Group): Promise<void> {
@@ -78,32 +159,81 @@ export class Quarter extends Ensemble {
     to.add(own.group);
     own.solidify(this.world);
   }
-  /** The houses one never goes into, their gardens and the walls that hold them: in rows on the hill, scattered in the plain. */
+  /** The houses one never goes into, on both sides of the street first, one row over the other, then all over the hill, then scattered in the plain. */
   private async hill(): Promise<void> {
     const [models, groves, hold] = await Promise.all([Promise.all(BLOCKS.map((_, k) => fetchAll(`blocks.${k}`))), Promise.all(GROVES.map((_, k) => fetchAll(`groves.${k}`))), fetchAll('collector.hold')]);
     const houses: THREE.Matrix4[][] = BLOCKS.map(() => []), greens: THREE.Matrix4[][] = GROVES.map(() => []), walls: THREE.Matrix4[] = [], dice = new Builder(true).reseed(41), up = new THREE.Vector3(0, 1, 0), TAU = Math.PI * 2;
-    /** m from the street, or far enough: nothing stands on it, nor in its houses. */
-    const free = (x: number, z: number, wide: number) => { if (Math.abs(x) > 100 || z > -20) return true; const near = WAY.locate(x, z, 70); if (!near) return true; const { s, off } = near, square = s > SQUARE.s0 - 8 && s < SQUARE.s1 + 8 && off < 0; return Math.abs(off) > (square ? 38 : s > CLIMB.s0 && s < CLIMB.s1 ? 8.4 : s >= CLIMB.s1 ? 12 : 16) + wide; };
-    const put = (list: THREE.Matrix4[], r: number, a: number, turn: number, size: number, wide: number, sink = 0.25) => {
-      const x = Math.sin(a) * r, z = Math.cos(a) * r;
-      if (!free(x, z, wide)) return;
-      const down = Math.min(...[[-3, 0], [3, 0], [0, 3], [0, -3], [0, 0]].map(([dx, dz]) => townLand(x + dx, z + dz)));
-      list.push(new THREE.Matrix4().compose(new THREE.Vector3(x, down + sink, z), new THREE.Quaternion().setFromAxisAngle(up, a + turn), new THREE.Vector3(size, size * dice.between(0.92, 1.15), size)));
+    const taken: [x: number, z: number, wide: number][] = [], clear = (x: number, z: number, wide: number) => taken.every(([a, c, w]) => Math.hypot(a - x, c - z) > w + wide);
+    /** m from the axis within which the street and its rows decide. */
+    const OWN = 62, near = (x: number, z: number, reach: number) => (Math.abs(x) > 130 || z > -10 ? null : WAY.locate(x, z, reach));
+    const set = (list: THREE.Matrix4[], x: number, y: number, z: number, yaw: number, size: number, tall = 1) => list.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(up, yaw), new THREE.Vector3(size, size * tall, size)));
+    /** Each plant on the ground of its own place. */
+    const plant = (kind: number, x: number, z: number, size = 1, lift = 0) => set(greens[kind], x, townLand(x, z) + lift - 0.05, z, dice.random() * TAU, size, dice.between(0.9, 1.15));
+    /** A house, its floor over the highest corner of its place: the wall of its terrace goes down to the ground by itself. */
+    const build = (kind: number, x: number, z: number, yaw: number, size: number, lift: number) => {
+      let high = -1e3;
+      for (const [u, v] of [[-5, 1], [5, 1], [-5, -8], [5, -8], [0, -4]]) high = Math.max(high, townLand(x + (u * Math.cos(yaw) + v * Math.sin(yaw)) * size, z + (v * Math.cos(yaw) - u * Math.sin(yaw)) * size));
+      set(houses[kind], x, high + lift, z, yaw, size, dice.between(0.96, 1.08));
+      taken.push([x - Math.sin(yaw) * 4 * size, z - Math.cos(yaw) * 4 * size, 6 * size]);
     };
-    const some = <T>(list: T[]) => list[Math.floor(dice.random() * list.length)];
-    // Two rows to a terrace: one on the edge, that sees far, one against the next wall.
-    const edges = [62, ...[...HOLDS].sort((a, b) => a - b), 240];
-    for (let k = 0; k + 1 < edges.length; k++) for (const r of [edges[k] + 7, edges[k + 1] - 7.5]) {
-      const count = Math.floor((r * TAU) / 15.5);
-      for (let n = 0; n < count; n++) { const a = ((n + dice.between(-0.16, 0.16)) / count) * TAU; if (dice.random() < 0.74) put(some(houses), r + dice.between(-1.2, 1.2), a, dice.between(-0.2, 0.2), dice.between(0.86, 1.08), 7); else put(some(greens), r, a, dice.random() * TAU, dice.between(0.85, 1.15), 5, 0); }
-      const between = Math.floor((r * TAU) / 22);
-      for (let n = 0; n < between; n++) put(some(greens), r + (r < edges[k] + 9 ? 6 : -5), ((n + dice.random()) / between) * TAU, dice.random() * TAU, dice.between(0.55, 0.85), 4, 0);
+    // Never twice the same one side by side.
+    let bag: number[] = [];
+    const next = (): number => { if (!bag.length) { bag = BLOCKS.map((_, k) => k); for (let k = bag.length - 1; k > 0; k--) { const j = Math.floor(dice.random() * (k + 1)); [bag[k], bag[j]] = [bag[j], bag[k]]; } } return bag.pop()!; };
+
+    /** A house whose middle is `off` m from the axis at `s`; it looks at the street, or down it with `turn`. */
+    const beside = (kind: number, s: number, off: number, lift: number, turn = 0, size = 1) => {
+      const [x, z] = WAY.beside(s, off), [x1, z1] = WAY.beside(s, off - Math.sign(off)), yaw = Math.atan2(x1 - x, z1 - z) + turn;
+      build(kind, x + Math.sin(yaw) * 4 * size, z + Math.cos(yaw) * 4 * size, yaw, size, lift);
+    };
+    // The square is closed on both sides, and from behind.
+    for (const [kind, s, off, lift, turn] of [[0, 55.6, -21, 1.4, -1.5], [9, 92.4, -23.5, 1.2, 1.5]] as const) beside(kind, s, off, lift, turn);
+    // Row after row, each one looks over the roofs of the one before.
+    for (const side of [1, -1]) for (const [row, off, lift] of [[0, 22.5, 1.9], [1, 34.5, 4.2], [2, 47, 6]] as const) {
+      for (let s = row * 3 + 13; s < 186; s += 12.6) {
+        const square = side < 0 && s > 50 && s < 99, climb = s > 119, own = off + (square ? 23 : climb ? -1.5 : 0) + dice.between(-0.8, 0.8);
+        if (own > OWN + 6) continue;
+        const [x, z] = WAY.beside(s, side * own);
+        if (Math.hypot(x, z) < 60 || Math.hypot(x, z) > 235 || !clear(x, z, 5.4)) continue;
+        // One in three looks down the street, at whoever comes up.
+        const kind = next(), down = (Math.round(s / 12.6) + row) % 3 === 0 ? side * -1.2 : dice.between(-0.14, 0.14);
+        beside(kind, s, side * own, climb ? lift * 0.45 : lift, down, dice.between(0.92, 1.05));
+      }
     }
-    for (const r of HOLDS) { const count = Math.round((r * TAU) / 12); for (let n = 0; n < count; n++) { const a = (n / count) * TAU, x = Math.sin(a) * r, z = Math.cos(a) * r; if (free(x, z, 22)) walls.push(new THREE.Matrix4().makeRotationY(a).setPosition(Math.sin(a) * (r + 1.6), townLand(Math.sin(a) * (r - 3), Math.cos(a) * (r - 3)) + 0.1, Math.cos(a) * (r + 1.6))); } }
+    // Between them, what drinks from the terraces: tall and dark against the walls, flowers at their feet.
+    for (const side of [1, -1]) for (const off of [16.4, 28.4, 40.6, 53]) for (let s = 8 + (off % 5); s < 184; s += 5.4) {
+      const square = side < 0 && s > 56 && s < 92, own = off + (square ? 24 : 0) + dice.between(-0.9, 0.9), at = s + dice.between(-1.6, 1.6), [x, z] = WAY.beside(at, side * own), roll = dice.random();
+      if (off > 20 && !clear(x, z, 0.4)) continue;
+      if (Math.hypot(x, z) < 52 || Math.hypot(x, z) > 243 || (off < 20 && !clear(x, z, -1.2)) || (off < 20 && at > 120)) continue;
+      const kind = roll < 0.3 ? PLANT.cypress : roll < 0.45 ? PLANT.small : roll < 0.6 ? PLANT.orange : roll < 0.72 ? PLANT.palm : roll < 0.82 ? PLANT.poplar : roll < 0.92 ? PLANT.tree : PLANT.hedge;
+      plant(kind, x, z, dice.between(0.78, 1.05));
+    }
+
+    // The hill: two rows to a terrace, one on the edge, that sees far, one against the next wall.
+    const edges = [62, ...[...HOLDS].sort((a, b) => a - b), 240], some = () => [PLANT.tree, PLANT.tree, PLANT.cypress, PLANT.small, PLANT.poplar, PLANT.orange, PLANT.old, PLANT.palm][Math.floor(dice.random() * 8)];
+    for (let k = 0; k + 1 < edges.length; k++) for (const r of [edges[k] + 7, edges[k + 1] - 7.5]) {
+      const count = Math.floor((r * TAU) / 15);
+      for (let n = 0; n < count; n++) {
+        const a = ((n + dice.between(-0.16, 0.16)) / count) * TAU, far = r + dice.between(-1.2, 1.2), x = Math.sin(a) * far, z = Math.cos(a) * far, house = dice.random() < 0.74;
+        if (near(x, z, OWN) || !clear(x, z, house ? 6 : 2)) continue;
+        if (house) build(next(), x, z, a + dice.between(-0.2, 0.2), dice.between(0.86, 1.05), 0.5); else if (dice.random() < 0.3) plant(PLANT.rows, x, z); else for (let j = 0; j < 3; j++) plant(some(), x + dice.between(-4.5, 4.5), z + dice.between(-4.5, 4.5), dice.between(0.85, 1.15));
+      }
+      const between = Math.floor((r * TAU) / 17);
+      for (let n = 0; n < between; n++) { const a = ((n + dice.random()) / between) * TAU, far = r + (r < edges[k] + 9 ? 6 : -5), x = Math.sin(a) * far, z = Math.cos(a) * far; if (!near(x, z, OWN) && clear(x, z, 0.5)) plant(some(), x, z, dice.between(0.65, 0.95)); }
+    }
+    for (const r of HOLDS) { const count = Math.round((r * TAU) / 12); for (let n = 0; n < count; n++) { const a = (n / count) * TAU, x = Math.sin(a) * r, z = Math.cos(a) * r; if (!near(x, z, 42) && clear(x, z, -2)) walls.push(new THREE.Matrix4().makeRotationY(a).setPosition(Math.sin(a) * (r + 1.6), townLand(Math.sin(a) * (r - 3), Math.cos(a) * (r - 3)) + 0.1, Math.cos(a) * (r + 1.6))); } }
+    // The plain.
     for (let r = 284; r < 900; r += 24 + (r - 284) * 0.05) {
       const count = Math.floor((r * TAU) / (17 + (r - 280) * 0.06));
-      for (let n = 0; n < count; n++) { const a = ((n + dice.between(-0.35, 0.35)) / count) * TAU, roll = dice.random(); if (roll < 0.42) put(some(houses), r + dice.between(-9, 9), a, dice.between(-0.8, 0.8), dice.between(0.85, 1.1), 7); else if (roll < 0.95) put(some(greens), r + dice.between(-10, 10), a, dice.random() * TAU, dice.between(0.8, 1.3), 4, 0); }
+      for (let n = 0; n < count; n++) {
+        const a = ((n + dice.between(-0.35, 0.35)) / count) * TAU, roll = dice.random(), far = r + dice.between(-10, 10), x = Math.sin(a) * far, z = Math.cos(a) * far;
+        if (roll < 0.36) build(next(), x, z, a + dice.between(-0.8, 0.8), dice.between(0.8, 1), 0.15);
+        else if (roll < 0.46) plant(PLANT.rows, x, z, dice.between(1, 1.6));
+        else if (roll < 0.95) plant(some(), x, z, dice.between(0.95, 1.4));
+      }
     }
+    // Who is down in the town sees the plain through the gate, and its first houses through the arches: the ring hides the rest.
+    const gate = WAY.at(0), top = streetLevel(0) + RING.h - 2;
+    this.throng.hidden = (eye, x, z) => { if (eye.y > top || x * x + z * z < 330 * 330 || eye.x * eye.x + eye.z * eye.z > 236 * 236) return false; const gx = gate.x - eye.x, gz = gate.z - eye.z, dx = x - eye.x, dz = z - eye.z; return gx * dx + gz * dz < 0.93 * Math.sqrt((gx * gx + gz * gz) * (dx * dx + dz * dz)); };
     models.forEach((model, k) => this.throng.add(model, houses[k]));
     groves.forEach((model, k) => this.throng.add(model, greens[k]));
     this.throng.add(hold, walls);

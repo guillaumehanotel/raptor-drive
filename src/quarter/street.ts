@@ -103,7 +103,7 @@ Object.assign(STREET, {
         b.at([x, y, z], WAY.heading(s), () => b.sheet((u, v) => { const w = 0.17 * Math.sin(Math.PI * Math.min(1, 0.35 + v * 0.65)) ** 0.7; return [(u - 0.5) * 2 * w, -0.4 * v, lean * v * v * 0.5 + 0.03 * Math.sin(u * 5)]; }, 3, 5, 0.012, { color, kind: 'cloth', ghost: true }));
       }
     }
-    for (const [s, off, h, r] of [[56.2, -2.75, 4.7, 1.5], [93, -2.8, 4.9, 1.7], [111.5, -2.7, 4.5, 1.45]]) on(b, s, off, () => plane(b, h, r), b.random() * 6);
+    for (const [s, off, h, r] of [[56.2, -2.75, 4.7, 1.5], [98.4, 5.3, 4.9, 1.6], [122.9, 5.5, 4.4, 1.4]]) on(b, s, off, () => plane(b, h, r), b.random() * 6);
   },
   // --- A house stands flat in a street that climbs: the stone that holds its threshold
   sills(b: Builder) {

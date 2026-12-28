@@ -4,7 +4,7 @@ import type { Packed } from '../architecture/clay/pack';
 import { Model } from '../architecture/model';
 
 /** m up to which each of the three models is drawn; the shadows only reach the first two. */
-const REACH = [22, 110, Infinity] as const, SHADED = 60;
+const REACH = [20, 76, Infinity] as const, SHADED = 60;
 interface Kind { places: Float32Array; middle: THREE.Vector3; radius: number; levels: THREE.InstancedMesh[][] }
 const frustum = new THREE.Frustum(), view = new THREE.Matrix4(), ball = new THREE.Sphere();
 
@@ -14,6 +14,8 @@ export class Throng {
   private readonly kinds: Kind[] = [];
   private readonly seen = new THREE.Matrix4();
   triangles = 0;
+  /** What stands behind something large, for that eye: neither drawn nor sent. */
+  hidden: ((eye: THREE.Vector3, x: number, z: number) => boolean) | null = null;
 
   constructor(private readonly mood: Mood, private readonly materials: { wall: THREE.Material; plant: THREE.Material }) {}
 
@@ -47,7 +49,7 @@ export class Throng {
       for (let k = 0; k < places.length; k += 16) {
         const x = places[k + 12], y = places[k + 13] + middle.y, z = places[k + 14], away = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
         ball.center.set(x, y, z); ball.radius = radius;
-        if (away > SHADED && !frustum.intersectsSphere(ball)) continue;
+        if (away > SHADED && (!frustum.intersectsSphere(ball) || this.hidden?.(eye, x, z))) continue;
         const near = away - radius * 0.6, level = near < REACH[0] ? 0 : near < REACH[1] ? 1 : 2;
         for (const mesh of levels[level]) { const to = mesh.instanceMatrix.array, at = mesh.count++ * 16; for (let c = 0; c < 16; c++) to[at + c] = places[k + c]; }
       }
