@@ -85,7 +85,7 @@ const bring = async (k, place) => {
   need(await until((n) => n.chairs[k].place >= 0, 2500), `la chaise ${k} ne se range pas`);
 };
 const DONE = { water: { met: true, free: true, shared: true, water: true }, pot: { met: true, free: true, shared: true, water: true, pot: true, dropped: true }, chairs: { met: true, free: true, shared: true, water: true, pot: true, dropped: true, chairs: [2, 5, 3, -1, -1, -1] } };
-DONE.light = { ...DONE.chairs, lit: true };
+DONE.light = { ...DONE.chairs, lit: true, served: 1 };
 const STEPS = [
   { name: 'arrive', at: { drive: [4, 86, Math.PI] }, async run() {
     await picture('road'); await drive(2.8, 60); await drive(3.2, 46, { near: 2 }); await picture('lane');
@@ -102,13 +102,13 @@ const STEPS = [
       need(await until((n) => n.shared, 1500), 'la vasque ne se remplit pas'); await aim([14, 0.6, 2.2]); await wait(1500); await picture('coil');
     }
     need(await until((n) => n.coil >= 1, 7000), 'la racine ne lâche pas');
-    if (way === 'hand') { await walk(14.2, 15.8, { near: 1 }); await walk(9.8, 15, { near: 1.2 }); await walk(10.2, 9.6, { near: 0.9 }); await walk(10.6, 4.4, { near: 0.7 }); } await act('Ouvrir l’eau du bistrot', { hold: 2500 }); need(await until((n) => n.water, 3000), 'l’eau ne vient pas');
+    if (way === 'hand') { await walk(14, 17, { near: 0.8 }); await walk(9.8, 16.6, { near: 1 }); await walk(10.2, 9.6, { near: 0.9 }); await walk(10.6, 4.4, { near: 0.7 }); } await act('Ouvrir l’eau du bistrot', { hold: 2500 }); need(await until((n) => n.water, 3000), 'l’eau ne vient pas');
     await wait(700); await picture('water');
   } },
-  { name: 'pot', at: { put: [10, 11, -1], memory: DONE.water }, async run() {
+  { name: 'pot', at: { put: [9.6, 12, -1], drive: way === 'truck' ? [8, 17, 2.4] : undefined, memory: DONE.water }, async run() {
     if (way === 'truck') {
       await walk(9.6, 12, { near: 1.2 }); await aboard();
-      await drive(0, 20, { most: 6, near: 3 }); await drive(-10, 21, { most: 6, near: 3 }); await drive(-17, 19, { most: 5, near: 3 }); await drive(-15.5, 15, { most: 4, near: 2 }); await halt(); await door('out');
+      await set({ KeyS: true }); need(await until((n) => n.z > 32, 9000), 'le camion ne recule pas'); await set({ KeyS: false }); await halt(); await drive(-9, 27, { most: 6, near: 3 }); await drive(-17, 21, { most: 5, near: 3 }); await drive(-15.5, 15, { most: 4, near: 2 }); await halt(); await door('out');
       const { tail } = await read(); await cable(tail[0] + 0.3, tail[2] + 0.5, 'Attacher à la corde'); await aboard();
       await set({ KeyS: true }); need(await until((n) => n.pot > 0.3, 9000), 'la marmite ne bouge pas'); await picture('hoist'); need(await until((n) => n.pot >= 1, 14000), 'la marmite ne monte pas'); await set({ KeyS: false }); await halt(); await door('out');
     } else {
@@ -128,21 +128,21 @@ const STEPS = [
     need(await until((n) => n.soup.out === 'counter', 12000), 'pas de soupe'); await walk(-0.9, 0.2, { near: 0.9 }); await walk(-1.1, -1.1, { near: 0.4 }); await picture('counter'); await act('Prendre la soupe');
     const { at: [x, , z] } = (await read()).guests[0]; await walk(x, z, { near: 1.5 }); await act('Servir'); need(await until((n) => n.done, 1000), 'la réouverture n’est pas comptée'); await wait(900); await picture('served');
   } },
-  { name: 'listen', async run() {
+  { name: 'listen', at: { put: [0.5, 8, 0], memory: DONE.light, jobs: ['roots-bistro'], hour: 20 }, async run() {
     await wait(4500);
     const { chairs } = await read(), empty = chairs.find(({ place, by }) => place >= 0 && !by), [x, z] = PLACES[empty.place]; await walk(x, z, { near: 1 }); await act('S’asseoir'); need(await until((n) => n.seated, 900), 'il ne s’assoit pas');
     const heard = new Set(); await until((n) => { if (n.said) heard.add(n.said); return heard.size >= 2; }, 16000); await picture('seated'); need(heard.size >= 2, `on ne parle pas : ${[...heard]}`);
     await set({ KeyW: true }); need(await until((n) => !n.seated, 2500), 'il ne se relève pas'); await free();
   } },
-  { name: 'back', async run() { need((await read()).goal === '', 'un objectif reste à l’écran'); const { chairs } = await read(); await open(); const n = await read(); need(n.done && n.lit > 5 && n.water && n.pot === 1 && n.chairs.filter(({ place }) => place >= 0).length === chairs.filter(({ place }) => place >= 0).length, 'le bistrot a oublié'); await picture('back'); } },
+  { name: 'back', async run() { need((await read()).goal === '', 'un objectif reste à l’écran'); const { chairs } = await read(); await open({ at: { hour: 20 } }); const n = await read(); need(n.done && n.lit > 5 && n.water && n.pot === 1 && n.chairs.filter(({ place }) => place >= 0).length === chairs.filter(({ place }) => place >= 0).length, 'le bistrot a oublié'); await picture('back'); } },
 ];
 async function open(step) {
   await free();
-  const query = `labs.html?canton-lab&hour=${hour}&mode=${step?.at?.drive && !step.at.put ? 'drive' : 'walk'}`;
+  const query = `labs.html?canton-lab&hour=${step?.at?.hour ?? hour}&mode=${step?.at?.drive && !step.at.put ? 'drive' : 'walk'}`;
   for (let k = 0; ; k++) {
     const there = await page.goto(base + query).then(() => page.waitForFunction(() => window.__lab?.canton, null, { timeout: 45000 })).then(() => true, () => false);
     if (there) {
-      await page.evaluate(() => __lab.toPlace('bistrot'));
+      await page.evaluate(async (jobs) => { if (jobs) { const { save } = await import('/src/atlas/index.ts'); for (const job of jobs) save.setJob(job, 'done'); } await __lab.toPlace('bistrot'); }, step?.at?.jobs);
       if (await page.waitForFunction(() => __lab.canton.sites.near('bistrot')?.seen, null, { timeout: 15000 }).then(() => true, () => false)) break;
     }
     if (k === 6) throw new Error('Le laboratoire n’a pas démarré');

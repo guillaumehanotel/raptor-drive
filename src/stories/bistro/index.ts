@@ -300,7 +300,7 @@ class Bistro extends Tale {
     hero.stand(this.spot(x - Math.sin(face) * 0.02, FLOOR + 0.02, z - Math.cos(face) * 0.02), this.turn(face));
     hero.tug = this.hold; this.seat = { place, for: 0, moved: 0 }; this.quiet = 1.8;
   }
-  private readonly hold = (velocity: THREE.Vector3): void => { if (this.seat) this.seat.moved = Math.hypot(velocity.x, velocity.z); velocity.x = velocity.z = 0; };
+  private readonly hold = (velocity: THREE.Vector3): void => { if (this.seat) this.seat.moved = this.stage.hero.walk.wanted; velocity.x = velocity.z = 0; };
   private rise(): void {
     const { seat, stage: { hero } } = this;
     if (!seat) return;
