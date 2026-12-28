@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { hull, skin } from './clay/mesher';
+import type { Shape } from './clay/sdf';
 
 /** What a surface is made of: the shader (material.ts) wears each one in its own way. */
 export const KIND = { plaster: 0, metal: 1, wood: 2, glass: 3, stone: 4, cloth: 5, lamp: 6, plain: 7, water: 8, brick: 9, paving: 10, copper: 11, terracotta: 12, rock: 13, sand: 14, straw: 15 } as const;
@@ -19,7 +21,30 @@ export interface Look {
   ghost?: boolean;
   /** Only one side is ever seen. */
   front?: boolean;
+  /** Its edges are round, not cut: `bevel` is then their radius, seen from every side. */
+  soft?: boolean;
+  /** m: set by hand, never quite where the next one is. */
+  loose?: number;
 }
+/** How `Builder.clay` finds a shape and paints it. */
+export interface Clay {
+  /** m, side of the cubes it is felt with: half of the thinnest part, at the most. */
+  cell?: number;
+  /** m, how far the surface may lie from the true one. */
+  error?: number;
+  /** How much the light counts next to the shape, 1 by default: less for a stone among a hundred. */
+  care?: number;
+  /** Other paint inside of these shapes, with a clean line. The first one that holds a point wins. */
+  zones?: { in: Shape; look: Look | Tone }[];
+  /** What stands around, in the same frame: it takes light away and is not drawn. */
+  among?: Shape;
+  /** Nothing is drawn under this height. */
+  floor?: number;
+  /** m, how rough the shape that stops people is. */
+  bump?: number;
+}
+/** Paint that changes from place to place, in the frame of the shape. */
+export type Tone = (x: number, y: number, z: number) => Look;
 export type P2 = [x: number, y: number];
 export type P3 = [x: number, y: number, z: number];
 export interface Lamp { at: THREE.Vector3; reach: number; level: number }
@@ -107,8 +132,35 @@ export class Builder {
     for (const k of faces) this.hull.index.push(first + k);
   }
 
+  /** A shape modelled as clay (clay/sdf.ts): soft where it says so, thick everywhere, with few triangles. */
+  clay(shape: Shape, look: Look | Tone, { cell = 0.08, error, care = 1, zones = [], among, floor, bump = 0.06 }: Clay = {}): void {
+    const plain = typeof look === 'function' ? null : look;
+    if (plain && this.far && plain.fine) return;
+    const { far, solid: to } = this, [body] = skin(shape, far ? { cell: cell * 2.2, error: 0.035, care: care * 0.5, zones: zones.map((zone) => zone.in), among, floor } : { cell, error, care, zones: zones.map((zone) => zone.in), among, floor });
+    const { position: p, normal: n, index } = body, first = to.count, ghost = plain?.ghost;
+    if (!index.length) return;
+    to.marks.push(to.index.length);
+    this.piece = this.random();
+    const paints = [look, ...zones.map((zone) => zone.look)];
+    for (let k = 0; k < body.cavity.length; k++) {
+      const x = p[k * 3], y = p[k * 3 + 1], z = p[k * 3 + 2], own = paints[body.zone[k]];
+      this.vertex(to, x, y, z, n[k * 3], n[k * 3 + 1], n[k * 3 + 2], typeof own === 'function' ? own(x, y, z) : own, body.edge[k], 1, body.cavity[k]);
+    }
+    for (let k = 0; k < index.length; k++) to.index.push(first + index[k]);
+    if (ghost) return;
+    const rough = hull(body, bump), base = this.hull.position.length / 3;
+    for (let k = 0; k < rough.position.length; k += 3) { point.set(rough.position[k], rough.position[k + 1], rough.position[k + 2]).applyMatrix4(this.matrix); this.hull.position.push(point.x, point.y, point.z); }
+    for (const k of rough.index) this.hull.index.push(base + k);
+  }
+
   /** A plate cut out of the xy plane, with holes, `depth` thick toward +z. Every edge is softened. */
   slab(outline: P2[], depth: number, look: Look, holes: P2[][] = []): void {
+    if (look.loose) {
+      const l = look.loose, r = (k: number) => this.between(-k, k), size = Math.max(0.2, ...outline.map(([x, y]) => Math.hypot(x, y)));
+      this.at([r(l), r(l), r(l)], r(l / size), () => this.slab(outline.map(([x, y]) => [x + r(l * 0.6), y + r(l * 0.6)]), depth * (1 + r(l * 0.3)), { ...look, loose: 0 }, holes), r(l / size), r(l / size));
+      return;
+    }
+    if (look.soft && !this.far) { this.pebble(outline, depth, look, holes); return; }
     if (!this.begin(look)) return;
     const rings = [area(outline) < 0 ? [...outline].reverse() : outline, ...holes.map((hole) => (area(hole) > 0 ? [...hole].reverse() : hole))];
     const bevel = this.far ? 0 : Math.min(look.bevel ?? 0.03, depth * 0.45), to = this.solid;
@@ -150,6 +202,37 @@ export class Builder {
       walls.push(a * 2, b * 2, c * 2, c * 2 + 1, b * 2 + 1, a * 2 + 1);
     }
     if (!look.ghost) this.stop(solid, walls);
+  }
+
+  /** `slab` with round edges, corners included: three rings of points from the side to the front, lit as one curve. */
+  private pebble(outline: P2[], depth: number, look: Look, holes: P2[][]): void {
+    if (!this.begin(look)) return;
+    const to = this.solid, r = Math.min(look.bevel ?? 0.05, depth * 0.48), steps = r > 0.045 ? 3 : 2, solid: P3[] = [], walls: number[] = [];
+    const rings = [area(outline) < 0 ? [...outline].reverse() : outline, ...holes.map((hole) => (area(hole) > 0 ? [...hole].reverse() : hole))].map((ring) => filleted(ring, r, steps));
+    const flat = rings.map((ring) => ring.map(({ p, n }) => new THREE.Vector2(p[0] - n[0] * r, p[1] - n[1] * r))), faces = THREE.ShapeUtils.triangulateShape(flat[0], flat.slice(1)), all = flat.flat();
+    for (const side of look.front ? [1] : [1, -1]) {
+      const first = to.count, z = side > 0 ? depth : 0;
+      for (const { x, y } of all) this.vertex(to, x, y, z, 0, 0, side, look, 0.25);
+      for (const [a, b, c] of faces) if (side > 0) to.index.push(first + a, first + b, first + c); else to.index.push(first + c, first + b, first + a);
+    }
+    for (const ring of rings) {
+      const n = ring.length, first = to.count, base = solid.length / 2, rows: [out: number, z: number, side: number, up: number][] = [];
+      for (let k = 0; k <= steps; k++) { const a = (k / steps) * (Math.PI / 2), sin = Math.sin(a), cos = Math.cos(a); rows.push([r * sin, depth - r * (1 - cos), sin, cos]); }
+      if (look.front) rows.push([r, 0, 1, 0]); else for (let k = steps; k >= 0; k--) { const a = (k / steps) * (Math.PI / 2), sin = Math.sin(a), cos = Math.cos(a); rows.push([r * sin, r * (1 - cos), sin, -cos]); }
+      for (const { p, n: [nx, ny] } of ring) {
+        for (const [out, z, side, up] of rows) this.vertex(to, p[0] + nx * (out - r), p[1] + ny * (out - r), z, nx * side, ny * side, up, look, up && side ? 1 : 0.25);
+        solid.push([p[0], p[1], depth], [p[0], p[1], 0]);
+      }
+      const m = rows.length;
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        for (let k = 0; k + 1 < m; k++) this.quad(to, first + i * m + k, first + i * m + k + 1, first + j * m + k + 1, first + j * m + k);
+        walls.push((base + i) * 2, (base + i) * 2 + 1, (base + j) * 2, (base + j) * 2, (base + i) * 2 + 1, (base + j) * 2 + 1);
+      }
+    }
+    if (look.ghost) return;
+    for (const [a, b, c] of faces) walls.push(a * 2, b * 2, c * 2, c * 2 + 1, b * 2 + 1, a * 2 + 1);
+    this.stop(solid, walls);
   }
 
   /** A block standing on y = 0, centred on x and z. `round`: m, the corners seen from above. */
@@ -318,6 +401,17 @@ export class Builder {
   }
 }
 
+/** An outline whose corners are round, with the way out at each point: one curve where it turns a little, a round where it turns more. */
+function filleted(ring: P2[], r: number, steps: number): { p: P2; n: P2 }[] {
+  const n = ring.length, out: { p: P2; n: P2 }[] = [], way = ring.map(([x, y], i) => { const [a, b] = ring[(i + 1) % n], l = Math.hypot(a - x, b - y) || 1; return [(a - x) / l, (b - y) / l, l]; });
+  for (let i = 0; i < n; i++) {
+    const [ax, ay, al] = way[(i + n - 1) % n], [bx, by, bl] = way[i], [x, y] = ring[i], turn = Math.atan2(ax * by - ay * bx, ax * bx + ay * by);
+    if (Math.abs(turn) < 0.62) { const u = ay + by, v = -ax - bx, l = Math.hypot(u, v) || 1; out.push({ p: [x, y], n: [u / l, v / l] }); continue; }
+    const half = Math.tan(Math.abs(turn) / 2), own = Math.min(r, (Math.min(al, bl) * 0.45) / half), back = own * half, s = Math.sign(turn), cx = x - ax * back - ay * own * s, cy = y - ay * back + ax * own * s;
+    for (let k = 0; k <= steps; k++) { const a = (k / steps) * turn, cos = Math.cos(a), sin = Math.sin(a), u = ay * cos + ax * sin, v = -ax * cos + ay * sin; out.push({ p: [cx + u * own * s, cy + v * own * s], n: [u, v] }); }
+  }
+  return out;
+}
 export function rectangle(w: number, h: number, round = 0, x = 0, y = 0): P2[] {
   const a = w / 2, b = h / 2, r = Math.min(round, a, b);
   if (r < 0.01) return [[x - a, y - b], [x + a, y - b], [x + a, y + b], [x - a, y + b]];
