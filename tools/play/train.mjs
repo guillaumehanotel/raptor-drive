@@ -73,24 +73,31 @@ const door = async (state) => { await tap('KeyX', 90); need(await until((n) => (
 const onRail = async (s, off, set = {}) => { const [x, , z] = await R(s, off); return walk(x, z, { what: `aller en s ${s}, ${off}`, ...set }); }, driveRail = async (s, off, set) => { const [x, , z] = await R(s, off); return drive(x, z, set); };
 const inCar = async (k, x, z, set = {}) => { const [px, , pz] = await C(k, x, 1.2, z); return walk(px, pz, { near: 0.55, limit: 7000, what: `aller dans la voiture ${k}, ${x}, ${z}`, ...set }); };
 const cabin = async () => { const { truck: [x, , z], heading: h } = await read(); await walk(x + 2 * Math.cos(h), z - 2 * Math.sin(h), { near: 0.9 }).catch(() => {}); await door('driving'); };
-const bumper = async (label) => { const { truck: [x, , z], heading: h } = await read(); await walk(x + 3.3 * Math.sin(h) + 0.8 * Math.cos(h), z + 3.3 * Math.cos(h) - 0.8 * Math.sin(h), { near: 0.8 }); if (label) await act(label); };
+const bumper = async (label) => { const { truck: [x, , z], heading: h } = await read(); await walk(x + 3.3 * Math.sin(h) + 0.8 * Math.cos(h), z + 3.3 * Math.cos(h) - 0.8 * Math.sin(h), { near: 0.8, stop: (n) => /Prendre le câble|Enrouler/.test(n.act) }); if (label) await act(label); };
 const HEADING = 0.52, MEM = { met: true }, CLEAR = { ...MEM, clear: true, fallen: [[2683, 13.8, -2726, 0, 0, 0, 1], [2690, 13.8, -2722, 0, 0, 0, 1], [2688, 13.8, -2728, 0, 0, 0, 1], [2686, 13.5, -2718, 0, 0, 0, 1]] };
 const STEPS = [
   { name: 'rocks', at: { drive: [2590, -30, [2552, -9]] }, async run() {
-    await driveRail(2566, -16.7, { most: 9 }); await driveRail(2553, -9.5, { near: 2.2, most: 4 }); await halt(); await picture('rocks');
+    await driveRail(2568, -21, { most: 9 }); await driveRail(2555, -14.5, { near: 2.2, most: 4 }); await halt(); await picture('rocks');
     await door('out');
-    for (const k of [3, 0, 1, 2]) {
+    for (let turn = 0; turn < 7; turn++) {
       const off = async (n) => { const s = (await read()).rocks[n], p = await R(2541, 0), a = p[3]; return -(s[0] - p[0]) * Math.cos(a) + (s[2] - p[2]) * Math.sin(a); };
-      if (Math.abs(await off(k)) > 4.2) continue;
+      const now = await read(); if (now.clear) break;
+      const left = [3, 0, 1, 2].filter((k) => now.bars[k]).map((k) => [k === 3 ? 0 : Math.hypot(now.rocks[k][0] - now.truck[0], now.rocks[k][2] - now.truck[2]), k]);
+      if (!left.length) break;
+      const k = left.sort((a, b) => a[0] - b[0])[0][1];
       await bumper('Prendre le câble');
       const [x, , z] = (await read()).rocks[k], label = k === 3 ? 'Attacher à la poutre' : 'Attacher au rocher';
-      await walk(x, z, { near: 1.2, stop: (n) => n.act.includes(label), limit: 9000, hop: false });
-      await act(label); if (k === 3) await picture('hooked');
+      await walk(x, z, { near: 1.2, stop: (n) => n.act.includes(label) && Math.hypot(x - n.x, z - n.z) < (k === 3 ? 2.2 : 2.6), limit: 9000, hop: true });
+      await act(label); if (!await until((n) => n.tied[0]?.[0] === 'both', 1200)) await act(label);
+      const held = need(await until((n) => n.tied[0]?.[0] === 'both', 1200), 'le câble n’est pas attaché').tied[0][1];
+      if (k === 3) await picture('hooked');
       await bumper();
-      await set({ KeyE: true }); await until((n) => n.clear || Math.hypot(n.rocks[k][0] - n.truck[0], n.rocks[k][2] - n.truck[2]) < 5.5, 11000); await set({ KeyE: false });
+      const pulls = []; await set({ KeyE: true }); await until((n) => pulls.push(n.tied[0]?.[2]) && (n.clear || !n.tied.length || !n.bars[held]) || Math.hypot(n.rocks[held][0] - n.truck[0], n.rocks[held][2] - n.truck[2]) < 3.4, 13000); await set({ KeyE: false });
       await picture(`rock-${k}`);
       if ((await read()).clear) break;
-      const [ax, , az] = (await read()).rocks[k]; await walk(ax, az, { near: 1, stop: (n) => n.act.includes('Décrocher') }); await act('Décrocher');
+      console.log(`  charge ${held} : à ${(await off(held)).toFixed(1)} m de l’axe, câble ${JSON.stringify((await read()).tied)}, ${pulls.slice(-12)} N`);
+      if (!(await read()).tied.length) continue;
+      const [ax, , az] = (await read()).rocks[held]; await walk(ax, az, { near: 1, hop: true, stop: (n) => n.act.includes('Décrocher') }); if ((await read()).tied.length) await act('Décrocher');
     }
     need(await until((n) => n.clear, 4000), 'la voie reste barrée');
     const tied = (await read()).act; if (tied.includes('Décrocher')) await act('Décrocher');

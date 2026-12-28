@@ -47,14 +47,14 @@ function bogie(b: Builder, z: number): void {
     });
   });
 }
-interface Dress { hue: number; trim: number; inside: number; dado: number; roof?: 'tin' | 'glass'; plank?: number }
+interface Dress { hue: number; trim: number; inside: number; dado: number; blind: number; roof?: 'tin' | 'glass' }
 const DRESS: Record<number, Dress> = {
-  2: { hue: 0xc98a45, trim: 0xefdcae, inside: 0xe8dcb8, dado: 0x6f8f62, roof: 'glass' }, 3: { hue: 0x3f8279, trim: 0xe9c270, inside: 0xf0e2c2, dado: 0x9c4a38 },
-  4: { hue: 0xa2412f, trim: 0xe9c98a, inside: 0xe6d0a2, dado: 0x8a5a38 }, 5: { hue: 0x57734a, trim: 0xe4bd62, inside: 0xead8b0, dado: 0x7a2e2a }, 6: { hue: 0xd19c3c, trim: 0xf1e2c0, inside: 0xf2e4c6, dado: 0x4d7f86 },
+  2: { hue: 0xc98a45, trim: 0xefdcae, inside: 0xe8dcb8, dado: 0x6f8f62, blind: 0x9db58a, roof: 'glass' }, 3: { hue: 0x3f8279, trim: 0xe9c270, inside: 0xf0e2c2, dado: 0x9c4a38, blind: 0xf0dcae },
+  4: { hue: 0xa2412f, trim: 0xe9c98a, inside: 0xe6d0a2, dado: 0x8a5a38, blind: 0xd9b06a }, 5: { hue: 0x57734a, trim: 0xe4bd62, inside: 0xead8b0, dado: 0x7a2e2a, blind: 0xc9583f }, 6: { hue: 0xd19c3c, trim: 0xf1e2c0, inside: 0xf2e4c6, dado: 0x4d7f86, blind: 0x6fa3a0 },
 };
 
 /** The box of a car, with what all of them share. */
-function shell(b: Builder, k: number, { hue, trim, inside, dado, roof = 'tin' }: Dress): void {
+function shell(b: Builder, k: number, { hue, trim, inside, dado, blind, roof = 'tin' }: Dress): void {
   const holes = Array.from({ length: PANES.count }, (_, n) => arched(pane(n), PANES.w, PANES.sill, PANES.h)), { sill, h, w } = PANES, long = end * 2, planks = b.far ? 1 : 34;
   // Under the floor.
   for (const s of [-1, 1]) timber(b, [s * 1.38, floor - 0.2, -end + 0.05], [s * 1.38, floor - 0.2, end - 0.05], 0.14, 0.26, wood(0x5f3a2a, 0.3));
@@ -98,8 +98,10 @@ function shell(b: Builder, k: number, { hue, trim, inside, dado, roof = 'tin' }:
       for (const [n, hole] of holes.entries()) {
         b.at([0, 0, -0.02], 0, () => b.slab(arched(pane(n), w, sill, h, 0.075), wall + 0.035, { ...wood(trim, 0.32), bevel: 0.014 }, [hole]));
         // The upper pane is let down a little: the wind comes in, and so does the eye.
-        b.at([0, 0, 0.03], 0, () => b.slab([[pane(n) - w / 2, sill + h - 0.36], ...hole.slice(1, 1).concat([[pane(n) + w / 2, sill + h - 0.36]]), ...hole.slice(2)], 0.016, { color: HUE.glass, kind: 'glass', glow: (n * 7 + k) % 4 ? 0.6 : 0.2, ghost: true }));
-        b.at([pane(n), sill + h - 0.38, 0.02], 0, () => b.box(w, 0.045, 0.045, { ...wood(trim, 0.2), fine: true }));
+        // A blind, pulled down as far as somebody wanted.
+        const low = [0.34, 0.3, 0.52, 0.32, 0.4][(n * 3 + k + (s > 0 ? 0 : 2)) % 5];
+        b.at([0, 0, 0.035], 0, () => b.slab([[pane(n) - w / 2, sill + h - low], ...(b.far ? [] : Array.from({ length: 11 }, (_, i): P2 => [pane(n) - w / 2 + ((i + 0.5) / 11) * w, sill + h - low - (i % 2 ? 0 : 0.045)])), [pane(n) + w / 2, sill + h - low], ...hole.slice(2)], 0.014, { ...cloth(tinted(b, blind, 0.06), 0.15), bevel: 0 }));
+        b.at([pane(n), sill + h - low + 0.02, 0.055], 0, () => b.tube([[0, 0, 0], [0, -0.17, 0]], 0.008, 4, { ...IRON, fine: true }));
       }
       b.at([half - 0.29, 1.42, wall + 0.0], 0, () => number(b, k + 1, 0.2)); b.at([-half + 0.29, 1.42, wall + 0.0], 0, () => number(b, k + 1, 0.2));
     });
@@ -252,9 +254,9 @@ function restaurant(b: Builder): void {
   for (const s of [-1, 1]) for (const [n, z] of [-3.3, -0.9, 1.5, 3.7].entries()) {
     if (s < 0 && n === 3) continue;
     b.at([s * (wide - 0.42), floor, z], 0, () => {
-      b.at([0, 0.62, 0], 0, () => b.box(0.74, 0.05, 0.84, wood(HUE.wood))); b.lathe([[0.2, 0], [0.19, 0.03], [0.05, 0.08], [0.045, 0.62]], 10, IRON);
+      b.at([0, 0.61, 0], 0, () => b.box(0.7, 0.05, 0.8, wood(HUE.wood))); b.lathe([[0.2, 0], [0.19, 0.03], [0.05, 0.08], [0.045, 0.62]], 10, IRON);
       // The cloth, its folds at the corners, its crumbs.
-      b.sheet((u, v) => { const x = (0.5 - u) * 2, q = (v - 0.5) * 2, over = Math.max(0, Math.max(Math.abs(x) - 0.62, Math.abs(q) - 0.62)) / 0.38, cx = Math.sign(x) * Math.min(1, Math.abs(x) / 0.62), cz = Math.sign(q) * Math.min(1, Math.abs(q) / 0.62); return [cx * 0.385 + Math.sign(x) * over * 0.02 * Math.sin(q * 11), 0.68 - over * 0.24 - (over ? 0.015 * Math.sin(x * 9 + q * 7) : 0), cz * 0.435 + Math.sign(q) * over * 0.02 * Math.sin(x * 11)]; }, 12, 12, 0.012, cloth(0xf3e8d0, 0.05), cloth(0xd9c7a2), (u, v) => { const x = Math.abs(u - 0.5), q = Math.abs(v - 0.5); return Math.max(x, q) > 0.42 ? 0xb9402f : 0xf3e8d0; });
+      b.sheet((u, v) => { const x = (0.5 - u) * 2, q = (v - 0.5) * 2, over = Math.max(0, Math.max(Math.abs(x) - 0.62, Math.abs(q) - 0.62)) / 0.38, cx = Math.sign(x) * Math.min(1, Math.abs(x) / 0.62), cz = Math.sign(q) * Math.min(1, Math.abs(q) / 0.62); return [cx * 0.385 + Math.sign(x) * over * 0.02 * Math.sin(q * 11), 0.688 - over * 0.24 - (over ? 0.015 * Math.sin(x * 9 + q * 7) : 0), cz * 0.435 + Math.sign(q) * over * 0.02 * Math.sin(x * 11)]; }, 12, 12, 0.012, cloth(0xf3e8d0, 0.05), cloth(0xd9c7a2), (u, v) => { const x = Math.abs(u - 0.5), q = Math.abs(v - 0.5); return Math.max(x, q) > 0.42 ? 0xb9402f : 0xf3e8d0; });
       for (const q of [-0.24, 0.24]) { b.at([-0.02 * s, 0.695, q], 0, () => { b.lathe([[0, 0], [0.09, 0], [0.14, 0.018], [0.142, 0.026], [0.09, 0.012], [0, 0.01]], 16, { color: 0xf1ead9, kind: 'metal', wear: 0, ghost: true }); if ((n + (q > 0 ? 1 : 0)) % 2) b.lathe([[0.1, 0.014], [0.05, 0.05], [0, 0.062]], 9, { color: DUST, kind: 'sand', ghost: true }); }); b.at([0.02, 0.695, q * 1.62], 0, () => b.box(0.02, 0.008, 0.02, { ...IRON, fine: true })); for (const e of [-1, 1]) b.at([-0.02 * s + e * 0.18, 0.697, q], 0, () => b.box(0.014, 0.008, 0.16, { ...metal(0xb9b2a4, 0.1), fine: true })); b.at([s * 0.2, 0.695, q * 0.75], 0, () => b.lathe([[0.03, 0], [0.008, 0.01], [0.008, 0.06], [0.036, 0.09], [0.034, 0.15], [0.028, 0.1], [0, 0.07]], 10, { color: 0x7fa9a0, kind: 'glass', ghost: true, fine: true })); }
       b.at([s * 0.22, 0.695, 0], 0, () => { b.lathe([[0.05, 0], [0.055, 0.015], [0.014, 0.03], [0.014, 0.12], [0.03, 0.13], [0.02, 0.24], [0, 0.27]], 9, BRASS); b.lathe([[0.055, 0.2], [0.09, 0.2], [0.05, 0.33], [0.03, 0.33]], 12, { color: 0xe8b25c, kind: 'lamp', glow: 0.8, ghost: true }); b.lamp([0, 0.3, 0], 3, 0.7); });
     });

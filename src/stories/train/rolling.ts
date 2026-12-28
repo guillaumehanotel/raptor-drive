@@ -27,6 +27,7 @@ function* solids(k: number): Generator<Block> {
     const { half, top, step } = TENDER;
     yield [0, top / 2 + 0.3, 0.35, 1.35, top / 2 - 0.3, half - 0.35];
     yield [0, step / 2 + 0.3, -half + 0.0, 0.8, step / 2 - 0.3, 0.45];
+    for (const s of sides) yield [s * 1.02, top + 0.28, 2.4, 0.32, 0.28, 1.85]; // the wood
     yield [0, 1.05, -half - 1, 1.35, 0.1, 1.05]; yield [0, 1.05, half + 1, 1.35, 0.1, 1.05];
     return;
   }
@@ -97,7 +98,7 @@ export class Car {
     if (eye) { V.copy(eye); this.local(V, V); const gap = Math.hypot(Math.max(0, Math.abs(V.x) - 1.5), Math.max(0, V.y - 4), Math.max(0, Math.abs(V.z) - CARS.pitch / 2)), next = gap < (this.close ? LEAVE : NEAR); if (next !== this.close) { this.close = next; this.near.group.visible = next; this.far.group.visible = !next; } }
     if (run === this.rolled) return;
     this.rolled = run;
-    for (const own of this.axles) { for (const [n, z] of WHEELS(this.k).entries()) own.setMatrixAt(n, M.compose(V.set(0, this.radius, z), Q.setFromAxisAngle(SIDE, run / this.radius + n * 0.7), ONE)); own.instanceMatrix.needsUpdate = true; }
+    for (const own of this.axles) { for (const [n, z] of WHEELS(this.k).entries()) own.setMatrixAt(n, M.compose(V.set(0, this.radius, z), Q.setFromAxisAngle(SIDE, run / this.radius + (this.k ? n * 0.7 : 0)), ONE)); own.instanceMatrix.needsUpdate = true; }
   }
   /** From the frame of the car to the world, as it is drawn now. */
   spot(x: number, y: number, z: number, to: THREE.Vector3): THREE.Vector3 { return to.set(x, y, z).applyQuaternion(this.group.quaternion).add(this.group.position); }
