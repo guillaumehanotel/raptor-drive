@@ -11,6 +11,7 @@ export const LOADS: Record<string, () => Promise<{ open(): Promise<void> | void 
   'folk-lab': () => import('./folk'),
   'clay-lab': () => import('./clay'),
   'cliff-lab': () => import('./cliff'),
+  'harbour-lab': () => import('./harbour'),
   'materials-lab': () => import('./materials'),
   'gallery-lab': () => import('./gallery'),
   'canton-lab': () => import('./canton'),
