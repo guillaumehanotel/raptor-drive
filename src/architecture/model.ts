@@ -10,6 +10,7 @@ function geometry(channel: Builder['solid']): THREE.BufferGeometry {
   g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(channel.normal, (v) => Math.round(v * 127)), 3, true));
   g.setAttribute('tint', new THREE.BufferAttribute(bytes(channel.tint), 4, true));
   g.setAttribute('traits', new THREE.BufferAttribute(bytes(channel.traits), 4, true));
+  g.setAttribute('cavity', new THREE.BufferAttribute(bytes(channel.cavity), 1, true));
   if (channel.root.length) g.setAttribute('root', new THREE.BufferAttribute(Float32Array.from(channel.root), 4));
   g.setIndex(channel.count > 65535 ? new THREE.BufferAttribute(Uint32Array.from(channel.index), 1) : new THREE.BufferAttribute(Uint16Array.from(channel.index), 1));
   g.computeBoundingSphere();

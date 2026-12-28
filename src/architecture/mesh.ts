@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /** What a surface is made of: the shader (material.ts) wears each one in its own way. */
-export const KIND = { plaster: 0, metal: 1, wood: 2, glass: 3, stone: 4, cloth: 5, lamp: 6, plain: 7, water: 8 } as const;
+export const KIND = { plaster: 0, metal: 1, wood: 2, glass: 3, stone: 4, cloth: 5, lamp: 6, plain: 7, water: 8, brick: 9, paving: 10, copper: 11, terracotta: 12, rock: 13, sand: 14, straw: 15 } as const;
 export type Kind = keyof typeof KIND;
 
 export interface Look {
@@ -34,6 +34,8 @@ class Channel {
   readonly normal: number[] = [];
   readonly tint: number[] = [];
   readonly traits: number[] = [];
+  /** 1 = in the open, 0 = at the bottom of a crack: what the small shapes hide from the light. */
+  readonly cavity: number[] = [];
   readonly index: number[] = [];
   /** Where each piece starts in `index`: a town leaves out the small ones when they are far. */
   readonly marks: number[] = [];
@@ -79,7 +81,7 @@ export class Builder {
 
   lamp(at: P3, reach = 7, level = 1): void { this.lamps.push({ at: this.place(at), reach, level }); }
 
-  private vertex(to: Channel, x: number, y: number, z: number, nx: number, ny: number, nz: number, look: Look, edge = 0, shade = 1): number {
+  private vertex(to: Channel, x: number, y: number, z: number, nx: number, ny: number, nz: number, look: Look, edge = 0, shade = 1, cavity = 1): number {
     point.set(x, y, z).applyMatrix4(this.matrix);
     way.set(nx, ny, nz).applyMatrix3(this.turn).normalize();
     to.position.push(point.x, point.y, point.z);
@@ -87,6 +89,7 @@ export class Builder {
     color.setHex(look.color).convertLinearToSRGB();
     to.tint.push(color.r * shade, color.g * shade, color.b * shade, Math.min(1, Math.max(0, this.wear + (look.wear ?? 0))));
     to.traits.push(KIND[look.kind ?? 'plaster'] / 16, look.glow ?? 0, edge, this.piece);
+    to.cavity.push(cavity);
     return to.count - 1;
   }
   private piece = 0;
