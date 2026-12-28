@@ -87,7 +87,7 @@ export function log(b: Builder, from: P3, to: P3, r = 0.11, r1 = r * 0.86, look:
   const a = v3(from), way = v3(to).sub(a), long = way.length(), seed = Math.floor(b.random() * 99), knots = Math.min(3, Math.round(long / 1.1)), parts: Shape[] = [capsule([0, 0, r * 0.4], [0, 0, long - r1 * 0.4], r, r1)];
   for (let k = 0; k < knots; k++) { const t = b.between(0.2, 0.85), q = b.random() * TAU, own = lerp(r, r1, t); parts.push(ellipsoid(own * 0.42, own * 0.42, own * 0.6).at(Math.cos(q) * own * 0.8, Math.sin(q) * own * 0.8, long * t)); }
   const shape = meet(0.02, fuse(r * 0.5, ...parts), box(r * 5, r * 5, long, 0.02).at(0, -r * 2.5, long / 2)).wobble(r * 0.16, 0.9, seed).uneven(r * 0.07, r * 2.4, seed, 2);
-  b.at(from, Math.atan2(way.x, way.z), () => b.clay(shape, { ...look, color: tinted(b, look.color, 0.08) }, { cell: Math.max(0.032, r * 0.42), error: 0.006, care: 0.35, bump: 0.05 }), -Math.atan2(way.y, Math.hypot(way.x, way.z)));
+  b.at(from, Math.atan2(way.x, way.z), () => b.clay(shape, { ...look, color: tinted(b, look.color, 0.08) }, { cell: Math.max(0.034, r * 0.48), error: 0.0105, care: 0.3, bump: 0.05 }), -Math.atan2(way.y, Math.hypot(way.x, way.z)));
 }
 /** Boards laid flat, along x, their top at y = 0. None quite as long as its neighbour. */
 export function deck(b: Builder, w: number, d: number, look: Look = { ...WOOD, color: 0x8a6545 }, { each = 0.19, thick = 0.055, gone = 0 }: { each?: number; thick?: number; gone?: number } = {}): void {
@@ -105,10 +105,11 @@ export function railing(b: Builder, line: P3[], h = 0.78, { each = 0.2, look = W
   line.forEach(([x, y, z], k) => { if (ends || (k && k < line.length - 1)) log(b, [x, y - 0.12, z], [x + b.between(-0.015, 0.015), y + h + 0.09, z], post * 1.05, post * 0.9, look); });
 }
 /** Wavy iron nailed on a slope, from y = 0 at the wall down along +z; or over any curve: `form` gives the point and what is up there. */
-export function tin(b: Builder, form: (u: number, v: number) => P3, [cols, rows]: [number, number], { waves = 7, deep = 0.022, colors = [0xa39a92, 0x9a8f86, 0xa5503f, 0x8d7468], wear = 0.3, nv = 3 }: { waves?: number; deep?: number; colors?: readonly number[]; wear?: number; nv?: number } = {}): void {
-  const n = waves * (b.far ? 1 : 4), a = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3();
+export function tin(b: Builder, form: (u: number, v: number) => P3, [cols, rows]: [number, number], { waves = 7, deep = 0.022, colors = [0xa39a92, 0x9a8f86, 0xa5503f, 0x8d7468], wear = 0.3, nv = 3, gone }: { waves?: number; deep?: number; colors?: readonly number[]; wear?: number; nv?: number; /** The wind took it. */ gone?: (i: number, j: number) => boolean } = {}): void {
+  const n = waves * (b.far ? 1 : 3), a = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3();
   for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
-    const u0 = (i - 0.04) / cols, u1 = (i + 1.04) / cols, v0 = (j - (j ? 0.07 : 0)) / rows, v1 = (j + 1 + b.between(-0.02, 0.05)) / rows, lift = 0.012 * ((i % 2) + (rows - j) * 0.9) + b.between(0, 0.012), curl = b.random() < 0.3 ? b.between(0.03, 0.09) : 0.01, corner = b.random() < 0.5 ? 0 : 1, look: Look = { color: tinted(b, b.pick(colors), 0.08), kind: 'metal', wear: wear + b.between(-0.1, 0.2), ghost: i + j > 0 && false };
+    if (gone?.(i, j)) continue;
+    const u0 = (i - 0.04) / cols, u1 = (i + 1.04) / cols, v0 = (j - (j ? 0.07 : 0)) / rows, v1 = (j + 1 + b.between(-0.02, 0.05)) / rows, lift = 0.012 * ((i % 2) + (rows - j) * 0.9) + b.between(0, 0.012), curl = b.random() < 0.3 ? b.between(0.03, 0.09) : 0.01, corner = b.random() < 0.5 ? 0 : 1, look: Look = { color: tinted(b, b.pick(colors), 0.08), kind: 'metal', wear: wear + b.between(-0.1, 0.2) };
     b.sheet((u, v) => {
       const s = lerp(u1, u0, u), t = lerp(v0, v1, v), e = 0.004, at = form(s, t);
       a.set(...form(s + e, t)).sub(c.set(...form(s - e, t))); d.set(...form(s, t + e)).sub(c.set(...form(s, t - e)));
@@ -122,7 +123,7 @@ export const slack = (from: P3, to: P3, sag: number, parts = 14): P3[] => Array.
 export function rope(b: Builder, from: P3, to: P3, sag = 0, r = 0.014, color = 0xb99a66): void { b.tube(sag ? slack(from, to, sag) : [from, to], r, 5, { color, kind: 'straw', ghost: true }); }
 export function chain(b: Builder, from: P3, to: P3, size = 0.045, color: number = H.iron): void {
   const a = v3(from), way = v3(to).sub(a), n = Math.max(1, Math.round(way.length() / (size * 1.5)));
-  b.at(from, Math.atan2(way.x, way.z), () => { for (let k = 0; k < n; k++) b.at([0, 0, (k + 0.5) * (way.length() / n)], 0, () => b.stamp(`link ${size} ${color}`, (s) => s.tube(Array.from({ length: 9 }, (_, i) => { const q = (i / 8) * TAU; return [Math.cos(q) * size * 0.55, 0, Math.sin(q) * size] as P3; }), size * 0.2, 4, { color, kind: 'metal', wear: 0.2, ghost: true, fine: true }, false)), 0, (k % 2) * (Math.PI / 2)); }, -Math.atan2(way.y, Math.hypot(way.x, way.z)));
+  b.at(from, Math.atan2(way.x, way.z), () => { for (let k = 0; k < n; k++) b.at([0, 0, (k + 0.5) * (way.length() / n)], 0, () => b.stamp(`link ${size} ${color}`, (s) => s.tube(Array.from({ length: 7 }, (_, i) => { const q = (i / 6) * TAU; return [Math.cos(q) * size * 0.55, 0, Math.sin(q) * size] as P3; }), size * 0.2, 4, { color, kind: 'metal', wear: 0.2, ghost: true, fine: true }, false)), 0, (k % 2) * (Math.PI / 2)); }, -Math.atan2(way.y, Math.hypot(way.x, way.z)));
 }
 
 // --- Things one works with ----------------------------------------------------------------------------------------
@@ -136,8 +137,8 @@ export function drum(b: Builder, color: number, { r = 0.27, h = 0.82, open = fal
 export function tyre(b: Builder, r = 0.36, w = 0.24): void {
   b.stamp(`tyre ${r} ${w}`, (s) => {
     const rubber: Look = { color: 0x3b3431, kind: 'plain', wear: 0.2 };
-    s.lathe([[r * 0.56, w * 0.3], [r * 0.6, w * 0.08], [r * 0.78, 0], [r * 0.93, w * 0.08], [r * 0.97, w * 0.3], [r * 0.97, w * 0.7], [r * 0.93, w * 0.92], [r * 0.78, w], [r * 0.6, w * 0.92], [r * 0.56, w * 0.7], [r * 0.6, w * 0.5], [r * 0.56, w * 0.3]], 26, rubber);
-    for (let k = 0; k < 17; k++) for (const side of [0, 1]) { const a = ((k + side * 0.5) / 17) * TAU; s.at([Math.sin(a) * r * 0.955, w * (0.27 + side * 0.46), Math.cos(a) * r * 0.955], a, () => s.at([0, 0, 0], 0, () => s.slab(rectangle(r * 0.23, w * 0.4, 0.012), r * 0.075, { ...rubber, color: 0x453d38, bevel: 0.008, ghost: true, front: true, fine: true }), 0, side ? 0.25 : -0.25)); }
+    s.lathe([[r * 0.56, w * 0.3], [r * 0.6, w * 0.08], [r * 0.78, 0], [r * 0.93, w * 0.08], [r * 0.97, w * 0.3], [r * 0.97, w * 0.7], [r * 0.93, w * 0.92], [r * 0.78, w], [r * 0.6, w * 0.92], [r * 0.56, w * 0.7], [r * 0.6, w * 0.5], [r * 0.56, w * 0.3]], 20, rubber);
+    for (let k = 0; k < 14; k++) for (const side of [0, 1]) { const a = ((k + side * 0.5) / 14) * TAU; s.at([Math.sin(a) * r * 0.955, w * (0.27 + side * 0.46), Math.cos(a) * r * 0.955], a, () => s.at([0, 0, 0], 0, () => s.slab(rectangle(r * 0.26, w * 0.4), r * 0.075, { ...rubber, color: 0x453d38, bevel: 0, ghost: true, front: true, fine: true }), 0, side ? 0.25 : -0.25)); }
   });
 }
 /** The iron of a wheel, in a tyre lying at y = 0. */
@@ -238,3 +239,28 @@ export function throwOver(b: Builder, form: (u: number, v: number) => P3, color:
   b.sheet(form, nu, nv, 0.018, cloth(color, 0.18), undefined, mark === undefined ? undefined : (u, v) => { const k = Math.abs(((u * 3) % 1) * 2 - 1); return Math.abs(((v * 3 + k * 0.5) % 1) - 0.5) < 0.12 ? mark : color; });
 }
 export { WOOD, IRON, small, v3, p3, TAU, cylinder, torus, prism, rect, disc };
+/** The red cloth of the old water round over a wide opening: from y = 0 down, its zigzag sewn on, its hem in threads. */
+export function chevrons(b: Builder, w: number, long: number, { color = H.red as number, mark = H.chevron as number, teeth = 5, tear = 0 }: { color?: number; mark?: number; teeth?: number; tear?: number } = {}): void {
+  const phase = b.random() * 9, down = (x: number) => long * (1 + 0.1 * Math.sin(x * 2.1 + phase) + (tear && x > w * 0.28 ? tear * (x / w - 0.28) * 4 : 0)), at = (x: number, t: number, out = 0): P3 => [x, -t * down(x) - 0.05 * Math.sin((x / w + 0.5) * Math.PI) * 1.2, 0.05 * Math.sin(x * 4.6 + phase) * (0.25 + t) + 0.16 * t * t + out];
+  b.sheet((u, v) => at((u - 0.5) * w, v), 34, 9, 0.016, cloth(color, 0.2), { ...cloth(color, 0.2), color: 0x7e2a22 });
+  for (const mid of [0.4, 0.66]) b.sheet((u, v) => { const k = ((u * teeth) % 1) * 2, zig = k < 1 ? k : 2 - k; return at((u - 0.5) * w, mid + (v - 0.5) * 0.13 + (0.5 - zig) * 0.34, 0.024); }, teeth * 6, 1, 0.003, { ...cloth(mark, 0.15), fine: false });
+  for (let k = 0, n = Math.round(w / 0.07); k < n; k++) { const x = ((k + 0.5) / n - 0.5) * w, p = at(x, 0.99); b.tube([p, [p[0] + b.between(-0.02, 0.02), p[1] - b.between(0.05, 0.13), p[2]]], 0.009, 4, { ...cloth(k % 3 ? color : mark), fine: true }); }
+}
+/** Empty boots, side by side, as one leaves them. */
+export function boots(b: Builder, color: number = 0x6a4128): void {
+  for (const s of [-1, 1]) b.at([s * 0.08, 0, s * 0.02], s * 0.14, () => b.stamp(`boot ${color}`, (one) => one.clay(carve(0.008, fuse(0.03, cylinder(0.055, 0.2, 0.015).at(0, 0.02, -0.02), ellipsoid(0.055, 0.05, 0.11).at(0, 0.045, 0.045)), cylinder(0.042, 0.2).at(0, 0.12, -0.02), box(0.3, 0.1, 0.5).at(0, -0.1, 0)), (_, y) => ({ color: y < 0.022 ? 0x2b1a10 : color, kind: 'plain', wear: 0.3 }), { cell: 0.02, error: 0.003, care: 0.4 })));
+}
+/** Two wheels with grooves and a hook, hung from a beam. `drop`: m from the beam to the hook. */
+export function hoist(b: Builder, drop: number): void {
+  const iron: Look = { ...IRON, ghost: true };
+  b.at([0, -0.18, 0], 0, () => { b.lathe([[0.05, -0.05], [0.13, -0.045], [0.1, 0], [0.13, 0.045], [0.05, 0.05]], 16, { ...iron, color: 0x5f4a3e }); for (const s of [-1, 1]) b.at([0, 0, 0], 0, () => b.at([0, s * 0.055, 0], 0, () => b.slab([[-0.035, -0.17], [0.035, -0.17], [0.05, 0.1], [-0.05, 0.1]], 0.014, { ...iron, bevel: 0.004 }), -Math.PI / 2)); }, 0, Math.PI / 2);
+  for (const z of [-0.12, 0.12]) chain(b, [0, -0.2, z], [0, -drop + 0.16, z * 0.25], 0.042);
+  b.at([0, -drop, 0], 0, () => { b.lathe([[0, 0.2], [0.05, 0.18], [0.06, 0.1], [0.03, 0.07], [0, 0.06]], 10, iron); b.tube(curve([[0, 0.08, 0], [0, 0, 0], [0.07, -0.08, 0], [0, -0.15, 0], [-0.075, -0.09, 0], [-0.07, -0.05, 0]], 14), (t) => 0.024 * (1 - 0.4 * t), 8, { color: H.hand, kind: 'metal', wear: 0.1, ghost: true }); });
+}
+/** One open flower, its face along +z: five to seven petals and a heart. */
+export function blossom(b: Builder, r: number, color: number, heart = 0x7a4a20, petals = 6): void {
+  const light = new THREE.Color(color).lerp(new THREE.Color(0xfff0c0), 0.3).getHex();
+  // Petals go round the way out: a blade rises from its foot, so each one is laid in a turned frame.
+  for (let k = 0; k < petals; k++) b.at([0, 0, 0], 0, () => b.at([0, r * 0.1, 0], 0, () => b.blade([0, 0, 0], 0, 1.25 + b.between(-0.15, 0.15), r, r * 0.85, 0.5, color, light, 2)), 0, (k / petals) * TAU);
+  b.at([0, 0, r * 0.12], 0, () => b.bud([0, -r * 0.2, 0], r * 0.24, r * 0.4, heart));
+}
