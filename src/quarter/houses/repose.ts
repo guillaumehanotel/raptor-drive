@@ -4,15 +4,20 @@ import { curve, type Builder, type Look, type P2, type P3 } from '../../architec
 import { banner, basket, climber, door, flange, foliage, HUE, jug, lantern, pot, sash, shelf, shutters, sill, timber, towel, valve } from '../fittings';
 import { bowl, cushion, hat, hung, pegs, pour, prop, roofing, rootSock, rope, walls } from '../parts-b';
 import type { House } from '../house';
+import { SEATS as PLACES, waterLevel } from '../plan';
 import * as THREE from 'three';
 
 const WALL: Look = { color: 0xdcc284, wear: 0.12 }, FOOT: Look = { color: HUE.foot, wear: 0.16 }, IN: Look = { color: 0xc08e58, wear: 0.16 }, PILLAR: Look = { color: 0xd9c39b, wear: 0.14 }, CAP: Look = { color: HUE.foot, kind: 'terracotta', wear: 0.14 };
 const WOOD: Look = { color: HUE.wood, kind: 'wood', wear: 0.12, ghost: true }, BRASS: Look = { color: HUE.brass, kind: 'metal', wear: 0.12 };
-const WATER = -0.55, GLAZED = 0x34473f;
+const GLAZED = 0x34473f, PALE = 0xecd9ae;
+/** The water before the house, in its frame: it goes down with the street. */
+const water = (x: number): number => { const own = PLACES.get('repose')!; return waterLevel((own.s0 + own.s1) / 2 - x) - own.y; };
+/** Where they sit, and the wet step their roots lie on: the last one, at the level of the water before them. */
+const SEAT = -0.12, WET = water(-0.2) + 0.035;
 /** The steps: how high each one is, and where it ends. */
-const STEPS: [top: number, from: number, to: number][] = [[-0.18, -0.06, 0.5], [-0.36, 0.44, 1.06], [-0.61, 1.0, 1.72], [-0.9, 1.66, 2.42]];
+const STEPS: [top: number, from: number, to: number][] = [[SEAT + 0.03, -0.06, 0.5], [SEAT, 0.44, 1.02], [WET, 0.96, 1.6], [WET - 0.3, 1.54, 2.3]];
 /** Where people sit: two hollows, and a third one that nobody takes. */
-const SEATS = [-0.72, 0.42, 1.78];
+const SEATS = [-0.64, 0.34, 1.78];
 
 /**
  * The elders came to sit here on the evening of the cut, by the last mouth that ran, and never left: two places are worn
@@ -21,10 +26,10 @@ const SEATS = [-0.72, 0.42, 1.78];
  */
 export const house: House = {
   name: 'Le Repos', w: 16, deep: 6.6,
-  draw(b: Builder): void { bank(b); loggia(b); kitchen(b); water(b); armchairs(b); belongings(b); },
+  draw(b: Builder): void { bank(b); roots(b); loggia(b); kitchen(b); spring(b); armchairs(b); belongings(b); },
   folk: [
-    { who: 'onion', at: [SEATS[0], -0.6, 0.84], face: 0.2, act: 'bathe', size: 1.32 },
-    { who: 'beet', at: [SEATS[1], -0.59, 0.84], face: -0.12, act: 'bathe', size: 1.24 },
+    { who: 'onion', at: [SEATS[0], SEAT - 0.24, 0.8], face: 0.3, act: 'tell', size: 1.32 },
+    { who: 'beet', at: [SEATS[1], SEAT - 0.23, 0.8], face: -0.3, act: 'hark', size: 1.24 },
     { who: 'aubergine', at: [1.05, 0.45, -1.5], face: -0.25, act: 'sleep' },
     { who: 'garlic', at: [-5.5, 0.45, -1.5], face: 0.5, act: 'sleep' },
   ],
@@ -38,18 +43,16 @@ function bank(b: Builder): void {
     const count = 6 + (row % 2), each = (x1 - x0) / count;
     let x = x0;
     for (let k = 0; k < count; k++) {
-      const w = k === count - 1 ? x1 - x : each * b.between(0.78, 1.22), middle = x + w / 2, tone = tinted(b, row > 1 ? 0x9c8767 : b.pick([0xcdb088, 0xc4a08c, 0xd9c19a, 0xb99c88, 0xcbb08a]), 0.09), damp = tinted(b, 0x7d7455, 0.1), moss = 0x5c6a42, d = to - from;
+      const w = k === count - 1 ? x1 - x : each * b.between(0.78, 1.22), middle = x + w / 2, tone = tinted(b, row > 1 ? b.pick([0xb39a74, 0xa98f70]) : b.pick([0xcdb088, 0xc4a08c, 0xd9c19a, 0xb99c88, 0xcbb08a]), 0.09), damp = tinted(b, 0x7d7455, 0.1), moss = 0x5c6a42, d = to - from;
       // Two places are hollow: eleven years of the same people.
       const seats = row === 1 ? SEATS.map((s, n) => ellipsoid(0.27, n === 2 ? 0.02 : 0.05, 0.3).at(s - middle, top + 0.012, d / 2 - 0.12)) : [];
       const own = box(w - 0.014, 0.5, d, 0.045).at(0, top - 0.5, 0).uneven(0.012, 0.3, k + row * 7, 2);
       const lip = ellipsoid(w * 0.4, 0.03, d * 0.7).at(b.between(-0.2, 0.2), top + 0.012, d * 0.35);
-      b.at([middle, 0, (from + to) / 2], b.between(-0.01, 0.01), () => b.clay(carve(0.02, own, lip, ...seats), (px, y, z) => { const n = noise(px * 3 + x * 3, y * 6, z * 3) * 0.05, h = y + n; return { color: h < WATER + 0.05 ? moss : h < WATER + 0.17 ? damp : tone, kind: 'stone', wear: 0.08 }; }, { cell: 0.06, error: 0.009, care: 0.3, floor: top - 0.44 }));
+      b.at([middle, 0, (from + to) / 2], b.between(-0.01, 0.01), () => b.clay(carve(0.02, own, lip, ...seats), (px, y, z) => { const n = noise(px * 3 + x * 3, y * 6, z * 3) * 0.05, h = y + n; return { color: row > 1 && h < water(middle + px) + 0.012 ? moss : row > 1 && h < water(middle + px) + 0.06 ? damp : tone, kind: 'stone', wear: 0.08 }; }, { cell: 0.06, error: 0.009, care: 0.3, floor: top - 0.44 }));
       x += w;
     }
   });
-  // Blocks that rise out of the water, from the pipe to the pots: they keep a still basin for the feet.
-  let x = -2.98;
-  [0.86, 1.02, 0.74, 0.98, 0.8, 0.95].forEach((w, k) => { b.at([x + w / 2, -0.95, 1.58 + b.between(-0.02, 0.03)], b.between(-0.02, 0.02), () => stone(b, w - 0.014, 0.95 + WATER + b.between(0.06, 0.12), 0.42, { color: tinted(b, 0xbd9f76, 0.1), kind: 'stone', wear: 0.1 }, { bites: 7, deep: 0.06, round: 0.05, cell: 0.065 }, { error: 0.008, care: 0.2 })); x += w; });
+  // Two blocks at the end of the steps, for the pots.
   b.at([3.12, -0.95, 1.6], 0.03, () => stone(b, 1.1, 0.82, 0.8, { color: 0xc9ab80, kind: 'stone', wear: 0.1 }, { bites: 7, deep: 0.08, round: 0.06 }));
   b.at([4.36, -0.95, 1.52], -0.03, () => stone(b, 1.34, 0.66, 0.66, { color: 0xb99b74, kind: 'stone', wear: 0.1 }, { bites: 7, deep: 0.08, round: 0.06 }));
   // The two cheeks: one carries the pipe.
@@ -136,7 +139,7 @@ function kettle(b: Builder, r = 0.17): void {
 }
 
 /** From the main of the street, behind the parapet, out over the steps: the last mouth that ran. */
-function water(b: Builder): void {
+function spring(b: Builder): void {
   // The parapet comes down from the pillar in one curve and ends in a roll.
   const crest = (x: number): number => { const t = Math.min(1, Math.max(0, (-1.6 - x) / 2.1)); return 1.34 - 0.86 * t * t * (3 - 2 * t); }, line: P2[] = [[-1.55, -0.4]];
   line.push([-1.55, crest(-1.55)]); for (let k = 1; k <= 14; k++) { const x = -1.55 - k * 0.2; line.push([x, crest(x)]); } line.push([-4.35, -0.4]);
@@ -154,7 +157,7 @@ function water(b: Builder): void {
   b.at([x, 0.6, 1.22], 0, () => valve(b, 0.27, 0.16), -Math.PI / 2);
   b.tube(curve([[x, 0.24, 1.42], [x, 0.24, 1.55], [x, 0.18, 1.7], [x, 0.0, 1.76]], 12), 0.14, 14, iron);
   flange(b, [x, 0.02, 1.76], new THREE.Vector3(0, -1, 0), 0.13, { color: HUE.water, kind: 'metal', wear: 0.35 });
-  b.at([x, -0.02, 1.76], 0, () => pour(b, -0.02 - WATER, 0.11, 0.02));
+  b.at([x, -0.02, 1.76], 0, () => pour(b, -0.02 - water(x), 0.11, 0.02));
 }
 
 /** A great pot on four wheels, a back and two arms: one is planted there at breakfast. */
@@ -182,14 +185,34 @@ function blanket(b: Builder, color: number): void {
   b.sheet((u, v) => { const a = (0.5 - u) * 2.6, r = 0.38 + 0.09 * Math.min(1, v * 3.3) + 0.02 * Math.sin(a * 7), y = v < 0.3 ? 0.735 - 0.02 * v : 0.729 - (v - 0.3) * 0.6; return [Math.sin(a) * r, y, Math.cos(a) * r]; }, 18, 9, 0.014, { color, kind: 'cloth', wear: 0.15, ghost: true }, undefined, (u, v) => (Math.abs(v - 0.62 - 0.06 * Math.asin(Math.sin(u * 40))) < 0.055 ? HUE.chevron : v > 0.93 ? HUE.ivory : color));
 }
 
+/** What they came for: long pale roots that spread on the wet stone, go over its edge and drink. */
+function roots(b: Builder): void {
+  [[SEATS[0], 0.3, 1.32, 0], [SEATS[1], -0.3, 1.24, 1]].forEach(([x, face, size, who]) => { for (const side of [-1, 1]) {
+    const hx = side * 0.11 * size, hz = 0.21 * size, ax = x + Math.cos(face) * hx + Math.sin(face) * hz, az = 0.8 - Math.sin(face) * hx + Math.cos(face) * hz, floor = WET + 0.012;
+    for (let k = 0; k < 5; k++) {
+      const a = face * 0.5 + (k - 2) * 0.36 + side * 0.1 + b.between(-0.08, 0.08), long = b.between(0.42, 0.62) - 0.05 * Math.abs(k - 2), wave = b.between(-0.05, 0.05), end = az + Math.cos(a) * long, over = end > 1.58, thick = 0.034 - 0.003 * Math.abs(k - 2);
+      const at = (t: number, y: number, by = 0): P3 => [ax + Math.sin(a) * long * t + by, y, az + Math.cos(a) * long * t];
+      const line = [[ax + Math.sin(a) * 0.02, floor + 0.2, az] as P3, at(0.1, floor + 0.09), at(0.32, floor + 0.022, wave * 0.5), at(0.62, floor + 0.016, wave)];
+      // Those that reach the edge hang in the current; the others only lie in the wet.
+      if (over) line.push([ax + Math.sin(a) * long * 0.86, floor + 0.012, 1.585], [ax + Math.sin(a) * long, water(ax) - 0.02, 1.665], [ax + Math.sin(a) * long * 1.05 + wave, water(ax) - 0.16, 1.71]); else line.push(at(0.85, floor + 0.006, wave * 0.4), at(1, floor - 0.012, -wave));
+      b.tube(curve(line, 16), (t) => thick * (1 - 0.72 * t) * (1 + 0.1 * Math.sin(t * 26 + k)) + 0.002, 7, { color: tinted(b, who ? 0xe6bfa0 : PALE, 0.05), kind: 'plain', ghost: true });
+      if (over) for (const [d, turn] of [[0.045, 2.6], [0.085, 1.7]]) { const from = b.random() * 6; b.tube(Array.from({ length: 9 }, (_, n) => { const c = from + (n / 8) * turn; return [ax + Math.sin(a) * long + Math.cos(c) * d, water(ax) + 0.004, 1.68 + Math.sin(c) * d] as P3; }), (t) => 0.002 + 0.006 * Math.sin(Math.PI * t), 4, { color: 0xc9f0ee, kind: 'plain', ghost: true, fine: true }, false); }
+    }
+  } });
+  // The water licks the edge of the stone.
+  for (let x = -2.7; x < 2.4;) { const w = b.between(0.3, 0.8), y = water(x + w / 2) + 0.004, z = 1.615 + b.between(-0.01, 0.02); b.tube(Array.from({ length: 7 }, (_, k) => [x + (k / 6) * w, y, z + 0.015 * Math.sin(k * 1.9 + x)] as P3), (t) => 0.003 + 0.011 * Math.sin(Math.PI * t), 4, { color: 0xbfe6e4, kind: 'plain', ghost: true, fine: true }, false); x += w + b.between(0.05, 0.3); }
+  // A lamp on a crook, for the evenings: it finds their two faces.
+  b.at([1.12, SEAT, 0.72], 0, () => { b.tube(curve([[0, 0, 0], [0.02, 0.7, 0], [0, 1.18, 0.02], [-0.08, 1.36, 0.06], [-0.22, 1.36, 0.1], [-0.27, 1.27, 0.12]], 18), (t) => 0.026 - 0.008 * t, 7, WOOD); b.at([-0.27, 1.29, 0.12], 0, () => lantern(b, 0.05, 0.8, 0.9, 3.2)); });
+}
+
 function belongings(b: Builder): void {
   // Three cushions. The third one has a hat on it, and its cup is full.
-  b.at([SEATS[0], -0.36, 0.78], 0.05, () => cushion(b, 0.56, 0.44, 0.05, 0x56697f, HUE.ivory)); b.at([SEATS[1], -0.36, 0.78], -0.04, () => cushion(b, 0.56, 0.44, 0.05, HUE.red));
-  b.at([SEATS[2], -0.36, 0.74], 0.1, () => { cushion(b, 0.52, 0.42, 0.11, 0xc99a4a, HUE.ivory); b.at([0.02, 0.09, -0.02], 0.5, () => hat(b, 0.25, 0x7a5335, 0x56697f)); b.at([0.42, 0, 0.14], 0, () => bowl(b, 0.075, HUE.ivory, 0x9a5a2a)); });
-  b.at([0.86, -0.18, 0.18], 0.4, () => glasses(b)); b.at([-0.14, -0.18, 0.2], 0.2, () => { b.lathe([[0.17, 0], [0.19, 0.015], [0.19, 0.03], [0, 0.02]], 16, { ...BRASS, ghost: true }); b.at([-0.06, 0.02, 0.02], 0, () => bowl(b, 0.055, HUE.ivory, 0x9a5a2a)); b.at([0.07, 0.02, -0.03], 0, () => bowl(b, 0.055, 0x3f6f9a, 0x9a5a2a)); b.at([0.02, 0.02, 0.09], 0, () => bowl(b, 0.05, 0xb8623c)); });
-  b.tube([[-1.02, -0.18, 0.42], [-1.36, 0.72, 0.1], [-1.42, 0.8, 0.02], [-1.38, 0.86, -0.04]], 0.02, 7, { ...WOOD, color: 0x91603a });
+  b.at([SEATS[0], SEAT, 0.74], 0.05, () => cushion(b, 0.56, 0.44, 0.05, 0x56697f, HUE.ivory)); b.at([SEATS[1], SEAT, 0.74], -0.04, () => cushion(b, 0.56, 0.44, 0.05, HUE.red));
+  b.at([SEATS[2], SEAT, 0.72], 0.1, () => { cushion(b, 0.52, 0.42, 0.11, 0xc99a4a, HUE.ivory); b.at([0.02, 0.09, -0.02], 0.5, () => hat(b, 0.25, 0x7a5335, 0x56697f)); b.at([0.42, 0, 0.14], 0, () => bowl(b, 0.075, HUE.ivory, 0x9a5a2a)); });
+  b.at([0.92, SEAT + 0.03, 0.2], 0.4, () => glasses(b)); b.at([-0.14, SEAT + 0.03, 0.26], 0.2, () => { b.lathe([[0.17, 0], [0.19, 0.015], [0.19, 0.03], [0, 0.02]], 16, { ...BRASS, ghost: true }); b.at([-0.06, 0.02, 0.02], 0, () => bowl(b, 0.055, HUE.ivory, 0x9a5a2a)); b.at([0.07, 0.02, -0.03], 0, () => bowl(b, 0.055, 0x3f6f9a, 0x9a5a2a)); b.at([0.02, 0.02, 0.09], 0, () => bowl(b, 0.05, 0xb8623c)); });
+  b.tube([[-1.02, SEAT + 0.03, 0.42], [-1.36, 0.72, 0.1], [-1.42, 0.8, 0.02], [-1.38, 0.86, -0.04]], 0.02, 7, { ...WOOD, color: 0x91603a });
   // Bottles kept cool in the current, on a string tied to an iron ring.
-  b.at([2.58, -0.62, 1.42], 0, () => { b.tube(curve([[0, 0.02, 0], [0.12, 0.28, 0.02], [0.35, 0.33, 0]], 8), 0.01, 4, { color: 0xb08a55, kind: 'straw', ghost: true }); for (const [x, z, c] of [[-0.05, 0, 0x5d7f5c], [0.07, 0.06, 0x7a4c2e], [0.02, -0.09, 0x3f6f9a]] as const) b.at([x, -0.06, z], 0, () => b.lathe([[0.045, 0], [0.048, 0.16], [0.018, 0.23], [0.02, 0.29], [0, 0.29]], 10, { color: c, kind: 'glass', ghost: true }), 0.12, x); });
+  b.at([2.5, WET, 1.62], 0, () => { b.tube(curve([[0, 0.02, 0], [0.12, 0.28, 0.02], [0.35, 0.33, 0]], 8), 0.01, 4, { color: 0xb08a55, kind: 'straw', ghost: true }); for (const [x, z, c] of [[-0.05, 0, 0x5d7f5c], [0.07, 0.06, 0x7a4c2e], [0.02, -0.09, 0x3f6f9a]] as const) b.at([x, -0.06, z], 0, () => b.lathe([[0.045, 0], [0.048, 0.16], [0.018, 0.23], [0.02, 0.29], [0, 0.29]], 10, { color: c, kind: 'glass', ghost: true }), 0.12, x); });
   // Pots, where the splashes reach.
   b.at([3.1, -0.13, 1.55], 0.3, () => pot(b, 0.27, 0.42, HUE.tile, 'agave'));
   b.at([3.52, -0.13, 1.7], 0, () => pot(b, 0.12, 0.17, 0x9c5a3a, 'herb'));
