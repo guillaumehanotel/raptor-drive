@@ -81,8 +81,9 @@ export class Actions {
     else { if (this.runs && this.padFor > 0 && this.padFor < RUN.tap) this.tapped = true; this.padFor = 0; this.runs = false; }
     // Running up to a valve, then standing there: it turns.
     const now = this.down || this.finger || (!!pressed && (!this.runs || (!pushed && !!(best?.hold || best?.during))));
-    if (!now && !this.tapped) { this.served = false; this.held = 0; }
-    if (best !== this.current) { this.current = best; this.held = 0; if (now) this.served = true; }
+    if (!now || this.tapped) { this.served = false; this.held = 0; }
+    // What was held for one thing does not act on the next; a press that has just begun is meant for what is there now.
+    if (best !== this.current) { this.current = best; this.held = 0; if (now && !this.tapped) this.served = true; }
     this.box.hidden = !best;
     if (best) {
       const label = typeof best.label === 'string' ? best.label : best.label();
