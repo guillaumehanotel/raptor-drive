@@ -30,7 +30,7 @@ Le lac remonte derrière le mur. La rivière descend le canyon sur 430 m jusqu�
 
 ## Vérifié en jouant
 
-Tout est joué dans la vraie page avec les vraies touches et la souris ; le script lit la page, il n’y écrit rien.
+Tout est joué dans la vraie page avec les vraies touches et la souris ; le script ne touche à la partie que pour poser Pete au départ d’une étape demandée ou rechargée.
 
 | Parcours | Résultat |
 |---|---|
