@@ -10,7 +10,7 @@ import { Ensemble, fetchAll } from '../quarter/ensemble';
 import type { Dweller } from '../quarter/house';
 import { BACK_FOLK, CORNER_FOLK, FLANK_FOLK, CRANE_FOLK, FRONT_FOLK, LANE_A_FOLK, LANE_B_FOLK, SCHOOL_FOLK, VASES_FOLK, WINCH_FOLK } from './folk';
 import { LOW_HOUSES, quayEdge, shelfEdge, WRECKS, aboard, bedLevel, CARGO, CRANE, FLOOR, floorAt, LANE, SOUTH, LANDING, LIGHT, paved, QUAY, ROAD, roadLevel, TRACKS, trodden, WAY, GATE, SCHOOL, VASES } from './plan';
-import { flames, Glints, halos, pavingMaterial, saltMaterial, tame, type Flame } from './paint';
+import { berth, flames, Glints, halos, pavingMaterial, saltMaterial, tame, type Flame } from './paint';
 
 /** A part drawn in one piece, from one file. */
 const AWAY = { sharp: false, reach: 14 }, WHOLE = { reach: 14 }, UP = new THREE.Vector3(0, 1, 0);
@@ -194,9 +194,12 @@ export class Harbour extends Ensemble {
   aim(turn: number): void { if (this.beam) this.beam.rotation.y = this.turn = turn; }
   /** Before the first image. */
   async light(): Promise<void> {
+    this.group.updateMatrixWorld(true);
     const seen = new Set<ArrayLike<number>>();
     for (const { group } of this.parts) for (const mesh of group.children as THREE.Mesh[]) flames(mesh.geometry, mesh.matrixWorld, this.flames, seen);
     for (const [{ solid }, places] of this.sown) for (const place of places) flames(solid, place, this.flames);
+    const stem = new THREE.Vector3(CARGO.x, CARGO.keel, CARGO.z).applyMatrix4(this.group.matrixWorld), way = new THREE.Vector3(Math.cos(CARGO.yaw), 0, -Math.sin(CARGO.yaw)).transformDirection(this.group.matrixWorld);
+    berth(stem.x, stem.y, stem.z, Math.atan2(-way.z, way.x));
     this.sown.length = 0; this.group.add(halos(this.flames, this.mood)); this.glints = new Glints(this.flames);
     await this.bake((x, z) => floorAt(x, z) ?? bedLevel(x, z), 0.4);
   }

@@ -12,15 +12,28 @@ const BOUNCE = 'vec3(0.225, 0.175, 0.33)';
 export const GLINTS = 8;
 /** The nearest lamps: where, and how strong. */
 export const shine = { uGlints: { value: Array.from({ length: GLINTS }, () => new THREE.Vector4()) } };
+/** The great ship in the world: where its stem is (x, z), the way it goes (cos, sin); then the height of its keel. */
+const keel = { uShip: { value: new THREE.Vector4(0, 0, 1, 0) }, uKeel: { value: 1e6 } };
+export function berth(x: number, y: number, z: number, yaw: number): void { keel.uShip.value.set(x, z, Math.cos(yaw), Math.sin(yaw)); keel.uKeel.value = y; }
+
+/** The whole market shines up on the belly of the ship, and the salt sends the evening back to it: it is never a black hole over the town. */
+const WASH = `{ vec2 off = vPlace.xz - uShip.xy; float along = off.x * uShip.z - off.y * uShip.w, beside = off.x * uShip.w + off.y * uShip.z, up = vPlace.y - uKeel;
+        float skin = smoothstep(-1.5, 0.0, up) * (1.0 - smoothstep(11.3, 12.6, abs(beside))) * smoothstep(-4.0, 0.0, along) * (1.0 - smoothstep(122.0, 126.0, along)) * smoothstep(0.02, 0.3, dot(facing.xz, uShip.wz) * sign(beside) - facing.y * 0.6) * max(0.0, uPower - 0.22);
+        float market = exp(-pow((along - 17.0) / 19.0, 2.0)) + 0.8 * exp(-pow((along - 60.0) / 15.0, 2.0)) + 0.35;
+        float low = 1.0 - smoothstep(1.0, 17.0, up), pool = 0.82 + 0.5 * (broad.g - 0.5);
+        outgoingLight += diffuseColor.rgb * skin * (vec3(1.0, 0.6, 0.34) * market * pool * (0.22 + 0.62 * low) * step(0.0, beside) + vec3(0.3, 0.24, 0.42) * (0.4 + 0.4 * low)); }`;
 
 /** The paint of the towns, with the light of this one: softer lamps, a violet shade that is never black, a finer weave. */
 export function tame(material: THREE.Material, name: string): void {
   const before = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer);
-    shader.fragmentShader = shader.fragmentShader.replaceAll('vec3(1.0, 0.44, 0.12)', AMBER)
-      .replace('vec4(CLOTH, 0.42, 0.42, 0.6)', 'vec4(CLOTH, 0.15, 0.15, 0.3)')
-      .replace('#include <opaque_fragment>', `outgoingLight += diffuseColor.rgb * ${BOUNCE} * max(0.0, uPower - 0.22) * (1.0 - around.z) * (1.0 - 0.6 * min(1.0, around.w * around.w * 2.0));\n#include <opaque_fragment>`);
+    Object.assign(shader.uniforms, keel);
+    shader.fragmentShader = `uniform vec4 uShip; uniform float uKeel;\n${shader.fragmentShader}`.replaceAll('vec3(1.0, 0.44, 0.12)', AMBER)
+      .replace('vec4(CLOTH, 0.42, 0.42, 0.6)', 'vec4(CLOTH, 0.15, 0.15, 0.3)').replace('vec4(METAL, 1.1, 1.1, 0.4)', 'vec4(METAL, 2.3, 2.3, 0.3)').replace('paint *= mix(1.0, value, 0.9) * mix(vec3(1.0), drift, 0.7)', 'paint *= mix(1.0, value, 0.55) * mix(vec3(1.0), drift, 0.6)')
+      .replace('#include <opaque_fragment>', `outgoingLight += diffuseColor.rgb * ${BOUNCE} * max(0.0, uPower - 0.22) * (1.0 - around.z) * (1.0 - 0.6 * min(1.0, around.w * around.w * 2.0));
+      ${name === 'wall' ? WASH : ''}
+      #include <opaque_fragment>`);
   };
   material.customProgramCacheKey = () => `jpl-${name}-harbour`;
 }
