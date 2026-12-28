@@ -20,6 +20,7 @@ export const FRONT_FOLK: Dweller[] = [
 export const BACK_FOLK: Dweller[] = [
   { who: 'leek', at: [5.2, 0, -1.6], act: 'serve' }, { who: 'potato', at: [1.8, 0, -1.6], act: 'stand' }, { who: 'garlic', at: [-1.8, 0, -1.7], act: 'serve', size: 0.95 }, { who: 'tomato', at: [-5.2, 0, -1.6], act: 'knead' },
   { who: 'onion', at: [3.6, 0, 0.9], act: 'talk', face: Math.PI - 0.4 }, { who: 'aubergine', at: [-0.4, 0, 1.1], act: 'carry', face: 1.4, holds: 'crate' }, { who: 'pear', at: [-3.6, 0, 0.9], act: 'talk', face: Math.PI + 0.4, size: 0.85 },
+  { who: 'beet', at: [-1.9, 0.09, 1.9], act: 'haggle', face: 0.5, size: 1.1 }, { who: 'leek', at: [-1.1, 0.09, 2.3], act: 'scoff', face: -2.2, size: 1.15 }, { who: 'carrot', at: [5.6, 0.42, 1.2], act: 'chat', face: 0.2 }, { who: 'garlic', at: [6.2, 0.42, 1.2], act: 'sip', face: -0.1, holds: 'cup', size: 0.95 },
 ];
 /** On the balcony of the crane, over the quay: frame of the crane. */
 export const CRANE_FOLK: Dweller[] = [{ who: 'pear', at: [-2.2, 17.34, 2.75], act: 'watch', face: 0.2, size: 1.1 }];

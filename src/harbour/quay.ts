@@ -2,7 +2,7 @@ import { archway, buttress } from '../architecture/clay/masonry';
 import { drop as dropFlat, less, cylinder, prism, type Flat } from '../architecture/clay/sdf';
 import type { Builder, Look, P3 } from '../architecture/mesh';
 import { rack } from './cargo';
-import { agave, SNOW, balk, bar, barrel, boat, bollard, box, bulbs, capsule, carve, chain, coil, cone, drift, ellipsoid, fuse, H, IRON, jar, lathe, lerp, mixed, mud, netting, noise, outline, p3, pulley, rect, rock, rope, shipLamp, small, TAU, tin, tinted, v3 } from './kit';
+import { agave, SNOW, balk, bar, barrel, boat, bollard, box, bulbs, capsule, carve, chain, coil, cone, curtain, drift, ellipsoid, fuse, H, IRON, jar, lathe, lerp, mixed, mud, netting, noise, outline, p3, pulley, rect, rock, rope, shipLamp, small, TAU, tin, tinted, v3 } from './kit';
 import { basket, crate, door, heap, jug, main, plaque, pot, sack, sash, shutters, sill } from './more';
 
 const WOOD: Look = { color: 0x83512f, kind: 'wood', wear: 0.26 }, straw = 0xe6cf8f;
@@ -30,6 +30,27 @@ export function winch(b: Builder): void {
   b.at([-1.38, Y, 0], 0, () => { small(b, fuse(0.03, capsule([0, 0, 0], [0, -0.72, -0.16], 0.055), box(0.12, 0.2, 0.2, 0.03).at(0, -0.1, 0)), { color: H.hand, kind: 'metal', wear: 0.12 }, 0.03); b.at([-0.36, -0.72, -0.16], Math.PI / 2, () => b.at([0, 0, 0], 0, () => b.lathe([[0, 0], [0.05, 0.01], [0.058, 0.16], [0.045, 0.34], [0, 0.36]], 10, { color: 0x8a5a38, kind: 'wood', wear: 0.3 }), Math.PI / 2)); });
   // The pawl, a lamp for the weigher, the jar where he stands with one foot in the water.
   small(b, fuse(0.03, capsule([1.42, 0.9, 0.3], [1.42, 1.9, 0.5], 0.05), capsule([1.42, 1.9, 0.5], [1.42, 2.05, 0.52], 0.07)), { color: H.hand, kind: 'metal', wear: 0.1 }, 0.035);
+}
+/** Behind the office, on the lane of the market: the wall nobody had looked at became the most useful of the quay. */
+function backWall(b: Builder): void {
+  b.at([-4.9, 0, -7.62], Math.PI, () => {
+    // A lean-to of hull plates over the scales of the salt; its two posts are oars of a lifeboat.
+    b.sheet((u, v) => [-2.35 + u * 3.3, 2.95 - v * 0.62 - 0.03 * Math.abs(Math.sin(u * 21)), -0.1 + v * 1.55], b.far ? 8 : 26, 2, 0.03, { color: 0x7c3a34, kind: 'metal', wear: 0.3, ghost: true }, undefined, (u) => (u < 0.36 ? 0x7c3a34 : u < 0.68 ? 0x5f8f88 : 0xcbb79c));
+    for (const x of [-2.15, 0.8]) balk(b, [x, 0, 1.3], [x + 0.03, 2.42, 1.32], 0.12, 0.12, WOOD); balk(b, [-2.35, 2.5, 1.32], [0.95, 2.5, 1.32], 0.1, 0.12, WOOD);
+    b.at([-0.75, 0, 0.5], 0, () => { b.at([0, 0.78, 0], 0, () => b.box(2.4, 0.08, 0.7, { ...WOOD, color: 0x95663f, bevel: 0.015 })); for (const x of [-1.05, 1.05]) for (const z of [-0.25, 0.25]) b.at([x, 0, z], 0, () => b.box(0.1, 0.78, 0.1, { ...WOOD, bevel: 0.01 })); for (const [x, c] of [[-0.85, 0xf4eeee], [-0.35, 0xe3c0b8]] as const) b.at([x, 0.86, 0], 0, () => cone(b, 0.22, 0.3, c)); b.at([0.45, 0.86, 0], 0.2, () => { small(b, fuse(0.02, box(0.4, 0.08, 0.26, 0.03), box(0.07, 0.5, 0.07, 0.02)), { color: H.brass, kind: 'metal', wear: 0.1 }, 0.03); b.tube([[-0.38, 0.5, 0], [0.38, 0.52, 0]], 0.018, 5, { color: H.brass, kind: 'metal', ghost: true }); for (const s of [-1, 1]) { rope(b, [s * 0.37, 0.5, 0], [s * 0.37, 0.24, 0], 0, 0.006); b.at([s * 0.37, 0.2, 0], 0, () => b.lathe([[0, 0], [0.13, 0.02], [0.15, 0.05], [0, 0.015]], 12, { color: H.brass, kind: 'metal', ghost: true })); } }); b.at([-0.6, 0, 0.05], 0.2, () => sack(b, 0.5)); b.at([0.4, 0, 0], 1.2, () => sack(b, 0.56)); });
+    b.at([-0.7, 2.4, 0.75], 0, () => shipLamp(b, 1.1, 0.7, 6));
+    // The window of the one who counts, its light on the lane; the net and the oars of the last crew above.
+    b.at([1.75, 1.05, 0.02], 0, () => { b.at([0, 0, -0.05], 0, () => sash(b, 0.74, 0.92, { lit: 1, frame: 0x6b4128 })); shutters(b, 0.74, 0.92, 0x4f7a74, [0.7, 0.85]); sill(b, 0.8, 0.26, { color: 0xa8694c, kind: 'terracotta' }); b.at([-0.18, 0.02, 0.05], 0, () => pot(b, 0.12, 0.18, H.jar, 'agave')); b.lamp([0, 0.4, 0.8], 4.5, 0.6); });
+    curtain(b, [-2.3, 5.9, -0.02], [2.2, 5.6, -0.02], 1.9, { sag: 0.35, mesh: 0.2 });
+    for (const s of [0, 1]) b.at([0, 0, 0.12 + s * 0.06], 0, () => { b.tube([[-1.7, 3.35 + s * 0.25, 0], [1.9, 3.75 - s * 0.35, 0]], 0.035, 6, { color: 0xb98a58, kind: 'wood', wear: 0.2, ghost: true }); b.at([s ? 1.9 : -1.7, s ? 3.4 : 3.35, 0], 0, () => small(b, box(0.7, 0.2, 0.05, 0.02).at(s ? 0.25 : -0.25, -0.1, 0), { color: 0xc8452f, kind: 'wood', wear: 0.2, ghost: true }, 0.03)); });
+    b.at([2.05, 0, 0.45], 0, () => barrel(b, 0.8, 0.32, 0x2f55a4)); b.at([1.3, 0, 0.5], 0.2, () => jar(b, 0.66, 0xb8744a, 'wood'));
+  });
+}
+/** Boards laid on the salt of the lane, two mats, a bench: between the two rows one no longer walks on the ground. Frame of the far row. */
+function boardwalk(b: Builder, W: number): void {
+  for (let x = -W / 2 - 0.4; x < W / 2 + 0.6; x += 0.235) { if (b.random() < 0.07) continue; const long = b.between(1.75, 2.15); b.at([x, 0.02 + b.between(0, 0.012), 1.95 + b.between(-0.09, 0.09)], b.between(-0.035, 0.035), () => b.box(0.21, 0.055, long, { color: tinted(b, b.random() < 0.2 ? 0x9a8068 : 0x8d623f, 0.14), kind: 'wood', wear: 0.4, bevel: 0.01, ghost: true })); }
+  for (const [x, l, c] of [[-W * 0.28, 2.3, 0x9a3428], [W * 0.2, 1.9, 0x3f5a78]] as const) b.sheet((u, v) => [x + (u - 0.5) * l, 0.092 + 0.012 * Math.sin(u * 9 + v * 4), 1.95 + (v - 0.5) * 1.25], 14, 6, 0.012, { color: c, kind: 'cloth', wear: 0.2, ghost: true }, undefined, (u, v) => { const e = Math.min(u, 1 - u) * l, k = Math.floor(e / 0.14); return e < 0.09 ? 0xe2cfa6 : k % 4 === 1 ? 0xe0a83c : Math.abs(v - 0.5) < 0.07 ? 0xe2cfa6 : c; });
+  b.at([W * 0.42, 0, 1.15], 0, () => { b.at([0, 0.4, 0], 0, () => b.box(1.5, 0.07, 0.36, { ...WOOD, bevel: 0.015 })); for (const s of [-0.6, 0.6]) b.at([s, 0, 0], 0, () => b.box(0.1, 0.4, 0.3, { ...WOOD, bevel: 0.015 })); });
 }
 /** What Pete has come for, on the bed of his truck. Frame of the truck: x to its left, z toward its nose, y from the ground. */
 export function freight(b: Builder): void {
@@ -65,9 +86,9 @@ export function load(b: Builder): void { for (const [x, z, h, c] of [[-0.2, 0.12
 
 /** The wall behind the winch, that of the salt office: the sign of the water, the main that comes from the ship. Frame of the winch. */
 export function office(b: Builder): void {
-  gallows(b);
+  gallows(b); backWall(b);
   mud(b, { bodies: [{ w: 5.2, h: 7.3, d: 5, at: [-4.9, 0, -5.1], round: 0.42, batter: 0.3, parapet: [0.62, 0.42], worn: 1 }], holes: [{ flat: archway(1.1, 2.1, 0, 0, 0.45), deep: 0.4, flare: 0.12, at: [-2.3, 0.02, -5.3], yaw: Math.PI / 2, frame: [0.16, 0.06] }, { flat: rect(0.7, 0.85, 0, 0.42, 0.07), deep: 0.3, flare: 0.3, at: [-2.3, 3.7, -4.6], yaw: Math.PI / 2 }, { flat: rect(0.62, 0.8, 0, 0.4, 0.06), deep: 0.3, flare: 0.3, at: [-4.9, 3.75, -2.6] }], more: [buttress(0.9, 3.6, 1).at(-3.1, 0, -2.6)], look: { color: 0xd8c66a, kind: 'plaster', wear: 0.12 }, foot: { h: 0.75, look: { color: 0xb98a78, kind: 'plaster', wear: 0.3 } }, reveal: { color: 0xd9a668 }, chips: 5, scars: [{ at: [-6.3, 1.2, -2.6], size: 1.2 }, { at: [-2.4, 5.6, -3.4], size: 0.8 }], cell: 0.095 });
-  b.at([-2.66, 0.02, -5.3], Math.PI / 2, () => door(b, 1.04, 2.06, 0x5f7f86, { arch: 0.43, ajar: 0.8 })); b.at([-2.56, 3.7, -4.6], Math.PI / 2, () => sash(b, 0.68, 0.83, { lit: 1, frame: 0x7a4c30 })); b.at([-2.28, 3.66, -4.6], Math.PI / 2, () => { sill(b, 0.72, 0.34, { color: 0xa8694c, kind: 'terracotta' }); b.at([0.15, 0.02, 0.02], 0, () => pot(b, 0.13, 0.2, H.jar, 'agave')); });
+  b.at([-2.66, 0.02, -5.3], Math.PI / 2, () => door(b, 1.04, 2.06, 0x5f7f86, { arch: 0.43 })); b.at([-2.56, 3.7, -4.6], Math.PI / 2, () => sash(b, 0.68, 0.83, { lit: 1, frame: 0x7a4c30 })); b.at([-2.28, 3.66, -4.6], Math.PI / 2, () => { sill(b, 0.72, 0.34, { color: 0xa8694c, kind: 'terracotta' }); b.at([0.15, 0.02, 0.02], 0, () => pot(b, 0.13, 0.2, H.jar, 'agave')); });
   b.at([-4.9, 3.75, -2.86], 0, () => sash(b, 0.6, 0.78, { lit: 0.9, frame: 0x7a4c30 })); b.at([-4.9, 3.75, -2.58], 0, () => shutters(b, 0.6, 0.8, 0x7fa9b5, [0.25, 0.5]));
   // The sign: a drop, and the arches that carry it. Cut from a sheet of hull, its water line still on it.
   bar(b, [-7.1, 6.25, -3.1], [-7.1, 6.25, -2.15], 0.09, IRON);
@@ -141,6 +162,7 @@ export function market(b: Builder, goods: Goods[], back: boolean): void {
     b.at([x(k + 0.5) + b.between(-0.5, 0.5), 2.45, -1.9], 0, () => { rope(b, [0, 0.7, 0], [0, 0, 0], 0, 0.012); shipLamp(b, 1.0, 0.32, 5); });
   }
   for (const [i, j] of [[0, n / 2], [n / 2, n]]) bulbs(b, [x(i), 2.5, 1.02], [x(j), 2.52, 1.02], { sag: 0.42 - 0.03 * i, each: 0.7 + 0.03 * i, level: 0.22, reach: 4, size: 0.72 });
+  if (back) boardwalk(b, W);
   bulbs(b, [x(0) + 0.3, 2.9, -1.4], [x(n) - 0.3, 2.95, -1.4], { sag: 0.34, each: 1.05, level: 0.15, reach: 3.4, size: 0.66 });
 }
 

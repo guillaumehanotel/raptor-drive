@@ -76,6 +76,8 @@ export function trodden(x: number, z: number): number {
   for (const { way, wide } of WAYS) { const near = way.locate(x, z, wide * 1.6); if (near) most = Math.max(most, 1 - smoothstep(wide * 0.42, wide * 1.25, Math.abs(near.off))); }
   return most;
 }
+/** 0..1: under the boards of the market lane, swept clean. */
+function boarded(x: number, z: number): number { const dx = x + 10.68, dz = z + 22.05, along = 0.179 * dx - 0.984 * dz, beside = 0.984 * dx + 0.179 * dz; return (1 - smoothstep(1.05, 1.8, Math.abs(beside))) * (1 - smoothstep(7.4, 8.4, Math.abs(along))); }
 /** m: the bed, the quays, the shelf, where one stands on them. The road up to the ship and its terrace are over it. */
 export function bedLevel(x: number, z: number): number {
   const far = Math.hypot(x, z), rim = 1 - smoothstep(RADIUS * 0.72, RADIUS, far);
@@ -92,7 +94,7 @@ export function bedLevel(x: number, z: number): number {
     if (side < 9) y = lerp(Math.min(level, y + 9), y, s > 34 ? smoothstep(0, 0.6, side) : smoothstep(0.2, 8, side));
   }
   // Beside the stones of the quay, salt in heaps: swept there, trodden, frozen again.
-  if (quay < 0.5 && (!near || near.s > 34)) { const side = near ? Math.abs(near.off) - (near.off > 0 ? paved(near.s)[0] : paved(near.s)[1]) : 9; if (side > -0.4) y += (0.13 + 0.16 * Math.max(-0.4, fbm(x * 0.55, z * 0.55, 2, 63)) + 0.05 * fbm(x * 1.7, z * 1.7, 2, 64)) * smoothstep(-0.35, 0.3, side) * smoothstep(0.5, -0.6, quay); }
+  if (quay < 0.5 && (!near || near.s > 34)) { const side = near ? Math.abs(near.off) - (near.off > 0 ? paved(near.s)[0] : paved(near.s)[1]) : 9; if (side > -0.4) y += (0.13 + 0.16 * Math.max(-0.4, fbm(x * 0.55, z * 0.55, 2, 63)) + 0.05 * fbm(x * 1.7, z * 1.7, 2, 64)) * smoothstep(-0.35, 0.3, side) * smoothstep(0.5, -0.6, quay) * (1 - boarded(x, z)); }
   const lane = Math.hypot(x - LANE.x, z - LANE.z);
   if (lane < 30) y = lerp(0.12 + 0.02 * fbm(x * 0.4, z * 0.4, 2, 8), y, smoothstep(19, 30, lane));
   const pool = Math.hypot(x - SCHOOL.x, z - SCHOOL.z);

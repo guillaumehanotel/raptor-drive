@@ -98,7 +98,7 @@ export function chain(b: Builder, from: P3, to: P3, size = 0.1, look: Look = { c
   const line = slack(from, to, sag, 24), long = line.reduce((s, p, k) => (k ? s + v3(p).distanceTo(v3(line[k - 1])) : 0), 0), count = Math.max(1, Math.round(long / (size * 1.45)));
   for (let k = 0; k < count; k++) {
     const t = ((k + 0.5) / count) * 24, i = Math.min(23, Math.floor(t)), a = v3(line[i]), way = v3(line[i + 1]).sub(a), p = a.clone().addScaledVector(way, t - i); way.normalize();
-    b.at(p3(p), Math.atan2(way.x, way.z), () => b.at([0, 0, 0], 0, () => b.at([0, 0, 0], 0, () => b.tube(Array.from({ length: 13 }, (_, n) => { const q = (n / 12) * TAU; return [Math.cos(q) * size * 0.52, 0, Math.sin(q) * size * 0.95] as P3; }), size * 0.19, b.far ? 3 : 6, { ...look, ghost: true }, false), 0, k % 2 ? Math.PI / 2 : 0)), -Math.asin(Math.max(-1, Math.min(1, way.y))));
+    b.at(p3(p), Math.atan2(way.x, way.z), () => b.at([0, 0, 0], 0, () => b.at([0, 0, 0], 0, () => b.tube(Array.from({ length: 14 }, (_, n) => { const q = (n / 12) * TAU; return [Math.cos(q) * size * 0.52, 0, Math.sin(q) * size * 0.95] as P3; }), size * 0.19, b.far ? 3 : 6, { ...look, ghost: true }, false), 0, k % 2 ? Math.PI / 2 : 0)), -Math.asin(Math.max(-1, Math.min(1, way.y))));
   }
 }
 /** A block with its wheel, hanging under y = 0, seen from the side along z. */
