@@ -112,3 +112,42 @@ export function pour(b: Builder, h: number, r = 0.09, out = 0.05): void {
   // Broken rings: a full one would look drawn.
   for (const [d, from, turn] of [[2.3, 0.2, 2.2], [2.5, 3.1, 2.4], [3.7, 1.4, 1.7], [4.0, 4.2, 1.3]]) b.tube(Array.from({ length: 13 }, (_, n) => { const a = from + (n / 12) * turn, own = r * d * (1 + 0.07 * Math.sin(a * 4)); return [Math.cos(a) * own, -h + 0.002, out + Math.sin(a) * own * 0.92] as P3; }), (t) => 0.002 + 0.008 * Math.sin(Math.PI * t), 4, { color: 0xc9f0ee, kind: 'plain', ghost: true, fine: true }, false);
 }
+
+// --- What the trees drop -------------------------------------------------------------------------------------------
+
+export const FALLEN = { low: 0x7a4a22, high: 0xc98a36, tints: [0x9a5a26, 0xb8742c, 0xd09a3c, 0x8a3f22, 0xa88a3a, 0x6f4a28] } as const;
+/** Dead leaves lying on something: `at` gives a place over it, `out` how far they stand from it. */
+export function litter(b: Builder, count: number, at: () => { at: P3; turn: number; rise: number }, size = 0.13): void {
+  for (let k = 0; k < (b.far ? count * 0.25 : count); k++) { const { at: from, turn, rise } = at(), hue = b.pick(FALLEN.tints), own = size * b.between(0.7, 1.35) * (b.far ? 1.9 : 1); b.blade(from, turn, rise, own, own * 0.62, b.between(-0.6, 0.9), hue, new THREE.Color(hue).lerp(new THREE.Color(0xe0b050), 0.35).getHex(), 2); }
+}
+/** Leaves pressed and tied: what a family gathers in a week. Stands on y = 0. */
+export function bale(b: Builder, kind = 0): void {
+  b.stamp(`bale ${kind % 3}`, (s) => {
+    const w = 0.62, h = 0.4, d = 0.44, tone = new THREE.Color();
+    s.clay(box(w, h, d, 0.07).uneven(0.03, 0.12, 3 + kind, 2), (x, y, z) => ({ color: tone.setHex(0x9a6428).lerp(new THREE.Color(kind % 3 === 1 ? 0x7f7a34 : 0xc48a38), 0.5 + 0.5 * Math.sin(y * 52 + Math.sin(x * 11) * 1.6 + z * 9)).getHex(), kind: 'straw', wear: 0.05, ghost: true }), { cell: 0.045, error: 0.006, care: 0.6, floor: 0 });
+    for (const x of [-0.17, 0.17]) { s.tube([[x, 0.01, d / 2 + 0.018], [x + 0.01, h * 0.5, d / 2 + 0.024], [x, h - 0.01, d / 2 + 0.01], [x, h + 0.018, d / 2 - 0.04], [x - 0.01, h + 0.014, 0], [x, h + 0.018, -d / 2 + 0.04], [x, h - 0.01, -d / 2 - 0.01], [x, 0.01, -d / 2 - 0.018]], 0.013, 5, { color: 0xd9b87c, kind: 'straw', ghost: true }); }
+    litter(s, 46, () => { const side = s.random() * 4, u = s.between(-0.46, 0.46), y = s.between(0.03, h); if (side < 1) return { at: [u * w, h, s.between(-0.4, 0.4) * d], turn: s.random() * 6, rise: 0.5 }; if (side < 2.6) return { at: [u * w, y, d / 2], turn: s.between(-0.9, 0.9), rise: s.between(-0.6, 0.8) }; const r = side < 3.3; return { at: [(r ? 0.5 : -0.5) * w, y, u * d], turn: (r ? 1 : -1) * Math.PI / 2 + s.between(-0.8, 0.8), rise: s.between(-0.6, 0.8) }; }, 0.1);
+  });
+}
+/** A sieve: a hoop of bent wood, its net at the bottom. Flat, its foot on y = 0. */
+export function sieve(b: Builder, r = 0.36, mesh = 0.06, wood = 0xa8733c): void {
+  b.lathe([[r, 0], [r + 0.012, 0.005], [r + 0.012, 0.12], [r, 0.125], [r - 0.012, 0.12], [r - 0.012, 0.0]], 26, { color: wood, kind: 'wood', wear: 0.1, ghost: true });
+  const n = Math.round(r / mesh);
+  for (let k = -n; k <= n; k++) { const at = k * mesh, half = Math.sqrt(Math.max(0, r * r - at * at)); if (half < 0.04) continue; for (const turned of [false, true]) b.tube(turned ? [[at, 0.018, -half], [at, 0.008, 0], [at, 0.018, half]] : [[-half, 0.02, at], [0, 0.01, at], [half, 0.02, at]], 0.0045, 3, { color: 0x6e5636, kind: 'straw', ghost: true, fine: true }, false); }
+}
+/** Accounts without a word: a string to a household, a knot or a leaf to a basket. Hangs from y = 0. */
+export function tallies(b: Builder, w: number, count: number): void {
+  b.tube([[-w / 2, 0, 0.03], [w / 2, 0.01, 0.03]], 0.018, 6, { ...WOOD, color: 0x91603a });
+  for (let k = 0; k < count; k++) {
+    const x = ((k + 0.5) / count - 0.5) * w * 0.94, long = b.between(0.28, 0.72), hue = b.pick([0xc9a86a, 0xa8452f, 0x56697f, 0xb98548, 0x6d8a5a, 0xe2cfa4]);
+    b.tube([[x, 0.02, 0.05], [x + 0.01, -long * 0.5, 0.045], [x, -long, 0.04]], 0.008, 4, { color: hue, kind: 'straw', ghost: true, fine: true });
+    for (let y = b.between(0.06, 0.12); y < long; y += b.between(0.05, 0.13)) { if (b.random() < 0.6) b.at([x, -y, 0.046], 0, () => b.lathe([[0, -0.018], [0.018, 0], [0, 0.018]], 6, { color: hue, kind: 'straw', ghost: true, fine: true })); else b.blade([x, -y, 0.05], b.between(-0.6, 0.6), b.between(-1, 0), 0.075, 0.045, 0.4, b.pick(FALLEN.tints), FALLEN.high, 2); }
+  }
+}
+/** A heap of dead leaves about the origin, `r` wide and `h` high: a body that hides what is under it, its skin of leaves. */
+export function leafHeap(b: Builder, r = 0.4, h = 0.25, thick = 1, size = 0.13): void {
+  const phase = b.random() * 9, dark = new THREE.Color(FALLEN.low), light = new THREE.Color(FALLEN.high), tone = new THREE.Color();
+  const lie = (a: number, d: number): P3 => { const own = r * d * (1 + 0.1 * Math.sin(a * 3 + phase) + 0.06 * Math.sin(a * 7)); return [Math.sin(a) * own, h * (1 - d ** 2.2) * (1 + 0.12 * Math.sin(a * 2 + phase + d * 4)), Math.cos(a) * own]; };
+  b.sheet((u, v) => lie(u * TAU, 1 - v), 16, 5, 0.01, { color: FALLEN.low, kind: 'straw', ghost: true, front: true }, undefined, (u, v) => tone.copy(dark).lerp(light, 0.3 + 0.35 * v + 0.3 * Math.sin(u * 60 + v * 23)).getHex());
+  litter(b, Math.round(260 * thick * r * (r + h)) + 14, () => { const a = b.random() * TAU, d = Math.sqrt(b.random()); return { at: lie(a, d * 0.98), turn: a + b.between(-1.4, 1.4), rise: b.between(-0.5, 0.7) - d * 0.4 }; }, size);
+}
