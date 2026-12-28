@@ -1,6 +1,6 @@
 // « La poste engloutie » played from the dune to the dune, with the keys and the mouse and nothing else: no teleport on the way, no forced state.
-//   node tools/play/post.mjs [http://address/] [--way=skylight|lantern|shaft] [--shots=dir] [--reload]
-// --way: in by the broken skylight, by the missing pane of the lantern, or by the shaft of the lift, straight to the cellar, without touching the wheel.
+//   node tools/play/post.mjs [http://address/] [--way=skylight|lantern|shaft|hasty] [--shots=dir] [--reload]
+// --way: in by the broken skylight, by the missing pane of the lantern, or by the shaft of the lift, straight to the cellar, without touching the wheel. `hasty`: he starts the blower with an empty bag and the gate still down, flies out, and must still be able to come back for the letters.
 // The page is only read: where he is, what he is asked, how high the sand is. --reload: the page is loaded again at each step (and he is set down where the step begins), what was done must come back.
 // While working on it: --from=<step> begins there, --to=<step> ends there.
 import { mkdirSync } from 'node:fs';
@@ -134,14 +134,32 @@ const STEPS = [
   } },
   { name: 'wind', at: { put: [-0.6, -4.4, 0, -4.8], memory: DONE.wind, letters: ['letter-dede'] }, async run() {
     need(await until((n) => n.open, 14000), 'la colonne ne monte pas'); await mark('Sauter dans la colonne'); await walk(-0.9, -2.4, { near: 0.5, limit: 4000 }).catch(() => {}); await aim([0, -3, 0.6], 1200); await picture('column');
-    await walk(-0.3, -1.0, { near: 0.5, stop: (n) => n.act.includes('poncho') }); await act('Ouvrir le poncho'); need(await until((n) => n.flying, 1500), 'il ne monte pas');
-    await until((n) => n.y > 3, 4000); await picture('rise'); need(await until((n) => n.y > 16, 5000), 'pas sorti par la lanterne'); await picture('out');
-    need(await until((n) => !n.flying && n.state !== 'held', 3000), 'la colonne le garde'); await tap('Space', 500); await until((n) => n.state === 'gliding', 1200); await picture('glide');
+    await walk(-0.3, -1.0, { near: 0.5, stop: (n) => n.act.includes('poncho') }); await this.fly();
     need(await until((n) => n.done, 40000, async (n) => { if (n.state === 'gliding') await set({ KeyW: true, Space: false }); }), 'l’histoire ne finit pas'); await free(); await wait(600);
+  }, async fly() {
+    await act('Ouvrir le poncho'); need(await until((n) => n.flying, 1500), 'il ne monte pas');
+    await until((n) => n.y > 3, 4000); if (way !== 'hasty') await picture('rise'); /* a picture can take as long as the flight */ need(await until((n) => n.y > 16, 5000), 'pas sorti par la lanterne'); await picture('out');
+    need(await until((n) => !n.flying && n.state !== 'held', 3000), 'la colonne le garde'); await tap('Space', 500); await until((n) => n.state === 'gliding', 1200); await picture('glide');
   } },
   { name: 'back', async run() { need((await read()).goal === '', 'un objectif reste à l’écran'); await aim([-3, 12, 2], 6000); await wait(1500); await picture('after'); const before = (await read()).letters; await open(); const n = await read(); need(n.done && n.letters === before && n.clear, 'la poste a oublié'); } },
 ];
 const SKY = [-2.9, -5.9];
+const HASTY = [
+  { name: 'early', at: { put: [-0.6, -4.4, 0, -4.8], memory: DONE.hall }, async run() {
+    need((await read()).letters === 0, 'le sac n’est pas vide'); await turn('Lancer la Soufflante', (n) => n.blown, 'la Soufflante ne part pas'); await mark('Prendre une lettre'); need(await until((n) => n.open, 14000), 'la colonne ne monte pas');
+    await walk(-0.9, -2.4, { near: 0.5, limit: 4000 }).catch(() => {}); await walk(-0.3, -1.0, { near: 0.5, stop: (n) => n.act.includes('poncho') });
+    await STEPS.find(({ name }) => name === 'wind').fly(); await until((n) => n.grounded && n.y > 4.5, 40000, async (n) => { if (n.state === 'gliding') await set({ KeyW: true, Space: false }); }); await free(); await wait(800);
+    const n = await read(); need(!n.done, 'finie sans une lettre'); need(n.y > 3, 'retombé dedans'); await picture('early');
+  } },
+  // Set down again by the skylight: the walk there is what the usual way plays.
+  { name: 'again', at: { put: [-2.6, -9.6, 0, 7.4] }, async run() {
+    await mark('Trouver une entrée'); await walk(SKY[0], SKY[1], { near: 0.5, stop: (n) => n.y < 5.5 }); need(await until((n) => n.y < 5.4 && n.grounded, 4000), 'pas tombé dans le grenier');
+    await mark('Prendre une lettre'); await walk(-4.3, -6.7, { near: 0.5 }); await aim([-4.7, 6, -5.6], 1500); await letter(1); await mark('Sauter dans la colonne');
+    await walk(-1.2, -5.4, { near: 0.4 }); await walk(-1.2, -3.4, { near: 0.4 }); await walk(0.1, -3.2, { near: 0.4 }); await aim([0, 0, 1], 900); await picture('again');
+    await walk(0.1, -1.0, { near: 0.5, stop: (n) => n.act.includes('poncho') || n.y < 1 }); await walk(0, 0.4, { near: 1.6, stop: (n) => n.act.includes('poncho') });
+    await STEPS.find(({ name }) => name === 'wind').fly(); need(await until((n) => n.done, 40000, async (n) => { if (n.state === 'gliding') await set({ KeyW: true, Space: false }); }), 'l’histoire ne finit pas');
+  } },
+];
 
 async function open(step) {
   await free();
@@ -166,15 +184,16 @@ async function open(step) {
   await page.mouse.click(px = 640, py = 360); await wait(300);
 }
 
+const steps = way === 'hasty' ? HASTY : STEPS;
 let failed = '';
 try {
-  const first = Math.max(0, STEPS.findIndex(({ name }) => name === from)), last = to ? STEPS.findIndex(({ name }) => name === to) : STEPS.length - 1;
+  const first = Math.max(0, steps.findIndex(({ name }) => name === from)), last = to ? steps.findIndex(({ name }) => name === to) : steps.length - 1;
   // A new game, once: what he does next is kept.
-  await page.addInitScript(([memory, letters]) => { try { if (sessionStorage.getItem('begun')) return; sessionStorage.setItem('begun', '1'); localStorage.clear(); if (memory) localStorage.setItem('jpl-canton', JSON.stringify({ 'poste-engloutie': memory })); if (letters) localStorage.setItem('jpl-save', JSON.stringify({ version: 2, collections: { letters } })); } catch { /* the page of an error */ } }, [STEPS[first].at?.memory ?? null, STEPS[first].at?.letters ?? null]);
-  await open(STEPS[first]);
-  for (const [k, step] of STEPS.slice(first, last + 1).filter(({ name }) => way !== 'shaft' || !['bag', 'hall', 'tri'].includes(name)).entries()) {
+  await page.addInitScript(([memory, letters]) => { try { if (sessionStorage.getItem('begun')) return; sessionStorage.setItem('begun', '1'); localStorage.clear(); if (memory) localStorage.setItem('jpl-canton', JSON.stringify({ 'poste-engloutie': memory })); if (letters) localStorage.setItem('jpl-save', JSON.stringify({ version: 2, collections: { letters } })); } catch { /* the page of an error */ } }, [steps[first].at?.memory ?? null, steps[first].at?.letters ?? null]);
+  await open(steps[first]);
+  for (const [k, step] of steps.slice(first, last + 1).filter(({ name }) => way !== 'shaft' || !['bag', 'hall', 'tri'].includes(name)).entries()) {
     const t = Date.now();
-    if (k && args.includes('--reload') && step.at?.put && step.name !== 'roof') { await open(step); }
+    if (k && step.at?.put && (way === 'hasty' || args.includes('--reload') && step.name !== 'roof')) { await open(step); }
     await step.run(); await free();
     const n = await read();
     console.log(`${step.name.padEnd(6)} ${((Date.now() - t) / 1000).toFixed(0).padStart(3)} s   ${n.goal || '—'}`);
