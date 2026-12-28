@@ -191,7 +191,13 @@ const PAINTED: Look = derive(LEGACY, {
   grade: { film: 1, gain: 1.28, contrast: 1.04, saturation: 1.2, keep: 0.75, shadows: [1.04, 0.96, 1.08], lights: [1.03, 0.99, 0.94] },
 });
 
-export const LOOKS: Record<string, Look> = { legacy: LEGACY, solar: SOLAR, contrast: CONTRAST, painted: PAINTED };
+/** D: told. The Adventure mode, measured on its illustrations (docs/aventure/v17/mesures-illustrations.md): a shade that is never black nor navy, warmed by the ground on the walls, mauve on the paving; middle tones, few bright colours. */
+const STORY: Look = derive(CONTRAST, {
+  ambient: { tint: [2.1, 1.06, 0.82], day: 1.5, low: 1.7, night: 2.2, ground: 1 },
+  grade: { contrast: 1.12, saturation: 1.04, gain: 1.1, keep: 0.5, shadows: [1.03, 0.985, 1], lights: [1.03, 1, 0.94] },
+});
+
+export const LOOKS: Record<string, Look> = { legacy: LEGACY, solar: SOLAR, contrast: CONTRAST, painted: PAINTED, story: STORY };
 /** The one the game shows when the address names none. */
 export const USUAL = 'contrast';
 
