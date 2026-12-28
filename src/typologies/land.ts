@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { tinted } from '../architecture/clay/masonry';
 import { box, carve, cylinder, fuse, outline, prism } from '../architecture/clay/sdf';
 import { curve, type Builder, type Look, type P2, type P3 } from '../architecture/mesh';
-import { HUE } from '../quarter/fittings';
+import { foliage, HUE } from '../quarter/fittings';
 import { drum, tyre } from '../quarter/parts-a';
 import type { Own } from './design';
 
@@ -135,4 +135,50 @@ export function yard(b: Builder, own: Own, wide: number, high: number, spout = t
   if (spout) { const x = -wide / 2 + 0.55; b.tube([[x, high - 0.05, -0.12], [x, high - 0.1, 0.12], [x, high - 0.4, 0.12], [x, 1.25, 0.13], [x + 0.1, 0.98, 0.3]], 0.055, 8, blue); for (const y of [high - 0.6, 1.5]) b.at([x, y, 0.06], 0, () => b.box(0.19, 0.05, 0.16, IRON)); b.at([x + 0.12, 0, 0.45], 0.4, () => { drum(b, own.dress.door, { open: true, r: 0.34, h: 0.86 }); if (own.alive) b.at([0, 0.78, 0], 0, () => b.lathe([[0.31, 0], [0, 0.005]], 14, { color: 0x3fb8bd, kind: 'water', ghost: true })); }); }
   own.extra(b, 0.2, () => b.at([wide * 0.14, 0, 0.24], 0, () => { for (let r = 0; r < 4; r++) for (let k = 0; k < 8 - (r % 2); k++) if (own.alive || r < 2) b.at([(k - 3.5) * 0.17 + (r % 2) * 0.085, 0.09 + r * 0.145, b.between(-0.05, 0.05)], 0, () => b.lathe([[0, -0.22], [0.078, -0.22], [0.082, 0], [0.076, 0.22], [0, 0.22]], 7, { color: tinted(b, k % 3 ? 0x8a6242 : 0x9c7a58, 0.14), kind: 'wood', ghost: true }), Math.PI / 2); }));
   own.extra(b, 0.35, () => { for (const [x, y] of [[0, 0], [0.03, 0.21]] as const) b.at([wide * 0.36 + x, y, 0.42], b.random() * 6, () => tyre(b, 0.32, 0.21)); b.at([wide * 0.36 + 0.5, 0.36, 0.2], 0.3, () => tyre(b, 0.34, 0.16), 1.25); });
+}
+
+// --- Glass --------------------------------------------------------------------------------------------------------
+
+/** A skin of glass: `s` along it, `t` up it, `out` m away from it. Going along +s then +t, one turns around what is outside. */
+export type Skin = (s: number, t: number, out?: number) => P3;
+export type Pane = 'full' | 'wash' | 'clean' | 'broken' | 'none';
+const SEA = [0x86b8b0, 0x94c4bb, 0x78aca8, 0xa3cdbf], split = (c: number): [number, number, number] => [c >> 16, (c >> 8) & 255, c & 255];
+/** Irons at every cut of `ss` and `ts`, and what is left between them. `heavy`: one iron in how many is a true one. */
+export function glaze(b: Builder, own: Own, at: Skin, ss: readonly number[], ts: readonly number[], { heavy = 3, r = 0.055, iron, how, fine = 2, lit = 0.12 }: { heavy?: number; r?: number; iron?: number; how?: (k: number, j: number) => Pane | undefined; /** How many points of an iron between two cuts. */ fine?: number; /** What part of the panes keeps the light of the evening. */ lit?: number } = {}): void {
+  const look: Look = { color: iron ?? own.dress.door, kind: 'metal', wear: own.alive ? 0.22 : 0.45, ghost: true }, S = ss.length - 1, T = ts.length - 1;
+  const along = (list: readonly number[], n: number): number[] => list.flatMap((v, k) => (k === list.length - 1 ? [v] : Array.from({ length: n }, (_, i) => lerp(v, list[k + 1], i / n))));
+  ss.forEach((s, k) => b.tube(along(ts, fine).map((t) => at(s, t, k % heavy ? 0 : 0.02)), k % heavy ? r * 0.42 : r, k % heavy ? 4 : 6, look));
+  ts.forEach((t, j) => b.tube(along(ss, fine).map((s) => at(s, t)), j === 0 || j === T ? r * 0.8 : r * 0.45, 4, look));
+  for (let k = 0; k < S; k++) for (let j = 0; j < T; j++) {
+    const roll = b.random(), kind = how?.(k, j) ?? (own.alive ? (roll < 0.24 ? 'full' : roll < 0.34 ? 'wash' : 'clean') : roll < 0.2 ? 'none' : roll < 0.4 ? 'broken' : roll < 0.75 ? 'wash' : 'clean');
+    if (kind === 'none') continue;
+    const [s0, s1, t0, t1] = [ss[k], ss[k + 1], ts[j], ts[j + 1]], form = (u: number, v: number, out = 0): P3 => at(lerp(s0, s1, u), lerp(t0, t1, v), out), warm = own.alive && b.random() < lit;
+    if (kind === 'broken') { const o = b.random() * 9, top = b.random() < 0.4; b.sheet((u, v) => form(u, top ? 1 - (1 - v) * (0.2 + 0.4 * Math.abs(Math.sin(u * 5 + o))) : v * (0.18 + 0.5 * Math.abs(Math.sin(u * 5 + o)))), 6, 1, 0.006, { color: 0xb9cdbb, kind: 'glass', wear: 0.6, ghost: true }); continue; }
+    if (kind === 'clean') {
+      b.sheet(form, 2, 2, 0.005, { color: 0xbfe0d2, kind: 'glass', wear: own.alive ? 0 : 0.7, ghost: true });
+      if (b.random() < 0.6) { const from = b.between(0.1, 0.5), wide = b.between(0.025, 0.06), v0 = b.between(0.12, 0.35), v1 = b.between(0.6, 0.9); b.sheet((u, v) => form(Math.min(0.95, from + wide * u + 0.3 * v), lerp(v0, v1, v), 0.008), 1, 2, 0.002, { color: 0xa9cdc6, kind: 'plain', ghost: true, fine: true }); }
+      continue;
+    }
+    if (kind === 'wash') { b.sheet(form, 2, 2, 0.01, { color: own.alive ? (roll < 0.29 ? 0xe6ead6 : 0xd3dfc8) : tinted(b, 0xc9b48c, 0.08), kind: 'plain', ghost: true }); continue; }
+    const low = split(SEA[Math.floor(b.random() * 4)]), a = b.between(0.2, 0.9), wide = b.between(0.12, 0.3);
+    b.sheet(form, 2, 3, 0.01, { color: SEA[0], kind: 'glass', wear: 0.04, glow: warm ? 0.5 : 0, ghost: true }, undefined, (u, v) => { const band = Math.max(0, 1 - Math.abs(u * 0.6 + v * 0.7 - a) / wide), dust = Math.max(0, 0.22 - v) * 1.8, to = (c: number, l: number, d: number) => Math.round((c + (l - c) * band * 0.75) * (1 - dust) + d * dust); return (to(low[0], 0xdc, 0xc8) << 16) | (to(low[1], 0xf0, 0xac) << 8) | to(low[2], 0xea, 0x80); });
+  }
+}
+/** `n` equal parts between two values. */
+export const cuts = (a: number, z: number, n: number): number[] => Array.from({ length: n + 1 }, (_, k) => lerp(a, z, k / n));
+
+// --- Trees --------------------------------------------------------------------------------------------------------
+
+/** A tree that somebody has pruned for fifty years: a knotted foot, boughs that open like a hand. `leaves` 0 to 1. Gives the tips. */
+export function tree(b: Builder, h: number, spread: number, { leaves = 1, thick = h * 0.05, boughs = 5, from = 0.42, lean = 0.1, low = 0x3f6a3c, high = 0x86a348, flower = 0, bark = 0x7a5a44, leaf = Math.max(0.17, spread * 0.12) }: { leaf?: number; leaves?: number; thick?: number; boughs?: number; from?: number; lean?: number; low?: number; high?: number; flower?: number; bark?: number } = {}): P3[] {
+  const look: Look = { color: leaves > 0 ? bark : mix(bark, 0xa8937c, 0.6), kind: 'wood', wear: leaves > 0 ? 0.2 : 0.5, ghost: false }, way = b.random() * TAU, top = h * from, head: P3 = [Math.sin(way) * lean * h, top, Math.cos(way) * lean * h], tips: P3[] = [];
+  b.tube(curve([[0, -0.15, 0], [-head[0] * 0.5, top * 0.35, -head[2] * 0.4], [head[0] * 0.5, top * 0.75, head[2] * 0.6], head], 14), (t) => thick * (1.05 - 0.35 * t + 1.1 * Math.max(0, 0.18 - t) * 5) * (1 + 0.1 * Math.sin(t * 19)), 10, look);
+  for (let k = 0; k < 4; k++) { const a = way + k * 1.6; b.tube(curve([[0, 0.3, 0], [Math.sin(a) * thick * 1.8, 0.1, Math.cos(a) * thick * 1.8], [Math.sin(a) * thick * 4, -0.1, Math.cos(a) * thick * 4]], 5), (t) => thick * 0.6 * (1 - 0.8 * t), 6, look); }
+  for (let k = 0; k < boughs; k++) {
+    const a = way + 0.4 + (k / boughs) * TAU + b.between(-0.25, 0.25), out = spread * b.between(0.72, 1.05), up = lerp(h * 0.98, h * 0.7, (k % 3) / 2) - 0.1 * h * b.random(), tip: P3 = [head[0] + Math.sin(a) * out, up, head[2] + Math.cos(a) * out], mid: P3 = [head[0] + Math.sin(a + 0.35) * out * 0.42, lerp(top, up, 0.36), head[2] + Math.cos(a + 0.35) * out * 0.42], line = curve([head, mid, [lerp(mid[0], tip[0], 0.6), lerp(mid[1], tip[1], 0.75), lerp(mid[2], tip[2], 0.6)], tip], 10);
+    b.tube(line, (t) => thick * (0.62 - 0.5 * t), 7, look); tips.push(tip);
+    for (const [i, turn] of [[4, 0.9], [6, -0.8]] as const) { const p = line[i], c = a + turn, l = spread * b.between(0.3, 0.45), q: P3 = [p[0] + Math.sin(c) * l, p[1] + l * b.between(0.4, 0.9), p[2] + Math.cos(c) * l]; b.tube(curve([p, [lerp(p[0], q[0], 0.5), lerp(p[1], q[1], 0.35), lerp(p[2], q[2], 0.5)], q], 6), (t) => thick * (0.26 - 0.2 * t), 5, look); if (leaves <= 0) b.tube([q, [q[0] + Math.sin(c + 0.8) * l * 0.4, q[1] + l * 0.2, q[2] + Math.cos(c + 0.8) * l * 0.4]], (t) => thick * 0.06 * (1.2 - t), 4, look); else tips.push(q); }
+  }
+  if (leaves > 0) foliage(b, [...tips.map((p) => ({ at: [p[0], p[1], p[2]] as P3, r: spread * b.between(0.26, 0.4) * (0.6 + 0.4 * leaves) })), { at: [head[0], h * 0.86, head[2]] as P3, r: spread * 0.45 }], { low, high, leaf, thick: 0.6 * leaves, flower });
+  return tips;
 }
