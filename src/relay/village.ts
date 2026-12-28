@@ -77,7 +77,7 @@ export class Village extends Ensemble {
     const [u, v] = local(this.site, x, z), t = (u - PLACE.bridge[0]) / 5.8 + 0.5;
     if (t > 0 && t < 1 && Math.abs(v - PLACE.bridge[1]) < 1.1) return this.site.at.y + RISE(t);
     const land = this.land(x, z);
-    return y > land + 0.1 && y < land + 6 ? y : land;
+    return y > land + 1.2 && y < land + 6 ? y : land; // less than that is sand that has been swept from under their feet
   }
 
   /** Fetches everything. What nobody will see before the last delivery comes last. */

@@ -462,7 +462,8 @@ export class Crowd {
       if (one) s0.set(...now.right); else if (holds === 'broom') s0.set(now.right[0] + 0.14 * Math.sin(across), now.right[1] - 0.14 * Math.cos(across), now.right[2] + 0.04); else s0.set((now.left[0] + now.right[0]) / 2, (now.left[1] + now.right[1]) / 2, (now.left[2] + now.right[2]) / 2);
       // What hangs from a hand hangs straight; what is held turns with it.
       const hangs = ONE_HAND.has(holds) && holds !== 'cup', swing = hangs ? -now.lean * (holds === 'parasol' ? 0.6 : 1) + (holds === 'cane' ? 0 : 0.12 * Math.sin(person.stride) * person.pace) : now.hold;
-      this.put(slot, BONE.hold, local.compose(s0, q.setFromEuler(e.set(swing, 0, hangs ? -now.tilt : across)), scale.set(1, holds === 'cane' ? Math.max(0.3, (s0.y + now.up) / 0.4) : holds === 'broom' && act === 'sweep' ? Math.max(0.5, Math.min(1.1, (s0.y + now.up) / (0.6 * Math.cos(across)) - 0.17)) : 1, 1)).premultiply(trunk));
+      // A broom is as long as it takes to touch the ground.
+      this.put(slot, BONE.hold, local.compose(s0, q.setFromEuler(e.set(swing, 0, hangs ? -now.tilt : across)), scale.set(1, holds === 'cane' ? Math.max(0.3, (s0.y + now.up) / 0.4) : holds === 'broom' && act === 'sweep' ? Math.max(0.3, Math.min(1.1, (s0.y + now.up - 0.02 - 0.295 * Math.sin(swing) - (s0.z + 0.3) * Math.sin(now.lean)) / (0.61 * Math.cos(across) * Math.cos(swing)))) : 1, 1)).premultiply(trunk));
     }
   }
   /** A pole from the shoulder of somebody to the shoulder of who comes behind. */

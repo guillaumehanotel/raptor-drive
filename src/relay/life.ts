@@ -27,7 +27,15 @@ const potted = (b: Builder, list: readonly (readonly [x: number, z: number, r: n
 /** Under the leaf: light first, then a coffee, then somebody to drink it. */
 export function station(b: Builder): void {
   bulbs(b, [skinAt(0.12, 0.8)[0], 5.0, skinAt(0.12, 0.8)[2]], [skinAt(0.55, 0.9)[0], 5.7, skinAt(0.55, 0.9)[2]], 0.7); bulbs(b, [skinAt(0.55, 0.9)[0], 5.7, skinAt(0.55, 0.9)[2]], [skinAt(0.97, 0)[0], 7.6, skinAt(0.97, 0)[2]], 0.8);
-  bulbs(b, [-11.4, 3.55, -2.0], [skinAt(0.6, -0.8)[0], 5.7, skinAt(0.6, -0.8)[2]], 0.75); for (const u of [0.32, 0.62]) { const [x, y, z] = skinAt(u, 0); b.at([x, y - 0.35, z], 0, () => shade(b, 1.0, 0.3, 0x3f7276, 1.25)); }
+  bulbs(b, [-11.4, 3.55, -2.0], [skinAt(0.6, -0.8)[0], 5.7, skinAt(0.6, -0.8)[2]], 0.75); for (const u of [0.32, 0.62]) { const [x, y, z] = skinAt(u, 0); b.at([x, y - 0.35, z], 0, () => { shade(b, 1.9, 0.42, 0x3f7276, 1.25); b.lamp([0, -2.6, 0], 7.5, 1.5); }); }
+  // The steps Josette mends the awning from: two rails, a stay behind, four treads.
+  b.at([-5.7, 0, -0.62], Math.PI, () => {
+    for (const s of [-1, 1]) { timber(b, [s * 0.34, 0, -0.42], [s * 0.25, 1.4, 0.0], 0.055, 0.09, oak(0xa8744a)); timber(b, [s * 0.3, 0, 0.5], [s * 0.22, 1.36, 0.14], 0.045, 0.06, oak(0x8a5f3f)); }
+    [0.3, 0.62, 0.94].forEach((y) => b.at([0, y, -0.42 + 0.3 * y], 0, () => b.box(0.62 - 0.1 * y, 0.045, 0.17, oak(0xb98452)))); b.at([0, 1.375, 0.08], 0, () => b.box(0.6, 0.045, 0.4, oak(0xa8452f)));
+    b.tube([[0.27, 0.62, -0.2], [0.27, 0.6, 0.32]], 0.008, 4, iron(0x4c4038));
+  });
+  // Under the brow of the workshop, for whoever still works at this hour.
+  b.lamp([-7.55, 2.5, -4.7], 6.5, 1.5); b.lamp([-10.6, 2.6, -6.4], 5, 1.2);
   on(b, -3.0, -0.5, 0.2, () => { table(b, 0.95, 0.75, 0.74, 0x3f7276); b.at([0, 0.74, 0], 0.3, () => { cloth(b, 0.7, 0.75, 0xd24a35, 0xf0e4c8); }); b.at([0.2, 0.78, 0.05], 0, () => cup(b, 0.05, 0x5f9a94)); b.at([-0.2, 0.78, -0.12], 0, () => kettle(b, 0.12, 0xb8432f)); b.at([0.85, 0, 0.1], -1.4, () => chair(b, 0xd9a441)); b.at([-0.85, 0, 0.15], 1.5, () => chair(b, 0x3f7276)); });
   potted(b, [[-3.6, -1.7, 0.26, 'flower'], [-5.2, -1.65, 0.22, 'agave'], [-10.1, -1.6, 0.3, 'agave'], [-13.9, -1.6, 0.24, 'flower'], [-11.0, 0.4, 0.3, 'herb'], [5.4, 2.9, 0.26, 'flower'], [-0.7, 3.2, 0.24, 'agave']]);
   on(b, 0.6, 2.4, 0, () => { b.at([0, 0, 0], 0.1, () => crate(b, 0.7, 0.5, 0.4, () => heap(b, 0.6, 0.4, 0.09, [0xd24a35, 0xe0782f, 0xd24a35]))); b.at([0.1, 0, 0.62], -0.15, () => crate(b, 0.66, 0.46, 0.3, () => heap(b, 0.56, 0.36, 0.08, [0x86a84c, 0x6f9a3c]))); });
