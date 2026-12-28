@@ -9,6 +9,7 @@ import { skyline } from '../../relay/draw';
 import { world } from '../../relay/site';
 import { hourSlide, modeButtons, shadeGround } from '../common';
 import type { Renewal } from '../contract';
+import { photoMode } from '../photo';
 import { Stage, type Mode } from '../stage';
 import { Panel, asked, askedNumber, keep } from '../ui';
 import { compare } from './compare';
@@ -70,6 +71,7 @@ export async function open(): Promise<void> {
   hourSlide(panel, stage, askedNumber('hour', 16.4));
   panel.group('Commandes', false);
   panel.keys([['E', 'Agir, attacher'], ['J', 'Lasso, grappin'], ['F', 'Monter, descendre']]);
+  photoMode(panel, stage);
 
   if (new URLSearchParams(location.search).has('state')) relay.jump(askedNumber('state', 0) as Renewal);
   const view = asked('view', '');

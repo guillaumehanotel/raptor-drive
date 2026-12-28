@@ -2,7 +2,9 @@
 const read = () => new URLSearchParams(location.search);
 export const asked = (key: string, fallback: string): string => read().get(key) ?? fallback;
 export const askedNumber = (key: string, fallback: number): number => { const n = Number.parseFloat(read().get(key) ?? ''); return Number.isFinite(n) ? n : fallback; };
+/** Without a key, a control leaves the address alone. */
 export function keep(key: string, value: string | number | null): void {
+  if (!key) return;
   const query = read();
   if (value === null) query.delete(key); else query.set(key, String(value));
   history.replaceState(null, '', `?${query.toString().replace(/=(?=&|$)/g, '')}`);

@@ -7,6 +7,7 @@ import { wheel as windWheel } from '../../architecture/ship';
 import type { City, State, View } from '../../cities/city';
 import { Standing } from '../../cities/city';
 import { hourSlide, liveMood, modeButtons, shadeGround } from '../common';
+import { photoMode } from '../photo';
 import { Stage } from '../stage';
 import { Panel, asked, askedNumber, keep } from '../ui';
 
@@ -87,6 +88,7 @@ export async function open(): Promise<void> {
   panel.button('Autre variante', () => { keep('seed', Math.floor(Math.random() * 1000)); location.reload(); });
   const facts = panel.facts();
   facts.textContent = `${Math.round(standing.triangles / 1000)} 000 triangles, ${Math.round(built)} ms à construire`;
+  photoMode(panel, stage, id);
 
   view(seen);
   await standing.bake(state);

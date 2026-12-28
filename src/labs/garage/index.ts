@@ -3,6 +3,7 @@ import { Mood } from '../../architecture/material';
 import { buildGarage, underLamps } from '../../garage';
 import { createRealm, defaultConfig, loadRealm, type Realm } from '../../realm';
 import { hourSlide, modeButtons, shadeGround } from '../common';
+import { photoMode } from '../photo';
 import { Stage, type Mode } from '../stage';
 import { asked, askedNumber, Panel } from '../ui';
 
@@ -54,6 +55,7 @@ export async function open(): Promise<void> {
   }
   panel.group('Matières');
   panel.slide({ key: 'wear', label: 'Usure', min: 0, max: 1, step: 0.05, value: askedNumber('wear', 0.3), change: (v) => mood.set({ uGrime: v }) });
+  photoMode(panel, stage);
   await garage.ready;
   Object.assign(window, { __lab: { stage, garage, realm } });
   stage.run();

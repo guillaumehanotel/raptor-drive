@@ -5,6 +5,7 @@ import { Builder } from '../../architecture/mesh';
 import { Model } from '../../architecture/model';
 import { PAINT } from '../../architecture/parts';
 import { hourSlide, liveMood, modeButtons, shadeGround } from '../common';
+import { photoMode } from '../photo';
 import { Stage, type Mode } from '../stage';
 import { Panel, asked, askedNumber, keep } from '../ui';
 
@@ -88,6 +89,7 @@ export async function open(): Promise<void> {
   hourSlide(panel, stage, askedNumber('hour', 16.5));
   panel.button('Recadrer', () => { stage.setMode('orbit'); frame(); });
   panel.put(facts);
+  photoMode(panel, stage);
 
   read();
   knobs();
