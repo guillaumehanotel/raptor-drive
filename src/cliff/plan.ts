@@ -1,0 +1,130 @@
+import { Way } from '../architecture/street';
+import type { P3 } from '../architecture/mesh';
+
+/**
+ * Les Balcons, in its own frame: x to the east, z to the south, y = 0 on the corniche in front of the Porch.
+ * The gorge runs from the east to the west; the river is 62 m under the road, the plateau 38 m over it.
+ * South: the Rive du Soir, which has the sun in the afternoon, and the road. North: the Rive du Matin and its terraces.
+ */
+export const RIM = 38, BED = -62;
+/** m, what the town needs of the land around its origin: its road joins the plateau on the circle. */
+export const RADIUS = 330;
+
+const clamp = (v: number, a = 0, b = 1): number => (v < a ? a : v > b ? b : v);
+export const ease = (a: number, b: number, v: number): number => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+/** A soft line through points, given by x: no overshoot. */
+export function curve(points: readonly (readonly [number, number])[]): (x: number) => number {
+  const n = points.length, d = points.map((_, i) => (i && i < n - 1 ? (points[i + 1][1] - points[i - 1][1]) / (points[i + 1][0] - points[i - 1][0]) : 0));
+  d[0] = (points[1][1] - points[0][1]) / (points[1][0] - points[0][0]); d[n - 1] = (points[n - 1][1] - points[n - 2][1]) / (points[n - 1][0] - points[n - 2][0]);
+  return (x) => {
+    if (x <= points[0][0]) return points[0][1] + d[0] * (x - points[0][0]);
+    if (x >= points[n - 1][0]) return points[n - 1][1] + d[n - 1] * (x - points[n - 1][0]);
+    let i = 0; while (x > points[i + 1][0]) i++;
+    const [a, p] = points[i], [b, q] = points[i + 1], h = b - a, t = (x - a) / h, u = t * t, v = u * t;
+    return (2 * v - 3 * u + 1) * p + (v - 2 * u + t) * h * d[i] + (3 * u - 2 * v) * q + (v - u) * h * d[i + 1];
+  };
+}
+
+// ---- The corniche ------------------------------------------------------------------------------------------------
+
+/** z of the middle of the road. */
+export const roadZ = curve([[-700, 250], [-420, 88], [-330, 58], [-250, 47], [-190, 40], [-150, 34], [-118, 25.5], [-90, 18.5], [-66, 14.8], [-44, 12.4], [-24, 7.6], [-12, 3.4], [0, 0.6], [12, -1.6], [26, -5.6], [44, -12], [74, -23], [116, -37], [170, -50], [240, -60], [330, -64], [420, -66]]);
+/** Its height. */
+export const roadY = curve([[-420, RIM], [-330, RIM], [-300, 36.5], [-118, 1.6], [-92, 0.1], [-60, 0], [-10, 0], [20, 0.4], [60, 5.2], [220, 34.5], [250, RIM - 0.4], [330, RIM], [420, RIM]]);
+const xs: number[] = []; for (let x = 330; x >= -330; x -= 6) xs.push(x);
+/** From the plateau in the east to the plateau in the west. `off` > 0: on the left, toward the cliff; the void is on the right. */
+export const WAY = new Way(xs.map((x) => [x, roadZ(x)]));
+/** m along the road of a point given by its x. */
+export const along = (x: number): number => WAY.locate(x, roadZ(x), 3)!.s;
+/** m from the middle to the void, and to the foot of the houses. */
+export const EDGE = 3.95, FOOT = 4.7;
+export const slope = (f: (x: number) => number, x: number): number => (f(x + 0.5) - f(x - 0.5));
+/** m from the middle of the road, > 0 toward the cliff. */
+export const roadOff = (x: number, z: number): number => (z - roadZ(x)) / Math.hypot(1, slope(roadZ, x));
+/** Where one stands on the corniche. The road is a little hollow, worn by the wheels. */
+export const roadLevel = (x: number, off: number): number => roadY(x) + 0.05 * clamp(Math.abs(off) / 3.4) ** 2 - 0.035 * Math.exp(-(((Math.abs(off - 0.1) - 0.85) / 0.33) ** 2));
+
+/** Where the houses of the corniche stand: their middle by x, m from the middle of the road, m over it. They look at the road, or along it (`across`). */
+export interface Place { x: number; off: number; up?: number; across?: boolean; /** What is dug in the rock behind it, in its frame: middle of the foot, sizes. */ dug?: [x: number, y: number, z: number, w: number, h: number, d: number][] }
+export const PLACES: Record<string, Place> = {
+  grocer: { x: -12.6, off: 4.5, dug: [[-3.1, 0.3, -2.6, 3.6, 3.4, 5.2], [2.1, 0.3, -2.2, 2.8, 3, 4.4], [-14.1, 0.3, -2, 2.8, 2.8, 4]] },
+  porch: { x: -23.4, off: 0, across: true, dug: [[-6.6, 0, 0, 7, 9.4, 5.4], [0, 0, 0, 10, 10.6, 5.4]] },
+  landing: { x: -41, off: 4.6, dug: [[0, 0, -2.4, 7, 6, 5]] },
+};
+/** Its frame: origin and turn. */
+export function placeOf({ x, off, up = 0, across }: Place): { at: P3; yaw: number } {
+  const s = along(x), { dx, dz } = WAY.at(s), [px, pz] = WAY.beside(s, off);
+  return { at: [px, roadY(x) + up, pz], yaw: across ? Math.atan2(-dx, -dz) : Math.atan2(-dz, dx) };
+}
+
+/** The cage of the ferryman, over the void; the beam over it. */
+export const LIFT = { x: -10, z: -4.4, y: 0.05, beam: 14.5 };
+/** The needle of rock with the café, off the corniche: its axis. */
+export const NEEDLE = { x: -6.2, z: -13.2, r: 3.9, y: 0.9 };
+/** The way the café of the needle looks. */
+export const LEAN = [0.25, 0.968] as const;
+/** The café of the needle: the middle of its opening, and the way it looks. */
+export const CAFE = { x: NEEDLE.x + LEAN[0], z: NEEDLE.z + LEAN[1], y: 0.95, yaw: Math.atan2(LEAN[0], LEAN[1]) };
+/** The planks that lead to it, from the parapet. */
+export const CATWALK: [P3, P3] = [[5.6, 0.12, -4.95], [-2.9, 0.95, -12.1]];
+
+// ---- The other wall ----------------------------------------------------------------------------------------------
+
+/** z of the north wall at the height of the road. */
+export const northZ = curve([[-700, 90], [-560, 12], [-470, -66], [-390, -118], [-300, -136], [-210, -128], [-150, -112], [-108, -82], [-80, -56], [-62, -45], [-40, -41], [-18, -42], [10, -50], [44, -68], [90, -92], [150, -118], [230, -140], [330, -160], [500, -190]]);
+/** Terraces of the Rive du Matin: middle, half sizes, height of their floor. From the highest to the lowest. */
+export interface Terrace { x: number; z: number; a: number; b: number; y: number; turn?: number }
+export const TERRACES: readonly Terrace[] = [
+  { x: -64, z: -37, a: 10, b: 9, y: 16.5 },
+  { x: -57, z: -28.5, a: 9, b: 8.5, y: 10.5, turn: 0.2 },
+  { x: -35.5, z: -35, a: 9, b: 8, y: 4, turn: -0.1 },
+  { x: -45.5, z: -28, a: 9.5, b: 9, y: 1.6 },
+  { x: -55, z: -22, a: 10, b: 8, y: -7.4, turn: -0.15 },
+  { x: -38, z: -24.5, a: 10, b: 9.5, y: -13.6 },
+  { x: -50.5, z: -16.8, a: 8.5, b: 7.2, y: -18.4 },
+  { x: -38, z: -17.5, a: 10, b: 7.5, y: -24.2, turn: 0.1 },
+];
+
+/** A place of a terrace, by its two axes from −1 to 1. */
+export const onTerrace = (k: number, u: number, v: number, up = 0): P3 => { const { x, z, a, b, y, turn = 0 } = TERRACES[k], c = Math.cos(turn), s = Math.sin(turn); return [x + u * a * c + v * b * s, y + up, z - u * a * s + v * b * c]; };
+/** The wheel of buckets: its axle. The cabin of the post: the middle of its front, and its rope. */
+export const WHEEL = { at: [-32.4, -10.6, -12.2] as P3, yaw: 0.5 }, SPOUT: P3 = [-31, -5.6, -13], POST = { at: [-77, 16.5, -30.4] as P3, yaw: -0.75, rope: 40 };
+
+// ---- The bridge --------------------------------------------------------------------------------------------------
+
+/** Its south end; its x axis runs to the north, its z axis toward whoever comes along the corniche. */
+export const BRIDGE = { x: -125, z: 24, y: 33, yaw: Math.atan2(0.7958, 0.6055), long: 115.6, wide: 11, piers: [0.7, 19.7, 38.7, 57.7, 76.7, 95.7] as readonly number[], span: 19 };
+export const onBridge = (x: number, y: number, z: number): P3 => { const c = Math.cos(BRIDGE.yaw), s = Math.sin(BRIDGE.yaw); return [BRIDGE.x + x * c + z * s, BRIDGE.y + y, BRIDGE.z - x * s + z * c]; };
+
+// ---- The land under it all ---------------------------------------------------------------------------------------
+
+/** Slow waves of the plateau. */
+const wave = (x: number, z: number): number => 1.6 * Math.sin(x * 0.021 + z * 0.013) + 1.1 * Math.sin(z * 0.037 - x * 0.011 + 1.3) + 0.5 * Math.sin(x * 0.083) * Math.sin(z * 0.071);
+/** Height of the plateau. */
+export const plateau = (x: number, z: number): number => RIM + wave(x, z) * 0.8;
+/** The river: its middle. */
+export const riverZ = (x: number): number => { const n = northZ(x), s = roadZ(x) - EDGE, m = (n + s) / 2; return m + (s - n) * 0.16 * Math.sin(x * 0.031 + 0.6) + (x > -72 && x < -26 ? 15 * ease(-72, -56, x) * (1 - ease(-42, -26, x)) : 0); };
+/**
+ * Height of the land in the frame of the town, a pure function. It stays behind the sculpted rock: what shows of it is
+ * the bed of the river and the plateau. Beyond the town it is the gorge itself, on both sides.
+ */
+export function cliffLand(x: number, z: number): number {
+  const road = roadZ(x), edge = road - EDGE, north = northZ(x), rim = plateau(x, z), off = z - road, near = 1 - ease(150, 250, Math.abs(x + 20));
+  // South: the bed, a rise hidden in the rock under the road, the road, the wall behind the houses.
+  const deck = roadY(x) - 1.6, bed = BED + 1.4 * Math.min(1, Math.abs(z - riverZ(x)) / 9) ** 2 + 0.5 * Math.sin(x * 0.19 + z * 0.13);
+  if (z > edge) {
+    const under = bed + (deck - bed) * ease(4, 11 + 14 * (1 - near), z - edge), up = Math.max(0, rim - deck);
+    // Where the road comes out on the plateau the land joins it.
+    return off < 8 ? under : under + up * ease(9, 17, off);
+  }
+  if (z < north) return bed + (rim + 4 - bed) * ease(7, 17 + 16 * (1 - near), north - z);
+  // Between the two: rubble at the foot of the far walls.
+  const foot = Math.min(edge - z, z - north);
+  return bed + 15 * (1 - near) * (1 - ease(0, 26, foot));
+}
+/** What it is made of: linear colour and how much of it covers the desert. */
+export function cliffSoil(x: number, z: number): [number, number, number, number] | null {
+  const y = cliffLand(x, z), wet = 1 - ease(3, 9, Math.abs(z - riverZ(x)));
+  if (y < BED + 6) return wet > 0 ? [0.16, 0.13, 0.08, 0.9] : [0.3, 0.17, 0.09, 0.85];
+  return y > RIM - 8 ? [0.55, 0.25, 0.14, 0.75] : [0.42, 0.15, 0.085, 0.95];
+}
