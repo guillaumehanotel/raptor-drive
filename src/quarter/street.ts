@@ -7,6 +7,7 @@ import type { Lay } from '../architecture/ground';
 import { fbm, smoothstep } from '../noise';
 import { banner, climber, foliage, HUE, sail, lantern, main, pot, timber, valve } from './fittings';
 import { BRANCH, BRIDGE, CANAL, CLIMB, climbWall, COVERED, FALLS, floorLevel, SEATS, SQUARE, streetLevel, WAY, waterLevel } from './plan';
+import { wares } from './wares';
 
 /** From the street to the town. */
 export const spot = (s: number, off: number, y = floorLevel(s, off)): P3 => { const [x, z] = WAY.beside(s, off); return [x, y, z]; };
@@ -75,6 +76,8 @@ export const STREET: Record<string, (b: Builder) => void> = {
   },
 };
 Object.assign(STREET, {
+  // --- What the shops and the people put out
+  wares,
   // --- What is stretched and what grows over the street: its shade falls on the paving all day
   shade(b: Builder) {
     const up = (s: number, off: number, y: number): P3 => spot(s, off, streetLevel(s) + y), rope = (a: P3, c: P3, sag: number) => Array.from({ length: 17 }, (_, k): P3 => { const t = k / 16; return [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (c[2] - a[2]) * t]; });
@@ -198,7 +201,7 @@ function post(b: Builder): void {
 export function streetFloor(): THREE.BufferGeometry {
   const position: number[] = [], normal: number[] = [], lay: number[] = [], index: number[] = [];
   const lines: number[] = [];
-  for (let s = -4; s < CLIMB.end; s += 0.5) lines.push(s);
+  for (let s = -0.5; s < CLIMB.end; s += 0.5) lines.push(s);
   lines.push(BRANCH.s0, BRANCH.s1, SQUARE.s0, SQUARE.s1, COVERED[0], COVERED[1]);
   lines.sort((a, c) => a - c);
   const rows = lines.filter((s, k) => !k || s - lines[k - 1] > 0.02), n = new THREE.Vector3();
@@ -234,8 +237,10 @@ function laid(s: number, off: number): Lay {
   for (const one of SEATS.values()) if (Math.sign(off) === one.side && s > one.s0 - 0.6 && s < one.s1 + 0.6) front = one.off - Math.abs(off);
   const wall = front < 90 ? 1 - smoothstep(0, 1.1, Math.abs(front)) : 0, garage = smoothstep(9, 10.5, s) * (1 - smoothstep(21, 22.5, s)) * smoothstep(4.4, 5.6, off);
   const damp = Math.max(0, 1 - Math.abs(off - CANAL.near) / 0.9, 1 - Math.abs(off - CANAL.far) / 0.7) * 0.6 * (s > COVERED[1] || s < COVERED[0] ? 1 : 0.2);
-  const ruts = 0.35 * Math.max(0, 1 - Math.abs(Math.abs(off + 1) - 0.78) / 0.3);
-  return [1 - garage * 0.95, Math.max(damp, garage * 0.1), 0.17 + 0.6 * wall * smoothstep(-0.15, 0.35, wander) + 0.45 * Math.max(0, wander), ruts * (1 - garage) + garage * 0.4];
+  const ruts = 0.75 * Math.max(0, 1 - Math.abs(Math.abs(off + 0.4) - 0.82) / 0.36);
+  // Here and there the stones have gone, and nobody put them back.
+  const gone = smoothstep(0.42, 0.62, fbm(x * 0.33 + 40, z * 0.33, 2, 21)) * smoothstep(2.4, 3.2, Math.abs(off));
+  return [1 - Math.max(garage * 0.95, gone * 0.9), Math.max(damp, garage * 0.1), 0.17 + 0.6 * wall * smoothstep(-0.15, 0.35, wander) + 0.45 * Math.max(0, wander), ruts * (1 - garage) + garage * 0.4];
 }
 /** The water of the canal and of its branch, flat between two falls. */
 export function streetWater(b: Builder): void {

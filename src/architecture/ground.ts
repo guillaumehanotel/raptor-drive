@@ -67,7 +67,9 @@ export function layGround(shader: THREE.WebGLProgramParametersWithUniforms, mood
             float ridge = max(0.0, form.z - 0.5) * 2.0;
             vec3 slab = stones * mix(1.0, tone.r * 2.0, 1.35) * mix(vec3(0.88, 0.96, 1.16), vec3(1.13, 0.99, 0.82), clamp(0.5 + (tone.g - 0.5) * 1.6, 0.0, 1.0));
             slab = mix(slab, slab * 1.22 + vec3(0.035, 0.026, 0.017), clamp(ridge * 0.9, 0.0, 1.0));
-            slab *= 1.0 - 0.14 * lay.w * grit;
+            // Where the wheels pass, the stone is polished: paler, its hollows gone. Each lot of stones came from its own quarry.
+            slab = mix(slab, stones * mix(1.0, tone.r * 2.0, 0.5) * vec3(1.16, 1.1, 1.02), 0.55 * lay.w);
+            slab *= mix(vec3(0.84, 0.86, 0.94), vec3(1.14, 1.06, 0.92), smoothstep(0.35, 0.65, texture2D(uNoise, vFloor.xz * 0.052 + 0.7).g));
             // Joints: dark, then filled with the sand of the street, green near the water.
             float gap = smoothstep(0.35, 0.75, paved) * (1.0 - body);
             vec3 joint = mix(stones * vec3(0.3, 0.25, 0.25), ground * 0.7, smoothstep(0.35, 0.65, broad.r * 0.5 + grit * 0.3 + grains * 0.6));

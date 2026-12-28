@@ -27,9 +27,13 @@ try {
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log(`[${m.type()}]`, m.text().slice(0, 400)); });
   page.on('pageerror', (e) => { failed++; console.log('[exception]', e.message); });
   const open = async (query, wait = 1500) => {
-    await page.goto(`${base}labs.html?${query}${query.includes('shots') ? '' : '&shots'}`);
-    await page.waitForFunction(() => document.getElementById('lab-loading')?.hidden || document.getElementById('lab-loading')?.classList.contains('failed'), null, { timeout: 120000 });
-    if (await page.evaluate(() => document.getElementById('lab-loading').classList.contains('failed'))) throw new Error(`Le laboratoire n’a pas démarré : ${query}`);
+    // A server with much to do at once drops an answer now and then: the page is asked for again before giving up.
+    for (let k = 0; ; k++) {
+      const there = await page.goto(`${base}labs.html?${query}${query.includes('shots') ? '' : '&shots'}`).then(() => page.waitForFunction(() => document.getElementById('lab-loading')?.hidden || document.getElementById('lab-loading')?.classList.contains('failed'), null, { timeout: 60000 })).then(() => page.evaluate(() => !document.getElementById('lab-loading').classList.contains('failed')), () => false);
+      if (there) break;
+      if (k === 2) throw new Error(`Le laboratoire n’a pas démarré : ${query}`);
+      await page.waitForTimeout(1500);
+    }
     await page.waitForTimeout(wait);
   };
   const shot = async (name) => { await writeFile(`${out}/${name}.png`, await page.screenshot()); console.log(`${out}/${name}.png`); };

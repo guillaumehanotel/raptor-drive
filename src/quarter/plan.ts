@@ -102,7 +102,7 @@ export function soil(x: number, z: number): [r: number, g: number, b: number, sh
   return [0.2 + 0.07 * fine, 0.2 + 0.05 * fine, 0.065, wet * grown];
 }
 /** Parts of the street with a light model for whoever is far. */
-export const SHARP = ['canal', 'bridge', 'things', 'square', 'climb', 'sills', 'shade'];
+export const SHARP = ['canal', 'bridge', 'things', 'square', 'climb', 'sills', 'shade', 'wares'];
 /** What one stands on in the street: the paving, the bed of the canal; nothing where the ground of the town is bare. */
 export function deck(x: number, z: number, y: number): number | undefined {
   const near = WAY.locate(x, z, 40);
