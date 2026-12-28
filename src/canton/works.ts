@@ -3,23 +3,27 @@ import * as THREE from 'three';
 import type { Mood } from '../architecture/material';
 import { Builder, type Look, type P2, type P3 } from '../architecture/mesh';
 import { Model } from '../architecture/model';
-import { greatRoot } from '../architecture/street';
 import type { Stage } from '../labs/stage';
+import { Afar } from '../stories/dam/afar';
 import type { CantonGround } from './ground';
 import type { CantonLand } from './land';
 import type { Line } from './roads';
 
-const STONE: Look = { color: 0xdcc39c, kind: 'stone', wear: 0.05, bevel: 0.12 }, CUT: Look = { color: 0xcbb08c, kind: 'stone', wear: 0.1, bevel: 0.08 }, BRICK: Look = { color: 0xb56a48, kind: 'terracotta', bevel: 0.06 }, CONCRETE: Look = { color: 0xc4b195, kind: 'plaster', wear: 0.25, bevel: 0.15 }, IRON: Look = { color: 0x8d4b32, kind: 'metal', wear: 0.5, bevel: 0.02 }, PLANK: Look = { color: 0x8a6748, kind: 'wood', wear: 0.2, bevel: 0.03 };
+const STONE: Look = { color: 0xdcc39c, kind: 'stone', wear: 0.05, bevel: 0.12 }, CUT: Look = { color: 0xcbb08c, kind: 'stone', wear: 0.1, bevel: 0.08 }, BRICK: Look = { color: 0xb56a48, kind: 'terracotta', bevel: 0.06 }, IRON: Look = { color: 0x8d4b32, kind: 'metal', wear: 0.5, bevel: 0.02 }, PLANK: Look = { color: 0x8a6748, kind: 'wood', wear: 0.2, bevel: 0.03 };
 
 /** Bridges, tunnel and dam: what carries the roads where the ground does not. They stand from the start: a road is seen from far. */
 export class Works {
   readonly group = new THREE.Group();
+  /** The dam from afar, and the river it may give back: src/stories/dam. */
+  barrage: Afar | null = null;
 
   constructor(private readonly stage: Stage, private readonly land: CantonLand, mood: Mood, paints: { wall: THREE.Material; plant: THREE.Material }) {
     for (const road of land.roads.lines) for (const [n, [first, last]] of road.spans.entries()) {
-      const { kind } = road.plan.spans![n], b = new Builder(), middle = road.at((road.s[first] + road.s[last]) / 2), home: P3 = [middle.x, kind === 'tunnel' ? road.y[first] : middle.y, middle.z];
+      const { kind } = road.plan.spans![n];
+      if (kind === 'dam') { this.barrage = new Afar(road.at((road.s[first] + road.s[last]) / 2), land, mood, paints); this.group.add(this.barrage.group); this.deck(road, first - 1, last + 1); continue; }
+      const b = new Builder(), middle = road.at((road.s[first] + road.s[last]) / 2), home: P3 = [middle.x, kind === 'tunnel' ? road.y[first] : middle.y, middle.z];
       b.reseed(n + first);
-      b.at([-home[0], -home[1], -home[2]], 0, () => { if (kind === 'arch') this.viaduct(b, road, first, last); else if (kind === 'dam') this.dam(b, road, first, last); else if (kind === 'truss') this.truss(b, road, first, last); else this.tunnel(b, road, first, last); });
+      b.at([-home[0], -home[1], -home[2]], 0, () => { if (kind === 'arch') this.viaduct(b, road, first, last); else if (kind === 'truss') this.truss(b, road, first, last); else this.tunnel(b, road, first, last); });
       const model = new Model(b, mood, paints);
       model.group.position.set(...home);
       this.group.add(model.group);
@@ -143,41 +147,6 @@ export class Works {
     this.group.add(mesh);
     this.stage.world.createCollider(RAPIER.ColliderDesc.trimesh(position, new Uint32Array(index), RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(0.9));
     this.stage.ground.decks.push((x, z, y) => { for (const o of land.roads.around(x, z)) if (o.span === 2 && o.gap < 9 && y > o.y + 9) return Math.max(land.bare(x, z), o.y + 11.5); return undefined; });
-  }
-
-  /** Across the canyon, with nothing behind it: a root came through to look for the water. */
-  private dam(b: Builder, road: Line, first: number, last: number): void {
-    const s0 = road.s[first] - 6, s1 = road.s[last] + 6, count = Math.round((s1 - s0) / 17), long = (s1 - s0) / count, wide = road.half + 1.5, { land } = this;
-    for (let k = 0; k < count; k++) {
-      const s = s0 + (k + 0.5) * long, p = road.at(s), under = [-30, -14, 0, 9].map((off) => { const q = road.beside(s, off); return land.height(q.x, q.z); }), low = Math.min(...under) - p.y - 5, deep = -low, tall = deep > 14;
-      b.at([p.x, p.y, p.z], p.heading, () => {
-        // Its section, across the road: steep toward the lake, sloping toward the canyon (to the left of who comes from the east).
-        const drop = Math.max(0, deep - 6), section: P2[] = [[-wide, -0.35], [wide, -0.35], [wide, -6], [wide + drop * 0.42, low], [-wide - 1.5, low], [-wide, -6]];
-        b.at([0, 0, -long / 2 - 0.02], 0, () => b.slab(section, long + 0.04, { ...CONCRETE, color: k % 3 === 1 ? 0xbca98d : 0xc4b195, bevel: 0.03 }));
-        for (const side of [-1, 1]) { b.at([side * (wide - 0.2), -0.5, 0], 0, () => b.box(0.55, 1.45, long, CONCRETE)); b.at([side * (wide - 0.2), 0.95, 0], 0, () => b.box(0.85, 0.2, long, BRICK)); }
-        b.at([wide + 0.1, -1.6, 0], 0, () => b.box(0.7, 0.8, long, CUT));
-        if (tall && k % 2) { // A rib down the face, and the dead stain of a spillway beside it.
-          const rib: P2[] = [[wide - 0.4, -2], [wide + 2.1, -2.6], [wide + drop * 0.42 + 4, low], [wide + drop * 0.42 - 2, low]];
-          b.at([0, 0, -1.5], 0, () => b.slab(rib, 3, CUT));
-        } else if (tall && k > 5 && k < count - 5) for (const z of [-3.6, 3.6]) b.at([wide + 1.6, -7.4, z], 0, () => { b.box(2.6, 4.4, 4.2, CUT); b.at([1.15, 0.5, 0], 0, () => b.box(0.6, 3, 3, { color: 0x2e2622, kind: 'metal' })); b.at([0.6, -9, 0], 0, () => b.box(1.4, 9, 2.4, { color: 0x86705a, kind: 'plaster', wear: 0.6 }), 0, 0.4); });
-      });
-    }
-    // Two houses for the wheels that nobody turns any more.
-    for (const t of [0.34, 0.62]) {
-      const p = road.at(s0 + (s1 - s0) * t);
-      b.at([p.x, p.y, p.z], p.heading, () => b.at([-wide - 2.6, 0, 0], 0, () => {
-        b.at([0, -9, 0], 0, () => b.box(5.6, 9, 7.6, CONCRETE)); b.box(5, 5.4, 7, { color: 0xdcc39c, kind: 'plaster', wear: 0.3, bevel: 0.1 }, 0.4); b.at([0, 5.4, 0], 0, () => b.box(5.7, 0.4, 7.7, BRICK));
-        b.at([0, 5.8, 0], 0, () => b.lathe([[2.4, 0], [2.2, 0.9], [1.3, 1.9], [0.1, 2.4]], 14, { color: 0x4d9488, kind: 'copper', wear: 0.4 }));
-        for (const z of [-2, 0, 2]) b.at([2.45, 1.5, z], 0, () => b.box(0.2, 2.2, 1.1, { color: 0x33464a, kind: 'glass' }));
-        b.at([0.2, 0, 3.4], 0, () => b.box(1.2, 2.3, 0.3, { color: 0x4f8178, kind: 'wood' }));
-      }));
-    }
-    const p = road.at(s0 + (s1 - s0) * 0.5);
-    b.at([p.x, p.y, p.z], p.heading, () => {
-      greatRoot(b, [[-46, -36, -14], [-26, -30, -9], [-7, -22, -2], [12, -19, 2], [26, -26, 5], [34, -48, 2], [50, -66, -9], [80, -74, -16]], 5.2, 0.4, 7);
-      greatRoot(b, [[10, -20, 1], [20, -13, 9], [27, -22, 18], [36, -46, 24], [56, -70, 30]], 2.2, 0.3, 5);
-      greatRoot(b, [[8, -20, 1], [16, -11, -10], [24, -28, -20], [34, -58, -26], [44, -71, -36]], 1.7, 0.3, 4);
-    });
   }
 
   /** A narrow bridge of iron and planks over the ford. */
