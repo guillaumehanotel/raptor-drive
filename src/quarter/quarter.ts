@@ -11,7 +11,7 @@ import { BLOCKS, GROVES, PLANT } from './blocks';
 import { RING, THREADS } from './collector';
 import { Ensemble, fetchAll, fetchModel } from './ensemble';
 import { HOUSES } from './houses';
-import { floorLevel, HOLDS, SEATS, SHARP, streetLevel, townLand, WAY } from './plan';
+import { COURT, floorLevel, HOLDS, SEATS, SHARP, streetLevel, townLand, WAY } from './plan';
 import { canalBed, STREET, streetFloor, streetWater } from './street';
 import { threads } from './threads';
 
@@ -134,9 +134,23 @@ export class Quarter extends Ensemble {
     walk('aubergine.5', 101, 124, 0.9, 'basket', 0.7, -1.6); walk('garlic.2', 101.4, 124.4, 1.7, undefined, 0.7, -0.9); walk('potato.0', 118, 96, -1.9, 'crate', 0.8, 2.7);
     walk('tomato.2', 126, 166, 2.2, 'basket', 0.8, 0.8); walk('onion.1', 126.6, 166.6, 3.0, undefined, 0.8, 1.6); walk('beet.0', 160, 128, -0.8, 'parasol', 0.6, -2.4, [9, 19]); walk('carrot.4', 146, 112, 0.4, undefined, 0.75, -1.7);
     walk('pumpkin.1', 138, 176, 1.2, undefined, 0.7, 4.2); walk('leek.5', 172, 134, 3.6, 'watering', 0.75, -1.2); walk('garlic.0', 178, 140, -0.4, 'basket', 0.8, 2.4); walk('mushroom.2', 181, 150, 2.6, undefined, 0.7, 5.0);
-    walk('potato.3', 134, 114, 1.6, 'cane', 0.5, -0.4); walk('tomato.1', 187, 156, 4.6, 'basket', 0.8, 0.2); walk('aubergine.2', 152, 184, 0.2, 'parasol', 0.65, -2.6, [9, 19]);
+    walk('potato.3', 134, 114, 1.6, 'cane', 0.5, -0.4); walk('tomato.1', 182, 156, 4.2, 'basket', 0.8, 0.2); walk('aubergine.2', 152, 184, 0.2, 'parasol', 0.65, -2.6, [9, 19]);
     be('pumpkin.0', [171.2, 1.8], 'talk', [172.4, 1.4]); be('beet.5', [172.4, 1.3], 'laugh', [171.2, 1.8]); be('onion.0', [171.9, 0.4], 'stand', [171.8, 1.6], { holds: 'cane', hours: [6.4, 20.8] });
     be('carrot.1', [117.6, 0.6], 'talk', [118.7, 1.0], { hours: DAY }); be('mushroom.5', [118.7, 1.1], 'scoff', [117.6, 0.6], { holds: undefined, hours: DAY });
+
+    // At the foot of the tower. `u` m to the right of who comes up, `r` m from the tower, `y` m over the sea of sand.
+    const court = (u: number, r: number): Place => { const a = COURT.yaw + u / COURT.low.r, x = Math.sin(a) * r, z = Math.cos(a) * r, near = WAY.locate(x, z, 40); return near ? [near.s, near.off] : [195, 0]; };
+    const there = (who: Who, u: number, r: number, y: number, act: Act, toward: Place, more: Parameters<typeof be>[4] = {}) => { const place = court(u, r); return be(who, place, act, toward, { ...more, up: y - floorLevel(...place) }); };
+    const HIGH = COURT.low.y + 0.01, FLOOR = 20.06;
+    // Those who have climbed watch those who climb.
+    there('onion.4', -11.4, 64.75, HIGH, 'chat', court(-11, 80), { seat: 0.44, hours: DAY }); there('pumpkin.5', -10.5, 64.75, HIGH, 'sit', court(-11, 80), { seat: 0.44, hours: [6, 21.5] });
+    there('garlic.3', 9.3, 65.05, HIGH, 'watch', court(7, 90), { hours: DAY }); there('tomato.0', 11.2, 64.75, HIGH, 'doze', court(11, 80), { seat: 0.44, hours: DAY });
+    // Under them, what has fallen this morning, and the bath of the road.
+    there('beet.4', -8.9, 64.5, FLOOR, 'offer', court(-8.6, 70), { size: 1.35, hours: DAY }); there('leek.0', -8.5, 67.3, FLOOR, 'take', court(-8.9, 64), { hours: DAY });
+    // Two stalls of the forecourt, and who has been feeling the same melon for a while.
+    be('carrot.3', [172.1, 12.75], 'offer', [172.3, 9], { size: 1.3, hours: DAY }); be('potato.1', [172.7, 10.2], 'haggle', [172.2, 12.8], { hours: DAY }); be('mushroom.0', [181.9, 12.6], 'stand', [181.5, 9], { size: 1.35, hours: DAY }); be('pear.2', [181.3, 10.3], 'watch', [182, 12.6], { size: 0.9, hours: DAY });
+    // The bench over the water, in the shade of the red cloth.
+    be('aubergine.0', [139.7, -11.85], 'chat', [139.7, -6], { seat: 0.46, hours: DAY }); be('onion.3', [141.0, -11.85], 'laugh', [140.6, -6], { seat: 0.46, hours: DAY });
 
     // When the lamps are lit, whoever goes out takes theirs.
     walk('onion.4', 44, 88, 2.6, 'lantern', 0.6, -2.4, NIGHT); walk('beet.3', 104, 60, -2.3, 'lantern', 0.55, 2.5, NIGHT); walk('garlic.4', 14, 50, 2.6, 'lantern', 0.6, -2.3, NIGHT); walk('potato.2', 150, 118, 1.2, 'lantern', 0.6, -1.4, NIGHT); walk('aubergine.0', 128, 170, 2.4, 'lantern', 0.6, 0.6, NIGHT);
