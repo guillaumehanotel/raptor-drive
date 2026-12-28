@@ -16,25 +16,25 @@ Priorité 0 : 0, B, E, F (un quartier), G, H (grappin, treuil), N. Priorité 1 :
 - [x] Chaque source aboutit à une décision, un essai ou une critique
 
 ## B. Carte du monde fini (`?world-lab`)
-- [ ] Vue aérienne, zoom, déplacement, inspection
-- [ ] Graine, dimensions, préréglages 24, 36, 48 et 60 km, répartition des six régions
-- [ ] Calques : hauteurs, routes, villes, points d’intérêt, zones corrompues, eau, rails, géologie, frontières
-- [ ] Distance entre deux points, durée par la route et hors piste
-- [ ] Visite en 3D du même monde, à l’endroit choisi
-- [ ] Export, import, adresse reproductible
-- [ ] Limites naturelles comparées
-- [ ] Anciennes graines et anciens liens intacts
+- [x] Vue aérienne, zoom, déplacement, inspection
+- [x] Graine, dimensions, préréglages 24, 36, 48 et 60 km, répartition des six régions
+- [x] Calques : hauteurs, routes, villes, points d’intérêt, zones corrompues, eau, rails, géologie, frontières
+- [x] Distance entre deux points, durée par la route et hors piste
+- [x] Visite en 3D du même monde, à l’endroit choisi
+- [x] Export, import, adresse reproductible
+- [x] Limites naturelles comparées
+- [x] Anciennes graines et anciens liens intacts
 
 ## C. Recherche de cartes
-- [ ] Outil hors ligne et notes
-- [ ] Dix cartes au moins, galerie comparative
-- [ ] Trois cartes recommandées, avec leurs défauts
-- [ ] Fichier de carte modifiable à la main
+- [x] Outil hors ligne et notes
+- [x] Dix cartes au moins, galerie comparative
+- [x] Trois cartes recommandées, avec leurs défauts
+- [x] Fichier de carte modifiable à la main
 
 ## D. Organisation du monde
-- [ ] 1 capitale, 2 grandes villes, 6 petites, 12 villages, 30 à 50 relais
-- [ ] Registre de lieux à identifiants stables
-- [ ] Atlas de progression, remis à zéro à part
+- [x] 1 capitale, 2 grandes villes, 6 petites, 12 villages, 30 à 50 relais
+- [x] Registre de lieux à identifiants stables
+- [x] Atlas de progression, remis à zéro à part
 
 ## E. Bâtiments (`?architecture-lab`)
 - [x] Matières et pièces communes
@@ -43,9 +43,9 @@ Priorité 0 : 0, B, E, F (un quartier), G, H (grappin, treuil), N. Priorité 1 :
 - [ ] Niveaux de détail
 
 ## F. Villes (`?city-lab`)
-- [ ] Un quartier très abouti de La Corolle
-- [ ] La Corolle, Les Balcons, Port-à-Sec : ossature, arrivée, collisions, jour et nuit
-- [ ] Abandonné ou réhabilité
+- [x] Un quartier très abouti de La Corolle
+- [x] La Corolle, Les Balcons, Port-à-Sec : ossature, arrivée, collisions, jour et nuit
+- [x] Abandonné ou réhabilité
 
 ## G. Relais (`?restoration-lab`)
 - [x] Quatre états, touchant architecture, sable, racines, eau, plantes, enseignes, lumières, habitants

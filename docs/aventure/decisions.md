@@ -32,3 +32,6 @@
 12. **Les épines** : seulement pour le décor, ou aussi contre des créatures.
 13. **L'escalade des rebords** : automatique, ou à la demande.
 14. **La personnalisation** : souvenirs de voyage d'abord, puis préparations réversibles sur le seul Land Cruiser (`personnalisation.md`).
+15. **Les limites du monde** : la graine tire au sort laquelle borde quel côté, sans suivre `docs/univers/regions.md`. À fixer à la main, ou à laisser au hasard.
+16. **La ville à pousser ensuite** au niveau de la rue de l'Horloge, et les lacets des Balcons, peut-être à élargir.
+17. **Les noms** de villages, relais et zones inventés pour la carte.

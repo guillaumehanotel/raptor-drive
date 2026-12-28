@@ -14,6 +14,8 @@ Le détail de chaque lot est dans sa fiche, sous [`lots/`](lots/).
 - **Le relais** (`?restoration-lab`) : quatre états, avant et après au curseur, sauvegarde et remise à zéro vérifiées.
 - **Les bâtiments** (`?architecture-lab`) : la gamme demandée, réglable. Pas de niveaux de détail : ce qui est trop loin n’est simplement plus dessiné.
 - **Les outils de Pete**, **la conduite** et **le garage** : chacun avec ses contrôles, voir leurs fiches.
+- **La carte du monde fini** (`?world-lab`) : 410 cartes notées, 12 gardées, 3 recommandées, visite en 3D. Le branchement sur le terrain du jeu n’a pas été essayé, et l’eau n’est qu’un dessin.
+- **Les trois villes** (`?city-lab`) : la rue de l’Horloge est le quartier abouti ; de 1,2 à 2,5 millions de triangles selon la vue.
 - **Mode Libre** : les mondes des générations 1 à 5 sont identiques à ceux de `main`, au bit près.
 
 ### Limites communes
