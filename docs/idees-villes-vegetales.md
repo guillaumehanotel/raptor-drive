@@ -47,3 +47,19 @@ Au premier passage, le sable monte à mi-hauteur des pompes. Derrière elles, un
 Après la livraison d’un raccord, un collier rouge apparaît sur la conduite. Un filet d’eau rejoint le fournil. Au passage suivant, quelques pousses dessinent le trajet de l’eau, le boulanger a rallumé son four et un poireau répare le store. Le reste du désert reste sec.
 
 **Premier essai en jeu.** Reprendre exactement le même trajet en plein jour avant et après la réparation. Si le joueur remarque le changement depuis la route, sans texte ni changement d’éclairage, le décor raconte déjà ce que sa livraison a permis.
+
+## Six vues d’ambiance (28 décembre 2026)
+
+Images générées par IA, comme les planches précédentes.
+
+![La Corolle depuis la route, station-service à droite et conduite bleue qui mène à la ville](villes-vegetales/la-corolle-arrivee.png)
+
+![La Corolle vue du ciel, l’aqueduc en anneau autour du centre et les faubourgs mêlés aux champs](villes-vegetales/la-corolle-vue-aerienne.png)
+
+![La Corolle, Pete devant la boulangerie du champignon, le canal et le château d’eau au fond](villes-vegetales/la-corolle-boulangerie.png)
+
+![Faubourg de La Corolle sous l’aqueduc, garage de la citrouille, caravane et potager autour d’une jarre](villes-vegetales/la-corolle-faubourg.png)
+
+![Les Balcons, route en corniche, nacelle au-dessus du canyon et aqueduc habité](villes-vegetales/les-balcons-arrivee.png)
+
+![Port-à-Sec au crépuscule, marché sous la coque d’un cargo, grues et phare](villes-vegetales/port-a-sec-soir.png)
