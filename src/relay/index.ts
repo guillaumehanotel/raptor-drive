@@ -9,7 +9,7 @@ import type { Person } from '../folk/crowd';
 import type { Arena, Part, Renewal } from '../labs/contract';
 import { Memory, onCue, Teller, type PersonId } from '../lore';
 import { smoothstep } from '../noise';
-import { Folk, type Materials } from './folk';
+import { Wilted } from './wilted';
 import { CANAL, DEEP, PLACE, RADIUS, ROOF, world, type Site } from './site';
 import { Village } from './village';
 import { Stream } from './water';
@@ -34,6 +34,8 @@ export interface RelayOptions {
   /** The starter is in the vehicle from the beginning. */
   jar?: boolean;
   onChange?(state: Renewal): void;
+  /** z of the middle of the real road, at x, in the frame of the relay. */
+  lane?(x: number): number;
   /** No longer of use: its walls are sculpted beforehand (src/relay/models.ts). */
   walls?: Built;
 }
@@ -53,7 +55,11 @@ const KEPT = new Set(['water_wait', 'water_hint', 'water_back', 'baker_wakes', '
 /** What has been done, for those who live here. */
 const DELIVERED: ReadonlySet<string> = new Set(['first-delivery']);
 /** s without water before Dédé remembers something. */
-const PATIENCE = 30;
+const PATIENCE = 14;
+/** Size of the one with the bucket. */
+const TALL = 0.88;
+/** s after the last repair: what is heard in the pipe, from the pump to the canal. */
+const KNOCKS = [0.8, 1.5, 2.1, 2.6, 3.0];
 const SAND = new THREE.Color(0xc99a63), SMOKE = new THREE.Color(0.85, 0.82, 0.78);
 
 /** Something Pete talks about once the player has really looked at it. `far`: m; `on`: what looks at it is worth a word now. */
@@ -73,7 +79,7 @@ export class Relay implements Part {
   /** Lamps, 0..1. */
   power = 0;
   private drawnSand = 1;
-  private readonly materials: Materials;
+  private readonly materials: { wall: THREE.Material; plant: THREE.Material };
   /** Everything sculpted, and those who live there. */
   readonly village: Village;
   private readonly sights: Sight[] = [];
@@ -82,7 +88,7 @@ export class Relay implements Part {
   private readonly tankHitch: Hitch;
   /** Rad, of the wheel on the roof. */
   private turned = 0;
-  private readonly bucket: Folk;
+  private readonly bucket: Wilted;
   private readonly spots: Record<'pump' | 'valve' | 'crates' | 'break' | 'sill' | 'hook' | 'tank' | 'spring', THREE.Vector3>;
   private readonly said = new Set<string>();
   readonly memory: Memory;
@@ -106,9 +112,9 @@ export class Relay implements Part {
     this.objective = options.objective ?? new Objective(arena);
     const spot = (p: readonly number[], y = 0) => world(site, p, y);
     this.spots = { pump: spot([PLACE.pump[0], PLACE.pump[1] + 1.1], 0.9), valve: spot(PLACE.valve, ROOF + 1), crates: spot(PLACE.crates, 0.7), break: spot(PLACE.break, 0.5), sill: this.bakery(-0.9, 0.55, 0.6), hook: spot([PLACE.hook[0], PLACE.hook[1] + 0.25], ROOF + 1.22), tank: spot(PLACE.fallen, 1), spring: spot(CANAL[0], -0.3) };
-    mood.uniforms.uSpring.value.set(this.spots.pump.x, this.spots.pump.z, 70);
+    mood.uniforms.uSpring.value.set(this.spots.spring.x, this.spots.spring.z, 55);
 
-    this.village = new Village(mood, arena.world, site, (x, z) => arena.terrain.height(x, z));
+    this.village = new Village(mood, arena.world, site, (x, z) => arena.terrain.height(x, z), options.lane);
     arena.scene.add(this.village.group);
 
     // The fallen tank: heavy, and it slides more than it rolls.
@@ -124,7 +130,7 @@ export class Relay implements Part {
     arena.scene.add(this.stream.mesh);
 
     this.jarAt.copy(this.bakery(-0.9, 0.24, 1.1));
-    this.bucket = new Folk('bucket', mood, this.materials, 1.5);
+    this.bucket = new Wilted(mood, this.materials);
     arena.scene.add(this.bucket.group);
     const { spots } = this, dry = () => !this.work.water, look = (cue: string, at: THREE.Vector3, far: number, on = dry) => { this.sights.push({ cue, at, far, on, seen: 0 }); };
     look('tank_found', spot([PLACE.fallen[0], PLACE.fallen[1]], 0.9), 17, () => dry() && !this.work.tank);
@@ -142,7 +148,7 @@ export class Relay implements Part {
 
   /** Fetches the place, then works out the light under its roofs, on another thread. */
   async bake(): Promise<void> {
-    await this.village.load();
+    await Promise.all([this.village.load(), this.bucket.load()]);
     if (!this.village.loaded) return;
     this.dress(true);
     await this.village.light();
@@ -267,7 +273,7 @@ export class Relay implements Part {
   }
 
   /** The one with the bucket starts again from the tap. */
-  private seat(): void { const { bucket } = this, { site } = this.options; bucket.reach = 0.25; bucket.group.visible = !this.work.water; bucket.group.scale.setScalar(1.5); bucket.put(world(site, [-0.6, 7.2]), site.heading); }
+  private seat(): void { const { bucket } = this, { site } = this.options; bucket.group.visible = !this.work.water; bucket.group.scale.setScalar(TALL); bucket.put(world(site, [-2.6, 5.8]), site.heading); }
 
   /** Which parts are there. */
   private dress(now = false): void {
@@ -343,16 +349,24 @@ export class Relay implements Part {
     if (this.turning > 0) { this.turning = Math.max(0, this.turning - dt * 0.7); this.turned = 5 * smoothstep(1, 0, this.turning); }
     this.village.move({ tank: { at: t, turn: r }, wheel: { at: spots.valve, turn: this.turned }, jar: work.jar === 2 ? this.jarAt : null });
 
-    // The water: three hiccups of mud, a silence, then the thread.
+    // The water: knocks that run along the pipe from the pump to the canal, two hiccups of mud, a silence, then the thread. It waits for whoever stands at the end of it.
     if (this.flood >= 0) {
       const before = this.flood;
       this.flood += dt;
-      for (const beat of [2.4, 3.3, 4.6]) if (before < beat && this.flood >= beat) {
-        sound.play('puddle-1', spots.spring, 0.9, 30, 0.7 + beat * 0.05);
-        for (let k = 0; k < 5; k++) spray.puff(this.spare.copy(spots.spring), new THREE.Vector3(Math.cos(site.heading) * (1.5 + k * 0.4), 1.2, -Math.sin(site.heading) * (1.5 + k * 0.4)), SAND, 0.3, 0.8, 1, 0.8, 4);
+      const now = (beat: number) => before < beat && this.flood >= beat;
+      KNOCKS.forEach((beat, k) => {
+        if (!now(beat)) return;
+        this.spare.lerpVectors(spots.pump, spots.spring, k / (KNOCKS.length - 1)); this.spare.y = site.at.y + 0.7;
+        sound.play('thud', this.spare, 0.65 + 0.1 * k, 30, 1.5 - 0.14 * k);
+        for (let n = 0; n < 4; n++) spray.puff(this.spare, this.push.set((n - 1.5) * 0.5, 0.7, (n % 2) - 0.5), SAND, 0.16, 0.6, 0.7, 0.55, 3);
+      });
+      for (const beat of [3.5, 4.2]) if (now(beat)) {
+        sound.play('puddle-1', spots.spring, 0.9, 30, 0.6 + beat * 0.06);
+        for (let k = 0; k < 5; k++) spray.puff(this.spare.copy(spots.spring), this.push.set(Math.cos(site.heading) * (1.5 + k * 0.4), 1.2, -Math.sin(site.heading) * (1.5 + k * 0.4)), SAND, 0.3, 0.8, 1, 0.8, 4);
       }
-      if (this.options.foot && before < PATIENCE && this.flood >= PATIENCE) { this.tell('water_hint'); this.guide(); }
-      if (this.flood > 6 && (!this.options.foot || this.wading())) { this.flood = -1; work.water = true; stream.front.value = 0; this.memory.teller.hush(); this.tell('water_back'); this.keep(); this.guide(); sound.play('puddle-2', spots.spring, 1, 40, 0.8); }
+      if (this.options.foot && now(PATIENCE)) { this.tell('water_hint'); this.guide(); }
+      this.stood = !this.options.foot || this.wading() ? this.stood + dt : 0;
+      if (this.flood > 5.6 && this.stood > 1.1) { this.flood = -1; this.stood = 0; work.water = true; stream.front.value = 0; this.memory.teller.hush(); this.tell('water_back'); this.keep(); this.guide(); sound.play('puddle-2', spots.spring, 1, 40, 0.8); }
     }
     if (stream.front.value >= 0 && stream.front.value < stream.long + 60) {
       const before = stream.front.value, now = stream.front.value = before + dt * FLOW * (before > stream.long ? 4 : 1), passed = (m: number) => before < m && now >= m;
@@ -406,14 +420,15 @@ export class Relay implements Part {
     const { bucket, options: { site }, arena } = this;
     if (bucket.group.visible) {
       // To the tap, to the dead tree, and back, for eleven years.
-      const clock = this.mood.uniforms.uClock.value, lap = (clock * 0.045) % 1, there = lap < 0.5 ? smoothstep(0.06, 0.46, lap) : 1 - smoothstep(0.56, 0.96, lap);
-      const x = -0.6 + 6.3 * there, z = 7.2 - 15.4 * there, wave = Math.sin(there * Math.PI) * 1.2;
+      const clock = this.mood.uniforms.uClock.value, lap = (clock * 0.03) % 1, there = lap < 0.5 ? smoothstep(0.06, 0.46, lap) : 1 - smoothstep(0.56, 0.96, lap);
+      const x = -0.6 + 6.3 * there, z = 5.8 - 14 * there, wave = Math.sin(there * Math.PI) * 1.2;
       world(site, [x + wave - 2, z], 0, this.probe);
       this.probe.y = arena.terrain.height(this.probe.x, this.probe.z);
       const heading = site.heading + (lap < 0.5 ? Math.PI - 0.4 : -0.4), turned = Math.atan2(Math.sin(heading - bucket.group.rotation.y), Math.cos(heading - bucket.group.rotation.y));
       bucket.group.position.copy(this.probe);
       bucket.group.rotation.y += turned * Math.min(1, dt * 3);
-      if (this.work.water && this.stream.front.value > 16) { bucket.group.scale.multiplyScalar(Math.exp(-dt * 1.4)); if (bucket.group.scale.x < 0.18) bucket.group.visible = false; }
+      // It sits down in the grass, and is grass.
+      if (this.work.water && this.stream.front.value > 16) { const { scale } = bucket.group; scale.y *= Math.exp(-dt * 0.9); scale.x = scale.z = TALL * (1 + 0.25 * (1 - scale.y / TALL)); if (scale.y < 0.1) bucket.group.visible = false; }
     }
     if (bucket.group.visible) bucket.update(dt);
     if (this.waved && (this.waved.left -= dt) < 0) { this.waved.one.act = this.waved.before; this.waved = null; }
@@ -423,6 +438,9 @@ export class Relay implements Part {
     }
   }
   private readonly up = new THREE.Vector3();
+  private readonly push = new THREE.Vector3();
+  /** s that somebody has been standing in the dry canal. */
+  private stood = 0;
 
   private drift(now = false): void {
     if (!now && Math.abs(this.drawnSand - this.sand) < STEP && !(this.sand === LOOKS[this.state].sand && this.drawnSand !== this.sand)) return;

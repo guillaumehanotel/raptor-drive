@@ -52,7 +52,7 @@ export class Stream {
           float foam = max(smoothstep(0.74, 0.9, streak) * 0.16, max(bank * 0.75 * smoothstep(0.35, 0.6, soft(vec2(vRun.x * 3.0 - uClock * 1.2, vRun.y * 2.0))), smoothstep(0.5, 0.95, fresh + 0.3 * ripple)));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.92, 0.88), foam);
           diffuseColor.a = mix(0.86, 1.0, foam);
-          vec3 facing = normalize(vec3(ripple * 0.5, 1.0, (streak - 0.5) * 0.4));
+          vec3 facing = normalize(vec3(ripple * 0.2, 1.0, (streak - 0.5) * 0.13));
           vec4 around = volumeAt(vPlace, vec3(0.0, 1.0, 0.0));`)
         .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(facing, 0.0)).xyz);')
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>

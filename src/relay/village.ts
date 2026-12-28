@@ -6,9 +6,10 @@ import type { Act } from '../folk/acts';
 import type { Person } from '../folk/crowd';
 import type { Thing, Who } from '../folk/species';
 import type { Renewal } from '../labs/contract';
-import { Ensemble, type Part } from '../quarter/ensemble';
+import { Model } from '../architecture/model';
+import { Ensemble, fetchModel, type Part } from '../quarter/ensemble';
 import { reveal, unveil, type Reveal } from './reveal';
-import { along, CANAL, CANAL_LONG, local, PLACE, world, type Site } from './site';
+import { along, CANAL, CANAL_LONG, lane, local, PLACE, RADIUS, shape, world, type Site } from './site';
 import { STAGES } from './life';
 import { RISE, STEPS, run } from './works';
 
@@ -18,7 +19,7 @@ export interface Shown { state: Renewal; roots: number; part: 0 | 1 | 2; jar: bo
 const CORNERS = [2, 9, 15, 23, 31, 39] as const;
 const FIXED: readonly (readonly [name: string, corner: number, more?: { lit?: boolean; solid?: boolean; sharp?: boolean }])[] = [
   ['pump', 0], ['towers', 0, { lit: false }], ['pipes', 0, { lit: false }], ['roots', 0, { lit: false }], ['leaf', 1], ['garage', 1], ['workshop', 1], ['pumps', 1], ['square', 1, { lit: false }], ['lanes', 2], ['bridge', 2, { lit: false }], ['bakery', 3], ['bakehouse', 3],
-  ['josette', 4], ['tall', 4], ['stairs', 5], ['low', 5], ['depot', 5], ['rocks', 5, { lit: false }], ['green', 5, { lit: false, solid: false }],
+  ['josette', 4], ['tall', 4], ['stairs', 5], ['low', 5], ['depot', 5], ['green', 5, { lit: false, solid: false }],
 ];
 type Stops = [x: number, z: number, y: number | null, face: number, act?: Act, time?: number, holds?: Thing][];
 interface Dweller { who: Who; when: (s: Shown) => boolean; stops: Stops; size?: number; pace?: number; hours?: [number, number]; bow?: number; shut?: boolean; name?: 'baker' | 'mender' | 'keeper' }
@@ -62,7 +63,7 @@ export class Village extends Ensemble {
   private age = 1e3;
   loaded = false;
   readonly people: Partial<Record<'baker' | 'mender' | 'keeper', Person[]>> = {};
-  constructor(mood: Mood, physics: RAPIER.World, readonly site: Site, private readonly land: (x: number, z: number) => number) {
+  constructor(mood: Mood, physics: RAPIER.World, readonly site: Site, private readonly land: (x: number, z: number) => number, private readonly road: (x: number) => number = lane) {
     super(mood, physics, (x, z, y) => this.level(x, z, y));
   }
   /** One corner of the place has its own lamps: everything else is that of the whole. */
@@ -86,7 +87,7 @@ export class Village extends Ensemble {
       return part;
     }, loose = { sharp: false, solid: false, lit: false };
     await Promise.all([
-      ...FIXED.map(([name, corner, more]) => set(name, corner, more)), set('canal', 0, { sharp: false, lit: false }), set('sands', 0, loose), set('frozen', 0, { lit: false, solid: false }), set('buried', 0, { lit: false }), set('clean', 0, { lit: false }),
+      ...FIXED.map(([name, corner, more]) => set(name, corner, more)), set('canal', 0, { sharp: false, lit: false }), set('rocks', 5, { lit: false, solid: false }).then((part) => this.bed(part)), this.avenue(), set('sands', 0, loose), set('frozen', 0, { lit: false, solid: false }), set('buried', 0, { lit: false }), set('clean', 0, { lit: false }),
       ...STAGES.map((_, k) => set(`life-${k}`, k, { solid: false })), ...['burst', 'mend', 'spare', 'grip-0', 'grip-1', 'grip-2', 'tank', 'wheel', 'jar'].map((name) => set(name, 0, loose)),
     ]);
     if (this.over) return;
@@ -96,6 +97,38 @@ export class Village extends Ensemble {
     this.dress(this.shown, true);
   }
   private over = false;
+  /** Rocks were sculpted for a land that goes on level: they go down with the real one. */
+  private bed(part: Part | null): void {
+    if (!part) return;
+    const { site } = this, at = new THREE.Vector3(), done = new Set<THREE.BufferAttribute>(), sink = (x: number, z: number): number => { if (Math.hypot(x, z) < RADIUS * 0.6) return 0; world(site, [x, z], 0, at); return this.land(at.x, at.z) - shape(site, at.x, at.z, site.at.y, 0); };
+    for (const mesh of part.group.children as THREE.Mesh[]) {
+      const { position } = mesh.geometry.attributes as { position: THREE.BufferAttribute }; if (done.has(position)) continue; done.add(position);
+      for (let k = 0; k < position.count; k++) position.setY(k, position.getY(k) + sink(position.getX(k), position.getZ(k)));
+      position.needsUpdate = true; mesh.geometry.computeBoundingSphere();
+    }
+    part.sharp = false; // smooth enough as they are
+    const hull = part.far.builder.hull as unknown as { position: Float32Array }; for (let k = 0; k < hull.position.length; k += 3) hull.position[k + 1] += sink(hull.position[k], hull.position[k + 2]);
+    part.far.solidify(this.world);
+  }
+  /** The avenue somebody planted, and the stones that count the drops: along the road, both ways, on the land there is. */
+  private async avenue(): Promise<void> {
+    const wild = this.corner(); this.wild = wild; // no lamp reaches them
+    const rows = async (name: string, places: readonly (readonly [x: number, z: number, yaw: number, size: number])[]): Promise<THREE.InstancedMesh[]> => {
+      const packed = await fetchModel(`relay.${name}`).catch((error) => { console.warn(name, error); return null; }); if (!packed || this.over) return [];
+      const model = new Model(packed, this.mood, wild), at = new THREE.Vector3(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), place = new THREE.Matrix4(), size = new THREE.Vector3();
+      return (model.group.children as THREE.Mesh[]).map((mesh) => {
+        const all = new THREE.InstancedMesh(mesh.geometry, mesh.material, places.length); all.customDepthMaterial = mesh.customDepthMaterial; all.castShadow = all.receiveShadow = true;
+        places.forEach(([x, z, yaw, s], k) => { world(this.site, [x, z], 0, at); at.y = this.land(at.x, at.z); all.setMatrixAt(k, place.compose(at, turn.setFromAxisAngle(up, this.site.heading + yaw), size.setScalar(s))); });
+        all.computeBoundingSphere(); this.group.add(all); return all;
+      });
+    };
+    const trees: [number, number, number, number][] = [], sides = [-1, 1] as const;
+    for (const way of sides) for (let k = 0; k < 9; k++) for (const side of sides) { const x = way * (62 + k * 13.5 + (side > 0 ? 4 : 0)), whim = Math.sin(k * 12.9 + way * 4 + side * 7.7); if (whim > 0.86 || (way > 0 && k === 3 && side < 0)) continue; trees.push([x, this.road(x) + side * (8.6 + 0.7 * whim), whim * 0.5, 0.95 + 0.2 * Math.sin(k * 5.3 + side)]); }
+    const [, leaves] = await Promise.all([rows('snag', trees), rows('leafage', trees), ...[1, 2, 3].map((n) => rows(`mile-${n}`, sides.map((way) => { const x = way * (n === 1 ? 52 : n * 62); return [x, this.road(x) - 6.1, way * Math.PI / 2 - way * 0.5, 1.15] as const; })))]);
+    this.leaves = leaves;
+  }
+  private leaves: THREE.InstancedMesh[] = [];
+  private wild: { wall: THREE.Material; plant: THREE.Material } | null = null;
   /** Stones drink as the water passes. */
   private wetten(part: Part | undefined): void {
     if (!part) return;
@@ -127,6 +160,7 @@ export class Village extends Ensemble {
     this.shown = to;
     if (!this.loaded) return;
     const on = (name: string, yes: boolean) => { const part = this.named.get(name); if (!part || part.group.visible === yes && part.group.userData.set) return; part.group.visible = yes; part.group.userData.set = true; if (['buried', 'clean'].includes(name)) { if (yes) part.far.solidify(this.world); else part.far.soften(this.world); } };
+    for (const one of this.leaves) one.visible = to.state > 1;
     for (let k = 0; k < 3; k++) on(`grip-${k}`, to.roots > k);
     on('burst', to.part < 2); on('mend', to.part === 2); on('spare', to.part === 0); on('green', to.state > 1); on('sands', to.state < 3); on('frozen', to.state < 2); on('buried', to.state < 3); on('clean', to.state === 3);
     STAGES.forEach((_, k) => { const part = this.named.get(`life-${k}`); if (part && to.state < 3) { part.group.visible = false; const own = this.dressed.get(part)!; own.tool = null; own.painted = -1; } });
@@ -183,5 +217,5 @@ export class Village extends Ensemble {
       this.folk.push(person); if (name) (this.people[name] ??= []).push(person);
     }
   }
-  dispose(): void { this.over = true; for (const { wall, plant } of this.corners) { wall.dispose(); plant.dispose(); } super.dispose(); }
+  dispose(): void { this.over = true; this.wild?.wall.dispose(); this.wild?.plant.dispose(); for (const { wall, plant } of this.corners) { wall.dispose(); plant.dispose(); } super.dispose(); }
 }

@@ -94,7 +94,7 @@ export class Story implements Part {
       if (to < 110) this.go('relay');
       return;
     }
-    if (step === 'relay') { if (relay.state === 3) { this.wait += dt; if (this.wait > 26) { this.wait = 0; this.go('after'); } } return; }
+    if (step === 'relay') { if (relay.state === 3) { this.wait += dt; if (this.wait > 15) { this.wait = 0; this.go('after'); } } return; }
     if (step === 'after') {
       if (hero.out) return;
       this.tell('dede_after'); this.tell('dede_next');

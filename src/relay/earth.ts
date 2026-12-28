@@ -7,7 +7,7 @@ import { shape, type Site } from './site';
 /** What lies on the land of the relay, always from the height of the land under it. The dry land has its drifts; the other one was swept. */
 const HERE: Site = { at: { x: 0, y: 0, z: 0 } as Site['at'], heading: 0 };
 export type Land = (x: number, z: number) => number;
-export const swept: Land = (x, z) => shape(HERE, x, z, 0, 0), dusty: Land = (x, z) => shape(HERE, x, z, 0, 1);
+export const swept: Land = (x, z) => shape(HERE, x, z, 0, 0), dusty: Land = (x, z) => shape(HERE, x, z, 0, 1, false);
 export const EARTH = 0xc99a63, RED_ROCK = 0xbd6f49, PALE = [0xd3b083, 0xc79c6c, 0xb98658, 0xc9a67a] as const;
 const sand = (color = EARTH): Look => ({ color, kind: 'sand', wear: 0, ghost: true });
 const soft = (t: number) => t * t * (3 - 2 * t);

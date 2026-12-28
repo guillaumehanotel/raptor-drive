@@ -7,7 +7,7 @@ import { bench } from '../quarter/parts-b';
 import { suitcase } from '../quarter/parts-d';
 import { agave, bank, brush, dusty, lowWall, pebble, seated, skirt, straw, swept } from './earth';
 import { into } from './hamlet';
-import { PLACE } from './site';
+import { PLACE, BANKS, HEAPS } from './site';
 import { iron, oak, paint, skinAt } from './station';
 import { write } from './letters';
 import { drop, root } from './works';
@@ -92,11 +92,8 @@ export function rocks(b: Builder): void {
 
 /** What sits against the walls: banks of sand, that go when the place is swept. */
 export function sands(b: Builder): void {
-  for (const [x, z, yaw, w, d, h] of [
-    [-13.2, -2.2, 0, 4.4, 2.6, 1.05], [-4.4, -2.2, 0, 2.2, 1.3, 0.42], [-16.9, -6.2, -1.57, 3.6, 2.2, 1.2], [-2.75, -5.2, 1.57, 5.4, 3.0, 1.5], [-12.5, 2.0, 0, 3.2, 1.6, 0.55], [1.2, -11.7, -0.1, 5.2, 2.6, 1.0], [-3.9, -13.3, -0.1, 2.6, 2, 0.9],
-    [16.2, -3.6, -0.14, 3.2, 2.6, 1.15], [22.6, -4.5, -0.14, 5.0, 2.3, 0.62], [25.4, -5.0, -0.14, 3.2, 2.4, 1.3], [-24.3, -7.0, 0.5, 4.6, 2.4, 1.05], [18.6, -17.3, -0.35, 4.8, 2.6, 1.15], [-10.6, -16.4, 0.12, 6.2, 2.4, 0.95], [28.4, -0.4, -0.5, 4.2, 2.0, 0.6], [13.4, 14.9, 0, 3.0, 1.9, 0.62], [8.4, 3.55, 0.35, 1.9, 1.3, 0.42],
-  ] as const) bank(b, x, z, yaw, w, d, h, { land: dusty });
-  for (const [x, z, yaw, w, d, h] of [[-2.4, 3.7, 0.25, 4.6, 3.2, 0.62], [4.2, 3.4, -0.2, 4.2, 2.9, 0.55], [1.6, 7.0, 0.1, 6, 2.6, 0.42], [6.5, -9.0, 0.3, 4.6, 4.2, 0.75], [-19.8, 1.2, 0.1, 4, 3, 0.6], [14.6, 6.8, -0.2, 7, 2.8, 0.5]] as const) bank(b, x, z - d / 2, yaw, w, d, h, { crest: 0.6, land: dusty });
+  for (const [x, z, yaw, w, d, h] of BANKS) bank(b, x, z, yaw, w, d, h, { land: dusty });
+  for (const [x, z, yaw, w, d, h] of HEAPS) bank(b, x, z - d / 2, yaw, w, d, h, { crest: 0.6, land: dusty });
   for (const [x, z, r] of [[-20.4, 7.4, 1.6], [-17, 7.4, 1.9], [1.4, -4.6, 0.9]] as const) skirt(b, x, z, r, 0.32, 0.9, dusty);
 }
 /** The gestures that stopped: a chair on its side, a game not finished, clothes gone stiff, boards. */

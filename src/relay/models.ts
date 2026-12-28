@@ -4,7 +4,9 @@ import { bakehouse, bakery, boarded, stale, storeAwning } from './bakery';
 import { depot, josette, lowHouse, spare, stairHouse, tallHouse } from './hamlet';
 import { green, STAGES } from './life';
 import { PLACE } from './site';
+import { butte, leafage, mile, snag } from './road';
 import { canopy, garage, pumps, workshop } from './station';
+import { body, carrying, leg } from './straw';
 import { burst, canal, coupling, fallen, footbridge, greatRoots, grip, hook, jar, pipes, pump, towers, wheel } from './works';
 import { frozen, lanes, PICKUP, pickup, rocks, sands, square } from './yard';
 
@@ -19,5 +21,7 @@ export const MODELS: Record<string, () => Promise<Source>> = {
   'relay.canal': one(canal), 'relay.bridge': both(footbridge), 'relay.towers': both(towers), 'relay.pipes': both((b) => { pipes(b); hook(b); }), 'relay.pump': both(pump), 'relay.roots': both(greatRoots),
   'relay.sands': one(sands), 'relay.frozen': both((b) => { frozen(b); shop((s) => { stale(s); boarded(s); storeAwning(s, true); })(b); }), 'relay.buried': both(car('buried')), 'relay.clean': both(car('clean')), 'relay.green': both(green),
   ...Object.fromEntries(STAGES.map(({ draw }, k) => [`relay.life-${k}`, both(draw)])), ...Object.fromEntries([0, 1, 2].map((k) => [`relay.grip-${k}`, one((b) => grip(b, k))])),
+  'relay.snag': one(snag), 'relay.leafage': one(leafage), 'relay.butte': one(butte), ...Object.fromEntries([1, 2, 3].map((n) => [`relay.mile-${n}`, one((b) => mile(b, n))])),
+  'relay.wilted': one(body), 'relay.wilted-leg': one(leg), 'relay.wilted-arm': one(carrying),
   'relay.burst': one(burst), 'relay.spare': one(spare), 'relay.mend': one((b) => b.at([PLACE.break[0], 0.42, PLACE.break[1]], 0, () => coupling(b))), 'relay.tank': one(fallen), 'relay.wheel': one(wheel), 'relay.jar': one(jar),
 };
