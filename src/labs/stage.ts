@@ -210,7 +210,11 @@ export class Stage implements Arena {
   add(part: Part): void { this.parts.add(part); }
   remove(part: Part): void { if (this.parts.delete(part)) part.dispose?.(); }
 
-  run(): void { this.last = performance.now(); this.renderer.setAnimationLoop((now) => this.frame(now)); }
+  /** Starts once the card has compiled every paint of the scene, away from the page: asked for by the first image, it would freeze it for seconds. */
+  run(): void {
+    const start = () => { this.last = performance.now(); this.renderer.setAnimationLoop((now) => this.frame(now)); };
+    void this.renderer.compileAsync(this.scene, this.camera).then(start, start);
+  }
 
   /** So many steps at once, without a picture: for the tests. */
   advance(seconds: number): void { for (let t = 0; t < seconds; t += FIXED_DT) this.tick(); }
