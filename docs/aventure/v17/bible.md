@@ -187,9 +187,9 @@ Image de 1080 lignes, caméra à 60°.
 11. **Contrôler** à 9 h, 15 h, 20 h, à 5 m et à 50 m, avec `tools/art/stats.mjs`, puis les yeux à côté de l’illustration.
 
 ## 13. La rue de l’Horloge
-Les Pétales, de la Ceinture (s = 0, au nord) vers la tour (s = 222 m, au sud). **Vingt bâtiments sur les 122 premiers mètres**, puis *la Montée* : murs de soutènement, escaliers d’eau et trois jardins, sans maison, pour que la tour respire. À gauche (est), façades au soleil l’après-midi ; à droite (ouest), le matin. Le canal, 3,5 m, longe le côté droit et descend vers l’arche en quatre chutes de 60 cm. La rue entière monte de 7 m.
+Les Pétales, de la Ceinture (s = 0, au nord) vers la tour (s = 227 m, au sud). **Vingt bâtiments sur les 122 premiers mètres**, puis *la Montée* : murs de soutènement, escaliers d’eau et trois jardins, sans maison, pour que la tour respire. À gauche (est), façades au soleil l’après-midi ; à droite (ouest), le matin. Le canal, 3,5 m, longe le côté droit et descend vers l’arche en quatre chutes de 60 cm. La rue entière monte de 7 m.
 **Largeurs** : porche 7 m, puis 12 (garage), 8 (sous les toiles, canal couvert de tôles qui font *toc-toc*), 11 (boulangerie), 8, placette 36 × 30 m, 9, puis 14 à la Montée.
-**Regard** : à s = 0 l’arche cache la tour ; à 22 les toiles la masquent ; à 32 elle sort d’un coup au-dessus de la serre, c’est l’illustration ; à 58 le Quatre-Étages la coupe en deux ; à 122 elle est entière.
+**Regard** : à s = 0 l’arche cache la tour ; à 22 les toiles la masquent ; à 32 elle sort d’un coup au-dessus de la serre, c’est l’illustration ; à 80 l’hôtel la coupe en deux ; à 122 elle est entière. La courbe actuelle (`STREET_WAY`) la garde à droite de l’axe jusqu’à 120 : **le côté droit reste sous 4,5 m avant la placette**, la hauteur est à gauche.
 
 | s (m) | Bâtiment, structure | Peinture | Qui, quoi | L’histoire, et ce qu’y fait une plante |
 |---|---|---|---|---|
