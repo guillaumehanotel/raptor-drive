@@ -255,8 +255,12 @@ export function splash(b: Builder): void {
 }
 /** What the mouth of the tender holds. */
 export function pool(b: Builder): void { b.at([0, 0, 0], 0, () => b.lathe([[0.415, -0.02], [0.41, 0], [0, 0]], 24, { color: 0x3fb8bd, kind: 'water', ghost: true })); }
-/** One of the moulds of the Company: a foot, its toes toward +z. */
-export function mould(b: Builder): void { b.at([0, 0, 0], Math.PI, () => footprint(b, 1, 0.4), -Math.PI / 2); }
+/** One of the moulds of the Company: the form of a foot of five roots, its toes toward +z, a peg on it to hold it by. */
+export function mould(b: Builder): void {
+  const toes = [-0.62, -0.3, 0, 0.3, 0.62].map((a, k) => { const long = 0.4 - 0.05 * Math.abs(k - 2); return capsule([0, 0.05, -0.06], [Math.sin(a) * long, 0.035, -0.06 + Math.cos(a) * long], 0.062, 0.036); });
+  b.clay(fuse(0.022, ellipsoid(0.115, 0.08, 0.15).at(0, 0.05, -0.1), ...toes), (_x, y) => ({ color: y > 0.075 ? 0xf0c9a4 : y > 0.03 ? 0xdf9f74 : 0xa9603c, kind: 'terracotta', ghost: true }), { cell: 0.024, error: 0.003, floor: 0 });
+  b.at([0, 0.11, -0.12], 0, () => b.lathe([[0.03, 0], [0.024, 0.05], [0.045, 0.075], [0.035, 0.1], [0, 0.105]], 12, wood(0x7a4c2e, 0.2)));
+}
 /** What eleven years of shade let grow between two sleepers. */
 export function shade(b: Builder): void {
   b.reseed(63);

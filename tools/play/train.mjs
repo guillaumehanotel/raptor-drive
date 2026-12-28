@@ -155,7 +155,7 @@ const STEPS = [
     await picture('inside');
     const [x, , z] = (await read()).bags[5]; await inCar(4, -0.1, -2); for (let n = 0; n < 4; n++) { await walk(x, z, { near: 1.05, limit: 1500 }).catch(() => {}); await wait(300); if ((await read()).act.includes('Ouvrir la caisse')) break; await inCar(4, -0.2, [-2.2, -0.2][n % 2], { near: 0.4 }); }
     await act('Ouvrir la caisse', { hold: 1100 });
-    need(await until((n) => n.moulds, 1500), 'la caisse reste fermée'); await wait(2400); await picture('moulds');
+    need(await until((n) => n.moulds, 1500), 'la caisse reste fermée'); await wait(1900); await picture('moulds'); need(await until((n) => !n.shot, 7000), 'l’image ne revient pas à Pete');
   } },
   { name: 'water', at: { car: [4, 0, 1], memory: { ...CLEAR, upright: true, moulds: true } }, async run() {
     await inCar(4, 0, 4.2); await inCar(4, 0, 6.2); await inCar(3, 0, -4.4); await picture('lunch'); await inCar(3, 0, 6.2); await inCar(2, 0, -4.4); await picture('garden'); await inCar(2, 0, 6.2);
