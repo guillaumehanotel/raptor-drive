@@ -104,7 +104,7 @@ let STEPS = [
       await set({ KeyE: true }); need(await until((n) => n.coil > 0, 14000), 'la racine tient encore'); await set({ KeyE: false }); await door('out');
       await walk(9.8, 11, { near: 1.2 }); await walk(10.6, 4.4, { near: 0.8 });
     } else {
-      await walk(5.6, 13.4, { near: 0.9 }); await walk(11.4, 16.6, { near: 1.2 }); await walk(14.2, 14, { near: 1 }); await walk(13.8, 11, { near: 0.7 }); await picture('root'); await act('Donner sa part', { hold: 2500 });
+      await walk(5.6, 13.4, { near: 0.9 }); await walk(12.4, 17.2, { near: 0.9 }); await walk(14.4, 14, { near: 0.9 }); await walk(13.8, 11, { near: 0.7 }); await picture('root'); await act('Donner sa part', { hold: 2500 });
       need(await until((n) => n.shared, 1500), 'la vasque ne se remplit pas'); await aim([14, 0.6, 2.2]); await wait(1500); await picture('coil');
     }
     need(await until((n) => n.coil >= 1, 7000), 'la racine ne lâche pas');
@@ -157,6 +157,7 @@ const CLUMSY = [
     await drive(12.8, 34, { near: 3 }); await picture('pipe-1'); await drive(12.2, 14.5, { near: 1.6, limit: 6000 }).catch(() => {}); await picture('pipe-2'); await set({ KeyW: true }); let worst = 0, still = Date.now(); await until(() => false, 9000, async (n) => { if (n.speed > 0.6) still = Date.now(); worst = Math.max(worst, n.y > 0.32 ? Date.now() - still : 0); }); await free(); await picture('pipe-3'); console.log('astride at most', worst, 'ms', (await read()).truck);
     await set({ KeyS: true }); need(await until((n) => n.speed > 2, 5000), 'le camion est planté sur le tuyau'); await free();
   } },
+  { name: 'hop', at: { put: [9.4, 12, 1.5], memory: { met: true } }, async run() { await walk(13.6, 12, { near: 0.7, hop: true, limit: 7000, what: 'sauter le tuyau' }); await walk(13.7, 10.9, { near: 0.8 }); await act('Donner sa part', { hold: 2400 }); need(await until((n) => n.shared, 1500), 'la part n’est pas donnée'); } },
   { name: 'valve', at: { put: [9, 9, 2], memory: { met: true } }, async run() { // the tap of the house first: nothing can come
     await walk(10.6, 4.4, { near: 0.7 }); await picture('valve-0'); await act('Ouvrir l’eau du bistrot', { hold: 2200 }); await picture('valve-1'); let n = await read(); need(!n.water, 'l’eau vient alors que la racine serre'); console.log('goal', n.goal, 'said', n.said, 'act', n.act); await wait(1500);
     await walk(10.2, 9.6, { near: 0.9 }); await walk(9.8, 16.6, { near: 1 }); await walk(14.2, 14.5, { near: 0.9 }); await walk(13.8, 11, { near: 0.7 }); await picture('valve-2'); await act('Donner sa part', { hold: 700 }); await wait(500); await act('Donner sa part', { hold: 1600 }); need(await until((m) => m.shared, 1500), 'la part n’est pas donnée'); await aim([12.2, 0.8, 1.2], 1500);
