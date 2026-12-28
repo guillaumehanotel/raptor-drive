@@ -28,10 +28,10 @@ const box = (b: Builder, colors: readonly number[], w = 0.62) => crate(b, w, 0.4
 export function wares(b: Builder): void {
   // The rill in the middle, where the water of the old ones went from door to door. It has been dry since the cut: sand, and what the wind sowed.
   const rill = (from: number, to: number, off: number) => new Path(Array.from({ length: Math.ceil((to - from) * 2) + 1 }, (_, k, all = Math.ceil((to - from) * 2)) => { const s = from + ((to - from) * k) / all; return spot(s, off + 0.18 * Math.sin(s * 0.17), streetLevel(s) - 0.085); }));
-  for (const [from, to] of [[32.5, 60.4], [61.4, 98.6], [99.8, 122]]) {
-    for (const side of [-1, 1]) kerb(b, rill(from, to, 1.55 + side * 0.24), { wide: 0.26, h: 0.145, each: 0.62, look: { ...STONE, color: 0xcfa878, wear: 0.2, ghost: true } });
+  for (const [from, to] of [[2, 28.6], [30.5, 60.4], [61.4, 98.6], [99.8, 121.4]]) {
+    for (const side of [-1, 1]) kerb(b, rill(from, to, 1.55 + side * 0.23), { wide: 0.18, h: 0.112, each: 0.5, look: { ...STONE, color: 0xa3745c, wear: 0.3, ghost: true } });
     const long = Math.ceil((to - from) * 1.6); // its bed: sand that the wind brought
-    b.sheet((u, v) => { const s = from + (to - from) * v; return spot(s, 1.55 + 0.18 * Math.sin(s * 0.17) + (0.5 - u) * 0.36, streetLevel(s) + 0.012 + 0.012 * Math.sin(s * 5.3) + 0.022 * Math.abs(u - 0.5)); }, 3, long, 0.01, { color: 0xd3a468, kind: 'sand', ghost: true });
+    b.sheet((u, v) => { const s = from + (to - from) * v; return spot(s, 1.55 + 0.18 * Math.sin(s * 0.17) + (0.5 - u) * 0.36, streetLevel(s) + 0.006 + 0.012 * Math.sin(s * 5.3) + 0.022 * Math.abs(u - 0.5)); }, 3, long, 0.01, { color: 0xa97c55, kind: 'sand', ghost: true });
     for (let s = from + 0.6; s < to; s += b.between(0.5, 1.6)) on(b, s, 1.55 + 0.18 * Math.sin(s * 0.17) + b.between(-0.06, 0.06), () => { if (b.random() < 0.3) foliage(b, [{ at: [0, 0.05, 0], r: b.between(0.07, 0.13) }], { leaf: 0.09, flower: 0.25 }); else for (let k = 0; k < 7; k++) b.blade([b.between(-0.05, 0.05), 0, b.between(-0.12, 0.12)], b.random() * 6.28, b.between(0.7, 1.3), b.between(0.09, 0.2), 0.022, 0.6, 0x7c7f3a, 0xb5a653, 2); });
   }
 

@@ -253,6 +253,7 @@ export class Daylight {
     SKY.uStarlight.value = render.nightSky ? (look.sky.stars ?? 0) * THREE.MathUtils.smoothstep(-elevation, 4, 13) * (1 - this.gone) : 0;
     SKY.uCirrus.value = look.sky.cirrus * here.cirrus;
     SKY.uRanges.value.set(here.ranges[0], here.ranges[1], render.ranges ? look.sky.ranges : 0, 0);
+    SKY.uRangeStone.value.fromArray(look.sky.stone ?? [1, 1, 1]);
     // Heaps of cloud: their sunny side takes the light of the hour, their base the colour of the sky they hide.
     // (Only while the sun is up: by night its colour is still that of the last ember, and nothing lights them.)
     CLOUDS.uCloudLit.value.copy(now.cloudNear).lerp(now.light, 0.25 * Math.min(1, now.sun / 2)).multiplyScalar(1.06);
@@ -278,6 +279,7 @@ export class Daylight {
     if (Math.abs(elevation - this.reflected) < precision && !changed && !(this.moved > 0.12 && this.waited > REDRAWN)) return;
     this.reflected = elevation;
     this.moved = this.waited = 0;
-    this.scene.environment = this.environment.draw(now.bounce, ambient.tint, this.sand);
+    const late = ambient.dusk ? THREE.MathUtils.smoothstep(elevation, 2, 14) : 1, tint = ambient.tint.map((v, k) => THREE.MathUtils.lerp(ambient.dusk?.[k] ?? v, v, late)) as Tint;
+    this.scene.environment = this.environment.draw(now.bounce, tint, this.sand);
   }
 }

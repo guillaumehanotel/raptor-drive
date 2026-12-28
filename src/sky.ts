@@ -31,6 +31,7 @@ export const SKY = {
   uScorch: { value: 0 }, // rising heat over the far ranges
   uCirrus: { value: 1 }, // strength of the high clouds
   uRanges: { value: new THREE.Vector4() }, // the far ranges on the horizon. x: how high they stand, y: how level their tops are, z: how strong
+  uRangeStone: { value: new THREE.Vector3(1, 1, 1) },
   uGrade: GRADE.uGrade, // read in the lab only
   ...CLOUDS,
 };
@@ -205,6 +206,7 @@ export function createSky(mask: THREE.Texture | null, uniforms: typeof SKY = SKY
         ${STARS_GLSL}
         ${render.clouds ? CUMULUS_GLSL : ''}
         uniform vec4 uRanges;
+        uniform vec3 uRangeStone;
         // The far ranges, too far to ever be reached: a line of crests around the horizon, the same after a full turn.
         float notch(float cell, float cells, float seed) { return fract(sin(mod(cell, cells) * 12.9898 + seed) * 43758.5453); }
         float around(float turn, float cells, float seed) {
@@ -248,7 +250,7 @@ export function createSky(mask: THREE.Texture | null, uniforms: typeof SKY = SKY
           if (uRanges.z > 0.0 && d.y < uRanges.x && d.y > -0.004) {
             float turn = atan(d.z, d.x) * 0.15915494 + 0.5;
             float foot = smoothstep(-0.001, 0.003 + 0.12 * uRanges.x, d.y) * uRanges.z;
-            vec3 air = horizon(d), stone = mix(uMiddle, uZenith, 0.25) * (0.86 - 0.3 * uLow);
+            vec3 air = horizon(d), stone = mix(uMiddle, uZenith, 0.25) * (0.86 - 0.3 * uLow) * uRangeStone;
             // Heat rising above hot flats. Confined to a strip over the horizon, never across the road.
             float line = d.y;
             if (uScorch > 0.0 && d.y < 0.035) {

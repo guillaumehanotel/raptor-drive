@@ -58,18 +58,25 @@ export function layGround(shader: THREE.WebGLProgramParametersWithUniforms, mood
           if (paved > 0.02) {
             vec2 at = vec2(vFloor.x * uRows.x - vFloor.z * uRows.y, -vFloor.x * uRows.y - vFloor.z * uRows.x) / ${size.toFixed(2)};
             vec2 dx = dFdx(at), dy = dFdy(at);
+            // Lots laid in other years, by other hands: smaller stones, turned another way. A dark joint runs where two of them meet.
+            float lot = texture2D(uNoise, vFloor.xz * 0.019 + 0.45).r + 0.05 * (grit - 0.5) - 0.56, seam = ${paving === 'flags' ? '1.0 - smoothstep(0.004, 0.012, abs(lot))' : '0.0'};
+            bool small = ${paving === 'flags' ? 'lot > 0.0' : 'false'};
+            if (small) { at = vec2(at.x * 0.86 - at.y * 0.5, at.x * 0.5 + at.y * 0.86) * 1.75 + 0.37; dx = vec2(dx.x * 0.86 - dx.y * 0.5, dx.x * 0.5 + dx.y * 0.86) * 1.75; dy = vec2(dy.x * 0.86 - dy.y * 0.5, dy.x * 0.5 + dy.y * 0.86) * 1.75; }
             vec4 tone = textureGrad(uTone, vec3(at, ${paving === 'flags' ? 'FLAGS' : 'SETTS'}), dx, dy);
             vec3 form = textureGrad(uForm, vec3(at, ${paving === 'flags' ? 'FLAGS' : 'SETTS'}), dx, dy).rgb;
             vec2 way = form.xy * 2.0 - 1.004;
-            float body = smoothstep(0.05, 0.22, tone.a), one = clamp((tone.a - 0.25) / 0.75, 0.0, 1.0);
+            if (small) way = vec2(way.x * 0.86 + way.y * 0.5, way.y * 0.86 - way.x * 0.5);
+            float body = smoothstep(0.05, 0.22, tone.a) * (1.0 - seam), one = clamp((tone.a - 0.25) / 0.75, 0.0, 1.0);
             // The paving ends stone by stone: each one is there or not.
             float there = body * smoothstep(0.0, 0.07, paved * 1.7 - 0.85 + (one - 0.5) * 0.7 + (tone.b - 0.6) * 0.5 + 0.12 * (grit - 0.5));
             float ridge = max(0.0, form.z - 0.5) * 2.0;
             vec3 slab = stones * mix(1.0, tone.r * 2.0, 1.35) * mix(vec3(0.88, 0.96, 1.16), vec3(1.13, 0.99, 0.82), clamp(0.5 + (tone.g - 0.5) * 1.6, 0.0, 1.0));
-            slab = mix(slab, slab * 1.22 + vec3(0.035, 0.026, 0.017), clamp(ridge * 0.9, 0.0, 1.0));
+            slab = mix(slab, slab * 1.12 + vec3(0.016, 0.012, 0.008), clamp(ridge * 0.6, 0.0, 1.0));
             // Where the wheels pass, the stone is polished: paler, its hollows gone. Each lot of stones came from its own quarry.
-            slab = mix(slab, stones * mix(1.0, tone.r * 2.0, 0.5) * vec3(1.16, 1.1, 1.02), 0.55 * lay.w);
+            slab = mix(slab, stones * mix(1.0, tone.r * 2.0, 0.5) * vec3(1.24, 1.16, 1.06), 0.75 * smoothstep(0.1, 0.6, lay.w));
             slab *= mix(vec3(0.84, 0.86, 0.94), vec3(1.14, 1.06, 0.92), smoothstep(0.35, 0.65, texture2D(uNoise, vFloor.xz * 0.052 + 0.7).g));
+            float vein = texture2D(uNoise, vFloor.zx * 0.021 + 0.13).r; // 4 to 8 m: rose here, ochre there, mauve further
+            slab *= mix(mix(vec3(0.94, 0.86, 1.0), vec3(1.06, 0.95, 0.9), smoothstep(0.32, 0.46, vein)), vec3(1.17, 1.04, 0.74), smoothstep(0.5, 0.64, vein));
             // Joints: dark, then filled with the sand of the street, green near the water.
             float gap = smoothstep(0.35, 0.75, paved) * (1.0 - body);
             vec3 joint = mix(stones * vec3(0.3, 0.25, 0.25), ground * 0.7, smoothstep(0.35, 0.65, broad.r * 0.5 + grit * 0.3 + grains * 0.6));
@@ -110,7 +117,7 @@ export function layGround(shader: THREE.WebGLProgramParametersWithUniforms, mood
       }
       #include <alphatest_fragment>`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      normal = normalize(normal + (viewMatrix * vec4(floorLean, 0.0)).xyz);`)
+      normal = normalize(normal + (viewMatrix * vec4(floorLean * (1.0 - 0.65 * MOONISH), 0.0)).xyz);`)
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       reflectedLight.indirectDiffuse *= mix(vec3(0.42, 0.33, 0.3), vec3(1.0), floorHollow);
       reflectedLight.directDiffuse *= mix(0.72, 1.0, floorHollow);

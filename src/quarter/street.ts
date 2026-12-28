@@ -156,12 +156,13 @@ function laid(s: number, off: number): Lay {
   let front = 99;
   for (const one of SEATS.values()) if (Math.sign(off) === one.side && s > one.s0 - 0.6 && s < one.s1 + 0.6) front = one.off - Math.abs(off);
   const wall = front < 90 ? 1 - smoothstep(0, 1.1, Math.abs(front)) : 0, garage = smoothstep(9, 10.5, s) * (1 - smoothstep(21, 22.5, s)) * smoothstep(4.4, 5.6, off);
+  const oil = garage * smoothstep(0.5, 0.62, fbm(x * 0.6 + 9, z * 0.6, 2, 5));
   const damp = (s < -1 ? 0 : 1) * Math.max(0, 1 - Math.abs(off - CANAL.near) / 0.9, 1 - Math.abs(off - CANAL.far) / 0.7) * 0.6 * (s > COVERED[1] || s < COVERED[0] ? 1 : 0.2);
   const ruts = 0.75 * Math.max(0, 1 - Math.abs(Math.abs(off + 0.4) - 0.82) / 0.36);
   // Here and there the stones have gone, and nobody put them back.
-  const dry = s > 32 && s < 122 ? 1 - smoothstep(0.1, 0.2, Math.abs(off - 1.55 - 0.18 * Math.sin(s * 0.17))) : 0;
+  const dry = s > 1.5 && s < 121.6 ? 1 - smoothstep(0.1, 0.2, Math.abs(off - 1.55 - 0.18 * Math.sin(s * 0.17))) : 0;
   const gone = Math.max(dry, 1 - smoothstep(-6.5, -0.5, s + 2.5 * wander), smoothstep(0.42, 0.62, fbm(x * 0.33 + 40, z * 0.33, 2, 21)) * smoothstep(2.4, 3.2, Math.abs(off)));
-  return [1 - Math.max(garage * 0.95, gone * 0.9), Math.max(damp, garage * 0.1), 0.17 + 0.6 * dry + 0.6 * wall * smoothstep(-0.15, 0.35, wander) + 0.45 * Math.max(0, wander), ruts * (1 - garage) + garage * 0.4];
+  return [1 - Math.max(garage * 0.95, gone * 0.9), Math.max(damp, garage * 0.1, oil * 0.5, dry * 0.3), 0.13 + 0.45 * dry + 0.6 * wall * smoothstep(-0.15, 0.35, wander) + 0.45 * Math.max(0, wander), ruts * (1 - garage) + garage * 0.4];
 }
 /** The water of the canal and of its branch, flat between two falls. */
 export function streetWater(b: Builder): void {

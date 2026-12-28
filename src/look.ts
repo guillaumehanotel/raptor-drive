@@ -40,6 +40,7 @@ export interface Look {
     low: number; // when the sun stands on the horizon: whole valleys are in the shade then, with nothing else to light them
     night: number; // and by night
     ground: number; // 0 = the same bounce everywhere, 1 = the colour of the ground of the place
+    dusk?: Tint; // takes the place of `tint` while the sun is on the horizon: a rosy light on a rosy shade is one colour
     moon: Tint; // on the light of the moon: the bluer, the less red rock stays red by night
   };
   fog: {
@@ -55,6 +56,7 @@ export interface Look {
     cumulus: number; // of the heaps of cloud: 0 = none, 1 = what each desert says
     shade: number; // share of the sun a cloud takes from the ground under it
     ranges: number; // of the far ranges painted on the horizon: 0 = none, 1 = what each desert says
+    stone?: Tint; // on those ranges: bare, they are of the blue of the air
     stars: number; // Milky Way, moonlight through dust and silver linings
     dawn: number; // how much cooler the east is before sunrise than the west after sunset
   };
@@ -193,7 +195,9 @@ const PAINTED: Look = derive(LEGACY, {
 
 /** D: told. The Adventure mode, measured on its illustrations (docs/aventure/v17/mesures-illustrations.md): a shade that is never black nor navy, warmed by the ground on the walls, mauve on the paving; middle tones, few bright colours. */
 const STORY: Look = derive(CONTRAST, {
-  ambient: { tint: [2.1, 1.06, 0.82], day: 1.12, low: 1.5, night: 2.2, ground: 1 },
+  airs: AIRS.map((one, k) => (k === 5 ? { ...one, cirrus: 0.15, cumulus: 0.3, towers: 1500, ranges: [0.105, 1] } : one)),
+  ambient: { tint: [2.1, 1.06, 0.82], dusk: [1.3, 1.14, 0.98], day: 1.12, low: 1.35, night: 2.2, ground: 1 },
+  sky: { stone: [2.3, 0.86, 0.6] },
   grade: { contrast: 1.16, saturation: 0.98, gain: 0.88, keep: 0.5, shadows: [1.03, 0.985, 1], lights: [1.03, 1, 0.94] },
 });
 

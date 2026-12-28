@@ -63,8 +63,16 @@ export class Mood {
   dispose(): void { this.uniforms.uVolume.value?.dispose(); }
 }
 
+/** 1 when the light of the scene is the moon. */
+export const MOONISH = `
+  #if NUM_DIR_LIGHTS > 0
+  #define MOONISH smoothstep(1.0, 1.25, directionalLights[0].color.b / max(directionalLights[0].color.r, 1e-4))
+  #else
+  #define MOONISH 0.0
+  #endif`;
 /** x: near walls, y: wide walls, z: open to the sky, w: lamps. Beside the box: a plain in full light. */
 export const VOLUME_GLSL = `
+  ${MOONISH}
   uniform highp sampler3D uVolume;
   uniform vec3 uBoxMin, uBoxSize;
   uniform float uBaked, uPower;
@@ -81,7 +89,7 @@ const LAMP = 'vec3(1.0, 0.44, 0.12)';
 /** The moon draws the relief of stones as a sharp black and white print: it is made softer than the sun, and blue. */
 export const MOONLIT = `
         #if NUM_DIR_LIGHTS > 0
-        { float moon = smoothstep(1.0, 1.25, directionalLights[0].color.b / max(directionalLights[0].color.r, 1e-4)); vec3 soft = mix(vec3(1.0), vec3(0.3, 0.42, 0.82), moon); reflectedLight.directDiffuse *= soft; reflectedLight.directSpecular *= mix(vec3(1.0), soft * 0.25, moon); }
+        { float moon = MOONISH; vec3 soft = mix(vec3(1.0), vec3(0.2, 0.28, 0.54), moon); reflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(1.05, 1.2, 1.5), moon); reflectedLight.directDiffuse *= soft; reflectedLight.directSpecular *= mix(vec3(1.0), soft * 0.25, moon); }
         #endif`;
 const LIT = 'moonlight = 1.0 - smoothstep(0.0, 0.12, around.w * uPower);';
 
@@ -201,12 +209,25 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
 
         if (kind == 8) { // water
           float wave = texture2D(uNoise, vPlace.xz * 0.23 + vec2(uClock * 0.05, uClock * 0.021)).g - texture2D(uNoise, vPlace.xz * 0.31 - vec2(uClock * 0.034, 0.0)).g;
-          facing = normalize(facing + vec3(wave, 0.0, wave * 0.7) * 0.55);
-          // The sun draws a net on the bottom, tight and bright; the deep stays dark between.
-          vec2 swim = vPlace.xz + vec2(wave) * 0.35;
-          float net = 1.0 - abs(texture2D(uNoise, swim * 0.16 + uClock * 0.013, 2.5).r - texture2D(uNoise, swim.yx * 0.19 - uClock * 0.011, 2.5).g) * 8.0;
-          net = max(0.0, net) * (1.0 - smoothstep(25.0, 70.0, away));
-          paint = paint * (0.62 + 0.5 * broad.g) + (paint * 1.6 + vec3(0.05, 0.16, 0.14)) * net * net * net * 0.75;
+          facing = normalize(facing + vec3(wave, 0.0, wave * 0.7) * 0.4);
+          // Ripples a hand or two wide: dark cells of deep water, and between them a net of light that never stops moving.
+          float still = 1.0 - smoothstep(18.0, 55.0, away), net = 0.0;
+          if (still > 0.0) {
+            vec2 swim = vPlace.xz * 2.1 + (broad.gb - 0.5) * 3.0 + wave * 2.2, square = floor(swim);
+            float first = 9.0, second = 9.0;
+            for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+              vec2 cell = square + vec2(i, j), h = fract(sin(vec2(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)))) * 43758.5453);
+              vec2 to = cell + 0.5 + 0.42 * sin(uClock * 0.9 + 6.283 * h) - swim;
+              float d = dot(to, to);
+              if (d < first) { second = first; first = d; } else second = min(second, d);
+            }
+            net = 1.0 - smoothstep(0.03, 0.3, sqrt(second) - sqrt(first));
+          }
+          // Near a bank the bed shows through; the middle is deep.
+          float shallow = smoothstep(0.1, 0.55, around.x), swell = smoothstep(0.3, 0.7, broad.g + wave);
+          vec3 deepest = paint * vec3(0.5, 0.36, 0.42);
+          paint = mix(deepest, paint * vec3(1.2, 0.6, 0.58), 0.35 * swell + 0.4 * shallow) + vec3(0.02, 0.018, 0.012) * shallow;
+          paint += (paint * 1.1 + vec3(0.03, 0.09, 0.085)) * net * still * (0.35 + 0.9 * swell);
           rough = 0.05;
         } else if (kind != 6) {
           vec4 how = DRAWN[kind];
@@ -370,21 +391,34 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(rough, 0.04, 1.0);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metal;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        vec3 bumped = kind == 8 ? facing : normalize(facing + turned * lean);
+        vec3 bumped = kind == 8 ? facing : normalize(facing + turned * lean * (1.0 - 0.6 * MOONISH));
         normal = normalize((viewMatrix * vec4(bumped, 0.0)).xyz);`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         float corner = 1.0 - 0.55 * smoothstep(0.34, 0.85, around.x) - 0.5 * smoothstep(0.22, 0.7, around.y);
-        float small = vCavity * mix(0.3, 1.0, vCavity) * hollow, open = mix(0.16, 1.0, around.z) * max(0.25, corner);
+        float small = vCavity * mix(0.3, 1.0, vCavity) * hollow, open = kind == 8 ? mix(0.6, 1.0, around.z) : mix(0.16, 1.0, around.z) * max(0.25, corner);
         // Deep in a hollow the light has bounced on the wall itself: darker, and warmer.
         reflectedLight.indirectDiffuse *= open * mix(vec3(0.34, 0.24, 0.19), vec3(1.0), small);
         reflectedLight.directDiffuse *= mix(0.55, 1.0, smoothstep(0.0, 0.7, vCavity)) * mix(0.7, 1.0, hollow);
         reflectedLight.directSpecular *= small;
         reflectedLight.indirectSpecular *= around.z * around.z * small;
+        // Water keeps its own colour under a warm shade.
+        vec3 airy = irradiance;
+        #if defined(USE_ENVMAP) && defined(STANDARD)
+        if (kind == 8) {
+          airy = dot(irradiance + iblIrradiance, vec3(0.3, 0.5, 0.2)) * vec3(0.62, 1.02, 1.1);
+          reflectedLight.indirectDiffuse = diffuseColor.rgb * RECIPROCAL_PI * airy * 0.62 * open;
+          reflectedLight.indirectSpecular *= 0.3;
+        }
+        #endif
         if (metal > 0.0 || kind == 3 || kind == 8) { // the sky, in what shines
           vec3 seenFrom = normalize(vPlace - cameraPosition), mirrored = reflect(seenFrom, bumped);
           float glancing = pow(1.0 - clamp(dot(-seenFrom, bumped), 0.0, 1.0), 4.0), much = metal > 0.0 ? metal * 0.45 : 0.16 + 0.84 * glancing;
-          vec3 sky = mix(uSand * 0.55, vec3(0.42, 0.66, 0.9), smoothstep(-0.08, 0.22, mirrored.y + 0.05 * broad.r));
-          reflectedLight.indirectSpecular += irradiance * RECIPROCAL_PI * sky * much * (1.0 - 0.7 * rough) * around.z * 1.6;
+          vec3 sky = kind == 8 ? vec3(0.4, 0.66, 0.84) : mix(uSand * 0.55, vec3(0.42, 0.66, 0.9), smoothstep(-0.08, 0.22, mirrored.y + 0.05 * broad.r));
+          reflectedLight.indirectSpecular += airy * RECIPROCAL_PI * sky * much * (1.0 - 0.7 * rough) * around.z * 1.6;
+          #if defined(USE_ENVMAP) && defined(STANDARD)
+          // When the sun is low there is more light in the sky than in the water: it becomes a mirror of the evening.
+          if (kind == 8) reflectedLight.indirectSpecular += (radiance * vec3(0.3, 0.27, 0.36) + 0.35 * dot(radiance, vec3(0.3, 0.5, 0.2)) * vec3(0.3, 0.95, 1.2)) * (0.16 + 0.6 * glancing) * (0.35 + 0.65 * around.z) * mix(0.42, 1.0, smoothstep(0.2, 0.6, uPower));
+          #endif
         }
         #if NUM_DIR_LIGHTS > 0
         if (through > 0.0) { // the sun goes through a cloth
@@ -400,8 +434,13 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float lampGlow = vTraits.y * (kind == 3 ? max(0.0, uPower - 0.22) * 1.28 : uPower);
         // Behind a pane by night: never so bright that the amber goes white. A flame is seen by day too.
-        if (kind == 3) totalEmissiveRadiance += vec3(1.0, 0.33, 0.05) * lampGlow * (0.55 + 0.5 * broad.r) * 0.3;
-        else totalEmissiveRadiance += (${LAMP} * 1.5 + diffuseColor.rgb * 0.25) * vTraits.y * mix(1.1, 0.5, smoothstep(0.22, 0.9, uPower)) * smoothstep(0.0, 0.2, uPower);
+        if (kind == 3) totalEmissiveRadiance += vec3(1.0, 0.36, 0.07) * lampGlow * (0.3 + 1.1 * broad.g * broad.g) * 0.75;
+        // A fire burns at any hour; the glass of a lamp only wakes with the evening: nearly white at heart, orange towards its frame.
+        else if (diffuseColor.g < diffuseColor.r * 0.3) totalEmissiveRadiance += (${LAMP} * 1.1 + diffuseColor.rgb * 0.6) * vTraits.y * smoothstep(0.0, 0.2, uPower);
+        else {
+          float heart = smoothstep(0.45, 1.0, abs(dot(normalize(cameraPosition - vPlace), facing)));
+          totalEmissiveRadiance += mix(vec3(0.6, 0.17, 0.03), vec3(1.7, 1.12, 0.5), heart) * vTraits.y * mix(0.1, 1.0, smoothstep(0.24, 0.6, uPower));
+        }
         if (lampGlow > 0.05) moonlight = 0.0;`), 'vCloud');
   };
   material.alphaToCoverage = true; // clear panes, without sorting anything
