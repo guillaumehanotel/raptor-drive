@@ -63,3 +63,66 @@ Images générées par IA, comme les planches précédentes.
 ![Les Balcons, route en corniche, nacelle au-dessus du canyon et aqueduc habité](villes-vegetales/les-balcons-arrivee.png)
 
 ![Port-à-Sec au crépuscule, marché sous la coque d’un cargo, grues et phare](villes-vegetales/port-a-sec-soir.png)
+
+## La Corolle : la ville selon l’accès à l’eau
+
+Notes du 28 décembre 2026, à lire avec [la vue aérienne](villes-vegetales/la-corolle-vue-aerienne.png). Ce sont des propositions.
+
+Je partirais sur une idée structurante pour La Corolle : **la géographie sociale de la ville est déterminée par l’accès à l’eau.**
+
+Plus on se rapproche du Grand Collecteur, plus les habitants sont riches, la végétation abondante et l’architecture sophistiquée.
+
+### 1. L’organisation de La Corolle
+
+Je proposerais six zones, du centre vers le désert.
+
+| Quartier | Identité | Activités |
+|---|---|---|
+| **Le Pistil** | Collecteur monumental, jardins suspendus, institutions | Intrigue principale, secrets de la Compagnie |
+| **Les Pétales** | Quartiers bourgeois, villas, fontaines, commerces | Rencontres, livraisons prestigieuses |
+| **La Ceinture** | Aqueduc circulaire monumental | Exploration verticale, grappin, mécanismes |
+| **Les Dessous** | Quartiers populaires sous les arches | Mécaniciens, marché parallèle, entraide |
+| **Les Jardinières** | Banlieues résidentielles, exploitations agricoles, serres | Courses, livraisons, réhabilitation |
+| **Les Confins** | Stations-service, caravanes, casses automobiles | Récupération, rencontres, départs en expédition |
+
+### 2. Des murailles ? Oui, mais avec une histoire
+
+L’aqueduc circulaire me semble beaucoup plus intéressant qu’une muraille militaire classique.
+
+À l’origine, il délimitait la ville et distribuait l’eau par gravité. Avec les décennies, La Corolle s’est étendue au-delà de cette enceinte.
+
+Aujourd’hui, certaines arches accueillent des routes, d’autres des habitations, des commerces, des ateliers clandestins ou des installations hydrauliques.
+
+On pourrait même imaginer des quartiers entiers construits dans l’épaisseur de l’aqueduc, avec des passages techniques oubliés.
+
+### 3. Les Dessous, mon quartier préféré
+
+La deuxième illustration ([le faubourg sous l’aqueduc](villes-vegetales/la-corolle-faubourg.png)) contient une idée que je garderais absolument dans le lore.
+
+Les habitants les plus pauvres ont construit leurs maisons sous les infrastructures qui alimentent les riches. Ils récupèrent les fuites avec des morceaux de tissu, des gouttières bricolées et des réservoirs artisanaux.
+
+Cela ouvre des possibilités narratives intéressantes.
+
+Imagine une mission où la municipalité demande à Pete de réparer une fuite importante. Une fois sur place, il découvre que cette fuite alimente tout un quartier depuis trente ans.
+
+Réparer la conduite condamnerait les habitants.
+
+Le joueur pourrait alors chercher une troisième solution en restaurant un ancien branchement abandonné.
+
+C’est typiquement le genre de quête secondaire que j’aimerais trouver dans JPL.
+
+### 4. La transition vers le désert
+
+Je prévoirais une transition progressive sur environ 1,5 à 2,5 km.
+
+1. **Désert sauvage** — cactus, rochers, carcasses et pistes.
+2. **Premières traces de civilisation** — pylônes, conduites, panneaux et éoliennes.
+3. **Périphérie isolée** — stations-service, motels, caravanes, fermes.
+4. **Ceinture agricole** — serres, exploitations, canaux et chemins de terre.
+5. **Banlieue résidentielle** — maisons individuelles, jardins, écoles et petits commerces.
+6. **Faubourgs industriels** — entrepôts, garages, ateliers et circulation.
+7. **Passage sous l’aqueduc** — révélation du cœur monumental de la capitale.
+
+J’aimerais également que les différentes entrées de la ville offrent des expériences distinctes. L’arrivée par les exploitations agricoles serait radicalement différente de celle par les quartiers industriels ou par une route descendant des montagnes.
+
+La Corolle doit donner l’impression d’être une civilisation entière qui a poussé autour d’une source d’eau. C’est cette logique qui lui donnera une identité architecturale, sociale et narrative propre.
