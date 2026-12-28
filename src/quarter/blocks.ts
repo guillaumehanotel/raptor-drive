@@ -44,19 +44,79 @@ function awning(b: Builder, w: number, how: Parameters<typeof cloth>[2] & object
   const { out = 1.1, drop = 0.45, a = HUE.red } = how, n = Math.max(2, Math.round(w / 0.55)), tone = [a, HUE.ivory];
   for (let k = 0; k < n; k++) b.sheet((u, v) => [((k + 1 - u) / n - 0.5) * w, v < 1 ? -drop * v * 1.25 : -drop - 0.2, out * Math.min(1, v * 1.25)], 2, 4, 0.04, { color: tone[k % 2], kind: 'cloth', wear: 0.1, ghost: true });
 }
+/** The outline of an arch, its foot at y = 0. */
+const vault = (w: number, h: number): P2[] => [[-w / 2, 0], [w / 2, 0], ...Array.from({ length: 11 }, (_, k): P2 => { const a = (k / 10) * Math.PI; return [(Math.cos(a) * w) / 2, h - w / 2 + (Math.sin(a) * w) / 2]; })];
+const CURTAIN = [0xeadcc0, 0xb9503a, 0xd9b56a, 0x7f9a8c] as const;
+/** What one sees through an arch: a back wall in the shade with its door, and what the family keeps there. z = 0 is the back wall, `deep` the front. One arch in three is closed. */
+function room(b: Builder, w: number, h: number, deep: number, shutter: number, turn: number): void {
+  const wood = (color: number): Look => ({ color, kind: 'wood', wear: 0.25, ghost: true, bevel: 0.015 }), side = turn % 2 ? 1 : -1, what = turn % 6, dim = new THREE.Color(shutter).multiplyScalar(0.8).getHex();
+  if (what === 1 || what === 4) {
+    // Closed: two leaves of boards, a hand behind the wall.
+    b.at([0, 0, deep - 0.32], 0, () => {
+      b.slab(vault(w * 0.99, h * 0.99), 0.07, { ...wood(what === 1 ? shutter : 0x8a5a3a), front: true });
+      if (b.far) return;
+      b.at([0, h * 0.47, 0.07], 0, () => b.box(0.05, h * 0.94, 0.03, { ...wood(0x35231a), fine: true }));
+      for (const y of [0.16, 0.62]) for (const s of [-1, 1]) b.at([s * w * 0.245, h * y, 0.05], 0, () => b.box(w * 0.42, 0.13, 0.05, wood(what === 1 ? dim : 0x6d452c)));
+      b.at([0.09, h * 0.42, 0.1], 0, () => b.lathe([[0, -0.05], [0.05, 0], [0, 0.05]], 6, { color: HUE.copper, kind: 'copper', ghost: true }));
+    });
+    return;
+  }
+  // From afar the lamp is the whole wall it lights: that is what one sees of a house in the evening.
+  if (b.far && (what === 2 || what === 5)) { b.slab(rectangle(w * 1.08, h * 1.02, 0, 0, h / 2), 0.02, { ...DARK, color: 0x5a1c08, kind: 'lamp', glow: 0.22, bevel: 0, front: true }); return; }
+  b.slab(rectangle(w * 1.08, h * 1.02, 0, 0, h / 2), 0.02, { color: 0x7a4d36, wear: 0.2, bevel: 0, front: true });
+  // The shade of the ceiling, the red foot of the wall, the step of the floor.
+  b.at([0, h * 0.86, 0.02], 0, () => b.slab(rectangle(w * 1.06, h * 0.3), 0.01, { color: 0x40271c, kind: 'plain', bevel: 0, ghost: true, front: true }));
+  b.at([0, 0, 0.03], 0, () => b.box(w * 1.06, 0.34, 0.05, { ...BRICK, ghost: true, bevel: 0 }));
+  b.at([side * w * 0.17, 0, 0.02], 0, () => {
+    const dw = Math.min(0.92, w * 0.42), dh = h * 0.68;
+    b.slab(vault(dw + 0.24, dh + 0.12), 0.09, { color: 0xc9a071, wear: 0.2, bevel: 0.02, ghost: true, front: true });
+    b.at([0, 0, 0.09], 0, () => b.slab(vault(dw, dh), 0.012, { ...wood(dim), bevel: 0, front: true }));
+    if (!b.far) for (const x of [-0.17, 0.17]) b.at([x * dw * 1.4, dh * 0.42, 0.1], 0, () => b.box(0.03, dh * 0.72, 0.02, { ...wood(0x35231a), fine: true }));
+  });
+  if (b.far) return;
+  const free = -side * w * 0.27;
+  if (what === 0) {
+    // Jars on two shelves.
+    for (const y of [0.95, 1.42]) b.at([free, y, 0.19], 0, () => { b.box(w * 0.4, 0.05, 0.3, wood(HUE.wood)); for (let k = 0; k < 3; k++) { const r = b.between(0.06, 0.085), tall = b.between(0.16, 0.25); b.at([(k - 1) * w * 0.125, 0.05, 0], 0, () => b.lathe([[0, 0], [r * 0.8, 0], [r, tall * 0.5], [r * 0.5, tall * 0.85], [r * 0.65, tall], [0, tall]], 8, { color: [0xc2562f, HUE.ivory, 0x5fa893, 0xd99a3c][(k + turn) % 4], kind: 'terracotta', ghost: true })); } });
+    b.at([free, 0, 0.42], 0, () => b.lathe([[0, 0], [0.2, 0], [0.3, 0.34], [0.16, 0.62], [0.21, 0.72], [0.14, 0.7], [0, 0.6]], 12, { color: 0xb9643e, kind: 'terracotta', wear: 0.2, ghost: true }));
+  } else if (what === 2) {
+    // A chair in the draught, and the washing over it.
+    b.at([free, 0, deep * 0.5], -side * 0.5, () => { b.at([0, 0.44, 0], 0, () => b.box(0.46, 0.05, 0.44, wood(0xb98247))); for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) b.tube([[x * 0.2, 0, z * 0.19], [x * 0.2, z < 0 ? 1.0 : 0.45, z * 0.19]], 0.025, 5, wood(HUE.wood)); for (const y of [0.68, 0.9]) b.at([0, y, -0.19], 0, () => b.box(0.42, 0.09, 0.03, wood(0x3f8f83))); });
+    b.at([0, 0, 0], 0, () => washing(b, [-w * 0.49, h * 0.74, deep * 0.4], [w * 0.49, h * 0.76, deep * 0.62], 3));
+  } else if (what === 3) {
+    // Somebody leans on the low wall and looks at the street.
+    b.at([0, 0, deep - 0.5], 0, () => { b.box(w * 1.02, 0.82, 0.24, { color: 0xd9ad78, wear: 0.2, bevel: 0.04, ghost: true }); b.at([0, 0.82, 0], 0, () => b.box(w * 1.02, 0.07, 0.32, { ...BRICK, ghost: true, bevel: 0.02 })); });
+    b.at([free * 0.7, 0.62, deep - 0.78], side * 0.3, () => {
+      b.lathe([[0, 0], [0.25, 0.04], [0.33, 0.24], [0.3, 0.5], [0.16, 0.72], [0.05, 0.84], [0, 0.86]], 14, { color: [0xd9a05a, 0xb65a78, 0xe3c894][Math.floor(b.random() * 3)], kind: 'plain', ghost: true });
+      for (const x of [-0.09, 0.09]) b.at([x, 0.47, 0.285], 0, () => b.lathe([[0, -0.045], [0.032, 0], [0, 0.045]], 8, { color: 0x1d1412, kind: 'plain', ghost: true }));
+      b.at([0, 0.02, 0], 0, () => b.lathe([[0.27, 0], [0.35, 0.1], [0.35, 0.24], [0.3, 0.26]], 14, { color: 0x3f6f8c, kind: 'cloth', ghost: true }));
+      for (let k = 0; k < 4; k++) b.tube([[0, 0.8, 0], [Math.sin(k * 1.57) * 0.08, 1.0, Math.cos(k * 1.57) * 0.08], [Math.sin(k * 1.57) * 0.2, 1.1, Math.cos(k * 1.57) * 0.2]], 0.022, 4, { color: 0x6f9a48, kind: 'plain', ghost: true });
+    });
+  } else {
+    // The lamp on its hook over a table with a cloth.
+    b.tube([[free, h * 0.99, deep * 0.45], [free, h * 0.78, deep * 0.45]], 0.012, 4, { color: 0x2b1b15, kind: 'metal', ghost: true });
+    b.at([free, h * 0.68, deep * 0.45], 0, () => { b.lathe([[0, 0], [0.09, 0.02], [0.1, 0.2], [0, 0.24]], 8, { color: 0xffb45a, kind: 'lamp', glow: 1, ghost: true }); b.lathe([[0.15, 0.2], [0.03, 0.32], [0, 0.32]], 8, { color: HUE.copper, kind: 'copper', ghost: true }); });
+    b.at([free, 0, deep * 0.45], 0, () => { b.lathe([[0.26, 0.1], [0.33, 0.68], [0.34, 0.72], [0, 0.72]], 12, { color: 0xb9503a, kind: 'cloth', ghost: true }); b.at([0.05, 0.72, 0.05], 0, () => b.lathe([[0, 0], [0.09, 0], [0.13, 0.09], [0.11, 0.09], [0, 0.03]], 10, { color: HUE.ivory, kind: 'terracotta', ghost: true })); });
+  }
+}
 /** The walls and what fills their holes. */
 function walls(b: Builder, color: number, bodies: Body[], gaps: Gap[], shutter: number = SHUT[0], more: Shape[] = [], cut: Shape[] = []): void {
   const holes: (Hole & { at: P3; yaw?: number })[] = gaps.map(([kind, x, y, z, w, h, yaw = 0]) => ({ flat: kind === 'arch' || kind === 'door' ? archway(w, h) : rect(w, h, 0, h / 2, 0.06), at: [x, y, z], yaw, deep: kind === 'arch' ? 1.5 : 0.36, flare: kind === 'arch' ? 0 : 0.14 }));
   adobe(b, { look: { color, wear: 0.16 }, foot: { h: 0.7, look: { color: HUE.foot, wear: 0.2 }, out: 0.05 }, bodies, holes, reveal: { color: 0x8f6446, wear: 0.1 }, more, cut, soft: 0.06, hand: 0.07, cell: b.far ? 0.21 : 0.15 });
+  let turn = Math.floor(b.random() * 6);
   for (const [kind, x, y, z, w, h, yaw = 0] of gaps) b.at([x, y, z], yaw, () => {
     const deep = kind === 'arch' ? 1.46 : 0.33;
-    // Nobody is seen in there, but somebody lights the lamp.
+    // Somebody lives in there, and lights the lamp.
     b.at([0, 0, -deep], 0, () => {
       if (kind === 'door') { b.slab(rectangle(w * 1.05, h, 0, 0, h / 2), 0.03, { color: shutter, kind: 'wood', wear: 0.2, bevel: 0, ghost: true, front: true }); return; }
-      const lit = b.random() < (kind === 'arch' ? 0.45 : kind === 'slit' ? 0 : 0.6);
-      b.slab(rectangle(w * 1.08, h * 1.02, 0, 0, h / 2), 0.02, kind === 'arch' ? (lit ? { ...DARK, color: 0x5a1c08, kind: 'lamp', glow: 0.22, bevel: 0, front: true } : DARK) : { color: 0x2a2422, kind: 'glass', glow: lit ? 0.9 : 0, bevel: 0, ghost: true, front: true });
-      if (kind === 'arch') b.at([b.between(-0.15, 0.15) * w, 0, 0.02], 0, () => b.slab(rectangle(w * 0.42, h * 0.62, 0, 0, h * 0.31), 0.04, { color: shutter, kind: 'wood', wear: 0.2, bevel: 0, ghost: true, front: true }));
-      else if (kind !== 'slit') for (const flat of [rectangle(0.07, h, 0, 0, h / 2), rectangle(w, 0.07, 0, 0, h * 0.55)]) b.slab(flat, 0.07, { color: HUE.wood, kind: 'wood', bevel: 0, ghost: true, front: true, fine: true });
+      if (kind === 'arch') { room(b, w, h, deep, shutter, turn++); return; }
+      const lit = kind !== 'slit' && b.random() < 0.6;
+      b.slab(rectangle(w * 1.08, h * 1.02, 0, 0, h / 2), 0.02, { color: 0x2a2422, kind: 'glass', glow: lit ? 0.9 : 0, bevel: 0, ghost: true, front: true });
+      if (kind === 'slit') return;
+      for (const flat of [rectangle(0.07, h, 0, 0, h / 2), rectangle(w, 0.07, 0, 0, h * 0.55)]) b.slab(flat, 0.07, { color: HUE.wood, kind: 'wood', bevel: 0, ghost: true, front: true, fine: true });
+      // A curtain drawn to one side, or half a blind.
+      const side = b.random() < 0.5 ? -1 : 1, cloth1 = CURTAIN[Math.floor(b.random() * CURTAIN.length)], blind = b.random() < 0.3;
+      b.at([blind ? 0 : side * w * 0.3, h * 0.98, 0.09], 0, () => b.sheet((u, v) => blind ? [(0.5 - u) * w, -v * h * 0.42, 0.01 * Math.sin(v * 25)] : [(0.5 - u) * w * (0.44 - 0.14 * Math.sin(v * 2.6)) + side * 0.06 * w * v, -v * h * 0.94, 0.03 * Math.sin(u * 14)], b.far ? 2 : 8, b.far ? 1 : 4, 0.015, { color: cloth1, kind: 'cloth', ghost: true }));
     });
     if (kind === 'shut') leaves(b, w, h, shutter);
     if (kind === 'shut' || kind === 'bare') b.at([0, -0.14, 0.02], 0, () => b.box(w + 0.3, 0.13, 0.34, { ...BRICK, bevel: 0.03, ghost: true }));
