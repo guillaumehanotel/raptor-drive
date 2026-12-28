@@ -39,6 +39,7 @@ export const FIRST_DELIVERY: readonly Word[] = [
     baker_batch: { cue: 'baker_batch', once: true, moment: 'Le four fume', say: 'Première fournée ! Elle est ratée. Prenez-en deux.' },
     letter: { cue: 'gives-letter', once: true, moment: 'Pete tend la lettre à Fernand', say: ['« Deux ficelles lundi, comme d’habitude. Augustine. »', 'Deux ficelles. Elles sont prêtes. … Elles étaient prêtes.'] },
   }),
+  ...speak('dry-harbour', 'weigher', { bread: { cue: 'bread', once: true, moment: 'Pete donne le pain de Fernand au Peseur', say: 'Quatre cents grammes. … Et la croûte en plus. C’est du pain honnête, ça.' } }),
   ...speak(on, 'josette', { mender_awning: { cue: 'mender_awning', once: true, moment: 'Le store est déroulé', say: 'Les rayures, c’est dehors. Onze ans qu’il est à l’envers, ça m’énerve.' } }),
   ...speak(on, 'gilbert', { gilbert_form: { cue: 'gilbert_form', once: true, moment: 'Gilbert voit le raccord rouge sur la conduite', say: 'Vous avez pris ça dans mes caisses. Faudra signer. … Après le café.' } }),
   ...speak(on, 'vera', { radio_news: { cue: 'radio_news', once: true, moment: 'Les lampes du relais s’allument, la radio aussi', say: ['Les Trois-Gouttes ont de l’eau. Je le répète, parce que ça me fait plaisir.', 'La coupure aura duré deux heures et onze ans.', 'La mairie s’excuse pour les deux heures.'] } }),

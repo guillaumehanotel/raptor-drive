@@ -33,7 +33,7 @@ export class Scope {
     prop.group.updateMatrixWorld(true);
     this.eye.set(0.35, 1.36, -0.45).applyMatrix4(prop.group.matrixWorld);
     const stand = new THREE.Vector3(0.35, 0, 0.75).applyMatrix4(prop.group.matrixWorld);
-    stage.actions.add({ at: stand, reach: 1.7, label: 'Regarder', ready: () => !this.open && this.k === 0, run: () => this.enter() });
+    stage.actions.add({ at: stand, reach: 2.7, label: 'Regarder', ready: () => !this.open && this.k === 0, run: () => this.enter() });
     this.ring.style.cssText = 'position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 50%,transparent 0 min(38vw,43vh),#120c08 min(39vw,44.5vh))';
     stage.renderer.domElement.after(this.ring); // under all that is written
     const on = <K extends keyof WindowEventMap>(name: K, run: (e: WindowEventMap[K]) => void) => { addEventListener(name, run, true); this.undo.push(() => removeEventListener(name, run, true)); };
@@ -48,14 +48,14 @@ export class Scope {
 
   enter(): void {
     const { stage: { camera, controls, sound }, back } = this;
-    this.open = true; this.seen = 0; this.pressed = true;
+    this.open = true; document.body.classList.add('watching'); this.seen = 0; this.pressed = true;
     this.yaw = LEFT; this.pitch = 0;
     this.keys.clear();
     back.at.copy(camera.position); back.turn.copy(camera.quaternion); back.fov = camera.fov;
     controls.enabled = false;
     sound.play('latch', this.eye, 0.5, 10, 1.7);
   }
-  leave(): void { if (!this.open) return; this.open = false; this.finger = null; this.stage.sound.play('latch', this.eye, 0.4, 10, 1.3); }
+  leave(): void { if (!this.open) return; this.open = false; document.body.classList.remove('watching'); this.finger = null; this.stage.sound.play('latch', this.eye, 0.4, 10, 1.3); }
 
   /** Whether the great flower is in the picture of anybody, large enough for the eye and before no hill. */
   shows(): boolean {

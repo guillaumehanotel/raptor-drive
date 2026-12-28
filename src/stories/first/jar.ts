@@ -90,6 +90,6 @@ export class Jar {
     this.hiccup = 1;
     pot.getWorldPosition(this.mid);
     sound.play('blup', this.mid, 0.4 + 0.25 * Math.min(1, this.unrest), 12, 0.75 + 0.5 * Math.abs(Math.sin(this.clock * 3.7)));
-    if (this.unrest > OVERFLOW && this.clock - this.spoke > 34 && this.say(SAYS[this.words % SAYS.length])) { this.spoke = this.clock; this.words++; }
+    if (this.unrest > (this.words ? OVERFLOW : BUBBLES) && this.clock - this.spoke > 34 && this.say(SAYS[this.words % SAYS.length])) { this.spoke = this.clock; this.words++; }
   }
 }

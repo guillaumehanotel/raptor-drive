@@ -407,7 +407,7 @@ export class First implements Part {
     save.explore(stop.id);
     sound.play('cloth', this.here, 0.5, 12, 0.9);
     receiver?.suddenly('cheer', 2.6);
-    if (stop.id === 'port-a-sec') memory.speak('dry-harbour', 'weigher', { hour: daylight.hour, state: 0, done: deeds() });
+    if (stop.id === 'port-a-sec' && !this.cue('bread', 'dry-harbour', true)) memory.speak('dry-harbour', 'weigher', { hour: daylight.hour, state: 0, done: deeds() });
     this.stop = null;
     if (this.owed) { this.objective.set(''); this.phone?.ring(true); }
   }

@@ -18,7 +18,7 @@ export class Staging {
   /** From the front of the bakery, which is turned a little. */
   private counter(x: number, y: number, z: number): THREE.Vector3 { const a = -0.14, [bx, bz] = PLACE.bakery; return this.spot(bx + x * Math.cos(a) + z * Math.sin(a), y, bz - x * Math.sin(a) + z * Math.cos(a)); }
 
-  views(what: Moment): View | null {
+  private views(what: Moment): View {
     const { focus } = this.stage, spot = this.spot.bind(this), counter = this.counter.bind(this);
     if (what === 'water') {
       const mouth = spot(-1.8, 0, 9.3), near = Math.hypot(focus.x - mouth.x, focus.z - mouth.z) < BESIDE;
@@ -28,10 +28,16 @@ export class Staging {
     }
     if (what === 'baker') return { from: counter(0.55, 1.95, 2.7), to: counter(0.1, 1.8, 2.0), at: counter(-0.72, 1.5, -0.62), long: 12.8, fov: 36 };
     if (what === 'starter') return { from: counter(1.2, 1.75, 2.1), to: counter(0.75, 1.65, 1.75), at: counter(-0.8, 1.35, -0.3), long: 5.2, fov: 44, then: this.whole() };
-    return this.shot.on ? null : this.whole();
+    return this.whole();
   }
   /** The whole place, while it dresses and the evening comes. */
   private whole(): View { return { from: this.spot(3, 3.4, 19.5), to: this.spot(-2, 5.2, 24), at: this.spot(6.5, 2.7, -1), long: 12, fov: 56 }; }
 
-  play(what: Moment): void { const view = this.views(what); if (view) this.shot.play(view); }
+  play(what: Moment): void {
+    // His jar was there before the water: he wakes, and everything else with him.
+    if (what !== 'alive') this.shot.play(this.views(what)); else if (!this.shown) this.shot.queue(this.whole());
+    this.shown = what === 'starter';
+  }
+  /** The whole place already comes after the jar. */
+  private shown = false;
 }

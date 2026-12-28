@@ -28,6 +28,8 @@ export class Shot {
   }
   get on(): boolean { return !!this.view; }
   play(view: View): void { if (this.stage.mode === 'orbit') return; this.cut = this.on; this.view = view; this.time = 0; this.ending = view.long; this.pressed = true; this.stage.controls.enabled = false; document.body.classList.add('watching'); }
+  /** After the one that is on, by a cut; at once when there is none. */
+  queue(view: View): void { if (this.view) this.view = { ...this.view, then: view }; else this.play(view); }
   private skip(): void { if (this.view && (this.cut || this.time > LEAST)) { this.view = { ...this.view, then: undefined }; this.ending = Math.min(this.ending, this.time + EASE); } }
 
   /** After the camera of Pete has moved: it is where the picture comes from and goes back to. */

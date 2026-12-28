@@ -229,7 +229,7 @@ const PARTS = [
     console.log(`         écart le plus grand à la route : ${n.worst.toFixed(1)} m ; Jean-Pierre à ${n.unrest.toFixed(2)}`);
     await halt(); await door('out');
     const stand = await page.evaluate(() => { const a = __lab.stage.actions, one = [...a.all].find((o) => o.label === 'Regarder'); return [one.at.x, one.at.z]; });
-    await walk(stand, { near: 0.9, run: true, limit: 25000 }); await act('Regarder'); need(await until((s) => s.lens, 2000), 'la longue-vue reste fermée'); await wait(900); await picture('08-lens');
+    await walk(stand, { near: 0.9, run: true, limit: 25000, stop: (s) => s.act.includes('Regarder') }); await act('Regarder'); need(await until((s) => s.lens, 2000), 'la longue-vue reste fermée'); await wait(900); await picture('08-lens');
     need(!heard.some((l) => l.includes('grande fleur')), 'il parle de la fleur avant qu’on la voie');
     // To the left and to the right until it is there, as anybody would.
     const seen = async (key, ms) => { await set({ [key]: true }); const s = await until(() => heard.some((l) => l.includes('grande fleur')), ms); await set({ [key]: false }); return s; };
