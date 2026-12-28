@@ -7,6 +7,9 @@ import { atlas, CantonGround, type Atlas } from './ground';
 import { Crew } from './crew';
 import { CantonLand, fetchLand } from './land';
 import { Herds } from './herds';
+import { Coach } from '../wagons/coach';
+import { Fleet } from '../wagons/fleet';
+import { parked } from '../wagons/parked';
 import { ribbons } from './ribbons';
 import { Mason } from './mason';
 import { Sites, type Gear } from './sites';
@@ -28,6 +31,10 @@ export class Canton {
   readonly herds: Herds;
   readonly works: Works;
   readonly sites: Sites;
+  /** The wagons of the inhabitants, where they left them. */
+  readonly fleet: Fleet;
+  /** The only one that goes somewhere. */
+  readonly coach: Coach;
   /** Dust and lamps of all that people built in the country. The places the player enters have their own. */
   readonly mood = new Mood().set({ uSandy: 0.35, uGrime: 0.4, uMoss: 0 });
   private readonly paints: readonly THREE.Material[];
@@ -39,7 +46,10 @@ export class Canton {
     this.paints = [paints.wall, paints.plant];
     this.works = new Works(stage, country.land, this.mood, paints);
     this.sites = new Sites(this, new Mason(), paints, gear);
-    stage.scene.add(this.roads, this.herds.group);
+    this.fleet = new Fleet(stage.world, this.mood, paints, parked(country.land), (x, z) => country.land.height(x, z));
+    this.coach = new Coach(stage, country.land.roads.line('grande-route'), this.mood, paints);
+    stage.add(this.coach);
+    stage.scene.add(this.roads, this.herds.group, this.fleet.group);
     stage.add(this);
   }
   update(dt: number): void {
@@ -48,6 +58,7 @@ export class Canton {
     uPower.value = 0.12 + this.stage.daylight.night * 0.9;
     this.herds.update(this.stage.camera, this.stage.focus, dt);
     this.sites.update(dt);
+    this.fleet.update(this.stage.camera.position, this.stage.focus);
   }
   /** All that is around the eye, at once: before the first image, and after a jump. */
   async settle(): Promise<void> {

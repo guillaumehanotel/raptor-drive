@@ -22,9 +22,10 @@ export function stairs(b: Builder, rolling = false): void {
     const rise = Math.atan2(LANDING, TOP_Z - FOOT_Z), long = Math.hypot(LANDING, TOP_Z - FOOT_Z);
     b.at([0, LANDING / 2, (TOP_Z + FOOT_Z) / 2], 0, () => b.stopPlate(WIDE, long), Math.PI / 2 - rise);
     b.at([0, LANDING, (TOP_Z + FRONT_Z) / 2], 0, () => b.stopPlate(WIDE + 0.1, FRONT_Z - TOP_Z), Math.PI / 2);
-    for (const s of [-1, 1]) { b.at([s * 0.74, LANDING + 0.45, (TOP_Z + FRONT_Z) / 2], Math.PI / 2, () => b.stopPlate(FRONT_Z - TOP_Z, 0.9)); b.at([s * 0.74, LANDING / 2 + 0.45, (TOP_Z + FOOT_Z) / 2], s * Math.PI / 2, () => b.stopPlate(long, 0.9), 0, s * rise); }
+    for (const s of [-1, 1]) { b.at([s * 0.74, LANDING + 0.45, (TOP_Z + FRONT_Z) / 2], Math.PI / 2, () => b.stopPlate(FRONT_Z - TOP_Z, 0.9)); b.at([s * 0.74, LANDING / 2 - 0.2, (TOP_Z + FOOT_Z) / 2], s * Math.PI / 2, () => b.stopPlate(long, 2.2), 0, s * rise); }
   });
-  bar(b, [0, 0.3, 1.2], 1.6, 2.1, 1.8); bar(b, [0, 0.3, -0.7], 1.5, 0.9, 2.0);
+  b.at([0, LANDING + 0.42, FRONT_Z], 0, () => b.stopPlate(WIDE + 0.1, 0.84));
+  bar(b, [0, 0.3, 1.2], 1.6, 2.1, 1.8);
   if (!rolling) axles(b, AXLES);
 }
 

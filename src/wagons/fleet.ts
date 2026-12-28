@@ -5,8 +5,8 @@ import { Model } from '../architecture/model';
 import { fetchModel } from '../quarter/ensemble';
 import type { WagonId } from './plan';
 
-/** One of them, at rest. `yaw`: where it looks, 0 = +z. `y`: the floor it stands on, the land by default. */
-export interface Spot { id: WagonId; x: number; z: number; yaw: number; y?: number }
+/** One of them, at rest. `yaw`: where it looks, 0 = +z. `floor`: what it stands on, the land by default. */
+export interface Spot { id: WagonId; x: number; z: number; yaw: number; floor?: (x: number, z: number) => number }
 
 /** m: drawn with everything from here, given up a little farther. Asked for from `ASK`, solid from `HARD`, nothing at all past `GONE`. */
 const NEAR = 22, LEAVE = 27, ASK = 60, HARD = 70, SOFT = 95, GONE = 420, BACK = 460;
@@ -21,13 +21,13 @@ export class Fleet {
   private gone = false;
 
   /** `sharp`: never the light ones, for who wants to look at them. */
-  constructor(private readonly world: RAPIER.World, private readonly mood: Mood, private readonly paints: { wall: THREE.Material; plant: THREE.Material }, spots: readonly Spot[], height: (x: number, z: number) => number, public sharp = false) {
+  constructor(private readonly world: RAPIER.World, private readonly mood: Mood, private readonly paints: { wall: THREE.Material; plant: THREE.Material }, spots: readonly Spot[], land: (x: number, z: number) => number, public sharp = false) {
     this.group.name = 'wagons';
     this.parked = spots.map((spot) => {
-      const group = new THREE.Group(), { x, z, yaw } = spot, sin = Math.sin(yaw), cos = Math.cos(yaw), y = spot.y ?? height(x, z), flat = spot.y !== undefined;
+      const group = new THREE.Group(), { x, z, yaw } = spot, sin = Math.sin(yaw), cos = Math.cos(yaw), height = spot.floor ?? land;
       // Four wheels feel the slope: along it, and across.
-      const pitch = flat ? 0 : Math.atan2(height(x + sin * 1.6, z + cos * 1.6) - height(x - sin * 1.6, z - cos * 1.6), 3.2), roll = flat ? 0 : Math.atan2(height(x + cos * 0.9, z - sin * 0.9) - height(x - cos * 0.9, z + sin * 0.9), 1.8);
-      group.position.set(x, flat ? y : Math.max(y, (height(x + sin * 1.6, z + cos * 1.6) + height(x - sin * 1.6, z - cos * 1.6)) / 2), z);
+      const pitch = Math.atan2(height(x + sin * 1.6, z + cos * 1.6) - height(x - sin * 1.6, z - cos * 1.6), 3.2), roll = Math.atan2(height(x + cos * 0.9, z - sin * 0.9) - height(x - cos * 0.9, z + sin * 0.9), 1.8);
+      group.position.set(x, Math.max(height(x, z), (height(x + sin * 1.6, z + cos * 1.6) + height(x - sin * 1.6, z - cos * 1.6)) / 2), z);
       group.rotation.set(-pitch, yaw, roll, 'YXZ');
       group.visible = false;
       group.updateMatrixWorld(true);
