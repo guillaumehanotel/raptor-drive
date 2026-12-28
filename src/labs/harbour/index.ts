@@ -12,11 +12,15 @@ type Spot = [x: number, y: number, z: number];
 /** Places to look from, heights over the floor there: where one stands, and what one looks at. */
 export const VIEWS: Record<string, { name: string; at: Spot; to: Spot }> = {
   quay: { name: 'Le quai du treuil', at: [0.1, 1.9, 8], to: [1.3, 2.35, -20] },
-  market: { name: 'Le marché sous la coque', at: [-2.6, 1.6, -11], to: [-11, 1.7, -24] },
+  market: { name: 'Le marché sous la coque', at: [-2.4, 1.6, -9], to: [-9, 1.5, -24] },
   gate: { name: 'La porte du cargo', at: [22.5, 1.7, -53.5], to: [10, 3.6, -70] },
   climb: { name: 'La chaussée', at: [5, 1.7, -35], to: [30, 9, -75] },
-  under: { name: 'Sous la quille', at: [-15.5, 1.7, -11], to: [2, 4, -58] },
+  under: { name: 'Sous la quille', at: [-9.2, 1.7, -12], to: [-1, 5, -50] },
   back: { name: 'Du pont vers le quai', at: [16.6, 1.8, -53], to: [-3, -4, 6] },
+  school: { name: 'L’école de natation', at: [34.6, 3.6, 37], to: [20, 0.6, 27] },
+  vases: { name: 'La porte des Vases', at: [27, 1.7, 73], to: [21.5, 0.6, 60] },
+  boats: { name: 'Le cimetière des barques', at: [13, 1.7, -2], to: [34, 0, -26] },
+  root: { name: 'La racine', at: [58, 1.7, -62], to: [34, 7, -88] },
   flats: { name: 'Depuis le sel', at: [44, 1.8, -8], to: [4, 16, -60] },
   far: { name: 'De loin', at: [120, 14, 70], to: [10, 18, -60] },
 };
@@ -26,8 +30,8 @@ function height(x: number, z: number): number {
   return harbourLand(x, z) + out * 1.2 * fbm(x * 0.01, z * 0.01, 3, 8) + island * (70 + 60 * fbm(x * 0.004, z * 0.004, 3, 5));
 }
 export async function open(): Promise<void> {
-  const hour = askedNumber('hour', 19.35), mode = asked('mode', 'walk') as Mode, first = VIEWS[asked('view', 'quay')] ?? VIEWS.quay;
-  const tint = (x: number, z: number): [number, number, number, number] | null => { const own = harbourSoil(x, z), far = Math.hypot(x, z), y = far > 560 ? height(x, z) : 0, red = smoothstep(4, 16, y); return red > 0 ? [0.36, 0.13, 0.085, red] : own ?? [0.62, 0.5, 0.52, 0.8]; };
+  const hour = askedNumber('hour', 19.15), mode = asked('mode', 'walk') as Mode, first = VIEWS[asked('view', 'quay')] ?? VIEWS.quay;
+  const tint = (x: number, z: number): [number, number, number, number] | null => { const own = harbourSoil(x, z), far = Math.hypot(x, z), y = far > 560 ? height(x, z) : 0, red = smoothstep(4, 16, y); return red > 0 ? [0.36, 0.13, 0.085, red] : own ?? [0.7, 0.62, 0.52, 0.8]; };
   const stage = await Stage.open({ land: { height, tint, surface: () => ({ salt: 0.55, gravel: 0.15 }), biome: 3, sight: 3000, haze: 380, cell: 1, levels: 5 }, hour, start: { x: 4.6, z: 1.6, heading: Math.PI - 0.16 }, mode, shade: 74 });
   const mood = new Mood().set({ uGrime: 0.26, uSandy: 0.12, uMoss: 0, uGrow: 1, uLife: 1 });
   shadeGround(stage.ground, mood);
@@ -47,8 +51,10 @@ export async function open(): Promise<void> {
   stage.vehicle.deliver(4.6, 1.6, Math.PI - 0.16, level(4.6, 1.6));
   if (mode === 'walk') stage.putPete(first === VIEWS.quay ? 1.35 : first.at[0], first === VIEWS.quay ? 3.2 : first.at[2], Math.atan2(first.to[0] - first.at[0], first.to[2] - first.at[2]), QUAY);
   if (mode === 'orbit') look(first.at, first.to);
+  const beam = stage.vehicle.body.getObjectByProperty('isSpotLight', true) as THREE.SpotLight | undefined;
   stage.add({ update(dt) {
     if (eye && stage.mode === 'orbit') { stage.camera.position.copy(eye.at); stage.camera.lookAt(eye.to); stage.camera.updateMatrixWorld(); }
+    if (beam && stage.mode !== 'drive') beam.intensity = 0; // parked: the evening belongs to the lanterns
     harbour.watch(stage.camera); harbour.live(dt);
     passer.at.copy(stage.focus); passer.driving = stage.mode === 'drive';
     harbour.crowd.update(dt, stage.camera, stage.daylight.hour, stage.mode === 'orbit' ? null : passer);

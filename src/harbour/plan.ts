@@ -30,7 +30,7 @@ export function roadLevel(s: number): number {
 }
 /** Half the width of what is paved, on the left and on the right: the yard where one parks. */
 export function paved(s: number): [left: number, right: number] {
-  const z = WAY.at(s).z, yard = smoothstep(-8.5, -4.5, z) * (1 - smoothstep(15, 22, z));
+  const z = WAY.at(s).z, yard = smoothstep(-4.2, -1.4, z) * (1 - smoothstep(15, 22, z));
   return [ROAD.half - 1.25 * smoothstep(-3, 1, z) * smoothstep(22, 9, z), ROAD.half + 4.6 * yard];
 }
 
@@ -48,14 +48,20 @@ export const SHELF = QUAY + 2.6;
 /** The swimming school: an empty basin sunk in the salt. */
 export const SCHOOL = { x: 24, z: 30, yaw: -0.35 } as const;
 
+/** The house of the new door, and those of the bottom: x, z, yaw. */
+export const VASES = { x: 23, z: 62, yaw: 0.35 } as const;
+export const LOW_HOUSES: readonly [x: number, z: number, yaw: number][] = [[36, 57, 0.1], [34, 75, 2.7], [21, 80, 2.9], [47, 66, -0.5], [49, 82, 3.4], [61, 58, 0.2], [17, 97, 2.6], [36, 95, 0.4], [62, 76, 2.9]];
+/** The boats of the graveyard that have a place of their own: model, x, z, yaw, size. */
+export const WRECKS: readonly [model: 0 | 1 | 2 | 3, x: number, z: number, yaw: number, size: number][] = [[0, 15, -10, 2.5, 1], [1, 25, -20, 2.75, 1], [2, 38, -13, 2.2, 1], [0, 22, -5, 0.4, 0.9], [0, 31, -31, 2.9, 1.1], [3, 66, -24, 2.9, 1], [1, 52, 8, 2.4, 1.15], [2, 70, 26, 2.8, 0.95], [3, 112, 34, 2.3, 1.2], [3, 150, -30, 0.5, 1.1], [0, 44, 0, 2.7, 1]];
+
 /** The land under the town, a pure function: 0 at RADIUS and beyond, but for the breath of the salt. */
 export function harbourLand(x: number, z: number): number {
   const far = Math.hypot(x, z), rim = 1 - smoothstep(RADIUS * 0.72, RADIUS, far);
   if (rim <= 0) return 0;
-  let y = 0.35 * fbm(x * 0.02, z * 0.02, 3, 21) + 0.1 * fbm(x * 0.13, z * 0.13, 2, 4);
+  let y = 0.3 * fbm(x * 0.014, z * 0.014, 2, 21) + 0.03 * fbm(x * 0.13, z * 0.13, 2, 4);
   // The bed goes down gently from the quay to the open sea.
   const quay = quayEdge(x, z);
-  if (quay < 26) y = lerp(QUAY - 0.12, y, quay < 0 ? 0 : z > -30 && x > 0 ? smoothstep(-1, 22, quay) : smoothstep(-0.6, 1.4, quay));
+  if (quay < 26) y = lerp(QUAY - 0.12, y, quay < 0 ? 0 : z > -30 && x > 0 ? smoothstep(-0.8, lerp(22, 1.6, smoothstep(15, 23, z)), quay) : smoothstep(-0.6, 1.4, quay));
   const shelf = shelfEdge(x, z);
   if (shelf < 3) y = lerp(SHELF + 0.5 * fbm(x * 0.05, z * 0.05, 2, 7), y, smoothstep(-2.6, 0.6, shelf));
   const near = WAY.locate(x, z, 16);
@@ -66,7 +72,7 @@ export function harbourLand(x: number, z: number): number {
   const landing = Math.hypot(x - LANDING.x, z - LANDING.z) - LANDING.half;
   if (landing < 2) y = Math.max(y, lerp(LANDING.y - 0.4, y, smoothstep(-0.6, 1.5, landing)));
   const pool = Math.hypot(x - SCHOOL.x, z - SCHOOL.z);
-  if (pool < 20) y = lerp(0.9, y, smoothstep(12.5, 19, pool));
+  if (pool < 20) y = lerp(0.85, y, smoothstep(12.5, 19, pool));
   return y * rim;
 }
 /** Where one stands: the road, the landing and the door before the land. */
@@ -83,7 +89,7 @@ export function harbourSoil(x: number, z: number): [r: number, g: number, b: num
   const far = Math.hypot(x, z);
   if (far > RADIUS * 1.6) return null;
   const share = 1 - smoothstep(RADIUS, RADIUS * 1.6, far), thin = smoothstep(0.05, 0.45, fbm(x * 0.03, z * 0.03, 3, 11)), fine = fbm(x * 0.2, z * 0.2, 2, 3);
-  return [0.86 - 0.2 * thin + 0.05 * fine, 0.79 - 0.32 * thin + 0.05 * fine, 0.7 - 0.32 * thin + 0.05 * fine, share];
+  return [0.86 - 0.18 * thin + 0.05 * fine, 0.94 - 0.4 * thin + 0.05 * fine, 0.72 - 0.32 * thin + 0.05 * fine, share];
 }
 /** m along the road: where it leaves the quay. Then the lengths of rock it climbs on, on each side. */
 export const BEND = WAY.locate(-0.5, -14, 9)!.s;

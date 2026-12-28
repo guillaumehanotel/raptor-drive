@@ -11,12 +11,12 @@ const { long: LONG } = CARGO.form, DECK = CARGO.form.depth;
 const STEEL: Look = { color: H.rust, kind: 'metal', wear: 0.3 }, WHITE: Look = { color: H.white, kind: 'metal', wear: 0.16 };
 /** Wine under the water line that was, verdigris over it, then the ink of the last coat, toward the stern. */
 const coat = (u: number, x: number): number => {
-  const low = 0.665 + 0.035 * smooth(60, 0, x), aft = smooth(34, 58, x);
-  if (u < low) return mixed(0x8a2a2c, 0x5f2326, smooth(0.35, 0, u) * 0.8);
-  return mixed(H.verdigris, 0x39445a, aft * smooth(low, low + 0.09, u + aft * 0.05));
+  const low = 0.665 + 0.12 * smooth(46, 6, x), aft = smooth(34, 58, x);
+  if (u < low) return mixed(0xa8362f, 0x7a2a2a, smooth(0.35, 0, u) * 0.8);
+  return mixed(0x7fb0a2, 0x44547a, aft * smooth(low, low + 0.09, u + aft * 0.05));
 };
 const weeps: Weep[] = [
-  { x: 14.6, y: 14.2, wide: 0.9, long: 8, much: 1 }, { x: 14, y: 13, wide: 0.4, long: 11 }, { x: 16, y: 13.5, wide: 0.3, long: 6 },
+  { x: 15.8, y: 11.6, wide: 1.1, long: 9, much: 1 }, { x: 13.4, y: 9, wide: 0.5, long: 8 }, { x: 17, y: 11, wide: 0.3, long: 6 },
   ...[21, 27, 33.5, 41, 49, 71, 77, 84, 90, 97, 104, 110].map((x, k) => ({ x: x + Math.sin(k * 7) * 1.4, y: 15.4 + Math.sin(k * 3), wide: 0.35 + 0.25 * Math.abs(Math.sin(k * 5)), long: 5 + 5 * Math.abs(Math.sin(k * 2.3)), much: 0.75 })),
   ...[24, 46, 69, 80, 101].map((x, k) => ({ x, y: 9.6, wide: 0.5, long: 6 + (k % 3) * 1.4, much: 0.7 })),
 ];
@@ -47,13 +47,13 @@ export function bow(b: Builder): void {
   // The keel and the stem: a bar of forged steel.
   b.tube([...Array.from({ length: 13 }, (_, k): P3 => { const p = SHIP.at(0, 1 - k / 12); return [p[0] - 0.05, p[1], 0]; }), [20, -0.12, 0], [44, -0.12, 0]], 0.22, 7, { ...STEEL, color: 0x54302b });
   // Hawse pipe, anchor and the chain that nobody ever weighed again.
-  onHull(b, SHIP, 15.4, 14.1, 1, () => {
+  onHull(b, SHIP, 16.2, 11.7, 1, () => {
     small(b, fuse(0.1, lathe(outline([[0.42, -0.2], [0.72, -0.2], [0.86, 0.1], [0.74, 0.3], [0.5, 0.26], [0.42, 0.1]])).at(0, 0, 0, 0, Math.PI / 2)), { ...STEEL, color: 0x3d2f2b, wear: 0.4 }, 0.09);
     b.at([0, 0, 0.02], 0, () => b.lathe([[0.45, 0], [0, 0.01]], 14, { color: 0x140c0a, kind: 'plain', ghost: true }), Math.PI / 2);
   });
-  const hang = SHIP.at(...SHIP.find(15.2, 14.1), 1, 0.62);
-  b.at([hang[0], hang[1] + 0.05, hang[2]], 0, () => chain(b, [0, 0, 0], [0.25, -21.4, 0.6], 0.36, { ...STEEL, color: 0x4a332b, wear: 0.5 }));
-  onHull(b, SHIP, 12.4, 14.4, 1, () => anchor(b, 1.35), true);
+  const hang = SHIP.at(...SHIP.find(16, 11.7), 1, 0.62);
+  b.at([hang[0], hang[1] + 0.05, hang[2]], 0, () => chain(b, [0, 0, 0], [0.25, -18.9, 0.6], 0.36, { ...STEEL, color: 0x4a332b, wear: 0.5 }));
+  onHull(b, SHIP, 13.4, 11.9, 1, () => anchor(b, 1.3), true);
   // The mast of the bow, its derricks at rest, the windlass.
   const y = SHIP.deckAt(0.16);
   mast(b, 24, DECK + 0.4, 15, 1);
@@ -109,7 +109,7 @@ function gate(b: Builder): void {
   for (const s of [-1, 1]) b.at([x + s * (w + 0.35), high - 1.2, z + 0.75], 0, () => shipLamp(b, 1.8, 1.3, 11));
   // Chevron of the harbour, on a cloth as tall as a house.
   onHull(b, SHIP, 52.4, 14.2, 1, () => { const wide = 2.5, tall = 6.4; b.at([0, 0.2, 0.35], 0, () => { b.tube([[-wide * 0.62, 0, 0], [wide * 0.62, 0, 0]], 0.07, 6, { color: H.wood, kind: 'wood', ghost: true });
-    b.sheet((u, v) => { const x = (0.5 - u) * wide, y = -v * tall * (1 - 0.13 * (1 - Math.abs(u * 2 - 1))) ; return [x, y, 0.1 + 0.14 * Math.sin(v * 5 + u * 3) * v]; }, 14, 40, 0.02, { color: 0xffffff, kind: 'cloth', wear: 0.15, ghost: true }, undefined, (u, v) => { const y = v * tall - Math.abs(u - 0.5) * -1.5, c = 0xa03028; for (const at of [2.1, 3.5]) if (Math.abs(y - at - 0.75 + 1.5 * Math.abs(u - 0.5) * 2 * 0.5) < 0.34) return 0xe3a93c; return Math.abs(u - 0.5) > 0.455 ? 0xd9a441 : c; }); }); }, true);
+    b.sheet((u, v) => { const x = (0.5 - u) * wide, y = -v * tall * (1 - 0.13 * (1 - Math.abs(u * 2 - 1))) ; return [x, y, 0.1 + 0.14 * Math.sin(v * 5 + u * 3) * v]; }, 14, 40, 0.02, { color: 0xa03028, kind: 'cloth', wear: 0.15, ghost: true }, undefined, (u, v) => { const y = v * tall - Math.abs(u - 0.5) * -1.5, c = 0xa03028; for (const at of [2.1, 3.5]) if (Math.abs(y - at - 0.75 + 1.5 * Math.abs(u - 0.5) * 2 * 0.5) < 0.34) return 0xe3a93c; return Math.abs(u - 0.5) > 0.455 ? 0xd9a441 : c; }); }); }, true);
 }
 /** Water of the whole town, in and out by the side: it comes from the copper sheets on the deck. */
 function pipes(b: Builder): void {
@@ -142,6 +142,7 @@ function hold(b: Builder): void {
   for (const [px, pz, yaw] of [[x - w + 1.2, 5.4, Math.PI / 2], [x + w - 1.2, 6, -Math.PI / 2], [x + w - 1.2, 1, -Math.PI / 2]] as const) b.at([px, floor, pz], yaw, () => bench(b));
   for (const [px, pz] of [[x - 2.6, z0 + 0.7], [x + 2.4, z0 + 0.7]] as P2[]) b.at([px, floor, pz], 0, () => rack(b, 3.6, 3.4));
   for (let k = 0; k < 5; k++) b.at([x - 1.6 + k * 1.5, floor + 5.2 - 0.3 * (k % 2), z1 - 2.2 - (k % 3) * 3.2], 0, () => shipLamp(b, 1.9, 1.5, 11));
+  for (const [dx, dz] of [[-3, 8], [3, 8], [0, 3], [0, -2]]) b.lamp([x + dx, floor + 4.6, dz], 11, 0.9);
   for (const [px, pz] of [[x - 3.4, 8.6], [x - 2.7, 8.2], [x + 3.6, 8.8]] as P2[]) b.at([px, floor, pz], b.random(), () => barrel(b, 0.9, 0.34));
   b.at([x + 2.9, floor, 8.2], 0, () => coil(b, 0.5, 6, 0.045));
 }
@@ -177,7 +178,7 @@ function quarters(b: Builder, x0: number, x1: number, half: number, h: number, {
   for (let k = 0; k < n; k++) {
     const s0 = (k / n) * long, s1 = ((k + 1) / n) * long, hue = tinted(b, color, 0.07), out = (k % 2) * 0.02, seed = b.random() * 50, straight = Math.abs(at((s0 + s1) / 2)[1][1]) > 0.99 || Math.abs(at((s0 + s1) / 2)[1][0]) > 0.99;
     // Rust comes from the top and from the feet: where water stood.
-    b.sheet((u, v) => { const [[x, z], [nx, nz]] = at(lerp(s1, s0, u)); return [x - nx * out, v * h, z - nz * out]; }, straight ? 4 : 5, 5, 0.03, { color: 0xffffff, kind: 'metal', wear: 0.1 }, undefined, (u, v) => { const streak = Math.max(0, noise(u * 5, 0, seed)) * smooth(0.1, 1, v) ** 2 + 0.6 * smooth(0.22, 0, v) * (0.6 + 0.4 * noise(u * 4, 2, seed)); return mixed(hue, 0x8f5638, Math.min(0.75, streak * 0.8)); });
+    b.sheet((u, v) => { const [[x, z], [nx, nz]] = at(lerp(s1, s0, u)); return [x - nx * out, v * h, z - nz * out]; }, straight ? 4 : 5, 5, 0.03, { color: hue, kind: 'metal', wear: 0.1 }, undefined, (u, v) => { const streak = Math.max(0, noise(u * 5, 0, seed)) * smooth(0.1, 1, v) ** 2 + 0.6 * smooth(0.22, 0, v) * (0.6 + 0.4 * noise(u * 4, 2, seed)); return mixed(hue, 0x8f5638, Math.min(0.75, streak * 0.8)); });
     const [[x, z], [nx, nz]] = at((s0 + s1) / 2), out2 = -1;
     if (!straight || k % 5 === 3) continue;
     const on = b.random() < lit;
@@ -226,12 +227,12 @@ export function decks(b: Builder): void {
   b.at([0, y4 + 0.16, 0], 0, () => quarters(b, 50, 57.5, 3.6, 2.5, { lit: 1, each: 1.15, color: 0xdcc7a4 }));
   b.at([53.8, y4 + 2.66, 0], 0, () => b.box(9, 0.2, 8.6, { color: 0x8f3026, kind: 'metal', wear: 0.3, bevel: 0.05 }, 1.2));
   // The funnel: hoops of paint, the rust that comes from its lip.
-  const FX = 71, FY = y3 + 0.1, tall = 15.4, r = 4.5;
+  const FX = 71, FY = y3 + 0.1, tall = 17, r = 4.9;
   b.at([FX, FY, 0], 0, () => {
     const colors: [number, number][] = [[0.3, 0xe2d6c4], [0.5, 0x3c4f78], [0.7, 0xe2d6c4], [0.9, 0xa3332c], [1.1, 0x3a2b28]];
     for (let row = 0; row < 10; row++) for (let k = 0; k < 12; k++) {
       const a0 = ((k + (row % 2) * 0.5) / 12) * TAU, a1 = a0 + TAU / 12, v0 = row / 10, v1 = (row + 1) / 10, hue = tinted(b, colors.find(([v]) => (v0 + v1) / 2 < v)![1], 0.09), out = (row % 2) * 0.04, seed = row * 13 + k;
-      b.sheet((u, v) => { const a = lerp(a0, a1, u), h = lerp(v0, v1, v), own = r * (1.06 - 0.1 * h) + out + (h > 0.93 ? 0.16 : 0); return [Math.sin(a) * own * 1.06 - h * 1.5 * -1, h * tall, Math.cos(a) * own]; }, 3, 3, 0.06, { color: 0xffffff, kind: 'metal', wear: 0.2 }, { color: 0x2a1f1c, kind: 'metal' }, (u, v) => { const h = lerp(v0, v1, v), a = lerp(a0, a1, u); return mixed(hue, 0x5d3526, Math.min(0.85, Math.max(0, noise(a * 5, h * 0.8, 3)) * smooth(0.25, 1, h) + 0.25 * Math.max(0, noise(a * 9, h * 5, seed)))); });
+      b.sheet((u, v) => { const a = lerp(a0, a1, u), h = lerp(v0, v1, v), own = r * (1.06 - 0.1 * h) + out + (h > 0.93 ? 0.16 : 0); return [Math.sin(a) * own * 1.06 - h * 1.5 * -1, h * tall, Math.cos(a) * own]; }, 3, 3, 0.06, { color: hue, kind: 'metal', wear: 0.2 }, { color: 0x2a1f1c, kind: 'metal' }, (u, v) => { const h = lerp(v0, v1, v), a = lerp(a0, a1, u); return mixed(hue, 0x5d3526, Math.min(0.85, Math.max(0, noise(a * 5, h * 0.8, 3)) * smooth(0.25, 1, h) + 0.25 * Math.max(0, noise(a * 9, h * 5, seed)))); });
     }
     for (const h of [0.32, 0.52, 0.72, 0.92]) b.at([h * 1.5, h * tall, 0], 0, () => b.lathe([[r * (1.06 - 0.1 * h) * 1.03, -0.1], [r * (1.06 - 0.1 * h) * 1.03 + 0.12, 0], [r * (1.06 - 0.1 * h) * 1.03, 0.1]], 28, { ...STEEL, color: 0x5d3a30, ghost: true }));
     // A steam pipe along it, a ladder, two stays.
@@ -258,7 +259,7 @@ export function decks(b: Builder): void {
 
 /** m, under the keel: the ground there. */
 const foot = (x: number, z: number) => harbourLand(...aboard(x, z)) - CARGO.keel;
-const PROP: Look = { color: 0x8a5230, kind: 'wood', wear: 0.3 };
+const PROP: Look = { color: 0x9a5a34, kind: 'wood', wear: 0.24 };
 /** Four posts that lean toward one another, crossed on their four sides: what holds a ship when the sea stops doing it. */
 function tower(b: Builder, x: number, z: number, side: number): void {
   const y0 = Math.min(foot(x - 2, z), foot(x + 2, z), foot(x, z + side * 2)) - 0.25, top = (dz: number) => { const [t] = SHIP.find(x, 1), w = Math.abs(z + dz); let y = 0; while (y < 9 && SHIP.half(t, y) < w) y += 0.1; return y - 0.45; };

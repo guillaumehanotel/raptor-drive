@@ -10,7 +10,7 @@ export const OTHER = new Hull(LIGHT.form);
 const { long: LONG, depth: DECK } = LIGHT.form, STEEL: Look = { color: H.rust, kind: 'metal', wear: 0.3 }, WHITE: Look = { color: H.white, kind: 'metal', wear: 0.2 };
 const WEEPS: Weep[] = [5, 9, 17, 24, 30, 38, 46, 55, 60].map((x, k) => ({ x, y: 11 + (x < 10 ? 2 : 0), wide: 0.4 + 0.2 * (k % 3), long: 4 + (k * 2.3) % 5, much: 0.8 }));
 export function lightShip(b: Builder): void {
-  plate(b, OTHER, { strakes: 11, each: 5.2, paint: (u, x) => (u > 0.86 - 0.02 * Math.sin(x) ? 0xe0d3c2 : mixed(0x6e3a4a, 0x7d2f34, smooth(0.7, 0.2, u))), weeps: WEEPS, wear: 0.26, fine: 0.8, gone: (t, u, side) => (t > 0.62 && u > 0.45 && side > 0 ? 0.35 : 0) });
+  plate(b, OTHER, { strakes: 11, each: 5.2, paint: (u, x) => (u > 0.86 - 0.02 * Math.sin(x) ? 0xe0d3c2 : mixed(0x8a4a58, 0x98383a, smooth(0.7, 0.2, u))), weeps: WEEPS, wear: 0.26, fine: 0.8, gone: (t, u, side) => (t > 0.62 && u > 0.45 && side > 0 ? 0.35 : 0) });
   for (const side of [1, -1] as const) { b.tube(gunwale(OTHER, 0, 1, side, 0.02, 0.04, 30), 0.13, 6, { ...STEEL, color: 0x5a3a34, ghost: true }); const posts = gunwale(OTHER, 0.01, 0.99, side, 0, -0.1, 34); posts.forEach((p, k) => { b.tube([p, [p[0], p[1] + 1, p[2]]], 0.035, 4, { ...WHITE, ghost: true }, false); if (k) for (const y of [0.5, 1]) b.tube([[posts[k - 1][0], posts[k - 1][1] + y, posts[k - 1][2]], [p[0], p[1] + y, p[2]]], 0.025, 4, { ...WHITE, ghost: true }, false); }); }
   deck(b, OTHER, 0.02, 0.98, 0.06, { color: 0x8a7462, kind: 'wood', wear: 0.4 }, 14);
   b.tube([...Array.from({ length: 9 }, (_, k): P3 => { const p = OTHER.at(0, 1 - k / 8); return [p[0] - 0.05, p[1], 0]; }), [LONG * 0.5, -0.1, 0], [LONG - 6, -0.1, 0]], 0.18, 6, { ...STEEL, color: 0x54302b });
@@ -25,13 +25,13 @@ export function lightShip(b: Builder): void {
   for (const x of [9, 16, 24, 32, 40, 48, 56]) for (const side of [1, -1]) { const p = OTHER.at(...OTHER.find(x, 6.2), side as 1 | -1, 0.1), z = p[2] + side * 4.4; balk(b, [x + 0.4, foot(x, z) - 0.3, z], [p[0], p[1], p[2]], 0.5, 0.5, { color: 0x6b4630, kind: 'wood', wear: 0.35 }); balk(b, [x, foot(x, side * 2) - 0.3, side * 2.4], [x, 0.5, side * 2.2], 0.6, 0.6, { color: 0x6b4630, kind: 'wood', wear: 0.35 }); }
   for (let x = 6; x < 62; x += 7) for (const side of [1, -1]) b.at([x, foot(x, side * 6), side * 5.4], side > 0 ? 0 : Math.PI, () => drift(b, 9, 3.6, 0.9, x));
   // The screw of the great one, set up against the flank: when the wind is from the west it hums, and people know the hour.
-  b.at([19, 3.4, -9.4], Math.PI, () => { screw(b, 4.1); for (const s of [-1, 1]) balk(b, [s * 2.2, foot(19, -10) - 3.6, 0.9], [s * 0.5, 0.2, -0.3], 0.4, 0.4, { color: 0x6b4630, kind: 'wood', wear: 0.35 }); });
+  b.at([16, 4.6, -9.6], Math.PI, () => { screw(b, 5.2); b.lamp([0, 0, 3.5], 9, 0.8); for (const s of [-1, 1]) balk(b, [s * 2.2, foot(16, -10) - 4.8, 0.9], [s * 0.5, 0.2, -0.3], 0.4, 0.4, { color: 0x6b4630, kind: 'wood', wear: 0.35 }); });
 }
 /** Four blades of bronze, `r` m, in the plane z = 0. */
 export function screw(b: Builder, r: number): void {
   const bronze: Look = { color: 0xc08a48, kind: 'copper', wear: 0.3 };
   b.at([0, 0, -0.5], 0, () => b.lathe([[0, 0], [r * 0.2, 0.04], [r * 0.22, 0.5], [r * 0.19, 0.9], [r * 0.1, 1.2], [0, 1.28]], 18, bronze), Math.PI / 2);
-  for (let k = 0; k < 4; k++) b.at([0, 0, 0], 0, () => b.sheet((u, v) => { const t = 0.12 + 0.88 * u, wide = r * 0.36 * Math.sin(Math.PI * Math.min(1, 0.16 + 0.8 * u)) ** 0.7 * (u > 0.94 ? 0.8 : 1), s = (v * 2 - 1) * wide, twist = 0.95 - 0.6 * u; return [Math.cos(0) * t * r - 0.12 * r * u * v, s * Math.cos(twist), s * Math.sin(twist) + 0.1 * r * u * u]; }, b.far ? 8 : 14, b.far ? 4 : 8, 0.07, { ...bronze, color: 0xffffff }, undefined, (u, v) => mixed(mixed(0xc8924e, 0x9a5f34, 0.5 + 0.5 * noise(u * 4, v * 3, k)), 0x6fae9d, 0.55 * smooth(0.5, 1, u) * Math.max(0, noise(u * 6, v * 6, k + 5) + 0.4))), 0, (k / 4) * TAU + 0.5);
+  for (let k = 0; k < 4; k++) b.at([0, 0, 0], 0, () => b.sheet((u, v) => { const t = 0.12 + 0.88 * u, wide = r * 0.36 * Math.sin(Math.PI * Math.min(1, 0.16 + 0.8 * u)) ** 0.7 * (u > 0.94 ? 0.8 : 1), s = (v * 2 - 1) * wide, twist = 0.95 - 0.6 * u; return [Math.cos(0) * t * r - 0.12 * r * u * v, s * Math.cos(twist), s * Math.sin(twist) + 0.1 * r * u * u]; }, b.far ? 8 : 14, b.far ? 4 : 8, 0.07, bronze, undefined, (u, v) => mixed(mixed(0xc8924e, 0x9a5f34, 0.5 + 0.5 * noise(u * 4, v * 3, k)), 0x6fae9d, 0.55 * smooth(0.5, 1, u) * Math.max(0, noise(u * 6, v * 6, k + 5) + 0.4))), 0, (k / 4) * TAU + 0.5);
 }
 
 /** The lighthouse on the stem. Frame: its foot on the deck. Red, cream, red; the keeper turns with the lamp. */
@@ -41,7 +41,7 @@ export function lighthouse(b: Builder): void {
   small(b, fuse(0.3, box(7.2, 1.4, 6.4, 0.3), box(6, 2, 5.4, 0.3)), { ...WHITE, color: 0xd9cbb8 }, 0.24);
   for (let row = 0; row < rows; row++) for (let k = 0; k < 9; k++) {
     const y0 = 1.8 + (row / rows) * (tall - 1.8), y1 = 1.8 + ((row + 1) / rows) * (tall - 1.8), a0 = ((k + (row % 2) * 0.5) / 9) * TAU, a1 = a0 + TAU / 9, hue = tinted(b, [0xa8342a, 0xa8342a, 0xefe4d4, 0xefe4d4, 0xefe4d4, 0xa8342a, 0xa8342a, 0xa8342a, 0xefe4d4][row], 0.06), seed = row * 11 + k;
-    b.sheet((u, v) => { const a = lerp(a0, a1, u), y = lerp(y0, y1, v), own = r(y) + 0.02 * (row % 2); return [Math.sin(a) * own, y, Math.cos(a) * own]; }, 4, 2, 0.05, { color: 0xffffff, kind: 'metal', wear: 0.2 }, undefined, (u, v) => mixed(hue, 0x7b4a2e, 0.5 * Math.max(0, noise(lerp(a0, a1, u) * 3, v * 0.6 + row, 4)) + 0.2 * Math.max(0, noise(u * 4, v * 4, seed))));
+    b.sheet((u, v) => { const a = lerp(a0, a1, u), y = lerp(y0, y1, v), own = r(y) + 0.02 * (row % 2); return [Math.sin(a) * own, y, Math.cos(a) * own]; }, 4, 2, 0.05, { color: hue, kind: 'metal', wear: 0.2 }, undefined, (u, v) => mixed(hue, 0x7b4a2e, 0.5 * Math.max(0, noise(lerp(a0, a1, u) * 3, v * 0.6 + row, 4)) + 0.2 * Math.max(0, noise(u * 4, v * 4, seed))));
   }
   for (const [a, y] of [[Math.PI, 4], [Math.PI + 0.7, 7.2], [Math.PI - 0.6, 10]] as const) b.at([Math.sin(a) * (r(y) + 0.03), y, Math.cos(a) * (r(y) + 0.03)], a, () => { sash(b, 0.6, 0.95, { lit: 1, frame: 0x6b4128 }); b.lamp([0, 0.4, 1], 4, 0.6); });
   // The gallery, the lantern room, its cap of copper.

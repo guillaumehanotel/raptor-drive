@@ -42,8 +42,9 @@ export class Hull {
   /** m, the height of the deck at the side, `t` from the stem to the stern. */
   deckAt(t: number): number { const { depth, sheer: [bow, stern] } = this.form; return depth + bow * clamp(1 - t / 0.42) ** 2 + stern * clamp((t - 0.68) / 0.32) ** 2; }
   private along(t: number, y: number): number {
-    const { long, rake, counter, depth } = this.form, up = clamp(y / depth, 0, 1.4), stem = rake * clamp(1 - up) ** 1.7 - rake * 0.25 * Math.max(0, up - 1), stern = long - counter * (1 - smooth(0.3, 0.86, up)) * (1 - 0.12 * up);
-    return mix(stem, stern, t);
+    const { long, rake, counter, depth } = this.form, up = clamp(y / depth, 0, 1.4), stem = rake * clamp(1 - up) ** 1.7 - rake * 0.25 * Math.max(0, up - 1), stern = counter * (1 - smooth(0.3, 0.86, up)) * (1 - 0.12 * up);
+    // Amidships a frame stands upright.
+    return long * t + stem * (1 - smooth(0, 0.42, t)) - stern * smooth(0.6, 1, t);
   }
   /** m from the middle to the skin. */
   half(t: number, y: number): number {
@@ -138,10 +139,11 @@ export function plate(b: Builder, hull: Hull, { strakes, each, paint, weeps = []
           let rust = 0, salt = 0;
           for (const w of weeps) { const down = (w.y - y) / w.long; if (down < -0.03 || down > 1) continue; const wide = w.wide * (0.45 + 0.75 * down), off = Math.abs(x - w.x + 0.12 * noise(y * 0.9, w.x, 1)) / wide; if (off < 1) rust = Math.max(rust, (1 - off * off) * (1 - down) ** 0.7 * (w.much ?? 0.8)); }
           if (tide !== undefined) salt = 0.55 * Math.exp(-(((y - tide - 0.12 * noise(x * 0.8, 3, 1)) / 0.22) ** 2)) + 0.12 * smooth(tide, tide - 2, y);
-          const l = tone * (0.94 + 0.12 * noise(x * 0.21, y * 0.5, side * 5)), pick = (c: number) => { let v = base[c] * l * (1 + (c === 0 ? warm : c === 2 ? -warm : 0)); v += (RUST[c] * 1.9 - v) * rust * 0.85; v += ([0.86, 0.8, 0.79][c] - v) * salt; return Math.round(clamp(v) * 255); };
+          const stain = Math.max(0, noise(x * 0.16, y * 0.34, side * 9) - 0.12) * 0.9 * Math.min(1, 0.45 + 0.6 * smooth(0.9, 0.2, u)); rust = Math.max(rust, stain * 0.62);
+          const l = tone * (0.96 + 0.2 * noise(x * 0.21, y * 0.5, side * 5)), pick = (c: number) => { let v = base[c] * l * (1 + (c === 0 ? warm : c === 2 ? -warm : 0)); v += (RUST[c] * 1.9 - v) * rust * 0.85; v += ([0.86, 0.8, 0.79][c] - v) * salt; return Math.round(clamp(v) * 255); };
           return (pick(0) << 16) | (pick(1) << 8) | pick(2);
         };
-        const look: Look = { color: 0xffffff, kind: 'metal', wear: own, ghost: false };
+        const look: Look = { color: ((Math.round(base[0] * 235) << 16) | (Math.round(base[1] * 235) << 8) | Math.round(base[2] * 235)), kind: 'metal', wear: own, ghost: false };
         b.sheet((fu, fv) => place(p + g + (q - p - 2 * g) * (side > 0 ? fu : 1 - fu), r + (s - r) * fv), nu, nv, thick, look, { ...look, color: inside }, colour);
         if (rivets && side > 0 && !b.far && middle[0] > rivets.from && middle[0] < rivets.to && s < rivets.under) studs(b, hull, p, q, r + (s - r) * 0.045, out, base, tone);
       }

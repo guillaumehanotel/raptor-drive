@@ -10,6 +10,8 @@ export const H = {
   bulb: 0xffb45a, salt: 0xe6dde0, faded: 0x7d9db5, flaked: 0xddd5c8, minium: 0xb5533c, water: 0x2f55a4, hand: 0xf0b81e, brass: 0xc9973f, iron: 0x43352f, wood: 0x7d5334, dark: 0x4a3024, grey: 0x9a8b7c,
   rope: 0xb3925f, jar: 0x3b4a9a, copper: 0xb8744a, glass: 0x274047, agave: 0x5f8560, stone: 0xb9a596, slab: 0x8d6a62,
 } as const;
+/** Salt in the open. */
+export const SNOW = 0xf5f0e2;
 /** m over the quay: where the sea used to stop. The same everywhere. */
 export const TIDE = 2.1;
 const TAU = Math.PI * 2, WOOD: Look = { color: H.wood, kind: 'wood', wear: 0.2 }, IRON: Look = { color: H.iron, kind: 'metal', wear: 0.25 };
@@ -37,22 +39,32 @@ export function mud(b: Builder, plan: Adobe & { tide?: number; kind?: Look['kind
   if (foot) zones.push({ in: painted(foot.h, seed), look: foot.look });
   b.clay(shape, tided(look.color, tide, { kind: kind ?? look.kind, wear: look.wear }), { cell, error: cell * 0.09, zones, among: ground(), floor: -0.15 });
 }
-/** Salt blown against what stands there: long soft banks. `w` along x, `d` toward +z, `h` high, about the origin. */
+/** Salt blown against what stands there: steep behind, long before, a soft crest, ripples. `w` along x, `d` toward +z, `h` high, about the origin. */
 export function drift(b: Builder, w: number, d: number, h: number, seed = 1): void {
-  const own = fuse(d * 0.3, ellipsoid(w * 0.5, h, d * 0.55), ellipsoid(w * 0.24, h * 1.35, d * 0.4).at(w * 0.16, 0, -d * 0.1), ellipsoid(w * 0.2, h * 0.8, d * 0.6).at(-w * 0.26, 0, d * 0.1)).uneven(h * 0.22, Math.max(0.5, h * 1.8), seed, 2);
-  b.clay(own, (x, y) => ({ color: mixed(0xd9c3c4, 0xf1e9ea, Math.min(1, Math.max(0, y / h + 0.3 * noise(x, y, 1)))), kind: 'sand' }), { cell: Math.max(0.09, Math.min(w, d) / 14), error: 0.02, floor: -0.12, care: 0.6, bump: 0.12 });
+  const nu = b.far ? 7 : Math.min(26, 8 + Math.round(w * 2)), nv = b.far ? 5 : Math.min(18, 7 + Math.round(d * 3)), o = seed * 3.17, long = d * 1.7;
+  b.sheet((a, v) => {
+    const u = 1 - a, side = smooth(0, 0.42, u) * smooth(1, 0.55, u), reach = 0.72 + 0.34 * noise(u * 3 + o, 1, o), x = (u - 0.5) * w * (1.12 - 0.22 * v), z = -d * 0.32 + v * long * reach;
+    const rise = v < 0.2 ? smooth(-0.1, 0.2, v) : (1 - (v - 0.2) / 0.8) ** 1.9, y = h * side * rise * (0.86 + 0.34 * noise(x * 0.8 + o, 2, z * 0.8)) + 0.012 * Math.sin(z * 17 + 2 * noise(x, o, 1)) * side * rise;
+    return [x, Math.min(v > 0.985 || u < 0.01 || u > 0.99 ? -0.1 : 9, y - 0.05), z];
+  }, nu, nv, 0.02, { color: SNOW, kind: 'sand', ghost: h < 0.7 }, undefined, (a, v) => mixed(0xe4d3c6, SNOW, Math.min(1, Math.max(0, 0.6 + 0.5 * noise(a * w, v * d, o)))));
 }
 /** Stones of quays, large, eaten: a block about the origin, standing on y = 0. */
 export function rock(b: Builder, r: number, color: number = H.stone): void {
-  b.clay(ellipsoid(r, r * 0.7, r * 0.8).at(0, r * 0.2, 0).uneven(r * 0.2, r * 0.7, Math.floor(b.random() * 99), 2), (x, y) => ({ color: mixed(tinted(b, color, 0), 0xefe6e6, smooth(r * 0.35, r * 0.85, y + 0.1 * noise(x * 3, y, 2))), kind: 'rock', wear: 0 }), { cell: Math.max(0.05, r / 9), error: r * 0.012, floor: -0.1, bump: r * 0.1 });
+  b.clay(ellipsoid(r, r * 0.7, r * 0.8).at(0, r * 0.2, 0).uneven(r * 0.2, r * 0.7, Math.floor(b.random() * 99), 2), (x, y) => ({ color: mixed(tinted(b, color, 0), SNOW, smooth(r * 0.35, r * 0.85, y + 0.1 * noise(x * 3, y, 2))), kind: 'rock', wear: 0 }), { cell: Math.max(0.05, r / 9), error: r * 0.012, floor: -0.1, bump: r * 0.1 });
 }
 
 // --- Beams --------------------------------------------------------------------------------------------------------
 
 /** A great squared beam, lighter in triangles than `timber`: the props of a hull. Its foot bleached under the line of the sea when it starts lower. */
 export function balk(b: Builder, from: P3, to: P3, w = 0.6, h = w, look: Look = { color: H.rust, kind: 'wood', wear: 0.22 }, tide = -1e3): void {
+  if (Math.max(w, h) < 0.38) {
+    // Thin ones are sawn: four faces, soft edges.
+    const own: Look = { ...look, color: tinted(b, look.color, 0.1) };
+    bar(b, [from[0], from[1] - h / 2 + 0.0, from[2]], [to[0], to[1] - h / 2, to[2]], w, own, h);
+    return;
+  }
   const a = v3(from), way = v3(to).sub(a), long = way.length(), flat = Math.hypot(way.x, way.z), up = way.y / long, seed = Math.floor(b.random() * 99), own = tinted(b, look.color, 0.1), base = from[1];
-  b.at(p3(a.addScaledVector(way, 0.5)), Math.atan2(way.x, way.z), () => b.clay(box(w, h, long, Math.min(w, h) * 0.09).at(0, -h / 2, 0).uneven(Math.min(w, h) * 0.022, 0.9, seed, 2), (_x, _y, z) => { const y = base + (z + long / 2) * up, crust = Math.exp(-(((y - tide) / 0.12) ** 2)), under = y < tide ? 0.16 : 0; return { ...look, color: mixed(mixed(own, 0xb9a59c, under), 0xf4ecea, Math.min(1, crust)) }; }, { cell: Math.max(0.05, Math.min(w, h) * 0.26), error: 0.012, care: 0.3, bump: 0.12 }), -Math.atan2(way.y, flat));
+  b.at(p3(a.addScaledVector(way, 0.5)), Math.atan2(way.x, way.z), () => b.clay(box(w, h, long, Math.min(w, h) * 0.06).at(0, -h / 2, 0).uneven(Math.min(w, h) * 0.022, 0.9, seed, 2), (_x, _y, z) => { const y = base + (z + long / 2) * up, crust = Math.exp(-(((y - tide) / 0.12) ** 2)), under = y < tide ? 0.16 : 0; return { ...look, color: mixed(mixed(own, 0xb9a59c, under), 0xf4ecea, Math.min(1, crust)) }; }, { cell: Math.max(0.05, Math.min(w, h) * 0.19), error: 0.014, care: 0.3, bump: 0.12 }), -Math.atan2(way.y, flat));
 }
 /** Bolted plates where beams meet. Faces +z, about the origin. */
 export function gusset(b: Builder, w = 0.9, h = 0.7, look: Look = { color: H.rust, kind: 'metal', wear: 0.35 }): void {
@@ -119,7 +131,7 @@ export function bulbs(b: Builder, from: P3, to: P3, { sag = 0.35, each = 0.85, l
 }
 export function bulb(b: Builder, at: P3, size = 1): void {
   const s = size;
-  b.at(at, 0, () => { b.lathe([[0.03 * s, 0.0], [0.034 * s, -0.07 * s], [0.026 * s, -0.09 * s]], 6, { color: 0x2c2320, kind: 'metal', ghost: true, fine: true }); b.lathe([[0, -0.245 * s], [0.045 * s, -0.232 * s], [0.074 * s, -0.18 * s], [0.06 * s, -0.12 * s], [0.028 * s, -0.08 * s]], b.far ? 8 : 9, { color: 0xffd08a, kind: 'lamp', glow: 1, ghost: true }); });
+  b.at(at, 0, () => { b.lathe([[0.03 * s, 0.0], [0.034 * s, -0.07 * s], [0.026 * s, -0.09 * s]], 6, { color: 0x2c2320, kind: 'metal', ghost: true, fine: true }); b.lathe([[0, -0.245 * s], [0.045 * s, -0.232 * s], [0.074 * s, -0.18 * s], [0.06 * s, -0.12 * s], [0.028 * s, -0.08 * s]], b.far ? 7 : 12, { color: 0xffb45a, kind: 'lamp', glow: 1, ghost: true }); });
 }
 /** A ship's lamp in its cage, under y = 0. */
 export function shipLamp(b: Builder, s = 1, level = 1, reach = 7): void {
@@ -178,7 +190,7 @@ export function lampPost(b: Builder, h = 1.35, s = 1.15): void {
   small(b, box(0.34, 0.42, 0.34, 0.05).uneven(0.012, 0.3, Math.floor(b.random() * 90)), { color: tinted(b, H.stone, 0.08), kind: 'stone', wear: 0.2 }, 0.05);
   balk(b, [0, 0.36, 0], [0, h, 0], 0.15, 0.15, { color: H.wood, kind: 'wood', wear: 0.25 });
   b.at([0, h, 0], 0, () => b.box(0.24, 0.04, 0.24, { ...IRON, ghost: true, bevel: 0.01 }));
-  b.at([0, h + 0.46 * s, 0], 0, () => shipLamp(b, s, 1.15, 7.5));
+  b.at([0, h + 0.46 * s, 0], 0, () => shipLamp(b, s, 0.6, 7));
 }
 /** A bollard of cast iron. */
 export function bollard(b: Builder, h = 0.62): void { small(b, lathe(outline([[-0.1, 0], [0.26, 0], [0.25, 0.07], [0.15, 0.13], [0.13, h * 0.58], [0.2, h * 0.76], [0.21, h * 0.9], [0.13, h], [-0.1, h + 0.02]])), { color: H.iron, kind: 'metal', wear: 0.35 }, 0.035); }

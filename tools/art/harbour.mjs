@@ -1,7 +1,7 @@
 // Pictures of Port-à-Sec. VIEWS: names of the lab ("quay,market"), or JSON { name: [[x, up, z], [x, y over the quay, z]] }, or { name: { far: [[x, y, z], [x, y, z]] } }.
 export default async ({ open, shot, page }) => {
   const asked = process.env.VIEWS ?? 'quay,market,climb,gate', pete = process.env.PETE !== '0';
-  await open(`harbour-lab&mode=walk&hour=${process.env.HOUR ?? 19.35}`, 900);
+  await open(`harbour-lab&mode=walk&hour=${process.env.HOUR ?? 19.15}`, 900);
   await page.addStyleTag({ content: '#lab-panel,.lab-panel,aside{display:none!important}' });
   const views = asked.trim().startsWith('{') ? JSON.parse(asked) : Object.fromEntries(asked.split(',').map((id) => [id, id]));
   await page.waitForTimeout(500);
