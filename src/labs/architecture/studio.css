@@ -1,0 +1,17 @@
+.stand-tag { position: fixed; z-index: 2; left: 0; top: 0; display: flex; align-items: center; background: rgb(24 28 32 / 0.82); color: var(--bone); font: 600 15px/1.15 Barlow, sans-serif; white-space: nowrap; }
+.stand-tag[hidden] { display: none; }
+.stand-tag button { min-width: 40px; min-height: 40px; padding: 0 10px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.stand-tag button:hover { background: #41464b; }
+.stand-tag button:focus-visible { outline: 2px solid var(--amber); outline-offset: -2px; }
+.stand-tag button + button { font-size: 19px; border-left: 1px solid rgb(242 239 230 / 0.2); }
+.stand-tag button[aria-pressed='true'] { color: var(--amber); }
+.stand-tag.busy { opacity: 0.55; }
+#studio-shapes { position: fixed; z-index: 2; inset: auto 0 0; display: flex; justify-content: center; align-items: flex-end; gap: 28px; max-height: 62vh; padding: 14px 20px 10px; overflow: auto; background: #efe6d2; color: #1f1b1a; }
+#studio-shapes[hidden] { display: none; }
+#studio-shapes figure { display: flex; align-items: flex-end; gap: 10px; margin: 0; }
+#studio-shapes canvas { display: block; }
+.studio-kept { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; margin: 8px 0; }
+.studio-kept button { position: relative; aspect-ratio: 4 / 3; margin: 0; padding: 0; overflow: hidden; border: 0; background: #41464b; cursor: pointer; }
+.studio-kept img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.studio-kept button:focus-visible, .studio-kept button:hover { outline: 2px solid var(--amber); }
+body.photo .stand-tag, body.photo #studio-shapes { visibility: hidden; }
