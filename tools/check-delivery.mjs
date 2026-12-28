@@ -60,11 +60,13 @@ export default async ({ open, page, out }) => {
   await beside('pump', 0.3, 1.4); for (let k = 0; k < 3; k++) await key('KeyE', 1150);
   s = await read(); ok('three roots out: made safe', s.roots === 0 && s.state === 1, s);
   await page.evaluate(() => { const { stage, relay } = window.__lab, k = relay.spots.hook, h = relay.options.site.heading, u = -2, v = 8, x = u * Math.cos(h) + v * Math.sin(h), z = v * Math.cos(h) - u * Math.sin(h); stage.putPete(k.x + x, k.z + z, Math.atan2(-x, -z)); stage.hero.recenter(); });
-  await page.waitForTimeout(900); await page.keyboard.press('KeyJ'); await page.waitForTimeout(2600);
+  await page.waitForTimeout(900); await key('KeyJ'); await page.waitForTimeout(2600);
   const roof = await page.evaluate(() => window.__lab.stage.focus.y - window.__lab.relay.options.site.at.y); ok(`the grapple brings him on the roof, ${roof.toFixed(1)} m up`, roof > 3.5, roof);
   await beside('valve', 0, 1.1, 3.95); await key('KeyE', 1900); s = await read(); ok('valve', s.valve, s);
   await beside('crates', 0, 1.6); await key('KeyE', 150); s = await read(); ok('coupling found', s.part === 1, s);
   await beside('break', 0, 1.7); await key('KeyE', 1400); s = await read(); ok('coupling set', s.part === 2, s);
+  await page.waitForTimeout(8000); s = await read(); ok('no water without somebody at the end', !s.water, s);
+  await beside('spring', 4, 0); // his feet in the canal
   await page.waitForFunction(() => window.__lab.relay.state === 2, null, { timeout: 20000 }); console.log('ok     the water comes: connected');
   await page.evaluate(() => { const { stage } = window.__lab, p = stage.vehicle.body.position, h = stage.vehicle.drawnHeading; stage.putPete(p.x + 2.2 * Math.cos(h), p.z - 2.2 * Math.sin(h), h - 1.57); });
   await page.waitForTimeout(400); await key('KeyE'); s = await read(); ok('the jar is taken', s.jar === 1, s);

@@ -8,10 +8,10 @@ import { Builder } from '../architecture/mesh';
 import { Model } from '../architecture/model';
 import { rotor } from '../architecture/parts';
 import type { Arena, Part, Renewal } from '../labs/contract';
+import { Memory, onCue, Teller, type PersonId } from '../lore';
 import { smoothstep } from '../noise';
 import * as draw from './draw';
 import { Folk, type Materials } from './folk';
-import { LINES, type LineId } from './lines';
 import { CANAL, DEEP, PLACE, RADIUS, ROOF, world, type Site } from './site';
 import { Stream } from './water';
 
@@ -25,6 +25,10 @@ export interface RelayOptions {
   belt: Belt;
   objective?: Objective;
   talk?: Talk;
+  /** What was heard in this game, and who plays it: the one of the whole game, updated by its owner. */
+  memory?: Memory;
+  /** The water waits for somebody to stand in its canal: « pas d’eau sans quelqu’un au bout ». Without it, it comes by itself. */
+  foot?: boolean;
   /** Where it is kept in localStorage. Nothing is kept without it. */
   key?: string;
   /** The starter is in the vehicle from the beginning. */
@@ -43,7 +47,11 @@ const LOOKS: Record<Renewal, { sand: number; uGrime: number; uSandy: number; uGr
 };
 const FLOW = 2.6, STEP = 1 / 16; // m/s of the first water, and how finely the drifts go down
 /** Those are heard even late. */
-const KEPT = new Set<LineId>(['water_back', 'baker_wakes', 'baker_date', 'baker_starter', 'mender_awning', 'radio_news', 'radio_outage', 'baker_batch']);
+const KEPT = new Set(['water_wait', 'water_hint', 'water_back', 'baker_wakes', 'baker_date', 'baker_starter', 'mender_awning', 'radio_news', 'baker_batch']);
+/** What has been done, for those who live here. */
+const DELIVERED: ReadonlySet<string> = new Set(['first-delivery']);
+/** s without water before Dédé remembers something. */
+const PATIENCE = 30;
 const SAND = new THREE.Color(0xc99a63);
 
 /** A model that comes and goes, around its own foot. */
@@ -74,7 +82,8 @@ export class Relay implements Part {
   private readonly rotor: THREE.Group;
   private readonly folk: Record<'baker' | 'mender' | 'bucket' | 'keeper', Folk>;
   private readonly spots: Record<'pump' | 'valve' | 'crates' | 'break' | 'sill' | 'hook' | 'tank' | 'spring', THREE.Vector3>;
-  private readonly said = new Set<LineId>();
+  private readonly said = new Set<string>();
+  readonly memory: Memory;
   private readonly spare = new THREE.Vector3();
   private flood = -1; // s since everything is connected
   private walkTo: { who: Folk; to: THREE.Vector3; then?: () => void } | null = null;
@@ -92,6 +101,7 @@ export class Relay implements Part {
     this.work = this.read();
     this.materials = { wall: wallMaterial(mood), plant: plantMaterial(mood) };
     this.talk = options.talk ?? new Talk(arena);
+    this.memory = options.memory ?? new Memory(new Teller(this.talk), 'jpl-heard');
     this.objective = options.objective ?? new Objective(arena);
     const spot = (p: readonly number[], y = 0) => world(site, p, y);
     this.spots = { pump: spot([PLACE.pump[0], PLACE.pump[1] + 1.1], 0.9), valve: spot(PLACE.valve, ROOF + 1), crates: spot(PLACE.crates, 0.7), break: spot(PLACE.break, 0.5), sill: this.bakery(-0.9, 0.55, 0.6), hook: spot([PLACE.hook[0], PLACE.hook[1] + 0.25], ROOF + 1.22), tank: spot(PLACE.fallen, 1), spring: spot(CANAL[0], -0.3) };
@@ -185,14 +195,24 @@ export class Relay implements Part {
     actions.add({ at: spots.crates, reach: 2.4, label: 'Prendre le raccord', ready: () => this.work.part === 0, run: () => { this.work.part = 1; sound.play('latch', spots.crates, 0.6, 20, 1.2); this.tell('part_found'); this.changed(); } });
     actions.add({ at: spots.break, reach: 2.4, label: 'Poser le raccord', hold: 1.1, ready: () => this.work.part === 1, run: () => { this.work.part = 2; sound.play('latch', spots.break, 0.9, 25, 0.75); sound.play('thud', spots.break, 0.5, 25, 1.3); this.changed(); } });
     actions.add({ at: spots.sill, reach: 2.5, label: 'Poser le bocal', ready: () => this.work.jar === 1, run: () => { this.work.jar = 2; sound.play('latch', spots.sill, 0.4, 20, 1.5); if (this.work.water) this.tell('baker_starter'); this.changed(); } });
+    this.chat('fernand', this.folk.baker, 'Parler à Fernand', 2);
+    this.chat('josette', this.folk.mender, 'Parler à Josette', 3, world(this.options.site, [-5.6, -3.4], 0.4)); // she is on her ladder
     if (this.options.jar !== false) actions.add({ at: arena.vehicle.body.position, reach: 3.4, weight: -0.5, label: 'Prendre le bocal de levain', ready: () => this.work.jar === 0, run: () => { this.work.jar = 1; this.changed(); } });
   }
 
-  private tell(id: LineId): void {
-    if (this.said.has(id)) return;
-    this.said.add(id);
-    const [who, text] = LINES[id];
-    this.talk.say(who, text, KEPT.has(id));
+  /** A moment of the first delivery, once: src/lore/relay.ts. */
+  private tell(cue: string): void {
+    if (this.said.has(cue)) return;
+    this.said.add(cue);
+    const word = onCue('three-drops', cue, { hour: this.arena.daylight.hour, state: this.state });
+    if (word) this.memory.teller.tell(word, KEPT.has(cue));
+  }
+  /** Those who are awake answer when one speaks to them; when all was said, a wave. */
+  private chat(who: PersonId, folk: Folk, label: string, from: Renewal, at = folk.group.position): void {
+    this.arena.actions.add({
+      at, reach: 2.3, weight: -0.4, label, ready: () => this.state >= from && folk.group.visible && !folk.asleep && !this.walkTo && !this.memory.teller.busy,
+      run: () => { if (!this.memory.speak('three-drops', who, { hour: this.arena.daylight.hour, state: this.state, done: this.state === 3 ? DELIVERED : undefined })) folk.wave(); },
+    });
   }
 
   // --- What is kept ----------------------------------------------------------------------------------------------
@@ -215,7 +235,7 @@ export class Relay implements Part {
 
   private enter(state: Renewal): void {
     this.state = state;
-    if (state === 3) { this.evening = true; this.tell('mender_awning'); this.tell('radio_news'); this.tell('radio_outage'); this.tell('baker_batch'); this.gifts.forEach((gift, k) => { gift.wait = 0.8 + k * 0.6; }); }
+    if (state === 3) { this.evening = true; this.tell('mender_awning'); this.tell('radio_news'); this.tell('baker_batch'); this.gifts.forEach((gift, k) => { gift.wait = 0.8 + k * 0.6; }); }
     this.dress();
     this.options.onChange?.(state);
   }
@@ -223,6 +243,7 @@ export class Relay implements Part {
   /** At once in a state, as if all the work had been done. */
   jump(state: Renewal): void {
     this.talk.hush();
+    this.memory.teller.hush();
     this.work = { ...NOTHING, ...(state > 0 && { tank: true, roots: 0 }), ...(state > 1 && { valve: true, part: 2 as const, water: true }), ...(state > 2 && { jar: 2 as const }) };
     this.setTank(null);
     if (state) this.setTank(this.away());
@@ -238,7 +259,7 @@ export class Relay implements Part {
     this.settle();
     this.options.onChange?.(this.state);
   }
-  reset(): void { this.said.clear(); this.jump(0); }
+  reset(): void { this.said.clear(); this.memory.forget('three-drops'); this.jump(0); }
 
   /** Where the tank ends when nobody pulled it. */
   private away(): number[] { const { x, y, z } = world(this.options.site, [-27.5, 10.5], 1.2), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.options.site.heading + 2.3); return this.work.tankAt = [x, y, z, q.x, q.y, q.z, q.w]; }
@@ -309,7 +330,7 @@ export class Relay implements Part {
   private guide(): void {
     if (!this.guided) return;
     const { work, spots, objective, arena } = this;
-    if (this.flood >= 0) { objective.set('Écouter'); return; }
+    if (this.flood >= 0) { if (this.flood > PATIENCE) objective.set('Descendre dans le canal', spots.spring); else objective.set('Écouter'); return; }
     if (work.water) { if (work.jar === 2) objective.set(''); else objective.set(work.jar ? 'Poser le bocal devant Fernand' : 'Apporter le bocal de levain à Fernand', work.jar ? spots.sill : arena.vehicle.body.position); return; }
     if (!work.tank) objective.set('Dégager la citerne avec le treuil', spots.tank);
     else if (work.roots) objective.set('Libérer la pompe de ses racines', spots.pump);
@@ -379,7 +400,8 @@ export class Relay implements Part {
         sound.play('puddle-1', spots.spring, 0.9, 30, 0.7 + beat * 0.05);
         for (let k = 0; k < 5; k++) spray.puff(this.spare.copy(spots.spring), new THREE.Vector3(Math.cos(site.heading) * (1.5 + k * 0.4), 1.2, -Math.sin(site.heading) * (1.5 + k * 0.4)), SAND, 0.3, 0.8, 1, 0.8, 4);
       }
-      if (this.flood > 6) { this.flood = -1; work.water = true; stream.front.value = 0; this.tell('water_back'); this.keep(); this.guide(); sound.play('puddle-2', spots.spring, 1, 40, 0.8); }
+      if (this.options.foot && before < PATIENCE && this.flood >= PATIENCE) { this.tell('water_hint'); this.guide(); }
+      if (this.flood > 6 && (!this.options.foot || this.wading())) { this.flood = -1; work.water = true; stream.front.value = 0; this.memory.teller.hush(); this.tell('water_back'); this.keep(); this.guide(); sound.play('puddle-2', spots.spring, 1, 40, 0.8); }
     }
     if (stream.front.value >= 0 && stream.front.value < stream.long + 60) {
       const before = stream.front.value, now = stream.front.value = before + dt * FLOW * (before > stream.long ? 4 : 1), passed = (m: number) => before < m && now >= m;
@@ -391,6 +413,7 @@ export class Relay implements Part {
     if (stream.mesh.visible) sound.loop('relay water', 'water', this.closest(focus), 0.32, 9);
 
     this.live(dt);
+    if (!this.options.memory) this.memory.teller.update(dt);
     if (away < RADIUS + 20 && !this.near) { this.near = true; if (!work.water) this.tell('relay_arrival'); }
     if (this.near && !work.water) {
       if (!work.tank && focus.distanceTo(spots.tank) < 13) this.tell('tank_found');
@@ -402,6 +425,13 @@ export class Relay implements Part {
     }
   }
 
+  /** Pete stands at the bottom of the canal, on his own feet. */
+  private wading(): boolean {
+    const { focus, hero } = this.arena, { site } = this.options, probe = this.probe;
+    if (!hero.out) return false;
+    for (const point of CANAL) { world(site, point, 0, probe); if ((probe.x - focus.x) ** 2 + (probe.z - focus.z) ** 2 < 1.1) return focus.y < site.at.y - DEEP * 0.4; }
+    return false;
+  }
   private closest(to: THREE.Vector3): THREE.Vector3 {
     let best = Infinity;
     const { site } = this.options, reach = Math.min(CANAL.length - 1, (this.stream.front.value / this.stream.long) * CANAL.length), found = this.found, probe = this.probe;

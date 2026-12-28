@@ -1,12 +1,11 @@
 import { limitBoost } from '../adventure/boost';
 import type { Objective } from '../adventure/objective';
 import { Round } from '../adventure/rounds/round';
-import type { Talk } from '../adventure/talk';
 import type { Garage } from '../garage';
 import type { Part } from '../labs/contract';
 import type { Stage } from '../labs/stage';
+import { onCue } from '../lore';
 import type { Relay } from '../relay';
-import { LINES, type LineId } from './lines';
 import type { Way } from './way';
 
 /** Where one is: the call, the road, the relay, and what its water opens. */
@@ -19,12 +18,12 @@ export const read = (): Step => { const kept = localStorage.getItem(KEY) as Step
 export class Story implements Part {
   at: Step = 'call';
   round: Round | null = null;
-  private readonly said = new Set<LineId>();
+  private readonly said = new Set<string>();
   private clock = 0;
   private ring = 0;
   private wait = 0;
 
-  constructor(private readonly stage: Stage, private readonly way: Way, private readonly garage: Garage, private readonly relay: Relay, private readonly talk: Talk, private readonly objective: Objective) {
+  constructor(private readonly stage: Stage, private readonly way: Way, private readonly garage: Garage, private readonly relay: Relay, private readonly objective: Objective) {
     const { phone } = garage.spots;
     stage.actions.add({ at: phone.at, reach: 1.9, weight: -2, label: 'Décrocher', ready: () => this.at === 'call', run: () => { stage.sound.play('latch', phone.at, 0.7, 12, 1.4); this.tell('garage_call'); this.tell('garage_parcel'); this.go('road'); } });
     limitBoost(stage);
@@ -38,6 +37,7 @@ export class Story implements Part {
     this.round = null;
     this.at = step;
     this.said.clear();
+    this.relay.memory.teller.hush();
     this.clock = 0;
     if (step === 'call' || step === 'road') {
       stage.daylight.hour = 15.6;
@@ -54,7 +54,13 @@ export class Story implements Part {
   }
 
   private go(step: Step): void { this.at = step; this.clock = 0; localStorage.setItem(KEY, step); this.show(); }
-  private tell(id: LineId): void { if (this.said.has(id)) return; this.said.add(id); this.talk.say(...(LINES[id] as unknown as [string, string]), true); }
+  /** A moment of this story, once: src/lore/relay.ts. */
+  private tell(cue: string): void {
+    if (this.said.has(cue)) return;
+    this.said.add(cue);
+    const word = onCue('phone', cue, { hour: this.stage.daylight.hour });
+    if (word) this.relay.memory.teller.tell(word);
+  }
   private show(): void {
     const { objective, garage, relay, at: step } = this;
     relay.guided = step === 'relay';
@@ -97,6 +103,6 @@ export class Story implements Part {
       stops: [{ ...at(Math.round(last * 0.62)), name: 'Les poteaux' }, { ...at(Math.round(last * 0.3)), name: 'Le virage' }, { ...at(1), name: 'Le garage' }],
     }, 'pilot');
     stage.add(this.round);
-    this.round.onDone = () => { this.talk.say('Dédé', 'C’est du pain ? Ça sent jusque dans le téléphone.'); };
+    this.round.onDone = () => { this.tell('dede_bread'); };
   }
 }

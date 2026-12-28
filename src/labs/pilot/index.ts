@@ -50,7 +50,7 @@ export async function open(): Promise<void> {
   new Climb(stage);
   winch.hitch({ kind: 'loose', at: new THREE.Vector3(), body: vehicle.chassis, local: new THREE.Vector3(0, min.y + 0.62, max.z + 0.02), collider: vehicle.chassis.collider(0), name: 'au pare-chocs', drum: true, shy: true });
   const bare = new Set(stage.scene.children);
-  relay = new Relay(stage, { site, belt, winch, talk, objective, key: 'jpl-pilot-relay', refresh: (x, z, r) => stage.ground.refresh(x, z, r) });
+  relay = new Relay(stage, { site, belt, winch, talk, objective, key: 'jpl-pilot-relay', foot: true, refresh: (x, z, r) => stage.ground.refresh(x, z, r) });
   shadeGround(stage.ground, relay.mood);
   const relayOnly = stage.scene.children.filter((one) => !bare.has(one));
   const garage = buildGarage(stage, { at: way.garage.at, heading: way.garage.heading, realm, open: true });
@@ -80,7 +80,7 @@ export async function open(): Promise<void> {
   stage.scene.add(town.group);
   await Promise.all([relay.bake(), garage.ready]);
 
-  const story = new Story(stage, way, garage, relay, talk, objective), panel = new Panel('La première livraison'), wanted = asked('step', '') as Step;
+  const story = new Story(stage, way, garage, relay, objective), panel = new Panel('La première livraison'), wanted = asked('step', '') as Step;
   panel.root.classList.add('folded');
   const go = (step: Step) => { if (step === 'call' || step === 'road') relay!.reset(); if (step === 'after') relay!.jump(3); if (step === 'relay' && relay!.state === 3) relay!.reset(); talk.hush(); story.resume(step); return settle(); };
   /** The land where one wakes up, before one sees it. */

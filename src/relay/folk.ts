@@ -21,6 +21,7 @@ export class Folk {
   reach = 0;
   busy = 0;
   asleep = false;
+  private hail = 0;
   private readonly before = new THREE.Vector3();
 
   constructor(who: Who, mood: Mood, materials: Materials, private readonly tall = 1.25) {
@@ -41,6 +42,8 @@ export class Folk {
     this.group.scale.setScalar(tall / FRAME[who].tall);
   }
 
+  /** An arm in the air, for a moment. */
+  wave(): void { this.hail = 1.6; }
   put(at: THREE.Vector3, heading: number): this { this.group.position.copy(at); this.group.rotation.y = heading; this.before.copy(at); return this; }
 
   update(dt: number): void {
@@ -52,7 +55,9 @@ export class Folk {
     legs[0].rotation.x = swing; legs[1].rotation.x = -swing;
     body.position.y = 0.03 * walking * Math.abs(Math.cos(this.stride)) + 0.008 * breath * Math.sin(clock * 2.1);
     body.rotation.set(this.asleep ? 0.1 : 0.02 * Math.sin(clock * 1.3), 0, breath * 0.035 * Math.sin(clock * 1.7) + 0.05 * swing);
-    arms.forEach((arm, k) => { arm.rotation.x = -1.45 * this.reach + (k ? swing : -swing) * 0.7 - this.busy * (0.5 + 0.4 * Math.sin(clock * 7 + k * 1.9)); arm.rotation.z = (k ? 1 : -1) * 0.16 * (1 - this.reach); });
+    this.hail = Math.max(0, this.hail - dt);
+    const up = Math.min(1, this.hail * 3);
+    arms.forEach((arm, k) => { arm.rotation.x = -1.45 * this.reach + (k ? swing : -swing) * 0.7 - this.busy * (0.5 + 0.4 * Math.sin(clock * 7 + k * 1.9)) - (k ? 0 : up * 2.6); arm.rotation.z = (k ? 1 : -1) * 0.16 * (1 - this.reach) + (k ? 0 : up * 0.3 * Math.sin(clock * 11)); });
   }
   dispose(): void { this.group.removeFromParent(); for (const model of this.models) model.group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); }
 }

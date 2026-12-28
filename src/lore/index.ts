@@ -5,10 +5,12 @@ import { PEOPLE, type PersonId } from './people';
 import { FIRST_DELIVERY, RELAY } from './relay';
 import { STREET } from './street';
 import { BALCONIES, HARBOUR } from './towns';
-import type { Context, Gesture, Place, Word } from './types';
+import type { Context, Place, Word } from './types';
 
 export { PEOPLE, type PersonId } from './people';
-export { DEEDS, PLACES, type Beat, type Context, type Deed, type Gesture, type Person, type Place, type When, type Word } from './types';
+export { Memory } from './memory';
+export { Teller, type Mouth } from './teller';
+export { DEEDS, PLACES, type Beat, type Context, type Deed, type Gesture, type Person, type Place, type Silence, type When, type Word } from './types';
 
 export const WORDS: readonly Word[] = [...STREET, ...BALCONIES, ...HARBOUR, ...FIRST_DELIVERY, ...RELAY, ...MILL, ...TRAIN, ...POST, ...DAM, ...BISTRO, ...CALLS, ...RADIO];
 
@@ -29,7 +31,7 @@ const close = ({ once, done, state, hours, not }: Word): number => (once ? 8 : 0
 
 /** Things heard since, before one says it again. */
 const SOON = 6;
-const silent = ({ say }: Word): boolean => say.every((beat) => typeof beat === 'object' && 'act' in beat);
+const silent = ({ say }: Word): boolean => say.every((beat) => typeof beat === 'object' && ('act' in beat || 'silence' in beat));
 
 function choose(words: readonly Word[] | undefined, now: Context): Word | null {
   if (!words) return null;
@@ -55,12 +57,3 @@ export const onCue = (place: Place, cue: string, now: Context): Word | null => c
 
 /** The list of what was heard, with one more: the oldest first, each one once, so that it never grows past WORDS. */
 export const hear = (heard: readonly string[], { id }: Word): string[] => { const next = heard.filter((one) => one !== id); next.push(id); return next; };
-
-/** Hands a word to src/adventure/talk.ts: `tell(word, (who, text) => talk.say(who, text, true))`. What is done without a word goes to `act`, at once: Talk does not say when a line is over. */
-export function tell(word: Word, say: (who: string, text: string) => void, act?: (who: PersonId, what: Gesture) => void): void {
-  for (const beat of word.say) {
-    if (typeof beat === 'string') say(PEOPLE[word.who].name, beat);
-    else if ('act' in beat) act?.(word.who, beat);
-    else say(PEOPLE[beat[0]].name, beat[1]);
-  }
-}

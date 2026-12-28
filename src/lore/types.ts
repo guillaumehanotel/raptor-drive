@@ -15,10 +15,15 @@ export const DEEDS = {
 } as const;
 export type Deed = keyof typeof DEEDS;
 
-/** Done without a word. `note` is a stage direction, in French for the documents: never shown to the player. */
-export interface Gesture { act: Act; note: string; /** s */ for?: number }
-/** Said by the one who speaks, said by somebody else, or done. */
-export type Beat = string | readonly [who: PersonId, text: string] | Gesture;
+/**
+ * Done without a word. `note` is a stage direction, in French for the documents: never shown to the player. `prop`: what must be standing there for the
+ * gesture to say something. Without one it is only somebody living, and it tells nothing.
+ */
+export interface Gesture { act: Act; note: string; prop?: string; /** s before what follows, 1.4 when it is not said */ for?: number }
+/** Nobody says anything, for that many seconds. A « … » in a line is played too: see `Teller`. */
+export interface Silence { silence: number }
+/** Said by the one who speaks, said by somebody else, done, or kept quiet. */
+export type Beat = string | readonly [who: PersonId, text: string] | Gesture | Silence;
 
 /** When a thing may be said. All that is given must hold. */
 export interface When {
@@ -61,6 +66,10 @@ export interface Person {
   kind: Who | null;
   /** French, for the documents: who it is. */
   role: string;
+  /** French, for who writes the next lines: what makes the voice, to be recognised without the name. */
+  voice?: string;
+  /** Signs in one line, 90 when it is not said. Only for the few who cannot stop. */
+  breath?: number;
   /** Where the game already seats them: a house of src/quarter/houses (its `folk`), or a file and its list (`harbour/folk.WINCH_FOLK`), and their rank in it. */
   seat?: readonly [part: string, rank: number];
   /** Comes when the place has reached this state. */
