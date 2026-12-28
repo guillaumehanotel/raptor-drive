@@ -31,6 +31,13 @@ export function profile(points: readonly (readonly [y: number, r: number])[]): (
 /** A flat iron hoop about y, its middle at y = 0. */
 export function hoop(b: Builder, r: number, h = 0.1, look: Look = IRON): void { b.lathe([[r - 0.08, -h / 2], [r + 0.035, -h / 2], [r + 0.045, -h / 2 + 0.012], [r + 0.045, h / 2 - 0.012], [r + 0.035, h / 2], [r - 0.08, h / 2]], 30, { ...look, ghost: true }); }
 
+/** A closed skin, of which nobody will ever see the inside: `Builder.sheet` without the triangles of its under side. */
+export function skin(b: Builder, form: (u: number, v: number) => P3, nu: number, nv: number, look: Look, paint?: (u: number, v: number) => number): void {
+  const { index } = b.solid, from = index.length, half = (n: number) => (b.far ? Math.max(2, Math.ceil(n / 2)) : n);
+  b.sheet(form, nu, nv, 0, look, look, paint);
+  index.length = Math.min(index.length, from + half(nu) * half(nv) * 6);
+}
+
 // --- Fire ---------------------------------------------------------------------------------------------------------
 
 /**
@@ -47,7 +54,7 @@ function tongue(b: Builder, line: P3[], w: number, heat: number): void {
   for (let n = 0; n < bands; n++) {
     const v0 = n / bands, v1 = (n + 1) / bands, middle = Math.min(1, (v0 + v1) / 2 / heat);
     // Flat like a leaf that turns on itself, never round like a drop.
-    b.sheet((u, q) => { const v = v0 + (v1 - v0) * q, p = at(v), a = -u * TAU, r = w * (1 + 0.3 * Math.sin(Math.min(1, v * 2.4) * Math.PI)) * (1 - v) ** 1.15 * (1 + 0.14 * Math.sin(v * 17 + from)) + 0.001, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.5, twist = 0.6 * Math.sin(v * 5 + from); return [p[0] + x * Math.cos(twist) - z * Math.sin(twist), p[1], p[2] + x * Math.sin(twist) + z * Math.cos(twist)]; }, 7, 2, 0, { color: 0xffffff, kind: 'lamp', glow: 0.5 * (1 - middle) ** 1.5, ghost: true }, undefined, (_, q) => hue(v0 + (v1 - v0) * q));
+    skin(b, (u, q) => { const v = v0 + (v1 - v0) * q, p = at(v), a = -u * TAU, r = w * (1 + 0.3 * Math.sin(Math.min(1, v * 2.4) * Math.PI)) * (1 - v) ** 1.15 * (1 + 0.14 * Math.sin(v * 17 + from)) + 0.001, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.5, twist = 0.6 * Math.sin(v * 5 + from); return [p[0] + x * Math.cos(twist) - z * Math.sin(twist), p[1], p[2] + x * Math.sin(twist) + z * Math.cos(twist)]; }, 7, 1, { color: 0xffffff, kind: 'lamp', glow: 0.5 * (1 - middle) ** 1.5, ghost: true }, (_, q) => hue(v0 + (v1 - v0) * q));
   }
 }
 /** Logs and embers over the origin, `wide` along x, and three or four tongues that lean together toward the flue; or, when nobody has lit it, ash and one black log. */
@@ -134,9 +141,9 @@ export function loaf(b: Builder, long = false, size = 1): void {
 }
 /** A big jar by the door: two bands of slip, a line of scales; water in it when somebody fills it. */
 export function jar(b: Builder, r: number, h: number, color: number, full = true): void {
-  const rows: [number, number][] = [[r * 0.56, 0], [r * 0.68, h * 0.08], [r * 0.9, h * 0.28], [r, h * 0.46], [r * 0.985, h * 0.54], [r * 0.95, h * 0.62], [r * 0.9, h * 0.72], [r * 0.72, h * 0.86], [r * 0.7, h * 0.9], [r * 0.84, h * 0.97], [r * 0.84, h], [r * 0.72, h * 0.99], [r * 0.6, h * 0.88]];
-  const sides = r < 0.2 ? 12 : 20;
-  b.lathe(rows, sides, { color, kind: 'terracotta', wear: 0.08 }, TAU, (turn, along) => { const k = Math.round(along * 12); return k === 4 || (k === 6 && Math.round(turn * sides) % 2) ? 1.9 : 1; });
+  const rows: [number, number][] = [[r * 0.56, 0], [r * 0.68, h * 0.08], [r * 0.9, h * 0.28], [r, h * 0.46], [r * 0.985, h * 0.54], [r * 0.95, h * 0.62], [r * 0.9, h * 0.72], [r * 0.72, h * 0.86], [r * 0.7, h * 0.9], [r * 0.84, h * 0.97], [r * 0.84, h], [r * 0.72, h * 0.99], [r * 0.6, h * 0.88]].filter((_, k) => r > 0.2 || ![1, 4, 6, 8, 11].includes(k)) as [number, number][];
+  const sides = r < 0.2 ? 11 : 20;
+  b.lathe(rows, sides, { color, kind: 'terracotta', wear: 0.08 }, TAU, (turn, along) => { const k = r > 0.2 ? Math.round(along * 12) : -1; return k === 4 || (k === 6 && Math.round(turn * sides) % 2) ? 1.9 : 1; });
   if (full) b.at([0, h * 0.89, 0], 0, () => b.slabRound(r * 0.64, { color: 0x3fb8bd, kind: 'water', ghost: true, front: true }));
 }
 
