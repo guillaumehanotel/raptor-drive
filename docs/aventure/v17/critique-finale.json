@@ -1,0 +1,607 @@
+{
+ "towns": {
+  "scores": [
+   {
+    "place": "corolla-street",
+    "v16": 4,
+    "v17": 7,
+    "why": "Vraie rue habitée : pont ouvragé, boulangère au travail, canal, bancs, matières crédibles, ombres colorées. Mais le collecteur est coupé en haut (on ne voit qu'un bord de coupelle et un tronc), alors que c'est le sujet de l'illustration. La boulangerie est vue de profil : ni four, ni feu, ni échange de pain. Pete passe devant la boutique et son chapeau touche la cliente. V16 : façades lisses et répétées, route vide, mais collecteur entier et mieux cadré."
+   },
+   {
+    "place": "corolla-street-back",
+    "v16": 3.5,
+    "v17": 7,
+    "why": "La meilleure vue de rue à hauteur d'homme pour la vie : trois passants au premier plan, facteur-carotte lisible, silo de planches, aqueduc qui ferme le fond. Faiblesses : la camionnette est plantée au centre juste derrière Pete, l'aqueduc est un mur lisse taché de confettis de brique, et le sol occupe la moitié basse. V16 : immeubles-boîtes aux bandes noires au fond."
+   },
+   {
+    "place": "corolla-shop",
+    "v16": 4,
+    "v17": 7.5,
+    "why": "L'image la plus proche des planches de fabrication : store à festons, four allumé, conduite à volant, enseigne, brique aux angles, balustrade épaisse. Une seule idée claire par façade. Restent les flammes découpées comme un autocollant, un éclat de brique au milieu du mur, la moitié basse vide et le raccord net entre les dalles du pont et le pavé."
+   },
+   {
+    "place": "corolla-square",
+    "v16": 3.5,
+    "v17": 7,
+    "why": "La plus drôle et la plus narrative : clients aux bottes rangées, enfants champignons au soupirail, chaussettes à racines, verre peint. On comprend le lieu d'un coup d'œil. Mais il n'y a pas de placette : c'est une façade de rue vue de face, sans espace ni profondeur, avec 45 % de pavé vide et trois rectangles de brique semés dans le sol."
+   },
+   {
+    "place": "corolla-tower",
+    "v16": 3,
+    "v17": 6.5,
+    "why": "Bonne perspective vers les terrasses, le bassin et les dômes, avec des passants et un marché ; l'échelle est enfin juste. Mais le monument est décapité (un cylindre blanc nu, aucune coupelle), l'étage de gauche a des ouvertures bouchées par des aplats beiges et les murs bas sont aveugles. V16 : place vide et cylindre."
+   },
+   {
+    "place": "corolla-morning",
+    "v16": 4,
+    "v17": 5.5,
+    "why": "Même cadrage que la rue de jour, sans vraie lumière de matin : façades grises tachées de brun, contraste mou, pas de rayon ni de voile chaud. Le grand mur de gauche a l'air moisi. La composition tient, l'heure ne raconte rien."
+   },
+   {
+    "place": "corolla-night",
+    "v16": 4.5,
+    "v17": 6,
+    "why": "Le contraste chaud et froid et les dalles luisantes fonctionnent, la rue reste lisible. Mais les deux boutiques de premier plan sont éclairées à plat, sans source visible ni dégradé, et leurs lanternes sont blanches, moins vives que le mur. Le reste est gris neutre au lieu de bleu. Peu de fenêtres allumées au loin."
+   },
+   {
+    "place": "corolla-roofs",
+    "v16": 3.5,
+    "v17": 7.5,
+    "why": "La meilleure vue d'ensemble de La Corolle : collecteur entier et majestueux, canal en ligne directrice, toits variés, cyprès qui cadrent. C'est la carte postale du lot. Freins : falaise du fond en pâte lissée, filets d'eau en tubes blancs, maisons du second plan aux ouvertures plates, lumière de 18 h trop égale."
+   },
+   {
+    "place": "corolla-above",
+    "v16": 3,
+    "v17": 5,
+    "why": "La silhouette de la ville est enfin la bonne (anneau d'aqueduc, arbre, rue courbe). Mais tout ce qui est hors de l'anneau est un semis : maisons sur socle rectangulaire posées au hasard, arbres isolés, champs-timbres, taches vertes floues. La route et la conduite s'arrêtent net dans le sable. L'illustration a une route, des canaux, un faubourg dense, des rochers au premier plan."
+   },
+   {
+    "place": "corolla-arrival",
+    "v16": 3.5,
+    "v17": 5.5,
+    "why": "Bons éléments (pilier de l'aqueduc, cabane-citerne sur pieds, barrière), mais on est déjà au pied de la porte : aucune révélation de la ville, collecteur coupé, et 55 % de l'image est du sable et du pavé vide. La planche de référence montre une ville entière au bout d'une route avec conduite, station et camionnette."
+   },
+   {
+    "place": "balcons-arrival",
+    "v16": 4,
+    "v17": 7.5,
+    "why": "La transposition la plus fidèle d'une illustration : porche, nacelle, pont habité, roue, manche à air, terrasse suspendue, trois plans nets. Pénalisée par une ombre rectiligne qui coupe la paroi et le mur jaune, des fruits à grosses facettes au premier plan, des feuilles en éclats, et une paroi droite qui vire au magma brun-rose sans séparation des plans."
+   },
+   {
+    "place": "balcons-above",
+    "v16": 3,
+    "v17": 7,
+    "why": "Vrai vertige, route en corniche qui lit bien, roche la plus réussie du projet, premier plan de balcon utile. Mais le fond du ravin est inachevé (bande vert olive plate, eau bleu clair au bord en dents de scie), les bâtiments sont trop rares et minuscules : on voit une route dans un canyon, pas une ville."
+   },
+   {
+    "place": "balcons-street",
+    "v16": 3.5,
+    "v17": 5.5,
+    "why": "Roche superbe et lumière rasante, mais l'épicerie est dans une ombre brune où la boutique, les fruits et les personnages s'éteignent. Conduite bleue en boucle qui ne sort de rien et ne va nulle part, ouverture noire pure derrière le tonneau, grande bannière rouge vide au centre, feuilles flottantes. Personnages alignés, sans action."
+   },
+   {
+    "place": "port-evening",
+    "v16": 4.5,
+    "v17": 8,
+    "why": "Seule image du lot qui pourrait servir d'affiche. Diagonale de la coque, dalles luisantes, trois sources chaudes sur fond violet, grue et phare qui répondent : la planche est là. Défauts résiduels : grande nappe de dalles à droite, bord du sel découpé, camionnette sombre et lisse, navire second plan effacé par la caisse, Pete absent."
+   },
+   {
+    "place": "port-ship",
+    "v16": 3.5,
+    "v17": 6,
+    "why": "Silhouette puissante, navire et grue lisibles, barques échouées bien placées. Mais le talus sous la rampe est un rideau de boudins rouge-noir étirés qui occupe le centre de l'image, le sel devant est un aplat blanc avec un raccord flou au bord bas, la cabane de droite est tachée en camouflage et il n'y a pas un habitant."
+   },
+   {
+    "place": "port-under",
+    "v16": 2.5,
+    "v17": 7,
+    "why": "Chaleur du marché, abondance rangée, toile translucide, coque écrasante au-dessus : ambiance forte. Mais le sel est un aplat rose sans relief ni ombre de contact, presque tous les vendeurs sont de dos ou cachés, et le tiers droit est une rampe vide."
+   },
+   {
+    "place": "p-side-street",
+    "v16": 0,
+    "v17": 3,
+    "why": "Pas de V16 (0 = sans équivalent, ne pas moyenner). Ratée : Pete n'est pas dans le cadre, un mur flou mange 40 % de la largeur, le canal finit net contre la terre, et on regarde vers l'extérieur désert. Ce n'est ni une rue ni un lieu."
+   },
+   {
+    "place": "p-market",
+    "v16": 0,
+    "v17": 7,
+    "why": "Pas de V16. Même force que port-under, avec Pete et une cliente expressive au premier plan ; la profondeur du marché fonctionne. La cliente géante colle au bord gauche et concurrence Pete, elle regarde dans le vide, et la caisse du bas est tronquée."
+   },
+   {
+    "place": "p-canal",
+    "v16": 0,
+    "v17": 6.5,
+    "why": "Pas de V16. La rue la plus dense et la plus peinte, belles façades à gauche, canal en fuite. Mais un tronc sort de la tête de Pete et coupe l'image en deux, et le mur de droite est un fouillis (éclats de brique, tasse peinte, disques, racines, poutres) où rien ne domine."
+   },
+   {
+    "place": "p-balcons",
+    "v16": 0,
+    "v17": 7,
+    "why": "Pas de V16. Vue de conduite ordinaire et pourtant composée : route courbe, pont habité à contre-jour, maisons suspendues. Le bloc rouge flou en bas à gauche gâche un quart du cadre, les haubans noirs traversent la paroi en rayures et les maisons du mur droit sont petites et isolées."
+   },
+   {
+    "place": "p-port",
+    "v16": 0,
+    "v17": 6.5,
+    "why": "Pas de V16. Excellente image de route : ciel, paquebot et phare lisibles de loin, vide assumé. Le bord de l'asphalte est une découpe sombre, le sel a un relief de drap plissé, les cubes au pied des navires sont nus, et le ciel n'éclaire ni la route ni la camionnette (feux éteints au crépuscule)."
+   }
+  ],
+  "defects": [
+   {
+    "image": "p-side-street",
+    "what": "Cadre raté : Pete n'est pas visible, la caméra est collée à un mur flou qui occupe les 40 % droits, avec un morceau d'encadrement rouge étiré en bas à droite. Le sujet annoncé (une petite rue) est absent.",
+    "severity": "grave",
+    "fix": "Déplacer la prise dans une vraie ruelle de 2 à 3,5 m, tournée vers la ville, avec linge, porte et un habitant. En jeu : rapprocher la caméra ou effacer le mur quand il masque Pete, car le joueur tombera sur le même cas."
+   },
+   {
+    "image": "p-side-street",
+    "what": "Le canal s'arrête par une ligne droite contre la terre, au centre de l'image : l'eau est coupée au couteau, sans margelle d'arrêt ni source.",
+    "severity": "grave",
+    "fix": "Fermer l'extrémité par une vanne, une grille ou une arrivée de conduite depuis l'aqueduc, avec une margelle en retour. Une seule pièce suffit et elle explique d'où vient l'eau."
+   },
+   {
+    "image": "corolla-above",
+    "what": "Hors de l'anneau, tout est semé au hasard : maisons identiques sur socles rectangulaires, arbres isolés à intervalle égal, champs posés comme des timbres, sol en taches vertes floues. C'est ce qui trahit le plus la génération automatique.",
+    "severity": "grave",
+    "fix": "Regrouper le semis en 5 ou 6 hameaux le long de deux chemins et d'un canal partant des arches, mettre un vrai quartier devant la porte, supprimer les socles visibles et laisser de grands vides nets entre les groupes."
+   },
+   {
+    "image": "corolla-above",
+    "what": "La route d'arrivée et la conduite bleue s'arrêtent net dans le sable en bas au centre, exactement là où l'œil entre dans l'image.",
+    "severity": "grave",
+    "fix": "Prolonger les deux jusqu'au bord du cadre en courbe, avec la route goudronnée de l'illustration, une camionnette et un premier plan de rochers et de cactus."
+   },
+   {
+    "image": "corolla-arrival",
+    "what": "Pas de révélation : on arrive déjà au pied de la porte, la ville et le collecteur sont cachés ou coupés en haut, et 55 % de l'image est du sable et du pavé vides. C'est l'écart le plus fort avec sa planche de référence.",
+    "severity": "grave",
+    "fix": "Reculer le point de vue de 250 à 400 m sur une légère hauteur de la route, collecteur entier à droite du centre, conduite et station au second plan. Garder la vue actuelle comme « la porte »."
+   },
+   {
+    "image": "corolla-street, corolla-morning, corolla-night, corolla-tower, corolla-arrival, p-canal",
+    "what": "Le monument de la ville est coupé en haut dans six vues sur dix : on ne voit qu'un tronc blanc et un bout de coupelle. À hauteur d'homme, La Corolle perd son signe distinctif.",
+    "severity": "grave",
+    "fix": "Abaisser et éloigner l'arbre (ou baisser les branches) pour que deux coupelles entières entrent dans le champ depuis la rue, comme sur la planche de la boulangerie. À défaut, relever la caméra de quelques degrés sur les points de vue de rue."
+   },
+   {
+    "image": "port-ship",
+    "what": "Le talus sous la rampe, au centre, est une suite de colonnes molles rouge et noir à la texture étirée, sans strates ni cassures. Il attire l'œil avant le navire.",
+    "severity": "grave",
+    "fix": "Reprendre la roche des Balcons (strates horizontales, faces cassées) ou un mur de quai en blocs, éclaircir les creux noirs et noyer le pied dans des congères de sel."
+   },
+   {
+    "image": "corolla-roofs, corolla-above, corolla-street",
+    "what": "Les falaises du fond sont lisses et gonflées, avec des bandes floues étirées et des bosses en bec d'oiseau au sommet. Elles datent d'un autre jeu que la roche des Balcons.",
+    "severity": "grave",
+    "fix": "Donner aux mesas lointaines le modelé de la roche des Balcons, arêtes verticales nettes et éboulis au pied, puis baisser leur contraste et les bleuir avec la distance."
+   },
+   {
+    "image": "balcons-street",
+    "what": "La boutique, sujet de l'image, est dans une ombre brune : fruits, étagères et marchand s'éteignent, tandis que la roche vide au-dessus est la zone la plus lumineuse.",
+    "severity": "moyen",
+    "fix": "Allumer la lanterne de l'alcôve et renforcer le retour orangé du sol sur la façade ; ou photographier et placer l'épicerie à une heure où le soleil entre dedans."
+   },
+   {
+    "image": "balcons-street",
+    "what": "La conduite bleue flotte devant la paroi, fait une boucle et finit dans le vide ; à côté, l'ouverture derrière le tonneau est un noir pur sans fond ; la bannière rouge est nue.",
+    "severity": "moyen",
+    "fix": "Raccorder la conduite au toit et à un collier dans la roche, mettre un fond éclairé ou une porte dans l'ouverture, ajouter les chevrons à la bannière et la réduire d'un tiers."
+   },
+   {
+    "image": "balcons-arrival",
+    "what": "Une ombre rectiligne coupe d'un seul trait le mur jaune et la paroi à gauche, vers le premier quart de la hauteur, sans objet qui l'explique. On croit à une erreur d'affichage.",
+    "severity": "moyen",
+    "fix": "Trouver ce qui la projette (bord de la zone d'ombre ou volume caché) ; si c'est un volume, lui donner un contour rocheux irrégulier."
+   },
+   {
+    "image": "balcons-arrival",
+    "what": "Le premier plan est la partie la moins finie : tomates à facettes, feuilles en éclats pliés, sangle orange sans détail. La paroi droite au-delà de la terrasse se confond en brun-rose.",
+    "severity": "moyen",
+    "fix": "Lisser les fruits et faire des grappes de feuilles pleines pour ce seul plant ; ajouter de la brume bleutée entre la terrasse et la ville basse et blanchir quelques façades pour les détacher."
+   },
+   {
+    "image": "balcons-above",
+    "what": "Le fond du ravin n'est pas terminé : bande vert olive unie, rivière bleu clair au bord en dents de scie.",
+    "severity": "moyen",
+    "fix": "Assombrir et noyer le fond dans la brume, adoucir la rive avec des galets et des bouquets verts, un reflet du ciel dans l'eau."
+   },
+   {
+    "image": "balcons-above, p-balcons",
+    "what": "Ville trop clairsemée : quelques maisons isolées, collées comme des boîtes contre une paroi immense. Les haubans noirs de p-balcons montent sans point d'attache visible.",
+    "severity": "moyen",
+    "fix": "Regrouper les maisons en deux ou trois grappes en escalier reliées par des marches, avec niches creusées dans la roche ; terminer chaque hauban sur un anneau scellé et réduire leur nombre de moitié."
+   },
+   {
+    "image": "p-balcons",
+    "what": "Un bloc rouge flou occupe le coin bas gauche, soit près d'un cinquième de la largeur au tout premier plan. On dirait une caisse sans matière.",
+    "severity": "moyen",
+    "fix": "Retirer ce bloc du bord de route ou l'éloigner de 3 m, et lui donner la vraie matière de roche."
+   },
+   {
+    "image": "corolla-tower",
+    "what": "Façades de l'étage à gauche : une arcade est bouchée par un aplat beige, les portes bleues flottent dans des trous trop larges, les bords des ouvertures sont fondus. Les murs du bas sont aveugles des deux côtés. Ce sont les bâtiments lointains vus de près.",
+    "severity": "moyen",
+    "fix": "Remplacer les quatre bâtiments les plus proches de la place par des façades au niveau de celles de la rue, avec embrasures et une boutique ouverte ; garder les modèles simples au-delà de 60 m."
+   },
+   {
+    "image": "corolla-night",
+    "what": "Les boutiques de premier plan sont inondées d'un jaune uniforme sans source ni dégradé, alors que les lanternes accrochées devant sont blanches et ternes. Le mannequin et le mur paraissent en plein jour.",
+    "severity": "moyen",
+    "fix": "Rendre les lanternes plus vives que tout le reste, centrer la lumière sur elles avec une chute rapide, baisser le mur de moitié, bleuir les ombres et allumer une fenêtre sur trois au loin."
+   },
+   {
+    "image": "corolla-morning",
+    "what": "À 8 h, la rue est grise : les taches brunes du crépi ressortent comme de la moisissure sur les murs à l'ombre, et rien ne dit le matin.",
+    "severity": "moyen",
+    "fix": "Réduire le contraste des taches de crépi à l'ombre, ajouter une coulée de soleil rasant entre deux maisons, une vapeur dorée sur le canal et la fumée du four."
+   },
+   {
+    "image": "p-canal",
+    "what": "Un tronc sort de la tête de Pete et coupe l'image en deux ; le mur de droite cumule éclats de brique, tasse peinte, disques de couleur, racines et poutres.",
+    "severity": "moyen",
+    "fix": "Décaler la prise d'un mètre vers la gauche. Sur la façade de droite, garder la tasse peinte et le pot à racines, retirer les disques et les deux tiers des éclats."
+   },
+   {
+    "image": "port-under, p-market",
+    "what": "Le sol de sel est un aplat rose-blanc sans grain, et les tonneaux, paniers et poteaux y semblent posés sans ombre. Le sol du port au soleil a pourtant une croûte craquelée.",
+    "severity": "moyen",
+    "fix": "Ramener la croûte craquelée et les traces de pas sous le marché, ajouter des ombres de contact et des flaques de lumière chaude sous les ampoules."
+   },
+   {
+    "image": "p-port",
+    "what": "Le bord de l'asphalte est une grande silhouette sombre dentelée, le sel ressemble à un drap froissé, et la camionnette roule feux de route éteints au crépuscule. Un tiers de l'image est sombre et mort.",
+    "severity": "moyen",
+    "fix": "Faire mordre le sel sur la chaussée en langues claires, aplatir le relief en croûte craquelée, allumer les phares et ajouter un reflet orangé du ciel sur le bitume."
+   },
+   {
+    "image": "corolla-street",
+    "what": "La boulangerie, héroïne de la planche, est vue de profil : on ne voit pas le four, et Pete masque la cliente avec son chapeau. L'échange du pain ne se lit pas.",
+    "severity": "moyen",
+    "fix": "Faire pivoter la boulangerie de 20 à 25 degrés vers le pont ou l'avancer d'un mètre, pour que le feu et le store se voient depuis le point de départ."
+   },
+   {
+    "image": "corolla-shop, corolla-square, corolla-street-back, corolla-tower",
+    "what": "Pavé : des rectangles de brique aux joints blancs sont incrustés au hasard dans les dalles, comme des autocollants, et la même grande dalle vide occupe 40 à 50 % du bas de chaque image.",
+    "severity": "moyen",
+    "fix": "Supprimer les briques isolées (n'en garder qu'une grande réparation par rue), polir et éclaircir le milieu de passage, ajouter une ombre portée de feuillage ou de store sur le premier plan."
+   },
+   {
+    "image": "corolla-street-back",
+    "what": "L'aqueduc est un mur lisse parsemé de petits éclats de brique répartis partout, sans blocs ni coulures, alors que son pilier est en vraies pierres dans corolla-arrival.",
+    "severity": "moyen",
+    "fix": "Étendre l'appareil de grosses pierres du pilier aux arches, remplacer les éclats par deux grandes coulures sous la rigole et montrer la faïence bleue en haut."
+   },
+   {
+    "image": "corolla-roofs, corolla-street, corolla-arrival",
+    "what": "Les chutes d'eau du collecteur sont des tubes blancs droits, d'épaisseur constante, qui ressemblent à des câbles.",
+    "severity": "moyen",
+    "fix": "Les élargir vers le bas, les fendre en gouttes, les rendre plus transparentes et ajouter une brume au point de chute."
+   },
+   {
+    "image": "port-evening",
+    "what": "Le tiers droit bas est une nappe de grandes dalles vides, le bord du sel est découpé près de la barque, et la camionnette est une masse bleue lisse aux feux plats. Pete manque alors que la planche l'a au centre.",
+    "severity": "mineur",
+    "fix": "Placer Pete entre la barque et la camionnette, saupoudrer du sel dans les joints à droite et donner une lisière chaude à la caisse."
+   },
+   {
+    "image": "port-ship",
+    "what": "La cabane de barque à droite a une peinture écaillée en motif camouflage régulier, et le sel du premier plan passe d'un aplat flou à une croûte nette. Aucun habitant dans le cadre.",
+    "severity": "mineur",
+    "fix": "Concentrer l'écaillage en bas et sur les arêtes, étendre la croûte jusqu'au bord et poser deux habitants près des barques pour l'échelle."
+   },
+   {
+    "image": "corolla-shop",
+    "what": "Les flammes du four sont des formes plates découpées, visibles comme un collage au point le plus regardé de l'image.",
+    "severity": "mineur",
+    "fix": "Remplacer par une lueur de braises avec deux flammes floues et un éclat orangé sur le pain et le visage de la boulangère."
+   },
+   {
+    "image": "p-market",
+    "what": "La cliente ail, très grande et au bord gauche, domine Pete et salue personne ; la caisse du bas est tronquée.",
+    "severity": "mineur",
+    "fix": "L'éloigner de 2 m et la tourner vers un étal ou vers Pete."
+   },
+   {
+    "image": "balcons-street, corolla-square, balcons-above",
+    "what": "Les plantes grimpantes sont faites de grandes feuilles éparses qui flottent, sans tige ni masse.",
+    "severity": "mineur",
+    "fix": "Regrouper en deux ou trois masses denses par façade, avec une tige visible, et retirer les feuilles isolées."
+   }
+  ],
+  "best": [
+   "port-evening (8) : la seule image d'affiche, très proche de sa planche",
+   "balcons-arrival (7,5) : composition à trois plans, fidèle à l'illustration",
+   "corolla-shop (7,5) : façade au niveau des planches de fabrication",
+   "corolla-roofs (7,5) : la carte postale de La Corolle, avec le collecteur entier"
+  ],
+  "worst": [
+   "p-side-street (3) : pas de Pete, un mur flou sur 40 % du cadre, canal coupé net ; à refaire",
+   "corolla-above (5) : campagne semée au hasard, route et conduite qui s'arrêtent dans le sable",
+   "corolla-arrival (5,5) : aucune révélation de la ville, plus de la moitié de l'image vide",
+   "corolla-morning (5,5) : murs gris tachés, l'heure ne raconte rien",
+   "balcons-street (5,5) : boutique éteinte, conduite qui flotte, trou noir"
+  ],
+  "verdict": "La V17 est nettement au-dessus de la V16 partout : sur les 16 vues comparables, la moyenne passe d'environ 3,6 à 6,6. La V16 était une maquette propre et vide ; la V17 a des matières, des métiers, des habitants et de l'humour. L'ensemble n'est pourtant pas encore au niveau « chaque pause est un fond d'écran ». Une image sur 21 peut servir d'affiche telle quelle (port-evening), trois en sont proches, et une est à jeter (p-side-street).\n\nLe problème principal est l'écart de niveau dans une même image. Les façades travaillées à la main côtoient des falaises en pâte lissée, des bâtiments lointains vus de trop près, des sols vides et des tuyaux ou canaux qui s'arrêtent net. Second problème : La Corolle cache son propre monument dans six vues sur dix, et son arrivée ne révèle pas la ville. Port-à-Sec est le lieu le plus abouti le soir et le plus faible au soleil. Les Balcons ont la plus belle roche mais trop peu de maisons.\n\nTrois corrections à faire d'abord, par effet visible : 1) refaire l'arrivée à La Corolle depuis la route, à distance, collecteur entier, et rendre ce collecteur visible depuis la rue ; 2) donner aux falaises lointaines et au talus de Port-à-Sec la qualité de roche des Balcons ; 3) terminer ce qui s'interrompt (canal, route, conduites, fond du ravin) et regrouper la campagne autour de l'anneau en vrais hameaux.\n\nLimites : les cinq vues p-* n'ont pas d'équivalent V16, leur 0 veut dire « sans objet » et ne doit pas entrer dans une moyenne. Les V16 sont des webp plus petits et compressés, et plusieurs vues n'ont pas le même cadrage, donc la comparaison porte sur le lieu et non sur le plan exact. Je juge des images fixes : ni l'animation ni la fluidité ne sont évaluées. Aucun fichier du projet n'a été modifié ; en revanche, ma conversion des V16 a écrit 16 png (corolla-*, balcons-*, port-*) dans le dossier temporaire partagé /tmp/claude-1000/s/572611518792/scratchpad/v16, qui existait déjà : d'éventuelles captures du même nom y ont été remplacées par la version de la galerie."
+ },
+ "land": {
+  "scores": [
+   {
+    "place": "relay-dry",
+    "v16": 4.5,
+    "v17": 7,
+    "why": "Le meilleur plan de jour. Auvent, sable contre les portes, pierres taillées, épave et enduit parti sur brique : l'abandon se lit partout. Il manque la ville au loin de l'illustration, le dessus turquoise de l'auvent ne se voit plus, et la butte de droite ressemble à de la pâte à modeler lisse."
+   },
+   {
+    "place": "relay-alive",
+    "v16": 5.5,
+    "v17": 6.5,
+    "why": "Vraies matières, habitants, lumières chaudes, bien plus dense que la V16. Mais les murs prennent un gris-violet sale, l'atelier est un trou noir, la camionnette n'a pas de vitres et les habitants se perdent dans l'ombre. La V16 était plus pauvre mais lisait mieux la fête et montrait la ville."
+   },
+   {
+    "place": "relay-ground",
+    "v16": 4,
+    "v17": 6.5,
+    "why": "Auvent en premier plan, façade crédible, tables et caisses : on a envie d'entrer. Gâché par un balai qui flotte devant le visage de l'aubergine, des boules de fleurs sans tige et une ombre au sol sans objet visible."
+   },
+   {
+    "place": "garage-day",
+    "v16": 3.5,
+    "v17": 6,
+    "why": "Le bâtiment a gagné une vraie personnalité et une cour vécue. L'enseigne au premier plan mange un tiers de l'image et cache le chapeau ; la camionnette cache la porte."
+   },
+   {
+    "place": "garage-night",
+    "v16": 4,
+    "v17": 7,
+    "why": "Composition nette, une seule zone chaude, intérieur visible, ciel sobre. La V16 était brûlée par un projecteur. Épave de gauche noire et brillante comme du plastique, sol vide au centre, chapeau tronqué."
+   },
+   {
+    "place": "p-garage",
+    "v16": 0,
+    "v17": 7,
+    "why": "Pas de vue V16 équivalente (0 = non noté). Meilleure image de jour de la série : Pete, visage du garage, carte au fond, barque et pompe se lisent d'un coup. La camionnette paraît décollée du sol et les planches flottent."
+   },
+   {
+    "place": "bakery",
+    "v16": 3.5,
+    "v17": 6.5,
+    "why": "La silhouette nomme le métier, four, store et pots en spirale sont justes. Mais le feu est noir et découpé, les briques de l'arc ont deux appareillages superposés, l'enseigne se présente par la tranche et personne ne sert."
+   },
+   {
+    "place": "house",
+    "v16": 4,
+    "v17": 6,
+    "why": "Trois volumes différents, murs bombés, niches à pots bien racontées. Petites dans le cadre, deux des trois ont le même jaune, les trois la même porte turquoise et le même soubassement rouge ; linge en silhouettes plates."
+   },
+   {
+    "place": "road",
+    "v16": 3.5,
+    "v17": 5,
+    "why": "Asphalte réparé, butte en point de mire et conduite bleue structurent la route. Mais les deux tiers de l'image sont du sel blanc sans croûte ni congères, et le bout de conduite au premier plan est une maquette grise-beige inachevée."
+   },
+   {
+    "place": "road-wheel",
+    "v16": 4.5,
+    "v17": 2.5,
+    "why": "Régression nette. Cadrans en gros pixels flous sans aiguille ni verre, planche de bord en aplat, montant étiré, volant noir sans matière. La V16 avait un tableau de bord fini."
+   },
+   {
+    "place": "road-relay",
+    "v16": 4,
+    "v17": 6,
+    "why": "Allée d'arbres morts, talus rouges et ombre longue donnent un vrai trajet. Le relais, sujet de l'image, est un amas brun illisible derrière les troncs."
+   },
+   {
+    "place": "o-road-1",
+    "v16": 0,
+    "v17": 6.5,
+    "why": "Pas de V16 (0 = non noté). La meilleure des vues ordinaires : courbe, conduite au premier plan, buttes étagées. Buissons semés à intervalle régulier et tronçon de conduite coupé net sans cassure."
+   },
+   {
+    "place": "o-road-2",
+    "v16": 0,
+    "v17": 6,
+    "why": "Pas de V16 (0 = non noté). Le cargo et la nappe de sel donnent un but. Lumière de midi plate, moitié droite en sable vide."
+   },
+   {
+    "place": "o-road-3",
+    "v16": 0,
+    "v17": 5,
+    "why": "Pas de V16 (0 = non noté). Même plan que road à quelques mètres près : sel nu, poteaux sans fils, conduite répétée."
+   },
+   {
+    "place": "o-road-4",
+    "v16": 0,
+    "v17": 5,
+    "why": "Pas de V16 (0 = non noté). Troisième image presque identique. Seule la butte centrale tient la composition."
+   },
+   {
+    "place": "o-road-5",
+    "v16": 0,
+    "v17": 6.5,
+    "why": "Pas de V16 (0 = non noté). Ciel et sel rosé très justes, asphalte craquelé crédible. La butte reste d'un rouge saturé qui ignore le soir, et les feux arrière n'éclairent rien."
+   },
+   {
+    "place": "o-road-6",
+    "v16": 0,
+    "v17": 6,
+    "why": "Pas de V16 (0 = non noté). Talus et clôture cadrent bien la route. Les talus sont des dégradés orange étirés, sans strates ni éboulis au pied."
+   },
+   {
+    "place": "p-dawn",
+    "v16": 0,
+    "v17": 5,
+    "why": "Pas de V16 (0 = non noté). Belle couleur de sable, mais ni soleil ni ombres longues à 6 h 18 : on lit une fin d'après-midi quelconque. Pete ne regarde rien et la camionnette coupe le bord droit."
+   },
+   {
+    "place": "p-dusk",
+    "v16": 0,
+    "v17": 5.5,
+    "why": "Pas de V16 (0 = non noté). Le plus beau ciel. La ville, qui devrait être la récompense, est une poussière de points de 50 pixels de haut sans une fenêtre allumée ; les deux tiers bas sont de l'asphalte noir."
+   },
+   {
+    "place": "p-canyon",
+    "v16": 0,
+    "v17": 5,
+    "why": "Pas de V16 (0 = non noté). Ce n'est pas une route dans un canyon : la caméra regarde de travers une paroi unique, étirée et sans échelle. Rocher posé sur la pente comme collé."
+   },
+   {
+    "place": "p-summit",
+    "v16": 0,
+    "v17": 4,
+    "why": "Pas de V16 (0 = non noté). Le sujet, Les Balcons, tient dans 100 pixels à moitié cachés par la cabine. Roues et Pete sans ombre de contact, talus gauche en bouillie, pas de vertige."
+   },
+   {
+    "place": "p-mill",
+    "v16": 0,
+    "v17": 6.5,
+    "why": "Pas de V16 (0 = non noté). Le moulin en pot renversé avec sa racine est une vraie idée, lisible de loin. Grand cactus sans ombre ni pied, enduit moucheté uniforme, camionnette envahissante."
+   },
+   {
+    "place": "p-bistro",
+    "v16": 0,
+    "v17": 3.5,
+    "why": "Pas de V16 (0 = non noté). Un bistrot éteint le soir : fenêtres noires, lanternes grises, guirlandes invisibles. La lumière va aux agaves, brûlés en jaune par les phares."
+   },
+   {
+    "place": "p-dam",
+    "v16": 0,
+    "v17": 5,
+    "why": "Pas de V16 (0 = non noté). Kiosque de cuivre et arche de racines sont une belle promesse, mais minuscules et cachés derrière le toit du camion. On ne comprend pas qu'il s'agit d'un barrage."
+   }
+  ],
+  "defects": [
+   {
+    "image": "p-bistro",
+    "what": "Au centre, à 20 h, la façade est éteinte : vitres sombres, lanternes de l'allée et de l'enseigne grises, points de guirlande quasi invisibles. L'œil va aux deux agaves blanchis par les phares. Le lieu paraît fermé ou mort.",
+    "severity": "grave",
+    "fix": "Allumer d'abord les fenêtres, la porte et l'auvent en orangé, puis les verres de lanternes avec une flaque de 3 m chacune, et une lueur sous l'arche. Réduire l'intensité des phares sur la végétation proche. Rapprocher la vue à 15-20 m."
+   },
+   {
+    "image": "road-wheel",
+    "what": "Tout le bas de l'image, vu en permanence dans cette caméra : cadrans en pixels géants flous sans aiguille, planche de bord en dégradé uni, montant gauche étiré et baveux, volant noir en aplat. C'est moins bon que la V16.",
+    "severity": "grave",
+    "fix": "Donner aux cadrans une texture dédiée d'au moins 512 px avec aiguilles et cerclage, une matière tôle peinte usée à la planche, un volant à deux tons. À défaut, relever et avancer la caméra pour ne garder que le haut du volant et le capot."
+   },
+   {
+    "image": "p-summit",
+    "what": "Les Balcons, sujet de la vue, occupent environ 100 px au centre, masqués à droite par le rétroviseur et la cabine. À gauche la paroi est une texture étirée sans arête. L'image ne montre ni la profondeur de la gorge ni la ville.",
+    "severity": "grave",
+    "fix": "Avancer le point d'arrêt jusqu'au rebord, tourner Pete vers l'aqueduc et garer la camionnette hors de l'axe. Sculpter des ressauts et des éboulis sur le talus gauche."
+   },
+   {
+    "image": "p-dusk",
+    "what": "Vue de la ville de la Crête : une nappe de points orange et noirs, sans masse de maisons ni lumière, derrière un buisson. Les coupelles sont d'un bleu dur qui ne vient pas de la palette cuivre. La moitié basse est de l'asphalte vide.",
+    "severity": "grave",
+    "fix": "À longue distance, remplacer les maisons par des îlots de toits à grandes taches claires et sombres, avec une vingtaine de lueurs groupées le long de l'eau. Grossir le monument selon la bible (140 m) et placer l'arrêt au bord, hors de la chaussée."
+   },
+   {
+    "image": "p-dawn, p-mill, p-summit, p-dusk",
+    "what": "Pete et surtout la camionnette n'ont pas d'ombre de contact nette : les pneus semblent posés devant le sol. Dans p-mill le grand cactus n'a ni ombre ni pied enterré. Dans p-dawn, à 6 h 18, aucune ombre longue ne traverse le sable.",
+    "severity": "grave",
+    "fix": "Ajouter une tache sombre courte sous chaque pneu et chaque pied de plante, et vérifier la portée et le fondu des ombres à soleil bas. C'est la correction la plus rentable de la série : elle touche presque toutes les vues à pied."
+   },
+   {
+    "image": "road, o-road-3, o-road-4",
+    "what": "Trois vues ordinaires sur neuf sont la même image : sel blanc lisse des deux côtés, poteaux sans fils, conduite droite. Le sel n'a ni polygones lisibles ni bourrelets. Le trajet n'offre rien de proche pendant longtemps.",
+    "severity": "grave",
+    "fix": "Rendre les croûtes de sel en polygones de 1 à 3 m avec bourrelets ombrés près de la route, des congères contre les piles, des fils aux poteaux, et un objet sombre d'un seul côté tous les 150 à 200 m : barque couchée, panneau, carcasse."
+   },
+   {
+    "image": "garage-day",
+    "what": "L'enseigne ronde remplit le quart supérieur gauche, coupée par le bord, et masque le chapeau du garage. Ses facettes et ses traits anguleux se voient de près. La camionnette bouche en plus la porte.",
+    "severity": "moyen",
+    "fix": "Déplacer l'enseigne ou le point d'arrivée de 4 à 5 m pour qu'elle apparaisse entière au second plan ; arrondir le contour de la moustache et des bords."
+   },
+   {
+    "image": "relay-alive",
+    "what": "À gauche et au centre : murs blancs devenus gris-violet moucheté, intérieur d'atelier noir sous un store éclairé, cadrans de pompes et visages perdus. Cabine de la camionnette sans vitres et trouée de rouille. Les moyeux sont des disques blancs.",
+    "severity": "moyen",
+    "fix": "Éclairer le fond de l'atelier, ajouter une lueur chaude sous l'auvent qui touche le sol et les pompes, réduire le contraste des taches d'enduit le soir, et utiliser la camionnette détaillée de Pete ou lui poser vitres et jantes."
+   },
+   {
+    "image": "relay-ground",
+    "what": "Au centre, le manche du balai traverse le visage de l'aubergine et ne touche aucune main. En bas, des boules roses et jaunes flottent à côté des touffes. À gauche du balai, une ombre ronde n'appartient à rien de visible.",
+    "severity": "moyen",
+    "fix": "Attacher le balai à la main et l'écarter du corps, dessiner les tiges des fleurs ou supprimer les boules, vérifier quel objet projette cette ombre."
+   },
+   {
+    "image": "road-relay",
+    "what": "Le relais, à droite de la route, est un tas brun derrière les troncs, moins visible que le cactus et la tour rocheuse. L'auvent turquoise, signe principal en V16, a disparu.",
+    "severity": "moyen",
+    "fix": "Rendre visible le cuivre clair sur le dessus de l'auvent, supprimer deux ou trois arbres devant lui et placer enseigne et épi contre le ciel."
+   },
+   {
+    "image": "p-dam",
+    "what": "L'ouvrage n'occupe que 120 px au centre, derrière la cabine. Le tablier et la chaussée ne se raccordent pas proprement, le sable coupe la route en flaques. Aucun mur, vide ni bassin ne dit qu'on est sur un barrage.",
+    "severity": "moyen",
+    "fix": "Placer la vue 60 à 80 m plus près, décaler la route pour voir le parement du mur sur la gauche, et marquer l'ancien niveau d'eau par une bande claire sur la roche."
+   },
+   {
+    "image": "p-canyon",
+    "what": "Une seule paroi, orange uniforme, à texture étirée. Le camion est en travers des ornières et le ciel s'ouvre à gauche : rien n'enferme la route. Le rocher à droite, au-dessus du cactus, paraît suspendu.",
+    "severity": "moyen",
+    "fix": "Cadrer dans l'axe de la piste avec les deux parois, ajouter des bancs de strates en saillie, une zone d'ombre au sol et des éboulis au pied."
+   },
+   {
+    "image": "bakery",
+    "what": "Le foyer est un fond noir avec quelques éclats orange découpés, des liserés verts parasites bordent la voûte, et les briques peintes ne suivent pas les briques modelées de l'arc. L'enseigne au pain est vue de profil. Aucun boulanger.",
+    "severity": "moyen",
+    "fix": "Remplir le four d'une braise orangée continue qui éclaire la voûte, donner à l'arc une matière unie par brique, tourner l'enseigne vers la rue et mettre Armand au comptoir."
+   },
+   {
+    "image": "house",
+    "what": "Trois maisons, une même porte turquoise à planches, même soubassement rouge, même jarre, même bougainvillier. Le linge est en silhouettes plates. Une horizontale vide derrière elles : effet présentoir.",
+    "severity": "moyen",
+    "fix": "Varier porte, pied et plante d'une maison à l'autre selon la règle de clarté de la bible, plier le linge, et resserrer la vue sur une maison habitée."
+   },
+   {
+    "image": "road, o-road-1",
+    "what": "Les bouts de conduite s'arrêtent net : bride vide sur un socle de blocs beiges sans matière, tube tranché sans épaisseur ni déchirure.",
+    "severity": "moyen",
+    "fix": "Fermer chaque interruption par un tube déchiré, un joint tombé et une coulure sèche au sol ; donner aux socles le béton ébréché du relais."
+   },
+   {
+    "image": "relay-dry, relay-ground, relay-alive",
+    "what": "La grande butte derrière le relais est lisse et brillante, en bourrelets, alors que les buttes de la route ont des strates nettes. Deux styles de roche dans le même jeu.",
+    "severity": "moyen",
+    "fix": "Utiliser pour le relais la roche stratifiée des buttes de la Grande Route."
+   },
+   {
+    "image": "p-garage",
+    "what": "À gauche, le bas des pneus et l'ombre de la camionnette sont disjoints : elle semble en l'air. Les planches du chemin montrent le jour dessous.",
+    "severity": "moyen",
+    "fix": "Reposer la camionnette sur le terrain local et enfoncer les planches de 2 à 3 cm."
+   },
+   {
+    "image": "o-road-1, o-road-5",
+    "what": "Buissons et cactus de tailles voisines répartis au même espacement jusqu'à l'horizon : semis visible, surtout à droite.",
+    "severity": "mineur",
+    "fix": "Grouper en bosquets près des creux et laisser de grands vides."
+   },
+   {
+    "image": "relay-ground, relay-alive, relay-dry",
+    "what": "Textes « Les Trois-Gouttes » et « Deux heures » très lisibles, alors que la bible interdit tout texte dans les enseignes.",
+    "severity": "mineur",
+    "fix": "Remplacer par trois gouttes et une horloge ou un robinet barré, ou modifier la règle si ce gag est voulu."
+   }
+  ],
+  "best": [
+   "p-garage : seule image de jour qui pourrait servir d'image promotionnelle après avoir recollé la camionnette au sol",
+   "garage-night : composition la plus maîtrisée, une seule zone chaude",
+   "relay-dry : matières et usure les plus proches de l'illustration",
+   "p-mill : l'idée d'architecture la plus originale de la route",
+   "o-road-1 : preuve que la route ordinaire peut tenir à 6,5"
+  ],
+  "worst": [
+   "road-wheel : seule régression franche face à la V16",
+   "p-bistro : lieu de vie éteint le soir",
+   "p-summit : panorama dont le sujet est minuscule et caché",
+   "road, o-road-3 et o-road-4 : même désert de sel vide trois fois",
+   "p-canyon : ne montre pas un canyon"
+  ],
+  "verdict": "La V17 passe de la maquette au décor crédible, mais ses vues de route et de pause restent en dessous de ses bâtiments. Sur les dix vues comparables, la moyenne passe d'environ 4,1 à 5,9 ; neuf progressent, une régresse (l'intérieur de la camionnette). Aucune image n'atteint 8. Les 14 vues sans équivalent V16 portent un 0 qui veut dire « non noté » : ne pas le compter dans une moyenne.\n\nPoints forts : enduits, pierres, usure placée au bon endroit, silhouettes qui nomment le métier, garage et relais dotés d'un vrai caractère.\n\nLe problème principal est la mise en scène. Les vues de pause posent Pete de dos et la camionnette au même endroit à droite, et le sujet (Balcons, Corolle, barrage, bistrot) finit petit, caché ou éteint. On est loin des illustrations, où un premier plan, un personnage et un monument se répondent. La vie manque aussi : hors du relais et du garage, presque personne.\n\nTrois corrections à faire d'abord : 1) ombres de contact sous véhicule, Pete et grandes plantes, avec ombres longues à soleil bas ; 2) allumer le bistrot, puis la ville vue de la Crête ; 3) déplacer les points d'arrêt pour que chaque sujet occupe au moins un quart de l'image. Ensuite l'intérieur de la camionnette et le désert de sel.\n\nLimites : captures fixes seulement, donc ni animation, ni fluidité, ni apparition des objets jugées. Les couples road, road-wheel, bakery et house ne montrent pas le même endroit ou le même cadrage en V16 et V17 ; leur écart est indicatif.\n\nIncident à connaître : en convertissant les WebP V16, j'ai écrit dans /tmp/claude-1000/s/572611518792/scratchpad/v16, un dossier qui existait déjà et contenait une copie de travail de la V16. D'après son log.txt, huit captures d'origine y ont été remplacées par mes conversions 1440 x 810 : relay-dry, relay-alive, garage-day, garage-night, bakery, house, road, road-wheel. Les fichiers du dépôt n'ont pas été touchés et public/gallery/v16 est intact ; ces captures sont à refaire depuis cette copie si quelqu'un a besoin des originaux."
+ }
+}
