@@ -114,7 +114,11 @@ export const AIRY = `
         #endif
         #include <opaque_fragment>`;
 // The lower of the two: a pane that glows has already said that its colour holds, far from any lamp.
-const LIT = 'moonlight = min(moonlight, 1.0 - smoothstep(0.0, 0.12, around.w * uPower));';
+// Drawn into a texture, a material has no film (src/grade.ts), and no `moonlight` either.
+const LIT = `
+        #ifdef TONE_MAPPING
+        moonlight = min(moonlight, 1.0 - smoothstep(0.0, 0.12, around.w * uPower));
+        #endif`;
 
 /** For a ground under buildings: contact with the walls, shade of the roofs, pools of lamplight. Call after its own changes. */
 /** How much the lamps give: one kept on by day in the shops, all of them from the end of the afternoon. */
@@ -511,7 +515,10 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
             float house = smoothstep(0.62, 0.3, mirrored.y) * 0.72, lit = 0.0, dark = smoothstep(0.24, 0.6, uPower) * uBaked;
             // The lamps themselves, met along the mirrored ray, broken by the ripples.
             if (dark > 0.0) for (float far = 1.5; far < 14.0; far *= 2.1) lit = max(lit, volumeAt(vPlace + mirrored * far, vec3(0.0)).w);
-            lit = smoothstep(0.16, 0.8, lit); moonlight *= 1.0 - lit; // gold on blue would be sand: it takes its place
+            lit = smoothstep(0.16, 0.8, lit);
+            #ifdef TONE_MAPPING
+            moonlight *= 1.0 - lit; // gold on blue would be sand: it takes its place
+            #endif
             diffuseColor.rgb *= 1.0 - 0.85 * lit; reflectedLight.indirectDiffuse *= 1.0 - 0.85 * lit; reflectedLight.directDiffuse *= 1.0 - 0.85 * lit;
             vec3 wall = uSand * vec3(0.85, 0.62, 0.5) * dot(radiance, vec3(0.3, 0.5, 0.2)) * (1.0 - 0.8 * dark) + ${LAMP} * 2.2 * lit * dark; // a river far from any house has no window to show
             reflectedLight.indirectSpecular += mix(radiance * vec3(0.45, 0.72, 0.85) * mix(1.0, 0.22, MOONISH), wall, house) * (0.03 + 0.55 * glancing) * (0.35 + 0.65 * around.z) * mix(0.45, 1.0, uBaked);
@@ -549,7 +556,9 @@ export function wallMaterial(mood: Mood): THREE.MeshStandardMaterial {
           }
           totalEmissiveRadiance += glass * vTraits.y * smoothstep(0.24, 0.6, uPower);
         }
-        if (lampGlow > 0.05) moonlight = 0.0;`)
+        #ifdef TONE_MAPPING
+        if (lampGlow > 0.05) moonlight = 0.0;
+        #endif`)
       .replace('#include <opaque_fragment>', AIRY), 'vCloud');
   };
   material.alphaToCoverage = true; // clear panes, without sorting anything

@@ -121,7 +121,9 @@ function skin(mood: Mood, joints: THREE.IUniform<THREE.DataTexture>): THREE.Mesh
         reflectedLight.indirectDiffuse += diffuseColor.rgb * (0.12 + 0.55 * rim) * flesh * around.z * (1.0 - uPower * 0.8) * (irradiance * RECIPROCAL_PI + vec3(0.25, 0.17, 0.1) * vCloud * (1.0 - uPower));
         reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.0, 0.44, 0.12) * (around.w * 3.4 + vGleam * 9.0) * uPower;
         if (stuff > 7.5) reflectedLight.indirectDiffuse += vec3(1.0, 0.4, 0.075) * (0.1 + 3.6 * uPower);
-        moonlight = 1.0 - smoothstep(0.0, 0.12, around.w * uPower);`), 'vCloud');
+        #ifdef TONE_MAPPING
+        moonlight = 1.0 - smoothstep(0.0, 0.12, around.w * uPower);
+        #endif`), 'vCloud');
   };
   material.customProgramCacheKey = () => 'jpl-folk-2';
   return material;

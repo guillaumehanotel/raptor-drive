@@ -80,7 +80,9 @@ export class Figure {
       shader.uniforms.uFlash = this.flash; shader.uniforms.uLamps = this.lamps;
       shader.fragmentShader = `uniform vec4 uFlash; uniform vec3 uLamps;\n${shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         reflectedLight.indirectDiffuse += diffuseColor.rgb * uLamps * (0.62 + 0.38 * dot(normal, viewMatrix[1].xyz));
+        #ifdef TONE_MAPPING
         moonlight = min(moonlight, 1.0 - clamp(uLamps.r * 4.0, 0.0, 1.0));
+        #endif
         if (uFlash.w > 0.0) {
           vec3 toFlash = uFlash.xyz + vViewPosition;
           float farFlash = dot(toFlash, toFlash);
