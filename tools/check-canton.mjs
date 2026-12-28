@@ -22,7 +22,7 @@ let failed = 0;
 /** What a driver would do at 125 km/h, or as fast as it goes with --fast: m/s, and the pull a bend may take. */
 const CRUISE = fast ? 90 : 35, PULL = fast ? 9 : 6.5;
 // The end of each leg on the main road, m from its start; the town goes on straight, under the viaduct.
-const LEGS = { relay: { from: 'garage', to: 10330 }, town: { from: 10330, to: Infinity } };
+const LEGS = { relay: { from: 'garage', to: 10330 }, town: { from: 10330, to: Infinity }, balcons: { route: 'balcons' }, port: { route: 'port' } };
 
 /** The game waits meanwhile: a picture takes half a second, and nobody holds the wheel. (Frame times only count without --shots.) */
 async function picture(page, name) {
@@ -30,9 +30,10 @@ async function picture(page, name) {
   await writeFile(join(shots, `${name}.png`), await page.screenshot());
   await page.evaluate(() => { window.log.frames = 0; window.log.last = performance.now(); __lab.stage.run(); });
 }
-async function drive(page, name, { from, to }) {
-  await page.evaluate(async ({ from, to, cruise, pull }) => {
-    const { stage, canton, land } = window.__lab, road = land.roads.line('grande-route'), way = [];
+async function drive(page, name, { from, to, route = null }) {
+  if (route) await page.evaluate(async (route) => { const { routes, go } = window.__lab, [[x, z], , , [x1, z1]] = routes[route](); await go(x, z, Math.atan2(x1 - x, z1 - z)); }, route);
+  await page.evaluate(async ({ from, to, route, cruise, pull }) => {
+    const { stage, canton, land } = window.__lab, road = land.roads.line('grande-route'), way = route ? window.__lab.routes[route]().map(([x, z, most], k) => ({ x, z, most, s: k * 4 })) : [];
     if (from === 'garage') {
       // The way past his door is a loop: the end that is the farther along the main road.
       const own = land.roads.line('chemin-du-garage'), at = stage.vehicle.body.position, join = (s) => { const q = own.at(s); let best = Infinity, n = 0; for (let k = 0; k < road.long; k += 4) { const p = road.at(k), d = Math.hypot(p.x - q.x, p.z - q.z); if (d < best) { best = d; n = k; } } return n; };
@@ -42,12 +43,12 @@ async function drive(page, name, { from, to }) {
       for (let s = here + (on ? 8 : -8); on ? s < end - 9 : s > 9; s += on ? 4 : -4) way.push(own.at(s));
       from = join(end) + 12;
     }
-    for (let s = from; s < Math.min(to, road.long); s += 4) way.push({ ...road.at(s), s });
+    if (!route) for (let s = from; s < Math.min(to, road.long); s += 4) way.push({ ...road.at(s), s });
     const gate = way.length;
     // Down the street of the Clock, as far as the foot of its stairs.
     if (to > road.long) for (let s = 0; s < 116; s += 4) way.push({ ...window.__lab.street.at(s), s: road.long + s });
     // (On the right-hand side, like everybody.)
-    const line = way.map((p, k) => { const a = way[Math.max(0, k - 1)], b = way[Math.min(way.length - 1, k + 1)], long = Math.hypot(b.x - a.x, b.z - a.z) || 1; const side = k < gate - 6 ? 2 : 0; return { x: p.x - ((b.z - a.z) / long) * side, z: p.z + ((b.x - a.x) / long) * side, s: p.s }; });
+    const line = way.map((p, k) => { const a = way[Math.max(0, k - 1)], b = way[Math.min(way.length - 1, k + 1)], long = Math.hypot(b.x - a.x, b.z - a.z) || 1; const side = route ? (p.most > 10 ? 2 : 0) : k < gate - 6 ? 2 : 0; return { x: p.x - ((b.z - a.z) / long) * side, z: p.z + ((b.x - a.x) / long) * side, s: p.s, most: p.most }; });
     const log = window.log = { k: 0, line, run: 0, last: performance.now(), longest: 0, at: null, over25: 0, over33: 0, over50: 0, frames: 0, shown: 0, triangles: 0, calls: 0, falls: 0, wide: 0, still: 0, top: 0, list: [], js: 0, on: true, stops: [], v: 0, want: 0, turn: 0 };
     let was = null, down = false;
     const watch = (now) => {
@@ -76,6 +77,7 @@ async function drive(page, name, { from, to }) {
       // The slowest bend within reach of the brakes.
       let speed = cruise;
       for (let k = log.k; k < Math.min(line.length - 9, log.k + 45); k += 2) { const a = line[k], b = line[k + 4], c = line[k + 8], bend = Math.abs(Math.atan2(Math.sin(Math.atan2(c.x - b.x, c.z - b.z) - Math.atan2(b.x - a.x, b.z - a.z)), Math.cos(Math.atan2(c.x - b.x, c.z - b.z) - Math.atan2(b.x - a.x, b.z - a.z)))) / 16; speed = Math.min(speed, Math.sqrt(pull / Math.max(1e-4, bend) + 2 * 5 * (k - log.k) * 4)); }
+      speed = Math.min(speed, line[Math.min(line.length - 1, log.k + 4)].most ?? 99);
       { const r = Math.hypot(p.x, p.z); if (r < 262) speed = Math.min(speed, 6); else if (r < 420) speed = Math.min(speed, 14); }
       if (log.k > 20) log.wide = Math.max(log.wide, best);
       log.top = Math.max(log.top, v); log.v = v; log.want = speed; log.turn = turn;
@@ -92,7 +94,7 @@ async function drive(page, name, { from, to }) {
     log.why = [];
     new PerformanceObserver((all) => { if (log.on) for (const one of all.getEntries()) log.why.push([Math.round(one.duration), one.scripts.map((s) => `${s.sourceFunctionName || s.invoker}:${s.duration.toFixed(0)}${s.forcedStyleAndLayoutDuration > 1 ? 'L' : ''}`).join(' '), Math.round(stage.vehicle.body.position.x), Math.round(stage.vehicle.body.position.z)]); }).observe({ type: 'long-animation-frame' });
     requestAnimationFrame(watch);
-  }, { from, to, cruise: CRUISE, pull: PULL });
+  }, { from, to, route, cruise: CRUISE, pull: PULL });
   const start = Date.now();
   let next = 0, told = 0, said = 0;
   for (;;) {

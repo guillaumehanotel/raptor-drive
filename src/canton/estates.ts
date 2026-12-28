@@ -26,11 +26,14 @@ const place = (id: string) => { const one = PLACES.find((p) => p.id === id)!; re
 /** Set down without being turned. */
 const still = (id: string) => ({ ...place(id), cos: 1, sin: 0 });
 const pete = place('garage');
+const BEHIND = [[3, 0], [-3, 0], [0, 3], [0, -3]] as const;
 /** Where the corniche leaves the town nothing is sculpted under it any more: the rock comes up to its edge by itself. */
 export function gorge(x: number, z: number): number {
-  const own = cliffLand(x, z), end = smoothstep(296, 322, Math.abs(x));
+  const off = z - roadZ(x), end = smoothstep(296, 322, Math.abs(x));
+  let own = cliffLand(x, z);
+  // Its walls are sculpted: the ground keeps a little behind them, or its corners come through.
+  if (off < -14 || off > 12) for (const [dx, dz] of BEHIND) own = Math.min(own, cliffLand(x + dx, z + dz));
   if (end <= 0) return own;
-  const off = z - roadZ(x);
   return Math.max(own, roadY(x) - 0.3 - 3.4 * Math.max(0, -EDGE - 1 - off) - 70 * (1 - end));
 }
 export const ESTATES: readonly Estate[] = [
@@ -48,6 +51,12 @@ export function estateAt(x: number, z: number, most: 'gone' | 'tinted'): Estate 
 export function lay(one: Estate, x: number, z: number, h: number): number {
   const dx = x - one.x, dz = z - one.z, share = smoothstep(one.gone, one.whole, Math.hypot(dx, dz));
   return share <= 0 ? h : h + (one.y + one.land(dx * one.cos - dz * one.sin, dx * one.sin + dz * one.cos) - h) * share;
+}
+/** The rock of the gorge is that of its houses, linear. */
+const GORGE_ROCK = [0.47, 0.165, 0.095];
+export function petrify(x: number, z: number, target: number[]): void {
+  const { x: cx, z: cz } = ESTATES[1], share = 0.8 * smoothstep(560, 380, Math.hypot(x - cx, z - cz));
+  if (share > 0) for (let c = 0; c < 3; c++) target[c] += (GORGE_ROCK[c] - target[c]) * share;
 }
 /** Its colour, laid over that of the canton; linear. */
 export function stain(one: Estate, x: number, z: number, out: Float32Array, at: number, rock: number): void {

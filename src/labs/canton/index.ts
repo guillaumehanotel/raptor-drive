@@ -5,6 +5,8 @@ import { Canton, CantonGround, openCountry } from '../../canton';
 import { LOOKOUTS, PLACES } from '../../canton/plan';
 import { Memory } from '../../canton/sites';
 import { pace } from '../../architecture/pace';
+import { WAY as cliffWay } from '../../cliff/plan';
+import { WAY as harbourWay } from '../../harbour/plan';
 import { WAY } from '../../quarter/plan';
 import * as THREE from 'three';
 import { modeButtons, hourSlide } from '../common';
@@ -56,7 +58,14 @@ export async function open(): Promise<void> {
   for (const { id, name } of LOOKOUTS) panel.button(name, () => void toView(id));
   panel.group('Partie');
   panel.button('Oublier ce qui a été réparé', () => { Memory.forget(); localStorage.removeItem('jpl-canton-relay'); location.reload(); });
-  Object.assign(window as object, { __lab: { stage, canton, land, PLACES, LOOKOUTS, street: WAY, pace, go, toPlace, toView } });
+  // The ways through the two towns that have one, from the main road: for the checks. x, z, and how fast one may go, m/s.
+  const along = (id: string, pace: number, back = false) => { const line = land.roads.line(id), list = Array.from({ length: Math.floor(line.long / 4) }, (_, k) => { const { x, z } = line.at(k * 4 + 2); return [x, z, pace]; }); return back ? list.reverse() : list; };
+  const inside = (id: string, way: { length: number; at(s: number): { x: number; z: number } }, to: number, pace: number) => { const { x, z } = PLACES.find((one) => one.id === id)!; return Array.from({ length: Math.floor(to / 4) }, (_, k) => { const p = way.at(k * 4); return [x + p.x, z + p.z, pace]; }); };
+  const routes = {
+    balcons: () => [...along('route-des-balcons', 24), ...inside('balcons', cliffWay, cliffWay.length, 9).filter(([x]) => Math.abs(x - 1750) < 328).sort((a, b) => b[0] - a[0]), ...along('route-du-couchant', 20)],
+    port: () => [...along('route-du-port', 24).slice(0, -1), ...inside('port-a-sec', harbourWay, 176, 6)],
+  };
+  Object.assign(window as object, { __lab: { routes, stage, canton, land, PLACES, LOOKOUTS, street: WAY, pace, go, toPlace, toView } });
   await canton.settle();
   stage.run();
 }

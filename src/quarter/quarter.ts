@@ -13,14 +13,15 @@ import { RING, THREADS } from './collector';
 import { Ensemble, fetchAll, fetchModel } from './ensemble';
 import { HOUSES } from './houses';
 import { approach, COURT, floorLevel, HOLDS, SEATS, SHARP, streetLevel, townLand, WAY } from './plan';
-import { canalBed, STREET, streetFloor, streetWater } from './street';
+import { layFloor } from './sculptor';
+import { canalBed, STREET, streetWater } from './street';
 import { threads } from './threads';
 
 /** The street of the Clock, with what one sees from it: the collector, the ring, the hill and the plain. */
 export class Quarter extends Ensemble {
   static async open(mood: Mood, world: RAPIER.World): Promise<Quarter> {
     const self = new Quarter(mood, world, townLand), town = new THREE.Group();
-    const floor = new THREE.Mesh(await paced(streetFloor), floorMaterial(mood, { paving: 'flags' }));
+    const floor = new THREE.Mesh(await layFloor('street'), floorMaterial(mood, { paving: 'flags' }));
     floor.receiveShadow = true;
     self.group.add(floor, town);
     const { attributes, index } = floor.geometry;
@@ -173,6 +174,7 @@ export class Quarter extends Ensemble {
     own.group.position.set(Math.sin(zero) * (RING.r + 3), up, Math.cos(zero) * (RING.r + 3)); own.group.rotation.y = zero;
     to.add(own.group);
     own.solidify(this.world);
+    this.others.push(own);
   }
   /** The houses one never goes into, on both sides of the street first, one row over the other, then all over the hill, then scattered in the plain. */
   private async hill(): Promise<void> {

@@ -4,6 +4,7 @@ import type { Stage } from '../labs/stage';
 import { ThrongBumps } from '../quarter/bumps';
 import type { Ensemble } from '../quarter/ensemble';
 import { ESTATES } from './estates';
+import { GORGE_AIR } from './ground';
 import type { Kit, Near } from './sites';
 
 /** Bytes given to the card in one image: more, and that image waits. */
@@ -52,7 +53,7 @@ class Settled implements Near {
   private gone = false;
   private readonly bumps: ThrongBumps;
   private readonly passer: { at: THREE.Vector3; velocity: THREE.Vector3; driving: boolean };
-  constructor(private readonly stage: Stage, private readonly town: Ensemble, private readonly deck: (x: number, z: number, y: number) => number | undefined, private readonly own: { live?(dt: number, eye: THREE.Vector3): void; power?(street: number): number }) {
+  constructor(private readonly stage: Stage, private readonly town: Ensemble, private readonly deck: (x: number, z: number, y: number) => number | undefined, private readonly own: { live?(dt: number, eye: THREE.Vector3): void; /** Nobody sees it any more. */ leave?(): void; power?(street: number): number }) {
     this.passer = { at: stage.focus.clone(), velocity: new THREE.Vector3(), driving: false };
     this.bumps = new ThrongBumps(stage.world, town.throng, town.origin);
     town.group.visible = false;
@@ -62,7 +63,7 @@ class Settled implements Near {
   get triangles(): number { return this.town.triangles; }
   get whole(): boolean { return this.ready; }
   async warm(frame: () => Promise<void>): Promise<this> { await this.town.crowd.prepare(); await warm(this.stage, this.town.group, frame, () => this.gone); this.ready = true; if (!this.gone) this.town.group.visible = this.wanted; return this; }
-  show(on: boolean): void { this.wanted = on; if (this.ready) this.town.group.visible = on; }
+  show(on: boolean): void { if (this.wanted && !on) this.own.leave?.(); this.wanted = on; if (this.ready) this.town.group.visible = on; }
   update(dt: number): void {
     const { stage, town, passer, own } = this, { daylight, camera, focus } = stage, { uClock, uPower } = town.mood.uniforms, street = lampPower(daylight.hour, daylight.night);
     uClock.value = (uClock.value + dt) % 3600;
@@ -80,6 +81,7 @@ class Settled implements Near {
   settle(): void { const { town, stage: { camera, focus } } = this; town.watch(camera); this.bumps.follow(focus.x - town.origin.x, focus.z - town.origin.z, true); }
   dispose(): void {
     this.gone = true;
+    this.own.leave?.();
     const { decks } = this.stage.ground, k = decks.indexOf(this.deck);
     if (k >= 0) decks.splice(k, 1);
     this.bumps.dispose();
@@ -102,7 +104,7 @@ export async function balcons({ stage, frame }: Kit): Promise<Near> {
   await frame();
   const town = await Balconies.open(mood, stage.world, { origin });
   await town.light();
-  return new Settled(stage, town, (x, z, y) => { const u = x - origin.x, off = z - origin.z - roadZ(u); if (Math.abs(u) > 326 || off < -EDGE || off > 6) return undefined; const level = origin.y + roadLevel(u, off); return y > level - 1.2 ? level : undefined; }, {}).warm(frame);
+  return new Settled(stage, town, (x, z, y) => { const u = x - origin.x, off = z - origin.z - roadZ(u); if (Math.abs(u) > 326 || off < -EDGE || off > 6) return undefined; const level = origin.y + roadLevel(u, off); return y > level - 1.2 ? level : undefined; }, { live: () => { for (const [name, one] of Object.entries(GORGE_AIR)) one.value = town.echo.uniforms[name as keyof typeof GORGE_AIR].value; }, leave: () => { GORGE_AIR.uAirShare.value = 0; } }).warm(frame);
 }
 /** Port-à-Sec, on the shore of Le Miroir. */
 export async function port({ stage, frame }: Kit): Promise<Near> {

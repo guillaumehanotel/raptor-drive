@@ -1,5 +1,5 @@
 import { fbm, lerp, perlin, smoothstep } from '../noise';
-import { estateAt, lay, stain } from './estates';
+import { estateAt, lay, petrify, stain } from './estates';
 import { GRID, PLACES, REGIONS, SOILS, type Soil } from './plan';
 import { RADIUS as COURT, shape, type Site as Court } from '../relay/site';
 import { RoadMap, type RoadLine } from './roads';
@@ -122,6 +122,7 @@ export class CantonLand {
     const s = this.soils(x, z);
     target[0] = target[1] = target[2] = 0;
     for (let k = 0; k < s.length; k++) { const { rock, shade: dark } = TONES[LIST[k]]; for (let c = 0; c < 3; c++) target[c] += s[k] * lerp(rock[c], dark[c], shade); }
+    petrify(x, z, target);
     return target;
   }
   /** Colour of the ground, linear, by what it is made of. */

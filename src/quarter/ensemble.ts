@@ -62,6 +62,8 @@ export class Ensemble {
   readonly throng: Throng;
   readonly materials: { wall: THREE.Material; plant: THREE.Material };
   protected readonly parts: Part[] = [];
+  /** Solid models that are no parts: given back with the rest. */
+  protected readonly others: Model[] = [];
   private gone = false;
   private readonly still: RAPIER.Collider[] = [];
   /** What holds the solids of the parts, and of the floors. */
@@ -179,11 +181,13 @@ export class Ensemble {
   dispose(): void {
     this.gone = true;
     for (const { far } of this.parts) far.dispose(this.world);
+    for (const one of this.others.splice(0)) one.soften(this.world);
     for (const one of this.still.splice(0)) this.world.removeCollider(one, false);
     for (const one of this.bodies.splice(0)) this.world.removeRigidBody(one);
     this.parts.length = 0;
     this.group.removeFromParent();
     this.group.traverse((o) => { if (!(o instanceof THREE.Mesh)) return; o.geometry.dispose(); if (o instanceof THREE.InstancedMesh) o.dispose(); for (const one of Array.isArray(o.material) ? o.material : [o.material]) one.dispose(); });
+    this.crowd.dispose();
     this.mood.dispose();
   }
   /** What is still on its way for whoever stands there. */

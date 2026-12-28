@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Packed } from '../architecture/clay/pack';
+import { geometry } from '../architecture/geometry';
 
 type Answer = 'ready' | { key: number; packed: Packed } | { key: number; error: string };
 const wait = new Map<number, { done(packed: Packed): void; fail(error: Error): void }>();
@@ -20,5 +21,7 @@ export function sculpt(url: string): Promise<Packed> {
     };
     own.onerror = (error) => { for (const { fail } of wait.values()) fail(new Error(error.message)); wait.clear(); early = []; own.terminate(); worker = null; };
   }
-  return new Promise((done, fail) => { const key = next++, order = { key, url: new URL(url, location.href).href }; wait.set(key, { done, fail }); if (ready) worker!.postMessage(order); else early.push(order); });
+  return new Promise((done, fail) => { const key = next++, order = { key, url: url.startsWith('floor:') ? url : new URL(url, location.href).href }; wait.set(key, { done, fail }); if (ready) worker!.postMessage(order); else early.push(order); });
 }
+/** A floor drawn in the thread: the names are in sculptor.worker.ts. */
+export const layFloor = async (name: string): Promise<THREE.BufferGeometry> => geometry((await sculpt(`floor:${name}`)).solid);
