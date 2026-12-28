@@ -21,7 +21,7 @@ Chantier ouvert le 28/12/2026 à 10 h 14, sur la branche `v17-premier-canton` (d
 
 ## Lots
 
-État au 28/12, 20 h 20.
+État au 28/12, 22 h 45. Les notes de la colonne « État » sont celles de la première critique, avant correction ; les notes d’après sont plus bas.
 
 | Lot | État | Où |
 |---|---|---|
@@ -38,13 +38,31 @@ Chantier ouvert le 28/12/2026 à 10 h 14, sur la branche `v17-premier-canton` (d
 | L Réhabilitation | relais des Trois-Gouttes en trois états ; barrage et moulin changent aussi le paysage | `labs.html?restoration-lab` |
 | M Habitants | foule instanciée, scènes de groupe ; pas de vie selon l’heure | `src/folk/crowd.ts` |
 | N Garage de Pete | trois états ; critique 6,8/10, puis correction | `labs.html?garage-lab` |
-| O Camion | nouveau camion ; véhicules des habitants en cours | `public/models/oldtimer.glb` |
-| P Situations | les six se jouent dans le canton ; dernière relecture en cours | `src/stories`, `situations/` |
+| O Véhicules | camion de Pete avec habitacle et cadrans ; six véhicules d’habitants, dont un autocar qui roule ; personne à leur bord | `public/models/oldtimer.glb`, `src/labs/dashboard.ts`, `vehicules.md` |
+| P Situations | les six se jouent dans le canton, rejouées puis corrigées par un relecteur | `src/stories`, `situations/` |
 | Q Histoire | livrée | `histoire.md`, `dialogues.md` |
 | R Atlas, sauvegarde | implémentés, 23 contrôles | `src/atlas` |
 | S Mode photo, galerie | livrés | `labs.html?gallery-lab` |
 
-Les notes sont celles d’un relecteur indépendant **avant** la correction. Aucune note n’a été redonnée après.
+## Notes
+
+Un relecteur qui n’a rien construit compare les captures aux illustrations.
+
+| Vues | Première note | Après les ateliers |
+|---|---|---|
+| Villes (`critique-finale.json`) | 3,6 en V16 | 6,6 |
+| Route, relais, garage | 4,1 en V16 | 5,9 |
+| Les mêmes 45 vues, après une nouvelle passe (`critique-finale-2.json`) | 6,0 | 6,8 : 31 en hausse, 14 stables, aucune en baisse |
+
+Les meilleures : le soir à Port-à-Sec et l’arrivée aux Balcons, 8. Les moins bonnes, à 6 ou moins : La Corolle vue de haut, l’aube, le relais vu de la route, trois vues de route. La troisième passe (arrivée de La Corolle, relais vu de loin, rochers de près, lanternes ambre, habitacle) est venue après : elle a été regardée, **pas renotée**.
+
+| Situation | Avant | Après |
+|---|---|---|
+| Première livraison | 5,5 | 7 |
+| Moulin | 6,5 | 7,5 |
+| Train | 6 | 7,5 |
+| Poste | 6 | 7,5 |
+| Bistrot | 6 | 7,5 |
 
 ## Contrôles
 
@@ -62,3 +80,6 @@ Les notes sont celles d’un relecteur indépendant **avant** la correction. Auc
 - 17 h 10 à 19 h 08 : deuxième interruption. Reprise des six situations là où elles s’étaient arrêtées.
 - 19 h 45 : menu des laboratoires complété, mode Libre contrôlé sur le jeu construit.
 - 20 h : portes des Balcons (le goudron s’arrêtait net), arrière des maisons de Port-à-Sec, véhicules des habitants lancés.
+- 21 h à 22 h 15 : critique des 45 vues, nouvelle passe, deuxième critique ; six véhicules d’habitants ; habitacle du camion refait.
+- 22 h 30 : galerie de 45 vues V17 face à 26 vues V16, vignettes des laboratoires reprises.
+- 22 h 40 : les contrôles du jeu construit trouvent une vraie panne, venue de la poste : Pete ne se dessinait plus dans une image intermédiaire, **mode Libre compris**. Corrigée, avec les trois autres matières qui avaient la même faiblesse. La chaussée devant La Corolle avait pris la matière du sable : corrigée aussi.
