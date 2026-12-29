@@ -24,7 +24,7 @@ const PICTURES = [
   ['v19-city/port-plan.png', 'port-plan', 1800], ['v19-city/port-ria.png', 'port-ria', 1800], ['v19-city/port-access.png', 'port-acces', 1600], ['v19-city/port-ways.png', 'port-circulations', 1600], ['v19-city/port-coupe-100.png', 'port-coupe', 1500],
   ['v19-town/port/sheet-a.png', 'port-vues-a', 1800], ['v19-town/port/sheet-b.png', 'port-vues-b', 1800], ['v19-town/port/sheet-c.png', 'port-vues-c', 1800], ['v19-town/port-links/sheet.png', 'port-labo', 1800],
   ['v19-roads/grande-route-ouest.png', 'route-grande-route-ouest', 1800], ['v19-roads/route-de-l-aqueduc.png', 'route-de-l-aqueduc', 1800], ['v19-roads/grande-route-est.png', 'route-grande-route-est', 1800], ['v19-roads/sheet-stands.png', 'territoire-lieux', 1800],
-  ['v19-roads/sheet-ouest.png', 'route-ouest-vues', 1800],
+  ['v19-roads/sheet-ouest.png', 'route-ouest-vues', 1800], ['v19-maps/ouest.png', 'carte-grande-route-ouest', 1800],
 ];
 
 if (command === 'images') {

@@ -1,6 +1,7 @@
 // A link of the drawn world as its driver has it, in both directions: its profile, what it shows and hides, how long nothing new comes.
 //   node tools/v19/road.mjs check                              the main links, one line each way
 //   node tools/v19/road.mjs sheet <from> <to> <out.png>        the strip of a link, there and back (ids of places)
+//   node tools/v19/road.mjs table                              the same, as a Markdown table
 //   node tools/v19/road.mjs eyes <from> <to>                   EYES for tools/v19/shots-town.mjs: the arrival at <to>, in the frame of its town
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
@@ -114,6 +115,13 @@ if (command === 'check') {
   const main = spec.places.filter((p) => ['capital', 'city', 'home'].includes(p.kind)), capital = main.find((p) => p.kind === 'capital');
   const pairs = rest.length ? [[place(rest[0]), place(rest[1])]] : [...main.filter((p) => p !== capital).map((p) => [capital, p]), [place('balcons'), place('port-a-sec')], ...spec.places.filter((p) => p.kind === 'town').map((p) => [capital, p])];
   for (const [a, b] of pairs) { const { there, back } = both(a, b); console.log(tell(a, b, there)); console.log(tell(b, a, back)); if (rest.length) for (const d of [there, back]) console.log(d.events.map((e) => `   ${km(e.s).padStart(8)} ${spell(e.t * EASY).padStart(9)}  ${{ sight: 'en vue', goal: 'EN VUE', pass: 'on passe', turn: 'on prend', crest: '', dip: '' }[e.kind]} ${e.label}`).join('\n'), '\n'); }
+} else if (command === 'table') {
+  // The same links as `check`, as rows of a Markdown table.
+  const main = spec.places.filter((p) => ['capital', 'city', 'home'].includes(p.kind)), capital = main.find((p) => p.kind === 'capital');
+  const pairs = [...main.filter((p) => p !== capital).map((p) => [capital, p]), ...spec.places.filter((p) => p.kind === 'town').map((p) => [capital, p])];
+  const row = (a, b, d) => `| ${a.name} → ${b.name} | ${km(d.total)} | ${spell(d.time * EASY)} | ${d.events.length} | ${Math.round(d.quiet)} s | ${d.first === null ? 'jamais en vue' : `en vue à ${km(d.first)}${d.hidden > 1 ? `, cachée ${Math.round(d.hidden)} s` : ''}${d.reveal === null ? ', perdue avant l’entrée' : d.reveal !== d.first ? `, rendue à ${km(d.reveal)}` : ''}`} |`;
+  console.log('| Liaison | Longueur | Tranquille | Moments | Plus long calme | Arrivée |\n|---|---:|---:|---:|---:|---|');
+  for (const [a, b] of pairs) { const { there, back } = both(a, b); console.log(row(a, b, there)); console.log(row(b, a, back)); }
 } else if (command === 'eyes') {
   const a = place(rest[0]), b = place(rest[1]), points = clock(sample(a, b)), total = points[points.length - 1].s, f = JSON.parse(readFileSync(`public/world/cities/${b.plan}.json`, 'utf8')).frame, eyes = {};
   const marks = (rest[2] ?? '4000,2500,1500,900,500,200').split(',').map(Number);

@@ -2,6 +2,12 @@
 
 Lu par le jeu (`src/changelog.ts`) : le premier numéro est celui affiché sur l’accueil. Une ligne par nouveauté visible en jouant, écrite pour un joueur.
 
+## 19 — 2026-12-29
+
+- Atelier du monde, dans Paramètres → Laboratoires : la carte du mode Histoire dessinée à la main, 36 kilomètres de côté, à explorer du doigt puis à pied ou au volant à l’endroit choisi
+- Plans des villes : Les Balcons, La Corolle et Port-à-Sec redessinées en entier, en volumes gris, avec toutes leurs rues, leurs escaliers et leurs ascenseurs, à visiter avec Pete ou son pick-up
+- Chaque maison habitée y a désormais un chemin jusqu’à sa porte
+
 ## 18 — 2026-12-28
 
 - Mode Aventure, dans Paramètres → Laboratoires : le premier canton, un désert de douze kilomètres d’un seul tenant, à parcourir à pied ou au volant
