@@ -3,5 +3,7 @@ export * from './routes';
 export * from './spec';
 export * from './terrain';
 export * from './picture';
+export * from './site';
+export * from './blocks';
 export * from './city';
 export * from './city-picture';

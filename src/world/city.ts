@@ -1,4 +1,7 @@
-import { Lines, carried } from './geometry';
+import { lerp, smoothstep } from '../noise';
+import { type Block, blocksOf } from './blocks';
+import { Lines, bend, carried, clamp, inside } from './geometry';
+import { Land, type Site } from './site';
 import type { Patch, Sample, World } from './terrain';
 
 /**
@@ -49,8 +52,14 @@ export interface Way {
   half?: number;
   /** Ends on purpose: a viewpoint, a door, a quay. */
   end?: boolean;
+  /** Drawn straight from point to point, in a town whose ways are bent. */
+  straight?: boolean;
+  /** When it was laid: an age of the town (see CityPlan.ages). */
+  age?: number;
   about?: string;
 }
+/** Ways that lie on the ground and take its height. */
+export const GROUNDED = new Set<string>(['road', 'street', 'lane', 'ramp', 'stair']);
 /** Built in the air: a slab along a line, with what holds it. */
 export interface Deck {
   id: string; name?: string; kind: 'bridge' | 'footbridge' | 'platform' | 'roof' | 'rock';
@@ -120,6 +129,8 @@ export interface CityPlan {
   seed: number;
   /** The frame it was drawn in: its origin, the way along (the canyon, the shore), the way across. */
   frame?: { origin: [number, number]; along: [number, number]; across: [number, number] };
+  /** The land as it was before the town. With it the ways are bent through their points and lie on that land, each on a band cut level across. */
+  site?: Site;
   levels: Storey[];
   districts: District[];
   pads: Pad[];
@@ -219,6 +230,18 @@ class Trace {
     }
     return best;
   }
+  /** m along the line of the place closest to a point, looking from `from` on: the points of a bent way are on it, in order. */
+  along(x: number, z: number, from = 0): number {
+    const { at, points } = this;
+    let best = from, least = Infinity;
+    for (let k = 0; k + 1 < points.length; k++) {
+      if (at[k + 1] < from) continue;
+      const a = points[k], b = points[k + 1], bx = b[0] - a[0], bz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * bx + (z - a[1]) * bz) / (bx * bx + bz * bz || 1))), gap = Math.hypot(x - a[0] - t * bx, z - a[1] - t * bz);
+      if (gap < least - 1e-6) { least = gap; best = at[k] + t * (at[k + 1] - at[k]); }
+      if (least < 0.05 && at[k] > best + 20) break;
+    }
+    return Math.max(from, best);
+  }
   /** Whether the line passes within `reach` metres of a point, between two heights. */
   passes(x: number, z: number, low: number, high: number, reach: number): boolean {
     const { points } = this;
@@ -243,6 +266,8 @@ export class City {
   nodes: Node[] = [];
   edges: Edge[] = [];
   buildings: Built[] = [];
+  /** What the streets leave between them. */
+  blocks: Block[] = [];
   /** The ways as they lie on the ground, in the order of the plan. */
   traces: Trace[] = [];
   faults: Fault[] = [];
@@ -253,8 +278,20 @@ export class City {
   /** Squares of 64 m its cut ground reaches: where the land is to stay fine however far one looks from. */
   private readonly cut = new Set<number>();
   private order: { line: number; gap: number; k: number }[] = [];
+  /** The land before the town, when the plan has one; and its streets as they lie on it, the narrow ones first. */
+  readonly land: Land | null;
+  private readonly streets = new Lines(32);
+  private readonly streetHalf: number[] = [];
+  private readonly streetKind: string[] = [];
 
   constructor(readonly plan: CityPlan) {
+    this.land = plan.site ? new Land(plan.site, plan.x, plan.z) : null;
+    if (this.land) for (const way of [...plan.ways].sort((a, b) => (a.half ?? 1.6) - (b.half ?? 1.6))) {
+      if (!GROUNDED.has(way.kind) || way.points.some((p) => p.length > 2)) continue;
+      const half = way.half ?? 1.6;
+      this.streets.add((way.straight ? way.points : bend(way.points, 5)).map(([x, z]) => [x, z, this.land!.at(x, z)]), half + 14);
+      this.streetHalf.push(half); this.streetKind.push(way.kind);
+    }
     for (const pad of plan.pads) {
       const cut = Math.min(pad.cut ?? 2.2, pad.fill ?? 2.2);
       this.lines.add(pad.points, pad.half + Math.min(70, 190 / cut));
@@ -268,12 +305,27 @@ export class City {
       }
     }
     const probe = { y: 0, rock: 0, salt: 0, gravel: 0, heat: 0, asphalt: 0, dirt: 0 };
-    this.patch = { x: plan.x, z: plan.z, r: plan.radius, lay: (x, z, s) => this.lay(x, z, s), held: (x, z) => { probe.y = 0; this.lay(x, z, probe); return this.last.pad >= 0 ? probe.y : NaN; } };
+    this.patch = { x: plan.x, z: plan.z, r: plan.radius, lay: (x, z, s) => this.lay(x, z, s), held: (x, z) => { probe.y = 0; this.lay(x, z, probe); return this.last.pad !== -1 ? probe.y : NaN; } };
   }
 
   /** The pads, one after the other in the order of the plan: each cuts the rock above it and walls the drop under it. */
   private lay(x: number, z: number, s: Sample): void {
-    const { order } = this, { pads } = this.plan;
+    const { order, land } = this, { pads } = this.plan;
+    let paved = false;
+    if (land) {
+      const m = land.share(x, z, this.plan.radius);
+      if (m > 0) {
+        const steep = land.steep(x, z), rock = smoothstep(0.5, 1.1, steep);
+        s.y = lerp(s.y, land.at(x, z), m); s.rock = lerp(s.rock, rock, m); s.gravel = lerp(s.gravel, 0.35 * (1 - rock), m); s.salt *= 1 - m;
+      }
+      order.length = 0;
+      for (const near of this.streets.near(x, z)) { let i = order.length; order.push({ line: near.line, gap: near.gap, k: near.k }); while (i > 0 && order[i - 1].line > order[i].line) { const swap = order[i]; order[i] = order[i - 1]; order[i - 1] = swap; i--; } }
+      for (const near of order) {
+        const half = this.streetHalf[near.line], level = carried(this.streets.lines[near.line], near.k, 2), gap = Math.abs(near.gap), bank = clamp(2 * Math.abs(level - s.y), 2.5, 12), t = smoothstep(half + 0.4, half + 0.4 + bank, gap);
+        s.y = lerp(level, s.y, t);
+        if (gap < half) { paved = true; const kind = this.streetKind[near.line]; s.rock = 0.1; s.gravel = kind === 'road' ? 0.2 : 0.6; s.asphalt = kind === 'road' ? 1 : 0; s.dirt = kind === 'road' ? 0 : 0.35; }
+      }
+    }
     order.length = 0;
     for (const near of this.lines.near(x, z)) { let i = order.length; order.push({ line: near.line, gap: near.gap, k: near.k }); while (i > 0 && order[i - 1].line > order[i].line) { const swap = order[i]; order[i] = order[i - 1]; order[i - 1] = swap; i--; } }
     let on = -1, k = 0;
@@ -283,7 +335,7 @@ export class City {
       const high = pad.open && (near.gap < 0 ? -1 : 1) === pad.open ? y : y + (pad.cut ?? 2.2) * d, low = y - (pad.fill ?? 2.2) * d;
       if (s.y > high) { s.y = high; s.rock = 1; s.gravel = 0; on = -1; } else if (s.y < low) { s.y = low; s.rock = 0.85; s.gravel = 0.1; on = -1; }
     }
-    this.last.x = x; this.last.z = z; this.last.pad = on; this.last.k = k;
+    this.last.x = x; this.last.z = z; this.last.pad = on >= 0 ? on : paved ? -2 : -1; this.last.k = k;
   }
 
   /** Whether a square of the land (its middle, its side) holds ground cut for the town. */
@@ -291,6 +343,7 @@ export class City {
     const half = side / 2, { plan } = this;
     if (Math.abs(x - plan.x) > plan.radius + half || Math.abs(z - plan.z) > plan.radius + half) return false;
     if (side > 600) return true;
+    if (this.land) return Math.hypot(x - plan.x, z - plan.z) < plan.radius - (plan.site!.blend ?? 300) * 0.5 + half;
     for (let j = Math.floor((z - half) / 64); j <= Math.floor((z + half - 0.01) / 64); j++) for (let i = Math.floor((x - half) / 64); i <= Math.floor((x + half - 0.01) / 64); i++) if (this.cut.has((j + 4096) * 8192 + i + 4096)) return true;
     return false;
   }
@@ -308,10 +361,11 @@ export class City {
   settle(world: World): this {
     const { plan } = this, ground = (x: number, z: number) => world.height(x, z);
     this.faults = [];
+    const bent = (way: Way): number[][] => (this.land && !way.straight && GROUNDED.has(way.kind) && way.points.every((p) => p.length < 3) ? bend(way.points, 5) : way.points);
     this.traces = plan.ways.map((way) => {
-      const out: number[][] = [];
-      for (let k = 0; k + 1 < way.points.length; k++) {
-        const a = way.points[k], b = way.points[k + 1], parts = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / STEP)), held = a.length > 2 && b.length > 2;
+      const out: number[][] = [], points = bent(way);
+      for (let k = 0; k + 1 < points.length; k++) {
+        const a = points[k], b = points[k + 1], parts = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / STEP)), held = a.length > 2 && b.length > 2;
         for (let n = k ? 1 : 0; n <= parts; n++) { const t = n / parts, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t; out.push([x, z, held ? a[2] + (b[2] - a[2]) * t : n === 0 && a.length > 2 ? a[2] : n === parts && b.length > 2 ? b[2] : ground(x, z)]); }
       }
       return new Trace(out);
@@ -332,10 +386,11 @@ export class City {
       return found;
     };
     plan.ways.forEach((way, w) => {
-      const trace = this.traces[w];
+      const trace = this.traces[w], curved = bent(way) !== way.points;
       let s = 0;
       way.points.forEach((p, k) => {
-        if (k) s += Math.hypot(p[0] - way.points[k - 1][0], p[1] - way.points[k - 1][1]);
+        if (curved) s = k === way.points.length - 1 ? trace.length : k ? trace.along(p[0], p[1], s) : 0;
+        else if (k) s += Math.hypot(p[0] - way.points[k - 1][0], p[1] - way.points[k - 1][1]);
         const [x, z, y] = trace.point(s), own = cut(w, s);
         meet(own, x, z, y, w);
       });
@@ -384,6 +439,9 @@ export class City {
       for (const node of this.nodes) { const gap = Math.hypot(node.x - gate.x, node.z - gate.z); if (gap < least) { least = gap; best = node.id; } }
       if (best < 0) this.faults.push({ kind: 'gate', text: `${gate.name} : aucun chemin n’y arrive`, x: gate.x, z: gate.z }); else this.nodes[best].gate = gate;
     }
+
+    this.blocks = blocksOf(this.nodes, this.edges.filter((edge) => edge.way && GROUNDED.has(edge.kind) && edge.who !== 'pete' && edge.who !== 'staff'));
+    for (const block of this.blocks) block.district = plan.districts.find((d) => inside(d.points, block.x, block.z))?.id;
 
     // The houses: those of the rows, drawn from the seed, then those placed by hand.
     const rails = plan.lifts.map((lift) => new Trace(lift.stops.map(([x, z, y]) => [x, z, y])));
