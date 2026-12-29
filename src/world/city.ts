@@ -396,7 +396,8 @@ export class City {
       drawn.push({ ...b, y, door, way, s });
       // Put down by hand, it may stand across a street: the rows look before they build, a hand does not.
       const short = Math.min(b.w, b.d) / 2, long = Math.max(b.w, b.d) / 2 - short, ax = b.w > b.d ? fz : fx, az = b.w > b.d ? -fx : fz;
-      const under = plan.ways.find((other, o) => ['road', 'street', 'lane', 'ramp', 'stair'].includes(other.kind) && [-1, 0, 1].some((k) => this.traces[o].passes(b.x + ax * long * k, b.z + az * long * k, y - 1.5, y + b.h, short - 0.4)));
+      const steps = Math.max(1, Math.ceil(long / short)), spots = Array.from({ length: 2 * steps + 1 }, (_, k) => ((k - steps) / steps) * long);
+      const under = plan.ways.find((other, o) => ['road', 'street', 'lane', 'ramp', 'stair'].includes(other.kind) && spots.some((t) => this.traces[o].passes(b.x + ax * t, b.z + az * t, y - 1.5, y + b.h, short - 0.4)));
       if (under) this.faults.push({ kind: 'block', text: `${b.name ?? b.kind} : posé en travers de ${under.name ?? under.id}`, x: b.x, z: b.z });
     }
 

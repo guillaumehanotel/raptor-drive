@@ -10,7 +10,7 @@ import type { Stage } from '../stage';
  * world of the lab: its real ground, its real slabs, its real houses. It never jumps and uses none of his tools: what it
  * walks, anybody walks. Where it stops, the plan promised a way that is not there.
  */
-export interface Walk { edge: number; way: string; name: string; kind: string; back: boolean; ok: boolean; why: '' | 'stuck' | 'fell'; got: number; length: number; x: number; y: number; z: number }
+export interface Walk { edge: number; way: string; name: string; kind: string; back: boolean; ok: boolean; why: '' | 'stuck' | 'fell'; got: number; length: number; x: number; y: number; z: number; /** What it was against when it stopped. */ against?: string }
 export interface Walked { walks: number; metres: number; failed: Walk[]; stops: { lift: string; stop: string; ok: boolean; x: number; y: number; z: number }[]; seconds: number }
 
 const ON_FOOT = new Set(['road', 'street', 'lane', 'ramp', 'stair', 'bridge', 'footbridge', 'gallery', 'tunnel']);
@@ -46,7 +46,8 @@ export async function walkAll(stage: Stage, city: City, tell: (text: string) => 
   };
   const walk = (edge: Edge, back: boolean): Walk => {
     const line = back ? [...edge.line].reverse() : edge.line, result: Walk = { edge: edge.id, way: edge.way?.id ?? '', name: edge.way?.name ?? edge.way?.id ?? '', kind: edge.kind, back, ok: true, why: '', got: 0, length: edge.length, x: 0, y: 0, z: 0 };
-    at.x = line[0][0]; at.y = line[0][2] + 0.05; at.z = line[0][1];
+    // Put down from a hand above the line, never in it: a slab a few centimetres higher than its way would hold the capsule fast.
+    at.x = line[0][0]; at.y = line[0][2] + 0.25; at.z = line[0][1];
     land(at.x, at.z);
     put();
     grounded = false; fall = 0;
@@ -56,7 +57,16 @@ export async function walkAll(stage: Stage, city: City, tell: (text: string) => 
       if (away < 0.4) { result.got += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]); i++; continue; }
       const made = step(line[i][0], line[i][1], PACE.run);
       still = made < 0.25 * Math.min(away, PACE.run * DT) ? still + 1 : 0;
-      if (still > 90 || n > most) { result.why = 'stuck'; break; }
+      if (still > 90 || n > most) {
+        result.why = 'stuck';
+        const hits: string[] = [];
+        for (let c = 0; c < controller.numComputedCollisions(); c++) {
+          const hit = controller.computedCollision(c), other = hit?.collider, t = other?.translation(), half = other?.shape instanceof RAPIER.Cuboid ? other.shape.halfExtents : undefined;
+          if (hit && t) hits.push(`${half ? `boîte ${(2 * half.x).toFixed(1)} × ${(2 * half.y).toFixed(1)} × ${(2 * half.z).toFixed(1)} m` : 'sol ou forme'} en ${t.x.toFixed(1)}, ${t.y.toFixed(1)}, ${t.z.toFixed(1)}, face ${hit.normal1.x.toFixed(2)}, ${hit.normal1.y.toFixed(2)}, ${hit.normal1.z.toFixed(2)}`);
+        }
+        result.against = hits.join(' | ') || (grounded ? 'rien : il piétine' : 'rien : il tombe');
+        break;
+      }
       if (at.y < Math.min(line[i][2], line[i - 1][2]) - 6) { result.why = 'fell'; break; }
       if ((n & 127) === 127) land(at.x, at.z);
     }

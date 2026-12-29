@@ -40,7 +40,7 @@ if (process.argv[1]?.endsWith('city.mjs')) {
       if (!r.faults.length) console.log('aucune faute');
       for (const [kind, list] of Object.entries(kinds)) { console.log(`FAUTES « ${kind} » : ${list.length}`); for (const fault of list.slice(0, Number(process.env.SHOW ?? 12))) console.log(`   ${fault.text}   [${Math.round(fault.x)}, ${Math.round(fault.z)}]`); }
       const { frame } = plan;
-      if (frame) for (const [name, u, v] of [['culée du Soir', 0, -190], ['culée du Matin', 0, 190]]) console.log(`  sol à la ${name} : ${world.height(frame.origin[0] + u * frame.along[0] + v * frame.across[0], frame.origin[1] + u * frame.along[1] + v * frame.across[1]).toFixed(1)} m`);
+      if (plan.id === 'balcons') for (const [name, u, v] of [['culée du Soir', 0, -190], ['culée du Matin', 0, 190]]) console.log(`  sol à la ${name} : ${world.height(frame.origin[0] + u * frame.along[0] + v * frame.across[0], frame.origin[1] + u * frame.along[1] + v * frame.across[1]).toFixed(1)} m`);
     }
   } else if (command === 'cut') {
     const { cities, world } = open([rest[0]]), { frame } = cities[0].plan, u = Number(rest[1] ?? 0), row = [];
