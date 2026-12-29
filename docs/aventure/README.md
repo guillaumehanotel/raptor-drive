@@ -8,6 +8,7 @@ Commencée le 27/12/2026, d’après la consigne de la partie 13 de [`idees-mond
 | [`suivi.md`](suivi.md) | Ce qui est fait, ce qui est un essai, ce qui manque |
 | [`decisions.md`](decisions.md) | Décisions techniques prises, propositions qui attendent un avis |
 | [`v17/bilan-v18.md`](v17/bilan-v18.md) | Bilan critique de la version 18 : notes, réponses aux arbitrages, priorités proposées pour la V19 |
+| [`v19/recommandations.md`](v19/recommandations.md) | Recommandations pour la V19 (géographie, urbanisme, level design), feuille de route V19 à V24 et prompt de mission |
 | [`recherches.md`](recherches.md) | Sources, et ce que chacune a changé |
 | [`../univers/`](../univers/) | La bible de l’univers |
 
