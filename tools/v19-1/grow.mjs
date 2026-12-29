@@ -88,6 +88,8 @@ export function subdivide(outlines, rules, ground, knots, seed = 191, districts 
   const graded = (line, way) => {
     let grade = 0;
     for (let k = 1; k < line.length; k++) { const l = Math.hypot(line[k][0] - line[k - 1][0], line[k][1] - line[k - 1][1]), parts = Math.max(1, Math.ceil(l / 5)); for (let n = 0; n < parts; n++) { const t0 = n / parts, t1 = (n + 1) / parts, at = (t) => ground(line[k - 1][0] + (line[k][0] - line[k - 1][0]) * t, line[k - 1][1] + (line[k][1] - line[k - 1][1]) * t); grade = Math.max(grade, Math.abs(at(t1) - at(t0)) / (l / parts)); } }
+    // Too steep even for steps: a ledge is no place for a lane. The block stays whole.
+    if (grade > 1.3) return null;
     return grade > 0.2 ? { kind: 'stair', who: 'foot', half: Math.min(way.half, 1.5) } : grade > 0.115 && way.who === 'car' ? { kind: 'ramp', who: 'foot', half: Math.min(way.half, 1.7) } : way;
   };
   const span = (pts, ax, az) => { let lo = Infinity, hi = -Infinity; for (const p of pts) { const t = p[0] * ax + p[1] * az; lo = Math.min(lo, t); hi = Math.max(hi, t); } return [lo, hi]; };
@@ -102,9 +104,10 @@ export function subdivide(outlines, rules, ground, knots, seed = 191, districts 
       for (let t = tlo; t <= thi; t += 2.5) { const x = off * nx + t * dx, z = off * nz + t * dz; if (inside(poly, x, z)) { run += 1; if (run > best) { best = run; pivot = [off * nx + (t - run * 1.25) * dx, off * nz + (t - run * 1.25) * dz]; } } else run = 0; }
       const hit = pivot && inside(poly, pivot[0], pivot[1]) ? cutBy(poly, pivot[0], pivot[1], dx, dz) : null;
       if (!hit || hit[0].i === hit[1].i || Math.hypot(hit[1].x - hit[0].x, hit[1].z - hit[0].z) < 12 || closest(hit[0].x, hit[0].z) < 5 || closest(hit[1].x, hit[1].z) < 5 || through([[hit[0].x, hit[0].z], [hit[1].x, hit[1].z]], way.half)) { next.push(poly); continue; }
-      const [a, b] = hit, drawn = [[r1(a.x), r1(a.z)], [r1(b.x), r1(b.z)]], id = `g${count++}`;
-      way = graded(drawn, way);
-      ways.push({ id, kind: way.kind, who: way.who, half: way.half, points: drawn, straight: true, age, grown: true, district });
+      const [a, b] = hit, drawn = [[r1(a.x), r1(a.z)], [r1(b.x), r1(b.z)]], laid = graded(drawn, way);
+      if (!laid) { next.push(poly); continue; }
+      const id = `g${count++}`;
+      ways.push({ id, kind: laid.kind, who: laid.who, half: laid.half, points: drawn, straight: true, age, grown: true, district });
       note(a.x, a.z); note(b.x, b.z);
       next.push(...halves(poly, a, b, drawn, way.half, id).map(leftward));
     }
@@ -164,7 +167,7 @@ export function subdivide(outlines, rules, ground, knots, seed = 191, districts 
       const drawn = [[r1(a.x), r1(a.z)], [r1(mid[0]), r1(mid[1])], [r1(b.x), r1(b.z)]], line = bend(drawn, 5);
       if (line.some((p, k) => k > 0 && k < line.length - 1 && !inside(pts, p[0], p[1]))) continue;
       const way = graded(line, kindOf);
-      if (through(line, way.half)) continue;
+      if (!way || through(line, way.half)) continue;
       const [one, two] = halves(pts, a, b, line, way.half, `g${count}`), a1 = Math.abs(signed(one)), a2 = Math.abs(signed(two));
       if (Math.min(a1, a2) < (rule.share ?? 0.24) * area || Math.min((4 * a1) / perimeterOf(one), (4 * a2) / perimeterOf(two)) < (rule.thin ?? 13)) continue;
       const id = `g${count++}`;

@@ -15,7 +15,7 @@ export interface Part {
   w: number; d: number; h: number;
   across?: boolean;
   /** What it is made of, for a sober tint: wall, roof, glass, metal, water, stone, wood, plant, rust. */
-  tint?: 'wall' | 'roof' | 'glass' | 'metal' | 'water' | 'stone' | 'wood' | 'plant' | 'rust' | 'white';
+  tint?: 'wall' | 'roof' | 'glass' | 'metal' | 'water' | 'stone' | 'wood' | 'plant' | 'rust' | 'white' | 'sap';
   /** Not solid: an awning one walks under. */
   open?: boolean;
 }
@@ -119,6 +119,19 @@ export function shapeOf(b: Shaped, draw: (salt: number) => number): Part[] {
       for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + r(k + 40), rr = w * 0.6; parts.push({ shape: 'cone', u: Math.sin(a) * rr, v: Math.cos(a) * rr, y: 0, w: w * 0.3, d: w * 0.3, h: h * (0.2 + 0.2 * r(k + 50)), tint: 'wood' }); }
       return parts;
     }
+    // The Great Graft: not built, grown. Trunks that lean on the Collector and a head of swollen bulbs, the colour of its sap.
+    case 'graft': {
+      const parts: Part[] = [];
+      for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + r(k), rr = w * (0.12 + 0.22 * r(k + 10)), tall = h * (0.45 + 0.5 * r(k + 20)); parts.push({ shape: 'drum', u: Math.sin(a) * rr, v: Math.cos(a) * rr, y: 0, w: w * (0.16 + 0.12 * r(k + 30)), d: w * 0.2, h: tall, tint: 'plant' }, { shape: 'dome', u: Math.sin(a) * rr, v: Math.cos(a) * rr, y: tall, w: w * (0.3 + 0.18 * r(k + 40)), d: w * 0.34, h: w * 0.2, tint: 'sap' }); }
+      for (let k = 0; k < 7; k++) { const a = (k / 7) * Math.PI * 2 + r(k + 50); parts.push({ shape: 'cone', u: Math.sin(a) * w * 0.5, v: Math.cos(a) * w * 0.5, y: 0, w: w * 0.3, d: w * 0.3, h: h * (0.08 + 0.1 * r(k + 60)), tint: 'plant' }); }
+      return parts;
+    }
+    // A wind pump: a lattice mast, a wheel of blades, a trough at its foot.
+    case 'windpump': return [box(0, 0, 0, 0.5, 0.5, h, 'metal'), box(-w * 0.3, -w * 0.3, 0, 0.3, 0.3, h * 0.5, 'metal'), box(w * 0.3, -w * 0.3, 0, 0.3, 0.3, h * 0.5, 'metal'), box(0, w * 0.3, 0, 0.3, 0.3, h * 0.5, 'metal'), { shape: 'drum', u: 0, v: -0.6, y: h - w * 0.6, w: w * 1.2, d: 0.3, h: w * 1.2, tint: 'metal', open: true }, { shape: 'drum', u: w * 0.9, v: 0, y: 0, w: 3, d: 3, h: 0.9, tint: 'water' }];
+    // A chapel: a nave under its gable, a bell wall.
+    case 'chapel': return [box(0, 0, 0, w, d, h * 0.6), { shape: 'gable', u: 0, v: 0, y: h * 0.6, w, d, h: h * 0.25, tint: 'roof' }, box(0, -d / 2 + 0.4, h * 0.6, w * 0.5, 0.8, h * 0.4, 'white')];
+    // A pier of the aqueduct: stone, wider at the foot.
+    case 'pier': return [box(0, 0, 0, w, d, h, 'stone'), box(0, 0, 0, w + 1.2, d + 1.2, Math.min(2.4, h * 0.2), 'stone')];
     default: return [box(0, 0, 0, w, d, h)];
   }
 }

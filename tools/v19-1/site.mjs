@@ -34,6 +34,8 @@ export const SITE = {
     { kind: 'gully', id: 'ru-des-bains', name: 'Le ru des Bains', bed: 0.42, points: [P(-160, 5, 1.2, 30), P(-280, 70, 3.5, 24), P(-410, 100, 6.5, 22), P(-505, 75, 10, 22)] },
     // The sand that came with the Storm of year 4, from the south-east.
     { kind: 'mound', id: 'sable', name: 'La Langue de sable', age: 6, x: O[0] + 650, z: O[1] + 560, rx: 520, rz: 330, turn: -0.5, h: 5, power: 0.8, jag: 0.2 },
+    // The Great Dune: what the Storm piled against the last arches of the Belt, up to their deck.
+    { kind: 'mound', id: 'grande-dune', name: 'La Grande Dune', age: 6, x: O[0] + 402, z: O[1] + 262, rx: 150, rz: 104, turn: -0.75, h: 16.5, top: 0.08 },
     { kind: 'dunes', id: 'ensables', name: 'Les Ensablés', age: 6, x: O[0] + 640, z: O[1] + 560, r: 430, rise: 8, lane: 58, wind: 2.6 },
   ],
 };

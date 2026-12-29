@@ -100,6 +100,19 @@ export function draw() {
   // ── Age 6 and 7: what the sand left, what people beat over it ──
   W('rue-des-ensables', 'La rue des Ensablés', { kind: 'lane', who: 'foot', half: 2.2 }, [[352, 255], [470, 300], [590, 380], [640, 500], [560, 600], [420, 640], [300, 600], [300, 470]], { age: 6 });
   W('rue-du-vent', 'La rue du Vent', { kind: 'lane', who: 'foot', half: 1.8 }, [[470, 300], [455, 440], [420, 640]], { age: 6 });
+
+  // ── What only Pete takes: the dry channel on the arches. One steps into it from the Table; one leaves it by the air, or by the Dune ──
+  const CANAL = { kind: 'catwalk', who: 'pete', half: 1.1 };
+  W('canal-de-l-aqueduc', 'Le canal de l’Aqueduc', CANAL, AQUEDUCT.map(([e, s]) => [e, s, CHANNEL + 1]), { age: 3, about: 'À sec depuis la Coupure : un chemin de 800 m au-dessus des Boutures, large comme deux épaules.' });
+  W('canal-de-la-ceinture', 'Le canal de la Ceinture', CANAL, BELT.map(([e, s]) => [e, s, CHANNEL]), { age: 3, about: 'Le tour de la ville basse à seize mètres du sol, des Halles à la Grande Dune.' });
+
+  // ── The Confines: the streets the Company laid for a town that never came, the farms of the valley, the field of stones ──
+  W('avenue-des-traces', 'L’avenue des Tracés', RUE, [[248, -530], [308, -622], [368, -715], [428, -807], [560, -1010]], { age: 5, straight: true, end: true, about: 'Le lotissement que la Compagnie a tracé l’année de la Coupure : la chaussée, les bordures, pas une maison.' });
+  W('rue-tracee-1', 'La première Tracée', RUELLE, [[165, -715], [308, -622], [367, -584]], { age: 5, straight: true, end: true });
+  W('rue-tracee-2', 'La deuxième Tracée', RUELLE, [[225, -808], [368, -715], [427, -677]], { age: 5, straight: true, end: true });
+  W('rue-tracee-3', 'La troisième Tracée', RUELLE, [[285, -900], [428, -807], [487, -769]], { age: 5, straight: true, end: true });
+  W('rue-des-geometres', 'La rue des Géomètres', RUELLE, [[165, -715], [225, -808], [285, -900]], { age: 5, straight: true });
+  W('chemin-des-bornes', 'Le chemin des Bornes', TRACK, [[-215, -545], [-268, -610], [-330, -640], [-420, -655]], { age: 2 });
   return net;
 }
 
@@ -146,6 +159,11 @@ export const MONUMENTS = [
   house('factory', 'L’usine des Cuves', 574, -398, 58, 28, 13, 0.35, { state: 'empty', district: 'les-cuves', age: 4 }),
   house('chimney', 'La Grande Cheminée', 548, -412, 6, 6, 52, 0, { ...shut('Éteinte depuis la Coupure'), district: 'les-cuves', age: 4 }),
   house('chimney', 'La Petite Cheminée', 606, -420, 5, 5, 40, 0, { ...shut('Éteinte depuis la Coupure'), district: 'les-cuves', age: 4 }),
+  // The Great Graft, grown against the Collector that was built for it: the plant, not the monument.
+  house('graft', 'Le Grand Porte-Greffe', -21, 15, 18, 18, 46, 0, { ...shut('Il garde l’eau'), district: 'le-pistil', age: 3 }),
+  house('house', 'La maison témoin', 326, -627, 9, 10, 7, 4.136, { ...shut('Jamais vendue'), district: 'les-confins', age: 5 }),
+  house('chapel', 'La chapelle des Bornes', -350, -672, 8, 13, 10, 0, { state: 'empty', district: 'les-confins', age: 2 }),
+  ...[[-690, 520], [-560, 470], [-815, 530], [-960, 372], [-1010, 560]].map(([e, s], k) => house('windpump', k ? undefined : 'L’éolienne du Gué', e, s, 4, 4, 15, 0, { ...shut('À l’arrêt'), district: 'les-confins', age: 4 })),
   tank(450, -400, 13, 14, true), tank(474, -446, 12, 12), tank(428, -362, 11, 16), tank(416, -412, 11, 10), tank(492, -482, 9, 9), tank(540, -328, 11, 13, true), tank(498, -330, 10, 10),
 ];
 
@@ -170,10 +188,39 @@ export const ROWS = [
   ...rib('route-du-levant', 250, 400, 'house', 0.55, { age: 4 }), ...rib('route-du-levant', 410, 500, 'workshop', 0.4, { age: 4 }),
   // The South: past the Teeth, forges and farms, then the Unders.
   ...rib('route-du-fer', 250, 420, 'farm', 0.7, { front: [14, 20], depth: 10 }), ...rib('route-du-fer', 430, 600, 'workshop', 0.4, { age: 4 }), ...rib('route-du-fer', 610, 700, 'house', 0.25, { age: 5 }),
+  // The valley: farms along the track of the ford and the path of the gardens.
+  ...rib('chemin-du-gue', 20, 330, 'farm', 0.72, { half: 2.4, back: 6, front: [14, 20], depth: 10, age: 2 }), ...rib('chemin-des-bornes', 60, 200, 'farm', 0.7, { half: 2.4, back: 6, front: [14, 20], depth: 10, age: 2, side: 1 }),
   // The street of the Clock: arcades wall to wall on both banks of the dry brook, four floors of them.
   ...rib('rue-de-l-horloge', 26, 318, 'arcade', 0.03, { half: 3.3, back: 0.8, depth: 11, front: [6.5, 9.5], floors: [3, 4], lived: 0.6, age: 3, district: 'les-arcades' }),
   // The avenue of the Station: travellers' hotels at its foot, houses at its head.
   ...rib('avenue-de-la-gare', 30, 150, 'motel', 0.3, { front: [12, 18], floors: [2, 3], age: 4 }), ...rib('avenue-de-la-gare', 560, 800, 'house', 0.3, { side: 1, age: 4 }),
+];
+
+/** The roots of the Graft: buried under the town, out of the ground past its last houses. From where each comes out, to the ring. */
+const root = (name, to, from, until) => { const l = Math.hypot(to[0], to[1]), u = [to[0] / l, to[1] / l]; return { kind: 'pipe', name, h: 1.5, points: Array.from({ length: Math.round((until - from) / 40) + 1 }, (_, k) => P(u[0] * (from + 40 * k), u[1] * (from + 40 * k))) }; };
+export const FENCES = [
+  root('La racine du Nord', [-100, -2300], 640, 1300), root('La racine de l’Ouest', [-1900, -300], 900, 1300), root('La racine de l’Est', [2200, -300], 740, 1300), root('La racine du Sud', [-400, 2400], 700, 880), root('La racine Noire', [-2800, 2600], 1000, 1180),
+  { kind: 'wall', h: 1.8, name: 'Le champ des Bornes', points: [[-312, -690], [-312, -765], [-420, -765], [-420, -690], [-312, -690]].map((p) => P(p[0], p[1])) },
+];
+
+const see = (id, name, kind, e, s, about) => ({ id, name, kind, x: P(e, s)[0], z: P(e, s)[1], about });
+export const SIGHTS = [
+  see('pas-des-hauts', 'Le Pas des Hauts', 'view', -955, -608, 'Le col de la rocade : toute la ville d’un coup, la Souche devant, le Collecteur derrière.'),
+  see('terrasse-de-la-souche', 'La terrasse de la Souche', 'view', -640, -352, 'Le plus vieux sol de la ville. On y voit d’où l’eau venait, et où on l’a emmenée.'),
+  see('la-source', 'La Source', 'water', -542, -305, 'Elle sort seule de la roche, comme avant. Un filet.'),
+  see('sous-le-pont-vieux', 'Sous le Pont-Vieux', 'secret', -484, -75, 'Le Lit passe dessous : on traverse la ville sans la voir, et sans être vu.'),
+  see('balcon-de-la-prise', 'Le balcon de la Prise', 'view', -50, -150, 'Le canal à sec taillé dans le gradin : le Bourg et les Halles à ses pieds.'),
+  see('la-prise', 'La Prise', 'works', 30, -180, 'Là où l’aqueduc touche la Table. On entre dans le canal de plain-pied.'),
+  see('le-calice', 'Le Calice', 'water', 78, -22, 'Le grand bassin de la Compagnie, à sec : on descend dedans.'),
+  see('le-collecteur', 'Le pied du Collecteur', 'sealed', 0, 14, 'Le monument est bâti ; ce qui s’y accroche a poussé.'),
+  see('cour-de-l-horloge', 'Derrière l’Horloge', 'secret', -262, 102, 'La seule rue qui n’a jamais cessé de couler : on l’entend avant de la voir.'),
+  see('carreau-des-halles', 'Le carreau des Halles', 'landmark', -200, -60, 'Le marché, sous les arches.'),
+  see('arche-ensablee', 'L’arche ensablée', 'secret', 385, 270, 'La Grande Dune monte jusqu’au tablier : c’est par elle qu’on grimpe sur la Ceinture.'),
+  see('piles-perdues', 'Les piles perdues', 'landmark', 455, 140, 'Quatre piles sans arche : ce que la Tempête a laissé de la Ceinture.'),
+  see('bord-de-la-carriere', 'Le bord de la Carrière', 'view', 355, -275, 'Les Cuves dans leur trou, les deux cheminées, et plus rien derrière.'),
+  see('les-traces', 'Les Tracés', 'landmark', 368, -715, 'Des rues, des bordures, pas une maison.'),
+  see('la-breche', 'La Brèche', 'view', -60, 1010, 'La route du Fer entre les deux Dents : la ville apparaît d’un seul coup.'),
+  see('foirail', 'Le Foirail', 'landmark', -178, 218, 'Le champ de foire. On y laisse ce qui roule.'),
 ];
 
 /** What the town asks of the map of the world round it. */
@@ -183,7 +230,7 @@ export const ASKS = {
 };
 
 export function build() {
-  return assemble({ id: 'corolle-191', name: 'La Corolle', about: 'La capitale de l’eau, relue : un rocher, un ravin, une table, et des bourgs qui ont fini par se toucher.', radius: 1650, net: draw(), districts: DISTRICTS, gates: GATES, ages: AGES, buildings: MONUMENTS, spans: SPANS, arches: ARCHES, rows: ROWS, asks: ASKS, marks: [{ at: P(-178, 218), pattern: 'square', whole: true }] });
+  return assemble({ id: 'corolle-191', name: 'La Corolle', about: 'La capitale de l’eau, relue : un rocher, un ravin, une table, et des bourgs qui ont fini par se toucher.', radius: 1650, net: draw(), districts: DISTRICTS, gates: GATES, ages: AGES, buildings: MONUMENTS, spans: SPANS, arches: ARCHES, rows: ROWS, asks: ASKS, sights: SIGHTS, fences: FENCES, marks: [{ at: P(-178, 218), pattern: 'square', whole: true }] });
 }
 
 if (process.argv[1].endsWith('corolle.mjs')) {

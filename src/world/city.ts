@@ -128,7 +128,8 @@ export interface Building {
   age?: number;
 }
 /** A wall one does not walk through: round a garden, a yard, along a drop. Open where its line stops. */
-export interface Fence { kind: 'wall' | 'fence' | 'hedge' | 'parapet'; points: [number, number][]; /** m. */ h: number }
+/** What closes or lines a piece of ground. A pipe lies on it: `h` is then how thick it is. */
+export interface Fence { kind: 'wall' | 'fence' | 'hedge' | 'parapet' | 'pipe'; points: [number, number][]; /** m. */ h: number; name?: string }
 /** An age of the town: what was built then, in a line. Ways, buildings and quarters say which one they are of. */
 export interface Age { id: number; name: string; about: string; /** Years before today, roughly. */ ago?: string }
 /** Houses that stand across a way on purpose: one walks under them. */
@@ -306,6 +307,8 @@ class Trace {
 }
 
 /** The most a way climbs along itself. Beyond it the ground is cut above and filled below, as a road is made. */
+/** The same line with a point every so many metres at most: a straight street still follows its ground. */
+const dense = (points: readonly number[][], every: number): number[][] => { const out: number[][] = [points[0]]; for (let k = 1; k < points.length; k++) { const a = points[k - 1], b = points[k], parts = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / every)); for (let n = 1; n <= parts; n++) out.push([a[0] + ((b[0] - a[0]) * n) / parts, a[1] + ((b[1] - a[1]) * n) / parts]); } return out; };
 const climbOf = (way: Way): number => (way.kind === 'stair' ? 0.7 : way.kind === 'ramp' ? 0.2 : way.who === 'foot' || way.who === 'staff' ? 0.2 : way.kind === 'road' ? 0.075 : way.kind === 'street' ? 0.1 : 0.125);
 
 /**
@@ -388,7 +391,7 @@ export class City {
   constructor(readonly plan: CityPlan) {
     this.land = plan.site ? new Land(plan.site, plan.x, plan.z) : null;
     if (this.land) {
-      const laid = [...plan.ways].filter((way) => GROUNDED.has(way.kind) && !way.points.some((p) => p.length > 2)).sort((a, b) => (a.half ?? 1.6) - (b.half ?? 1.6)).map((way) => ({ way, line: (way.straight ? way.points : bend(way.points, 5)).map(([x, z]) => [x, z, this.land!.at(x, z)]) }));
+      const laid = [...plan.ways].filter((way) => GROUNDED.has(way.kind) && !way.points.some((p) => p.length > 2)).sort((a, b) => (a.half ?? 1.6) - (b.half ?? 1.6)).map((way) => ({ way, line: (way.straight ? dense(way.points, 5) : bend(way.points, 5)).map(([x, z]) => [x, z, this.land!.at(x, z)]) }));
       ease(laid, (x, z) => this.land!.at(x, z), plan.ways.filter((way) => way.points.some((p) => p.length > 2)).flatMap((way) => [way.points[0], way.points[way.points.length - 1]]).filter((p) => p.length > 2));
       for (const { way, line } of laid) { const half = way.half ?? 1.6; this.streets.add(line, half + 14); this.streetHalf.push(half); this.streetKind.push(way.kind); }
     }
