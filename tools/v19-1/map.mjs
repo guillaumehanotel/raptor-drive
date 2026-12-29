@@ -8,8 +8,9 @@ export const lib = await import(await bundle('src/world/index.ts'));
 const { World, City, parseWorld, parseCity, heightsOf } = lib;
 
 export function open(plan, worldId = 'la-grande-rigole') {
-  const spec = parseWorld(readFileSync(`public/world/${worldId}.json`, 'utf8'));
   const city = new City(parseCity(typeof plan === 'string' ? readFileSync(plan.endsWith('.json') ? plan : `public/world/cities/${plan}.json`, 'utf8') : plan));
+  // The map as the town asks it to be: its ring road retraced, its overflow in its gully.
+  const spec = lib.suit(parseWorld(readFileSync(`public/world/${worldId}.json`, 'utf8')), city.plan);
   const world = new World(spec, [city.patch]);
   city.settle(world);
   return { spec, world, city };

@@ -5,5 +5,6 @@ export * from './terrain';
 export * from './picture';
 export * from './site';
 export * from './blocks';
+export * from './shapes';
 export * from './city';
 export * from './city-picture';

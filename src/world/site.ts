@@ -17,7 +17,7 @@ export type Form =
   /** What water dug, from upstream: at each point how deep and how wide (half). `bed`: share of the width that is its flat floor. */
   | { kind: 'gully'; id: string; name?: string; points: [x: number, z: number, deep: number, half: number][]; bed?: number }
   /** A hollow with a flat floor: a quarry, a basin. `bank`: m from its rim to its floor; `steps`: benches cut in that bank. */
-  | { kind: 'pit'; id: string; name?: string; points: [number, number][]; deep: number; bank: number; steps?: number }
+  | { kind: 'pit'; id: string; name?: string; points: [number, number][]; deep: number; bank: number; steps?: number; /** m: its floor is level at that height, however the land stood. */ floor?: number }
   /** A step of the land along a line: `h` higher on its left (walking from its first point), over `run` metres, felt `back` metres behind. */
   | { kind: 'scarp'; id: string; name?: string; points: [number, number][]; h: number; run: number; back: number }
   /** Sand that came in: dunes inside a circle. */
@@ -28,6 +28,8 @@ export type Dated = Form & { age?: number };
 export interface Site {
   /** m, the plain at the middle of the town; how it leans, m per m to the east and to the south; and how it rises all round, m at one kilometre (a bowl). */
   y: number; east?: number; south?: number; bowl?: number;
+  /** m: how much the plain rolls, in swells a few hundred metres long. */
+  roll?: number;
   /** m from the edge of the town over which its land melts into the sheet's. 300 by default. */
   blend?: number;
   forms: Dated[];
@@ -58,7 +60,7 @@ export class Land {
   /** m: the land as it was, anywhere. */
   at(x: number, z: number): number {
     const { site } = this;
-    let y = site.y + (site.east ?? 0) * (x - this.x) + (site.south ?? 0) * (z - this.z) + (site.bowl ?? 0) * ((x - this.x) ** 2 + (z - this.z) ** 2) / 1e6, dug = 0, sand = 0;
+    let y = site.y + (site.east ?? 0) * (x - this.x) + (site.south ?? 0) * (z - this.z) + (site.bowl ?? 0) * ((x - this.x) ** 2 + (z - this.z) ** 2) / 1e6 + (site.roll ? site.roll * fbm(x / 240, z / 240, 2, SEED + 21) : 0), dug = 0, sand = 0;
     for (const f of this.others) {
       if (f.kind === 'mound') {
         const dx = x - f.x, dz = z - f.z, c = Math.cos(f.turn ?? 0), s = Math.sin(f.turn ?? 0), u = (dx * c + dz * s) / f.rx, v = (-dx * s + dz * c) / f.rz;
@@ -80,7 +82,7 @@ export class Land {
         const t = clamp(gap / f.bank);
         let share = smoothstep(0, 1, t);
         if (f.steps && f.steps > 1) { const n = f.steps, k = Math.min(n - 1, Math.floor(t * n)), part = t * n - k; share = t >= 1 ? 1 : (k + smoothstep(0, 0.3, part)) / n; }
-        dug = Math.max(dug, f.deep * share);
+        dug = Math.max(dug, (f.floor === undefined ? f.deep : Math.max(0, y - f.floor)) * share);
       } else if (f.kind === 'dunes') {
         const d = Math.hypot(x - f.x, z - f.z);
         if (d > f.r) continue;
@@ -96,7 +98,9 @@ export class Land {
     for (const near of this.scarps.near(x, z)) {
       const f = this.scarpOf[near.line], gap = -near.gap; // positive on the left of the line: the high side
       if (gap < -f.run / 2 || gap > f.back + f.run) continue;
-      y += f.h * smoothstep(-f.run / 2, f.run / 2, gap) * (1 - smoothstep(0.55 * f.back, f.back + f.run, gap));
+      // It dies out towards its two ends: a step of land does not stop dead.
+      const last = this.scarps.lines[near.line].length - 1, taper = smoothstep(0, 4, near.k) * smoothstep(last, last - 4, near.k);
+      y += f.h * taper * smoothstep(-f.run / 2, f.run / 2, gap) * (1 - smoothstep(0.55 * f.back, f.back + f.run, gap));
     }
     for (const near of this.gullies.near(x, z)) {
       const f = this.gullyOf[near.line], half = carried(this.gullies.lines[near.line], near.k, 3) * (1 + 0.18 * fbm(x / 140, z / 140, 2, SEED + 11)), t = Math.abs(near.gap) / half;

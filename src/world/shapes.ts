@@ -19,7 +19,7 @@ export interface Part {
   /** Not solid: an awning one walks under. */
   open?: boolean;
 }
-export interface Shaped { kind: string; w: number; d: number; h: number }
+export interface Shaped { kind: string; w: number; d: number; h: number; span?: number }
 
 const FLOOR = 3.1;
 const box = (u: number, v: number, y: number, w: number, d: number, h: number, tint?: Part['tint']): Part => ({ shape: 'box', u, v, y, w, d, h, tint });
@@ -97,8 +97,16 @@ export function shapeOf(b: Shaped, draw: (salt: number) => number): Part[] {
     case 'ruin': return [box(-w * 0.25, 0, 0, w * 0.5, d, h * 0.7), box(w * 0.25, d * 0.25, 0, w * 0.5, d * 0.5, h * 0.35)];
     case 'shed': case 'annex': return [box(0, 0, 0, w, d, h * 0.75), { shape: 'shed', u: 0, v: 0, y: h * 0.75, w, d, h: h * 0.25, tint: 'roof' }];
     case 'arch': return [box(0, 0, 0, w, d, h)];
+    // A porch: two piers and a room over the lane that goes under it.
+    case 'porch': case 'gatehouse': { const pier = Math.max(1, (w - 3.2) / 2), clear = Math.min(3.6, h - 2.4); return [box(-(w - pier) / 2, 0, 0, pier, d, clear), box((w - pier) / 2, 0, 0, pier, d, clear), box(0, 0, clear, w, d, h - clear)]; }
+    // A stall of the market, a well: small things a square is furnished with.
+    case 'stall': return [box(-w * 0.4, -d * 0.4, 0, 0.25, 0.25, h * 0.8, 'wood'), box(w * 0.4, -d * 0.4, 0, 0.25, 0.25, h * 0.8, 'wood'), box(-w * 0.4, d * 0.4, 0, 0.25, 0.25, h * 0.8, 'wood'), box(w * 0.4, d * 0.4, 0, 0.25, 0.25, h * 0.8, 'wood'), { shape: 'shed', u: 0, v: 0, y: h * 0.8, w: w * 1.1, d: d * 1.1, h: h * 0.2, tint: 'roof' }];
+    case 'well': return [{ shape: 'drum', u: 0, v: 0, y: 0, w, d: w, h: Math.min(h, 1), tint: 'white' }, box(-w * 0.45, 0, 0, 0.3, 0.3, h, 'wood'), box(w * 0.45, 0, 0, 0.3, 0.3, h, 'wood'), box(0, 0, h - 0.3, w, 0.3, 0.3, 'wood')];
+    // A basin of the Company: a rim, and the dry floor a step lower.
+    case 'basin': return [{ shape: 'drum', u: 0, v: 0, y: 0, w, d, h: Math.min(h, 1.2), tint: 'white' }, { shape: 'drum', u: 0, v: 0, y: 0, w: w - 2.4, d: d - 2.4, h: Math.min(h, 1.2) + 0.02, tint: 'water' }];
     // The Great Collector: a white trunk that forks, and cups of old copper at three heights.
     case 'collector': {
+      const w = b.span ?? b.w;
       const parts: Part[] = [{ shape: 'drum', u: 0, v: 0, y: 0, w: w * 0.16, d: w * 0.16, h: h * 0.62, tint: 'white' }, { shape: 'cone', u: 0, v: 0, y: 0, w: w * 0.3, d: w * 0.3, h: h * 0.2, tint: 'white' }, { shape: 'cup', u: 0, v: 0, y: h * 0.84, w: w * 0.52, d: w * 0.52, h: h * 0.16, tint: 'water' }, { shape: 'drum', u: 0, v: 0, y: h * 0.62, w: w * 0.07, d: w * 0.07, h: h * 0.24, tint: 'white' }];
       const cups: [number, number, number, number][] = [[0.9, 0.34, 0.66, 0.36], [2.5, 0.36, 0.56, 0.32], [4.0, 0.33, 0.7, 0.3], [5.4, 0.3, 0.46, 0.26], [3.3, 0.2, 0.38, 0.2]];
       for (const [a, reach, up, wide] of cups) { const cu = Math.sin(a) * w * reach, cv = Math.cos(a) * w * reach; parts.push({ shape: 'drum', u: cu * 0.5, v: cv * 0.5, y: h * 0.3, w: w * 0.05, d: w * 0.05, h: h * (up - 0.3), tint: 'white' }, { shape: 'cup', u: cu, v: cv, y: h * up, w: w * wide, d: w * wide, h: h * 0.1, tint: 'water' }, box(cu * 0.75, cv * 0.75, h * up - 1.5, Math.abs(cu) * 0.5 + 2, Math.abs(cv) * 0.5 + 2, 1.5, 'white')); }
