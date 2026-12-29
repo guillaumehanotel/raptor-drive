@@ -1,0 +1,219 @@
+{
+ "version": 1,
+ "id": "la-grande-rigole",
+ "name": "La Grande Rigole",
+ "about": "Le pays descend du rempart du nord-est jusqu’à l’ancienne mer de l’ouest. Une seule rivière le tient : Les Balcons dans son canyon, La Corolle dans la cuvette qu’elle traverse, Port-à-Sec à son embouchure.",
+ "size": {"width": 36000, "height": 36000},
+ "seed": 19,
+ "relief": {
+  "levels": [
+      [1000,800,110,2400],
+      [-1500,300,106,2000],
+      [3200,2600,118,2200],
+      [600,-2800,122,1800],
+      [-1200,3800,124,2000],
+      [4600,-400,126,1800],
+      [0,7000,172,2600],
+      [4600,7400,186,2600],
+      [-4200,7200,168,2400],
+      [7000,2200,150,2400],
+      [7400,-2200,158,2200],
+      [-6800,-1500,74,1600],
+      [-7000,3200,84,2000],
+      [-7600,6800,98,2200],
+      [-7200,-4600,92,1800],
+      [0,-5600,188,2600],
+      [-5200,-6400,176,2600],
+      [6000,-5600,190,2600],
+      [0,-11000,196,5000],
+      [9000,-12000,204,5000],
+      [-9000,-13500,186,5000],
+      [12300,-4000,178,1800],
+      [13000,1000,204,3600],
+      [13600,7000,214,3600],
+      [15800,-3200,214,3000],
+      [10200,4200,176,2400],
+      [0,12000,214,3800],
+      [6200,13000,238,3800],
+      [-4200,13400,224,3200],
+      [2000,16500,250,3000],
+      [11500,12500,232,3600],
+      [-10500,13800,150,3600],
+      [-15000,15000,140,3600],
+      [-6800,10800,150,2400]
+  ],
+  "plateaus": [
+      {"id": "les-marches", "name": "Les Marches", "rise": 76, "jag": 240, "wall": 0.72, "points": [[-19500,-12100],[-14600,-11500],[-12300,-9800],[-10800,-8600],[-9800,-8200],[-7800,-6600],[-5600,-5600],[-3200,-5000],[-1200,-4700],[800,-4800],[3200,-4600],[5600,-4900],[8000,-5600],[10200,-6600],[12500,-6400],[15000,-7200],[19500,-7600],[19500,-19500],[-19500,-19500]]},
+      {"id": "hautes-rigoles", "name": "Le plateau des Hautes-Rigoles", "rise": 112, "jag": 260, "wall": 0.76, "points": [[-19500,-13400],[-14200,-12800],[-11600,-10900],[-9600,-9600],[-7200,-8200],[-5000,-7200],[-2600,-6600],[-800,-6300],[1400,-6400],[3600,-6200],[6000,-6500],[8400,-7200],[10600,-8300],[12800,-8000],[15200,-8800],[19500,-9200],[19500,-19500],[-19500,-19500]]},
+      {"id": "le-rempart", "name": "Le Rempart", "rise": 235, "jag": 150, "wall": 0.92, "points": [[-19500,-15800],[-13000,-15600],[-8000,-16100],[-3000,-15500],[2000,-15900],[7000,-15300],[12000,-15900],[19500,-15500],[19500,-19500],[-19500,-19500]]},
+      {"id": "plateau-de-fer", "name": "Le plateau de Fer", "rise": 58, "jag": 200, "wall": 0.6, "points": [[-7500,13500],[-5000,10500],[-2000,9600],[1500,9900],[4500,9200],[8000,10200],[11000,11500],[19500,12500],[19500,19500],[-7000,19500]]}
+  ],
+  "ridges": [
+      {"id": "le-seuil", "name": "Le Seuil", "half": 1100, "points": [[-5300,-4300,40],[-5050,-1700,54],[-4700,400,34],[-5000,2600,56],[-4600,5300,44]]},
+      {"id": "cretes-de-fer", "name": "Les crêtes de Fer", "half": 900, "points": [[-3000,15500,50],[500,14800,82],[4000,15600,60]]},
+      {"id": "cretes-de-l-est", "name": "Les crêtes de l’Est", "half": 1000, "points": [[9000,13500,70],[12500,14500,92],[15500,13800,60]]}
+  ],
+  "canyons": [
+      {"id": "grande-rigole", "name": "La Grande Rigole", "sheer": 1, "points": [[12500,-15200,345,30],[10500,-14000,320,42],[8600,-12800,292,90],[6800,-11400,264,70],[5000,-10200,238,60],[3200,-9450,216,62],[1600,-8700,200,60],[600,-7600,184,70],[300,-6400,166,90],[200,-5300,150,120]]},
+      {"id": "petite-rigole", "name": "La Petite Rigole", "sheer": 0.9, "points": [[-6500,-15300,332,20],[-4500,-13000,292,30],[-2000,-10800,252,35],[300,-9300,222,40],[1500,-8750,201,45]]},
+      {"id": "rigole-morte", "name": "La Rigole Morte", "sheer": 0.85, "points": [[9800,-8900,318,18],[7600,-9700,276,28],[5100,-10150,239,40]]},
+      {"id": "rigole-des-jardins", "name": "La Rigole des Jardins", "sheer": 0.08, "points": [[200,-5200,150,110],[300,-3900,129,80],[0,-2400,116,70],[-300,-900,107,70],[-900,300,103,70],[-2000,800,100,70],[-3400,600,97,60]]},
+      {"id": "le-goulet", "name": "Le Goulet", "sheer": 0.7, "points": [[-3400,600,97,60],[-4200,400,92,44],[-5400,0,80,44],[-6400,-500,68,60]]},
+      {"id": "le-delta", "name": "Le Delta", "sheer": 0.05, "points": [[-6400,-500,68,60],[-7600,-1200,55,120],[-8700,-1750,46,220]]}
+  ],
+  "mesas": [
+      {"id": "la-table", "name": "La Table", "x": 6300, "z": -1500, "r": 520, "h": 125, "tiers": 2, "long": 1.4, "turn": 0.4},
+      {"id": "jumelle-nord", "name": "Les Jumelles", "x": 2700, "z": 6300, "r": 260, "h": 96},
+      {"id": "jumelle-sud", "x": 3350, "z": 5900, "r": 200, "h": 80},
+      {"id": "ile-du-phare", "name": "L’île du Phare", "x": -12500, "z": -3000, "r": 380, "h": 66, "talus": 120},
+      {"id": "ile-aux-chevres", "name": "L’île aux Chèvres", "x": -11600, "z": 2700, "r": 520, "h": 52, "long": 1.5, "turn": 1.1, "talus": 140},
+      {"id": "soeur-1", "name": "Les Trois Sœurs", "x": -14500, "z": -6500, "r": 300, "h": 62, "talus": 100},
+      {"id": "soeur-2", "x": -15250, "z": -5800, "r": 220, "h": 46, "talus": 90},
+      {"id": "soeur-3", "x": -13900, "z": -5600, "r": 200, "h": 40, "talus": 80},
+      {"id": "le-clou", "name": "Le Clou", "x": 4700, "z": 14600, "r": 280, "h": 145},
+      {"id": "l-enclume", "name": "L’Enclume", "x": -1600, "z": 12600, "r": 600, "h": 92, "tiers": 2, "long": 1.3, "turn": 2.2},
+      {"id": "la-dent", "name": "La Dent", "x": 14500, "z": 1500, "r": 240, "h": 115},
+      {"id": "la-sentinelle", "name": "La Sentinelle", "x": 5200, "z": -7600, "r": 300, "h": 72},
+      {"id": "le-tabouret", "name": "Le Tabouret", "x": -6700, "z": 5200, "r": 340, "h": 70},
+      {"id": "la-borne", "name": "La Borne", "x": 9000, "z": 6800, "r": 230, "h": 84}
+  ],
+  "dunes": [
+      {"id": "mer-jaune-nord", "x": 12800, "z": -300, "r": 3600, "rise": 46, "lane": 190, "wind": 0.5},
+      {"id": "mer-jaune-sud", "x": 13800, "z": 5200, "r": 4300, "rise": 58, "lane": 210, "wind": 0.5},
+      {"id": "mer-jaune-ourlet", "x": 11200, "z": 8900, "r": 2700, "rise": 38, "lane": 170, "wind": 0.6},
+      {"id": "mer-jaune-tempete", "x": 16000, "z": -5200, "r": 3000, "rise": 52, "lane": 200, "wind": 0.5},
+      {"id": "dunes-rouges-coeur", "x": -10500, "z": 13800, "r": 4200, "rise": 80, "lane": 270, "wind": 2.2},
+      {"id": "dunes-rouges-ouest", "x": -14600, "z": 14900, "r": 3600, "rise": 70, "lane": 250, "wind": 2.2},
+      {"id": "dunes-rouges-est", "x": -7000, "z": 15600, "r": 2500, "rise": 58, "lane": 220, "wind": 2.3}
+  ],
+  "basins": [
+      {"id": "mer-du-sel", "name": "La mer du Sel", "kind": "sea", "level": 48, "floor": 4, "shore": 1500, "terraces": [48,38,28,18], "points": [[-19500,-11500],[-14500,-11000],[-12000,-9200],[-10400,-6800],[-9700,-4200],[-9300,-2600],[-8900,-1300],[-8500,100],[-9200,1900],[-10100,3900],[-9800,6400],[-10900,8900],[-13200,10900],[-15800,12100],[-19500,12600]]},
+      {"id": "le-miroir", "name": "Le Miroir", "kind": "pan", "level": 178, "floor": 176.5, "shore": 220, "points": [[13397,-4000],[13212,-3666],[12924,-3405],[12499,-3336],[12067,-3225],[11657,-3387],[11343,-3650],[11397,-4000],[11410,-4326],[11677,-4593],[12054,-4818],[12512,-4707],[12904,-4576],[13145,-4309]]},
+      {"id": "le-plat", "name": "Le Plat", "kind": "pan", "level": 121, "floor": 120, "shore": 160, "points": [[6150,4300],[6020,4614],[5662,4774],[5300,4960],[4864,4871],[4625,4595],[4510,4300],[4600,3994],[4842,3700],[5300,3720],[5684,3797],[6045,3975]]},
+      {"id": "la-poele", "name": "La Poêle", "kind": "pan", "level": 238, "floor": 236.5, "shore": 200, "points": [[8698,15600],[8546,15931],[8256,16198],[7857,16420],[7345,16412],[6920,16220],[6678,15923],[6498,15600],[6563,15237],[6884,14947],[7368,14860],[7835,14853],[8291,14969],[8660,15229]]}
+  ],
+  "rough": 5
+ },
+ "regions": [
+    {"id": "hautes-rigoles", "name": "Les Hautes-Rigoles", "desert": "arizona", "rough": 6, "about": "Plateaux de grès rouge, entaillés de canyons. L’eau est en bas.", "points": [[-19500,-19500],[19500,-19500],[19500,-7000],[15000,-6600],[12500,-5800],[10200,-6000],[8000,-5000],[5600,-4300],[3200,-4000],[800,-4200],[-1200,-4100],[-3200,-4400],[-5600,-5000],[-7800,-6000],[-9600,-7600],[-10800,-8200],[-12300,-9500],[-14600,-11250],[-19500,-11800]]},
+    {"id": "terres-de-midi", "name": "Les Terres de Midi", "desert": "mojave", "rough": 4, "about": "La cuvette et sa plaine : le pays habité, celui des jardins et des horloges.", "points": [[-9600,-7600],[-7800,-6000],[-5600,-5000],[-3200,-4400],[-1200,-4100],[800,-4200],[3200,-4000],[5600,-4300],[8000,-5000],[9200,-3200],[9000,400],[8600,4200],[7600,7600],[5200,8800],[1500,9400],[-2000,9100],[-5200,9800],[-8200,9000],[-9800,6400],[-10100,3900],[-9200,1900],[-8500,100],[-8900,-1300],[-9300,-2600],[-9700,-4200],[-10400,-6800]]},
+    {"id": "grand-sel", "name": "Le Grand Sel", "desert": "atacama", "rough": 1, "about": "Le fond de l’ancienne mer. Blanc, plat, et des coques posées dessus.", "points": [[-19500,-11500],[-14500,-11000],[-12000,-9200],[-10400,-6800],[-9700,-4200],[-9300,-2600],[-8900,-1300],[-8500,100],[-9200,1900],[-10100,3900],[-9800,6400],[-10900,8900],[-13200,10900],[-15800,12100],[-19500,12600]]},
+    {"id": "mer-jaune", "name": "La Mer Jaune", "desert": "sahara", "rough": 3, "about": "Les grandes dunes de l’est, jusqu’à la Tempête immobile.", "points": [[19500,-7000],[15000,-6600],[12500,-5800],[10200,-6000],[8000,-5000],[9200,-3200],[9000,400],[8600,4200],[7600,7600],[8600,10000],[11000,11200],[19500,12200]]},
+    {"id": "terres-de-fer", "name": "Les Terres de Fer", "desert": "outback", "rough": 7, "about": "Terre rouge, crêtes de minerai, mines qui tournent seules.", "points": [[-5200,9800],[-2000,9100],[1500,9400],[5200,8800],[7600,7600],[8600,10000],[11000,11200],[19500,12200],[19500,19500],[-5600,19500],[-6200,13000]]},
+    {"id": "dunes-rouges", "name": "Les Dunes Rouges", "desert": "namib", "rough": 3, "about": "Où personne ne va. Les dunes tombent dans la mer morte, et les arbres y sont noirs.", "points": [[-19500,12600],[-15800,12100],[-13200,10900],[-10900,8900],[-8200,9000],[-5200,9800],[-6200,13000],[-5600,19500],[-19500,19500]]}
+  ],
+ "water": {
+  "rivers": [
+      {"id": "grande-rigole", "name": "La Grande Rigole", "state": "trickle", "deep": 3, "about": "La rivière du pays. Elle coulait toute l’année ; il en reste un filet au fond du canyon, que le barrage ne retient plus.", "points": [[12500,-15200],[10500,-14000],[8600,-12800],[6800,-11400],[5000,-10200],[3200,-9450],[1600,-8700],[600,-7600],[300,-6400],[200,-5300],[300,-3900],[0,-2400],[-300,-900],[-900,300],[-2000,800],[-3400,600],[-4200,400],[-5400,0],[-6400,-500],[-7600,-1200],[-8700,-1750]]},
+      {"id": "petite-rigole", "name": "La Petite Rigole", "state": "dry", "points": [[-6500,-15300],[-4500,-13000],[-2000,-10800],[300,-9300],[1500,-8750]], "about": "Affluent de l’ouest, à sec depuis que ses sources ont été captées pour l’aqueduc."},
+      {"id": "rigole-morte", "name": "La Rigole Morte", "state": "dry", "points": [[9800,-8900],[7600,-9700],[5100,-10150]], "about": "Morte bien avant la Coupure : c’est elle qui a donné l’idée du barrage."},
+      {"id": "le-trop-plein", "name": "Le Trop-Plein", "state": "dry", "points": [[1000,800],[300,500],[-900,300]], "about": "Ce que La Corolle rendait à la rivière."},
+      {"id": "oued-du-fer", "name": "L’oued du Fer", "state": "dry", "points": [[2000,14500],[1300,11500],[400,8600],[-900,6000],[-2300,3200],[-2300,1400],[-2000,800]], "about": "Ne coulait qu’aux orages. Rouge, comme tout ce qui vient du sud."}
+  ],
+  "springs": [
+      {"id": "les-sources", "name": "Les Sources", "x": 12500, "z": -15200, "state": "trickle", "about": "Au pied du Rempart, là où la pluie de la plaine du nord ressort."},
+      {"id": "source-des-pommes", "name": "La source des Pommes", "x": -3100, "z": -4700, "state": "trickle", "about": "Un suintement au pied des Marches : assez pour un verger."},
+      {"id": "oeil-du-miroir", "name": "L’Œil du Miroir", "x": 12300, "z": -4000, "state": "dry", "about": "Le bout du réseau. Le premier robinet à s’être tu."},
+      {"id": "puits-de-bis", "name": "Le puits de Bis", "x": 13300, "z": 2500, "state": "dry", "about": "Sous la première Bis. La seconde en a les plans."}
+  ],
+  "aquifers": [
+      {"id": "nappe-de-la-cuvette", "name": "La nappe de la Cuvette", "about": "L’eau des plateaux, descendue sous le grès, remonte ici d’elle-même. C’est pour elle que La Corolle est là.", "points": [[5583,1200],[5003,2559],[4206,3765],[2792,4418],[1336,4738],[-225,5168],[-1749,4649],[-3144,3863],[-3802,2558],[-3617,1200],[-3642,-109],[-2842,-1249],[-1808,-2337],[-262,-2944],[1372,-2514],[2851,-2106],[3904,-1150],[4844,-109]]},
+      {"id": "nappe-fossile", "name": "La nappe fossile", "about": "Sous la Mer Jaune, une eau qui ne se renouvelle pas. Bis en vivait.", "points": [[16724,2600],[16400,4471],[15415,5728],[14411,6726],[13200,7710],[11851,7199],[10614,6251],[10386,4246],[9924,2600],[10117,797],[10607,-1060],[11808,-2143],[13200,-1890],[14453,-1670],[15422,-537],[16668,572]]},
+      {"id": "reserve-profonde", "name": "La réserve profonde", "about": "Sous les Dunes Rouges. Le Porte-Greffe y a envoyé sa plus longue racine ; c’est par là qu’il est tombé malade.", "points": [[-7008,13800],[-7426,14830],[-8398,15570],[-9248,16562],[-10800,16693],[-12368,16589],[-13296,15639],[-14057,14794],[-14608,13800],[-14447,12687],[-13772,11610],[-12156,11388],[-10800,11093],[-9460,11415],[-7922,11679],[-7036,12651]]}
+  ]
+ },
+ "network": {
+  "conduits": [
+      {"id": "grand-aqueduc", "name": "Le Grand Aqueduc", "kind": "aqueduct", "state": "dry", "about": "Deux cents ans. Du barrage aux Balcons, puis tout droit sur le plateau, en cascade sur les Marches, et jusqu’à l’anneau de La Corolle.", "points": [[6700,-11150],[5200,-9950],[3550,-9150],[3200,-8200],[2850,-6900],[2500,-5700],[2200,-4400],[1700,-2800],[1250,-1300],[1050,-150]]},
+      {"id": "racine-du-nord", "name": "La racine du Nord", "kind": "root", "state": "dry", "points": [[1000,800],[900,-1500],[600,-3600],[250,-5300],[600,-7600],[3200,-9450]], "about": "Remonte la Rigole jusqu’aux Balcons."},
+      {"id": "racine-de-l-ouest", "name": "La racine de l’Ouest", "kind": "root", "state": "dry", "points": [[1000,800],[-900,500],[-3400,700],[-5400,100],[-7600,-1100],[-8700,-1800]], "about": "Par le Goulet jusqu’à Port-à-Sec."},
+      {"id": "racine-de-l-est", "name": "La racine de l’Est", "kind": "root", "state": "dry", "points": [[1000,800],[3200,500],[5600,-300],[8800,-2300],[11000,-4100],[12100,-4900]], "about": "Le long de la Grande Route, jusque chez Pete. La plus longue vers l’est, la première à sec."},
+      {"id": "racine-du-sud", "name": "La racine du Sud", "kind": "root", "state": "dry", "points": [[1000,800],[600,3200],[1000,7000],[1200,10300],[4200,12300]], "about": "Vers Poste 9 et les mines."},
+      {"id": "racine-noire", "name": "La racine noire", "kind": "root", "state": "broken", "points": [[1000,800],[-1800,3400],[-4600,6600],[-7600,9600],[-10800,13600]], "about": "Celle des Dunes Rouges. Elle a trouvé la réserve profonde, et quelque chose d’autre."},
+      {"id": "chenal-de-poursuite", "name": "Le chenal de poursuite", "kind": "canal", "state": "dry", "points": [[-9500,-1950],[-11200,-2500],[-13400,-3200]], "about": "Dragué trois fois plus loin pour rattraper la mer. Les dragues y sont encore."},
+      {"id": "canal-des-jardins", "name": "Le canal des Jardins", "kind": "canal", "state": "dry", "points": [[1000,800],[200,2400],[-600,3600],[-2000,3200]], "about": "Arrosait la plaine du sud jusqu’à Arrose-Toi."}
+  ],
+  "works": [
+      {"id": "collecteur", "name": "Le Collecteur", "kind": "collector", "x": 1000, "z": 800, "about": "Le pied du Grand Porte-Greffe : tout part d’ici."},
+      {"id": "barrage", "name": "Le Barrage", "kind": "dam", "x": 6800, "z": -11400, "about": "Ferme la Grande Rigole. Le lac est vide ; les lignes de l’eau sont restées sur les parois."},
+      {"id": "repartiteur-des-balcons", "name": "Le Répartiteur", "kind": "gate", "x": 3550, "z": -9150, "about": "Sur la rive du Soir : l’aqueduc y laisse la part des Balcons."},
+      {"id": "pompe-des-trois-gouttes", "name": "La pompe des Trois-Gouttes", "kind": "pump", "x": 8800, "z": -2400, "about": "Celle que Pete remet en route."},
+      {"id": "bassin-de-la-vigie", "name": "Le bassin de la Vigie", "kind": "tower", "x": 2850, "z": -6900, "about": "En haut des Marches : l’eau y prenait son élan avant la cascade."},
+      {"id": "ecluse-du-goulet", "name": "L’écluse du Goulet", "kind": "gate", "x": -4600, "z": 350, "about": "Réglait ce que la Cuvette rendait à la mer."},
+      {"id": "puits-de-poste-9", "name": "Le puits de Poste 9", "kind": "well", "x": 1250, "z": 10350, "about": "Automatique. Il réclame l’appoint."},
+      {"id": "depot", "name": "Le Dépôt", "kind": "depot", "x": 300, "z": 1750, "about": "La gare de La Corolle : le courrier, le minerai, l’imprimante de Mireille."}
+  ]
+ },
+ "blight": [
+    {"id": "dunes-rouges", "name": "Le cœur noir", "strength": 1, "about": "Là où la racine noire est descendue. Les arbres y sont noirs.", "points": [[-7384,13800],[-8052,14815],[-8925,15602],[-10232,15708],[-11511,16188],[-12754,15679],[-13742,14886],[-13384,13800],[-13457,12819],[-12666,12006],[-11567,11223],[-10176,11703],[-9013,12082],[-8336,12890]]},
+    {"id": "le-miroir", "name": "Le Miroir", "strength": 0.5, "about": "Le bout du réseau : touché le premier, il y a onze ans.", "points": [[14077,-4000],[13798,-3339],[13025,-3040],[12300,-2595],[11382,-2784],[10918,-3390],[10677,-4000],[10853,-4639],[11325,-5292],[12300,-5195],[13082,-5036],[13863,-4690]]},
+    {"id": "les-marches", "name": "Le pied des Marches", "strength": 0.35, "about": "Le long de la racine du Nord, autour de la Porte.", "points": [[1896,-4600],[1552,-4201],[1171,-3799],[400,-3663],[-404,-3764],[-714,-4214],[-1104,-4600],[-1046,-5101],[-329,-5358],[400,-5463],[1096,-5323],[1884,-5114]]},
+    {"id": "les-vases", "name": "Les Vases", "strength": 0.4, "about": "Sous Port-à-Sec, dans le fond de l’ancien bassin.", "points": [[-8815,-1900],[-9008,-1589],[-9206,-1234],[-9700,-1148],[-10099,-1362],[-10472,-1553],[-10615,-1900],[-10567,-2289],[-10106,-2447],[-9700,-2548],[-9199,-2575],[-8913,-2253]]}
+  ],
+ "places": [
+    {"id": "corolle", "name": "La Corolle", "kind": "capital", "x": 1000, "z": 800, "radius": 1150, "about": "La ville-fleur, dans sa cuvette, autour du Collecteur.", "role": "Au point où la nappe remonte d’elle-même, à deux pas de la rivière : le seul endroit du pays où l’eau venait toute seule.", "plan": "corolle", "state": "blockout"},
+    {"id": "balcons", "name": "Les Balcons", "kind": "city", "x": 3200, "z": -9450, "radius": 650, "about": "La ville verticale, des deux côtés du canyon.", "role": "Bâtie il y a deux cents ans par ceux qui ont construit l’aqueduc, là où le canyon est assez étroit pour un pont.", "plan": "balcons", "state": "blockout"},
+    {"id": "port-a-sec", "name": "Port-à-Sec", "kind": "city", "x": -8900, "z": -1750, "radius": 850, "about": "Le port sans mer : quatre lignes de quais qui descendent derrière elle.", "role": "À l’embouchure de la Grande Rigole : la rivière apportait les barges, la mer emportait le sel et le minerai.", "plan": "port", "state": "blockout"},
+    {"id": "garage-de-pete", "name": "Le garage de Pete", "kind": "home", "x": 12100, "z": -5000, "radius": 120, "about": "Au bord du Miroir, au bout de la Grande Route.", "role": "Dernier relais du réseau. C’est ici que l’eau s’est arrêtée d’abord.", "flat": 160},
+    {"id": "midi-moins-cinq", "name": "Midi-Moins-Cinq", "kind": "town", "x": 4600, "z": -350, "radius": 260, "about": "L’horloge s’est arrêtée, personne n’ose ouvrir avant midi.", "role": "Bourg-marché de la cuvette, première étape de la Grande Route vers l’est.", "flat": 320},
+    {"id": "contre-pente", "name": "Contre-Pente", "kind": "town", "x": 2350, "z": -5650, "radius": 220, "about": "Construite à l’envers du canal, par erreur de plan.", "role": "Bourg des fontainiers, sur la première Marche, du mauvais côté de l’aqueduc.", "flat": 260},
+    {"id": "bis", "name": "Bis", "kind": "town", "x": 13200, "z": 2600, "radius": 260, "about": "Refaite à l’identique à côté de l’ancienne, ensevelie.", "role": "Oasis de la nappe fossile : la seule eau de la Mer Jaune.", "flat": 300},
+    {"id": "tribord", "name": "Tribord", "kind": "town", "x": -12700, "z": 1100, "radius": 200, "about": "Un village à bord d’un ferry couché sur le fond.", "role": "Le ferry faisait la traversée. Il s’est posé là où la mer l’a laissé.", "flat": 240},
+    {"id": "la-souche", "name": "La Souche", "kind": "town", "x": -10800, "z": 13600, "radius": 220, "about": "Des maisons dans un arbre mort qui ne l’est pas tout à fait.", "role": "Le bout de la racine noire.", "flat": 240},
+    {"id": "poste-9", "name": "Poste 9", "kind": "town", "x": 1200, "z": 10300, "radius": 240, "about": "Une ville née autour d’un péage automatique.", "role": "Le péage de la route du Fer, au pied du plateau : tout le minerai passait là.", "flat": 280},
+    {"id": "trois-gouttes", "name": "Les Trois-Gouttes", "kind": "village", "x": 8800, "z": -2400, "radius": 160, "about": "Une pompe, un boulanger, une affiche « Deux heures ».", "role": "Relais d’eau de la Grande Route.", "flat": 200},
+    {"id": "pneu-creve", "name": "Pneu-Crevé", "kind": "relay", "x": 11000, "z": -4150, "radius": 90, "about": "Le garage du Pneu, premier arrêt sous chez Pete.", "role": "Relais mécanique.", "flat": 120},
+    {"id": "arrose-toi", "name": "Arrose-Toi", "kind": "village", "x": -500, "z": 3650, "radius": 170, "about": "Au bout du canal des Jardins.", "role": "Village maraîcher de la plaine du sud.", "flat": 220},
+    {"id": "village-des-pommes", "name": "Le village des Pommes", "kind": "village", "x": -3200, "z": -3900, "radius": 170, "about": "Un verger, des conversations, une tarte à livrer.", "role": "Sous la source du pied des Marches.", "flat": 220},
+    {"id": "la-porte", "name": "La Porte", "kind": "village", "x": 330, "z": -4850, "radius": 130, "about": "Là où la Rigole sort du canyon.", "role": "Octroi et écluse : l’entrée basse des Hautes-Rigoles.", "flat": 160},
+    {"id": "le-barrage", "name": "Le Barrage", "kind": "works", "x": 6800, "z": -11400, "radius": 200, "about": "Le mur, le lac vide derrière.", "role": "Cité des gardiens du barrage."},
+    {"id": "les-echelles", "name": "Les Échelles", "kind": "landmark", "x": 5200, "z": -15250, "radius": 150, "about": "Au pied du Rempart : des échelles trop hautes, et la lumière de la plaine du nord par-dessus.", "role": "Le bord nord du monde.", "flat": 180},
+    {"id": "le-goulet", "name": "Le Goulet", "kind": "village", "x": -4600, "z": 380, "radius": 130, "about": "Un village dans la gorge, entre la Cuvette et la mer.", "role": "Éclusiers et aiguilleurs : la rivière, la voie ferrée et la piste y passent ensemble."},
+    {"id": "les-salines", "name": "Les Salines", "kind": "village", "x": -9550, "z": 4300, "radius": 180, "about": "Des carreaux de sel, des tas blancs, des wagonnets.", "role": "Récoltait le sel de la mer ; aujourd’hui, il n’y a qu’à se baisser.", "flat": 220},
+    {"id": "le-phare", "name": "Le Phare", "kind": "landmark", "x": -12500, "z": -3000, "radius": 120, "about": "Une île devenue colline, un phare au sommet, un embarcadère au pied.", "role": "Marquait l’entrée du port."},
+    {"id": "la-digue", "name": "La Digue", "kind": "ruin", "x": -14200, "z": -1200, "radius": 200, "about": "La digue de la dernière chance, en travers du fond.", "role": "Devait retenir un dernier bassin devant le port.", "flat": 0},
+    {"id": "l-ombre-payante", "name": "L’Ombre Payante", "kind": "relay", "x": -12000, "z": 6400, "radius": 90, "about": "Un auvent au milieu du sel. L’ombre se paie à l’heure.", "role": "Seul arrêt de la Traversée.", "flat": 120},
+    {"id": "mine-4", "name": "La Mine 4", "kind": "works", "x": 4200, "z": 12300, "radius": 260, "about": "Une fosse en gradins, des machines qui tournent seules.", "role": "Tête de ligne de la voie du Fer.", "flat": 300},
+    {"id": "la-douane", "name": "La Douane", "kind": "landmark", "x": 1500, "z": 16400, "radius": 140, "about": "Un poste-frontière automatique. La barrière demande un formulaire.", "role": "Le bord sud du monde.", "flat": 170},
+    {"id": "cimetiere-des-locomotives", "name": "Le cimetière des locomotives", "kind": "wreck", "x": -6850, "z": -480, "radius": 200, "about": "Trente machines en file sur une voie de garage.", "role": "Elles attendaient un minerai qui n’est plus venu.", "flat": 240},
+    {"id": "la-vigie", "name": "La Vigie", "kind": "view", "x": 2850, "z": -6950, "radius": 60, "about": "En haut des Marches : toute la Cuvette d’un coup.", "sees": ["corolle", "la-table", "le-seuil"]},
+    {"id": "col-du-seuil", "name": "Le col du Seuil", "kind": "view", "x": -5050, "z": -1750, "radius": 60, "about": "D’un côté la Cuvette, de l’autre la mer morte.", "sees": ["corolle", "port-a-sec", "le-phare"]},
+    {"id": "balcon-du-nord", "name": "Le Balcon du Nord", "kind": "view", "x": -7500, "z": -9050, "radius": 60, "about": "Du haut des falaises, la mer du Sel entière.", "sees": ["port-a-sec", "le-phare", "tribord"]},
+    {"id": "haut-de-la-table", "name": "Le haut de la Table", "kind": "secret", "x": 6300, "z": -1500, "radius": 60, "about": "On n’y monte pas par hasard.", "sees": ["corolle", "garage-de-pete", "bis"]},
+    {"id": "le-pont-coupe", "name": "Le pont coupé", "kind": "ruin", "x": -1000, "z": -10150, "radius": 120, "about": "Le vieux pont de la Petite Rigole : il lui manque le milieu.", "role": "Ancienne route de la Corniche."}
+  ],
+ "roads": [
+    {"id": "grande-route-ouest", "name": "La Grande Route (ouest)", "kind": "main", "state": "kept", "about": "De la mer à la capitale par le col du Seuil.", "beats": ["Les quais hauts de Port-à-Sec dans le rétroviseur", "La plaine du delta, le cimetière des locomotives à droite", "La montée du Seuil", "Le col : la Cuvette entière, La Corolle au fond", "La descente en longues courbes", "Les jardins, la porte de l’Ouest"], "points": [[-7900,-1500],[-7000,-1250],[-6250,-1500],[-5650,-1850],[-5050,-1750],[-4300,-1100],[-3300,-300],[-2200,350],[-1100,650],[-150,700]]},
+    {"id": "grande-route-est", "name": "La Grande Route (est)", "kind": "main", "state": "kept", "about": "De la capitale au garage de Pete : la route de la première livraison.", "beats": ["La porte de l’Est", "Midi-Moins-Cinq et son horloge", "La Table grandit à gauche", "Les Trois-Gouttes", "La plaine se vide, le sable gagne", "Pneu-Crevé", "Le Miroir, le garage"], "points": [[2150,650],[3200,350],[4600,-250],[5600,-450],[6700,-650],[7700,-1400],[8800,-2350],[9900,-3250],[11000,-4100],[11700,-4650],[12100,-4950]]},
+    {"id": "route-de-l-aqueduc", "name": "La route de l’Aqueduc", "kind": "main", "state": "kept", "about": "La montée aux Balcons par le haut : on suit les arches, on grimpe les deux Marches en lacets.", "beats": ["La porte du Nord, le bassin de décantation", "Les arches à droite, de plus en plus hautes", "Le pied des Marches", "Premiers lacets, Contre-Pente sur son replat", "Seconds lacets", "La Vigie : on se retourne", "Le plateau, tout droit", "Le bord du canyon : la ville est dessous"], "points": [[1100,-350],[1300,-1500],[1750,-2800],[2200,-3900],[2500,-4500],[3000,-4750],[2650,-5000],[3150,-5150],[2800,-5450],[2350,-5650],[2300,-5950],[2850,-6150],[2350,-6400],[2950,-6550],[2450,-6800],[2900,-7050],[3150,-7700],[3350,-8450],[3290,-9240]]},
+    {"id": "le-grand-pont", "name": "Le Grand Pont", "kind": "main", "state": "kept", "about": "D’une rive à l’autre des Balcons, tout en haut : la route, l’aqueduc et une rue de maisons sur les mêmes arches.", "spans": [{"kind": "bridge", "name": "Le Grand Pont", "from": [3272,-9282], "to": [3128,-9618]}], "points": [[3290,-9240],[3200,-9450],[3110,-9660]]},
+    {"id": "le-grand-tour", "name": "Le Grand Tour", "kind": "road", "state": "kept", "about": "Le boulevard qui fait le tour de La Corolle, d’une porte à l’autre.", "points": [[-150,700],[-80,1250],[260,1700],[900,1950],[1500,1840],[1950,1450],[2150,650],[1960,130],[1560,-210],[1100,-350],[520,-250],[80,150],[-150,700]]},
+    {"id": "grand-rue-des-quais", "name": "La Grand-Rue des Quais", "kind": "road", "state": "kept", "about": "Descend les quatre lignes de quais, de la porte de terre à la dernière cale.", "points": [[-7900,-1500],[-8500,-1620],[-9100,-1720],[-9650,-1700]]},
+    {"id": "rue-du-rivage", "name": "La rue du Rivage", "kind": "road", "state": "kept", "about": "Le long de l’ancien bord de mer, d’un bout de la ville à l’autre.", "points": [[-8650,-900],[-8480,-1250],[-8500,-1620],[-8560,-2050],[-8600,-2450]]},
+    {"id": "piste-de-la-rigole-morte", "name": "La piste de la Rigole Morte", "kind": "track", "state": "buried", "about": "La seule descente au fond du canyon pour une voiture, depuis le plateau : par le ravin de l’est.", "points": [[3350,-8450],[5200,-8650],[7600,-8600],[9500,-8600],[9950,-8850],[9000,-9200],[7600,-9700],[6200,-9980],[5000,-10170]]},
+    {"id": "route-du-fond", "name": "La route du Fond", "kind": "road", "state": "worn", "about": "L’arrivée aux Balcons par le bas : dans le lit de la Rigole, entre les parois.", "beats": ["On quitte l’aqueduc", "La Porte : les parois se referment", "Le canyon, large d’abord", "Le confluent de la Petite Rigole", "Les parois montent, le pont apparaît tout en haut", "Le quai du Fond"], "points": [[1750,-2800],[950,-3900],[400,-4800],[270,-5300],[350,-6400],[650,-7570],[1630,-8660],[2500,-9120],[3017,-9369]]},
+    {"id": "piste-du-lac-vide", "name": "La piste du Lac vide", "kind": "track", "state": "worn", "about": "Des Balcons au pied du barrage, par le fond.", "points": [[3017,-9369],[3200,-9450],[3900,-9750],[5000,-10170],[6000,-10850],[6650,-11280]]},
+    {"id": "la-corniche", "name": "La Corniche", "kind": "road", "state": "worn", "about": "Des Balcons à Port-à-Sec par le plateau et les falaises de la mer.", "beats": ["La rive du Matin, le plateau", "Le pont de la Petite Rigole", "Le plateau de l’ouest, droit et vide", "Le Balcon du Nord : la mer du Sel", "Les lacets des falaises", "L’ancien rivage, les anciennes plages", "Les quais hauts"], "spans": [{"kind": "bridge", "name": "Le pont de la Petite Rigole", "from": [-150,-10150], "to": [-650,-9900]}], "points": [[3110,-9660],[2700,-10050],[1900,-10350],[700,-10450],[-150,-10150],[-650,-9900],[-1600,-9700],[-3200,-9650],[-5200,-9450],[-6600,-9350],[-7500,-9050],[-7950,-8900],[-7700,-8550],[-8200,-8480],[-7980,-8150],[-8500,-8080],[-8620,-7700],[-8950,-7480],[-8700,-7150],[-9180,-7120],[-8980,-6780],[-9380,-6650],[-9350,-5700],[-9250,-4300],[-8950,-3100],[-8600,-2450]]},
+    {"id": "traversee-du-sel", "name": "La Traversée du Sel", "kind": "track", "state": "kept", "about": "Tout droit sur le fond de la mer, de Port-à-Sec aux Dunes Rouges.", "beats": ["La dernière cale, le sol devient blanc", "Plus rien : la ligne droite", "Tribord, le ferry couché", "L’Ombre Payante", "La rive du sud, le sable rouge"], "points": [[-9650,-1700],[-10600,-900],[-12650,1050],[-12350,4000],[-12000,6350],[-11600,9200],[-10900,11800],[-10800,13400]]},
+    {"id": "piste-du-phare", "name": "La piste du Phare", "kind": "track", "state": "worn", "points": [[-10600,-900],[-11500,-2000],[-12250,-2750]]},
+    {"id": "piste-de-la-digue", "name": "La piste de la Digue", "kind": "track", "state": "buried", "points": [[-12650,1050],[-13500,-100],[-14150,-1150]]},
+    {"id": "route-du-fer", "name": "La route du Fer", "kind": "road", "state": "kept", "about": "De la capitale aux mines et à la Douane.", "beats": ["La porte du Sud, la gare", "Les jardins, Arrose-Toi", "La plaine monte, les Jumelles à gauche", "La terre devient rouge", "Poste 9 : le péage", "Le plateau de Fer", "La Douane"], "points": [[900,1950],[550,2900],[-250,3600],[200,5200],[850,7000],[1100,8600],[1200,10250],[1600,11800],[1500,14000],[1500,16300]]},
+    {"id": "route-des-mines", "name": "La route des Mines", "kind": "road", "state": "worn", "points": [[1600,11800],[3000,12450],[4200,12300]]},
+    {"id": "piste-des-sables", "name": "La piste des Sables", "kind": "track", "state": "buried", "about": "Des Trois-Gouttes aux mines par le bord de la Mer Jaune.", "points": [[8800,-2350],[9250,-800],[9800,1500],[10300,3900],[10300,6500],[9500,9200],[8200,11200],[6000,12350],[4200,12300]]},
+    {"id": "piste-de-bis", "name": "La piste de Bis", "kind": "track", "state": "buried", "points": [[9800,1500],[11500,2250],[13200,2600]]},
+    {"id": "piste-du-littoral", "name": "La piste du Littoral", "kind": "track", "state": "worn", "about": "Le long de l’ancien rivage, de Port-à-Sec aux Dunes Rouges.", "points": [[-8650,-900],[-8350,500],[-9000,2200],[-9550,4200],[-9450,6300],[-10300,8500],[-11600,9200]]},
+    {"id": "piste-de-la-frange", "name": "La piste de la Frange", "kind": "track", "state": "buried", "about": "Entre les Dunes Rouges et les Terres de Fer, jusqu’à Poste 9.", "points": [[-9450,6300],[-7500,8200],[-5000,9500],[-2500,10350],[1200,10250]]},
+    {"id": "piste-du-lit", "name": "La piste du Lit", "kind": "track", "state": "worn", "about": "La route basse vers la mer : dans le lit de la Rigole, par le Goulet.", "points": [[-150,700],[-900,300],[-2000,800],[-3400,600],[-4200,400],[-5400,0],[-6400,-500],[-7400,-1080],[-7900,-1500]]},
+    {"id": "piste-des-pommes", "name": "La piste des Pommes", "kind": "track", "state": "worn", "about": "De la Grande Route au plateau de l’ouest par le verger.", "points": [[-3300,-300],[-3250,-2000],[-3200,-3850],[-3500,-4600],[-3050,-5050],[-3450,-5400],[-3000,-5750],[-3300,-6250],[-2800,-6500],[-3200,-6900],[-2900,-7400],[-3000,-8600],[-3200,-9650]]},
+    {"id": "piste-des-sources", "name": "La piste des Sources", "kind": "track", "state": "worn", "about": "Du plateau au pied du Rempart.", "points": [[3110,-9660],[3500,-10300],[4300,-11400],[5000,-13400],[5200,-15150]]},
+    {"id": "piste-du-barrage", "name": "La piste du Barrage", "kind": "track", "state": "worn", "points": [[4300,-11400],[5600,-11500],[6500,-11750]]},
+    {"id": "voie-du-fer", "name": "La voie du Fer", "kind": "rail", "state": "worn", "about": "Le minerai descendait des mines à la mer, par la capitale et le Goulet.", "points": [[4200,12350],[3200,11000],[2300,9500],[2000,7500],[1450,5000],[700,3000],[300,1750],[-800,1250],[-2000,1050],[-3400,780],[-4200,430],[-5400,30],[-6400,-470],[-7300,-900],[-8150,-1400]]}
+  ],
+ "limits": [
+    {"id": "le-rempart", "name": "Le Rempart", "kind": "rampart", "about": "Une falaise de deux cent trente mètres. On voit la lumière de la plaine du nord par-dessus.", "points": [[-18000,-15700],[-13000,-15500],[-8000,-16000],[-3000,-15400],[2000,-15800],[7000,-15200],[12000,-15800],[18000,-15400]]},
+    {"id": "le-grand-rien", "name": "Le Grand Rien", "kind": "sink", "about": "Le sel s’amollit, le sol s’enfonce. Les traces de pneus s’arrêtent.", "points": [[-16600,-11200],[-16900,-4000],[-16700,3000],[-16900,12200]]},
+    {"id": "la-tempete-immobile", "name": "La Tempête immobile", "kind": "storm", "about": "Un mur de sable qui ne bouge pas, et qui ne laisse pas passer.", "points": [[16600,-7400],[16900,-1000],[16700,6000],[16500,12300]]},
+    {"id": "la-frontiere", "name": "La frontière du Sud", "kind": "customs", "about": "Un grillage, une barrière, un automate. Il manque toujours un tampon.", "points": [[-5600,16700],[1500,16500],[9000,16800],[18000,16500]]},
+    {"id": "le-coeur-noir", "name": "Les racines noires", "kind": "roots", "about": "Au-delà de la Souche, les racines ferment les dunes.", "points": [[-18000,16600],[-13000,16900],[-8500,16700],[-5600,16700]]}
+  ]
+}

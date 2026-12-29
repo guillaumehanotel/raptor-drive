@@ -1,0 +1,128 @@
+{
+ "version": 1,
+ "id": "le-bassin",
+ "name": "Le Bassin",
+ "about": "La mer morte occupe le centre. Les villes se tiennent sur ses anciennes rives et se regardent par-dessus le sel ; une corniche en fait le tour, des pistes la traversent tout droit.",
+ "size": {"width": 36000, "height": 36000},
+ "seed": 29,
+ "relief": {
+  "levels": [
+      [-1000,600,30,6000],
+      [-1000,-7600,108,2600],
+      [4000,-6501,118,2600],
+      [7660,-3500,118,2600],
+      [9000,600,118,2600],
+      [7660,4700,118,2600],
+      [4000,7701,108,2600],
+      [-1000,8800,108,2600],
+      [-6000,7701,108,2600],
+      [-9660,4700,108,2600],
+      [-11000,600,108,2600],
+      [-9660,-3500,108,2600],
+      [-6000,-6501,108,2600],
+      [-1000,-12300,190,3600],
+      [9394,-8522,190,3600],
+      [13700,600,190,3600],
+      [9394,9722,190,3600],
+      [-1000,13500,215,3600],
+      [-11394,9722,215,3600],
+      [-15700,600,190,3600],
+      [-11394,-8522,190,3600],
+      [11000,-1500,150,2400]
+  ],
+  "plateaus": [
+      {"id": "hautes-rigoles", "name": "Le plateau des Hautes-Rigoles", "rise": 165, "jag": 260, "wall": 0.76, "points": [[-19500,-9800],[-13000,-9200],[-7000,-8400],[-2500,-8000],[1500,-8100],[6000,-8600],[11000,-9000],[19500,-9400],[19500,-19500],[-19500,-19500]]},
+      {"id": "le-rempart", "name": "Le Rempart", "rise": 235, "jag": 150, "wall": 0.92, "points": [[-19500,-15800],[-8000,-16100],[2000,-15700],[12000,-15900],[19500,-15500],[19500,-19500],[-19500,-19500]]},
+      {"id": "plateau-de-fer", "name": "Le plateau de Fer", "rise": 60, "jag": 200, "wall": 0.6, "points": [[-6000,11200],[-1000,10400],[4000,10600],[9000,11400],[19500,12500],[19500,19500],[-7000,19500]]}
+  ],
+  "ridges": [],
+  "canyons": [
+      {"id": "grande-rigole", "name": "La Grande Rigole", "sheer": 1, "points": [[1500,-15400,345,30],[200,-13800,310,45],[-700,-12200,276,60],[-900,-10800,246,62],[-700,-9400,214,70],[-600,-8100,180,110]]},
+      {"id": "le-delta", "name": "Le Delta", "sheer": 0.06, "points": [[-600,-8100,180,110],[-800,-7000,120,100],[-900,-6100,66,160],[-950,-5500,58,240]]}
+  ],
+  "mesas": [
+      {"id": "ile-du-phare", "name": "L’île du Phare", "x": -1200, "z": 300, "r": 480, "h": 90, "talus": 160},
+      {"id": "ile-aux-chevres", "name": "L’île aux Chèvres", "x": 2800, "z": 2600, "r": 420, "h": 50, "talus": 120},
+      {"id": "les-soeurs", "name": "Les Sœurs", "x": -5200, "z": -1800, "r": 300, "h": 60, "talus": 100},
+      {"id": "la-table", "name": "La Table", "x": 11800, "z": 2800, "r": 520, "h": 120, "tiers": 2},
+      {"id": "le-clou", "name": "Le Clou", "x": 3500, "z": 14200, "r": 280, "h": 140},
+      {"id": "la-dent", "name": "La Dent", "x": 15000, "z": -4500, "r": 240, "h": 110}
+  ],
+  "dunes": [
+      {"id": "mer-jaune", "x": 14500, "z": 1500, "r": 4200, "rise": 55, "lane": 200, "wind": 0.5},
+      {"id": "mer-jaune-sud", "x": 13500, "z": 7500, "r": 3600, "rise": 50, "lane": 200, "wind": 0.5},
+      {"id": "dunes-rouges", "x": -12500, "z": 3500, "r": 4400, "rise": 80, "lane": 270, "wind": 2.2},
+      {"id": "dunes-rouges-sud", "x": -11500, "z": 9800, "r": 3600, "rise": 70, "lane": 250, "wind": 2.2}
+  ],
+  "basins": [
+      {"id": "mer-du-sel", "name": "La mer du Sel", "kind": "sea", "level": 60, "floor": 6, "shore": 1600, "terraces": [60,48,36,24], "points": [[7387,600],[6912,2413],[5916,4069],[4017,5119],[2223,6108],[202,7123],[-2201,7121],[-4498,6578],[-6661,5699],[-7801,4011],[-8295,2272],[-9013,600],[-8823,-1193],[-7880,-2851],[-6723,-4555],[-4590,-5536],[-2132,-5546],[133,-5549],[2315,-5065],[4078,-3974],[5996,-2909],[7440,-1334]]},
+      {"id": "le-miroir", "name": "Le Miroir", "kind": "pan", "level": 196, "floor": 194.5, "shore": 200, "points": [[15787,-2600],[15590,-2245],[15225,-2027],[14800,-1914],[14339,-1979],[13959,-2222],[13987,-2600],[14031,-2945],[14325,-3240],[14800,-3314],[15239,-3191],[15517,-2922]]}
+  ],
+  "rough": 5
+ },
+ "regions": [
+    {"id": "grand-sel", "name": "Le Grand Sel", "desert": "atacama", "rough": 1, "points": [[7387,600],[6912,2413],[5916,4069],[4017,5119],[2223,6108],[202,7123],[-2201,7121],[-4498,6578],[-6661,5699],[-7801,4011],[-8295,2272],[-9013,600],[-8823,-1193],[-7880,-2851],[-6723,-4555],[-4590,-5536],[-2132,-5546],[133,-5549],[2315,-5065],[4078,-3974],[5996,-2909],[7440,-1334]]},
+    {"id": "hautes-rigoles", "name": "Les Hautes-Rigoles", "desert": "arizona", "rough": 6, "points": [[-19500,-19500],[19500,-19500],[19500,-8600],[11000,-8200],[6000,-7800],[1500,-7300],[-2500,-7200],[-7000,-7600],[-13000,-8400],[-19500,-9000]]},
+    {"id": "terres-de-midi", "name": "Les Terres de Midi", "desert": "mojave", "rough": 4, "points": [[1500,-7300],[6000,-7800],[11000,-8200],[12800,-4000],[12600,1500],[11500,6500],[8500,8200],[5717,4271],[7075,1711],[6921,-1056],[5282,-3514],[2465,-5200],[-285,-5776]]},
+    {"id": "mer-jaune", "name": "La Mer Jaune", "desert": "sahara", "rough": 3, "points": [[19500,-8600],[11000,-8200],[12800,-4000],[12600,1500],[11500,6500],[8500,8200],[9500,11000],[19500,12200]]},
+    {"id": "terres-de-fer", "name": "Les Terres de Fer", "desert": "outback", "rough": 7, "points": [[8500,8200],[5717,4271],[3100,6143],[-1000,7000],[-5100,6143],[-7500,9500],[-8500,19500],[19500,19500],[19500,12200],[9500,11000]]},
+    {"id": "dunes-rouges", "name": "Les Dunes Rouges", "desert": "namib", "rough": 3, "points": [[-19500,-9000],[-13000,-8400],[-7000,-7600],[-5703,-4643],[-8101,-2600],[-9200,600],[-8101,3800],[-5100,6143],[-7500,9500],[-8500,19500],[-19500,19500]]}
+  ],
+ "water": {
+  "rivers": [
+      {"id": "grande-rigole", "name": "La Grande Rigole", "state": "trickle", "points": [[1500,-15400],[200,-13800],[-700,-12200],[-900,-10800],[-700,-9400],[-600,-8100],[-800,-7000],[-950,-5500]]}
+  ],
+  "springs": [
+      {"id": "les-sources", "name": "Les Sources", "x": 1500, "z": -15400, "state": "trickle"}
+  ],
+  "aquifers": [
+      {"id": "nappe-de-l-est", "name": "La nappe de l’Est", "points": [[13016,-800],[12566,778],[11823,2018],[10727,2395],[9599,2846],[8535,2090],[7733,845],[7816,-800],[7881,-2346],[8581,-3611],[9570,-4624],[10756,-4173],[11778,-3539],[12418,-2279]]}
+  ]
+ },
+ "network": {
+  "conduits": [
+      {"id": "racine-de-ceinture", "name": "La racine de Ceinture", "kind": "root", "state": "dry", "points": [[-1000,-6700],[3550,-5722],[6881,-3050],[8100,600],[6881,4250],[3550,6922],[-1000,7900],[-5550,6922],[-8881,4250],[-10100,600],[-8881,-3050],[-5550,-5722],[-1000,-6700]]}
+  ],
+  "works": [
+      {"id": "collecteur", "name": "Le Collecteur", "kind": "collector", "x": 9600, "z": -900},
+      {"id": "barrage", "name": "Le Barrage", "kind": "dam", "x": 200, "z": -13800}
+  ]
+ },
+ "blight": [
+    {"id": "dunes-rouges", "name": "Le cœur noir", "strength": 1, "points": [[-9539,4500],[-10205,6029],[-11302,6894],[-12500,7413],[-13846,7190],[-15008,6171],[-14739,4500],[-14708,3029],[-13902,1698],[-12500,1413],[-11246,1993],[-10504,3171]]}
+  ],
+ "places": [
+    {"id": "corolle", "name": "La Corolle", "kind": "capital", "x": 9600, "z": -900, "radius": 1150, "about": "La ville-fleur, sur la haute terrasse de la rive est.", "flat": 900},
+    {"id": "balcons", "name": "Les Balcons", "kind": "city", "x": -900, "z": -10800, "radius": 650, "about": "La ville verticale, dans le canyon qui débouche sur la mer."},
+    {"id": "port-a-sec", "name": "Port-à-Sec", "kind": "city", "x": -950, "z": -5700, "radius": 850, "about": "Le port sans mer, au milieu de la rive nord."},
+    {"id": "garage-de-pete", "name": "Le garage de Pete", "kind": "home", "x": 14700, "z": -3300, "radius": 120, "about": "Au bord du Miroir.", "flat": 160},
+    {"id": "tribord", "name": "Tribord", "kind": "town", "x": -1500, "z": 1700, "radius": 200, "about": "Un village à bord d’un ferry couché, au milieu de la mer.", "flat": 240},
+    {"id": "poste-9", "name": "Poste 9", "kind": "town", "x": -1000, "z": 8500, "radius": 240, "about": "Née autour d’un péage automatique, sur la rive sud.", "flat": 280},
+    {"id": "la-souche", "name": "La Souche", "kind": "town", "x": -11800, "z": 3200, "radius": 220, "about": "Des maisons dans un arbre mort.", "flat": 240},
+    {"id": "bis", "name": "Bis", "kind": "town", "x": 14200, "z": 2600, "radius": 260, "about": "Refaite à l’identique à côté de l’ancienne.", "flat": 300},
+    {"id": "midi-moins-cinq", "name": "Midi-Moins-Cinq", "kind": "town", "x": 7141, "z": 4400, "radius": 260, "about": "L’horloge s’est arrêtée.", "flat": 320},
+    {"id": "contre-pente", "name": "Contre-Pente", "kind": "town", "x": 500, "z": -9300, "radius": 220, "about": "Construite à l’envers du canal.", "flat": 260},
+    {"id": "trois-gouttes", "name": "Les Trois-Gouttes", "kind": "village", "x": 12200, "z": -2200, "radius": 160, "about": "Une pompe, un boulanger.", "flat": 200},
+    {"id": "mine-4", "name": "La Mine 4", "kind": "works", "x": 3000, "z": 12600, "radius": 260, "about": "Une fosse en gradins.", "flat": 300},
+    {"id": "le-phare", "name": "Le Phare", "kind": "landmark", "x": -1200, "z": 300, "radius": 120, "about": "L’île du milieu : on la voit de toutes les rives."}
+  ],
+ "roads": [
+    {"id": "la-corniche", "name": "La Corniche", "kind": "main", "state": "kept", "points": [[-207,-6672],[2846,-6016],[5971,-4092],[7790,-1289],[7962,1868],[6454,4787],[3550,6922],[-1000,7900],[-5550,6922],[-8881,4250],[-10100,600],[-8881,-3050],[-6220,-5380],[-3355,-6451],[-207,-6672]]},
+    {"id": "route-du-canyon", "name": "La route du Canyon", "kind": "main", "state": "kept", "points": [[-207,-6672],[-200,-7300],[300,-8000],[900,-8500],[300,-8900],[200,-9900],[-300,-10500]]},
+    {"id": "route-du-fond", "name": "La route du Fond", "kind": "road", "state": "worn", "points": [[-207,-6672],[-820,-7000],[-620,-8100],[-720,-9400],[-880,-10600]]},
+    {"id": "route-de-la-corolle", "name": "La montée de La Corolle", "kind": "main", "state": "kept", "points": [[7790,-1289],[8600,-1200]]},
+    {"id": "le-grand-tour", "name": "Le Grand Tour", "kind": "road", "state": "kept", "points": [[8600,-1200],[9000,-1900],[9700,-2050],[10400,-1700],[10700,-1100],[10500,-200],[9700,250],[8900,-200],[8600,-1200]]},
+    {"id": "grande-route", "name": "La Grande Route", "kind": "main", "state": "kept", "points": [[10700,-1100],[12200,-2150],[13600,-2900],[14650,-3250]]},
+    {"id": "traversee-nord-sud", "name": "La Traversée (nord-sud)", "kind": "track", "state": "kept", "points": [[-950,-4900],[-1150,-300],[-1300,3600],[-1000,7900]]},
+    {"id": "traversee-est-ouest", "name": "La Traversée (est-ouest)", "kind": "track", "state": "kept", "points": [[8094,345],[3000,500],[-1150,-300],[-5500,1400],[-10011,1616]]},
+    {"id": "route-du-fer", "name": "La route du Fer", "kind": "road", "state": "kept", "points": [[-1000,7900],[-1000,8500],[-600,10800],[1200,11800],[3000,12600]]},
+    {"id": "piste-de-bis", "name": "La piste de Bis", "kind": "track", "state": "buried", "points": [[12200,-2150],[13400,500],[14200,2600]]},
+    {"id": "piste-de-la-souche", "name": "La piste de la Souche", "kind": "track", "state": "buried", "points": [[-10011,1616],[-11800,3200]]}
+  ],
+ "limits": [
+    {"id": "le-rempart", "name": "Le Rempart", "kind": "rampart", "points": [[-18000,-15700],[-8000,-16000],[2000,-15600],[12000,-15800],[18000,-15400]]},
+    {"id": "la-tempete-immobile", "name": "La Tempête immobile", "kind": "storm", "points": [[16800,-9000],[17000,1000],[16700,12000]]},
+    {"id": "la-frontiere", "name": "La frontière du Sud", "kind": "customs", "points": [[-8000,16600],[3000,16500],[18000,16500]]},
+    {"id": "les-racines-noires", "name": "Les racines noires", "kind": "roots", "points": [[-16500,-9000],[-16900,3000],[-16400,16000]]}
+  ]
+}

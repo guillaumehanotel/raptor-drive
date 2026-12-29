@@ -1,0 +1,20 @@
+{
+ "canon": "la-grande-rigole",
+ "worlds": [
+  {
+   "id": "la-grande-rigole",
+   "name": "La Grande Rigole",
+   "note": "Carte canonique"
+  },
+  {
+   "id": "la-roue",
+   "name": "La Roue",
+   "note": "Proposition écartée : radiale"
+  },
+  {
+   "id": "le-bassin",
+   "name": "Le Bassin",
+   "note": "Proposition écartée : autour de la mer"
+  }
+ ]
+}
