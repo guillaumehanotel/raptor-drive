@@ -64,7 +64,14 @@ export async function walkAll(stage: Stage, city: City, tell: (text: string) => 
           const hit = controller.computedCollision(c), other = hit?.collider, t = other?.translation(), half = other?.shape instanceof RAPIER.Cuboid ? other.shape.halfExtents : undefined;
           if (hit && t) hits.push(`${half ? `boîte ${(2 * half.x).toFixed(1)} × ${(2 * half.y).toFixed(1)} × ${(2 * half.z).toFixed(1)} m` : 'sol ou forme'} en ${t.x.toFixed(1)}, ${t.y.toFixed(1)}, ${t.z.toFixed(1)}, face ${hit.normal1.x.toFixed(2)}, ${hit.normal1.y.toFixed(2)}, ${hit.normal1.z.toFixed(2)}`);
         }
-        result.against = hits.join(' | ') || (grounded ? 'rien : il piétine' : 'rien : il tombe');
+        // What stands within a stride of him, whether the last step touched it or not.
+        const near: string[] = [];
+        world.intersectionsWithShape({ x: at.x, y: at.y + HALF, z: at.z }, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Ball(0.9), (other) => {
+          const t = other.translation(), half = other.shape instanceof RAPIER.Cuboid ? other.shape.halfExtents : undefined;
+          if (other !== collider) near.push(half ? `boîte ${(2 * half.x).toFixed(1)} × ${(2 * half.y).toFixed(1)} × ${(2 * half.z).toFixed(1)} m en ${t.x.toFixed(1)}, ${t.y.toFixed(1)}, ${t.z.toFixed(1)}` : 'sol ou forme');
+          return true;
+        }, flags, SEEN);
+        result.against = `${hits.join(' | ') || (grounded ? 'rien : il piétine' : 'rien : il tombe')} · autour : ${[...new Set(near)].join(' ; ') || 'rien'} · il visait ${line[i][0].toFixed(1)}, ${line[i][2].toFixed(1)}, ${line[i][1].toFixed(1)} à ${away.toFixed(1)} m, pas ${n}`;
         break;
       }
       if (at.y < Math.min(line[i][2], line[i - 1][2]) - 6) { result.why = 'fell'; break; }

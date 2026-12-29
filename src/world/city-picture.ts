@@ -9,6 +9,8 @@ export const CITY_LAYERS: [id: string, name: string, on: boolean][] = [['pads', 
 export const WHO_NAME: Record<Who | 'none', string> = { car: 'En voiture', foot: 'À pied', staff: 'Accès de service', pete: 'Avec les outils de Pete', none: 'Aucun accès' };
 export const WHO_TINT: Record<Who | 'none', string> = { car: '#ffffff', foot: '#ffb648', staff: '#c79bff', pete: '#3fe0a0', none: '#ff3b30' };
 const STATE_TINT: Record<string, string> = { lived: '#f1dfb2', empty: '#b3a089', ruin: '#75675c', sealed: '#5c3a36', works: '#dba55c' };
+/** What is not a house keeps its own colour on the plan. */
+const KIND_TINT: Record<string, string> = { ship: '#9a5a41', 'ship-castle': '#e6dfcf', crane: '#55606a', lighthouse: '#ffffff', boat: '#8a755f', wagon: '#7a4a3a' };
 const KIND_LINE: Record<string, [tint: string, wide: number, dash?: string]> = {
   road: ['#ffffff', 2.6], street: ['#fff1c9', 1.9], lane: ['#fff1c9', 1.1], ramp: ['#ffffff', 2.2, '5 2.5'], stair: ['#ff9a3c', 2.2, '1 1.2'], bridge: ['#ffffff', 3.2], footbridge: ['#8fdcff', 1.7], gallery: ['#fff1c9', 1.6, '3 1'], tunnel: ['#b9b9b9', 2, '4 2'],
   catwalk: ['#c79bff', 1.3], ladder: ['#c79bff', 1.3, '1 1'], grapple: ['#3fe0a0', 1.3, '1 2'], glide: ['#3fe0a0', 1.3, '5 3'], climb: ['#3fe0a0', 1.3, '1 1'], jump: ['#3fe0a0', 1.3, '2 2'],
@@ -37,7 +39,7 @@ export function cityOverlay(city: City, look: CityLook, u: number): string {
   if (layers.has('spans')) for (const span of plan.spans) parts.push(`<path d="${path(span.points)}" fill="none" stroke="${span.kind === 'rock' ? '#8a5a3c' : '#3a3530'}" stroke-width="${f(2 * span.half + 1)}" stroke-opacity=".75"/><path d="${path(span.points)}" fill="none" stroke="${span.kind === 'rock' ? '#b27a54' : '#d8cdb8'}" stroke-width="${f(2 * span.half)}"/>`);
   if (layers.has('districts')) for (const d of plan.districts) parts.push(`<path d="${path(d.points, true)}" fill="none" stroke="#2a211b" stroke-width="${f(1.2 * u)}" stroke-dasharray="${f(7 * u)} ${f(5 * u)}" stroke-opacity=".7"/>`);
   if (layers.has('buildings')) {
-    const tint = (b: Built) => (view === 'access' ? WHO_TINT[b.reach] : view === 'ways' ? '#8c8377' : STATE_TINT[b.state] ?? '#b3a089');
+    const tint = (b: Built) => (view === 'access' ? WHO_TINT[b.reach] : view === 'ways' ? '#8c8377' : KIND_TINT[b.kind] ?? STATE_TINT[b.state] ?? '#b3a089');
     const groups = new Map<string, string[]>();
     for (const b of city.buildings) { const key = tint(b); let list = groups.get(key); if (!list) groups.set(key, list = []); list.push(footprint(b)); }
     for (const [key, list] of groups) parts.push(`<path d="${list.join('')}" fill="${key}" fill-opacity="${view === 'ways' ? 0.55 : 0.95}" stroke="#2a211b" stroke-width="${f(0.35 * s)}"/>`);
@@ -74,7 +76,7 @@ export function cityOverlay(city: City, look: CityLook, u: number): string {
 export function cityKey(view: string): [tint: string, label: string][] {
   if (view === 'access') return (['car', 'foot', 'staff', 'pete', 'none'] as const).map((who) => [WHO_TINT[who], `Porte atteinte : ${WHO_NAME[who].toLowerCase()}`]);
   if (view === 'ways') return (['car', 'foot', 'staff', 'pete'] as const).map((who) => [WHO_TINT[who], WHO_NAME[who]]);
-  return [[STATE_TINT.lived, 'Habité'], [STATE_TINT.empty, 'Vide'], [STATE_TINT.works, 'Ouvrage ou lieu public'], [STATE_TINT.ruin, 'Ruine'], [STATE_TINT.sealed, 'Condamné'], ['#ff9a3c', 'Escalier'], ['#ff5fa8', 'Ascenseur, funiculaire'], ['#8fdcff', 'Passerelle']];
+  return [[STATE_TINT.lived, 'Habité'], [STATE_TINT.empty, 'Vide'], [STATE_TINT.works, 'Ouvrage ou lieu public'], [STATE_TINT.ruin, 'Ruine'], [STATE_TINT.sealed, 'Condamné'], [KIND_TINT.ship, 'Navire'], [KIND_TINT.crane, 'Grue, pylône'], ['#ff9a3c', 'Escalier'], ['#ff5fa8', 'Ascenseur, funiculaire'], ['#8fdcff', 'Passerelle']];
 }
 
 /**

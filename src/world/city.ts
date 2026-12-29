@@ -248,7 +248,8 @@ export class City {
         for (let s = 0; s <= n; s++) { const x = ax + ((bx - ax) * s) / n, z = az + ((bz - az) * s) / n; for (let j = Math.floor((z - reach) / 64); j <= Math.floor((z + reach) / 64); j++) for (let i = Math.floor((x - reach) / 64); i <= Math.floor((x + reach) / 64); i++) this.cut.add((j + 4096) * 8192 + i + 4096); }
       }
     }
-    this.patch = { x: plan.x, z: plan.z, r: plan.radius, lay: (x, z, s) => this.lay(x, z, s) };
+    const probe = { y: 0, rock: 0, salt: 0, gravel: 0, heat: 0, asphalt: 0, dirt: 0 };
+    this.patch = { x: plan.x, z: plan.z, r: plan.radius, lay: (x, z, s) => this.lay(x, z, s), held: (x, z) => { probe.y = 0; this.lay(x, z, probe); return this.last.pad >= 0 ? probe.y : NaN; } };
   }
 
   /** The pads, one after the other in the order of the plan: each cuts the rock above it and walls the drop under it. */
@@ -384,7 +385,8 @@ export class City {
         const reachOf = Math.hypot(front, depth) / 2 + 1;
         if (plan.ways.some((other, o) => o !== w && this.traces[o].passes(cx, cz, y - 2.5, y + 7, reachOf - 1 + (other.half ?? 1.6)))) continue;
         if (rails.some((rail) => rail.passes(cx, cz, y - 6, y + 12, reachOf + 2))) continue;
-        if (plan.buildings.some((b) => Math.hypot(b.x - cx, b.z - cz) < reachOf + Math.hypot(b.w, b.d) / 2)) continue;
+        // Clear of what was put down by hand: by its true footprint, a ship is long and thin.
+        if (plan.buildings.some((b) => { const fx = Math.sin(b.turn), fz = Math.cos(b.turn), dx = cx - b.x, dz = cz - b.z; return Math.hypot(Math.max(0, Math.abs(dx * fz - dz * fx) - b.w / 2), Math.max(0, Math.abs(dx * fx + dz * fz) - b.d / 2)) < reachOf; })) continue;
         const floors = row.floors[0] + Math.floor(rnd(key, 3) * (row.floors[1] - row.floors[0] + 1));
         drawn.push({ kind: row.kind, x: cx, z: cz, w: front - 0.3, d: depth, h: floors * 3.1 + 0.8, turn: Math.atan2(-nx, -nz), y, door: [x + nx * row.setback, z + nz * row.setback], state: row.state ?? (rnd(key, 4) < (row.lived ?? 0.3) ? 'lived' : 'empty'), why: row.why, district: row.district, row, way: w, s: mid });
       }

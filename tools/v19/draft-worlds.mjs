@@ -3,6 +3,7 @@
 //   node tools/v19/draft-worlds.mjs [--force]
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { bundle } from '../realm-bundle.mjs';
+import { ROADS as PORT, GATES as PORT_GATES } from './port-frame.mjs';
 
 const { writeWorld, parseWorld, emptyWorld } = await import(await bundle('src/world/index.ts'));
 const force = process.argv.includes('--force');
@@ -106,7 +107,7 @@ function grandeRigole() {
         points: [[12500, -15200], [10500, -14000], [8600, -12800], [6800, -11400], [5000, -10200], [3200, -9450], [1600, -8700], [600, -7600], [300, -6400], [200, -5300], [300, -3900], [0, -2400], [-300, -900], [-900, 300], [-2000, 800], [-3400, 600], [-4200, 400], [-5400, 0], [-6400, -500], [-7600, -1200], [-8700, -1750]] },
       { id: 'petite-rigole', name: 'La Petite Rigole', state: 'dry', points: [[-6500, -15300], [-4500, -13000], [-2000, -10800], [300, -9300], [1500, -8750]], about: 'Affluent de l’ouest, à sec depuis que ses sources ont été captées pour l’aqueduc.' },
       { id: 'rigole-morte', name: 'La Rigole Morte', state: 'dry', points: [[9800, -8900], [7600, -9700], [5100, -10150]], about: 'Morte bien avant la Coupure : c’est elle qui a donné l’idée du barrage.' },
-      { id: 'le-trop-plein', name: 'Le Trop-Plein', state: 'dry', points: [[1000, 800], [300, 500], [-900, 300]], about: 'Ce que La Corolle rendait à la rivière.' },
+      { id: 'le-trop-plein', name: 'Le Trop-Plein', state: 'dry', points: [[1000, 800], [537, 718], [300, 500], [-900, 300]], about: 'Ce que La Corolle rendait à la rivière.' },
       { id: 'oued-du-fer', name: 'L’oued du Fer', state: 'dry', points: [[2000, 14500], [1300, 11500], [400, 8600], [-900, 6000], [-2300, 3200], [-2300, 1400], [-2000, 800]], about: 'Ne coulait qu’aux orages. Rouge, comme tout ce qui vient du sud.' },
     ],
     springs: [
@@ -126,11 +127,11 @@ function grandeRigole() {
       { id: 'grand-aqueduc', name: 'Le Grand Aqueduc', kind: 'aqueduct', state: 'dry', about: 'Deux cents ans. Du barrage aux Balcons, puis tout droit sur le plateau, en cascade sur les Marches, et jusqu’à l’anneau de La Corolle.',
         points: [[6700, -11150], [5200, -9950], [3550, -9150], [3200, -8200], [2850, -6900], [2500, -5700], [2200, -4400], [1700, -2800], [1250, -1300], [1050, -150]] },
       { id: 'racine-du-nord', name: 'La racine du Nord', kind: 'root', state: 'dry', points: [[1000, 800], [900, -1500], [600, -3600], [250, -5300], [600, -7600], [3200, -9450]], about: 'Remonte la Rigole jusqu’aux Balcons.' },
-      { id: 'racine-de-l-ouest', name: 'La racine de l’Ouest', kind: 'root', state: 'dry', points: [[1000, 800], [-900, 500], [-3400, 700], [-5400, 100], [-7600, -1100], [-8700, -1800]], about: 'Par le Goulet jusqu’à Port-à-Sec.' },
+      { id: 'racine-de-l-ouest', name: 'La racine de l’Ouest', kind: 'root', state: 'dry', points: [[1000, 800], [-900, 500], [-3400, 700], [-5400, 100], [-7600, -1100], [-8658, -1917]], about: 'Par la vallée de la Rigole jusqu’à la fontaine du Vieux Bassin.' },
       { id: 'racine-de-l-est', name: 'La racine de l’Est', kind: 'root', state: 'dry', points: [[1000, 800], [3200, 500], [5600, -300], [8800, -2300], [11000, -4100], [12100, -4900]], about: 'Le long de la Grande Route, jusque chez Pete. La plus longue vers l’est, la première à sec.' },
       { id: 'racine-du-sud', name: 'La racine du Sud', kind: 'root', state: 'dry', points: [[1000, 800], [600, 3200], [1000, 7000], [1200, 10300], [4200, 12300]], about: 'Vers Poste 9 et les mines.' },
       { id: 'racine-noire', name: 'La racine noire', kind: 'root', state: 'broken', points: [[1000, 800], [-1800, 3400], [-4600, 6600], [-7600, 9600], [-10800, 13600]], about: 'Celle des Dunes Rouges. Elle a trouvé la réserve profonde, et quelque chose d’autre.' },
-      { id: 'chenal-de-poursuite', name: 'Le chenal de poursuite', kind: 'canal', state: 'dry', points: [[-9500, -1950], [-11200, -2500], [-13400, -3200]], about: 'Dragué trois fois plus loin pour rattraper la mer. Les dragues y sont encore.' },
+      { id: 'chenal-de-poursuite', name: 'Le chenal de poursuite', kind: 'canal', state: 'dry', points: [PORT_GATES.poursuite, [-11200, -2500], [-13400, -3200]], about: 'Dragué trois fois plus loin pour rattraper la mer. Les dragues y sont encore.' },
       { id: 'canal-des-jardins', name: 'Le canal des Jardins', kind: 'canal', state: 'dry', points: [[1000, 800], [200, 2400], [-600, 3600], [-2000, 3200]], about: 'Arrosait la plaine du sud jusqu’à Arrose-Toi.' },
     ],
     works: [
@@ -185,7 +186,7 @@ function grandeRigole() {
   w.roads = [
     { id: 'grande-route-ouest', name: 'La Grande Route (ouest)', kind: 'main', state: 'kept', about: 'De la mer à la capitale par le col du Seuil.',
       beats: ['Les quais hauts de Port-à-Sec dans le rétroviseur', 'La plaine du delta, le cimetière des locomotives à droite', 'La montée du Seuil', 'Le col : la Cuvette entière, La Corolle au fond', 'La descente en longues courbes', 'Les jardins, la porte de l’Ouest'],
-      points: [[-7900, -1500], [-7000, -1250], [-6250, -1500], [-5650, -1850], [-5050, -1750], [-4300, -1100], [-3300, -300], [-2200, 350], [-1100, 650], [-150, 700]] },
+      level: [[...PORT_GATES.rigole, 50]], points: [PORT_GATES.rigole, [-7000, -1250], [-6250, -1500], [-5650, -1850], [-5050, -1750], [-4300, -1100], [-3300, -300], [-2200, 350], [-1100, 650], [-150, 700]] },
     { id: 'grande-route-est', name: 'La Grande Route (est)', kind: 'main', state: 'kept', about: 'De la capitale au garage de Pete : la route de la première livraison.',
       beats: ['La porte de l’Est', 'Midi-Moins-Cinq et son horloge', 'La Table grandit à gauche', 'Les Trois-Gouttes', 'La plaine se vide, le sable gagne', 'Pneu-Crevé', 'Le Miroir, le garage'],
       points: [[2150, 650], [3200, 350], [4600, -250], [5600, -450], [6700, -650], [7700, -1400], [8800, -2350], [9900, -3250], [11000, -4100], [11700, -4650], [12100, -4950]] },
@@ -196,8 +197,12 @@ function grandeRigole() {
       spans: [{ kind: 'bridge', name: 'Le Grand Pont', from: [3272, -9282], to: [3128, -9618] }], points: [[3290, -9240], [3200, -9450], [3110, -9660]] },
     { id: 'le-grand-tour', name: 'Le Grand Tour', kind: 'road', state: 'kept', about: 'Le boulevard qui fait le tour de La Corolle, d’une porte à l’autre.',
       points: [[-150, 700], [-80, 1250], [260, 1700], [900, 1950], [1500, 1840], [1950, 1450], [2150, 650], [1960, 130], [1560, -210], [1100, -350], [520, -250], [80, 150], [-150, 700]] },
-    { id: 'grand-rue-des-quais', name: 'La Grand-Rue des Quais', kind: 'road', state: 'kept', about: 'Descend les quatre lignes de quais, de la porte de terre à la dernière cale.', points: [[-7900, -1500], [-8500, -1620], [-9100, -1720], [-9650, -1700]] },
-    { id: 'rue-du-rivage', name: 'La rue du Rivage', kind: 'road', state: 'kept', about: 'Le long de l’ancien bord de mer, d’un bout de la ville à l’autre.', points: [[-8650, -900], [-8480, -1250], [-8500, -1620], [-8560, -2050], [-8600, -2450]] },
+    // Port-à-Sec: inside the town the roads of the world are its streets (tools/v19/port-frame.mjs), held by the ground the town built.
+    { id: 'rue-de-la-porte', name: 'La rue de la Porte', kind: 'road', state: 'kept', held: true, about: 'De la porte de la Rigole à la Traverse, entre le Triage et l’Arsenal.', points: PORT.porte },
+    { id: 'grand-rue-des-quais', name: 'La Grand-Rue des Quais', kind: 'road', state: 'kept', held: true, about: 'Le quai du Midi, le Goulet, puis les quatre lignes de quais l’une sous l’autre jusqu’à la dernière cale.', points: PORT.quais },
+    { id: 'grande-rampe', name: 'La Grande Rampe', kind: 'road', state: 'kept', held: true, about: 'De la porte du Midi au virage du Belvédère, puis six cents mètres à flanc de coteau jusqu’aux quais.', points: PORT.rampe },
+    { id: 'descente-des-armateurs', name: 'La descente des Armateurs', kind: 'road', state: 'kept', held: true, about: 'De la porte de la Corniche aux quais par la paroi du nord, puis la Traverse.', points: PORT.descente },
+    { id: 'rue-du-rivage', name: 'La rue du Rivage', kind: 'road', state: 'kept', about: 'Le long de l’ancienne côte, par le plateau du sud, jusqu’à la porte du Midi.', points: [[-8650, -900], PORT_GATES.midi] },
     { id: 'piste-de-la-rigole-morte', name: 'La piste de la Rigole Morte', kind: 'track', state: 'buried', about: 'La seule descente au fond du canyon pour une voiture, depuis le plateau : par le ravin de l’est.',
       points: [[3350, -8450], [5200, -8650], [7600, -8600], [9500, -8600], [9950, -8850], [9000, -9200], [7600, -9700], [6200, -9980], [5000, -10170]] },
     { id: 'route-du-fond', name: 'La route du Fond', kind: 'road', state: 'worn', about: 'L’arrivée aux Balcons par le bas : dans le lit de la Rigole, entre les parois.',
@@ -205,12 +210,12 @@ function grandeRigole() {
       points: [[1750, -2800], [950, -3900], [400, -4800], [270, -5300], [350, -6400], [650, -7570], [1630, -8660], [2500, -9120], [3017, -9369]] },
     { id: 'piste-du-lac-vide', name: 'La piste du Lac vide', kind: 'track', state: 'worn', about: 'Des Balcons au pied du barrage, par le fond.', points: [[3017, -9369], [3200, -9450], [3900, -9750], [5000, -10170], [6000, -10850], [6650, -11280]] },
     { id: 'la-corniche', name: 'La Corniche', kind: 'road', state: 'worn', about: 'Des Balcons à Port-à-Sec par le plateau et les falaises de la mer.',
-      beats: ['La rive du Matin, le plateau', 'Le pont de la Petite Rigole', 'Le plateau de l’ouest, droit et vide', 'Le Balcon du Nord : la mer du Sel', 'Les lacets des falaises', 'L’ancien rivage, les anciennes plages', 'Les quais hauts'],
+      beats: ['La rive du Matin, le plateau', 'Le pont de la Petite Rigole', 'Le plateau de l’ouest, droit et vide', 'Le Balcon du Nord : la mer du Sel', 'Les lacets des falaises', 'L’ancien rivage, les anciennes plages', 'Le bord du plateau : le port d’un coup, en bas', 'La descente des Armateurs, les navires en contrebas'],
       spans: [{ kind: 'bridge', name: 'Le pont de la Petite Rigole', from: [-150, -10150], to: [-650, -9900] }],
-      points: [[3110, -9660], [2700, -10050], [1900, -10350], [700, -10450], [-150, -10150], [-650, -9900], [-1600, -9700], [-3200, -9650], [-5200, -9450], [-6600, -9350], [-7500, -9050], [-7950, -8900], [-7700, -8550], [-8200, -8480], [-7980, -8150], [-8500, -8080], [-8620, -7700], [-8950, -7480], [-8700, -7150], [-9180, -7120], [-8980, -6780], [-9380, -6650], [-9350, -5700], [-9250, -4300], [-8950, -3100], [-8600, -2450]] },
+      points: [[3110, -9660], [2700, -10050], [1900, -10350], [700, -10450], [-150, -10150], [-650, -9900], [-1600, -9700], [-3200, -9650], [-5200, -9450], [-6600, -9350], [-7500, -9050], [-7950, -8900], [-7700, -8550], [-8200, -8480], [-7980, -8150], [-8500, -8080], [-8620, -7700], [-8950, -7480], [-8700, -7150], [-9180, -7120], [-8980, -6780], [-9380, -6650], [-9350, -5700], [-9250, -4300], [-8950, -3100], [-8600, -2450], PORT_GATES.corniche] },
     { id: 'traversee-du-sel', name: 'La Traversée du Sel', kind: 'track', state: 'kept', about: 'Tout droit sur le fond de la mer, de Port-à-Sec aux Dunes Rouges.',
       beats: ['La dernière cale, le sol devient blanc', 'Plus rien : la ligne droite', 'Tribord, le ferry couché', 'L’Ombre Payante', 'La rive du sud, le sable rouge'],
-      points: [[-9650, -1700], [-10600, -900], [-12650, 1050], [-12350, 4000], [-12000, 6350], [-11600, 9200], [-10900, 11800], [-10800, 13400]] },
+      points: [PORT_GATES.sel, [-10600, -900], [-12650, 1050], [-12350, 4000], [-12000, 6350], [-11600, 9200], [-10900, 11800], [-10800, 13400]] },
     { id: 'piste-du-phare', name: 'La piste du Phare', kind: 'track', state: 'worn', points: [[-10600, -900], [-11500, -2000], [-12250, -2750]] },
     { id: 'piste-de-la-digue', name: 'La piste de la Digue', kind: 'track', state: 'buried', points: [[-12650, 1050], [-13500, -100], [-14150, -1150]] },
     { id: 'route-du-fer', name: 'La route du Fer', kind: 'road', state: 'kept', about: 'De la capitale aux mines et à la Douane.',
@@ -221,12 +226,12 @@ function grandeRigole() {
     { id: 'piste-de-bis', name: 'La piste de Bis', kind: 'track', state: 'buried', points: [[9800, 1500], [11500, 2250], [13200, 2600]] },
     { id: 'piste-du-littoral', name: 'La piste du Littoral', kind: 'track', state: 'worn', about: 'Le long de l’ancien rivage, de Port-à-Sec aux Dunes Rouges.', points: [[-8650, -900], [-8350, 500], [-9000, 2200], [-9550, 4200], [-9450, 6300], [-10300, 8500], [-11600, 9200]] },
     { id: 'piste-de-la-frange', name: 'La piste de la Frange', kind: 'track', state: 'buried', about: 'Entre les Dunes Rouges et les Terres de Fer, jusqu’à Poste 9.', points: [[-9450, 6300], [-7500, 8200], [-5000, 9500], [-2500, 10350], [1200, 10250]] },
-    { id: 'piste-du-lit', name: 'La piste du Lit', kind: 'track', state: 'worn', about: 'La route basse vers la mer : dans le lit de la Rigole, par le Goulet.', points: [[-150, 700], [-900, 300], [-2000, 800], [-3400, 600], [-4200, 400], [-5400, 0], [-6400, -500], [-7400, -1080], [-7900, -1500]] },
+    { id: 'piste-du-lit', name: 'La piste du Lit', kind: 'track', state: 'worn', about: 'La route basse vers la mer : dans le lit de la Rigole, par le Goulet.', points: [[-150, 700], [-900, 300], [-2000, 800], [-3400, 600], [-4200, 400], [-5400, 0], [-6400, -500], [-7400, -1080], PORT_GATES.rigole] },
     { id: 'piste-des-pommes', name: 'La piste des Pommes', kind: 'track', state: 'worn', about: 'De la Grande Route au plateau de l’ouest par le verger.', points: [[-3300, -300], [-3250, -2000], [-3200, -3850], [-3500, -4600], [-3050, -5050], [-3450, -5400], [-3000, -5750], [-3300, -6250], [-2800, -6500], [-3200, -6900], [-2900, -7400], [-3000, -8600], [-3200, -9650]] },
     { id: 'piste-des-sources', name: 'La piste des Sources', kind: 'track', state: 'worn', about: 'Du plateau au pied du Rempart.', points: [[3110, -9660], [3500, -10300], [4300, -11400], [5000, -13400], [5200, -15150]] },
     { id: 'piste-du-barrage', name: 'La piste du Barrage', kind: 'track', state: 'worn', points: [[4300, -11400], [5600, -11500], [6500, -11750]] },
     { id: 'voie-du-fer', name: 'La voie du Fer', kind: 'rail', state: 'worn', about: 'Le minerai descendait des mines à la mer, par la capitale et le Goulet.',
-      points: [[4200, 12350], [3200, 11000], [2300, 9500], [2000, 7500], [1450, 5000], [700, 3000], [300, 1750], [-800, 1250], [-2000, 1050], [-3400, 780], [-4200, 430], [-5400, 30], [-6400, -470], [-7300, -900], [-8150, -1400]] },
+      points: [[4200, 12350], [3200, 11000], [2300, 9500], [2000, 7500], [1450, 5000], [700, 3000], [300, 1750], [-800, 1250], [-2000, 1050], [-3400, 780], [-4200, 430], [-5400, 30], [-6400, -470], [-7300, -900], PORT_GATES.fer] },
   ];
   w.limits = [
     { id: 'le-rempart', name: 'Le Rempart', kind: 'rampart', about: 'Une falaise de deux cent trente mètres. On voit la lumière de la plaine du nord par-dessus.', points: [[-18000, -15700], [-13000, -15500], [-8000, -16000], [-3000, -15400], [2000, -15800], [7000, -15200], [12000, -15800], [18000, -15400]] },

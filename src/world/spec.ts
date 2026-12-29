@@ -72,6 +72,7 @@ export interface Road {
   id: string; name: string; kind: RoadKind; points: P2[];
   /** Heights it must have near these places. */ level?: [x: number, z: number, y: number][];
   spans?: Span[];
+  /** A street of a town: it takes the height of the ground the town built under it, and banks nothing of its own there. */ held?: boolean;
   /** What it is today: a road nobody keeps is still there, half under the sand. */ state?: 'kept' | 'worn' | 'buried' | 'cut';
   /** The stretch as it was meant: what one sees, in order, driving from its first point. */ beats?: string[];
   about?: string;

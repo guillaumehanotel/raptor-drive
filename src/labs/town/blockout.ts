@@ -13,6 +13,8 @@ const STATE: Record<string, number> = { lived: 0xe9d7ac, empty: 0xa89a86, ruin: 
 const WAY: Record<string, number> = { road: 0x4b4944, street: 0xc9bca4, lane: 0xd6c9b0, ramp: 0x6f695f, gallery: 0xc9bca4, tunnel: 0x6f695f };
 /** Hung from something: no foot going down into the ground. */
 const HANGING = new Set(['bridge-house', 'nest']);
+/** What is not a house keeps its own colour, whoever lives in it: a hull is rust, a crane is steel. */
+const KIND: Record<string, number> = { ship: 0x8f4f37, 'ship-castle': 0xd8d0bd, crane: 0x4f5a63, lighthouse: 0xf2ede2, boat: 0x7d6a55, wagon: 0x6e4234 };
 const FOOT = 2.5;
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -72,7 +74,7 @@ export function raise(stage: Stage, world: World, city: City): Blockout {
     doors.setMatrixAt(i, m.compose(at, q, size.set(1, 1, 1)));
     doors.setColorAt(i, color.setHex(b.state === 'sealed' ? 0xb8281c : 0x33251c));
   });
-  const tint = (access: boolean) => { buildings.forEach((b, i) => walls.setColorAt(i, access ? color.set(WHO_TINT[b.reach]) : color.setHex(STATE[b.state] ?? STATE.empty))); if (walls.instanceColor) walls.instanceColor.needsUpdate = true; };
+  const tint = (access: boolean) => { buildings.forEach((b, i) => walls.setColorAt(i, access ? color.set(WHO_TINT[b.reach]) : color.setHex(KIND[b.kind] ?? STATE[b.state] ?? STATE.empty))); if (walls.instanceColor) walls.instanceColor.needsUpdate = true; };
   tint(false);
   for (const mesh of [walls, doors]) { mesh.castShadow = mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh); }
 
@@ -120,14 +122,17 @@ export function raise(stage: Stage, world: World, city: City): Blockout {
       const slab = new THREE.Mesh(new THREE.BoxGeometry(2 * span.half, thick, long + 0.2), material);
       slab.position.set((a[0] + b[0]) / 2, (a[2] + b[2]) / 2 + 0.05 - thick / 2, (a[1] + b[1]) / 2); slab.rotation.set(-tilt, turn, 0, 'YXZ'); slab.castShadow = slab.receiveShadow = true;
       group.add(slab);
-      solid(RAPIER.ColliderDesc.cuboid(span.half, thick / 2, long / 2 + 0.1).setTranslation(slab.position.x, slab.position.y, slab.position.z).setRotation(slab.quaternion));
+      // A box hundreds of metres long stops the capsule in the middle of nowhere (the solver loses its footing on it): the slab is solid by lengths of 30 m at most.
+      const lengths = Math.max(1, Math.ceil(long / 30)), ux = dx / long, uy = (b[2] - a[2]) / long, uz = dz / long;
+      const boxes = (hx: number, hy: number, cx: number, cy: number, cz: number) => { for (let n = 0; n < lengths; n++) { const s = ((n + 0.5) / lengths - 0.5) * long; solid(RAPIER.ColliderDesc.cuboid(hx, hy, long / (2 * lengths) + 0.1).setTranslation(cx + ux * s, cy + uy * s, cz + uz * s).setRotation(slab.quaternion)); } };
+      boxes(span.half, thick / 2, slab.position.x, slab.position.y, slab.position.z);
       if (span.rails) for (const side of [-1, 1]) {
         const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.7, long + 0.2), material);
         rail.position.set(side * (span.half - 0.07), thick / 2 + 0.35, 0);
         slab.add(rail);
         slab.updateMatrixWorld(true);
         rail.getWorldPosition(at);
-        solid(RAPIER.ColliderDesc.cuboid(0.07, 0.35, long / 2 + 0.1).setTranslation(at.x, at.y, at.z).setRotation(slab.quaternion));
+        boxes(0.07, 0.35, at.x, at.y, at.z);
       }
       if (span.piers) for (let s = span.piers / 2; s < flat; s += span.piers) {
         const x = a[0] + (dx * s) / flat, z = a[1] + (dz * s) / flat, top = a[2] + ((b[2] - a[2]) * s) / flat - thick, foot = span.stand !== undefined ? top - span.stand : world.height(x, z), tall = top - foot;

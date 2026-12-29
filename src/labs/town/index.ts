@@ -28,9 +28,10 @@ export async function open(): Promise<void> {
       panel.put(row);
       panel.group('Parcours');
       const told = panel.facts();
-      const run = async () => {
+      /** Walks every street, or only the ways whose id holds one of these words. */
+      const run = async (only?: string[]) => {
         told.textContent = 'La sonde marche…';
-        const walked = await walkAll(stage, city, (text) => { told.textContent = text; });
+        const walked = await walkAll(stage, city, (text) => { told.textContent = text; }, only ? (edge) => only.some((word) => (edge.way?.id ?? '').includes(word)) : undefined);
         built.mark(walked.failed);
         const lost = walked.stops.filter((stop) => !stop.ok);
         told.textContent = `${walked.walks} parcours, ${(walked.metres / 1000).toFixed(1).replace('.', ',')} km à pied en ${Math.round(walked.seconds)} s\n${walked.failed.length ? `${walked.failed.length} arrêts : ${[...new Set(walked.failed.map((walk) => walk.name))].slice(0, 8).join(', ')}` : 'Tout se parcourt, dans les deux sens.'}\n${lost.length ? `${lost.length} paliers où l’on ne tient pas : ${lost.map((stop) => `${stop.lift} (${stop.stop})`).join(', ')}` : `${walked.stops.length} paliers d’ascenseur tenus.`}`;

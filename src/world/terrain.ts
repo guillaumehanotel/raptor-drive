@@ -15,7 +15,7 @@ export interface Sample { y: number; rock: number; salt: number; gravel: number;
 const sampleOf = (): Sample => ({ y: 0, rock: 0, salt: 0, gravel: 0.25, heat: 0.4, asphalt: 0, dirt: 0 });
 
 /** A town lays its own ground over the land, inside a circle. */
-export interface Patch { x: number; z: number; r: number; lay(x: number, z: number, s: Sample): void }
+export interface Patch { x: number; z: number; r: number; lay(x: number, z: number, s: Sample): void; /** The height of the ground the town built there; NaN where it built none. */ held?(x: number, z: number): number }
 
 /** m from the middle of a road to its edge, and the steepest it climbs. */
 export const ROADS: Record<RoadKind, { half: number; grade: number; smooth: number; rank: number; paved: boolean }> = {
@@ -98,7 +98,7 @@ export class World {
   private lay(): void {
     const order = [...this.spec.roads].sort((a, b) => ROADS[a.kind].rank - ROADS[b.kind].rank), s = sampleOf();
     for (const road of order) {
-      const how = ROADS[road.kind], line = bend(road.points, 10).map(([x, z]) => [x, z, 0, 0]), at = lengths(line), n = line.length;
+      const how = ROADS[road.kind], line = bend(road.points, 10).map(([x, z]) => [x, z, 0, 0, 0]), at = lengths(line), n = line.length;
       const pin = new Float64Array(n).fill(NaN), closest = (x: number, z: number) => { let best = 0, d = Infinity; for (let i = 0; i < n; i++) { const e = (line[i][0] - x) ** 2 + (line[i][1] - z) ** 2; if (e < d) { d = e; best = i; } } return [best, Math.sqrt(d)]; };
       for (const span of road.spans ?? []) {
         const [a] = closest(...span.from), [b] = closest(...span.to), air = span.kind === 'tunnel' ? 2 : span.kind === 'causeway' ? 0 : 1;
@@ -120,6 +120,8 @@ export class World {
         for (const end of [0, n - 1]) { const near = nearestOn(other, line[end][0], line[end][1]); if (near.gap < 24) pin[end] = near.y; }
         for (const end of [other.line[0], other.line[other.line.length - 1]]) { const [i, d] = closest(end[0], end[1]); if (d < 24 && Number.isNaN(pin[i])) pin[i] = end[2]; }
       }
+      // A street of a town lies on what the town built: its walls hold the ground, the road only follows.
+      if (road.held) for (let i = 0; i < n; i++) for (const patch of this.patches) { if (!patch.held || (line[i][0] - patch.x) ** 2 + (line[i][1] - patch.z) ** 2 >= patch.r * patch.r) continue; const built = patch.held(line[i][0], line[i][1]); if (!Number.isNaN(built)) { pin[i] = built; line[i][4] = 1; } }
       // Smooth, then never steeper than it may be: both ways, a few times, the pinned heights staying.
       const y = Float64Array.from(line, (p) => p[2]);
       straighten(y);
@@ -219,7 +221,7 @@ export class World {
     for (const near of this.roadLines.near(x, z)) {
       const road = this.roads[near.line], air = carried(road.line, near.k, 3);
       if (air > 0.5 && air < 2.5) { if (air > 1.5 && Math.abs(near.gap) < road.half + 2.5) { s.y = carried(road.line, near.k, 2); s.asphalt = ROADS[road.spec.kind].paved ? 1 : 0; } continue; }
-      const level = carried(road.line, near.k, 2), gap = Math.abs(near.gap), bank = clamp(1.5 * Math.abs(level - s.y), 7, 68), t = smoothstep(road.half + 1.2, road.half + 1.2 + bank, gap);
+      const level = carried(road.line, near.k, 2), gap = Math.abs(near.gap), bank = carried(road.line, near.k, 4) > 0.5 ? 2 : clamp(1.5 * Math.abs(level - s.y), 7, 68), t = smoothstep(road.half + 1.2, road.half + 1.2 + bank, gap);
       s.y = lerp(level, s.y, t);
       if (gap < road.half) { if (ROADS[road.spec.kind].paved) s.asphalt = 1; else s.dirt = road.spec.kind === 'trail' ? 0.5 : 1; s.rock *= 0.2; }
     }
