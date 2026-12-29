@@ -62,6 +62,10 @@ export interface Way {
   /** When it was laid: an age of the town (see CityPlan.ages). */
   age?: number;
   about?: string;
+  /** Not drawn by hand: cut through a block when the town was grown. */
+  grown?: boolean;
+  /** Goes into the heart of a block: a court, a passage under a porch. */
+  yard?: boolean;
 }
 /** Ways that lie on the ground and take its height. */
 export const GROUNDED = new Set<string>(['road', 'street', 'lane', 'ramp', 'stair']);

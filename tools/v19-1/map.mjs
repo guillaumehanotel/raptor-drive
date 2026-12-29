@@ -39,7 +39,7 @@ export function terrain(world, box, width, { fine = 2, bold = 10, lines = true }
   return { pixels, width, height, u, heights: h };
 }
 
-export const style = (u) => `<style>text{font-family:'Barlow','Helvetica Neue',Arial,sans-serif;fill:#2a211b;paint-order:stroke;stroke:#fbf3df;stroke-width:${3 * u}px;stroke-linejoin:round}.t{font-size:${13 * u}px}.h{font-size:${24 * u}px;font-weight:700}.q{font-size:${15 * u}px;font-weight:700;letter-spacing:${1.5 * u}px;fill:#3a2a20}.s{font-size:${11 * u}px;font-style:italic;fill:#4a3a2c}</style>`;
+export const style = (u) => lib.sheetStyle(u);
 export const scaleBar = (box, u, m = 200) => `<g><rect x="${box.x0 + 20 * u}" y="${box.z1 - 26 * u}" width="${m}" height="${4 * u}" fill="#2a211b"/><rect x="${box.x0 + 20 * u}" y="${box.z1 - 26 * u}" width="${m / 2}" height="${4 * u}" fill="#fbf3df" stroke="#2a211b" stroke-width="${u}"/><text class="t" x="${box.x0 + 20 * u + m + 6 * u}" y="${box.z1 - 20 * u}">${m} m</text><path d="M${box.x1 - 30 * u} ${box.z0 + 60 * u}l${7 * u} ${-34 * u}l${7 * u} ${34 * u}l${-7 * u} ${-8 * u}z" fill="#2a211b"/><text class="t" x="${box.x1 - 27 * u}" y="${box.z0 + 76 * u}">N</text></g>`;
 
 /** Writes a map: the land, then the drawing given as SVG in the metres of the world. */

@@ -62,7 +62,7 @@ const written = (b) => { const out = { kind: b.kind, x: r1(b.x), z: r1(b.z), w: 
 
 export function assemble(def) {
   const tied = def.net.knot();
-  const strip = ({ grown, yard, district, box, ...rest }) => rest;
+  const strip = ({ district, box, ...rest }) => rest;
   const plan = {
     version: 1, id: def.id, name: def.name, about: def.about, x: O[0], z: O[1], radius: def.radius ?? 1650, seed: 191, site: def.site ?? SITE, ages: def.ages, levels: def.levels ?? [],
     districts: def.districts.map(({ lived, sealed, floors, why, rule, ...d }) => ({ ...d, pattern: typeof d.pattern === 'function' ? 'mixed' : d.pattern })),
@@ -88,7 +88,7 @@ export function assemble(def) {
       if (!put) continue;
       const foot = ground(put.x, put.z), tall = put.y - 1.6 - foot;
       if (tall < 2.5) continue;
-      plan.buildings.push({ kind: 'pier', name: arch.name, x: r1(put.x), z: r1(put.z), w: arch.w, d: arch.d, h: r1(arch.ruin ? tall * (0.55 + 0.4 * rng(Math.round(put.x * 7 + put.z))()) : tall), turn: r1(put.turn * 100) / 100, y: r1(foot), state: 'sealed', why: 'Pile', age: 3 });
+      plan.buildings.push({ kind: 'pier', x: r1(put.x), z: r1(put.z), w: arch.w, d: arch.d, h: r1(arch.ruin ? tall * (0.55 + 0.4 * rng(Math.round(put.x * 7 + put.z))()) : tall), turn: r1(put.turn * 100) / 100, y: r1(foot), state: 'sealed', why: arch.name, age: 3 });
     }
   }
   // A building put down by hand away from any street is reached through its yard: its door is the gate on the nearest way.

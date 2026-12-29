@@ -8,3 +8,4 @@ export * from './blocks';
 export * from './shapes';
 export * from './city';
 export * from './city-picture';
+export * from './sheet';

@@ -43,7 +43,7 @@ function sign(text: string, color: string, x: number, y: number, z: number, reac
 }
 
 /** Walls with rows of windows, so that a box is read as three floors and not as a rock. */
-function wallMaterial(): THREE.MeshLambertMaterial {
+export function wallMaterial(): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial();
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = `varying vec3 vWallAt;\nvarying vec3 vWallOut;\n${shader.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -59,13 +59,17 @@ function wallMaterial(): THREE.MeshLambertMaterial {
   return material;
 }
 
-export function raise(stage: Stage, world: World, city: City): Blockout {
+/** Another way of standing the houses up than a box each: what a town that draws its buildings by their use gives. */
+export type Houses = (group: THREE.Group, solid: (desc: RAPIER.ColliderDesc) => void) => (access: boolean) => void;
+
+export function raise(stage: Stage, world: World, city: City, houses?: Houses): Blockout {
   const { plan, buildings } = city, group = new THREE.Group(), names = new THREE.Group(), solid = (desc: RAPIER.ColliderDesc) => stage.world.createCollider(desc);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), at = new THREE.Vector3(), size = new THREE.Vector3(), color = new THREE.Color();
 
   // ── The houses: a box each, a foot that goes down into the ground so that none floats over a slope, a dark door ──
-  const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), wallMaterial(), buildings.length), doors = new THREE.InstancedMesh(new THREE.BoxGeometry(1.2, 2.2, 0.36), new THREE.MeshLambertMaterial(), buildings.length);
-  buildings.forEach((b, i) => {
+  const boxed = houses ? [] : buildings;
+  const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), wallMaterial(), boxed.length), doors = new THREE.InstancedMesh(new THREE.BoxGeometry(1.2, 2.2, 0.36), new THREE.MeshLambertMaterial(), boxed.length);
+  boxed.forEach((b, i) => {
     const foot = HANGING.has(b.kind) ? 0 : FOOT, tall = b.h + foot;
     q.setFromAxisAngle(UP, b.turn); at.set(b.x, b.y - foot + tall / 2, b.z); size.set(b.w, tall, b.d);
     walls.setMatrixAt(i, m.compose(at, q, size));
@@ -74,9 +78,10 @@ export function raise(stage: Stage, world: World, city: City): Blockout {
     doors.setMatrixAt(i, m.compose(at, q, size.set(1, 1, 1)));
     doors.setColorAt(i, color.setHex(b.state === 'sealed' ? 0xb8281c : 0x33251c));
   });
-  const tint = (access: boolean) => { buildings.forEach((b, i) => walls.setColorAt(i, access ? color.set(WHO_TINT[b.reach]) : color.setHex(KIND[b.kind] ?? STATE[b.state] ?? STATE.empty))); if (walls.instanceColor) walls.instanceColor.needsUpdate = true; };
+  const shaped = houses?.(group, solid);
+  const tint = shaped ?? ((access: boolean) => { buildings.forEach((b, i) => walls.setColorAt(i, access ? color.set(WHO_TINT[b.reach]) : color.setHex(KIND[b.kind] ?? STATE[b.state] ?? STATE.empty))); if (walls.instanceColor) walls.instanceColor.needsUpdate = true; });
   tint(false);
-  for (const mesh of [walls, doors]) { mesh.castShadow = mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh); }
+  if (!houses) for (const mesh of [walls, doors]) { mesh.castShadow = mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh); }
 
   // ── The ways on the ground: a band a kind, striped where it is a stair ──
   const bands = new Map<string, { at: number[]; uv: number[]; faces: number[] }>();

@@ -23,6 +23,8 @@ const B = [-162, 4], L = [340, 80];
 export const BELT = [[-108, -98], [-150, -105], [-275, -50], [-330, 65], [-305, 215], [-210, 345], [-50, 430], [125, 440], [280, 375], [385, 270]], BELT_LOST = [[430, 190], [455, 140], [468, 60], [470, 5]];
 export const AQUEDUCT = [[50, -950], [48, -700], [40, -450], [28, -255], [30, -180]];
 export const CHANNEL = 136;
+/** The height of the dry channel along the Aqueduct and along the Belt: level, but for where each one touches the Table, of a step with its ground. */
+const aqueductY = (k) => (k === AQUEDUCT.length - 1 ? 135.6 : CHANNEL), beltY = (k) => (k === 0 ? 136.9 : CHANNEL);
 /** The ring road as the town asks the map to draw it: over the pass of the Heights, across the brook, in front of the station. */
 const RING = [[-1150, -100], [-1140, 200], [-1085, 490], [-1000, 660], [-900, 790], [-800, 860], [-700, 905], [-560, 960], [-420, 1070], [-250, 1140], [-100, 1150], [500, 1040], [950, 650], [1150, -150], [960, -670], [560, -1010], [100, -1150], [-480, -1050], [-800, -820], [-955, -608], [-1085, -380], [-1150, -100]];
 
@@ -103,8 +105,8 @@ export function draw() {
 
   // ── What only Pete takes: the dry channel on the arches. One steps into it from the Table; one leaves it by the air, or by the Dune ──
   const CANAL = { kind: 'catwalk', who: 'pete', half: 1.1 };
-  W('canal-de-l-aqueduc', 'Le canal de l’Aqueduc', CANAL, AQUEDUCT.map(([e, s]) => [e, s, CHANNEL + 1]), { age: 3, about: 'À sec depuis la Coupure : un chemin de 800 m au-dessus des Boutures, large comme deux épaules.' });
-  W('canal-de-la-ceinture', 'Le canal de la Ceinture', CANAL, BELT.map(([e, s]) => [e, s, CHANNEL]), { age: 3, about: 'Le tour de la ville basse à seize mètres du sol, des Halles à la Grande Dune.' });
+  W('canal-de-l-aqueduc', 'Le canal de l’Aqueduc', CANAL, AQUEDUCT.map(([e, s], k) => [e, s, aqueductY(k)]), { age: 3, about: 'À sec depuis la Coupure : un chemin de 800 m au-dessus des Boutures, large comme deux épaules.' });
+  W('canal-de-la-ceinture', 'Le canal de la Ceinture', CANAL, BELT.map(([e, s], k) => [e, s, beltY(k)]), { age: 3, about: 'Le tour de la ville basse à seize mètres du sol, des Halles à la Grande Dune.' });
 
   // ── The Confines: the streets the Company laid for a town that never came, the farms of the valley, the field of stones ──
   W('avenue-des-traces', 'L’avenue des Tracés', RUE, [[248, -530], [308, -622], [368, -715], [428, -807], [560, -1010]], { age: 5, straight: true, end: true, about: 'Le lotissement que la Compagnie a tracé l’année de la Coupure : la chaussée, les bordures, pas une maison.' });
@@ -167,10 +169,10 @@ export const MONUMENTS = [
   tank(450, -400, 13, 14, true), tank(474, -446, 12, 12), tank(428, -362, 11, 16), tank(416, -412, 11, 10), tank(492, -482, 9, 9), tank(540, -328, 11, 13, true), tank(498, -330, 10, 10),
 ];
 
-const deck = (id, name, pts, y, more = {}) => ({ id, name, kind: 'platform', half: 3, thick: 1.6, points: pts.map((p) => P(p[0], p[1], y)), ...more });
+const deck = (id, name, pts, y, more = {}) => ({ id, name, kind: 'platform', half: 3, thick: 1.6, points: pts.map((p, k) => P(p[0], p[1], y(k))), ...more });
 export const SPANS = [
-  deck('grand-aqueduc', 'Le Grand Aqueduc', AQUEDUCT, CHANNEL + 1),
-  deck('la-ceinture', 'La Ceinture', BELT, CHANNEL),
+  deck('grand-aqueduc', 'Le Grand Aqueduc', AQUEDUCT, aqueductY, { rails: true }),
+  deck('la-ceinture', 'La Ceinture', BELT, beltY, { rails: true }),
   { id: 'pont-vieux', name: 'Le Pont-Vieux', kind: 'bridge', half: 2.9, thick: 1.2, rails: true, drive: true, piers: 20, points: [P(-455, -77, 119), P(-513, -72, 119)] },
   { id: 'pont-neuf', name: 'Le Pont-Neuf', kind: 'bridge', half: 5.6, thick: 1.4, rails: true, drive: true, piers: 28, points: [P(-614, 161, 120), P(-546, 213, 120)] },
 ];
