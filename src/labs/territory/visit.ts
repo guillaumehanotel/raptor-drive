@@ -103,6 +103,52 @@ function beacons(spec: WorldSpec, world: World): THREE.Group {
   return group;
 }
 
+/** What stands at each kind of place before it is drawn: how many volumes, how far from its middle, how high, and the one that is seen from afar. */
+const STAND: Record<string, { count: number; spread: number; low: number; high: number; mark: number; wide: number }> = {
+  capital: { count: 0, spread: 0, low: 0, high: 0, mark: 64, wide: 22 }, city: { count: 0, spread: 0, low: 0, high: 0, mark: 40, wide: 14 },
+  town: { count: 22, spread: 0.62, low: 5, high: 11, mark: 16, wide: 9 }, village: { count: 11, spread: 0.6, low: 4, high: 8, mark: 10, wide: 7 },
+  relay: { count: 2, spread: 0.35, low: 4, high: 6, mark: 8, wide: 1.2 }, home: { count: 2, spread: 0.25, low: 4, high: 6, mark: 0, wide: 0 },
+  works: { count: 3, spread: 0.3, low: 6, high: 12, mark: 45, wide: 16 }, landmark: { count: 0, spread: 0, low: 0, high: 0, mark: 30, wide: 7 },
+  ruin: { count: 4, spread: 0.4, low: 4, high: 14, mark: 0, wide: 0 }, wreck: { count: 6, spread: 0, low: 3.5, high: 4.5, mark: 0, wide: 0 },
+};
+
+/**
+ * Grey volumes where a place will be, of the size its kind will have: a road is judged by what it shows, and a name in the sky shows nothing.
+ * They are solid, drawn in one call, and keep off the roads. A town that has its own plan stands for itself: only its highest roof is put here.
+ */
+function stands(spec: WorldSpec, world: World, stage: Stage, towns: Town[]): THREE.InstancedMesh {
+  const boxes: number[][] = []; // x, z, width, height, depth, turn
+  const clear = (x: number, z: number, room: number): boolean => { const near = world.roadNear(x, z, 60); return !near || near.gap > near.road.half + room; };
+  for (const p of spec.places) {
+    const how = STAND[p.kind];
+    if (!how || (towns.length && (p.plan || towns.some((t) => Math.hypot(p.x - t.x, p.z - t.z) < t.r)))) continue;
+    let seed = (Math.abs(Math.round(p.x * 7 + p.z * 13)) % 9973) + 1;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, turn = rnd() * Math.PI;
+    if (p.kind === 'wreck') { // hulls in a file, nose to tail
+      for (let k = 0; k < how.count; k++) { const s = (k - (how.count - 1) / 2) * 26, x = p.x + Math.sin(turn) * s, z = p.z + Math.cos(turn) * s; if (clear(x, z, 14)) boxes.push([x, z, 5, how.low + rnd(), 22, turn]); }
+      continue;
+    }
+    for (let k = 0; k < how.count; k++) {
+      const a = rnd() * Math.PI * 2, r = (0.25 + 0.75 * Math.sqrt(rnd())) * p.radius * how.spread, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, w = 8 + rnd() * 7, h = how.low + rnd() * (how.high - how.low), d = 7 + rnd() * 5;
+      if (clear(x, z, 11)) boxes.push([x, z, w, h, d, turn + (rnd() < 0.5 ? 0 : Math.PI / 2)]);
+    }
+    if (how.mark) for (let ring = 0; ring < 6; ring++) { // the one seen from afar, as near the middle as the roads leave room
+      const a = turn + ring * 2.4, r = ring * 16, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
+      if (clear(x, z, how.wide / 2 + 4)) { boxes.push([x, z, how.wide, how.mark, how.wide, turn]); break; }
+    }
+  }
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: 0x6f7a86 }), boxes.length);
+  const at = new THREE.Vector3(), size = new THREE.Vector3(), spin = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), m = new THREE.Matrix4(), SUNK = 1.5;
+  boxes.forEach(([x, z, w, h, d, turn], i) => {
+    const y = world.height(x, z) - SUNK;
+    mesh.setMatrixAt(i, m.compose(at.set(x, y, z), spin.setFromAxisAngle(up, turn), size.set(w, h + SUNK, d)));
+    stage.world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, (h + SUNK) / 2, d / 2).setTranslation(x, y + (h + SUNK) / 2, z).setRotation(spin));
+  });
+  mesh.frustumCulled = false; // one mesh for the whole sheet
+  mesh.instanceMatrix.needsUpdate = true;
+  return mesh;
+}
+
 /** What a lab adds to the visit: its own things in the land, then, if it answers a function, its own part of the panel. */
 export type Extra = (stage: Stage, world: World) => Promise<void | More> | void | More;
 export type More = (panel: Panel, tools: { jump(x: number, z: number, turn?: number, y?: number): Promise<void>; here(): THREE.Vector3 }) => void;
@@ -114,7 +160,7 @@ export async function open(spec: WorldSpec, at: { x: number; z: number; y?: numb
   const stage = await Stage.open({ land: landOf(world, towns), lens: [0.3, 46000], hour, start: { x: at.x, z: at.z, heading }, mode, shade: 90 });
   stage.scene.add(layRoads(stage, world));
   const names = beacons(spec, world);
-  stage.scene.add(names);
+  stage.scene.add(names, stands(spec, world, stage, towns));
   const more = await extra?.(stage, world);
 
   const panel = new Panel(spec.name), veil = document.createElement('div');

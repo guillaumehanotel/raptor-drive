@@ -67,7 +67,7 @@ if (process.argv[1]?.endsWith('city.mjs')) {
     const flag = (name, otherwise) => { const k = rest.indexOf(`--${name}`); return k < 0 ? otherwise : rest[k + 1]; };
     const [id, out, at] = rest, { cities, world } = open([id]), city = cities[0], f = city.plan.frame, u = Number(at), v0 = Number(flag('from', -300)), v1 = Number(flag('to', 320));
     const point = (v) => [f.origin[0] + u * f.along[0] + v * f.across[0], f.origin[1] + u * f.along[1] + v * f.across[1]];
-    const svg = citySection(city, (x, z) => world.height(x, z), point(v0), point(v1), Number(flag('width', 1500)), `${city.plan.name} · coupe à ${u} m ${u < 0 ? 'en amont' : 'en aval'} du pont`);
+    const svg = citySection(city, (x, z) => world.height(x, z), point(v0), point(v1), Number(flag('width', 1500)), city.plan.id === 'balcons' ? `${city.plan.name} · coupe à ${u} m ${u < 0 ? 'en amont' : 'en aval'} du pont` : `${city.plan.name} · coupe en travers, à ${u} m le long de la ville`);
     await sharp(Buffer.from(svg)).png().toFile(out);
     console.log(out);
   } else console.log('node tools/v19/city.mjs check <id…> | cut <id> <u> | plan <id> <out.png> | section <id> <out.png> <u>');

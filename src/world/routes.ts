@@ -139,4 +139,4 @@ function clockOf(road: BuiltRoad): Float64Array {
 }
 
 /** « 6 min 20 » */
-export const spell = (seconds: number): string => (seconds < 60 ? `${Math.round(seconds)} s` : `${Math.floor(seconds / 60)} min ${String(Math.round(seconds % 60)).padStart(2, '0')}`);
+export const spell = (seconds: number): string => { const s = Math.round(seconds); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')}`; };
