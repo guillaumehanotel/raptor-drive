@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, readdirSync, readFileSync } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { defineConfig } from 'vite';
 
@@ -67,6 +67,30 @@ export default defineConfig(({ command }) => ({
     configureServer(server) {
       const refresh = (file) => { if (file.startsWith(MODELS) && LISTED.test(file.slice(MODELS.length))) void server.restart(); };
       for (const event of ['add', 'change', 'unlink']) server.watcher.on(event, refresh);
+    },
+  }, {
+    name: 'world-sheets', // the workshop of the world reads its sheets from the disk and writes them back: only a development server does
+    configureServer(server) {
+      server.middlewares.use('/__world', async (req, res) => {
+        const name = decodeURIComponent(new URL(req.url, 'http://localhost').pathname).slice(1);
+        if (!/^(cities\/)?[a-z0-9-]+$/.test(name)) { res.statusCode = 400; return res.end(); }
+        const file = new URL(`./public/world/${name}.json`, import.meta.url).pathname;
+        try {
+          if (req.method === 'POST') {
+            let text = '';
+            for await (const part of req) { text += part; if (text.length > 4e6) throw new Error('too long'); }
+            JSON.parse(text);
+            await mkdir(new URL('.', `file://${file}`).pathname, { recursive: true });
+            await writeFile(file, text);
+            res.statusCode = 204;
+            return res.end();
+          }
+          const text = await readFile(file, 'utf8');
+          res.setHeader('Content-Type', 'application/json');
+          res.setHeader('Cache-Control', 'no-store');
+          res.end(text);
+        } catch { res.statusCode = req.method === 'POST' ? 400 : 404; res.end(); }
+      });
     },
   }, {
     name: 'radio',

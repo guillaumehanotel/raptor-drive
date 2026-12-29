@@ -4,6 +4,7 @@ export const LOADS: Record<string, () => Promise<{ open(): Promise<void> | void 
   'restoration-lab': () => import('./restoration'),
   'city-lab': () => import('./city'),
   'architecture-lab': () => import('./architecture'),
+  'territory-lab': () => import('./territory'),
   'world-lab': () => import('./world'),
   'adventure-lab': () => import('./adventure'),
   'driving-lab': () => import('./driving'),

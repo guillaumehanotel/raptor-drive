@@ -84,6 +84,8 @@ export interface Limit { id: string; name: string; kind: LimitKind; points: P2[]
 export interface WorldSpec {
   version: 1;
   id: string; name: string; about: string;
+  /** When the workshop last wrote it into the repository. */
+  edited?: string;
   /** m. The sheet; what is played is inside the limits. */
   size: { width: number; height: number };
   seed: number;
