@@ -19,6 +19,8 @@ export class MapView {
   layers = new Set<string>();
   /** What the workshop draws over the sheet: handles, a measure, a trip. */
   decorate: (u: number) => string = () => '';
+  /** What a lab draws with the sheet itself, under its marks: a town, at the scale of the view. */
+  over: (u: number) => string = () => '';
   /** Pressed on the sheet. Answers true when it takes the gesture: the sheet is not moved then. */
   down: (at: Point, event: PointerEvent) => boolean = () => false;
   drag: (at: Point, event: PointerEvent) => void = () => {};
@@ -75,7 +77,9 @@ export class MapView {
   /** Everything again: the land has changed. */
   all(): void { this.painted = null; this.redraw(); this.frame(); this.paint(); }
   /** What is drawn over the ground, again. */
-  redraw(): void { this.drawnAt = this.u; this.drawn.innerHTML = overlay(this.world, this.layers, this.u); this.remark(); }
+  redraw(): void { this.drawnAt = this.u; this.drawn.innerHTML = overlay(this.world, this.layers, this.u) + this.over(this.u); this.remark(); }
+  /** A part of the sheet in the window, beside the panel. */
+  look(box: Box): void { this.x = (box.x0 + box.x1) / 2; this.z = (box.z0 + box.z1) / 2; this.u = Math.max((box.x1 - box.x0) / (this.root.clientWidth - 330 || 900), (box.z1 - box.z0) / (this.root.clientHeight || 700)) * 1.04; this.x -= 150 * this.u; this.all(); }
   remark(): void { this.marks.innerHTML = this.decorate(this.u); }
 
   /** The view has moved: the lines keep their thickness, the ground is asked again once it rests. */

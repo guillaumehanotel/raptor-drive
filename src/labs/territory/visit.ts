@@ -16,11 +16,17 @@ const SIGHT = 15000;
 const TINT: Record<string, number> = { main: 0x3b3b40, road: 0x4b4944, track: 0x9a7650, trail: 0xb08c64, rail: 0x5c5048 };
 const BEACON: Record<string, number> = { capital: 0xe0503c, city: 0xe0503c, town: 0xf0e0b0, village: 0xf0e0b0, relay: 0xe8b23a, home: 0x3fb0a0, works: 0x5a9ad0, landmark: 0xf0e0b0, ruin: 0xa09888, wreck: 0xa09888, story: 0xe07a30, view: 0xffffff, secret: 0x9a6ad0 };
 
-/** The land of a sheet, as the labs want it. `towns`: where the ground is asked finer. */
-export function landOf(world: World, towns: { x: number; z: number; r: number }[] = []): Land {
+/** A town on the sheet: where the ground is asked finer, and, where it is cut in the rock, kept fine from afar. */
+export interface Town { x: number; z: number; r: number; covers?(x: number, z: number, side: number): boolean }
+
+/** The land of a sheet, as the labs want it. */
+export function landOf(world: World, towns: Town[] = []): Land {
   return {
     height: world.height, surface: world.surface, biomesAt: world.biomesAt, cell: towns.length ? 1 : 2, levels: towns.length ? 10 : 9, sight: SIGHT, haze: 2400, fine: 2.6,
-    ...(towns.length ? { finest: (x: number, z: number, side: number) => towns.some((t) => Math.abs(x - t.x) < t.r + side && Math.abs(z - t.z) < t.r + side) } : {}),
+    ...(towns.length ? {
+      finest: (x: number, z: number, side: number) => towns.some((t) => Math.abs(x - t.x) < t.r + side && Math.abs(z - t.z) < t.r + side),
+      detail: (x: number, z: number, side: number) => (towns.some((t) => t.covers?.(x, z, side)) ? 1 : undefined),
+    } : {}),
   };
 }
 
@@ -54,11 +60,14 @@ export function layRoads(stage: Stage, world: World): THREE.Group {
     for (let i = 0; i + 1 < line.length; i++) {
       if (Math.round(line[i][3]) !== 1 || Math.round(line[i + 1][3]) !== 1) continue;
       const [ax, az, ay] = line[i], [bx, bz, by] = line[i + 1], long = Math.hypot(bx - ax, bz - az), y = (ay + by) / 2, w = road.half + 1.2, turn = Math.atan2(bx - ax, bz - az), tilt = Math.atan2(by - ay, long);
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(2 * w, 1.2, long + 0.3), slab);
-      deck.position.set((ax + bx) / 2, y - 0.6, (az + bz) / 2); deck.rotation.set(-tilt, turn, 0, 'YXZ'); deck.castShadow = deck.receiveShadow = true;
+      // Its two ends go a few metres into the bank: a slab that stops at the edge of the rock leaves a step there.
+      const before = i > 0 && Math.round(line[i - 1][3]) === 1 ? 0 : 5, after = i + 2 < line.length && Math.round(line[i + 2][3]) === 1 ? 0 : 5, shift = (after - before) / 2, full = long + before + after;
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(2 * w, 1.2, full + 0.3), slab);
+      deck.position.set((ax + bx) / 2 + ((bx - ax) / long) * shift, y - 0.6, (az + bz) / 2 + ((bz - az) / long) * shift); deck.rotation.set(-tilt, turn, 0, 'YXZ'); deck.castShadow = deck.receiveShadow = true;
       group.add(deck);
-      for (const side of [-1, 1]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1, long + 0.3), slab); rail.position.set(side * (w - 0.15), 1.1, 0); deck.add(rail); }
-      stage.world.createCollider(RAPIER.ColliderDesc.cuboid(w, 0.6, long / 2 + 0.15).setTranslation(deck.position.x, deck.position.y, deck.position.z).setRotation(deck.quaternion));
+      // Low enough to see the land from the deck.
+      for (const side of [-1, 1]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.6, long + 0.3), slab); rail.position.set(side * (w - 0.15), 0.9, -shift); deck.add(rail); }
+      stage.world.createCollider(RAPIER.ColliderDesc.cuboid(w, 0.6, full / 2 + 0.15).setTranslation(deck.position.x, deck.position.y, deck.position.z).setRotation(deck.quaternion));
       if (i % 4 === 0) { const foot = world.height(ax, az), tall = ay - 1.2 - foot; if (tall > 3) { const pier = new THREE.Mesh(new THREE.BoxGeometry(1.6 * w, tall, 2.4), slab); pier.position.set(ax, foot + tall / 2, az); pier.rotation.y = turn; pier.castShadow = true; group.add(pier); } }
       const last = spans[spans.length - 1];
       if (last && last.points[last.points.length - 1] === line[i]) { last.points.push(line[i + 1]); last.box = [Math.min(last.box[0], bx - w), Math.min(last.box[1], bz - w), Math.max(last.box[2], bx + w), Math.max(last.box[3], bz + w)]; } else spans.push({ points: [line[i], line[i + 1]], half: w, box: [Math.min(ax, bx) - w, Math.min(az, bz) - w, Math.max(ax, bx) + w, Math.max(az, bz) + w] });
@@ -94,7 +103,11 @@ function beacons(spec: WorldSpec, world: World): THREE.Group {
   return group;
 }
 
-export async function open(spec: WorldSpec, at: { x: number; z: number }, back: (x: number, z: number) => string, extra?: (stage: Stage, world: World) => Promise<void> | void, patches: ConstructorParameters<typeof World>[1] = [], towns: { x: number; z: number; r: number }[] = []): Promise<Stage> {
+/** What a lab adds to the visit: its own things in the land, then, if it answers a function, its own part of the panel. */
+export type Extra = (stage: Stage, world: World) => Promise<void | More> | void | More;
+export type More = (panel: Panel, tools: { jump(x: number, z: number, turn?: number, y?: number): Promise<void>; here(): THREE.Vector3 }) => void;
+
+export async function open(spec: WorldSpec, at: { x: number; z: number; y?: number }, back: (x: number, z: number) => string, extra?: Extra, patches: ConstructorParameters<typeof World>[1] = [], towns: Town[] = [], far = true): Promise<Stage> {
   const world = new World(spec, patches), near = world.roadNear(at.x, at.z, 40), mode = asked('mode', 'drive') as Mode, hour = askedNumber('hour', 16.4);
   let heading = askedNumber('heading', NaN);
   if (Number.isNaN(heading)) { heading = 0; if (near) { const { line, at: along } = near.road; let i = 0; while (i < along.length - 2 && along[i + 1] < near.at) i++; heading = Math.atan2(line[i + 1][0] - line[i][0], line[i + 1][1] - line[i][1]); } }
@@ -102,7 +115,7 @@ export async function open(spec: WorldSpec, at: { x: number; z: number }, back: 
   stage.scene.add(layRoads(stage, world));
   const names = beacons(spec, world);
   stage.scene.add(names);
-  await extra?.(stage, world);
+  const more = await extra?.(stage, world);
 
   const panel = new Panel(spec.name), veil = document.createElement('div');
   veil.style.cssText = 'position:fixed;inset:0;background:#1c1410;opacity:0;transition:opacity .2s;pointer-events:none;z-index:4';
@@ -110,19 +123,20 @@ export async function open(spec: WorldSpec, at: { x: number; z: number }, back: 
   /** Where one is: what is looked at from above, Pete or his truck otherwise. */
   const here = () => (stage.mode === 'orbit' ? stage.orbit.target : stage.focus);
   /** Somewhere else, at once: the ground comes first, then him. */
-  const jump = async (x: number, z: number, turn = 0) => {
+  const jump = async (x: number, z: number, turn = 0, level?: number) => {
     veil.style.opacity = '1';
     await new Promise((next) => setTimeout(next, 220));
     while (stage.ground.follow({ x, z }, 200) > 0) await new Promise((next) => setTimeout(next));
-    const y = Math.max(world.height(x, z), stage.ground.deck(x, z, world.height(x, z) + 400) ?? -Infinity);
+    const y = level ?? Math.max(world.height(x, z), stage.ground.deck(x, z, world.height(x, z) + 400) ?? -Infinity);
     if (stage.mode === 'walk') stage.putPete(x, z, turn, y + 0.1); else if (stage.mode === 'drive') stage.place(x, z, turn, y); else stage.orbit.look(x, z, 600, turn, 0.6);
     veil.style.opacity = '0';
   };
   panel.group('Regarder');
   modeButtons(panel, stage, mode);
   hourSlide(panel, stage, hour);
-  panel.toggle('names', 'Noms des lieux', asked('names', '1') !== '0', (on) => { names.visible = on; });
-  names.visible = asked('names', '1') !== '0';
+  // In a town, the names of the rest of the world are in the way: they stay off unless asked.
+  panel.toggle('names', 'Noms des lieux', asked('names', far ? '1' : '0') !== '0', (on) => { names.visible = on; });
+  names.visible = asked('names', far ? '1' : '0') !== '0';
   panel.button('Retour à la carte', () => { const p = here(); location.href = back(p.x, p.z); });
   panel.group('Aller à');
   const row = document.createElement('div');
@@ -130,6 +144,7 @@ export async function open(spec: WorldSpec, at: { x: number; z: number }, back: 
   const gate = (p: Place) => { const road = world.roadNear(p.x, p.z, p.radius + 800); if (!road) return [p.x, p.z, 0]; const { line, at: along } = road.road; let i = 0; while (i < along.length - 2 && along[i + 1] < road.at) i++; const t = (road.at - along[i]) / (along[i + 1] - along[i] || 1); return [line[i][0] + (line[i + 1][0] - line[i][0]) * t, line[i][1] + (line[i + 1][1] - line[i][1]) * t, Math.atan2(line[i + 1][0] - line[i][0], line[i + 1][1] - line[i][1])]; };
   for (const p of spec.places.filter((p) => ['capital', 'city', 'home', 'town'].includes(p.kind))) { const b = document.createElement('button'); b.type = 'button'; b.textContent = p.name; b.addEventListener('click', () => { const [x, z, turn] = gate(p); void jump(x, z, turn); }); row.append(b); }
   panel.put(row);
+  more?.(panel, { jump, here });
   panel.group('Ici');
   const facts = panel.facts();
   // The whole sheet in a corner, and where one is on it: a click goes back to the workshop.

@@ -84,9 +84,12 @@ function mark(p: Place, u: number, names: boolean): string {
 }
 
 /** Everything drawn over the ground, as the inside of an SVG whose units are metres. `u`: metres to the pixel, so that lines and names keep their size. */
+/** The lettering of a map, for a sheet drawn at `u` metres a pixel. */
+export const mapStyle = (u: number): string => `<style>.wm-name{font-family:'Barlow','Helvetica Neue',Arial,sans-serif;fill:#2a211b;paint-order:stroke;stroke:#fbf6e6;stroke-width:${3 * u}px;stroke-linejoin:round}.wm-land{font-family:'Barlow Condensed','Barlow','Arial Narrow',Arial,sans-serif;fill:#2a211b;fill-opacity:.55;text-anchor:middle;font-weight:700;letter-spacing:${2.5 * u}px;text-transform:uppercase}.wm-note{font-family:'Barlow',Arial,sans-serif;font-style:italic;fill:#1f5f6e;paint-order:stroke;stroke:#fbf6e6;stroke-width:${2.4 * u}px}</style>`;
+
 export function overlay(world: World, layers: ReadonlySet<string>, u: number): string {
   const { spec } = world, out: string[] = [], names = layers.has('names'), has = (id: string) => layers.has(id);
-  out.push(`<style>.wm-name{font-family:'Barlow','Helvetica Neue',Arial,sans-serif;fill:#2a211b;paint-order:stroke;stroke:#fbf6e6;stroke-width:${3 * u}px;stroke-linejoin:round}.wm-land{font-family:'Barlow Condensed','Barlow','Arial Narrow',Arial,sans-serif;fill:#2a211b;fill-opacity:.55;text-anchor:middle;font-weight:700;letter-spacing:${2.5 * u}px;text-transform:uppercase}.wm-note{font-family:'Barlow',Arial,sans-serif;font-style:italic;fill:#1f5f6e;paint-order:stroke;stroke:#fbf6e6;stroke-width:${2.4 * u}px}</style>`);
+  out.push(mapStyle(u));
   if (has('regions')) for (const r of spec.regions) {
     out.push(`<path d="${path(r.points, true)}" fill="none" stroke="#2a211b" stroke-opacity=".5" stroke-width="${1.2 * u}" stroke-dasharray="${7 * u} ${5 * u}"/>`);
     if (names) { const [x, z] = heart(r.points, world.box); out.push(`<text x="${x}" y="${z}" font-size="${17 * u}" class="wm-land">${esc(r.name)}</text>`); }

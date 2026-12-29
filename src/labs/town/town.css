@@ -1,0 +1,12 @@
+.town-cut { position: fixed; z-index: 4; left: 344px; right: 14px; bottom: 12px; max-height: 46vh; overflow: auto; background: #f4ead6; border: 2px solid rgb(24 28 32 / 0.7); }
+.town-cut[hidden] { display: none; }
+.town-cut svg { display: block; width: 100%; height: auto; }
+.town-card { position: fixed; z-index: 4; right: 14px; top: 12px; width: min(430px, 44vw); max-height: 70vh; overflow: auto; padding: 10px 14px; background: rgb(24 28 32 / 0.9); font-size: 14px; line-height: 1.45; }
+.town-card[hidden] { display: none; }
+.town-card h2 { margin: 0 0 6px; font-size: 19px; }
+.town-card dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 10px; margin: 6px 0 0; }
+.town-card dt { opacity: 0.65; }
+.town-card dd { margin: 0; }
+#panel-body .key { display: grid; grid-template-columns: 18px 1fr; gap: 3px 8px; align-items: center; margin: 6px 0; font-size: 13px; }
+#panel-body .key i { width: 18px; height: 10px; border: 1px solid rgb(242 239 230 / 0.5); }
+#panel-body .faults button { display: block; width: 100%; margin: 2px 0; text-align: left; font-size: 13px; }

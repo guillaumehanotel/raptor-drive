@@ -31,6 +31,8 @@ export interface Land {
   fine?: number;
   /** Whether the finest squares serve at a place, a square of `side` metres around it. Everywhere without it. */
   finest?(x: number, z: number, side: number): boolean;
+  /** The coarsest squares allowed at a place, however far the eye: 0 the finest. A town cut in terraces melts without it. */
+  detail?(x: number, z: number, side: number): number | undefined;
 }
 
 const CELLS = 32, SIDE = CELLS + 1, LEVELS = 4, SOLID = 1; // each level is twice as coarse, squares twice as wide
@@ -86,7 +88,8 @@ export class LabGround {
     const visit = (level: number, i: number, j: number) => {
       const side = this.side(level), gap = Math.hypot(Math.max(0, i * side - eye.x, eye.x - (i + 1) * side), Math.max(0, j * side - eye.z, eye.z - (j + 1) * side));
       if (gap > this.viewDistance) return;
-      if (level && gap < (this.land.fine ?? NEAR) * side / 2 && (level > 1 || (this.land.finest?.((i + 0.5) * side, (j + 0.5) * side, side) ?? true))) for (let k = 0; k < 4; k++) visit(level - 1, i * 2 + (k & 1), j * 2 + (k >> 1));
+      const least = level > 1 ? this.land.detail?.((i + 0.5) * side, (j + 0.5) * side, side) : undefined;
+      if (level && (gap < (this.land.fine ?? NEAR) * side / 2 || (least !== undefined && level > least)) && (level > 1 || (this.land.finest?.((i + 0.5) * side, (j + 0.5) * side, side) ?? true))) for (let k = 0; k < 4; k++) visit(level - 1, i * 2 + (k & 1), j * 2 + (k >> 1));
       else wanted.set(`${level}:${i}:${j}`, [level, i, j, gap]);
     };
     const reach = Math.ceil(this.viewDistance / wide), ci = Math.floor(eye.x / wide), cj = Math.floor(eye.z / wide);

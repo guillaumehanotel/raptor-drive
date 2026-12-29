@@ -1,4 +1,4 @@
-import { type WorldSpec, parseWorld, writeWorld } from '../../world';
+import { type CityPlan, type WorldSpec, parseCity, parseWorld, writeWorld } from '../../world';
 
 /**
  * Where the sheets of the world are kept. The repository holds the truth (public/world/*.json). What is changed in the
@@ -16,6 +16,9 @@ const fresh = async (name: string): Promise<string> => {
 };
 
 export async function listed(): Promise<{ canon: string; worlds: Listed[] }> { return JSON.parse(await fresh('index')); }
+
+/** The plan of a town, as the repository has it. */
+export const town = async (id: string): Promise<CityPlan> => parseCity(await fresh(`cities/${id}`));
 
 /** The sheet as the repository has it. */
 export const kept = async (id: string): Promise<WorldSpec> => parseWorld(await fresh(id));

@@ -84,8 +84,26 @@ export class Grid {
 
 /** m inside an outline (negative outside), kept on a grid over its box. Far outside: `-reach`. */
 export function outlineField(points: readonly (readonly number[])[], within: Box, cell = 48, reach = 600): Grid {
-  const box = boxOf(points, reach, within);
-  return new Grid(box, cell, (x, z) => { const d = Math.min(reach, toOutline(points, x, z)); return inside(points, x, z) ? d : -d; }, -reach);
+  const box = boxOf(points, reach, within), grid = new Grid(box, cell, () => reach, -reach), { nx, nz, data } = grid, n = points.length;
+  // Each edge only tells the cells within reach of it how far it is: an outline of hundreds of points over a whole sheet.
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const [ax, az] = points[j], [cx, cz] = points[i], bx = cx - ax, bz = cz - az, long = bx * bx + bz * bz || 1;
+    const i0 = Math.max(0, Math.floor((Math.min(ax, cx) - reach - box.x0) / cell)), i1 = Math.min(nx - 1, Math.ceil((Math.max(ax, cx) + reach - box.x0) / cell)), j0 = Math.max(0, Math.floor((Math.min(az, cz) - reach - box.z0) / cell)), j1 = Math.min(nz - 1, Math.ceil((Math.max(az, cz) + reach - box.z0) / cell));
+    for (let q = j0; q <= j1; q++) for (let p = i0; p <= i1; p++) {
+      const u = box.x0 + p * cell - ax, v = box.z0 + q * cell - az, t = clamp((u * bx + v * bz) / long), d = Math.hypot(u - t * bx, v - t * bz);
+      if (d < data[q * nx + p]) data[q * nx + p] = d;
+    }
+  }
+  // Inside or outside, a line of the grid at a time: where it crosses the outline, in order.
+  const cuts: number[] = [];
+  for (let q = 0; q < nz; q++) {
+    const z = box.z0 + q * cell;
+    cuts.length = 0;
+    for (let i = 0, j = n - 1; i < n; j = i++) { const [ax, az] = points[j], [cx, cz] = points[i]; if (az > z !== cz > z) cuts.push(((cx - ax) * (z - az)) / (cz - az) + ax); }
+    cuts.sort((a, b) => a - b);
+    for (let p = 0, k = 0; p < nx; p++) { const x = box.x0 + p * cell; while (k < cuts.length && cuts[k] <= x) k++; if (!(k & 1)) data[q * nx + p] = -data[q * nx + p]; }
+  }
+  return grid;
 }
 
 export interface Near { /** Which line. */ line: number; /** m to it, positive on its right. */ gap: number; /** Where along it, in points. */ k: number }
