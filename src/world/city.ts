@@ -154,10 +154,27 @@ export interface Built extends Building {
   at: number;
   /** The least one needs to reach it: by car, on foot, by the service ways, as Pete, or not at all. */
   reach: Who | 'none';
+  /** How one gets to its door, said for someone who lives there (see ACCESS). */
+  access: Access;
+  /** m on foot from the nearest place a vehicle can stop: 0 when the door is on a street one drives. */
+  park: number;
+  /** m from the middle of its way to its doorstep, and how much higher (or lower) the step is. */
+  gap: number; step: number;
   /** m on foot from the nearest gate, and from the nearest way up or down. */
   far: number; climb: number;
 }
-export interface Fault { kind: 'door' | 'stop' | 'gate' | 'end' | 'steep' | 'island' | 'row' | 'block'; text: string; x: number; z: number }
+export interface Fault { kind: 'door' | 'stop' | 'gate' | 'end' | 'steep' | 'island' | 'row' | 'block' | 'step' | 'supply'; text: string; x: number; z: number }
+/**
+ * How a door is reached. `drive`: it opens on a street one drives. `park`: one leaves the vehicle less than PARK metres
+ * away and walks. `walk`: farther than that, on foot only. `service`: by the service ways. `pete`: with his hook, his
+ * poncho or his hands. `sealed`: shut on purpose, and the plan says why. `none`: no way at all.
+ */
+export type Access = 'drive' | 'park' | 'walk' | 'service' | 'pete' | 'sealed' | 'none';
+export const ACCESS: Access[] = ['drive', 'park', 'walk', 'service', 'pete', 'sealed', 'none'];
+/** m one accepts to walk from where the vehicle is left; and m at most for what is delivered by the crate. */
+export const PARK = 80, SUPPLY = 45;
+/** Kinds of buildings that live on what a vehicle brings. */
+export const SUPPLIED = new Set(['shop', 'hall', 'market', 'workshop', 'depot', 'inn', 'garage', 'factory', 'station', 'warehouse', 'bakery', 'farm', 'greenhouse']);
 export interface Report {
   nodes: number; edges: number; loops: number;
   /** m of ways, by kind. */
@@ -165,6 +182,8 @@ export interface Report {
   buildings: number; lived: number;
   /** How many buildings each kind of person reaches. */
   reach: Record<string, number>;
+  /** How many doors by the way one gets to them; and the same for the lived ones only. */
+  access: Record<Access, number>; accessLived: Record<Access, number>;
   /** m on foot from a gate to the farthest door, to the median one; from a door to the nearest way up or down. */
   farthest: number; median: number; climbMax: number; climbMedian: number;
   /** Ways up and down that touch each level. */
@@ -405,6 +424,8 @@ export class City {
 
     // Who gets where, from the gates.
     const sets: Who[][] = [['car'], ['car', 'foot'], ['car', 'foot', 'staff'], ['car', 'foot', 'staff', 'pete']], reached = sets.map((set) => this.flood(set, this.nodes.filter((node) => node.gate && (set.length > 1 || node.gate.who === 'car')).map((node) => node.id)));
+    // Where a vehicle can be left: any crossing it gets to. From there one walks.
+    const parked = this.walk(this.nodes.filter((node) => reached[0][node.id]).map((node) => node.id));
     const far = this.walk(this.nodes.filter((node) => node.gate).map((node) => node.id)), climb = this.walk(this.edges.filter((edge) => VERTICAL.has(edge.kind) && (edge.who === 'foot' || edge.who === 'car')).flatMap((edge) => [edge.a, edge.b]));
     this.buildings = drawn.map(({ way, s, row, ...b }) => {
       const list = way < 0 ? [] : pieces[way];
@@ -413,12 +434,23 @@ export class City {
       if (piece < 0 && list.length) piece = list[0].edge;
       const edge = this.edges[piece], door = b.door!, doorY = way < 0 ? door[2] ?? b.y! : this.traces[way].point(s)[2];
       const at = edge ? Math.max(0, Math.min(edge.length, s - list.find((one) => one.edge === piece)!.s)) : 0, by = (dist: Float64Array) => (edge ? Math.min(dist[edge.a] + at, dist[edge.b] + edge.length - at) : Infinity);
-      const level = edge ? reached.findIndex((set) => set[edge.a] || set[edge.b]) : -1, reach: Built['reach'] = level < 0 ? 'none' : WHO[level];
-      return { ...b, y: b.y!, state: b.state ?? 'empty', row, doorAt: [door[0], door[1], doorY], edge: piece, at, reach, far: by(far), climb: by(climb) };
+      // A door is reached by those who may take ITS piece of way, not by those who only get to one end of it:
+      // a lane fifty metres long that starts on a boulevard is still a lane.
+      const level = edge ? reached.findIndex((set, k) => sets[k].includes(edge.who) && (set[edge.a] || set[edge.b])) : -1, reach: Built['reach'] = level < 0 ? 'none' : WHO[level];
+      const state = b.state ?? 'empty', park = reach === 'car' ? 0 : reach === 'foot' ? by(parked) : Infinity;
+      const access: Access = state === 'sealed' || state === 'ruin' ? 'sealed' : reach === 'car' ? 'drive' : reach === 'foot' ? (park <= PARK ? 'park' : 'walk') : reach === 'staff' ? 'service' : reach;
+      const gap = way < 0 ? 0 : Math.hypot(door[0] - this.traces[way].point(s)[0], door[1] - this.traces[way].point(s)[1]);
+      return { ...b, y: b.y!, state, row, doorAt: [door[0], door[1], doorY], edge: piece, at, reach, access, park, gap, step: ground(door[0], door[1]) - doorY, far: by(far), climb: by(climb) };
     });
     for (const b of this.buildings) {
       if (b.state === 'sealed' || b.state === 'ruin') { if (b.reach === 'none' && !b.why && b.state === 'sealed') this.faults.push({ kind: 'door', text: `${b.name ?? b.kind} : condamné sans raison donnée`, x: b.x, z: b.z }); continue; }
       if (b.reach !== 'car' && b.reach !== 'foot') this.faults.push({ kind: 'door', text: `${b.name ?? b.kind}${b.district ? ` (${b.district})` : ''} : ${b.reach === 'none' ? 'aucun chemin jusqu’à sa porte' : b.reach === 'staff' ? 'seulement par les accès de service' : 'seulement avec les outils de Pete'}`, x: b.x, z: b.z });
+    }
+    // The last metres, and what must be supplied. Said as remarks: a town may choose a market one only walks to.
+    for (const b of this.buildings) {
+      if (b.access !== 'drive' && b.access !== 'park' && b.access !== 'walk') continue;
+      if (Math.abs(b.step) > 0.6) this.faults.push({ kind: 'step', text: `${b.name ?? b.kind}${b.district ? ` (${b.district})` : ''} : seuil ${b.step > 0 ? 'plus haut' : 'plus bas'} que sa rue de ${Math.abs(b.step).toFixed(1)} m`, x: b.x, z: b.z });
+      if (b.state !== 'empty' && SUPPLIED.has(b.kind) && b.park > SUPPLY) this.faults.push({ kind: 'supply', text: `${b.name ?? b.kind}${b.district ? ` (${b.district})` : ''} : à ${Math.round(b.park)} m du premier endroit où un véhicule s’arrête`, x: b.x, z: b.z });
     }
     // What leads nowhere, what is too steep, what no gate reaches.
     const used = new Set(this.buildings.map((b) => b.edge));
@@ -478,7 +510,8 @@ export class City {
   report(): Report {
     const { plan, buildings, edges, nodes } = this, lengths: Record<string, number> = {}, reach: Record<string, number> = { car: 0, foot: 0, staff: 0, pete: 0, none: 0 };
     for (const edge of edges) lengths[edge.kind] = (lengths[edge.kind] ?? 0) + edge.length;
-    for (const b of buildings) reach[b.reach]++;
+    const count = (): Record<Access, number> => ({ drive: 0, park: 0, walk: 0, service: 0, pete: 0, sealed: 0, none: 0 }), access = count(), accessLived = count();
+    for (const b of buildings) { reach[b.reach]++; access[b.access]++; if (b.state === 'lived') accessLived[b.access]++; }
     const open = buildings.filter((b) => b.reach === 'car' || b.reach === 'foot'), fars = open.map((b) => b.far).filter(Number.isFinite).sort((a, b) => a - b), climbs = open.map((b) => b.climb).filter(Number.isFinite).sort((a, b) => a - b);
     // Islands of the walked town: one when all holds together.
     const seen = new Uint8Array(nodes.length);
@@ -490,7 +523,7 @@ export class City {
       const near = (y: number) => Math.abs(y - level.y) < 4;
       return { id: level.id, name: level.name, y: level.y, ups: walked.filter((edge) => VERTICAL.has(edge.kind) && (near(nodes[edge.a].y) || near(nodes[edge.b].y))).length, doors: buildings.filter((b) => near(b.doorAt[2])).length };
     });
-    return { nodes: nodes.length, edges: edges.length, loops: walked.length - touched + parts, lengths, buildings: buildings.length, lived: buildings.filter((b) => b.state === 'lived').length, reach, farthest: fars[fars.length - 1] ?? 0, median: fars[fars.length >> 1] ?? 0, climbMax: climbs[climbs.length - 1] ?? 0, climbMedian: climbs[climbs.length >> 1] ?? 0, levels, faults: this.faults };
+    return { nodes: nodes.length, edges: edges.length, loops: walked.length - touched + parts, lengths, buildings: buildings.length, lived: buildings.filter((b) => b.state === 'lived').length, reach, access, accessLived, farthest: fars[fars.length - 1] ?? 0, median: fars[fars.length >> 1] ?? 0, climbMax: climbs[climbs.length - 1] ?? 0, climbMedian: climbs[climbs.length >> 1] ?? 0, levels, faults: this.faults };
   }
 }
 

@@ -30,6 +30,9 @@ if (process.argv[1]?.endsWith('city.mjs')) {
       console.log(`${plan.pads.length} sols taillés · ${plan.ways.length} chemins · ${r.nodes} carrefours, ${r.edges} tronçons, ${r.loops} boucles`);
       console.log(`chemins : ${Object.entries(r.lengths).sort((a, b) => b[1] - a[1]).map(([kind, m]) => `${kind} ${km(m)}`).join(' · ')}`);
       console.log(`${r.buildings} bâtiments, dont ${r.lived} habités · atteints en voiture ${r.reach.car}, à pied ${r.reach.foot}, par le service ${r.reach.staff}, par Pete seul ${r.reach.pete}, par personne ${r.reach.none}`);
+      const share = (set) => ['drive', 'park', 'walk', 'service', 'pete', 'sealed', 'none'].map((k) => `${{ drive: 'en voiture jusqu’à la porte', park: 'à pied, voiture à moins de 80 m', walk: 'à pied, voiture plus loin', service: 'par le service', pete: 'Pete seul', sealed: 'condamnées', none: 'sans chemin' }[k]} ${set[k]}`).join(' · ');
+      console.log(`portes : ${share(r.access)}`);
+      console.log(`portes habitées : ${share(r.accessLived)}`);
       console.log(`porte la plus loin d’une entrée de ville : ${km(r.farthest)} (médiane ${km(r.median)}) · d’une porte à la montée la plus proche : ${km(r.climbMax)} au pire, ${km(r.climbMedian)} en médiane`);
       for (const level of r.levels) console.log(`  ${String(level.y).padStart(4)} m  ${level.name.padEnd(26)} ${String(level.doors).padStart(4)} portes · ${level.ups} montées ou descentes`);
       const by = {};
