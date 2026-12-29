@@ -7,6 +7,7 @@ Commencée le 27/12/2026, d’après la consigne de la partie 13 de [`idees-mond
 | [`plan.md`](plan.md) | Les lots, avec leurs cases |
 | [`suivi.md`](suivi.md) | Ce qui est fait, ce qui est un essai, ce qui manque |
 | [`decisions.md`](decisions.md) | Décisions techniques prises, propositions qui attendent un avis |
+| [`v17/bilan-v18.md`](v17/bilan-v18.md) | Bilan critique de la version 18 : notes, réponses aux arbitrages, priorités proposées pour la V19 |
 | [`recherches.md`](recherches.md) | Sources, et ce que chacune a changé |
 | [`../univers/`](../univers/) | La bible de l’univers |
 
